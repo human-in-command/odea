@@ -4,7 +4,7 @@
   "network/network-curve-pure.js": 14,
   "network/network-curves.js": 10,
   "network/network-electrons-pure.js": 29,
-  "network/network-electrons.js": 17,
+  "network/network-electrons.js": 15,
   "network/network-frame.js": 38,
   "network/network-framing-pure.js": 20,
   "network/network-init.js": 56,

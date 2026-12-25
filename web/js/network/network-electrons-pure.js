@@ -10,17 +10,18 @@
 // The user's decision: electrons travel on the session–thread lines, both ways: from the
 // session to the thread when it sends, from the thread to the session when a message is
 // delivered to it. "If I watch and a message left in the last three seconds, I see it": each
-// electron makes a slow trip (dureeMs), a burst leaves as offset electrons (ecartMs) on the
+// electron makes a slow trip (tripMs), a burst leaves as offset electrons (ecartMs) on the
 // same line and direction. What follows is the scheduling; the scene only draws.
 
 export const ELECTRONS = {
-  dureeMs: 3200,        // one trip: visible at least ~3 s
+  tripMs: 3200,        // one trip: visible at least ~3 s
   ecartMs: 650,         // between two electrons of one line, same direction
   attenteMaxMs: 15000,  // a burst does not spread beyond this
   parLienMax: 24,       // electrons en route or waiting per line and direction
   trainee: 4,           // trail points behind the electron
   pasTrainee: 0.035,    // their spacing, as a fraction of the trip
-  memoire: 400,         // messages kept per thread (to count deliveries)
+  memory: 400,         // messages kept per thread (to count deliveries)
+  battementMs: 1800,
   relectureMs: 4000,    // debounce of the graph reread
   attenteTraitMs: 25000, // an electron waits for its line at most this long
 };
@@ -64,40 +65,79 @@ export function electronLook(k, trail) {
 /**
  * Tracking of deliveries: `base`, the last message known when the view opened (nothing
  * earlier is replayed); `credit`, per session and thread, the last message already counted
- * delivered; `msgs`, messages seen per thread ({id, qui}: `qui` identifies the author as
+ * delivered; `msgs`, messages seen per thread ({id, who}: `who` identifies the author as
  * delivery identifies the session (the node), or null for a human).
  */
 export function createDeliveries(base) {
-  return { base, credit: new Map(), msgs: new Map() };
+  return { base, credit: new Map(), msgs: new Map(), owing: [] };
 }
 
-/** Keeps the arrived messages (`{id, thread_id, qui}`), bounded per thread. */
+/** Keeps the arrived messages (`{id, thread_id, who}`), bounded per thread. */
 export function recordMessages(state, messageList) {
   for (const m of messageList) {
     let l = state.msgs.get(m.thread_id);
     if (!l) { l = []; state.msgs.set(m.thread_id, l); }
-    l.push({ id: m.id, qui: m.qui });
-    if (l.length > ELECTRONS.memoire) l.splice(0, l.length - ELECTRONS.memoire);
+    l.push({ id: m.id, who: m.who });
+    if (l.length > ELECTRONS.memory) l.splice(0, l.length - ELECTRONS.memory);
   }
 }
 
 /**
- * The deliveries (`{qui, thread_id, upto}`: the session's receipt in the thread advanced to
- * `upto`) that bring at least one message from another since the previous receipt: `[{qui,
+ * The deliveries (`{who, thread_id, upto}`: the session's receipt in the thread advanced to
+ * `upto`) that bring at least one message from another since the previous receipt: `[{who,
  * thread_id, n}]`. A reread or late receipt returns nothing.
  */
 export function recordDeliveries(state, deliveries) {
   const out = [];
   for (const x of deliveries) {
-    const key = `${x.qui}|${x.thread_id}`;
+    const key = `${x.who}|${x.thread_id}`;
     const before = state.credit.has(key) ? state.credit.get(key) : state.base;
     if (!(x.upto > before)) continue;
     state.credit.set(key, x.upto);
     const n = (state.msgs.get(x.thread_id) || [])
-      .filter((m) => m.id > before && m.id <= x.upto && m.qui !== x.qui).length;
-    if (n > 0) out.push({ qui: x.qui, thread_id: x.thread_id, n });
+      .filter((m) => m.id > before && m.id <= x.upto && m.who !== x.who).length;
+    if (n > 0) out.push({ who: x.who, thread_id: x.thread_id, n });
   }
   return out;
+}
+
+/** @typedef {{id: number, thread_id: number, who: string|null, from: number, owed: Set<string>|null}} Awaited */
+
+/** @param {any} state @param {{id: number, thread_id: number, who: string|null}[]} messageList @param {number} lands */
+export function awaitDeliveries(state, messageList, lands) {
+  for (const m of messageList) {
+    if (m.id > state.base) state.owing.push({ id: m.id, thread_id: m.thread_id, who: m.who, from: lands, owed: null });
+  }
+  if (state.owing.length > ELECTRONS.memory) state.owing.splice(0, state.owing.length - ELECTRONS.memory);
+}
+
+export function landDeliveries(/** @type {any} */ state, /** @type {any[]} */ electrons) {
+  for (const x of electrons) {
+    if (x.sens !== 'envoi' || x.mid == null) continue;
+    for (const d of state.owing) if (d.id === x.mid) d.from = x.debut + ELECTRONS.tripMs;
+  }
+}
+
+/** @param {any} state @param {Map<number, {who: string, alias: string[]}[]>} takers those there the first time owe it @param {number} now */
+export function waitingThreads(state, takers, now) {
+  /** @type {Set<number>} */ const out = new Set();
+  state.owing = state.owing.filter((/** @type {Awaited} */ d) => {
+    const there = takers.get(d.thread_id);
+    if (!there) return true;
+    const received = (/** @type {{who: string, alias: string[]}} */ t) => [t.who, ...t.alias]
+      .some((key) => state.credit.get(`${key}|${d.thread_id}`) >= d.id);
+    d.owed = new Set(there.filter((t) => t.who !== d.who && (!d.owed || d.owed.has(t.who)) && !received(t))
+      .map((t) => t.who));
+    if (d.owed.size && now >= d.from) out.add(d.thread_id);
+    return d.owed.size > 0;
+  });
+  return out;
+}
+
+/** @param {number} now @param {boolean} [reduced] */
+export function waitingPulse(now, reduced = false) {
+  if (reduced) return 1;
+  return 0.5 - 0.5 * Math.cos((now % ELECTRONS.battementMs) / ELECTRONS.battementMs * 2 * Math.PI);
 }
 
 // A message arrived in a thread where a human takes part also goes back up to their node. A
@@ -152,7 +192,7 @@ export function createQueue() {
  * drops.
  *
  *  Two stages. Within a single call, a delivery of a thread that also has a send there only
- *  leaves when the first of those sends reaches the thread (its start + `dureeMs`); the
+ *  leaves when the first of those sends reaches the thread (its start + `tripMs`); the
  *  maximum wait then counts from that arrival. A delivery without a send of its thread in
  *  the call leaves as before. Returns the queue.
  */
@@ -175,7 +215,7 @@ export function schedule(file, eventList, now) {
     if (e.sens === 'livraison') { deliveries.push(e); continue; }
     const x = place(e, now);
     if (x && e.fil != null) {
-      const a = x.debut + ELECTRONS.dureeMs;
+      const a = x.debut + ELECTRONS.tripMs;
       if (!arrival.has(e.fil) || a < arrival.get(e.fil)) arrival.set(e.fil, a);
     }
   }
@@ -191,11 +231,11 @@ const soften = (x) => (x < 0.5 ? 2 * x * x : 1 - 2 * (1 - x) * (1 - x));
  * 0; `trainee`: the points behind it. In reduced motion: still in the middle, without trail.
  */
 export function advance(file, now, { reduit: reduced = false } = {}) {
-  file.electrons = file.electrons.filter((x) => now < x.debut + ELECTRONS.dureeMs);
+  file.electrons = file.electrons.filter((x) => now < x.debut + ELECTRONS.tripMs);
   const out = [];
   for (const x of file.electrons) {
     if (now < x.debut) continue;
-    const t = (now - x.debut) / ELECTRONS.dureeMs;
+    const t = (now - x.debut) / ELECTRONS.tripMs;
     const pos = (u) => { const q = soften(Math.max(0, Math.min(1, u))); return x.sens === 'livraison' ? 1 - q : q; };
     out.push({ ...x, p: reduced ? 0.5 : pos(t),
       trainee: reduced ? [] : Array.from({ length: ELECTRONS.trainee },
@@ -217,7 +257,7 @@ export const IMPACT_LEAD_MS = 220;
 
 export function createIgnition() { return new Map(); }
 
-export function recordDeliveryImpact(ignition, nodeId, departureMs, durationMs = ELECTRONS.dureeMs,
+export function recordDeliveryImpact(ignition, nodeId, departureMs, durationMs = ELECTRONS.tripMs,
   { dejaAuTravail: alreadyWorking = false } = {}) {
   if (!nodeId || alreadyWorking) return;
   const retained = departureMs + durationMs - IMPACT_LEAD_MS;

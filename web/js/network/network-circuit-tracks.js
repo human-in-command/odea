@@ -87,6 +87,7 @@ export function circuitTracks(g, V, { forward, said }) {
     }
     if (!hub || !shown.length) continue;
     ringed.add(id);
+    (g.ringColors ||= new Map()).set(id, color);
     add(paper, way < 0 ? BACK.hole : 1, 2, groundRing(hub, RING.hole, THREAD_LIFT + 0.1, 0, 28));
     add(color, way < 0 ? BACK.ring : 1, 3, groundRing(hub, RING.out, THREAD_LIFT + 0.2, RING.in / RING.out, 28));
   }

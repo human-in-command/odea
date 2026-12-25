@@ -234,7 +234,7 @@ cas('reading: once tracked, cursors are used and no window', () => {
   R.recordReading(s, { last_id: 42, delivered_at: '2026-10-09T18:00:00.1Z' }, 1100);
   const l = R.prepareReading(s, 3100);
   assert.equal(l.reprise, false);
-  assert.deepEqual(l.params, ['after=42', 'delivered_after=2026-10-09T18%3A00%3A00.1Z']);
+  assert.deepEqual(l.params, ['after=42', 'delivered_after=2026-10-09T17%3A59%3A57.100Z']);
 });
 
 cas('reading: a silence longer than threshold (other tab, hidden page) starts cold again', () => {

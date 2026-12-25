@@ -27,16 +27,20 @@ export {
   IMPACT_LEAD_MS,
   LIGHT,
   advance,
+  awaitDeliveries,
   createDeliveries,
   createIgnition,
   createQueue,
   electronLook,
   humanDeliveries,
   humanParticipations,
+  landDeliveries,
   recordDeliveries,
   recordDeliveryImpact,
   recordMessages,
   schedule,
+  waitingPulse,
+  waitingThreads,
   workingSynced
 } from './network-electrons-pure.js';
 

@@ -17,6 +17,7 @@ import { ELECTRONS } from './network-electrons-pure.js';
 
 export const RESUME_S = 5;           // seconds replayed on entry / return
 export const MAX_SILENCE_MS = 10000;  // longer without a successful read: resumption
+const RECEIPT_LAG_MS = 3000; // #2498: stamped before committed
 
 /**
  * @typedef {object} ReadingState
@@ -59,7 +60,8 @@ export function recordReading(state, r, now) {
   const s = /** @type {ReadingState} */ (state);
   if (!r || typeof r !== 'object') return;
   s.apres = r.last_id;
-  if (r.delivered_at) s.livreLe = r.delivered_at;
+  const read = Date.parse(r.delivered_at);
+  if (r.delivered_at) s.livreLe = Number.isNaN(read) ? r.delivered_at : new Date(read - RECEIPT_LAG_MS).toISOString();
   s.derniere = now;
 }
 

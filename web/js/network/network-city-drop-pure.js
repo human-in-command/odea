@@ -78,6 +78,30 @@ function strip(way, from, to, widthAt, alphaAt, crossed) {
   return out;
 }
 
+const HELD = { hole: 6.7, heart: 4.9, inner: 10.4, outer: 17, most: 23, lift: 0.3 };
+
+function ring(/** @type {Point} */ at, /** @type {number} */ from, /** @type {number} */ to, /** @type {number} */ a, b = a) {
+  const out = /** @type {Strip} */ ({ points: [], alphas: [] }), sides = 28;
+  const corner = (/** @type {number} */ i, /** @type {number} */ r, /** @type {number} */ alpha) => {
+    out.points.push(at.x + Math.cos(i * 2 * Math.PI / sides) * r, at.y + HELD.lift, at.z + Math.sin(i * 2 * Math.PI / sides) * r);
+    out.alphas.push(alpha);
+  };
+  for (let i = 0; i < sides; i++) {
+    corner(i, from, a); corner(i, to, b); corner(i + 1, to, b);
+    if (from) { corner(i, from, a); corner(i + 1, to, b); corner(i + 1, from, a); }
+  }
+  return out;
+}
+
+/** @param {Point} at a round, which stays seen @param {number} pulse 0 to 1 */
+export function heldOf(at, pulse) {
+  return {
+    hole: ring(at, 0, HELD.hole, 0.9),
+    crown: ring(at, HELD.inner, HELD.outer + (HELD.most - HELD.outer) * pulse, 0.45 + 0.5 * pulse, 0),
+    heart: ring(at, 0, HELD.heart, 1),
+  };
+}
+
 /**
  * The drop of a message and the shade around it.
  * @param {Point[]} way @param {number} head where its front is, as a share of the way

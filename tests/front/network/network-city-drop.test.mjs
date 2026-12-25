@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { bodyOf, dropLight, dropOf, dropWidth, shadeAt } from '../../../web/js/network/network-city-drop-pure.js';
+import { bodyOf, dropLight, dropOf, dropWidth, heldOf, shadeAt } from '../../../web/js/network/network-city-drop-pure.js';
 
 const way = [{ x: 0, y: 1, z: 0 }, { x: 200, y: 1, z: 0 }, { x: 200, y: 1, z: 200 }];
 const xs = (s) => s.points.filter((_, i) => i % 3 === 0), zs = (s) => s.points.filter((_, i) => i % 3 === 2);
@@ -43,4 +43,16 @@ test('a drop and its trail bend with the track, in both directions', () => {
     const { drop, shade } = dropOf(way, head, heading, 4);
     for (const { points } of [drop, shade]) for (let i = 0; i < points.length; i += 3) assert.ok(off(points.slice(i, i + 3)) <= 2.9, `${heading} ${head}`);
   }
+});
+
+test('a held light lies flat over its round, and its crown swells with the pulse', () => {
+  const at = { x: 10, y: 1.3, z: -5 }, low = heldOf(at, 0), high = heldOf(at, 1);
+  const radii = (s) => s.alphas.map((_, i) => Math.round(Math.hypot(s.points[3 * i] - at.x, s.points[3 * i + 2] - at.z) * 10) / 10);
+  const span = (s) => [Math.min(...radii(s)), Math.max(...radii(s))];
+  assert.deepEqual([span(low.hole), span(low.heart), span(low.crown), span(high.crown)],
+    [[0, 6.7], [0, 4.9], [10.4, 17], [10.4, 23]], 'the ring of the track stays seen between them');
+  assert.ok(high.hole.alphas.every((a) => a === 0.9) && high.heart.alphas.every((a) => a === 1));
+  assert.deepEqual([low, high].map((l) => Math.max(...l.crown.alphas)), [0.45, 0.95]);
+  assert.equal(Math.min(...high.crown.alphas), 0);
+  for (const s of Object.values(high)) assert.ok(s.points.every((v, i) => (i % 3 === 1 ? v === 1.3 + 0.3 : Number.isFinite(v))));
 });

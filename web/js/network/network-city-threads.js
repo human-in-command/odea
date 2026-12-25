@@ -14,7 +14,7 @@ import { askRings, clearRings, drawRings, goldWay, hungAt, theHuman } from './ne
 import { circuitTracks, reveal } from './network-circuit-tracks.js';
 import { CIRCUIT_HUMAN, CIRCUIT_ROUTING, circuitTrackWidth } from './network-circuit-tracks-pure.js';
 import { groundTint } from './network-city-towers.js';
-import { dropOf } from './network-city-drop-pure.js';
+import { dropOf, heldOf } from './network-city-drop-pure.js';
 import { MESSAGE_LIFT, THREAD_LIFT, groundRing, thereAt } from './network-city-threads-pure.js';
 import { ROUND, hourMessages, pieceOf, lengthOf, ribbonOf, trackRouter, trackWidth, waysOf } from './network-city-tracks-pure.js';
 import { tracksWorker } from './network-city-worker.js';
@@ -235,6 +235,7 @@ function lots(g, V) {
       if (!laid.pad) add(color, opacity, ribbonOf(pieceOf(t.points, at + cut, 1), width, THREAD_LIFT));
     }
     const hub = g.cityHubs.get(id);
+    (g.ringColors ||= new Map()).set(id, color);
     if (hub && shown.length) add(color, Math.max(opacity, way < 0 ? 0 : OPACITY.round), groundRing(hub, ROUND, THREAD_LIFT, 0.55, 24));
   }
   return [...out.values()];
@@ -321,13 +322,20 @@ function faded(/** @type {any} */ V, /** @type {import('./network-city-drop-pure
  * around it. One without a way is not drawn.
  *
  * @param {{lien: string, sens: string, p: number}[]} active
- */
-export function drawCityMessages(active) {
+ * @param {{thread: string, invite: boolean}[]} [waiting] @param {number} [pulse] */
+export function drawCityMessages(active, waiting = [], pulse = 1) {
   const g = /** @type {any} */ (graph), V = g.V, scene = g.G.scene();
   discard(scene, g.cityMessages);
   g.cityMessages = [];
   if (rendered().forest) return;
-  const { message } = paletteScene();
+  const { message, invite } = paletteScene();
+  for (const { thread, invite: guest } of waiting) {
+    const at = standOf(thread);
+    if (!at || !g.nodes.has(thread) || shownOf(thread) <= 0.5) continue;
+    const { hole, crown, heart } = heldOf(at, pulse);
+    const around = guest ? invite.electron.lueur : g.ringColors?.get(thread) || message.heart;
+    g.cityMessages.push(faded(V, hole, message.shade, 5), faded(V, crown, around, 5.2), faded(V, heart, message.heart, 5.5));
+  }
   g.cityCarried = new Set();   // the wires a message runs along show in full
   for (const x of active) {
     const l = g.links.get(x.lien);
