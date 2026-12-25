@@ -133,9 +133,6 @@ func (s *Service) LoadOpenHumanDeckRemarks(ctx context.Context, deckID, threadID
 	return myRemarks, nil
 }
 
-// DeckRoundRemarks returns the open remarks of the human that the next feedback of
-// version `upTo` carries, whatever the visit or the device they came from. The
-// feedback and the deck read model both read it.
 func (s *Service) DeckRoundRemarks(ctx context.Context, actor domain.Actor, deckID, threadID int64, humanAgentIDs []int64, upTo int) ([]domain.BlockRemark, error) {
 	open, err := s.LoadOpenHumanDeckRemarks(ctx, deckID, threadID, humanAgentIDs, nil)
 	if err != nil {

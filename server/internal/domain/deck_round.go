@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// DeckRoundRemarks returns the remarks the next feedback of version `upTo` carries, in
-// their order: those written on it or before it that no send has taken yet.
 func DeckRoundRemarks(remarks []BlockRemark, sends []DeckSend, upTo int) []BlockRemark {
 	out := make([]BlockRemark, 0, len(remarks))
 	for _, rm := range remarks {
@@ -17,7 +15,6 @@ func DeckRoundRemarks(remarks []BlockRemark, sends []DeckSend, upTo int) []Block
 	return out
 }
 
-// LastSendAt is the time of the latest send, nil without one.
 func LastSendAt(sends []DeckSend) *time.Time {
 	var last *time.Time
 	for i := range sends {

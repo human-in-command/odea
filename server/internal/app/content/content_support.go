@@ -78,8 +78,6 @@ func (s *Service) LookupDeckFeedback(ctx context.Context, actor domain.Actor, th
 	return &contentports.DeckFeedbackLookup{At: *feedbackAt, New: newIDs}
 }
 
-// LastDeckFeedbackAt returns the time of the last feedback gesture on a deck, or nil
-// when the deck has none. Every deck nature has gestures: this is the round boundary.
 func (s *Service) LastDeckFeedbackAt(ctx context.Context, actor domain.Actor, threadID, deckID int64) (*time.Time, error) {
 	sends, err := s.DeckFeedbackSends(ctx, actor, threadID, deckID)
 	if err != nil {
@@ -88,8 +86,6 @@ func (s *Service) LastDeckFeedbackAt(ctx context.Context, actor domain.Actor, th
 	return domain.LastSendAt(sends), nil
 }
 
-// DeckFeedbackSends returns the feedback gestures on a deck, read from the thread it
-// is seen in and the threads it is attached to.
 func (s *Service) DeckFeedbackSends(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]domain.DeckSend, error) {
 	readableTIDs := []int64{threadID}
 	if links, err := s.ListDeckThreads(ctx, actor, threadID, deckID); err == nil && len(links) > 0 {

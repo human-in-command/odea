@@ -28,7 +28,6 @@ func TestAuthorChangeOpensVersion(t *testing.T) {
 func TestReaderVersionGestures(t *testing.T) {
 	t.Parallel()
 	named := func(n int) *int { return &n }
-	// version 3 in draft: the reader reads 2
 	for _, tc := range []struct {
 		name  string
 		named *int

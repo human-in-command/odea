@@ -62,8 +62,6 @@ func (r *ContentRepo) ListThreadParticipantEndpoints(ctx context.Context, thread
 	return out, nil
 }
 
-// ListDeckFeedbackSends returns the feedback gestures posted on a deck in these
-// threads, each with the version it names.
 func (r *ContentRepo) ListDeckFeedbackSends(ctx context.Context, deckID int64, threadIDs []int64) ([]domain.DeckSend, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT COALESCE((event_data->>'round')::int, 0), created_at
