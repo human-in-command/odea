@@ -388,7 +388,7 @@ func (b *scopeTestBridge) GetDeckBlocks(_ context.Context, _ domain.Actor, _, _ 
 	return nil, false
 }
 
-func (b *scopeTestBridge) DeckWaits(_ context.Context, decks []domain.Deck, _ map[int64]bool) (map[int64]domain.DeckWait, error) {
+func (b *scopeTestBridge) DeckWaits(_ context.Context, decks []domain.Deck, _ map[int64]bool, _ map[int64]domain.Deck) (map[int64]domain.DeckWait, error) {
 	b.waitReads++
 	for _, d := range decks {
 		b.waitIDs = append(b.waitIDs, d.ID)

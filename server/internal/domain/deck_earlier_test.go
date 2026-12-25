@@ -41,12 +41,16 @@ func TestEachQuestionKeepsItsOwnChoiceFromAnEarlierVersion(t *testing.T) {
 	t.Parallel()
 	yes, no := "yes", "no"
 	at := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
-	asked := func(status *string, recordedAt int) Block {
-		return Block{ID: 1, Status: status, UpdatedBy: 7, UpdatedAt: at, RecordedAt: recordedAt, Revised: true}
+	asked := func(status *string, recordedAt, firstEdit int) Block {
+		return Block{ID: 1, Status: status, UpdatedBy: 7, UpdatedAt: at, RecordedAt: recordedAt, FirstEdit: firstEdit, Revised: true}
 	}
-	got := UnsentEarlierChoices(nil, map[int][]Block{1: {asked(&yes, 2)}, 2: {asked(&no, 4)}}, []int64{7}, nil, 3)
+	got := UnsentEarlierChoices(nil, map[int][]Block{1: {asked(&yes, 2, 3)}, 2: {asked(&no, 4, 0)}}, []int64{7}, nil, 3)
 	if len(got.Choices) != 2 {
 		t.Errorf("carried %d choices, want one per question", len(got.Choices))
+	}
+	got = UnsentEarlierChoices(nil, map[int][]Block{1: {asked(&yes, 2, 0)}, 2: {asked(&no, 4, 0)}}, []int64{7}, nil, 3)
+	if len(got.Choices) != 1 || *got.Choices[0].Panel.Status != no {
+		t.Errorf("an unchanged question carries its last choice alone: %+v", got.Choices)
 	}
 }
 

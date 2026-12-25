@@ -132,13 +132,13 @@ func (h *Handler) LoadDeckInboxItems(
 		return nil, err
 	}
 
-	drafted, err := h.listAsRead(ctx, deckRows, toReviewByDeck)
+	drafted, read, err := h.listAsRead(ctx, deckRows, toReviewByDeck)
 	if err != nil {
 		return nil, err
 	}
 	items := assembleDeckInboxItems(deckRows, toReviewByDeck, newsByDeck, attachedByDeck, now)
 	// One bulk read for all the decks, never one per deck.
-	waits, err := h.loadDeckWaitsBulk(ctx, items)
+	waits, err := h.loadDeckWaitsBulk(ctx, items, read)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (h *Handler) LoadDeckInboxItems(
 
 // loadDeckWaitsBulk says what each deck waits for, in one read of all of them. The
 // filed flag is the computed state: a deck re-delivered after filing is no longer filed.
-func (h *Handler) loadDeckWaitsBulk(ctx context.Context, items []DeckInboxItem) (map[int64]domain.DeckWait, error) {
+func (h *Handler) loadDeckWaitsBulk(ctx context.Context, items []DeckInboxItem, read map[int64]domain.Deck) (map[int64]domain.DeckWait, error) {
 	decks := make([]domain.Deck, 0, len(items))
 	filed := make(map[int64]bool, len(items))
 	for _, it := range items {
@@ -162,7 +162,7 @@ func (h *Handler) loadDeckWaitsBulk(ctx context.Context, items []DeckInboxItem) 
 		decks = append(decks, domain.Deck{ID: r.ID, ThreadID: r.ThreadID, State: r.DeckState, Round: r.Round, Audience: r.Audience, ArchivedAt: r.ArchivedAt})
 		filed[r.ID] = it.state == "filed"
 	}
-	return h.deps.Content.DeckWaits(ctx, decks, filed)
+	return h.deps.Content.DeckWaits(ctx, decks, filed, read)
 }
 
 func (h *Handler) loadDeckAttachedThreadsBulk(ctx context.Context, userID int64, deckIDs []int64) (map[int64][]domain.DeckThreadLink, error) {

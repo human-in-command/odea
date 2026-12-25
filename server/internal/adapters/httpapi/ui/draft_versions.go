@@ -7,7 +7,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-func (h *Handler) listAsRead(ctx context.Context, rows []DeckInboxRow, toReview map[int64]int) (map[int64]httpx.DeckPreview, error) {
+func (h *Handler) listAsRead(ctx context.Context, rows []DeckInboxRow, toReview map[int64]int) (map[int64]httpx.DeckPreview, map[int64]domain.Deck, error) {
 	decks := make([]domain.Deck, 0, len(rows))
 	for _, r := range rows {
 		if r.ArchivedAt == nil {
@@ -16,7 +16,7 @@ func (h *Handler) listAsRead(ctx context.Context, rows []DeckInboxRow, toReview 
 	}
 	read, err := h.deps.Content.VersionsReadUnderADraft(ctx, decks)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	previews := make(map[int64]httpx.DeckPreview, len(read))
 	for i := range rows {
@@ -30,5 +30,5 @@ func (h *Handler) listAsRead(ctx context.Context, rows []DeckInboxRow, toReview 
 		toReview[r.ID] = domain.OpenChoices(past.Blocks)
 		previews[r.ID] = h.deps.Content.DeckPreviewOf(past.Blocks)
 	}
-	return previews, nil
+	return previews, read, nil
 }

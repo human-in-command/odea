@@ -182,6 +182,21 @@ func blockReadHint(threadID, blockID int64) string {
 	return fmt.Sprintf(" — odea block read %d %d", threadID, blockID)
 }
 
+func headRoom(threadID int64, after string) int {
+	return BreadcrumbLineMax - len(fmt.Sprintf(" \"…\" (thread #%d)%s : GET /v2/threads/%d", threadID, after, threadID))
+}
+
+func shortenBytes(s string, room int) string {
+	if len(s) <= room {
+		return s
+	}
+	cut := max(room-len("…"), 0)
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + "…"
+}
+
 func deckReadHint(threadID, deckID int64) string {
 	return fmt.Sprintf(" — odea deck read %d %d", threadID, deckID)
 }
@@ -254,7 +269,13 @@ func LineDeckDone(who string, deckID int64, title string, threadID int64, subjec
 	if spot < doneTitleMin {
 		spot = doneTitleMin
 	}
-	return BreadcrumbLine(before(shortenRunes(title, spot)), threadID, subject, after)
+	head := before(shortenRunes(title, spot))
+	if over := len(head) - headRoom(threadID, after); over > 0 && dec != nil {
+		t := shortenRunes(*dec, max(len([]rune(*dec))-over, doneTitleMin))
+		dec = &t
+		head = before(shortenRunes(title, spot))
+	}
+	return BreadcrumbLine(shortenBytes(head, headRoom(threadID, after)), threadID, subject, after)
 }
 
 func LineDeckFiledUnanswered(who string, deckID int64, title string, threadID int64, subject string, open int, note string) string {
@@ -271,7 +292,7 @@ func LineDeckFiledUnanswered(who string, deckID int64, title string, threadID in
 	after := note + deckReadHint(threadID, deckID)
 	fixed := len(before("")+" \"") + len(fmt.Sprintf("\" (thread #%d)%s : GET /v2/threads/%d", threadID, after, threadID))
 	spot := max(BreadcrumbLineMax-fixed-min(len(collapseSpaces(subject)), doneSubjectKept), doneTitleMin)
-	return BreadcrumbLine(before(shortenRunes(title, spot)), threadID, subject, after)
+	return BreadcrumbLine(shortenBytes(before(shortenRunes(title, spot)), headRoom(threadID, after)), threadID, subject, after)
 }
 
 const blockHeaderMaxUTF16 = 400

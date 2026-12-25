@@ -56,7 +56,7 @@ func sameQuestion(a, b *string) bool {
 // decks at once: one read of their blocks and open remarks, then the rules of the domain. filed tells which decks the
 // reader has filed as they stand: a deck re-delivered after filing is not filed. Decks that
 // cannot wait for anyone are not read.
-func (s *Service) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[int64]bool) (map[int64]domain.DeckWait, error) {
+func (s *Service) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[int64]bool, read map[int64]domain.Deck) (map[int64]domain.DeckWait, error) {
 	out := make(map[int64]domain.DeckWait, len(decks))
 	var reads []domain.Deck
 	for _, dk := range decks {
@@ -77,13 +77,16 @@ func (s *Service) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[
 	if err != nil {
 		return nil, err
 	}
-	read, err := s.VersionsReadUnderADraft(ctx, reads)
-	if err != nil {
-		return nil, err
+	if read == nil {
+		if read, err = s.VersionsReadUnderADraft(ctx, reads); err != nil {
+			return nil, err
+		}
 	}
-	answered, err := s.stores.Decks.AnsweredDecks(ctx, slices.Collect(maps.Keys(read)))
-	if err != nil {
-		return nil, err
+	answered := map[int64]bool{}
+	if len(read) > 0 {
+		if answered, err = s.stores.Decks.AnsweredDecks(ctx, slices.Collect(maps.Keys(read))); err != nil {
+			return nil, err
+		}
 	}
 	for _, dk := range reads {
 		f := facts[dk.ID]
@@ -91,7 +94,7 @@ func (s *Service) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[
 		dk.GlobalRemarks = f.GlobalRemarks
 		past, underDraft := read[dk.ID]
 		if underDraft {
-			dk.Blocks = past.Blocks
+			dk.Blocks = domain.WithRemarksOf(past.Blocks, f.Blocks)
 		}
 		turn := domain.DeckTurnInputOf(dk, false)
 		turn.Unanswered = underDraft && !answered[dk.ID]
@@ -104,18 +107,16 @@ func (s *Service) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[
 }
 
 func (s *Service) VersionsReadUnderADraft(ctx context.Context, decks []domain.Deck) (map[int64]domain.Deck, error) {
-	out := make(map[int64]domain.Deck)
+	var ids []int64
 	for _, dk := range decks {
-		if domain.DeckState(dk.State) != domain.DeckStateDraft || dk.Round <= 1 || dk.Audience == "agents" {
-			continue
+		if domain.DeckState(dk.State) == domain.DeckStateDraft && dk.Round > 1 && dk.Audience != "agents" {
+			ids = append(ids, dk.ID)
 		}
-		past, _, err := s.stores.Decks.GetDeckForRound(ctx, dk.ThreadID, dk.ID, false, dk.Round-1)
-		if err != nil {
-			return nil, err
-		}
-		out[dk.ID] = past
 	}
-	return out, nil
+	if len(ids) == 0 {
+		return map[int64]domain.Deck{}, nil
+	}
+	return s.stores.Decks.ListVersionsRead(ctx, ids)
 }
 
 // DeckTurn says whose move a deck waits for, for the actor reading it. blocksLoaded
@@ -126,9 +127,17 @@ func (s *Service) DeckTurn(ctx context.Context, actor domain.Actor, threadID int
 	if !domain.DeckTurnNeedsBlocks(state, deck.Round, deck.Audience, deck.ArchivedAt != nil) {
 		return domain.DeckTurnNone, nil
 	}
+	filed := false
+	if actor.UserID > 0 {
+		read, found, err := s.stores.DeckReads.GetDeckReadState(ctx, actor.UserID, deck.ID)
+		if err != nil {
+			return domain.DeckTurnNone, err
+		}
+		filed = found && read.FiledAt != nil
+	}
 	if state == domain.DeckStateDraft {
 		deck.ThreadID = threadID
-		waits, err := s.DeckWaits(ctx, []domain.Deck{deck}, nil)
+		waits, err := s.DeckWaits(ctx, []domain.Deck{deck}, map[int64]bool{deck.ID: filed}, nil)
 		if err != nil {
 			return domain.DeckTurnNone, err
 		}
@@ -140,14 +149,6 @@ func (s *Service) DeckTurn(ctx context.Context, actor domain.Actor, threadID int
 			return domain.DeckTurnNone, err
 		}
 		deck = full
-	}
-	filed := false
-	if actor.UserID > 0 {
-		read, found, err := s.stores.DeckReads.GetDeckReadState(ctx, actor.UserID, deck.ID)
-		if err != nil {
-			return domain.DeckTurnNone, err
-		}
-		filed = found && read.FiledAt != nil
 	}
 	return domain.DeckTurnOf(domain.DeckTurnInputOf(deck, filed)), nil
 }

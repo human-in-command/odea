@@ -286,7 +286,18 @@ func (h *Handler) handleUIGetDeck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	view, err := h.deps.Content.DeckVersionView(r.Context(), actor, threadID, deck, versionAsked(r, detail.Round), detail.PendingRemarkIDs)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	httpx.WriteJSON(w, http.StatusOK, uiDeckDetailResponse{
+		VersionView:        versionViewToJSON(view),
 		DeckDetailResponse: detail,
 		OriginAnswerable:   h.originAnswerable(r, actor, deck),
 	})
@@ -522,4 +533,22 @@ func deckListRows(
 		items = append(items, item)
 	}
 	return items
+}
+
+func versionAsked(r *http.Request, current int) int {
+	if asked := httpx.QueryInt(r, "round", 0); asked > 0 && asked < current {
+		return asked
+	}
+	return current
+}
+
+func versionViewToJSON(view *domain.DeckVersionView) *apiv3.DeckVersionView {
+	if view == nil {
+		return nil
+	}
+	out := &apiv3.DeckVersionView{Since: view.Since, Hidden: view.Hidden, Removed: []apiv3.DeckRemovedPanel{}}
+	for _, p := range view.Removed {
+		out.Removed = append(out.Removed, apiv3.DeckRemovedPanel{ID: p.ID, Excerpt: p.Excerpt})
+	}
+	return out
 }

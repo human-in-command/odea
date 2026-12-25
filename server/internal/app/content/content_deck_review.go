@@ -62,6 +62,28 @@ func (s *Service) DeckOnScreen(ctx context.Context, actor domain.Actor, threadID
 	return deck, nil
 }
 
+func (s *Service) DeckVersionView(ctx context.Context, actor domain.Actor, threadID int64, shown domain.Deck, version int, pending []int64) (*domain.DeckVersionView, error) {
+	if version <= 1 {
+		return nil, nil
+	}
+	sends, err := s.DeckFeedbackSends(ctx, actor, threadID, shown.ID)
+	if err != nil {
+		return nil, err
+	}
+	since := domain.LastSentVersion(sends, version)
+	if since == 0 {
+		return nil, nil
+	}
+	base, _, err := s.GetDeckForRound(ctx, actor, threadID, shown.ID, false, since)
+	if err != nil {
+		return nil, err
+	}
+	return domain.NewDeckVersionView(domain.DeckVersionViewInput{
+		Shown: shown.Blocks, Base: base.Blocks, HumanAgentIDs: s.LoadOperatorHumanAgentIDs(ctx, actor.UserID, 0),
+		Sends: sends, PendingRemarks: pending, Version: version,
+	}), nil
+}
+
 // SendDeckFeedback marks the deck seen, closes the version answered on a deck
 // editable there and posts the feedback message, in one transaction. A version
 // delivered since keeps its state, its filing and its read counters.

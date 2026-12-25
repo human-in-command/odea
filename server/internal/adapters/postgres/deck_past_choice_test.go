@@ -103,6 +103,14 @@ func TestChoiceOnThePreviousVersion(t *testing.T) {
 				t.Errorf("the choice of version 1 lost its author: %v by %d, reader %v", b.Status, b.UpdatedBy, humans)
 			}
 		}
+		grouped, err := repo.ListVersionsRead(ctx, []int64{deck.ID})
+		if err != nil {
+			t.Fatalf("read the versions together: %v", err)
+		}
+		if got := grouped[deck.ID]; got.Title != past.Title || len(got.Blocks) != len(past.Blocks) ||
+			domain.OpenChoices(got.Blocks) != domain.OpenChoices(past.Blocks) {
+			t.Errorf("the grouped read %q %d blocks differs from version 1 %q %d blocks", got.Title, len(got.Blocks), past.Title, len(past.Blocks))
+		}
 		current, err := repo.GetBlock(ctx, threadID, panel.ID)
 		if err != nil {
 			t.Fatalf("read the panel: %v", err)

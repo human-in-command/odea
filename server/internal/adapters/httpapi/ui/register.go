@@ -27,7 +27,7 @@ type ContentBridge interface {
 	GetDeckBlocks(ctx context.Context, actor domain.Actor, threadID, deckID int64, archived bool) ([]httpx.BlockResponse, bool)
 	VersionsReadUnderADraft(ctx context.Context, decks []domain.Deck) (map[int64]domain.Deck, error)
 	DeckPreviewOf(blocks []domain.Block) httpx.DeckPreview
-	DeckWaits(ctx context.Context, decks []domain.Deck, filed map[int64]bool) (map[int64]domain.DeckWait, error)
+	DeckWaits(ctx context.Context, decks []domain.Deck, filed map[int64]bool, read map[int64]domain.Deck) (map[int64]domain.DeckWait, error)
 }
 
 // FileDeckSystemMessage holds a pre-built review-exit system message payload.
