@@ -15,11 +15,11 @@ func TestAChoiceNotSentGoesWithTheNextVersion(t *testing.T) {
 	}
 	later := sent.Add(time.Hour)
 	earlier := map[int][]Block{1: {
-		choice(1, &yes, later, true),  // edited since: goes
-		choice(2, &yes, later, false), // carried onto the version sent
-		choice(3, &yes, sent, true),   // already sent
-		choice(4, &no, later, false),  // answered again, same panel
-		choice(5, &no, later, false),  // unchanged, no answer since: goes
+		choice(1, &yes, later, true),
+		choice(2, &yes, later, false),
+		choice(3, &yes, sent, true),
+		choice(4, &no, later, false),
+		choice(5, &no, later, false),
 	}}
 	now := []Block{choice(1, nil, later, false), choice(2, &yes, later, false), choice(4, &yes, later, false)}
 	got := UnsentEarlierChoices(now, earlier, []int64{human}, []DeckSend{{Round: 1, At: sent}}, 2)
