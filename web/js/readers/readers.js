@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, readers.js:
- * 100% pure front-end universal viewer entry point for rich attachments (`inlineReaderCard`,
- * `openReaderAttachment`, `wireMarkdownReader`).
- *
- * Format-specific mounters live in `readers-office.js` (PDF, Word, Spreadsheets, PowerPoint)
- * and `readers-text-archives.js` (ODF, EPUB, ZIP, code, diff, JSON, SVG, Markdown); vendored
- * script loaders and strict DOM sanitization live in `readers-shared.js`.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { clear, errorBox, h, readFile, doSessionName, when } from '../core/core.js';
@@ -27,7 +18,6 @@ import {
  */
 
 /**
- * An attachment as the readers see it: the fields of its server record that they use.
  * @typedef {{
  *   id?: number | string, name?: string, nom?: string, type?: string, content_type?: string,
  *   size?: number, author?: unknown, auteur?: unknown, created_at?: string | null
@@ -35,8 +25,6 @@ import {
  */
 
 /**
- * Options of `inlineReaderCard`: `num` the attachment's number in the thread, `compact` a
- * smaller card without the date and author, `legende` its caption, `telecharger` its download.
  * @typedef {{
  *   num?: number | string, compact?: boolean, legende?: string,
  *   telecharger?: (status: HTMLElement) => void
@@ -44,20 +32,16 @@ import {
  */
 
 /**
- * Options of `openReaderAttachment`: `telecharger` the download of the attachment, if offered.
  * @typedef {{ telecharger?: ((attachment: ReaderAttachment) => void) | null }} OpenOptions
  */
 
 export { wireMarkdownReader };
-
-// ==================== UNIVERSAL ENTRY POINT ====================
 
 /** @type {Map<string, Promise<ArrayBuffer>>} */
 const bytesCache = new Map();
 const BYTES_CACHE_MAX = 24;
 
 /**
- * The bytes of an attachment, read once and kept for the last 24 attachments.
  * @param {number | string} tid
  * @param {number | string | undefined} id
  * @returns {Promise<ArrayBuffer>}
@@ -79,7 +63,6 @@ function readBytesAttachment(tid, id) {
 }
 
 /**
- * Mounts the reader of the detected mode, and resolves with its cleanup (or null).
  * @param {ReaderInfo} info
  * @param {string} fileName
  * @param {ArrayBuffer} buffer
@@ -103,9 +86,6 @@ async function mountModeReader(info, fileName, buffer, ctx) {
 }
 
 /**
- * Renders directly in place (`inline: true`) the full interactive reader of an attachment,
- * already open without a prior click, with an "⤢ Agrandir" button to switch to a full-screen
- * modal if wanted.
  * @param {number | string} tid
  * @param {ReaderAttachment} attachment
  * @param {InlineOptions} [opts]
@@ -207,17 +187,15 @@ export function inlineReaderCard(tid, attachment, opts = {}) {
 }
 
 /**
- * The reader currently open in the full-screen viewer, if any: its `fermer` closes it.
  * @type {{ fermer: () => void } | null}
  */
 let openReader = null;
 
 /**
- * Opens `attachment` in the full-screen viewer suited to its format.
  * @param {number | string} tid
  * @param {ReaderAttachment} attachment
  * @param {OpenOptions} [opts]
- * @returns {Promise<boolean>} false when the attachment has no rich reader
+ * @returns {Promise<boolean>}
  */
 export async function openReaderAttachment(tid, attachment, opts = {}) {
   const info = detectAttachmentReader(attachment);

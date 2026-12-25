@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-readers-pure.js:
- * Bilingual EN/FR texts for file readers, sketch, and viewer.
- */
 
 export const TEXTS = {
   fr: {

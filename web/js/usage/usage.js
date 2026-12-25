@@ -1,12 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — usage.js: the Consumption (`/usage`) screen entry point.
- * Mounts `#usage-top-slot` (points 1–4 rendered by `usage-top.js` from an unfiltered
- * 24h snapshot) above `#usage-explore-slot` (points 5–8 mounted by `usage-explore.js`).
- * Guards against hidden-view renders, aborts in-flight requests on route departure,
- * throttles `odea:change` refreshes, and preserves open `<select>` controls.
- * Native ES module, no build tool; lazy-loaded by `screens.js`.
- */
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 
@@ -52,8 +44,7 @@ function view() {
 }
 
 /**
- * True only when the Usage screen is mounted and actively displayed.
- * Prevents hidden-view background fetches and late renders after navigating away.
+ * Guards against hidden-view background fetches and late renders after navigating away.
  * @returns {boolean}
  */
 export function isUsageViewActive() {
@@ -63,7 +54,6 @@ export function isUsageViewActive() {
   return el.classList.contains('on');
 }
 
-/** Aborts all in-flight Usage top and exploration requests. */
 export function abortUsageInFlight() {
   if (topAbort) {
     topAbort.abort();
@@ -152,10 +142,7 @@ function ensureMounted(el) {
 }
 
 /**
- * Loads the unfiltered top summary and refreshes the mounted exploration panel.
- * Explicit navigations (`full === true`) and stale context-filter returns always reload
- * even under active filters; background ticks (`full === false`) pause while interacting
- * with controls or while exploring a filtered selection.
+ * Explicit navigations/context changes force reload; background ticks pause while filtered/interacting.
  * @param {boolean} [full]
  * @param {unknown} [opts]
  */

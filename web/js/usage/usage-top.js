@@ -1,9 +1,3 @@
-/*
- * Odea — usage-top.js: DOM renderer for the unfiltered top half of the Usage screen
- * (lot 2 of #1336 / #1380): headline status, paid/free/local quota windows,
- * handoffs & standby counts, and average call cost by context size.
- * Pure view-models live in `usage-top-pure.js`.
- */
 // @ts-check
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
@@ -19,7 +13,6 @@ import { buildContextCostModel, buildHandoffsModel, buildHeadlineModel,
 import { buildQuotaDetailModel } from './usage-quota-share-pure.js';
 
 let quotasExpanded = false;
-/** Quota rows whose detail drawer is open, keyed by "<tier>:<tool_account_id>". */
 const expandedQuotaKeys = new Set();
 
 /** @param {ReturnType<typeof buildHeadlineModel>} model @returns {HTMLElement|null} */
@@ -55,8 +48,7 @@ function renderQuotaBar(r) {
 }
 
 /**
- * Renders the quota detail drawer from the pure model; absent when the model is null:
- * no number guessed (strict ground truth).
+ * Ground truth: omit drawer when model is null rather than guessing.
  * @param {ReturnType<typeof buildQuotaDetailModel>} model @returns {HTMLElement|null}
  */
 function renderQuotaDrawer(model) {
@@ -115,7 +107,6 @@ function renderSubscriptionsCard(model, sub, nowMs, quotaEstimates = []) {
   /** @type {HTMLElement | null} */
   let sectionEl = null;
   /**
-   * Rebuilds the card; `focusSel` restores keyboard focus where the click came from.
    * @param {string} [focusSel]
    */
   const rerender = (focusSel) => {
@@ -129,7 +120,6 @@ function renderSubscriptionsCard(model, sub, nowMs, quotaEstimates = []) {
     }
   };
   /**
-   * Detail drawer under a row, only when a measured estimate exists (never guessed).
    * @param {string} key @param {'paid'|'free'|'local'} tier @param {number} id
    */
   const drawerFor = (key, tier, id) => {
@@ -149,7 +139,6 @@ function renderSubscriptionsCard(model, sub, nowMs, quotaEstimates = []) {
     },
   });
   /**
-   * Wraps a row and its drawer (absent drawer = nothing to detail).
    * @param {string} key @param {'paid'|'free'|'local'} tier @param {number} id @param {HTMLElement} rowEl
    */
   const wrapRow = (key, tier, id, rowEl) => h('div', { class: 'ut-qrow-wrap', 'data-quota-key': key }, rowEl, drawerFor(key, tier, id));
@@ -253,8 +242,6 @@ function renderContextCostCard(model) {
 }
 
 /**
- * Renders points 1 to 4 of the Usage screen into `container`.
- * Hides the container cleanly when none of the lot 1 top fields are served yet.
  * @param {HTMLElement|null} container
  * @param {UiUsageResponse|null|undefined} usage
  * @param {number} [nowMs]

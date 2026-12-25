@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-messages-pure.js:
- * Bilingual EN/FR texts for messages, attachments, activity, and sections.
- */
 
 export const TEXTS = {
   fr: {

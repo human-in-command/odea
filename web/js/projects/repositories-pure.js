@@ -1,14 +1,9 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, repositories-pure.js:
- * pure filtering, badge classification, form parsing and pre-flight formatting
- * for the Repositories ("Dépôts") panel. Neither DOM nor network.
- */
 
 import { projectMachines } from './repositories-machines-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3ProjectView} ProjectView */
-/** @typedef {Partial<ProjectView>} Project what the helpers read of a project */
+/** @typedef {Partial<ProjectView>} Project */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MachineOverview} Machine */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MachineRepository} MachineRepository */
 /** @typedef {MachineRepository & {machine: string, host: Machine}} SheetlessRepository */
@@ -19,7 +14,6 @@ import { projectMachines } from './repositories-machines-pure.js';
 export const FILTERS = ['all', 'active', 'to_review', 'stale', 'archived'];
 
 /**
- * Returns true if `repo` matches the selected filter chip.
  * @param {Project | null | undefined} repo
  * @param {string} filter
  * @returns {boolean}
@@ -42,7 +36,6 @@ export function matchesFilter(repo, filter) {
 }
 
 /**
- * Activity score of a repository (top-level or nested under `activity`).
  * @param {Project | null | undefined} repo
  */
 export function repoActivityScore(repo) {
@@ -53,7 +46,6 @@ export function repoActivityScore(repo) {
 }
 
 /**
- * Sorts repositories with active, highest-activity projects first.
  * @template {Project} P
  * @param {P[] | null | undefined} items
  * @returns {P[]}
@@ -74,7 +66,6 @@ export function sortRepositoriesByActivity(items) {
 }
 
 /**
- * Extracts active machine presences with online/offline status for a project card.
  * @param {Project | null | undefined} repo
  * @param {Machine[] | null | undefined} machines
  */
@@ -104,9 +95,6 @@ export function cardMachines(repo, machines) {
 }
 
 /**
- * The machine signature of a project across the catalog: each machine it is on,
- * with its online state, sorted. Two projects with the same signature stand on the
- * same machines in the same state.
  * @param {Project} project
  * @param {Machine[] | null | undefined} machines
  * @returns {string}
@@ -119,16 +107,8 @@ function machineSignature(project, machines) {
 }
 
 /**
- * What the footer of a project card shows about its machines, as a list of
- * `{kind}` descriptors (`none`, `offline`, or `host` with `machine`, `online`, `path`):
- * - no machine at all: `none`;
- * - no machine online: a single `offline` warning, the one case that needs attention;
- * - every machine online and every project of the catalog on the same machines in the
- *   same state (`projects`): nothing, the chips would repeat on every card;
- * - otherwise one `host` chip per machine.
- * `projects` is the whole catalog (unfiltered); it defaults to the project alone.
- */
-/**
+ * Omit host chips when every catalog project shares identical online machines;
+ * `projects` must be unfiltered.
  * @param {Project} project
  * @param {Machine[] | null | undefined} machines
  * @param {Project[]} [projects]
@@ -145,7 +125,6 @@ export function cardMachineChips(project, machines, projects = [project]) {
 }
 
 /**
- * Builds compact localized activity counters for a project card.
  * @param {Project | null | undefined} repo
  * @param {TranslateCount} tnFn
  */
@@ -161,7 +140,6 @@ export function formatActivitySummary(repo, tnFn) {
 }
 
 /**
- * Filters and searches repositories in memory (preserving activity priority).
  * @template {Project} P
  * @param {P[] | null | undefined} items
  * @param {string} filter
@@ -189,10 +167,6 @@ export function filterRepositories(items, filter, query) {
 }
 
 /**
- * Merges server `who-handles` results with local repository filtering.
- * Projects matched by `who-handles` appear first in ranked order (`handles` >
- * `referred` > `out_of_scope`, activity-weighted), annotated with `_match`.
- * Remaining local matches (e.g. by machine name or agent handle) follow.
  * @template {Project} P
  * @param {P[] | null | undefined} items
  * @param {Partial<import('../../../tests/front/types/api.generated.js').Apiv3WhoHandlesResponse> | null | undefined} whResponse
@@ -233,8 +207,6 @@ export function mergeWhoHandlesResults(items, whResponse, filter, query) {
 }
 
 /**
- * Computes `{ initialRepo, initialMachine }` prefill for opening a new thread
- * directly on a project. Picks the first online machine when available.
  * @param {Project | null | undefined} repo
  * @param {Machine[] | null | undefined} machines
  */
@@ -258,7 +230,6 @@ export function projectLaunchPrefill(repo, machines) {
 }
 
 /**
- * Counts items per filter chip.
  * @param {Project[] | null | undefined} items
  */
 export function filterCounts(items) {
@@ -273,7 +244,6 @@ export function filterCounts(items) {
 }
 
 /**
- * Splits a multiline textarea into trimmed non-empty lines.
  * @param {string | null | undefined} text
  */
 export function parseLines(text) {
@@ -284,7 +254,6 @@ export function parseLines(text) {
 }
 
 /**
- * Formats a list of strings as one line per item.
  * @param {string[] | null | undefined} items
  */
 export function joinLines(items) {
@@ -292,7 +261,6 @@ export function joinLines(items) {
 }
 
 /**
- * Parses `topic | target_display_name` lines into reference objects.
  * @param {string | null | undefined} text
  */
 export function parseReferenceLines(text) {
@@ -308,7 +276,6 @@ export function parseReferenceLines(text) {
 }
 
 /**
- * Formats internal reference objects as `topic | target_display_name` lines.
  * @param {Partial<import('../../../tests/front/types/api.generated.js').Apiv3ReferenceEntry>[] | null | undefined} refs
  */
 export function formatReferenceLines(refs) {
@@ -320,7 +287,6 @@ export function formatReferenceLines(refs) {
 }
 
 /**
- * Returns the list of status badge descriptors `{ kind, tone }` for a repository.
  * @param {Project | null | undefined} repo
  */
 export function repoBadges(repo) {
@@ -338,7 +304,6 @@ export function repoBadges(repo) {
 }
 
 /**
- * Short title shown in list cards (title if set, otherwise display name).
  * @param {Project | null | undefined} repo
  */
 export function cardHeading(repo) {
@@ -347,13 +312,10 @@ export function cardHeading(repo) {
   return title || repo.display_name || '';
 }
 
-// Separators between a project's name and its tagline in a sheet title ("Name — what it is").
 const HEADING_SEPARATORS = [' — ', ' – ', ' - ', ' : ', ': ', ' | '];
 
 /**
- * The short name of a project card: the sheet title up to its first tagline separator
- * ("Source Matrix — Data analysis platform" gives "Source Matrix"); the whole heading when
- * there is none. The description already says the rest; the full title goes in the tooltip.
+ * Strip tagline suffix on cards because description shows it and full title sits in tooltip.
  * @param {Project | null | undefined} repo
  */
 export function cardShortHeading(repo) {
@@ -389,7 +351,6 @@ const KNOWN_PF_FIELDS = new Set([
 ]);
 
 /**
- * Localizes a pre-flight field path such as `mission` or `out_of_scope[0]`.
  * @param {string | null | undefined} field
  * @param {Translate} tFn
  */
@@ -407,7 +368,6 @@ export function formatPreflightField(field, tFn) {
 }
 
 /**
- * Localizes a structured pre-flight issue `{ field, kind, matched, message, suggestion }`.
  * @param {Partial<import('../../../tests/front/types/api.generated.js').Apiv3PreflightIssue> | null | undefined} issue
  * @param {Translate} tFn
  */
@@ -438,7 +398,6 @@ export function formatPreflightIssue(issue, tFn) {
 }
 
 /**
- * Localizes semicolon-separated server `mark_reason` messages in the active UI language.
  * @param {string | null | undefined} raw
  * @param {Translate} tFn
  * @param {TranslateCount} [tnFn]
@@ -470,24 +429,19 @@ export function formatMarkReason(raw, tFn, tnFn) {
 }
 
 /**
- * The address of the sheet of the project `id`.
  * @param {number | string | undefined} id
  */
 export const projectPath = (id) => `/projects/${id}`;
 
 /**
- * The address of a project a machine declares without a sheet.
  * @param {string} machine
  * @param {string | null | undefined} key
  */
 export function sheetlessPath(machine, key) {
-  return `/projects/sans-fiche/${encodeURIComponent(machine)}/${encodeURIComponent(/** @type {string} */ (key))}`; // encodes any value as its text
+  return `/projects/sans-fiche/${encodeURIComponent(machine)}/${encodeURIComponent(/** @type {string} */ (key))}`; // encodeURIComponent coerces null/undefined to string
 }
 
 /**
- * What the address of the Projects screen asks to open: `{id}` (the sheet of a
- * project), `{machine, key}` (a project without a sheet), or null (the list
- * alone). `segments`: the segments after `projects`.
  * @param {string[] | null | undefined} segments
  */
 export function projectsTarget(segments) {
@@ -500,7 +454,6 @@ export function projectsTarget(segments) {
 }
 
 /**
- * Formats one before/after value from a repository sheet diff for compact display.
  * @param {unknown} val
  * @param {string} [emptyLabel]
  */
@@ -521,7 +474,6 @@ export function formatDiffValue(val, emptyLabel = '(empty)') {
 }
 
 /**
- * Builds the localized summary line for a "For You" project sheet alert card.
  * @param {Partial<import('../../../tests/front/types/api.generated.js').ForYouProjectAlertJSON> | null | undefined} alert
  * @param {Translate} tFn
  */
@@ -549,7 +501,6 @@ export function formatProjectAlertSummary(alert, tFn) {
 }
 
 /**
- * Returns the active repository mandate object, or null when none is active.
  * @param {Project | null | undefined} repo
  */
 export function activeMandate(repo) {
@@ -559,7 +510,6 @@ export function activeMandate(repo) {
 }
 
 /**
- * Returns previously revoked mandates from `mandate_history` (newest first).
  * @param {Project | null | undefined} repo
  */
 export function revokedMandates(repo) {

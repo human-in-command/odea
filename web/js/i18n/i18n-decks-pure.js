@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-decks-pure.js:
- * Bilingual EN/FR texts for decks.
- */
 
 export const TEXTS = {
   fr: {

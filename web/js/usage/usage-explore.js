@@ -1,12 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — usage-explore.js:
- * Interactive exploration half of the Usage screen (#1381, points 5–8 of #1336):
- * single filter bar, Rhythm chart, Compare breakdown, and paginated Notable sessions.
- * Supports instant client-side metric switching, non-destructive option menus,
- * AbortController cancellation, and hidden-view guards.
- * Native ES module, no build tool; zero innerHTML.
- */
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel} Apiv3CognitiveLevel */
@@ -250,7 +242,7 @@ function renderExploreBody(st) {
   }
   const computedCompare = recomputeCompareForMetric(st.data.compare, st.filter.metric);
   const slots = assignCompareColorSlots(computedCompare && computedCompare.rows);
-  // The top of the screen says it for the unfiltered view only.
+  // Unread banner sits in the top summary for unfiltered 24h views.
   const unread = isUnfiltered24hFilter(st.filter) ? null : unreadSentence(st.data.unread);
   appendAll(clear(st.gridSlot), [
     unread ? h('div', { class: 'error-line', role: 'status', text: unread }) : null,
@@ -334,8 +326,7 @@ function updateExploreFilter(st, next, opts = {}) {
   st.detailsById.clear();
   abortMinuteFetches(st);
   st.visibleSessionsLimit = EXPLORE_SESSIONS_PAGE_SIZE;
-  // Zero synchronous full body redraw before response: update controls, highlight groupBy
-  // immediately, and mark the body busy while the request runs.
+  // Update controls and mark busy in place before response so focus/scroll survive.
   syncExploreFilterBar(st);
   syncCompareGroupByPills(st.gridSlot, st.filter.groupBy);
   setExploreBusy(st, true);
@@ -422,7 +413,6 @@ function mountExploreFilterControls(st, filterHost) {
 }
 
 /**
- * Mounts the Usage exploration controller into `rootEl` (e.g. `#usage-explore-slot`).
  * @param {HTMLElement} rootEl
  * @param {MountExploreOptions} options
  */

@@ -1,12 +1,4 @@
-/*
- * Odea v2 — the user's interface, readers-pptx.js:
- * PowerPoint reader (.pptx via JSZip): reads the slides and their media, then draws each slide
- * on a canvas with its shapes, lists, tables and images. The pure OOXML extraction is in
- * readers-pure.js (re-exported from readers-ooxml-pure.js).
- *
- * Imports `readers-shared.js` and `readers-pure.js`; never imports `readers.js`.
- */
-
+// Never import readers.js (avoids circular imports).
 import { tp } from '../i18n/i18n-pure.js';
 import { clear, h } from '../core/core.js';
 import { extractPptxSlideModel, parsePptxPresentation, parseRelsXml } from './readers-pure.js';
@@ -17,12 +9,10 @@ import { buildDomClean, bytesToBase64, imageMimeByName, loadJsZip } from './read
  * @typedef {import('./readers-shared.js').JsZipArchive} JsZipArchive
  */
 
-// ==================== 4. POWERPOINT READER (.pptx via JSZip) ====================
-
 /**
  * @param {JsZipArchive} zip
  * @param {string} filePath
- * @returns {Promise<string>} the text of the entry, or `''` when it is missing
+ * @returns {Promise<string>}
  */
 function readZipText(zip, filePath) {
   const f = zip.file(filePath);
@@ -30,7 +20,6 @@ function readZipText(zip, filePath) {
 }
 
 /**
- * A reader of the media files of a deck as data URLs, each read once.
  * @param {JsZipArchive} zip
  * @returns {(filePath: string) => Promise<string>}
  */
@@ -50,7 +39,6 @@ function makeMediaReader(zip) {
 }
 
 /**
- * Reads the slides of a deck in their presentation order, with their notes.
  * @param {JsZipArchive} zip
  * @param {{ slides: string[], cx: number, cy: number }} meta
  * @returns {Promise<ReturnType<typeof extractPptxSlideModel>[]>}
@@ -72,8 +60,6 @@ async function readPptxSlides(zip, meta) {
 }
 
 /**
- * Builds the canvas of one slide: positioned blocks when every element has a frame, a flow
- * otherwise. Returns `null` when `isCurrent()` turns false while an image loads.
  * @param {ReturnType<typeof extractPptxSlideModel>} d
  * @param {{ ratio: number }} meta
  * @param {(filePath: string) => Promise<string>} readMediaUrl
@@ -123,7 +109,6 @@ async function renderPptxSlideCanvas(d, meta, readMediaUrl, isCurrent) {
 }
 
 /**
- * Mounts a deck: one slide at a time, with a list of slides on a wide reader, and the arrow keys.
  * @param {ArrayBuffer} buffer
  * @param {ReaderContext} ctx
  * @returns {Promise<(() => void) | null>}

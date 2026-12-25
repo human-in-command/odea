@@ -1,13 +1,4 @@
-/*
- * Odea v2 — the user's interface, readers-shared.js:
- * vendored library lazy loaders (PDF.js, Mammoth, SheetJS, JSZip, Highlight.js), base64 and
- * MIME helpers, strict DOM HTML sanitizer (`buildDomClean`), and Markdown renderer wiring
- * shared across the attachment reader modules (`readers.js`, `readers-office.js`,
- * `readers-text-archives.js`).
- *
- * Leaf module: never imports `readers.js`, `readers-office.js` or `readers-text-archives.js`.
- */
-
+// Leaf module: never import readers.js, readers-office.js, or readers-text-archives.js (avoids cycles).
 import { innerPath } from '../core/paths-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { h } from '../core/core.js';
@@ -21,15 +12,9 @@ let promiseJsPdf = null;
 /** @type {((text: string) => unknown) | null} */
 var renderMarkdownFn = null;
 
-/*
- * The parts of the vendored libraries the readers use. The vendored files are not typed, so
- * these types declare exactly the calls made on them, in the reader modules.
- */
-
+// Local contracts for untyped vendored libraries.
 /**
- * What a reader mounts into: `tools` (its toolbar), `body` (its scrollable content), `isOpen()`
- * (false once the reader is closed, so a late step stops) and `inline` (true when the reader sits
- * in the page instead of the full-screen viewer).
+ * `isOpen()` turns false on close so pending async steps abort.
  * @typedef {{ tools: HTMLElement, body: HTMLElement, isOpen: () => boolean, inline?: boolean }} ReaderContext
  */
 
@@ -54,7 +39,6 @@ var renderMarkdownFn = null;
 /** @typedef {{ loadAsync: (data: ArrayBuffer) => Promise<JsZipArchive> }} JsZipLib */
 
 /**
- * Registers the Markdown renderer the text readers use for their "rendered" view.
  * @param {unknown} fn
  */
 export function wireMarkdownReader(fn) {
@@ -67,8 +51,7 @@ export function getRenderMarkdownFn() {
 }
 
 /**
- * Reads a library the vendored script exposes as a browser global, by its name. The globals
- * are not declared to the typecheck; the caller states the library's type where it uses it.
+ * Vendored globals are untyped; callers assert the library type.
  * @template T
  * @param {string} name
  * @returns {T | undefined}
@@ -78,7 +61,6 @@ function vendorGlobal(name) {
 }
 
 /**
- * Loads a classic vendored script once and resolves with the global it exposes.
  * @template T
  * @param {string} file
  * @param {() => T | undefined} readGlobal
@@ -150,16 +132,15 @@ export function imageMimeByName(name) {
     webp: 'image/webp', svg: 'image/svg+xml' })[ext] || 'image/png';
 }
 
-// -- Strict DOM sanitizing (Mammoth / EPUB / Highlight) ------------------------------------
-
 const DOC_TAGS = new Set([
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'ul', 'ol', 'li', 'blockquote',
   'pre', 'code', 'strong', 'b', 'em', 'i', 'u', 's', 'sup', 'sub', 'br', 'hr',
   'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'div', 'section', 'article',
 ]);
 
+// Security boundary: attachment HTML (Mammoth, EPUB, highlighting) is untrusted, so only
+// whitelisted tags and attributes are copied into the DOM (scripts, styles, frames dropped).
 /**
- * Copies a parsed node into the document, keeping only the allowed tags and attributes.
  * @param {Node} node
  * @returns {Node | null}
  */
@@ -204,8 +185,6 @@ function cloneClean(node) {
 }
 
 /**
- * Sanitizes an HTML string into a DOM subtree (scripts, styles, frames and unknown
- * attributes are dropped).
  * @param {string} rawHtml
  * @param {string} [conteneurTag]
  * @param {string} [cssClass]

@@ -1,10 +1,3 @@
-/*
- * Odea v2 — repositories-tags.js:
- * the spaces and compliance marks of a project: the pills of its card and sheet header, and the
- * clicks that save them.
- *
- * Native ES module, no build tool; imported by repositories.js.
- */
 
 import { api, h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -31,7 +24,6 @@ function renderZdrPill(repo) {
 }
 
 /**
- * The project of the list with this id, if the list was read.
  * @param {TagsState} state
  * @param {number} id
  */
@@ -41,7 +33,6 @@ function projectInList(state, id) {
 }
 
 /**
- * One click on a space pill (or "All") saves the project's spaces on the server.
  * @param {TagsState} state
  * @param {ProjectView} repo
  * @param {string} clickedKey
@@ -80,9 +71,7 @@ async function setContextTags(state, repo, clickedKey) {
 }
 
 /**
- * The controls of a project card or its sheet, in one row: the space pills (+ "All"),
- * then its compliance marks ("Client ZDR", plus "No supervised subscription" on the sheet).
- * Two aria groups on purpose: spaces read as spaces, compliance as compliance.
+ * Separate aria groups so screen readers distinguish spaces from compliance marks.
  * @param {TagsState} state
  * @param {ProjectView} repo
  * @param {boolean} [onSheet]
@@ -101,8 +90,6 @@ function renderContextTags(state, repo, onSheet = false) {
 }
 
 /**
- * One click on "Client ZDR" or "No supervised subscription" turns that mark of the project
- * on or off.
  * @param {TagsState} state
  * @param {ProjectView} repo
  * @param {Mark} field
@@ -142,7 +129,7 @@ function renderMarkSwitch(state, repo, field) {
 }
 
 /**
- * Not offered on a project that is only personal: it has no client.
+ * Hidden on personal-only projects (no client).
  * @param {TagsState} state
  * @param {ProjectView} repo
  */
@@ -153,8 +140,6 @@ function renderClientZdrSwitch(state, repo) {
 }
 
 /**
- * The read-only space label of a card header (All, or resolved space labels), in the
- * accent tint (ZDR marks carry the warn tint); nothing when the project carries no space.
  * @param {TagsState} state
  * @param {Partial<ProjectView> | null | undefined} repo
  */
@@ -164,7 +149,6 @@ function renderContextLabel(state, repo) {
 }
 
 /**
- * The pill renderers of the Projects screen.
  * @param {TagsState} state
  */
 export function createRepositoriesTags(state) {

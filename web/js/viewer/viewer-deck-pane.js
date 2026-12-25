@@ -1,11 +1,3 @@
-/*
- * Odea v2 — viewer-deck-pane.js:
- * Review-deck side panel inside the full-screen image viewer: caption, section context,
- * block history, remarks list, choice buttons, multi-line remark composer with draft
- * persistence, and panel collapse/expand toggle.
- *
- * Native ES module, no build tool; leaf module imported by `viewer.js`.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { appendAll, clear, h, doSessionName, when } from '../core/core.js';
@@ -20,18 +12,14 @@ import { panelAdvice, panelOfBlock, panelQuestion, remarkSubject } from './viewe
  */
 
 /**
- * A choice of the review, as the workshop offers it on a block.
  * @typedef {{ cle: string, libelle: string, classe?: string }} DeckChoice
  */
 
 /**
- * The state of a block: its status (`status`) and its remarks (their count or list).
  * @typedef {{ status: string | null, remarks: unknown }} DeckState
  */
 
 /**
- * The document assembly the panel works on: it gives the choices, state, remarks and the
- * actions of a block. Built by the document screens (`decks-screen-card-head.js`).
  * @typedef {{
  *   choix: (bid: string) => DeckChoice[],
  *   lire: (bid: string) => DeckState,
@@ -50,9 +38,6 @@ import { panelAdvice, panelOfBlock, panelQuestion, remarkSubject } from './viewe
  */
 
 /**
- * The options of `createDeckPane`: the document `tid` and its assembly `A`, the image shown
- * (`getItem`), the button that reopens the folded panel, the viewer root (`getRoot`), the
- * measure and strip updates of the viewer, and the icons.
  * @typedef {{
  *   tid: number | string, A: DeckAssembly, getItem: () => Partial<ViewerImage>,
  *   paneButton: HTMLElement, getRoot: () => HTMLElement | null, measure: () => void,
@@ -60,8 +45,6 @@ import { panelAdvice, panelOfBlock, panelQuestion, remarkSubject } from './viewe
  * }} PaneOptions
  */
 
-
-// The panel of a deck image, folded or not, from one opening to the next.
 const KEY_PANE = 'odea.visio.volet';
 
 export function foldedPane() {
@@ -79,7 +62,6 @@ function recordPane(folded) {
 }
 
 /**
- * The live state of one panel: its elements, the assembly and the flags of a pending action.
  * @typedef {{
  *   opts: PaneOptions, tid: number | string, A: DeckAssembly, err: HTMLElement, remAccount: HTMLElement,
  *   remN: HTMLElement, input: HTMLTextAreaElement, choiceRow: HTMLElement, buttons: HTMLButtonElement[],
@@ -93,7 +75,6 @@ function recordPane(folded) {
  */
 
 /**
- * Creates the elements of the panel (not yet wired).
  * @param {PaneOptions} opts
  * @returns {PaneState}
  */
@@ -112,7 +93,6 @@ function createPaneState(opts) {
   const voAdv = h('p', { class: 'video-q-adv', hidden: true });
   const qBlock = h('div', { class: 'video-q-block', hidden: true }, voQ, voAdv);
   const remAbout = h('p', { class: 'video-rem-about' });
-  // Content of the panel: caption, section, block history, remarks of the shown block
   const voLeg = h('p', { class: 'video-vo-leg' });
   const voSection = h('div', { class: 'video-vo-sec' });
   const voHist = h('div', { class: 'video-vo-hist', hidden: true });
@@ -333,7 +313,6 @@ function layoutStrip(S) {
 }
 
 /**
- * The state of the shown block (set status, remarks), reread after each action.
  * @param {PaneState} S
  */
 function reread(S) {
@@ -374,7 +353,6 @@ async function decide(S, key) {
 }
 
 /**
- * Sends the text of the composer as a remark on the shown block.
  * @param {PaneState} S
  */
 async function send(S) {

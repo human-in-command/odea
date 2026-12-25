@@ -1,9 +1,3 @@
-/*
- * Odea — usage-top-pure.js: pure view-model builders and formatters for the top half
- * of the Usage screen (lot 2 of #1336 / #1380): headline status, paid/free/local
- * quota windows, handoffs & standby counts, and average call cost by context size.
- * Zero DOM, zero browser globals; tested by `tests/front/usage/usage-top.test.mjs`.
- */
 // @ts-check
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
@@ -138,7 +132,6 @@ export function hasUsageTopData(usage) {
 }
 
 /**
- * Builds the closed-list headline view model from `usage.headline`.
  * @param {Apiv3UsageHeadline|null|undefined} h
  * @param {number} [nowMs]
  * @param {string|null|undefined} [lang]
@@ -232,7 +225,6 @@ export function buildHeadlineModel(h, nowMs = Date.now(), lang = undefined, subs
 }
 
 /**
- * Formats a paid quota window row; `verdict === 'full'` always renders "Épuisé"/"Exhausted".
  * @param {Apiv3UsagePaidQuotaWindow} w
  * @param {number} nowMs
  * @param {string|null|undefined} [lang]
@@ -335,7 +327,6 @@ function buildPaidQuotaRow(w, nowMs, lang, quotaEstimates = [], unread = undefin
 }
 
 /**
- * Formats a free or local account row (shown even at 0 calls).
  * @param {Apiv3UsageAccountActivity} a
  * @param {'free'|'local'} tier
  * @param {number} nowMs
@@ -367,15 +358,12 @@ function buildActivityRow(a, tier, nowMs, lang) {
 }
 
 /**
- * Builds the quotas & tiers block view model from `usage.subscriptions`.
- * Collapsed by default: exposes only paid windows under pressure; when expanded,
- * exposes all paid windows plus free and local accounts.
  * @param {Apiv3UsageSubscriptionsSummary|null|undefined} sub
  * @param {number} [nowMs]
  * @param {string|null|undefined} [lang]
  * @param {boolean} [expanded]
  * @param {Apiv3UsagePaidQuotaEstimate[]} [quotaEstimates]
- * @param {readonly string[]} [unread] the parts of the answer that could not be read
+ * @param {readonly string[]} [unread]
  */
 export function buildSubscriptionsModel(sub, nowMs = Date.now(), lang = undefined, expanded = false, quotaEstimates = [], unread = undefined) {
   if (!sub) return null;
@@ -426,7 +414,6 @@ export function buildSubscriptionsModel(sub, nowMs = Date.now(), lang = undefine
 }
 
 /**
- * Builds the handoffs & standby view model from `usage.handoffs` (numbers only).
  * @param {Apiv3UsageHandoffsSummary|null|undefined} ho
  * @param {string|null|undefined} [lang]
  */
@@ -466,7 +453,6 @@ export function buildHandoffsModel(ho, lang = undefined) {
 }
 
 /**
- * Builds the long-conversation cost view model from `usage.context_cost` (no tuning advice).
  * @param {Apiv3UsageContextCostSummary|null|undefined} cc
  * @param {string|null|undefined} [lang]
  */

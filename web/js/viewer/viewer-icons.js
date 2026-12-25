@@ -1,15 +1,6 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, viewer-icons.js:
- * the line icons of the full-screen viewer (drawn as SVG paths, the color of the text) and the
- * button that carries one, with its label and an optional caption.
- *
- * Native ES module, no build tool.
- */
 
 import { h } from '../core/core.js';
-
-// -- the icon ----------------------------------------------------------------------------
 
 const NS = 'http://www.w3.org/2000/svg';
 /**
@@ -44,7 +35,6 @@ export const ICONS = {
 };
 
 /**
- * A button of the viewer: an icon, its label, an optional text, and its click.
  * @param {string} cssClass
  * @param {string} icon
  * @param {string} label

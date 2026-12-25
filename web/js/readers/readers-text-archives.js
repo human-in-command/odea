@@ -1,13 +1,4 @@
-/*
- * Odea v2 — the user's interface, readers-text-archives.js:
- * OpenDocument (.odt/.odp), EPUB, interactive ZIP archive explorer, syntax-highlighted code
- * (Highlight.js), unified diff/patch, collapsible JSON tree, isolated SVG preview, and rich
- * Markdown readers.
- *
- * Imports `readers-shared.js`, `readers-pure.js` and `attachments-pure.js`; never imports
- * `readers.js` or `readers-office.js`.
- */
-
+// Never import readers.js or readers-office.js (avoids circular imports).
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { appendAll, clear, h } from '../core/core.js';
 import { readableSize } from '../attachments/attachments-pure.js';
@@ -28,11 +19,8 @@ import {
  */
 
 /**
- * The reader mode of a text file: the language its code is highlighted with, when known.
  * @typedef {{ ext: string, langage?: string | null }} TextInfo
  */
-
-// ==================== 5. ODF (.odt / .odp) & EPUB & ZIP READER ====================
 
 /**
  * @param {OdfBlock[]} blocks
@@ -61,7 +49,6 @@ async function renderBlocksOdf(blocks, zip) {
 }
 
 /**
- * Mounts an OpenDocument text, or a presentation as one page per slide.
  * @param {ArrayBuffer} buffer
  * @param {ReaderContext} ctx
  * @returns {Promise<null>}
@@ -106,7 +93,6 @@ export async function mountOdf(buffer, ctx) {
 }
 
 /**
- * The full path of the first `rootfile` of an EPUB container, or `''`.
  * @param {XmlNode} n
  * @returns {string}
  */
@@ -120,7 +106,6 @@ function findRootfilePath(n) {
 }
 
 /**
- * Mounts an EPUB: its chapters in reading order, one at a time.
  * @param {ArrayBuffer} buffer
  * @param {ReaderContext} ctx
  * @returns {Promise<null>}
@@ -190,7 +175,6 @@ export async function mountEpub(buffer, ctx) {
 const ZIP_ENTRY_MAX = 15 * 1024 * 1024;
 
 /**
- * Mounts a ZIP archive: its files in a list, each opened on click (the README first).
  * @param {ArrayBuffer} buffer
  * @param {ReaderContext} ctx
  * @returns {Promise<null>}
@@ -265,11 +249,7 @@ export async function mountZip(buffer, ctx) {
   return null;
 }
 
-// ==================== 6. CODE, DIFF, JSON, MARKDOWN & SVG ====================
-
 /**
- * Renders a text with its line numbers, highlighted when the library loads and the text has at
- * most 3,000 lines (6,000 lines are shown plain beyond that).
  * @param {string} text
  * @param {string} fileName
  * @param {string | null | undefined} [forceLanguage]
@@ -281,7 +261,7 @@ async function renderBlockCode(text, fileName, forceLanguage = null, wrap = fals
   if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
   const frame = h('div', { class: `lct-code-frame${wrap ? ' wrap' : ''}` });
 
-  // Beyond 3,000 lines, direct display without heavy highlighting
+  // Skip syntax highlighting above 3,000 lines to avoid UI freeze.
   if (lines.length <= 3000) {
     try {
       const hljs = await loadHighlight();
@@ -331,7 +311,6 @@ function textCopyButton(text) {
 }
 
 /**
- * Mounts a source file: highlighted, with a toggle for wrapping long lines.
  * @param {string} text
  * @param {TextInfo} info
  * @param {ReaderContext} ctx
@@ -363,7 +342,6 @@ export async function mountCode(text, info, ctx) {
 }
 
 /**
- * Mounts a unified diff: one section per file, with its additions and removals.
  * @param {string} text
  * @param {ReaderContext} ctx
  * @returns {null}
@@ -402,7 +380,6 @@ export function mountDiff(text, ctx) {
 }
 
 /**
- * A collapsible tree of a parsed JSON value, one node per object or array.
  * @param {string | number | null} key
  * @param {unknown} val
  * @param {number} [depth]
@@ -436,7 +413,6 @@ function buildNodeJson(key, val, depth = 0) {
 }
 
 /**
- * Mounts a JSON document as a tree, or as its raw code; a JSON Lines file is one value per line.
  * @param {string} text
  * @param {TextInfo} info
  * @param {ReaderContext} ctx
@@ -485,7 +461,6 @@ export async function mountJson(text, info, ctx) {
 }
 
 /**
- * Mounts an SVG image, isolated in an image frame, with its code one click away.
  * @param {ArrayBuffer} buffer
  * @param {string} text
  * @param {ReaderContext} ctx
@@ -512,6 +487,8 @@ export async function mountSvg(buffer, text, ctx) {
     } else {
       btnCode.textContent = tp('lect.xml_code');
       backgroundBtn.hidden = false; lessBtn.hidden = false; moreBtn.hidden = false;
+      // XSS isolation: render the SVG via a data: URL inside <img> and never inline it in the DOM
+      // so embedded scripts cannot execute.
       const img = h('img', { class: 'lct-svg-img', src: url, alt: tp('lect.svg_preview') });
       const mVb = /viewBox\s*=\s*["']\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)/i.exec(text);
       const mW = /<svg[^>]*\bwidth\s*=\s*["']\s*([\d.]+)\s*(?:px)?\s*["']/i.exec(text);
@@ -533,7 +510,6 @@ export async function mountSvg(buffer, text, ctx) {
 }
 
 /**
- * Mounts a Markdown document rendered, or as its source when no renderer is wired.
  * @param {string} text
  * @param {ReaderContext} ctx
  * @returns {Promise<null>}

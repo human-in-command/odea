@@ -1,10 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — usage-explore-filter.js:
- * Mounts and updates the Usage exploration filter bar in place so background refreshes
- * and filter selections never destroy or close an open `<select>` dropdown.
- * Native ES module, no build tool; zero innerHTML.
- */
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel} Apiv3CognitiveLevel */
@@ -67,8 +61,7 @@ function isSelectFocused(select) {
 }
 
 /**
- * Updates a `<select>` element's `<option>` nodes in place only when options changed and
- * the control is not currently focused/open.
+ * Skip rewriting <option> nodes while focused so an open dropdown stays open.
  * @param {HTMLSelectElement} select
  * @param {Array<{ value: string, label: string }>} options
  * @param {string} currentValue
@@ -161,7 +154,6 @@ function customRangeLabel(filter, data) {
 }
 
 /**
- * Builds the four filter `<select>` fields and their deferred-sync metadata.
  * @param {() => ExploreFilterState | null} getFilter
  * @param {FilterBarCallbacks} cb
  */
@@ -202,7 +194,6 @@ function createSelectFields(getFilter, cb) {
 }
 
 /**
- * Builds the persistent filter bar DOM nodes and select sync metadata.
  * @param {() => ExploreFilterState | null} getFilter
  * @param {FilterBarCallbacks} cb
  */
@@ -423,8 +414,7 @@ function refreshFilterBarLabels(dom, state, cb) {
 }
 
 /**
- * Mounts a persistent Usage filter bar into `hostEl` and returns `{ update, updateLabels, hasFocusedSelect }`.
- * Updating state modifies attributes/options in place without tearing down the bar DOM.
+ * Updates controls in place rather than rebuilding DOM so open dropdowns survive refreshes.
  * @param {HTMLElement} hostEl
  * @param {FilterBarCallbacks} cb
  */

@@ -1,13 +1,8 @@
 // @ts-check
-/*
- * Odea v2 — repositories-services-pure.js:
- * The published services of a project: what the card shows and each one's measured exposure.
- * DOM-free; tested in tests/front/projects/repositories.test.mjs.
- */
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').OwnServiceJSON} OwnService */
 
-/** Summarizes collector-measured exposure and audit status for a service card.
+/**
  * @param {OwnService} service
  */
 export function serviceExposureSummary(service) {
@@ -32,8 +27,7 @@ export function serviceExposureSummary(service) {
 }
 
 /**
- * The services read from their request: null when it failed, never an empty list, so that
- * the card can tell "not read" from "none published".
+ * Ground truth: resolve to null on read failure to distinguish unread from none published.
  * @param {Promise<import('../../../tests/front/types/api.generated.js').ServicesPayload>} request
  */
 export function readServices(request) {
@@ -41,8 +35,6 @@ export function readServices(request) {
 }
 
 /**
- * What the services card of a project shows. `items` is null when they could not be read,
- * which is not the same as none published: the card then says so. Null when there is no card.
  * @param {Array<import('../../../tests/front/types/api.generated.js').ServiceItemJSON>|null|undefined} items
  * @returns {{unread: boolean, items: OwnService[]}|null}
  */

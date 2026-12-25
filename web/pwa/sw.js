@@ -1,35 +1,7 @@
-// The Odea service worker: make the interface installable and keep its shell available
-// offline. It is served at /sw.js, at the root, so that its scope (/) covers every screen
-// path (/, /fils/118…). The old one (/v2/ui/sw.js, scope /v2/ui/) removes itself: see
-// sw-removal.js.
-//
-// Strategies, simple and readable:
-// - the static shell (page, odea.css, the css/ stylesheets, the js/ modules): cache-first;
-// - the heavy vendor libraries (3D, KaTeX, Mermaid: frozen, see PROVENANCE.md in the vendor/
-//   folders): a separate cache that does not follow front versions;
-// - invalidation: GET /api/v3/ui/version, which changes when index.html, odea.css or a js/
-//   module changes. The version is read once per navigation: the promise is set at
-//   navigation time and shared by all subresources of the load, so there is one round trip,
-//   not one per served file. When it changes, the old cache is dropped and the shell is
-//   precached again, with a single run in flight: concurrent requests await the same promise
-//   instead of each starting their own. The page already offers to reload when the version
-//   changes, so the SW adds nothing visible;
-// - /api/ and /v2/ calls: network only, NEVER cached. The API talks to the real service;
-//   offline, the app degrades (the existing refresh failure states apply);
-// - navigation to a screen: network first (the served page is up to date by construction),
-//   the cached shell as a fallback. It is the same page for every screen path, stored under
-//   "/".
-// Activation: install precaches the new shell atomically and then calls skipWaiting() so
-// open tabs and installed PWAs do not remain pinned to an obsolete SW across deployments
-// (notably when a release removes or renames an ES module). Activate drops older caches
-// and calls clients.claim().
-
-// Prefix distinct from the old SW (agora-shell): its removal empties its own cache without
-// touching this one.
+// Distinct from legacy agora-shell so sw-removal.js never purges this cache.
 const PREFIX = 'odea-racine';
-const PAGE = '/';  // the page, the same for every screen path
-// The ES modules of the interface: the closed MODULES list of routes/ui.py, copied here. A
-// module added there must be added here, otherwise it is missing offline.
+const PAGE = '/';
+// Offline fallback matching web/js/**/*.js (enforced by tests/front/architecture.test.mjs).
 const MODULES = [
   'activity/activity-pure.js',
   'activity/activity-threads-pure.js',
@@ -618,17 +590,11 @@ const MODULES = [
 const JS = '/static/js/';
 const SHELL_CORE = [PAGE, '/static/odea.css', '/static/icons/icon-64.png?v=3'];
 const SHELL = [...SHELL_CORE, ...MODULES.map((m) => JS + m)];
-// The stylesheets split out of odea.css (static/css/) and the live JS module set are read
-// from /api/v3/ui/version at each navigation. An added, renamed, or removed file changes
-// the version and lets even an older SW precache the live asset list without hitting 404s.
+// Live asset list read per navigation so an older SW avoids 404s when files are added/removed.
 const CSS = '/static/css/';
 let readSheets = [];
 let readModules = [];
-// Vendored by the instance, frozen (PROVENANCE.md in the vendor/ folders) and heavy (5.5 MB
-// for the three): not precached, kept as they are loaded, in a cache of their own that is
-// not dropped at each front version. Bump VENDOR_VERSION by hand when a PROVENANCE.md
-// changes: activation then empties the old cache, and the vendor files are loaded again on
-// first use.
+// Vendor assets (~5.5 MB, frozen) live in a separate cache; bump VENDOR_VERSION when PROVENANCE.md changes.
 const VENDOR_VERSION = 1;
 const VENDOR_PREFIX = 'odea-vendor';
 const CACHE_VENDOR = VENDOR_PREFIX + '-' + VENDOR_VERSION;
@@ -642,24 +608,17 @@ const VENDOR = ['/static/vendor/agora-3d.js',
                 '/static/vendor/lecteurs/xlsx.full.min.js',
                 '/static/vendor/lecteurs/jszip.min.js',
                 '/static/vendor/lecteurs/highlight.min.js'];
-// Paths that are never a screen (chemins.py, RESERVES): a navigation to them goes to the
-// server, without the shell as a fallback.
+// Server-owned paths bypassed by navigation fallback to avoid serving the SPA shell instead of server routes.
 const RESERVED = ['/api', '/v2', '/static', '/docs', '/redoc', '/openapi.json', '/sw.js',
                   '/favicon.ico', '/ui', '/guest', '/passerelle', '/gateway', '/healthz', '/readyz', '/metrics'];
 const under = (filePath, p) => filePath === p || filePath.startsWith(p + '/');
 const STATIC = new Set([...SHELL, ...VENDOR]);
 
-// The name of the current cache, in memory: the browser can stop the SW and restart it,
-// which resets the variable. It then falls back to the only existing odea-racine-* cache
-// (the purge leaves just one).
+// SW restarts clear globals; falls back to the single surviving odea-racine-* cache.
 let myCache = null;
-// The front version, read once per navigation: the promise is set at navigation time (set
-// again at each one, otherwise a kept promise would pin the old version on later reloads)
-// and reused by every subresource of the load. The SW can be stopped in between: the
-// variable resets, and the next request sets it again.
+// Reset per navigation so reloads never stay pinned to an older version; shared by subresources.
 let versionPromise = null;
-// The shell re-precache in flight: all requests that hit a stale version await the same
-// promise instead of each starting one. The shell is downloaded once, not once per request.
+// Single-flight precache promise so concurrent requests do not download the shell multiple times.
 let preload = null;
 
 async function cacheName() {
@@ -683,26 +642,17 @@ function shellAssets() {
   return [...SHELL_CORE, ...mods, ...readSheets];
 }
 
-// A fresh version read, set as the promise of the load: its failure matters to those
-// awaiting it (the cache in place is then enough: the app degrades), not to the SW alone.
 function setVersion() {
   versionPromise = readVersion();
+  // Failures are handled by callers awaiting versionPromise; this only prevents an unhandled rejection.
   versionPromise.catch(() => {});
   return versionPromise;
 }
 
-// The version of the current load: the shared promise, set by the navigation, or here if a
-// request arrives without a navigation (install, or only subresources after the SW
-// restarts).
 function frontVersion() {
   return versionPromise || setVersion();
 }
 
-// The up-to-date cache: the version of the load decides the name. When it changes, the old
-// cache is dropped and the shell is precached again, with a single run in flight (concurrent
-// requests await the same promise). Atomic: the whole shell or nothing, never a mix of old
-// shell and new page. Offline (the read or the precache fails), the cache in place is
-// enough: the app degrades, it does not break.
 async function currentCache() {
   for (;;) {
     const name = PREFIX + '-' + (await frontVersion());
@@ -711,7 +661,8 @@ async function currentCache() {
       preload = (async () => {
         const cache = await caches.open(name);
         try {
-          await cache.addAll(shellAssets());  // atomic: the whole shell, or nothing
+          // Atomic precache: avoid mixing an old shell with a new page.
+          await cache.addAll(shellAssets());
         } catch (e) {
           await caches.delete(name);
           throw e;
@@ -720,16 +671,17 @@ async function currentCache() {
           if (key.startsWith(PREFIX) && key !== name) await caches.delete(key);
         myCache = name;
       })().finally(() => { preload = null; });
-      preload.catch(() => {});  // the failure is carried by those awaiting it
+      // Failures are handled by callers awaiting preload; this only prevents an unhandled rejection.
+      preload.catch(() => {});
     }
-    await preload;  // ours, or the one started before us: go back and check
+    await preload;
   }
 }
 
 async function serveShell(query, filePath) {
   let cache = null;
   if (VENDOR.includes(filePath)) {
-    cache = await caches.open(CACHE_VENDOR);  // frozen: their cache does not depend on the version
+    cache = await caches.open(CACHE_VENDOR);
   } else {
     try {
       cache = await currentCache();
@@ -738,8 +690,7 @@ async function serveShell(query, filePath) {
       try { freshVersion = await versionPromise; } catch (_) {}
       const staleName = await cacheName();
       if (freshVersion && PREFIX + '-' + freshVersion !== staleName) {
-        // Online with a newer version live, but precaching failed (e.g. a removed module
-        // on an older SW): nudge SW update and prefer network over stale cached assets.
+        // Newer version live but precaching failed (e.g. removed module on older SW): nudge SW update and prefer network.
         if (self.registration && self.registration.update) {
           self.registration.update().catch(() => {});
         }
@@ -753,13 +704,13 @@ async function serveShell(query, filePath) {
   }
   const inCache = cache && await cache.match(filePath);
   if (inCache) return inCache;
-  const answer = await fetch(query);  // first use, or empty cache
+  const answer = await fetch(query);
   if (cache && answer.ok) await cache.put(filePath, answer.clone());
   return answer;
 }
 
 async function serveNavigation(query) {
-  setVersion();  // the read of the load: one per navigation, shared by the subresources
+  setVersion();
   try {
     const answer = await fetch(query);
     const name = await cacheName();
@@ -774,9 +725,7 @@ async function serveNavigation(query) {
 }
 
 self.addEventListener('install', (event) => {
-  // Precache the new shell first, then skipWaiting() so open tabs and installed PWAs do
-  // not stay pinned to an obsolete SW across deployments. If precaching fails (offline),
-  // installation fails and the browser keeps the previous active SW.
+  // Precache before skipWaiting() so tabs never stay pinned to an obsolete SW; offline install fails safely.
   event.waitUntil(currentCache().then(() => self.skipWaiting()));
 });
 
@@ -789,7 +738,7 @@ self.addEventListener('activate', (event) => {
           || key.startsWith('agora-shell')
           || key.startsWith('agora-racine')
           || key.startsWith('agora-vendor'))
-        await caches.delete(key);  // agora-shell: the cache of the old SW
+        await caches.delete(key);
     await self.clients.claim();
   })());
 });
@@ -800,7 +749,7 @@ self.addEventListener('fetch', (event) => {
   const filePath = url.pathname;
   if (event.request.mode === 'navigate') {
     if (!RESERVED.some((p) => under(filePath, p))) event.respondWith(serveNavigation(event.request));
-    return;  // /ui, /v2/ui/ and the rest: to the server (redirect, 404…)
+    return;
   }
   if (STATIC.has(filePath)
       || (filePath.startsWith(CSS) && filePath.endsWith('.css'))
@@ -809,5 +758,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (under(filePath, '/api') || under(filePath, '/v2'))
-    event.respondWith(fetch(event.request));  // the API: network only
+    // Network-only: never cache API responses.
+    event.respondWith(fetch(event.request));
 });

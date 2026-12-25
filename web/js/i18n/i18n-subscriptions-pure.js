@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-subscriptions-pure.js:
- * Bilingual EN/FR texts for subscriptions, plans, levels, and models.
- */
 
 export const TEXTS = {
   fr: {

@@ -1,11 +1,3 @@
-/*
- * Odea v2 — repositories-cards.js:
- * read-only and presence detail cards of a Project sheet (drifts, active agents, showable
- * sheet, internal metadata, measured machine presences, and sheetless repository pane).
- *
- * Native ES module, no build tool; imported by repositories.js.
- */
-
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('./repositories.js').RepositoriesCtx} Ctx */
 /** @typedef {import('./repositories-pure.js').ProjectView} ProjectView */
@@ -48,8 +40,6 @@ function renderDriftsCard(ctx, repo) {
 }
 
 /**
- * A project a machine declares without a sheet: where it is, its box on the
- * machine, and the way to its sheet.
  * @param {Ctx} ctx
  */
 function renderSheetlessPane(ctx) {
@@ -247,10 +237,6 @@ function renderMeasuredPresence(ctx, measured) {
 }
 
 /**
- * One machine of a project: its name, the path of the presence (and its role),
- * the state of its connector, its collector-measured state, then a line per
- * declared repository that meets the presence (its box, "Ignore");
- * the ignored ones folded.
  * @param {Ctx} ctx
  * @param {MachineBlock} block
  */
@@ -259,7 +245,7 @@ function machineBlock(ctx, { machine, path, role, archived, online, measured, ho
   const shown = repositories.filter((d) => !isIgnored(d));
   const ignoredOnes = repositories.filter(isIgnored);
   const trust = host ? trustedRoots((host.inventory && host.inventory.roots) || []) : [];
-  // Declared repositories come from a host: `host` is null only when there are none to draw.
+  // Declared repositories require a host: null only when none exist to draw.
   const declaring = /** @type {Machine} */ (host);
   const isOnline = typeof online === 'boolean' ? online : Boolean(host && host.connector && host.connector.alive);
   return h('div', { class: 'rp-machine' },
@@ -268,7 +254,6 @@ function machineBlock(ctx, { machine, path, role, archived, online, measured, ho
       h('code', { class: 'rp-machine-path', text: path }),
       archived ? pill(tp('repos.presence_archived'), 'muted') : null,
       host ? tagConnector(host) : null),
-    // The role is free text (what the machine hosts for the project): its own line.
     role ? h('div', { class: 'rp-muted rp-machine-role', text: role }) : null,
     renderMeasuredPresence(ctx, measured),
     shown.map((d) => repoLine(declaring, d, trust, ctx.loadRepositories)),
@@ -278,7 +263,6 @@ function machineBlock(ctx, { machine, path, role, archived, online, measured, ho
 }
 
 /**
- * The presence form: declare the project on a machine (path, role).
  * @param {Ctx} ctx
  * @param {ProjectView} repo
  */
@@ -330,8 +314,6 @@ function presenceForm(ctx, repo) {
 }
 
 /**
- * The machines of the project (`projectMachines`): on each, what approves it
- * there, then the way to declare it on one more machine.
  * @param {Ctx} ctx
  * @param {MachineBlock[]} entries
  */
@@ -359,7 +341,6 @@ function renderMachinesCard(ctx, repo) {
 }
 
 /**
- * Creates the Project sheet detail card renderers bound to the Projects screen controller.
  * @param {Ctx} ctx
  */
 export function createRepositoriesCards(ctx) {

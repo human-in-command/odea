@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — usage-quota-share-pure.js:
- * Pure formatting and state classification helpers for estimated quota shares,
- * margins, and session quota attribution. DOM-free.
- */
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaEstimate} Apiv3UsagePaidQuotaEstimate */
@@ -29,7 +24,6 @@ function msg(key, vars, lang) {
 }
 
 /**
- * Formats a decimal number with 1 fraction digit using the locale separator.
  * @param {number} n
  * @param {'fr'|'en'} lang
  * @returns {string}
@@ -40,7 +34,6 @@ function formatOneDecimal(n, lang) {
 }
 
 /**
- * Formats the 24 h gauge variation (rise) of a paid subscription.
  * @param {number|null|undefined} deltaPct
  * @param {'fr'|'en'} lang
  * @returns {string}
@@ -53,13 +46,6 @@ export function formatGaugeDelta(deltaPct, lang) {
 }
 
 /**
- * Formats an estimated quota share with its margin and measurement count.
- * Closed states:
- * - outside_quota (free/local): "outside quota" / "hors quota"
- * - insufficient_gauge | no_session_measures (or 0 measurements / missing share): "share unknown" / "part inconnue"
- * - measured with < 3 measurements or missing margin: "margin unknown (N meas.)" / "marge inconnue (N mes.)"
- * - measured with >= 3 measurements & margin: "~X.X ± Y.Y pts (N meas.)" / "~X,X ± Y,Y pts (N mes.)"
- * - any other combination: "" (no number)
  * @param {Pick<Apiv3UsagePaidQuotaEstimate, 'status'|'measure_count'|'estimated_share_pct'|'error_margin_pct'>|null|undefined} est
  * @param {string|null|undefined} [lang]
  * @param {{ billingTier?: Apiv3BillingTier }} [opts]
@@ -94,8 +80,6 @@ export function formatQuotaShareText(est, lang = undefined, opts = undefined) {
 }
 
 /**
- * Classifies a subscription card's quota state into a closed set of states.
- * Priority: outside_quota -> exhausted -> idle -> no_reading -> no_margin -> measured -> unknown.
  * @param {Apiv3UsagePaidQuotaEstimate|null|undefined} est
  * @param {{ billingTier?: Apiv3BillingTier, exhausted?: boolean, idle?: boolean }|null|undefined} [acct]
  * @param {string|null|undefined} [lang]
@@ -148,11 +132,7 @@ export function classifyQuotaCardState(est, acct = undefined, lang = undefined) 
 }
 
 /**
- * Builds the quota detail drawer view model from a paid estimate, completed by its
- * paid window when provided (saturation horizon, remaining reserve).
- * Returns null when no estimate exists: no drawer, no guessed number (strict ground truth).
- * Line keys form a closed list: state, share, gauge_delta, measures, unpriced, unsplit,
- * horizon, reserve.
+ * Strict ground truth: null when unmeasured so no number is guessed.
  * @param {Apiv3UsagePaidQuotaEstimate|null|undefined} est
  * @param {Apiv3UsagePaidQuotaWindow|null|undefined} [win]
  * @param {string|null|undefined} [lang]
@@ -215,7 +195,6 @@ export function buildQuotaDetailModel(est, win = undefined, lang = undefined) {
 }
 
 /**
- * Formats a session's quota share for the sessions list 7th cell and detail view.
  * @param {number|null|undefined} sharePct
  * @param {number|null|undefined} marginPct
  * @param {string|null|undefined} billingTier
@@ -235,9 +214,7 @@ export function formatSessionQuotaShare(sharePct, marginPct, billingTier, lang =
 }
 
 /**
- * Builds the session quota attribution block of the session detail. Shown only for a
- * paid session with a known share: free and local sessions, and sessions without a share,
- * get no block (null), so no number is guessed (strict ground truth).
+ * Strict ground truth: null when unmeasured so no number is guessed.
  * @param {number|null|undefined} sharePct
  * @param {number|null|undefined} marginPct
  * @param {string|null|undefined} billingTier

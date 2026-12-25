@@ -1,8 +1,3 @@
-/*
- * Odea v2 — the user's interface, i18n.js:
- * EN/FR language selector in the "⋯" menu, live application on the shell of the interface
- * (lock screen, first run, tabs, menu, filters) and synchronization across tabs.
- */
 
 import { $, $$, h } from '../core/core.js';
 import { KEY, writeLanguage, LANGUAGES, effectiveLanguage, LABELS, readLanguage, normalizeLanguage, setAppLanguage, translate } from './i18n-pure.js';
@@ -22,7 +17,6 @@ const groups = [];
 setAppLanguage(langActive);
 
 /**
- * Translates `key` into the active language.
  * @param {string} key
  * @param {object} [vars]
  * @returns {string}
@@ -86,7 +80,6 @@ function applyNavLanguage() {
   }
 }
 
-/** Lock screen. */
 function applyLockLanguage() {
   const lockTitle = $('#lock-form .lock-title');
   if (lockTitle) lockTitle.textContent = t('lock.title');
@@ -108,7 +101,6 @@ function applyLockLanguage() {
   if (lockInv) lockInv.textContent = t('lock.have_invitation');
 }
 
-/** First run. */
 function applySetupLanguage() {
   const setupTitle = $('#setup-form .lock-title');
   if (setupTitle) setupTitle.textContent = t('setup.title');
@@ -125,7 +117,6 @@ function applySetupLanguage() {
   if (setupGo) setupGo.textContent = t('setup.submit');
 }
 
-/** Options ⋯ menu. */
 function applyMenuLanguage() {
   const menuBtn = $('#menu-btn');
   if (menuBtn) menuBtn.title = t('nav.options_title');
@@ -161,7 +152,6 @@ function applyMenuLanguage() {
   }
 }
 
-/** Threads view: header, filters, New thread button. */
 function applyThreadsLanguage() {
   const fTitle = $('#view-threads .section-title');
   if (fTitle) fTitle.textContent = t('threads.title');
@@ -179,7 +169,6 @@ function applyThreadsLanguage() {
   if (nfBtn) { nfBtn.textContent = t('threads.new_btn'); nfBtn.title = t('threads.new_title'); }
 }
 
-/** Network view: static headers. */
 function applyNetworkLanguage() {
   const ovSess = $('#ov-sessions .panel-title');
   if (ovSess) setFirstText(ovSess, t('network.sessions') + ' ');
@@ -187,12 +176,10 @@ function applyNetworkLanguage() {
   if (ovDrawer) setFirstText(ovDrawer, t('network.drawer_title') + ' ');
   const ovClose = $('#ov-drawer-close');
   if (ovClose) ovClose.setAttribute('aria-label', t('network.close'));
-  // The static prompt of the thread column, before any chosen thread.
   const emptyThread = $('#thread-vide');
   if (emptyThread) emptyThread.textContent = t('threads.choose');
 }
 
-/** aria-label and static texts of the index.html shell. */
 function applyShellLanguage() {
   const arias = [
     ['#activite-pop', 'shell.activity_now'], ['#releve-auto-pop', 'shell.auto_handoff'],
@@ -206,13 +193,11 @@ function applyShellLanguage() {
   if (emptyClean) emptyClean.textContent = t('shell.drawer_empty');
 }
 
-/** Language selector groups. */
 function applyLanguageGroups() {
   for (const g of groups) {
     const title = $('.menu-theme-t', g);
     if (title) title.textContent = t('menu.language');
     g.setAttribute('aria-label', t('menu.language'));
-    // the buttons are built by `languageGroup` below: all of them are HTML elements
     for (const b of /** @type {NodeListOf<HTMLElement>} */ (g.querySelectorAll('[data-lang-choix]'))) {
       const on = b.dataset.langChoix === langActive;
       b.classList.toggle('on', on);
@@ -221,12 +206,10 @@ function applyLanguageGroups() {
   }
 }
 
-/** Applies the active language to the static elements of the DOM shell. */
 export function applyLanguageDom() {
   document.documentElement.lang = langActive;
   applyLockLanguage();
   applySetupLanguage();
-  // Main navigation + More (derived from the screen registry)
   applyNavLanguage();
   applyMenuLanguage();
   applyThreadsLanguage();
@@ -247,7 +230,6 @@ function refresh(emit) {
 }
 
 /**
- * Provides the default language announced by the server (`GET /api/v3/ui/session`).
  * @param {unknown} languageCode
  */
 export function setLanguageServer(languageCode) {
@@ -258,7 +240,6 @@ export function setLanguageServer(languageCode) {
 }
 
 /**
- * Chooses and stores the interface language (`'en'` | `'fr'`).
  * @param {unknown} languageCode
  */
 export function chooseLanguage(languageCode) {
@@ -270,7 +251,6 @@ export function chooseLanguage(languageCode) {
 }
 
 /**
- * "Langue / Language" group of the ⋯ menu (EN | FR), just under Appearance.
  * @returns {HTMLElement}
  */
 export function languageGroup() {
@@ -280,7 +260,6 @@ export function languageGroup() {
       type: 'button', role: 'menuitemradio', dataset: { langChoix: l }, text: LABELS[l],
     }))));
   g.addEventListener('click', (/** @type {Event} */ ev) => {
-    // a click target is an Element, and the buttons carrying the attribute are HTML elements
     const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (ev.target).closest('[data-lang-choix]'));
     if (!b) return;
     ev.stopPropagation();

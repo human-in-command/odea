@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea — usage-models-pure.js: view-model of the comparison of models by launch
- * level (#836). Facts only: the server's order is kept. DOM-free.
- */
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/usage/models'>} UsageModelsResponse */
 /** @typedef {NonNullable<UsageModelsResponse['paid']>[number]} UsageModelRow */
@@ -14,7 +10,6 @@ import { formatDurationSeconds } from './usage-top-pure.js';
 import { formatQuotaShareText } from './usage-quota-share-pure.js';
 
 /**
- * The route of the period the Usage screen shows.
  * @param {{ window: string, from?: string|null, to?: string|null }} filter
  * @returns {string}
  */
@@ -71,8 +66,7 @@ function rowModel(row, lang) {
 }
 
 /**
- * Paid rows first, then the free and local ones; the notes say what is missing
- * and why. Null without a response: nothing is shown that was not read.
+ * Ground truth: return null without a response so nothing unmeasured is shown (#836).
  * @param {UsageModelsResponse|null|undefined} res
  * @param {'fr'|'en'} lang
  */

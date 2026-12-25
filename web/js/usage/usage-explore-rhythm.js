@@ -1,10 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — usage-explore-rhythm.js:
- * Renders the Rhythm chart (Point 6: active-intervals median line, empty bars kept
- * visible, click/drag & mobile touch slice selection) and the Compare panel (Point 7).
- * Native ES module, no build tool; zero innerHTML.
- */
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompare} Apiv3UsageCompare */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
@@ -88,7 +82,6 @@ function buildBarTooltip(bar, metric) {
 }
 
 /**
- * Wires pointer (mouse + touch) click/drag and keyboard slice selection on the chart plot.
  * @param {HTMLElement} trackEl
  * @param {HTMLElement[]} barEls
  * @param {RhythmViewModel} vm
@@ -209,7 +202,6 @@ function wireRhythmInteractions(trackEl, barEls, vm, metric, tipEl, onSelectSlic
 }
 
 /**
- * Renders the Rhythm chart panel (Point 6).
  * @param {object} opts
  * @param {Apiv3UsageRhythm | null | undefined} opts.rhythm
  * @param {Apiv3UsageCompare | null | undefined} opts.compare
@@ -294,8 +286,7 @@ export function renderRhythmPanel({ rhythm, compare, metric, onSelectSlice, onCl
 }
 
 /**
- * Updates Compare `group_by` pill highlights and subtitle in place for immediate feedback
- * before the server responds (zero full list redraw).
+ * In-place highlight avoids full redraw while the server request is in flight.
  * @param {HTMLElement | null} host
  * @param {Apiv3UsageGroupBy} selectedGroup
  */
@@ -313,9 +304,7 @@ export function syncCompareGroupByPills(host, selectedGroup) {
 }
 
 /**
- * Renders the Compare breakdown panel (Point 7).
- * Highlights the active `group_by` pill from `filter.groupBy` immediately while binding
- * row display & filtering to the loaded `compare.group_by`.
+ * Bind rows to loaded `compare.group_by` even while `filter.groupBy` highlights the pending pill.
  * @param {object} opts
  * @param {Apiv3UsageCompare | null | undefined} opts.compare
  * @param {ExploreFilterState} opts.filter

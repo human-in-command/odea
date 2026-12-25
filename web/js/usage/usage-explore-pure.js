@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — usage-explore-pure.js: pure filter/URL state, measure formatting,
- * and unknown/partial handling for the Usage exploration view (#1381).
- * Zero DOM, zero browser globals, zero network.
- */
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel} Apiv3CognitiveLevel */
@@ -52,7 +47,6 @@
  */
 
 /**
- * True when a session's detail has something to show: rows, or a part that could not be read.
  * @param {UsageSessionMinutesPayload | null | undefined} payload
  * @returns {boolean}
  */
@@ -112,7 +106,6 @@ export const MEASURE_META = {
   output: { labelKey: 'usage_explore.metric_output', tipKey: 'usage_explore.metric_output_tip' },
 };
 
-/** Default exploration filter state. */
 /** @returns {ExploreFilterState} */
 export function defaultExploreFilter() {
   return {
@@ -169,7 +162,6 @@ function parseQueryMap(search) {
   return map;
 }
 
-/** Parses URL search parameters into a validated ExploreFilterState. */
 /** @param {string} search @returns {ExploreFilterState} */
 export function parseExploreUrlSearch(search) {
   const base = defaultExploreFilter();
@@ -207,7 +199,6 @@ export function parseExploreUrlSearch(search) {
   return base;
 }
 
-/** Serializes an ExploreFilterState to URLSearchParams (omitting default values). */
 /** @param {ExploreFilterState} filter @param {boolean} [includeAll] @returns {URLSearchParams} */
 function serializeExploreParams(filter, includeAll = false) {
   const p = new URLSearchParams();
@@ -231,7 +222,6 @@ function serializeExploreParams(filter, includeAll = false) {
   return p;
 }
 
-/** Builds the `GET /api/v3/ui/usage` API URL for the active filter state. */
 /** @param {ExploreFilterState} filter @param {{ includeSubscriptions?: boolean }} [options] @returns {string} */
 export function buildExploreApiUrl(filter, options) {
   const p = serializeExploreParams(filter, true);
@@ -242,13 +232,11 @@ export function buildExploreApiUrl(filter, options) {
   return qs ? `/api/v3/ui/usage?${qs}` : '/api/v3/ui/usage';
 }
 
-/** Server `usageMinutesMaxSpan` (6 hours in ms). */
+// Matches server usageMinutesMaxSpan (6 h).
 const USAGE_MINUTES_MAX_SPAN_MS = 6 * 60 * 60 * 1000;
 
 /**
- * Builds the `GET /api/v3/usage/sessions/:id/minutes` API URL for the active filter state.
- * Omits `from`/`to` when unset (leaving the server default on non-custom windows without a slice),
- * and bounds any explicit range to at most `USAGE_MINUTES_MAX_SPAN_MS` (6h, ending at `to`).
+ * Leave from/to unset for server default when no slice or custom range; clamp to 6 h max.
  * @param {number} sessionId
  * @param {ExploreFilterState} filter
  * @returns {string}
@@ -277,20 +265,17 @@ export function buildExploreMinutesUrl(sessionId, filter) {
   return `/api/v3/usage/sessions/${sessionId}/minutes${qs ? `?${qs}` : ''}`;
 }
 
-/** Builds the browser URL path preserving pathname and hash while updating search params. */
 /** @param {string} pathname @param {ExploreFilterState} filter @param {string} [hash] @returns {string} */
 export function buildExploreUrlPath(pathname, filter, hash = '') {
   const qs = serializeExploreParams(filter, false).toString();
   return `${pathname || '/usage'}${qs ? `?${qs}` : ''}${hash || ''}`;
 }
 
-/** Returns a copy of `filter` with any active time slice cleared. */
 /** @param {ExploreFilterState} filter @returns {ExploreFilterState} */
 export function clearExploreSlice(filter) {
   return { ...filter, sliceFrom: null, sliceTo: null };
 }
 
-/** True when any facet, slice, or non-default range is active. */
 /** @param {ExploreFilterState} filter @returns {boolean} */
 export function hasActiveExploreFilters(filter) {
   return Boolean(
@@ -304,7 +289,6 @@ export function hasActiveExploreFilters(filter) {
   );
 }
 
-/** Reads the canonical value and partiality flag for one metric (or `total_input`). */
 /**
  * @param {Apiv3UsageMeasureTotals | null | undefined} measures
  * @param {Apiv3UsageMetric | 'total_input'} metric
@@ -330,8 +314,8 @@ export function measureFieldValue(measures, metric) {
   }
 }
 
-/** Formats a numeric measure value, keeping `null` strictly as "unknown" (never "0"). */
 /**
+ * Strict ground truth: keep null as unknown, never coerce to 0.
  * @param {number | null | undefined} value
  * @param {boolean} partial
  * @param {Apiv3UsageMetric | 'total_input'} metric
@@ -348,7 +332,6 @@ export function formatMeasureDisplay(value, partial, metric, languageCode) {
   return { text, unknown: false, partial };
 }
 
-/** Formats a bare metric axis/median number (`null` -> `'—'`). */
 /** @param {number | null | undefined} value @param {Apiv3UsageMetric} metric @param {string} [languageCode] @returns {string} */
 export function formatMetricScalar(value, metric, languageCode) {
   const lang = languageCode || currentAppLanguage();
@@ -360,7 +343,6 @@ export function formatMetricScalar(value, metric, languageCode) {
   return formatUsage(value, lang);
 }
 
-/** Formats a rhythm interval step duration (`step_s`) concisely. */
 /** @param {number} stepS @param {string} [languageCode] @returns {string} */
 export function formatStepDuration(stepS, languageCode) {
   const lang = languageCode || currentAppLanguage();
@@ -370,7 +352,6 @@ export function formatStepDuration(stepS, languageCode) {
   return translate(lang, 'usage_explore.step_h', { n: Math.round(stepS / 3600) });
 }
 
-/** Formats a time slice range concisely in Paris time. */
 /** @param {string} fromIso @param {string} toIso @param {string} [languageCode] @returns {{ from: string, to: string }} */
 export function formatSliceSpan(fromIso, toIso, languageCode) {
   const lang = languageCode || currentAppLanguage();
@@ -386,7 +367,6 @@ export function formatSliceSpan(fromIso, toIso, languageCode) {
   };
 }
 
-/** Localized Origin label for `paid` | `free` | `local`. */
 /** @param {Apiv3BillingTier | string | null | undefined} tier @param {string} [languageCode] @returns {string} */
 export function originLabel(tier, languageCode) {
   const lang = languageCode || currentAppLanguage();
@@ -396,14 +376,12 @@ export function originLabel(tier, languageCode) {
   return translate(lang, 'usage_explore.compare_unknown');
 }
 
-/** Localized group-by dimension label. */
 /** @param {Apiv3UsageGroupBy} groupBy @param {string} [languageCode] @returns {string} */
 export function groupByLabel(groupBy, languageCode) {
   const lang = languageCode || currentAppLanguage();
   return translate(lang, `usage_explore.group_${groupBy}`);
 }
 
-/** Localized level label for a cognitive level slug. */
 /** @param {string | null | undefined} level @param {string} [languageCode] @returns {string} */
 export function exploreLevelLabel(level, languageCode) {
   const lang = languageCode || currentAppLanguage();
@@ -417,7 +395,6 @@ export function exploreLevelLabel(level, languageCode) {
   return info ? info.label : clean;
 }
 
-/** Localizes a Compare row label consistently across all `group_by` dimensions. */
 /** @param {Apiv3UsageCompareRow} row @param {Apiv3UsageGroupBy} groupBy @param {string} [languageCode] @returns {string} */
 export function compareRowDisplayLabel(row, groupBy, languageCode) {
   const lang = languageCode || currentAppLanguage();
@@ -430,7 +407,7 @@ export function compareRowDisplayLabel(row, groupBy, languageCode) {
   return row.label || row.key;
 }
 
-/** Primary title for a Notable session: role and thread first, never twenty generic tool names. */
+// Prioritize role and thread over generic tool names.
 /** @param {UiUsageSessionItem} session @param {string} [languageCode] @returns {string} */
 export function sessionPrimaryTitle(session, languageCode) {
   const lang = languageCode || currentAppLanguage();
@@ -444,7 +421,6 @@ export function sessionPrimaryTitle(session, languageCode) {
   return translate(lang, 'ss.session_n', { id: session.id });
 }
 
-/** Formats an ISO timestamp or ms to `YYYY-MM-DDTHH:mm` in Paris time for datetime-local inputs. */
 /** @param {string | number | null | undefined} input @returns {string} */
 export function toParisDateTimeInput(input) {
   if (input == null) return '';
@@ -454,7 +430,6 @@ export function toParisDateTimeInput(input) {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 
-/** Sum of session measures across `sessions` for one metric, preserving partiality and `null`. */
 /**
  * @param {UiUsageSessionItem[] | null | undefined} sessions
  * @param {Apiv3UsageMetric | 'total_input'} metric
@@ -481,7 +456,6 @@ function sumExploreSessionsMetric(sessions, metric) {
   return { value: sum, partial: anyPartial || unknownCount > 0 };
 }
 
-/** Verifies the invariant `sum(sessions) == compare.total` across all canonical metrics. */
 /**
  * @param {Apiv3UsageCompare | null | undefined} compare
  * @param {UiUsageSessionItem[] | null | undefined} sessions

@@ -1,11 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — usage-explore-sessions.js:
- * Renders Notable sessions (Point 8: role and thread first, measures with unknown=`null`
- * and partiality kept explicit, expandable lineage history & minute-by-minute detail
- * shown ONLY when populated — never rendering an empty block for unserved fields).
- * Native ES module, no build tool; zero innerHTML.
- */
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageLineageStep} Apiv3UsageLineageStep */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
@@ -141,9 +134,7 @@ function renderMinutesBlock(minutes) {
 }
 
 /**
- * Renders the session quota cell (7th measure cell): estimated share with its margin.
- * Free and local sessions show their outside-quota text; a paid session without a share
- * shows the unknown state, never a guessed number.
+ * Paid sessions without a share show unknown, never a guessed number.
  * @param {UiUsageSessionItem} s
  * @returns {HTMLElement}
  */
@@ -156,8 +147,6 @@ function renderSessionQuotaCell(s) {
 }
 
 /**
- * Renders the session quota attribution block of the detail drawer, only for a paid
- * session with a known share (see buildSessionQuotaModel).
  * @param {UiUsageSessionItem} s
  * @returns {HTMLElement | null}
  */
@@ -173,8 +162,7 @@ function renderSessionQuotaEncart(s) {
 }
 
 /**
- * Renders the expandable detail drawer ONLY when populated data exists (quota attribution,
- * lineage or minute detail) or while actively fetching minute detail. Never leaves an empty block.
+ * Omit drawer unless data exists or is loading to avoid an empty block.
  * @param {UiUsageSessionItem} session
  * @param {SessionDetailCacheEntry | undefined} entry
  * @returns {HTMLElement | null}
@@ -212,7 +200,6 @@ function renderSessionDrawer(session, entry) {
 }
 
 /**
- * Renders one Notable session row (Point 8).
  * @param {UiUsageSessionItem} s
  * @param {Apiv3UsageMetric} activeMetric
  * @param {boolean} isExpanded
@@ -292,8 +279,6 @@ function renderSessionRow(s, activeMetric, isExpanded, detailEntry, minuteFetchS
 }
 
 /**
- * Renders Notable sessions panel (Point 8) with bounded client-side pagination while
- * preserving the full-list total count and `sum(sessions) == compare.total` invariant.
  * @param {object} opts
  * @param {UiUsageSessionItem[] | null | undefined} opts.sessions
  * @param {Apiv3UsageMetric} opts.metric

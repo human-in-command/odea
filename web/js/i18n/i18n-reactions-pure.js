@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-reactions-pure.js:
- * Bilingual EN/FR texts for reactions.
- */
 
 export const TEXTS = {
   fr: {

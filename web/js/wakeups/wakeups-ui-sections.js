@@ -1,8 +1,3 @@
-/*
- * Odea v2 — wakeups-ui-sections.js: SVG icons, time-slider helpers, and the
- * three scheduling tab sections ("In…", "At / On", "Recurring") extracted from
- * wakeups-ui.js.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { clear, h } from '../core/core.js';
@@ -54,7 +49,6 @@ export const icLoop = () => iconSvg([['path', { d: 'M13 5.5H4.5a2.5 2.5 0 0 0 0 
 export const icPresets = () => iconSvg([['rect', { x: '3', y: '2.2', width: '10', height: '11.6', rx: '1.8' }],
   ['path', { d: 'M5.5 5.8h5M5.5 8.5h5M5.5 11.2h3' }]], 12);
 
-// Styled slider helper (follows `--p` for progressive filling).
 /** @param {HTMLInputElement} inp */
 function updateFilling(inp) {
   inp.style.setProperty('--p', `${cursorPercent(inp.value, inp.min, inp.max)}%`);
@@ -78,7 +72,6 @@ function stepTime(delta, getter, setter, onChange) {
   });
 }
 
-// ==================== TAB 1: IN… ====================
 /**
  * @param {{getState: () => PanelState, onChange: () => void, onPickTomorrow9: () => void}} deps
  * @returns {{block: HTMLElement, sync: (now: Date|null|undefined, state: PanelState) => void}}
@@ -171,7 +164,6 @@ export function buildInTab({ getState, onChange, onPickTomorrow9 }) {
   return { block, sync };
 }
 
-// ==================== TAB 2: AT / ON ====================
 /**
  * @param {{getState: () => PanelState, onChange: () => void, isOpenOtherDate: () => boolean, setOpenOtherDate: (open: boolean) => void}} deps
  * @returns {{block: HTMLElement, otherDateInput: HTMLInputElement, sync: (now: Date|null|undefined, state: PanelState) => void}}
@@ -266,7 +258,6 @@ export function buildDateTab({ getState, onChange, isOpenOtherDate, setOpenOther
   return { block, otherDateInput, sync };
 }
 
-// ==================== TAB 3: RECURRING ====================
 /**
  * @param {{getState: () => PanelState, onChange: () => void}} deps
  * @returns {{block: HTMLElement, weekButtons: HTMLElement[], sync: (state: PanelState) => void}}

@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-admin-pure.js:
- * Bilingual EN/FR texts for administration, passkeys, logins, and reconnection.
- */
 
 export const TEXTS = {
   fr: {
