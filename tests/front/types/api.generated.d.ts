@@ -8714,6 +8714,7 @@ export interface UiEraseMessageJSON {
 export interface UiFileDocumentsResponseJSON {
   filed: number[] | null;
   already: number[] | null;
+  newer?: number[];
   unknown: number[] | null;
   at: string;
   woken: string[] | null;

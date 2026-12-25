@@ -143,7 +143,7 @@ func (a uiContentAdapter) FileUIDocuments(ctx context.Context, userID int64, now
 			DeckID:             it.DeckID,
 			ThreadID:           it.ThreadID,
 			AlreadyFiled:       it.AlreadyFiled,
-			PastVersion:        it.PastVersion,
+			Version:            it.Version,
 			NotifyImmediate:    it.NotifyImmediate,
 			RecordNotification: it.RecordNotification,
 			SystemMessage:      sysMsg,
@@ -168,6 +168,7 @@ func (a uiContentAdapter) FileUIDocuments(ctx context.Context, userID int64, now
 	return uihttp.FileDocumentsResult{
 		Filed:         res.Filed,
 		Already:       res.Already,
+		Newer:         res.Newer,
 		Notifications: notifs,
 	}, nil
 }

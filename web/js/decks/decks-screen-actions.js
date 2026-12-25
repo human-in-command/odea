@@ -164,7 +164,7 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
  * @param {LinkedContext & { archiveAction: (action: 'archive') => void }} ctx
  */
 function createListActions({
-  tid, docId, state, back, lineState, setBanner, signalDoc, drawMenu, box, words, drawActions, actionError, archiveAction,
+  tid, docId, state, back, read, lineState, setBanner, signalDoc, drawMenu, box, words, drawActions, actionError, archiveAction,
 }) {
   // -- what the human does with it
   // -----------------------------------------------------------
@@ -194,7 +194,16 @@ function createListActions({
     if (state.busy) return false;
     state.busy = true;
     try {
-      await api('POST', onVersion(listPath(action), state.doc?.round), { ids: [docId] });
+      /** @type {{ newer?: number[] } | undefined} */
+      const done = await api('POST', onVersion(listPath(action), state.doc?.round), { ids: [docId] });
+      if (done?.newer?.length) {
+        state.busy = false;
+        state.heldRound = null;
+        state.doc = null;
+        state.sig = '';
+        read();
+        return false;
+      }
     } catch (e) {
       state.busy = false;
       if (!state.unmounted) actionError(/** @type {Failure} */ (e));

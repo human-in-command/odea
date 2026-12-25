@@ -379,7 +379,11 @@ func (r *ContentRepo) OpenNextRoundIfReviewed(ctx context.Context, deckID int64)
 
 func (r *ContentRepo) LockDeckVersion(ctx context.Context, deckID int64) (contentports.DeckVersion, error) {
 	var v contentports.DeckVersion
-	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+	q := QuerierFromContext(ctx, r.pool)
+	if _, err := q.Exec(ctx, `SELECT 1 FROM decks WHERE id = $1 FOR UPDATE`, deckID); err != nil {
+		return v, fmt.Errorf("lock deck %d: %w", deckID, err)
+	}
+	err := q.QueryRow(ctx, `
 		SELECT d.state, d.round, d.audience = 'agents',
 		       EXISTS (SELECT 1 FROM deck_reads r
 		               WHERE r.deck_id = d.id AND r.seen_at > COALESCE(d.ready_at, d.created_at)),
@@ -395,7 +399,6 @@ func (r *ContentRepo) LockDeckVersion(ctx context.Context, deckID int64) (conten
 		               WHERE br.deck_id = d.id AND br.round = d.round AND a.agent_type = 'human')
 		FROM decks d
 		WHERE d.id = $1
-		FOR UPDATE OF d
 	`, deckID).Scan(&v.State, &v.Round, &v.Seen.ForAgents, &v.Seen.Read, &v.Seen.HasChoice, &v.Seen.HasHumanRem)
 	if err != nil {
 		return v, fmt.Errorf("lock the version of deck %d: %w", deckID, err)

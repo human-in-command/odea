@@ -85,3 +85,24 @@ func TestTheListCountsOnlyWhatTheNewVersionShows(t *testing.T) {
 		t.Errorf("wait %+v, err %v", waits[5], err)
 	}
 }
+
+func TestAPanelTheNewVersionHidesStillOwesItsAuthor(t *testing.T) {
+	t.Parallel()
+	redo := string(domain.BlockDecisionToRedo)
+	choices := domain.DefaultDeckChoices()
+	for name, owed := range map[string]domain.Block{
+		"to redo": {ID: 1, Type: "text", Choices: choices, Status: &redo, RecordedAt: 1},
+		"remark":  {ID: 1, Type: "text", Choices: choices, RecordedAt: 1, Remarks: []domain.BlockRemark{{Author: domain.ActorIdentity{AgentType: "human"}, Round: 1}}},
+	} {
+		repo := draftedWaitStub{
+			current: domain.Deck{ID: 5, Blocks: []domain.Block{owed}},
+			read:    domain.Deck{ID: 5, Blocks: []domain.Block{owed}},
+			sends:   []domain.DeckSend{{Round: 1, At: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)}},
+		}
+		deck := domain.Deck{ID: 5, State: "reviewed", Round: 2, Audience: "human"}
+		waits, err := NewService(nil, Stores{Decks: repo, DeckBulk: repo}, nil, nil, domain.SecretKeyRing{}).DeckWaits(context.Background(), []domain.Deck{deck}, nil, nil)
+		if err != nil || waits[5].Turn != domain.DeckTurnAgent {
+			t.Errorf("%s: wait %+v, err %v", name, waits[5], err)
+		}
+	}
+}

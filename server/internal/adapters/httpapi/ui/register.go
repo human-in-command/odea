@@ -41,7 +41,7 @@ type FileDeckSystemMessage struct {
 
 // FileDocumentItem describes one deck to file inside ContentActionsBridge.FileUIDocuments.
 type FileDocumentItem struct {
-	PastVersion        bool
+	Version            int
 	DeckID             int64
 	ThreadID           int64
 	AlreadyFiled       bool
@@ -61,6 +61,7 @@ type FileDocumentNotification struct {
 type FileDocumentsResult struct {
 	Filed         []int64
 	Already       []int64
+	Newer         []int64
 	Notifications []FileDocumentNotification
 }
 

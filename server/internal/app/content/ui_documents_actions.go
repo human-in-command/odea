@@ -22,7 +22,7 @@ type UIFileDocumentItem struct {
 	DeckID             int64
 	ThreadID           int64
 	AlreadyFiled       bool
-	PastVersion        bool
+	Version            int
 	NotifyImmediate    bool
 	RecordNotification bool
 	SystemMessage      *UIDeckSystemMessage
@@ -43,6 +43,7 @@ type FileUIDocumentsInput struct {
 type FileUIDocumentsResult struct {
 	Filed         []int64
 	Already       []int64
+	Newer         []int64
 	Notifications []UIFileDocumentNotification
 }
 
@@ -76,12 +77,20 @@ func (s *Service) FileUIDocuments(ctx context.Context, in FileUIDocumentsInput) 
 				res.Already = append(res.Already, item.DeckID)
 				continue
 			}
-			notif, err := s.fileSingleUIDocument(txCtx, in.UserID, item, in.Now)
+			replaced, err := s.versionReplaced(txCtx, item)
+			if err != nil {
+				return err
+			}
+			notif, err := s.fileSingleUIDocument(txCtx, in.UserID, item, replaced, in.Now)
 			if err != nil {
 				return err
 			}
 			if notif != nil {
 				res.Notifications = append(res.Notifications, *notif)
+			}
+			if replaced {
+				res.Newer = append(res.Newer, item.DeckID)
+				continue
 			}
 			res.Filed = append(res.Filed, item.DeckID)
 		}
@@ -91,6 +100,17 @@ func (s *Service) FileUIDocuments(ctx context.Context, in FileUIDocumentsInput) 
 		return FileUIDocumentsResult{}, err
 	}
 	return res, nil
+}
+
+func (s *Service) versionReplaced(ctx context.Context, item UIFileDocumentItem) (bool, error) {
+	if item.Version == 0 {
+		return false, nil
+	}
+	v, err := s.stores.DeckLifecycle.LockDeckVersion(ctx, item.DeckID)
+	if err != nil {
+		return false, err
+	}
+	return item.Version < domain.ReaderRound(string(v.State), v.Round, nil), nil
 }
 
 func (s *Service) markUIDocumentFiled(ctx context.Context, userID int64, item UIFileDocumentItem, now time.Time) error {
@@ -112,9 +132,10 @@ func (s *Service) fileSingleUIDocument(
 	ctx context.Context,
 	userID int64,
 	item UIFileDocumentItem,
+	replaced bool,
 	now time.Time,
 ) (*UIFileDocumentNotification, error) {
-	if !item.PastVersion {
+	if !replaced {
 		if err := s.markUIDocumentFiled(ctx, userID, item, now); err != nil {
 			return nil, err
 		}

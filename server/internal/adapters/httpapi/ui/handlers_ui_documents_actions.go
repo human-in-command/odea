@@ -144,7 +144,7 @@ func (h *Handler) prepareUIFileDocumentInputs(
 			ThreadID:        it.DeckThreadID(),
 			AlreadyFiled:    it.DeckStateValue() == "filed",
 			NotifyImmediate: notifyImmediate,
-			PastVersion:     named != nil && *named < domain.ReaderRound(it.row.DeckState, it.row.Round, nil),
+			Version:         domain.ReaderRound(it.row.DeckState, it.row.Round, named),
 		}
 		if !item.AlreadyFiled {
 			if prep, ok := remarkPreps[it.DeckRowID()]; ok && !prep.silent {
@@ -203,6 +203,7 @@ func (h *Handler) dispatchFiledDeckNotifications(
 type fileDocumentsResponseJSON struct {
 	Filed   []int64  `json:"filed"`
 	Already []int64  `json:"already"`
+	Newer   []int64  `json:"newer,omitempty"`
 	Unknown []int64  `json:"unknown"`
 	At      string   `json:"at"`
 	Woken   []string `json:"woken"`
@@ -273,6 +274,7 @@ func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) 
 	httpx.WriteJSON(w, http.StatusOK, fileDocumentsResponseJSON{
 		Filed:   res.Filed,
 		Already: res.Already,
+		Newer:   res.Newer,
 		Unknown: unknown,
 		At:      now.Format(time.RFC3339Nano),
 		Woken:   woken,

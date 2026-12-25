@@ -106,10 +106,15 @@ func (s *Service) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[
 	}
 	for id, dk := range shown {
 		_, underDraft := read[id]
+		full := dk
+		if seen, ok := narrowed[id]; ok {
+			dk.Blocks = seen
+		}
 		turn := domain.DeckTurnInputOf(dk, false)
+		turn.FollowUp = domain.DeckAsksFollowUp(full)
 		turn.Unanswered = underDraft && !answered[id]
 		wait := domain.DeckWait{Turn: domain.DeckTurnOf(turn), Decisions: domain.DeckDecisions(dk.Blocks)}
-		if narrowed[id] {
+		if _, ok := narrowed[id]; ok {
 			open := domain.OpenChoices(dk.Blocks)
 			wait.ToReview = &open
 		}
@@ -118,7 +123,7 @@ func (s *Service) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[
 	return out, nil
 }
 
-func (s *Service) narrowToNewVersions(ctx context.Context, shown map[int64]domain.Deck, versions map[int64]int) (map[int64]bool, error) {
+func (s *Service) narrowToNewVersions(ctx context.Context, shown map[int64]domain.Deck, versions map[int64]int) (map[int64][]domain.Block, error) {
 	var later []int64
 	for id, version := range versions {
 		if version > 1 {
@@ -146,7 +151,7 @@ func (s *Service) narrowToNewVersions(ctx context.Context, shown map[int64]domai
 	if err != nil {
 		return nil, err
 	}
-	narrowed := make(map[int64]bool, len(since))
+	narrowed := make(map[int64][]domain.Block, len(since))
 	for id := range since {
 		dk := shown[id]
 		view := domain.NewDeckVersionView(domain.DeckVersionViewInput{
@@ -155,8 +160,7 @@ func (s *Service) narrowToNewVersions(ctx context.Context, shown map[int64]domai
 			RepliedParts: domain.RepliedParts(dk.Blocks, sends[id], versions[id]), HumanAgentIDs: humanChoosers(dk.Blocks, bases[id].Blocks),
 		})
 		if view != nil {
-			dk.Blocks = domain.VisibleBlocks(dk.Blocks, view)
-			shown[id], narrowed[id] = dk, true
+			narrowed[id] = domain.VisibleBlocks(dk.Blocks, view)
 		}
 	}
 	return narrowed, nil

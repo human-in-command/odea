@@ -16,13 +16,24 @@ import (
 const versionsReadSQL = `
 	WITH wanted AS (
 	    SELECT d.id AS deck_id, q.round, d.choice, r.title, r.question,
-	           COALESCE(r.nature, d.nature) AS nature, r.panels, d.title AS now_title, d.question AS now_question
+	           COALESCE(r.nature, d.nature) AS nature,
+	           d.state = 'draft' AND q.round = d.round - 1 AS under_draft, r.panels, d.title AS now_title, d.question AS now_question
 	    FROM unnest($1::bigint[], $2::int[]) AS q(deck_id, round)
 	    JOIN decks d ON d.id = q.deck_id
 	    LEFT JOIN deck_rounds r ON r.deck_id = d.id AND r.round = q.round
 	), placed AS (
 	    SELECT w.deck_id, w.round, p.id, p.version, p.position, p.panel_id, p.choices
 	    FROM wanted w, jsonb_to_recordset(w.panels) AS p(id BIGINT, version INT, position INT, panel_id BIGINT, choices JSONB)
+	    WHERE NOT (w.under_draft AND EXISTS (
+	        SELECT 1 FROM blocks x JOIN agents ha ON ha.id = x.archived_by
+	        WHERE x.id = p.id AND x.archived_at IS NOT NULL AND ha.agent_type = 'human'))
+	    UNION ALL
+	    SELECT w.deck_id, w.round, b.id, b.version, b.position, b.panel_id, b.choices
+	    FROM wanted w
+	    JOIN blocks b ON b.deck_id = w.deck_id AND b.archived_at IS NULL
+	    JOIN agents ha ON ha.id = b.created_by AND ha.agent_type = 'human'
+	    WHERE w.under_draft AND w.panels IS NOT NULL
+	      AND NOT EXISTS (SELECT 1 FROM jsonb_to_recordset(w.panels) AS k(id BIGINT) WHERE k.id = b.id)
 	    UNION ALL
 	    SELECT w.deck_id, w.round, b.id, v.version, v.position, b.panel_id, b.choices
 	    FROM wanted w

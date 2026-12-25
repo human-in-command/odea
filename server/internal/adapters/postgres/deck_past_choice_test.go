@@ -124,6 +124,29 @@ func TestChoiceOnThePreviousVersion(t *testing.T) {
 		if got := domain.OpenChoices(grouped[deck.ID].Blocks); got != domain.OpenChoices(past.Blocks) {
 			t.Errorf("a withdrawn choice: %d open in the grouped read, %d on version 1", got, domain.OpenChoices(past.Blocks))
 		}
+		mine := "Mine"
+		if _, err := repo.CreateBlock(ctx, domain.Block{DeckID: deck.ID, ThreadID: threadID, Type: "text", Content: &mine, Round: 2, Choices: choices, CreatedBy: humans[0], OwnerAgent: agentID}, now); err != nil {
+			t.Fatalf("the reader adds a panel: %v", err)
+		}
+		if _, err := pool.Exec(ctx, `UPDATE blocks SET archived_at = $2, archived_by = $3 WHERE id = $1`, content.ID, now, humans[0]); err != nil {
+			t.Fatalf("the reader archives a panel: %v", err)
+		}
+		if past, _, err = repo.GetDeckForRound(ctx, threadID, deck.ID, false, 1); err != nil {
+			t.Fatalf("read version 1 after the reader's gestures: %v", err)
+		}
+		if grouped, err = repo.ListVersionsRead(ctx, map[int64]int{deck.ID: 1}); err != nil {
+			t.Fatalf("read the versions together after the reader's gestures: %v", err)
+		}
+		ids := func(blocks []domain.Block) (out []int64) {
+			for _, b := range blocks {
+				out = append(out, b.ID)
+			}
+			slices.Sort(out)
+			return out
+		}
+		if got, want := ids(grouped[deck.ID].Blocks), ids(past.Blocks); !slices.Equal(got, want) {
+			t.Errorf("after the reader's gestures the grouped read has %v, version 1 has %v", got, want)
+		}
 		current, err := repo.GetBlock(ctx, threadID, panel.ID)
 		if err != nil {
 			t.Fatalf("read the panel: %v", err)
