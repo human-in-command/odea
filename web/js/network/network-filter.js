@@ -1,7 +1,4 @@
-/*
- * The quick filters of the Network view: the choice (one page long, never stored), and the
- * bar that carries it, above the scene on a computer, above the monitor on a phone.
- */
+
 import { h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { activitySession } from '../activity/activity.js';
@@ -15,16 +12,13 @@ import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 let chosen = new Set();
 
 /**
- * The chosen filters (`working`, `job`, `scheduled`); empty: everything.
  * @returns {Set<string>}
  */
 export function networkFilter() { return chosen; }
 
 /**
- * The filters a session answers to: `working` or `job` (its turn is over, a job runs in the
- * background), and `scheduled` when it is among the codes `seated` in a thread with a wake-up.
- * @param {UiSession} s a session of the server
- * @param {Set<string>} seated the codes seated in a thread with a wake-up
+ * @param {UiSession} s
+ * @param {Set<string>} seated
  * @returns {string[]}
  */
 export function filterKinds(s, seated) {
@@ -34,7 +28,7 @@ export function filterKinds(s, seated) {
 }
 
 /**
- * @param {UiSession} s a session of the server
+ * @param {UiSession} s
  * @returns {string|null}
  */
 function stateKind(s) {
@@ -46,10 +40,7 @@ function stateKind(s) {
   return act && knownState(act) === 'idle' && isBackgroundJobDetail(act.detail) ? 'job' : null;
 }
 
-/**
- * A filter bar: `{el, update(counts, replaying)}`. In replay the buttons are greyed: the view
- * only knows the states of now.
- */
+// Buttons disable during replay because filter counts reflect live state only.
 /**
  * @param {string} cls
  */

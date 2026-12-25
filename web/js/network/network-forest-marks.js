@@ -1,26 +1,13 @@
-/*
- * Odea v2 — the user's interface, network-forest-marks.js:
- * what ties each tree of the forest to its ground and tells who works: the lights at the top
- * of the stems at work, the glow at the foot of the stems that have no branch, the soft light
- * under each team, and the scale of hours left of the projects. None
- * catches the pointer.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { releaseLater } from './network-release.js';
 import { paletteScene } from './network-palette.js';
 import { forestPoints, groveLights, hourMarks, leftReach } from './network-forest-lots-pure.js';
 import { fmtHM } from '../core/core.js';
 
-/** The two triangles of a square lying on the ground, by their corners. */
 const SQUARE = [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]];
-/** How far the light of a team spreads, against its radius. */
 const GROVE_SPREAD = 1.15;
-/** The room the scale of hours keeps left of the projects, past the reach of their trees. */
 const SCALE_GAP = 280;
 
-/** A soft round light, drawn once and kept. */
 function glowTexture(/** @type {any} */ g, /** @type {any} */ V) {
   if (!g.geo.glow) {
     const canvas = document.createElement('canvas');
@@ -37,7 +24,7 @@ function glowTexture(/** @type {any} */ g, /** @type {any} */ V) {
   return g.geo.glow;
 }
 
-/** A halo, clear in its middle: it goes around the top of a stem without hiding it. */
+// Clear center leaves stem top visible inside the halo.
 function haloTexture(/** @type {any} */ g, /** @type {any} */ V) {
   if (!g.geo.halo) {
     const canvas = document.createElement('canvas');
@@ -55,7 +42,6 @@ function haloTexture(/** @type {any} */ g, /** @type {any} */ V) {
   return g.geo.halo;
 }
 
-/** A buffer of positions and colors, `size` numbers per color. */
 function bufferOf(/** @type {any} */ V, /** @type {number[]} */ positions, /** @type {number[]} */ colors, size = 3) {
   const buffer = new V.THREE.BufferGeometry();
   buffer.setAttribute('position', new V.THREE.BufferAttribute(new Float32Array(positions), 3));
@@ -63,16 +49,14 @@ function bufferOf(/** @type {any} */ V, /** @type {number[]} */ positions, /** @
   return buffer;
 }
 
-/** The lights on the stems of those at work. */
 function lightsOf(/** @type {any} */ g, /** @type {any} */ V, /** @type {any[]} */ lights) {
   if (!lights.length) return null;
-  // the size of a point ignores the angle of the camera: it is given back here
+  // Compensate for perspective-invariant PointsMaterial size using camera FOV.
   const size = 78 / Math.tan((g.G.camera().fov || 40) * Math.PI / 360);
   return new V.THREE.Points(bufferOf(V, lights.flatMap((l) => [l.x, l.y, l.z]), lights.flatMap((l) => [l.color.r, l.color.g, l.color.b])),
     new V.THREE.PointsMaterial({ size, map: haloTexture(g, V), vertexColors: true, transparent: true, depthWrite: false }));
 }
 
-/** The glows where trees are planted, lying on the ground. */
 function feetOf(/** @type {any} */ g, /** @type {any} */ V, /** @type {any[]} */ feet) {
   if (!feet.length) return null;
   /** @type {number[]} */ const positions = [], colors = [], coords = [];
@@ -89,33 +73,27 @@ function feetOf(/** @type {any} */ g, /** @type {any} */ V, /** @type {any[]} */
     transparent: true, depthWrite: false, side: V.THREE.DoubleSide }));
 }
 
-/** The lights under the teams (`groveLights`), lying on the ground. */
 function groveOf(/** @type {any} */ g, /** @type {any} */ V, /** @type {Set<string>} */ alive) {
   return feetOf(g, V, groveLights(g.g5?.islands || [], alive).map((l) => ({ x: l.x, z: l.z, size: l.r * GROVE_SPREAD,
     strength: l.strength, color: new V.THREE.Color(g.repoTints?.get(l.repo) || paletteScene().gris) })));
 }
 
-/** Which way is right on the ground, seen from the camera. */
 function rightOf(/** @type {any} */ cam) {
   const x = cam.matrixWorld.elements[0], z = cam.matrixWorld.elements[2], long = Math.hypot(x, z) || 1;
   return { x: x / long, z: z / long };
 }
 
-/** The points the framing of the forest holds, seen from the camera (`forestPoints`). */
 export function framePoints(/** @type {any} */ g, /** @type {any} */ cam, /** @type {number} */ height) {
   return forestPoints(g.g5?.islands || [], rightOf(cam), height);
 }
 
-/** The texts already written, by what they show: a step of the bar changes one of them. */
 const written = new Map();
 
-/** Frees the texts of the hour scale, once the forest is left. */
 export function forgetTexts() {
   for (const map of written.values()) map.dispose();
   written.clear();
 }
 
-/** The texture of a text. */
 function write(/** @type {any} */ V, /** @type {string} */ text, /** @type {string} */ color, /** @type {boolean} */ strong) {
   const canvas = document.createElement('canvas');
   canvas.width = 192; canvas.height = 48;
@@ -128,7 +106,6 @@ function write(/** @type {any} */ V, /** @type {string} */ text, /** @type {stri
   return new V.THREE.CanvasTexture(canvas);
 }
 
-/** A line of text that always faces the camera, its right end at its place. */
 function textOf(/** @type {any} */ V, /** @type {string} */ text, /** @type {string} */ token, /** @type {boolean} */ strong) {
   const color = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
   const key = `${text}|${color}|${strong}`;
@@ -144,10 +121,6 @@ function textOf(/** @type {any} */ V, /** @type {string} */ text, /** @type {str
   return sprite;
 }
 
-/**
- * The scale of hours: a line as high as the forest, a mark per round hour and the instant shown
- * at the top. Built around its own origin, its marks toward +x; `turnScale` places it.
- */
 function scaleOf(/** @type {any} */ V, /** @type {{full: number, at: number, span: number}} */ shown) {
   const { full, at, span } = shown, group = new V.THREE.Group(), lines = [0, 0, 0, 0, full, 0];
   const color = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
@@ -167,7 +140,6 @@ function scaleOf(/** @type {any} */ V, /** @type {{full: number, at: number, spa
   return group;
 }
 
-/** Each frame: keeps the scale of hours left of the projects, whichever way the view turned. */
 export function turnScale(/** @type {any} */ g) {
   const group = g.columnLots?.get('scale')?.objects[0];
   if (!group) return;
@@ -176,7 +148,6 @@ export function turnScale(/** @type {any} */ g) {
   group.rotation.y = Math.atan2(-right.z, right.x);
 }
 
-/** Takes an object out of the scene and frees what it holds. */
 export function free(/** @type {any} */ scene, /** @type {any} */ object) {
   scene.remove(object);
   for (const part of object.children?.length ? object.children : [object]) {
@@ -186,11 +157,8 @@ export function free(/** @type {any} */ scene, /** @type {any} */ object) {
 }
 
 /**
- * Redraws the marks, or takes them away. They are kept with the lots of the columns
- * (`graph.columnLots`), which discard them when the rendering leaves the city.
- *
  * @param {any} g @param {any} V @param {any} scene
- * @param {{lights: any[], feet: any[], alive: Set<string>, full: number, at: number, span: number}|null} grown what the stems gave; null: none
+ * @param {{lights: any[], feet: any[], alive: Set<string>, full: number, at: number, span: number}|null} grown
  */
 export function drawForestMarks(g, V, scene, grown) {
   const made = {

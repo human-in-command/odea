@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-monitor.js:
- * below 900 px mobile activity monitor replacing the 3D scene: quick filter bar, "Working"
- * actor list with activity pulses, unreachable sessions list, slice histogram, liveliest
- * threads, and live feed.
- *
- * Imports `network-palette.js` and `network-timeline.js`; never imports `network.js`,
- * `network-scene.js` or `network-panels.js`.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import {
@@ -38,7 +29,6 @@ const NS_SVG = 'http://www.w3.org/2000/svg';
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} OverviewSession */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} OverviewThread */
 /**
- * What the monitor asks of the view (`network.js`).
  * @typedef {{sceneWindow: typeof import('./network-view-state.js').sceneWindow,
  *   filteredWindow: typeof import('./network-view-state.js').filteredWindow,
  *   threadLiveliness: typeof import('./network-view-state.js').threadLiveliness,
@@ -51,25 +41,21 @@ const NS_SVG = 'http://www.w3.org/2000/svg';
  *   openOvSessionSheet: (sid: number|null|undefined) => void,
  *   doOpenDrawer: (what: string) => void}} MonitorCtx
  */
-// the quick filter types a thread's `members` without `null`; it reads them as `|| []`
 /** @typedef {import('./network-filter-pure.js').FilterThread} FilterThread */
-/** A session the quick filter keeps: the filters it answers to. @typedef {{s: OverviewSession, on: string[], whole: boolean}} Kept */
+/** Kept. @typedef {{s: OverviewSession, on: string[], whole: boolean}} Kept */
 /**
- * A line of "Working".
  * @typedef {{name: string, color: string, series: number[]|null, human?: boolean, occupe?: boolean,
  *   recents: number, messages: number, derniere: number, sub: string, state: string|undefined,
  *   title: string, open?: () => void}} Actor
  */
 
 /** @type {ReturnType<typeof createFilterBar>|null} */
-let monitorBar = null;   // the quick filters, on top of the monitor
+let monitorBar = null;
 /** @type {OverviewWindow|null} */
-let wMonitor = null;     // the monitor window, for "Working" at each activity read
+let wMonitor = null;
 let allUnreachable = false;
 
-/** The sessions of the scene and the filters each answers to, for the bar of the monitor. */
 function monitorKinds(/** @type {OverviewWindow} */ w, /** @type {MonitorCtx} */ ctx) {
-  // the scene window is the served one, filtered: same shape, kept as an open record by the view
   const scene = /** @type {OverviewWindow} */ (ctx.sceneWindow(w));
   const seated = seatedCodes(scheduledThreads(/** @type {FilterThread[]|null} */ (scene.threads)));
   const drawn = (scene.sessions || []).filter((s) => !goneFromBar(s, replayCut() !== null));
@@ -81,7 +67,7 @@ export function renderMonitor(/** @type {OverviewWindow} */ w, /** @type {Monito
   if (!el) return;
   wMonitor = w;
   if (!monitorBar) monitorBar = createFilterBar('mo-filter');
-  const { drawn, kinds } = monitorKinds(w, ctx); // those of the scene, like its numbers
+  const { drawn, kinds } = monitorKinds(w, ctx);
   monitorBar.update(filterCounts(kinds), false);
   const chosen = networkFilter();
   if (chosen.size) {
@@ -116,8 +102,7 @@ export function renderMonitor(/** @type {OverviewWindow} */ w, /** @type {Monito
       figure(recentCount, tp('net.mon_msgs_min', { min }), tp('net.mon_msgs_tip', { min })),
       figure(sessions.filter((s) => s.recent > 0).length + humans.filter((x) => x.recent > 0).length,
         tp('net.mon_writing'), tp('net.mon_writing_tip', { min }))));
-  // act first: "Who is working" and the unreachable on top, each line opens the session
-  // sheet; "Right now" and the histogram move below.
+  // Put actionable working and unreachable lists first on mobile; summary stats follow below.
   appendAll(clear(el), [monitorBar.el, whoMonitor(w, ctx), unreachableMonitor(w, ctx), head,
     graphMonitor(w, ctx), threadsMonitor(w, ctx), liveMonitor(w, ctx)]);
 }
@@ -132,14 +117,10 @@ export function onMonitorActivityUpdate(/** @type {boolean} */ isPhoneActive, /*
     monitorBar.update(filterCounts(monitorKinds(wMonitor, ctx).kinds), false);
   }
   const el = wMonitor && $('#ov-moniteur .mo-travaillent');
-  // `el` is looked up only with a window
   if (el) el.replaceWith(whoMonitor(/** @type {OverviewWindow} */ (wMonitor), ctx));
 }
 
 /**
- * The sessions the quick filter keeps, the latest to speak first; each line opens its sheet.
- * One kept for a wake-up only names a thread that has one (`armed`).
- *
  * @param {OverviewWindow} w @param {Kept[]} sessions @param {OverviewThread[]} armed
  * @param {MonitorCtx} ctx
  */
@@ -160,9 +141,6 @@ function filteredMonitor(w, sessions, armed, ctx) {
 }
 
 /**
- * the live unreachable sessions of the period, freshest first (the table order); each line
- * opens its sheet (its threads, "End"). Six at first, "the N others" unfolds the list here.
- *
  * @param {OverviewWindow} w @param {MonitorCtx} ctx
  */
 function unreachableMonitor(w, ctx) {
@@ -183,10 +161,6 @@ function unreachableMonitor(w, ctx) {
       onclick: () => { allUnreachable = true; const fw = /** @type {OverviewWindow|null|undefined} */ (ctx.filteredWindow()); if (fw) renderMonitor(fw, ctx); } }) : null);
 }
 
-/**
- * On phones, brings the list of unreachable ones on screen; false if the monitor is not
- * there (desktop) or the list is empty: the table opens.
- */
 export function goUnreachable(/** @type {boolean} */ isPhone) {
   const sec = isPhone ? $('#mo-injoignables') : null;
   if (!sec) return false;
@@ -195,7 +169,6 @@ export function goUnreachable(/** @type {boolean} */ isPhone) {
 }
 
 /**
- * The period messages, slice by slice (like the strip).
  * @param {OverviewWindow} w @param {MonitorCtx} ctx
  */
 function graphMonitor(w, ctx) {
@@ -216,23 +189,16 @@ function graphMonitor(w, ctx) {
 }
 
 /**
- * "Working": the period's humans, and the sessions that are working (the single rule of
- * activity-pure.js: a turn in progress, or a message less than 3 min old, that of the header
- * and Sessions), who wrote in the last minutes first.
- *
  * @param {OverviewWindow} w @param {MonitorCtx} ctx
  */
 function whoMonitor(w, ctx) {
   const threadList = w.threads || [];
   const threadOf = (/** @type {{code?: string, handle?: string}} */ whoItem) => { const t = mainThread(threadList, whoItem); return t ? t.subject : null; };
-  // `network-ended-pure.js` does not type its answer
   const { sessions, cachees: hidden } = /** @type {{sessions: OverviewSession[], cachees: number}} */ (
-    // `any`: it also types `slice` from its `null` default
     listedSessions(w, /** @type {any} */ (replaySlice(w, replayCut(), now())), ctx.getShowTerminated()));
   /** @type {Actor[]} */
   const actors = [];
   const ids = workingOnes();
-  // gateway guests, like humans, in amber.
   const people = /** @type {import('../../../tests/front/types/network-scene.js').NodeHuman[]} */ ([...(w.humans || []), ...(w.guests || [])]);
   for (const x of people) {
     if (!x.messages && !x.recent) continue;
@@ -266,7 +232,6 @@ function whoMonitor(w, ctx) {
   const seenOnes = actors.sort(actorOrder).slice(0, LINES_MONITOR);
   const maxMsg = Math.max(1, ...actors.map((a) => a.messages));
   const pulseMax = Math.max(0, ...seenOnes.flatMap((a) => a.series || []));
-  // `data-n`: working sessions, beyond the lines shown.
   return h('section', { class: 'mo-sec mo-travaillent', 'data-n': String(actors.filter((a) => !a.human).length) },
     h('h2', { class: 'mo-kicker', text: tp('ss.col_work') }),
     seenOnes.map((a) => h(a.open ? 'button' : 'div', {
@@ -300,9 +265,6 @@ function pulse(/** @type {number[]|null} */ seriesEntry, /** @type {number} */ m
 }
 
 /**
- * "Where it heats up": threads from the liveliest to the most dead; the gauge is their
- * liveliness, that of the diamonds and lines of the scene (same notches, same colors).
- *
  * @param {OverviewWindow} w @param {MonitorCtx} ctx
  */
 function threadsMonitor(w, ctx) {
@@ -337,9 +299,6 @@ function threadsMonitor(w, ctx) {
 }
 
 /**
- * "Live": the last messages of the period threads (the last three of each), most recent
- * first; a message opens the thread sheet.
- *
  * @param {OverviewWindow} w @param {MonitorCtx} ctx
  */
 function liveMonitor(w, ctx) {

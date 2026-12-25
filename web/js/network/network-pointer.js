@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-pointer.js:
- * what the pointer does in the Network view: hover of a node or a line, the highlight of a
- * node and its neighbours, click and double click, and the finger target on a phone. Owner of
- * the hover state (`graph.hoverNode`, `graph.hoverLink`, `graph.nbrs`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { PICK } from './network-city-threads-pure.js';
 import { keptName } from './network-tap-pure.js';
@@ -20,8 +12,6 @@ import { rendered } from './network-renders.js';
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
 /** @import {SceneLink, SceneNode} from '../../../tests/front/types/network-scene.js' */
 /**
- * What the pointer reads and writes in the scene state. `aviz`, `hviz` and `tviz` hold the 3D
- * objects of the nodes, from the untyped vendored bundle.
  * @typedef {{dragging?: boolean, hoverNode: SceneNode|null, hoverLink: SceneLink|null,
  *   hlNode?: SceneNode|null, circuitChoice?: SceneNode|null, nbrs?: Set<string>|null,
  *   tidyGlide?: boolean|null, tidyEnded?: number, hoverAt?: {x: number, y: number, node: SceneNode}|null,
@@ -38,7 +28,6 @@ function restedOn(/** @type {number} */ cx, /** @type {number} */ cy) {
   return lately && at && Math.hypot(cx - at.x, cy - at.y) <= RESTED_PX && graph.nodes.get(at.node.id) === at.node ? at.node : null;
 }
 
-// `network-graph.js` starts `G` and `V` at `null` and does not declare the hover state
 const graph = /** @type {PointerGraph} */ (/** @type {unknown} */ (sharedGraph));
 
 export function hoverHighlight(/** @type {SceneNode|null|undefined} */ node) {
@@ -46,26 +35,23 @@ export function hoverHighlight(/** @type {SceneNode|null|undefined} */ node) {
 }
 
 export function onNodeHover(/** @type {SceneNode|null|undefined} */ node) {
-  if (graph.dragging) return; // mid-drag: neither hover nor refresh
+  // Skip hover updates mid-drag so panel rows and tooltips do not flicker.
+  if (graph.dragging) return;
   graph.hoverNode = node || null;
   hoverHighlight(node);
-  getSceneCtx().hlRow(node); // shared hover: the matching panel line lights up
+  getSceneCtx().hlRow(node);
   if (node) showTipNode(node);
   else if (!graph.hoverLink) hideTip();
 }
 
 /**
- * What lies under the pointer in the city, a name read staying the target (`keptName`). A
- * finger does not hover: it takes what it touches.
- *
  * @param {number} cx @param {number} cy @param {boolean} finger
  */
 function cityTarget(cx, cy, finger) {
-  // `any`: the hit of `cityPick`, whose node and link are the open objects of the city
   const g = graph, hit = /** @type {any} */ (cityPick(cx, cy, finger));
+  // Touch has no hover; return press target directly without sticky label lock.
   if (finger) return hit;
   const kept = keptName(hit, g.nameRead, cx, cy, { named: hit?.kind === PICK.name,
-    // a name under the pointer has its label
     box: (/** @type {SceneNode} */ node) => /** @type {HTMLElement} */ (g.labels?.get(node.id)).getBoundingClientRect(),
     there: (/** @type {SceneNode} */ node) => g.nodes.get(node.id) === node });
   g.nameRead = kept.read;
@@ -73,9 +59,6 @@ function cityTarget(cx, cy, finger) {
 }
 
 /**
- * The hover of the city, on screen: a column before anything, then a ring, a name, a line;
- * null coordinates when the pointer leaves.
- *
  * @param {number|null} cx @param {number|null} cy
  */
 export function cityHover(cx, cy) {
@@ -101,30 +84,19 @@ export function onLinkHover(/** @type {SceneLink|null|undefined} */ link) {
   else if (!graph.hoverNode) hideTip();
 }
 
-/**
- * The neighborhood comes to the foreground, the rest fades (node materials, link colors
- * re-evaluated by refresh()). Thread edges read their state opacity in dressThread. Hovering
- * a thread: its participants stay lit: the hub reads with them. Hovering a session: its
- * threads and their other participants.
- */
+// Mutate material opacities in place instead of G.refresh() to avoid scene flicker.
 export function highlight(/** @type {SceneNode|null|undefined} */ n) {
-  // no more G.refresh() at each hover: it rebuilt all lines (and particles) and made the
-  // scene blink. Line materials are swapped in place; labels only keep the neighborhood.
   graph.hlNode = n || null;
   if (!n) graph.circuitChoice = null;
-  // a session or human also lights the other participants of their threads
-  // (neighborhood-pure.js); a thread, as before.
   const see = n ? hoverNeighborhood(n.id, [...graph.links.values()]) : null;
   const counts = see ? see.noeuds : new Set();
   const dim = (/** @type {Lib3d} */ v) => { v.dim = (!!n && !counts.has(v.n.id)) || !!v.n.__absent; return v.dim; };
-  // Sessions and humans: `breathe` repaints them each frame according to v.dim and the
-  // chosen rendering.
   for (const v of graph.aviz.values()) dim(v);
   for (const v of graph.hviz.values()) dim(v);
   for (const v of graph.tviz.values()) {
     const d = dim(v);
     v.faces.material.opacity = d ? v.opF * 0.25 : v.opF;
-    // like `dressThread`, neither view shows the diamond faces
+    // Keep diamond faces hidden, matching dressThread.
     v.faces.visible = false;
     v.edges.material.opacity = d ? Math.min(v.opE, 0.18) : v.opE;
   }
@@ -137,14 +109,6 @@ export function highlight(/** @type {SceneNode|null|undefined} */ n) {
   }
 }
 
-/**
- * A click on a thread: its sheet replaces the right panel (the graph stays manipulable); a
- * double click (or the sheet button) opens the thread. A click on a ball highlights its
- * threads and lines (highlight) and opens its sheet on the right, with the actions menu; its
- * double click opens a thread with THAT session (before: the whole agent). With a finger,
- * the click also shows the tooltip: there is no hover. A click in empty space turns off the
- * highlight.
- */
 /**
  * @param {SceneNode|null|undefined} n @param {boolean} double
  * @param {PointerEvent|null|undefined} ev
@@ -161,26 +125,20 @@ export function activateNode(n, double, ev) {
     if (double) { navigate(`/threads/${n.fil.id}`); return; }
     getSceneCtx().openOvSheet(n.fil.id);
   } else if (n.sess && n.sess.agrege) {
-    // a "N ended" ball has no sheet; the click opens the list of the period sessions, where
-    // each has its own.
+    // Aggregated "N ended" balls have no single sheet; open the sessions drawer instead.
     getSceneCtx().doOpenDrawer('sessions');
   } else if (n.sess) {
-    // the click opens the session sheet on the right (information and "⋯" actions menu); the
-    // double click keeps the 1:1.
     if (double) oneProposeForOne(n.sess);
     else getSceneCtx().openOvSessionSheet(n.sess.session_id);
   }
   graph.circuitChoice = rendered().circuit ? n : null;
   highlight(n);
   getSceneCtx().hlRow(n);
-  // a finger gesture has its event
   if (finger && ev) { showTipNode(n, true); placeTip(ev.clientX, ev.clientY); }
 }
 
 /**
- * The target of a gesture on screen: what the city picks under the pointer. A line stands for
- * its thread: a click opens its sheet, a double click the thread.
- *
+ * Clicking a link resolves to its thread node.
  * @param {number} cx @param {number} cy @param {boolean} finger
  */
 export function screenTarget(cx, cy, finger) {

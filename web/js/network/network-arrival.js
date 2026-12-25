@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-arrival.js:
- * the arrival of new nodes in the Network view: pinning while they settle, bounded speed,
- * following them with the camera, verifying they are in the frame, and the line series kept
- * during a replay. Owner of the arrival sets (`graph.epingles`, `graph.mobiles`,
- * `graph.nouveaux`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $ } from '../core/core.js';
 import { arrivalPlan, newIds, outOfFrame } from './network-pure.js';
@@ -15,21 +6,17 @@ import { sceneGraph } from './network-facts.js';
 
 /** @typedef {import('./network-facts.js').ReadWindow} ReadWindow */
 
+// Retained for applyReplayVolumes during timeline replay.
 /**
- * a line keeps its series (expected from the server, per thread-session or thread-human pair):
- * the volumes of the replay read it (`applyReplayVolumes`).
- * @param {{ series?: number[] | null }} o the line
+ * @param {{ series?: number[] | null }} o
  * @param {number[] | null | undefined} series
  */
 export function linkSerie(o, series) {
   o.series = series || null;
 }
 
+// Pin unpinned existing nodes during rebuild so user/filing pins stay untouched.
 /**
- * before a discreet rebuild, pins the already placed nodes (except those that must move) and
- * seeds new ones near their neighbors; the simulation places them at bounded speed,
- * `releaseArrival` gives control back to forces on stop. Pins by the user or a filing are
- * neither taken nor returned.
  * @param {import('./network-facts.js').SceneNode[]} nodes
  * @param {import('./network-facts.js').SceneLink[]} links
  */
@@ -37,8 +24,7 @@ export function setArrival(nodes, links) {
   const { mobiles: movable, positions } = arrivalPlan(
     nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, z: n.z, isThread: !!n.fil, repo: n.sess ? (n.sess.repo || null) : null,
       pinned: n.fx !== undefined && n.fx !== null && !sceneGraph().epingles.has(n.id) })),
-    // a link key is that of `graph.links`: the thread, then the session or human (the
-    // source)
+    // Link key matches graph.links: thread + source (session or human).
     links.map((l) => ({ a: l.source.id, b: l.target.id, key: `t${l.__tid}|${l.source.id}` })),
     { connus: sceneGraph().idsConnus, knownLinks: sceneGraph().lkeysConnus, enCours: sceneGraph().mobiles });
   for (const id of Array.from(sceneGraph().epingles)) if (!sceneGraph().nodes.has(id)) sceneGraph().epingles.delete(id);
@@ -57,10 +43,7 @@ export function setArrival(nodes, links) {
   }
 }
 
-/**
- * relaxation over, arrival pins fall: a gesture restarting the simulation (dragging a node)
- * finds all forces again.
- */
+// Drop arrival pins on stop so dragging restores full simulation forces.
 export function releaseArrival() {
   for (const id of sceneGraph().epingles) {
     const n = sceneGraph().nodes.get(id);
@@ -71,10 +54,7 @@ export function releaseArrival() {
 }
 
 
-/**
- * Keeps the nodes that appeared since the previous rebuild (not at the first: everything is
- * new at opening), and schedules their check once the simulation has settled.
- */
+// Skip first rebuild (all nodes are new at open) so initial layout does not trigger out-of-frame.
 export function followNew(/** @type {import('./network-facts.js').SceneNode[]} */ nodes) {
   const ids = nodes.map((n) => n.id);
   const known = sceneGraph().idsConnus;
@@ -89,24 +69,20 @@ export function followNew(/** @type {import('./network-facts.js').SceneNode[]} *
   }
 }
 
-/**
- * a new node placed out of frame. Camera left by the user: never reframe by force, the
- * "Reframe" pill is highlighted. Automatic camera: reframe. The signal goes off when
- * newcomers are on screen or after a "Reframe".
- */
+// Check new nodes after settle; never auto-reframe in city/forest, only light the Reframe pill.
 export function verifyNew() {
   if (!sceneGraph().G || !sceneGraph().nouveaux.size) { signalOutsideFrame(false); return; }
   const cam = sceneGraph().G.camera(), V = sceneGraph().V;
   const pts = [];
   for (const id of Array.from(sceneGraph().nouveaux)) {
     const n = sceneGraph().nodes.get(id);
-    if (!n) { sceneGraph().nouveaux.delete(id); continue; } // gone since
+    if (!n) { sceneGraph().nouveaux.delete(id); continue; }
     if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) continue;
     const p = new V.THREE.Vector3(n.x, n.y, n.z).project(cam);
     pts.push({ x: p.x, y: p.y, z: p.z });
   }
   if (!pts.length) { if (!sceneGraph().nouveaux.size) signalOutsideFrame(false); return; }
   if (!outOfFrame(pts, 0.03)) { sceneGraph().nouveaux.clear(); signalOutsideFrame(false); return; }
-  // the city (and the forest, which is a city) never moves the camera on its own: the pill says someone is out of frame
+  // Never move the camera on its own in city/forest; the pill signals off-screen arrivals.
   signalOutsideFrame(true);
 }

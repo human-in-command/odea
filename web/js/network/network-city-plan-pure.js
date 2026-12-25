@@ -1,12 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — network-city-plan-pure.js: where the sessions of a project stand in the city:
- * those a session launched make a crown around it (network-city-seating-pure.js). A seat once
- * taken is kept while the page is open: a newcomer takes the nearest free spot to its lead, a departure leaves its
- * spot empty, and a full ground first gives back the spots of those gone, then grows.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { families, setRanks } from './network-city-places-pure.js';
 import { TIDY, worthTidying } from './network-circuit-tidy-pure.js';
@@ -16,18 +8,14 @@ import { G5 } from './network-g5-measures-pure.js';
 import { drawn, placeOrder, sessionSpacing } from './network-places-pure.js';
 
 const TAU = Math.PI * 2, GOLDEN = Math.PI * (3 - Math.sqrt(5));
-/** The least radius of a ground, in spacings per √ session, and the share of it that seats people. */
 const WIDE = 0.87, WITHIN = 0.93;
-/** The least distance between two sessions, in units of the ground. */
 const APART = 0.74;
-/** How much a full ground grows, and the spots a newcomer tries around its lead. */
 const GROWTH = 1.12, TRIES = 240;
-/** The room between two sessions of a crown, in spacings. */
 const ROOM = 0.86;
 
 /**
  * @typedef {import('./network-city-places-pure.js').Citizen} Citizen
- * @typedef {import('./network-city-places-pure.js').Ground} Ground here `size` is a radius
+ * @typedef {import('./network-city-places-pure.js').Ground} Ground
  * @typedef {import('./network-city-seating-pure.js').At} At
  * @typedef {import('./network-city-seating-pure.js').Net} Net
  */
@@ -36,20 +24,17 @@ const ROOM = 0.86;
 const nameOf = (n) => n.chain || n.id;
 
 /**
- * The one choice of places: from the sessions of a project, who launched whom and the threads
- * they share, a place for each and the radius of the ground.
- * @param {Citizen[]} m oldest first @param {Map<Citizen, Citizen>} parent @param {Net[]} nets
- * @param {number} spacing between two sessions @param {number} apart the room of a crown, in spacings
+ * @param {Citizen[]} m @param {Map<Citizen, Citizen>} parent @param {Net[]} nets
+ * @param {number} spacing @param {number} apart
  * @param {{crossing?: number, orders?: number}} [search]
  * @returns {{seats: Map<Citizen, At>, size: number}}
  */
 function firstSeats(m, parent, nets, spacing, apart, search) {
   const { at, R } = crownPlan(m.map((n) => n.id), new Map([...parent].map(([n, lead]) => [n.id, lead.id])), nets, spacing * apart, search);
-  // a small project keeps a ground wide enough for its plate
+  // Keep small project grounds wide enough for their nameplate.
   return { seats: new Map(m.map((n) => [n, /** @type {At} */ (at.get(n.id))])), size: Math.max(R, spacing * WIDE * Math.sqrt(m.length)) };
 }
 
-/** The nearest free spot to `at` on a ground of radius `R`, or null. */
 function freeSpot(/** @type {At[]} */ taken, /** @type {At} */ at, /** @type {number} */ from,
   /** @type {number} */ R, /** @type {number} */ least) {
   for (let k = 1; k < TRIES; k++) {
@@ -61,10 +46,8 @@ function freeSpot(/** @type {At[]} */ taken, /** @type {At} */ at, /** @type {nu
 }
 
 /**
- * Gives each session of a project its place (`lx`, `lz`) and its rank. Returns the sessions,
- * oldest chain first, the radius of the ground and what to keep for the next time.
  * @template {Citizen} T
- * @param {T[]} members @param {typeof G5 & {nets?: Net[], circuit?: boolean}} [r] `nets`: the threads they share
+ * @param {T[]} members @param {typeof G5 & {nets?: Net[], circuit?: boolean}} [r]
  * @param {Ground} [kept]
  */
 export function planCity(members, r = G5, kept) {
@@ -151,20 +134,14 @@ export function tidyProjects(projects, nets, towers) {
   return { moves, towers: towers.map((t) => { const d = by.get(t.id); return d ? { ...t, x: t.x + d.x, z: t.z + d.z } : t; }) };
 }
 
-/** How much wider than deep the city spreads, so that it fills a screen. */
+// Spread wider than deep to fill a widescreen; FREE reserves human and front-sightline clearance.
 const SPREAD = 1.3, ANGLES = 96;
-/**
- * What stays free for the human: the ground under them, and what stands behind them on screen,
- * seen from the front: their height over the tangent of the angle of view.
- */
 const FREE = [{ x: 0, z: 0, R: 45 }, { x: 0, z: -150, R: 60 }, { x: 0, z: -290, R: 80 }];
 
 /**
- * Places the grounds around the human: the two largest on each side, each of the others in the
- * nearest room left. Those already `held` do not move.
- * @param {{repo: string, R: number, x: number, z: number}[]} grounds @param {number} air between two
+ * @param {{repo: string, R: number, x: number, z: number}[]} grounds @param {number} air
  * @param {Map<string, At>} held
- * @param {typeof FREE} [free] what stays empty
+ * @param {typeof FREE} [free]
  */
 export function placeGrounds(grounds, air, held, free = FREE) {
   /** @type {{x: number, z: number, R: number}[]} */ const placed = free.map((f) => ({ ...f, R: f.R - air / 2 }));

@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-view-state.js:
- * Shared state of the Network view (active period, last overview read, visibility layers,
- * filtered scene window, and thread liveliness) along with its localStorage persistence.
- * State variables are only mutated through exported functions of this module.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { now } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -60,7 +52,7 @@ let windowCleanH = 24;
 try {
   const stored = parseInt(localStorage.getItem(WINDOW_STORE) || '', 10);
   if (WINDOW_HS.includes(stored)) windowCleanH = stored;
-} catch (e) { /* localStorage refused: the default period holds */ }
+} catch (e) {}
 
 /** @returns {number} */
 export function getWindowHours() {
@@ -71,7 +63,7 @@ export function getWindowHours() {
 export function setWindowHours(hours) {
   if (hours === windowCleanH) return false;
   windowCleanH = hours;
-  try { localStorage.setItem(WINDOW_STORE, String(hours)); } catch (e) { /* same */ }
+  try { localStorage.setItem(WINDOW_STORE, String(hours)); } catch (e) {}
   return true;
 }
 
@@ -93,10 +85,9 @@ try {
       sharedOnly: Boolean(saved.sharedOnly),
     };
   }
-} catch (e) { /* defaults hold */ }
+} catch (e) {}
 
 /**
- * Active layer toggles for the Network view.
  * @returns {NetworkLayers}
  */
 export function getNetworkLayers() {
@@ -111,7 +102,7 @@ export function getNetworkLayers() {
 export function setNetworkLayerState(key, value) {
   if (!(key in DEFAULT_NETWORK_LAYERS)) return false;
   networkLayers = { ...networkLayers, [key]: Boolean(value) };
-  try { localStorage.setItem(LAYERS_STORE, JSON.stringify(networkLayers)); } catch (e) { /* storage refused */ }
+  try { localStorage.setItem(LAYERS_STORE, JSON.stringify(networkLayers)); } catch (e) {}
   return true;
 }
 
@@ -127,19 +118,14 @@ let placesKept = false;
 let endedKept = false;
 
 /**
- * Whether the rendering keeps its places over the whole period: a replay then draws every
- * session of the period at every instant, and only what they wear changes.
- *
  * @param {boolean} kept
- * @param {boolean} [ended] whether every session of the period stays drawn, live too, the
- *   ended ones and those of closed threads included: the same places live and in replay
+ * @param {boolean} [ended]
  */
 export function keepPlaces(kept, ended = false) {
   placesKept = kept;
   endedKept = ended;
 }
 
-/** The whole period of a replay slice taken at its start, up to the present instant. */
 const upToNow = (/** @type {Slice} */ start) => ({ debutMs: start.debutMs, finMs: now() });
 
 /**
@@ -166,17 +152,15 @@ export function sceneWindow(w) {
     const slice = replaySlice(w, cut, now());
     const start = replaySlice(w, 0, now());
     const present = (endedKept || (placesKept && slice)) && start ? upToNow(start) : slice;
-    // a session kept as at work stays, whatever became of its threads
+    // Sessions kept as working remain visible regardless of thread state.
     const staying = endedKept ? new Set(((w && w.sessions) || []).map((s) => s.code)) : inWork;
     sceneOut = w ? shrinkWindow(withoutClosedThreads(withoutTerminated(w, present), staying, slice)) : w;
   }
   return sceneOut;
 }
 
+// Seat every period session across views so switching view never shifts seats.
 /**
- * Every session of the period, whatever the view draws of them: the ones that take a seat in
- * the city and the forest, so that the first view opened decides nothing.
- *
  * @param {SceneWindow | null | undefined} w
  * @returns {UiSession[]}
  */

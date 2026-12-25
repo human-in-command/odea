@@ -1,10 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-force-fields.js:
- * the one force of the Network scene: every node is pinned and slides toward its layout place.
- * Stateless: the force keeps its own nodes.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { graph } from './network-graph.js';
 
@@ -13,10 +6,8 @@ import { graph } from './network-graph.js';
  * @typedef {D3Force & { t?: number }} D3TimedForce
  */
 
-/** The force `g5`: each node slides toward its layout place, by the clock. */
 function g5Force() {
-  // each node slides toward its layout place, by the clock (about half a second, whatever
-  // the frame rate); `finishG5` places it exactly on stop.
+  // Wall-clock exponential ease (~500ms); finishG5 snaps on stop.
   const g5 = /** @type {D3TimedForce} */ (() => {
     const t = performance.now(), dt = Math.min(250, Math.max(0, t - (g5.t || t)));
     g5.t = t;
@@ -32,13 +23,10 @@ function g5Force() {
 }
 
 /**
- * Set the forces of the force graph `G` (called once, at scene start).
- * @param {import('./network-style-3d.js').Lib3d} G the force graph, a library object without
- * type declarations (`Lib3d`)
+ * @param {import('./network-style-3d.js').Lib3d} G
  */
 export function installForces(G) {
-  // The layout places every node: nothing pushes or pulls. The link force stays, without
-  // strength: the library needs it to join the ends of the lines.
+  // Layout positions all nodes; keep link force at 0 strength so library still connects endpoints.
   G.d3Force('link').strength(0);
   G.d3Force('charge', null);
   G.d3Force('center', null);

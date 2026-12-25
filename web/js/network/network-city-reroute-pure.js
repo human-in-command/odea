@@ -1,22 +1,14 @@
 // @ts-check
-/*
- * Odea v2 — network-city-reroute-pure.js: once every track of the city is laid, those that cross
- * the most are taken up and laid again, knowing where all the others run; the new way is kept
- * only when it costs less.
- *
- * Pure logic: neither DOM nor network.
- */
 
-/** What a crossing costs, in steps of the grid: in plain sight, or under a tower. */
+// Crossing penalty in grid steps: visible vs hidden under a tower.
 const CROSSED = { seen: 14, hidden: 3 };
-/** The rounds over the tracks that cross, at most. */
 const ROUNDS = 3;
 
 /**
  * @typedef {import('./network-city-tracks-pure.js').At} At
  * @typedef {import('./network-city-tracks-pure.js').Laid} Laid
  * @typedef {import('./network-city-tracks-pure.js').Tower} Tower
- * @typedef {{x0: number, x1: number, z0: number, z1: number, points: At[]}} Run a track with its bounds
+ * @typedef {{x0: number, x1: number, z0: number, z1: number, points: At[]}} Run
  */
 
 const side = (/** @type {At} */ a, /** @type {At} */ b, /** @type {At} */ c) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
@@ -28,7 +20,7 @@ const runsOf = (laid) => laid.tracks.map(({ points: whole, drawn }) => {
   return { points, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
 });
 
-/** What the crossings of two threads cost. @param {Run[]} a @param {Run[]} b @param {Tower[]} towers */
+/** Crossing cost. @param {Run[]} a @param {Run[]} b @param {Tower[]} towers */
 function crossed(a, b, towers) {
   let sum = 0;
   for (const s of a) for (const t of b) {
@@ -48,12 +40,9 @@ function crossed(a, b, towers) {
 }
 
 /**
- * Takes up the tracks that cross, the worst first, one net at each `step`.
  * @param {Map<string, Laid>} board @param {Tower[]} towers
- * @param {string[]} free the nets that may move: a track laid before keeps its bed
+ * @param {string[]} free
  * @param {{again: (id: string) => Generator<Laid>, set: (id: string, laid: Laid) => void, price: (laid: Laid) => number, rounds?: number}} hands
- *   `again`: other ways for a net, the board free of it; `set`: lays one of them; `price`: what it
- *   costs by itself
  */
 export function rerouter(board, towers, free, { again, set, price, rounds = ROUNDS }) {
   const runs = new Map([...board].map(([id, laid]) => [id, runsOf(laid)]));
@@ -66,11 +55,10 @@ export function rerouter(board, towers, free, { again, set, price, rounds = ROUN
   /** @type {string[]} */ let queue = [];
   const fill = () => {
     queue = free.map((id) => ({ id, cost: costOf(id, runs.get(id) || []) })).filter((n) => n.cost > 0)
-      .sort((a, b) => a.cost - b.cost || (a.id < b.id ? 1 : -1)).map((n) => n.id);   // the worst last: taken first
+      .sort((a, b) => a.cost - b.cost || (a.id < b.id ? 1 : -1)).map((n) => n.id); // worst last so pop() takes it first
     won = false; round++;
   };
   fill();
-  /** One net more; true once nothing is left to gain. */
   return function step() {
     const id = queue.pop();
     if (id === undefined) {

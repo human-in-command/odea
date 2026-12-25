@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-toolbar.js:
- * the controls laid over the Network scene: the label layer, the buttons (Reframe, rendering
- * selector when several are offered, Style, legend), the filter bar and the legend. Owner of
- * these elements (`graph.labelLayer`, `graph.bCadrer`, `graph.styleEl`, `graph.filterBar`,
- * `graph.legend*`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $, appendAll, h } from '../core/core.js';
 import { OFFERED_RENDERS, RENDERS, rendered, renderedName } from './network-renders.js';
@@ -37,7 +28,6 @@ export function showRenderedInMenu() {
 }
 
 /**
- * The elements this module owns in `graph`.
  * @typedef {{labels: Map<string, import('./network-tags.js').TagElement>, labelLayer: HTMLElement,
  *   bCadrer: HTMLButtonElement, styleEl: HTMLElement, filterBar: ReturnType<typeof createFilterBar>,
  *   legendAct: HTMLElement, legendPause: HTMLElement, legendRepos: HTMLElement,
@@ -45,24 +35,17 @@ export function showRenderedInMenu() {
  *   legendForest: HTMLElement}} ToolbarGraph
  */
 
-// `network-graph.js` does not declare these elements
 const graph = /** @type {ToolbarGraph} */ (/** @type {unknown} */ (sharedGraph));
 
-/** Build the controls over the scene; `applyRendered(name)` switches the rendering. */
 export function buildToolbar(/** @type {(name: string) => void} */ applyRendered) {
-  // The name layer, on hover only: an element per entity, placed on the panel above the
-  // canvas, positioned each frame on the node projection. It does not capture the mouse:
-  // hover and clicks go to the graph.
+  // Overlay layer stays pointer-transparent so hover and clicks reach the canvas.
   graph.labels = new Map();
   graph.labelLayer = h('div', { class: 'glabels', 'aria-hidden': 'true' });
   $('#graph-wrap').insertBefore(graph.labelLayer, $('#graph-wrap').firstChild);
 
-  // The two legend lines that depend on the rendering: set here and at each switch of it, so
-  // that the legend reads the rendering in use (the legend is built once).
   const columnCaption = h('span');
   const threadsCaption = h('span');
   const threadsLine = h('div', { class: 'lg-l' }, threadsCaption);
-  // what explains the drawing, hidden where the drawing speaks for itself
   const explained = h('div', { class: 'lg-explained' });
   const circuitLine = h('div', { class: 'lg-l' }, h('span', { text: tp('net.lg_circuit') }));
   const refreshLegendTexts = () => {
@@ -75,13 +58,11 @@ export function buildToolbar(/** @type {(name: string) => void} */ applyRendered
     circuitLine.hidden = !rendered().circuit;
   };
   refreshLegendTexts();
-  // The buttons, small and sober, in the corner of the panel.
   const tools = h('div', { class: 'graph-tools' });
   const frameViewB = h('button', { class: 'gtool', type: 'button', text: tr('net.reframe'),
     title: reframeTitle() });
   graph.bCadrer = frameViewB;
   frameViewB.addEventListener('click', () => reframeClick(!!rendered().forest, reframeForest, () => frameView(true)));
-  // the scene rendering, to compare live.
   const renderedSel = h('select', { class: 'gtool', title: tp('net.render_tip'),
     'aria-label': tp('net.render_aria') },
     OFFERED_RENDERS.map((k) => h('option', { value: k, text: tp('net.render_opt', { nom: RENDERS[/** @type {keyof typeof RENDERS} */ (k)].nom }) })));
@@ -91,8 +72,6 @@ export function buildToolbar(/** @type {(name: string) => void} */ applyRendered
     applyRendered(renderedSel.value);
     refreshLegendTexts();
   });
-  // the graph alone: the full legend folds behind this button, a "?" icon (the heat ramp is
-  // only in it); odea.css masks both below 900 px, where shapes read on hover.
   const bStyle = h('button', {
     class: 'gtool gtool-style',
     type: 'button',
@@ -111,7 +90,7 @@ export function buildToolbar(/** @type {(name: string) => void} */ applyRendered
   });
   document.addEventListener('click', (ev) => {
     if (!graph.styleEl || graph.styleEl.hidden) return;
-    const target = /** @type {Node} */ (ev.target);   // a click always lands on a node
+    const target = /** @type {Node} */ (ev.target);
     if (graph.styleEl.contains(target) || bStyle.contains(target)) return;
     graph.styleEl.hidden = true;
     bStyle.classList.remove('on');
@@ -137,17 +116,11 @@ export function buildToolbar(/** @type {(name: string) => void} */ applyRendered
 }
 
 /**
- * The legend box, opened by the "?" button. `columnCaption` and `threadsLine` change with the
- * rendering.
- * @param {HTMLElement} explained holds the lines that explain the drawing
- * @param {HTMLElement} columnCaption the column line text
- * @param {HTMLElement} threadsLine the thread line
+ * @param {HTMLElement} explained
+ * @param {HTMLElement} columnCaption
+ * @param {HTMLElement} threadsLine
  */
 function buildLegend(explained, columnCaption, threadsLine) {
-  // The legend: sober, short lines, opened by the "Legend" button. Two encodings say
-  // everything: color = repository (the dots of present repositories, followed at each
-  // refresh by updateCaption; a click opens the choice of its color, as on its plate), shape = session state (the language of
-  // peindreSession, above). Displayed thresholds follow window.thresholds.
   graph.legendAct = h('span');
   graph.legendPause = h('span');
   graph.legendRepos = h('span', { class: 'lg-repos' });
@@ -165,7 +138,6 @@ function buildLegend(explained, columnCaption, threadsLine) {
       h('span', { text: tp('net.lg_work') })),
     h('div', { class: 'lg-l' },
       h('span', { class: 'lg s', text: '●' }),
-      // what the column says, the island saying the repository
       columnCaption, '  ',
       h('span', { class: 'lg h', text: '⊙' }), h('span', { text: tp('net.human_one') }), '  ',
       h('span', { class: 'lg inv', text: '⊙' }), h('span', { text: tp('net.lg_guest') }), '  ',
@@ -177,13 +149,11 @@ function buildLegend(explained, columnCaption, threadsLine) {
       h('span', { text: tp('net.lg_liveliness') })),
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_dashed') })),
-    // the threads: their text follows the rendering (`refreshLegendTexts`)
     threadsLine,
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_heat_cold') }),
       h('span', { class: 'lg-chaleur', 'aria-hidden': 'true' }),
       h('span', { text: tp('net.lg_heat_hot') })),
-    // only when something is shared in the scene.
     graph.legendTeam = h('div', { class: 'lg-l', hidden: true },
       h('span', { text: tp('net.lg_team') })),
   ]);

@@ -1,29 +1,17 @@
 // @ts-check
-/*
- * Odea v2 — network-face-pure.js: what the face view of the forest shows of a project: a column
- * per chain of sessions, as thick as its context, lit while it works at the instant looked at;
- * a veil per message; the threads open at that instant.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { crownPlaces } from './network-forest-places-pure.js';
 
 const HALF_MS = 30 * 60 * 1000, HOUR = 60 * 60 * 1000;
-/** How far back the view goes. */
 export const REACH_MS = 8 * HOUR;
-/** How low the instant looked at may stand, as a share of the height: what is older still has
- * room under it. */
+// Leave room below the looked-at instant so older history remains visible.
 export const AT_LOWEST = 0.74;
-/** How far down the view goes: the whole period, and an hour under the instant looked at. */
 export const reachOf = (/** @type {number} */ at, /** @type {number} */ now) =>
   Math.max(REACH_MS, Math.ceil((now - at + HOUR) / (10 * 60000)) * 10 * 60000);
 
+// Match shader depth remapping while keeping present and far end fixed.
 /**
- * Where a depth stands once the instant looked at is kept in sight: above it and under it are
- * each spread evenly, the present and the far end stay put. The shader does the same.
- *
- * @param {number} depth 0 now, 1 at the far end @param {number} at the depth of the instant looked at
+ * @param {number} depth @param {number} at
  */
 export function inSight(depth, at) {
   const to = Math.min(at, AT_LOWEST);
@@ -31,30 +19,24 @@ export function inSight(depth, at) {
   return to + (depth - at) * (1 - to) / Math.max(1e-4, 1 - at);
 }
 
-/** A column is as thick as its context: one at most `LOW` tokens, five times that from `HIGH`. */
 const LOW = 40000, HIGH = 270000, THIN = 3.8;
-/** The ground of a project, in scene units, and how much the view flattens its depth. */
 export const GROUND = 800;
 const ACROSS = 1, DEEP = 1;
-/** The most talkative stand apart, for their veils not to meet in one knot. */
+// Spread loudest columns on an arc so their message veils do not tangle.
 const LOUD = 10;
-/** A thread is open on the slice when it spoke this long before the instant looked at. */
 const SPOKE_MS = HOUR;
-/** Ended this long before the instant looked at: nearly gone. */
 const GONE_MS = HOUR;
 
 /**
  * @typedef {{id: string, repo: string, codes: string[], code: string, name: string, born: number,
  *   end: number, launcher: string|null, busy: boolean, work: (number|null)[],
  *   context: (number|null)[], fine?: [number, number][]}} Column `end` is Infinity while it lives;
- *   `fine` the context measured every few minutes, oldest first, as `[instant, tokens]`
  * @typedef {{id: number, thread: number, code: string|null, readers?: string[]|null,
  *   at: number, human?: boolean, sentAt?: number}} Message
  * @typedef {{id: string, from: string|null, to: string, at: number, message: number, count: number}} Veil
- *   `from` null: from the human; `from` and `to` are column ids
  */
 
-/** One column per chain of sessions. @param {any[]} sessions the overview's @returns {Column[]} */
+/** Columns by chain. @param {any[]} sessions @returns {Column[]} */
 export function columnsOf(sessions) {
   /** @type {Map<string, Column>} */ const out = new Map();
   const ordered = [...sessions].sort((a, b) => Date.parse(a.started_at || '') - Date.parse(b.started_at || ''));
@@ -66,7 +48,7 @@ export function columnsOf(sessions) {
         end: ended, launcher: null, busy: false, work: [], context: [] });
     } else c.end = Math.max(c.end, ended);
     c.codes.push(s.code, ...(s.handoff_codes || []));
-    // the last of the chain says who it is and what it did
+    // Latest session in a chain sets its display name and active code.
     c.code = s.code;
     c.name = s.role || s.name || c.name;
     c.busy = c.busy || s.state === 'busy';
@@ -79,9 +61,7 @@ export function columnsOf(sessions) {
 }
 
 /**
- * Gives each column the finer measures of its sessions, when the history carries them.
- *
- * @param {Column[]} columns @param {Map<string, Map<number, number>>} contexts by session code
+ * @param {Column[]} columns @param {Map<string, Map<number, number>>} contexts
  */
 export function withContext(columns, contexts) {
   for (const c of columns) {
@@ -91,23 +71,21 @@ export function withContext(columns, contexts) {
   return columns;
 }
 
-/** The column of each session code. @param {Column[]} columns */
+/** Code map. @param {Column[]} columns */
 export const byCode = (columns) => new Map(columns.flatMap((c) => c.codes.map((code) => /** @type {[string, Column]} */ ([code, c]))));
 
-/** The place of an instant in a series of half hours ending with the one of `now`. */
 const slot = (/** @type {number} */ length, /** @type {number} */ ms, /** @type {number} */ now) =>
   length - 1 - (Math.floor(now / HALF_MS) - Math.floor(ms / HALF_MS));
 
-/** The last context known at an instant, in tokens. @param {Column} c @param {number} ms @param {number} now */
+/** Context tokens. @param {Column} c @param {number} ms @param {number} now */
 export function contextAt(c, ms, now) {
-  // before the first measure held, the half hours tell
   if (c.fine && c.fine[0][0] <= ms) {
     let low = 0, high = c.fine.length - 1;
     while (low < high) {
       const mid = (low + high + 1) >> 1;
       if (c.fine[mid][0] <= ms) low = mid; else high = mid - 1;
     }
-    // a measure older than a half hour may stand before a hole in what was read
+    // Ignore stale fine measure across a gap older than one half-hour.
     if (ms - c.fine[low][0] <= HALF_MS) return c.fine[low][1];
   }
   if (c.context.length === 1) return c.context[0] || 0;
@@ -118,37 +96,29 @@ export function contextAt(c, ms, now) {
   return 0;
 }
 
-/** The radius of a column holding this many tokens. */
 export const radiusOf = (/** @type {number} */ tokens) =>
   THIN * (1 + 4 * Math.max(0, Math.min(1, (tokens - LOW) / (HIGH - LOW))));
 
-/** Whether a column works at the instant looked at. @param {Column} c @param {number} at @param {number} now */
+/** Active check. @param {Column} c @param {number} at @param {number} now */
 export function worksAt(c, at, now) {
   if (c.born > at || c.end <= at) return false;
   if (now - at < 60000) return c.busy;
   return (c.work[slot(c.work.length, at, now)] || 0) > 120;
 }
 
-/** What is left of one that ended well before the instant looked at. */
 export const presence = (/** @type {Column} */ c, /** @type {number} */ at) => (c.end < at - GONE_MS ? 0.05 : 1);
 
-/** Whether a column ended too long ago to be part of the shape of the present. */
 export const gone = (/** @type {Column} */ c, /** @type {number} */ now) => c.end < now - GONE_MS;
 
 /**
- * The columns of a project that show on the period looked at.
- *
  * @param {Column[]} columns @param {string} repo @param {number} now
- * @param {number} [reach] how far down the view goes (`reachOf`)
+ * @param {number} [reach]
  */
 export const shownOfProject = (columns, repo, now, reach = REACH_MS) =>
   columns.filter((c) => c.repo === repo && c.born < now && c.end > now - reach);
 
+// Independent of looked-at instant so columns never jump while scrubbing time.
 /**
- * The columns that make the shape of a project: those of the present, else those of its period,
- * else all of them. Never a matter of the instant looked at, so that no column moves while one
- * goes through time.
- *
  * @param {Column[]} columns @param {string} repo @param {number} now
  */
 export function shapeOf(columns, repo, now) {
@@ -159,12 +129,8 @@ export function shapeOf(columns, repo, now) {
 }
 
 /**
- * Where the columns of a project stand: the crowns of those each launched, spread across the
- * screen, the most talkative on a wide arc. Those long ended stand apart, behind, out of the
- * shape of the others.
- *
- * @param {Column[]} columns of one project @param {Map<number, string[]>} members by thread, column ids
- * @param {Map<string, number>} said messages by column id
+ * @param {Column[]} columns @param {Map<number, string[]>} members
+ * @param {Map<string, number>} said
  * @param {number} [now]
  * @returns {Map<string, {x: number, z: number}>}
  */
@@ -176,10 +142,8 @@ export function facePlaces(columns, members, said, now = 0) {
   return out;
 }
 
+// Ordered latest-ended first so extending lookback only appends behind.
 /**
- * The places of those long ended, on a wide, shallow arc far behind: the latest ended first,
- * so that looking further back only adds places after those already taken.
- *
  * @param {Column[]} columns
  * @returns {Map<string, {x: number, z: number}>}
  */
@@ -190,13 +154,11 @@ export function behindPlaces(columns) {
   }));
 }
 
-/** The places of those that make the shape. */
 function seated(/** @type {Column[]} */ columns, /** @type {Map<number, string[]>} */ members,
   /** @type {Map<string, number>} */ said) {
   const nets = [...members].map(([thread, ends]) => ({ id: String(thread), ends }));
   const at = crownPlaces(columns.map((c) => ({ id: c.id, code: c.codes[0], launcher: c.launcher, started: c.born, repo: c.repo })),
     [{ repo: columns[0]?.repo || '', x: 0, z: 0, R: GROUND }], nets);
-  // a launcher is named by any code of its chain
   const out = new Map(columns.map((c) => {
     const p = at.get(c.id) || { x: 0, z: 0 };
     return [c.id, { x: p.x * ACROSS, z: p.z * DEEP }];
@@ -211,9 +173,7 @@ function seated(/** @type {Column[]} */ columns, /** @type {Map<number, string[]
 }
 
 /**
- * Who speaks on each thread (column ids) and how much each column said.
- *
- * @param {any[]} threads the overview's @param {Iterable<Message>} messages
+ * @param {any[]} threads @param {Iterable<Message>} messages
  * @param {Map<string, Column>} codes
  */
 export function talkOf(threads, messages, codes) {
@@ -232,13 +192,9 @@ export function talkOf(threads, messages, codes) {
   return { members: new Map([...members].map(([t, ids]) => [t, [...ids]])), said };
 }
 
-/** The one named the most, among ids. */
 const most = (/** @type {Map<string, number>} */ tally) => [...tally].sort((a, b) => b[1] - a[1])[0]?.[0];
 
 /**
- * One link per discussion and half hour: from who spoke the most to who was spoken to the most;
- * what the human said there stands as its own link, from them.
- *
  * @param {Iterable<Message>} messages @param {Map<string, Column>} codes
  * @param {Map<number, string[]>} members
  * @returns {Veil[]}
@@ -271,8 +227,6 @@ export function veilsOf(messages, codes, members) {
 }
 
 /**
- * The threads open at the instant looked at, with their columns and whether the human spoke.
- *
  * @param {Map<number, string[]>} members @param {Map<number, {opened: number, closed: number}>} opened
  * @param {Iterable<Message>} messages @param {number} at
  */
@@ -294,8 +248,6 @@ export function sliceOf(members, opened, messages, at) {
 }
 
 /**
- * The column, those that launched it and all it launched.
- *
  * @param {Column[]} columns @param {Map<string, Column>} codes @param {string} id
  */
 export function lineageOf(columns, codes, id) {
@@ -316,7 +268,7 @@ export const ZOOM_NEAR = 0.3, ZOOM_FAR = 1;
 export const HALF_VIEW = Math.tan(18 * Math.PI / 180);
 
 /**
- * @typedef {{zoom: number, x: number, y: number}} View the distance as a share of the opening one,
+ * @typedef {{zoom: number, x: number, y: number}} View
  * @typedef {{distance: number, aspect: number, height: number, halfWidth: number, lookY: number}} Frame
  */
 
@@ -325,7 +277,7 @@ const halfSize = (/** @type {number} */ zoom, /** @type {Frame} */ frame) => {
   return { high, wide: high * frame.aspect };
 };
 
-/** Keeps the middle of the view on the forest, nearer its opening place the less it is zoomed in. @param {View} view @param {Frame} frame @returns {View} */
+/** Clamp center. @param {View} view @param {Frame} frame @returns {View} */
 function kept(view, frame) {
   if (view.zoom >= ZOOM_FAR) return { zoom: ZOOM_FAR, x: 0, y: 0 };
   const reach = ZOOM_FAR - view.zoom;
@@ -333,17 +285,17 @@ function kept(view, frame) {
   return { zoom: view.zoom, x: Math.max(-across, Math.min(across, view.x)), y: Math.max(low, Math.min(top, view.y)) };
 }
 
-/** The view after a zoom by `factor` (below 1 comes nearer), holding the point under the pointer. @param {View} view @param {number} factor @param {{x: number, y: number}} pointer @param {Frame} frame @returns {View} */
+/** Zoom at pointer. @param {View} view @param {number} factor @param {{x: number, y: number}} pointer @param {Frame} frame @returns {View} */
 export function zoomed(view, factor, pointer, frame) {
   const zoom = Math.max(ZOOM_NEAR, Math.min(ZOOM_FAR, view.zoom * factor));
   const shift = frame.distance * HALF_VIEW * (view.zoom - zoom);
   return kept({ zoom, x: view.x + shift * pointer.x * frame.aspect, y: view.y + shift * pointer.y }, frame);
 }
 
-/** The view after a drag of `dx` and `dy` pixels: the forest follows the pointer. @param {View} view @param {{dx: number, dy: number, height: number}} drag @param {Frame} frame @returns {View} */
+/** Pan view. @param {View} view @param {{dx: number, dy: number, height: number}} drag @param {Frame} frame @returns {View} */
 export function slid(view, drag, frame) {
   const unit = 2 * halfSize(view.zoom, frame).high / Math.max(1, drag.height);
-  // when the whole height fits, there is nothing to slide up or down
+  // Suppress vertical pan when full height fits in viewport.
   const dy = 2 * halfSize(view.zoom, frame).high >= frame.height ? 0 : drag.dy;
   return kept({ zoom: view.zoom, x: view.x - drag.dx * unit, y: view.y + dy * unit }, frame);
 }

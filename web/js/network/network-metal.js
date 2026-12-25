@@ -1,44 +1,22 @@
-/*
- * Odea v2 — the user's interface, network-metal.js:
- * the Editorial PBR metallic foundation of the Network scene: metal config read from the
- * theme tokens, generated environment map, gold and silver materials. Owner of
- * `cachedMetalCfg`; gold = the human only, silver = the rest (closed pair of materials).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { graph } from './network-graph.js';
 import { paletteScene } from './network-palette.js';
 import { resolveEditorialMetalConfig } from './network-palette-pure.js';
 
-// -- Editorial PBR metallic foundation ----------------------------------------
-//
-// Strictly scoped to the Editorial palette (`paletteScene().editorial`):
-// builds a procedural studio PMREM environment map, warm/cool directional
-// lighting, and MeshStandardMaterial factories for metallic gold (humans) and
-// brushed silver (platform rims, column armatures, org/team orbital rings).
-// Non-Editorial palettes keep their existing MeshBasicMaterial rendering and
-// null scene.environment unchanged.
-
-const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));   // see `SceneGraph`
+const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
 
 /** @type {ReturnType<typeof resolveEditorialMetalConfig>|null} */
 let cachedMetalCfg = null;
 
-/**
- * Reads optional Editorial metallic CSS variables from `:root` with safe
- * built-in defaults, cached per `paletteScene().version`.
- */
-/** Forget the config read from the tokens (theme change): the next read redoes it. */
 export function forgetMetalConfig() { cachedMetalCfg = null; }
 
 export function editorialMetalConfig() {
   const P = paletteScene();
   if (cachedMetalCfg && cachedMetalCfg.version === P.version) return cachedMetalCfg;
   let cs = null;
-  try { cs = getComputedStyle(document.documentElement); } catch (e) { /* outside browser */ }
+  try { cs = getComputedStyle(document.documentElement); } catch (e) {}
   cachedMetalCfg = resolveEditorialMetalConfig(
     (/** @type {string} */ name) => (cs ? cs.getPropertyValue(name).trim() : ''),
     { version: P.version, clair: !!P.clair },
@@ -47,18 +25,14 @@ export function editorialMetalConfig() {
 }
 
 /**
- * Generates a lightweight equirectangular studio reflection map on an offscreen
- * canvas (warm champagne key softbox + cool silver rim softbox + zenith band)
- * and prefilters it via PMREMGenerator for PBR metallic specular highlights.
  * @param {Lib3d} G @param {Lib3d} V @param {boolean} isLight
  */
 function buildEditorialEnvMap(G, V, isLight) {
   const W = 512, H = 256;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
-  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));   // a canvas made here: its 2D context exists
+  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
 
-  // Base studio dome gradient
   const bg = g.createLinearGradient(0, 0, 0, H);
   if (isLight) {
     bg.addColorStop(0.0, 'rgb(232,228,220)');
@@ -91,23 +65,17 @@ function buildEditorialEnvMap(G, V, isLight) {
   };
 
   if (isLight) {
-    // Dark graphite contrast ribs so bronze gold & silver show crisp metallic bands on alabaster
+    // Dark contrast ribs keep bronze gold and silver metallic bands crisp on light ground.
     softbox(0.28, 0.44, 0.16, 0.24, 'rgba(26,28,34,0.72)', 'rgba(42,44,52,0.34)');
     softbox(0.76, 0.48, 0.15, 0.22, 'rgba(28,30,36,0.68)', 'rgba(46,48,56,0.30)');
-    // Bright studio softboxes for crisp specular glints
     softbox(0.18, 0.22, 0.18, 0.14, 'rgba(255,253,246,1.0)', 'rgba(255,244,218,0.62)');
     softbox(0.64, 0.24, 0.16, 0.13, 'rgba(248,252,255,0.96)', 'rgba(220,230,246,0.52)');
     softbox(0.48, 0.08, 0.42, 0.08, 'rgba(255,252,244,0.88)', 'rgba(245,240,228,0.40)');
   } else {
-    // Warm-champagne key softbox (primary metallic glint)
     softbox(0.20, 0.24, 0.19, 0.15, 'rgba(255,246,220,1.0)', 'rgba(244,208,136,0.55)');
-    // Secondary warm studio strip
     softbox(0.42, 0.36, 0.11, 0.06, 'rgba(255,240,204,0.85)', 'rgba(228,188,116,0.32)');
-    // Cool-silver rim softbox (opposite side for specular contrast)
     softbox(0.72, 0.26, 0.17, 0.14, 'rgba(236,244,255,0.98)', 'rgba(176,196,228,0.45)');
-    // Overhead studio zenith band (catches horizontal rings & platform bezels)
     softbox(0.50, 0.09, 0.44, 0.08, 'rgba(255,250,238,0.80)', 'rgba(220,226,240,0.30)');
-    // Subtle warm/cool horizon sheen
     softbox(0.12, 0.50, 0.22, 0.05, 'rgba(232,202,148,0.42)', 'rgba(180,152,104,0.16)');
     softbox(0.84, 0.50, 0.20, 0.05, 'rgba(196,212,236,0.38)', 'rgba(140,160,192,0.14)');
   }
@@ -124,8 +92,6 @@ function buildEditorialEnvMap(G, V, isLight) {
 }
 
 /**
- * Releases Editorial PBR GPU resources (PMREM render target, studio lights)
- * and restores the renderer tone mapping state.
  * @param {Lib3d} G
  */
 export function disposeEditorialPbr(G) {
@@ -143,13 +109,11 @@ export function disposeEditorialPbr(G) {
       renderer.toneMapping = pbr.prevToneMapping;
       renderer.toneMappingExposure = pbr.prevExposure;
     }
-  } catch (e) { /* renderer unavailable */ }
+  } catch (e) {}
   view.pbr = null;
 }
 
 /**
- * Activates, updates, or tears down the Editorial PBR studio lighting and
- * procedural environment map according to the active palette and theme.
  * @param {Lib3d} G @param {Lib3d} V
  */
 export function syncEditorialPbr(G, V) {
@@ -201,7 +165,6 @@ export function syncEditorialPbr(G, V) {
 }
 
 /**
- * Metallic gold PBR material for Editorial human nodes and rings.
  * @param {Lib3d} V @param {{color?: unknown} & Record<string, unknown>} [opts]
  */
 export function editorialGoldMat(V, opts = {}) {
@@ -221,7 +184,6 @@ export function editorialGoldMat(V, opts = {}) {
 }
 
 /**
- * Brushed silver/platinum PBR material for Editorial rims, armatures, and orbital rings.
  * @param {Lib3d} V @param {{color?: unknown} & Record<string, unknown>} [opts]
  */
 export function editorialSilverMat(V, opts = {}) {

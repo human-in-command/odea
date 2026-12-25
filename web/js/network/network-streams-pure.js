@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — network-streams-pure.js: the topology of a repository island: which sessions are launcher roots, transversal bridges or stream members, and where each stream sits in a radial sector. It reads closed properties only (the spawn parent code, the members of each thread): never a role, a tool or a session name.
- *
- * Pure logic: neither DOM nor network.
- */
 
 /**
  * @typedef {{ id: number, code?: string|null, spawnParentCode?: string|null }} StreamSession
@@ -19,11 +14,8 @@
  * @typedef {{ lx: number, lz: number, sectorId: string }} Slot
  */
 
-/** The weight of the tight ties that decide which sessions form a stream. */
 const TIGHT = { pair: 1, small: 0.5, wide: 0.08, smallMax: 4 };
-/** The tie a spawned session keeps with the session that launched it. */
 const SPAWN_TIE = 0.5;
-/** The gain under which two communities stay apart. */
 const MERGE_EPSILON = 1e-7;
 
 /**
@@ -36,7 +28,6 @@ function cmp(a, b) {
 }
 
 /**
- * The key of an unordered pair of sessions.
  * @param {number} a
  * @param {number} b
  * @returns {string}
@@ -60,7 +51,6 @@ function addTie(ties, a, b, w) {
 }
 
 /**
- * The tie between two sessions, 0 when they share nothing.
  * @param {Topology} topology
  * @param {number} a
  * @param {number} b
@@ -72,7 +62,6 @@ export function tieBetween(topology, a, b) {
 }
 
 /**
- * The sessions that launched at least two others: the launcher roots. With none, the session that launched the most (at least one) is the root.
  * @param {StreamSession[]} sessions
  * @param {Map<string, StreamSession>} byCode
  * @returns {Set<number>}
@@ -95,7 +84,6 @@ function launcherRoots(sessions, byCode) {
 }
 
 /**
- * The distinct members of a thread that are on this island.
  * @param {StreamThread} thread
  * @param {Map<number, StreamSession>} byId
  * @returns {number[]}
@@ -105,10 +93,9 @@ function membersOf(thread, byId) {
 }
 
 /**
- * Merges the communities of the tight ties greedily while the modularity gain stays positive.
  * @param {StreamSession[]} nonRoots
  * @param {Map<string, Tie>} tight
- * @returns {Map<number, number>} session id to community
+ * @returns {Map<number, number>}
  */
 function communities(nonRoots, tight) {
   const comm = new Map(nonRoots.map((s, i) => [s.id, i]));
@@ -129,7 +116,6 @@ function communities(nonRoots, tight) {
       const c = /** @type {number} */ (comm.get(s.id));
       sumDeg.set(c, (sumDeg.get(c) || 0) + (degree.get(s.id) || 0));
     }
-    // the weight between each pair of communities, in one pass over the ties
     /** @type {Map<string, number>} */
     const between = new Map();
     for (const { a, b, w } of tight.values()) {
@@ -153,7 +139,6 @@ function communities(nonRoots, tight) {
 }
 
 /**
- * Classifies the sessions of an island into launcher roots, transversal bridges and stream members, from the spawn parent code and the inverse-cardinality affinity of the shared threads (a thread of k members weighs 1/(k-1) between each pair).
  * @param {StreamSession[]} sessions
  * @param {StreamThread[]} threads
  * @returns {Topology}
@@ -228,8 +213,7 @@ export function classifyTopology(sessions, threads) {
         if (si !== undefined) touched.add(si);
       }
     }
-    // a bridge links two streams, or a stream and the root; a session that speaks only with the
-    // root or with others outside any stream links nothing: it is a stream of its own
+    // Bridges connect >=2 streams or a stream and a root; isolated peers become solo streams.
     if (touched.size >= 2 || (touched.size === 1 && reachesRoot)) bridges.add(id);
     else if (touched.size === 1 && inter >= 1) {
       const target = [...touched][0];
@@ -239,7 +223,6 @@ export function classifyTopology(sessions, threads) {
     } else solos.push(id);
   }
 
-  // a member with no pair thread whose threads reach two streams links them: a bridge, not a member
   for (const members of core) {
     for (const id of [...members]) {
       if (members.length <= 2 || (pairThreads.get(id) || 0) > 0) continue;
@@ -268,9 +251,9 @@ export function classifyTopology(sessions, threads) {
 }
 
 /**
- * The radial sectors of the streams with several sessions, in an order that never flips when a stream grows: the streams seen before keep their rank, the new ones come after by their earliest member. Streams of a single session sit in front, outside the sectors.
+ * Preserve previous sector rank so growing streams never flip sides.
  * @param {number[][]} streams
- * @param {number[]} [previousOrder] the earliest member of each stream, as last laid out
+ * @param {number[]} [previousOrder]
  * @returns {{ sectors: Sector[], order: number[] }}
  */
 export function radialSectors(streams, previousOrder = []) {
@@ -294,7 +277,7 @@ export function radialSectors(streams, previousOrder = []) {
     sectors.push({ id: 'stream:' + multi[0].idx, a0: 0.62 * pi, a1: 0.98 * pi, members: multi[0].members, solo: false, side: 'left' });
     sectors.push({ id: 'stream:' + multi[1].idx, a0: 0.02 * pi, a1: 0.38 * pi, members: multi[1].members, solo: false, side: 'right' });
   } else if (multi.length > 2) {
-    // the gaps take at most a quarter of the arc, so the sectors keep a positive span
+    // Cap inter-sector gaps at 25% of arc so multi-stream sectors stay positive.
     const gap = Math.min(0.16, (0.92 * pi * 0.25) / (multi.length - 1)), span = (0.92 * pi - gap * (multi.length - 1)) / multi.length;
     let cursor = 0.04 * pi;
     for (const s of multi) {
@@ -310,7 +293,7 @@ export function radialSectors(streams, previousOrder = []) {
 }
 
 /**
- * The comfortable radius of an island of n sessions, never shrinking below the previous radius so arrivals do not pull it in.
+ * Never shrink below previous radius so arrivals do not pull settled sessions inward.
  * @param {number} n
  * @param {number} [previous]
  * @param {number} [minRadius]
@@ -322,7 +305,6 @@ export function islandRadius(n, previous = 0, minRadius = 44) {
 }
 
 /**
- * The slots of the launcher roots: on the apex, fanned slightly aside the axis of the human sphere.
  * @param {number[]} roots
  * @param {number} radius
  * @returns {Map<number, Slot>}
@@ -338,7 +320,6 @@ export function apexSlots(roots, radius) {
 }
 
 /**
- * The slots of the members of one stream sector: the hub (most tied to the stream) near the focal point, the others along the arc, the ones pulled outside the stream on the side of the border.
  * @param {Sector} sector
  * @param {Topology} topology
  * @param {StreamThread[]} threads
@@ -378,9 +359,8 @@ export function sectorSlots(sector, topology, threads, radius) {
 }
 
 /**
- * The slots of the transversal bridges: on the dedicated border, on the side of the streams each one is tied to.
  * @param {Topology} topology
- * @param {Map<number, Slot>} placed the slots already given (roots and streams)
+ * @param {Map<number, Slot>} placed
  * @param {number} radius
  * @returns {Map<number, Slot>}
  */
@@ -409,7 +389,6 @@ export function borderSlots(topology, placed, radius) {
 }
 
 /**
- * The whole placement of an island: roots on the apex, streams in their sectors, bridges on the border.
  * @param {StreamSession[]} sessions
  * @param {StreamThread[]} threads
  * @param {{ previousOrder?: number[], previousRadius?: number }} [memory]

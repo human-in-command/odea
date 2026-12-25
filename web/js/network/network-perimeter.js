@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-perimeter.js:
- * the perimeter drawn on the ground of the Network islands layout: my golden dashed circle,
- * the team quarters, the circles of each person and the dotted circle of the organization.
- * Owner of the ground objects of the perimeter (`graph.perimetre`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { G5 } from './network-g5-pure.js';
 import { graph } from './network-graph.js';
@@ -14,12 +6,11 @@ import { paletteScene } from './network-palette.js';
 import { quarterPlate } from './network-plates.js';
 import { tp } from '../i18n/i18n-pure.js';
 
-const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));   // see `SceneGraph`
+const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
 /** @typedef {{ V: {THREE: Lib3d}, P: ReturnType<typeof paletteScene>, b2Grp: Lib3d, basic: (o: object) => Lib3d, neutral: (o: Lib3d) => Lib3d, goldCol: string, alaCol: string, orgCol: string }} PerimeterCtx */
 /**
- * What this module draws of the perimeter `network-g5-perimeter-pure.js` computes.
  * @typedef {object} Perimeter
  * @property {number} myCircleR
  * @property {number} orgR
@@ -29,7 +20,6 @@ const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @typ
  */
 
 /**
- * 1. Subtle golden dashed circle around my own repositories.
  * @param {PerimeterCtx} c
  * @param {Perimeter} b2
  */
@@ -53,7 +43,6 @@ function drawMyRing(c, b2) {
 }
 
 /**
- * 2. Annular sector quarters for each team I belong to.
  * @param {PerimeterCtx} c
  * @param {Perimeter} b2
  * @param {boolean} showTeams
@@ -88,7 +77,6 @@ function drawQuarters(c, b2, showTeams) {
       wedge.userData.quarter = q;
       b2Grp.add(wedge);
 
-      // Subtle radial & arc hairline borders.
       const borderPts = [];
       for (let i = 0; i <= segs; i++) {
         const a = q.aStart + (i / segs) * (q.aEnd - q.aStart);
@@ -108,7 +96,6 @@ function drawQuarters(c, b2, showTeams) {
       border.userData.quarter = q;
       b2Grp.add(border);
 
-      // Team name badge cleanly outside the outer arc edge of the quarter.
       if (q.name) {
         const badgeCol = P.vif;
         const { t, W, H, px } = quarterPlate(q.name, badgeCol);
@@ -116,7 +103,7 @@ function drawQuarters(c, b2, showTeams) {
         const badge = neutral(new V.THREE.Sprite(new V.THREE.SpriteMaterial({
           map: t, transparent: true, depthTest: false, depthWrite: false,
         })));
-        // the name runs outward from the quarter, never over the islands
+        // Anchor outward from quarter edge so labels expand away from islands.
         badge.center.set(0.5 - 0.5 * Math.cos(q.aMid), 0.5);
         const rBadge = q.rOut + 14;
         badge.position.set(Math.cos(q.aMid) * rBadge, 2.0, Math.sin(q.aMid) * rBadge);
@@ -131,7 +118,6 @@ function drawQuarters(c, b2, showTeams) {
 }
 
 /**
- * 3. Per-person satellite circles on the perimeter.
  * @param {PerimeterCtx} c
  * @param {Perimeter} b2
  * @param {boolean} showTeams
@@ -170,7 +156,6 @@ function drawSatellites(c, b2, showTeams) {
 }
 
 /**
- * 4. Outer organization dotted ring + top badge (no counters).
  * @param {PerimeterCtx} c
  * @param {Perimeter} b2
  * @param {boolean} showOrg
@@ -208,8 +193,6 @@ function drawOrgRing(c, b2, showOrg) {
 }
 
 /**
- * The perimeter on the ground: my golden dashed circle, the team quarters, the circle of each
- * person, and the dotted circle of the organization.
  * @param {Perimeter} b2 @param {boolean} showTeams @param {boolean} showOrg
  */
 export function drawPerimeter(b2, showTeams, showOrg) {

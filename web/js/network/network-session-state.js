@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-session-state.js:
- * what the Network scene says of a session right now: working, background job, color, state
- * (closed list: the states of `sessionState` plus `hibernated`). Stateless: reads the measured
- * activity, `graph` and the causal ignition of `tracking`.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { activitySession } from '../activity/activity.js';
 import { agentColor, paletteScene, repoSlot } from './network-palette.js';
@@ -22,8 +14,6 @@ import { workingSynced } from './network-pure.js';
 /** @typedef {import('./network-facts.js').SceneSession} SceneSession */
 
 /**
- * The Network scene reads the shared-model flag of its graph (`graph.b2Model`, set by the
- * graph module), through the scene graph's typed accessor.
  * @returns {boolean}
  */
 function sharedModelOn() {
@@ -31,19 +21,18 @@ function sharedModelOn() {
 }
 
 /**
- * is the session working right now? The measured activity (GET /v2 activity, that of the top
- * "working" counter), not the listening state: "busy" only says it is not listening.
- * @param {SceneSession | null | undefined} s a session of the server
+ * Measured activity from /v2 activity rather than listening state; replay uses __then.
+ * @param {SceneSession | null | undefined} s
  * @returns {boolean}
  */
 export function sessionWorks(s) {
-  if (s && s.__then && replayCut() !== null) return s.__then.works;   // the city, in replay
+  if (s && s.__then && replayCut() !== null) return s.__then.works;
   const a = s && s.session_id != null ? activitySession(s.session_id) : null;
   return !!a && sessionActivityState(a) === 'working';
 }
 
 /**
- * @param {SceneNode | null | undefined} n a node of the scene (`sess`, `id`)
+ * @param {SceneNode | null | undefined} n
  * @param {number} nowMs
  * @returns {boolean}
  */
@@ -54,9 +43,7 @@ export function nodeWorks(n, nowMs) {
 }
 
 /**
- * The turn is over, but a job runs in the background (Claude Code `shell`): not work;
- * returns since when (ISO), or null.
- * @param {UiSession | null | undefined} s a session of the server
+ * @param {UiSession | null | undefined} s
  * @returns {string|null}
  */
 export function backgroundJob(s) {
@@ -66,7 +53,7 @@ export function backgroundJob(s) {
 }
 
 /**
- * @param {UiSession | null | undefined} s a session of the server
+ * @param {UiSession | null | undefined} s
  * @returns {string}
  */
 export function sessionSceneColor(s) {
@@ -83,12 +70,12 @@ export function sessionSceneColor(s) {
 }
 
 /**
- * @param {SceneNode | null | undefined} n a node of the scene (`sess`, `__inOpenSharedThread`)
+ * @param {SceneNode | null | undefined} n
  * @returns {string}
  */
 export function sessionSceneState(n) {
   const s = n && n.sess;
-  // at work at the replayed instant: its project's color, whatever it has become since
+  // In replay, working sessions keep their repo hue regardless of current state.
   if (s && s.__then?.works && replayCut() !== null) return 'ecoute';
   if (s && (showsHibernatedBadge(s) || s.state === 'hibernated')) return 'hibernated';
   const st = sessionState(s);
@@ -99,7 +86,7 @@ export function sessionSceneState(n) {
 }
 
 /**
- * @param {SceneNode | null | undefined} n a node of the scene
+ * @param {SceneNode | null | undefined} n
  * @param {number} nowMs
  * @returns {boolean}
  */

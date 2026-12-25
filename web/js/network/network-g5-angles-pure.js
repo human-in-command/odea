@@ -1,16 +1,10 @@
 // @ts-check
-/*
- * Odea v2 — network-g5-angles-pure.js: the angles of the G5 layout: the normalization of an angle, the circular mean, the difference, and the opening of the compass slots with their relaxation, and the angles of a point and of a thread through its island. It reads the comparator of the measures: layer 1.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { cmp } from './network-g5-measures-pure.js';
 
 const TWO_PI = Math.PI * 2;
 
 /**
- * Wraps an angle in radians into `[-Math.PI, Math.PI)`.
  * @param {number} a
  */
 export function normalizeAngle(a) {
@@ -21,7 +15,6 @@ export function normalizeAngle(a) {
 }
 
 /**
- * Signed shortest angular difference `a - b` in `[-Math.PI, Math.PI]`.
  * @param {number} a @param {number} b
  */
 export function angularDiff(a, b) {
@@ -29,9 +22,7 @@ export function angularDiff(a, b) {
 }
 
 /**
- * Circular mean of angles in radians via vector sum `(sum w*cos, sum w*sin) -> atan2`.
- * Returns `null` when no finite angles are given or when opposing vectors cancel out.
- * @param {Array<number|null>} angles non finite ones are skipped
+ * @param {Array<number|null>} angles
  * @param {number[]|null} [weights]
  */
 export function circularMeanAngle(angles, weights = null) {
@@ -40,7 +31,7 @@ export function circularMeanAngle(angles, weights = null) {
   let sy = 0;
   let count = 0;
   for (let i = 0; i < angles.length; i++) {
-    const a = /** @type {number} */ (angles[i]);   // anything else is skipped on the next line
+    const a = /** @type {number} */ (angles[i]);
     if (!Number.isFinite(a)) continue;
     const w = weights && Number.isFinite(weights[i]) ? weights[i] : 1;
     if (w <= 0) continue;
@@ -53,9 +44,7 @@ export function circularMeanAngle(angles, weights = null) {
 }
 
 /**
- * Runs circular block-merging (Pool-Adjacent-Violators on S^1) on slots that all have
- * finite `target` angles and pre-scaled `effSpan` values. Guarantees zero overlap around
- * the entire circle while minimizing squared angular displacement from target angles.
+ * Pool-Adjacent-Violators on S^1 minimizes squared angular displacement with zero overlap.
  * @typedef {{id: string, effSpan: number, target: number}} Anchored
  * @typedef {{id: string, center: number, aStart: number, aEnd: number, span: number}} Slot
  * @param {Anchored[]} items @param {number} effGap
@@ -142,11 +131,7 @@ function relaxAnchoredSlots(items, effGap) {
 }
 
 /**
- * Places angular slots `{ id, span, target }` on the compass circle with minimum angular
- * gap `gap`, minimizing displacement from each slot's finite `target` angle.
- * - Slots without a target (`null` / `undefined`) are inserted into the largest open gap.
- * - When no slot has a target, slots are distributed evenly starting from `defaultStart`.
- * Returns an array of `{ id, center, aStart, aEnd, span }` matching input order.
+ * Inserts untargeted slots into largest open gaps, then relaxes all anchored slots on S^1.
  * @param {Array<{id?: string|number|null, span?: number, target?: number|null}>} slots
  * @param {number} [gap] @param {number} [defaultStart]
  * @returns {Slot[]}
@@ -154,7 +139,6 @@ function relaxAnchoredSlots(items, effGap) {
 export function resolveCompassSlots(slots, gap = 0, defaultStart = 0) {
   if (!Array.isArray(slots) || !slots.length) return [];
   const cleanGap = Math.max(0, Number.isFinite(gap) ? gap : 0);
-  // a finite span is a number
   const rawSpans = slots.map((s) => Math.max(0, Number.isFinite(s && s.span) ? /** @type {number} */ (s.span) : 0));
   const totalSpans = rawSpans.reduce((acc, v) => acc + v, 0);
   const totalReq = totalSpans + slots.length * cleanGap;
@@ -165,11 +149,9 @@ export function resolveCompassSlots(slots, gap = 0, defaultStart = 0) {
   const items = slots.map((s, idx) => ({
     id: s && s.id != null ? String(s.id) : `slot:${idx}`,
     effSpan: rawSpans[idx] * scale,
-    // a finite target is a number
     target: s && Number.isFinite(s.target) ? normalizeAngle(/** @type {number} */ (s.target)) : null,
   }));
 
-  // the filter keeps the slots that have a target
   const anchored = /** @type {Anchored[]} */ (items.filter((it) => it.target !== null));
   const unanchored = items.filter((it) => it.target === null);
 
@@ -180,7 +162,6 @@ export function resolveCompassSlots(slots, gap = 0, defaultStart = 0) {
     return items.map((it) => {
       const center = normalizeAngle(cursor);
       cursor += it.effSpan / 2 + stepGap;
-      // Advance to next center after adding half of the next slot's span on next iteration.
       return {
         id: it.id,
         center,
@@ -189,7 +170,7 @@ export function resolveCompassSlots(slots, gap = 0, defaultStart = 0) {
         span: it.effSpan,
       };
     }).map((res, idx, arr) => {
-      // Recompute cleanly with exact center-to-center spacing when spans differ.
+      // Recompute exact center-to-center spacing when spans differ.
       if (idx === 0) return res;
       let acc = defaultStart;
       for (let j = 0; j < idx; j++) {
@@ -206,7 +187,6 @@ export function resolveCompassSlots(slots, gap = 0, defaultStart = 0) {
     });
   }
 
-  // Iteratively insert unanchored slots into the largest open gap between placed slots.
   const active = [...anchored];
   for (const ua of unanchored) {
     const current = relaxAnchoredSlots(active, effGap);
@@ -232,12 +212,10 @@ export function resolveCompassSlots(slots, gap = 0, defaultStart = 0) {
   }
 
   const finalMap = relaxAnchoredSlots(active, effGap);
-  // every item went into `active`, so each one has its place
   return items.map((it) => /** @type {Slot} */ (finalMap.get(it.id)));
 }
 
 /**
- * The angle of a point seen from the center, through its island when it sits on it.
  * @typedef {Map<string, {x: number, z: number}>} Centers
  * @typedef {{x: number, z: number, repo: string}} Point
  * @param {Point|null|undefined} p @param {Centers} islandByRepo
@@ -251,7 +229,6 @@ export function g5PointAngle(p, islandByRepo) {
 }
 
 /**
- * The circular mean of the angles of a thread's sessions, seen from the center.
  * @param {{ps?: Point[]}|null|undefined} f @param {Centers} islandByRepo
  */
 export function g5ThreadAngle(f, islandByRepo) {

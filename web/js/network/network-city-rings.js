@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-city-rings.js:
- * the golden rings of the city: each thread the human takes part in hangs over the towers, tied to
- * the human by an arch and to its sessions by fine wires; its messages run along them. Owner of
- * those objects (`graph.cityGold`) and of where the rings hang (`graph.cityRings`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { groundRing } from './network-city-threads-pure.js';
 import { CITY_HEIGHT } from './network-city-places-pure.js';
@@ -20,42 +12,31 @@ import { releaseLater } from './network-release.js';
 import { shownOf } from './network-sieve.js';
 
 const towerTop = () => rendered().circuit ? /** @type {any} */ (graph).circuitTallest || BLOCK_HEIGHT : G5.base + CITY_HEIGHT;
-/** The human and the rings stand over the tallest tower: possible in the city, present in the Circuit. */
 export const sunHeight = () => towerTop() + 150, ringHeight = () => towerTop() + 45;
-/** The width of an arch and a wire against that of a track of as many (`trackWidth`), and the least a message takes. */
 const PART = { arch: 0.6, wire: 0.34 }, DROP_LEAST = 2.6;
-/**
- * The opacity on a dark and a light ground: a thread that spoke in the last hour, one that did
- * not, one where the human wrote nothing over the period.
- */
 const LOOKS = { live: { dark: 0.95, light: 0.95 }, quiet: { dark: 0.45, light: 0.7 }, silent: { dark: 0.22, light: 0.4 } };
 
-/** A wire that leaves the project of its ring, at rest: as fine as a silent one, and paler. */
 const AWAY = { wire: 0.4, dark: 0.16, light: 0.28 };
 
-/** The human of the city: neither a guest nor a teammate. */
 export const theHuman = () =>
   [.../** @type {any} */ (graph).hviz.values()].map((v) => v.n).find((n) => !n.invite && !n.teammate)
   || [...(/** @type {any} */ (graph).nodes?.values() || [])].find((n) => n.id?.startsWith('h:') && !n.invite && !n.teammate);
 
-/** Gives each thread of the human its ring. @param {{id: string, ends: string[], wrote: Map<string, number>}[]} threads @param {any[]} towers */
+/** Place rings. @param {{id: string, ends: string[], wrote: Map<string, number>}[]} threads @param {any[]} towers */
 export function askRings(threads, towers) {
   const g = /** @type {any} */ (graph);
   g.cityRings = placeRings(threads, towers, g.cityRings || new Map());
 }
 
-/** Takes the rings away. */
 export function clearRings(/** @type {any} */ scene) {
   const g = /** @type {any} */ (graph);
   for (const mesh of g.cityGold || []) { scene.remove(mesh); mesh.geometry.dispose(); releaseLater(mesh.material); }
   g.cityGold = null; g.cityGoldSig = '';
 }
 
-/** The top of a session's tower, where its wire lands. */
 const headOf = (/** @type {any} */ n) => ({ x: n.x, y: n.y, z: n.z });
 export const hungAt = (/** @type {import('./network-city-rings-pure.js').Ring} */ ring) => ({ x: ring.x, y: ringHeight() + riseOf(ring), z: ring.z });
 
-/** The lines of a thread that hangs: the arch from the human, then a wire to each session shown. */
 export function wiresOf(/** @type {string} */ id) {
   const g = /** @type {any} */ (graph), ring = g.cityRings?.get(id), human = theHuman();
   if (!ring || !human) return [];
@@ -63,20 +44,17 @@ export function wiresOf(/** @type {string} */ id) {
   return [archOf(human, hungAt(ring)), ...ends.map((n) => [hungAt(ring), headOf(n)])];
 }
 
-/** The sessions of a thread that hangs, each with its wire: to the tower under the ring, or away to another project. */
 function reachOf(/** @type {any} */ g, /** @type {string} */ id, /** @type {any} */ ring) {
   const ends = [...(g.netEnds?.get(id) || [])].map((e) => g.nodes.get(e)).filter((n) => n && Number.isFinite(n.x) && shownOf(n.id) > 0.5);
   const under = ends.find((n) => n.id === ring.on), home = under?.sess.repo;
   return ends.map((n) => ({ way: [hungAt(ring), headOf(n)], main: n === under, away: !!under && n.sess.repo !== home, carries: !!g.cityCarried?.has(`${id}|${n.id}`) }));
 }
 
-/** The half widths of the arch and the wires of a thread: they grow with those who take part, the human too. */
 function widthsOf(/** @type {string} */ id) {
   const wide = trackWidth((/** @type {any} */ (graph).netEnds?.get(id)?.size || 0) + 1) / 2;
   return { arch: wide * PART.arch, wire: wide * PART.wire };
 }
 
-/** The way of a message of the human's thread, from the human or a session to the ring, and its width. */
 export function goldWay(/** @type {any} */ source, /** @type {string} */ id) {
   const ring = /** @type {any} */ (graph).cityRings?.get(id);
   if (!ring || !Number.isFinite(source.x)) return null;
@@ -85,10 +63,8 @@ export function goldWay(/** @type {any} */ source, /** @type {string} */ id) {
 }
 
 /**
- * Each frame: the rings with their arches and wires, redone when one moves or changes look.
  * @param {any} scene
- * @param {(id: string) => {look: keyof typeof LOOKS, forward: number}} read how a thread shows,
- *   and whether the pointer sets it forward (1) or back (-1)
+ * @param {(id: string) => {look: keyof typeof LOOKS, forward: number}} read
  */
 export function drawRings(scene, read) {
   const g = /** @type {any} */ (graph), T = g.V.THREE, human = theHuman();

@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-update-nodes.js:
- * the nodes and links of a Network scene rebuild: sessions, threads with their links, humans
- * (with guests and teammates), mute members. Each phase fills the build `B` (`nodes`, `links`,
- * `sig`, `lkeys`, `nodeOfCode`) in the order the engine expects.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { drawnHumanThreads, drawnThreadSessions } from './network-pure.js';
 import { dressThread } from './network-viz.js';
@@ -20,41 +12,22 @@ import { sessionSceneColor } from './network-session-state.js';
 /** @typedef {import('./network-facts.js').ReadWindow} ReadWindow */
 /** @typedef {import('./network-facts.js').SceneNode} SceneNode */
 /** @typedef {import('./network-facts.js').SceneLink} SceneLink */
-/**
- * The build the phases fill: the nodes and links in order, the signature of each, the line keys,
- * and the node of each session code (thread links).
- * @typedef {{ nodes: SceneNode[], links: SceneLink[], sig: string[], lkeys: Set<string>, nodeOfCode: Map<string, SceneNode> }} Build
- */
-/**
- * A person the scene draws in its phases: a human, a guest or a teammate (the engine's
- * `telling`). Their thread entries carry `messages` and `series` when the server gives them.
- * @typedef {{ handle: string, name?: string, display_name?: string, messages?: number, invite?: boolean, teammate?: boolean, teams?: unknown, presence?: unknown, last_message_at?: string | null, last_message_since_s?: number | null, has_machine?: boolean, teamThreadIds?: number[], thread_id?: number | null, threads?: Array<{ thread_id?: number, member?: boolean, messages?: number, series?: number[] | null }> | null }} Telling
- */
-/**
- * The teammates of the read (`collectTeammates`): their teams, threads, machine, peer name,
- * presence and last message, by handle.
- * @typedef {{ teammates: Array<{ handle: string }>, b2Model: unknown, teammateTeamsByHandle: Map<string, unknown>, teammateThreadsByHandle: Map<string, Set<number>>, teammateHasMachineByHandle: Map<string, boolean>, teammatePeerNameByHandle: Map<string, string>, teammatePresenceByHandle: Map<string, unknown>, teammateLastMessageByHandle: Map<string, { at: string | null, sinceS: number | null }> }} Teammates
- */
+/** @typedef {{ nodes: SceneNode[], links: SceneLink[], sig: string[], lkeys: Set<string>, nodeOfCode: Map<string, SceneNode> }} Build */
+/** @typedef {{ handle: string, name?: string, display_name?: string, messages?: number, invite?: boolean, teammate?: boolean, teams?: unknown, presence?: unknown, last_message_at?: string | null, last_message_since_s?: number | null, has_machine?: boolean, teamThreadIds?: number[], thread_id?: number | null, threads?: Array<{ thread_id?: number, member?: boolean, messages?: number, series?: number[] | null }> | null }} Telling */
+/** @typedef {{ teammates: Array<{ handle: string }>, b2Model: unknown, teammateTeamsByHandle: Map<string, unknown>, teammateThreadsByHandle: Map<string, Set<number>>, teammateHasMachineByHandle: Map<string, boolean>, teammatePeerNameByHandle: Map<string, string>, teammatePresenceByHandle: Map<string, unknown>, teammateLastMessageByHandle: Map<string, { at: string | null, sinceS: number | null }> }} Teammates */
 
-/**
- * A fresh build: what the phases below fill.
- * @returns {Build}
- */
+/** @returns {Build} */
 export function newBuild() {
-  return { nodes: [], links: [], sig: [], lkeys: new Set(), nodeOfCode: new Map() };   // code -> ball (thread links)
+  return { nodes: [], links: [], sig: [], lkeys: new Set(), nodeOfCode: new Map() };
 }
 
 /**
- * One ball per session of the period.
  * @param {{ sessions: UiSession[], threadList: Array<UiThread & { partage?: UiThread['sharing'] }>, isReplay?: boolean, b2Model?: unknown }} R
- *   (`partage`: the older name of `sharing`, still read as the fallback)
  * @param {Build} B
  */
 export function buildSessions(R, B) {
   const { sessions, threadList, isReplay, b2Model } = R;
   const { nodes, sig, nodeOfCode } = B;
-  // Nodes keep their object (hence place); only fields move. One ball per session of the
-  // period: color by agent (server slot), size by its messages.
   const openSharedCodes = new Set();
   if (b2Model) {
     for (const t of threadList) {
@@ -80,22 +53,19 @@ export function buildSessions(R, B) {
     nodes.push(n);
     nodeOfCode.set(s.code, n);
     graph.byCode.set(s.code, { s, node: n });
-    // the folded sessions of the chain lead to the same node (their late messages and
-    // deliveries leave from it).
+    // Map folded handoff codes to their live session node so late deliveries attach.
     for (const c of s.handoff_codes || []) graph.byCode.set(c, { s, node: n });
     const v = graph.aviz.get(key);
-    if (v) { // attest right away, even if the library does not redraw
+    if (v) {
       v.base = nodeRadius(n);
       v.sph.scale.setScalar(v.base);
-      // The agent color, repainted by `peindreSession` according to state (grey if
-      // unreachable): forget the already painted state.
+      // Reset painted state so peindreSession applies current agent or unreachable color.
       v.sph.userData.col = sessionSceneColor(s);
       v.etatPeint = null;
     }
   }
 }
 
-/** Threads that spoke over the period, and their links to sessions and mute members. */
 /**
  * @param {{ w: ReadWindow, threadList: UiThread[], isReplay?: boolean }} R
  * @param {Build} B
@@ -103,9 +73,6 @@ export function buildSessions(R, B) {
 export function buildThreads(R, B) {
   const { w, threadList, isReplay } = R;
   const { nodes, links, sig, lkeys, nodeOfCode } = B;
-  // Threads that spoke over the period: a diamond linked to each session that wrote there,
-  // and dotted to its mute members (the user's point: a guest is part of the discussion even
-  // without having written).
   for (const t of threadList) {
     const key = 't:' + t.id;
     sig.push(key);
@@ -134,7 +101,6 @@ export function buildThreads(R, B) {
       linkSerie(o, p.series);
       links.push(o);
     }
-    // Mute members: invited, not yet written in the period; linked dotted, without volume.
     for (const code of t.members || []) {
       const A = nodeOfCode.get(code);
       if (!A) continue;
@@ -152,7 +118,6 @@ export function buildThreads(R, B) {
 }
 
 /**
- * Humans, guests and teammates: full nodes, linked to their threads. `M` = `collectTeammates`.
  * @param {{ w: ReadWindow, threadList: UiThread[], isReplay?: boolean }} R
  * @param {Build} B
  * @param {Teammates} M
@@ -163,24 +128,18 @@ export function buildHumans(R, B, M, telling) {
   const { nodes, links, sig, lkeys } = B;
   const { teammateTeamsByHandle, teammateThreadsByHandle, teammateHasMachineByHandle,
     teammatePeerNameByHandle, teammatePresenceByHandle, teammateLastMessageByHandle } = M;
-  // the series of a human in a thread, if the server gives it
-  // (`threads[].humans[].series`).
   const humanSerie = new Map();
   for (const t of threadList) {
     for (const p of t.humans || []) if (p.series) humanSerie.set(`${t.id}|${p.handle}`, p.series);
   }
 
-  // Humans: full nodes, linked to the threads they wrote in over the period: same link
-  // language as a session (membership), without code or repository. Always there, even mute:
-  // the answer to "I do not see myself"; a mute session can leave, a human cannot. Their
-  // messages send an electron toward the thread, like those of a session.
   for (const x of telling) {
     const key = humKey(x);
     sig.push(key);
     let n = graph.nodes.get(key);
     if (!n) { n = { id: key }; graph.nodes.set(key, n); }
     n.humain = x;
-    n.invite = !!x.invite;   // guests
+    n.invite = !!x.invite;
     n.teammate = Boolean(x.teammate || teammateTeamsByHandle.has(x.handle));
     n.peerName = teammatePeerNameByHandle.get(x.handle) || x.display_name || x.name || null;
     n.teams = x.teams || teammateTeamsByHandle.get(x.handle) || null;
@@ -201,10 +160,10 @@ export function buildHumans(R, B, M, telling) {
       v.sph.scale.setScalar(v.base);
       v.ring.scale.setScalar(v.base);
     }
-    // live, no line to a thread they left (`member` false); replay keeps the history
+    // Hide left threads live (`member` false); keep history in replay.
     for (const p of drawnHumanThreads(x, isReplay)) {
       const T = graph.nodes.get('t:' + p.thread_id);
-      if (!T || !T.fil) continue;   // the thread did not speak: no node
+      if (!T || !T.fil) continue;
       const lkey = `t${p.thread_id}|${key}`;
       lkeys.add(lkey);
       sig.push(lkey);
@@ -220,7 +179,6 @@ export function buildHumans(R, B, M, telling) {
       linkSerie(o, p.series || humanSerie.get(`${p.thread_id}|${x.handle}`));
       links.push(o);
     }
-    // Teammates connect to their open shared team threads inside the team ring.
     const tmThreadIds = x.teamThreadIds || (teammateThreadsByHandle.has(x.handle) ? [...(teammateThreadsByHandle.get(x.handle) || [])] : []);
     for (const tid of tmThreadIds) {
       const T = graph.nodes.get('t:' + tid);
@@ -234,8 +192,6 @@ export function buildHumans(R, B, M, telling) {
         membre: true, series: null });
       links.push(o);
     }
-    // the guest enters without having written yet: linked dotted to the thread their gateway
-    // opens.
     if (x.invite && x.thread_id != null) {
       const T = graph.nodes.get('t:' + x.thread_id);
       const lkey = `t${x.thread_id}|${key}`;
@@ -253,14 +209,12 @@ export function buildHumans(R, B, M, telling) {
 }
 
 /**
- * Mute member humans of a thread of the view.
  * @param {{ threadList: UiThread[] }} R
  * @param {Build} B
  */
 export function buildMuteHumans(R, B) {
   const { threadList } = R;
   const { links, sig, lkeys } = B;
-  // Mute member humans of a thread of the view: same dots.
   for (const t of threadList) {
     const T = graph.nodes.get('t:' + t.id);
     for (const hm of t.human_members || []) {

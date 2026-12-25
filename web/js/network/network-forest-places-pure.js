@@ -1,11 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — network-forest-places-pure.js: where the sessions of a project stand in the forest
- * of time: each in the middle of the crown of those it launched, those who share threads next
- * to each other (`crownPlan`), drawn in to hold on the ground of the project.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { crownPlan } from './network-city-seating-pure.js';
 
@@ -14,15 +7,12 @@ import { crownPlan } from './network-city-seating-pure.js';
  *   repo: string}} Seated
  */
 
-/** The room asked between two sessions, before the crowns are drawn in. */
 const ROOM = 100;
 
 /**
- * The place of each session on the ground of its project.
- *
  * @param {Seated[]} sessions @param {{repo: string, x: number, z: number, R: number}[]} islands
- * @param {import('./network-city-seating-pure.js').Net[]} nets the threads, `ends` as session ids
- * @returns {Map<string, {x: number, z: number}>} by session id
+ * @param {import('./network-city-seating-pure.js').Net[]} nets
+ * @returns {Map<string, {x: number, z: number}>}
  */
 export function crownPlaces(sessions, islands, nets) {
   /** @type {Map<string, {x: number, z: number}>} */ const out = new Map();
@@ -31,7 +21,7 @@ export function crownPlaces(sessions, islands, nets) {
       .sort((a, b) => (a.started || 0) - (b.started || 0) || (a.id < b.id ? -1 : 1));
     if (!here.length) continue;
     const ids = new Map(here.map((s) => [s.code, s.id]));
-    // a launcher older than the one it launched: no loop of launchers
+    // Require launcher older than child to prevent cycles.
     const order = new Map(here.map((s, i) => [s.id, i]));
     /** @type {Map<string, string>} */ const parent = new Map();
     for (const s of here) {

@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-viz.js:
- * the three.js groups of the nodes of the Network view: a session ball, a human, a thread
- * diamond, their look signature, and dressing them again in place on each view
- * read. Owner of the viz maps (`graph.aviz`, `graph.hviz`, `graph.tviz`); closed list of node
- * kinds = session, human, thread.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { releaseLater } from './network-release.js';
 import { born } from './network-birth.js';
@@ -40,7 +31,6 @@ import { sessionSceneColor } from './network-session-state.js';
  *   rTarget?: number, tirets?: number}} ThreadViz
  */
 /**
- * What the viz builders read and write in the scene state; `network-graph.js` starts `V` at `null` and the viz maps untyped.
  * @typedef {{V: {THREE: Lib3d}|null, aviz: Map<string, AgentViz>, hviz: Map<string, HumanViz>,
  *   tviz: Map<string, ThreadViz>, labels?: Map<string, HTMLElement>}} VizGraph
  */
@@ -48,7 +38,6 @@ import { sessionSceneColor } from './network-session-state.js';
 const graph = /** @type {VizGraph} */ (/** @type {unknown} */ (sharedGraph));
 
 /**
- * `network-facts.js` declares `SceneNode.fil` as `boolean` while runtime nodes carry the thread object or null.
  * @param {VizNode} n
  * @returns {import('./network-sizes.js').SizedNode}
  */
@@ -56,7 +45,7 @@ function asSized(n) {
   return /** @type {import('./network-sizes.js').SizedNode} */ (/** @type {unknown} */ (n));
 }
 
-/** Scaling of the extra objects of a rendering (`extras`).
+/**
  * @param {{extras?: VizExtra[]}} v
  * @param {number} s
  */
@@ -65,8 +54,6 @@ export function extrasScale(v, s) {
 }
 
 /**
- * The three group of a session ball: a full sphere, colored by the agent (server slot). The
- * name lives in HTML, above the canvas (.glabels layer), on hover only.
  * @param {VizNode} n
  */
 export function agentViz(n) {
@@ -79,8 +66,6 @@ export function agentViz(n) {
 }
 
 /**
- * What `rendu().agent` freezes when making a session: its color, tool, account, machine
- * (any change: `rhabiller` redoes it).
  * @param {VizNode} n
  */
 function agentLook(n) {
@@ -90,12 +75,7 @@ function agentLook(n) {
     machineOf(s?.agent_handle)[0] || '?'].join('|');
 }
 
-/**
- * Updating the scene without `G.refresh()`: it threw away and remade all objects (nodes and
- * lines) at each view read (20 s); a frame passed with their default opacities and the whole
- * scene blinked. Threads are redressed in place, a session whose frozen appearance changed
- * is remade in its group (the same object for the library).
- */
+// Update materials in place instead of G.refresh() to avoid frame-wide opacity flicker.
 export function redress() {
   for (const v of graph.tviz.values()) dressThread(v);
   for (const [id, v] of Array.from(graph.aviz)) {
@@ -115,11 +95,6 @@ export function redress() {
 }
 
 /**
- * The three group of a human: a full sphere like a session, but circled by a tilted ring:
- * the ball alone says "a running tool", the ring says "a person". The light of the palette
- * (`colorsHuman`), never a repository slot: the human has no repository, and their node
- * goes through no "none" node. The label "name · human" lives in the .glabels layer,
- * permanently visible (they are few).
  * @param {VizNode} n
  */
 export function vizHuman(n) {
@@ -131,11 +106,6 @@ export function vizHuman(n) {
 }
 
 /**
- * The thread diamond: a hollow octahedron: barely faces, edges only. The full sphere = a
- * session that *is*; the empty polyhedron = a thread that *links*. Its liveliness gives
- * color (its threshold: active / paused / off), sparkle and fill; a closed thread dots its
- * edges.
- * `dressThread` reapplies this dress at each refresh.
  * @param {FactsNode} n
  */
 export function threadViz(n) {
@@ -149,11 +119,8 @@ export function threadViz(n) {
   return o.grp;
 }
 
+// Closed threads swap to LineDashedMaterial using precomputed octaEdges lineDistance.
 /**
- * Color, fill and dashes of a diamond according to its liveliness and closing (sparkle and
- * fill follow V, continuous; color and target radius, its threshold). Dashed edges need a
- * LineDashedMaterial: the distance geometry is set once and for all on the shared octahedron
- * (dash sizes follow the scale in `breathe`).
  * @param {ThreadViz} v
  */
 export function dressThread(v) {
@@ -175,7 +142,7 @@ export function dressThread(v) {
   v.faces.material.opacity = v.dim ? v.opF * 0.25 : v.opF;
   v.faces.visible = false;
   const V = graph.V;
-  if (v.edges.isSprite || !V) { /* the diamond of the Plain rendering: sprite material, neither dashes nor stroke */ }
+  if (v.edges.isSprite || !V) {}
   else if (closed && !(v.edges.material instanceof V.THREE.LineDashedMaterial)) {
     v.edges.material.dispose();
     v.edges.material = new V.THREE.LineDashedMaterial({ transparent: true, dashSize: .3, gapSize: .2 });
@@ -192,15 +159,12 @@ export function dressThread(v) {
       v.gleam.material.opacity = v.dim ? 0.06 : P.additif ? 0.52 : 0.36;
     }
   }
-  // The extra structures of a rendering (the heart of a crystal) take the thread color,
-  // animated or not (Simple mode).
   for (const e of v.extras || []) {
     if (e.obj.isLineSegments) {
       e.obj.material.color.set(cols.coeur);
       e.obj.material.opacity = v.dim ? 0.08 : 0.4;
     }
   }
-  // the ring of threads the human writes in; the label takes the tier.
   if (v.anneauH) {
     v.anneauH.visible = !!v.n.__humanWrote;
     v.anneauH.material.color.set(paletteScene().editorial ? editorialMetalConfig().goldColor : colorsHuman().coeur);
@@ -208,5 +172,5 @@ export function dressThread(v) {
   }
   const el = graph.labels && graph.labels.get(v.n.id);
   if (el) for (const e of ['actif', 'pause', 'eteint']) el.classList.toggle(`fil-${e}`, e === state);
-  v.tirets = undefined; // recomputed at the next pass of breathe
+  v.tirets = undefined;
 }

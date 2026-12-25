@@ -1,16 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-icons.js:
- * the drawing specific to each tool icon of the Network view sessions (split out of
- * network-scene.js, which keeps canvases, textures and their cache). Each function draws into
- * the 2D context `g` of a square canvas of center `m`, according to the icon (`outil`, the
- * `icon` of the tool sheet, tools.js: claude, cursor, zcode, codex, gemini, opencode, vibe,
- * grok; anything else: `autre`).
- *
- * DESSINS: per icon, `forme` (the full shape of the Advanced rendering; absent: that of
- * `autre`), `signe` (hollowed out of this shape) and `icosa` (the sign at the center of the
- * icosa of the Plain rendering). One more icon: one entry here, and its name in ICONS of
- * the sheet.
- */
 
 /** @typedef {(g: CanvasRenderingContext2D, m: number) => void} Draw */
 /** @typedef {{forme?: Draw, signe?: Draw, icosa?: Draw}} IconDrawing */
@@ -76,7 +63,6 @@ const DRAWINGS = {
   },
   codex: {
     forme(g, m) {
-      // a terminal (rounded square), the hollowed ">_" prompt
       g.roundRect(m - 54, m - 54, 108, 108, 22);
     },
     signe(g, m) {
@@ -94,7 +80,6 @@ const DRAWINGS = {
   },
   gemini: {
     forme(g, m) {
-      // the four-pointed star with curved sides
       g.moveTo(m, m - 64);
       g.quadraticCurveTo(m + 8, m - 8, m + 64, m);
       g.quadraticCurveTo(m + 8, m + 8, m, m + 64);
@@ -115,8 +100,6 @@ const DRAWINGS = {
     },
   },
   opencode: {
-    // the two brackets and the center square of the mark, hollowed out of the disc, well
-    // inside it: the rim of the disc stays whole around the sign
     signe(g, m) {
       g.lineWidth = 9;
       g.beginPath();
@@ -135,7 +118,6 @@ const DRAWINGS = {
     },
   },
   pi: {
-    // the greek letter pi: a curved-hook top bar over two legs with a right foot
     forme(g, m) {
       g.moveTo(m - 52, m - 26);
       g.quadraticCurveTo(m - 44, m - 48, m - 20, m - 48);
@@ -151,7 +133,6 @@ const DRAWINGS = {
       g.quadraticCurveTo(m - 34, m + 14, m - 32, m - 28);
       g.quadraticCurveTo(m - 40, m - 28, m - 44, m - 18);
     },
-    // the letter is full: nothing is hollowed out of it
     signe() {},
     icosa(g, m) {
       g.lineWidth = 7;
@@ -169,12 +150,10 @@ const DRAWINGS = {
     },
   },
   dsh: {
-    // DeepSeek Harness as a lowercase d: a disc with a stem rising on the right
     forme(g, m) {
       g.arc(m - 8, m + 4, 44, 0, Math.PI * 2);
       g.rect(m + 26, m - 62, 16, 124);
     },
-    // the disc is hollowed out: a ring with the stem
     signe(g, m) {
       g.beginPath(); g.arc(m - 8, m + 4, 26, 0, Math.PI * 2); g.fill();
     },
@@ -185,7 +164,6 @@ const DRAWINGS = {
     },
   },
   vibe: {
-    // the blocky M of the mark, the only shape of the icon
     forme(g, m) {
       g.moveTo(m - 56, m - 48);
       g.lineTo(m - 34, m - 48); g.lineTo(m - 34, m - 28); g.lineTo(m - 12, m - 28); g.lineTo(m - 12, m - 8);
@@ -194,7 +172,6 @@ const DRAWINGS = {
       g.lineTo(m + 12, m + 2); g.lineTo(m + 12, m + 24); g.lineTo(m - 12, m + 24); g.lineTo(m - 12, m + 2);
       g.lineTo(m - 34, m + 2); g.lineTo(m - 34, m + 48); g.lineTo(m - 56, m + 48);
     },
-    // the M is full: nothing is hollowed out of it
     signe() {},
     icosa(g, m) {
       g.beginPath();
@@ -208,7 +185,6 @@ const DRAWINGS = {
     },
   },
   grok: {
-    // the slash across the disc, beyond the ring it stands on in the mark
     signe(g, m) {
       g.lineWidth = 10;
       g.beginPath(); g.moveTo(m - 52, m + 52); g.lineTo(m + 52, m - 52); g.stroke();
@@ -232,7 +208,6 @@ const DRAWINGS = {
   },
 };
 
-/** The icons that have their drawing (others take that of `autre`). */
 export const DRAWN_ICONS = Object.keys(DRAWINGS);
 
 /** @param {string} tool @param {keyof IconDrawing} what @returns {Draw} */
@@ -242,8 +217,6 @@ function drawing(tool, what) {
 }
 
 /**
- * The full shape of the icon of the Advanced rendering (the path, between beginPath and
- * closePath of iconTexture).
  * @param {CanvasRenderingContext2D} g @param {string} tool @param {number} m
  */
 export function iconShape(g, tool, m) {
@@ -251,7 +224,6 @@ export function iconShape(g, tool, m) {
 }
 
 /**
- * The tool sign, hollowed out of the Advanced rendering icon.
  * @param {CanvasRenderingContext2D} g @param {string} tool @param {number} m
  */
 export function iconSign(g, tool, m) {
@@ -259,7 +231,6 @@ export function iconSign(g, tool, m) {
 }
 
 /**
- * The tool sign at the center of the icosa of the Plain rendering.
  * @param {CanvasRenderingContext2D} g @param {string} tool @param {number} m
  */
 export function icosaSign(g, tool, m) {

@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-caption.js:
- * the legend of the Network view: thresholds and repository dots. Owner of the legend elements (`graph.legend*`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { appendAll, clear, h } from '../core/core.js';
 import { LIVELINESS, tierAge } from './network-pure.js';
@@ -16,8 +10,6 @@ import { tp } from '../i18n/i18n-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} OverviewSession */
 /**
- * What the legend reads and writes in `graph`. The elements are set together by
- * `network-toolbar.js`, before `legendAct` is tested.
  * @typedef {{dernierOv: import('../../../tests/front/types/api.generated.js').UiOverviewResponse|null,
  *   dernieresSessions?: OverviewSession[],
  *   thr: Partial<import('../../../tests/front/types/api.generated.js').UiOverviewThresholds>|null,
@@ -26,14 +18,10 @@ import { tp } from '../i18n/i18n-pure.js';
  *   legendTeam?: HTMLElement, legendForest?: HTMLElement}} CaptionGraph
  */
 
-// `network-graph.js` does not declare what the legend adds to the scene state
-// (through `unknown`: its own fields start at `null`)
+// Cast through unknown because network-graph.js initializes legend fields lazily.
 const graph = /** @type {CaptionGraph} */ (/** @type {unknown} */ (sharedGraph));
 
 /**
- * Recenters the legend: the real thresholds of window.thresholds, and the dots of
- * repositories present in the period.
- *
  * @param {OverviewSession[]} [sessions]
  * @param {Parameters<typeof hasActiveSharing>[0]} [ov]
  */
@@ -43,7 +31,7 @@ export function updateCaption(sessions, ov = graph.dernierOv) {
   const thr = graph.thr || {};
   const fmt = (/** @type {number|null|undefined} */ m) => (m != null && m >= 60 && m % 60 === 0)
     ? `≤ ${m / 60} h` : `≤ ${m != null ? m : '?'} min`;
-  // the age at which recency alone passes each liveliness threshold.
+  // Age at which recency alone crosses each liveliness threshold.
   const act = thr.thread_active_min != null ? thr.thread_active_min : 10;
   const idle = thr.thread_idle_min != null ? thr.thread_idle_min : 60;
   graph.legendAct.textContent = fmt(Math.round(tierAge(LIVELINESS.actif, act, idle)));
@@ -54,10 +42,6 @@ export function updateCaption(sessions, ov = graph.dernierOv) {
   if (forestLine) forestLine.hidden = !rendered().forest;
 }
 
-/**
- * The "color = repository" dots: one per present repository, in its scene color. A click opens
- * the choice of its color, the same as on its plate.
- */
 function updateCaptionRepos(/** @type {OverviewSession[]} */ sessions) {
   if (!graph.legendRepos) return;
   /** @type {Map<string, string>} */

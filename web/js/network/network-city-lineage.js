@@ -1,10 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-city-lineage.js:
- * the spark of a birth and the line of the session under the pointer. Owner of those objects
- * (`graph.lineage`, `graph.sparks`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { SPARK_S, inTheAir, launchersOf, lineOf, newborn } from './network-city-lineage-pure.js';
 import { glows } from './network-city-towers.js';
@@ -13,7 +6,6 @@ import { REDUCED, paletteScene } from './network-palette.js';
 import { releaseLater } from './network-release.js';
 import { replayCut } from './network-timeline.js';
 
-/** How far the line under the pointer rises above the higher of two heads, and the size of a spark. */
 const OVER = 30, SPARK = 16;
 
 function drop(/** @type {any} */ scene, /** @type {any[]} */ objects) {
@@ -25,11 +17,8 @@ function drop(/** @type {any} */ scene, /** @type {any[]} */ objects) {
 }
 
 /**
- * Sends a spark towards each session born since the last frame, and returns those whose tower
- * must still wait in the ground.
- *
- * @param {any} g @param {{id: string, sess: any, x: number, z: number}[]} towers @param {number} now in s
- * @returns {Set<string>} ids
+ * @param {any} g @param {{id: string, sess: any, x: number, z: number}[]} towers @param {number} now
+ * @returns {Set<string>}
  */
 export function births(g, towers, now) {
   const known = g.towersSeen;
@@ -46,7 +35,6 @@ export function births(g, towers, now) {
   return new Set(g.sparks.map((/** @type {any} */ p) => p.id));
 }
 
-/** Each frame: the sparks on their way, along the ground. */
 export function drawSparks(/** @type {any} */ V, /** @type {any} */ scene, /** @type {number} */ now) {
   const g = /** @type {any} */ (graph), P = paletteScene();
   drop(scene, g.sparkObjects || []);
@@ -63,11 +51,8 @@ export function drawSparks(/** @type {any} */ V, /** @type {any} */ scene, /** @
 }
 
 /**
- * Draws the line of the session under the pointer above the towers, redone when it changes;
- * nothing at rest.
- *
  * @param {any} V @param {any} scene
- * @param {Map<string, {sess: any, x: number, z: number, h: number}>} towers by id
+ * @param {Map<string, {sess: any, x: number, z: number, h: number}>} towers
  */
 export function drawLine(V, scene, towers) {
   const g = /** @type {any} */ (graph), P = paletteScene(), picked = g.hlNode?.sess ? g.hlNode.id : null;
@@ -92,7 +77,6 @@ export function drawLine(V, scene, towers) {
   });
 }
 
-/** Takes the sparks and the line away: another rendering takes the scene. */
 export function clearLineage(/** @type {any} */ scene) {
   const g = /** @type {any} */ (graph);
   drop(scene, [...(g.sparkObjects || []), ...(g.lineage || [])]);

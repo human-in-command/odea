@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-follow.js:
- * what the islands of the Network islands layout do at each frame: the foot of the ruler for
- * this camera, each plate on the edge of its island facing the camera, titles and names laid
- * without overlap. Owner of where the name of each team stood last; else reads `graph`.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $ } from '../core/core.js';
 import { PLATE_MIN_PX } from './network-g5-facts.js';
@@ -17,21 +9,17 @@ import { towerBoxes } from './network-city-pick.js';
 
 const PHONE_VIEW_PX = 600, PHONE_PLATE = 0.6;
 
-/** A screen rectangle: left `g`, right `d`, top `h2`, bottom `b`. @typedef {{ g: number, d: number, h2: number, b: number }} Rect */
-/** An island's ellipse on screen, for the labels. @typedef {{ repo: string, cx: number, cy: number, rx: number, ry: number }} Ellipse */
+/** Screen rect. @typedef {{ g: number, d: number, h2: number, b: number }} Rect */
+/** Island ellipse. @typedef {{ repo: string, cx: number, cy: number, rx: number, ry: number }} Ellipse */
 /**
- * A plate to place: `o` is the island's record (its three.js group and plate, owned by
- * network-islands.js), `h` its height on screen, `rect` its frame.
  * @typedef {{ o: any, h: number, rect: Rect }} Plate
  */
 
 /**
- * The foot of the G5 ruler for this camera: left of the crown as seen from here, at mid
- * depth (the view turns, the ruler stays left); `dx`, `dz`: the screen right, on the ground.
- * @param {any} cam the three.js camera (a library object: only `matrixWorld` is read here)
+ * @param {any} cam
  */
 export function ruleFooter(cam) {
-  // `new` binds to the constructor path, as the original `new graph.V.THREE.Vector3()` did
+  // Parenthesized constructor preserves `new` binding on the Vector3 path.
   const right = new (sceneGraph().V.THREE.Vector3)().setFromMatrixColumn(cam.matrixWorld, 0); right.y = 0;
   if (right.lengthSq() < 1e-9) right.set(1, 0, 0);
   right.normalize();
@@ -40,30 +28,27 @@ export function ruleFooter(cam) {
   const b2 = sceneGraph().g5 && sceneGraph().g5.b2;
   if (b2) {
     m = Math.max(m, b2.orgR + 24);
-    // left of the name of a quarter that runs that way
+    // Clear quarter names and guest labels near island edges.
     for (const q of b2.quarters) {
       if (Math.cos(q.aMid) * right.x + Math.sin(q.aMid) * right.z < -0.6) m = Math.max(m, b2.rOut + (b2.orgR + 150) / 530 * (q.name || '').length * 14);
     }
   }
   {
-    // left of the guests too: at the edge of the islands, their label would run into it
     for (const n of sceneGraph().nodes.values()) if (n.invite && n.__g5) m = Math.max(m, 70 - (n.__g5.x * right.x + n.__g5.z * right.z));
   }
   return { x: -right.x * (m + 14), z: -right.z * (m + 14), dx: right.x, dz: right.z };
 }
 
-/** Where each team's name stood at the last image, by quarter: it stays there while it can. @type {Map<unknown, number>} */
+/** Last team slot. @type {Map<unknown, number>} */
 const teamSpots = new Map();
 
 /**
- * The names of the teams, readable from afar, each along the outer arc of its quarter. They follow
- * the rule of the other names: on a free place, off the towers and the plates, or not at all.
- * @param {{ obstacles: Rect[] }} out what is taken; the names placed are added
- * @param {(v: any) => { x: number, y: number, z: number }} screen projects a point, in place
- * @param {any} screenTop the top of the screen, in the scene
- * @param {number} rightEdge where the panel on the right starts, in px
- * @param {{ haut: number, bas: number }} zone what the bars take
- * @param {number} hPx half the height of the view
+ * @param {{ obstacles: Rect[] }} out
+ * @param {(v: any) => { x: number, y: number, z: number }} screen
+ * @param {any} screenTop
+ * @param {number} rightEdge
+ * @param {{ haut: number, bas: number }} zone
+ * @param {number} hPx
  * @param {Rect[]} towers
  */
 function placeTeams(out, screen, screenTop, rightEdge, zone, hPx, towers) {
@@ -76,7 +61,7 @@ function placeTeams(out, screen, screenTop, rightEdge, zone, hPx, towers) {
       const at = screen(p.set(x, 2, z)), top = screen(p.set(x, 2, z).addScaledVector(screenTop, b.h));
       const h0 = Math.abs(at.y - top.y), k = h0 > 0 && h0 < PLATE_MIN_PX ? PLATE_MIN_PX / h0 : 1;
       const hp = h0 * k, wp = hp * b.w / b.h, side = 0.5 - 0.5 * Math.cos(a);
-      // a name that leaves the frame a little is pushed back inside, whole
+      // Nudge edge-clipping labels back inside the viewport.
       const { dx } = shiftInside({ g: at.x - wp * side, d: at.x + wp * (1 - side), h2: 0, b: 0 }, 4, rightEdge - 4, 0, 0);
       const center = side - dx / wp;
       return { x, z, k, center, ahead: at.z <= 1 && Math.abs(dx) < wp,
@@ -99,12 +84,9 @@ function placeTeams(out, screen, screenTop, rightEdge, zone, hPx, towers) {
 }
 
 /**
- * At each frame: each plate on the edge of its island facing the camera (a sprite: always
- * facing, never in profile or upside down); returns the screen ellipses of islands and the
- * frames of plates and ruler, for labels.
- * @param {any} cam the three.js camera (a library object)
- * @param {number} hPx the height of the view, in pixels
- * @param {number} wL the width of the view
+ * @param {any} cam
+ * @param {number} hPx
+ * @param {number} wL
  * @returns {{ ellipses: Ellipse[], obstacles: Rect[] }}
  */
 export function followIslands(cam, hPx, wL) {
@@ -112,7 +94,7 @@ export function followIslands(cam, hPx, wL) {
   const out = { ellipses: [], obstacles: [] };
   if (!sceneGraph().iles || !sceneGraph().iles.length) return out;
   const V = sceneGraph().V, p = new V.THREE.Vector3(), q = new V.THREE.Vector3();
-  /** @param {any} v a three.js vector (a library object), projected in place */
+  /** @param {any} v */
   const screen = (v) => { v.project(cam); return { x: ((v.x + 1) / 2) * wL, y: ((1 - v.y) / 2) * hPx * 2, z: v.z }; };
   const right = new V.THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); right.y = 0; right.normalize();
   const screenTop = new V.THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).normalize();
@@ -125,25 +107,24 @@ export function followIslands(cam, hPx, wL) {
     if (!o.il || !o.grp.visible) continue;
     o.onScreen = null;
     const { il: island } = o;
-    // the plate, on the island edge closest to the camera
     let dx = cam.position.x - island.x, dz = cam.position.z - island.z;
     const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
     o.plaque.position.set(island.x + dx * island.R, 0.5, island.z + dz * island.R);
     const c = screen(p.set(island.x, 0, island.z));
-    if (c.z > 1) continue;   // behind the camera
+    if (c.z > 1) continue;
     const a = screen(q.set(island.x + right.x * island.R, 0, island.z + right.z * island.R));
     const b = screen(q.set(island.x + before.x * island.R, 0, island.z + before.z * island.R));
     out.ellipses.push({ repo: island.repo, cx: c.x, cy: c.y, rx: Math.hypot(a.x - c.x, a.y - c.y), ry: Math.abs(b.y - c.y) });
-    // the plate frame; far away, it grows to stay readable
+    // Upscale distant plates to remain legible.
     const pb = screen(p.copy(o.plaque.position));
-    const ph = screen(q.copy(o.plaque.position).addScaledVector(screenTop, o.h));   // a sprite stands in the screen plane
+    const ph = screen(q.copy(o.plaque.position).addScaledVector(screenTop, o.h));
     const least = wL < PHONE_VIEW_PX ? PLATE_MIN_PX * PHONE_PLATE : PLATE_MIN_PX;
     const h0 = Math.abs(pb.y - ph.y), k = h0 > 0 && h0 < least ? least / h0 : 1;
     o.plaque.scale.set(o.w * k, o.h * k, 1);
     const hp = h0 * k, wp = hp * o.w / o.h;
     plates.push({ o, h: hp, rect: { g: pb.x - wp / 2, d: pb.x + wp / 2, h2: pb.y - hp, b: pb.y } });
   }
-  // in the city, the plates of small neighboring projects never lie on each other
+  // Lift overlapping plates of small neighboring projects.
   const lifts = platesLift(plates.map((x) => x.rect));
   plates.forEach(({ o, h, rect }, i) => {
     const lift = lifts[i] || 0;
@@ -151,7 +132,7 @@ export function followIslands(cam, hPx, wL) {
     o.onScreen = { g: rect.g, d: rect.d, h2: rect.h2 - lift, b: rect.b - lift };
     out.obstacles.push(o.onScreen);
   });
-  // the tab of the sharing panel lies over the scene: no name goes under it
+  // Reserve sharing dock area so labels do not slide underneath.
   const frame = sceneGraph().host?.getBoundingClientRect();
   const dock = document.querySelector('#view-reseau .ov-sharing-dock');
   let rightEdge = wL;

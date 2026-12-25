@@ -1,13 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-city-threads.js:
- * the threads of the city in the scene: each open thread two sessions share is laid on the ground
- * like a track of a circuit board (`trackRouter`), as wide as those who take part, as bright as what was
- * said there in the last hour; its messages run along it. Owner of those objects (`graph.cityLines`,
- * `graph.cityMessages`), of the board (`graph.cityBoard`) and of where threads stand
- * (`graph.cityHubs`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { releaseLater } from './network-release.js';
 import { askRings, clearRings, drawRings, goldWay, hungAt, theHuman } from './network-city-rings.js';
@@ -25,16 +15,10 @@ import { rendered } from './network-renders.js';
 import { filteredWindow } from './network-view-state.js';
 import { replayCut } from './network-timeline.js';
 
-/** The least width of a message on its way: on a silent track it is a little wider than it. */
 const DROP_LEAST = 3;
-/** How many threads are named from afar, at most: those that spoke in the last minutes. */
 const NAMED = 8;
-/** The time a frame gives to laying tracks, in ms: while others show, and before the first. */
+// 7 ms frame budget while routing, 45 ms before first board.
 const SLICE_MS = 7, FIRST_MS = 45;
-/**
- * How present a track is: for one message in the last hour, for `full` or more, silent, under the
- * pointer, set back while another is hovered; `round`: the least of a round, which is clicked.
- */
 const OPACITY = { spoken: 0.5, most: 0.95, silent: 0.26, round: 0.5, picked: 1, back: 0.07 }, FULL = 16;
 
 /** @param {any} scene @param {any[]|null|undefined} meshes */
@@ -46,10 +30,8 @@ function discard(scene, meshes) {
   }
 }
 
+// forceSinglePass avoids dual-pass shader rebuilds on DoubleSide flat meshes.
 /**
- * A mesh of flat triangles that neither hides nor catches the pointer. In one pass: a flat shape
- * shows one face, and the library redoes the program of a material it draws in two.
- *
  * @param {any} V @param {number[]} points @param {any} color @param {number} opacity
  * @param {number} order
  */
@@ -64,9 +46,6 @@ function flat(V, points, color, opacity, order) {
 }
 
 /**
- * What the board must join: asked again when a session or a project moves, or when a thread
- * gains or loses someone; the tracks whose ends stay keep their bed.
- *
  * @param {import('./network-city-tracks-pure.js').Tower[]} towers
  * @param {import('./network-city-tracks-pure.js').Plot[]} plots
  */
@@ -87,7 +66,7 @@ export function askBoard(towers, plots) {
   if (sig === g.cityBoardAsked) return;
   g.cityBoardAsked = sig;
   g.cityRouter = null;
-  const known = boards.get(sig);   // an instant seen before is found again at once
+  const known = boards.get(sig); // reuse cached board for identical layout signature
   if (known) { takeBoard(g, known); return; }
   if (!towers.length) return;
   g.cityWaiting = { asked: sig, towers, plots, nets, how };
@@ -95,7 +74,7 @@ export function askBoard(towers, plots) {
   else g.cityRouter = trackRouter(towers, plots, nets, g.cityBoard || new Map(), how);
 }
 
-/** The boards of the last instants asked, the oldest first. @type {Map<string, any>} */
+/** Cached boards, oldest first. @type {Map<string, any>} */
 const boards = new Map();
 const BOARDS = 48;
 function remember(/** @type {string} */ asked, /** @type {any} */ board) {
@@ -104,7 +83,6 @@ function remember(/** @type {string} */ asked, /** @type {any} */ board) {
   if (boards.size > BOARDS) boards.delete(/** @type {string} */ (boards.keys().next().value));
 }
 
-/** One board at a time in the worker: of those asked meanwhile, only the last is laid. */
 function sendWaiting(/** @type {any} */ g) {
   if (g.cityLaying || !g.cityWaiting) return;
   const ask = g.cityWaiting;
@@ -114,14 +92,13 @@ function sendWaiting(/** @type {any} */ g) {
   g.cityWorker.postMessage({ ...ask, kept: g.cityBoard || new Map() });
 }
 
-/** Who takes part in each thread: those that lie on the ground, and those of the human, which hang over the towers. */
 export function threadNets() {
   const g = /** @type {any} */ (graph);
   /** @type {Map<string, string[]>} */ const ends = new Map();
   /** @type {Set<string>} */ const gold = new Set();
   const cut = replayCut();
   for (const { source, target } of g.links.values()) {
-    if (!thereAt(threadOf(g, target.id), cut)) continue;   // a replay shows the threads of the instant
+    if (!thereAt(threadOf(g, target.id), cut)) continue; // replay shows only threads active at the cut
     if (source.sess) ends.set(target.id, [...(ends.get(target.id) || []), source.id]);
     else if (source.humain && !source.invite && !source.teammate) gold.add(target.id);
   }
@@ -132,7 +109,6 @@ export function threadNets() {
   return { nets: all.filter((n) => !gold.has(n.id)), hung: all.filter((n) => gold.has(n.id)) };
 }
 
-/** How many messages each session on the scene wrote in a thread. */
 function writers(/** @type {any} */ g, /** @type {string} */ id) {
   /** @type {Map<string, number>} */ const wrote = new Map();
   for (const s of threadOf(g, id)?.sessions || []) {
@@ -142,23 +118,21 @@ function writers(/** @type {any} */ g, /** @type {string} */ id) {
   return wrote;
 }
 
-/** The worker that lays the tracks, or null where there is none: they are then laid between two frames. */
 function laborer(/** @type {any} */ g) {
   if (g.cityWorker === undefined) {
     g.cityWorker = tracksWorker((asked, board, draft) => {
       if (draft) { if (!g.tidyGlide && asked === g.cityBoardAsked) { takeBoard(g, board); g.cityDraft = asked; } return; }
       g.cityLaying = false;
       remember(asked, board);
-      // a draft on screen gives way to its board, even late: the next one keeps its tracks from it
+      // Late non-draft board replaces its draft on screen so the next rebuild keeps its tracks.
       if (!g.tidyGlide && (asked === g.cityBoardAsked || asked === g.cityDraft)) takeBoard(g, board);
-      if (asked === g.cityBoardAsked) g.cityWaiting = null;   // asked again meanwhile
+      if (asked === g.cityBoardAsked) g.cityWaiting = null;
       sendWaiting(g);
     }, () => { g.cityWorker = null; g.cityLaying = false; g.cityBoardAsked = ''; });
   }
   return g.cityWorker;
 }
 
-/** Lays a few more tracks; once all are laid the new board takes the place of the last. */
 function advanceBoard(/** @type {any} */ g) {
   if (!g.cityRouter || g.tidyGlide) return;
   const until = performance.now() + (g.cityBoard ? SLICE_MS : FIRST_MS);
@@ -171,7 +145,6 @@ function advanceBoard(/** @type {any} */ g) {
 
 export const showBoard = (/** @type {import('./network-city-tracks-pure.js').Board} */ board) => takeBoard(graph, board);
 
-/** The new board takes the place of the last. */
 function takeBoard(/** @type {any} */ g, /** @type {import('./network-city-tracks-pure.js').Board} */ board) {
   g.cityBoard = board;
   g.cityDraft = null;
@@ -186,7 +159,6 @@ function takeBoard(/** @type {any} */ g, /** @type {import('./network-city-track
   standOnHubs(g);
 }
 
-/** A thread stands on its pad, on its round along the track, or on its ring over the towers. */
 export function standOf(/** @type {string} */ id) {
   const g = /** @type {any} */ (graph), ring = g.cityRings?.get(id), hub = g.cityHubs?.get(id);
   return ring ? hungAt(ring) : hub ? { x: hub.x, y: THREAD_LIFT, z: hub.z } : null;
@@ -199,21 +171,16 @@ function standOnHubs(/** @type {any} */ g) {
   }
 }
 
-/** What the overview says of a thread. */
 const threadOf = (/** @type {any} */ g, /** @type {string} */ id) => g.nodes.get(id)?.fil;
 
-/** By steps of a tenth, so that few lots are drawn. */
 const brightness = (/** @type {number} */ said) => Math.round((OPACITY.spoken + (OPACITY.most - OPACITY.spoken) * Math.min(1, Math.sqrt((said - 1) / (FULL - 1)))) * 10) / 10;
 
-/** Whether the pointer sets a thread forward: 1, or back: -1; 0 when nothing is hovered. */
 function forward(/** @type {any} */ g, /** @type {string} */ id) {
   if (!g.hlNode) return 0;
   return g.hlNode.id === id || (!g.hlNode.fil && g.nbrs?.has(id)) ? 1 : -1;
 }
 
 /**
- * The tracks and pads to draw, gathered by color and opacity so each lot is drawn at once.
- *
  * @param {any} g @param {any} V
  */
 function lots(g, V) {
@@ -234,7 +201,7 @@ function lots(g, V) {
     const width = trackWidth(g.netEnds.get(id)?.size || 0);
     const shown = laid.tracks.filter((/** @type {any} */ t) => shownOf(t.end) > 0.5);
     if (!laid.pad && [...(g.netEnds.get(id) || [])].some((e) => shownOf(e) <= 0.5)) continue;
-    // the tracks stop at the round, which stays hollow
+    // Trim tracks at the hollow central round.
     for (const t of shown) {
       const cut = ROUND * 0.8 / Math.max(ROUND * 2, lengthOf(t.points)), at = laid.pad ? 1 : laid.spot ?? 0.5;
       add(color, opacity, ribbonOf(pieceOf(t.points, 0, at - cut), width, THREAD_LIFT));
@@ -247,7 +214,6 @@ function lots(g, V) {
   return [...out.values()];
 }
 
-/** How a thread of the human shows: live, quiet, or silent when they wrote nothing there. */
 function goldLook(/** @type {any} */ g, /** @type {string} */ id) {
   const thread = threadOf(g, id);
   const wrote = (thread?.humans || []).some((/** @type {any} */ h) => h.messages > 0);
@@ -255,7 +221,6 @@ function goldLook(/** @type {any} */ g, /** @type {string} */ id) {
   return { look: /** @type {'live'|'quiet'|'silent'} */ (!wrote ? 'silent' : said ? 'live' : 'quiet'), forward: forward(g, id) };
 }
 
-/** The threads named from afar: those the human wrote in, and those that spoke most in the last minutes. None in a replay. */
 function talking(/** @type {any} */ g) {
   if (replayCut() !== null) return new Set();
   const said = [...(g.cityBoard || new Map()).keys()].map((id) => ({ id, n: threadOf(g, id)?.recent || 0 })).filter((t) => t.n > 0);
@@ -263,7 +228,6 @@ function talking(/** @type {any} */ g) {
   return new Set([...golden, ...said.sort((a, b) => b.n - a.n || (a.id < b.id ? -1 : 1)).slice(0, NAMED).map((t) => t.id)]);
 }
 
-/** Who shares each thread, and the projects they stand in. */
 function readNets(/** @type {any} */ g) {
   g.netEnds = new Map(); g.netRepos = new Map();
   for (const l of g.links.values()) {
@@ -275,10 +239,6 @@ function readNets(/** @type {any} */ g) {
   }
 }
 
-/**
- * Draws the threads of the city, each frame; in another rendering, takes away what the city had
- * drawn.
- */
 export function drawCityThreads() {
   const g = /** @type {any} */ (graph), V = g.V, scene = g.G && g.G.scene();
   if (!scene) return;
@@ -286,7 +246,7 @@ export function drawCityThreads() {
     if (!g.cityShown) return;
     discard(scene, g.cityLines);
     discard(scene, g.cityMessages);
-    // the board goes with its rounds: back in the city, it is found again among the boards kept
+    // Clear board on forest switch; cache restores it on return.
     g.cityLines = g.cityMessages = g.cityShown = g.cityHubs = g.cityWays = g.cityBoard = g.cityRouter = g.cityDraft = null;
     g.cityLinesSig = g.cityBoardAsked = '';
     clearRings(scene);
@@ -296,7 +256,7 @@ export function drawCityThreads() {
   advanceBoard(g);
   standOnHubs(g);
   reveal.value = g.circuitLife?.reach ?? 1e5;
-  for (const v of g.tviz.values()) v.edges.visible = false;   // the round stands for the diamond
+  for (const v of g.tviz.values()) v.edges.visible = false; // round replaces diamond in city mode
   g.cityShown = new Set([...(g.cityBoard || new Map()).keys(), ...(g.cityRings || new Map()).keys()]);
   if (!g.netEnds) readNets(g);
   drawRings(scene, (id) => goldLook(g, id));
@@ -307,14 +267,13 @@ export function drawCityThreads() {
   readNets(g);
   g.cityTalking = talking(g);
   discard(scene, g.cityLines);
-  // the silent first: what is alive lies over it
+  // Silent tracks first so live tracks draw on top.
   g.cityLines = rendered().circuit ? circuitTracks(g, V, { forward: (id) => forward(g, id),
     said: (id) => hourMessages(threadOf(g, id), filteredWindow(), replayCut()) })
     : lots(g, V).sort((a, b) => a.opacity - b.opacity).map((d, i) => flat(V, d.points, d.color, d.opacity, 1 + i * 0.001));
   for (const m of g.cityLines) scene.add(m);
 }
 
-/** A strip of the scene whose opacity changes along it. */
 function faded(/** @type {any} */ V, /** @type {import('./network-city-drop-pure.js').Strip} */ s, /** @type {string} */ color, /** @type {number} */ order) {
   const mesh = flat(V, s.points, 0xffffff, 1, order), c = new V.THREE.Color(color);
   mesh.geometry.setAttribute('color', new V.THREE.Float32BufferAttribute(s.alphas.flatMap((a) => [c.r, c.g, c.b, a]), 4));
@@ -324,9 +283,6 @@ function faded(/** @type {any} */ V, /** @type {import('./network-city-drop-pure
 }
 
 /**
- * The messages on their way: a drop of light along the track, the arch or the wire, which darkens
- * around it. One without a way is not drawn.
- *
  * @param {{lien: string, sens: string, p: number}[]} active
  * @param {{thread: string, invite: boolean}[]} [waiting] @param {number} [pulse] */
 export function drawCityMessages(active, waiting = [], pulse = 1) {
@@ -342,7 +298,7 @@ export function drawCityMessages(active, waiting = [], pulse = 1) {
     const around = guest ? invite.electron.lueur : g.ringColors?.get(thread) || message.heart;
     g.cityMessages.push(faded(V, hole, message.shade, 5), faded(V, crown, around, 5.2), faded(V, heart, message.heart, 5.5));
   }
-  g.cityCarried = new Set();   // the wires a message runs along show in full
+  g.cityCarried = new Set(); // wires carrying an active message render at full opacity
   for (const x of active) {
     const l = g.links.get(x.lien);
     if (!l || linkShown(l) < 1) continue;

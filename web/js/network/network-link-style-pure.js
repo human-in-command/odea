@@ -1,16 +1,7 @@
 // @ts-check
-/*
- * Odea v2 — network-link-style-pure.js: the kind of a participant line: from a human, or from an agent.
- *
- * Pure logic: neither DOM nor network.
- */
 
 /**
- * The kind of a line between two scene nodes, for its style: `'human'` from a human to a
- * thread (a thin line in their colour, no halo), `'agent'` from any other participant to a
- * thread — a session, and a guest too: a code gateway guest writes in its thread like an
- * agent, its line follows the same activity rule; its status shows by its "INVITÉ" badge,
- * not by a weaker line — else null (not a participant line).
+ * Gateway guests write like agents and follow agent line styling; their badge distinguishes them.
  * @param {unknown} a
  * @param {unknown} b
  * @returns {'human' | 'agent' | null}

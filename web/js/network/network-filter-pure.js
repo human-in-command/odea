@@ -1,8 +1,3 @@
-/*
- * The quick filters of the Network view, without DOM: which sessions match, and what stays
- * drawn around them. Tested in tests/front/network/network-filter.test.mjs.
- */
-
 // @ts-check
 
 import { armedWakeup, drawnThreadSessions } from './network-pure.js';
@@ -24,12 +19,10 @@ import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
  * @property {number} hibernated
  */
 
-/** A session that stops matching stays this long, so that nothing vanishes under the eye. */
+// Grace period before a session fades out after leaving a filter.
 export const HOLD_MS = 5000;
 
 /**
- * Pressing a button: `null` ("All") empties the choice, a filter joins or leaves it (two
- * filters add up; none means everything). Returns a new set.
  * @param {Set<string>} chosen
  * @param {string|null} key
  * @returns {Set<string>}
@@ -41,7 +34,6 @@ export function pressFilter(chosen, key) {
 }
 
 /**
- * How many sessions each button would show; `kinds`: the kinds of each session (a list).
  * @param {string[][]} kinds
  * @returns {FilterCounts}
  */
@@ -54,7 +46,6 @@ export function filterCounts(kinds) {
 }
 
 /**
- * The open threads that have a wake-up set.
  * @param {FilterThread[]|null|undefined} threads
  * @returns {FilterThread[]}
  */
@@ -63,7 +54,6 @@ export function scheduledThreads(threads) {
 }
 
 /**
- * The codes of the sessions that sit in `threads`, silent members included.
  * @param {FilterThread[]} threads
  * @returns {Set<string>}
  */
@@ -77,7 +67,6 @@ export function seatedCodes(threads) {
 }
 
 /**
- * Among the `kinds` of a session, does a chosen filter keep it for what it does now?
  * @param {string[]} kinds
  * @param {Set<string>} chosen
  * @returns {boolean}
@@ -87,11 +76,8 @@ export function keptForState(kinds, chosen) {
 }
 
 /**
- * The sessions shown: those that match, and those that matched less than `HOLD_MS` ago; the
- * one under the pointer (`hovered`) does not leave. `memory` (id -> last match, ms) is
- * updated in place.
  * @param {Map<string, number>} memory
- * @param {Iterable<string>} matching the ids matching now (a set, or the armed threads' list)
+ * @param {Iterable<string>} matching
  * @param {number} nowMs
  * @param {string|null} [hovered]
  * @returns {Set<string>}
@@ -103,11 +89,8 @@ export function heldSessions(memory, matching, nowMs, hovered = null) {
   return new Set(memory.keys());
 }
 
+// Seated sessions shown only for an armed wakeup bring just their armed threads.
 /**
- * What stays drawn: the sessions shown, their threads, the people of those threads, and the
- * `anchors` (the user, always there). `links`: `[{from, to, session}]`, from a session or a
- * person (`session` false) to a thread. The `seated` sessions, shown for a wake-up only, bring
- * nothing but their `armed` threads.
  * @param {Set<string>} sessions
  * @param {FilterLink[]} links
  * @param {string[]} [anchors]
@@ -126,7 +109,6 @@ export function keptNodes(sessions, links, anchors = [], seated = new Set(), arm
 }
 
 /**
- * The next step of a fade toward `target` (0 or 1), `fadeMs` long; instant at 0.
  * @param {number} value
  * @param {number} target
  * @param {number} dt
@@ -139,7 +121,6 @@ export function fadeStep(value, target, dt, fadeMs) {
 }
 
 /**
- * Is the ground point `p` in the wedge `q` (`aStart`, `aEnd`, `rIn`, `rOut`)?
  * @param {{x: number, z: number}} p
  * @param {{aStart: number, aEnd: number, rIn: number, rOut: number}} q
  * @returns {boolean}
@@ -151,7 +132,6 @@ export function inWedge(p, q) {
 }
 
 /**
- * Is the ground point `p` in the disc `s` (`x`, `z`, `r`)?
  * @param {{x: number, z: number}} p
  * @param {{x: number, z: number, r: number}} s
  * @returns {boolean}
@@ -161,8 +141,6 @@ export function inDisc(p, s) {
 }
 
 /**
- * Whether a session belongs in the mobile monitor's unreachable list: live (not ended),
- * not hibernated, and currently unreachable.
  * @param {{ state?: string, hibernated?: boolean, handoff?: { state?: string } | null } | null | undefined} session
  * @param {string} state
  * @returns {boolean}

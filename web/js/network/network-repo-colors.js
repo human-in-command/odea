@@ -1,10 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-repo-colors.js:
- * the color of a project, chosen on its plate in the Network view: a click opens a small row of
- * the palette. Owner of that row (one at a time).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $, api, h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -16,17 +9,14 @@ const graph = /** @type {any} */ (sharedGraph);
 
 /** @type {{el: HTMLElement, repo: string, stop: AbortController}|null} */ let open = null;
 
-/** How far a pressed pointer goes before it moves the view, in pixels. */
 const DRAG = 6;
 
-/** Closes the row. */
 function close() {
   open?.stop.abort();
   open?.el.remove();
   open = null;
 }
 
-/** The project whose plate lies under a point of the page, or null. */
 export function plateUnder(/** @type {number} */ cx, /** @type {number} */ cy) {
   const frame = graph.host?.getBoundingClientRect(), x = frame ? cx - frame.left : 0, y = frame ? cy - frame.top : 0;
   const found = frame && (graph.iles || []).find((/** @type {any} */ o) => o.il && o.onScreen && o.grp.visible
@@ -34,23 +24,20 @@ export function plateUnder(/** @type {number} */ cx, /** @type {number} */ cy) {
   return found?.il && found.il.repo !== NO_REPOSITORY ? found.il.repo : null;
 }
 
-/** Sets the color; the view rereads it and repaints everything. */
 async function choose(/** @type {string} */ repo, /** @type {number} */ slot, /** @type {HTMLButtonElement} */ b) {
   try {
     /** @type {import('../../../tests/front/types/api.generated.js').Reply<'PUT /api/v3/ui/network/color'>} */
     const _saved = await api('PUT', '/api/v3/ui/network/color', { repo, slot });
     if (open?.repo === repo) close();
   } catch (err) {
-    // `api` throws its own error type, which carries the status and the server body
     const e = /** @type {{status?: number, body?: {why?: string}, message?: string}} */ (err);
-    if (e.status === 401) return;   // the code screen is already there
+    if (e.status === 401) return;
     b.classList.add('err');
     b.title = (e.body && e.body.why) || e.message || tp('net.color_err');
   }
 }
 
 /**
- * Opens the row of colors of a project near a point of the page; again on the same project, closes it.
  * @param {string} repo @param {number} cx @param {number} cy
  */
 export function chooseRepoColor(repo, cx, cy) {
@@ -74,9 +61,9 @@ export function chooseRepoColor(repo, cx, cy) {
   el.style.top = `${within(cy - frame.top + 14, el.offsetHeight, frame.height)}px`;
   (buttons[worn] || buttons[0]).focus({ preventScroll: true });
   const { signal } = stop;
-  /** @type {{x: number, y: number}|null} */ let from = null;   // where the pressed pointer began to move
+  /** @type {{x: number, y: number}|null} */ let from = null;
   document.addEventListener('pointerdown', (ev) => { if (!el.contains(/** @type {Node} */ (ev.target)) && plateUnder(ev.clientX, ev.clientY) !== repo) close(); }, { capture: true, signal });
-  // a view that moves leaves the row behind: it goes
+  // Close palette on camera zoom/pan so swatches do not drift off their plate.
   document.addEventListener('wheel', close, { capture: true, passive: true, signal });
   document.addEventListener('pointermove', (ev) => {
     if (!ev.buttons || el.contains(/** @type {Node} */ (ev.target))) { from = null; return; }

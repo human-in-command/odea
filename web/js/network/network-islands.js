@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-islands.js:
- * the islands of the Network islands (G5) layout: the discs and crown circles on the ground,
- * their glide when the layout changes, and their redraw. Owner of the ground objects
- * (`graph.sol`, island map).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { circuitGround } from './network-circuit-tracks.js';
 import { releaseLater } from './network-release.js';
@@ -50,7 +42,6 @@ const graph = /** @type {IslandsGraph} */ (/** @type {unknown} */ (sharedGraph))
 const da = /** @type {{ piste: string, sol: string, solY: number, disqueIle: [number, number], bordIle: [number, number] }} */ (DA);
 
 /**
- * Takes an island (or the circles) off the scene, with what only it used.
  * @param {Lib3d} grp
  */
 function discardGround(grp) {
@@ -65,8 +56,6 @@ function discardGround(grp) {
 }
 
 /**
- * One step of a glide on islands already built: ground moved and scaled, ghost faded, the
- * circles around them redrawn.
  * @param {{ islands: Array<import('./network-facts.js').IslandLayout>, b2?: Parameters<typeof drawPerimeter>[0] }} d
  */
 function glideIslands(d) {
@@ -75,10 +64,10 @@ function glideIslands(d) {
     const island = o.il && byRepo.get(o.il.repo);
     if (!island) continue;
     const k = island.R / o.built.R;
-    o.piece = '';   // no longer as it was built
+    o.piece = '';
     o.ground.scale.set(k, 1, k);
     o.ground.position.set(island.x - k * o.built.x, 0, island.z - k * o.built.z);
-    o.il = island;   // the plate follows at the next frame
+    o.il = island;
     fadeIsland(o.opacities, island.fade);
   }
   const circles = (graph.iles || []).find((o) => o.perimeter);
@@ -95,7 +84,6 @@ function glideIslands(d) {
  */
 
 /**
- * Builds one island of the G5 layout: the ground shape, its plate, its fade.
  * @param {IslandCtx} c
  * @param {import('./network-facts.js').IslandLayout} island
  * @param {Map<string, any>} tints
@@ -105,12 +93,10 @@ function drawIsland(c, island, tints, k) {
   const { V, scene, P, basic, neutral } = c;
   const col = tints.get(island.repo) || P.gris;
   const grp = new V.THREE.Group();
-  // the island shape according to the 3D style (barrier I, forge J); else disc + edge (G)
   const shapes = makeIsland(V.THREE, island, col, islandTexture, P.additif);
   const ti = island.working ? 0 : 1;
-  // in the city, on a dark ground, the disc steps back so that resting columns stand out
+  // Dim dark-mode ground discs and desaturate warm hues so resting columns stay legible.
   const fill = rendered().city && !P.clair ? 0.4 : 1.5;
-  // in the city and the forest a dimmed warm tint turns brown: the warmer the tint, the greyer the ground
   const floorTint = new V.THREE.Color(col);
   if (rendered().city && !P.clair) {
     const hue = floorTint.getHSL({ h: 0, s: 0, l: 0 }).h * 2 * Math.PI;
@@ -123,8 +109,6 @@ function drawIsland(c, island, tints, k) {
     basic({ color: col, opacity: island.working ? 0.95 : 0.5, side: V.THREE.DoubleSide, forceSinglePass: true })));
   if (edge) { edge.rotation.x = -Math.PI / 2; edge.position.set(island.x, 0.4, island.z); edge.renderOrder = -1; }
   if (disk) { disk.rotation.x = -Math.PI / 2; disk.position.set(island.x, 0.2, island.z); disk.renderOrder = -2; }
-  // In Editorial, crown every repository platform with a brushed silver 3D metallic outer rim
-  // while preserving the vivid tinted translucent disc and inner color edge.
   let metalRim = null;
   if (P.editorial && !round) {
     metalRim = neutral(new V.THREE.Mesh(
@@ -156,7 +140,6 @@ function drawIsland(c, island, tints, k) {
 }
 
 /**
- * The ground marker, according to the chosen mode.
  * @param {IslandCtx} c
  * @param {number} extent
  */
@@ -166,7 +149,6 @@ function drawFloor(c, extent) {
   const floorMode = da.sol;
   const floorY = da.solY || 0;
   if (floorMode === 'radar') {
-    // a single discreet outer circle, to give the plane a seat without any "target" effect.
     const segC = [];
     for (const k of [1.28]) {
       const rC = extent * k;
@@ -205,8 +187,6 @@ function drawFloor(c, extent) {
     gPts.renderOrder = -3;
     floor.add(gPts);
   } else if (floorMode === 'orbites') {
-    // Three large thin circles far apart, WITHOUT converging rays or small central circle:
-    // zero target effect.
     for (const [k, op] of [[0.58, 0.09], [0.98, 0.11], [1.38, 0.07]]) {
       const rC = extent * k, ptsC = [];
       for (let i = 0; i <= 160; i++) {
@@ -221,7 +201,6 @@ function drawFloor(c, extent) {
       floor.add(loop);
     }
   } else if (floorMode === 'grille') {
-    // Very airy square grid, uniform color without a pressed central cross.
     const grid = neutral(new V.THREE.GridHelper(extent * 3.1, 14, P.gris, P.gris));
     grid.material.transparent = true;
     grid.material.opacity = P.clair ? 0.18 : 0.075;
@@ -234,14 +213,11 @@ function drawFloor(c, extent) {
 }
 
 /**
- * The ruler of the G5 layout.
  * @param {IslandCtx} c
  * @param {Record<string, any>} d
  */
 function drawRule(c, d) {
   const { V, scene, P, neutral } = c;
-  // the ruler: a graduation standing on the left, 0 to 100% (the height of a column); drawn
-  // around its foot, placed at each frame (`followIslands`)
   const R = d.rule, seg = [new V.THREE.Vector3(0, 0, 0), new V.THREE.Vector3(0, R.base + R.hmax, 0)];
   for (const q of [0, 25, 50, 75, 100]) {
     const y = R.base + R.hmax * q / 100;
@@ -264,16 +240,11 @@ function drawRule(c, d) {
   graph.regleG5 = { grp: grpR, els, x: R.x, z: R.z };
 }
 
-/**
- * Places (or redoes) the islands of the G5 layout: the ground disc and its edge, its
- * plate; the ground grid and the "context used" ruler. Redone only if what they show
- * changed.
- */
 export function updateIslands() {
   const V = graph.V, scene = graph.G && graph.G.scene();
   if (!scene) return;
   const d = rendered().g5 ? graph.g5 : null;
-  // an emptied repository has no session left to give its color: the last one is kept
+  // Preserve last tint for emptied repositories that have no remaining sessions.
   if (!graph.repoTints) graph.repoTints = new Map();
   for (const [repo, col] of reposTints()) graph.repoTints.set(repo, col);
   const tints = graph.repoTints;
@@ -298,10 +269,9 @@ export function updateIslands() {
   const sig = d ? [style, b2Places, ...islands.map(spot), d.rule.x.toFixed(1), d.rule.z.toFixed(1)].join('|') : '';
   if (graph.ilesSig === sig) return;
   graph.ilesSig = sig;
-  // during a glide the same islands are moved and scaled, not rebuilt at each step
   if (d && d.gliding && graph.ilesStyle === style) { glideIslands(d); return; }
   graph.ilesStyle = style;
-  // a project that looks the same at the same place is kept as it is: a replay changes one or two at each step
+  // Reuse unchanged islands across replay steps instead of rebuilding every frame.
   const pieceOf = (/** @type {any} */ island) => [common, looks(island), spot(island)].join('|');
   const wanted = new Set(showProjects ? islands.map(pieceOf) : []);
   /** @type {Map<string, any>} */ const kept = new Map();
@@ -329,10 +299,8 @@ export function updateIslands() {
     standing[standing.length - 1].piece = piece;
   }
   if (b2) drawPerimeter(b2, showTeams, showOrg);
-  // the ground marker (from user feedback: no more "target" effect of central rays: 4
-  // discreet markers switchable live: micro-dots, spaced circles without rays, very wide
-  // grid or none).
   const extent = b2 ? Math.max(60, b2.myCircleR) : Math.max(60, ...islands.map((/** @type {{ x: number, z: number, R: number }} */ island) => Math.hypot(island.x, island.z) + island.R));
   drawFloor(c, extent);
-  if (!rendered().city) drawRule(c, d);   // in the city, heights are not the context
+  // City heights represent activity/size rather than context %, so omit the context ruler.
+  if (!rendered().city) drawRule(c, d);
 }

@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-plates.js:
- * the plates and ground textures of the Network islands layout: a repository plate (name,
- * working pill), the island disc textures, the team quarter plates and the fade of an island.
- * Owner of the plate caches (`graph.quarterPlates` and the plate texture map).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $ } from '../core/core.js';
 import { drawEngraving, drawFramePlate, drawGlass, drawSlice } from './network-style.js';
@@ -14,12 +6,12 @@ import { paletteScene } from './network-palette.js';
 import { rendered } from './network-renders.js';
 import { lightProjectColor } from './network-view-colors-pure.js';
 
-const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));   // see `SceneGraph`
+const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));
 
 /** @type {{version: number, ink: (token: string) => string}|null} */
 let inks = null;
 
-/** The tokens of the page, read once per palette: each reading makes the page work out its styles. */
+// Cache computed style lookups per palette version to avoid repeated layout thrashing.
 function pageInks() {
   const { version } = paletteScene();
   if (inks?.version === version) return inks.ink;
@@ -34,22 +26,19 @@ function pageInks() {
 }
 
 /**
- * The plate of a repository: its name in capitals on a low one-line plate, edged in its
- * color; the number working as a green pill (nothing when nobody works).
  * @param {unknown} name @param {string} col @param {number} [deck]
  */
 export function plateTexture(name, col, deck) {
   const P = paletteScene();
   const ink = pageInks();
-  // the page tokens (background, "working" green); the scene background color as fallback
   const circuit = !!rendered().circuit;
   const background = ink(circuit ? '--view-project-name-bg' : '--bg') || P.fond;
   if (circuit && P.clair) col = lightProjectColor(col) || col;
   const alive = ink('--live') || P.vif;
   const mono = ink('--mono') || 'monospace';
-  const px = 144, text = String(name).toUpperCase();   // twice thinner, same proportions
+  const px = 144, text = String(name).toUpperCase();
   const c = document.createElement('canvas');
-  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));   // a canvas made here: its 2D context exists
+  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
   g.font = `700 ${px}px ${mono}`;
   const wn = g.measureText(text).width, pad = px * 0.32, pr = px * 0.42;
   const wp = deck ? pr * 2 + px * 0.25 : 0;
@@ -88,17 +77,15 @@ export function plateTexture(name, col, deck) {
 }
 
 /**
- * performance: island textures (512 px engraving, 256 px glass, glow, slice) are identical
- * in white from one island to another (the material tints them): kept once in `graph.icones`
- * instead of allocating a 2048×2048 canvas (16 MB VRAM) per repository!
- * @param {string} what `tranche`, `lueur`, `verre`, else the engraving
+ * Share white base textures in graph.icones across islands to avoid 16 MB VRAM per repository.
+ * @param {string} what
  */
 export function islandTexture(what) {
   if (!view.icones) view.icones = new Map();
   const key = `ile:${what}`;
   if (view.icones.has(key)) return view.icones.get(key);
   const c = document.createElement('canvas');
-  const context = () => /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));   // a canvas made here: it exists
+  const context = () => /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
   if (what === 'tranche') { c.width = 4; c.height = 128; drawSlice(context(), 4, 128); }
   else if (what === 'lueur') {
     c.width = c.height = 128;
@@ -118,7 +105,6 @@ export function islandTexture(what) {
 }
 
 /**
- * A pale (emptied) island: every material at its share of its own opacity.
  * @param {Iterable<[{opacity: number}, number]>} opacities @param {number} [fade]
  */
 export function fadeIsland(opacities, fade = 1) {
@@ -126,7 +112,7 @@ export function fadeIsland(opacities, fade = 1) {
 }
 
 /**
- * The plate of a team quarter, kept: the circles are redrawn at each step of a glide.
+ * Cache quarter plates because perimeter circles rebuild on every glide step.
  * @param {string} name @param {string} col
  */
 export function quarterPlate(name, col) {

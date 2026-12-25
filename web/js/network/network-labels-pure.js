@@ -1,18 +1,8 @@
 // @ts-check
-/*
- * Odea v2 — network-labels-pure.js: the labels of the scene: the armed wake-up of a thread, the placement priority of a G5 label, the permanent tags of a long period and when a repository name shows. It reads nothing: layer 0.
- *
- * Pure logic: neither DOM nor network.
- */
 
 /**
- * The armed wake-up of a thread (`next_wakeup` with its time set): what the scene shows —
- * the clock and time in its label, its line in the hover tooltip, and the boosted
- * placement of that label when labels are de-overlapped. Null when the thread has none, or
- * its time is unset.
- *
  * @template {{at?: string|null}} W
- * @param {{state?: string, next_wakeup?: W|null}|null|undefined} t a thread
+ * @param {{state?: string, next_wakeup?: W|null}|null|undefined} t
  * @returns {W|null}
  */
 export function armedWakeup(t) {
@@ -20,34 +10,26 @@ export function armedWakeup(t) {
   return pr && pr.at ? pr : null;
 }
 
-/** The radius of a node on screen, in px, from which the city counts as seen from close. */
 export const CITY_CLOSE_PX = 14;
 
-/** The head radius under which a column that was near stops being so: no flicker at the edge. */
+// Hysteresis band prevents close/far label flicker at the threshold.
 const CITY_FAR_PX = CITY_CLOSE_PX - 1.5;
 const HEAD_FADE_MS = 200;
 
-/** Coming closer than this share of the framed distance is one notch in: what is near then shows. */
 const ZOOM_NOTCH = 0.85;
 
 /**
- * Whether the view was brought closer than its framing: the framing alone never counts as
- * close, however few the sessions it holds.
- *
- * @param {number|undefined} framed distance the framing chose @param {number} distance now
+ * Initial framing never counts as zoomed-in regardless of session count.
+ * @param {number|undefined} framed @param {number} distance
  */
 export function zoomedIn(framed, distance) {
   return !framed || distance <= framed * ZOOM_NOTCH;
 }
 
-/** The head radius of a session on screen, in px: never under the first, never over the second. */
 export const HEAD_PX = { min: 5, max: 24 };
 
 /**
- * What to multiply a head by so that it stays within `HEAD_PX` on screen: its badges and
- * glow follow it, and hide neither columns nor names from close.
- *
- * @param {number} radius of the head on screen at its own size, in px
+ * @param {number} radius
  * @param {number} [max]
  */
 export function headScale(radius, max = HEAD_PX.max) {
@@ -56,15 +38,13 @@ export function headScale(radius, max = HEAD_PX.max) {
 }
 
 /**
- * Whether a column is seen from close, given whether it was.
- * @param {boolean} was @param {number} radius of its head on screen
+ * @param {boolean} was @param {number} radius
  */
 export function headNear(was, radius) {
   return radius >= (was ? CITY_FAR_PX : CITY_CLOSE_PX);
 }
 
 /**
- * How present the ornaments of a head are, from 0 to 1, `dt` ms later.
  * @param {number} level @param {number} target @param {number} dt
  */
 export function headLevel(level, target, dt) {
@@ -72,12 +52,6 @@ export function headLevel(level, target, dt) {
   return target > level ? Math.min(target, level + step) : Math.max(target, level - step);
 }
 
-/**
- * Whether a session or a thread is named in the city. From afar: the sessions that
- * lead, and those that worked most of the hour, so that projects and teams read. From close: every session and
- * thread. From afar, a few threads: those that spoke in the last minutes (`talking`).
- * What the pointer picks, and its neighbors, are always named.
- */
 export function cityNamed({ picked = false, thread = false, working = false, leads = false,
   talking = false, busy = false, radius = 0 } = {}) {
   if (picked) return true;
@@ -86,11 +60,9 @@ export function cityNamed({ picked = false, thread = false, working = false, lea
 }
 
 /**
- * How far up each plate goes so that none lies on another or right against it: the lowest on
- * screen, nearest the viewer, keeps its place.
- *
- * @param {{g: number, d: number, h2: number, b: number}[]} plates screen rectangles
- * @returns {number[]} px, in the order given
+ * Lowest screen plates stay put; higher ones lift above them.
+ * @param {{g: number, d: number, h2: number, b: number}[]} plates
+ * @returns {number[]}
  */
 export function platesLift(plates, gap = 8) {
   const lifts = plates.map(() => 0);
@@ -107,20 +79,11 @@ export function platesLift(plates, gap = 8) {
   return lifts;
 }
 
-/**
- * Where the name of a team may stand along the outer arc of its quarter, as shares of it: the
- * middle first, then further and further on both sides.
- */
 export const TEAM_SPOTS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9];
 
-/** The stem that ties a name to its column, in px: the gap a session name keeps from its head. */
 export const TIE_PX = 12;
 
 /**
- * The stem of a name placed in `slot` of the places around its column (above, right, left,
- * below, upper right, upper left, a row higher): the side of the name it leaves from, and its
- * length in px, to inside the head of `radius`; `height` is that of the name.
- *
  * @param {number} slot @param {number} height @param {number} [radius]
  */
 export function tieOf(slot, height, radius = 0) {
@@ -129,14 +92,11 @@ export function tieOf(slot, height, radius = 0) {
   return { side, length: slot === 6 ? length + height + 2 : length };
 }
 
-/** The room an ordinary name keeps from the others, in px: names in a heap read as none. */
 export const NAME_AIR = { x: 12, y: 9 };
 
-/** A screen rectangle. @typedef {{g: number, d: number, h2: number, b: number}} ScreenBox */
+/** Box. @typedef {{g: number, d: number, h2: number, b: number}} ScreenBox */
 
 /**
- * Whether two boxes touch, or come closer than `air`.
- *
  * @param {ScreenBox} a @param {ScreenBox} b @param {{x: number, y: number}} [air]
  */
 export function boxesMeet(a, b, air = { x: 0, y: 0 }) {
@@ -144,9 +104,7 @@ export function boxesMeet(a, b, air = { x: 0, y: 0 }) {
 }
 
 /**
- * The room a name asks for: none for one that must be read (a lead, a session at work), and
- * half of it for one already on screen, so that it does not blink as the view moves.
- *
+ * Shown labels keep half padding to avoid frame-to-frame flicker.
  * @param {{first: boolean, shown: boolean}} name
  */
 export function airOf({ first, shown }) {
@@ -155,8 +113,6 @@ export function airOf({ first, shown }) {
 }
 
 /**
- * Where the stem of a name lies on screen (`tieOf`), for the name in `box`.
- *
  * @param {ScreenBox} box @param {{side: string, length: number}} tie
  * @returns {ScreenBox}
  */
@@ -168,11 +124,9 @@ export function stemBox(box, { side, length }) {
 }
 
 /**
- * What a tower keeps free of the names of others, on screen: all of it when it is at work,
- * its top when it rests; a name there would read as its own.
- *
+ * Working towers reserve their full shaft so nearby labels never read as theirs.
  * @param {{x: number, y: number}} head @param {{x: number, y: number}} foot
- * @param {number} half its half width, in px @param {boolean} works
+ * @param {number} half @param {boolean} works
  * @returns {ScreenBox}
  */
 export function towerBox(head, foot, half, works) {
@@ -181,8 +135,6 @@ export function towerBox(head, foot, half, works) {
 }
 
 /**
- * How far a box must move to stand within `left`..`right` and `top`..`bottom`.
- *
  * @param {{g: number, d: number, h2: number, b: number}} box
  * @param {number} left @param {number} right @param {number} top @param {number} bottom
  */
@@ -192,9 +144,6 @@ export function shiftInside(box, left, right, top, bottom) {
 }
 
 /**
- * The box itself when it is free, else the first free place under or over it, a height at a
- * time, then beside it; unchanged when none is.
- *
  * @template {{g: number, d: number, h2: number, b: number}} T
  * @param {T} box @param {(q: T) => boolean} free
  * @returns {T}
@@ -214,10 +163,7 @@ export function stepAside(box, free) {
 }
 
 /**
- * The place a name takes among `count` around its node, or -1. The `rules` are tried from the
- * strictest; under each, the place the name had (`last`) comes first, so that names stay put
- * from one frame to the next.
- *
+ * Prefer previous slot within each rule tier so labels stay put across frames.
  * @param {number} count @param {number|null|undefined} last
  * @param {((i: number) => boolean)[]} rules
  */
@@ -229,22 +175,13 @@ export function citySlot(count, last, rules) {
   return -1;
 }
 
-/**
- * The placement priority of a G5 label, lowest first: the guarded (a human, the hovered
- * node), in the city those who lead, working sessions, active threads, then armed wake-ups, other threads, and sessions
- * at rest. An armed wake-up must not lose its label to an idle thread: its clock and time
- * read before them.
- */
+// Armed wake-ups rank above idle threads so their clock stays visible.
 export function labelRankG5({ guard = false, leads = false, working = false, active = false,
   armed = false, thread = false } = {}) {
   return guard ? 0 : leads ? 0.5 : working ? 1 : active ? 2 : armed ? 3 : thread ? 4 : 5;
 }
 
 /**
- * Labels always shown on a long period: humans, what lives (`live`), and the `max` largest
- * (`weight`); others on hover. `nodeList`: `[{id, human, live, weight}]`. Returns a Set of
- * ids.
- *
  * @param {{id: string, human?: unknown, live?: unknown, weight?: number}[]} nodeList
  */
 export function permanentTags(nodeList, max = 25) {
@@ -259,7 +196,6 @@ export function permanentTags(nodeList, max = 25) {
 }
 
 /**
- * The name of a repository above its envelope: on a long period, only from 3 nodes.
  * @param {number} nodeCount @param {boolean} long
  */
 export function visibleRepoName(nodeCount, long) {

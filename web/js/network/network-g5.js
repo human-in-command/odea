@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-g5.js:
- * the "Islands" (G5) layout applied to the Network scene: computes the places of the nodes,
- * pins them, glides them softly to their new place, frames the camera on the crown and sets
- * the height of a session column. Owner of the glide (`graph.glisse`, `graph.g5Memory`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { DA } from './network-style.js';
 import { THREAD_LIFT } from './network-city-threads-pure.js';
@@ -44,11 +36,7 @@ import { updateIslands } from './network-islands.js';
  * @typedef {import('./network-facts.js').SceneSession} SceneSession
  * @typedef {import('./network-update-nodes.js').Telling} Telling
  * @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread
- * The thread record the scene hangs on a thread node (`partage`: the older name of `sharing`,
- * still read as the fallback).
  * @typedef {UiThread & {partage?: UiThread['sharing']}} G5Thread
- * A node of the scene as the G5 layout reads it: a session (`sess`), a thread (`fil`) or a
- * human (`humain`); the 3D library hands the nodes over and adds its own fields, untyped.
  * @typedef {object} GNode
  * @property {string} id
  * @property {number} x @property {number} y @property {number} z
@@ -66,8 +54,7 @@ import { updateIslands } from './network-islands.js';
  * @typedef {{sessions: Array<EntrySession & {repo: string}>, threads: EntryThread[], humans: EntryHuman[],
  *   sharing?: Sharing|null, unseen?: EntrySession[]}} SceneEntry
  * @typedef {ReturnType<typeof layoutG5>} Layout
- * @typedef {{graphData: () => {nodes: GNode[]}, d3ReheatSimulation: () => void}} ForceGraph the part
- * of the 3D library read here; it has no types of its own
+ * @typedef {{graphData: () => {nodes: GNode[]}, d3ReheatSimulation: () => void}} ForceGraph
  * @typedef {Omit<typeof sharedGraph, 'G'> & {G: ForceGraph|null,
  *   humans?: Array<{threads?: Array<{thread_id?: number|null}>}>, b2Model?: Sharing|null,
  *   circuitTallest?: number, g5Memory?: Layout['memory']|null, seats?: Partial<Record<'city'|'circuit'|'forest', Layout['seats']>>, g5?: Layout, g5End?: () => Layout, layersChanged?: boolean,
@@ -77,13 +64,9 @@ import { updateIslands } from './network-islands.js';
  *   rawOv?: import('./network-view-state.js').NetworkOverview|null}} SceneGraph
  */
 
-// the scene state with what the view adds as it goes, which `network-graph.js` does not declare
 const graph = /** @type {SceneGraph} */ (sharedGraph);
 
 /**
- * In the city the threads lie on the ground or hang on their golden ring, and the human stands
- * over the tallest tower.
- *
  * @template {{threads: Map<string, {y: number}>, humans: Map<string, {y: number}>}} T
  * @param {T} layout
  */
@@ -95,7 +78,6 @@ function onTheGround(layout) {
   return layout;
 }
 
-/** The height of the rendering in use; in the Circuit a height is absolute, from the ground. */
 const cityMeasures = (/** @type {number} */ tallest) => rendered().circuit ? { maxHeight: tallest, base: 0 }
   : { maxHeight: rendered().forest ? FOREST_HEIGHT : CITY_HEIGHT };
 
@@ -106,7 +88,6 @@ function circuitTower(/** @type {NonNullable<GNode['sess']>} */ s) {
 
 const widthOf = (/** @type {number} */ threads) => rendered().circuit ? circuitRadius(threads) / G5.columnRadius : cityWidth(threads);
 
-/** While the time bar moves: the heights of the slice shown, nothing laid out again. */
 export function liftSessions() {
   const forest = !!rendered().forest, round = !!rendered().circuit;
   const tallest = round ? tallestHeight([...graph.aviz.values()].flatMap(({ n }) => n.sess ? circuitTower(n.sess) : [])) : 0;
@@ -114,13 +95,11 @@ export function liftSessions() {
     { ...G5, ...cityMeasures(tallest) });
 }
 
-/** The height of a tower, in %: the context of the session, or what a hibernated one left. */
 function towerShare(/** @type {SceneSession} */ s) {
   if (isHibernatedSession(s) || s.state === 'hibernated') return citySleepShare(s.handoff_note_chars);
   return cityContextShare(liveContextMetrics(s)?.context_used);
 }
 
-/** What the layout reads of a session, drawn or not: who it is and where it sits. */
 function entryOf(/** @type {{id: string, sess: SceneSession}} */ n) {
   const s = n.sess;
   return { id: n.id, started: Date.parse(s.started_at) || null, chain: s.chain || null, repo: repoG5(n),
@@ -128,16 +107,12 @@ function entryOf(/** @type {{id: string, sess: SceneSession}} */ n) {
     liaisonTeams: (s.liaisons || []).map((/** @type {{id: number}} */ t) => t.id) };
 }
 
-/**
- * The seats a replay reads: those of now, and those it gave to sessions ended since, so that a
- * session stands at the same place from one instant to the next.
- */
+// Replay reads pastSeats so ended sessions keep their seat during scrub.
 function pastSeats(/** @type {'city'|'circuit'|'forest'} */ view) {
   const past = graph.pastSeats;
   return past?.[view] && past.from === graph.seats?.[view] ? past : graph.seats;
 }
 
-/** Forgets the glide memory and the seats: the next layout starts as at a load. */
 export function forgetLayout() {
   forgetTidy();
   graph.g5Memory = null;
@@ -145,9 +120,8 @@ export function forgetLayout() {
 }
 
 /**
- * The sessions of the period the view does not draw, the city leaving the ended ones: they keep
- * their seat (`periodSessions`).
- * @param {Set<string>} drawn the ids of the sessions the view draws
+ * Include unseen period sessions so every view assigns identical repository seats.
+ * @param {Set<string>} drawn
  */
 function unseenSessions(drawn) {
   const ov = graph.rawOv;
@@ -161,15 +135,13 @@ function unseenSessions(drawn) {
   return [...out.values()];
 }
 
-/** The share of the tallest tower from which a working session is named from afar. */
 const BUSY = 0.48;
 
-/** The tracks of the threads; the forest has branches instead. */
 function drawGround(/** @type {SceneEntry['sessions']} */ sessions, /** @type {Layout} */ now, /** @type {() => Layout} */ later,
   /** @type {Map<string, number>} */ threadsOf) {
   const city = !rendered().forest;
   if (!city) return;
-  const end = later();   // the tracks go where the glide ends
+  const end = later();
   askBoard(sessions.flatMap((s) => {
     const at = end.sessions.get(s.id);
     return at ? [{ id: s.id, repo: s.repo, x: at.x, z: at.z, r: footOf(widthOf(threadsOf.get(s.id) || 0)) }] : [];
@@ -177,8 +149,6 @@ function drawGround(/** @type {SceneEntry['sessions']} */ sessions, /** @type {L
 }
 
 /**
- * The threads a human node passes on: a guest their own thread, a teammate theirs and those of
- * their team. Nothing else reaches the compass but these.
  * @param {Telling} h
  * @param {boolean} invite
  * @param {boolean} teammate
@@ -201,11 +171,6 @@ function humanThreads(h, invite, teammate) {
   return [...new Set(humThreads)];
 }
 
-/**
- * Computes the G5 layout of the graph nodes and pins each: a new node is placed there right
- * away, an already placed one slides there (force `g5`, the simulation is restarted if a
- * target moved).
- */
 export function setG5() {
   const G = graph.G;
   if (!G) return;
@@ -214,7 +179,7 @@ export function setG5() {
   /** @type {Set<number>} */
   const written = new Set();
   for (const x of graph.humans || []) for (const p of x.threads || []) {
-    if (p.thread_id != null) written.add(p.thread_id);   // a thread nobody owns counts for none
+    if (p.thread_id != null) written.add(p.thread_id);
   }
   const entry = /** @type {SceneEntry} */ ({ sessions: [], threads: [], humans: [] });
   const round = !!rendered().circuit;
@@ -222,7 +187,7 @@ export function setG5() {
   graph.circuitTallest = tallest;
   const b2Model = graph.b2Model || null;
   if (b2Model) {
-    // what a layer hides takes no room either: the scene tightens, and the view with it
+    // Hidden layers shrink the sharing model so the scene tightens.
     const layers = activeLayers(graph.dernierOv);
     entry.sharing = { ...b2Model,
       teams: !layers || layers.teams ? b2Model.teams : [],
@@ -232,8 +197,6 @@ export function setG5() {
     if (n.fil) {
       n.__humanWrote = written.has(n.fil.id);
       const members = [...(n.fil.sessions || []).map((/** @type {{code: string}} */ p) => idOf(p.code)), ...(n.fil.members || []).map(idOf)];
-      // the human takes part (writes there or is a member): the thread goes up to the top
-      // floor
       const human = n.__humanWrote || !!((n.fil.humans || []).length || (n.fil.human_members || []).length);
       const sh = n.fil.sharing || n.fil.partage;
       const teamId = n.fil.team_id ?? (sh && sh.team && sh.team.id) ?? null;
@@ -251,41 +214,33 @@ export function setG5() {
         invite: Boolean(n.invite),
         teammate: Boolean(n.teammate),
         peerName: n.peerName || n.humain.display_name || n.humain.name || null,
-        // guests sit on a ring in the direction of their threads (beyond the teams when shown);
-        // teammates pass their thread links so compass orientation can align human-only peers.
         threads: humanThreads(n.humain, Boolean(n.invite), Boolean(n.teammate)),
       });
     }
     else if (n.sess) {
-      const s = n.sess;   // narrowed: this branch runs for session nodes only
+      const s = n.sess;
       const past = replayCut() !== null ? s.__then : null;
-      if (past?.works) n.__absent = false;   // at work: never dimmed for having written nothing
+      if (past?.works) n.__absent = false;
       entry.sessions.push({
         ...entryOf({ id: n.id, sess: s }), working: past ? past.works : sessionWorks(s),
-        // in the city, a column is as tall as the context of the session, and stands by its launcher
-        // in the forest a stem reaches the top, where the instant shown is, or stops where it ended
       pct: round ? circuitTower(s) / tallest * 100 : rendered().forest ? stemEnd(s) * 100 : past ? past.context ?? past.pct : towerShare(s),
         ownerName: s.owner_display_name || null,
       });
     }
   }
   entry.unseen = unseenSessions(new Set(entry.sessions.map((s) => s.id)));
-  const inReplay = replayCut() !== null, view = rendered().forest ? 'forest' : rendered().circuit ? 'circuit' : 'city';   // each view has its own places
+  const inReplay = replayCut() !== null, view = rendered().forest ? 'forest' : rendered().circuit ? 'circuit' : 'city';
   const memory = inReplay ? null : graph.g5Memory;
-  // the clock drives the glides; a replayed slice is always drawn afresh
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms, { nets } = threadNets();
   if (round && !inReplay) noteTidy(entry.sessions, nets);
   const lay = (/** @type {Settings['memory']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(layoutG5(entry, { elevation: G5_CAMERA.elevation, memory: from, now: at, glideMs, tighten, city: true, plan: !rendered().forest, circuit: !!rendered().circuit, seats: (inReplay ? pastSeats(view) : graph.seats)?.[view], nets, ...cityMeasures(tallest) }));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memory;
   if (round && !inReplay) noteGround(d.islands);
-  // kept while the page is open (a new period starts afresh, `applyReset`); a replay writes
-  // nothing, so that "now" is found again as it was
+  // Replay writes pastSeats so returning to live restores original seats.
   if (!inReplay) graph.seats = { ...graph.seats, [view]: d.seats };
   else graph.pastSeats = { from: graph.seats?.[view], [view]: d.seats };
   scheduleGlide(d.gliding);
-  // sessions left, or a layer changed: the view goes, in the same time, where the scene goes.
-  // The camera never moves on its own.
   graph.layersChanged = false;
   let moves = false;
   const spoken = writtenCounts(nodes.flatMap(({ fil }) => fil || []), idOf);
@@ -303,15 +258,13 @@ export function setG5() {
       n.x = n.fx = p.x; n.y = n.fy = p.y; n.z = n.fz = p.z;
       n.vx = n.vy = n.vz = 0;
       moves = true;
-    } else if (Math.abs((n.fx ?? 0) - p.x) + Math.abs((n.fy ?? 0) - p.y) + Math.abs((n.fz ?? 0) - p.z) > 0.05) moves = true;   // this branch runs only when the pins are finite (the guard above)
+    } else if (Math.abs((n.fx ?? 0) - p.x) + Math.abs((n.fy ?? 0) - p.y) + Math.abs((n.fz ?? 0) - p.z) > 0.05) moves = true;
   }
   graph.g5 = d;
-  // where the glide ends, for a framing asked while it runs
   graph.g5End = () => (d.gliding ? lay(d.memory, now + GLIDE.ms) : d);
   updateIslands();
   drawGround(entry.sessions, d, graph.g5End, spoken);
-  // New data already restart the engine; otherwise the restart waits for the library to have
-  // set up its simulation (restarting before made the frame fail).
+  // Fresh data already reheats the engine; otherwise delay so 3D library finishes simulation setup.
   if (moves && !graph.donneesNeuves) {
     clearTimeout(graph.g5T);
     graph.g5T = setTimeout(() => { if (graph.G) graph.G.d3ReheatSimulation(); }, 30);
@@ -319,29 +272,27 @@ export function setG5() {
   graph.donneesNeuves = false;
 }
 
-/** Frames the current layout, where its nodes are going. */
+// Reset elevation and manual-orbit state on explicit reframe.
 export function frameLayout(/** @type {number} */ ms) {
-  graph.elevationDue = true;   // the view changes: it takes its own angle, wherever one had turned
+  graph.elevationDue = true;
   graph.userMoved = false;
   if (graph.g5) frameOn(graph.g5End ? graph.g5End() : graph.g5, ms);
 }
 
 /**
- * Lays out again on its own while something glides.
  * @param {boolean} gliding
  */
 function scheduleGlide(gliding) {
   clearTimeout(graph.decayT);
   if (!gliding) return;
   graph.decayT = setTimeout(() => {
-    if (!graph.G || current !== 'reseau') return;   // the next view read resumes
+    if (!graph.G || current !== 'reseau') return;
     if (graph.dragging) { scheduleGlide(gliding); return; }
     setG5();
   }, GLIDE_STEP_MS);
 }
 
 /**
- * Frames the layout `d` in `ms`, where its nodes will be rather than where they are.
  * @param {Layout} d @param {number} ms
  */
 function frameOn(d, ms) {
@@ -358,10 +309,7 @@ function frameOn(d, ms) {
   for (const [n, x, y, z, g5] of places) { n.x = x; n.y = y; n.z = z; n.__g5 = g5; }
 }
 
-/**
- * When the simulation stops: each G5 node has its exact place (at one frame per second, the
- * slide has not always finished); true if a restart was needed to place it.
- */
+// Snap residual glide offsets when the simulation stops at low frame rates.
 export function finishG5() {
   if (!graph.G) return false;
   let remainder = false;
@@ -377,9 +325,6 @@ export function finishG5() {
 }
 
 /**
- * The three.js objects of one session's column: the 3D library has no types, so only what
- * `setColumn` reads is declared. `n` is the session's node; `unite`, when the style paints one,
- * paints itself (`network-column.js`).
  * @typedef {object} ColumnView
  * @property {{visible: boolean, position: {y: number}, scale: {set: (x: number, y: number, z: number) => void}}} [colonne]
  * @property {{visible: boolean, position: {y: number}, scale: {set: (x: number, y: number, z: number) => void}}} [aretes]
@@ -391,12 +336,10 @@ export function finishG5() {
  */
 
 /**
- * The shaft of a session, at each frame: from ground to its head (the node is at the head
- * center).
  * @param {ColumnView} v
  */
 export function setColumn(v) {
-  if (!v.colonne || !v.aretes) return;   // the builder sets both together (network-viz.js)
+  if (!v.colonne || !v.aretes) return;
   v.colonne.visible = true; v.aretes.visible = (!v.unite || !!DA.gardeFut);
   if (v.socle) v.socle.visible = true;
   if (v.colArmature) { v.colArmature.base.visible = true; v.colArmature.cap.visible = true; }

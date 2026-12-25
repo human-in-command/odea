@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-tags.js:
- * the label layer of the Network view (`.glabels`): projection of a label to the screen,
- * which labels are shown, placement without overlap (plain and islands layouts) and the
- * session card. Owner of the label elements (`graph.labels`); the texts are in
- * network-names.js.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { replayCut } from './network-timeline.js';
 import { TIE_PX, airOf, boxesMeet, cityNamed, citySlot, shiftInside, stemBox, stepAside, tieOf } from './network-labels-pure.js';
@@ -35,42 +26,25 @@ import { withSomeoneElse } from './network-g5-pure.js';
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
 /** @import {NodeSession, SceneNode} from '../../../tests/front/types/network-scene.js' */
 /**
- * A label, with what its placement remembers on the element.
  * @typedef {HTMLElement & {__w?: number, __h?: number, __slot?: number, __on?: boolean, __off?: boolean, __look?: string,
  *   __at?: {x: number, b: number, box: Box}|null}} TagElement
  */
 /**
- * A visible label of the frame. `labelSet` gives the first line; the sizes and the rest are
- * filled by `resolveTags` or `resolveTagsG5` before being read.
  * @typedef {{el: TagElement, key: string, x: number, y: number, dCam: number, hum: boolean,
  *   armed: boolean, nx: number, ny: number, r: number,
  *   w: number, h: number, sess: boolean, thread: boolean, level: number,
  *   leads: boolean, first: boolean, repo: string|null, guard: boolean, working: boolean, active: boolean}} PendingTag
  */
 /**
- * What the labels read in the scene state.
  * @typedef {{permanentes: Set<string>|null, nbrs?: Set<string>|null, hoverNode: SceneNode|null,
  *   nodes: Map<string, SceneNode>, labels: Map<string, TagElement>, cityTalking?: Set<string>, cityRings?: Map<string, unknown>, cityGoldIds?: Set<string>|null, cityShown?: Set<string>,
  *   courbes?: Map<number, number[]>|null,
  *   courbesJour?: {series: Map<number, number[]>, debutMs: number}|null}} TagsGraph
  */
 
-// `network-graph.js` does not declare the labels and curves of the scene state
 const graph = /** @type {TagsGraph} */ (/** @type {unknown} */ (sharedGraph));
 
 /**
- * Projects a label of the .glabels layer onto the screen, at the raw position (fixed pixel
- * size, just above the node); none is permanent, hidden behind the camera. `pv` is
- * destructive: it contains the projected position on output. The final placement (within
- * frame, without overlap) is then done by `resolveTags`, once all visible labels of
- * the frame are gathered in `pend` (overlapping or overflowing the frame is only seen once
- * all labels are placed, not one by one). `hum`: a human's label, never hidden.
- */
-/**
- * on a long period, a node label only shows permanently if it is among the main ones
- * (`graph.permanentes`); others on hover, theirs or a neighbor's. 3 h and 24 h: all, as
- * before.
- *
  * @param {string} id @param {string|null|undefined} hover
  */
 export function viewTag(id, hover) {
@@ -79,25 +53,23 @@ export function viewTag(id, hover) {
 }
 
 /**
- * Only some are named until seen from close (`cityNamed`).
- *
- * @param {string} key @param {TagElement} el the label @param {number} radius of the node on screen
+ * @param {string} key @param {TagElement} el @param {number} radius
  */
 function namedInView(key, el, radius) {
   const g = graph, n = g.nodes.get(key);
   if (!n) return true;
-  // in a replay, a lead at rest is named discreetly: the bold names are those at work then
-  const rank = n.__rank || 0;   // 0 and none read the same
+  const rank = n.__rank || 0;
   const lead = rank > 0 && replayCut() === null, afar = !!rendered().circuit || (!viewZoomedIn() && !rendered().forest);
   const golden = !rendered().forest && !!(g.cityRings?.has(key) || g.cityGoldIds?.has(key)), look = `${lead}|${afar}|${golden}`;
-  if (el.__look !== look) {   // hundreds of labels at each image: touched only when they change
+  // Touch classes only on state change across hundreds of labels per frame.
+  if (el.__look !== look) {
     el.__look = look;
     el.classList.toggle('lead', lead);
     el.classList.toggle('afar', afar);
     el.classList.toggle('golden', golden);
   }
   if (rendered().circuit) return true;
-  // the framing alone is never close: a small day would name everything at the opening
+  // Initial framing never counts as zoomed-in so a small day does not label everything.
   return cityNamed({ radius: viewZoomedIn() ? radius : 0, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: rendered().forest ? rank > 0 : !!n.__head && rank > 0, busy: rank > 0 || !!n.__busy,
     talking: !!g.cityTalking?.has(key),
     picked: (g.hoverNode && g.hoverNode.id === key) || !!(g.nbrs && g.nbrs.has(key)) });
@@ -121,56 +93,37 @@ export function labelSet(key, pv, cam, camDir, pxRadius, hPx, wL, seen, dCam, pe
   const x = ((pv.x + 1) / 2) * wL;
   const y = ((1 - pv.y) / 2) * (hPx * 2) - pxRadius - 6;
   if (el.__off) { el.__off = false; el.classList.remove('off'); }
-  // an armed wake-up keeps its clock and time ahead of idle labels when labels are
-  // de-overlapped (`resolveTags`, `resolveTagsG5`).
   const nd = hum ? null : graph.nodes.get(key);
   const armed = !!(nd && nd.fil && armedWakeup(nd.fil));
-  // a cast: the sizes come with the placement
   if (pending) pending.push(/** @type {PendingTag} */ ({ el, key, x, y, dCam: dCam || 1, hum: !!hum, armed, nx: x, ny: y + pxRadius + 6, r: pxRadius }));
   else el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
 }
 
 /**
- * reframes each visible label within the graph frame (it must no longer overflow: before,
- * `overflow: hidden` on `.glabels` truncated it at the edge rather than bringing it in),
- * then erases those still overlapping once reframed. The closest to camera wins the overlap
- * (the one the eye follows turning the view); the label of the hovered or selected node, and
- * that of a human, stay visible, overlap or not: highest priority (a human's label must
- * never be erased, the other gives way). Hiding rather than moving: moving would slide the
- * label far from its node, as unreadable as the overlap it corrects.
- *
  * @param {PendingTag[]} pending @param {number} wL @param {number} hTotal
  * @param {string|null|undefined} hover
  */
 export function resolveTags(pending, wL, hTotal, hover) {
   const margin = 4;
   for (const p of pending) {
-    // the card opens before being measured: open it is much taller, and reframing as well as
-    // overlap count its real size.
+    // Open hovered card before measuring so bounds reflect expanded height.
     if (p.el.classList.contains('carte')) p.el.classList.toggle('hovered', p.key === hover);
-    // A session title can be long (the subject of the current thread sometimes appears
-    // there): without a bound, it would exceed the frame on one side whatever the reframing.
-    // `max-width` truncates it (ellipsis) before measuring, so the following reframing uses
-    // a width that can really fit in the frame.
+    // Apply maxWidth before offsetWidth so ellipsis truncation fits inside frame bounds.
     const capW = Math.max(40, wL - margin * 2 - 14);
     if (p.el.style.maxWidth !== capW + 'px') p.el.style.maxWidth = capW + 'px';
     const w = p.el.offsetWidth || 60;
     const h = p.el.offsetHeight || 16;
     p.w = w; p.h = h;
-    p.el.__w = w; p.el.__h = h;   // framing counts labels at their size
-    // Reframing: anchoring is bottom-center (translate(-50%, -100%)), so the visible top is
-    // y - h and the bottom y.
+    p.el.__w = w; p.el.__h = h;
     const halfW = w / 2;
-    if (halfW * 2 + margin * 2 > wL) p.x = wL / 2;    // does not fit even truncated: in the center
+    if (halfW * 2 + margin * 2 > wL) p.x = wL / 2;
     else p.x = Math.min(Math.max(p.x, halfW + margin), wL - halfW - margin);
     p.y = Math.min(Math.max(p.y, h + margin), hTotal - margin);
   }
-  // A human's label and that of the hovered node go first, whatever the distance to camera;
-  // among the rest, the closest (smallest dCam) goes first and wins overlaps met after it.
   const order = pending.slice().sort((a, b) => {
     const ga = a.hum || a.key === hover, gb = b.hum || b.key === hover;
     if (ga !== gb) return ga ? -1 : 1;
-    // an armed wake-up keeps its clock and time, whatever its distance to camera.
+    // Armed wake-ups rank ahead of camera distance so their clock stays legible.
     if (!!a.armed !== !!b.armed) return a.armed ? -1 : 1;
     return a.dCam - b.dCam;
   });
@@ -179,8 +132,6 @@ export function resolveTags(pending, wL, hTotal, hover) {
   const overlaps = (/** @type {Box} */ bx) => placed.some(q => !(bx.d < q.g || bx.g > q.d || bx.b < q.h2 || bx.h2 > q.b));
   for (const p of order) {
     let box = { g: p.x - p.w / 2, d: p.x + p.w / 2, h2: p.y - p.h, b: p.y };
-    // a card (never hidden) overlapping another shifts above or below its node, at most two
-    // heights.
     if (p.el.classList.contains('carte') && overlaps(box)) {
       for (const dy of [p.h + 6, -(p.h + 6), 2 * (p.h + 6), -2 * (p.h + 6)]) {
         const y = Math.min(Math.max(p.y + dy, p.h + margin), hTotal - margin);
@@ -189,7 +140,7 @@ export function resolveTags(pending, wL, hTotal, hover) {
       }
     }
     const keyStroke = overlaps(box);
-    const guard = p.hum || p.key === hover;    // never hidden
+    const guard = p.hum || p.key === hover;
     p.el.style.opacity = (keyStroke && !guard) ? '0' : '';
     if (!keyStroke || guard) placed.push(box);
     p.el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
@@ -197,17 +148,11 @@ export function resolveTags(pending, wL, hTotal, hover) {
 }
 
 /**
- * Where a name goes: a place that is its own, free of the other names, of their stems, of the
- * towers of others and of the golden rings; failing that a session at work may cover a tower,
- * and a lead, whose name matters most, the head of a column, on its own island if it can.
- *
- * `owner`: the node a box belongs to, whose own name may lie there.
- *
  * @typedef {{g: number, d: number, h2: number, b: number, owner?: string}} Box
  * @typedef {{obstacles: Box[], ellipses: Parameters<typeof withSomeoneElse>[1]}} Islands
- * @param {PendingTag} p the label @param {Box[]} cands @param {(q: Box) => boolean} free
+ * @param {PendingTag} p @param {Box[]} cands @param {(q: Box) => boolean} free
  * @param {(q: Box) => boolean} within @param {Box[]} placed
- * @param {Box[]|null} towers none in the forest, where a free place is enough
+ * @param {Box[]|null} towers
  * @param {Islands} islands
  */
 function placeInCity(p, cands, free, within, placed, towers, islands) {
@@ -217,10 +162,10 @@ function placeInCity(p, cands, free, within, placed, towers, islands) {
     if (!free(q)) return false;
     if (!towers) return true;
     if (towers.some((o) => o.owner !== p.key && boxesMeet(q, o))) return false;
-    // the stem of a corner or of a row higher stops short of the column or runs past others
+    // Corner/higher-row stems cross columns; only priority labels may use slots > 3.
     if (p.sess && i > 3 && !first) return false;
     const stem = p.sess ? stemBox(q, tieOf(i, p.h, p.r)) : null;
-    // the plates come first in `placed`: a name may stand right against one
+    // Plates sit first in placed; labels may abut plates without air padding.
     const plates = islands.obstacles.length;
     return !placed.some((o, k) => !o.owner
       && (boxesMeet(q, o, k < plates ? undefined : air) || (stem && boxesMeet(stem, o))));
@@ -237,12 +182,6 @@ function placeInCity(p, cands, free, within, placed, towers, islands) {
 }
 
 /**
- * the labels of the G5 layout, by priority: the human and the hovered node (never hidden),
- * working sessions, active threads, other threads, sessions at rest. Each tries a few places
- * around its node (above, right, left, below…) and takes the first free one: neither on an
- * already placed label, nor on a plate or the ruler, nor in the panel bars, and, for a
- * session, never on another repository's island. With no place at all, it fades.
- *
  * @param {PendingTag[]} pending @param {number} wL @param {number} hTotal
  * @param {string|null|undefined} hover @param {Islands} islands
  */
@@ -258,11 +197,10 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     const w = p.el.offsetWidth || 60, hh = p.el.offsetHeight || 16;
     p.h = hh;
     p.w = w;
-    p.el.__w = p.w; p.el.__h = p.h;   // for framing
+    p.el.__w = p.w; p.el.__h = p.h;
     const n = graph.nodes.get(p.key);
     p.sess = !!(n && n.sess); p.thread = !!(n && n.fil);
     p.level = p.sess ? n?.__rank || 0 : 0;
-    // a thread of the human hangs over the towers: its name comes with those of the leads
     p.leads = p.level > 0 || (!rendered().forest && !!(graph.cityRings?.has(p.key) || graph.cityGoldIds?.has(p.key)));
     p.repo = p.sess ? repoG5(n) : null;
     p.guard = p.hum || p.key === hover;
@@ -271,22 +209,18 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     p.first = p.leads || works;
     p.active = p.thread && p.el.classList.contains('fil-actif');
   }
-  // at equal rank, a name already on screen is served before one that would appear
   const shown = (/** @type {PendingTag} */ p) => (p.el.__on ? 1 : 0);
-  // under a pointer nothing already written moves: the names on screen keep their places first,
-  // and the card that opens lies over them without pushing any
+  // Keep visible labels anchored while hovering so the opened card never shifts neighbors.
   const held = (/** @type {PendingTag} */ p) => (hover ? shown(p) : 0);
   const order = pending.slice().sort((a, b) => held(b) - held(a) || rank(a) - rank(b) || (b.level || 0) - (a.level || 0)
     || shown(b) - shown(a) || a.dCam - b.dCam);
   const placed = islands.obstacles.slice();
-  // the heads of working sessions: nothing is written on them
   for (const p of pending) if (p.sess && p.working) placed.push({ g: p.nx - p.r, d: p.nx + p.r, h2: p.ny - p.r, b: p.ny + p.r, owner: p.key });
   const towers = rendered().forest ? null : towerBoxes(wL, hTotal);
   const keyStroke = (/** @type {Box} */ bx, /** @type {string} */ self) => placed.some((q) => q.owner !== self && boxesMeet(bx, q));
   const within = (/** @type {Box} */ bx) => bx.g >= margin && bx.d <= wL - margin && bx.h2 >= zone.haut + margin && bx.b <= hTotal - zone.bas - margin;
   const box = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ hh) => ({ g: x - w / 2, d: x + w / 2, h2: y - hh, b: y });
   const positioned = (/** @type {PendingTag} */ p, /** @type {number} */ w) => {
-    // a session name stands off its column by the length of the stem that ties them
     const { nx, ny, r } = p, hh = p.h, e = r + (p.sess ? TIE_PX : 6);
     const above = box(nx, ny - e, w, hh), right = box(nx + e + w / 2, ny + hh / 2, w, hh),
       left = box(nx - e - w / 2, ny + hh / 2, w, hh), below = box(nx, ny + e + hh, w, hh);
@@ -297,20 +231,15 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
   for (const p of order) {
     const free = (/** @type {Box} */ bx, /** @type {boolean} */ island) => within(bx) && !keyStroke(bx, p.key) && !(island && p.sess && withSomeoneElse(bx, islands.ellipses, p.repo));
     let bx = null;
-    // the card of the name under the pointer opens where that name was read
     const read = p.key === hover && !p.hum ? p.el.__at : null;
     if (p.guard) {
       bx = read ? box(read.x, read.b, p.w, p.h) : positioned(p, p.w).find((q) => free(q, false)) || box(p.x, p.y, p.w, p.h);
-      // within the frame, whatever happens
       const { dx, dy } = shiftInside(bx, margin, wL - margin, zone.haut + margin, hTotal - zone.bas - margin);
       bx = { g: bx.g + dx, d: bx.d + dx, h2: bx.h2 + dy, b: bx.b + dy };
-      // two people sent back to the same edge stand one under the other
       if (p.hum) bx = stepAside(bx, (/** @type {Box} */ q) => free(q, false));
     } else {
-      // no two names ever lie on each other
       bx = placeInCity(p, positioned(p, p.w), (/** @type {Box} */ q) => free(q, true), within, placed, towers, islands);
     }
-    // the hovered card does not become the name it opened from
     if (!read) p.el.__on = !!bx;
     if (p.key !== hover) p.el.__at = bx && { x: (bx.g + bx.d) / 2, b: bx.b, box: bx };
     if (bx && p.sess && !p.guard) {
@@ -319,9 +248,8 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
       p.el.style.setProperty('--tie', `${tie.length}px`);
       if (towers) placed.push({ owner: p.key, ...stemBox(bx, tie) });
     } else delete p.el.dataset.tie;
-    // the stem stands outside the label, which clips its own content otherwise
+    // Stems extend outside the label box; hide exits instantly so fading text never overlaps arrivals.
     p.el.style.overflow = p.el.dataset.tie ? 'visible' : 'hidden';
-    // a name leaves at once: fading out, it would lie under the one that takes its place
     p.el.style.transition = bx ? 'opacity .12s' : 'none';
     if (!bx) { p.el.style.opacity = '0'; continue; }
     p.el.style.opacity = '';
@@ -332,28 +260,19 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
 }
 
 /**
- * the label of a session carries its state (dot) and, if it measures its context, its
- * percentage: what reads without hover, hence also with a finger. A working session has a
- * card (mockup M1): name and token curve of the hour, machine and model, hour total and
- * context gauge, edge in the color of its account. Rebuilt only if what it shows changes.
- *
  * @param {HTMLElement} el @param {NodeSession} s
  */
 export function sessionTag(el, s) {
   const state = showsHibernatedBadge(s) || s.state === 'hibernated' ? 'hibernated' : sessionState(s);
   const m = s.metrics;
-  const cm = liveContextMetrics(s), pct = cm && cm.percent != null ? cm.percent : null;   // none when hibernated
-  const em = measureState(cm);   // failure said, cumulative total never a %
-  const age = measureAge(cm);       // the label dates its figure
+  const cm = liveContextMetrics(s), pct = cm && cm.percent != null ? cm.percent : null;
+  const em = measureState(cm);
+  const age = measureAge(cm);
   const act = s.session_id != null ? activitySession(s.session_id) : null;
   const working = s.__then && replayCut() !== null ? s.__then.works
     : !!act && knownState(act.activity) === 'working';
-  // a single card shape, at work as at rest; at rest it is greyed (`repos`), the state dot
-  // says the rest.
   const sinceJob = working ? null : backgroundJob(s);
   const job = sinceJob === null ? null : sinceJob ? duration(Math.max(0, (Date.now() - Date.parse(sinceJob)) / 1000)) : '';
-  // Resolved Odea tier label ("Avancé" / "Advanced"), with exact model + effort on hover;
-  // falls back to "Opus 5.5 · high" (model-pure.js) when no level is resolved.
   const pm = modelPill(s.model || (m && m.model), s.effort, s);
   const model = pm ? pm.texte : '';
   const machineName = machineOf(s.agent_handle);
@@ -361,7 +280,6 @@ export function sessionTag(el, s) {
   readCurves();
   const serieH = graph.courbes ? graph.courbes.get(s.session_id) : null;
   const emptyTime = !serieH || !serieH.some((v) => v > 0);
-  // Nothing produced over the last hour: the last known activity (24 h).
   let seriesEntry = serieH, tokens = working || !emptyTime ? tokensPerHourText(act) : '';
   let curveTitle = tp('net.curve_1h');
   if (!working && emptyTime) {
@@ -384,7 +302,6 @@ export function sessionTag(el, s) {
     : pct >= GAUGE_THRESHOLD.moyen ? ' moyen' : '';
   el.classList.add('carte');
   el.classList.toggle('repos', !working);
-  // context at the top of the column, in the label
   if (pct != null) el.dataset.pct = String(pct); else delete el.dataset.pct;
   el.style.setProperty('--compte', paletteScene().comptes[account] || paletteScene().comptes.autre);
   appendAll(clear(el), [
@@ -401,12 +318,10 @@ export function sessionTag(el, s) {
       pct != null ? h('span', { class: 'gl-gauge' + (cm && cm.stale ? ' perimee' : tier),
         title: age ? `${tp('ss.ctx_pct', { p: pct })} · ${age}` : tp('ss.ctx_pct', { p: pct }) },
         h('i', { style: `width:${Math.max(3, Math.min(100, pct))}%` }))
-        // then the user's decision: a cumulative total does not compare and its total
-        // answers nothing: "not measurable".
+        // Cumulative token totals cannot yield %; show unmeasurable or error state instead.
         : em === 'echec' || em === 'cumul'
           ? h('span', { class: `gl-jg ${em}`, title: contextText(cm),
             text: em === 'cumul' ? tp('ss.ctx_unmeasurable') : contextText(cm) }) : null,
       pct != null && age ? h('span', { class: 'gl-age', text: `${pct} % · ${age}` }) : null),
-    // what the tooltip said, visible on opening only.
     h('span', { class: 'gl-more' }, detailsSession(s))]);
 }

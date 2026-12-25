@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — network-tiers-pure.js: the vertical tiers of the island: the floor of each thread, the tier and the style of each link, the unified human participation of a thread, and the place of the labels clear of the crossings. Everything derives from closed properties; never from a role, a tool or a session name.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { segmentsCross } from './network-stability-pure.js';
 
@@ -17,15 +12,11 @@ import { segmentsCross } from './network-stability-pure.js';
  * @typedef {import('./network-stability-pure.js').Segment} Segment
  */
 
-/** The height of each floor of threads above the ground. */
 export const SCOPE_HEIGHTS = { local_pair: 58, cross_stream: 100, cross_repo: 100, human: 138 };
-/** The theme token of the descending edges of a thread where a human takes part. */
 export const HUMAN_CHAIN_TOKEN = '--scene-humain-2';
-/** A thread with more sessions than this is collective: its human chain is softened. */
 export const COLLECTIVE_FROM = 3;
 
 /**
- * The unified property: a thread has a human taking part when the server says so or when a human is among its members. The floor, the ring and the edges all read this one answer.
  * @param {TierThread} thread
  * @returns {boolean}
  */
@@ -34,9 +25,8 @@ export function humanParticipating(thread) {
 }
 
 /**
- * The scope of a thread, which decides its floor. A human thread rides the human floor; a thread among at most three members of one stream, with no root or bridge, stays on the local floor; a thread across repositories gets its own; the others cross streams.
  * @param {TierThread} thread
- * @param {TierMember[]} members the sessions of the thread, in the same order as its member ids
+ * @param {TierMember[]} members
  * @returns {ThreadScope}
  */
 export function threadScope(thread, members) {
@@ -57,7 +47,6 @@ export function scopeHeight(scope) {
 }
 
 /**
- * The tier of the link between a thread and one of its members.
  * @param {{ scope: ThreadScope, mute?: boolean }} link
  * @returns {LinkTier}
  */
@@ -68,7 +57,6 @@ export function linkTier({ scope, mute = false }) {
 }
 
 /**
- * How much a thread weighs on a link: the more sessions share it, the less specific each link is (1 for a pair, 1/(k-1) in general).
  * @param {number} sessionCount
  * @returns {number}
  */
@@ -77,7 +65,7 @@ export function specificity(sessionCount) {
 }
 
 /**
- * The softening of a large collective human thread, so bilateral human threads stand out without the collective ones saturating the scene: 1 up to the collective size, then down by a tenth per further session, never under 0.55.
+ * Floor softening at 0.55 so collective human threads fade slightly without vanishing.
  * @param {number} sessionCount
  * @returns {number}
  */
@@ -86,7 +74,6 @@ export function collectiveSoftening(sessionCount) {
 }
 
 /**
- * The style of a link: its width and aura grow with the liveliness of the thread (0 to 1) and with its specificity; a human chain takes the human token and is softened on a collective thread.
  * @param {{ tier: LinkTier, liveliness: number, sessionCount: number, soften?: boolean }} link
  * @returns {{ width: number, aura: number, opacity: number, token: string|null }}
  */
@@ -104,9 +91,7 @@ export function linkStyle({ tier, liveliness, sessionCount, soften = true }) {
   };
 }
 
-/** The offsets tried around the anchor of a label, nearest first, as shares of its size. */
 const OFFSETS = [[0, 0], [0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]];
-/** The weight of a crossed line against an overlapped label. */
 const CROSSED = 3;
 
 /**
@@ -131,9 +116,9 @@ function overlap(a, b) {
 }
 
 /**
- * Places the labels clear of the crossings. A structural label (a hub) keeps its anchor; each other label takes, among the nearby offsets, the one whose box is crossed by the fewest lines and overlaps the fewest labels already placed. Deterministic: labels are handled by id, the nearest offset wins ties.
+ * Structural hub labels stay anchored; non-structural labels are placed deterministically by id.
  * @param {{ id: string, x: number, y: number, w: number, h: number, structural?: boolean }[]} labels
- * @param {Segment[]} lines the lines of the scene, projected on the screen
+ * @param {Segment[]} lines
  * @returns {Map<string, { x: number, y: number }>}
  */
 export function placeLabels(labels, lines) {

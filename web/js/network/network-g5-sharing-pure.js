@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — network-g5-sharing-pure.js: the perimeter placement of a sharing: the angles the quarters face, the sessions of others on their satellite circle, the lent agents in their quarter, the bite of a straddling island and its glide. It reads the measures, the angles, the glide and the perimeter: layer 5, read by `layoutG5`.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { circularMeanAngle, g5PointAngle, g5ThreadAngle } from './network-g5-angles-pure.js';
 import { makeRoomForBite } from './network-g5-glide-pure.js';
@@ -21,24 +16,19 @@ import { layoutB2Perimeter, lentByTeam, lentPlaces, lentPlan, normKey } from './
  * @typedef {import('./network-g5-perimeter-pure.js').B2} B2
  * @typedef {import('./network-g5-perimeter-pure.js').Quarter} Quarter
  * @typedef {import('./network-g5-perimeter-pure.js').Satellite} Satellite
- * A session the perimeter places: the placement itself writes where it stands.
  * @typedef {Session & {x?: number, z?: number}} PlacedSession
- * A display copy of an island: what a bite or a push aside moves, so the memory stays anchored
- * across refreshes.
  * @typedef {{island: Island, x: number, z: number, R: number, ghost: boolean}} DisplayIsland
  * @typedef {Map<string, {x: number, y: number, z: number, h: number}>} PosMap
  */
 
 /**
- * The circular barycenter of each team's and each peer's shared threads (and lent agents): where their quarter faces.
+ * Shared threads and lent agents pull team quarters with equal weight per source.
  * @param {Model} m
  * @param {Map<string, Island>} islandByRepo
  */
 function g5PerimeterTargets(m, islandByRepo) {
   const { lentTeams, lentShares, lentSessions, entry } = m;
-  // seated and placed already: `g5SessionPositions` ran before, and it writes `x`, `z`
   const threads = /** @type {PlacedThread[]} */ (m.threads);
-  // Compute circular barycenter target angles for each peer and team from shared threads.
   /** @type {Map<string, string[]>} */
   const teammatePeersByThread = new Map();
   for (const h of entry.humans || []) {
@@ -90,8 +80,6 @@ function g5PerimeterTargets(m, islandByRepo) {
     }
     for (const tid of threadTeams) pushMapAngle(teamRawAngles, tid, ang);
   }
-  // a repository with an agent lent to a team pulls that team's quarter towards its island,
-  // with as many votes as the team's shared threads together (the two sources weigh the same)
   /** @type {Map<number|null, Map<string, number>>} */
   const lentVotes = new Map();
   for (const ls of lentSessions) {
@@ -115,7 +103,7 @@ function g5PerimeterTargets(m, islandByRepo) {
   }
   /** @type {Map<number|null, number>} */
   const teamAngles = new Map();
-  // the quarter of a team faces the island that straddles it
+  // Straddling islands override team quarter orientation to face their own island.
   for (const [repo] of lentShares) {
     const il = islandByRepo.get(repo);
     const ang = il ? g5PointAngle({ x: il.x, z: il.z, repo }, islandByRepo) : null;
@@ -130,8 +118,6 @@ function g5PerimeterTargets(m, islandByRepo) {
 }
 
 /**
- * Places the sessions of others on their owner's satellite circle; returns those with no satellite.
- *
  * @param {PlacedSession[]} extSessions
  * @param {Map<string, Satellite>} satByName
  * @param {Measures} r
@@ -139,7 +125,6 @@ function g5PerimeterTargets(m, islandByRepo) {
  * @returns {PlacedSession[]}
  */
 function g5PlaceOnSatellites(extSessions, satByName, r, posS) {
-  // Place external sessions (is_mine === false) on their owner's satellite circle.
   /** @type {Map<Satellite, PlacedSession[]>} */
   const extBySat = new Map();
   /** @type {PlacedSession[]} */
@@ -173,8 +158,6 @@ function g5PlaceOnSatellites(extSessions, satByName, r, posS) {
 }
 
 /**
- * Places the lent agents inside their team quarter; those whose quarter is missing join `unmatchedExt`.
- *
  * @param {PlacedSession[]} lentSessions
  * @param {Map<number|null, Quarter>} quarterById
  * @param {Measures} r
@@ -196,8 +179,6 @@ function g5PlaceLentSessions(lentSessions, quarterById, r, posS, unmatchedExt) {
 }
 
 /**
- * Moves one agent's column to (x, z) and records its head.
- *
  * @param {PosMap} posS
  * @param {Measures} r
  * @param {PlacedSession} n
@@ -211,8 +192,7 @@ function g5PlaceColumn(posS, r, n, x, z) {
 }
 
 /**
- * The bite of an island lending agents to ONE team, and the neighbors it pushes aside; returns the lent agents by repository.
- *
+ * Straddling island bites into its single lent team's quarter and pushes neighbors aside.
  * @param {PlacedSession[]} lentSessions
  * @param {DisplayIsland[]} displayIslands
  * @param {Map<string, DisplayIsland>} displayByRepo
@@ -222,9 +202,6 @@ function g5PlaceColumn(posS, r, n, x, z) {
  * @returns {Map<string, PlacedSession[]>}
  */
 function g5BiteLentIslands(lentSessions, displayIslands, displayByRepo, quarterById, r, posS) {
-  // the island of a repository whose agents are lent to ONE team moves its center towards that
-  // quarter (same radius), by the share of lent agents; its home agents gather on the side at
-  // home, the lent ones in the quarter; the neighbors it would cover move aside
   /** @type {Map<string, PlacedSession[]>} */
   const lentByRepo = new Map();
   for (const s of lentSessions) {
@@ -255,8 +232,6 @@ function g5BiteLentIslands(lentSessions, displayIslands, displayByRepo, quarterB
 }
 
 /**
- * What a straddling island pushes aside glides too.
- *
  * @param {Glide|null|undefined} glide
  * @param {number} glided
  * @param {DisplayIsland[]} displayIslands
@@ -265,14 +240,12 @@ function g5BiteLentIslands(lentSessions, displayIslands, displayByRepo, quarterB
  * @param {PosMap} posS
  */
 function g5GlideShown(glide, glided, displayIslands, lentByRepo, r, posS) {
-  // what a straddling island pushes aside glides too
   if (glide && glide.from.shown) {
     for (const d of displayIslands) {
       const was = glide.from.shown.get(d.island.repo);
       if (!was) continue;
       const dx = (was.x - d.x) * (1 - glided), dz = (was.z - d.z) * (1 - glided);
       d.x += dx; d.z += dz;
-      // placed already (`g5SessionPositions`, the bite): `x` and `z` are always set here
       for (const n of [...d.island.m, ...(lentByRepo.get(d.island.repo) || [])]) {
         g5PlaceColumn(posS, r, n, (n.x ?? 0) + dx, (n.z ?? 0) + dz);
       }
@@ -281,8 +254,6 @@ function g5GlideShown(glide, glided, displayIslands, lentByRepo, r, posS) {
 }
 
 /**
- * Places the sessions with no satellite and no quarter side by side under the perimeter.
- *
  * @param {PlacedSession[]} unmatchedExt
  * @param {B2} b2
  * @param {Measures} r
@@ -301,12 +272,7 @@ function g5PlaceUnmatched(unmatchedExt, b2, r, posS) {
 }
 
 /**
- * The perimeter drawn when a sharing exists: the radius of my circle, the display copies of the
- * islands (a lent agent's bite and a pushed neighbor move only those, so the memory stays
- * anchored across refreshes), the team quarters, the satellite circles and the outer ring —
- * and on them the lent agents, the sessions of others, and what a straddling island pushes
- * aside, glide included.
- *
+ * Mutates display island copies only so memory.islands stays anchored across refreshes.
  * @param {Model} m
  * @param {Island[]} O
  * @param {PosMap} posS
@@ -318,13 +284,10 @@ function g5PlaceUnmatched(unmatchedExt, b2, r, posS) {
 export function g5Perimeter(m, O, posS, islandByRepo, circleOf, glide, glided) {
   const { r, b2Active, extSessions, lentSessions } = m;
   const entry = m.entry;
-  // Display positions derived from the stored base positions of O: lent-agent bites and neighbor
-  // displacements mutate only these display copies so `memory.islands` stays anchored across refreshes.
   /** @type {DisplayIsland[]} */
   const displayIslands = O.map((island) => ({ island, x: island.x, z: island.z, R: island.R, ghost: !!island.ghost }));
   const displayByRepo = new Map(displayIslands.map((d) => [d.island.repo, d]));
 
-  // Compute B2 perimeter (team quarters, satellite circles, outer org ring) when sharing is active.
   /** @type {B2|null} */
   let b2 = null;
   const circleEnd = glide ? glide.to.circle : circleOf(O);

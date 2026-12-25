@@ -1,31 +1,20 @@
 // @ts-check
-/*
- * Odea v2 — network-city-seating-pure.js: who stands where in the city, from who talks with whom.
- * Each session stands in the middle of the crown of those it launched, and the order around each
- * crown follows the discussions: short, seldom crossing lines between those who share a thread.
- * The same city always gives the same places.
- *
- * Pure logic: neither DOM nor network.
- */
 
 /**
  * @typedef {{x: number, z: number}} At
- * @typedef {{id: string, ends: string[]}} Net a thread and those who take part in it
+ * @typedef {{id: string, ends: string[]}} Net
  */
 
-/** What a crossing weighs against length, in scene units; the start of the search, in the same units. */
 const CROSSING = 60, WARM = 60;
 const TAU = Math.PI * 2;
 
-/** A sequence of draws that is the same every time. */
+// Deterministic PRNG so identical inputs yield identical seating.
 function draws(seed = 7) {
   let s = seed;
   return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
 }
 
 /**
- * The straight lines between those who share a thread, and what they cost. A thread of more than
- * two is a star around the middle of its sessions.
  * @param {Map<string, At>} at @param {Net[]} nets
  */
 function linesOf(at, nets, crossing = CROSSING) {
@@ -70,12 +59,11 @@ function linesOf(at, nets, crossing = CROSSING) {
   };
   const mark = new Int32Array(members.length);
   let stamp = 0;
-  /** What the lines of these threads cost, between them and with all the others. */
   const costOf = (/** @type {number[]} */ list) => {
     stamp++;
     let sum = 0;
     for (const k of list) {
-      mark[k] = stamp;   // two threads of the list are counted once
+      mark[k] = stamp; // avoid double-counting pairs within the changed list
       for (let s = first[k]; s < first[k + 1]; s++) {
         sum += Math.hypot(bx[s] - ax[s], bz[s] - az[s]);
         const x0 = Math.min(ax[s], bx[s]), x1 = Math.max(ax[s], bx[s]), z0 = Math.min(az[s], bz[s]), z1 = Math.max(az[s], bz[s]);
@@ -108,7 +96,7 @@ export const kinLength = (at, kin) => kin.reduce((sum, [a, b]) => {
 
 /**
  * @param {Map<string, At>} from @param {Net[]} nets
- * @param {{R: number, least: number, travel: number, crossing?: number, kin?: [string, string][]}} rule `kin`: who launched whom
+ * @param {{R: number, least: number, travel: number, crossing?: number, kin?: [string, string][]}} rule
  * @returns {Map<string, At>}
  */
 export function settle(from, nets, { R, least, travel, crossing, kin = [] }) {
@@ -158,26 +146,18 @@ export function settle(from, nets, { R, least, travel, crossing, kin = [] }) {
   return new Map(ids.map((id, i) => [id, { x: px[i], z: pz[i] }]));
 }
 
-/** How far a crown inside another opens: turned outwards, away from the one it belongs to. */
+// Outer fan angle for nested crowns; split into two rows from 9 leaf children.
 const FAN = Math.PI * 1.15;
-/**
- * From how many who launched nobody a crown stands in two rows, one out of two further out; how
- * far, and the half width each takes on it, in rooms between two sessions.
- */
 const ROWS = { from: 9, out: 0.86, half: 0.36 };
-/** The orders tried around the crowns of a project, per session. */
 const ORDERS = 60;
 
 /**
- * @typedef {{id: string, kids: Branch[], R: number, step: number, half: number[], wide: number}} Branch a
- *   session and those it launched; `R`: the radius of its crown; `step`: how much further out its
- *   second row stands, if any; `half`: the half angle of each kid on it; `wide`: how far to its
- *   side it reaches
+ * @typedef {{id: string, kids: Branch[], R: number, step: number, half: number[], wide: number}} Branch
  */
 
-/** @typedef {{b: Branch, r: number, x: number, z: number, turn: number}} Disc a whole crown and where it stands */
+/** @typedef {{b: Branch, r: number, x: number, z: number, turn: number}} Disc */
 
-/** Sizes the crowns, the smallest first. @param {Branch} b @param {number} room between two sessions */
+/** Size crowns. @param {Branch} b @param {number} room */
 function size(b, room, root = true) {
   for (const k of b.kids) size(k, room, false);
   const rows = b.kids.filter((k) => !k.kids.length).length >= ROWS.from;
@@ -190,7 +170,6 @@ function size(b, room, root = true) {
   b.wide = Math.max(room / 2, ...b.kids.map((k) => b.R + b.step + k.wide));
 }
 
-/** Seats a branch around `x`, `z`, its crown turned towards `out`. */
 function seat(/** @type {Branch} */ b, /** @type {number} */ x, /** @type {number} */ z, /** @type {number} */ out,
   /** @type {Map<string, At>} */ at, root = true) {
   at.set(b.id, { x, z });
@@ -198,20 +177,19 @@ function seat(/** @type {Branch} */ b, /** @type {number} */ x, /** @type {numbe
   let a = out - span / 2, row = 0;
   b.kids.forEach((k, i) => {
     const mid = a + air / 2 + b.half[i];
-    // those with a crown of their own stand in the outer row
+    // Sessions with sub-crowns stand in the outer row.
     const R = b.R + (k.kids.length || row++ % 2 ? b.step : 0);
     seat(k, x + Math.cos(mid) * R, z + Math.sin(mid) * R, mid, at, false);
     a += air + 2 * b.half[i];
   });
 }
 
-/** Sets the crowns of a project side by side, the largest in the middle, none over another. */
 function pack(/** @type {{r: number, x: number, z: number}[]} */ discs) {
   const set = /** @type {typeof discs} */ ([]);
   for (const d of [...discs].sort((a, b) => b.r - a.r)) {
     let least = Infinity, best = { x: 0, z: 0 };
     const free = (/** @type {number} */ x, /** @type {number} */ z) => set.every((o) => Math.hypot(o.x - x, o.z - z) >= o.r + d.r - 1e-6);
-    // against one already set, turning around it
+    // Pack tangent around already-placed discs.
     for (const o of set.length ? set : [{ x: 0, z: 0, r: -d.r }]) for (let k = 0; k < 72; k++) {
       const x = o.x + Math.cos(k / 72 * TAU) * (o.r + d.r), z = o.z + Math.sin(k / 72 * TAU) * (o.r + d.r), far = Math.hypot(x, z) + d.r;
       if (far < least - 1e-6 && free(x, z)) { least = far; best = { x, z }; }
@@ -222,11 +200,10 @@ function pack(/** @type {{r: number, x: number, z: number}[]} */ discs) {
 }
 
 /**
- * The plan of a project as crowns.
- * @param {string[]} who oldest first @param {Map<string, string>} parent the launcher of each
- * @param {Net[]} nets @param {number} room between two sessions
- * @param {{crossing?: number, orders?: number}} [search] what a crossing weighs, and the orders tried per session
- * @returns {{at: Map<string, At>, R: number}} around its middle, and how far it reaches
+ * @param {string[]} who @param {Map<string, string>} parent
+ * @param {Net[]} nets @param {number} room
+ * @param {{crossing?: number, orders?: number}} [search]
+ * @returns {{at: Map<string, At>, R: number}}
  */
 export function crownPlan(who, parent, nets, room, search = {}) {
   const branch = new Map(who.map((id) => [id, /** @type {Branch} */ ({ id, kids: [], R: 0, step: 0, half: [], wide: 0 })]));
@@ -254,7 +231,6 @@ export function crownPlan(who, parent, nets, room, search = {}) {
   return { at, R };
 }
 
-/** Looks for the order around each crown, and the turn of each, that keep those who talk close. */
 function order(/** @type {Disc[]} */ discs, /** @type {Branch[]} */ all, /** @type {Map<string, At>} */ at, /** @type {Net[]} */ nets,
   /** @type {{crossing?: number, orders?: number}} */ { crossing, orders = ORDERS }) {
   const next = draws(), lines = linesOf(at, nets, crossing), rounds = orders * all.length;
@@ -269,7 +245,6 @@ function order(/** @type {Disc[]} */ discs, /** @type {Branch[]} */ all, /** @ty
     for (const d of of) seat(d.b, d.x, d.z, d.turn, now);
     for (const [id, p] of now) { const i = indexOf(id); lines.px[i] = p.x; lines.pz[i] = p.z; }
   };
-  /** Keeps a change of these crowns if it is worth it, or gives it up. */
   const attempt = (/** @type {Disc[]} */ of, /** @type {() => void} */ change, /** @type {() => void} */ undo, /** @type {number} */ heat) => {
     const list = of.length > 1 ? touched(of) : threads.get(of[0]) || [];
     if (!list.length) return;
@@ -279,7 +254,6 @@ function order(/** @type {Disc[]} */ discs, /** @type {Branch[]} */ all, /** @ty
     if (more <= 0 || next() < Math.exp(-more / heat)) return;
     undo(); put(of); list.forEach(lines.trace);
   };
-  /** Two that launched nobody trade their places: nothing else moves, only their threads count. */
   const trade = (/** @type {number} */ p, /** @type {number} */ q, /** @type {() => void} */ flip, /** @type {number} */ heat) => {
     const list = [...new Set([...lines.netsOf[p], ...lines.netsOf[q]])], { px, pz } = lines;
     if (!list.length) return;
@@ -301,7 +275,6 @@ function order(/** @type {Disc[]} */ discs, /** @type {Branch[]} */ all, /** @ty
       const was = d.turn, turn = next() * TAU;
       attempt([d], () => { d.turn = turn; }, () => { d.turn = was; }, heat);
     } else {
-      // two crowns of about the same size trade their places
       const same = discs.filter((o) => o !== d && Math.abs(o.r - d.r) < 1), o = same[Math.floor(next() * same.length)];
       const flip = () => { [d.x, o.x] = [o.x, d.x]; [d.z, o.z] = [o.z, d.z]; };
       if (o) attempt([d, o], flip, flip, heat);

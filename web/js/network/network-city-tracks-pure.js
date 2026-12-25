@@ -1,38 +1,18 @@
 // @ts-check
-/*
- * Odea v2 — network-city-tracks-pure.js: the tracks of the city's threads, laid like those of a
- * circuit board. A thread of two is one track between them; a thread of more has a pad where the
- * tracks of all meet. Tracks run straight or at 45 degrees on a fine grid, around the towers and
- * the grounds of other projects, side by side rather than across. A track once laid keeps its bed
- * while its ends stay where they are.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { rerouter } from './network-city-reroute-pure.js';
 import { distanceToSegment } from './network-city-threads-pure.js';
 
-/** The step of the grid: the distance between two tracks side by side, in scene units. */
 export const STEP = 11;
-/**
- * What a step costs on top of its length, in steps: a turn of 45 degrees, a sharper one, a cell
- * another thread uses, a corner cut through another's, a cell beside another's (less than
- * nothing: corridors), under a tower, on the ground of a project it does not concern.
- */
+// Step penalties in grid units; negative beside creates parallel corridors.
 const COST = { turn: 0.6, sharp: 9, taken: 14, cut: 40, beside: -0.3, tower: 7, foreign: 25 };
-/** The room around the towers and the city, in scene units, and how far a pad looks for its own. */
 const ROOM = { tower: 5, edge: 120, pad: 16, human: 70 };
-/** What the way left is taken to cost for each step: a little more than it does, the search goes straighter and twice as fast. */
+// Slight A* over-weighting (1.15) keeps routes straighter and ~2x faster.
 const LEFT = 1.15;
 const PAD_TRIES = 400;
-/** The other spots a pad tries once all is laid, and how far apart. */
 const PADS = { tries: 3, apart: STEP * 2 };
-/** The radius of the round every thread has on its tracks: what one clicks. */
 export const ROUND = 11;
-/**
- * Where a round looks for room along a track of two: the shares of its length it stays between,
- * the room it wants around, and how far a tower hides what lies behind it, seen from the front.
- */
+// behind: distance behind a tower considered occluded from front view.
 const SPOT = { from: 0.12, to: 0.88, tries: 24, room: 26, behind: 170, bite: 2.7 };
 const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
@@ -41,14 +21,12 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
  * @typedef {{x: number, z: number}} At
  * @typedef {At & {id: string, repo: string, r: number}} Tower
  * @typedef {At & {repo: string, R: number}} Plot
- * @typedef {{id: string, ends: string[]}} Net a thread and those who take part in it
- * @typedef {{net: string, end: string, points: At[], drawn?: At[]}} Track from `end` to the other end or the pad
- * @typedef {{sig: string, tracks: Track[], cells: At[][], pad: At|null, spot?: number}} Laid what is kept of a net from one board
- *   to the next; `spot`: where the round of a thread of two stands, as a share of its track
- * @typedef {Map<string, Laid>} Board by net
+ * @typedef {{id: string, ends: string[]}} Net
+ * @typedef {{net: string, end: string, points: At[], drawn?: At[]}} Track
+ * @typedef {{sig: string, tracks: Track[], cells: At[][], pad: At|null, spot?: number}} Laid
+ * @typedef {Map<string, Laid>} Board
  */
 
-/** The binary heap of the search: cells by estimated cost. Emptied, not made again, at each search. */
 class Heap {
   keys = new Int32Array(4096);
   costs = new Float64Array(4096);
@@ -83,19 +61,18 @@ class Heap {
 }
 
 /**
- * The grid the tracks run on: what stands on each cell and which net uses it.
  * @param {Tower[]} towers @param {Plot[]} plots
  */
 function boardGrid(towers, plots) {
   const all = [...plots.map((p) => ({ x: p.x, z: p.z, r: p.R })), ...towers];
-  // the same grid whatever stands on it, so that kept tracks fall on its cells
+  // Quantize origin to STEP so kept tracks still align to cells.
   const low = (/** @type {number} */ v) => Math.floor((v - ROOM.edge) / STEP) * STEP;
   const x0 = low(Math.min(...all.map((p) => p.x - p.r))), z0 = low(Math.min(...all.map((p) => p.z - p.r)));
   const W = Math.ceil((Math.max(...all.map((p) => p.x + p.r)) + ROOM.edge - x0) / STEP) + 1;
   const H = Math.ceil((Math.max(...all.map((p) => p.z + p.r)) + ROOM.edge - z0) / STEP) + 1;
   const cellOf = (/** @type {At} */ p) => Math.round((p.z - z0) / STEP) * W + Math.round((p.x - x0) / STEP);
   const at = (/** @type {number} */ c) => ({ x: x0 + (c % W) * STEP, z: z0 + Math.floor(c / W) * STEP });
-  // which tower and which ground each cell is under, from 1; who uses it, from 1
+  // 1-based tower, plot, and owner indices per cell.
   const tower = new Int16Array(W * H), plot = new Int16Array(W * H), used = new Int16Array(W * H), near = new Uint16Array(W * H);
   const paint = (/** @type {Int16Array} */ layer, /** @type {At} */ p, /** @type {number} */ r, /** @type {number} */ value) => {
     for (let j = Math.max(0, Math.ceil((p.z - r - z0) / STEP)); j <= Math.min(H - 1, (p.z + r - z0) / STEP); j++) {
@@ -110,23 +87,19 @@ function boardGrid(towers, plots) {
 }
 
 /**
- * The search of the cheapest way over a grid. Nearly all the time of a board is spent here: the
- * loop reads plain arrays and makes no object.
- * @param {ReturnType<typeof boardGrid>} grid @param {number} [trunk] what a step costs on a cell of its own net
+ * @param {ReturnType<typeof boardGrid>} grid @param {number} [trunk]
  */
 function wayFinder({ W, H, tower, plot, used, near }, trunk = 0) {
   const states = W * H * 8, cost = new Float32Array(states), from = new Int32Array(states), stamp = new Int32Array(states), closed = new Int32Array(states);
   const heap = new Heap(), DX = Int32Array.from(DIRS, (d) => d[0]), DZ = Int32Array.from(DIRS, (d) => d[1]);
   let turn = 0;
 
-  /** The cells of the way that ends in a state, from its start. */
   function cellsTo(/** @type {number} */ s) {
     const cells = [];
     for (let q = s; q >= 0; q = from[q]) if (cells[cells.length - 1] !== q >> 3) cells.push(q >> 3);
     return cells.reverse();
   }
 
-  /** What a step of the way costs, into the cell `n`, before what the ground adds. */
   function stepOver(/** @type {number} */ n, /** @type {number} */ net, /** @type {number} */ length, /** @type {boolean} */ over, /** @type {number} */ aside, /** @type {number} */ ahead) {
     let step = length;
     if (over) return step;
@@ -135,7 +108,7 @@ function wayFinder({ W, H, tower, plot, used, near }, trunk = 0) {
     if (tower[n]) step += COST.tower;
     if (u && u !== net) step += COST.taken;
     else if (!u && near[n]) step *= 1 + COST.beside;
-    // two diagonals cross between four cells without sharing one
+    // Penalize diagonal crossings between four neighboring cells.
     if (aside >= 0) {
       const p = used[aside];
       if (p && p === used[ahead] && p !== net) step += COST.cut;
@@ -143,10 +116,9 @@ function wayFinder({ W, H, tower, plot, used, near }, trunk = 0) {
     return step;
   }
 
-  /**
-   * The cheapest way from a cell to another. @param {number} a @param {number} b
-   * @param {number} net from 1 @param {Set<number>} under the towers of its ends
-   * @param {Set<number>} on the grounds of its ends
+  /** Shortest path. @param {number} a @param {number} b
+   * @param {number} net @param {Set<number>} under
+   * @param {Set<number>} on
    */
   return function way(a, b, net, under, on) {
     turn++;
@@ -169,7 +141,7 @@ function wayFinder({ W, H, tower, plot, used, near }, trunk = 0) {
         const e = (d + k + 8) & 7, dx = DX[e], dz = DZ[e], ni = i + dx, nj = j + dz;
         if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue;
         const n = nj * W + ni, m = n * 8 + e;
-        if (closed[m] === turn && cost[m] <= so) continue;   // no step is free
+        if (closed[m] === turn && cost[m] <= so) continue;
         const t = tower[n], g = plot[n], slant = dx !== 0 && dz !== 0;
         const own = t !== 0 && (t === t1 || t === t2 || (many && under.has(t)));
         const length = (slant ? 1.414 : 1) + (k === 0 ? 0 : k === 1 || k === -1 ? COST.turn : COST.sharp);
@@ -186,11 +158,10 @@ function wayFinder({ W, H, tower, plot, used, near }, trunk = 0) {
 }
 
 /**
- * Who uses each cell of a grid: taken and given back, so that a net can be taken up.
  * @param {ReturnType<typeof boardGrid>} grid
  */
 function claims({ W, H, tower, used, near }) {
-  /** @type {Map<number, number[]>} */ const more = new Map();   // the other nets of a cell, after the one of `used`
+  /** @type {Map<number, number[]>} */ const more = new Map(); // overflow net ids beyond used[c]
   const inside = (/** @type {number} */ c) => c >= 0 && c < W * H;
   const take = (/** @type {number} */ c, /** @type {number} */ net) => {
     if (!inside(c)) return;
@@ -206,7 +177,7 @@ function claims({ W, H, tower, used, near }) {
   };
   const around = (/** @type {number} */ c, /** @type {number} */ by) => { for (const [dx, dz] of DIRS) if (inside(c + dz * W + dx)) near[c + dz * W + dx] += by; };
   return {
-    /** The cells of a track, but under the towers of its ends. @param {number[]} cells @param {number} net @param {Set<number>} under */
+    /** Track cells. @param {number[]} cells @param {number} net @param {Set<number>} under */
     track(cells, net, under, back = false) {
       for (const c of cells) {
         if (under.has(tower[c])) continue;
@@ -214,7 +185,7 @@ function claims({ W, H, tower, used, near }) {
         around(c, back ? -1 : 1);
       }
     },
-    /** The cells of a pad and those around it. @param {number} c @param {number} net */
+    /** Pad cells. @param {number} c @param {number} net */
     pad(c, net, back = false) {
       for (const [dx, dz] of [[0, 0], ...DIRS]) (back ? give : take)(c + dz * W + dx, net);
     },
@@ -222,7 +193,6 @@ function claims({ W, H, tower, used, near }) {
 }
 
 /**
- * The nets that can be laid, the shortest first, with what tells whether their ends moved.
  * @param {Tower[]} towers @param {Net[]} nets
  */
 function queueOf(towers, nets) {
@@ -234,7 +204,7 @@ function queueOf(towers, nets) {
     .sort((a, b) => long(a.ends) - long(b.ends) || (a.id < b.id ? -1 : 1));
 }
 
-/** The corners of a track, its first and last points on the exact ends. @param {number[]} cells @param {At} a @param {At} b @param {(cell: number) => At} at */
+/** Track corners. @param {number[]} cells @param {At} a @param {At} b @param {(cell: number) => At} at */
 function cornersOf(cells, a, b, at) {
   const points = [a];
   for (let i = 1; i < cells.length - 1; i++) if (cells[i] - cells[i - 1] !== cells[i + 1] - cells[i]) points.push(at(cells[i]));
@@ -250,11 +220,8 @@ function trunkFrom(cells, had) {
 }
 
 /**
- * The router of a city: gives each net its tracks, a few at a time (`lay`), so that a frame never
- * waits for the whole.
- * @param {Tower[]} towers @param {Plot[]} plots @param {Net[]} nets @param {Board} [kept] the last
- *   board: a net whose ends have not moved keeps its tracks
- * @param {{trunk?: number, human?: string, rounds?: number}} [how] `human`: their id among the towers, when they stand on the ground
+ * @param {Tower[]} towers @param {Plot[]} plots @param {Net[]} nets @param {Board} [kept]
+ * @param {{trunk?: number, human?: string, rounds?: number}} [how]
  */
 export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, human, rounds } = {}) {
   const grid = boardGrid(towers, plots), way = wayFinder(grid, trunk), { cellOf, at, plot, used, near } = grid, claim = claims(grid);
@@ -263,7 +230,6 @@ export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, 
   const queue = queueOf(towers, nets), netOf = new Map(queue.map((n, i) => [n.id, i + 1]));
   const underOf = (/** @type {Tower} */ t) => towerOf.get(t.id) || -1;
 
-  /** Free spots for the pad of a thread, the nearest to the middle of its ends first. */
   function padsOf(/** @type {Tower[]} */ ends, /** @type {number} */ most) {
     const x = ends.reduce((sum, p) => sum + p.x, 0) / ends.length, z = ends.reduce((sum, p) => sum + p.z, 0) / ends.length;
     /** @type {At[]} */ const out = [];
@@ -276,21 +242,19 @@ export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, 
     return out.length ? out : [at(cellOf({ x, z }))];
   }
 
-  /** Takes the cells of a net, or gives them back. */
   function hold(/** @type {Laid} */ laid, /** @type {number} */ net, back = false) {
     const under = new Set(queue[net - 1].ends.map(underOf));
     if (laid.pad) claim.pad(cellOf(laid.pad), net, back);
     for (const cells of laid.cells) claim.track(cells.map(cellOf), net, under, back);
   }
 
-  /** The tracks of the net `net`, from 1, their cells taken; its pad is held already. */
   function connect(/** @type {number} */ net, /** @type {At|null} */ pad) {
     const n = queue[net - 1], far = (/** @type {Tower} */ t) => (pad ? Math.hypot(t.x - pad.x, t.z - pad.z) : 0);
     const legs = pad ? [...n.ends].sort((a, b) => far(a) - far(b)) : [n.ends[0]], ends = new Set(n.ends.map(underOf));
     /** @type {Laid} */ const laid = { sig: n.sig, tracks: [], cells: [], pad };
     for (const a of legs) {
       const b = pad || n.ends[1];
-      // towards a pad, only its own ground and the one the pad lies on
+      // Pad routes only cross sender and pad plots.
       const on = new Set([plotOf.get(a.repo) || 0, pad ? plot[cellOf(pad)] : plotOf.get(n.ends[1].repo) || 0]);
       const cells = way(cellOf(a), cellOf(b), net, pad ? new Set([underOf(a)]) : ends, on);
       claim.track(cells, net, ends);
@@ -302,7 +266,7 @@ export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, 
     return laid;
   }
 
-  // what is kept first, then the pads: they are the fixed points of the board
+  // Seed kept nets first, then place pads as fixed anchors.
   for (const [i, n] of queue.entries()) {
     const was = kept.get(n.id);
     if (was?.sig === n.sig) { board.set(n.id, was); hold(was, i + 1); }
@@ -316,7 +280,7 @@ export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, 
   }
   const fresh = queue.filter((n) => !board.has(n.id)).map((n) => n.id);
 
-  /** Other ways for a net, the board free of it. @param {string} id @returns {Generator<Laid>} */
+  /** Reroute candidates. @param {string} id @returns {Generator<Laid>} */
   function* again(id) {
     const net = /** @type {number} */ (netOf.get(id)), was = /** @type {Laid} */ (board.get(id));
     hold(was, net, true);
@@ -330,7 +294,6 @@ export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, 
   const price = (/** @type {Laid} */ laid) => laid.tracks.reduce((sum, t) => sum + lengthOf(t.drawn || t.points) / STEP + (t.points.length - 2) * COST.turn, 0);
   const set = (/** @type {string} */ id, /** @type {Laid} */ laid) => { board.set(id, laid); hold(laid, /** @type {number} */ (netOf.get(id))); };
 
-  /** The rounds that have no place yet find their room among the tracks. True once all have. */
   function round(/** @type {() => boolean} */ enough) {
     for (const { id } of queue) {
       const laid = /** @type {Laid} */ (board.get(id));
@@ -346,11 +309,9 @@ export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, 
   /** @type {(() => boolean)|null} */ let reroute = null;
   return {
     board,
-    /** How many nets this board lays: the others keep their tracks. */
     fresh: fresh.length,
-    /** Whether every net has its tracks and its round: what crosses is still to be laid again. */
     get drafted() { return drafted; },
-    /** Lays tracks until `enough` says so. @param {() => boolean} [enough] whether all are laid */
+    /** Lay tracks. @param {() => boolean} [enough] */
     lay(enough = () => false) {
       for (; next <= queue.length; next++) {
         if (enough()) return false;
@@ -359,7 +320,7 @@ export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, 
       }
       if (!drafted && !round(enough)) return false;
       drafted = true;
-      // then those that cross are laid again, and only their rounds move
+      // Reroute crossing nets, then reposition only their rounds.
       if (fresh.length) {
         if (enough()) return false;
         reroute ||= rerouter(board, towers, fresh, { again, set, price, rounds });
@@ -389,14 +350,12 @@ function part(board, towers, human, moved, enough) {
 }
 
 /**
- * The clearest place for the round of a thread of two along its track, as a share of its length:
- * away from towers, from other tracks and rounds, not behind a tower, rather near the middle.
  * @param {Laid} laid @param {Board} board @param {Tower[]} towers
- * @param {string} [human] a thread with them stands near the session, and no two rounds overlap
+ * @param {string} [human]
  */
 export function clearSpot(laid, board, towers, human) {
   const [{ points }] = laid.tracks;
-  // only what stands around this track counts
+  // Filter to geometries near this track's bounding box.
   const far = SPOT.room + 2 * ROUND, xs = points.map((p) => p.x), zs = points.map((p) => p.z);
   const x0 = Math.min(...xs) - far, x1 = Math.max(...xs) + far, z0 = Math.min(...zs) - far, z1 = Math.max(...zs) + far;
   const around = (/** @type {At} */ a, /** @type {At} */ b) => Math.max(a.x, b.x) > x0 && Math.min(a.x, b.x) < x1 && Math.max(a.z, b.z) > z0 && Math.min(a.z, b.z) < z1;
@@ -437,15 +396,14 @@ export function clearSpot(laid, board, towers, human) {
   return best;
 }
 
-/** The point of a way at a share of its length. @param {At[]} points @param {number} share */
+/** Point on way. @param {At[]} points @param {number} share */
 export const pointAt = (points, share) => { const cut = pieceOf(points, 0, share); return cut[cut.length - 1]; };
 
-/** The length of a way. @param {At[]} points */
+/** Length of way. @param {At[]} points */
 export const lengthOf = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i].x, p.z - points[i].z), 0);
 
 /**
- * The piece of a way between two shares of its length.
- * @param {At[]} points @param {number} from @param {number} to 0 to 1, after `from`
+ * @param {At[]} points @param {number} from @param {number} to
  */
 export function pieceOf(points, from, to) {
   const whole = lengthOf(points), a = Math.max(0, from) * whole, b = Math.min(1, to) * whole;
@@ -464,8 +422,6 @@ export function pieceOf(points, from, to) {
 }
 
 /**
- * The way each participant of a net takes to the point where the thread stands: its pad, or its
- * round on a track between two. By participant, with that point.
  * @param {Laid} laid @param {string[]} ends
  */
 export function waysOf(laid, ends) {
@@ -476,7 +432,6 @@ export function waysOf(laid, ends) {
 }
 
 /**
- * The flat triangles of a way, its turns cut square to the bend.
  * @param {At[]} way @param {number} width @param {number} y
  */
 export function ribbonOf(way, width, y) {
@@ -497,19 +452,15 @@ export function ribbonOf(way, width, y) {
   });
 }
 
-/**
- * The width of a track: between two, what each further one adds, less and less, and the most: two
- * tracks side by side, even at 45 degrees, never touch.
- */
+// Capped below STEP so parallel 45-degree tracks never touch.
 const WIDTH = { two: 2.8, more: 1.9, most: 7 };
-/** @param {number} who how many take part in the thread */
+/** @param {number} who */
 export const trackWidth = (who) => Math.min(WIDTH.most, WIDTH.two + WIDTH.more * Math.log(Math.max(1, who - 1)));
 
 const HOUR_MIN = 60;
 /**
- * The messages of a thread in the last hour, live or at the replayed slice `cut`.
  * @param {{series?: number[]|null, recent_series?: number[]|null}|null|undefined} thread
- * @param {{bucket_min?: number, recent?: {bucket_min?: number}|null}|null|undefined} w the window read
+ * @param {{bucket_min?: number, recent?: {bucket_min?: number}|null}|null|undefined} w
  * @param {number|null} cut
  */
 export function hourMessages(thread, w, cut) {

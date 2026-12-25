@@ -1,10 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-envelopes.js:
- * the envelopes of the Network view: a ring around each team and around the organization, and
- * the names drawn on them. Owner of the envelope objects (`graph.depots`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $, appendAll, clear, h } from '../core/core.js';
 import { activeLayers } from './network-links.js';
@@ -16,49 +9,33 @@ import { nodeVisibleUnderLayers, organizationSummary, teamGroups } from '../thre
 import { paletteScene } from './network-palette.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 
-// -- team rings -----------------------------------------------
-//
-// An "Organization › Team" ring surrounds the
-// liaison session and the open shared threads of the team (`share-pure.teamGroups`).
-// Color of the interface accent, outside the repository palette: a team ring does not blend
-// with a repository; thin double line where the repository has only one. Without an
-// availability, no ring: the user's scene does not change.
 const COLOR_TEAM = () => paletteScene().equipe;
-const RING_REPO = 0.4;       // outline opacity (no fill, to remain an outline)
-const ENVELOPE = { suivi: 110, fondu: 500 };   // ms: tracking of the displayed circle, fade of a
-                                                // new circle
+// Outline opacity only (no fill); tracking and entry fade durations in ms.
+const RING_REPO = 0.4;
+const ENVELOPE = { suivi: 110, fondu: 500 };
 const MARGIN_TEAM = 18;
 const MARGIN_ORG = 42;
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
 
 /**
- * A node as the envelopes measure it: a placed node (`network-sizes.SizedNode`) whose
- * coordinates are set (`teamEnvelope` and `orgEnvelope` only ever see nodes the layout has
- * placed).
  * @typedef {import('./network-sizes.js').SizedNode & {x: number, y: number, z: number}} PlacedNode
  */
 
-/** The circle of an envelope: its center and its radius. */
 /** @typedef {{cx: number, cy: number, cz: number, r: number}} EnvelopeCircle */
 
 /**
- * One envelope of the frame, as `envelopes` returns it.
  * @typedef {object} EnvelopeOut
- * @property {string} cle its key (`e:<team id>`, `org:active`)
+ * @property {string} cle
  * @property {EnvelopeCircle} e
  * @property {string} col
  * @property {string} nom
  * @property {string|null} [sub]
- * @property {boolean} equipe a team ring
- * @property {boolean} [organisation] the organization halo
+ * @property {boolean} equipe
+ * @property {boolean} [organisation]
  */
 
 /**
- * One envelope on screen: `grp` its three.js group (turned toward the camera), `rings` its
- * dashed circle and, in Editorial, its brushed metal ring, `el` its HTML name; `e` the
- * displayed circle, which follows its target; `t` the last frame it moved, `ne` its birth,
- * `fondu` its fade. `el.__w` and `el.__h` are left for the framing (network-frame.js).
  * @typedef {object} EnvelopeView
  * @property {Lib3d} grp
  * @property {Lib3d[]} rings
@@ -73,27 +50,21 @@ const MARGIN_ORG = 42;
  */
 
 /**
- * A name placed on screen: its envelope, its place and its size, for the layout that keeps
- * the names from overlapping.
  * @typedef {object} NamePos
  * @property {EnvelopeView} v
  * @property {number} x @property {number} y @property {number} w @property {number} h
  */
 
 /**
- * `graph` as this module reads it: the drawing fields of `SceneGraph`, plus the envelopes it
- * owns (`depots`, set below), the last read overview (`dernierOv`, network-update-read.js)
- * and the G5 layout record (`g5`, network-g5.js) — `g5.b2` says the shared model is drawn on
- * the ground plane.
  * @typedef {import('./network-style-3d.js').SceneGraph & {
  *   depots?: Map<string, EnvelopeView>,
  *   dernierOv?: import('../threads/share-pure.js').SharingOverview|null,
  *   g5?: import('./network-facts.js').SceneGraph['g5'],
  * }} EnvelopeGraph
  */
-const view = /** @type {EnvelopeGraph} */ (/** @type {unknown} */ (graph));   // see `SceneGraph`
+const view = /** @type {EnvelopeGraph} */ (/** @type {unknown} */ (graph));
 
-/** Bounding sphere of the active organization around all placed nodes.
+/**
  * @param {Iterable<PlacedNode>} nodes
  * @returns {EnvelopeCircle|null}
  */
@@ -119,7 +90,6 @@ function orgEnvelope(nodes) {
 }
 
 /**
- * Bounding sphere of a team, threads included.
  * @param {import('../threads/share-pure.js').TeamGroup<PlacedNode>} g
  * @returns {EnvelopeCircle}
  */
@@ -129,12 +99,11 @@ function teamEnvelope(g) {
   return { cx: g.cx, cy: g.cy, cz: g.cz, r: Math.min(d[d.length - 1], q3 * 1.5) + MARGIN_TEAM };
 }
 
-/** The envelopes of the frame: teams, and organization halo.
+/**
  * @returns {EnvelopeOut[]}
  */
 export function envelopes() {
-  // In G5 sharing mode, team quarters, satellite circles, and the outer organization ring
-  // are drawn cleanly on the ground plane inside `updateIslands` instead of billboard rings.
+  // In G5 sharing mode, ground-plane rings replace billboard envelopes inside updateIslands.
   if (view.g5 && view.g5.b2) return [];
   /** @type {EnvelopeOut[]} */
   const out = [];
@@ -166,13 +135,10 @@ export function envelopes() {
 }
 
 /**
- * Places, moves and removes the envelopes (called at each frame, before labels). An envelope
- * = a ring turned toward the camera (the outline reads without overloading), double for a
- * team; its name lives in HTML, at the top.
- * @param {Lib3d} cam the camera (a library object, `Lib3d`)
- * @param {Lib3d} camDir the direction the camera looks at
- * @param {number} hPx half the height of the scene, in px
- * @param {number} wL the width of the scene, in px
+ * @param {Lib3d} cam
+ * @param {Lib3d} camDir
+ * @param {number} hPx
+ * @param {number} wL
  */
 export function updateEnvelopes(cam, camDir, hPx, wL) {
   const V = view.V, scene = view.G.scene();
@@ -193,7 +159,6 @@ export function updateEnvelopes(cam, camDir, hPx, wL) {
     let v = view.depots.get(x.cle);
     if (!v) {
       const grp = new V.THREE.Group();
-      // a single dotted circle (a team no longer doubles it, no inner band of light).
       const rings = [1].map((r) => {
         const pts = [];
         for (let i = 0; i < 160; i++) {
@@ -208,11 +173,10 @@ export function updateEnvelopes(cam, camDir, hPx, wL) {
             gapSize: x.organisation ? 0.022 : 0.028 }));
         ring.computeLineDistances();
         ring.material.userData.op0 = ring.material.opacity;
-        ring.raycast = () => {}; ring.renderOrder = x.organisation ? -2 : -1;  // neither hover nor grab
+        ring.raycast = () => {}; ring.renderOrder = x.organisation ? -2 : -1;
         grp.add(ring);
         return ring;
       });
-      // In Editorial, add a brushed silver metallic orbital ring to organization and team envelopes.
       if (paletteScene().editorial && (x.organisation || x.equipe)) {
         const metalRing = new V.THREE.Mesh(
           new V.THREE.TorusGeometry(1, x.organisation ? 0.008 : 0.006, 10, 128),
@@ -229,15 +193,11 @@ export function updateEnvelopes(cam, camDir, hPx, wL) {
       const cls = x.organisation ? 'glabel depot organisation' : x.equipe ? 'glabel depot equipe' : 'glabel depot';
       const el = h('span', { class: cls });
       if (view.labelLayer) view.labelLayer.appendChild(el);
-      // `e`, the displayed circle; `ne`, its birth (entry fade)
       v = { grp, rings, el, col: null, nom: null, sub: null, e: { ...x.e }, t: tNow, ne: tNow };
       view.depots.set(x.cle, v);
     }
-    // The displayed circle follows its target smoothly (time constant `ENVELOPPE.suivi`): a
-    // session arriving or leaving, a circle changing size no longer jump from one frame to
-    // the next; a new circle fades in.
     const e = v.e;
-    // the bounded step: a slow frame (a rebuild) does not make the circle jump
+    // Bounded delta prevents envelope jump on slow rebuild frames.
     const trackingK = 1 - Math.exp(-Math.min(Math.max(0, tNow - v.t), 34) / ENVELOPE.suivi);
     v.t = tNow;
     for (const c of /** @type {('cx'|'cy'|'cz'|'r')[]} */ (['cx', 'cy', 'cz', 'r'])) e[c] += (x.e[c] - e[c]) * trackingK;
@@ -254,26 +214,25 @@ export function updateEnvelopes(cam, camDir, hPx, wL) {
       if (v.sub) appendAll(clear(v.el), [h('span', { class: 'gl-org-title', text: x.nom }), h('span', { class: 'gl-org-sub', text: v.sub })]);
       else v.el.textContent = x.nom;
     }
-    v.rings.forEach((/** @type {Lib3d} */ r) => { if (r.isMesh && !r.userData.pbrMetal) r.visible = false; });   // the dashes alone
+    v.rings.forEach((/** @type {Lib3d} */ r) => { if (r.isMesh && !r.userData.pbrMetal) r.visible = false; });
     v.grp.position.set(e.cx, e.cy, e.cz);
     v.grp.scale.setScalar(e.r);
     v.grp.quaternion.copy(cam.quaternion);
-    // the name: at the top of the envelope seen from the camera
     top.set(0, 1, 0).applyQuaternion(cam.quaternion).multiplyScalar(e.r).add(v.grp.position);
     const front = top.clone().sub(cam.position).dot(camDir) > 0;
     v.el.classList.toggle('off', !front);
     if (front) {
       top.project(cam);
       const w = v.el.offsetWidth || 60, hN = v.el.offsetHeight || 14;
-      if (v.el.offsetWidth) { v.el.__w = w; v.el.__h = hN; } // for framing
-      // within the useful zone: never under a bar laid on the scene
+      if (v.el.offsetWidth) { v.el.__w = w; v.el.__h = hN; }
+      // Clamp inside safe zone clear of scene bars.
       const z = currentZone(wL, hPx * 2);
       const x2 = Math.min(Math.max(((top.x + 1) / 2) * wL, 30), wL - 30);
       const y = Math.min(Math.max(((1 - top.y) / 2) * hPx * 2, z.haut + hN + 4), hPx * 2 - z.bas - 4);
       names.push({ v, x: x2, y, w, h: hN });
     }
   }
-  // Names do not overlap: top to bottom, a name touching another moves below it.
+  // Push colliding labels downward top-to-bottom.
   names.sort((a, b) => a.y - b.y);
   /** @type {NamePos[]} */
   const setOnes = [];

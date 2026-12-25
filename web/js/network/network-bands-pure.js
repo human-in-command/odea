@@ -1,27 +1,9 @@
-/*
- * Odea v2 — network-bands-pure.js:
- * the two name bands of a session icon of the Network view, decided here, drawn by
- * `network-bands.js` (sprites) and `network-style.js` (painters): below the head, the
- * machine as a plinth; above it, the subscription as a lintel. Always the subscription,
- * never the model: a Vibe session running a GLM model draws "Mistral", the account it
- * runs on. A single-vendor tool that already says its subscription (Claude Code, Codex,
- * Gemini, ZCode, Cursor — a sheet entry without `account`) keeps no lintel when the
- * session runs on that subscription; the same model behind OpenCode keeps its band.
- *
- * The subscription color is a scene token: a repository slot (`depot-<n>`, >= 4.5:1 on
- * every ground in both themes, re-tinted by every palette), the tint of its account
- * (`compte-<x>`), or the neutral account color. "Mistral" takes the free slot depot-10.
- *
- * Pure: zero DOM, unit-tested (tests/front/network/network-bands.test.mjs).
- */
-
 // @ts-check
 
 import { TOOLS, providerName } from '../core/tools.js';
 import { canonicalAccountName } from '../plans/account-quota-pure.js';
 import { machineOf } from './network-pure.js';
 
-/** The tint of a subscription, by provider key (`depot-<n>` slot, `compte-<x>`, else neutral). */
 /** @type {Record<string, string>} */
 const TINTS = {
   openrouter: 'depot-4',
@@ -36,7 +18,6 @@ const TINTS = {
   mistral: 'depot-10',
 };
 /**
- * The fields of a session its bands read.
  * @typedef {object} BandSession
  * @property {string|null} [provider]
  * @property {string|null} [account_label]
@@ -45,22 +26,19 @@ const TINTS = {
  */
 
 const NEUTRAL = 'compte-autre';
-// the providers that run on the machine itself: the server says local
 /** @type {Record<string, string>} */
 export const LOCAL = {
   'local': 'Local', 'local-llm': 'Local', 'ollama': 'Ollama', 'lmstudio': 'LM Studio',
   'lm-studio': 'LM Studio', 'vllm': 'vLLM', 'llamacpp': 'llama.cpp',
 };
 const LOCAL_TINT = 'depot-6';
-// the multi-provider tool that must never fall back to a guessed account (agent-address-pure)
+// Multi-provider tool that must never fall back to a guessed account.
 const NEVER_GUESS = new Set(['opencode']);
 
 /** @param {string|null|undefined} v @returns {string} */
 function clean(v) { return typeof v === 'string' ? v.trim().toLowerCase() : ''; }
 
 /**
- * The sheet entry that speaks for a tool id, through its family when the id itself is
- * quiet (`cursor` says what `cursor-ide` says).
  * @param {string} toolKey
  * @returns {{provider?: string, account?: string}}
  */
@@ -73,15 +51,10 @@ function sheetOf(toolKey) {
   return sibling ? { provider: sibling.provider, account: sibling.account } : {};
 }
 
+// Always reflects the subscription (never the model); single-vendor tools on their own subscription omit the lintel.
 /**
- * The subscription band of a session: `{ text, tint }`, or null when the tool already
- * says it (single-vendor tool running on its own subscription). The provider decides —
- * the short name is that of the subscriptions ribbon (`canonicalAccountName`), never the
- * account label: the label only names a local account. A tool without account info falls
- * back to its vendor, except a multi-provider tool, which shows "?". The model never
- * decides: a Vibe session on a GLM model draws "Mistral".
- * @param {BandSession|null|undefined} s the session (`provider`, `account_label`, `tool_account_label`)
- * @param {string} toolKey the tool id of the session (`agent_type`)
+ * @param {BandSession|null|undefined} s
+ * @param {string} toolKey
  * @returns {{text: string, tint: string}|null}
  */
 export function subscriptionOf(s, toolKey) {
@@ -89,13 +62,13 @@ export function subscriptionOf(s, toolKey) {
   const tool = sheetOf(toolKey);
   const own = clean(tool.provider);
   let key = provider === 'lm-studio' ? 'lmstudio' : provider;
-  if (!key && !NEVER_GUESS.has(toolKey)) key = own;   // the tool runs on its vendor's account
-  if (!key) return { text: '?', tint: NEUTRAL };     // no account known: not the machine
+  if (!key && !NEVER_GUESS.has(toolKey)) key = own;
+  if (!key) return { text: '?', tint: NEUTRAL };
   const local = Object.hasOwn(LOCAL, key);
-  if (!local && providerName(key) === key) return { text: '?', tint: NEUTRAL };   // unknown
-  // a single-vendor tool running on its own subscription says it by its icon alone
+  if (!local && providerName(key) === key) return { text: '?', tint: NEUTRAL };
+  // Single-vendor tool on its own subscription is already shown by its icon.
   if (tool.account === undefined && key === own) return null;
-  // the ribbon's short name; the account label only names a local account
+  // Account label only names local accounts; hosted accounts use the canonical provider name.
   const label = String((s && (s.account_label || s.tool_account_label)) || '').trim();
   const account = local
     ? { provider: key, label: label || LOCAL[key], type: 'local' }
@@ -104,8 +77,6 @@ export function subscriptionOf(s, toolKey) {
 }
 
 /**
- * The two bands of a session: `lintel` the subscription (null when the tool says it),
- * `plinth` the machine of its handle ("?" without one).
  * @param {BandSession|null|undefined} s @param {string} toolKey
  * @returns {{lintel: {text: string, tint: string}|null, plinth: {text: string}}}
  */
@@ -118,8 +89,6 @@ export function bandsOf(s, toolKey) {
 }
 
 /**
- * The color of a band tint in the scene palette: its token key — `depot-<n>` picks the
- * slot, `compte-<x>` the account color, anything else the neutral account color.
  * @param {{depots: string[], comptes: {autre: string} & Record<string, string>}} P @param {string} tint
  * @returns {string}
  */
@@ -129,32 +98,18 @@ export function bandTint(P, tint) {
   return P.comptes.autre;
 }
 
-// -- geometry --------------------------------------------------------------------------------
-//
-// Units: those of the head texture (icon canvas: 128 units, the hexagon head of the
-// Clean rendering: apex at 58, shoulders at (±50.2, ±29)). HEAD_K converts a head unit
-// to a multiple of the node radius r; the bands grow with the head (network-bands.js
-// multiplies by r at each frame).
-
+// Head texture space is 128 units (apex 58, shoulders ±50.2/±29); HEAD_K scales to node radius r.
 export const BANDS = {
-  PXU: 4,                 // px of a band canvas per head unit
+  PXU: 4,
   APEX: 58, SX: 50.2, SY: 29,
-  // the lintel: a plate resting on the roof, its underside following apex and shoulders
   LINTEL: { top: 94, chamfer: 10, margin: 18, min: 60.2, max: 104, textY: 74 },
-  // the plinth: wider than the head, the bottom point of the head planted in it
   PLINTH: { top: -54, bottom: -78, chamfer: 12, margin: 20, min: 64.2, max: 108, textY: -66 },
-  // from afar the names go: the lintel keeps the color of the subscription, the plinth a
-  // line. The text is 0.36 of the radius tall: under `headPx` (the radius of the head in
-  // px on screen) it is noise; `hysteresis` is the margin to come back near, so nothing
-  // blinks at the limit.
+  // Hide text below headPx (with hysteresis) where 0.36r labels become unreadable.
   FAR: { headPx: 28, hysteresis: 2, lintel: { y: 62, w: 56, h: 10 }, plinth: { y: -62, w: 48, h: 7 } },
-  HEAD_K: 2.5 / 128,      // a head unit, in multiples of the node radius r
+  HEAD_K: 2.5 / 128,
 };
 
 /**
- * Whether the bands of a session show their names at this apparent size: the switch has
- * a small hysteresis (`prev` = the state of the previous frame), so a head sitting at the
- * limit does not blink.
  * @param {boolean|null} prev @param {number} headPx @returns {boolean}
  */
 export function bandsFar(prev, headPx) {
@@ -162,15 +117,10 @@ export function bandsFar(prev, headPx) {
   return headPx < threshold;
 }
 
-/**
- * The radius the session labels count for a head wearing its bands: they sit above the
- * lintel (its canvas top, stroke included), never on it.
- */
+// Labels sit above lintel top (+3 stroke) so they never overlap it.
 export const LABEL_K = (BANDS.LINTEL.top + 3) * BANDS.HEAD_K;
 
 /**
- * A name bounded to its band: never cut in its middle without a sign — past the width it
- * loses its end, marked "…". `measure(text)` gives the width in head units.
  * @param {string} text @param {number} maxUnits @param {(t: string) => number} measure
  * @returns {string}
  */
@@ -183,9 +133,6 @@ export function fitName(text, maxUnits, measure) {
 }
 
 /**
- * The lintel of a session: a plate resting on the roof of the head — its underside
- * follows the apex and the shoulders, its top is flat, its outer corners chamfered.
- * `wU`: the width of the name, in head units.
  * @param {number} wU
  */
 export function lintelProfile(wU) {
@@ -194,7 +141,7 @@ export function lintelProfile(wU) {
   const yMin = BANDS.SY - 3, yMax = B.top + 3;
   return {
     half, wU: half * 2 + 6, hU: yMax - yMin, yMin, yMax, textY: B.textY,
-    anchorY: BANDS.APEX,   // the notch of the roof rides on the apex of the head
+    anchorY: BANDS.APEX, // notch rides on head apex
     cyFrac: (yMax - BANDS.APEX) / (yMax - yMin),
     points: [[-half + B.chamfer, B.top], [half - B.chamfer, B.top],
       [half, B.top - B.chamfer], [half, BANDS.SY], [BANDS.SX, BANDS.SY], [0, BANDS.APEX],
@@ -203,8 +150,6 @@ export function lintelProfile(wU) {
 }
 
 /**
- * The plinth of a session: a plate wider than the head, its bottom point planted in it
- * (the plate starts above the point, at `top`).
  * @param {number} wU
  */
 export function plinthProfile(wU) {
@@ -213,7 +158,7 @@ export function plinthProfile(wU) {
   const yMin = B.bottom - 3, yMax = B.top + 3;
   return {
     half, wU: half * 2 + 6, hU: yMax - yMin, yMin, yMax, textY: B.textY,
-    anchorY: B.top,         // the top of the plate, at its true height over the point
+    anchorY: B.top, // plate starts above head bottom point
     cyFrac: (yMax - B.top) / (yMax - yMin),
     points: [[-half, B.top], [half, B.top], [half, B.bottom + B.chamfer],
       [half - B.chamfer, B.bottom], [-half + B.chamfer, B.bottom], [-half, B.bottom + B.chamfer]],
@@ -221,15 +166,12 @@ export function plinthProfile(wU) {
 }
 
 /**
- * The band that replaces a name from afar (`kind` `'lintel'` or `'plinth'`): a small
- * bar — the lintel sits just above the apex, its bottom edge at `y`; the plinth just
- * below the point, its top edge at `y`.
  * @param {'lintel'|'plinth'} kind
  */
 export function farProfile(kind) {
   const F = kind === 'lintel' ? BANDS.FAR.lintel : BANDS.FAR.plinth;
   return {
     wU: F.w + 4, hU: F.h + 4, anchorY: F.y,
-    cyFrac: kind === 'lintel' ? 1 : 0,   // the edge resting against the head, at the anchor
+    cyFrac: kind === 'lintel' ? 1 : 0, // edge resting against the head at anchor
   };
 }

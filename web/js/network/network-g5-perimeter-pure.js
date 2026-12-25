@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — network-g5-perimeter-pure.js: the B2 perimeter: the compass layout of the outer sessions, the lent agents (which team, which places, the plan of a straddling island). It reads the measures and the angles: layer 2.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { angularDiff, resolveCompassSlots } from './network-g5-angles-pure.js';
 import { G5, cmp } from './network-g5-measures-pure.js';
@@ -14,13 +9,9 @@ import { G5, cmp } from './network-g5-measures-pure.js';
  * @typedef {import('./network-g5-measures-pure.js').Peer} Peer
  * @typedef {import('./network-g5-measures-pure.js').Measures} Measures
  * @typedef {import('./network-g5-measures-pure.js').Session} Session
- * A team quarter of the B2 perimeter, as `layoutB2Perimeter` builds it.
  * @typedef {{id: number, name?: string, aStart: number, aEnd: number, aMid: number, rIn: number, rOut: number}} Quarter
- * A peer's satellite circle: where it sits, and the team its peers share (`teamId` null for a
- * standalone peer).
  * @typedef {{id: string, handle?: string, name?: string, teamId: number|null, standalone: boolean,
  *   angle: number, orbitR: number, x: number, z: number, r: number, agentCount: number}} Satellite
- * The B2 perimeter `layoutB2Perimeter` returns.
  * @typedef {ReturnType<typeof layoutB2Perimeter>} B2
  */
 
@@ -30,32 +21,17 @@ export function normKey(raw) {
 }
 
 /**
- * Pure perimeter layout for multi-person sharing (Team Quarters & Per-Person Satellite
- * Circles):
- * - My own islands stay inside `myCircleR`;
- * - Each team I belong to gets a disjoint annular sector quarter `[aStart, aEnd]` between
- *   `rIn` and `rOut` with clean gaps between wedges, oriented toward the angular barycenter
- *   of its shared threads when target angles are provided;
- * - Each other person sits at the center of their own small satellite circle (`satR`),
- *   arranged along an arc (or staggered two-tier arc when > 6 people or tight arc)
- *   so circles never overlap;
- * - Standalone peers (not in any of my teams) sit on the perimeter outside any team quarter,
- *   oriented toward their own shared-thread barycenter when available;
- * - The organization outer dotted ring sits at `orgR` enclosing all quarters and peers.
- *
  * @param {number} myCircleR
  * @param {Sharing | null | undefined} sharing
  * @param {Array<{ownerName?: string|null}>} [extSessions]
  * @param {{ teamAngles?: Map<number|null, number>, peerAngles?: Map<string, number>, r?: Partial<typeof G5> } | null} [targets]
  */
 export function layoutB2Perimeter(myCircleR, sharing, extSessions = [], targets = null) {
-  // an array found under `sharing` means `sharing` is there
   const teams = Array.isArray(sharing && sharing.teams) ? /** @type {Team[]} */ (/** @type {Sharing} */ (sharing).teams) : [];
   const standalonePeers = Array.isArray(sharing && sharing.standalonePeers) ? /** @type {Peer[]} */ (/** @type {Sharing} */ (sharing).standalonePeers) : [];
   const teamAngles = targets && targets.teamAngles instanceof Map ? targets.teamAngles : null;
   const peerAngles = targets && targets.peerAngles instanceof Map ? targets.peerAngles : null;
 
-  // Count external sessions per normalized owner name to size satellite circles cleanly.
   const extCountByOwner = new Map();
   for (const s of extSessions || []) {
     const k = normKey(s && s.ownerName);
@@ -72,7 +48,6 @@ export function layoutB2Perimeter(myCircleR, sharing, extSessions = [], targets 
   const needsTwoTiers = perimeterNeedsTwoTiers(teamSpecs, satR, baseOrbitR);
   const rTier1 = baseOrbitR;
   const rTier2 = needsTwoTiers ? rTier1 + satR * 2 + 20 : baseOrbitR;
-  // nobody around: the last circle is mine
   const alone = !teams.length && !standalonePeers.length && !(extSessions || []).length;
   const rOut = alone ? myCircleR : (needsTwoTiers ? rTier2 : baseOrbitR) + satR + r.personMargin;
   const orgR = sharing && sharing.organization ? rOut + r.organizationMargin : rOut;
@@ -97,7 +72,7 @@ export function layoutB2Perimeter(myCircleR, sharing, extSessions = [], targets 
       ? rawPeers
         .map((/** @type {Peer} */ p, /** @type {number} */ idx) => {
           const ang = peerTargetAngle(peerAngles, p);
-          return { p, idx, off: Number.isFinite(ang) ? angularDiff(/** @type {number} */ (ang), aMid) : 0 };   // finite: a number
+          return { p, idx, off: Number.isFinite(ang) ? angularDiff(/** @type {number} */ (ang), aMid) : 0 };
         })
         .sort((/** @type {{off: number, idx: number}} */ a, /** @type {{off: number, idx: number}} */ b) => (a.off - b.off) || (a.idx - b.idx))
         .map((/** @type {{p: Peer}} */ x) => x.p)
@@ -136,15 +111,13 @@ const TOP_GAP = 0.30;
 function peerTargetAngle(peerAngles, p) {
   if (!peerAngles || !p) return null;
   const byName = p.name ? peerAngles.get(normKey(p.name)) : undefined;
-  if (Number.isFinite(byName)) return /** @type {number} */ (byName);   // finite: a number
+  if (Number.isFinite(byName)) return /** @type {number} */ (byName);
   const byHandle = p.handle ? peerAngles.get(normKey(p.handle)) : undefined;
   if (Number.isFinite(byHandle)) return /** @type {number} */ (byHandle);
   return null;
 }
 
 /**
- * The angular sector of each team, and of the standalone peers (one each, or one shared arc).
- *
  * @param {Team[]} teams
  * @param {Peer[]} standalonePeers
  * @param {Map<number|null, number> | null} teamAngles
@@ -168,8 +141,6 @@ function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rI
   );
 
   if (hasAnyTarget) {
-    // Orient team quarters and individual standalone peers around their circular barycenters
-    // while strictly enforcing non-overlapping angular separation.
     const minOrbit = Math.min(baseOrbitR, rIn + satR + 26);
     const singleSatSpan = 2 * Math.asin(Math.min(0.85, (satR + 10) / minOrbit));
     /** @type {Array.<{id: string, kind: string, team?: Team, peer?: Peer, span: number, target: number|null|undefined}>} */
@@ -197,7 +168,6 @@ function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rI
       const slot = slots[i];
       const res = resolved[i];
       if (slot.kind === 'team') {
-        // a 'team' slot carries its team, any other its peer
         teamSpecs.push({ team: /** @type {Team} */ (slot.team), aStart: res.aStart, aEnd: res.aEnd });
       } else {
         standaloneSpecs.push({ peer: /** @type {Peer} */ (slot.peer), aStart: res.aStart, aEnd: res.aEnd });
@@ -217,8 +187,7 @@ function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rI
     const n1 = (teams[1].peers || []).length;
     const span0 = Math.min(2.0, Math.max(0.95, n0 * 0.42 + 0.28));
     const span1 = Math.min(2.0, Math.max(0.95, n1 * 0.42 + 0.28));
-    // Left sector centered on PI, right sector centered on 0 (open top for org badge,
-    // open bottom for standalone peers).
+    // Center on PI and 0 so top stays open for org badge and bottom for standalone peers.
     teamSpecs.push({ team: teams[0], aStart: Math.PI - span0 / 2, aEnd: Math.PI + span0 / 2 });
     teamSpecs.push({ team: teams[1], aStart: -span1 / 2, aEnd: span1 / 2 });
     if (standalonePeers.length) {
@@ -227,7 +196,6 @@ function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rI
       standaloneArc = hi > lo ? { aStart: lo, aEnd: hi } : { aStart: Math.PI / 2 - 0.25, aEnd: Math.PI / 2 + 0.25 };
     }
   } else if (teams.length >= 3) {
-    // Distribute all teams (plus a standalone slot if present) clockwise from top+topGap/2.
     /** @type {Array<{kind: string, team?: Team, w: number}>} */
     const slots = teams.map((t) => ({ kind: 'team', team: t, w: Math.max(2, (t.peers || []).length) }));
     if (standalonePeers.length) {
@@ -240,7 +208,7 @@ function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rI
     for (const slot of slots) {
       const span = (slot.w / totalW) * totalSpan;
       if (slot.kind === 'team') {
-        teamSpecs.push({ team: /** @type {Team} */ (slot.team), aStart: cursor, aEnd: cursor + span });   // a 'team' slot carries it
+        teamSpecs.push({ team: /** @type {Team} */ (slot.team), aStart: cursor, aEnd: cursor + span });
       } else {
         standaloneArc = { aStart: cursor, aEnd: cursor + span };
       }
@@ -253,8 +221,6 @@ function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rI
 }
 
 /**
- * Whether any quarter needs a staggered two-tier arc (> 6 people or tight arc).
- *
  * @param {Array<{team: Team, aStart: number, aEnd: number}>} teamSpecs
  * @param {number} satR
  * @param {number} baseOrbitR
@@ -334,7 +300,6 @@ function placeArc(arc, peers, aStart, aEnd, teamId, standalone) {
     return out;
   }
 
-  // Staggered two-tier arc: outer tier gets ceil(n/2), inner tier gets floor(n/2).
   const nOuter = Math.ceil(n / 2);
   const nInner = n - nOuter;
   const angPad2 = Math.min(span * 0.20, Math.asin(Math.min(0.9, (satR + 10) / rTier2)));
@@ -354,8 +319,7 @@ function placeArc(arc, peers, aStart, aEnd, teamId, standalone) {
 }
 
 /**
- * The team quarter of one of my agents lent to a team: its only active availability. An agent
- * lent to several teams (or to none shown) keeps its repository island: `null`.
+ * Agents lent to multiple or unshown teams stay on their repository island.
  * @param {{isMine?: boolean, liaisonTeams?: number[]}|null|undefined} s
  * @param {Sharing|null|undefined} sharing @param {boolean} b2Active
  */
@@ -368,7 +332,6 @@ export function lentTeamOf(s, sharing, b2Active) {
 }
 
 /**
- * Groups lent sessions by team id, in a stable order (by session id).
  * @template {Session} S
  * @param {S[]} list
  * @returns {Map<number|null, S[]>}
@@ -385,8 +348,6 @@ export function lentByTeam(list) {
 }
 
 /**
- * Places for `n` lent agents inside a team quarter: side by side on an arc, centered on the
- * middle of the wedge, just outside its inner edge (before the satellites of the team).
  * @param {Quarter} q @param {number} n
  */
 export function lentPlaces(q, n) {
@@ -402,13 +363,7 @@ export function lentPlaces(q, n) {
 }
 
 /**
- * The plan of a repository island lending agents to ONE team: the island keeps its radius, its
- * center moves along the quarter's middle ray until the part of the circle inside the quarter
- * (measured across the circle, from the quarter's inner edge) equals the share of lent agents,
- * between a quarter and a half. The agents at home gather in the part outside the quarter, the
- * lent ones in the part inside. `island`: {R}; `quarter`: {rIn, aMid}.
- * Returns the new center, the gathering point and scale of the home agents (their layout around
- * the old center, shrunk), the center of the lent group and the unit vectors (radial, tangent).
+ * Moves island center along quarter midline so its inside fraction equals the lent share (0.25..0.5).
  * @param {{R: number}} island @param {{rIn: number, aMid: number}} quarter
  * @param {number} homeCount @param {number} lentCount
  */

@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — network-long-periods-pure.js: long periods (7 days and more): the bounded separation of repository envelopes, the aggregation of ended sessions into one ball, the thread limit and the size scale. It reads nothing of the other network modules: layer 0.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
@@ -14,30 +9,15 @@ import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewGuest} UiGuest */
 
 /**
- * A window of the scene, as the server returns it (`UiOverviewWindow`): the fields read here.
- * `h` is the period in hours; `reduit` is added by `shrinkWindow`.
  * @typedef {{ h?: number, sessions?: UiSession[] | null, threads?: UiThread[] | null, humans?: UiHuman[] | null, guests?: UiGuest[] | null, counts?: { threads?: number }, reduit?: object }} LongWindow
  */
 /**
- * A thread's entry for one actor, after the ended sessions of a repository are merged into
- * their ball: the counters, the series added up, and `member` when the server gives it.
  * @typedef {{ code: string, messages: number, recent: number, series: number[] | null, member?: boolean }} ThreadPar
  */
 /**
- * A ball: the ended sessions of one repository, drawn as one session (`agrege`: how many, and
- * which codes).
  * @typedef {{ session_id: null, code: string, chain: string, role: string, name: string, agent_handle: string, agent_name: string, agent_type: string, repo: string, color_slot: number, color_hex: string | null, liaisons: never[], state: 'ended', presence: null, presence_note: null, metrics: null, model: null, warning_code: null, wake_mode: null, last_pulse_at: null, waiting_until: null, last_seen_at: null, messages: number, recent: number, threads: Array<{ thread_id: number, messages: number }>, handed_off: number, handoff_codes: string[], agrege: { n: number, codes: string[] } }} Ball
  */
 
-// -- long periods -------------------------------------------------------------------
-//
-// The study (docs/etude-reseau-periodes-longues.md): over 30 days and "since forever", the
-// separation of repository envelopes made the simulation diverge (C1); over 7 days, 438
-// unreadable nodes (C2), all lines cold (C4), 88% of balls at the floor (C3). The remedies
-// are here, pure; the scene only applies them. 3 h and 24 h do not change: the reduction
-// only applies to long periods.
-
-/** 7 days, 30 days and "since forever" (`window.h`: 168, 720, 0). */
 /**
  * @param {{ h?: number }|null|undefined} w
  * @returns {boolean}
@@ -46,15 +26,10 @@ export function longPeriod(w) {
   return !!w && (w.h === 0 || (w.h ?? 0) >= 168);
 }
 
-/**
- * The separation of repository envelopes, bounded (C1): `k` per unit of overlap and alpha as
- * before, overlap counted at most `plafond` (like the pull of `organiser`), the total push
- * of a repository capped likewise, and cut beyond `maxDepots` or from 7 days.
- */
+// Cap overlap push and disable above 8 repos or 7+ days to prevent simulation divergence.
 export const REPOS_SEPARATION = { k: 2.5, ecart: 36, cap: 30, maxRepos: 8 };
 
 /**
- * Is the force applied? `h`: the period (window_h).
  * @param {number} repoCount
  * @param {number} h
  * @returns {boolean}
@@ -64,20 +39,14 @@ export function separationOn(repoCount, h) {
 }
 
 /**
- * Pushes apart overlapping envelopes: `groupes`, `[{cx, cy, cz, r, nodes: [{vx, vy, vz}]}]`
- * (center and radius already computed). Each pair steps back along the axis of centers; the
- * smaller repository steps back more (weight 2·nb/(na+nb): two equal repositories as
- * before). Adds to speeds; returns nothing. `vue`: the camera viewing direction, unit
- * vector. Circles are drawn facing it: two repositories separated in depth still overlap on
- * screen. With `vue`, the gap is measured and pushed in the screen plane (the component
- * along the view is removed).
+ * Project overlap onto camera plane when view is given so depth-separated repos still unstack.
  * @param {Array<{ cx: number, cy: number, cz: number, r: number, nodes: Array<{ vx: number, vy: number, vz: number }> }>} groups
- * @param {number|undefined} alpha (the caller's factor; read as a number, as before)
+ * @param {number|undefined} alpha
  * @param {{ x: number, y: number, z: number }|null} [view]
  */
 export function separateRepos(groups, alpha, view = null) {
   const S = REPOS_SEPARATION;
-  // read as a number as before: an absent factor multiplies to NaN, which the code has always had
+  // Preserve NaN propagation when alpha is undefined.
   const factor = /** @type {number} */ (alpha);
   /** @type {number[][]} */
   const dv = groups.map(() => [0, 0, 0]);
@@ -88,7 +57,6 @@ export function separateRepos(groups, alpha, view = null) {
       if (view) {
         const p = dx * view.x + dy * view.y + dz * view.z;
         dx -= p * view.x; dy -= p * view.y; dz -= p * view.z;
-        // exactly one behind the other: a fixed side of the screen
         if (Math.hypot(dx, dy, dz) < 1e-6) { dx = view.y || 1; dy = -view.x; dz = 0; }
       }
       const d = Math.hypot(dx, dy, dz) || 1;
@@ -111,23 +79,13 @@ export function separateRepos(groups, alpha, view = null) {
   });
 }
 
-/**
- * Aggregation of long periods (C2): `maxFils`, the threads kept by volume; those where a
- * live session spoke and those that spoke in the last minutes are added.
- */
 export const AGGREGATION = { maxThreads: 40 };
 
 /**
- * The window the scene draws. 3 h and 24 h: `w` itself. 7 days and more: ended sessions of
- * one repository (at least two) become one ball "N ended" (`agrege: {n, codes}`, their lines
- * added up), live ones stay one by one; threads are limited (`AGREGATION`); an ended one
- * with no line left leaves the scene; a human keeps their lines to drawn threads. `reduit`
- * says what is drawn. Counters (`counts`) and other fields stay the server's. `w` is not
- * modified.
+ * Collapse >=2 ended sessions per repo into one ball and cap threads on >=7d windows.
  * @param {LongWindow|null|undefined} w
  * @param {{ maxThreads?: number }} [options]
- * @returns {any} the window as the scene draws it: an open record (its `reduit` is added, and
- *   the balls are mixed with the sessions, so the record is not narrowed here)
+ * @returns {any}
  */
 export function shrinkWindow(w, { maxThreads = AGGREGATION.maxThreads } = {}) {
   if (!w || !longPeriod(w)) return w;
@@ -144,7 +102,7 @@ export function shrinkWindow(w, { maxThreads = AGGREGATION.maxThreads } = {}) {
     byRepo.set(k, list);
   }
   /** @type {Map<string, string>} */
-  const toward = new Map();     // code of an ended one -> code of its ball
+  const toward = new Map();
   /** @type {Ball[]} */
   const balls = [];
   for (const [k, list] of byRepo) {
@@ -216,7 +174,6 @@ export function shrinkWindow(w, { maxThreads = AGGREGATION.maxThreads } = {}) {
     threads: (x.threads || []).filter((p) => guard.has(p.thread_id)) }));
   return {
     ...w, sessions: [...keptOnes, ...aggregated], threads: threads, humans: humans,
-    // guests, like humans
     guests: (w.guests || []).map((x) => ({ ...x,
       threads: (x.threads || []).filter((p) => guard.has(p.thread_id)) })),
     reduced: { threads: threads.length, threadsTotal: (w.counts && w.counts.threads) ?? threadList.length,
@@ -225,9 +182,7 @@ export function shrinkWindow(w, { maxThreads = AGGREGATION.maxThreads } = {}) {
 }
 
 /**
- * The size scale (C3): the largest volume of sessions and threads. The human no longer
- * counts (they write in all threads: over 7 days they set the scale, and 88% of sessions
- * fell to the floor), nor does a "N ended" ball; their size is capped at this scale.
+ * Exclude humans and aggregated balls so long-period outliers do not flatten session scale.
  * @param {{ sessions?: Array<{ messages?: number, agrege?: unknown }>, threads?: Array<{ messages?: number }> }} [root]
  * @returns {number}
  */
@@ -239,8 +194,6 @@ export function sizeScale({ sessions = [], threads: threadList = [] } = {}) {
 }
 
 /**
- * The share of a volume on the scale, 0 to 1: square root (3 h, 24 h, as before), logarithm
- * on long periods.
  * @param {number|null|undefined} v
  * @param {number} nmax
  * @param {boolean} log

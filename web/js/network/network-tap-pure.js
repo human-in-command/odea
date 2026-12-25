@@ -1,11 +1,5 @@
 // @ts-check
-/*
- * Odea v2 — network-tap-pure.js: the decisions of the Network scene taps (mouse, finger, stylus): does a press start a tap, does a release end one, do two taps make a double. They read nothing but numbers: the listeners stay in `network-init.js`.
- *
- * Pure logic: neither DOM nor network.
- */
 
-/** The limits of a tap: its tolerance (px) per pointer kind, its longest press (ms), the double (ms, px). */
 export const TAP = { mouseTol: 6, fingerTol: 14, maxPress: 700, doubleMs: 500, doubleDist: 40 };
 
 /**
@@ -15,21 +9,17 @@ export const TAP = { mouseTol: 6, fingerTol: 14, maxPress: 700, doubleMs: 500, d
  */
 
 /**
- * A press starts a tap only when it is the only pointer down and, for a mouse, the main button.
- * `activeCount` counts the pointers down, this one included.
  * @param {number} activeCount
  * @param {TapEvent} ev
  * @returns {TapDown | null}
  */
 export function pressTap(activeCount, ev) {
-  if (activeCount > 1) return null;   // pinching is not tapping
+  if (activeCount > 1) return null;
   if (ev.pointerType === 'mouse' && ev.button !== 0) return null;
   return { x: ev.clientX, y: ev.clientY, t: ev.timeStamp, id: ev.pointerId };
 }
 
 /**
- * A release ends a tap when it is the pointer that pressed, not cancelled, short and still
- * (a drag is not a tap).
  * @param {TapDown | null} down
  * @param {TapEvent} ev
  * @returns {boolean}
@@ -42,8 +32,6 @@ export function releaseIsTap(down, ev) {
 }
 
 /**
- * Two taps on the same target within `TAP.doubleMs` and `TAP.doubleDist` make a double; the
- * memory of the last tap is then forgotten. Times are read from event timestamps.
  * @param {TapLast | null} last
  * @param {{ id: * } | null | undefined} target
  * @param {TapEvent} ev
@@ -57,13 +45,11 @@ export function nextTap(last, target, ev) {
 }
 
 /**
- * A hovered name opens into a card, which takes its place elsewhere: as long as the mouse stays
- * where the name was read, and no other name came there, it still points at that session.
- *
+ * Lock onto hovered name box while pointer stays inside so expanded card keeps targeting that session.
  * @template N
  * @template {{ node?: N }} H
- * @param {H | null | undefined} hit what lies under the pointer, or null
- * @param {{ node: N, left: number, right: number, top: number, bottom: number } | null | undefined} read the name read last, or null
+ * @param {H | null | undefined} hit
+ * @param {{ node: N, left: number, right: number, top: number, bottom: number } | null | undefined} read
  * @param {number} x @param {number} y
  * @param {{named: boolean, box: (node: N) => {left: number, right: number, top: number, bottom: number},
  *   there: (node: N) => boolean}} on `named`: the hit is a name

@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-timeline.js:
- * replayable bottom time strip of the Network view: slice histogram, optional token bars,
- * pointer scrubbing, keyboard slider navigation, and animated replay playback timer.
- *
- * Leaf helper module: never imports `network.js`, `network-scene.js` or sibling
- * `network-*.js` modules.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { formatShortDay, formatShortDayTime } from '../core/formats-pure.js';
@@ -25,37 +17,30 @@ import { kTokens } from '../activity/activity-pure.js';
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThresholds} UiThresholds */
 
 /**
- * The elements of the timeline strip, built by `createTimeline`.
  * @typedef {{ btn: HTMLElement, start: HTMLElement, barres: HTMLElement, tokens: HTMLElement, trace: HTMLElement, curseur: HTMLElement, rail: HTMLElement, fin: HTMLElement, note: HTMLElement, el: HTMLElement }} TimelineParts
  */
 /**
- * What the timeline asks of the Network view: its filtered window, the change of the replayed
- * slice (`onReplayChange`), and whether the view is on screen (`isNetworkActive`).
  * @typedef {{ filteredWindow: () => ReadWindow | null | undefined, onReplayChange: (w: ReadWindow | null | undefined) => void, isNetworkActive: () => boolean }} TimelineCtx
  */
 
 /** @type {number|null} */
-let replayRun = null;   // replayed slice; null: live
+let replayRun = null;
 /** @type {number|null} */
-let reading = null;     // playback timer (an interval handle)
-// its elements: an empty record until createTimeline fills each one (the cast says so)
+let reading = null;
 /** @type {TimelineParts} */
 const timeline = /** @type {TimelineParts} */ (/** @type {unknown} */ ({}));
 
 let cityTexts = false;
 
-/** The city replays the work too: its replay says so. */
 export function setCityTexts(/** @type {boolean} */ city) { cityTexts = city; }
 
-/** The replayed slice (null: live), read by the scene and panels. */
 export function replayCut() { return replayRun; }
-/** Whether the animated replay is running. */
 export function replayPlaying() { return reading !== null; }
 
 export function resetReplay() { replayRun = null; }
 
 /**
- * @param {number} buckets the slices of the period
+ * @param {number} buckets
  * @returns {number|null}
  */
 export function boundReplay(buckets) {
@@ -64,8 +49,7 @@ export function boundReplay(buckets) {
 }
 
 /**
- * The label of a slice: its time (3 h, 24 h), day and time (7 days), the day (30 days, since
- * forever; taken at noon, safe at time changes).
+ * Sample daily slices at noon to stay invariant across DST transitions.
  * @param {UiWindow} w
  * @param {number} i
  * @returns {string}
@@ -81,7 +65,6 @@ function sliceLabel(w, i) {
 }
 
 /**
- * The start of slice `i`, in the period format.
  * @param {UiWindow} w
  * @param {number} i
  * @returns {string}
@@ -120,7 +103,6 @@ export function createTimeline(ctx) {
   timeline.tokens = h('div', { class: 'ov-tokens', 'aria-hidden': 'true', hidden: true });
   timeline.trace = h('i', { class: 'ov-f-trace' });
   timeline.curseur = h('s', { class: 'ov-f-cursor' });
-  // the time looked at, over the cursor; what a replay shows is said on hover
   timeline.note = h('div', { class: 'ov-f-note', hidden: true, onpointerdown: (/** @type {Event} */ ev) => ev.stopPropagation() });
   timeline.rail = h('div', { class: 'ov-rail', role: 'slider', tabindex: '0',
     'aria-label': tp('net.replay_instant'), 'aria-valuemin': '0' },
@@ -130,7 +112,7 @@ export function createTimeline(ctx) {
   timeline.el = h('div', { class: 'ov-timeline', id: 'ov-frise', role: 'group', 'aria-label': tp('net.timeline_aria') },
     timeline.btn, timeline.start, timeline.rail, timeline.fin);
 
-  // one step per image at most, and none when the slice stays
+  // Coalesce pointer scrub to at most one layout step per animation frame.
   let asked = 0, waiting = false;
   const toPoint = (/** @type {PointerEvent} */ ev) => {
     asked = ev.clientX;
@@ -158,7 +140,7 @@ export function createTimeline(ctx) {
     if (!w) return;
     const end = w.buckets - 1;
     const here = replayRun === null ? end : replayRun;
-    /** @type {Map<string, number>} the slice each key moves to */
+    /** @type {Map<string, number>} */
     const steps = new Map([['ArrowLeft', here - 1], ['ArrowDown', here - 1], ['ArrowRight', here + 1], ['ArrowUp', here + 1],
       ['Home', 0], ['End', end]]);
     const target = steps.get(ev.key);
@@ -171,14 +153,12 @@ export function createTimeline(ctx) {
 }
 
 /**
- * The bars and labels of the period.
  * @param {ReadWindow} w
- * @param {{ hist: TokensHistory | null | undefined, truncated?: boolean } | null | undefined} read the tokens read by the window, if any
+ * @param {{ hist: TokensHistory | null | undefined, truncated?: boolean } | null | undefined} read
  * @param {() => string} periodLabel
  */
 export function renderTimeline(w, read, periodLabel) {
   if (!timeline.el) return;
-  // the server total series (all threads), like the counters.
   const seriesEntry = timelineSeries(w);
   const max = Math.max(0, ...seriesEntry);
   appendAll(clear(timeline.barres), seriesEntry.map((/** @type {number} */ n) => h('u', {
@@ -202,7 +182,6 @@ export function renderTimeline(w, read, periodLabel) {
 }
 
 /**
- * The cursor, note and button according to the replayed slice.
  * @param {UiWindow | null | undefined} w
  */
 function updateTimeline(w) {
@@ -232,11 +211,6 @@ function updateTimeline(w) {
   timeline.btn.title = reading !== null ? tp('net.pause_short') : tp('net.replay_period');
 }
 
-/**
- * Replays slice `cut` (null: live): the scene repaints, without rereading the server or
- * moving nodes. The rule also holds for the Sessions drawer: an ended one alive at the slice
- * comes back there.
- */
 function setReplay(/** @type {number|null} */ cut, /** @type {TimelineCtx} */ ctx) {
   replayRun = cut;
   const w = ctx.filteredWindow();
@@ -264,7 +238,6 @@ function toggleReading(ctx) {
   reading = setInterval(() => {
     const ww = ctx.filteredWindow();
     if (!ww || !ctx.isNetworkActive()) { stopReading(ctx); return; }
-    // the playback starts from a set slice (`setReplay` below); `?? 0` is what `null + 1` already gave
     const next = cutBound((replayRun ?? 0) + 1, ww.buckets);
     if (next === null) { stopReading(ctx); setReplay(null, ctx); return; }
     setReplay(next, ctx);
@@ -272,13 +245,10 @@ function toggleReading(ctx) {
   setReplay(replayRun === null ? 0 : replayRun, ctx);
 }
 
-// -- liveliness and temperature (live or at the replayed slice) ----------------------------
-
 const TEMP_TAU_MIN = 20;
 
 /**
- * The heat of a thread, live or at the replayed slice.
- * @param {Partial<UiThread> | null | undefined} t the thread record (its fields the heat reads)
+ * @param {Partial<UiThread> | null | undefined} t
  * @param {ReadWindow | null | undefined} w
  * @returns {number}
  */
@@ -292,7 +262,7 @@ export function temperature(t, w) {
     recents: t.recent || 0,
     recentsMin: thr.recent_min != null ? thr.recent_min : 10,
     lastMs: ms(t.last_activity_at),
-    // an undated message is NaN: liveHeat drops it, as it drops null, and the count stays
+    // Map undated messages to NaN so liveHeat drops them while keeping total count.
     instants: (t.last3 || []).map((m) => ms(m.created_at) ?? NaN),
     recente: w.recent && Array.isArray(t.recent_series)
       ? { since: sinceRecent(now()), bucket_min: w.recent.bucket_min,
@@ -301,7 +271,6 @@ export function temperature(t, w) {
 }
 
 /**
- * The liveliness of a thread: its recency (live, or at the replayed slice) and its heat.
  * @param {Partial<UiThread> | null | undefined} t
  * @param {ReadWindow | null | undefined} w
  * @param {Partial<UiThresholds> | null | undefined} fallbackThr

@@ -1,19 +1,9 @@
 // @ts-check
-/*
- * Odea v2 — network-city-batches-pure.js: many copies of one shape gathered into as few lots as
- * they have opacities, so that each lot is drawn at once: the color goes with each vertex, the
- * opacity with the lot.
- *
- * Pure logic: neither DOM nor network.
- */
 
-/** Opacities closer than this share a lot. */
 const STEP = 0.02;
 
+// Shape runs 0 down to -1; bx/bz lean bottom from top; shaded gives per-face relief.
 /**
- * `wTop`, when given, is the width at the top of the shape, `w` being then the one at its
- * bottom; the shape runs from 0 down to -1. `bx` and `bz` lean it: how far its bottom lies
- * from its top. `shaded` gives each side of the shape its own tint, for some relief.
  * @typedef {{x: number, y: number, z: number, w: number, wTop?: number, h: number,
  *   bx?: number, bz?: number, shaded?: boolean,
  *   color: {r: number, g: number, b: number}, opacity: number}} Copy
@@ -25,7 +15,6 @@ const STEP = 0.02;
 const level = (c) => Math.round(Math.max(0, Math.min(1, c.opacity)) / STEP);
 
 /**
- * What the lots of these copies depend on: when it does not change, nothing is redrawn.
  * @param {Copy[]} copies
  */
 export function lotsSignature(copies) {
@@ -38,8 +27,6 @@ export function lotsSignature(copies) {
 }
 
 /**
- * A tint per triangle of a shape, from the side it faces: the same for both triangles of a
- * side.
  * @param {ArrayLike<number>} shape
  */
 function faceShades(shape) {
@@ -55,10 +42,8 @@ function faceShades(shape) {
 }
 
 /**
- * The lots of the copies of a shape, each copy widened by `w`, raised by `h` and set at its
- * place. A copy too faint to show is left out.
- * @param {ArrayLike<number>} shape the vertices of the shape, three numbers each
- * @param {ArrayLike<number>|null} uv its texture coordinates, two numbers per vertex
+ * @param {ArrayLike<number>} shape
+ * @param {ArrayLike<number>|null} uv
  * @param {Copy[]} copies
  * @returns {Lot[]}
  */

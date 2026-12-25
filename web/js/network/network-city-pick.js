@@ -1,10 +1,3 @@
-/*
- * Odea v2 — the user's interface, network-city-pick.js:
- * what lies under the pointer in the city, computed on screen from the same places the drawing
- * reads: name, column, ring, line, in that order.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { rendered } from './network-renders.js';
 import { CITY_WIDTHS, cityWidth } from './network-city-places-pure.js';
@@ -23,10 +16,9 @@ import { passes } from './network-sieve.js';
  * @typedef {(x: number, y: number, z: number) => {x: number, y: number, unit: number, depth: number}|null} On
  */
 
-/** How far around a round a click still takes it, in px on top of the margin. */
 const REACH = 7;
 
-/** A place of the scene on screen, with the px one unit takes there; null behind the camera. */
+// Null behind the camera; unit is px per scene unit at depth.
 function projector(/** @type {any} */ g, /** @type {DOMRect} */ rect) {
   const cam = g.G.camera();
   const tanH = Math.tan((cam.fov * Math.PI / 180) / 2);
@@ -44,10 +36,8 @@ function projector(/** @type {any} */ g, /** @type {DOMRect} */ rect) {
 }
 
 /**
- * The columns and rings under the pointer.
- *
  * @param {any} g @param {On} on @param {number} cx @param {number} cy @param {number} margin
- * @param {{from: any, aim: any}|null} ray the pointer's, when the towers are met in space (Circuit)
+ * @param {{from: any, aim: any}|null} ray
  */
 function nodeHits(g, on, cx, cy, margin, ray) {
   /** @type {Hit[]} */ const hits = [];
@@ -58,7 +48,6 @@ function nodeHits(g, on, cx, cy, margin, ray) {
     const head = on(n.x, n.y, n.z);
     if (!head || !v) continue;
     if (thread) {
-      // a round is easy to reach; between two, the closest center
       const d = Math.hypot(cx - head.x, cy - head.y);
       const hung = !!g.cityRings?.has(n.id);
       if (d - (hung ? RING.wrote : ROUND) * head.unit <= margin + REACH) hits.push({ node: n, kind: hung ? PICK.hung : PICK.ring, miss: d, depth: head.depth });
@@ -76,9 +65,7 @@ function nodeHits(g, on, cx, cy, margin, ray) {
 }
 
 /**
- * What each tower (`towerBox`) and each golden ring keeps free of the names of others on
- * screen, with the node it belongs to.
- * @param {number} width @param {number} height of the view, in px
+ * @param {number} width @param {number} height
  */
 export function towerBoxes(width, height) {
   /** @type {(import('./network-labels-pure.js').ScreenBox & {owner: string})[]} */ const out = [];
@@ -96,15 +83,13 @@ export function towerBoxes(width, height) {
     const n = g.nodes.get(id), at = n && passes(id) && Number.isFinite(n.x) ? on(n.x, n.y, n.z) : null;
     if (!at) continue;
     const wide = RING.wrote * at.unit;
-    // seen from the side, a ring is flatter than wide
+    // Seen from the side, a ring appears flatter than wide.
     out.push({ owner: id, g: at.x - wide, d: at.x + wide, h2: at.y - wide / 2, b: at.y + wide / 2 });
   }
   return out;
 }
 
 /**
- * The names under the pointer.
- *
  * @param {any} g @param {number} cx @param {number} cy
  */
 function nameHits(g, cx, cy) {
@@ -121,8 +106,6 @@ function nameHits(g, cx, cy) {
 }
 
 /**
- * The threads whose track or wires lie under the pointer.
- *
  * @param {any} g @param {On} on @param {number} cx @param {number} cy @param {number} margin
  */
 function trackHits(g, on, cx, cy, margin) {
@@ -157,8 +140,6 @@ function trackHits(g, on, cx, cy, margin) {
 }
 
 /**
- * The target under the pointer: `{ node }` or `{ link }`, or null on empty ground.
- *
  * @param {number} cx @param {number} cy @param {boolean} finger
  * @returns {{ node?: any, link?: any } | null}
  */
