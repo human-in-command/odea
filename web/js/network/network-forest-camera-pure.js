@@ -5,7 +5,7 @@ import { DRAG_TURN_DEG_PER_PX, PINCH_ZOOM, WHEEL_ZOOM_PER_PX, ZOOM_EASE_MS } fro
 /**
  * @typedef {{ az: number, el: number, d: number, x: number, y: number, z: number }} Camera
  * @typedef {{ x: number, y: number, z: number }} Point
- * @typedef {{ el: number, d: number, y: number }} FlyTarget
+ * @typedef {{ el: number, d: number, y: number, az?: number, x?: number, z?: number }} FlyTarget
  */
 
 export const UNIT = 5.5;
@@ -205,6 +205,15 @@ export function skyTarget(camera, focusY) {
 }
 
 /**
+ * @param {number} az
+ * @param {number} goal
+ * @returns {number}
+ */
+export function nearestAngle(az, goal) {
+  return az + ((((goal - az) % 360) + 540) % 360) - 180;
+}
+
+/**
  * @param {Camera} camera
  * @param {FlyTarget} target
  * @param {number} dtMs
@@ -212,15 +221,30 @@ export function skyTarget(camera, focusY) {
  * @returns {{ camera: Camera, arrived: boolean }}
  */
 export function flyStep(camera, target, dtMs, tauMs) {
+  const az = target.az === undefined ? camera.az : nearestAngle(camera.az, target.az);
+  const x = target.x ?? camera.x;
+  const z = target.z ?? camera.z;
   const next = {
     ...camera,
+    az: easeToward(camera.az, az, dtMs, tauMs),
     el: easeToward(camera.el, target.el, dtMs, tauMs),
     d: easeToward(camera.d, target.d, dtMs, tauMs),
+    x: easeToward(camera.x, x, dtMs, tauMs),
     y: easeToward(camera.y, target.y, dtMs, tauMs),
+    z: easeToward(camera.z, z, dtMs, tauMs),
   };
-  const left = Math.max(Math.abs(target.el - next.el), Math.abs(target.d - next.d) / 40, Math.abs(target.y - next.y) / 40);
+  const left = Math.max(Math.abs(az - next.az), Math.abs(target.el - next.el), Math.abs(target.d - next.d) / 40,
+    Math.abs(x - next.x) / 40, Math.abs(target.y - next.y) / 40, Math.abs(z - next.z) / 40);
   if (left >= 0.1) return { camera: next, arrived: false };
-  return { camera: { ...camera, el: target.el, d: target.d, y: target.y }, arrived: true };
+  return { camera: { ...camera, az, el: target.el, d: target.d, x, y: target.y, z }, arrived: true };
+}
+
+/**
+ * @param {number} at
+ * @returns {FlyTarget & { az: number, x: number, z: number }}
+ */
+export function homeTarget(at) {
+  return { az: HOME.az, el: HOME.el, d: HOME.d, x: HOME.x, z: HOME.z, y: HOME.y + at * UNIT };
 }
 
 /**

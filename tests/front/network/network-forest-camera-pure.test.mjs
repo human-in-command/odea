@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addZoom, approachInstant, bandMove, bandShift, dragTurn, easeToFrame, easeToward, eyeOf, flyStep, HOME, hourCandidates, hourStep, hourTicks,
-  levelOf, playedTo, rayToPlane, skyTarget, slideBy, wheelZoom, zoomAround, zoomStep,
+  addZoom, approachInstant, bandMove, bandShift, dragTurn, easeToFrame, easeToward, eyeOf, flyStep, HOME, homeTarget, hourCandidates, hourStep,
+  hourTicks, levelOf, nearestAngle, playedTo, rayToPlane, skyTarget, slideBy, wheelZoom, zoomAround, zoomStep,
 } from '../../../web/js/network/network-forest-camera-pure.js';
 import { PINCH_ZOOM, WHEEL_ZOOM_PER_PX } from '../../../web/js/network/network-view-gestures-pure.js';
 
@@ -156,4 +156,66 @@ test('a framing reaches its view, and the band moves the frame rather than fight
   assert.equal(bandShift(p), 0);
   near(cam.x, 10, 1);
   near(cam.d, 2000, 5);
+});
+
+test('reframe goes back to the opening view, and in the past it keeps the hour on screen', () => {
+  assert.deepEqual(homeTarget(0), { az: 0, el: 19, d: 5700, x: 0, y: 1960, z: 0 });
+  const past = homeTarget(-100);
+  assert.equal(past.y, HOME.y - 100 * 5.5);
+  assert.equal(past.el, HOME.el);
+  near(levelOf(-100) - past.y, levelOf(0) - HOME.y, 1e-9);
+});
+
+test('a turn takes the shortest way round, across north too', () => {
+  assert.equal(nearestAngle(0, 0), 0);
+  assert.equal(nearestAngle(350, 0), 360);
+  assert.equal(nearestAngle(10, 0), 0);
+  assert.equal(nearestAngle(730, 0), 720);
+  assert.equal(nearestAngle(-170, 170), -190);
+  assert.equal(nearestAngle(0, 190), -170);
+});
+
+test('a home flight turns the short way, moves the ground place, and jumps with reduced motion', () => {
+  const far = { ...camera, az: 350, x: 800, z: -300 };
+  const target = homeTarget(0);
+  const jump = flyStep(far, target, 16, 0);
+  assert.equal(jump.arrived, true);
+  assert.equal(jump.camera.az, 360);
+  assert.equal(jump.camera.x, 0);
+  assert.equal(jump.camera.z, 0);
+  assert.equal(jump.camera.y, HOME.y);
+  const eased = flyStep(far, target, 16, 130);
+  assert.equal(eased.arrived, false);
+  assert.ok(eased.camera.az > 350 && eased.camera.az < 360);
+  assert.ok(eased.camera.x > 0 && eased.camera.x < 800);
+  assert.ok(eased.camera.z > -300 && eased.camera.z < 0);
+});
+
+test('a home flight reaches the opening view once it has eased, whatever the instant shown', () => {
+  const far = { ...camera, az: -200, x: 900, z: 400, d: 9000, y: 3000 };
+  const at = -300;
+  let cam = far;
+  let arrived = false;
+  for (let i = 0; i < 4000 && !arrived; i++) {
+    const step = flyStep(cam, homeTarget(at), 16, 130);
+    cam = step.camera;
+    arrived = step.arrived;
+  }
+  assert.equal(arrived, true);
+  assert.equal(cam.az, -360);
+  assert.equal(cam.x, 0);
+  assert.equal(cam.z, 0);
+  assert.equal(cam.d, HOME.d);
+  assert.equal(cam.el, HOME.el);
+  assert.equal(cam.y, HOME.y + at * 5.5);
+});
+
+test('from above keeps the turn and the ground place', () => {
+  const turned = { ...camera, az: 30, x: 100, z: -50 };
+  const up = flyStep(turned, skyTarget(turned, 2640), 16, 0);
+  assert.equal(up.arrived, true);
+  assert.equal(up.camera.az, 30);
+  assert.equal(up.camera.x, 100);
+  assert.equal(up.camera.z, -50);
+  assert.equal(up.camera.el, 80);
 });
