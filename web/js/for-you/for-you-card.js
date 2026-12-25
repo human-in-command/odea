@@ -74,7 +74,7 @@ export function armCard(card) {
 }
 
 /** What stands on the right: the answers, or what became of them. */
-const SIDE = '.pt-copts, .pt-free, .pt-fr-reply, .pt-fr-open, .pt-dk-panels, .pt-dk-open, .pt-qstat';
+const SIDE = '.pt-copts, .pt-free, .pt-fr-reply, .pt-fr-open, .pt-dk-panels, .pt-dk-unsent, .pt-dk-open, .pt-qstat';
 
 /**
  * Sorts the children of a card into its two columns.

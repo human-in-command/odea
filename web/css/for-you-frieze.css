@@ -147,9 +147,8 @@
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.checked {
   border-color: var(--or-2, var(--warn)); border-radius: 8px; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt .pt-k { border: 0; background: transparent; color: var(--faint); box-shadow: none; }
-:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen .pt-k, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.checked .pt-k { background: var(--or-mot); -webkit-background-clip: text; background-clip: text; color: transparent; }
-:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.checked { border: 1.5px solid transparent; border-radius: 8px; background: linear-gradient(var(--or-frame-fill), var(--or-frame-fill)) padding-box, var(--or-frame) border-box; }
-:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.reco.reco .pt-k.pt-k.pt-k { border: 0; background: transparent; color: var(--text); box-shadow: none; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen .pt-k, :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.checked .pt-k { background: var(--or-mot); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.reco.reco:not(.chosen):not(.checked) .pt-k.pt-k.pt-k { border: 0; background: transparent; color: var(--text); box-shadow: none; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt .pt-k { grid-column: 1; grid-row: 1 / span 2; align-self: start; justify-self: start; width: auto; height: auto; padding: 4px 0 0; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt-t { grid-column: 2; grid-row: 2; min-width: 0; text-align: left; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt-l { display: block; font-family: var(--serif); font-size: 17px; font-weight: 500; }
@@ -252,7 +251,7 @@
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-fr-past .pt-copt.chosen { color: var(--text-strong); border-color: var(--muted); border-radius: 8px; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-fr-past .pt-copt.chosen.by-you { border: 1.5px solid transparent; background: linear-gradient(var(--or-frame-fill), var(--or-frame-fill)) padding-box, var(--or-frame) border-box; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-fr-past .pt-copt.chosen.by-auto { border: 1.5px solid var(--auto-frame); background: var(--auto-frame-fill); }
-:root #app #view-pourtoi .pt-layout.pt-frise .pt-fr-past .pt-copt.chosen.by-you .pt-k { background: var(--or-mot); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-fr-past .pt-copt.chosen.by-you .pt-k { background: var(--or-mot); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
 .pt-fr-picked { grid-column: 3; grid-row: 1 / span 2; font: italic 14px var(--serif); color: var(--muted); }
 /* the words written stand where the field was, in the colour of a chosen option */
 .pt-fr-reply { display: grid; gap: 10px; padding-top: 8px; }
@@ -276,9 +275,10 @@
   top: var(--axis); translate: 0 -50%; pointer-events: none; opacity: 0; font: 400 24px var(--serif); color: var(--text-strong); }
 .pt-fr-pass b, .pt-fr-pass small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 400; }
 .pt-fr-pass small { font: 12.5px var(--sans); color: var(--muted); }
-:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen.by-auto { border-color: var(--muted); }
-:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen.by-auto .pt-k { color: var(--muted); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen.by-auto .pt-k { color: var(--muted); background: none; -webkit-background-clip: border-box; background-clip: border-box; -webkit-text-fill-color: currentColor; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card:not(.pt-fr-past) .pt-copt:is(.chosen, .checked) { border: 1.5px solid transparent; border-radius: 8px; background: linear-gradient(var(--or-frame-fill), var(--or-frame-fill)) padding-box, var(--or-frame) border-box; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt:has(+ :is(.chosen, .checked)) { background: none; }
 .pt-fr-loupe .pt-fr-row.past .pt-fr-mark i { outline: 0; background: var(--bg); box-shadow: inset 0 0 0 1px var(--project, var(--muted)), 0 0 0 4px var(--bg); }
 .pt-frise .pt-fr-past .pt-cwho::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--project, var(--muted)); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card.multi .pt-copt { padding-right: 7px; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card.multi .pt-copt::after { display: none; }

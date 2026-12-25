@@ -43,26 +43,33 @@ function deckThumbs(entry, path) {
   let marks = new Map();
   /** @type {Map<number, HTMLElement>} */
   let labels = new Map();
+  /** @type {Map<number, { cell: HTMLElement, label: HTMLElement }>} */
+  const made = new Map();
   const captionOf = (/** @type {number} */ id) => {
     const mark = marks.get(id);
     return mark ? [String(mark.panel), mark.caption].filter(Boolean).join(' · ') : '';
+  };
+  const make = (/** @type {number} */ id) => {
+    const img = h('img', { alt: '' });
+    const label = h('figcaption', { class: 'pt-dk-thumb-cap', text: captionOf(id) });
+    const cell = h('figure', { class: 'pt-dk-thumb' },
+      h('button', { class: 'pt-dk-thumb-open', type: 'button', 'aria-label': tp('msg.open'), onclick: () => navigate(path) }, img),
+      label);
+    thumbnail(deck.thread_id, id, 'l')
+      .then((url) => { img.src = url; })
+      .catch(() => { cell.classList.add('pt-dk-thumb-missing'); });
+    made.set(id, { cell, label });
+    return made.get(id);
   };
   const show = (/** @type {number[]} */ all) => {
     const { ids, more } = thumbWindow(all);
     labels = new Map();
     const cells = ids.map((id) => {
-      const img = h('img', { alt: '' });
-      const label = h('figcaption', { class: 'pt-dk-thumb-cap', text: captionOf(id) });
+      const { cell, label } = made.get(id) || make(id);
       labels.set(id, label);
-      const cell = h('figure', { class: 'pt-dk-thumb' },
-        h('button', { class: 'pt-dk-thumb-open', type: 'button', 'aria-label': tp('msg.open'), onclick: () => navigate(path) }, img),
-        label);
-      thumbnail(deck.thread_id, id, 'l')
-        .then((url) => { img.src = url; })
-        .catch(() => { cell.classList.add('pt-dk-thumb-missing'); });
       return cell;
     });
-    if (more) cells.push(h('figure', { class: 'pt-dk-thumb pt-dk-more', text: `+${more}` }));
+    if (more) cells.push(h('figure', { class: 'pt-dk-thumb pt-dk-more', text: `+ ${more}` }));
     slot.replaceChildren(h('div', { class: ids.length === 1 ? 'pt-dk-thumbs one' : 'pt-dk-thumbs' }, cells));
   };
   const initial = deckPreviewIds(deck);

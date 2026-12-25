@@ -543,7 +543,9 @@ export function mountFrieze(layout, arriving = false) {
 document.fonts?.addEventListener('loadingdone', () => drawOpen());
 
 window.addEventListener('pt-boards-read', () => {
-  if (WIDE.matches && view.list?.isConnected) drawOpen();
+  if (!WIDE.matches || !view.list?.isConnected) return;
+  if (running()) { view.stale = true; return; }
+  drawOpen();
 });
 
 window.addEventListener('resize', () => {

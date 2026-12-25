@@ -2,7 +2,7 @@
 //   node --test tests/front/for-you/for-you-deck.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { asksHuman, deckBoardCount, deckCoverId, deckEntries, deckKindKey, deckSignature,
+import { asksHuman, deckBoardCount, deckEntries, deckPreviewIds, deckKindKey, deckSignature,
   plainDecks } from '../../../web/js/for-you/for-you-deck-pure.js';
 import { stackOrder } from '../../../web/js/for-you/for-you-pure.js';
 import { forYouParts } from '../../../web/js/for-you/for-you-sections-pure.js';
@@ -47,18 +47,18 @@ test('the card says what it opens: a deck to decide, a document to read', () => 
   assert.equal(deckKindKey(deck(1, { nature: 'read' })), 'docs.w_doc_Nom');
 });
 
-test('the cover is the first announced image, or nothing', () => {
-  assert.equal(deckCoverId(deck(1)), null);
-  assert.equal(deckCoverId(deck(1, { preview_attachment_ids: [] })), null);
-  assert.equal(deckCoverId(deck(1, { preview_attachment_ids: [12, 4] })), 12);
+test('the previews are the announced images, in order; none when missing', () => {
+  assert.deepEqual(deckPreviewIds(deck(1)), []);
+  assert.deepEqual(deckPreviewIds(deck(1, { preview_attachment_ids: [] })), []);
+  assert.deepEqual(deckPreviewIds(deck(1, { preview_attachment_ids: [12, 4] })), [12, 4]);
 });
 
-test('the boards are the groups the headings of the document open', () => {
+test('the boards are the panels the cards open, not the headings of the document', () => {
   const choices = [{ key: 'a', label: 'A' }];
   const blocks = [{ id: 1, type: 'text', content: 'context' },
-    { id: 2, type: 'text', content: 'first', choices },
+    { id: 2, type: 'card', content: 'first', status: 'open', choices },
     { id: 3, type: 'section', content: 'a heading' },
-    { id: 4, type: 'text', content: 'second', panel: 3, choices }];
+    { id: 4, type: 'text', content: 'second', panel: 2 }];
   assert.equal(deckBoardCount(blocks), 2);
   assert.equal(deckBoardCount([]), 0);
   assert.equal(deckBoardCount(null), 0);

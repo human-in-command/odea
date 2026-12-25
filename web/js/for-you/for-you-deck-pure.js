@@ -7,7 +7,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { asksDecision, isContent, isSection, sections } from '../decks/decks-blocks-pure.js';
+import { asksDecision, isCard, isHeader, sections } from '../decks/decks-blocks-pure.js';
 import { attachmentKind } from '../decks/decks-attachments-pure.js';
 import { isReading } from '../documents/all-documents-basics-pure.js';
 
@@ -61,47 +61,39 @@ export function plainDecks(read) { return decksOf(read).filter((d) => !asksHuman
 export function deckKindKey(d) { return isReading(d.nature) ? 'docs.w_doc_Nom' : 'pt.deck_pill'; }
 
 /**
- * The first image of the document, as the server announces it for its previews.
- * @param {Deck} d
- * @returns {number | null} an attachment id, or null when the document has none
+ * The blocks the panels are read from: a panel opens at each card of the document, and its
+ * contents follow it (the server's rule); sections and chapter headings are not panels.
+ * @param {DeckBlock[] | null | undefined} blocks
+ * @returns {DeckBlock[]}
  */
-export function deckCoverId(d) {
-  const ids = d.preview_attachment_ids;
-  return Array.isArray(ids) && Number.isInteger(ids[0]) && /** @type {number} */ (ids[0]) > 0
-    ? /** @type {number} */ (ids[0]) : null;
-}
-
-/** @param {DeckBlock} b */
-export const opensPanel = (b) => isSection(b) && !b.archived;
-
-/** The blocks the panels are read from: chapter headings are not panels. */
-/** @param {DeckBlock[] | null | undefined} blocks @returns {DeckBlock[]} */
-const panelBlocks = (blocks) => (blocks || []).filter((b) => !(b && b.heading_only));
+const panelBlocks = (blocks) => (blocks || []).filter((b) => !!b && !isHeader(b) && !b.archived);
 
 /**
  * How many panels the document lays its blocks on.
  * @param {DeckBlock[] | null | undefined} blocks
  * @returns {number}
  */
-export function deckBoardCount(blocks) { return sections(panelBlocks(blocks), opensPanel).length; }
+export function deckBoardCount(blocks) { return sections(panelBlocks(blocks), isCard).length; }
+
+/**
+ * @param {DeckBlock | null} head the block that opens a panel
+ * @returns {number} its choices: the options of its decision, or 0 when it asks none
+ */
+const choicesOf = (head) => (head && asksDecision(head) ? ((head.choices && head.choices.length) || 1) : 0);
 
 /**
  * @param {DeckBlock[] | null | undefined} blocks
  * @returns {Map<number, { panel: number, caption: string }>} panel number and caption of each image, by attachment id
  */
 export function deckImageMarks(blocks) {
-  const read = panelBlocks(blocks);
-  const groups = sections(read, opensPanel);
   const numbers = new Map();
-  groups.forEach((g, i) => { if (g.head) numbers.set(g.head.id, i + 1); });
+  sections(panelBlocks(blocks), isCard).forEach((g, i) => { if (g.head) numbers.set(g.head.id, i + 1); });
   const marks = new Map();
-  const put = (/** @type {DeckBlock} */ b, /** @type {number} */ panel) => {
-    if (attachmentKind(b) === 'image' && !marks.has(/** @type {any} */ (b.attachment).id)) {
-      marks.set(/** @type {any} */ (b.attachment).id, { panel, caption: (b.caption || '').trim() });
-    }
-  };
-  groups.forEach((g, i) => g.blocks.forEach((b) => put(b, i + 1)));
-  for (const b of read) if (isContent(b) && numbers.has(/** @type {number} */ (b.panel))) put(b, /** @type {number} */ (numbers.get(/** @type {number} */ (b.panel))));
+  for (const b of blocks || []) {
+    const id = b && attachmentKind(b) === 'image' ? /** @type {any} */ (b).attachment.id : null;
+    const panel = id == null ? undefined : numbers.get(b.panel != null ? b.panel : b.id);
+    if (panel && !marks.has(id)) marks.set(id, { panel, caption: (b.caption || '').trim() });
+  }
   return marks;
 }
 
@@ -148,7 +140,7 @@ export function deckExcerpt(d) { return typeof d.excerpt === 'string' ? d.excerp
  * @returns {{ panels: { title: string, choices: number }[], more: number }}
  */
 export function deckPanels(blocks) {
-  const all = sections(panelBlocks(blocks), opensPanel).map((s) => ({ title: s.title, choices: s.blocks.filter(asksDecision).length }));
+  const all = sections(panelBlocks(blocks), isCard).map((s) => ({ title: s.title, choices: choicesOf(s.head) }));
   return all.length > DECK_PANELS_SHOWN
     ? { panels: all.slice(0, DECK_PANELS_SHOWN), more: all.length - DECK_PANELS_SHOWN }
     : { panels: all, more: 0 };

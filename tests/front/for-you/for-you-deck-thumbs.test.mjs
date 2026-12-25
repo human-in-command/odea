@@ -1,39 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DECK_THUMBS_SHOWN, deckBlockImageIds, deckBoardCount, deckExcerpt, deckImageMarks, deckPanels,
-  deckPreviewIds, thumbWindow } from '../../../web/js/for-you/for-you-deck-pure.js';
+import { DECK_THUMBS_SHOWN, deckBlockImageIds, deckExcerpt, deckImageMarks, deckPreviewIds,
+  thumbWindow } from '../../../web/js/for-you/for-you-deck-pure.js';
 
-const section = (id, heading) => ({ id, type: 'section', heading, archived: false });
+const card = (id, content) => ({ id, type: 'card', content, status: 'open', choices: [{ key: 'a', label: 'A' }] });
+const text = (id, content) => ({ id, type: 'text', content });
 const chapter = (id) => ({ id, type: 'text', heading_only: true, content: `Chapter ${id}` });
-const decision = (id) => ({ id, type: 'card', content: `Choose ${id}?`, status: 'open' });
 const image = (id, attachmentId, caption, panel = null) => ({ id, type: 'attachment', caption, panel,
   attachment: { id: attachmentId, type: 'image/png', name: `${attachmentId}.png` } });
 
-test('chapter headings are not panels: a deck of three panels counts three', () => {
-  const blocks = [chapter(1), section(2, 'A'), decision(3), section(4, 'B'), chapter(5), section(6, 'C')];
-  assert.equal(deckBoardCount(blocks), 3);
-  assert.deepEqual(deckPanels(blocks).panels.map((p) => p.title), ['A', 'B', 'C']);
-});
-
-test('an archived panel is not counted as a board', () => {
-  const blocks = [section(1, 'A'), { ...section(2, 'Old'), archived: true }, section(3, 'B')];
-  assert.equal(deckBoardCount(blocks), 2);
-});
-
-test('an image is numbered with the panel it sits in, and keeps its caption', () => {
-  const blocks = [section(1, 'A'), image(2, 501, ' Plan '), section(3, 'B'), image(4, 502, 'Vue', 3)];
+test('an image is numbered with the panel it is filed in, and keeps its caption', () => {
+  const blocks = [card(1, 'Scope?'), image(2, 501, ' Plan ', 1), card(3, 'Budget?'), image(4, 502, 'Vue', 3)];
   const marks = deckImageMarks(blocks);
   assert.deepEqual(marks.get(501), { panel: 1, caption: 'Plan' });
   assert.deepEqual(marks.get(502), { panel: 2, caption: 'Vue' });
 });
 
-test('an image before the first heading is in the untitled first panel', () => {
-  const blocks = [image(1, 7, ''), section(2, 'A')];
-  assert.deepEqual(deckImageMarks(blocks).get(7), { panel: 1, caption: '' });
+test('an image that opens a panel of its own is numbered with that panel', () => {
+  const blocks = [text(1, 'Intro.'), image(2, 7, ''), chapter(3), card(4, 'Next?')];
+  assert.deepEqual(deckImageMarks(blocks).get(7), { panel: 2, caption: '' });
 });
 
 test('an archived or deleted image gets no mark', () => {
-  const blocks = [section(1, 'A'), { ...image(2, 8, 'x'), archived: true }, { ...image(3, 9, 'y'), attachment: { id: 9, type: 'image/png', deleted: true } }];
+  const blocks = [card(1, 'Scope?'), { ...image(2, 8, 'x'), archived: true },
+    { ...image(3, 9, 'y'), attachment: { id: 9, type: 'image/png', deleted: true } }];
   assert.equal(deckImageMarks(blocks).size, 0);
 });
 
@@ -57,8 +47,8 @@ test('the excerpt is the start of the document, trimmed; none when missing', () 
 });
 
 test('the images of the document are read from its blocks, once, in order', () => {
-  const blocks = [section(1, 'A'), image(2, 21, 'x'), image(3, 22, 'y'), image(4, 21, 'again'),
-    { id: 5, type: 'text', content: 'no image' }, { ...image(6, 23, 'z'), archived: true }];
+  const blocks = [card(1, 'A?'), image(2, 21, 'x'), image(3, 22, 'y'), image(4, 21, 'again'),
+    text(5, 'no image'), { ...image(6, 23, 'z'), archived: true }];
   assert.deepEqual(deckBlockImageIds(blocks), [21, 22]);
   assert.deepEqual(deckBlockImageIds(null), []);
 });
