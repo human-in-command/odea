@@ -17,11 +17,11 @@ type RemovedPanel struct {
 }
 
 type DeckVersionViewInput struct {
-	Shown, Base    []Block
-	HumanAgentIDs  []int64
-	Sends          []DeckSend
-	PendingParts   []int64
-	Version        int
+	Shown, Base   []Block
+	HumanAgentIDs []int64
+	Sends         []DeckSend
+	PendingParts  []int64
+	Version       int
 }
 
 func LastSentVersion(sends []DeckSend, version int) int {

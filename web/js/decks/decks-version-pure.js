@@ -13,7 +13,6 @@ export function onVersion(path, round) {
 }
 
 /**
- * The version an open screen keeps when a newer one arrives before this one is answered.
  * @param {{ round?: number, state?: string, answered?: boolean } | null} before
  * @param {{ round?: number }} now
  * @param {VersionChoice & { feedbackSent: boolean }} state
@@ -26,7 +25,6 @@ export function versionToHold(before, now, { selectedRound, heldRound, feedbackS
 }
 
 /**
- * The deck read, as the version on the screen: a held version stays open while the next exists.
  * @template {{ round?: number, state?: string }} T
  * @param {T} doc @param {number | null} asked @returns {T}
  */
@@ -36,7 +34,6 @@ export function onScreen(doc, asked) {
 }
 
 /**
- * The panels the version shows: a previous version shows all of them.
  * @template {{ id: number }} T
  * @param {T[]} blocks @param {VersionView | null | undefined} view @param {number | null} selected @returns {T[]}
  */
@@ -46,10 +43,7 @@ export function shownBlocks(blocks, view, selected) {
   return blocks.filter((b) => !hidden.has(b.id));
 }
 
-/**
- * The line about versions above the panels, or null when there is nothing to say.
- * @param {VersionChoice & { shown: number, newest: number, view?: VersionView | null }} at
- */
+/** @param {VersionChoice & { shown: number, newest: number, view?: VersionView | null }} at */
 export function versionLine({ shown, newest, selectedRound, heldRound, view }) {
   const past = selectedRound !== null;
   const line = {
