@@ -64,6 +64,7 @@ function roofs(g, { width, height, top }, nameHeight) {
   const at = new T.Vector3(), clip = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) =>
     new T.Vector4(x, y, z, 1).applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix);
   const out = new Map();
+  g.circuitNear = false;
   for (const v of g.aviz.values()) {
     const n = v.n;
     if (!n.sess || !Number.isFinite(n.x) || !v.grp.visible) continue;
@@ -73,6 +74,7 @@ function roofs(g, { width, height, top }, nameHeight) {
     const sign = circuitSignPx(state, radius);
     let y = roof;
     if (radius >= CITY_CLOSE_PX) {
+      g.circuitNear ||= Math.abs(at.set(n.x, roof, n.z).project(cam).x) < 1 && Math.abs(at.y) < 1 && at.z < 1;
       const room = top + nameHeight(n.id) + sign * 2 + 5;
       y = roof * pinnedShare(clip(n.x, 0, n.z), clip(n.x, roof, n.z), 1 - room / height * 2);
     }

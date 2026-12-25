@@ -115,7 +115,7 @@ export function tidyCity(members, r, kept) {
   const from = new Map(m.map((n) => [n.id, /** @type {At} */ ({ x: n.lx, z: n.lz })]));
   const paired = new Set(nets.filter((n) => n.ends.length === 2).map((n) => String([...n.ends].sort())));
   const kin = [...parent].flatMap(([n, lead]) => (paired.has(String([n.id, lead.id].sort())) ? [] : [/** @type {[string, string]} */ ([n.id, lead.id])]));
-  const to = settle(from, nets, { R: size, least: sessionSpacing(r) * APART * apart / ROOM, travel: TIDY.TRAVEL, crossing, kin });
+  const to = settle(from, nets, { R: size, least: sessionSpacing(r) * apart * 0.94, travel: TIDY.TRAVEL, crossing, kin });
   let travelled = 0;
   for (const [id, at] of to) {
     const was = /** @type {At} */ (from.get(id));
@@ -129,6 +129,26 @@ export function tidyCity(members, r, kept) {
     seats.set(nameOf(n), { x: at.x, z: at.z, team: nameOf(n), tree: nameOf(n) });
   }
   return { size: now.size, seats };
+}
+
+/**
+ * @template {{id: string, x: number, z: number}} T
+ * @param {{repo: string, members: Citizen[], kept: Ground}[]} projects @param {Net[]} nets
+ * @param {T[]} towers
+ */
+export function tidyProjects(projects, nets, towers) {
+  const rule = { ...G5, nets, circuit: true };
+  const moves = projects.flatMap(({ repo, members, kept }) => {
+    const tidy = tidyCity(members, rule, kept);
+    if (!tidy) return [];
+    const was = planCity(members, rule, kept).kept.seats;
+    return members.flatMap((n) => {
+      const name = nameOf(n), from = was.get(name), to = tidy.seats.get(name);
+      return from && to && (from.x !== to.x || from.z !== to.z) ? [{ id: n.id, repo, name, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z } }] : [];
+    });
+  });
+  const by = new Map(moves.map((m) => [m.id, { x: m.to.x - m.from.x, z: m.to.z - m.from.z }]));
+  return { moves, towers: towers.map((t) => { const d = by.get(t.id); return d ? { ...t, x: t.x + d.x, z: t.z + d.z } : t; }) };
 }
 
 /** How much wider than deep the city spreads, so that it fills a screen. */

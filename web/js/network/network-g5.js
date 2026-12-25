@@ -26,6 +26,7 @@ import { replayCut } from './network-timeline.js';
 import { activeLayers } from './network-links.js';
 import { nodeVisibleUnderLayers } from '../threads/share-pure.js';
 import { current } from '../shell/state.js';
+import { forgetTidy, noteGround, noteTidy } from './network-circuit-tidy.js';
 import { frameView } from './network-frame.js';
 import { graph as sharedGraph } from './network-graph.js';
 import { rendered } from './network-renders.js';
@@ -138,6 +139,7 @@ function pastSeats(/** @type {'city'|'circuit'|'forest'} */ view) {
 
 /** Forgets the glide memory and the seats: the next layout starts as at a load. */
 export function forgetLayout() {
+  forgetTidy();
   graph.g5Memory = null;
   graph.seats = graph.pastSeats = undefined;
 }
@@ -272,9 +274,11 @@ export function setG5() {
   const memory = inReplay ? null : graph.g5Memory;
   // the clock drives the glides; a replayed slice is always drawn afresh
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms, { nets } = threadNets();
+  if (round && !inReplay) noteTidy(entry.sessions, nets);
   const lay = (/** @type {Settings['memory']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(layoutG5(entry, { elevation: G5_CAMERA.elevation, memory: from, now: at, glideMs, tighten, city: true, plan: !rendered().forest, circuit: !!rendered().circuit, seats: (inReplay ? pastSeats(view) : graph.seats)?.[view], nets, ...cityMeasures(tallest) }));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memory;
+  if (round && !inReplay) noteGround(d.islands);
   // kept while the page is open (a new period starts afresh, `applyReset`); a replay writes
   // nothing, so that "now" is found again as it was
   if (!inReplay) graph.seats = { ...graph.seats, [view]: d.seats };

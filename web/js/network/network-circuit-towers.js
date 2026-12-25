@@ -144,6 +144,8 @@ export function circuitTowers(T, items, { glass, light, paper }) {
 export function moveCircuitTowers(mesh, items) {
   const { iPlace, iRun, iState } = mesh.geometry.attributes;
   items.forEach((s, i) => {
+    set(iPlace, i * 4, s.x);
+    set(iPlace, i * 4 + 1, s.z);
     set(iPlace, i * 4 + 3, s.h);
     runOf(s).forEach((value, k) => set(iRun, i * 4 + k, value));
     stateOf(s).forEach((value, k) => set(iState, i * 4 + k, value));

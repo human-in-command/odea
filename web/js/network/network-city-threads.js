@@ -73,12 +73,16 @@ function flat(V, points, color, opacity, order) {
 export function askBoard(towers, plots) {
   const g = /** @type {any} */ (graph);
   g.cityStamp = (g.cityStamp || 0) + 1;
+  g.cityArgs = [towers, plots];
   const round = !!rendered().circuit, me = round ? theHuman() : null;
   if (me) towers = [...towers, { id: me.id, repo: '', x: 0, z: 0, r: CIRCUIT_HUMAN }];
   const how = me ? { ...CIRCUIT_ROUTING, human: me.id } : {};
   if (g.cityBoardRound !== round) { g.cityBoardRound = round; g.cityBoard = g.cityHubs = g.cityWays = null; }
   const { nets, hung } = threadNets();
-  askRings(hung.map((n) => ({ ...n, wrote: writers(g, n.id) })), towers);
+  g.cityHung = hung.map((n) => ({ ...n, wrote: writers(g, n.id) }));
+  askRings(g.cityHung, towers);
+  g.cityAsk = { towers, plots, nets, how };
+  if (g.tidyGlide) return;
   const sig = JSON.stringify([towers.map((t) => [t.id, Math.round(t.x), Math.round(t.z), t.r]), nets, how]);
   if (sig === g.cityBoardAsked) return;
   g.cityBoardAsked = sig;
@@ -142,11 +146,11 @@ function writers(/** @type {any} */ g, /** @type {string} */ id) {
 function laborer(/** @type {any} */ g) {
   if (g.cityWorker === undefined) {
     g.cityWorker = tracksWorker((asked, board, draft) => {
-      if (draft) { if (asked === g.cityBoardAsked) { takeBoard(g, board); g.cityDraft = asked; } return; }
+      if (draft) { if (!g.tidyGlide && asked === g.cityBoardAsked) { takeBoard(g, board); g.cityDraft = asked; } return; }
       g.cityLaying = false;
       remember(asked, board);
       // a draft on screen gives way to its board, even late: the next one keeps its tracks from it
-      if (asked === g.cityBoardAsked || asked === g.cityDraft) takeBoard(g, board);
+      if (!g.tidyGlide && (asked === g.cityBoardAsked || asked === g.cityDraft)) takeBoard(g, board);
       if (asked === g.cityBoardAsked) g.cityWaiting = null;   // asked again meanwhile
       sendWaiting(g);
     }, () => { g.cityWorker = null; g.cityLaying = false; g.cityBoardAsked = ''; });
@@ -156,7 +160,7 @@ function laborer(/** @type {any} */ g) {
 
 /** Lays a few more tracks; once all are laid the new board takes the place of the last. */
 function advanceBoard(/** @type {any} */ g) {
-  if (!g.cityRouter) return;
+  if (!g.cityRouter || g.tidyGlide) return;
   const until = performance.now() + (g.cityBoard ? SLICE_MS : FIRST_MS);
   if (!g.cityRouter.lay(() => performance.now() > until)) return;
   const { board } = g.cityRouter;
@@ -164,6 +168,8 @@ function advanceBoard(/** @type {any} */ g) {
   remember(g.cityBoardAsked, board);
   takeBoard(g, board);
 }
+
+export const showBoard = (/** @type {import('./network-city-tracks-pure.js').Board} */ board) => takeBoard(graph, board);
 
 /** The new board takes the place of the last. */
 function takeBoard(/** @type {any} */ g, /** @type {import('./network-city-tracks-pure.js').Board} */ board) {

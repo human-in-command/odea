@@ -8,6 +8,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { stepTidy } from './network-circuit-tidy.js';
 import { melt } from './network-birth.js';
 import { HALO_K, REDUCED, colorsHuman } from './network-palette.js';
 import { LABEL_K, dressBands } from './network-bands.js';
@@ -261,6 +262,7 @@ export function startSceneLoop() {
     const pending = [];
     applySieve(t);
     stepCircuitCamera(dt);
+    stepTidy();
     readZoom();
 
     stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);

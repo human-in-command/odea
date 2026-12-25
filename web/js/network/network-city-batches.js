@@ -127,7 +127,7 @@ function drawCircuit(/** @type {any} */ g, /** @type {any} */ V, /** @type {any}
   const paper = getComputedStyle(document.documentElement).getPropertyValue('--view-ground').trim();
   for (const kind of CIRCUIT_TOWERS) {
     const items = towers.filter((s) => kind === `circuit-${s.level}${s.glass ? '-glass' : ''}`);
-    const sig = P.version + items.map((s) => `${s.x.toFixed(1)},${s.z.toFixed(1)},${s.r.toFixed(1)},${s.color.getHex()}`).join('|');
+    const sig = P.version + items.map((s) => `${s.r.toFixed(1)},${s.color.getHex()}`).join('|');
     const had = g.columnLots.get(kind);
     let objects = had?.objects;
     if (had?.sig !== sig) {
