@@ -9,7 +9,8 @@
  */
 
 import { families, setRanks } from './network-city-places-pure.js';
-import { crownPlan } from './network-city-seating-pure.js';
+import { TIDY, worthTidying } from './network-circuit-tidy-pure.js';
+import { crownPlan, kinLength, linesCost, settle } from './network-city-seating-pure.js';
 import { CIRCUIT_GROUNDS, circuitSeating, circuitSpread } from './network-circuit-tracks-pure.js';
 import { G5 } from './network-g5-measures-pure.js';
 import { drawn, placeOrder, sessionSpacing } from './network-places-pure.js';
@@ -99,6 +100,35 @@ export function planCity(members, r = G5, kept) {
     || Math.hypot(a.lx || 0, a.lz || 0) - Math.hypot(b.lx || 0, b.lz || 0))[0];
   if (first) first.head = true;
   return { m, R: size, usual: Math.max(size * ROOM / apart, spacing * WIDE * Math.sqrt(m.length)), kept: /** @type {Ground} */ ({ size, seats }) };
+}
+
+/**
+ * @template {Citizen} T
+ * @param {T[]} members @param {typeof G5 & {nets?: Net[], circuit?: boolean}} r
+ * @param {Ground} [kept]
+ * @returns {Ground|null}
+ */
+export function tidyCity(members, r, kept) {
+  const { m, R: size, kept: now } = planCity(members, r, kept), nets = r.nets || [];
+  const apart = r.circuit ? circuitSpread(m.length) : ROOM, { parent } = families(m);
+  const crossing = r.circuit ? circuitSeating(parent.size).crossing : undefined;
+  const from = new Map(m.map((n) => [n.id, /** @type {At} */ ({ x: n.lx, z: n.lz })]));
+  const paired = new Set(nets.filter((n) => n.ends.length === 2).map((n) => String([...n.ends].sort())));
+  const kin = [...parent].flatMap(([n, lead]) => (paired.has(String([n.id, lead.id].sort())) ? [] : [/** @type {[string, string]} */ ([n.id, lead.id])]));
+  const to = settle(from, nets, { R: size, least: sessionSpacing(r) * APART * apart / ROOM, travel: TIDY.TRAVEL, crossing, kin });
+  let travelled = 0;
+  for (const [id, at] of to) {
+    const was = /** @type {At} */ (from.get(id));
+    travelled += Math.hypot(at.x - was.x, at.z - was.z);
+  }
+  const cost = (/** @type {Map<string, At>} */ at) => linesCost(at, nets, crossing) + kinLength(at, kin);
+  if (!worthTidying(cost(from), cost(to), travelled)) return null;
+  const seats = new Map(now.seats);
+  for (const n of m) {
+    const at = /** @type {At} */ (to.get(n.id));
+    seats.set(nameOf(n), { x: at.x, z: at.z, team: nameOf(n), tree: nameOf(n) });
+  }
+  return { size: now.size, seats };
 }
 
 /** How much wider than deep the city spreads, so that it fills a screen. */
