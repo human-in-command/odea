@@ -1,9 +1,3 @@
-/*
- * Odea v2 — machines-cells-switches.js:
- * The switches of a machine: its tools, rights and projects.
- *
- * Native ES module, no build tool; imported by machines-cells.js.
- */
 
 import { api, h, toolName, when } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -17,11 +11,9 @@ import { CHOICES, SAID, changeable, noCell, onMachine, projectCost, toggle, tool
 /** @typedef {import('./machines-cells-parts.js').CellsContext} CellsContext */
 
 /**
- * Creates the interactive cell, menu, and inline detail renderers bound to the Machines controller.
  * @param {CellsContext} ctx
  */
 /**
- * The tool switches of a machine: the tool cell, its switch and the questions asked before a cut.
  * @param {CellsContext} ctx
  */
 export function createToolCells(ctx) {
@@ -59,7 +51,6 @@ export function createToolCells(ctx) {
 
 
   /**
-   * A switch that asks before turning a tool or a project off when that stops working sessions.
    * @param {HTMLButtonElement} b
    * @param {boolean} on
    * @param {string} what
@@ -115,7 +106,6 @@ export function createToolCells(ctx) {
 }
 
 /**
- * The rights switches of a machine: launch, trust and the project switch.
  * @param {CellsContext} ctx
  */
 export function createRightCells(ctx) {

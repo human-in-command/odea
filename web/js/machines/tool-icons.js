@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, tool-icons.js:
- * the mark of each coding tool, as an SVG that takes the colors of the theme: `.f` is filled,
- * `.l` a line, `.c` carved out of the fill (css/machines.css). The drawings of the Network
- * view (network-icons.js), redrawn; a tool without one gets a ring.
- *
- * Native ES module, no build tool.
- */
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -23,7 +15,6 @@ const corner = [0, 1, 2, 3, 4, 5].map((i) => {
 const HEXAGON = `M${corner.join('L')}z`;
 const FOLD = `M0 0L${corner[0]}M0 0L${corner[2]}M0 0L${corner[4]}`;
 
-// [class, path, line width]
 /** @type {Stroke[]} */
 const RING = [['l', 'M46 0A46 46 0 1 1 -46 0A46 46 0 1 1 46 0z', 11]];
 /** @type {Record<string, Stroke[]>} */
@@ -38,9 +29,7 @@ export const DRAWINGS = {
     ['c', 'M-28-22L-6 0L-28 22M6 24H30', 11]],
   gemini: [['f', 'M0-64Q8-8 64 0Q8 8 0 64Q-8 8-64 0Q-8-8 0-64z']],
   opencode: [['l', 'M-14-46H-44V46H-14M14-46H44V46H14', 13], ['f', 'M-13-18H13V18H-13z']],
-  // Pi as the greek letter: a curved-hook top bar over two legs with a right foot
   pi: [['l', 'M-48-28Q-38-44-20-44H48M-20-44Q-22 14-34 44M20-44V26Q20 44 38 44L46 40', 11]],
-  // DeepSeek Harness as a lowercase d: a ring with a stem on the right
   dsh: [...RING, ['l', 'M34-54V54', 12]],
   vibe: [['f', 'M-56-48h22v20h22v20h24v-20h22v-20h22v96h-22v-46h-22v22h-24v-22h-22v46h-22z']],
   grok: [...RING, ['l', 'M-52 52L52-52', 11]],

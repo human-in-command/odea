@@ -1,9 +1,6 @@
-/* Shared, DOM-free account and quota rules for the front end. */
-
 // @ts-check
 
 /**
- * A subscription account row as the Subscriptions views serve it.
  * @typedef {object} SubscriptionAccount
  * @property {number|null} [id]
  * @property {string} [provider]
@@ -37,7 +34,6 @@
  */
 
 /**
- * A usage telemetry bucket (`usage_24h` / `usage_7d`), summed over accounts.
  * @typedef {object} UsageBucket
  * @property {number|null} [tokens]
  * @property {number|null} [input]
@@ -52,8 +48,6 @@
  */
 
 /**
- * A ribbon entry: one account, or a group of accounts under `cs`, with the local readiness
- * fields of a local entry.
  * @typedef {SubscriptionAccount & {
  *   name: string,
  *   cs?: SubscriptionAccount[],
@@ -85,10 +79,6 @@ import { providerName } from '../core/tools.js';
 
 export const QUOTA_LEVEL_THRESHOLDS = Object.freeze({ orange: 70, darkOrange: 85 });
 
-/**
- * Deterministic JSON fingerprint tolerant of null/undefined — used to skip redraws when
- * the snapshot of (data, UI flags, language) has not changed.
- */
 /** @param {unknown} value @returns {string} */
 export function stableSnapshot(value) {
   /** @type {WeakSet<object>} */
@@ -102,7 +92,6 @@ export function stableSnapshot(value) {
     if (Array.isArray(v)) return v.map(clean);
     /** @type {Record<string, unknown>} */
     const out = {};
-    // A JSON-like object: the keys are read as a record, whatever their values.
     const record = /** @type {Record<string, unknown>} */ (v);
     for (const k of Object.keys(record).sort()) out[k] = clean(record[k]);
     return out;
@@ -118,10 +107,7 @@ export function isLocalAccount(account) {
 const BLOCKING_CONN_ERROR_CODES = new Set(['auth_failed', 'no_machine', 'unauthenticated', 'not_connected']);
 
 /**
- * Whether an unmeasured provider has at least one active, non-excluded machine without a
- * blocking auth/connection error. Synthetic unauthenticated accounts (`machines: []`) or
- * accounts whose machines are all excluded / auth-failed return `false`. Legacy fixtures
- * that omit the `machines` array altogether stay backward-compatible (`true`).
+ * Legacy fixtures omitting machines stay backward-compatible (true).
  * @param {object|object[]|null|undefined} csOrAccount
  * @returns {boolean}
  */
@@ -145,7 +131,6 @@ export function isUnmeasuredConnected(csOrAccount) {
 }
 
 /**
- * Whether a quota row of this account comes from a real meter (not a refusal).
  * @param {SubscriptionAccount|null|undefined} account
  * @returns {boolean}
  */
@@ -156,19 +141,12 @@ function accountHasMeter(account) {
 }
 
 /**
- * Options of {@link filterOrphanAccounts}.
  * @typedef {object} OrphanFilterOptions
- * @property {boolean} [keepUnconnectedSiblings] keep an account nothing connects, beside a
- *   connected account of its provider (the Subscriptions screen, where its owner acts on it).
+ * @property {boolean} [keepUnconnectedSiblings]
  */
 
 /**
- * Drops the rows that would show a provider twice in the ribbon:
- * - an unbound, non-suspended orphan when the same provider has a bound account;
- * - an unconnected account (no machine runs it: a machine declared the tool without a key)
- *   when the same provider has a connected one, so a working subscription never sits beside
- *   a ghost. An account carrying a real reading, a local one, a suspended one and the only
- *   account of a provider always stay (#942).
+ * Drop unbound/unconnected ghosts when provider has a real account; Subscriptions keeps them (#942).
  * @param {SubscriptionAccount[]|null|undefined} accounts
  * @param {OrphanFilterOptions} [options]
  * @returns {SubscriptionAccount[]}
@@ -182,8 +160,6 @@ export function filterOrphanAccounts(accounts, { keepUnconnectedSiblings = false
       && (c.machines || []).length === 0 && (c.installations || []).length === 0))
     : all;
   if (keepUnconnectedSiblings) return bound;
-  // A ghost: nothing runs it (no machine, or a machine that could not authenticate) and
-  // nothing ever measured it. A suspended row is the owner's mark, not a ghost.
   /** @param {SubscriptionAccount} c @returns {boolean} */
   const ghost = (c) => !!c && c.suspended !== true && !isLocalAccount(c)
     && !isUnmeasuredConnected([c]) && !accountHasMeter(c);
@@ -218,8 +194,7 @@ export function canonicalAccountName(account, all = []) {
     : knownProvider !== provider ? knownProvider
       : account.provider_label || account.label || account.provider || '';
   name = String(name || '').trim();
-  // The name tells an account from its siblings whether they show or not: the
-  // Subscriptions screen keeps an unmeasured duplicate the ribbon hides (#942).
+  // Disambiguate even hidden siblings: Subscriptions shows duplicates the ribbon hides (#942).
   const visible = filterOrphanAccounts(all, { keepUnconnectedSiblings: true });
   const duplicates = visible.filter((c) => c && c.provider === account.provider);
   const label = String(account.label || '').trim();
@@ -252,12 +227,7 @@ export const QUOTA_RELIABILITY_KEYS = Object.freeze({
 });
 
 /**
- * Whether a horizontally scrollable strip overflows, and towards which side it can still
- * scroll. Fractional scroll positions (touch, smooth scrolling) are clamped to the reachable
- * range; sub-pixel remainders count as settled, so a strip resting at an edge reports no
- * phantom overflow. Non-finite measures read as an empty strip.
- */
-/**
+ * Clamp fractional scroll and treat sub-pixel remainders as settled (no phantom edge overflow).
  * @param {{scrollLeft?: number, scrollWidth?: number, clientWidth?: number}} [measures]
  * @returns {{canScrollLeft: boolean, canScrollRight: boolean, overflows: boolean}}
  */
@@ -275,9 +245,7 @@ export function ribbonOverflowState({ scrollLeft, scrollWidth, clientWidth } = {
   };
 }
 
-// The effective billing tier of one account: the owner's override wins, then the server's
-// effective tier, then its declared tier, then the detected one. The server always sends one
-// of them (`NormalizeBillingTier`); the plan label is free text and never decides the tier.
+// Plan label is free text and never decides the tier.
 /** @param {SubscriptionAccount|null|undefined} account @returns {string} */
 function subscriptionTier(account) {
   if (!account) return 'paid';
@@ -289,11 +257,6 @@ function subscriptionTier(account) {
   return 'paid';
 }
 
-/**
- * The group an account sits in, aligned on the header ribbon: local, then free, then paid,
- * then backup, then manual-only, suspended last. Suspension wins over every other mark, and
- * manual-only over backup, as in `orderProvidersByImportance`.
- */
 /** @param {SubscriptionAccount|null|undefined} account @returns {number} */
 function subscriptionGroup(account) {
   if (!account) return 2;
@@ -304,12 +267,6 @@ function subscriptionGroup(account) {
   return rank[subscriptionTier(account)] ?? 2;
 }
 
-/**
- * Orders subscription accounts like the header ribbon (local -> free -> paid -> backup ->
- * manual-only -> suspended last), then by canonical name, then by id. The sort is stable and
- * the input is left untouched, so the Subscriptions summary table and its cards always read
- * in the ribbon order.
- */
 /**
  * @param {SubscriptionAccount[]|null|undefined} accounts
  * @returns {SubscriptionAccount[]}
@@ -335,18 +292,12 @@ export function orderSubscriptionAccounts(accounts) {
     .map(({ account }) => account);
 }
 
-/** Whether nothing measures this account and its tier is free: automatic choice then needs the explicit opt-in. */
 /** @param {SubscriptionAccount|null|undefined} account @returns {boolean} */
 function isUnmeasuredFree(account) {
   return !!account && !isLocalAccount(account) && subscriptionTier(account) === 'free'
     && account.filling_known === false && (account.quotas || []).length === 0;
 }
 
-/**
- * The single arbitration mode of an account: `suspended` when the owner suspended it,
- * `manual` when automatic arbitration never picks it (manual-only, or a free account nothing
- * measures without the automatic-selection opt-in), `auto` otherwise.
- */
 /** @param {SubscriptionAccount|null|undefined} account @returns {string} */
 export function accountArbitrationMode(account) {
   if (!account || account.suspended === true) return !account ? 'manual' : 'suspended';
@@ -356,13 +307,7 @@ export function accountArbitrationMode(account) {
 }
 
 /**
- * The ordered steps that move an account to `targetMode` (`auto`, `manual` or `suspended`),
- * each `{ kind: 'suspended' | 'manual_only' | 'auto_pick', body }` carrying the exact body
- * its endpoint expects — no URL here, the caller maps each kind to its route. Blockers clear
- * first (resume, unmark manual, then opt in), and an account already in the target mode needs
- * no step. An unknown target asks for nothing.
- */
-/**
+ * Clear blockers first (resume, unmark manual, then opt in).
  * @param {SubscriptionAccount|null|undefined} account
  * @param {string} targetMode
  * @returns {Array.<{kind: string, body: object}>}
@@ -381,7 +326,6 @@ export function arbitrationModeSteps(account, targetMode) {
     }
     return steps;
   }
-  // targetMode === 'auto': release every mark that keeps the account out of arbitration.
   if (account.manual_only === true) steps.push({ kind: 'manual_only', body: { manual_only: false } });
   if (isUnmeasuredFree(account) && account.auto_pick !== true) {
     steps.push({ kind: 'auto_pick', body: { auto_pick: true } });

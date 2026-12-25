@@ -1,14 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — levels-cascade-pure.js:
- * Pure DOM-free view-model builder for the redesigned "Intelligence levels" panel:
- * resting cards (1st try + honest status + immediate fallback + excluded summary pill)
- * and in-place progressive disclosure (numbered server-order active chain + grouped
- * same-provider multi-model entries + structured excluded reasons with `retry_at`
- * countdown). Gracefully falls back when additive backend fields are absent.
- *
- * Native ES module, DOM-free pure logic, no build tool.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { formatDecimal, formatPercent } from '../core/formats-pure.js';
@@ -26,7 +16,6 @@ import {
 import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
 
 /**
- * One candidate of a cognitive level, as the levels panel serves it (server order kept).
  * @typedef {object} RawCandidate
  * @property {string} [provider]
  * @property {string} [tool]
@@ -47,7 +36,6 @@ import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
  */
 
 /**
- * A cognitive level of the panel: its chosen candidate and its ordered candidates.
  * @typedef {object} LevelView
  * @property {number} rank
  * @property {string} [reason]
@@ -56,7 +44,6 @@ import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
  */
 
 /**
- * The panel view: its accounts and its levels.
  * @typedef {object} LevelsView
  * @property {Array.<{id?: number|null, provider?: string, billing_tier?: string|null, retry_at?: string|null, retry_attempt?: number|null, filling?: number|null, pace?: number|null}>} [accounts]
  * @property {LevelView[]} [levels]
@@ -65,7 +52,6 @@ import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
  */
 
 /**
- * A candidate of a level, normalized for the panel (its display fields and its state).
  * @typedef {object} Candidate
  * @property {number} index
  * @property {string} provider
@@ -95,12 +81,10 @@ import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
  */
 
 /**
- * A candidate as the cascade lists it: its step in the chain and its explanation.
  * @typedef {Candidate & {step?: number, why: {badge: string|null, badgeTone: string, detail: string}}} CascadeCandidate
  */
 
 /**
- * The header of a level of the cascade: its verdict tag and its status sentence.
  * @typedef {object} PrimaryMeta
  * @property {string} tierTag
  * @property {string} tierTone
@@ -109,7 +93,6 @@ import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
  */
 
 /**
- * One cognitive level of the cascade, as the panel draws it.
  * @typedef {object} CascadeLevel
  * @property {number} rank
  * @property {string} slug
@@ -174,7 +157,6 @@ function paceLabel(v) {
 }
 
 /**
- * Builds provider lookup maps from `view.accounts` and optional `quotaAccounts`.
  * @param {LevelsView|null|undefined} view
  * @param {Map<string|number, string>|null|undefined} names
  * @param {import('./account-quota-pure.js').SubscriptionAccount[]|null|undefined} quotaAccounts
@@ -227,7 +209,6 @@ function buildAccountIndex(view, names, quotaAccounts) {
 }
 
 /**
- * Normalizes one raw candidate (server order preserved) into a display entry.
  * @param {RawCandidate} raw
  * @param {number} idx
  * @param {ReturnType<typeof buildAccountIndex>} accountIndex
@@ -288,11 +269,6 @@ function normalizeCandidate(raw, idx, accountIndex, nowMs) {
 }
 
 /**
- * Groups consecutive or duplicate candidates sharing the same `(provider, bucketKey)` so
- * multi-model free/supervised accounts (e.g. 3 models on one provider) stay compact while
- * keeping the exact representative order (`+N models` tooltip).
- */
-/**
  * @template {{provider?: string, model?: string, reason?: string, eligible?: boolean, selected?: boolean, extraModels?: string[]}} T
  * @param {T[]|null|undefined} list
  * @returns {T[]}
@@ -319,7 +295,6 @@ export function groupCandidatesByProvider(list) {
 }
 
 /**
- * Localized structured badge & detail for an active or excluded candidate row.
  * @param {Candidate} cand
  * @param {number} stepNumber
  * @returns {{badge: string|null, badgeTone: string, detail: string}}
@@ -354,7 +329,6 @@ function describeCandidateWhy(cand, stepNumber) {
 }
 
 /**
- * Concise resting-card category tag & honest status sentence for the #1 choice.
  * @param {Candidate|null} primary
  * @param {string|undefined} levelReason
  * @param {number|null|undefined} chosenRank
@@ -408,10 +382,6 @@ function buildPrimarySummary(primary, levelReason, chosenRank, isMax) {
   return { tierTag, tierTone, statusText, statusTone };
 }
 
-/**
- * Builds all 5 cognitive tier cascade models for the "Intelligence levels" panel.
- * Pure, deterministic, zero DOM/network access.
- */
 /**
  * @param {LevelsView|null|undefined} view
  * @param {Map<string|number, string>|null} [names]

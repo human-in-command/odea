@@ -1,8 +1,3 @@
-/*
- * Odea v2 — launch-consent.js:
- * The consent block of a tool on a machine: the sentence, the button and what
- * became of it. Shared by "For You" and the Machines screen.
- */
 
 import { api, clear, errorBox, h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -10,7 +5,6 @@ import { launchConsentView } from './launch-consent-pure.js';
 
 /**
  * @param {Parameters<typeof launchConsentView>[0] & { machineId: number | string, toolId: string }} c
- *   `toolId`: the tool as the server names it; `tool`: the name shown.
  * @param {() => unknown} onGiven rereads the screen: the button's answer is not shown ahead of it.
  * @returns {HTMLElement}
  */
@@ -28,7 +22,7 @@ export function launchConsentBlock(c, onGiven) {
         await onGiven();
       } catch (e) {
         button.disabled = false;
-        // A caught value is unknown under strict typing; the refusal status is read from it, and errorBox takes the error as it is.
+        // Caught value is unknown under strict typing; read status for errorBox.
         const err = /** @type {{status?: number}} */ (e);
         if (err.status !== 401) stat.appendChild(errorBox(e));
       }

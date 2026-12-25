@@ -1,11 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, plans-model-pure.js:
- * Pure model of one provider of the plans ribbon: its windows, levels, trend and forecasts,
- * built from its accounts. DOM-free; the label helpers are injected by the caller.
- *
- * Native ES module, no build tool.
- */
 
 import { REQUEST_HIST_MIN, SINCE_HIST_MIN, weekCreditBurn, scopeCreditCurves, windowBurn,
          blockState, shownWindows, shortWindow, windowSerie, prevails, mainScope, normalizeScope,
@@ -20,19 +13,15 @@ import { byPressure, forecastOf, forecastSentence, periodBurn } from './quota-fo
 /** @typedef {import('./account-quota-pure.js').RibbonEntry} RibbonEntry */
 /** @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow */
 
-/** The windows measured in months: their curve starts from the start of their period. */
 const MONTH_WINDOWS = new Set(['cycle', 'month']);
 
 /**
- * A quota group of a provider: its scope, its windows and their role in the sheet.
  * @typedef {object} QuotaGroup
  * @property {string|null} [scope]
  * @property {Array.<QuotaWindow & {reliability?: string|null}>} quotas
  */
 
 /**
- * The item of the detail popover: a ribbon entry with the curves, forecasts and readings
- * the sheet draws.
  * @typedef {RibbonEntry & {
  *   name: string,
  *   fullLabel?: string,
@@ -56,8 +45,6 @@ const MONTH_WINDOWS = new Set(['cycle', 'month']);
  */
 
 /**
- * A provider of the ribbon, built from its accounts: its name, its windows, its trend and
- * its forecast (the fields of its detail sheet).
  * @typedef {PopoverEntry & {
  *   provider: string,
  *   qs: QuotaWindow[],
@@ -90,8 +77,6 @@ const MONTH_WINDOWS = new Set(['cycle', 'month']);
  */
 
 /**
- * What the model reads besides the accounts: the quota history, the 7-day usage, the
- * forecasts, the display name, and the label helpers of the screen.
  * @typedef {object} ModelContext
  * @property {QuotaHistory|null} hist
  * @property {Map<string, number[]>|null} usage
@@ -104,7 +89,6 @@ const MONTH_WINDOWS = new Set(['cycle', 'month']);
  */
 
 /**
- * Picks the account in `cs` carrying the freshest measure for `(scope, win)`.
  * @param {SubscriptionAccount[]} cs
  * @param {string|null} win
  * @param {string|null} [scope]
@@ -123,7 +107,6 @@ export function windowAccount(cs, win, scope = null) {
 }
 
 /**
- * The forecast of each scope, on its most pressing window: `[{ scope, text, sub }]`.
  * @param {Array<{scope: string, quotas: QuotaWindow[]}>} groups
  * @param {SubscriptionAccount[]} cs
  * @param {ModelContext} ctx
@@ -145,11 +128,7 @@ export function scopeForecasts(groups, cs, ctx) {
 }
 
 /**
- * The levels of a provider: its partition into primary long window, optional 5 h short rail
- * and secondary pools, with each window's percentage, state and reset. The primary long
- * window always drives the headline percentage, the 6 px bar, the tile tint and the detail
- * status; the 5 h rail alerts independently at >= 85% without tinting the long window;
- * secondary pools never tint the tile.
+ * Long window drives headline/bar/tint; 5h rail alerts at >=85% without tinting long window.
  * @param {SubscriptionAccount[]} cs
  * @param {ModelContext} ctx
  * @param {QuotaWindow[]} shown
@@ -180,8 +159,6 @@ export function providerLevels(cs, ctx, shown, groups, degrade) {
 }
 
 /**
- * The trend and the curves of a provider: the 30 min, 1 h and 24 h deltas, the 7-day credit
- * or request curve, the per-scope curves, the period burn and the forecasts of each scope.
  * @param {SubscriptionAccount[]} cs
  * @param {ModelContext} ctx
  * @param {ReturnType<typeof providerLevels>} levels
@@ -208,11 +185,7 @@ export function providerSeries(cs, ctx, levels, degrade, prov) {
 
   const tokens = usage ? usage.get(prov) : undefined;
   const tokens7d = weeklyTokenTotal(tokens);
-  // The 7-day curve reads the credit burned on the longest window; a daily request-counted
-  // quota draws today's progression against its daily limit instead.
   const accountIds = cs.flatMap((c) => (c.id != null ? [c.id] : []));
-  // That of a limit longer than a week goes from the start of its period, once the forecasts
-  // are read.
   const longestAccount = longest && cs.find((c) => (c.quotas || []).some((q) => q === longest));
   const longestEntry = longestAccount && forecastOf(ctx.forecast, longestAccount.id, longest.scope, longest.window);
   const monthly = longestEntry ? longestEntry.starts_at != null : !!longest && MONTH_WINDOWS.has(longest.window);
@@ -221,21 +194,18 @@ export function providerSeries(cs, ctx, levels, degrade, prov) {
   const period = curved && monthly ? periodBurn(longestEntry, longest, nowMs) : null;
   const credit = !curved ? null
     : monthly ? period && period.points : weekCreditBurn(accountIds, hist, longest.window, nowMs);
-  // The detail sheet of a multi-scope subscription draws one curve per scope, each on its
-  // own scale; the banner keeps the single merged curve (the most loaded bucket).
+  // Banner keeps the single merged curve; detail sheet draws one per scope.
   const creditScopes = credit && !monthly && orderedGroups.length > 1 && longest
     ? scopeCreditCurves(orderedGroups.map((g) => g.scope ?? ''), accountIds, hist, longest.window, nowMs)
     : null;
   const dayRequests = isDailyRequests && !degrade && longest
     ? dailyRequestSeries(accountIds, hist, nowMs, longest.limit || undefined)
     : null;
-  // Where each scope is heading before its reset (the server's forecast).
   const forecasts = degrade ? [] : scopeForecasts(orderedGroups, cs, ctx);
   return { deltas, tokens7d, credit, creditScopes, dayRequests, period, forecasts };
 }
 
 /**
- * Builds the display model of one provider from its accounts, quota history and 7-day usage.
  * @param {SubscriptionAccount[]} cs
  * @param {ModelContext} ctx
  * @returns {ProviderModel|null}

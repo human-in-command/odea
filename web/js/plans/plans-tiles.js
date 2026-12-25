@@ -1,13 +1,3 @@
-/*
- * Odea v2 — the user's interface, plans-tiles.js:
- * The one card and the one collapsed chip of the header AI plan ribbon (#911): every
- * account kind — metered, unmetered, local, suspended — in the same structure, reading the
- * same pure content model (`ribbon-card-pure.js`): name and state, the 24 h volume, and
- * the gauge only with a real meter. One button opens the same popover for every kind.
- * The collapsible billing-tier group header (#910) stays.
- *
- * Imports `plans-shared.js`; never imports `plans.js` or `plans-popover.js`.
- */
 
 import { h, when } from '../core/core.js';
 import { normalizeScope, scopeLabel, quotaDisplay } from './plan-metering.js';
@@ -16,7 +6,6 @@ import { chevronHorizSvg, compactDue, dueDate, entryKey, windowName } from './pl
 import { ribbonCardModel } from './ribbon-card-pure.js';
 
 /**
- * A ribbon entry as the header draws it: its name, its windows and its gauge state.
  * @typedef {import('./account-quota-pure.js').RibbonEntry & {
  *   name: string,
  *   qs?: import('../../../tests/front/types/api.js').QuotaWindow[],
@@ -32,7 +21,6 @@ import { ribbonCardModel } from './ribbon-card-pure.js';
  */
 
 /**
- * The summary of one billing-tier group: its counts and the accounts out of both numbers.
  * @typedef {object} GroupSummary
  * @property {number} total
  * @property {number} availableCount
@@ -41,7 +29,6 @@ import { ribbonCardModel } from './ribbon-card-pure.js';
  */
 
 /**
- * The native hover summary of a card (#911): accounts, windows, state and volume.
  * @param {EntryView} item
  * @param {import('./ribbon-card-pure.js').RibbonCardModel} model
  * @returns {string}
@@ -58,7 +45,6 @@ function cardTitle(item, model) {
   }
   lines.push(model.stateText);
   if (item.manualOnly) lines.push(tp('forfaits.manual_tip'));
-  // An entry without a meter says why it has no gauge, in its own words (same as the popover).
   if (item.unmeasured) {
     lines.push(tp(item.unconnected === true ? 'forfaits.unconnected_tip' : 'forfaits.unmeasured_tip'));
   }
@@ -66,11 +52,6 @@ function cardTitle(item, model) {
   return lines.join('\n');
 }
 
-/**
- * The one card of the ribbon (#911), folded (chip) or unfolded: name and state, the 24 h
- * volume, and the gauge only with a real meter. Every kind — metered, unmetered, local,
- * suspended — is a button opening the same popover; the tone classes keep the color tokens.
- */
 /**
  * @param {EntryView} item
  * @param {boolean} expanded
@@ -127,7 +108,6 @@ export function renderCard(item, expanded, onToggle, folded) {
       : null);
 }
 
-/** The reason key naming an excluded account in the group-head tooltip (#910). */
 /** @type {Record<string, string>} */
 const EXCLUSION_TIP_KEY = {
   suspended: 'forfaits.suspended_tag',
@@ -135,7 +115,6 @@ const EXCLUSION_TIP_KEY = {
   offline: 'abonnements.local_offline',
 };
 
-/** The group-head tooltip naming the accounts out of both numbers, with their reason. */
 /**
  * @param {GroupSummary|null|undefined} summary
  * @returns {string|null}
@@ -147,12 +126,6 @@ function excludedTipText(summary) {
   return named.map((e) => `${e.name} — ${tp(EXCLUSION_TIP_KEY[e.reason || ''])}`).join('\n');
 }
 
-/**
- * Collapsible horizontal billing-tier header (`GRATUIT` / `PAYANT` / `LOCAL`): the same
- * "N of M available" sentence folded or unfolded (#910), a mini bar showing the available
- * share, and a `‹`/`›` chevron button to fold the whole tier in width. The sentence tooltip
- * names the accounts out of both numbers (suspended, unconnected, offline) with their reason.
- */
 /**
  * @param {{tier: string, label: string, summary: GroupSummary|null|undefined, collapsed: boolean, folded: boolean, onToggle: (ev: Event) => void}} opts
  */

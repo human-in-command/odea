@@ -1,9 +1,3 @@
-/*
- * Odea v2 — machines-cells-parts.js:
- * Shared helpers and types of the machine controls.
- *
- * Native ES module, no build tool; imported by machines-cells.js.
- */
 
 import { api, h, sessionState, toolName, when } from '../core/core.js';
 import { TOOLS, providerName } from '../core/tools.js';
@@ -38,7 +32,6 @@ export const working = (s) => sessionState(s) === 'occupee';
 export const nativeProviderOf = (t) => (TOOLS[t] || {}).provider || null;
 
 /**
- * Status container for a row.
  * @returns {HTMLElement}
  */
 export const message = () => h('div', { class: 'inv-msg mb-msg', role: 'status' });
@@ -58,7 +51,6 @@ export function projectCost(c, name) {
 }
 
 /**
- * A switch button: on or off, partial, bound to a call (`null` when it cannot change).
  * @param {boolean} on
  * @param {string} what
  * @param {string} key
@@ -75,7 +67,6 @@ export function toggle(on, what, key, msg, call, { title = null, partial = false
 }
 
 /**
- * Non-native provider label when the linked account differs from the tool's native provider.
  * @param {string} tool
  * @param {string | number | null | undefined} accountId
  * @param {Map<string | number, { provider?: string | null }> | null | undefined} accountsById
@@ -88,7 +79,6 @@ export function pairProvider(tool, accountId, accountsById) {
 }
 
 /**
- * The call that sets a tool on a machine.
  * @param {BoardColumn} c
  * @param {string} tool
  * @returns {(on: boolean) => Promise<unknown>}
@@ -97,7 +87,6 @@ export const useTool = (c, tool) => (on) => api('POST', CHOICES,
   { machine_id: c.id, kind: 'tool', key: tool, state: on ? 'confirmed' : 'excluded' });
 
 /**
- * Where a project of a machine is on the Projects screen: its sheet, or its entry without.
  * @param {string} machine
  * @param {{ key?: string | null }} d
  * @param {Map<string, ProjectIn>} claimed
@@ -109,7 +98,6 @@ export function projectHref(machine, d, claimed) {
 }
 
 /**
- * Plain-text link to a tool's capabilities sheet (no decorative icon).
  * @param {string} tool
  * @param {boolean} deprecated
  * @returns {HTMLElement}
@@ -120,7 +108,6 @@ export function toolTitle(tool, deprecated) {
 }
 
 /**
- * Label of a pending decision item.
  * @param {PendingDecisionItem & { detail?: string | null, tools?: string[] | null }} x
  * @param {Map<string, ProjectIn>} claimed
  * @returns {unknown[]}
@@ -144,22 +131,18 @@ export function pendingItemLabel(x, claimed) {
 }
 
 /**
- * A tool a machine has no cell for: not there, or not known.
  * @param {{ unread?: string[] }} c */
 export const noCell = (c) => (unreadAt('tools', c.unread) ? unreadLine('tools') : h('span', { class: 'ml-cell-none', text: '—' }));
 
 /**
- * The tools or projects tab of a machine when its content could not be read, else null.
  * @param {string} tab @param {{ unread?: string[] }} c */
 export const unreadTab = (tab, c) => ((tab === 'tools' || tab === 'projects') && unreadAt(tab, c.unread) ? unreadLine(tab, 'ml-empty') : null);
 
 /**
- * A tab label with its count, without it when the content could not be read.
  * @param {'tools'|'projects'} place @param {number} count @param {{ unread?: string[] }} c */
 export const tabLabel = (place, count, c) => `${tp(UNREAD_LABELS[place])}${unreadAt(place, c.unread) ? '' : ` (${count})`}`;
 
 /**
- * The state of a machine in a few words.
  * @param {BoardColumn} c
  * @returns {HTMLElement}
  */
@@ -219,7 +202,6 @@ export const safeSubRow = (main, right, msg, extra = null) => h('div', { class: 
 /** @typedef {import('./machines.js').ScreenModel} ScreenModel */
 
 /**
- * A pending group as the box draws it: the slice of `slicePendingGroups`.
  * @typedef {import('./machines-pending-pure.js').PendingGroup & {
  *   visibleItems: PendingDecisionItem[],
  *   hiddenItemsCount: number,
@@ -229,12 +211,10 @@ export const safeSubRow = (main, right, msg, extra = null) => h('div', { class: 
  */
 
 /**
- * The failed part of a bulk approval, kept under its group key until the next redraw.
  * @typedef {ReturnType<typeof summarizeBulkResult> & { machine: string }} BulkErrorInfo
  */
 
 /**
- * What the controls need from the Machines controller (`cells` in machines.js).
  * @typedef {object} CellsContext
  * @property {() => string | null} getAsking
  * @property {(k: string | null) => void} setAsking

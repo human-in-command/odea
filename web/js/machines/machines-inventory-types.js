@@ -1,17 +1,9 @@
-/*
- * Odea v2 — machines-inventory-types.js:
- * the shapes of a machine as the inventory and the Machines screen read it. Types only:
- * no code and no DOM import, so the pure modules can name a machine without loading the screen.
- *
- * Imported for its typedefs by machines-inventory.js (which re-exports them) and machines-board-pure.js.
- */
 
 /** @typedef {import('./machine-connect-pure.js').MachineRow} MachineRow */
 /** @typedef {import('./machines-repos-pure.js').RepoIn} RepoIn */
 /** @typedef {import('./machines-repos-pure.js').RootIn} RootIn */
 
 /**
- * The connector of a machine, as the directory serves it.
  * @typedef {object} ConnectorIn
  * @property {string | null} [version]
  * @property {string | null} [fingerprint]
@@ -20,7 +12,6 @@
  * @property {boolean} [alive]
  */
 /**
- * The system of a machine: its family, version and measure.
  * @typedef {object} SystemIn
  * @property {string} [os]
  * @property {string | null} [version]
@@ -31,7 +22,6 @@
  * @property {string | null} [measured_at]
  */
 /**
- * A tool of a machine: an installation or an inventory line.
  * @typedef {object} ToolIn
  * @property {string} [tool]
  * @property {string | null} [version]
@@ -47,7 +37,6 @@
  * @property {string | null} [tested_max_version]
  */
 /**
- * What a machine can do, for one capability.
  * @typedef {object} CapabilityIn
  * @property {string} [state]
  * @property {string | null} [via]
@@ -55,7 +44,6 @@
  * @property {string | null} [reason]
  */
 /**
- * A machine as the inventory reads it.
  * @typedef {MachineRow & {
  *   id?: string | number,
  *   connector?: ConnectorIn | null,

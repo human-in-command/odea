@@ -1,9 +1,3 @@
-/*
- * Odea v2 — machines-cells.js:
- * Interactive controls and inline machine detail of the Machines screen (composer).
- *
- * Native ES module, no build tool; imported by machines.js.
- */
 
 import { createRightCells, createToolCells } from './machines-cells-switches.js';
 import { createPendingBoxCells } from './machines-cells-pending.js';
@@ -13,7 +7,6 @@ import { createDrawerCells } from './machines-cells-drawer.js';
 export { message, machineState } from './machines-cells-parts.js';
 
 /**
- * Creates the interactive cell, menu, and inline detail renderers bound to the Machines controller.
  * @param {CellsContext} ctx
  */
 export function createMachineCells(ctx) {

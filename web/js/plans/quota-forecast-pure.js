@@ -1,19 +1,10 @@
-/*
- * Odea — quota-forecast-pure.js: what the forecasts of `GET /api/v3/ui/quotas/forecast` say
- * in words, for the Usage screen and the credits ribbon alike. The calculation is the
- * server's (server/internal/domain/quota_forecast.go); here only its wording, the choice of
- * the window to show, and the geometry of the curves. Pure, tested by
- * tests/front/plans/quota-forecast.test.mjs.
- */
 // @ts-check
 
 /**
- * Row/account shapes as served by /api/v3/ui/quotas and /api/v3/ui/quotas/forecast.
  * @typedef {import('../../../tests/front/types/api.js').QuotaAccount} QuotaAccount
  * @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow
  */
 
-/** The server's verdict on a window: when it runs out, and with how much certainty. */
 /**
  * @typedef {object} QuotaForecast
  * @property {string} verdict
@@ -24,7 +15,6 @@
  * @property {Array.<[number, number, number, number]>} [points]
  */
 
-/** One window of the forecast payload: its past readings and the server's projection. */
 /**
  * @typedef {object} ForecastEntry
  * @property {number} tool_account_id
@@ -36,7 +26,6 @@
  * @property {QuotaForecast|null} forecast
  */
 
-/** The forecast payload of GET /api/v3/ui/quotas/forecast. */
 /** @typedef {{quotas?: ForecastEntry[]}} ForecastData */
 
 import { tp } from '../i18n/i18n-pure.js';
@@ -47,11 +36,9 @@ import { BUCKETS_WEEK, normalizeScope } from './plan-metering.js';
 const HOUR = 3600e3;
 /** @type {Record<string, number>} */
 const RANK = { full: 4, runs_out: 3, likely_runs_out: 2, likely_holds: 1, holds: 0, unknown: 0 };
-// The server's spellings of one window, in the history and in the last reading.
 /** @type {Record<string, string>} */
 const WINDOW_NAME = { semaine: 'week', jour: 'day' };
 
-/** The forecast of a quota window (`{readings, forecast}`), or null. */
 /** @param {ForecastData|null|undefined} data @param {number|null|undefined} accountId @param {string|null|undefined} scope @param {string|null|undefined} window @returns {ForecastEntry|null} */
 export function forecastOf(data, accountId, scope, window) {
   /** @param {string} w @returns {string} */
@@ -60,7 +47,6 @@ export function forecastOf(data, accountId, scope, window) {
     && normalizeScope(q.scope) === normalizeScope(scope ?? '') && name(q.window) === name(window ?? '')) || null;
 }
 
-/** The most pressing quota first: by its verdict, then the first to be full, then its level. */
 /** @param {{forecast?: QuotaForecast|null, pct?: number}} a @param {{forecast?: QuotaForecast|null, pct?: number}} b @returns {number} */
 export function byPressure(a, b) {
   /** @param {{forecast?: QuotaForecast|null}} card @returns {number} */
@@ -73,10 +59,6 @@ export function byPressure(a, b) {
   return rank(b) - rank(a) || (full(a) - full(b)) || (b.pct || 0) - (a.pct || 0);
 }
 
-/**
- * A future instant, rounded to what a forecast can tell: "18:05" today, "jeu. 18:00" within
- * a week, the date beyond.
- */
 /** @param {number} ms @param {number} nowMs @param {boolean} [round] @returns {string} */
 export function moment(ms, nowMs, round = true) {
   const ahead = Math.abs(ms - nowMs);
@@ -86,11 +68,6 @@ export function moment(ms, nowMs, round = true) {
   return ahead < 6.5 * 24 * HOUR ? formatShortDayTime(d) : formatDateTime(d);
 }
 
-/**
- * The verdict in words: `{ text, sub, tone }`, or null when there is nothing to foresee.
- * `tone`: bad | warn | calm. `startsAt`: the start of a period longer than a week, whose
- * end is given as a range. `reset` false: `sub` leaves the reset out, said elsewhere.
- */
 /** @param {QuotaForecast|null|undefined} f @param {string|null|undefined} resetsAt @param {number} nowMs @param {string|null} [startsAt] @param {{reset?: boolean}} [opts] @returns {{text: string, sub: string, tone: string}|null} */
 export function forecastSentence(f, resetsAt, nowMs, startsAt = null, { reset: saysReset = true } = {}) {
   if (!f) return null;
@@ -101,7 +78,6 @@ export function forecastSentence(f, resetsAt, nowMs, startsAt = null, { reset: s
   const at = ms(f.full_at), earliest = ms(f.full_earliest), latest = ms(f.full_latest);
   /** @param {number} t @returns {string} */
   const say = (t) => moment(t, nowMs);
-  // Next to a verdict told with its day, a bare hour says it is today's.
   const today = parisDayKey(new Date(nowMs));
   /** @param {number} t @returns {string} */
   const aside = (t) => (parisDayKey(new Date(t)) === today && parisDayKey(new Date(at ?? reset)) !== today
@@ -116,7 +92,6 @@ export function forecastSentence(f, resetsAt, nowMs, startsAt = null, { reset: s
       return { text: tp('quota.full', { quand: moment(reset, nowMs, false) }), sub: '', tone: 'bad' };
     case 'runs_out':
       if (at == null || at <= nowMs) return { text: tp('quota.already_full'), sub: join(back), tone: 'bad' };
-      // The latest moment of the range falls back on the verdict's own moment when unknown.
       return { text: tp('quota.runs_out', { quand: say(at) }), tone: 'bad',
         sub: join(tp('quota.between', { de: aside(Math.max(earliest ?? at, nowMs)), a: aside(latest ?? at) }), back) };
     case 'likely_runs_out':
@@ -137,14 +112,13 @@ export function forecastSentence(f, resetsAt, nowMs, startsAt = null, { reset: s
 }
 
 /**
- * The last day of a period: a reset at midnight falls on the next one, whatever the zone.
+ * A reset at midnight falls on the next day regardless of timezone.
  * @param {number} reset
  * @returns {number}
  */
 const lastDay = (reset) => reset - 2 * HOUR - 1;
 
 /**
- * "Between 5 and 9% on 12/31": the level at the reset, in the slow and the fast case.
  * @param {[number, number, number, number]} end
  * @param {number} reset
  * @returns {string}
@@ -155,15 +129,9 @@ function range([, low, , high], reset) {
     : tp('quota.month_range', { de: formatDecimal(de, 0), a: formatPercent(a, 0), jour });
 }
 
-// The steps a curve may take, in hours: the finest that keeps it as light as a week's.
+// Finest step in hours keeping the curve as light as a week's.
 const STEPS = [4, 8, 12, 24];
 
-/**
- * What a limit longer than a week burned since the start of its period, for the curve of
- * its sheet: `{ points, step, days }`, the points used per `step` hours up to now; null when
- * the window is not one. A step without any measure is null, and what was used across it is
- * on none. `entry`: the window in the forecasts; `quota`: its last reading, in /ui/quotas.
- */
 /** @param {ForecastEntry|null|undefined} entry @param {QuotaWindow|null|undefined} quota @param {number} nowMs @returns {{points: Array.<number|null>, step: number, days: number}|null} */
 export function periodBurn(entry, quota, nowMs) {
   const start = entry && entry.starts_at ? Date.parse(entry.starts_at) : null;
@@ -180,7 +148,6 @@ export function periodBurn(entry, quota, nowMs) {
   const measured = Date.parse(quota && quota.measured_at ? quota.measured_at : ''), level = Number(quota?.utilization ?? NaN);
   if (measured > read[read.length - 1][0] && Number.isFinite(level)) read.push([measured, level]);
 
-  // The stretches without any measure, those at both ends of the period included.
   const gaps = (entry.gaps || []).map(([a, b]) => [a * 1000, b * 1000])
     .concat([[origin - 1, read.length > 1 ? read[1][0] : nowMs], [read[read.length - 1][0], nowMs]]);
   for (let i = 0; i < n; i++) {

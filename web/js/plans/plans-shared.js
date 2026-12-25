@@ -1,8 +1,4 @@
 /*
- * Odea v2 — the user's interface, plans-shared.js:
- * shared key registry, compact labels, deadline formatters and small icons used across the
- * header quota ribbon modules (`plans.js`, `plans-tiles.js`, `plans-popover.js`).
- *
  * Leaf module: never imports `plans.js`, `plans-tiles.js` or `plans-popover.js`.
  */
 
@@ -18,7 +14,6 @@ const RELIABILITY_KEY = QUOTA_RELIABILITY_KEYS;
 /** @type {Record<string, string>} */
 const TAG = { '5h': '5 h' };
 
-// The windows longer than a week, until the server tells the start of their period.
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** @type {WeakMap<object, string>} */
@@ -48,7 +43,6 @@ export const tagLabel = (f) => (
         : TAG[f] || f
 );
 
-/** "in 2 h" / "past (10 min ago)": human-readable reset deadline for tooltips. */
 /**
  * @param {string|null|undefined} iso
  * @returns {string|null}
@@ -60,7 +54,6 @@ export function dueDate(iso) {
   return s > 0 ? tp('machines.due_in', { duree: span(s) }) : tp('machines.past_reset', { ago: ago(iso) });
 }
 
-/** Ultra-compact reset countdown for cards and collapsed chips ("42m", "2h13", "4j"). */
 /**
  * @param {string|null|undefined} iso
  * @param {number} nowMs

@@ -1,15 +1,3 @@
-/*
- * Odea v2 — the user's interface, machines-view-pure.js:
- * the view logic of the "Machines" screen (GH #3): when the beat
- * tick may skip a rebuild, and the view state kept from one rebuild to the next.
- *
- * Also what awaits a decision, the state of a machine and the project filter. What the board
- * itself says is in machines-board-pure.js.
- *
- * Pure logic (neither DOM nor network; imports only machines-pure.js and the date formats): unit
- * tests in tests/front/machines/machines-view.test.mjs.
- */
-
 // @ts-check
 
 import { foldCard, underRoot } from './machines-pure.js';
@@ -18,9 +6,6 @@ import { formatDateTime } from '../core/formats-pure.js';
 /** A machine of the Machines directory, as \`GET /api/v3/machines\` serves it. @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MachineOverview} DirectoryMachine */
 /** A repository of a machine, as the directory serves it. @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MachineRepository} DirectoryRepository */
 
-/**
- * Type contracts for the Machines screen view.
- */
 /**
  * @typedef {object} ToolInstall
  * @property {string} [tool]
@@ -111,26 +96,13 @@ import { formatDateTime } from '../core/formats-pure.js';
  * @property {boolean} shown
  */
 
-// -- the view's beat
-// ---------------------------------------------------------------------------------
-//
-// `loadMachineScreen` rebuilt the whole view on every beat: open folds closed again, the
-// keyboard focus fell back to the page, and a field being typed in was wiped. Two rules: a
-// beat whose answer is identical does not rebuild, and a beat that comes while the user types
-// in a filter of the view waits. Both waits are bounded in time, not in beats: the beat is
-// 20 s (POLL_MS) without the event stream and 120 s with it (six times slower).
-
-/** How long a beat waits for the user typing in a filter: 60 s (3 beats of 20 s, 1 of 120 s). */
+// Skip rebuild on identical snapshot and defer while typing (bounded in time: 20s poll / 120s with SSE).
 const MAX_TYPING_WAIT_MS = 60000;
 
-/** How long an unchanged view stays as drawn before a rebuild anyway (relative times). */
 export const MAX_SAME_AGE_MS = 5 * 60000;
 
 /**
- * The comparable form of what a tick read: `parts` serialized, without the server clock
- * (`now`, top level of the directory) that changes on every answer.
- */
-/**
+ * Strip top-level now which changes on every server answer.
  * @param {unknown} directory
  * @param {...unknown} rest
  * @returns {string}
@@ -140,17 +112,12 @@ export function snapshotOf(directory, ...rest) {
   return JSON.stringify([d, ...rest]);
 }
 
-/** Whether two snapshots are the same (an absent one is never the same). */
 /** @param {unknown} prev @param {unknown} next @returns {boolean} */
 export function sameSnapshot(prev, next) {
   return typeof prev === 'string' && typeof next === 'string' && prev === next;
 }
 
 /**
- * Before reading: whether a beat waits because the user types in a filter of the view.
- * `tick`: the call comes from the beat (not from the user nor an action); `typing`: a
- * non-empty filter has the focus; `waitingSince`: when the first beat of this wait was
- * skipped (null: none yet); `now`: the clock (ms).
  * @param {TypingSkipInput} input
  * @returns {boolean}
  */
@@ -160,8 +127,6 @@ export function typingSkip({ tick, typing, waitingSince = null, now = 0 } = {}) 
 }
 
 /**
- * After reading: whether a beat leaves the view as it is. `rendered`: the view is drawn;
- * `same`: the snapshot did not change; `renderedAt`: when it was last drawn (ms).
  * @param {SameSkipInput} input
  * @returns {boolean}
  */
@@ -169,18 +134,6 @@ export function sameSkip({ tick, rendered, same, renderedAt = 0, now = 0 } = {})
   return !!tick && !!rendered && !!same && now - renderedAt < MAX_SAME_AGE_MS;
 }
 
-// -- the view state across a rebuild
-// ---------------------------------------------------------------
-//
-// Before a rebuild the view records, per stable key, what the user changed: the value and
-// caret of a field, the `open` of a fold, the `hidden` of a confirmation box; and which key
-// had the focus. After it, the same keys get them back. Elements without a key are not kept.
-
-/**
- * The state to put back on a rebuilt element, from what was recorded under its key.
- * `saved`: `{value, start, end, open, hidden}` (any of them, `start` and `end` may be null);
- * `kind`: 'field', 'fold' or 'box'. Returns only what applies to that kind; null when there is nothing to restore.
- */
 /**
  * @param {{value?: unknown, start?: number, end?: number, open?: unknown, hidden?: unknown} | null | undefined} saved
  * @param {string} kind
@@ -203,14 +156,6 @@ export function restorable(saved, kind) {
   return null;
 }
 
-// -- what could not be read
-// ---------------------------------------------------------------------------------
-//
-// The server names in `unread` the parts it could not read: they are empty in its answer,
-// which says nothing about what they hold. A place of the screen built from one of them
-// says so in place of an absence.
-
-/** Per place of the screen, the parts it is built from. */
 const UNREAD_PLACES = Object.freeze({
   tools: ['installations', 'machine_choices'],
   projects: ['installations', 'machine_choices', 'ignored_repositories', 'project_index'],
@@ -225,7 +170,6 @@ const UNREAD_PLACES = Object.freeze({
 
 /** @typedef {keyof typeof UNREAD_PLACES} UnreadPlace */
 
-/** The words of each place, as translation keys. */
 export const UNREAD_LABELS = Object.freeze({
   tools: 'machines.tools',
   projects: 'machines.repos',
@@ -238,75 +182,50 @@ export const UNREAD_LABELS = Object.freeze({
   merged: 'machines.unread_merged',
 });
 
-/** The parts named by any of the answers, without repeats.
- * @param {...(readonly string[]|null|undefined)} lists
+/** @param {...(readonly string[]|null|undefined)} lists
  * @returns {string[]} */
 export function unreadParts(...lists) {
   return [...new Set(lists.flatMap((l) => l || []))];
 }
 
-/** Whether a place of the screen is built from a part that could not be read.
- * @param {UnreadPlace} place
+/** @param {UnreadPlace} place
  * @param {readonly string[]|null|undefined} parts
  * @returns {boolean} */
 export function unreadAt(place, parts) {
   return (parts || []).some((x) => UNREAD_PLACES[place].includes(x));
 }
 
-/** The places of the screen that miss a part, in the order of UNREAD_PLACES.
- * @param {readonly string[]} parts
+/** @param {readonly string[]} parts
  * @returns {UnreadPlace[]} */
 export function unreadPlaces(parts) {
-  // The keys of UNREAD_PLACES are the places, typed as strings by Object.keys.
+  // Keys of UNREAD_PLACES are typed as strings by Object.keys.
   return /** @type {UnreadPlace[]} */ (Object.keys(UNREAD_PLACES)).filter((p) => unreadAt(p, parts));
 }
 
-/** Whether decisions may be missing from the pending list.
- * @param {readonly string[]|null|undefined} parts
+/** @param {readonly string[]|null|undefined} parts
  * @returns {boolean} */
 export function pendingUnread(parts) {
   return unreadAt('tools', parts) || unreadAt('projects', parts) || unreadAt('folders', parts);
 }
 
-// -- what awaits a decision (GH #3)
-// -------------------------------------------------------------------------------
-//
-// What awaits a decision on the user's own machines, in one flat list: enrollments (platform
-// administrator only, the one line across owners), tools to confirm, roots to confirm, and
-// projects to approve. Tool accounts are auto-confirmed on first declaration and no longer
-// require confirmation here. One source for the pending box at the top of the screen and the
-// per-machine pending badge. A machine of someone else (`mine: false`, which only the platform
-// administrator sees) never enters it: inventory choices are accepted from the owner only.
-// A server that does not say `mine` lists only the caller's machines: absent counts as mine.
-
-/** The order of the kinds: the many projects of a new machine do not push the rest down. */
+// Another owner's machine (mine: false) never enters pending: choices are owner-only.
 export const PENDING_KINDS = ['enrollment', 'tool', 'root', 'repository'];
 
-/** Whether the machine is the caller's (absent `mine`: yes). */
 /** @param {{mine?: boolean} | null | undefined} p @returns {boolean} */
 export const isMine = (p) => !!p && p.mine !== false;
 
 /**
- * Whether the gestures of a machine are possible: not without a connector (nothing then
- * declares the inventory); a connector that no longer answers keeps them, since a choice is
- * recorded by the server and applies at once (it is never sent to the connector).
- * `{enabled, reason}`: `reason` is a translation key, null when enabled.
+ * Dead connector keeps choices: recorded by server and applied at once, never sent to connector.
+ * @param {{connector?: unknown} | null | undefined} p
  */
-/** @param {{connector?: unknown} | null | undefined} p */
 function gestureState(p) {
   return p && p.connector ? { enabled: true, reason: null } : { enabled: false, reason: 'machines.no_service_tip' };
 }
 
-/**
- * The state of each tool of a machine: an installation declared by the connector, overridden
- * by the owner's choice in the inventory unless the installation is gone (`absent`); the same
- * rule as the Tools column.
- */
 /** @param {{installations?: ToolInstall[] | null, inventory?: {tools?: ToolInstall[] | null} | null} | null | undefined} p */
 export function toolStates(p) {
   /** @type {Map<string, {tool: string, version: string | null, state: string}>} */
   const out = new Map();
-  // A line without its tool names nothing: it is not a tool.
   for (const i of (p && p.installations) || []) {
     if (i.tool) out.set(i.tool, { tool: i.tool, version: i.version || null, state: i.state || '' });
   }
@@ -322,10 +241,6 @@ export function toolStates(p) {
   return [...out.values()];
 }
 
-/**
- * Whether a project of a machine waits for a choice: declared, and neither approved, nor
- * unticked by its owner (that is a choice), nor ignored.
- */
 /** @param {{declared?: boolean | null, checked?: boolean | null, state?: string | null, ignored?: boolean | null} | null | undefined} d @returns {boolean} */
 export const repoWaits = (d) => !!d && d.declared !== false && !d.checked && d.state !== 'excluded' && !d.ignored;
 
@@ -333,14 +248,6 @@ export const repoWaits = (d) => !!d && d.declared !== false && !d.checked && d.s
 const byText = (a, b) => String(a).localeCompare(String(b), 'fr', { sensitivity: 'base' });
 
 /**
- * The flat list of what awaits a decision. `machines`: `GET /api/v3/machines` `machines`;
- * `accountsById`: Map id -> tool account; `enrollments`: the enrollment desk (`pending.items`)
- * or null. Each item: `{id, kind, machine, key, label, detail, body, enabled, reason}` plus,
- * for a project, `root` (the confirmed root it sits under, or null);
- * `body`: what `POST /api/v3/ui/machines/choices` receives to confirm it (null for an
- * enrollment, which is examined, never decided in one click). `unread`: the parts the
- * directory could not read for every machine; a decision that depends on an unread part
- * is not offered, since its state is unknown.
  * @param {MachineView[]|null|undefined} machines
  * @param {unknown} accountsById
  * @param {EnrollmentsDesk|null|undefined} enrollments
@@ -364,7 +271,7 @@ export function pendingActions(machines, accountsById, enrollments, unread = [])
       out.push({ ...base, id: `repository|${p.machine}|${d.key}`, kind: 'repository', key: d.key, label: d.name || d.key,
         detail: d.path || d.key, tools: d.tools || [],
         root: underRoot(d.key || d.path, roots),
-        // The API always sends a repository key; the typing keeps it optional for old rows.
+        // API always sends a repository key; typing keeps it optional for old rows.
         body: { kind: 'repository', key: /** @type {string} */ (d.key) } });
     }
     for (const o of toolStates(p)) {
@@ -375,7 +282,7 @@ export function pendingActions(machines, accountsById, enrollments, unread = [])
     for (const r of (p.inventory && p.inventory.roots) || []) {
       if (!r || r.state !== 'detected' || unreadAt('folders', parts)) continue;
       out.push({ ...base, id: `root|${p.machine}|${r.path}`, kind: 'root', key: r.path, label: r.path, detail: null,
-        // The API always sends a root path; the typing keeps it optional for old rows.
+        // API always sends a root path; typing keeps it optional for old rows.
         body: { kind: 'root', key: /** @type {string} */ (r.path) } });
     }
   }
@@ -384,11 +291,6 @@ export function pendingActions(machines, accountsById, enrollments, unread = [])
   return out.sort((a, b) => (rank(a.kind) - rank(b.kind)) || byText(a.machine, b.machine) || byText(a.label, b.label));
 }
 
-/**
- * Where the focus goes once the line `id` is decided and the view reread: the line that
- * follows it in the list read before the action, else the one before, else null (the
- * title). `list`: the list before the action.
- */
 /** @param {{id: string}[] | null | undefined} list @param {string} id */
 export function focusAfter(list, id) {
   const l = list || [];
@@ -398,17 +300,8 @@ export function focusAfter(list, id) {
   return i > 0 ? l[i - 1].id : null;
 }
 
-// -- one machine
-// ---------------------------------------------------------------------------------
-
-/** From how many items (unfiltered) a list gets its filter. */
 const FILTER_FROM = 8;
 
-/**
- * The state of a machine's connector: 'cut' (no token left: it can no longer call Odea),
- * 'live', 'away' (it no longer answers: switched off, most often), 'no_service' (sessions
- * but no connector), 'declared_only' (neither).
- */
 /**
  * @param {{access_cut?: boolean, sessions?: Array<unknown> | null, connector?: {alive?: boolean} | null} | null | undefined} p
  * @returns {string}
@@ -421,11 +314,6 @@ export function machineHealth(p) {
 }
 
 /**
- * Whether the agents of machine `p` may launch sessions on its owner's other machines, as
- * a box to check: true or false; null when there is nothing to decide (another owner's
- * machine, or no other machine among `machines` to launch on).
- */
-/**
  * @param {{id?: string | number, mine?: boolean, launches_elsewhere?: unknown} | null | undefined} p
  * @param {Array<{id?: string | number, mine?: boolean}> | null | undefined} machines
  * @returns {boolean | null}
@@ -435,10 +323,6 @@ export function launchesElsewhere(p, machines) {
   return (machines || []).some((m) => m.id !== p.id && isMine(m)) ? p.launches_elsewhere : null;
 }
 
-/**
- * The items whose texts (`fields(item)`: strings) contain the query, accents and case
- * ignored; an empty query keeps them all.
- */
 /**
  * @template T
  * @param {T[] | null | undefined} items
@@ -452,17 +336,10 @@ export function filterItems(items, query, fields) {
   return (items || []).filter((x) => fields(x).filter(Boolean).some((v) => foldCard(v).includes(q)));
 }
 
-/**
- * Whether a list shows its filter: from FILTER_FROM items (unfiltered); once shown, it stays
- * while it holds a query or the focus, so that it does not vanish under the user's hands when
- * the list goes from 8 to 7 between two refreshes.
- */
+// Once shown, stays while holding a query or focus so it does not vanish between refreshes.
 export function filterVisible({ n = 0, query = '', focused = false, wasShown = false } = {}) {
   return n >= FILTER_FROM || (wasShown && (String(query).trim() !== '' || focused));
 }
-
-
-// -- the scopes no living session owns -------------------------------------------------
 
 /**
  * @typedef {object} OwnerlessScopeIn
@@ -475,10 +352,6 @@ export function filterVisible({ n = 0, query = '', focused = false, wasShown = f
  */
 
 /**
- * What the machine's diagnostic says of its ownerless scopes: null when its connector does
- * not declare them; `notice` (a text key) when there is nothing to count. Each line carries
- * the command that inspects the scope: nothing is stopped from the screen. `readAt` is when
- * the list was last declared, null when unknown.
  * @param {({state: string, items?: (OwnerlessScopeIn[]|null)}|null)} [scopes]
  * @param {string|null} [declaredAt]
  */

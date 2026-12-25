@@ -1,14 +1,8 @@
 // @ts-check
-/*
- * Odea v2 — machines-participants-pure.js: the two-door Participants window: the cards of the invite door and their filter, the index of spawnable repositories, the machine and tool of the spawn door, its sentence and the footer summary. It reads nothing of the other machine modules: layer 1.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 
 /**
- * A card of the "Invite" door, already labelled by the window (see `inviteCards`).
  * @typedef {object} InviteCard
  * @property {string} [ref]
  * @property {string} [title]
@@ -19,12 +13,11 @@ import { tn, tp } from '../i18n/i18n-pure.js';
  * @property {boolean} [human]
  * @property {boolean} [ready]
  * @property {unknown} [session_id]
- * @property {string | boolean | null} [unavailable] the reason the card cannot be used, as a text (or a flag)
+ * @property {string | boolean | null} [unavailable]
  * @property {string | null} [warning]
  */
 
 /**
- * The four groups of the "Invite" door.
  * @typedef {object} InviteGroups
  * @property {InviteCard[]} vivantes
  * @property {InviteCard[]} sans
@@ -33,7 +26,6 @@ import { tn, tp } from '../i18n/i18n-pure.js';
  */
 
 /**
- * An unavailable tool of a machine, with the server's reason when it gives one.
  * @typedef {object} UnavailableTool
  * @property {string} [machine]
  * @property {string} [tool]
@@ -41,7 +33,6 @@ import { tn, tp } from '../i18n/i18n-pure.js';
  */
 
 /**
- * One repository of an offer, as a listing states it.
  * @typedef {object} RepoDetail
  * @property {string} [name]
  * @property {string | null} [path]
@@ -51,7 +42,6 @@ import { tn, tp } from '../i18n/i18n-pure.js';
  */
 
 /**
- * One offer of the launch listing: a tool of a machine and its repositories.
  * @typedef {object} OfferRepos
  * @property {string} [machine]
  * @property {string} [tool]
@@ -60,7 +50,6 @@ import { tn, tp } from '../i18n/i18n-pure.js';
  */
 
 /**
- * A spawnable repository of the "Spawn" door, across its machines.
  * @typedef {object} RepoEntry
  * @property {string} nom
  * @property {string | null} chemin
@@ -69,19 +58,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
  * @property {boolean} a_approuver
  */
 
-// -- the "Participants" window, two doors
-// ------------------------------------------------------
-//
-// Path B of the study: a single window replaces the cascade machine → tool → who, at thread
-// creation as at "add…" of an existing thread. "Invite" door: cards (live sessions, agents
-// without an open session, humans) that a filter shortens; "Spawn" door: three columns
-// (repository, tool, role and brief) and a sentence saying what will happen; "In the
-// thread": the chosen ones as chips. Here the grouping, the filter, the index of spawnable
-// repositories, the sentence and the footer summary; the labelling (names, tools) stays with
-// the window. Tests: tests/front/machines/participants-modal-doors.test.mjs.
-
 /**
- * "3 sessions": the agreeing count (`tn`), in the interface language.
  * @param {string} base
  * @param {number} n
  * @returns {string}
@@ -89,8 +66,6 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 const s = (base, n) => tn(base, n);
 
 /**
- * The name of an agent without its tool: "ops-control-zcode" reads "ops-control"
- * under the tool just chosen; the full address stays on hover.
  * @param {{name?: string, handle?: string, agent_type?: string | null}} c
  * @returns {string}
  */
@@ -102,7 +77,6 @@ export function agentName(c) {
 }
 
 /**
- * Lowercase, without accents: the compared form of a card search.
  * @param {unknown} v
  * @returns {string}
  */
@@ -111,10 +85,6 @@ export function foldCard(v) {
 }
 
 /**
- * The cards of the "Invite" door, in four groups: live sessions, agents without an open
- * session (Odea spawns them on invitation), agents lent to the team (`ready`) and humans.
- * `brutes`: already labelled cards (see `InviteCard`); within each group, by repository
- * (those without one last), then by title.
  * @param {InviteCard[] | null | undefined} rawOnes
  * @returns {InviteGroups}
  */
@@ -141,9 +111,6 @@ export function inviteCards(rawOnes) {
 }
 
 /**
- * The filter of the "Invite" door: the query (role, repository, tool, machine) keeps the
- * cards of which a field contains it, accent- and case-insensitive; empty, everything
- * passes. Empty groups disappear.
  * @param {Partial<InviteGroups> | null | undefined} groups
  * @param {string | null | undefined} query
  * @returns {InviteGroups}
@@ -160,16 +127,11 @@ export function filterCards(groups, query) {
 }
 
 /**
- * The spawnable repositories of the offers of the "Spawn" door: one entry per repository,
- * its machines (several: the machine is chosen), its path; `manquant` and `a_approuver` when
- * a listing says so; and for each machine its tools in the server's order. `offers`:
- * `[{machine, tool, repository_details | repositories}]`.
  * @param {OfferRepos[] | null | undefined} offers
  * @returns {{depots: RepoEntry[], outils: Map<string, string[]>}}
  */
 export function repoIndex(offers) {
   /**
-   * The running count of one repository while the offers are read.
    * @typedef {object} RepoAccumulator
    * @property {string} nom
    * @property {string | null} chemin
@@ -189,7 +151,7 @@ export function repoIndex(offers) {
   const detailOf = (o) => (o.repository_details && o.repository_details.length ? o.repository_details
     : (o.repositories || []).map((item) => (typeof item === 'object' && item
       ? { path: null, source: null, to_approve: false, ...item }
-      // A name as served: a string, or a null kept as it is. Not an object, so the cast only narrows the union.
+      // Not an object, so the cast only narrows the union.
       : { name: /** @type {string} */ (item), path: null, source: null, to_approve: false })));
   for (const o of offers || []) {
     if (!o || !o.machine || !o.tool) continue;
@@ -217,8 +179,6 @@ export function repoIndex(offers) {
 }
 
 /**
- * The offers that cannot launch: their tool needs a known model (`requires_model`) and
- * neither the installation nor one of its accounts declares any.
  * @template {{requires_model?: boolean, models?: unknown[] | null, accounts?: Array<{models?: unknown[] | null}> | null,
  *   machine?: string, tool?: string}} T
  * @param {T[] | null | undefined} offers
@@ -231,7 +191,6 @@ export function offersWithoutModel(offers) {
 }
 
 /**
- * `tools` (the Map of `repoIndex`) without the tools of the `blocked` offers, per machine.
  * @param {Map<string, string[]>} tools
  * @param {Array<{machine?: string, tool?: string}> | null | undefined} blocked
  * @returns {Map<string, string[]>}
@@ -247,8 +206,6 @@ export function withoutBlockedTools(tools, blocked) {
 }
 
 /**
- * The CONNECTED machines of the "Spawn" door: those that have an offer (the server only
- * serves live machines: `offers` of GET /v3/ui/launch). In the server's order, once each.
  * @param {Array<{machine?: string, tool?: string}> | null | undefined} offers
  * @returns {string[]}
  */
@@ -262,8 +219,6 @@ export function connectedMachines(offers) {
 }
 
 /**
- * The repositories of THIS machine only (same shape as `repoIndex(...).depots`, `machines`
- * carries only it).
  * @param {OfferRepos[] | null | undefined} offers
  * @param {string | null | undefined} machineName
  * @returns {RepoEntry[]}
@@ -274,9 +229,6 @@ export function machineRepos(offers, machineName) {
 }
 
 /**
- * The "Spawn an agent" door line when a machine is connected but offers no
- * launch (#1039): the first such machine and what it still lacks, in the
- * interface language; null when no connected machine is waiting.
  * @param {Array<{machine?: string, reason_code?: string}> | null | undefined} blockers
  * @returns {string | null}
  */
@@ -289,9 +241,7 @@ export function connectedMachineBlockerLine(blockers) {
 }
 
 /**
- * Whether a creation is the user's very first thread (#1039): the server
- * says whether any thread exists for them (`has_thread`); unknown (not yet
- * loaded) never folds.
+ * Unknown (not yet loaded) never folds (#1039).
  * @param {boolean | null | undefined} hasAnyThread
  * @returns {boolean}
  */
@@ -300,8 +250,6 @@ export function isFirstThread(hasAnyThread) {
 }
 
 /**
- * The machine preselected: the current one if it is connected, else the first; '' without a
- * connected machine.
  * @param {string[] | null | undefined} machineList
  * @param {string | null | undefined} currentOne
  * @returns {string}
@@ -312,11 +260,7 @@ export function initialMachine(machineList, currentOne) {
 }
 
 /**
- * The "Tool" column of the "Spawn" door. With a repository (or a folder), the tools of its
- * machine and its unavailable ones, as before. Without a place chosen yet, the tools of ALL
- * machines: the machine taken by default at opening (the first of the offers) silenced a
- * tool that was only on another machine. An unavailable one is greyed there only if it
- * spawns on no machine, and only once. `outils`: the Map machine → tools of `repoIndex`.
+ * Without a place chosen, list tools of all machines so tools only on another machine are not silenced.
  * @param {{outils?: Map<string, string[]> | null, indispos?: UnavailableTool[] | null, machine?: string | null, sansLieu?: boolean | null}} input
  * @returns {{lancables: string[], indispos: UnavailableTool[]}}
  */
@@ -343,10 +287,6 @@ export function offeredTools({ outils: tools, indispos: unavailableOnes, machine
 }
 
 /**
- * The machine where to spawn `tool`, among `machines` (those of the chosen repository, or
- * all): the current one if allowed and it spawns it, else the first one that spawns it;
- * failing that, the current one if allowed, else the first. `outils`: the Map of
- * `repoIndex`.
  * @param {string[] | null | undefined} machineList
  * @param {Map<string, string[]> | null | undefined} tools
  * @param {string} tool
@@ -365,10 +305,6 @@ export function machineForTool(machineList, tools, tool, currentOne) {
 }
 
 /**
- * The sentence of the "Spawn" door, saying what will happen: "A Claude Code session on
- * workstation, in web-portal, will enter the thread as « Batch reviewer »." `tool`: the
- * label; `inThread`: "the thread" or "this thread". Without a repository or folder: null
- * (nothing to say yet); without a role, "…" marks the wait.
  * @param {{tool?: string, machine?: string | null, repo?: string | null, folder?: string | null, role?: string | null, inThread?: string | null}} input
  * @returns {string | null}
  */
@@ -381,10 +317,6 @@ export function launchSentence({ tool: tool, machine: machineName, repo: repo, f
 }
 
 /**
- * The footer summary of the window: "1 participant · woken at creation" when creation comes
- * with no spawn, else "N participants · M session will be spawned"; when adding to a thread,
- * no "woken at creation". `participants`: everything chosen (chips); `lancees`: the machines
- * without a session and the new sessions.
  * @param {{participants?: number | null, lancees?: number | null, creation?: boolean | null}} input
  * @returns {string}
  */
@@ -398,9 +330,6 @@ export function footerText({ participants, lancees: launchedOnes, creation: crea
 }
 
 /**
- * The "Without an open session" group of the "Invite" door is folded until it has been
- * opened AND no search queries it: a line "Without an open session · 38 ›", unfoldable; the
- * filter, if it has text, unfolds it and searches it too.
  * @param {boolean | null | undefined} opened
  * @param {string | null | undefined} query
  * @returns {boolean}

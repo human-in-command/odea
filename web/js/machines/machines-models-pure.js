@@ -1,36 +1,16 @@
 // @ts-check
-/*
- * Odea v2 — machines-models-pure.js: the model choice of a spawn: the catalogue, Odea's default and the tool's, the labels of the list, the short list and its keyboard, and what the launch body carries. It reads the effort module: layer 1.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { bodyEffort } from './machines-effort-pure.js';
 
 /**
- * One model of the catalogue: its identifier, its label (bounded) and whether it is the tool's default.
  * @typedef {{id: string, label: string, default: boolean}} CatalogueModel
  */
 
-// -- model (search) of a spawn
-// ---------------------------------------------------------------
-//
-// A tool can declare ~256 models (labels up to 60 characters). The selector only shows a
-// short list; without a choice, no field is sent: it is the tool's default. No more spawn
-// mode (`plan`, `ask` removed): every spawned session works as a full agent, no body carries
-// `mode` nor `modes`.
-
-/** Label of a model, bounded like the server (`MODEL_LABEL_MAX`). */
 export const MODEL_LABEL_MAX = 60;
 
 /** A catalogue entry as the offer carries it: a model ID string, or an object. @typedef {string | {id?: unknown, label?: unknown, default?: unknown}} RawModelEntry */
 
-/**
- * The catalogue as the offer carries it (`{id, label, default}` objects or plain model ID
- * strings), in order: empty identifier, unknown shape and duplicate discarded; only the
- * first `default` is kept.
- */
 /**
  * @param {Array<string | {id?: unknown, label?: unknown, default?: unknown}> | null | undefined} raw
  * @returns {CatalogueModel[]}
@@ -61,10 +41,6 @@ export function modelCatalog(raw) {
 }
 
 /**
- * Odea's default model for the tool of an offer (`agora_model`, set in odea.yaml), if it
- * is in the catalogue of its machine: the id of a model of this catalogue, or null.
- */
-/**
  * @param {Array<string | {id?: unknown, label?: unknown, default?: unknown}> | null | undefined} catalogue
  * @param {unknown} agora
  * @returns {string | null}
@@ -75,31 +51,18 @@ export function agoraModel(catalogue, agora) {
   return modelCatalog(catalogue).some((m) => m.id === a) ? a : null;
 }
 
-/**
- * The model on which an offer's selector opens: Odea's default if it is in the catalogue,
- * otherwise '' (the tool's default).
- */
 /** @param {{models?: RawModelEntry[] | null, agora_model?: unknown} | null | undefined} offer @returns {string} */
 export function initialModel(offer) {
   const o = offer || {};
   return agoraModel(o.models, o.agora_model) || '';
 }
 
-/**
- * The label of a catalogue line: "· Odea default" for Odea's default, "· default" for that
- * of the tool.
- */
 /** @param {CatalogueModel} m @param {string | null} agora @returns {string} */
 function lineLabel(m, agora) {
   if (agora && m.id === agora) return tp('machines.model_agora_default', { nom: m.label });
   return m.default ? tp('machines.model_default', { nom: m.label }) : m.label;
 }
 
-/**
- * The label of the closed button. Without a choice (or a choice gone from the catalogue):
- * the tool's default, named when known. A chosen model that IS the default says "· default";
- * Odea's default (`odea`), "· Odea default".
- */
 /**
  * @param {RawModelEntry[] | null | undefined} catalogue
  * @param {string | null | undefined} chosen
@@ -114,7 +77,6 @@ export function chosenModelLabel(catalogue, chosen, agora) {
   return lineLabel(m, agoraModel(cat, agora));
 }
 
-/** Under the list: nothing if it is complete; otherwise how many to narrow down. */
 /** @param {{lines: unknown[], reste?: number} | null | undefined} result @returns {string} */
 export function listText(result) {
   const r = result || { lines: [], reste: 0 };
@@ -123,10 +85,6 @@ export function listText(result) {
   return tn('machines.model_others', r.reste);
 }
 
-/**
- * Where to place the highlight at opening: the current choice, else the first line. Empty
- * `id`: the tool's default.
- */
 /** @param {{id: string}[] | null | undefined} lines @param {string | null | undefined} id @returns {number} */
 export function currentIndex(lines, id) {
   const i = (lines || []).findIndex((l) => l.id === (id || ''));
@@ -134,11 +92,6 @@ export function currentIndex(lines, id) {
   return lines && lines.length ? 0 : -1;
 }
 
-/**
- * The keyboard of the open selector. `etat`: `{index, n, requete}`. `action`: `rien` (the
- * highlight may have moved), `choisir`, `effacer` (Escape with a search: empty it, do not
- * close), `fermer`.
- */
 /**
  * @param {{index: number, n?: number, requete?: string}} state
  * @param {string} key
@@ -168,9 +121,6 @@ export function pickerKey(state, key) {
   return { index, action: 'rien' };
 }
 
-/**
- * The model identifier to send, or null (tool default, or outside the catalogue).
- */
 /** @param {unknown} model @param {RawModelEntry[] | null | undefined} catalogue @returns {string | null} */
 export function sentModel(model, catalogue) {
   const m = typeof model === 'string' ? model.trim() : '';
@@ -178,13 +128,7 @@ export function sentModel(model, catalogue) {
   return modelCatalog(catalogue).some((x) => x.id === m) ? m : null;
 }
 
-/**
- * The model of a spawn as the server must read it: the chosen id; when none is
- * chosen, the catalogue default the form already names ("Tool default · X") —
- * the proposed model is the launched model, never a server-side level pick
- * the form did not show (#1039). '' only when Odea has a default and the
- * catalogue names none; null when there is nothing to distinguish.
- */
+// Send catalogue default when none is chosen so the server never picks a different level (#1039).
 /** @param {unknown} model @param {RawModelEntry[] | null | undefined} catalogue @param {unknown} agora @returns {string | null} */
 export function creationModel(model, catalogue, agora) {
   const mid = sentModel(model, catalogue);
@@ -194,24 +138,13 @@ export function creationModel(model, catalogue, agora) {
   return agoraModel(catalogue, agora) ? '' : null;
 }
 
-/**
- * The `model` field of the body of POST …/launch, according to `creationModel`: absent,
- * the server applies Odea's default if it has one, else the tool serves its own. Never a
- * `mode`.
- */
 /** @param {unknown} model @param {RawModelEntry[] | null | undefined} catalogue @param {unknown} [agora] @returns {{model?: string}} */
 export function launchFields(model, catalogue, agora = null) {
   const mid = creationModel(model, catalogue, agora);
   return mid !== null ? { model: mid } : {};
 }
 
-/**
- * The selection fields (`level` OR `model` + `reasoning`) of POST …/launch.
- * When a cognitive tier (`level`) was chosen from the arbitration cards and not
- * overridden by a manual model or effort pick, only `level` is sent so the server
- * picks the tier's model/effort and persists `requested_level` (never rejected by
- * CheckLevelWithoutExplicitChoice).
- */
+// Send only level when chosen and not overridden so the server persists requested_level.
 /**
  * @param {{level?: string, model?: unknown, catalogue?: RawModelEntry[], agora?: unknown, effort?: unknown}} [opts]
  * @returns {{level?: string, model?: string, reasoning?: string}}

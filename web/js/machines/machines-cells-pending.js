@@ -1,9 +1,3 @@
-/*
- * Odea v2 — machines-cells-pending.js:
- * The "To decide" box: its rows, groups and bulk approval.
- *
- * Native ES module, no build tool; imported by machines-cells.js.
- */
 
 import { ago, api, clear, errorBox, h, toolName } from '../core/core.js';
 import { enrollCard } from '../admin/admin.js';
@@ -21,7 +15,6 @@ import { CHOICES, message, pendingItemLabel, safeId, toggle } from './machines-c
 /** @typedef {import('./machines-cells-parts.js').ScreenModel} ScreenModel */
 
 /**
- * The decision choices of the "To decide" box: the rows, their buttons and the bulk approval.
  * @param {CellsContext} ctx
  */
 export function createRowCells(ctx) {
@@ -138,7 +131,6 @@ export function createRowCells(ctx) {
 }
 
 /**
- * The groups of the "To decide" box and the bulk approval banner.
  * @param {CellsContext} ctx
  */
 export function createGroupCells(ctx) {
@@ -217,7 +209,6 @@ export function createGroupCells(ctx) {
 }
 
 /**
- * The "To decide" box: the enrollments and the groups.
  * @param {CellsContext} ctx
  */
 export function createPendingBoxCells(ctx) {
@@ -295,8 +286,6 @@ export function createPendingBoxCells(ctx) {
       slice.visibleGroups.map((g) => pendingGroup(g, m, state)),
       groupsFoot);
   }
-
-  // -- inline 4-tab progressive disclosure drawer --
 
   return { pendingBox };
 }

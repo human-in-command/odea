@@ -1,12 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, plans-curves.js:
- * the SVG curves of the plans detail sheet (#911): the 7-day credit curve, the per-scope
- * curves, the daily request curve, the plain consumption curve, and the burn pills.
- * Split from plans-popover.js to keep each module under the size cap.
- *
- * Native ES module, no build tool.
- */
 
 import { h } from '../core/core.js';
 import { AGG_WEEK, DAYS_WEEK, SLICES_WEEK, creditCurveSummary, runsOf, scopeCurveModels, weekMarkers, dayCurveHeading } from './plan-metering.js';
@@ -20,7 +12,6 @@ export const HISTO_H = 28;
 const HISTO_PX = 160;
 
 /**
- * What was burned over a period ("3 points en 30 min").
  * @param {number} v
  * @param {string} period
  */
@@ -29,11 +20,6 @@ export function burnPill(v, period) {
   return h('span', { class: 'f-delta', text: tn('forfaits.burned', n, { n: formatDecimal(n, 1), periode: period }) });
 }
 
-/**
- * The 7-day consumption sparkline of an account without a credit curve (#911): the daily
- * series as one line on its own peak scale, the last point dotted. Strictly the days the
- * series holds — nothing invented.
- */
 /**
  * @param {number[]} daily
  * @returns {SVGSVGElement}
@@ -47,8 +33,7 @@ export function usageCurveSvg(daily) {
   svg.setAttribute('viewBox', `0 0 ${width} ${HISTO_H}`);
   svg.setAttribute('width', String(HISTO_PX));
   svg.setAttribute('height', String(HISTO_H));
-  // The sheet stretches every curve to its full width (the 7j / 24h marks land on the ends);
-  // the strokes keep their width under the stretch (CSS, plans-popover.css).
+  // Stretched to full width; strokes keep their width via CSS (plans-popover.css).
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.setAttribute('class', 'f-curve');
   svg.setAttribute('role', 'img');
@@ -80,7 +65,6 @@ export function usageCurveSvg(daily) {
   return svg;
 }
 
-/** The shared frame of a curve over `hours`: the veil over the last 24 h, the baseline, day ticks. */
 /**
  * @param {SVGSVGElement} svg
  * @param {number} width
@@ -116,7 +100,6 @@ function curveFrame(svg, width, hours) {
   }
 }
 
-/** An empty curve canvas: viewBox, size, class, role and the shared frame. */
 /**
  * @param {string|null} extraClass
  * @param {string|null} aria
@@ -138,14 +121,7 @@ function curveSvg(extraClass, aria, hours = SLICES_WEEK) {
 }
 
 /**
- * Credit sparkline: the percentage points burned on the longest window, 42 four-hour points
- * over 7 days, or every `step` hours since the start of the period of a limit longer than a
- * week; last 24 h highlighted, daily ticks along the baseline, dot at now. The top of the
- * frame is this curve's own peak (a stand-in of 1 only when nothing burned at all): each
- * subscription reads on its own scale, its peak written beside it.
- * A bucket without any reading (null) breaks the line: a gap stays a gap.
- */
-/**
+ * Null buckets break the line so gaps stay gaps.
  * @param {Array.<number|null>} points
  * @param {{step?: number, days?: number}} [opts]
  * @returns {{svg: SVGSVGElement, total: number, pic: number, step: number, days: number}|null}
@@ -201,13 +177,7 @@ export function weekCurve(points, { step = AGG_WEEK, days = DAYS_WEEK } = {}) {
 }
 
 /**
- * Today's request progression for a daily request-counted quota: the day's real readings
- * only (strict ground truth — no synthetic point at the UTC reset, so a single reading
- * draws its dot alone). Like `weekCurve`, the scale is the day's own peak (a stand-in of
- * 1 when nothing was used yet): on the fixed 0..limit scale a small count would hug the
- * baseline unreadably. The percentage and raw count stay in the heading and aria label.
- */
-/**
+ * Own peak scale (no synthetic reset point): a fixed 0..limit scale would crush small counts.
  * @param {{points: Array.<{t: number, used: number}>, limit: number, start: number}} series
  * @param {number|null} nowMs
  * @returns {SVGSVGElement|null}
@@ -258,12 +228,7 @@ export function dayRequestsCurve(series, nowMs) {
 }
 
 /**
- * The multi-scope sheet's "Activity 7 days": one stacked curve per scope (in canonical
- * group order), each drawn on its own vertical scale (`peak || 1`) so a busy scope never
- * crushes a quieter one. Every SVG shares the same 7-day / 24-hour horizontal grid; each
- * entry carries the scope's color dot, short name and own peak.
- */
-/**
+ * Per-scope vertical scale (peak || 1) so a busy scope never crushes a quieter one.
  * @param {Array.<{scope: string, points: Array.<number|null>}>} curves
  * @param {{step?: number, days?: number}} [opts]
  */
@@ -307,5 +272,3 @@ export function weekCurveScopes(curves, { step = AGG_WEEK, days = DAYS_WEEK } = 
     };
   });
 }
-
-/** Renders one scope group inside the detail popover, longest window first. */

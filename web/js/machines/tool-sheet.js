@@ -1,16 +1,3 @@
-/*
- * Odea v2 — the user's interface, tool-sheet.js:
- * the two tool capability views of the Machines screen (#728, Lot 3):
- * - /machines/tools: filterable Tools & capabilities view (Missing only, machine,
- *   subject, tool pills with lack counters, poll-free search, desktop matrix + 1-col
- *   mobile cards, collapsible per-machine installation matrix).
- * - /machines/tools/<tool>: sober individual tool sheet (factual header + machines,
- *   What it does first, Limits to know only when real lacks or local unavailability
- *   exist, Not seen yet last).
- *
- * Zero decorative icons, zero armillary spheres. Pure logic in tool-sheet-pure.js and
- * tool-capabilities-pure.js. Native ES module, no build tool.
- */
 
 import { h, toolName } from '../core/core.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
@@ -33,15 +20,12 @@ import { availableSubjects, DEFAULT_CAP_FILTERS, filterCapabilityRows, machinesF
 /** @typedef {import('./tool-capabilities-pure.js').CapabilityFilters} CapabilityFilters */
 /** @typedef {import('./tool-sheet-pure.js').StatusEntry} StatusEntry */
 /**
- * The why of a status: the machines it does not apply to, the unavailable ones, the exceptions.
  * @typedef {object} StatusDetail
  * @property {string[]} [except]
  * @property {StatusEntry[]} [unavailable]
  * @property {StatusEntry[]} [notApplicable]
  */
 /**
- * The model the views read: the columns (machines), the tool rows, the machines of the
- * directory and the accounts by id.
  * @typedef {object} ToolsModel
  * @property {BoardColumn[]} columns
  * @property {BoardToolRow[]} tools
@@ -49,12 +33,8 @@ import { availableSubjects, DEFAULT_CAP_FILTERS, filterCapabilityRows, machinesF
  * @property {Map<string | number, {provider?: string | null}> | null} [accountsById]
  */
 /**
- * Writes the state of a tool on a machine (the switch of the row).
  * @typedef {(c: BoardColumn, row: BoardToolRow, msg: HTMLElement) => unknown} ToolSwitch
  */
-
-// -- shared text helpers
-// ---------------------------------------------------------------------------------
 
 /** @param {string} text */
 const rich = (text) => text.split('*').map((x, i) => (i % 2 ? h('b', { text: x }) : x));
@@ -128,9 +108,6 @@ function statusBadge(status, detail = null) {
   return h('div', { class: 'tc-status-wrap' },
     h('span', { class: 'tc-badge unseen', text: tp('machines.cap_status_unseen') }));
 }
-
-// -- individual tool sheet (/machines/tools/<tool>)
-// ---------------------------------------------------------------------------------
 
 const RAIL_FILTER_FROM = 13;
 let railQuery = '';
@@ -283,11 +260,6 @@ function cacheLine(tool) {
 }
 
 /**
- * Individual tool sheet (/machines/tools/<tool>).
- * Order per progressive disclosure: (1) factual header + machines, (2) What it does,
- * (3) Limits to know (only when real lacks or local unavailability exist), (4) Not seen yet.
- */
-/**
  * @param {string} tool
  * @param {ToolsModel} m
  * @param {{phone?: boolean, toolSwitch: ToolSwitch, msg: HTMLElement}} options
@@ -309,18 +281,13 @@ export function toolSheet(tool, m, { phone, toolSwitch, msg }) {
     h('div', { class: 'ts-sheet' }, head, ...body));
 }
 
-/** On a phone, brings the selected tool pill into the horizontal rail. */
 /** @param {HTMLElement} el */
 export function placeToolStrip(el) {
-  // The rail is drawn by `rail` (a nav of links and an element of the selected pill): both are HTML elements.
   const list = /** @type {HTMLElement | null} */ (el.querySelector('.ts.phone .ts-rail-list'));
   // querySelector returns Element; scrollLeft and offsetLeft are HTMLElement properties.
   const on = list && /** @type {HTMLElement | null} */ (list.querySelector('.on'));
   if (on && list) list.scrollLeft = on.offsetLeft + on.offsetWidth / 2 - list.clientWidth / 2;
 }
-
-// -- filterable comparison view (/machines/tools)
-// ---------------------------------------------------------------------------------
 
 /** @typedef {ReturnType<typeof compareRows>[number]} CompareRow */
 
@@ -328,13 +295,12 @@ export function placeToolStrip(el) {
 let capFilters = { ...DEFAULT_CAP_FILTERS };
 
 /**
- * The why of one answer of a comparison row (the row types its details loosely).
  * @param {CompareRow} r
  * @param {string} t
  * @returns {StatusDetail | null}
  */
 function detailOf(r, t) {
-  // The compare row types its details as a Map of plain objects; the status shape is asserted.
+  // Compare row types details as a Map of plain objects; status shape is asserted.
   return /** @type {StatusDetail | undefined} */ (r.details.get(t)) || null;
 }
 
@@ -443,9 +409,6 @@ function installMatrixFold(m, { toolCell, message }) {
 }
 
 /**
- * Filterable Tools & capabilities view (/machines/tools).
- */
-/**
  * @param {ToolsModel} m
  * @param {{phone?: boolean, lit?: string | null, redraw: () => void, toolCell: ToolSwitch, message: () => HTMLElement}} options
  */
@@ -507,7 +470,6 @@ export function toolComparison(m, options) {
 }
 
 /**
- * The filter controls of the comparison: the missing toggle, the machine, search, subject and tool pills.
  * @param {ToolsModel} m
  * @param {ReturnType<typeof availableSubjects>} subjects
  * @param {ReturnType<typeof toolLackCounts>} counts

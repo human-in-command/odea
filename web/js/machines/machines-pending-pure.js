@@ -1,17 +1,6 @@
-/*
- * Odea v2 — machines-pending-pure.js:
- * pure view-model helpers for the compact gold-framed "To decide" box (#728, Lot 2):
- * per-kind header counters, per-machine grouping, safe bulk-approval filtering
- * (never enrollments), progressive folding beyond 2 groups / 2 rows per group,
- * state reconciliation across beat refreshes, and bulk outcome summaries.
- *
- * Pure logic (neither DOM nor network): unit tests in tests/front/machines/machines-pending.test.mjs.
- */
-
 // @ts-check
 
 /**
- * A pending decision item as `pendingActions()` builds it (machines-view-pure.js).
  * @typedef {object} PendingDecisionItem
  * @property {string} id
  * @property {string} kind
@@ -29,7 +18,6 @@
  */
 
 /**
- * One machine group of pending decisions.
  * @typedef {object} PendingGroup
  * @property {string} key
  * @property {number|null} machineId
@@ -41,15 +29,13 @@
  */
 
 /**
- * The expansion state of the "To decide" box.
  * @typedef {object} PendingViewState
  * @property {boolean} showAll
  * @property {boolean} showAllGroups
- * @property {Set.<string> | string[]} expandedGroups the folded-open groups: a set, or (older state) a list
+ * @property {Set.<string> | string[]} expandedGroups
  */
 
 /**
- * The outcome of one bulk approval POST.
  * @typedef {object} BulkApprovalResult
  * @property {PendingDecisionItem} item
  * @property {boolean} ok
@@ -58,19 +44,13 @@
 
 import { PENDING_KINDS } from './machines-view-pure.js';
 
-/** Maximum machine groups shown before folding behind "Show the N other machines". */
 export const PENDING_GROUPS_VISIBLE = 2;
 
-/** Maximum rows shown inside a folded machine group before "+ N more on <machine>". */
 export const PENDING_ITEMS_PER_GROUP = 2;
 
-/**
- * Pending kinds eligible for per-group one-click bulk approval.
- * Enrollments are explicitly excluded: every enrollment must be examined individually.
- */
+// Enrollments are excluded: every enrollment must be examined individually.
 const SAFE_BULK_KINDS = ['tool', 'root', 'repository'];
 
-/** Display order for per-kind header breakdown counters. */
 const PENDING_SUMMARY_KINDS = ['enrollment', 'tool', 'root', 'repository'];
 
 /** @param {unknown} a @param {unknown} b @returns {number} */
@@ -81,11 +61,6 @@ const kindRank = (k) => {
   return i < 0 ? PENDING_KINDS.length : i;
 };
 
-/**
- * Whether a pending item is eligible for per-group bulk approval:
- * strictly a non-enrollment inventory item with an active connector (`enabled: true`)
- * and a valid choices payload (`body`).
- */
 /** @param {PendingDecisionItem|null|undefined} item @returns {item is PendingDecisionItem & {machineId: number}} */
 export function isSafeBulkItem(item) {
   return !!item
@@ -98,10 +73,6 @@ export function isSafeBulkItem(item) {
 }
 
 /**
- * Builds the `POST /api/v3/ui/machines/choices` request body to approve one safe item
- * during a bulk approval run, or `null` when the item is not eligible (e.g. enrollment).
- */
-/**
  * @param {PendingDecisionItem|null|undefined} item
  * @returns {{machine_id: number, state: string, kind?: string, key?: string}|null}
  */
@@ -110,10 +81,6 @@ export function bulkApprovePayload(item) {
   return { machine_id: item.machineId, state: 'confirmed', ...item.body };
 }
 
-/**
- * Counts pending items per kind in `PENDING_SUMMARY_KINDS` order, omitting zero counts.
- * Returns `Array<{ kind: string, count: number }>`.
- */
 /** @param {PendingDecisionItem[]|null} list @returns {Array.<{kind: string, count: number}>} */
 export function pendingKindCounts(list) {
   const tally = new Map();
@@ -127,13 +94,7 @@ export function pendingKindCounts(list) {
 }
 
 /**
- * Groups pending items into:
- * - `enrollments`: cross-machine enrollment requests (always examined individually, never bulk-approved)
- * - `groups`: per-machine groups sorted stably by machine name (so approving one item never
- *   reorders groups under the user's cursor), with items inside each group sorted by kind rank
- *   (`tool`, `root`, `repository`) then label.
- */
-/**
+ * Sorted stably by machine name so approving one item never reorders groups under the cursor.
  * @param {PendingDecisionItem[]|null} list
  * @returns {{enrollments: PendingDecisionItem[], groups: PendingGroup[], total: number}}
  */
@@ -175,11 +136,6 @@ export function groupPendingByMachine(list) {
 }
 
 /**
- * Reconciles in-memory pending expansion state against the current groups across polling/SSE
- * refreshes: drops vanished or no-longer-foldable groups and resets global expansion flags
- * when nothing remains foldable.
- */
-/**
  * @param {PendingViewState|null|undefined} prev
  * @param {PendingGroup[]|null} groups
  * @param {{maxGroups?: number, maxPerGroup?: number}} [opts]
@@ -204,11 +160,6 @@ export function reconcilePendingView(
 }
 
 /**
- * Computes the visible slice of machine groups and rows according to progressive folding:
- * - At most `maxGroups` machine groups by default (2)
- * - At most `maxPerGroup` rows per folded group by default (2)
- */
-/**
  * @param {PendingGroup[]|null} groups
  * @param {PendingViewState} [state]
  * @param {{maxGroups?: number, maxPerGroup?: number}} [opts]
@@ -216,7 +167,6 @@ export function reconcilePendingView(
  */
 export function slicePendingGroups(
   groups,
-  // A view never set: each field is read on its own, an absent one meaning its default.
   state = /** @type {PendingViewState} */ ({}),
   { maxGroups = PENDING_GROUPS_VISIBLE, maxPerGroup = PENDING_ITEMS_PER_GROUP } = {},
 ) {
@@ -254,10 +204,6 @@ export function slicePendingGroups(
 }
 
 /**
- * Summarizes the outcomes of a sequential per-group bulk approval run.
- * `results`: `Array<{ item, ok: boolean, error?: unknown }>`.
- */
-/**
  * @param {BulkApprovalResult[]|null} results
  * @returns {{total: number, succeeded: number, failed: Array.<{item: PendingDecisionItem, error: unknown}>, firstError: unknown}}
  */
@@ -277,11 +223,6 @@ export function summarizeBulkResult(results) {
   };
 }
 
-/**
- * Computes the next keyboard focus target `data-key` after bulk-approving group `groupKey`:
- * prefers the next remaining group's bulk button (or first row), else the previous group,
- * else `'title'`.
- */
 /**
  * @param {PendingGroup[]|null} groups
  * @param {string} groupKey

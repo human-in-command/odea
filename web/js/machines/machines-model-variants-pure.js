@@ -1,23 +1,15 @@
 // @ts-check
-/*
- * Odea v2 — machines-model-variants-pure.js: the effort variants of one base model: the split of a suffixed identifier, the regrouping of a catalogue with its pills and ranks, the description sheet of a model. It reads the catalogue of the models module: layer 2.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { agoraModel, modelCatalog } from './machines-models-pure.js';
 
 /** @typedef {import('./machines-models-pure.js').CatalogueModel} CatalogueModel */
 /**
- * A model as the offer carries it: a string or an object (`id`, `label`, `default`, `window`).
  * @typedef {{id?: string, label?: string, default?: boolean, window?: number}} RawModel
  */
 /**
- * The descriptive sheet of a model: its rank and its texts (cost, benchmark, media).
  * @typedef {{rank?: number, description?: string, cost?: string, benchmark?: string, media?: string}} ModelSheet
  */
 /**
- * A group of models: one entry, or a base model with its effort pills.
  * @typedef {{base: string, libelle: string, defaultId: string, defaut: boolean, estAgora: boolean, fenetre: number | null, fiche: ModelSheet | null, rang: number, ordreOrig: number, efforts: {niveau: string, id: string}[]}} ModelGroup
  */
 
@@ -28,10 +20,6 @@ export const RE_EFFORT_LABEL = /\s*\((?:low|medium|high|xhigh|extra high|max)\)\
 /** @param {string | RawModel | undefined} m @returns {m is RawModel} */
 const isRawModel = (m) => !!m && typeof m === 'object';
 
-/**
- * Splits an identifier with an effort suffix (`gemini-4-carbon-medium` → `{base:
- * 'gemini-4-carbon', effort: 'medium'}`), or null without a suffix.
- */
 /** @param {unknown} id @returns {{base: string, effort: string} | null} */
 export function extractModelEffort(id) {
   const m = RE_EFFORT_END.exec(String(id || '').trim());
@@ -39,12 +27,6 @@ export function extractModelEffort(id) {
   return { base: m[1].toLowerCase(), effort: m[2].toLowerCase() };
 }
 
-/**
- * Groups the effort variants of one base model when the catalogue counts at least two
- * (`gemini-4-carbon-{low,medium,high}` → 1 entry + pills `low · medium · high`), sorts from
- * lightest to strongest according to `descriptions` (increasing `rang`) and attaches the
- * descriptive sheet.
- */
 /**
  * @param {Array<string | RawModel>} catalogue
  * @param {unknown} agora
@@ -126,10 +108,6 @@ export function regroupModelsByBase(catalogue, agora = null, descriptions = null
   return groups;
 }
 
-/**
- * Formats the hint/description line under the model selector (`{badges, description}`), or
- * null if the model has no sheet.
- */
 /**
  * @param {string | null | undefined} chosenModel
  * @param {Array<string | RawModel> | null | undefined} catalogue
