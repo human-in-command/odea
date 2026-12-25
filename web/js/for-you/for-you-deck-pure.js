@@ -71,9 +71,11 @@ export function deckCoverId(d) {
     ? /** @type {number} */ (ids[0]) : null;
 }
 
+/** @param {DeckBlock} b */
 export const opensPanel = (b) => isSection(b) && !b.archived;
 
 /** The blocks the panels are read from: chapter headings are not panels. */
+/** @param {DeckBlock[] | null | undefined} blocks @returns {DeckBlock[]} */
 const panelBlocks = (blocks) => (blocks || []).filter((b) => !(b && b.heading_only));
 
 /**
