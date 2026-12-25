@@ -6,7 +6,7 @@ import {
   approachInstant, bandMove, bandShift, DISTANCE, easeToFrame, eyeOf, FLY_EASE_MS, flyStep, HOME, hourCandidates, hourStep, hourTicks,
   INSTANT_EASE_MS, levelOf, playedTo, rayToPlane, skyTarget, clamp, UNIT, zoomAround, zoomStep,
 } from './network-forest-camera-pure.js';
-import { viewShown } from './network-forest-look-pure.js';
+import { focusStep, viewShown } from './network-forest-look-pure.js';
 import { frameOfChoice, pickAt, projectOf, screenOf } from './network-forest-picking.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { hourLabel, zoneOffsetMs } from './network-forest-data-pure.js';
@@ -17,7 +17,6 @@ import { buildColumnsMesh, chainsOf, columnStates, lifeAt, rgbOfHex } from './ne
 import { livesOf, periodStartOf } from './network-forest-model-pure.js';
 import { placesOfText, placesStep, placesToText, placingOf } from './network-forest-kept-places-pure.js';
 import { disposeColumns, makeColumns, setColumns, setInstant, setStates } from './network-forest-columns.js';
-import { lightProjectColor } from './network-view-colors-pure.js';
 import { activity } from './network-forest-activity.js';
 import { discussionModel, islandsOf, messagesStamp } from './network-forest-messages-pure.js';
 import { disposeMessages, frameMessages, makeMessages, setChoice, setHalos, setMessages } from './network-forest-messages.js';
@@ -27,6 +26,7 @@ import { candidatesOf, followNames, layoutNames, makeNames } from './network-for
 import { toolOf } from './network-identity-pure.js';
 import { haloValues, headsAt, workingAt } from './network-forest-heads-pure.js';
 import { linksOf } from './network-forest-choice-pure.js';
+import { lightNameColor } from './network-view-colors-pure.js';
 export { NAME_RETURN_WAIT_MS } from './network-view-names-pure.js';
 import { lives } from './network-forest-time.js';
 
@@ -180,7 +180,7 @@ function step(v, now) {
   }
   updateInstant(v, minute);
   if (v.msg) frameMessages(v.msg, { atMs: minute + s.at * MINUTE, at: levelOf(s.at), dist: s.d, width: v.width, height: v.height,
-    focus: v.fk, dt, works: worksByRepo(v, minute + s.at * MINUTE, minute), linked: linksAt(v, minute + s.at * MINUTE).threads });
+    focus: v.fk, dt, reduced: REDUCED, works: worksByRepo(v, minute + s.at * MINUTE, minute), linked: linksAt(v, minute + s.at * MINUTE).threads });
   headsFrame(v, minute + s.at * MINUTE, levelOf(s.at), minute);
   focusFrame(v, dt, s.pick ?? null);
   namesFrame(v, minute + s.at * MINUTE, levelOf(s.at), s, minute);
@@ -207,7 +207,7 @@ function placeCamera(v) {
  */
 function focusFrame(v, dt, pick) {
   const target = pick ? 1 : 0;
-  v.fk = Math.min(1, Math.max(0, v.fk + Math.sign(target - v.fk) * Math.min(dt, 50) / 240));
+  v.fk = focusStep(v.fk, target, dt, REDUCED);
   const choice = pick === null ? null : pick.startsWith('thread:') ? { thread: Number(pick.slice(7)), root: null } : { thread: null, root: pick };
   const key = pick === null ? '' : pick;
   if (key !== v.choiceKey) {
@@ -260,11 +260,15 @@ function newView(THREE, host, fail) {
   sky.type = 'button';
   sky.className = 'forest-new-sky';
   sky.textContent = tp('net.forest_from_above');
+  const note = document.createElement('p');
+  note.className = 'forest-new-note';
+  note.hidden = true;
+  note.setAttribute('role', 'status');
   /** @type {any} */
   const v = {
     THREE, root, renderer, labels, sky, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(36, 1, 8, 30000),
     state: { ...HOME, at: 0, goal: 0, play: false, fly: null, frameTo: null, zoomLeft: 0, zoomPivot: null, pick: null },
-    first: -840, ticks: new Map(), frame: 0, last: 0, size: '', width: 1, height: 1, fail, unbind: () => {}, running: false,
+    first: -840, ticks: new Map(), frame: 0, last: 0, size: '', width: 1, height: 1, fail, unbind: () => {}, running: false, note,
   };
   v.bar = createBar({
     seek: (minute) => { play(v, false); setGoal(v, minute); },
@@ -292,7 +296,7 @@ function newView(THREE, host, fail) {
   v.currentChoice = null;
   v.choiceKey = null;
   v.heads = null;
-  root.append(renderer.domElement, labels, sky, v.bar.el);
+  root.append(renderer.domElement, labels, sky, note, v.bar.el);
   v.unbind = bindCamera(root, v.state, {
     aim: (x, y) => pointAt(v, x, y),
     height: () => v.height,
@@ -342,6 +346,38 @@ function tick(v, now) {
   }
 }
 
+/** @param {[number, number, number] | null | undefined} rgb @param {boolean} light */
+function nameRgbOf(rgb, light) {
+  if (!light || !rgb) return rgb;
+  const hex = `#${rgb.map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('')}`;
+  const lightHex = lightNameColor(hex);
+  return (lightHex && rgbOfHex(lightHex)) || rgb;
+}
+
+/** @param {HTMLElement} el @param {string | null} key */
+function setNote(el, key) {
+  el.hidden = !key;
+  el.classList.toggle('forest-new-note-centre', key === 'net.forest_empty_none');
+  const text = key ? tp(key) : '';
+  if (el.textContent !== text) el.textContent = text;
+}
+
+/** @param {HTMLElement} host @param {string | null} key */
+export function setHostNote(host, key) {
+  const el = /** @type {HTMLElement | null} */ (host.querySelector(':scope > .forest-new-note'));
+  if (!key) {
+    el?.remove();
+    return;
+  }
+  const note = el || document.createElement('p');
+  if (!el) {
+    note.className = 'forest-new-note forest-new-note-host';
+    note.setAttribute('role', 'status');
+    host.append(note);
+  }
+  setNote(note, key);
+}
+
 /**
  * @param {{ THREE: any, host: HTMLElement, first: number, fail: (error: unknown) => void, model?: any }} input
  * @returns {boolean}
@@ -359,6 +395,12 @@ export function frameForestNew(input) {
   }
   view.first = input.first;
   view.model = input.model || null;
+  const light = !!input.model?.light;
+  if (view.clearLight !== light) {
+    view.clearLight = light;
+    view.renderer.setClearColor(new view.THREE.Color(groundColor()), 1);
+  }
+  setNote(view.note, input.model?.note ?? null);
   if (!view.running) startLoop(view);
   return true;
 }
@@ -410,11 +452,18 @@ function buildModel(v, nowMs) {
   for (const { chain } of columns) {
     for (const l of chain) {
       const hex = m.tints.get(l.sess.repo);
-      if (hex) colour.set(l.code, rgbOfHex((m.light && lightProjectColor(hex)) || hex));
+      if (hex) colour.set(l.code, rgbOfHex(hex));
     }
   }
   const from = periodStartOf(nowMs, v.first, BUILD_MS);
   v.colour = colour;
+  if (v.columnsView.light !== !!m.light) {
+    disposeColumns(v.columnsView);
+    v.scene.remove(v.columnsView.group);
+    v.columnsView = makeColumns(v.THREE, !!m.light);
+    v.scene.add(v.columnsView.group);
+    v.signature = '';
+  }
   const signature = `${nowMs}|${from}|${m.light ? 1 : 0}|${columns.map(({ chain, place }) => `${chain[0].code}@${place.x},${place.z}:${chain.map((l) =>
     `${l.code},${l.startMs},${l.endMs},${l.hibernatedMs},${l.wokenMs},${l.successorCode},${l.efforts.length},${l.context.length},${l.activity.length},${colour.get(l.code)},${l.levelFrom},${l.sess?.level}`).join('/')}`).join(';')}`;
   if (signature !== v.signature) {
@@ -447,9 +496,10 @@ function buildMessagesOf(v, input) {
   v.births = discussion.births;
   /** @type {{ repo: string, x: number, z: number, R: number, rgb: [number, number, number] }[]} */
   const islands = [];
-  for (const isl of islandsOf(v.columns.map((/** @type {any} */ c) => ({ repo: c.chain[0].sess.repo, x: c.place.x, z: c.place.z })))) {
+  const shapes = m.note === 'net.forest_history_failed' ? [] : islandsOf(v.columns.map((/** @type {any} */ c) => ({ repo: c.chain[0].sess.repo, x: c.place.x, z: c.place.z })));
+  for (const isl of shapes) {
     const hex = m.tints.get(isl.repo);
-    const rgb = hex ? rgbOfHex((m.light && lightProjectColor(hex)) || hex) : null;
+    const rgb = hex ? rgbOfHex(hex) : null;
     if (rgb) islands.push({ ...isl, rgb });
   }
   setMessages(v.msg, { nowMs: input.minute, placeOf: (/** @type {string} */ root) => input.placed.get(root),
@@ -495,7 +545,7 @@ function namesFrame(v, atMs, at, s, nowMs) {
   const project = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => projectOf(v, x, y, z);
   if (Date.now() - v.names.layAt >= PLACE_EVERY_MS) {
     const data = { atMs, at, camera: v.camera.position, distance: s.d, width: v.width, height: v.height, columns: v.columns,
-      threads: v.msg ? v.msg.threads : [], subjects: v.model.threads, islands: v.msg ? v.msg.islands : [],
+      threads: v.msg ? v.msg.threads : [], subjects: v.model.threads, islands: v.msg ? v.msg.islands.map((/** @type {any} */ i) => ({ ...i, rgb: nameRgbOf(i.rgb, v.model.light) })) : [],
       works: workingAt(v.columns, atMs, nowMs), chosen: s.pick ?? null, links: linksAt(v, atMs), chrome: chromeBoxes(v) };
     const cand = candidatesOf(v.names, data, project);
     layoutNames(v.names, { inputs: cand.inputs, reserved: cand.reserved, width: v.width, height: v.height, distance: s.d,

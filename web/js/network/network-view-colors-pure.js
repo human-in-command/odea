@@ -58,9 +58,14 @@ export function lightProjectColor(hex) {
 }
 
 /** @param {{color_hex?: string|null, color_slot?: number|null}} session @param {string[]} slots dark theme @returns {string | null} */
-export function lightSessionColor({ color_hex: hex, color_slot: slot }, slots) {
+export function darkSessionColor({ color_hex: hex, color_slot: slot }, slots) {
   const own = freeColor(hex);
-  const dark = own && !nearGold(own) ? sceneTint(own, false) : slot == null ? null : slots[slot % slots.length];
+  return own && !nearGold(own) ? sceneTint(own, false) : slot == null ? null : slots[slot % slots.length];
+}
+
+/** @param {{color_hex?: string|null, color_slot?: number|null}} session @param {string[]} slots dark theme @returns {string | null} */
+export function lightSessionColor(session, slots) {
+  const dark = darkSessionColor(session, slots);
   return dark ? lightProjectColor(dark) : null;
 }
 

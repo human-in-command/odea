@@ -19,6 +19,13 @@ import { t as tr } from '../i18n/i18n.js';
 import { updateCaption } from './network-caption.js';
 import { columnLegendKey, threadsLegendKey } from './network-legend-pure.js';
 
+/** @type {HTMLSelectElement | null} */
+let renderedSelEl = null;
+
+export function showRenderedInMenu() {
+  if (renderedSelEl) renderedSelEl.value = renderedName();
+}
+
 /**
  * The elements this module owns in `graph`.
  * @typedef {{labels: Map<string, import('./network-tags.js').TagElement>, labelLayer: HTMLElement,
@@ -67,6 +74,7 @@ export function buildToolbar(/** @type {(name: string) => void} */ applyRendered
     'aria-label': tp('net.render_aria') },
     OFFERED_RENDERS.map((k) => h('option', { value: k, text: tp('net.render_opt', { nom: RENDERS[/** @type {keyof typeof RENDERS} */ (k)].nom }) })));
   renderedSel.value = renderedName();
+  renderedSelEl = renderedSel;
   renderedSel.addEventListener('change', () => {
     applyRendered(renderedSel.value);
     refreshLegendTexts();
@@ -130,10 +138,13 @@ function buildLegend(explained, columnCaption, threadsLine) {
   graph.legendAct = h('span');
   graph.legendPause = h('span');
   graph.legendDepots = h('span', { class: 'lg-repos' });
+  graph.legendForest = h('div', { class: 'lg-l lg-forest', hidden: true },
+    h('span', { text: tp('net.lg_forest_signs') }));
   graph.legendEl = h('div', { class: 'glegend', role: 'group', 'aria-label': tp('net.legend_group_aria') },
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_repo') }), ' ', graph.legendDepots),
-    explained);
+    explained,
+    graph.legendForest);
   appendAll(explained, [
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_icon') })),
@@ -155,8 +166,6 @@ function buildLegend(explained, columnCaption, threadsLine) {
       h('span', { text: tp('net.lg_dashed') })),
     // the threads: their text follows the rendering (`refreshLegendTexts`)
     threadsLine,
-    graph.legendForest = h('div', { class: 'lg-l', hidden: true },
-      h('span', { text: tp('net.lg_forest') })),
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_heat_cold') }),
       h('span', { class: 'lg-chaleur', 'aria-hidden': 'true' }),

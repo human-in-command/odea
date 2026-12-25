@@ -19,11 +19,16 @@ import { replaySlice, sinceWindow } from './network-pure.js';
 import { paletteScene } from './network-palette.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
-import { closeForestNew, frameForestNew } from './network-forest-scene.js';
+import { closeForestNew, frameForestNew, setHostNote } from './network-forest-scene.js';
+import { emptyNoteOf } from './network-forest-empty-pure.js';
+import { sieveCounts } from './network-filter-counts.js';
 import { barFirst } from './network-forest-data-pure.js';
 import { resumeScene, restScene, bindForestNew } from './network-bundle.js';
 import { FEED_MS, forestNewWanted } from './network-forest-rest-pure.js';
 import { current } from '../shell/state.js';
+import { darkSessionColor } from './network-view-colors-pure.js';
+import { SLOT_COLORS } from '../core/tints-pure.js';
+import { EDITORIAL_DARK_SLOTS } from './network-palette-pure.js';
 
 /** The project colors of the stems, kept from one frame to the next. */
 const tints = new Map();
@@ -63,13 +68,34 @@ export const faceOn = () => newOn() || (!broken && !historyFailed() && localStor
 
 let newBroken = false;
 
-export const newOn = () => localStorage.getItem('odea_forest_new') === '1' && !newBroken;
+export const newOn = () => localStorage.getItem('odea_forest_new') !== '0' && !newBroken;
+
+const webglHere = () => {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+};
+
+/** @type {(() => void) | null} */
+let lostFallback = null;
+
+/** @param {() => void} fn */
+export function setForestLostFallback(fn) {
+  lostFallback = fn;
+}
 
 const failNew = (/** @type {unknown} */ error) => {
   newBroken = true;
   closeForestNew();
   resumeScene();
   console.warn('forest: the new view stopped', error);
+  setTimeout(() => {
+    lostFallback?.();
+    if (webglHere()) setHostNote(/** @type {any} */ (graph).host, 'net.forest_context_lost');
+  }, 0);
 };
 
 /** Set when the face view could not start or lost its context: the stems then stay. */
@@ -124,15 +150,21 @@ export function feedForestNew() {
   followBar(now, at);
   readActivity(now);
   const columns = [...g.aviz.values()].filter((v) => v.sph && v.n);
+  const minute = Math.floor(now / 60000) * 60000;
   const works = new Map(columns.filter((v) => v.n.sess?.code).map((v) => [v.n.sess.code, sessionSceneWorks(v.n, now) === true]));
   const placed = (/** @type {any} */ n) => (n.__g5 && Number.isFinite(n.__g5.x) ? n.__g5 : n);
   const fallback = new Map(columns.filter((v) => v.n.sess?.code && Number.isFinite(placed(v.n).x)).map((v) => [v.n.sess.code, { x: placed(v.n).x, z: placed(v.n).z }]));
   const tints = new Map();
-  for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, `#${new g.V.THREE.Color().set(String(v.sph.userData.col)).getHexString()}`);
+  const scene = paletteScene(), slots = !scene.clair ? null : scene.editorial ? EDITORIAL_DARK_SLOTS : SLOT_COLORS;
+  const projectHex = (/** @type {any} */ v) => (slots && darkSessionColor(v.n.sess, slots)) || `#${new g.V.THREE.Color().set(String(v.sph.userData.col)).getHexString()}`;
+  for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, projectHex(v));
   const threads = new Map((g.sceneThreads || []).map((/** @type {any} */ t) => [String(t.thread_id ?? t.id), t.subject]));
+  const note = emptyNoteOf({ sessions: (window_.sessions || []).length, historyFailed: historyFailed() });
   const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, threads, light: paletteScene().clair,
-    crown: fallback.size > 0, lives: livesAnswer() };
-  frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, now), now), fail: failNew, model });
+    crown: fallback.size > 0, lives: livesAnswer(), note };
+  g.filterBar?.update(sieveCounts(cut !== null).counts, cut !== null);
+  const drawn = frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, minute), minute), fail: failNew, model });
+  if (drawn) setHostNote(g.host, null);
 }
 
 let feedT = 0;

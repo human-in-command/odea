@@ -11,6 +11,8 @@ const item = (id, over = {}) => ({ id, kind: 'session', ax: 400, ay: 300, w: 80,
 test('the names at opening: six discussions and nine sessions, fewer near, the most sessions far', () => {
   assert.deepEqual(capsOf(5700), { threads: 6, sessions: 9 });
   assert.deepEqual(capsOf(3000), { threads: 7, sessions: 13 });
+  assert.deepEqual(capsOf(3000, 900), { threads: 3, sessions: 6 });
+  assert.deepEqual(capsOf(3000, 1200), { threads: 7, sessions: 13 });
   assert.deepEqual(capsOf(1000), { threads: 9, sessions: 13 });
 });
 
