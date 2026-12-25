@@ -1,0 +1,331 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+
+const env = {
+  phone: false,
+  hidden: false,
+  forestOn: '1',
+  timers: new Map(),
+  nextId: 1,
+  frames: [],
+  listeners: new Map(),
+  createdMaterials: [],
+  createdTextures: [],
+};
+
+const universal = () => new Proxy(function stub() {}, {
+  get: (_target, key) => (key === Symbol.toPrimitive ? () => '0' : key === 'then' ? undefined : universal()),
+  apply: () => universal(),
+  construct: () => universal(),
+  set: () => true,
+});
+
+function makeEl(tag = 'div') {
+  const children = [];
+  const attrs = new Map();
+  const classes = new Set();
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: '',
+    textContent: '',
+    hidden: false,
+    disabled: false,
+    isConnected: true,
+    offsetParent: {},
+    offsetWidth: 40,
+    offsetHeight: 16,
+    clientWidth: 800,
+    clientHeight: 600,
+    parentNode: null,
+    style: {},
+    dataset: {},
+    children,
+    classList: {
+      add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c),
+      toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)),
+      contains: (c) => classes.has(c),
+    },
+    setAttribute: (k, v) => attrs.set(k, v),
+    getAttribute: (k) => attrs.get(k),
+    append: (...nodes) => {
+      for (const n of nodes) {
+        if (n && typeof n === 'object') n.parentNode = el;
+        children.push(n);
+      }
+    },
+    appendChild: (n) => {
+      if (n && typeof n === 'object') n.parentNode = el;
+      children.push(n);
+      return n;
+    },
+    remove: () => {},
+    closest: () => null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
+  };
+  return el;
+}
+
+class Vector2 {
+  constructor(x = 0, y = 0) { this.x = x; this.y = y; }
+  set(x, y) { this.x = x; this.y = y; return this; }
+}
+
+class Vector3 {
+  constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+  project() { return new Vector3(0, 0, 0); }
+  unproject() { return new Vector3(0, 0, 1); }
+  sub() { return this; }
+  normalize() { return this; }
+}
+
+class DataTexture {
+  constructor(data) {
+    this.image = { data };
+    this.needsUpdate = false;
+    env.createdTextures.push(this);
+  }
+  dispose() {}
+}
+
+class ShaderMaterial {
+  constructor(opts = {}) {
+    this.uniforms = opts.uniforms || {};
+    env.createdMaterials.push(this);
+  }
+  dispose() {}
+}
+
+class BufferAttribute {
+  constructor(array) { this.array = array; this.needsUpdate = false; }
+}
+
+class BufferGeometry {
+  constructor() { this.attributes = new Map(); this.userData = { arrays: {} }; this.instanceCount = 0; }
+  setAttribute(name, attr) { this.attributes.set(name, attr); }
+  getAttribute(name) { return this.attributes.get(name) || new BufferAttribute(new Float32Array(4096)); }
+  setIndex() {}
+  dispose() {}
+}
+
+const THREE = {
+  Vector2,
+  Vector3,
+  DataTexture,
+  ShaderMaterial,
+  BufferGeometry,
+  InstancedBufferGeometry: BufferGeometry,
+  BufferAttribute,
+  Float32BufferAttribute: BufferAttribute,
+  InterleavedBuffer: class { constructor(array) { this.array = array; } },
+  InterleavedBufferAttribute: class {},
+  Color: class {
+    set() { return this; }
+    getHexString() { return '336699'; }
+    clone() { return this; }
+  },
+  PerspectiveCamera: class {
+    constructor() { this.position = new Vector3(); }
+    lookAt() {}
+    updateMatrixWorld() {}
+    updateProjectionMatrix() {}
+  },
+  Scene: class { add() {} },
+  Group: class { add() {} clear() {} },
+  Mesh: class { constructor(g, m) { this.geometry = g; this.material = m; this.visible = true; } },
+  WebGLRenderer: class {
+    constructor() { this.domElement = makeEl('canvas'); }
+    setPixelRatio() {}
+    setClearColor() {}
+    setSize() {}
+    render() {}
+    dispose() {}
+    forceContextLoss() {}
+  },
+  DoubleSide: 2,
+  AdditiveBlending: 2,
+  NormalBlending: 1,
+  RGBAFormat: 1,
+  FloatType: 1,
+  LinearFilter: 1,
+  NearestFilter: 1,
+};
+
+globalThis.addEventListener = (type, fn) => {
+  const list = env.listeners.get(type) || [];
+  list.push(fn);
+  env.listeners.set(type, list);
+};
+globalThis.removeEventListener = () => {};
+globalThis.dispatchEvent = (ev) => {
+  for (const fn of env.listeners.get(ev.type) || []) fn(ev);
+  return true;
+};
+globalThis.Event = class { constructor(type) { this.type = type; } };
+globalThis.fetch = () => new Promise(() => {});
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => '#112233' });
+globalThis.window = {
+  matchMedia: () => ({ matches: env.phone, addEventListener() {} }),
+  addEventListener: globalThis.addEventListener,
+  removeEventListener: () => {},
+};
+globalThis.document = {
+  get hidden() { return env.hidden; },
+  addEventListener() {},
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  createElement: (tag) => makeEl(tag),
+  documentElement: { classList: makeEl().classList, dataset: {} },
+  head: { appendChild() {} },
+};
+globalThis.localStorage = { getItem: (key) => (key === 'odea_forest_new' ? env.forestOn : null), setItem() {} };
+globalThis.setInterval = (fn) => { const id = env.nextId++; env.timers.set(id, fn); return id; };
+globalThis.clearInterval = (id) => { env.timers.delete(id); };
+globalThis.requestAnimationFrame = (fn) => { env.frames.push(fn); return env.nextId++; };
+globalThis.cancelAnimationFrame = () => {};
+globalThis.devicePixelRatio = 1;
+
+const { graph } = await import('../../../web/js/network/network-graph.js');
+const { setCurrent } = await import('../../../web/js/shell/state.js');
+const renders = await import('../../../web/js/network/network-renders.js');
+const { createFilterBar } = await import('../../../web/js/network/network-filter.js');
+const { setActivity } = await import('../../../web/js/activity/activity.js');
+const forest = await import('../../../web/js/network/network-forest.js');
+const { candidatesOf, makeNames } = await import('../../../web/js/network/network-forest-names.js');
+const { pickAt } = await import('../../../web/js/network/network-forest-picking.js');
+
+function resetFilterToAll() {
+  const bar = createFilterBar('test-bar');
+  bar.el.children[0].onclick();
+  return bar;
+}
+
+beforeEach(() => {
+  env.phone = false;
+  env.hidden = false;
+  env.forestOn = '1';
+  env.timers.clear();
+  env.frames.length = 0;
+  env.createdMaterials.length = 0;
+  env.createdTextures.length = 0;
+  setCurrent('reseau');
+  renders.selectRendered('forest');
+  resetFilterToAll();
+});
+
+test('candidatesOf excludes dimmed columns and threads with all participants dimmed', () => {
+  const names = makeNames(makeEl());
+  const now = Date.UTC(2026, 11, 24, 12, 0);
+  const columns = [
+    { chain: [{ code: 'a', startMs: now - 60000, endMs: Infinity, sess: { code: 'a', repo: 'r1', label: 'alpha' } }], place: { x: 0, z: 0 } },
+    { chain: [{ code: 'b', startMs: now - 60000, endMs: Infinity, sess: { code: 'b', repo: 'r2', label: 'beta' } }], place: { x: 200, z: 0 } },
+  ];
+  const threads = [
+    { thread: 1, webs: [{ y0Ms: now - 60000, y1Ms: now + 60000, talkedMs: now, node: { x: 0, z: 20 }, h: 10, people: ['a'] }] },
+    { thread: 2, webs: [{ y0Ms: now - 60000, y1Ms: now + 60000, talkedMs: now, node: { x: 200, z: 20 }, h: 10, people: ['b'] }] },
+  ];
+  const baseData = {
+    atMs: now,
+    at: 0,
+    camera: { x: 0, y: 100, z: 500 },
+    distance: 1000,
+    width: 800,
+    height: 600,
+    columns,
+    threads,
+    subjects: new Map([['1', 'Thread A'], ['2', 'Thread B']]),
+    islands: [],
+    works: new Map([['a', true], ['b', false]]),
+    chosen: null,
+    links: { people: new Map(), threads: new Set() },
+  };
+  const project = (x, y, z) => ({ x: 400 + x, y: 300 - y, z: 0.5 + z * 0 });
+
+  const all = candidatesOf(names, { ...baseData, keptColumns: null }, project);
+  assert.deepEqual(all.inputs.map((i) => i.id).sort(), ['sa', 'sb', 't1', 't2']);
+
+  const filtered = candidatesOf(names, { ...baseData, keptColumns: new Set(['a']) }, project);
+  assert.deepEqual(filtered.inputs.map((i) => i.id).sort(), ['sa', 't1']);
+});
+
+test('pickAt ignores dimmed columns and picks kept columns', () => {
+  const now = Date.UTC(2026, 11, 24, 12, 0);
+  const v = {
+    THREE: {
+      Vector3: class {
+        constructor(x, y, z) { this.x = x; this.y = y; this.z = z; }
+        project() { return { x: this.x / 400, y: -this.z / 300, z: 0 }; }
+      },
+    },
+    root: makeEl(),
+    width: 800,
+    height: 600,
+    state: { at: 0, pick: null },
+    currentChoice: null,
+    places: new Map([['a', { x: -200, z: 0 }], ['b', { x: 0, z: 0 }]]),
+    names: { els: new Map() },
+    msg: { threads: [] },
+    columns: [
+      { chain: [{ code: 'a', startMs: now - 60000, endMs: Infinity }], place: { x: -200, z: 0 } },
+      { chain: [{ code: 'b', startMs: now - 60000, endMs: Infinity }], place: { x: 0, z: 0 } },
+    ],
+    keptColumns: null,
+  };
+
+  assert.equal(pickAt(v, 400, 300), 'b', 'without filter, clicking b picks b');
+  v.keptColumns = new Set(['a']);
+  assert.equal(pickAt(v, 400, 300), null, 'with filter keeping only a, clicking dimmed b returns null');
+  assert.equal(pickAt(v, 200, 300), 'a', 'with filter keeping a, clicking a still picks a');
+});
+
+test('odea:network-filter triggers feedForestNew immediately and dims out-of-filter columns', () => {
+  const updates = [];
+  const s1 = { id: '1', session_id: 1, state: 'idle', code: 'c1', repo: 'r1', started_at: new Date(Date.now() - 600000).toISOString() };
+  const s2 = { id: '2', session_id: 2, state: 'idle', code: 'c2', repo: 'r2', started_at: new Date(Date.now() - 600000).toISOString() };
+  setActivity([
+    { session_id: 1, state: 'working', activity: { state: 'working' } },
+    { session_id: 2, state: 'idle', activity: { state: 'idle' } },
+  ]);
+  graph.host = makeEl();
+  graph.V = { THREE, aviz: new Map() };
+  graph.aviz = new Map([
+    ['s1', { sph: { userData: { col: '#ff0000' } }, n: { sess: s1, x: -100, z: 0 } }],
+    ['s2', { sph: { userData: { col: '#00ff00' } }, n: { sess: s2, x: 100, z: 0 } }],
+  ]);
+  graph.nodes = new Map([
+    ['s1', { id: 's1', sess: s1 }],
+    ['s2', { id: 's2', sess: s2 }],
+  ]);
+  graph.links = new Map();
+  graph.sceneThreads = [];
+  graph.dernierOv = { window: { sessions: [s1, s2], since: new Date(Date.now() - 3600000).toISOString() } };
+  graph.filterBar = { update: (counts, replaying) => updates.push({ counts, replaying }) };
+
+  const bar = createFilterBar('test-bar');
+  forest.feedForestNew();
+  assert.equal(updates.length, 1);
+  assert.ok(env.frames.length >= 1);
+
+  env.frames.at(-1)(1000);
+  const colShader = env.createdMaterials.find((m) => m.uniforms?.uFilter !== undefined && m.uniforms?.tState);
+  assert.ok(colShader, 'columns shader exposes uFilter');
+  assert.equal(colShader.uniforms.uFilter.value, 0, 'uFilter is 0 when no filter is active');
+
+  // Click "Working" button (index 1 in choices: all, working, job, hibernated, scheduled)
+  const before = updates.length;
+  bar.el.children[1].onclick();
+  assert.equal(updates.length, before + 1, 'odea:network-filter refreshes feedForestNew immediately');
+
+  env.frames.at(-1)(1016);
+  assert.equal(colShader.uniforms.uFilter.value, 1, 'uFilter is 1 when Working filter is active');
+  const tState = colShader.uniforms.tState.value.image.data;
+  assert.equal(tState[3], 1, 'kept column c1 has lit = 1');
+  assert.equal(tState[7], 0, 'dimmed column c2 has lit = 0');
+
+  // Clear filter ("All" button)
+  bar.el.children[0].onclick();
+  env.frames.at(-1)(1032);
+  assert.equal(colShader.uniforms.uFilter.value, 0, 'clearing filter restores uFilter = 0 immediately');
+});
