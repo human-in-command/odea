@@ -11,7 +11,8 @@ import { tp, tn } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 import { initials } from '../core/formats-pure.js';
 import { thumbnail } from '../attachments/attachments.js';
-import { deckBoardCount, deckCoverId, deckKindKey, deckPanels } from './for-you-deck-pure.js';
+import { pendingRemarkCount } from '../decks/decks-round-pure.js';
+import { deckBoardCount, deckExcerpt, deckImageMarks, deckKindKey, deckPanels, deckThumbIds } from './for-you-deck-pure.js';
 import { forYouCorner, threadBut } from './for-you-shared.js';
 
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
@@ -29,23 +30,39 @@ function openButton(deck, path) {
 }
 
 /**
- * The first image of the document, at its own proportions; a click and Enter open it. Until
- * the server sends the image (or says there is none usable), the title stands in for it.
+ * The images of the document, as thumbnails in three columns, each with its panel number and
+ * caption once the document is read; a single image is larger. A failing image keeps its place.
  * @param {DeckEntry} entry
  * @param {string} path
- * @returns {HTMLElement}
  */
-function deckCover(entry, path) {
+function deckThumbs(entry, path) {
   const { deck } = entry;
-  const title = h('p', { class: 'pt-dk-name faint', text: deck.title });
-  const id = deckCoverId(deck);
-  if (!id) return title;
-  const img = h('img', { class: 'pt-dk-img', alt: '' });
-  thumbnail(deck.thread_id, id, 'l')
-    .then((url) => { img.src = url; })
-    // no image to show: the title says what the document is, the button opens it
-    .catch(() => { /** @type {HTMLElement} */ (img.closest('.pt-dk-cover')).replaceWith(title); });
-  return h('button', { class: 'pt-dk-cover', type: 'button', 'aria-label': tp('msg.open'), onclick: () => navigate(path) }, img);
+  const { ids, more } = deckThumbIds(deck);
+  const labels = new Map();
+  const cells = ids.map((id) => {
+    const img = h('img', { alt: '' });
+    const label = h('figcaption', { class: 'pt-dk-thumb-cap' });
+    labels.set(id, label);
+    const cell = h('figure', { class: 'pt-dk-thumb' },
+      h('button', { class: 'pt-dk-thumb-open', type: 'button', 'aria-label': tp('msg.open'), onclick: () => navigate(path) }, img),
+      label);
+    thumbnail(deck.thread_id, id, 'l')
+      .then((url) => { img.src = url; })
+      .catch(() => { cell.classList.add('pt-dk-thumb-missing'); });
+    return cell;
+  });
+  if (more) cells.push(h('figure', { class: 'pt-dk-thumb pt-dk-more', text: `+${more}` }));
+  const el = h('div', { class: ids.length === 1 ? 'pt-dk-thumbs one' : 'pt-dk-thumbs' }, cells);
+  return {
+    el,
+    setMarks: (/** @type {Map<number, { panel: number, caption: string }>} */ marks) => {
+      for (const [id, label] of labels) {
+        const mark = marks.get(id);
+        label.textContent = mark ? [String(mark.panel), mark.caption].filter(Boolean).join(' · ') : '';
+      }
+    },
+    count: ids.length,
+  };
 }
 
 /**
@@ -80,16 +97,16 @@ function panelRows(blocks) {
 }
 
 /**
- * The boards of the document, the only count the pile's read does not carry; without the
- * server's answer the card keeps quiet, the document still says it.
+ * The document of the deck, read once the card is drawn: its panels, its images and the
+ * remarks not yet sent. Without the server's answer the card keeps quiet, the document still says it.
  * @param {DeckEntry} entry
- * @param {(blocks: DeckBlock[] | null | undefined) => void} tell
+ * @param {(doc: DeckDetail) => void} tell
  */
-async function loadBoards(entry, tell) {
+async function loadDoc(entry, tell) {
   try {
     /** @type {DeckDetail} */
     const doc = /** @type {DeckDetail} */ (await api('GET', `/api/v3/ui/threads/${entry.thread_id}/decks/${entry.deck.id}`));
-    tell(/** @type {DeckBlock[]} */ (/** @type {unknown} */ ((doc && doc.blocks) || [])));
+    tell(doc || /** @type {DeckDetail} */ ({}));
   } catch (e) {
     // a refused read leaves the counts as they are: nothing is guessed
   }
@@ -107,14 +124,21 @@ export function deckCard(entry) {
   const path = `/threads/${tid}/doc/t${deck.id}`;
   const author = deck.author || tp('pt.an_agent');
   const facts = deckFacts(deck);
+  const thumbs = deckThumbs(entry, path);
+  const excerpt = deckExcerpt(deck);
   const panels = h('ul', { class: 'pt-dk-panels' });
-  loadBoards(entry, (blocks) => {
+  const unsent = h('p', { class: 'pt-dk-unsent' });
+  loadDoc(entry, (doc) => {
+    const blocks = /** @type {DeckBlock[]} */ (/** @type {unknown} */ (doc.blocks || []));
     facts.setBoards(blocks);
     panels.replaceChildren(...panelRows(blocks));
+    thumbs.setMarks(deckImageMarks(blocks));
+    const pending = pendingRemarkCount(/** @type {any} */ (doc));
+    unsent.textContent = pending ? tn('pt.deck_unsent', pending) : '';
     window.dispatchEvent(new Event('pt-boards-read'));
   });
-  // an image makes the card taller than the pile's frame: it takes its height and scrolls
-  const tall = deckCoverId(deck) ? ' tall' : '';
+  // images make the card taller than the pile's frame: it takes its height and scrolls
+  const tall = thumbs.count ? ' tall' : '';
   return h('article', { class: `pt-card above pt-dk${tall}`, dataset: { rid: String(entry.request_id) }, 'aria-label': deck.title },
     h('div', { class: 'pt-stamp tard', 'aria-hidden': 'true', text: tp('pt.later') }),
     h('div', { class: 'pt-stamp suiv', 'aria-hidden': 'true', text: tp('pt.next_card') }),
@@ -127,7 +151,9 @@ export function deckCard(entry) {
       forYouCorner(deck, h('span', { class: 'pt-cage', text: ago(entry.created_at) }))),
     h('h2', { class: 'pt-ctitle', text: deck.title }),
     facts.el,
+    excerpt ? h('p', { class: 'pt-dk-excerpt', text: excerpt }) : null,
+    thumbs.el,
     panels,
-    deckCover(entry, path),
+    unsent,
     openButton(deck, path));
 }

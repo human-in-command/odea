@@ -7,12 +7,14 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { asksDecision, sections } from '../decks/decks-blocks-pure.js';
+import { asksDecision, isContent, isSection, sections } from '../decks/decks-blocks-pure.js';
+import { attachmentKind } from '../decks/decks-attachments-pure.js';
 import { isReading } from '../documents/all-documents-basics-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiDeckInboxItemJSON} Deck */
 
 export const DECK_PANELS_SHOWN = 12;
+export const DECK_THUMBS_SHOWN = 9;
 /** @typedef {import('../decks/decks-blocks-pure.js').DeckBlock} DeckBlock */
 
 /**
@@ -69,19 +71,59 @@ export function deckCoverId(d) {
     ? /** @type {number} */ (ids[0]) : null;
 }
 
+export const opensPanel = (b) => isSection(b) && !b.archived;
+
+/** The blocks the panels are read from: chapter headings are not panels. */
+const panelBlocks = (blocks) => (blocks || []).filter((b) => !(b && b.heading_only));
+
 /**
- * How many boards the document lays its blocks on: one per group its headings open.
+ * How many panels the document lays its blocks on.
  * @param {DeckBlock[] | null | undefined} blocks
  * @returns {number}
  */
-export function deckBoardCount(blocks) { return sections(blocks).length; }
+export function deckBoardCount(blocks) { return sections(panelBlocks(blocks), opensPanel).length; }
+
+/**
+ * @param {DeckBlock[] | null | undefined} blocks
+ * @returns {Map<number, { panel: number, caption: string }>} panel number and caption of each image, by attachment id
+ */
+export function deckImageMarks(blocks) {
+  const read = panelBlocks(blocks);
+  const groups = sections(read, opensPanel);
+  const numbers = new Map();
+  groups.forEach((g, i) => { if (g.head) numbers.set(g.head.id, i + 1); });
+  const marks = new Map();
+  const put = (/** @type {DeckBlock} */ b, /** @type {number} */ panel) => {
+    if (attachmentKind(b) === 'image' && !marks.has(/** @type {any} */ (b.attachment).id)) {
+      marks.set(/** @type {any} */ (b.attachment).id, { panel, caption: (b.caption || '').trim() });
+    }
+  };
+  groups.forEach((g, i) => g.blocks.forEach((b) => put(b, i + 1)));
+  for (const b of read) if (isContent(b) && numbers.has(/** @type {number} */ (b.panel))) put(b, /** @type {number} */ (numbers.get(/** @type {number} */ (b.panel))));
+  return marks;
+}
+
+/**
+ * @param {Deck} d
+ * @returns {{ ids: number[], more: number }} the images the card shows, and how many are left
+ */
+export function deckThumbIds(d) {
+  const ids = Array.isArray(d.preview_attachment_ids) ? d.preview_attachment_ids.filter((id) => Number.isInteger(id) && id > 0) : [];
+  return ids.length > DECK_THUMBS_SHOWN ? { ids: ids.slice(0, DECK_THUMBS_SHOWN - 1), more: ids.length - (DECK_THUMBS_SHOWN - 1) } : { ids, more: 0 };
+}
+
+/**
+ * @param {Deck} d
+ * @returns {string} the start of the document, as the server gives it
+ */
+export function deckExcerpt(d) { return typeof d.excerpt === 'string' ? d.excerpt.trim() : ''; }
 
 /**
  * @param {DeckBlock[] | null | undefined} blocks
  * @returns {{ panels: { title: string, choices: number }[], more: number }}
  */
 export function deckPanels(blocks) {
-  const all = sections(blocks).map((s) => ({ title: s.title, choices: s.blocks.filter(asksDecision).length }));
+  const all = sections(panelBlocks(blocks), opensPanel).map((s) => ({ title: s.title, choices: s.blocks.filter(asksDecision).length }));
   return all.length > DECK_PANELS_SHOWN
     ? { panels: all.slice(0, DECK_PANELS_SHOWN), more: all.length - DECK_PANELS_SHOWN }
     : { panels: all, more: 0 };
