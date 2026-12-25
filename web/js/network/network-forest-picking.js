@@ -7,6 +7,7 @@ import { nameBoxes } from './network-forest-names.js';
 import { pickTarget } from './network-forest-pick-pure.js';
 import { archPoints, MINUTE_MS as MINUTE } from './network-forest-messages-pure.js';
 import { lifeAt } from './network-forest-columns-pure.js';
+import { hasKeptParticipant, isColumnKept } from './network-forest-filter-pure.js';
 
 const HEAD_LIFT = 12;
 
@@ -30,21 +31,23 @@ export function screenOf(v, x, y, z) {
 export function pickAt(v, x, y) {
   const r = v.root.getBoundingClientRect(), at = levelOf(v.state.at);
   const minute = Math.floor(Date.now() / MINUTE) * MINUTE, atMs = minute + v.state.at * MINUTE;
+  const keptColumns = v.keptColumns ?? null;
   /** @type {{ id: string, points: { x: number, y: number }[] }[]} */
   const lines = [];
   const links = v.currentChoice ? linksOf(v.currentChoice, v.msg ? v.msg.threads : [], atMs) : null;
   const linked = links ? links.threads : null;
   for (const t of v.msg ? v.msg.threads : []) {
     const web = t.webs.find((/** @type {any} */ w) => atMs >= w.y0Ms && atMs < w.y1Ms);
-    if (!web || (linked && !linked.has(t.thread))) continue;
+    if (!web || (linked && !linked.has(t.thread)) || !hasKeptParticipant(web.people, keptColumns)) continue;
     for (const root of web.people) {
       const place = (v.shownPlaces ?? v.places).get(root);
       if (place) lines.push({ id: `thread:${t.thread}`, points: archPoints(place, web.node, web.h).map(([px, py, pz]) => screenOf(v, px, py + at, pz)) });
     }
   }
-  const columns = /** @type {{ id: string, x: number, y: number }[]} */ (answeringHeads(v.columns.map((/** @type {{ chain: any[], place: { x: number, z: number } }} */ column) =>
+  const keptCols = v.columns.filter((/** @type {{ chain: any[] }} */ column) => isColumnKept(column.chain[0].code, keptColumns));
+  const columns = /** @type {{ id: string, x: number, y: number }[]} */ (answeringHeads(keptCols.map((/** @type {{ chain: any[], place: { x: number, z: number } }} */ column) =>
     ({ id: column.chain[0].code, ...screenOf(v, column.place.x, at, column.place.z) })), links));
-  const heads = /** @type {{ id: string, x: number, y: number }[]} */ (answeringHeads(v.columns.filter((/** @type {any} */ column) => lifeAt(column.chain, atMs))
+  const heads = /** @type {{ id: string, x: number, y: number }[]} */ (answeringHeads(keptCols.filter((/** @type {any} */ column) => lifeAt(column.chain, atMs))
     .map((/** @type {{ chain: any[], place: { x: number, z: number } }} */ column) => {
       const p = screenOf(v, column.place.x, at + 2, column.place.z);
       return { id: column.chain[0].code, x: p.x, y: p.y - HEAD_LIFT };

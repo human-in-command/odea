@@ -37,7 +37,7 @@ void main() {
 }`;
 
 const SOLID = `
-uniform float uAt; uniform float uDist; uniform float uFocus;
+uniform float uAt; uniform float uDist; uniform float uFocus; uniform float uFilter;
 varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat, vL;
 void main() {
   float p = vSt, h = vF;
@@ -49,7 +49,7 @@ void main() {
   float e = vFlat > 0.5 ? 1.0 - smoothstep(0.4, 1.7, min(vU, 1.0 - vU) / max(fwidth(vU), 1e-5)) : 1.0 - smoothstep(0.12, 0.55, vE);
   float far = mix(0.46, 1.0, exp(-max(uAt - vY, 0.0) / 1000.0));
   float fog = mix(1.0, 0.45, smoothstep(1.0, 1.75, vZ / uDist));
-  float dim = mix(1.0, mix(0.22, 1.0, vL), uFocus);
+  float dim = mix(1.0, mix(0.22, 1.0, vL), max(uFocus, uFilter));
   vec3 c = hue * vS * m * q;
   if (h < 0.5) c += hue * 0.10 * q;
   c = mix(c, rim * (p < 0.5 ? 0.62 + 0.38 * m : 0.45 + 0.55 * m), e * (p < 0.5 ? 0.95 : 0.8));
@@ -59,7 +59,7 @@ void main() {
 }`;
 
 const GLASS = `
-uniform float uAt; uniform float uDist; uniform float uFocus;
+uniform float uAt; uniform float uDist; uniform float uFocus; uniform float uFilter;
 varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat, vL;
 void main() {
   float p = vSt;
@@ -72,14 +72,14 @@ void main() {
   float z = vY / 16.0, w = fwidth(z);
   float s = p > 2.5 ? (1.0 - smoothstep(0.20, 0.20 + w, abs(fract(z) - 0.5))) * (1.0 - smoothstep(0.3, 0.9, w)) : 0.0;
   float a = min(0.60, (0.12 + 0.30 * s) * (0.6 + 0.6 * vS) + 0.42 * e * thin);
-  float dim = mix(1.0, mix(0.22, 1.0, vL), uFocus);
+  float dim = mix(1.0, mix(0.22, 1.0, vL), max(uFocus, uFilter));
   gl_FragColor = vec4(mix(hue, mix(hue, vec3(1.0), 0.25), e), a * fog * far * dim);
 }`;
 
 const GLOW_VERTEX = `
 attribute vec2 aDir; attribute vec2 aNrm; attribute float aU; attribute float aFlat; attribute float aR;
 attribute vec3 aCol; attribute vec4 aMeta;
-uniform float uAt; uniform float uOff; uniform float uN; uniform sampler2D tState;
+uniform float uAt; uniform float uOff; uniform float uN; uniform float uFilter; uniform sampler2D tState;
 varying vec3 vC; varying float vX, vY;
 void main() {
   vec4 s = texture2D(tState, vec2((aMeta.x + 0.5) / uN, 0.25));
@@ -89,7 +89,7 @@ void main() {
   vec3 d = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - w));
   w += d * aDir.x * aR;
   vX = aDir.x; vY = w.y; vC = aCol;
-  bool on = floor(s.r + 0.5) < 0.5 && top > position.y + uOff;
+  bool on = floor(s.r + 0.5) < 0.5 && top > position.y + uOff && (uFilter < 0.5 || s.a > 0.5);
   gl_Position = on ? projectionMatrix * viewMatrix * vec4(w, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
@@ -142,7 +142,7 @@ function geometryOf(THREE, data, index) {
  * @returns {any} the columns of the forest: one object per view, its materials made once
  */
 export function makeColumns(THREE, light = false) {
-  const shared = { uAt: { value: 0 }, uOff: { value: 0 }, uN: { value: 1 }, uFocus: { value: 0 }, tState: { value: textureOf(THREE, 1) } };
+  const shared = { uAt: { value: 0 }, uOff: { value: 0 }, uN: { value: 1 }, uFocus: { value: 0 }, uFilter: { value: 0 }, tState: { value: textureOf(THREE, 1) } };
   const solid = new THREE.ShaderMaterial({ uniforms: { ...shared, uDist: { value: 1 }, uGlass: { value: 0 } },
     vertexShader: VERTEX, fragmentShader: SOLID, side: THREE.DoubleSide });
   const glass = new THREE.ShaderMaterial({ uniforms: { ...shared, uDist: { value: 1 }, uGlass: { value: 1 } },

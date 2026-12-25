@@ -4,6 +4,7 @@ import { doSessionName } from '../core/core.js';
 import { lifeAt } from './network-forest-columns-pure.js';
 import { PROJECT_DISTANCE, placeNames, sessionScore, threadScore, threadText } from './network-forest-names-pure.js';
 import { HUMAN_POINT } from './network-forest-messages-pure.js';
+import { hasKeptParticipant, isColumnKept } from './network-forest-filter-pure.js';
 
 const ELEMENT_KEEP_MS = 4000;
 
@@ -133,7 +134,7 @@ export function followNames(n, project) {
  * @param {{ atMs: number, at: number, camera: { x: number, y: number, z: number }, distance: number, width: number, height: number,
  *   columns: { chain: any[], place: { x: number, z: number } }[], threads: any[], subjects: Map<string, string>,
  *   islands: { repo: string, x: number, z: number, R: number, rgb?: [number, number, number] }[], works: Map<string, boolean>, chosen: string | null,
- *   links: { people: Map<string, number>, threads: Set<number> }, chrome?: { x: number, y: number, w: number, h: number }[] }} data
+ *   links: { people: Map<string, number>, threads: Set<number> }, keptColumns?: Set<string> | null, chrome?: { x: number, y: number, w: number, h: number }[] }} data
  * @param {(x: number, y: number, z: number) => { x: number, y: number, z: number }} project
  * @returns {{ inputs: any[], reserved: { x: number, y: number, w: number, h: number }[] }} the candidates by rank and the boxes kept free
  */
@@ -149,9 +150,14 @@ export function candidatesOf(n, data, project) {
   for (const box of data.chrome || []) reserved.push(box);
   /** @type {Set<string>} */
   const linkedRepos = new Set();
+  /** @type {Set<string>} */
+  const keptRepos = new Set();
+  const keptColumns = data.keptColumns ?? null;
   for (const col of data.columns) {
     const life = lifeAt(col.chain, data.atMs);
     if (!life) continue;
+    if (!isColumnKept(col.chain[0].code, keptColumns)) continue;
+    keptRepos.add(col.chain[0].sess.repo);
     if (data.chosen !== null && !data.links.people.has(col.chain[0].code)) continue;
     if (data.links.people.has(col.chain[0].code)) linkedRepos.add(col.chain[0].sess.repo);
     const working = data.works.get(life.code) === true;
@@ -169,6 +175,7 @@ export function candidatesOf(n, data, project) {
   const threads = [];
   for (const t of data.threads) for (const web of t.webs) {
     if (!(data.atMs >= web.y0Ms && data.atMs < web.y1Ms)) continue;
+    if (!hasKeptParticipant(web.people, keptColumns)) continue;
     if (data.chosen !== null && !data.links.threads.has(t.thread)) continue;
     const text = threadText(data.subjects.get(String(t.thread)) ?? '');
     const size = sizeOf(n, text, 'thread');
@@ -184,6 +191,7 @@ export function candidatesOf(n, data, project) {
   const projects = [];
   if (data.distance > PROJECT_DISTANCE) {
     for (const isl of data.islands) {
+      if (keptColumns && !keptRepos.has(isl.repo)) continue;
       if (data.chosen !== null && !linkedRepos.has(isl.repo)) continue;
       const dx = c.x - isl.x, dz = c.z - isl.z, q = Math.hypot(dx, dz);
       if (q <= 0) continue;
