@@ -1,8 +1,3 @@
-// Pure unit tests: what the card of a cut tool shows of its reconnection, step by
-// step.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/for-you/reconnect-card.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -22,7 +17,6 @@ test('in-progress steps follow one another, the page then the code', () => {
   const lien = reconnectState({ step: 'link', awaiting_code: true }, 'host');
   assert.equal(lien.view, 'lien');
   assert.ok(lien.code && lien.follow && lien.cancel);
-  // ZCode, Cursor: nothing to copy back, the machine waits for the login to finish.
   const attente = reconnectState({ step: 'link', awaiting_code: false }, 'host');
   assert.equal(attente.code, false);
   assert.match(attente.line, /J’attends/);

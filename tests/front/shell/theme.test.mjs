@@ -1,11 +1,3 @@
-// Pure unit tests: the theme and palette tokens of odea.css, the choice of theme /
-// palette / 3D style (theme-pure.js), the WCAG contrast >= 4.5:1 of all text in all
-// palettes (sideral, emeraude, cyan, forge, clair), the session hues in light mode
-// (tints-pure.js), the Mermaid variables and the pruning of network-style.js. Reads
-// files; neither DOM, nor server, nor browser.
-//
-// COMMAND (from the repository root):
-//   node tests/front/shell/theme.test.mjs
 
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -26,8 +18,6 @@ function cas(nom, f) {
   n += 1;
   try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
 }
-
-// -- reading the tokens --------------------------------------------------------
 
 // Every non-vendor stylesheet under web/ (odea.css, css/*.css, and any new
 // directory such as guest/) is held to the same token and color rules.
@@ -52,12 +42,10 @@ const CSS = [STATIC + 'odea.css', ...FEUILLES.map((f) => STATIC + 'css/' + f)]
   .map((f) => readFileSync(f, 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
 const ESTJETONS = /^\s*(?:--[\w-]+\s*:[^;]*;\s*|color-scheme\s*:[^;]*;\s*)*$/;
 
-/** Only theme and palette selectors may exempt hardcoded colors from the scan. */
 function isThemeTokenSelector(sel) {
   return /^(?::root|\[data-(?:theme|palette)(?:="[^"]+")?\])(?:\[data-(?:theme|palette)="[^"]+"\])*(?:\s+#view-reseau)?$/.test(sel.trim());
 }
 
-/** The token blocks: theme and palette rules whose body only has custom properties. */
 function blocs(cssText = CSS) {
   const out = [];
   const re = /([^{}]+)\{([^{}]*)\}/g;
@@ -119,8 +107,6 @@ const hex6 = (v) => {
   const h = v.replace('#', '');
   return '#' + (h.length === 3 ? [...h].map((c) => c + c).join('') : h).toLowerCase();
 };
-
-// -- no hardcoded color outside the token blocks ---------------------
 
 function findHardcodedColors(cssText) {
   let reste = cssText.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -219,8 +205,6 @@ cas('Mermaid: variables read from tokens, valid across all palettes', () => {
   }
 });
 
-// -- choice of theme, palettes and 3D style --------------------------------
-
 cas('choice: three values, anything else defaults to "system"', () => {
   assert.deepEqual(P.CHOICES, ['sombre', 'clair', 'systeme']);
   for (const c of P.CHOICES) assert.equal(P.normalizeChoice(c), c);
@@ -303,7 +287,6 @@ cas('network-style.js: dynamic art direction (g, i, j only) and discarded tracks
   assert.equal(R.DA.unite, 'fendu');
   assert.equal(R.DA.gardeFut, true);
   assert.equal(R.vault(), 0.22);
-  // Simulation of document.documentElement.dataset.style3d to check the Proxy on the fly
   const prevDoc = globalThis.document;
   try {
     globalThis.document = { documentElement: { dataset: { style3d: 'i' } } };
@@ -327,13 +310,10 @@ cas('network-style.js: dynamic art direction (g, i, j only) and discarded tracks
   }
 });
 
-// the bottom of the Network scene (#2186): the time strip leaves the thread counter visible at
-// its right, and the message without WebGL reads title above text.
 cas('the counter has a bounded width that the time strip leaves free', () => {
   const px = (rule) => Number(rule.exec(CSS)[1]);
   const widest = px(/\.ov-stats \{[^}]*max-width: (\d+)px/);
   const offset = px(/\.ov-stats \{[^}]*right: (\d+)px/);
-  // from 900 to 1279 px the strip stops at a fixed distance from the right
   const kept = [...CSS.matchAll(/\.ov-timeline \{[^}]*?[\s;{]right: (\d+)px/g)].map((m) => Number(m[1]));
   assert.equal(kept.length, 2);
   for (const right of kept) assert.ok(right >= widest + offset, `${right}px for a counter of ${widest + offset}px`);
@@ -380,13 +360,10 @@ cas('pre-render boot script reads the same keys and sets the same attributes', (
   assert.ok(!/theme-avant\.js"[^>]*\b(defer|async|type="module")/.test(html), 'ni defer, ni async, ni module');
 });
 
-// -- contrast of all text in all palettes --------------------
-
 const FONDS = ['bg', 'panel', 'panel-2'];
 // 3D Network: the scene follows the theme with its own tokens (`--scene-*`); its rules
-// (legend, labels, tools, tooltips) have their check in network/network-palette.test.mjs.
+// (legend, labels, tools, tooltips) have their check in tests/front/network/network-palette.test.mjs.
 const SCENE_SEL = /\.g(legend|label|tip|tool)\b|float-tooltip|graph-|scene-/;
-/** The tokens carried by `color:` outside the scene: text. */
 const TEXTES = [...new Set([...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
   .filter((r) => !SCENE_SEL.test(r[1]))
   .flatMap((r) => [...r[2].matchAll(/(?<![\w-])color\s*:\s*var\(--([\w-]+)/g)].map((x) => x[1])))]
@@ -416,8 +393,6 @@ for (const [nom, j] of TOUTES_PALETTES) {
   });
 }
 
-// -- the series of the charts -----------------------------------------------------
-
 // Machado, Oliveira & Fernandes (2009), full severity, on linear RGB.
 const DICHROMACY = {
   protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
@@ -425,7 +400,6 @@ const DICHROMACY = {
 };
 const SERIES = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5', 'chart-6', 'chart-other'];
 
-/** The color as a color-blind reader sees it. */
 function seenBy(kind, hex) {
   const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
     .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -433,7 +407,6 @@ function seenBy(kind, hex) {
     .map((c) => Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)).toString(16).padStart(2, '0')).join('');
 }
 
-/** How far apart two colors look (OKLab, x 100). */
 function apart(a, b) {
   const [x, y] = [T.oklab(a), T.oklab(b)];
   return 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
@@ -511,8 +484,6 @@ cas('inverted new pill and faceted silver activity diamond tokens hold across al
   assert.ok(!/\.nouveau[^{]*\{[^}]*--ed-bead-shadow/.test(CSS), 'no specular bead shadow on .nouveau pills');
 });
 
-// -- session hues and Mermaid in light mode --------------------------------
-
 cas('tints-pure: grounds for each theme match odea.css', () => {
   assert.deepEqual(T.DARK_BACKGROUNDS, FONDS.map((f) => hex6(SOMBRE[f])));
   assert.deepEqual(T.LIGHT_BACKGROUNDS, FONDS.map((f) => hex6(CLAIR[f])));
@@ -575,9 +546,6 @@ cas('Mermaid in light mode: node and note text >= 4.5:1', () => {
   assert.equal(tv.background, CLAIR.bg);
 });
 
-// -- Halo skin on all palettes -------------------------------
-
-/** A color `#rrggbb` or `rgba(r,g,b,a)` as [r, g, b, a]. */
 function rgba(v) {
   const s = v.trim();
   if (s.startsWith('#')) { const h = hex6(s).slice(1); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(1); }
@@ -586,7 +554,6 @@ function rgba(v) {
   return [+m[1], +m[2], +m[3], m[4] == null ? 1 : +m[4]];
 }
 const versHex = (c) => '#' + c.slice(0, 3).map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
-/** Opaque background, then veils on top (alpha): the composed color. */
 function compose(fond, ...voiles) {
   let c = rgba(fond).slice(0, 3);
   for (const v of voiles) { const [r, g, b, a] = rgba(v); c = [c[0] * (1 - a) + r * a, c[1] * (1 - a) + g * a, c[2] * (1 - a) + b * a]; }
@@ -612,14 +579,11 @@ for (const [nom, j] of [['sombre', SOMBRE], ['clair', CLAIR]]) {
   });
 }
 
-/** The composed backgrounds of the skin, on which text sits. */
 function fondsHalo(j) {
   return {
     // the aurora behind the page, its three halos stacked at their strongest (upper bound)
     aurore: compose(j.bg, j['aurore-1'], j['aurore-2'], j['aurore-3']),
-    // the user's bubble: panel tinted with both ends of the gradient
     bulle: compose(j.panel, j['bubble-1'], j['bubble-2']),
-    // the header and the tab bar: panel under a reflection
     barre: compose(j.panel, j['glass-reflection']),
   };
 }
@@ -628,10 +592,8 @@ const CSS_BRUT = readFileSync(STATIC + 'odea.css', 'utf8');
 const iHalo = CSS_BRUT.indexOf('===== Halo dressing =====');
 const HALO = iHalo < 0 ? '' : CSS_BRUT.slice(iHalo);
 
-/** The rules (selector, body) of a piece of stylesheet, @media included. */
 const regles = (txt) => [...txt.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
   .map((r) => ({ sel: r[1].trim(), corps: r[2] }));
-/** The layers of a `background:` (commas outside parentheses). */
 function couches(v) {
   const out = []; let prof = 0; let cur = '';
   for (const ch of v) {
@@ -844,10 +806,8 @@ cas('mobile: bottom tabs under the thumb — fixed, safe area, 44px targets', ()
   assert.match(decl('#app', 'padding-bottom') || '', /env\(safe-area-inset-bottom\)/, 'la page s’arrête au-dessus de la barre');
 });
 
-// GH #3: an opacity below 1 on text lowers its contrast under what the token tests
-// measure (--muted × 0.6 fails in every palette). On the Machines screen and its inventory
-// lines, no rule that carries text may lower it; a disabled control may, and so may the
-// listed decorations without text.
+// GH #3: opacity < 1 on text lowers contrast (--muted × 0.6 fails every palette);
+// forbidden on Machines text except disabled controls and listed non-text decorations.
 cas('Machines screen: no opacity below 1 on text (#view-postes, .inv-, .dp-)', () => {
   const SCOPE = /#view-postes|\.inv-|\.dp-/;
   const ALLOWED = /:disabled|\[aria-disabled/;
@@ -926,7 +886,6 @@ cas('thread-shell.css lifts max-width on wide Markdown blocks while keeping 76ch
     'a :has() rule ending on any element restyles the whole page at every insertion');
 });
 
-// The contrast table, for the report: node tests/front/shell/theme.test.mjs --rapport
 if (process.argv.includes('--rapport')) {
   for (const [nom, j] of TOUTES_PALETTES) {
     const f = fondsHalo(j);

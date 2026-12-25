@@ -1,8 +1,3 @@
-// Pure unit and fake-DOM tests for #503:
-// Operator billing tier override (Free / Paid) in Subscriptions & header ribbon.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/plans/billing-tier-override.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -370,14 +365,13 @@ test('Subscriptions drawer renders billing-tier choice for remote accounts only 
     assert.equal(btns[0].getAttribute('aria-pressed'), 'false');
     assert.equal(btns[1].getAttribute('aria-pressed'), 'true');
 
-    // A failing POST leaves the original active button untouched (no optimistic state).
+    // Failing POST leaves active button untouched (no optimistic state).
     failTier = true;
     btns[0].click();
     await new Promise((r) => setTimeout(r, 20));
     assert.equal(btns[0].getAttribute('aria-pressed'), 'false');
     assert.equal(btns[1].getAttribute('aria-pressed'), 'true');
 
-    // A successful POST sends billing_tier_override and refreshes the ribbon and view.
     failTier = false;
     calls.length = 0;
     btns[0].click();
@@ -388,7 +382,6 @@ test('Subscriptions drawer renders billing-tier choice for remote accounts only 
     assert.ok(calls.some((c) => c.method === 'GET' && c.url.startsWith('/api/v3/ui/quotas')), 'refreshPlans triggered');
     assert.ok(calls.some((c) => c.method === 'GET' && c.url.startsWith('/api/v3/machines')), 'view reloaded');
 
-    // Local accounts omit the billing-tier selector.
     const localCard = viewEl.querySelector('#sp-account-42');
     assert.ok(localCard, 'local subscription card rendered');
     localCard.click();

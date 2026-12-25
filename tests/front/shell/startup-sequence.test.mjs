@@ -1,16 +1,3 @@
-// Unit tests: the start of the interface. "session" and "pour-toi" start together,
-// without waiting for each other — the former start queued them, one round trip
-// lost (0.3 to 0.5 s on 4G). The "pour-toi" response, even if it arrives before the
-// session, only reaches the screen once the session is confirmed logged in; a 401
-// on the session keeps the code screen and nothing of "pour-toi" is displayed — the
-// server refuses "pour-toi" without a session anyway, and its rejection is handled:
-// it never shouts in the console.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/shell/startup-sequence.test.mjs
-//
-// startup-pure.js imports nothing: reads and screen are injected — Odea's DOM does
-// not exist here.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,8 +11,6 @@ const VISITEUR = { authenticated: false, login_required: false };
 
 test('both reads start together without waiting for each other', () => {
   const parties = [];
-  // `demarrer` is not allowed to wait for the session before starting "pour-toi": when
-  // the call returns, both reads have started.
   D.startUp(
     () => { parties.push('session'); return new Promise(() => {}); },
     () => { parties.push('pour-toi'); return new Promise(() => {}); },
@@ -38,7 +23,7 @@ test('leave starts both reads and returns their promises', async () => {
   const { session, pourToi } = D.leave(
     () => Promise.resolve(AUTHENTIFIEE),
     () => { promessePourToi = Promise.resolve({ questions: [1] }); return promessePourToi; });
-  assert.equal(pourToi, promessePourToi); // the same read, never a second one
+  assert.equal(pourToi, promessePourToi);
   assert.equal((await session).authenticated, true);
   assert.deepEqual(await pourToi, { questions: [1] });
 });
@@ -51,12 +36,12 @@ test('for-you arriving before session: displayed only after session confirms', a
     () => new Promise((r) => { rendreSession = r; }),
     () => new Promise((r) => { rendrePourToi = r; }),
     (reponse, prete) => { ouverte = prete; });
-  rendrePourToi({ questions: ['q1'] }); // the response arrives, the session does not
+  rendrePourToi({ questions: ['q1'] });
   await new Promise((r) => setTimeout(r, 0));
-  assert.equal(ouverte, null);          // nothing on screen: the session has not confirmed
+  assert.equal(ouverte, null);
   rendreSession(AUTHENTIFIEE);
   assert.deepEqual(await fini, AUTHENTIFIEE);
-  assert.ok(ouverte);                   // session confirmed: the response goes to the screen
+  assert.ok(ouverte);
   assert.deepEqual(await ouverte, { questions: ['q1'] });
 });
 
@@ -80,8 +65,8 @@ test('401 on session: nothing from for-you is displayed, error propagates', asyn
       () => Promise.resolve({ questions: ['q1'] }),
       () => { ouverte += 1; }),
     (e) => e.status === 401);
-  await new Promise((r) => setTimeout(r, 0)); // "pour-toi" has time to settle
-  assert.equal(ouverte, 0);                   // the code screen, nothing else
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(ouverte, 0);
 });
 
 test('unauthenticated visitor: nothing from for-you is displayed', async () => {
@@ -101,7 +86,7 @@ test('invitation (null open callback): authenticated session opens nothing on it
     () => Promise.resolve({ questions: [] }),
     null);
   assert.equal(reponse.authenticated, true);
-  assert.equal(ouverte, 0); // the arrival screen will decide
+  assert.equal(ouverte, 0);
 });
 
 test('rejection of an unconsumed for-you read is caught, never unhandled', async () => {
@@ -109,8 +94,6 @@ test('rejection of an unconsumed for-you read is caught, never unhandled', async
   const ecoute = (e) => criees.push(e);
   process.on('unhandledRejection', ecoute);
   try {
-    // Visitor not logged in: the server refuses the read (401) and nobody consumes it —
-    // the rejection must not blow up.
     await D.startUp(
       () => Promise.resolve(VISITEUR),
       () => Promise.reject(Object.assign(new Error('session'), { status: 401 })),

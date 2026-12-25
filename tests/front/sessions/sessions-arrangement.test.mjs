@@ -1,10 +1,3 @@
-// Pure unit tests: Sessions v2, arranged by what there is to do — À nettoyer
-// (unreachable, without thread, mute), Au travail (by thread, the hottest at the
-// top), En veille (by repository); search, real effect of the
-// selection (sessions-pure.js — no import, neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/sessions/sessions-arrangement.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -29,10 +22,6 @@ const S = (id, o = {}) => ({ id, code: `c${id}`, role: `Session ${id}`, repo: 'd
   metrics: { percent: 20, in_turn: false }, ...o });
 const ids = (l) => l.map((x) => (x.s ? x.s.id : x.id));
 
-// -- the arrangement rule -----------------------------------------------------------------
-
-// to clean = nobody needs it any more — unreachable, otherwise without an open
-// thread; never a session at work.
 cas('unreachable, then without thread: to clean, in this reason order', () => {
   const r = P.arrangeSessions([S(2, { no_open_thread: true }), S(1, { state: 'injoignable' })], NOW);
   assert.deepEqual(r.nettoyer.map((x) => [x.s.id, x.raison]), [[1, 'injoignable'], [2, 'sans_fil']]);
@@ -55,8 +44,6 @@ cas('at work without open thread: at work, never to clean', () => {
   assert.equal(r.nettoyer.length, 0);
 });
 
-// without the activity response, the single rule read from the line (turn in progress
-// or busy, or a message less than 3 min old).
 cas('working: in turn, busy, or message less than 3 min ago; otherwise idle', () => {
   const r = P.arrangeSessions([
     S(1, { metrics: { percent: 30, in_turn: true } }),
@@ -82,8 +69,6 @@ cas('shownState: "tour" takes precedence over listening, never over unreachable'
   assert.equal(P.shownState(S(1, { state: 'injoignable', metrics: { in_turn: true } })), 'injoignable');
   assert.equal(P.shownState(S(1)), 'ecoute');
 });
-
-// -- Au travail, by thread -------------------------------------------------------------------
 
 const T = (id, recents, sessions = [], min = 1) => ({ id, recent: recents, last_activity_at: ilYa(min), sessions });
 
@@ -112,15 +97,11 @@ cas('a thread where it does not participate does not count; without any thread, 
   assert.deepEqual(g.map((x) => (x.fil ? x.fil.id : null)), [20, null]);
 });
 
-// -- En veille, by repository ------------------------------------------------------------------
-
 cas('by repository: fullest first, then alphabetical, "sans depot" last', () => {
   const l = [S(1, { repo: 'b' }), S(2, { repo: 'aucun' }), S(3, { repo: 'a' }), S(4, { repo: 'c' }), S(5, { repo: 'c' })];
   assert.deepEqual(P.groupByRepo(l).map((g) => [g.depot, ids(g.sessions)]),
     [['c', [4, 5]], ['a', [3]], ['b', [1]], [null, [2]]]);
 });
-
-// -- search, machines, ring, selection --------------------------------------------------
 
 cas('search: every word, case and accents ignored, on name, repo, machine, model, thread', () => {
   const l = [S(1, { role: 'Éprouveur dashboards', repo: 'web-portal' }),

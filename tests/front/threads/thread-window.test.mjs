@@ -1,8 +1,3 @@
-// Pure unit tests: the thread window (#721) — its address parameter (`?frame=window`), the
-// navigation that keeps it, and where a clicked link opens (paths-pure.js; neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/threads/thread-window.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

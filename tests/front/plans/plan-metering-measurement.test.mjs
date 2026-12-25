@@ -1,20 +1,3 @@
-// Pure unit test: the "last known measurement" of the plans indicator and its state
-// (age, short cause). The bug: when the measurement failed (429 from Anthropic), the
-// header showed a frozen figure without age or cause (the age was hidden under
-// 1440 px).
-// The trend follows the shortest window the provider measures (5 h for Claude and
-// GLM, cycle for Cursor), and the existing rule stays whole — no curve without two
-// measurements, no delta without the point it needs.
-// The curve unrolled 24 h, the delta comes in several forms (30 min, 1 h, 24 h —
-// always from the same measurement). The consumption of the week — tokens per hour
-// slot and per provider, from the timeline of /v2/activite/historique (the source of
-// the Network view).
-//
-// COMMAND (from the repository root):
-//   node tests/front/plans/plan-metering-measurement.test.mjs
-//
-// plan-metering.js imports nothing (neither DOM nor core.js): it evaluates on its
-// own.
 
 import { REQUEST_HIST_MIN, QUOTA_READ_CODES, normalizeQuotaReadCode, shortCause, localizeCause, accountCause,
          measureLast, shownWindows, mainScope, scopeLabel, windowBurn, blockState, shortWindow,
@@ -40,7 +23,6 @@ function egal(nom, got, attendu) {
 const NOW = Date.parse('2026-10-07T18:40:00Z');
 const il_y_a = (min) => new Date(NOW - min * 60000).toISOString();
 
-// -- structured quota failure codes (zero prose regex) --------------------------
 egal('7 canonical quota read codes exposed',
   Object.keys(QUOTA_READ_CODES).sort(),
   ['auth_failed', 'no_endpoint', 'no_machine', 'no_recent_rate_limit', 'rate_limited', 'read_failed', 'unmeasured']);
@@ -92,7 +74,6 @@ egal('unknown prose falls back cleanly detail EN', localizeCause('raw adapter de
   'the quota could not be read for a technical reason');
 setAppLanguage('fr');
 
-// -- accountCause: structured code resolution ------------------------------------
 egal('lisible non avec code',
   accountCause({ quota_readable: { state: 'no', code: 'rate_limited', reason: 'HTTP 429' }, machines: [] }),
   'rate_limited');
@@ -114,7 +95,6 @@ egal('un poste sur deux en erreur : l\'autre mesure',
 egal('aucune erreur', accountCause({ quota_readable: { state: 'yes' }, machines: [{ error: null, error_code: null }] }), null);
 egal('compte nu', accountCause({}), null);
 
-// -- derniereMesure: the freshest measurement per window, nothing erased ---------
 const q = (window, utilization, min) => ({ window, utilization, measured_at: il_y_a(min) });
 const cs = [
   { id: 1, quotas: [q('5h', 10, 25), q('week', 87, 25)] },
@@ -126,13 +106,11 @@ egal('5h : la plus fraîche (compte 2)', f[0].utilization, 40);
 egal('semaine : seule mesure connue gardée', f[1].utilization, 87);
 egal('rien mesuré : rien', measureLast([{ quotas: [] }, {}]), []);
 
-// -- blockState: age, stale, structured cause ------------------------------------
 const compte429 = { quotas: [q('5h', 10, 45), q('week', 87, 45)],
   quota_readable: { state: 'yes', code: null, reason: null },
   machines: [{ error_code: 'rate_limited', error: '429', seen_at: il_y_a(1) }] };
 let e = blockState([compte429], NOW);
 egal('429 à 45 min : dégradé', [e.degrade, e.stale, e.causeCode, e.cause, Math.round(e.ageS / 60)], [true, false, 'rate_limited', '429', 45]);
-// xAI observed 100% refusal window + unmeasured structured code
 const xaiObserved100 = {
   quotas: [{ window: 'week', utilization: 100, reliability: 'observed', measured_at: il_y_a(4) }],
   quota_readable: { state: 'no', code: 'unmeasured', reason: 'adapter xai does not implement lire_quotas() : no quota endpoint measured for xAI subscriptions' },
@@ -151,8 +129,6 @@ egal('sain : rien à dire', [e.degrade, e.stale, e.cause], [false, false, null])
 const perimeSansCause = { quotas: [q('5h', 10, 90)], quota_readable: { state: 'yes' }, machines: [] };
 e = blockState([perimeSansCause], NOW);
 egal('périmé sans cause : l\'âge seul', [e.degrade, e.stale, e.cause], [true, true, null]);
-// observed: stale measurement; one machine got rate_limited, another only defers,
-// the third has an older auth_failed: most recent failing code ("429") stays.
 const differeApres429 = { quotas: [q('week', 70, 85)], quota_readable: { state: 'yes' },
   machines: [{ error_code: 'rate_limited', error: '429', seen_at: il_y_a(3) }, { error: null, error_code: null, seen_at: il_y_a(1) },
            { error_code: 'auth_failed', error: '401', seen_at: il_y_a(3000) }] };
@@ -203,7 +179,6 @@ for (const prose of [
   setAppLanguage('fr');
 }
 
-// -- fenetreCourte: the shortest measured window ------------------------------
 egal('5h avant semaine (Claude, GLM)', shortWindow([{ quotas: [q('week', 87, 5), q('5h', 10, 5)] }]), '5h');
 egal('cycle seul (Cursor)', shortWindow([{ quotas: [q('cycle', 54, 5)] }]), 'cycle');
 egal('5h gagne sur tous les comptes', shortWindow(
@@ -212,11 +187,10 @@ egal('semaine avant cycle', shortWindow([{ quotas: [q('cycle', 54, 5), q('week',
 egal('solde seul : pas de fenêtre de temps', shortWindow([{ quotas: [q('solde USD', 12.5, 5)] }]), null);
 egal('rien mesuré : rien', shortWindow([{ quotas: [] }, {}]), null);
 
-// -- serieFenetre ------
 const HIST = { measurements: [
-  { tool_account_id: 7, window: '5h', utilization: 10, measured_at: il_y_a(1500) },     // outside the 24 h
-  { tool_account_id: 8, window: '5h', utilization: 99, measured_at: il_y_a(40) },       // another account
-  { tool_account_id: 7, window: 'week', utilization: 88, measured_at: il_y_a(40) },  // another window
+  { tool_account_id: 7, window: '5h', utilization: 10, measured_at: il_y_a(1500) },
+  { tool_account_id: 8, window: '5h', utilization: 99, measured_at: il_y_a(40) },
+  { tool_account_id: 7, window: 'week', utilization: 88, measured_at: il_y_a(40) },
   { tool_account_id: 7, window: '5h', utilization: 20, measured_at: il_y_a(90) },
   { tool_account_id: 7, window: '5h', utilization: 30, measured_at: il_y_a(40) },
   { tool_account_id: 7, window: '5h', utilization: 34, measured_at: il_y_a(10) },
@@ -251,26 +225,22 @@ const sc = windowSerie({ id: 7 }, { measurements: [
 ] }, 'cycle', NOW);
 egal('cycle : deux points lus', sc.length, 2);
 
-// -- jetonsParFournisseur: the consumption of the week ----------------------
-// The response of GET /v2/activite/historique: debut + pas_min + sessions, each with
-// its slots (debut, entree, sortie) — the source of the timeline of the Network
-// view, reused as is.
 const H = (min) => new Date(NOW - min * 60000).toISOString();
 const HIST_ACT = {
   start: H(180), step_min: 60,
   sessions: [
     { id: 1, tool: 'claude-code', slices: [
-      { start: H(180), input: 100, output: 50 },   // slot 0
-      { start: H(60), input: 10, output: 5 },      // slot 2
+      { start: H(180), input: 100, output: 50 },
+      { start: H(60), input: 10, output: 5 },
     ] },
     { id: 2, tool: 'zcode', slices: [
-      { start: H(120), input: 700, output: 300 },  // slot 1
+      { start: H(120), input: 700, output: 300 },
     ] },
     { id: 3, tool: 'cursor-agent', slices: [
-      { start: H(180), input: 7, output: 3 },      // slot 0
+      { start: H(180), input: 7, output: 3 },
     ] },
     { id: 4, tool: 'cursor-ide', slices: [
-      { start: H(120), input: 2, output: 1 },      // slot 1: same Cursor plan
+      { start: H(120), input: 2, output: 1 },
     ] },
     { id: 5, tool: 'humain', slices: [ { start: H(180), input: 999, output: 999 } ] },
   ],
@@ -288,7 +258,6 @@ egal('une tranche hors fenêtre est ignorée', tokensByProvider({
   sessions: [{ id: 1, tool: 'zcode', slices: [{ start: H(180), input: 1, output: 1 }] }],
 }, 2).get('zai'), [0, 0]);
 
-// -- reperesSemaine: the discreet 7-day gridlines -------
 const rep = weekMarkers(168);
 egal('bande des dernières 24 h à x=144..168', rep.bande24h, { x: 144, largeur: 24 });
 egal('8 coches quotidiennes de x=168 à x=0', rep.coches.map((c) => c.x),
@@ -299,7 +268,6 @@ egal('les bords (x=168 et x=0) sont marqués bord', rep.coches.map((c) => c.bord
   [true, false, false, false, false, false, false, true]);
 egal('série de 24 h ou moins : pas de bande 24 h partielle', weekMarkers(24).bande24h, null);
 
-// -- ecartConso: comparison with the previous period ----------------
 egal('HIST_DEMANDE_MIN couvre au moins 48 h + marge', REQUEST_HIST_MIN >= 2880 + 30, true);
 const claude48h = windowSerie({ id: 1 }, { measurements: [
   { tool_account_id: 1, window: 'week', utilization: 28, measured_at: il_y_a(2885) },
@@ -309,7 +277,6 @@ const claude48h = windowSerie({ id: 1 }, { measurements: [
   { tool_account_id: 1, window: 'week', utilization: 94, measured_at: il_y_a(5) },
 ] }, 'week', NOW, REQUEST_HIST_MIN);
 egal('Claude 24 h : 13 points', windowBurn(claude48h, NOW, 1440), 13);
-// Reset of a 5 h window in the middle of the current period (30 → 0.5 → 6)
 const glmReset = windowSerie({ id: 3 }, { measurements: [
   { tool_account_id: 3, window: '5h', utilization: 10, measured_at: il_y_a(125) },
   { tool_account_id: 3, window: '5h', utilization: 20, measured_at: il_y_a(62) },
@@ -318,7 +285,6 @@ const glmReset = windowSerie({ id: 3 }, { measurements: [
   { tool_account_id: 3, window: '5h', utilization: 4, measured_at: il_y_a(5) },
 ] }, '5h', NOW, REQUEST_HIST_MIN);
 egal('GLM 1 h avec remise à zéro : (30−20) + 1 + (4−1) = 14', windowBurn(glmReset, NOW, 60), 14);
-// Gentle sliding decay (12.0 → 11.5): not confused with a reset
 const glissant = [
   { t: Date.parse(il_y_a(65)), v: 10 },
   { t: Date.parse(il_y_a(32)), v: 12 },
@@ -326,12 +292,10 @@ const glissant = [
   { t: Date.parse(il_y_a(2)), v: 11.5 },
 ];
 egal('décroissance douce : 0 brûlé', windowBurn(glissant, NOW, 30), 0);
-// Nothing made up: no reading near the start of the period, or none inside it
 egal('aucune lecture avant la période : null', windowBurn(glissant.slice(2), NOW, 30), null);
 egal('lecture trop loin du début : null', windowBurn([glissant[0], glissant[3]], NOW, 30), null);
 egal('aucune lecture dans la période : null', windowBurn(glissant.slice(0, 2), NOW, 30), null);
 
-// -- scoped limits (Anthropic week + Fable, Google Gemini + Claude/GPT) ----------
 const qs = (scope, window, utilization, min) => ({ scope, window, utilization, measured_at: il_y_a(min) });
 const anthropic = [{ id: 1, quotas: [qs('fable', 'week', 35, 5), qs('', 'week', 74, 5)] }];
 const anthShown = shownWindows(anthropic);
@@ -369,7 +333,6 @@ egal('scopeLabel court et long',
   [scopeLabel(''), scopeLabel('fable'), scopeLabel('claude-gpt'), scopeLabel('claude-gpt', { short: true })],
   ['Tout l’abonnement', 'Fable', 'Claude et GPT', 'Cl·GPT']);
 
-// -- importance ordering, backup classification, binding window & fold storage ---
 egal('weeklyTokenTotal somme les tranches positives et ignore vide/null',
   [weeklyTokenTotal(null), weeklyTokenTotal([]), weeklyTokenTotal([10, 0, 25, -3])],
   [0, 0, 35]);
@@ -427,7 +390,6 @@ egal('writePlansFolded/readPlansFolded persiste la préférence',
    writePlansFolded(fakeStorage, false), readPlansFolded(fakeStorage)],
   [true, true, '1', true, false]);
 
-// -- pace severity, longest window, OpenRouter free requests & manual-only ordering ---
 const inDays = (days) => new Date(NOW + days * 86400 * 1000).toISOString();
 const inHours = (hours) => new Date(NOW + hours * 3600 * 1000).toISOString();
 
@@ -492,8 +454,6 @@ setAppLanguage('en');
 
 setAppLanguage('fr');
 
-// -- 7-day credit curve: percentage points burned per 4 h bucket ---------------------
-// Six buckets of one hour ending at NOW keep the cases readable.
 const HOUR_MS = 3600 * 1000;
 const at = (hoursAgo) => new Date(NOW - hoursAgo * HOUR_MS).toISOString();
 const reading = (id, scope, window, hoursAgo, utilization) =>
@@ -501,13 +461,13 @@ const reading = (id, scope, window, hoursAgo, utilization) =>
 const grid = { buckets: 6, bucketMs: HOUR_MS };
 
 const steady = { measurements: [
-  reading(1, '', 'week', 7, 10),   // before the 7 "days": baseline only
-  reading(1, '', 'week', 5.5, 12), // bucket 0: +2
-  reading(1, '', 'week', 4.5, 15), // bucket 1: +3
-  reading(1, '', 'week', 4.2, 15), // bucket 1: +0
-  reading(1, '', 'week', 0.5, 16), // bucket 5: +1, the rise of the gap lands on the later reading
-  reading(2, '', 'week', 0.5, 90), // another account: not ours
-  reading(1, '', '5h', 0.5, 80),   // another window: not this curve
+  reading(1, '', 'week', 7, 10),
+  reading(1, '', 'week', 5.5, 12),
+  reading(1, '', 'week', 4.5, 15),
+  reading(1, '', 'week', 4.2, 15),
+  reading(1, '', 'week', 0.5, 16),
+  reading(2, '', 'week', 0.5, 90),
+  reading(1, '', '5h', 0.5, 80),
 ] };
 egal('weekCreditBurn: rises per bucket, gaps stay null, foreign rows ignored',
   weekCreditBurn([1], steady, 'week', NOW, grid),
@@ -516,9 +476,9 @@ egal('weekCreditBurn: rises per bucket, gaps stay null, foreign rows ignored',
 const reset = { measurements: [
   reading(1, '', 'week', 5.5, 97),
   reading(1, '', 'week', 4.5, 100),
-  reading(1, '', 'week', 3.5, 0),  // reset: restarts from 0, nothing negative
+  reading(1, '', 'week', 3.5, 0),
   reading(1, '', 'week', 2.5, 4),
-  reading(1, '', 'week', 1.5, 3.5), // sliding ease: counts nothing
+  reading(1, '', 'week', 1.5, 3.5),
   reading(1, '', 'week', 0.5, 5),
 ] };
 egal('weekCreditBurn: a reset or a fall restarts from the new value, never negative',
@@ -527,7 +487,7 @@ egal('weekCreditBurn: a reset or a fall restarts from the new value, never negat
 
 const scopes = { measurements: [
   reading(5, '', 'week', 5.5, 20),
-  reading(5, '', 'week', 4.5, 26),       // the old account-wide scope, until bucket 1
+  reading(5, '', 'week', 4.5, 26),
   reading(5, 'gemini', 'week', 2.5, 77),
   reading(5, 'gemini', 'week', 1.5, 78),
   reading(5, 'claude-gpt', 'week', 2.5, 40),
@@ -563,7 +523,6 @@ egal('scopeCreditCurves: fewer than two readable scopes is not a multi-scope she
   [scopeCreditCurves(['gemini'], [5], scopes, 'week', NOW, grid),
    scopeCreditCurves(['gemini', 'autre'], [5], scopes, 'week', NOW, grid),
    scopeCreditCurves(null, [5], scopes, 'week', NOW, grid),
-   // a duplicate scope counts once
    scopeCreditCurves(['gemini', 'gemini', 'claude-gpt'], [5], scopes, 'week', NOW, grid)],
   [null, null, null,
    [{ scope: 'gemini', points: [null, null, null, 0, 1, 3], total: 4, peak: 3 },

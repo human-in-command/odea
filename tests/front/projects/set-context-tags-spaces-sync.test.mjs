@@ -1,6 +1,4 @@
-// Fast unit test: clicking a project space pill (setContextTags) refreshes the header
-// spaces selector without a double GET or page reload, hiding an emptied default space.
-// COMMAND: node --test tests/front/projects/set-context-tags-spaces-sync.test.mjs
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spaceChoices } from '../../../web/js/core/context-filter-pure.js';
@@ -228,13 +226,11 @@ test('setContextTags refreshes header spaces once and hides an emptied default s
   await cf.refreshSpaces();
   await repos.loadRepositories();
 
-  // Before the click, the default space has project_count 1 and is visible in the selector.
   assert.deepEqual(
     spaceChoices(cf.currentContextFilter(), cf.currentSpaces(), 'fr').map((c) => c.mode),
     ['all', 'default', 'work'],
   );
 
-  // Open the header popover to verify live DOM re-render on refreshSpaces().
   const cfPop = elementsById.get('context-filter-pop');
   cfPop.hidden = false;
 
@@ -248,13 +244,11 @@ test('setContextTags refreshes header spaces once and hides an emptied default s
   onClick({ stopPropagation() {} });
   await new Promise((r) => setTimeout(r, 0));
 
-  // Exactly one PUT followed by one GET /api/v3/ui/spaces (no double call).
   assert.deepEqual(calls, [
     'PUT /api/v3/ui/projects/1/spaces',
     'GET /api/v3/ui/spaces?context=all',
   ]);
 
-  // The emptied default space is immediately hidden from the header selector.
   assert.deepEqual(
     spaceChoices(cf.currentContextFilter(), cf.currentSpaces(), 'fr').map((c) => c.mode),
     ['all', 'work'],

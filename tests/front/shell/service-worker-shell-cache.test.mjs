@@ -1,13 +1,3 @@
-// Tests of the service worker: sw.js loaded in a sandbox — fake caches, a fake
-// network, a fake self; no browser. The behaviour held there: the re-preloading of the
-// shell only starts once despite simultaneous requests, the front version is only read
-// once per navigation — set again at each one, the SW staying alive from one load to
-// the next — (not one per served file), and the vendor cache — separate from the
-// shell — survives a change of front version. The rest keeps its former reflexes:
-// offline degradation, cached page as a fallback.
-//
-// COMMAND (from the repository root):
-//   node tests/front/shell/service-worker-shell-cache.test.mjs
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 const SW = readFileSync(fileURLToPath(new URL('../../../web/pwa/sw.js', import.meta.url)), 'utf8');
 const ORIGINE = 'https://odea.test';
 
-// A response sufficient for the SW: body, status, clone, json.
 function reponse(corps, statut = 200) {
   return {
     ok: statut >= 200 && statut < 300,
@@ -28,15 +17,11 @@ function reponse(corps, statut = 200) {
   };
 }
 
-// The environment of a case: named caches (name -> path -> response), a network that
-// serves `contenus` and the current version. The arrays keep what the SW asked the
-// network for and put in cache; `changerVersion` and `changerReseau` drive the network
-// during a case (deployment, outage).
 function environnement({ version, contenus = {}, horsLigne = false, feuilles = [], modules = undefined, strictAddAll = false }) {
   const nomsCaches = new Map();
-  const fetchAppels = [];   // each file requested from the network (excluding the version)
-  const versionsLues = [];  // each read of /api/v3/ui/version
-  const addAllAppels = [];  // each addAll started, with its list
+  const fetchAppels = [];
+  const versionsLues = [];
+  const addAllAppels = [];
   let versionCourante = version;
   let modulesCourants = modules;
   let coupe = horsLigne;
@@ -95,7 +80,6 @@ function environnement({ version, contenus = {}, horsLigne = false, feuilles = [
            changerReseau: (enLigne) => { coupe = !enLigne; } };
 }
 
-// sw.js loaded once per case: it sets its listeners on the fake self.
 function charger(env) {
   const ecouteurs = {};
   const self = {
@@ -110,7 +94,6 @@ function charger(env) {
   return ecouteurs;
 }
 
-// A request passed to the SW's fetch handler: its response promise.
 function requete(ecouteurs, chemin, mode = 'same-origin') {
   let tenue = null;
   ecouteurs.fetch({ request: { url: ORIGINE + chemin, mode }, respondWith: (p) => { tenue = p; } });
@@ -136,21 +119,21 @@ await cas('new version: concurrent requests trigger a single shell precache', as
   const ecouteurs = charger(env);
   const reponses = await Promise.all(FICHIERS.map((c) => requete(ecouteurs, c)));
   assert.equal(env.addAllAppels.length, 1, 'addAll parti ' + env.addAllAppels.length + ' fois');
-  assert.deepEqual([...env.nomsCaches.keys()].sort(), ['odea-racine-v2']);  // the old cache purged
+  assert.deepEqual([...env.nomsCaches.keys()].sort(), ['odea-racine-v2']);
   for (let i = 0; i < FICHIERS.length; i += 1)
-    assert.equal(reponses[i].body, FICHIERS[i] + ' v2');  // served from the new shell, not the old one
+    assert.equal(reponses[i].body, FICHIERS[i] + ' v2');
 });
 
 await cas('single navigation: ten subresources, single version check', async () => {
   const env = environnement({ version: 'v1', contenus: { '/': 'page v1', ...corpsNeufs('v1') } });
-  env.nomsCaches.set('odea-racine-v1', cachePlein('v1'));  // up to date: nothing to re-preload
+  env.nomsCaches.set('odea-racine-v1', cachePlein('v1'));
   const ecouteurs = charger(env);
   const navigation = requete(ecouteurs, '/', 'navigate');
   const reponses = await Promise.all(FICHIERS.map((c) => requete(ecouteurs, c)));
   await navigation;
   assert.equal(env.versionsLues.length, 1, 'versions lues : ' + env.versionsLues.length);
-  assert.equal(env.addAllAppels.length, 0);  // cache up to date, no re-preloading
-  assert.deepEqual(env.fetchAppels, ['/']);  // the files come from the cache, not from the network
+  assert.equal(env.addAllAppels.length, 0);
+  assert.deepEqual(env.fetchAppels, ['/']);
   for (let i = 0; i < FICHIERS.length; i += 1)
     assert.equal(reponses[i].body, FICHIERS[i] + ' v1');
 });
@@ -159,17 +142,16 @@ await cas('two navigations with version change: re-read on each, v2 shell precac
   const contenus = { '/': 'page v1', ...corpsNeufs('v1') };
   const env = environnement({ version: 'v1', contenus });
   const ecouteurs = charger(env);
-  await requete(ecouteurs, '/', 'navigate');  // navigation 1: version v1 fills the cache
+  await requete(ecouteurs, '/', 'navigate');
   await requete(ecouteurs, '/static/js/app.js');
   assert.deepEqual(env.versionsLues, ['v1']);
   const prechargesAvant = env.addAllAppels.length;
-  // A deployment happens: version v2 is served, the page and the files change
   env.changerVersion('v2');
   Object.assign(contenus, { '/': 'page v2', ...corpsNeufs('v2') });
-  await requete(ecouteurs, '/', 'navigate');  // navigation 2, the SW stayed alive
+  await requete(ecouteurs, '/', 'navigate');
   const r = await requete(ecouteurs, '/static/js/app.js');
-  assert.deepEqual(env.versionsLues, ['v1', 'v2']);  // one read per navigation
-  assert.equal(env.addAllAppels.length - prechargesAvant, 1);  // a single re-preloading
+  assert.deepEqual(env.versionsLues, ['v1', 'v2']);
+  assert.equal(env.addAllAppels.length - prechargesAvant, 1);
   assert.deepEqual([...env.nomsCaches.keys()].sort(), ['odea-racine-v2']);
   assert.equal(r.body, '/static/js/app.js v2');
 });
@@ -179,10 +161,10 @@ await cas('failed version check: next navigation reads version again', async () 
   const env = environnement({ version: 'v1', contenus });
   env.nomsCaches.set('odea-racine-v1', cachePlein('v1'));
   const ecouteurs = charger(env);
-  env.changerReseau(false);  // offline: the read fails, the shell degrades
+  env.changerReseau(false);
   const r = await requete(ecouteurs, '/static/js/app.js');
   assert.equal(r.body, '/static/js/app.js v1');
-  env.changerReseau(true);  // back online, a deployment has happened
+  env.changerReseau(true);
   env.changerVersion('v2');
   Object.assign(contenus, { '/': 'page v2', ...corpsNeufs('v2') });
   await requete(ecouteurs, '/', 'navigate');
@@ -200,7 +182,7 @@ await cas('new version: separate vendor cache is not purged', async () => {
     ['/static/vendor/katex/katex.min.js', reponse('katex')],
   ]));
   const ecouteurs = charger(env);
-  const r = await requete(ecouteurs, '/static/js/app.js');  // the version change goes through here
+  const r = await requete(ecouteurs, '/static/js/app.js');
   assert.equal(r.body, '/static/js/app.js v2');
   assert.ok(env.nomsCaches.has('odea-vendor-1'), 'le cache vendor a survécu au changement de version');
   assert.equal(env.nomsCaches.get('odea-vendor-1').get('/static/vendor/mermaid/mermaid.min.js').body, 'mermaid');
@@ -221,7 +203,7 @@ await cas('offline: unreadable version falls back to existing shell cache', asyn
   env.nomsCaches.set('odea-racine-v1', cachePlein('v1'));
   const ecouteurs = charger(env);
   const r = await requete(ecouteurs, '/static/js/app.js');
-  assert.equal(r.body, '/static/js/app.js v1');  // the app degrades, it does not break
+  assert.equal(r.body, '/static/js/app.js v1');
 });
 
 await cas('offline: navigation serves page from cache', async () => {
@@ -248,14 +230,14 @@ await cas('static/css/ stylesheet known by version joins shell and is served fro
   const feuille = '/static/css/essai.css';
   const env = environnement({ version: 'v2', feuilles: [feuille],
                               contenus: { ...corpsNeufs('v2'), [feuille]: 'feuille v2' } });
-  env.nomsCaches.set('odea-racine-v1', cachePlein('v1'));  // former shell, without the stylesheet
+  env.nomsCaches.set('odea-racine-v1', cachePlein('v1'));
   const ecouteurs = charger(env);
   const tenue = requete(ecouteurs, feuille);
   assert.ok(tenue, 'le SW laisse passer la feuille au réseau');
   assert.equal((await tenue).body, 'feuille v2');
   assert.equal(env.addAllAppels.length, 1);
   assert.ok(env.addAllAppels[0].includes(feuille), 'la feuille manque au shell préchargé');
-  assert.deepEqual(env.fetchAppels.filter((c) => c === feuille), []);  // served from the cache
+  assert.deepEqual(env.fetchAppels.filter((c) => c === feuille), []);
 });
 
 const SHELL_CORE_FILES = {
@@ -312,7 +294,7 @@ await cas('online precache 404 cleans empty cache, triggers SW update, and serve
   const env = environnement({
     version: 'v2',
     strictAddAll: true,
-    contenus: { '/static/js/app.js': '/static/js/app.js v2' },  // other hardcoded modules 404
+    contenus: { '/static/js/app.js': '/static/js/app.js v2' },
   });
   env.nomsCaches.set('odea-racine-v1', cachePlein('v1'));
   const ecouteurs = charger(env);
@@ -327,7 +309,7 @@ await cas('online precache failure still degrades to stale cache when live fetch
   const env = environnement({
     version: 'v2',
     strictAddAll: true,
-    contenus: {},  // live asset also returns 404
+    contenus: {},
   });
   env.nomsCaches.set('odea-racine-v1', cachePlein('v1'));
   const ecouteurs = charger(env);

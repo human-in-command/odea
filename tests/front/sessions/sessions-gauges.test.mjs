@@ -1,4 +1,4 @@
-// two named gauges (work, context), a single threshold rule.
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../../../web/js/sessions/sessions-pure.js';

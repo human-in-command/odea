@@ -1,10 +1,3 @@
-// Pure unit tests: the arrangement of threads into sections — Pinned, My threads,
-// Waiting, Background, Between agents, Quiet, Closed (thread-sections-pure.js — no
-// import, neither DOM nor network). The thread column and "Pour toi" classify with
-// the same function.
-//
-// COMMAND (from the repository root):
-//   node tests/front/threads/thread-sections.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -124,10 +117,8 @@ cas('isFolded: saved preference wins, otherwise section default', () => {
   assert.equal(P.isFolded(s, { agents: false }), false);
   assert.equal(P.isFolded({ key: 'miens', foldedByDefault: false }, { miens: true }), true);
   assert.equal(P.isFolded(s, null), true);
-  assert.equal(P.isFolded(s, { agents: 'oui' }), true); // non-boolean value: ignored
+  assert.equal(P.isFolded(s, { agents: 'oui' }), true);
 });
-
-// -- the marks (Pinned, Waiting, Background) --------------------------------------
 
 const marque = (kind, extra) => ({ mark: { kind, note: null, depuis: ilYa(1), ...extra } });
 
@@ -172,7 +163,7 @@ cas('marks: the mark overrides the old boolean; without a mark, `epingle` means 
   // "For You" serves the same marks in the contract words
   assert.deepEqual(['pin', 'waiting', 'background'].map((k) => P.brandOf(fil(1, marque(k)))),
     ['epingle', 'attente', 'fond']);
-  assert.equal(P.brandOf(fil(1, marque('inconnue'))), null); // unknown type: no mark
+  assert.equal(P.brandOf(fil(1, marque('inconnue'))), null);
 });
 
 cas('marks: the menu — Pin, Waiting…, Background', () => {
@@ -193,7 +184,6 @@ cas('menu: mark set — no remove entry, the set mark checked among the three ma
     [['epingle', 'Épingler', false], ['attente', 'En attente…', true], ['fond', 'De fond', false]]);
   assert.deepEqual(P.brandItems('fond').map((i) => [i.kind, i.action, i.checked]),
     [['epingle', 'Épingler', false], ['attente', 'En attente…', false], ['fond', 'De fond', true]]);
-  // The help of the ticked entry states the toggle.
   assert.equal(P.brandItems('epingle')[0].help, 'posée — cliquer pour la retirer');
   assert.equal(P.brandItems('attente')[1].help, 'posée — cliquer pour la retirer');
   assert.equal(P.brandItems('fond')[2].help, 'posée — cliquer pour la retirer');
@@ -204,7 +194,6 @@ cas('menu: click toggles — the ticked entry yields null gesture (DELETE expect
     const coche = P.brandItems(k).find((i) => i.checked);
     assert.equal(P.clickGesture(coche), null);
   }
-  // Without a mark set, each entry sets its mark.
   assert.deepEqual(P.brandItems(null).map((i) => P.clickGesture(i)), ['epingle', 'attente', 'fond']);
 });
 
@@ -215,7 +204,7 @@ cas('sinceDays: "depuis N j" at full days, "depuis aujourd’hui" before', () =>
   assert.equal(P.sinceDays(ilYa(3 * 24 + 5), MAINTENANT), 'depuis 3 j');
   assert.equal(P.sinceDays(null, MAINTENANT), '');
   assert.equal(P.sinceDays('n/a', MAINTENANT), '');
-  assert.equal(P.sinceDays(ilYa(-2), MAINTENANT), 'depuis aujourd’hui'); // clock running ahead
+  assert.equal(P.sinceDays(ilYa(-2), MAINTENANT), 'depuis aujourd’hui');
   // The server returns microseconds: read, not unreadable.
   assert.equal(P.sinceDays('2026-10-05T10:00:00.123456Z', MAINTENANT), 'depuis 3 j');
 });
@@ -235,10 +224,7 @@ cas('"new" follows the last visible message, not the human’s', () => {
   const fil = (extra) => ({ last_message_id: 20, last_visible_message_id: 18, ...extra });
   assert.equal(P.isNew(fil({ last_message_author: 'autre@host', last_message_silent: false }), 17, moi), true);
   assert.equal(P.isNew(fil({ last_message_author: 'autre@host', last_message_silent: false }), 18, moi), false);
-  // the last visible message is the human's: not "new", even if the seen marker is
-  // behind
   assert.equal(P.isNew(fil({ last_visible_message_id: 20, last_message_author: moi, last_message_silent: false }), 10, moi), false);
-  // a silent line does not describe the visible message: the visible id is compared
   assert.equal(P.isNew(fil({ last_message_author: null, last_message_silent: true }), 17, moi), true);
   assert.equal(P.isNew(fil({ last_visible_message_id: null, last_message_author: null, last_message_silent: true }), 0, moi), false);
   // field absent: the former behaviour, on last_message_id

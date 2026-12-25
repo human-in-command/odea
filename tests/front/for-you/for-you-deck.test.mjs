@@ -1,5 +1,4 @@
-// Decks in the "For you" pile, and their line in the thread (#1676, #2308).
-//   node --test tests/front/for-you/for-you-deck.test.mjs
+
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { asksHuman, deckBoardCount, deckEntries, deckPreviewIds, deckKindKey, deckSignature,
@@ -35,10 +34,8 @@ test('questions and decks share one pile, the longest wait first', () => {
 });
 
 test('a deck answered in its document leaves the pile when the server says so', () => {
-  // the server stops waiting: the turn moves
   assert.deepEqual(deckEntries({ decks: [deck(1, { turn: 'agent' })] }), []);
   assert.deepEqual(deckEntries({ decks: [deck(1, { turn: 'agent' })] }), []);
-  // a new delivery of the same deck asks again
   assert.equal(deckEntries({ decks: [deck(1, { ready_at: '2026-02-01T00:00:00Z' })] }).length, 1);
 });
 
@@ -75,7 +72,6 @@ test('a deck answering again does not rebuild the pile for nothing', () => {
 const choices = [{ key: 'kept', label: 'Keep' }, { key: 'to_redo', label: 'Redo', resume: true }];
 const panel = (status) => ({ id: 1, type: 'text', content: 'x', choices, status });
 
-/** A browser storage, shared by the drafts of two pages as after a reload. */
 function fakeStorage() {
   const kept = new Map();
   return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)),
@@ -111,7 +107,6 @@ test('a remark recorded before a refused Send is not posted again', async () => 
   const first = await send({ draft: 'wider', refuse: true, store });
   await assert.rejects(first.run, /refused/);
   assert.equal(first.kept.readDocument(4), '');
-  // the deck opened, or the page reloaded: the field is empty
   const again = await send({ store });
   await again.run;
   assert.deepEqual(again.calls, [['feedback']]);

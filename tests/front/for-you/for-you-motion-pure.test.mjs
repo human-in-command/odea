@@ -1,4 +1,3 @@
-// Run: node --test tests/front/for-you/for-you-motion-pure.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

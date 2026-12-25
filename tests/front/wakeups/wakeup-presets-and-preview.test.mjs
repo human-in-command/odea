@@ -1,9 +1,3 @@
-// Pure unit tests: scheduling a wake-up "for a human" — quick choices, "every [days]
-// at HH:MM", end by date or by number of occurrences, long text (a preset), summary
-// in plain words — wakeups-pure.js (no import, neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/wakeups/wakeup-presets-and-preview.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

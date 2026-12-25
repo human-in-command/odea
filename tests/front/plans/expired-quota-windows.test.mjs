@@ -1,6 +1,4 @@
-// Unit tests for the P1 expired-quota-window fix: a quota window whose reset has
-// already elapsed carries no current signal — it must be dropped from the shown
-// windows, tiered as 'stale', and never count towards a ribbon group's saturation.
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -15,8 +13,7 @@ import {
 const NOW = Date.parse('2026-12-15T20:00:00Z');
 
 const activeWeek = { scope: '', window: 'week', utilization: 85, measured_at: '2026-12-15T19:30:00Z', resets_at: '2026-12-20T09:00:00Z' };
-// Distinct scope: e.g. a secondary provider scope stuck at 100% next to an active scope.
-// A same-scope pair would be deduplicated by measureLast before shownWindows filters it.
+// Distinct scope: same-scope pairs would be deduplicated by measureLast before shownWindows filters.
 const expiredWeek = { scope: 'claude-gpt', window: 'week', utilization: 100, measured_at: '2026-12-15T15:00:00Z', resets_at: '2026-12-14T08:47:00Z' };
 const noResetDay = { scope: '', window: 'day', utilization: 40, measured_at: '2026-12-15T19:30:00Z' };
 
@@ -44,7 +41,6 @@ test('shownWindows drops elapsed-reset windows when now is given', () => {
 test('levelTier returns stale for an elapsed-reset window', () => {
   assert.equal(levelTier(expiredWeek, false, NOW), 'stale');
   assert.equal(levelTier(activeWeek, false, NOW), 'warn');
-  // Without now, the reading keeps its level-only tier.
   assert.equal(levelTier(expiredWeek, false), 'blocked');
 });
 

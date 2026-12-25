@@ -1,8 +1,3 @@
-// Pure unit tests: "Pour toi" no longer flickers — a re-read updates in place: an
-// unchanged card keeps its node, only a new question enters, ages do not count.
-//
-// COMMAND (from the repository root):
-//   node tests/front/for-you/for-you-in-place-updates.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -22,8 +17,6 @@ function cas(nom, f) {
 const Q = { request_id: 7, content: 'Quel choix ?', options: ['A — x', 'B — y'], recommended: 0, late: false,
   created_at: '2026-10-30T09:00:00Z', thread_id: 3 };
 const sig = (key, s) => ({ key, sig: s });
-
-// -- signatures -------------------------------------------------------------------
 
 cas('the signature of a question ignores ages', () => {
   assert.equal(P.questionSignature({ ...Q, age_min: 3 }, 'but'), P.questionSignature({ ...Q, age_min: 4 }, 'but'));
@@ -45,8 +38,6 @@ cas('the signature of a thread ignores ages but tracks "new" (browser state)', (
   assert.notEqual(P.threadSignature(f, false), P.threadSignature(f, true));
   assert.notEqual(P.threadSignature(f, false), P.threadSignature({ ...f, excerpts: [{ excerpt: 'y' }] }, false));
 });
-
-// -- comparerCles: what stays, what changes ----------------------------------------
 
 cas('nothing changed: everything stays, order does not move', () => {
   const d = P.compareKeys(new Map([[1, 'a'], [2, 'b']]), [sig(1, 'a'), sig(2, 'b')]);
@@ -91,8 +82,6 @@ cas('nothing drawn, or nothing to draw', () => {
   assert.equal(P.compareKeys(new Map(), []).moved, false);
 });
 
-// -- actionCarte: the fate of the top card -----------------------------------------
-
 cas('same question, nothing changed: the card stays (node, input, formulas)', () => {
   assert.equal(P.cardAction({ rid: 7, sig: 's' }, { rid: 7, sig: 's' }), 'garder');
 });
@@ -112,7 +101,6 @@ cas('no more card', () => {
 });
 
 cas('a question entering behind the card does not touch it (same card, its own signature)', () => {
-  // The stack receives a more recent question: the top card is the previous one.
   const dessus = P.questionSignature(Q, 'but');
   assert.equal(P.cardAction({ rid: 7, sig: dessus }, { rid: 7, sig: P.questionSignature({ ...Q, age_min: 9 }, 'but') }), 'garder');
 });

@@ -1,5 +1,4 @@
-// The wording of the quota forecasts (quota-forecast-pure.js).
-// COMMAND: node --test tests/front/plans/quota-forecast.test.mjs
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
@@ -79,12 +78,8 @@ test('a window is found under its former spelling', () => {
 });
 
 
-// -- a limit longer than a week ----------------------------------------------------
-
 const sec = (iso) => Date.parse(`2026-12-${iso}:00Z`) / 1000;
 const MONTH_START = '2026-12-01T00:00:00Z', MONTH_END = '2027-01-01T00:00:00Z';
-// One point burned every morning from the 1st to the 5th and on the 8th; three more while
-// nothing was measured, from the 5th at noon to the 8th at eight.
 const MONTH = {
   starts_at: MONTH_START, gaps: [[sec('05T12:00'), sec('08T08:00')]],
   readings: [1, 2, 3, 4, 5].flatMap((d) => [[sec(`0${d}T08:00`), d - 1], [sec(`0${d}T12:00`), d]])

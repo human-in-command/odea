@@ -1,12 +1,4 @@
-// Unit and regression tests for the redesigned "Intelligence levels" panel (#662):
-// - Resting view: 5 cognitive tiers with 1st try, honest status, immediate fallback,
-//   excluded summary pill, and lock treatment without gold on Max tier.
-// - Progressive disclosure: exact server-ordered active chain (1..N), same-provider
-//   multi-model grouping (+N models), structured excluded reasons (offline, busy,
-//   saturated, retry_at cooldown, supervised, manual, non-ZDR, unmeasured, suspended).
-// - Graceful fallback when additive backend fields are absent (joining quotaAccounts).
-// - Guardrails: line caps, sw.js & index.html parity, acyclic graph, zero innerHTML,
-//   zero emojis, token-only WCAG CSS (never color: var(--chart-*)), FR/EN i18n parity.
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -162,7 +154,6 @@ test('buildLevelsCascade renders exact server order, groups multi-model provider
   assert.equal(std.primary.unmeasuredFree, true);
   assert.equal(std.primary.usage24hTokens, '203 M');
   assert.equal(std.primaryMeta.tierTag, 'Gratuit non-plafonné');
-  // Active: 1 selected + 1 grouped opencode runner (+1 extra model) + 1 google paid runner = 3
   assert.equal(std.active.length, 3);
   assert.deepEqual(std.active.map((c) => c.step), [1, 2, 3]);
   assert.deepEqual(std.active[1].extraModels, ['free-alt-2']);
@@ -279,7 +270,6 @@ test('the kind switch marks its answer, shows no older answer while a kind loads
     const chosen = [];
     const onKind = (kind) => chosen.push(kind);
 
-    // A kind still loading: the switch is drawn, its checked button is that kind, no card of an older answer.
     const loading = renderLevelsPanel(null, names, () => {}, false, [], 'open', onKind);
     const kinds = find(loading, isKind);
     assert.equal(kinds.length, 4);
@@ -288,17 +278,14 @@ test('the kind switch marks its answer, shows no older answer while a kind loads
     assert.equal(find(loading, (n) => (n.className || '').includes('lv-card')).length, 0);
     assert.match(loading.textContent, /Lecture/);
 
-    // Keys move the choice from the checked kind (ArrowRight), and a click chooses another kind.
     const open = kinds.find((k) => k.dataset.levelKind === 'open');
     open.listeners.keydown[0]({ key: 'ArrowRight', preventDefault() {} });
     kinds.find((k) => k.dataset.levelKind === 'client_zdr').listeners.click[0]({ stopPropagation() {} });
     assert.deepEqual(chosen, ['no_supervised', 'client_zdr']);
 
-    // An answer for the kind drawn: its cards are drawn, under the checked kind. (The kind focus
-    // of the last choice is cleared first: it needs a browser frame, which Node does not have.)
+    // Reset expansion state before redrawing: clearing focus needs a browser frame Node lacks.
     resetLevelsExpansion();
     const answered = renderLevelsPanel(view, names, () => {}, false, [], 'none', onKind);
-    // One resting card per cognitive level (five), whatever the view carries for each.
     assert.equal(find(answered, (n) => (n.className || '').includes('lv-card')).length, 5);
     const answeredKinds = find(answered, isKind);
     assert.equal(answeredKinds.find((k) => k.attributes['aria-checked'] === 'true').dataset.levelKind, 'none');

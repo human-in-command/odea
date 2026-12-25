@@ -1,7 +1,3 @@
-// Unit tests for guest gateway proposals shown in For you.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/for-you/gateway-proposals.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

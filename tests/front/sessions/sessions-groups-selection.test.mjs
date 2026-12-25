@@ -1,9 +1,3 @@
-// Pure unit tests: the Sessions screen — "Tout sélectionner" on the visible list and
-// per group, grouping by machine, memory of the folded groups (sessions-pure.js — no
-// import, neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/sessions/sessions-groups-selection.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -22,8 +16,6 @@ function cas(nom, f) {
 const s = (id, machine, extra) => ({ id, machine, ...extra });
 const ids = (l) => l.map((x) => x.id);
 const tout = () => true;
-
-// -- grouping by machine ------------------------------------------------------------
 
 cas('groups by machine: alphabetical machine order, received order kept inside the group', () => {
   const r = P.groupByMachine([s(1, 'thinkpad'), s(2, 'demo'), s(3, 'thinkpad'), s(4, 'demo')]);
@@ -58,8 +50,6 @@ cas('a session machine in group: the counts of each group', () => {
   const r = P.groupByMachine([s(1, 'a'), s(2, 'a'), s(3, 'b')]);
   assert.deepEqual(r.map((g) => g.lignes.length), [2, 1]);
 });
-
-// -- selection -------------------------------------------------------------------------
 
 const cochableImpair = (x) => x.id % 2 === 1;
 
@@ -115,8 +105,6 @@ cas('toggling one group does not affect other groups', () => {
   const r = P.toggleSelection(gs[0].lignes, new Set(), tout);
   assert.deepEqual([...r], [1]);
 });
-
-// -- memory of the folded groups -------------------------------------------------------
 
 cas('folds: tolerant reading (empty, unreadable, wrong type)', () => {
   assert.deepEqual([...P.readFolds(null)], []);

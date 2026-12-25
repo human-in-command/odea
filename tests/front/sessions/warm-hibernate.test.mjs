@@ -1,7 +1,3 @@
-// Pure unit tests: warm hibernation operator settings & distinct Hibernated session state (#478).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/sessions/warm-hibernate.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -228,7 +224,6 @@ test('validateWarmHibernateForm enforces exact server bounds and optional fallba
   try {
     I.setAppLanguage('en');
 
-    // Exact min bounds pass, blank fallbacks omitted
     const minOk = WH.validateWarmHibernateForm({
       idleMinutes: '10',
       contextMin: '10000',
@@ -241,7 +236,6 @@ test('validateWarmHibernateForm enforces exact server bounds and optional fallba
       warm_hibernate_context_min: 10000,
     });
 
-    // Exact max bounds pass with fallbacks
     const maxOk = WH.validateWarmHibernateForm({
       idleMinutes: '240',
       contextMin: '500000',
@@ -256,7 +250,6 @@ test('validateWarmHibernateForm enforces exact server bounds and optional fallba
       warm_hibernate_fallback_tokens: 100000000,
     });
 
-    // Out-of-range idle delay
     const idleLow = WH.validateWarmHibernateForm({ idleMinutes: '9', contextMin: '50000' });
     assert.equal(idleLow.ok, false);
     assert.equal(idleLow.field, 'idleMinutes');
@@ -266,7 +259,6 @@ test('validateWarmHibernateForm enforces exact server bounds and optional fallba
     assert.equal(idleHigh.ok, false);
     assert.equal(idleHigh.field, 'idleMinutes');
 
-    // Out-of-range context floor
     const ctxLow = WH.validateWarmHibernateForm({ idleMinutes: '45', contextMin: '9999' });
     assert.equal(ctxLow.ok, false);
     assert.equal(ctxLow.field, 'contextMin');
@@ -275,7 +267,6 @@ test('validateWarmHibernateForm enforces exact server bounds and optional fallba
     assert.equal(ctxHigh.ok, false);
     assert.equal(ctxHigh.field, 'contextMin');
 
-    // Out-of-range fallback floors
     const reqLow = WH.validateWarmHibernateForm({ idleMinutes: '45', contextMin: '50000', fallbackRequests: '0' });
     assert.equal(reqLow.ok, false);
     assert.equal(reqLow.field, 'fallbackRequests');
@@ -292,7 +283,6 @@ test('validateWarmHibernateForm enforces exact server bounds and optional fallba
     assert.equal(tokHigh.ok, false);
     assert.equal(tokHigh.field, 'fallbackTokens');
 
-    // Non-integer rejected
     const badFloat = WH.validateWarmHibernateForm({ idleMinutes: '45.5', contextMin: '50000' });
     assert.equal(badFloat.ok, false);
     assert.equal(badFloat.field, 'idleMinutes');
@@ -345,7 +335,6 @@ test('strict ground truth: hibernated sessions are never classified as open or a
   assert.deepEqual(tabs.hibernated.map((s) => s.id), [2, 3]);
   assert.deepEqual(tabs.ended.map((s) => s.id), [4]);
 
-  // sessions-pure never counts or arranges hibernated sessions as active
   assert.equal(S.lineState(hibEnded), 'injoignable');
   assert.equal(S.lineState(hibNoEnd), 'injoignable');
   const summary = S.openSummary([active, hibEnded, hibNoEnd, ended]);
@@ -458,7 +447,6 @@ test('UI controllers render warm hibernation controls, hibernated sessions tab a
   const { peopleCard } = await import(web('js/participants/participants.js'));
   t.after(() => unregisterPoll('auto-handoff'));
 
-  // 1. auto-handoff renders warm-hibernate fields and toggles warm_hibernate_enabled.
   startSuccessorAuto();
   await new Promise((r) => setTimeout(r, 0));
   elementsById.get('releve-auto-btn').listeners.click[0]({ stopPropagation() {} });
@@ -477,7 +465,6 @@ test('UI controllers render warm hibernation controls, hibernated sessions tab a
   await whToggle.listeners.click[0]({ stopPropagation() {} });
   assert.deepEqual(putBodies[0], { warm_hibernate_enabled: true });
 
-  // 2. sessions.js renders the hibernated tab with .ss-hib-badge.
   await loadSessions(true);
   const viewSessions = elementsById.get('view-sessions');
   const hibTab = findAll(viewSessions, (n) => n.tagName === 'BUTTON' && textOf(n).startsWith(I.tp('wh.tab')))[0];
@@ -485,7 +472,6 @@ test('UI controllers render warm hibernation controls, hibernated sessions tab a
   hibTab.listeners.click[0]({ stopPropagation() {} });
   assert.ok(findAll(viewSessions, (n) => n.classList.contains('ss-hib-badge')).length >= 1, 'ss-hib-badge must render on hibernated session row');
 
-  // 3. participants.js renders .ppl-hib and .lm.hibernated for a hibernated participant.
   const card = peopleCard({
     id: 10,
     state: 'active',

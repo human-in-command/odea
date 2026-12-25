@@ -1,8 +1,3 @@
-// Pure unit tests: the automatic answer threshold of a project on its sheet — the choices it
-// offers ("same as global" or one of the four values) and the body each one writes.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/projects/project-auto-answers-pure.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

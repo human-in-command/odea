@@ -1,6 +1,4 @@
-// Wave 3b: the unused "Default" space is hidden, and project spaces are visually
-// separated from ZDR/compliance marks on the Projects screen.
-// COMMAND: node --test tests/front/projects/projects-spaces-zdr.test.mjs
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -179,7 +177,6 @@ const keysOf = (spaces) => spaces.map((s) => s.key);
 
 test('visibleSpaces hides the unused default space when another space exists', () => {
   assert.deepEqual(keysOf(visibleSpaces(UNUSED_DEFAULT_SPACES)), ['work', 'personal']);
-  // A non-default space with no project is never hidden: only the default is.
   const withEmptyOther = [
     { key: 'default', label: 'Default', is_default: true, project_count: 0 },
     { key: 'labo', label: 'Labo', is_default: false, project_count: 0 },
@@ -231,27 +228,22 @@ test('spaceChoices hides the unused default from the header menu unless it is th
 });
 
 test('nextProjectSpaces falls back to the first visible non-default space when "All" is turned off', () => {
-  // Unused default: the first visible non-default space takes its place.
   assert.deepEqual(nextProjectSpaces([], true, 'all', UNUSED_DEFAULT_SPACES), {
     spaces: ['work'],
     all_spaces: false,
   });
-  // Used default (project_count 1): the historical behavior is preserved.
   assert.deepEqual(nextProjectSpaces([], true, 'all', USED_DEFAULT_SPACES), {
     spaces: ['default'],
     all_spaces: false,
   });
-  // Missing count is never read as unused.
   assert.deepEqual(nextProjectSpaces([], true, 'all', NO_COUNT_SPACES), {
     spaces: ['default'],
     all_spaces: false,
   });
-  // The default is the only space: it stays, nothing is hidden.
   assert.deepEqual(nextProjectSpaces([], true, 'all', ONLY_DEFAULT_SPACES), {
     spaces: ['default'],
     all_spaces: false,
   });
-  // The other transitions are unchanged.
   assert.deepEqual(nextProjectSpaces(['work'], false, 'all', UNUSED_DEFAULT_SPACES), {
     spaces: [],
     all_spaces: true,

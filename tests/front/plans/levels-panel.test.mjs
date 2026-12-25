@@ -1,8 +1,3 @@
-// Unit tests for the pure logic of the "Levels" panel (web/js/plans/levels-panel-pure.js): the name
-// of a model with its effort, the line of each level, how full a subscription is, the trend
-// line, the handoffs and launches.
-//
-// COMMAND (from the repository root): node --test tests/front/plans/levels-panel.test.mjs
 
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
@@ -12,7 +7,6 @@ import { modelName, accountFilling, trendText, trendPaths, handoffLines, launchL
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 const NAMES = new Map([['anthropic', 'Claude'], ['google', 'Google']]);
 
-// A view as served by GET /api/v3/ui/model-selection/panel.
 const VIEW = {
   levels: [
     { rank: 10, reason: 'best_quota', chosen: { model: 'glm-5.3', effort: '', provider: 'zai', rank: 10 }, candidates: [] },
@@ -64,9 +58,7 @@ test('a model is named with its effort, given apart or in its identifier', () =>
 
 test('how full a subscription is', () => {
   assert.deepEqual(accountFilling(VIEW, 'anthropic'), { filling: 22, trend: '↗ +4', history: [23, null, 18, 22] });
-  // no reading now: the curve stays, without a figure
   assert.equal(accountFilling({ accounts: [{ provider: 'zai', filling: null, history: [1, 2] }] }, 'zai').filling, null);
-  // not measured, or not enough to draw
   assert.equal(accountFilling(VIEW, 'google'), null);
   assert.equal(accountFilling(VIEW, 'cursor'), null);
   assert.equal(accountFilling(null, 'zai'), null);
@@ -83,10 +75,8 @@ test('the trend line breaks at a gap, and its top is 100 or more', () => {
   const p = trendPaths([0, 100, null, 50, 50], 40, 23);
   assert.equal((p.line.match(/M/g) || []).length, 2);
   assert.ok(p.line.startsWith('M0.0 21.5L10.0 1.5'));
-  // a single point draws nothing
   assert.deepEqual(trendPaths([null, 5, null], 40, 23), { line: '', area: '' });
   assert.deepEqual(trendPaths([], 40, 23), { line: '', area: '' });
-  // above 100, the highest value is the top
   assert.ok(trendPaths([0, 200], 40, 23).line.endsWith('40.0 1.5'));
 });
 
@@ -96,7 +86,6 @@ test('a handoff and a launch open their thread, else their session', () => {
   assert.deepEqual([hs[0].how, hs[0].from, hs[0].model], ['auto', 'Neon 4 · high', 'Opus 5.5 · medium']);
   assert.equal(hs[1].how, 'requested');
   assert.equal(hs[1].from, '');
-  // the same model on both sides is said once
   const same = { model: 'claude-opus-5-5', effort: 'high' };
   assert.equal(handoffLines({ handoffs: [{ from: same, to: same }] })[0].from, '');
 
@@ -105,28 +94,10 @@ test('a handoff and a launch open their thread, else their session', () => {
   assert.deepEqual(ls.map((x) => x.warn), [true, false, false]);
   assert.deepEqual(ls.map((x) => x.href), ['/threads/12', '/threads/13', null]);
   assert.equal(ls[2].model, 'Opus 5.5 · high');
-  // never more than fits without scrolling
   assert.equal(launchLines({ launches: Array(20).fill(VIEW.launches[0]) }).length, LIST_MAX);
   assert.deepEqual(handoffLines(null), []);
 });
 
-// A blocked provider that also has a healthy candidate on the level could have served it:
-// its own saturation does not explain the choice, so the note blames no one.
-
-
-// A blocked provider is skipped, not the whole note: the first blocked candidate (a provider with a healthy
-// sibling) is ignored, and the next truly blocked one is blamed.
-
-
-// A free or local winner was picked regardless of a saturated or suspended paid provider:
-// the paid provider's state did not decide the level, so there is no "because".
-
-
-// A genuinely blocked provider on the same or a more prioritary tier, with no healthy candidate,
-// still explains the choice: the "because" clause stays.
-
-
-// The switch of the kinds of project: the path read for each kind, and the keys that move it.
 test('the switch offers no project first, then the three marks the server accepts', () => {
   assert.deepEqual(PROJECT_KINDS, ['none', 'open', 'no_supervised', 'client_zdr']);
 });

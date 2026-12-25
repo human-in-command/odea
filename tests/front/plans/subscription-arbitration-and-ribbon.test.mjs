@@ -406,7 +406,6 @@ test('sessions renders Work, Idle, To end columns, top-bar Sort/View toggles, an
     assert.ok(viewEl.querySelector('.ss-controls .ss-layout'), 'Sort/View toggles live inside .ss-controls');
     assert.equal(viewEl.querySelector('.fb-rest .fb-seg'), null, 'state chips do not show in columns view');
 
-    // Switch to List view: state chips lead the filter bar in Working, Available, To end order.
     const viewBtns = viewEl.querySelectorAll('.ss-layout button');
     const listBtn = viewBtns.find((b) => b.textContent === 'List');
     const colsBtn = viewBtns.find((b) => b.textContent === 'Columns');
@@ -416,7 +415,6 @@ test('sessions renders Work, Idle, To end columns, top-bar Sort/View toggles, an
     assert.equal(stateLabels.length, 4);
     assert.ok(stateLabels[1].startsWith('Working') && stateLabels[2].startsWith('Available') && stateLabels[3].startsWith('To end'));
 
-    // Choose a single state filter in List view, then switch back to Columns: filter clears.
     viewEl.querySelectorAll('.fb-rest .fb-seg button')[1].click();
     const listRows = viewEl.querySelectorAll('.ss-list .ss-l').filter((n) => !n.classList.contains('ss-head'));
     assert.equal(listRows.length, 1, 'list view filtered to Working');
@@ -538,11 +536,9 @@ test('subscriptions keeps ribbon order, renders segmented arbitration selector, 
     setAppLanguage('en');
     await loadSubscriptions();
 
-    // Summary table columns follow ribbon order: Local (11) -> Free (12) -> Paid (13) -> Suspended (16).
     const colLabels = viewEl.querySelectorAll('.sp-matrix-col-name').map((n) => n.textContent);
     assert.deepEqual(colLabels, ['Local One', 'OpenCode Zen', 'OpenAI', 'Claude']);
 
-    // Selecting Suspended + Manual account (16) and clicking Auto clears /suspended then /manual-only.
     viewEl.querySelector('#sp-account-16').click();
     const arbGroup = viewEl.querySelector('.sp-arb [role="group"]');
     assert.ok(arbGroup, 'segmented arbitration group rendered in drawer');
@@ -555,7 +551,6 @@ test('subscriptions keeps ribbon order, renders segmented arbitration selector, 
       { url: '/api/v3/ui/tool-accounts/16/manual-only', body: { manual_only: false } },
     ]);
 
-    // Selecting unmeasured free account with auto_pick (12) and clicking Manual calls /auto-pick.
     posts.length = 0;
     viewEl.querySelector('#sp-account-12').click();
     const manualBtn = viewEl.querySelector('.sp-arb [role="group"]').querySelectorAll('button')

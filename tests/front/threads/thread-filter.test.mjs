@@ -1,9 +1,3 @@
-// Pure unit tests: the filter field of the thread list (thread-filter-pure.js — no import,
-// neither DOM nor network): the text is compared without case or accents, every word must
-// appear in the subject, the goal or a participant, and an empty text keeps the list as is.
-//
-// COMMAND (from the repository root):
-//   node tests/front/threads/thread-filter.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

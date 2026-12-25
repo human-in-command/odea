@@ -1,10 +1,3 @@
-// Pure unit tests: the new "Nouveau réveil" panel (Option A chosen on a review deck)
-// — notched sliders (duration 5m → 7d, time by 15 min + offset ±15m), 3 modes by
-// intention (Dans… / À-Le / Récurrent), unbounded end by default (`1an`) or bounded
-// on request, and a concise summary. Without DOM or network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/wakeups/wakeup-scheduling-rules.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +11,7 @@ function cas(name, f) {
   try { f(); } catch (e) { failures += 1; console.error(`FAILURE: ${name}\n  ${e.message}`); }
 }
 
-// Monday 23/11/2026 14:42 in Paris (13:42 UTC, winter time)
+// Monday 23/11/2026 14:42 CET (Paris).
 const LUNDI = new Date('2026-11-23T13:42:00Z');
 
 cas('the 18 duration notches cover 5 min to 1 week in strictly increasing order', () => {

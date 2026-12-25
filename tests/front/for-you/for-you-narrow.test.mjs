@@ -1,5 +1,4 @@
-// "For You" under 1280 px (#2362): the card drawn by the screen, its end tick, the "•••" menu,
-// the alerts that have no row, the rows placed around the card, a finger on them, the filter.
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';

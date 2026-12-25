@@ -1,4 +1,4 @@
-// Behavioral contracts for header widgets and the Sessions shell.
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -319,7 +319,6 @@ test('sessions prune tab filters, preserve action-strip focus and paginate ended
 
   const viewSessions = elementsById.get('view-sessions');
 
-  // 1. Open tab: select the open session, open terminate strip in .ss-dock, then reload and verify stripEl node reference is preserved.
   const openCheckbox = findAll(viewSessions, (n) => n.classList.contains('ss-slot') && n.getAttribute('aria-label') === I.tp('ss.select_aria', { nom: 'Open worker' }))[0];
   assert.ok(openCheckbox, 'open session checkbox must be rendered');
   openCheckbox.checked = true;
@@ -336,14 +335,12 @@ test('sessions prune tab filters, preserve action-strip focus and paginate ended
   assert.equal(dockAfter, dock, 'existing ss-dock node must be reused on reload');
   assert.equal(dockAfter.children[0], stripBefore, 'active stripEl node must be preserved across reload');
 
-  // 2. Hibernated tab: hides context and end filter dimensions.
   const hibTab = findAll(viewSessions, (n) => n.tagName === 'BUTTON' && textOf(n).startsWith(I.tp('wh.tab')))[0];
   assert.ok(hibTab);
   hibTab.listeners.click[0]({ stopPropagation() {} });
   const filterLabels = findAll(viewSessions, (n) => n.classList.contains('fb-dim')).map((n) => n.attributes['data-dim'] || textOf(n));
   assert.equal(filterLabels.some((l) => /context|end/i.test(l)), false, 'hibernated tab omits context and end filter dimensions');
 
-  // 3. Ended tab: paginates 55 ended rows at 50 and shows "+ 5 more" button, which expands to all 55.
   const endedTab = findAll(viewSessions, (n) => n.tagName === 'BUTTON' && textOf(n).startsWith(I.tp('ss.tab_ended')))[0];
   assert.ok(endedTab);
   endedTab.listeners.click[0]({ stopPropagation() {} });

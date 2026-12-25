@@ -1,7 +1,4 @@
-// Pure unit and fake-DOM tests for the multi-scope 7-day activity view: one stacked
-// curve per scope in canonical order, each scaled to its own peak with its own color dot,
-// short label and peak text, while the global header omits a misleading merged peak and
-// keeps the 7-day token tooltip.
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -126,15 +123,12 @@ test('scopeCurveModels scales each scope to its own peak and computes segments, 
     assert.equal(models[0].peak, 6.2);
     assert.equal(models[0].peakText, 'peak 6.2%/4 h');
     assert.match(models[0].aria, /^Gem — /);
-    // Point 0 is isolated (followed by null), points 2..3 form one segment, point 3 is endPoint.
     assert.deepEqual(models[0].isolatedPoints, [{ cx: '0.0', cy: '26.5' }]);
     assert.equal(models[0].segments.length, 1);
     assert.equal(models[0].segments[0].lineD, 'M112.0 14.0L168.0 1.5');
     assert.equal(models[0].segments[0].areaD, 'M112.0 14.0L168.0 1.5L168.0 27L112.0 27Z');
     assert.deepEqual(models[0].endPoint, { cx: '168.0', cy: '1.5' });
 
-    // Second scope scales to its own peak (40), so value 40 reaches top y = 1.5,
-    // and trailing single point at index 3 is endPoint rather than isolatedPoints.
     assert.equal(models[1].scope, 'claude-gpt');
     assert.equal(models[1].cls, 'b');
     assert.equal(models[1].peakText, 'peak 40%/4 h');
@@ -188,7 +182,6 @@ test('renderDetailPopover draws multi-scope stacked curves without merged peak i
     );
     assert.ok(pop.querySelector('.pl-pop-curves-axis'), 'shared 7d/24h axis rendered');
     assert.equal(pop.querySelectorAll('.pl-pop-curve-leg').length, 0, 'legacy legend removed');
-    // Each row SVG contains its own path elements scaled independently.
     assert.ok(rows[0].querySelectorAll('path').length >= 2);
     assert.ok(rows[1].querySelectorAll('path').length >= 2);
   } finally {

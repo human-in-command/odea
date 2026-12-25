@@ -1,10 +1,3 @@
-// Sending a written message from an open thread (web/js/threads/thread-send.js, #2108):
-// the composer's warning is refreshed with `refresh()` (the old `maj()` no longer exists
-// since #2037), and the draft is cleared only once the local message is on screen.
-// Fake DOM (network-test-helpers.mjs), real composer and send modules, network stubbed.
-//
-// COMMAND (from the repository root):
-//   TZ=UTC node --test tests/front/threads/thread-send-draft.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,10 +32,6 @@ Object.defineProperty(globalThis.Node.prototype, 'isConnected', {
 const { postFromComposer } = await import('../../../web/js/threads/thread-send.js');
 const { lengthWarning } = await import('../../../web/js/composer/composer.js');
 
-/**
- * A thread sheet open on screen, with its writing area holding `typed`.
- * `clears` records the message count of the stream at each time the draft is emptied.
- */
 function openThread(typed) {
   const doc = globalThis.document;
   const box = doc.createElement('div');
