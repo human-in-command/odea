@@ -286,7 +286,7 @@
 .pt-frise .pt-fr-past .pt-cwho::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--project, var(--muted)); }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card.multi .pt-copt { padding-right: 7px; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-card.multi .pt-copt::after { display: none; }
-.pt-more-wrap, .pt-fr-tabbed { display: none; }
+.pt-more-wrap, .pt-fr-tabbed, .pt-tab-time { display: none; }
 
 /* -- under 1280 px: the chosen question is the tab of the card (#2362) -------- */
 @media (max-width: 1279.98px) {
@@ -297,7 +297,12 @@
   .pt-frise .pt-hero { left: calc(var(--list-left) + 8px); top: 4px; width: calc(var(--list-w) - 112px); height: 44px; align-items: center; }
   .pt-frise .pt-h1 { font-size: clamp(18px, 6vw, 23px); line-height: 1.15; }
   .pt-frise .pt-fresh:not(.err), .pt-frise .pt-hero .pt-pill { display: none; }
-  .pt-frise > .pt-main > .pt-then { flex-wrap: wrap; }
+  .pt-frise .pt-stack .pt-end { position: absolute; box-sizing: border-box; left: var(--card-left); width: var(--card-w); top: var(--card-bottom); translate: 0 -100%; }
+  /* every alert has its card there: a row of the list, or one of the two below */
+  .pt-frise > .pt-main > .pt-then { display: none; }
+  .pt-frise .pt-sides { display: flex; flex-direction: column; gap: 4px; }
+  .pt-frise .pt-sides > .pt-unlisted:not(.pt-fr-shown) { display: block; }
+  .pt-frise .pt-sides > .pt-unlisted .card { border-left: 3px solid var(--warn); border-radius: 8px; }
 
   .pt-fr-head-bar { top: 4px; justify-content: flex-end; border: 0; pointer-events: none; }
   .pt-fr-more { margin: 0; pointer-events: auto; }
@@ -307,7 +312,7 @@
   .pt-fr-more .pt-fr-chip { min-height: 44px; padding: 0; }
 
   .pt-fr-list { top: var(--stage-top); height: calc(var(--zone) - var(--stage-top)); touch-action: pan-y; perspective: none; }
-  .pt-fr-list > .pt-fr-row, .pt-fr-list > .pt-fr-row.past { top: 0; height: 56px; margin-top: -28px; grid-template-columns: 56px 22px minmax(0, 1fr); touch-action: none; }
+  .pt-fr-list > .pt-fr-row, .pt-fr-list > .pt-fr-row.past { top: 0; height: 56px; margin-top: -28px; grid-template-columns: 56px 20px minmax(0, 1fr); padding-left: 8px; touch-action: none; }
   .pt-fr-list > .pt-fr-row.pt-fr-older { height: 44px; margin-top: -22px; }
   .pt-fr-list > .pt-fr-row.pt-fr-older .pt-fr-q, .pt-fr-list > .pt-fr-row.pt-fr-older .pt-fr-meta { display: none; }
   .pt-fr-list > .pt-fr-row.pt-fr-tabbed { display: block; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
@@ -318,11 +323,13 @@
   :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc { top: var(--card-bottom); translate: 0 -100%; touch-action: pan-y; }
   :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc:has(> .pt-oc-text) { display: flex; flex-direction: column; padding: 0 var(--text-margin) 4px; }
   :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > * { flex: none; }
-  .pt-frise .pt-oc .pt-cwho { display: grid; grid-template-columns: auto 9px minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; gap: 0 12px;
-    box-sizing: border-box; width: calc(var(--tab-w) - 36px); height: 54px; min-height: 54px; padding: 0; touch-action: none; }
-  .pt-frise .pt-oc .pt-cwho::before { grid-column: 2; grid-row: 1 / span 2; align-self: center; outline: 1px solid var(--project); outline-offset: 4px; }
+  /* the tab's columns are those of the rows: hours and diamonds stand on one line */
+  .pt-frise .pt-oc .pt-cwho { display: grid; grid-template-columns: 56px 20px minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; gap: 0;
+    box-sizing: border-box; width: calc(var(--tab-w) - 28px); height: 54px; min-height: 54px; margin-left: calc(8px - var(--text-margin)); padding: 0; touch-action: none; }
+  .pt-frise .pt-oc .pt-cwho::before { grid-column: 2; grid-row: 1 / span 2; place-self: center; outline: 1px solid var(--project); outline-offset: 4px; }
   .pt-fr-list .pt-fr-time { white-space: nowrap; font-size: 10px; }
-  .pt-frise .pt-oc .pt-cwho > :is(.pt-corner, .pt-cage) { grid-column: 1; grid-row: 1 / span 2; }
+  .pt-frise .pt-oc .pt-cwho > :is(.pt-corner, .pt-cage) { display: none; }
+  .pt-frise .pt-oc .pt-cwho > .pt-tab-time { display: block; grid-column: 1; grid-row: 1 / span 2; align-self: center; white-space: nowrap; font: 10px var(--mono); color: var(--faint); }
   .pt-frise .pt-oc .pt-cwho > .pt-cfil { grid-column: 3; grid-row: 1; min-width: 0; min-height: 0; text-align: left; font-size: 19px; line-height: 1.2; }
   .pt-frise .pt-oc .pt-cwho > .pt-cname { grid-column: 3; grid-row: 2; min-width: 0; }
   .pt-frise .pt-oc .pt-cfil { position: relative; }
@@ -350,7 +357,8 @@
   .pt-frise .pt-oc .pt-env-hint { display: none; }
   /* the recommendation is the star before the words; its name stays for screen readers */
   :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt .pt-advice { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
-  .pt-frise .pt-card .pt-copt.reco .pt-copt-l::before { content: '✦ '; color: var(--accent); }
+  .pt-frise .pt-card .pt-copt.reco .pt-copt-l::before { content: '✦'; display: inline-block; margin-right: 4px;
+    background: var(--or-mot); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .pt-frise .pt-oc .pt-text::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* the less used gestures of the form are behind "•••" */
   :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-qhead { display: none; }

@@ -13,6 +13,7 @@ import { tp, currentAppLanguage } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 import { optionConfidenceText } from '../messages/card-signals-pure.js';
 import { sceneTint } from '../core/tints-pure.js';
+import { formatHourMinute } from '../core/formats-pure.js';
 import { ptState } from './for-you-shared.js';
 import { FRIEZE_QUERY, splitQuestion } from './for-you-frieze-pure.js';
 import { bodySize, cardHeight, titleSize } from './for-you-shape-pure.js';
@@ -75,6 +76,7 @@ export function armCard(card) {
     if (!close || card.classList.contains('pt-fr-closing') || !card.closest('.pt-frise')) return;
     ev.stopPropagation();
     card.classList.add('pt-fr-closing');
+    window.dispatchEvent?.(new Event('pt-card-grew'));
     const note = $('.pt-close-note', card);
     if (note) note.focus();
   }, true);
@@ -128,6 +130,12 @@ function heading(/** @type {HTMLElement} */ card, /** @type {Row | undefined} */
   card.style.setProperty('--tint-light', (row?.color && sceneTint(row.color, true)) || 'var(--muted)');
   const thread = $('.pt-cfil', card);
   if (thread && thread.textContent?.startsWith('· ')) thread.textContent = thread.textContent.slice(2);
+  const who = $(':scope > .pt-cwho', card);
+  if (!who || !row?.at) return;
+  // under 1280 px the tab says the hour, as the rows above and below it do
+  let hour = $('.pt-tab-time', who);
+  if (!hour) who.appendChild(hour = h('time', { class: 'pt-tab-time', datetime: row.at }));
+  hour.textContent = formatHourMinute(new Date(row.at), currentAppLanguage());
 }
 
 /** An image keeps its place and says it is loading, so nothing moves when it arrives. */
@@ -248,7 +256,7 @@ function fadeText(/** @type {HTMLElement} */ card, /** @type {boolean} */ stacke
  * @param {ShapeLayout} layout
  */
 export function fitCard(card, layout) {
-  const holds = `${card.textContent}|${card.childElementCount}|${layout.cardWidth}|${layout.zone}|${layout.stacked}|`
+  const holds = `${card.textContent}|${card.childElementCount}|${card.classList.contains('pt-fr-closing')}|${layout.cardWidth}|${layout.zone}|${layout.stacked}|`
     // a chosen answer shows its detail on a small screen
     + `${card.querySelectorAll('.pt-copt.chosen, .pt-copt.checked').length}|${document.fonts?.status}`;
   if (card.dataset.holds !== holds) {

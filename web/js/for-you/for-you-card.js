@@ -9,7 +9,7 @@
 
 import { $, $$, api, sessionAddress, clear, h, navigate, sessionStyle } from '../core/core.js';
 import { refNodes, refPlainText, renderText } from '../messages/messages.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 import {
   cardAction, questionSignature, questionAuthor as questionCardAuthor, enterSends,
@@ -55,10 +55,11 @@ export function drawCard(zone) {
   const allAlive = [...(data.all_questions || data.questions).filter((q) => !ptState.done.has(q.request_id)), ...decks];
   const laterIds = keepAlive(readLater(), allAlive.map((q) => q.request_id));
   if (ptState.data && !ptState.err) writeLater(laterIds);
-  const { toDecide } = stackOrder(aliveOnes, laterIds, true);
+  const { toDecide, later: laterList } = stackOrder(aliveOnes, laterIds, true);
   ptState.order = toDecide.map((q) => q.request_id);
   ptState.current = currentItem(ptState.order, ptState.current);
   const here = toDecide.find((q) => q.request_id === ptState.current) || null;
+  const facts = ptState.done.size;
   const sig = !here ? null : 'deck' in here ? deckSignature(here.deck) : questionSignature(here, goalOf(here.thread_id));
   const action = cardAction(before, here ? { rid: here.request_id, sig } : null);
   if (action === 'garder') { beforeAbove.remove(); if (beforeActions) beforeActions.remove(); }
@@ -77,8 +78,37 @@ export function drawCard(zone) {
       $('.pt-g.suiv', beforeActions).disabled = nothingElse();
       zone.appendChild(beforeActions);
     } else zone.appendChild(cardActions(here, zone));
+  } else if (facts || laterList.length) {
+    zone.appendChild(h('div', { class: 'pt-scene fin' }, stackBottom(facts, laterList.length, zone)));
   }
   ptState.callbacks.stackDrawn?.();
+}
+
+/**
+ * The end tick: nothing left to decide now, what was decided here and what is kept for later.
+ * @param {number} facts
+ * @param {number} laterN
+ * @param {HTMLElement} zone
+ */
+function stackBottom(facts, laterN, zone) {
+  const title = tp(laterN ? 'pt.pile_done_now' : 'pt.pile_all_done');
+  const text = laterN ? tn('pt.kept_for_later', laterN) + (facts ? `, ${tn('pt.decided_here', facts)}` : '.')
+    : tn('pt.decided_here', facts);
+  return h('div', { class: 'pt-end' },
+    h('div', { class: 'pt-end-halo' }, doIcon('coche')),
+    h('h2', { class: 'pt-end-t', text: title }),
+    h('p', { class: 'pt-end-p', text: text }),
+    // under 1280 px, the action that takes back what was put later
+    laterN ? h('button', { class: 'btn pt-end-resume', type: 'button', onclick: () => resumeLater(zone),
+      text: tp('pt.resume_later', { quoi: tn('pt.later_q_phrase', laterN) }) }) : null);
+}
+
+/** Everything put later comes back; with nothing shown, the first set aside goes first. */
+function resumeLater(/** @type {HTMLElement} */ zone) {
+  const ids = readLater();
+  writeLater([]);
+  if (ptState.current == null || !ptState.order.includes(ptState.current)) ptState.current = ids[0] ?? null;
+  travel(() => drawCard(zone));
 }
 
 /** A move of the list around a redraw of the card; without a list, the redraw alone. */

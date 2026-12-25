@@ -421,8 +421,13 @@ function renderForYou(/** @type {boolean} */ navigation) {
   if ((data.enrollments || []).length) sides.appendChild(ptEnrollments(data.enrollments));
   if ((data.new_logins || []).length) sides.appendChild(ptLogins(data.new_logins));
   if ((data.factor_changes || []).length) sides.appendChild(ptFactors(data.factor_changes));
-  if (data.short_code) sides.appendChild(ptCodeShort(data.code_to_set));
-  if (alerts.length) sides.appendChild(ptAlertsContext(alerts));
+  // these two have no row in the list: under 1280 px their cards stay under the screen's card
+  const unlisted = [data.short_code ? ptCodeShort(data.code_to_set) : null, alerts.length ? ptAlertsContext(alerts) : null];
+  for (const box of unlisted) {
+    if (!box) continue;
+    box.classList.add('pt-unlisted');
+    sides.appendChild(box);
+  }
   main.appendChild(sides);
 
   drawCard(zone);

@@ -86,7 +86,7 @@ export function drawShape(layer, layout, height, color) {
       el('radialGradient', { id: 'pt-os-light', gradientUnits: 'userSpaceOnUse', cx: from, cy: axis, r: 640,
         gradientTransform: `translate(0 ${axis}) scale(1 .42) translate(0 ${-axis})` },
       ...[[0, 100], [0.25, 82], [0.5, 46], [0.76, 14], [1, 0]].map(([at, share]) => stop(at, `color-mix(in srgb, var(--lu) ${share}%, var(--ba))`)))),
-    el('rect', { class: 'pt-os-cast', x: layout.cardLeft + 48, y: axis + layout.tab / 2, width: layout.cardWidth - 60, height: height / 2, rx: 12 }),
+    el('rect', { class: 'pt-os-cast', x: layout.cardLeft + 48, y: layout.stacked ? layout.bottom - height / 2 : axis, width: layout.cardWidth - 60, height: height / 2, rx: 12 }),
     el('path', { d: fill, class: 'pt-os-face', fill: 'url(#pt-os-light)' }),
     el('g', { 'clip-path': 'url(#pt-os-clip)' },
       el('rect', { ...all, class: 'pt-os-halo', fill: 'url(#pt-os-halo)', mask: 'url(#pt-os-mask)' })),
@@ -102,6 +102,7 @@ export function morphShape(/** @type {HTMLElement} */ layer, /** @type {ShapeLay
   layer.querySelector('.pt-os-face')?.setAttribute('d', fill);
   layer.querySelector('.pt-os-gold')?.setAttribute('d', gold);
   layer.querySelector('.pt-os-cast')?.setAttribute('height', String(height / 2));
+  if (layout.stacked) layer.querySelector('.pt-os-cast')?.setAttribute('y', String(layout.bottom - height / 2));
 }
 
 /** @returns {Map<string, SVGElement>} one halo per colour, added to the drawn shape */

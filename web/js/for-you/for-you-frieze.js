@@ -21,7 +21,7 @@ import { drawCard } from './for-you-card.js';
 import { dressCard, fitCard, warmImages } from './for-you-card-dress.js';
 import { rowNode } from './for-you-rows.js';
 import { drawShape, measureShape, shapeNode } from './for-you-shape.js';
-import { centres } from './for-you-motion-pure.js';
+import { centres, ROW_PX } from './for-you-motion-pure.js';
 import { dragRows, halt, leaving, paintStack, paintWheel, play, position, running, stackedRows, wheelCard, wheelList } from './for-you-motion.js';
 import { drawFilter } from './for-you-filter.js';
 import { t } from '../i18n/i18n.js';
@@ -194,10 +194,11 @@ function placeRows() {
   const g = geometry();
   if (!list || !g.stacked) return;
   const card = openCard();
-  const tabTop = card ? g.bottom - (Number(view.shape.dataset.height) || 0) : g.bottom;
-  paintStack(list, view.rows, centres(view.rows), { at: selectedIndex(), tabTop, g }, drawRow);
+  const end = card ? null : $('#view-pourtoi .pt-stack:not([hidden]) .pt-end'); // in the card's place, every row above
+  const tabTop = g.bottom - (card ? Number(view.shape.dataset.height) || 0 : end?.offsetHeight || 0);
+  const mids = centres(view.rows);
+  paintStack(list, view.rows, end ? [...mids, (mids.at(-1) || 0) + ROW_PX] : mids, { at: end ? view.rows.length : selectedIndex(), tabTop, g }, drawRow);
 }
-
 /** The next page is read while the chosen row is near an end. */
 function nearEnds() {
   const at = selectedIndex();
@@ -350,7 +351,6 @@ function showSelected() {
     prepare(view.rows[arrowTarget(view.rows, at, step)]);
   }
 }
-
 /** @param {Row | undefined} row */
 function prepare(row) {
   if (!row || row.rid == null) return;
@@ -566,7 +566,7 @@ function relayout() {
 }
 document.fonts?.addEventListener('loadingdone', () => drawOpen());
 
-window.addEventListener('pt-boards-read', () => {
+for (const name of ['pt-boards-read', 'pt-card-grew']) window.addEventListener(name, () => {
   if (!view.list?.isConnected) return;
   if (running()) { view.stale = true; return; }
   drawOpen();

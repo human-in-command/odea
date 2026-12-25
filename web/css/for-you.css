@@ -208,6 +208,22 @@
 .pt-g:focus-visible { outline: none; }
 .pt-g:focus-visible .pt-circle { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* The end tick (the owner's request). */
+.pt-end { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  text-align: center; padding: 34px 20px 30px; border-radius: 22px; border: 1px solid var(--edging);
+  background: var(--panel); }
+.pt-end-halo { width: 86px; height: 86px; border-radius: 50%; display: grid; place-items: center;
+  color: var(--accent-2); background: radial-gradient(circle, rgba(var(--accent-2-rgb),.25), transparent 70%); }
+.pt-end-halo .pt-icon { width: 40px; height: 40px; stroke-width: 2; filter: drop-shadow(0 0 6px rgba(var(--accent-2-rgb),.8)); }
+.pt-end-t { font-size: 24px; font-weight: 650; letter-spacing: -.02em; }
+.pt-end-p { color: var(--muted); font-size: 15px; }
+.pt-end-resume { display: none; }
+@media (max-width: 1279.98px) {
+  .pt-end-resume { display: inline-flex; align-items: center; justify-content: center; min-height: 48px;
+    padding: 0 22px; margin-top: 4px; border-radius: 99px; font-weight: 600;
+    border-color: rgba(var(--accent-2-rgb),.6); color: var(--accent-2); }
+}
+
 /* Threads, folded under the decisions. */
 .pt-threadshead { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 12px 2px;
   border-top: 1px solid var(--edging); text-align: left; font: 600 11px var(--mono); letter-spacing: .14em;

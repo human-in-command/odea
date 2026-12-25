@@ -129,6 +129,7 @@ async function ptSend(qEl, fixed = null) {
     else if (outcome.state === 'failed') {
       ptState.failed.set(rid, { kind: outcome.kind, error: outcome.error, fixed: !!fixed });
       paintFailure(qEl);
+      window.dispatchEvent?.(new Event('pt-card-grew')); // the refusal takes room in the card
     }
     return 'echec';
   }
