@@ -4,18 +4,17 @@ import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { motionMs, ZOOM_EASE_MS } from './network-view-gestures-pure.js';
 import {
   approachInstant, bandMove, bandShift, DISTANCE, easeToFrame, eyeOf, FLY_EASE_MS, flyStep, HOME, homeTarget, hourCandidates, hourStep,
-  hourTicks, INSTANT_EASE_MS, levelOf, playedTo, rayToPlane, skyTarget, clamp, UNIT, zoomAround, zoomStep,
+  hourTicks, INSTANT_EASE_MS, levelOf, rayToPlane, skyTarget, clamp, UNIT, zoomAround, zoomStep,
 } from './network-forest-camera-pure.js';
 import { focusStep, viewShown } from './network-forest-look-pure.js';
 import { frameOfChoice, pickAt, screenOf } from './network-forest-picking.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { hourLabel, zoneOffsetMs } from './network-forest-data-pure.js';
-import { createBar } from './network-forest-bar.js';
 import { bindCamera } from './network-forest-gestures.js';
 import { REDUCED } from './network-palette.js';
 import { buildColumnsMesh, chainsOf, columnStates, rgbOfHex } from './network-forest-columns-pure.js';
 import { livesOf, periodStartOf } from './network-forest-model-pure.js';
-import { placesOfText, placesStep, placesToText, placingOf } from './network-forest-kept-places-pure.js';
+import { adoptPlaces, placesOfText, placesStep, placesToText, placingOf } from './network-forest-kept-places-pure.js';
 import { disposeColumns, makeColumns, setColumns, setInstant, setStates } from './network-forest-columns.js';
 import { activity } from './network-forest-activity.js';
 import { disposeMessages, frameMessages, setChoice } from './network-forest-messages.js';
@@ -54,24 +53,6 @@ function resize(v) {
   v.renderer.setSize(w, h);
   v.camera.aspect = w / h;
   v.camera.updateProjectionMatrix();
-}
-
-/**
- * @param {any} v
- * @param {number} minute
- */
-function setGoal(v, minute) {
-  v.state.goal = clamp(minute, v.first, 0);
-}
-
-/**
- * @param {any} v
- * @param {boolean} on
- */
-function play(v, on) {
-  const s = v.state;
-  if (on && s.at > -5) s.at = s.goal = v.first + 100;
-  s.play = on;
 }
 
 /**
@@ -135,11 +116,6 @@ function step(v, now) {
   const s = v.state;
   const dt = v.last ? now - v.last : 16;
   v.last = now;
-  if (s.play) {
-    s.goal = playedTo(s.goal, dt);
-    if (s.goal === 0) s.play = false;
-    s.at = s.goal;
-  }
   s.goal = clamp(s.goal, v.first, 0);
   if (s.fly) {
     const next = flyStep(s, s.fly.home ? homeTarget(s.at) : s.fly, dt, motionMs(REDUCED, FLY_EASE_MS));
@@ -184,7 +160,6 @@ function step(v, now) {
   namesFrame(v, minute + s.at * MINUTE, levelOf(s.at), s, minute, linksAt);
   v.renderer.render(v.scene, v.camera);
   drawHours(v, minute, levelOf(s.at));
-  v.bar.update({ first: v.first, goal: s.goal, at: s.at, playing: s.play, lang: currentAppLanguage(), nowMs: minute });
 }
 
 /**
@@ -265,14 +240,9 @@ function newView(THREE, host, fail) {
   /** @type {any} */
   const v = {
     THREE, root, renderer, labels, sky, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(36, 1, 8, 30000),
-    state: { ...HOME, at: 0, goal: 0, play: false, fly: null, frameTo: null, zoomLeft: 0, zoomPivot: null, pick: null },
+    state: { ...HOME, at: 0, goal: 0, fly: null, frameTo: null, zoomLeft: 0, zoomPivot: null, pick: null },
     first: -840, ticks: new Map(), frame: 0, last: 0, size: '', width: 1, height: 1, fail, unbind: () => {}, running: false, note,
   };
-  v.bar = createBar({
-    seek: (minute) => { play(v, false); setGoal(v, minute); },
-    play: () => play(v, !v.state.play),
-    now: () => { play(v, false); setGoal(v, 0); },
-  });
   v.columnsView = makeColumns(THREE);
   v.scene.add(v.columnsView.group);
   v.columns = [];
@@ -297,12 +267,12 @@ function newView(THREE, host, fail) {
   v.filterKey = '';
   v.modelFilterKey = '';
   v.heads = null;
-  root.append(renderer.domElement, labels, sky, note, v.bar.el);
+  root.append(renderer.domElement, labels, sky, note);
   v.unbind = bindCamera(root, v.state, {
     aim: (x, y) => pointAt(v, x, y),
     height: () => v.height,
     pick: (/** @type {number} */ x, /** @type {number} */ y) => pickAt(v, x, y),
-    play: () => play(v, !v.state.play),
+    play: () => /** @type {HTMLElement | null} */ (document.querySelector('#ov-frise .ov-reading'))?.click(),
     pinch: (ratio, x, y) => {
       const s = v.state, focusY = levelOf(s.at);
       const d = clamp(s.d * ratio, DISTANCE.min, DISTANCE.max);
@@ -387,6 +357,8 @@ export function frameForestNew(input) {
     document.documentElement.classList.add('forest-new-on');
   }
   view.first = input.first;
+  const atMs = input.model?.atMs;
+  if (Number.isFinite(atMs)) view.state.goal = clamp((atMs - Math.floor(Date.now() / MINUTE) * MINUTE) / MINUTE, input.first, 0);
   view.model = input.model || null;
   const nextModelFilter = filterSignature(input.model?.keptSessions ?? null);
   if (nextModelFilter !== view.modelFilterKey) {
@@ -418,7 +390,7 @@ function buildModel(v, nowMs) {
       if (!sorted.has(code)) sorted.set(code, [...(m.contexts.get(code) || new Map())].sort((a, b) => a[0] - b[0]));
       return sorted.get(code);
     },
-    activityOf: (/** @type {number} */ id) => activity.get(id) || [],
+    activityOf: (/** @type {string} */ code) => activity.get(code) || [],
     lifetimeOf: (/** @type {string} */ type) => cacheLifetimeMinutes(type),
     worksOf: (/** @type {string} */ code) => m.works.get(code) === true,
   };
@@ -433,6 +405,8 @@ function buildModel(v, nowMs) {
     if (place) fallback.set(chain[0].code, place);
   }
   const placing = placingOf(m.crown, m.lives);
+  v.places = adoptPlaces(v.places, chains.map((chain) => chain.map((l) => l.code)));
+  if (v.state.pick) v.state.pick = lineageOf.get(v.state.pick) ?? v.state.pick;
   const step = placesStep(v.places, placing, newcomers, fallback, GAP);
   v.places = step.kept;
   v.shownPlaces = step.shown;
@@ -464,7 +438,7 @@ function buildModel(v, nowMs) {
     v.signature = '';
   }
   const signature = `${nowMs}|${from}|${m.light ? 1 : 0}|${columns.map(({ chain, place }) => `${chain[0].code}@${place.x},${place.z}:${chain.map((l) =>
-    `${l.code},${l.startMs},${l.endMs},${l.hibernatedMs},${l.wokenMs},${l.successorCode},${l.efforts.length},${l.context.length},${l.activity.length},${colour.get(l.code)},${l.levelFrom},${l.sess?.level}`).join('/')}`).join(';')}`;
+    `${l.code},${l.startMs},${l.endMs},${l.hibernatedMs},${l.wokenMs},${l.successorCode},${l.context.length},${l.activity.length},${colour.get(l.code)},${l.sess?.level}`).join('/')}`).join(';')}`;
   if (signature !== v.signature) {
     v.signature = signature;
     const mesh = buildColumnsMesh(columns, { nowMs, from, rgbOf: (code) => colour.get(code) ?? null });

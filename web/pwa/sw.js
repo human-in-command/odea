@@ -336,7 +336,6 @@ const MODULES = [
   'network/network-follow.js',
   'network/network-force-fields.js',
   'network/network-forest-activity.js',
-  'network/network-forest-bar.js',
   'network/network-forest-camera-pure.js',
   'network/network-forest-choice-pure.js',
   'network/network-forest-columns-pure.js',

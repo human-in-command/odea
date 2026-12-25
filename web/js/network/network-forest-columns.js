@@ -4,10 +4,10 @@ import { STRIDE } from './network-forest-columns-pure.js';
 import { toLight } from './network-forest-messages.js';
 
 const VERTEX = `
-attribute vec2 aDir; attribute vec2 aNrm; attribute float aU; attribute float aFlat; attribute float aR;
+attribute vec2 aDir; attribute vec2 aNrm; attribute float aU; attribute float aHol; attribute float aR;
 attribute vec3 aCol; attribute vec4 aMeta; attribute vec2 aBase;
 uniform float uAt; uniform float uOff; uniform float uN; uniform float uGlass; uniform sampler2D tState;
-varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat, vL;
+varying vec3 vC; varying float vS, vE, vF, vH, vT, vY, vZ, vSt, vL;
 void main() {
   vec4 s = texture2D(tState, vec2((aMeta.x + 0.5) / uN, 0.25));
   vec4 q = texture2D(tState, vec2((aMeta.x + 0.5) / uN, 0.75));
@@ -15,30 +15,27 @@ void main() {
   float cap = step(aU, -0.5);
   bool glass = st > 1.5 && st < 3.5;
   float keep = ((uGlass > 0.5) == glass) ? 1.0 : 0.0;
-  if (st > 4.5 || (cap > 0.5 && st > 3.5)) keep = 0.0;
+  if (st > 4.5 || (cap > 0.5 && (st > 3.5 || abs(-aU - 1.0 - s.b) > 0.5))) keep = 0.0;
   float baseY = aBase.x + uOff, topY = position.y + uOff, spanY = topY - baseY;
   float share = spanY > 0.0 ? clamp((uAt - baseY) / spanY, 0.0, 1.0) : 1.0;
   if (cap < 0.5 && baseY > uAt) keep = 0.0;
   float y = cap > 0.5 ? uAt : min(topY, uAt);
   float cut = spanY > 0.0 ? mix(aBase.y, aR, share) : aR;
   float thin = aMeta.w;
-  float seg = 6.2831853 / max(s.b, 3.0);
-  float ang = length(aDir) > 0.0 ? atan(aDir.y, aDir.x) : 0.0;
-  float fan = s.b > 2.5 ? cos(3.1415927 / max(s.b, 3.0)) / cos(ang - (floor(ang / seg) + 0.5) * seg) : 1.0;
-  float r = cap > 0.5 ? s.g * fan : ((thin > 0.5 && abs(st - 3.0) > 0.5) ? 5.0 : cut);
+  float r = cap > 0.5 ? s.g : ((thin > 0.5 && abs(st - 3.0) > 0.5) ? 5.0 : cut);
   vec3 p = vec3(position.x + aDir.x * r, y, position.z + aDir.y * r);
   vec3 n3 = vec3(aNrm.x, 0.0, aNrm.y);
   vec3 nv = length(n3) > 0.0 ? normalize(mat3(viewMatrix) * n3) : normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0));
   vec4 v = viewMatrix * vec4(p, 1.0);
-  vS = 0.30 + 0.70 * max(0.0, dot(nv, normalize(vec3(-0.62, 0.25, 0.72))));
+  vS = (0.30 + 0.70 * max(0.0, dot(nv, normalize(vec3(-0.62, 0.25, 0.72))))) * mix(0.62, 1.0, smoothstep(0.62, 0.98, aHol));
   vE = abs(dot(nv, normalize(-v.xyz)));
-  vC = cap > 0.5 ? q.rgb : aCol; vU = aU; vF = cap > 0.5 ? q.a : aMeta.y; vH = aMeta.z; vT = thin; vY = p.y; vZ = -v.z; vSt = st; vFlat = aFlat; vL = s.a;
+  vC = cap > 0.5 ? q.rgb : aCol; vF = cap > 0.5 ? q.a : aMeta.y; vH = aMeta.z; vT = thin; vY = p.y; vZ = -v.z; vSt = st; vL = s.a;
   gl_Position = keep > 0.5 ? projectionMatrix * v : vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
 const SOLID = `
 uniform float uAt; uniform float uDist; uniform float uFocus; uniform float uFilter;
-varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat, vL;
+varying vec3 vC; varying float vS, vE, vF, vH, vT, vY, vZ, vSt, vL;
 void main() {
   float p = vSt, h = vF;
   float m = h < 0.5 ? 1.0 : h < 1.5 ? 0.5 : h < 2.5 ? 0.25 : h < 3.5 ? 0.13 : 0.6;
@@ -46,7 +43,7 @@ void main() {
   vec3 rest = mix(vC, vec3(0.761, 0.749, 0.722), 0.28);
   vec3 hue = (p < 1.5 || p > 3.5) ? vC : rest;
   vec3 rim = p < 0.5 ? mix(vC, vec3(1.0), 0.62) : p < 1.5 ? vC * 0.72 : p < 2.5 ? hue * 0.62 : p < 3.5 ? hue * 0.58 : hue * 0.60;
-  float e = vFlat > 0.5 ? 1.0 - smoothstep(0.4, 1.7, min(vU, 1.0 - vU) / max(fwidth(vU), 1e-5)) : 1.0 - smoothstep(0.12, 0.55, vE);
+  float e = 1.0 - smoothstep(0.12, 0.55, vE);
   float far = mix(0.46, 1.0, exp(-max(uAt - vY, 0.0) / 1000.0));
   float fog = mix(1.0, 0.45, smoothstep(1.0, 1.75, vZ / uDist));
   float dim = mix(1.0, mix(0.22, 1.0, vL), max(uFocus, uFilter));
@@ -60,24 +57,23 @@ void main() {
 
 const GLASS = `
 uniform float uAt; uniform float uDist; uniform float uFocus; uniform float uFilter;
-varying vec3 vC; varying float vS, vE, vU, vF, vH, vT, vY, vZ, vSt, vFlat, vL;
+varying vec3 vC; varying float vS, vE, vF, vH, vT, vY, vZ, vSt, vL;
 void main() {
   float p = vSt;
   vec3 rest = mix(vC, vec3(0.761, 0.749, 0.722), 0.28);
   vec3 hue = (p < 1.5 || p > 3.5) ? vC : rest;
-  float e = vFlat > 0.5 ? 1.0 - smoothstep(0.4, 1.7, min(vU, 1.0 - vU) / max(fwidth(vU), 1e-5)) : 1.0 - smoothstep(0.12, 0.55, vE);
-  float thin = vFlat > 0.5 ? 1.0 - smoothstep(0.06, 0.30, fwidth(vU)) : 1.0;
+  float e = 1.0 - smoothstep(0.12, 0.55, vE);
   float far = mix(0.46, 1.0, exp(-max(uAt - vY, 0.0) / 1000.0));
   float fog = mix(1.0, 0.45, smoothstep(1.0, 1.75, vZ / uDist));
   float z = vY / 16.0, w = fwidth(z);
   float s = p > 2.5 ? (1.0 - smoothstep(0.20, 0.20 + w, abs(fract(z) - 0.5))) * (1.0 - smoothstep(0.3, 0.9, w)) : 0.0;
-  float a = min(0.60, (0.12 + 0.30 * s) * (0.6 + 0.6 * vS) + 0.42 * e * thin);
+  float a = min(0.60, (0.12 + 0.30 * s) * (0.6 + 0.6 * vS) + 0.42 * e);
   float dim = mix(1.0, mix(0.22, 1.0, vL), max(uFocus, uFilter));
   gl_FragColor = vec4(mix(hue, mix(hue, vec3(1.0), 0.25), e), a * fog * far * dim);
 }`;
 
 const GLOW_VERTEX = `
-attribute vec2 aDir; attribute vec2 aNrm; attribute float aU; attribute float aFlat; attribute float aR;
+attribute vec2 aDir; attribute vec2 aNrm; attribute float aU; attribute float aHol; attribute float aR;
 attribute vec3 aCol; attribute vec4 aMeta;
 uniform float uAt; uniform float uOff; uniform float uN; uniform float uFilter; uniform sampler2D tState;
 varying vec3 vC; varying float vX, vY;
@@ -128,7 +124,7 @@ function geometryOf(THREE, data, index) {
   g.setAttribute('aDir', new THREE.InterleavedBufferAttribute(buf, 2, 3));
   g.setAttribute('aNrm', new THREE.InterleavedBufferAttribute(buf, 2, 5));
   g.setAttribute('aU', new THREE.InterleavedBufferAttribute(buf, 1, 7));
-  g.setAttribute('aFlat', new THREE.InterleavedBufferAttribute(buf, 1, 8));
+  g.setAttribute('aHol', new THREE.InterleavedBufferAttribute(buf, 1, 8));
   g.setAttribute('aR', new THREE.InterleavedBufferAttribute(buf, 1, 9));
   g.setAttribute('aCol', new THREE.InterleavedBufferAttribute(buf, 3, 10));
   g.setAttribute('aMeta', new THREE.InterleavedBufferAttribute(buf, 4, 13));

@@ -386,14 +386,8 @@ const SCENE_SEL = /\.g(legend|label|tip|tool)\b|float-tooltip|graph-|scene-/;
 const TEXTES = [...new Set([...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
   .filter((r) => !SCENE_SEL.test(r[1]))
   .flatMap((r) => [...r[2].matchAll(/(?<![\w-])color\s*:\s*var\(--([\w-]+)/g)].map((x) => x[1])))]
-  .filter((k) => !['sess', 'sess-light', 'on-accent', 'new-pill-fg', 'forest-bar-play-text', 'forest-bar-now-text'].includes(k));
+  .filter((k) => !['sess', 'sess-light', 'on-accent', 'new-pill-fg'].includes(k));
 const SCENE = new Set();
-
-const BARRE_PAIRES = [
-  ['forest-bar-play-text', 'forest-bar-play-bg'],
-  ['forest-bar-now-text', 'forest-bar-now-bg'],
-  ['forest-bar-text', 'forest-bar-bg'],
-];
 
 function rapport(nom, j) {
   const lignes = [];
@@ -404,7 +398,6 @@ function rapport(nom, j) {
   }
   for (const f of ['accent', 'warn']) lignes.push(['on-accent', f, T.contrast(hex6(j['on-accent']), hex6(j[f]))]);
   lignes.push(['new-pill-fg', 'new-pill-bg', T.contrast(hex6(j['new-pill-fg']), hex6(j['new-pill-bg']))]);
-  for (const [t, f] of BARRE_PAIRES.slice(0, 2)) lignes.push([t, f, T.contrast(hex6(j[t]), hex6(j[f]))]);
   return lignes;
 }
 
@@ -611,14 +604,6 @@ const VUE_PAIRES = [
 for (const [nom, j] of [['sombre', SOMBRE], ['clair', CLAIR]]) {
   cas(`view tokens (forest) ${nom}: text >= 4.5:1 on its own box and on the ground`, () => {
     const bas = VUE_PAIRES.map(([t, f]) => [t, f, T.contrast(hex6(j[t]), compose(j['view-ground'], j[f]))])
-      .filter(([, , r]) => r < 4.5).map(([t, f, r]) => `--${t} sur --${f} : ${r.toFixed(2)}`);
-    assert.deepEqual(bas, []);
-  });
-}
-
-for (const [nom, j] of [['sombre', SOMBRE], ['clair', CLAIR]]) {
-  cas(`forest bar tokens ${nom}: button and bar text >= 4.5:1 on their own box, the bar over the ground`, () => {
-    const bas = BARRE_PAIRES.map(([t, f]) => [t, f, T.contrast(hex6(j[t]), compose(j['view-ground'], j[f]))])
       .filter(([, , r]) => r < 4.5).map(([t, f, r]) => `--${t} sur --${f} : ${r.toFixed(2)}`);
     assert.deepEqual(bas, []);
   });
@@ -977,10 +962,16 @@ cas('the new forest on a phone: the top-view button sits under the reframe butto
   assert.doesNotMatch(mediaRules(900), /\.forest-new-sky/);
 });
 
-cas('the new forest on a phone: the bar shows one hour label in four', () => {
-  const hidden = (width) => ['1', '2', '3'].filter((n) => mediaRules(width).includes(`.forest-new-tick-text[data-alt="${n}"]`));
-  assert.deepEqual(hidden(390), ['1', '2', '3']);
-  assert.deepEqual(hidden(800), ['1', '3']);
+cas('the new forest on a phone: the time strip of the view shows there, in the Forest only', () => {
+  const shown = /html\.forest-new-on #view-reseau \.ov-grid\.phone-scene \.ov-timeline \{ display: flex;/;
+  assert.match(mediaRules(390), shown);
+  assert.doesNotMatch(mediaRules(900), shown);
+  assert.match(mediaRules(390), /\.ov-rail::before \{ top: -20px; bottom: -20px; \}/, 'the 4 px rail takes a finger on 44 px');
+  assert.match(CSS, /\.ov-rail \{ flex: 1; height: 4px;/);
+  const wide = [...CSS.matchAll(/@media \(min-width: 900px\) \{((?:[^{}]|\{[^{}]*\})*)\}/g)].map((m) => m[1]).join('\n');
+  for (const part of ['.ov-reading {', '.ov-rail {', '.ov-bars {', '.ov-f-cursor {', '.ov-f-end {']) {
+    assert.ok(CSS.includes(part) && !wide.includes(part), `${part} is styled at every width`);
+  }
 });
 
 console.log(`${n - echecs}/${n} cas verts`);

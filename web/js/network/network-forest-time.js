@@ -9,6 +9,7 @@
  */
 
 import { api, fmtHM } from '../core/core.js';
+import { tp } from '../i18n/i18n-pure.js';
 import { formatShortDayDateTime } from '../core/formats-pure.js';
 import { FOREST_SHOWN_MS, FOREST_WINDOW_MS } from './network-forest-pure.js';
 import { HELD_MS, addContext, dropContext, heldAfter, retryDelay, nextRead, trimmed } from './network-forest-history-pure.js';
@@ -18,6 +19,7 @@ import { backed, barPart, played } from './network-forest-time-pure.js';
 const FLIGHT_MS = 1400;
 /** How long after a failed read the history is asked again, and how much faster than the clock play goes. */
 const READ_MS = 30000, PLAY_RATE = 60;
+const DAY_PLAY_RATE = 720, DAY_PLAY_SKIP_MS = 100 * 60000;
 
 /** @type {Map<number, any>} the messages, by id */
 export const messages = new Map();
@@ -70,7 +72,7 @@ export function readHistory(/** @type {number} */ at) {
   const now = Date.now();
   if (reading || performance.now() < retryAt) return;
   // more than is shown, for the past under the instant looked at, however far the bar takes it
-  const read = nextRead(held, at, now, Math.max(FOREST_SHOWN_MS, now - at) + 2 * 60 * 60 * 1000);
+  const read = nextRead(held, at, now, Math.max(FOREST_SHOWN_MS, now - at, first ? now - first : 0) + 2 * 60 * 60 * 1000);
   if (!read) return;
   reading = true;
   const until = read.until === null ? '' : `&until=${new Date(read.until).toISOString()}`;
@@ -117,7 +119,8 @@ function goBack(/** @type {number} */ ms) {
 /** Plays from the instant looked at, or pauses. */
 function togglePlay() {
   if (playedAt !== null) { playedAt = null; return; }
-  if (viewed === null) goBack(FOREST_WINDOW_MS);
+  if (viewed === null) goBack(livesWanted() ? Date.now() - first - DAY_PLAY_SKIP_MS : FOREST_WINDOW_MS);
+  moved = true;
   playedAt = performance.now();
 }
 
@@ -139,7 +142,7 @@ export function lookedAt(now, cut, sliceEnd, since) {
   }
   // once an image, however many ask
   if (playedAt !== null && viewed !== null && performance.now() - playedAt > 8) {
-    const clock = performance.now(), from = viewed, next = played(from, now, (clock - playedAt) * PLAY_RATE);
+    const clock = performance.now(), from = viewed, next = played(from, now, (clock - playedAt) * (livesWanted() ? DAY_PLAY_RATE : PLAY_RATE));
     // a message passed while playing goes its way again
     for (const m of messages.values()) if (m.at > from && m.at <= next.upTo) send(m);
     viewed = next.viewed;
@@ -161,6 +164,9 @@ export function followBar(/** @type {number} */ now, /** @type {number} */ at) {
   const cursor = /** @type {HTMLElement|null} */ (document.querySelector('#ov-frise .ov-f-cursor'));
   const trace = /** @type {HTMLElement|null} */ (document.querySelector('#ov-frise .ov-f-trace'));
   const note = /** @type {HTMLElement|null} */ (document.querySelector('#ov-frise .ov-f-note'));
+  const button = document.querySelector('#ov-frise .ov-reading');
+  button?.classList.toggle('on', playedAt !== null);
+  button?.setAttribute('aria-label', tp(playedAt !== null ? 'net.pause_replay' : 'net.replay_period'));
   if (cursor) cursor.style.left = part;
   if (trace) trace.style.width = part;
   if (!note) return;

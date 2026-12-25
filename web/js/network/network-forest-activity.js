@@ -7,7 +7,7 @@ const EVERY_MS = 60000;
 const SINCE_MIN = 7 * 24 * 60;
 const STEP_MIN = 10;
 
-/** @type {Map<number, import('./network-forest-columns-pure.js').Stamped[]>} */
+/** @type {Map<string, import('./network-forest-columns-pure.js').Stamped[]>} */
 export const activity = new Map();
 let reading = false, readAt = -Infinity;
 
@@ -20,7 +20,7 @@ export function readActivity(nowMs) {
   reading = true;
   api('GET', `/api/v3/activity/history?since=${SINCE_MIN}&step=${STEP_MIN}`).then((/** @type {any} */ r) => {
     activity.clear();
-    for (const s of r?.sessions || []) activity.set(s.id, stampedActivity(s.slices || []));
+    for (const s of r?.sessions || []) activity.set(s.code, stampedActivity(s.slices || []));
   }).catch(() => {}).finally(() => {
     reading = false;
   });

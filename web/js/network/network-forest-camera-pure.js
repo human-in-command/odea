@@ -18,7 +18,6 @@ export const SLIDE_FACTOR = 0.65;
 export const BAND = { low: 0.14, high: 0.62 };
 export const INSTANT_EASE_MS = 70;
 export const FLY_EASE_MS = 130;
-export const PLAY_MIN_PER_MS = 0.012;
 export const HOUR_STEPS = [5, 10, 30, 60];
 export const HOUR_MAX_STEP = 120;
 export const HOUR_MIN_PX = 34;
@@ -257,15 +256,6 @@ export function homeTarget(at) {
 export function approachInstant(at, goal, dtMs, tauMs) {
   const next = easeToward(at, goal, dtMs, tauMs);
   return Math.abs(goal - next) <= 0.02 ? goal : next;
-}
-
-/**
- * @param {number} minute
- * @param {number} dtMs
- * @returns {number} the instant after playing for dtMs, never past now
- */
-export function playedTo(minute, dtMs) {
-  return Math.min(0, minute + Math.min(dtMs, 60) * PLAY_MIN_PER_MS);
 }
 
 /**

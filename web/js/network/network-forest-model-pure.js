@@ -10,7 +10,6 @@
  * @property {string | null} succession
  * @property {string | null} hibernated_at
  * @property {string | null} woken_at
- * @property {{ at: string, effort: string }[] | null} efforts
  */
 
 /**
@@ -26,7 +25,7 @@ function timeOf(text) {
 /**
  * @param {any} sess an overview session
  * @param {LifeRecord | undefined} record its life in the history, when the history gives one
- * @param {{ contextOf: (code: string) => [number, number][], activityOf: (id: number) => [number, number][],
+ * @param {{ contextOf: (code: string) => [number, number][], activityOf: (code: string) => [number, number][],
  *   lifetimeOf: (agentType: string) => number | null, worksOf: (code: string) => boolean }} readers
  * @returns {Life | null} the life of the session, or null when it has no start to place it
  */
@@ -34,23 +33,16 @@ export function lifeOf(sess, record, readers) {
   const startMs = timeOf(record ? record.started_at : sess.started_at);
   if (startMs === null) return null;
   const endMs = timeOf(record ? record.ended_at : sess.ended_at) ?? Infinity;
-  const efforts = (record?.efforts || [])
-    .map((e) => ({ at: /** @type {number} */ (timeOf(e.at)), effort: e.effort || null }))
-    .filter((e) => Number.isFinite(e.at))
-    .sort((a, b) => a.at - b.at);
-  const last = efforts.length ? efforts[efforts.length - 1].at : startMs;
   return {
     code: sess.code,
     startMs,
     endMs,
-    levelFrom: record ? Math.max(startMs, last) : null,
     hibernatedMs: timeOf(record?.hibernated_at),
     wokenMs: timeOf(record?.woken_at),
     successorCode: record?.successor_code || null,
     succession: record?.succession || null,
-    efforts,
     context: readers.contextOf(sess.code),
-    activity: readers.activityOf(sess.session_id),
+    activity: readers.activityOf(sess.code),
     sess,
     lifetimeMin: readers.lifetimeOf(sess.agent_type),
     working: readers.worksOf(sess.code),
@@ -58,18 +50,41 @@ export function lifeOf(sess, record, readers) {
 }
 
 /**
+ * @param {any} head an overview session
+ * @param {Map<string, LifeRecord>} records
+ * @param {Parameters<typeof lifeOf>[2]} readers
+ */
+function lineageOf(head, records, readers) {
+  const own = lifeOf(head, records.get(head.code), readers);
+  const members = own ? [own] : [];
+  for (const code of head.handoff_codes || []) {
+    const record = records.get(code);
+    const life = record && lifeOf({ ...head, code }, record, readers);
+    if (life) members.push(life);
+  }
+  members.sort((a, b) => a.startMs - b.startMs);
+  const codes = new Set(members.map((l) => l.code));
+  members.forEach((life, i) => {
+    const next = members[i + 1];
+    if (next && !(life.successorCode && codes.has(life.successorCode))) life.successorCode = next.code;
+  });
+  return members;
+}
+
+/**
  * @param {any[]} sessions the overview sessions of the period
  * @param {Map<string, LifeRecord>} records the lives of the history, by session code
  * @param {Parameters<typeof lifeOf>[2]} readers
- * @returns {Life[]} the lives of the sessions that are drawn: the viewer's own, a start known
+ * @returns {Life[]} the lives of the sessions that are drawn, their predecessors included: the viewer's own, a start known
  */
 export function livesOf(sessions, records, readers) {
+  const listed = new Set(sessions.map((s) => s?.code));
   /** @type {Life[]} */
   const out = [];
   for (const sess of sessions) {
     if (!sess || !sess.code || sess.is_mine === false) continue;
-    const life = lifeOf(sess, records.get(sess.code), readers);
-    if (life) out.push(life);
+    const handoffs = (sess.handoff_codes || []).filter((/** @type {string} */ code) => !listed.has(code));
+    out.push(...lineageOf({ ...sess, handoff_codes: handoffs }, records, readers));
   }
   return out;
 }

@@ -4,19 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-test('the bar gives each hour label one of four ranks, for a phone to keep one in four', async () => {
-  const env = installFakeDom();
-  try {
-    const { createBar } = await import(STATIC + 'js/network/network-forest-bar.js');
-    const bar = createBar({ seek: () => {}, play: () => {}, now: () => {} });
-    bar.update({ first: -1440, goal: 0, at: 0, playing: false, lang: 'fr', nowMs: Date.UTC(2026, 0, 5, 18) });
-    const ranks = bar.el.querySelectorAll('.forest-new-tick-text').map((el) => el.dataset.alt);
-    assert.deepEqual(ranks.slice(0, 5), ['0', '1', '2', '3', '0']);
-  } finally {
-    env.restore();
-  }
-});
-
 test('the bar above the phone monitor counts the living sessions only in the Forest', async () => {
   const env = installFakeDom();
   try {
