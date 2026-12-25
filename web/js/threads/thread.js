@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, thread.js:
- * Open-thread screen orchestrator: loading (`loadThread`), anchor jumping (`jumpToMessage`),
- * pinned message stream, thread fingerprints, and all 20 preserved public exports.
- * Preferences/marks, right-rail cards, action panels, composer, and live heartbeat/bubbles
- * live in sibling `thread-*.js` modules.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $, $$, afterAction, api, clear, clearTints, errorBox, h, ifText,
   navigate } from '../core/core.js';
@@ -57,7 +48,6 @@ import { codesSessions, threadParticipantsSig, threadStruct } from './thread-she
 /** @typedef {TrackedThread['fresh']} FreshPill */
 /** @typedef {import('./thread-composer.js').ComposerZone} ComposerZone */
 /**
- * Where the reader was before a reread of the same thread.
  * @typedef {{app: number, main: number, stream: number, atBottom: boolean, rail: number}} Position
  */
 
@@ -100,8 +90,6 @@ function syncOpenThreadTags() {
 
 addEventListener('odea:spaces-loaded', syncOpenThreadTags);
 addEventListener('odea:lang', syncOpenThreadTags);
-
-// -- message stream pinning & anchor jumping ----------------------------------------------
 
 /** @type {ResizeObserver|null} */
 let streamObs = null;
@@ -159,10 +147,6 @@ function skipA(el, soft) {
   p.scrollTo({ top: p.scrollTop + el.getBoundingClientRect().top - p.getBoundingClientRect().top - 8, behavior: action });
 }
 
-/**
- * A link to the open thread itself (`[[thread:N]]` written in it, clicked again or not): the
- * stream goes to its latest message, which is flashed briefly, on each click.
- */
 addEventListener('odea:thread-reveal', () => {
   const f = trackingThread;
   if (!f) return;
@@ -176,7 +160,6 @@ addEventListener('odea:thread-reveal', () => {
 });
 
 /**
- * Flashes a message.
  * @param {HTMLElement} el
  */
 function flash(el) {
@@ -196,13 +179,12 @@ function highlightAnchor(el, soft) {
 }
 
 /**
- * @param {HTMLElement} box the messages
+ * @param {HTMLElement} box
  * @param {number|string} mid
  */
 const messageCard = (box, mid) => /** @type {HTMLElement|null} */ (box.querySelector(`[data-mid="${mid}"]`));
 
 /**
- * Jumps to message `anchor` inside an already-open thread `id`.
  * @param {number} id
  * @param {number} anchor
  */
@@ -231,8 +213,6 @@ export async function jumpToMessage(id, anchor) {
   setTimeout(() => note.remove(), 3500);
 }
 
-// -- open-thread loading ------------------------------------------------------------------
-
 const threadLoadingRace = createRaceTokens();
 
 const { followQuestions, followThread } = createThreadLive({
@@ -248,7 +228,6 @@ const { followQuestions, followThread } = createThreadLive({
 export { followThread };
 
 /**
- * The scroll positions to restore after a reread.
  * @param {HTMLElement} main
  * @param {HTMLElement|null} appScrolls
  * @returns {Position}
@@ -262,10 +241,9 @@ function readPosition(main, appScrolls) {
 }
 
 /**
- * A thread answering under another number (merged): the address follows, and reloads.
  * @param {ThreadDetail} t
- * @param {number} id the number asked for
- * @returns {boolean} whether the address changed
+ * @param {number} id
+ * @returns {boolean}
  */
 function followRenumbered(t, id) {
   if (!t || !t.id || Number(t.id) === Number(id)) return false;
@@ -277,7 +255,6 @@ function followRenumbered(t, id) {
 }
 
 /**
- * The message stream of a sheet, with what sits under it: bubbles, permissions, secrets.
  * @param {HTMLElement} col
  * @param {number} id
  * @param {() => boolean} stale
@@ -302,7 +279,6 @@ function buildStream(col, id, stale) {
 }
 
 /**
- * Scrolls a sheet just shown: to the anchor, to where the reader was, else to the bottom.
  * @param {Stream} stream
  * @param {HTMLElement} msgs
  * @param {number|string|null} anchor
@@ -324,7 +300,6 @@ function scrollShown(stream, msgs, anchor, tops) {
 }
 
 /**
- * The participants card again, now that the messages say which sessions wrote.
  * @param {RailElement} rail
  * @param {ThreadDetail} t
  */
@@ -338,7 +313,6 @@ function redrawPeople(rail, t) {
 }
 
 /**
- * Draws the sheet off screen, loads its messages, then swaps it in.
  * @param {HTMLElement} main
  * @param {ThreadDetail} t
  * @param {number} id
@@ -385,8 +359,6 @@ async function showThread(main, t, id, { keep, tops, appScrolls, stale }) {
 }
 
 /**
- * Loads thread `id` into the thread panel. `keep`: a reread of the thread on screen, which
- * keeps the reader's place.
  * @param {number} id
  * @param {boolean} [keep]
  */
@@ -412,7 +384,7 @@ export async function loadThread(id, keep) {
   }
   if (stale() || followRenumbered(t, id)) return;
   clearMsgsById();
-  // Cast: the generated tints are wider than what the tint store declares it reads.
+  // Generated tints are wider than what clearTints declares.
   clearTints(/** @type {Parameters<typeof clearTints>[0]} */ (/** @type {unknown} */ (t.tints)));
   trackingThread = null;
   await showThread(main, t, id, { keep: !!keep, tops, appScrolls, stale });
@@ -421,7 +393,6 @@ export async function loadThread(id, keep) {
 }
 
 /**
- * Names the parts of the thread that could not be read, in one line above the thread.
  * @param {HTMLElement} main
  * @param {readonly string[]|null|undefined} parts
  */
@@ -429,7 +400,7 @@ function showUnreadThread(main, parts) {
   const text = unreadSentence(parts);
   const line = /** @type {HTMLElement|null} */ (main.querySelector('.thread-unread'));
   if (line) {
-    // rewritten only when the text changes: a screen reader must not hear it again
+    // Rewrite only when text changes so screen readers do not re-announce it.
     if (line.textContent !== text) {
       if (text) line.textContent = text;
       else line.remove();
@@ -439,8 +410,7 @@ function showUnreadThread(main, parts) {
   if (text) main.prepend(h('div', { class: 'error-line thread-unread', role: 'status', text }));
 }
 
-// The stream's rereads of the open thread are rate-limited like the other views; the scopes
-// waiting their turn are merged so none loses its routes. A user's action reads at once.
+// Rate-limit stream rereads and merge pending scopes so no route is lost.
 /** @type {import('../core/change-pure.js').ChangeScope|null} */
 let waitingScope = null;
 const threadGate = createRereadGate({ run: () => {
@@ -468,7 +438,6 @@ addEventListener('odea:values', (ev) => {
   const card = changed.length ? $('.thread-people', f.rail) : null;
   if (!card) return;
   for (const p of changed) updateParticipantGauge(card, p);
-  // The next read compares with what is drawn now.
   card.dataset.sig = threadParticipantsSig(f.thread, codesSessions(msgsById.values()));
 });
 

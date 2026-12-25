@@ -1,14 +1,3 @@
-/*
- * Odea v2 — the user's interface, thread-sections-pure.js:
- * arranging threads into sections (the user reported that the list did not show the main
- * threads they had to manage). The thread column (thread-list.js) and the list of "For You"
- * (for-you.js) classify with the same function. The thread marks (Pinned, Waiting with a
- * note, Background), one per thread and per user, file the thread in their section.
- *
- * Pure logic, no imports (neither DOM nor network): unit tests in
- * tests/front/threads/thread-sections.test.mjs.
- */
-
 // @ts-check
 
 import { tp } from '../i18n/i18n-pure.js';
@@ -50,40 +39,30 @@ import { tp } from '../i18n/i18n-pure.js';
  */
 
 /**
- * A non-empty section: its header, its threads in the order received, how many are unread.
  * @template {SectionThread} T
  * @typedef {ThreadSection & {items: T[], unread: number}} ClassifiedSection
  */
 
-/** Beyond this, an open thread without activity is "quiet" (strict bound). */
 const QUIET_MS = 24 * 3600 * 1000;
 
-/**
- * The sections, in their display order. A section folded by default stays so until the user
- * unfolds it (`isFolded`).
- */
 const SECTIONS = [
   { key: 'epingles', get title() { return tp('sec.pinned'); }, foldedByDefault: false },
   { key: 'miens', get title() { return tp('sec.mine'); }, foldedByDefault: false },
-  // A thread of my team where I am not yet: open and visible, with "join", never folded
-  // under "Between agents".
+  // Never fold open team threads under "Between agents".
   { key: 'equipe', get title() { return tp('sec.team_join'); }, foldedByDefault: false },
   { key: 'attente', get title() { return tp('sec.waiting'); }, foldedByDefault: true },
   { key: 'fond', get title() { return tp('sec.background'); }, foldedByDefault: true },
   { key: 'calmes', get title() { return tp('sec.quiet'); }, foldedByDefault: true },
   { key: 'clos', get title() { return tp('sec.closed'); }, foldedByDefault: false },
-  // Last of the list, calm or not: a quiet thread between agents stays here.
+  // Quiet threads between agents stay in agents, not calmes.
   { key: 'agents', get title() { return tp('sec.agents'); }, foldedByDefault: true },
 ];
 
-// The thread list serves the mark as stored (kinds `epingle`, `attente`, `fond`, date
-// `depuis`), "For You" in the contract words (`pin`, `waiting`, `background`, `since`).
+// Thread list uses French mark kinds; For You uses English contract names.
 /** @type {Record<string, string>} */
 const WIRE_KINDS = { pin: 'epingle', waiting: 'attente', background: 'fond' };
 
 /**
- * An open thread without activity for more than 24 h? A missing or unreadable date does not
- * make a thread quiet.
  * @param {SectionThread|null|undefined} t
  * @param {number} nowMs
  * @returns {boolean}
@@ -95,7 +74,6 @@ export function isQuiet(t, nowMs) {
 }
 
 /**
- * Unread: the last message of the thread is beyond the last seen.
  * @param {number|null|undefined} lastId
  * @param {number|null|undefined} [seenUpTo]
  * @returns {boolean}
@@ -105,18 +83,14 @@ export function isUnread(lastId, seenUpTo) {
 }
 
 /**
- * "new". `last_visible_message_id` is compared to the seen one when the thread carries it
- * (even null: nothing visible). Otherwise the last message, as before. The last visible
- * message of the human `moi` (handle) is not news, only when we know it: the author is
- * carried, and the last line is not silent (otherwise the author does not describe the
- * visible message). A missing field keeps the previous comparison.
- * @param {SectionThread|number|null|undefined} thread the thread, or its last message id
+ * Silent messages do not expose the visible author; fall back to last_visible_message_id.
+ * @param {SectionThread|number|null|undefined} thread
  * @param {number} [seen]
- * @param {string|null} [moi] the human's handle
+ * @param {string|null} [moi]
  * @returns {boolean}
  */
 export function isNew(thread, seen, moi) {
-  // Cast: this branch holds no object, but the check without `strictNullChecks` does not narrow.
+  // Without strictNullChecks, this branch needs an explicit cast.
   if (!thread || typeof thread !== 'object') return isUnread(/** @type {number} */ (thread), seen);
   if (!Object.prototype.hasOwnProperty.call(thread, 'last_visible_message_id')) {
     return isUnread(thread.last_message_id, seen);
@@ -126,8 +100,6 @@ export function isNew(thread, seen, moi) {
 }
 
 /**
- * Writing in a thread counts as reading up to that message: the seen marker advances, never
- * backwards. A missing or unreadable id changes nothing.
  * @param {number|string|null|undefined} seen
  * @param {number|string|null|undefined} messageId
  * @returns {number}
@@ -139,10 +111,6 @@ export function seenAfterReading(seen, messageId) {
   return id > before ? id : before;
 }
 
-/**
- * The marks of a thread, in the order of the pushpin menu. `section`: the key of SECTIONS
- * where the mark files the thread.
- */
 export const MARKS = [
   { kind: 'epingle', get action() { return tp('sec.mark_pin'); }, section: 'epingles',
     get help() { return tp('sec.mark_pin_help'); } },
@@ -152,12 +120,9 @@ export const MARKS = [
     get help() { return tp('sec.mark_bg_help'); } },
 ];
 
-/** The note of a waiting mark: 120 characters at most (server bound). */
 export const NOTE_MAX = 120;
 
 /**
- * The mark of a thread (`epingle`, `attente`, `fond`) or null. The mark of the view wins;
- * without it, the boolean `pinned` means "Pinned". An unknown type does not mark.
  * @param {{mark?: {kind?: string}|null, pinned?: boolean}|null|undefined} t
  * @returns {string|null}
  */
@@ -169,9 +134,6 @@ export function brandOf(t) {
 }
 
 /**
- * The entries of the pushpin menu: the three marks, the set one checked. Clicking it removes
- * it (a toggle; no separate removal entry, since the user wanted to click again, not another
- * option).
  * @param {string|null|undefined} currentOne
  * @returns {BrandItem[]}
  */
@@ -182,10 +144,6 @@ export function brandItems(currentOne) {
 }
 
 /**
- * The action of a click on a menu entry: the checked entry removes the mark (toggling a
- * checked menuitemradio is intended: the natural reflex, what is set is removed by touching
- * it), another sets its own (`null` removes; "Waiting…" first opens the note field,
- * interface side).
  * @param {{kind: string, checked?: boolean}} it
  * @returns {string|null}
  */
@@ -194,14 +152,12 @@ export function clickGesture(it) {
 }
 
 /**
- * Since when the mark has been set, in full days: "depuis aujourd’hui", "depuis 3 j".
- * Nothing if the date is missing or unreadable.
  * @param {string|null|undefined} since
  * @param {number} nowMs
  * @returns {string}
  */
 export function sinceDays(since, nowMs) {
-  // The server returns microseconds: some browsers only read 3 digits.
+  // Trim sub-ms digits for browsers whose Date.parse rejects >3 fraction digits.
   const ms = Date.parse(String(since || '').replace(/(\.\d{3})\d+/, '$1'));
   if (!Number.isFinite(ms)) return '';
   const j = Math.floor((nowMs - ms) / (24 * 3600 * 1000));
@@ -209,9 +165,6 @@ export function sinceDays(since, nowMs) {
 }
 
 /**
- * The section of a thread: marked first, in the section of its mark (whatever its state or
- * freshness: never Quiet nor Between agents), then closed, between agents (quiet or not), quiet, own,
- * team to join.
  * @param {SectionThread} t
  * @param {number} nowMs
  * @param {ClassifyOptions['takesPart']} takesPart
@@ -231,10 +184,6 @@ function sectionOf(t, nowMs, takesPart) {
 }
 
 /**
- * The non-empty sections, in the order of SECTIONS; each section keeps the order received
- * and counts its threads with unread messages (`unread`). `takesPart(t)`: is the user in the
- * thread; `isUnread(t)`: does the thread have unread messages (none by default). Nothing is
- * modified.
  * @template {SectionThread} T
  * @param {T[]} items
  * @param {ClassifyOptions} options
@@ -251,7 +200,6 @@ export function classifyThreads(items, { nowMs, takesPart, isUnread: unread = ()
 }
 
 /**
- * Folded? The saved preference (`prefs[key]`, boolean) wins, otherwise the section default.
  * @param {{key: string, foldedByDefault?: boolean}} section
  * @param {Record<string, unknown>|null|undefined} preferences
  * @returns {boolean}

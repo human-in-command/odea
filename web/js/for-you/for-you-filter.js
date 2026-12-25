@@ -8,13 +8,11 @@ import { REQUESTS } from './for-you-frieze-pure.js';
 /** @typedef {{ name: string, color: string | null, count: number }} Project */
 
 /**
- * The requests of the system, then the waiting projects; those that do not fit go under "More".
- * As a `menu`, on narrow screens, they are all under one button that names the chosen one.
  * @param {HTMLElement} bar
  * @param {number} requests
  * @param {Project[]} projects
  * @param {string | null} chosen
- * @param {{ width: number, menu: boolean }} room the width of the list
+ * @param {{ width: number, menu: boolean }} room
  * @param {(name: string | null) => void} choose
  */
 export function drawFilter(bar, requests, projects, chosen, { width, menu }, choose) {

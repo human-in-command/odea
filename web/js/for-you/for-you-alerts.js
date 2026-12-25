@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, for-you-alerts.js:
- * "For You" alerts and notifications: the browser notification for new questions, the
- * permission request, and the alert pills of the header (new sign-ins, security factor
- * changes, enrollments, short codes, over-threshold sessions).
- *
- * Imports `for-you-shared.js`, `for-you-pure.js` and `for-you-governance.js`; never imports
- * `for-you.js`. Refreshes go through `ptState.callbacks.refreshForYou`, wired by for-you.js.
- */
 
 import { $, api, clear, errorBox, h, navigate, now } from '../core/core.js';
 import { current } from '../shell/state.js';
@@ -21,19 +12,12 @@ import { factorReminder, factorText } from './for-you-governance.js';
 /** @typedef {import('./for-you-sections-pure.js').ForYouData} ForYouData */
 
 /**
- * Re-reads "For You" through the callback wired by for-you.js: this module never imports it.
  * @param {'geste'} navigation
  */
 function refreshForYou(navigation) {
   return ptState.callbacks.refreshForYou(navigation);
 }
 
-// -- browser notifications -----------------------------------------------------------------
-
-/**
- * Permission is requested at the first gesture after unlocking, once, discreetly; nothing if
- * already granted or refused.
- */
 export function armNotification() {
   if (!('Notification' in window) || Notification.permission !== 'default') return;
   const request = () => {
@@ -41,15 +25,14 @@ export function armNotification() {
     try {
       const p = Notification.requestPermission();
       if (p && p.catch) p.catch(() => {});
-    } catch (e) { /* refused: the badge is enough */ }
+    } catch (e) { /* blocked: badge suffices */ }
   };
   document.addEventListener('click', request, { once: true });
   document.addEventListener('keydown', request, { once: true });
 }
 
 /**
- * A single silent notification for the batch of new questions (the tag replaces the previous
- * one); nothing without a granted permission.
+ * Single tag replaces any prior notification.
  * @param {ForYouData['questions']} newEntries
  */
 export function notifyQuestions(newEntries) {
@@ -62,12 +45,10 @@ export function notifyQuestions(newEntries) {
     const notification = new Notification(tp('pt.notif_title'), { body: body, tag: 'odea-pour-toi', silent: true });
     notification.onclick = () => { window.focus(); if (current !== 'pourtoi') navigate('/'); };
     setTimeout(() => notification.close(), 10000);
-  } catch (e) { /* no notification: the badge is enough */ }
+  } catch (e) { /* blocked: badge suffices */ }
 }
 
 /**
- * The alert pills of the former right column: a clickable pill each, the most useful action
- * on click, the detail in a tooltip.
  * @param {ForYouData} data
  * @param {ForYouData['context_sessions']} alertsCtx
  */
@@ -82,7 +63,7 @@ export function alertsPills(data, alertsCtx) {
   const out = [];
   for (const l of data.new_logins || []) {
     const b = h('button', { class: 'pt-pill warn', type: 'button',
-      // Cast: LoginRow leaves out the nulls the wire carries, alertText reads them fine.
+      // LoginRow omits nullable wire fields that alertText handles.
       title: `${alertText(/** @type {import('../admin/logins-pure.js').LoginRow} */ (l))} — ${t('pt.new_login_tip')}` },
       doIcon('alerte'), t('pt.new_login'), h('span', { class: 'pt-pill-m', text: t('pt.thats_me') }));
     b.onclick = async () => {

@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, thread-list.js:
- * the list of threads: filters, "New thread", cards.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $, $$, sessionAddress, ago, all, api, afterAction, clear, errorBox, h, navigate, HUMAN_TYPE, doSessionName, parse, now } from '../core/core.js';
 import { createRereadGate } from '../core/change-pure.js';
@@ -27,39 +21,22 @@ import { currentSpaces } from '../core/context-filter.js';
 import { spaceBadgeView } from '../core/context-filter-pure.js';
 
 /** @typedef {import('./thread-prefs.js').ThreadRow} ThreadRow */
-/** A row as listed: a 1-1 filed under its announcement is marked `nested`. */
 /** @typedef {ThreadRow & {nested?: boolean}} ListedThread */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Routes['GET /api/v3/threads']} ThreadListPage */
 /** @typedef {Parameters<typeof all>[1]} ReadOptions */
-// -- threads
-// --------------------------------------------------------------------------------
-//
-// A column of cards that can be classified at a glance: volume (periwinkle bar + total in
-// mono), who speaks (repositories of the participants, by volume), freshness (diamond with 3
-// notches; the state, only one: active / closed / archived), mandate as a badge only if it
-// has a holder. Three filters: Open (default) · Closed (archives included) · All. Without a
-// chosen thread, the most recently active thread of the filter opens by itself.
-//
-// The user reported that the list did not show the main threads they had to manage: it is
-// arranged into sections: Pinned (the user's pins, server side), My threads, Between agents
-// and Quiet (> 24 h without activity, folded by default), Closed, by `classerFils`
-// (thread-sections-pure.js), the same one as "For You".
-// Waiting and Background (user marks, folded by default) are filed under My threads; the
-// pushpin opens the menu. They replace the team groups: the "Team" pill and the scope filter
-// stay.
 
-let threadFilter = 'ouverts';               // ouverts | clos | tous
-let scopeFilter = 'tous';                   // tous | perso | partages
+let threadFilter = 'ouverts';
+let scopeFilter = 'tous';
 /** @type {ThreadListPage['thresholds']|null} */
-let threadThresholds = null;                // diamond notches (body.thresholds)
+let threadThresholds = null;
 /** @type {ThreadRow[]} */
-let itemsLast = [];                      // the loaded list, as the server sent it (scope applied)
-let searchText = '';                     // the filter field: kept across the 20 s refresh
-let lastRead = { total: 0, complete: true };  // the last read: its total, and whether it is whole
+let itemsLast = [];
+let searchText = '';
+let lastRead = { total: 0, complete: true };
 /** @type {any[]} */
-let listUnread = [];                         // the unread parts of the last read, named above the list
+let listUnread = [];
 /** @type {string|null} */
-let lastUnreadText = null;                    // so the line is only rewritten when its text changes
+let lastUnreadText = null;
 /** @type {HTMLElement|null} */
 let unreadLineNode = null;
 
@@ -71,8 +48,6 @@ $('#thread-filters').addEventListener('click', (/** @type {Event & {target: HTML
   loadThreadList().then(() => openThread());
 });
 
-// The scope, as a separate filter: All · Personal · Shared. Without a shared thread, this
-// filter is hidden: the list of someone who has no team stays as before.
 const scopeBar = h('div', { class: 'filters scope', id: 'thread-scope', hidden: true },
   ...[['tous', 'threads.scope_all'], ['perso', 'threads.scope_personal'], ['partages', 'threads.scope_shared']].map(([k, l]) =>
     h('button', { class: 'chip' + (k === scopeFilter ? ' on' : ''), type: 'button',
@@ -86,8 +61,6 @@ scopeBar.addEventListener('click', (/** @type {Event & {target: HTMLElement}} */
   loadThreadList().then(() => openThread());
 });
 
-// -- the filter field: the loaded threads, by subject, goal and participants. It sits above
-// the chips, which sit above the list; the list is filtered in place, no new read.
 const searchField = /** @type {HTMLInputElement} */ ($('#thread-search'));
 searchField.addEventListener('input', () => { searchText = searchField.value; repaintThreadList(); });
 searchField.addEventListener('keydown', (ev) => {
@@ -105,7 +78,6 @@ paintSearchTexts();
 addEventListener('odea:lang', paintSearchTexts);
 
 /**
- * The strings of a participant the filter reads: its name, then its address.
  * @param {NonNullable<ThreadRow['participants']>[number]} p
  * @returns {string[]}
  */
@@ -114,14 +86,11 @@ function participantStrings(p) {
   return [doSessionName(p), address].map((x) => String(x || ''));
 }
 
-/** Does the filter field keep some threads out? */
 function searchActive() { return normalizeQuery(searchText) !== ''; }
 
-/** The loaded threads the filter field keeps, in list order. */
 function visibleThreads() { return filterThreads(itemsLast, searchText, participantStrings); }
 
 /**
- * The threads of a scope filter.
  * @template {{scope?: string}} T
  * @param {T[]} items
  * @param {string} filter
@@ -133,15 +102,6 @@ export function byScope(items, filter) {
   return items;
 }
 
-// -- "New thread" (added after the user asked where the button to create a new thread was)
-// -----------
-//
-// The button opens the two-door "Participants" window (participant-picker.js): Subject and
-// Goal at the top, the doors below, the chosen ones as chips. The thread is created (POST
-// /api/v3/ui/threads, participants and roles), THEN each new session is spawned into it (POST
-// …/lancer); a refused spawn leaves the thread created: we go there, "add…" opens with the
-// refused chip and its reason. The window lives above the view, outside #thread-list, which
-// the poll rebuilds.
 (() => {
   const side = $('.thread-side', $('#view-threads'));
   const filters = $('#thread-filters');
@@ -167,12 +127,6 @@ export function loadThreads() {
   loadThreadList().then(() => openThread());
 }
 
-/**
- * The thread panel according to the address (/fils or /threads/<id>); the list does not move.
- * `inLaView`: we have not left the threads screen, the document layer opened or closed
- * through the address; an already displayed thread does not reload then, it keeps its scroll
- * position (the 5 s poll kept it up to date under the layer).
- */
 export function openThread(inLaView = false) {
   $('#threads-layout').classList.toggle('detail', threadId !== null);
   $$('.thread-item').forEach((b) => b.classList.toggle('sel', b.dataset.id === String(threadId)));
@@ -185,13 +139,9 @@ export function openThread(inLaView = false) {
     }
     return;
   }
-  // Never a blank screen: the most recently active thread of the current filter opens by
-  // itself. On mobile, only if a thread is already targeted: the list column is the entry
-  // there (the detail hides it).
   const first = $('#thread-list .thread-item');
   if (first && window.matchMedia('(min-width: 900px)').matches) {
-    // No history entry: Back leaves the threads instead of coming back to /fils, which would
-    // immediately reopen this thread.
+    // replace=true so Back leaves /threads instead of bouncing back to /threads and reopening.
     navigate(`/threads/${first.dataset.id}`, true);
     return;
   }
@@ -203,19 +153,14 @@ export function openThread(inLaView = false) {
 }
 
 /**
- * Periodic refresh: the list; never the open thread (it would move under the eyes), which
- * has its "Refresh" button. `opts`: the options of `api` (`{delayMs}`, the timeout of a
- * poll), carried by the 20 s tick only.
- * @param {unknown} [opts] the read options, as the screen router passes them on
+ * @param {unknown} [opts]
  */
 export function refreshThreads(opts) {
-  // Cast: `shell/screens.js` hands the tick's options through as `unknown`.
+  // shell/screens.js passes tick options as unknown.
   loadThreadList(/** @type {ReadOptions} */ (opts));
 }
 
-// After an action that arranges threads differently (mark, participation, state, subject,
-// goal, new message), the list rereads itself.
-// The stream's signals are coalesced (agora#94): at most one read in flight, 5 s between two.
+// Coalesce stream signals (agora#94): at most one read in flight, 5 s between two.
 const threadListGate = createRereadGate({ run: () => loadThreadList() });
 afterAction('liste', (scope) => threadListGate.request(scope));
 addEventListener('odea:context-filter', () => { loadThreadList(); });
@@ -232,7 +177,6 @@ function redrawThreadListSpaces() {
 addEventListener('odea:spaces-loaded', redrawThreadListSpaces);
 addEventListener('odea:lang', redrawThreadListSpaces);
 
-/** The list redrawn from the loaded threads, its scroll kept: the filter field changed. */
 function repaintThreadList() {
   if (!itemsLast.length) return;
   const list = $('#thread-list');
@@ -241,18 +185,13 @@ function repaintThreadList() {
   try { paintList(list); } finally { if (scrolls) scrolls.scrollTop = top; }
 }
 
-/**
- * The sources of the current filter: Open -> state=open; Closed -> closed + archived
- * (archives live under "Closed"); All -> everything. Each source is read in full (pages of
- * 200, `all()`), then merged: one request per list, never one per thread.
- */
 function threadFilterPaths() {
   if (threadFilter === 'ouverts') return ['/api/v3/threads?state=open'];
   if (threadFilter === 'clos') return ['/api/v3/threads?state=closed', '/api/v3/threads?state=archived'];
   return ['/api/v3/threads'];
 }
 
-let seqList = 0;   // A more recent read cancels the rendering of the old one
+let seqList = 0;
 
 /** @param {ReadOptions} [opts] */
 async function loadThreadList(opts) {
@@ -274,17 +213,15 @@ async function loadThreadList(opts) {
       for (const part of r.unread || []) if (!unread.includes(part)) unread.push(part);
     }
   } catch (e) {
-    if (missedTick(e)) return; // a missed tick: the list stays, the next one starts again
+    if (missedTick(e)) return;
     if (e.status !== 401 && seq === seqList) clear(list).appendChild(errorBox(e));
     return;
   }
-  // Started before an action, this read would render the previous state.
+  // Race guard: a read started before an action would render the previous state.
   if (seq !== seqList) return;
   listUnread = unread;
   items.sort((a, b) => String(b.last_activity_at || '').localeCompare(String(a.last_activity_at || ''))
     || b.id - a.id);
-  // Reread after an action, the column keeps its scroll height (it redraws in one block,
-  // without going through emptiness).
   const scrolls = list.closest('.thread-side');
   const top = scrolls ? scrolls.scrollTop : 0;
   try { drawList(list, items, total, complete); } finally { if (scrolls) scrolls.scrollTop = top; }
@@ -299,9 +236,8 @@ async function loadThreadList(opts) {
 function drawList(list, items, total, complete) {
   clear(list);
   lastRead = { total, complete };
-  // The Work / Personal filter applies on the server (`context` parameter, sent by `api()`).
+  // Work/Personal context filter is applied server-side via api().
   $('#threads-count').textContent = tn('threads.count', total);
-  // The scope filter only exists if there is a shared thread.
   const shares = items.some((t) => t.scope === 'team');
   scopeBar.hidden = !shares;
   if (!shares && scopeFilter !== 'tous') {
@@ -323,9 +259,7 @@ function drawList(list, items, total, complete) {
 }
 
 /**
- * The line naming the parts of the last read that could not be read, or nothing when
- * everything was: a failed read hides threads under a space filter, and the list says so
- * instead of passing the hidden threads off as absent.
+ * Show failed space-read notice so hidden threads are not mistaken for absent.
  * @returns {HTMLElement|null}
  */
 function unreadListLine() {
@@ -337,10 +271,6 @@ function unreadListLine() {
   return unreadLineNode;
 }
 
-/**
- * The list as the filter field leaves it: the total line, the truncation note, then the
- * sections of the kept threads, or the "no match" line when the text keeps none.
- */
 /** @param {HTMLElement} list */
 function paintList(list) {
   clear(list);
@@ -362,9 +292,6 @@ function paintList(list) {
 }
 
 /**
- * The sections of the list; a folded section only shows its header. Folding or unfolding
- * redraws without rereading the server. While the filter field has a text, a section that
- * keeps a thread opens by itself: the match is what the user is looking for.
  * @param {HTMLElement} box
  * @param {ThreadRow[]} items
  */
@@ -376,14 +303,11 @@ function drawSections(box, items) {
     if (filtering && !(s.items && s.items.length)) continue;
     box.appendChild(sectionHeader(s, 'fils', () => drawSections(clear(box), visibleThreads())));
     if (!filtering && foldedSection(s, 'fils')) continue;
-    // Each 1-1 thread under the thread of its announcement.
     fileUnderAnnouncement(s.items).forEach((t) => box.appendChild(threadItem(/** @type {ListedThread} */ (t))));
   }
 }
 
 /**
- * The participants of a card by their name (role else code, a human by their name), by order
- * of volume, cut at four then "+ N". The tooltip gives the address and volume of each.
  * @param {ThreadRow} t
  */
 function threadWhoLine(t) {
@@ -401,8 +325,6 @@ function threadWhoLine(t) {
 }
 
 /**
- * The mandate badge of a card, only if it has a holder: "mandat · depot", the full identity
- * and mode in the tooltip. Never a "nobody" badge.
  * @param {ThreadRow['mandate']|null} m
  */
 function mandateBadge(m) {
@@ -416,12 +338,6 @@ function mandateBadge(m) {
 }
 
 /**
- * The "join" chip of a list card: for an open closed-type thread where the human does not
- * take part. As discreet as the rest of the meta line, one click joins without opening the
- * thread (the page action, shorter); the list refreshes and the thread counts the user in
- * it. On refusal (the thread closed in the meantime, for example), the card opens: the
- * reread sheet states the real state and carries the "Reopen" chip if applicable. No chip
- * for a thread where a human takes part (they are there).
  * @param {ThreadRow} t
  */
 function chipJoin(t) {
@@ -430,16 +346,15 @@ function chipJoin(t) {
   const s = h('span', { class: 'tjoin', text: tp('fl.join'),
     title: tp('fl.join_tip') });
   s.addEventListener('click', async (/** @type {MouseEvent} */ ev) => {
-    ev.stopPropagation(); // the click does not open the card: it joins
+    ev.stopPropagation();
     if (s.classList.contains('err')) return;
     try {
-      // The list, "For You" and the open thread follow through the action signal.
       await api('POST', `/api/v3/ui/threads/${t.id}/join`);
     } catch (e) {
       if (e.status !== 401) {
         s.classList.add('err');
         s.title = (e.body && e.body.why) || tp('fl.join_refused');
-        navigate(`/threads/${t.id}`); // the reread sheet states the real state
+        navigate(`/threads/${t.id}`);
       }
     }
   });
@@ -447,10 +362,7 @@ function chipJoin(t) {
 }
 
 /**
- * The state diamond of a thread: active, paused, off; dotted if closed. The same rule as
- * `threadDiamond` in network.js without a liveliness volume — the age of the last message
- * on the server thresholds (1800 s / 21600 s by default) — computed here so the thread
- * list does not pull the whole Network screen into the boot graph (lazy routes, Lot 1).
+ * Computed locally from server thresholds so thread-list does not pull network.js into boot graph.
  * @param {ThreadRow} t
  * @param {ThreadListPage['thresholds']|null} thr
  */
@@ -469,9 +381,6 @@ function threadDiamond(t, thr) {
 }
 
 /**
- * A thread row (compact): diamond, subject on one line, "unread" dot if any, pushpin, age;
- * when waiting, the note and since when; the goal on one truncated line; who speaks and the
- * volume in small, on the chosen thread, otherwise in a tooltip.
  * @param {ListedThread} t
  */
 function threadItem(t) {
@@ -479,7 +388,7 @@ function threadItem(t) {
   const who = (t.participants || []).map((p) => doSessionName(p)).join(', ');
   const spaceBadge = spaceBadgeView(t, 'thread-list', currentSpaces());
   const hasParticipants = (t.participants || []).length > 0;
-  // Casts: `activity/` types `threadId` from its `null` default until that folder is typed.
+  // activity/ types threadId from null until that folder is typed.
   const threadKeyId = /** @type {null} */ (/** @type {unknown} */ (t.id));
   const isWorking = threadHasWorking(t.participants, threadKeyId, !!t.has_working_agent);
   const bgInfo = threadBackgroundJobInfo(t);
@@ -504,35 +413,23 @@ function threadItem(t) {
         'aria-label': bgLabel, title: bgLabel },
         h('i'), h('i'), h('i')),
       h('span', { class: 'tsubj', text: t.subject }),
-      // The clock and the next wake-up of a thread that has an active one ("09/11", the time
-      // the same day), nothing otherwise.
       listClock(t.next_wakeup),
-      // The scope pill; and the 1-1 thread.
-      // In the list, the organization (the team is in the tooltip).
       scopePill(t) && h('span', { class: 'tscope', title: scopePill(t)?.title,
         text: (t.team && t.team.organization) || tr('threads.tag_team') }),
       isHidden(t) ? h('span', { class: 'tscope cache', text: '1-1',
         title: tp('fl.one_on_one_tip') }) : null,
-      // "Free" only: the exception (the default, on invitation, is only read at the top of
-      // the thread); it does not eat the title, and nothing if the server does not tell the
-      // access.
       t.access === 'free' && accessLabel(t)
         ? h('span', { class: 'tscope cache acces', text: tr('threads.tag_open_access'), title: accessTooltip(t) }) : null,
       unreadThread(t.id, t)
         ? h('span', { class: 'nouveau', title: tp('fl.unread_tip') }) : null,
       pin(t.id, t),
-      // The short age ("10 min"): the room goes to the subject.
       h('span', { class: 'tage', text: t.state === 'open' ? ago(t.last_activity_at).replace(/^il y a | ago$/, '')
         : tp(t.state === 'archived' ? 'core.thread_archived' : 'core.thread_closed') })),
-    // A "Waiting" thread says what for and since when.
     waitingLine(t, 'tattente'),
     t.goal ? h('div', { class: 'tgoal', text: t.goal }) : null,
-    // 2B: calm space sub-line below the goal on unselected rows (hidden when .sel via CSS).
     spaceBadge ? h('div', { class: 'tspace-row', title: spaceBadge.tooltip },
       h('span', { class: 'tspace-dot', 'aria-hidden': 'true' }),
       h('span', { class: 'tspace-label', text: spaceBadge.label })) : null,
-    // No more departure preview here: the preview of a thread is its last real message; a
-    // departure (or another event) no longer shows there, it stays in the thread, as a pill.
     h('div', { class: 'tmeta' },
       spaceBadge ? h('span', { class: 'tspace-meta-wrap', title: spaceBadge.tooltip },
         h('span', { class: 'tspace-meta', text: spaceBadge.label }),

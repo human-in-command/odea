@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, for-you-governance.js:
- * governance, access, and approval cards on "For You": project sheet alerts, security
- * factor changes, new sign-ins, machine enrollments, short-code notices, unapproved
- * repository approvals, pending team agent invites, guest gateway proposals, and thread
- * join requests.
- *
- * Imports `for-you-shared.js`; never imports `for-you.js` or sibling `for-you-*.js` modules.
- */
 
 import { ago, api, appendAll, clear, errorBox, h, navigate, span, now, copyText } from '../core/core.js';
 import { displayName } from '../sessions/sessions-pure.js';
@@ -34,7 +25,6 @@ import {
 const whenAt = (iso) => { try { return formatShortDateTime(new Date(iso || '')); } catch (e) { return iso || ''; } };
 
 /**
- * The badge after a card left here: the server's next read confirms it.
  * @param {ForYouData} data
  */
 function ptOneLess(data) {
@@ -118,11 +108,8 @@ export function ptProjectAlerts(list) {
   return box;
 }
 
-// -- access --------------------------------------------------------------------------------
-
 /**
- * What this reader should do when the change was not theirs. The platform flag is only
- * known once the session user is read (it defaults to true before).
+ * Platform admin flag is unknown until the session user is read (defaults to true).
  * @param {NonNullable<Payload['factor_changes']>[number]} a
  * @returns {string}
  */
@@ -131,7 +118,6 @@ export function factorReminder(a) {
 }
 
 /**
- * A change of sign-in method: what, when, where from.
  * @param {NonNullable<Payload['factor_changes']>[number]} a
  * @returns {string}
  */
@@ -181,7 +167,7 @@ export function ptLogins(list) {
     h('div', { class: 'section-title' },
       h('span', { text: tp('pt.new_login') }),
       h('span', { class: 'sub', text: tn('pt.n_logins', list.length) })));
-  // The card reads two names of a person that the For You login rows do not carry.
+  // For You login rows omit display_name and login; read them if present.
   for (const l of /** @type {(NonNullable<Payload['new_logins']>[number]
     & {display_name?: string, login?: string})[]} */ (list)) {
     const stat = h('div', { class: 'pt-qstat' });
@@ -196,7 +182,7 @@ export function ptLogins(list) {
         if (e.status !== 401) clear(stat).appendChild(errorBox(e));
       }
     };
-    // Casts: LoginRow leaves out the nulls the wire carries, alertText reads them fine.
+    // LoginRow omits nullable wire fields that alertText handles.
     box.appendChild(h('div', { class: 'card pt-compact', dataset: { cid: String(l.id) } },
       h('p', { class: 'pt-compact-line', text: alertText(/** @type {import('../admin/logins-pure.js').LoginRow} */ (l)) }),
       h('div', { class: 'pt-qmeta', text: [l.display_name || l.login, l.at ? ago(l.at) : ''].filter(Boolean).join(' · ') }),
@@ -209,8 +195,6 @@ export function ptLogins(list) {
 }
 
 /**
- * A pending enrollment request (announced machine, type, real IP, code, age); the decision
- * is taken on the approval screen, where the reminder is repeated.
  * @param {NonNullable<Payload['enrollments']>} list
  * @returns {HTMLElement}
  */
@@ -242,10 +226,7 @@ export function ptCodeShort(command) {
       command ? h('code', { class: 'pt-qmeta mono pt-command', text: command }) : null));
 }
 
-// -- approvals and entry requests ----------------------------------------------------------
-
 /**
- * 1-click Approve / Ignore cards for unapproved repositories on owned machines.
  * @param {NonNullable<Payload['unapproved_repositories']>} list
  * @returns {HTMLElement}
  */
@@ -317,7 +298,6 @@ export function ptUnapprovedRepositories(list) {
 }
 
 /**
- * 1-click owner approval cards for private agents requested inside a team thread.
  * @param {NonNullable<Payload['pending_agent_invites']>} list
  * @returns {HTMLElement}
  */
@@ -415,8 +395,6 @@ export function ptPendingInvites(list) {
 }
 
 /**
- * Approval cards for guest gateways proposed by an agent. Approving creates the real
- * gateway and shows the link and the code once, with a copy button; refusing tells the thread.
  * @param {NonNullable<Payload['gateway_proposals']>} list
  * @returns {HTMLElement}
  */
@@ -449,8 +427,7 @@ export function ptGatewayProposals(list) {
         const res = await call('approve', {});
         done();
         const gw = (res && res.gateway) || /** @type {Partial<typeof res.gateway>} */ ({});
-        // The host copies a message in their own language, whatever the API's
-        // English `to_send` says: extend and revoke have nothing to send.
+        // Host copies in their own language; extend and revoke have no invitation text.
         const text = (v.action === 'extend' || v.action === 'revoke') ? ''
           : invitationMessage(gw, whenAt);
         let result;
@@ -534,7 +511,7 @@ export function ptEntries(list) {
   };
   for (const d of list) {
     const stat = h('div', { class: 'pt-qstat' });
-    const name = displayName(d.session_role, d.session_code, d.repository);   // provisional name
+    const name = displayName(d.session_role, d.session_code, d.repository);
     const agent = d.agent || d.who;
     const invite = h('button', { class: 'btn', type: 'button', text: tp('pt.join_invite') });
     invite.onclick = action(invite, stat, () => api('POST',

@@ -1,11 +1,3 @@
-/*
- * Odea v2 — thread-prefs.js:
- * Shared leaf helpers for threads: thread icons (`ic`), header tags/pills (`accessPill`,
- * `scopePill`, `spaceHeadPill`, `threadTagsHead`), participation checks (`iTakePart`,
- * `threadWithoutAgent`), and preserved re-exports from `thread-cards.js`.
- *
- * Native ES module, no build tool; leaf module imported by thread*.js.
- */
 
 import { ago, h, HUMAN_TYPE, tag, THREAD_STATE } from '../core/core.js';
 import { accessLabel, accessTooltip } from './access-pure.js';
@@ -14,25 +6,21 @@ import { spaceBadgeView, spacesCatalogSig } from '../core/context-filter-pure.js
 import { t as tr } from '../i18n/i18n.js';
 
 /**
- * The thread fields a list row and a sheet do not both declare in the generated types.
  * @typedef {{team_id?: number|null, team_name?: string|null, organization_name?: string|null}} ThreadTeamAliases
  * @typedef {import('../../../tests/front/types/api.generated.js').MessagingThreadDetailResponse & ThreadTeamAliases} ThreadDetail
  * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3ThreadListItem & ThreadTeamAliases} ThreadRow
  * @typedef {ThreadDetail|ThreadRow} AnyThread
  *
- * The thread column and its drawer carry the state of the open sheet on their elements.
  * @typedef {HTMLElement & {__veil?: HTMLElement, __menuBtn?: HTMLElement, __jumpWho?: HTMLElement,
  *   __jumpDocs?: HTMLElement}} RailElement
  *
- * The open sheet the heartbeat keeps up to date. `after`: the last message read; `struct`:
- * the fingerprint a change of which reloads the sheet.
  * @typedef {object} TrackedThread
  * @property {number} id
  * @property {ThreadDetail} thread
  * @property {HTMLElement} col
- * @property {HTMLElement} box the messages
+ * @property {HTMLElement} box
  * @property {HTMLElement & {__stuck?: boolean, __questionRepliedAt?: number}} stream
- * @property {HTMLElement & {__n?: number}} fresh the "new messages" pill
+ * @property {HTMLElement & {__n?: number}} fresh
  * @property {RailElement} rail
  * @property {import('./thread-panels.js').AccessPanel|null} access
  * @property {import('./thread-panels.js').ActionPanel|null} gateway
@@ -62,8 +50,6 @@ export {
   unreadThread,
   waitingLine,
 } from './thread-cards.js';
-
-// -- open thread icons, line style (24 x 24) ----------------------------------------------
 
 /** @type {Record<string, string[]>} */
 const STROKES = {
@@ -101,10 +87,7 @@ export function ic(name) {
   return svg;
 }
 
-// -- thread tags, pills & predicates ------------------------------------------------------
-
 /**
- * Quiet space badge in the open thread meta bar: resolved labels or dashed "Tous"/"All".
  * @param {AnyThread} t
  */
 function spaceHeadPill(t) {
@@ -124,7 +107,6 @@ export function threadTagsSig(t) {
 }
 
 /**
- * Whether a thread belongs to a team (by scope or team_id).
  * @param {AnyThread|null|undefined} t
  */
 export function isTeamThread(t) {
@@ -132,7 +114,6 @@ export function isTeamThread(t) {
 }
 
 /**
- * Human-readable team scope label ("Team · <name>" or "Team").
  * @param {AnyThread} t
  */
 export function teamScopeLabel(t) {
@@ -142,7 +123,6 @@ export function teamScopeLabel(t) {
 }
 
 /**
- * The access pill, "Libre" or "Sur invitation", with its tooltip; null for team threads.
  * @param {AnyThread} t
  */
 export function accessPill(t) {
@@ -154,7 +134,6 @@ export function accessPill(t) {
 }
 
 /**
- * The scope pill of a shared thread; nothing for a personal thread.
  * @param {AnyThread} t
  */
 export function scopePill(t) {
@@ -169,7 +148,6 @@ export function scopePill(t) {
 }
 
 /**
- * Tags row under the open thread title (factored out for incremental poll redraws).
  * @param {ThreadDetail} t
  * @param {{skipScope?: boolean}} [opts]
  */
@@ -185,7 +163,6 @@ export function threadTagsHead(t, opts) {
 }
 
 /**
- * A thread without agents (humans among themselves).
  * @param {AnyThread} t
  */
 export function threadWithoutAgent(t) {
@@ -193,7 +170,6 @@ export function threadWithoutAgent(t) {
 }
 
 /**
- * Whether the current human participates in the thread.
  * @param {AnyThread} t
  */
 export function iTakePart(t) {
@@ -202,7 +178,6 @@ export function iTakePart(t) {
 }
 
 /**
- * "active ..." in the line under the title.
  * @param {AnyThread} t
  */
 export function threadEssence(t) {

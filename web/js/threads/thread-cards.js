@@ -1,11 +1,3 @@
-/*
- * Odea v2 — thread-cards.js:
- * Leaf thread card/row helpers below `threads/thread.js` and `for-you*.js`:
- * browser-local drafts, read-state, tracked threads, section folding, unread pills,
- * waiting line, and the pushpin marks menu (`pin`).
- *
- * Native ES module, no build tool; leaf module with no import of `thread.js` or `for-you*.js`.
- */
 
 import { ago, api, h, when } from '../core/core.js';
 import { bindMenu, positionFloatingMenu } from '../core/menu.js';
@@ -76,7 +68,6 @@ export function markSeen(tid, mid) {
 }
 
 /**
- * Writing in the thread counts as reading up to that message.
  * @param {number} tid
  * @param {number} mid
  */
@@ -111,7 +102,6 @@ export function getHumanHandle() {
 }
 
 /**
- * Does the thread have unread messages (in THIS browser)?
  * @param {number} tid
  * @param {object | number | null | undefined} threadOrId
  * @returns {boolean}
@@ -122,7 +112,6 @@ export function unreadThread(tid, threadOrId) {
 }
 
 /**
- * The "new" dot: strong for the user's/followed threads, discreet for others, null if read.
  * @param {number} tid
  * @param {object | number | null | undefined} threadOrId
  * @param {boolean} [strong]
@@ -193,7 +182,6 @@ function icMarkSection(key) {
 }
 
 /**
- * Collapsible section header with chevron, mark icon, thread count, and unread dot.
  * @param {{ key: string, title?: string, foldedByDefault?: boolean, unread?: number, items?: unknown[] }} s
  * @param {string} screen
  * @param {() => void} after
@@ -226,7 +214,6 @@ export function sectionHeader(s, screen, after) {
 }
 
 /**
- * The waiting line of a "Waiting" thread: the note and since when, or null.
  * @param {{ mark?: { kind?: string, since?: string, depuis?: string, note?: string|null }|null } | null | undefined} t
  * @param {string} cls
  * @returns {HTMLElement | null}
@@ -240,8 +227,6 @@ export function waitingLine(t, cls) {
     h('span', { class: 'note', text: m.note ? tp('fil.waiting_for_note', { note: m.note }) : tp('fil.waiting_lower') }),
     since ? h('span', { class: 'depuis', text: since }) : null);
 }
-
-// -- the pushpin marks menu ---------------------------------------------------------------
 
 /** @type {ReturnType<typeof bindMenu> | null} */
 let markMenuCtrl = null;
@@ -344,7 +329,6 @@ function openMenuMark(anchor, t, putDown) {
 }
 
 /**
- * The pushpin of a thread row opening the marks menu.
  * @param {number} tid
  * @param {{ mark?: { kind?: string, note?: string|null }|null }} t
  * @returns {HTMLElement}

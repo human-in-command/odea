@@ -1,11 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — for-you-deck-pure.js: the decks of "For You" that wait for the human with a
- * question: which ones they are, their place in the pile of decisions, and what their card
- * shows of the document it opens.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { asksDecision, isCard, isHeader, sections } from '../decks/decks-blocks-pure.js';
 import { attachmentKind } from '../decks/decks-attachments-pure.js';
@@ -18,24 +11,20 @@ export const DECK_THUMBS_SHOWN = 9;
 /** @typedef {import('../decks/decks-blocks-pure.js').DeckBlock} DeckBlock */
 
 /**
- * A deck in the pile. It stands beside the questions, so it carries the fields the pile
- * sorts and places them by; its `request_id` is negative, never that of a request.
+ * Negative request_id avoids colliding with real question request_ids in the pile.
  * @typedef {{ request_id: number, created_at: string, thread_id: number, thread_subject: string, deck: Deck }} DeckEntry
  */
 
 /**
- * The deck waits for the human's choices: it is a decision of the pile (the server's rule).
  * @param {Deck} d
  * @returns {boolean}
  */
 export function asksHuman(d) { return d.turn === 'human'; }
 
-/** @param {object | null | undefined} read the "For You" read, or what a screen holds of it */
+/** @param {object | null | undefined} read */
 const decksOf = (read) => /** @type {{ decks?: Deck[] | null }} */ (read || {}).decks || [];
 
 /**
- * The decks of the pile, as entries; their age is that of the delivery. The answer is given
- * in the document, so the pile drops one only when the server no longer waits.
  * @param {object | null | undefined} read
  * @returns {DeckEntry[]}
  */
@@ -46,30 +35,24 @@ export function deckEntries(read) {
 }
 
 /**
- * The decks that keep their own card, outside the pile: those not waiting for a choice.
  * @param {object | null | undefined} read
  * @returns {Deck[]}
  */
 export function plainDecks(read) { return decksOf(read).filter((d) => !asksHuman(d)); }
 
 /**
- * The label of what the card opens: the reading rule of the documents lists, the same
- * everywhere.
  * @param {Deck} d
- * @returns {string} an i18n key
+ * @returns {string}
  */
 export function deckKindKey(d) { return isReading(d.nature) ? 'docs.w_doc_Nom' : 'pt.deck_pill'; }
 
 /**
- * The blocks the panels are read from: a panel opens at each card of the document, and its
- * contents follow it (the server's rule); sections and chapter headings are not panels.
  * @param {DeckBlock[] | null | undefined} blocks
  * @returns {DeckBlock[]}
  */
 const panelBlocks = (blocks) => (blocks || []).filter((b) => !!b && !isHeader(b) && !b.archived);
 
 /**
- * How many panels the document lays its blocks on.
  * @param {DeckBlock[] | null | undefined} blocks
  * @returns {number}
  */
@@ -147,7 +130,6 @@ export function deckPanels(blocks) {
 }
 
 /**
- * What a card shows of its deck: what may change its drawing without a new read.
  * @param {Deck} d
  * @returns {string}
  */

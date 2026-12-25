@@ -1,16 +1,9 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, auto-answers-pure.js:
- * the pure rules of the minimal screen of automatic answers in "For You": the closed list of
- * thresholds, the step that raises one, the time a card leaves, the figures of a threshold, the
- * notice of automatic mode and the checks of a correction. Pure logic (neither DOM nor network),
- * tested by `node --test tests/front/for-you/auto-answers-pure.test.mjs`.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 
 /**
- * The closed list of thresholds, strictest first (mirrors `apiv3.AllAutoAnswerThresholds`).
+ * Strictest first; mirrors apiv3.AllAutoAnswerThresholds.
  * @type {readonly string[]}
  */
 export const THRESHOLDS = Object.freeze(['never', 'from_95', 'from_90', 'from_80']);
@@ -22,7 +15,6 @@ export const THRESHOLDS = Object.freeze(['never', 'from_95', 'from_90', 'from_80
  */
 
 /**
- * An unknown or absent threshold reads as `never`: an absent global threshold means never.
  * @param {unknown} v
  * @returns {string}
  */
@@ -31,7 +23,6 @@ export function normalizeThreshold(v) {
 }
 
 /**
- * The label of a threshold in the interface language.
  * @param {unknown} v
  * @returns {string}
  */
@@ -40,8 +31,6 @@ export function thresholdLabel(v) {
 }
 
 /**
- * The threshold one step stricter, which raises the confidence floor: from 80 goes to 90, from
- * 90 to 95, from 95 to never. Null when there is no stricter step (never, or an unknown value).
  * @param {unknown} v
  * @returns {string | null}
  */
@@ -51,10 +40,8 @@ export function raiseTarget(v) {
 }
 
 /**
- * When a card's automatic answer leaves, as a time of day (never a countdown). Null when the
- * card has no departure (it stays with the person) or when the date does not read.
  * @param {string | null | undefined} autoDepartsAt
- * @param {(d: Date) => string} formatTime the hour and minute formatter of the interface
+ * @param {(d: Date) => string} formatTime
  * @returns {string | null}
  */
 export function departureText(autoDepartsAt, formatTime) {
@@ -65,8 +52,6 @@ export function departureText(autoDepartsAt, formatTime) {
 }
 
 /**
- * The figures of the thresholds that apply (`never` has none, unknown values are dropped),
- * strictest first, with the total of answers each one counts.
  * @param {Figure[] | null | undefined} figures
  * @returns {FigureRow[]}
  */
@@ -84,8 +69,6 @@ export function figuresRows(figures) {
 }
 
 /**
- * The notice of automatic mode: while a threshold is on, text-only answers are lost. Null when
- * the threshold is `never`.
  * @param {unknown} v
  * @returns {string | null}
  */
@@ -94,9 +77,6 @@ export function automaticModeNotice(v) {
 }
 
 /**
- * Whether a correction may be sent. Only a `sent` automatic answer can be corrected, once (the
- * server keeps `sent` to `corrected` only). The correction states an option, a text, or both: it
- * needs at least one, and the options are distinct whole numbers.
  * @param {CorrectionForm} form
  * @param {{ status: string }} facts
  * @returns {{ ok: true } | { ok: false, reason: 'not_sent' | 'empty' | 'invalid_option' }}
@@ -111,15 +91,10 @@ export function correctionCheck(form, facts) {
 }
 
 /**
- * The correction facts a card's offers read: the threshold that governs the card, the setting it
- * comes from, and its project when the person owns one.
  * @typedef {{ threshold: unknown, threshold_scope?: unknown, project_id?: unknown }} CorrectionOfferFacts
  */
 
 /**
- * What the screen offers after a correction. It changes nothing by itself: the human clicks.
- * "raise" steps the governing threshold one level stricter, when there is one. "stop" turns
- * automatic answers off, for the card's project when it has one and for everything otherwise.
  * @param {CorrectionOfferFacts} facts
  * @returns {Array<'raise' | 'stop'>}
  */
@@ -133,7 +108,6 @@ export function correctionOffers(facts) {
 }
 
 /**
- * The project of a card in the facts, or null.
  * @param {CorrectionOfferFacts} facts
  * @returns {number | null}
  */
@@ -142,9 +116,6 @@ function projectOf(facts) {
 }
 
 /**
- * The one setting an offer writes, and the value it writes. "raise" changes the setting that
- * governs the card: its project's when the project sets its own threshold, else the global one.
- * "stop" sets the card's project to never when the card has one, else the global threshold.
  * @param {'raise' | 'stop'} kind
  * @param {CorrectionOfferFacts} facts
  * @returns {{ scope: 'project' | 'global', projectId: number | null, threshold: string } | null}
@@ -164,7 +135,6 @@ export function offerTarget(kind, facts) {
 }
 
 /**
- * The label key of an offer. "stop" names the project when the card has one.
  * @param {'raise' | 'stop'} kind
  * @param {CorrectionOfferFacts} facts
  * @returns {'aa.raise' | 'aa.stop' | 'aa.stop_project'}
@@ -175,7 +145,6 @@ export function offerLabelKey(kind, facts) {
 }
 
 /**
- * The tooltip key of an offer, matching its label.
  * @param {'raise' | 'stop'} kind
  * @param {CorrectionOfferFacts} facts
  * @returns {'aa.raise_tip' | 'aa.stop_tip' | 'aa.stop_project_tip'}
@@ -186,8 +155,7 @@ export function offerTipKey(kind, facts) {
 }
 
 /**
- * The automatic answer among a card's latest excerpts. The human's own correction, or a reply, may
- * be the latest message, so the answer is searched in all of them, not only the first.
+ * Search all excerpts, not only [0]: a human correction or reply may be latest.
  * @param {any[] | null | undefined} excerpts
  * @returns {any | null}
  */
@@ -196,9 +164,6 @@ export function automaticExcerpt(excerpts) {
 }
 
 /**
- * What the correction box shows, from its state: closed (the button), reading the facts, failed
- * (a button to read them again), not sent (no correction possible), the form, or done (the
- * offers). The state lives outside the nodes, so a redraw keeps the stage.
  * @param {{ open: boolean, reading: boolean, facts: { status: string } | null, done: boolean }} s
  * @returns {'closed' | 'reading' | 'failed' | 'not_sent' | 'form' | 'done'}
  */

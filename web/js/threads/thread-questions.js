@@ -1,10 +1,3 @@
-/*
- * Odea v2 — thread-questions.js:
- * The questions of an open thread: the answer controls under each question, and the bubbles
- * that lead back to the ones off screen.
- *
- * Native ES module, no build tool; imported by thread-live.js.
- */
 
 import { $, $$, clear, h } from '../core/core.js';
 import { ptDone, ptState } from '../for-you/for-you-shared.js';
@@ -15,17 +8,15 @@ import { current, threadId } from '../shell/state.js';
 
 /** @typedef {import('./thread-prefs.js').TrackedThread} TrackedThread */
 /**
- * A question of "For You", as far as the thread places it.
  * @typedef {Parameters<typeof ptQuestion>[0] & {thread_id: number, request_id: number,
  *   options?: unknown[]|null}} Question
  */
 
 /**
- * Puts the answer controls under each pending question, and takes away the answered ones.
  * @param {TrackedThread} f
  */
 function setQuestionsThread(f) {
-  // Cast: `ptState.data` is declared from its `null` start until "For You" is typed.
+  // ptState.data is typed null until For You is typed.
   const data = /** @type {{all_questions?: Question[], questions?: Question[]}|null} */ (/** @type {unknown} */ (ptState.data));
   const all = (data && (data.all_questions || data.questions)) || [];
   const qs = all.filter((q) => q.thread_id === f.id && !ptDone.has(q.request_id));
@@ -60,7 +51,6 @@ function goQuestion(f, skipA, rid) {
 }
 
 /**
- * Places the bubbles of the questions that are off screen.
  * @param {TrackedThread} f
  * @param {(el: HTMLElement) => void} skipA
  */
@@ -95,7 +85,6 @@ function setBubbles(f, skipA) {
 }
 
 /**
- * The question controller of the thread screen.
  * @param {object} screen
  * @param {() => TrackedThread|null} screen.getTrackingThread
  * @param {(el: HTMLElement) => void} screen.skipA

@@ -1,26 +1,9 @@
-/*
- * Odea v2 — permission-pure.js: answering from "For You" a permission a session is waiting
- * for (docs/conception-permissions.md, part 2). Pure: neither DOM nor network, tested by
- * `node --test tests/front/threads/permission-answer.test.mjs`.
- *
- * The card shows the REAL command (taken by the server from the tool input, never from the
- * `description` field written by the agent) and the full input, unfoldable. Allowing holds
- * for this command, this time: no "always". One does not allow what could not be seen
- * entirely: an input cut by the connector cannot be allowed; a command cut on display can
- * only be allowed with the input unfolded. The answer carries the fingerprint of the
- * displayed input: if it changed since, the server refuses.
- *
- * Never a dead button. Command cut, input folded: the main action is called "Read the whole
- * command" and unfolds; input cut: no button, a readable text in its place. Unfolded, the
- * input reads field by field, texts with their real line breaks.
- */
-
 // @ts-check
 
+// Allowing holds for this command, this time: no "always". One does not allow what could not
+// be seen entirely (connector-cut input cannot be allowed; display-cut command must unfold).
 /**
- * A permission card as served: an alert or an answerable request. Only what the screens read is
- * listed: `api.generated.d.ts` names the two server cards (PermissionRequestCard,
- * PermissionWaitCard) without declaring them, so there is no generated type to take.
+ * api.generated.d.ts names the card types without declaring them, so fields are listed here.
  * @typedef {object} PermissionCard
  * @property {number} [id]
  * @property {string} [type]
@@ -46,7 +29,6 @@ import { tp } from '../i18n/i18n-pure.js';
 const REQUEST_TYPE = 'permission_request';
 
 /**
- * Is a "For You" card a request to answer?
  * @param {PermissionCard|null|undefined} p
  * @returns {boolean}
  */
@@ -54,9 +36,7 @@ export function isRequest(p) {
   return !!p && p.type === REQUEST_TYPE;
 }
 
-// The field carrying the command, per tool (the same as the server's,
-// `domain/permission_request._CHAMP_COMMANDE`): it goes first. Never `description`: a Bash
-// has it, the agent writes it, it stays one field among the others, under its name.
+// Never promote description to command: agent writes description, keep it as a regular field.
 /** @type {Record<string, string>} */
 const COMMAND_FIELD = {
   Bash: 'command', PowerShell: 'command',
@@ -65,9 +45,6 @@ const COMMAND_FIELD = {
 };
 
 /**
- * The tool input, field by field: `[{ name, text }]`. A text is shown as is (its real line
- * breaks, not `\n`), the rest as indented JSON; the command field first, then the others in
- * their order. Nothing is hidden. Not a JSON object: a single line without a name.
  * @param {unknown} entry
  * @param {string|null|undefined} tool
  * @returns {InputField[]}
@@ -94,11 +71,6 @@ export function inputFields(entry, tool) {
 }
 
 /**
- * The state of the actions. `expanded`: the full input is open; `inFlight`: an answer is
- * leaving. The main action (`allow`) only exists if the tool can receive "allow": `action` says
- * what it does: `deplier` (command cut, input folded: "Read the whole command") or
- * `allow`. Input cut by the connector: no button, `notice` says it in its place. Never a
- * greyed button without a reason: only `inFlight` greys.
  * @param {PermissionCard|null|undefined} card
  * @param {{expanded?: boolean, inFlight?: boolean}} [state]
  */
@@ -136,9 +108,8 @@ export function isOver(code) {
 }
 
 /**
- * The body of `POST /api/v3/ui/permissions/{id}/answer`. The reason only leaves with a denial
- * (it is passed to the session). Never another field: neither a permanent rule nor a mode
- * change.
+ * The reason only leaves with a denial; never another field (neither a permanent rule nor a
+ * mode change).
  * @param {PermissionCard} card
  * @param {string} decision
  * @param {string|null} [reason]
@@ -174,8 +145,6 @@ const ERRORS = {
  */
 
 /**
- * The text of a server refusal, by its code; '': unknown code (the general error box says
- * it).
  * @param {string|null|undefined} code
  * @returns {string}
  */
@@ -184,7 +153,6 @@ export function errorText(code) {
 }
 
 /**
- * What the card says after an accepted answer.
  * @param {string} decision
  * @returns {string}
  */
@@ -194,8 +162,6 @@ export function doneText(decision) {
 }
 
 /**
- * The time left before the deadline, in whole minutes (0 at the lowest); null without a
- * readable deadline.
  * @param {PermissionCard|null|undefined} p
  * @param {number} nowMs
  * @returns {number|null}
@@ -207,8 +173,6 @@ export function minutesLeft(p, nowMs) {
 }
 
 /**
- * What counts, to redraw, of a permission card (alert or request): another input is another
- * card.
  * @param {PermissionCard} p
  * @returns {Array<unknown>}
  */
@@ -216,17 +180,7 @@ export function permissionSignature(p) {
   return [p.id, p.type || null, p.description || p.command || null, p.input_sha256 || null];
 }
 
-// -- in the thread
-// ------------------------------------------------------------------------------
-//
-// While a thread session waits for a permission, the thread says it above the composer:
-// "<session> is waiting for your permission for <tool>: <command>", Allow / Deny when the
-// tool can receive the answer (same door as "For You"), otherwise where to answer. "Seen" in
-// "For You" does not remove it: only the end of the blockage does (the server no longer
-// serves it).
-
 /**
- * What follows the session name, in the thread.
  * @param {PermissionCard|null|undefined} p
  * @returns {string}
  */
@@ -235,8 +189,6 @@ export function threadLine(p) {
 }
 
 /**
- * The command shown: the one the server takes from the input (request), otherwise the one
- * the connector read (alert); '' if unknown.
  * @param {PermissionCard|null|undefined} p
  * @returns {string}
  */
@@ -246,8 +198,6 @@ export function threadCommand(p) {
 }
 
 /**
- * Where to answer when the thread cannot (alert, or request without any option): the
- * server's instruction, otherwise the terminal.
  * @param {PermissionCard|null|undefined} p
  * @returns {string}
  */
@@ -263,8 +213,6 @@ export function threadInstruction(p) {
 }
 
 /**
- * The key of a zone entry: it redraws when it changes, and stays as is otherwise (reason
- * being typed, unfolded input).
  * @param {PermissionCard} p
  * @returns {string}
  */

@@ -1,14 +1,6 @@
-/*
- * Odea v2 — the user's interface, goal-pure.js:
- * pure helpers for the thread goal card (staleness status line, confirmation
- * eligibility, and refresh fingerprint). Zero DOM, zero network, tested by
- * `node --test tests/front/threads/goal.test.mjs`.
- */
-
 // @ts-check
 
 /**
- * A thread detail as served (GET /api/v3/threads/{id}): the goal card fields.
  * @typedef {object} ThreadGoal
  * @property {string|null} [goal]
  * @property {boolean} [goal_stale]
@@ -19,11 +11,8 @@
  */
 
 /**
- * Formats the sober staleness line displayed under a stale thread goal, or
- * returns null when the thread has no goal or its goal is fresh.
- *
- * @param {ThreadGoal} t - Thread detail payload from GET /api/v3/threads/{id}
- * @param {(key: string, vars?: Record<string, unknown>) => string} tp - Translation helper (key, params) => string
+ * @param {ThreadGoal} t
+ * @param {(key: string, vars?: Record<string, unknown>) => string} tp
  * @returns {string|null}
  */
 export function goalStaleLine(t, tp) {
@@ -46,11 +35,8 @@ export function goalStaleLine(t, tp) {
 }
 
 /**
- * The line saying how often the pilot was reminded of a stale goal, or null
- * when the goal is fresh or nobody was reminded.
- *
  * @param {ThreadGoal} t
- * @param {(base: string, n: number) => string} tn - Plural translation helper
+ * @param {(base: string, n: number) => string} tn
  * @returns {string|null}
  */
 export function goalReminderLine(t, tn) {
@@ -59,20 +45,11 @@ export function goalReminderLine(t, tn) {
   return typeof n === 'number' && n > 0 ? tn('fil.goal_reminded', n) : null;
 }
 
-/**
- * Reports whether the one-click "Confirm" action should be shown on the thread
- * goal card.
- */
 /** @param {ThreadGoal|null|undefined} t @returns {boolean} */
 export function canConfirmGoal(t) {
   return Boolean(t && t.goal && t.goal_stale && t.state !== 'archived');
 }
 
-/**
- * Stable fingerprint of the goal card so heartbeat and SSE refreshes redraw
- * the card whenever the goal text, staleness, review date, message count,
- * reminder count, or archive state changes.
- */
 /** @param {ThreadGoal|null|undefined} t @returns {string} */
 export function goalCardSig(t) {
   if (!t) return '[]';

@@ -1,11 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — for-you-frieze-pure.js: the frieze of "For You" on wide screens: the history of the
- * questions and what waits, as one list; which part of it is in the page; and when pointing at
- * a row may change the card.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { freeColor, nearGold, slotBase } from '../core/tints-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -17,16 +10,12 @@ import { questionTitle, readableExcerpt } from './for-you-pure.js';
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
 
-/** The layout needs this width for the list and the card to fit without cutting anything. */
 export const FRIEZE_QUERY = '(min-width: 1280px)';
 
 /**
- * The part of the history read so far. `next` asks for older questions, `previous` for newer
- * ones; null when that side holds nothing more.
  * @typedef {{ items: HistoryItem[], entries: HistoryEntry[], next: string | null, previous: string | null }} History
  */
 
-/** The requests an agent waits on against a clock: ahead of the approvals. */
 const clock = (/** @type {Row} */ r) => (r.kind === 'permission' ? 2 : r.key === 'sys-disconnections' ? 1 : 0);
 export const URGENT = new Set(['pending_agent_invites', 'gateway_proposals', 'unapproved_repositories', 'disconnections']);
 export const SYSTEM_SECTIONS = /** @type {[string, string, string][]} */ ([
@@ -43,7 +32,6 @@ export const SYSTEM_SECTIONS = /** @type {[string, string, string][]} */ ([
   ['new_logins', 'frise.sys_logins', '[data-cid]'],
   ['factor_changes', 'frise.sys_factors', '[data-eid]'],
 ]);
-/** More than a row can show: its end is cut by the screen. */
 const ROW_CHARS = 300;
 
 /** @type {History} */
@@ -81,9 +69,6 @@ export function selectedPastPayload(row, history, waitingQuestions) {
 }
 
 /**
- * One page merged into what is already read, newest first; a question read again replaces what
- * was known of it. `side` says which cursor the page moves: 'first' (the newest page, or a
- * refresh of it), 'older' or 'newer'.
  * @param {History} history
  * @param {HistoryPage} page
  * @param {'first' | 'older' | 'newer'} side
@@ -96,20 +81,18 @@ export function mergePage(history, page, side) {
   const entries = side === 'first' && page.entries !== undefined
     ? mergeEntries(page.entries || [])
     : (history.entries || []);
-  // a refresh of the newest page does not forget how far down the reading went
+  // Keep next cursor on first-page refresh so scroll depth is preserved.
   const next = side === 'newer' || (side === 'first' && history.items.length) ? history.next : page.next_cursor;
   const previous = side === 'older' ? history.previous : page.previous_cursor;
   return { items, entries, next, previous };
 }
 
 /**
- * Who settled a question that waits no more: the person, the automatic answer, its author by
- * withdrawing it, the person by closing it unanswered, or nobody recorded (an older question).
  * @param {HistoryItem} item
  * @returns {'you' | 'other' | 'auto' | 'withdrawn' | 'closed_by_you' | 'closed'}
  */
 export function settledBy(item) {
-  // an automatic answer held by the person is their own answer
+  // An automatic answer held by the user counts as their own answer.
   if (item.auto && item.auto.status !== 'held' && !item.answered_by_name) return 'auto';
   if (item.answered_at) return item.answered_by_name ? 'you' : 'other';
   if (item.withdrawn_by === 'author') return 'withdrawn';
@@ -136,8 +119,6 @@ export function threadNote(item) {
 }
 
 /**
- * The words of the answer given: the chosen options, then the text; empty when nothing was
- * answered.
  * @param {HistoryItem} item
  * @returns {string}
  */
@@ -157,26 +138,24 @@ export function chosenOptions(item) {
 }
 
 /**
- * One row of the list. `key` is stable across reads; `rid` is the question or deck it shows
- * (negative for a deck), null for a heading, a permission or a request of the system.
  * @typedef {object} Row
  * @property {string} key
  * @property {'head' | 'past' | 'waiting' | 'later' | 'permission' | 'system'} kind
  * @property {number | null} rid
- * @property {string} title the question, or the heading
+ * @property {string} title
  * @property {string} author
  * @property {string} subject
- * @property {string} at when asked or settled, ISO
- * @property {string | null} [code] the author's session, which colors their badge
+ * @property {string} at
+ * @property {string | null} [code]
  * @property {string | null} [repo]
  * @property {string} [answer]
  * @property {ReturnType<typeof settledBy>} [by]
  * @property {boolean} [deck]
- * @property {boolean} [urgent] an agent is stopped until the human acts
- * @property {string} [target] where the card of a request of the system is, as a selector
+ * @property {boolean} [urgent]
+ * @property {string} [target]
  * @property {string} [project]
- * @property {string | null} [color] of the project
- * @property {HistoryEntry} [entry] non-question history entry when this past row represents one
+ * @property {string | null} [color]
+ * @property {HistoryEntry} [entry]
  */
 
 /** @param {string | null | undefined} content */
@@ -319,8 +298,6 @@ export function permissionRows(list, name, title) {
 }
 
 /**
- * What the screen knows of the present: the questions and decks that wait (the server's read),
- * those put later here, those answered here, and the requests of the system.
  * @typedef {object} Live
  * @property {(Question | DeckEntry)[]} waiting
  * @property {number[]} later
@@ -332,8 +309,6 @@ export function permissionRows(list, name, title) {
 const newerFirst = (a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0);
 
 /**
- * The whole list, the newest at the top: what waits (in the order of the pile), what was put
- * later, what is settled. A question changes group only when a read says so.
  * @param {History} history
  * @param {Live} live
  * @param {(group: 'past' | 'waiting' | 'later') => string} heading
@@ -355,11 +330,11 @@ export function friezeRows(history, live, heading) {
     return 'deck' in q ? deckRow(q, kind) : questionRow(q, kind);
   };
   const present = live.waiting.filter((q) => !live.done.has(q.request_id)).map(rowOf);
-  // waiting on the server but not on this screen: set aside by a reminder
+  // Waiting on the server but absent here: set aside by a reminder.
   const reminded = history.items.filter((i) => i.waiting && !liveIds.has(i.request_id) && !live.done.has(i.request_id))
     .map((i) => questionRow(i, 'later'));
   const groups = /** @type {const} */ ([
-    // a permission or a lost machine stops an agent: it comes before the questions
+    // Urgent system items (permissions, disconnections) block agents: place before questions.
     ['waiting', [...live.system.filter((r) => r.urgent).sort((a, b) => clock(b) - clock(a)), ...present.filter((r) => r.kind === 'waiting'),
       ...live.system.filter((r) => !r.urgent)]],
     ['later', [...present.filter((r) => r.kind === 'later'), ...reminded].sort(newerFirst)],
@@ -370,14 +345,12 @@ export function friezeRows(history, live, heading) {
     : []));
 }
 
-/** @param {Date} d the local day, as a number that orders */
+/** @param {Date} d */
 const dayOf = (d) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 
 /**
- * What a row says of its day, above the hour: nothing for today, nothing while the day is the
- * one of the row above, else yesterday or the date.
  * @param {string} at
- * @param {string} above when the row above was, empty for the first of its group
+ * @param {string} above
  * @param {Date} now
  * @returns {'yesterday' | 'date' | null}
  */
@@ -395,7 +368,6 @@ export function dayMark(at, above, now) {
 export function isToday(at, now) { return dayOf(new Date(at)) === dayOf(now); }
 
 /**
- * How far a row is from the selected one, as four steps of emphasis.
  * @param {number} index
  * @param {number} selected
  * @returns {0 | 1 | 2 | 3}
@@ -408,11 +380,9 @@ export function emphasis(index, selected) {
   return d <= 4 ? 2 : 3;
 }
 
-/** Past this distance from the selected row, the others are all as short. */
 const FARTHEST = 6;
 
 /**
- * How many rows away from the selected one, up to where the fading ends; 0 with none selected.
  * @param {number} index
  * @param {number} selected
  */
@@ -421,8 +391,6 @@ export function distance(index, selected) {
 }
 
 /**
- * The threads kept under the card: the pinned ones first, then the latest the user takes part
- * in; six, or three, or the few there are.
  * @template {{ last_activity_at?: string | null }} T
  * @param {T[]} threads
  * @param {(t: T) => boolean} pinned
@@ -436,8 +404,6 @@ export function shownThreads(threads, pinned, takesPart) {
 }
 
 /**
- * The title and the rest of a question: its own title, else its first sentence, never said
- * twice. A question opening on a list or a block keeps its whole body.
  * @param {string} content
  * @returns {{ title: string | null, body: string }}
  */
@@ -462,7 +428,6 @@ export function headlineCount(decisions, badge, read) {
 }
 
 /**
- * The row the arrows reach from `from`: headings are stepped over, the ends hold.
  * @param {Row[]} rows
  * @param {number} from
  * @param {1 | -1} step
@@ -475,7 +440,6 @@ export function arrowTarget(rows, from, step) {
 }
 
 /**
- * The color of a project: its free color, else the one of its slot; never a gold one.
  * @param {number | null | undefined} slot
  * @param {string | null | undefined} hex
  * @returns {string | null}
@@ -490,7 +454,6 @@ export function projectColor(slot, hex) {
 const asks = (r) => (r.kind === 'waiting' && r.rid != null) || r.kind === 'permission';
 
 /**
- * The row open on arrival: a waiting permission, else the oldest waiting question.
  * @param {Row[]} rows
  * @returns {string | null}
  */
@@ -512,8 +475,6 @@ export function waitingKey(rows, selected) {
 }
 
 /**
- * Where "Next" leads: the waiting question above, towards the most recent, then the oldest
- * again; null when no other one waits.
  * @param {Row[]} rows
  * @param {string | null} selected
  * @returns {string | null}
@@ -526,7 +487,6 @@ export function nextKey(rows, selected) {
 }
 
 /**
- * The projects with a waiting question, the busiest first.
  * @param {Row[]} rows
  * @returns {{ name: string, color: string | null, count: number }[]}
  */
@@ -551,7 +511,6 @@ export const requestCount = (rows) => rows.filter(isRequest)
   .reduce((sum, r) => sum + (r.kind === 'permission' ? 1 : Number(r.author)), 0);
 
 /**
- * One project and the requests of the system, or those alone; a heading left alone goes.
  * @param {Row[]} rows
  * @param {string | null} project
  */

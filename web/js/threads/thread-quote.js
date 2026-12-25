@@ -1,11 +1,3 @@
-/*
- * Odea v2 — thread-quote.js:
- * What the composer of a thread replies to: a quoted passage or a message. The
- * pending reply per thread, its banner above the writing area, the "quote" button on a text
- * selection, and the events that prepare a reply.
- *
- * Native ES module, no build tool; imported by thread-composer.js.
- */
 
 import { $$, clear, h } from '../core/core.js';
 import { ptPost } from '../for-you/for-you-post.js';
@@ -18,15 +10,13 @@ import { onAnswer } from '../viewer/viewer.js';
 /** @typedef {Parameters<typeof authorName>[0]} Author */
 /** @typedef {Parameters<typeof passageOf>[0]} Passage */
 /**
- * The reply pending in one composer.
  * @typedef {object} PendingReply
  * @property {number} message_id
- * @property {Passage} [citation] the quoted passage
+ * @property {Passage} [citation]
  * @property {string|null} [author]
  * @property {string|null} [preview]
  */
 /**
- * A composer on screen: the thread it writes in is in `data-fil`.
  * @typedef {HTMLElement & {__updateReply: () => void, __targetAuthor?: (author: Author) => void}} ReplyZone
  */
 
@@ -34,7 +24,6 @@ import { onAnswer } from '../viewer/viewer.js';
 const pendingReplies = new Map();
 
 /**
- * The composer of thread `tid`, if it is on screen.
  * @param {number} tid
  * @returns {ReplyZone|undefined}
  */
@@ -43,9 +32,8 @@ function composerOf(tid) {
 }
 
 /**
- * Shows the reply in the composer and brings the writing area to the user.
  * @param {number} tid
- * @param {Author|null} [author] whom to target, when the reply answers a message
+ * @param {Author|null} [author]
  */
 function showReply(tid, author) {
   const zone = composerOf(tid);
@@ -57,7 +45,6 @@ function showReply(tid, author) {
   if (ta) ta.focus({ preventScroll: true });
 }
 
-// "Reply on this image" (viewer): posted as a reply to the message that carries the image.
 onAnswer(async (tid, image, text, status) => !!await ptPost(Number(tid), text, status, null, null,
   image.message_id, null, Number(image.id)));
 
@@ -85,7 +72,6 @@ function prepareReplyMessage(tid, m) {
 }
 
 /**
- * The composer that serves the thread of a message card.
  * @param {HTMLElement} msg
  * @returns {HTMLElement|null}
  */
@@ -103,8 +89,7 @@ addEventListener('odea:citer', (ev) => {
     prepareQuote(Number(tid), Number(mid), crossing, message || null);
     return;
   }
-  // Without a thread id (UI message payloads do not always carry `thread_id`), the thread is
-  // found from the message card: the given element if still attached, else the live card.
+  // UI message payloads may omit thread_id; resolve it from the live message card.
   const attached = el && el.isConnected && el.closest ? el.closest('.msg[data-mid]') : null;
   const msg = attached || (mid != null
     ? /** @type {HTMLElement|null} */ (document.querySelector(`.msg[data-mid="${Number(mid)}"]`)) : null);
@@ -113,7 +98,6 @@ addEventListener('odea:citer', (ev) => {
 });
 
 /**
- * A quotable selection: the thread and message it comes from, the text, where it is drawn.
  * @typedef {{tid: number, mid: number, passage: string, rect: DOMRect, top: number}} QuoteTarget
  */
 
@@ -190,7 +174,6 @@ addEventListener('odea:repondre-message', (ev) => {
 });
 
 /**
- * The label of a pending reply in the banner.
  * @param {PendingReply} r
  */
 function replyText(r) {
@@ -204,9 +187,8 @@ function replyText(r) {
 }
 
 /**
- * The reply banner of the composer of thread `tid`: what it replies to, and the way out of it.
  * @param {number} tid
- * @param {HTMLElement} ta the writing area, focused again when the reply is dropped
+ * @param {HTMLElement} ta
  * @returns {{el: HTMLElement, update: () => void, current: () => PendingReply|undefined, drop: () => void}}
  */
 export function replyBanner(tid, ta) {

@@ -1,5 +1,4 @@
 // @ts-check
-/* Odea v2 — for-you-swipe-pure.js: phone swipe rules (pure: no DOM, no network). */
 
 import { CLICK_THRESHOLD, GESTURE_THRESHOLD, classifyGesture } from './for-you-sections-pure.js';
 

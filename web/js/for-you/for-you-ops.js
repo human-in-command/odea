@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, for-you-ops.js:
- * operational session/tool cards on "For You" and Sessions: silent-session follow-up panel
- * (`sessionsSilent`), compaction requests, tool disconnections
- * with interactive reconnect flow, pending review decks, abandoned handoffs, and context
- * threshold alerts.
- *
- * Imports `for-you-shared.js`; never imports `for-you.js` or sibling `for-you-*.js` modules.
- */
 
 import { $, $$, sessionAddress, ago, api, clear, errorBox, fmtHM, h, navigate,
   humanAgent, doSessionName, statePill, span, toolName } from '../core/core.js';
@@ -24,7 +15,7 @@ import { ptState, forYouSpaceBadge, forYouCorner, measuredSessionName } from './
 /** @typedef {import('./for-you-sections-pure.js').Payload} Payload */
 /** @typedef {NonNullable<Payload['compactions']>[number]} Compaction */
 /**
- * A cut-off tool of the payload. `instruction` is read but no server type carries it.
+ * instruction is read at runtime but omitted from the generated server type.
  * @typedef {NonNullable<Payload['disconnections']>[number] & {instruction?: string}} Disconnection
  */
 /** @typedef {NonNullable<Payload['decks']>[number]} Deck */
@@ -33,12 +24,6 @@ import { ptState, forYouSpaceBadge, forYouCorner, measuredSessionName } from './
 /** @typedef {NonNullable<Routes['GET /api/v3/ui/silent-sessions']['threads']>[number]} SilentThread */
 /** @typedef {import('./for-you-sections-pure.js').ReconnectStream} ReconnectStream */
 
-// -- follow up on silent sessions ----------------------------------------------------------
-
-/**
- * The button and its panel live in the Sessions screen (sessions.js); the sending logic
- * stays here, with `ptPost`.
- */
 export function sessionsSilent() {
   const button = h('button', { class: 'btn small pt-silent-b', type: 'button',
     text: tp('pt.silent_btn'),
@@ -108,7 +93,7 @@ export function sessionsSilent() {
       return;
     }
     clear(panel);
-    const filtered = r || /** @type {typeof r} */ ({}); // an empty answer lists nothing
+    const filtered = r || /** @type {typeof r} */ ({});
     const threads = filtered.threads || [];
     if (!threads.length) {
       panel.appendChild(h('p', { class: 'pt-mu-title',
@@ -135,8 +120,6 @@ export function sessionsSilent() {
   return { button, panel };
 }
 
-// -- compaction ----------------------------------------------------------------------------
-
 /**
  * @param {Compaction[]} list
  * @returns {HTMLElement}
@@ -148,7 +131,7 @@ export function ptCompactions(list) {
   for (const a of list) {
     const stat = h('div', { class: 'pt-qstat' });
     const close = (/** @type {'done' | 'cancelled'} */ state) => async (/** @type {Event} */ ev) => {
-      const b = /** @type {HTMLButtonElement} */ (ev.currentTarget); // a button listener
+      const b = /** @type {HTMLButtonElement} */ (ev.currentTarget);
       b.disabled = true;
       try {
         await api('POST', `/api/v3/ui/actions/${a.id}/close`, { state });
@@ -172,9 +155,7 @@ export function ptCompactions(list) {
   return box;
 }
 
-// -- consent a tool waits for before its launch --------------------------------------------
-
-/** One card per machine and tool; only the machine's owner is sent them.
+/**
  * @param {import('../../../tests/front/types/api.generated.js').Apiv3LaunchConsentCard[]} list */
 export function ptLaunchConsents(list) {
   const box = h('div', { class: 'pt-compactions pt-consents' },
@@ -191,19 +172,16 @@ export function ptLaunchConsents(list) {
   return box;
 }
 
-// -- tool disconnected on a machine --------------------------------------------------------
-
-/** @param {Reconnection} s the id of its flow, for a path */
+/** @param {Reconnection} s */
 const flowId = (s) => encodeURIComponent(s.stream?.id ?? '');
 
 /**
- * What one cut-off card keeps between two redraws.
  * @typedef {{d: Disconnection, stream: ReconnectStream | null, code: string,
  *   timer: ReturnType<typeof setInterval> | null, inFlight: boolean,
  *   error: (Parameters<typeof errorBox>[0] & {status?: number}) | null}} Reconnection
  */
 /** @type {Map<string, Reconnection>} */
-const ptReco = new Map(); // card id -> its reconnection
+const ptReco = new Map();
 
 /**
  * @param {Disconnection} d
@@ -211,13 +189,13 @@ const ptReco = new Map(); // card id -> its reconnection
 function stateReco(d) {
   let s = ptReco.get(d.id);
   if (!s) {
-    // The server declares `reconnect` as a string and never fills it; the screen reads a flow.
+    // Server declares reconnect as string but sends a stream object at runtime.
     const stream = /** @type {ReconnectStream | null} */ (/** @type {unknown} */ (d.reconnect || null));
     s = { d, stream, code: '', timer: null, inFlight: false, error: null };
     ptReco.set(d.id, s);
   }
   s.d = d;
-  const reconnect = /** @type {ReconnectStream | null} */ (/** @type {unknown} */ (d.reconnect)); // as above
+  const reconnect = /** @type {ReconnectStream | null} */ (/** @type {unknown} */ (d.reconnect));
   if (reconnect && (!s.stream || s.stream.id === reconnect.id)) s.stream = reconnect;
   return s;
 }
@@ -247,7 +225,6 @@ function followReco(s) {
   if (s.timer) return;
   s.timer = setInterval(async () => {
     if (!document.querySelector(`.pt-deconnexion[data-aid="${s.d.id}"]`)) {
-      // The card is gone (connection back, other page): stop.
       clearInterval(s.timer ?? undefined);
       s.timer = null;
       return;
@@ -370,11 +347,7 @@ export function ptDisconnections(list) {
   return box;
 }
 
-// -- decks, abandoned handoffs and context alerts ------------------------------------------
-
 /**
- * A review deck with blocks awaiting their decision. The decision is made block by block in
- * the document: the card leads there.
  * @param {Deck[]} list
  * @returns {HTMLElement}
  */
@@ -450,8 +423,6 @@ export function ptHandoff(list) {
 }
 
 /**
- * Redraws in place the gauges and percentages a pushed value changed: the context alerts
- * (rows and header pills) and the compaction cards.
  * @param {{context_sessions?: import('../core/session-values-pure.js').HeldSession[], compactions?: import('../core/session-values-pure.js').HeldSession[]}} data
  */
 export function updateForYouGauges(data) {
@@ -477,9 +448,7 @@ export function updateForYouGauges(data) {
 }
 
 /**
- * Decision: one line per session beyond the threshold, with the link to Sessions, where the
- * Context column lives. "Ask to compact" has left the interface (handoff replaces it, "Hand
- * off…" in the session's ⋯ menu).
+ * Compaction moved to session handoff menu; only link to Sessions here.
  * @param {ContextSession[]} list
  * @returns {HTMLElement}
  */
