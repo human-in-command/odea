@@ -14532,10 +14532,6 @@ paths:
                         nullable: true
                       version:
                         type: integer
-                round:
-                  type: integer
-                  minimum: 1.0
-                  nullable: true
       responses:
         '200':
           description: Successful response
@@ -21415,6 +21411,25 @@ components:
       required:
         - version
       title: EditBody
+    agora__v3__decks__StatusBody:
+      properties:
+        status:
+          type: string
+          title: Status
+        version:
+          type: integer
+          minimum: 1.0
+          title: Version
+        silent:
+          type: boolean
+          title: Silent
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+        - status
+        - version
+      title: StatusBody
     agora__v3__installation__InstallationIn:
       properties:
         machine:
@@ -21702,31 +21717,6 @@ components:
       additionalProperties: false
       type: object
       title: Apiv3AutoAnswerProjectSettingsRequest
-    agora__v3__decks__StatusBody:
-      properties:
-        status:
-          type: string
-          title: Status
-        version:
-          type: integer
-          minimum: 1.0
-          title: Version
-        round:
-          anyOf:
-            - type: integer
-              minimum: 1.0
-            - type: 'null'
-          title: Round
-        silent:
-          type: boolean
-          title: Silent
-          default: false
-      additionalProperties: false
-      type: object
-      required:
-        - status
-        - version
-      title: StatusBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object

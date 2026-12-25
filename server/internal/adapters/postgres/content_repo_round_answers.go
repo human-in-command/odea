@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -21,27 +23,37 @@ func (r *ContentRepo) SaveRoundAnswer(ctx context.Context, a domain.DeckRoundAns
 	return nil
 }
 
-// applyRoundAnswers puts on the blocks of a version the choices set on it since.
 func applyRoundAnswers(ctx context.Context, q Querier, deckID int64, round int, blocks []domain.Block) error {
 	rows, err := q.Query(ctx, `
-		SELECT DISTINCT ON (block_id) block_id, status FROM deck_round_answers
+		SELECT DISTINCT ON (block_id) block_id, status, by_agent, at FROM deck_round_answers
 		WHERE deck_id = $1 AND round = $2 ORDER BY block_id, at DESC
 	`, deckID, round)
 	if err != nil {
 		return fmt.Errorf("load the choices on version %d of deck %d: %w", round, deckID, err)
 	}
-	var (
-		id     int64
-		status *string
-		set    = make(map[int64]*string, len(blocks))
-	)
-	if _, err := pgx.ForEachRow(rows, []any{&id, &status}, func() error { set[id] = status; return nil }); err != nil {
+	type answer struct {
+		BlockID int64
+		Status  *string
+		ByAgent int64
+		At      time.Time
+	}
+	answers, err := pgx.CollectRows(rows, pgx.RowToStructByPos[answer])
+	if err != nil {
 		return fmt.Errorf("scan the choices on version %d of deck %d: %w", round, deckID, err)
 	}
-	for i := range blocks {
-		if s, ok := set[blocks[i].ID]; ok {
-			blocks[i].Status = s
+	for _, a := range answers {
+		if i := slices.IndexFunc(blocks, func(b domain.Block) bool { return b.ID == a.BlockID }); i >= 0 {
+			blocks[i].Status, blocks[i].UpdatedBy, blocks[i].UpdatedAt = a.Status, a.ByAgent, a.At
 		}
+	}
+	return nil
+}
+
+func (r *ContentRepo) KeepStatusOnRound(ctx context.Context, blockID int64, version, round int) error {
+	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
+		UPDATE block_versions SET round = $3 WHERE block_id = $1 AND version = $2 AND operation = 'status'
+	`, blockID, version, round); err != nil {
+		return fmt.Errorf("keep the status of block %d on version %d: %w", blockID, round, err)
 	}
 	return nil
 }

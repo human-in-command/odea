@@ -32,12 +32,12 @@ func TestRemarkTakesTheRoundRead(t *testing.T) {
 		}
 		svc := newRemarksTestService(nil, repo, ports.NewFakeClock(now))
 
-		blockRound, err := svc.remarkRound(context.Background(), 10, domain.Block{DeckID: 9, Round: 1})
+		blockRound, err := svc.remarkRound(context.Background(), 10, domain.Block{DeckID: 9, Round: 1}, nil)
 		if err != nil || blockRound != c.want {
 			t.Fatalf("%s: block remark round = %d (err %v), want %d", c.name, blockRound, err, c.want)
 		}
 
-		if _, err := svc.AddDeckGlobalRemark(context.Background(), 9, 10, "note", 77, nil); err != nil {
+		if _, err := svc.AddDeckGlobalRemark(context.Background(), 9, 10, "note", 77, nil, nil); err != nil {
 			t.Fatalf("%s: unexpected AddDeckGlobalRemark error: %v", c.name, err)
 		}
 		if repo.insertedReadRound != c.want {
@@ -51,7 +51,7 @@ func TestRemarkRoundWithoutDeckRoundKeepsBlockRound(t *testing.T) {
 	repo := &contentRemarksStubRepo{deck: domain.Deck{ID: 9, ThreadID: 10, State: "draft"}}
 	svc := newRemarksTestService(nil, repo, ports.NewFakeClock(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)))
 
-	got, err := svc.remarkRound(context.Background(), 10, domain.Block{DeckID: 9, Round: 4})
+	got, err := svc.remarkRound(context.Background(), 10, domain.Block{DeckID: 9, Round: 4}, nil)
 	if err != nil || got != 4 {
 		t.Fatalf("block remark round = %d (err %v), want 4", got, err)
 	}

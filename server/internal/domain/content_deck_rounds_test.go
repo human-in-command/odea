@@ -55,6 +55,9 @@ func TestRecordedPanelKeepsItsNumberOnceRevised(t *testing.T) {
 			current = append(current, Block{ID: 3, Version: 1, PanelID: &panel})
 		}
 		ServeCurrentVersions(recorded, current, c.edited)
+		if recorded[0].Revised != (c.want == 2) {
+			t.Errorf("%s: panel revised=%v", c.name, recorded[0].Revised)
+		}
 		if recorded[0].Version != c.want {
 			t.Errorf("%s: panel served as v%d, want v%d", c.name, recorded[0].Version, c.want)
 		}

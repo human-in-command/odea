@@ -199,7 +199,7 @@ func (h *Handler) registerDeckAndBlockRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}", h.handleSetDeckAttachmentAccessMode)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience", h.handleSetDeckAudience)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions", h.handleListBlockVersions)
-	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status", h.handleUISetBlockStatus)
+	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status", h.handleSetBlockStatus)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict", h.handleSetBlockStatus)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks", h.handleAddBlockRemark)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals", h.handleCreateBlockProposal)

@@ -161,19 +161,22 @@ func (s *Service) writePastVerdict(ctx context.Context, threadID int64, blk doma
 		return domain.Block{}, blockNotFound()
 	}
 	seen := deck.Blocks[i]
-	if err := checkBlockVerdictAllowed(seen, status, readVersion); err != nil {
+	if err := checkBlockVerdictAllowed(seen, status, 0); err != nil {
 		return domain.Block{}, err
 	}
-	if readVersion > 0 && readVersion != seen.Version {
+	if readVersion > 0 && !seen.ReadAsRecorded(readVersion) {
 		return domain.Block{}, domain.Conflict(apiv3.CodeStaleVersion, "Block version mismatch.", "Reload the deck and retry.")
 	}
 	answer := domain.DeckRoundAnswer{DeckID: blk.DeckID, Round: round, BlockID: blk.ID, ByAgent: humanAgentID, Status: status, At: now}
 	if err := s.stores.RoundAnswers.SaveRoundAnswer(ctx, answer); err != nil {
 		return domain.Block{}, err
 	}
-	if blk.ArchivedAt == nil && blk.Version == seen.Version {
+	if !seen.Revised && blk.ArchivedAt == nil && blk.Version == seen.Version {
 		current, err := s.stores.Blocks.UpdateBlockStatus(ctx, threadID, blk.ID, status, blk.Version, humanAgentID, nil, now)
 		if err != nil {
+			return domain.Block{}, err
+		}
+		if err := s.stores.RoundAnswers.KeepStatusOnRound(ctx, blk.ID, current.Version, round); err != nil {
 			return domain.Block{}, err
 		}
 		seen.Version = current.Version

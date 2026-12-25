@@ -32,6 +32,7 @@ type AddBlockRemarkInput struct {
 	Anchor        []byte
 	AnchorVersion *int
 	ReplyTo       *int64
+	Round         *int
 }
 
 type CreateBlockProposalInput struct {
@@ -184,10 +185,10 @@ func remarkReplyToNotFound(replyToID int64) error {
 // remarkRound returns the round a remark is attached to: the round the human reads
 // (see domain.DeckReviewClose), which is the deck's round unless a later round is a
 // draft. It defaults to 1.
-func (s *Service) remarkRound(ctx context.Context, threadID int64, blk domain.Block) (int, error) {
+func (s *Service) remarkRound(ctx context.Context, threadID int64, blk domain.Block, named *int) (int, error) {
 	remarkRound := blk.Round
 	if dk, dkErr := s.stores.Decks.GetDeck(ctx, threadID, blk.DeckID, true); dkErr == nil && dk.Round > 0 {
-		remarkRound, _ = domain.DeckReviewClose(dk.State, dk.Round)
+		remarkRound = domain.ReaderRound(dk.State, dk.Round, named)
 	}
 	if remarkRound <= 0 {
 		remarkRound = 1
@@ -242,7 +243,7 @@ func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, thread
 		if err := s.checkRemarkReplyTo(txCtx, actor, threadID, in.ReplyTo, blk.DeckID); err != nil {
 			return err
 		}
-		remarkRound, err := s.remarkRound(txCtx, threadID, blk)
+		remarkRound, err := s.remarkRound(txCtx, threadID, blk, in.Round)
 		if err != nil {
 			return err
 		}

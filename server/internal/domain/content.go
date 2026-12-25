@@ -191,6 +191,9 @@ type Block struct {
 	PanelID        *int64       // the block that opens the panel this one is a content of; nil: a panel of its own
 	HasContents    bool         // opens a panel that holds other live blocks
 	Version        int
+	Revised        bool
+	RecordedAt     int
+	FirstEdit      int
 	CreatedBy      int64
 	CreatedSession *int64
 	OwnerAgent     int64

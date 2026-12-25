@@ -92,26 +92,27 @@ func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, versi
 		attID, attSize           *int64
 		attName, attType         *string
 		at                       time.Time
-		edited                   bool
+		firstEdit                *int
 	)
 	err := q.QueryRow(ctx, `
 		SELECT v.content, v.attachment_id, v.caption, v.status, v.at,
 		       att.name, att.content_type, att.size_bytes,
-		       EXISTS (
-		           SELECT 1 FROM block_versions e
-		           WHERE e.block_id = v.block_id AND e.version > v.version AND e.operation = 'edit'
-		       )
+		       (SELECT MIN(e.version) FROM block_versions e
+		        WHERE e.block_id = v.block_id AND e.version > v.version AND e.operation = 'edit')
 		FROM block_versions v
 		LEFT JOIN attachments att ON att.id = v.attachment_id
 		WHERE v.block_id = $1 AND v.version = $2
-	`, b.ID, version).Scan(&content, &attID, &caption, &status, &at, &attName, &attType, &attSize, &edited)
+	`, b.ID, version).Scan(&content, &attID, &caption, &status, &at, &attName, &attType, &attSize, &firstEdit)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("load version %d of block %d: %w", version, b.ID, err)
 	}
-	b.Version = version
+	b.Version, b.RecordedAt = version, version
+	if firstEdit != nil {
+		b.FirstEdit = *firstEdit
+	}
 	b.Content = content
 	b.AttachmentID = attID
 	b.Caption = caption
@@ -123,5 +124,5 @@ func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, versi
 		columns.attID = attID
 	}
 	hydrateBlockAttachment(b, columns)
-	return edited, nil
+	return firstEdit != nil, nil
 }

@@ -50,8 +50,16 @@ func ServeCurrentVersions(recorded, current []Block, edited map[int64]bool) {
 		}
 	}
 	for i := range recorded {
-		if b := &recorded[i]; !revised[b.ID] {
+		b := &recorded[i]
+		if b.Revised = revised[b.ID]; !b.Revised {
 			b.Version = now[b.ID].Version
 		}
 	}
+}
+
+func (b Block) ReadAsRecorded(named int) bool {
+	if b.RecordedAt == 0 {
+		return named == b.Version
+	}
+	return named >= b.RecordedAt && (b.FirstEdit == 0 || named < b.FirstEdit)
 }

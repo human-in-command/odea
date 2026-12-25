@@ -74,7 +74,6 @@ type verdictsBody struct {
 		Status  *string `json:"status" api:"required"`
 		Version int     `json:"version" api:"required"`
 	} `json:"verdicts" api:"required,min=1,max=200"`
-	Round *int `json:"round" api:"hidden" apiui:"min=1.0"`
 }
 
 // blockRemarkBody and deckRemarkBody share one documented body per surface.
