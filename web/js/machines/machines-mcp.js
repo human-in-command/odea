@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — machines-mcp.js: the MCP line of a tool on a machine (Machines drawer and tool
- * sheet): one chip for the project's `.mcp.json`, one for the global servers. Also the machine's
- * global MCP allowlist (Machines drawer): allow, exclude, remove a decision.
- */
 
 import { api, clear, errorBox, h, toolName } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -11,7 +6,6 @@ import { globalMcpConfirm, globalMcpList } from './machines-mcp-pure.js';
 import { isMine } from './machines-view-pure.js';
 
 /**
- * Confirmations awaiting an answer, by machine and server: a refresh of the screen keeps them.
  * @type {Map<string, {decision: import('./machines-mcp-pure.js').GlobalMCPDecision,
  *   key: string, params: {name: string, names: string}}>}
  */
@@ -60,7 +54,7 @@ function allowlistRow(machineId, row, editable, reload) {
       asking.delete(id);
       await reload();
     } catch (caught) {
-      // A caught value is unknown under strict typing; the refusal status and body are read from it (a 409 asks for confirmation).
+      // Caught value is unknown under strict typing; read status and body (409 asks for confirmation).
       const e = /** @type {{status?: number, body?: Record<string, unknown>}} */ (caught);
       const ask = e.status === 409 ? globalMcpConfirm(e.body, row.name, decision) : null;
       if (ask) {
@@ -112,7 +106,6 @@ function allowlistRow(machineId, row, editable, reload) {
 }
 
 /**
- * The global MCP allowlist of a machine, null when there is nothing to show.
  * @param {{id: string | number, mine?: boolean, host?: (import('./machines-mcp-pure.js').RawAllowlistHost
  *   & {connector?: unknown}) | null}} machine
  * @param {() => Promise<unknown>} reload
@@ -122,7 +115,7 @@ export function mcpAllowlist(machine, reload) {
   const host = machine.host;
   const list = globalMcpList(host);
   if (!list) return null;
-  // isMine reads only the optional `mine`; host has no such field, so the weak-type check needs the cast.
+  // isMine reads only optional mine; host has no such field, so weak-type check needs the cast.
   const editable = !!(host && host.connector && isMine(/** @type {Parameters<typeof isMine>[0]} */ (host)));
   return h('div', { class: 'ml-roots-block' },
     h('h3', { class: 'ml-sub-heading', text: tp('machines.mcp_list_title') }),

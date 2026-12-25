@@ -1,12 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — machines-mcp-pure.js: what a tool installation says of MCP (`installations[].mcp` of
- * GET /api/v3/machines): what Odea does with a project's `.mcp.json`, and what Odea checks of the
- * tool's global MCP servers. A value outside the closed lists shows nothing. Also the machine's
- * global MCP allowlist (`global_mcps`, `global_mcp_policy`): rows, actions and confirmations.
- *
- * Pure logic: neither DOM nor network.
- */
 
 /** @typedef {{project_mode?: unknown, global_scope?: unknown, detected_global_mcps?: unknown, global_unreadable?: unknown}} RawMCP */
 /** @typedef {{projectKey: string|null, globalKey: string|null, names: string[]}} MCPFacts */
@@ -15,8 +7,6 @@ const PROJECT_MODES = ['native', 'injected', 'translated', 'unsupported'];
 const GLOBAL_SCOPES = ['isolated', 'auditable', 'unauditable'];
 
 /**
- * The facts to show for an installation, null when there is nothing to show. Names are listed
- * only for an auditable tool.
  * @param {{mcp?: RawMCP|null}|null|undefined} installation
  * @returns {MCPFacts|null}
  */
@@ -39,7 +29,6 @@ export function mcpOf(installation) {
 }
 
 /**
- * The facts of one tool on one machine (an entry of GET /api/v3/machines).
  * @param {{installations?: Array<{tool?: string, mcp?: RawMCP|null}> | null}|null|undefined} host
  * @param {string} tool
  * @returns {MCPFacts|null}
@@ -80,7 +69,7 @@ function allowlistRow(raw, audited) {
     statusKey,
     noteKeys,
     canAllow: detected && state !== 'confirmed',
-    // The machine's file wins over an exclusion: the button stays, disabled.
+    // Machine's file wins over an exclusion: button stays, disabled.
     canExclude: state !== 'excluded' && (detected || state === 'confirmed' || byFile),
     excludeBlocked: byFile,
     canRemove: state !== 'detected',
@@ -88,7 +77,6 @@ function allowlistRow(raw, audited) {
 }
 
 /**
- * The global MCP allowlist of a machine, null when there is nothing to show.
  * @param {RawAllowlistHost|null|undefined} host
  * @returns {GlobalMCPList|null}
  */
@@ -103,8 +91,6 @@ export function globalMcpList(host) {
 }
 
 /**
- * What to ask before a decision the server answered with 409 `confirmation_required`, null for
- * another refusal. The server names the affected servers in `details`.
  * @param {{error?: unknown, details?: Record<string, unknown>|null}|null|undefined} body
  * @param {string} name
  * @param {GlobalMCPDecision} decision

@@ -1,17 +1,6 @@
 // @ts-check
-/*
- * Odea v2 — machines-tool-version-pure.js: whether the version of a tool on a machine was
- * tested with Odea (#1723). The server gives `compat_status` and the tested range of each
- * installation; this module turns them into the note the Tools tab shows next to the version.
- * It informs and never blocks a launch.
- *
- * Pure logic: neither DOM nor i18n. The caller translates the keys and fills the arguments.
- */
 
-/**
- * The closed list of statuses the server sends (`shared/apiv3`, CompatStatus).
- * `supported` and `unknown` add nothing to the screen.
- */
+// Informs and never blocks a launch (#1723).
 export const COMPAT = Object.freeze({
   SUPPORTED: 'supported',
   UNTESTED_NEWER: 'untested_newer',
@@ -21,17 +10,13 @@ export const COMPAT = Object.freeze({
 
 /**
  * @typedef {object} ToolVersionNote
- * @property {'newer' | 'older'} kind  faint "newer than tested", or warning "too old, update it"
- * @property {string} labelKey         i18n key of the short label
- * @property {string} tipKey           i18n key of the tooltip
- * @property {Record<string, string>} tipArgs  arguments of the tooltip (the tested range or the oldest tested version)
+ * @property {'newer' | 'older'} kind
+ * @property {string} labelKey
+ * @property {string} tipKey
+ * @property {Record<string, string>} tipArgs
  */
 
 /**
- * The note for one installation, or null when nothing is shown: a status outside the closed
- * list, a missing version (nothing observed to compare), or the normal and unknown cases.
- * A missing bound of the tested range keeps the note and drops the range from its tooltip.
- *
  * @param {{status?: string | null, version?: string | null, min?: string | null, max?: string | null}} t
  * @returns {ToolVersionNote | null}
  */

@@ -1,20 +1,13 @@
 // @ts-check
-/*
- * Odea v2 — machines-spawn-context-pure.js: the context of a launch, deduced: the repository and machine of a thread, the recent repositories, the automatic role of an unnamed session, the draft rules and the sorting of sessions and threads by repository. It reads the participants index and the effort-variant labels: layer 2.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { RE_EFFORT_LABEL } from './machines-model-variants-pure.js';
 import { connectedMachines, foldCard, machineRepos, repoIndex } from './machines-participants-pure.js';
 
 /**
- * An offer of the launch listing, with its deprecation flag.
  * @typedef {import('./machines-participants-pure.js').OfferRepos & {deprecated?: boolean}} OfferIn
  */
 /**
- * A participant of a thread, as far as the context reads it.
  * @typedef {object} ParticipantIn
  * @property {string | null} [agent_type]
  * @property {unknown} [session_id]
@@ -23,10 +16,9 @@ import { connectedMachines, foldCard, machineRepos, repoIndex } from './machines
  * @property {string | null} [machine]
  */
 /**
- * The draft of "Spawn an agent" (the fields the rules read).
  * @typedef {object} DraftIn
  * @property {string | null} [repo]
- * @property {string | object | null} [folder] a path, or the folder picked in the browser
+ * @property {string | object | null} [folder]
  * @property {string | null} [machine]
  * @property {string | null} [tool]
  * @property {string | null} [role]
@@ -34,12 +26,10 @@ import { connectedMachines, foldCard, machineRepos, repoIndex } from './machines
  * @property {boolean} [touched]
  */
 /**
- * An open session, as far as the split by repository reads it.
  * @typedef {object} SessionIn
  * @property {string | null} [repo]
  */
 /**
- * An open thread where a session can be added.
  * @typedef {object} ThreadIn
  * @property {string | number | null} [id]
  * @property {string[] | null} [repos]
@@ -49,14 +39,6 @@ import { connectedMachines, foldCard, machineRepos, repoIndex } from './machines
  * @property {string | null} [subject]
  */
 
-// -- prefilled unified modal, project → machine deduced, automatic role
-// ------------------------
-
-/**
- * Deduces `{repo, machine}` from the participants already present in a thread, favoring
- * open sessions that can be spawned on their offers, then any non-human agent. Returns
- * `{repo: '', machine: ''}` without a match.
- */
 /**
  * @param {ParticipantIn[] | null | undefined} participants
  * @param {OfferIn[] | null | undefined} offers
@@ -105,10 +87,6 @@ export function threadContext(participants, offers) {
 }
 
 /**
- * All spawnable repositories, the `recents` (active / recently seen) first in their order,
- * without duplicates and excluding missing ones, then the rest sorted A→Z.
- */
-/**
  * @param {OfferIn[] | null | undefined} offers
  * @param {unknown[] | null | undefined} recentOnes
  */
@@ -131,12 +109,7 @@ export function orderedRepos(offers, recentOnes) {
 }
 
 /**
- * Deduces the machine of a chosen repository: the only machine if alone; else `preferee` or
- * `actuelle` if they carry this repository; else the machine offering the most spawnable
- * tools there (avoids an alphabetical bias). Without a repository: same rule on all
- * connected ones.
- */
-/**
+ * Avoid alphabetical bias by picking the machine with the most spawnable tools.
  * @param {OfferIn[] | null | undefined} offers
  * @param {string | null | undefined} repo
  * @param {string | null | undefined} [currentOne]
@@ -159,17 +132,12 @@ export function machineForRepo(offers, repo, currentOne = '', preferredOne = '')
   return allowedOnes.slice().sort((a, b) => toolCount(b) - toolCount(a))[0];
 }
 
-/**
- * Short readable name generated when the human leaves the role empty (60 characters max, one
- * line): never empty, tells apart two tools in the same thread.
- */
 /** @param {{role?: string|null, toolLabel?: string|null, modelLabel?: string|null,
  *            repo?: string|null, folder?: string|null, subject?: string|null}} [launch] @returns {string} */
 export function autoLaunchRole({ role: roleName, toolLabel, modelLabel, repo, folder, subject } = {}) {
   const typed = String(roleName || '').replace(/[\r\n]+/g, ' ').trim();
   if (typed) return typed.slice(0, 60);
-  // The labels come from `chosenModelLabel` and `toolLabel`: the same keys strip them,
-  // whatever the language.
+  // Labels come from chosenModelLabel and toolLabel: strip using the same keys regardless of language.
   const fallback = tp('machines.tool_default');
   /** @param {string} txt */
   const escaped = (txt) => txt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -190,10 +158,6 @@ export function autoLaunchRole({ role: roleName, toolLabel, modelLabel, repo, fo
 }
 
 /**
- * Does the draft of "Spawn an agent" have all it needs to go, without requiring an
- * intermediate click on "Add to thread"?
- */
-/**
  * @param {DraftIn | null | undefined} draft
  * @param {OfferIn[] | null | undefined} offers
  * @returns {boolean}
@@ -205,14 +169,6 @@ export function completeDraft(draft, offers) {
   return (offers || []).some((o) => o && o.machine === b.machine && o.tool === b.tool);
 }
 
-/**
- * Should the current draft be embedded automatically when the main button (Create / Spawn /
- * Add) is clicked?
- *  - On the `lancer` tab: yes as soon as it is complete and either no chip is pending yet,
- *    or the user filled/modified this draft.
- *  - On another tab (`sessions`, `personnes`): only if the user had explicitly written a
- *    role or a brief in `lancer`.
- */
 /** @param {{door?: string|null, linesCount?: number, draft?: DraftIn|null,
  *            offers?: OfferIn[]|null}} [draft] @returns {boolean} */
 export function includeAutoDraft({ door, linesCount = 0, draft, offers } = {}) {
@@ -224,9 +180,6 @@ export function includeAutoDraft({ door, linesCount = 0, draft, offers } = {}) {
   return explicit;
 }
 
-/**
- * Separates the open sessions between those of the current `depot` (first) and the others.
- */
 /**
  * @template {SessionIn} T
  * @param {T[] | null | undefined} aliveOnes
@@ -247,10 +200,6 @@ export function splitSessionsByRepo(aliveOnes, repo) {
   return { ofRepo, others };
 }
 
-/**
- * Sorts the open threads where to add a session, putting first those that already carry the
- * same repository (`repos` / `depots` or a mention in the subject).
- */
 /**
  * @template {ThreadIn} T
  * @param {T[] | null | undefined} threads

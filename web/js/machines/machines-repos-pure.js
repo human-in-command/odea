@@ -1,14 +1,8 @@
 // @ts-check
-/*
- * Odea v2 — machines-repos-pure.js: the approval of repositories: comparable paths, the root that contains a repository and the trust it carries, the box of each repository, their filing by root, the refusal of a missing one and the approval asked at spawn. It reads nothing of the other machine modules: layer 0.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 
 /**
- * A repository as the machine directory serves it (`machines[].repositories[]`).
  * @typedef {object} RepoIn
  * @property {string | null} [key]
  * @property {string | null} [path]
@@ -24,7 +18,6 @@ import { tp } from '../i18n/i18n-pure.js';
  */
 
 /**
- * A root of the inventory (`inventory.roots[]`).
  * @typedef {object} RootIn
  * @property {string | null} [path]
  * @property {string | null} [state]
@@ -32,14 +25,12 @@ import { tp } from '../i18n/i18n-pure.js';
  */
 
 /**
- * The error `api()` throws: its HTTP status and the parsed refusal body.
  * @typedef {object} RefusalError
  * @property {number} [status]
  * @property {{error?: string, why?: unknown, details?: unknown} | null} [body]
  */
 
 /**
- * The repositories of one root (or outside any), as `repoGroups` files them.
  * @typedef {object} RepoGroup
  * @property {RootIn | null} racine
  * @property {RepoIn[]} aApprouver
@@ -48,23 +39,7 @@ import { tp } from '../i18n/i18n-pure.js';
  * @property {RepoIn[]} depots
  */
 
-// -- approval per repository
-// -----------------------------------------------------------------
-//
-// The user wanted a checkbox that makes them go repository by repository, and that checkbox
-// is authoritative. What the server says (GET /v3/machines, `machines[].repositories[]`):
-// `state` is the box alone (`confirmed`, `excluded`, `detected`: never touched); `checked`,
-// the approval (the box, or a trusted root); `under_root`, the root that approves it without
-// any action; `declared: false`, the machine no longer declares it. The box is
-// authoritative: unchecking a repository under a trusted root EXCLUDES it (`excluded`), the
-// root no longer approves it; rechecking it confirms it for itself. Option of a confirmed
-// root: "trust new repositories" (`trust_new`). At spawn: 409
-// `repository_needs_approval`, which the spawn dialog
-// (participant-picker.js) offers to approve in one click.
-// Tests: tests/front/machines/repository-approval.test.mjs.
-
-// A comparable path: on Windows (drive letter), backslashes and case-insensitive, like
-// `cle_depot` of the server; without a trailing separator.
+// Box is authoritative: unchecking a repo under a trusted root excludes it so the root no longer approves it.
 const RE_READER = /^[A-Za-z]:/;
 /**
  * @param {string | null | undefined} filePath
@@ -77,10 +52,6 @@ function comparable(filePath) {
   return c;
 }
 
-/**
- * The root (among `racines`, paths) that contains `chemin`, the deepest one, or null. By
- * components (`/home/a` does not contain `/home/ab`), case-insensitive on Windows.
- */
 /**
  * @param {string | null | undefined} filePath
  * @param {Array<string | null | undefined> | null | undefined} roots
@@ -102,10 +73,6 @@ export function underRoot(filePath, roots) {
 }
 
 /**
- * The confirmed roots that carry the "trust new repositories" option
- * (`inventory.roots[]`).
- */
-/**
  * @param {RootIn[] | null | undefined} roots
  * @returns {string[]}
  */
@@ -114,11 +81,6 @@ export function trustedRoots(roots) {
     .flatMap((r) => (r.path ? [r.path] : []));
 }
 
-/**
- * The box of a repository: `coche` (approved), `vers` (the state a click posts), `classe` of
- * the line, `etiquette` [text, class] or null, visible `note` (the root that approves it,
- * what unchecking does) and `aide` (tooltip). `confiance`: the trusted roots of the machine.
- */
 /**
  * @param {RepoIn} d
  * @param {string[] | null | undefined} trust
@@ -160,21 +122,6 @@ export function repoSlot(d, trust) {
   return { coche: checked, vers: checked ? 'excluded' : 'confirmed', classe: cssClass, etiquette: tagLabel, note, aide: help };
 }
 
-// -- a checked repository missing from disk
-// --------------------------------------------------
-//
-// Contract: `machines[].repositories[].missing`: checked (`state: "confirmed"`) but absent
-// from the last discovery; `state` and `checked` unchanged, the box can still be unchecked.
-// `machines[].missing_repositories`: their number. A spawn towards it: 409
-// `depot_manquant`. A server that does not say `missing` keeps the former display ("no
-// longer declared").
-// Tests: tests/front/machines/missing-repositories.test.mjs.
-
-/**
- * The spawn refused because the targeted repository is absent from disk (409
- * `depot_manquant`), said plainly; null for any other refusal. `body`: what was sent
- * (`machine`, `repository` or `folder`).
- */
 /**
  * @param {RefusalError | null | undefined} err
  * @param {{machine?: string | null, repository?: string | null, folder?: string | null} | null | undefined} body
@@ -193,10 +140,6 @@ export function missingRefusal(err, body) {
 }
 
 /**
- * The "trust new repositories" option of a confirmed root (null for another: it would not
- * serve).
- */
-/**
  * @param {RootIn | null | undefined} r
  */
 export function rootOption(r) {
@@ -208,16 +151,6 @@ export function rootOption(r) {
     aide: tp('machines.trust_new_tip', { racine: r.path }) };
 }
 
-/**
- * Repositories filed under their root (the deepest in the inventory), in inventory order,
- * then those outside any root (`racine` null). Roots and repositories as served. A confirmed root without a repository stays
- * (its option applies to future ones); another, empty, disappears. Within a group: declared
- * repositories first, then by name; a missing one keeps its place among the declared. At the
- * top, repositories to approve (declared, unchecked: `aApprouver`), then the others
- * (`approuves`); `depots` puts them end to end. An ignored (`ignored`) and unchecked
- * repository leaves both lists for `ignores` (outside `depots`); the interface files them
- * under "Ignorés".
- */
 /**
  * @param {RepoIn[] | null | undefined} repos
  * @param {RootIn[] | null | undefined} roots
@@ -264,24 +197,18 @@ export function repoGroups(repos, roots) {
 }
 
 /**
- * The spawn refused for lack of approval (409 `repository_needs_approval`): `{machine,
- * tool, repository, key, path}` to offer approving it, or null for any other refusal. `err`: the error of
- * `api()` (`status`, `body`).
- */
-/**
  * @param {RefusalError | null | undefined} err
  */
 export function approvalRequested(err) {
   const b = err && err.body;
   if (!err || err.status !== 409 || !b || b.error !== 'repository_needs_approval') return null;
-  // body.details is typed unknown; the launch-refusal shape the server sends is asserted here.
+  // body.details is typed unknown; launch-refusal shape is asserted here.
   const d = /** @type {import('../../../tests/front/types/api.generated.js').Apiv3LaunchRefusalDetails} */ (b.details || {});
   if (!d.machine_id || !d.key) return null;
   return { machine_id: d.machine_id, machine: d.machine, tool: d.tool || null, repository: d.repository || null, key: d.key,
     path: d.path || d.key };
 }
 
-/** What approving the project posts (POST /v3/ui/machines/choices). */
 /**
  * @param {{machine_id: string | number, key: string}} a
  */
@@ -289,13 +216,6 @@ export function approvalBody(a) {
   return { machine_id: a.machine_id, kind: 'repository', key: a.key, state: 'confirmed' };
 }
 
-/**
- * Does a folder chosen in the browser await an approval? Like the server
- * (`repository_needs_approval`): it counts as the declared repository containing it (the
- * deepest); else, if it is itself a repository, what the machine says of it; else null (the
- * machine will decide). `details`: `repository_details` of the offer; `chosen`:
- * `{to_approve, repository}` read in the browser.
- */
 /**
  * @param {string | null | undefined} filePath
  * @param {Array<{path?: string | null, to_approve?: boolean}> | null | undefined} details
@@ -313,8 +233,5 @@ export function folderApproval(filePath, details, chosen) {
   return null;
 }
 
-/**
- * The neutral line of the spawn note (no more "the spawn will fail" warning: the 409 offers
- * to approve).
- */
+// Neutral note because 409 offers to approve on launch.
 export const toApproveNote = () => tp('machines.note_approve');

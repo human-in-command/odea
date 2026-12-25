@@ -1,38 +1,27 @@
-/*
- * Odea v2 — machines-redraw.js:
- * the DOM view state kept across the redraws of the Machines screen: the field values,
- * the caret, the folds and the boxes the user opened, and the focus (captured before a redraw
- * and restored after it). Native ES module, no build tool; imported by machines.js.
- */
 
 import { restorable } from './machines-view-pure.js';
 /**
- * The fields a view keeps: inputs, selects and text areas.
  * @param {HTMLElement} el
  * @returns {NodeListOf<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>}
  */
 const fieldsOf = (el) => el.querySelectorAll(FIELDS);
 /**
- * The folds of a view.
  * @param {HTMLElement} el
  * @returns {NodeListOf<HTMLDetailsElement>}
  */
 const detailsOf = (el) => el.querySelectorAll('details[data-key]');
 /**
- * The boxes a view keeps hidden or shown.
  * @param {HTMLElement} el
  * @returns {NodeListOf<HTMLElement>}
  */
 const boxesOf = (el) => el.querySelectorAll('[data-keep-hidden][data-key]');
 /**
- * The title of the screen, which takes the focus after a redraw.
  * @param {HTMLElement} el
  * @returns {HTMLElement | null}
  */
 export const titleOf = (el) => el.querySelector('h1');
 
 /**
- * What `captureView` keeps of a field, a fold or a box, under its key.
  * @typedef {{value?: string, start?: number | null, end?: number | null, open?: boolean, hidden?: boolean}} SavedState
  */
 const FIELDS = 'input:not([type=checkbox]):not([type=radio]), select, textarea';
@@ -43,7 +32,7 @@ const keyOf = (n) => (n instanceof HTMLElement && n.dataset.key) || n.id || null
  * @returns {boolean}
  */
 export function typingIn(el) {
-  // The focused element is any Element; only a field of the screen carries a value to poll.
+  // Focused element is any Element; only a field carries a value to poll.
   const a = /** @type {HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null} */ (document.activeElement);
   return !!a && el.contains(a) && a.hasAttribute('data-poll-free') && a.value !== '';
 }

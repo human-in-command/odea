@@ -1,11 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — machines-pure.js: the eleven modules of the "Machines" screen, kept under one
- * name for their importers. Every symbol moved to the module that owns its concern, none
- * rewritten; this file only re-exports them. The dependency goes one way, bottom to top:
- * accounts, repos, effort, tools, session-marks, withdraw, then models, sheet and
- * participants, then model-variants and spawn-context.
- */
 export {
   accountMarkToggles,
   isLocalAccount,

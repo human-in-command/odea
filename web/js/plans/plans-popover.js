@@ -1,13 +1,3 @@
-/*
- * Odea v2 — the user's interface, plans-popover.js:
- * the one floating detail popover (#911) opened from every ribbon card or collapsed chip,
- * whatever the account kind: its state and when it comes back, its 24 h / 7 d volumes,
- * the 7-day curve (credit burn, daily requests, or plain consumption), the primary/secondary
- * scope groups of the provider's own meter when it has one, recent burn pills, server
- * forecasts, and viewport-clamped positioning.
- *
- * Imports `plans-shared.js`; never imports `plans.js` or `plans-tiles.js`.
- */
 
 import { ago, h, parse, when } from '../core/core.js';
 import { scopeLabel, quotaDisplay, dayCurveHeading, levelTier, windowLengthRank } from './plan-metering.js';
@@ -69,18 +59,12 @@ function renderPopoverGroup(g, role, item, nowMs) {
 }
 
 /**
- * The one floating detail popover (#911), opened from every card and collapsed chip: the
- * state and when it comes back, the 24 h / 7 d volumes, the 7-day curve, the provider's own
- * meter when it has one, and the link to set the account up in Subscriptions.
- */
-/**
  * @param {PopoverEntry} item
  * @param {number} nowMs
  * @param {(ev: Event) => void} onClose
  * @returns {HTMLElement}
  */
 /**
- * The head of the sheet: its name, its state with when it comes back, and the close button.
  * @param {PopoverEntry} item
  * @param {ReturnType<typeof ribbonCardModel>} model
  * @param {number} nowMs
@@ -88,9 +72,6 @@ function renderPopoverGroup(g, role, item, nowMs) {
  */
 function popoverHead(item, model, nowMs, onClose) {
   const sub = item.fullLabel !== item.name ? item.fullLabel : (item.plan || '');
-  // The state once, in the title badge, with when it comes back beside it (#911 review):
-  // « Plein · ↻ 3j », « Refuse · ↻ dans 12 min ». A refusal's whole sentence stays in the
-  // footer, where the sheet explains itself.
   const whenTxt = model.whenText
     || (model.whenIso ? `↻ ${compactDue(model.whenIso, nowMs) || dueDate(model.whenIso) || ''}`.trim() : null);
   return h('div', { class: 'pl-pop-head' },
@@ -110,8 +91,7 @@ function popoverHead(item, model, nowMs, onClose) {
 }
 
 /**
- * The 24 h and 7 d volumes: never for an out-of-service account, and a missing figure is
- * never shown as zero (#911).
+ * Out-of-service accounts carry no volume; missing figures never show as zero (#911).
  * @param {PopoverEntry} item
  * @param {ReturnType<typeof ribbonCardModel>} model
  * @returns {HTMLElement|null}
@@ -132,7 +112,6 @@ function popoverVolumes(item, model) {
 }
 
 /**
- * The provider's own meter: its primary group, then its secondary pools when it has any.
  * @param {PopoverEntry} item
  * @param {number} nowMs
  * @returns {HTMLElement[]}
@@ -156,24 +135,19 @@ function popoverMeter(item, nowMs) {
 }
 
 /**
- * The trend: the 7-day curve (credit burn, else the daily requests, else the plain daily
- * consumption), the recent burn pills and the server forecasts. Null when there is none.
  * @param {PopoverEntry} item
  * @param {number} nowMs
  * @returns {HTMLElement|null}
  */
 function popoverTrend(item, nowMs) {
   const curve = item.credit ? weekCurve(item.credit, item.period || {}) : null;
-  // A multi-scope sheet stacks one curve per scope in canonical order, each on its own
-  // vertical scale with its own peak; the global header omits a misleading merged peak.
+  // Multi-scope sheets omit a merged header peak; each scope uses its own scale.
   const scopesDraw = curve && item.creditScopes
     ? weekCurveScopes(item.creditScopes, { step: curve ? curve.step : undefined, days: curve ? curve.days : undefined })
     : null;
   const dayHead = !curve && item.dayRequests ? dayCurveHeading(item.dayRequests) : null;
   const dayCurve = dayHead && item.dayRequests ? dayRequestsCurve(item.dayRequests, nowMs) : null;
   const dayHeadRight = dayHead ? dayHead.right : null;
-  // The 7-day curve (#911): the credit burn when the meter draws one, else the plain
-  // daily consumption series of the account, when it holds two days or more.
   const usageDaily = item.usage7d && Array.isArray(item.usage7d.daily) ? item.usage7d.daily : null;
   const usageCurve = !curve && usageDaily && usageDaily.length >= 2 ? usageCurveSvg(usageDaily) : null;
   const deltas = Array.isArray(item.deltas) ? item.deltas : [];
@@ -243,7 +217,6 @@ function popoverTrend(item, nowMs) {
 }
 
 /**
- * The footer: why the account refuses, is unmeasured or fails to read, and when it was read.
  * @param {PopoverEntry} item
  * @param {ReturnType<typeof ribbonCardModel>} model
  * @returns {HTMLElement}
@@ -265,10 +238,8 @@ function popoverFoot(item, model) {
     ? reliabilityLabel(fresh.reliability)
       + (fresh.reliability === 'assumed' ? tp('forfaits.estimate_note') : '')
     : '';
-  // No recent Codex session (#518): a neutral muted line, never the red failure one;
-  // the last observed figure stays, with its age.
+  // No recent Codex session renders neutral muted, never red failure (#518).
   const observedTxt = item.lastObserved ? tp('forfaits.cause_codex_no_recent_observed_short') : null;
-  // An account without a meter or out of service says why, in its own words (#911).
   const bareTxt = item.suspended ? tp('forfaits.suspended_tip')
     : item.unmeasured ? tp(item.unconnected === true ? 'forfaits.unconnected_tip' : 'forfaits.unmeasured_tip')
       : null;
@@ -280,8 +251,6 @@ function popoverFoot(item, model) {
 }
 
 /**
- * The floating detail sheet of one ribbon entry: head, volumes, the provider's meter, the
- * trend, the footer, and the link to the subscriptions screen.
  * @param {PopoverEntry} item
  * @param {number} nowMs
  * @param {() => void} onClose
@@ -303,15 +272,12 @@ export function renderDetailPopover(item, nowMs, onClose) {
   const trend = popoverTrend(item, nowMs);
   if (trend) body.appendChild(trend);
   body.appendChild(popoverFoot(item, model));
-  // The screen of the subscriptions holds what the sheet sums up: each account, its
-  // machines, "Manual only", the attachments. Following the link closes the sheet.
   body.appendChild(h('a', { class: 'pl-pop-open', href: '/subscriptions',
     onclick: onClose }, tp('forfaits.open_subscriptions'), ' →'));
   pop.appendChild(body);
   return pop;
 }
 
-/** Positions the floating detail popover centered beneath the clicked trigger, clamped in view. */
 /**
  * @param {HTMLElement|null} pop
  * @param {HTMLElement|null} host

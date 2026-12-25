@@ -1,13 +1,3 @@
-/*
- * Odea v2 — levels-panel.js:
- * The redesigned "Intelligence levels" floating popover opened from the header quota ribbon
- * (`plans.js`): scannable 5-level resting view (1st try + honest status + immediate fallback
- * + excluded count pill) and in-place progressive disclosure revealing the full server-ordered
- * arbitration cascade (`1..N` eligible chain + structured excluded reasons).
- *
- * Pure view-model logic lives in `levels-cascade-pure.js`; styles live in `css/levels-panel.css`.
- * Native ES module, zero bundler, DOM-node construction only, zero emojis.
- */
 
 import { appendAll, clear, h } from '../core/core.js';
 import { unreadSentence } from '../core/unread-pure.js';
@@ -28,19 +18,16 @@ let expandedRank = null;
 /** @type {WeakMap<HTMLElement, () => void>} */
 const redrawByPop = new WeakMap();
 /**
- * The kind of the switch that keeps the focus while its answer loads: the redraws of the
- * popover replace its nodes, so the focus goes back to that kind's button.
+ * Redraws replace popover nodes, so keep pending kind to restore focus after load.
  * @type {string | null}
  */
 let pendingKindFocus = null;
 
-/** Resets any expanded level card and the kind focus when the levels popover closes. */
 export function resetLevelsExpansion() {
   expandedRank = null;
   pendingKindFocus = null;
 }
 
-/** The label key of each kind of project of the switch. */
 const KIND_LABEL_KEY = {
   none: 'levels.kind_none',
   open: 'levels.kind_open',
@@ -49,8 +36,6 @@ const KIND_LABEL_KEY = {
 };
 
 /**
- * The switch of the kinds of project (a radio group with roving focus: arrows, Home and End).
- * Choosing a kind collapses the expanded card and asks the host for that kind's answer.
  * @param {ProjectKind} current
  * @param {(kind: ProjectKind) => void} onKind
  */
@@ -87,8 +72,6 @@ function renderKindSwitch(current, onKind) {
 }
 
 /**
- * Collapses the currently expanded level card on Escape, keeping the popover open.
- * Returns true when an expanded card was collapsed.
  * @param {HTMLElement | null} pop
  * @returns {boolean}
  */
@@ -337,20 +320,15 @@ function renderExpandedCard(item, onCollapse) {
 }
 
 /**
- * Renders the "Intelligence levels" popover anchored from the header ribbon (`plans.js`).
- * `quotaAccounts` is optional (used as graceful fallback for `usage_24h` / `retry_at` when
- * backend additive fields are absent).
- * `view` must be the answer for `kind` (the host passes null while that kind loads): a view of
- * another kind is never shown under the title of this one. `onKind` receives the kind the
- * switch chooses; left out, the switch is not drawn.
+ * Host passes view=null while kind loads so another kind's view never shows under this title.
  * @param {import('./levels-cascade-pure.js').LevelsView|null} view
  * @param {Map<string|number, string>|null} names
  * @param {(() => void)|null} onClose
  * @param {boolean} failed
  * @param {import('./account-quota-pure.js').SubscriptionAccount[]} [quotaAccounts]
- * @param {ProjectKind} [kind] the kind of project the view answers, "none" by default
+ * @param {ProjectKind} [kind]
  * @param {(kind: ProjectKind) => void} [onKind]
- * @param {() => unknown} [onChanged] reads the panel again after a newer model was taken or turned down
+ * @param {() => unknown} [onChanged]
  * @returns {HTMLElement}
  */
 export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = [], kind = 'none', onKind, onChanged = () => {}) {
@@ -364,7 +342,6 @@ export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = 
     role: 'dialog',
     'aria-label': tp('forfaits.levels_aria'),
   });
-  // The kind focus is kept until this kind's answer is drawn (or its read failed).
   const focusKind = pendingKindFocus;
   if (view || failed) pendingKindFocus = null;
 
@@ -377,7 +354,7 @@ export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = 
     const onCollapse = () => { expandedRank = null; drawBody(); };
     const unreadNote = unreadSentence(view?.unread);
 
-    // appendAll skips an absent child (the native append would write the word "null").
+    // appendAll skips null children (native append writes the word "null").
     appendAll(clear(pop), [
       h('div', { class: 'lv-pop-head' },
         h('div', { class: 'lv-pop-hl' },
@@ -418,7 +395,7 @@ export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = 
   redrawByPop.set(pop, drawBody);
   drawBody();
   if (focusKind) {
-    // The host appends the popover after this call: the focus waits for the next frame.
+    // Host appends the popover after this call; focus waits for the next frame.
     requestAnimationFrame(() => {
       /** @type {HTMLElement | null} */ (pop.querySelector(`[data-level-kind="${focusKind}"]`))?.focus({ preventScroll: true });
     });

@@ -1,16 +1,6 @@
-/*
- * Odea v2 — machines-list-pure.js:
- * pure view-model helpers for the compact progressive-disclosure Machines list:
- * view state persistence, per-machine counters, search and status filtering,
- * and client-side pagination for large fleets (20–150+ machines).
- *
- * Pure logic (neither DOM nor network): unit tests in tests/front/machines/machines-list.test.mjs.
- */
-
 // @ts-check
 
 /**
- * Persisted or in-memory view state of the Machines list.
  * @typedef {object} MachineListViewState
  * @property {string|number|null} openMachine
  * @property {string} openTab
@@ -23,7 +13,6 @@
  */
 
 /**
- * A pending decision item as `pendingActions()` builds it (machines-view-pure.js).
  * @typedef {object} PendingDecisionItem
  * @property {string} id
  * @property {string} kind
@@ -35,47 +24,35 @@
  */
 
 /**
- * One repository row of a machine host.
  * @typedef {import('../../../tests/front/types/api.js').MachineRepository} MachineRepository
  */
 
 /**
- * One tool cell of a machine drawer (`toolsOf(host)`).
  * @typedef {object} MachineToolCell
  * @property {string} outil
  * @property {string} [etat]
  */
 
 /**
- * The machine host payload: repositories, sessions and tools of one machine (the host of a
- * board column).
  * @typedef {import('./machines-board-pure.js').BoardHost} MachineHost
  */
 
 /**
- * One machine column of the list view: a board column (`boardColumns` builds them).
  * @typedef {import('./machines-board-pure.js').BoardColumn} MachineColumn
  */
 
 import { foldCard } from './machines-pure.js';
 
-/** Tabs inside an unfolded machine detail drawer, in display order. */
 const MACHINE_TABS = ['tools', 'projects', 'rights', 'advanced'];
 
-/** Status filter keys for the machines toolbar. */
 const MACHINE_STATUS_FILTERS = ['all', 'live', 'away', 'pending'];
 
 /** Whether `value` is one of `list`'s entries (a type guard for the lists above). @template {string} T @param {readonly T[]} list @param {unknown} value @returns {value is T} */
 const isOneOf = (list, value) => list.some((entry) => entry === value);
 
-/** Number of machine rows revealed per page chunk. */
 export const MACHINES_PAGE_SIZE = 25;
 
-/**
- * Merges persisted list view state against the currently visible machine IDs.
- * Drops `openMachine` when that machine is no longer present; `ids == null` keeps all
- * values (used when restoring from sessionStorage before the first fetch).
- */
+// ids == null keeps all values when restoring from sessionStorage before the first fetch.
 /** @param {MachineListViewState|null|undefined} prev @param {Array.<string|number>|null} [ids] @returns {MachineListViewState} */
 export function mergeListViewState(prev, ids) {
   /** @type {Partial<MachineListViewState>} */
@@ -97,10 +74,6 @@ export function mergeListViewState(prev, ids) {
   };
 }
 
-/**
- * Counts pending decisions per machine ID (excluding cross-machine enrollments).
- * Returns a Map<machineId, number>.
- */
 /** @param {PendingDecisionItem[]|null} pendingList @returns {Map.<string | number, number>} */
 export function pendingCountByMachine(pendingList) {
   const counts = new Map();
@@ -111,14 +84,6 @@ export function pendingCountByMachine(pendingList) {
   return counts;
 }
 
-/**
- * Compact numeric counters for one machine row and its inline drawer tabs:
- * - `tools`: active/used tools (neither absent nor excluded)
- * - `totalTools`: all non-absent tools shown in the Tools tab
- * - `projects`: approved repositories (`checked`)
- * - `totalProjects`: non-ignored repositories shown in the Projects tab
- * - `sessions`: open sessions on this machine
- */
 /**
  * @param {MachineColumn|null|undefined} column
  * @param {((host: MachineHost) => MachineToolCell[])|null} [toolsOf]
@@ -142,9 +107,6 @@ export function machineCounters(column, toolsOf) {
 }
 
 /**
- * Counts machines per status bucket for the toolbar pills.
- */
-/**
  * @param {MachineColumn[]|null} columns
  * @param {Map.<string | number, number>|null} [pendingCounts]
  * @returns {{total: number, live: number, away: number, pending: number}}
@@ -162,10 +124,6 @@ export function statusFilterCounts(columns, pendingCounts) {
   return { total: list.length, live, away, pending };
 }
 
-/**
- * Filters machine columns by status bucket and accent/case-insensitive search query
- * matching machine name, owner, installed tool names, and repository names or paths.
- */
 /**
  * @param {MachineColumn[]|null} columns
  * @param {{query?: string, status?: string, pendingCounts?: Map.<string | number, number>|null, toolsOf?: ((host: MachineHost) => MachineToolCell[])|null}} [opts]
@@ -195,9 +153,6 @@ export function filterMachineColumns(columns, { query = '', status = 'all', pend
   });
 }
 
-/**
- * Slices a filtered machine list to the active page limit for scalable rendering.
- */
 /**
  * @param {MachineColumn[]|null} columns
  * @param {number} [limit]

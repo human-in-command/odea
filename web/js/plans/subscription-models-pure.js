@@ -1,13 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, subscription-models-pure.js:
- * pure logic of "the model of each level" on a card of the Subscriptions screen: the line of
- * each level, the models it can take, and what a choice changes in the owner's level settings
- * (PUT /api/v3/ui/model-selection/levels).
- *
- * The models come from GET /api/v3/ui/model-selection/panel (`models`). No DOM, no network:
- * tested under node --test (tests/front/plans/subscription-models.test.mjs).
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { modelName } from './levels-panel-pure.js';
@@ -20,7 +11,6 @@ export { subscriptionToolPair, toolDisplayName };
 /** @typedef {import('./account-quota-pure.js').SubscriptionAccount} SubscriptionAccount */
 
 /**
- * One binding of a local account to a tool: the server's live readiness of that endpoint.
  * @typedef {object} Binding
  * @property {number|null} [tool_account_id]
  * @property {number|null} [max_slots]
@@ -31,7 +21,6 @@ export { subscriptionToolPair, toolDisplayName };
  */
 
 /**
- * An installation of a tool on a machine, with the accounts it is bound to.
  * @typedef {object} Installation
  * @property {number|null} [id]
  * @property {string|null} [tool]
@@ -40,7 +29,6 @@ export { subscriptionToolPair, toolDisplayName };
  */
 
 /**
- * A model of the model-selection panel (`models`), as the owner's levels see it.
  * @typedef {object} PanelModel
  * @property {string} provider
  * @property {string} tool
@@ -55,7 +43,6 @@ export { subscriptionToolPair, toolDisplayName };
  */
 
 /**
- * A stored level choice of the owner (`PUT /api/v3/ui/model-selection/levels`).
  * @typedef {object} LevelChoice
  * @property {string} [tool]
  * @property {string} [provider]
@@ -64,7 +51,6 @@ export { subscriptionToolPair, toolDisplayName };
  */
 
 /**
- * A model of a provider with its display key and name.
  * @typedef {PanelModel & {key: string, name: string}} NamedModel
  */
 
@@ -76,7 +62,6 @@ const keyOf = (m) => `${m.tool}|${m.model}`;
 const EM_DASH = '—';
 
 /**
- * Whether a model serves a level: from serves_ranks (#838), else its rank/up_to range.
  * @param {PanelModel} m
  * @param {number} rank
  * @returns {boolean}
@@ -86,15 +71,12 @@ const servesLevel = (m, rank) => Array.isArray(m.serves_ranks)
   : (m.rank === rank || ((m.rank ?? 0) > 0 && rank > (m.rank ?? 0) && (m.up_to_rank ?? 0) >= rank && (m.up_to_rank ?? 0) < 50));
 
 /**
- * Whether a model serves anything at all.
  * @param {PanelModel} m
  * @returns {boolean}
  */
 const servesAny = (m) => Array.isArray(m.serves_ranks) ? m.serves_ranks.length > 0 : !!(m.default_rank || m.rank);
 
 /**
- * The stored per-level choice for one (provider, tool, level): an exact provider
- * wins over the wildcard (provider ""). Null when the level has no choice.
  * @param {LevelChoice[]|null|undefined} choices
  * @param {string|undefined} provider
  * @param {string|undefined} tool
@@ -114,14 +96,12 @@ function choiceAt(choices, provider, tool, rank) {
 }
 
 /**
- * DOM id of an account card on the Subscriptions screen.
  * @param {number|string} id
  * @returns {string}
  */
 export const subscriptionCardId = (id) => `sp-account-${id}`;
 
 /**
- * Short display name of a subscription, disambiguated with its label when its provider has several.
  * @param {SubscriptionAccount} account
  * @param {SubscriptionAccount[]} all
  * @returns {string}
@@ -131,14 +111,7 @@ export function subscriptionShortName(account, all) {
 }
 
 /**
- * Merges live details from GET /api/v3/ui/tool-accounts (`detailAccounts`) onto the accounts
- * returned by GET /api/v3/machines (`accounts`). On multi-account installations (such as
- * OpenCode carrying a primary account and a secondary local account), the server attaches the
- * installation only under its primary account while `inst.accounts[]` names every bound
- * `tool_account_id`: each installation is indexed under both its owning account AND every
- * `ia.tool_account_id` in `inst.accounts`, deduplicated by `inst.id`.
- */
-/**
+ * Multi-account installations attach only under primary account; index under every bound tool_account_id and dedup by inst.id.
  * @param {SubscriptionAccount[]|null|undefined} accounts
  * @param {SubscriptionAccount[]|null|undefined} detailAccounts
  * @returns {SubscriptionAccount[]}
@@ -205,10 +178,6 @@ export function mergeAccountDetails(accounts, detailAccounts) {
 }
 
 /**
- * Options for the "Tool used" selector on a subscription card: Automatic first, then tools
- * observed on the account's machines/installations, then all remaining connectable CLI tools.
- */
-/**
  * @param {SubscriptionAccount|null|undefined} account
  * @returns {Array.<{value: string, label: string}>}
  */
@@ -243,10 +212,6 @@ export function accountToolOptions(account) {
 }
 
 /**
- * Live readiness state (`ready` | `cold` | `busy` | `offline`) and slot occupancy
- * (`X/Y slots`) for a local inference provider account. Returns null for non-local accounts.
- */
-/**
  * @param {SubscriptionAccount|null|undefined} account
  * @returns {{state: string, label: string, slotsUsed: number, slotsMax: number, slotsText: string, slotsAria: string}|null}
  */
@@ -270,8 +235,7 @@ export function localAccountStatus(account) {
   for (const ia of bindings) {
     const max = ia.max_slots != null ? Number(ia.max_slots) : 0;
     if (!Number.isFinite(max) || max <= 0) continue;
-    // The places belong to the local server, not to each tool that reaches it: every
-    // binding reports the same ones, so they are read once, never added up.
+    // Slots belong to the local server, not each tool binding: read once, never sum.
     slotsMax = Math.max(slotsMax, max);
     if (ia.available_slots != null && Number.isFinite(Number(ia.available_slots))) {
       anyReportedAvail = true;
@@ -286,8 +250,7 @@ export function localAccountStatus(account) {
     slotsUsed = Math.min(slotsMax, anyReportedAvail ? Math.max(slotsUsed, activeSessions) : activeSessions);
   }
 
-  // A saturated local endpoint reports available: false alongside status: 'busy' (or status: 'ready'
-  // with 0 available slots); keep it online so it renders as Busy instead of Offline.
+  // Saturated local endpoint reports available: false with status: 'busy' (or 0 slots); keep online so it renders Busy.
   const online = bindings.filter((ia) => {
     const st = String(ia.status || '').toLowerCase();
     if (st === 'offline') return false;
@@ -319,7 +282,6 @@ export function localAccountStatus(account) {
 }
 
 /**
- * Filters models to a `(provider, tool)` pair, falling back to all tools of `provider`.
  * @param {PanelModel[]|null|undefined} models
  * @param {string|undefined} provider
  * @param {string} [tool]
@@ -333,7 +295,6 @@ function scopedModels(models, provider, tool = '') {
 }
 
 /**
- * The models of a provider (optionally scoped to one tool), each with its key and name.
  * @param {PanelModel[]|null|undefined} models
  * @param {string|undefined} provider
  * @param {string} [tool]
@@ -347,10 +308,6 @@ function modelsOf(models, provider, tool = '') {
     name: names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : m.model }));
 }
 
-/**
- * The model a level shows: the one the owner's stored choice names for it, else
- * the one arbitration gives now (`current`), else the first serving it.
- */
 /**
  * @param {NamedModel[]} at
  * @param {LevelChoice[]|null|undefined} choices
@@ -368,12 +325,6 @@ function shownAt(at, choices, provider, tool, rank) {
   return at.find((m) => m.current) || at[0];
 }
 
-/**
- * The levels of a subscription: `rows`, one `{rank, label, current, name, own}` per level it
- * serves (`own`: a stored choice addresses this level — the single criterion); `missing`,
- * the levels it does not serve (`{rank, label, own}`); `options`, the models to choose from
- * (`{key, name}`), those serving a level first; `others`, how many run only when named.
- */
 /**
  * @param {PanelModel[]|null|undefined} models
  * @param {string} provider
@@ -405,11 +356,6 @@ export function levelRows(models, provider, tool = '', choices = []) {
 }
 
 /**
- * The PUT items so that the model `key` alone serves the level `rank` of a subscription;
- * '' for no model. One item per (tool, provider, level): the chosen model stays available
- * at its other levels — only this level is set.
- */
-/**
  * @param {PanelModel[]|null|undefined} models
  * @param {string} provider
  * @param {number} rank
@@ -426,7 +372,6 @@ export function chooseModel(models, provider, rank, key, tool = '') {
   return tools.map((t) => ({ tool: t, provider: provider || '', rank, model_id: modelID }));
 }
 
-/** The PUT items restoring Odea's default for one level of a subscription (model_id null). */
 /**
  * @param {PanelModel[]|null|undefined} models
  * @param {string} provider
@@ -441,14 +386,6 @@ export function restoreLevel(models, provider, rank, tool = '') {
   return tools.map((t) => ({ tool: t, provider: provider || '', rank, model_id: null }));
 }
 
-/**
- * Level × subscription summary matrix shown at the top of the Subscriptions screen.
- * Rows follow `COGNITIVE_TIERS` (basic, standard, advanced, expert, max); columns are all
- * configured accounts in display order, including suspended and manual-only ones (flagged
- * on each column so the view can render a status badge and muted styling without changing
- * automatic arbitration). Each cell holds the model + effective effort provided at that
- * level, or an em dash (`—`) when none is assigned.
- */
 /**
  * @param {SubscriptionAccount[]|null|undefined} accounts
  * @param {PanelModel[]|null|undefined} models

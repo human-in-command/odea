@@ -1,27 +1,11 @@
 // @ts-check
-/*
- * Odea v2 — machines-withdraw-pure.js: removing and merging a machine: the reason and its counter, the refusal labels, the summary of success, the merge candidates and the removed machines of a page. It reads nothing of the other machine modules: layer 0.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 
 /** A machine of the administration page, as the server serves it. @typedef {import('../../../tests/front/types/api.generated.js').MachinesMachineRecordJSON} MachineRecord */
 
-// -- removing a machine
-// -----------------------------------------------------------------------
-
-/**
- * The reason of a removal: 1 to 300 characters (the body of `POST
- * /api/v3/admin/machines/{id}/withdraw`).
- */
 export const WITHDRAW_REASON_MAX = 300;
 
-/**
- * The typed reason: `{ok, texte, longueur}`, trimmed; empty or beyond 300 characters,
- * refused.
- */
 /** @param {unknown} raw @returns {{ok: boolean, texte: string, longueur: number}} */
 export function withdrawalCause(raw) {
   const text = String(raw ?? '').trim();
@@ -29,13 +13,11 @@ export function withdrawalCause(raw) {
   return { ok: length >= 1 && length <= WITHDRAW_REASON_MAX, texte: text, longueur: length };
 }
 
-/** The counter under the field: "12 / 300" (trimmed length). */
 /** @param {unknown} raw @returns {string} */
 export function reasonCounter(raw) {
   return `${withdrawalCause(raw).longueur} / ${WITHDRAW_REASON_MAX}`;
 }
 
-// Each refusal and the key of its sentence (translated at use).
 /** @type {Record<string, string>} */
 const WITHDRAW_REFUSALS = {
   operator_not_removable: 'machines.retire_refus_operator',
@@ -44,16 +26,11 @@ const WITHDRAW_REFUSALS = {
   invalid_field: 'machines.retire_refus_reason',
 };
 
-/**
- * The human message of a removal refusal (`error` of the server). An unknown code has its
- * own sentence, distinct from the four expected refusals.
- */
 /** @param {string|undefined} code @returns {string} */
 export function refusalLabel(code) {
   return tp((code && WITHDRAW_REFUSALS[code]) || 'machines.retire_refus_other');
 }
 
-/** The line after a successful removal: "nomade removed · 2 sessions ended". */
 /** @param {string} machineName @param {unknown} sessions @returns {string} */
 export function withdrawalSummary(machineName, sessions) {
   const n = Math.max(0, Math.floor(Number(sessions) || 0));
@@ -61,10 +38,6 @@ export function withdrawalSummary(machineName, sessions) {
   return tp('machines.retire_done', { machine: machineName, fin: end });
 }
 
-/**
- * Active machines of the same kind that `source` can be merged into ("this machine is that one").
- * Returns `[]` for operators or already-merged machines.
- */
 /**
  * @template {{id: number, name: string, kind?: string, merged_into?: string|null, retired_at?: string|null,
  *   is_operator?: boolean, mine?: boolean}} M
@@ -80,7 +53,6 @@ export function mergeCandidates(source, activeMachines) {
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
 }
 
-/** Concise FR/EN summary banner after merging `source` into `target`. */
 /**
  * @param {string} sourceName
  * @param {string} targetName
@@ -96,10 +68,7 @@ export function mergeSummary(sourceName, targetName, res = {}) {
 }
 
 /**
- * The removed machines of a page. `GET ?retired=true` puts the active ones back with the
- * removed ones: only those carrying `retired_at` enter "Removed".
- */
-/**
+ * GET ?retired=true mixes active and removed machines: only those with retired_at enter Removed.
  * @param {MachineRecord[] | null | undefined} items
  * @returns {MachineRecord[]}
  */
@@ -108,8 +77,7 @@ export function removedMachines(items) {
 }
 
 /**
- * A machine of GET /api/v3/admin/machines as the administration console reads it: the contract allows
- * `identities` to be null, which the console reads as an empty list.
+ * Contract allows identities to be null; console reads it as an empty list.
  * @template {{identities?: unknown[] | null}} T
  * @param {T} row
  * @returns {T & {identities: unknown[]}}
@@ -119,9 +87,6 @@ export function consoleMachine(row) {
 }
 
 /**
- * The names of a merge notice, from the answer of POST /api/v3/admin/machines/{id}/merge: `machine`
- * (the merged machine) and `merged_into` (its target). The names the screen holds stand in when the
- * answer carries none.
  * @param {{machine?: string, merged_into?: string} | null | undefined} answer
  * @param {string} sourceName
  * @param {string} targetName

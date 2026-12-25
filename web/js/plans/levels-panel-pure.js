@@ -1,18 +1,6 @@
-/*
- * Odea v2 — the user's interface, levels-panel-pure.js:
- * pure logic of the "Levels" panel (levels-panel.js) and of the Subscriptions screen: what
- * each cognitive level gives right now and why, how full a subscription was over time, the
- * latest handoffs and launches.
- *
- * Everything comes from GET /api/v3/ui/model-selection/panel, computed by the server with
- * the rule that really picks a model; nothing is recomputed here. No DOM, no network: tested
- * under node --test (tests/front/plans/levels-panel.test.mjs).
- */
-
 // @ts-check
 
 /**
- * The panel view of GET /api/v3/ui/model-selection/panel.
  * @typedef {object} LevelsPanelView
  * @property {Array.<LevelsPanelAccount>} [accounts]
  * @property {Array.<LevelsPanelLevel>} [levels]
@@ -21,7 +9,6 @@
  */
 
 /**
- * One account of the panel.
  * @typedef {object} LevelsPanelAccount
  * @property {number} id
  * @property {string} provider
@@ -33,7 +20,6 @@
  */
 
 /**
- * One level of the panel: its chosen pick and the candidates it came from.
  * @typedef {object} LevelsPanelLevel
  * @property {number} rank
  * @property {string} reason
@@ -42,7 +28,6 @@
  */
 
 /**
- * One latest handoff of the panel.
  * @typedef {object} LevelsPanelHandoff
  * @property {string} at
  * @property {string|null} name
@@ -54,7 +39,6 @@
  */
 
 /**
- * One latest launch of the panel.
  * @typedef {object} LevelsPanelLaunch
  * @property {string} at
  * @property {string|null} name
@@ -67,7 +51,6 @@
  */
 
 /**
- * A provider → display name map, by provider or account id.
  * @typedef {Map.<string|number, string>} NameMap
  */
 
@@ -77,13 +60,8 @@ import { canonicalAccountName } from './account-quota-pure.js';
 
 const RE_EFFORT_SUFFIX = /-(low|medium|high|xhigh|max)$/i;
 
-/** The lines of a list shown at most. */
 export const LIST_MAX = 8;
 
-/**
- * "Opus 5.5 · high": the short name of a model, then its reasoning effort when it is known
- * (given apart, or as the suffix of the identifier). '' without a model.
- */
 /** @param {string|null|undefined} model @param {string|null|undefined} effort @returns {string} */
 export function modelName(model, effort) {
   let id = String(model || '').trim();
@@ -100,7 +78,6 @@ export function modelName(model, effort) {
   return eff ? `${name} · ${eff}` : name;
 }
 
-/** The name of an account: that of the header ribbon, else the first word of its label. */
 /**
  * @param {string} provider
  * @param {string|null|undefined} label
@@ -112,14 +89,12 @@ export function accountName(provider, label, names) {
   return known || canonicalAccountName({ provider, label: label ?? undefined });
 }
 
-/** The level slug of an entry ("expert") as its translated label, '' when unknown. */
 /** @param {number|string|null|undefined} level @returns {string} */
 function levelLabel(level) {
   const l = level == null ? null : sessionLevelInfo(level);
   return l ? l.label : '';
 }
 
-/** "↗ +4", "↘ −12" or "=" over 24 h; '' without a reference point. */
 /** @param {number|null|undefined} delta @returns {string} */
 export function trendText(delta) {
   if (delta == null || !Number.isFinite(Number(delta))) return '';
@@ -128,10 +103,6 @@ export function trendText(delta) {
   return n > 0 ? `↗ +${n}` : `↘ −${-n}`;
 }
 
-/**
- * How full a provider's subscription is, `{filling, trend, history}`, `filling` null without a
- * reading now; null without a curve to draw.
- */
 /**
  * @param {LevelsPanelView|null|undefined} view
  * @param {string|number} id
@@ -148,10 +119,7 @@ export function accountFilling(view, id, provider = null) {
 }
 
 /**
- * The trend line of a history as SVG paths, `{line, area}`: 0 at the bottom, 100
- * (or the highest value) at the top. A null point breaks the line: a gap stays a gap.
- */
-/**
+ * Null points break the line so gaps stay gaps.
  * @param {Array.<number|null>|null} history
  * @param {number} width
  * @param {number} height
@@ -179,17 +147,12 @@ export function trendPaths(history, width, height) {
   };
 }
 
-/** Where a line opens: its thread, else its session, else nowhere. */
 /** @param {{thread_id?: number|null, session_id?: number|null}} l @returns {string|null} */
 function lineHref(l) {
   if (l.thread_id) return `/threads/${l.thread_id}`;
   return l.session_id ? `/sessions#s${l.session_id}` : null;
 }
 
-/**
- * The latest handoffs: who, how it was triggered, the model, and the one before (`from`) when
- * it changed.
- */
 /**
  * @param {LevelsPanelView|null|undefined} view
  * @returns {Array.<{at: string, name: string, how: string, warn: boolean, from: string, model: string, href: string|null}>}
@@ -210,7 +173,6 @@ export function handoffLines(view) {
   });
 }
 
-/** The latest launches: who, the level asked for (or a model imposed), the model obtained. */
 /**
  * @param {LevelsPanelView|null|undefined} view
  * @returns {Array.<{at: string, name: string, how: string, warn: boolean, from: string, model: string, href: string|null}>}
@@ -232,21 +194,15 @@ export function launchLines(view) {
 }
 
 /**
- * The kinds of project the panel reads, in the order of its switch. "none" is the launch tied
- * to no project (the panel as it was before the switch); the others are the marks the server
- * accepts as `project_marks`.
  * @typedef {'none'|'open'|'no_supervised'|'client_zdr'} ProjectKind
  */
 
 /** @type {Array.<ProjectKind>} */
 export const PROJECT_KINDS = ['none', 'open', 'no_supervised', 'client_zdr'];
 
-/** The route of the panel, as the server serves it. */
 export const LEVELS_PANEL_PATH = '/api/v3/ui/model-selection/panel';
 
 /**
- * The path that reads the panel for a kind of project: left alone for "none" (no mark is sent,
- * and the answer is the one of a launch tied to no project).
  * @param {ProjectKind} kind
  * @returns {string}
  */
@@ -255,8 +211,6 @@ export function levelsPanelPath(kind) {
 }
 
 /**
- * The kind a key of the switch moves to, from the current one: arrows wrap around, Home and End
- * go to the first and the last. null for any other key.
  * @param {ProjectKind} current
  * @param {string} key
  * @returns {ProjectKind|null}

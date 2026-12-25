@@ -1,14 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — ribbon-card-pure.js:
- * The one content model of the header ribbon cards and their popover (#911): every account
- * kind — metered, unmetered, local, suspended — reads the same state word, the same volume
- * lines, and the same meter verdict (a bar and a percentage only with a real meter). Zero
- * reads "no activity"; a missing figure is never shown as zero; an out-of-service account
- * (suspended, unconnected, offline) carries no volume line at all.
- *
- * Native ES module, DOM-free pure logic, no build tool.
- */
 
 /** @typedef {import('./account-quota-pure.js').RibbonEntry} RibbonEntry */
 /** @typedef {import('./account-quota-pure.js').UsageBucket} UsageBucket */
@@ -26,7 +16,6 @@ import {
 
 
 /**
- * The accounts of a ribbon entry, or the entry itself as a single account.
  * @param {RibbonEntry|null|undefined} item
  * @returns {SubscriptionAccount[]}
  */
@@ -35,11 +24,7 @@ function entryAccounts(item) {
 }
 
 /**
- * The volume line of one usage telemetry bucket (#911): null without telemetry, the
- * "no activity" word when every figure is zero, else the nonzero figures joined
- * (`667 M · 2,100 req`). A missing figure is never shown as zero. `sessions` adds the
- * sessions figure when present and nonzero.
- * @param {UsageBucket|null|undefined} usage a `usage_24h` / `usage_7d` bucket
+ * @param {UsageBucket|null|undefined} usage
  * @param {{sessions?: boolean}} [opts]
  * @returns {string|null}
  */
@@ -57,16 +42,11 @@ export function volumeLine(usage, { sessions = false } = {}) {
 }
 
 /**
- * The content model of one ribbon card.
  * @typedef {{state: string, tone: string, stateText: string, whenIso: string|null, whenText: string|null, volume: string|null, metered: boolean}} RibbonCardModel
  */
 
 /**
- * The one card and popover content model of a ribbon entry (#911): the state word and tone
- * of every account kind, when it comes back (a window reset `whenIso`, or the running
- * backoff `whenText`), the 24 h `volume` line, and `metered` — whether the real meter draws
- * a bar and a percentage. A local entry answers with its readiness and occupied slots.
- * @param {RibbonEntry|null|undefined} item a ribbon entry (its accounts under `cs`)
+ * @param {RibbonEntry|null|undefined} item
  * @param {number} [nowMs]
  * @returns {RibbonCardModel}
  */
@@ -96,6 +76,7 @@ export function ribbonCardModel(item, nowMs = Date.now()) {
     stateText = item.localLabel || tp('forfaits.state_available');
     if ((item.slotsMax ?? 0) > 0 && item.slotsCompact) stateText += ` · ${item.slotsCompact}`;
   }
+  // Out-of-service accounts carry no volume line; missing figures never show as zero (#911).
   const volume = verdict.excluded ? null : volumeLine(item && item.usage24h);
   const metered = !verdict.excluded && !(item && item.local) && providerHasMeter(cs);
   return { state, tone, stateText, whenIso, whenText, volume, metered };

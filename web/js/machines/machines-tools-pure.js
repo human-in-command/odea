@@ -1,47 +1,24 @@
 // @ts-check
-/*
- * Odea v2 — machines-tools-pure.js: the order of the proposed tools and the default choice, never a deprecated one, and the short quota summary of a tool. It reads nothing of the other machine modules: layer 0.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { prevails } from '../plans/plan-metering.js';
 import { quotaGaugeClass } from '../plans/account-quota-pure.js';
 
 /**
- * A subscription account of the quota endpoint, as far as the tool choice reads it.
  * @typedef {{machines?: {machine?: string, state?: string, tools?: string[] | null}[] | null,
  *   quotas?: (Omit<QuotaWindow, 'used' | 'limit'> & {used?: number | null, limit?: number | null})[] | null}} QuotaAccount
  */
 /** @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow */
 
-// -- order of tools and default choice
-// --------------------------------------------------------
-//
-// The server already sorts (non-deprecated, then decreasing level, then name): offers and
-// unavailable of GET /v3/ui/launch, installations and inventory of GET /v3/machines. The
-// front end keeps this order. The first proposed tool (no choice made yet) is never a
-// deprecated one; a deprecated one alone, or already chosen by the user, stays selectable.
-
-/**
- * The readable mark of a deprecated tool, in the interface language (a function, the
- * language can change after loading).
- */
+// Language can change after loading, so this is a function.
 export const deprecatedMark = () => tp('machines.deprecated');
 
-/** The displayed name, with the mark when the server says the tool is deprecated. */
 /** @param {string | null | undefined} name @param {boolean | null | undefined} deprecated @returns {string} */
 export function toolLabel(name, deprecated) {
   const n = name || '—';
   return deprecated ? tp('machines.tool_deprecated', { nom: n }) : n;
 }
 
-/**
- * The tools of `vus`, in the order of the `references` (offers then unavailable, already
- * sorted). A tool absent from these lists follows, at its first encounter. Not re-ranked by
- * another criterion.
- */
 /** @param {Array<string | null | undefined> | null | undefined} seenOnes @param {Array<{tool?: string} | null | undefined> | null | undefined} referenceList @returns {string[]} */
 export function toolOrder(seenOnes, referenceList) {
   const rank = new Map();
@@ -61,11 +38,6 @@ export function toolOrder(seenOnes, referenceList) {
 }
 
 /**
- * The tool choice. `garder`: a choice already made, kept even if deprecated, as long as it
- * is still proposed and allowed. Otherwise the first non-deprecated one; a lone deprecated
- * one remains the choice. `deprecies` and `interdits`: sets or lists of identifiers.
- */
-/**
  * @param {string[] | null | undefined} tools
  * @param {{garder?: string | null, deprecies?: Iterable<string> | null, interdits?: Iterable<string> | null}} [opts]
  * @returns {string | null}
@@ -83,10 +55,6 @@ export function defaultToolChoice(tools, opts) {
   return list.find((id) => allowed(id) && !dep.has(id)) || list.find(allowed) || null;
 }
 
-/**
- * Inserts the identifiers of `extra` (already sorted by the server) at the place this list
- * gives them relative to the common identifiers. `principal` is also already sorted.
- */
 /** @param {string[] | null | undefined} main @param {string[] | null | undefined} extra @returns {string[]} */
 export function mergeToolOrder(main, extra) {
   const more = extra || [];
@@ -116,10 +84,6 @@ export function mergeToolOrder(main, extra) {
 }
 
 /**
- * The display order of a machine's tools: installations and inventory merged (each already
- * sorted by the server), then tools only seen by a session. `sessions`: `{tool}`.
- */
-/**
  * @param {Array<{tool?: string} | null | undefined> | null | undefined} installations
  * @param {Array<{tool?: string} | null | undefined> | null | undefined} inventory
  * @param {Array<{tool?: string} | null | undefined> | null | undefined} sessions
@@ -137,10 +101,6 @@ export function toolsInOrder(installations, inventory, sessions) {
 }
 
 /**
- * Short summary of a tool's quota from `GET /api/v3/ui/quotas` (`tool_accounts`), to inform the tool
- * choice before spawning.
- */
-/**
  * @param {QuotaAccount[] | null | undefined} accounts
  * @param {string} tool
  * @param {string} [machineName]
@@ -153,7 +113,7 @@ export function toolQuota(accounts, tool, machineName = '') {
   const cs = cands.length ? cands
     : accounts.filter((c) => (c.machines || []).some((p) => p.state !== 'excluded' && (p.tools || []).includes(tool)));
   if (!cs.length) return null;
-  // `used` and `limit` are not read here: the launch listing does not serve them.
+  // used and limit are not read here: launch listing does not serve them.
   const qs = /** @type {QuotaWindow[]} */ (cs.flatMap((c) => c.quotas || []).filter((q) => q && q.unit !== 'amount'
     && q.utilization != null && Number.isFinite(Number(q.utilization))));
   if (!qs.length) return null;
@@ -179,9 +139,6 @@ export function toolQuota(accounts, tool, machineName = '') {
 }
 
 /**
- * Connection status of a machine's tool installation: when the connector finds no
- * readable credential on the machine (`credentialMissing`), the tool shows as not
- * connected with the gesture that connects it.
  * @param {{credentialMissing?: boolean, etat?: string}|null|undefined} item
  * @returns {{notConnected: boolean, labelKey: string, hintKey: string}|null}
  */

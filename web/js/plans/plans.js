@@ -1,23 +1,3 @@
-/*
- * Odea v2 — the user's interface, plans.js:
- * the collapsible AI plan ribbon below the header navigation: one compact card per provider,
- * ordered by billing hierarchy (`Local -> Free -> Paid`, carrying the most 7-day token work
- * first within each tier, explicit backup and manual-only accounts after). Urgency is conveyed
- * by color, border emphasis and reset countdown rather than position, keeping every
- * subscription in a stable place.
- *
- * Tile and chip rendering live in `plans-tiles.js`; detail popovers and 7-day / daily SVG
- * curves live in `plans-popover.js`; shared formatters and keys live in `plans-shared.js`.
- *
- * Data: GET /api/v3/ui/quotas, GET /api/v3/activity/history and GET /api/v3/ui/model-selection
- * (for the manual-only flags), fetched in parallel every minute while the tab is visible;
- * GET /api/v3/ui/quotas/history and /forecast are read on demand, only while a detail
- * sheet is open. One button at the right of the ribbon opens the
- * "Levels" panel (levels-panel.js), whose own view is read only while it is open.
- *
- * Native ES module, no build tool; started by app.js on unlock (`showApp`), nothing at
- * module load.
- */
 
 import { $, api, clear, h } from '../core/core.js';
 import { unreadSentence } from '../core/unread-pure.js';
@@ -63,11 +43,11 @@ let accountsLast = null;
 let detailAccountsLast = [];
 /** @type {readonly string[]} */
 let quotasUnread = [];
-/** @type {LevelsView|null} */ let panelLast = null; // the last view of the levels panel
-let panelFailed = false;  // its last read failed, and nothing was read before
-/** @type {import('./levels-panel-pure.js').ProjectKind} */ let levelsKind = 'none'; // the kind the panel reads: not remembered, reset at each open
-/** @type {import('./levels-panel-pure.js').ProjectKind} */ let panelKind = 'none'; // the kind the last view was read for
-let panelSeq = 0; // the last read started: an older answer that arrives late is dropped
+/** @type {LevelsView|null} */ let panelLast = null;
+let panelFailed = false;
+/** @type {import('./levels-panel-pure.js').ProjectKind} */ let levelsKind = 'none'; // Not remembered; reset at each open.
+/** @type {import('./levels-panel-pure.js').ProjectKind} */ let panelKind = 'none';
+let panelSeq = 0; // Sequence counter: drop late responses from superseded reads.
 /** @type {string|null} */
 let openProvider = null;
 let levelsOpen = false;
@@ -135,9 +115,6 @@ function syncRibbonPopover(pop, anchor) {
 }
 
 /**
- * Display name for the header ribbon (delegates to the pure `ribbonDisplayName` helper).
- */
-/**
  * @param {SubscriptionAccount} c
  * @returns {string}
  */
@@ -146,7 +123,6 @@ function displayName(c) {
 }
 
 /**
- * Keeps the strip wrap's overflow marks (fade edges, scroll buttons) in step with its real scroll position.
  * @param {HTMLElement} wrap
  * @param {HTMLElement} track
  * @param {HTMLButtonElement} btnL
@@ -164,8 +140,7 @@ function syncRibbonOverflow(wrap, track, btnL, btnR) {
  * @returns {Map<string | number, string>}
  */
 function buildAccountNameMap(ordered) {
-  // Keyed by provider, and by account id when known, so several accounts of one provider
-  // keep their own ribbon names; a later same-provider entry never overwrites the first.
+  // Keyed by provider and account id so a later same-provider entry never overwrites the first.
   const names = new Map();
   for (const i of ordered) {
     if (!names.has(i.provider)) names.set(i.provider, i.name);
@@ -176,9 +151,6 @@ function buildAccountNameMap(ordered) {
 }
 
 /**
- * The tier and group marks of the strip: the primary tiers present and the providers of each
- * tier. Every active (non-suspended) account counts, measured or not; suspended ones stay
- * outside, last. Backup and manual-only accounts are never in a tier.
  * @param {PopoverEntry[]} ordered
  */
 function ribbonGroups(ordered) {
@@ -199,7 +171,6 @@ function ribbonGroups(ordered) {
 }
 
 /**
- * The click handler of a tier head: folds or unfolds the tier's providers.
  * @param {string} tier
  * @param {Map<string, PopoverEntry[]>} tierItemsMap
  * @returns {(ev: Event) => void}
@@ -220,8 +191,6 @@ function tierToggle(tier, tierItemsMap) {
 }
 
 /**
- * Appends the cards of the strip, with the tier heads and the backup and manual-only
- * separators, and returns the card of the open provider with its entry.
  * @param {HTMLElement} track
  * @param {PopoverEntry[]} ordered
  * @param {number} nowMs
@@ -273,8 +242,6 @@ function appendRibbonCards(track, ordered, nowMs, groups) {
       levelsOpen = false;
       if (openProvider) readPopoverDetails(); if (lastDraw) lastDraw();
     };
-    // Every kind of entry — metered, unmetered, local, suspended — is the same card and
-    // opens the same popover (#911).
     const node = renderCard(item, expanded, onToggle, folded);
     if (expanded) {
       activeAnchor = node;
@@ -286,13 +253,11 @@ function appendRibbonCards(track, ordered, nowMs, groups) {
 }
 
 /**
- * The bar above the strip: the strip between its scroll buttons, the levels button and the
- * fold button.
  * @param {HTMLElement} track
  * @returns {{bar: HTMLElement, levelsBtn: HTMLElement|null}}
  */
 function ribbonBar(track) {
-  // Discreet scroll buttons around the strip: at 1440px the cards overflow, these (and the fade marks) keep the tail reachable.
+  // At 1440px cards overflow; scroll buttons and fade marks keep the tail reachable.
   /** @param {'left'|'right'} dir */
   const scrollBtn = (dir) => h('button', {
     class: `pl-scroll-btn ${dir}`, type: 'button', 'data-dir': dir,
@@ -310,7 +275,6 @@ function ribbonBar(track) {
     onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); folded = !folded; writePlansFolded(globalThis.localStorage, folded); if (lastDraw) lastDraw(); },
   }, chevronSvg(!folded));
 
-  // The "Intelligence levels" summary button (hidden without the arbitration view — nothing invented).
   const levelsKnown = Object.keys((selLast && selLast.levels) || {}).length > 0;
   const levelsBtn = levelsKnown ? h('button', {
     class: 'pl-levels-btn', type: 'button', 'aria-haspopup': 'dialog',
@@ -323,8 +287,6 @@ function ribbonBar(track) {
 }
 
 /**
- * Draws the ribbon of the providers into its host: the bar, the strip, and the open detail
- * sheet or the levels panel.
  * @param {HTMLElement} el
  * @param {PopoverEntry[]} ordered
  * @param {number} nowMs
@@ -364,7 +326,7 @@ function renderRibbon(el, ordered, nowMs) {
     el.appendChild(popNode);
     requestAnimationFrame(() => positionPopover(popNode, el, active.anchor));
   } else if (levelsOpen && levelsBtn) {
-    const kindRead = panelKind === levelsKind; // a view of another kind is never shown here
+    const kindRead = panelKind === levelsKind; // A view of another kind is never shown here.
     popNode = renderLevelsPanel(kindRead ? panelLast : null, buildAccountNameMap(ordered), () => {
       levelsOpen = false;
       if (lastDraw) lastDraw();
@@ -377,7 +339,6 @@ function renderRibbon(el, ordered, nowMs) {
   if (prevScroll != null) track.scrollLeft = prevScroll; el.hidden = false;
 }
 
-/** Wires the window-level listeners once. */
 function wireInteractions() {
   if (wired) return;
   wired = true;
@@ -396,9 +357,6 @@ function wireInteractions() {
   });
 }
 
-/**
- * Reads the levels panel of its kind; a failed read keeps the last view of that kind, a late one is dropped.
- */
 async function readLevelsPanel() {
   const kind = levelsKind;
   const seq = ++panelSeq;
@@ -414,12 +372,10 @@ async function readLevelsPanel() {
 }
 
 /**
- * The switch chose a kind: its loading state shows at once, then its answer.
  * @param {import('./levels-panel-pure.js').ProjectKind} kind
  */
 function pickLevelsKind(kind) { levelsKind = kind; if (lastDraw) lastDraw(); readLevelsPanel(); }
 
-/** Reads the quotas, the activity and the model selection, then draws the ribbon. */
 async function refresh() {
   if (levelsOpen) readLevelsPanel();
   if (openProvider) readPopoverDetails();
@@ -439,14 +395,12 @@ async function refresh() {
   drawRibbon();
 }
 
-/** Reads the history and forecasts the open sheet shows, on demand only. */
 async function readPopoverDetails() {
   const [hRes, fRes] = await Promise.allSettled([api('GET', `/api/v3/ui/quotas/history?since=${WEEK_MIN}`), api('GET', '/api/v3/ui/quotas/forecast')]);
   if (hRes.status === 'fulfilled') histLast = hRes.value; if (fRes.status === 'fulfilled') forecastLast = fRes.value;
   drawRibbon();
 }
 
-/** Draws the ribbon from the last reads. */
 function drawRibbon() {
   const usage = tokensByProvider(actLast, SLICES_WEEK);
   /** @type {Set<number>} */
@@ -460,8 +414,7 @@ function drawRibbon() {
   const snap = stableSnapshot([accountsLast, histLast, actLast, selLast, forecastLast, detailAccountsLast, quotasUnread, folded, [...foldedGroups].sort(), openProvider, levelsOpen, levelsKind, panelKind, panelFailed, panelLast, currentAppLanguage()]);
   if (snap === lastRibbonSnap) return; lastRibbonSnap = snap;
 
-  // Unbound orphan rows of a provider with a real machine-bound account are dropped first
-  // (#526, same rule as the Subscriptions screen), so their stale windows never feed a tile.
+  // Drop unbound orphan rows when a provider has a machine-bound account (#526).
   const mergedAccounts = ribbonAccounts(mergeAccountDetails(accountsLast, detailAccountsLast));
   const providers = new Map();
   for (const c of mergedAccounts) {
@@ -472,10 +425,7 @@ function drawRibbon() {
     providers.set(groupKey, list);
   }
   const nowMs = Date.now();
-  // No quota window: live local readiness when local, struck-through when suspended, else
-  // the sober entry of a connected account nothing measures. A provider whose rows all come
-  // from refusals (`out_of_credit`, #910) has no meter: it never gets a gauge nor a window,
-  // only the sober entry, with its next try while a backoff runs.
+  // Refusal-only rows (out_of_credit) have no meter: never show a gauge (#910).
   /** @type {PopoverEntry[]} */
   const models = [...providers.values()].flatMap((cs) => {
     const item = (providerHasMeter(cs)
@@ -499,8 +449,6 @@ function drawRibbon() {
     return [];
   });
   const ordered = /** @type {PopoverEntry[]} */ (orderProvidersByImportance(models));
-  // A provider left without a sheet (nothing measures it anymore, or it is struck through
-  // without a window) closes the open one: there would be nothing to show.
   if (openProvider && !ordered.some((m) => entryKey(m) === openProvider)) openProvider = null;
 
   lastDraw = () => renderRibbon(el, ordered, Date.now());
@@ -513,16 +461,11 @@ function drawRibbon() {
   }
 }
 
-/** Triggers an immediate refresh of the header quota ribbon (e.g. after toggling manual-only). */
 export function refreshPlans() {
   return refresh();
 }
 
-/**
- * Started by app.js on unlock (`showApp`): reads the device's persisted fold preference,
- * wires dismiss handlers, performs the first read, then refreshes every minute while visible.
- */
-/** Starts the ribbon: reads the fold state, wires the listeners, then polls. */
+// Poll every minute while visible; keep active across SSE.
 export function startPlans() {
   folded = readPlansFolded(globalThis.localStorage);
   foldedGroups = readFoldedGroups(globalThis.localStorage);

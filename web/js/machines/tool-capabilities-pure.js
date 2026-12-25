@@ -1,19 +1,6 @@
-/*
- * Odea v2 — tool-capabilities-pure.js:
- * pure filtering, lack-counting, and refresh reconciliation helpers for the
- * "Tools & capabilities" view (/machines/tools, #728 Lot 3).
- *
- * Strictly counts `unsupported` as a real lack; `unavailable` (local/transient
- * precondition), `not_applicable` (execution mode), and `unseen` are never counted
- * as tool lacks.
- *
- * Pure logic (neither DOM nor network): unit tests in tests/front/machines/tool-capabilities.test.mjs.
- */
-
 // @ts-check
 
 /**
- * The filter state of the "Tools & capabilities" view.
  * @typedef {object} CapabilityFilters
  * @property {boolean} onlyMissing
  * @property {string} machineId
@@ -23,14 +10,12 @@
  */
 
 /**
- * One machine column as the Machines screen builds it.
  * @typedef {object} CapMachineColumn
  * @property {number|string} id
  * @property {object|null} [host]
  */
 
 /**
- * One row of the capability comparison table (`compareRows()` of tool-sheet-pure.js).
  * @typedef {object} CapabilityRow
  * @property {string} id
  * @property {string} subject
@@ -42,7 +27,6 @@
  */
 
 /**
- * One tool column of the comparison table.
  * @typedef {object} CapabilityToolRow
  * @property {string} tool
  * @property {Map.<string|number, unknown>} cells
@@ -51,7 +35,6 @@
 import { foldCard } from './machines-pure.js';
 import { SUBJECTS } from './tool-sheet-pure.js';
 
-/** Default filter state for /machines/tools. */
 export const DEFAULT_CAP_FILTERS = Object.freeze({
   onlyMissing: false,
   machineId: 'all',
@@ -60,17 +43,13 @@ export const DEFAULT_CAP_FILTERS = Object.freeze({
   query: '',
 });
 
-/** Whether a structured status represents a real tool lack. */
+// Only unsupported counts as a real lack; unavailable, not_applicable and unseen never do.
 /** @param {string | undefined} status @returns {boolean} */
 const isMissingStatus = (status) => status === 'unsupported';
 
 /** @param {object | null | undefined} host @returns {host is object} */
 const isHost = (host) => !!host;
 
-/**
- * Reconciles persisted capability filters against the currently available machines,
- * tools, and subjects so polling/SSE refreshes keep valid selections and drop vanished ones.
- */
 /**
  * @param {CapabilityFilters|null|undefined} prev
  * @param {{machineIds?: Array.<number|string>, tools?: string[], subjects?: string[]}} [opts]
@@ -92,7 +71,6 @@ export function reconcileCapFilters(prev, { machineIds = [], tools = [], subject
   };
 }
 
-/** Whether any filter diverges from the default unfiltered view. */
 /** @param {CapabilityFilters|null} filters @returns {boolean} */
 function hasActiveCapFilters(filters) {
   if (!filters) return false;
@@ -103,9 +81,6 @@ function hasActiveCapFilters(filters) {
     || String(filters.query || '').trim() !== '';
 }
 
-/**
- * Resolves the subset of host objects passed into `compareRows()` for the selected machine.
- */
 /**
  * @param {CapMachineColumn[]|null} columns
  * @param {string} machineId
@@ -119,9 +94,6 @@ export function machinesForCapFilter(columns, machineId) {
 }
 
 /**
- * Resolves the tool names present on the selected machine (or all tools when `machineId === 'all'`).
- */
-/**
  * @param {CapabilityToolRow[]|null} toolRows
  * @param {string} machineId
  * @returns {string[]}
@@ -133,17 +105,12 @@ export function toolsForCapFilter(toolRows, machineId) {
   return onMachine.length ? onMachine : rows.map((r) => r.tool);
 }
 
-/** Subjects actually present in `rows`, in canonical `SUBJECTS` order. */
 /** @param {CapabilityRow[]|null} rows @returns {string[]} */
 export function availableSubjects(rows) {
   const present = new Set((rows || []).map((r) => r.subject));
   return SUBJECTS.filter((s) => present.has(s));
 }
 
-/**
- * Counts real lacks (`unsupported`), local unavailabilities (`unavailable`), and supported
- * abilities (`yes`) per tool across `rows`.
- */
 /**
  * @param {CapabilityRow[]|null} rows
  * @param {string[]|null} tools
@@ -165,13 +132,6 @@ export function toolLackCounts(rows, tools) {
   });
 }
 
-/**
- * Filters `compareRows` according to active `filters`:
- * - `tool`: isolates a single tool column when set (not `'all'`)
- * - `subject`: restricts to one subject
- * - `query`: accent/case-insensitive match against capability name, id, or consequence text
- * - `onlyMissing`: keeps only rows where at least one active tool has status `'unsupported'`
- */
 /**
  * @param {CapabilityRow[]|null} rows
  * @param {CapabilityFilters|null} [filters]

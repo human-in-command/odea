@@ -1,16 +1,9 @@
-/*
- * Odea v2 — levels-panel-newer.js:
- * under a level of the "Levels" panel, the newer model it does not use yet (#1742), with
- * "Use it" and "Keep the current one". Nothing changes on screen before the server
- * answered: the panel is then read again. Pure logic: levels-panel-newer-pure.js.
- */
 
 import { api } from '../core/core.js';
 import { h } from '../core/core-dom.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { newerModelLines } from './levels-panel-newer-pure.js';
 
-/** Sends one choice with both buttons held, then has the panel read again. */
 /**
  * @param {HTMLElement} box
  * @param {() => unknown} onChanged
@@ -33,7 +26,6 @@ async function send(box, onChanged, method, path, body) {
   await onChanged();
 }
 
-/** The blocks of one level, none when nothing newer is offered there. */
 /**
  * @param {Parameters<typeof newerModelLines>[0]} view
  * @param {number} rank

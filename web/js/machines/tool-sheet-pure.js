@@ -1,27 +1,10 @@
-/*
- * Odea v2 — the user's interface, tool-sheet-pure.js:
- * what the sheet of a tool and the comparison of the tools say (Machines screen): the
- * abilities, by subject, and for each tool a structured status: yes, unsupported,
- * unavailable, not_applicable, or unseen. Also the addresses of both views.
- *
- * An ability or a tool that arrives shows up by itself: whatever a connector declares is
- * listed, under a name made from its identifier until KNOW_HOW gives it words.
- * Quota belongs to Subscriptions (excluded here); compact stays hidden while 0 adapters
- * declare it yes and reappears automatically if one does.
- *
- * Pure logic (neither DOM nor network): unit tests in tests/front/machines/tool-sheet.test.mjs.
- */
-
 // @ts-check
 
 /**
- * One capability declaration, as a connector reports it.
  * @typedef {import('../../../tests/front/types/api.js').CapabilityDeclaration} CapabilityDeclaration
  */
 
 /**
- * One machine of the Machines payload: its sessions and tool installations carry the
- * capability declarations the sheet reads.
  * @typedef {object} SheetMachine
  * @property {string} [machine]
  * @property {Array.<{capabilities?: Record.<string, CapabilityDeclaration> | null}> | null} [sessions]
@@ -29,7 +12,6 @@
  */
 
 /**
- * One ability of the sheet: its subject and the capabilities it reads.
  * @typedef {object} Ability
  * @property {string} id
  * @property {string} subject
@@ -38,7 +20,6 @@
  */
 
 /**
- * What a tool can do on one ability.
  * @typedef {object} KnowHowRow
  * @property {string} id
  * @property {string} subject
@@ -52,18 +33,10 @@
 import { noticeText, tp } from '../i18n/i18n-pure.js';
 import { sessionTool } from './machines-board-pure.js';
 
-// -- the addresses
-// ---------------------------------------------------------------------------------
-
 export const TOOLS_PATH = '/machines/tools';
-/** The sheet of a tool. */
 /** @param {string} tool @returns {string} */
 export const toolPath = (tool) => `${TOOLS_PATH}/${encodeURIComponent(tool)}`;
 
-/**
- * What the address asks of the Machines screen: `{tool}`, the sheet of a tool; `{compare:
- * true}`, all of them side by side; null, the list. `segments`: those after `machines`.
- */
 /**
  * @param {string[]|null|undefined} segments
  * @returns {{tool: string}|{compare: boolean}|null}
@@ -75,14 +48,9 @@ export function toolsTarget(segments) {
   try { return { tool: decodeURIComponent(tool) }; } catch (e) { return { compare: true }; }
 }
 
-// -- the prompt cache
-// ---------------------------------------------------------------------------------
-
 const CHOICE_TEXT = { '5m': '5 min', '1h': '1 h' };
 
 /**
- * The line of the sheet on how the prompt cache expires, and the address of its source.
- * What the catalog does not declare is said unknown.
  * @param {import('../../../tests/front/types/api.generated.js').Apiv3CatalogPromptCache|null|undefined} cache
  * @returns {{text: string, source: string|null}}
  */
@@ -99,13 +67,8 @@ export function promptCacheLine(cache) {
   return { text: tp('machines.cache_line', { who, lifetime }), source };
 }
 
-// -- the abilities
-// ---------------------------------------------------------------------------------
-
-/** The subjects, in the order of the screen. */
 export const SUBJECTS = ['launch', 'talk', 'follow', 'plan', 'more'];
 
-/** The abilities that have words: their subject, and the capabilities each one reads. */
 /** @type {Array.<[string, string, string[]]>} */
 export const KNOW_HOW = [
   ['launch', 'launch', ['odea/host.session.spawn']],
@@ -122,13 +85,10 @@ export const KNOW_HOW = [
   ['models', 'plan', ['odea/host.models.list']],
 ];
 
-// Capabilities outside the tool capabilities view:
-// - host.fs.browse belongs to the machine itself, not its tools
-// - account.quota.read belongs to Subscriptions, not the tool sheet
+// Machine-level (host.fs.browse) and subscription-level (account.quota.read) capabilities belong elsewhere.
 const OUT_OF_TOOL_SCOPE = new Set(['odea/host.fs.browse', 'odea/account.quota.read']);
 
-// Abilities hidden while 0 adapters across all machines declare them yes;
-// they reappear automatically as soon as any adapter implements them.
+// Hidden while 0 adapters declare them yes; reappear automatically when any does.
 const HIDE_WHEN_ALL_ABSENT = new Set(['compact']);
 
 /** @param {string} id @returns {string} */
@@ -140,25 +100,18 @@ const subjectOf = (id) => {
   return name.endsWith('.read') ? 'follow' : 'talk';
 };
 
-/** A readable name for an ability without words ("odea/session.terminal.open": "Session terminal open"). */
 /** @param {string} id @returns {string} */
 function plainName(id) {
   const words = (String(id).split('/').pop() || '').split(/[._-]+/).filter(Boolean).join(' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-// Legacy fallback ONLY when structured `kind` is absent (older server/connector payloads).
+// Legacy fallback only when structured kind is absent (older server/connector payloads).
 const LEGACY_NOT_A_REFUSAL = /^(not declared|session has ended|no account attached|tool (detected|excluded))\b/;
 
 /** @type {Record<string, number>} */
 const STATUS_RANK = { yes: 4, unsupported: 3, unavailable: 2, not_applicable: 1, unseen: 0 };
 
-/**
- * Classifies one capability declaration into `{ status, reason, code }`: `reason` is the free
- * text of the connector, `code` the notice code the server sends when it decided.
- * Prefers structured `kind` (`yes`, `unsupported`, `unavailable`, `not_applicable`);
- * falls back cleanly to legacy `state`/`reason` only when `kind` is absent.
- */
 /**
  * @param {CapabilityDeclaration|null|undefined} entry
  * @returns {{status: string, reason: string|null, code: string|null}}
@@ -213,11 +166,6 @@ function anyCapabilityYes(machines, capIds) {
   return false;
 }
 
-/**
- * Every visible ability, by subject: those of KNOW_HOW (hiding `compact` while 0 adapters
- * declare it yes), then any extra capabilities declared by machines (excluding machine-level
- * and subscription-level capabilities). `{id, subject, caps, name}`.
- */
 /** @param {SheetMachine[]|null} machines @returns {Ability[]} */
 export function abilities(machines) {
   /** @type {Ability[]} */
@@ -235,14 +183,6 @@ export function abilities(machines) {
   return out.sort((a, b) => SUBJECTS.indexOf(a.subject) - SUBJECTS.indexOf(b.subject));
 }
 
-/**
- * What a tool can do across `machines`:
- * `{id, subject, name, answer, except, unavailable, notApplicable}` per ability, in order.
- * - `answer`: `'yes' | 'unsupported' | 'unavailable' | 'not_applicable' | 'unseen'`
- * - `except`: machines disagreeing between `yes` and `unsupported`
- * - `unavailable`: `Array<{ machine, reason, code }>` for local/transient preconditions
- * - `notApplicable`: `Array<{ machine, reason, code }>` when execution mode makes the ability N/A
- */
 /**
  * @param {string} tool
  * @param {SheetMachine[]|null} machines
@@ -283,19 +223,10 @@ export function knowHow(tool, machines, list = abilities(machines)) {
   });
 }
 
-// -- the sheet
-// ---------------------------------------------------------------------------------
-
-// Up to this many lacks, "everything but N things" says it better than "N out of M".
 const FEW = 4;
 
 /**
- * The sentence under the name of a tool:
- * `{kind, yes, no, unsupported, unavailable, notApplicable, unseen, total}`.
- * `not_applicable` and `unavailable` are never counted as lacks (`unsupported`/`no`),
- * and `total` counts applicable abilities (`know.length - notApplicable`).
- */
-/**
+ * not_applicable and unavailable are never counted as lacks.
  * @param {KnowHowRow[]|null} know
  * @returns {{kind: string, yes: number, no: number, unsupported: number, unavailable: number, notApplicable: number, unseen: number, total: number}}
  */
@@ -312,7 +243,6 @@ export function verdict(know) {
   return { kind, yes, no: unsupported, unsupported, unavailable, notApplicable, unseen, total };
 }
 
-/** The abilities with that answer, by subject: `[{subject, items}]`, no empty subject. */
 /**
  * @template {{subject: string, answer?: string | null}} T
  * @param {T[]|null} know
@@ -324,20 +254,9 @@ export function bySubject(know, answer = null) {
     .filter((g) => g.items.length);
 }
 
-/** A version without its build ("2026.12.10-878bda3" gives "2026.12.10"). */
 /** @param {string|null|undefined} v @returns {string} */
 export const shortVersion = (v) => String(v || '').replace(/-[0-9a-f]{6,}$/, '');
 
-// -- the comparison
-// ---------------------------------------------------------------------------------
-
-/**
- * One row per ability: `{id, subject, name, answers, details, differs, hasMissing}`.
- * - `answers`: Map<tool, status>
- * - `details`: Map<tool, { answer, except, unavailable, notApplicable }>
- * - `differs`: one tool supports it (`yes`) and another truly lacks it (`unsupported`)
- * - `hasMissing`: at least one tool truly lacks it (`unsupported`)
- */
 /**
  * @param {string[]|null} tools
  * @param {SheetMachine[]|null} machines

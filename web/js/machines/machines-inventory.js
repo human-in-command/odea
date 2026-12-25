@@ -1,11 +1,3 @@
-/*
- * Odea v2 — machines-inventory.js:
- * inventory rows, connector and system metadata, project/root lines (`repoLine`,
- * `sectionIgnores`, `tagConnector`), and the shared `action()` runner used by the Machines,
- * Projects, and Subscriptions screens.
- *
- * Native ES module, no build tool; imported by machines.js and machines-cells.js.
- */
 
 import { ago, api, clear, errorBox, h, svgIcon, tag, toolName, when } from '../core/core.js';
 import { noticeText, tn, tp } from '../i18n/i18n-pure.js';
@@ -15,7 +7,7 @@ import { currentSpaces } from '../core/context-filter.js';
 import { repoSlot, rootOption, toolsInOrder } from './machines-pure.js';
 import { isMine, machineHealth, scopesView, UNREAD_LABELS } from './machines-view-pure.js';
 import { mcpOf } from './machines-mcp-pure.js';
-// Types only: the module has no code; the import makes it a reachable module of the bundle-free app.
+// Reachable module import for the zero-bundler app (no runtime code in machines-inventory-types.js).
 import './machines-inventory-types.js';
 
 /** @typedef {import('./machines-inventory-types.js').MachineRow} MachineRow */
@@ -27,7 +19,6 @@ import './machines-inventory-types.js';
 /** @typedef {import('./machines-inventory-types.js').CapabilityIn} CapabilityIn */
 /** @typedef {import('./machines-inventory-types.js').InvMachine} InvMachine */
 /**
- * A tool as a row of the machine's inventory.
  * @typedef {object} ToolRow
  * @property {string} outil
  * @property {string | null} [version]
@@ -38,12 +29,11 @@ import './machines-inventory-types.js';
  * @property {import('./launch-consent-pure.js').Consent | null} [consent]
  * @property {import('./launch-consent-pure.js').ConsentRequest | null} [consentRequest]
  * @property {import('./machines-mcp-pure.js').MCPFacts | null} [mcp]
- * @property {string | null} [compat]  the server's `compat_status` of the installed version (#1723)
+ * @property {string | null} [compat]
  * @property {string | null} [testedMin]
  * @property {string | null} [testedMax]
  */
 /**
- * An account of the subscriptions, as far as the inventory reads it.
  * @typedef {object} AccountIn
  * @property {string | number} [id]
  * @property {string} [provider_label]
@@ -53,14 +43,12 @@ import './machines-inventory-types.js';
  * @property {Array<{machine?: string, state?: string}>} [machines]
  */
 /**
- * A project, as far as its context label reads it.
  * @typedef {object} ProjectIn
  * @property {string[] | null} [spaces]
  * @property {boolean | null} [all_spaces]
  * @property {string | number} [id]
  */
 /**
- * The option "Trust new projects" of a confirmed root.
  * @typedef {object} RootOption
  * @property {boolean} coche
  * @property {string} vers
@@ -69,9 +57,7 @@ import './machines-inventory-types.js';
  * @property {string} aide
  */
 
-// The tables below carry keys, translated at use (`tp`): the interface language can change
-// after module load.
-// The state of an inventory item (the owner's choice): [label key, class, help key].
+// Tables carry keys translated at use (tp): interface language can change after module load.
 /** @type {Record<string, string[]>} */
 const INV_STATE = {
   detected: ['machines.inv_to_confirm', 'nonoff', 'machines.inv_to_confirm_tip'],
@@ -80,7 +66,6 @@ const INV_STATE = {
   absent: ['machines.inv_gone', 'faint', 'machines.inv_gone_tip'],
 };
 
-/** A line icon (viewBox 24), text color. */
 /** @type {Record<string, string[]>} */
 const STROKES = {
   chevron: ['m9 6 6 6-6 6'],
@@ -96,17 +81,11 @@ export function icon(kind) {
 /** @type {() => unknown} */
 let defaultReload = () => Promise.resolve();
 
-/** Registers the default view reload callback (the Machines screen). */
 /** @param {() => unknown} fn */
 export function setDefaultReload(fn) {
   defaultReload = fn;
 }
 
-/**
- * An interface action: buttons blocked during the call, the view reread after; the error
- * shows in `msg`. `reload` reads the view that shows the line: the Machines screen by
- * default, the Projects screen for the line of a project on its machine.
- */
 /**
  * @param {Array<HTMLButtonElement | HTMLInputElement>} buttons
  * @param {HTMLElement} msg
@@ -126,10 +105,6 @@ export async function action(buttons, msg, call, reload = defaultReload) {
 }
 
 /**
- * An account in a machine's inventory: its name only, since its quotas are in "Accounts",
- * once.
- */
-/**
  * @param {AccountIn} c
  * @returns {HTMLElement}
  */
@@ -140,10 +115,6 @@ function summaryAccount(c) {
     h('span', { class: 'faint', text: tp('machines.resume_account') }));
 }
 
-/**
- * The system of a machine in one short line ("Ubuntu 24.04", "macOS 15.1", "Windows 11",
- * "WSL · Ubuntu 24.04"), and its detail in a tooltip. null if the machine did not say.
- */
 /** @param {SystemIn | null | undefined} sys */
 export function lineSystem(sys) {
   if (!sys || !sys.os) return null;
@@ -151,7 +122,6 @@ export function lineSystem(sys) {
   /** @type {string} */
   let brief;
   if (sys.os === 'linux') brief = (sys.wsl ? 'WSL · ' : '') + (v || 'Linux');
-  // "Windows 11 (build 26200)": the connector already says "Windows".
   else if (sys.os === 'windows') brief = /^windows\b/i.test(v) ? v : 'Windows' + (v ? ' ' + v : '');
   else if (sys.os === 'darwin') brief = 'macOS' + (v ? ' ' + v : '');
   else brief = sys.os + (v ? ' ' + v : '');
@@ -161,12 +131,6 @@ export function lineSystem(sys) {
   return h('span', { class: 'mc-sys', title: detail, text: brief });
 }
 
-/**
- * The machine's connector, in one tag (version and last wait in a tooltip); "no Odea
- * service on this machine" if the machine has sessions but no connector (their capabilities
- * remain undeclared). The word "connector" stays the technical precision of the tooltip, the
- * visible text speaks plain words.
- */
 /** @param {InvMachine} p */
 export function tagConnector(p) {
   const c = p.connector || {};
@@ -183,14 +147,13 @@ export function tagConnector(p) {
   return tag(c.seen_at ? tp('machines.away_since', { when: when(c.seen_at) }) : tp('machines.away'), 'faint mc-conn', detail);
 }
 
-/** "Could not be read" in place of a part of the screen.
+/**
  * @param {keyof typeof UNREAD_LABELS} place
  * @param {string} [cls] */
 export function unreadLine(place, cls = 'ml-muted') {
   return h('span', { class: cls, text: tp('machines.unread_in', { part: tp(UNREAD_LABELS[place]) }) });
 }
 
-/** The connector and the system, said in plain lines (they were tooltips of the head). */
 /** @param {InvMachine} p */
 export function connectorFacts(p) {
   const c = p.connector || {};
@@ -206,7 +169,6 @@ export function connectorFacts(p) {
 }
 
 /**
- * The scopes no living session owns, each with the command to inspect it.
  * @param {{ scopes?: import('../../../tests/front/types/api.generated.js').Apiv3MachineScopes,
  *   connector?: ({declared_at?: (string|null)}|null) }} p
  */
@@ -226,10 +188,6 @@ export function scopeFacts(p) {
       h('code', { text: s.command }))));
 }
 
-/**
- * Whether the folder browser walks the roots ("folders browsable from Odea"); the roots
- * themselves are at the head of their repository groups. null: nothing to say.
- */
 /** @param {InvMachine} p */
 export function machineFlow(p) {
   const capabilities = Object.entries(p.capabilities || {});
@@ -239,11 +197,6 @@ export function machineFlow(p) {
     : h('span', { class: 'faint', title: noticeText(e.reason_code, e.reason) || null, text: tp('machines.folders_not_browsable') }))));
 }
 
-/**
- * The tools of a machine: installations declared by its connector (with their state), those
- * of its inventory (detected, excluded), then those its sessions say (without a connector:
- * nothing to confirm).
- */
 /**
  * @param {InvMachine} p
  * @returns {ToolRow[]}
@@ -278,24 +231,16 @@ export function machineTools(p) {
     if (!cur) out.set(o, { outil: o, version: v || null, deprecie: false });
     else if (!cur.version && v) cur.version = v;
   }
-  // The server's order (installations and inventory), not insertion order, which let a
-  // deprecated one stand before a merely inventoried tool.
+  // Server order (installations and inventory), not insertion order, which let a deprecated tool stand before an inventoried one.
   return toolsInOrder(p.installations, p.inventory && p.inventory.tools, sessions)
     .flatMap((id) => { const t = out.get(id); return t ? [t] : []; });
 }
 
-/** The two choices on a line: a tool is used or ignored, the rest confirmed or excluded. */
 /** @param {string} kind @returns {string[]} */
 export function choiceWords(kind) {
   return kind === 'tool' ? [tp('machines.use'), tp('machines.ignore')] : [tp('machines.confirm'), tp('machines.exclude')];
 }
 
-/**
- * A line of the inventory: what it shows, its state (the user's choice), and the actions
- * "Confirm" / "Exclude" when the machine has a connector (`body`: what the route receives,
- * without the state). A confirmed line is discreet (no tag, "Exclude" on hover, always
- * visible on touch); what awaits an action keeps its own.
- */
 /**
  * @param {InvMachine} p
  * @param {unknown} content
@@ -323,7 +268,6 @@ function lineInv(p, content, state, body, title) {
     msg);
 }
 
-/** A group of the inventory, under its title; null if empty. */
 /**
  * @param {string | null | undefined} title
  * @param {unknown[]} lines
@@ -333,11 +277,7 @@ export function groupInv(title, lines) {
 }
 
 /**
- * The accounts of a machine as inventory lines.
- * Tool accounts are auto-confirmed on first declaration, so they never offer a no-op
- * "Confirm" action: active accounts expose only Exclude, and excluded ones expose Restore.
- */
-/**
+ * Tool accounts are auto-confirmed on first declaration: expose only Exclude (or Restore), never a no-op Confirm.
  * @param {InvMachine} p
  * @param {AccountIn[]} accounts
  */
@@ -351,19 +291,6 @@ export function accountsLines(p, accounts) {
   });
 }
 
-// -- projects and roots
-// ---------------------------------------------------------------------------
-//
-// A project is approved on a machine from the Projects screen, on its sheet
-// under its machine: the same lines as here (`repoLine`, `sectionIgnores`),
-// the same action (POST /v3/ui/machines/choices, then the view reread). The
-// board holds one disc per project and machine; the panel "Folders" of a machine, its
-// roots, each with its option "Trust new projects" (its security).
-
-/**
- * A choice box (repository, or root option): checked = `confirmed`, unchecked = `excluded`; the
- * view rereads, or the box goes back and the error shows in `msg`.
- */
 /**
  * @param {InvMachine} p
  * @param {boolean} checked
@@ -383,23 +310,12 @@ function choiceSlot(p, checked, body, label, msg, reload) {
   return input;
 }
 
-/**
- * The read-only context label of the project a repository belongs to (Pro, Perso, Tous / Work, Personal, All);
- * null when the repository has no project or the project no tag.
- */
 /** @param {ProjectIn | null | undefined} project */
 export function contextBadge(project) {
   const text = projectSpaceLabel(project && project.spaces, project && project.all_spaces, currentSpaces());
   return text ? h('span', { class: 'dp-ctx', title: contextLabels().tag_group, text }) : null;
 }
 
-/**
- * The line of a project on a machine: its box, name and path, what approves
- * it (its root) or what awaits it, its tools. `p`: the machine (`machine`, `connector`,
- * its inventory); `reload`: what rereads the view that shows the line. Also shown on the
- * sheet of the project, under its machine. `project`: the project the repository belongs to,
- * when known, for its context label (its own sheet needs none).
- */
 /**
  * @param {InvMachine} p
  * @param {RepoIn} d
@@ -421,13 +337,11 @@ export function repoLine(p, d, trust, reload, project = null) {
         tools.length ? h('span', { class: 'faint', text: ` · ${tools.map(toolName).join(', ')}` }) : null)),
     contextBadge(project),
     c.etiquette ? tag(c.etiquette[0], c.etiquette[1], c.aide) : null,
-    // A proposed project one wants neither to approve nor to see.
     !c.coche && d.declared !== false ? dismissButton(p, d, true, msg, reload) : null,
     c.note ? h('div', { class: 'dp-note', text: c.note }) : null,
     msg);
 }
 
-/** "Ignore" (or "Stop ignoring") a proposed project. */
 /**
  * @param {InvMachine} p
  * @param {RepoIn} d
@@ -444,7 +358,6 @@ function dismissButton(p, d, ignored, msg, reload) {
   return b;
 }
 
-/** The ignored projects of a machine, one line each, "Stop ignoring". */
 /**
  * @param {InvMachine} p
  * @param {RepoIn[]} ignoredOnes
@@ -464,7 +377,6 @@ export function ignoredLines(p, ignoredOnes, reload, claimed) {
   });
 }
 
-/** The folded section "Ignored (N)" of a machine. */
 /**
  * @param {InvMachine} p
  * @param {RepoIn[]} ignoredOnes
@@ -478,7 +390,6 @@ export function sectionIgnores(p, ignoredOnes, reload, claimed = null) {
     ignoredLines(p, ignoredOnes, reload, claimed));
 }
 
-/** The option "Trust new projects" of a confirmed root of the machine. */
 /**
  * @param {InvMachine} p
  * @param {RootIn} r
@@ -495,10 +406,6 @@ function trustOption(p, r, o) {
     msg);
 }
 
-/**
- * The roots of the machine: each one as an inventory line (confirm, exclude),
- * followed by its option "Trust new projects" when it is confirmed.
- */
 /**
  * @param {InvMachine} p
  * @param {RootIn[]} roots

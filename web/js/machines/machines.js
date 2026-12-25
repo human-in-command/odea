@@ -1,19 +1,3 @@
-/*
- * Odea v2 — the user's interface, machines.js:
- * the "Machines" screen as a compact progressive-disclosure list (#728, Lot 1):
- * one line per machine (name, state, counters, pending pill when applicable), with an
- * inline 4-tab detail drawer unfolded on demand (Tools, Projects, Rights & folders,
- * Advanced), search + status filter + client-side pagination for large fleets (20–150+),
- * and an on-demand comparative Rights table. Two tool views remain drawn by tool-sheet.js:
- * /machines/tools/<tool> and /machines/tools.
- *
- * Inventory/project lines live in machines-inventory.js (re-exported here for Projects and
- * Subscriptions); interactive controls & inline detail live in machines-cells.js; pure
- * list calculations live in machines-list-pure.js. Code, API routes and internal names
- * keep "poste".
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $, api, clear, errorBox, h, toolName } from '../core/core.js';
 import { isPlatformAdmin, setBadge } from '../shell/state.js';
@@ -61,7 +45,6 @@ export { action, repoLine, sectionIgnores, tagConnector };
 /** @typedef {Awaited<ReturnType<typeof import('../admin/admin.js').readEnrollments>>} EnrollmentsRead */
 
 /**
- * The screen as read by `loadMachineScreen`: the machines, the projects and the optional reads.
  * @typedef {object} LoadedScreen
  * @property {MachinesReply} data
  * @property {{ items?: import('../core/layout-pure.js').Availability[] } | null | undefined} availabilities
@@ -72,7 +55,6 @@ export { action, repoLine, sectionIgnores, tagConnector };
  */
 
 /**
- * What the sections of the screen read: the model of the tool views, with the machines.
  * @typedef {Omit<ToolsModel, 'machines'> & {
  *   machines: MachineRow[] | null,
  *   availabilities: { items?: import('../core/layout-pure.js').Availability[] } | null | undefined,
@@ -84,11 +66,8 @@ export { action, repoLine, sectionIgnores, tagConnector };
  * }} ScreenModel
  */
 
-// -- the view state
-// ---------------------------------------------------------------------------------
-
 const VIEW_KEY = 'odea.machines.list.view';
-// matchMedia may be absent (some embedded environments): the fallback carries only matches, so the type is narrower than MediaQueryList.
+// matchMedia may be absent in embedded environments; fallback carries only matches, narrower than MediaQueryList.
 const PHONE = /** @type {{ matches: boolean, addEventListener?: MediaQueryList['addEventListener'] }} */ (
   globalThis.matchMedia ? globalThis.matchMedia('(max-width: 760px)') : { matches: false }
 );
@@ -128,16 +107,12 @@ let lit = null;
 let boardScroll = 0;
 
 /**
- * The address asks the Machines screen for a tool or the comparison (`segments`: after
- * `machines`); the screen is drawn at once from what was read, if it was.
- */
-/**
  * @param {string[]} segments
  * @param {boolean} shown
  * @returns {void}
  */
 export function askMachines(segments, shown) {
-  // toolsTarget returns a wider value than the two fields this screen reads: the tool and the compare flag.
+  // toolsTarget returns a wider value than the two fields read here.
   const next = /** @type {{ tool?: string, compare?: boolean } | null} */ (toolsTarget(segments));
   const from = target;
   if (JSON.stringify(next) === JSON.stringify(from)) return;
@@ -201,7 +176,6 @@ function openMachineTab(machineId, tab = 'tools', then = null) {
   show({ openMachine: machineId, openTab: tab });
   const box = document.getElementById(`ml-detail-${machineId}`);
   if (!box) return;
-  // A control of the detail drawer: a button, which `click` runs.
   const b = then ? /** @type {HTMLElement | null} */ (box.querySelector(then)) : null;
   if (b) {
     const fold = b.closest('details');
@@ -250,9 +224,6 @@ function placeFocusAfterAction(el) {
   if (fallback) fallback.focus({ preventScroll: true });
 }
 
-// -- header & on-demand panels
-// ---------------------------------------------------------------------------------
-
 /**
  * @param {BoardColumn[]} columns
  * @param {ScreenModel} m
@@ -296,7 +267,6 @@ function openPanels(columns, m) {
   return out.length ? h('div', { class: 'ml-panels' }, out) : null;
 }
 
-/** On-demand comparative rights table across machines. */
 /**
  * @param {BoardColumn[]} columns
  * @param {ScreenModel} m
@@ -328,10 +298,7 @@ function rightsTable(columns, m) {
         })))));
 }
 
-// -- compact 1-row-per-machine list
-// ---------------------------------------------------------------------------------
-
-/** The line that names what the screen could not read, or null.
+/**
  * @param {{ unread: string[] }[]} columns */
 function unreadNotice(columns) {
   const places = unreadPlaces(unreadParts(...columns.map((c) => c.unread)));
@@ -459,9 +426,6 @@ function ignoredSection(columns, claimed) {
     groups.map(({ c, host, l }) => groupInv(c.name, ignoredLines(host, l, loadMachineScreen, claimed))));
 }
 
-// -- view state across the beat's rebuild
-// ---------------------------------------------------------------------------------
-
 /** @type {string | null} */
 let lastSnapshot = null;
 /** @type {LoadedScreen | null} */
@@ -539,10 +503,10 @@ globalThis.addEventListener('odea:lang', () => {
 });
 
 /**
- * @param {unknown} [rawOpts] the read options of the reload (`ReadOptions`)
+ * @param {unknown} [rawOpts]
  */
 export async function loadMachineScreen(rawOpts) {
-  // shell/screens.js hands over its loader options untyped: they are the reads' options.
+  // shell/screens.js hands over its loader options untyped.
   const opts = /** @type {import('../core/core-pure.js').ReadOptions | undefined} */ (rawOpts);
   const el = $('#view-postes');
   const tick = !!(opts && opts.delayMs);
@@ -568,7 +532,7 @@ export async function loadMachineScreen(rawOpts) {
  */
 const optional = (read) => read.catch((e) => { if (missedTick(e)) throw e; return null; });
   try {
-    // The reads start in the order they always did; the enrollments only for a platform administrator.
+    // Reads start in order; enrollments only for a platform administrator.
     /** @type {Promise<MachinesReply>} */
     const machinesRead = api('GET', '/api/v3/machines', undefined, opts);
     const dispositionsRead = readDispositions(opts);

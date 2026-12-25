@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, plan-metering.js:
- * Pure logic of the plan indicator: 24 h trend series, 7-day credit burn and token curves,
- * plus preserved public re-exports from `plan-metering-core-pure.js`,
- * `plan-metering-ribbon-pure.js` and `subscription-availability-pure.js` (tested alone by
- * `tests/front/plans/plan-metering-measurement.test.mjs`).
- *
- * Native ES module, no build tool.
- */
 
 import { TOOLS as SHEETS } from '../core/tools.js';
 import {
@@ -20,17 +11,14 @@ import {
 /** @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow */
 
 /**
- * One quota reading of the quota history (`GET /api/v3/ui/quotas/history`).
  * @typedef {QuotaWindow & {tool_account_id: number, measured_at: string, utilization: number}} Measurement
  */
 
 /**
- * The quota history: its readings, in the order served.
  * @typedef {{measurements?: Measurement[]}} QuotaHistory
  */
 
 /**
- * A point of a plan series: its time (ms) and its value.
  * @typedef {{t: number, v: number}} SeriesPoint
  */
 
@@ -108,21 +96,12 @@ export {
   subscriptionAvailable,
 } from './subscription-availability-pure.js';
 
-// -- the trend -----------------------------------------------------------------------
-
-// The request to the server covers two days + a margin: the 24 h delta compares the plan
-// burned in the last 24 h to that of the previous 24 h (reference point at -48 h).
+// 2 days + margin: 24h delta compares last 24h against previous 24h (-48h reference).
 export const SINCE_HIST_MIN = 24 * 60;
 export const REQUEST_HIST_MIN = 2 * SINCE_HIST_MIN + 60;
 
-// The time windows, from shortest to longest: the trend follows the first one the provider
-// measures.
 const TREND_ORDER = ['5h', 'week', 'cycle'];
 
-/**
- * The shortest time window the provider measures on its primary scope (or an explicit
- * `scope`). With `now` (ms), a stale window gives way to the next one.
- */
 /**
  * @param {SubscriptionAccount[]} cs
  * @param {number|null} now
@@ -130,7 +109,6 @@ const TREND_ORDER = ['5h', 'week', 'cycle'];
  * @returns {string|null}
  */
 export function shortWindow(cs, now, scope = null) {
-  // The Subscriptions rows are the server's quota accounts with the ribbon's extra fields.
   const accounts = /** @type {import('../../../tests/front/types/api.js').QuotaAccount[]} */ (cs);
   const target = scope == null ? mainScope(accounts, now) : normalizeScope(scope);
   const measured = new Set();
@@ -150,10 +128,6 @@ export function shortWindow(cs, now, scope = null) {
     || TREND_ORDER.find((f) => measured.has(f)) || null;
 }
 
-/**
- * The series of a window of an account over the last `sinceMin` minutes (24 h by default),
- * from oldest to newest: measures actually received.
- */
 /**
  * @param {SubscriptionAccount|null|undefined} account
  * @param {QuotaHistory|null|undefined} hist
@@ -182,10 +156,6 @@ export function windowSerie(account, hist, window, now, sinceMin = SINCE_HIST_MI
 }
 
 /**
- * Plan points burned between `seriesEntry[of]` and `seriesEntry[a]` inclusive: the sum of
- * increases between consecutive measures, accounting for full block resets.
- */
-/**
  * @param {SeriesPoint[]} seriesEntry
  * @param {number} of
  * @param {number} a
@@ -203,10 +173,7 @@ function betweenUsage(seriesEntry, of, a) {
 }
 
 /**
- * The points of a plan burned over the last `min` minutes. Null without a reading inside
- * the period and one near its start: nothing invented.
- */
-/**
+ * Null without a reading inside the period and near its start: nothing invented.
  * @param {SeriesPoint[]} seriesEntry
  * @param {number} now
  * @param {number} min
@@ -220,17 +187,11 @@ export function windowBurn(seriesEntry, now, min) {
   return betweenUsage(seriesEntry, i, seriesEntry.length - 1);
 }
 
-// -- the week's consumption ----------------------------------------------------------
-
 export const WEEK_MIN = 7 * 24 * 60;
 export const SLICES_WEEK = 168;
 export const DAYS_WEEK = 7;
 export const AGG_WEEK = 4;
 
-/**
- * The discreet marks of a curve of `nbSlices` hours: the band of the last 24 h
- * (`bande24h`) and the thin daily ticks on the baseline (`coches`).
- */
 /**
  * @param {number} [nbSlices]
  */
@@ -244,9 +205,6 @@ export function weekMarkers(nbSlices = SLICES_WEEK) {
   return { bande24h: strip24h, coches: checkedList };
 }
 
-/**
- * The tokens consumed per provider, slice by slice, from GET /api/v3/activity/history.
- */
 /**
  * @param {{start?: string, step_min?: number, sessions?: Array.<{tool: string, slices?: Array.<{start: string, input?: number, output?: number}>}>}|null|undefined} hist
  * @param {number} [n]
@@ -278,10 +236,6 @@ export function tokensByProvider(hist, n = SLICES_WEEK) {
 export const BUCKETS_WEEK = SLICES_WEEK / AGG_WEEK;
 const BUCKET_WEEK_MS = AGG_WEEK * 3600 * 1000;
 
-/**
- * Percentage points of one quota window burned per 4 h bucket over the last 7 days, read
- * from the quota history (GET /api/v3/ui/quotas/history).
- */
 /**
  * @param {number[]|null|undefined} accountIds
  * @param {QuotaHistory|null|undefined} hist
@@ -334,7 +288,6 @@ export function weekCreditBurn(accountIds, hist, window, nowMs,
   return any ? out : null;
 }
 
-/** Total and highest bucket of a credit curve (nulls skipped); null without a curve. */
 /**
  * @param {Array.<number|null>|null|undefined} points
  * @returns {{total: number, peak: number}|null}
@@ -351,9 +304,6 @@ export function creditCurveSummary(points) {
   return seen ? { total, peak } : null;
 }
 
-/**
- * One credit curve per scope of a subscription, for its detail sheet.
- */
 /**
  * @param {string[]|null|undefined} scopes
  * @param {number[]|null|undefined} accountIds

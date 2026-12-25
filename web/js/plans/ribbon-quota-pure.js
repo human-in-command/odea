@@ -1,8 +1,4 @@
 // @ts-check
-// Quota selection, partition and order of the plans ribbon: the longest window, the
-// primary/secondary split of a provider's quotas, the daily request curve, and the order of
-// the provider entries. Split from plan-metering-ribbon-pure.js to keep each module under
-// the size cap; plan-metering.js re-exports every name, so callers are unchanged.
 import { tp } from '../i18n/i18n-pure.js';
 import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.js';
 import { compactTokens } from './plan-metering-ribbon-pure.js';
@@ -11,14 +7,9 @@ import { DEFAULT_DAILY_REQUEST_LIMIT, normalizeScope, parseIsoTime, quotaOrderVa
 /** @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow */
 /** @typedef {import('./account-quota-pure.js').RibbonEntry} RibbonEntry */
 
-/** Billing tier rank of the ribbon groups: local first, then free, then paid. */
 /** @type {Record<string, number>} */
 const BILLING_TIER_GROUP = { local: 0, free: 1, paid: 2 };
 
-/**
- * Heading and aria label for a daily request progression curve: the percentage is the
- * main figure, with the raw request count kept as a discreet detail.
- */
 /**
  * @param {{points: Array.<{used: number}>, limit: number}|null|undefined} series
  * @returns {{title: string, right: string, pct: number, pctText: string, count: string, aria: string}|null}
@@ -43,11 +34,6 @@ export function dayCurveHeading(series) {
   };
 }
 
-/**
- * Today's used requests for a daily request-counted quota, from the quota history: the
- * readings of the UTC day in progress, oldest to newest, simultaneous ones merged by
- * keeping the highest use. Matches both `jour` (legacy) and `day` window names.
- */
 /**
  * @param {number[]|null|undefined} accountIds
  * @param {{measurements?: Array.<QuotaWindow & {tool_account_id: number, measured_at: string}>}|null|undefined} hist
@@ -80,11 +66,6 @@ export function dailyRequestSeries(accountIds, hist, nowMs, limit = DEFAULT_DAIL
 }
 
 /**
- * Picks the longest quota window of a provider for the collapsed ribbon (week or cycle,
- * never 5 h when a longer window exists). When multiple scopes share the longest window,
- * picks the most loaded scope (highest utilization first, tie-broken by earliest reset).
- */
-/**
  * @param {QuotaWindow[]|null|undefined} shown
  * @returns {QuotaWindow|null}
  */
@@ -114,10 +95,6 @@ export function longestQuota(shown) {
   return best;
 }
 
-/**
- * Partitions a provider's scope-grouped quotas into `primaryScope`, `primaryGroup`,
- * `longWindow`, `shortWindow`, and `secondaryPools`.
- */
 /**
  * @param {Array.<{scope?: string|null, quotas?: QuotaWindow[]}>|null|undefined} groups
  * @param {string|null} [primaryScope]
@@ -188,11 +165,6 @@ function importanceGroup(entry) {
   return Object.hasOwn(BILLING_TIER_GROUP, tier) ? BILLING_TIER_GROUP[tier] : BILLING_TIER_GROUP.paid;
 }
 
-/**
- * Orders providers by importance (`Local -> Free -> Paid`, then backup, manual-only,
- * suspended; within each group measured first, then highest 7-day tokens, then utilization,
- * then alphabetical). Returns a new sorted array without mutating `entries`.
- */
 /**
  * @param {RibbonEntry[]|null|undefined} entries
  * @returns {RibbonEntry[]}

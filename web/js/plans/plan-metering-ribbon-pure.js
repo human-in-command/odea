@@ -1,12 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — plan-metering-ribbon-pure.js:
- * Pure header-ribbon logic: billing tier classification, fold persistence, bare provider
- * entries (local / suspended / unmeasured), daily request series, dual-track quota
- * partitioning (`partitionProviderQuotas`), longest-window selection, and importance ordering.
- *
- * Native ES module, DOM-free pure logic, no build tool.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.js';
@@ -18,7 +10,6 @@ import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '
 /** @typedef {import('./account-quota-pure.js').UsageBucket} UsageBucket */
 /** @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow */
 /**
- * The part of the Web Storage API these readers use (a `localStorage`-like object).
  * @typedef {{getItem: (key: string) => string|null, setItem: (key: string, value: string) => void}} KeyValueStore
  */
 
@@ -47,7 +38,6 @@ const LOCAL_STATE_TIER = { ready: 'open', cold: 'warm', busy: 'warn', offline: '
 const LOCAL_STATE_RANK = { ready: 0, cold: 1, busy: 2, offline: 3 };
 
 /**
- * Display name for the header ribbon.
  * @param {SubscriptionAccount} c
  * @param {SubscriptionAccount[]} [all]
  * @returns {string}
@@ -57,11 +47,7 @@ export function ribbonDisplayName(c, all = []) {
 }
 
 /**
- * Reads the persisted collapsed state of the header quota ribbon from storage.
- * The ribbon starts folded: only a saved '0' (unfolded) gives false. Nothing saved, or
- * unreadable or missing storage, gives true.
- */
-/**
+ * Ribbon starts folded: only a saved '0' gives false.
  * @param {KeyValueStore|null|undefined} storage
  * @returns {boolean}
  */
@@ -74,10 +60,6 @@ export function readPlansFolded(storage) {
   }
 }
 
-/**
- * Persists the collapsed state of the header quota ribbon on the current device.
- * Returns true if written, false if storage is unavailable or refuses writes.
- */
 /**
  * @param {KeyValueStore|null|undefined} storage
  * @param {boolean} folded
@@ -93,10 +75,6 @@ export function writePlansFolded(storage, folded) {
   }
 }
 
-/**
- * Reads the persisted set of horizontally collapsed ribbon tier groups (`'local'`, `'free'`,
- * `'paid'`) from storage. Returns an empty Set on missing or invalid storage.
- */
 /**
  * @param {KeyValueStore|null|undefined} storage
  * @returns {Set<string>}
@@ -117,7 +95,6 @@ export function readFoldedGroups(storage) {
   return out;
 }
 
-/** Persists the horizontally collapsed ribbon tier groups (`Set` or array). */
 /**
  * @param {KeyValueStore|null|undefined} storage
  * @param {Iterable<string>|null|undefined} groups
@@ -137,7 +114,6 @@ export function writeFoldedGroups(storage, groups) {
   }
 }
 
-/** Formats a token volume compactly for ribbon tiles and subscription cards (e.g. `308 M`). */
 /**
  * @param {number|string|null|undefined} n
  * @returns {string}
@@ -152,11 +128,6 @@ export function compactTokens(n) {
 }
 
 /**
- * Formats an active post-failure backoff (`retry_at` in RFC3339) as a compact countdown
- * (`↻ dans 12 min` / `↻ in 12 min`), or null when absent or already elapsed. `duree` carries
- * the bare duration, for callers phrasing the backoff themselves (#910).
- */
-/**
  * @param {string|null|undefined} retryAt
  * @param {number} [nowMs]
  * @returns {{active: boolean, remainingMs: number, minutes: number, duree: string, label: string}|null}
@@ -169,8 +140,7 @@ export function retryCountdown(retryAt, nowMs = Date.now()) {
   const duration = mins >= 60
     ? `${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60}` : ''}`
     : `${mins} min`;
-  // A pause of hours (a usage limit) says when the account comes back; beyond a day
-  // the hour alone would mislead, so the duration stays.
+  // Beyond a day the clock hour alone would mislead, so keep the duration.
   /** @param {number} n @returns {string} */
   const pad = (n) => String(n).padStart(2, '0');
   const at = new Date(target);
@@ -233,10 +203,6 @@ function sumUsageObj(accounts, field) {
 }
 
 /**
- * Extracts live 24h/7d usage telemetry and any active backoff cooldown from one account or
- * a provider's account list. Gracefully returns null fields when backend telemetry is absent.
- */
-/**
  * @param {SubscriptionAccount|SubscriptionAccount[]|null|undefined} csOrAccount
  * @param {number} [nowMs]
  * @returns {{usage24h: UsageBucket|null, usage7d: UsageBucket|null, retry: ({active: boolean, remainingMs: number, minutes: number, duree: string, label: string, attempt: number, reason: string|null})|null}}
@@ -259,13 +225,7 @@ export function accountLiveUsage(csOrAccount, nowMs = Date.now()) {
 }
 
 /**
- * Computes the aggregated summary for a collapsible billing-tier group (`free` / `paid`
- * / `local`) in the header quota ribbon (#910): the "N of M available" sentence shared by
- * the three groups, the accounts out of both numbers (suspended, unconnected, offline) with
- * their reason, plus the measured fill statistics that drive the bar tone. Secondary pools
- * never inflate the group summary.
- */
-/**
+ * Secondary pools never inflate the group summary (#910).
  * @param {RibbonEntry[]|null|undefined} items
  * @param {number} [nowMs]
  */
@@ -306,8 +266,7 @@ export function ribbonGroupSummary(items, nowMs = Date.now()) {
       continue;
     }
     if (item.local || item.longPct == null || !Number.isFinite(item.longPct)) continue;
-    // A window whose reset already elapsed carries no current signal: never let a
-    // stale 100% gauge count towards saturation or drive the group red.
+    // Elapsed reset carries no signal: never let a stale 100% gauge drive the group red.
     if (item.longState === 'stale') continue;
     measuredCount += 1;
     const clamped = Math.max(0, Math.min(100, Number(item.longPct)));
@@ -315,7 +274,6 @@ export function ribbonGroupSummary(items, nowMs = Date.now()) {
     if (clamped >= 100 || item.longState === 'blocked') saturatedCount += 1;
   }
   const avgPct = measuredCount > 0 ? Math.round(pctSum / measuredCount) : null;
-  // Read only once a measure exists (the branches below), so the zero is never compared.
   const avg = avgPct ?? 0;
   let tier = 'open';
   if (measuredCount === 0) {
@@ -343,7 +301,6 @@ export function ribbonGroupSummary(items, nowMs = Date.now()) {
   };
 }
 
-/** Total tokens consumed over the 7-day series of a provider (0 when untracked). */
 /**
  * @param {number[]|null|undefined} tokens
  * @returns {number}
@@ -371,10 +328,6 @@ function accountBillingTier(c) {
 }
 
 /**
- * Billing tier of a provider's accounts (`'local'`, `'free'`, or `'paid'`), matching
- * Odea's automatic choice hierarchy (`Local -> Free -> Paid`).
- */
-/**
  * @param {SubscriptionAccount[]|null|undefined} cs
  * @returns {string}
  */
@@ -386,7 +339,6 @@ export function providerBillingTier(cs) {
   return 'paid';
 }
 
-/** Localized header-ribbon group tag for a billing tier (`Local`, `Gratuit`/`Free`, `Payant`/`Paid`). */
 /**
  * @param {string|null|undefined} tier
  * @returns {string}
@@ -396,7 +348,6 @@ export function ribbonTierLabel(tier) {
   return tp(key);
 }
 
-/** Whether a provider's accounts are explicitly flagged as backup (`backup: true`). */
 /**
  * @param {SubscriptionAccount[]|null|undefined} cs
  * @returns {boolean}
@@ -406,7 +357,6 @@ export function isBackupProvider(cs) {
   return cs.some((c) => c && c.backup === true);
 }
 
-/** Whether a provider's accounts are marked manual-only by the owner. */
 /**
  * @param {SubscriptionAccount[]|null|undefined} cs
  * @param {Set<number|string>|null} [manualOnlyIds]
@@ -422,7 +372,6 @@ export function isManualOnlyProvider(cs, manualOnlyIds = null) {
   return cs.some((c) => c && c.manual_only === true);
 }
 
-/** Whether a provider is suspended by the owner. */
 /**
  * @param {SubscriptionAccount[]|null|undefined} cs
  * @returns {boolean}
@@ -432,13 +381,8 @@ export function isSuspendedProvider(cs) {
   return cs.some((c) => c && c.suspended === true);
 }
 
-/** Drop unbound, non-suspended orphan accounts when a provider has a bound account. */
 export const ribbonAccounts = filterOrphanAccounts;
 
-/**
- * Whether an account belongs in the header ribbon: it has quota windows to show, its
- * provider is suspended, or a machine declares it.
- */
 /**
  * @param {SubscriptionAccount|null|undefined} c
  * @returns {boolean}
@@ -451,11 +395,6 @@ export function ribbonKeepsAccount(c) {
     || (c.installations || []).length > 0;
 }
 
-/**
- * Ribbon entry for a local inference provider (no quota windows): live readiness state
- * (`ready` -> `open`, `cold` -> `warm`, `busy` -> `warn`, `offline` -> `stale`) and slot
- * occupancy (`X/Y`), placed in the `Local` billing tier rather than `unmeasured`.
- */
 /**
  * @param {SubscriptionAccount[]|null|undefined} cs
  * @param {string} name
@@ -501,7 +440,6 @@ export function bareLocalEntry(cs, name, manualOnlyIds = null) {
   };
 }
 
-/** The bare ribbon entry of a suspended provider with no quota window to show. */
 /**
  * @param {SubscriptionAccount[]|null|undefined} cs
  * @param {string} name
@@ -513,11 +451,7 @@ export function bareSuspendedEntry(cs, name) {
 }
 
 /**
- * The bare ribbon entry of a provider no window measures: no quota rows at all, or rows
- * that all come from refusals (`source = out_of_credit`, #910) — a provider without a meter
- * never gets a gauge nor a window, only the sober entry with its backoff when one runs.
- */
-/**
+ * Refusal-only rows (source = out_of_credit) have no meter: never show a gauge (#910).
  * @param {SubscriptionAccount[]|null|undefined} cs
  * @param {string} name
  * @param {Set<number|string>|null} [manualOnlyIds]
