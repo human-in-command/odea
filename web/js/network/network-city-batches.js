@@ -16,7 +16,7 @@ import { EDITORIAL_DARK_SLOTS } from './network-palette-pure.js';
 import { SLOT_COLORS } from '../core/tints-pure.js';
 import { pastWarmth } from './network-city-past.js';
 import { liveCircuit } from './network-circuit-life.js';
-import { cacheWarmth, outputRate, rise } from './network-city-rise-pure.js';
+import { cacheWarmth, outputRate, rise, risesForView } from './network-city-rise-pure.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { births, clearLineage, drawLine, drawSparks } from './network-city-lineage.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
@@ -42,12 +42,12 @@ import { filteredWindow } from './network-view-state.js';
  * @param {any} v @param {any} mesh
  */
 function copyOf(v, mesh) {
-  const m = mesh.material;
+  const m = mesh.material, wasLotted = !!m.userData.lotted;
   m.visible = false;   // drawn in its lot
   m.userData.lotted = true;
   if (!mesh.visible || v.veiled || !v.grp.visible || !Number.isFinite(v.n.x)) return null;
   return { x: v.n.x, y: (v.n.y || 0) + mesh.position.y, z: v.n.z, w: mesh.scale.x, h: mesh.scale.y,
-    color: m.color, opacity: m.opacity };
+    color: m.color, opacity: m.opacity, wasLotted };
 }
 
 /** @param {any} scene @param {any} lot */
@@ -145,7 +145,13 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
   const P = paletteScene(), light = P.clair, rest = new V.THREE.Color(P.repos);
   const round = !!rendered().circuit;
   const slots = !(round && light) ? null : P.editorial ? EDITORIAL_DARK_SLOTS : SLOT_COLORS;
-  if (g.roundTowers !== round) { g.towerRises = undefined; clearTowers(g, scene); g.roundTowers = round; }
+  const visible = columns.filter((c) => c.shaft);
+  const switched = !!g.wasForest || (visible.length > 0 && visible.every((c) => !c.shaft.wasLotted));
+  g.wasForest = false;
+  const view = risesForView(g.towerRises, { forest: false, round, wasRound: g.roundTowers, switched, snap: !!g.towerSnap, gliding: true });
+  g.towerRises = view.rises;
+  g.towerSnap = view.snap;
+  if (g.roundTowers !== round) { clearTowers(g, scene); g.roundTowers = round; }
   /** @type {any[]} */ const circuit = [];
   /** @type {any[]} */ const solid = [];
   /** @type {any[]} */ const fading = [];
@@ -169,14 +175,16 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
       if (shaft && v.n.sess) heads.set(v.n.id, { sess: v.n.sess, x: shaft.x, z: shaft.z, h: v.n.y });
     }
   } else g.circuitLife = undefined;
+  let anyGliding = false;
   for (const { v, shaft, edge } of round ? [] : columns) {
     if (!shaft || !edge) continue;
+    if (v.n.__g5 && Math.abs((v.n.y || 0) - v.n.__g5.y) > 0.05) anyGliding = true;
     const lit = v.n.__lit && !v.dim && shaft.opacity > 0.8, lead = (v.n.__rank || 0) > 0;
     const s = v.n.sess, asleep = !!s && replayCut() === null && (isHibernatedSession(s) || s.state === 'hibernated');
     // a session being born waits in the ground for its spark, then comes out of it
     const had = g.towerRises?.get(v.n.id), waits = unborn.has(v.n.id);
     const up = rise(had, { read: waits ? 0 : shaft.h, rate: outputRate(g.courbes?.get(s?.session_id)),
-      now, start: Math.abs(shaft.x * 0.013 + shaft.z * 0.029) % 1, still });
+      now, start: Math.abs(shaft.x * 0.013 + shaft.z * 0.029) % 1, still: still || !!g.towerSnap });
     rises.set(v.n.id, up);
     if (s) heads.set(v.n.id, { sess: s, x: shaft.x, z: shaft.z, h: up.h });
     const at = { x: shaft.x, z: shaft.z, r: G5.columnRadius * shaft.w * WIDER, h: up.h, run: up.run };
@@ -206,6 +214,7 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
     glow.push({ x: v.n.x, y: v.n.y, z: v.n.z, size: SUN, flat: false, color: new V.THREE.Color(colorsHuman(v.n).de), opacity: (v.dim ? 0.15 : 0.9) * (light ? 0.6 : 1) });
   }
   g.towerRises = rises;
+  g.towerSnap = risesForView(rises, { forest: false, round, wasRound: round, snap: !!g.towerSnap, gliding: anyGliding }).snap;
   if (round) drawCircuit(g, V, scene, circuit);
   drawLine(V, scene, round ? new Map() : heads);
   drawSparks(V, scene, now);
@@ -270,5 +279,12 @@ export function drawColumnLots() {
       object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial(look)) });
   }
   if (forest && !face) turnScale(g);
-  if (forest) { clearTowers(g, scene); clearLineage(scene); } else drawTowers(g, V, scene, columns);
+  if (forest) {
+    const view = risesForView(g.towerRises, { forest: true, round: !!rendered().circuit, wasRound: g.roundTowers });
+    g.towerRises = view.rises;
+    g.towerSnap = view.snap;
+    g.wasForest = true;
+    clearTowers(g, scene);
+    clearLineage(scene);
+  } else drawTowers(g, V, scene, columns);
 }

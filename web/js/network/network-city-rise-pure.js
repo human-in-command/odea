@@ -58,6 +58,16 @@ export function rise(had, { read, rate, now, start = 0, still }) {
   return { h, speed, run, at: now };
 }
 
+/**
+ * @param {Map<string, Rise>|undefined} had
+ * @param {{forest: boolean, round: boolean, wasRound: boolean|undefined, switched?: boolean, snap?: boolean, gliding?: boolean}} view
+ */
+export function risesForView(had, { forest, round, wasRound, switched = false, snap = false, gliding = false }) {
+  if (forest) return { rises: undefined, snap: false };
+  const reset = !!switched || wasRound !== round;
+  return { rises: reset ? undefined : had, snap: reset ? true : snap && gliding };
+}
+
 /** The share of the lifetime of a cache over which its tower goes out. */
 const FADES = 0.25;
 
