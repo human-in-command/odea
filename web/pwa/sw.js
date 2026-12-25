@@ -339,6 +339,7 @@ const MODULES = [
   'network/network-forest-columns.js',
   'network/network-forest-data-pure.js',
   'network/network-forest-empty-pure.js',
+  'network/network-forest-filter-pure.js',
   'network/network-forest-gestures.js',
   'network/network-forest-heads-pure.js',
   'network/network-forest-heads.js',

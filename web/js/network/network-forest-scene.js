@@ -26,6 +26,7 @@ import { candidatesOf, followNames, layoutNames, makeNames } from './network-for
 import { toolOf } from './network-identity-pure.js';
 import { haloValues, headsAt, workingAt } from './network-forest-heads-pure.js';
 import { linksOf } from './network-forest-choice-pure.js';
+import { columnLit, filterDiscussion, filterSignature, keptColumnRoots, keptPick } from './network-forest-filter-pure.js';
 import { lightNameColor } from './network-view-colors-pure.js';
 export { NAME_RETURN_WAIT_MS } from './network-view-names-pure.js';
 import { lives } from './network-forest-time.js';
@@ -121,12 +122,13 @@ function updateInstant(v, minute) {
   const s = v.state;
   setInstant(v.columnsView, levelOf(s.at), s.d, ((v.builtAt - minute) / MINUTE) * UNIT);
   const seconds = Math.round(s.at * 60);
-  const key = `${seconds}|${minute}|${v.columnsEpoch}|${v.choiceKey}`;
+  const key = `${seconds}|${minute}|${v.columnsEpoch}|${v.choiceKey}|${v.filterKey || ''}`;
   if (key === v.statesKey) return;
   v.statesKey = key;
   const links = linksAt(v, minute + seconds * 1000);
+  const hasChoice = v.currentChoice !== null;
   setStates(v.columnsView, columnStates(v.columns, minute + seconds * 1000, minute, (code) => v.colour.get(code) ?? null,
-    (root) => links.people.get(root) ?? 0));
+    (root) => columnLit(root, links.people.get(root) ?? 0, v.keptColumns ?? null, hasChoice)));
 }
 
 /**
@@ -295,6 +297,9 @@ function newView(THREE, host, fail) {
   v.fk = 0;
   v.currentChoice = null;
   v.choiceKey = null;
+  v.keptColumns = null;
+  v.filterKey = '';
+  v.modelFilterKey = '';
   v.heads = null;
   root.append(renderer.domElement, labels, sky, note, v.bar.el);
   v.unbind = bindCamera(root, v.state, {
@@ -395,6 +400,12 @@ export function frameForestNew(input) {
   }
   view.first = input.first;
   view.model = input.model || null;
+  const nextModelFilter = filterSignature(input.model?.keptSessions ?? null);
+  if (nextModelFilter !== view.modelFilterKey) {
+    view.modelFilterKey = nextModelFilter;
+    view.built = -Infinity;
+    view.names.layAt = -Infinity;
+  }
   const light = !!input.model?.light;
   if (view.clearLight !== light) {
     view.clearLight = light;
@@ -474,7 +485,12 @@ function buildModel(v, nowMs) {
     v.statesKey = '';
   }
   v.columns = columns;
+  v.keptColumns = keptColumnRoots(columns, m.keptSessions ?? null);
+  v.filterKey = filterSignature(v.keptColumns);
+  v.columnsView.shared.uFilter.value = v.keptColumns ? 1 : 0;
+  if (v.heads) v.heads.uniforms.uFilter.value = v.keptColumns ? 1 : 0;
   buildMessagesOf(v, { chains, colour, placed: step.shown, minute: Math.floor(Date.now() / MINUTE) * MINUTE });
+  if (v.state.pick) v.state.pick = keptPick(v.state.pick, v.keptColumns, v.msg ? v.msg.threads : []);
 }
 
 /**
@@ -483,7 +499,7 @@ function buildModel(v, nowMs) {
  */
 function buildMessagesOf(v, input) {
   const m = v.model;
-  const signature = `${input.minute}|${m.light ? 1 : 0}|${v.signature}|${messagesStamp(m.messages.values())}`;
+  const signature = `${input.minute}|${m.light ? 1 : 0}|${v.signature}|${v.filterKey}|${messagesStamp(m.messages.values())}`;
   if (signature === v.messagesSignature) return;
   v.messagesSignature = signature;
   if (!v.msg || v.msg.light !== !!m.light) {
@@ -492,7 +508,8 @@ function buildMessagesOf(v, input) {
     v.msg.choice = v.currentChoice || null;
     v.scene.add(v.msg.group);
   }
-  const discussion = discussionModel({ messages: m.messages.values(), chains: input.chains, nowMs: input.minute, placeOf: (/** @type {string} */ root) => input.placed.get(root) });
+  const raw = discussionModel({ messages: m.messages.values(), chains: input.chains, nowMs: input.minute, placeOf: (/** @type {string} */ root) => input.placed.get(root) });
+  const discussion = filterDiscussion(raw, v.keptColumns ?? null);
   v.births = discussion.births;
   /** @type {{ repo: string, x: number, z: number, R: number, rgb: [number, number, number] }[]} */
   const islands = [];
@@ -528,10 +545,18 @@ function headsFrame(v, atMs, at, nowMs) {
     v.heads = makeHeads(v.THREE, !!v.model.light, scenePalette());
     v.scene.add(v.heads.group);
   }
-  const heads = headsAt(v.columns, { atMs, at, works: workingAt(v.columns, atMs, nowMs), lit: linksAt(v, atMs).people,
+  const kept = v.keptColumns ?? null;
+  v.heads.uniforms.uFilter.value = kept ? 1 : 0;
+  const rawLit = linksAt(v, atMs).people;
+  const hasChoice = v.currentChoice !== null;
+  const lit = new Map(v.columns.map((/** @type {any} */ c) => {
+    const root = c.chain[0].code;
+    return [root, columnLit(root, rawLit.get(root) ?? 0, kept, hasChoice)];
+  }));
+  const heads = headsAt(v.columns, { atMs, at, works: workingAt(v.columns, atMs, nowMs), lit,
     rgbOf: (/** @type {string} */ code) => v.colour.get(code) ?? null, toolOf });
   frameHeads(v.heads, heads, v.width, v.height);
-  if (v.msg) setHalos(v.msg, haloValues(heads, v.fk));
+  if (v.msg) setHalos(v.msg, haloValues(heads, Math.max(v.fk, kept ? 1 : 0)));
 }
 
 /**
@@ -546,7 +571,7 @@ function namesFrame(v, atMs, at, s, nowMs) {
   if (Date.now() - v.names.layAt >= PLACE_EVERY_MS) {
     const data = { atMs, at, camera: v.camera.position, distance: s.d, width: v.width, height: v.height, columns: v.columns,
       threads: v.msg ? v.msg.threads : [], subjects: v.model.threads, islands: v.msg ? v.msg.islands.map((/** @type {any} */ i) => ({ ...i, rgb: nameRgbOf(i.rgb, v.model.light) })) : [],
-      works: workingAt(v.columns, atMs, nowMs), chosen: s.pick ?? null, links: linksAt(v, atMs), chrome: chromeBoxes(v) };
+      works: workingAt(v.columns, atMs, nowMs), chosen: s.pick ?? null, links: linksAt(v, atMs), keptColumns: v.keptColumns ?? null, chrome: chromeBoxes(v) };
     const cand = candidatesOf(v.names, data, project);
     layoutNames(v.names, { inputs: cand.inputs, reserved: cand.reserved, width: v.width, height: v.height, distance: s.d,
       nowMs: Date.now() }, project);
