@@ -142,10 +142,10 @@ export function warmImages(content) {
 export function dressCard(card, row) {
   headline(card);
   for (const img of /** @type {HTMLImageElement[]} */ ([...card.querySelectorAll('.pt-cbody img.msg-img')])) {
-    const group = img.parentElement;
-    img.dataset.span = imageSpan(group ? group.querySelectorAll(':scope > img.msg-img').length : 1);
     if (img.dataset.arranged) continue;
     img.dataset.arranged = '1';
+    const group = img.parentElement;
+    img.dataset.span = imageSpan(group ? group.querySelectorAll(':scope > img.msg-img').length : 1);
     const missing = () => (img.closest('.pt-fr-img') || img).replaceWith(h('span', { class: 'pt-img-missing', dataset: { span: img.dataset.span || 'full' }, text: tp('pt.image_missing') }));
     img.addEventListener('error', missing, { once: true });
     if (img.complete && img.naturalWidth === 0) missing();
