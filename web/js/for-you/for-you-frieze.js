@@ -542,6 +542,10 @@ export function mountFrieze(layout, arriving = false) {
 
 document.fonts?.addEventListener('loadingdone', () => drawOpen());
 
+window.addEventListener('pt-boards-read', () => {
+  if (WIDE.matches && view.list?.isConnected) drawOpen();
+});
+
 window.addEventListener('resize', () => {
   const layout = view.list && view.list.parentElement;
   view.sizes = null;

@@ -130,7 +130,7 @@
 .pt-frise .pt-oc .pt-qtext :is(h1, h2, h3):first-child { margin-top: 0; }
 .pt-frise .pt-oc .pt-qtext :is(ul, ul ul) { list-style: '–  '; }
 .pt-frise .pt-oc .pt-qtext ul > li::marker { color: var(--muted); }
-.pt-fr-img { display: block; position: relative; height: 220px; }
+.pt-fr-img { display: block; position: relative; aspect-ratio: 16 / 9; }
 .pt-frise .pt-oc .pt-fr-img > img { width: 100%; height: 100%; margin: 0; object-fit: contain; }
 .pt-fr-img:not(.pt-fr-in) > img { visibility: hidden; }
 .pt-fr-img:not(.pt-fr-in)::before { content: attr(data-wait); position: absolute; inset: 0; display: grid; place-items: center;
@@ -274,3 +274,5 @@
   top: var(--axis); translate: 0 -50%; pointer-events: none; opacity: 0; font: 400 24px var(--serif); color: var(--text-strong); }
 .pt-fr-pass b, .pt-fr-pass small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 400; }
 .pt-fr-pass small { font: 12.5px var(--sans); color: var(--muted); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen.by-auto { border-color: var(--muted); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt.chosen.by-auto .pt-k { color: var(--muted); }

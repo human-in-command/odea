@@ -9,6 +9,7 @@ import { sceneTint } from '../core/tints-pure.js';
 import { ptState } from './for-you-shared.js';
 import { splitQuestion } from './for-you-frieze-pure.js';
 import { bodySize, cardHeight, titleSize } from './for-you-shape-pure.js';
+import { imageSpan } from './for-you-images-pure.js';
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
 /** @typedef {import('./for-you-shape-pure.js').ShapeLayout} ShapeLayout */
 
@@ -73,7 +74,7 @@ export function armCard(card) {
 }
 
 /** What stands on the right: the answers, or what became of them. */
-const SIDE = '.pt-copts, .pt-free, .pt-fr-reply, .pt-fr-open, .pt-dk-open, .pt-qstat';
+const SIDE = '.pt-copts, .pt-free, .pt-fr-reply, .pt-fr-open, .pt-dk-panels, .pt-dk-open, .pt-qstat';
 
 /**
  * Sorts the children of a card into its two columns.
@@ -114,12 +115,43 @@ function heading(/** @type {HTMLElement} */ card, /** @type {Row | undefined} */
 function holdImages(/** @type {HTMLElement} */ card) {
   for (const img of /** @type {HTMLImageElement[]} */ ([...card.querySelectorAll('.pt-cbody img.msg-img')])) {
     if (img.parentElement?.classList.contains('pt-fr-img')) continue;
-    const box = h('span', { class: 'pt-fr-img', dataset: { wait: tp('frise.image_loading') } });
+    const box = h('span', { class: 'pt-fr-img', dataset: { wait: tp('frise.image_loading'), span: img.dataset.span || 'full' } });
     img.before(box);
     box.appendChild(img);
     img.loading = 'eager';
     const arrived = () => box.classList.add('pt-fr-in');
     if (img.complete) arrived(); else for (const name of ['load', 'error']) img.addEventListener(name, arrived, { once: true });
+  }
+}
+
+function pairImages(/** @type {HTMLElement} */ card) {
+  const isImage = (/** @type {Node} */ n) => n.nodeType === 1 && /** @type {HTMLElement} */ (n).dataset.span === 'half'
+    && (/** @type {HTMLElement} */ (n).classList.contains('pt-fr-img') || /** @type {HTMLElement} */ (n).classList.contains('pt-img-missing'));
+  const isGap = (/** @type {Node} */ n) => n.nodeType === 3 ? !(n.textContent || '').trim() : /** @type {Element} */ (n).tagName === 'BR';
+  const parents = new Set(/** @type {HTMLElement[]} */ ([...card.querySelectorAll('.pt-cbody .pt-fr-img[data-span="half"], .pt-cbody .pt-img-missing[data-span="half"]')]).map((w) => w.parentElement));
+  for (const parent of parents) {
+    if (!parent || parent.classList.contains('pt-img-row')) continue;
+    /** @type {Node[][]} */
+    const runs = [];
+    /** @type {Node[] | null} */
+    let run = null;
+    for (const node of [...parent.childNodes]) {
+      if (isImage(node)) {
+        if (!run) { run = []; runs.push(run); }
+        run.push(node);
+      } else if (!(run && isGap(node))) run = null;
+    }
+    for (const r of runs.filter((x) => x.length > 1)) {
+      const last = r[r.length - 1];
+      for (let n = r[0].nextSibling; n && n !== last;) {
+        const next = n.nextSibling;
+        parent.removeChild(n);
+        n = next;
+      }
+      const row = h('span', { class: 'pt-img-row' });
+      /** @type {ChildNode} */ (r[0]).before(row);
+      for (const img of r) row.appendChild(img);
+    }
   }
 }
 
@@ -140,10 +172,20 @@ export function warmImages(content) {
  */
 export function dressCard(card, row) {
   headline(card);
+  for (const img of /** @type {HTMLImageElement[]} */ ([...card.querySelectorAll('.pt-cbody img.msg-img')])) {
+    if (img.dataset.arranged) continue;
+    img.dataset.arranged = '1';
+    const group = img.parentElement;
+    img.dataset.span = imageSpan(group ? group.querySelectorAll(':scope > img.msg-img').length : 1);
+    const missing = () => (img.closest('.pt-fr-img') || img).replaceWith(h('span', { class: 'pt-img-missing', dataset: { span: img.dataset.span || 'full' }, text: tp('pt.image_missing') }));
+    img.addEventListener('error', missing, { once: true });
+    if (img.complete && img.naturalWidth === 0) missing();
+  }
   if (!card.classList.contains('pt-fr-past')) { showConfidences(card); armCard(card); }
   gestures(card);
   columns(card);
   holdImages(card);
+  pairImages(card);
   heading(card, row);
   const close = $('.pt-close', card);
   if (close && close.textContent === t('pt.close_q')) close.textContent = tp('frise.close');
