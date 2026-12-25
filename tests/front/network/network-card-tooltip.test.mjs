@@ -32,8 +32,8 @@ test('session card carries details, mouse tooltip stays silent, and hovered card
     I.setAppLanguage('en');
 
     // Prevent background history fetches during sessionTag
-    graph.courbesLecture = { lu: Date.now(), enVol: false };
-    graph.courbesJourLecture = { lu: Date.now(), enVol: false };
+    graph.curvesRead = { readAt: Date.now(), inFlight: false };
+    graph.dayCurvesRead = { readAt: Date.now(), inFlight: false };
 
     const session = {
       session_id: 7,

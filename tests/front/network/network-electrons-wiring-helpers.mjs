@@ -38,7 +38,7 @@ export async function mountElectrons({ reducedMotion = false } = {}) {
       cityHubs: new Map([['t:88', { x: 0, z: 0 }]]), cityRings: new Map(), cityWays: new Map(),
       cityMessages: [], ringColors: null, netEnds: new Map(), cityGoldIds: null });
     graph.nodes.set('t:88', { id: 't:88', fil: { id: 88 }, x: 0, y: 0, z: 0 });
-    Object.assign(tracking, { deliveries: null, file: createQueue(), attente: createWaiter(),
+    Object.assign(tracking, { deliveries: null, file: createQueue(), waiter: createWaiter(),
       relecture: createReread(), allumage: new Map() });
   }
 

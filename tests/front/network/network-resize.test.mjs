@@ -58,7 +58,7 @@ test('initGraph observes #scene with ResizeObserver, ignores 0x0, and reframes w
     setAppLanguage('en');
 
     graph.G = null;
-    graph.tailleHote = null;
+    graph.hostSize = null;
     initGraph(() => {});
 
     const observer = env.resizeObservers.find((o) => o.targets.includes(dom.scene));

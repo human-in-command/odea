@@ -9,15 +9,23 @@
 
 import { $, h } from '../core/core.js';
 import { current } from '../shell/state.js';
-import { graph } from './network-graph.js';
+import { graph as sharedGraph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { sceneRests } from './network-forest-rest-pure.js';
+
+/**
+ * @typedef {{ G: import('./network-style-3d.js').Lib3d, boucle: ReturnType<typeof import('./network-scene-state-pure.js').createSceneLoop> | null }} BundleGraph
+ */
+
+/** @type {BundleGraph} */
+const graph = /** @type {BundleGraph} */ (/** @type {unknown} */ (sharedGraph));
 
 // The 3D bundle, lazy: "For You" is the home, 3D a secondary tab; the vendor (~1.6 MB, one
 // week of server cache) only arrives at the first opening of the view. Injection of a
 // same-origin <script>: the CSP script-src 'self' accepts it.
 export let bundle3d = 'absent';            // absent -> chargement -> pret | echec
+/** @type {Array<() => void>} */
 const bundle3dWaits = [];
 
 export const sceneHidden = () => window.matchMedia('(max-width: 899px)').matches && !rendered().circuit && !rendered().forest;
@@ -30,6 +38,7 @@ export function loadBundle3d() {
   bundle3d = 'chargement';
   const s = document.createElement('script');
   s.src = '/static/vendor/agora-3d.js';
+  /** @param {boolean} ok */
   const end = (ok) => {
     bundle3d = ok ? 'pret' : 'echec';
     const waits = bundle3dWaits.splice(0);
@@ -43,6 +52,7 @@ export function loadBundle3d() {
 /**
  * `cb` as soon as the bundle is there (right away if already); the request leaves as needed:
  * several waits make a single load.
+ * @param {() => void} cb
  */
 export function whenBundle3d(cb) {
   if (bundle3d === 'pret') { cb(); return; }

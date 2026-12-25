@@ -47,8 +47,8 @@ cas('card tokens: one slice per 5 min, omitted ones at zero', () => {
 
 cas('curve path: scaled to its maximum, nothing without data', () => {
   const t = R.curvePath([0, 5, 10], 40, 12);
-  assert.equal(t.ligne, 'M0,11L20,6L40,1');
-  assert.deepEqual(t.fin, [40, 1]);
+  assert.equal(t.line, 'M0,11L20,6L40,1');
+  assert.deepEqual(t.end, [40, 1]);
   assert.equal(R.curvePath([0, 0, 0], 40, 12), null);
   assert.equal(R.curvePath([3], 40, 12), null);
 });

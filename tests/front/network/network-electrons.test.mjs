@@ -78,7 +78,7 @@ cas('an electron stays visible for the full duration of its trip (>= 3 s)', () =
 cas('a burst on a line: one electron at a time, each leaving when the previous arrives', () => {
   const f = R.createQueue();
   R.schedule(f, [1, 2, 3].map(() => ({ lien: 'L', sens: 'envoi' })), 0);
-  const debuts = f.electrons.map((x) => x.debut);
+  const debuts = f.electrons.map((x) => x.start);
   assert.deepEqual(debuts, [0, O.tripMs, 2 * O.tripMs]);
   const a = R.advance(f, O.tripMs - 1);
   assert.equal(a.length, 1);
@@ -91,26 +91,26 @@ cas('the next electron waits for the previous one even across polls', () => {
   const f = R.createQueue();
   R.schedule(f, [{ lien: 'L', sens: 'envoi' }], 0);
   R.schedule(f, [{ lien: 'L', sens: 'envoi' }], 100);
-  assert.equal(f.electrons[1].debut, O.tripMs);
+  assert.equal(f.electrons[1].start, O.tripMs);
 });
 
 cas('both directions and two lines do not wait for each other', () => {
   const f = R.createQueue();
   R.schedule(f, [{ lien: 'L', sens: 'envoi' }, { lien: 'L', sens: 'livraison' },
     { lien: 'M', sens: 'envoi' }], 0);
-  assert.deepEqual(f.electrons.map((x) => x.debut), [0, 0, 0]);
+  assert.deepEqual(f.electrons.map((x) => x.start), [0, 0, 0]);
 });
 
 cas('two beats — delivery leaves when its thread send arrives', () => {
   const f = R.createQueue();
   R.schedule(f, [
-    { lien: 'S', fil: 1, sens: 'livraison' }, // listed before: waits all the same
-    { lien: 'A', fil: 1, sens: 'envoi' },
-    { lien: 'S', fil: 1, sens: 'livraison' },
-    { lien: 'H', fil: 1, sens: 'livraison' },
-    { lien: 'T', fil: 2, sens: 'livraison' }, // no sending on thread 2
+    { lien: 'S', threadId: 1, sens: 'livraison' }, // listed before: waits all the same
+    { lien: 'A', threadId: 1, sens: 'envoi' },
+    { lien: 'S', threadId: 1, sens: 'livraison' },
+    { lien: 'H', threadId: 1, sens: 'livraison' },
+    { lien: 'T', threadId: 2, sens: 'livraison' }, // no sending on thread 2
   ], 1000);
-  const d = (lien) => f.electrons.filter((x) => x.lien === lien).map((x) => x.debut);
+  const d = (lien) => f.electrons.filter((x) => x.lien === lien).map((x) => x.start);
   assert.deepEqual(d('A'), [1000]);
   assert.deepEqual(d('S'), [1000 + O.tripMs, 1000 + 2 * O.tripMs]);
   assert.deepEqual(d('H'), [1000 + O.tripMs]);
@@ -144,19 +144,19 @@ cas('the trail follows the electron on the side it comes from', () => {
 cas('reduced motion: still in the middle of the line, visible for the same duration', () => {
   const f = R.createQueue();
   R.schedule(f, [{ lien: 'L', sens: 'envoi' }], 0);
-  const [a] = R.advance(f, 10, { reduit: true });
+  const [a] = R.advance(f, 10, { reduced: true });
   assert.equal(a.p, 0.5);
   assert.deepEqual(a.trainee, []);
-  assert.equal(R.advance(f, O.tripMs - 1, { reduit: true }).length, 1);
+  assert.equal(R.advance(f, O.tripMs - 1, { reduced: true }).length, 1);
 });
 
-cas('a very long burst is bounded in time: one at a time, beyond attenteMaxMs abandoned', () => {
+cas('a very long burst is bounded in time: one at a time, beyond maxWaitMs abandoned', () => {
   const f = R.createQueue();
   R.schedule(f, Array.from({ length: 200 }, () => ({ lien: 'L', sens: 'envoi' })), 0);
-  const debuts = f.electrons.map((x) => x.debut);
+  const debuts = f.electrons.map((x) => x.start);
   for (let i = 1; i < debuts.length; i++) assert.ok(debuts[i] >= debuts[i - 1] + O.tripMs);
-  assert.ok(Math.max(...debuts) <= O.attenteMaxMs);
-  assert.equal(f.electrons.length, Math.floor(O.attenteMaxMs / O.tripMs) + 1);
+  assert.ok(Math.max(...debuts) <= O.maxWaitMs);
+  assert.equal(f.electrons.length, Math.floor(O.maxWaitMs / O.tripMs) + 1);
 });
 
 cas('the electron keeps what the caller gives it (color)', () => {
@@ -220,7 +220,7 @@ cas('trip duration and scheduling do not change', () => {
 // to their node, as to a recipient session. They take part when the graph carries a
 // line between their node and the thread (they wrote there, or are a mute member of
 // it). Their own message does not come back to them.
-const humMsg = (fil, auteur) => ({ thread_id: fil, auteur });
+const humMsg = (fil, author) => ({ thread_id: fil, author });
 const parts = new Map([['emma@host', new Set([88, 90])]]);
 
 cas('a message in a thread where the human takes part rises up to them', () => {

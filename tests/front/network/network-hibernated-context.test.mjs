@@ -33,8 +33,8 @@ test('pctOf and sessionTag omit column height and context gauge for hibernated s
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
     setAppLanguage('en');
 
-    graph.courbesLecture = { lu: Date.now(), enVol: false };
-    graph.courbesJourLecture = { lu: Date.now(), enVol: false };
+    graph.curvesRead = { readAt: Date.now(), inFlight: false };
+    graph.dayCurvesRead = { readAt: Date.now(), inFlight: false };
 
     const active = { session_id: 1, code: 'a1', agent_handle: 'odea-claude@host', state: 'listening', metrics };
     const hibFlag = { ...active, hibernated: true };

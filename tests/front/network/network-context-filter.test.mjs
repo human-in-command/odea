@@ -159,8 +159,8 @@ test('updateGraph resets G5 memory on context switch, network.js reloads on odea
     // 2. Card curve reads bypass the Work / Personal context filter via unfilteredPath
     env.store.set('odea.context', 'work');
     urls.length = 0;
-    graph.courbesLecture = { lu: 0, enVol: false };
-    graph.courbesJourLecture = { lu: 0, enVol: false };
+    graph.curvesRead = { readAt: 0, inFlight: false };
+    graph.dayCurvesRead = { readAt: 0, inFlight: false };
     readCurves();
     readCurvesDay();
     await new Promise((r) => setTimeout(r, 20));

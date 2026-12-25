@@ -66,7 +66,7 @@ test('humanParticipations and humanDeliveries follow the drawn links', () => {
   assert.deepEqual([...live.get(ME)], [1, 3]);
   assert.deepEqual([...replay.get(ME)], [1, 2, 3]);
   // a message of another author goes back up to the human node, unless they left the thread
-  const messages = [1, 2, 3].map((thread_id) => ({ thread_id, auteur: 'other@x' }));
+  const messages = [1, 2, 3].map((thread_id) => ({ thread_id, author: 'other@x' }));
   assert.deepEqual(R.humanDeliveries(messages, live), [
     { hum: ME, thread_id: 1, n: 1 }, { hum: ME, thread_id: 3, n: 1 }]);
   assert.deepEqual(R.humanDeliveries(messages, replay).map((x) => x.thread_id), [1, 2, 3]);

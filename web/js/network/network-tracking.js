@@ -14,5 +14,5 @@ export const tracking = {
   file: createQueue(),
   allumage: createIgnition(), // causal synchronization electron -> column
   relecture: createReread(),
-  attente: createWaiter(),
+  waiter: /** @type {{ items: Array<{ e: import('./network-electrons-pure.js').PendingElectronEvent, expire: number }> }} */ (createWaiter()),
 };
