@@ -115,10 +115,10 @@ test('no name is written on the ground of the human', () => {
   };
   graph.circuitRinged = new Set(['t:ringed']);
   graph.cityRings = new Map();
-  const thread = label('t:ringed', { ny: 290, y: 290 });
+  const thread = label('t:ringed', { ny: 300, y: 300 });
   resolveCircuitNames([thread], 800, 500, null, []);
   assert.notEqual(thread.el.style.opacity, '0', 'alone, the thread is named');
-  const human = label('h:me', { hum: true });
+  const human = label('h:me', { hum: true, y: 210 });
   resolveCircuitNames([thread, human], 800, 500, null, []);
   assert.equal(thread.el.style.opacity, '0', 'the name of the thread leaves the human alone');
 });

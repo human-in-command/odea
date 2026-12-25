@@ -148,7 +148,7 @@ export function resolveCircuitNames(pending, width, height, hover, plates) {
     const n = g.nodes.get(p.key);
     if (!n) return [];
     const world = Math.max(g.hviz?.get(p.key)?.sph?.scale?.x || 0, CIRCUIT_HUMAN * 1.8);
-    return [humanGround(p.nx, p.y, world, Math.max(1, at.set(n.x, n.y, n.z).distanceTo(cam.position)), tan, height)];
+    return [humanGround(p.nx, p.ny, world, Math.max(1, at.set(n.x, n.y, n.z).distanceTo(cam.position)), tan, height)];
   });
   const taken = [...plates.map((q) => ({ x: q.g, y: q.h2, w: q.d - q.g, h: q.b - q.h2 })), ...ground, ...names.filter((n) => n.forced && n.on).map((n) => n.box)];
   const free = names.filter((n) => n.on && !n.forced && !taken.some((box) => boxesOverlap(box, n.box)));
