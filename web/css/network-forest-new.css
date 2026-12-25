@@ -19,4 +19,10 @@
 .forest-new-name-session { font-size: 13.5px; font-weight: 500; }
 .forest-new-name-project { border-width: 1.5px; border-radius: 5px; border-color: transparent; background: var(--view-project-name-bg); font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
 @media (max-width: 899px) { .forest-new-sky { top: 68px; } }
+@media (max-width: 899px) {
+  html.forest-new-on #view-reseau .ov-grid.phone-scene .ov-timeline { display: flex; position: relative; z-index: 6; flex: none; align-items: center; gap: 10px; min-height: 64px; margin-bottom: 14px; padding: 0 10px; border: 1px solid var(--edging); border-radius: 16px; background: var(--panel); font-size: 12px; color: var(--faint); }
+  html.forest-new-on #view-reseau .ov-reading { width: 44px; height: 44px; }
+  html.forest-new-on #view-reseau .ov-f-end { min-height: 44px; padding: 0 4px; }
+  html.forest-new-on #view-reseau .ov-f-note { border: 1px solid var(--edging); background: var(--panel); }
+}
 .glegend .lg-forest[hidden] { display: none; }

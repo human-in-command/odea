@@ -962,5 +962,15 @@ cas('the new forest on a phone: the top-view button sits under the reframe butto
   assert.doesNotMatch(mediaRules(900), /\.forest-new-sky/);
 });
 
+cas('the new forest on a phone: the time strip of the view shows there, in the Forest only', () => {
+  const shown = /html\.forest-new-on #view-reseau \.ov-grid\.phone-scene \.ov-timeline \{ display: flex;/;
+  assert.match(mediaRules(390), shown);
+  assert.doesNotMatch(mediaRules(900), shown);
+  const wide = [...CSS.matchAll(/@media \(min-width: 900px\) \{((?:[^{}]|\{[^{}]*\})*)\}/g)].map((m) => m[1]).join('\n');
+  for (const part of ['.ov-reading {', '.ov-rail {', '.ov-bars {', '.ov-f-cursor {', '.ov-f-end {']) {
+    assert.ok(CSS.includes(part) && !wide.includes(part), `${part} is styled at every width`);
+  }
+});
+
 console.log(`${n - echecs}/${n} cas verts`);
 process.exit(echecs ? 1 : 0);
