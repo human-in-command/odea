@@ -1,11 +1,3 @@
-/*
- * Odea v2 — repositories-governance.js:
- * Project mandate (grant/edit/revoke/history) and published services (withdraw)
- * detail cards on the Projects screen.
- *
- * Native ES module, no build tool; imported by repositories.js.
- */
-
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('./repositories.js').RepositoriesCtx} Ctx */
 /** @typedef {import('./repositories-pure.js').ProjectView} ProjectView */
@@ -21,7 +13,6 @@ import { serviceExposureSummary, servicesCard } from './repositories-services-pu
 import { formatDateShort, pill } from './repositories-shared.js';
 
 /**
- * The inline grant/edit form of the mandate.
  * @param {Ctx} ctx
  * @param {ProjectView} repo
  * @param {ReturnType<typeof activeMandate>} active
@@ -82,7 +73,6 @@ function mandateForm(ctx, repo, active) {
 }
 
 /**
- * The folded list of the revoked mandates.
  * @param {ReturnType<typeof revokedMandates>} past
  */
 function mandateHistory(past) {
@@ -247,7 +237,6 @@ function renderServicesCard(ctx, repo) {
 }
 
 /**
- * Creates the mandate and services detail card renderers bound to the Projects controller.
  * @param {Ctx} ctx
  */
 export function createRepositoriesGovernance(ctx) {

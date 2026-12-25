@@ -1,17 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — readers-pure.js:
- * pure rules of the 100% front-end universal viewer:
- * - detection of the suitable reader according to the server type and the name's extension
- *   (PDF, Word .docx, spreadsheets .xlsx/.xls/.ods/.csv/.tsv, PowerPoint .pptx, OpenDocument
- *   .odt/.odp, EPUB, ZIP, SVG, JSON/JSONL, Diff/Patch, Markdown, Code);
- * - light XML parser without DOM to cleanly extract OOXML slides (.pptx: EMU → % geometry,
- *   shapes, lists, tables, images, notes) and OpenDocument documents (.odt / .odp);
- * - normalization, filtering and sorting of spreadsheet sheets;
- * - structured splitting of unified patches / diffs.
- *
- * No imports, neither DOM nor network: 100% testable in Node.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { attachmentName } from '../attachments/attachments-pure.js';
@@ -26,30 +13,25 @@ export {
 } from './readers-ooxml-pure.js';
 
 /**
- * The reader chosen for an attachment. `langage` is set for code files only.
  * @typedef {{
  *   mode: string, etiquette: string, action: string, ext: string, langage?: string | null
  * }} ReaderInfo
  */
 
 /**
- * One line of a spreadsheet sheet: `num` is its 1-based row, `cellules` its cell texts.
  * @typedef {{ num: number, cellules: string[] }} SheetLine
  */
 
 /**
- * One line of a diff: `type` is `meta`, `hunk`, `add`, `del` or `ctx`.
  * @typedef {{ type: string, ancien: string, nouveau: string, texte: string }} DiffLine
  */
 
 /**
- * One file of a diff, with its counted additions and removals.
  * @typedef {{ fichier: string, ajouts: number, retraits: number, lignes: DiffLine[] }} DiffFile
  */
 
 
 /**
- * A block of an OpenDocument text or page: heading, paragraph, image, list or table.
  * @typedef {{
  *   genre: string, niveau?: number, texte?: string, chemin?: string, items?: string[],
  *   rangees?: string[][]
@@ -107,7 +89,6 @@ const CODE_LANGUAGES = {
 };
 
 /**
- * Normalized lowercase extension of a file name (or a special name like `makefile`).
  * @param {string | null | undefined} name
  * @returns {string}
  */
@@ -120,8 +101,7 @@ export function nameExtension(name) {
 }
 
 /**
- * Determines the rich reader applicable to an attachment (`{ name, type }`), or `null` (images,
- * videos and audio keep their dedicated native readers).
+ * Native media (image/video/audio) returns null for dedicated players.
  * @param {{ name?: string, nom?: string, type?: string, content_type?: string } | null | undefined} attachment
  * @returns {ReaderInfo | null}
  */
@@ -177,10 +157,7 @@ export function detectAttachmentReader(attachment) {
   return null;
 }
 
-// -- Spreadsheet (SheetJS / CSV / TSV) -----------------------------------------
-
 /**
- * `0` → `'A'`, `25` → `'Z'`, `26` → `'AA'`.
  * @param {number} index
  * @returns {string}
  */
@@ -195,8 +172,6 @@ export function spreadsheetColumnName(index) {
 }
 
 /**
- * Normalizes a 2D array of cells (from `sheet_to_json(..., { header: 1 })`) into `{
- * colonnes, entetes, lignes }` where each line carries `{ num, cellules }`.
  * @param {unknown[][] | null | undefined} raw
  * @param {number} [maxColonnes]
  * @returns {{ colonnes: number, entetes: string[], lignes: SheetLine[] }}
@@ -241,7 +216,6 @@ function cellCount(val) {
 }
 
 /**
- * Full-text filter and sort by column (`sortDirection`: `'asc'` | `'desc'` | `null`).
  * @param {SheetLine[] | null | undefined} lines
  * @param {string} [search]
  * @param {number | null} [sortColumn]
@@ -272,8 +246,6 @@ export function filterAndSortTable(lines, search = '', sortColumn = null, sortDi
   }
   return res;
 }
-
-// -- Unified Diff / Patch -------------------------------------------------------
 
 /**
  * @param {unknown} text
@@ -341,8 +313,6 @@ export function parseDiff(text) {
   return files;
 }
 
-// -- OpenDocument (.odt / .odp) ------------------------------------------------
-
 /**
  * @param {XmlNode} container
  * @returns {OdfBlock[]}
@@ -375,8 +345,6 @@ function extractOdfContainerBlocks(container) {
 }
 
 /**
- * Extracts the blocks of an `.odt` (`{ type: 'texte', blocs }`) or the pages of an `.odp`
- * (`{ type: 'slides', pages: [{ titre, blocs }] }`) from `content.xml`.
  * @param {unknown} contentXmlText
  * @returns {{ type: 'slides', pages: { titre: string, blocs: OdfBlock[] }[] } | { type: 'texte', blocs: OdfBlock[] }}
  */

@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-decks-work-pure.js:
- * Bilingual EN/FR texts for deck work, review, and margin remarks.
- */
 
 export const TEXTS = {
   fr: {

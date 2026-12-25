@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-auto-answers-pure.js:
- * bilingual EN/FR texts for the automatic answers of "For You" (threshold, figures, departure).
- */
 
 export const TEXTS = {
   fr: {

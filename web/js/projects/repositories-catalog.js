@@ -1,11 +1,3 @@
-/*
- * Odea v2 — repositories-catalog.js:
- * the Projects catalog grid, search/filter toolbar, sheetless repository cards, Spaces
- * manager drawer, and Forge host aliases drawer.
- *
- * Native ES module, no build tool; imported by repositories.js.
- */
-
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('./repositories.js').RepositoriesCtx} Ctx */
 /** @typedef {import('./repositories-pure.js').ProjectView} ProjectView */
@@ -36,7 +28,6 @@ import {
 } from './repositories-shared.js';
 
 /**
- * One footer entry of a project card, as `cardMachineChips` describes it.
  * @param {{kind: string, machine?: string, online?: boolean, path?: string}} chip
  */
 function renderCardMachineChip(chip) {
@@ -45,12 +36,11 @@ function renderCardMachineChip(chip) {
     return h('span', { class: 'rp-host-chip rp-host-warn', title: tp('repos.no_machine_online'),
       text: tp('repos.no_machine_online') });
   }
-  // A `host` chip, the only kind left here, always names its machine.
+  // Only host chips reach here, so chip.machine is always defined.
   return renderHostChip(String(chip.machine), chip.online, chip.path);
 }
 
 /**
- * The confirmation a space still in use asks for before it is deleted.
  * @param {Ctx} ctx
  * @param {HTMLElement} msgEl
  */
@@ -86,7 +76,6 @@ function spaceDeleteBanner(ctx, msgEl) {
 }
 
 /**
- * One space of the manager: its line, or its rename form.
  * @param {Ctx} ctx
  * @param {ContextSpace} sp
  * @param {string | null} renamingSpaceKey
@@ -352,9 +341,7 @@ function renderCatalogBody(ctx, container, visible, query) {
 }
 
 /**
- * Under the card grid, the projects the machines declare without a sheet (one
- * per machine and repository): their name, their machine online/offline state,
- * and their path. The search filters them; the chips do not.
+ * Search filters sheetless repositories; status chips do not.
  * @param {Ctx} ctx
  * @param {HTMLElement} container
  * @param {string} query
@@ -436,8 +423,7 @@ function renderRepoCards(ctx, gridEl, visible) {
         }
       },
     },
-      // Header: the short name over the whole width, then one wrapping row of badges
-      // (live sessions, context, mandate, ZDR, version) that never squeezes it.
+      // Full-width short name above a wrapping badge row so badges never squeeze the title.
       h('div', { class: 'rp-project-head' },
         h('span', { class: 'rp-item-title', title: heading !== shortHeading ? heading : null, text: shortHeading }),
         h('span', { class: 'rp-card-badges' },
@@ -478,7 +464,6 @@ function renderRepoCards(ctx, gridEl, visible) {
 }
 
 /**
- * Creates the catalog & header-drawer renderers bound to the Projects screen controller.
  * @param {Ctx} ctx
  */
 export function createRepositoriesCatalog(ctx) {

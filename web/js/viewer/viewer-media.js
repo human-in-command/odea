@@ -1,13 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, viewer-media.js:
- * what the full-screen stage shows. An image is read by the viewer's `load`. A video is read
- * by the player the caller gives (streamed, never loaded whole). Anything else draws itself
- * (`render`) in a box that scrolls. Nothing starts by itself, and what plays stops when the
- * viewer leaves it.
- *
- * Native ES module, no build tool.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { h } from '../core/core.js';
@@ -17,11 +8,10 @@ import { isVideo, neighbor } from './viewer-pure.js';
  * @typedef {import('./viewer.js').ViewerState} ViewerState
  */
 
-/** @param {import('./viewer-pure.js').ViewerImage} p whether it is a still image, zoomable */
+/** @param {import('./viewer-pure.js').ViewerImage} p */
 const isStill = (p) => !p.render && !isVideo(p);
 
 /**
- * Stops and removes the video or the drawn content on the stage, if any.
  * @param {ViewerState} V
  */
 export function dropVideo(V) {
@@ -32,10 +22,9 @@ export function dropVideo(V) {
 }
 
 /**
- * Shows the item at the current place, then reads the next image in advance.
  * @param {ViewerState} V
  * @param {import('./viewer-pure.js').ViewerImage} p
- * @param {() => void} measure fits the image once it is read
+ * @param {() => void} measure
  */
 export function showMedia(V, p, measure) {
   const still = isStill(p);
@@ -58,8 +47,7 @@ function showDrawn(V, render) {
   const box = h('div', { class: 'video-doc', tabindex: '0' }, h('div', { class: 'video-doc-in' }, /** @type {Node} */ (render())));
   V.videoBox = box;
   V.scene.insertBefore(box, V.previousEntry);
-  // up and down scroll it without a click first; a remark being written keeps the focus. After
-  // the dialog has placed its own, at the opening.
+  // Focus scrollable doc for arrow-key scroll after dialog focus settles, unless writing a remark.
   setTimeout(() => {
     if (V.videoBox === box && !document.activeElement?.matches('input, textarea')) box.focus({ preventScroll: true });
   }, 0);
@@ -90,7 +78,6 @@ function loadImage(V, p, measure) {
 }
 
 /**
- * The thumbnail is the first picture of the video until it is read.
  * @param {ViewerState} V
  * @param {import('./viewer-pure.js').ViewerImage} p
  */

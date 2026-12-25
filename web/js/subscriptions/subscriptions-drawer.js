@@ -1,23 +1,9 @@
-/*
- * Odea v2 — subscriptions-drawer.js:
- * Progressive-disclosure side inspector drawer for the Subscriptions screen: opens on
- * clicking any subscription card without deforming neighboring cards. Carries arbitration
- * ("Auto | Manual | Suspended"), primary & secondary quota pools, 7-day history,
- * per-level model choices (#838), preferred tool, billing tier, ZDR/Supervised marks, local
- * attachments, connected machines, and a direct jump to Usage.
- *
- * Leaf module: never imports `subscriptions.js`. Native ES module, no build tool.
- */
+// Leaf module: never import subscriptions.js (avoids circular imports).
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 
 /**
- * A subscription account as the screen reads it: the overview row of GET /api/v3/machines,
- * merged at run time with the detail and quota rows (their fields the screen reads are
- * typed here too). `plan` is left to the pure layer, which reads it as a string.
- * `machines` and `quotas` are read with `|| []`: the server may send null for either.
- * The shared row type (SubscriptionAccount) is intersected so a row of this screen is also a
- * row of the shared Subscriptions views (their helpers take that type).
+ * Server may send null for machines/quotas; intersected with SubscriptionAccount for shared helpers.
  * @typedef {import('../plans/account-quota-pure.js').SubscriptionAccount & Omit<import('../../../tests/front/types/api.generated.js').Apiv3OverviewToolAccount, 'plan' | 'machines' | 'quotas'> & {
  *   machines?: MachineEntry[], quotas?: OverviewQuota[]
  * }} SubAccount
@@ -29,8 +15,7 @@
 /** @typedef {import('../../../tests/front/types/api.generated.js').OrchestrationLevelsPanelJSON} PanelView */
 
 /**
- * The machines of a row as the overview serves them: the shared row types them as QuotaMachine,
- * the screen reads the overview's MachineEntry (the same rows).
+ * Narrow shared QuotaMachine[] to overview MachineEntry[].
  * @param {SubAccount} c
  * @returns {MachineEntry[]}
  */
@@ -39,7 +24,6 @@ function machinesOf(c) {
 }
 
 /**
- * The quota rows of a row, typed as the overview's quota (see machinesOf).
  * @param {SubAccount} c
  * @returns {OverviewQuota[]}
  */
@@ -48,8 +32,6 @@ function quotasOf(c) {
 }
 
 /**
- * True when `q` was measured strictly before `m`; a missing date is never before (a comparison
- * with null is false in the screen's rule).
  * @param {OverviewQuota} q
  * @param {OverviewQuota} m
  * @returns {boolean}
@@ -61,8 +43,6 @@ function measuredBefore(q, m) {
 /** One quota window of an account: its measure (QuotaWindow) and its overview fields. @typedef {QuotaWindow & OverviewQuota} PoolQuota */
 
 /**
- * One mark button of an account (`accountMarkToggles`): ZDR or supervised. The ZDR marks carry
- * `noopWhenOn`, the supervised mark carries `tip`: both are optional here.
  * @typedef {{on: boolean, label: string, ariaLabel: string, cssClass: string, body: object,
  *   tip?: string, noopWhenOn?: boolean}} MarkToggle
  */
@@ -70,7 +50,6 @@ function measuredBefore(q, m) {
 /** @typedef {{scope?: string, quotas: PoolQuota[]}} QuotaPool */
 
 /**
- * The primary quota view of a card (`accountPrimaryQuota`), its pools typed.
  * @typedef {{primary: PoolQuota|null, primaryGroup: QuotaPool|null, secondaryPools: QuotaPool[],
  *   secondaryCount: number, pct: number|null, tier: string}} PoolView
  */
@@ -134,8 +113,7 @@ const SPARK_H = 38;
 const adding = new Set();
 
 /**
- * The primary quota view of a card: `accountPrimaryQuota` types its pools `object`; they are
- * the quota windows of the account.
+ * Casts accountPrimaryQuota()'s generic object pools to PoolView.
  * @param {SubAccount} c
  * @returns {PoolView}
  */
@@ -144,8 +122,6 @@ export function accountPools(c) {
 }
 
 /**
- * The panel of the levels, as the pure layer reads it (`LevelsPanelView`: its lists may be
- * null in the answer; the pure readers treat a null list as empty).
  * @param {PanelView | null} view
  * @returns {import('../plans/levels-panel-pure.js').LevelsPanelView | null}
  */
@@ -162,7 +138,6 @@ function dueDate(iso) {
 }
 
 /**
- * A single quota window gauge (styled differently when belonging to a secondary pool).
  * @param {PoolQuota} q
  * @param {{secondary?: boolean, poolName?: string}} [opts]
  */
@@ -202,7 +177,6 @@ function tileQuota(q, { secondary = false, poolName = '' } = {}) {
 }
 
 /**
- * Live readiness badge and slot occupancy (`X/Y slots`) for a local inference provider.
  * @param {SubAccount} c
  */
 export function localStatusBlock(c) {
@@ -364,7 +338,7 @@ function levelModels(c, view, msg, onReload) {
   const scopeKey = `${c.provider}|${tool}`;
   const { rows, missing, options, more, others } = levelRows(view.models, c.provider, tool, view.choices || []);
   if (!options.length && !more.length) return null;
-  /** @param {HTMLElement} control @param {ReturnType<typeof chooseModel> | ReturnType<typeof restoreLevel>} choices the level choices the server stores (a restore sends a null model) */
+  /** @param {HTMLElement} control @param {ReturnType<typeof chooseModel> | ReturnType<typeof restoreLevel>} choices */
   // cast: `control` is a select or a button, and `action` only sets their `disabled`
   const send = (control, choices) => action([/** @type {HTMLButtonElement} */ (control)], msg, async () => {
     await /** @type {Promise<Reply<'PUT /api/v3/ui/model-selection/levels'>>} */ (api('PUT', '/api/v3/ui/model-selection/levels', { choices }));
@@ -402,7 +376,7 @@ function levelModels(c, view, msg, onReload) {
     others ? h('span', { class: 'sp-o', text: tn('abonnements.others', others) }) : null);
   if (add) add.addEventListener('click', () => {
     adding.add(scopeKey);
-    // The same view gives the same options: the box that was drawn is drawn again, never null.
+    // Non-null invariant: same view always redraws the box.
     const next = /** @type {HTMLElement} */ (levelModels(c, view, msg, onReload));
     box.replaceWith(next);
     const first = /** @type {HTMLElement | null} */ (next.querySelector('.sp-model.none'));
@@ -505,7 +479,6 @@ function windowsSection(c, live) {
 }
 
 /**
- * Renders the progressive-disclosure side inspector drawer for account `c`.
  * @param {{account: SubAccount, all: SubAccount[], view: PanelView | null, onClose: () => void, onReload: () => Promise<void>}} opts
  */
 export function renderAccountDrawer({ account: c, all, view, onClose, onReload }) {

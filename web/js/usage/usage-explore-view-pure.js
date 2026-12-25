@@ -1,11 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — usage-explore-view-pure.js: pure client-side view helpers for the
- * Usage exploration screen (#1550): session pagination, instant metric
- * recomputation matching the server domain rules, non-destructive filter option
- * merging (`filter_options` + active-window accumulator), Paris datetime-local
- * parsing, and navigation URL synchronization. Zero DOM, zero browser globals.
- */
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompare} Apiv3UsageCompare */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
@@ -47,8 +40,7 @@ export const EXPLORE_SESSIONS_PAGE_SIZE = 50;
 const LOCAL_DT_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
 
 /**
- * Slices a session list to `visibleLimit` while keeping total/remaining metadata intact.
- * The full `sessions` list stays untouched so `sum(sessions) == compare.total` holds.
+ * Slice display only; keep full list intact for `sum(sessions) == compare.total` (#1550).
  * @param {UiUsageSessionItem[] | null | undefined} sessions
  * @param {number} [visibleLimit]
  * @returns {PaginatedExploreSessions}
@@ -71,7 +63,6 @@ export function paginateExploreSessions(sessions, visibleLimit = EXPLORE_SESSION
 }
 
 /**
- * Computes the next visible session limit after clicking "Show more".
  * @param {number} currentLimit
  * @param {number} total
  * @param {number} [pageSize]
@@ -85,10 +76,7 @@ export function nextSessionsVisibleLimit(currentLimit, total, pageSize = EXPLORE
 }
 
 /**
- * Parses a `datetime-local` input (`YYYY-MM-DDTHH:mm[:ss]`) as `Europe/Paris` wall-clock
- * time and returns its UTC ISO-8601 string. Exact inverse of `toParisDateTimeInput`,
- * independent of the browser/host local timezone. If `raw` already carries a timezone
- * (`Z` or `±HH:MM`), parses it directly as an instant.
+ * Exact inverse of `toParisDateTimeInput`, independent of browser timezone (#1550).
  * @param {string | null | undefined} raw
  * @returns {string | null}
  */
@@ -139,7 +127,6 @@ export function parseParisDateTimeInput(raw) {
 }
 
 /**
- * Validates a pair of `datetime-local` inputs in `Europe/Paris` time.
  * @param {string} fromRaw
  * @param {string} toRaw
  * @returns {{ ok: true, from: string, to: string } | { ok: false, from: null, to: null }}
@@ -168,10 +155,7 @@ function measureTotalTokens(m) {
 }
 
 /**
- * Compares two measure rows using the exact server domain order
- * (`server/internal/domain/usage_screen_engine.go::compareMeasureSort`):
- * non-null metric first, higher metric value, higher total tokens, higher session count,
- * then ascending key.
+ * Parity with `server/internal/domain/usage_screen_engine.go::compareMeasureSort`.
  * @param {Apiv3UsageMeasureTotals | null | undefined} a
  * @param {Apiv3UsageMeasureTotals | null | undefined} b
  * @param {Apiv3UsageMetric} metric
@@ -198,9 +182,7 @@ export function compareMeasureRowsOrder(a, b, metric, sessA, sessB, keyA, keyB) 
 }
 
 /**
- * Recomputes Compare row ordering and `share_pct` client-side for `metric`,
- * matching `buildUsageCompare` in `server/internal/domain/usage_screen_engine.go`.
- * Returns a fresh copy without mutating `compare`.
+ * Parity with `buildUsageCompare` in `server/internal/domain/usage_screen_engine.go`; non-mutating.
  * @param {Apiv3UsageCompare | null | undefined} compare
  * @param {Apiv3UsageMetric} metric
  * @returns {Apiv3UsageCompare | null}
@@ -231,8 +213,7 @@ export function recomputeCompareForMetric(compare, metric) {
 }
 
 /**
- * Window identity for non-destructive option caching: depends only on the time window
- * (preset or custom range), never on facet filters, slice, metric, or groupBy.
+ * Cache options per time window only so facet filters never hide sibling options (#1550).
  * @param {ExploreFilterState} filter
  * @returns {string}
  */
@@ -244,7 +225,6 @@ export function exploreWindowCacheKey(filter) {
 }
 
 /**
- * Creates an empty filter-options cache for a window.
  * @param {string} [windowKey]
  * @returns {ExploreFilterOptionsCache}
  */
@@ -263,7 +243,7 @@ function isFallbackAccountLabel(label, id) {
 }
 
 /**
- * Stores an account label in `map`, never overwriting a real label with a `#id` placeholder.
+ * Never overwrite a real label with a `#id` placeholder.
  * @param {Map<number, string>} map
  * @param {number | null | undefined} id
  * @param {string | null | undefined} rawLabel
@@ -279,9 +259,6 @@ function putAccountLabel(map, id, rawLabel) {
 }
 
 /**
- * Ingests accounts, projects, and tools from `response` (preferring PR 1's
- * `filter_options`, supplemented by subscriptions, repositories, sessions, and compare rows)
- * into a fresh cache snapshot.
  * @param {ExploreFilterOptionsCache | null | undefined} prevCache
  * @param {UiUsageResponse | null | undefined} response
  * @param {ExploreFilterState} filter
@@ -298,8 +275,7 @@ export function mergeExploreFilterOptionsCache(prevCache, response, filter) {
     tools: sameWindow && prevCache ? new Set(prevCache.tools) : new Set(),
   };
 
-  // Preserve the human label of an actively selected account across window changes so `#id`
-  // never flashes when switching to an empty window.
+  // Keep selected account label across window changes so #id never flashes on empty windows.
   if (!sameWindow && prevCache && filter.toolAccountId) {
     const known = prevCache.accounts.get(filter.toolAccountId);
     if (known && !isFallbackAccountLabel(known, filter.toolAccountId)) {
@@ -367,8 +343,6 @@ export function mergeExploreFilterOptionsCache(prevCache, response, filter) {
 }
 
 /**
- * Resolves sorted non-destructive dropdown options (accounts, projects, tools) for the
- * filter bar without mutating `cache`.
  * @param {UiUsageResponse | null | undefined} response
  * @param {ExploreFilterState} filter
  * @param {ExploreFilterOptionsCache | null | undefined} [cache]
@@ -395,8 +369,6 @@ export function resolveExploreFilterOptions(response, filter, cache) {
 }
 
 /**
- * Resolves the target filter state and whether the browser URL needs re-syncing when
- * navigating back to `/usage` (tab click, deep link, or browser Back/Forward).
  * @param {{
  *   currentFilter: ExploreFilterState,
  *   locationSearch: string,

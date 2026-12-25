@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-events-pure.js:
- * Bilingual EN/FR texts for thread events, permissions, access, and secrets.
- */
 
 export const TEXTS = {
   fr: {

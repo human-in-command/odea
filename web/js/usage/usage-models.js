@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea — usage-models.js: the table comparing models by launch level (#836),
- * over the period of the Explorer. Pure view-model in `usage-models-pure.js`.
- */
 
 import { api, clear, h } from '../core/core.js';
 import { isAbortError } from '../core/core-pure.js';

@@ -1,12 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, viewer-reply.js:
- * replying to the image without leaving full screen: the field that opens beside it (below it
- * on a narrow screen), its draft per image, and the send to the thread as a reply to that
- * image.
- *
- * Native ES module, no build tool; imported by viewer.js.
- */
 
 import { clear, h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -47,7 +39,6 @@ function keepDraft(key, text) {
 }
 
 /**
- * Posts `text` in thread `tid` as a reply to `image`; a refusal is written in `status`.
  * @typedef {(tid: number | string, image: ViewerImage, text: string, status: HTMLElement) => Promise<boolean>} SendReply
  */
 
@@ -55,24 +46,23 @@ function keepDraft(key, text) {
  * @typedef {object} ReplyOptions
  * @property {SendReply} send
  * @property {number | string} tid
- * @property {() => ViewerImage | undefined} getItem the image shown
- * @property {() => HTMLElement} getRoot the viewer
- * @property {() => void} measure refits the image once its room has changed
+ * @property {() => ViewerImage | undefined} getItem
+ * @property {() => HTMLElement} getRoot
+ * @property {() => void} measure
  */
 
 /**
  * @typedef {object} ReplyState
  * @property {ReplyOptions} opts
- * @property {boolean} asked the user opened the field
- * @property {HTMLElement} open "Reply on this image"
+ * @property {boolean} asked
+ * @property {HTMLElement} open
  * @property {HTMLTextAreaElement} input
  * @property {HTMLButtonElement} send
  * @property {HTMLElement} status
- * @property {HTMLElement} el the field and what goes with it
+ * @property {HTMLElement} el
  */
 
 /**
- * The image shown, if one can reply to it, with the key of its draft.
  * @param {ReplyState} S
  */
 function target(S) {
@@ -81,8 +71,6 @@ function target(S) {
 }
 
 /**
- * Shows the field or its button for the image shown: a started text or a refusal opens its
- * field, and a send still on its way keeps "Send" off.
  * @param {ReplyState} S
  */
 function update(S) {
@@ -103,7 +91,6 @@ function update(S) {
 }
 
 /**
- * Says how a send ended, if its image is still the one shown.
  * @param {ReplyState} S
  * @param {string} key
  * @param {Promise<boolean>} sending

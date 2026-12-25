@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-usage-pure.js:
- * Bilingual EN/FR texts for the Usage screen and quota forecasts.
- */
 
 export const TEXTS = {
   fr: {

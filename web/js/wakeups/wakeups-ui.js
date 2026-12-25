@@ -1,21 +1,3 @@
-/*
- * Odea v2 — the user's interface, wakeups-ui.js: the "New wake-up" panel of the thread
- * sheet (redesigned following the owner's choice: easily create a wake-up with sliders,
- * intuitive things, in 2-3 clicks, add a bit of text and done).
- *
- * Three modes by intent:
- *  1. "In…" (default): smooth notched slider (5 min → 1 week), 4 one-click chips and a
- *     "Repeat / <duration>" pill;
- *  2. "At / On": one-click day chips (Today, Tomorrow, coming days or discreet calendar) +
- *     15 min time slider and −15m / +15m steps;
- *  3. "Recurring": Working days (Mon–Fri), Every day or Mon..Sun grid + 15 min time slider,
- *     without a forced "5 times" end (active while the thread is open, with an unfoldable
- *     "Bound…" option).
- *
- * Logic without DOM: wakeups-pure.js (tests: tests/front). Native ES module. The panel's
- * sections share one context object (`PanelCtx`): each section reads and writes the state
- * through it, and the redraw and preview are reached through it at event time.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { api, clear, errorBox, h } from '../core/core.js';
@@ -38,23 +20,21 @@ import {
 const PREVIEW_WAITING_MS = 220;
 
 /**
- * The state the panel's sections share.
  * @typedef {object} PanelCtx
- * @property {PanelState} state the scheduling being edited
- * @property {boolean} expandedBound the "Bound…" detail is open
- * @property {boolean} openOtherDate the calendar of "At / On" is open
- * @property {boolean} openPresets the presets list is open
- * @property {Preset[]} presets the user's presets, once read
- * @property {boolean} readPresets the presets were asked for
- * @property {HTMLElement} status the status line of the panel
- * @property {number|null} timer the pending preview
- * @property {number} rank the preview in progress (a late answer is dropped)
- * @property {() => void} syncUI redraws the panel from its state
- * @property {() => void} preview asks the server for the summary of the state
+ * @property {PanelState} state
+ * @property {boolean} expandedBound
+ * @property {boolean} openOtherDate
+ * @property {boolean} openPresets
+ * @property {Preset[]} presets
+ * @property {boolean} readPresets
+ * @property {HTMLElement} status
+ * @property {number|null} timer
+ * @property {number} rank
+ * @property {() => void} syncUI
+ * @property {() => void} preview
  */
 
 /**
- * The tabs of the panel (the three modes) and the blocks they show.
  * @param {PanelCtx} ctx
  */
 function tabsSection(ctx) {
@@ -108,7 +88,6 @@ function tabsSection(ctx) {
 }
 
 /**
- * The optional bound of a recurring wake-up: open-ended, a number of times, or a date.
  * @param {PanelCtx} ctx
  */
 function boundSection(ctx) {
@@ -163,7 +142,6 @@ function boundSection(ctx) {
 }
 
 /**
- * The free text of the wake-up, and the presets it can be filled from (read on first open).
  * @param {PanelCtx} ctx
  */
 function textSection(ctx) {
@@ -229,11 +207,10 @@ function textSection(ctx) {
 }
 
 /**
- * The live summary of the state, asked to the server after a short wait; a late answer is
- * dropped.
+ * Debounced server preview; stale out-of-order responses are discarded via rank.
  * @param {PanelCtx} ctx
  * @param {HTMLElement} summary
- * @param {{id: number|string}} t the thread
+ * @param {{id: number|string}} t
  * @returns {() => void}
  */
 function previewOf(ctx, summary, t) {
@@ -269,7 +246,6 @@ function previewOf(ctx, summary, t) {
 }
 
 /**
- * The redraw of the panel from its state: the active tab, the bound, the mode fields.
  * @param {PanelCtx} ctx
  * @param {{tabs: ReturnType<typeof tabsSection>, bound: ReturnType<typeof boundSection>, otherDateInput: HTMLInputElement}} parts
  * @returns {() => void}
@@ -293,7 +269,6 @@ function syncOf(ctx, { tabs, bound, otherDateInput }) {
     tabs.dateTab.sync(now, ctx.state);
     tabs.recTab.sync(ctx.state);
 
-    // Bound (visible on every recurring wake-up)
     const isRecurring = ctx.state.tab === 'recurring' || (ctx.state.tab === 'in' && ctx.state.repeat);
     bound.boundBlock.hidden = !isRecurring;
     if (isRecurring) {
@@ -319,7 +294,6 @@ function syncOf(ctx, { tabs, bound, otherDateInput }) {
 }
 
 /**
- * The keys of the panel: Escape closes it (or the presets first), Enter sends from a field.
  * @param {{ctx: PanelCtx, text: ReturnType<typeof textSection>, show: (on: boolean) => void, putDown: HTMLElement}} parts
  * @returns {(ev: KeyboardEvent) => void}
  */
@@ -348,7 +322,6 @@ function keydownOf({ ctx, text, show, putDown }) {
 }
 
 /**
- * The "Schedule" action: checks the state, then creates the wake-up on the thread.
  * @param {{ctx: PanelCtx, text: ReturnType<typeof textSection>, tabs: ReturnType<typeof tabsSection>, bound: ReturnType<typeof boundSection>, show: (on: boolean) => void, putDown: HTMLButtonElement}} parts
  * @param {{id: number|string}} t
  * @returns {() => Promise<void>}
@@ -380,7 +353,6 @@ function submitOf({ ctx, text, tabs, bound, show, putDown }, t) {
 }
 
 /**
- * The panel to create a wake-up of thread `t`: `{ button, headButton, panel, show }`.
  * @param {{id: number|string}} t
  */
 export function formWakeup(t) {
@@ -402,7 +374,6 @@ export function formWakeup(t) {
   const cancel = h('button', { class: 'btn small', type: 'button', text: tp('common.cancel') });
   const putDown = h('button', { class: 'btn small primary rev-submit', type: 'button', text: tp('rev.schedule') });
 
-  // -- Panel header
   const closeX = h('button', { class: 'rev-close', type: 'button', text: '×',
     'aria-label': tp('rev.close_panel_aria'), title: tp('cp.close_esc') });
   const header = h('div', { class: 'rev-top' },
@@ -436,8 +407,7 @@ export function formWakeup(t) {
     text.presetsList.hidden = true;
     text.btnPresets.setAttribute('aria-expanded', 'false');
     ctx.syncUI();
-    // once closed, each input finds its own reference again so that `busy(viewEl)` lets the
-    // thread heartbeat resume.
+    // Reset input defaultValue on close so busy(viewEl) lets the thread heartbeat resume.
     for (const d of panel.querySelectorAll('input')) d.defaultValue = d.value;
   };
 

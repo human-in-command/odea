@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — usage-explore-chart-pure.js: pure Rhythm chart view-model, color slot
- * mapping (zero gold), Paris-time axis ticks, empty-bar preservation, median line ratio,
- * and click/drag/touch slice selection math. Zero DOM, zero browser globals.
- */
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompare} Apiv3UsageCompare */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
@@ -60,7 +55,6 @@ import { compareRowDisplayLabel, measureFieldValue } from './usage-explore-pure.
 
 const EXPLORE_CHART_SLOTS = 6;
 
-/** Assigns color slots `1..6` (or `0` for overflow/"other") from Compare rows. */
 /** @param {Apiv3UsageCompareRow[] | null | undefined} rows @returns {Map<string, number>} */
 export function assignCompareColorSlots(rows) {
   /** @type {Map<string, number>} */
@@ -90,7 +84,6 @@ export function assignCompareColorSlots(rows) {
   return slots;
 }
 
-/** Computes a round axis ceiling strictly covering `maxVal`. */
 /** @param {number} maxVal @returns {number} */
 function niceAxisTop(maxVal) {
   if (!(maxVal > 0)) return 1;
@@ -100,7 +93,6 @@ function niceAxisTop(maxVal) {
   return found ? found * unit : 10 * unit;
 }
 
-/** Computes evenly spaced Paris-time axis ticks across `[startMs, endMs]`. */
 /** @param {number} startMs @param {number} endMs @param {string} [languageCode] @returns {RhythmAxisTick[]} */
 function buildRhythmAxisTicks(startMs, endMs, languageCode) {
   const lang = languageCode || currentAppLanguage();
@@ -151,7 +143,6 @@ function buildRhythmAxisTicks(startMs, endMs, languageCode) {
   return ticks;
 }
 
-/** Formats a single rhythm bar time span concisely (`HH:MM` or `day HH:MM`). */
 /** @param {string} startIso @param {string} endIso @param {string} [languageCode] @returns {string} */
 export function formatRhythmBarTime(startIso, endIso, languageCode) {
   const lang = languageCode || currentAppLanguage();
@@ -171,7 +162,6 @@ export function formatRhythmBarTime(startIso, endIso, languageCode) {
   return `${formatHourMinute(s, lang)} – ${formatHourMinute(e, lang)}`;
 }
 
-/** Builds stacked segments for one bar, preserving the empty-bar distinction. */
 /**
  * @param {Apiv3UsageRhythmBar} bar
  * @param {Apiv3UsageMetric} metric
@@ -204,7 +194,6 @@ function buildBarSegments(bar, metric, slots, axisTop) {
   return segments;
 }
 
-/** Builds the complete Rhythm chart view-model, keeping every empty bar visible. */
 /**
  * @param {Apiv3UsageRhythm | null | undefined} rhythm
  * @param {Apiv3UsageCompare | null | undefined} compare
@@ -278,7 +267,6 @@ export function buildRhythmViewModel(rhythm, compare, metric, languageCode) {
   };
 }
 
-/** Normalizes any drag/touch `[startIndex, endIndex]` into ordered clamped bounds. */
 /** @param {number} startIndex @param {number} endIndex @param {number} barCount @returns {{ startBar: number, endBar: number } | null} */
 export function resolveDragSliceBounds(startIndex, endIndex, barCount) {
   if (!(barCount > 0)) return null;
@@ -289,7 +277,6 @@ export function resolveDragSliceBounds(startIndex, endIndex, barCount) {
   return { startBar: Math.min(a, b), endBar: Math.max(a, b) };
 }
 
-/** Converts a pointer/touch `clientX` coordinate inside the plot rect to a bar index. */
 /** @param {number} clientX @param {number} rectLeft @param {number} rectWidth @param {number} barCount @returns {number} */
 export function pointerRatioToBarIndex(clientX, rectLeft, rectWidth, barCount) {
   if (!(barCount > 0) || !(rectWidth > 0)) return 0;
@@ -297,7 +284,6 @@ export function pointerRatioToBarIndex(clientX, rectLeft, rectWidth, barCount) {
   return Math.floor(ratio * barCount);
 }
 
-/** Resolves `[sliceFrom, sliceTo]` ISO bounds from a drag selection on `bars`. */
 /**
  * @param {RhythmBarModel[]} bars
  * @param {number} startIndex
@@ -316,7 +302,6 @@ export function sliceRangeFromBars(bars, startIndex, endIndex) {
   };
 }
 
-/** Legend entries derived from Compare rows matching the chart's color slots. */
 /**
  * @param {Apiv3UsageCompare | null | undefined} compare
  * @param {Map<string, number>} slots

@@ -1,14 +1,3 @@
-/*
- * Odea v2 — the user's interface, subscriptions.js:
- * the "Subscriptions" screen: collapsible level matrix, grouped sections (Local / Free /
- * Paid / Manual-Suspended), uniform-height resting cards with real tool icons, closed-card
- * governance badges (ZDR / Supervised / retry cooldown / read health), primary gauge + 7-day
- * real consumption mini-sparkline, and progressive-disclosure side inspector drawer
- * (`subscriptions-drawer.js`). Pure view logic: `subscriptions-view-pure.js`.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
-
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 
 /** @typedef {import('./subscriptions-drawer.js').SubAccount} SubAccount */
@@ -134,8 +123,7 @@ function restingGaugeBlock(c, primaryInfo, live) {
   const local = isLocalAccount(c);
   const unmeasured = quotaUnmeasured(c);
   if (local) return localStatusBlock(c);
-  // A provider whose rows all come from refusals has no meter (#910): never a guessed
-  // percentage nor a window — the backoff while it runs, else "Available".
+  // Refusal-only accounts have no meter (#910): never guess a gauge.
   const noMeter = noMeterRestLine(c);
   if (noMeter) {
     return h('div', { class: 'cp-unmeasured sp-card-unm', text: noMeter.text });
@@ -297,7 +285,6 @@ function levelSummaryTable(accounts, view, onPickAccount) {
     open: matrixOpen,
     /** @param {Event} ev */
     ontoggle: (ev) => {
-      // The listener sits on the <details> element: its currentTarget is that element.
       matrixOpen = /** @type {HTMLDetailsElement} */ (ev.currentTarget).open;
       writeBoolPref(globalThis.localStorage, SUBS_MATRIX_OPEN_KEY, matrixOpen);
       toggleHint.textContent = tp(matrixOpen ? 'abonnements.matrix_toggle_close' : 'abonnements.matrix_toggle_open');
@@ -387,7 +374,6 @@ function inactiveSection(items, all, view, onSelect) {
     open: inactiveOpen,
     /** @param {Event} ev */
     ontoggle: (ev) => {
-      // The listener sits on the <details> element: its currentTarget is that element.
       inactiveOpen = /** @type {HTMLDetailsElement} */ (ev.currentTarget).open;
       writeBoolPref(globalThis.localStorage, SUBS_INACTIVE_OPEN_KEY, inactiveOpen);
     },
@@ -429,7 +415,6 @@ function drawSubscriptions(el, accounts, view, unread = []) {
   const selectedAccount = selectedAccountId != null ? accounts.find((c) => c.id === selectedAccountId) : null;
   const matrixScroll = /** @type {HTMLElement | null} */ (el.querySelector('.sp-matrix-wrap'))?.scrollLeft;
   const unfolded = !!$('.sp-recent[open]', el);
-  // The pure layer returns the rows it was given, typed loosely: they are the SubAccount rows.
   const sections = /** @type {{local: SubAccount[], free: SubAccount[], paid: SubAccount[], inactive: SubAccount[]}} */ (groupSubscriptionSections(accounts));
 
   /** @param {number} id */
@@ -481,14 +466,9 @@ function drawSubscriptions(el, accounts, view, unread = []) {
   if (wrap && matrixScroll != null) wrap.scrollLeft = matrixScroll;
 }
 
-/**
- * Loads the Subscriptions screen: tool accounts, model-selection panel, installation
- * bindings, and live quota telemetry (`usage_24h` / `usage_7d` / `retry_at`).
- */
 /** @param {import('../core/core-pure.js').ReadOptions} [opts] */
 export async function loadSubscriptions(opts) {
   wireEscape();
-  // The screen's own mount point: the page always has it.
   const el = /** @type {HTMLElement} */ ($('#view-abonnements'));
   /** @type {import('../../../tests/front/types/api.generated.js').Apiv3MachinesOverviewResponse} */
   let data;
@@ -510,20 +490,17 @@ export async function loadSubscriptions(opts) {
     if (e.status !== 401) clear(el).appendChild(errorBox(e));
     return;
   }
-  // contains(null) is false: a non-null activeElement is here when the test passes.
+  // contains(null) is false, so activeElement is guaranteed non-null when busy is true.
   const busy = el.contains(document.activeElement) && /** @type {Element} */ (document.activeElement).matches('select');
   if (opts && busy) return;
   const detailAccounts = (details && (details.tool_accounts || details.items)) || [];
-  // The pure merge reads the telemetry fields of these rows (usage_24h, retry_at) loosely.
   const quotaAccounts = /** @type {QuotaTelemetryAccount[]} */ ((quotas && quotas.tool_accounts) || []);
   const mergedAccounts = mergeQuotaTelemetry(
-    // The machines call sends the wire shape of a tool account; mergeAccountDetails returns the
-    // screen's SubscriptionAccount rows, which add what the merge fills in (installations).
+    // Wire tool_accounts lack merged installation fields until mergeAccountDetails runs.
     mergeAccountDetails(/** @type {import('../plans/account-quota-pure.js').SubscriptionAccount[]} */ (/** @type {unknown} */ (data.tool_accounts)),
       /** @type {import('../plans/account-quota-pure.js').SubscriptionAccount[]} */ (/** @type {unknown} */ (detailAccounts))),
     quotaAccounts,
   );
-  // The merged rows: each overview row with the detail and quota fields the screen reads.
   const accounts = /** @type {SubAccount[]} */ (orderSubscriptionAccounts(shownAccounts(mergedAccounts)));
   const unread = [...new Set([...(data.unread || []), ...(view?.unread || []), ...(quotas?.unread || [])])];
   const snap = stableSnapshot({ accounts, view, unread, selectedAccountId, matrixOpen, inactiveOpen, lang: currentAppLanguage() });

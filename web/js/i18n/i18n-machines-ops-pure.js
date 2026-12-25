@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-machines-ops-pure.js:
- * Bilingual EN/FR texts for machine connection, verdicts, capabilities, and retirement.
- */
 
 export const TEXTS = {
   fr: {

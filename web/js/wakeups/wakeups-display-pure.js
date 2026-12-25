@@ -1,22 +1,6 @@
-/*
- * Odea v2 — the user's interface, wakeups-display-pure.js:
- * what wake-ups show right away, apart from the Wake-ups card of the thread that already
- * lists them (wakeups-pure.js): the active wake-up with the nearest deadline (the thread
- * banner, the clock of the thread list, the "For You" pill), how many others follow ("+ N
- * others"), and the next run in Paris time: the time alone the same day for the list, date
- * and time elsewhere.
- *
- * Pure logic (neither DOM nor network; imports only wakeups-pure.js, also pure, and the
- * translation): unit tests in tests/front/wakeups/wakeup-display-and-tooltip.test.mjs.
- * Active wake-ups always carry `prochain_a` (the server requires it); missing or unreadable,
- * the wake-up never wins the "nearest" and the date stays silent.
- */
-
 // @ts-check
 
 /**
- * A full wake-up row (wakeupToJSON, thread wake-ups): the fields the display reads.
- * `next_at` is the next deadline (ISO UTC), null once finished, removed or stopped.
  * @typedef {object} WakeupRow
  * @property {number} [number]
  * @property {string|null} [next_at]
@@ -24,8 +8,7 @@
  */
 
 /**
- * The shortened next-wake-up read field (`next_wakeup` of the thread lists): the server
- * serves `{at, body, recurring}`; the older `{a, texte}` spelling is still read.
+ * Legacy `{a, texte}` fields kept alongside `{at, body}` for backward compatibility.
  * @typedef {object} WakeupTipRow
  * @property {string|null} [a]
  * @property {string|null} [at]
@@ -35,7 +18,6 @@
  */
 
 /**
- * What the banner shows: the nearest active wake-up and how many others follow.
  * @typedef {object} ShareBanner
  * @property {WakeupRow} proche
  * @property {number} others
@@ -44,20 +26,13 @@
 import { parisOf } from './wakeups-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
-/**
- * The instant of a server date (ISO UTC), in ms; Infinity if missing or unreadable.
- */
+// Infinity sorts missing/unreadable dates after all valid deadlines.
 /** @param {string|null|undefined} iso @returns {number} */
 const momentOf = (iso) => {
   const n = typeof iso === 'string' ? Date.parse(iso) : NaN;
   return Number.isNaN(n) ? Infinity : n;
 };
 
-/**
- * The active wake-up with the next deadline (earliest `prochain_a`), whatever the list
- * order. null: no readable active one: no banner, no clock. Finished, removed and stopped
- * ones (`prochain_a` missing) do not count.
- */
 /** @param {WakeupRow[]|null|undefined} wakeups @returns {WakeupRow|null} */
 export function theNearest(wakeups) {
   let closest = null;
@@ -70,10 +45,6 @@ export function theNearest(wakeups) {
   return closest;
 }
 
-/**
- * What the banner of a thread shows: the nearest wake-up and how many actives follow ("+ N
- * others"). null: no active wake-up, no banner.
- */
 /** @param {WakeupRow[]|null|undefined} wakeups @returns {ShareBanner|null} */
 export function shareBanner(wakeups) {
   const activeOnes = (wakeups || []).filter((r) => r && r.next_at);
@@ -81,10 +52,6 @@ export function shareBanner(wakeups) {
   return closest ? { proche: closest, others: activeOnes.length - 1 } : null;
 }
 
-/**
- * The next run in Paris time, "DD/MM" or "DD/MM/YYYY" beyond the year; the time alone
- * ("23:05") the same day: the thread list. '': date missing or unreadable.
- */
 /** @param {string|null|undefined} nextTime @param {Date|null|undefined} [now] @returns {string} */
 export function dateOrTime(nextTime, now) {
   const t = momentOf(nextTime);
@@ -96,10 +63,6 @@ export function dateOrTime(nextTime, now) {
   return d.date.slice(0, 4) === todayKey.slice(0, 4) ? jm : `${jm}/${d.date.slice(0, 4)}`;
 }
 
-/**
- * The next run with Paris date and time, "DD/MM HH:MM", even the same day: the thread banner
- * ("next 09/11 09:00") and the "For You" pill. '': date missing or unreadable.
- */
 /** @param {string|null|undefined} nextTime @param {Date|null|undefined} [now] @returns {string} */
 export function dateTime(nextTime, now) {
   const t = momentOf(nextTime);
@@ -111,10 +74,6 @@ export function dateTime(nextTime, now) {
   return `${day} ${d.time}`;
 }
 
-/**
- * The active wake-ups sorted from nearest to farthest deadline (at equal deadline, by
- * increasing number).
- */
 /** @param {WakeupRow[]|null|undefined} wakeups @returns {WakeupRow[]} */
 export function sortActiveWakeups(wakeups) {
   return (wakeups || []).slice().sort((a, b) => {
@@ -125,10 +84,6 @@ export function sortActiveWakeups(wakeups) {
   });
 }
 
-/**
- * A wake-up text on one short line: whitespace collapsed, cut at a word boundary under `max`
- * characters with an ellipsis. '' without text.
- */
 /** @param {string|null|undefined} body @param {number} [max] @returns {string} */
 export function shortBody(body, max = 60) {
   const s = String(body || '').replace(/\s+/g, ' ').trim();
@@ -138,12 +93,6 @@ export function shortBody(body, max = 60) {
   return (sp >= max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s.,;:!?—-]+$/, '') + '…';
 }
 
-/**
- * The short tooltip of the wake-up icon in Network: when, what it writes, how often —
- * "Réveil à 09:59 — Run +30m telemetry check… (une fois)". The date the same way as
- * `wakeupTitle` ("le 10/11 à 14:00" another day); the frequency only when the server says
- * it (`recurring` true or false). '' without a readable active wake-up. Paris time.
- */
 /** @param {WakeupTipRow|null|undefined} pr @param {Date|null|undefined} [now] @param {number} [max] @returns {string} */
 export function wakeupTip(pr, now, max = 48) {
   const at = pr && (pr.at || pr.a);

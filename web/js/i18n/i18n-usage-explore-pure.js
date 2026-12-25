@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-usage-explore-pure.js:
- * Bilingual EN/FR texts for Usage exploration and top consumers.
- */
 
 export const TEXTS = {
   fr: {

@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-pure.js:
- * bilingual EN/FR internationalization without external dependency.
- * Pure logic (neither DOM nor network), tested by `node --test tests/front/i18n.test.mjs`.
- */
 
 import { TEXTS as ADMIN_TEXTS } from './i18n-admin-pure.js';
 import { TEXTS as AUTO_ANSWERS_TEXTS } from './i18n-auto-answers-pure.js';
@@ -38,7 +33,6 @@ export const LANGUAGES = ['en', 'fr'];
 export const LABELS = { en: 'EN', fr: 'FR' };
 
 /**
- * Normalizes a language value (`fr`, `fr-FR`, `en-US`…) to `'fr'` | `'en'` | `null`.
  * @param {unknown} v
  * @returns {'fr' | 'en' | null}
  */
@@ -51,12 +45,7 @@ export function normalizeLanguage(v) {
 }
 
 /**
- * Effective language:
- *  1. The user's explicit stored choice (`localStorage['odea.lang']`);
- *  2. If the server imposes `'fr'` (e.g. a French-default instance), French preserved by
- *     default;
- *  3. Else browser detection (`fr*` → `'fr'`);
- *  4. Else the normalized server language, or `'en'` by default.
+ * Server-imposed 'fr' overrides browser detection; otherwise browser precedes server fallback.
  * @param {unknown} storedChoice
  * @param {unknown} navLang
  * @param {unknown} serverLang
@@ -73,7 +62,6 @@ export function effectiveLanguage(storedChoice, navLang, serverLang) {
 }
 
 /**
- * Reads the stored explicit choice (`'en'` | `'fr'` | `null`). Never throws.
  * @param {{getItem(key: string): string | null} | null | undefined} storage
  * @returns {'fr' | 'en' | null}
  */
@@ -82,7 +70,6 @@ export function readLanguage(storage) {
 }
 
 /**
- * Stores the choice (`null` erases the key).
  * @param {{setItem(key: string, value: string): void, removeItem(key: string): void} | null} storage
  * @param {unknown} languageCode
  * @returns {boolean}
@@ -156,10 +143,6 @@ export const DICT = {
   },
 };
 
-/**
- * The notices the server decides, by code (`warning_code`, `unavailable_code`,
- * `reason_code`): the screen writes the sentence, in the language of the person.
- */
 export const NOTICE_CODES = Object.freeze([
   'no_push_deliverer', 'no_open_or_spawn', 'no_active_connector', 'no_connector_host',
   'no_machine_reads_account', 'session_ended', 'not_declared', 'no_account_attached',
@@ -167,8 +150,7 @@ export const NOTICE_CODES = Object.freeze([
 ]);
 
 /**
- * The sentence of a notice code; `fallback` (the free text of a connector) when the code is
- * absent or unknown, '' when there is neither.
+ * Connector free text fallback when code is absent or unknown.
  * @param {string|null|undefined} code
  * @param {string|null|undefined} [fallback]
  * @returns {string}
@@ -178,15 +160,13 @@ export function noticeText(code, fallback) {
   return fallback || '';
 }
 
-// The language applied to the interface, set by `i18n.js` (or the guest page); `fr`
-// otherwise, including in the tests of pure modules.
+// Defaults to 'fr' until i18n.js (or guest page) applies settings, including in pure-module tests.
 let appLanguage = 'fr';
 /** @param {unknown} languageCode */
 export function setAppLanguage(languageCode) { appLanguage = normalizeLanguage(languageCode) || 'fr'; }
 export function currentAppLanguage() { return appLanguage; }
 
 /**
- * Translates `key` into the applied language.
  * @param {string} key
  * @param {object} [vars]
  * @returns {string}
@@ -194,8 +174,6 @@ export function currentAppLanguage() { return appLanguage; }
 export function tp(key, vars) { return translate(appLanguage, key, vars); }
 
 /**
- * The agreeing count: keys `base_one` / `base_many`, variable `{n}`. Zero is singular in
- * French, plural in English.
  * @param {string} base
  * @param {number} n
  * @param {object} [vars]
@@ -207,7 +185,6 @@ export function tn(base, n, vars) {
 }
 
 /**
- * Translates `key` into `lang` (`'fr'` | `'en'`), with `{var}` interpolation.
  * @param {unknown} languageCode
  * @param {string} key
  * @param {object} [vars]

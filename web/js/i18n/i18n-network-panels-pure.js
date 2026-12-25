@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-network-panels-pure.js:
- * Bilingual EN/FR texts for Network monitor panels and presets.
- */
 
 export const TEXTS = {
   fr: {

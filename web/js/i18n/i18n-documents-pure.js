@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-documents-pure.js:
- * Bilingual EN/FR texts for documents and document types.
- */
 
 export const TEXTS = {
   fr: {

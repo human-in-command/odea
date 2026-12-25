@@ -1,41 +1,26 @@
 // @ts-check
-/*
- * Odea v2 — readers-ooxml-pure.js:
- * pure XML reading for the Office Open XML and OpenDocument parts (no DOM, no network): a light
- * parser of the `.pptx` slides (EMU to % geometry, shapes, lists, tables, images, notes), of the
- * relationship and presentation files, and the helpers the OpenDocument reader shares. The names
- * of readers-pure.js are re-exported from there.
- *
- * Testable by node alone (tests/front/readers/).
- */
 
 /**
- * A parsed XML element. Text runs are read as `texte`; the fields of an element are optional in
- * the type because a text run carries none of them.
+ * Element fields are optional because text runs only carry `texte`.
  * @typedef {{
  *   tag?: string, local?: string, attrs?: Record<string, string>, enfants?: XmlNode[], texte?: string
  * }} XmlNode
  */
 
 /**
- * The paragraph of a `.pptx` text shape.
  * @typedef {{ texte: string, niveau: number, puce: boolean, gras: boolean, taillePt: number | null }} OoxmlParagraph
  */
 
 /**
- * A rectangle in percent of the slide canvas.
  * @typedef {{ xPct: number, yPct: number, wPct: number, hPct: number }} Frame
  */
 
 /**
- * An element of a `.pptx` slide: a text shape, an image or a table.
  * @typedef {{
  *   genre: string, role?: string, cadre: Frame | null, paragraphes?: OoxmlParagraph[],
  *   chemin?: string, rangees?: string[][]
  * }} PptxElement
  */
-
-// -- Pure XML parser (OOXML .pptx & OpenDocument .odt / .odp) -------------------
 
 /**
  * @param {unknown} s
@@ -82,7 +67,6 @@ function readXmlAttributes(raw) {
 }
 
 /**
- * Light and deterministic XML tree parser (ignores comments, PIs and DOCTYPE).
  * @param {unknown} xml
  * @returns {XmlNode}
  */
@@ -173,7 +157,6 @@ export function nodeText(node) {
 }
 
 /**
- * Normalizes a relative OOXML path (`../media/image1.png` from `ppt/slides`).
  * @param {string | null | undefined} baseFolder
  * @param {string | null | undefined} target
  * @returns {string}
@@ -194,7 +177,6 @@ export function resolveZipPath(baseFolder, target) {
 }
 
 /**
- * Reads an OOXML `.rels` file and returns `{ [rId]: normalizedZipPath }`.
  * @param {unknown} relsXml
  * @param {string} [baseFolder]
  * @returns {Record<string, string>}
@@ -214,7 +196,6 @@ export function parseRelsXml(relsXml, baseFolder = 'ppt/slides') {
 }
 
 /**
- * Determines the real order of the slides and the EMU canvas size from `presentation.xml`.
  * @param {unknown} presentationXml
  * @param {unknown} presentationRelsXml
  * @param {string[]} [allNames]
@@ -306,8 +287,6 @@ function extractOoxmlParagraphs(container) {
 }
 
 /**
- * Extracts the structured model of a `.pptx` slide: `{ titre, elements, notes }` where each
- * element is `texte`, `image` or `table`.
  * @param {unknown} slideXml
  * @param {Record<string, string>} [relsMap]
  * @param {{ cx: number, cy: number }} [dims]

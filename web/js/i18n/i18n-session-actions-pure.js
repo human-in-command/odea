@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-session-actions-pure.js:
- * Bilingual EN/FR texts for session actions, handoffs, and warm hibernate.
- */
 
 export const TEXTS = {
   fr: {

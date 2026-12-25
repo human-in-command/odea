@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-gateway-pure.js:
- * Bilingual EN/FR texts for external guest gateways and 1-to-1 presence.
- */
 
 export const TEXTS = {
   fr: {

@@ -1,14 +1,4 @@
-/*
- * Odea v2 — the user's interface, viewer.js:
- * Full-screen viewer of images (and of the videos of a deck): zoom, pan, pinch, swipe, thumbnail strip, keyboard navigation,
- * history back interception, and optional review-deck workshop panel (`viewer-deck-pane.js`) or
- * reply field (`viewer-reply.js`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js. Depends on neither
- * attachments.js nor messages.js (they call it): the image is read by the `load` function
- * given to it.
- */
-
+// Never import attachments.js or messages.js (callers pass load to avoid cycles).
 import { tp } from '../i18n/i18n-pure.js';
 import { h, when } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
@@ -33,15 +23,10 @@ export { recordImages } from './viewer-register.js';
  */
 
 /**
- * Loads the image `id` of thread `tid`: a URL, or a promise of one.
  * @typedef {(tid: number | string, id: number | string) => string | Promise<string>} LoadImage
  */
 
 /**
- * The options of `openImage`: `liste` the images to browse (else the thread's known ones),
- * `index` the one shown first, `answerable` whether "Reply" is offered, `assemblage` the
- * document assembly behind a deck, `telecharger` the download of the shown image, `player`
- * and `miniature` what shows a video, with or without the right to write.
  * @typedef {{
  *   liste?: ViewerImage[], index?: number, answerable?: boolean, assemblage?: DeckAssembly | null,
  *   telecharger?: (item: ViewerImage) => void,
@@ -50,15 +35,12 @@ export { recordImages } from './viewer-register.js';
  */
 
 /**
- * A pointer that is down on the image: where it went down, its state then, and whether it
- * moved enough to count as a drag.
  * @typedef {{
  *   x: number, y: number, e: ImageState, t: number, bouge: boolean, vue: { x: number, y: number } | null
  * }} Departure
  */
 
 /**
- * The state of one open viewer: its list and place, its DOM, its gestures and its panel.
  * @typedef {{
  *   tid: number | string, list: ViewerImage[], i: number, own: boolean, answerValue: boolean,
  *   before: HTMLElement | null, load: LoadImage, opts: OpenOptions, A: DeckAssembly | null,
@@ -80,8 +62,7 @@ const mouse = () => typeof matchMedia === 'function' && matchMedia('(pointer: fi
 /** @type {import('./viewer-reply.js').SendReply | null} */
 let responder = null;
 /**
- * thread-quote.js sets here how a reply to an image is posted. Without it, "Reply on this
- * image" is not offered.
+ * Without responder wired by thread-quote.js, "Reply on this image" is hidden.
  * @param {import('./viewer-reply.js').SendReply} f
  */
 export function onAnswer(f) { responder = f; }
@@ -89,10 +70,7 @@ export function onAnswer(f) { responder = f; }
 /** @type {HTMLElement | null} */
 let open = null;
 
-// -- open -------------------------------------------------------------------------------
-
 /**
- * Opens `attachment` (an image of thread `tid`) full screen.
  * @param {number | string} tid
  * @param {ViewerImage} attachment
  * @param {LoadImage} load
@@ -109,7 +87,6 @@ export function openImage(tid, attachment, load, opts = {}) {
 }
 
 /**
- * The state before the DOM exists: the list browsed and the image shown first.
  * @param {number | string} tid
  * @param {ViewerImage} attachment
  * @param {LoadImage} load
@@ -154,7 +131,6 @@ function createViewerState(tid, attachment, load, opts) {
 }
 
 /**
- * Creates the chrome, the strip and the workshop panel, and the root of the viewer.
  * @param {ViewerState} V
  */
 function buildViewer(V) {
@@ -186,14 +162,12 @@ function buildViewer(V) {
   if (!V.workshop && V.answerValue && responder) {
     V.reply = createReply({ tid, send: responder, getItem: () => list[V.i], getRoot: () => V.root, measure: () => measure(V) });
   }
-  // Thumbnail strip with verdict dots when viewing a multi-image document
   if (V.workshop && list.length > 1) buildStrip(V, (idx) => { V.i = idx; show(V); });
   const download = V.opts.telecharger;
   const bottom = h('div', { class: 'video-bottom' }, zoom,
     !V.workshop && typeof download === 'function'
       ? button('video-dl', 'telecharger', tp('de.download'), () => download(list[V.i]), tp('de.download')) : null,
     V.reply && V.reply.open);
-  // on a phone the deck strip (question, choices, comment) sits under the image, above the thumbnails
   const column = h('div', { class: 'video-col' }, top, scene, V.workshop ? V.workshop.strip : null, V.stripEl, bottom);
   V.root = h('div', { class: `video-view${V.workshop ? ' workshop' : ''}`, role: 'dialog', 'aria-modal': 'true',
     'aria-label': V.workshop ? tp('visio.deck_img_aria') : tp('visio.img_aria') },
@@ -201,7 +175,6 @@ function buildViewer(V) {
 }
 
 /**
- * Wires the window listeners and the dialog, then marks the viewer as open.
  * @param {ViewerState} V
  */
 function openDialogFor(V) {
@@ -239,10 +212,7 @@ function openDialogFor(V) {
   else if (V.workshop && foldedPane()) V.workshop.plier(true);
 }
 
-// -- rendering of the state -------------------------------------------------------------
-
 /**
- * Applies the state to the image: transform, zoom label and the zoomed class.
  * @param {ViewerState} V
  * @param {boolean} [animated]
  */
@@ -266,7 +236,6 @@ function bars(V) {
 }
 
 /**
- * Fits the image to the scene (its natural size, bounded by the margins) and reapplies the state.
  * @param {ViewerState} V
  */
 function measure(V) {
@@ -286,7 +255,6 @@ function measure(V) {
 function background(V, opacity) { V.root.style.setProperty('--video-veil', String(opacity)); }
 
 /**
- * Shows the image at the current place: its title, counter, navigation, panel and load.
  * @param {ViewerState} V
  */
 function show(V) {
@@ -319,7 +287,6 @@ function show(V) {
 }
 
 /**
- * Goes to the next (1) or previous (-1) image, or recenters at the edge of the list.
  * @param {ViewerState} V
  * @param {number} direction
  */
@@ -346,17 +313,14 @@ function zoomer(V, delta) {
 }
 
 /**
- * Recenters the image when it is not zoomed beyond its fitted size.
  * @param {ViewerState} V
  */
 function recenter(V) { V.state = { z: V.state.z > 1.01 ? 1 : V.state.z, x: 0, y: 0 }; }
 
-// -- gestures: one finger moves / swipes, two fingers pinch, the wheel zooms ------------
-
 /**
  * @param {ViewerState} V
  * @param {PointerEvent | WheelEvent} ev
- * @returns {{ x: number, y: number }} the point, relative to the center of the scene
+ * @returns {{ x: number, y: number }}
  */
 function center(V, ev) {
   const r = V.scene.getBoundingClientRect();
@@ -366,7 +330,7 @@ function center(V, ev) {
 /**
  * @param {ViewerState} V
  * @param {PointerEvent} ev
- * @returns {{ x: number, y: number }} the point, relative to the top-left corner of the scene
+ * @returns {{ x: number, y: number }}
  */
 function inView(V, ev) {
   const r = V.scene.getBoundingClientRect();
@@ -375,7 +339,7 @@ function inView(V, ev) {
 
 /**
  * @param {ViewerState} V
- * @returns {{ d: number, m: { x: number, y: number } }} the distance and midpoint of two fingers
+ * @returns {{ d: number, m: { x: number, y: number } }}
  */
 function fingersTwo(V) {
   const [a, b] = [...V.fingers.values()];
@@ -433,7 +397,6 @@ function pointerMove(V, ev) {
 }
 
 /**
- * A finger lifted: ends a pinch, or decides the swipe, the tap or the close.
  * @param {ViewerState} V
  * @param {PointerEvent} ev
  */
@@ -468,7 +431,6 @@ function lift(V, ev) {
 }
 
 /**
- * A tap: a double tap zooms around its point; a tap outside the image closes.
  * @param {ViewerState} V
  * @param {PointerEvent} ev
  * @param {Departure} d
@@ -491,7 +453,6 @@ function press(V, ev, d) {
 }
 
 /**
- * Connects the pointer gestures and the wheel to the scene.
  * @param {ViewerState} V
  */
 function wireGestures(V) {
@@ -511,10 +472,7 @@ function wireGestures(V) {
   }, { passive: false });
 }
 
-// -- keyboard -----------------------------------------------------------------------------
-
 /**
- * The keys of the viewer: arrows, zoom, fit, and the verdicts and the composer of a deck.
  * @param {ViewerState} V
  * @param {KeyboardEvent} ev
  */
@@ -542,10 +500,7 @@ function keyStroke(V, ev) {
   }
 }
 
-// -- close --------------------------------------------------------------------------------
-
 /**
- * Removes the viewer from the page: the listeners, the history entry and the open flag.
  * @param {ViewerState} V
  * @param {(() => void) | undefined} [after]
  */
@@ -571,7 +526,6 @@ function cleanupViewer(V, after) {
 }
 
 /**
- * Closes the viewer (then runs `after`, once the history is back).
  * @param {ViewerState} V
  * @param {(() => void) | undefined} [after]
  */

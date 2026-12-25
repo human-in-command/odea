@@ -1,11 +1,3 @@
-/*
- * Odea v2 — repositories-forms.js:
- * versioned sheet editor with pre-flight check, version history / restore / unmerge,
- * canonical keys / merge form, and manual project creation form on the Projects screen.
- *
- * Native ES module, no build tool; imported by repositories.js.
- */
-
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('./repositories.js').RepositoriesCtx} Ctx */
 /** @typedef {import('./repositories-pure.js').ProjectView} ProjectView */
@@ -26,7 +18,6 @@ import {
 import { formatDateShort, pill } from './repositories-shared.js';
 
 /**
- * The fields of the sheet editor, filled from the current version.
  * @param {ProjectView} repo
  */
 function sheetInputs(repo) {
@@ -50,7 +41,6 @@ function sheetInputs(repo) {
 }
 
 /**
- * The body of the save and of the pre-flight check, read from the fields.
  * @param {ProjectView} repo
  * @param {ReturnType<typeof sheetInputs>} inputs
  */
@@ -354,7 +344,6 @@ function renderKeysForm(ctx, repo) {
  * @param {Ctx} ctx
  */
 function renderCreateForm(ctx) {
-  // A project without a sheet: the form starts from what the machine declares.
   const draft = ctx.getCreateDraft();
   const nameIn = h('input', { class: 'rp-input', type: 'text', placeholder: tp('repos.create_name_ph'), value: (draft && draft.name) || '' });
   const remoteIn = h('input', { class: 'rp-input', type: 'text', placeholder: tp('repos.create_remote_ph') });
@@ -433,7 +422,6 @@ function renderCreateForm(ctx) {
 }
 
 /**
- * Creates the sheet editor, history, keys/merge, and project creation form renderers.
  * @param {Ctx} ctx
  */
 export function createRepositoriesForms(ctx) {

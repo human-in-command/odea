@@ -1,19 +1,9 @@
 // @ts-check
-/*
- * Odea v2 — viewer-pure.js: seeing an attached image full screen. The rules, without
- * DOM or network: the list of images of a thread and navigation, zoom bounds, zoom around a
- * point (wheel, pinch, double tap), panning limited to the image, the decision of a swipe
- * gesture. Point coordinates are relative to the center of the view, except `isInImage`
- * (relative to its top-left corner). Image state: { z, x, y }, zoom and offset of its center
- * from the center of the view. Testable by node alone (tests/front/viewer/image-viewer-navigation-and-zoom.test.mjs).
- */
+// Coordinates relative to view center except isInImage (top-left); ImageState is { z, x, y } from view center.
 
 import { tp } from '../i18n/i18n-pure.js';
 
 /**
- * An image of a thread, as the viewer keeps it: `type` its MIME type, `created_at` its date,
- * `bloc` the block it shows when it comes from a document. Other fields of the server record
- * are kept as they are.
  * @typedef {{
  *   id: number | string, type?: string, created_at?: string, name?: string, titre?: string, auteur?: unknown,
  *   bloc?: string | null, message_id?: number | null, render?: () => unknown,
@@ -22,34 +12,23 @@ import { tp } from '../i18n/i18n-pure.js';
  */
 
 /**
- * The size of an image: `w`, `h` in pixels of the view, `max` its maximal zoom.
  * @typedef {{ w: number, h: number, max: number }} ImageSize
  */
 
 /**
- * The state of an image: its zoom `z` and the offset `x`, `y` of its center.
  * @typedef {{ z: number, x: number, y: number }} ImageState
  */
 
 /**
- * A choice of a review, with its key (`cle`, or `key` in the server record).
  * @typedef {{ cle?: string, key?: string }} ViewerChoice
  */
 
 export const ZOOM_MAX = 6;
-/** The zoom of a double tap (or double click). */
 export const ZOOM_DOUBLE = 2.5;
-/**
- * The zoom floor, relative to the fitted image (100% = fitted): "−" goes below fitted: a
- * small image enlarged to fill the screen gets back its real size (50% of a 2× enlargement)
- * and can shrink down to a quarter of fitted.
- */
+// Relative to fitted (1.0): lets small enlarged images zoom back down to real size or 0.25x.
 export const ZOOM_MIN = 0.25;
-/** A small image is enlarged up to twice its size, no more. */
 const ENLARGED_MAX = 2;
 const IMAGE = /^image\/(png|jpeg|gif|webp)$/;
-
-// -- the list and navigation -------------------------------------------------------------
 
 /**
  * @param {ViewerImage} a
@@ -61,10 +40,6 @@ function order(a, b) {
 }
 
 /**
- * The known images of a thread: `anciennes` completed by `nouvelles`, one per id (an image
- * seen again completes the old one without erasing its fields), from oldest to most recent.
- * Only images get in (a record without an image type is skipped, so it always has its id here).
- * Returns a new list.
  * @param {Array<Partial<ViewerImage>> | null | undefined} olderOnes
  * @param {Array<Partial<ViewerImage>> | null | undefined} newEntries
  * @returns {ViewerImage[]}
@@ -94,8 +69,6 @@ export function indexById(list, id) {
 }
 
 /**
- * The neighboring place (`sens` 1: next, -1: previous), null at the edge: the list does not
- * loop.
  * @param {number} i
  * @param {number} n
  * @param {number} direction
@@ -107,7 +80,6 @@ export function neighbor(i, n, direction) {
 }
 
 /**
- * A video of the sequence: shown in its own reader, never loaded as an image.
  * @param {{ type?: string | null } | null | undefined} p
  * @returns {boolean}
  */
@@ -119,7 +91,6 @@ export function isVideo(p) {
 const onVideo = (target) => !!(target && target.closest && target.closest('video, audio'));
 
 /**
- * A press on a button or on the video is theirs; anywhere else it is the stage's gesture.
  * @param {{ closest?: (selector: string) => unknown } | null | undefined} target
  * @returns {boolean}
  */
@@ -128,7 +99,6 @@ export function pressIsForTheControl(target) {
 }
 
 /**
- * The arrows move inside a focused video, not to the next item.
  * @param {{ closest?: (selector: string) => unknown } | null | undefined} target
  * @param {string} key
  * @returns {boolean}
@@ -138,7 +108,6 @@ export function videoKeepsKey(target, key) {
 }
 
 /**
- * "2 / 5"; nothing for a single image.
  * @param {number} i
  * @param {number} n
  * @returns {string}
@@ -148,8 +117,6 @@ export function counter(i, n) {
 }
 
 /**
- * The counter of a deck: "block 3 / 7", followed by the title of the next one, the one
- * reached with "next". Nothing for a single image, like `compteur`.
  * @param {number} i
  * @param {number} n
  * @param {ViewerImage | null | undefined} following
@@ -163,7 +130,6 @@ export function deckCounter(i, n, following) {
 }
 
 /**
- * Name · author · date, without gaps.
  * @param {{ name?: string } | null | undefined} p
  * @param {string | null | undefined} author
  * @param {string | null | undefined} whenAt
@@ -174,8 +140,6 @@ export function caption(p, author, whenAt) {
 }
 
 /**
- * The title of an image: the caption of its block when it comes from a document, else its
- * file name.
  * @param {{ titre?: string, name?: string } | null | undefined} p
  * @returns {string}
  */
@@ -184,7 +148,6 @@ export function imageTitle(p) {
 }
 
 /**
- * "Reply on this image" only makes sense if the message carrying it is known.
  * @param {{ message_id?: number | null } | null | undefined} p
  * @returns {boolean}
  */
@@ -192,12 +155,8 @@ export function answerPossible(p) {
   return !!(p && p.message_id);
 }
 
-// -- zoom ------------------------------------------------------------------------------
-
 /**
- * The maximal zoom of an image: at least 2 times its real size, never less than ZOOM_MAX.
- * Zoom is relative to the fitted image, whose scale to the real image is `taille.w / nw`: a
- * 3644 px board on a 390 px screen (scale ≈ 0.107) goes up to ≈ 18.7.
+ * At least 2x real size so large boards on phone screens remain readable.
  * @param {{ w: number } | null | undefined} size
  * @param {number} nw
  * @returns {number}
@@ -208,7 +167,6 @@ export function zoomMax(size, nw) {
 }
 
 /**
- * Zoom brought between ZOOM_MIN and `max` (ZOOM_MAX without precision).
  * @param {number} z
  * @param {number} [max]
  * @returns {number}
@@ -219,8 +177,6 @@ export function clamp(z, max = ZOOM_MAX) {
 }
 
 /**
- * Double tap: toggles between fitted and enlarged (from any other zoom, including below
- * 100%, back to fitted). Never exceeds `max`.
  * @param {number} z
  * @param {number} [max]
  * @returns {number}
@@ -230,8 +186,6 @@ export function toggleZoom(z, max = ZOOM_MAX) {
 }
 
 /**
- * The zoom after a wheel notch: upward enlarges. `mode`: that of `WheelEvent.deltaMode` (0
- * pixels, 1 lines, 2 pages).
  * @param {number} z
  * @param {number} deltaY
  * @param {number} mode
@@ -243,11 +197,7 @@ export function wheelZoom(z, deltaY, mode, max = ZOOM_MAX) {
   return clamp(z * Math.exp(-deltaY * k), max);
 }
 
-// -- size and panning ----------------------------------------------------------------
-
 /**
- * The size of the image fitted to the view (ratio kept), with its maximal zoom (`max`, see
- * zoomMax).
  * @param {number} nw
  * @param {number} nh
  * @param {number} vw
@@ -271,8 +221,6 @@ function bound(v, max) {
 }
 
 /**
- * Bounded zoom, offset brought back so the image does not leave the view: on an axis where
- * it fits entirely, it stays centered.
  * @param {ImageState} e
  * @param {ImageSize} size
  * @param {{ w: number, h: number }} view
@@ -286,7 +234,6 @@ export function limitTo(e, size, view) {
 }
 
 /**
- * Goes to zoom `z1` keeping the point `foyer` of the image fixed.
  * @param {ImageState} e
  * @param {number} z1
  * @param {{ x: number, y: number }} focusPoint
@@ -315,9 +262,6 @@ export function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 export function middle(a, b) { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
 
 /**
- * Two-finger pinch. `dep`: the state at the start of the gesture ({ z, x, y }), `d` the
- * distance and `m` the midpoint of the fingers then; `d1`, `m1`: now. The point of the image
- * under the starting midpoint follows the current midpoint.
  * @param {ImageState & { d: number, m: { x: number, y: number } }} dep
  * @param {number} d1
  * @param {{ x: number, y: number }} m1
@@ -332,10 +276,7 @@ export function pinch(dep, d1, m1, size, view) {
     size, view);
 }
 
-// -- gestures ------------------------------------------------------------------------------
-
 /**
- * Two taps close enough in time and space.
  * @param {{ t: number, x: number, y: number } | null | undefined} before
  * @param {{ t: number, x: number, y: number }} after
  * @param {number} [ms]
@@ -347,8 +288,6 @@ export function doubleTap(before, after, ms = 350, px = 30) {
 }
 
 /**
- * What a finger released on the fitted image does, after sliding by (dx, dy): 'fermer'
- * (downward), 'suivant' (left), 'precedent' (right) or 'rien'. The dominant direction wins.
  * @param {number} dx
  * @param {number} dy
  * @param {{ w: number, h: number }} view
@@ -363,8 +302,6 @@ export function decision(dx, dy, view) {
 }
 
 /**
- * Does point `p` (relative to the top-left corner of the view) fall on the image? Otherwise
- * a click closes.
  * @param {{ x: number, y: number }} p
  * @param {ImageState} e
  * @param {{ w: number, h: number }} size
@@ -379,12 +316,8 @@ export function isInImage(p, e, size, view) {
   return Math.abs(p.x - cx) <= halfWidth && Math.abs(p.y - cy) <= halfH;
 }
 
-// -- margins and panel of a deck ---------------------------------------------------------
-
 /**
- * The margin around the fitted image: the image no longer touches the edge of the stage, so
- * a capture of Odea is not confused with the application. With a mouse on a wide screen,
- * arrows live left and right: the margin makes room for them; with a finger, a short margin.
+ * Leave margin around fitted image so Odea screenshots stay distinct from the app, plus arrow room on desktop.
  * @param {boolean} mouse
  * @returns {{ x: number, y: number }}
  */
@@ -393,7 +326,6 @@ export function margins(mouse) {
 }
 
 /**
- * The size of the fitted image within the view minus its margins.
  * @param {number} nw
  * @param {number} nh
  * @param {number} vw
@@ -417,11 +349,6 @@ export function sizeWithMargins(nw, nh, vw, vh, m) {
  */
 
 /**
- * What the panel shows of block `blockId`: `section`: the title and text of the live section
- * where it is (or itself, if it is a section), null outside a section; `remarques`: those
- * already written on this block, from oldest to most recent. `blocs`: the blocks of the deck
- * in their order; `remarques`: those of the document (`{ id, block, body, author, created_at
- * }`).
  * @param {DeckBlock[] | null | undefined} blocks
  * @param {DeckRemark[] | null | undefined} remarks
  * @param {string} blockId
@@ -444,13 +371,10 @@ export function blockContext(blocks, remarks, blockId) {
   return { section: s && (s.titre || s.texte) ? s : null, remarks: rs };
 }
 
-// -- viewer choice shortcuts (G/R/E for default 3 choices, 1-4 for custom choices) -------
-
 /** @type {Record<string, string>} */
 const DEFAULT_VIEWER_LETTERS = { kept: 'G', to_redo: 'R', discarded: 'E' };
 
 /**
- * Whether `choices` is the canonical default 3-choice set (`kept`, `to_redo`, `discarded`).
  * @param {ViewerChoice[] | null | undefined} choices
  * @returns {boolean}
  */
@@ -461,8 +385,6 @@ export function isDefaultChoiceSet(choices) {
 }
 
 /**
- * Keyboard shortcut label for a choice button in the viewer:
- * `G` / `R` / `E` for the default 3 choices, or `1`..`4` for custom choices.
  * @param {ViewerChoice | null | undefined} choice
  * @param {number} index
  * @param {ViewerChoice[] | null | undefined} allChoices
@@ -477,9 +399,7 @@ export function viewerChoiceShortcut(choice, index, allChoices) {
 }
 
 /**
- * Maps a keyboard key pressed in the viewer to a verdict action `{ statut }` or `null`:
- * - Default 3 choices: `G` -> `kept`, `R` -> `to_redo`, `E` -> `discarded` (digits `1`-`3` also work).
- * - Custom choices: digits `1`-`4` map to choice index; letter keys do not trigger custom verdicts.
+ * Letters map only to the default 3 choices; custom choices use digits 1-4.
  * @param {string | null | undefined} key
  * @param {ViewerChoice[] | null | undefined} choices
  * @returns {{ status: string | undefined } | null}

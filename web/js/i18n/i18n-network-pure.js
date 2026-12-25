@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-network-pure.js:
- * Bilingual EN/FR texts for the Network screen.
- */
 
 export const TEXTS = {
   fr: {

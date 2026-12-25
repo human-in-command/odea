@@ -1,11 +1,3 @@
-/*
- * Odea v2 — repositories-shared.js:
- * shared visual primitives (badges, pills, date formatting, host chips, mandate and
- * who-handles match pills) used across the Projects screen modules.
- *
- * Native ES module, no build tool; imported by repositories.js and its sub-modules.
- */
-
 /** @typedef {import('./repositories-pure.js').ProjectView} ProjectView */
 import { h, when } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';

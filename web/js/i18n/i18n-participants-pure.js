@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-participants-pure.js:
- * Bilingual EN/FR texts for participant picker and participant strips.
- */
 
 export const TEXTS = {
   fr: {

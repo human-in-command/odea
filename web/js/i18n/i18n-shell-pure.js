@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-shell-pure.js:
- * Bilingual EN/FR texts for the shell, lock screen, setup, navigation, and shared UI.
- */
 
 export const TEXTS = {
   fr: {

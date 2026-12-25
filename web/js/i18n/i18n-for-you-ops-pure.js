@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-for-you-ops-pure.js:
- * Bilingual EN/FR texts for For You gateways, pending requests, and onboarding.
- */
 
 export const TEXTS = {
   fr: {

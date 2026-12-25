@@ -1,19 +1,3 @@
-/*
- * Odea v2 — the user's interface, repositories.js:
- * the "Projects" panel (the directory of repositories): versioned sheets (showable
- * and internal parts), pre-flight check, version history and rollback,
- * computed active agents, declared machine presences, canonical keys and forge host
- * aliases. The addresses and the stored names keep "repositories"; the screen is reached
- * at /projects.
- *
- * Visual primitives live in repositories-shared.js; catalog grid & drawers live in
- * repositories-catalog.js; read-only & presence detail cards live in repositories-cards.js;
- * mandate & services live in repositories-governance.js; space and compliance pills live
- * in repositories-tags.js; sheet edit, history, keys, and
- * creation forms live in repositories-forms.js.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $, api, clear, errorBox, h } from '../core/core.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
@@ -44,55 +28,53 @@ import { createRepositoriesTags } from './repositories-tags.js';
 /** @typedef {import('./repositories-pure.js').SheetlessRepository} SheetlessRepository */
 /** @typedef {ProjectView & {_match?: import('./repositories-pure.js').WhoHandlesMatch}} ProjectRow */
 /** @typedef {ReturnType<typeof import('./repositories-pure.js').projectsTarget>} Target */
-/** @typedef {typeof viewCtx} RepositoriesCtx the controller the sub-modules are bound to */
+/** @typedef {typeof viewCtx} RepositoriesCtx */
 
 /** @type {Reply<'GET /api/v3/ui/projects'> | null} */
-let overview = null;          // last GET /api/v3/ui/projects
+let overview = null;
 /** @type {number | null} */
-let selectedId = null;        // currently selected repository id
+let selectedId = null;
 /** @type {ProjectView | null} */
-let detail = null;            // last GET /api/v3/ui/projects/{id}
-let activeFilter = 'all';     // all | active | to_review | stale | archived
+let detail = null;
+let activeFilter = 'all';
 let searchQuery = '';
-let mode = 'view';            // view | edit | history | keys | create
+let mode = 'view';
 /** @type {number | null} */
-let previewVersion = null;    // selected historical version number in history mode
-let showAliases = false;      // forge aliases drawer open
-let showSpaces = false;       // spaces manager drawer open
+let previewVersion = null;
+let showAliases = false;
+let showSpaces = false;
 /** @type {import('../core/context-filter-pure.js').ContextSpace[]} */
-let spacesList = [];          // last GET /api/v3/ui/spaces
+let spacesList = [];
 /** @type {string | null} */
-let renamingSpaceKey = null;  // space key currently being renamed inline
+let renamingSpaceKey = null;
 /** @type {{key: string, label?: string, why: string} | null} */
-let pendingDeleteSpace = null; // { key, label, why } after 409 space_in_use
+let pendingDeleteSpace = null;
 /** @type {{ok: boolean, issues?: import('../../../tests/front/types/api.generated.js').Apiv3PreflightIssue[] | null} | null} */
-let preflightResult = null;   // { ok, issues } or null
+let preflightResult = null;
 /** @type {{text: string, tone: string} | null} */
-let feedbackMsg = null;       // { text, tone } or null
+let feedbackMsg = null;
 /** @type {Reply<'GET /api/v3/machines'> | null} */
-let machinesOverview = null;  // last GET /api/v3/machines: what each machine declares
+let machinesOverview = null;
 /** @type {SheetlessRepository[]} */
-let sheetless = [];           // the declared repositories no project claims
+let sheetless = [];
 /** @type {string | null} */
-let selectedKey = null;       // currently selected project without a sheet ("machine|key")
+let selectedKey = null;
 /** @type {Target} */
-let target = null;            // what the address asks to open, until the next read
-let targetPending = false;    // true when askProject() was invoked for a route navigation
+let target = null;
+let targetPending = false;
 /** @type {SheetlessRepository | null} */
-let createDraft = null;       // where the creation form starts (a project without a sheet)
-let whoHandlesQuery = '';     // topic last answered by GET /api/v3/projects/who-handles
+let createDraft = null;
+let whoHandlesQuery = '';
 /** @type {Reply<'GET /api/v3/projects/who-handles'> | null} */
-let whoHandlesData = null;    // last { topic, results, hint } response
+let whoHandlesData = null;
 /** @type {ReturnType<typeof setTimeout> | null} */
-let whoHandlesTimer = null;   // debounce timer handle
-let whoHandlesSeq = 0;        // monotonic request counter to ignore stale responses
-/** @type {import('../../../tests/front/types/api.generated.js').ServiceItemJSON[]|null} null: not read */
-let repoServices = [];        // last GET /api/v3/ui/services?repository_id={id}
-let showMandateForm = false;  // inline mandate grant/edit form open
+let whoHandlesTimer = null;
+let whoHandlesSeq = 0;
+/** @type {import('../../../tests/front/types/api.generated.js').ServiceItemJSON[]|null} */
+let repoServices = [];
+let showMandateForm = false;
 
 /**
- * What the address of the screen asks to open (`projectsTarget`): applied at the
- * next read.
  * @param {Target} wanted
  */
 export function askProject(wanted) {
@@ -116,8 +98,7 @@ export async function loadRepositories(opts) {
   let machines;
   let spacesRes;
   try {
-    // Without the machines (unreadable, or nothing declared yet), the sheet shows the
-    // presences alone: nothing to approve is drawn.
+    // Show presences without approval checkboxes if machines fail to load.
     [directory, machines, spacesRes] = await Promise.all([
       /** @type {Promise<Reply<'GET /api/v3/ui/projects'>>} */ (api('GET', '/api/v3/ui/projects', undefined, opts)),
       api('GET', '/api/v3/machines', undefined, opts).catch(() => null),
@@ -152,12 +133,10 @@ export async function loadRepositories(opts) {
       selectedKey = null;
     }
   }
-  // A project without a sheet that the machine no longer declares leaves the selection.
   if (selectedKey !== null && !sheetless.some((d) => sheetlessId(d.machine, d.key) === selectedKey)) {
     selectedKey = null;
   }
-  // The selected project stays even when the filter keeps it out of the list (just created
-  // or retagged for the other context, or opened by its link): its sheet is read unfiltered.
+  // Selected project sheet is read unfiltered even if the active context filter excludes it.
   if (selectedId !== null) {
     await refreshDetail(selectedId, opts);
     if (!detail) selectedId = null;
@@ -227,8 +206,7 @@ function backToGrid() {
   render();
 }
 
-// The selector's refresh goes first: it reloads the spaces and falls back to `all` when the
-// active space was just deleted, so the list is never read with a key the server rejects.
+// Refresh spaces first so a deleted active space falls back to 'all' before reading the list.
 const reloadAfterSpacesChange = async () => {
   await refreshSpaces();
   await loadRepositories();
@@ -558,5 +536,5 @@ function renderDetailView(repo) {
   );
 }
 
-// A filter change rereads: the server filters the projects.
+// Re-fetch on context change because Work/Personal filtering is server-side.
 addEventListener('odea:context-filter', () => { if ($('#view-depots') && overview) loadRepositories(); });

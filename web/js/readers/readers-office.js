@@ -1,12 +1,4 @@
-/*
- * Odea v2 — the user's interface, readers-office.js:
- * rich binary/office attachment readers: PDF (PDF.js), Word (.docx via Mammoth) and
- * Spreadsheets (.xlsx/.xls/.ods/.csv/.tsv via SheetJS). PowerPoint lives in `readers-pptx.js`.
- *
- * Imports `readers-shared.js` and `readers-pure.js`; never imports `readers.js` or
- * `readers-text-archives.js`.
- */
-
+// Never import readers.js or readers-text-archives.js (avoids circular imports).
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { clear, h } from '../core/core.js';
 import {
@@ -26,7 +18,6 @@ import {
  */
 
 /**
- * The state of an open PDF reader, shared by its paint, zoom and search steps.
  * @typedef {{
  *   pdf: PdfDocument, pdfjs: PdfJsModule, total: number, unitVp: PdfViewport, online: boolean,
  *   isOpen: () => boolean, scroller: HTMLElement, stream: HTMLElement, lblPage: HTMLElement,
@@ -36,10 +27,7 @@ import {
  * }} PdfView
  */
 
-// ==================== 1. PDF READER (PDF.js) ====================
-
 /**
- * Sizes a page box: at its natural size, or fitted to the width when the reader is inline.
  * @param {PdfView} view
  * @param {HTMLElement} box
  * @param {number} wPx
@@ -59,7 +47,6 @@ function fitPdfBox(view, box, wPx, hPx) {
 }
 
 /**
- * Scrolls to a page (clamped to the document) and shows its number.
  * @param {PdfView} view
  * @param {number} num
  */
@@ -72,7 +59,6 @@ function goPdfPage(view, num) {
 }
 
 /**
- * Draws a page at the current scale, then its text layer, once.
  * @param {PdfView} view
  * @param {PdfPageView | undefined} entry
  * @returns {Promise<void>}
@@ -118,7 +104,6 @@ async function paintPdfPage(view, entry) {
 }
 
 /**
- * Rebuilds every page box at the current scale; paints the first two pages right away.
  * @param {PdfView} view
  */
 function rebuildPdfStream(view) {
@@ -144,7 +129,6 @@ function rebuildPdfStream(view) {
 }
 
 /**
- * Finds the pages containing the query: the first match, or the next one when `next` is set.
  * @param {PdfView} view
  * @param {boolean} [next]
  * @returns {Promise<void>}
@@ -183,8 +167,6 @@ async function searchPdf(view, next = false) {
 }
 
 /**
- * Mounts a PDF with PDF.js: a page stream painted as the pages come into view, zoom, page
- * buttons and a text search.
  * @param {ArrayBuffer} buffer
  * @param {ReaderContext} ctx
  * @returns {Promise<(() => void) | null>}
@@ -269,11 +251,7 @@ export async function mountPdf(buffer, ctx) {
   return () => { if (view.obs) view.obs.disconnect(); pdf.destroy(); };
 }
 
-// ==================== 2. WORD READER (.docx via Mammoth) ====================
-
 /**
- * Mounts a Word document as HTML, with a filter on its blocks and, on a wide reader, a table of
- * contents built from its headings.
  * @param {ArrayBuffer} buffer
  * @param {ReaderContext} ctx
  * @returns {Promise<null>}
@@ -323,13 +301,9 @@ export async function mountDocx(buffer, ctx) {
   return null;
 }
 
-// ==================== 3. SPREADSHEET READER (SheetJS / CSV / TSV) ====================
-
 const LINES_BY_SLICE = 600;
 
 /**
- * Mounts a workbook: one tab per sheet, a full-text filter, sorting by column and rows shown by
- * slices of 600.
  * @param {ArrayBuffer} buffer
  * @param {string} fileName
  * @param {ReaderContext} ctx

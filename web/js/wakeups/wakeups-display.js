@@ -1,26 +1,12 @@
-/*
- * Odea v2 — the user's interface, wakeups-display.js:
- * wake-ups visible right away: the banner under the thread header, the clock and next run in
- * the thread list, the "wake-up …" pill on the card of a "For You" thread. The full list and
- * removal stay in the Wake-ups card of the thread (wakeups-ui.js, thread.js): the banner's
- * "detail" leads there. The logic (the nearest, "+ N others", Paris dates) lives in
- * wakeups-display-pure.js.
- *
- * The line clock reuses the same strokes as that of the Wake-ups card (thread.js,
- * `TRAITS.reveil`): same icon family, stroke: currentColor, no emoji. Native ES module, no
- * build tool; entry point and loading rules: app.js.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { h } from '../core/core.js';
 import { dateTime, dateOrTime, shareBanner, wakeupTip } from './wakeups-display-pure.js';
 
-// The two strokes of the clock of the Wake-ups card (thread.js): the dial, the hands and the
-// bells.
+// Same SVG strokes as the Wake-ups card clock (thread.js) so icons stay consistent.
 const CLOCK_STROKES = ['M12 6a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z',
   'M12 9.5V13l2.5 2M5 4 2.5 6.5M19 4l2.5 2.5'];
 
-/** The line clock, 24 × 24 reduced on screen by CSS. */
 /** @returns {SVGElement} */
 export function clockIcon() {
   const NS = 'http://www.w3.org/2000/svg';
@@ -37,9 +23,6 @@ export function clockIcon() {
 }
 
 /**
- * The thread banner, under the header, while at least one wake-up is active; null otherwise.
- * It shows the nearest (truncated text, "next" as Paris date and time) and "+ N others" when
- * there are some (the others in a tooltip); "detail" opens the full list (`onDetail`).
  * @param {import('./wakeups-display-pure.js').WakeupRow[]|null|undefined} wakeups
  * @param {EventListener} onDetail
  * @param {Date|null} [now]
@@ -70,12 +53,7 @@ export function wakeupsBanner(wakeups, onDetail, now) {
 }
 
 /**
- * On phones, the thread's wake-up as a pill in the header line: the clock and the next
- * deadline ("21:30" the same day, "15/11" otherwise); touching it opens the wake-up detail
- * (`onDetail`). null without an active wake-up. CSS only shows it on phones: above, the
- * banner stays.
- */
-/**
+ * Hidden above mobile via CSS where `wakeupsBanner` is shown.
  * @param {import('./wakeups-display-pure.js').WakeupRow[]|null|undefined} wakeups
  * @param {EventListener} onDetail
  * @param {Date|null} [now]
@@ -91,11 +69,6 @@ export function threadPill(wakeups, onDetail, now) {
     h('span', { class: 'th-wakeup-p' }, clockIcon(), whenAt ? h('span', { text: whenAt }) : null));
 }
 
-/**
- * The thread list: the clock and next run, "09/11", the time alone the same day; null
- * without an active wake-up (`pr`: the server's read field `{a, texte}`). The wake-up text
- * in a tooltip.
- */
 /** @param {import('./wakeups-display-pure.js').WakeupTipRow|null|undefined} pr @param {Date|null} [now] @returns {HTMLElement|null} */
 export function listClock(pr, now) {
   const at = pr && (pr.at || pr.a);
@@ -108,10 +81,6 @@ export function listClock(pr, now) {
   clockIcon(), d);
 }
 
-/**
- * The icon alone (without a date) of a thread with an active wake-up in Network; the tooltip
- * says the time. null without an active wake-up.
- */
 /** @param {import('./wakeups-display-pure.js').WakeupTipRow|null|undefined} pr @param {Date|null} [now] @returns {HTMLElement|null} */
 export function networkWakeupPictogram(pr, now) {
   const title = wakeupTip(pr, now);
@@ -120,10 +89,6 @@ export function networkWakeupPictogram(pr, now) {
     clockIcon());
 }
 
-/**
- * "For You": the "wake-up 09/11 09:00" pill of a thread card; null without an active
- * wake-up.
- */
 /** @param {import('./wakeups-display-pure.js').WakeupTipRow|null|undefined} pr @param {Date|null} [now] @returns {HTMLElement|null} */
 export function forYouPill(pr, now) {
   if (!pr || !pr.at) return null;

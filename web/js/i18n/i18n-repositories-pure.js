@@ -1,8 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, i18n-repositories-pure.js:
- * Bilingual EN/FR texts for the Projects (Repositories) screen.
- */
 
 export const TEXTS = {
   fr: {

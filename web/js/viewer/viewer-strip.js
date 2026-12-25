@@ -1,11 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, viewer-strip.js:
- * the strip of thumbnails under the full-screen image: one thumbnail per image of the list,
- * the current one marked, and the verdict dots of a deck (the blocks of a document).
- *
- * Native ES module, no build tool.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { h } from '../core/core.js';
@@ -16,7 +9,6 @@ import { imageTitle, isVideo } from './viewer-pure.js';
  */
 
 /**
- * Builds the strip of thumbnails of the list; a click on a thumbnail calls `pick(index)`.
  * @param {ViewerState} V
  * @param {(index: number) => void} pick
  */
@@ -25,7 +17,7 @@ export function buildStrip(V, pick) {
   if (!A) return;
   V.stripItems = V.list.map((item, idx) => {
     const thumbImg = h('img', { class: 'video-strip-img', alt: imageTitle(item), loading: 'lazy' });
-    // without thumbnails, a video is not read whole to draw one; a drawn content has none
+    // Skip video thumbnails so videos are never downloaded whole; drawn items have none.
     const loadThumb = item.render ? null : typeof A.miniature === 'function' ? A.miniature(item.id)
       : isVideo(item) ? null : V.load(V.tid, item.id);
     Promise.resolve(loadThumb).then((url) => { if (url) thumbImg.src = /** @type {string} */ (url); }).catch(() => {});
@@ -48,7 +40,6 @@ export function buildStrip(V, pick) {
 }
 
 /**
- * Marks the thumbnail of the shown image and paints the verdict dots.
  * @param {ViewerState} V
  */
 export function updateStrip(V) {
