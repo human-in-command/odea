@@ -1,0 +1,94 @@
+// Wiring of the deck panels and the tick of a settled question on "For You" (#2360), on a fake
+// DOM: the panel list is filled when the document is read, it sits in the answer column of
+// the wide card, the screen is told once it is filled, and the answer chosen by an automatic
+// rule is ticked "✓" in grey. Pure rules are tested in for-you-deck-panels.test.mjs.
+//   TZ=UTC node --test tests/front/for-you/for-you-deck-and-tick-wiring.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from './for-you-fake-dom.mjs';
+
+const listened = [];
+installDom();
+globalThis.window.addEventListener = (type) => listened.push(type);
+globalThis.addEventListener ??= (type) => listened.push(type);
+globalThis.removeEventListener ??= () => {};
+const { dressCard } = await import('../../../web/js/for-you/for-you-card.js');
+const { deckCard } = await import('../../../web/js/for-you/for-you-deck.js');
+const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.js');
+await import('../../../web/js/for-you/for-you-frieze.js');
+
+const section = (id, heading) => ({ id, type: 'section', heading, archived: false });
+const decision = (id) => ({ id, type: 'card', content: `Choose ${id}?`, status: 'open' });
+
+test('the panel list of a deck sits in the answer column of its wide card', () => {
+  const { dom, restore } = installDom();
+  try {
+    const article = dom.makeEl('article');
+    article.classList.add('pt-card');
+    const title = dom.makeEl('h2');
+    title.classList.add('pt-ctitle');
+    const body = dom.makeEl('div');
+    body.classList.add('pt-cbody');
+    const panels = dom.makeEl('ul');
+    panels.classList.add('pt-dk-panels');
+    article.appendChild(title);
+    article.appendChild(body);
+    article.appendChild(panels);
+    dressCard(article, undefined);
+    const side = article.querySelector('.pt-oc-side');
+    assert.ok(side, 'the answer column exists');
+    assert.equal(panels.parentNode, side, 'the panel list moved to the answer column');
+    assert.equal(body.parentNode.classList.contains('pt-oc-text'), true, 'the text stays on the left');
+  } finally {
+    restore();
+  }
+});
+
+test('the panels are listed once the document is read, and the screen is told so', async () => {
+  const { dom, restore } = installDom();
+  const told = [];
+  const realFetch = globalThis.fetch;
+  const doc = { blocks: [section(1, 'Scope'), decision(2), decision(3), section(4, 'Budget')] };
+  globalThis.fetch = async () => ({ ok: true, status: 200, headers: { get: () => 'application/json' },
+    json: async () => doc, text: async () => JSON.stringify(doc) });
+  globalThis.window.dispatchEvent = (ev) => told.push(ev.type);
+  try {
+    const entry = { request_id: -9, thread_id: 3, created_at: '2026-12-20T10:00:00Z',
+      deck: { id: 9, thread_id: 3, thread_subject: 'Plan', title: 'A deck', author: 'writer',
+        question: null, decisions: 2, round: 1, turn: 'human', nature: 'decide', to_review: 1,
+        created_at: '2026-12-20T10:00:00Z' } };
+    const card = deckCard(entry);
+    for (let i = 0; i < 20 && !told.length; i++) await new Promise((r) => setTimeout(r, 0));
+    const rows = card.querySelectorAll('.pt-dk-panel');
+    assert.deepEqual(rows.map((li) => li.querySelector('.pt-dk-ptitle').textContent), ['Scope', 'Budget']);
+    assert.equal(rows[0].querySelector('.pt-dk-pchoices').textContent, '2 choices');
+    assert.equal(rows[1].querySelector('.pt-dk-pchoices').classList.contains('faint'), true);
+    assert.deepEqual(told, ['pt-boards-read'], 'the screen is asked to measure the card again');
+  } finally {
+    globalThis.fetch = realFetch;
+    restore();
+  }
+});
+
+test('an answer settled by an automatic rule is ticked in the grey of the automatic answers', () => {
+  const { dom, restore } = installDom();
+  try {
+    const item = { request_id: 701, thread_id: 10, thread_subject: 'Test', author_handle: 'gemini@host',
+      content: 'Pick an option', options: ['Option A', 'Option B'], created_at: '2026-12-04T05:00:00Z',
+      answered_at: '2026-12-04T06:00:00Z', answer_options: [1],
+      auto: { status: 'sent', option: 1, sent_at: '2026-12-04T06:00:00Z' } };
+    const card = pastCard(item);
+    const chosen = card.querySelector('.pt-copt.chosen');
+    assert.ok(chosen, 'the chosen answer is marked');
+    assert.equal(chosen.classList.contains('by-auto'), true);
+    assert.equal(chosen.querySelector('.pt-k').textContent, '✓');
+    const other = card.querySelectorAll('.pt-copt').find((o) => !o.classList.contains('chosen'));
+    assert.equal(other.querySelector('.pt-k').textContent, 'A');
+  } finally {
+    restore();
+  }
+});
+
+test('the wide screen measures the open card again when the panels are read', () => {
+  assert.ok(listened.includes('pt-boards-read'), 'the screen listens for the event of the panel list');
+});
