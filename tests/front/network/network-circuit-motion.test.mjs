@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bandFloor, bandPasses, crowdedSeconds, opened, OPENING_S, retarget, settled, step }
+import { advanceOpening, bandFloor, bandPasses, crowdedSeconds, opened, OPENING_S, retarget, settled, step }
   from '../../../web/js/network/network-circuit-motion-pure.js';
 import { sessionSign, signFactsOf } from '../../../web/js/network/network-signs-pure.js';
 
@@ -120,6 +120,14 @@ test('the opening raises the nearest first and is over in three seconds', () => 
   assert.ok(opened(1, 0) > opened(1, 1));
   assert.equal(opened(OPENING_S, 1), 1);
   assert.ok(OPENING_S <= 3);
+});
+
+test('the opening advances by real elapsed time even across slow frames', () => {
+  let opening = 0;
+  for (let i = 0; i < 4; i++) opening = advanceOpening(opening, 0.6);
+  assert.ok(Math.abs(opening - 2.4) < 1e-9);
+  assert.equal(advanceOpening(opening, 0.6), null);
+  assert.equal(advanceOpening(null, 0.5), null);
 });
 
 test('a still band stands inside a floor, never on the edge between two', () => {
