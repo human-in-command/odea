@@ -1,17 +1,9 @@
-/*
- * Odea v2 — sketch-text-field.js:
- * the light field floating over the sketch board, for the Text tool or the double-click in
- * a frame.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { h } from '../core/core.js';
 import { floatingFieldPosition } from './sketch-board-pure.js';
 
 /**
- * Returns `{ input, open(x, y, initialValue, center, done), validate(cancel) }`. `x` and `y`
- * are board coordinates; `done(value)` receives the trimmed text on Enter or blur, not on
- * Escape; `onClosed` runs after every closing.
  * @param {HTMLCanvasElement} canvas
  * @param {() => void} onClosed
  */

@@ -1,21 +1,11 @@
-/*
- * Odea v2 — quote-pure.js: replying by quoting a passage of a message. No imports,
- * neither DOM nor network: the selection becomes a passage, the passage a Markdown quote (`>
- * …`) at the top of the sent message, so the agent reads it.
- */
-
 // @ts-check
 
-// Same rule as remarks on a document (decks/decks-pure.js shorten): beyond 1,000 characters, the
-// beginning and the end.
+// Match the 1,000-char cap of document remarks (web/js/decks/decks-pure.js shorten).
 export const CITATION_MAX = 1000;
 export const CUT = ' […] ';
 const BOUT = 450;
 
-/**
- * Message zones whose selected text can be quoted in a reply: the rendered body, and the
- * summary text a long message shows while folded into its summary card.
- */
+// Include folded summary text alongside rendered message body.
 export const QUOTABLE_SELECTOR = '.msg-body, .msg-flip-summary-text';
 
 /**
@@ -36,9 +26,6 @@ export const QUOTABLE_SELECTOR = '.msg-body, .msg-flip-summary-text';
  */
 
 /**
- * The selected passage, clean: trailing spaces removed, three or more line breaks reduced to
- * a paragraph, edges trimmed; shortened to "beginning […] end" if too long. Empty string if
- * nothing but spaces.
  * @param {string|null|undefined} selected
  * @returns {string}
  */
@@ -50,8 +37,6 @@ export function passageOf(selected) {
 }
 
 /**
- * The passage as a Markdown quote: each line prefixed with `> `, a lone `>` line between
- * paragraphs.
  * @param {string|null|undefined} crossing
  * @returns {string}
  */
@@ -62,7 +47,6 @@ export function asQuote(crossing) {
 }
 
 /**
- * The message sent: the quote, an empty line, then the text.
  * @param {string|null|undefined} crossing
  * @param {string|null|undefined} text
  * @returns {string}
@@ -74,8 +58,6 @@ export function withQuote(crossing, text) {
 }
 
 /**
- * The excerpt shown above the input: one line, `n` characters at most, without the common
- * Markdown marks (a whole message, quoted from the phone palette, arrives as source).
  * @param {string|null|undefined} crossing
  * @param {number} [n]
  * @returns {string}
@@ -89,9 +71,6 @@ export function excerpt(crossing, n = 140) {
 const NON_AGENT_TYPES = new Set(['human', 'guest']);
 
 /**
- * Whether a message can show the one-click Reply action: only non-human agent messages
- * in open threads where the human participates (never system lines, tombstones, hidden
- * messages, withdrawn requests, or local-first placeholders).
  * @param {QuotableMessage|null|undefined} m
  * @param {{participating?: boolean, open?: boolean}} [flags]
  * @returns {boolean}
@@ -106,12 +85,8 @@ export function canQuickReply(m, { participating = false, open = false } = {}) {
 }
 
 /**
- * Picks the "To:" selector value for a quick reply to `author`:
- * 1. The exact session address (`handle#code`) if present in `availableValues`,
- * 2. Otherwise the whole-agent handle (`handle`) if present in `availableValues`,
- * 3. Otherwise empty string (all participants).
  * @param {{handle?: string, session_code?: string}|null|undefined} author
- * @param {Iterable<string|null>|null|undefined} availableValues (a null value never matches a handle)
+ * @param {Iterable<string|null>|null|undefined} availableValues
  * @returns {string}
  */
 export function resolveReplyTarget(author, availableValues) {
@@ -128,7 +103,6 @@ export function resolveReplyTarget(author, availableValues) {
 }
 
 /**
- * Builds the composer reply-banner state for a direct (unquoted) reply to a message.
  * @param {QuotableMessage|null|undefined} m
  * @param {string|null|undefined} authorLabel
  * @returns {QuickReplyBannerState|null}

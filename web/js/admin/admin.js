@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, admin.js:
- * Machine administration & enrollment cards (`readEnrollments`, `enrollCard`,
- * `freshAnnouncement`, `readAdminMachines`, `removedBlock`, `machineAdmin`), plus re-export
- * of the connection log & passkey manager (`admin-logins.js`).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { ago, all, api, byRepo, clear, errorBox, h, hasRepo, ident,
   ageS, machineLabel, repoHead, span, tag, when } from '../core/core.js';
@@ -20,8 +12,6 @@ import { consoleMachine, mergeNames } from '../machines/machines-withdraw-pure.j
 export { loadLogins } from './admin-logins.js';
 
 /**
- * The machine administration as the console reads it: the rows of `GET /api/v3/admin/machines`
- * and of the enrollment codes (`GET /api/v3/admin/enrollments`), the fields the cards show.
  * @typedef {object} AdminToken
  * @property {string} issued_at
  * @property {string} issued_via
@@ -62,11 +52,7 @@ export { loadLogins } from './admin-logins.js';
  * @typedef {{text: string, jusqua: number}} Announcement
  */
 
-// -- enrollments --------------------------------------------------------------------------
-
 /**
- * The codes waiting for a decision and the last ones decided. `opts`: the options of
- * `api` (`{delayMs}`, the timeout of a poll).
  * @param {import('../core/core-pure.js').ReadOptions} [opts]
  */
 export async function readEnrollments(opts) {
@@ -75,10 +61,6 @@ export async function readEnrollments(opts) {
   return { pending, recent };
 }
 
-/**
- * The card of one pending enrollment code: its machine name (editable), "Approve", "Deny"
- * with a required reason, and "Replace the token" when the machine is already active.
- */
 /** @param {AdminEnrollment} e @param {() => void} reload @returns {HTMLElement} */
 export function enrollCard(e, reload) {
   const msg = h('div', { role: 'status' });
@@ -104,9 +86,7 @@ export function enrollCard(e, reload) {
     lockButtons(true);
     clear(msg);
     try {
-      // The path holds the enrollment code, so api() has no route key for it: the answer type is named here.
-      // `replace` is read from the answer as the console always did; the contract has no such field
-      // (a discrepancy noted in thread #6448, not corrected here).
+      // Dynamic path cast; `replace` read from approve despite missing from contract.
       const r = await /** @type {Promise<Reply<'POST /api/v3/admin/enrollments/{user_code}/approve'> & {replace?: boolean}>} */ (
         api('POST', `/api/v3/admin/enrollments/${encodeURIComponent(e.user_code)}/approve`,
           { machine: name.value.trim(), replace: !!replace }));
@@ -136,7 +116,6 @@ export function enrollCard(e, reload) {
     lockButtons(true);
     clear(msg);
     try {
-      // The path holds the enrollment code, so api() has no route key for it: the answer type is named here.
       await /** @type {Promise<Reply<'POST /api/v3/admin/enrollments/{user_code}/deny'>>} */ (
         api('POST', `/api/v3/admin/enrollments/${encodeURIComponent(e.user_code)}/deny`,
           { reason: reason.value.trim() }));
@@ -183,12 +162,9 @@ export function enrollCard(e, reload) {
     replaceBox, denyBox, msg);
 }
 
-// -- administering each machine -----------------------------------------------------------
-
 /** @type {Announcement|null} */
 let announcement = null;
 
-/** The success line of the last removal or merge, for 12 s; null before and after. */
 export function freshAnnouncement() {
   if (!announcement) return null;
   if (Date.now() > announcement.jusqua) { announcement = null; return null; }
@@ -196,10 +172,7 @@ export function freshAnnouncement() {
 }
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').MachinesMachineRecordJSON} MachineRecord */
-// The casts of the calls below name the generated answer of their route (the Reply of the route's key) where
-// the path holds an id or a built query, which api() has no route key for. Where the console reads a field the
-// contract does not send (approve's replace), the cast adds that field and the call's comment says so: a
-// discrepancy noted in thread #6448, not corrected here.
+// Cast Reply explicitly for parameterized/query paths and contract gaps.
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 
 /**
@@ -208,7 +181,7 @@ export function freshAnnouncement() {
  */
 export async function readAdminMachines(opts) {
   const [actives, withRetired] = await Promise.all([pageMachines(false, opts), pageMachines(true, opts)]);
-  // cast: `AdminMachine` is the part of the served row that this file reads
+  // AdminMachine is the subset of served fields read here.
   return { actives: /** @type {MachineRecord[]} */ (/** @type {unknown} */ (actives.items)),
     withRetired: /** @type {MachineRecord[]} */ (/** @type {unknown} */ (withRetired.items)),
     unread: unreadParts(actives.unread, withRetired.unread) };
@@ -223,12 +196,11 @@ async function pageMachines(retired, opts) {
   /** @type {string | null} */
   let cursor = null;
   for (let i = 0; i < 10; i++) {
-    // The page after the cursor, if any: one template, so the read's path is a literal of its route.
+    // Keep template as a single literal so api() recognizes the base route.
     const after = cursor ? `&after=${encodeURIComponent(cursor)}` : '';
-    // The query is built here, so api() has no route key for it: the answer type is named here.
     const page = await /** @type {Promise<Reply<'GET /api/v3/admin/machines'>>} */ (
       api('GET', `/api/v3/admin/machines?kind=machine&retired=${retired ? 'true' : 'false'}&limit=200${after}`, undefined, opts));
-    // The rows are read as the console's machine view (AdminMachine): a null `identities` is an empty list.
+    // consoleMachine normalizes null identities to [].
     items.push(...(/** @type {AdminMachine[]} */ ((page.items || []).map(consoleMachine))));
     unread = unreadParts(unread, page.unread);
     if (!page.has_more || !page.next_cursor) break;
@@ -237,7 +209,7 @@ async function pageMachines(retired, opts) {
   return { items, unread };
 }
 
-/** "Could not be read" in place of a part of the administration.
+/**
  * @param {keyof typeof UNREAD_LABELS} place */
 function unreadText(place) {
   return tp('machines.unread_in', { part: tp(UNREAD_LABELS[place]) });
@@ -293,7 +265,6 @@ function mergeControl(m, activeMachines, reload) {
     confirmBtn.disabled = true;
     clear(msg);
     try {
-      // The path holds the machine id, so api() has no route key for it: the answer type is named here.
       const r = await /** @type {Promise<Reply<'POST /api/v3/admin/machines/{id}/merge'>>} */ (
         api('POST', `/api/v3/admin/machines/${m.id}/merge`,
           { into_id: target.id, reason: reason.value.trim() }));
@@ -319,7 +290,6 @@ function mergeControl(m, activeMachines, reload) {
  * @param {string[]} [unread]
  */
 export function removedBlock(items, activeMachines, reload, connectView, unread = []) {
-  // cast: see `machineAdmin`
   const rows = /** @type {AdminMachine[]} */ (/** @type {unknown} */ (items));
   const active = /** @type {AdminMachine[]} */ (/** @type {unknown} */ (activeMachines));
   if (!items.length) return null;
@@ -387,7 +357,6 @@ function identityBlock(m) {
  * @returns {HTMLElement}
  */
 export function machineAdmin(served, activeMachines, reload, unread = []) {
-  // cast: `AdminMachine` is the part of the served row that this file reads
   const m = /** @type {AdminMachine} */ (/** @type {unknown} */ (served));
   const active = /** @type {AdminMachine[]} */ (/** @type {unknown} */ (activeMachines ?? []));
   const tok = m.active_token;

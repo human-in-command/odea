@@ -1,8 +1,3 @@
-/*
- * Pure helpers for the Teams & Organization screen (/teams).
- * No DOM access: tested directly under Node.
- */
-
 // @ts-check
 
 /** @typedef {Partial<import('../../../tests/front/types/api.generated.js').UiPeopleTeam>} PeopleTeam */
@@ -18,7 +13,6 @@
  */
 
 /**
- * Normalize the active tab name to one of the two supported tabs.
  * @param {string|null|undefined} tab
  * @returns {string}
  */
@@ -27,7 +21,6 @@ export function normalizePeopleTab(tab) {
 }
 
 /**
- * True when an invitation is still pending (handles both explicit state and server-filtered lists).
  * @param {PeopleInvitation|null|undefined} inv
  * @returns {boolean}
  */
@@ -37,7 +30,6 @@ function isPendingInvitation(inv) {
 }
 
 /**
- * Partition invitations into pending and historical buckets.
  * @template {PeopleInvitation} I
  * @param {Array<I|null>|null|undefined} invitations
  * @returns {{pending: I[], past: I[]}}
@@ -56,7 +48,6 @@ export function splitInvitations(invitations) {
 }
 
 /**
- * Format a team name, localizing the default General team when untouched.
  * @param {PeopleTeam|null|undefined} team
  * @param {string} [generalLabel]
  * @returns {string}
@@ -70,7 +61,6 @@ export function displayTeamName(team, generalLabel = 'General') {
 }
 
 /**
- * Resolve the team label for an invitation record (supports team name or team_id).
  * @param {PeopleInvitation|null|undefined} inv
  * @param {Array<PeopleTeam|null>|null|undefined} teams
  * @param {string} [generalLabel]
@@ -93,7 +83,6 @@ export function resolveInvitationTeamName(inv, teams, generalLabel = 'General') 
 }
 
 /**
- * Pick the default team id for the 1-click invite flow (prefers the default General team).
  * @param {Array<PeopleTeam|null>|null|undefined} teams
  * @returns {string}
  */
@@ -106,7 +95,6 @@ export function defaultInviteTeamId(teams) {
 }
 
 /**
- * Build a lookup map login -> member object for an organization.
  * @param {Array<PeopleMember|null>|null|undefined} members
  * @returns {Map<string, PeopleMember>}
  */
@@ -120,7 +108,6 @@ export function memberLookup(members) {
 }
 
 /**
- * Resolve a readable human label for a team member login.
  * @param {string|null|undefined} login
  * @param {Map<string, PeopleMember>|null|undefined} membersMap
  * @returns {MemberLabel}
@@ -134,7 +121,6 @@ export function formatMemberLabel(login, membersMap) {
 }
 
 /**
- * Summary counts for the organization header and tab badges.
  * @param {PeopleOrg|null|undefined} org
  * @returns {{teamCount: number, memberCount: number, pendingInviteCount: number}}
  */
@@ -150,7 +136,6 @@ export function orgSummaryStats(org) {
 }
 
 /**
- * True when the current manager is allowed to remove or disable this member.
  * @param {PeopleOrg|null|undefined} org
  * @param {PeopleMember|null|undefined} member
  * @returns {boolean}
@@ -161,7 +146,6 @@ export function canManageMember(org, member) {
 }
 
 /**
- * True when the current user can leave the organization (last owner cannot leave).
  * @param {PeopleOrg|null|undefined} org
  * @returns {boolean}
  */
@@ -172,7 +156,6 @@ export function canLeaveOrganization(org) {
 }
 
 /**
- * True when the current user can start a team thread from this team card.
  * @param {PeopleOrg|null|undefined} org
  * @param {PeopleTeam|null|undefined} team
  * @param {PeopleMember|null|undefined} me
@@ -184,7 +167,6 @@ export function canOpenTeamThread(org, team, me) {
 }
 
 /**
- * Filter invite role options for the optional role selector in the invite drawer.
  * @param {string[]|null|undefined} roles
  * @param {boolean} isOwner
  * @returns {string[]}
@@ -195,7 +177,6 @@ export function availableInviteRoles(roles, isOwner) {
 }
 
 /**
- * True when the organization has no teams yet and must create one before inviting.
  * @param {PeopleOrg|null|undefined} org
  * @returns {boolean}
  */
@@ -204,7 +185,6 @@ export function needsTeamBeforeInvite(org) {
 }
 
 /**
- * Return the non-negative thread count reported for a team (defaults to 0).
  * @param {PeopleTeam|null|undefined} team
  * @returns {number}
  */
@@ -214,7 +194,6 @@ export function teamThreadCount(team) {
 }
 
 /**
- * True when the current manager can safely delete this team (must have 0 threads).
  * @param {PeopleOrg|null|undefined} org
  * @param {PeopleTeam|null|undefined} team
  * @returns {boolean}

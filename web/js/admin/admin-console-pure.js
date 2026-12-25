@@ -1,22 +1,7 @@
-/*
- * Odea v2 — the user's interface, admin-console-pure.js:
- * the cloisonned /admin console, its logic alone: the system health cards, the
- * filtering and sorting of users and machines, the strict allowlist the
- * overview goes through before any rendering (no thread subject, no message
- * body, no credential ever reaches a screen), and the admin-mode versus
- * standard-user-view toggle (kept in localStorage).
- *
- * Pure logic (neither DOM nor network; imports only `currentAppLanguage` of
- * i18n-pure.js): unit tests in tests/front/admin/admin-console.test.mjs.
- */
-
 // @ts-check
 
 import { currentAppLanguage, tn } from '../i18n/i18n-pure.js';
 
-/**
- * Type contracts for the admin console.
- */
 /**
  * @typedef {object} AdmStorage
  * @property {((k: string) => (string|null))} getItem
@@ -69,9 +54,7 @@ import { currentAppLanguage, tn } from '../i18n/i18n-pure.js';
  * @property {Array<Record<string, unknown>>} machines
  */
 
-// -- labels ---------------------------------------------------------------------------------
-
-// The console keeps its own EN/FR catalog: the shared one stays untouched.
+// Own EN/FR catalog to keep /admin isolated from the shared i18n bundle.
 /** @type {Record<string, Record<string, string>>} */
 const LABELS = {
   en: {
@@ -167,7 +150,6 @@ const LABELS = {
 };
 
 /**
- * The overview as the console reads it, after the allowlist (`sanitizeOverview`).
  * @typedef {object} AdmSystem
  * @property {string|null} [version]
  * @property {string|null} [commit]
@@ -202,12 +184,11 @@ const LABELS = {
  * @property {string|null} [last_seen_at]
  */
 
-/** The active language of the interface ('en' | 'fr'; 'fr' before i18n.js runs). */
+// Fallback to 'fr' before i18n.js initializes.
 function admLang() {
   return currentAppLanguage() === 'en' ? 'en' : 'fr';
 }
 
-/** A label of the console, in the active language, with `{var}` interpolation. */
 /** @param {string} key @param {Record<string, string|number>|null} [vars] @returns {string} */
 export function admT(key, vars) {
   let txt = (LABELS[admLang()] && LABELS[admLang()][key]) ?? LABELS.fr[key] ?? key;
@@ -217,16 +198,9 @@ export function admT(key, vars) {
   return txt;
 }
 
-// -- admin-mode versus standard-user-view toggle ---------------------------------------------
-
 export const VIEW_MODE_KEY = 'odea.admin_view_mode';
 
-/**
- * The persisted view mode of a platform administrator: 'admin' (the console and
- * its tab stay visible — the default) or 'standard' (admin chrome hidden; a
- * single Options entry remains, to come back). Never throws, whatever the
- * storage says.
- */
+// Swallow storage errors (e.g. private browsing).
 /** @param {AdmStorage|null|undefined} storage @returns {'admin'|'standard'} */
 export function readViewMode(storage) {
   try {
@@ -237,7 +211,7 @@ export function readViewMode(storage) {
   }
 }
 
-/** Persists the view mode; false when the storage refuses (private mode…). */
+// Returns false when storage throws (e.g. private browsing).
 /** @param {AdmStorage|null} storage @param {unknown} mode @returns {boolean} */
 export function writeViewMode(storage, mode) {
   const v = mode === 'standard' ? 'standard' : 'admin';
@@ -251,12 +225,6 @@ export function writeViewMode(storage, mode) {
   }
 }
 
-/**
- * Everything the shell needs to know about admin chrome, from the session
- * (`{platform_admin}` — null before it is read) and the persisted mode:
- * `adminTab` shows the Admin tab, `reentry` keeps the Options entry that leads
- * back to /admin, and `consoleAllowed` says whether /admin may render at all.
- */
 /** @param {AdminSession|null|undefined} session @param {AdmStorage|null|undefined} storage */
 export function adminViewState(session, storage) {
   const admin = !!session && session.platform_admin === true;
@@ -270,13 +238,6 @@ export function adminViewState(session, storage) {
   };
 }
 
-// -- system health ---------------------------------------------------------------------------
-
-/**
- * The health cards of the console, as `{key, label, value, tone}` (tone: 'ok',
- * 'warn', 'bad' or '' for a plain counter). `system` is the overview `system`
- * object after `sanitizeOverview`; missing fields become neutral dashes.
- */
 /** @param {AdmSystem|null|undefined} system @returns {{key: string, label: string, value: string, tone: string}[]} */
 export function healthCards(system) {
   const s = system || {};
@@ -324,14 +285,11 @@ export function healthCards(system) {
   ];
 }
 
-// -- users & machines: filter, sort ----------------------------------------------------------
-
 /** @param {unknown} v @returns {string} */
 function normText(v) {
   return String(v == null ? '' : v).toLowerCase().trim();
 }
 
-/** True when one of the fields matches every word of the query. */
 /** @param {string} query @param {unknown[]} fields @returns {boolean} */
 function matches(query, fields) {
   const words = normText(query).split(/\s+/).filter(Boolean);
@@ -340,11 +298,6 @@ function matches(query, fields) {
   return words.every((w) => hay.includes(w));
 }
 
-/**
- * The accounts of the overview, filtered by free query (login, display name)
- * and sorted: 'created' (oldest first, the serving order), 'login',
- * 'machines' (most machines first), 'sessions' (most open sessions first).
- */
 /** @param {AdmUser[]|null|undefined} users @param {{query?: string, sort?: string}} [opts] @returns {AdmUser[]} */
 export function filterUsers(users, { query = '', sort = 'created' } = {}) {
   const list = (users || []).filter((u) => matches(query, [u.login, u.display_name]));
@@ -358,11 +311,6 @@ export function filterUsers(users, { query = '', sort = 'created' } = {}) {
   return [...list].sort(by[sort] || by.created);
 }
 
-/**
- * The machines of the overview, filtered by free query (name, owner) and by
- * state ('all' | 'online' | 'retired'), active machines first, then by owner
- * and name — the serving order.
- */
 /** @param {AdmMachine[]|null|undefined} machines @param {{query?: string, filter?: string}} [opts] @returns {AdmMachine[]} */
 export function filterMachines(machines, { query = '', filter = 'all' } = {}) {
   return (machines || []).filter((m) => {
@@ -372,8 +320,6 @@ export function filterMachines(machines, { query = '', filter = 'all' } = {}) {
   });
 }
 
-// -- strict allowlist ------------------------------------------------------------------------
-
 const SYSTEM_FIELDS = ['version', 'commit', 'db_ok', 'active_sessions', 'active_machines',
   'pending_enrollments', 'unknown_migrations'];
 const USER_FIELDS = ['id', 'login', 'display_name', 'platform_admin', 'state',
@@ -382,7 +328,7 @@ const ORG_FIELDS = ['id', 'name', 'member_count', 'team_count'];
 const MACHINE_FIELDS = ['name', 'owner_login', 'owner_name', 'online', 'retired',
   'last_seen_at'];
 
-/** The allowlisted fields of a record, the others dropped. @param {unknown} src @param {string[]} fields @returns {Record<string, unknown>} */
+/** Allowlisted fields only, others dropped. @param {unknown} src @param {string[]} fields @returns {Record<string, unknown>} */
 function pick(src, fields) {
   /** @type {Record<string, unknown>} */
   const out = {};
@@ -392,12 +338,7 @@ function pick(src, fields) {
   return out;
 }
 
-/**
- * The overview reduced to the fields the console knows: anything else the
- * server might carry — a thread subject, a message body, a credential — is
- * dropped here, before any rendering. The allowlist is the contract; the
- * tests pin it.
- */
+// Strict allowlist: drop any thread, message, or credential fields before rendering.
 /**
  * @param {unknown} data
  * @returns {{system: AdmSystem, users: AdmUser[], organizations: AdmOrg[], machines: AdmMachine[]}}
@@ -408,8 +349,7 @@ export function sanitizeOverview(data) {
   const rows = (list, fields) => (Array.isArray(list) ? list : [])
     .filter((x) => x && typeof x === 'object')
     .map((x) => pick(x, fields));
-  // The allowlist keeps the typed fields only: `id` and the counters come from the server's
-  // own serializer, which always writes them.
+  // Server serializer guarantees id and counters on allowlisted rows.
   return {
     system: /** @type {AdmSystem} */ (pick(d.system, SYSTEM_FIELDS)),
     users: /** @type {AdmUser[]} */ (rows(d.users, USER_FIELDS)),
@@ -419,9 +359,6 @@ export function sanitizeOverview(data) {
 }
 
 /**
- * The rows of the functional telemetry section, from GET /api/v3/admin/telemetry/functional: one
- * per tracked endpoint of its `endpoints` list. An absent or empty list gives no row, and the
- * section is not shown.
  * @param {{endpoints?: Array<{route: string, method: string, count: number, p95_ms: number}> | null} | null | undefined} telemetry
  * @returns {Array<{name: string, summary: string, detail: string}>}
  */

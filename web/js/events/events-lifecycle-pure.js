@@ -1,10 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — events-lifecycle-pure.js: the lines about the life of a thread and of its participants: opening,
- * goal, launches, invitations, arrivals, departures, ends, closing, renames.
- * Each renderer takes the `event_data` and the line, and returns `{famille, ton, qui, texte,
- * ...}`, or null to leave the line to the neutral rendering (the server's text). Pure.
- */
 
 import { renderHandoffEvent } from './handoff-events-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -17,22 +11,16 @@ import { PROVIDER_LABEL, actorName, detail, becauseNote, chainNote, creditProvid
 /** @typedef {import('./events-shared-pure.js').ThreadLine} ThreadLine */
 
 /**
- * The data of the event named K, as the server serves it (one shape per event name).
  * @template {keyof import('../../../tests/front/types/api.generated.js').EventDataByName} K
  * @typedef {import('../../../tests/front/types/api.generated.js').EventDataByName[K]} EventDataOf
  */
 
 
 /**
- * The guest of a gateway line: who was invited, who joined, who was removed.
  * @param {string} event @param {EventPayload} d @returns {string}
  */
 const gatewayGuest = (event, d) => String((event === 'invited' ? d.invitee : event === 'joined' ? d.participant : d.removed) || '');
 
-/**
- * The life of a guest by code (`cause == 'gateway'`): the guest is the invitee, the
- * participant or the removed one, the actor the person acting.
- */
 /**
  * @param {string} event
  * @param {EventPayload} d
@@ -56,7 +44,6 @@ export function gatewayRendering(event, d) {
 }
 
 /**
- * Was the participant removed by the system itself (a session that ended, a muted one…)?
  * @param {EventPayload} d @returns {boolean}
  */
 export function removedBySystem(d) {
@@ -65,10 +52,6 @@ export function removedBySystem(d) {
   return !!d.actor && d.actor.kind === 'system';
 }
 
-/**
- * Leaving the thread, all routes ("domain/events.py::_retrait"), with the display name; the
- * consequences (creation passed on, mandate lifted) stay in the detail.
- */
 /** @param {EventPayload} d @returns {string} */
 function withdrawalText(d) {
   const who = readableName(d.removed);
@@ -82,22 +65,18 @@ function withdrawalText(d) {
 }
 
 /**
- * Who left: the name its departure detail carries, else the address.
  * @param {any} d @returns {string}
  */
 const leftName = (d) => (d.who_detail && d.who_detail.name) || d.who || '';
 
 /**
- * How long a thread was silent before it closed itself: the days text, else the count.
  * @param {any} d @returns {string|number|undefined}
  */
 export const closedColdDays = (d) => (d.days_text ? d.days_text : (d.days > 0 ? d.days : undefined));
 
-/** The renderers of the thread itself (opening, goal, closing, renames), by event kind. */
 const THREAD_RENDERERS = {
   /** @param {EventDataOf<'opened'>} d */
   opened: (d) => {
-    // "Without me": opened for others, the creator does not enter.
     const link = d.outside ? tp('ev.for') : tp('ev.with');
     const withIt = Array.isArray(d.with) ? `${link}${d.with.map(readableName).join(', ')}` : '';
     const forWhom = d.launch ? tp('ev.to_launch') : withIt;
@@ -117,8 +96,7 @@ const THREAD_RENDERERS = {
   /** @param {EventDataOf<'closed'>} d */
   closed: (d) => {
     const who = readableName(actorName(d));
-    // Conclusion proposed, not required: without it, "Emma a fermé le fil", nothing
-    // invented.
+    // Conclusion is optional; never invent one when absent.
     return { famille: 'fermeture', ton: null, qui: who,
       texte: tp('ev.closed_thread', { qui: who }) + (d.conclusion ? tp('ev.conclusion', { texte: d.conclusion }) : '') };
   },
@@ -129,7 +107,7 @@ const THREAD_RENDERERS = {
   },
   /** @param {EventDataOf<'closed_no_agent'>} d */
   closed_no_agent: (d) => {
-    // The wake-ups the close cancelled are named, never dropped silently.
+    // Cancelled wake-ups are listed explicitly, never silently dropped.
     const list = Array.isArray(d.wakeups) ? d.wakeups : [];
     const named = list.map((w) => `#${w.number} « ${w.start} »`).join(', ');
     return { famille: 'echec', ton: 'warn', qui: null,
@@ -160,7 +138,6 @@ const THREAD_RENDERERS = {
   },
 };
 
-/** The renderers of its participants (launches, invitations, arrivals, departures, ends). */
 const PARTICIPANT_RENDERERS = {
   /** @param {EventDataOf<'launch'>} d */
   launch: (d) => {
@@ -183,7 +160,7 @@ const PARTICIPANT_RENDERERS = {
     if (isStructuredSpawnRefusal(first.event, d)) {
       return renderSpawnRefusal(d);
     }
-    // The breaker of automatic handoffs: no reason, only how many were given up.
+    // Auto-handoff circuit breaker omits reason and reports abandoned count only.
     if (!d.reason && (d.abandoned_auto ?? 0) > 0) {
       return { famille: 'echec', ton: 'warn', qui: null,
         texte: tp('ev.auto_handoffs_suspended', { n: d.abandoned_auto }) };
@@ -193,7 +170,6 @@ const PARTICIPANT_RENDERERS = {
   },
   /** @param {EventDataOf<'invited'>} d */
   invited: (d) => {
-    // Alert in the thread of a session blocked on exhausted credit.
     if (d.cause === 'credit_exhausted') {
       const c = detail(d.credit);
       const who = sessionName(c.session);
@@ -210,7 +186,7 @@ const PARTICIPANT_RENDERERS = {
     if (d.cause === 'credit_moved') {
       const m = detail(d.credit_moved);
       const who = sessionName(m.session);
-      // A line shown to a team: only that the session changed.
+      // Team-visible line hides subscription/tool/provider details.
       if (!m.tool && !m.provider) {
         return { famille: 'echec', ton: 'warn', qui: who, texte: tp('ev.credit_changed', { qui: who }) };
       }
@@ -224,12 +200,12 @@ const PARTICIPANT_RENDERERS = {
     if (d.cause === 'turn_cut_wait') {
       const c = detail(d.credit);
       const who = sessionName(c.session);
-      // A line shown to a team names no subscription.
+      // Team-visible line omits subscription name.
       const text = creditProvider(c) ? tp('ev.turn_cut_wait', { qui: who, fournisseur: creditProvider(c) }) : tp('ev.turn_cut_wait_bare', { qui: who });
       return { famille: 'echec', ton: 'warn', qui: who, texte: text };
     }
     if (d.cause === 'zdr') {
-      // A client's project meets a subscription that is not ZDR (domain/thread_zdr.go).
+      // Client project matched a non-ZDR subscription (server/internal/domain/thread_zdr.go).
       const z = detail(d.zdr);
       return z.client
         ? { famille: 'echec', ton: 'warn', qui: null,
@@ -262,14 +238,13 @@ const PARTICIPANT_RENDERERS = {
   /** @param {EventDataOf<'joined'>} d */
   joined: (d) => {
     const who = readableName(d.participant);
-    // A launched session whose launcher imposed a choice: by whom, and why.
     const note = d.cause === 'launch' ? becauseNote(d) + chainNote(d) : '';
     const launcher = note && actorName(d) ? tp('ev.launched_by', { qui: readableName(actorName(d)) }) : '';
     if (d.cause === 'launch') {
       return { famille: 'arrivee', ton: 'live', qui: who,
         texte: tp('ev.joined_thread', { qui: who }) + launcher + note };
     }
-    // Came in by itself: the line says so, and why (#943).
+    // Self-joined participant: include entry reason (#943).
     return { famille: 'arrivee', ton: 'live', qui: who,
       texte: tp('ev.came_on_own', { qui: who }) + entryReason(d) };
   },
@@ -280,7 +255,7 @@ const PARTICIPANT_RENDERERS = {
   },
   /** @param {EventDataOf<'left'>} d */
   left: (d) => {
-    if (d.auto) return null; // automatic departure: the server's text (neutral)
+    if (d.auto) return null; // auto departure: fall back to neutral server text
     const who = readableName(leftName(d));
     return { famille: 'sortie', ton: null, qui: who,
       texte: tp('ev.left_thread', { qui: who }) + (d.reason ? tp('ev.reason_label', { raison: d.reason }) : '') };
@@ -297,7 +272,7 @@ const PARTICIPANT_RENDERERS = {
   },
   /** @param {EventDataOf<'end_failed'>} d */
   end_failed: (d) => {
-    // An end that failed before any session was known: only the action is.
+    // Failure before session existed: report action id only.
     if (!d.session && Number(d.action) > 0) {
       return { famille: 'echec', ton: 'warn', qui: null,
         texte: tp('ev.orphan_end_failed', { action: d.action, raison: d.reason }) };
@@ -307,5 +282,4 @@ const PARTICIPANT_RENDERERS = {
   },
 };
 
-/** The renderers of this family, keyed by event kind. */
 export const LIFECYCLE_RENDERERS = { ...THREAD_RENDERERS, ...PARTICIPANT_RENDERERS };

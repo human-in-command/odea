@@ -1,10 +1,3 @@
-/*
- * Odea v2 — the user's interface, sketch.js:
- * Quick sketch board built into a thread's composer: the drawer, its actions (undo, redo,
- * clear, background, size) and two-layer PNG export with `iTXt odea:croquis` metadata.
- * Settings in `sketch-palette.js`, pointer gestures in `sketch-gestures.js`, the floating
- * text field in `sketch-text-field.js`, canvas primitives in `sketch-render.js`.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { h } from '../core/core.js';
@@ -25,11 +18,10 @@ const WIDTH = DEFAULT_CANVAS[0];
 const HEIGHT = DEFAULT_CANVAS[1];
 const EXPORT_SCALE = 2;
 
-// Keeps the background image of a pending sketch in memory while the tab lives.
+// Retain background images for pending sketch edits in memory (keyed by File).
 /** @type {WeakMap<File, BackgroundImage>} */
 const backgroundsByFile = new WeakMap();
 
-/** The controls of the bar besides the palette, and the line under the board. */
 function boardControls() {
   return {
     counter: h('span', { class: 'crq-compteur' }),
@@ -45,7 +37,6 @@ function boardControls() {
 }
 
 /**
- * The drawer: the bar, the board and the footer.
  * @param {ReturnType<typeof boardControls>} controls
  * @param {ReturnType<typeof sketchPalette>} palette
  * @param {HTMLCanvasElement} canvas
@@ -72,7 +63,6 @@ function drawerEl(controls, palette, canvas, textInput) {
 }
 
 /**
- * The keyboard of the drawer: undo, redo, Escape and the digit of each tool.
  * @param {HTMLElement} drawer
  * @param {{ textInput: HTMLInputElement, undo: () => void, redo: () => void, escape: () => void,
  *   chooseTool: (id: string) => void }} actions
@@ -104,8 +94,7 @@ function wireKeyboard(drawer, { textInput, undo, redo, escape, chooseTool }) {
 }
 
 /**
- * The board as a PNG file that carries its scene.
- * @param {HTMLCanvasElement} canvas already painted
+ * @param {HTMLCanvasElement} canvas
  * @param {import('./sketch-pure.js').SketchObject[]} objects
  * @param {boolean} withBackground
  * @param {string} [forceName]
@@ -122,8 +111,6 @@ async function exportFile(canvas, objects, withBackground, forceName) {
 }
 
 /**
- * The painted board: its canvas, the palette and gestures that draw on it, its background
- * image, and the undo, redo, clear and background controls of the bar.
  * @param {ReturnType<typeof boardControls>} controls
  */
 function sketchSurface(controls) {
@@ -222,8 +209,6 @@ function sketchSurface(controls) {
 }
 
 /**
- * The sketch zone of a composer: its button, its drawer, and what it does with the pending
- * files of `attachments`.
  * @param {{ attachments: { replaceOrAdd: (old: PendingFile | null, file: File, name?: string, isSketch?: boolean) => void },
  *   focusText?: () => void }} parts
  */
@@ -290,7 +275,6 @@ export function sketchZone({ attachments, focusText }) {
     escape: () => { close(); if (focusText) focusText(); },
   });
 
-  /** Puts the board in the pending files of the message. */
   async function attach() {
     text.validate(false);
     if (surface.isEmpty()) {
@@ -313,7 +297,6 @@ export function sketchZone({ attachments, focusText }) {
   }
   controls.join.addEventListener('click', () => { attach(); });
 
-  /** Reopens a pending file on the board: a sketch with its objects, an image as background. */
   async function editPending(/** @type {PendingFile | null} */ entry) {
     if (!entry || !entry.file) return;
     try {

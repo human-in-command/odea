@@ -1,18 +1,5 @@
-/*
- * Odea v2 — the user's interface, passkeys-pure.js:
- * passkeys, in addition to the code: converting the options the server returns (JSON,
- * base64url) into what `navigator.credentials` expects (ArrayBuffer), and the browser's
- * response into the JSON the server checks; the line of a passkey in "My sign-in methods".
- *
- * Recent browsers can do these conversions themselves
- * (`PublicKeyCredential.parseCreationOptionsFromJSON`, `toJSON()`): they are used when they
- * exist, these functions are the fallback.
- *
- * Pure logic (neither DOM nor network; imports only the translation, `tp` of i18n-pure.js):
- * unit tests in tests/front/admin/passkeys.test.mjs.
- */
-
 // @ts-check
+// Fallback for browsers lacking PublicKeyCredential.parseCreationOptionsFromJSON / toJSON.
 
 import { tp } from '../i18n/i18n-pure.js';
 
@@ -79,7 +66,6 @@ import { tp } from '../i18n/i18n-pure.js';
  */
 
 /**
- * base64url (without `=`) → ArrayBuffer.
  * @param {string|null|undefined} text
  * @returns {ArrayBuffer}
  */
@@ -92,7 +78,6 @@ export function deB64url(text) {
 }
 
 /**
- * ArrayBuffer (or view) → base64url without `=`.
  * @param {ArrayBuffer|ArrayBufferView} buf
  * @returns {string}
  */
@@ -108,7 +93,6 @@ export function enB64url(buf) {
 const withIds = (list) => (list || []).map((c) => ({ ...c, id: deB64url(c.id) }));
 
 /**
- * The registration options (server JSON) → `publicKey` of `navigator.credentials.create`.
  * @param {PasskeyOptionsJson} json
  * @returns {PasskeyCreationOptions}
  */
@@ -119,7 +103,6 @@ export function creationOptions(json) {
 }
 
 /**
- * The sign-in options (server JSON) → `publicKey` of `navigator.credentials.get`.
  * @param {PasskeyOptionsJson} json
  * @returns {PasskeyRequestOptions}
  */
@@ -131,8 +114,6 @@ export function requestOptions(json) {
 }
 
 /**
- * The browser response (`PublicKeyCredential`) → the JSON the server checks (the shape of
- * `toJSON()`).
  * @param {PasskeyCredential} cred
  * @returns {PasskeyCredentialJson}
  */
@@ -153,9 +134,8 @@ export function credentialJson(cred) {
     authenticatorAttachment: cred.authenticatorAttachment || null };
 }
 
+// Return null on user cancellation (NotAllowedError/AbortError) so no error banner shows.
 /**
- * The message of a browser refusal (the user cancelled, the time ran out, the device
- * cannot); null for a cancellation, which deserves no message.
  * @param {{name?: string, message?: string}|null|undefined} e
  * @returns {string|null}
  */
@@ -169,8 +149,6 @@ export function browserMessage(e) {
 }
 
 /**
- * A line of "My sign-in methods": `{ title, detail }`. `when` formats a date (injected: the
- * core.js function).
  * @param {PasskeyFactor} f
  * @param {(iso: string) => string} when
  * @returns {PasskeyFactorLine}

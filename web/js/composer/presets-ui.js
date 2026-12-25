@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, presets-ui.js: the management panel of message presets,
- * shared by the "For You" card (for-you.js) and the shortcut row of a thread (thread.js). The
- * list (title + edit / delete) and the form, empty to create, prefilled by "Edit"; partial
- * PATCH. Each write rereads the list (cache of composer.js) and warns the bus subscribers.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { api, clear, errorBox, h } from '../core/core.js';
@@ -16,17 +8,13 @@ import { lengthWarning, loadPresets } from './composer.js';
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiPreset} Preset */
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 
-/** The fields of the form: title, content and the place of the button. */
 function presetForm() {
   const title = h('input', { class: 'pt-field', type: 'text', maxlength: '100',
     placeholder: tp('presets.title_ph'), 'aria-label': tp('presets.title_aria') });
-  // The content of a preset follows the cap of a message (MESSAGE_MAX of
-  // message-length-pure.js): no more maxlength cutting a paste without warning; the warning
-  // follows typing and the server refuses the excess.
+  // Omit maxlength so pastes are not silently truncated; server validates MESSAGE_MAX.
   const content = h('textarea', { class: 'pt-field', rows: '3',
     placeholder: tp('presets.body_ph'), 'aria-label': tp('presets.body_aria') });
   const warning = lengthWarning(content);
-  // Where the shortcut has its button, at creation as at editing.
   const place = h('select', { class: 'pt-field' },
     ...PLACES.map((l) => h('option', { value: l, text: t('presets.where_' + l) })));
   const placeLabel = h('label', { class: 'pt-pplace' },
@@ -41,7 +29,6 @@ function presetForm() {
 }
 
 /**
- * A row of the list: title, place, "Edit", and "Delete" which asks to confirm.
  * @param {Preset} p
  * @param {(preset: Preset) => void} onEdit
  * @param {(preset: Preset, confirmation: HTMLElement) => void} onDelete
@@ -65,7 +52,6 @@ function presetRow(p, onEdit, onDelete) {
 }
 
 /**
- * What a PATCH of `edited` sends: only the fields that changed.
  * @param {Preset} edited
  * @param {string} title
  * @param {string} content
@@ -80,10 +66,6 @@ function changedFields(edited, title, content, place) {
   return body;
 }
 
-/**
- * A management panel: `{ panel, open(), close() }`. `panel` is hidden until opened; its
- * click does not bubble (the For You card opens the thread on click).
- */
 export function presetsPanel() {
   const gList = h('div', { class: 'pt-plist' });
   const gstat = h('div', { role: 'status' });
@@ -97,6 +79,7 @@ export function presetsPanel() {
       h('span', { class: 'cmp-hint', text: tp('presets.shared_hint') }),
       h('span', { class: 'pt-fill' }), save),
     gstat);
+  // Stop click bubbling to parent For You card which opens the thread.
   panelG.addEventListener('click', (/** @type {Event} */ ev) => ev.stopPropagation());
   panelG.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => { if (ev.key === 'Escape') closeManagement(); });
   /** @type {Preset | null} the preset being edited, null: creation */
@@ -135,11 +118,10 @@ export function presetsPanel() {
       if (e.status !== 401) clear(gstat).appendChild(errorBox(e));
       return;
     }
-    if (inEdition && inEdition.id === p.id) resetForm(); // the edited one disappeared: back to creation
+    if (inEdition && inEdition.id === p.id) resetForm();
     clear(gstat).appendChild(h('div', { class: 'ok-line', text: tp('presets.deleted') }));
     refreshManagement();
   }
-  /** Creates, or patches the edited preset, then rereads the list. */
   async function savePreset() {
     const title = form.title.value;
     const content = form.content.value;
@@ -163,7 +145,7 @@ export function presetsPanel() {
         await /** @type {Promise<Reply<'POST /api/v3/admin/presets'>>} */ (api('POST', '/api/v3/admin/presets', body));
       }
     } catch (e) {
-      // 422 (bounds, anti-secrets): the error shows, the input stays
+      // Keep user input intact on 422 validation errors (bounds, anti-secrets).
       if (e.status !== 401) clear(gstat).appendChild(errorBox(e));
       save.disabled = false;
       return;
@@ -178,7 +160,7 @@ export function presetsPanel() {
     resetForm();
     clear(gstat);
     panelG.hidden = false;
-    refreshManagement(); // the panel shows the real state, not the page cache
+    refreshManagement(); // force fresh fetch for ground truth rather than page cache
     form.title.focus();
   }
   function closeManagement() {

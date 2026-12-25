@@ -1,18 +1,6 @@
-/*
- * Odea v2 — the user's interface, admin-conduct-pure.js:
- * pure logic for the compact "Discipline and guardrails" card in the /admin
- * console: strict allowlist sanitization of GET /api/v3/admin/telemetry/functional
- * (`conduct` block, zero private thread/message/goal content), EN/FR labels for
- * every conduct rule, 7d/30d window view model, follow-rate formatting and
- * tone classification.
- *
- * Pure logic (neither DOM nor network; imports only `currentAppLanguage` of
- * i18n-pure.js): unit tests in tests/front/admin/admin-conduct.test.mjs.
- */
 // @ts-check
 
 /**
- * Telemetry block shapes of GET /api/v3/admin/telemetry/functional.
  * @typedef {import('../../../tests/front/types/api.js').AdminConductTelemetry} AdminConductTelemetry
  * @typedef {import('../../../tests/front/types/api.js').ConductWindowReport} ConductWindowReport
  * @typedef {import('../../../tests/front/types/api.js').ConductTotals} ConductTotals
@@ -100,13 +88,12 @@ const CONDUCT_LABELS = {
   },
 };
 
-/** The active language of the console ('en' | 'fr'; 'fr' before i18n.js runs). */
+// Fallback to 'fr' before i18n.js initializes.
 /** @returns {'en'|'fr'} */
 function conductLang() {
   return currentAppLanguage() === 'en' ? 'en' : 'fr';
 }
 
-/** A conduct-card label in the active language, with `{var}` interpolation. */
 /** @param {string} key @param {Record<string, string|number>|null} [vars] @returns {string} */
 export function conductT(key, vars) {
   const lang = conductLang();
@@ -117,7 +104,6 @@ export function conductT(key, vars) {
   return txt;
 }
 
-/** Human-readable localized label for a conduct rule slug, falling back to the raw slug. */
 /** @param {string|null|undefined} rule @returns {string} */
 export function conductRuleLabel(rule) {
   const slug = String(rule || '').trim();
@@ -126,8 +112,6 @@ export function conductRuleLabel(rule) {
   const lang = conductLang();
   return (CONDUCT_LABELS[lang] && CONDUCT_LABELS[lang][key]) ?? CONDUCT_LABELS.fr[key] ?? slug;
 }
-
-// -- strict allowlist sanitization -----------------------------------------------------------
 
 /** Untrusted input, read field by field and never trusted. @typedef {Record<string, unknown>} Loose */
 
@@ -196,11 +180,7 @@ function sanitizeWindow(raw, defaultDays) {
   };
 }
 
-/**
- * Extracts and allowlists the `conduct` block from GET /api/v3/admin/telemetry/functional.
- * Drops every unknown field so private content can never reach /admin.
- * Returns null when the payload does not carry a `conduct` object.
- */
+// Strict allowlist: drop unknown fields so private content never reaches /admin.
 /** @param {unknown} payload @returns {AdminConductTelemetry|null} */
 export function sanitizeConductTelemetry(payload) {
   if (!payload || typeof payload !== 'object') return null;
@@ -215,9 +195,6 @@ export function sanitizeConductTelemetry(payload) {
   };
 }
 
-// -- formatting & view model -----------------------------------------------------------------
-
-/** Formats a follow rate in [0, 1] as a compact percentage string, or '—' when absent. */
 /** @param {number|null|undefined} rate @returns {string} */
 function formatFollowRate(rate) {
   if (rate === null || rate === undefined) return conductT('cond.none');
@@ -227,7 +204,6 @@ function formatFollowRate(rate) {
   return `${pct} %`;
 }
 
-/** Tone class for a follow rate ('ok' | 'warn' | 'bad' | ''). */
 /** @param {number|null|undefined} rate @param {number} [reminded] @returns {string} */
 function followRateTone(rate, reminded) {
   if (!reminded || rate === null || rate === undefined || !Number.isFinite(Number(rate))) return '';
@@ -237,14 +213,12 @@ function followRateTone(rate, reminded) {
   return 'bad';
 }
 
-/** Tone class for a blocked counter ('warn' | ''). */
 /** @param {number} blocked @returns {string} */
 export function blockedTone(blocked) {
   return nonNegInt(blocked) > 0 ? 'warn' : '';
 }
 
 /**
- * One rule row of the card.
  * @typedef {object} ConductRuleView
  * @property {string} rule
  * @property {string} label
@@ -258,7 +232,6 @@ export function blockedTone(blocked) {
  */
 
 /**
- * One agent row of the card.
  * @typedef {object} ConductAgentView
  * @property {number} agent_id
  * @property {string} handle
@@ -272,7 +245,6 @@ export function blockedTone(blocked) {
  */
 
 /**
- * One key figure of the card.
  * @typedef {object} ConductKpi
  * @property {string} key
  * @property {string} label
@@ -281,7 +253,6 @@ export function blockedTone(blocked) {
  */
 
 /**
- * The render model of the "Discipline and guardrails" card.
  * @typedef {object} ConductCardModel
  * @property {boolean} available
  * @property {string} windowKey
@@ -293,10 +264,6 @@ export function blockedTone(blocked) {
  * @property {number} extraAgentCount
  */
 
-/**
- * Builds the compact render model for the "Discipline and guardrails" card
- * from a sanitized conduct telemetry object and active window ('7d' | '30d').
- */
 /** @param {AdminConductTelemetry|null} sanitized @param {string} [windowKey] @param {{maxAgents?: number}} [opts] @returns {ConductCardModel} */
 export function buildConductCardModel(sanitized, windowKey = '7d', { maxAgents = 8 } = {}) {
   const activeKey = windowKey === '30d' ? '30d' : '7d';

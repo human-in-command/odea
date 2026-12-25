@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — events-shared-pure.js: the helpers every event renderer shares (display names,
- * the `event_data` of a message, the notes appended to an arrival line, the parts of a
- * "credit exhausted" line). Pure: no DOM, no network.
- */
 
 import { localizedPublicName } from '../participants/agent-name-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -11,10 +6,8 @@ import { chainRefusalList } from '../participants/spawn-refusal-pure.js';
 import { dateTime } from '../wakeups/wakeups-display-pure.js';
 import { providerName } from '../core/tools.js';
 
+// Read `event_data` via permissive EventPayload union; `_merged*` fields are screen-only merges.
 /**
- * A thread line as the renderers read it: the server's message, with its `event` and `event_data`
- * read through the `EventPayload` view (the contract's kind union has no field in common with
- * what the renderers read). `_mergedFiles` and `_mergedCarrierIds` are the screen's own merges.
  * @typedef {Omit<import('../../../tests/front/types/api.generated.js').MessagingMessageItemResponse, 'event_data'> & {
  *   event_data?: EventPayload,
  *   _mergedFiles?: import('../attachments/attachments-carrier-pure.js').FileEntry[],
@@ -22,8 +15,6 @@ import { providerName } from '../core/tools.js';
  */
 
 /**
- * A rendered line: its family, its tone, the name that opens the sentence and the sentence.
- * `libelle`, `document`, `bloc`, `demande` and `titre` are set only by the kinds that carry them.
  * @typedef {{famille: string, ton: string | null, qui: string | null, texte: string,
  *   libelle?: string | null, document?: number | null, bloc?: number | string | null,
  *   demande?: ThreadLine | null, titre?: string | null, quiRetire?: string | null,
@@ -31,20 +22,15 @@ import { providerName } from '../core/tools.js';
  */
 
 /**
- * A subscription line of a "credit exhausted" event.
  * @typedef {{provider?: string | null, provider_label?: string | null, window?: string | null,
  *   client_zdr?: boolean | null, resets_at?: string | null, reset_time?: string | null}} CreditLine
  */
 
 /**
- * A "not ZDR" line: the subscription and the sessions of the client's project on it.
  * @typedef {{subscription?: string | null, label?: string | null, sessions?: string[] | null}} ZdrLine
  */
 
 /**
- * The `event_data` of a line, read with every key optional: each field the screens read, typed
- * as the server sends it. A field is the union over the kinds that carry it (see EventDataByName
- * for the exact shape of each kind).
  * @typedef {object} EventPayload
  * @property {string} [state] the state of a document line (`draft`) or of a launch or a gateway proposal
  * @property {number[]} [attachment_ids] the attachments of a document ready for review
@@ -186,23 +172,18 @@ import { providerName } from '../core/tools.js';
  */
 
 /**
- * The data of the event named K, as the server serves it (one shape per event name).
  * @template {keyof import('../../../tests/front/types/api.generated.js').EventDataByName} K
  * @typedef {import('../../../tests/front/types/api.generated.js').EventDataByName[K]} EventDataOf
  */
 
 /**
- * A detail an event may lack, read with every key optional.
  * @template T
  * @param {T | undefined} v
  * @returns {Partial<T>}
  */
 export const detail = (v) => v || {};
 
-// The parts of a "credit exhausted" line: the subscription, the window and when it resets.
-
 /**
- * The name of a subscription's provider, as the screens say it.
  * @param {string | null | undefined} provider @returns {string}
  */
 export const PROVIDER_LABEL = (provider) => providerName(provider);
@@ -218,13 +199,11 @@ export function creditWindow(c) {
   return c.window || tp('ev.quota');
 }
 
-/** What a session out of credit waits for: on a client project, no other subscription. */
 /** @param {CreditLine} c @returns {string} */
 export function creditWait(c) {
   return tp(c.client_zdr ? 'ev.client_zdr_waits' : 'ev.waiting_resume');
 }
 
-/** The subscription of a "not ZDR" line, and the sessions of the client's project on it. */
 /** @param {ZdrLine} z @returns {string} */
 export const zdrSubscription = (z) => {
   const sub = z && z.subscription ? String(z.subscription).trim() : '';
@@ -244,10 +223,6 @@ export function creditResumption(c) {
 }
 
 /**
- * The display name of an `event_data` value, which until then carried technical addresses.
- * See the module header.
- */
-/**
  * @param {string | null | undefined} s
  * @returns {string}
  */
@@ -255,65 +230,46 @@ export function readableName(s) {
   if (s == null) return tp('ev.a_session');
   const raw = String(s).trim();
   if (!raw) return tp('ev.a_session');
-  // The session code after # ("…@nomade#Parti socialiste"), before anything: a role can
-  // itself carry quotation marks ("Conducteur du cycle « … »").
+  // Extract #code first because roles can contain guillemets.
   const hash = raw.indexOf('#');
   if (hash !== -1 && !raw.slice(hash + 1).includes('@')) {
     const code = raw.slice(hash + 1).trim();
     if (code) return code;
   }
-  // The quoted role at the end of the address ("…@workstation « Expert UX »").
   const roleName = raw.match(/«\s*([^»]+)»\s*$/);
   if (roleName) return roleName[1].trim();
   const atSign = raw.indexOf('@');
   if (atSign === -1) return localizedPublicName(raw);
   const local = raw.slice(0, atSign).trim();
   if (!local) return raw;
-  // A handle without a hyphen is a human's: their name, capitalized.
+  // Handles without hyphens are humans; agent handles carry repo-tool.
   if (!local.includes('-')) return local.charAt(0).toUpperCase() + local.slice(1);
-  return local; // an agent: repository-tool, without the machine
+  return local;
 }
 
-/**
- * The session a value names: the readable name of an address that may carry the role
- * ("…@workstation « Expert UX »") or the code ("…#Lot 638").
- */
 /** @param {string | null | undefined} s @returns {string} */
 export const sessionName = (s) => readableName(s);
 
 /**
- * The name an event's actor carries; '' when it names nobody.
  * @param {{actor?: {name?: string | null} | null} | null | undefined} d
  * @returns {string}
  */
 export const actorName = (d) => (d && d.actor && typeof d.actor.name === 'string' ? d.actor.name : '');
 
 /**
- * `event_data` of a message, always an object (the database carries JSON; an older line,
- * nothing).
- */
-/**
  * @param {ThreadLine | null | undefined} m
  * @returns {EventPayload}
  */
 export const payload = (m) => (m && typeof m.event_data === 'object' && m.event_data) || {};
 
-/**
- * What an agent said when it imposed the tool, model or effort of a session it launched
- * (`because`, written by the server on the arrival line): ` : « … »`, or nothing. The text is
- * the agent's own, never verified: it goes through `textContent` like the rest of the line.
- */
+// Agent-supplied `because` text is untrusted; render via textContent.
 /** @param {{because?: string | null} | null | undefined} d @returns {string} */
 export function becauseNote(d) {
   const reason = d && typeof d.because === 'string' ? d.because.replace(/\s+/g, ' ').trim() : '';
   return reason ? tp('ev.because_note', { raison: reason }) : '';
 }
 
-/**
- * The note of a launch chain's start line (#1007): the subscription the session started
- * with, and what was refused before, each with its cause — ` : « … »`-style, appended to
- * the arrival line. An older line has no `refusals`: nothing is invented.
- */
+// Launch chain origin and prior refusals (#1007); omit when absent on legacy lines.
 /** @param {{provider?: string | null, refusals?: unknown} | null | undefined} d @returns {string} */
 export function chainNote(d) {
   const provider = d && typeof d.provider === 'string' ? d.provider.trim() : '';
@@ -321,10 +277,7 @@ export function chainNote(d) {
   return provider && refusals ? tp('ev.chain_note', { fournisseur: provider, refus: refusals }) : '';
 }
 
-/**
- * Why a participant entered (`reason`, written by the server on the arrival line): `: …`, or nothing. An older line has no reason: the sentence
- * then stops after the name, and no reason is invented (#943).
- */
+// Entry reason (#943); omit when absent on legacy lines.
 /** @param {{reason?: unknown} | null | undefined} d @returns {string} */
 export function entryReason(d) {
   const raw = d ? d.reason : '';
@@ -333,12 +286,7 @@ export function entryReason(d) {
 }
 
 /**
- * Does the ⏳ line carry the session's ✅ (`reactions`: the pills of the message, `{emoji,
- * …}`)?
- */
-/**
  * @param {{event?: string | null, reactions?: Array<{emoji?: string | null} | null> | null} | null | undefined} m
- *   a thread line, or a message of the page: only the event and its pills are read
  * @returns {boolean}
  */
 export function awaitingDelivery(m) {

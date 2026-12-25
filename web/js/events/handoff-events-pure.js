@@ -1,15 +1,6 @@
-/*
- * Odea v2 — handoff-events-pure.js: pure rendering for the three lifecycle
- * system lines emitted on a handoff (note deposited, successor launched, and
- * takeover completed). Shared by classic handoffs and warm hibernation.
- *
- * Pure logic (neither DOM nor network).
- */
-
 // @ts-check
 
 /**
- * The `event_data` of a handoff lifecycle system line.
  * @typedef {object} HandoffEventData
  * @property {string} [stage]
  * @property {string} [predecessor]
@@ -32,7 +23,6 @@
  */
 
 /**
- * The rendered system line.
  * @typedef {object} HandoffEventView
  * @property {string} famille
  * @property {string|null} ton
@@ -75,10 +65,6 @@ function handoffExtraSuffix(d, includeChanges) {
 }
 
 /**
- * Renders the handoff detail of an `invited` system line (`cause === 'handoff'`).
- * Returns `{ famille, ton, qui, texte }`. Pure.
- */
-/**
  * @param {HandoffEventData} d
  * @param {(name: string) => string} readableName
  * @returns {HandoffEventView}
@@ -109,7 +95,7 @@ export function renderHandoffEvent(d, readableName) {
     };
   }
 
-  // Completed takeover (legacy rows and Stage 3): session keeps its name once.
+  // Legacy rows and Stage 3 takeover: keep session name once.
   const next = String(d.successor || '');
   const same = readableName(next) === readableName(prev);
   const who = same ? readableName(next) : readableName(prev.includes('«') ? prev : next.split('#')[0]);

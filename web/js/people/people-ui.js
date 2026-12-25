@@ -1,10 +1,3 @@
-/*
- * Odea v2 — interface, people-ui.js:
- * shared form/confirmation helpers, invitation code card, platform admin block, and the
- * guest arrival screen (#invitation=<code>) split out of people.js.
- *
- * Native ES module, no build tool; imported lazily through people.js and people-members.js.
- */
 
 import { $, api, call, clear, errorBox, h, tag, when } from '../core/core.js';
 import { codeMatches } from '../admin/logins-pure.js';
@@ -23,13 +16,12 @@ export const ROLE = new Proxy({}, { get: (_, k) => roleLabel(String(k)) });
 export const STATE = new Proxy({}, { get: (_, k) => t('people.state_' + String(k)) || String(k) });
 export const isSyntheticEmail = (/** @type {string | null | undefined} */ e) => typeof e === 'string' && e.endsWith('@odea.local');
 
-/** A status message (success or error) under an action. */
 export function state() {
   return h('div', { class: 'pp-msg', role: 'status' });
 }
 
+// Email format is validated server-side.
 /**
- * The address field of a guest (the server judges the form).
  * @param {string | null} id
  * @param {string} [label]
  */
@@ -48,14 +40,13 @@ export function emailField(id, label) {
 
 /**
  * @param {HTMLElement} msg
- * @param {any} e an error, or the text of a success; `any` because a thrown value has no type, and
- *   an API error is told apart by its `body`
+ * @param {any} e
  */
 export function say(msg, e) {
   clear(msg).appendChild(e instanceof Error || (e && e.body) ? errorBox(e) : h('div', { class: 'ok-line', text: e }));
 }
 
-/** An inline confirmation: returns { button, strip, msg, open }.
+/**
  * @param {string} label
  * @param {string} text
  * @param {() => unknown} action
@@ -95,7 +86,6 @@ export function confirm(label, text, action, reload) {
  * @param {HTMLElement | null} status
  */
 export async function copy(text, status) {
-  // Both callers build the status line next to their copy button.
   const line = /** @type {HTMLElement} */ (status);
   try { await navigator.clipboard.writeText(text); line.textContent = tp('people.copied'); }
   catch (e) { line.textContent = tp('people.copy_manually'); }
@@ -127,8 +117,6 @@ export function codeCard(c, onDismiss) {
         onclick: onDismiss,
       })));
 }
-
-// -- the platform (its admin only) -------------------------------------------------------
 
 /**
  * @param {OtherOrg[]} others
@@ -184,9 +172,7 @@ export function platformView(others, ctx) {
         h('button', { class: 'btn small', type: 'button', text: tp('people.org_create'), onclick: go }), msg)));
 }
 
-// -- the arrival of a guest --------------------------------------------------------------
-
-/** The code of a `#invitation=<code>` link, removed from the address right away. */
+// Strip #invitation=<code> from the URL bar immediately (security).
 export function linkCode() {
   const m = /^#invitation(?:=([^&]*))?$/.exec(location.hash || '');
   if (!m) return null;
@@ -195,7 +181,6 @@ export function linkCode() {
 }
 
 /**
- * A labelled field of the arrival screen.
  * @param {string} id
  * @param {string} label
  * @param {Record<string, string>} attrs
@@ -206,7 +191,6 @@ function arrivalField(id, label, attrs) {
 }
 
 /**
- * The fields of the arrival screen: the code, the address it names, and the new account.
  * @param {string | null | undefined} code
  */
 function arrivalFields(code) {
@@ -242,7 +226,6 @@ function arrivalFields(code) {
 }
 
 /**
- * Reads the organization and the address behind a complete code, once per code.
  * @param {ReturnType<typeof arrivalFields>} fields
  * @param {HTMLElement} title
  * @param {HTMLElement} msg
@@ -261,7 +244,6 @@ function previewReader({ c, address, name }, title, msg, error) {
       title.textContent = tp('people.invitation_in', { org: a.organization });
       if (a.email) {
         address.hidden = false;
-        // `arrivalFields` puts both in the block.
         /** @type {HTMLElement} */ (address.querySelector('b')).textContent = a.email;
         /** @type {HTMLInputElement} */ (address.querySelector('input')).value = a.email;
       }
@@ -277,8 +259,6 @@ function previewReader({ c, address, name }, title, msg, error) {
 }
 
 /**
- * The arrival screen. `connected`: the user of the open session, if any (they can join
- * with their account). `done(created)`: what comes next.
  * @param {string | null | undefined} code
  * @param {{login?: string} | null | undefined} connected
  * @param {(created: Reply<'POST /api/v3/ui/invitations/accept'>) => void} done
