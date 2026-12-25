@@ -105,6 +105,8 @@ function paragraphCard(dom, parts) {
       imgs.push(img);
     } else if (part === 'br') {
       para.appendChild(dom.makeEl('br'));
+    } else if (part.startsWith('text:')) {
+      para.appendChild(dom.createTextNode(part.slice(5)));
     } else {
       para.appendChild(dom.createTextNode(' '));
     }
@@ -170,6 +172,18 @@ test('a single image makes no row, a failed image in a pair stays in its cell', 
     const row = pair.card.querySelector('.pt-img-row');
     assert.equal(row.children.length, 2);
     assert.equal(row.children[1].classList.contains('pt-img-missing'), true);
+  } finally {
+    restore();
+  }
+});
+
+test('words between two images are kept, and the images are not put in a row', () => {
+  const { dom, restore } = installDom();
+  try {
+    const { card, para } = paragraphCard(dom, ['img', 'text:Voir ci-dessous', 'img']);
+    dressCard(card, undefined);
+    assert.equal(card.querySelectorAll('.pt-img-row').length, 0);
+    assert.equal(para.textContent.includes('Voir ci-dessous'), true, 'the words stay in the paragraph');
   } finally {
     restore();
   }

@@ -81,6 +81,11 @@ export function makeFakeDom() {
       }
     }
     get childNodes() { return this.children; }
+    prepend(...ns) {
+      const nodes = ns.filter((n) => n != null && n !== false).map((n) => (n.nodeType ? n : createTextNode(String(n))));
+      for (const n of nodes) { if (n.parentNode) n.parentNode.removeChild(n); n.parentNode = this; }
+      this.children.unshift(...nodes);
+    }
     get nextSibling() {
       const p = this.parentNode;
       return p ? p.children[p.children.indexOf(this) + 1] || null : null;
