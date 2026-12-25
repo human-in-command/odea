@@ -22,15 +22,14 @@ const (
 )
 
 // ForYouHistoryPayloadJSON is the response of GET /api/v3/ui/for-you/history.
-// Items are newest first. next_cursor is the after of the older page and
-// previous_cursor the before of the newer one, each null only when nothing is
-// left on that side; a page may hold fewer items than asked, even none, and
-// still carry a cursor.
+// Items are newest first; entries holds settled non-question decisions on the
+// initial page, newest first by decision timestamp.
 type ForYouHistoryPayloadJSON struct {
-	Items          []ForYouHistoryItemJSON `json:"items"`
-	NextCursor     *string                 `json:"next_cursor"`
-	PreviousCursor *string                 `json:"previous_cursor"`
-	Refs           *httpx.TextRefsResponse `json:"refs,omitempty"`
+	Entries        []ForYouHistoryEntryJSON `json:"entries"`
+	Items          []ForYouHistoryItemJSON  `json:"items"`
+	NextCursor     *string                  `json:"next_cursor"`
+	PreviousCursor *string                  `json:"previous_cursor"`
+	Refs           *httpx.TextRefsResponse  `json:"refs,omitempty"`
 }
 
 // ForYouHistoryItemJSON is a question of the history: what For You shows of it,
@@ -48,6 +47,55 @@ type ForYouHistoryItemJSON struct {
 	WithdrawnAt    *string              `json:"withdrawn_at,omitempty"`
 	WithdrawnBy    apiv3.QuestionCloser `json:"withdrawn_by,omitempty"`
 	ThreadClosedAt *string              `json:"thread_closed_at,omitempty"`
+}
+
+// ForYouHistoryEntryJSON is one settled non-question decision in history.
+type ForYouHistoryEntryJSON struct {
+	httpx.ForYouSpaces
+	ActorAgentType        string                     `json:"actor_agent_type,omitempty"`
+	ActorExternal         bool                       `json:"actor_external,omitempty"`
+	ActorHandle           string                     `json:"actor_handle,omitempty"`
+	ActorOwnerDisplayName string                     `json:"actor_owner_display_name,omitempty"`
+	ActorPublicNameSource string                     `json:"actor_public_name_source,omitempty"`
+	ActorRef              string                     `json:"actor_ref,omitempty"`
+	ActorRepo             *string                    `json:"actor_repo,omitempty"`
+	ActorSessionCode      *string                    `json:"actor_session_code,omitempty"`
+	ActorSessionRole      *string                    `json:"actor_session_role,omitempty"`
+	BaseVersion           *int                       `json:"base_version,omitempty"`
+	ColorHex              string                     `json:"color_hex,omitempty"`
+	ColorSlot             *int                       `json:"color_slot,omitempty"`
+	CreatedAt             string                     `json:"created_at"`
+	DecidedAt             string                     `json:"decided_at"`
+	DecidedBy             string                     `json:"decided_by,omitempty"`
+	DeckBlocksDecided     int                        `json:"deck_blocks_decided,omitempty"`
+	DeckBlocksTotal       int                        `json:"deck_blocks_total,omitempty"`
+	DeckRound             *int                       `json:"deck_round,omitempty"`
+	Detail                string                     `json:"detail,omitempty"`
+	DurationH             *int                       `json:"duration_h,omitempty"`
+	ID                    int64                      `json:"id"`
+	Kind                  apiv3.ForYouHistoryKind    `json:"kind"`
+	MachineID             *int64                     `json:"machine_id,omitempty"`
+	MachineName           string                     `json:"machine_name,omitempty"`
+	NewVersion            *int                       `json:"new_version,omitempty"`
+	Outcome               apiv3.ForYouHistoryOutcome `json:"outcome"`
+	RepositoryID          *int64                     `json:"repository_id,omitempty"`
+	RepositoryKey         string                     `json:"repository_key,omitempty"`
+	RequestedIP           string                     `json:"requested_ip,omitempty"`
+	SessionID             *int64                     `json:"session_id,omitempty"`
+	SubState              string                     `json:"sub_state,omitempty"`
+	Summary               string                     `json:"summary,omitempty"`
+	ThreadID              *int64                     `json:"thread_id,omitempty"`
+	ThreadSubject         string                     `json:"thread_subject,omitempty"`
+	Title                 string                     `json:"title"`
+	Tool                  string                     `json:"tool,omitempty"`
+	UserCode              string                     `json:"user_code,omitempty"`
+}
+
+func (e *ForYouHistoryEntryJSON) SpacedThreadID() int64 {
+	if e.ThreadID != nil {
+		return *e.ThreadID
+	}
+	return 0
 }
 
 // ForYouHistoryAutoJSON is the automatic answer of a question.
@@ -112,6 +160,60 @@ func ForYouHistoryItemOf(row uiports.UIForYouHistoryRow, now time.Time) ForYouHi
 	return out
 }
 
+// ForYouHistoryEntryOf renders one non-question decision of the history.
+func ForYouHistoryEntryOf(row uiports.UIForYouHistoryEntryRow) ForYouHistoryEntryJSON {
+	out := ForYouHistoryEntryJSON{
+		ActorHandle:       row.ActorHandle,
+		ActorRepo:         row.ActorRepo,
+		ActorSessionCode:  row.ActorSessionCode,
+		ActorSessionRole:  row.ActorSessionRole,
+		BaseVersion:       row.BaseVersion,
+		CreatedAt:         row.CreatedAt.UTC().Format(time.RFC3339Nano),
+		DecidedAt:         row.DecidedAt.UTC().Format(time.RFC3339Nano),
+		DecidedBy:         row.DecidedBy,
+		DeckBlocksDecided: row.DeckBlocksDecided,
+		DeckBlocksTotal:   row.DeckBlocksTotal,
+		DeckRound:         row.DeckRound,
+		Detail:            row.Detail,
+		DurationH:         row.DurationH,
+		ID:                row.ID,
+		Kind:              row.Kind,
+		MachineID:         row.MachineID,
+		MachineName:       row.MachineName,
+		NewVersion:        row.NewVersion,
+		Outcome:           row.Outcome,
+		RepositoryID:      row.RepositoryID,
+		RepositoryKey:     row.RepositoryKey,
+		RequestedIP:       row.RequestedIP,
+		SessionID:         row.SessionID,
+		SubState:          row.SubState,
+		Summary:           row.Summary,
+		ThreadID:          row.ThreadID,
+		ThreadSubject:     row.ThreadSubject,
+		Title:             row.Title,
+		Tool:              row.Tool,
+		UserCode:          row.UserCode,
+	}
+	out.SetSpaces(domain.SpaceSet{Keys: row.Spaces, AllSpaces: row.AllSpaces})
+	if repo := row.ActorRepo; repo != nil && *repo != "" && *repo != "aucun" {
+		slot := domain.RepoColorSlotFromKey(*repo)
+		if row.ColorSlot != nil {
+			slot = *row.ColorSlot
+		}
+		out.ColorSlot, out.ColorHex = &slot, row.ColorHex
+	}
+	if row.ActorExternal {
+		out.ActorExternal = true
+		if row.ActorAgentType != "" {
+			out.ActorAgentType = httpx.FormatAgentTypeV3(row.ActorAgentType)
+		}
+		out.ActorPublicNameSource = row.ActorPublicNameSrc
+		out.ActorOwnerDisplayName = row.ActorOwnerName
+		out.ActorRef = row.ActorRef
+	}
+	return out
+}
+
 // forYouHistoryParams reads the position, at most one of after, before and
 // around, and the page size.
 func forYouHistoryParams(r *http.Request) (uiapp.ForYouHistoryPageInput, error) {
@@ -172,6 +274,7 @@ func (h *Handler) handleUIForYouHistory(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	in.UserID = actor.UserID
+	in.PlatformAdmin = actor.PlatformAdmin
 	if mode != "" && mode != domain.SpaceKeyAll {
 		in.Visible = h.threadsInSpace(actor.UserID, mode)
 	}
@@ -180,7 +283,7 @@ func (h *Handler) handleUIForYouHistory(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, h.forYouHistoryPayload(r.Context(), actor, page))
+	httpx.WriteJSON(w, http.StatusOK, h.forYouHistoryPayload(r.Context(), actor, page, mode))
 }
 
 // threadsInSpace is the space filter of For You over a batch of threads.
@@ -206,25 +309,81 @@ func threadsVisibleIn(contexts map[int64]httpx.ThreadContext, threadIDs []int64,
 
 // forYouHistoryPayload renders a page: spaces and departure times as For You
 // gives them, and the references of its texts.
-func (h *Handler) forYouHistoryPayload(ctx context.Context, actor domain.Actor, page uiapp.ForYouHistoryPage) ForYouHistoryPayloadJSON {
+func (h *Handler) forYouHistoryPayload(ctx context.Context, actor domain.Actor, page uiapp.ForYouHistoryPage, mode string) ForYouHistoryPayloadJSON {
 	now := h.deps.Clock.Now().UTC()
 	out := ForYouHistoryPayloadJSON{
+		Entries:        make([]ForYouHistoryEntryJSON, 0, len(page.Entries)),
 		Items:          make([]ForYouHistoryItemJSON, 0, len(page.Rows)),
 		NextCursor:     historyCursor(page.Next),
 		PreviousCursor: historyCursor(page.Previous),
 	}
-	if len(page.Rows) == 0 {
+	if len(page.Rows) == 0 && len(page.Entries) == 0 {
 		return out
 	}
-	threadIDs := make(map[int64]struct{}, len(page.Rows))
+	threadIDs := make(map[int64]struct{}, len(page.Rows)+len(page.Entries))
+	sessionIDs := make(map[int64]struct{})
 	for _, row := range page.Rows {
 		out.Items = append(out.Items, ForYouHistoryItemOf(row, now))
 		threadIDs[row.ThreadID] = struct{}{}
 	}
-	httpx.ApplyThreadSpaces(out.Items, h.reads().LoadThreadContexts(ctx, actor.UserID, httpx.MapKeys(threadIDs)))
+	for _, row := range page.Entries {
+		out.Entries = append(out.Entries, ForYouHistoryEntryOf(row))
+		if row.ThreadID != nil && *row.ThreadID > 0 {
+			threadIDs[*row.ThreadID] = struct{}{}
+		}
+		if row.Kind == apiv3.ForYouHistoryKindPermission && row.SessionID != nil && *row.SessionID > 0 {
+			sessionIDs[*row.SessionID] = struct{}{}
+		}
+	}
+	if len(threadIDs) > 0 {
+		contexts := h.reads().LoadThreadContexts(ctx, actor.UserID, httpx.MapKeys(threadIDs))
+		httpx.ApplyThreadSpaces(out.Items, contexts)
+		applyEntryThreadSpaces(out.Entries, contexts)
+	}
+	if len(sessionIDs) > 0 {
+		spaces, _ := h.LoadSessionSpaces(ctx, actor.UserID, httpx.MapKeys(sessionIDs))
+		applyEntrySessionSpaces(out.Entries, spaces)
+	}
+	if mode != "" && mode != domain.SpaceKeyAll {
+		out.Entries = filterHistoryEntriesBySpace(out.Entries, mode)
+	}
 	h.markHistoryDepartures(ctx, out.Items)
-	out.Refs = h.reads().ResolveTextRefs(ctx, actor, forYouHistoryRefTexts(out.Items)...)
+	out.Refs = h.reads().ResolveTextRefs(ctx, actor, forYouHistoryRefTexts(out.Items, out.Entries)...)
 	return out
+}
+
+func applyEntryThreadSpaces(entries []ForYouHistoryEntryJSON, contexts map[int64]httpx.ThreadContext) {
+	for i := range entries {
+		if tid := entries[i].SpacedThreadID(); tid > 0 {
+			if c, ok := contexts[tid]; ok {
+				entries[i].SetSpaces(c.Spaces)
+			}
+		}
+	}
+}
+
+func applyEntrySessionSpaces(entries []ForYouHistoryEntryJSON, spaces map[int64]domain.SpaceSet) {
+	for i := range entries {
+		if entries[i].Kind == apiv3.ForYouHistoryKindPermission && entries[i].SessionID != nil {
+			if s, ok := spaces[*entries[i].SessionID]; ok {
+				entries[i].SetSpaces(s)
+			}
+		}
+	}
+}
+
+func filterHistoryEntriesBySpace(entries []ForYouHistoryEntryJSON, mode string) []ForYouHistoryEntryJSON {
+	kept := make([]ForYouHistoryEntryJSON, 0, len(entries))
+	for _, e := range entries {
+		if e.Kind == apiv3.ForYouHistoryKindEnrollment || e.Kind == apiv3.ForYouHistoryKindLaunchConsent {
+			kept = append(kept, e)
+			continue
+		}
+		if domain.SpaceSetVisible(e.SpaceSet(), mode) {
+			kept = append(kept, e)
+		}
+	}
+	return kept
 }
 
 // markHistoryDepartures gives the waiting questions about to be answered
@@ -245,7 +404,7 @@ func (h *Handler) markHistoryDepartures(ctx context.Context, items []ForYouHisto
 }
 
 // forYouHistoryRefTexts collects the texts in which references are resolved.
-func forYouHistoryRefTexts(items []ForYouHistoryItemJSON) []string {
+func forYouHistoryRefTexts(items []ForYouHistoryItemJSON, entries []ForYouHistoryEntryJSON) []string {
 	questions := make([]ForYouQuestionJSON, len(items))
 	var texts []string
 	for i, item := range items {
@@ -255,6 +414,14 @@ func forYouHistoryRefTexts(items []ForYouHistoryItemJSON) []string {
 		}
 		if item.Auto != nil && item.Auto.Correction != "" {
 			texts = append(texts, item.Auto.Correction)
+		}
+	}
+	for _, e := range entries {
+		if e.Summary != "" {
+			texts = append(texts, e.Summary)
+		}
+		if e.Detail != "" {
+			texts = append(texts, e.Detail)
 		}
 	}
 	return append(ForYouQuestionRefTexts(questions), texts...)

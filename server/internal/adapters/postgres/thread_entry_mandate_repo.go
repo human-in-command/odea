@@ -167,6 +167,7 @@ func (r *MessagingRepo) ListPendingEntryRequests(ctx context.Context, threadID i
 		JOIN machines m ON m.id = a.machine_id
 		JOIN sessions s ON s.id = er.session_id
 		WHERE er.thread_id = $1
+		  AND er.resolved_at IS NULL
 		ORDER BY er.created_at ASC, er.id ASC
 	`, threadID)
 	if err != nil {
@@ -188,11 +189,16 @@ func (r *MessagingRepo) ListPendingEntryRequests(ctx context.Context, threadID i
 	return pending, nil
 }
 
-// DeleteEntryRequest deletes a pending entry request by ID.
+// DeleteEntryRequest marks a pending entry request as rejected so history keeps it.
 func (r *MessagingRepo) DeleteEntryRequest(ctx context.Context, requestID int64) error {
 	q := QuerierFromContext(ctx, r.pool)
-	if _, err := q.Exec(ctx, `DELETE FROM entry_requests WHERE id = $1`, requestID); err != nil {
-		return fmt.Errorf("delete entry_request %d: %w", requestID, err)
+	if _, err := q.Exec(ctx, `
+		UPDATE entry_requests
+		SET state = 'rejected',
+		    resolved_at = COALESCE(resolved_at, now())
+		WHERE id = $1 AND resolved_at IS NULL
+	`, requestID); err != nil {
+		return fmt.Errorf("reject entry_request %d: %w", requestID, err)
 	}
 	return nil
 }

@@ -26,7 +26,7 @@ import { dragRows, halt, leaving, paintStack, paintWheel, play, position, runnin
 import { drawFilter } from './for-you-filter.js';
 import { t } from '../i18n/i18n.js';
 import {
-  NO_HISTORY, mergePage, friezeRows, arrowTarget, headlineCount, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount,
+  NO_HISTORY, mergePage, historyRefTexts, selectedPastPayload, friezeRows, arrowTarget, headlineCount, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount,
   permissionRows, SYSTEM_SECTIONS, URGENT,
 } from './for-you-frieze-pure.js';
 
@@ -79,7 +79,7 @@ async function read(side) {
   try {
     const page = /** @type {HistoryPage} */ (await api('GET', `/api/v3/ui/for-you/history?limit=${PAGE}${at}`));
     if (epoch !== view.epoch) return;
-    rememberRefs(page.refs, (page.items || []).map((i) => i.content));
+    rememberRefs(page.refs, historyRefTexts(page));
     view.history = mergePage(view.history, page, side);
     view.failed = null;
     showFailure();
@@ -328,22 +328,20 @@ function showSelected() {
   }
   for (const old of main.querySelectorAll('.pt-fr-shown')) if (old !== section) unshow(/** @type {HTMLElement} */ (old));
   if (section) section.classList.add('pt-fr-shown');
-  const item = row && row.rid != null ? view.history.items.find((i) => i.request_id === row.rid) : null;
-  // settled, or set aside by a reminder: no card of the pile can show it
-  const read = !!item && (row.kind === 'past' || (row.kind === 'later' && !row.deck
-    && !(ptState.data && ptState.data.questions.some((q) => q.request_id === row.rid))));
+  const payload = selectedPastPayload(row, view.history, ptState.data?.questions || []);
   const shown = $('.pt-fr-past', main);
-  const same = shown && read && shown.dataset.key === row.key && shown.dataset.sig === JSON.stringify(item);
+  const sig = payload ? JSON.stringify(payload) : '';
+  const same = shown && payload && shown.dataset.key === row.key && shown.dataset.sig === sig;
   if (shown && !same) shown.remove();
   const permission = permissions.show(main, zone, row);
-  zone.hidden = read || permission || !!section;
-  if (read && !same) {
-    const card = pastCard(item);
+  zone.hidden = !!payload || permission || !!section;
+  if (payload && !same) {
+    const card = pastCard(payload);
     card.dataset.key = row.key;
-    card.dataset.sig = JSON.stringify(item);
+    card.dataset.sig = sig;
     zone.before(card);
   }
-  const settled = read ? $('.pt-fr-past', main) : permission ? $('.pt-fr-perm', main) : null;
+  const settled = payload ? $('.pt-fr-past', main) : permission ? $('.pt-fr-perm', main) : null;
   if (settled) offerNext(settled);
   drawOpen();
   for (const step of /** @type {const} */ ([-1, 1])) {

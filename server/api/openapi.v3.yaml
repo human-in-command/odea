@@ -45568,6 +45568,122 @@ components:
             - corrected
             - held
             - sent
+    UiForYouHistoryEntryJSON:
+      description: ForYouHistoryEntryJSON is one settled non-question decision of the history (a deck, a tool permission, or a system approval card).
+      type: object
+      required:
+        - all_spaces
+        - created_at
+        - decided_at
+        - id
+        - kind
+        - outcome
+        - spaces
+        - title
+      properties:
+        actor_agent_type:
+          type: string
+        actor_external:
+          type: boolean
+        actor_handle:
+          type: string
+        actor_owner_display_name:
+          type: string
+        actor_public_name_source:
+          type: string
+        actor_ref:
+          type: string
+        actor_repo:
+          type: string
+        actor_session_code:
+          type: string
+        actor_session_role:
+          type: string
+        all_spaces:
+          type: boolean
+        base_version:
+          type: integer
+        color_hex:
+          type: string
+        color_slot:
+          type: integer
+        created_at:
+          type: string
+        decided_at:
+          type: string
+        decided_by:
+          type: string
+        deck_blocks_decided:
+          type: integer
+        deck_blocks_total:
+          type: integer
+        deck_round:
+          type: integer
+        detail:
+          type: string
+        duration_h:
+          type: integer
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - agent_invite
+            - deck
+            - enrollment
+            - gateway_proposal
+            - join_request
+            - launch_consent
+            - permission
+            - project_alert
+        machine_id:
+          type: integer
+        machine_name:
+          type: string
+        new_version:
+          type: integer
+        outcome:
+          type: string
+          enum:
+            - answered
+            - answered_elsewhere
+            - approved
+            - denied
+            - expired
+            - failed
+            - kept
+            - restored
+            - seen
+            - superseded
+            - withdrawn
+        repository_id:
+          type: integer
+        repository_key:
+          type: string
+        requested_ip:
+          type: string
+        session_id:
+          type: integer
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        sub_state:
+          type: string
+        summary:
+          type: string
+        thread_id:
+          type: integer
+        thread_subject:
+          type: string
+        title:
+          type: string
+        tool:
+          type: string
+        user_code:
+          type: string
     UiForYouHistoryItemJSON:
       description: 'ForYouHistoryItemJSON is a question of the history: what For You shows of it, then what became of it.'
       type: object
@@ -45696,13 +45812,20 @@ components:
             - author
             - reader
     UiForYouHistoryPayloadJSON:
-      description: ForYouHistoryPayloadJSON is the response of GET /api/v3/ui/for-you/history. Items are newest first. next_cursor is the after of the older page and previous_cursor the before of the newer one, each null only when nothing is left on that side; a page may hold fewer items than asked, even none, and still carry a cursor.
+      description: ForYouHistoryPayloadJSON is the response of GET /api/v3/ui/for-you/history. Items are newest first. next_cursor is the after of the older page and previous_cursor the before of the newer one, each null only when nothing is left on that side; a page may hold fewer items than asked, even none, and still carry a cursor. Entries holds settled non-question decisions on the initial page, newest first by decision timestamp.
       type: object
       required:
+        - entries
         - items
         - next_cursor
         - previous_cursor
       properties:
+        entries:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouHistoryEntryJSON'
         items:
           type:
             - array

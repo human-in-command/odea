@@ -1491,6 +1491,12 @@ export interface Apiv3ExternalMark {
   team: string | null;
 }
 
+/** Go: odea/shared/apiv3.ForYouHistoryKind */
+export type Apiv3ForYouHistoryKind = 'agent_invite' | 'deck' | 'enrollment' | 'gateway_proposal' | 'join_request' | 'launch_consent' | 'permission' | 'project_alert';
+
+/** Go: odea/shared/apiv3.ForYouHistoryOutcome */
+export type Apiv3ForYouHistoryOutcome = 'answered' | 'answered_elsewhere' | 'approved' | 'denied' | 'expired' | 'failed' | 'kept' | 'restored' | 'seen' | 'superseded' | 'withdrawn';
+
 /** Go: odea/shared/apiv3.ForgeAlias */
 export interface Apiv3ForgeAlias {
   id: number;
@@ -8858,6 +8864,49 @@ export interface UiForYouHistoryAutoJSON {
   status: Apiv3AutoAnswerStatus;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouHistoryEntryJSON */
+export interface UiForYouHistoryEntryJSON {
+  all_spaces: boolean;
+  spaces: string[] | null;
+  actor_agent_type?: string;
+  actor_external?: boolean;
+  actor_handle?: string;
+  actor_owner_display_name?: string;
+  actor_public_name_source?: string;
+  actor_ref?: string;
+  actor_repo?: string;
+  actor_session_code?: string;
+  actor_session_role?: string;
+  base_version?: number;
+  color_hex?: string;
+  color_slot?: number;
+  created_at: string;
+  decided_at: string;
+  decided_by?: string;
+  deck_blocks_decided?: number;
+  deck_blocks_total?: number;
+  deck_round?: number;
+  detail?: string;
+  duration_h?: number;
+  id: number;
+  kind: Apiv3ForYouHistoryKind;
+  machine_id?: number;
+  machine_name?: string;
+  new_version?: number;
+  outcome: Apiv3ForYouHistoryOutcome;
+  repository_id?: number;
+  repository_key?: string;
+  requested_ip?: string;
+  session_id?: number;
+  sub_state?: string;
+  summary?: string;
+  thread_id?: number;
+  thread_subject?: string;
+  title: string;
+  tool?: string;
+  user_code?: string;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouHistoryItemJSON */
 export interface UiForYouHistoryItemJSON {
   auto_departs_at?: string;
@@ -8901,6 +8950,7 @@ export interface UiForYouHistoryItemJSON {
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouHistoryPayloadJSON */
 export interface UiForYouHistoryPayloadJSON {
+  entries: UiForYouHistoryEntryJSON[] | null;
   items: UiForYouHistoryItemJSON[] | null;
   next_cursor: string | null;
   previous_cursor: string | null;

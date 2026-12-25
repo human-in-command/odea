@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   NO_HISTORY, mergePage, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis,
   arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount, headlineCount, shownThreads, splitQuestion, distance,
-  permissionRows,
+  permissionRows, entryRowKey, entrySettledBy, entryTitle, entryOutcomeText, entryPastRow,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
 const item = (id, more = {}) => ({ request_id: id, thread_id: 1, thread_subject: 'S', content: `**Question ${id}?**`,
@@ -191,4 +191,69 @@ test('each permission counts among the requests and stays under every project', 
   assert.equal(requestCount(rows), 4);
   assert.deepEqual(filterRows(rows, 'two').map((r) => r.key), ['perm-1', 'sys-join_requests', 'q4']);
   assert.deepEqual(filterRows(rows, REQUESTS).map((r) => r.key), ['perm-1', 'sys-join_requests']);
+});
+
+const histEntry = (kind, id, more = {}) => ({
+  kind,
+  id,
+  outcome: 'approved',
+  title: `${kind}-${id}`,
+  created_at: '2026-01-01T00:00:00Z',
+  decided_at: '2026-01-02T00:00:00Z',
+  all_spaces: false,
+  spaces: null,
+  ...more,
+});
+
+test('mergePage preserves non-question entries across question pagination and refreshes them on first page', () => {
+  const e1 = histEntry('permission', 1, { decided_at: '2026-01-02T10:00:00Z', tool: 'Bash' });
+  const e2 = histEntry('deck', 2, { outcome: 'answered', decided_at: '2026-01-02T12:00:00Z', title: 'Design' });
+  let h = mergePage(NO_HISTORY, { ...page([item(9)], '9'), entries: [e1, e2] }, 'first');
+  assert.deepEqual(h.entries.map((e) => `${e.kind}:${e.id}`), ['deck:2', 'permission:1']);
+  h = mergePage(h, { ...page([item(8)], '8', '8'), entries: [] }, 'older');
+  assert.deepEqual(h.entries.map((e) => `${e.kind}:${e.id}`), ['deck:2', 'permission:1']);
+  const e3 = histEntry('enrollment', 3, { decided_at: '2026-01-02T15:00:00Z', machine_name: 'workstation' });
+  h = mergePage(h, { ...page([item(9)], '9'), entries: [e1, e3] }, 'first');
+  assert.deepEqual(h.entries.map((e) => `${e.kind}:${e.id}`), ['enrollment:3', 'permission:1']);
+});
+
+test('entryPastRow maps every non-question history kind and merges chronologically with settled questions', () => {
+  const tr = (key, vals = {}) => `${key}:${JSON.stringify(vals)}`;
+  const perm = histEntry('permission', 10, {
+    tool: 'Bash', machine_name: 'desk', actor_session_role: 'Builder', actor_repo: 'odea',
+    decided_at: '2026-01-02T11:00:00Z', color_slot: 1,
+  });
+  const permRow = entryPastRow(perm, tr);
+  assert.equal(permRow.key, 'e-permission-10');
+  assert.equal(permRow.kind, 'past');
+  assert.equal(permRow.rid, null);
+  assert.equal(permRow.subject, 'Builder');
+  assert.equal(permRow.author, 'desk');
+  assert.equal(permRow.by, 'you');
+  assert.equal(entrySettledBy(histEntry('permission', 11, { outcome: 'expired' })), 'closed');
+  assert.equal(entrySettledBy(histEntry('permission', 12, { outcome: 'answered_elsewhere' })), 'other');
+  assert.equal(entrySettledBy(histEntry('launch_consent', 13, { outcome: 'withdrawn' })), 'withdrawn');
+  assert.equal(entryTitle(histEntry('gateway_proposal', 14, { title: 'gw-1' }), tr), 'frise.hist_gateway_title:{"name":"gw-1"}');
+  assert.ok(entryOutcomeText(histEntry('deck', 15, { outcome: 'answered', deck_blocks_total: 4, deck_blocks_decided: 3 }), tr)
+    .includes('frise.hist_deck_blocks:{"decided":3,"total":4}'));
+
+  const history = {
+    items: [item(20, { answered_at: '2026-01-02T12:00:00Z', answered_by_name: 'Sam' }), item(19, { answered_at: '2026-01-02T09:00:00Z' })],
+    entries: [
+      histEntry('deck', 5, { outcome: 'answered', title: 'Live deck', decided_at: '2026-01-02T14:00:00Z' }),
+      histEntry('enrollment', 6, { outcome: 'approved', machine_name: 'box', decided_at: '2026-01-02T13:00:00Z' }),
+      perm,
+    ],
+    next: null,
+    previous: null,
+  };
+  const rows = friezeRows(history, {
+    waiting: [{ request_id: -5, created_at: '2026-01-02T14:00:00Z', thread_id: 1, thread_subject: 'T', deck: { id: 5, title: 'Live deck', thread_id: 1, thread_subject: 'T' } }],
+    later: [],
+    done: new Set(),
+    system: [...permissionRows([{ id: 99 }], () => 'S', () => 'P')],
+  }, head);
+  const pastKeys = rows.slice(rows.findIndex((r) => r.key === 'h-past') + 1).map((r) => r.key);
+  assert.deepEqual(pastKeys, ['e-enrollment-6', 'q20', 'e-permission-10', 'q19'],
+    'live waiting deck #5 is excluded from past while settled entries and questions interleave by timestamp');
 });

@@ -1,8 +1,8 @@
 // @ts-check
 /*
  * Odea v2 — the user's interface, for-you-past-card.js:
- * a question of the history that waits no more, read from the frieze: what was asked, who
- * settled it, when and with what.
+ * a settled question or non-question decision of the history, read from the frieze:
+ * what was asked or proposed, who settled it, when and with what outcome.
  *
  * Native ES module, no build tool.
  */
@@ -11,11 +11,16 @@ import { h, navigate } from '../core/core.js';
 import { refNodes, renderText } from '../messages/messages.js';
 import { tp, currentAppLanguage } from '../i18n/i18n-pure.js';
 import { formatDateTime, formatHourMinute } from '../core/formats-pure.js';
+import { normalizePermissions, permissionLabel } from '../threads/gateway-pure.js';
 import { splitOption } from './for-you-pure.js';
-import { answerWords, chosenOptions, isToday, settledBy, settledByThread, splitQuestion, threadNote } from './for-you-frieze-pure.js';
+import {
+  answerWords, chosenOptions, entryActor, entryOutcomeText, entrySettledBy, entryTitle,
+  isToday, settledBy, settledByThread, splitQuestion, threadNote,
+} from './for-you-frieze-pure.js';
 import { t } from '../i18n/i18n.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').HistoryItem} HistoryItem */
+/** @typedef {import('./for-you-frieze-pure.js').HistoryEntry} HistoryEntry */
 
 /** @param {string} iso */
 export function whenText(iso) {
@@ -76,23 +81,121 @@ function written(item) {
     correction ? h('p', { class: 'pt-fr-corrected' }, h('b', { text: tp('frise.corrected') }), ' ', correction) : null);
 }
 
-/**
- * The card of a settled question, in reading.
- * @param {HistoryItem} item
- */
+/** @param {HistoryEntry} entry @returns {[string, string][]} */
+function entryFacts(entry) {
+  /** @type {[string, string][]} */
+  const facts = [];
+  const kindLabel = tp(`frise.hist_kind_${entry.kind}`);
+  if (entry.kind === 'deck') {
+    facts.push([tp('frise.hist_label_kind'), entry.deck_round != null
+      ? `${kindLabel} · ${tp('frise.hist_deck_round', { n: entry.deck_round })}` : kindLabel]);
+    if ((entry.deck_blocks_total || 0) > 0) {
+      facts.push([tp('frise.hist_label_note'), tp('frise.hist_deck_blocks', {
+        decided: entry.deck_blocks_decided || 0, total: entry.deck_blocks_total || 0,
+      })]);
+    }
+  } else if (entry.kind === 'gateway_proposal') {
+    const actionKey = `frise.hist_gw_action_${entry.sub_state || 'create'}`;
+    const actionText = [tp(actionKey), entry.duration_h ? tp('frise.hist_gw_duration', { h: entry.duration_h }) : '']
+      .filter(Boolean).join(' · ');
+    facts.push([tp('frise.hist_label_kind'), `${kindLabel} · ${actionText}`]);
+    if (entry.actor_handle) facts.push([tp('frise.hist_label_actor'), entry.actor_handle]);
+    if (entry.detail) facts.push([tp('frise.hist_label_permissions'), permissionLabel(normalizePermissions(entry.detail))]);
+  } else if (entry.kind === 'enrollment') {
+    facts.push([tp('frise.hist_label_kind'), entry.sub_state === 'application'
+      ? tp('frise.hist_enroll_app') : tp('frise.hist_enroll_machine')]);
+    if (entry.machine_name) facts.push([tp('frise.hist_label_machine'), entry.machine_name]);
+    if (entry.user_code || entry.requested_ip) {
+      facts.push([tp('frise.hist_label_note'), [
+        entry.user_code ? tp('frise.hist_enroll_code', { code: entry.user_code }) : '',
+        entry.requested_ip || '',
+      ].filter(Boolean).join(' · ')]);
+    }
+    if (entry.detail) facts.push([tp('frise.hist_label_reason'), entry.detail]);
+  } else {
+    facts.push([tp('frise.hist_label_kind'), kindLabel]);
+    if (entry.tool) facts.push([tp('frise.hist_label_tool'), entry.tool]);
+    if (entry.machine_name) facts.push([tp('frise.hist_label_machine'), entry.machine_name]);
+    if (entry.kind === 'permission' && (entry.actor_session_role || entry.actor_session_code)) {
+      facts.push([tp('frise.hist_label_session'), [entry.actor_session_role, entry.actor_session_code].filter(Boolean).join(' · ')]);
+    }
+    if (entry.kind === 'join_request' || entry.kind === 'agent_invite' || entry.kind === 'project_alert') {
+      const actor = entry.kind === 'join_request' ? entryActor(entry) : entry.actor_handle;
+      if (actor) facts.push([tp('frise.hist_label_actor'), actor]);
+    }
+    if (entry.kind === 'agent_invite' && entry.detail) facts.push([tp('frise.hist_label_team'), entry.detail]);
+    if (entry.kind === 'agent_invite' && entry.outcome === 'approved') {
+      facts.push([tp('frise.hist_label_permissions'), tp(entry.sub_state === 'approved_team' ? 'frise.hist_invite_team' : 'frise.hist_invite_thread')]);
+    }
+    if (entry.kind === 'join_request' && entry.detail) facts.push([tp('frise.hist_label_note'), entry.detail]);
+    if (entry.kind === 'project_alert' && entry.base_version != null && entry.new_version != null) {
+      facts.push([tp('frise.hist_label_note'), tp('frise.hist_alert_versions', { base: entry.base_version, next: entry.new_version })]);
+    }
+  }
+  if (entry.decided_by) facts.push([tp('frise.hist_label_decided_by'), entry.decided_by]);
+  return facts;
+}
+
+/** @param {HistoryEntry} entry @returns {{ label: string, path: string } | null} */
+function entryTarget(entry) {
+  if (entry.kind === 'deck' && entry.thread_id) {
+    return { label: tp(entry.sub_state === 'read' ? 'msg.open_doc' : 'msg.open_deck'), path: `/threads/${entry.thread_id}/doc/t${entry.id}` };
+  }
+  if ((entry.kind === 'join_request' || entry.kind === 'agent_invite' || entry.kind === 'gateway_proposal') && entry.thread_id) {
+    return { label: t('pt.open_thread'), path: `/threads/${entry.thread_id}` };
+  }
+  if (entry.kind === 'enrollment') return { label: tp('frise.open_enrollments'), path: '/enrollments' };
+  if (entry.kind === 'permission' || entry.kind === 'launch_consent') return { label: tp('frise.open_machines'), path: '/machines' };
+  if (entry.kind === 'project_alert' && entry.repository_id) return { label: t('pt.project_alert_open'), path: `/projects/${entry.repository_id}` };
+  return null;
+}
+
+/** @param {HistoryEntry} entry */
+function pastEntryCard(entry) {
+  const by = entrySettledBy(entry);
+  const title = entryTitle(entry, tp);
+  const actor = entryActor(entry) || tp(`frise.hist_kind_${entry.kind}`);
+  const contextNode = entry.thread_id
+    ? h('button', { class: 'pt-cfil', type: 'button', text: `· ${entry.thread_subject || `#${entry.thread_id}`}`,
+      onclick: () => navigate(`/threads/${entry.thread_id}`) })
+    : (entry.kind === 'project_alert' && entry.repository_id
+      ? h('button', { class: 'pt-cfil', type: 'button', text: `· ${entry.title || entry.repository_key}`,
+        onclick: () => navigate(`/projects/${entry.repository_id}`) })
+      : h('span', { class: 'pt-cfil', text: entry.machine_name || tp(`frise.hist_kind_${entry.kind}`) }));
+  const facts = entryFacts(entry);
+  const target = entryTarget(entry);
+  return h('article', { class: 'pt-card pt-fr-past', 'aria-label': tp('frise.hist_past_entry_aria') },
+    h('div', { class: 'pt-cwho' },
+      h('b', { class: 'pt-cname', text: actor }),
+      contextNode),
+    h('p', { class: `pt-fr-state by-${by}` },
+      h('b', { text: entryOutcomeText(entry, tp) }),
+      ` · ${whenText(entry.decided_at || entry.created_at)}`),
+    h('h2', { class: 'pt-ctitle' + (title.length > 140 ? ' pt-fr-long' : ''), text: title }),
+    h('div', { class: 'pt-cbody pt-qtext deplie' },
+      entry.summary ? h('div', { class: 'pt-fr-entry-summary' }, renderText(entry.summary)) : null,
+      facts.length ? h('dl', { class: 'pt-fr-facts' }, facts.map(([label, val]) =>
+        h('div', { class: 'pt-fr-fact' }, h('dt', { text: label }), h('dd', { text: val })))) : null),
+    target ? h('button', { class: 'btn small pt-fr-open', type: 'button', text: target.label,
+      onclick: () => navigate(target.path) }) : null);
+}
+
+/** @param {HistoryItem | HistoryEntry} item */
 export function pastCard(item) {
-  const { title, body } = splitQuestion(item.content);
+  if ('kind' in item && item.kind) return pastEntryCard(item);
+  const q = /** @type {HistoryItem} */ (item);
+  const { title, body } = splitQuestion(q.content);
   return h('article', { class: 'pt-card pt-fr-past', 'aria-label': tp('frise.past_aria') },
     h('div', { class: 'pt-cwho' },
-      h('b', { class: 'pt-cname', text: item.author_session_role || item.author_repo || item.author_handle }),
-      h('button', { class: 'pt-cfil', type: 'button', text: `· ${item.thread_subject || `#${item.thread_id}`}`,
-        onclick: () => navigate(`/threads/${item.thread_id}`) })),
-    settledLine(item),
-    threadLine(item),
+      h('b', { class: 'pt-cname', text: q.author_session_role || q.author_repo || q.author_handle }),
+      h('button', { class: 'pt-cfil', type: 'button', text: `· ${q.thread_subject || `#${q.thread_id}`}`,
+        onclick: () => navigate(`/threads/${q.thread_id}`) })),
+    settledLine(q),
+    threadLine(q),
     title ? h('h2', { class: 'pt-ctitle' + (title.length > 140 ? ' pt-fr-long' : '') }, refNodes(title)) : null,
     body ? h('div', { class: 'pt-cbody pt-qtext deplie' }, renderText(body)) : null,
-    choices(item),
-    written(item),
+    choices(q),
+    written(q),
     h('button', { class: 'btn small pt-fr-open', type: 'button', text: t('pt.open_thread'),
-      onclick: () => navigate(`/threads/${item.thread_id}#m${item.request_id}`) }));
+      onclick: () => navigate(`/threads/${q.thread_id}#m${q.request_id}`) }));
 }

@@ -1,0 +1,129 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from './for-you-fake-dom.mjs';
+
+globalThis.addEventListener ??= () => {};
+
+function findAll(node, pred, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (pred(node)) out.push(node);
+  for (const c of node.children || []) findAll(c, pred, out);
+  return out;
+}
+
+test('pastCard renders settled questions and all non-question history entry kinds read-only', async () => {
+  const { dom, restore } = installDom();
+  const navigated = [];
+  const savedGlobals = {
+    location: globalThis.location,
+    history: globalThis.history,
+    dispatchEvent: globalThis.dispatchEvent,
+  };
+  globalThis.location = { pathname: '/', search: '', hash: '' };
+  globalThis.history = {
+    pushState: (_s, _t, path) => navigated.push(String(path)),
+    replaceState: (_s, _t, path) => navigated.push(String(path)),
+  };
+  globalThis.dispatchEvent = () => true;
+  try {
+    const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
+    setAppLanguage('en');
+    const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.js');
+
+    const questionCard = pastCard({
+      request_id: 42,
+      thread_id: 7,
+      thread_subject: 'Deploy',
+      author_handle: 'agent@box',
+      author_session_role: 'Builder',
+      content: '**Ship now?**\nAll checks are green.',
+      options: ['Yes — merge', 'Wait — tomorrow'],
+      answer_options: [0],
+      answered_at: '2026-01-02T10:00:00Z',
+      answered_by_name: 'Sam',
+      created_at: '2026-01-02T09:00:00Z',
+      waiting: false,
+      all_spaces: false,
+      spaces: null,
+    });
+    assert.ok(questionCard.classList.contains('pt-fr-past'));
+    assert.equal(questionCard.querySelector('.pt-ctitle').textContent, 'Ship now?');
+
+    const deckCard = pastCard({
+      kind: 'deck',
+      id: 9,
+      sub_state: 'decide',
+      outcome: 'answered',
+      title: 'Architecture review',
+      summary: 'Pick one option per panel.',
+      actor_session_role: 'Architect',
+      thread_id: 12,
+      thread_subject: 'Architecture',
+      deck_round: 2,
+      deck_blocks_total: 4,
+      deck_blocks_decided: 4,
+      created_at: '2026-01-02T08:00:00Z',
+      decided_at: '2026-01-02T11:00:00Z',
+      all_spaces: false,
+      spaces: null,
+    });
+    assert.ok(deckCard.textContent.includes('Round 2'));
+    assert.ok(deckCard.textContent.includes('4/4 blocks decided'));
+    deckCard.querySelector('.pt-fr-open').dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(navigated.at(-1), '/threads/12/doc/t9');
+
+    const cases = [
+      [{
+        kind: 'permission', id: 1, outcome: 'approved', title: 'Bash', tool: 'Bash', machine_name: 'desk',
+        actor_session_role: 'Coder', actor_session_code: 'abc12', summary: 'Run tests', decided_by: 'Sam',
+        created_at: '2026-01-02T08:00:00Z', decided_at: '2026-01-02T11:00:00Z', all_spaces: false, spaces: null,
+      }, '/machines', 'Permission for Bash'],
+      [{
+        kind: 'launch_consent', id: 2, outcome: 'denied', title: 'codex', tool: 'codex', machine_name: 'desk',
+        decided_by: 'Sam', created_at: '2026-01-02T08:00:00Z', decided_at: '2026-01-02T11:00:00Z', all_spaces: false, spaces: null,
+      }, '/machines', 'Launch of codex'],
+      [{
+        kind: 'join_request', id: 3, outcome: 'denied', title: 'Thread X', thread_id: 21, thread_subject: 'Thread X',
+        actor_session_role: 'Reviewer', summary: 'Need logs', detail: 'Not needed now', decided_by: 'Sam',
+        created_at: '2026-01-02T08:00:00Z', decided_at: '2026-01-02T11:00:00Z', all_spaces: false, spaces: null,
+      }, '/threads/21', 'Join request from Reviewer'],
+      [{
+        kind: 'enrollment', id: 4, sub_state: 'machine', outcome: 'approved', title: 'laptop', machine_name: 'laptop',
+        user_code: '123456', requested_ip: '198.51.100.4', decided_by: 'Sam',
+        created_at: '2026-01-02T08:00:00Z', decided_at: '2026-01-02T11:00:00Z', all_spaces: false, spaces: null,
+      }, '/enrollments', 'Enrollment of laptop'],
+      [{
+        kind: 'agent_invite', id: 5, sub_state: 'approved_team', outcome: 'approved', title: 'helper@desk',
+        actor_handle: 'lead@desk', detail: 'Core', thread_id: 22, thread_subject: 'Core sync', decided_by: 'Sam',
+        created_at: '2026-01-02T08:00:00Z', decided_at: '2026-01-02T11:00:00Z', all_spaces: false, spaces: null,
+      }, '/threads/22', 'Invitation for helper@desk'],
+      [{
+        kind: 'gateway_proposal', id: 6, sub_state: 'create', outcome: 'approved', title: 'guest-pass',
+        detail: 'read_only', duration_h: 24, actor_handle: 'lead@desk', thread_id: 23, thread_subject: 'Partner', decided_by: 'Sam',
+        created_at: '2026-01-02T08:00:00Z', decided_at: '2026-01-02T11:00:00Z', all_spaces: false, spaces: null,
+      }, '/threads/23', 'Gateway “guest-pass”'],
+      [{
+        kind: 'project_alert', id: 7, sub_state: 'human_version_modified', outcome: 'kept', title: 'odea',
+        repository_id: 8, base_version: 2, new_version: 3, actor_handle: 'agent@desk', decided_by: 'Sam',
+        created_at: '2026-01-02T08:00:00Z', decided_at: '2026-01-02T11:00:00Z', all_spaces: false, spaces: null,
+      }, '/projects/8', 'Project sheet for odea'],
+    ];
+
+    for (const [entry, expectedPath, expectedTitle] of cases) {
+      const card = pastCard(entry);
+      assert.equal(card.querySelector('.pt-ctitle').textContent, expectedTitle);
+      assert.equal(findAll(card, (n) => n.tagName === 'TEXTAREA' || n.tagName === 'INPUT').length, 0,
+        `${entry.kind} card must be read-only`);
+      const openBtn = card.querySelector('.pt-fr-open');
+      assert.ok(openBtn, `${entry.kind} card must expose a navigation action`);
+      openBtn.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+      assert.equal(navigated.at(-1), expectedPath);
+    }
+    assert.ok(dom);
+  } finally {
+    for (const [k, v] of Object.entries(savedGlobals)) {
+      if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
+    }
+    restore();
+  }
+});

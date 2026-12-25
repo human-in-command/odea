@@ -14,8 +14,9 @@ import (
 
 // historyRepo holds questions 1..newest, each in the thread of the same id.
 type historyRepo struct {
-	newest int64
-	calls  int
+	newest  int64
+	calls   int
+	entries []uiports.UIForYouHistoryEntryRow
 }
 
 func (r *historyRepo) ListForYouHistoryKeys(_ context.Context, _, from int64, newer bool, limit int) ([]uiports.UIForYouHistoryKey, error) {
@@ -37,6 +38,13 @@ func (r *historyRepo) ListForYouHistoryRows(_ context.Context, _ int64, ids []in
 		out[i].MessageID = id
 	}
 	return out, nil
+}
+
+func (r *historyRepo) ListForYouHistoryEntries(_ context.Context, _ int64, _ bool, limit int, _ time.Time) ([]uiports.UIForYouHistoryEntryRow, error) {
+	if len(r.entries) > limit {
+		return r.entries[:limit], nil
+	}
+	return r.entries, nil
 }
 
 // onlyThreads keeps the threads for which keep is true.
@@ -169,5 +177,36 @@ func TestForYouHistoryFailsWhenTheSpaceFilterCannotJudge(t *testing.T) {
 		if _, _, err := historyRead(&historyRepo{newest: 9}, in); !errors.Is(err, unreadable) {
 			t.Errorf("%s: err %v, want the read failure", name, err)
 		}
+	}
+}
+
+func TestForYouHistoryEntriesFilteredBySpaceOnFirstPageOnly(t *testing.T) {
+	t1, t2 := int64(1), int64(2)
+	repo := &historyRepo{
+		newest: 3,
+		entries: []uiports.UIForYouHistoryEntryRow{
+			{ID: 10, ThreadID: &t1},
+			{ID: 11, ThreadID: &t2},
+			{ID: 12, ThreadID: nil}, // account-wide entry has no thread
+		},
+	}
+	svc := NewService(Stores{ForYouHistory: repo}, ports.NewFakeClock(time.Unix(0, 0)), "test")
+	page, err := svc.ForYouHistory(context.Background(), ForYouHistoryPageInput{
+		UserID:  1,
+		Limit:   10,
+		Visible: onlyThreads(func(id int64) bool { return id == 1 }),
+	})
+	if err != nil {
+		t.Fatalf("ForYouHistory: %v", err)
+	}
+	if len(page.Entries) != 2 || page.Entries[0].ID != 10 || page.Entries[1].ID != 12 {
+		t.Fatalf("entries = %+v, want IDs 10 and 12", page.Entries)
+	}
+	older, err := svc.ForYouHistory(context.Background(), ForYouHistoryPageInput{UserID: 1, After: 2, Limit: 10})
+	if err != nil {
+		t.Fatalf("older ForYouHistory: %v", err)
+	}
+	if len(older.Entries) != 0 {
+		t.Fatalf("older page entries = %+v, want none", older.Entries)
 	}
 }
