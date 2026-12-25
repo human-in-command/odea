@@ -20,7 +20,7 @@ import { whatsNewLabel } from './documents-pure.js';
  *   comment?: unknown, blocks?: unknown, total_blocks?: unknown, decided_blocks?: unknown,
  *   decided?: unknown, to_review?: unknown, has_images?: unknown, has_files?: unknown,
  *   has_text?: unknown, images_count?: unknown, files_count?: unknown, kind?: unknown,
- *   context_projects?: unknown, attached_count?: unknown }} DocItem
+ *   context_projects?: unknown, attached_count?: unknown, answered?: unknown }} DocItem
  */
 /**
  * The view state as the URL and the memory give it; any key the rules do not know falls back.
