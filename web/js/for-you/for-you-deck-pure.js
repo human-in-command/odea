@@ -128,6 +128,7 @@ export function deckPreviewIds(d) {
  * @returns {number[]} the ids of the live images of the document, in order, without repeats
  */
 export function deckBlockImageIds(blocks) {
+  /** @type {number[]} */
   const ids = [];
   for (const b of blocks || []) {
     const id = attachmentKind(b) === 'image' ? /** @type {any} */ (b).attachment.id : null;
