@@ -52,3 +52,20 @@ func TestForYouHistoryOutcomes(t *testing.T) {
 		}
 	}
 }
+
+func TestPermissionHistorySummaryHidesLifecycleSlugs(t *testing.T) {
+	t.Parallel()
+
+	for _, slug := range []string{"answered_elsewhere", "withdrawn", "cancelled", "expired", "session_ended"} {
+		if got := PermissionHistorySummary(slug); got != "" {
+			t.Errorf("PermissionHistorySummary(%q) = %q, want empty", slug, got)
+		}
+	}
+	const reason = "Run the migration tests on the staging database"
+	if got := PermissionHistorySummary(reason); got != reason {
+		t.Errorf("PermissionHistorySummary(reason) = %q, want it kept as written", got)
+	}
+	if got := PermissionHistorySummary(""); got != "" {
+		t.Errorf("PermissionHistorySummary(\"\") = %q, want empty", got)
+	}
+}

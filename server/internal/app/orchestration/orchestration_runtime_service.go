@@ -301,7 +301,7 @@ func (s *Service) closeDuePermissionRequest(ctx context.Context, pr domain.Permi
 	now := s.clock.Now().UTC()
 	state, reason := "", ""
 	if sess, err := s.sessions.GetSessionByID(ctx, pr.SessionID); err == nil && sess.EndedAt != nil {
-		state, reason = "cancelled", "session_ended"
+		state, reason = "cancelled", domain.PermissionReasonSessionEnded
 	} else if !pr.ExpiresOn.IsZero() && !pr.ExpiresOn.After(now) {
 		state, reason = "expired", "expired"
 	}
