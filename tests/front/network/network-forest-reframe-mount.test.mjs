@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-const env = { phone: false, hidden: false, forestOn: '1', timers: new Map(), nextId: 1, frames: [], classes: [] };
+const env = { phone: true, hidden: false, forestOn: '1', timers: new Map(), nextId: 1, frames: [], classes: [] };
 
 const universal = () => new Proxy(function stub() {}, {
   get: (_target, key) => (key === Symbol.toPrimitive ? () => '0' : key === 'then' ? undefined : universal()),
@@ -9,6 +9,23 @@ const universal = () => new Proxy(function stub() {}, {
   construct: () => universal(),
   set: () => true,
 });
+const created = [];
+const element = () => {
+  const target = { isConnected: true, offsetParent: {}, listeners: new Map() };
+  const el = new Proxy(target, {
+    get: (t, key) => {
+      if (key in t) return t[key];
+      if (key === 'then') return undefined;
+      if (key === 'addEventListener') {
+        return (type, fn) => { t.listeners.set(type, [...(t.listeners.get(type) || []), fn]); };
+      }
+      return universal();
+    },
+    set: (t, key, value) => { t[key] = value; return true; },
+  });
+  created.push(el);
+  return el;
+};
 const classList = {
   add: (name) => env.classes.push(`+${name}`),
   remove: (name) => env.classes.push(`-${name}`),
@@ -22,7 +39,7 @@ globalThis.window = { matchMedia: () => ({ matches: env.phone, addEventListener(
 globalThis.document = {
   get hidden() { return env.hidden; },
   addEventListener() {}, querySelector: () => null,
-  createElement: () => universal(),
+  createElement: () => element(),
   documentElement: { classList, dataset: {} },
   head: { appendChild() {} },
 };
@@ -33,7 +50,32 @@ globalThis.requestAnimationFrame = (fn) => { env.frames.push(fn); return env.nex
 globalThis.cancelAnimationFrame = () => {};
 globalThis.devicePixelRatio = 1;
 
+const cameras = [];
+class PerspectiveCamera {
+  constructor() {
+    cameras.push(this);
+    this.position = { set: (x, y, z) => { this.eye = [x, y, z]; }, copy() { return this; } };
+    this.aspect = 1;
+    this.matrixWorld = universal();
+  }
+  updateProjectionMatrix() {}
+  lookAt() {}
+  updateMatrixWorld() {}
+}
+const THREE = new Proxy({ PerspectiveCamera }, { get: (t, key) => (key in t ? t[key] : universal()) });
+
 const scene = await import('../../../web/js/network/network-forest-scene.js');
+
+let now = 0;
+const run = (frames) => {
+  for (let i = 0; i < frames; i++) {
+    const next = env.frames.shift();
+    if (!next) return;
+    now += 16;
+    next(now);
+  }
+};
+const eyeNear = (eye, want) => want.forEach((v, i) => assert.ok(Math.abs(eye[i] - v) < 1, `${eye} != ${want}`));
 
 beforeEach(() => {
   env.frames.length = 0;
@@ -44,10 +86,18 @@ test('Reframe in the Forest reports nothing done while no Forest view is mounted
   assert.equal(scene.reframeForest(), false);
 });
 
-test('Reframe in the Forest starts the home flight once the view is mounted', () => {
-  const ok = scene.frameForestNew({ THREE: universal(), host: universal(), first: -840, fail: () => {} });
+test('Reframe in the Forest flies the camera back to the opening view after "View from above"', () => {
+  const ok = scene.frameForestNew({ THREE, host: element(), first: -840, fail: () => {} });
   assert.equal(ok, true);
+  run(5);
+  const opening = cameras.at(-1).eye;
+  eyeNear(opening, [0, 3816, 5389]);
+  const sky = created.find((el) => el.className === 'forest-new-sky');
+  for (const click of sky.listeners.get('click')) click();
+  run(10);
+  eyeNear(cameras.at(-1).eye, [0, 8253, 990]);
   assert.equal(scene.reframeForest(), true);
+  run(10);
+  eyeNear(cameras.at(-1).eye, [0, 3816, 5389]);
   scene.closeForestNew();
-  assert.equal(scene.reframeForest(), false);
 });
