@@ -360,8 +360,17 @@ func (h *Handler) handleUIVisitDeck(w http.ResponseWriter, r *http.Request) {
 	}
 	news := newsByDeck[documentID]
 
+	var round *int
+	if r.URL.Query().Has("round") {
+		n, err := httpx.ParsePositiveInt(r.URL.Query().Get("round"), "round")
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		round = &n
+	}
 	now := h.deps.Clock.Now().UTC()
-	if _, err := h.deps.ContentActions.RecordUIDeckVisit(r.Context(), actor.UserID, documentID, news.HasAny(), now); err != nil {
+	if _, err := h.deps.ContentActions.RecordUIDeckVisit(r.Context(), actor.UserID, documentID, news.HasAny(), round, now); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}

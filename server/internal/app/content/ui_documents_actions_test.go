@@ -231,20 +231,37 @@ func TestIsDeckVisibleInThreadAndRecordVisit(t *testing.T) {
 
 	filedAt := now.Add(-time.Hour)
 	repo.filedAt = &filedAt
-	cameBack, err := svc.RecordUIDeckVisit(context.Background(), 1, 2, true, now)
+	cameBack, err := svc.RecordUIDeckVisit(context.Background(), 1, 2, true, nil, now)
 	if err != nil || !cameBack {
 		t.Fatalf("visit with filed+news = (%v, %v), want (true, nil)", cameBack, err)
 	}
-	cameBack, err = svc.RecordUIDeckVisit(context.Background(), 1, 2, false, now)
+	cameBack, err = svc.RecordUIDeckVisit(context.Background(), 1, 2, false, nil, now)
 	if err != nil || cameBack {
 		t.Fatalf("visit with filed+no-news = (%v, %v), want (false, nil)", cameBack, err)
 	}
 	repo.filedAt = nil
-	cameBack, err = svc.RecordUIDeckVisit(context.Background(), 1, 2, true, now)
+	cameBack, err = svc.RecordUIDeckVisit(context.Background(), 1, 2, true, nil, now)
 	if err != nil || cameBack {
 		t.Fatalf("visit with nil filedAt = (%v, %v), want (false, nil)", cameBack, err)
 	}
 	if len(repo.openedClear) != 3 || !repo.openedClear[0] || repo.openedClear[1] || repo.openedClear[2] {
 		t.Fatalf("openedClear = %v, want [true false false]", repo.openedClear)
+	}
+}
+
+func TestVisitOfAReplacedVersionRecordsNothing(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	one := 1
+	for state, recorded := range map[domain.DeckState]int{domain.DeckStateDraft: 1, domain.DeckStateReady: 0} {
+		repo := &uiDocsTestRepo{visible: true}
+		svc := newUIDocsActionsTestService(repo)
+		svc.stores.DeckLifecycle = reviewVersionStub{state: state, round: 2}
+		if _, err := svc.RecordUIDeckVisit(context.Background(), 1, 2, false, &one, now); err != nil {
+			t.Fatalf("%s: %v", state, err)
+		}
+		if len(repo.openedClear) != recorded {
+			t.Errorf("visit of version 1, version 2 %s: recorded %d times, want %d", state, len(repo.openedClear), recorded)
+		}
 	}
 }

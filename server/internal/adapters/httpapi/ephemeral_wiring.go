@@ -106,8 +106,8 @@ func (a uiContentAdapter) IsDeckVisibleInThread(ctx context.Context, userID, doc
 	return a.svc.IsDeckVisibleInThread(ctx, userID, documentID, threadID)
 }
 
-func (a uiContentAdapter) RecordUIDeckVisit(ctx context.Context, userID, documentID int64, hasNews bool, now time.Time) (bool, error) {
-	return a.svc.RecordUIDeckVisit(ctx, userID, documentID, hasNews, now)
+func (a uiContentAdapter) RecordUIDeckVisit(ctx context.Context, userID, documentID int64, hasNews bool, round *int, now time.Time) (bool, error) {
+	return a.svc.RecordUIDeckVisit(ctx, userID, documentID, hasNews, round, now)
 }
 
 func (a uiContentAdapter) GetDeck(ctx context.Context, actor domain.Actor, threadID, deckID int64, archived bool) (domain.Deck, error) {

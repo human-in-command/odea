@@ -78,7 +78,7 @@ type ContentActionsBridge interface {
 	DeleteObject(ctx context.Context, objectKey string) error
 	CollectThreadWakeupChannels(ctx context.Context, threadID int64) []string
 	IsDeckVisibleInThread(ctx context.Context, userID, documentID, threadID int64) (bool, error)
-	RecordUIDeckVisit(ctx context.Context, userID, documentID int64, hasNews bool, now time.Time) (bool, error)
+	RecordUIDeckVisit(ctx context.Context, userID, documentID int64, hasNews bool, round *int, now time.Time) (bool, error)
 	GetDeck(ctx context.Context, actor domain.Actor, threadID, deckID int64, archived bool) (domain.Deck, error)
 	LoadOperatorHumanAgentIDs(ctx context.Context, userID, primaryAgentID int64) []int64
 	DeckExit(ctx context.Context, actor domain.Actor, deck domain.Deck, threadID int64, humanIDs []int64) ([]domain.BlockRemark, bool, error)
