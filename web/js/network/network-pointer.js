@@ -24,11 +24,19 @@ import { rendered } from './network-renders.js';
  * objects of the nodes, from the untyped vendored bundle.
  * @typedef {{dragging?: boolean, hoverNode: SceneNode|null, hoverLink: SceneLink|null,
  *   hlNode?: SceneNode|null, circuitChoice?: SceneNode|null, nbrs?: Set<string>|null,
- *   nameRead?: ReturnType<typeof keptName>['read'], G: Lib3d, V: {THREE: Lib3d},
+ *   tidyGlide?: boolean|null, tidyEnded?: number, hoverAt?: {x: number, y: number, node: SceneNode}|null,
+*   nameRead?: ReturnType<typeof keptName>['read'], G: Lib3d, V: {THREE: Lib3d},
  *   host?: HTMLElement|null, nodes: Map<string, SceneNode>, links: Map<string, SceneLink>,
  *   aviz: Map<string, Lib3d>, hviz: Map<string, Lib3d>, tviz: Map<string, Lib3d>,
  *   labels?: Map<string, import('./network-tags.js').TagElement>}} PointerGraph
  */
+
+const RESTED_PX = 2, RESTED_AFTER = 1000;
+
+function restedOn(/** @type {number} */ cx, /** @type {number} */ cy) {
+  const at = graph.hoverAt, lately = graph.tidyGlide || performance.now() - (graph.tidyEnded ?? -Infinity) < RESTED_AFTER;
+  return lately && at && Math.hypot(cx - at.x, cy - at.y) <= RESTED_PX && graph.nodes.get(at.node.id) === at.node ? at.node : null;
+}
 
 // `network-graph.js` starts `G` and `V` at `null` and does not declare the hover state
 const graph = /** @type {PointerGraph} */ (/** @type {unknown} */ (sharedGraph));
@@ -74,8 +82,14 @@ export function cityHover(cx, cy) {
   const g = graph;
   if (!g.G || !g.V || !g.host) return;
   if (cx === null || cy === null) g.nameRead = null;
+  const rested = cx === null || cy === null ? null : restedOn(cx, cy);
+  if (rested) {
+    if (rested !== g.hoverNode) onNodeHover(rested);
+    return;
+  }
   const hit = cx === null || cy === null ? null : cityTarget(cx, cy, false);
   const node = hit?.node || null, link = hit?.link || null;
+  g.hoverAt = node?.sess && cx !== null && cy !== null ? { x: cx, y: cy, node } : null;
   if (node !== g.hoverNode) onNodeHover(node);
   if (link !== g.hoverLink) onLinkHover(link);
 }
@@ -171,6 +185,8 @@ export function activateNode(n, double, ev) {
  */
 export function screenTarget(cx, cy, finger) {
   if (!graph.G || !graph.V || !graph.host) return null;
+  const rested = finger ? null : restedOn(cx, cy);
+  if (rested) return rested;
   const hit = cityTarget(cx, cy, finger);
   return hit?.node || (hit?.link && graph.nodes.get(hit.link.target.id)) || null;
 }

@@ -1,0 +1,199 @@
+// @ts-check
+
+import { TIMING, glideAt, glideClock, glidePlan, lookingClose, noteSharing, pending, sharingOf, stepClock, tidyDue } from './network-circuit-tidy-pure.js';
+import { stepFade } from './network-circuit-tracks.js';
+import { askRings } from './network-city-rings.js';
+import { tracksWorker } from './network-city-worker.js';
+import { cityPick } from './network-city-pick.js';
+import { askBoard, showBoard } from './network-city-threads.js';
+import { graph } from './network-graph.js';
+import { REDUCED } from './network-palette.js';
+import { rendered } from './network-renders.js';
+import { replayCut } from './network-timeline.js';
+
+/** @typedef {import('./network-g5-measures-pure.js').EntrySession & {repo: string}} Member */
+/** @typedef {{id: string, repo: string, name: string, from: {x: number, z: number}, to: {x: number, z: number}, x: number, z: number}} Item */
+
+const STILL = { x: 0, z: 0 }, GROUND_MOVED = 1;
+
+/** @returns {any} */
+function stateOf() {
+  const g = /** @type {any} */ (graph);
+  if (g.tidy) return g.tidy;
+  /** @type {any} */ const t = g.tidy = { pending: pending(), sessions: [], nets: [], members: '', asked: 0, count: 0, worker: null, glide: null, stamp: 0, down: new Set(), at: null };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && t.glide?.k > 0) t.glide.returned = true; });
+  addEventListener('pointerdown', (ev) => { t.down.add(ev.pointerId); }, true);
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (ev) => { t.down.delete(/** @type {PointerEvent} */ (ev).pointerId); }, true);
+  addEventListener('pointermove', (ev) => {
+    t.at = ev.pointerType === 'mouse' && g.host?.contains(ev.target) ? { x: ev.clientX, y: ev.clientY } : null;
+  }, true);
+  document.addEventListener('pointerleave', () => { t.at = null; });
+  return t;
+}
+
+const membersOf = (/** @type {Member[]} */ sessions) => sessions.map((s) => `${s.id} ${s.repo}`).sort().join();
+
+function endGlide(/** @type {any} */ t) {
+  const g = /** @type {any} */ (graph);
+  if (t.glide) g.cityStamp++;
+  if (t.glide) g.tidyEnded = performance.now();
+  t.glide = g.tidyGlide = g.circuitGlide = null;
+  g.cityBoardAsked = '';
+}
+
+function giveUp(/** @type {any} */ t) {
+  if (!t.asked) return;
+  t.asked = 0;
+  t.worker?.terminate();
+  t.worker = null;
+}
+
+/**
+ * @param {Member[]} sessions @param {{ends: string[]}[]} nets
+ */
+export function noteTidy(sessions, nets) {
+  const t = stateOf();
+  t.sessions = sessions; t.nets = nets;
+  if (!sessions.length) return;
+  if (!noteSharing(t.pending, sharingOf(sessions, nets), performance.now())) return;
+  if (t.asked && t.members !== membersOf(sessions)) giveUp(t);
+  if (t.glide && t.glide.clock.speed === 0) abandon(t);
+}
+
+/** @param {{repo: string, x: number, z: number}[]} islands of the layout just made */
+export function noteGround(islands) {
+  const glide = /** @type {any} */ (graph).tidy?.glide;
+  if (!glide) return;
+  glide.halt ||= islands.some((i) => {
+    const was = glide.ground.get(i.repo);
+    return !!was && Math.hypot(i.x - was.x, i.z - was.z) > GROUND_MOVED;
+  });
+}
+
+export function forgetTidy() {
+  const g = /** @type {any} */ (graph), t = g.tidy;
+  if (!t) return;
+  giveUp(t);
+  endGlide(t);
+  t.pending = pending();
+}
+
+function abandon(/** @type {any} */ t) {
+  const g = /** @type {any} */ (graph), { items, k } = t.glide;
+  for (const i of /** @type {Item[]} */ (items)) {
+    const at = { x: i.from.x + (i.to.x - i.from.x) * k, z: i.from.z + (i.to.z - i.from.z) * k };
+    keep(g, i, at);
+  }
+  endGlide(t);
+}
+
+function keep(/** @type {any} */ g, /** @type {Item} */ i, /** @type {{x: number, z: number}} */ at) {
+  const seat = g.seats?.circuit?.get(i.repo)?.seats.get(i.name);
+  if (seat) Object.assign(seat, at);
+  const was = g.g5Memory?.sessions.get(i.id);
+  if (was) { was.lx = at.x; was.lz = at.z; }
+}
+
+function ask(/** @type {any} */ t) {
+  const g = /** @type {any} */ (graph), seats = g.seats?.circuit, board = g.cityAsk;
+  if (!seats || !board) return;
+  t.pending.since = null;
+  if (!t.worker) {
+    t.worker = tracksWorker(() => {}, () => { t.worker = null; t.asked = 0; }, (answer) => tidied(t, answer));
+  }
+  if (!t.worker) return;
+  const repos = [...new Set(/** @type {Member[]} */ (t.sessions).map((s) => s.repo))];
+  const projects = repos.flatMap((repo) => (seats.get(repo)
+    ? [{ repo, members: t.sessions.filter((/** @type {Member} */ s) => s.repo === repo), kept: seats.get(repo) }] : []));
+  t.asked = ++t.count;
+  t.members = membersOf(t.sessions);
+  t.worker.postMessage({ tidy: t.asked, projects, ...board, nets: t.nets, tracks: board.nets, kept: g.cityBoard || new Map() });
+}
+
+function tidied(/** @type {any} */ t, /** @type {any} */ answer) {
+  const g = /** @type {any} */ (graph);
+  if (answer.tidy !== t.asked) return;
+  t.asked = 0;
+  const seats = g.seats?.circuit;
+  if (!shown()) {
+    t.pending.since = t.pending.last = performance.now();
+    return;
+  }
+  if (!seats || !answer.moves.length || t.members !== membersOf(t.sessions)) return;
+  /** @type {Item[]} */ const items = answer.moves.flatMap((/** @type {any} */ m) => {
+    const n = g.nodes.get(m.id);
+    return n && Number.isFinite(n.x) ? [{ ...m, x: n.x, z: n.z }] : [];
+  });
+  for (const i of items) keep(g, i, i.to);
+  const moves = new Map(items.map((i) => [i.id, { x: i.to.x - i.from.x, z: i.to.z - i.from.z }]));
+  const plan = glidePlan(g.cityBoard || new Map(), answer.board, (id) => moves.get(id) || STILL);
+  const ground = new Map((g.g5?.islands || []).map((/** @type {any} */ i) => [i.repo, { x: i.x, z: i.z }]));
+  t.glide = { clock: glideClock(), items, now: answer.board, k: 0, returned: false, ground, halt: false };
+  g.tidyGlide = true;
+  g.circuitGlide = { parts: plan, k: 0 };
+  g.cityDraft = g.cityRouter = null;
+  g.cityStamp++;
+}
+
+const shown = () => !!rendered().circuit && replayCut() === null;
+
+function looked(/** @type {any} */ t) {
+  const g = /** @type {any} */ (graph);
+  if (g.hoverNode?.sess || g.circuitChoice?.sess || g.sheetSession != null || t.down.size) return true;
+  if (g.circuitNear && lookingClose(g.framedDistance, g.G.camera().position.distanceTo(g.G.controls().target))) return true;
+  return !!t.glide && !!t.at && !!cityPick(t.at.x, t.at.y, false)?.node?.sess;
+}
+
+function place(/** @type {any} */ t, /** @type {number} */ k) {
+  const g = /** @type {any} */ (graph), { items } = t.glide;
+  for (const i of /** @type {Item[]} */ (items)) {
+    const n = g.nodes.get(i.id);
+    if (!n) continue;
+    n.x = n.fx = i.x + (i.to.x - i.from.x) * k;
+    n.z = n.fz = i.z + (i.to.z - i.from.z) * k;
+    if (n.__g5) { n.__g5.x = n.x; n.__g5.z = n.z; }
+    g.aviz.get(i.id)?.grp.position.set(n.x, n.y, n.z);
+  }
+  if (k === t.glide.k) return;
+  t.glide.k = g.circuitGlide.k = k;
+  const { board, hubs, ways } = glideAt(g.circuitGlide.parts, k);
+  Object.assign(g, { cityBoard: board, cityHubs: hubs, cityWays: ways });
+  stepFade(g.circuitGlide, k);
+  if (g.cityHung?.length) askRings(g.cityHung, moved(g, g.cityAsk.towers));
+}
+
+const moved = (/** @type {any} */ g, /** @type {any[]} */ towers) => towers.map((t) => {
+  const n = g.nodes.get(t.id);
+  return n?.sess ? { ...t, x: n.x, z: n.z } : t;
+});
+
+export function stepTidy() {
+  const g = /** @type {any} */ (graph), t = stateOf(), now = performance.now();
+  const dt = t.stamp ? now - t.stamp : 0;
+  t.stamp = now;
+  const here = shown();
+  if (here && !t.glide && !t.asked && tidyDue(t.pending, now)) ask(t);
+  const glide = t.glide;
+  if (!glide) return;
+  if (!here) {
+    endGlide(t);
+    return;
+  }
+  const held = glide.halt || looked(t);
+  let k = stepClock(glide.clock, dt, held);
+  if (REDUCED) k = glide.clock.clear >= TIMING.RESUME && !held ? 1 : glide.k;
+  if (glide.returned && !held) k = 1;
+  glide.returned = false;
+  place(t, k);
+  if (glide.halt && glide.clock.speed === 0) {
+    abandon(t);
+    t.pending.since ??= now;
+    t.pending.last = now;
+    return;
+  }
+  if (k < 1) return;
+  const arrived = moved(g, g.cityArgs?.[0] || []), plots = g.cityArgs?.[1];
+  endGlide(t);
+  showBoard(glide.now);
+  if (g.cityArgs) askBoard(arrived, plots);
+}

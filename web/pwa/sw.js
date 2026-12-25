@@ -295,6 +295,7 @@ const MODULES = [
   'network/network-circuit-names.js',
   'network/network-circuit-size-pure.js',
   'network/network-circuit-tidy-pure.js',
+  'network/network-circuit-tidy.js',
   'network/network-circuit-towers.js',
   'network/network-circuit-tracks-pure.js',
   'network/network-circuit-tracks.js',
