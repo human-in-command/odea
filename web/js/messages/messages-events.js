@@ -28,7 +28,7 @@ import { getCurrentUser } from '../shell/state.js';
 /**
  * A thread-document line as the pill signature reads it: its key, its archive date, its state,
  * its comment, its review, its blocks and its audience.
- * @typedef {{ cle?: string | null, archived_at?: string | null, state?: string | null,
+ * @typedef {{ key?: string | null, archived_at?: string | null, state?: string | null,
  *   comment?: string | null, to_review?: number | string | null, blocks?: number | string | null,
  *   audience?: string | null, question?: string | null,
  *   human_state?: { state?: string | null, comment?: string | null } | null }} ThreadDocLineView
@@ -98,7 +98,7 @@ function eventIcon(family) {
  * @param {ThreadDocLineView[] | null | undefined} lines
  */
 function threadDocsSignature(lines) {
-  return (lines || []).map((l) => `${l.cle}:${threadDocSignature(l)}`).join('|');
+  return (lines || []).map((l) => `${l.key}:${threadDocSignature(l)}`).join('|');
 }
 
 /**
@@ -107,8 +107,8 @@ function threadDocsSignature(lines) {
  */
 function pillStatusKey(docState) {
   if (!docState) return 'actif';
-  if (docState.regle) return `regle:${docState.libelle}`;
-  if (docState.suiviFichiers) return 'discret:fichiers';
+  if (docState.settled) return `regle:${docState.label}`;
+  if (docState.filesFollowed) return 'discret:fichiers';
   return `actif:${docState.nature || ''}`;
 }
 
@@ -143,7 +143,7 @@ function pillDocumentState(deps, m) {
     ? threadLineDocumentStatus(m, docs.index) : null;
   const tracking = aLineFilesFor(deps, m);
   if (!tracking) return base;
-  return base ? { ...base, suiviFichiers: true } : { regle: false, suiviFichiers: true };
+  return base ? { ...base, filesFollowed: true } : { settled: false, filesFollowed: true };
 }
 
 /**
@@ -293,7 +293,7 @@ function levelPillEl(p) {
       text: signs.textSign }) : null,
     signs.roundBadge,
     actionTime);
-  const line2 = level.sousTitre ? h('span', { class: 'msg-sys-l2', text: level.sousTitre }) : null;
+  const line2 = level.subtitle ? h('span', { class: 'msg-sys-l2', text: level.subtitle }) : null;
   const thumbStrip = thumbStripEl(m, level.attachmentIds);
   return h('div', { class: clsC, dataset: p.marks, role: 'note' },
     h('span', { class: 'msg-sys-rang' },
@@ -314,8 +314,8 @@ function levelPillEl(p) {
 function discreetPillEl(p) {
   const { m, r, docState } = p;
   const threadSign = threadLineSign(m);
-  const discreetSign = docState && docState.regle
-    ? { cls: docState.classe, texte: docState.libelle }
+  const discreetSign = docState && docState.settled
+    ? { cls: docState.classe, texte: docState.label }
     : { cls: threadSign === tp('msg.to_decide') ? 'trancher' : 'lire',
       texte: threadSign };
   return h('div', { class: p.cls, dataset: p.marks, role: 'note' },

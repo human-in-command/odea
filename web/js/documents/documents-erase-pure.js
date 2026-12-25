@@ -31,7 +31,7 @@ export function deleteLabel(line) { return tp('docs.delete_thing', { quoi: tp(NA
  */
 export function deletionQuestion(line) {
   const name = tp(CE[String(line.genre)] || 'docs.w_file_ce');
-  return tp('docs.delete_confirm', { nom: name, titre: line.titre });
+  return tp('docs.delete_confirm', { nom: name, titre: line.title });
 }
 
 /** @type {Record<string, string>} */

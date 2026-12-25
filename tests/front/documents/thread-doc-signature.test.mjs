@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { indexThreadDocuments, threadDocSignature, threadLineDocumentStatus } from '../../../web/js/documents/documents-pure.js';
 
 const deck = (over = {}) => ({
-  genre: 'travail', cle: 't7', id: 7, titre: 'Deck', nature: 'decide', blocks: 2, to_review: 1,
+  genre: 'travail', key: 't7', id: 7, title: 'Deck', nature: 'decide', blocks: 2, to_review: 1,
   audience: 'human', archived_at: null, deck_state: 'ready', state: null, comment: null,
   human_state: null, round: 1, owner: 'a', created_at: '2026-12-20T10:00:00Z', ...over,
 });
@@ -40,7 +40,7 @@ test('every field that moves the status of a line is in its signature', () => {
 });
 
 test('the signature leaves out nothing of the line the status reads, for a document as well as a deck', () => {
-  const doc = { genre: 'texte', cle: 'd3', id: 3, titre: 'Note', nature: 'read', audience: 'agents', to_review: 0, blocks: 1, archived_at: null, state: null };
+  const doc = { genre: 'texte', key: 'd3', id: 3, title: 'Note', nature: 'read', audience: 'agents', to_review: 0, blocks: 1, archived_at: null, state: null };
   const seen = { ...doc, state: 'filed', comment: 'read' };
   assert.notEqual(statusOf(seen), statusOf(doc));
   assert.notEqual(threadDocSignature(seen), threadDocSignature(doc));

@@ -537,8 +537,8 @@ function keyStroke(V, ev) {
     }
     const bid = (V.list[V.i] || {}).bloc ?? null;
     const A = V.A;
-    const g = bid === null ? null : viewerKeyStroke(ev.key, A.choix(bid)) || (A.touche ? A.touche(ev.key, bid) : null);
-    if (g && g.statut) { ev.preventDefault(); workshop.decider(g.statut); }
+    const g = bid === null ? null : viewerKeyStroke(ev.key, A.choix(bid)) || (A.onKey ? A.onKey(ev.key, bid) : null);
+    if (g && g.status) { ev.preventDefault(); workshop.decider(g.status); }
   }
 }
 

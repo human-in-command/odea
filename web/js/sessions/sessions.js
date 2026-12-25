@@ -461,20 +461,20 @@ function drawSort(z, lines, inTerminated) {
 /**
  * The "⋯" menu of a row: the common verbs, reread at opening time (the row can be 20 s old).
  * @param {SessionRow} s0
- * @returns {Promise<{ titre: string, items: Array<MenuItemSpec | '-'> }>}
+ * @returns {Promise<{ title: string, items: Array<MenuItemSpec | '-'> }>}
  */
 async function actionsList(s0) {
   /** @type {SessionRow} */
   let s = s0;
   try { s = (await readSessions()).parId.get(s0.id) || s0; } catch (e) { s = s0; }
   return {
-    titre: isHibernatedSession(s) ? tp('wh.menu_title', { nom: doSessionName(s) })
+    title: isHibernatedSession(s) ? tp('wh.menu_title', { nom: doSessionName(s) })
       : s.ended_at ? tp('ss.menu_ended', { nom: doSessionName(s) }) : tp('ss.menu_open', { nom: doSessionName(s) }),
     items: sessionItems(s, {
       // the same full menu as the card of a thread and the Network sheet; "Remove from this
       // thread" greyed here (outside a thread).
-      ouvrirFil: () => openThreadWith(s),
-      ajouterAFil: () => openStrip(threadAAddStrip(s, { fermer: closeStrip, apres: reread })),
+      openThread: () => openThreadWith(s),
+      addToThread: () => openStrip(threadAAddStrip(s, { fermer: closeStrip, apres: reread })),
       // hand off, read the handoff.
       relayer: () => openStrip(handoffStrip(s, { fermer: closeStrip, apres: reread })),
       passation: s.handoff ? () => openStrip(handoffNoteStrip(s, { fermer: closeStrip })) : null,

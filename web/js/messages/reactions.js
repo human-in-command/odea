@@ -200,9 +200,9 @@ function closePalette(restoreFocus = false) {
 /**
  * Full emoji panel by categories with quick search, reused in the message reaction palette
  * AND in the `😊` button of the chat composer (`composer.js`).
- * @param {{ surChoix?: (emoji: string, label: string) => void, dejaPoses?: string[] }} [opts]
+ * @param {{ onChoice?: (emoji: string, label: string) => void, dejaPoses?: string[] }} [opts]
  */
-export function emojisPickerEl({ surChoix: onChoice, dejaPoses: alreadySet = [] } = {}) {
+export function emojisPickerEl({ onChoice, dejaPoses: alreadySet = [] } = {}) {
   const setSet = new Set(alreadySet);
   const rech = h('input', {
     class: 'emj-rech',
@@ -253,7 +253,7 @@ export function emojisPickerEl({ surChoix: onChoice, dejaPoses: alreadySet = [] 
 
   const wrap = h('div', { class: 'emj-picker' }, rech, body, lib);
   wrap.addEventListener('click', (/** @type {Event} */ ev) => ev.stopPropagation());
-  wrap.__champ = rech;
+  wrap.__input = rech;
   return wrap;
 }
 
@@ -300,12 +300,12 @@ function paletteEl(m, tel, onResize) {
     if (open && !fullWrap.firstChild) {
       const sel = emojisPickerEl({
         dejaPoses: already,
-        surChoix: (e) => { closePalette(); react(m, e); },
+        onChoice: (e) => { closePalette(); react(m, e); },
       });
       fullWrap.appendChild(sel);
     }
     if (onResize) onResize();
-    const ch = fullWrap.firstChild && fullWrap.firstChild.__champ;
+    const ch = fullWrap.firstChild && fullWrap.firstChild.__input;
     if (open && ch) ch.focus({ preventScroll: true });
   });
   line.appendChild(moreBtn);

@@ -334,7 +334,7 @@ addEventListener('odea:values', (ev) => {
     // The next read compares with what is drawn now.
     if (ptState.sigRendered !== null) ptState.sigRendered.top = ptTopPart();
   }
-  if (reread) forYouGate.request({ fils: false, pourtoi: true, sessions: false, reseau: false, fil: null, stream: true });
+  if (reread) forYouGate.request({ threads: false, pourtoi: true, sessions: false, network: false, thread: null, stream: true });
 });
 
 /**

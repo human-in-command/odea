@@ -11,15 +11,15 @@ test('Level 1 (action) — files added, deck opened, document deposited, new ver
   assert.equal(f.niveau, 'action');
   assert.equal(f.qui, 'cartes-gemini');
   assert.match(f.action, /3 fichiers/);
-  assert.equal(f.sousTitre, 'Plateau Grimdark');
+  assert.equal(f.subtitle, 'Plateau Grimdark');
 
   const t = classifyEvent(sys('document', { actor: { name: 'agora-gemini@host' }, title: 'Maquettes', deck: true }));
   assert.equal(t.niveau, 'action');
-  assert.equal(t.sousTitre, 'Maquettes');
+  assert.equal(t.subtitle, 'Maquettes');
 
   const d = classifyEvent(sys('document', { actor: { name: 'agora-gemini@host' }, title: 'Étude #835' }));
   assert.equal(d.niveau, 'action');
-  assert.equal(d.sousTitre, 'Étude #835');
+  assert.equal(d.subtitle, 'Étude #835');
 
   const v = classifyEvent(sys('document', { actor: { name: 'agora-gemini@host' }, title: 'Plan', version: 2 }));
   assert.equal(v.niveau, 'action');
@@ -30,7 +30,7 @@ test('Level 2 (alert) — credit exhausted, launch/end failure, cold close, expi
   const c = classifyEvent(sys('invited', { cause: 'credit_exhausted', credit: { session: 'web-portal-zcode@host « Dev T-2425 »', provider: 'zai', provider_label: 'GLM Coding Plan', window: '5h', utilization: 100.2, reset_time: '01:29', target_tool: 'gemini' } }));
   assert.equal(c.niveau, 'alerte');
   assert.match(c.action, /GLM Coding Plan/);
-  assert.match(c.sousTitre, /01:29/);
+  assert.match(c.subtitle, /01:29/);
   assert.equal(eventRendering(sys('invited', { cause: 'credit_exhausted', credit: { session: 'web-portal-zcode@host « Dev T-2425 »', provider: 'zai', provider_label: 'GLM Coding Plan', window: '5h', utilization: 100 } })).ton, 'warn');
 
   const suspended = sys('invited', { cause: 'credit_exhausted', credit: { session: 'worker@host#abcde', provider: 'google', suspended: true } });
@@ -59,13 +59,13 @@ test('Level 3 (discreet -> null) — human feedback, archives, notes, handoffs, 
 
 test('document or deck already decided, filed, read, archived, or note drops back to discreet Level 3', () => {
   const index = indexThreadDocuments([
-    { genre: 'travail', cle: 't1148', id: 1148, titre: 'Maquettes', nature: 'decide', blocks: 7, to_review: 0 },
-    { genre: 'travail', cle: 't1149', id: 1149, titre: 'En cours', nature: 'decide', blocks: 4, to_review: 2 },
-    { genre: 'travail', cle: 't1150', id: 1150, titre: 'Rapport lu', nature: 'read', state: 'filed', comment: 'read' },
-    { genre: 'travail', cle: 't1151', id: 1151, titre: 'Rapport rangé', nature: 'read', state: 'filed', comment: 'unopened' },
-    { genre: 'travail', cle: 't1152', id: 1152, titre: 'Archivé', nature: 'read', archived_at: '2026-11-24T18:00:00Z' },
-    { genre: 'travail', cle: 't1153', id: 1153, titre: 'Note interne', nature: 'read', audience: 'agents' },
-    { genre: 'travail', cle: 't1154', id: 1154, titre: 'Nouveau doc', nature: 'read', state: 'new' },
+    { genre: 'travail', key: 't1148', id: 1148, titre: 'Maquettes', nature: 'decide', blocks: 7, to_review: 0 },
+    { genre: 'travail', key: 't1149', id: 1149, titre: 'En cours', nature: 'decide', blocks: 4, to_review: 2 },
+    { genre: 'travail', key: 't1150', id: 1150, titre: 'Rapport lu', nature: 'read', state: 'filed', comment: 'read' },
+    { genre: 'travail', key: 't1151', id: 1151, titre: 'Rapport rangé', nature: 'read', state: 'filed', comment: 'unopened' },
+    { genre: 'travail', key: 't1152', id: 1152, titre: 'Archivé', nature: 'read', archived_at: '2026-11-24T18:00:00Z' },
+    { genre: 'travail', key: 't1153', id: 1153, titre: 'Note interne', nature: 'read', audience: 'agents' },
+    { genre: 'travail', key: 't1154', id: 1154, title: 'Nouveau doc', nature: 'read', state: 'new' },
   ]);
 
   // Review deck #1148 already decided (a_voir = 0) → opening and file additions become
@@ -73,30 +73,30 @@ test('document or deck already decided, filed, read, archived, or note drops bac
   const mOuv = sys('document', { actor: { name: 'agora-gemini@host' }, title: 'Maquettes', deck: true, document_id: 1148 });
   const mFich = sys('document', { actor: { name: 'agora-gemini@host' }, title: 'Maquettes', files: 4, document_id: 1148 });
   const s1148 = threadLineDocumentStatus(mOuv, index);
-  assert.deepEqual(s1148, { regle: true, libelle: 'tranché', classe: 'tranche', nature: 'decide' });
+  assert.deepEqual(s1148, { settled: true, label: 'tranché', classe: 'tranche', nature: 'decide' });
   assert.equal(classifyEvent(mOuv, s1148), null);
   assert.equal(classifyEvent(mFich, threadLineDocumentStatus(mFich, index)), null);
 
   // Review deck #1149 still to decide (a_voir = 2) → stays at Level 1 (action)
   const mActif = sys('document', { actor: { name: 'agora-gemini@host' }, title: 'En cours', deck: true, document_id: 1149 });
   const s1149 = threadLineDocumentStatus(mActif, index);
-  assert.deepEqual(s1149, { regle: false, nature: 'decide' });
+  assert.deepEqual(s1149, { settled: false, nature: 'decide' });
   assert.equal(classifyEvent(mActif, s1149).niveau, 'action');
 
   // Documents read / filed / archived / note → discreet with the right label
   assert.deepEqual(threadLineDocumentStatus(sys('document', { actor: { name: 'a@m' }, title: 'Rapport lu', document_id: 1150 }), index),
-    { regle: true, libelle: 'lu', classe: 'lu', nature: 'read' });
+    { settled: true, label: 'lu', classe: 'lu', nature: 'read' });
   assert.deepEqual(threadLineDocumentStatus(sys('document', { actor: { name: 'a@m' }, title: 'Rapport rangé', document_id: 1151 }), index),
-    { regle: true, libelle: 'rangé', classe: 'range', nature: 'read' });
+    { settled: true, label: 'rangé', classe: 'range', nature: 'read' });
   assert.deepEqual(threadLineDocumentStatus(sys('document', { actor: { name: 'a@m' }, title: 'Archivé', document_id: 1152 }), index),
-    { regle: true, libelle: 'archivé', classe: 'archive', nature: 'read' });
+    { settled: true, label: 'archivé', classe: 'archive', nature: 'read' });
   assert.deepEqual(threadLineDocumentStatus(sys('document', { actor: { name: 'a@m' }, title: 'Note interne', document_id: 1153 }), index),
-    { regle: true, libelle: 'note', classe: 'note', nature: 'read' });
+    { settled: true, label: 'note', classe: 'note', nature: 'read' });
 
   // New document to read (with 1 block) → stays at Level 1 (action)
   const idxNeuf = indexThreadDocuments([
-    { genre: 'travail', cle: 't1154', id: 1154, titre: 'Nouveau doc', nature: 'read', blocks: 1, state: 'new' },
-    { genre: 'travail', cle: 't1155', id: 1155, titre: 'Assemblage vide', nature: 'read', blocks: 0, state: 'new' },
+    { genre: 'travail', key: 't1154', id: 1154, title: 'Nouveau doc', nature: 'read', blocks: 1, state: 'new' },
+    { genre: 'travail', key: 't1155', id: 1155, title: 'Assemblage vide', nature: 'read', blocks: 0, state: 'new' },
   ]);
   const mNeuf = sys('document', { actor: { name: 'a@m' }, title: 'Nouveau doc', document_id: 1154 });
   assert.equal(classifyEvent(mNeuf, threadLineDocumentStatus(mNeuf, idxNeuf)).niveau, 'action');
@@ -104,20 +104,20 @@ test('document or deck already decided, filed, read, archived, or note drops bac
   // empty review deck (0 blocks) -> discreet (no action pill)
   const mVide = sys('document', { actor: { name: 'a@m' }, title: 'Assemblage vide', deck: true, document_id: 1155 });
   const sVide = threadLineDocumentStatus(mVide, idxNeuf);
-  assert.equal(sVide.regle, true);
-  assert.equal(sVide.vide, true);
+  assert.equal(sVide.settled, true);
+  assert.equal(sVide.empty, true);
   assert.equal(classifyEvent(mVide, sVide), null);
 
   // opening of a review deck followed by a file addition -> discreet opening, files at
   // Level 1
-  assert.equal(classifyEvent(mActif, { regle: false, nature: 'decide', suiviFichiers: true }), null);
+  assert.equal(classifyEvent(mActif, { settled: false, nature: 'decide', filesFollowed: true }), null);
   const mFichActif = sys('document', { actor: { name: 'a@m' }, title: 'En cours', files: 7, document_id: 1149 });
-  assert.equal(classifyEvent(mFichActif, { regle: false, nature: 'read' }).niveau, 'action');
+  assert.equal(classifyEvent(mFichActif, { settled: false, nature: 'read' }).niveau, 'action');
 
   // Deleted document (absent from a complete index) → discreet
   const mSupp = sys('document', { actor: { name: 'a@m' }, title: 'Disparu', document_id: 9999 });
   const sSupp = threadLineDocumentStatus(mSupp, index);
-  assert.equal(sSupp.regle, true);
+  assert.equal(sSupp.settled, true);
   assert.equal(classifyEvent(mSupp, sSupp), null);
 });
 

@@ -22,7 +22,7 @@ test('the alert of the end of an unknown session does not name "a session" as a 
   setAppLanguage('fr');
   const m = sys('end_failed', { action: 12, reason: 'machine absente' });
   assert.equal(classifyEvent(m).action, 'La fin d’une session a échoué');
-  assert.equal(classifyEvent(m).sousTitre, 'machine absente');
+  assert.equal(classifyEvent(m).subtitle, 'machine absente');
   setAppLanguage('en');
   assert.equal(classifyEvent(m).action, 'Ending a session failed');
   const known = sys('end_failed', { action: 12, session: 'a@m#Dev', reason: 'x' });

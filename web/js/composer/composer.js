@@ -261,13 +261,13 @@ export function zoneEmojis(ta, afterInsertion) {
     panel: pop,
     label: tp('saisie.emoji_pick_aria'),
     outsideIgnore: '.cmp-emoji-wrap',
-    initialFocus: () => (sel ? sel.__champ : null),
+    initialFocus: () => (sel ? sel.__input : null),
     onOpen: () => {
       if (activeEmojiCtrl && activeEmojiCtrl !== ctrl) activeEmojiCtrl.close({ restoreFocus: false });
       activeEmojiCtrl = ctrl;
       if (!sel) {
         sel = emojisPickerEl({
-          surChoix: (/** @type {string} */ emoji) => {
+          onChoice: (/** @type {string} */ emoji) => {
             const { valeur: value, curseur: cursor } = insertAtCursor(
               ta.value, ta.selectionStart ?? ta.value.length, ta.selectionEnd ?? ta.value.length, emoji,
             );

@@ -40,9 +40,9 @@ cas('to decide, or more than one block: a deck; a Markdown deposit: a document',
 cas('articles follow the noun, agreements hold (both masculine)', () => {
   const a = D.wordsOf({ nature: 'decide' });
   const d = D.wordsOf({ nature: 'read', block_count: 1 });
-  assert.deepEqual([a.ce, a.Ce, a.le, a.du, a.au, a.Nom], ['cet assemblage', 'Cet assemblage', 'l’assemblage',
+  assert.deepEqual([a.ce, a.Ce, a.le, a.du, a.au, a.Noun], ['cet assemblage', 'Cet assemblage', 'l’assemblage',
     'de l’assemblage', 'à l’assemblage', 'Assemblage']);
-  assert.deepEqual([d.ce, d.Ce, d.le, d.du, d.au, d.Nom], ['ce document', 'Ce document', 'le document',
+  assert.deepEqual([d.ce, d.Ce, d.le, d.du, d.au, d.Noun], ['ce document', 'Ce document', 'le document',
     'du document', 'au document', 'Document']);
 });
 
@@ -52,8 +52,8 @@ cas('the sign states what is being read in its tooltip', () => {
   assert.equal(D.documentSign('read', null, null, 'assemblage').aide, 'assemblage à lire');
   assert.equal(D.documentSign('read', null, { seen_at: '2026-10-10T10:00:00Z' }, 'assemblage').aide,
     'assemblage lu, rien de neuf depuis');
-  assert.equal(D.lineHelp({ genre: 'travail', titre: 'Vague 2', nature: 'read', blocks: 6 }), 'Vague 2 — assemblage à lire');
-  assert.equal(D.lineHelp({ genre: 'travail', titre: 'Plan', nature: 'read', blocks: 1 }), 'Plan — document à lire');
+  assert.equal(D.lineHelp({ genre: 'travail', title: 'Vague 2', nature: 'read', blocks: 6 }), 'Vague 2 — assemblage à lire');
+  assert.equal(D.lineHelp({ genre: 'travail', title: 'Plan', nature: 'read', blocks: 1 }), 'Plan — document à lire');
 });
 
 cas('Documents view marks each line, empty state names both', () => {
@@ -82,11 +82,11 @@ cas('Documents view: `blocks` turns a multi-block deposit into a deck', () => {
 cas('For you: an API document (same item as Documents view) follows `blocks`', () => {
   const vague = { id: 140, thread_id: 140, title: 'Vague 2', nature: 'read', blocks: 6 };
   const plan = { id: 141, thread_id: 140, title: 'Plan', nature: 'read', blocks: 1 };
-  assert.equal(D.wordsOf(vague).nom, 'assemblage');
-  assert.equal(D.wordsOf(plan).nom, 'document');
+  assert.equal(D.wordsOf(vague).noun, 'assemblage');
+  assert.equal(D.wordsOf(plan).noun, 'document');
   // without the field: the nature alone, as today
   const { blocks, ...sans } = vague;
-  assert.equal(D.wordsOf(sans).nom, 'document');
+  assert.equal(D.wordsOf(sans).noun, 'document');
 });
 
 cas('refusals name what is being written', () => {

@@ -53,7 +53,7 @@ function paintPeopleDoors(/** @type {PickerContext} */ ctx) {
   const { doorS, doorP, inTeam } = ctx;
   const g = cardsGuest(rawCards(ctx));
   const refStart = ctx.referenceRepo();
-  const { duDepot: ofRepo } = splitSessionsByRepo(g.vivantes, refStart);
+  const { ofRepo } = splitSessionsByRepo(g.vivantes, refStart);
   clear(doorS).append(
     h('span', { class: 'fp-door-t' },
       h('span', { text: tp('cp.open_sessions') }),

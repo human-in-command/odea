@@ -25,7 +25,7 @@ test('readServerTiming and normalizeFrontRoute isolate server, SQLite, and netwo
 test('evaluateLoopDrift detects a real UI freeze while ignoring hidden tab, sleep, and longtask duplicate', () => {
   // A real 210 ms freeze beyond the 250 ms step -> kept
   assert.equal(
-    evaluateLoopDrift({ attenduMs: 250, reelMs: 460, documentCache: false, dernierLongtaskMs: -Infinity, maintenantMs: 1000 }),
+    evaluateLoopDrift({ attenduMs: 250, reelMs: 460, documentCache: false, lastLongtaskMs: -Infinity, maintenantMs: 1000 }),
     210,
   );
   // Background tab (browser throttling at 1 s) -> ignored
@@ -40,7 +40,7 @@ test('evaluateLoopDrift detects a real UI freeze while ignoring hidden tab, slee
   );
   // Already covered by PerformanceObserver('longtask') at that instant -> no double counting
   assert.equal(
-    evaluateLoopDrift({ attenduMs: 250, reelMs: 420, documentCache: false, dernierLongtaskMs: 980, maintenantMs: 1000 }),
+    evaluateLoopDrift({ attenduMs: 250, reelMs: 420, documentCache: false, lastLongtaskMs: 980, maintenantMs: 1000 }),
     0,
   );
 });
@@ -54,9 +54,9 @@ test('createFrontCollector aggregates freezes, slow calls (client vs server), an
       method: 'GET',
       path: '/api/ui/recents?depuis_s=5',
       status: 200,
-      dureeMs: 18,
+      durationMs: 18,
       serverTiming: { totalMs: 4.2, dbWaitMs: 0.1, dbExecMs: 1.5 },
-      vue: 'reseau',
+      view: 'reseau',
       ts: '2026-11-27T01:41:00Z',
     }),
     null,
@@ -67,9 +67,9 @@ test('createFrontCollector aggregates freezes, slow calls (client vs server), an
     method: 'GET',
     path: '/api/threads/259/messages?limit=200',
     status: 200,
-    dureeMs: 450,
+    durationMs: 450,
     serverTiming: { totalMs: 60, dbWaitMs: 15, dbExecMs: 32 },
-    vue: 'fils/259',
+    view: 'fils/259',
     ts: '2026-11-27T01:41:02Z',
   });
   assert.ok(lent);
@@ -82,7 +82,7 @@ test('createFrontCollector aggregates freezes, slow calls (client vs server), an
   assert.ok(gel);
 
   // The call to /api/v3/ui/telemetry itself never feeds itself
-  assert.equal(c.noteCall({ method: 'POST', path: '/api/v3/ui/telemetry', status: 202, dureeMs: 800 }), null);
+  assert.equal(c.noteCall({ method: 'POST', path: '/api/v3/ui/telemetry', status: 202, durationMs: 800 }), null);
 
   const bilan = c.bilanLocal();
   assert.equal(bilan.freezesTotal, 1);

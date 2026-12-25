@@ -21,11 +21,11 @@
  * @typedef {import('../../../tests/front/types/api.generated.js').DomainLiveSessionValue} PushedSession
  *
  * @typedef {object} SseScope
- * @property {boolean} fils
+ * @property {boolean} threads
  * @property {boolean} pourtoi
  * @property {boolean} sessions
- * @property {boolean} reseau
- * @property {number|string|null} fil
+ * @property {boolean} network
+ * @property {number|string|null} thread
  * @property {string[]} [families]
  * @property {number[]} [only] the sessions this change is about: a view showing none of
  *   them does not reread.
@@ -57,11 +57,11 @@ export const DEFAULT_SSE_URL = '/api/v3/ui/events';
 
 /** @type {SseScope} */
 const BROAD_SCOPE = Object.freeze({
-  fils: true,
+  threads: true,
   pourtoi: true,
   sessions: true,
-  reseau: true,
-  fil: '*',
+  network: true,
+  thread: '*',
 });
 
 /** The events that change the messages of a thread or its sheet. */
@@ -162,7 +162,7 @@ export function parseChangeScope(/** @type {string | undefined | null} */ rawDat
   // A heartbeat brings its values with it: "For You", the thread list and the open thread
   // apply them instead of reading; the working marks and the other views still follow.
   if (pushedValues(rawData)) {
-    return { fils: false, pourtoi: false, sessions: true, reseau: true, fil: null };
+    return { threads: false, pourtoi: false, sessions: true, network: true, thread: null };
   }
   const sessionId = 'session_id' in payload ? payload.session_id : null;
   if ((type === 'session.presence' || type === 'delivery.claimed') && typeof sessionId === 'number') {
@@ -170,11 +170,11 @@ export function parseChangeScope(/** @type {string | undefined | null} */ rawDat
   }
   if (threadId !== null) {
     return withFamilies({
-      fils: true,
+      threads: true,
       pourtoi: true,
       sessions: type.startsWith('session.') || type.startsWith('handoff.'),
-      reseau: true,
-      fil: threadId,
+      network: true,
+      thread: threadId,
     });
   }
   if (type === 'session.activity' || type === 'session.presence') {
@@ -182,11 +182,11 @@ export function parseChangeScope(/** @type {string | undefined | null} */ rawDat
   }
   if (type.startsWith('session.') || type.startsWith('handoff.')) {
     return withFamilies({
-      fils: false,
+      threads: false,
       pourtoi: true,
       sessions: true,
-      reseau: true,
-      fil: '*',
+      network: true,
+      thread: '*',
     });
   }
   return withFamilies({ ...BROAD_SCOPE });

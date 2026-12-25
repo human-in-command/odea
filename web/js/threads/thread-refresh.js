@@ -135,7 +135,7 @@ function refreshPeople(f, t, afterOneAction) {
   const whoCard = $('.thread-people', f.rail);
   if (whoCard) {
     updateGuestsOfThread(whoCard, t);
-    if (whoCard.majLancement) whoCard.majLancement();
+    if (whoCard.updateLaunch) whoCard.updateLaunch();
   }
   const composerEl = /** @type {import('./thread-composer.js').ComposerZone|null} */ ($('.composer', f.col));
   if (composerEl && composerEl.__updateParticipants) composerEl.__updateParticipants(t.participants);

@@ -647,7 +647,7 @@ test('menu.js: openFloatingMenu mounts portal, populates async items, and closes
       anchor,
       loadingText: 'Loading…',
       fill: async () => ({
-        titre: 'Actions',
+        title: 'Actions',
         items: [{ label: 'Run', onSelect: () => { ran = true; } }],
       }),
     });

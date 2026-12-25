@@ -38,23 +38,23 @@ cas('pin, unpin: Threads list and For You, not the thread page', () => {
   for (const m of ['PUT', 'DELETE', 'POST']) {
     const x = p(m, '/api/v3/ui/threads/12/pin', { kind: 'attente', note: 'VPN' });
     assert.ok(x, m);
-    assert.equal(x.fils, true);
+    assert.equal(x.threads, true);
     assert.equal(x.pourtoi, true);
-    assert.equal(x.fil, null);
+    assert.equal(x.thread, null);
   }
 });
 
 cas('leave, join: list, For You, and this thread', () => {
   for (const g of ['leave', 'join']) {
     const x = p('POST', `/api/v3/ui/threads/12/${g}`, {});
-    assert.deepEqual([x.fils, x.pourtoi, x.fil], [true, true, 12], g);
+    assert.deepEqual([x.threads, x.pourtoi, x.thread], [true, true, 12], g);
   }
 });
 
 cas('close, reopen, rename, set or confirm goal: list, For You, and this thread', () => {
   for (const g of ['close', 'reopen', 'rename', 'goal', 'goal/confirm']) {
     const x = p('POST', `/api/v3/admin/threads/30/${g}`, {});
-    assert.deepEqual([x.fils, x.pourtoi, x.fil], [true, true, 30], g);
+    assert.deepEqual([x.threads, x.pourtoi, x.thread], [true, true, 30], g);
   }
 });
 
@@ -62,8 +62,8 @@ cas('invite, add, remove, launch: this thread, list, For You (join requests)', (
   for (const s of ['/api/v3/ui/threads/5/participants', '/api/v3/ui/threads/5/participants/removal',
     '/api/v3/ui/threads/5/launch']) {
     const x = p('POST', s, { participant: 'a@b#c' });
-    assert.equal(x.fil, 5, s);
-    assert.equal(x.fils, true, s);
+    assert.equal(x.thread, 5, s);
+    assert.equal(x.threads, true, s);
     assert.equal(x.pourtoi, true, s);
   }
   assert.equal(p('POST', '/api/v3/ui/threads/5/launch', {}).sessions, true);
@@ -71,12 +71,12 @@ cas('invite, add, remove, launch: this thread, list, For You (join requests)', (
 
 cas('open to team: this thread and the list', () => {
   const x = p('POST', '/api/v3/ui/threads/9/open-to-team', { confirm: true });
-  assert.deepEqual([x.fil, x.fils], [9, true]);
+  assert.deepEqual([x.thread, x.threads], [9, true]);
 });
 
 cas('create a thread: list, For You, Network', () => {
   const x = p('POST', '/api/v3/ui/threads', { subject: 'x' });
-  assert.deepEqual([x.fils, x.pourtoi, x.reseau], [true, true, true]);
+  assert.deepEqual([x.threads, x.pourtoi, x.network], [true, true, true]);
 });
 
 cas('dismiss a join request, close a compaction request: For You only', () => {
@@ -84,8 +84,8 @@ cas('dismiss a join request, close a compaction request: For You only', () => {
     '/api/v3/ui/actions/8/close']) {
     const x = p('POST', c, {});
     assert.equal(x.pourtoi, true, c);
-    assert.equal(x.fils, false, c);
-    assert.equal(x.fil, null, c);
+    assert.equal(x.threads, false, c);
+    assert.equal(x.thread, null, c);
   }
 });
 
@@ -93,19 +93,19 @@ cas('answer, close a question: For You and whichever thread is open', () => {
   for (const c of ['/api/v3/ui/answer', '/api/v3/ui/question/77/close']) {
     const x = p('POST', c, { request_id: 77 });
     assert.equal(x.pourtoi, true, c);
-    assert.equal(x.fil, '*', c);
+    assert.equal(x.thread, '*', c);
   }
 });
 
 cas('write a message: its thread (body), list (activity), For You', () => {
   const x = p('POST', '/api/v3/ui/message', { thread_id: 41, content: 'x' });
-  assert.deepEqual([x.fil, x.fils, x.pourtoi], [41, true, true]);
-  assert.equal(p('POST', '/api/v3/ui/message', {}).fil, '*');
+  assert.deepEqual([x.thread, x.threads, x.pourtoi], [41, true, true]);
+  assert.equal(p('POST', '/api/v3/ui/message', {}).thread, '*');
 });
 
 cas('attach a file: its thread (route), list, For You', () => {
   const x = p('POST', '/api/v3/ui/threads/41/attachments?nom=capture.png');
-  assert.deepEqual(x, { fils: true, pourtoi: true, sessions: false, reseau: false, fil: 41 });
+  assert.deepEqual(x, { threads: true, pourtoi: true, sessions: false, network: false, thread: 41 });
   assert.deepEqual(vues(x, { vue: 'threads', filOuvert: 41 }), ['fil', 'liste', 'pourtoi']);
   assert.equal(p('GET', '/api/v3/threads/41/attachments/3'), null);
 });
@@ -113,14 +113,14 @@ cas('attach a file: its thread (route), list, For You', () => {
 cas('delete a document or attachment: its thread, list, For You', () => {
   for (const c of ['v3/ui/threads/41/documents/12', 'v3/ui/threads/41/attachments/3']) {
     const x = p('DELETE', `/api/${c}`);
-    assert.deepEqual(x, { fils: true, pourtoi: true, sessions: false, reseau: false, fil: 41 }, c);
+    assert.deepEqual(x, { threads: true, pourtoi: true, sessions: false, network: false, thread: 41 }, c);
     assert.deepEqual(vues(x, { vue: 'threads', filOuvert: 41 }), ['fil', 'liste', 'pourtoi'], c);
   }
 });
 
 cas('delete a message: its thread', () => {
   const x = p('DELETE', '/api/v3/threads/3/messages/99?reason=doublon');
-  assert.equal(x.fil, 3);
+  assert.equal(x.thread, 3);
 });
 
 cas('terminate, rename, hand off a session: Sessions, Network, open thread, For You', () => {
@@ -128,14 +128,14 @@ cas('terminate, rename, hand off a session: Sessions, Network, open thread, For 
     '/api/v3/ui/sessions/3/role', '/api/v3/ui/sessions/3/handoffs', '/api/v3/ui/sessions/handoffs']) {
     const x = p('POST', c, {});
     assert.equal(x.sessions, true, c);
-    assert.equal(x.fil, '*', c);
+    assert.equal(x.thread, '*', c);
     assert.equal(x.pourtoi, true, c);
   }
 });
 
 cas('repository color: Network only', () => {
   const x = p('PUT', '/api/v3/ui/network/color', { repo: 'r', slot: 1 });
-  assert.deepEqual([x.reseau, x.fils, x.pourtoi, x.fil], [true, false, false, null]);
+  assert.deepEqual([x.network, x.threads, x.pourtoi, x.thread], [true, false, false, null]);
 });
 
 cas('self-refreshing screens (People, enrollments...): no shared scope', () => {
@@ -146,7 +146,7 @@ cas('self-refreshing screens (People, enrollments...): no shared scope', () => {
 cas('approve or deny an enrollment: For You only (alert drops)', () => {
   for (const g of ['approve', 'deny']) {
     const x = p('POST', `/api/v3/admin/enrollments/AB-12/${g}`, {});
-    assert.deepEqual([x.pourtoi, x.fils, x.sessions, x.reseau, x.fil], [true, false, false, false, null], g);
+    assert.deepEqual([x.pourtoi, x.threads, x.sessions, x.network, x.thread], [true, false, false, false, null], g);
   }
   assert.equal(p('GET', '/api/v3/admin/enrollments', null), null);
 });
@@ -155,16 +155,16 @@ cas('merge: booleans OR together, two different threads become "*"', () => {
   const a = p('POST', '/api/v3/ui/join-requests/4/dismiss', {});
   const b = p('POST', '/api/v3/ui/threads/5/leave', {});
   const f = P.mergeScopes(a, b);
-  assert.deepEqual([f.fils, f.pourtoi, f.fil], [true, true, 5]);
-  assert.equal(P.mergeScopes(f, p('POST', '/api/v3/ui/threads/6/join', {})).fil, '*');
-  assert.equal(P.mergeScopes(null, b).fil, 5);
-  assert.equal(P.mergeScopes(b, null).fil, 5);
+  assert.deepEqual([f.threads, f.pourtoi, f.thread], [true, true, 5]);
+  assert.equal(P.mergeScopes(f, p('POST', '/api/v3/ui/threads/6/join', {})).thread, '*');
+  assert.equal(P.mergeScopes(null, b).thread, 5);
+  assert.equal(P.mergeScopes(b, null).thread, 5);
 });
 
 cas('merge: two partial scopes complete to booleans, as `signal()` hands them over', () => {
   const f = P.mergeScopes({ pourtoi: true }, { sessions: true });
-  assert.deepEqual(f, { fils: false, pourtoi: true, sessions: true, reseau: false, fil: null });
-  assert.deepEqual(P.mergeScopes({ reseau: true, stream: true }, { reseau: true, stream: true }).stream, true);
+  assert.deepEqual(f, { threads: false, pourtoi: true, sessions: true, network: false, thread: null });
+  assert.deepEqual(P.mergeScopes({ network: true, stream: true }, { network: true, stream: true }).stream, true);
 });
 
 cas('views: pinning from Threads refreshes list and For You (badge), not the thread', () => {
@@ -213,8 +213,8 @@ cas('archive or restore a document: the thread refreshes, not the list', () => {
     '/api/v3/ui/threads/140/decks/6/restore',
   ]) {
     const x = p('POST', route, undefined);
-    assert.equal(x.fil, Number(route.split('/')[5]), route);
-    assert.equal(x.fils, false, route);
+    assert.equal(x.thread, Number(route.split('/')[5]), route);
+    assert.equal(x.threads, false, route);
     assert.equal(x.pourtoi, false, route);
   }
   assert.equal(p('GET', '/api/v3/ui/threads/88/documents/41/archive'), null);
@@ -259,7 +259,7 @@ cas('routes: new system lines and files bring the panels not read yet', () => {
 });
 
 cas('merge: families add up; a side without them asks for all routes', () => {
-  const s = (fil, families) => ({ fils: false, pourtoi: false, sessions: false, reseau: false, fil,
+  const s = (thread, families) => ({ threads: false, pourtoi: false, sessions: false, network: false, thread,
     ...(families ? { families } : {}) });
   assert.deepEqual(P.mergeScopes(s(4, ['message']), s(4, ['secret'])).families, ['message', 'secret']);
   assert.deepEqual(P.mergeScopes(s(null), s(4, ['secret'])).families, ['secret']);
@@ -316,8 +316,8 @@ console.log(`${n - echecs}/${n} cas`);
 process.exit(echecs ? 1 : 0);
 
 test('merged scopes keep the sessions they name, unless a side concerns every view', () => {
-  const named = (id) => ({ fils: true, pourtoi: true, sessions: true, reseau: true, fil: '*', only: [id] });
-  const heartbeat = { fils: false, pourtoi: false, sessions: true, reseau: true, fil: null };
+  const named = (id) => ({ threads: true, pourtoi: true, sessions: true, network: true, thread: '*', only: [id] });
+  const heartbeat = { threads: false, pourtoi: false, sessions: true, network: true, thread: null };
   assert.deepEqual(mergeScopes(named(1), named(2)).only, [1, 2]);
   assert.deepEqual(mergeScopes(named(1), heartbeat).only, [1]);
   assert.equal(mergeScopes(named(1), { ...heartbeat, pourtoi: true }).only, undefined);

@@ -15,13 +15,13 @@ import { memoryOf, rememberedView } from './all-documents-pure.js';
  * @typedef {{ items?: DocItem[] | null, has_more?: boolean, next_cursor?: unknown, counts?: Record<string, unknown> | null, unread?: unknown[] }} Page
  * @typedef {{ cle: string, cibles: DocItem[] }} Confirmation
  * @typedef {{ texte: string, annuler?: (() => void) | null, erreur?: boolean }} Banner
- * @typedef {{ lire: (chemin: string, opts?: unknown) => Promise<Page>, envoyer: (chemin: string, corps: unknown) => Promise<{ unknown?: unknown[] } | null | undefined>, surComptes?: (counts: Record<string, unknown>) => void, maintenant?: () => Date }} MountOptions
+ * @typedef {{ read: (chemin: string, opts?: unknown) => Promise<Page>, send: (chemin: string, corps: unknown) => Promise<{ unknown?: unknown[] } | null | undefined>, onAccounts?: (counts: Record<string, unknown>) => void, now?: () => Date }} MountOptions
  * @typedef {{ r: HTMLElement, id: number, x: number, y: number, dx: number, dy: number, long: boolean, minute?: ReturnType<typeof setTimeout> }} Finger
  * @typedef {object} View
  * @property {Element} root
- * @property {MountOptions['lire']} read
- * @property {MountOptions['envoyer']} send
- * @property {MountOptions['surComptes']} onAccounts
+ * @property {MountOptions['read']} read
+ * @property {MountOptions['send']} send
+ * @property {MountOptions['onAccounts']} onAccounts
  * @property {() => Date} clock
  * @property {ReturnType<typeof import('./all-documents-basics-pure.js').viewState>} e
  * @property {DocItem[]} items

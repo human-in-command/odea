@@ -265,7 +265,7 @@ export function createDrawerCells(ctx) {
         }
       }
       // The menu shows a title only when it is truthy: an absent name reads as no title.
-      return { titre: c.name || undefined, items: out };
+      return { title: c.name || undefined, items: out };
     };
     b.addEventListener('click', (/** @type {MouseEvent} */ ev) => { ev.stopPropagation(); doOpenMenu(b, items); });
     return b;

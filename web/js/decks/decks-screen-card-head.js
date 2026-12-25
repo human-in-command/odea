@@ -440,18 +440,18 @@ function videoWorkshopOf(ctx, b) {
     leave: () => draw(true),
     choix: (/** @type {number} */ id) => (choicesElsewhere(state.doc) ? [] : blockChoices(block(panelOf(id)))).map((c, i, all) => (
       { cle: c.key, libelle: c.label, raccourci: choiceShortcut(c, i, all), classe: statusClass(c.key) })),
-    peutEcrire: canWrite(),
+    canWrite: canWrite(),
     libelleRemarques: remarksLabel,
-    lire: (/** @type {number} */ id) => { const x = block(id); const p = block(panelOf(id)); return { statut: p ? p.status : null, remarques: x ? (x.remarks || []).length : 0 }; },
+    lire: (/** @type {number} */ id) => { const x = block(id); const p = block(panelOf(id)); return { status: p ? p.status : null, remarks: x ? (x.remarks || []).length : 0 }; },
     note: (/** @type {number} */ id) => state.notes.get(panelOf(id)) || null,
     decider: (/** @type {number} */ id, /** @type {string} */ key) => decide(panelOf(id), key, false),
     remarquer: remarkFromFullScreen(sendRemark, draw),
-    touche: (/** @type {string} */ k, /** @type {number} */ id) => keyStroke(k, choicesElsewhere(state.doc) ? [] : blockChoices(block(panelOf(id)))),
+    onKey: (/** @type {string} */ k, /** @type {number} */ id) => keyStroke(k, choicesElsewhere(state.doc) ? [] : blockChoices(block(panelOf(id)))),
     classeDe: statusClass,
     miniature: (/** @type {number} */ id) => thumbnail(tid, id, 's'),
     contexte: () => ({
-      blocs: state.blocks || [],
-      remarques: state.remarks || [],
+      blocks: state.blocks || [],
+      remarks: state.remarks || [],
       round: state.selectedRound || state.latestRound || 1,
     }),
   };

@@ -192,7 +192,7 @@ function drawTopOf(ctx) {
   title.textContent = d.title;
   title.title = d.title;
   const vmax = maxDocumentVersion(state.blocks);
-  onTitle.textContent = [`${words().Nom} #${d.id}${vmax > 1 ? ` · v${vmax}` : ''}`, thread && thread.subject, d.owner && authorName(d.owner)]
+  onTitle.textContent = [`${words().Noun} #${d.id}${vmax > 1 ? ` · v${vmax}` : ''}`, thread && thread.subject, d.owner && authorName(d.owner)]
     .filter(Boolean).join(' · ');
   colsBar.hidden = true;
   const hasImages = (state.blocks || []).some((b) => b && b.type === 'attachment');

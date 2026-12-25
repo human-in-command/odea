@@ -163,9 +163,9 @@ export function machineForRepo(offers, repo, currentOne = '', preferredOne = '')
  * Short readable name generated when the human leaves the role empty (60 characters max, one
  * line): never empty, tells apart two tools in the same thread.
  */
-/** @param {{role?: string|null, outilLibelle?: string|null, modeleLibelle?: string|null,
+/** @param {{role?: string|null, toolLabel?: string|null, modelLabel?: string|null,
  *            repo?: string|null, folder?: string|null, subject?: string|null}} [launch] @returns {string} */
-export function autoLaunchRole({ role: roleName, outilLibelle: toolLabel, modeleLibelle: modelLabel, repo, folder, subject } = {}) {
+export function autoLaunchRole({ role: roleName, toolLabel, modelLabel, repo, folder, subject } = {}) {
   const typed = String(roleName || '').replace(/[\r\n]+/g, ' ').trim();
   if (typed) return typed.slice(0, 60);
   // The labels come from `chosenModelLabel` and `toolLabel`: the same keys strip them,
@@ -213,9 +213,9 @@ export function completeDraft(draft, offers) {
  *  - On another tab (`sessions`, `personnes`): only if the user had explicitly written a
  *    role or a brief in `lancer`.
  */
-/** @param {{porte?: string|null, lignesCount?: number, brouillon?: DraftIn|null,
- *            offres?: OfferIn[]|null}} [draft] @returns {boolean} */
-export function includeAutoDraft({ porte: door, lignesCount: linesCount = 0, brouillon: draft, offres: offers } = {}) {
+/** @param {{door?: string|null, linesCount?: number, draft?: DraftIn|null,
+ *            offers?: OfferIn[]|null}} [draft] @returns {boolean} */
+export function includeAutoDraft({ door, linesCount = 0, draft, offers } = {}) {
   if (!completeDraft(draft, offers)) return false;
   /** @type {DraftIn} */
   const b = draft || {};
@@ -231,11 +231,11 @@ export function includeAutoDraft({ porte: door, lignesCount: linesCount = 0, bro
  * @template {SessionIn} T
  * @param {T[] | null | undefined} aliveOnes
  * @param {string | null | undefined} repo
- * @returns {{duDepot: T[], autres: T[]}}
+ * @returns {{ofRepo: T[], others: T[]}}
  */
 export function splitSessionsByRepo(aliveOnes, repo) {
   const d = String(repo || '').trim().toLowerCase();
-  if (!d) return { duDepot: [], autres: aliveOnes || [] };
+  if (!d) return { ofRepo: [], others: aliveOnes || [] };
   /** @type {T[]} */
   const ofRepo = [];
   /** @type {T[]} */
@@ -244,7 +244,7 @@ export function splitSessionsByRepo(aliveOnes, repo) {
     if (String(x.repo || '').trim().toLowerCase() === d) ofRepo.push(x);
     else others.push(x);
   }
-  return { duDepot: ofRepo, autres: others };
+  return { ofRepo, others };
 }
 
 /**
@@ -255,12 +255,12 @@ export function splitSessionsByRepo(aliveOnes, repo) {
  * @template {ThreadIn} T
  * @param {T[] | null | undefined} threads
  * @param {string | null | undefined} repo
- * @returns {Array<{fil: T, memeDepot: boolean}>}
+ * @returns {Array<{thread: T, sameRepo: boolean}>}
  */
 export function sortThreadsByRepo(threads, repo) {
   const d = String(repo || '').trim().toLowerCase();
   const list = (threads || []).slice();
-  if (!d) return list.map((thread) => ({ fil: thread, memeDepot: false }));
+  if (!d) return list.map((thread) => ({ thread, sameRepo: false }));
   /** @param {ThreadIn} f */
   const matches = (f) => {
     const idle = (f.repos || f.depots || []).map((r) => String(r || '').toLowerCase());
@@ -269,13 +269,13 @@ export function sortThreadsByRepo(threads, repo) {
     if (shares.includes(d)) return true;
     return foldCard(f.sujet || f.subject || '').includes(foldCard(d));
   };
-  /** @type {Array<{fil: T, memeDepot: boolean}>} */
+  /** @type {Array<{thread: T, sameRepo: boolean}>} */
   const yes = [];
-  /** @type {Array<{fil: T, memeDepot: boolean}>} */
+  /** @type {Array<{thread: T, sameRepo: boolean}>} */
   const no = [];
   for (const thread of list) {
-    if (matches(thread)) yes.push({ fil: thread, memeDepot: true });
-    else no.push({ fil: thread, memeDepot: false });
+    if (matches(thread)) yes.push({ thread, sameRepo: true });
+    else no.push({ thread, sameRepo: false });
   }
   return [...yes, ...no];
 }

@@ -24,11 +24,11 @@ import { recordImages } from '../viewer/viewer.js';
 import { authorName, refreshPillsDocuments } from '../messages/messages.js';
 
 /**
- * @typedef {{ cle?: string, id?: number, genre?: string, titre?: string, title?: string,
+ * @typedef {{ key?: string, id?: number, genre?: string, title?: string,
  *   created_at?: string, seen_at?: string | null, state?: string | null,
  *   comment?: string | null, filed_at?: string | null, audience?: string | null,
  *   pinned_at?: string | null, pinned_by?: string | null, archived_at?: string | null,
- *   auteur?: unknown, author?: unknown, news?: unknown, deck_id?: number | null }} DocLine
+ *   author?: unknown, news?: unknown, deck_id?: number | null }} DocLine
  * @typedef {{ items?: DocLine[], total?: number }} DocList
  * @typedef {{ items?: Array<Record<string, unknown>>, total?: number }} AttachmentList
  * @typedef {HTMLElement & { __tid?: number, __docs?: DocList, __pieces?: AttachmentList | null,
@@ -36,7 +36,7 @@ import { authorName, refreshPillsDocuments } from '../messages/messages.js';
  * @typedef {{ news: unknown, seen_at: string | null, state: string | null,
  *   comment: string | null, filed_at: string | null, audience: string | null,
  *   pinned_at: string | null, pinned_by: string | null }} CounterEntry
- * @typedef {{ texte: string, erreur?: boolean, annuler?: () => Promise<void>, cle?: string }} FeedbackEntry
+ * @typedef {{ texte: string, erreur?: boolean, annuler?: () => Promise<void>, key?: string }} FeedbackEntry
  */
 
 const FRESH_NEW_MS = 4000;
@@ -233,11 +233,11 @@ export function recordPinDocument(tid, docId, pin, byPin = null) {
  */
 function setBack(tid, r) {
   const key = `${Date.now()}`;
-  feedback.set(tid, { ...r, cle: key });
+  feedback.set(tid, { ...r, key });
   repose(tid);
   setTimeout(() => {
     const x = feedback.get(tid);
-    if (x && x.cle === key) { feedback.delete(tid); repose(tid); }
+    if (x && x.key === key) { feedback.delete(tid); repose(tid); }
   }, BACK_MS);
 }
 
@@ -317,7 +317,7 @@ async function fileLines(tid, lines) {
     recordStateDocument(tid, /** @type {number} */ (l.id), { state: 'filed', comment: isNew(l) ? 'unopened' : 'read' });
   }
   setBack(tid, {
-    texte: filingFeedback(ls.map((l) => l.titre)),
+    texte: filingFeedback(ls.map((l) => l.title)),
     annuler: async () => {
       feedback.delete(tid);
       try {
@@ -352,7 +352,7 @@ function documentLine(tid, l, summary, group = 'pour', file = null, togglePin = 
   const fresh = isNew(l) ? '' : whatsNewLabel(l.news);
   const newItem = (group === 'pour' || (group === 'epingle' && !isNote(l) && !isFiled)) && isNew(l);
   const count = summary ? (summary.total || 0) : 0;
-  const name = wordsOf(l).nom;
+  const name = wordsOf(l).noun;
   const doc = name === 'document';
   const whenAt = filedDate(l);
   const rawHead = group === 'note' ? tp('docs.state_note')
@@ -361,7 +361,7 @@ function documentLine(tid, l, summary, group = 'pour', file = null, togglePin = 
         : stateWord(l);
   const head = (fresh && rawHead === tp('docs.state_modifie')) ? '' : rawHead;
   const account = [head, group !== 'range' && (decide || count) ? lineAccount(l, count) : null,
-    authorName(l.auteur)].filter(Boolean).join(' · ');
+    authorName(l.author)].filter(Boolean).join(' · ');
   const timestamp = group === 'range' ? null
     : ((group === 'pour' || group === 'epingle') ? timeDateWhen(l.created_at) : when(l.created_at));
   const base = lineHelp(l);
@@ -371,13 +371,13 @@ function documentLine(tid, l, summary, group = 'pour', file = null, togglePin = 
     class: `doc-l doc-${l.genre}${doc ? ' lire' : ''}${newItem ? ' neuf' : ''}${group === 'range' ? ' row-line' : ''}${pinValue ? ' epinglee' : ''}`,
     type: 'button',
     title: fresh ? `${base} — ${fresh}` : base,
-    onclick: () => openDocLayer(tid, l.cle),
+    onclick: () => openDocLayer(tid, l.key),
   },
   (group === 'pour' || (group === 'epingle' && newItem)) ? h('span', { class: 'doc-l-pt', 'aria-label': newItem ? tp('docs.state_nouveau') : null }) : null,
   h('span', { class: 'doc-l-ic', 'aria-hidden': 'true' },
     icon(doc ? 'texte' : 'blocs', '15')),
   h('span', { class: 'doc-l-n' },
-    h('span', { class: 'doc-l-t' }, h('b', { text: l.titre }),
+    h('span', { class: 'doc-l-t' }, h('b', { text: l.title }),
       (group === 'pour' || group === 'epingle') && decide ? h('span', { class: `doc-sign ${signClass(l)}`, text: sign(l) }) : null,
       modifiedPillInTitle ? h('span', { class: 'doc-sign modifie', text: tp('docs.state_modifie'), title: fresh }) : null),
     h('span', { class: 'doc-l-m' },
@@ -392,7 +392,7 @@ function documentLine(tid, l, summary, group = 'pour', file = null, togglePin = 
       type: 'button',
       'aria-pressed': String(pinValue),
       title: pinValue ? tp('docs.pin_on_tip') : tp('docs.pin_off_tip'),
-      'aria-label': tp(pinValue ? 'docs.unpin_aria' : 'docs.pin_aria', { titre: l.titre }),
+      'aria-label': tp(pinValue ? 'docs.unpin_aria' : 'docs.pin_aria', { titre: l.title }),
     },
     pinIcon(pinValue, 13));
     pin.addEventListener('click', (/** @type {MouseEvent} */ ev) => { ev.stopPropagation(); togglePin(l); });
@@ -403,7 +403,7 @@ function documentLine(tid, l, summary, group = 'pour', file = null, togglePin = 
       class: 'doc-l-ok',
       type: 'button',
       title: fileAwayHelp(l),
-      'aria-label': tp(decide ? 'docs.file_no_reply_aria' : 'docs.file_aria', { titre: l.titre }),
+      'aria-label': tp(decide ? 'docs.file_no_reply_aria' : 'docs.file_aria', { titre: l.title }),
       text: '✓',
     });
     checked.addEventListener('click', (/** @type {MouseEvent} */ ev) => { ev.stopPropagation(); file([l]); });
@@ -442,7 +442,7 @@ function buildDocumentsCard({
    * @param {DocLine} l
    * @param {'pour' | 'epingle' | 'note' | 'range'} group
    */
-  const line = (l, group) => documentLine(tid, l, summaries && l.cle ? summaries.get(String(l.cle)) : undefined, group, file, togglePin);
+  const line = (l, group) => documentLine(tid, l, summaries && l.key ? summaries.get(String(l.key)) : undefined, group, file, togglePin);
   const card = documentsCard(cl.pourToi);
   const shown = expanded ? cl.pourToi : card.montrees;
   const allOnes = cl.pourToi.filter((/** @type {DocLine} */ l) => l && l.genre === 'travail');
@@ -491,8 +491,8 @@ function buildDocumentsCard({
       h('span', { class: 'pt-fill' }), fileAll) : null,
     backLine,
     shown.map((/** @type {DocLine} */ l) => line(l, 'pour')),
-    card.autres > 0 ? h('button', {
-      class: 'doc-others', type: 'button', text: expanded ? tp('docs.card_less') : othersLabel(card.autres),
+    card.others > 0 ? h('button', {
+      class: 'doc-others', type: 'button', text: expanded ? tp('docs.card_less') : othersLabel(card.others),
       title: expanded ? tp('docs.collapse_list') : tp('docs.show_all_pending'),
       onclick: () => {
         if (expanding.has(tid)) expanding.delete(tid); else expanding.add(tid);
@@ -541,9 +541,9 @@ export function setDocuments(rail, tid, docList, attachments, decks) {
   const filedOpen = filedExpanding.has(tid);
   const sig = [
     cardSignature(lines),
-    lines.map((l) => (summaries.get(String(l.cle)) || {}).total || 0).join(','),
+    lines.map((l) => (summaries.get(String(l.key)) || {}).total || 0).join(','),
     lines.map((l) => whatsNewLabel(l.news)).join(','),
-    expanded ? '1' : '0', filedOpen ? 'f1' : 'f0', cl.ranges.length, totalDocs, nbFiles, back ? back.cle : '',
+    expanded ? '1' : '0', filedOpen ? 'f1' : 'f0', cl.ranges.length, totalDocs, nbFiles, back ? back.key : '',
   ].join('|');
   const attachmentOld = $('.thread-attachment', rail);
   if (attachmentOld) attachmentOld.remove();
@@ -585,6 +585,6 @@ export async function loadViewDocsThread(tid, refresh = null) {
    * @param {DocLine} l
    * @param {'pour' | 'epingle' | 'note' | 'range'} group
    */
-  const render = (l, group) => documentLine(tid, l, summaries && l.cle ? summaries.get(String(l.cle)) : undefined, group, file, togglePin);
+  const render = (l, group) => documentLine(tid, l, summaries && l.key ? summaries.get(String(l.key)) : undefined, group, file, togglePin);
   return { cl, total: lines.length, rendre: render, summaries, file, togglePin };
 }

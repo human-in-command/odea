@@ -41,23 +41,23 @@ cas('merge: single list, newest to oldest', () => {
     [doc(1, '2026-10-01T10:00:00Z'), doc(2, '2026-10-05T10:00:00Z')],
     [pj(7, '2026-10-03T10:00:00Z', 'image/png'), pj(8, '2026-10-09T10:00:00Z', 'application/zip')]);
   // attachments are no longer card lines.
-  assert.deepEqual(l.map((x) => x.cle), ['d2', 'd1']);
+  assert.deepEqual(l.map((x) => x.key), ['d2', 'd1']);
 });
 
 cas('merge: documents and review decks combined, ties broken by highest id', () => {
   const t = '2026-10-05T10:00:00Z';
   const l = D.merge([doc(3, t), doc(5, t)], null, [trv(5, t), trv(9, '2026-10-04T10:00:00Z')]);
-  assert.deepEqual(l.map((x) => x.cle), ['d5', 't5', 'd3', 't9']);
+  assert.deepEqual(l.map((x) => x.key), ['d5', 't5', 'd3', 't9']);
 });
 
 cas('merge: empty or missing lists, useful fields of each line', () => {
   assert.deepEqual(D.merge([], null), []);
   const [x, d] = D.merge([doc(2, '2026-10-01T10:00:00Z', 'Rapport')], null, [trv(3, '2026-10-02T10:00:00Z')]);
-  assert.equal(d.titre, 'Rapport');
+  assert.equal(d.title, 'Rapport');
   assert.equal(d.taille, undefined);
   assert.equal(x.genre, 'travail');
   assert.equal(x.blocks, 4);
-  assert.deepEqual(x.auteur, { name: 'agent' }); // the deck is dated and signed by its owner
+  assert.deepEqual(x.author, { name: 'agent' }); // the deck is dated and signed by its owner
 });
 
 // -- deleting a deposit (confirmation, interface route) ------------------------------------
@@ -70,11 +70,11 @@ cas('deletion: UI route by kind', () => {
 });
 
 cas('deletion: question says what and that it is permanent', () => {
-  const q = D.deletionQuestion({ genre: 'texte', titre: 'Plan' });
+  const q = D.deletionQuestion({ genre: 'texte', title: 'Plan' });
   assert.match(q, /« Plan »/);
   assert.match(q, /document/);
   assert.match(q, /définitiv|irréversible/i);
-  const p = D.deletionQuestion({ genre: 'pdf', titre: 'devis.pdf' });
+  const p = D.deletionQuestion({ genre: 'pdf', title: 'devis.pdf' });
   assert.match(p, /fichier/); // no longer "pièce jointe"
   assert.match(p, /« devis\.pdf »/);
 });
@@ -90,9 +90,9 @@ cas('card: thread documents, 5 most recent and "+ N others" — details in threa
   const lignes = D.merge(
     [1, 2, 3, 4, 5, 6].map((i) => doc(i, `2026-10-0${i}T10:00:00Z`)), null, [trv(7, '2026-10-07T10:00:00Z')]);
   const c = D.documentsCard(lignes);
-  assert.equal(c.compte, 7);
-  assert.deepEqual(c.montrees.map((x) => x.cle), ['t7', 'd6', 'd5', 'd4', 'd3']);
-  assert.equal(c.autres, 2);
+  assert.equal(c.count, 7);
+  assert.deepEqual(c.montrees.map((x) => x.key), ['t7', 'd6', 'd5', 'd4', 'd3']);
+  assert.equal(c.others, 2);
 });
 
 console.log(`${n - echecs}/${n} cas`);

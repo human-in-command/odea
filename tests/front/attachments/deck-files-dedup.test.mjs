@@ -74,7 +74,7 @@ test('mergeEvents collapses consecutive file-addition pills for the same deck an
   assert.ok(level);
   assert.equal(level.niveau, 'action');
   assert.match(level.action, /4 fichiers/);
-  assert.equal(level.sousTitre, 'Bestiary');
+  assert.equal(level.subtitle, 'Bestiary');
 });
 
 test('filtering deck carrier bubbles lets interleaved legacy file pills collapse into one', () => {

@@ -63,7 +63,7 @@ cas('teamAgentOptions: listening selectable, others grayed out; no machine or pl
   const items = [{ ref: 'dispo:1', name: 'src', owner: { login: 'emma', display_name: 'Emma' }, listening: true },
     { ref: 'dispo:2', name: 'zzz', owner: { login: 'essai', display_name: null }, listening: false }];
   const o = P.teamAgentOptions(items);
-  assert.deepEqual(o.map((x) => [x.ref, x.libelle, x.actif]),
+  assert.deepEqual(o.map((x) => [x.ref, x.label, x.active]),
     [['dispo:1', 'src · Emma', true], ['dispo:2', 'zzz · essai — pas à l’écoute', false]]);
 });
 
@@ -83,8 +83,8 @@ cas('teamHumanOptions: team members, excluding self and existing thread particip
     { login: 'autre', display_name: 'Autre', is_me: false }],
   teams: [{ id: 7, members: ['invite-essai', 'emma', 'membre-essai'] }, { id: 8, members: ['autre'] }] }] };
   assert.deepEqual(P.teamHumanOptions(people, 7, ['Membre-Essai']),
-    [{ ref: 'invite-essai@odea', actif: true, humain: true, libelle: 'invite-essai' }]);
-  assert.deepEqual(P.teamHumanOptions(people, 7, []).map((o) => o.libelle),
+    [{ ref: 'invite-essai@odea', active: true, human: true, label: 'invite-essai' }]);
+  assert.deepEqual(P.teamHumanOptions(people, 7, []).map((o) => o.label),
     ['invite-essai', 'Membre Essai (membre-essai)']);
   assert.deepEqual(P.teamHumanOptions(null, 7, []), []);
 });

@@ -65,28 +65,28 @@ test('groupModelsByBase: collapses Gemini effort suffixes into one model + pills
   assert.equal(g.length, 3);
   assert.equal(g[0].libelle, 'Gemini 4 Carbon');
   assert.deepEqual(g[0].efforts.map((e) => e.niveau), ['low', 'medium', 'high']);
-  assert.equal(g[0].idDefaut, 'gemini-4-carbon-medium');
+  assert.equal(g[0].defaultId, 'gemini-4-carbon-medium');
   assert.equal(g[1].defaut, true);
-  assert.equal(g[1].idDefaut, 'gemini-4-argon-high');
+  assert.equal(g[1].defaultId, 'gemini-4-argon-high');
   assert.deepEqual(g[2].efforts, []);
 });
 
 test('autoLaunchRole: keeps entered role, otherwise generates a clear name capped at 60 chars', () => {
-  assert.equal(P.autoLaunchRole({ role: '  Relecteur UX  ', outilLibelle: 'Gemini', repo: 'agora' }), 'Relecteur UX');
-  assert.equal(P.autoLaunchRole({ role: '', outilLibelle: 'Gemini', modeleLibelle: 'Gemini 4 Carbon (Medium)', repo: 'agora' }),
+  assert.equal(P.autoLaunchRole({ role: '  Relecteur UX  ', toolLabel: 'Gemini', repo: 'agora' }), 'Relecteur UX');
+  assert.equal(P.autoLaunchRole({ role: '', toolLabel: 'Gemini', modelLabel: 'Gemini 4 Carbon (Medium)', repo: 'agora' }),
     'Gemini 4 Carbon · agora');
-  const long = P.autoLaunchRole({ role: '', outilLibelle: 'Claude Code', repo: 'x'.repeat(80) });
+  const long = P.autoLaunchRole({ role: '', toolLabel: 'Claude Code', repo: 'x'.repeat(80) });
   assert.ok(long.length <= 60);
 });
 
 test('autoIncludeDraft: embeds full draft without double button, without trapping other tabs', () => {
   const b = { machine: 'host', tool: 'gemini', repo: 'agora', folder: null, role: '', brief: '', touched: false };
   // Spawn tab, no chip: embedded directly!
-  assert.equal(P.includeAutoDraft({ porte: 'lancer', lignesCount: 0, brouillon: b, offres: OFFRES }), true);
+  assert.equal(P.includeAutoDraft({ door: 'lancer', linesCount: 0, draft: b, offers: OFFRES }), true);
   // Sessions tab, draft untouched: does NOT add a parasite agent when inviting an existing session!
-  assert.equal(P.includeAutoDraft({ porte: 'sessions', lignesCount: 1, brouillon: b, offres: OFFRES }), false);
+  assert.equal(P.includeAutoDraft({ door: 'sessions', linesCount: 1, draft: b, offers: OFFRES }), false);
   // Sessions tab, but the user had written a brief/role in the spawn tab: kept!
-  assert.equal(P.includeAutoDraft({ porte: 'sessions', lignesCount: 1, brouillon: { ...b, role: 'Renfort' }, offres: OFFRES }), true);
+  assert.equal(P.includeAutoDraft({ door: 'sessions', linesCount: 1, draft: { ...b, role: 'Renfort' }, offers: OFFRES }), true);
 });
 
 test('splitSessionsByRepository and sortThreadsByRepository: matching repository first', () => {
@@ -94,16 +94,16 @@ test('splitSessionsByRepository and sortThreadsByRepository: matching repository
     { ref: 'a#1', repo: 'bestiaire' },
     { ref: 'b#2', repo: 'agora' },
   ], 'agora');
-  assert.deepEqual(sep.duDepot.map((x) => x.ref), ['b#2']);
-  assert.deepEqual(sep.autres.map((x) => x.ref), ['a#1']);
+  assert.deepEqual(sep.ofRepo.map((x) => x.ref), ['b#2']);
+  assert.deepEqual(sep.others.map((x) => x.ref), ['a#1']);
 
   const fils = P.sortThreadsByRepo([
     { id: 1, sujet: 'Bestiaire chap 2', participants: [{ repo: 'bestiaire' }] },
     { id: 2, sujet: 'Refonte UX', participants: [{ repo: 'agora' }] },
   ], 'agora');
-  assert.equal(fils[0].fil.id, 2);
-  assert.equal(fils[0].memeDepot, true);
-  assert.equal(fils[1].memeDepot, false);
+  assert.equal(fils[0].thread.id, 2);
+  assert.equal(fils[0].sameRepo, true);
+  assert.equal(fils[1].sameRepo, false);
 });
 
 test('toolQuota: reads the gauge of the account associated with the tool', () => {
@@ -135,7 +135,7 @@ test('sorting from lightest to strongest and descriptive model summary', () => {
   const g = P.regroupModelsByBase(cat, 'gemini-4-neon-medium', descs);
   assert.deepEqual(g.map((x) => x.base), ['gemini-4-hydrogen', 'gemini-4-neon', 'gemini-4-carbon']);
   assert.equal(g[1].estAgora, true);
-  assert.equal(g[1].idDefaut, 'gemini-4-neon-medium');
+  assert.equal(g[1].defaultId, 'gemini-4-neon-medium');
 
   const r = P.modelDescriptionSummary('', cat, 'gemini-4-neon-medium', descs);
   assert.deepEqual(r, { badges: ['€€', '≈ Sonnet', '1 M', '👁 📄'], description: 'Milieu équilibré.' });

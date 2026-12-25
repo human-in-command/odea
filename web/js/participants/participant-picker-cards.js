@@ -79,10 +79,10 @@ export function rawCards(ctx) {
   }
   for (const o of (scoped && scoped.teamAgents) || []) {
     out.push({
-      c: { agent_type: o.humain ? 'human' : null }, ref: o.ref, title: o.libelle,
-      subtitle: o.humain ? tp('cp.human') : tp('cp.lent_agent'),
-      machine: '', human: !!o.humain, ready: !o.humain, session_id: null,
-      unavailable: o.actif ? null : tp('cp.lent_silent'), warning: null,
+      c: { agent_type: o.human ? 'human' : null }, ref: o.ref, title: o.label,
+      subtitle: o.human ? tp('cp.human') : tp('cp.lent_agent'),
+      machine: '', human: !!o.human, ready: !o.human, session_id: null,
+      unavailable: o.active ? null : tp('cp.lent_silent'), warning: null,
     });
   }
   return out;
@@ -166,7 +166,7 @@ function paintSessions(ctx, g) {
   const unreadNote = unreadSentence(ctx.latest?.unread);
   if (unreadNote) zoneSessions.appendChild(h('div', { class: 'error-line', role: 'status', text: unreadNote }));
   const refStart = ctx.referenceRepo();
-  const { duDepot: ofRepo, autres: others } = splitSessionsByRepo(g.vivantes, refStart);
+  const { ofRepo, others } = splitSessionsByRepo(g.vivantes, refStart);
   if (!g.vivantes.length && !g.sans.length) {
     zoneSessions.appendChild(h('div', {
       class: 'fp-empty',

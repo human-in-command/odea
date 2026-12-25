@@ -66,8 +66,8 @@ cas('nothing without block', () => {
 
 cas('entrusting a secret reloads the thread and "For you"', () => {
   const p = C.actionScope('POST', '/api/v3/ui/threads/12/secrets', { secret: 'x' });
-  assert.equal(p.fil, 12);
-  assert.ok(p.fils && p.pourtoi);
+  assert.equal(p.thread, 12);
+  assert.ok(p.threads && p.pourtoi);
 });
 
 // -- the browser does not offer to save the secret ----
@@ -205,8 +205,8 @@ cas('secretAuthorLabel and humanSecretsSignature and maskedSecretDisplay', () =>
 });
 
 cas('actionScope refreshes thread on secret reveal and destroy', () => {
-  assert.equal(C.actionScope('POST', '/api/v3/ui/threads/42/secrets/7/reveal').fil, 42);
-  assert.equal(C.actionScope('DELETE', '/api/v3/ui/threads/42/secrets/7').fil, 42);
+  assert.equal(C.actionScope('POST', '/api/v3/ui/threads/42/secrets/7/reveal').thread, 42);
+  assert.equal(C.actionScope('DELETE', '/api/v3/ui/threads/42/secrets/7').thread, 42);
 });
 
 cas('i18n EN entries for new secret reveal keys have zero French accents', () => {

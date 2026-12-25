@@ -58,7 +58,7 @@ export { END_KEYS, endLabel } from './sessions-pure.js';
  * @property {(key: string, open: boolean) => void} onToggleFold
  * @property {() => void} onMoreEnded
  * @property {() => void} render
- * @property {(s: SessionRow) => Promise<{ titre: string, items: Array<MenuItemSpec | '-'> }>} actionsList
+ * @property {(s: SessionRow) => Promise<{ title: string, items: Array<MenuItemSpec | '-'> }>} actionsList
  * @property {(el: StripElement) => void} openStrip
  * @property {() => void} closeStrip
  * @property {() => void} reread
@@ -133,7 +133,7 @@ export function setTints(sessions) {
   tintsKey = key;
   const t = { slots: Object.fromEntries(slots), colors: Object.fromEntries(colors), takeovers: {} };
   tints.poser(t); lightTints.poser(t);
-  for (const s of withSlot) { tints.couleur(s.code, s.repo); lightTints.couleur(s.code, s.repo); }
+  for (const s of withSlot) { tints.color(s.code, s.repo); lightTints.color(s.code, s.repo); }
 }
 
 /**
@@ -302,7 +302,7 @@ export function ring(s) {
   const e = hib ? 'hibernee' : s.ended_at ? 'terminee' : shownState(s);
   const base = repoBaseValue(s.repo);
   const c = base && s.code
-    ? `--c:${base};--sess:${tints.couleur(s.code, s.repo)};--sess-light:${lightTints.couleur(s.code, s.repo)}`
+    ? `--c:${base};--sess:${tints.color(s.code, s.repo)};--sess-light:${lightTints.color(s.code, s.repo)}`
     : null;
   const state = hib ? tp('wh.badge') : s.ended_at ? tp('ss.fin_ended') : V2_STATE[e];
   return h('span', { class: `ss-o ${ringLevel(p)}${c ? ' teinte' : ''}`, style: `--p:${p ?? 0}${c ? `;${c}` : ''}`,

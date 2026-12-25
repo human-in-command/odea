@@ -61,11 +61,11 @@ const SAMPLE_WINDOW = 120;
  * @property {string} [method]
  * @property {string} [path]
  * @property {number} [status]
- * @property {unknown} [dureeMs]
+ * @property {unknown} [durationMs]
  * @property {boolean} [cache304]
  * @property {boolean} [pollDelay]
  * @property {ServerTiming|null} [serverTiming]
- * @property {string|null} [vue]
+ * @property {string|null} [view]
  * @property {string} [ts]
  */
 
@@ -309,11 +309,11 @@ function recordCall(st, {
   method = 'GET',
   path = '/',
   status = 0,
-  dureeMs: durationMs = 0,
+  durationMs = 0,
   cache304 = false,
   pollDelay = false,
   serverTiming = null,
-  vue: view = '—',
+  view = '—',
   ts = '',
 } = {}) {
   if (isTelemetryRoute(path)) return null;

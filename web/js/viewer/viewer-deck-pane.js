@@ -25,8 +25,8 @@ import { panelAdvice, panelOfBlock, panelQuestion, remarkSubject } from './viewe
  */
 
 /**
- * The state of a block: its status (`statut`) and its remarks (their count or list).
- * @typedef {{ statut: string | null, remarques: unknown }} DeckState
+ * The state of a block: its status (`status`) and its remarks (their count or list).
+ * @typedef {{ status: string | null, remarks: unknown }} DeckState
  */
 
 /**
@@ -35,17 +35,17 @@ import { panelAdvice, panelOfBlock, panelQuestion, remarkSubject } from './viewe
  * @typedef {{
  *   choix: (bid: string) => DeckChoice[],
  *   lire: (bid: string) => DeckState,
- *   libelleRemarques: (remarques: unknown) => string,
- *   contexte?: () => { blocs?: DeckBlock[], remarques?: DeckRemark[] } | null,
+ *   libelleRemarques: (remarks: unknown) => string,
+ *   contexte?: () => { blocks?: DeckBlock[], remarks?: DeckRemark[] } | null,
  *   note: (bid: string) => string | null,
  *   decider: (bid: string, key: string) => Promise<unknown>,
  *   remarquer: (bid: string, text: string) => Promise<unknown>,
  *   draft?: { read: (bid: string) => string, keep: (bid: string, text: string) => void },
  *   leave?: () => void,
- *   peutEcrire: boolean,
+ *   canWrite: boolean,
  *   classeDe?: (status: string) => string,
  *   miniature?: (id: number | string) => unknown,
- *   touche?: (key: string, bid: string) => { statut?: string } | null
+ *   onKey?: (key: string, bid: string) => { status?: string } | null
  * }} DeckAssembly
  */
 
@@ -178,8 +178,8 @@ function currentBlock(S) {
  * @returns {{ question: string, advice: string, reco: string | null }}
  */
 function deckOf(S, bid) {
-  const { blocs } = (S.A.contexte && S.A.contexte()) || { blocs: null };
-  const panel = panelOfBlock(Array.isArray(blocs) ? /** @type {*} */ (blocs) : null, bid);
+  const { blocks } = (S.A.contexte && S.A.contexte()) || { blocks: null };
+  const panel = panelOfBlock(Array.isArray(blocks) ? /** @type {*} */ (blocks) : null, bid);
   return {
     question: panelQuestion(panel),
     advice: panelAdvice(panel),
@@ -246,7 +246,7 @@ function markRecommended(S, reco) {
  * @param {PaneState} S
  */
 function updateButtons(S) {
-  const off = S.sendValue || !S.A.peutEcrire;
+  const off = S.sendValue || !S.A.canWrite;
   for (const b of [...S.buttons, ...S.stripButtons]) b.disabled = off;
   S.stripAnswer.disabled = off;
   S.input.disabled = off;
@@ -274,11 +274,11 @@ function content(S, deck) {
   const leg = (p.titre || '').trim();
   S.voLeg.textContent = leg || p.name || '';
   S.voLeg.classList.toggle('sans', !leg);
-  /** @type {{ blocs?: DeckBlock[], remarques?: DeckRemark[] }} */
+  /** @type {{ blocks?: DeckBlock[], remarks?: DeckRemark[] }} */
   const rawCtx = (S.A.contexte && S.A.contexte()) || {};
-  const c = bid !== null && Array.isArray(rawCtx.blocs)
-    ? blockContext(rawCtx.blocs, rawCtx.remarques, bid)
-    : { section: null, remarques: null };
+  const c = bid !== null && Array.isArray(rawCtx.blocks)
+    ? blockContext(rawCtx.blocks, rawCtx.remarks, bid)
+    : { section: null, remarks: null };
   clear(S.voSection);
   S.voSection.hidden = !c.section;
   if (c.section) {
@@ -287,8 +287,8 @@ function content(S, deck) {
       c.section.texte ? h('p', { class: 'video-vo-sx', text: c.section.texte }) : null]);
   }
   clear(S.voHist);
-  const blk = bid !== null && Array.isArray(rawCtx.blocs)
-    ? rawCtx.blocs.find((x) => x && x.id === bid) : null;
+  const blk = bid !== null && Array.isArray(rawCtx.blocks)
+    ? rawCtx.blocks.find((x) => x && x.id === bid) : null;
   if (blk) {
     const ver = blk.version || 1;
     const who = blk.author ? doSessionName(blk.author) : (p.auteur ? doSessionName(p.auteur) : '');
@@ -303,10 +303,10 @@ function content(S, deck) {
     S.voHist.hidden = true;
   }
   clear(S.voRem);
-  if (Array.isArray(c.remarques)) {
+  if (Array.isArray(c.remarks)) {
     S.voRemT.hidden = false;
-    S.voRem.hidden = !c.remarques.length;
-    for (const r of c.remarques) {
+    S.voRem.hidden = !c.remarks.length;
+    for (const r of c.remarks) {
       S.voRem.appendChild(h('li', { class: 'video-vo-r' },
         h('div', { class: 'video-vo-rh' }, h('b', { text: r.author ? doSessionName(r.author) : '' }),
           h('span', { text: r.created_at ? when(r.created_at) : '' })),
@@ -343,14 +343,14 @@ function reread(S) {
   if (bid !== S.choicesOfBlock) { S.choicesOfBlock = bid; drawChoices(S, bid); }
   const deck = deckOf(S, bid);
   for (const b of [...S.buttons, ...S.stripButtons]) {
-    const on = e.statut === b.dataset.key;
+    const on = e.status === b.dataset.key;
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', String(on));
   }
   const chosen = S.buttons.find((b) => b.classList.contains('on'));
   S.stripAnswerText.textContent = chosen ? `${chosen.dataset.label} ✓` : tp('visio.answer_btn');
   markRecommended(S, deck.reco);
-  S.remAccount.textContent = S.A.libelleRemarques(e.remarques);
+  S.remAccount.textContent = S.A.libelleRemarques(e.remarks);
   content(S, deck);
   updateButtons(S);
   S.opts.updateStrip();
@@ -364,7 +364,7 @@ function reread(S) {
  */
 async function decide(S, key) {
   const bid = currentBlock(S);
-  if (bid === null || S.sendValue || !S.A.peutEcrire) return;
+  if (bid === null || S.sendValue || !S.A.canWrite) return;
   S.sendValue = true;
   say(S, '');
   updateButtons(S);
@@ -380,7 +380,7 @@ async function decide(S, key) {
 async function send(S) {
   const bid = currentBlock(S);
   const t = S.input.value.trim();
-  if (bid === null || !t || S.sendValue || !S.A.peutEcrire) return;
+  if (bid === null || !t || S.sendValue || !S.A.canWrite) return;
   S.sendValue = true;
   say(S, '');
   updateButtons(S);

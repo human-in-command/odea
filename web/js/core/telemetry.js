@@ -66,11 +66,11 @@ export function recordCallFront(record) {
     method: info.method,
     path: info.path,
     status: info.status,
-    dureeMs: info.durationMs,
+    durationMs: info.durationMs,
     cache304: !!info.cache304,
     pollDelay: !!info.pollTimeout,
     serverTiming: readServerTiming(info.rawServerTiming),
-    vue: currentScreen(),
+    view: currentScreen(),
   });
 }
 
@@ -191,7 +191,7 @@ function armLoop() {
       attenduMs: LOOP_STEP_MS,
       reelMs: actualMs,
       documentCache: document.hidden,
-      dernierLongtaskMs: perfLongtaskLast,
+      lastLongtaskMs: perfLongtaskLast,
       maintenantMs: now,
     });
     if (freeze > 0) recordFreeze(freeze, now);

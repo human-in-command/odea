@@ -54,14 +54,14 @@ export function readKind(v) {
  */
 export const WORDS = {
   document: {
-    get nom() { return tp('docs.kind_document'); }, get Nom() { return tp('docs.w_doc_Nom'); },
+    get noun() { return tp('docs.kind_document'); }, get Noun() { return tp('docs.w_doc_Nom'); },
     get le() { return tp('docs.w_doc_le'); }, get Le() { return tp('docs.w_doc_Le'); },
     get ce() { return tp('docs.w_doc_ce'); }, get Ce() { return tp('docs.w_doc_Ce'); },
     get du() { return tp('docs.w_doc_du'); }, get au() { return tp('docs.w_doc_au'); },
     get un() { return tp('docs.w_doc_un'); },
   },
   assemblage: {
-    get nom() { return tp('docs.kind_assemblage'); }, get Nom() { return tp('docs.w_deck_Nom'); },
+    get noun() { return tp('docs.kind_assemblage'); }, get Noun() { return tp('docs.w_deck_Nom'); },
     get le() { return tp('docs.w_deck_le'); }, get Le() { return tp('docs.w_deck_Le'); },
     get ce() { return tp('docs.w_deck_ce'); }, get Ce() { return tp('docs.w_deck_Ce'); },
     get du() { return tp('docs.w_deck_du'); }, get au() { return tp('docs.w_deck_au'); },
@@ -101,7 +101,7 @@ export function lineNature(line) {
  * @param {unknown} toReview
  * @param {DocLine | null | undefined} seen
  * @param {string | null | undefined} kind
- * @returns {{ libelle: string, classe: string, aide: string }}
+ * @returns {{ label: string, classe: string, aide: string }}
  */
 export function documentSign(natureKind, toReview, seen, kind) {
   const name = (kind === 'document' || kind === 'assemblage') ? kind : natureKind === 'decide' ? 'assemblage' : 'document';
@@ -114,9 +114,9 @@ export function documentSign(natureKind, toReview, seen, kind) {
     const state = seen && (seen.state || (humanState && humanState.state));
     const seenAndFiled = state ? state === 'filed' : !!(seen && seen.seen_at);
     if (seen && seenAndFiled && !whatsNewLabel(seen.news)) {
-      return { libelle: tp('docs.sign_lu'), classe: 'lu', aide: tp('docs.sign_lu_tip', { nom: said }) };
+      return { label: tp('docs.sign_lu'), classe: 'lu', aide: tp('docs.sign_lu_tip', { nom: said }) };
     }
-    return { libelle: tp('docs.sign_lire'), classe: 'lire', aide: tp('docs.sign_lire_tip', { nom: said }) };
+    return { label: tp('docs.sign_lire'), classe: 'lire', aide: tp('docs.sign_lire_tip', { nom: said }) };
   }
   // The answer left: nothing is awaited from the human until the author delivers again. A
   // filed line says so only when the server records an answer.
@@ -125,14 +125,14 @@ export function documentSign(natureKind, toReview, seen, kind) {
   const sent = !!seen && (!!seen.answered || (seen.deck_state === 'reviewed' && !filed));
   const counted = typeof toReview === 'number' && Number.isInteger(toReview) && toReview >= 0;
   if (!sent && !counted) {
-    return { libelle: tp('docs.sign_trancher'), classe: 'trancher', aide: tp('docs.sign_trancher_tip', { nom: said }) };
+    return { label: tp('docs.sign_trancher'), classe: 'trancher', aide: tp('docs.sign_trancher_tip', { nom: said }) };
   }
   if (sent || !toReview) {
     const [word, tip] = sent ? ['docs.sign_sent', 'docs.sign_sent_tip'] : ['docs.sign_tranche', 'docs.sign_tranche_tip'];
-    return { libelle: tp(word), classe: 'tranche', aide: tp(tip, { nom: said }) };
+    return { label: tp(word), classe: 'tranche', aide: tp(tip, { nom: said }) };
   }
   const left = /** @type {number} */ (toReview);
-  return { libelle: tp('docs.sign_n', { n: left }), classe: 'trancher',
+  return { label: tp('docs.sign_n', { n: left }), classe: 'trancher',
     aide: tn('docs.sign_n_tip', left, { nom: said }) };
 }
 
@@ -171,13 +171,13 @@ function lineSignOf(line) {
  * @param {DocLine} line
  * @returns {string}
  */
-export function sign(line) { return lineSignOf(line).libelle; }
+export function sign(line) { return lineSignOf(line).label; }
 
 /**
  * @param {DocLine} line
  * @returns {string}
  */
-export function lineHelp(line) { return `${line.titre} — ${lineSignOf(line).aide}`; }
+export function lineHelp(line) { return `${line.title} — ${lineSignOf(line).aide}`; }
 
 /**
  * @param {DocLine} line

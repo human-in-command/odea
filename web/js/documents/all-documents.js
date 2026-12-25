@@ -105,8 +105,8 @@ function createView(root, opts) {
   const toast = el('div', { class: 'docs-toast', role: 'status', 'aria-live': 'polite', hidden: true });
   /** @type {View} */
   const v = {
-    root, read: opts.lire, send: opts.envoyer, onAccounts: opts.surComptes,
-    clock: opts.maintenant || (() => new Date()),
+    root, read: opts.read, send: opts.send, onAccounts: opts.onAccounts,
+    clock: opts.now || (() => new Date()),
     e: viewState(readMemory()), items: [], accounts: null, loadValue: false, error: false, generation: 0,
     checkedList: new Set(), leaving: new Set(), expandedSeries: new Set(),
     cursor: null, anchor: null, confirmation: null, banner: null, bannerMinute: null,

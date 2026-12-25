@@ -60,7 +60,7 @@ test('all-documents-pure: lineSign at agents, grouping without losing v1..vN cop
     { id: 200, thread_id: 25, title: 'Charte graphique', nature: 'decide', state: 'open', to_review: 3, resuming: false, version_max: 1 },
   ];
   assert.deepEqual(D.lineSign(items[0]), {
-    libelle: 'chez les agents', classe: 'reprise', aide: 'document en reprise chez l’agent',
+    label: 'chez les agents', classe: 'reprise', aide: 'document en reprise chez l’agent',
   });
   assert.equal(D.line(items[0]).versionMax, 2);
 

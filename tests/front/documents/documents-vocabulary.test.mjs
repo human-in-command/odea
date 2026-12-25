@@ -40,8 +40,8 @@ test('vocabulary: neither "pièce" nor "dépôt" for an image or a file', () => 
   assert.equal(D.deleteLabel({ genre: 'image' }), 'Supprimer l’image');
   assert.equal(D.deleteLabel({ genre: 'pdf' }), 'Supprimer le fichier');
   assert.equal(D.deleteLabel({ genre: 'texte' }), 'Supprimer le document');
-  assert.doesNotMatch(D.deletionQuestion({ genre: 'zip', titre: 'a.zip' }), /pièce/);
-  assert.match(D.deletionQuestion({ genre: 'image', titre: 'a.png' }), /cette image « a\.png »/);
+  assert.doesNotMatch(D.deletionQuestion({ genre: 'zip', title: 'a.zip' }), /pièce/);
+  assert.match(D.deletionQuestion({ genre: 'image', title: 'a.png' }), /cette image « a\.png »/);
   for (const [, l] of T.filtersOf()) assert.doesNotMatch(l, /[Cc]apture/);
   assert.equal(T.filtersOf().find(([c]) => c === 'captures')[1], 'Fichiers');
   assert.doesNotMatch(P.refusalBeforeSend({ name: 'gros.png', type: 'image/png', size: 101 * 1024 * 1024 }), /pièce|capture/);
@@ -53,10 +53,10 @@ test('merge: review decks enter the card, ordered by modification date', () => {
   const l = D.merge([doc(1, '2026-10-09T10:00:00Z')], [pj(2, '2026-10-09T11:00:00Z')],
     [trv(3, '2026-10-09T12:00:00Z')]);
   // attachments have their own line, at the bottom of the card.
-  assert.deepEqual(l.map((x) => x.cle), ['t3', 'd1']);
+  assert.deepEqual(l.map((x) => x.key), ['t3', 'd1']);
   const t = l[0];
   assert.equal(t.genre, 'travail');
-  assert.equal(t.titre, 'travail 3');
+  assert.equal(t.title, 'travail 3');
   assert.equal(t.blocks, 9);
   // without decks, nothing changes
   assert.equal(D.merge([doc(1, 'a')], null).length, 1);
@@ -66,8 +66,8 @@ test('rail card and phone jump count documents, never images', () => {
   const l = D.merge([], [pj(1, '2026-10-09T11:00:00Z'), pj(2, '2026-10-09T11:01:00Z')],
     [trv(5, '2026-10-09T09:00:00Z')]);
   const c = D.documentsCard(l);
-  assert.equal(c.compte, 1);
-  assert.deepEqual(c.montrees.map((x) => x.cle), ['t5']);
+  assert.equal(c.count, 1);
+  assert.deepEqual(c.montrees.map((x) => x.key), ['t5']);
   assert.equal(D.jumpLabel(1, 2, 1), 'Documents · 1');
   assert.equal(D.jumpLabel(0, 56), 'Fichiers (56)');
   assert.equal(D.filesLabel(56), '56 fichiers échangés dans le fil');

@@ -206,9 +206,9 @@ function loadDocuments(full, opts) {
         // lire and envoyer take a path the documents module builds: api() has no route key for it,
         // so their answers stay untyped here; the documents module types them.
         documentsView = m.mount(el, {
-          lire: (/** @type {string} */ filePath, /** @type {ReadOptions} */ options) => api('GET', filePath, undefined, options),
-          envoyer: (/** @type {string} */ filePath, /** @type {unknown} */ body) => api('POST', filePath, body),
-          surComptes: (/** @type {unknown} */ accounts) => setBadgeDocuments(badgeDocuments({ counts: accounts })),
+          read: (/** @type {string} */ filePath, /** @type {ReadOptions} */ options) => api('GET', filePath, undefined, options),
+          send: (/** @type {string} */ filePath, /** @type {unknown} */ body) => api('POST', filePath, body),
+          onAccounts: (/** @type {unknown} */ accounts) => setBadgeDocuments(badgeDocuments({ counts: accounts })),
         });
       }, (/** @type {unknown} */ e) => { documentsP = null; throw e; });
     }
