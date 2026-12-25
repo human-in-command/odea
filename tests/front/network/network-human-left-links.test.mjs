@@ -121,7 +121,7 @@ test('7d/30d shrinkWindow keeps the flag: a left thread gets no live line, repla
     ],
     humans: [human()],
   };
-  const out = R.shrinkWindow(w, { maxFils: 2 });
+  const out = R.shrinkWindow(w, { maxThreads: 2 });
   // the reduction keeps the threads of the volume and those where a live session spoke:
   // thread 2 stays, with its history and its flag (visibility unchanged)
   assert.deepEqual(out.threads.map((t) => t.id), [1, 2]);

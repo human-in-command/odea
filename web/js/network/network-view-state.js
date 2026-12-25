@@ -19,8 +19,13 @@ import { computeThreadLiveliness, replayCut } from './network-timeline.js';
 import { graph } from './network-graph.js';
 
 /**
+ * @typedef {import('./network-ended-pure.js').SceneWindow} SceneWindow
+ * @typedef {import('./network-ended-pure.js').Slice} Slice
+ * @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession
+ * @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread
+ * @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewWindow} UiWindow
  * @typedef {{ projects: boolean, teams: boolean, organization: boolean, sharedOnly: boolean }} NetworkLayers
- * @typedef {{ window?: Record<string, any>, [k: string]: any }} NetworkOverview
+ * @typedef {Omit<import('../../../tests/front/types/api.generated.js').UiOverviewResponse, 'teams'> & { teams?: Array<import('../../../tests/front/types/api.generated.js').UiOverviewTeam & { organization_name?: string }> | null }} NetworkOverview
  */
 
 /** @type {{ ov: NetworkOverview } | null} */
@@ -31,7 +36,7 @@ export function filteredOverview() {
   return dataClean ? dataClean.ov : null;
 }
 
-/** @returns {Record<string, any> | null | undefined} */
+/** @returns {UiWindow | null | undefined} */
 export function filteredWindow() {
   const ov = filteredOverview();
   return ov ? ov.window : null;
@@ -110,12 +115,12 @@ export function setNetworkLayerState(key, value) {
   return true;
 }
 
-/** @type {Record<string, any> | null} */
+/** @type {UiWindow | null | undefined} */
 let sceneSrc = null;
 /** @type {number | null} */
 let cutScene = null;
 let workScene = '';
-/** @type {Record<string, any> | null} */
+/** @type {UiWindow | null | undefined} */
 let sceneOut = null;
 
 let placesKept = false;
@@ -135,35 +140,35 @@ export function keepPlaces(kept, ended = false) {
 }
 
 /** The whole period of a replay slice taken at its start, up to the present instant. */
-const upToNow = (/** @type {any} */ start) => ({ debutMs: start.debutMs, finMs: now() });
+const upToNow = (/** @type {Slice} */ start) => ({ debutMs: start.debutMs, finMs: now() });
 
 /**
- * @param {Record<string, any> | null | undefined} w
- * @returns {Record<string, any> | null | undefined}
+ * @param {UiWindow | null | undefined} w
+ * @returns {UiWindow | null | undefined}
  */
 export function sceneWindow(w) {
   const activeOnes = workingOnes();
   const inWork = new Set(
     ((w && w.sessions) || [])
-      .filter((/** @type {{ session_id?: number | null }} */ s) => (
+      .filter((s) => (
         s.session_id != null && (activeOnes
           ? activeOnes.has(s.session_id)
           : knownState(((/** @type {{ activity?: import('../../../tests/front/types/api.generated.js').SessionActivityView | null }} */ (activitySession(s.session_id) || {})).activity)) === 'working')
       ))
-      .map((/** @type {{ code: string }} */ s) => s.code),
+      .map((s) => s.code),
   );
   const key = [placesKept, endedKept, ...[...inWork].sort()].join(',');
   const cut = replayCut();
   if (w !== sceneSrc || cut !== cutScene || key !== workScene) {
-    sceneSrc = /** @type {Record<string, any> | null} */ (w);
+    sceneSrc = w;
     cutScene = cut;
     workScene = key;
-    const slice = /** @type {null | undefined} */ (/** @type {unknown} */ (replaySlice(w, cut, now())));
-    const start = /** @type {any} */ (replaySlice(w, 0, now()));
+    const slice = replaySlice(w, cut, now());
+    const start = replaySlice(w, 0, now());
     const present = (endedKept || (placesKept && slice)) && start ? upToNow(start) : slice;
     // a session kept as at work stays, whatever became of its threads
-    const staying = endedKept ? new Set(((w && w.sessions) || []).map((/** @type {any} */ s) => s.code)) : inWork;
-    sceneOut = w ? shrinkWindow(withoutClosedThreads(withoutTerminated(w, /** @type {any} */ (present)), staying, slice)) : /** @type {null | undefined} */ (w);
+    const staying = endedKept ? new Set(((w && w.sessions) || []).map((s) => s.code)) : inWork;
+    sceneOut = w ? shrinkWindow(withoutClosedThreads(withoutTerminated(w, present), staying, slice)) : w;
   }
   return sceneOut;
 }
@@ -172,21 +177,21 @@ export function sceneWindow(w) {
  * Every session of the period, whatever the view draws of them: the ones that take a seat in
  * the city and the forest, so that the first view opened decides nothing.
  *
- * @param {Record<string, any> | null | undefined} w
- * @returns {any[]}
+ * @param {SceneWindow | null | undefined} w
+ * @returns {UiSession[]}
  */
 export function periodSessions(w) {
   if (!w) return [];
-  const slice = /** @type {any} */ (replaySlice(w, replayCut(), now()));
-  const start = /** @type {any} */ (replaySlice(w, 0, now()));
+  const slice = replaySlice(w, replayCut(), now());
+  const start = replaySlice(w, 0, now());
   const present = start ? upToNow(start) : slice;
-  const all = new Set((w.sessions || []).map((/** @type {any} */ s) => s.code));
+  const all = new Set((w.sessions || []).map((s) => s.code));
   return shrinkWindow(withoutClosedThreads(withoutTerminated(w, present), all, slice))?.sessions || [];
 }
 
 /**
- * @param {Record<string, any>} t
- * @param {Record<string, any> | null | undefined} [w]
+ * @param {Partial<UiThread>} t
+ * @param {SceneWindow | null | undefined} [w]
  * @returns {number}
  */
 export function threadLiveliness(t, w = filteredWindow()) {

@@ -51,7 +51,7 @@ export function longPeriod(w) {
  * before, overlap counted at most `plafond` (like the pull of `organiser`), the total push
  * of a repository capped likewise, and cut beyond `maxDepots` or from 7 days.
  */
-export const REPOS_SEPARATION = { k: 2.5, ecart: 36, plafond: 30, maxDepots: 8 };
+export const REPOS_SEPARATION = { k: 2.5, ecart: 36, cap: 30, maxRepos: 8 };
 
 /**
  * Is the force applied? `h`: the period (window_h).
@@ -60,7 +60,7 @@ export const REPOS_SEPARATION = { k: 2.5, ecart: 36, plafond: 30, maxDepots: 8 }
  * @returns {boolean}
  */
 export function separationOn(repoCount, h) {
-  return repoCount <= REPOS_SEPARATION.maxDepots && !longPeriod({ h });
+  return repoCount <= REPOS_SEPARATION.maxRepos && !longPeriod({ h });
 }
 
 /**
@@ -94,14 +94,14 @@ export function separateRepos(groups, alpha, view = null) {
       const d = Math.hypot(dx, dy, dz) || 1;
       const rec = a.r + b.r + S.ecart - d;
       if (!(rec > 0)) continue;
-      const f = Math.min(rec, S.plafond) * S.k * factor / d;
+      const f = Math.min(rec, S.cap) * S.k * factor / d;
       const notAvailable = a.nodes.length || 1, count = b.nodes.length || 1;
       const wa = (2 * count) / (notAvailable + count), wb = (2 * notAvailable) / (notAvailable + count);
       dv[i][0] += dx * f * wa; dv[i][1] += dy * f * wa; dv[i][2] += dz * f * wa;
       dv[j][0] -= dx * f * wb; dv[j][1] -= dy * f * wb; dv[j][2] -= dz * f * wb;
     }
   }
-  const max = S.plafond * S.k * factor;
+  const max = S.cap * S.k * factor;
   groups.forEach((g, i) => {
     let [x, y, z] = dv[i];
     const nrm = Math.hypot(x, y, z);
@@ -115,7 +115,7 @@ export function separateRepos(groups, alpha, view = null) {
  * Aggregation of long periods (C2): `maxFils`, the threads kept by volume; those where a
  * live session spoke and those that spoke in the last minutes are added.
  */
-export const AGGREGATION = { maxFils: 40 };
+export const AGGREGATION = { maxThreads: 40 };
 
 /**
  * The window the scene draws. 3 h and 24 h: `w` itself. 7 days and more: ended sessions of
@@ -125,11 +125,11 @@ export const AGGREGATION = { maxFils: 40 };
  * says what is drawn. Counters (`counts`) and other fields stay the server's. `w` is not
  * modified.
  * @param {LongWindow|null|undefined} w
- * @param {{ maxFils?: number }} [options]
+ * @param {{ maxThreads?: number }} [options]
  * @returns {any} the window as the scene draws it: an open record (its `reduit` is added, and
  *   the balls are mixed with the sessions, so the record is not narrowed here)
  */
-export function shrinkWindow(w, { maxFils: maxThreads = AGGREGATION.maxFils } = {}) {
+export function shrinkWindow(w, { maxThreads = AGGREGATION.maxThreads } = {}) {
   if (!w || !longPeriod(w)) return w;
   const sessions = w.sessions || [];
   const threadList = w.threads || [];
@@ -219,7 +219,7 @@ export function shrinkWindow(w, { maxFils: maxThreads = AGGREGATION.maxFils } = 
     // guests, like humans
     guests: (w.guests || []).map((x) => ({ ...x,
       threads: (x.threads || []).filter((p) => guard.has(p.thread_id)) })),
-    reduit: { fils: threads.length, filsTotal: (w.counts && w.counts.threads) ?? threadList.length,
+    reduced: { threads: threads.length, threadsTotal: (w.counts && w.counts.threads) ?? threadList.length,
       sessions: keptOnes.length + aggregated.length, sessionsTotal: sessions.length, agregees: aggregated.length },
   };
 }

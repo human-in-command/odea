@@ -121,13 +121,13 @@ cas('disappearance moves nobody (arrivalPlan)', () => {
   // the previous scene, replayed at slot 4: everyone, placed
   const avant = R.withoutTerminated(w, R.replaySlice(w, 4));
   const graphe = (f) => {
-    const noeuds = [...f.sessions.map((s) => ({ id: s.code, depot: 'depot' })),
-      ...f.threads.map((t) => ({ id: 't:' + t.id, fil: true })), ...f.humans.map((x) => ({ id: x.handle }))];
+    const noeuds = [...f.sessions.map((s) => ({ id: s.code, repo: 'depot' })),
+      ...f.threads.map((t) => ({ id: 't:' + t.id, isThread: true })), ...f.humans.map((x) => ({ id: x.handle }))];
     const liens = [];
     for (const t of f.threads) {
-      for (const p of t.sessions) liens.push({ a: p.code, b: 't:' + t.id, cle: `t${t.id}|${p.code}` });
-      for (const c of t.members) liens.push({ a: c, b: 't:' + t.id, cle: `t${t.id}|${c}` });
-      for (const x of t.humans) liens.push({ a: x.handle, b: 't:' + t.id, cle: `t${t.id}|${x.handle}` });
+      for (const p of t.sessions) liens.push({ a: p.code, b: 't:' + t.id, key: `t${t.id}|${p.code}` });
+      for (const c of t.members) liens.push({ a: c, b: 't:' + t.id, key: `t${t.id}|${c}` });
+      for (const x of t.humans) liens.push({ a: x.handle, b: 't:' + t.id, key: `t${t.id}|${x.handle}` });
     }
     return { noeuds, liens };
   };
@@ -135,9 +135,9 @@ cas('disappearance moves nobody (arrivalPlan)', () => {
   const pos = new Map(g0.noeuds.map((m, i) => [m.id, { x: 10 * i, y: 5 * (i % 3), z: 0 }]));
   // back to live: x and z leave, with thread 2 and thread 4
   const g1 = graphe(R.withoutTerminated(w));
-  const noeuds = g1.noeuds.map((m) => ({ ...m, ...pos.get(m.id), epingle: false }));
+  const noeuds = g1.noeuds.map((m) => ({ ...m, ...pos.get(m.id), pinned: false }));
   const { mobiles, positions } = R.arrivalPlan(noeuds, g1.liens, {
-    connus: new Set(g0.noeuds.map((m) => m.id)), liensConnus: new Set(g0.liens.map((l) => l.cle)) });
+    connus: new Set(g0.noeuds.map((m) => m.id)), knownLinks: new Set(g0.liens.map((l) => l.key)) });
   assert.equal(mobiles.size, 0, [...mobiles].join(','));
   assert.equal(positions.size, 0);
 });

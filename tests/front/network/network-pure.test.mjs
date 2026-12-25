@@ -37,44 +37,44 @@ cas('first read: build without reframing (nothing was framed)', () => {
 
 cas('unchanged signature: nothing to do', () => {
   const a = R.decide(e0(), entree({}));
-  const b = R.decide(a.etat, entree({}));
+  const b = R.decide(a.state, entree({}));
   assert.equal(b.reconstruire, false);
   assert.equal(b.recadrer, false);
 });
 
 cas('new node, no drag: rebuild and reframe', () => {
   const a = R.decide(e0(), entree({}));
-  const b = R.decide(a.etat, entree({ signature: 'b', nodesSig: 'n1|n2' }));
+  const b = R.decide(a.state, entree({ signature: 'b', nodesSig: 'n1|n2' }));
   assert.equal(b.reconstruire, true);
   assert.equal(b.recadrer, true);
 });
 
 cas('drag: rebuild is deferred', () => {
   const a = R.decide(e0(), entree({}));
-  const b = R.decide(a.etat, entree({ signature: 'b', nodesSig: 'n1|n2', glissement: true }));
+  const b = R.decide(a.state, entree({ signature: 'b', nodesSig: 'n1|n2', glissement: true }));
   assert.equal(b.reconstruire, false);
   assert.equal(b.recadrer, false);
 });
 
 cas('BUG 1: deferred rebuild does not consume nodesSig — reframing happens afterward', () => {
   const a = R.decide(e0(), entree({}));
-  const b = R.decide(a.etat, entree({ signature: 'b', nodesSig: 'n1|n2', glissement: true }));
-  const c = R.decide(b.etat, entree({ signature: 'b', nodesSig: 'n1|n2', glissement: false }));
+  const b = R.decide(a.state, entree({ signature: 'b', nodesSig: 'n1|n2', glissement: true }));
+  const c = R.decide(b.state, entree({ signature: 'b', nodesSig: 'n1|n2', glissement: false }));
   assert.equal(c.reconstruire, true);
   assert.equal(c.recadrer, true, 'le nœud nouveau doit déclencher le recadrage');
 });
 
 cas('multiple reads during drag, then end: a single catch-up', () => {
-  let s = R.decide(e0(), entree({})).etat;
+  let s = R.decide(e0(), entree({})).state;
   for (let i = 0; i < 4; i++) {
     const r = R.decide(s, entree({ signature: 'b', nodesSig: 'n1|n2', glissement: true }));
     assert.equal(r.reconstruire, false);
-    s = r.etat;
+    s = r.state;
   }
   const fin = R.decide(s, entree({ signature: 'b', nodesSig: 'n1|n2' }));
   assert.equal(fin.reconstruire, true);
   assert.equal(fin.recadrer, true);
-  const apres = R.decide(fin.etat, entree({ signature: 'b', nodesSig: 'n1|n2' }));
+  const apres = R.decide(fin.state, entree({ signature: 'b', nodesSig: 'n1|n2' }));
   assert.equal(apres.reconstruire, false);
   assert.equal(apres.recadrer, false);
 });
@@ -82,24 +82,24 @@ cas('multiple reads during drag, then end: a single catch-up', () => {
 cas('deferred period change: period reframing is not lost', () => {
   const a = R.decide(e0(), entree({}));
   // same set of nodes, but different signature (links), period changed
-  const b = R.decide(a.etat, entree({ signature: 'b', glissement: true, periodChanged: true }));
+  const b = R.decide(a.state, entree({ signature: 'b', glissement: true, periodChanged: true }));
   assert.equal(b.reconstruire, false);
-  const c = R.decide(b.etat, entree({ signature: 'b', periodChanged: false }));
+  const c = R.decide(b.state, entree({ signature: 'b', periodChanged: false }));
   assert.equal(c.reconstruire, true);
   assert.equal(c.recadrer, true);
 });
 
 cas('period changed without signature change: no rebuild or reframing', () => {
   const a = R.decide(e0(), entree({}));
-  const b = R.decide(a.etat, entree({ periodChanged: true }));
+  const b = R.decide(a.state, entree({ periodChanged: true }));
   assert.equal(b.reconstruire, false);
   assert.equal(b.recadrer, false);
-  const c = R.decide(b.etat, entree({ signature: 'b' }));
+  const c = R.decide(b.state, entree({ signature: 'b' }));
   assert.equal(c.recadrer, false, 'la période d\'avant ne se rejoue pas');
 });
 
 cas('decide does not mutate the received state', () => {
-  const s = Object.freeze(R.decide(e0(), entree({})).etat);
+  const s = Object.freeze(R.decide(e0(), entree({})).state);
   R.decide(s, entree({ signature: 'z', glissement: true }));
 });
 
@@ -123,13 +123,13 @@ const suivi = (garde = 5000) => {
 
 cas('at rest: no drag', () => {
   const { g } = suivi();
-  assert.equal(g.actif(), false);
+  assert.equal(g.active(), false);
 });
 
 cas('start then end: back to false and onEnd called once', () => {
   const { g, fins } = suivi();
-  g.debut(); assert.equal(g.actif(), true);
-  g.fin(); assert.equal(g.actif(), false);
+  g.debut(); assert.equal(g.active(), true);
+  g.fin(); assert.equal(g.active(), false);
   assert.equal(fins.length, 1);
 });
 
@@ -142,8 +142,8 @@ cas('end without start: no effect, no onEnd', () => {
 cas('missed end (neither pointerup nor cancel): guard timeout releases', () => {
   const { g, h, fins } = suivi(5000);
   g.debut();
-  h.avance(4999); assert.equal(g.actif(), true);
-  h.avance(2); assert.equal(g.actif(), false);
+  h.avance(4999); assert.equal(g.active(), true);
+  h.avance(2); assert.equal(g.active(), false);
   assert.equal(fins.length, 1);
 });
 
@@ -151,9 +151,9 @@ cas('continuous drag: each move pushes back the guard', () => {
   const { g, h } = suivi(5000);
   g.debut();
   for (let i = 0; i < 4; i++) { h.avance(3000); g.debut(); }
-  assert.equal(g.actif(), true, 'toujours en train de glisser après 12 s de mouvements');
+  assert.equal(g.active(), true, 'toujours en train de glisser après 12 s de mouvements');
   h.avance(5001);
-  assert.equal(g.actif(), false);
+  assert.equal(g.active(), false);
 });
 
 cas('end cancels the guard: no second onEnd', () => {
@@ -165,7 +165,7 @@ cas('end cancels the guard: no second onEnd', () => {
 cas('abort (blur): same effect as end', () => {
   const { g, fins } = suivi();
   g.debut(); g.fin('blur');
-  assert.equal(g.actif(), false);
+  assert.equal(g.active(), false);
   assert.equal(fins.length, 1);
 });
 
@@ -174,14 +174,14 @@ cas('a throwing onEnd does not leave drag active', () => {
   const g = R.createSwipe({ garde: 100, minuterie: h, surFin: () => { throw new Error('x'); } });
   g.debut();
   assert.throws(() => g.fin());
-  assert.equal(g.actif(), false);
+  assert.equal(g.active(), false);
 });
 
 cas('restarting after end: a new guard starts', () => {
   const { g, h, fins } = suivi(1000);
   g.debut(); g.fin();
   g.debut(); h.avance(1001);
-  assert.equal(g.actif(), false);
+  assert.equal(g.active(), false);
   assert.equal(fins.length, 2);
 });
 
@@ -266,7 +266,7 @@ cas('reading: an empty reply is ignored and leaves the cursors as they were (#20
   assert.doesNotThrow(() => R.recordReading(s, null, 2000));
   assert.doesNotThrow(() => R.recordReading(s, undefined, 2000));
   assert.deepEqual(R.prepareReading(s, 2500).params, ['after=5', 'delivered_after=a']);
-  assert.equal(s.derniere, 1000);
+  assert.equal(s.lastMs, 1000);
 });
 
 cas('startBase: just before the first replayed message, otherwise the last id', () => {

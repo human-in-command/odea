@@ -40,7 +40,7 @@ test('createSceneLoop: runs on /reseau, stops at 0 Hz elsewhere and resumes clea
   const dts = [];
   const boucle = createSceneLoop({
     planifier: h.planifier,
-    annuler: h.annuler,
+    cancel: h.annuler,
     horlogeMs: h.horlogeMs,
     doitTourner: () => visible,
     pas: (_t, dt) => dts.push(dt),
@@ -77,7 +77,7 @@ test('createSceneLoop: stop() immediately cancels the pending frame', () => {
   const h = horlogeEtRaf();
   const boucle = createSceneLoop({
     planifier: h.planifier,
-    annuler: h.annuler,
+    cancel: h.annuler,
     horlogeMs: h.horlogeMs,
     doitTourner: () => true,
     pas: () => {},

@@ -119,14 +119,14 @@ export function restartEngine(R, B, C) {
   // consumed the node signature or period change.
   const d = decide(g.decision, { signature: fingerprint, nodesSig, glissement: !!g.dragging,
     framed: !!g.framed, periodChanged: resetLayout });
-  g.decision = d.etat;
+  g.decision = d.state;
   g.differe = !d.reconstruire && !!g.dragging && (fingerprint !== g.sig || contextChanged);
   g.dernierOv = ov;
   if (d.reconstruire) {
     g.sig = fingerprint;
     // outside opening, period change and Islands, an arrival or departure only moves what
     // must move (`setArrival`).
-    const discreet = !d.periode && g.framed && !!g.idsConnus && !rendered().g5;
+    const discreet = !d.period && g.framed && !!g.idsConnus && !rendered().g5;
     if (discreet) setArrival(nodes, links);
     g.lkeysConnus = new Set(lkeys);
     followNew(nodes);
@@ -144,7 +144,7 @@ export function restartEngine(R, B, C) {
       }, 3200);
     }
     // in the city the camera never moves on its own: only a change of period frames it again
-    if (d.recadrer && !discreet && !contextChanged && (d.periode || !rendered().city)) frameView(false, 400);
+    if (d.recadrer && !discreet && !contextChanged && (d.period || !rendered().city)) frameView(false, 400);
   }
   return d;
 }

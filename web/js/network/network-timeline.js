@@ -26,7 +26,7 @@ import { kTokens } from '../activity/activity-pure.js';
 
 /**
  * The elements of the timeline strip, built by `createTimeline`.
- * @typedef {{ bouton: HTMLElement, debut: HTMLElement, barres: HTMLElement, tokens: HTMLElement, trace: HTMLElement, curseur: HTMLElement, rail: HTMLElement, fin: HTMLElement, note: HTMLElement, el: HTMLElement }} TimelineParts
+ * @typedef {{ btn: HTMLElement, start: HTMLElement, barres: HTMLElement, tokens: HTMLElement, trace: HTMLElement, curseur: HTMLElement, rail: HTMLElement, fin: HTMLElement, note: HTMLElement, el: HTMLElement }} TimelineParts
  */
 /**
  * What the timeline asks of the Network view: its filtered window, the change of the replayed
@@ -113,9 +113,9 @@ export function sliceText(w) {
  * @returns {HTMLElement}
  */
 export function createTimeline(ctx) {
-  timeline.bouton = h('button', { class: 'ov-reading', type: 'button', 'aria-label': tp('net.replay_period'),
+  timeline.btn = h('button', { class: 'ov-reading', type: 'button', 'aria-label': tp('net.replay_period'),
     onclick: () => toggleReading(ctx) }, h('span', { class: 'icon', 'aria-hidden': 'true' }));
-  timeline.debut = h('span', { class: 'ov-f-start' });
+  timeline.start = h('span', { class: 'ov-f-start' });
   timeline.barres = h('div', { class: 'ov-bars', 'aria-hidden': 'true' });
   timeline.tokens = h('div', { class: 'ov-tokens', 'aria-hidden': 'true', hidden: true });
   timeline.trace = h('i', { class: 'ov-f-trace' });
@@ -128,7 +128,7 @@ export function createTimeline(ctx) {
   timeline.fin = h('button', { class: 'ov-f-end', type: 'button', text: tr('net.now'),
     title: tp('net.back_live'), onclick: () => { stopReading(ctx); setReplay(null, ctx); } });
   timeline.el = h('div', { class: 'ov-timeline', id: 'ov-frise', role: 'group', 'aria-label': tp('net.timeline_aria') },
-    timeline.bouton, timeline.debut, timeline.rail, timeline.fin);
+    timeline.btn, timeline.start, timeline.rail, timeline.fin);
 
   // one step per image at most, and none when the slice stays
   let asked = 0, waiting = false;
@@ -190,7 +190,7 @@ export function renderTimeline(w, read, periodLabel) {
   appendAll(clear(timeline.tokens), tmax ? tokens.map((n) => h('u', {
     class: `n${barLevel(n, tmax)}`,
     style: `height:${n ? Math.max(12, Math.round((n / tmax) * 100)) : 0}%` })) : []);
-  timeline.debut.textContent = startLabel(w);
+  timeline.start.textContent = startLabel(w);
   timeline.rail.setAttribute('aria-valuemax', String(Math.max(0, w.buckets - 1)));
   const tokensLine = tokensTitle(tmax ? kTokens(tokens.reduce((a, b) => a + b, 0)) : '', !!(read && read.tronquee));
   timeline.el.title = tp('net.timeline_tip', { periode: periodLabel(), tranche: sliceText(w) })
@@ -227,9 +227,9 @@ function updateTimeline(w) {
       ? tp('net.replay_note_edges')
       : tp('net.replay_note_threads');
   }
-  timeline.bouton.classList.toggle('on', reading !== null);
-  timeline.bouton.setAttribute('aria-label', reading !== null ? tp('net.pause_replay') : tp('net.replay_period'));
-  timeline.bouton.title = reading !== null ? tp('net.pause_short') : tp('net.replay_period');
+  timeline.btn.classList.toggle('on', reading !== null);
+  timeline.btn.setAttribute('aria-label', reading !== null ? tp('net.pause_replay') : tp('net.replay_period'));
+  timeline.btn.title = reading !== null ? tp('net.pause_short') : tp('net.replay_period');
 }
 
 /**
@@ -291,7 +291,7 @@ export function temperature(t, w) {
   return liveHeat(t.series, w, now(), TEMP_TAU_MIN, {
     recents: t.recent || 0,
     recentsMin: thr.recent_min != null ? thr.recent_min : 10,
-    derniereMs: ms(t.last_activity_at),
+    lastMs: ms(t.last_activity_at),
     // an undated message is NaN: liveHeat drops it, as it drops null, and the count stays
     instants: (t.last3 || []).map((m) => ms(m.created_at) ?? NaN),
     recente: w.recent && Array.isArray(t.recent_series)

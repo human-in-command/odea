@@ -76,11 +76,11 @@ const enMs = (x) => (typeof x === 'number' ? x
  * @param {HeatWindow|null|undefined} w
  * @param {number} nowMs
  * @param {number} tauMin
- * @param {{ recents?: number, recentsMin?: number, derniereMs?: number|null, instants?: number[]|null, recente?: RecentSeries|null }} [options]
+ * @param {{ recents?: number, recentsMin?: number, lastMs?: number|null, instants?: number[]|null, recente?: RecentSeries|null }} [options]
  * @returns {number}
  */
 export function liveHeat(series, w, nowMs, tauMin,
-  { recents: recentOnes = 0, recentsMin: recentMin = 10, derniereMs: lastMs = null, instants: moments = null, recente: recentOne = null } = {}) {
+  { recents: recentOnes = 0, recentsMin: recentMin = 10, lastMs = null, instants: moments = null, recente: recentOne = null } = {}) {
   if (!series || !w || !w.bucket_min) return 0;
   // `since` of sliced periods is recomputed from the grid (the server no longer returns it);
   // the last, partial slice contains now (the negative age of its middle is bounded to 0

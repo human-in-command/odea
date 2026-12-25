@@ -20,14 +20,15 @@ export const MAX_SILENCE_MS = 10000;  // longer without a successful read: resum
 const RECEIPT_LAG_MS = 3000; // #2498: stamped before committed
 
 /**
+ * @typedef {import('../../../tests/front/types/api.generated.js').UiRecentResponse} UiRecentResponse
  * @typedef {object} ReadingState
  * @property {number|string|null} apres the cursor of the last message read (`last_id`)
  * @property {string|null} livreLe the delivery cursor (`delivered_at`)
- * @property {number|null} derniere the time of the last successful read, in ms
+ * @property {number|null} lastMs the time of the last successful read, in ms
  */
 
 /** @returns {ReadingState} */
-export function createReading() { return { apres: null, livreLe: null, derniere: null }; }
+export function createReading() { return { apres: null, livreLe: null, lastMs: null }; }
 
 /**
  * The parameters of the next read of `/api/v3/ui/recent`. `reprise`: cold read (never read, or
@@ -39,7 +40,7 @@ export function createReading() { return { apres: null, livreLe: null, derniere:
  */
 export function prepareReading(state, now) {
   const s = /** @type {ReadingState} */ (state);
-  if (s.derniere !== null && now - s.derniere > MAX_SILENCE_MS) {
+  if (s.lastMs !== null && now - s.lastMs > MAX_SILENCE_MS) {
     s.apres = null; s.livreLe = null;
   }
   if (s.apres === null) return { params: [`since_s=${RESUME_S}`], reprise: true };
@@ -51,18 +52,16 @@ export function prepareReading(state, now) {
 /**
  * Keeps a successful read. An empty reply (no body) is ignored: the cursors stay where they were.
  * @param {ReadingState|null} state
- * @param {Record<string, any>|null|undefined} r the reply of GET /api/v3/ui/recent (`UiRecentResponse`:
- *   `last_id`, `delivered_at`). Open here: the caller (shell/screens.js, outside this lot) passes it
- *   as `unknown`, which a narrower type would reject.
+ * @param {UiRecentResponse|{ last_id: number|string, delivered_at?: string|null }|null|undefined} r the reply of GET /api/v3/ui/recent
  * @param {number} now
  */
 export function recordReading(state, r, now) {
   const s = /** @type {ReadingState} */ (state);
   if (!r || typeof r !== 'object') return;
   s.apres = r.last_id;
-  const read = Date.parse(r.delivered_at);
+  const read = r.delivered_at ? Date.parse(r.delivered_at) : NaN;
   if (r.delivered_at) s.livreLe = Number.isNaN(read) ? r.delivered_at : new Date(read - RECEIPT_LAG_MS).toISOString();
-  s.derniere = now;
+  s.lastMs = now;
 }
 
 /**
@@ -79,19 +78,19 @@ export function startBase(r) {
  * The debounce of the graph reread: a message whose line is missing (`manque`) rereads right
  * away, then not before `relectureMs`.
  */
-/** @returns {{ derniere: number|null }} */
-export function createReread() { return { derniere: null }; }
+/** @returns {{ lastMs: number|null }} */
+export function createReread() { return { lastMs: null }; }
 
 /**
- * @param {{ derniere: number|null }} state
+ * @param {{ lastMs: number|null }} state
  * @param {boolean} isMissing
  * @param {number} now
  * @returns {boolean}
  */
 export function mustReread(state, isMissing, now) {
   if (!isMissing) return false;
-  if (state.derniere !== null && now - state.derniere < ELECTRONS.relectureMs) return false;
-  state.derniere = now;
+  if (state.lastMs !== null && now - state.lastMs < ELECTRONS.relectureMs) return false;
+  state.lastMs = now;
   return true;
 }
 
@@ -101,17 +100,15 @@ export { REREAD_MIN_GAP_MS, REREAD_BUSY_RETRY_MS, rereadDecision } from '../core
 
 /**
  * Electrons whose line does not exist yet: held until it appears, at most `attenteTraitMs`.
- */
-/**
- * The electrons are open event records: `e` is read by network-electrons.js (outside this lot),
- * which owns their fields, so they stay `any` here.
- * @returns {{ items: Array<{ e: any, expire: number }> }}
+ * @template {Record<string, unknown>} T
+ * @returns {{ items: Array<{ e: T, expire: number }> }}
  */
 export function createWaiter() { return { items: [] }; }
 
 /**
- * @param {{ items: Array<{ e: any, expire: number }> }} waiting
- * @param {any[]} eventList the electrons to hold
+ * @template {Record<string, unknown>} T
+ * @param {{ items: Array<{ e: T, expire: number }> }} waiting
+ * @param {T[]} eventList the electrons to hold
  * @param {number} now
  */
 export function retain(waiting, eventList, now) {
@@ -119,15 +116,16 @@ export function retain(waiting, eventList, now) {
 }
 
 /**
- * Those whose line resolves now (`resoudre(e)` returns its key, or null), returned with
+ * Those whose line resolves now (`resolve(e)` returns its key, or null), returned with
  * `lien` set; removed from waiting with the expired.
- * @param {{ items: Array<{ e: any, expire: number }> }} waiting
- * @param {(e: any) => string|null} resolve the line key of an electron, or null
+ * @template {Record<string, unknown>} T
+ * @param {{ items: Array<{ e: T, expire: number }> }} waiting
+ * @param {(e: T) => string|null} resolve the line key of an electron, or null
  * @param {number} now
- * @returns {Array<any>}
+ * @returns {Array<T & { lien: string }>}
  */
 export function takeBack(waiting, resolve, now) {
-  /** @type {any[]} */
+  /** @type {Array<T & { lien: string }>} */
   const ready = [];
   waiting.items = waiting.items.filter((x) => {
     if (now > x.expire) return false;

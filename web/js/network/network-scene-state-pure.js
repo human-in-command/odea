@@ -9,7 +9,7 @@
  * @typedef {object} RebuildState
  * @property {unknown} sig the signature of the links/nodes built
  * @property {unknown} nodesSig the signature of the node ids at the last framing
- * @property {boolean} periodEnAttente a period change left without reframing
+ * @property {boolean} pendingPeriod a period change left without reframing
  */
 
 /**
@@ -18,7 +18,7 @@
  * @returns {RebuildState}
  */
 export function rebuildState() {
-  return { sig: undefined, nodesSig: undefined, periodEnAttente: false };
+  return { sig: undefined, nodesSig: undefined, pendingPeriod: false };
 }
 
 /**
@@ -30,21 +30,21 @@ export function rebuildState() {
  * @param {{ signature: unknown, nodesSig: unknown, glissement: boolean, framed: boolean, periodChanged: boolean }} input
  */
 export function decide(state, { signature: fingerprint, nodesSig, glissement: swipe, framed, periodChanged }) {
-  const period = !!(state.periodEnAttente || periodChanged);
+  const period = !!(state.pendingPeriod || periodChanged);
   if (fingerprint !== state.sig && !swipe) {
     return {
-      etat: { sig: fingerprint, nodesSig, periodEnAttente: false },
+      state: { sig: fingerprint, nodesSig, pendingPeriod: false },
       reconstruire: true,
       recadrer: !!framed && (period || nodesSig !== state.nodesSig),
-      periode: period,
+      period: period,
     };
   }
   return {
-    etat: { sig: state.sig, nodesSig: state.nodesSig,
-            periodEnAttente: swipe && fingerprint !== state.sig ? period : false },
+    state: { sig: state.sig, nodesSig: state.nodesSig,
+            pendingPeriod: swipe && fingerprint !== state.sig ? period : false },
     reconstruire: false,
     recadrer: false,
-    periode: false,
+    period: false,
   };
 }
 
@@ -67,7 +67,7 @@ export function createSwipe({ garde: guard, minuterie: timer, surFin: onEnd }) {
     if (onEnd) onEnd();
   };
   return {
-    actif: () => isActive,
+    active: () => isActive,
     debut() {
       isActive = true;
       timer.clearTimeout(t);
@@ -82,9 +82,9 @@ export function createSwipe({ garde: guard, minuterie: timer, surFin: onEnd }) {
  * hidden (0 Hz at rest instead of 60–120 Hz idle). `reveiller()` restarts idempotently as
  * soon as `doitTourner()` is true; `arreter()` immediately cancels the scheduled frame.
  * Pure, tested without DOM.
- * @param {{ planifier: (fn: (t: number) => void) => number, annuler?: (id: number) => void, horlogeMs: () => number, doitTourner: () => boolean, pas: (t: number, dt: number) => void }} options
+ * @param {{ planifier: (fn: (t: number) => void) => number, cancel?: (id: number) => void, horlogeMs: () => number, doitTourner: () => boolean, pas: (t: number, dt: number) => void }} options
  */
-export function createSceneLoop({ planifier: schedule, annuler: cancel, horlogeMs: clockMs, doitTourner: mustRun, pas }) {
+export function createSceneLoop({ planifier: schedule, cancel, horlogeMs: clockMs, doitTourner: mustRun, pas }) {
   let id = 0;
   let lastT = 0;
   /** @param {number} t */

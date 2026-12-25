@@ -71,7 +71,7 @@ export function updateGraph(rawOv) {
       whenBundle3d(() => {
         // `AgoraVendor3D` is set by the 3D bundle itself when it loads (network-bundle.js);
         // no declaration exists for that runtime global.
-        if (g.ok === null) g.ok = !!/** @type {any} */ (window).AgoraVendor3D;
+        if (g.ok === null) g.ok = !!(/** @type {Window & { AgoraVendor3D?: unknown }} */ (window)).AgoraVendor3D;
         if (!g.ok) { noWebglMessage(); return; }
         if (current === 'reseau') getSceneCtx().renderNetwork();
       });
@@ -175,7 +175,7 @@ function settleReplay(rawOv) {
   const playing = replayPlaying();
   if (!playing || told.of !== rawOv) told = { of: playing ? rawOv : null, tags: new Map() };
   for (const s of sessions) {
-    const el = g.labels?.get(sessKey(s)), works = !!(/** @type {any} */ (s)).__then?.works;
+    const el = g.labels?.get(sessKey(s)), works = !!(/** @type {import('./network-facts.js').SceneSession} */ (s)).__then?.works;
     if (!el || told.tags.get(el) === works) continue;
     sessionTag(el, s);
     if (playing) told.tags.set(el, works);
