@@ -54,6 +54,9 @@ func revokeMachineTokensAndSessions(ctx context.Context, q Querier, machineID in
 	if err != nil {
 		return 0, fmt.Errorf("end sessions for machine %d: %w", machineID, err)
 	}
+	if err := expirePendingEntryRequestsForMachine(ctx, q, machineID, now); err != nil {
+		return 0, err
+	}
 	return sessTag.RowsAffected(), nil
 }
 

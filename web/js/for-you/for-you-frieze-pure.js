@@ -8,9 +8,11 @@
  */
 
 import { freeColor, nearGold, slotBase } from '../core/tints-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 import { questionTitle, readableExcerpt } from './for-you-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiForYouHistoryItemJSON} HistoryItem */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiForYouHistoryEntryJSON} HistoryEntry */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiForYouHistoryPayloadJSON} HistoryPage */
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
@@ -21,7 +23,7 @@ export const FRIEZE_QUERY = '(min-width: 1280px)';
 /**
  * The part of the history read so far. `next` asks for older questions, `previous` for newer
  * ones; null when that side holds nothing more.
- * @typedef {{ items: HistoryItem[], next: string | null, previous: string | null }} History
+ * @typedef {{ items: HistoryItem[], entries: HistoryEntry[], next: string | null, previous: string | null }} History
  */
 
 /** The requests an agent waits on against a clock: ahead of the approvals. */
@@ -45,7 +47,38 @@ export const SYSTEM_SECTIONS = /** @type {[string, string, string][]} */ ([
 const ROW_CHARS = 300;
 
 /** @type {History} */
-export const NO_HISTORY = { items: [], next: null, previous: null };
+export const NO_HISTORY = { items: [], entries: [], next: null, previous: null };
+
+/** @param {HistoryEntry[]} list @returns {HistoryEntry[]} */
+function mergeEntries(list) {
+  /** @type {Map<string, HistoryEntry>} */
+  const byKey = new Map();
+  for (const e of list) byKey.set(`${e.kind}:${e.id}`, e);
+  return [...byKey.values()].sort((a, b) =>
+    ((Date.parse(b.decided_at) || 0) - (Date.parse(a.decided_at) || 0))
+    || a.kind.localeCompare(b.kind)
+    || (b.id - a.id));
+}
+
+/** @param {HistoryPage} page @returns {string[]} */
+export function historyRefTexts(page) {
+  return [
+    ...(page.items || []).map((i) => i.content),
+    ...(page.entries || []).flatMap((e) => [e.summary || '', e.detail || '']),
+  ];
+}
+
+/** @param {Row | undefined} row @param {History} history @param {{ request_id: number }[]} waitingQuestions @returns {HistoryItem | HistoryEntry | null} */
+export function selectedPastPayload(row, history, waitingQuestions) {
+  if (!row) return null;
+  if (row.kind === 'past' && row.entry) return row.entry;
+  if (row.rid == null) return null;
+  const item = history.items.find((i) => i.request_id === row.rid);
+  if (!item) return null;
+  const isSettled = row.kind === 'past' || (row.kind === 'later' && !row.deck
+    && !waitingQuestions.some((q) => q.request_id === row.rid));
+  return isSettled ? item : null;
+}
 
 /**
  * One page merged into what is already read, newest first; a question read again replaces what
@@ -60,10 +93,13 @@ export function mergePage(history, page, side) {
   const byId = new Map(history.items.map((item) => [item.request_id, item]));
   for (const item of page.items || []) byId.set(item.request_id, item);
   const items = [...byId.values()].sort((a, b) => b.request_id - a.request_id);
+  const entries = side === 'first' && page.entries !== undefined
+    ? mergeEntries(page.entries || [])
+    : (history.entries || []);
   // a refresh of the newest page does not forget how far down the reading went
   const next = side === 'newer' || (side === 'first' && history.items.length) ? history.next : page.next_cursor;
   const previous = side === 'older' ? history.previous : page.previous_cursor;
-  return { items, next, previous };
+  return { items, entries, next, previous };
 }
 
 /**
@@ -140,6 +176,7 @@ export function chosenOptions(item) {
  * @property {string} [target] where the card of a request of the system is, as a selector
  * @property {string} [project]
  * @property {string | null} [color] of the project
+ * @property {HistoryEntry} [entry] non-question history entry when this past row represents one
  */
 
 /** @param {string | null | undefined} content */
@@ -166,6 +203,102 @@ function pastRow(item) {
   const by = settledBy(item);
   return { ...questionRow(item, 'past'), by, answer: answerWords(item),
     at: item.answered_at || (item.auto && item.auto.sent_at) || item.withdrawn_at || item.created_at };
+}
+
+/** @param {HistoryEntry} entry @returns {string} */
+export function entryRowKey(entry) { return `e-${entry.kind}-${entry.id}`; }
+
+/** @param {HistoryEntry} entry @returns {string} */
+export function entryActor(entry) {
+  return entry.actor_session_role || entry.actor_repo || entry.actor_handle || '';
+}
+
+/** @param {HistoryEntry} entry @returns {'you' | 'other' | 'withdrawn' | 'closed'} */
+export function entrySettledBy(entry) {
+  if (entry.outcome === 'withdrawn') return 'withdrawn';
+  if (entry.outcome === 'expired') return 'closed';
+  if (entry.outcome === 'answered_elsewhere' || entry.outcome === 'failed' || entry.outcome === 'superseded') return 'other';
+  if (entry.decided_by_me === true) return 'you';
+  if (entry.decided_by_me === false) return 'other';
+  return entry.decided_by ? 'you' : 'other';
+}
+
+/** @param {Question[]} questions @param {DeckEntry[]} decks @param {Row[]} system @param {{ has(rid: number): boolean, size: number }} done @returns {string} */
+export function waitingSignatureOf(questions, decks, system, done) {
+  const ids = [...questions, ...decks].map((q) => q.request_id).filter((id) => !done.has(id));
+  const sys = system.map((r) => `${r.key}:${r.author}:${r.title}`);
+  return `${ids.join(',')}|${done.size}|${sys.join(';')}`;
+}
+
+/** @param {HistoryEntry} entry @param {(key: string, values?: Record<string, unknown>) => string} [translate] @returns {string} */
+export function entryTitle(entry, translate = tp) {
+  switch (entry.kind) {
+    case 'permission': return translate('frise.hist_perm_title', { tool: entry.tool || entry.title });
+    case 'launch_consent': return translate('frise.hist_consent_title', { tool: entry.tool || entry.title });
+    case 'join_request': return translate('frise.hist_join_title', { actor: entryActor(entry) || translate('frise.hist_kind_join_request') });
+    case 'enrollment': return translate('frise.hist_enroll_title', { machine: entry.machine_name || entry.title });
+    case 'agent_invite': return translate('frise.hist_invite_title', { agent: entry.title });
+    case 'gateway_proposal': return translate('frise.hist_gateway_title', { name: entry.title });
+    case 'project_alert': return translate('frise.hist_alert_title', { repo: entry.title || entry.repository_key });
+    default: return entry.title;
+  }
+}
+
+/** @param {HistoryEntry} entry @param {(key: string, values?: Record<string, unknown>) => string} [translate] @returns {string} */
+export function entryOutcomeText(entry, translate = tp) {
+  const base = translate(`frise.outcome_${entry.outcome}`);
+  if (entry.kind === 'deck' && (entry.deck_blocks_total || 0) > 0) {
+    return `${base} · ${translate('frise.hist_deck_blocks', { decided: entry.deck_blocks_decided || 0, total: entry.deck_blocks_total || 0 })}`;
+  }
+  if (entry.kind === 'agent_invite' && entry.outcome === 'approved') {
+    const scope = entry.sub_state === 'approved_team' ? 'frise.hist_invite_team' : 'frise.hist_invite_thread';
+    return `${base} · ${translate(scope)}`;
+  }
+  if (entry.kind === 'project_alert' && entry.base_version != null && entry.new_version != null) {
+    return `${base} · ${translate('frise.hist_alert_versions', { base: entry.base_version, next: entry.new_version })}`;
+  }
+  return base;
+}
+
+/** @param {HistoryEntry} entry @param {(key: string, values?: Record<string, unknown>) => string} [translate] @returns {[string, string]} */
+export function entryHeader(entry, translate = tp) {
+  const kindLabel = translate(`frise.hist_kind_${entry.kind}`);
+  const actor = entryActor(entry);
+  const threadOrKind = entry.thread_subject || (entry.thread_id ? `#${entry.thread_id}` : '') || kindLabel;
+  /** @type {Record<string, [string, string]>} */
+  const header = {
+    deck: [threadOrKind, actor || kindLabel],
+    permission: [actor || kindLabel, entry.machine_name || entry.actor_repo || kindLabel],
+    launch_consent: [entry.machine_name || kindLabel, kindLabel],
+    join_request: [threadOrKind, actor || kindLabel],
+    enrollment: [entry.machine_name || entry.title || kindLabel, kindLabel],
+    agent_invite: [threadOrKind, entry.detail || kindLabel],
+    gateway_proposal: [threadOrKind, entry.actor_handle || kindLabel],
+    project_alert: [entry.title || entry.repository_key || kindLabel, entry.actor_handle || kindLabel],
+  };
+  return header[entry.kind] || [threadOrKind, actor || kindLabel];
+}
+
+/** @param {HistoryEntry} entry @param {(key: string, values?: Record<string, unknown>) => string} [translate] @returns {Row} */
+export function entryPastRow(entry, translate = tp) {
+  const [subject, author] = entryHeader(entry, translate);
+  return {
+    key: entryRowKey(entry),
+    kind: 'past',
+    rid: null,
+    title: entryTitle(entry, translate),
+    author,
+    subject,
+    at: entry.decided_at || entry.created_at,
+    code: entry.actor_session_code ?? null,
+    repo: entry.actor_repo ?? null,
+    answer: entryOutcomeText(entry, translate),
+    by: entrySettledBy(entry),
+    deck: entry.kind === 'deck',
+    project: entry.actor_repo || (entry.kind === 'project_alert' ? entry.title : ''),
+    color: projectColor(entry.color_slot, entry.color_hex),
+    entry,
+  };
 }
 
 /** @param {DeckEntry} entry @param {Row['kind']} kind @returns {Row} */
@@ -208,8 +341,15 @@ const newerFirst = (a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0);
  */
 export function friezeRows(history, live, heading) {
   const liveIds = new Set(live.waiting.map((q) => q.request_id));
+  const liveDeckIds = new Set(live.waiting.filter((q) => 'deck' in q).map((q) => q.deck.id));
+  const liveSystemKeys = new Set(live.system.map((r) => r.key));
   const putLater = new Set(live.later);
-  const past = history.items.filter((i) => !i.waiting && !liveIds.has(i.request_id)).map(pastRow);
+  const pastItems = history.items.filter((i) => !i.waiting && !liveIds.has(i.request_id)).map(pastRow);
+  const pastEntries = (history.entries || [])
+    .filter((e) => !(e.kind === 'deck' && (liveDeckIds.has(e.id) || liveSystemKeys.has(`doc-${e.id}`)))
+      && !(e.kind === 'permission' && liveSystemKeys.has(`perm-${e.id}`)))
+    .map((e) => entryPastRow(e));
+  const past = [...pastItems, ...pastEntries].sort(newerFirst);
   const rowOf = (/** @type {Question | DeckEntry} */ q) => {
     const kind = putLater.has(q.request_id) ? 'later' : 'waiting';
     return 'deck' in q ? deckRow(q, kind) : questionRow(q, kind);

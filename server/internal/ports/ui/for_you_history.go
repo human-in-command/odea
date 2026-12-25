@@ -3,6 +3,8 @@ package ui
 import (
 	"context"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 // UIForYouHistoryKey places one question in the history: what the paging and
@@ -33,6 +35,49 @@ type UIForYouHistoryRow struct {
 	CorrectionMessage string
 }
 
+type UIForYouHistoryEntryRow struct {
+	Kind               domain.ForYouHistoryKind
+	ID                 int64
+	Outcome            domain.ForYouHistoryOutcome
+	SubState           string
+	Title              string
+	Summary            string
+	Detail             string
+	ActorHandle        string
+	ActorAgentType     string
+	ActorExternal      bool
+	ActorPublicNameSrc string
+	ActorOwnerName     string
+	ActorRef           string
+	ActorSessionCode   *string
+	ActorSessionRole   *string
+	ActorRepo          *string
+	DecidedBy          string
+	DecidedByMe        bool
+	MachineID          *int64
+	MachineName        string
+	Tool               string
+	ThreadID           *int64
+	ThreadSubject      string
+	SessionID          *int64
+	RepositoryID       *int64
+	RepositoryKey      string
+	Spaces             []string
+	AllSpaces          bool
+	DeckRound          *int
+	DeckBlocksTotal    int
+	DeckBlocksDecided  int
+	BaseVersion        *int
+	NewVersion         *int
+	DurationH          *int
+	UserCode           string
+	RequestedIP        string
+	ColorSlot          *int
+	ColorHex           string
+	CreatedAt          time.Time
+	DecidedAt          time.Time
+}
+
 // UIForYouHistoryRepository reads the questions ever asked to a person.
 type UIForYouHistoryRepository interface {
 	// ListForYouHistoryKeys returns at most limit questions visible to userID,
@@ -42,4 +87,5 @@ type UIForYouHistoryRepository interface {
 	// ListForYouHistoryRows returns the questions requestIDs visible to userID,
 	// newest first.
 	ListForYouHistoryRows(ctx context.Context, userID int64, requestIDs []int64, now time.Time) ([]UIForYouHistoryRow, error)
+	ListForYouHistoryEntries(ctx context.Context, userID int64, platformAdmin bool, limit int, now time.Time) ([]UIForYouHistoryEntryRow, error)
 }
