@@ -4,10 +4,10 @@ import { $, api, clear, doSessionName, errorBox, h, sessionAddress } from '../co
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { formatHourMinute } from '../core/formats-pure.js';
 import { requestActions } from '../threads/thread-permission.js';
-import { isRequest, minutesLeft, permissionSignature, threadInstruction, threadLine } from '../threads/permission-pure.js';
-import { ptState } from './for-you-shared.js';
+import { isRequest, minutesLeft, permissionSignature, threadInstruction } from '../threads/permission-pure.js';
+import { forYouCorner, ptState } from './for-you-shared.js';
 
-/** @typedef {import('../threads/permission-pure.js').PermissionCard & {id: number, repo?: string|null} & Parameters<typeof doSessionName>[0]} Permission */
+/** @typedef {import('../threads/permission-pure.js').PermissionCard & {id: number, repo?: string|null, spaces?: string[]|null, all_spaces?: boolean} & Parameters<typeof doSessionName>[0]} Permission */
 /**
  * @typedef {object} PermissionHooks
  * @property {(inFlight: boolean) => void} onFlight
@@ -20,6 +20,8 @@ import { ptState } from './for-you-shared.js';
 const expanded = new Set();
 /** @type {Map<number, string>} */
 const done = new Map();
+/** @type {WeakMap<HTMLElement, () => void>} */
+const ends = new WeakMap();
 
 const HELD = 'odea.pt-perm.';
 
@@ -46,16 +48,18 @@ const permissionSig = (p) => JSON.stringify(permissionSignature(p));
 
 /** @param {Permission} p */
 export function permissionTitle(p) {
-  return isRequest(p) ? tp('perm.ask_title') : threadLine(p);
+  if (isRequest(p)) return tp('perm.ask_title');
+  return p.tool ? tp('perm.wait_title_tool', { tool: p.tool }) : tp('perm.wait_title');
 }
 
 /** @param {string} letter @param {string} name @param {string} detail */
 function answer(letter, name, detail) {
   const label = h('span', { class: 'pt-copt-l', text: name });
+  const sub = h('span', { class: 'pt-copt-d', text: detail });
   const button = h('button', { class: 'pt-copt', type: 'button', 'aria-pressed': 'false' },
     h('span', { class: 'pt-k', text: letter }),
-    h('span', { class: 'pt-copt-t' }, label, h('span', { class: 'pt-copt-d', text: detail })));
-  return { button, label };
+    h('span', { class: 'pt-copt-t' }, label, sub));
+  return { button, label, hint: sub };
 }
 
 /**
@@ -72,7 +76,7 @@ function request(p, hooks) {
     shownDesc: p.description || '',
     onToggle: () => hooks.onResize(),
     steps: {
-      allow: allow.button, label: allow.label, deny: deny.button, send,
+      allow: allow.button, label: allow.label, hint: allow.hint, deny: deny.button, send,
       chosen: () => chosen,
       choose: (decision) => { chosen = decision; hold(p, { d: decision }); },
       onFlight: hooks.onFlight,
@@ -85,6 +89,7 @@ function request(p, hooks) {
   const answerable = (p.options || []).length > 0;
   const instruction = p.instruction || threadInstruction(p);
   return {
+    end: g.end,
     body: [p.description && p.description !== p.command ? h('p', { text: p.description }) : null,
       p.command ? h('pre', { class: 'pt-permission-cmd', text: p.command }) : null,
       h('p', { class: 'pt-perm-meta', text: [p.tool, p.machine].filter(Boolean).join(' · ') }),
@@ -118,6 +123,7 @@ function wait(p, hooks) {
   });
   const what = p.description || p.tool;
   return {
+    end: null,
     body: [what ? h('pre', { class: 'pt-permission-cmd', text: what }) : null,
       h('p', { text: p.instruction || '' })],
     answers: null,
@@ -139,11 +145,12 @@ function permissionCard(p, hooks) {
     h('div', { class: 'pt-cwho', title: sessionAddress(p) },
       h('span', { class: 'pt-cfil', text: doSessionName(p) }),
       p.repo ? h('b', { class: 'pt-cname', text: p.repo }) : null,
-      h('span', { class: 'pt-cage', text: since })),
+      forYouCorner(p, h('span', { class: 'pt-cage', text: since }))),
     h('h2', { class: 'pt-ctitle', text: permissionTitle(p) }),
     h('div', { class: 'pt-cbody pt-qtext deplie' }, parts.body),
     parts.answers,
     parts.side);
+  if (parts.end) ends.set(card, parts.end);
   card.dataset.key = permissionKey(p);
   card.dataset.sig = permissionSig(p);
   card.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
@@ -174,6 +181,7 @@ function timeLeft(card, p) {
  */
 function markOver(card) {
   if ($('.pt-perm-over', card)) return;
+  ends.get(card)?.();
   for (const el of /** @type {NodeListOf<HTMLButtonElement|HTMLInputElement>} */ (card.querySelectorAll('.pt-copt, .pt-free input, .pt-free button'))) {
     el.disabled = true;
   }

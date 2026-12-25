@@ -59,6 +59,7 @@ test('a press chooses, "Send" answers, then the next one opens', async () => {
     assert.equal(allow.getAttribute('aria-pressed'), 'true');
     assert.equal(send.disabled, false);
     press(send);
+    assert.ok(ptState.sends.has('perm-7'), 'in flight');
     await settle();
     assert.deepEqual(posted.map((c) => c.body), [{ decision: 'allow', input_sha256: 'a'.repeat(64) }]);
     assert.ok(ptState.permSettled.has('perm-7'));
@@ -93,12 +94,15 @@ test('a cut command is read whole before "Allow" can be chosen', async () => {
   try {
     const { card, allow, send, posted } = await show(dom, request({ id: 9, command_truncated: true }));
     assert.match(allow.textContent, /Read full command/);
+    const detail = card.querySelector('.pt-copt-d');
+    assert.equal(detail.hidden, true, 'unfolding is not allowing');
     const details = card.querySelector('.pt-permission-entry');
     details.scrollIntoView = () => {};
     press(allow);
     assert.equal(send.disabled, true);
     assert.equal(details.open, true, 'the press unfolds');
     details.dispatchEvent({ type: 'toggle' });
+    assert.equal(detail.hidden, false);
     press(allow);
     assert.equal(send.disabled, false);
     details.open = false;
@@ -124,14 +128,17 @@ test('over while open: said, nothing can be pressed, then the next one opens', a
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
     const p = request({ id: 11 });
-    const { card, allow, pane, moves } = await show(dom, p);
+    const { card, allow, deny, send, pane, moves } = await show(dom, p);
     pane.watch(row(p), () => [row(p)]);
     assert.equal(pane.kept('perm-11'), null, 'still read: nothing happens');
     pane.watch(row(p), () => []);
     const main = card.parentNode;
     pane.show(main, main.querySelector('section'), pane.kept('perm-11'));
     assert.match(card.textContent, /no longer waiting/);
-    assert.equal(allow.disabled, true);
+    const details = card.querySelector('.pt-permission-entry');
+    details.open = true;
+    details.dispatchEvent({ type: 'toggle' });
+    for (const el of [allow, deny, send]) assert.equal(el.disabled, true, 'a redraw keeps it over');
     mock.timers.tick(2999);
     assert.deepEqual(moves, []);
     mock.timers.tick(1);
@@ -163,12 +170,15 @@ test('an expired request refused by the server is over too', async () => {
   const { dom, restore } = environment();
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
-    const { deny, send, pane, moves } = await show(dom, request({ id: 12 }),
+    const { card, deny, send, posted, pane, moves } = await show(dom, request({ id: 12 }),
       { '/api/v3/ui/permissions/12/answer': [409, { error: 'expired', why: 'w', what_to_do: 'd' }] });
     press(deny);
     press(send);
     await settle();
     assert.ok(pane.kept('perm-12'));
+    pane.show(card.parentNode, card.parentNode.querySelector('section'), pane.kept('perm-12'));
+    for (const el of [deny, send, card.querySelector('.pt-permission-reason')]) assert.equal(el.disabled, true);
+    assert.equal(posted.length, 1);
     mock.timers.tick(3000);
     assert.deepEqual(moves, [['q4', undefined]]);
   } finally { mock.timers.reset(); restore(); }
@@ -196,6 +206,17 @@ test('a wait this screen cannot answer keeps its instruction and "Seen"', async 
     await settle();
     assert.deepEqual(posted, ['/api/v3/ui/actions/13/close']);
     assert.deepEqual(moves, ['update']);
+    await signalled();
+  } finally { restore(); }
+});
+
+test('the card names its space, and a wait is titled as a sentence', async () => {
+  const { dom, restore } = environment();
+  try {
+    const { card } = await show(dom, request({ id: 15, all_spaces: true }));
+    assert.ok(card.querySelector('.pt-space-badge'));
+    const wait = await show(dom, { id: 16, type: 'permission_wait', tool: 'Bash', instruction: 'Reply there.' });
+    assert.equal(wait.card.querySelector('.pt-ctitle').textContent, 'Permission needed for Bash');
     await signalled();
   } finally { restore(); }
 });

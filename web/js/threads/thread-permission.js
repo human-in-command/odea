@@ -23,6 +23,7 @@ import { tp } from '../i18n/i18n-pure.js';
  * @typedef {object} TwoSteps
  * @property {HTMLButtonElement} allow
  * @property {HTMLElement} label
+ * @property {HTMLElement} hint
  * @property {HTMLButtonElement} deny
  * @property {HTMLButtonElement} send
  * @property {() => string|null} chosen
@@ -149,6 +150,7 @@ export function requestActions(p, expanded, doneValue, { shownDesc = '', onToggl
   const bRef = steps ? steps.deny : h('button', { class: 'btn danger', type: 'button', text: tp('perm.deny') });
   const details = expandableEntry(/** @type {ThreadPermission} */ (p), shownDesc);
   let inFlight = false;
+  let ended = false;
   let action = 'allow';
   const paint = () => {
     const done = doneValue.get(p.id);
@@ -164,6 +166,7 @@ export function requestActions(p, expanded, doneValue, { shownDesc = '', onToggl
     notice.textContent = done ? doneText(done) : e.notice;
     notice.hidden = !notice.textContent;
     if (!steps) return;
+    steps.hint.hidden = action === 'deplier';
     const chosen = steps.chosen();
     for (const [button, decision] of /** @type {const} */ ([[bAut, 'allow'], [bRef, 'deny']])) {
       const on = chosen === decision && sendable(e, decision);
@@ -171,6 +174,7 @@ export function requestActions(p, expanded, doneValue, { shownDesc = '', onToggl
       button.setAttribute('aria-pressed', String(on));
     }
     steps.send.disabled = inFlight || !!done || !sendable(e, chosen);
+    if (ended) for (const el of [bAut, bRef, reason, steps.send]) el.disabled = true;
   };
   const send = async (/** @type {string} */ decision) => {
     inFlight = true;
@@ -220,7 +224,8 @@ export function requestActions(p, expanded, doneValue, { shownDesc = '', onToggl
     paint();
   });
   paint();
-  return { details, actions: steps ? null : h('div', { class: 'pt-compact-actions' }, bAut, bRef, reason), reason, notice, stat };
+  const end = () => { ended = true; paint(); };
+  return { end, details, actions: steps ? null : h('div', { class: 'pt-compact-actions' }, bAut, bRef, reason), reason, notice, stat };
 }
 
 /** @param {ThreadPermission} p */
