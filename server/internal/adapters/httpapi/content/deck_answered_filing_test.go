@@ -45,7 +45,7 @@ func TestFilingTheVersionOnScreenTellsTheAuthorAboutThatVersion(t *testing.T) {
 	deckID := e.seedDeck(t, e.threadID, "First", "decide", "human")
 	text := "Option A"
 	block, err := postgres.NewContentRepo(e.pool).CreateBlock(ctx, domain.Block{DeckID: deckID, ThreadID: e.threadID, Type: "text", Content: &text,
-		Choices: []domain.DeckChoice{{Key: "kept", Label: "Kept"}}, CreatedBy: e.authorID, OwnerAgent: e.authorID}, e.now)
+		Choices: []domain.DeckChoice{{Key: "kept", Label: "Kept"}, {Key: "discarded", Label: "Discarded"}}, CreatedBy: e.authorID, OwnerAgent: e.authorID}, e.now)
 	if err != nil {
 		t.Fatalf("add block: %v", err)
 	}

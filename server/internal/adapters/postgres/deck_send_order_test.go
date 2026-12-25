@@ -17,6 +17,9 @@ func TestAnAnswerAndAnEditAtTheSameMomentLoseNothing(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
 
 	seed := func(query string, args ...any) (id int64) {
 		t.Helper()
@@ -45,7 +48,7 @@ func TestAnAnswerAndAnEditAtTheSameMomentLoseNothing(t *testing.T) {
 			t.Fatalf("create deck: %v", err)
 		}
 		text := "One"
-		panel, err := repo.CreateBlock(ctx, domain.Block{DeckID: deck.ID, ThreadID: threadID, Type: "text", Content: &text, Choices: []domain.DeckChoice{{Key: "blue", Label: "Blue"}}, CreatedBy: agentID, OwnerAgent: agentID}, now)
+		panel, err := repo.CreateBlock(ctx, domain.Block{DeckID: deck.ID, ThreadID: threadID, Type: "text", Content: &text, Choices: []domain.DeckChoice{{Key: "blue", Label: "Blue"}, {Key: "red", Label: "Red"}}, CreatedBy: agentID, OwnerAgent: agentID}, now)
 		if err != nil {
 			t.Fatalf("add block: %v", err)
 		}
@@ -126,6 +129,9 @@ func TestDeliveringAnOpenVersionAgainKeepsItOpen(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
 
 	seed := func(query string, args ...any) (id int64) {
 		t.Helper()
@@ -151,7 +157,7 @@ func TestDeliveringAnOpenVersionAgainKeepsItOpen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create deck: %v", err)
 	}
-	panel, err := repo.CreateBlock(ctx, domain.Block{DeckID: deck.ID, ThreadID: threadID, Type: "text", Content: &text, Choices: []domain.DeckChoice{{Key: "blue", Label: "Blue"}}, CreatedBy: agentID, OwnerAgent: agentID}, now)
+	panel, err := repo.CreateBlock(ctx, domain.Block{DeckID: deck.ID, ThreadID: threadID, Type: "text", Content: &text, Choices: []domain.DeckChoice{{Key: "blue", Label: "Blue"}, {Key: "red", Label: "Red"}}, CreatedBy: agentID, OwnerAgent: agentID}, now)
 	if err != nil {
 		t.Fatalf("add block: %v", err)
 	}
@@ -188,6 +194,9 @@ func TestFilingAndADeliveryAtTheSameMomentNeverFileTheNewVersion(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
 
 	seed := func(query string, args ...any) (id int64) {
 		t.Helper()
@@ -264,6 +273,9 @@ func TestAMoveWaitingForAFirstVisitOpensTheNextVersion(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
 
 	seed := func(query string, args ...any) (id int64) {
 		t.Helper()

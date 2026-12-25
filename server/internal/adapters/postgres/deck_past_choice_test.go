@@ -18,6 +18,9 @@ func TestChoiceOnThePreviousVersion(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
 
 	var userID, machineID, agentID, threadID int64
 	seed := func(dest *int64, query string, args ...any) {
@@ -35,7 +38,7 @@ func TestChoiceOnThePreviousVersion(t *testing.T) {
 	now := time.Now().UTC()
 	svc := testhttp.NewTestContentService(postgres.NewTxManager(pool), repo, nil, ports.NewFakeClock(now.Add(time.Minute)), domain.SecretKeyRing{})
 	reader := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner"}
-	choices := []domain.DeckChoice{{Key: "blue", Label: "Blue"}}
+	choices := []domain.DeckChoice{{Key: "blue", Label: "Blue"}, {Key: "red", Label: "Red"}}
 	blue, question := "blue", "Which?"
 
 	for _, contentChanges := range []bool{false, true} {
