@@ -46,6 +46,7 @@ import { autoAnswersBar } from './auto-answers.js';
 import { newcomerGuide } from '../threads/newcomer-guide.js';
 import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
 import { ptThreadsReplies } from './for-you-threads.js';
+import { createHeldPaint } from './for-you-paint-pure.js';
 import { afterStack, drawStack } from './for-you-stack.js';
 import { followPile, travelPile, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle, WIDE } from './for-you-frieze.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
@@ -247,7 +248,7 @@ export async function refreshForYou(navigation, options, ready) {
   if (current !== 'pourtoi') return;
   const shares = ptParts();
   if (navigation !== true && ptState.sigRendered !== null && shares.top === ptState.sigRendered.top) {
-    if (shares.threads !== ptState.sigRendered.threads) redrawThreads(false, shares.threads);
+    if (shares.threads !== ptState.sigRendered.threads) redrawThreads(false);
     ptUpdateOnPlace();
     return;
   }
@@ -266,25 +267,38 @@ export function forgetForYou() {
   ptState.readAt = null;
   ptState.sigRendered = null;
   ptState.threadsEls.clear();
+  threadsPaint.cancel();
   forgetFrieze();
   clear($('#view-pourtoi'));
 }
 
 /**
- * the threads alone, under the decisions: the card is not touched. `force`: an action on the
- * threads themselves (unfold, section).
- * @param {boolean} force
- * @param {string} [signature]
+ * The threads alone, under the decisions: the card is not touched.
  */
-function redrawThreads(force, signature) {
+function paintThreads() {
   const bottom = $('#view-pourtoi .pt-bottom');
   if (!bottom || !ptData) return;
-  if (!force && ptBusy(null, bottom)) return;
   const el = $('#view-pourtoi');
   const anchor = anchorScroll(el, el.closest('main'));
   ptThreadsReplies(bottom, ptData);
-  if (ptState.sigRendered !== null) ptState.sigRendered.threads = signature ?? ptParts().threads;
+  if (ptState.sigRendered !== null) ptState.sigRendered.threads = ptParts().threads;
   if (anchor) anchor();
+}
+
+const threadsPaint = createHeldPaint({
+  active: () => current === 'pourtoi' && !!ptData,
+  busy: () => ptBusy(null, $('#view-pourtoi .pt-bottom')),
+  paint: paintThreads,
+});
+
+/** @param {boolean} force */
+function redrawThreads(force) {
+  if (!force) {
+    threadsPaint.request();
+    return;
+  }
+  threadsPaint.cancel();
+  paintThreads();
 }
 
 const forYouGate = createRereadGate({ run: () => refreshForYou('geste') });
@@ -328,6 +342,7 @@ function ptCollect(questions) {
 
 
 function renderForYou(/** @type {boolean} */ navigation) {
+  threadsPaint.cancel();
   const el = $('#view-pourtoi');
   const scrolls = el.closest('main');
   const here = !navigation && scrolls ? scrolls.scrollTop : null;
