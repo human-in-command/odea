@@ -106,3 +106,13 @@ export function opened(seconds, share) {
 }
 
 export const OPENING_S = 2.7;
+
+/**
+ * Advance the Circuit opening wave by real elapsed seconds, ending once past `OPENING_S`.
+ * @param {number|null} opening @param {number} dt seconds @returns {number|null}
+ */
+export function advanceOpening(opening, dt) {
+  if (opening === null) return null;
+  const next = opening + Math.max(0, dt);
+  return next > OPENING_S ? null : next;
+}

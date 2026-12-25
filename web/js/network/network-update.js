@@ -111,6 +111,11 @@ export function updateGraph(rawOv) {
   if (rendered().g5) setG5();   // the layout follows data (context, work, threads)
   redress(); // re-evaluates threads and sessions in place (no more G.refresh(): the scene blinked)
   if (contextChanged && !g.dragging && g.nodes.size) frameView(true, 400);
+  else if (rendered().g5 && !g.framed && !g.dragging && g.nodes.size) {
+    clearTimeout(g.fitT);
+    frameView(false, 0);
+    g.cadrageProvisoire = true;
+  }
   if (fadeAgain) highlight(g.hlNode); // dims what has not spoken yet
   resumeElectrons(); // those waiting for a new line
   g.stepFrom = replayCut() === null ? null : rawOv;

@@ -3,7 +3,8 @@ import { sessionLevelInfo } from '../participants/model-pure.js';
 import { liveContextMetrics } from '../sessions/warm-hibernate-pure.js';
 import { cacheLifetimeMinutes, sessionSign, signFactsOf } from './network-signs-pure.js';
 import { BLOCK_HEIGHT, circuitHeight } from './network-circuit-size-pure.js';
-import { bandFloor, crowdedSeconds, opened, OPENING_S, retarget, settled, step } from './network-circuit-motion-pure.js';
+import { advanceOpening, bandFloor, crowdedSeconds, opened, retarget, settled, step } from './network-circuit-motion-pure.js';
+import { theHuman } from './network-city-rings.js';
 import { CITY_PAUSE, outputRate } from './network-city-rise-pure.js';
 import { pastLastCall } from './network-city-past.js';
 import { G5, columnHead } from './network-g5-measures-pure.js';
@@ -41,14 +42,10 @@ export function liveCircuit(g, columns, { then, still, light, V, unborn, colorOf
   const life = lifeOf(g), now = performance.now() / 1000, dt = life.drawn ? now - life.drawn : 0;
   const quiet = still || then !== null || dt > AWAY_S;
   life.drawn = now;
-  if (still || then !== null) life.opening = null;
-  if (life.opening !== null) {
-    life.opening += Math.min(dt, 0.25);
-    if (life.opening > OPENING_S) life.opening = null;
-  }
+  life.opening = still || then !== null ? null : advanceOpening(life.opening, dt);
   const stand = columns.filter((c) => c.shaft && c.v.n.sess).map((c) => ({ ...c, ...signOf(c.v, then) }));
   const crowded = crowdedSeconds(stand.map((c) => c.end), Date.now());
-  const human = [...g.hviz.values()].find((h) => !h.n.invite && !h.n.teammate && Number.isFinite(h.n.x))?.n;
+  const me = theHuman(), human = me && Number.isFinite(me.x) ? me : null;
   const from = (/** @type {any} */ n) => Math.hypot(n.x - (human?.x || 0), n.z - (human?.z || 0));
   const farthest = Math.max(1, ...stand.map((c) => from(c.v.n)));
   life.reach = life.opening === null ? 1e5 : life.opening / 1.9 * farthest;

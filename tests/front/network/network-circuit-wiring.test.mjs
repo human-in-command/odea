@@ -210,3 +210,88 @@ test('a tower takes no more corners than its lobes need, so that 189 of them sta
   const { outlineOf, CIRCUIT_LEVELS } = await load('network/network-circuit-towers.js');
   for (const level of CIRCUIT_LEVELS) assert.equal(outlineOf(level).length, 72, level);
 });
+
+test('theHuman finds the human in nodes before hviz populates, and initial Circuit update places human on ground and frames at once', async () => {
+  const { theHuman } = await load('network/network-city-rings.js');
+  const { updateGraph } = await load('network/network-update.js');
+  const { buildGeometries } = await load('network/network-geometries.js');
+  const { CIRCUIT_HUMAN } = await load('network/network-circuit-tracks-pure.js');
+  const { vendor, graphApi, state } = createFakeVendor3D();
+  const host = env.doc.querySelector('#scene');
+  Object.assign(graph, {
+    ok: true, V: vendor, G: graphApi, host,
+    nodes: new Map(), links: new Map(), aviz: new Map(), hviz: new Map(), tviz: new Map(),
+    labels: new Map(), labelLayer: env.doc.createElement('div'),
+    byCode: new Map(), byHum: new Map(), nouveaux: new Set(), epingles: new Set(), mobiles: new Set(),
+    lkeysConnus: new Set(), framed: false, userMoved: false, dragging: false,
+    g5Memory: null, seats: undefined, pastSeats: undefined, cityRings: undefined, tidy: undefined,
+    contextMode: undefined, periodH: undefined, shownLayers: undefined,
+  });
+  buildGeometries(vendor);
+  graph.nodes.set('h:guest', { id: 'h:guest', humain: { handle: 'g' }, invite: true, teammate: false });
+  graph.nodes.set('h:peer', { id: 'h:peer', humain: { handle: 'p' }, invite: false, teammate: true });
+  graph.nodes.set('h:me', { id: 'h:me', humain: { handle: 'me' }, invite: false, teammate: false });
+  assert.equal(theHuman()?.id, 'h:me');
+
+  graph.nodes.clear();
+  state.cameraCalls.length = 0;
+  updateGraph({
+    window: {
+      hours: 24,
+      buckets: 12,
+      bucket_min: 120,
+      sessions: [
+        { session_id: 1, code: 's1', agent_handle: 'claude@h', repo: 'alpha', state: 'working', messages: 4, recent: 2 },
+        { session_id: 2, code: 's2', agent_handle: 'gemini@h', repo: 'beta', state: 'idle', messages: 3, recent: 0 },
+      ],
+      threads: [
+        { id: 10, subject: 'Shared', state: 'open', messages: 5, recent: 2, sessions: [{ code: 's1', messages: 2 }, { code: 's2', messages: 2 }], humans: [{ handle: 'me@h', messages: 1 }] },
+      ],
+      humans: [{ handle: 'me@h', name: 'Me', display_name: 'Me', messages: 1, threads: [{ thread_id: 10, messages: 1 }] }],
+      guests: [],
+    },
+  });
+  try {
+    assert.equal(graph.hviz.size, 0, 'hviz is still empty synchronously after graphData');
+    const me = graph.nodes.get('h:me@h');
+    assert.equal(me?.y, CIRCUIT_HUMAN, 'human stands on the Circuit ground on first layout');
+    assert.equal(graph.cityGoldIds?.has('t:10'), true, 'human thread stays on ground tracks');
+    assert.equal(graph.cityRings?.size || 0, 0, 'no hanging gold rings created');
+    assert.equal(graph.framed, true, 'initial G5 update frames immediately');
+    assert.equal(graph.cadrageProvisoire, true, 'refines once labels and envelopes measure');
+    assert.ok(graph.framedDistance > 0 && state.camera.position.z !== 480, 'camera snapped immediately to framed overview');
+    assert.equal(state.cameraCalls.length, 0, 'snaps directly without waiting for fitT or tween');
+  } finally {
+    clearTimeout(graph.fitT);
+    clearTimeout(graph.g5T);
+    clearTimeout(graph.decayT);
+    clearTimeout(graph.fondT);
+  }
+});
+
+test('liveCircuit completes opening after 2.7s on slow frames and measures reach from theHuman before hviz populates', async () => {
+  const { liveCircuit } = await load('network/network-circuit-life.js');
+  scene();
+  graph.circuitLife = undefined;
+  graph.nodes.set('h:me', { id: 'h:me', x: 200, y: 19, z: 0, invite: false, teammate: false });
+  const columns = [
+    { v: { n: { id: 's:near', x: 200, y: 0, z: 0, sess: { session_id: 1, agent_type: 'claude', state: 'idle' }, __lit: false }, grp: { position: { y: 0 } }, dim: false }, shaft: { w: 1, x: 200, z: 0 } },
+    { v: { n: { id: 's:far', x: 250, y: 0, z: 0, sess: { session_id: 2, agent_type: 'claude', state: 'idle' }, __lit: false }, grp: { position: { y: 0 } }, dim: false }, shaft: { w: 1, x: 250, z: 0 } },
+  ];
+  const realNow = performance.now;
+  let clock = 1000;
+  performance.now = () => clock;
+  const draw = () => liveCircuit(graph, columns, { then: null, still: false, light: false, V: { THREE: T }, unborn: new Set(), colorOf: () => new T.Color() });
+  try {
+    draw();
+    clock += 600;
+    draw();
+    assert.ok(Math.abs(graph.circuitLife.reach - (0.6 / 1.9) * 50) < 1e-6, `reach uses theHuman at x=200 and full 0.6s dt (got ${graph.circuitLife.reach})`);
+    for (let i = 0; i < 4; i++) { clock += 600; draw(); }
+    assert.equal(graph.circuitLife.opening, null, 'opening ends after 3.0s (> 2.7s) across five 0.6s frames');
+    assert.equal(graph.circuitLife.reach, 1e5, 'full scene is revealed once opening ends');
+  } finally {
+    performance.now = realNow;
+    graph.circuitLife = undefined;
+  }
+});

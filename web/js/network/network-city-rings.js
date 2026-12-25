@@ -34,7 +34,9 @@ const LOOKS = { live: { dark: 0.95, light: 0.95 }, quiet: { dark: 0.45, light: 0
 const AWAY = { wire: 0.4, dark: 0.16, light: 0.28 };
 
 /** The human of the city: neither a guest nor a teammate. */
-export const theHuman = () => [.../** @type {any} */ (graph).hviz.values()].map((v) => v.n).find((n) => !n.invite && !n.teammate);
+export const theHuman = () =>
+  [.../** @type {any} */ (graph).hviz.values()].map((v) => v.n).find((n) => !n.invite && !n.teammate)
+  || [...(/** @type {any} */ (graph).nodes?.values() || [])].find((n) => n.id?.startsWith('h:') && !n.invite && !n.teammate);
 
 /** Gives each thread of the human its ring. @param {{id: string, ends: string[], wrote: Map<string, number>}[]} threads @param {any[]} towers */
 export function askRings(threads, towers) {
