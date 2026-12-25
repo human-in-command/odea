@@ -133,6 +133,7 @@ function pairImages(/** @type {HTMLElement} */ card) {
     if (!parent || parent.classList.contains('pt-img-row')) continue;
     /** @type {Node[][]} */
     const runs = [];
+    /** @type {Node[] | null} */
     let run = null;
     for (const node of [...parent.childNodes]) {
       if (isImage(node)) {
@@ -148,7 +149,7 @@ function pairImages(/** @type {HTMLElement} */ card) {
         n = next;
       }
       const row = h('span', { class: 'pt-img-row' });
-      r[0].before(row);
+      /** @type {ChildNode} */ (r[0]).before(row);
       for (const img of r) row.appendChild(img);
     }
   }
