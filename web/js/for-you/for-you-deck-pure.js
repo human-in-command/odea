@@ -106,12 +106,34 @@ export function deckImageMarks(blocks) {
 }
 
 /**
- * @param {Deck} d
+ * @param {number[]} ids
  * @returns {{ ids: number[], more: number }} the images the card shows, and how many are left
  */
-export function deckThumbIds(d) {
-  const ids = Array.isArray(d.preview_attachment_ids) ? d.preview_attachment_ids.filter((id) => Number.isInteger(id) && id > 0) : [];
-  return ids.length > DECK_THUMBS_SHOWN ? { ids: ids.slice(0, DECK_THUMBS_SHOWN - 1), more: ids.length - (DECK_THUMBS_SHOWN - 1) } : { ids, more: 0 };
+export function thumbWindow(ids) {
+  return ids.length > DECK_THUMBS_SHOWN
+    ? { ids: ids.slice(0, DECK_THUMBS_SHOWN - 1), more: ids.length - (DECK_THUMBS_SHOWN - 1) }
+    : { ids, more: 0 };
+}
+
+/**
+ * @param {Deck} d
+ * @returns {number[]} the images the server announces for the card's previews
+ */
+export function deckPreviewIds(d) {
+  return Array.isArray(d.preview_attachment_ids) ? d.preview_attachment_ids.filter((id) => Number.isInteger(id) && id > 0) : [];
+}
+
+/**
+ * @param {DeckBlock[] | null | undefined} blocks
+ * @returns {number[]} the ids of the live images of the document, in order, without repeats
+ */
+export function deckBlockImageIds(blocks) {
+  const ids = [];
+  for (const b of blocks || []) {
+    const id = attachmentKind(b) === 'image' ? /** @type {any} */ (b).attachment.id : null;
+    if (id != null && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
 }
 
 /**

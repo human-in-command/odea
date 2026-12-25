@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DECK_THUMBS_SHOWN, deckBoardCount, deckExcerpt, deckImageMarks, deckPanels,
-  deckThumbIds } from '../../../web/js/for-you/for-you-deck-pure.js';
+import { DECK_THUMBS_SHOWN, deckBlockImageIds, deckBoardCount, deckExcerpt, deckImageMarks, deckPanels,
+  deckPreviewIds, thumbWindow } from '../../../web/js/for-you/for-you-deck-pure.js';
 
 const section = (id, heading) => ({ id, type: 'section', heading, archived: false });
 const chapter = (id) => ({ id, type: 'text', heading_only: true, content: `Chapter ${id}` });
@@ -38,19 +38,27 @@ test('an archived or deleted image gets no mark', () => {
 });
 
 test('six images or fewer are all shown', () => {
-  assert.deepEqual(deckThumbIds({ preview_attachment_ids: [1, 2, 3, 4, 5, 6] }), { ids: [1, 2, 3, 4, 5, 6], more: 0 });
-  assert.deepEqual(deckThumbIds({ preview_attachment_ids: [] }), { ids: [], more: 0 });
+  assert.deepEqual(thumbWindow([1, 2, 3, 4, 5, 6]), { ids: [1, 2, 3, 4, 5, 6], more: 0 });
+  assert.deepEqual(thumbWindow([]), { ids: [], more: 0 });
+  assert.deepEqual(deckPreviewIds({ preview_attachment_ids: null }), []);
 });
 
 test('from ten images, eight are shown and a "+ N" tile stands for the rest', () => {
   assert.equal(DECK_THUMBS_SHOWN, 9);
   const nine = Array.from({ length: 9 }, (_, i) => i + 1);
-  assert.deepEqual(deckThumbIds({ preview_attachment_ids: nine }), { ids: nine, more: 0 });
+  assert.deepEqual(thumbWindow(nine), { ids: nine, more: 0 });
   const ten = Array.from({ length: 10 }, (_, i) => i + 1);
-  assert.deepEqual(deckThumbIds({ preview_attachment_ids: ten }), { ids: ten.slice(0, 8), more: 2 });
+  assert.deepEqual(thumbWindow(ten), { ids: ten.slice(0, 8), more: 2 });
 });
 
 test('the excerpt is the start of the document, trimmed; none when missing', () => {
   assert.equal(deckExcerpt({ excerpt: '  Une ligne.  ' }), 'Une ligne.');
   assert.equal(deckExcerpt({}), '');
+});
+
+test('the images of the document are read from its blocks, once, in order', () => {
+  const blocks = [section(1, 'A'), image(2, 21, 'x'), image(3, 22, 'y'), image(4, 21, 'again'),
+    { id: 5, type: 'text', content: 'no image' }, { ...image(6, 23, 'z'), archived: true }];
+  assert.deepEqual(deckBlockImageIds(blocks), [21, 22]);
+  assert.deepEqual(deckBlockImageIds(null), []);
 });

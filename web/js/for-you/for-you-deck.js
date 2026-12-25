@@ -12,7 +12,7 @@ import { t } from '../i18n/i18n.js';
 import { initials } from '../core/formats-pure.js';
 import { thumbnail } from '../attachments/attachments.js';
 import { pendingRemarkCount } from '../decks/decks-round-pure.js';
-import { deckBoardCount, deckExcerpt, deckImageMarks, deckKindKey, deckPanels, deckThumbIds } from './for-you-deck-pure.js';
+import { deckBlockImageIds, deckBoardCount, deckExcerpt, deckImageMarks, deckKindKey, deckPanels, deckPreviewIds, thumbWindow } from './for-you-deck-pure.js';
 import { forYouCorner, threadBut } from './for-you-shared.js';
 
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
@@ -30,38 +30,52 @@ function openButton(deck, path) {
 }
 
 /**
- * The images of the document, as thumbnails in three columns, each with its panel number and
- * caption once the document is read; a single image is larger. A failing image keeps its place.
+ * The images of the document as thumbnails in three columns; a single image is larger. It starts
+ * from the card's previews and is drawn again from the document once read, its panel number and
+ * caption beside each. A failing image keeps its place.
  * @param {DeckEntry} entry
  * @param {string} path
  */
 function deckThumbs(entry, path) {
   const { deck } = entry;
-  const { ids, more } = deckThumbIds(deck);
-  const labels = new Map();
-  const cells = ids.map((id) => {
-    const img = h('img', { alt: '' });
-    const label = h('figcaption', { class: 'pt-dk-thumb-cap' });
-    labels.set(id, label);
-    const cell = h('figure', { class: 'pt-dk-thumb' },
-      h('button', { class: 'pt-dk-thumb-open', type: 'button', 'aria-label': tp('msg.open'), onclick: () => navigate(path) }, img),
-      label);
-    thumbnail(deck.thread_id, id, 'l')
-      .then((url) => { img.src = url; })
-      .catch(() => { cell.classList.add('pt-dk-thumb-missing'); });
-    return cell;
-  });
-  if (more) cells.push(h('figure', { class: 'pt-dk-thumb pt-dk-more', text: `+${more}` }));
-  const el = h('div', { class: ids.length === 1 ? 'pt-dk-thumbs one' : 'pt-dk-thumbs' }, cells);
+  const slot = h('div', { class: 'pt-dk-slot' });
+  /** @type {Map<number, { panel: number, caption: string }>} */
+  let marks = new Map();
+  /** @type {Map<number, HTMLElement>} */
+  let labels = new Map();
+  const captionOf = (/** @type {number} */ id) => {
+    const mark = marks.get(id);
+    return mark ? [String(mark.panel), mark.caption].filter(Boolean).join(' · ') : '';
+  };
+  const show = (/** @type {number[]} */ all) => {
+    const { ids, more } = thumbWindow(all);
+    labels = new Map();
+    const cells = ids.map((id) => {
+      const img = h('img', { alt: '' });
+      const label = h('figcaption', { class: 'pt-dk-thumb-cap', text: captionOf(id) });
+      labels.set(id, label);
+      const cell = h('figure', { class: 'pt-dk-thumb' },
+        h('button', { class: 'pt-dk-thumb-open', type: 'button', 'aria-label': tp('msg.open'), onclick: () => navigate(path) }, img),
+        label);
+      thumbnail(deck.thread_id, id, 'l')
+        .then((url) => { img.src = url; })
+        .catch(() => { cell.classList.add('pt-dk-thumb-missing'); });
+      return cell;
+    });
+    if (more) cells.push(h('figure', { class: 'pt-dk-thumb pt-dk-more', text: `+${more}` }));
+    slot.replaceChildren(h('div', { class: ids.length === 1 ? 'pt-dk-thumbs one' : 'pt-dk-thumbs' }, cells));
+  };
+  const initial = deckPreviewIds(deck);
+  show(initial);
   return {
-    el,
-    setMarks: (/** @type {Map<number, { panel: number, caption: string }>} */ marks) => {
-      for (const [id, label] of labels) {
-        const mark = marks.get(id);
-        label.textContent = mark ? [String(mark.panel), mark.caption].filter(Boolean).join(' · ') : '';
-      }
+    el: slot,
+    count: initial.length,
+    setDoc: (/** @type {DeckBlock[] | null | undefined} */ blocks, /** @type {Map<number, { panel: number, caption: string }>} */ found) => {
+      const all = deckBlockImageIds(blocks);
+      marks = found;
+      if (all.length) show(all);
+      for (const [id, label] of labels) label.textContent = captionOf(id);
     },
-    count: ids.length,
   };
 }
 
@@ -132,7 +146,7 @@ export function deckCard(entry) {
     const blocks = /** @type {DeckBlock[]} */ (/** @type {unknown} */ (doc.blocks || []));
     facts.setBoards(blocks);
     panels.replaceChildren(...panelRows(blocks));
-    thumbs.setMarks(deckImageMarks(blocks));
+    thumbs.setDoc(blocks, deckImageMarks(blocks));
     const pending = pendingRemarkCount(/** @type {any} */ (doc));
     unsent.textContent = pending ? tn('pt.deck_unsent', pending) : '';
     window.dispatchEvent(new Event('pt-boards-read'));
