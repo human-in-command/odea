@@ -461,26 +461,40 @@ export function ptDisconnections(list) {
  * @returns {HTMLElement}
  */
 export function ptAssemblages(list) {
-  const box = h('div', { class: 'pt-compactions pt-assemblages' },
-    h('div', { class: 'section-title' }, h('span', { text: t('pt.decks_title') }),
-      h('span', { class: 'sub', text: t(list.length > 1 ? 'pt.deck_many' : 'pt.deck_one', { n: list.length }) })));
-  for (const d of list) {
-    const open = h('button', { class: 'btn primary', type: 'button', text: t('pt.deck_btn'),
-      onclick: () => navigate(`/threads/${d.thread_id}/doc/t${d.id}`) });
-    const remainder = t(d.to_review === 1 ? 'pt.deck_blocks_one' : 'pt.deck_blocks_many', { n: d.to_review });
-    box.appendChild(h('div', { class: 'card pt-compact', dataset: { doc: String(d.id) } },
-      h('div', { class: 'pt-compact-head' },
-        h('span', { class: 'pt-qmeta', text: [t('pt.deck_label'), d.author ? t('pt.deck_by', { auteur: d.author }) : null]
-          .filter(Boolean).join(' · ') }),
-        forYouCorner(d, d.activity_at ? h('span', { class: 'pt-qmeta', text: ago(d.activity_at) }) : null)),
-      h('p', { class: 'pt-compact-line' }, h('b', { text: d.title || `Deck #${d.id}` })),
-      d.excerpt ? h('p', { class: 'pt-compact-line', text: d.excerpt }) : null,
-      h('div', { class: 'pt-qmeta', text: [d.blocks ? `${remainder} / ${d.blocks}` : remainder,
-        d.thread_subject || `#${d.thread_id}`]
-        .filter(Boolean).join(' · ') }),
-      h('div', { class: 'pt-compact-actions' }, open)));
+  const box = h('div', { class: 'pt-compactions pt-assemblages' });
+  const groups = [
+    { decks: list.filter((d) => d.to_review > 0), title: 'pt.decks_title', label: 'pt.deck_label', button: 'pt.deck_btn' },
+    { decks: list.filter((d) => !(d.to_review > 0)), title: 'pt.decks_read_title', label: 'pt.deck_read_label', button: 'pt.deck_read_btn' },
+  ];
+  for (const { decks, title, label, button } of groups) {
+    if (!decks.length) continue;
+    box.appendChild(h('div', { class: 'section-title' }, h('span', { text: t(title) }),
+      h('span', { class: 'sub', text: t(decks.length > 1 ? 'pt.deck_many' : 'pt.deck_one', { n: decks.length }) })));
+    for (const d of decks) box.appendChild(assemblageCard(d, label, button));
   }
   return box;
+}
+
+/**
+ * @param {Deck} d @param {string} label @param {string} button
+ * @returns {HTMLElement}
+ */
+function assemblageCard(d, label, button) {
+  const open = h('button', { class: 'btn primary', type: 'button', text: t(button),
+    onclick: () => navigate(`/threads/${d.thread_id}/doc/t${d.id}`) });
+  const remainder = d.to_review > 0
+    ? t(d.to_review === 1 ? 'pt.deck_blocks_one' : 'pt.deck_blocks_many', { n: d.to_review }) : null;
+  return h('div', { class: 'card pt-compact', dataset: { doc: String(d.id) } },
+    h('div', { class: 'pt-compact-head' },
+      h('span', { class: 'pt-qmeta', text: [t(label), d.author ? t('pt.deck_by', { auteur: d.author }) : null]
+        .filter(Boolean).join(' · ') }),
+      forYouCorner(d, d.activity_at ? h('span', { class: 'pt-qmeta', text: ago(d.activity_at) }) : null)),
+    h('p', { class: 'pt-compact-line' }, h('b', { text: d.title || `Deck #${d.id}` })),
+    d.excerpt ? h('p', { class: 'pt-compact-line', text: d.excerpt }) : null,
+    h('div', { class: 'pt-qmeta', text: [remainder && d.blocks ? `${remainder} / ${d.blocks}` : remainder,
+      d.thread_subject || `#${d.thread_id}`]
+      .filter(Boolean).join(' · ') }),
+    h('div', { class: 'pt-compact-actions' }, open));
 }
 
 /**

@@ -165,15 +165,11 @@ code mark.trv-pas, td mark.trv-pas, th mark.trv-pas { padding: 0; }
 .trv-rounds[hidden] { display: none; }
 .trv-round-tab { font-size: 12.5px; padding: 4px 12px; border-radius: 999px;
   border: 1px solid var(--line); color: var(--muted); background: none; cursor: pointer; }
-.trv-round-tab.on { color: var(--text); border-color: rgba(var(--accent-rgb), .6);
-  background: rgba(var(--accent-rgb), .12); font-weight: 600; }
 .trv-round-hint { font-size: 12px; margin-left: 6px; }
-/* phone: the rounds scroll sideways on one line. */
 .trv[data-mode="mobile"] .trv-actions { padding-bottom: 8px; }
 .trv[data-mode="mobile"] .trv-actions:empty { display: none; }
-.trv[data-mode="mobile"] .trv-rounds { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px 12px; }
+.trv[data-mode="mobile"] .trv-rounds { flex: none; padding: 6px 12px; }
 .trv[data-mode="mobile"] .trv-round-tab { flex: none; }
-.trv[data-mode="mobile"] .trv-round-hint { display: none; }
 
 /* Single-view filters bar, under-block remarks, and block modal */
 .trv-filters-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 1160px; margin: 0 auto 16px; }

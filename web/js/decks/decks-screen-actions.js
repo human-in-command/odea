@@ -198,6 +198,7 @@ function createListActions({
       const done = await api('POST', onVersion(listPath(action), state.doc?.round), { ids: [docId] });
       if (done?.newer?.length) {
         state.busy = false;
+        state.selectedRound = null;
         state.heldRound = null;
         state.doc = null;
         state.sig = '';

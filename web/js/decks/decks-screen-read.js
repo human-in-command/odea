@@ -36,6 +36,7 @@ import { choiceHolder, screenBlock } from './decks-screen-work.js';
  *   local: DeckLocal, reopenThread: (button: HTMLButtonElement) => void,
  *   archiveAction: (action: 'restore') => void, listAction: (action: 'unfile') => void,
  *   detachAction: (targetThread: number | null) => void,
+ *   announceVisit: () => Promise<void>,
  * }} ReadContext
  */
 
@@ -135,7 +136,7 @@ function createNames({ state, right, sheet, mSom, help, SHORTCUTS }) {
  * @param {ReadContext} ctx
  * @param {{ fresh: () => ScreenBlock[], choice: () => DeckChoice[], setNames: () => void, updateHelp: () => void, signalDoc: () => void, setBanner: () => void }} screen
  */
-function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, drawActions, drawAnswer, draw }, { fresh, choice, setNames, updateHelp, signalDoc, setBanner }) {
+function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, drawActions, drawAnswer, draw, announceVisit }, { fresh, choice, setNames, updateHelp, signalDoc, setBanner }) {
   async function readRemarks() {
     const items = /** @type {DeckRemark[]} */ ([]);
     let after = /** @type {string | null} */ (null);
@@ -213,6 +214,11 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
       state.remarksError = e;
     }
     draw();
+    const round = state.doc?.round || 1;
+    if (state.selectedRound === null && round > state.visitedRound) {
+      state.visitedRound = round;
+      await announceVisit();
+    }
     return true;
   }
 
@@ -320,12 +326,12 @@ function createBanners({ state, docBanner, local, reopenThread, archiveAction, l
 export function createDeckRead({
   state, backLine, draw, right, sheet, mSom, help, SHORTCUTS, tid, docId, onDocument, visitLine, hostName,
   lineState, drawRoundTabs, drawActions, drawAnswer, readOnlyReasonFor, docBanner, local, reopenThread,
-  archiveAction, listAction, detachAction,
+  archiveAction, listAction, detachAction, announceVisit,
 }) {
   const ctx = {
     state, backLine, draw, right, sheet, mSom, help, SHORTCUTS, tid, docId, onDocument, visitLine, hostName,
     lineState, drawRoundTabs, drawActions, drawAnswer, readOnlyReasonFor, docBanner, local, reopenThread,
-    archiveAction, listAction, detachAction,
+    archiveAction, listAction, detachAction, announceVisit,
   };
   const names = createNames(ctx);
   const { choice } = names;

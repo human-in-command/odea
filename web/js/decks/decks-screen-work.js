@@ -81,7 +81,7 @@ import { REREAD_MS, BUREAU_WIDTH, ic, localStorage } from './decks-screen-shared
  *   silentChoices: number, feedbackSent: boolean, openInputs: Set<number>, modalBlock: number | null,
  *   typedAnchors: Map<number, unknown>,
  *   selectedRound: number | null, heldRound: number | null, latestRound: number,
- *   seenAt?: string,
+ *   seenAt?: string, visitedRound: number,
  * }} DeckState
  */
 
@@ -133,7 +133,7 @@ export function createWorkState() {
     // unified Document (single view + image size S/M/L, Diff, silent pass)
     forcedMode: null, boardColumnCount: null, imgSize: keptImageSize(), hideDiff: true, silentChoices: 0, feedbackSent: false, openInputs: new Set(), modalBlock: null,
     // multi-round review tabs: null = latest round, integer < latestRound = read-only historical round
-    selectedRound: null, heldRound: null, latestRound: 1,
+    selectedRound: null, heldRound: null, latestRound: 1, visitedRound: 0,
   };
 }
 
@@ -206,7 +206,7 @@ export function buildWorkDom(hostName, state, withoutBack, bar, topControls, dom
   const mobile = h('div', { class: 'trv-mobile' }, mProg, filterM, mSom, mSec, stack, actionsM);
   const lineState = h('div', { class: 'trv-state faint', role: 'status' }, tp('common.loading'));
   const docBanner = h('div', { class: 'doc-archive-host' });
-  const roundTabsEl = h('div', { class: 'trv-rounds', 'aria-label': tp('te.rounds_aria'), hidden: true });
+  const roundTabsEl = h('div', { class: 'trv-rounds', role: 'group', 'aria-label': tp('te.rounds_aria'), hidden: true });
   const answerEl = h('section', { class: 'trv-answer', 'aria-label': tp('te.answer_aria'), hidden: true });
   const visitLine = h('p', { class: 'trv-whats-new', role: 'status', hidden: true });
   const backLine = h('div', { class: 'trv-since', role: 'status', hidden: true });
@@ -247,7 +247,7 @@ export function bindSelectionBar(dom, state, actions) {
  * @typedef {{
  *   setMode: (mode: DeckState['mode']) => void, placeTray: () => void, resize: () => void,
  *   updateHelp: () => void, setBanner: () => void, read: () => Promise<boolean>,
- *   announceVisit: () => Promise<void>, updateNext: () => Promise<void>,
+ *   updateNext: () => Promise<void>,
  *   takeKey: (ev: KeyboardEvent) => boolean, onBackGesture: (ev: PopStateEvent) => void,
  *   stopUpload: () => void, destroyTop: () => void,
  *   destroySheet: () => void, closeWindow: (restoreFocus?: boolean) => void,
@@ -264,7 +264,7 @@ export function bindSelectionBar(dom, state, actions) {
  */
 export function startWorkSession(hostName, state, bar, deps) {
   const {
-    setMode, placeTray, resize, updateHelp, setBanner, read, announceVisit, updateNext, takeKey,
+    setMode, placeTray, resize, updateHelp, setBanner, read, updateNext, takeKey,
     onBackGesture, stopUpload, destroyTop, destroySheet,
     closeWindow, closeBlockModal, closeLeave, stopCardPassages,
   } = deps;
@@ -273,7 +273,7 @@ export function startWorkSession(hostName, state, bar, deps) {
   addEventListener('resize', resize);
   updateHelp();
   setBanner();
-  read().then(announceVisit).then(updateNext);
+  read().then(updateNext);
   // a passage being selected is not lost in a rendering: the reread waits
   const progressInSelection = () => {
     const s = getSelection();

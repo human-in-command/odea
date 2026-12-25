@@ -165,7 +165,7 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
     state, openSheet: (...a) => openSheet(...a), leaveScreen, brs, docId, box: dom.box, withoutBack, backB,
   });
   const { visible, ids, aShow, drawBack, block, panelOf, isNatureReading, modeDoc, laidOut, boardCols, words, choice, updateHelp, setCurrent, signalDoc, read, readingNote, setBanner } = createDeckRead({
-    state, backLine: dom.backLine, draw: (...a) => draw(...a), right: dom.right, sheet: dom.sheet, mSom: dom.mSom, help, SHORTCUTS, tid, docId, onDocument, visitLine: dom.visitLine, hostName, lineState: dom.lineState, drawRoundTabs: () => drawRoundTabs(), drawActions: () => drawActions(), drawAnswer: () => drawAnswer(), readOnlyReasonFor, docBanner: dom.docBanner, local, reopenThread: (...a) => reopenThread(...a), archiveAction: (...a) => archiveAction(...a), listAction: (...a) => listAction(...a), detachAction: (...a) => detachAction(...a),
+    state, backLine: dom.backLine, draw: (...a) => draw(...a), right: dom.right, sheet: dom.sheet, mSom: dom.mSom, help, SHORTCUTS, tid, docId, onDocument, visitLine: dom.visitLine, hostName, lineState: dom.lineState, drawRoundTabs: () => drawRoundTabs(), drawActions: () => drawActions(), drawAnswer: () => drawAnswer(), readOnlyReasonFor, docBanner: dom.docBanner, local, reopenThread: (...a) => reopenThread(...a), archiveAction: (...a) => archiveAction(...a), listAction: (...a) => listAction(...a), detachAction: (...a) => detachAction(...a), announceVisit: () => announceVisit(),
   });
   const { openWindow, closeWindow, sectionDialog, moveDialog, file, agentDialog, correctDialog, propositionDialog } = createDeckDialogs({
     state, tid, docId, win: dom.win, canWrite, canFile, canCorrect, block, words, draw: (...a) => draw(...a), read, showBlock: (id) => showBlock(id), doSignal: (...a) => doSignal(...a),
@@ -235,7 +235,7 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
   });
 
   const session = startWorkSession(hostName, state, bar, {
-    setMode, placeTray, resize, updateHelp, setBanner, read, announceVisit, updateNext, takeKey,
+    setMode, placeTray, resize, updateHelp, setBanner, read, updateNext, takeKey,
     onBackGesture, stopUpload, destroyTop, destroySheet,
     closeWindow, closeBlockModal, closeLeave, stopCardPassages,
   });

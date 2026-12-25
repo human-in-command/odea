@@ -370,9 +370,8 @@
 
 /* Decks: the sign of a primary button (the gold hairline in Editorial, the accent fill
    elsewhere) means one thing there, "this click sends to the agent" (.sends-agent). The
-   other primary buttons, and the selected round in Editorial, take a neutral sign. */
+   other primary buttons take a neutral sign. */
 :root[data-palette] #app :is(.trv, .breadcrumb-tools[data-mode]) .btn.primary:not(.sends-agent),
-:root[data-palette="editorial"] #app .trv .chip.trv-round-tab.on,
 :root[data-palette] .video-view.workshop .btn.primary {
   background: var(--panel-2); border: 1px solid var(--ligne-forte); color: var(--text); box-shadow: none;
 }
