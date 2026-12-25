@@ -61,6 +61,8 @@ class FakeNode {
     };
     this.remove = () => {};
     this.closest = () => null;
+    this.querySelector = () => null;
+    this.querySelectorAll = () => [];
     this.addEventListener = (type, fn) => {
       const list = elListeners.get(type) || [];
       list.push(fn);
@@ -174,7 +176,27 @@ globalThis.dispatchEvent = (ev) => {
   return true;
 };
 globalThis.Event = class { constructor(type) { this.type = type; } };
-globalThis.fetch = () => new Promise(() => {});
+const activityPayload = () => ({
+  now: new Date().toISOString(),
+  machines: [{
+    machine: 'sentinel',
+    sessions: [
+      { id: 1, agent: 'odea-gemini', state: 'working', activity: { state: 'working', updated_at: new Date().toISOString() } },
+      { id: 2, agent: 'odea-gemini', state: 'idle', activity: { state: 'idle', updated_at: new Date().toISOString() } },
+    ],
+  }],
+});
+
+globalThis.fetch = async () => {
+  const data = activityPayload();
+  return {
+    ok: true,
+    status: 200,
+    headers: { get: (k) => (String(k).toLowerCase() === 'content-type' ? 'application/json' : null) },
+    text: async () => JSON.stringify(data),
+    json: async () => data,
+  };
+};
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => '#112233' });
 globalThis.window = {
   matchMedia: () => ({ matches: env.phone, addEventListener() {} }),
@@ -203,7 +225,7 @@ const { graph } = await import('../../../web/js/network/network-graph.js');
 const { setCurrent } = await import('../../../web/js/shell/state.js');
 const renders = await import('../../../web/js/network/network-renders.js');
 const { createFilterBar } = await import('../../../web/js/network/network-filter.js');
-const { setActivity } = await import('../../../web/js/activity/activity.js');
+const { readActivity } = await import('../../../web/js/activity/activity.js');
 const forest = await import('../../../web/js/network/network-forest.js');
 const { candidatesOf, makeNames } = await import('../../../web/js/network/network-forest-names.js');
 const { pickAt } = await import('../../../web/js/network/network-forest-picking.js');
@@ -292,14 +314,11 @@ test('pickAt ignores dimmed columns and picks kept columns', () => {
   assert.equal(pickAt(v, 200, 300), 'a', 'with filter keeping a, clicking a still picks a');
 });
 
-test('odea:network-filter triggers feedForestNew immediately and dims out-of-filter columns', () => {
+test('odea:network-filter triggers feedForestNew immediately and dims out-of-filter columns', async () => {
   const updates = [];
   const s1 = { id: '1', session_id: 1, state: 'idle', code: 'c1', repo: 'r1', started_at: new Date(Date.now() - 600000).toISOString() };
   const s2 = { id: '2', session_id: 2, state: 'idle', code: 'c2', repo: 'r2', started_at: new Date(Date.now() - 600000).toISOString() };
-  setActivity([
-    { session_id: 1, state: 'working', activity: { state: 'working' } },
-    { session_id: 2, state: 'idle', activity: { state: 'idle' } },
-  ]);
+  await readActivity();
   graph.host = makeEl();
   graph.V = { THREE, aviz: new Map() };
   graph.aviz = new Map([
