@@ -1,7 +1,7 @@
 // @ts-check
 
-import { CIRCUIT_HUMAN, circuitTrackWidth, trackHeat, trackOpacity, circuitShownTracks } from './network-circuit-tracks-pure.js';
-import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, EDITORIAL_DARK_SLOTS } from './network-palette-pure.js';
+import { CIRCUIT_HUMAN, circuitTrackWidth, trackLift, trackHeat, trackOpacity, circuitShownTracks } from './network-circuit-tracks-pure.js';
+import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIT, EDITORIAL_DARK_SLOTS } from './network-palette-pure.js';
 import { SLOT_COLORS } from '../core/tints-pure.js';
 import { lightSessionColor } from './network-view-colors-pure.js';
 import { repoG5 } from './network-g5-facts.js';
@@ -65,13 +65,14 @@ export function circuitTracks(g, V, { forward, said }) {
     for (const v of points) lot.points.push(v);
   };
   const gold = () => token('--view-human');
+  const trackGold = () => (light ? gold() : new V.THREE.Color(CIRCUIT_GOLD_HOT));
   for (const [id, laid] of g.cityBoard || []) {
     const n = g.nodes.get(id);
     if (!n) continue;
     const mine = !!g.cityGoldIds?.has(id), way = forward(id), repos = g.netRepos.get(id) || new Set();
     const heat = trackHeat(said(id));
-    const color = mine ? gold() : repos.size > 1 ? new V.THREE.Color(light ? CIRCUIT_CROSS.light : CIRCUIT_CROSS.dark) : tint([...repos][0]);
-    if (!light && way >= 0) color.lerp(new V.THREE.Color(mine ? CIRCUIT_GOLD_HOT : '#ffffff'), way > 0 ? 0.55 : 0.45 * heat);
+    const color = mine ? trackGold() : repos.size > 1 ? new V.THREE.Color(light ? CIRCUIT_CROSS.light : CIRCUIT_CROSS.dark) : tint([...repos][0]);
+    if (!light && way >= 0) color.lerp(new V.THREE.Color(mine ? CIRCUIT_GOLD_LIT : '#ffffff'), trackLift(way, heat));
     const rest = trackOpacity(heat, mine, light) * (n.__absent ? 0.3 : 1);
     const opacity = way < 0 ? BACK.track : way > 0 ? 1 : Math.round(rest * 100) / 100;
     const width = circuitTrackWidth((g.netEnds.get(id)?.size || 0) + (mine ? 1 : 0));

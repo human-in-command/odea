@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
-import { circuitSeating, circuitShownTracks, circuitSpread, circuitTrackWidth, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING } from '../../../web/js/network/network-circuit-tracks-pure.js';
+import { CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIT } from '../../../web/js/network/network-palette-pure.js';
+import { circuitSeating, circuitShownTracks, circuitTrackWidth, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING, CIRCUIT_SPREAD, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.js';
 import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
 import { placeCircuitGrounds, planCity } from '../../../web/js/network/network-city-plan-pure.js';
 
@@ -16,8 +17,25 @@ test('brightness rises with the messages of the last hour, in five steps, the hu
   assert.equal(Math.round(trackOpacity(1, true, true) * 100) / 100, 0.95);
 });
 
-test('the room between two sessions shrinks from 30 to 60 sessions', () => {
-  assert.deepEqual([1, 30, 45, 60, 200].map((n) => Math.round(circuitSpread(n) * 1000) / 1000), [1.5, 1.5, 1.225, 0.95, 0.95]);
+test('the room between two sessions of a Circuit is City\'s compact density, whatever the project size', () => {
+  assert.equal(CIRCUIT_SPREAD, 0.98);
+});
+
+test('a human track lightens while a message is carried or the place is busy, in the dark theme', () => {
+  assert.deepEqual([trackLift(1, 0), trackLift(0, 0), trackLift(0, 1)], [0.55, 0, 0.45]);
+  const lum = (hex) => [1, 3, 5].reduce((s, i) => s + parseInt(hex.slice(i, i + 2), 16), 0);
+  assert.ok(lum(CIRCUIT_GOLD_LIT) > lum(CIRCUIT_GOLD_HOT), 'the lit gold is brighter than the rest gold');
+  assert.notEqual(CIRCUIT_GOLD_LIT, CIRCUIT_GOLD_HOT);
+});
+
+test('the human\'s ground tracks are a luminous warm gold in the dark theme', () => {
+  assert.equal(CIRCUIT_GOLD_HOT, '#ffb830');
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(CIRCUIT_GOLD_HOT.slice(i, i + 2), 16));
+  const hue = (60 * (g - b)) / (Math.max(r, g, b) - Math.min(r, g, b));
+  assert.ok(r >= g && g > b, 'warm: red over green over blue');
+  assert.ok(hue >= 39 && hue <= 41, `city hue, got ${hue}`);
+  assert.ok((Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b) >= 0.7, 'saturated');
+  assert.ok(r + g + b > 168 + 120 + 32, 'brighter than the city gold it follows');
 });
 
 const plots = [{ repo: 'a', x: -260, z: 120, R: 150 }, { repo: 'b', x: 260, z: 120, R: 150 }];

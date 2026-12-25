@@ -11,7 +11,7 @@
 import { families, setRanks } from './network-city-places-pure.js';
 import { TIDY, worthTidying } from './network-circuit-tidy-pure.js';
 import { crownPlan, kinLength, linesCost, settle } from './network-city-seating-pure.js';
-import { CIRCUIT_GROUNDS, circuitSeating, circuitSpread } from './network-circuit-tracks-pure.js';
+import { CIRCUIT_GROUNDS, CIRCUIT_SPREAD, circuitSeating } from './network-circuit-tracks-pure.js';
 import { G5 } from './network-g5-measures-pure.js';
 import { drawn, placeOrder, sessionSpacing } from './network-places-pure.js';
 
@@ -68,7 +68,7 @@ function freeSpot(/** @type {At[]} */ taken, /** @type {At} */ at, /** @type {nu
  * @param {Ground} [kept]
  */
 export function planCity(members, r = G5, kept) {
-  const m = placeOrder(members), spacing = sessionSpacing(r), apart = r.circuit ? circuitSpread(m.length) : ROOM;
+  const m = placeOrder(members), spacing = sessionSpacing(r), apart = r.circuit ? CIRCUIT_SPREAD : ROOM;
   const { turns, parent } = families(m);
   setRanks(m, parent);
   let size = kept?.size || 0;
@@ -110,7 +110,7 @@ export function planCity(members, r = G5, kept) {
  */
 export function tidyCity(members, r, kept) {
   const { m, R: size, kept: now } = planCity(members, r, kept), nets = r.nets || [];
-  const apart = r.circuit ? circuitSpread(m.length) : ROOM, { parent } = families(m);
+  const apart = r.circuit ? CIRCUIT_SPREAD : ROOM, { parent } = families(m);
   const crossing = r.circuit ? circuitSeating(parent.size).crossing : undefined;
   const from = new Map(m.map((n) => [n.id, /** @type {At} */ ({ x: n.lx, z: n.lz })]));
   const paired = new Set(nets.filter((n) => n.ends.length === 2).map((n) => String([...n.ends].sort())));

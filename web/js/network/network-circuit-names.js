@@ -1,5 +1,6 @@
 import { CITY_CLOSE_PX } from './network-labels-pure.js';
-import { circuitNameRank, circuitNamed, circuitOnImage, circuitSignPx, pinnedShare } from './network-circuit-names-pure.js';
+import { circuitNameRank, circuitNamed, circuitOnImage, circuitSignPx, humanGround, pinnedShare } from './network-circuit-names-pure.js';
+import { CIRCUIT_HUMAN } from './network-circuit-tracks-pure.js';
 import { G5, columnHead } from './network-g5-measures-pure.js';
 import { graph } from './network-graph.js';
 import { toolOf } from './network-identity-pure.js';
@@ -111,7 +112,7 @@ export function resolveCircuitNames(pending, width, height, hover, plates) {
   const towers = roofs(g, { width, height, top }, (key) => sizes.get(key)?.h || 16);
   const cam = g.G.camera(), tan = Math.tan(cam.fov * Math.PI / 360), at = new g.V.THREE.Vector3();
   const chosen = g.hlNode?.id;
-  const names = [];
+  const names = [], humans = [];
   for (const p of pending) {
     const n = g.nodes.get(p.key), { w, h } = /** @type {{w: number, h: number}} */ (sizes.get(p.key));
     if (!n) continue;
@@ -138,11 +139,18 @@ export function resolveCircuitNames(pending, width, height, hover, plates) {
     const left = Math.min(Math.max(x - w / 2, MARGIN), width - w - MARGIN);
     const forced = !!p.hum || p.key === hover || p.key === chosen;
     const out = gone || y > height - zone.bas || (!forced && (x < 0 || x > width)) || (!forced && (y - h < top - 1 || (tower && !tower.ahead)));
+    if (p.hum && named && !out) humans.push(p);
     names.push({ id: p.key, el: p.el, forced, on: named && !out, box: { x: left, y: forced ? Math.max(top, y - h) : y - h, w, h },
       rank: p.hum ? 3000 : circuitNameRank({ kind, picked, near, level: n.__rank || 0, threads: n.__width || 0, shown: !!p.el.__on }) });
   }
   names.sort((a, b) => b.rank - a.rank);
-  const taken = [...plates.map((q) => ({ x: q.g, y: q.h2, w: q.d - q.g, h: q.b - q.h2 })), ...names.filter((n) => n.forced && n.on).map((n) => n.box)];
+  const ground = humans.flatMap((p) => {
+    const n = g.nodes.get(p.key);
+    if (!n) return [];
+    const world = Math.max(g.hviz?.get(p.key)?.sph?.scale?.x || 0, CIRCUIT_HUMAN * 1.8);
+    return [humanGround(p.nx, p.ny, world, Math.max(1, at.set(n.x, n.y, n.z).distanceTo(cam.position)), tan, height)];
+  });
+  const taken = [...plates.map((q) => ({ x: q.g, y: q.h2, w: q.d - q.g, h: q.b - q.h2 })), ...ground, ...names.filter((n) => n.forced && n.on).map((n) => n.box)];
   const free = names.filter((n) => n.on && !n.forced && !taken.some((box) => boxesOverlap(box, n.box)));
   const asked = `${hover}|${chosen}|${pending.length}`;
   const choose = asked !== g.circuitAsked || now - g.circuitChoseAt >= CHOOSE_MS;

@@ -14,6 +14,7 @@ const { setCurrent } = await load('shell/state.js');
 const { graph } = await load('network/network-graph.js');
 const { stepCircuitCamera } = await load('network/network-circuit-camera.js');
 const { resolveCircuitNames } = await load('network/network-circuit-names.js');
+const { CITY, CIRCUIT } = await load('network/network-render-views.js');
 const { activateNode, onNodeHover } = await load('network/network-pointer.js');
 
 const V = createFakeVendor3D();
@@ -105,6 +106,55 @@ test('a thread without a ring is not named, and the name of the human leaves wit
   assert.equal(named('t:bare', { x: 0, y: 0, z: 0 }), false);
   assert.equal(named('h:me', { x: 0.2, y: 0.1, z: 0.5 }, { hum: true }), true);
   assert.equal(named('h:me', { x: 3, y: 0, z: 0.5 }, { hum: true }), false);
+});
+
+test('no name is written on the ground of the human', () => {
+  scene();
+  const label = (key, extra) => {
+    graph.nodes.set(key, { id: key, x: 0, y: 0, z: 0 });
+    return { key, el: env.doc.createElement('div'), nx: 400, ny: 250, y: 250, ...extra };
+  };
+  graph.circuitRinged = new Set(['t:ringed']);
+  graph.cityRings = new Map();
+  const thread = label('t:ringed', { ny: 300, y: 300 });
+  resolveCircuitNames([thread], 800, 500, null, []);
+  assert.notEqual(thread.el.style.opacity, '0', 'alone, the thread is named');
+  const human = label('h:me', { hum: true, y: 210 });
+  resolveCircuitNames([thread, human], 800, 500, null, []);
+  assert.equal(thread.el.style.opacity, '0', 'the name of the thread leaves the human alone');
+});
+
+test('the human of a Circuit is the orb and ring of City', () => {
+  assert.equal(CIRCUIT.humain, CITY.humain);
+});
+
+test('a gold track of the human lightens when its thread is set forward by a hover, and not at rest', async () => {
+  const { circuitTracks } = await load('network/network-circuit-tracks.js');
+  const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+  class Rgb {
+    constructor(v) { const h = typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? hex(v) : [0, 0, 0]; [this.r, this.g, this.b] = h; }
+    lerp(o, t) { this.r += (o.r - this.r) * t; this.g += (o.g - this.g) * t; this.b += (o.b - this.b) * t; return this; }
+    getHexString() { return [this.r, this.g, this.b].map((c) => Math.round(c).toString(16).padStart(2, '0')).join(''); }
+  }
+  class Geo { setAttribute() {} }
+  class Mat { constructor(o) { Object.assign(this, o); this.opacity = 1; } }
+  class Mesh { constructor(geometry, material) { this.geometry = geometry; this.material = material; } }
+  const V = { THREE: { Color: Rgb, BufferGeometry: Geo, Float32BufferAttribute: function attr(a) { this.array = a; }, ShaderMaterial: Mat, Mesh, DoubleSide: 2 } };
+  const tracks = (way, said) => {
+    scene();
+    const points = [{ x: 0, z: 0 }, { x: 60, z: 0 }, { x: 120, z: 0 }, { x: 180, z: 0 }];
+    graph.nodes.set('h:me', { id: 'h:me', x: 0, y: 0, z: 0 });
+    graph.cityBoard = new Map([['h:me', { pad: true, spot: 0.5, tracks: [{ points, end: 'e:1' }] }]]);
+    graph.cityGoldIds = new Set(['h:me']);
+    graph.netRepos = new Map(); graph.netEnds = new Map([['h:me', new Set(['e:1'])]]);
+    graph.cityHubs = new Map(); graph.aviz = new Map(); graph.repoTints = new Map();
+    const meshes = circuitTracks(graph, V, { forward: () => way, said: () => said });
+    return meshes.map((m) => m.material.uniforms.uC.value.getHexString());
+  };
+  const [rest] = tracks(0, 0);
+  const [hovered] = tracks(1, 0);
+  assert.equal(rest, 'ffb830', 'at rest the human track keeps the rest gold');
+  assert.ok(hex(`#${hovered}`).reduce((s, c) => s + c, 0) > hex(`#${rest}`).reduce((s, c) => s + c, 0), `hovered ${hovered} is lighter than ${rest}`);
 });
 
 test('two fingers slide what is looked at, as they zoom', () => {
