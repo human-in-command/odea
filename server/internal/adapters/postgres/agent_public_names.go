@@ -7,6 +7,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/reqcache"
 )
 
 var _ ports.PublicAgentNameResolver = (*MessagingRepo)(nil)
@@ -62,6 +63,21 @@ func resolvePublicAgentNames(
 	if len(uniqueIDs) == 0 {
 		return out
 	}
+	if cache := reqcache.PublicNamesFrom(ctx); cache != nil {
+		return cache.ResolveWithCache(uniqueIDs, sessionByAgent, func(ids []int64, sessions map[int64]int64) map[int64]domain.PublicAgentName {
+			return resolvePublicAgentNamesUncached(ctx, q, ids, sessions)
+		})
+	}
+	return resolvePublicAgentNamesUncached(ctx, q, uniqueIDs, sessionByAgent)
+}
+
+func resolvePublicAgentNamesUncached(
+	ctx context.Context,
+	q Querier,
+	uniqueIDs []int64,
+	sessionByAgent map[int64]int64,
+) map[int64]domain.PublicAgentName {
+	out := make(map[int64]domain.PublicAgentName)
 	seeds, ownerSet, ok := loadPublicAgentSeeds(ctx, q, uniqueIDs)
 	if !ok {
 		return out

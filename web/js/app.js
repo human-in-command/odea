@@ -197,6 +197,7 @@ function startPolling() {
   }, {
     intervalMs: PT_POLL_MS,
     sse: 'slow',
+    sseIntervalMs: 120000,
     respectHidden: true,
     respectResuming: true,
     when: () => !appEl.hidden,

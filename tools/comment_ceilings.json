@@ -55,7 +55,7 @@
   "server/internal/adapters/httpapi": 240,
   "server/internal/adapters/httpapi/auth": 263,
   "server/internal/adapters/httpapi/content": 899,
-  "server/internal/adapters/httpapi/httpx": 746,
+  "server/internal/adapters/httpapi/httpx": 742,
   "server/internal/adapters/httpapi/incidents": 1,
   "server/internal/adapters/httpapi/machines": 236,
   "server/internal/adapters/httpapi/memory": 16,

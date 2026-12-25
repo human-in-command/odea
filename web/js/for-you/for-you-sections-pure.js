@@ -194,6 +194,53 @@ export function waitingQuestionCount(questions, done) {
 const noAge = (/** @type {string} */ k, /** @type {unknown} */ v) => (
   k === 'age_min' || k === 'measured_at' ? undefined : v);
 
+/** @param {unknown} val @returns {boolean} */
+function hasVolatileAgeKey(val) {
+  if (!val || typeof val !== 'object') return false;
+  if (Array.isArray(val)) {
+    for (let i = 0; i < val.length; i++) if (hasVolatileAgeKey(val[i])) return true;
+    return false;
+  }
+  const rec = /** @type {Record<string, unknown>} */ (val);
+  if ('age_min' in rec || 'measured_at' in rec) return true;
+  for (const k in rec) {
+    const child = rec[k];
+    if (child && typeof child === 'object' && hasVolatileAgeKey(child)) return true;
+  }
+  return false;
+}
+
+/** @param {unknown} val */
+const stringifyNoAge = (val) => (hasVolatileAgeKey(val) ? JSON.stringify(val, noAge) : JSON.stringify(val));
+
+/** @param {Partial<ForYouData> | null} [d] @param {Set<number | string> | null} [done] @returns {string} */
+export function forYouTopSignature(d, done) {
+  const x = d || /** @type {Partial<ForYouData>} */ ({});
+  const openOnes = (x.questions || []).filter((q) => !(done && done.has(q.request_id)));
+  const alerts = contextAlerts(x.context_sessions).map(
+    (/** @type {NonNullable<Payload['context_sessions']>[number]} */ s) => [s.session_id,
+      'percent' in s.metrics ? s.metrics.percent : undefined]);
+  return stringifyNoAge([openOnes, x.compactions || [], alerts, x.join_requests || [],
+    x.new_logins || [], !!x.short_code, x.enrollments || [], x.abandoned_handoffs || [],
+    x.factor_changes || [], x.guide || null,
+    // what a deck has left to review changes as it is read: its line stays
+    plainDecks(x).map((d) => [d.id, d.to_review, d.spaces || [], !!d.all_spaces]),
+    deckEntries(x).map(({ deck: d }) => [deckSignature(d), d.spaces || [], !!d.all_spaces]),
+    (x.permissions || []).map((p) => [permissionSignature(p), p.spaces || [], !!p.all_spaces]),
+    x.launch_consents || [],
+    (x.disconnections || []).map((d) => [d.id, d.reason]),
+    (x.project_alerts || []).map((a) => [a.id, a.kind, a.new_version, a.spaces || [], !!a.all_spaces]),
+    (x.pending_agent_invites || []).map((i) => [i.id, i.thread_id, i.target_agent_id, i.team_id, i.reason, i.spaces || [], !!i.all_spaces]),
+    (x.gateway_proposals || []).map((g) => [g.id, g.thread_id, g.action || 'create', g.target_gateway_id || null, g.read_up_to || null, g.name, g.duration_h, g.history_scope, g.permissions || 'read_write', g.spaces || [], !!g.all_spaces]),
+    (x.unapproved_repositories || []).map((r) => [r.machine, r.key, r.path, r.name, (r.tools || []).join(','), r.spaces || [], !!r.all_spaces])]);
+}
+
+/** @param {Partial<ForYouData> | null} [d] @returns {string} */
+export function forYouThreadsSignature(d) {
+  const x = d || /** @type {Partial<ForYouData>} */ ({});
+  return stringifyNoAge(x.threads || []);
+}
+
 /**
  * What "For You" displays, in two parts compared from one reread to the next: `top` (the
  * decisions still open outside `fait`, access, requests, sessions beyond the threshold,
@@ -204,26 +251,9 @@ const noAge = (/** @type {string} */ k, /** @type {unknown} */ v) => (
  * @param {Set<number | string> | null} [done]
  */
 export function forYouParts(d, done) {
-  const x = d || /** @type {Partial<ForYouData>} */ ({});
-  const openOnes = (x.questions || []).filter((q) => !(done && done.has(q.request_id)));
-  const alerts = contextAlerts(x.context_sessions).map(
-    (/** @type {NonNullable<Payload['context_sessions']>[number]} */ s) => [s.session_id,
-      'percent' in s.metrics ? s.metrics.percent : undefined]);
   return {
-    top: JSON.stringify([openOnes, x.compactions || [], alerts, x.join_requests || [],
-      x.new_logins || [], !!x.short_code, x.enrollments || [], x.abandoned_handoffs || [],
-      x.factor_changes || [], x.guide || null,
-      // what a deck has left to review changes as it is read: its line stays
-      plainDecks(x).map((d) => [d.id, d.to_review, d.spaces || [], !!d.all_spaces]),
-      deckEntries(x).map(({ deck: d }) => [deckSignature(d), d.spaces || [], !!d.all_spaces]),
-      (x.permissions || []).map((p) => [permissionSignature(p), p.spaces || [], !!p.all_spaces]),
-      x.launch_consents || [],
-      (x.disconnections || []).map((d) => [d.id, d.reason]),
-      (x.project_alerts || []).map((a) => [a.id, a.kind, a.new_version, a.spaces || [], !!a.all_spaces]),
-      (x.pending_agent_invites || []).map((i) => [i.id, i.thread_id, i.target_agent_id, i.team_id, i.reason, i.spaces || [], !!i.all_spaces]),
-      (x.gateway_proposals || []).map((g) => [g.id, g.thread_id, g.action || 'create', g.target_gateway_id || null, g.read_up_to || null, g.name, g.duration_h, g.history_scope, g.permissions || 'read_write', g.spaces || [], !!g.all_spaces]),
-      (x.unapproved_repositories || []).map((r) => [r.machine, r.key, r.path, r.name, (r.tools || []).join(','), r.spaces || [], !!r.all_spaces])], noAge),
-    threads: JSON.stringify(x.threads || [], noAge),
+    top: forYouTopSignature(d, done),
+    threads: forYouThreadsSignature(d),
   };
 }
 
@@ -237,7 +267,7 @@ export function forYouParts(d, done) {
  * @param {string | null | undefined} goal
  */
 export function questionSignature(q, goal) {
-  return JSON.stringify([q || null, goal || null], noAge);
+  return stringifyNoAge([q || null, goal || null]);
 }
 
 /**
@@ -247,7 +277,7 @@ export function questionSignature(q, goal) {
  * @param {boolean} unread
  */
 export function threadSignature(f, unread) {
-  return JSON.stringify([f || null, !!unread], noAge);
+  return stringifyNoAge([f || null, !!unread]);
 }
 
 /**

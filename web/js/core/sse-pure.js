@@ -70,7 +70,22 @@ const MESSAGE_EVENTS = new Set(['message_created', 'message.created', 'request_c
   'thread_state_changed', 'participant_added', 'participant.left', 'participant.removed',
   'wakeup_scheduled', 'wakeup_withdrawn', 'wakeup.stopped']);
 
-const UNSEEN_BY_FOR_YOU = new Set(['reaction_changed', 'receipt.updated']);
+const UNSEEN_BY_FOR_YOU = new Set([
+  'reaction_changed',
+  'receipt.updated',
+  'breadcrumb',
+  'breadcrumb.created',
+  'secret.entrusted',
+  'secret.consumed',
+  'secret.destroyed',
+  'credit.resumed',
+  'config.updated',
+  'delivery.claimed',
+  'delivery.resumed',
+  'handoff.note_reminder',
+  'action.requested',
+  'action.created',
+]);
 
 /** Session events that write no line in a thread. */
 const SESSION_EVENTS = new Set(['session.activity', 'session.presence', 'session.metrics']);

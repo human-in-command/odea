@@ -395,12 +395,13 @@ function threadsCards(threads) {
   const before = new Map([...ptState.threadsEls].map(([tid, c]) => [tid, c.sig]));
   const d = compareKeys(before, wantedOnes);
   for (const tid of d.removed) ptState.threadsEls.delete(tid);
+  const kept = new Set(d.kept);
   const sigs = new Map(wantedOnes.map((v) => [v.key, v.sig]));
   /** @type {Map<number, HTMLElement>} */
   const out = new Map();
   for (const f of threads) {
     let drawn = ptState.threadsEls.get(f.thread_id);
-    if (!drawn || !d.kept.includes(f.thread_id)) {
+    if (!drawn || !kept.has(f.thread_id)) {
       drawn = { sig: sigs.get(f.thread_id) ?? '', el: ptThread(f) };
       ptState.threadsEls.set(f.thread_id, drawn);
     }
@@ -409,7 +410,8 @@ function threadsCards(threads) {
   return out;
 }
 
-function place(/** @type {Element} */ parent, /** @type {(Node | undefined)[]} */ wanted) {
+/** @param {Element} parent @param {(Node | null | undefined)[]} wanted */
+export function place(parent, wanted) {
   const nodes = /** @type {Node[]} */ (wanted.filter(Boolean));
   const keep = new Set(nodes);
   for (const node of [...parent.childNodes]) if (!keep.has(node)) parent.removeChild(node);
@@ -453,24 +455,32 @@ function drawThreads(/** @type {HTMLElement} */ bottom, /** @type {Pick<ForYouDa
       title: tp('threads.new_title'),
       onclick: () => openNewThread(),
     })));
-  const cards = threadsCards(data.threads);
   if (!data.threads.length) {
+    threadsCards([]);
     parts.push(h('div', { class: 'empty', text: tp('pt.no_thread') }));
     place(bottom, parts);
     return;
   }
-  const sections = classifyThreads(data.threads, { nowMs: now(), takesPart: (/** @type {ForYouThread} */ f) => forYouThreadTakesPart(f),
-    isUnread: (/** @type {ForYouThread} */ f) => unreadThread(f.thread_id, f) });
   // beside the frieze: a few threads, and a way to the others
   if (window.matchMedia(FRIEZE_QUERY).matches) {
     const few = shownThreads(/** @type {ForYouThread[]} */ (data.threads), (/** @type {ForYouThread} */ f) => brandOf(f) === 'epingle',
       (/** @type {ForYouThread} */ f) => forYouThreadTakesPart(f));
+    const cards = threadsCards(few);
     parts.push(grid(bottom, 'few', few.map((f) => cards.get(f.thread_id))),
       h('button', { class: 'link pt-fr-allthreads', type: 'button', text: tp('frise.all_threads'),
         onclick: () => navigate('/threads') }));
     place(bottom, parts);
     return;
   }
+  const sections = classifyThreads(data.threads, { nowMs: now(), takesPart: (/** @type {ForYouThread} */ f) => forYouThreadTakesPart(f),
+    isUnread: (/** @type {ForYouThread} */ f) => unreadThread(f.thread_id, f) });
+  // Only build or diff cards for unfolded sections; folded threads stay out of the DOM cache.
+  /** @type {ForYouThread[]} */
+  const visible = [];
+  for (const s of sections) {
+    if (!foldedSection(s, 'pourtoi')) visible.push(.../** @type {ForYouThread[]} */ (s.items));
+  }
+  const cards = threadsCards(visible);
   // the same arrangement as the thread column (drawSections): a thread the user does not
   // take part in, followed or between agents, goes under "Between agents"
   for (const s of sections) {

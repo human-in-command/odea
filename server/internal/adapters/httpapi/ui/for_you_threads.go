@@ -124,8 +124,11 @@ func (h *Handler) loadThreadCardData(ctx context.Context, actor domain.Actor, id
 		return d
 	}
 	h.loadNextWakeups(ctx, ids, d.wakeups)
-	h.loadLastVisibleMessages(ctx, actor, ids, d.lastVis)
-	h.loadThreadExcerpts(ctx, actor, ids, d.excerpts)
+	lastVisRows := h.listForYouLastVisibleRows(ctx, ids)
+	excerptRows := h.listForYouThreadExcerptRows(ctx, ids)
+	pub := h.resolveThreadCardPublicNames(ctx, actor.UserID, lastVisRows, excerptRows)
+	applyLastVisibleMessages(actor.UserID, lastVisRows, pub, d.lastVis)
+	applyThreadExcerpts(actor, excerptRows, pub, d.excerpts)
 	return d
 }
 
