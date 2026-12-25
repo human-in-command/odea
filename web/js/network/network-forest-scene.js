@@ -482,12 +482,13 @@ function buildModel(v, nowMs) {
 }
 
 export function reframeForest() {
-  if (!view) return;
+  if (!view) return false;
   const s = view.state;
   s.fly = { home: true };
   s.frameTo = null;
   s.zoomLeft = 0;
   s.zoomPivot = null;
+  return true;
 }
 
 export function closeForestNew() {

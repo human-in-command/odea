@@ -23,6 +23,15 @@ import { columnLegendKey, threadsLegendKey } from './network-legend-pure.js';
 /** @type {HTMLSelectElement | null} */
 let renderedSelEl = null;
 
+/**
+ * @param {boolean} forestShown
+ * @param {() => boolean} reframeForest
+ * @param {() => void} reframeGraph
+ */
+export function reframeClick(forestShown, reframeForest, reframeGraph) {
+  if (!forestShown || !reframeForest()) reframeGraph();
+}
+
 export function showRenderedInMenu() {
   if (renderedSelEl) renderedSelEl.value = renderedName();
 }
@@ -71,7 +80,7 @@ export function buildToolbar(/** @type {(name: string) => void} */ applyRendered
   const frameViewB = h('button', { class: 'gtool', type: 'button', text: tr('net.reframe'),
     title: reframeTitle() });
   graph.bCadrer = frameViewB;
-  frameViewB.addEventListener('click', () => (rendered().forest ? reframeForest() : frameView(true)));
+  frameViewB.addEventListener('click', () => reframeClick(!!rendered().forest, reframeForest, () => frameView(true)));
   // the scene rendering, to compare live.
   const renderedSel = h('select', { class: 'gtool', title: tp('net.render_tip'),
     'aria-label': tp('net.render_aria') },
