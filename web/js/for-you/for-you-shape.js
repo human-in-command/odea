@@ -8,14 +8,19 @@ import { outlinePaths, shapeLayout } from './for-you-shape-pure.js';
 const SVG = 'http://www.w3.org/2000/svg';
 
 function el(/** @type {string} */ name, /** @type {Record<string, string | number>} */ attrs, /** @type {Element[]} */ ...children) {
-  const node = document.createElementNS(SVG, name);
+  const node = /** @type {SVGElement} */ (document.createElementNS(SVG, name));
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
   node.append(...children);
   return node;
 }
 
-const stop = (/** @type {number} */ offset, /** @type {string} */ color, opacity = 1) => el('stop', { offset,
-  style: `stop-color:${color};stop-opacity:${opacity}` });
+// Colours go through the CSSOM: CSP `style-src 'self'` ignores a style attribute set by setAttribute (#2484).
+const stop = (/** @type {number} */ offset, /** @type {string} */ color, opacity = 1) => {
+  const node = el('stop', { offset });
+  node.style.setProperty('stop-color', color);
+  node.style.setProperty('stop-opacity', String(opacity));
+  return node;
+};
 
 export function measureShape() {
   return shapeLayout(document.documentElement.clientWidth, window.innerHeight);
@@ -90,8 +95,11 @@ export function haloLayers(/** @type {HTMLElement} */ layer, /** @type {Iterable
     const own = /** @type {SVGElement} */ (gradient.cloneNode(true));
     own.id = `pt-os-halo-${k++}`;
     own.setAttribute('class', 'pt-os-tint');
-    own.setAttribute('style', tint(color));
-    for (const stop of own.children) stop.setAttribute('style', stop.getAttribute('style')?.replace('transparent', 'var(--project)') || '');
+    own.style.cssText = tint(color);
+    for (const child of own.children) {
+      const stopNode = /** @type {SVGElement} */ (child);
+      if (stopNode.style.getPropertyValue('stop-color') === 'transparent') stopNode.style.setProperty('stop-color', 'var(--project)');
+    }
     const face = /** @type {SVGElement} */ (rect.cloneNode(true));
     face.setAttribute('fill', `url(#${own.id})`);
     const group = el('g', {}, own, face);

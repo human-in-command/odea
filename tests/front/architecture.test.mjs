@@ -482,6 +482,17 @@ test('guardrail 5b: .innerHTML/.outerHTML/.insertAdjacentHTML never exceed the f
   );
 });
 
+// ---- Guardrail 5c: colours through the CSSOM, never a style attribute (#2484) ----
+
+test('guardrail 5c: no module under web/js/ calls setAttribute(\'style\', ...) (CSP style-src self ignores it)', () => {
+  const offenders = [];
+  for (const f of JS_FILES) {
+    const code = stripComments(readText(path.join(JS_DIR, f)));
+    if (/\.setAttribute\(\s*(['"`])style\1/.test(code)) offenders.push(`web/js/${f}`);
+  }
+  assert.deepEqual(offenders, [], formatArchFailure(offenders.join('; '), 'setAttribute(\'style\', ...) is ignored under the CSP style-src self directive', 'set element.style.setProperty(...) or element.style.cssText instead', 'AGENT_GUIDES/screens.md'));
+});
+
 // ---- Guardrail 6: size ratchet ----
 
 const JS_CAP = 600;
