@@ -16,7 +16,8 @@ import (
 
 func (r *ContentRepo) MarkDeckReady(ctx context.Context, threadID, deckID int64, byAgent int64, bySession *int64, now time.Time) (domain.Deck, int, int, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	if err := lockDeckForReady(ctx, q, threadID, deckID); err != nil {
+	readyAt, err := lockDeckForReady(ctx, q, threadID, deckID)
+	if err != nil {
 		return domain.Deck{}, 0, 0, err
 	}
 	if _, err := r.OpenNextRoundIfReviewed(ctx, deckID); err != nil {
@@ -24,6 +25,13 @@ func (r *ContentRepo) MarkDeckReady(ctx context.Context, threadID, deckID int64,
 	}
 	if err := requireLiveBlocks(ctx, q, deckID); err != nil {
 		return domain.Deck{}, 0, 0, err
+	}
+	v, err := r.LockDeckVersion(ctx, deckID)
+	if err != nil {
+		return domain.Deck{}, 0, 0, err
+	}
+	if v.State == domain.DeckStateReady && v.Seen.Opened() && readyAt != nil {
+		now = *readyAt
 	}
 	if err := r.RedeliverDeck(ctx, deckID, byAgent, bySession, now); err != nil {
 		return domain.Deck{}, 0, 0, err
@@ -35,29 +43,29 @@ func (r *ContentRepo) MarkDeckReady(ctx context.Context, threadID, deckID int64,
 }
 
 // lockDeckForReady locks the deck and refuses an archived one.
-func lockDeckForReady(ctx context.Context, q Querier, threadID, deckID int64) error {
-	var archivedAt *time.Time
+func lockDeckForReady(ctx context.Context, q Querier, threadID, deckID int64) (*time.Time, error) {
+	var readyAt, archivedAt *time.Time
 	err := q.QueryRow(ctx, `
-		SELECT d.archived_at
+		SELECT d.ready_at, d.archived_at
 		FROM decks d
 		JOIN deck_threads dt ON dt.deck_id = d.id AND dt.thread_id = $2
 		WHERE d.id = $1
 		FOR UPDATE OF d
-	`, deckID, threadID).Scan(&archivedAt)
+	`, deckID, threadID).Scan(&readyAt, &archivedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.ErrNotFound
+			return nil, domain.ErrNotFound
 		}
-		return fmt.Errorf("lock deck %d for ready: %w", deckID, err)
+		return nil, fmt.Errorf("lock deck %d for ready: %w", deckID, err)
 	}
 	if archivedAt != nil {
-		return domain.Conflict(
+		return nil, domain.Conflict(
 			apiv3.CodeDocumentArchived,
 			"Cannot mark an archived document ready.",
 			"Restore the document first.",
 		)
 	}
-	return nil
+	return readyAt, nil
 }
 
 func requireLiveBlocks(ctx context.Context, q Querier, deckID int64) error {

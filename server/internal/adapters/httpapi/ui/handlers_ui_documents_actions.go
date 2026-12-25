@@ -22,6 +22,7 @@ type fileRemarkPrep struct {
 	deck    domain.Deck
 	remarks []domain.BlockRemark
 	silent  bool // nothing to tell: no message and no line to the authors
+	unsaid  bool
 }
 
 func parseUniqueDocumentIDs(r *http.Request) ([]int64, error) {
@@ -113,14 +114,12 @@ func (h *Handler) loadFileRemarkPreps(
 		if rErr != nil {
 			return 0, "", nil, rErr
 		}
-		if tells && len(remarks) == 0 && (deck.Earlier == nil || len(deck.Earlier.Choices) == 0) {
-			continue
-		}
 		remarkPreps[it.DeckRowID()] = fileRemarkPrep{
 			thread:  th,
 			deck:    deck,
 			remarks: remarks,
 			silent:  !tells,
+			unsaid:  tells && len(remarks) == 0 && (deck.Earlier == nil || len(deck.Earlier.Choices) == 0),
 		}
 	}
 	return humanAgentID, whoName, remarkPreps, nil
@@ -147,7 +146,7 @@ func (h *Handler) prepareUIFileDocumentInputs(
 			Version:         domain.ReaderRound(it.row.DeckState, it.row.Round, named),
 		}
 		if !item.AlreadyFiled {
-			if prep, ok := remarkPreps[it.DeckRowID()]; ok && !prep.silent {
+			if prep, ok := remarkPreps[it.DeckRowID()]; ok && !prep.silent && !prep.unsaid {
 				item.RecordNotification = true
 				content, eventData, emit := h.deps.ContentActions.BuildDeckReviewExitMessage(prep.thread.ID, prep.deck, whoName, prep.remarks)
 				if emit {

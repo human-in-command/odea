@@ -122,6 +122,68 @@ func TestAnAnswerAndAnEditAtTheSameMomentLoseNothing(t *testing.T) {
 	}
 }
 
+func TestDeliveringAnOpenVersionAgainKeepsItOpen(t *testing.T) {
+	pool, _ := startTestPostgres(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	seed := func(query string, args ...any) (id int64) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, query, args...).Scan(&id); err != nil {
+			t.Fatalf("seed: %v\n%s", err, query)
+		}
+		return id
+	}
+	userID := seed(`INSERT INTO users (login, display_name, email) VALUES ('owner', 'Owner', 'owner@example.test') RETURNING id`)
+	machineID := seed(`INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, 'box', 'machine') RETURNING id`, userID)
+	agentID := seed(`INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'claude-code', 'author', 'demo') RETURNING id`, machineID)
+	threadID := seed(`INSERT INTO threads (subject, owner_user_id, created_by, scope) VALUES ('Decks', $1, $2, 'personal') RETURNING id`, userID, agentID)
+
+	repo := postgres.NewContentRepo(pool)
+	tx := postgres.NewTxManager(pool)
+	now := time.Now().UTC()
+	svc := testhttp.NewTestContentService(tx, repo, nil, ports.NewFakeClock(now.Add(time.Minute)), domain.SecretKeyRing{})
+	reader := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner"}
+	author := domain.Actor{Kind: domain.ActorSession, UserID: userID, MachineID: machineID, AgentID: agentID}
+	blue, question, text, changed := "blue", "Which?", "One", "One again"
+
+	deck, err := repo.CreateDeck(ctx, domain.Deck{ThreadID: threadID, Title: "Colours", OwnerAgent: agentID, Nature: "decide", Question: &question}, false, "", now)
+	if err != nil {
+		t.Fatalf("create deck: %v", err)
+	}
+	panel, err := repo.CreateBlock(ctx, domain.Block{DeckID: deck.ID, ThreadID: threadID, Type: "text", Content: &text, Choices: []domain.DeckChoice{{Key: "blue", Label: "Blue"}}, CreatedBy: agentID, OwnerAgent: agentID}, now)
+	if err != nil {
+		t.Fatalf("add block: %v", err)
+	}
+	if _, _, _, err := repo.MarkDeckReady(ctx, threadID, deck.ID, agentID, nil, now); err != nil {
+		t.Fatalf("deliver: %v", err)
+	}
+	if _, err := svc.RecordUIDeckVisit(ctx, userID, deck.ID, false, nil, now.Add(time.Second)); err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if _, err := svc.SetBlockStatus(ctx, reader, threadID, panel.ID, contentapp.SetBlockStatusInput{Status: &blue, Version: panel.Version}); err != nil {
+		t.Fatalf("choose: %v", err)
+	}
+	if _, _, _, err := repo.MarkDeckReady(ctx, threadID, deck.ID, agentID, nil, now.Add(2*time.Minute)); err != nil {
+		t.Fatalf("deliver again: %v", err)
+	}
+	current, err := repo.GetBlock(ctx, threadID, panel.ID)
+	if err != nil {
+		t.Fatalf("read the panel: %v", err)
+	}
+	if err := svc.EditBlock(ctx, author, contentapp.EditBlockInput{ThreadID: threadID, BlockID: panel.ID, AgentID: agentID, Version: current.Version, Content: &changed}); err != nil {
+		t.Fatalf("edit: %v", err)
+	}
+	past, _, err := repo.GetDeckForRound(ctx, threadID, deck.ID, false, 1)
+	if err != nil || len(past.Blocks) != 1 || past.Blocks[0].Status == nil || *past.Blocks[0].Status != blue {
+		t.Errorf("version 1 lost the choice: %+v, %v", past.Blocks, err)
+	}
+	var round int
+	if err := pool.QueryRow(ctx, `SELECT round FROM decks WHERE id = $1`, deck.ID).Scan(&round); err != nil || round != 2 {
+		t.Errorf("the edit went to version %d, %v", round, err)
+	}
+}
+
 func TestFilingAndADeliveryAtTheSameMomentNeverFileTheNewVersion(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
@@ -148,6 +210,10 @@ func TestFilingAndADeliveryAtTheSameMomentNeverFileTheNewVersion(t *testing.T) {
 		deck, err := repo.CreateDeck(ctx, domain.Deck{ThreadID: threadID, Title: "Colours", OwnerAgent: agentID, Nature: "read"}, false, "", now)
 		if err != nil {
 			t.Fatalf("create deck: %v", err)
+		}
+		text := "One"
+		if _, err := repo.CreateBlock(ctx, domain.Block{DeckID: deck.ID, ThreadID: threadID, Type: "text", Content: &text, CreatedBy: agentID, OwnerAgent: agentID}, now); err != nil {
+			t.Fatalf("add block: %v", err)
 		}
 		if _, err := pool.Exec(ctx, `UPDATE decks SET state = 'ready', ready_at = $2 WHERE id = $1`, deck.ID, now); err != nil {
 			t.Fatalf("deliver: %v", err)
