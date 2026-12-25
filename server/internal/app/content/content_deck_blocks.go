@@ -134,6 +134,11 @@ func (s *Service) addBlockInTx(ctx context.Context, actor domain.Actor, threadID
 	if err != nil {
 		return domain.Block{}, err
 	}
+	if in.Panel != nil {
+		if err := s.askPanelAgainForAuthor(ctx, actor, deckID, b.ID, agentID, sessionID, now); err != nil {
+			return domain.Block{}, err
+		}
+	}
 	if err := s.stores.DeckMetadata.RefreshDeckNature(ctx, deckID); err != nil {
 		return domain.Block{}, err
 	}

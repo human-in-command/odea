@@ -35,7 +35,10 @@ func (s *Service) ToggleBlockArchive(ctx context.Context, actor domain.Actor, th
 		if err := checkBlockArchive(st, archive, version); err != nil {
 			return err
 		}
-		return s.writeBlockArchive(txCtx, st, archive, blockID, agentID, sessionID, now)
+		if err := s.writeBlockArchive(txCtx, st, archive, blockID, agentID, sessionID, now); err != nil {
+			return err
+		}
+		return s.askPanelAgainForAuthor(txCtx, actor, deckID, blockID, agentID, sessionID, now)
 	})
 	if err != nil {
 		return err

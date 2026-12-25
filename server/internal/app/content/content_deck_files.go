@@ -147,6 +147,11 @@ func (s *Service) insertDeckFileInTx(ctx context.Context, in DepositDeckFileInpu
 	}); err != nil {
 		return DepositDeckFileResult{}, err
 	}
+	if in.PanelID != nil {
+		if err := s.askPanelAgainForAuthor(ctx, in.Actor, in.Deck.ID, blockID, in.AgentID, in.SessionID, now); err != nil {
+			return DepositDeckFileResult{}, err
+		}
+	}
 	placed := DepositDeckFileResult{BlockID: blockID, Round: deckRound}
 	if domain.DeckState(deckState) != domain.DeckStateDraft {
 		by := string(domain.EventActorAgent)
