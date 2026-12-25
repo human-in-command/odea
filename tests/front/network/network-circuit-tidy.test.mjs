@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { TIDY, worthTidying } from '../../../web/js/network/network-circuit-tidy-pure.js';
 import { planCity, tidyCity } from '../../../web/js/network/network-city-plan-pure.js';
 import { linesCost, settle } from '../../../web/js/network/network-city-seating-pure.js';
+import { sessionSpacing } from '../../../web/js/network/network-places-pure.js';
+import { circuitSpread } from '../../../web/js/network/network-circuit-tracks-pure.js';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
 
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -84,4 +86,30 @@ test('a launched session with no thread does not end far from its launcher', () 
   const own = mean(quiet.map((s) => far(at.get(s.id), at.get(`s:${s.launcher}`))));
   const any = mean(quiet.flatMap((s) => family.filter((o) => o !== s).map((o) => far(at.get(s.id), at.get(o.id)))));
   assert.ok(own < any * 0.6, `${own} ${any}`);
+});
+
+const three = (launched) => [0, 1, 2].map((i) => ({ ...session(i), launcher: launched[i] ?? null }));
+const row = (gap) => ({ size: 400, seats: new Map([-gap, 0, gap].map((x, i) => [`${i}`, { x, z: 0, team: `${i}`, tree: `${i}` }])) });
+const tidiedRow = (gap, members, nets) => tidyCity(members, { ...G5, nets, circuit: true }, row(gap));
+const ENDS = [{ id: 't', ends: ['s:0', 's:2'] }];
+
+test('the way the towers travel counts in the threshold of a project', () => {
+  assert.equal(tidiedRow(60, three([]), ENDS), null);
+});
+
+test('the launch link counts in the threshold of a project', () => {
+  assert.equal(tidiedRow(70, three([null, '2']), ENDS), null);
+});
+
+test('a launcher and its launched that already share a thread of two are not linked twice', () => {
+  const tidy = tidiedRow(150, three([null, null, '0']), ENDS);
+  assert.ok(tidy);
+  assert.deepEqual(tidy, tidiedRow(150, three([]), ENDS));
+});
+
+test('a tidying leaves the room between two sessions', () => {
+  const members = day(), tidy = tidyCity(members, RULE, filled(day()));
+  const least = sessionSpacing(RULE) * 0.74 * circuitSpread(members.length) / 0.86;
+  const all = [...places(members, tidy).values()];
+  for (const [i, p] of all.entries()) for (const q of all.slice(i + 1)) assert.ok(far(p, q) >= least - 1e-9, `${far(p, q)} ${least}`);
 });
