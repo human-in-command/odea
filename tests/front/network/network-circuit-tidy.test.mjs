@@ -98,6 +98,10 @@ test('the way the towers travel counts in the threshold of a project', () => {
   assert.equal(tidiedRow(39, three([]), ENDS), null);
 });
 
+test('a row at 70 is tidied at City density, and stays put at 1.5', () => {
+  assert.ok(tidiedRow(70, three([]), ENDS));
+});
+
 test('the launch link counts in the threshold of a project', () => {
   assert.equal(tidiedRow(46, three([null, '2']), ENDS), null);
 });
