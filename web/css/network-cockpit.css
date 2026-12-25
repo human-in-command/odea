@@ -351,6 +351,25 @@
 }
 
 @media (min-width: 900px) and (max-width: 1279px) {
+  #view-reseau .ov-grid .graph-tools.graph-filter {
+    top: 40px;
+    left: 26px;
+    right: auto;
+    transform: none;
+    padding: 4px 8px;
+    border: 1px solid var(--ligne-forte);
+    border-radius: 10px;
+    max-width: calc(100% - 52px);
+    flex-wrap: wrap;
+  }
+  #view-reseau .ov-grid .graph-tools.graph-filter::before,
+  #view-reseau .ov-grid .graph-tools.graph-filter::after {
+    content: none;
+  }
+  #view-reseau .ov-side,
+  #view-reseau .ov-drawer {
+    top: 82px;
+  }
   #view-reseau .ov-timeline {
     left: 14px;
     right: 320px;
