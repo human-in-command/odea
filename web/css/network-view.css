@@ -14,6 +14,20 @@
 .ov-fill { flex: 1; }
 .ov-updated { color: var(--faint); font-size: 11.5px; white-space: nowrap; }
 .ov-updated.bad { color: var(--bad); cursor: help; }
+.network-unread { margin: 0 0 10px; }
+.network-unread[hidden] { display: none; }
+@media (min-width: 900px) {
+  .network-unread {
+    position: absolute; top: 64px; left: 16px; z-index: 6; margin: 0;
+    max-width: min(560px, calc(100% - 32px)); padding: 8px 14px; border-radius: 14px;
+    background: linear-gradient(180deg, var(--glass-reflection), transparent 40%), var(--panel);
+    border: 1px solid var(--edging);
+    box-shadow: inset 0 1px 0 var(--glass-reflection), 0 12px 32px -14px rgba(var(--shadow-rgb), .6);
+  }
+}
+@media (min-width: 900px) and (max-width: 1279px) {
+  .network-unread { top: 122px; left: 26px; }
+}
 
 /* Body: the scene on the left and the right column on both lines (Sessions
    45%, Threads the rest). On a computer, the graph alone replaces it

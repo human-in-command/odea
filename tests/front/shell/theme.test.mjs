@@ -354,6 +354,10 @@ cas('the page shows its loading notice before any module runs', () => {
   assert.ok(boot[0].includes('Chargement…') && boot[0].includes('Loading…'));
 });
 
+cas('Network view declares #ov-unread status banner hidden by default', () => {
+  assert.match(INDEX, /<div[^>]+id="ov-unread"[^>]+role="status"[^>]+hidden/, '#ov-unread in index.html');
+});
+
 cas('reduced motion keeps the wait before the retry link of the start', () => {
   assert.match(CSS, /\.boot-retry \{[^}]*animation: boot-retry-wait 0s 15s backwards !important;/);
   assert.match(CSS, /\.boot-failure \.boot-retry \{ animation: none !important; \}/);

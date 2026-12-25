@@ -66,6 +66,7 @@ function resolveLink(e) {
 export function networkActivity(rawR, resumption) {
   const r = rawR;
   if (!r) return;
+  getSceneCtx().noteRecentUnread(r.unread);
   if (resumption || !tracking.deliveries) tracking.deliveries = createDeliveries(startBase(r));
   noteForestMessages(r.items);
   const events = [];

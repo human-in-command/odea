@@ -442,6 +442,7 @@ const MODULES = [
   'network/network-tips.js',
   'network/network-toolbar.js',
   'network/network-tracking.js',
+  'network/network-unread-pure.js',
   'network/network-update-engine.js',
   'network/network-update-labels.js',
   'network/network-update-nodes.js',

@@ -46,6 +46,7 @@ export const graph = {
  * @property {(id: number) => void} openOvSheet
  * @property {(sid: number | null | undefined) => void} openOvSessionSheet
  * @property {(what: string) => void} doOpenDrawer
+ * @property {(parts: readonly string[] | null | undefined) => void} noteRecentUnread
  */
 
 /** @type {readonly (keyof NetworkSceneCtx)[]} */
@@ -56,6 +57,7 @@ const SCENE_CTX_KEYS = [
   'openOvSheet',
   'openOvSessionSheet',
   'doOpenDrawer',
+  'noteRecentUnread',
 ];
 
 /** @type {NetworkSceneCtx | null} */
