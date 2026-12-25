@@ -21,6 +21,7 @@ import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 import { closeForestNew, frameForestNew, setHostNote } from './network-forest-scene.js';
 import { emptyNoteOf } from './network-forest-empty-pure.js';
+import { sieveCounts } from './network-filter-counts.js';
 import { barFirst } from './network-forest-data-pure.js';
 import { resumeScene, restScene, bindForestNew } from './network-bundle.js';
 import { FEED_MS, forestNewWanted } from './network-forest-rest-pure.js';
@@ -161,6 +162,7 @@ export function feedForestNew() {
   const note = emptyNoteOf({ sessions: (window_.sessions || []).length, historyFailed: historyFailed() });
   const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, threads, light: paletteScene().clair,
     crown: fallback.size > 0, lives: livesAnswer(), note };
+  g.filterBar?.update(sieveCounts(cut !== null).counts, cut !== null);
   const drawn = frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, minute), minute), fail: failNew, model });
   if (drawn) setHostNote(g.host, null);
 }

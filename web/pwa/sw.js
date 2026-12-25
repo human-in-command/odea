@@ -321,6 +321,7 @@ const MODULES = [
   'network/network-face.js',
   'network/network-facts.js',
   'network/network-filter-apply.js',
+  'network/network-filter-counts.js',
   'network/network-filter-pure.js',
   'network/network-filter.js',
   'network/network-follow.js',

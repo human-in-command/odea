@@ -11,8 +11,9 @@ import { FADE_MS } from './network-birth.js';
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { fadeIsland } from './network-plates.js';
-import { fadeStep, filterCounts, heldSessions, inDisc, inWedge, keptForState, keptNodes, scheduledThreads, seatedCodes } from './network-filter-pure.js';
-import { filterKinds, networkFilter } from './network-filter.js';
+import { fadeStep, heldSessions, inDisc, inWedge, keptForState, keptNodes, scheduledThreads } from './network-filter-pure.js';
+import { networkFilter } from './network-filter.js';
+import { sieveCounts } from './network-filter-counts.js';
 import { sceneGraph } from './network-facts.js';
 import { hideTip } from './network-tips.js';
 import { highlight } from './network-pointer.js';
@@ -20,10 +21,7 @@ import { passes, sieve } from './network-sieve.js';
 import { rendered } from './network-renders.js';
 import { repoG5 } from './network-g5-facts.js';
 import { stemEnd } from './network-forest.js';
-import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 import { updateIslands } from './network-islands.js';
-
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */
 
 /**
  * At each frame: who is shown, the numbers of the bar, the fades.
@@ -35,17 +33,10 @@ export function applySieve(t) {
   sieve.t = t;
   const replaying = replayCut() !== null;
   const chosen = networkFilter(), active = chosen.size > 0 && !replaying;
-  const scheduled = scheduledThreads(sceneGraph().sceneThreads), seated = seatedCodes(scheduled);
-  /** @type {Map<import('./network-facts.js').SceneNode, string[]>} */
-  const kinds = new Map();
-  // the forest keeps ended sessions as stems: the bar counts the living only
-  const gone = (/** @type {UiSession} */ s) => !!rendered().forest && !replaying && s.state === 'ended' && !isHibernatedSession(s);
-  for (const n of sceneGraph().nodes.values()) if (n.sess && !gone(n.sess)) kinds.set(n, filterKinds(n.sess, seated));
-  const counts = filterCounts([...kinds.values()]);
-  // in a replay the city counts those at work then, and shows no session before its birth
-  const then = replaying;
-  if (then) counts.working = [...kinds.keys()].filter((n) => n.sess?.__then?.works).length;
+  const scheduled = scheduledThreads(sceneGraph().sceneThreads);
+  const { kinds, counts } = sieveCounts(replaying);
   sceneGraph().filterBar.update(counts, replaying);
+  const then = replaying;
   if (chosen !== sieve.chosen || !active) {
     sieve.chosen = chosen;
     for (const m of [sieve.memory, sieve.seated, sieve.armed]) m.clear();
