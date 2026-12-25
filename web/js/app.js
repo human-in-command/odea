@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, app.js:
- * Application entry point: SPA router, lazy dynamic screen loaders (keeping heavy secondary
- * screens out of the static boot graph), polling/SSE orchestration, version check, role
- * setup, and startup sequence. Auth/lock/setup flows live in `app-auth.js`; header menu and
- * navigation chrome live in `app-chrome.js`.
- *
- * Native ES module, no build tool; served as a closed list by `web/pwa/sw.js`.
- */
 
 import { $, $$, api, call, h, inResumption, navigate, reopenApi } from './core/core.js';
 import { loadCatalog } from './core/catalog.js';
@@ -45,18 +36,13 @@ import './composer/composer.js';
 import './participants/participants.js';
 import './messages/messages.js';
 
-/**
- * The signed-in user as `app.js` reads it (`GET /api/v3/ui/session`, `user`).
- * @typedef {{ platform_admin?: boolean, login?: string }} AppUser
- */
+/** @typedef {{ platform_admin?: boolean, login?: string }} AppUser */
 
-// state.js keeps these two untyped until the shell folder is typed: read them through here.
-/** @returns {string | null} the displayed view */
+// state.js keeps current/threadId untyped until shell is typed.
+/** @returns {string | null} */
 const currentView = () => /** @type {string | null} */ (current);
-/** @returns {number | null} the open thread */
+/** @returns {number | null} */
 const openThreadId = () => /** @type {number | null} */ (threadId);
-
-// -- auth & header chrome bootstrap -------------------------------------------------------
 
 /** @type {ReturnType<typeof initChrome>} */
 let chromeApi;
@@ -70,8 +56,6 @@ chromeApi = initChrome({
   lock: auth.lock,
   onGuestArrival: (/** @type {string} */ code, /** @type {AppUser | null} */ connected) => arrival(code, connected),
 });
-
-// -- navigation & routing -----------------------------------------------------------------
 
 $$('.tab[data-view], .menu-item[data-view]').forEach((t) => t.addEventListener('click', () => {
   navigate('/' + routeOfScreen(t.dataset.view));
@@ -90,7 +74,7 @@ document.addEventListener('click', (ev) => {
   const filePath = innerPath(a.href, location.origin);
   if (filePath === null) return;
   ev.preventDefault();
-  // A link to the open thread itself: nothing would change, the thread shows its latest message.
+  // Same-thread link: navigate() would be a no-op, so reveal the latest message.
   if (isSameThreadPath(location.pathname + location.search + location.hash, filePath)) {
     dispatchEvent(new Event('odea:thread-reveal'));
     return;
@@ -153,8 +137,6 @@ function route(ready) {
   loadScreen(view, true, undefined, ready);
   if (ready && view !== 'pourtoi') refreshForYou(undefined, undefined, ready);
 }
-
-// -- refresh & polling --------------------------------------------------------------------
 
 const PT_POLL_MS = 5000;
 const POLL_DELAY = { delayMs: POLL_DELAY_MS };
@@ -226,7 +208,7 @@ async function reloadWithFreshWorker() {
         });
       });
     }
-  } catch (e) { /* best effort: reload even if SW update is unavailable */ }
+  } catch (e) { /* SW update is best-effort; still reload */ }
   location.reload();
 }
 
@@ -303,15 +285,13 @@ async function refreshBadge() {
   try {
     const p = await api('GET', '/api/v3/admin/enrollments?limit=1', undefined, POLL_DELAY);
     setBadge(p.total);
-  } catch (e) { /* the badge will wait */ }
+  } catch (e) {}
 }
 
 addEventListener('odea:lang', () => {
   const view = currentView();
   if (!appEl.hidden && view) loadScreen(view, true);
 });
-
-// -- startup ------------------------------------------------------------------------------
 
 /**
  * @param {AppUser | null | undefined} user
@@ -364,11 +344,9 @@ function invitationCode() {
   return decodeURIComponent(m[1] || '');
 }
 
-/** The start watch of theme-boot.js; missing when that script was not loaded. */
 const bootWatch = () => /** @type {{ odeaBoot?: { failed(): void, started(): void } }} */ (
   /** @type {unknown} */ (window)).odeaBoot;
 
-/** The start got through: its notice leaves, a later failure may reload once again. */
 function bootDone() {
   $('#boot')?.remove();
   bootWatch()?.started();
@@ -396,7 +374,7 @@ async function start() {
     auth.setLockMsg(e.body.why || tp('lock.unreachable'), true);
     return;
   }
-  // an invitation keeps the notice until its own module is there (arrival)
+  // Keep #boot until people.js mounts for invitations so the page does not flash blank.
   if (invitationData === null) bootDone();
   if (s.lang) setLanguageServer(s.lang);
   auth.showPasskey(s.passkeys);
@@ -428,7 +406,7 @@ async function start() {
 function arrival(code, connected) {
   void import('./people/people.js').then((m) => {
     bootDone();
-    // hidden once the invitation screen is there: the page is never left blank
+    // Hide lock only after people.js loads so the page is never left blank.
     auth.lock.hidden = true;
     appEl.hidden = true;
     m.openInvitation(code, connected, (/** @type {{ new_user?: boolean }} */ r) => {
@@ -436,8 +414,8 @@ function arrival(code, connected) {
       showApp(r.new_user ? { platform_admin: false } : null);
     }, () => { if (connected) showApp(connected); else auth.showLock(tp('lock.enter_code')); });
   }, (e) => {
-    if (!$('#boot')) throw e; // past the start: the screen on display stays
-    // the reload keeps the invitation that invitationCode() took out of the address
+    if (!$('#boot')) throw e; // Past startup: do not trigger boot-failure reload.
+    // Restore #invitation= stripped by invitationCode() before bootWatch reloads.
     history.replaceState(null, '', '#invitation=' + encodeURIComponent(code));
     bootWatch()?.failed();
   });

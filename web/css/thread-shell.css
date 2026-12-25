@@ -1,28 +1,14 @@
-/* Open thread shell: layout grid, head, message stream, bottom composer box, right rail,
-   responsive breakpoints, and human-only thread rules (extracted from odea.css — Wave 8a). */
-
-/* ===== Desktop and mobile ===== */
 .threads-layout { display: block; }
 .thread-rail { min-width: 0; }
 @media (min-width: 900px) {
-  /* The list follows the screen (360 to 480 px) instead of a fixed 400 px;
-     the thread takes the rest — at 1920 px it gains about 600 px. */
-  /* List column: 420 px at 1440, 480 px at 1920 (240 + 12.5vw goes through
-     both), 340 px at the floor of large screens. */
-  /* the threads page holds the height of <main> (the pattern of the Network
-     view) and each column scrolls in its own window — the list on the left,
-     the thread on the right. The old sticky (top 70px, max-height 100dvh -
-     90px) was set on a body scroll, header included; scrolling lives in
-     #app > main, under the header: the column overflowed by about 40 px
-     under the window and the last thread stayed cut. */
+  /* Size grid to #app > main rather than sticky body scroll so the bottom thread is not clipped. */
   #view-threads.on { height: 100%; padding-bottom: 0; }
   .threads-layout { display: grid; grid-template-columns: clamp(300px, calc(160px + 11vw), 400px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 28px; height: 100%; }
   .thread-side { min-height: 0; overflow-y: auto; padding: 0 4px 24px 0; }
   .thread-main { min-height: 0; overflow-y: auto; padding-bottom: 24px; }
   .thread-back { display: none !important; }
 }
-/* The filter field of the thread list sits above the chip row, which sits above the list.
-   Outside the wide-screen block: the phone (390 px) reads them too (#2080). */
+/* #2080: keep outside min-width: 900px so 390 px phones render filter search and rows. */
 .thread-search { display: block; width: 100%; box-sizing: border-box; min-height: 36px; margin: 0 0 8px;
   padding: 6px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel-2);
   color: var(--text); font: 13px var(--sans); }
@@ -30,35 +16,19 @@
 .thread-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 10px; }
 .thread-filter-row .filters { margin: 0; }
 .thread-filter-row .filters.scope { padding-left: 12px; border-left: 1px solid var(--line); }
-/* Large screen (>= 1450 px): the thread detail moves into a rail stuck to
-   the right of the messages — participants and details stay visible while
-   reading. The pair sticks to the thread list (grid gutter); the remaining
-   width stays on the right of the rail, never between the two columns.
-   Messages keep their measure (72ch ~= 85 characters). */
 @media (min-width: 1450px) {
-  /* the messages and the rail each scroll in their own window, bounded to
-     the screen height. The stuck rail only showed its bottom — the
-     documents — at the end of the discussion; it now scrolls on its own
-     down to the last document, the discussion does not move. */
+  /* Scroll messages and rail independently so the bottom of the rail stays reachable. */
   .thread-main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 24vw, 420px); grid-template-rows: minmax(0, 1fr); gap: 0 30px; overflow: hidden; padding-bottom: 0; }
   .thread-col { grid-column: 1; min-width: 0; min-height: 0; overflow-y: auto; padding-bottom: 24px; }
   .thread-rail { grid-column: 2; grid-row: 1; min-height: 0; overflow-y: auto; padding: 0 4px 24px 0; }
 }
 
-/* ===== The open thread — the message first, the input at the bottom =====
-   The thread column: the head (two lines), the action panels, the message
-   window (the only one to scroll, stuck to the bottom), the input. On the
-   right from 1200 px, what the thread knows in four cards — goal,
-   documents, participants, follow-up (wake-ups, decisions, details); below,
-   the same column as a sheet (⋯), with the thread's actions at the bottom.
-   Selectors go through #thread-main: they prevail over the previous rules
-   and over the Halo layer, further down. */
+/* Scoped through #thread-main so rules prevail over legacy layout selectors. */
 #thread-main { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding-bottom: 0; }
 #thread-main .thread-col { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0;
   overflow: hidden; padding-bottom: 0; }
 #thread-main .thread-col > :not(.thread-head, .thread-stream, .composer, .q-bubbles) { flex: none; max-height: 45%; overflow-y: auto; }
 
-/* -- The head -- */
 #thread-main .thread-head { display: block; flex: none; margin: 0; padding: 14px 6px 12px;
   border-bottom: 1px solid var(--edging); }
 #thread-main .th-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -81,12 +51,8 @@
 #thread-main .th-under .rail-jump:hover, #thread-main .th-under .rail-jump:focus-visible { color: var(--text); }
 #thread-main .th-under .rail-jump svg { width: 15px; height: 15px; }
 #thread-main .thread-vis { margin: 6px 0 0; }
-/* the wake-up pill and the thread identity at the head of the drawer only
-   exist on the phone (further down, `max-width: 640px`). */
 #thread-main .th-wakeup, #thread-main .rail-ident { display: none; }
 
-/* -- The message window: stuck to the bottom, short messages go down there
-   -- */
 #thread-main .thread-stream { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto;
   overscroll-behavior-y: contain; padding: 18px 6px 8px; scrollbar-width: thin; }
 #thread-main .thread-stream > .messages { margin-top: auto; }
@@ -96,16 +62,10 @@
   font: 500 13px var(--sans); cursor: pointer; box-shadow: 0 10px 26px -10px rgba(var(--shadow-rgb),.8); }
 #thread-main .stream-fresh[hidden] { display: none; }
 #thread-main .stream-fresh svg { width: 16px; height: 16px; }
-/* the pending question lives only once, whole, in its place in the thread;
-   its answer controls under its text, in the same amber edge. Answered or
-   closed, they go away: the card becomes a card again. */
 #thread-main .thread-stream .msg.request.attend > .pt-q-thread { margin: 0; padding: 10px 0 2px 12px;
   border: 0; border-left: 3px solid var(--warn); border-radius: 0; background: none; }
 #thread-main .thread-stream .msg.request.attend:not(.mine) > .msg-body { padding-bottom: 4px; }
 #thread-main .thread-stream .msg.request.attend > .pt-q-thread .pt-qhead { margin-top: 6px; }
-/* The bubble that brings back to it: on the right edge of the message
-   window, at the height of the question in the scroll — like a mark in the
-   bar. */
 #thread-main .q-bubbles { position: absolute; z-index: 4; width: 0; pointer-events: none; }
 #thread-main .q-bubble { position: absolute; right: 0; transform: translateY(-50%); pointer-events: auto;
   display: grid; place-items: center; width: 30px; height: 30px; padding: 0; cursor: pointer;
@@ -117,17 +77,11 @@
 #thread-main .q-bubble-n { position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px;
   border-radius: 99px; background: var(--warn); color: var(--on-accent); font: 700 10.5px/16px var(--sans); text-align: center; }
 @media (max-width: 640px) {
-  /* On the phone, under the thumb: bigger. */
   #thread-main .q-bubble { width: 40px; height: 40px; font-size: 18px; }
 }
 #thread-main .thread-stream .msg { margin-bottom: 20px; }
-/* An agent: its pill, its name, the text without a bubble. The user: their
-   bubble, on the right. The pill only lives in the thread (not in the
-   remarks of a document, which reuse the same messages). */
 .msg-av { display: none; }
 #thread-main .thread-stream .msg:not(.mine) { position: relative; padding-left: 37px; max-width: 80ch; }
-/* Large screen (>= 1800 px): an agent message gains the width of the
-   screen, up to 100ch (prose stays under 100 characters per line). */
 @media (min-width: 1800px) {
   #thread-main .thread-stream .msg:not(.mine) { max-width: 100ch; }
 }
@@ -135,7 +89,6 @@
   width: 26px; height: 26px; border-radius: 8px; font: 650 10px var(--sans); letter-spacing: .02em;
   color: var(--sess, var(--accent)); background: rgba(var(--accent-rgb),.14); border: 1px solid rgba(var(--accent-rgb),.28); }
 [data-theme="clair"] #thread-main .thread-stream .msg-av { color: var(--sess-light, var(--sess, var(--accent))); }
-/* the session is working — a green ring around its icon; nothing at rest. */
 #thread-main .thread-stream .msg-av.act-on { border-color: var(--live); outline: 2px solid rgba(var(--live-rgb),.55);
   outline-offset: 2px; }
 #thread-main .thread-stream .msg:not(.mine) > .msg-body { padding: 0; border: 0; border-radius: 0; background: none;
@@ -146,10 +99,6 @@
 #thread-main .thread-stream .msg.mine > * { max-width: 100%; min-width: 0; }
 #thread-main .thread-stream .msg.mine > .msg-body { padding: 10px 13px; border: 1px solid rgba(var(--accent-rgb),.42);
   border-radius: 16px 6px 16px 16px; background: var(--panel-2); box-shadow: none; font-size: 14.5px; line-height: 1.6; }
-/* Wide Markdown blocks (Mermaid diagrams, tables, code blocks, display math)
-   expand to the full width of the thread column so diagrams and tables are not
-   clipped to the narrow prose measure, while prose keeps its comfortable line
-   length. */
 .msg:has(.mermaid-block, .table-wrap, .code-block, pre, .math-block),
 #thread-main .thread-stream .msg:not(.mine):has(.mermaid-block, .table-wrap, .code-block, pre, .math-block) {
   max-width: none;
@@ -162,16 +111,10 @@
   max-width: 100%;
 }
 
-/* -- The input: at the bottom, always visible -- */
 #thread-main .thread-col .composer { position: static; z-index: auto; flex: none; margin: 0; padding: 4px 6px 18px;
   border: 0; background: var(--bg); }
 #thread-main .composer > .pt-management { max-height: 40dvh; }
 #thread-main .cmp-rac-top:empty { display: none; }
-/* on desktop, all shortcuts are seen — the row spans as many lines as
-   needed (it was on one line that scrolled without a bar, the end cut at
-   the right edge); a shortcut longer than the line wraps on its own line.
-   Slightly tighter pills, so that messages can still be read above when
-   there are many. */
 #thread-main .cmp-rac-top .cmp-shortcuts { flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 #thread-main .cmp-shortcuts .cmp-rac { flex: none; min-height: 30px; padding: 0 12px; border-radius: 99px;
   font-size: 12.5px; white-space: nowrap; }
@@ -200,23 +143,16 @@
 #thread-main .cmp-send { display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 36px; padding: 0 16px; border-radius: 11px; font-size: 13.5px; }
 #thread-main .cmp-send svg { display: none; width: 19px; height: 19px; }
-/* When the bar wraps on a narrow thread column, Send lands alone on its
-   line: keep it at the right edge instead of the left. Scoped to the bar —
-   on the phone Send moves into the box row (`thumbMq`) and is untouched. */
+/* Right-align Send when bar wraps on narrow columns; mobile moves Send into box row. */
 #thread-main .cmp-bar .cmp-send { margin-left: auto; }
 #thread-main .cmp-more { display: none; }
 #thread-main .cmp-rac-top .pt-more { display: none; }
 #thread-main .composer > .cmp-stat, #thread-main .composer > .secret-panneau { margin-top: 8px; }
-/* Between the phone (max-width: 899px, `thumbMq`) and wide desktop
-   (min-width: 1200px) the thread column is narrow: keep the bar on one line
-   by dropping the kbd hint and the tool labels (icon only, the `title`
-   stays). Same band as the rail breakpoint further down. */
+/* Narrow desktop band (900-1199 px): drop kbd hints and text labels so bar fits one line. */
 @media (min-width: 900px) and (max-width: 1199px) {
   #thread-main .cmp-kbd, #thread-main .cmp-tool > span { display: none; }
 }
 
-/* -- The right column: four cards, in this order (documents.js places its
-   own last) -- */
 #thread-main .thread-rail { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto;
   overscroll-behavior: contain; scrollbar-width: thin; }
 #thread-main .thread-rail > .card { margin: 0; flex: none; transition: box-shadow .3s ease, border-color .3s ease; }
@@ -265,8 +201,6 @@
 #thread-main .rail-handle { display: none; }
 #thread-main .rail-veil[hidden] { display: none; }
 
-/* Wide desktop: three columns — the list, the thread, what the thread
-   knows. */
 @media (min-width: 1200px) {
   #thread-main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(290px, 22vw, 340px);
     grid-template-rows: minmax(0, 1fr); gap: 0 22px; }
@@ -274,7 +208,6 @@
   #thread-main > .thread-rail { grid-column: 2; grid-row: 1; padding: 2px 4px 20px 0; }
   #thread-main > .thread-rail > .rail-head, #thread-main > .thread-rail > .rail-actions, #thread-main > .rail-veil { display: none; }
 }
-/* Below: the right column as a sheet, over the thread. */
 @media (max-width: 1199px) {
   #thread-main > .thread-rail { position: fixed; z-index: 50; visibility: hidden; padding: 0 14px 20px;
     background: var(--bg); border: 1px solid var(--edging);
@@ -284,7 +217,6 @@
   #thread-main > .thread-rail > .rail-head { position: sticky; top: 0; z-index: 2; margin: 0 -14px; padding: 12px 14px 8px;
     background: var(--bg); }
   #thread-main > .rail-veil { position: fixed; inset: 0; z-index: 49; background: rgba(var(--shadow-rgb),.55); }
-  /* Opened by ⋯: the actions first, the cards below. */
   #thread-main > .thread-rail > .rail-actions { order: 1; }
 }
 @media (min-width: 900px) and (max-width: 1199px) {
@@ -292,9 +224,6 @@
     transform: translateX(100%); }
 }
 @media (max-width: 899px) {
-  /* Phone: the open thread takes the screen — the application bar fades
-     away (the thread head carries the way back), the input is under the
-     thumb. */
   #app:has(#view-threads.on .threads-layout.detail) { padding-bottom: 0; transition: none !important; }
   #app:has(#view-threads.on .threads-layout.detail) .top { display: none; }
   #view-threads.on:has(.threads-layout.detail) { height: 100%; padding: 0; }
@@ -348,11 +277,6 @@
   #thread-main .ligne > summary { min-height: 44px; }
   #thread-main .th-under .rail-jump { min-height: 36px; }
 }
-/* on the phone, the thread head fits in one line — back, cut title, wake-up
-   pill, ⋯; each target is 44 px. The rest (whole title, participants,
-   labels, number, activity, documents, wake-ups) is read in the "The
-   thread" drawer (⋯ or a tap on the title). "Join" and "Follow", actions to
-   take, move to a line of their own. */
 @media (max-width: 640px) {
   #thread-main .thread-head { padding: calc(5px + env(safe-area-inset-top)) 8px 5px; }
   #thread-main .th-line { flex-wrap: wrap; gap: 2px 4px; }
@@ -380,17 +304,11 @@
   #thread-main > .thread-rail, #thread-main > .thread-rail.ouvert, #thread-main .ligne > summary::after { transition: none; }
 }
 
-/* a thread without an agent — humans among themselves. Neither the agent
-   shortcuts (row, desktop "Shortcuts", section of the phone tray), nor
-   "waiting" under the messages: they come back as soon as an agent enters
-   the thread (fil.js, `filSansAgent`). */
 #thread-main .thread-col.without-agent .cmp-shortcuts,
 #thread-main .thread-col.without-agent .cmp-rac-manage,
 #thread-main .thread-col.without-agent .cmp-pl-r,
 #thread-main .thread-col.without-agent .msg-dlv:not(.delivered):not(.lu) { display: none; }
 
-/* The thread window (?frame=window, "Open in its own window"): the thread alone, with no
-   header, no thread list and no back button; the thread column takes the whole window. */
 html.frame-window header.top,
 html.frame-window .thread-side,
 html.frame-window .thread-back { display: none !important; }

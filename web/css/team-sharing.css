@@ -1,4 +1,3 @@
-/* ===== People: organizations, teams, invitations ===== */
 #view-personnes { max-width: 760px; margin: 0 auto; }
 .pp-title { font-size: 13.5px; font-weight: 600; margin-bottom: 6px; }
 .pp-title .faint { font-weight: 400; }
@@ -7,7 +6,6 @@
 .pp-line:first-of-type { border-top: none; }
 .pp-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; flex: 1 1 160px; min-width: 0; }
 .pp-who .faint { font-size: 12.5px; }
-/* the e-mail address next to the name; a long address wraps. */
 .pp-email { overflow-wrap: anywhere; }
 .pp-full { flex-basis: 100%; }
 .pp-full:empty { display: none; }
@@ -39,12 +37,10 @@
 .pp-leave { margin: 18px 2px 0; }
 .pp-platform { margin-top: 26px; }
 .pp-orgs { margin-bottom: 4px; }
-/* rename the organization, the address on arrival. */
 .pp-rename { margin-left: 8px; font-size: 12.5px; font-weight: 400; }
 .pp-renaming { margin: 0 0 10px; }
 .pp-address { display: flex; flex-direction: column; gap: 2px; }
 .pp-address b { overflow-wrap: anywhere; }
-/* The arrival of a guest: the code screen, as a form. */
 .pp-arrival { max-width: 360px; align-items: stretch; gap: 12px; }
 .pp-arrival .wordmark, .pp-arrival .lock-title { align-self: center; }
 .pp-arrival .field { margin-top: 0; }
@@ -53,8 +49,6 @@
 .pp-actions .btn { flex: 1 1 auto; }
 .pp-toggle, .lock-invitation { align-self: center; font-size: 13px; }
 
-/* ===== Connection log ===== */
-/* "My ways to sign in", above the log. */
 .cx-means-card { margin-bottom: 18px; }
 .cx-means-card .hint { margin: 8px 0 0; }
 .cx-strip[hidden] { display: none; }
@@ -71,13 +65,11 @@
 .pt-command { display: block; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .cx-time { min-width: 0; } }
 
-/* ===== Availability: the edit form and the withdrawal strip of a loan ===== */
 .availability-form, .availability-withdrawal { margin-top: 8px; }
 .availability-form .field { margin-top: 8px; }
 .availability-form .field input, .availability-form .field select { width: 100%; max-width: 360px; }
 .availability-stop { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; min-height: 34px; }
 
-/* The user's loans in the Manage drawer of a team card: one line per agent. */
 .pp-team-loans { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .team-agent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
   padding: 10px 12px; margin-top: 8px; border-radius: 10px;
@@ -87,13 +79,11 @@
 .team-agent-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13.5px; }
 .team-agent-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
 
-/* Machines card: discreet read-only summary line when agents are shared */
 .mc-lent-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
   padding: 6px 12px 2px; font-size: 12.5px; color: var(--muted); }
 .mc-lent-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
   color: var(--accent); background: rgba(var(--accent-rgb), .10); border: 1px solid rgba(var(--accent-rgb), .32); }
 
-/* Team thread: header badge, grouped participants, "lent by" markers */
 .th-team-pill { flex: none; }
 .thread-people { min-width: 0; max-width: 100%; overflow: hidden; }
 .people.people-team { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 100%; min-width: 0; }
@@ -112,7 +102,6 @@
   color: var(--accent); background: rgba(var(--accent-rgb), .10); border: 1px solid rgba(var(--accent-rgb), .30); }
 .msg-lent-agent { border-left: 2px solid rgba(var(--accent-rgb), .55); padding-left: 10px; }
 
-/* Team thread: pending agent invites in Participants */
 .ppl.ppl-pending { flex-direction: column; align-items: stretch; gap: 4px; width: 100%;
   border: 1px dashed rgba(var(--warn-rgb), .55); background: rgba(var(--warn-rgb), .06); }
 .ppl-pending-av { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
@@ -122,7 +111,6 @@
 .ppl-pending-decide { font-size: 12px; font-weight: 600; color: var(--accent); text-decoration: none; }
 .ppl-pending-decide:hover { text-decoration: underline; }
 
-/* "For You" — 1-click pending team agent invite approval cards */
 .pt-pinv-list { display: flex; flex-direction: column; gap: 14px; margin: 8px 0 18px; }
 .pt-pinv-card { border: 1px solid rgba(var(--accent-rgb), .38); background: var(--panel);
   border-radius: 14px; padding: 18px 20px; }
@@ -152,7 +140,6 @@
 .pt-pinv-opt-desc { margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--muted); flex: 1; }
 .pt-pinv-btn { align-self: flex-start; }
 .pt-pinv-hints { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: var(--faint); }
-/* Guest gateway proposals reuse the pending-invite card; only the actions and the result differ. */
 .pt-gwp-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
 .pt-gwp-result { display: flex; flex-direction: column; gap: 8px; }
 .pt-gwp-field { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
@@ -161,8 +148,6 @@
   font-size: 13px; overflow-wrap: anywhere; user-select: all; }
 @media (max-width: 780px) { .pt-pinv-grid { grid-template-columns: 1fr; } }
 
-/* "For You" — one alert line per session beyond the context threshold (the
-   sessions' context lives in Sessions). */
 .pt-alerts { display: grid; gap: 6px; margin: 4px 0 14px; }
 .pt-alert-ctx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px;
   border: 1px solid rgba(var(--alert-rgb),.45); border-radius: 10px; background: rgba(var(--alert-rgb),.06); font-size: 13.5px; }

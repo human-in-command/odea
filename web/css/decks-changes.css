@@ -1,27 +1,16 @@
-/* Odea v2 — decks-changes.css: what a new version of a block changed
-   (travail-marge.js). In the text, the added or changed sentences are
-   highlighted in yellow, as commented passages are in blue, and a pill says
-   the removed sentences; on the passage's card, a "Passage modifié en vN"
-   band shows the previous text on demand. The yellow is that of the --warn
-   token, in both themes. Loaded after odea.css (index.html): at equal
-   specificity, these rules prevail over those of mark.trv-pas, and those of
-   mark.trv-pas.on/.actif are taken up again higher for a yellow sentence of
-   a passage. */
+/* Loaded after odea.css (web/index.html): equal specificity overrides mark.trv-pas, while
+   mark.trv-pas.on/.actif rules reapply for modified sentences inside a passage. */
 
 .trv { --edit: var(--trv-edit); --edit-strong: var(--trv-edit-strong); --edit-stroke: var(--trv-edit-stroke); }
 
-/* an added or changed sentence */
 mark.trv-mod { padding: 1px 0; border-radius: 2px; border-bottom: 2px solid var(--edit-stroke); background: var(--edit); color: inherit; }
 mark.trv-mod.trv-pas.on, mark.trv-mod.trv-pas.actif { background: var(--edit-strong); }
 code mark.trv-mod, td mark.trv-mod, th mark.trv-mod { padding: 0; }
 
-/* "− 1 phrase retirée" where text disappeared */
 .trv-withdrawal { display: inline-flex; align-items: center; margin-left: 6px; padding: 0 7px; border-radius: 8px;
   border: 1px dashed rgba(var(--warn-rgb),.7); background: rgba(var(--warn-rgb),.08); color: var(--warn);
   font: 500 11px var(--mono); line-height: 1.6; white-space: nowrap; vertical-align: 1px; cursor: help; }
 
-/* the card of a modified passage: the yellow band, the previous text under
-   it */
 .trv-pc.edit-v { border-color: rgba(var(--warn-rgb),.45); }
 .trv-mod-strip { margin-top: 10px; padding: 9px 10px; border-radius: 10px; border: 1px solid rgba(var(--warn-rgb),.5);
   background: rgba(var(--warn-rgb),.08); }

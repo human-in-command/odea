@@ -1,8 +1,3 @@
-/* Odea v2 — static/css/readers.css: universal viewer, 100% front (PDF.js,
-   Word .docx, SheetJS spreadsheet, PowerPoint .pptx, OpenDocument, EPUB,
-   ZIP, SVG, JSON, Diff, highlighted code). 100% Halo theme tokens
-   (tests/front/shell/theme.test.mjs: no hardcoded colour). */
-
 html.lct-open, html.lct-open body { overflow: hidden; }
 
 .lct-veil {
@@ -53,7 +48,6 @@ html.lct-open, html.lct-open body { overflow: hidden; }
   font-size: 13.5px; color: var(--muted); max-width: 480px;
 }
 
-/* -- Layout with a side panel (PDF, DOCX outline, PPTX thumbnails, ZIP) -- */
 .lct-split {
   flex: 1; min-height: 0; display: grid;
   grid-template-columns: clamp(200px, 18vw, 280px) minmax(0, 1fr);
@@ -85,8 +79,6 @@ html.lct-open, html.lct-open body { overflow: hidden; }
   .lct-main { padding: 12px; }
 }
 
-/* -- PDF.js: scrolling pages + selectable text layer
-   ------------------------- */
 .lct-pdf-stream {
   display: flex; flex-direction: column; align-items: stretch; gap: 18px;
   padding: 20px 14px 48px;
@@ -114,8 +106,6 @@ html.lct-open, html.lct-open body { overflow: hidden; }
   background: var(--panel); color: var(--faint); border: 1px solid var(--line);
 }
 
-/* -- Rich document: Word (.docx), OpenDocument (.odt), EPUB, Markdown
-   -------- */
 .lct-page-doc {
   width: min(820px, 100%); margin: 0 auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
@@ -147,8 +137,6 @@ html.lct-open, html.lct-open body { overflow: hidden; }
 }
 .lct-page-doc th, .lct-slide-table th { background: var(--panel-2); font-weight: 650; }
 
-/* -- Spreadsheet (SheetJS .xlsx / .xls / .ods / .csv / .tsv)
-   ----------------- */
 .lct-tabs-bar {
   flex: none; display: flex; align-items: center; gap: 5px; overflow-x: auto;
   padding: 7px 16px; background: var(--panel-2); border-bottom: 1px solid var(--line);
@@ -177,8 +165,6 @@ html.lct-open, html.lct-open body { overflow: hidden; }
 .lct-table thead .col-num { z-index: 3; }
 .lct-table tbody tr:hover td { background: rgba(var(--accent-rgb), .06); }
 
-/* -- PowerPoint (.pptx) & Impress (.odp) presentations
-   ----------------------- */
 .lct-slide-scène {
   display: flex; flex-direction: column; align-items: center; gap: 16px;
   max-width: 1060px; margin: 0 auto; width: 100%;
@@ -206,8 +192,6 @@ html.lct-open, html.lct-open body { overflow: hidden; }
 }
 .lct-slide-notes-t { font: 700 10.5px var(--mono); text-transform: uppercase; color: var(--faint); margin-bottom: 4px; }
 
-/* -- Highlighted code (Highlight.js), Diff, JSON & SVG
-   ----------------------- */
 .lct-code-frame {
   width: min(1140px, 100%); margin: 18px auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
@@ -222,7 +206,6 @@ html.lct-open, html.lct-open body { overflow: hidden; }
 .lct-code-src { padding: 0 14px; white-space: pre; color: var(--text); vertical-align: top; }
 .lct-code-frame.wrap .lct-code-src { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* Highlight.js classes mapped to Halo tokens (>= 4.5:1 dark & light) */
 .lct-code-frame .hljs-keyword, .lct-code-frame .hljs-selector-tag, .lct-code-frame .hljs-built_in { color: var(--accent); font-weight: 600; }
 .lct-code-frame .hljs-string, .lct-code-frame .hljs-attr, .lct-code-frame .hljs-addition { color: var(--live); }
 .lct-code-frame .hljs-number, .lct-code-frame .hljs-literal, .lct-code-frame .hljs-variable, .lct-code-frame .hljs-template-variable { color: var(--warn); }
@@ -230,7 +213,6 @@ html.lct-open, html.lct-open body { overflow: hidden; }
 .lct-code-frame .hljs-comment, .lct-code-frame .hljs-quote, .lct-code-frame .hljs-meta { color: var(--faint); font-style: italic; }
 .lct-code-frame .hljs-deletion { color: var(--bad); }
 
-/* Unified diff */
 .lct-diff-file {
   width: min(1140px, 100%); margin: 16px auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
@@ -248,7 +230,6 @@ html.lct-open, html.lct-open body { overflow: hidden; }
 .lct-diff-tr.hunk td { background: rgba(var(--accent-rgb), .1); color: var(--accent); font-weight: 600; }
 .lct-diff-tr.meta td { color: var(--faint); }
 
-/* Tree JSON */
 .lct-json-tree {
   width: min(1040px, 100%); margin: 18px auto; padding: 18px 22px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
@@ -262,7 +243,6 @@ html.lct-open, html.lct-open body { overflow: hidden; }
 .lct-json-bool { color: var(--accent); font-weight: 600; }
 .lct-json-null { color: var(--faint); font-style: italic; }
 
-/* Safe SVG preview */
 .lct-svg-scène {
   flex: 1; width: 100%; display: grid; place-items: center; padding: 28px; overflow: auto;
 }
@@ -275,8 +255,6 @@ html.lct-open, html.lct-open body { overflow: hidden; }
 .lct-svg-frame.clair { background: var(--text); }
 [data-theme="clair"] .lct-svg-frame.clair { background: var(--panel); }
 .lct-svg-img { max-width: 100%; max-height: min(70dvh, 720px); height: auto; object-fit: contain; display: block; transform-origin: center; }
-
-/* ==================== VIEWER ALREADY OPEN IN PLACE (.lct-inline) ==================== */
 
 .lct-inline {
   width: 100%; min-width: 0;
@@ -309,7 +287,6 @@ html.lct-open, html.lct-open body { overflow: hidden; }
 }
 .lct-inline-body .lct-state { padding: 22px 16px; }
 
-/* Heights adapted per family when reading in place */
 .lct-inline[data-mode="pdf"] .lct-inline-body { height: clamp(360px, 60dvh, 820px); }
 .lct-inline.compact[data-mode="pdf"] .lct-inline-body,
 .trv-section.cols-2 .lct-inline[data-mode="pdf"] .lct-inline-body,
@@ -357,23 +334,19 @@ html.lct-open, html.lct-open body { overflow: hidden; }
   .lct-inline[data-mode="zip"] .lct-split { grid-template-columns: 1fr; }
 }
 
-/* In compositions (Page mode): .trv-bl-meta sits under the viewer without
-   ever covering the buttons */
+/* Keep overlay metadata click-through until card is hovered or focused. */
 .trv-bl-meta { pointer-events: none; }
 .trv-bl:hover .trv-bl-meta, .trv-bl:focus-within .trv-bl-meta, .trv-bl.foc .trv-bl-meta { pointer-events: auto; }
 .trv-bl:has(.lct-inline) { padding-bottom: 10px; }
 .trv-bl:has(.lct-inline) .trv-bl-meta { position: static; margin-top: 8px; }
 .trv-file:has(.lct-inline-leg) + .trv-leg { display: none; }
 
-/* In the thread's Files (/fils/<id>/fichiers): wide cards to read each
-   document directly */
 .fich-grid:has(.lct-inline) {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
 }
 .piece.attachment-reader-host { width: min(860px, 100%); padding: 0; background: none; border: 0; }
 
-/* By finger, iOS zooms in below 16 px (odea.css holds every entry field to
-   16 px on touch screens). */
+/* 16 px prevents iOS Safari zoom on coarse-pointer focus. */
 @media (pointer: coarse) {
   .lct-rech, .lct-inline-top .lct-rech { font-size: 16px; }
 }

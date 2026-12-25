@@ -1,9 +1,3 @@
-/* ===== Emoji reactions on a message =====
-   At rest, the pills alone under the message (emoji + number; one's own in
-   periwinkle). On hover, a corner button opens the palette of six, the
-   label under the hovered emoji; on the phone, a long press lifts the
-   message above a veil, the palette above. Theme tokens only: dark and
-   light follow. */
 .msg.rx-ok { position: relative; }
 .rx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .rx:empty { display: none; }
@@ -14,7 +8,6 @@
 .rx-p:hover, .rx-p:focus-visible { border-color: rgba(var(--accent-rgb),.55); color: var(--text); }
 .rx-p .e { font-size: 14px; line-height: 1; }
 .rx-p.own-one { border-color: rgba(var(--accent-rgb),.6); background: rgba(var(--accent-rgb),.16); color: var(--accent); }
-/* "Who reacted", on hovering a pill. */
 .rx-bubble { position: absolute; bottom: calc(100% + 8px); left: -4px; z-index: 30;
   width: max-content; max-width: 280px; padding: 8px 11px; border-radius: 10px; text-align: left;
   background: var(--panel); border: 1px solid var(--edging); box-shadow: 0 10px 28px rgba(var(--shadow-rgb),.5);
@@ -27,9 +20,6 @@
 .rx-bubble .q { color: var(--text-strong); font-weight: 600; }
 .msg.mine .rx-bubble { left: auto; right: -4px; }
 .msg.mine .rx-bubble::after { left: auto; right: 16px; }
-/* The "react" button in the head (before the ⋯ menu), and "+" after the
-   pills. The head button is always visible, discreet at rest, full on
-   hover; "+" stays on hover. */
 .rx-palette-wrap { position: relative; display: inline-flex; align-self: center; }
 .rx-add { display: inline-grid; place-items: center; width: 28px; height: 22px; padding: 0; margin: 0;
   border: 1px solid transparent; border-radius: 6px; background: none; color: var(--faint);
@@ -46,8 +36,7 @@
   background: var(--panel); }
 .msg.rx-ok.hovered { background: rgba(var(--accent-rgb),.045); border-radius: 10px;
   box-shadow: 0 0 0 6px rgba(var(--accent-rgb),.045); }
-/* The palette (mounted on document.body as a fixed portal so it is never clipped by the
-   scrolling message container). */
+/* Fixed portal on document.body prevents clipping by the scrolling message container. */
 .rx-palette { position: fixed; z-index: 90; top: 0; left: 0; --rx-w: min(324px, calc(100vw - 32px));
   max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow-y: auto;
   display: flex; flex-direction: column; gap: 6px; padding: 6px;
@@ -61,17 +50,12 @@
 .rx-palette button.pose { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb),.6); background: rgba(var(--accent-rgb),.12); }
 .rx-palette .lib { text-align: center; padding: 0 6px 2px; font: 400 12px var(--sans); color: var(--muted); min-height: 16px; }
 .rx-palette .lib b { color: var(--text); font-weight: 600; }
-/* On the phone: no hover, long press; the message lifted above a veil, the
-   palette above it. */
 @media (hover: none) {
   .rx-more { display: none; }
   .rx-add { position: relative; }
   .rx-add::after { content: ''; position: absolute; inset: -11px -2px; }
 }
-/* on the phone, "react" and ⋯ of a message are each 44 × 44 (26 × 22 and 28
-   × 22 before), side by side without touching; the negative margins keep
-   the height of the message head. Their invisible enlarged areas, which
-   overlapped, no longer have a reason to exist. */
+/* 44x44 mobile touch targets without growing head height or overlapping ::after hitboxes. */
 @media (max-width: 640px) {
   .msg-head .rx-add, .msg-head .msg-reply-b, .msg-head .msg-menu-b { width: 44px; min-width: 44px; height: 44px;
     margin-top: -11px; margin-bottom: -11px; }
@@ -91,7 +75,6 @@
 .rx-palette.tel .ligne { gap: 4px; }
 .rx-palette.tel button { width: 48px; height: 48px; font-size: 26px; }
 
-/* full emoji selector (message reactions + chat bar). */
 .rx-palette button.rx-all { font: 600 17px var(--sans); color: var(--muted); }
 .rx-palette button.rx-all:hover, .rx-palette button.rx-all[aria-expanded="true"] { color: var(--text); background: rgba(var(--accent-rgb),.18); }
 .rx-full { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--edging);

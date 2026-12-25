@@ -1,4 +1,3 @@
-/* The start notice (#boot in index.html), on screen until app.js takes over. */
 .boot {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 16px; min-height: 100dvh; padding: 20px; text-align: center; color: var(--muted);
@@ -6,8 +5,7 @@
 .boot p { margin: 0; }
 html[lang="fr"] .boot [lang="en"], html[lang="en"] .boot [lang="fr"] { display: none; }
 .boot-failed { display: none; color: var(--text); }
-/* A start that neither ends nor fails: the retry shows up after a while, without script.
-   !important: the wait is a delay, not a motion, "reduce motion" must not cancel it. */
+/* !important: animation delays the retry reveal without script; reduced-motion must not cancel it. */
 .boot-retry {
   display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
   animation: boot-retry-wait 0s 15s backwards !important;

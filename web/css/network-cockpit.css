@@ -1,11 +1,3 @@
-/* ===== Network view: blended cockpit frame, welded top notches, and collapsible right dock =====
-   Desktop (>= 900 px): rounded cockpit frame with edge-welded beveled notches for top controls
-   (top-left view tools, top-center quick filters) and a mid-height collapsible right-edge dock
-   (Layers / Shared threads) that stays folded by default so the 3D scene and top-right 1:1
-   thread dialog remain unobstructed. Mobile (< 900 px) stays inline and untouched.
-   Uses only existing CSS tokens (zero hardcoded colors, zero clip-path). */
-
-/* Shared panel typography & controls (desktop & mobile) */
 .ov-cockpit-panel {
   display: flex;
   flex-direction: column;
@@ -75,7 +67,6 @@
 .ov-cockpit-body::-webkit-scrollbar { width: 6px; }
 .ov-cockpit-body::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
 
-/* Mobile (< 900 px): keep the dock inline and immediately usable without the desktop rail */
 @media (max-width: 899px) {
   .ov-cockpit-handle,
   .ov-cockpit-collapse {
@@ -86,7 +77,6 @@
   }
 }
 
-/* Desktop (>= 900 px): cockpit frame + welded edge notches */
 @media (min-width: 900px) {
   #view-reseau.on {
     padding: 4px 10px 10px;
@@ -97,7 +87,6 @@
     overflow: hidden;
   }
 
-  /* Welded top notches: flush to the top border with beveled side wings (no clip-path). */
   #view-reseau .ov-grid .graph-tools {
     top: 0;
     left: 26px;
@@ -139,7 +128,6 @@
     transform-origin: top right;
   }
 
-  /* Top-center quick filters notch */
   #view-reseau .ov-grid .graph-tools.graph-filter {
     left: 50%;
     transform: translateX(-50%);
@@ -159,7 +147,6 @@
     padding: 4px 0;
   }
 
-  /* Popovers aligned neatly under the welded top notches */
   #view-reseau .gstyle-pop {
     top: 42px;
     left: 20px;
@@ -170,7 +157,6 @@
     z-index: 8;
   }
 
-  /* Discreet bottom controls tucked closer to the bottom cockpit border */
   #view-reseau .ov-timeline {
     bottom: 12px;
   }
@@ -193,7 +179,6 @@
     bottom: 72px;
   }
 
-  /* Collapsible right-edge cockpit dock, centered vertically at mid-height */
   #view-reseau .ov-sharing-dock {
     position: absolute;
     top: 50%;
@@ -208,7 +193,6 @@
     z-index: 6;
   }
 
-  /* Folded vertical notch welded to the right border */
   .ov-cockpit-handle {
     position: relative;
     display: flex;
@@ -291,7 +275,6 @@
     color: var(--text);
   }
 
-  /* Unfolded right cockpit wing: compact 2-tab panel welded to the right border */
   #view-reseau .ov-cockpit-panel {
     position: relative;
     width: 296px;
@@ -333,7 +316,6 @@
     outline-offset: 1px;
   }
 
-  /* Editorial subtle gold hairline accent on the active right cockpit wing */
   :root[data-palette="editorial"] #view-reseau .ov-cockpit-panel {
     border-color: var(--or-2);
     border-right: 0;
@@ -376,7 +358,6 @@
   }
 }
 
-/* ===== Network view sharing dock (Layers, Shared threads) ===== */
 .ov-sharing-dock {
   display: flex; flex-direction: column; gap: 10px;
 }
@@ -398,7 +379,6 @@
   box-shadow: inset 0 1px 0 var(--glass-reflection), 0 12px 32px -14px rgba(var(--shadow-rgb), .6);
 }
 
-/* Layers switches */
 .ov-layers-list { display: flex; flex-direction: column; gap: 2px; }
 .ov-layer-row {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -422,7 +402,6 @@
 .ov-layer-input:checked + .ov-switch::after { transform: translateX(14px); }
 .ov-layer-input:focus-visible + .ov-switch { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 
-/* Shared threads list */
 .ov-st-list { display: flex; flex-direction: column; gap: 6px; }
 .ov-st-row {
   width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 8px;
@@ -447,7 +426,6 @@
 .ov-st-badge.is-private { color: var(--muted); border-color: var(--line); background: var(--panel); }
 .ov-st-empty { font-size: 12px; color: var(--muted); }
 
-/* Scene labels: organization halo & teammate without machine */
 .ov-grid .glabel.depot.organisation {
   display: inline-flex; flex-direction: column; align-items: center; gap: 1px;
   text-transform: none; letter-spacing: .04em;
@@ -465,7 +443,6 @@
   font-size: 10px; color: var(--muted); font-weight: 400;
 }
 
-/* Labels of the 3D scene: line in the theme's hue, sharp shadow. */
 .ov-grid .glabel {
   border: var(--da-filet) solid var(--edging); border-radius: var(--da-radius);
   box-shadow: 0 0 0 1px rgba(var(--bg-rgb),.55), 0 8px 18px -12px rgba(var(--shadow-rgb),.9);

@@ -1,12 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — activity-threads-pure.js: the thread side of session activity: which open threads
- * are busy (directly, or through explicit parent links), the working threads the server serves,
- * and the words of the thread marks (working agents, background jobs).
- *
- * Pure logic, no DOM, no network, no import of a screen module: unit tests in
- * tests/front/activity/transitive-working.test.mjs.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { activityName, sessionBackgroundJob, sessionWorking } from './activity-pure.js';
@@ -18,14 +10,7 @@ import { activityName, sessionBackgroundJob, sessionWorking } from './activity-p
 /** @typedef {import('./activity-pure.js').TransitiveEntry} TransitiveEntry */
 
 /**
- * Unlimited-depth cycle-safe walk over open threads and active agent participants:
- * returns a Map<threadId, { direct: boolean, via: string | null }> for every open thread
- * where at least one participant is currently busy (working or running a background job),
- * plus every thread reachable upward through explicit parent links (parent_thread_id,
- * parent_id, refers_to), however deep.
- *
- * The busy state never spreads sideways: two agents sharing an open thread without a human
- * do not light each other's threads unless an explicit parent link connects them.
+ * Walks upward via explicit parent links only; never propagates sideways to peer threads.
  * @param {ThreadItem[] | null | undefined} threads
  * @param {Iterable<number> | null | undefined} busySessionIds
  * @param {Iterable<string>} [busyHandles]
@@ -81,8 +66,6 @@ export function transitiveWorkingThreads(threads, busySessionIds, busyHandles = 
       prev.agents.push(sourceName);
     }
   };
-  // Mark a thread and walk its explicit parent chain upward, cycle-safe; every ancestor
-  // is marked indirect.
   /**
    * @param {ThreadItem} t
    * @param {boolean} direct
@@ -122,7 +105,6 @@ export function transitiveWorkingThreads(threads, busySessionIds, busyHandles = 
   let head = 0;
   while (head < queue.length) {
     const { key, direct, sourceName } = queue[head++];
-    // Direct participation only: peers sharing the thread are never re-enqueued.
     for (const t of (threadsByAgent.get(key) || [])) {
       markWithParents(t, direct, sourceName);
     }
@@ -131,10 +113,7 @@ export function transitiveWorkingThreads(threads, busySessionIds, busyHandles = 
 }
 
 /**
- * Parses server-computed `working_threads` from GET /api/v3/activity into a
- * Map<threadId, { direct: boolean, via: string | null, working_agents: string[] }>.
- * Returns null when the field is absent (e.g. legacy backend) so callers can fall back
- * cleanly to client-side transitive calculation.
+ * Returns null when working_threads is absent (legacy backend) for client fallback.
  * @param {ActivityResponse | null | undefined} data
  * @returns {Map<number, { direct: boolean, via: string | null, working_agents: string[] }> | null}
  */
@@ -160,9 +139,6 @@ export function parseServerWorkingThreads(data) {
 }
 
 /**
- * Parses server-computed `working_threads` from GET /api/v3/activity into a
- * Map<threadId, { background_job_agents: string[] }> for threads with an active
- * background job. Returns null when `working_threads` is absent.
  * @param {ActivityResponse | null | undefined} data
  * @returns {Map<number, { background_job_agents: string[] }> | null}
  */
@@ -184,7 +160,6 @@ export function parseServerBackgroundJobThreads(data) {
 }
 
 /**
- * Accessible tooltip / aria-label for a thread background-job pulsing dots indicator.
  * @param {{ background_job_agents?: string[] | null } | null | undefined} info
  * @returns {string}
  */
@@ -198,8 +173,6 @@ export function backgroundJobLabel(info) {
 }
 
 /**
- * Extracts normalized background-job info from a thread object served by
- * GET /api/v3/threads or GET /api/v3/ui/for-you.
  * @param {Partial<Pick<ThreadItem, 'has_background_job' | 'background_job_agents'>> | null | undefined} thread
  * @returns {{ active: boolean, background_job_agents: string[], label: string }}
  */
@@ -215,7 +188,6 @@ export function threadBackgroundJobInfo(thread) {
 }
 
 /**
- * Accessible tooltip / aria-label for a thread spinning-diamond activity indicator.
  * @param {{ direct?: boolean, via?: string | null, working_agents?: string[] } | null | undefined} info
  * @returns {string}
  */
@@ -231,8 +203,6 @@ export function workingDiamondLabel(info) {
 }
 
 /**
- * Extracts normalized working-agent info from a thread object served by
- * GET /api/v3/threads or GET /api/v3/ui/for-you.
  * @param {Partial<Pick<ThreadItem, 'has_working_agent' | 'working_via' | 'working_agents'>> | null | undefined} thread
  * @returns {{ active: boolean, direct: boolean, via: string | null, working_agents: string[], label: string }}
  */
@@ -252,8 +222,6 @@ export function threadWorkingInfo(thread) {
 }
 
 /**
- * The threads made busy by the sessions of the index: the threads of the working sessions, and
- * the threads of the sessions on a background job (each session named as the walk shows it).
  * @param {ThreadItem[]} threads
  * @param {Map<number, ActivitySession>} parId
  * @returns {{ working: Map<number, TransitiveEntry>,

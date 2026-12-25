@@ -1,13 +1,9 @@
 // @ts-check
-// What the guest page shows and what it may call, from the guest's rights. DOM-free.
-// The server gives `permissions` (one of four closed modes) and, on the answers that carry
-// it, `allowed` (the capabilities of the mode). When `allowed` is there it is followed; a
-// known mode without it uses the matrix below; an unknown mode with nothing to follow shows
-// one sentence and calls nothing beyond the access metadata (#1741).
+// Follow server `allowed` capabilities when present; fall back to `permissions` matrix
+// or show one notice and block calls beyond /me (#1741).
 
 export const KNOWN_RIGHTS = ['read_write', 'read_only', 'write_only', 'read_ask'];
 
-/** The capabilities of each known mode (section 7 of the guest API guide). */
 const CAPABILITIES = {
   read_write: ['read', 'write', 'ask', 'deposit a document', 'wait'],
   read_only: ['read', 'wait'],
@@ -15,7 +11,6 @@ const CAPABILITIES = {
   read_ask: ['read', 'ask', 'wait'],
 };
 
-/** The routes a capability opens, as "METHOD /path"; an identifier is written {id}. */
 const ROUTES = {
   read: ['GET /thread', 'GET /documents/{id}'],
   wait: ['GET /wait'],
@@ -24,12 +19,9 @@ const ROUTES = {
   'deposit a document': ['POST /documents'],
 };
 
-/** Open in every mode: the access metadata, and the activation of the code. */
 const ALWAYS = ['GET /me', 'POST /activate'];
 
 /**
- * The route key of a call: the method, then the path without its query, with a document
- * identifier written {id}.
  * @param {string} method
  * @param {string} path
  * @returns {string}
@@ -40,7 +32,6 @@ export function routeKey(method, path) {
 }
 
 /**
- * Whether a call may be made with these routes.
  * @param {string[]} calls
  * @param {string} method
  * @param {string} path
@@ -50,10 +41,8 @@ export function callAllowed(calls, method, path) {
   return calls.includes(routeKey(method, path));
 }
 
+// `closed` stays undefined until a thread response sets it (write-only learns it on thread_closed).
 /**
- * What the page shows, from the rights it knows.
- * `closed` is undefined until a thread answer says it (after a reload, a write-only access
- * learns it at its first refused send, `thread_closed`).
  * @param {{ permissions?: string, allowed?: string[] | null, closed?: boolean }} [rights]
  */
 export function guestPageView(rights = {}) {
@@ -77,7 +66,7 @@ export function guestPageView(rights = {}) {
     }
   }
 
-  // Rights not read yet (before /gateway/me answers): nothing to say about the link.
+  // Before /gateway/me answers, stay silent instead of showing an unknown-rights notice.
   const pending = !followAllowed && !rights.permissions;
   let notice = '';
   if (pending) notice = '';
@@ -98,7 +87,6 @@ export function guestPageView(rights = {}) {
     write,
     deposit,
     ask,
-    // Writing controls are shown by their right and disabled on a closed thread.
     writeEnabled: write && !closed,
     depositEnabled: deposit && !closed,
     askEnabled: ask && !closed,

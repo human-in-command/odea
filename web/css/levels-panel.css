@@ -1,8 +1,3 @@
-/* Redesigned "Intelligence levels" popover (js/plans/levels-panel.js, js/plans/levels-cascade-pure.js):
-   5-tier scannable resting cards + in-place progressive disclosure of the server arbitration
-   cascade. All colors come from WCAG-verified theme tokens in odea.css (zero raw colors,
-   zero --chart-* on text `color:`). */
-
 .pl-pop.pl-levels-pop {
   width: min(708px, calc(100vw - 32px));
   max-width: calc(100vw - 24px);
@@ -47,7 +42,6 @@
   min-height: 0;
 }
 
-/* Switch of the kinds of project: a radio group (arrows, Home and End move and choose) */
 .lv-kinds {
   flex: none;
   display: flex;
@@ -68,7 +62,7 @@
 .lv-kind:hover { border-color: var(--accent); color: var(--text-strong); }
 .lv-kind.is-on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 
-/* Tier accent dots (chart tokens used strictly as background, never text color) */
+/* --chart-* tokens used strictly as dot backgrounds, never text color. */
 .lv-dot { width: 7px; height: 7px; border-radius: 2px; flex: none; background: var(--accent); }
 .lv-dot.cs-1 { background: var(--chart-1); }
 .lv-dot.cs-2 { background: var(--chart-2); }
@@ -76,7 +70,6 @@
 .lv-dot.cs-4 { background: var(--chart-4); }
 .lv-dot.cs-5 { background: var(--text); }
 
-/* ---- Resting level cards ---- */
 .lv-card {
   flex: none;
   width: 100%;
@@ -183,7 +176,6 @@
 }
 .lv-more-pill.has-warn { border-color: rgba(var(--warn-strong-rgb), .48); color: var(--warn-strong); }
 
-/* ---- Compact sibling row when another level is expanded ---- */
 .lv-mini {
   flex: none;
   width: 100%;
@@ -208,7 +200,6 @@
 .lv-mini-mid small.is-max { color: var(--text); }
 .lv-mini-r { font: 500 10.5px var(--mono); color: var(--faint); white-space: nowrap; }
 
-/* ---- Expanded progressive-disclosure card ---- */
 .lv-open {
   flex: none;
   border: 1px solid var(--accent);
@@ -344,7 +335,6 @@
 .lv-cbadge.is-bad { border: 1px solid rgba(var(--bad-rgb), .45); background: rgba(var(--bad-rgb), .12); color: var(--bad); }
 .lv-cbadge.is-muted { border: 1px solid var(--line); background: var(--panel-2); color: var(--faint); }
 
-/* ---- Popover footer ---- */
 .lv-pop-foot {
   flex: none;
   padding: 9px 16px 10px;
@@ -388,7 +378,6 @@
   .lv-kind { min-height: 36px; }
 }
 
-/* A newer model the level does not use yet (#1742) */
 .lv-newer {
   flex: none;
   display: flex;

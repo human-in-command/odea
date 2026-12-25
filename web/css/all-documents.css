@@ -1,11 +1,3 @@
-/* ===== Documents view, all threads =====
-   A centred column, full width on the phone. At the top: the five chips with
-   their count, the filter bar (css/filter-bar.css), then the number of
-   documents and their grouping. Below, groups (thread, day or author): a group line
-   (box, title, thread state, count, File all) and lines (box, cyan pill if
-   new, icon, title, sign, meta, ✓ File). The batch bar sticks to the top as
-   soon as a box is ticked; the "6 filed — Undo" banner floats at the
-   bottom. Theme tokens only. */
 .docs-all { width: 100%; max-width: 1340px; margin-inline: auto; }
 .docs-all-h { margin: 6px 2px 14px; }
 .docs-views { margin-bottom: 14px; }
@@ -24,8 +16,7 @@
 .docs-batch-n { font-family: var(--mono); font-size: 12px; color: var(--text); margin-right: 6px; }
 .docs-batch-file { color: var(--text); border-color: var(--accent-2); }
 .docs-batch .chip.danger, .docs-confirm .chip.danger { color: var(--bad); border-color: rgba(var(--bad-rgb),.45); }
-/* `.confirm`: what suspends the view's poll (busy, app.js); here without
-   the dotted edge of confirmations in a form. */
+/* Reuse .confirm so poll guard treats this bar as busy; drop form-style dashed border. */
 .docs-confirm.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0;
   border: 0; font-size: 13px; color: var(--text); }
 
@@ -107,15 +98,10 @@ a.docs-g-t:hover { color: var(--accent-2); }
 .docs-toast-undo:hover { background: rgba(var(--accent-rgb),.14); }
 .docs-badge { background: var(--accent-2); }
 
-/* On desktop, the ✓ File does not shout: it shows in full on hovering the
-   line, on the cursor's line and with the keyboard; it stays clickable. */
 @media (hover: hover) and (min-width: 900px) {
   .docs-r .docs-r-file { opacity: .45; }
   .docs-r:hover .docs-r-file, .docs-r.curseur .docs-r-file, .docs-r-file:focus-visible { opacity: 1; }
 }
-/* On the phone: full width; the group line goes
-   to the next line under its title; the meta wraps, the ✓ alone, and the
-   banner above the bottom tab bar. */
 @media (max-width: 899px) {
   .docs-all { max-width: none; }
   .docs-g-h { flex-wrap: wrap; row-gap: 2px; }

@@ -1,6 +1,4 @@
-/* Neon network (mock-up): the view dressed in Halo. Everything is prefixed
-   by .ov-grid: these rules come before those of the following sections
-   (hover labels, narrow screen). */
+/* Prefixed by .ov-grid so later hover-label and narrow-screen rules win by cascade. */
 .ov-grid .panel {
   background: linear-gradient(180deg, var(--glass-reflection), transparent 120px), var(--panel);
   border: 1px solid var(--edging); border-radius: 16px;
@@ -13,22 +11,18 @@
 .ov-grid .panel-title .sub { font-family: var(--mono); letter-spacing: 0; }
 .ov-grid .vbar { background: var(--panel-2); border-radius: 99px; }
 .ov-grid .vbar i { border-radius: 99px; background: linear-gradient(90deg, var(--grad-1), var(--grad-2)); }
-/* the human: the light, as in the scene (no more isolated pink) */
 .ov-grid .ov-srow.humain .vbar i { background: linear-gradient(90deg, var(--grad-1), var(--grad-2) 50%, var(--grad-3)); }
 .ov-grid .ov-srow.humain, .ov-grid .ov-srow.humain:hover, .ov-grid .ov-srow.humain.hl { background: rgba(var(--accent-rgb),.10); }
 .ov-grid .ov-srow .nm .rp.human-name, .ov-grid .ov-fwho.humain { color: var(--tool); }
 .ov-grid .ov-srow { border-radius: 10px; }
 .ov-grid .ov-trow { border-radius: 10px; }
 .ov-grid .cl { box-shadow: 0 0 0 1.5px var(--panel), 0 0 6px currentColor; }
-/* The state diamond of a thread, in the view: the scene's language (active
-   = cyan crystal). The thread list keeps its own. */
 .ov-grid .dz.actif { border-color: var(--scene-fil-actif); background: color-mix(in srgb, var(--scene-fil-actif) 28%, transparent);
   box-shadow: 0 0 6px color-mix(in srgb, var(--scene-fil-actif) 60%, transparent); }
 .ov-grid .dz.pause { border-color: var(--scene-fil-pause); }
 [data-theme="clair"] .ov-grid .dz.actif { box-shadow: none; }
 
 .ov-grid .graph-wrap { background: var(--bg); }
-/* Controls: a capsule, like the tab bar */
 .ov-grid .graph-tools {
   top: 12px; right: 12px; gap: 2px; padding: 3px; border-radius: 14px;
   background: linear-gradient(180deg, var(--glass-reflection), transparent), var(--panel);
@@ -47,7 +41,6 @@
 }
 .ov-grid .gtool.signal { border: 0; box-shadow: 0 0 0 1px rgba(var(--accent-rgb),.6); }
 
-/* Legend: a Halo card, text in Geist; heat as a gradient bar */
 .ov-grid .glegend {
   left: 12px; bottom: 12px; gap: 5px; padding: 9px 14px 10px;
   font-family: var(--sans); font-size: 12px; line-height: 1.45; color: var(--muted);
@@ -74,7 +67,6 @@
   box-shadow: 0 0 0 1px var(--edging);
 }
 
-/* Labels: Geist, opaque pills with an edge */
 .ov-grid .glabel {
   font-family: var(--sans); font-size: 12px; font-weight: 500; line-height: 1.3;
   color: var(--text); background: var(--panel); border: 1px solid var(--edging);
@@ -82,24 +74,15 @@
   box-shadow: 0 4px 14px -6px rgba(var(--shadow-rgb),.7);
 }
 .ov-grid .glabel.agent { font-size: 11.5px; color: var(--muted); background: var(--panel); }
-/* the halo of a session that is working (green) or waiting (amber). */
 .ov-grid .glabel.agent.act-working { color: var(--text); border-color: rgba(var(--live-rgb),.75);
   box-shadow: 0 0 0 2px rgba(var(--live-rgb),.22), 0 0 14px -2px rgba(var(--live-rgb),.65); }
 .ov-grid .glabel.agent.act-attend { border-color: rgba(var(--warn-rgb),.75);
   box-shadow: 0 0 0 2px rgba(var(--warn-rgb),.2), 0 0 14px -2px rgba(var(--warn-rgb),.55); }
-/* the card of a working session — name and curve of the hour's tokens,
-   machine and model, total of the hour and context gauge; left edge in the
-   account's colour (`--compte`, set by the scene). */
-/* the owner's choice: the card only opens when hovering the session
-   (`.hovered`, set by the scene); at rest, the usual pill, its dot and a
-   mini curve of tokens — the links stay in the foreground. */
 .ov-grid .glabel.agent.carte:not(.hovered) {
   display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 4px;
   border-color: transparent; box-shadow: none; font-family: var(--sans); font-size: 11.5px; color: var(--muted);
 }
 .glabel.carte:not(.hovered) .gl-l1 { gap: 6px; justify-content: flex-start; }
-/* the state dot (.gl-st) replaces the old accent dot; a session that is not
-   working keeps the same card, greyed. */
 .glabel.carte .gl-l1 .gl-st { margin-right: 0; flex: none; }
 .glabel.carte.repos { opacity: .62; }
 .glabel.carte.repos.hovered { opacity: 1; }
@@ -111,7 +94,6 @@
 .glabel.carte:not(.hovered) .gl-name { font-weight: 400; }
 .glabel.carte:not(.hovered) .gl-curve svg { width: 28px; height: 10px; }
 .glabel.carte:not(.hovered) .gl-l2, .glabel.carte:not(.hovered) .gl-l3, .glabel.carte:not(.hovered) .gl-more { display: none; }
-/* the body of the old tooltip, in the open card. */
 .glabel.carte .gl-more { display: grid; gap: 1px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); font-size: 12px; }
 .glabel.carte .gl-more .tt-ident { font-family: var(--mono); font-size: 11px; color: var(--muted); }
 .glabel.carte .gl-more .tt-state { font-size: 11.5px; }
@@ -123,8 +105,6 @@
   font-family: var(--sans); font-size: 12.5px; color: var(--text); background: var(--panel);
   border-left: 4px solid var(--compte, var(--accent)); z-index: 2;
 }
-/* a job runs in the background, the session is not working — a discreet
-   chip and its duration. */
 .glabel .gl-job { margin-left: 6px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); opacity: .85; }
 .glabel.carte .gl-l1 { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
 .glabel.carte .gl-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; max-width: 24ch; }
@@ -145,8 +125,6 @@
 .ov-grid .glabel.fil { font-style: normal; font-size: 11.5px; color: var(--muted); border-radius: 8px;
   border-color: rgba(var(--accent-rgb),.28); }
 .ov-grid .glabel.fil::before { content: '◇ '; color: var(--accent-2); }
-/* The name of a repository: Geist Mono in capitals, tinted, on opaque ink
-   (the hue holds 4.5:1 on --bg); edge in its colour. */
 .ov-grid .glabel.depot {
   font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
   background: var(--bg); opacity: 1; padding: 0 7px; border-radius: 6px; box-shadow: none;
@@ -168,7 +146,6 @@
 }
 .ov-grid .glabel.humain.invite .gl-inv { color: var(--scene-invite-1); font-weight: 700;
   text-transform: uppercase; font-size: 10.5px; letter-spacing: .06em; margin-left: 6px; }
-/* the guest whose access is closed, pale. */
 .ov-grid .glabel.humain.invite.clos { background: var(--panel); border-color: var(--line);
   box-shadow: none; opacity: .7; }
 .ov-grid .glabel.humain.invite.clos .gl-inv { color: var(--muted); }
@@ -178,7 +155,6 @@
 [data-theme="clair"] .ov-grid .glabel { box-shadow: 0 2px 8px -4px rgba(var(--shadow-rgb),.35); }
 [data-theme="clair"] .ov-grid .glabel.humain { box-shadow: 0 2px 10px -4px rgba(var(--accent-rgb),.5); }
 
-/* Tooltip: opaque card */
 .ov-grid .gtip { background: var(--panel); border-color: var(--edging); border-radius: 12px;
   box-shadow: inset 0 1px 0 var(--glass-reflection), 0 14px 34px -12px rgba(var(--shadow-rgb),.65); }
 .ov-grid .gtip .tt-name { font-family: var(--sans); }
@@ -189,19 +165,11 @@
   .ov-grid select.gtool { max-width: none; padding-right: 2px; }
 }
 
-/* The graph alone (the "network flow" mock-up chosen by the owner): on a
-   computer, the scene takes the whole view. The period and the "listening"
-   pill float at the top right, the tools at the top left; at the bottom,
-   the heat ramp, the time strip and the counters of the period. The right
-   column becomes a drawer (`data-tiroir`, set by reseau.js). Below 900 px:
-   the activity monitor (further down). */
 .ov-stats, .ov-timeline, .ov-drawer-head, .gtool-caption { display: none; }
 @media (min-width: 900px) {
   #view-reseau.on { position: relative; padding: 0; }
   #view-reseau .ov-bar { position: absolute; top: 14px; right: 16px; z-index: 6; height: auto; gap: 10px; }
   #view-reseau .ov-bar .ov-fill, #view-reseau .ov-bar .ov-updated:not(.bad) { display: none; }
-  /* no more "listening" pill on a computer — the Sessions tab and the
-     "working" counter at the top say it */
   #view-reseau .ov-bar .ov-counts .ct-state,
   #view-reseau .ov-bar .ov-counts .ct-period { display: none; }
   #view-reseau .ov-bar .seg, #view-reseau .ov-bar .ct-ecoute, #view-reseau .ov-bar .ov-updated.bad,
@@ -222,17 +190,14 @@
   .ov-grid { display: block; position: relative; flex: 1; }
   .ov-grid .ov-scene { position: absolute; inset: 0; border: 0; border-radius: 0; box-shadow: none; }
   .ov-grid .graph-tools { left: 16px; right: auto; top: 14px; }
-  /* the quick filters, centered above the scene */
   .ov-grid .graph-tools.graph-filter { left: 50%; transform: translateX(-50%); }
   .ov-grid .graph-filter .gtool { font-size: 13.5px; }
   .ov-grid .gtool-caption { display: inline-block; }
-  /* the Legend, a small "?" icon */
   .ov-grid .gtool.gtool-caption { width: 30px; padding: 6px 0; text-align: center; border-radius: 99px;
     font-weight: 600; }
   .ov-grid .glegend { left: 16px; bottom: 84px; max-width: min(760px, calc(100% - 32px)); }
   .ov-grid .glegend:not(.ouverte) { display: none; }
 
-  /* The drawer: the head (Threads, Sessions, ✕) then the shown panel. */
   .ov-side { display: none; position: absolute; top: 68px; right: 16px; bottom: 88px;
     width: 392px; z-index: 7; gap: 8px; }
   .ov-grid[data-tiroir="fils"] .ov-side, .ov-grid[data-tiroir="fiche"] .ov-side,
@@ -249,9 +214,6 @@
   .ov-drawer-head .ov-drawer-close { padding: 6px 12px; font-size: 13px; }
   .ov-drawer { top: 68px; bottom: 88px; right: 16px; width: min(600px, calc(100% - 32px)); border-radius: 16px; }
 
-  /* At the bottom: strip in the centre, counters on the right (the heat
-     ramp is now only in the Legend). */
-  /* two lines and a bounded width: the time strip leaves that room free beside it */
   .ov-stats { display: flex; flex-direction: column; align-items: flex-end; position: absolute; right: 16px; bottom: 22px;
     z-index: 5; max-width: 290px; padding: 2px 4px; border-radius: 14px; }
   .ov-stat { max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 3px 10px; border-radius: 10px;
@@ -287,7 +249,6 @@
 .ov-bars u.n2 { background: var(--accent); }
 .ov-bars u.n3 { background: var(--accent-2); }
 .ov-bars u.after { opacity: .35; }
-/* the produced tokens, mirrored under the axis. */
 .ov-tokens { position: absolute; left: 0; right: 0; top: 9px; height: 11px; display: flex;
   align-items: flex-start; gap: 2px; pointer-events: none; }
 .ov-tokens[hidden] { display: none; }
@@ -300,18 +261,14 @@
 .ov-f-cursor { position: absolute; top: -5px; width: 14px; height: 14px; margin-left: -7px;
   border-radius: 50%; background: var(--panel); border: 2px solid var(--accent-2); pointer-events: none;
   box-shadow: 0 0 10px rgba(var(--accent-2-rgb),.8); }
-/* the time looked at, over the cursor and just above the strip */
 .ov-f-note { position: absolute; bottom: calc(100% + 29px); transform: translateX(-50%); cursor: help;
   white-space: nowrap; padding: 4px 10px; border-radius: 99px; font: 600 12px var(--mono); color: var(--text); }
 .ov-f-note[hidden] { display: none; }
 [data-theme="clair"] .ov-f-cursor { box-shadow: none; }
-/* Between 900 and 1280 px: the strip starts from the left. */
 @media (min-width: 900px) and (max-width: 1279px) {
   .ov-timeline { left: 16px; transform: none; width: auto; right: 320px; min-width: 0; }
 }
 
-/* Below 900 px: the view in a column, as before the graph alone; the
-   activity monitor (next block) replaces the scene and the panels there. */
 @media (max-width: 899px) {
   #view-reseau.on { height: auto; overflow: visible; }
   .ov-grid { display: flex; flex-direction: column; height: auto; flex: none; }
@@ -321,16 +278,11 @@
   .ov-side #ov-sessions .panel-body, #ov-threads-panel .panel-body,
   #ov-threads-panel .ov-fbody { max-height: 320px; }
   .ov-bar { height: auto; flex-wrap: wrap; padding: 8px 0; }
-  /* The humans counter is inserted after listening: the last two counters
-     fold first, the human stays visible. */
+  /* Hide trailing counters first on narrow screens so the human counter stays visible. */
   .ov-counts .ct:nth-child(n+6) { display: none; }
   .ov-drawer { position: fixed; top: 10px; bottom: 10px; right: 10px; }
 }
 
-/* The activity monitor (the "Network on a phone" mock-up): below 900 px it
-   replaces the 3D scene. The Threads and Sessions panels move into a full
-   screen sheet (`data-tiroir`, set by reseau.js), opened by a thread, a
-   session or "All the …". */
 .ov-monitor { display: none; }
 @media (max-width: 899px) {
   #view-reseau .ov-scene, #view-reseau .ov-side { display: none; }
@@ -338,8 +290,7 @@
   #view-reseau .ov-bar .ct-period, #view-reseau .ov-bar .ov-fill,
   #view-reseau .ov-bar .ov-updated:not(.bad) { display: none; }
 
-  /* z-index 30: above the tab bar (higher in the page), under the ⋯ menu of
-     actions (added at the end of the page). */
+  /* z-index 30 sits above the tab bar and below the actions ... menu. */
   #view-reseau .ov-grid[data-tiroir="fils"] .ov-side, #view-reseau .ov-grid[data-tiroir="fiche"] .ov-side,
   #view-reseau .ov-grid[data-tiroir="sessions"] .ov-side {
     display: flex; flex-direction: column; gap: 8px; position: fixed; z-index: 30;
@@ -359,24 +310,20 @@
     font-size: 14px; color: var(--muted); }
   .ov-tab.on { color: var(--text); background: var(--panel-2);
     box-shadow: inset 0 1px 0 var(--glass-reflection), 0 0 0 1px rgba(var(--accent-rgb),.45); }
-  /* 44 px targets, the ✕ 8 px away from the tabs (it touched them). */
   .ov-drawer-head .ov-drawer-close { margin-left: 6px; min-width: 48px; min-height: 44px; font-size: 16px; }
-  /* the head of a sheet (thread or session) — "← all threads" touchable
-     over 44 px high (108 × 18 before), the ⋯ at 44 × 44. */
   .ov-fhead { padding-top: 2px; }
   .ov-fhead .ov-back { display: inline-flex; align-items: center; min-height: 44px; padding-right: 16px; }
   .ov-ftitle .gs-more { min-width: 44px; min-height: 44px; }
 
   .ov-monitor { display: flex; flex-direction: column; gap: 22px; padding: 2px 4px 12px; }
-  /* the quick filters on top of the monitor, in its flow */
   .mo-filter { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--edging); border-radius: 14px;
     background: var(--panel); }
-  /* the number under the word: four buttons hold on a narrow phone */
   .mo-filter .gtool { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
     min-height: 44px; padding: 4px 6px; border: 0; border-radius: 10px;
     background: transparent; font: 500 13px var(--sans); }
   .mo-filter .gtool b { margin-left: 0; }
-  .mo-filter .gtool:not(.on) { color: var(--muted); }   /* a touch leaves :hover behind */
+  /* Override sticky :hover state left behind after touch taps. */
+  .mo-filter .gtool:not(.on) { color: var(--muted); }
   .mo-filter .gtool.on { background: var(--panel-2); box-shadow: 0 0 0 1px rgba(var(--accent-rgb),.45); }
   .mo-head h1 { margin: 0; font-size: 28px; font-weight: 650; letter-spacing: -.03em; line-height: 1.2; }
   .mo-figures { display: flex; gap: 18px; margin-top: 8px; font-size: 13px; color: var(--muted); }
@@ -411,15 +358,13 @@
   .mo-pulse path { fill: none; stroke: var(--sess, var(--accent)); stroke-width: 1.6; stroke-linejoin: round;
     vector-effect: non-scaling-stroke; opacity: .95; }
   .mo-pulse path.flat { opacity: .4; }
-  /* "en plein tour", "ne reçoit pas" (13 characters, the longest) pass
-     whole; fixed width, the curves stay aligned. */
+  /* Fixed 86 px width fits longest state labels while keeping sparklines aligned. */
   .mo-state { width: 86px; flex: none; text-align: right; font: 11px var(--mono); color: var(--faint); white-space: nowrap; }
   .mo-state.written { color: var(--accent-2); }
 
   .mo-thread { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 9px 0;
     font-size: 14px; text-align: left; color: inherit; }
   .mo-thread b { flex: 1; min-width: 0; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* "⏰ 13:37", the thread's next wake-up */
   .mo-wakeup { display: inline-flex; align-items: center; gap: 3px; flex: none; color: var(--accent-2);
     font: 500 11px var(--mono); font-variant-numeric: tabular-nums; }
   .mo-wakeup .ov-wakeup { cursor: inherit; }
@@ -446,11 +391,6 @@
   [data-theme="clair"] .mo-e::after { background: var(--accent-2); box-shadow: none; }
 }
 
-/* on the phone, the Network where one acts — lines at least 44 px, spaced
-   by 8 (no longer stuck), touchable counters, and in a session's sheet
-   "Terminate" in plain view (hidden elsewhere: the desktop keeps its ⋯).
-   The sizes hold up to 899 px, like the monitor's order (reseau.js,
-   TELEPHONE); "Terminate" in plain view stays on the phone. */
 .ov-send { display: none; }
 @media (max-width: 899px) {
   #view-reseau .ov-bar .ov-counts .ct-state { min-height: 44px; }
@@ -473,7 +413,6 @@
 @media (max-width: 640px) {
   #view-reseau.on { padding: 0 14px 16px; }
   .ov-scene { height: max(300px, 48dvh); }
-  /* Bounded on both sides so the toolbar wraps onto a second row on narrow phones. */
   .graph-tools { left: 10px; flex-wrap: wrap; justify-content: flex-end; }
   select.gtool { max-width: 122px; }
   .ov-drawer { bottom: calc(86px + env(safe-area-inset-bottom)); }
