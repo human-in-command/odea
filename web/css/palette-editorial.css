@@ -329,6 +329,7 @@
 :root[data-theme="sombre"][data-palette="editorial"] #app .dz.actif { background: var(--ed-dz-actif); }
 :root[data-theme="sombre"][data-palette="editorial"] #app :is(.hm-glyph, .ppl-you-chevron) { color: var(--humain); }
 
+/* Decks: Editorial gold hairline primary button is reserved strictly for .sends-agent. */
 :root[data-palette] #app :is(.trv, .breadcrumb-tools[data-mode]) .btn.primary:not(.sends-agent),
 :root[data-palette] .video-view.workshop .btn.primary {
   background: var(--panel-2); border: 1px solid var(--ligne-forte); color: var(--text); box-shadow: none;

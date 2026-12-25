@@ -1,3 +1,4 @@
+/* Gold (--humain) marks only unsent human choices or text. */
 .trv-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .trv-answer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0;
   padding: 10px 16px max(10px, env(safe-area-inset-bottom)); background: var(--panel);

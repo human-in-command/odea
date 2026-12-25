@@ -14,6 +14,7 @@
 // Render bottom-up in 12 ms slices so opening a 50-message thread does not freeze the main thread.
 /** @type {SliceOptions} */
 export const SLICE = { budgetMs: 12, min: 2, max: 12 };
+// All at once: a thread opened on a targeted message or reread mid-reading needs its whole height.
 /** @type {SliceOptions} */
 export const EVERYTHING = { budgetMs: Infinity, min: Infinity, max: Infinity };
 

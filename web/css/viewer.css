@@ -5,8 +5,7 @@ html.video-open, html.video-open body { overflow: hidden; overscroll-behavior: n
 .video-scene { position: relative; z-index: 1; flex: 1 1 auto; display: flex; align-items: center;
   justify-content: center; overflow: hidden; touch-action: none; cursor: zoom-in; }
 .video-view.zoomed .video-scene { cursor: grab; }
-/* No will-change: transform: the browser would freeze the raster at the
-   fitted size and zoom it blurry. */
+/* No will-change: transform: the browser would freeze the raster at the fitted size and zoom it blurry. */
 .video-img { display: block; flex: none; max-width: none; transform-origin: 50% 50%;
   opacity: 0; -webkit-user-drag: none; user-select: none;
   background: var(--panel); border-radius: 2px; }
