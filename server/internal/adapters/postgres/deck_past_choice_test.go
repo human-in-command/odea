@@ -111,6 +111,19 @@ func TestChoiceOnThePreviousVersion(t *testing.T) {
 			domain.OpenChoices(got.Blocks) != domain.OpenChoices(past.Blocks) {
 			t.Errorf("the grouped read %q %d blocks differs from version 1 %q %d blocks", got.Title, len(got.Blocks), past.Title, len(past.Blocks))
 		}
+		withdrawn := domain.DeckRoundAnswer{DeckID: deck.ID, Round: 1, BlockID: panel.ID, ByAgent: humans[0], At: now.Add(time.Hour)}
+		if err := repo.SaveRoundAnswer(ctx, withdrawn); err != nil {
+			t.Fatalf("withdraw the choice of version 1: %v", err)
+		}
+		if past, _, err = repo.GetDeckForRound(ctx, threadID, deck.ID, false, 1); err != nil {
+			t.Fatalf("read version 1 again: %v", err)
+		}
+		if grouped, err = repo.ListVersionsRead(ctx, []int64{deck.ID}); err != nil {
+			t.Fatalf("read the versions together again: %v", err)
+		}
+		if got := domain.OpenChoices(grouped[deck.ID].Blocks); got != domain.OpenChoices(past.Blocks) {
+			t.Errorf("a withdrawn choice: %d open in the grouped read, %d on version 1", got, domain.OpenChoices(past.Blocks))
+		}
 		current, err := repo.GetBlock(ctx, threadID, panel.ID)
 		if err != nil {
 			t.Fatalf("read the panel: %v", err)

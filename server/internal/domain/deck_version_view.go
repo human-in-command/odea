@@ -20,7 +20,7 @@ type DeckVersionViewInput struct {
 	Shown, Base    []Block
 	HumanAgentIDs  []int64
 	Sends          []DeckSend
-	PendingRemarks []int64
+	PendingParts   []int64
 	Version        int
 }
 
@@ -36,7 +36,8 @@ func LastSentVersion(sends []DeckSend, version int) int {
 
 func NewDeckVersionView(in DeckVersionViewInput) *DeckVersionView {
 	since := LastSentVersion(in.Sends, in.Version)
-	if since == 0 {
+	recorded := slices.ContainsFunc(in.Base, func(b Block) bool { return b.RecordedAt != 0 })
+	if since == 0 || !recorded {
 		return nil
 	}
 	earlier := slices.DeleteFunc(slices.Clone(in.Sends), func(s DeckSend) bool { return s.Round >= in.Version })
@@ -53,10 +54,11 @@ func NewDeckVersionView(in DeckVersionViewInput) *DeckVersionView {
 		panel := panelOf(b)
 		live[b.ID] = true
 		then, known := base[b.ID]
-		unsent := IsBlockDecided(b.Status) && slices.Contains(in.HumanAgentIDs, b.UpdatedBy) &&
-			DeckAnswerUnsent(since, b.UpdatedAt, earlier)
-		pending := slices.ContainsFunc(b.Remarks, func(r BlockRemark) bool { return slices.Contains(in.PendingRemarks, r.ID) })
-		if !known || changedSince(then, b) || unsent || pending {
+		unsent := func(c Block) bool {
+			return IsBlockDecided(c.Status) && slices.Contains(in.HumanAgentIDs, c.UpdatedBy) &&
+				DeckAnswerUnsent(since, c.UpdatedAt, earlier)
+		}
+		if !known || changedSince(then, b) || unsent(b) || unsent(then) || slices.Contains(in.PendingParts, b.ID) {
 			kept[panel] = true
 		}
 	}

@@ -62,7 +62,7 @@ func (s *Service) DeckOnScreen(ctx context.Context, actor domain.Actor, threadID
 	return deck, nil
 }
 
-func (s *Service) DeckVersionView(ctx context.Context, actor domain.Actor, threadID int64, shown domain.Deck, version int, pending []int64) (*domain.DeckVersionView, error) {
+func (s *Service) DeckVersionView(ctx context.Context, actor domain.Actor, threadID int64, shown domain.Deck, version int) (*domain.DeckVersionView, error) {
 	if version <= 1 {
 		return nil, nil
 	}
@@ -78,9 +78,20 @@ func (s *Service) DeckVersionView(ctx context.Context, actor domain.Actor, threa
 	if err != nil {
 		return nil, err
 	}
+	humans := s.LoadOperatorHumanAgentIDs(ctx, actor.UserID, 0)
+	remarks, err := s.DeckRoundRemarks(ctx, actor, shown.ID, threadID, humans, version)
+	if err != nil {
+		return nil, err
+	}
+	var pending []int64
+	for _, rm := range remarks {
+		if rm.BlockID != nil {
+			pending = append(pending, *rm.BlockID)
+		}
+	}
 	return domain.NewDeckVersionView(domain.DeckVersionViewInput{
-		Shown: shown.Blocks, Base: base.Blocks, HumanAgentIDs: s.LoadOperatorHumanAgentIDs(ctx, actor.UserID, 0),
-		Sends: sends, PendingRemarks: pending, Version: version,
+		Shown: shown.Blocks, Base: base.Blocks, HumanAgentIDs: humans,
+		Sends: sends, PendingParts: pending, Version: version,
 	}), nil
 }
 

@@ -291,7 +291,7 @@ func (h *Handler) handleUIGetDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	view, err := h.deps.Content.DeckVersionView(r.Context(), actor, threadID, deck, versionAsked(r, detail.Round), detail.PendingRemarkIDs)
+	view, err := h.deps.Content.DeckVersionView(r.Context(), actor, threadID, deck, versionAsked(r, detail.Round))
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

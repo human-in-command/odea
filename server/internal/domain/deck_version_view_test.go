@@ -18,6 +18,9 @@ func TestTheNextVersionShowsWhatChangedAndWhatHasNotLeft(t *testing.T) {
 	later := asked(4, &old)
 	later.UpdatedAt = sentAt.Add(time.Hour)
 	base := []Block{asked(1, &old), asked(2, &old), asked(3, &old), asked(4, &old), asked(5, &gone), {ID: 8, Content: &old}}
+	for i := range base {
+		base[i].RecordedAt = 2
+	}
 	shown := []Block{
 		{ID: 8, Content: &old}, asked(1, &old), {ID: 2, Content: &new_, SectionID: &section}, asked(3, &old), later,
 		{ID: 6, Content: &new_}, {ID: 7, PanelID: &panel, Content: &new_},
@@ -32,5 +35,44 @@ func TestTheNextVersionShowsWhatChangedAndWhatHasNotLeft(t *testing.T) {
 	}
 	if got := NewDeckVersionView(DeckVersionViewInput{Shown: shown, Base: base, Version: 2}); got != nil {
 		t.Errorf("never answered, everything shows: %+v", got)
+	}
+}
+
+func TestTheNextVersionKeepsWhatTheReaderStillHasInHand(t *testing.T) {
+	t.Parallel()
+	sentAt := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	yes, same := "yes", "same"
+	panel := int64(3)
+	quiet := func(id int64) Block { return Block{ID: id, Content: &same, RecordedAt: 2} }
+	choicesOnly := quiet(1)
+	choicesOnly.FirstEdit = 3
+	changedMind := quiet(4)
+	changedMind.Status, changedMind.UpdatedBy, changedMind.UpdatedAt = &yes, 7, sentAt.Add(time.Hour)
+	part := quiet(5)
+	part.PanelID = &panel
+	now := func(id int64) Block { return Block{ID: id, Content: &same} }
+	moved := now(4)
+	moved.Status, moved.UpdatedBy = &yes, 99
+	view := NewDeckVersionView(DeckVersionViewInput{
+		Base:          []Block{choicesOnly, quiet(2), quiet(3), changedMind, part, quiet(6)},
+		Shown:         []Block{now(1), now(2), now(3), moved, now(6)},
+		HumanAgentIDs: []int64{7}, Sends: []DeckSend{{Round: 1, At: sentAt}}, PendingParts: []int64{2}, Version: 2,
+	})
+	if view == nil || !slices.Equal(view.Hidden, []int64{6}) {
+		t.Fatalf("view: %+v", view)
+	}
+	unrecorded := NewDeckVersionView(DeckVersionViewInput{
+		Base: []Block{now(1)}, Shown: []Block{now(1)}, Sends: []DeckSend{{Round: 1, At: sentAt}}, Version: 2,
+	})
+	if unrecorded != nil {
+		t.Errorf("a version left without a record shows everything: %+v", unrecorded)
+	}
+}
+
+func TestAnEarlierVersionIsReadWithTheRemarksStillOpen(t *testing.T) {
+	t.Parallel()
+	got := WithRemarksOf([]Block{{ID: 1}, {ID: 2}}, []Block{{ID: 2, Remarks: []BlockRemark{{ID: 9}}}})
+	if len(got[0].Remarks) != 0 || len(got[1].Remarks) != 1 {
+		t.Errorf("remarks: %+v", got)
 	}
 }

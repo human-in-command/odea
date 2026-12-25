@@ -32,14 +32,14 @@ const versionsReadSQL = `
 	SELECT w.deck_id, COALESCE(w.title, w.now_title),
 	       CASE WHEN w.panels IS NULL THEN w.now_question ELSE w.question END, w.nature, w.choice,
 	       b.id, b.type, p.panel_id, p.choices, v.content, v.caption, v.attachment_id,
-	       att.name, att.content_type, att.size_bytes, COALESCE(a.status, v.status)
+	       att.name, att.content_type, att.size_bytes, CASE WHEN a.block_id IS NOT NULL THEN a.status ELSE v.status END
 	FROM wanted w
 	LEFT JOIN placed p ON p.deck_id = w.deck_id
 	LEFT JOIN blocks b ON b.id = p.id
 	LEFT JOIN block_versions v ON v.block_id = p.id AND v.version = p.version
 	LEFT JOIN attachments att ON att.id = v.attachment_id
 	LEFT JOIN LATERAL (
-	    SELECT x.status FROM deck_round_answers x
+	    SELECT x.block_id, x.status FROM deck_round_answers x
 	    WHERE x.deck_id = w.deck_id AND x.round = w.round AND x.block_id = p.id
 	    ORDER BY x.at DESC LIMIT 1
 	) a ON TRUE
