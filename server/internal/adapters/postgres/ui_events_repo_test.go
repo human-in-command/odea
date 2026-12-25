@@ -174,7 +174,7 @@ func TestSessionAncestorTeamsMatchLegacyWalk(t *testing.T) {
 		t.Fatalf("set: %v", err)
 	}
 	// Only the new indexes can serve the lookups (rolled back with the transaction).
-	if _, err := tx.Exec(ctx, `DROP INDEX ix_actions_state`); err != nil {
+	if _, err := tx.Exec(ctx, `DROP INDEX ix_actions_state, ix_actions_requester_session, ix_actions_target_session, ix_actions_result_session`); err != nil {
 		t.Fatalf("drop: %v", err)
 	}
 	rows, err := tx.Query(ctx, `EXPLAIN `+postgres.SessionAncestorTeamsSQL, []int64{s[3]}, "odea/host.session.spawn")

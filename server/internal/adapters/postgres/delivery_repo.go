@@ -72,20 +72,30 @@ var undeliveredMessagesSQL = `
 		       m.event_data,
 		       CASE WHEN m.reply_to IS NOT NULL AND NOT m.reply_to_defaulted THEN m.reply_to ELSE 0 END,
 		       COALESCE(NOT m.reply_to_defaulted AND parent.kind = 'request' AND parent.answered_at IS NOT NULL, FALSE)
-		FROM messages m
+		FROM (
+		    SELECT DISTINCT unread.id
+		    FROM thread_participants tp
+		    CROSS JOIN LATERAL (
+		        SELECT m.id
+		        FROM messages m
+		        WHERE m.thread_id = tp.thread_id
+		          AND m.id > ` + participationFloorSQL("$2", "$3") + `
+		          AND ` + messageUnreceivedSQL("$2", "$3") + `
+		        ORDER BY m.thread_id, m.id
+		        LIMIT $4
+		    ) unread
+		    WHERE ` + participationOfSQL("$1", "$2") + `
+		    ORDER BY unread.id
+		    LIMIT $4
+		) picked
+		JOIN messages m ON m.id = picked.id
 		JOIN threads th ON th.id = m.thread_id
 		LEFT JOIN messages parent ON parent.id = m.reply_to
 		LEFT JOIN agents aa ON aa.id = m.author_agent
 		LEFT JOIN machines am ON am.id = aa.machine_id
 		LEFT JOIN users au ON au.id = COALESCE(aa.user_id, am.owner_user_id)
 		LEFT JOIN sessions asess ON asess.id = m.author_session
-		WHERE ` + messageUnreceivedSQL("$2", "$3") + `
-		  AND EXISTS (
-		      SELECT 1 FROM thread_participants tp
-		      WHERE ` + participationReadsSQL("$1", "$2") + `
-		  )
 		ORDER BY m.id ASC
-		LIMIT $4
 	`
 
 var undeliveredBreadcrumbsSQL = `

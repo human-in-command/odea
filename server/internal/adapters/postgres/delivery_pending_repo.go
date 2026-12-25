@@ -34,12 +34,23 @@ func messageUnreceivedSQL(session, afterMsg string) string {
 		  AND COALESCE(m.caused_by_session, 0) <> ` + session + notSilentSystemMessageSQL
 }
 
+func participationFloorSQL(session, afterMsg string) string {
+	return `GREATEST(` + messageLookbackSQL(afterMsg) + `, tp.reads_from, COALESCE((
+		           SELECT tr.received_upto FROM thread_receipts tr
+		           WHERE tr.session_id = ` + session + ` AND tr.thread_id = tp.thread_id
+		       ), 0))`
+}
+
+func participationOfSQL(agent, session string) string {
+	return `tp.agent_id = ` + agent + `
+		        AND (tp.session_id IS NULL OR tp.session_id = ` + session + `)`
+}
+
 // participationReadsSQL is the conditions under which a participation `tp` of
 // agent and session covers message `m`.
 func participationReadsSQL(agent, session string) string {
 	return `tp.thread_id = m.thread_id
-		        AND tp.agent_id = ` + agent + `
-		        AND (tp.session_id IS NULL OR tp.session_id = ` + session + `)
+		        AND ` + participationOfSQL(agent, session) + `
 		        AND m.id > tp.reads_from`
 }
 
@@ -105,10 +116,7 @@ func sessionsMaybePendingQuery() string {
 		      SELECT 1
 		      FROM thread_participants tp
 		      JOIN messages m ON m.thread_id = tp.thread_id
-		       AND m.id > GREATEST(` + messageLookbackSQL("p.after_msg") + `, tp.reads_from, COALESCE((
-		           SELECT tr.received_upto FROM thread_receipts tr
-		           WHERE tr.session_id = p.session_id AND tr.thread_id = tp.thread_id
-		       ), 0))
+		       AND m.id > ` + participationFloorSQL("p.session_id", "p.after_msg") + `
 		      WHERE ` + participationReadsSQL("p.agent_id", "p.session_id") + `
 		        AND ` + messageUnreceivedSQL("p.session_id", "p.after_msg") + `
 		  )
