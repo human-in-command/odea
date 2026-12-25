@@ -635,6 +635,7 @@ func TestDocReviewNotify_MultiThreadNotifiesOriginAuthor(t *testing.T) {
 	}
 
 	// 2. archive done on !is_origin -> remark stays unresolved, origin author notified via WarnDeckEnd.
+	e.clk.Advance(time.Minute)
 	if code, out := e.do(t, http.MethodPost, "/api/v3/ui/threads/"+attTID+"/decks/"+did+"/remarks", map[string]any{
 		"body": "Written after the send.",
 	}); code != http.StatusCreated {
