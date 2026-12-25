@@ -354,6 +354,9 @@ func (r *MachineRepo) EndMachineSessions(ctx context.Context, machineID int64, r
 	if err != nil {
 		return 0, fmt.Errorf("end sessions machine=%d: %w", machineID, err)
 	}
+	if err := expirePendingEntryRequestsForMachine(ctx, q, machineID, now); err != nil {
+		return 0, err
+	}
 	return tag.RowsAffected(), nil
 }
 

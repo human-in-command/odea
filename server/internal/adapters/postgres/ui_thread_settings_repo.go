@@ -125,9 +125,13 @@ func (r *UIRepo) SetRepoCustomColor(ctx context.Context, ownerUserID int64, repo
 
 func (r *UIRepo) DismissJoinRequest(ctx context.Context, requestID, viewerUserID int64) (bool, error) {
 	tag, err := r.q(ctx).Exec(ctx, `
-		DELETE FROM entry_requests er
-		USING threads t
+		UPDATE entry_requests er
+		SET state = 'dismissed',
+		    resolved_at = now(),
+		    decided_by = $1
+		FROM threads t
 		WHERE er.id = $2 AND er.thread_id = t.id
+		  AND er.resolved_at IS NULL
 		  AND `+uiUserSeesThreadSQL+`
 	`, viewerUserID, requestID)
 	if err != nil {
@@ -139,12 +143,17 @@ func (r *UIRepo) DismissJoinRequest(ctx context.Context, requestID, viewerUserID
 func (r *UIRepo) RejectJoinRequest(ctx context.Context, requestID, viewerUserID int64, line string) (uiports.RejectedJoinRequest, error) {
 	var out uiports.RejectedJoinRequest
 	err := r.q(ctx).QueryRow(ctx, `
-		DELETE FROM entry_requests er
-		USING threads t
+		UPDATE entry_requests er
+		SET state = 'rejected',
+		    resolved_at = now(),
+		    decided_by = $1,
+		    decision_note = NULLIF($3, '')
+		FROM threads t
 		WHERE er.id = $2 AND er.thread_id = t.id
+		  AND er.resolved_at IS NULL
 		  AND `+uiUserSeesThreadSQL+`
 		RETURNING er.thread_id, er.agent_id, er.session_id
-	`, viewerUserID, requestID).Scan(&out.ThreadID, &out.AgentID, &out.SessionID)
+	`, viewerUserID, requestID, strings.TrimSpace(line)).Scan(&out.ThreadID, &out.AgentID, &out.SessionID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return uiports.RejectedJoinRequest{}, domain.ErrNotFound

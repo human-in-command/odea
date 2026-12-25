@@ -86,6 +86,9 @@ func (r *WorkerRepo) ExpireIdleSessions(
 			return nil, fmt.Errorf("expire session %d: %w", c.sess.SessionID, err)
 		}
 		if tag.RowsAffected() > 0 {
+			if err := expirePendingEntryRequestsForSession(ctx, q, c.sess.SessionID, now); err != nil {
+				return nil, err
+			}
 			expired = append(expired, c.sess)
 		}
 	}
