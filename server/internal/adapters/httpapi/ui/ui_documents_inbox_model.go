@@ -352,7 +352,7 @@ func countDeckViews(items []DeckInboxItem) deckViewCounts {
 		if keepDeckView(it, "archived") {
 			c.Archived++
 		}
-		if it.row.ArchivedAt == nil && it.row.Audience != "agents" && it.state == "new" {
+		if keepDeckView(it, "for_me") && it.row.Audience != "agents" && it.state == "new" {
 			c.New++
 		}
 	}

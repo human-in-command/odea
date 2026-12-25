@@ -50,7 +50,7 @@ export function lineSign(item, kind) {
   }
   if (!isReading(item.nature)) return before;
   if (item.audience === 'agents') return { libelle: tp('docs.state_note'), classe: 'note', aide: tp('dt.tip_note', { nom: name }) };
-  if (state === 'new') return { libelle: tp('docs.state_nouveau'), classe: 'neuf', aide: tp('dt.tip_new', { nom: name }) };
+  if (state === 'new') return item.answered ? before : { libelle: tp('docs.state_nouveau'), classe: 'neuf', aide: tp('dt.tip_new', { nom: name }) };
   if (state === 'modified') return { libelle: tp('docs.state_modifie'), classe: 'modifie', aide: tp('dt.tip_mod', { nom: name }) };
   return { libelle: tp('docs.state_ouvert'), classe: 'ouvert', aide: tp('dt.tip_open', { nom: name }) };
 }
@@ -100,7 +100,7 @@ export function line(item, now) {
     aide: sg.aide,
     lecture: isReading(item && item.nature),
     // The dot and bold: never opened, for the human (not a note).
-    nouveau: !!item && item.state === 'new' && item.audience !== 'agents' && !item.archived_at,
+    nouveau: !!item && item.state === 'new' && item.audience !== 'agents' && !item.archived_at && !item.answered,
     modifie: modified(n),
     nouveautes: whatsNew,
     quand: whenAt(item && item.activity_at, now),
