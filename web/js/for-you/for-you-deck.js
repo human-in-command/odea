@@ -58,14 +58,15 @@ function deckThumbs(entry, path) {
     thumbnail(deck.thread_id, id, 'l')
       .then((url) => { img.src = url; })
       .catch(() => { cell.classList.add('pt-dk-thumb-missing'); });
-    made.set(id, { cell, label });
-    return made.get(id);
+    const entry = { cell, label };
+    made.set(id, entry);
+    return entry;
   };
   const show = (/** @type {number[]} */ all) => {
     const { ids, more } = thumbWindow(all);
     labels = new Map();
     const cells = ids.map((id) => {
-      const { cell, label } = made.get(id) || make(id);
+      const { cell, label } = /** @type {{ cell: HTMLElement, label: HTMLElement }} */ (made.get(id) || make(id));
       labels.set(id, label);
       return cell;
     });
