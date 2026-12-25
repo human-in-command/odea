@@ -1,8 +1,3 @@
-// Pure unit tests: the single rule of "working" — a turn in progress, or a message
-// written less than 3 min ago. activity-pure.js: neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/activity/working-status-rule.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';

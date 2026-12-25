@@ -1,5 +1,4 @@
-// A credit line shown to a team names no subscription, tool nor model: only that the
-// session waits or changed.
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

@@ -1,12 +1,5 @@
-// The administration console reads the answers under the names the contract sends (#2219):
-// (a) the functional telemetry rows come from `endpoints`, and an absent list hides the section;
-// (b) a null `identities` list is an empty list; (c) the merge notice reads `machine` and `merged_into`.
-// (b) and (c) live in machines-withdraw-pure.js, which the administration screen already loads at boot;
-// (a) lives in admin-console-pure.js, loaded with the deferred console. Pure logic, no DOM.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/admin/admin-console-answers.test.mjs
-
+// #2219: identities/merge live in machines-withdraw-pure.js (loaded at boot),
+// endpoints in admin-console-pure.js (deferred).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

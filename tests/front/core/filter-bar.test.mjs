@@ -1,5 +1,4 @@
-// The rules of the shared filter bar (filter-bar-pure.js).
-// COMMAND: node --test tests/front/filter-bar.test.mjs
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyFilters, canNarrow, facetOptions, hasFilters, holdsWords, pillText, pruneFilters, searchOptions, toggleValue,

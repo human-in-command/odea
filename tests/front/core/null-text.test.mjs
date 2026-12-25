@@ -1,6 +1,5 @@
-// An absent child must never be written on screen. The browser's own `append`, `prepend`,
-// `replaceChildren`, `before`, `after` and `replaceWith` turn null into the word "null";
-// `h(…)` and `appendAll(…)` (core.js) skip it.
+// Browser append/prepend/replaceChildren/before/after/replaceWith render null as
+// the text "null"; h(...) and appendAll(...) (core.js) skip absent children.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -9,7 +8,6 @@ import { join } from 'node:path';
 
 const JS = fileURLToPath(new URL('../../../web/js/', import.meta.url));
 
-/** The arguments of a call, from just after its opening parenthesis. */
 function callArguments(src, from) {
   const out = [];
   const templates = [];

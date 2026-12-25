@@ -1,4 +1,3 @@
-// Theme-independent sketch colors and enriched palette/shapes/stroke options.
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -194,9 +193,9 @@ describe('sketch theme-independent colors and enriched options', () => {
 
   it('detects hits and containment for ellipse, line, and highlighter', () => {
     const ellipse = { t: 'ellipse', x: 100, y: 100, w: 200, h: 100, texte: 'Core' };
-    assert.equal(touchObject(ellipse, 200, 100, 8), true);   // top perimeter
-    assert.equal(touchObject(ellipse, 200, 150, 8), true);   // center label
-    assert.equal(touchObject(ellipse, 105, 105, 4), false);  // outside corner of bounding box
+    assert.equal(touchObject(ellipse, 200, 100, 8), true);
+    assert.equal(touchObject(ellipse, 200, 150, 8), true);
+    assert.equal(touchObject(ellipse, 105, 105, 4), false); // inside bounding box corner, outside ellipse
     assert.equal(containedInBox(ellipse, 200, 150), true);
     assert.equal(containedInBox(ellipse, 102, 102), false);
 

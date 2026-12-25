@@ -68,8 +68,6 @@ test('document or deck already decided, filed, read, archived, or note drops bac
     { genre: 'travail', key: 't1154', id: 1154, title: 'Nouveau doc', nature: 'read', state: 'new' },
   ]);
 
-  // Review deck #1148 already decided (a_voir = 0) → opening and file additions become
-  // discreet again
   const mOuv = sys('document', { actor: { name: 'agora-gemini@host' }, title: 'Maquettes', deck: true, document_id: 1148 });
   const mFich = sys('document', { actor: { name: 'agora-gemini@host' }, title: 'Maquettes', files: 4, document_id: 1148 });
   const s1148 = threadLineDocumentStatus(mOuv, index);
@@ -77,13 +75,11 @@ test('document or deck already decided, filed, read, archived, or note drops bac
   assert.equal(classifyEvent(mOuv, s1148), null);
   assert.equal(classifyEvent(mFich, threadLineDocumentStatus(mFich, index)), null);
 
-  // Review deck #1149 still to decide (a_voir = 2) → stays at Level 1 (action)
   const mActif = sys('document', { actor: { name: 'agora-gemini@host' }, title: 'En cours', deck: true, document_id: 1149 });
   const s1149 = threadLineDocumentStatus(mActif, index);
   assert.deepEqual(s1149, { settled: false, nature: 'decide' });
   assert.equal(classifyEvent(mActif, s1149).niveau, 'action');
 
-  // Documents read / filed / archived / note → discreet with the right label
   assert.deepEqual(threadLineDocumentStatus(sys('document', { actor: { name: 'a@m' }, title: 'Rapport lu', document_id: 1150 }), index),
     { settled: true, label: 'lu', classe: 'lu', nature: 'read' });
   assert.deepEqual(threadLineDocumentStatus(sys('document', { actor: { name: 'a@m' }, title: 'Rapport rangé', document_id: 1151 }), index),
@@ -93,7 +89,6 @@ test('document or deck already decided, filed, read, archived, or note drops bac
   assert.deepEqual(threadLineDocumentStatus(sys('document', { actor: { name: 'a@m' }, title: 'Note interne', document_id: 1153 }), index),
     { settled: true, label: 'note', classe: 'note', nature: 'read' });
 
-  // New document to read (with 1 block) → stays at Level 1 (action)
   const idxNeuf = indexThreadDocuments([
     { genre: 'travail', key: 't1154', id: 1154, title: 'Nouveau doc', nature: 'read', blocks: 1, state: 'new' },
     { genre: 'travail', key: 't1155', id: 1155, title: 'Assemblage vide', nature: 'read', blocks: 0, state: 'new' },
@@ -101,20 +96,16 @@ test('document or deck already decided, filed, read, archived, or note drops bac
   const mNeuf = sys('document', { actor: { name: 'a@m' }, title: 'Nouveau doc', document_id: 1154 });
   assert.equal(classifyEvent(mNeuf, threadLineDocumentStatus(mNeuf, idxNeuf)).niveau, 'action');
 
-  // empty review deck (0 blocks) -> discreet (no action pill)
   const mVide = sys('document', { actor: { name: 'a@m' }, title: 'Assemblage vide', deck: true, document_id: 1155 });
   const sVide = threadLineDocumentStatus(mVide, idxNeuf);
   assert.equal(sVide.settled, true);
   assert.equal(sVide.empty, true);
   assert.equal(classifyEvent(mVide, sVide), null);
 
-  // opening of a review deck followed by a file addition -> discreet opening, files at
-  // Level 1
   assert.equal(classifyEvent(mActif, { settled: false, nature: 'decide', filesFollowed: true }), null);
   const mFichActif = sys('document', { actor: { name: 'a@m' }, title: 'En cours', files: 7, document_id: 1149 });
   assert.equal(classifyEvent(mFichActif, { settled: false, nature: 'read' }).niveau, 'action');
 
-  // Deleted document (absent from a complete index) → discreet
   const mSupp = sys('document', { actor: { name: 'a@m' }, title: 'Disparu', document_id: 9999 });
   const sSupp = threadLineDocumentStatus(mSupp, index);
   assert.equal(sSupp.settled, true);
@@ -122,7 +113,6 @@ test('document or deck already decided, filed, read, archived, or note drops bac
 });
 
 test('parisDateTime always renders DD/MM HH:MM (Paris time), even on the same day', () => {
-  // Even for today, DD/MM is kept (no shortening to HH:MM)
   const aujourdhui = new Date();
   const renduAuj = parisDateTime(aujourdhui.toISOString());
   assert.match(renduAuj, /^\d{2}\/\d{2} \d{2}:\d{2}$/);
@@ -131,7 +121,6 @@ test('parisDateTime always renders DD/MM HH:MM (Paris time), even on the same da
   assert.equal(parisDateTime('2026-11-25T08:51:29.123456Z'), '25/11 09:51');
   // Summer time (CEST, UTC+2)
   assert.equal(parisDateTime('2026-07-14T22:30:00Z'), '15/07 00:30');
-  // Empty or invalid inputs
   assert.equal(parisDateTime(null), '—');
   assert.equal(parisDateTime(''), '—');
   assert.equal(parisDateTime('pas-une-date'), '—');

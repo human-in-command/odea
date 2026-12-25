@@ -1,9 +1,3 @@
-// Review decks: versions are labelled "Version N" (never "Tour"/"Round"), the
-// per-block diff is collapsed until the user turns it on, and document cards show
-// a single version badge (`Version N` suppresses `vN`).
-//
-// COMMAND (from the repository root):
-//   LANG=en_US.UTF-8 node --test tests/front/decks/deck-version-labels.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

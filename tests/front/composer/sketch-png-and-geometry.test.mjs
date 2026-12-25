@@ -57,10 +57,10 @@ describe('sketch-pure (two-layer PNG chunk, smoothing, and per-object eraser)', 
     assert.deepEqual(pts, [[10, 10], [30, 25], [60, 40]]);
 
     const boite = { t: 'boite', x: 100, y: 100, w: 200, h: 100, texte: 'Menu' };
-    assert.equal(touchObject(boite, 100, 150, 8), true);   // left edge
-    assert.equal(touchObject(boite, 200, 150, 8), true);   // central label
-    assert.equal(touchObject(boite, 130, 130, 5), false);  // inner void far from the text
-    assert.equal(touchObject(boite, 40, 40, 8), false);    // outside
+    assert.equal(touchObject(boite, 100, 150, 8), true);
+    assert.equal(touchObject(boite, 200, 150, 8), true);
+    assert.equal(touchObject(boite, 130, 130, 5), false); // empty interior far from border and text
+    assert.equal(touchObject(boite, 40, 40, 8), false);
 
     const fleche = { t: 'fleche', x1: 50, y1: 80, x2: 250, y2: 80 };
     assert.equal(touchObject(fleche, 150, 84, 8), true);

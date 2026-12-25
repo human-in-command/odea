@@ -1,6 +1,4 @@
-// The source text of the deck screen, split over several modules (lot B5): the screen itself
-// plus the factories cut out of it, one per object. Source-reading tests use this union so
-// their assertions keep following the code, wherever it lives.
+// Union of decks-screen.js and its B5 factories so source-reading tests follow moved code.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 

@@ -1,12 +1,3 @@
-// Pure unit tests: attached text is recognized and read in the thread, escaped. Types
-// and rendering (reader, no preview requested from the server), kind of a pending file
-// (browser announcement or extension — a .html goes through: it will be read as text,
-// never rendered as a page), the Markdown choice from the name (a rendering, never a
-// type), labels of the line and the carrier. The server remains the judge of the type
-// on the bytes: test_texte_146.py.
-//
-// COMMAND (from the repository root):
-//   node tests/front/attachments/text-attachment-rendering.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +33,6 @@ cas('pending file kind', () => {
   assert.equal(P.fileKind({ name: 'variante.patch', type: '' }), 'texte');
   // A Makefile without a dot: the chip promises nothing, the server will read the bytes.
   assert.equal(P.fileKind({ name: 'Makefile', type: '' }), 'fichier');
-  // A binary: no reading promised.
   assert.equal(P.fileKind({ name: 'divers.bin', type: '' }), 'fichier');
 });
 

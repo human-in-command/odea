@@ -1,9 +1,3 @@
-// Pure unit tests: archiving a whole document. The card hides archived ones, the
-// system line is not a deposit, the 409 `document_archive` is said plainly.
-// Neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/documents/document-archive.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

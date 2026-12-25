@@ -1,8 +1,3 @@
-// Pure unit tests of the unified Document (v1 → vN):
-// - Page mode / Board mode (1, 2, 3 col.) / Grid
-// - Direct remark under a card (silent + auto_reprise)
-// - Label of the silent pass
-// - vN badges, "Chez les agents" filter and grouping without loss of numbered copies
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

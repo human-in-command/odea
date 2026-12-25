@@ -1,10 +1,3 @@
-// Pure unit tests: a file deposited directly into a review deck — its route, what is
-// refused before sending, the server refusals said plainly, the progress of a
-// multi-file upload, the grouped line of the thread ("X a ajouté N fichiers à « T »")
-// and the refusal to delete a file filed in a document.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/decks/deck-file-deposit.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,8 +18,7 @@ test('route: encoded name, collapsed caption, omitted when empty', () => {
 
 test('before sending: type, size, empty; an accepted file passes', () => {
   assert.equal(T.refusalBeforeDeposit({ name: 'a.png', type: 'image/png', size: 10 }), null);
-  assert.equal(T.refusalBeforeDeposit({ name: 'devis.docx', type: '', size: 10 }), null); // the server decides
-  // every type is sent; the server makes a generic file of it.
+  assert.equal(T.refusalBeforeDeposit({ name: 'devis.docx', type: '', size: 10 }), null);
   assert.equal(T.refusalBeforeDeposit({ name: 'film.mp4', type: 'video/mp4', size: 10 }), null);
   assert.match(T.refusalBeforeDeposit({ name: 'gros.png', type: 'image/png', size: 101 * 1024 * 1024 }),
     /^gros\.png fait 101 Mo : un fichier est limité à 100 Mo/);
@@ -34,7 +26,6 @@ test('before sending: type, size, empty; an accepted file passes', () => {
 });
 
 test('server refusals, in plain language, per file', () => {
-  // An older server still refused the type.
   assert.match(T.depositRefusal(erreur(415, { error: 'type_refuse' }), 'x.bin'), /^x\.bin : ce type de fichier n’est pas accepté/);
   assert.match(T.depositRefusal(erreur(413, { error: 'attachment_too_large' }), 'g.png', 120 * 1024 * 1024), /g\.png fait 120 Mo/);
   assert.match(T.depositRefusal(erreur(413, { error: 'attachment_too_large' }), 'g.png'), /g\.png est trop gros/);
@@ -48,7 +39,6 @@ test('server refusals, in plain language, per file', () => {
   assert.match(T.depositRefusal(erreur(409, { error: 'thread_closed' }), 'a.png'), /le fil est fermé/);
   assert.match(T.depositRefusal(erreur(0, { error: 'reseau' }), 'a.png'), /Odea ne répond pas/);
   assert.match(T.depositRefusal(erreur(422, { error: 'secret_refuse' }), 'a.png'), /ressemble à un secret/);
-  // an unexpected refusal keeps the server's reason
   assert.equal(T.depositRefusal(erreur(500, { error: 'x', why: 'Panne.' }), 'a.png'), 'a.png n’a pas été ajouté : Panne.');
 });
 
@@ -80,10 +70,9 @@ const ligne = (data, extra = {}) => ({ id: 9536, thread_id: 143, kind: 'system',
 test('grouped line: recognized, clickable toward the working document', () => {
   const m = ligne({ actor: { name: 'expert-agora#k3' }, title: 'Maquettes', files: 2, document_id: 1, blocks: [76, 77], last_at: '2026-10-09T21:36:30Z' });
   assert.equal(T.isFilesLine(m), true);
-  assert.equal(T.isDeckLine(m), true); // leads to the document, like its opening
-  assert.equal(D.isDepositLine(m), false); // not a deposited Markdown document
+  assert.equal(T.isDeckLine(m), true);
+  assert.equal(D.isDepositLine(m), false);
   assert.equal(T.lineDocument(m, []), 1);
-  // the opening and the deposit of a document are not this line
   assert.equal(T.isFilesLine(ligne({ actor: { name: 'x' }, title: 'Maquettes', deck: true, document_id: 1 })), false);
   assert.equal(D.isDepositLine(ligne({ actor: { name: 'x' }, title: 'Notes' })), true);
 });
@@ -103,8 +92,8 @@ test('a handoff line in a transitional stage is re-read when first seen, whateve
     { id: 9600, event: 'invited', created_at: '2026-10-09T21:00:00Z', ...extra });
   assert.equal(T.isHandoffStageLine(rel('note_deposited')), true);
   assert.equal(T.isHandoffStageLine(rel('launch_requested')), true);
-  assert.equal(T.isHandoffStageLine(rel(null)), false); // completed takeover: no stage
-  assert.equal(T.isHandoffStageLine(ligne({ handoff: { handoff_id: 77, stage: 'note_deposited' } })), false); // not invited
+  assert.equal(T.isHandoffStageLine(rel(null)), false);
+  assert.equal(T.isHandoffStageLine(ligne({ handoff: { handoff_id: 77, stage: 'note_deposited' } })), false);
   assert.deepEqual(T.linesToReread([rel('note_deposited'), rel('launch_requested', { id: 9601 }), rel(null, { id: 9602 })], t0), [9600, 9601]);
 });
 

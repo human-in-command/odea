@@ -1,10 +1,3 @@
-// Pure unit tests: the hue of a session in a thread is that of its repository in the
-// Network view (tints-pure.js: no import, neither DOM nor network) — shades between
-// sessions of the same repository, handoff = shade of the handed-off session, contrast
-// on the CSS backgrounds.
-//
-// COMMAND (from the repository root):
-//   node tests/front/core/tints-palette.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

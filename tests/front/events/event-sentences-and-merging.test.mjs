@@ -1,12 +1,3 @@
-// Pure unit tests: the readable sentence of an Odea event, built from `event_data`
-// (the display name, never the technical address nor the action number), and the
-// merging of sequences that make one same thing — the arrival of a spawned session,
-// the end of a session, the opening with its goal, the withdrawn question.
-//
-// The `event_data` are those of a real database (all 20 kinds).
-//
-// COMMAND (from the repository root):
-//   node tests/front/events/event-sentences-and-merging.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -25,8 +16,6 @@ const evt = (event, event_data, extra) => ({ id: 1, kind: 'system', event, event
   content: 'texte du serveur', ...extra });
 const phrase = (event, data, extra) => E.eventRendering(evt(event, data, extra)).texte;
 
-// -- the display name --------------------------------------------------------
-
 cas('a technical address becomes a display name', () => {
   assert.equal(E.readableName('demo-ops-claude@host « Expert UX »'), 'Expert UX');
   assert.equal(E.readableName('nomad-control-cursor-agent@nomade#Parti socialiste'), 'Parti socialiste');
@@ -39,15 +28,12 @@ cas('a technical address becomes a display name', () => {
   assert.equal(E.readableName(null), 'une session');
 });
 
-// -- the sentence of each kind (real data from a database) -------------------
-
 cas('opened: who, and how', () => {
   assert.equal(phrase('opened', { actor: { name: 'Emma' }, par: 'humain' }), 'Emma a ouvert le fil');
   assert.equal(phrase('opened', { actor: { name: 'Emma' }, with: ['emma@odea', 'Expert UX'], par: 'agent' }),
     'Emma a ouvert le fil avec Emma, Expert UX');
   assert.equal(phrase('opened', { actor: { name: 'Emma' }, launch: true, par: 'agent' }),
     'Emma a ouvert le fil pour y lancer une session');
-  // "without me" — opened for others, the creator does not join.
   assert.equal(phrase('opened', { actor: { name: 'Emma' }, with: ['Expert UX'], outside: true, par: 'agent' }),
     'Emma a ouvert le fil pour Expert UX');
 });
@@ -134,7 +120,6 @@ cas('voluntary leave: the reason, without the address', () => {
   const d = evt('left', { who: 'demo-ops-claude@host#Expert Odea', who_detail: { code: 'bitis', color_slot: 0, handle: 'demo-ops-claude@host', name: 'demo-ops-claude@host#Expert Odea', repo: 'demo-ops', role: 'Expert Odea' }, reason: '633 publié et confirmé ; à toi de fermer le fil', auto: false, par: 'agent' });
   assert.equal(E.eventRendering(d).texte,
     'Expert Odea a quitté le fil — raison : 633 publié et confirmé ; à toi de fermer le fil');
-  // An automatic departure stays with the server text (as before).
   const auto = evt('left', { who: 'x#y', who_detail: { name: 'x#y' }, reason: 'relais', auto: true });
   assert.equal(E.eventRendering(auto).famille, 'neutre');
 });
@@ -185,23 +170,17 @@ cas('document: deck, deposit, files, archive, deletion — accent', () => {
     'Emma a supprimé le document « Notes »');
 });
 
-// -- the name that opens the sentence, in bold -------------------------
-
 cas('the name that opens the sentence carries `qui` (bold part of the pill)', () => {
   assert.equal(E.eventRendering(evt('opened', { actor: { name: 'Emma' }, par: 'humain' })).qui, 'Emma');
   assert.equal(E.eventRendering(evt('document',
     { actor: { name: 'demo-ops-claude@host « Expert UX »' }, title: 'Maquettes', deck: true, document_id: 145 })).qui, 'Expert UX');
-  // Sentences that do not open on a name carry none.
   assert.equal(E.eventRendering(evt('launch_done', { machine: 'host' })).qui, null);
   assert.equal(E.eventRendering(evt('closed_cold', { days_text: '3.2', fil: 88 })).qui, null);
   assert.equal(E.eventRendering(evt('wake', { what: 'occurrence', number: 1, text: 'x' })).qui, null);
-  // The sentence stays whole: the bold part is taken from it by prefix.
   const r = E.eventRendering(evt('joined', { participant: 'emma@odea', par: 'agent' }));
   assert.equal(r.qui, 'Emma');
   assert.equal(r.texte.startsWith(r.qui), true);
 });
-
-// -- the human's feedback on a block of a review deck --------------
 
 cas('block_status: who, the block by its excerpt, the decision as a label', () => {
   const r = E.eventRendering(evt('block_status',
@@ -217,14 +196,12 @@ cas('block_status: who, the block by its excerpt, the decision as a label', () =
   assert.equal(E.eventRendering(evt('block_status',
     { actor: { name: 'Emma' }, excerpt: 'V3', label: 'À revoir', title: 'Ce qui reste à trancher', block_id: 256, document_id: 146, status: 'to_redo' })).texte,
     'Emma a mis « V3 » à refaire');
-  // The feminine variants: the keys come from the label set ("Retenue").
   assert.equal(E.eventRendering(evt('block_status',
     { actor: { name: 'Emma' }, excerpt: 'V1', label: 'Retenue', title: 'Ce qui reste à trancher', block_id: 259, document_id: 146, status: 'kept' })).texte,
     'Emma a retenu « V1 »');
   assert.equal(E.eventRendering(evt('block_status',
     { actor: { name: 'Emma' }, excerpt: 'V2', label: 'Écartée', title: 'Ce qui reste à trancher', block_id: 260, document_id: 146, status: 'discarded' })).texte,
     'Emma a écarté « V2 »');
-  // A choice set by the review deck: the sober phrasing, the label beside it.
   const choix = E.eventRendering(evt('block_status',
     { actor: { name: 'Emma' }, excerpt: 'Le tri', label: 'Je ne sais pas', title: 'Ce qui reste à trancher', block_id: 257, document_id: 146, status: 'je_ne_sais_pas' }));
   assert.equal(choix.texte, 'Emma a tranché « Le tri »');
@@ -243,8 +220,6 @@ cas('block_remark: the human remark, the text stays on the block', () => {
   assert.equal(E.isBlockLine({ kind: 'message', event: 'block_status' }), false);
 });
 
-// -- the human's remark on a whole document -------------
-
 cas('document_remark: who, the document by its title, accent', () => {
   const r = E.eventRendering(evt('document_remark',
     { actor: { name: 'Emma' }, title: 'Notes de recette', document_id: 12 }));
@@ -254,7 +229,6 @@ cas('document_remark: who, the document by its title, accent', () => {
   assert.equal(r.document, 12);
   assert.equal(r.famille, 'document');
   assert.equal(r.ton, 'accent');
-  // The session role wins (nomLisible), as for the other pills.
   assert.equal(E.eventRendering(evt('document_remark',
     { actor: { name: 'demo-ops-claude@host « Scribe »' }, title: 'Notes', document_id: 12 })).qui, 'Scribe');
 });
@@ -313,8 +287,6 @@ cas('normal message or request: not an event line', () => {
   assert.equal(E.eventRendering(null), null);
 });
 
-// -- merged sequences ------------------------------------------------------
-
 const LANCEMENT = evt('launch', { actor: { name: 'Emma' }, action: 551, machine: 'host', ou: 'dépôt demo-ops', outil: 'claude-code', role: 'Expert UX' }, { id: 12513 });
 const LANCEMENT_FAIT = evt('launch_done', { action: 551, machine: 'host',
   ou: 'dépôt demo-ops', outil: 'claude-code' }, { id: 12514 });
@@ -349,11 +321,9 @@ cas('end_requested + end_done + removed: "X terminée par Y et sortie du fil"', 
   const g = E.mergeEvents([finDemandee, finFaite, retrait]);
   assert.equal(g.length, 1);
   assert.equal(g[0].rendering.texte, 'Lot 638 terminée par demo-ops-claude et sortie du fil');
-  // Without the withdrawal, the end stays two readable lines.
   const g2 = E.mergeEvents([finDemandee, finFaite]);
   assert.equal(g2.length, 1);
   assert.equal(g2[0].rendering.texte, 'Lot 638 terminée par demo-ops-claude');
-  // A withdrawal by the system alone keeps its door sentence.
   const g3 = E.mergeEvents([retrait]);
   assert.equal(g3[0].rendering.texte, 'Lot 638 a quitté le fil : session terminée');
 });
@@ -373,7 +343,6 @@ cas('withdrawn question: the card and its line form one reduced card', () => {
   assert.equal(g.length, 1);
   assert.equal(g[0].rendering.texte, 'Question retirée par demo-ops-claude — remplacée par l assemblage #146');
   assert.equal(g[0].rendering.titre, 'Quota GLM à 92 % avec 3 lots restants');
-  // The card stays in place, reduced: the rendering carries it (pill removed).
   assert.equal(g[0].rendering.demande.id, 12537);
   assert.equal(g[0].rendering.quiRetire, 'demo-ops-claude');
   assert.equal(g[0].rendering.raison, 'remplacée par l assemblage #146');
@@ -389,8 +358,6 @@ cas('the withdrawal line alone: a pill, without the card', () => {
 });
 
 cas('withdrawal read across a whole page: the card reads its line wherever it is', () => {
-  // Messages are written between the question and its withdrawal: the two are no
-  // longer adjacent — the simple merge no longer groups them.
   const question = { id: 12575, kind: 'request', summary: 'Pour toi : 3 versions de maquette',
     content: 'Le problème : …', created_at: '2026-10-12T08:00:00Z',
     removed_at: '2026-10-12T10:10:00Z', removal_reason: 'remplacée' };
@@ -403,12 +370,10 @@ cas('withdrawal read across a whole page: the card reads its line wherever it is
   assert.equal(groupes.length, 4);
   const { valeurs, absorbees } = E.pageWithdrawals(groupes);
   assert.deepEqual(valeurs.get(12575), { qui: 'Emma', raison: 'remplacée' });
-  assert.deepEqual([...absorbees], [12582]); // the line is no longer rendered
-  // A page without the card: the line keeps its pill.
+  assert.deepEqual([...absorbees], [12582]);
   const sansCarte = E.pageWithdrawals(E.mergeEvents([retiree]));
   assert.equal(sansCarte.absorbees.size, 0);
   assert.equal(sansCarte.valeurs.get(12575).qui, 'Emma');
-  // A request that was not withdrawn absorbs nothing.
   const ouverte = E.pageWithdrawals(E.mergeEvents([
     { id: 2, kind: 'request', content: 'encore ouverte', created_at: 'x' },
     evt('request_withdrawn', { actor: { name: 'x' }, request_id: 3 }, { id: 4 })]));
@@ -416,22 +381,19 @@ cas('withdrawal read across a whole page: the card reads its line wherever it is
 });
 
 cas('the question in memory receives the withdrawal from its line', () => {
-  // The open thread keeps the question from before the withdrawal; the line arriving
-  // on the heartbeat must mark it withdrawn, as the server would render it — it is
-  // retire_a that makes the reduced card render (messages.js retireeDe).
+  // Open thread holds the pre-withdrawal question; heartbeat withdrawal line
+  // sets removed_at, which messages-card.js uses to render the reduced card.
   const question = { id: 12537, kind: 'request', summary: 'Quota GLM à 92 %',
     content: 'Le problème : …', created_at: '2026-10-12T08:00:00Z' };
   const retiree = evt('request_withdrawn', { actor: { name: 'demo-ops-claude@host' }, reason: 'remplacée', request_id: 12537 }, { id: 12538, created_at: '2026-10-12T10:10:00Z' });
   const marque = E.withdrawnQuestion(question, retiree);
   assert.equal(marque.removed_at, '2026-10-12T10:10:00Z');
   assert.equal(marque.removal_reason, 'remplacée');
-  assert.equal(question.retire_a, undefined); // the received question is not touched
-  // the card + line group still forms: the rendered card reads who and the reason
+  assert.equal(question.retire_a, undefined);
   const g = E.mergeEvents([marque, retiree])[0];
   assert.equal(g.rendering.demande.id, 12537);
   assert.equal(g.rendering.quiRetire, 'demo-ops-claude');
   assert.equal(g.rendering.raison, 'remplacée');
-  // without a reason in the line, the withdrawal stays complete
   const sobre = E.withdrawnQuestion(question, evt('request_withdrawn',
     { actor: { name: 'emma@odea' }, request_id: 12537 }, { id: 12539, created_at: '2026-10-12T11:00:00Z' }));
   assert.equal(sobre.removed_at, '2026-10-12T11:00:00Z');
@@ -460,7 +422,6 @@ cas('two launches in a row: two groups; the failure stays separate', () => {
   const B = evt('launch', { actor: { name: 'Emma' }, action: 552, machine: 'host', role: 'Scribe' }, { id: 12516 });
   const g = E.mergeEvents([LANCEMENT, B]);
   assert.equal(g.length, 2);
-  // spawn + spawned, then the failure: the arrival pill, plus the amber one.
   const echec = evt('launch_failed', { reason: 'sortie vide', action: 552, machine: 'host' }, { id: 12517 });
   const g2 = E.mergeEvents([LANCEMENT, LANCEMENT_FAIT, echec]);
   assert.equal(g2.length, 2);
@@ -480,13 +441,10 @@ cas('merging a page mixes events and normal messages', () => {
   assert.equal(g[2].rendering.texte, 'Emma a posé le but : « Affiner. »');
 });
 
-// -- a new version of a document ------------------------------
-
 cas('a document update states the version, like the server', () => {
   const d = { actor: { name: 'nexus@host' }, title: 'Plan', document_id: 12, version: 3,
     updates: 1, last_at: '2026-10-30T10:00:00Z' };
   assert.equal(phrase('document', d), 'Nexus a mis à jour « Plan » (v3)');
-  // the deposit of a document does not change
   assert.equal(phrase('document', { actor: { name: 'nexus@host' }, title: 'Plan' }),
     'Nexus a déposé le document « Plan »');
 });

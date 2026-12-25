@@ -1,8 +1,3 @@
-// The files of a deck: one list and a closed set of kinds, the same for every display (the
-// renderer table is held to the list by the type checker).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/decks/deck-contents.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,7 +40,6 @@ test('the full screen holds every panel of the deck, in order, with the count of
     panel(20), panel(21, { panel: 20 }), panel(30, { archived: true }),
   ];
   const slides = deckSlides(blocks);
-  // the section's file, each kind, a written panel and its further content; nothing filed away
   assert.deepEqual(slides.map((s) => s.bloc), [1, ...kinds.map((_, i) => i + 2), 20, 21]);
   assert.deepEqual(slides.map((s) => s.kind), ['deleted', 'image', 'video', 'audio', 'html', 'markdown', 'text', 'file', 'file', 'file',
     'deleted', 'written', 'written']);

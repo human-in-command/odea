@@ -1,4 +1,4 @@
-// The words a wake-up line takes from codes: the cadence and the stop reason.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 

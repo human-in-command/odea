@@ -1,8 +1,3 @@
-// Pure unit tests: clickable references to Odea objects (refs-pure.js).
-// Neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/refs.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -94,7 +89,6 @@ test('unified decks resolve with /doc/t<id> across origin and attached threads',
   assert.equal(attached.text, 'document « Unified spec » dans « Thread 400 subject »');
   assert.equal(attached.ref.path, '/threads/400/doc/t1729');
 
-  // Unattached thread 9 -> mismatch stays plain text.
   const mismatch = R.splitRefs('see [[doc:9/1729]] here', RAW_REFS, NOW);
   assert.deepEqual(mismatch, [{ text: 'see [[doc:9/1729]] here' }]);
 });
@@ -113,14 +107,12 @@ test('explicit syntax: custom label, legacy bare form, case-insensitive', () => 
 });
 
 test('thread mismatch or server-checked missing references stay plain text', () => {
-  // Thread 400 exists, message 17 exists in thread 635 -> mismatch stays plain text.
   const mismatchMsg = R.splitRefs('see [[msg:400/17]] here', RAW_REFS, NOW);
   assert.deepEqual(mismatchMsg, [{ text: 'see [[msg:400/17]] here' }]);
 
   const mismatchDoc = R.splitRefs('see [[doc:400/12]] here', RAW_REFS, NOW);
   assert.deepEqual(mismatchDoc, [{ text: 'see [[doc:400/12]] here' }]);
 
-  // Checked by the server and not returned (unknown or invisible) -> plain text even with custom label.
   const line1 = 'see [[msg:635/999|secret]]';
   const line2 = 'see [[thread:999]] and msg 999';
   const store = checkedStore([line1, line2]);
@@ -129,8 +121,7 @@ test('thread mismatch or server-checked missing references stay plain text', () 
 });
 
 test('unchecked references fall back to clickable titleless links (unenriched screens)', () => {
-  // Without a store or on an unenriched screen (never passed to mergeRefs checkedTexts),
-  // well-formed references stay clickable links without title, verified on click via /go/.
+  // Unenriched screens omit mergeRefs checkedTexts and verify clicks via /go/.
   const segs = R.splitRefs('see [[thread:635]], [[msg:635/17]], [[msg:635/17|launch]] and msg 59');
   const linked = segs.filter((x) => x.ref);
   assert.equal(linked.length, 4);
@@ -152,7 +143,6 @@ test('plain forms are resolved with the same labels', () => {
     ['doc', 7, '/threads/635/doc/d7'],
   ]);
 
-  // Message from another day includes DD/MM HH:MM.
   const [otherDay] = R.splitRefs('msg 59', RAW_REFS, NOW);
   assert.equal(otherDay.text, 'message de operator, 05/12 09:07 dans « Odea links: titles and full thread-scop… »');
 });

@@ -1,5 +1,3 @@
-// Pure unit tests: session-values-pure.js — the values a connector tick pushes, applied in
-// place, and the reads they still call for.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

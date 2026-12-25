@@ -1,4 +1,4 @@
-// "livraison bloquée", the shared text (pure module).
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { blockedText } from '../../../web/js/core/core-pure.js';

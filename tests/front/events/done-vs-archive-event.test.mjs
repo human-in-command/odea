@@ -1,9 +1,3 @@
-// Pure unit tests: the thread line of the human's "J'ai fini" says "a fini avec",
-// that of an archiving stays "a archivé". Twin of `domain/events.py::_document`.
-// Neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/events/done-vs-archive-event.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

@@ -1,9 +1,3 @@
-// Pure unit tests: passkeys — base64url, server options to navigator.credentials,
-// browser response to JSON, browser refusal, line of "My sign-in methods"
-// (passkeys-pure.js — no import, neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/admin/passkeys.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

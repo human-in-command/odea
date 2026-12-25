@@ -1,12 +1,4 @@
-// Pure unit test: the rendering of every event line is frozen. For each event shape the
-// server writes (every kind, every branch of its sentence), the line `eventRendering` gives
-// alone and the line `mergeEvents` gives for the sequence stay identical, in French and in
-// English. The expected lines were recorded from the monolithic `groupRendering` before it
-// was split into one renderer per family of events.
-//
-// COMMAND (from the repository root):
-//   node tests/front/event-rendering-frozen.test.mjs
-
+// Expected lines frozen before splitting eventRendering into per-family renderers.
 process.env.TZ = 'UTC';
 
 import assert from 'node:assert/strict';

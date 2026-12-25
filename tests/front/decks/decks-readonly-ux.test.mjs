@@ -1,13 +1,3 @@
-// Unit and DOM behavior tests for read-only deck/document UX:
-// - Explicit read-only cause and localized reason (FR/EN)
-// - Closed/archived thread banner state and reopen endpoint
-// - Block comment bubble disabled vs read-only modal behavior (zero dead clicks)
-// - Verdict button tooltip in writable vs read-only mode
-// - Document vs review deck bottom bar wording (read-kind vs decide-kind)
-// - Real DOM wiring in decks-screen-{read,review,card,block-modal}.js and documents-screen.js
-//
-// COMMAND (from the repository root):
-//   LANG=en_US.UTF-8 node --test tests/front/decks/decks-readonly-ux.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,7 +34,6 @@ test('readOnlyCause and readOnlyReason cover all five read-only causes in FR and
   assert.equal(readOnlyCause({ threadState: 'open', isPastRound: true }), 'past_version');
   assert.equal(readOnlyCause({ threadState: 'open', block: { archived: true } }), 'block_archived');
 
-  // Thread state takes precedence over doc/block archive and past version.
   assert.equal(
     readOnlyCause({
       threadState: 'archived',
@@ -388,7 +377,6 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
       panelOf: (id) => id,
     });
 
-    // Deck read-only banner + footer + card + modal notice.
     readApi.setBanner();
     const bannerBtn = docBanner.querySelector('.doc-thread-ro.doc-thread-closed .trv-reopen-btn');
     assert.ok(bannerBtn);
@@ -420,13 +408,11 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
     assert.equal(bModal.querySelector('.trv-bmodal-empty').textContent, 'No remarks on this block.');
     modalApi.closeBlockModal(false);
 
-    // Clicking the deck reopen banner triggers POST /api/v3/admin/threads/42/reopen.
     bannerBtn.click();
     await new Promise((r) => setTimeout(r, 0));
     assert.equal(posts.length, 1);
     assert.equal(posts[0].url, '/api/v3/admin/threads/42/reopen');
 
-    // Markdown document layer in documents-screen.js renders the reopen banner too.
     const layout = globalThis.document.createElement('div');
     layout.id = 'threads-layout';
     const threadMain = globalThis.document.createElement('div');

@@ -1,9 +1,3 @@
-// Pure unit tests: the Documents view across all threads — labels of what is new,
-// modified sign, filters → parameters, opening path, activity date, empty state.
-// Neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/documents/all-documents.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -98,8 +92,6 @@ test('next page: cursor only when more remain', () => {
   assert.equal(D.nextCursor({ has_more: true, next_cursor: '' }), null);
   assert.equal(D.nextCursor(null), null);
 });
-
-// -- the redone view — chips, filters, groups, actions, keyboard --------------------------
 
 const doc = (sur) => item({
   nature: 'read', blocks: 1, audience: 'human', state: 'new', comment: null,
@@ -241,8 +233,6 @@ test('selection and keyboard: Shift+click range, bounded j/k, keys outside input
   assert.equal(D.moveItem(ids, 16, 1), 23);
   assert.equal(D.moveItem(ids, 23, 1), 23);
   assert.equal(D.moveItem([], 1, 1), null);
-  // e files the cursor line (and the ticked ones): the cursor moves to the next
-  // remaining one
   assert.equal(D.nextAfter(ids, 8, [8, 15]), 16);
   assert.equal(D.nextAfter(ids, 23, [23]), 16);
   assert.equal(D.nextAfter(ids, 8, []), 8);

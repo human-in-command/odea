@@ -1,9 +1,3 @@
-// Pure unit tests: a document to decide carries the choices set by the agent
-// (`choices` = [{key, label, resume}] from the server); without them (server before v65,
-// document without choices), Kept / To redo / Discarded.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/decks/deck-choices.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 
 const T = await import(fileURLToPath(new URL('../../../web/js/decks/decks-pure.js', import.meta.url)));
 
-// The choices as the screen normalizes them, and as the server sends them.
 const OUI_NON = [{ key: 'oui', label: 'Oui', resumes: false }, { key: 'non', label: 'Non', resumes: true },
   { key: 'je_ne_sais_pas', label: 'Je ne sais pas', resumes: false }];
 const SENT = OUI_NON.map((c) => ({ key: c.key, label: c.label, resume: c.resumes }));
@@ -23,7 +16,7 @@ const BLOCS = [bloc(1, 'oui'), bloc(2, 'non'), bloc(3, 'to_review'), bloc(4, 'ou
 test('document choices: those given by the server, none for a read-kind document', () => {
   assert.deepEqual(T.documentChoices({ choices: SENT }).map((c) => c.key), ['oui', 'non', 'je_ne_sais_pas']);
   for (const none of [{}, null, { choices: [] }]) assert.deepEqual(T.documentChoices(none), []);
-  // a_voir is reserved; a duplicate key does not make two buttons
+  // to_review is reserved; duplicate keys do not create two buttons
   assert.deepEqual(T.documentChoices({ choices: [{ key: 'to_review', label: 'x' }, ...SENT, SENT[0]] }).map((c) => c.key),
     ['oui', 'non', 'je_ne_sais_pas']);
 });
@@ -54,7 +47,7 @@ test('filter, counts, and summary of a Yes / No / I do not know document', () =>
   const ids = (f) => T.filteredView(BLOCS, f, OUI_NON).cards.map((b) => b.id);
   assert.deepEqual(ids('oui'), [1, 4]);
   assert.deepEqual(ids('to_review'), [3]);
-  assert.deepEqual(ids('kept'), [1, 2, 3, 4, 5, 6]); // not a choice of this document: everything
+  assert.deepEqual(ids('kept'), [1, 2, 3, 4, 5, 6]);
   assert.deepEqual(T.accounts(BLOCS, OUI_NON), { tout: 5, to_review: 1, captures: 0, oui: 2, non: 1, je_ne_sais_pas: 1 });
   const b = T.summary(BLOCS, OUI_NON);
   assert.equal(b.decided, 4);
@@ -111,7 +104,6 @@ test('choice keys that are stored status names take the name blocks carry', () =
   const ch = T.documentChoices({ choices: stored });
   assert.deepEqual(ch.map((c) => c.key), ['kept', 'to_redo', 'discarded']);
   assert.deepEqual(ch.map((c) => c.label), ['Garder', 'Reprendre', 'Écarter']);
-  // a block decided "Retenu" comes back as `kept`: it counts, and its button is the lit one
   const blocks = [bloc(1, 'kept'), bloc(2, 'discarded'), bloc(3, 'to_review')];
   const s = T.summary(blocks, ch);
   assert.equal(s.decided, 2);

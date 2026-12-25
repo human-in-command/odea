@@ -1,8 +1,3 @@
-// Pure unit tests: what the "Copier" button of a code block and "Copier le texte"
-// of a message copy (markdown-pure.js). Neither DOM, nor server, nor browser.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

@@ -1,8 +1,3 @@
-// Pure unit tests for the /admin "Agent commands" card
-// (admin-commands-pure.js — no DOM, no network).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/admin/admin-commands.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';

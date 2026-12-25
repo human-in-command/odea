@@ -1,5 +1,3 @@
-// Unit tests for catalog hydration (tools.js, catalog.js, events-shared-pure.js,
-// subscription-models-pure.js, and dynamic TOOLS consumers) without network or DOM.
 
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';

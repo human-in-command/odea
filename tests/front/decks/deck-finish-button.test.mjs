@@ -1,15 +1,3 @@
-// Pure unit tests: "I'm done" is always available in a review deck to decide. As
-// long as blocks remain without a decision, it shows discreetly (secondary button,
-// "N without decision" next to it); once everything is decided — a block commented by
-// a human counts as handled, an archived block no longer holds — it takes the shape
-// of the large button, as from the start for a review deck to read. It replaces the
-// former rule (the button hidden as long as something remained to see), which the
-// human reversed: they comment instead of deciding and had no action left to say
-// they were done. The screen (decks/decks-screen.js) sets the button from `doneForm`;
-// the phone menu keeps its own, whatever the rule.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/decks/deck-finish-button.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

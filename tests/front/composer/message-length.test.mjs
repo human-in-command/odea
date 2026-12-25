@@ -1,9 +1,3 @@
-// Pure unit tests: the one cap of a human message — the server bound, the code-point
-// counting (an emoji is one character, as on the server), the boundary at 32,000, the
-// localized refusal naming both numbers, and the bound read back from a server refusal.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/composer/message-length.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +16,6 @@ const FR_MAX = formatInteger(MESSAGE_MAX);
 
 test('count matches the server: code points, not UTF-16 code units', () => {
   assert.equal(messageLength('a'.repeat(32000)), 32000);
-  // An emoji is one code point / one rune, not two UTF-16 code units.
   assert.equal(messageLength('😀'.repeat(32000)), 32000);
   assert.equal(messageLength('  ' + 'a'.repeat(32000) + '  '), 32000, 'leading and trailing whitespace trimmed like the server');
   assert.equal(messageLength(''), 0);

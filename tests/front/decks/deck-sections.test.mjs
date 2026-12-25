@@ -1,10 +1,3 @@
-// Pure and DOM behavior tests: the sections of a document (a `section` block: title,
-// description, no status), the human who adds some and who moves a block or a section with
-// its blocks; without a v65 server (neither `section` nor `choix`), today's display and
-// actions; reading passage selection, highlights, and no decision verdicts on sections.
-//
-// COMMAND (from the repository root):
-//   LANG=en_US.UTF-8 node --test tests/front/decks/deck-sections.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -341,7 +334,6 @@ const texte = (id, content, extra = {}) => ({ id, type: 'text', content, status:
   remarks: [], section: null, ...extra });
 const section = (id, titre, description = '', extra = {}) => ({ id, type: 'section', content: description ? `${titre}\n${description}` : titre,
   heading: titre, description, status: null, version: 1, archived: false, remarks: [], section: id, ...extra });
-// 1 (outside a section) · S10 [2, 3] · S20 archived (cuts nothing) [4] · S30 [5]
 const BLOCS = [texte(1, 'Avant tout'), section(10, 'Contexte', 'Ce qu’on sait'), texte(2, 'Un'), texte(3, 'Deux'),
   section(20, 'Ancienne', '', { archived: true }), texte(4, 'Trois'), section(30, 'Décision'), texte(5, 'Quatre')];
 
@@ -353,7 +345,6 @@ test('a section is a header, named by its title and described by its description
   assert.equal(T.headerBody(s), 'Ce qu’on sait déjà');
   assert.equal(T.isCard(s), false);
   assert.equal(T.isLiveSection(section(1, 'x', '', { archived: true })), false);
-  // a section is not decided: neither to see nor counted
   const c = T.accounts([s, texte(2, 'Un')]);
   assert.equal(c.to_review, 1);
 });
@@ -363,7 +354,6 @@ test('groups: a live section splits, an archived one stays in the previous group
   assert.deepEqual(g.map((s) => s.head && s.head.id), [null, 10, 30]);
   assert.deepEqual(g.map((s) => s.blocks.map((b) => b.id)), [[1], [2, 3, 20, 4], [5]]);
   assert.equal(g[1].title, 'Contexte');
-  // a document to read: its live sections only; a Markdown heading stays text
   const lire = [texte(1, '## Un titre\nCourt', { heading_only: true }), section(10, 'Contexte'), texte(2, 'Un')];
   assert.deepEqual(T.sections(lire, T.isLiveSection).map((s) => s.head && s.head.id), [null, 10]);
   assert.deepEqual(T.sections(lire).map((s) => s.head && s.head.id), [1, 10]);
@@ -375,7 +365,7 @@ test('pre-v65 server: nothing to file, Markdown headings form groups as before',
   assert.equal(T.fileable({ blocks: ancien }), false);
   assert.equal(T.fileable(null), false);
   assert.equal(T.fileable({ choices: [], blocks: ancien }), true);
-  // `section` on the blocks, without `choix`: the filing routes are not there yet
+  // section on blocks without choices: filing routes are absent on pre-v65 servers
   assert.equal(T.fileable({ blocks: [texte(1, 'x')] }), false);
   assert.deepEqual(T.sections(ancien).map((s) => s.head && s.head.id), [1]);
 });
@@ -391,7 +381,7 @@ test('adding a section: content (title, then description) and its bounds', () =>
 
 test('section placement: before the chosen block (skipping archived), at head, or at end', () => {
   assert.equal(T.afterForSection(BLOCS, 2), 10);
-  assert.equal(T.afterForSection(BLOCS, 4), 3); // the archived section 20 does not count
+  assert.equal(T.afterForSection(BLOCS, 4), 3);
   assert.equal(T.afterForSection(BLOCS, 1), 0);
   assert.equal(T.afterForSection(BLOCS, null), 5);
   assert.equal(T.afterForSection(BLOCS, 99), 5);

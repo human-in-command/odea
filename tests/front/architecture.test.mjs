@@ -1,9 +1,3 @@
-// Architecture ratchet for the zero-bundler web front end.
-//
-// Pure filesystem tests (node:test): neither DOM, nor server, nor browser.
-//
-// COMMAND (from repository root):
-//   node --test tests/front/architecture.test.mjs
 
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -38,22 +32,16 @@ function walkWithExt(dir, ext, prefix = '') {
   return out.sort();
 }
 
-// Line count matching Python splitlines(): a trailing newline does not
-// produce an extra empty line. '' -> 0, 'a\n' -> 1, 'a\nb\n' -> 2.
 function lineCount(content) {
   if (content === '') return 0;
   return content.split(/\r?\n/).length - (content.endsWith('\n') ? 1 : 0);
 }
 
-// One-directional ratchet: a count at or below its frozen value (or cap)
-// passes — shrinking never blocks CI — only growth past it fails.
 function withinFrozenCap(actual, frozenOrCap) {
   return actual <= frozenOrCap;
 }
 
-// Remove HTML comments with a linear indexOf scan (no regex): keep the text
-// before each '<!--' and skip to the matching '-->' (or to the end of the
-// string when the comment is unclosed).
+// Linear indexOf scan avoids regex backtracking on unclosed HTML comments.
 function stripHtmlComments(src) {
   let out = '';
   let pos = 0;
@@ -76,12 +64,6 @@ const REGEX_KEYWORDS = new Set([
   'instanceof', 'yield', 'await', 'else', 'do', 'new',
 ]);
 
-// Remove comments (line and block). With keepLiterals=false, string
-// literals (single, double, backtick incl. interpolations) become '""'
-// and regex literals become '/x/', leaving executable code only. With
-// keepLiterals=true, literals are copied verbatim. With preserveNewlines=true,
-// stripped spans keep their '\n' count so character positions stay on their
-// original 1-based line numbers.
 function stripCode(src, keepLiterals, preserveNewlines = false) {
   let out = '';
   let i = 0;
@@ -187,20 +169,16 @@ function stripCode(src, keepLiterals, preserveNewlines = false) {
   return out;
 }
 
-// Comments stripped, literals kept verbatim (for import extraction).
 function stripComments(src) {
   return stripCode(src, true);
 }
 
-// Comments and literals stripped (for browser-global and innerHTML scans).
 function stripCommentsStrings(src) {
   return stripCode(src, false);
 }
 
-// Static import/export specifiers plus literal dynamic imports, extracted
-// after stripping comments so an import mentioned in a comment never
-// counts. Template-literal dynamic imports (vendor loaders) carry no
-// literal specifier and are intentionally not captured.
+// Strip comments so commented-out imports never count; template-literal
+// dynamic imports (vendor loaders) carry no literal specifier and are skipped.
 function extractSpecifiers(content) {
   const cleaned = stripComments(content);
   const specs = [];
@@ -226,9 +204,7 @@ function resolveSpecifier(fromFile, spec) {
   return null;
 }
 
-// Standalone browser-global accesses. The lookbehind excludes property
-// accesses such as overview.window.threads, where window is a data
-// property, not the browser global.
+// Lookbehind excludes data property accesses such as overview.window.threads.
 function browserGlobalHits(stripped) {
   const patterns = [
     ['document.', /(?<![\w$.])document\./g],
@@ -250,7 +226,7 @@ function browserGlobalHits(stripped) {
 }
 
 const JS_FILES = walkWithExt(JS_DIR, '.js');
-// Everything of ours under web/ (names and code). web/vendor is third-party code: not ours to rename.
+// web/vendor is third-party code: not ours to rename.
 const OWN_WEB_FILES = walkWithExt(WEB_DIR, '').filter((f) => !f.startsWith('vendor/'));
 const OWN_JS_FILES = OWN_WEB_FILES.filter((f) => f.endsWith('.js'));
 const CSS_FILES = walkWithExt(CSS_DIR, '.css');
@@ -259,8 +235,6 @@ const INDEX_HTML = readText(INDEX_PATH);
 function formatArchFailure(location, rule, whatToDo, guide) {
   return `${location}\n  Rule: ${rule}\n  What to do: ${whatToDo}\n  Guide: ${guide}`;
 }
-
-// ---- Unit mini-tests on the guardrail logic itself ----
 
 test('unit: lineCount follows splitlines semantics (no off-by-one on the final newline)', () => {
   assert.equal(lineCount(''), 0);
@@ -336,8 +310,6 @@ test('unit: withinFrozenCap is one-directional (shrinking passes, growing fails)
   assert.ok(msg.includes('web/js/example.js:12') && msg.includes('Rule:') && msg.includes('What to do:') && msg.includes('Guide:'));
 });
 
-// ---- Guardrail 1: Service Worker parity ----
-
 test('guardrail 1: sw.js MODULES is exactly web/js/**/*.js (no missing, ghost or duplicate)', () => {
   const swText = readText(SW_PATH);
   const m = swText.match(/const MODULES\s*=\s*\[(.*?)\];/s);
@@ -357,8 +329,6 @@ test('guardrail 1: sw.js MODULES is exactly web/js/**/*.js (no missing, ghost or
   assert.deepEqual(ghost, [], formatArchFailure(`web/pwa/sw.js (${ghost.join(', ')})`, 'sw.js MODULES must not reference deleted files', 'remove the ghost entry(ies) from MODULES in web/pwa/sw.js', 'AGENT_GUIDES/screens.md'));
 });
 
-// ---- Guardrail 2: CSS link parity ----
-
 test('guardrail 2: index.html /static/css links are exactly web/css/*.css', () => {
   const links = [...INDEX_HTML.matchAll(/href="\/static\/css\/([^"]+\.css)"/g)].map((x) => x[1]);
   const dups = links.filter((x, idx) => links.indexOf(x) !== idx);
@@ -370,8 +340,6 @@ test('guardrail 2: index.html /static/css links are exactly web/css/*.css', () =
   assert.deepEqual(broken, [], formatArchFailure(`web/index.html (${broken.join(', ')})`, 'index.html must only link stylesheets present in web/css/', 'remove broken <link> tags or restore the missing CSS file(s)', 'AGENT_GUIDES/screens.md'));
   assert.deepEqual(orphan, [], formatArchFailure(`web/css/ (${orphan.join(', ')})`, 'every web/css/*.css stylesheet must be linked from index.html', 'add <link rel="stylesheet" href="/static/css/..."> in web/index.html', 'AGENT_GUIDES/screens.md'));
 });
-
-// ---- Guardrail 3: zero bundler, no bare or unresolved import, no dead module ----
 
 test('guardrail 3a: every import in web/js/**/*.js is relative and resolves to an existing file', () => {
   const bare = [];
@@ -408,8 +376,6 @@ test('guardrail 3b: every web/js/**/*.js is referenced by index.html or another 
   assert.deepEqual(dead, [], formatArchFailure(dead.join(', '), 'every web/js/**/*.js module must be reachable from index.html', 'import the module where it is used or delete the dead file', 'AGENT_GUIDES/screens.md'));
 });
 
-// ---- Guardrail 4: *-pure.js boundary ----
-
 test('guardrail 4a: *-pure.js files access no browser global after stripping comments and strings', () => {
   const violations = [];
   for (const f of JS_FILES.filter((x) => x.endsWith('-pure.js'))) {
@@ -443,8 +409,6 @@ test('guardrail 4b: *-pure.js files only import *-pure.js or the frozen allow-li
   }
   assert.deepEqual(bad, [], formatArchFailure(bad.join('; '), '*-pure.js may only import *-pure.js or the frozen allow-list', 'extract pure helpers into a *-pure.js module instead of importing a DOM module', 'AGENT_GUIDES/screens.md'));
 });
-
-// ---- Guardrail 5: HTML hygiene and frozen innerHTML counts ----
 
 test('guardrail 5a: index.html has no inline on*= handler and no inline style=', () => {
   const withoutComments = stripHtmlComments(INDEX_HTML);
@@ -482,8 +446,6 @@ test('guardrail 5b: .innerHTML/.outerHTML/.insertAdjacentHTML never exceed the f
   );
 });
 
-// ---- Guardrail 5c: colours through the CSSOM, never a style attribute (#2484) ----
-
 test('guardrail 5c: no module under web/js/ calls setAttribute(\'style\', ...) (CSP style-src self ignores it)', () => {
   const offenders = [];
   for (const f of JS_FILES) {
@@ -493,16 +455,12 @@ test('guardrail 5c: no module under web/js/ calls setAttribute(\'style\', ...) (
   assert.deepEqual(offenders, [], formatArchFailure(offenders.join('; '), 'setAttribute(\'style\', ...) is ignored under the CSP style-src self directive', 'set element.style.setProperty(...) or element.style.cssText instead', 'AGENT_GUIDES/screens.md'));
 });
 
-// ---- Guardrail 6: size ratchet ----
-
 const JS_CAP = 600;
 const CSS_CAP = 500;
 const FROZEN_AGORA_CSS_LINES = 2452;
 
-// Exact line counts at main 217fbef for every pre-existing file above the cap.
-// Each entry is a maximum: a file may count at most its frozen entry, so
-// shrinking passes CI with no table update. Lower an entry only by
-// refactoring the file at or below the cap, in the same change. Keys sorted.
+// Frozen maxima from main 217fbef: shrinking passes without updating this table;
+// lower an entry only by refactoring at or below the cap.
 const FROZEN_JS_OVER_CAP = {
   'decks/decks-pure.js': 2433,
   'machines/machines-pure.js': 1406,
@@ -573,16 +531,8 @@ test('guardrail 6: size caps for new files, frozen tables for pre-existing over-
   );
 });
 
-// ---- Guardrail 7: frozen tier-suffix parsing (:free / -free) ----
-
-// Count heuristic third-tier suffix parsing on stripComments output (regex
-// literals survive comment stripping). Hits are regex literals containing
-// ":free" or "-free", and exact .endsWith/.includes checks on those suffix
-// strings. Class names, data attributes and prose ("data-poll-free",
-// ".pt-free", "is-free", "DOM-free") live in plain string literals or
-// identifiers and are never matched.
 function freeSuffixParsingHits(stripped) {
-  // The (?<!\?) lookbehind keeps non-capturing groups such as /^(?:free|trial)$/
+  // Lookbehind keeps non-capturing groups like /^(?:free|trial)$/
   // (whole-word free-plan matching, not suffix parsing) out of the count.
   let count = [...stripped.matchAll(/\/[^/\n]*(?<!\?)[:\-]free[^/\n]*\//g)].length;
   count += [...stripped.matchAll(/\.(?:endsWith|includes)\(\s*['"]([:\-]free)['"]\s*\)/g)].length;
@@ -652,9 +602,6 @@ test('guardrail 8: every web/js/**/*-pure.js module is typechecked under tsconfi
 });
 
 test('guardrail 9: no import cycle between *-pure.js modules', () => {
-  // The dependency between pure modules goes one way: a shared concern
-  // descends into the module both sides read (or a small third one), never a
-  // pair of modules importing each other. No exception is declared.
   const pureFiles = JS_FILES.filter((f) => f.endsWith('-pure.js'));
   const pureSet = new Set(pureFiles);
   const importsOf = (f) => {
@@ -693,14 +640,8 @@ test('guardrail 9: no import cycle between *-pure.js modules', () => {
   );
 });
 
-// ---- Guardrail 10: JS function length ceiling ----
-
 const JS_FUNCTION_CAP = 120;
 
-// Return the longest declared function or block-body arrow function in src
-// (1-based startLine and inclusive line span). Comments, string literals,
-// template literals and regex literals are stripped while keeping line numbers
-// intact.
 function longestJsFunction(src) {
   const cleaned = stripCode(src, false, true);
   const n = cleaned.length;
@@ -766,10 +707,8 @@ function longestJsFunction(src) {
     }
   }
 
-  // Shorthand object/class methods: `foo(...) {`, `async foo(...) {`,
-  // `get foo() {`, `set foo(v) {`, `static foo(...) {`, `*foo(...) {`.
-  // In valid JS, `ident(...) {` can only be a control-flow statement, a
-  // `function` declaration (handled above), or a shorthand method definition.
+  // In valid JS, ident(...) { is either a control-flow keyword, a function
+  // declaration (handled above), or a shorthand object/class method.
   const controlKeywords = new Set(['if', 'for', 'while', 'switch', 'catch', 'with', 'function']);
   const methodRe = /(?:^|[\n{;,])\s*(?:(?:static|async|get|set)\s+)*\*?\s*([A-Za-z_$][\w$]*)\s*\(/g;
   while ((m = methodRe.exec(cleaned)) !== null) {
@@ -800,11 +739,6 @@ function longestJsFunction(src) {
   return best;
 }
 
-// ---- Guardrail 11: JS import cycle ceiling ----
-
-// Tarjan's strongly connected components algorithm. Returns a Map of node ->
-// count of outgoing edges staying inside the same cycle SCC (0 for acyclic
-// nodes, omitted from the returned Map).
 function importCycleEdgeCounts(graph) {
   let index = 0;
   const stack = [];
@@ -856,10 +790,8 @@ function importCycleEdgeCounts(graph) {
   return counts;
 }
 
-// ---- Guardrail 12: JS French identifier ceiling ----
-
-// Closed list of unambiguously French words (matching Go's
-// frenchIdentifierWords in server/internal/architecture_ceilings_test.go).
+// Must stay aligned with Go's frenchIdentifierWords in
+// server/internal/architecture_ceilings_test.go.
 const FRENCH_IDENTIFIER_WORDS = new Set([
   'accueil', 'actif', 'actifs', 'afficher', 'ajout', 'ajouter',
   'alerte', 'alertes', 'ancien', 'ancienne', 'annuler', 'apercu',
@@ -970,8 +902,6 @@ function isFrenchIdentifier(name) {
   return splitIdentifierWords(name).some((w) => FRENCH_IDENTIFIER_WORDS.has(w));
 }
 
-// Count declared JS identifiers (function, const, let, var, class) whose name
-// is French or non-ASCII, on comment- and string-stripped source.
 function countJsFrenchIdentifiers(stripped) {
   const declRe = /\b(?:function\s*\*?|const|let|var|class)\s+([A-Za-z_$\u00C0-\u024F][\w$\u00C0-\u024F]*)/g;
   let count = 0;
@@ -1140,10 +1070,7 @@ test('guardrail 12: JS French identifier declarations never exceed the per-file 
   );
 });
 
-// ---- Guardrail 12b: French property names under web/ ----
-
-// Property names read or written as members (`.nom`) or declared as keys (`{ nom: x }`), on
-// comment- and string-stripped source. A method call (`.touches()`) is an API, not a property.
+// Exclude method calls (.touches()): those are APIs, not property names.
 function countJsFrenchProperties(stripped) {
   let count = 0;
   for (const m of stripped.matchAll(/\.\s*([A-Za-z_$][\w$]*)\b(?!\s*\()/g)) {
@@ -1184,8 +1111,6 @@ test('guardrail 12b: French property names under web/ match the per-file ceiling
     ),
   );
 });
-
-// ---- Guardrail 12c: French file and folder names under web/ ----
 
 function fileNameIsFrench(segment) {
   return segment.replace(/\.[^.]*$/, '').split(/[-_.]/).some((word) => isFrenchIdentifier(word));
@@ -1312,8 +1237,6 @@ test('guardrail 14: all CSS stylesheets have balanced braces', () => {
     ),
   );
 });
-
-// ---- Guardrail 15: tests/front/ filesystem access ratchet ----
 
 function testFsAccessCount(src) {
   const noComments = stripComments(src);

@@ -1,8 +1,3 @@
-// Pure unit tests: the logic of the loans of the Teams screen and the availability
-// bodies (layout-pure.js — no import, neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/core/layout-modes.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -90,7 +85,6 @@ cas('teamHumanOptions: team members, excluding self and existing thread particip
 });
 
 
-// The loans of the Manage drawer: one line per agent, the raw availability kept for the edit.
 cas('lentRows: one entry per team loan, sorted by agent name', () => {
   const avs = [
     { id: 4, agent: { name: 'zeta', machine: 'alpha' }, team: { id: 10, name: 'Studio' }, direction: 'both',

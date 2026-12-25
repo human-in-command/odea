@@ -1,9 +1,3 @@
-// Pure unit tests: the Documents view grouped by turn (#1677) — the groups "waiting for
-// you", "waiting for the agent", "nothing to do", and the default grouping of "For me".
-// Neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/documents/all-documents-turn.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +16,6 @@ test('groupUp by turn: waiting for you, then the agent, then nothing; items keep
   assert.deepEqual(groups.map((g) => g.cle), ['thuman', 'tagent', 'tnone']);
   assert.deepEqual(groups[0].items, [xs[2], xs[3]]);
   assert.deepEqual(groups[1].items, [xs[1]]);
-  // an item without a turn waits for nobody: it lands with "nothing to do"
   assert.deepEqual(groups[2].items, [xs[0], xs[4]]);
 });
 
@@ -53,7 +46,6 @@ test('an explicit grouping choice is kept, whatever the view', () => {
 });
 
 test('switching view without a choice recomputes the default at each view', () => {
-  // "For me" -> "To decide" -> "For me": the default follows the view, nothing is carried over
   const state = B.viewState({ vue: 'pour_moi' });
   const toDecide = B.viewState({ ...state, vue: 'a_trancher' });
   assert.equal(B.groupOf(toDecide), 'fil');

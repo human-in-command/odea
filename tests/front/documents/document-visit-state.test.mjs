@@ -1,9 +1,3 @@
-// Pure unit tests: opening sets the visit of any document — it marks it "ouvert"
-// without taking it out of the list. "lu" only comes from filing (`etat: range`), not
-// from the visit. Neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/documents/document-visit-state.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,8 +1,3 @@
-// Pure unit tests: only a first draft is left out of the human's lists; a deck back
-// in draft for a later round (its author revising it) stays listed.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/documents/draft-document-filter.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

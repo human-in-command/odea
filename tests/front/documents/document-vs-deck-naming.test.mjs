@@ -1,9 +1,3 @@
-// Pure unit tests: the names. A document is a lone file (a deposited Markdown); a
-// review deck is made of blocks, to decide or with more than one block. Only the
-// words read change. Neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/documents/document-vs-deck-naming.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -25,13 +19,11 @@ cas('to decide, or more than one block: a deck; a Markdown deposit: a document',
   assert.equal(D.readKind({ id: 140, nature: 'read', block_count: 6 }), 'assemblage');
   assert.equal(D.readKind({ id: 141, nature: 'read', block_count: 1 }), 'document');
   assert.equal(D.readKind({ id: 9, nature: 'read', block_count: 0 }), 'document');
-  // a line of the thread card: `blocks` carries the count
   assert.equal(D.readKind({ genre: 'travail', nature: 'read', blocks: 2 }), 'assemblage');
   assert.equal(D.readKind({ genre: 'travail', nature: 'read', blocks: 1 }), 'document');
   // server from before `nature`: a deck is to decide, a Markdown is read
   assert.equal(D.readKind({ genre: 'travail', blocks: 1 }), 'assemblage');
   assert.equal(D.readKind({ genre: 'texte' }), 'document');
-  // an item of the Documents view only has its nature
   assert.equal(D.readKind({ nature: 'decide' }), 'assemblage');
   assert.equal(D.readKind({ nature: 'read' }), 'document');
   assert.equal(D.readKind(null), 'document');
@@ -84,7 +76,6 @@ cas('For you: an API document (same item as Documents view) follows `blocks`', (
   const plan = { id: 141, thread_id: 140, title: 'Plan', nature: 'read', blocks: 1 };
   assert.equal(D.wordsOf(vague).noun, 'assemblage');
   assert.equal(D.wordsOf(plan).noun, 'document');
-  // without the field: the nature alone, as today
   const { blocks, ...sans } = vague;
   assert.equal(D.wordsOf(sans).noun, 'document');
 });

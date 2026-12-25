@@ -1,10 +1,3 @@
-// Pure unit tests: unified documents in the thread — the address of the layer
-// (address ↔ reference), the single "Documents" card of the rail (lines,
-// "+ N autres", the files line), the labels of its lines, and the remark count.
-// Neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/documents/thread-documents-layer.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,8 +7,6 @@ const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url)
 const P = await import(js('documents/documents-pure.js'));
 const E = await import(js('documents/documents-screen-pure.js'));
 const C = await import(js('core/paths-pure.js'));
-
-// -- the address of the layer ----------------------------------------------------------------
 
 test('refFromPath: /threads/<id>/doc/<ref> and /threads/<id>/files', () => {
   assert.equal(E.refFromPath(['threads', '140', 'doc', 't5']), 't5');
@@ -54,8 +45,6 @@ test('validRef: the three kinds, nothing else', () => {
   }
 });
 
-// -- the "Documents" card of the rail ----------------------------------------------------------
-
 const doc = (id, created_at, title = `doc ${id}`) => ({ id, title, created_at, author: { name: 'a' } });
 const trv = (id, modified_at, title = `travail ${id}`) => ({ id, title, created_at: '2026-10-01T10:00:00Z',
   modified_at, block_count: 9, owner: { name: 'agent' } });
@@ -88,7 +77,7 @@ test('documentsCard: a truncated source (over 200) keeps its total count', () =>
   const c = P.documentsCard(connues, { total: 300 });
   assert.equal(c.count, 300);
   assert.equal(c.tronque, true);
-  assert.equal(c.others, 1); // 6 known, 5 shown
+  assert.equal(c.others, 1);
 });
 
 test('card labels: "+ N others", files line', () => {
@@ -105,8 +94,6 @@ test('phone jump: "Documents · N" waiting, "Documents" otherwise, "Fichiers (N)
   assert.equal(P.jumpLabel(0, 0), null);
   assert.equal(P.jumpLabel(2, 0, 0), 'Documents');
 });
-
-// -- the card lines ---------------------------------------------------------------------------
 
 test('sign: "à trancher" for a deck, "à lire" for Markdown', () => {
   assert.equal(P.sign({ genre: 'travail' }), 'à trancher');

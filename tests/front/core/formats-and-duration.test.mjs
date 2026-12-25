@@ -1,5 +1,4 @@
-// Pure unit tests: formats-pure.js — dates, times (always in Paris), numbers,
-// percentages, sizes and units according to the active language (fr-FR / en-US).
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -22,18 +21,15 @@ test('languageLocale follows the active language and accepts an explicit languag
 });
 
 test('dates and times keep the Europe/Paris timezone in FR and EN', () => {
-  // FR
   assert.equal(F.formatHourMinute(INSTANT, 'fr'), '18:05');
   assert.equal(F.formatHourMinuteSecond(INSTANT, 'fr'), '18:05:09');
   assert.equal(F.formatDayMonth(INSTANT, 'fr'), '25/11');
   assert.equal(F.formatDateTime(INSTANT, 'fr'), '25/11 18:05');
   assert.equal(F.formatDateTime(ETE, 'fr'), '15/07 00:30');
-  // EN: US presentation, but still Paris time (18:05 → 06:05 PM, 00:30 → 12:30 AM)
   assert.match(F.formatHourMinute(INSTANT, 'en'), /06:05\s*PM/);
   assert.match(F.formatHourMinuteSecond(INSTANT, 'en'), /06:05:09\s*PM/);
   assert.equal(F.formatDayMonth(INSTANT, 'en'), '11/25');
   assert.match(F.formatDateTime(ETE, 'en'), /^07\/15 12:30\s*AM$/);
-  // Day key independent of the language
   assert.equal(F.parisDayKey(ETE), '2026-07-15');
 });
 

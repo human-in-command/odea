@@ -1,10 +1,3 @@
-// Pure unit tests: the deep link to a message of a thread — `/threads/<N>#m<id>` —
-// reading the fragment, the address set on an attachment, and the page-by-page
-// verdict of the anchor search (anchor-pure.js; the fragment ignored by
-// cheminDuHash of paths-pure.js — neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/core/anchor-positioning.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -38,8 +31,7 @@ cas('an anchor is not a legacy path: hashPath ignores it', () => {
   assert.equal(C.pathFromHash('#invitation=abc'), null);
 });
 
-// The search (etapeAncre) reads pages as the route returns them under `before`:
-// items from oldest to newest, has_more following.
+// anchorStep reads pages under `before`: oldest to newest, then has_more.
 const page = (ids, hasMore = true) => ({ items: ids.map((id) => ({ id })), has_more: hasMore });
 
 cas('anchor in page: found, with the target message', () => {

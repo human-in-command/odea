@@ -1,10 +1,3 @@
-// Pure unit tests: an attachment of any type. The selector has no filter any more,
-// nothing is refused on the announced type (size and emptiness only); a file the server
-// does not recognize (`application/octet-stream`) shows as a generic "file" card,
-// always downloaded, without preview.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/attachments/any-type-attachment.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

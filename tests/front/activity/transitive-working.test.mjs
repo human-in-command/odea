@@ -53,7 +53,6 @@ test('sessionWorking and sessionBackgroundJob cleanly separate active LLM work f
 
 test('transitiveWorkingThreads propagates up explicit parent chains (parent_thread_id / refers_to), cycle-safe', () => {
   const threads = [
-    // Human-facing root thread #100 with a busy worker's ancestor chain and an idle bystander.
     {
       id: 100, state: 'open', refers_to: 300, // cycle back down: must not loop
       participants: [
@@ -61,12 +60,10 @@ test('transitiveWorkingThreads propagates up explicit parent chains (parent_thre
         { agent_type: 'agent', session_id: 99, handle: 'bystander' },
       ],
     },
-    // Explicit middle link: 200's parent is 100 via parent_thread_id.
     {
       id: 200, state: 'open', parent_thread_id: 100,
       participants: [{ agent_type: 'agent', session_id: 10, handle: 'dispatcher' }],
     },
-    // Deepest link: 300 refers to 200; the busy worker (session 40) sits here.
     {
       id: 300, state: 'open', refers_to: 200,
       participants: [{ agent_type: 'agent', session_id: 40, handle: 'worker-d' }],
@@ -89,7 +86,6 @@ test('transitiveWorkingThreads propagates up explicit parent chains (parent_thre
 
 test('transitiveWorkingThreads never propagates sideways between peers on a humanless thread', () => {
   const threads = [
-    // Agent-only thread shared by a busy worker and an idle peer, no parent link.
     {
       id: 400, state: 'open',
       participants: [
@@ -97,7 +93,6 @@ test('transitiveWorkingThreads never propagates sideways between peers on a huma
         { agent_type: 'agent', session_id: 70, handle: 'peer' },
       ],
     },
-    // The idle peer's own human thread: must stay dark.
     {
       id: 401, state: 'open',
       participants: [

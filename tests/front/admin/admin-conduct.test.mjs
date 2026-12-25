@@ -1,10 +1,3 @@
-// Pure unit tests for the /admin "Discipline and guardrails" card
-// (admin-conduct-pure.js — no DOM, no network): strict privacy allowlist,
-// 7d/30d window view model, follow-rate formatting and tones, sorting,
-// agent cap, EN/FR labels + fallback, and sw.js registration.
-//
-// COMMAND (from the repository root):
-//   node tests/front/admin/admin-conduct.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

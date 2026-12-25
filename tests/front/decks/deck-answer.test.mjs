@@ -1,8 +1,3 @@
-// The answer to a deck (#1674, #2307): one "Send" whose action follows the remarks, the panels
-// sent back and those left empty, "Your answers" beside the content, filing without answering.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/decks/deck-answer.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

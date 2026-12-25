@@ -1,5 +1,4 @@
-// real-time activity, en_tour alignment and strict ground truth when an electron
-// arrives.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { agentState, sessionActivityState, stateLine } from '../../../web/js/activity/activity-pure.js';
@@ -16,7 +15,7 @@ test('sessionActivityState and stateLine align Participants and Network on in_tu
   });
   assert.equal(agentState([sInconnueEnTour]), 'working');
 
-  // But an explicit "inactif" state (e.g. background job) is never overwritten
+  // Explicit idle state (e.g. background job) must never be overwritten.
   const sInactive = { id: 43, in_turn: false, activity: { state: 'idle', detail: 'job de fond' } };
   assert.equal(sessionActivityState(sInactive), 'idle');
 });
@@ -26,8 +25,6 @@ test('strict ground truth: never light up if the model is not actually working (
   const t0 = 10_000;
   recordDeliveryImpact(allumage, 's:nexus#sans-credit', t0, ELECTRONS.tripMs, { alreadyWorking: false });
 
-  // Neither during the flight, nor at impact, nor after: as long as travailleServeur
-  // is false, the column stays off!
   assert.equal(workingSynced(allumage, 's:nexus#sans-credit', false, t0 + 500), false);
   assert.equal(workingSynced(allumage, 's:nexus#sans-credit', false, t0 + ELECTRONS.tripMs), false);
   assert.equal(workingSynced(allumage, 's:nexus#sans-credit', false, t0 + ELECTRONS.tripMs + 1500), false);
@@ -38,12 +35,9 @@ test('if the model is actually working, the column waits for electron flight end
   const t0 = 20_000;
   recordDeliveryImpact(allumage, 's:nexus#nx01', t0, ELECTRONS.tripMs, { alreadyWorking: false });
 
-  // The connector confirms travaille=true as soon as t0 + 600 ms: held back until the
-  // electron touches the column
+  // Held back until electron impact even after server confirms travaille=true.
   assert.equal(workingSynced(allumage, 's:nexus#nx01', true, t0 + 600), false);
 
-  // At impact, travailleServeur === true: the column lights up and faithfully follows
-  // the real state!
   const tImpact = t0 + ELECTRONS.tripMs - IMPACT_LEAD_MS;
   assert.equal(workingSynced(allumage, 's:nexus#nx01', true, tImpact), true);
   assert.equal(workingSynced(allumage, 's:nexus#nx01', true, tImpact + 8000), true);

@@ -1,10 +1,3 @@
-// Pure unit tests: screens as real paths — reading the path, converting an old
-// `#fils/118` link, intercepted internal links (never the API, `/v2` nor the
-// static files), Sessions filter by machine read from the path (paths-pure.js,
-// sessions-pure.js — neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/core/screen-route-paths.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -79,7 +72,6 @@ cas('internal link: same origin, screen path only', () => {
   assert.equal(C.innerPath(o + '/', o), '/');
   assert.equal(C.innerPath(o + '/sessions/machine/x?y=1#z', o), '/sessions/machine/x?y=1#z');
   assert.equal(C.innerPath('https://ailleurs.org/fils/3', o), null);
-  // Close cases that look internal but must leave the app: another port, another scheme, mailto.
   assert.equal(C.innerPath('https://odea.example.com:8443/threads/3', o), null);
   assert.equal(C.innerPath('http://odea.example.com/threads/3', o), null);
   assert.equal(C.innerPath('mailto:user@example.com', o), null);

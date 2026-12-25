@@ -1,10 +1,3 @@
-// Pure unit tests: the preview of an attachment (`GET …/apercu`) and its
-// thumbnails; a PDF as pages, an archive as a list per folder; the page of a
-// document to read as an image mosaic and file pairs. Without a preview (older
-// server, "indisponible"): the card.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/decks/deck-attachment-previews.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -49,7 +42,6 @@ test('an archive: its files counted without directories, summarized on one line'
   assert.equal(P.fileCount(ZIP), 5);
   assert.equal(P.zipSummary(ZIP, 319488), '5 fichiers · 312 Ko');
   assert.equal(P.zipSummary({ entries: 1, list: [{ name: 'a', size: 1 }] }), '1 fichier');
-  // truncated: the count announced by the server, "plus de"
   assert.equal(P.fileCount({ entries: 5000, truncated: true, list: [{ name: 'a' }] }), 5000);
   assert.match(P.zipSummary({ entries: 5000, truncated: true, list: [] }, 1024), /^plus de 5000 fichiers · 1 Ko$/);
 });

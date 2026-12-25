@@ -1,4 +1,3 @@
-// Pure unit tests: poll-pure.js — unified network polling registry and SSE slowdown/pause.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -110,14 +109,13 @@ test('setSseConnected reschedules slow/pause pollers and restores them on discon
 
   reg.setSseConnected(true);
   assert.equal(reg.isSseConnected(), true);
-  assert.equal(clock.active.size, 2); // 'recent' paused
+  assert.equal(clock.active.size, 2);
   const byName = Object.fromEntries(reg.list().map((x) => [x.name, x]));
   assert.equal(byName['for-you'].activeMs, 30000);
   assert.equal(byName['recent'].paused, true);
   assert.equal(byName['recent'].activeMs, null);
   assert.equal(byName['version'].activeMs, 60000);
 
-  // Disconnecting restores all 3 timers at their original cadences
   reg.setSseConnected(false);
   assert.equal(clock.active.size, 3);
   const restored = Object.fromEntries(reg.list().map((x) => [x.name, x]));

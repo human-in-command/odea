@@ -23,22 +23,18 @@ test('readServerTiming and normalizeFrontRoute isolate server, SQLite, and netwo
 });
 
 test('evaluateLoopDrift detects a real UI freeze while ignoring hidden tab, sleep, and longtask duplicate', () => {
-  // A real 210 ms freeze beyond the 250 ms step -> kept
   assert.equal(
     evaluateLoopDrift({ attenduMs: 250, reelMs: 460, documentCache: false, lastLongtaskMs: -Infinity, maintenantMs: 1000 }),
     210,
   );
-  // Background tab (browser throttling at 1 s) -> ignored
   assert.equal(
     evaluateLoopDrift({ attenduMs: 250, reelMs: 1050, documentCache: true, maintenantMs: 2000 }),
     0,
   );
-  // Computer waking from sleep (45 s) -> ignored
   assert.equal(
     evaluateLoopDrift({ attenduMs: 250, reelMs: 45000, documentCache: false, maintenantMs: 50000 }),
     0,
   );
-  // Already covered by PerformanceObserver('longtask') at that instant -> no double counting
   assert.equal(
     evaluateLoopDrift({ attenduMs: 250, reelMs: 420, documentCache: false, lastLongtaskMs: 980, maintenantMs: 1000 }),
     0,
@@ -48,7 +44,6 @@ test('evaluateLoopDrift detects a real UI freeze while ignoring hidden tab, slee
 test('createFrontCollector aggregates freezes, slow calls (client vs server), and drains its send queue', () => {
   const c = createFrontCollector();
 
-  // Fast call: counted in the percentiles, not in the anomalies to send
   assert.equal(
     c.noteCall({
       method: 'GET',
@@ -62,7 +57,6 @@ test('createFrontCollector aggregates freezes, slow calls (client vs server), an
     null,
   );
 
-  // Slow call (450 ms of which 60 ms server and 390 ms network/parse) -> anomaly kept
   const lent = c.noteCall({
     method: 'GET',
     path: '/api/threads/259/messages?limit=200',
@@ -77,11 +71,10 @@ test('createFrontCollector aggregates freezes, slow calls (client vs server), an
   assert.equal(lent.reseau_ms, 390);
   assert.equal(lent.db_wait_ms, 15);
 
-  // 135 ms LongTask freeze
   const gel = c.noterFreeze('freeze_longtask', 135.4, 'fils/259', 'clic « Envoyer »', '2026-11-27T01:41:03Z');
   assert.ok(gel);
 
-  // The call to /api/v3/ui/telemetry itself never feeds itself
+  // /api/v3/ui/telemetry never feeds itself (no feedback loop).
   assert.equal(c.noteCall({ method: 'POST', path: '/api/v3/ui/telemetry', status: 202, durationMs: 800 }), null);
 
   const bilan = c.bilanLocal();

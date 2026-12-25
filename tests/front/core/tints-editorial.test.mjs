@@ -16,22 +16,16 @@ test('createTints uses custom Editorial slot palette when resolver returns one a
     takeovers: {},
   });
 
-  // Slot 2 in Editorial is rose (#ff8fbf), NOT Halo teal (#1acaa4)
   assert.equal(reg.color('s1', 'repo-a'), '#ff8fbf');
-  // Slot 6 in Editorial is orchid (#d48bf0), NOT Halo anise green (#90c045)
   assert.equal(reg.color('s2', 'repo-b'), '#d48bf0');
-  // Human free color always wins over slot
   assert.equal(reg.color('s3', 'repo-free'), '#e9c46f');
-  // Fallback without repo uses Editorial palette instead of Halo greens
   assert.equal(reg.color('s4', ''), '#6fb6ff');
-  // Contrast holds >= 4.5:1 on all dark backgrounds
   for (const col of [reg.color('s1', 'repo-a'), reg.color('s2', 'repo-b'), reg.color('s3', 'repo-free')]) {
     for (const bg of T.DARK_BACKGROUNDS) {
       assert.ok(T.contrast(col, bg) >= T.CONTRAST_MIN, `${col} on ${bg}`);
     }
   }
 
-  // Switching away from Editorial restores Halo SLOT_COLORS immediately
   active = null;
   assert.equal(reg.color('s1', 'repo-a'), T.SLOT_COLORS[2]);
 });

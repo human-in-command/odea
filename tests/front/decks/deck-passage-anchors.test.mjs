@@ -1,9 +1,3 @@
-// Pure unit tests: commenting a selected passage in the single deck view — the
-// offsets of a selection in the rendered text, the anchor sent with the remark, and the
-// passages highlighted in a block card.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/decks/deck-passage-anchors.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,16 +6,13 @@ import { fileURLToPath } from 'node:url';
 const T = await import(fileURLToPath(new URL('../../../web/js/decks/decks-pure.js', import.meta.url)));
 
 test('selection offsets: from its first touched node to its last', () => {
-  // "Hello " (0..6) + "brave " (6..12) + "world" (12..17); "lo brave wor" is selected
   const nodes = [
     { start: 0, length: 6, touched: true, from: 3, to: null },
     { start: 6, length: 6, touched: true, from: null, to: null },
     { start: 12, length: 5, touched: true, from: null, to: 3 },
   ];
   assert.deepEqual(T.selectionOffsets(nodes), { start: 3, end: 15 });
-  // inside a single node
   assert.deepEqual(T.selectionOffsets([{ start: 6, length: 6, touched: true, from: 1, to: 4 }]), { start: 7, end: 10 });
-  // untouched nodes are skipped
   assert.deepEqual(T.selectionOffsets([{ start: 0, length: 6, touched: false }, { start: 6, length: 6, touched: true, from: 0, to: 6 }]), { start: 6, end: 12 });
 });
 
@@ -42,7 +33,6 @@ test('the remark body carries the anchor of the selected passage', () => {
   assert.ok(body.anchor.after.startsWith('. We could'));
   assert.equal(body.silent, true);
   assert.equal(body.auto_resume, true);
-  // a whole-block remark keeps no anchor
   assert.equal('anchor' in T.remarkBody('Global.', null), false);
 });
 

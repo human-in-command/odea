@@ -1,5 +1,4 @@
-// replying by quoting a passage (quote-pure.js).
-// COMMAND (from the repository root): node --test tests/front/composer/quote-passage.test.mjs
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { passageOf, asQuote, withQuote, excerpt, CUT } from '../../../web/js/composer/quote-pure.js';

@@ -1,8 +1,3 @@
-// Pure unit tests: the ⏳ line of a message held by a turn in progress — the server
-// text, and "remis ✅" when the session reacted ✅ to it.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/events/waiting-turn-event.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';

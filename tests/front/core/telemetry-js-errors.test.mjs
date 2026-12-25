@@ -53,7 +53,6 @@ test('createFrontCollector records, deduplicates, and rate-limits JS errors', ()
   let clock = 1_700_000_000_000;
   const c = createFrontCollector({ nowMs: () => clock });
 
-  // First js_error is captured with sanitized fields.
   const first = c.recordJSError({
     kind: 'js_error',
     message: 'ReferenceError: x is not defined at https://h/a?token=secret',
@@ -70,7 +69,6 @@ test('createFrontCollector records, deduplicates, and rate-limits JS errors', ()
   assert.equal(first.colno, 14);
   assert.ok(!first.detail.includes('secret'));
 
-  // Exact duplicate within 60s window is dropped.
   const dup = c.recordJSError({
     kind: 'js_error',
     message: 'ReferenceError: x is not defined at https://h/a?token=secret',
@@ -81,7 +79,6 @@ test('createFrontCollector records, deduplicates, and rate-limits JS errors', ()
   });
   assert.equal(dup, null);
 
-  // Fill up to JS_ERROR_MAX_PER_MINUTE (10 total in this 60s window).
   for (let i = 1; i < JS_ERROR_MAX_PER_MINUTE; i++) {
     const ev = c.recordJSError({
       kind: i % 2 === 0 ? 'js_error' : 'js_unhandled_rejection',
@@ -91,7 +88,6 @@ test('createFrontCollector records, deduplicates, and rate-limits JS errors', ()
     assert.ok(ev, `expected error #${i} to be recorded`);
   }
 
-  // 11th distinct error in the same minute is rate-limited.
   const limited = c.recordJSError({
     kind: 'js_error',
     message: 'distinct error #11',
@@ -100,7 +96,6 @@ test('createFrontCollector records, deduplicates, and rate-limits JS errors', ()
   assert.equal(limited, null);
   assert.equal(c.bilanLocal().jsErrorsTotal, JS_ERROR_MAX_PER_MINUTE);
 
-  // Advancing past the 60s window resets the budget and deduplication cache.
   clock += JS_ERROR_WINDOW_MS + 1;
   const afterWindow = c.recordJSError({
     kind: 'js_error',

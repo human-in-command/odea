@@ -1,10 +1,3 @@
-// Pure unit tests: the attachments waiting in the composer of a thread survive the composer
-// being rebuilt (the human goes to another thread and comes back, the sheet redraws): one
-// list per thread, shared by identity, for the life of the page. The DOM zone itself
-// (attachments.js) mutates that list; what is tested here is what it relies on.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/attachments/pending-attachments-store.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,8 +27,8 @@ test('removed or sent entries are no longer pending', () => {
   const store = P.pendingAttachments();
   const enAttente = store.of(7);
   enAttente.push({ nom: 'a.png' }, { nom: 'b.png' }, { nom: 'c.png' });
-  enAttente.splice(enAttente.indexOf(enAttente[0]), 1); // withdrawn before sending
-  enAttente.shift(); // sent: the carrier message left
+  enAttente.splice(enAttente.indexOf(enAttente[0]), 1);
+  enAttente.shift();
   assert.deepEqual(store.of(7).map((x) => x.nom), ['c.png']);
 });
 
