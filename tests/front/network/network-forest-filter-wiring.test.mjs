@@ -11,6 +11,8 @@ const env = {
   listeners: new Map(),
   createdMaterials: [],
   createdTextures: [],
+  geometries: [],
+  nodes: [],
 };
 
 const universal = () => new Proxy(function stub() {}, {
@@ -20,8 +22,15 @@ const universal = () => new Proxy(function stub() {}, {
   set: () => true,
 });
 
+const canvas2d = () => new Proxy({ getImageData: (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }, {
+  get: (target, key) => (key in target ? target[key] : () => {}),
+  set: () => true,
+});
+
 class FakeNode {
   constructor(tag = 'div') {
+    env.nodes.push(this);
+    this.getContext = () => canvas2d();
     const elListeners = new Map();
     const attrs = new Map();
     const classes = new Set();
@@ -60,6 +69,17 @@ class FakeNode {
       return n;
     };
     this.remove = () => {};
+    this.replaceChildren = (...nodes) => {
+      this.children.length = 0;
+      this.append(...nodes);
+    };
+    this.insertBefore = (n, ref) => {
+      if (n && typeof n === 'object') n.parentNode = this;
+      const at = this.children.indexOf(ref);
+      if (at < 0) this.children.push(n);
+      else this.children.splice(at, 0, n);
+      return n;
+    };
     this.closest = () => null;
     this.querySelector = () => null;
     this.querySelectorAll = () => [];
@@ -69,10 +89,14 @@ class FakeNode {
       elListeners.set(type, list);
     };
     this.removeEventListener = () => {};
+    this.setPointerCapture = () => {};
+    this.dispatch = (type, ev) => {
+      for (const fn of elListeners.get(type) || []) fn({ target: this, ...ev, type });
+    };
     this.click = () => {
       for (const fn of elListeners.get('click') || []) fn({ target: this });
     };
-    this.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 600 });
+    this.getBoundingClientRect = () => ({ left: 0, top: 0, width: 0, height: 0 });
   }
 }
 
@@ -87,7 +111,8 @@ class Vector2 {
 
 class Vector3 {
   constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
-  project() { return new Vector3(0, 0, 0); }
+  set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+  project() { return new Vector3(this.x / 250, 0, 0); }
   unproject() { return new Vector3(0, 0, 1); }
   sub() { return this; }
   normalize() { return this; }
@@ -112,17 +137,28 @@ class ShaderMaterial {
 
 class BufferAttribute {
   constructor(array) { this.array = array; this.needsUpdate = false; }
+  setUsage() { return this; }
+}
+
+class InstancedBufferAttribute extends BufferAttribute {
+  constructor(array, itemSize) { super(array); this.itemSize = itemSize; }
 }
 
 class BufferGeometry {
-  constructor() { this.attributes = new Map(); this.userData = { arrays: {} }; this.instanceCount = 0; }
+  constructor() {
+    this.attributes = new Map();
+    this.userData = { arrays: {} };
+    this.instanceCount = 0;
+    this.disposed = false;
+    env.geometries.push(this);
+  }
   setAttribute(name, attr) { this.attributes.set(name, attr); }
   getAttribute(name) { return this.attributes.get(name) || new BufferAttribute(new Float32Array(4096)); }
   setIndex() {}
-  dispose() {}
+  dispose() { this.disposed = true; }
 }
 
-const THREE = {
+const THREE = new Proxy({
   Vector2,
   Vector3,
   DataTexture,
@@ -130,6 +166,7 @@ const THREE = {
   BufferGeometry,
   InstancedBufferGeometry: BufferGeometry,
   BufferAttribute,
+  InstancedBufferAttribute,
   Float32BufferAttribute: BufferAttribute,
   InterleavedBuffer: class { constructor(array) { this.array = array; } },
   InterleavedBufferAttribute: class {},
@@ -163,7 +200,9 @@ const THREE = {
   FloatType: 1,
   LinearFilter: 1,
   NearestFilter: 1,
-};
+}, {
+  get: (target, key) => (key in target ? target[key] : universal()),
+});
 
 globalThis.addEventListener = (type, fn) => {
   const list = env.listeners.get(type) || [];
@@ -179,7 +218,7 @@ globalThis.Event = class { constructor(type) { this.type = type; } };
 const activityPayload = () => ({
   now: new Date().toISOString(),
   machines: [{
-    machine: 'sentinel',
+    machine: 'workstation',
     sessions: [
       { id: 1, agent: 'odea-gemini', state: 'working', activity: { state: 'working', updated_at: new Date().toISOString() } },
       { id: 2, agent: 'odea-gemini', state: 'idle', activity: { state: 'idle', updated_at: new Date().toISOString() } },
@@ -187,8 +226,29 @@ const activityPayload = () => ({
   }],
 });
 
-globalThis.fetch = async () => {
-  const data = activityPayload();
+const historyPayload = () => {
+  const at = new Date(Date.now() - 300000).toISOString();
+  const opened = new Date(Date.now() - 3600000).toISOString();
+  return {
+    since: new Date(Date.now() - 3600000).toISOString(),
+    until: new Date().toISOString(),
+    truncated: false,
+    next_until: null,
+    messages: [
+      { id: 901, at, thread_id: 7, author_code: 'c2', author_human: false, reader_codes: ['c2'] },
+      { id: 902, at, thread_id: 8, author_code: 'c1', author_human: false, reader_codes: ['c1'] },
+    ],
+    threads: [
+      { thread_id: 7, opened_at: opened, closed_at: null },
+      { thread_id: 8, opened_at: opened, closed_at: null },
+    ],
+    context: null,
+    lives: { sessions: [] },
+  };
+};
+
+globalThis.fetch = async (url) => {
+  const data = String(url).includes('/api/v3/ui/message-history') ? historyPayload() : activityPayload();
   return {
     ok: true,
     status: 200,
@@ -226,9 +286,16 @@ const { setCurrent } = await import('../../../web/js/shell/state.js');
 const renders = await import('../../../web/js/network/network-renders.js');
 const { createFilterBar } = await import('../../../web/js/network/network-filter.js');
 const { readActivity } = await import('../../../web/js/activity/activity.js');
+const { livesAnswer } = await import('../../../web/js/network/network-forest-time.js');
+const { doSessionName } = await import('../../../web/js/core/core-ident.js');
 const forest = await import('../../../web/js/network/network-forest.js');
 const { candidatesOf, makeNames } = await import('../../../web/js/network/network-forest-names.js');
 const { pickAt } = await import('../../../web/js/network/network-forest-picking.js');
+
+async function untilLives() {
+  for (let i = 0; i < 100 && livesAnswer() !== 'ok'; i++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(livesAnswer(), 'ok', 'the history answered the lives of the sessions');
+}
 
 function resetFilterToAll() {
   const bar = createFilterBar('test-bar');
@@ -244,6 +311,8 @@ beforeEach(() => {
   env.frames.length = 0;
   env.createdMaterials.length = 0;
   env.createdTextures.length = 0;
+  env.geometries.length = 0;
+  env.nodes.length = 0;
   setCurrent('reseau');
   renders.selectRendered('forest');
   resetFilterToAll();
@@ -333,28 +402,62 @@ test('odea:network-filter triggers feedForestNew immediately and dims out-of-fil
   graph.sceneThreads = [];
   graph.dernierOv = { window: { sessions: [s1, s2], since: new Date(Date.now() - 3600000).toISOString() } };
   graph.filterBar = { update: (counts, replaying) => updates.push({ counts, replaying }) };
+  const frame = (/** @type {number} */ at) => env.frames.at(-1)(at);
 
   const bar = createFilterBar('test-bar');
   forest.feedForestNew();
-  assert.equal(updates.length, 1);
+  await untilLives();
+  forest.feedForestNew();
+  assert.equal(updates.length, 2);
   assert.ok(env.frames.length >= 1);
 
-  env.frames.at(-1)(1000);
+  frame(1000);
   const colShader = env.createdMaterials.find((m) => m.uniforms?.uFilter !== undefined && m.uniforms?.tState);
   assert.ok(colShader, 'columns shader exposes uFilter');
+  assert.equal(colShader.uniforms.uN.value, 2, 'the two sessions are two columns of the forest');
+  assert.equal(colShader.uniforms.tState.value.image.data.length, 16, 'two columns, two rows of four values each');
   assert.equal(colShader.uniforms.uFilter.value, 0, 'uFilter is 0 when no filter is active');
+  const drawn = () => env.geometries.filter((g) => !g.disposed)
+    .reduce((sum, g) => sum + g.instanceCount + (g.userData.arrays.iA ? g.userData.arrays.iA.length / 4 : 0), 0);
+  const drawnAll = drawn();
+  assert.ok(drawnAll > 0, 'the discussions are drawn');
 
   const before = updates.length;
   bar.el.children[1].click();
   assert.equal(updates.length, before + 1, 'odea:network-filter refreshes feedForestNew immediately');
 
-  env.frames.at(-1)(1016);
+  frame(1016);
   assert.equal(colShader.uniforms.uFilter.value, 1, 'uFilter is 1 when Working filter is active');
   const tState = colShader.uniforms.tState.value.image.data;
   assert.equal(tState[3], 1, 'kept column c1 has lit = 1');
   assert.equal(tState[7], 0, 'dimmed column c2 has lit = 0');
 
+  const heads = env.geometries.filter((g) => g.attributes.has('iC') && g.instanceCount === 2).at(-1);
+  assert.ok(heads, 'the two heads are drawn');
+  const headLit = heads.attributes.get('iC').array;
+  assert.equal(headLit[3], 1, 'head of kept c1 is lit (columnLit wired in the heads)');
+  assert.equal(headLit[7], 0, 'head of dimmed c2 is not lit (columnLit wired in the heads)');
+
+  assert.ok(drawn() < drawnAll, 'the discussion of the dimmed session is not drawn (filterDiscussion wired)');
+
+  const dimmedName = doSessionName(s2);
+  const namedOn = env.nodes
+    .filter((n) => n.className.includes('forest-new-name-session') && n.classList.contains('on'))
+    .map((n) => n.textContent);
+  assert.ok(!namedOn.includes(dimmedName), 'the dimmed session gets no name (keptColumns wired to the names)');
+
+  const root = graph.host.children[0];
+  root.dispatch('pointerdown', { clientX: 240, clientY: 300, button: 0, pointerId: 1, shiftKey: false });
+  root.dispatch('pointerup', { clientX: 240, clientY: 300, button: 0, pointerId: 1, shiftKey: false });
+  for (let t = 1032; t <= 3000; t += 16) frame(t);
+  assert.equal(colShader.uniforms.uFocus.value, 1, 'a click on the kept column c1 picks it');
+
   bar.el.children[0].click();
-  env.frames.at(-1)(1032);
+  bar.el.children[3].click();
+  for (let t = 3016; t <= 6000; t += 16) frame(t);
+  assert.equal(colShader.uniforms.uFocus.value, 0, 'the pick is cleared when the filter drops its column (keptPick wired)');
+
+  bar.el.children[0].click();
+  frame(6016);
   assert.equal(colShader.uniforms.uFilter.value, 0, 'clearing filter restores uFilter = 0 immediately');
 });
