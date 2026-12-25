@@ -1,4 +1,3 @@
-// Tests for Usage screen quota share & margin pure formatters (#1629).
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,7 +32,6 @@ function makeEstimate(overrides = {}) {
 }
 
 test('formatQuotaShareText and classifyQuotaCardState handle closed card states in EN and FR', () => {
-  // Paid estimated (>= 3 measurements)
   const measured = makeEstimate({ estimated_share_pct: 11.9, error_margin_pct: 4.2, measure_count: 12 });
   assert.equal(formatQuotaShareText(measured, 'en'), '~11.9 ± 4.2 pts (12 meas.)');
   assert.equal(formatQuotaShareText(measured, 'fr'), '~11,9 ± 4,2 pts (12 mes.)');
@@ -46,20 +44,17 @@ test('formatQuotaShareText and classifyQuotaCardState handle closed card states 
     outsideQuota: false,
   });
 
-  // Margin > share is a separate signal
   const highMargin = makeEstimate({ estimated_share_pct: 11.9, error_margin_pct: 16.2, measure_count: 44 });
   const highState = classifyQuotaCardState(highMargin, {}, 'fr');
   assert.equal(highState.state, 'measured');
   assert.equal(highState.marginExceedsShare, true);
   assert.equal(highState.shareText, '~11,9 ± 16,2 pts (44 mes.)');
 
-  // Paid with fewer than 3 measurements (measured + error_margin_pct: null)
   const noMargin = makeEstimate({ estimated_share_pct: 8.4, error_margin_pct: null, measure_count: 2 });
   assert.equal(formatQuotaShareText(noMargin, 'en'), 'margin unknown (2 meas.)');
   assert.equal(formatQuotaShareText(noMargin, 'fr'), 'marge inconnue (2 mes.)');
   assert.equal(classifyQuotaCardState(noMargin, {}, 'en').state, 'no_margin');
 
-  // Paid with no reading (insufficient_gauge / no_session_measures)
   const noGauge = makeEstimate({ status: 'insufficient_gauge', estimated_share_pct: null, error_margin_pct: null, measure_count: 0 });
   assert.equal(formatQuotaShareText(noGauge, 'en'), 'share unknown');
   assert.equal(formatQuotaShareText(noGauge, 'fr'), 'part inconnue');
@@ -69,19 +64,16 @@ test('formatQuotaShareText and classifyQuotaCardState handle closed card states 
   assert.equal(formatQuotaShareText(noSess, 'en'), 'share unknown');
   assert.equal(classifyQuotaCardState(noSess, {}, 'en').state, 'no_reading');
 
-  // Paid exhausted or idle take priority over estimate/no_reading
   assert.equal(classifyQuotaCardState(null, { exhausted: true }, 'en').state, 'exhausted');
   assert.equal(classifyQuotaCardState(measured, { exhausted: true }, 'en').state, 'exhausted');
   assert.equal(classifyQuotaCardState(null, { idle: true }, 'en').state, 'idle');
   assert.equal(classifyQuotaCardState(noGauge, { idle: true }, 'en').state, 'idle');
 
-  // Free and local subscriptions: outside quota
   assert.equal(formatQuotaShareText(null, 'en', { billingTier: 'free' }), 'outside quota');
   assert.equal(formatQuotaShareText(null, 'fr', { billingTier: 'local' }), 'hors quota');
   assert.equal(classifyQuotaCardState(null, { billingTier: 'free' }, 'en').state, 'outside_quota');
   assert.equal(classifyQuotaCardState(null, { billingTier: 'local' }, 'fr').outsideQuota, true);
 
-  // Any other combination shows no number
   assert.equal(formatQuotaShareText(makeEstimate({ status: 'unexpected' }), 'en'), '');
 });
 
@@ -90,18 +82,15 @@ test('formatGaugeDelta formats the 24 h gauge rise in EN and FR', () => {
   assert.equal(formatGaugeDelta(12, 'fr'), '+12,0 pts jauge');
   assert.equal(formatGaugeDelta(1.1, 'en'), '+1.1 pts gauge');
   assert.equal(formatGaugeDelta(1.1, 'fr'), '+1,1 pts jauge');
-  // no estimate at all: empty text, never "0 measured"
   assert.equal(formatGaugeDelta(null, 'en'), '');
   assert.equal(formatGaugeDelta(null, 'fr'), '');
   assert.equal(formatGaugeDelta(undefined, 'en'), '');
   assert.equal(formatGaugeDelta(undefined, 'fr'), '');
-  // real zero measured on the server
   assert.equal(formatGaugeDelta(0, 'en'), '+0.0 pts gauge');
   assert.equal(formatGaugeDelta(0, 'fr'), '+0,0 pts jauge');
 });
 
 test('buildQuotaDetailModel builds closed detail lines in EN and FR, or null without estimate', () => {
-  // No estimate: no model, no drawer, no guessed number (strict ground truth)
   assert.equal(buildQuotaDetailModel(null), null);
   assert.equal(buildQuotaDetailModel(undefined), null);
 
@@ -144,12 +133,10 @@ test('buildQuotaDetailModel builds closed detail lines in EN and FR, or null wit
   assert.equal(fr.lines[4].value, '3,5 %');
   assert.match(fr.lines[6].value, /^entre .+ et .+$/);
 
-  // Without a paid window: horizon and reserve lines are absent
   const noWin = buildQuotaDetailModel(measured, undefined, 'en');
   assert.deepEqual(noWin.lines.map((ln) => ln.key),
     ['state', 'share', 'gauge_delta', 'measures', 'unpriced', 'unsplit']);
 
-  // No reading: only state and counts, the why is in the state line
   const noGauge = makeEstimate({
     status: 'insufficient_gauge',
     estimated_share_pct: null,
@@ -168,11 +155,9 @@ test('buildQuotaDetailModel builds closed detail lines in EN and FR, or null wit
   const noSess = buildQuotaDetailModel(makeEstimate({ status: 'no_session_measures' }), undefined, 'fr');
   assert.equal(noSess.lines[0].value, 'aucune session mesurée');
 
-  // Single horizon bound: shown as one date, never a range
   const single = buildQuotaDetailModel(measured, { ...win, full_latest: null }, 'en');
   assert.match(single.lines.find((ln) => ln.key === 'horizon').value, /^Mon, Dec 21/);
 
-  // Null shares and unmeasured reserve calls stay absent
   const sparse = buildQuotaDetailModel(
     makeEstimate({ unpriced_share: null, unsplit_share: null }),
     { ...win, reserve: { tokens: null, calls: 9, calls_measure: 'not_reported', consumed_pct: null, previous_cycle: false } },

@@ -1,7 +1,3 @@
-// Pure unit tests: global "Pause wake-ups" switch and discreet header indicator.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/wakeups/wakeups-pause.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -257,7 +253,6 @@ test('auto-handoff controller renders the pause indicator and toggles wakeups_pa
   assert.ok(findAll(ind, (n) => n.classList.contains('wk-pause-dot')).length === 1);
   assert.equal(findAll(ind, (n) => n.classList.contains('wk-pause-txt'))[0].textContent, 'Wake-ups paused');
 
-  // Open the popover and toggle the pause switch.
   const btn = elementsById.get('releve-auto-btn');
   const pop = elementsById.get('releve-auto-pop');
   btn.listeners.click[0]({ stopPropagation() {} });

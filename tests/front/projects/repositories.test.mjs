@@ -1,4 +1,4 @@
-// Pure unit tests for repositories-pure.js (filtering, badges, line/ref parsing).
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';

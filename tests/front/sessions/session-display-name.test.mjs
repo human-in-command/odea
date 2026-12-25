@@ -1,10 +1,3 @@
-// Pure unit tests: the displayed name of a session — its role if set, otherwise
-// "repository · code" (e.g. "nomad-control · janeh") instead of the code alone; the
-// code alone without a known repository. A single pure function (sessions-pure.js),
-// reused by `nomSession` (core.js) and the cards of "Pour toi" (for-you-pure.js).
-//
-// COMMAND (from the repository root):
-//   node tests/front/sessions/session-display-name.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

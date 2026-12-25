@@ -1,10 +1,3 @@
-// Pure unit tests: "choose, then send" — the selection state of a decision card
-// (`etatSelection`: a touch selects, Escape cancels, "several choices" ticks; the
-// button is named "Envoyer B") and the title of a question, which no longer raises a
-// finished sentence like "Le problème : …".
-//
-// COMMAND (from the repository root):
-//   node tests/front/for-you/for-you-choose-and-send.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -19,8 +12,6 @@ function cas(nom, f) {
   n += 1;
   try { f(); } catch (e) { echecs += 1; console.error(`FAILED: ${nom}\n  ${e.message}`); }
 }
-
-// -- the selection state ("choose, then send") ----------------------------------
 
 cas('tapping an option selects it alone and names the button', () => {
   assert.deepEqual(P.selectionState({ checked: [], touched: 1 }),
@@ -58,8 +49,6 @@ cas('"several choices": tapping checks or unchecks, the button stays "Envoyer"',
 cas('out-of-range indices are ignored', () => {
   assert.deepEqual(P.selectionState({ checked: [1, -1, 9.5] }), { o: [1], label: 'Envoyer B' });
 });
-
-// -- the title of a question -----------------------------------------------------
 
 const PROBLEME = 'Le problème : le lot du 08/10 a des écarts dans le mail 2 ; '
   + 'ce que ça change : on ne peut pas dire à Alexandre que le mail fait foi '

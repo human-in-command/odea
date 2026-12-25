@@ -1,7 +1,3 @@
-// Pure unit tests for #942: a machine that declares a tool without a key creates an account
-// nothing connects (no machine runs it) for the provider. The header ribbon no longer shows
-// it beside the connected account of the same provider, the Subscriptions screen keeps it,
-// and the only account of a provider always shows.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -25,8 +21,7 @@ const measured = {
   installations: installation,
   quotas: meter(),
 };
-// What a keyless declaration leaves behind: empty capabilities (no machine entry, so nothing
-// runs it) and one installation, nothing ever measured.
+// Keyless declaration: empty capabilities (no machine runs it) and one unmeasured installation.
 const unconnectedDuplicate = {
   id: 2,
   provider: 'anthropic',
@@ -43,12 +38,10 @@ test('the rule reads the duplicate as unconnected and the measured account as co
 
 test('the ribbon drops an unconnected account beside a connected one of its provider', () => {
   assert.deepEqual(filterOrphanAccounts([measured, unconnectedDuplicate]), [measured]);
-  // The order of the rows does not decide which one shows.
   assert.deepEqual(filterOrphanAccounts([unconnectedDuplicate, measured]), [measured]);
 });
 
 test('a connected account without a meter keeps its row beside a measured one', () => {
-  // A second account of the same provider, working but not measured: no meter, no reading.
   const connectedWithoutMeter = {
     id: 3,
     provider: 'anthropic',
@@ -94,7 +87,6 @@ test('an account carrying a real reading stays, even with no machine on it', () 
 test('the Subscriptions screen keeps the duplicate, where its owner acts on it', () => {
   const shown = shownAccounts([measured, unconnectedDuplicate]);
   assert.deepEqual(shown.map((c) => c.id), [1, 2]);
-  // It still tells the two apart by name.
   assert.equal(canonicalAccountName(measured, [measured, unconnectedDuplicate]), 'Claude Pro');
   assert.equal(canonicalAccountName(unconnectedDuplicate, [measured, unconnectedDuplicate]), 'Claude');
 });

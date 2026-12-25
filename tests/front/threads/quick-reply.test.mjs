@@ -1,5 +1,4 @@
-// Unit tests for quick one-click Reply on agent messages in a thread.
-// COMMAND (from the repository root): node --test tests/front/threads/quick-reply.test.mjs
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -20,19 +19,16 @@ test('canQuickReply allows non-human agent messages only in open threads where t
   assert.equal(canQuickReply(agentMsg, { participating: true, open: true }), true);
   assert.equal(canQuickReply({ ...agentMsg, kind: 'request' }, { participating: true, open: true }), true);
 
-  // Thread closed or human not participating
   assert.equal(canQuickReply(agentMsg, { participating: true, open: false }), false);
   assert.equal(canQuickReply(agentMsg, { participating: false, open: true }), false);
   assert.equal(canQuickReply(agentMsg), false);
 
-  // System lines, tombstones, hidden messages, withdrawn requests, local placeholders
   assert.equal(canQuickReply({ ...agentMsg, kind: 'system' }, { participating: true, open: true }), false);
   assert.equal(canQuickReply({ ...agentMsg, deleted: true }, { participating: true, open: true }), false);
   assert.equal(canQuickReply({ ...agentMsg, hidden: true }, { participating: true, open: true }), false);
   assert.equal(canQuickReply({ ...agentMsg, removed_at: '2026-12-07T00:00:00Z' }, { participating: true, open: true }), false);
   assert.equal(canQuickReply({ ...agentMsg, _local: true }, { participating: true, open: true }), false);
 
-  // Human and guest authors
   assert.equal(canQuickReply({
     ...agentMsg,
     author: { agent_type: 'human', handle: 'user@host' },
@@ -50,7 +46,6 @@ test('canQuickReply allows non-human agent messages only in open threads where t
     author: { agent_type: 'guest', handle: 'guest@host' },
   }, { participating: true, open: true }), false);
 
-  // Missing author or handle
   assert.equal(canQuickReply({ ...agentMsg, author: null }, { participating: true, open: true }), false);
   assert.equal(canQuickReply({ ...agentMsg, author: { agent_type: 'agent' } }, { participating: true, open: true }), false);
 });
@@ -58,31 +53,26 @@ test('canQuickReply allows non-human agent messages only in open threads where t
 test('resolveReplyTarget prefers exact session, falls back to whole agent, avoids sibling sessions', () => {
   const author = { handle: 'alpha@host', session_code: 's1a2b' };
 
-  // Active session is listed
   assert.equal(
     resolveReplyTarget(author, ['beta@host#99999', 'alpha@host#s1a2b', 'alpha@host']),
     'alpha@host#s1a2b',
   );
 
-  // Session ended / not listed -> fallback to whole agent handle
   assert.equal(
     resolveReplyTarget(author, ['beta@host#99999', 'alpha@host']),
     'alpha@host',
   );
 
-  // Author without session_code -> whole agent handle
   assert.equal(
     resolveReplyTarget({ handle: 'alpha@host' }, ['alpha@host', 'beta@host#11111']),
     'alpha@host',
   );
 
-  // Session ended and no whole-agent fallback (only a different sibling session) -> empty string (all)
   assert.equal(
     resolveReplyTarget(author, ['alpha@host#other', 'beta@host#99999']),
     '',
   );
 
-  // Invalid inputs
   assert.equal(resolveReplyTarget(null, ['alpha@host']), '');
   assert.equal(resolveReplyTarget(author, []), '');
 });

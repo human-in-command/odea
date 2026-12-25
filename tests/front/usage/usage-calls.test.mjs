@@ -1,4 +1,3 @@
-// Unit tests for Usage screen call planning and per-gesture call counts (#1530).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -288,8 +287,6 @@ test('planExplorerGesture skips no-op and metric-only clicks and disables subscr
   assert.equal(shouldBackgroundRefreshExplore({ ...def, window: '7d' }, false), false);
   assert.equal(shouldBackgroundRefreshExplore({ ...def, project: 'odea' }, false), false);
 
-  // Only an unfiltered 24h response with subscriptions updates the top summary;
-  // filtered or subscription-less responses never touch it.
   assert.equal(shouldUpdateUsageTop(def, true), true);
   assert.equal(shouldUpdateUsageTop({ ...def, metric: 'input', groupBy: 'tool' }, true), true);
   assert.equal(shouldUpdateUsageTop(def, false), false);
@@ -342,7 +339,6 @@ test('mounted Explorer makes 1 initial call with subscriptions and 1 call withou
     assert.deepEqual(onDataSubs, [true]);
     assert.doesNotMatch(usageCalls[0], /include_subscriptions=false/);
 
-    // No-op click on already-active 24h chip issues 0 calls.
     const label24h = tr('usage_explore.win_24h');
     const btn24h = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === label24h)[0];
     assert.ok(btn24h);
@@ -350,7 +346,6 @@ test('mounted Explorer makes 1 initial call with subscriptions and 1 call withou
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(usageCalls.length, 1);
 
-    // Clicking 7d window issues 1 call with include_subscriptions=false.
     const label7d = tr('usage_explore.win_7d');
     const btn7d = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === label7d)[0];
     assert.ok(btn7d);
@@ -361,7 +356,6 @@ test('mounted Explorer makes 1 initial call with subscriptions and 1 call withou
     assert.match(usageCalls[1], /window=7d/);
     assert.match(usageCalls[1], /include_subscriptions=false/);
 
-    // Expanding then collapsing a session row issues 1 minute call and 0 usage calls.
     const expandBtn = findNodes(host, (n) => n.className && n.className.includes('ue-expand-btn'))[0];
     assert.ok(expandBtn);
     expandBtn.dispatch('click');
@@ -411,20 +405,17 @@ test('filtered click before open response resolves fetches Explorer without subs
       },
     });
 
-    // Initial open call is still pending; user clicks 7d before it resolves.
     assert.equal(usageCalls.length, 1);
     const label7d = tr('usage_explore.win_7d');
     const btn7d = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === label7d)[0];
     assert.ok(btn7d);
     btn7d.dispatch('click');
-    // Two requests triggered for the filtered early click: Explorer (no subs) + unfiltered 24h top (with subs).
     assert.equal(usageCalls.length, 3);
     assert.equal(needTopCount, 1);
     assert.match(usageCalls[1], /window=7d/);
     assert.match(usageCalls[1], /include_subscriptions=false/);
     assert.equal(usageCalls[2], '/api/v3/ui/usage?window=24h');
 
-    // Filtered response never overwrites topData even if it were marked with subscriptions.
     const filteredResp = { ...sampleResponse(), window: '7d', subscriptions: { paid: ['filtered'] } };
     resolvers[1](filteredResp);
     await new Promise((r) => setTimeout(r, 10));
@@ -467,7 +458,6 @@ test('metric click before open response resolves issues 0 extra calls and keeps 
     const btnInput = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === inputLabel)[0];
     assert.ok(btnInput);
     btnInput.dispatch('click');
-    // Metric switching is strictly client-side: zero additional fetch even while open call is in flight.
     assert.equal(usageCalls.length, 1);
     assert.equal(needTopCount, 0);
     assert.equal(ctrl.getFilter().metric, 'input');

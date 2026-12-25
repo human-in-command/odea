@@ -1,5 +1,4 @@
-// Pure unit tests: the words of the local installation page
-// (connector/internal/installation/page/texts.js), in French and in English.
+
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';

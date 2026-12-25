@@ -1,5 +1,4 @@
-// Pure unit tests: the filters of the Sessions screen (sessions-pure.js), on the bar shared
-// with Usage and Documents (filter-bar-pure.js).
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { machineFilter, sessionDims } from '../../../web/js/sessions/sessions-pure.js';

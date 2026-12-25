@@ -1,10 +1,3 @@
-// Unit tests for the redesigned Teams & Organization screen (/teams):
-// pure helpers, progressive disclosure architecture, the loans of the Manage
-// drawer (read once for the screen, open to whoever lent an agent to the team),
-// CSS color hygiene, and FR/EN i18n parity.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/people/teams-screen-redesign.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -285,11 +278,11 @@ test('permissions helpers guard member removal, org departure, and thread creati
       { login: 'member1', role: 'member', is_me: false },
     ],
   };
-  assert.equal(P.canManageMember(org, org.members[0]), false); // admin cannot remove owner
-  assert.equal(P.canManageMember(org, org.members[1]), false); // cannot remove self
+  assert.equal(P.canManageMember(org, org.members[0]), false);
+  assert.equal(P.canManageMember(org, org.members[1]), false);
   assert.equal(P.canManageMember(org, org.members[2]), true);
   assert.equal(P.canLeaveOrganization(org), true);
-  assert.equal(P.canLeaveOrganization({ ...org, my_role: 'owner' }), false); // last owner
+  assert.equal(P.canLeaveOrganization({ ...org, my_role: 'owner' }), false);
 
   const team = { id: 1, members: ['owner1', 'member1'] };
   assert.equal(P.canOpenTeamThread(org, team, { login: 'member1' }), true);

@@ -1,8 +1,3 @@
-// Unit tests for Team Sharing UX: the Machines read-only loan summary, the loan
-// lines of the Teams screen, and participant owner resolution in team threads.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/people/team-sharing-ux.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

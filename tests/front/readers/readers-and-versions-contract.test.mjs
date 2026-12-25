@@ -1,5 +1,3 @@
-// Contract tests for rich attachment reader detection/rendering and block version payloads.
-// Runs with Node's built-in test runner without DOM or network.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

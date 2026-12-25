@@ -1,9 +1,3 @@
-// Pure unit tests: the viewer of an image of a review deck — what the side panel shows
-// (the section of the block, its already written remarks, in order) and the margin
-// around the fitted image.
-//
-// COMMAND (from the repository root):
-//   node tests/front/viewer/viewer-deck-pane-context.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -25,7 +19,6 @@ cas('block section: the last live section before it', () => {
   const blocs = [sec(1), img(2), sec(3), img(4), sec(5, { archived: true }), img(6)];
   assert.deepEqual(V.blockContext(blocs, [], 2).section, { titre: 'S 1', texte: 'texte 1' });
   assert.deepEqual(V.blockContext(blocs, [], 4).section, { titre: 'S 3', texte: 'texte 3' });
-  // an archived section does not count: block 6 stays in section 3
   assert.deepEqual(V.blockContext(blocs, [], 6).section, { titre: 'S 3', texte: 'texte 3' });
 });
 

@@ -1,8 +1,3 @@
-// Pure unit tests: name of the Markdown file downloaded from the title of a document
-// (download-pure.js — neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/threads/markdown-download.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

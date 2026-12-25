@@ -1,11 +1,3 @@
-// Pure unit and fake-DOM tests for #526: the header quota ribbon drops unbound orphan
-// duplicate accounts before grouping them by provider, with the same rule the Subscriptions
-// screen applies (#515): a legacy row bound to no machine and no installation, even carrying
-// a stale `out_of_credit` quota window, must not drive a provider tile beside the real
-// machine-bound account.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/plans/ribbon-orphan-accounts.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

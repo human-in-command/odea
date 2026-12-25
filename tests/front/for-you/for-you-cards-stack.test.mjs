@@ -1,9 +1,3 @@
-// Pure unit tests: "Pour toi" as cards — title and body of a question, option and its
-// impact, order of the stack and "later", progress, and the finger gesture (a swipe
-// never counts as a click).
-//
-// COMMAND (from the repository root):
-//   node tests/front/for-you/for-you-cards-stack.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -18,8 +12,6 @@ function cas(nom, f) {
   n += 1;
   try { f(); } catch (e) { echecs += 1; console.error(`FAILED: ${nom}\n  ${e.message}`); }
 }
-
-// -- title and body ----------------------------------------------------------
 
 cas('a short first line followed by a body becomes the title', () => {
   const t = P.questionTitle('Terminer les sessions ?\n\n**Le problème** : quatre mécanismes.');
@@ -50,8 +42,6 @@ cas('empty or missing content', () => {
   assert.deepEqual(P.questionTitle(null), { title: null, body: '' });
 });
 
-// -- options -------------------------------------------------------------------
-
 cas('"choice — impact" splits on the em dash', () => {
   assert.deepEqual(P.splitOption('Oui, tout le plan — Sessions d’abord ; filet de 30 j'),
     { title: 'Oui, tout le plan', detail: 'Sessions d’abord ; filet de 30 j' });
@@ -74,10 +64,7 @@ cas('without a dash surrounded by spaces, the text alone', () => {
   assert.deepEqual(P.splitOption('Choix — '), { title: 'Choix —', detail: null });
 });
 
-// -- the stack ---------------------------------------------------------------
-
-// the age is read from the timestamp (`age_min` no longer goes in the body) —
-// `ageMin` minutes before a reference instant.
+// Age is derived from created_at (age_min is no longer sent in the body).
 const DEPART = Date.parse('2026-10-20T10:00:00Z');
 const q = (id, ageMin) => ({ request_id: id,
   created_at: new Date(DEPART - ageMin * 60000).toISOString() });
@@ -117,8 +104,6 @@ cas('later, bring back, forget gone questions', () => {
   assert.deepEqual(P.keepAlive([4, 2, 9], [2, 4]), [4, 2]);
 });
 
-// -- the finger gesture ------------------------------------------------------
-
 cas('a still press is a tap', () => {
   assert.equal(P.classifyGesture(3, -4, 5), 'clic');
 });
@@ -141,8 +126,6 @@ cas('a short swipe below 104 px is neither gesture nor tap', () => {
 cas('a finger that slid then returned is not a tap', () => {
   assert.equal(P.classifyGesture(1, 1, 60), 'rien');
 });
-
-// -- texts -----------------------------------------------------------------------
 
 cas('initials', () => {
   assert.equal(P.initials('Expert Odea'), 'EO');

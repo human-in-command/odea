@@ -1,4 +1,4 @@
-// without a machine, the machine-only tabs hide while Machines and Network remain visible.
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { noMachine } from '../../../web/js/shell/first-day-pure.js';

@@ -1,8 +1,3 @@
-// Pure unit test: on the phone, Enter in the text field of a "Pour toi" card inserts
-// a line break; on desktop it sends, except with Shift (unchanged).
-//
-// COMMAND (from the repository root):
-//   node tests/front/for-you/for-you-enter-sends.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

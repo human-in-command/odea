@@ -1,10 +1,3 @@
-// Pure unit tests: the permission a session of the thread is waiting for, displayed
-// above the input as long as the block lasts — the line, the command shown (never
-// the description of a Bash for a request), where to answer when the thread cannot,
-// and the key that keeps the entry in place.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/threads/thread-permission.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

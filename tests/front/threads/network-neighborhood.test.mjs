@@ -1,8 +1,3 @@
-// Pure unit tests: whom the Network view highlights when hovering a node
-// (neighborhood-pure.js — no import, neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/threads/network-neighborhood.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -18,8 +13,6 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
 }
 
-// A speaks in t:1 and t:2, B in t:1, C in t:2, D in t:3 (outside the neighborhood),
-// the human h:emma in t:1.
 const liens = [
   { source: 'A', target: 't:1' }, { source: 'A', target: 't:2' },
   { source: 'B', target: 't:1' }, { source: 'C', target: 't:2' },
@@ -61,7 +54,7 @@ cas('session with no thread: itself only', () => {
 });
 
 cas('a neighbor thread of a thread is not added (never a 3rd level)', () => {
-  const v = P.hoverNeighborhood('C', liens);   // C -> t:2 -> A; not t:1
+  const v = P.hoverNeighborhood('C', liens);
   assert.deepEqual(tri(v.noeuds), ['A', 'C', 't:2']);
   assert.ok(!v.noeuds.has('t:1'));
 });

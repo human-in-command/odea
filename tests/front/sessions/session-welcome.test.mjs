@@ -1,12 +1,3 @@
-// Pure unit tests: "What this agent read" — the read-only panel of the welcome sheet a session
-// received at its start. The full and the short form, a session with no sheet recorded (a text,
-// not an error), a session of another account, the sheet shown as text (HTML and Markdown kept
-// verbatim), the menu item: offered on the Sessions screen for an own session, running or
-// ended; greyed with its reason elsewhere; absent from the trimmed menu of a thread.
-// (session-welcome-pure.js and session-actions-pure.js: neither DOM nor network.)
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/sessions/session-welcome.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -31,8 +22,6 @@ const session = (x) => ({ id: 10, code: 'bobaj', handle: 'nexus-claude@host', en
 const item = (items, debut) => items.find((i) => i !== '-' && i.label.startsWith(debut));
 const WELCOME_LABEL = 'What this agent read';
 
-// -- the facts of the panel -------------------------------------------------------------
-
 test('full form: date, size, characters and form of the sheet', () => {
   const facts = W.welcomeFacts(welcome(), 'en');
   assert.equal(facts.size, '12 KB');
@@ -53,8 +42,6 @@ test('an unreadable date gives an empty "when", never an error', () => {
   assert.equal(facts.when, '');
   assert.equal(facts.form, 'full sheet');
 });
-
-// -- a sheet that cannot be read ----------------------------------------------------------
 
 test('no sheet recorded: a text, not an error', () => {
   const e = { status: 404, body: { error: 'welcome_not_served' } };
@@ -80,8 +67,6 @@ test('an expired sign-in is not shown as an error; a network failure is', () => 
   assert.equal(W.welcomeOutcome(null), 'error');
 });
 
-// -- the sheet is text -------------------------------------------------------------------
-
 test('a sheet containing HTML and Markdown is kept verbatim: it is text', () => {
   const body = '# Rules\n<script>alert(1)</script> <b>bold</b> **x** [link](http://a)';
   assert.equal(W.welcomeText(welcome({ body })), body);
@@ -91,8 +76,6 @@ test('the panel shows the sheet as text, whatever it holds', () => {
   const body = '<img src=x onerror=alert(1)>\n## not a title';
   assert.deepEqual(W.welcomeView(welcome({ body })), { format: 'text', text: body });
 });
-
-// -- the menu item -------------------------------------------------------------------------
 
 test('offered on the Sessions screen for an own session, running', () => {
   const r = item(P.sessionItems(session(), { bienvenue: f }), WELCOME_LABEL);

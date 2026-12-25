@@ -1,8 +1,3 @@
-// Pure unit tests: the 1-1 thread between liaisons in the interface
-// (one-to-one-thread-pure.js — no import, neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/threads/one-to-one-thread.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -64,8 +59,6 @@ cas('openLabel: "Ouvrir à <team>"', () => {
   assert.equal(P.openLabel({ team: { name: 'Recette' } }), 'Ouvrir à Recette');
   assert.equal(P.openLabel({ team: null }), 'Ouvrir à l’équipe');
 });
-
-// -- the open thread, the message first ------------------------------------------------
 
 cas('chronological: pages from newest to oldest -> single stream, oldest to newest', () => {
   const pages = [{ items: [{ id: 5 }, { id: 6 }] }, { items: [{ id: 3 }, { id: 4 }] }, { items: [{ id: 1 }] }];

@@ -1,9 +1,4 @@
-// Unit tests: a start that fails is retried once, then said. A module that is not loaded
-// (network cut) reloads the page once, then shows the failure — never a loop.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/shell/start-watch.test.mjs
-//
+
 // theme-boot.js is a classic script: it runs once, on import, against this minimal page.
 // A reload keeps the tab's storage and gets a fresh document: `newPage` does the same.
 

@@ -1,11 +1,4 @@
-// Unit and regression tests for quota ribbon & subscriptions view upgrade (#657):
-// - Header quota ribbon horizontal group folding (Free / Paid / Local), aggregated mini-bar,
-//   live usage readout for unmetered free tiers (`usage_24h` + `retry_at` countdown), and
-//   primary-pool tint isolation (Google Gemini never tinted red by secondary Claude/GPT).
-// - Subscriptions screen redesign: collapsible level matrix, grouped sections (Local / Free /
-//   Paid / Manual-Suspended), uniform resting cards with tool icons, closed-card governance
-//   badges, 7-day real consumption sparklines, progressive-disclosure side drawer, and
-//   graceful fallbacks when backend telemetry fields are absent.
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -60,7 +53,6 @@ test('retryCountdown formats future backoff cleanly and returns null when absent
   assert.equal(r12.label, '↻ dans 12 min');
   setAppLanguage('en');
   assert.equal(retryCountdown('2026-12-14T10:12:00Z', now).label, '↻ in 12 min');
-  // A pause of an hour or more says when the account comes back.
   assert.match(retryCountdown('2026-12-14T12:30:00Z', now).label, /^↻ back around \d\d:\d\d$/);
   setAppLanguage('fr');
   assert.match(retryCountdown('2026-12-14T12:30:00Z', now).label, /^↻ retour vers \d\d:\d\d$/);
@@ -89,7 +81,6 @@ test('accountLiveUsage and ribbonGroupSummary aggregate telemetry with graceful 
   assert.equal(live.retry.active, true);
   assert.match(compactTokens(308000000), /308\s*M/);
 
-  // A measured ribbon entry carries its accounts (`cs`); the availability rule reads them.
   const measuredItem = (id, pct, state) => ({
     longPct: pct,
     longState: state,
@@ -116,7 +107,6 @@ test('accountLiveUsage and ribbonGroupSummary aggregate telemetry with graceful 
   assert.equal(summary.unmeasuredActiveCount, 1);
   assert.equal(summary.tier, 'warn');
 
-  // All measured accounts saturated, but an active unmetered account keeps the group amber (`warn`), never red (`blocked`).
   const allFullWithActive = ribbonGroupSummary([
     { longPct: 100, longState: 'blocked' },
     { longPct: 100, longState: 'blocked' },
@@ -128,7 +118,6 @@ test('accountLiveUsage and ribbonGroupSummary aggregate telemetry with graceful 
   assert.equal(allFullWithActive.unmeasuredActiveCount, 1);
   assert.equal(allFullWithActive.tier, 'warn');
 
-  // When the unmetered account is paused in `retry_at`, manual-only, or suspended, the group turns red (`blocked`).
   for (const inactiveUnmeasured of [
     { unmeasured: true, retry: { active: true, minutes: 12 } },
     { unmeasured: true, manualOnly: true },
@@ -144,7 +133,6 @@ test('accountLiveUsage and ribbonGroupSummary aggregate telemetry with graceful 
     assert.equal(blocked.tier, 'blocked');
   }
 
-  // The group sentence (#910): one rule, the three groups, FR and EN alike.
   setAppLanguage('fr');
   assert.equal(tn('forfaits.group_avail', 2, { total: 5 }), '2 sur 5 disponibles');
   assert.equal(tn('forfaits.group_avail', 1, { total: 5 }), '1 sur 5 disponible');
@@ -159,12 +147,10 @@ test('isUnmeasuredConnected and bareUnmeasuredEntry exclude synthetic unconnecte
   assert.equal(isUnmeasuredConnected([{ id: 1, provider: 'opencode', quotas: [] }]), true);
   assert.equal(bareUnmeasuredEntry([{ id: 1, provider: 'opencode', quotas: [] }], 'OpenCode Zen').unconnected, undefined);
 
-  // Connected unmeasured account (confirmed or detected, even with quota read_failed) stays connected.
   assert.equal(isUnmeasuredConnected([
     { id: 2, provider: 'opencode', machines: [{ machine: 'host-a', state: 'confirmed', error_code: 'read_failed' }], quotas: [] },
   ]), true);
 
-  // Synthetic unauthenticated account (`machines: []`), excluded machines, or auth_failed -> unconnected.
   const synth = [{ id: 3, provider: 'mistral', billing_tier: 'free', machines: [], quotas: [] }];
   assert.equal(isUnmeasuredConnected(synth), false);
   const synthEntry = bareUnmeasuredEntry(synth, 'Mistral');
@@ -177,7 +163,6 @@ test('isUnmeasuredConnected and bareUnmeasuredEntry exclude synthetic unconnecte
     { id: 5, provider: 'mistral', machines: [{ machine: 'host-a', state: 'confirmed', error_code: 'auth_failed' }], quotas: [] },
   ]), false);
 
-  // 3 full measured + 1 connected active + 1 unconnected synthetic -> +1 active (never +2).
   const mixed = ribbonGroupSummary([
     { longPct: 100, longState: 'blocked' },
     { longPct: 100, longState: 'blocked' },
@@ -189,7 +174,6 @@ test('isUnmeasuredConnected and bareUnmeasuredEntry exclude synthetic unconnecte
   assert.equal(mixed.unmeasuredActiveCount, 1);
   assert.equal(mixed.tier, 'warn');
 
-  // 3 full measured + ONLY an unconnected synthetic account -> red `blocked`.
   const allBlocked = ribbonGroupSummary([
     { longPct: 100, longState: 'blocked' },
     { longPct: 100, longState: 'blocked' },
@@ -199,7 +183,6 @@ test('isUnmeasuredConnected and bareUnmeasuredEntry exclude synthetic unconnecte
   assert.equal(allBlocked.unmeasuredActiveCount, 0);
   assert.equal(allBlocked.tier, 'blocked');
 
-  // Subscriptions closed-card badges show neutral `stale` ("Not connected" / "Non connecté") on unconnected accounts.
   setAppLanguage('fr');
   const badgesFr = accountHealthBadges({
     id: 3, provider: 'mistral', billing_tier: 'free', filling_known: false, machines: [], quotas: [],
@@ -218,7 +201,6 @@ test('no recent Codex session renders a neutral last-observed badge, real failur
     id: 9, provider: 'openai', billing_tier: 'paid', machines: [], quotas,
     quota_readable: { state: 'no', code: 'no_recent_rate_limit', reason: 'no recent Codex session rate limit reported' },
   });
-  // A past measure exists: "observed during the last session", muted `stale` kind, exact cause as title.
   setAppLanguage('fr');
   let badges = accountHealthBadges(codex([{ window: 'week', utilization: 60, measured_at: '2026-12-14T09:00:00Z' }]));
   let b = badges.find((x) => x.kind === 'stale' && x.text === 'observé lors de la dernière session');
@@ -230,12 +212,10 @@ test('no recent Codex session renders a neutral last-observed badge, real failur
   b = badges.find((x) => x.kind === 'stale' && x.text === 'observed during the last session');
   assert.ok(b, 'EN neutral badge present');
   assert.equal(b.title, 'no recent Codex session reported a rate limit');
-  // No measure at all: the existing "no recent session" text, also neutral.
   setAppLanguage('fr');
   badges = accountHealthBadges(codex([]));
   b = badges.find((x) => x.kind === 'stale' && x.text === 'aucune session récente');
   assert.ok(b, 'FR no-measure neutral badge keeps the existing text');
-  // A genuine read failure keeps the red warning badge.
   setAppLanguage('fr');
   badges = accountHealthBadges({
     id: 10, provider: 'openai', billing_tier: 'paid', machines: [], quotas: [],
@@ -265,7 +245,6 @@ test('subscriptions-view-pure isolates primary pool tone (Google Gemini never ti
   assert.equal(primary.tier, 'bas');
   assert.equal(primary.secondaryCount, 1);
 
-  // A past-reset window at 100 % is not a full account: neutral tier.
   const past = accountPrimaryQuota({ ...google, quotas: [{ scope: 'gemini', window: 'week', utilization: 100, resets_at: '2026-12-13T10:00:00Z', measured_at: '2026-12-14T10:00:00Z' }] }, Date.parse('2026-12-14T10:00:00Z'));
   assert.equal(past.tier, 'inconnue');
   assert.equal(accountPlanSubtitle({ provider: 'claude', plan: 'max', billing_tier: 'paid', quotas: [{ window: 'week', utilization: 10 }] }), 'Max');

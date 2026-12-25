@@ -1,8 +1,3 @@
-// Pure unit tests: shared activity in the Network view and on the availability card
-// (share-pure.js — no import, neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/threads/thread-sharing.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

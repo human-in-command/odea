@@ -1,9 +1,3 @@
-// Route-level dynamic import() keeps heavy secondary screens out of the
-// static boot graph of web/js/app.js while preserving zero-bundler literal specifiers and
-// architecture.test.mjs size caps.
-//
-// COMMAND (from repository root):
-//   node --test tests/front/shell/lazy-screen-routes.test.mjs
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

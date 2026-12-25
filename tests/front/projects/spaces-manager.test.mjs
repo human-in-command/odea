@@ -1,5 +1,4 @@
-// Tests for user-defined spaces selector, inline manager, and project pills.
-// COMMAND: node --test tests/front/projects/spaces-manager.test.mjs
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -193,7 +192,7 @@ test('v1 localStorage {work, personal} migrates cleanly to v2 {mode} and falls b
   });
   const workFilter = loadFilter(mkStorage({ work: true, personal: false }));
   assert.deepEqual(workFilter, { mode: 'work' });
-  // When user has no "work" space on server, reconcileFilter falls back to 'all' (never triggers 422).
+  // Falls back to 'all' when user lacks "work" space on server (avoids 422).
   assert.deepEqual(reconcileFilter(workFilter, SPACES), {
     changed: true,
     filter: { mode: SPACE_ALL },
@@ -219,17 +218,14 @@ test('project pills support multi-space union, All toggle, and resolved badge la
   assert.equal(pillsAll.find((p) => p.isAll).on, true);
   assert.equal(pillsAll.filter((p) => !p.isAll).every((p) => !p.on), true);
 
-  // Turning All off falls back to default space.
   assert.deepEqual(nextProjectSpaces([], true, 'all', SPACES), {
     spaces: ['default'],
     all_spaces: false,
   });
-  // Clicking a specific space while All is on selects that space and clears all_spaces.
   assert.deepEqual(nextProjectSpaces([], true, 'labo', SPACES), {
     spaces: ['labo'],
     all_spaces: false,
   });
-  // Badge labels resolve space labels or "Tous" / "All".
   assert.equal(projectSpaceLabel(['clients-pro', 'labo'], false, SPACES, 'fr'), 'Clients Pro · Labo');
   assert.equal(projectSpaceLabel([], true, SPACES, 'fr'), 'Tous');
   assert.equal(projectSpaceLabel([], true, SPACES, 'en'), 'All');
@@ -343,7 +339,6 @@ test('Projects manager awaits the selector refresh before reloading, so a delete
   holdSpacesFetch = true;
   const deletePromise = click(delBtn);
   await tick();
-  // While refreshSpaces() is still pending, loadRepositories() has NOT been called yet.
   assert.deepEqual(calls, [
     'DELETE /api/v3/ui/spaces/clients-pro',
     'GET /api/v3/ui/spaces?context=all',
@@ -352,7 +347,6 @@ test('Projects manager awaits the selector refresh before reloading, so a delete
   releaseSpacesFetch();
   await deletePromise;
 
-  // After refreshSpaces() resolves and reconciles to 'all', /api/v3/ui/projects is called without ?context=clients-pro.
   assert.equal(cf.currentContextFilter().mode, SPACE_ALL);
   assert.equal(calls.includes('GET /api/v3/ui/projects'), true);
   assert.equal(calls.some((c) => c.includes('/api/v3/ui/projects?context=clients-pro')), false);
@@ -394,7 +388,6 @@ test('header selector reloads on odea:spaces-changed and Machines screen resolve
   assert.ok(badge, 'Machines contextBadge must render for a project with spaces');
   assert.equal(badge.textContent, 'Clients Pro');
 
-  // When spaces change externally, odea:spaces-changed reloads and reconciles an absent mode.
   spacesOnServer = [{ key: 'default', label: 'Défaut', is_default: true, project_count: 1 }];
   calls.length = 0;
   window.dispatchEvent(new CustomEvent('odea:spaces-changed'));
@@ -419,7 +412,7 @@ test('a project whose services cannot be read says so on its card, with no butto
     assert.ok(card, 'the services card is shown');
     assert.equal(findAll(card, (n) => n.textContent === tp('repos.services_unread')).length, 1);
     assert.equal(findAll(card, (n) => n.tagName === 'BUTTON').length, 0);
-    // The cards that read on their own finish before the fake DOM goes.
+    // Flush pending card reads before restoring globals.
     for (let i = 0; i < 5; i += 1) await tick();
   } finally {
     restore();

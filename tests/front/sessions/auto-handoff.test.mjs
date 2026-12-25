@@ -1,10 +1,3 @@
-// Pure unit tests: the automatic handoff above a context threshold, interface side —
-// the header button (on/off and threshold), the threshold menu, the day's counter,
-// the Sessions labels and the thread line
-// (auto-handoff-pure.js, events-pure.js).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/sessions/auto-handoff.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

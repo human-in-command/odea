@@ -1,8 +1,3 @@
-// Replying to an image without leaving full screen: a started text is kept per image, and is
-// dropped only once the thread has accepted it.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/viewer/viewer-reply.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +18,6 @@ class FakeNode {
   fire(type) { return this.listeners[type]?.({ stopPropagation() {}, preventDefault() {} }); }
 }
 
-/** Runs `run(mount, store)` on a fake page; `mount` builds a viewer's reply over three images. */
 async function onFakePage(run) {
   const saved = { document: globalThis.document, Node: globalThis.Node, localStorage: globalThis.localStorage };
   const store = new Map();
@@ -69,7 +63,7 @@ test('a draft stays with its image and leaves only once sent', () => onFakePage(
 
   show(1);
   assert.equal(input.value, '');
-  show(2); // carried by no message: nothing to reply to
+  show(2);
   assert.equal(reply.el.hidden, true);
   assert.equal(reply.open.hidden, true);
   show(0);

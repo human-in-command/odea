@@ -1,4 +1,4 @@
-// the "Terminer les N" button of the To clean group, on the phone.
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanButton } from '../../../web/js/sessions/sessions-pure.js';

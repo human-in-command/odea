@@ -1,14 +1,3 @@
-// Pure unit tests: coherent session actions — the full ⋯ menu everywhere (items
-// without object greyed with their reason, never absent), "Quitter ce fil" in the ⋯
-// of one's own pill, the requested end read from the server, orphan sessions offered
-// when closing a thread, the thread where to add a session, the existing 1:1
-// (session-actions-pure.js: neither DOM nor network). "Changer l'effort…" in the same
-// menu — active for zcode on the fly, greyed with its reason for the families that
-// cannot (claude: at spawn; cursor: through the model), a closed session, a change
-// already requested.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/sessions/session-actions-menu.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -25,8 +14,6 @@ const tous = { openThread: f, addToThread: f, renommer: f, effort: f, relayer: f
   bienvenue: f, retirer: f, terminer: f };
 const labels = (items) => items.filter((i) => i !== '-').map((i) => i.label);
 const item = (items, debut) => items.find((i) => i !== '-' && i.label.startsWith(debut));
-
-// -- C1: the full menu, the same everywhere ---------------------------------------------
 
 const ORDRE = ['Ouvrir un fil avec elle…', 'Ajouter à un fil…', 'Renommer la session…',
   'Changer l’effort…', 'Passer le relais…', 'Ce que l’agent a lu', 'Retirer de ce fil',
@@ -101,8 +88,6 @@ test('missing action disables the item instead of removing it', () => {
   assert.equal(item(items, 'Terminer').desactive, false);
 });
 
-// -- changing the effort ---------------------------------------------------------------
-
 test('change effort: active live (zcode), help says "applied on next turn"', () => {
   const e = item(P.sessionItems(session(), tous), 'Changer');
   assert.equal(e.desactive, false);
@@ -134,8 +119,6 @@ test('change effort: without action in ctx (and eligible), disabled "unavailable
   assert.equal(e.aide, 'indisponible ici');
 });
 
-// -- C8: the line of the whole agent ----------------------------------------------------
-
 test('"agent" row: only Remove is active, and it states it removes all its sessions', () => {
   const items = P.sessionItems(null, { agent: true, retirer: f });
   assert.deepEqual(labels(items), ORDRE);
@@ -148,8 +131,6 @@ test('"agent" row: only Remove is active, and it states it removes all its sessi
   assert.equal(r.desactive, false);
   assert.match(r.aide, /toutes ses sessions/);
 });
-
-// -- C4: the requested end, read from the server -----------------------------------------
 
 test('end requested: End disabled, "fin demandée", without "impossible"', () => {
   const s = session({ requested_end: { action: 7, at: '2026-10-09T18:00:00Z', state: 'requested' } });
@@ -188,8 +169,6 @@ test('endEffect: it leaves only threads under its own name', () => {
   assert.equal(P.openThreads(s).length, 2);
 });
 
-// -- #1000: a sleeping session is ended, a finished one is not ---------------------------
-
 test('hibernated session: End remains possible, server says so', () => {
   const s = session({ ended_at: '2026-12-17T09:00:00Z',
     end: { mode: 'odea_only', reason_code: 'session_asleep' } });
@@ -214,7 +193,6 @@ test('hibernated session: cause says "hibernée", never "terminée"', () => {
     handoff: { id: 3, state: 'hibernated' } }), tous);
   assert.match(item(veille, 'Ouvrir').aide, /hibernée, réveillée par un message/);
   assert.doesNotMatch(item(veille, 'Ouvrir').aide, /session terminée/);
-  // a truly ended session keeps its wording
   const finie = P.sessionItems(session({ ended_at: '2026-12-17T09:00:00Z' }), tous);
   assert.match(item(finie, 'Ouvrir').aide, /session terminée/);
 });
@@ -235,8 +213,6 @@ test('canEndEffect reads actif from endEffect and stays false when null or ended
   assert.equal(P.canEndEffect(P.endEffect(session({ requested_end: { id: 1 } }))), false);
 });
 
-// -- C3: orphan sessions when closing a thread ------------------------------------------
-
 const fil = { id: 88, participants: [
   { agent_type: 'human', handle: 'emma', session_id: null },
   { agent_type: 'claude-code', handle: 'nexus-claude@host', session_id: 10 },
@@ -249,13 +225,13 @@ const dans = (...ids) => ({ open: ids.map((id) => ({ id, sujet: `f${id}`, partic
 
 test('orphans: without another open thread, offered; in another open thread, never', () => {
   const sessions = [
-    session({ id: 10, threads: dans(88) }),                             // only this thread: orphan
-    session({ id: 11, threads: dans(88, 90) }),                         // also in 90: no
-    session({ id: 12, handle: 'lien-claude@host', threads: dans() }),  // thread already closed (re-read afterwards): orphan
-    session({ id: 13, handle: 'source-claude@host', threads: dans(88) }), // through the line of its agent: orphan
-    session({ id: 15, handle: 'source-claude@host', threads: dans(91) }), // agent line, but elsewhere too
-    session({ id: 14, handle: 'glm@host', ended_at: '2026-10-09T10:00:00Z', threads: dans() }), // ended
-    session({ id: 20, handle: 'autre@host', threads: dans() }),        // not of this thread
+    session({ id: 10, threads: dans(88) }),
+    session({ id: 11, threads: dans(88, 90) }),
+    session({ id: 12, handle: 'lien-claude@host', threads: dans() }),  // thread already closed (re-read afterwards)
+    session({ id: 13, handle: 'source-claude@host', threads: dans(88) }),
+    session({ id: 15, handle: 'source-claude@host', threads: dans(91) }),
+    session({ id: 14, handle: 'glm@host', ended_at: '2026-10-09T10:00:00Z', threads: dans() }),
+    session({ id: 20, handle: 'autre@host', threads: dans() }),
   ];
   assert.deepEqual(P.orphanSessions(fil, sessions).map((s) => s.id), [10, 12, 13]);
 });
@@ -287,8 +263,6 @@ test('checked end: only checked and endable sessions leave', () => {
   assert.deepEqual(P.toTerminate([a, b, c, d], new Set()), []);
 });
 
-// -- C1: add to a thread, open a thread with it ------------------------------------------
-
 const fils = [
   { id: 90, subject: 'Ancien', state: 'open', last_activity_at: '2026-10-08T10:00:00Z', participants: [] },
   { id: 91, subject: 'Récent', state: 'open', last_activity_at: '2026-10-09T10:00:00Z', participants: [] },
@@ -319,8 +293,6 @@ test('existing 1:1: the human and this session only', () => {
   assert.equal(P.oneToOneThread(ts, 'a@s', 'bobaj').id, 3);
   assert.equal(P.oneToOneThread(ts, 'a@s', 'nope'), null);
 });
-
-// -- C2: Quitter ce fil in the ⋯ of one's own pill ----------------------------------------------
 
 test('Leave: on my pill only, never on someone else’s', () => {
   assert.equal(P.isMyLine({ id: 1, scope: 'personnel' }, { agent_type: 'human', handle: 'emma' }), true);

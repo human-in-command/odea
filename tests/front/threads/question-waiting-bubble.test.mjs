@@ -1,9 +1,3 @@
-// Pure unit tests: the answer arriving live sets its time on the question in memory,
-// as questionRetiree sets the withdrawal; the bubble leading back to a question off
-// screen is placed at its height in the scroll (question-bubble-pure.js).
-//
-// COMMAND (from the repository root):
-//   node tests/front/threads/question-waiting-bubble.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -21,17 +15,13 @@ function cas(nom, f) {
 const demande = (extra) => ({ id: 96315, thread_id: 385, kind: 'request',
   content: 'La question', author: { agent_type: 'claude' }, ...extra });
 
-// -- questionRepondue: the answer arrives live -----------------------------------
-
 cas('the answer sets its timestamp on the question without mutating it', () => {
   const q = demande();
   const r = E.answeredQuestion(q, { kind: 'message', created_at: '2026-11-20T12:34:56Z',
     author: { agent_type: 'human' }, reply_to: 96315 });
   assert.equal(r.answered_at, '2026-11-20T12:34:56Z');
-  assert.equal(q.repondu_a, undefined); // the received question does not change
+  assert.equal(q.repondu_a, undefined);
 });
-
-// -- bullesQuestions: where to put the bubble -------------------------------------
 
 const fen = { scrollTop: 2000, clientHeight: 500, scrollHeight: 3000 };
 
@@ -47,7 +37,7 @@ cas('a question above: an upward bubble at its scroll height', () => {
   const [b] = B.questionBubbles([{ rid: 7, top: 1200, height: 300 }], fen);
   assert.deepEqual(b.rids, [7]);
   assert.equal(b.direction, 'haut');
-  assert.equal(b.y, Math.round((1200 + 60) / 3000 * 500)); // 210
+  assert.equal(b.y, Math.round((1200 + 60) / 3000 * 500));
 });
 
 cas('a question below: the bubble points downward', () => {

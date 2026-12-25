@@ -1,4 +1,4 @@
-// The frieze of "For You": grouping, paging, windowing and hover rules.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {

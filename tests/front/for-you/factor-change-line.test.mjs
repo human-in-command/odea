@@ -1,7 +1,3 @@
-// The "For You" wording of a change of sign-in method.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/for-you/factor-change-line.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

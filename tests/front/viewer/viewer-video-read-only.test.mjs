@@ -1,9 +1,3 @@
-// The full-screen sequence of a deck that can no longer be written to (filed, closed thread,
-// past round) has no choice pane, and still shows its videos: the player comes with the
-// options of the viewer, not with the pane.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/viewer/viewer-video-read-only.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

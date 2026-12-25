@@ -1,9 +1,3 @@
-// Pure unit tests: "Pour toi" as cards, the user's feedback — the whole question on
-// desktop, an unfold that stays on the phone, a re-read that only redraws the part
-// that changed, and the login alert without "(undefined)".
-//
-// COMMAND (from the repository root):
-//   node tests/front/for-you/for-you-parts-and-alerts.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -20,8 +14,6 @@ function cas(nom, f) {
   n += 1;
   try { f(); } catch (e) { echecs += 1; console.error(`FAILED: ${nom}\n  ${e.message}`); }
 }
-
-// -- the parts of the view --------------------------------------------------------
 
 const q = (id, age) => ({ request_id: id, content: `Question ${id}`, options: ['oui', 'non'], age_min: age });
 const fil = (id, quand, extrait) => ({ thread_id: id, subject: `fil ${id}`, last_activity_at: quand,
@@ -81,8 +73,6 @@ cas('missing data yields two empty parts without error', () => {
   assert.equal(typeof v.top, 'string');
   assert.equal(v.threads, '[]');
 });
-
-// -- the login alert -------------------------------------------------------------------
 
 cas('alert: missing origin, neither "(undefined)" nor empty parentheses', () => {
   const t = C.alertText({ ip: '82.64.10.1', browser: 'curl/8.5.0' });

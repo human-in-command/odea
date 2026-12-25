@@ -1,5 +1,4 @@
-// Thread header and ⋯ menu: no refresh entry, clear access and gateway labels (FR and EN),
-// and no .th-act presence pill rendered in the menu.
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DICT, currentAppLanguage, setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';

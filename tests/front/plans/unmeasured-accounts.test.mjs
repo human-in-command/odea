@@ -1,11 +1,3 @@
-// Pure unit and fake-DOM tests of the connected accounts whose quota nothing measures:
-// the Subscriptions screen keeps them — to set their marks, their levels, their suspension
-// or "Manual only" — and says "quota not measured" where a failing reading warns; the header
-// ribbon gives them a sober entry that leads to that screen, after the measured accounts
-// and before the suspended ones.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/plans/unmeasured-accounts.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -237,8 +229,6 @@ const onMachine = (provider, extra = {}) => account(provider,
 const measured = (provider, extra = {}) => account(provider,
   { filling_known: true, quotas: [{ window: '5h', utilization: 12 }], ...extra });
 
-// -- the Subscriptions screen ------------------------------------------------------------
-
 test('shownAccounts: a connected account nothing measures shows beside the measured ones', () => {
   const shown = shownAccounts([measured('anthropic'), onMachine('xai'), onMachine('openai')]);
   assert.deepEqual(shown.map((c) => c.provider), ['anthropic', 'xai', 'openai']);
@@ -395,8 +385,6 @@ test('Subscriptions renders "Quota not measured" for unmeasured accounts, and wa
   }
 });
 
-// -- the header ribbon --------------------------------------------------------------------
-
 test('ribbonKeepsAccount: a machine declaring the account is enough, with no quota window', () => {
   assert.equal(ribbonKeepsAccount(onMachine('xai')), true);
   assert.equal(ribbonKeepsAccount(measured('anthropic')), true);
@@ -486,18 +474,15 @@ test('ribbon renders unmeasured, backup, manual-only, and suspended accounts as 
     setAppLanguage('en');
     await refreshPlans();
 
-    // Group order: GLM (measured), Grok (unmeasured), Backup sep + OpenRouter, Manual sep + Codex, Claude (suspended).
     const cardIds = host.querySelectorAll('.pl-card').map((c) => c.dataset.provider);
     assert.deepEqual(cardIds, ['zai:301', 'xai:302', 'openrouter:303', 'openai:304', 'anthropic:305']);
     const tags = host.querySelectorAll('.pl-group-tag').map((t) => t.textContent);
     assert.deepEqual(tags, ['Backup', 'Manual']);
 
-    // Unmeasured card has no gauge bar and no direct /subscriptions link on the card itself.
     const unmCard = host.querySelector('[data-provider="xai:302"]');
     assert.equal(unmCard.querySelector('.pl-gauge-long'), null);
     assert.equal(unmCard.querySelector('a[href="/subscriptions"]'), null);
 
-    // Every card kind opens the same detail popover with a link to /subscriptions.
     for (const key of ['zai:301', 'xai:302', 'anthropic:305']) {
       host.querySelector(`[data-provider="${key}"]`).click();
       await new Promise((r) => setTimeout(r, 10));
@@ -511,8 +496,6 @@ test('ribbon renders unmeasured, backup, manual-only, and suspended accounts as 
     dom.restore();
   }
 });
-
-// -- the words ----------------------------------------------------------------------------
 
 test('the new keys read in FR and EN, each in its own language', () => {
   for (const k of ['machines.quota_unmeasured', 'machines.quota_unmeasured_tip',
