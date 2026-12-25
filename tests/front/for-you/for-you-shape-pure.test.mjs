@@ -89,6 +89,7 @@ test('under 1280 px the card is centred, never wider than 720, and hangs from it
 
 test('a screen shortened by the keyboard keeps no row under the card', () => {
   assert.equal(stackedLayout(390, 360).below, 0);
+  assert.equal(stackedLayout(375, 530).below, 48);
   assert.equal(stackedLayout(390, -50).zone, 200);
 });
 

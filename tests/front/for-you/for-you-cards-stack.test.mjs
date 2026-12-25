@@ -123,14 +123,18 @@ cas('a still press is a tap', () => {
   assert.equal(P.classifyGesture(3, -4, 5), 'clic');
 });
 
-cas('a clear swipe left: later; upward: nothing', () => {
+cas('a clear swipe left: later; swipe right: recommended; upward: nothing', () => {
   assert.equal(P.classifyGesture(-120, 20, 122), 'tard');
+  assert.equal(P.classifyGesture(120, 20, 122), 'reco');
   assert.equal(P.classifyGesture(10, -140, 141), 'rien');
 });
 
-cas('a short swipe is neither gesture nor tap', () => {
+cas('a short swipe below 104 px is neither gesture nor tap', () => {
   assert.equal(P.classifyGesture(-40, 0, 40), 'rien');
-  assert.equal(P.classifyGesture(120, 0, 120), 'rien');
+  assert.equal(P.classifyGesture(-80, 0, 80), 'rien');
+  assert.equal(P.classifyGesture(80, 0, 80), 'rien');
+  assert.equal(P.classifyGesture(-103, 0, 103), 'rien');
+  assert.equal(P.classifyGesture(103, 0, 103), 'rien');
   assert.equal(P.classifyGesture(0, 120, 120), 'rien');
 });
 
