@@ -16,14 +16,14 @@ test('an answered deck with state "new" never shows the "New" sign', () => {
   setAppLanguage('en');
   const nouveau = tp('docs.state_nouveau');
   const sign = lineSign(answered);
-  assert.notEqual(sign.libelle, nouveau);
+  assert.notEqual(sign.label, nouveau);
   assert.notEqual(sign.classe, 'neuf');
 });
 
 test('an unanswered deck with state "new" still shows the "New" sign', () => {
   setAppLanguage('en');
   const sign = lineSign({ ...base, id: 9, nature: 'read' });
-  assert.equal(sign.libelle, tp('docs.state_nouveau'));
+  assert.equal(sign.label, tp('docs.state_nouveau'));
   assert.equal(sign.classe, 'neuf');
 });
 
@@ -31,7 +31,7 @@ test('an answered reading item with state "new" never shows the "New" sign', () 
   setAppLanguage('en');
   const reading = { ...base, id: 8, nature: 'read', answered: true, deck_state: 'reviewed' };
   const sign = lineSign(reading);
-  assert.notEqual(sign.libelle, tp('docs.state_nouveau'));
+  assert.notEqual(sign.label, tp('docs.state_nouveau'));
   assert.notEqual(sign.classe, 'neuf');
 });
 

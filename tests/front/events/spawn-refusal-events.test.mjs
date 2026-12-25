@@ -31,7 +31,7 @@ describe('spawn_refused and enriched launch_failed rendering', () => {
     const classified = classifyEvent(msg);
     assert.equal(classified.niveau, 'alerte');
     assert.equal(classified.action, 'Spawn refused for "Reviewer" on workstation (codex/gpt-6-luna)');
-    assert.equal(classified.sousTitre, sampleData.reason);
+    assert.equal(classified.subtitle, sampleData.reason);
   });
 
   it('renders event === "spawn_refused" clearly in French', () => {
@@ -49,7 +49,7 @@ describe('spawn_refused and enriched launch_failed rendering', () => {
     const classified = classifyEvent(msg);
     assert.equal(classified.niveau, 'alerte');
     assert.equal(classified.action, 'Lancement refusé pour « Reviewer » sur workstation (codex/gpt-6-luna)');
-    assert.equal(classified.sousTitre, sampleData.reason);
+    assert.equal(classified.subtitle, sampleData.reason);
   });
 
   it('renders enriched launch_failed (kind: "spawn_refused") identically in EN and FR', () => {
@@ -88,7 +88,7 @@ describe('spawn_refused and enriched launch_failed rendering', () => {
     setAppLanguage('fr');
     assert.equal(eventRendering(msg).texte,
       'Lancement échoué pour « Reviewer » sur workstation (codex) : Authentication required. Reconnectez codex sur workstation.');
-    assert.equal(classifyEvent(msg).sousTitre, 'Authentication required. Reconnectez codex sur workstation.');
+    assert.equal(classifyEvent(msg).subtitle, 'Authentication required. Reconnectez codex sur workstation.');
   });
 
   it('says once that a session can no longer be woken, and why', () => {
@@ -98,7 +98,7 @@ describe('spawn_refused and enriched launch_failed rendering', () => {
     assert.match(eventRendering(msg).texte, /can no longer be woken, its messages wait: exit status 1$/);
     const classified = classifyEvent(msg);
     assert.equal(classified.niveau, 'alerte');
-    assert.equal(classified.sousTitre, 'exit status 1');
+    assert.equal(classified.subtitle, 'exit status 1');
   });
 
   it('writes the sentence of a tool the owner keeps out, from the code', () => {

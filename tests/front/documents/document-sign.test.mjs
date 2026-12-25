@@ -25,25 +25,25 @@ function cas(nom, f) {
 
 cas('to decide: remaining count after middle dot', () => {
   assert.deepEqual(D.documentSign('decide', 3),
-    { libelle: 'à trancher · 3', classe: 'trancher', aide: 'assemblage à trancher, 3 blocs à voir' });
+    { label: 'à trancher · 3', classe: 'trancher', aide: 'assemblage à trancher, 3 blocs à voir' });
   assert.equal(D.documentSign('decide', 1).aide, 'assemblage à trancher, 1 bloc à voir');
 });
 
 cas('nothing left to review: "tranché" with its own class', () => {
   assert.deepEqual(D.documentSign('decide', 0),
-    { libelle: 'tranché', classe: 'tranche', aide: 'assemblage tranché, plus rien à voir' });
+    { label: 'tranché', classe: 'tranche', aide: 'assemblage tranché, plus rien à voir' });
 });
 
 cas('without to_review (older server) or invalid value: "à trancher" as before', () => {
   for (const x of [undefined, null, '', '2', -1, 1.5, NaN]) {
     assert.deepEqual(D.documentSign('decide', x),
-      { libelle: 'à trancher', classe: 'trancher', aide: 'assemblage à trancher, bloc par bloc' }, String(x));
+      { label: 'à trancher', classe: 'trancher', aide: 'assemblage à trancher, bloc par bloc' }, String(x));
   }
 });
 
 cas('to read: "à lire", even with to_review', () => {
   for (const x of [undefined, 0, 4]) {
-    assert.deepEqual(D.documentSign('read', x), { libelle: 'à lire', classe: 'lire', aide: 'document à lire' });
+    assert.deepEqual(D.documentSign('read', x), { label: 'à lire', classe: 'lire', aide: 'document à lire' });
   }
 });
 
@@ -51,19 +51,19 @@ const RIEN = { added: 0, modified: 0, remarks: 0, replies: 0 };
 
 cas('to read, opened and nothing new since: "lu"', () => {
   assert.deepEqual(D.documentSign('read', 0, { seen_at: '2026-10-10T09:55:42Z', news: RIEN }),
-    { libelle: 'lu', classe: 'lu', aide: 'document lu, rien de neuf depuis' });
-  assert.equal(D.documentSign('read', 0, { seen_at: '2026-10-10T09:55:42Z' }).libelle, 'lu');
+    { label: 'lu', classe: 'lu', aide: 'document lu, rien de neuf depuis' });
+  assert.equal(D.documentSign('read', 0, { seen_at: '2026-10-10T09:55:42Z' }).label, 'lu');
 });
 
 cas('to read, never opened, news since, or unknown: "à lire"', () => {
   for (const vu of [undefined, null, {}, { seen_at: null, news: RIEN },
     { seen_at: '2026-10-10T09:55:42Z', news: { ...RIEN, added: 1 } }]) {
-    assert.equal(D.documentSign('read', 0, vu).libelle, 'à lire', JSON.stringify(vu));
+    assert.equal(D.documentSign('read', 0, vu).label, 'à lire', JSON.stringify(vu));
   }
 });
 
 cas('"lu" only applies to a to-read document', () => {
-  assert.equal(D.documentSign('decide', 2, { seen_at: '2026-10-10T09:55:42Z', news: RIEN }).libelle, 'à trancher · 2');
+  assert.equal(D.documentSign('decide', 2, { seen_at: '2026-10-10T09:55:42Z', news: RIEN }).label, 'à trancher · 2');
 });
 
 cas('thread card: a seen line without news is "lu"', () => {
@@ -122,21 +122,21 @@ cas('document screen: remaining count recomputed from blocks, including headings
 cas('a sent answer reads "envoyé", whatever remains to see: nothing is awaited from the human', () => {
   for (const x of [2, 0, undefined]) {
     assert.deepEqual(D.documentSign('decide', x, { deck_state: 'reviewed' }),
-      { libelle: 'envoyé', classe: 'tranche', aide: 'assemblage envoyé à son auteur' }, String(x));
+      { label: 'envoyé', classe: 'tranche', aide: 'assemblage envoyé à son auteur' }, String(x));
   }
-  assert.equal(D.documentSign('decide', 2, { deck_state: 'ready' }).libelle, 'à trancher · 2');
+  assert.equal(D.documentSign('decide', 2, { deck_state: 'ready' }).label, 'à trancher · 2');
   assert.equal(D.sign({ genre: 'travail', nature: 'decide', blocks: 3, to_review: 2, deck_state: 'reviewed' }), 'envoyé');
-  assert.equal(D.documentSign('read', 0, { deck_state: 'reviewed', state: 'filed' }).libelle, 'lu');
+  assert.equal(D.documentSign('read', 0, { deck_state: 'reviewed', state: 'filed' }).label, 'lu');
   // Filed without answering is reviewed too: a filed line never claims an answer left.
-  assert.equal(D.documentSign('decide', 2, { deck_state: 'reviewed', state: 'filed' }).libelle, 'à trancher · 2');
-  assert.equal(D.documentSign('decide', 2, { deck_state: 'reviewed', human_state: { state: 'filed' } }).libelle, 'à trancher · 2');
+  assert.equal(D.documentSign('decide', 2, { deck_state: 'reviewed', state: 'filed' }).label, 'à trancher · 2');
+  assert.equal(D.documentSign('decide', 2, { deck_state: 'reviewed', human_state: { state: 'filed' } }).label, 'à trancher · 2');
 });
 
 cas('the pill of a sent deck in the thread flow reads "envoyé" too', () => {
   const pill = (deck) => D.threadLineDocumentStatus({ event: 'document', event_data: { document_id: 7, deck: true } },
-    D.indexThreadDocuments([{ genre: 'travail', id: 7, titre: 'Essai', nature: 'decide', blocks: 3, ...deck }]));
-  for (const to_review of [2, 0]) assert.equal(pill({ deck_state: 'reviewed', to_review }).libelle, 'envoyé', String(to_review));
-  assert.equal(pill({ deck_state: 'ready', to_review: 0 }).libelle, 'tranché');
+    D.indexThreadDocuments([{ genre: 'travail', id: 7, title: 'Essai', nature: 'decide', blocks: 3, ...deck }]));
+  for (const to_review of [2, 0]) assert.equal(pill({ deck_state: 'reviewed', to_review }).label, 'envoyé', String(to_review));
+  assert.equal(pill({ deck_state: 'ready', to_review: 0 }).label, 'tranché');
 });
 
 console.log(`${n - echecs}/${n} cas`);

@@ -58,7 +58,7 @@ export function updateStrip(V) {
     btn.classList.toggle('on', idx === V.i);
     btn.setAttribute('aria-current', idx === V.i ? 'true' : 'false');
     if (dot && A && typeof A.lire === 'function' && item.bloc != null) {
-      const st = (A.lire(item.bloc) || {}).statut || 'to_review';
+      const st = (A.lire(item.bloc) || {}).status || 'to_review';
       const stCls = typeof A.classeDe === 'function' ? A.classeDe(st) : st;
       dot.className = `video-strip-dot st-${stCls || 'to_review'}`;
       dot.hidden = !st || st === 'to_review';

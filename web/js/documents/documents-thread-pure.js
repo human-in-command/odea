@@ -26,9 +26,9 @@ export function documentsCard(lines, { recents: recentOnes = 5, total = null } =
   const l = lines || [];
   const account = total != null ? total : l.length;
   return {
-    compte: account,
+    count: account,
     montrees: l.slice(0, recentOnes),
-    autres: Math.max(0, Math.min(account, l.length) - recentOnes),
+    others: Math.max(0, Math.min(account, l.length) - recentOnes),
     tronque: total != null && total > l.length,
   };
 }
@@ -52,8 +52,8 @@ export function merge(documents, attachments, decks) {
   if (!listFromDeck(decks)) {
     for (const d of presentLines(documents)) {
       /** @type {import('./documents-names-pure.js').DocLine} */
-      const line = { genre: 'texte', cle: `d${d.id}`, id: d.id, titre: d.title,
-        auteur: d.author, created_at: d.created_at,
+      const line = { genre: 'texte', key: `d${d.id}`, id: d.id, title: d.title,
+        author: d.author, created_at: d.created_at,
         archived_at: d.archived_at || null, archived_by: d.archived_by || null,
         pinned_at: d.pinned_at || null, pinned_by: d.pinned_by || null };
       // The remark count comes from the server.
@@ -69,8 +69,8 @@ export function merge(documents, attachments, decks) {
   }
   for (const d of presentLines(decks)) {
     /** @type {import('./documents-names-pure.js').DocLine} */
-    const line = { genre: 'travail', cle: `t${d.id}`, id: d.id, titre: d.title,
-      auteur: d.owner, created_at: d.modified_at || d.created_at, blocks: d.block_count || 0,
+    const line = { genre: 'travail', key: `t${d.id}`, id: d.id, title: d.title,
+      author: d.owner, created_at: d.modified_at || d.created_at, blocks: d.block_count || 0,
       archived_at: d.archived_at || null, archived_by: d.archived_by || null,
       pinned_at: d.pinned_at || null, pinned_by: d.pinned_by || null };
     if (d.nature === 'read' || d.nature === 'decide') line.nature = d.nature;
@@ -122,8 +122,8 @@ export function linkOldOnes(lines, documents) {
  * @returns {Map<string, { total: number }>}
  */
 export function remarkSummaries(lines) {
-  return new Map((lines || []).filter((l) => l && l.cle !== undefined && l.cle !== null)
-    .map((l) => /** @type {[string, { total: number }]} */ ([String(l.cle),
+  return new Map((lines || []).filter((l) => l && l.key !== undefined && l.key !== null)
+    .map((l) => /** @type {[string, { total: number }]} */ ([String(l.key),
       { total: typeof l.remarks === 'number' && Number.isInteger(l.remarks) ? l.remarks : 0 }])));
 }
 
@@ -323,7 +323,7 @@ export function cardSignature(lines) {
   return (lines || []).map((l) => {
     /** @type {{state?: string, comment?: string|null, filed_at?: string|null}} */
     const e = lineState(l) || {};
-    return `${l.cle}:${l.titre}:${l.nature || ''}:${l.audience || ''}:${l.to_review ?? ''}:${e.state || ''}:${e.comment || ''}:`
+    return `${l.key}:${l.title}:${l.nature || ''}:${l.audience || ''}:${l.to_review ?? ''}:${e.state || ''}:${e.comment || ''}:`
       + `${e.filed_at || ''}:${l.seen_at ? 1 : 0}:${l.regard || ''}:${l.archived_at || ''}:${l.pinned_at || ''}`;
   }).join('|');
 }
@@ -405,15 +405,15 @@ export function indexThreadDocuments(lines) {
     } else {
       byDoc.set(Number(l.id), l);
     }
-    if (l.titre && !byTitle.has(l.titre)) byTitle.set(l.titre, l);
+    if (l.title && !byTitle.has(l.title)) byTitle.set(l.title, l);
   }
   return { byDeck: byDeck, byDoc: byDoc, byTitle: byTitle, complet: list.length < 200 };
 }
 
 /**
  * Current status of the document targeted by a `document` system line of the thread, from
- * the index produced by `indexThreadDocuments`. Returns `{ regle: false }` if the document
- * still awaits the human, `{ regle: true, libelle, classe }` if it is already decided /
+ * the index produced by `indexThreadDocuments`. Returns `{ settled: false }` if the document
+ * still awaits the human, `{ settled: true, label, classe }` if it is already decided /
  * filed / read / archived / agent note (or deleted), or `null` if the index is not loaded
  * yet. Pure.
  * @param {import('./documents-names-pure.js').DocLine | null | undefined} m
@@ -430,7 +430,7 @@ export function threadLineDocumentStatus(m, index) {
       : (index.byDoc.get(id) || index.byDeck.get(id));
   }
   if (!l && d.title) l = index.byTitle.get(d.title) || null;
-  if (!l) return index.complet ? { regle: true, libelle: tp('docs.st_deleted'), classe: 'archive' } : null;
+  if (!l) return index.complet ? { settled: true, label: tp('docs.st_deleted'), classe: 'archive' } : null;
   return documentStatusOf(l);
 }
 
@@ -440,24 +440,24 @@ export function threadLineDocumentStatus(m, index) {
  */
 function documentStatusOf(l) {
   const natureKind = lineNature(l);
-  if (l.archived_at) return { regle: true, libelle: tp('core.palier_archive'), classe: 'archive', nature: natureKind };
+  if (l.archived_at) return { settled: true, label: tp('core.palier_archive'), classe: 'archive', nature: natureKind };
   const e = lineState(l);
   if (e && e.state === 'filed' && !l.answered) {
-    if (e.comment === 'decided') return { regle: true, libelle: tp('docs.sign_tranche'), classe: 'tranche', nature: natureKind };
-    if (e.comment === 'read') return { regle: true, libelle: tp('docs.state_lu'), classe: 'lu', nature: natureKind };
-    return { regle: true, libelle: tp('docs.state_range'), classe: 'range', nature: natureKind };
+    if (e.comment === 'decided') return { settled: true, label: tp('docs.sign_tranche'), classe: 'tranche', nature: natureKind };
+    if (e.comment === 'read') return { settled: true, label: tp('docs.state_lu'), classe: 'lu', nature: natureKind };
+    return { settled: true, label: tp('docs.state_range'), classe: 'range', nature: natureKind };
   }
-  if (isNote(l)) return { regle: true, libelle: tp('docs.state_note'), classe: 'note', nature: natureKind };
+  if (isNote(l)) return { settled: true, label: tp('docs.state_note'), classe: 'note', nature: natureKind };
   // A deck opened and still empty (0 blocks) does not yet await action from the human: it
   // stays a discreet pill as long as nothing is deposited.
   if (l.genre === 'travail' && !l.blocks) {
-    return { regle: true, vide: true, libelle: tp('docs.st_empty'), classe: 'range', nature: natureKind };
+    return { settled: true, empty: true, label: tp('docs.st_empty'), classe: 'range', nature: natureKind };
   }
   const sent = !!l.answered || l.deck_state === 'reviewed';
   if ((l.answered || (natureKind === 'decide' && Number(l.blocks) > 0 && (sent || l.to_review === 0)))) {
-    return { regle: true, libelle: tp(sent ? 'docs.sign_sent' : 'docs.sign_tranche'), classe: 'tranche', nature: natureKind };
+    return { settled: true, label: tp(sent ? 'docs.sign_sent' : 'docs.sign_tranche'), classe: 'tranche', nature: natureKind };
   }
-  return { regle: false, nature: natureKind };
+  return { settled: false, nature: natureKind };
 }
 
 /**

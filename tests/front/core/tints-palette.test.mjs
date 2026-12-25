@@ -35,23 +35,23 @@ cas('palette: fourteen slots like Network view, first six unchanged', () => {
 
 cas('first session of a repository gets its slot tint (contrast already met)', () => {
   const t = teintes({ lien: 1 });
-  assert.equal(t.couleur('aaa', 'lien'), '#a3ec7f');
+  assert.equal(t.color('aaa', 'lien'), '#a3ec7f');
 });
 
 cas('same repository, same session: same tint on every call', () => {
   const t = teintes({ lien: 1 });
-  assert.equal(t.couleur('aaa', 'lien'), t.couleur('aaa', 'lien'));
+  assert.equal(t.color('aaa', 'lien'), t.color('aaa', 'lien'));
 });
 
 cas('two repositories: their two slots', () => {
   const t = teintes({ lien: 1, forge: 4 });
-  assert.equal(t.couleur('a', 'lien'), '#a3ec7f');
-  assert.equal(t.couleur('b', 'forge'), '#18c1e8');
+  assert.equal(t.color('a', 'lien'), '#a3ec7f');
+  assert.equal(t.color('b', 'forge'), '#18c1e8');
 });
 
 cas('multiple sessions of one repository: all distinct shades, same hue family', () => {
   const t = teintes({ lien: 4 });
-  const cols = ['a', 'b', 'c', 'd', 'e'].map((c) => t.couleur(c, 'lien'));
+  const cols = ['a', 'b', 'c', 'd', 'e'].map((c) => t.color(c, 'lien'));
   assert.equal(new Set(cols).size, 5);
   assert.equal(cols[0], '#18c1e8');
   const teinte0 = T.tintOk(cols[0]);
@@ -60,7 +60,7 @@ cas('multiple sessions of one repository: all distinct shades, same hue family',
 
 cas('shades of two neighboring sessions are separable (OKLab dE >= 0.04)', () => {
   const t = teintes({ lien: 2 });
-  const cols = ['a', 'b', 'c', 'd'].map((c) => t.couleur(c, 'lien'));
+  const cols = ['a', 'b', 'c', 'd'].map((c) => t.color(c, 'lien'));
   for (let i = 0; i < cols.length; i += 1) {
     for (let j = i + 1; j < cols.length; j += 1) {
       assert.ok(T.gap(cols[i], cols[j]) >= 0.04, `${cols[i]} / ${cols[j]}`);
@@ -72,7 +72,7 @@ cas('contrast >= 4.5:1 on all three backgrounds, for all slots and twelve shades
   for (let slot = 0; slot < T.SLOT_COLORS.length; slot += 1) {
     const t = teintes({ r: slot });
     for (let k = 0; k < 12; k += 1) {
-      const c = t.couleur(`s${k}`, 'r');
+      const c = t.color(`s${k}`, 'r');
       for (const fond of T.BACKGROUNDS) {
         assert.ok(T.contrast(c, fond) >= 4.5 - 1e-9, `case ${slot} nuance ${k} ${c} sur ${fond}`);
       }
@@ -90,70 +90,70 @@ cas('a base below 4.5:1 is lightened minimally, its hue remains', () => {
 
 cas('handoff: exact tint of the handed-off session, without a new shade', () => {
   const t = teintes({ lien: 3 }, { rel: { de: 'ancienne', repo: 'lien' } });
-  const a = t.couleur('ancienne', 'lien');
-  const autre = t.couleur('voisine', 'lien');
-  const r = t.couleur('rel', 'lien');
+  const a = t.color('ancienne', 'lien');
+  const autre = t.color('voisine', 'lien');
+  const r = t.color('rel', 'lien');
   assert.equal(r, a);
   assert.notEqual(autre, a);
   // the next one does not skip a shade: the handoff did not take one
   const t2 = teintes({ lien: 3 }, {});
-  t2.couleur('ancienne', 'lien'); t2.couleur('voisine', 'lien');
-  assert.equal(t.couleur('troisieme', 'lien'), t2.couleur('troisieme', 'lien'));
+  t2.color('ancienne', 'lien'); t2.color('voisine', 'lien');
+  assert.equal(t.color('troisieme', 'lien'), t2.color('troisieme', 'lien'));
 });
 
 cas('handoff seen before the handed-off session: handed-off keeps the same shade', () => {
   const t = teintes({ lien: 3 }, { rel: { de: 'ancienne', repo: 'lien' } });
-  const r = t.couleur('rel', 'lien');
-  assert.equal(t.couleur('ancienne', 'lien'), r);
+  const r = t.color('rel', 'lien');
+  assert.equal(t.color('ancienne', 'lien'), r);
 });
 
 cas('handoff chain A <- B <- C: C gets the tint of A', () => {
   const t = teintes({ lien: 0 }, { b: { de: 'a', repo: 'lien' }, c: { de: 'b', repo: 'lien' } });
-  t.couleur('x', 'lien');
-  assert.equal(t.couleur('c', 'lien'), t.couleur('a', 'lien'));
+  t.color('x', 'lien');
+  assert.equal(t.color('c', 'lien'), t.color('a', 'lien'));
 });
 
 cas('handoff whose handed-off session is in another repository: takes the handed-off tint', () => {
   const t = teintes({ a: 0, b: 2 }, { rel: { de: 'vieille', repo: 'a' } });
-  assert.equal(t.couleur('rel', 'b'), t.couleur('vieille', 'a'));
+  assert.equal(t.color('rel', 'b'), t.color('vieille', 'a'));
 });
 
 cas('link cycle: neither infinite loop nor exception', () => {
   const t = teintes({ lien: 0 }, { a: { de: 'b', repo: 'lien' }, b: { de: 'a', repo: 'lien' } });
-  assert.equal(typeof t.couleur('a', 'lien'), 'string');
+  assert.equal(typeof t.color('a', 'lien'), 'string');
 });
 
 cas('without repository, "none" repository, or repository without slot: fallback by order', () => {
   const t = teintes({ lien: 1 });
-  assert.equal(t.couleur('p', null), 'repli0');
-  assert.equal(t.couleur('q', 'aucun'), 'repli1');
-  assert.equal(t.couleur('r', 'inconnu'), 'repli2');
-  assert.equal(t.couleur('p', null), 'repli0');
+  assert.equal(t.color('p', null), 'repli0');
+  assert.equal(t.color('q', 'aucun'), 'repli1');
+  assert.equal(t.color('r', 'inconnu'), 'repli2');
+  assert.equal(t.color('p', null), 'repli0');
 });
 
 cas('fallback does not consume a repository shade, nor vice versa', () => {
   const t = teintes({ lien: 1 });
-  t.couleur('p', null);
-  assert.equal(t.couleur('a', 'lien'), '#a3ec7f');
-  assert.equal(t.couleur('q', null), 'repli1');
+  t.color('p', null);
+  assert.equal(t.color('a', 'lien'), '#a3ec7f');
+  assert.equal(t.color('q', null), 'repli1');
 });
 
 cas('seed without field (legacy server): all in fallback', () => {
   const t = T.createTints(repli);
   t.poser(undefined);
-  assert.equal(t.couleur('a', 'lien'), 'repli0');
+  assert.equal(t.color('a', 'lien'), 'repli0');
 });
 
 cas('seed resets state (thread switch)', () => {
   const t = teintes({ lien: 1 });
-  t.couleur('a', 'lien'); t.couleur('b', 'lien');
+  t.color('a', 'lien'); t.color('b', 'lien');
   t.poser({ slots: { lien: 1 }, takeovers: {} });
-  assert.equal(t.couleur('b', 'lien'), '#a3ec7f');
+  assert.equal(t.color('b', 'lien'), '#a3ec7f');
 });
 
 cas('slot beyond palette size: modulo, like Network view', () => {
   const t = teintes({ r: 15 });
-  assert.equal(t.couleur('a', 'r'), t.couleur('a', 'r'));
+  assert.equal(t.color('a', 'r'), t.color('a', 'r'));
   assert.equal(T.slotBase(15), T.SLOT_COLORS[1]);
 });
 

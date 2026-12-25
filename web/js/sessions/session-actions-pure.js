@@ -69,8 +69,8 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
  * The actions available at one place, for the ⋯ menu of a session.
  * @typedef {object} SessionActionContext
  * @property {(() => void)|null} [apres] the screen's reread, after an action of the menu
- * @property {(() => void)|null} [ouvrirFil]
- * @property {(() => void)|null} [ajouterAFil]
+ * @property {(() => void)|null} [openThread]
+ * @property {(() => void)|null} [addToThread]
  * @property {(() => void)|null} [renommer]
  * @property {(() => void)|null} [effort]
  * @property {(() => void)|null} [relayer]
@@ -227,7 +227,7 @@ export function noHotEffortCause(tool) {
  * Add to a thread · Rename the session · Change effort · Hand off (Read the handoff) ·
  * Remove from this thread · — · End. `s`: its row of GET
  * /api/v3/ui/sessions (null if unknown); `ctx`: the actions available at that place
- * (`ouvrirFil`, `ajouterAFil`, `renommer`, `effort`, `relayer`, `passation`, `retirer`,
+ * (`openThread`, `addToThread`, `renommer`, `effort`, `relayer`, `passation`, `retirer`,
  * `terminer`) and `agent` (the row of a thread that designates the whole agent,
  * without a session). A missing action greys the item with its reason.
  */
@@ -248,9 +248,9 @@ export function sessionItems(s, ctx) {
   const cause = (extra) => (agent ? fullAgent() : terminated ? closedCause : extra || null);
   /** @type {Array.<MenuItem|'-'>} */
   const items = [];
-  items.push(item(tp('gs.open_thread_with'), ctx.ouvrirFil, tp('gs.open_thread_tip'),
+  items.push(item(tp('gs.open_thread_with'), ctx.openThread, tp('gs.open_thread_tip'),
     cause()));
-  items.push(item(tp('gs.add_to_thread'), ctx.ajouterAFil, tp('gs.add_to_thread_tip'),
+  items.push(item(tp('gs.add_to_thread'), ctx.addToThread, tp('gs.add_to_thread_tip'),
     cause(unknownOne)));
   const code = s ? s.code : ctx.code;
   items.push(item(tp('gs.rename'), ctx.renommer, tp('gs.rename_tip'),

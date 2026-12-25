@@ -125,9 +125,9 @@ import { createDeckTable } from './decks-screen-table.js';
 
 /**
  * @typedef {{
- *   tid: number, docId: number, fil?: { state?: string, participants?: unknown[] } | null,
- *   retour: () => void, sansRetour?: boolean, barre?: HTMLElement | null,
- *   surDocument?: ((doc: object) => void) | null, surFil?: ((thread: any) => void) | null,
+ *   tid: number, docId: number, thread?: { state?: string, participants?: unknown[] } | null,
+ *   retour: () => void, withoutBack?: boolean, barre?: HTMLElement | null,
+ *   surDocument?: ((doc: object) => void) | null, onThread?: ((thread: any) => void) | null,
  * }} MountOptions
  */
 
@@ -140,7 +140,7 @@ import { createDeckTable } from './decks-screen-table.js';
  * `a_voir`. `retour()` leads back to the thread (the unkept drafts question stays asked by
  * `quitter`). Returns { touche(ev) → true if the key is taken, demonter() }.
  */
-export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountOptions} */ { tid, docId, fil: thread, retour: leaveScreen, sansRetour: withoutBack = false, barre: bar = null, surDocument: onDocument = null, surFil: onThread = null }) {
+export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountOptions} */ { tid, docId, thread, retour: leaveScreen, withoutBack = false, barre: bar = null, surDocument: onDocument = null, onThread = null }) {
   // current: the shown block; lastChosen: the last chosen by the person (found again when the
   // filter changes, and stays on the right if hidden).
   const state = createWorkState();

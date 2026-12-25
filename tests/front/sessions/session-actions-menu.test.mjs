@@ -21,7 +21,7 @@ const f = () => {};
 const session = (x) => ({ id: 10, code: 'bobaj', handle: 'nexus-claude@host', ended_at: null,
   tool: 'zcode', hot_effort: true, requested_effort: null,
   end: { mode: 'process', via: 'lancement' }, threads: { open: [], closed: [] }, handoff: null, ...x });
-const tous = { ouvrirFil: f, ajouterAFil: f, renommer: f, effort: f, relayer: f, passation: f,
+const tous = { openThread: f, addToThread: f, renommer: f, effort: f, relayer: f, passation: f,
   bienvenue: f, retirer: f, terminer: f };
 const labels = (items) => items.filter((i) => i !== '-').map((i) => i.label);
 const item = (items, debut) => items.find((i) => i !== '-' && i.label.startsWith(debut));

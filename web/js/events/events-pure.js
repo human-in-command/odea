@@ -60,8 +60,8 @@ export { awaitingDelivery, readableName };
  * The document state a document line is read against, as documents-pure.js and messages-events.js
  * build it: `regle` (a rule already decided it), `suiviFichiers` (its files are followed), and the
  * state of the document.
- * @typedef {{state?: string | null, regle?: boolean | null, suiviFichiers?: boolean | null,
- *   libelle?: string | null, nature?: string | null, classe?: string | null, question?: string | null}} DocState
+ * @typedef {{state?: string | null, settled?: boolean | null, filesFollowed?: boolean | null,
+ *   label?: string | null, nature?: string | null, classe?: string | null, question?: string | null}} DocState
  */
 
 /** The renderer of each kind of event alone, by family of events. */
@@ -375,11 +375,11 @@ function groupAccepts(group, m) {
 function launchFailedAlert(d) {
   if (!d.reason && (d.abandoned_auto ?? 0) > 0) {
     return { niveau: 'alerte', qui: null,
-      action: tp('ev.auto_handoffs_suspended', { n: d.abandoned_auto }), sousTitre: null };
+      action: tp('ev.auto_handoffs_suspended', { n: d.abandoned_auto }), subtitle: null };
   }
   return { niveau: 'alerte', qui: null,
     action: tp('ev.action_launch_failed', { suite: d.machine ? tp('ev.on_machine', { machine: d.machine }) : '' }),
-    sousTitre: d.reason || null };
+    subtitle: d.reason || null };
 }
 
 /**
@@ -388,11 +388,11 @@ function launchFailedAlert(d) {
  */
 function endFailedAlert(d) {
   if (!d.session && Number(d.action) > 0) {
-    return { niveau: 'alerte', qui: null, action: tp('ev.action_orphan_end_failed'), sousTitre: d.reason || null };
+    return { niveau: 'alerte', qui: null, action: tp('ev.action_orphan_end_failed'), subtitle: d.reason || null };
   }
   return { niveau: 'alerte', qui: null,
     action: tp('ev.action_end_failed', { session: sessionName(d.session) }),
-    sousTitre: d.reason || null };
+    subtitle: d.reason || null };
 }
 
 /**
@@ -418,7 +418,7 @@ export function isDraftFilePill(m, docState = null) {
  * @property {string} niveau
  * @property {string | null} qui
  * @property {string} action
- * @property {string | null} sousTitre a text, or null
+ * @property {string | null} subtitle a text, or null
  * @property {string} [nature]
  * @property {number | null} [round]
  * @property {number[]} [attachmentIds]
@@ -437,7 +437,7 @@ export function classifyEvent(m, docState = null) {
     if (isDraftFilePill(m, docState)) return null;
     // A document or deck already decided / filed / archived / empty, or a deck opening
     // followed by files added to the same deck, goes back down to a discreet Level 3 pill.
-    if (docState && docState.regle) return null;
+    if (docState && docState.settled) return null;
     const who = readableName(actorName(d));
     const title = d.title || null;
     if (d.action === 'ready') {
@@ -452,28 +452,28 @@ export function classifyEvent(m, docState = null) {
         niveau: 'action',
         qui: who,
         action: tp('ev.action_ready_doc'),
-        sousTitre: title,
+        subtitle: title,
         nature,
         round,
         attachmentIds,
       };
     }
-    if (d.deck && !d.files && docState && docState.suiviFichiers) return null;
+    if (d.deck && !d.files && docState && docState.filesFollowed) return null;
     if (d.files) {
       const n = d.files;
       return { niveau: 'action', qui: who,
-        action: tp('ev.action_added_files', { fichiers: tn('ev.n_files', n) }), sousTitre: title };
+        action: tp('ev.action_added_files', { fichiers: tn('ev.n_files', n) }), subtitle: title };
     }
     if (d.version != null) {
       return { niveau: 'action', qui: who,
-        action: tp('ev.action_updated', { version: d.version }), sousTitre: title };
+        action: tp('ev.action_updated', { version: d.version }), subtitle: title };
     }
     if (d.deck) {
       return { niveau: 'action', qui: who,
-        action: tp('ev.action_opened_assembly'), sousTitre: title };
+        action: tp('ev.action_opened_assembly'), subtitle: title };
     }
     return { niveau: 'action', qui: who,
-      action: tp('ev.action_added_doc'), sousTitre: title };
+      action: tp('ev.action_added_doc'), subtitle: title };
   }
   if (m.event === 'invited' && d.cause === 'credit_exhausted') {
     const c = detail(d.credit);
@@ -481,14 +481,14 @@ export function classifyEvent(m, docState = null) {
     if (c.suspended) {
       return { niveau: 'alerte', qui: who,
         action: tp('ev.action_waits_suspended', { fournisseur: creditProvider(c) }),
-        sousTitre: tp('ev.suspended_resume_hint') };
+        subtitle: tp('ev.suspended_resume_hint') };
     }
     const u = Math.round(Number(c.utilization) || 100);
     const resumption = creditResumption(c);
     const next = c.target_tool ? tp('ev.switch_to', { outil: c.target_tool }) : creditWait(c);
     return { niveau: 'alerte', qui: who,
       action: tp('ev.action_blocked', { fournisseur: creditProvider(c) }),
-      sousTitre: tp('ev.subtitle_window', { fenetre: creditWindow(c), pct: u, reprise: resumption, suite: next }) };
+      subtitle: tp('ev.subtitle_window', { fenetre: creditWindow(c), pct: u, reprise: resumption, suite: next }) };
   }
   if (isStructuredSpawnRefusal(m.event, d)) {
     const reason = failureReason(d);
@@ -496,33 +496,33 @@ export function classifyEvent(m, docState = null) {
       niveau: 'alerte',
       qui: null,
       action: formatSpawnRefusalHeadline(d),
-      sousTitre: reason || null,
+      subtitle: reason || null,
     };
   }
   if (m.event === 'launch_failed') return launchFailedAlert(d);
   if (m.event === 'invited' && d.cause === 'zdr' && d.zdr && d.zdr.client) {
     return { niveau: 'alerte', qui: zdrSessions(d.zdr),
       action: tp('ev.action_zdr_client', { abonnement: zdrSubscription(d.zdr) }),
-      sousTitre: tp('ev.zdr_client_hint') };
+      subtitle: tp('ev.zdr_client_hint') };
   }
   if (m.event === 'invited' && d.cause === 'wake_failed') {
     const w = detail(d.wake_fail);
     return { niveau: 'alerte', qui: sessionName(w.session),
-      action: tp('ev.action_wake_failed'), sousTitre: failureReason(w) || null };
+      action: tp('ev.action_wake_failed'), subtitle: failureReason(w) || null };
   }
   if (m.event === 'end_failed') return endFailedAlert(d);
   if (m.event === 'closed_cold') {
     return { niveau: 'alerte', qui: null,
       action: tp('ev.action_auto_closed'),
-      sousTitre: closedColdDays(d) != null ? tp('ev.no_message_for', { jours: closedColdDays(d) }) : null };
+      subtitle: closedColdDays(d) != null ? tp('ev.no_message_for', { jours: closedColdDays(d) }) : null };
   }
   if (m.event === 'closed_no_agent') {
-    return { niveau: 'alerte', qui: null, action: tp('ev.action_closed_no_agent'), sousTitre: null };
+    return { niveau: 'alerte', qui: null, action: tp('ev.action_closed_no_agent'), subtitle: null };
   }
   if (m.event === 'invited' && d.pending === 'expired') {
     return { niveau: 'alerte', qui: null,
       action: tp('ev.action_invitation_expired'),
-      sousTitre: tp('ev.invited_by_paren', { qui: readableName(d.invitee), par: readableName(actorName(d)) }) };
+      subtitle: tp('ev.invited_by_paren', { qui: readableName(d.invitee), par: readableName(actorName(d)) }) };
   }
   if (m.event === 'invite_pending') {
     const owner = String(d.owner_name || '').trim() || tp('ev.a_session');
@@ -532,7 +532,7 @@ export function classifyEvent(m, docState = null) {
       niveau: 'alerte',
       qui: null,
       action: tp('ev.action_invite_pending', { owner }),
-      sousTitre: tp('ev.invite_pending_sub', { agent, requester }),
+      subtitle: tp('ev.invite_pending_sub', { agent, requester }),
     };
   }
   return null;

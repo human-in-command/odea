@@ -18,7 +18,7 @@ import { agoraModel, modelCatalog } from './machines-models-pure.js';
  */
 /**
  * A group of models: one entry, or a base model with its effort pills.
- * @typedef {{base: string, libelle: string, idDefaut: string, defaut: boolean, estAgora: boolean, fenetre: number | null, fiche: ModelSheet | null, rang: number, ordreOrig: number, efforts: {niveau: string, id: string}[]}} ModelGroup
+ * @typedef {{base: string, libelle: string, defaultId: string, defaut: boolean, estAgora: boolean, fenetre: number | null, fiche: ModelSheet | null, rang: number, ordreOrig: number, efforts: {niveau: string, id: string}[]}} ModelGroup
  */
 
 const SUFFIX_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -86,7 +86,7 @@ export function regroupModelsByBase(catalogue, agora = null, descriptions = null
       groups.push({
         base: m.id,
         libelle: m.label,
-        idDefaut: m.id,
+        defaultId: m.id,
         defaut: m.default,
         estAgora: ag === m.id,
         fenetre: windowById.get(m.id) || null,
@@ -110,7 +110,7 @@ export function regroupModelsByBase(catalogue, agora = null, descriptions = null
     groups.push({
       base: dec.base,
       libelle: shortLabel,
-      idDefaut: preference.m.id,
+      defaultId: preference.m.id,
       defaut: sortedOnes.some((x) => x.m.default),
       estAgora: sortedOnes.some((x) => x.m.id === ag),
       fenetre: windowById.get(preference.m.id) || null,

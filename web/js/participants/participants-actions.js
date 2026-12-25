@@ -165,13 +165,13 @@ export async function participantActions(t, p) {
     },
     fermer: closeStrip, apres: after })) : null;
   if (p.session_id == null) {
-    return { titre: tp('ppl.this_agent', { nom: doSessionName(p) }), items: threadSessionItems(null, { agent: true, retirer: withdraw }) };
+    return { title: tp('ppl.this_agent', { nom: doSessionName(p) }), items: threadSessionItems(null, { agent: true, retirer: withdraw }) };
   }
   // A stub with the identity fields only: renameStrip reads just those.
   const view = s || /** @type {ActionSession} */ ({ id: p.session_id, handle: base, code: p.session_code, role: p.session_role });
   const putDown = (/** @type {Strip} */ el) => setStrip(t.id, el);
   return {
-    titre: doSessionName(p),
+    title: doSessionName(p),
     items: threadSessionItems(s, {
       code: p.session_code,
       renommer: (s && p.session_code) ? () => setStrip(t.id, renameStrip(view, { fermer: closeStrip, apres: after })) : null,

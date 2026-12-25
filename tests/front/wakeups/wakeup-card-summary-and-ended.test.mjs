@@ -52,7 +52,7 @@ cas('the signature also counts finished ones', () => {
 cas('creating a wake-up from the sheet: this thread and the thread list re-read', () => {
   const x = C.actionScope('POST', '/api/v3/ui/threads/88/wakeups');
   assert.ok(x);
-  assert.deepEqual([x.fils, x.fil, x.pourtoi, x.sessions], [true, 88, false, false]);
+  assert.deepEqual([x.threads, x.thread, x.pourtoi, x.sessions], [true, 88, false, false]);
 });
 
 console.log(`${n - failures}/${n} cases`);

@@ -132,11 +132,11 @@ test('a remark that is refused stays in the draft', async () => {
   assert.equal(kept.readDocument(4), 'wider');
 });
 
-const line = { genre: 'travail', id: 4, titre: 'Layouts', question: 'Which layout?', nature: 'decide', blocks: 2, to_review: 1 };
+const line = { genre: 'travail', id: 4, title: 'Layouts', question: 'Which layout?', nature: 'decide', blocks: 2, to_review: 1 };
 const ready = { id: 9, kind: 'system', event: 'document', thread_id: 1,
   event_data: { action: 'ready', deck: true, document_id: 4, title: 'Layouts', nature: 'decide', actor: { name: 'writer' } } };
 
 test('the thread line says the title, never the deck question', () => {
   const status = threadLineDocumentStatus(ready, indexThreadDocuments([line]));
-  assert.equal(classifyEvent(ready, status).sousTitre, 'Layouts');
+  assert.equal(classifyEvent(ready, status).subtitle, 'Layouts');
 });

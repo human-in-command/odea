@@ -130,8 +130,8 @@ const registre = (t, fonds = T.DARK_BACKGROUNDS) => {
 
 cas('in a thread, repository free color sets its sessions tint', () => {
   const r = registre({ slots: { lien: 1 }, colors: { lien: '#c0ffee' } });
-  assert.equal(r.couleur('aaa', 'lien'), '#c0ffee');
-  const b = r.couleur('bbb', 'lien');
+  assert.equal(r.color('aaa', 'lien'), '#c0ffee');
+  const b = r.color('bbb', 'lien');
   assert.notEqual(b, '#c0ffee');                          // a shade of the same family
   assert.ok(Math.abs(T.tintOk(b) - T.tintOk('#c0ffee')) < 6);
 });
@@ -139,23 +139,23 @@ cas('in a thread, repository free color sets its sessions tint', () => {
 cas('in a thread, a very dark free color holds contrast on both themes', () => {
   for (const fonds of [T.DARK_BACKGROUNDS, T.LIGHT_BACKGROUNDS]) {
     const r = registre({ slots: { lien: 1 }, colors: { lien: '#000000' } }, fonds);
-    for (const code of ['a', 'b', 'c']) assert.ok(pire(r.couleur(code, 'lien'), fonds) >= 4.5);
+    for (const code of ['a', 'b', 'c']) assert.ok(pire(r.color(code, 'lien'), fonds) >= 4.5);
   }
 });
 
 cas('back to palette: without free color, slot returns', () => {
   const r = registre({ slots: { lien: 1 }, colors: { lien: '#c0ffee' } });
-  assert.equal(r.couleur('aaa', 'lien'), '#c0ffee');
+  assert.equal(r.color('aaa', 'lien'), '#c0ffee');
   r.poser({ slots: { lien: 1 }, colors: {} });
-  assert.equal(r.couleur('aaa', 'lien'), T.SLOT_COLORS[1]);
+  assert.equal(r.color('aaa', 'lien'), T.SLOT_COLORS[1]);
   r.poser({ slots: { lien: 1 } });                         // an older server: no `couleurs`
-  assert.equal(r.couleur('aaa', 'lien'), T.SLOT_COLORS[1]);
+  assert.equal(r.color('aaa', 'lien'), T.SLOT_COLORS[1]);
 });
 
 cas('a free color without a known slot suffices; a "none" repository stays fallback', () => {
   const r = registre({ slots: {}, colors: { lien: '#c0ffee', aucun: '#ff0000' } });
-  assert.equal(r.couleur('aaa', 'lien'), '#c0ffee');
-  assert.equal(r.couleur('bbb', 'aucun'), 'repli0');
+  assert.equal(r.color('aaa', 'lien'), '#c0ffee');
+  assert.equal(r.color('bbb', 'aucun'), 'repli0');
 });
 
 // -- lists and starting values -----------------------------------------------------

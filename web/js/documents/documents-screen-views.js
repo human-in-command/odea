@@ -46,7 +46,7 @@ import { readableSize } from '../attachments/attachments-pure.js';
  * @property {HTMLElement} titreDoc
  * @property {HTMLElement} fin
  * @property {HTMLElement} outils
- * @property {{ touche: (ev: Event) => boolean, demonter: () => void, refresh: () => Promise<boolean>, round: () => number | null } | null} work
+ * @property {{ onKey: (ev: Event) => boolean, demonter: () => void, refresh: () => Promise<boolean>, round: () => number | null } | null} work
  * @property {boolean} [parked]
  * @property {boolean} [revealing]
  * @property {number | null} seen
@@ -335,7 +335,7 @@ function fileCard(ctx, tid, p, batch) {
   const status = h('div', { class: 'attachment-stat', role: 'status' });
   const archivee = !!p.archived_at;
   const card = h('div', { class: `fich-card${archivee ? ' archived' : ''}` });
-  const upper = batch ? null : suppression(tid, { genre: kind || 'fichier', id: p.id, titre: p.name, message_id: p.message_id },
+  const upper = batch ? null : suppression(tid, { genre: kind || 'fichier', id: p.id, title: p.name, message_id: p.message_id },
     () => card.remove());
   const restore = archivee && batch && batch.humain ? h('button', { class: 'btn small', type: 'button', text: tp('de.restore'),
     title: tp('de.restore_file_tip'), onclick: () => attachmentAction(ctx, tid, p, 'restore', status) }) : null;

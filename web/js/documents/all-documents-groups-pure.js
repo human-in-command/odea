@@ -33,26 +33,26 @@ export { fileable } from './all-documents-basics-pure.js';
  * The sign of a line: its label, its class and its tooltip.
  * @param {DocItem | null | undefined} item
  * @param {string | null | undefined} [kind]
- * @returns {{ libelle: string, classe: string, aide: string }}
+ * @returns {{ label: string, classe: string, aide: string }}
  */
 export function lineSign(item, kind) {
   const g = kind || itemKind(item);
   const name = tp(g === 'assemblage' ? 'docs.kind_assemblage' : 'docs.kind_document');
   const before = itemSign(item && item.nature, item && item.to_review, item, g);
   const state = item && item.state;
-  if (item && item.archived_at) return { libelle: tp('core.palier_archive'), classe: 'archive', aide: tp('dt.tip_archived', { nom: name }) };
+  if (item && item.archived_at) return { label: tp('core.palier_archive'), classe: 'archive', aide: tp('dt.tip_archived', { nom: name }) };
   if (!item || !state) return before;
   if (state === 'filed') {
-    if (item.resuming) return { libelle: tp('dt.with_agents_low'), classe: 'reprise', aide: tp('dt.tip_rework', { nom: name }) };
+    if (item.resuming) return { label: tp('dt.with_agents_low'), classe: 'reprise', aide: tp('dt.tip_rework', { nom: name }) };
     const [k, cssClass] = (typeof item.comment === 'string' && HOW[item.comment]) || ['docs.state_range', 'range'];
     const label = tp(k);
-    return { libelle: label, classe: cssClass, aide: tp('dt.tip_filed', { nom: name, libelle: label }) };
+    return { label: label, classe: cssClass, aide: tp('dt.tip_filed', { nom: name, libelle: label }) };
   }
   if (!isReading(item.nature)) return before;
-  if (item.audience === 'agents') return { libelle: tp('docs.state_note'), classe: 'note', aide: tp('dt.tip_note', { nom: name }) };
-  if (state === 'new') return item.answered ? before : { libelle: tp('docs.state_nouveau'), classe: 'neuf', aide: tp('dt.tip_new', { nom: name }) };
-  if (state === 'modified') return { libelle: tp('docs.state_modifie'), classe: 'modifie', aide: tp('dt.tip_mod', { nom: name }) };
-  return { libelle: tp('docs.state_ouvert'), classe: 'ouvert', aide: tp('dt.tip_open', { nom: name }) };
+  if (item.audience === 'agents') return { label: tp('docs.state_note'), classe: 'note', aide: tp('dt.tip_note', { nom: name }) };
+  if (state === 'new') return item.answered ? before : { label: tp('docs.state_nouveau'), classe: 'neuf', aide: tp('dt.tip_new', { nom: name }) };
+  if (state === 'modified') return { label: tp('docs.state_modifie'), classe: 'modifie', aide: tp('dt.tip_mod', { nom: name }) };
+  return { label: tp('docs.state_ouvert'), classe: 'ouvert', aide: tp('dt.tip_open', { nom: name }) };
 }
 
 /**
@@ -95,7 +95,7 @@ export function line(item, now) {
     fil: text(item && item.thread_subject),
     auteur: authorOf(item),
     role: roleName,
-    signe: sg.libelle,
+    signe: sg.label,
     classe: sg.classe,
     aide: sg.aide,
     lecture: isReading(item && item.nature),

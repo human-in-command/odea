@@ -161,7 +161,7 @@ test('classifyEvent handles action === "ready" with nature, round > 1 badge, and
   const c1 = classifyEvent(readyRound1);
   assert.ok(c1);
   assert.equal(c1.niveau, 'action');
-  assert.equal(c1.sousTitre, 'Design Spec');
+  assert.equal(c1.subtitle, 'Design Spec');
   assert.equal(c1.nature, 'read');
   assert.equal(c1.round, null);
   assert.deepEqual(c1.attachmentIds, [11, 12]);
@@ -179,7 +179,7 @@ test('classifyEvent handles action === "ready" with nature, round > 1 badge, and
   assert.equal(c2.attachmentIds.length, 6);
 
   // Reviewed document drops back to discreet Level 3 pill
-  assert.equal(classifyEvent(readyRound2, { regle: true }), null);
+  assert.equal(classifyEvent(readyRound2, { settled: true }), null);
 
   // eventRendering produces a readable document sentence
   const r = eventRendering(readyRound1);
@@ -227,13 +227,13 @@ test('viewer choice shortcuts map G/R/E for default 3 choices and 1-4 for custom
     defaultChoices.map((c, i) => viewerChoiceShortcut(c, i, defaultChoices)),
     ['G', 'R', 'E'],
   );
-  assert.deepEqual(viewerKeyStroke('g', defaultChoices), { statut: 'kept' });
-  assert.deepEqual(viewerKeyStroke('G', defaultChoices), { statut: 'kept' });
-  assert.deepEqual(viewerKeyStroke('r', defaultChoices), { statut: 'to_redo' });
-  assert.deepEqual(viewerKeyStroke('e', defaultChoices), { statut: 'discarded' });
-  assert.deepEqual(viewerKeyStroke('1', defaultChoices), { statut: 'kept' });
-  assert.deepEqual(viewerKeyStroke('2', defaultChoices), { statut: 'to_redo' });
-  assert.deepEqual(viewerKeyStroke('3', defaultChoices), { statut: 'discarded' });
+  assert.deepEqual(viewerKeyStroke('g', defaultChoices), { status: 'kept' });
+  assert.deepEqual(viewerKeyStroke('G', defaultChoices), { status: 'kept' });
+  assert.deepEqual(viewerKeyStroke('r', defaultChoices), { status: 'to_redo' });
+  assert.deepEqual(viewerKeyStroke('e', defaultChoices), { status: 'discarded' });
+  assert.deepEqual(viewerKeyStroke('1', defaultChoices), { status: 'kept' });
+  assert.deepEqual(viewerKeyStroke('2', defaultChoices), { status: 'to_redo' });
+  assert.deepEqual(viewerKeyStroke('3', defaultChoices), { status: 'discarded' });
   assert.equal(viewerKeyStroke('4', defaultChoices), null);
 
   const customChoices = [
@@ -247,8 +247,8 @@ test('viewer choice shortcuts map G/R/E for default 3 choices and 1-4 for custom
     customChoices.map((c, i) => viewerChoiceShortcut(c, i, customChoices)),
     ['1', '2', '3', '4'],
   );
-  assert.deepEqual(viewerKeyStroke('1', customChoices), { statut: 'track_a' });
-  assert.deepEqual(viewerKeyStroke('4', customChoices), { statut: 'skip' });
+  assert.deepEqual(viewerKeyStroke('1', customChoices), { status: 'track_a' });
+  assert.deepEqual(viewerKeyStroke('4', customChoices), { status: 'skip' });
   assert.equal(viewerKeyStroke('g', customChoices), null);
   assert.equal(viewerKeyStroke('r', customChoices), null);
   assert.equal(viewerKeyStroke('e', customChoices), null);
@@ -422,7 +422,7 @@ test('global Documents view renders unified document-card and omits obsolete sha
     const { mount } = await import('../../../web/js/documents/all-documents.js');
     const root = makeEl('div');
     const ctrl = mount(root, {
-      lire: async () => ({
+      read: async () => ({
         items: [{
           id: 901,
           thread_id: 12,
@@ -435,8 +435,8 @@ test('global Documents view renders unified document-card and omits obsolete sha
           modified_at: '2026-12-03T10:00:00Z',
         }],
       }),
-      surComptes: () => {},
-      maintenant: () => new Date('2026-12-03T12:00:00Z'),
+      onAccounts: () => {},
+      now: () => new Date('2026-12-03T12:00:00Z'),
     });
     await ctrl.relire();
 

@@ -132,8 +132,8 @@ function createOfferReads(ctx) {
     const modLib = chosenModelLabel(cat, b.model);
     return autoLaunchRole({
       role: b.role,
-      outilLibelle: toolName(b.tool),
-      modeleLibelle: modLib,
+      toolLabel: toolName(b.tool),
+      modelLabel: modLib,
       repo: b.repo,
       folder: b.folder && b.folder.path,
       subject: created && subject ? subject.value : opts.subject,
@@ -238,7 +238,7 @@ export function createModels(ctx) {
 
   function embeddedDraft() {
     if (ctx.teamZone()) return false;
-    return includeAutoDraft({ porte: ctx.door, lignesCount: lines.length, brouillon: draft, offres: ctx.offers });
+    return includeAutoDraft({ door: ctx.door, linesCount: lines.length, draft, offers: ctx.offers });
   }
 
   /** @type {ModelsApi['linesAll']} */

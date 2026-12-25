@@ -566,7 +566,7 @@ export function startActivity() {
     armedAction = true;
     window.addEventListener('odea:change', (ev) => {
       const d = ev && /** @type {CustomEvent} */ (ev).detail;
-      if (!d || (!d.sessions && !d.fil)) return;
+      if (!d || (!d.sessions && !d.thread)) return;
       // The stream's signals are coalesced (agora#94); a user's action still rereads twice
       // (at once, then after the server settled).
       activityGate.request(d);

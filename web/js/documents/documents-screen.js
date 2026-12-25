@@ -304,7 +304,7 @@ function cardActions(ctx, l, group, st) {
       type: 'button',
       'aria-pressed': String(st.pinValue),
       title: st.pinValue ? tp('docs.pin_on_tip') : tp('docs.pin_off_tip'),
-      'aria-label': tp(st.pinValue ? 'docs.unpin_aria' : 'docs.pin_aria', { titre: l.titre }),
+      'aria-label': tp(st.pinValue ? 'docs.unpin_aria' : 'docs.pin_aria', { titre: l.title }),
     }, pinIcon(st.pinValue, 13));
     pinBtn.addEventListener('click', (/** @type {MouseEvent} */ ev) => { ev.stopPropagation(); togglePin(l); });
     actions.push(pinBtn);
@@ -314,7 +314,7 @@ function cardActions(ctx, l, group, st) {
       class: 'docs-r-file',
       type: 'button',
       title: fileAwayHelp(l),
-      'aria-label': tp(st.decide ? 'docs.file_no_reply_aria' : 'docs.file_aria', { titre: l.titre }),
+      'aria-label': tp(st.decide ? 'docs.file_no_reply_aria' : 'docs.file_aria', { titre: l.title }),
     }, cardIcon('check', 14), h('span', { class: 'docs-r-file-l', text: tp('docs.dismiss') }));
     fileBtn.addEventListener('click', (/** @type {MouseEvent} */ ev) => { ev.stopPropagation(); file([l]); });
     actions.push(fileBtn);
@@ -338,9 +338,9 @@ function docCard(ctx, l, group) {
   const isFiled = lineState(l)?.state === 'filed';
   const fresh = isNew(l) ? '' : whatsNewLabel(l.news);
   const newItem = (group === 'pour' || (group === 'epingle' && !isNote(l) && !isFiled)) && isNew(l);
-  const summary = summaries && summaries.get(String(l.cle));
+  const summary = summaries && summaries.get(String(l.key));
   const count = summary ? summary.total : 0;
-  const isSingleDoc = wordsOf(l).nom === 'document';
+  const isSingleDoc = wordsOf(l).noun === 'document';
   const whenAt = filedDate(l);
   const rawHead = group === 'note' ? tp('docs.state_note')
     : group === 'range' ? `${filedWord(l)}${whenAt ? ` · ${when(whenAt)}` : ''}`
@@ -350,7 +350,7 @@ function docCard(ctx, l, group) {
   const metaParts = [
     head,
     group !== 'range' && (decide || count) ? lineAccount(l, count) : null,
-    authorName(l.auteur),
+    authorName(l.author),
   ].filter(/** @param {string | null | undefined} p @returns {p is string} */ (p) => Boolean(p));
   const timestamp = group === 'range' ? ''
     : ((group === 'pour' || group === 'epingle') ? timeDateWhen(textOf(l.created_at)) : when(textOf(l.created_at)));
@@ -379,9 +379,9 @@ function docCard(ctx, l, group) {
   return buildDocumentCard({
     id: numberOf(l.id),
     threadId: tid,
-    title: textOf(l.titre),
+    title: textOf(l.title),
     tooltip: fresh ? `${baseTip} — ${fresh}` : baseTip,
-    onOpen: () => openDocumentsScreen(tid, String(l.cle)),
+    onOpen: () => openDocumentsScreen(tid, String(l.key)),
     isNew: newItem,
     showDot: group === 'pour' || (group === 'epingle' && newItem),
     newAriaLabel: tp('docs.state_nouveau'),
@@ -548,7 +548,7 @@ function keyStroke(/** @type {KeyboardEvent} */ ev) {
   if (!layer || ev.defaultPrevented) return; // the viewer has already taken the key
   if (!layerKeysLive(layer.parked, layer.revealing)) return;
   if (document.documentElement.classList.contains('video-open')) return;
-  if (layer.work && layer.work.touche(ev)) return; // the block screen decides
+  if (layer.work && layer.work.onKey(ev)) return; // the block screen decides
   if (ev.key !== 'Escape') return;
   const input = ev.target instanceof Element && ev.target.closest('input, textarea, select');
   if (input && layer.racine.contains(input)) return; // Escape in an input leaves it
@@ -569,9 +569,9 @@ function mountWorkLayer(/** @type {number} */ docId) {
   readThread(tid).then((thread) => {
     if (!layer || layer.ref !== `t${docId}`) return;
     // The screen reads the state and the participants of the thread; its record type takes no nullable participants list.
-    layer.work = mountWork(hostName, { tid, docId, fil: /** @type {{ state?: string, participants?: unknown[] } | null} */ (thread),
-      sansRetour: true, barre: layer.outils, retour: () => (history.length > 1 ? history.back() : navigate(threadPath(tid))),
-      surFil: (nextThread) => {
+    layer.work = mountWork(hostName, { tid, docId, thread: /** @type {{ state?: string, participants?: unknown[] } | null} */ (thread),
+      withoutBack: true, barre: layer.outils, retour: () => (history.length > 1 ? history.back() : navigate(threadPath(tid))),
+      onThread: (nextThread) => {
         if (!layer || layer.tid !== tid || !nextThread) return;
         layer.fil = nextThread;
         promiseThread = Promise.resolve(nextThread);
@@ -581,7 +581,7 @@ function mountWorkLayer(/** @type {number} */ docId) {
         const m = wordsOf(d);
         const rec = recordOf(d);
         if (rec && rec.title) layer.titreDoc.textContent = String(rec.title);
-        layer.racine.setAttribute('aria-label', tp('de.kind_of_thread', { nom: m.Nom }));
+        layer.racine.setAttribute('aria-label', tp('de.kind_of_thread', { nom: m.Noun }));
         // Single progress counter lives in the answer of the deck screen; keep header minimal.
         const np = documentProposals(d);
         clear(layer.fin).append(...[

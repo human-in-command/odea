@@ -107,7 +107,7 @@ test('eventRendering and classifyEvent handle invite_pending in FR and EN with w
   const cFr = EV.classifyEvent(msg);
   assert.equal(cFr.niveau, 'alerte');
   assert.equal(cFr.action, 'Invitation en attente de OwnerOne');
-  assert.equal(cFr.sousTitre, 'claude-code demandé par Gemini');
+  assert.equal(cFr.subtitle, 'claude-code demandé par Gemini');
 
   setAppLanguage('en');
   const rEn = EV.eventRendering(msg);
@@ -117,7 +117,7 @@ test('eventRendering and classifyEvent handle invite_pending in FR and EN with w
   const cEn = EV.classifyEvent(msg);
   assert.equal(cEn.niveau, 'alerte');
   assert.equal(cEn.action, 'Invitation pending from OwnerOne');
-  assert.equal(cEn.sousTitre, 'claude-code requested by Gemini');
+  assert.equal(cEn.subtitle, 'claude-code requested by Gemini');
 
   setAppLanguage('fr');
 });

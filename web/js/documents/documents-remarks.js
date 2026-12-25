@@ -78,7 +78,7 @@ export function suppression(tid, l, after, { texte: text = false } = {}) {
   const button = text
     ? h('button', { class: 'btn small danger doc-del-b', type: 'button', text: deleteLabel(l) })
     : h('button', { class: 'doc-del-b', type: 'button', text: '✕',
-      title: deleteLabel(l), 'aria-label': `${deleteLabel(l)} « ${l.titre} »` });
+      title: deleteLabel(l), 'aria-label': `${deleteLabel(l)} « ${l.title} »` });
   if (!deletable(l)) button.hidden = true;
   button.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
     ev.stopPropagation();

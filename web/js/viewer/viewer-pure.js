@@ -425,7 +425,7 @@ export function sizeWithMargins(nw, nh, vw, vh, m) {
  * @param {DeckBlock[] | null | undefined} blocks
  * @param {DeckRemark[] | null | undefined} remarks
  * @param {string} blockId
- * @returns {{ section: { titre: string, texte: string } | null, remarques: DeckRemark[] }}
+ * @returns {{ section: { titre: string, texte: string } | null, remarks: DeckRemark[] }}
  */
 export function blockContext(blocks, remarks, blockId) {
   /** @type {DeckBlock | null} */
@@ -441,7 +441,7 @@ export function blockContext(blocks, remarks, blockId) {
   } : null;
   const rs = (remarks || []).filter((r) => r && r.block === blockId && String(r.body || '').trim())
     .sort((a, b) => (Date.parse(a.created_at || '') || 0) - (Date.parse(b.created_at || '') || 0) || Number(a.id || 0) - Number(b.id || 0));
-  return { section: s && (s.titre || s.texte) ? s : null, remarques: rs };
+  return { section: s && (s.titre || s.texte) ? s : null, remarks: rs };
 }
 
 // -- viewer choice shortcuts (G/R/E for default 3 choices, 1-4 for custom choices) -------
@@ -482,19 +482,19 @@ export function viewerChoiceShortcut(choice, index, allChoices) {
  * - Custom choices: digits `1`-`4` map to choice index; letter keys do not trigger custom verdicts.
  * @param {string | null | undefined} key
  * @param {ViewerChoice[] | null | undefined} choices
- * @returns {{ statut: string | undefined } | null}
+ * @returns {{ status: string | undefined } | null}
  */
 export function viewerKeyStroke(key, choices) {
   if (!Array.isArray(choices) || !choices.length) return null;
   const k = key && key.length === 1 ? key.toLowerCase() : '';
   if (/^[1-4]$/.test(k)) {
     const c = choices[Number(k) - 1];
-    return c ? { statut: c.cle || c.key } : null;
+    return c ? { status: c.cle || c.key } : null;
   }
   if (isDefaultChoiceSet(choices)) {
-    if (k === 'g') return { statut: 'kept' };
-    if (k === 'r') return { statut: 'to_redo' };
-    if (k === 'e') return { statut: 'discarded' };
+    if (k === 'g') return { status: 'kept' };
+    if (k === 'r') return { status: 'to_redo' };
+    if (k === 'e') return { status: 'discarded' };
   }
   return null;
 }

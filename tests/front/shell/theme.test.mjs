@@ -525,7 +525,7 @@ cas('light tints: >= 4.5:1 on light grounds, all slots, twelve hues', () => {
     t.poser({ slots: { r: slot }, takeovers: {} });
     const vus = [];
     for (let k = 0; k < 12; k += 1) {
-      const c = t.couleur(`s${k}`, 'r');
+      const c = t.color(`s${k}`, 'r');
       vus.push(c);
       for (const f of T.LIGHT_BACKGROUNDS) assert.ok(T.contrast(c, f) >= 4.5 - 1e-9, `case ${slot} nuance ${k} ${c} sur ${f}`);
       assert.ok(T.contrast(c, hex6(CLAIR.text)) >= 1.5, `${c} se confond avec le texte`);
@@ -542,7 +542,7 @@ cas('light tints: first four sessions of a repository remain distinguishable', (
   for (let slot = 0; slot < T.SLOT_COLORS.length; slot += 1) {
     const t = T.createTints((i) => `r${i}`, T.LIGHT_BACKGROUNDS);
     t.poser({ slots: { lien: slot }, takeovers: {} });
-    const cols = ['a', 'b', 'c', 'd'].map((c) => t.couleur(c, 'lien'));
+    const cols = ['a', 'b', 'c', 'd'].map((c) => t.color(c, 'lien'));
     for (let i = 0; i < cols.length; i += 1) for (let k = i + 1; k < cols.length; k += 1) assert.ok(T.gap(cols[i], cols[k]) >= 0.035, `case ${slot} : ${cols[i]} / ${cols[k]}`);
   }
 });
@@ -550,7 +550,7 @@ cas('light tints: first four sessions of a repository remain distinguishable', (
 cas('tints: dark theme unchanged (same result with or without explicit grounds)', () => {
   const a = T.createTints((i) => `r${i}`); const b = T.createTints((i) => `r${i}`, T.DARK_BACKGROUNDS);
   a.poser({ slots: { x: 5, y: 0 } }); b.poser({ slots: { x: 5, y: 0 } });
-  for (const c of ['1', '2', '3']) { assert.equal(a.couleur(c, 'x'), b.couleur(c, 'x')); assert.equal(a.couleur('y' + c, 'y'), b.couleur('y' + c, 'y')); }
+  for (const c of ['1', '2', '3']) { assert.equal(a.color(c, 'x'), b.color(c, 'x')); assert.equal(a.color('y' + c, 'y'), b.color('y' + c, 'y')); }
 });
 
 cas('fallback for sessions without repository: adjusted to theme, >= 4.5:1 in both', () => {

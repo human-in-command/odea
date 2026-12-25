@@ -112,7 +112,7 @@ import { launchRefusalText } from './spawn-refusal-pure.js';
  * @typedef {object} ModelGroup
  * @property {string} base
  * @property {string} libelle
- * @property {string} idDefaut
+ * @property {string} defaultId
  * @property {boolean} [defaut]
  * @property {boolean} [estAgora]
  * @property {{ benchmark?: string, description?: string, cost?: string } | null} [fiche]
@@ -192,7 +192,7 @@ export function modelOptions(offer, catalog, query) {
   const multiAcc = (offer.accounts || []).length > 1;
   const groups = /** @type {ModelGroup[]} */ (regroupModelsByBase(catalog));
   const filters = req
-    ? groups.filter((g) => [g.libelle, g.base, g.idDefaut, multiAcc ? offerModelSubscription(offer, g.idDefaut) : '',
+    ? groups.filter((g) => [g.libelle, g.base, g.defaultId, multiAcc ? offerModelSubscription(offer, g.defaultId) : '',
       g.fiche && g.fiche.benchmark, g.fiche && g.fiche.description, g.fiche && g.fiche.cost]
       .some((v) => v && fold(v).includes(req)))
     : groups;
@@ -203,16 +203,16 @@ export function modelOptions(offer, catalog, query) {
   }];
   for (const g of filters.slice(0, 14)) {
     const f = g.fiche;
-    const sub = multiAcc ? offerModelSubscription(offer, g.idDefaut) : '';
+    const sub = multiAcc ? offerModelSubscription(offer, g.defaultId) : '';
     const subPart = sub ? ` · ${sub}` : '';
     const rep = f && f.benchmark ? ` · ${f.benchmark}` : '';
     const cost = f && f.cost ? ` · ${f.cost}` : '';
     const suffix = g.estAgora ? tp('cp.default_agora') : g.defaut ? tp('cp.default_tool') : '';
     const nbEff = g.efforts.length ? ` (${g.efforts.map((e) => e.niveau).join('/')})` : '';
     out.push({
-      id: g.idDefaut,
+      id: g.defaultId,
       defaut: g.defaut || g.estAgora,
-      title: f && f.description ? `${g.idDefaut} — ${f.description}` : g.idDefaut,
+      title: f && f.description ? `${g.defaultId} — ${f.description}` : g.defaultId,
       libelle: `${g.libelle}${subPart}${rep}${cost}${nbEff}${suffix}`,
       subtitle: f && f.description ? f.description : null,
     });

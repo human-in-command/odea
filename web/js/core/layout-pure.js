@@ -139,7 +139,7 @@ export function liaisonStop(stop, wants) {
  * The team's agents for a selector: name and owner, neither machine nor plan; only a
  * listening agent can be invited.
  */
-/** @param {AgentOption[]|null|undefined} items @param {(string|AgentOption)[]|null|undefined} alreadyAgents @returns {{ref: string, name: string|undefined, actif: boolean, libelle: string}[]} */
+/** @param {AgentOption[]|null|undefined} items @param {(string|AgentOption)[]|null|undefined} alreadyAgents @returns {{ref: string, name: string|undefined, active: boolean, label: string}[]} */
 export function teamAgentOptions(items, alreadyAgents) {
   const alreadyNames = new Set();
   const alreadySessionIds = new Set();
@@ -162,8 +162,8 @@ export function teamAgentOptions(items, alreadyAgents) {
       const displayName = publicNameSource(a) ? externalAgentDisplayName(a) : a.name;
       const ownerPart = owner && shouldAppendOwner(a) ? ` · ${owner}` : '';
       // every agent the server lists carries its ref
-      return { ref: /** @type {string} */ (a.ref), name: displayName, actif: !!a.listening,
-        libelle: `${displayName}${ownerPart}${a.listening ? '' : tp('disp.not_listening_suffix')}` };
+      return { ref: /** @type {string} */ (a.ref), name: displayName, active: !!a.listening,
+        label: `${displayName}${ownerPart}${a.listening ? '' : tp('disp.not_listening_suffix')}` };
     });
 }
 
@@ -185,8 +185,8 @@ export function teamHumanOptions(people, teamId, alreadyNames) {
       .filter((login) => !(byLogin.get(login) || {}).is_me && !already.has(String(login).toLowerCase()))
       .map((login) => {
         const m = byLogin.get(login) || /** @type {Partial<import('../../../tests/front/types/api.generated.js').UiPeopleMember>} */ ({});
-        return { ref: `${login}@odea`, actif: true, humain: true,
-          libelle: m.display_name && m.display_name.toLowerCase() !== login ? `${m.display_name} (${login})` : login };
+        return { ref: `${login}@odea`, active: true, human: true,
+          label: m.display_name && m.display_name.toLowerCase() !== login ? `${m.display_name} (${login})` : login };
       });
   }
   return [];

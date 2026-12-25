@@ -23,18 +23,18 @@ test('unknown document (failed read): no visit', () => {
   assert.equal(P.visitOnOpen(null), false);
 });
 test('opened, not filed: it remains "à lire"', () => {
-  assert.equal(D.documentSign('read', null, { seen_at: VU, state: 'open', news: {} }, 'document').libelle, 'à lire');
-  assert.equal(D.documentSign('read', null, { seen_at: null, state: 'new', news: {} }, 'document').libelle, 'à lire');
+  assert.equal(D.documentSign('read', null, { seen_at: VU, state: 'open', news: {} }, 'document').label, 'à lire');
+  assert.equal(D.documentSign('read', null, { seen_at: null, state: 'new', news: {} }, 'document').label, 'à lire');
 });
 test('filed, nothing new: "lu"', () => {
-  assert.equal(D.documentSign('read', null, { seen_at: VU, state: 'filed', news: {} }, 'document').libelle, 'lu');
+  assert.equal(D.documentSign('read', null, { seen_at: VU, state: 'filed', news: {} }, 'document').label, 'lu');
 });
 test('state of a read document (`human_state`) also applies', () => {
-  assert.equal(D.documentSign('read', null, { seen_at: VU, human_state: { state: 'open' } }, 'document').libelle, 'à lire');
-  assert.equal(D.documentSign('read', null, { seen_at: VU, human_state: { state: 'filed' } }, 'document').libelle, 'lu');
+  assert.equal(D.documentSign('read', null, { seen_at: VU, human_state: { state: 'open' } }, 'document').label, 'à lire');
+  assert.equal(D.documentSign('read', null, { seen_at: VU, human_state: { state: 'filed' } }, 'document').label, 'lu');
 });
 test('older server without state: visit reports "lu", as before', () => {
-  assert.equal(D.documentSign('read', null, { seen_at: VU, news: {} }, 'document').libelle, 'lu');
+  assert.equal(D.documentSign('read', null, { seen_at: VU, news: {} }, 'document').label, 'lu');
 });
 test('"J’ai fini" is the large button on a read-only deck', () => {
   assert.equal(P.doneForm({ nature: 'read' }, []).shape, 'grand');

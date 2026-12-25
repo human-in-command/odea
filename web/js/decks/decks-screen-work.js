@@ -291,7 +291,7 @@ export function startWorkSession(hostName, state, bar, deps) {
   }, { intervalMs: REREAD_MS, sse: 'slow', respectHidden: true });
 
   return {
-    touche: takeKey,
+    onKey: takeKey,
     demonter() {
       state.unmounted = true;
       window.removeEventListener('popstate', onBackGesture, true);

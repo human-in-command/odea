@@ -509,10 +509,10 @@ export function positionFloatingMenu(panel, anchor, opts = {}) {
 
 /**
  * Opens a floating portal menu on `document.body` anchored to `anchor`.
- * Supports synchronous or async `fill()` returning `{ titre?, items, erreur? }`.
+ * Supports synchronous or async `fill()` returning `{ title?, items, error? }`.
  * @param {{
  *   anchor: HTMLElement,
- *   fill: () => (Promise<{ titre?: string, items: readonly (MenuItemSpec | '-')[], erreur?: string }> | { titre?: string, items: readonly (MenuItemSpec | '-')[], erreur?: string }),
+ *   fill: () => (Promise<{ title?: string, items: readonly (MenuItemSpec | '-')[], error?: string }> | { title?: string, items: readonly (MenuItemSpec | '-')[], error?: string }),
  *   loadingText?: string,
  *   unavailableTitle?: string,
  *   unavailableText?: string,
@@ -550,23 +550,23 @@ export async function openFloatingMenu(opts) {
   });
   ctrl.open({ trigger: opts.anchor, focus: false });
 
-  /** @type {{ titre?: string, items: readonly (MenuItemSpec | '-')[], erreur?: string }} */
+  /** @type {{ title?: string, items: readonly (MenuItemSpec | '-')[], error?: string }} */
   let content;
   try {
     content = await opts.fill();
   } catch (e) {
     const errObj = /** @type {{ body?: { why?: string } } | null} */ (e);
     content = {
-      titre: opts.unavailableTitle || '',
+      title: opts.unavailableTitle || '',
       items: [],
-      erreur: (errObj && errObj.body && errObj.body.why) || opts.unavailableText || '',
+      error: (errObj && errObj.body && errObj.body.why) || opts.unavailableText || '',
     };
   }
   if (!ctrl.isOpen() || !el.isConnected) return ctrl;
 
   clear(el);
-  if (content.titre) {
-    el.appendChild(h('div', { class: opts.titleClass || 'gs-menu-title', text: content.titre }));
+  if (content.title) {
+    el.appendChild(h('div', { class: opts.titleClass || 'gs-menu-title', text: content.title }));
   }
   fillMenuItems(el, content.items || [], {
     itemClass: opts.itemClass || 'gs-item',
@@ -575,8 +575,8 @@ export async function openFloatingMenu(opts) {
     helpClass: opts.helpClass || 'gs-help',
     onBeforeSelect: opts.onBeforeAction || null,
   });
-  if (content.erreur) {
-    el.appendChild(h('div', { class: `${opts.helpClass || 'gs-help'} err`, text: content.erreur }));
+  if (content.error) {
+    el.appendChild(h('div', { class: `${opts.helpClass || 'gs-help'} err`, text: content.error }));
   }
   positionFloatingMenu(el, opts.anchor, posOpts);
   ctrl.focusFirst();

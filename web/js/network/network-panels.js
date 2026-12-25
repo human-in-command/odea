@@ -487,10 +487,10 @@ function sheetSession(/** @type {OverviewSession} */ s, /** @type {PanelsCtx} */
   const menu = menuButton(doSessionName(s), async () => {
     let u = /** @type {UiSession|null} */ (ui);
     try { u = (await readSessions()).parId.get(s.session_id) || null; } catch (err) { u = ui; }
-    return { titre: tp('ss.menu_open', { nom: doSessionName(s) }), items: sessionItems(u, {
+    return { title: tp('ss.menu_open', { nom: doSessionName(s) }), items: sessionItems(u, {
       code: s.code,
-      ouvrirFil: () => ctx.oneProposeForOne(s),
-      ajouterAFil: u ? () => putDown(threadAAddStrip(u, { fermer: close, apres: after })) : null,
+      openThread: () => ctx.oneProposeForOne(s),
+      addToThread: u ? () => putDown(threadAAddStrip(u, { fermer: close, apres: after })) : null,
       renommer: s.code ? () => putDown(renameStrip(/** @type {ActionSession} */ (u || actionView), { fermer: close, apres: after })) : null,   // reads identity fields only
       relayer: u ? () => putDown(handoffStrip(u, { fermer: close, apres: after })) : null,
       passation: u && (u.handoff || u.relais) ? () => putDown(handoffNoteStrip(u, { fermer: close })) : null,

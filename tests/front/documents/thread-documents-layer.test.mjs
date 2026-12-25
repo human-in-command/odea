@@ -65,7 +65,7 @@ const pj = (id, created_at, type = 'image/png') => ({ id, nom: `p${id}.png`, typ
 test('merge: documents and decks combined, attachments no longer enter', () => {
   const l = P.merge([doc(1, '2026-10-09T10:00:00Z')], [pj(2, '2026-10-09T11:00:00Z')],
     [trv(3, '2026-10-09T12:00:00Z')]);
-  assert.deepEqual(l.map((x) => x.cle), ['t3', 'd1']);
+  assert.deepEqual(l.map((x) => x.key), ['t3', 'd1']);
   assert.equal(P.merge([], [pj(2, 'b')], []).length, 0);
 });
 
@@ -74,21 +74,21 @@ test('documentsCard: 5 most recent, total count, "+ N others"', () => {
     [trv(5, '2026-10-05T10:00:00Z'), trv(6, '2026-10-06T10:00:00Z'), trv(7, '2026-10-07T10:00:00Z')]);
   assert.equal(sept.length, 7);
   const c = P.documentsCard(sept);
-  assert.equal(c.compte, 7);
-  assert.deepEqual(c.montrees.map((x) => x.cle), ['t7', 't6', 't5', 'd4', 'd3']);
-  assert.equal(c.autres, 2);
+  assert.equal(c.count, 7);
+  assert.deepEqual(c.montrees.map((x) => x.key), ['t7', 't6', 't5', 'd4', 'd3']);
+  assert.equal(c.others, 2);
   assert.equal(c.tronque, false);
   const trois = P.documentsCard(sept.slice(0, 3));
-  assert.equal(trois.autres, 0);
-  assert.deepEqual(trois.montrees.map((x) => x.cle), ['t7', 't6', 't5']);
+  assert.equal(trois.others, 0);
+  assert.deepEqual(trois.montrees.map((x) => x.key), ['t7', 't6', 't5']);
 });
 
 test('documentsCard: a truncated source (over 200) keeps its total count', () => {
   const connues = P.merge([1, 2, 3, 4, 5, 6].map((i) => doc(i, `2026-10-0${i}T10:00:00Z`)), null, []);
   const c = P.documentsCard(connues, { total: 300 });
-  assert.equal(c.compte, 300);
+  assert.equal(c.count, 300);
   assert.equal(c.tronque, true);
-  assert.equal(c.autres, 1); // 6 known, 5 shown
+  assert.equal(c.others, 1); // 6 known, 5 shown
 });
 
 test('card labels: "+ N others", files line', () => {
@@ -124,7 +124,7 @@ test('lineAccount: blocks and remarks for a deck, remarks only for Markdown', ()
 test('without nature, dual list remains and deck is to decide', () => {
   assert.equal(P.listFromDeck([trv(2, '2026-10-09T12:00:00Z')]), false);
   const l = P.merge([doc(1, '2026-10-09T10:00:00Z')], null, [trv(2, '2026-10-09T12:00:00Z')]);
-  assert.deepEqual(l.map((x) => x.cle), ['t2', 'd1']);
+  assert.deepEqual(l.map((x) => x.key), ['t2', 'd1']);
   assert.equal(P.sign(l[0]), 'à trancher');
   assert.equal(P.sign(l[1]), 'à lire');
   assert.equal(P.isReading(l[0]), false);
@@ -139,7 +139,7 @@ test('with nature, list comes from decks alone', () => {
   ];
   assert.equal(P.listFromDeck(travaux), true);
   const l = P.merge([doc(73, '2026-10-09T12:00:00Z', 'Rapport')], null, travaux);
-  assert.deepEqual(l.map((x) => x.cle), ['t7', 't3']);
+  assert.deepEqual(l.map((x) => x.key), ['t7', 't3']);
   assert.equal(l[0].nature, 'read');
   assert.equal(P.sign(l[0]), 'à lire');
   assert.equal(P.signClass(l[0]), 'lire');

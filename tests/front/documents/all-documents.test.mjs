@@ -162,7 +162,7 @@ test('groupUp: by thread (received order, thread state), by date (dividers), by 
 });
 
 test('line sign: new, open, modified, note, to decide, filed, archived', () => {
-  const s = (sur) => D.lineSign(doc(sur)).libelle;
+  const s = (sur) => D.lineSign(doc(sur)).label;
   assert.equal(s({}), 'nouveau');
   assert.equal(s({ state: 'open' }), 'ouvert');
   assert.equal(s({ state: 'modified', news: { added: 1, modified: 0, remarks: 0, replies: 0 } }), 'modifié');

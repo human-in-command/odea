@@ -45,7 +45,7 @@ export function closeMenu() {
 }
 
 /**
- * The "..." button of a session. `fill()` returns (or promises) `{titre, items}` at opening
+ * The "..." button of a session. `fill()` returns (or promises) `{title, items}` at opening
  * time: the effect of "end" is read again then, not at the rendering of the card.
  * @param {string} label
  * @param {MenuFill} fill

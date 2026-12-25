@@ -42,7 +42,7 @@ cas('only the block remarks, from oldest to newest', () => {
     { id: 2, block: 2, body: 'un', created_at: '2026-11-12T09:00:00Z' },
     { id: 4, block: 2, body: '  ', created_at: '2026-11-12T11:00:00Z' },
   ];
-  assert.deepEqual(V.blockContext([img(2)], rs, 2).remarques.map((r) => r.body), ['un', 'deux']);
+  assert.deepEqual(V.blockContext([img(2)], rs, 2).remarks.map((r) => r.body), ['un', 'deux']);
   assert.equal(rs[0].id, 3, 'the screen list is not reordered');
 });
 

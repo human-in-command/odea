@@ -387,9 +387,9 @@ export function threadAAddStrip(s, o) {
       clear(list).appendChild(h('span', { class: 'faint', text: tp('gs.no_other_thread') }));
       return;
     }
-    /** @type {{ fil: ThreadChoice, memeDepot: boolean }[]} */
+    /** @type {{ thread: ThreadChoice, sameRepo: boolean }[]} */
     const sortedOnes = sortThreadsByRepo(threads, s.repo);
-    clear(list).append(...sortedOnes.map(({ fil: f, memeDepot: sameRepo }, i) => {
+    clear(list).append(...sortedOnes.map(({ thread: f, sameRepo }, i) => {
       const preselected = i === 0;
       /** @type {HTMLInputElement} */
       const radio = h('input', { type: 'radio', name: `gs-fil-${s.id}`, value: String(f.id), checked: preselected });

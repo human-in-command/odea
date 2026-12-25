@@ -257,7 +257,7 @@ export function updateParticipantGauge(card, p) {
 
 /**
  * @param {ThreadView} t @param {SpeakerCodes} [codes]
- * @returns {HTMLElement & { majLancement?: () => void }}
+ * @returns {HTMLElement & { updateLaunch?: () => void }}
  */
 export function peopleCard(t, codes) {
   const removable = t.state !== 'archived';
@@ -273,7 +273,7 @@ export function peopleCard(t, codes) {
       if (p.is_mine === false && !canRemoveParticipant(t, p, meUser)) return null;
       return (/** @type {Participant} */ q) => participantActions(t, q);
     }
-    return isMyLine(t, p, meUser) ? () => ({ titre: tp('ppl.you_in_thread'), items: humanItems(t, quit) }) : null;
+    return isMyLine(t, p, meUser) ? () => ({ title: tp('ppl.you_in_thread'), items: humanItems(t, quit) }) : null;
   };
   const all = (t.participants || []).filter((p) => !isGatewayParticipant(p));
   const maLine = all.find((p) => isMyLine(t, p, meUser)) || null;
@@ -289,7 +289,7 @@ export function peopleCard(t, codes) {
     b.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
       ev.stopPropagation();
       if (b.getAttribute('aria-expanded') === 'true') { closeMenu(); return; }
-      doOpenMenu(b, () => ({ titre: tp('ppl.x_in_thread', { nom: authorName(maLine) }), items: humanItems(t, quit) }));
+      doOpenMenu(b, () => ({ title: tp('ppl.x_in_thread', { nom: authorName(maLine) }), items: humanItems(t, quit) }));
     });
     return b;
   })() : null;
@@ -360,7 +360,7 @@ export function peopleCard(t, codes) {
       h('span', { class: 'pt-fill' }),
       h('span', { class: 'ppl-actions' }, addition)),
     body, threadGuests(t), zone);
-  if (addition) card.majLancement = () => {
+  if (addition) card.updateLaunch = () => {
     readLaunch(t.id).then((data) => { if (data) updateOffersOpen(data); });
   };
   return card;

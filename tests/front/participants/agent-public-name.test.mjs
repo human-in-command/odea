@@ -147,7 +147,7 @@ test('layout-pure teamAgentOptions localize fallback without duplicating owner',
 
   const opts = teamAgentOptions(items);
   assert.deepEqual(
-    opts.map((o) => [o.ref, o.libelle]),
+    opts.map((o) => [o.ref, o.label]),
     [
       ['dispo:10', 'Billing Platform · Claude Code · Alice'],
       ['dispo:11', 'agent de Alice · Gemini'],

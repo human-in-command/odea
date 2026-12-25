@@ -214,7 +214,7 @@ function range(C, h, backgrounds, margin) {
  */
 /**
  * @typedef {object} Adjusted
- * @property {string} couleur
+ * @property {string} color
  * @property {number} L
  * @property {number} C
  * @property {number} h
@@ -228,10 +228,10 @@ function adjust(base, backgrounds, min, margin) {
   const h = Math.atan2(b, a);
   const [lMin, lMax] = range(C, h, backgrounds, margin);
   if (holds(base, backgrounds, min) && (!lightBackgrounds(backgrounds) || L0 >= L_FLOOR)) {
-    return { couleur: base, L: L0, C, h, lMin, lMax };
+    return { color: base, L: L0, C, h, lMin, lMax };
   }
   const L = Math.min(lMax, Math.max(lMin, L0));
-  return { couleur: hexDe(L, C, h), L, C, h, lMin, lMax };
+  return { color: hexDe(L, C, h), L, C, h, lMin, lMax };
 }
 
 /** @type {Map<string, string>} */
@@ -249,7 +249,7 @@ export function sceneTint(hex, light = false) {
   const key = `${base}|${light ? 'c' : 's'}`;
   if (!memoScene.has(key)) {
     memoScene.set(key, adjust(base, light ? LIGHT_SCENE_BACKGROUNDS : DARK_SCENE_BACKGROUNDS,
-      SCENE_CONTRAST, SCENE_MARGIN).couleur);
+      SCENE_CONTRAST, SCENE_MARGIN).color);
   }
   return memoScene.get(key) ?? null;
 }
@@ -257,11 +257,11 @@ export function sceneTint(hex, light = false) {
 /**
  * The shades taken so far on one base and one set of backgrounds.
  * @typedef {object} ShadeState
- * @property {string[]} couleurs
+ * @property {string[]} colors
  * @property {number} C
  * @property {number} h
- * @property {number[]} grille
- * @property {number[]} loin
+ * @property {number[]} grid
+ * @property {number[]} far
  * @property {string[]} hex
  */
 /** @type {Map<string, ShadeState>} */
@@ -269,7 +269,7 @@ const shadeMemo = new Map();
 
 /**
  * The series of shades of `base` on `fonds`, extended up to `n`. Each additional shade only
- * costs one pass over the lightness grid (`loin` keeps, per grid lightness, its distance to
+ * costs one pass over the lightness grid (`far` keeps, per grid lightness, its distance to
  * the closest one already taken): a repository counts thousands of sessions on the Sessions
  * screen, and recomputing these distances at each addition froze the page for seconds.
  */
@@ -279,31 +279,31 @@ function shadeSequence(base, n, backgrounds) {
   /** @type {ShadeState|undefined} */
   let next = shadeMemo.get(key);
   if (!next) {
-    const { couleur: color, L, C, h, lMin, lMax } = adjust(base, backgrounds, CONTRAST_MIN, MARGIN);
+    const { color, L, C, h, lMin, lMax } = adjust(base, backgrounds, CONTRAST_MIN, MARGIN);
     const grid = [];
     for (let x = lMin; x <= lMax + 1e-9; x += STEP) grid.push(x);
-    next = { couleurs: [], C, h, grille: grid, loin: grid.map(() => Infinity), hex: [] };
+    next = { colors: [], C, h, grid, far: grid.map(() => Infinity), hex: [] };
     shadeMemo.set(key, next);
     take(next, color, L);
   }
-  while (next.couleurs.length < n) {
-    const { grille: grid, loin: far, C, h } = next;
+  while (next.colors.length < n) {
+    const { grid, far, C, h } = next;
     let k = -1; let dMax = -1;
     for (let i = 0; i < grid.length; i += 1) {
       if (far[i] > dMax + 1e-9) { dMax = far[i]; k = i; }
     }
     // Empty grid (no lightness holds the contrast): the base again.
-    if (k < 0) { next.couleurs.push(next.couleurs[0]); continue; }
+    if (k < 0) { next.colors.push(next.colors[0]); continue; }
     if (!next.hex[k]) next.hex[k] = hexDe(grid[k], C, h);
     take(next, next.hex[k], grid[k]);
   }
-  return next.couleurs;
+  return next.colors;
 }
 
 /** @param {ShadeState} next @param {string} color @param {number} L */
 function take(next, color, L) {
-  next.couleurs.push(color);
-  const { grille: grid, loin: far } = next;
+  next.colors.push(color);
+  const { grid, far } = next;
   for (let i = 0; i < grid.length; i += 1) far[i] = Math.min(far[i], Math.abs(grid[i] - L));
 }
 
@@ -414,5 +414,5 @@ export function createTints(fallbackFold, backgrounds = BACKGROUNDS, slotPalette
     return col;
   }
 
-  return { poser: putDown, couleur: color };
+  return { poser: putDown, color };
 }

@@ -23,11 +23,11 @@
  * The scope of a successful call: which views it may make stale. `fil` is the thread
  * number touched, "*" (the open thread, whichever it is) or null.
  * @typedef {object} ChangeScope
- * @property {boolean} fils
+ * @property {boolean} threads
  * @property {boolean} pourtoi
  * @property {boolean} sessions
- * @property {boolean} reseau
- * @property {number|string|null} fil
+ * @property {boolean} network
+ * @property {number|string|null} thread
  * @property {boolean} [stream]
  * @property {string[]} [families]
  * @property {number[]} [only]
@@ -36,11 +36,11 @@
 /**
  * A partial scope, completed by `scope()` with the "nothing" defaults.
  * @typedef {object} PartialScope
- * @property {boolean} [fils]
+ * @property {boolean} [threads]
  * @property {boolean} [pourtoi]
  * @property {boolean} [sessions]
- * @property {boolean} [reseau]
- * @property {number|string|null} [fil]
+ * @property {boolean} [network]
+ * @property {number|string|null} [thread]
  * @property {boolean} [stream]
  */
 
@@ -77,7 +77,7 @@
  */
 
 /** @type {ChangeScope} */
-const RIEN = { fils: false, pourtoi: false, sessions: false, reseau: false, fil: null };
+const RIEN = { threads: false, pourtoi: false, sessions: false, network: false, thread: null };
 /** @param {PartialScope} x @returns {ChangeScope} */
 const scope = (x) => ({ ...RIEN, ...x });
 
@@ -89,60 +89,60 @@ const scope = (x) => ({ ...RIEN, ...x });
 /** @type {Array.<[string, RegExp, PartialScope]>} */
 const ACTIONS = [
   // The mark of a thread: arrangement only.
-  ['*', /^\/api\/v3\/ui\/threads\/(\d+)\/pin$/, { fils: true, pourtoi: true }],
+  ['*', /^\/api\/v3\/ui\/threads\/(\d+)\/pin$/, { threads: true, pourtoi: true }],
   // Participation and life of the thread.
-  ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/(?:leave|join)$/, { fils: true, pourtoi: true, fil: 1 }],
+  ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/(?:leave|join)$/, { threads: true, pourtoi: true, thread: 1 }],
   ['POST', /^\/api\/v3\/admin\/threads\/(\d+)\/(?:close|reopen|rename|goal(?:\/confirm)?)$/,
-    { fils: true, pourtoi: true, fil: 1 }],
+    { threads: true, pourtoi: true, thread: 1 }],
   // The access of a thread (Libre / Sur invitation): the pill in the list and the one on the
   // page follow.
-  ['PUT', /^\/api\/v3\/ui\/threads\/(\d+)\/access$/, { fils: true, fil: 1 }],
+  ['PUT', /^\/api\/v3\/ui\/threads\/(\d+)\/access$/, { threads: true, thread: 1 }],
   ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/launch$/,
-    { fils: true, pourtoi: true, sessions: true, reseau: true, fil: 1 }],
+    { threads: true, pourtoi: true, sessions: true, network: true, thread: 1 }],
   // Inviting, adding, removing: an entry request may fall (For You).
   ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/participants(?:\/removal)?$/,
-    { fils: true, pourtoi: true, reseau: true, fil: 1 }],
-  ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/open-to-team$/, { fils: true, fil: 1 }],
+    { threads: true, pourtoi: true, network: true, thread: 1 }],
+  ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/open-to-team$/, { threads: true, thread: 1 }],
   // Removing a scheduled wake-up: its line arrives in the thread, the sheet loses the card;
   // the thread column follows (the thread may become cold again).
-  ['DELETE', /^\/api\/v3\/ui\/threads\/(\d+)\/wakeups\/\d+$/, { fils: true, fil: 1 }],
+  ['DELETE', /^\/api\/v3\/ui\/threads\/(\d+)\/wakeups\/\d+$/, { threads: true, thread: 1 }],
   // Scheduling a wake-up from the sheet: its creation line arrives in the thread, the card
   // lists it.
-  ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/wakeups$/, { fils: true, fil: 1 }],
-  ['POST', /^\/api\/v3\/ui\/threads$/, { fils: true, pourtoi: true, reseau: true }],
+  ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/wakeups$/, { threads: true, thread: 1 }],
+  ['POST', /^\/api\/v3\/ui\/threads$/, { threads: true, pourtoi: true, network: true }],
   // "For You": entry requests, compaction, questions.
   ['POST', /^\/api\/v3\/ui\/join-requests\/\d+\/(?:dismiss|reject)$/, { pourtoi: true }],
   ['POST', /^\/api\/v3\/ui\/actions\/\d+\/close$/, { pourtoi: true }],
-  ['POST', /^\/api\/v3\/ui\/(?:answer|question\/[^/]+\/close)$/, { pourtoi: true, fil: '*' }],
+  ['POST', /^\/api\/v3\/ui\/(?:answer|question\/[^/]+\/close)$/, { pourtoi: true, thread: '*' }],
   // Enrollment: the decision removes the alert from "For You".
   ['POST', /^\/api\/v3\/admin\/enrollments\/[^/]+\/(?:approve|deny)$/, { pourtoi: true }],
   // Documents and review decks (new contract): the human's list, remarks, proposals, blocks
   // and the documents themselves are reread by the screens; only what writes in the thread or
   // changes the list of threads is listed.
   ['DELETE', /^\/api\/v3\/ui\/threads\/(\d+)\/documents\/\d+$/,
-    { fils: true, pourtoi: true, fil: 1 }],
+    { threads: true, pourtoi: true, thread: 1 }],
   ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/(?:documents|decks)\/\d+\/(?:archive|restore)$/,
-    { fil: 1 }],
+    { thread: 1 }],
   // Messages: the thread comes from the body (write) or from the route (delete).
-  ['POST', /^\/api\/v3\/ui\/message$/, { fils: true, pourtoi: true, fil: 'corps' }],
-  ['DELETE', /^\/api\/v3\/threads\/(\d+)\/messages\/\d+$/, { pourtoi: true, fil: 1 }],
+  ['POST', /^\/api\/v3\/ui\/message$/, { threads: true, pourtoi: true, thread: 'corps' }],
+  ['DELETE', /^\/api\/v3\/threads\/(\d+)\/messages\/\d+$/, { pourtoi: true, thread: 1 }],
   // Attaching a file: its carrier message arrives in the thread.
-  ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/attachments$/, { fils: true, pourtoi: true, fil: 1 }],
+  ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/attachments$/, { threads: true, pourtoi: true, thread: 1 }],
   // Deleting a document or an attachment: the thread line (or the erased carrier message)
   // arrives, the Documents list loses the row.
   ['DELETE', /^\/api\/v3\/ui\/threads\/(\d+)\/attachments\/\d+$/,
-    { fils: true, pourtoi: true, fil: 1 }],
+    { threads: true, pourtoi: true, thread: 1 }],
   // A secret entrusted writes its masked message in the thread.
-  ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/secrets$/, { fils: true, pourtoi: true, fil: 1 }],
+  ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/secrets$/, { threads: true, pourtoi: true, thread: 1 }],
   // Revealing or destroying an agent-to-human secret refreshes the thread.
-  ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/secrets\/\d+\/reveal$/, { fil: 1 }],
-  ['DELETE', /^\/api\/v3\/ui\/threads\/(\d+)\/secrets\/\d+$/, { fil: 1 }],
+  ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/secrets\/\d+\/reveal$/, { thread: 1 }],
+  ['DELETE', /^\/api\/v3\/ui\/threads\/(\d+)\/secrets\/\d+$/, { thread: 1 }],
   // Sessions: end (one or several), rename, hand off.
   ['POST', /^\/api\/v3\/ui\/sessions\/(?:\d+\/)?(?:terminate|role|handoffs)$/,
-    { pourtoi: true, sessions: true, reseau: true, fil: '*' }],
+    { pourtoi: true, sessions: true, network: true, thread: '*' }],
   // An abandoned handoff, read in "For You".
   ['POST', /^\/api\/v3\/ui\/handoffs\/\d+\/seen$/, { pourtoi: true, sessions: true }],
-  ['PUT', /^\/api\/v3\/ui\/network\/color$/, { reseau: true }],
+  ['PUT', /^\/api\/v3\/ui\/network\/color$/, { network: true }],
 ];
 
 /**
@@ -159,13 +159,13 @@ export function actionScope(methodName, filePath, body) {
     const r = reason.exec(route);
     if (!r) continue;
     /** @type {number|string|null} */
-    let thread = x.fil === undefined ? null : x.fil;
+    let thread = x.thread === undefined ? null : x.thread;
     if (thread === 1) thread = Number(r[1]);
     else if (thread === 'corps') {
       const id = body ? body.thread_id : undefined;
       thread = typeof id === 'number' && Number.isInteger(id) ? id : '*';
     }
-    return scope({ ...x, fil: thread });
+    return scope({ ...x, thread });
   }
   return null;
 }
@@ -249,18 +249,18 @@ export function mergeScopes(first, second) {
   if (!second) return scope(first);
   const a = scope(first);
   const b = scope(second);
-  const thread = a.fil === null ? b.fil : b.fil === null || b.fil === a.fil ? a.fil : '*';
+  const thread = a.thread === null ? b.thread : b.thread === null || b.thread === a.thread ? a.thread : '*';
   // A side that touches a thread without naming families asks for all of its routes.
-  const named = [a, b].filter((s) => s.fil !== null);
+  const named = [a, b].filter((s) => s.thread !== null);
   const families = named.length && named.every((s) => s.families)
     ? [...new Set(named.flatMap((s) => s.families || []))] : null;
   // Likewise for the sessions named: a side that may change "For You" or the open thread
   // without naming any concerns every view.
-  const acting = [a, b].filter((s) => s.pourtoi || s.fil !== null);
+  const acting = [a, b].filter((s) => s.pourtoi || s.thread !== null);
   const only = acting.length && acting.every((s) => s.only)
     ? [...new Set(acting.flatMap((s) => s.only || []))] : null;
-  return { ...(families ? { families } : {}), ...(only ? { only } : {}), fils: a.fils || b.fils, pourtoi: a.pourtoi || b.pourtoi,
-    sessions: a.sessions || b.sessions, reseau: a.reseau || b.reseau, fil: thread,
+  return { ...(families ? { families } : {}), ...(only ? { only } : {}), threads: a.threads || b.threads, pourtoi: a.pourtoi || b.pourtoi,
+    sessions: a.sessions || b.sessions, network: a.network || b.network, thread,
     // `stream`: the signal comes from the `ui/events` stream only (no action of the user in it)
     ...(a.stream && b.stream ? { stream: true } : {}) };
 }
@@ -277,14 +277,14 @@ export function affectedViews(p, { vue: view, filOuvert: openThread = null, docF
   const v = new Set();
   if (!p) return v;
   if (p.pourtoi) v.add('pourtoi');
-  const keyStroke = (/** @type {number|null} */ id) => p.fil !== null && id !== null && (p.fil === '*' || p.fil === id);
+  const keyStroke = (/** @type {number|null} */ id) => p.thread !== null && id !== null && (p.thread === '*' || p.thread === id);
   if (view === 'threads') {
-    if (p.fils) v.add('liste');
+    if (p.threads) v.add('liste');
     if (keyStroke(openThread)) v.add('fil');
   }
   if (view === 'sessions' && p.sessions) v.add('sessions');
   if (view === 'consommation' && p.sessions) v.add('consommation');
-  if (view === 'reseau' && (p.reseau || p.sessions)) v.add('reseau');
+  if (view === 'reseau' && (p.network || p.sessions)) v.add('reseau');
   // The open document lives in the layer of its thread: when it is open (threads view,
   // docFil set by app.js), an action that touches the thread rereads its remarks.
   if ((view === 'document' || view === 'threads') && keyStroke(threadDoc)) v.add('document');

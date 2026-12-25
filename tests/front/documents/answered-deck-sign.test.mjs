@@ -13,11 +13,11 @@ test('a deck answered then filed stays "sent"; filed without answering never doe
   setAppLanguage('en');
   const line = { genre: 'travail', id: 1, nature: 'decide', blocks: 2, to_review: 1, deck_state: 'reviewed', human_state: filed };
   for (const nature of ['decide', 'read']) {
-    assert.equal(documentSign(nature, 1, { answered: true, human_state: filed }, null).libelle, 'sent', nature);
+    assert.equal(documentSign(nature, 1, { answered: true, human_state: filed }, null).label, 'sent', nature);
   }
-  assert.notEqual(documentSign('decide', 1, { deck_state: 'reviewed', human_state: filed }, null).libelle, 'sent');
-  assert.equal(lineStatus({ ...line, answered: true }).libelle, 'sent');
-  assert.notEqual(lineStatus(line).libelle, 'sent');
+  assert.notEqual(documentSign('decide', 1, { deck_state: 'reviewed', human_state: filed }, null).label, 'sent');
+  assert.equal(lineStatus({ ...line, answered: true }).label, 'sent');
+  assert.notEqual(lineStatus(line).label, 'sent');
 });
 
 test('the thread column: an answered deck is not "For you" and, once filed, stays among the filed', () => {

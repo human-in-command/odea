@@ -32,11 +32,11 @@ test('parseChangeScope maps thread_id, session events, and falls back safely', (
     payload: { thread_id: 42, message_id: 7 },
   }));
   assert.deepEqual(msgScope, {
-    fils: true,
+    threads: true,
     pourtoi: true,
     sessions: false,
-    reseau: true,
-    fil: 42,
+    network: true,
+    thread: 42,
     families: ['message'],
   });
 
@@ -45,11 +45,11 @@ test('parseChangeScope maps thread_id, session events, and falls back safely', (
     payload: {},
   }));
   assert.deepEqual(sessScope, {
-    fils: false,
+    threads: false,
     pourtoi: true,
     sessions: true,
-    reseau: true,
-    fil: '*',
+    network: true,
+    thread: '*',
   });
 
   const actScope = parseChangeScope(JSON.stringify({
@@ -57,11 +57,11 @@ test('parseChangeScope maps thread_id, session events, and falls back safely', (
     payload: {},
   }));
   assert.deepEqual(actScope, {
-    fils: true,
+    threads: true,
     pourtoi: true,
     sessions: true,
-    reseau: true,
-    fil: '*',
+    network: true,
+    thread: '*',
     families: ['session'],
   });
 
@@ -70,21 +70,21 @@ test('parseChangeScope maps thread_id, session events, and falls back safely', (
     payload: {},
   }));
   assert.deepEqual(presScope, {
-    fils: true,
+    threads: true,
     pourtoi: true,
     sessions: true,
-    reseau: true,
-    fil: '*',
+    network: true,
+    thread: '*',
     families: ['session'],
   });
 
   const fallback = parseChangeScope('not-json');
   assert.deepEqual(fallback, {
-    fils: true,
+    threads: true,
     pourtoi: true,
     sessions: true,
-    reseau: true,
-    fil: '*',
+    network: true,
+    thread: '*',
   });
 });
 
@@ -109,14 +109,14 @@ test('a heartbeat with values touches neither For You, the thread list nor the o
     for (const sessions of [[{ session_id: 1 }], []]) {
       const frame = JSON.stringify({ type, payload: { sessions } });
       assert.deepEqual(parseChangeScope(frame),
-        { fils: false, pourtoi: false, sessions: true, reseau: true, fil: null }, type);
+        { threads: false, pourtoi: false, sessions: true, network: true, thread: null }, type);
       assert.deepEqual(pushedValues(frame), sessions);
     }
     // An older server sends no values: still broad.
     const old = JSON.stringify({ type, payload: { machine_id: 1 } });
     assert.equal(pushedValues(old), null);
     assert.equal(parseChangeScope(old).pourtoi, true, type);
-    assert.equal(parseChangeScope(old).fil, '*', type);
+    assert.equal(parseChangeScope(old).thread, '*', type);
   }
   assert.equal(pushedValues(JSON.stringify({ type: 'session.presence', payload: { sessions: [] } })), null);
   assert.equal(pushedValues('not-json'), null);
@@ -207,7 +207,7 @@ test('createSseClient enables SSE mode on open and dispatches odea:change on eve
     data: JSON.stringify({ type: 'message.created', payload: { thread_id: 19 } }),
   });
   assert.equal(dispatched.length, 1);
-  assert.equal(dispatched[0].fil, 19);
+  assert.equal(dispatched[0].thread, 19);
   assert.equal(dispatched[0].pourtoi, true);
 
   client.stop();

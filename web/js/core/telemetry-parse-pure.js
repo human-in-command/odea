@@ -233,7 +233,7 @@ export function evaluateLoopDrift({
   attenduMs: expectedMs = LOOP_STEP_MS,
   reelMs: actualMs = 0,
   documentCache = false,
-  dernierLongtaskMs: lastLongtaskMs = -Infinity,
+  lastLongtaskMs = -Infinity,
   maintenantMs: nowMs = 0,
 } = {}) {
   if (documentCache) return 0;
