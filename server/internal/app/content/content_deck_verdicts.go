@@ -171,7 +171,11 @@ func (s *Service) writePastVerdict(ctx context.Context, threadID int64, blk doma
 	if err := s.stores.RoundAnswers.SaveRoundAnswer(ctx, answer); err != nil {
 		return domain.Block{}, err
 	}
-	if !seen.Revised && blk.ArchivedAt == nil && blk.Version == seen.Version {
+	answeredSince, err := s.stores.RoundAnswers.HasLaterHumanChoice(ctx, blk.ID, round)
+	if err != nil {
+		return domain.Block{}, err
+	}
+	if !answeredSince && !seen.Revised && blk.ArchivedAt == nil && blk.Version == seen.Version {
 		current, err := s.stores.Blocks.UpdateBlockStatus(ctx, threadID, blk.ID, status, blk.Version, humanAgentID, nil, now)
 		if err != nil {
 			return domain.Block{}, err

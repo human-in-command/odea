@@ -2,17 +2,19 @@ package content
 
 import (
 	"net/http"
-	"strconv"
 	"strings"
+
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
-func readerRound(r *http.Request) *int {
-	if !strings.HasPrefix(r.URL.Path, "/api/v3/ui/") {
-		return nil
+func (h *Handler) readerRound(w http.ResponseWriter, r *http.Request) (*int, bool) {
+	if !strings.HasPrefix(r.URL.Path, "/api/v3/ui/") || !r.URL.Query().Has("round") {
+		return nil, true
 	}
-	n, err := strconv.Atoi(r.URL.Query().Get("round"))
-	if err != nil || n <= 0 {
-		return nil
+	n, err := httpx.ParsePositiveInt(r.URL.Query().Get("round"), "round")
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return nil, false
 	}
-	return &n
+	return &n, true
 }

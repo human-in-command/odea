@@ -23,6 +23,11 @@ type pastVerdictStub struct {
 	seen  domain.Block
 	saved []domain.DeckRoundAnswer
 	kept  []int
+	later bool
+}
+
+func (r *pastVerdictStub) HasLaterHumanChoice(context.Context, int64, int) (bool, error) {
+	return r.later, nil
 }
 
 func (r *pastVerdictStub) KeepStatusOnRound(_ context.Context, _ int64, _, round int) error {
@@ -59,13 +64,15 @@ func TestAChoiceReachesTheVersionOnScreenWhileTheNextIsADraft(t *testing.T) {
 		current, seen domain.Block
 		named         int
 		refused, both bool
+		later         bool
 	}{
-		{"panel unchanged since: the current one takes it too", panel(1), recorded(1, 0, false), 1, false, true},
-		{"panel edited: the version read only", panel(2), recorded(1, 2, true), 1, false, false},
-		{"a content changed, the number did not: the version read only", panel(1), recorded(1, 0, true), 1, false, false},
-		{"panel archived: the version read only", archived, recorded(1, 0, false), 1, false, false},
-		{"the reader changes a choice of theirs, edited since", panel(3), recorded(1, 3, true), 2, false, false},
-		{"a screen showing the edit of the next version", panel(3), recorded(1, 3, true), 3, true, false},
+		{"panel unchanged since: the current one takes it too", panel(1), recorded(1, 0, false), 1, false, true, false},
+		{"panel edited: the version read only", panel(2), recorded(1, 2, true), 1, false, false, false},
+		{"a content changed, the number did not: the version read only", panel(1), recorded(1, 0, true), 1, false, false, false},
+		{"panel archived: the version read only", archived, recorded(1, 0, false), 1, false, false, false},
+		{"the reader changes a choice of theirs, edited since", panel(3), recorded(1, 3, true), 2, false, false, false},
+		{"a screen showing the edit of the next version", panel(3), recorded(1, 3, true), 3, true, false, false},
+		{"chosen since on the next version, delivered", panel(1), recorded(1, 0, false), 1, false, false, true},
 	} {
 		repo := &pastVerdictStub{
 			blockStatusStubRepo: &blockStatusStubRepo{
@@ -73,7 +80,7 @@ func TestAChoiceReachesTheVersionOnScreenWhileTheNextIsADraft(t *testing.T) {
 				block:  c.current,
 				deck:   domain.Deck{ID: 5, ThreadID: 10, OriginThreadID: 10, IsOrigin: true},
 			},
-			seen: c.seen,
+			seen: c.seen, later: c.later,
 		}
 		svc := NewService(blockStatusStubTx{}, Stores{
 			Threads: repo, ThreadAgents: repo, Blocks: repo, Decks: repo, DeckThreadPolicies: repo,

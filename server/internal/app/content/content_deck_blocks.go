@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -182,6 +183,20 @@ func remarkReplyToNotFound(replyToID int64) error {
 	)
 }
 
+func (s *Service) versionRead(ctx context.Context, threadID int64, blk domain.Block, round int) (*int, error) {
+	deck, _, err := s.stores.Decks.GetDeckForRound(ctx, threadID, blk.DeckID, true, round)
+	if err != nil {
+		return nil, err
+	}
+	if i := slices.IndexFunc(deck.Blocks, func(b domain.Block) bool { return b.ID == blk.ID }); i >= 0 {
+		blk = deck.Blocks[i]
+	}
+	if blk.Version <= 0 {
+		return nil, nil
+	}
+	return &blk.Version, nil
+}
+
 // remarkRound returns the round a remark is attached to: the round the human reads
 // (see domain.DeckReviewClose), which is the deck's round unless a later round is a
 // draft. It defaults to 1.
@@ -249,9 +264,10 @@ func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, thread
 		}
 		bID := blk.ID
 		anchorVersion := in.AnchorVersion
-		if len(in.Anchor) > 0 && anchorVersion == nil && blk.Version > 0 {
-			v := blk.Version
-			anchorVersion = &v
+		if len(in.Anchor) > 0 && anchorVersion == nil {
+			if anchorVersion, err = s.versionRead(txCtx, threadID, blk, remarkRound); err != nil {
+				return err
+			}
 		}
 		rm, err := s.stores.BlockFeedback.CreateBlockRemark(txCtx, domain.BlockRemark{
 			BlockID:       &bID,

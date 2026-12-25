@@ -1,0 +1,90 @@
+package postgres_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"odea/server/internal/adapters/postgres"
+	contentapp "odea/server/internal/app/content"
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
+	"odea/server/internal/testhttp"
+)
+
+func TestChoiceOnThePreviousVersion(t *testing.T) {
+	pool, _ := startTestPostgres(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	var userID, machineID, agentID, threadID int64
+	seed := func(dest *int64, query string, args ...any) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, query, args...).Scan(dest); err != nil {
+			t.Fatalf("seed: %v\n%s", err, query)
+		}
+	}
+	seed(&userID, `INSERT INTO users (login, display_name, email) VALUES ('owner', 'Owner', 'owner@example.test') RETURNING id`)
+	seed(&machineID, `INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, 'box', 'machine') RETURNING id`, userID)
+	seed(&agentID, `INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'claude-code', 'author', 'demo') RETURNING id`, machineID)
+	seed(&threadID, `INSERT INTO threads (subject, owner_user_id, created_by, scope) VALUES ('Decks', $1, $2, 'personal') RETURNING id`, userID, agentID)
+
+	repo := postgres.NewContentRepo(pool)
+	now := time.Now().UTC()
+	svc := testhttp.NewTestContentService(postgres.NewTxManager(pool), repo, nil, ports.NewFakeClock(now.Add(time.Minute)), domain.SecretKeyRing{})
+	reader := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner"}
+	choices := []domain.DeckChoice{{Key: "blue", Label: "Blue"}}
+	blue, question := "blue", "Which?"
+
+	for _, contentChanges := range []bool{false, true} {
+		deck, err := repo.CreateDeck(ctx, domain.Deck{ThreadID: threadID, Title: "Colours", OwnerAgent: agentID, Nature: "decide", Question: &question}, false, "", now)
+		if err != nil {
+			t.Fatalf("create deck: %v", err)
+		}
+		add := func(text string, panel *int64) domain.Block {
+			t.Helper()
+			b, err := repo.CreateBlock(ctx, domain.Block{DeckID: deck.ID, ThreadID: threadID, Type: "text", Content: &text, PanelID: panel, Choices: choices, CreatedBy: agentID, OwnerAgent: agentID}, now)
+			if err != nil {
+				t.Fatalf("add block: %v", err)
+			}
+			return b
+		}
+		panel := add("One", nil)
+		content := add("Inside", &panel.ID)
+		if _, err := repo.AdvanceDeckToNextRound(ctx, deck.ID); err != nil {
+			t.Fatalf("advance: %v", err)
+		}
+		if contentChanges {
+			text := "Inside again"
+			update := contentports.BlockEditUpdate{BlockID: content.ID, Content: &text, Version: content.Version + 1, AgentID: agentID, At: now}
+			if err := repo.UpdateBlockEdit(ctx, update); err != nil {
+				t.Fatalf("edit: %v", err)
+			}
+			if err := repo.InsertBlockEditVersion(ctx, update, 2, 2, false); err != nil {
+				t.Fatalf("edit version: %v", err)
+			}
+		} else if _, err := pool.Exec(ctx, `UPDATE decks SET state = 'ready', ready_at = $2 WHERE id = $1`, deck.ID, now); err != nil {
+			t.Fatalf("deliver: %v", err)
+		}
+
+		round := 1
+		if _, err := svc.SetBlockStatus(ctx, reader, threadID, panel.ID, contentapp.SetBlockStatusInput{Status: &blue, Version: panel.Version, Round: &round}); err != nil {
+			t.Fatalf("choose on version 1: %v", err)
+		}
+		v, err := repo.LockDeckVersion(ctx, deck.ID)
+		if err != nil {
+			t.Fatalf("read the version: %v", err)
+		}
+		if v.Seen.Opened() {
+			t.Errorf("a choice on version 1 opened version 2: %+v", v.Seen)
+		}
+		current, err := repo.GetBlock(ctx, threadID, panel.ID)
+		if err != nil {
+			t.Fatalf("read the panel: %v", err)
+		}
+		if answered := current.Status != nil; answered == contentChanges {
+			t.Errorf("content changed=%v, current panel answered=%v", contentChanges, answered)
+		}
+	}
+}

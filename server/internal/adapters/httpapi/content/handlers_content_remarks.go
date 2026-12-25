@@ -151,7 +151,11 @@ func (h *Handler) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res, err := h.deps.Content.AddDeckGlobalRemark(r.Context(), deckID, threadID, text, byAgent, bySession, readerRound(r))
+	round, ok := h.readerRound(w, r)
+	if !ok {
+		return
+	}
+	res, err := h.deps.Content.AddDeckGlobalRemark(r.Context(), deckID, threadID, text, byAgent, bySession, round)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -234,12 +238,16 @@ func (h *Handler) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	round, ok := h.readerRound(w, r)
+	if !ok {
+		return
+	}
 	rm, err := h.deps.Content.AddBlockRemark(r.Context(), actor, threadID, blockID, contentapp.AddBlockRemarkInput{
 		Body:          body.Body,
 		Anchor:        anchorBytes,
 		AnchorVersion: anchorVersion,
 		ReplyTo:       replyTo,
-		Round:         readerRound(r),
+		Round:         round,
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)

@@ -89,7 +89,11 @@ func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	deck, err = h.deps.Content.DeckOnScreen(r.Context(), actor, threadID, deck, readerRound(r))
+	round, ok := h.readerRound(w, r)
+	if !ok {
+		return
+	}
+	deck, err = h.deps.Content.DeckOnScreen(r.Context(), actor, threadID, deck, round)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

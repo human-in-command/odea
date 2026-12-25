@@ -57,3 +57,16 @@ func (r *ContentRepo) KeepStatusOnRound(ctx context.Context, blockID int64, vers
 	}
 	return nil
 }
+
+func (r *ContentRepo) HasLaterHumanChoice(ctx context.Context, blockID int64, round int) (bool, error) {
+	var later bool
+	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM block_versions v JOIN agents a ON a.id = v.by_agent
+			WHERE v.block_id = $1 AND v.round > $2 AND v.operation = 'status' AND a.agent_type = 'human'
+		)
+	`, blockID, round).Scan(&later); err != nil {
+		return false, fmt.Errorf("look for a choice on block %d after version %d: %w", blockID, round, err)
+	}
+	return later, nil
+}
