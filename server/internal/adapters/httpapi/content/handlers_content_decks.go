@@ -247,6 +247,12 @@ func (h *Handler) handleListDecks(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	if actor.Kind == domain.ActorOperator {
+		if err := h.listDraftsAsRead(r.Context(), list, blockStatsByDeck, previewsByDeck); err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+	}
 	h.maskDecksForViewer(r.Context(), actor.UserID, list)
 	turns := make(map[int64]domain.DeckTurn, len(list))
 	for _, dk := range list {
@@ -562,4 +568,22 @@ func versionViewToJSON(view *domain.DeckVersionView) *apiv3.DeckVersionView {
 		out.Removed = append(out.Removed, apiv3.DeckRemovedPanel{ID: p.ID, Excerpt: p.Excerpt})
 	}
 	return out
+}
+
+func (h *Handler) listDraftsAsRead(ctx context.Context, list []domain.Deck, stats map[int64]deckBlockStats, previews map[int64]DeckPreview) error {
+	read, err := h.deps.Content.VersionsReadUnderADraft(ctx, list)
+	if err != nil {
+		return err
+	}
+	for i := range list {
+		past, ok := read[list[i].ID]
+		if !ok {
+			continue
+		}
+		list[i].Title, list[i].Question, list[i].Nature = past.Title, past.Question, past.Nature
+		st := stats[list[i].ID]
+		st.blockCount, st.toReview, st.maxUpdated = len(past.Blocks), domain.OpenChoices(past.Blocks), list[i].ReadyAt
+		stats[list[i].ID], previews[list[i].ID] = st, DeckPreviewOf(past.Blocks)
+	}
+	return nil
 }
