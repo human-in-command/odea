@@ -53,7 +53,6 @@ type DeckSectionInsertRepository interface {
 type DeckFileInsertRepository interface {
 	LockDeckAttachmentForFile(ctx context.Context, deckID, threadID int64) (LockedBlockDeck, error)
 	LockDeckForFile(ctx context.Context, deckID int64) (string, int, error)
-	AdvanceDeckRoundForFile(ctx context.Context, deckID int64, round int) error
 	ShiftDeckBlocksForFile(ctx context.Context, deckID int64, fromPosition int) error
 	InsertAttachmentBlock(ctx context.Context, in InsertAttachmentBlockParams) (int64, error)
 	InsertAttachmentBlockVersion(ctx context.Context, in InsertAttachmentBlockVersionParams) error

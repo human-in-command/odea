@@ -81,9 +81,18 @@ func (r *deckInsertStubRepo) LockDeckForFile(_ context.Context, _ int64) (string
 	return r.deckState, r.deckRound, nil
 }
 
-func (r *deckInsertStubRepo) AdvanceDeckRoundForFile(_ context.Context, _ int64, round int) error {
-	r.advancedRound = round
-	return nil
+type fileLifecycleStub struct {
+	contentports.DeckLifecycleRepository
+	repo *deckInsertStubRepo
+}
+
+func (s fileLifecycleStub) LockDeckVersion(context.Context, int64) (contentports.DeckVersion, error) {
+	return contentports.DeckVersion{State: domain.DeckState(s.repo.deckState), Round: s.repo.deckRound}, nil
+}
+
+func (s fileLifecycleStub) AdvanceDeckToNextRound(context.Context, int64) (int, error) {
+	s.repo.advancedRound = s.repo.deckRound + 1
+	return s.repo.advancedRound, nil
 }
 
 func (r *deckInsertStubRepo) ShiftDeckBlocksForFile(_ context.Context, _ int64, fromPosition int) error {
@@ -173,6 +182,7 @@ func TestDepositDeckFileAdvancesReviewedRoundAndGroupsMessage(t *testing.T) {
 	svc := NewService(tx, Stores{
 		DeckSectionInserts: repo,
 		DeckFileInserts:    repo,
+		DeckLifecycle:      fileLifecycleStub{repo: repo},
 		DeckFileMessages:   repo,
 		ThreadMessages:     repo,
 	}, nil, clk, domain.SecretKeyRing{})
@@ -201,6 +211,7 @@ func TestDepositDeckFileAdvancesReviewedRoundAndGroupsMessage(t *testing.T) {
 	res2, err := NewService(tx, Stores{
 		DeckSectionInserts: repo,
 		DeckFileInserts:    repo,
+		DeckLifecycle:      fileLifecycleStub{repo: repo},
 		DeckFileMessages:   repo,
 		ThreadMessages:     repo,
 	}, nil, clk, domain.SecretKeyRing{}).DepositDeckFile(context.Background(), DepositDeckFileInput{

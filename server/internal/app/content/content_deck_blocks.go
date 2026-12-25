@@ -93,7 +93,7 @@ func (s *Service) addBlockInTx(ctx context.Context, actor domain.Actor, threadID
 	if err != nil {
 		return domain.Block{}, err
 	}
-	blockRound, err := s.addBlockRound(ctx, deck)
+	blockRound, err := s.openNextVersion(ctx, actor, deck.ID)
 	if err != nil {
 		return domain.Block{}, err
 	}

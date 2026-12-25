@@ -18,11 +18,17 @@ type DeckReadRepository interface {
 	AnsweredDecks(ctx context.Context, deckIDs []int64) (map[int64]bool, error)
 }
 
+type DeckVersion struct {
+	State domain.DeckState
+	Round int
+	Seen  domain.DeckVersionOpened
+}
+
 // DeckLifecycleRepository creates decks and advances ready/round lifecycle states.
 type DeckLifecycleRepository interface {
 	CreateDeck(ctx context.Context, deck domain.Deck, pinned bool, actorLabel string, now time.Time) (domain.Deck, error)
 	AdvanceDeckToNextRound(ctx context.Context, deckID int64) (int, error)
-	OpenNextRoundIfReviewed(ctx context.Context, deckID int64) (bool, error)
+	LockDeckVersion(ctx context.Context, deckID int64) (DeckVersion, error)
 	RedeliverDeck(ctx context.Context, deckID, byAgent int64, bySession *int64, now time.Time) error
 	MarkDeckReady(ctx context.Context, threadID, deckID int64, byAgent int64, bySession *int64, now time.Time) (domain.Deck, int, int, error)
 	WithdrawDeckReady(ctx context.Context, threadID, deckID int64) (domain.Deck, int, int, error)

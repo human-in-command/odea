@@ -89,12 +89,12 @@ func (s *Service) lockDeckForFile(ctx context.Context, actor domain.Actor, deckI
 	if deckRound <= 0 {
 		deckRound = 1
 	}
-	if domain.DeckState(deckState) == domain.DeckStateReviewed {
-		deckRound++
-		deckState = string(domain.DeckStateDraft)
-		if err := s.stores.DeckFileInserts.AdvanceDeckRoundForFile(ctx, deckID, deckRound); err != nil {
-			return "", 0, err
-		}
+	round, err := s.openNextVersion(ctx, actor, deckID)
+	if err != nil {
+		return "", 0, err
+	}
+	if round > deckRound {
+		deckRound, deckState = round, string(domain.DeckStateDraft)
 	}
 	return deckState, deckRound, nil
 }

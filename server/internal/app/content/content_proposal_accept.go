@@ -25,9 +25,6 @@ func (s *Service) AcceptProposal(ctx context.Context, actor domain.Actor, thread
 			return err
 		}
 		blockID = target.BlockID
-		if err := s.openRoundForAuthor(txCtx, actor, target.DeckID); err != nil {
-			return err
-		}
 		next := planAcceptedBlock(target, now, agentID, sessionID)
 		return s.writeAcceptedProposal(txCtx, proposalID, target, next)
 	})
@@ -50,6 +47,10 @@ func (s *Service) lockProposalTarget(ctx context.Context, actor domain.Actor, th
 			return contentports.ProposalAcceptTarget{}, proposalNotFound()
 		}
 		return contentports.ProposalAcceptTarget{}, lockErr
+	}
+	// the deck row is locked before its blocks, as every writer does
+	if err := s.openRoundForAuthor(ctx, actor, lock.DeckID); err != nil {
+		return contentports.ProposalAcceptTarget{}, err
 	}
 	t, err := s.stores.ProposalAccepts.LoadProposalAcceptTarget(ctx, proposalID)
 	if err != nil {

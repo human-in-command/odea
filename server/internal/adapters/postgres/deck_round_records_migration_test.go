@@ -144,7 +144,7 @@ func TestDeckRoundRecordsMigration000092(t *testing.T) {
 	}
 	want := view(read(deck.ID, 1))
 
-	if err := repo.AdvanceDeckRoundOnBlockEdit(ctx, deck.ID, 2); err != nil {
+	if _, err := repo.AdvanceDeckToNextRound(ctx, deck.ID); err != nil {
 		t.Fatalf("advance: %v", err)
 	}
 	red := []byte(`[{"key":"red","label":"Red"},{"key":"yellow","label":"Yellow"}]`)

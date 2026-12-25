@@ -130,16 +130,6 @@ func (r *ContentRepo) LockDeckForFile(ctx context.Context, deckID int64) (string
 	return deckState, deckRound, nil
 }
 
-func (r *ContentRepo) AdvanceDeckRoundForFile(ctx context.Context, deckID int64, round int) error {
-	q := QuerierFromContext(ctx, r.pool)
-	if _, err := q.Exec(ctx, `
-		UPDATE decks SET round = $1, state = 'draft' WHERE id = $2
-	`, round, deckID); err != nil {
-		return fmt.Errorf("advance deck round for file: %w", err)
-	}
-	return nil
-}
-
 func (r *ContentRepo) ShiftDeckBlocksForFile(ctx context.Context, deckID int64, fromPosition int) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `

@@ -95,7 +95,7 @@ func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBloc
 			return err
 		}
 		return s.writeBlockEdit(txCtx, blockEditWrite{
-			row: row, deckID: deckID, fields: fields, choices: choices, in: in, now: now,
+			actor: actor, row: row, deckID: deckID, fields: fields, choices: choices, in: in, now: now,
 		})
 	})
 	if err != nil || !changed {
@@ -253,6 +253,7 @@ func editedBlockChoices(row *contentports.BlockEditRow, in EditBlockInput) ([]do
 }
 
 type blockEditWrite struct {
+	actor   domain.Actor
 	row     contentports.BlockEditRow
 	deckID  int64
 	fields  blockFields
@@ -285,16 +286,10 @@ func nextBlockStatus(row contentports.BlockEditRow, choices []domain.DeckChoice,
 }
 
 func (s *Service) writeBlockEdit(ctx context.Context, w blockEditWrite) error {
-	round := w.row.DeckRound
-	if round <= 0 {
-		round = 1
-	}
 	deckState := domain.DeckState(w.row.DeckState)
-	if deckState == domain.DeckStateReviewed {
-		round++
-		if err := s.stores.BlockEditWrites.AdvanceDeckRoundOnBlockEdit(ctx, w.deckID, round); err != nil {
-			return err
-		}
+	round, err := s.openNextVersion(ctx, w.actor, w.deckID)
+	if err != nil {
+		return err
 	}
 	update := contentports.BlockEditUpdate{
 		BlockID: w.in.BlockID, Content: w.fields.content, AttachmentID: w.fields.attachmentID, Caption: w.fields.caption,

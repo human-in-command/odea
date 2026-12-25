@@ -10,24 +10,30 @@ import (
 
 type roundOpenerStub struct {
 	contentports.DeckLifecycleRepository
-	opened []int64
+	version  contentports.DeckVersion
+	advanced int
 }
 
-func (r *roundOpenerStub) OpenNextRoundIfReviewed(_ context.Context, deckID int64) (bool, error) {
-	r.opened = append(r.opened, deckID)
-	return false, nil
+func (r *roundOpenerStub) LockDeckVersion(context.Context, int64) (contentports.DeckVersion, error) {
+	return r.version, nil
+}
+
+func (r *roundOpenerStub) AdvanceDeckToNextRound(context.Context, int64) (int, error) {
+	r.advanced++
+	return r.version.Round + 1, nil
 }
 
 func TestOnlyTheAuthorOpensTheNextRound(t *testing.T) {
 	t.Parallel()
+	inHand := contentports.DeckVersion{State: domain.DeckStateReady, Round: 1, Seen: domain.DeckVersionOpened{Read: true}}
 	for kind, want := range map[domain.ActorKind]int{domain.ActorOperator: 0, domain.ActorSession: 1} {
-		lifecycle := &roundOpenerStub{}
+		lifecycle := &roundOpenerStub{version: inHand}
 		svc := NewService(nil, Stores{DeckLifecycle: lifecycle}, nil, nil, domain.SecretKeyRing{})
 		if err := svc.openRoundForAuthor(context.Background(), domain.Actor{Kind: kind}, 4); err != nil {
 			t.Fatalf("%s: %v", kind, err)
 		}
-		if len(lifecycle.opened) != want {
-			t.Errorf("%s opened %d rounds, want %d", kind, len(lifecycle.opened), want)
+		if lifecycle.advanced != want {
+			t.Errorf("%s opened %d versions, want %d", kind, lifecycle.advanced, want)
 		}
 	}
 }
