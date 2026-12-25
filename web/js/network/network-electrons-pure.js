@@ -18,7 +18,6 @@ export const ELECTRONS = {
   tripMs: 3200,        // one trip: visible at least ~3 s; the next electron of the same
                         // line and direction leaves when this one arrives
   attenteMaxMs: 15000,  // beyond this wait, an electron is abandoned (never grouped)
-  parLienMax: 24,       // electrons en route or waiting per line and direction
   trainee: 4,           // trail points behind the electron
   pasTrainee: 0.035,    // their spacing, as a fraction of the trip
   memory: 400,         // messages kept per thread (to count deliveries)
@@ -190,8 +189,7 @@ export function createQueue() {
  * Schedules an electron per event (`{lien, sens: 'envoi'|'livraison', fil?, ...}`: the rest
  * is kept as is): it leaves at `now`, or `tripMs` after the previous of the same line and
  * direction. The next electron leaves when the previous arrives (its start + tripMs).
- * Beyond `parLienMax` en route, the event drops. A new electron that would have to wait
- * longer than `attenteMaxMs` is abandoned (not drawn, never grouped with another).
+ * A new electron that would have to wait longer than `attenteMaxMs` is abandoned (not drawn, never grouped with another).
  *
  *  Two stages. Within a single call, a delivery of a thread that also has a send there only
  *  leaves when the first of those sends reaches the thread (its start + `tripMs`); the
@@ -202,8 +200,6 @@ export function schedule(file, eventList, now) {
   const arrival = new Map(); // thread -> arrival of the first scheduled send
   const place = (e, floorValue) => {
     const key = `${e.lien}|${e.sens}`;
-    const underway = file.electrons.filter((x) => x.lien === e.lien && x.sens === e.sens).length;
-    if (underway >= ELECTRONS.parLienMax) return null;
     const previousEntry = file.dernier.has(key) ? file.dernier.get(key) + ELECTRONS.tripMs : floorValue;
     const start = Math.max(floorValue, previousEntry);
     if (start > floorValue + ELECTRONS.attenteMaxMs) return null;

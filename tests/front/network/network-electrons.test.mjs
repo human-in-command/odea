@@ -80,10 +80,8 @@ cas('a burst on a line: one electron at a time, each leaving when the previous a
   R.schedule(f, [1, 2, 3].map(() => ({ lien: 'L', sens: 'envoi' })), 0);
   const debuts = f.electrons.map((x) => x.debut);
   assert.deepEqual(debuts, [0, O.tripMs, 2 * O.tripMs]);
-  // just before the first arrives, only the first is en route or waiting
   const a = R.advance(f, O.tripMs - 1);
   assert.equal(a.length, 1);
-  // when the second departs, the first has arrived (its trip is over): the second is at p=0
   const b = R.advance(f, O.tripMs);
   assert.equal(b.length, 1);
   assert.ok(b[0].p < 0.05);
@@ -156,11 +154,8 @@ cas('a very long burst is bounded in time: one at a time, beyond attenteMaxMs ab
   const f = R.createQueue();
   R.schedule(f, Array.from({ length: 200 }, () => ({ lien: 'L', sens: 'envoi' })), 0);
   const debuts = f.electrons.map((x) => x.debut);
-  // one electron at a time: the next leaves when the previous arrives
   for (let i = 1; i < debuts.length; i++) assert.ok(debuts[i] >= debuts[i - 1] + O.tripMs);
-  // the wait never exceeds attenteMaxMs; excess electrons are dropped, never grouped
   assert.ok(Math.max(...debuts) <= O.attenteMaxMs);
-  assert.ok(f.electrons.length <= O.parLienMax);
   assert.equal(f.electrons.length, Math.floor(O.attenteMaxMs / O.tripMs) + 1);
 });
 
