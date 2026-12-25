@@ -1,12 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-screen-answer.js:
- * the answer column of the deck screen (below the content on narrower screens): the remark on
- * the whole deck, "Your answers", one "Send" and filing without answering. Once sent, it says
- * so and takes an addition. The nodes are built once, so a reread never takes the field away
- * from the human.
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { appendAll, clear, h, when } from '../core/core.js';
 import { threadBannerState } from './decks-pure.js';
@@ -19,14 +10,10 @@ import { shortName } from './decks-screen-shared.js';
 /** @typedef {import('./decks-screen-shared.js').DeckBlock} DeckBlock */
 
 /**
- * What `createDeckAnswer` receives.
  * @typedef {Pick<DeckDeps, 'state' | 'answerEl' | 'tid' | 'docId' | 'brs' | 'isPastRound' | 'canWrite' | 'readOnlyReasonFor' | 'openThread' | 'reopenThread' | 'read' | 'archiveAction' | 'listAction' | 'isNatureReading' | 'exitPast'> & { local: DeckDeps['local'], showBlock: (id: number) => void, fileUnanswered: (unsent: boolean) => void, closeAnswers: () => void }} AnswerContext
  */
 
-/**
- * What can still be done with a read-only document.
- * @param {AnswerContext} ctx
- */
+/** @param {AnswerContext} ctx */
 function readOnlyActions({ state, local, isPastRound, openThread, reopenThread, read, archiveAction, listAction }) {
   const d = /** @type {NonNullable<typeof state.doc>} */ (state.doc);
   const filed = !!(state.human && state.human.state === 'filed');
@@ -61,7 +48,6 @@ function readOnlyActions({ state, local, isPastRound, openThread, reopenThread, 
 }
 
 /**
- * "Your answers", a line per panel with a choice; picking one goes to its panel.
  * @param {ReturnType<typeof answerLines>} lines
  * @param {(id: number) => void} pick
  */
@@ -77,11 +63,8 @@ export function answerList(lines, pick) {
     }));
 }
 
-/**
- * The answer left and nothing was changed since. A deck filed without answering is marked
- * reviewed too, so only the server's `answered` and a "Send" of this visit say so.
- * @param {AnswerContext['state']} state
- */
+// Filing without answering also sets state='reviewed'; rely on answered/feedbackSent.
+/** @param {AnswerContext['state']} state */
 export function answerSent(state) {
   if (answerElsewhere(state.doc)) return !!state.feedbackSent && !pendingRemarkCount(state.doc);
   return !unsentAnswer(state.doc, state.silentChoices) && !!(state.feedbackSent || state.doc?.answered);
@@ -92,10 +75,8 @@ export function whereToAnswer({ href, text }) {
   return href ? h('a', { class: 'trv-ans-origin', href, text }) : h('p', { class: 'trv-ans-origin faint', text });
 }
 
-/**
- * The nodes of the column, built once and filled at each rendering.
- * @param {AnswerContext} ctx
- */
+// Build nodes once so rereads never tear away the field while the human is typing.
+/** @param {AnswerContext} ctx */
 function buildNodes({ tid, docId, brs }) {
   const sentHead = h('div', { class: 'trv-ans-sent', role: 'status' });
   const field = h('textarea', { class: 'trv-ans-text', rows: '3' });
@@ -111,10 +92,7 @@ function buildNodes({ tid, docId, brs }) {
 
 /** @typedef {ReturnType<typeof buildNodes>} AnswerNodes */
 
-/**
- * What the answer on screen holds.
- * @param {Pick<AnswerContext, 'state' | 'brs' | 'docId'>} o
- */
+/** @param {Pick<AnswerContext, 'state' | 'brs' | 'docId'>} o */
 function answerOf({ state, brs, docId }) {
   return {
     remarks: pendingRemarkCount(state.doc),
@@ -125,7 +103,6 @@ function answerOf({ state, brs, docId }) {
 }
 
 /**
- * "Send" and the line under it, which follow the field as it is typed.
  * @param {AnswerContext} ctx
  * @param {AnswerNodes} nodes
  */
@@ -140,10 +117,8 @@ function drawSend(ctx, { field, send, outcome }) {
   const n = sent ? 0 : answerCount(answer);
   const label = tp(sent ? 'te.answer_add' : elsewhere ? 'te.answer_remark' : asks ? 'te.answer_mine' : 'te.answer_send');
   send.textContent = n ? `${label} · ${n}` : label;
-  // a deck that asks choices has nothing to send while none is made and no remark is written
   const nothing = sent || elsewhere ? !answer.draft.trim() && !answer.remarks && !answer.typed : asks && !n;
   send.disabled = state.busy || state.sending.size > 0 || nothing;
-  // a panel left without a choice but remarked on says so by its remark
   const typedIds = typedBlockIds(state.blocks, (id) => brs.read(id));
   const empty = elsewhere ? 0 : answerLines(state.blocks, d.pending_remark_ids, typedIds).filter((l) => l.kind === 'empty').length;
   const line = sent || nothing ? '' : empty ? tn('te.answer_empty_note', empty) : tp('te.answer_back');
@@ -185,7 +160,7 @@ function drawAnswerOf(ctx, nodes) {
       h('p', { class: 'faint', text: elsewhere ? sentElsewhere(state.blocks)
         : tp(isNatureReading() ? 'te.answer_sent_doc' : 'te.answer_sent_deck') })]);
   }
-  // the discussion's composer writes the same general draft
+  // Sync with document draft edited from the discussion composer.
   if (field !== document.activeElement) field.value = brs.readDocument(docId);
   const labels = answerLabels(d);
   field.placeholder = sent ? tp('te.answer_add_ph') : labels.placeholder;
@@ -201,7 +176,6 @@ function drawAnswerOf(ctx, nodes) {
 }
 
 /**
- * The label of "Your answers" on a phone: "Sent" once sent, else the number on "Send".
  * @param {Pick<AnswerContext, 'state' | 'brs' | 'docId'>} o
  * @returns {string}
  */
@@ -209,11 +183,7 @@ export function answersLabelOf(o) {
   return answerSent(o.state) ? tp('te.answer_sent') : `${tp('te.answer_yours')} · ${answerCount(answerOf(o))}`;
 }
 
-/**
- * the answer column of the deck screen: the remark on the whole deck, "Your answers", one
- * "Send" and filing without answering.
- * @param {AnswerContext} deps
- */
+/** @param {AnswerContext} deps */
 export function createDeckAnswer({
   state, local, answerEl, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock, fileUnanswered, closeAnswers,
 }) {

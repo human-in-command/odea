@@ -1,10 +1,3 @@
-/*
- * Odea v2 — sessions-cards.js:
- * the three-column overview ("At work", "On standby", "To clean up") and individual session
- * cards of the Sessions screen.
- *
- * Native ES module, no build tool; imported by sessions.js.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { ago, modelBadge, h, doSessionName, svgIcon, viewText } from '../core/core.js';
@@ -24,19 +17,14 @@ import { CAUSE, V2_STATE, allSlot, contextMarker, dotted, gauges, nameTitle, rep
 /** @typedef {import('./sessions-shared.js').ViewContext} ViewContext */
 
 /**
- * A session to clean up, with the reason it is there (`arrangeSessions`).
  * @typedef {{ s: SessionRow, raison: string }} Filed
  */
 
 /**
- * The three columns of the overview: the sessions at work and on standby, the ones to clean up
- * with their reason (`arrangeSessions`).
  * @typedef {{ travail: SessionRow[], veille: SessionRow[], nettoyer: Filed[] }} Rank
  */
 
 /**
- * The parts of one card: the grey line items, the figure beside the name, the state line and
- * the end button of its column.
  * @typedef {{ under: unknown[], figure?: HTMLElement | null, state?: HTMLElement | null, end?: HTMLElement | null }} CardParts
  */
 
@@ -55,7 +43,6 @@ function icon(name) {
 }
 
 /**
- * Creates the three-column and session-card renderers bound to the Sessions screen controller.
  * @param {ViewContext} ctx
  * @returns {{ columns: (rank: Rank) => HTMLElement }}
  */
@@ -64,7 +51,6 @@ export function createSessionCards(ctx) {
 }
 
 /**
- * The three columns, or the one shown alone (the state chips of the list view).
  * @param {ViewContext} ctx
  * @param {Rank} rank
  * @returns {HTMLElement}
@@ -86,8 +72,6 @@ function columns(ctx, rank) {
 }
 
 /**
- * One column: its header (select-all box, icon, title, count, end button) and its body, or the
- * line that says it is empty.
  * @param {ViewContext} ctx
  * @param {string} id
  * @param {string} title
@@ -108,7 +92,6 @@ function column(ctx, id, title, n, tip, sessions, body, actionsList) {
 }
 
 /**
- * The first sessions of a column; all of them when it is the only one shown.
  * @template T
  * @param {ViewContext} ctx
  * @param {T[]} items
@@ -120,7 +103,6 @@ function limited(ctx, items, id) {
 }
 
 /**
- * The "less" or "+ N others" button of a column (none when it is the only one shown).
  * @param {ViewContext} ctx
  * @param {string} id
  * @param {number} remainder
@@ -136,7 +118,6 @@ function othersMore(ctx, id, remainder) {
 }
 
 /**
- * The body of "To clean up": one card per session, with the reason it is there.
  * @param {ViewContext} ctx
  * @param {Filed[]} items
  * @returns {HTMLElement}
@@ -148,7 +129,6 @@ function cleanBody(ctx, items) {
       under: [h('b', { class: cause === 'injoignable' ? 'ss-cause w' : 'ss-cause', text: CAUSE[cause] }),
         formatAgentAddress(s, { includeMachine: ctx.getManyMachines(), includeId: false })
           || (ctx.getManyMachines() ? s.machine || tp('ss.no_host') : null),
-        // "seen" = the last sign of life, as in Network.
         cause === 'injoignable' ? blockedText(s) || viewText(s) : null],
       end: oneEnd(ctx, s),
     })),
@@ -156,10 +136,6 @@ function cleanBody(ctx, items) {
 }
 
 /**
- * one card per session, in the order of the thread it writes in (or by context, if the sort
- * says so): name and tokens of the hour; repository · thread · tool; the machine's state, its
- * detail and since when; the share of the hour worked. Without measured activity, Odea's
- * state (mid-turn, busy, or the age of the last activity).
  * @param {ViewContext} ctx
  * @param {SessionRow[]} sessions
  * @returns {HTMLElement}
@@ -184,7 +160,6 @@ function workBody(ctx, sessions) {
 }
 
 /**
- * The line of a working session's state: the measured one of the activity, else Odea's own.
  * @param {SessionRow} s
  * @returns {HTMLElement}
  */
@@ -204,8 +179,6 @@ function workState(s) {
 }
 
 /**
- * The body of "On standby": by repository (a heading per repository), unless the sort says by
- * context.
  * @param {ViewContext} ctx
  * @param {SessionRow[]} sessions
  * @returns {HTMLElement}
@@ -232,15 +205,12 @@ function eveBody(ctx, sessions) {
 }
 
 /**
- * A session as a card: box, ring, name and grey line, ⋯ menu; below, its state, its
- * exceptions as tags, its model and gauges, its actions. What is not measured is not shown.
  * @param {ViewContext} ctx
  * @param {SessionRow} s
  * @param {CardParts} parts
  * @returns {HTMLElement}
  */
 function card(ctx, s, { under, figure = null, state = null, end = null }) {
-  // Cumulative tokens and estimated API cost, kept apart from the per-hour figure.
   const usageText = sessionUsageText(s);
   const usage = usageText ? h('span', { class: 'ss-tokens ss-usage', title: sessionUsageTitle(s), text: usageText }) : null;
   return h('div', { class: `ss-s st-${shownState(s)}` + (ctx.selected.has(s.id) ? ' sel' : '') + (ctx.checkable(s) ? '' : ' fige'),
@@ -261,7 +231,6 @@ function card(ctx, s, { under, figure = null, state = null, end = null }) {
 }
 
 /**
- * The two quick links of a card: a new thread, or adding the session to one.
  * @param {ViewContext} ctx
  * @param {SessionRow} s
  * @returns {HTMLElement | null}
@@ -283,11 +252,7 @@ function quickActions(ctx, s) {
     }));
 }
 
-// -- end from To clean up ("End" on one card: phones only, CSS) --
-
 /**
- * "End the N" of the group: the strip of all sessions of the group (the effect of each),
- * only the endable ones leave.
  * @param {ViewContext} ctx
  * @param {SessionRow[]} sessions
  * @returns {HTMLElement | null}
@@ -304,7 +269,6 @@ function batchEnd(ctx, sessions) {
 }
 
 /**
- * "End" on the card of a session to clean up that can be.
  * @param {ViewContext} ctx
  * @param {SessionRow} s
  * @returns {HTMLElement | null}

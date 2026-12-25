@@ -1,10 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-remark-send.js: the sending of a remark from the deck
- * screen (on a block, on a passage, or on the whole document), the refusal it may get, and
- * the text of a block body as the passages of a card read it. Pure rules: decks-pure.js.
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { api, clear, errorBox, h } from '../core/core.js';
 import { archivedDocumentMessage } from '../documents/documents-pure.js';
@@ -15,22 +8,11 @@ import { onVersion } from './decks-version-pure.js';
 const TEXT_BLOCKS = 'p, li, td, th, h1, h2, h3, h4, h5, h6, pre, blockquote, dt, dd, tr, div, figcaption, summary';
 const OUTSIDE_TEXT = 'svg, style, script, button, .trv-rpr, .trv-withdrawal';
 
-/**
- * The screen state the sending reads and writes: the blocks, the remarks and the deck
- * (`doc`), plus `demonte` once the screen has been unmounted.
- * @typedef {Record<string, any>} SendState
- */
+/** @typedef {Record<string, any>} SendState */
 
-/**
- * the sending of a remark of the deck screen, and the text model of a block body.
- * @param {{ state: SendState, tid: number | string, docId: number | string, block: (id: number) => any, read: () => unknown, words: () => any }} deps
- */
+/** @param {{ state: SendState, tid: number | string, docId: number | string, block: (id: number) => any, read: () => unknown, words: () => any }} deps */
 export function createRemarkSend({ state, tid, docId, block, read, words }) {
-  /**
-   * The rendered text of a block body: its text nodes (outside diagrams, buttons and
-   * markers) and their place in the text (decks-pure).
-   * @param {Element} body
-   */
+  /** @param {Element} body */
   function textModel(body) {
     /** @type {Text[]} */
     const nodeList = [];
@@ -51,8 +33,8 @@ export function createRemarkSend({ state, tid, docId, block, read, words }) {
   }
 
   /**
-   * @param {Element} err the element that shows the refusal
-   * @param {any} e the refusal as the API returned it
+   * @param {Element} err
+   * @param {any} e
    */
   function showRefusal(err, e) {
     const light = archivedDocumentMessage(e, words());
@@ -60,14 +42,10 @@ export function createRemarkSend({ state, tid, docId, block, read, words }) {
     if (light) read();
   }
 
+  // Silent mode records remarks without waking the agent until the summary is sent.
   /**
-   * A remark leaves: on the block (with the targeted passage) or on the whole document. In
-   * silent mode (`silent: true`), it is recorded without waking the agent at each note;
-   * the "Send my feedback to the thread" button sends the single summary.
-   */
-  /**
-   * @param {number | null} [blockId] the block the remark is on, or null for the document
-   * @param {any} [anchor] the passage the remark targets, if any
+   * @param {number | null} [blockId]
+   * @param {any} [anchor]
    * @param {string} [text]
    * @param {{ silent?: boolean, auto_resume?: boolean } | null} [opts]
    */

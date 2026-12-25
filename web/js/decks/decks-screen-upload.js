@@ -1,7 +1,3 @@
-/*
- * Odea v2 — decks-screen-upload.js: direct file dropzone, paste capture, and upload
- * tray for review decks, extracted from decks-screen.js.
- */
 
 import { clear, sendFile, h } from '../core/core.js';
 import { wireRepo, icon } from '../attachments/attachments.js';
@@ -23,21 +19,13 @@ import { screenBlock } from './decks-screen-work.js';
  */
 
 /**
- * A file of the tray, as the send reads it: its file, its name and caption, its state (waiting,
- * sending, added, refused), its refusal, the block it became (once added) and its tray line.
  * @typedef {{ line: HTMLElement, input: HTMLInputElement, status: HTMLElement, remove: HTMLElement }} TrayLine
  * @typedef {{ file: File, name: string, caption: string, state: string, error: string | null, before?: boolean, block?: number, el: TrayLine | null }} DepositFile
  */
 
-/**
- * The files waiting to leave, whether they are leaving, and the timer that withdraws the tray.
- * @typedef {{ items: DepositFile[], sending: boolean, timer: ReturnType<typeof setTimeout> | undefined }} Deposit
- */
+/** @typedef {{ items: DepositFile[], sending: boolean, timer: ReturnType<typeof setTimeout> | undefined }} Deposit */
 
-/**
- * The head of the tray, made once.
- * @typedef {{ title: HTMLElement, progress: HTMLElement, list: HTMLElement, close: HTMLButtonElement, send: HTMLButtonElement }} TrayHead
- */
+/** @typedef {{ title: HTMLElement, progress: HTMLElement, list: HTMLElement, close: HTMLButtonElement, send: HTMLButtonElement }} TrayHead */
 
 /**
  * @typedef {{
@@ -49,7 +37,6 @@ import { screenBlock } from './decks-screen-work.js';
  */
 
 /**
- * The tray on screen: its lines, its head, and what withdraws them.
  * @param {UploadContext} ctx
  * @param {Deposit} repo
  * @param {() => void} sendRepo
@@ -67,10 +54,6 @@ function createTrayView({ hostName, tray }, repo, sendRepo) {
     drawRepo();
   }
 
-  /**
-   * The line of a tray file: thumbnail, name and size, caption, state (sending, added,
-   * refusal in plain words), remove.
-   */
   function repoLine(/** @type {DepositFile} */ x) {
     const kind = fileKind(x.file);
     const thumb = kind === 'image' ? h('img', { class: 'trv-repo-img', alt: '' })
@@ -140,25 +123,16 @@ function createTrayView({ hostName, tray }, repo, sendRepo) {
 }
 
 /**
- * The send: one file after the other, each added block taking its place.
  * @param {UploadContext} ctx
  * @param {Deposit} repo
  * @param {ReturnType<typeof createTrayView>} view
  */
 function createSender({ state, tid, docId, canWrite, draw, choose, read }, repo, { closeRepo, drawRepo }) {
-  /**
-   * An added block takes its place right away (the following reread restores the server
-   * order).
-   */
   function setBlock(/** @type {ScreenBlock} */ b) {
     state.blocks = state.blocks.some((x) => x.id === b.id) ? replaceBlock(state.blocks, b) : withPanels([...state.blocks, b]);
     draw();
   }
 
-  /**
-   * Sends, one by one and in order, the waiting files. A closed thread, a vanished document
-   * or an ended session stop the send: the following ones do not leave, and say so.
-   */
   async function sendRepo() {
     if (repo.sending || !canWrite()) return;
     const batch = repo.items.filter((x) => x.state === 'attente');
@@ -191,7 +165,6 @@ function createSender({ state, tid, docId, canWrite, draw, choose, read }, repo,
     repo.sending = false;
     drawRepo();
     if (first !== null) { choose(first, true); read(); }
-    // all gone: the tray withdraws by itself, the count says the result
     if (progression(repo.items).finished && !repo.items.some((x) => x.state === 'refus')) {
       repo.timer = setTimeout(() => { if (!state.unmounted && !repo.sending) closeRepo(); }, ACK_MS);
     }
@@ -203,9 +176,7 @@ function createSender({ state, tid, docId, canWrite, draw, choose, read }, repo,
 /** @param {UploadContext} ctx */
 export function createUploadTray(ctx) {
   const { state, hostName, frameCenter, center, box, tray, veil, entry, canWrite } = ctx;
-  // Each file: { file, name, caption, state: attente | envoi | ok | refus, error, el, before };
-  // `el`, its tray line, made once (the caption input keeps focus when another's state
-  // changes).
+  // Keep each tray item's DOM line (el) stable so caption inputs retain focus across updates.
   const repo = /** @type {Deposit} */ ({ items: [], sending: false, timer: undefined });
   const view = createTrayView(ctx, repo, () => sendRepo());
   const sendRepo = createSender(ctx, repo, view);
@@ -214,20 +185,14 @@ export function createUploadTray(ctx) {
   function chooseFiles() { if (canWrite()) entry.click(); }
   entry.addEventListener('change', () => { addFiles([...(entry.files || [])], false); entry.value = ''; });
 
-  /**
-   * Puts files in the tray; what is refused in advance (type, size, empty) is said there,
-   * without leaving.
-   */
   function addFiles(/** @type {File[]} */ files, /** @type {boolean} */ paste) {
     if (!canWrite() || !files.length) return;
     clearTimeout(repo.timer);
-    // a finished, successful send gives way to new ones
     if (!repo.sending && progression(repo.items).finished) withdrawRepo((x) => x.state !== 'attente');
     const date = new Date();
     for (const f of files) {
       const name = paste || !f.name ? pasteName(f, date) : f.name;
       const refusal = refusalBeforeDeposit({ name, type: f.type, size: f.size });
-      // `avant`: refused before sending, outside the "n / N sent" count
       repo.items.push({ file: f, name, caption: '', state: refusal ? 'refus' : 'attente', error: refusal, before: !!refusal, el: null });
     }
     drawRepo();
@@ -235,16 +200,11 @@ export function createUploadTray(ctx) {
     if (firstOne && state.mode === 'bureau') /** @type {TrayLine} */ (firstOne.el).input.focus({ preventScroll: true });
   }
 
-  /**
-   * The tray: on desktop, at the head of the block column; on phones, a sheet at the bottom.
-   */
   function placeTray() {
     if (state.mode === 'bureau') frameCenter.insertBefore(tray, center);
     else hostName.insertBefore(tray, box);
   }
 
-  // drag and drop on the block column (desktop): the shared enlarged drop zone: the overlay
-  // says where the file lands, and withdraws cleanly (leave, drop, Escape).
   wireRepo({
     host: frameCenter,
     veil,
@@ -252,11 +212,10 @@ export function createUploadTray(ctx) {
     deposit: (/** @type {unknown} */ _, /** @type {File[]} */ files) => addFiles(files, false),
   });
 
-  // paste an image (Ctrl+V), outside input: an input keeps its paste
   const onPaste = (/** @type {ClipboardEvent} */ ev) => {
     if (!canWrite() || state.unmounted || !hostName.isConnected) return;
     const t = /** @type {HTMLElement | null} */ (ev.target);
-    // the caption of a tray file does not take images: the paste goes to the tray
+    // Caption inputs in the tray should not swallow pasted images.
     if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]') && !tray.contains(t)) return;
     const files = [...((ev.clipboardData && ev.clipboardData.files) || [])];
     if (!files.length) return;

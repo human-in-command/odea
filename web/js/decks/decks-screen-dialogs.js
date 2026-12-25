@@ -1,8 +1,3 @@
-/*
- * Odea v2 — decks-screen-dialogs.js: modal window shell, section/move filing dialogs,
- * agent-view dialog, block correction dialog, and proposal review dialog extracted from
- * decks-screen.js.
- */
 
 import { api, clear, h, when } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
@@ -36,10 +31,7 @@ import { screenBlock } from './decks-screen-work.js';
 /** @typedef {import('./decks-remarks-pure.js').DeckRemark} DeckRemark */
 /** @typedef {Reply<'GET /api/v3/threads/{thread_id}/proposals/{proposal_id}'>} Proposal */
 
-/**
- * Builds the content of a window: receives its form and how a refusal is said there.
- * @typedef {(box: HTMLElement, say: (message: string) => void) => (Node | null | undefined)[]} WindowBody
- */
+/** @typedef {(box: HTMLElement, say: (message: string) => void) => (Node | null | undefined)[]} WindowBody */
 
 /**
  * @typedef {{
@@ -82,18 +74,11 @@ function openDeckModalForm(win, panel, labelledBy, onClose) {
   });
 }
 
-/**
- * The window of the screen: opening, closing and the footer of its forms.
- * @param {DialogsContext} ctx
- */
+/** @param {DialogsContext} ctx */
 function createWindowShell({ state, docId, win }) {
   /** @type {ReturnType<typeof openDialog> | null} */
   let dialogCtrl = null;
 
-  /**
-   * Opens the window `title`; `body` builds its content and receives `say(message)` to
-   * show a refusal there. `cssClass`: `large` for a text to read or rework.
-   */
   function openWindow(/** @type {string} */ title, /** @type {WindowBody} */ body, cssClass = '') {
     if (dialogCtrl && dialogCtrl.isOpen()) dialogCtrl.close({ restoreFocus: false });
     state.windowOpen = true;
@@ -120,7 +105,6 @@ function createWindowShell({ state, docId, win }) {
     clear(win);
   }
 
-  /** The footer buttons of a window; sending goes through the form. */
   function windowFooter(
     /** @type {HTMLElement} */ box, /** @type {string} */ label,
     /** @type {() => Promise<string | null>} */ act, /** @type {(m: string) => void} */ say,
@@ -131,15 +115,10 @@ function createWindowShell({ state, docId, win }) {
   return { openWindow, closeWindow, windowFooter };
 }
 
-/**
- * What the agent receives, and filing: adding a section, moving a block.
- * @param {ShellContext} ctx
- */
+/** @param {ShellContext} ctx */
 function createFilingDialogs({ state, tid, docId, canFile, block, words, read, showBlock, openWindow, closeWindow, windowFooter }) {
-  /** The block one is at, to propose a nearby place. */
   const hereBlock = () => (state.sectionHeader !== null ? state.sectionHeader : state.current);
 
-  /** What the agent receives: the remark as `odea travail lire` shows it to them. */
   function agentDialog(/** @type {{ block?: number | null, remarks: Parameters<typeof agentView>[0][] }} */ f) {
     const b0 = f.block != null ? block(f.block) : null;
     const who = b0 ? b0.author : state.doc && state.doc.owner;
@@ -155,10 +134,6 @@ function createFilingDialogs({ state, tid, docId, canFile, block, words, read, s
     }, 'large');
   }
 
-  /**
-   * "Add a section…": a title, a description, a place (before the block one is at, by
-   * default).
-   */
   function sectionDialog() {
     if (!canFile()) return;
     const aliveList = state.blocks.filter((b) => !b.archived);
@@ -193,10 +168,6 @@ function createFilingDialogs({ state, tid, docId, canFile, block, words, read, s
     });
   }
 
-  /**
-   * "Move…": the place to file the block; a section leaves with its blocks, or its title
-   * alone.
-   */
   function moveDialog(/** @type {number} */ id) {
     const b = block(id);
     if (!b || !canFile() || b.archived) return;
@@ -232,7 +203,6 @@ function createFilingDialogs({ state, tid, docId, canFile, block, words, read, s
     });
   }
 
-  /** Sends the move; returns the readable refusal, or null. */
   async function file(/** @type {number} */ id, /** @type {number} */ after, /** @type {boolean} */ withBlocks) {
     const b = block(id);
     if (!b || !canFile()) return null;
@@ -251,16 +221,8 @@ function createFilingDialogs({ state, tid, docId, canFile, block, words, read, s
   return { agentDialog, sectionDialog, moveDialog, file };
 }
 
-/**
- * The correction of a block by the human.
- * @param {ShellContext} ctx
- */
+/** @param {ShellContext} ctx */
 function createCorrectDialog({ state, tid, block, words, canCorrect, draw, read, doSignal, openWindow, closeWindow, windowFooter }) {
-  /**
-   * "Correct…": the text (the caption of an attachment) to rework, an optional reason; the
-   * correction applies right away. A 409 keeps the typed text and shows the current text, to
-   * start again.
-   */
   function correctDialog(/** @type {number} */ id) {
     const b0 = block(id);
     if (!b0 || !canCorrect(b0)) return;
@@ -319,12 +281,8 @@ function createCorrectDialog({ state, tid, block, words, canCorrect, draw, read,
   return correctDialog;
 }
 
-/**
- * The open proposals of a block, to accept or refuse.
- * @param {ShellContext} ctx
- */
+/** @param {ShellContext} ctx */
 function createProposalDialogs({ state, tid, canWrite, block, words, draw, read, doSignal, openWindow, closeWindow }) {
-  /** A proposal read: who, why, the diff; Accept, Refuse (optional reason). */
   function propositionCard(/** @type {Proposal} */ p, /** @type {number} */ id) {
     const lines = diffLines(p.diff);
     const bd = diffSummary(lines);
@@ -405,7 +363,6 @@ function createProposalDialogs({ state, tid, canWrite, block, words, draw, read,
       h('div', { class: 'trv-fen-a' }, refuse, accept));
   }
 
-  /** The open proposals of a block, read one by one. */
   function propositionDialog(/** @type {number} */ id) {
     const b0 = block(id);
     const ps = openOnesOf(b0);

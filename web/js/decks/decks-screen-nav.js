@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-screen-nav.js:
- * the Back handling of the deck screen on phones: one history entry while the remark sheet is open over the card, its removal, and the exits (Back, quit, close the leave question).
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { clear, h } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
@@ -20,18 +14,14 @@ import { tp } from '../i18n/i18n-pure.js';
  * }} NavContext
  */
 
-/**
- * the Back handling of the deck screen on phones: one history entry while the remark sheet is open over the card, its removal, and the exits (Back, quit, close the leave question).
- * @param {NavContext} ctx
- */
+/** @param {NavContext} ctx */
 export function createDeckNav({
   state, openSheet, leaveScreen, brs, docId, box, withoutBack, backB,
 }) {
-  // -- phones: Back closes what is open over the card (the remark sheet)
-  // before leaving the deck. A history entry at the same address is set at opening; its
-  // removal is handled here before the router (capture listening), like the viewer's.
-  let backMark = /** @type {string | null} */ (null); // the mark of our entry, while it is in history
-  let backPending = /** @type {(() => void) | null} */ (null); // what follows the removal of our entry, while it is under way
+  // Push a history entry while mobile sheet is open so Back closes the sheet before leaving
+  // (handled in capture phase before the router).
+  let backMark = /** @type {string | null} */ (null);
+  let backPending = /** @type {(() => void) | null} */ (null);
   const onBackGesture = (/** @type {PopStateEvent} */ ev) => {
     if (backPending) {
       ev.stopImmediatePropagation();
@@ -41,7 +31,7 @@ export function createDeckNav({
       syncBack();
       return;
     }
-    // landing on our entry: what closes was opened above it (the viewer)
+    // Ignore popstate landing back on our own entry (e.g. closing the viewer above it).
     if (!backMark || (ev.state && ev.state.deckOver === backMark)) return;
     ev.stopImmediatePropagation();
     backMark = null;
@@ -61,7 +51,6 @@ export function createDeckNav({
       history.back();
     }
   }
-  /** Leaves the deck, our history entry removed first (leaving is a step back too). */
   function back() {
     state.sheetOpen = false;
     syncBack();
@@ -71,10 +60,6 @@ export function createDeckNav({
   /** @type {ReturnType<typeof openDialog> | null} */
   let leaveCtrl = null;
 
-  /**
-   * Leave the document. A draft storage does not keep would be lost on page reload: ask on
-   * screen (no browser confirm()); in all other cases, leave.
-   */
   function quit() {
     const q = leaveQuestion(brs.persistent(), brs.blocks(), state.blocks.map((b) => b.id), brs.hasDocument(docId));
     if (!q) { back(); return; }

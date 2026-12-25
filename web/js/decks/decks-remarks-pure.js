@@ -1,10 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — decks-remarks-pure.js: the threads of remarks on a deck: their resolution, the margins they sit in,
- * and the agent's view of them.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { parisDayKey, parisParts } from '../core/formats-pure.js';
@@ -13,37 +7,15 @@ import { CITATION_MAX, squeeze, tighten } from './decks-anchors-pure.js';
 /** @typedef {import('./decks-blocks-pure.js').BlockRemark} BlockRemark */
 /** @typedef {import('./decks-anchors-pure.js').Anchor} Anchor */
 
-/**
- * A remark of a deck, as the document list or a block gives it: its block (null for a global
- * remark), its passage and the state of that passage.
- * @typedef {{ id: number, block?: number | null, body?: string, anchor?: Partial<Anchor> | null, anchor_version?: number | null, anchor_state?: string | null, resolved_at?: string | null, resolved_by?: unknown, author?: unknown, created_at?: string | null, silent?: boolean }} DeckRemark
- */
+/** @typedef {{ id: number, block?: number | null, body?: string, anchor?: Partial<Anchor> | null, anchor_version?: number | null, anchor_state?: string | null, resolved_at?: string | null, resolved_by?: unknown, author?: unknown, created_at?: string | null, silent?: boolean }} DeckRemark */
+
+/** @typedef {{ resolvable: boolean, resolved: boolean, resolved_by: unknown, resolved_at: string | null }} ResolutionResult */
+
+/** @typedef {ResolutionResult & { key: string, kind: string, block: number | null, anchor: Partial<Anchor> | null, state: string | null, version: number | null, remarks: DeckRemark[] }} RemarkThread */
+
+/** @typedef {{ y: number, h: number, global?: boolean, active?: boolean }} MarginItem */
 
 /**
- * The resolution of a thread of remarks: whether the server can resolve it, whether all of it is
- * resolved, and by whom and when the last one was.
- * @typedef {{ resolvable: boolean, resolved: boolean, resolved_by: unknown, resolved_at: string | null }} ResolutionResult
- */
-
-/**
- * A margin card of the deck: a global remark (`kind` 'global'), a block remark without passage
- * ('bloc'), or a passage with its remarks ('passage'). `key` tells the card, `remarks` lists its
- * remarks in order.
- * @typedef {ResolutionResult & { key: string, kind: string, block: number | null, anchor: Partial<Anchor> | null, state: string | null, version: number | null, remarks: DeckRemark[] }} RemarkThread
- */
-
-/**
- * The top of a margin card and its height, as the placement reads them: `global` for a global
- * card, `active` for the card of the passage being commented.
- * @typedef {{ y: number, h: number, global?: boolean, active?: boolean }} MarginItem
- */
-
-/**
- * The margin cards, in list order (chronological): one per global remark (`global`), one per
- * block remark without passage (`bloc`), one per passage (`passage`): remarks of one block
- * with the same quote (spaces ignored) follow one another, the first on top, the others as
- * replies. The passage takes the anchor and version of the first; it is only changed if all
- * say so.
  * @param {DeckRemark[] | null | undefined} remarks
  * @returns {RemarkThread[]}
  */
@@ -67,7 +39,6 @@ export function remarkThreads(remarks) {
     f.remarks.push(r);
   }
   for (const f of byKey.values()) {
-    // The thread card is local to the margin; the anchor state it shows comes from the API.
     const alive = f.remarks.find((r) => r.anchor_state !== 'modified');
     f.state = alive ? (alive.anchor_state || 'intact') : 'modified';
   }
@@ -77,7 +48,6 @@ export function remarkThreads(remarks) {
 
 
 /**
- * A thread of remarks before its resolution is read.
  * @param {string} key
  * @param {string} kind
  * @param {number | null} block
@@ -95,8 +65,6 @@ function newThread(key, kind, block, anchor, version, remarks) {
 
 
 /**
- * "Resolved": `resolvable`, the server says the state of each remark (v67); `resolved`, all
- * are, by whom and when, the most recent.
  * @param {DeckRemark[] | null | undefined} remarks
  * @returns {ResolutionResult}
  */
@@ -117,7 +85,6 @@ export function resolutionResult(remarks) {
 
 
 /**
- * The action of a card, remark by remark: those not already in the targeted state.
  * @param {DeckRemark[] | null | undefined} remarks
  * @param {string} action
  * @returns {number[]}
@@ -137,7 +104,6 @@ export const resolutionPath = (tid, rid, action) => `/api/v3/ui/threads/${tid}/r
 
 
 /**
- * The folded line of a resolved card; `by`: who resolved it; `whenAt`: the date already put into words.
  * @param {string | null | undefined} by
  * @param {string | null | undefined} whenAt
  * @returns {string}
@@ -146,8 +112,6 @@ export const resolvedLabel = (by, whenAt) => (by ? tp('trv.resolved_by', { par: 
 
 
 /**
- * The body of a remark: its text, and the anchor of the passage it targets if any. Optional
- * `opts` (`silent`, `auto_resume`) for the quiet pass.
  * @param {unknown} text
  * @param {Partial<Anchor> | null | undefined} anchor
  * @param {{ silent?: boolean, auto_resume?: boolean } | null} [opts]
@@ -197,12 +161,8 @@ export const modifiedLabel = (v) => (v == null ? '' : tp('trv.since_version', { 
 export const messagesLabel = (n) => tn('fl.msgs', n);
 
 
+// Keep active card fixed when keep=true so an open input does not jump under the cursor.
 /**
- * The top of each margin card (same order as `items`): each facing its passage (`y`), global
- * ones on top, none above `floorValue`, `gap` between two. The `active` card is exactly
- * facing; earlier ones go up above it, later ones go down. `keep` (an input open in the
- * active card): it no longer moves when the earlier ones do not fit; they go up in cascade
- * and only those hitting `floorValue` overlap, far from the input.
  * @param {MarginItem[]} items
  * @param {number} floorValue
  * @param {number} [gap]
@@ -231,8 +191,6 @@ export function placeMargin(items, floorValue, gap = 10, keep = false) {
 
 
 /**
- * The number of remarks under each title: `titles`, the place of each title in the text
- * (increasing); `positioned`, [{pos, n}]. Before the first title, under the first.
  * @param {number[]} titles
  * @param {{ pos: number, n: number }[] | null | undefined} positioned
  * @returns {number[]}
@@ -250,8 +208,6 @@ export function remarksByTitle(titles, positioned) {
 
 
 /**
- * What the agent rereads of a remark (`odea travail lire`, connector): "── remarque #id ·
- * who · HH:MM", the targeted passage ("· passage changed" if it cannot be found), the text.
  * @param {DeckRemark & { author?: { session_role?: string, session_code?: string, handle?: string, name?: string } | null }} r
  * @param {Date} [now]
  * @returns {string[]}

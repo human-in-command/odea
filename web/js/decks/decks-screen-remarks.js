@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-screen-remarks.js:
- * the discussion of a document in the deck screen: the list of remarks, the reading of a list, the composition of a remark on a card or a passage, and the focus of its input.
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { api, clear, errorBox, h, when } from '../core/core.js';
 import { authorName, renderText } from '../messages/messages.js';
@@ -27,16 +21,12 @@ import { onVersion } from './decks-version-pure.js';
 /** @typedef {import('./decks-screen-shared.js').DeckBlock} DeckBlock */
 
 /**
- * What `createDeckRemarks` receives, and what its functions share.
  * @typedef {Pick<DeckDeps, 'state' | 'sheet' | 'openSheet' | 'headRem' | 'listRem' | 'composition' | 'right' | 'block' | 'canWrite' | 'words' | 'blockLink' | 'passageQuote' | 'readingNote' | 'blockChip' | 'pendingPassage' | 'brs' | 'docId' | 'draw' | 'tid' | 'read' | 'sendRemark' | 'showRefusal'>} DeckRemarksArgs
  * @typedef {DeckRemarksArgs & Pick<DeckDeps, 'drawRemarks' | 'focusInput'> & { drawList: (...args: Parameters<(() => void)>) => ReturnType<typeof drawListOf>,
  *   drawComposition: (...args: Parameters<(() => void)>) => ReturnType<typeof drawCompositionOf> }} DeckRemarksCtx
  */
 
-// -- document discussion (right on desktop, sheet on phones)
-/**
- * @param {DeckRemarksCtx} ctx
- */
+/** @param {DeckRemarksCtx} ctx */
 function drawRemarksOf(ctx) {
   const { state, sheet, openSheet, headRem, listRem, composition, right, block, canWrite, drawList, drawComposition } = ctx;
   if (state.mode === 'mobile') {
@@ -90,9 +80,7 @@ function drawListOf(ctx) {
       passageQuote(r.anchor, 300),
       h('div', { class: 'msg-body trv-r-b' }, renderText(r.body))));
   }
-  // the discussion only follows the bottom if one was there, at first render or for one's
-  // own remark
-  // one's own: only when it has just arrived (the list grew), not at each redraw
+  // Auto-scroll only when already at bottom or when a new human remark just arrived.
   const grown = rs.length > state.listCount;
   state.listCount = rs.length;
   const mine = grown && rs[rs.length - 1].author && rs[rs.length - 1].author.agent_type === IDENTITY_HUMAN;
@@ -162,8 +150,8 @@ function drawCompositionOf(ctx) {
           if (ta.isConnected) ta.value = '';
         }
         const x = block(b.id);
-        const updated = mergeBlockRemark(x, // only a block answer carries `block`; a generated interface and the pure module's open
-            // record type do not overlap for the checker: same JSON object
+        // Cast needed: block response JSON matches DeckBlock shape beyond generated type.
+        const updated = mergeBlockRemark(x,
             /** @type {DeckBlock | null} */ (('block' in r && r.block) || null), /** @type {BlockRemark} */ (/** @type {unknown} */ (r.remark)));
         if (updated) state.blocks = replaceBlock(state.blocks, updated);
       } else if (sendClears(text, brs.readDocument(docId))) {
@@ -171,7 +159,6 @@ function drawCompositionOf(ctx) {
         if (ta.isConnected) ta.value = '';
       }
       warning.refresh();
-      // a remark the server has just recorded carries its id
       const freshOne = r.remark ? /** @type {ScreenRemark | null} */ (remarkList(r.remark)) : null;
       if (freshOne) state.remarks = [...(state.remarks || []), freshOne];
       if (r.remark && state.doc) state.doc = roundAfterRemark(state.doc, r.remark.id);
@@ -204,14 +191,10 @@ function focusInputOf(ctx) {
   if (ta) ta.focus({ preventScroll: false });
 }
 
-/**
- * the discussion of a document in the deck screen: the list of remarks, the reading of a list, the composition of a remark on a card or a passage, and the focus of its input.
- * @param {DeckRemarksArgs} deps
- */
+/** @param {DeckRemarksArgs} deps */
 export function createDeckRemarks({
   state, sheet, openSheet, headRem, listRem, composition, right, block, canWrite, words, blockLink, passageQuote, readingNote, blockChip, pendingPassage, brs, docId, draw, tid, read, sendRemark, showRefusal,
 }) {
-  // the methods join just below
   const ctx = /** @type {DeckRemarksCtx} */ ({ state, sheet, openSheet, headRem, listRem, composition, right, block, canWrite, words, blockLink, passageQuote, readingNote, blockChip, pendingPassage, brs, docId, draw, tid, read, sendRemark, showRefusal });
   /** @type {DeckDeps['drawRemarks']} */
   const drawRemarks = () => drawRemarksOf(ctx);

@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-screen-card.js:
- * a block as a card in the deck screen: its body by kind, the tag, the card with its remarks and the input under it, the notes, and the decision buttons.
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { clear, h, when } from '../core/core.js';
 import { authorName, renderInline, renderMermaid } from '../messages/messages.js';
@@ -15,9 +9,7 @@ import { STATUS_ICON, IDENTITY_HUMAN, ic, readableChoices } from './decks-screen
 import { pendingRemarkIds } from './decks-round-pure.js';
 import { onlyOpenField, passageAfterOpening, partRank, partCommentName } from './decks-fields-pure.js';
 /** @typedef {import('../attachments/attachments-types-pure.js').Attachment} Attachment */
-// A deck file is read as an attachment by the shared renderers: its id is a string until it is saved,
-// and its name, type and size are optional (DeckFile, decks-attachments-pure.js). The casts below only
-// state that; nothing changes at run time.
+// Casts adapt DeckFile (optional name/type/size) to shared attachment renderers.
 
 /** @typedef {import('./decks-screen-shared.js').DeckBlock} DeckBlock */
 /** @typedef {import('./decks-screen-shared.js').DeckDeps} DeckDeps */
@@ -25,7 +17,6 @@ import { onlyOpenField, passageAfterOpening, partRank, partCommentName } from '.
 /** @typedef {import('./decks-screen-shared.js').Forwarded} Forwarded */
 
 /**
- * What `createDeckCard` receives, and what its functions share.
  * @typedef {Pick<DeckDeps, 'sectionBody' | 'renderedText' | 'state' | 'content' | 'renders' | 'isNatureReading' | 'pill' | 'previousVerdictAndDiff' | 'versionsButton' | 'blockActions' | 'openPassageDiscussion' | 'choose' | 'brs' | 'passageQuote' | 'openBlockModal' | 'draw' | 'canWrite' | 'pendingPassage' | 'sendRemark' | 'showRefusal' | 'readOnlyReasonFor' | 'center' | 'openSheet' | 'focusInput' | 'decide'>} DeckCardArgs
  * @typedef {DeckCardArgs & Pick<DeckDeps, 'blockBody' | 'card' | 'note' | 'decision'> & { remarkButton: (b: DeckBlock, name?: string | null) => HTMLElement, blockTag: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockTagOf>,
  *   part: (b: DeckBlock, rank: import('./decks-fields-pure.js').PartRank) => ReturnType<typeof partOf>,
@@ -41,8 +32,7 @@ function blockBodyOf(ctx, b) {
   const { sectionBody, renderedText, state, content, renders, blockTag, card } = ctx;
   if (isSection(b)) return sectionBody(b);
   if (b.type === 'attachment') {
-    // the frame (and the error replacing it) stays; the status tag changes
-    // `take` returns what the builder made: here, always an element
+    // Reuse cached attachment frame across redraws and refresh only its status tag.
     const frame = /** @type {HTMLElement} */ (renders.take(attachmentKey(b), () => content(b, state.mode === 'bureau' ? 'l' : 'm')));
     const st = frame.querySelector(':scope > .trv-st');
     if (st) st.remove();
@@ -50,7 +40,6 @@ function blockBodyOf(ctx, b) {
     if (tag) frame.appendChild(tag);
     return frame;
   }
-  // a "## title" block followed by real content is titled
   const t = cardTitle(b);
   return h('div', { class: 'trv-text' },
     h('div', { class: 'trv-text-h' }, h('span', { class: 'trv-num', text: `#${b.id}` }),
@@ -60,7 +49,6 @@ function blockBodyOf(ctx, b) {
 }
 
 /**
- * The already set status, or "Commented" in place of "to see".
  * @param {DeckCardCtx} ctx
  * @param {DeckBlock} b
  */
@@ -81,8 +69,6 @@ function cardOf(ctx, b, asTile = false) {
   const { state, isNatureReading, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose, blockBody, part, underRemarks, note, inputUnderCard, decision, remarkButton } = ctx;
   const tileMode = asTile && b.type === 'attachment' && !b.contents && !isNatureReading() && state.mode === 'bureau';
   const decided = b.status && b.status !== 'to_review';
-  // without choices, the comment button sits on the signature line rather than alone on a
-  // row below it; on phones the bar at the bottom of the screen holds it
   const undecided = !blockChoices(b).length;
   const footer = [blockActions(b), undecided && state.mode !== 'mobile' ? remarkButton(b) : null].filter(Boolean);
   const actions = footer.length > 1 ? h('span', { class: 'trv-header-g' }, footer) : footer[0] || null;
@@ -125,14 +111,13 @@ function cardOf(ctx, b, asTile = false) {
   }
   art.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
     if (/** @type {Element} */ (ev.target).closest('button, a, textarea, input, summary, th, .attachment-frame')) return;
-    // a text selection stays: rendering would lose it (#127)
+    // Do not select card on click when text is selected so redraw does not clear it (#127).
     const s = getSelection();
     if (s && !s.isCollapsed) return;
     if (/** @type {Element} */ (ev.target).closest('mark.trv-pas')) { openPassageDiscussion(Number(/** @type {HTMLElement} */ (/** @type {Element} */ (ev.target).closest('[data-bloc]')).dataset.bloc)); return; }
     choose(b.id, false);
   });
-  // on the keyboard, the card taking focus becomes the current one (shortcuts and remarks
-  // follow it); a focus set by script after a mouse click moves nothing
+  // Only keyboard focus-visible updates current card; script focus after click must not.
   art.addEventListener('focusin', () => {
     if (state.mode !== 'bureau' || b.id === state.current) return;
     let keyboard = false;
@@ -143,11 +128,9 @@ function cardOf(ctx, b, asTile = false) {
 }
 
 /**
- * A further content of a panel, inside the card of the block that opens it, which holds
- * the one comment button of the panel.
  * @param {DeckCardCtx} ctx
  * @param {DeckBlock} b
- * @param {import('./decks-fields-pure.js').PartRank} rank its place among the images or files of its panel
+ * @param {import('./decks-fields-pure.js').PartRank} rank
  */
 function partOf(ctx, b, rank) {
   const { previousVerdictAndDiff, blockActions, blockBody, underRemarks, inputUnderCard, remarkButton } = ctx;
@@ -169,17 +152,13 @@ function partOf(ctx, b, rank) {
 }
 
 /**
- * Under each block on desktop: fixed-height remark area showing at most the last 2 remarks
- * (clamped to 2 lines each), plus "+ N autres" opening the block modal. Unsent human remarks
- * and local drafts carry a gold left border.
  * @param {DeckCardCtx} ctx
  * @param {DeckBlock} b
  */
 function underRemarksOf(ctx, b) {
   const { state, brs, passageQuote, openBlockModal, draw, openSheet, center } = ctx;
   const phone = state.mode === 'mobile';
-  // on phones, only a further content of a panel needs this: it has no button to reach
-  // what was written on it
+  // On mobile, show inline remarks only on panel parts lacking their own comment button.
   if (state.mode !== 'bureau' && !(phone && isContent(b))) return null;
   const rs = b.remarks || [];
   const pendingIds = pendingRemarkIds(state.doc);
@@ -249,9 +228,6 @@ function noteOf(ctx, b) {
 }
 
 /**
- * in Board mode on desktop, direct input of a remark right under the targeted card
- * (without a side drawer detour, without waking the agent before "Send my feedback to the
- * thread", and automatic switch to "To redo" if the card was still "To see").
  * @param {DeckCardCtx} ctx
  * @param {DeckBlock} b
  */
@@ -363,8 +339,8 @@ function remarkButtonOf(ctx, b, name = null) {
 /**
  * @param {DeckCardCtx} ctx
  * @param {DeckBlock} b
- * @param {boolean} [comment] the comment button closes the row
- * @param {string | null} [name] the accessible name of that comment button, when it is not the panel's
+ * @param {boolean} [comment]
+ * @param {string | null} [name]
  */
 function decisionOf(ctx, b, comment = true, name = null) {
   const { state, choose, readOnlyReasonFor, decide, remarkButton } = ctx;
@@ -372,12 +348,9 @@ function decisionOf(ctx, b, comment = true, name = null) {
   const ch = blockChoices(b);
   if (!ch.length && !comment) return null;
   const rq = comment ? remarkButton(b, name) : null;
-  // a panel without choices asks no decision: it can still be commented on
   if (!ch.length) return h('div', { class: 'trv-dec lire' }, rq);
   if (b.archived) return h('div', { class: 'trv-dec' }, h('span', { class: 'faint trv-dec-note', text: tp('te.archived_no_decide') }), rq);
   if (choicesElsewhere(state.doc)) return h('div', { class: 'trv-dec lire' }, readableChoices(b), rq);
-  // the buttons are the choices of the panel; an agent's choice, neutral, carries its
-  // shortcut in place of the icon
   const advised = recommendedKey(b);
   return h('div', { class: `trv-dec${ch.length > 3 ? ' many' : ''}`, style: `--n:${ch.length}` }, ch.map((c, i) => {
     const s = c.key;
@@ -395,14 +368,10 @@ function decisionOf(ctx, b, comment = true, name = null) {
   }), rq);
 }
 
-/**
- * a block as a card in the deck screen: its body by kind, the tag, the card with its remarks and the input under it, the notes, and the decision buttons.
- * @param {DeckCardArgs} deps
- */
+/** @param {DeckCardArgs} deps */
 export function createDeckCard({
   sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center, openSheet, focusInput, decide,
 }) {
-  // the methods join just below
   const ctx = /** @type {DeckCardCtx} */ ({ sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center, openSheet, focusInput, decide });
   /** @type {DeckDeps['blockBody']} */
   const blockBody = (b) => blockBodyOf(ctx, b);

@@ -1,10 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — decks-answer-pure.js: the answer to a deck, read beside its content: the
- * human's answer panel by panel, the recommended choice, the one "Send" and the read-only case.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { isCard } from './decks-blocks-pure.js';
 import { blockChoices, STATUS_API_NAMES } from './decks-choices-pure.js';
@@ -23,7 +17,6 @@ import { tp } from '../i18n/i18n-pure.js';
  */
 
 /**
- * The panels that ask a choice.
  * @param {readonly DeckBlock[] | null | undefined} blocks
  * @returns {DeckBlock[]}
  */
@@ -31,12 +24,12 @@ export function choicePanels(blocks) {
   return (blocks || []).filter((b) => isCard(b) && blockChoices(b).length > 0);
 }
 
-/** @param {DeckBlock} b the choice made on this panel, or undefined while it is left empty */
+/** @param {DeckBlock} b */
 const chosen = (b) => blockChoices(b).find((c) => c.key === b.status);
 
 /**
  * @param {DeckBlock} b
- * @param {ReadonlySet<number> | null} inRound the remarks that count; all of them when null
+ * @param {ReadonlySet<number> | null} inRound
  */
 function hasHumanRemark(b, inRound) {
   return [b, ...(b.contents || [])].some((part) => (part.remarks || []).some((r) => !r.resolved_at
@@ -45,11 +38,8 @@ function hasHumanRemark(b, inRound) {
 }
 
 /**
- * "Your answers": one line per panel with a choice, saying the choice made, else that a
- * remark stands on it, else that it is left empty.
  * @param {readonly DeckBlock[] | null | undefined} blocks
- * @param {readonly number[] | null | undefined} [roundRemarks] the ids of the remarks not
- *   sent yet; without it, every open remark of the human counts
+ * @param {readonly number[] | null | undefined} [roundRemarks]
  * @param {readonly number[] | null | undefined} [typedIds]
  * @returns {{ block: DeckBlock, kind: 'choice' | 'remark' | 'empty', label: string, note: string }[]}
  */
@@ -66,14 +56,10 @@ export function answerLines(blocks, roundRemarks, typedIds) {
   });
 }
 
-/**
- * The panels whose choice is left empty.
- * @param {readonly DeckBlock[] | null | undefined} blocks
- */
+/** @param {readonly DeckBlock[] | null | undefined} blocks */
 export function emptyChoices(blocks) { return choicePanels(blocks).filter((b) => !chosen(b)).length; }
 
 /**
- * The number on "Send": choices made, remarks of the round, texts typed on panels, the draft.
  * @param {Answer} [answer]
  * @returns {number}
  */
@@ -123,16 +109,13 @@ export function typedBlockIds(blocks, draftOf) {
 }
 
 /**
- * The verdicts and the remark on screen have not left yet (they are the human's, in gold).
  * @param {{ state?: string } | null | undefined} doc
- * @param {number} [verdicts] those set during this visit
+ * @param {number} [verdicts]
  * @returns {boolean}
  */
 export function unsentAnswer(doc, verdicts = 0) { return !!doc && (doc.state !== 'reviewed' || verdicts > 0); }
 
 /**
- * The key of the choice the author recommends (`recommended` is the 1-based rank among the
- * panel's choices), or null.
  * @param {DeckBlock | null | undefined} b
  * @returns {string | null}
  */
@@ -141,10 +124,7 @@ export function recommendedKey(b) {
   return c && typeof c.key === 'string' ? STATUS_API_NAMES[c.key] || c.key : null;
 }
 
-/**
- * The words of the remark field, for a deck or for a document to read.
- * @param {{ kind?: string, archived_at?: string | null } | null | undefined} doc
- */
+/** @param {{ kind?: string, archived_at?: string | null } | null | undefined} doc */
 export function answerLabels(doc) {
   const isDoc = isReadOnlyKind(doc);
   return {
@@ -154,15 +134,13 @@ export function answerLabels(doc) {
 }
 
 /**
- * The deck is attached read-only here: its choices are made in its origin thread.
  * @param {import('../documents/documents-names-pure.js').DocLine | null | undefined} doc
  * @returns {boolean}
  */
 export function choicesElsewhere(doc) { return isEffectiveReadOnly(doc); }
 
+// Never expose the origin thread link or name unless origin_answerable is true.
 /**
- * Where to answer a deck attached read-only: a link into the origin thread when the server
- * says the reader can answer there, else the sentence alone, naming no thread.
  * @param {(import('../documents/documents-names-pure.js').DocLine & { id?: unknown, origin_answerable?: boolean }) | null | undefined} doc
  * @returns {{ href: string | null, text: string } | null}
  */
@@ -178,10 +156,8 @@ export function sentElsewhere(blocks) {
   return emptyChoices(blocks) > 0 ? `${tp('te.answer_remark_sent')} ${tp('te.answer_still_waits')}` : tp('te.answer_remark_sent');
 }
 
+// Clear each draft immediately after recording so a retry never posts it twice.
 /**
- * The one "Send" of a deck: the texts typed on the panels, the remark still in the field,
- * then the feedback. A refusal stops there and is thrown. A draft is forgotten as soon as
- * its remark is recorded, so that a retry, even after a reload, does not post it twice.
  * @param {{ drafts: { read(id: number): string, keep(id: number, v: string): void,
  *   readDocument(id: number): string, keepDocument(id: number, v: string): void },
  *   documentId: number, blocks?: readonly DeckBlock[] | null,
@@ -198,7 +174,7 @@ export async function sendDeckAnswer({ drafts, documentId, blocks, postPanelRema
   const text = drafts.readDocument(documentId).trim();
   if (text) {
     await postRemark(text);
-    // what was typed while the remark left stays
+    // Preserve text typed while the request was in flight.
     if (drafts.readDocument(documentId).trim() === text) drafts.keepDocument(documentId, '');
   }
   await postFeedback();

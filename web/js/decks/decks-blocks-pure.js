@@ -1,27 +1,13 @@
 // @ts-check
-/*
- * Odea v2 — decks-blocks-pure.js: the structure of the blocks of a review deck: headers taken from Markdown
- * titles, cards, panels, sections, the filtered and phone views of a list.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { isReading } from '../documents/documents-pure.js';
 import { DEFAULT_CHOICE, filterId, filtersOf } from './decks-choices-pure.js';
 
-/**
- * A remark as a block carries it: its author is the agent or human that wrote it.
- * @typedef {{ id?: number, author?: unknown, by?: unknown, body?: string, anchor?: { quote?: unknown } | null, created_at?: string | null, at?: string | null } & Record<string, unknown>} BlockRemark
- */
+/** @typedef {{ id?: number, author?: unknown, by?: unknown, body?: string, anchor?: { quote?: unknown } | null, created_at?: string | null, at?: string | null } & Record<string, unknown>} BlockRemark */
+
+/** @typedef {{ agent_type?: string } & Record<string, unknown>} RemarkAuthor */
 
 /**
- * The author of a remark: `agent_type` tells a human from an agent.
- * @typedef {{ agent_type?: string } & Record<string, unknown>} RemarkAuthor
- */
-
-/**
- * A block of a deck, as the server gives it and as the views complete it: `contents` lists the
- * other contents of the panel it opens (`panel` is the id of that opening block).
  * @typedef {{
  *   id: number,
  *   type?: string,
@@ -51,32 +37,19 @@ import { DEFAULT_CHOICE, filterId, filtersOf } from './decks-choices-pure.js';
  * }} DeckBlock
  */
 
-/**
- * The file a block carries, as the server gives it.
- * @typedef {{ id: number | string, name?: string, type?: string, size?: number, deleted?: boolean }} DeckAttachment
- */
+/** @typedef {{ id: number | string, name?: string, type?: string, size?: number, deleted?: boolean }} DeckAttachment */
 
-/**
- * A section of a deck view: its heading block (null for the untitled first group), its title and
- * its blocks in order.
- * @typedef {{ head: DeckBlock | null, title: string, blocks: DeckBlock[] }} DeckSection
- */
+/** @typedef {{ head: DeckBlock | null, title: string, blocks: DeckBlock[] }} DeckSection */
 
-/**
- * The view of a deck under one filter: the sections it shows, and their cards in order.
- * @typedef {{ filter: string, sections: DeckSection[], cards: DeckBlock[] }} DeckView
- */
+/** @typedef {{ filter: string, sections: DeckSection[], cards: DeckBlock[] }} DeckView */
 
 export const HEADING = /^\s{0,3}#{1,6}\s+\S/;
 
 
-/** The longest description of a section, in characters. */
 export const HEADER_MAX = 400;
 
 
 /**
- * A heading: a section, or a short titled text without choices, which the server marks
- * (`heading_only`). Any other text is a card, named by its title if it has one (`cardTitle`).
  * @param {DeckBlock | null | undefined} b
  * @returns {boolean}
  */
@@ -86,8 +59,6 @@ export function isHeader(b) {
 
 
 /**
- * The title of a text card that starts with a Markdown title (without being a heading): it
- * shows at the top of the card and names it in the summary; null otherwise.
  * @param {DeckBlock | null | undefined} b
  * @returns {string | null}
  */
@@ -97,9 +68,8 @@ export function cardTitle(b) {
 }
 
 
+// Strip leading blank lines so blocks starting with a newline keep their heading.
 /**
- * The lines of the text, without the leading empty lines (an agent starting its block with a
- * line break keeps its heading).
  * @param {DeckBlock} b
  * @returns {string[]}
  */
@@ -111,8 +81,6 @@ export function lines(b) {
 
 
 /**
- * What follows the title of a heading (the description of the section; the one the server
- * returns for a section).
  * @param {DeckBlock} b
  * @returns {string}
  */
@@ -127,8 +95,6 @@ const online = (s) => s.replace(/`([^`]*)`/g, '$1').replace(/(\*\*|__|\*|_)(\S(?
 
 
 /**
- * The title of a heading: its first line, without the hashes (the one the server returns for
- * a section).
  * @param {DeckBlock} b
  * @returns {string}
  */
@@ -139,7 +105,6 @@ export function headerTitle(b) {
 
 
 /**
- * A content of a panel that another block opens: that block's card shows it.
  * @param {DeckBlock | null | undefined} b
  * @returns {boolean}
  */
@@ -147,8 +112,6 @@ export function isContent(b) { return !!b && b.panel != null; }
 
 
 /**
- * The blocks, each one that opens a panel carrying the other contents of that panel, in
- * order (`contents`). A content whose opening block is missing is a panel of its own.
  * @param {DeckBlock[] | null | undefined} blocks
  * @returns {DeckBlock[]}
  */
@@ -165,7 +128,6 @@ export function withPanels(blocks) {
 
 
 /**
- * Everything a panel holds: the block that opens it, then its other contents.
  * @param {DeckBlock | null | undefined} b
  * @returns {DeckBlock[]}
  */
@@ -173,14 +135,12 @@ export function panelContents(b) { return b ? [b, ...(b.contents || [])] : []; }
 
 
 /**
- * A card: a live block that is neither a heading nor a content of another card.
  * @param {DeckBlock} b
  * @returns {boolean}
  */
 export function isCard(b) { return !isHeader(b) && !isContent(b) && !b.archived; }
 
 
-/** A deck of this many panels or less has no outline. */
 export const OUTLINE_OVER = 5;
 
 
@@ -192,8 +152,6 @@ export function outlineShown(blocks) { return (blocks || []).filter(isCard).leng
 
 
 /**
- * A text panel that opens on a mermaid diagram, with no title to name it: its first line is
- * the diagram's source.
  * @param {DeckBlock | null | undefined} b
  * @returns {boolean}
  */
@@ -203,19 +161,11 @@ export function isUntitledDiagram(b) {
 
 
 /**
- * A card that asks a decision: the server gives a status, set or still "to see", only to a
- * panel that has choices. The others count nowhere, and can only be commented on.
  * @param {DeckBlock} b
  * @returns {boolean}
  */
 export function asksDecision(b) { return isCard(b) && !!b.status; }
 
-
-/**
- * A `section` block: a title and a description, without status, grouping the following
- * blocks up to the next live section.
- */
-// -- sections and filing (server v65) -------------------------------
 
 /**
  * @param {DeckBlock | null | undefined} b
@@ -225,16 +175,14 @@ export function isSection(b) { return !!b && b.type === 'section'; }
 
 
 /**
- * An archived section cuts nothing: its blocks join the previous one.
  * @param {DeckBlock | null | undefined} b
  * @returns {boolean}
  */
 export function isLiveSection(b) { return isSection(b) && !(/** @type {DeckBlock} */ (b)).archived; }
 
 
+// Check doc.choices rather than block.section, which predates filing routes.
 /**
- * The server can file: the document view carries `choices`. The `section` field of
- * blocks is not enough: it predates the interface routes ("Add a section", "Move").
  * @param {{ choices?: unknown } | null | undefined} doc
  * @returns {boolean}
  */
@@ -244,7 +192,6 @@ export function fileable(doc) {
 
 
 /**
- * What opens a group in a document to decide: a heading, except an archived section.
  * @param {DeckBlock} b
  * @returns {boolean}
  */
@@ -252,9 +199,6 @@ const opensGroup = (b) => isHeader(b) && !(isSection(b) && b.archived);
 
 
 /**
- * Blocks filed into sections, in order: each heading opens its own; blocks before the first
- * heading make an untitled section. `opens`: what opens a group (a document to read: only
- * its live sections, its Markdown titles stay text).
  * @param {DeckBlock[] | null | undefined} blocks
  * @param {(b: DeckBlock) => boolean} [opens]
  * @returns {DeckSection[]}
@@ -265,7 +209,7 @@ export function sections(blocks, opens = opensGroup) {
   /** @type {DeckSection | null} */
   let cur = null;
   for (const b of blocks || []) {
-    if (isContent(b)) continue; // in the card of the block that opens its panel
+    if (isContent(b)) continue;
     if (opens(b)) {
       cur = { head: b, title: headerTitle(b), blocks: [] };
       out.push(cur);
@@ -279,8 +223,6 @@ export function sections(blocks, opens = opensGroup) {
 
 
 /**
- * The blocks `ids` (new or changed since the human's feedback), each under its section
- * heading; a section with nothing new disappears with its title.
  * @param {DeckBlock[]} blocks
  * @param {number[] | null | undefined} ids
  * @returns {DeckBlock[]}
@@ -288,7 +230,6 @@ export function sections(blocks, opens = opensGroup) {
 export function onlyNew(blocks, ids) {
   /** @type {Set<number>} */
   const guard = new Set(ids || []);
-  // something new in a panel: the whole panel is
   for (const b of blocks || []) if (isContent(b) && guard.has(b.id)) guard.add(/** @type {number} */ (b.panel));
   return sections(blocks).flatMap((s) => {
     const fresh = s.blocks.filter((b) => guard.has(b.id));
@@ -299,8 +240,6 @@ export function onlyNew(blocks, ids) {
 
 
 /**
- * The author of a remark, whatever its shape: the document list (`author`) or the remark
- * carried by the block (`by`).
  * @param {BlockRemark | null | undefined} r
  * @returns {RemarkAuthor | null}
  */
@@ -309,9 +248,8 @@ export function remarkAuthor(r) {
 }
 
 
+// A human remark on a panel or its contents marks it handled even if still to_review.
 /**
- * A human left a remark on this block, or on a content of the panel it opens: it counts as
- * handled, even if it is still "to see".
  * @param {DeckBlock} b
  * @returns {boolean}
  */
@@ -324,7 +262,6 @@ export function commentedByHuman(b) {
 
 
 /**
- * A card still to decide: live, "to see", and without a human remark.
  * @param {DeckBlock} b
  * @returns {boolean}
  */
@@ -338,7 +275,6 @@ const holdsFile = (b) => panelContents(b).some((x) => x.type === 'attachment' &&
 
 
 /**
- * Whether a block shows under a filter.
  * @param {DeckBlock} b
  * @param {string} filter
  * @param {readonly import('./decks-choices-pure.js').DeckChoice[]} choice
@@ -354,9 +290,6 @@ export function guard(b, filter, choice) {
 
 
 /**
- * The sections and cards the filter shows. Except "all", a section without a kept card
- * disappears with its title. Archived blocks (present when shown) pass "all" and "captures"
- * only: they can no longer be decided. `choice`: those of the document.
  * @param {DeckBlock[] | null | undefined} blocks
  * @param {string} filter
  * @param {readonly import('./decks-choices-pure.js').DeckChoice[]} [choice]
@@ -370,9 +303,8 @@ export function filteredView(blocks, filter, choice = DEFAULT_CHOICE) {
 }
 
 
+// Turn cardless sections into standalone cards on mobile so headings remain reachable.
 /**
- * The same view for the phone, one card per screen: a heading shows above the cards of its
- * section, so one without cards becomes a card itself (it would never be seen).
  * @param {DeckView} view
  * @returns {DeckView}
  */
@@ -384,8 +316,6 @@ export function phoneView(view) {
 
 
 /**
- * The number of live cards behind each filter (a counter per choice, under `filterId`). A
- * status outside the choices counts as decided.
  * @param {DeckBlock[] | null | undefined} blocks
  * @param {readonly import('./decks-choices-pure.js').DeckChoice[]} [choice]
  * @returns {Record<string, number>}
@@ -398,7 +328,6 @@ export function accounts(blocks, choice = DEFAULT_CHOICE) {
   for (const b of blocks || []) {
     if (!isCard(b)) continue;
     c.tout++;
-    // a human remark handles the block: it leaves "to see"
     if (b.status === 'to_review') { if (!commentedByHuman(b)) c.to_review++; }
     else if (b.status && keys.has(b.status)) c[filterId(b.status)]++;
     if (holdsFile(b)) c.captures++;
@@ -408,8 +337,6 @@ export function accounts(blocks, choice = DEFAULT_CHOICE) {
 
 
 /**
- * What remains to see in the document, recounted on its blocks after a decision or a remark;
- * null if the server does not give `to_review` (older server: the sign stays today's).
  * @param {{ to_review?: unknown } | null | undefined} doc
  * @param {DeckBlock[]} blocks
  * @returns {number | null}
@@ -421,11 +348,6 @@ export function leftToReview(doc, blocks) {
 
 
 /**
- * "I'm done" is always available in a deck to decide (the user comments instead of deciding
- * and had no action left to say they were done). While blocks remain without a decision, it
- * is discreet (the secondary button, "N without decision" beside); once everything is
- * decided (a block commented by a human counts as handled, an archived block no longer holds
- * back), it takes the shape of the big button, as from the start for a document to read.
  * @param {Parameters<typeof isReading>[0]} doc
  * @param {DeckBlock[]} blocks
  * @returns {{ shape: string, remaining: number }}

@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, decks-screen-review.js:
- * the versions of the deck screen: the line about versions, and the reopening of a closed thread.
- *
- * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
- */
 
 import { api, clear, h } from '../core/core.js';
 import { threadReopenPath } from './decks-pure.js';
@@ -15,7 +9,6 @@ import { tp } from '../i18n/i18n-pure.js';
 /** @typedef {import('../../../tests/front/types/api.generated.js').Routes} Routes */
 
 /**
- * What `createDeckReview` receives, and what its functions share.
  * @typedef {Pick<DeckDeps, 'state' | 'roundTabsEl' | 'read' | 'local' | 'tid' | 'thread' | 'onThread' | 'lineState' | 'setBanner' | 'drawActions' | 'draw' | 'actionError'>} DeckReviewArgs
  * @typedef {DeckReviewArgs & Pick<DeckDeps, 'reopenThread'> & { reopeningThread: boolean,
  *   drawRoundTabs: (...args: Parameters<(() => void)>) => ReturnType<typeof drawRoundTabsOf> }} DeckReviewCtx
@@ -93,14 +86,10 @@ async function reopenThreadOf(ctx, triggerBtn = null) {
   }
 }
 
-/**
- * the versions of the deck screen: the line about versions, and the reopening of a closed thread.
- * @param {DeckReviewArgs} deps
- */
+/** @param {DeckReviewArgs} deps */
 export function createDeckReview({
   state, roundTabsEl, read, local, tid, thread, onThread, lineState, setBanner, drawActions, draw, actionError,
 }) {
-  // the methods join just below
   const ctx = /** @type {DeckReviewCtx} */ ({ state, roundTabsEl, read, local, tid, thread, onThread, lineState, setBanner, drawActions, draw, actionError, reopeningThread: false });
   /** @type {DeckReviewCtx['drawRoundTabs']} */
   const drawRoundTabs = () => drawRoundTabsOf(ctx);

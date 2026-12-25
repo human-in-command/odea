@@ -1,11 +1,3 @@
-/*
- * Odea v2 — the user's interface, session-welcome.js: the read-only panel "What this agent
- * read" of the Sessions screen, the welcome sheet a session received at its start, as it was
- * delivered. The sheet is set as text (never rendered as Markdown nor as HTML) and can be
- * copied. Reading only: the rules are not edited here.
- *
- * Native ES module, no build tool; the logic is in session-welcome-pure.js.
- */
 
 import { api, clear, copyButton, doSessionName, errorBox, h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -15,8 +7,6 @@ import { welcomeFacts, welcomeNoticeText, welcomeOutcome, welcomeText, welcomeVi
 /** @typedef {import('./session-actions-core.js').Strip} Strip */
 
 /**
- * The read-only panel of the welcome sheet of session `s` (a row of the Sessions view).
- * `o`: `{fermer}`, the function that closes the strip.
  * @param {ActionSession} s
  * @param {{fermer: () => void}} o
  * @returns {Strip}

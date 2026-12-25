@@ -1,10 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — decks-attachments-pure.js: the attachments of a deck: the viewer opened from a document, a file
- * deposited in it (route, refusals, progress), the reading cursor and its markers.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { GENERIC, SIZE_MAX, readableSize, refusalBeforeSend } from '../attachments/attachments-pure.js';
@@ -16,76 +10,41 @@ import { isDeckLine } from './decks-merge-pure.js';
 /** @typedef {import('./decks-merge-pure.js').ThreadMessage} ThreadMessage */
 /** @typedef {import('./decks-merge-pure.js').DeckLineMessage} DeckLineMessage */
 
-/**
- * The file of an attachment, as the shared renderers read it.
- * @typedef {{ id: number | string, name?: string, type?: string, size?: number }} DeckFile
- */
+/** @typedef {{ id: number | string, name?: string, type?: string, size?: number }} DeckFile */
 
-/**
- * An image of a document, in deck order: its file, its viewer title, its author, its dates and the
- * block that carries it.
- * @typedef {DeckFile & { titre: string | null, auteur: unknown, created_at?: string, bloc: number }} DeckImage
- */
+/** @typedef {DeckFile & { titre: string | null, auteur: unknown, created_at?: string, bloc: number }} DeckImage */
 
-/**
- * A group of a document to read: its kind (`image`, `fichier`, or null for a lone block) and its blocks.
- * @typedef {{ kind: string | null, blocks: DeckBlock[] }} ReadingGroup
- */
+/** @typedef {{ kind: string | null, blocks: DeckBlock[] }} ReadingGroup */
 
-/**
- * A file being deposited: its name, its size and its state in the send (`before`: refused by the
- * interface before sending).
- * @typedef {{ name?: string, size?: number, before?: boolean, state?: string }} DepositItem
- */
+/** @typedef {{ name?: string, size?: number, before?: boolean, state?: string }} DepositItem */
 
-/**
- * The state of a send: the text of the state line, the counts, and whether a send ended.
- * @typedef {{ text: string, waiting: number, sending: number, ok: number, refused: number, total: number, finished: boolean }} SendProgress
- */
+/** @typedef {{ text: string, waiting: number, sending: number, ok: number, refused: number, total: number, finished: boolean }} SendProgress */
 
-/**
- * A rendered element of the reading zone, as the screen measures it: its key and its top.
- * @typedef {{ key: string, top: number }} ReadingItem
- */
+/** @typedef {{ key: string, top: number }} ReadingItem */
 
-/**
- * A measured element kept for the reading cursor: its key, its top and its rank in the page.
- * @typedef {{ key: string, top: number, rank: number }} ReadingMarker
- */
+/** @typedef {{ key: string, top: number, rank: number }} ReadingMarker */
 
-/**
- * The reader of a rendered body: `take` returns the element kept under `key` (or makes it with
- * `run`), `render` runs a full rendering that forgets what it did not show, `size` counts the kept
- * elements.
- * @typedef {{ take: (key: string, run: () => unknown) => unknown, render: (drawing: () => void) => void, readonly size: number }} KeptRenders
- */
+/** @typedef {{ take: (key: string, run: () => unknown) => unknown, render: (drawing: () => void) => void, readonly size: number }} KeptRenders */
 
-/** Display duration of the send acknowledgement (remark or deposit). */
 export const ACK_MS = 4000;
 
 
 /**
- * The file of a block as the shared renderers (frames, cards, viewer) read it.
  * @param {DeckAttachment} a
  * @returns {DeckFile}
  */
-// -- the viewer opened from a document ----------------------------
-
 export function fileOf(a) {
   return { id: a.id, name: a.name, type: a.type, size: a.size };
 }
 
 
-/** What a deck can do with a file: the closed list the renderers are keyed by. */
 /** @typedef {'deleted' | 'image' | 'video' | 'audio' | 'html' | 'markdown' | 'text' | 'file'} ContentKind */
 
-/** The media a generically stored file is drawn as, by its extension. */
 const BY_EXTENSION = /** @type {const} */ ([
   ['image', /\.(?:png|jpe?g|gif|webp)$/], ['video', /\.(?:mp4|m4v|mov|webm)$/], ['audio', /\.(?:mp3|wav|m4a|m4b|ogg|oga|opus|flac)$/],
 ]);
 
 /**
- * The kind of the file of a block. A generic stored type says nothing: the extension decides.
  * @param {DeckAttachment | null | undefined} a
  * @returns {ContentKind}
  */
@@ -107,9 +66,6 @@ export function classifyDeckAttachment(a) {
 
 
 /**
- * The files a deck shows, in the order of the given blocks: one per live file block and one per
- * live section carrying one, at its place; a deleted file keeps its place. Every display reads
- * this list and `classifyDeckAttachment`.
  * @param {DeckBlock[] | null | undefined} blocks
  * @returns {{ block: DeckBlock, file: DeckAttachment, kind: ContentKind }[]}
  */
@@ -121,18 +77,12 @@ export function deckContents(blocks) {
 }
 
 
-/** The type a player needs for a video stored as a generic file. */
+// Browser player needs explicit video/mp4 when upload MIME is generic.
 const VIDEO_TYPE = 'video/mp4';
 
-/**
- * A slide of the full screen: a panel, a further content of a panel, or the file of a section.
- * `rank` and `total` count the panels as the page does (null for a section).
- * @typedef {DeckImage & { kind: ContentKind | 'written', block: DeckBlock, rank: number | null, total: number }} DeckSlide
- */
+/** @typedef {DeckImage & { kind: ContentKind | 'written', block: DeckBlock, rank: number | null, total: number }} DeckSlide */
 
 /**
- * The full-screen sequence, in the deck order (all the blocks of the deck, not those of the
- * active filter): every panel with each of its contents, and every file of a section.
  * @param {DeckBlock[] | null | undefined} blocks
  * @returns {DeckSlide[]}
  */
@@ -144,7 +94,7 @@ export function deckSlides(blocks) {
     const c = files.get(b.id);
     const kind = c ? c.kind : 'written';
     const file = c ? fileOf(c.file) : { id: `b${b.id}`, name: `#${b.id}`, type: '', size: 0 };
-    // the title shown is the caption, else the heading, never the file name
+    // Never fall back to the raw filename for slide titles.
     const title = b.caption || (isSection(b) ? headerTitle(b) : c ? null : cardTitle(b)) || null;
     return { ...file, ...(kind === 'video' && !/^video\//.test(file.type || '') ? { type: VIDEO_TYPE } : null),
       titre: title, auteur: b.author, created_at: b.modified_at || b.created_at, bloc: b.id, kind, block: b,
@@ -154,8 +104,6 @@ export function deckSlides(blocks) {
 
 
 /**
- * The preview kind of a live attachment block: 'image', 'fichier' (PDF, archive, generic
- * file), null otherwise (text, section, archived, deleted).
  * @param {DeckBlock | null | undefined} b
  * @returns {string | null}
  */
@@ -168,13 +116,10 @@ export function attachmentKind(b) {
 }
 
 
-/** The largest mosaic: one large image and two small ones. */
 export const MOSAIC_MAX = 3;
 
 
 /**
- * The page of a document to read as groups: neighboring images as a mosaic (3 at most),
- * neighboring PDFs or archives in pairs; `{ kind, blocks }`, null kind for a lone block.
  * @param {DeckBlock[] | null | undefined} blocks
  * @returns {ReadingGroup[]}
  */
@@ -191,16 +136,10 @@ export function readingGroups(blocks) {
 }
 
 
-/** The caption of a block, at most (domain/decks, after folding spaces). */
-// -- a file deposited in the document ------------------------------------
-
 export const CAPTION_MAX = 500;
 
 
 /**
- * The interface route that deposits a file in document `docId`: the file as a raw body, its
- * name and caption (optional; empty, it is not sent: the file name stands in). The block is
- * filed at the end of the document.
  * @param {string | number} tid
  * @param {string | number} docId
  * @param {string | null | undefined} name
@@ -215,8 +154,6 @@ export function fileDepositPath(tid, docId, name, caption) {
 
 
 /**
- * The text of a deposit refusal, by code (the server's, or the one the interface sees before
- * sending); `size`: that of the file, when known.
  * @param {string | undefined} code
  * @param {string} name
  * @param {number | null} [size]
@@ -225,7 +162,6 @@ export function fileDepositPath(tid, docId, name, caption) {
 function refusalText(code, name, size) {
   switch (code) {
     case 'type_refuse':
-      // A server that admitted only a list of types.
       return tp('trv.ref_type', { nom: name });
     case 'attachment_too_large':
       return size
@@ -240,8 +176,6 @@ function refusalText(code, name, size) {
 
 
 /**
- * null if the file can leave, else the refusal in plain words (same rules as an attachment:
- * empty, size; any type leaves; the server remains the judge).
  * @param {{ name?: string, type?: string, size?: number } | null | undefined} f
  * @returns {string | null}
  */
@@ -255,10 +189,8 @@ export function refusalBeforeDeposit(f) {
 }
 
 
+// Omit size when <= SIZE_MAX to avoid contradictory "194 KB: max 100 MB" messages.
 /**
- * The server refusal for file `nom`, in plain words (`e`: the API error, `{status, body:
- * {error, why, fields}}`). `size` is only said if it exceeds the known cap (otherwise "194
- * Ko: limited to 100 Mo" would contradict itself).
  * @param {{ status?: number, message?: string, body?: { error?: string, why?: string, fields?: unknown } | null } | null | undefined} e
  * @param {string} name
  * @param {number | null} [size]
@@ -296,11 +228,6 @@ export function files(n) { return tn('trv.files_n', n); }
 
 
 /**
- * Where the send stands: `list`, the deposited files, each in a state ('waiting', 'sending',
- * 'ok', 'refused' — the server's 'attente', 'envoi', 'ok', 'refus'; `name`; `before`: refused by the
- * interface before sending, outside the "n / N sent" count). Returns the text of the state line
- * ("2 / 3 sent — sending c.png…", "3 files added to the document", "2 files added to the document,
- * 1 refused") and the counts; `finished`: a send took place and nothing is waiting.
  * @param {DepositItem[] | null | undefined} list
  * @returns {SendProgress}
  */
@@ -325,7 +252,6 @@ export function progression(list) {
       : tn('trv.files_refused', before)) : null].filter(Boolean).join(' · ') || tp('trv.no_file_dot');
   } else if (n.attente) text = `${sentOnes} · ${tp('trv.files_to_add', { f: files(n.attente) })}`;
   else {
-    // the summary: what is in the document, then what is not
     const added = n.ok ? tn('trv.files_added', n.ok) : tp('trv.no_file_added');
     text = refusal ? `${added}, ${refused(refusal)}` : added;
   }
@@ -337,7 +263,6 @@ export function progression(list) {
 
 
 /**
- * The label of the send button: "Add 3 files to the document".
  * @param {number} n
  * @returns {string}
  */
@@ -345,7 +270,6 @@ export function addLabel(n) { return tn('trv.add_to_deck', n); }
 
 
 /**
- * The grouped thread line ("X added N files to « T »").
  * @param {ThreadMessage | null | undefined} m
  * @returns {m is DeckLineMessage}
  */
@@ -355,10 +279,7 @@ export function isFilesLine(m) {
 
 
 /**
- * A handoff lifecycle line the server still advances in place (one line per handoff, stage
- * after stage): while it carries a transitional stage, the open thread may reread it. A
- * completed takeover omits "stage", which stops the rereads.
- * @param {ThreadMessage | null | undefined} m a thread message
+ * @param {ThreadMessage | null | undefined} m
  * @returns {boolean}
  */
 export function isHandoffStageLine(m) {
@@ -368,16 +289,13 @@ export function isHandoffStageLine(m) {
   return stage === 'note_deposited' || stage === 'launch_requested';
 }
 
-/** How long a screen rereads a handoff line that stays at one stage. */
 const HANDOFF_REREAD_MS = 30 * 60 * 1000;
 
+// Stop rereading abandoned handoffs after 30 min; hibernated sessions always reread.
 /**
- * Whether a handoff line still deserves a reread: for a bounded time since this screen first
- * saw it at its current stage, so that an abandoned handoff is not reread for ever. A
- * sleeping session is woken whenever a message comes: its line is always reread.
- * @param {ThreadMessage} m a handoff line in a transitional stage
+ * @param {ThreadMessage} m
  * @param {number} now
- * @param {Map<number, { stage: string, since: number }>} seenStages updated here
+ * @param {Map<number, { stage: string, since: number }>} seenStages
  * @returns {boolean}
  */
 function awaitsHandoffStage(m, now, seenStages) {
@@ -392,16 +310,12 @@ function awaitsHandoffStage(m, now, seenStages) {
   return now - seen.since <= HANDOFF_REREAD_MS;
 }
 
+// Add 60s margin to server grouping window for clock drift.
 /**
- * The grouped lines an addition can still rewrite in place (the server extends them for
- * `windowSeconds` seconds after their last addition, `pieces.regroupement_s`): the open thread
- * rereads them. A one-minute margin covers clock drift. Handoff lines in a transitional stage
- * are reread too (awaitsHandoffStage). Returns their ids.
  * @param {ThreadMessage[] | null | undefined} messageList
  * @param {number} now
  * @param {number} [windowSeconds]
- * @param {Map<number, { stage: string, since: number }>} [seenStages] kept by the screen from
- *   one call to the next
+ * @param {Map<number, { stage: string, since: number }>} [seenStages]
  * @returns {number[]}
  */
 export function linesToReread(messageList, now, windowSeconds = 300, seenStages = new Map()) {
@@ -420,11 +334,9 @@ export function linesToReread(messageList, now, windowSeconds = 300, seenStages 
 }
 
 
+// Reuse rendered media nodes across redraws so reloading images/diagrams
+// do not collapse to 0px and cause scroll jumps.
 /**
- * The rendered bodies of a document, kept from one rendering to the next: a recreated image
- * or diagram starts again at zero height while loading, and the scroll put back on the
- * shortened column jumps. `take(key, run)` returns the element kept under `key`, else
- * makes it; `render(drawing)`: a full rendering, which forgets what it did not show.
  * @returns {KeptRenders}
  */
 export function keptRenders() {
@@ -452,8 +364,6 @@ export function keptRenders() {
 
 
 /**
- * The key of a rendered text: the block, how it is rendered and the text itself (a changed
- * text renders anew).
  * @param {number | string} id
  * @param {string} cssClass
  * @param {string | null | undefined} text
@@ -463,8 +373,6 @@ export const textKey = (id, cssClass, text) => `t${id}|${cssClass}|${text == nul
 
 
 /**
- * The key of an attachment frame: the block, the attachment, whether it shows as an image,
- * whether it is deleted.
  * @param {DeckBlock | null | undefined} b
  * @returns {string}
  */
@@ -472,17 +380,13 @@ export function attachmentKey(b) {
   /** @type {Partial<DeckAttachment>} */
   const p = (b && b.attachment) || {};
   const image = !!(p.type && String(p.type).startsWith('image/') && !p.deleted);
-  // the card of a PDF or archive carries the caption
   const leg = attachmentKind(b) === 'fichier' ? `|${b && b.caption || ''}` : '';
   return `p${b && b.id}|${p.id}|${image ? 1 : 0}|${p.deleted ? 1 : 0}${leg}`;
 }
 
 
+// At scroll end, select the last block since short trailing blocks never reach the reading line.
 /**
- * The block being read: the last whose top passed the reading line; before the first, the
- * first; at the end of scrolling, the last (a short block at the end of the page never
- * reaches the line). `boxes`: [{ id, top }] in page order, `top` measured from the top of
- * the visible zone.
  * @param {{ id: number, top: number }[] | null | undefined} boxes
  * @param {number} line
  * @param {boolean} atEnd
@@ -501,12 +405,6 @@ export function readBlock(boxes, line, atEnd) {
 
 
 /**
- * The markers of what is being read before a rendering. `items`: [{ key, top }] in page
- * order, `top` measured from the top of the visible zone of `height` px; `preferred`: the
- * key of the passage being commented. Returns, in the order to try them: the commented
- * passage if on screen, then the elements starting on screen, from top to bottom (12 at
- * most); none starts on screen (a long paragraph): the last started above, the innermost.
- * Each keeps its rank.
  * @param {ReadingItem[] | null | undefined} items
  * @param {number} height
  * @param {string | null} [preferred]
@@ -524,9 +422,6 @@ export function readingMarkers(items, height, preferred = null) {
 
 
 /**
- * How much what was being read moved on screen after the rendering: the first marker found
- * again (same key, nearest rank) tells the gap; none found again (the read text changed):
- * null, the scroll stays.
  * @param {ReadingMarker[] | null | undefined} markers
  * @param {ReadingItem[] | null | undefined} items
  * @returns {number | null}
@@ -547,8 +442,6 @@ export function readOffset(markers, items) {
 
 
 /**
- * The name of a block to read in the summary: its Markdown title if it starts with one,
- * short or long; null otherwise.
  * @param {DeckBlock | null | undefined} b
  * @returns {string | null}
  */
@@ -559,10 +452,8 @@ export function readingTitle(b) {
 }
 
 
+// Ramp reading line down to the bottom near scroll end so trailing blocks still highlight.
 /**
- * The reading line of a zone of `height` px: a third, 160 px at most. On the last screen of
- * scrolling (`scroll` over `max`), it moves down to the bottom of the zone: the blocks at the
- * end of the page, which never go up to it, each light in turn.
  * @param {number} height
  * @param {number} [scroll]
  * @param {number} [max]
@@ -579,7 +470,6 @@ export function readingLine(height, scroll = 0, max = 0) {
 
 
 /**
- * The header of a document to read, said once: "author · date · N blocks".
  * @param {unknown} name
  * @param {unknown} whenAt
  * @param {number} n

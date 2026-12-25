@@ -1,39 +1,21 @@
-/*
- * Odea v2 — the user's interface, auto-handoff-pure.js:
- * automatic handoff above a context threshold: the logic without DOM or network: the header
- * button (state and threshold), the threshold menu, the day's counter, the "auto handoff"
- * tag of Sessions and the mention of the "X handed off by Y" line in a thread.
- *
- * Data: GET /api/v3/ui/settings/auto-handoff → `{active, threshold, default, min, max, proposed,
- * tools, today}`; the Sessions view serves the same object (`auto_handoff`) and, per
- * session, `handoff.trigger` and `takeover_of.trigger`.
- */
-
 // @ts-check
 
 /**
- * The auto-handoff setting of GET /api/v3/ui/settings/auto-handoff, generated from the Go types.
  * @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/settings/auto-handoff'>} AutoHandoffSettings
  */
 
 /**
- * A session row of the Sessions view, for its ⋯ menu and tags.
  * @typedef {import('./session-row-pure.js').SessionLine} SessionLine
  */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 
-/** "300 k": a number of tokens in thousands. */
 /** @param {number|null|undefined} n @returns {string} */
 export function k(n) {
   if (n == null || !Number.isFinite(Number(n))) return '?';
   return `${Math.round(Number(n) / 1000)} k`;
 }
 
-/**
- * The header button: `{texte, etat, titre}`: state (on/off) and threshold, readable at a
- * glance. Null without a setting read.
- */
 /**
  * @param {AutoHandoffSettings|null|undefined} r
  * @returns {{texte: string, etat: string, titre: string}|null}
@@ -49,17 +31,12 @@ export function button(r) {
   return { texte: text, etat: state, titre: title };
 }
 
-/** "2 automatic handoffs today" (nothing at 0). */
 /** @param {number|null|undefined} n @returns {string} */
 export function counter(n) {
   if (!n) return '';
   return tn('ra.today', n);
 }
 
-/**
- * The menu thresholds: those proposed by the server, plus the set threshold if missing;
- * sorted. `[{valeur, texte, choisi, defaut}]`.
- */
 /**
  * @param {AutoHandoffSettings|null|undefined} r
  * @returns {Array.<{valeur: number, texte: string, choisi: boolean, defaut: boolean}>}
@@ -72,14 +49,12 @@ export function thresholds(r) {
     choisi: v === r.threshold, defaut: v === r.default }));
 }
 
-/** What the menu says under the switch. */
 /** @param {AutoHandoffSettings|null|undefined} r @returns {string} */
 export function explanation(r) {
   if (!r) return '';
   return tp('ra.explain', { seuil: k(r.threshold) });
 }
 
-/** The row tags (Sessions view): `[{texte, titre}]`. */
 /**
  * @param {SessionLine|null|undefined} s
  * @returns {Array.<{texte: string, titre: string}>}
@@ -98,10 +73,6 @@ export function tags(s) {
 }
 
 /**
- * The mention of an "X handed off by Y" line (event `invitation`, `par: relais`): "automatic
- * handoff, 312 k > 300 k", or null.
- */
-/**
  * @param {{trigger?: string, context?: number, threshold?: number}|null} d
  * @returns {string|null}
  */
@@ -111,10 +82,6 @@ export function mentionText(d) {
   return tp('ra.mention');
 }
 
-/**
- * The discreet header indicator shown while the owner's wake-ups are paused:
- * `{texte, titre}` when `r.wakeups_paused` is truthy, otherwise null.
- */
 /**
  * @param {AutoHandoffSettings|null|undefined} r
  * @returns {{texte: string, titre: string}|null}
@@ -127,10 +94,6 @@ export function wakeupsPauseIndicator(r) {
   };
 }
 
-/**
- * The "Pause wake-ups" switch state in the quick settings menu:
- * `{actif, label, aide, prochain}`.
- */
 /**
  * @param {AutoHandoffSettings|null|undefined} r
  * @returns {{actif: boolean, label: string, aide: string, prochain: {wakeups_paused: boolean}}}

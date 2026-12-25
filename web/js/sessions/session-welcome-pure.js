@@ -1,17 +1,9 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, session-welcome-pure.js: what the read-only panel
- * "What this agent read" shows of the welcome sheet a session received at its start (its
- * date, size, characters and form), and how a sheet that cannot be read is told. The sheet
- * is text: `welcomeText` returns it as delivered, never rendered. Pure (neither DOM nor
- * network), tested by node --test tests/front/sessions/session-welcome.test.mjs.
- */
 
 import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.js';
 import { formatDateTime, formatInteger, formatSize } from '../core/formats-pure.js';
 
 /**
- * The served welcome sheet of GET /api/v3/sessions/{session_id}/served-welcome.
  * @typedef {object} ServedWelcome
  * @property {number} session_id
  * @property {string} tool
@@ -26,15 +18,11 @@ import { formatDateTime, formatInteger, formatSize } from '../core/formats-pure.
  */
 
 /**
- * How a sheet that cannot be read is told: `none` (no sheet recorded for the session: a text,
- * not an error), `denied` (a session of another account), `signed_out` (the screen says
- * nothing: the session expired), `error` (anything else: shown as an error).
  * @typedef {'none'|'denied'|'signed_out'|'error'} WelcomeOutcome
  */
 
+// Render served welcome sheet verbatim as plain text, never Markdown or HTML.
 /**
- * The sheet exactly as it was delivered: no trimming, no Markdown, no HTML. The panel sets it
- * as text; this is the only value it shows.
  * @param {ServedWelcome} w
  * @returns {string}
  */
@@ -43,8 +31,6 @@ export function welcomeText(w) {
 }
 
 /**
- * How the panel shows the sheet: always as `text` (a preformatted block whose content is set
- * with text, never parsed): a sheet holding HTML or Markdown shows as it was written.
  * @param {ServedWelcome} w
  * @returns {{format: 'text', text: string}}
  */
@@ -53,9 +39,6 @@ export function welcomeView(w) {
 }
 
 /**
- * The line of facts of the panel: when it was received, its size in bytes, its length in
- * characters and its form (the full sheet or the short one). An unreadable date gives an
- * empty `when`, never an error.
  * @param {ServedWelcome} w
  * @param {string|null} [languageCode]
  * @returns {{when: string, size: string, characters: string, form: string}}
@@ -71,9 +54,8 @@ export function welcomeFacts(w, languageCode = currentAppLanguage()) {
   };
 }
 
+// Keep 404 welcome_not_served as a neutral notice rather than an error.
 /**
- * Tells how a failed read of the sheet ends. The server answers 404 with the code
- * `welcome_not_served` when no sheet was recorded for the session.
  * @param {{status?: number, body?: {error?: string}|null}|null|undefined} e
  * @returns {WelcomeOutcome}
  */
@@ -86,8 +68,6 @@ export function welcomeOutcome(e) {
 }
 
 /**
- * The sentence shown in place of the sheet for `none` and `denied`; null for the others
- * (they are shown as errors).
  * @param {WelcomeOutcome} outcome
  * @returns {string|null}
  */

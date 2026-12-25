@@ -1,8 +1,3 @@
-/*
- * Odea v2 — decks-screen-mobile.js: mobile single-card deck rendering, end-of-pile
- * screen, discussion bottom sheet, and block chip/navigation helpers extracted from
- * decks-screen.js.
- */
 
 import { clear, h } from '../core/core.js';
 import { bindDialog } from '../core/dialog.js';
@@ -28,7 +23,6 @@ import { choiceHolder } from './decks-screen-work.js';
 /** @typedef {import('./decks-choices-pure.js').DeckChoice} DeckChoice */
 
 /**
- * What the phone screen draws with.
  * @typedef {{
  *   state: DeckState, center: HTMLElement, stack: HTMLElement, sheet: HTMLElement,
  *   selBar: HTMLElement, mProg: HTMLElement, mSom: HTMLElement, mSec: HTMLElement,
@@ -50,11 +44,7 @@ import { choiceHolder } from './decks-screen-work.js';
  * }} MobileContext
  */
 
-/**
- * The answers of a phone: the column of a computer, as a sheet from the bottom (#2404). Escape,
- * a touch outside and the back gesture close it; the focus goes back to its button.
- * @param {{ answerEl: HTMLElement, actionsM: HTMLElement, state: DeckState, syncBack: () => void, draw: (force?: boolean) => void, answersLabel: () => string }} ctx
- */
+/** @param {{ answerEl: HTMLElement, actionsM: HTMLElement, state: DeckState, syncBack: () => void, draw: (force?: boolean) => void, answersLabel: () => string }} ctx */
 function createAnswerSheet({ answerEl, actionsM, state, syncBack, draw, answersLabel }) {
   const ctrl = bindDialog({
     label: tp('te.answer_aria'),
@@ -77,7 +67,7 @@ function createAnswerSheet({ answerEl, actionsM, state, syncBack, draw, answersL
     },
   });
   return {
-    /** @param {() => void} closeRemarks the remark sheet is closed first: one sheet at a time */
+    /** @param {() => void} closeRemarks */
     open(closeRemarks) {
       if (ctrl.isOpen()) return;
       closeRemarks();
@@ -131,18 +121,14 @@ function createMobileSheetController({ sheet, stack, state, syncBack, drawRemark
   return { openSheet, destroySheet: () => ctrl.destroy() };
 }
 
-// On phones, the card buttons are at the bottom of the screen: the card keeps the rest.
 function withdrawDecision(/** @type {Element} */ c) { const d = c.querySelector(':scope > .trv-dec'); if (d) d.remove(); }
 
 /** What the page draws with: the screen, and the sheets it opens. @typedef {MobileContext & { openSheet: (open: boolean) => void, openAnswers: () => void }} PageContext */
 
-/**
- * The finger: the card follows it, then turns or comes back.
- * @param {MobileContext} ctx
- */
+/** @param {MobileContext} ctx */
 function followFinger({ stack, state, turnCard }) {
   let departure = /** @type {{ x: number, y: number, id: number, bouge: boolean } | null} */ (null);
-  // a table or a code block wider than the card keeps the finger to scroll sideways
+  // Let horizontally scrollable tables/code keep pointer gestures.
   const wide = (/** @type {Element} */ el) => {
     for (let x = /** @type {Element | null} */ (el); x && x !== stack; x = x.parentElement) {
       if (x.scrollWidth > x.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(x).overflowX)) return true;
@@ -151,8 +137,7 @@ function followFinger({ stack, state, turnCard }) {
   };
   stack.addEventListener('pointerdown', (ev) => {
     if (ev.pointerType === 'mouse' || state.mode !== 'mobile') return;
-    // the image (viewer button) lets the gesture go: a simple tap enlarges it, a swipe
-    // turns
+    // Allow swipe/tap gestures to start on attachment image frames.
     const target = /** @type {Element} */ (ev.target);
     const blocked = target.closest && target.closest('button, a, textarea, input');
     if ((blocked && !blocked.classList.contains('attachment-frame')) || wide(target)) { departure = null; return; }
@@ -172,7 +157,8 @@ function followFinger({ stack, state, turnCard }) {
     departure = null;
     const c = /** @type {HTMLElement | null} */ (stack.querySelector('.trv-card'));
     if (c) c.style.removeProperty('transform');
-    if (moves) { // a swipe, even too short to turn, does not open the viewer
+    // Swallow click after pointer move so short swipes never open the viewer.
+    if (moves) {
       const swallowed = (/** @type {Event} */ e) => { e.stopPropagation(); e.preventDefault(); };
       stack.addEventListener('click', swallowed, { capture: true, once: true });
       setTimeout(() => stack.removeEventListener('click', swallowed, { capture: true }), 400);
@@ -184,7 +170,6 @@ function followFinger({ stack, state, turnCard }) {
 }
 
 /**
- * The title of the section the shown card belongs to, with its remarks and its attachment.
  * @param {MobileContext} ctx
  * @param {DeckView} v
  * @param {ScreenBlock | null} b
@@ -198,7 +183,6 @@ function drawSectionTitle({ state, mSec, brs, readOnlyReasonFor, blockActions, c
       const n = (s.head.remarks || []).length;
       const secRo = readOnlyReasonFor(s.head);
       const secRqState = blockCommentButtonState({ readOnlyReason: secRo, remarkCount: n });
-      // the section title receives remarks too
       const rq = h('button', { class: 'trv-rq trv-m-sec-rq', type: 'button', disabled: secRqState.disabled,
         title: secRo ? secRqState.title : tp('te.sec_remarks_tip'),
         'aria-label': `${tp('te.sec_remarks_tip')} : ${remarksLabel(n)}` },
@@ -210,7 +194,6 @@ function drawSectionTitle({ state, mSec, brs, readOnlyReasonFor, blockActions, c
         state.composerSig = '';
         chooseHeader(id);
       });
-      // the section attachment (the context image) under its text
       mSec.append(...[h('div', { class: 'trv-m-sec-t' }, h('b', { text: s.title }), blockActions(s.head), rq),
         remainder ? h('div', { class: 'msg-body trv-md' }, renderText(remainder)) : null,
         sectionAttachment(s.head)].filter(Boolean));
@@ -218,7 +201,6 @@ function drawSectionTitle({ state, mSec, brs, readOnlyReasonFor, blockActions, c
 }
 
 /**
- * The choices set by the agent, written out.
  * @param {MobileContext} ctx
  * @param {{ b: ScreenBlock, ch: DeckChoice[], frozen: boolean, roReason: string }} shown
  */
@@ -263,8 +245,6 @@ function fitChoices({ actionsM, stack, row1, mChoice, rqB, answers }) {
 }
 
 /**
- * The row of the arrows and "Your answers": the previous panel, the answers, the next panel
- * (inactive at the end of the pile).
  * @param {{ turnCard: (direction: number) => void, openAnswers: () => void, answersLabel: () => string, atEnd: boolean }} o
  * @returns {{ row: HTMLElement, answers: HTMLElement }}
  */
@@ -340,10 +320,7 @@ export function drawCardButtons(ctx, b, ch) {
   fitChoices({ actionsM, stack, row1, mChoice, rqB, answers });
 }
 
-/**
- * The end of the pile and the phone page of one card.
- * @param {PageContext} ctx
- */
+/** @param {PageContext} ctx */
 function createPage(ctx) {
   const {
     state, stack, mProg, mSom, mSec, filterM, actionsM, block, choice, words,
@@ -351,17 +328,12 @@ function createPage(ctx) {
   } = ctx;
   const endRow = () => arrowRow({ turnCard, openAnswers, answersLabel, atEnd: true }).row;
 
-  /**
-   * The end of the pile: "Everything is decided.", or what remains, and the blocks put later
-   * to come back to.
-   */
   function drawEnd() {
     const f = stackBottom(aShow(), state.later, choice());
     mSec.hidden = true;
     const review = (/** @type {number} */ id) => { state.atEnd = false; state.filter = 'tout'; choose(id, false); };
     const takeBack = h('button', { class: 'btn trv-end-b', type: 'button', text: tp('te.review_start'), dataset: { f: 'fin' } });
     takeBack.addEventListener('click', () => { state.atEnd = false; const l = ids(); if (l.length) review(l[0]); else draw(true); });
-    // a deck that asks choices ends on the human's answers
     const where = answerElsewhere(state.doc);
     if (where) {
       stack.appendChild(h('div', { class: 'trv-end' }, whereToAnswer(where), takeBack));
@@ -395,7 +367,7 @@ function createPage(ctx) {
     const b = block(state.current);
     const ch = blockChoices(choiceHolder(b));
     const bi = summary(state.blocks, choice());
-    const later = stackBottom(state.blocks, state.later, choice()).later.length; // set aside and still to see
+    const later = stackBottom(state.blocks, state.later, choice()).later.length;
     const toDecide = bi.total > 0;
     clear(mProg);
     mProg.hidden = false;
@@ -407,13 +379,11 @@ function createPage(ctx) {
     const ban = banner(v);
     const banBr = draftBanner(v);
     clear(filterM);
-    // empty: the banners take the card's place
     const filterTop = v.cards.length ? [ban, banBr].filter(Boolean) : [];
     filterM.hidden = !filterTop.length;
     filterM.append(.../** @type {Node[]} */ (filterTop));
     drawSectionTitle(ctx, v, b);
-    // the same card redrawn keeps the place where it was being read; another starts at its
-    // top
+    // Preserve scroll position when redrawing the same card; reset for a new card.
     const pScroll = stack.scrollTop;
     const sameCard = !!b && !state.atEnd && stack.dataset.bloc === String(b.id);
     stack.dataset.bloc = b && !state.atEnd ? String(b.id) : '';
@@ -432,7 +402,6 @@ function createPage(ctx) {
     stack.appendChild(c);
     stack.scrollTop = sameCard ? pScroll : 0;
     setTimeout(() => { delete stack.dataset.sens; }, 250);
-    // a diagram in the card is drawn as on the desktop: the same pass as the other screens
     renderMermaid();
     drawCardButtons(ctx, b, ch);
   }
@@ -440,10 +409,7 @@ function createPage(ctx) {
   return drawMobile;
 }
 
-/**
- * The chip of the remark input, the link to a block, and showing it.
- * @param {MobileContext} ctx
- */
+/** @param {MobileContext} ctx */
 function createBlockTargets({ state, center, block, panelOf, words, choose, draw, drawRemarks, focusInput, ids, visible }) {
   function withdrawChip() {
     state.target = null;
@@ -452,7 +418,6 @@ function createBlockTargets({ state, center, block, panelOf, words, choose, draw
     focusInput();
   }
 
-  /** The "on block #N ✕" chip: removing it brings the input back to the document. */
   function blockChip(/** @type {ScreenBlock} */ b) {
     const x = h('button', { class: 'trv-chip', type: 'button',
       'aria-label': tp('te.chip_remove_aria', { id: b.id }),
@@ -463,14 +428,13 @@ function createBlockTargets({ state, center, block, panelOf, words, choose, draw
     return x;
   }
 
-  /** Scroll to the block and highlight it. The input does not change. */
   function showBlock(/** @type {number} */ id) {
     const b = block(id);
     if (!b) return;
     state.atEnd = false;
     const seen = ids().includes(panelOf(id))
       || (isHeader(b) && visible().sections.some((s) => s.head && s.head.id === id));
-    // a block from before the feedback, targeted from the discussion: everything comes back
+    // Clear active filter and sinceFeedback when jumping to a block from discussion.
     if (!seen) { state.filter = 'tout'; state.sinceFeedback = false; }
     if (isHeader(b) && !(state.mode === 'mobile' && ids().includes(id))) {
       state.sectionHeader = id;
@@ -496,7 +460,6 @@ export function createDeckMobile(ctx) {
   const answers = createAnswerSheet(ctx);
   const { openSheet, destroySheet } = createMobileSheetController({ ...ctx, closeAnswers: answers.close });
   const openAnswers = () => answers.open(() => openSheet(false));
-  // the page is drawn with the sheet it opens
   const drawMobile = createPage({ ...ctx, openSheet, openAnswers });
   const { blockChip, showBlock, blockLink } = createBlockTargets(ctx);
   return { drawMobile, openSheet, destroySheet: () => { answers.destroy(); destroySheet(); }, closeAnswers: answers.close, blockChip, showBlock, blockLink };

@@ -1,8 +1,3 @@
-/*
- * Odea v2 — decks-screen-card-passages.js: text selection, floating "Comment"
- * action, passage quote helpers, and anchored passage highlights inside deck cards,
- * extracted from decks-screen.js.
- */
 
 import { h } from '../core/core.js';
 import {
@@ -15,7 +10,6 @@ import { onlyOpenField } from './decks-fields-pure.js';
 /** @typedef {import('./decks-screen-shared.js').PassageSelection} PassageSelection */
 
 /**
- * What `createCardPassages` receives, and what its functions share.
  * @typedef {Pick<DeckDeps, 'state' | 'center' | 'stack' | 'cardFlow' | 'selBar' | 'canWrite' | 'block' | 'readOnlyReasonFor' | 'textModel' | 'openSheet' | 'choose' | 'draw' | 'openBlockModal' | 'showBar'>} CardPassagesArgs
  * @typedef {CardPassagesArgs & Pick<DeckDeps, 'commentPassage' | 'openPassageDiscussion' | 'passageQuote' | 'pendingPassage' | 'paintCardPassages'> & { cardSel: PassageSelection | null, cardSelTimer: ReturnType<typeof setTimeout> | undefined,
  *   cardBody: (...args: Parameters<((a0: Element) => void)>) => ReturnType<typeof cardBodyOf>,
@@ -30,7 +24,6 @@ import { onlyOpenField } from './decks-fields-pure.js';
  */
 
 /**
- * The rendered text of a block card, where a passage can be selected.
  * @param {CardPassagesCtx} ctx
  * @param {Element} art
  */
@@ -39,7 +32,6 @@ function cardBodyOf(ctx, art) {
 }
 
 /**
- * The selection, if it fits within the text of one block card that can receive a remark.
  * @param {CardPassagesCtx} ctx
  * @param {HTMLElement} zone
  */
@@ -73,10 +65,7 @@ function hideCardFlowOf(ctx) {
   cardFlow.hidden = true; ctx.cardSel = null;
 }
 
-/**
- * Desktop: "Comment" above the first line of the selection.
- * @param {CardPassagesCtx} ctx
- */
+/** @param {CardPassagesCtx} ctx */
 function updateCardSelectionOf(ctx) {
   const { state, center, cardFlow, cardSelection, hideCardFlow } = ctx;
   if (state.unmounted || state.mode !== 'bureau') return;
@@ -90,10 +79,8 @@ function updateCardSelectionOf(ctx) {
   cardFlow.style.top = `${Math.round(Math.max(8, l.top - cardFlow.offsetHeight - 10))}px`;
 }
 
-// the button is fixed to the screen: any scroll (the column or the page) puts it away
-/**
- * @param {CardPassagesCtx} ctx
- */
+// Hide fixed floating comment button on any scroll.
+/** @param {CardPassagesCtx} ctx */
 function onCardScrollOf(ctx) {
   const { cardFlow, hideCardFlow } = ctx;
   if (!cardFlow.hidden) hideCardFlow();
@@ -108,10 +95,7 @@ function onCardPressOf(ctx, ev) {
   if (!cardFlow.hidden && !(/** @type {Element} */ (ev.target).closest && /** @type {Element} */ (ev.target).closest('.trv-flow'))) hideCardFlow();
 }
 
-// phones: the selection shows the "Comment" bar
-/**
- * @param {CardPassagesCtx} ctx
- */
+/** @param {CardPassagesCtx} ctx */
 function onCardSelectionOf(ctx) {
   const { state, stack, selBar, showBar, cardSelection } = ctx;
   if (state.unmounted || state.mode !== 'mobile' || state.sheetOpen) return;
@@ -122,7 +106,6 @@ function onCardSelectionOf(ctx) {
 }
 
 /**
- * Opens the input of the block on the selected passage, which it quotes.
  * @param {CardPassagesCtx} ctx
  * @param {PassageSelection | null} sel
  */
@@ -161,7 +144,6 @@ function commentCurrentCardSelectionOf(ctx) {
 }
 
 /**
- * A highlighted passage opens the discussion of its block.
  * @param {CardPassagesCtx} ctx
  * @param {number} id
  */
@@ -175,7 +157,6 @@ function openPassageDiscussionOf(ctx, id) {
 }
 
 /**
- * The quote of a passage, above an input or a remark.
  * @param {CardPassagesCtx} ctx
  * @param {{ quote?: unknown } | null | undefined} anchor
  * @param {number} n
@@ -187,7 +168,6 @@ function passageQuoteOf(ctx, anchor, n, cls = 'trv-pc-quoted') {
 }
 
 /**
- * The passage awaiting its remark on block `id`, if any.
  * @param {CardPassagesCtx} ctx
  * @param {number} id
  */
@@ -196,9 +176,8 @@ function pendingPassageOf(ctx, id) {
   return (state.cardPassage && state.cardPassage.block === id ? state.cardPassage : null);
 }
 
+// Clear previous passage marks before repainting because DOM bodies are reused.
 /**
- * Highlights, in each block card of `zone`, the passages its open remarks are anchored on
- * (decks-pure `passageMarks`); a rendering reuses the bodies, so the old marks go first.
  * @param {CardPassagesCtx} ctx
  * @param {HTMLElement} zone
  */
@@ -214,14 +193,11 @@ function paintCardPassagesOf(ctx, zone) {
     }
     const b = block(Number(/** @type {HTMLElement} */ (art).dataset.bloc));
     if (!b || b.type === 'attachment' || isSection(b)) continue;
-    // a remark the server lists carries its id
     const rs = /** @type {(import('./decks-blocks-pure.js').BlockRemark & { id: number })[]} */ ((b.remarks || []).filter((r) => r && r.anchor && r.anchor.quote));
     if (!rs.length) continue;
     const m = textModel(body);
-    // a server anchor quotes a string, which the block's open remark type does not say
     const marks = passageMarks(m.text, /** @type {Parameters<typeof passageMarks>[1]} */ (rs));
-    // from the last passage to the first, and in each from its last node: a cut node keeps
-    // its beginning, earlier offsets stay right
+    // Split text nodes right-to-left so earlier character offsets remain valid.
     for (let k = marks.length - 1; k >= 0; k--) {
       const p = marks[k];
       for (let i = m.nodes.length - 1; i >= 0; i--) {
@@ -231,7 +207,6 @@ function paintCardPassagesOf(ctx, zone) {
         if (cut.to < n.data.length) n.splitText(cut.to);
         const mid = cut.from > 0 ? n.splitText(cut.from) : n;
         const mk = h('mark', { class: 'trv-pas', title: remarksLabel(p.ids.length) });
-        // the node was just read inside the block body: it has a parent
         /** @type {ParentNode} */ (mid.parentNode).insertBefore(mk, mid);
         mk.appendChild(mid);
       }
@@ -255,7 +230,6 @@ export function createCardPassages({
   state, center, stack, cardFlow, selBar, canWrite, block, readOnlyReasonFor,
   textModel, openSheet, choose, draw, openBlockModal, showBar,
 }) {
-  // the methods join just below
   const ctx = /** @type {CardPassagesCtx} */ ({ state, center, stack, cardFlow, selBar, canWrite, block, readOnlyReasonFor, textModel, openSheet, choose, draw, openBlockModal, showBar, cardSel: null, cardSelTimer: undefined });
   /** @type {CardPassagesCtx['cardBody']} */
   const cardBody = (art) => cardBodyOf(ctx, art);

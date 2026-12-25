@@ -1,10 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — decks-proposals-pure.js: the proposals on a deck block (server v65): the correction of a block, the
- * diff of a proposal, the versions of a block.
- *
- * Pure logic: neither DOM nor network.
- */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { WORDS } from '../documents/documents-pure.js';
@@ -13,28 +7,18 @@ import { lines } from './decks-blocks-pure.js';
 import { CAPTION_MAX } from './decks-attachments-pure.js';
 import { SECTION_DESCRIPTION_MAX, SECTION_TITLE_MAX } from './decks-filing-pure.js';
 
-/** The server bounds (domain/decks.CONTENU_MAX, domain/proposals.MOTIF_MAX). */
-// -- proposals (server v65) -----------------------------------------
-// The human corrects a block: their correction applies right away. An agent's proposal is
-// read as a diff, then accepted or refused.
-
-/** The server bounds (domain/decks.CONTENU_MAX, domain/proposals.MOTIF_MAX). */
-
 export const CONTENT_MAX = 100000;
 
 
 export const REASON_MAX = 500;
 
 
-/** The server knows proposals: the block carries `open_proposals`. */
 export function proposable(b) { return !!b && Array.isArray(b.open_proposals); }
 
 
-/** The ids of the block's open proposals; [] without a v65 server. */
 export function openOnesOf(b) { return proposable(b) ? b.open_proposals.filter(Number.isInteger) : []; }
 
 
-/** The number of open proposals of a document (its view carries it, v65). */
 export function documentProposals(doc) {
   return doc && Number.isInteger(doc.open_proposals) ? doc.open_proposals : 0;
 }
@@ -49,31 +33,23 @@ export const correctPath = (tid, id) => `/api/v3/ui/threads/${tid}/blocks/${id}/
 export const proposalPath = (tid, p) => `/api/v3/threads/${tid}/proposals/${p}`;
 
 
-/** `action`: accept | reject. */
 export const decidePath = (tid, p, action) => `/api/v3/ui/threads/${tid}/proposals/${p}/${action}`;
 
 
 export const versionsPath = (tid, id) => `/api/v3/threads/${tid}/blocks/${id}/versions`;
 
 
-/** The field a correction changes: the caption of an attachment, the text otherwise. */
 export function correctedField(b) { return b && b.type === 'attachment' ? 'caption' : 'content'; }
 
-/** Whether a block's correction edits its caption (single-line input) rather than content. */
 export function isCaptionCorrection(b) { return correctedField(b) === 'caption'; }
 
 
-/** The starting text of a correction. */
 export function textToCorrect(b) {
   if (!b) return '';
   return String((correctedField(b) === 'caption' ? b.caption : b.content) || '');
 }
 
 
-/**
- * What a section admits (domain/decks.valider_section): the title of the first line
- * without its `#`, the description below.
- */
 function sectionRefusal(t) {
   const l = t.split('\n');
   const i = l.findIndex((x) => x.trim());
@@ -88,11 +64,6 @@ function sectionRefusal(t) {
 }
 
 
-/**
- * The body of `POST /api/v3/ui/…/blocks/{n}/proposals`: the version read, the corrected
- * field, the reason if said; `{ erreur }` if the server would refuse it, or if there is
- * nothing to send.
- */
 export function correctionBody(b, text, reason) {
   const field = correctedField(b);
   const t = field === 'caption' ? String(text || '').trim() : String(text || '').replace(/\r\n?/g, '\n');
@@ -110,10 +81,6 @@ export function correctionBody(b, text, reason) {
 }
 
 
-/**
- * The server's unified diff as lines: `ajout`, `retrait`, `contexte`, and `saut` between two
- * hunks; file headers are removed.
- */
 export function diffLines(diff) {
   const out = [];
   let chunkList = 0;
@@ -126,7 +93,6 @@ export function diffLines(diff) {
     const c = l[0];
     out.push({ genre: c === '+' ? 'ajout' : c === '-' ? 'retrait' : 'contexte', texte: l.slice(1) });
   }
-  // a replaced line reads "− then +", like a unified diff
   const row = [];
   for (let i = 0; i <= out.length; i++) {
     const x = out[i];
@@ -146,11 +112,6 @@ export function diffSummary(lines) {
 }
 
 
-/**
- * Pure line-by-line diff between a previous block version and the current text.
- * Returns { ajouts, retraits, lines } using the same line genres ('ajout', 'retrait', 'contexte')
- * as server proposal diffs, capped to keep large blocks fast.
- */
 export function blockLineDiff(oldText, newText) {
   const a = String(oldText || '').replace(/\r\n?/g, '\n').split('\n');
   const b = String(newText || '').replace(/\r\n?/g, '\n').split('\n');
@@ -159,7 +120,7 @@ export function blockLineDiff(oldText, newText) {
   }
   const m = a.length;
   const n = b.length;
-  // Fast fallback for very large blocks (> 200 lines each): trim shared prefix/suffix.
+  // Avoid quadratic DP cost on blocks over 200 lines.
   if (m * n > 40000) {
     let p = 0;
     while (p < m && p < n && a[p] === b[p]) p++;
@@ -171,7 +132,6 @@ export function blockLineDiff(oldText, newText) {
     for (let j = p; j <= sb; j++) lines.push({ genre: 'ajout', texte: b[j] });
     return { ...diffSummary(lines), lines };
   }
-  // Standard LCS DP table.
   const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
   for (let i = m - 1; i >= 0; i--) {
     for (let j = n - 1; j >= 0; j--) {
@@ -188,7 +148,6 @@ export function blockLineDiff(oldText, newText) {
   }
   while (i < m) raw.push({ genre: 'retrait', texte: a[i++] });
   while (j < n) raw.push({ genre: 'ajout', texte: b[j++] });
-  // Keep only changed lines plus 1 line of surrounding context.
   const keep = new Set();
   for (let k = 0; k < raw.length; k++) {
     if (raw[k].genre !== 'contexte') {
@@ -209,7 +168,6 @@ export function blockLineDiff(oldText, newText) {
 }
 
 
-/** "Nexus proposes a change"; `nommer(auteur)`: authorName. */
 export function proposalTitle(p, nameIt) {
   let who = '';
   try { who = p && p.author && nameIt ? String(nameIt(p.author) || '').trim() : ''; } catch (x) { who = ''; }
@@ -217,27 +175,18 @@ export function proposalTitle(p, nameIt) {
 }
 
 
-/**
- * A proposal open on a block version that is no longer current: it can no longer be
- * accepted, only refused. null otherwise.
- */
 export function staleNotice(p) {
   if (!p || !p.stale) return null;
   return tp('trv.prop_stale', { base: p.base_version, cur: p.block_version });
 }
 
 
-/** Open: still to be decided. */
 export function decidableItem(p) { return !!p && p.state === 'open'; }
 
 
 const CLOSED_STATES = { accepted: 'trv.prop_accepted', rejected: 'trv.prop_refused', withdrawn: 'trv.prop_withdrawn' };
 
 
-/**
- * A refusal of a correction, an acceptance or a refusal, in plain words. `m`: the words of
- * what is written (`wordsOf`).
- */
 export function proposalRefusal(e, m = WORDS.assemblage) {
   const b = (e && e.body) || {};
   if (e && e.status === 0) return tp('trv.err_no_reply');
@@ -254,10 +203,6 @@ export function proposalRefusal(e, m = WORDS.assemblage) {
 }
 
 
-/**
- * The current block of a "stale" refusal (409 `stale_version` of a correction,
- * `proposal_stale` of an acceptance); null otherwise.
- */
 export function staleState(e) {
   const b = e && e.body;
   if (!e || e.status !== 409 || !b || !b.block || !['stale_version', 'proposal_stale'].includes(b.error)) return null;
@@ -268,10 +213,6 @@ export function staleState(e) {
 const VERSION_ACTIONS = { add: 'trv.ver_added', edit: 'trv.ver_edited', move: 'trv.ver_moved', archive: 'trv.ver_archived', restore: 'trv.ver_restored' };
 
 
-/**
- * A version of a block's history: `quoi` ("Changed by Alice", "Kept by Alice") and, from a
- * proposal, `proposition`.
- */
 export function versionLine(v, nameIt, choice = DEFAULT_CHOICE) {
   let who = '';
   try { who = v && v.by && nameIt ? String(nameIt(v.by) || '').trim() : ''; } catch (x) { who = ''; }
@@ -282,13 +223,11 @@ export function versionLine(v, nameIt, choice = DEFAULT_CHOICE) {
 }
 
 
-/** Versions, most recent first. */
 export function recentVersions(versions) {
   return [...(versions || [])].sort((a, b) => b.version - a.version);
 }
 
 /**
- * Versions array from a block versions response (`versions` with legacy `items` fallback).
  * @template T
  * @param {{ versions?: T[], items?: T[] } | null | undefined} response
  * @returns {T[]}
@@ -298,7 +237,6 @@ export function responseVersions(response) {
 }
 
 /**
- * Whether a block version carries an attachment (`attachment` with legacy `piece_id` fallback).
  * @param {{ attachment?: unknown, piece_id?: unknown } | null | undefined} version
  * @returns {boolean}
  */
