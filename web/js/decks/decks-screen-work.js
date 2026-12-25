@@ -80,8 +80,8 @@ import { REREAD_MS, BUREAU_WIDTH, ic, localStorage } from './decks-screen-shared
  *   boardColumnCount: number | null, imgSize: 's' | 'm' | 'l', hideDiff: boolean,
  *   silentChoices: number, feedbackSent: boolean, openInputs: Set<number>, modalBlock: number | null,
  *   typedAnchors: Map<number, unknown>,
- *   selectedRound: number | null, latestRound: number,
- *   allRounds: NonNullable<DeckDetail['rounds']>, seenAt?: string,
+ *   selectedRound: number | null, heldRound: number | null, latestRound: number,
+ *   seenAt?: string,
  * }} DeckState
  */
 
@@ -133,7 +133,7 @@ export function createWorkState() {
     // unified Document (single view + image size S/M/L, Diff, silent pass)
     forcedMode: null, boardColumnCount: null, imgSize: keptImageSize(), hideDiff: true, silentChoices: 0, feedbackSent: false, openInputs: new Set(), modalBlock: null,
     // multi-round review tabs: null = latest round, integer < latestRound = read-only historical round
-    selectedRound: null, latestRound: 1, allRounds: [],
+    selectedRound: null, heldRound: null, latestRound: 1,
   };
 }
 
@@ -206,7 +206,7 @@ export function buildWorkDom(hostName, state, withoutBack, bar, topControls, dom
   const mobile = h('div', { class: 'trv-mobile' }, mProg, filterM, mSom, mSec, stack, actionsM);
   const lineState = h('div', { class: 'trv-state faint', role: 'status' }, tp('common.loading'));
   const docBanner = h('div', { class: 'doc-archive-host' });
-  const roundTabsEl = h('div', { class: 'trv-rounds', role: 'tablist', 'aria-label': tp('te.rounds_aria'), hidden: true });
+  const roundTabsEl = h('div', { class: 'trv-rounds', 'aria-label': tp('te.rounds_aria'), hidden: true });
   const answerEl = h('section', { class: 'trv-answer', 'aria-label': tp('te.answer_aria'), hidden: true });
   const visitLine = h('p', { class: 'trv-whats-new', role: 'status', hidden: true });
   const backLine = h('div', { class: 'trv-since', role: 'status', hidden: true });

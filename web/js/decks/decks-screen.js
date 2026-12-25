@@ -174,7 +174,7 @@ export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountO
     state, tid, docId, hostName, frameCenter: dom.frameCenter, center: dom.center, box: dom.box, tray: dom.tray, veil: dom.veil, entry: dom.entry, canWrite, draw: (...a) => draw(...a), choose: (...a) => choose(...a), read,
   });
   const { drawRoundTabs, reopenThread } = createDeckReview({
-    state, roundTabsEl: dom.roundTabsEl, isPastRound, read, local, tid, thread, onThread, lineState: dom.lineState, setBanner, drawActions: () => drawActions(), draw: (...a) => draw(...a), actionError: (...a) => actionError(...a),
+    state, roundTabsEl: dom.roundTabsEl, read, local, tid, thread, onThread, lineState: dom.lineState, setBanner, drawActions: () => drawActions(), draw: (...a) => draw(...a), actionError: (...a) => actionError(...a),
   });
   const { detachAction, actionError, archiveAction, togglePin, listAction, fileUnanswered, exitPast, reclassify, updateNext, goNext, confirmArchiver, drawActions } = createDeckActions({
     tid, docId, state, back, read, words, lineState: dom.lineState, setBanner, signalDoc, draw: (...a) => draw(...a), drawMenu: () => drawMenu(), local, brs, sendRemark: (...a) => sendRemark(...a), box: dom.box, canWrite, pinB: dom.pinB, docActions,

@@ -13,6 +13,7 @@ import { blockChoices, conflict, focusAfterDecision, mergeConflict, replaceBlock
 import { tp } from '../i18n/i18n-pure.js';
 import { choiceHolder, screenBlock } from './decks-screen-work.js';
 import { focusOfChosenPanel } from './decks-fields-pure.js';
+import { onVersion } from './decks-version-pure.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
 /** @typedef {import('./decks-screen-work.js').ScreenBlock} ScreenBlock */
@@ -168,7 +169,7 @@ export function createDeckDecide({
     draw();
     try {
       /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status'>} */
-      const r = await api('POST', `/api/v3/ui/threads/${tid}/blocks/${id}/status`, { status, version: b.version, silent: true });
+      const r = await api('POST', onVersion(`/api/v3/ui/threads/${tid}/blocks/${id}/status`, state.doc?.round), { status, version: b.version, silent: true });
       if (r && r.block) {
         state.blocks = replaceBlock(state.blocks, mergeBlockUpdate(block(id), screenBlock(r.block), { preserveProposals: true }));
       }
@@ -223,7 +224,7 @@ export function createDeckDecide({
     const settle = () => { for (const v of verdicts) state.sending.delete(v.block_id); };
     try {
       /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/verdicts'>} */
-      const r = await api('POST', `/api/v3/ui/threads/${tid}/decks/${docId}/verdicts`, { verdicts });
+      const r = await api('POST', onVersion(`/api/v3/ui/threads/${tid}/decks/${docId}/verdicts`, state.doc?.round), { verdicts });
       settle();
       for (const x of (r && r.blocks) || []) {
         state.blocks = replaceBlock(state.blocks, mergeBlockUpdate(block(x.id), screenBlock(x), { preserveProposals: true }));
