@@ -346,7 +346,7 @@ export function keepAlive(tard, aliveList) {
 
 /**
  * Visual and ARIA state of an option button in a "For You" question card:
- * single-choice swaps the letter key for a check and sets `chosen`;
+ * single-choice sets `chosen` and keeps the letter key (the tick means sent, not chosen);
  * multi-choice keeps the letter key and sets `checked`.
  * @param {{ checked?: boolean, multi?: boolean, index?: number, recommended?: boolean }} [opts]
  * @returns {{ chosen: boolean, checked: boolean, keyText: string, ariaPressed: string, titleKey: string }}
@@ -356,7 +356,7 @@ export function optionButtonState({ checked = false, multi = false, index = 0, r
   const isMulti = !!multi;
   const chosen = !isMulti && isChecked;
   const letter = String.fromCharCode(65 + index);
-  const keyText = chosen ? '✓' : letter;
+  const keyText = letter;
   const ariaPressed = String(isChecked);
   const titleKey = isMulti ? 'pt.opt_tip_multi'
     : recommended ? 'pt.opt_tip_reco'
