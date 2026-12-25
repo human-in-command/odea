@@ -75,22 +75,23 @@ cas('an electron stays visible for the full duration of its trip (>= 3 s)', () =
   assert.equal(f.electrons.length, 0, 'le fini est retiré');
 });
 
-cas('a burst on a line: staggered electrons, not a single flash', () => {
+cas('a burst on a line: one electron at a time, each leaving when the previous arrives', () => {
   const f = R.createQueue();
   R.schedule(f, [1, 2, 3].map(() => ({ lien: 'L', sens: 'envoi' })), 0);
   const debuts = f.electrons.map((x) => x.debut);
-  assert.deepEqual(debuts, [0, O.ecartMs, 2 * O.ecartMs]);
-  // halfway through the first one, all three are en route or waiting, distinct
-  const a = R.advance(f, O.ecartMs * 2);
-  assert.equal(a.length, 3);
-  assert.equal(new Set(a.map((x) => x.p.toFixed(3))).size, 3);
+  assert.deepEqual(debuts, [0, O.tripMs, 2 * O.tripMs]);
+  const a = R.advance(f, O.tripMs - 1);
+  assert.equal(a.length, 1);
+  const b = R.advance(f, O.tripMs);
+  assert.equal(b.length, 1);
+  assert.ok(b[0].p < 0.05);
 });
 
 cas('the next electron waits for the previous one even across polls', () => {
   const f = R.createQueue();
   R.schedule(f, [{ lien: 'L', sens: 'envoi' }], 0);
   R.schedule(f, [{ lien: 'L', sens: 'envoi' }], 100);
-  assert.equal(f.electrons[1].debut, O.ecartMs);
+  assert.equal(f.electrons[1].debut, O.tripMs);
 });
 
 cas('both directions and two lines do not wait for each other', () => {
@@ -111,7 +112,7 @@ cas('two beats — delivery leaves when its thread send arrives', () => {
   ], 1000);
   const d = (lien) => f.electrons.filter((x) => x.lien === lien).map((x) => x.debut);
   assert.deepEqual(d('A'), [1000]);
-  assert.deepEqual(d('S'), [1000 + O.tripMs, 1000 + O.tripMs + O.ecartMs]);
+  assert.deepEqual(d('S'), [1000 + O.tripMs, 1000 + 2 * O.tripMs]);
   assert.deepEqual(d('H'), [1000 + O.tripMs]);
   assert.deepEqual(d('T'), [1000]);
   // the send touches the thread (p = 1) at the moment the delivery leaves it (p = 1)
@@ -149,11 +150,13 @@ cas('reduced motion: still in the middle of the line, visible for the same durat
   assert.equal(R.advance(f, O.tripMs - 1, { reduit: true }).length, 1);
 });
 
-cas('a very long burst is bounded in time', () => {
+cas('a very long burst is bounded in time: one at a time, beyond attenteMaxMs abandoned', () => {
   const f = R.createQueue();
   R.schedule(f, Array.from({ length: 200 }, () => ({ lien: 'L', sens: 'envoi' })), 0);
-  assert.ok(Math.max(...f.electrons.map((x) => x.debut)) <= O.attenteMaxMs);
-  assert.ok(f.electrons.length <= O.parLienMax);
+  const debuts = f.electrons.map((x) => x.debut);
+  for (let i = 1; i < debuts.length; i++) assert.ok(debuts[i] >= debuts[i - 1] + O.tripMs);
+  assert.ok(Math.max(...debuts) <= O.attenteMaxMs);
+  assert.equal(f.electrons.length, Math.floor(O.attenteMaxMs / O.tripMs) + 1);
 });
 
 cas('the electron keeps what the caller gives it (color)', () => {
@@ -200,7 +203,7 @@ cas('the trail is much more visible than before (0.44) and fades toward the tail
     assert.ok(a[k].opaciteHalo < a[k - 1].opaciteHalo);
     assert.ok(a[k].opaciteCoeur > 0 && a[k].coeurPx > 0);
   }
-  assert.ok(a[O.trainee].opaciteCoeur >= 0.3, 'la queue reste visible');
+  assert.ok(a[O.trainee].opaciteCoeur >= 0.3, 'the trail tail stays visible');
 });
 
 cas('the last trail point stays larger than the old one', () => {
@@ -209,7 +212,6 @@ cas('the last trail point stays larger than the old one', () => {
 
 cas('trip duration and scheduling do not change', () => {
   assert.equal(O.tripMs, 3200);
-  assert.equal(O.ecartMs, 650);
   assert.equal(O.trainee, 4);
 });
 
@@ -309,7 +311,7 @@ cas('a send queued behind a burst lands later: the glow waits for its electron',
   const f = R.createQueue();
   R.schedule(f, [{ lien: 'L', sens: 'envoi' }, { lien: 'L', sens: 'envoi', mid: 101 }], 1000);
   R.landDeliveries(e, f.electrons);
-  const lands = 1000 + O.ecartMs + O.tripMs;
+  const lands = 1000 + O.tripMs + O.tripMs;
   assert.deepEqual(held(e, board(taker('B')), lands - 1), []);
   assert.deepEqual(held(e, board(taker('B')), lands), [88]);
 });

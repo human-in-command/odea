@@ -23,7 +23,7 @@ test('a send queued behind another lands later: the light waits for its own elec
   seat('b');
   read([message(101, 'a'), message(102, 'a')], [receipt('b', 101)]);
   assert.equal(frame(TRIP).length, 0, 'the second is still on its way');
-  assert.equal(frame(ELECTRONS.ecartMs).length, 1);
+  assert.equal(frame(TRIP).length, 1, 'the second lands when the first arrived');
 });
 
 test('an electron that waited for its line lands a trip after it leaves', () => {

@@ -10,14 +10,14 @@
 // The user's decision: electrons travel on the session–thread lines, both ways: from the
 // session to the thread when it sends, from the thread to the session when a message is
 // delivered to it. "If I watch and a message left in the last three seconds, I see it": each
-// electron makes a slow trip (tripMs), a burst leaves as offset electrons (ecartMs) on the
-// same line and direction. What follows is the scheduling; the scene only draws.
+// electron makes a slow trip (tripMs), and only one electron travels at a time per line and
+// direction — the next leaves when the previous arrives. What follows is the scheduling; the
+// scene only draws.
 
 export const ELECTRONS = {
-  tripMs: 3200,        // one trip: visible at least ~3 s
-  ecartMs: 650,         // between two electrons of one line, same direction
-  attenteMaxMs: 15000,  // a burst does not spread beyond this
-  parLienMax: 24,       // electrons en route or waiting per line and direction
+  tripMs: 3200,        // one trip: visible at least ~3 s; the next electron of the same
+                        // line and direction leaves when this one arrives
+  attenteMaxMs: 15000,  // beyond this wait, an electron is abandoned (never grouped)
   trainee: 4,           // trail points behind the electron
   pasTrainee: 0.035,    // their spacing, as a fraction of the trip
   memory: 400,         // messages kept per thread (to count deliveries)
@@ -187,9 +187,9 @@ export function createQueue() {
 
 /**
  * Schedules an electron per event (`{lien, sens: 'envoi'|'livraison', fil?, ...}`: the rest
- * is kept as is): it leaves at `now`, or `ecartMs` after the previous of the same line and
- * direction, without exceeding `attenteMaxMs`; beyond `parLienMax` en route, the event
- * drops.
+ * is kept as is): it leaves at `now`, or `tripMs` after the previous of the same line and
+ * direction. The next electron leaves when the previous arrives (its start + tripMs).
+ * A new electron that would have to wait longer than `attenteMaxMs` is abandoned (not drawn, never grouped with another).
  *
  *  Two stages. Within a single call, a delivery of a thread that also has a send there only
  *  leaves when the first of those sends reaches the thread (its start + `tripMs`); the
@@ -200,10 +200,9 @@ export function schedule(file, eventList, now) {
   const arrival = new Map(); // thread -> arrival of the first scheduled send
   const place = (e, floorValue) => {
     const key = `${e.lien}|${e.sens}`;
-    const underway = file.electrons.filter((x) => x.lien === e.lien && x.sens === e.sens).length;
-    if (underway >= ELECTRONS.parLienMax) return null;
-    const previousEntry = file.dernier.has(key) ? file.dernier.get(key) + ELECTRONS.ecartMs : floorValue;
-    const start = Math.min(Math.max(floorValue, previousEntry), floorValue + ELECTRONS.attenteMaxMs);
+    const previousEntry = file.dernier.has(key) ? file.dernier.get(key) + ELECTRONS.tripMs : floorValue;
+    const start = Math.max(floorValue, previousEntry);
+    if (start > floorValue + ELECTRONS.attenteMaxMs) return null;
     file.dernier.set(key, start);
     const x = { ...e, debut: start };
     file.electrons.push(x);
