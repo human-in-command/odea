@@ -15,12 +15,13 @@ export function onVersion(path, round) {
 /**
  * @param {{ round?: number, state?: string, answered?: boolean } | null} before
  * @param {{ round?: number }} now
- * @param {VersionChoice & { feedbackSent: boolean }} state
+ * @param {VersionChoice & { feedbackSent: boolean, latestRound: number }} state
  * @returns {number | null}
  */
-export function versionToHold(before, now, { selectedRound, heldRound, feedbackSent }) {
+export function versionToHold(before, now, { selectedRound, heldRound, feedbackSent, latestRound }) {
   if (!before?.round || selectedRound !== null || heldRound !== null) return null;
   if (before.state === 'reviewed' || before.answered || feedbackSent) return null;
+  if (before.round < latestRound) return null;
   return (now.round || 0) > before.round ? before.round : null;
 }
 

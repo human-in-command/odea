@@ -81,6 +81,31 @@ test('"See it" lets the held version go and visits the one it shows, hiding what
   } finally { s.restore(); }
 });
 
+test('back from a previous version returns to the current one, which is not held back', async () => {
+  const s = await screen({ round: 2 });
+  try {
+    const { createDeckReview } = await import('../../../web/js/decks/decks-screen-review.js');
+    const tabs = el();
+    const { drawRoundTabs } = createDeckReview({
+      state: s.state, roundTabsEl: tabs, read: s.read, local: s.local, tid: 42, thread: null, onThread: null,
+      lineState: el(), setBanner: nothing, drawActions: nothing, draw: nothing, actionError: nothing,
+    });
+    const press = async () => {
+      drawRoundTabs();
+      tabs.children.filter((c) => c.tagName === 'BUTTON').at(-1).listeners.click[0]();
+      await s.settle();
+      await s.settle();
+    };
+    await s.read();
+    await press();
+    assert.equal(s.state.selectedRound, 1);
+    await press();
+    assert.equal(s.state.heldRound, null);
+    assert.equal(s.state.doc.round, 2);
+    assert.equal(last(s, '/decks/5').round, null);
+  } finally { s.restore(); }
+});
+
 async function actions(s) {
   const { createDeckActions } = await import('../../../web/js/decks/decks-screen-actions.js');
   return createDeckActions({
