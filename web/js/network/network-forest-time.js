@@ -19,6 +19,7 @@ import { backed, barPart, played } from './network-forest-time-pure.js';
 const FLIGHT_MS = 1400;
 /** How long after a failed read the history is asked again, and how much faster than the clock play goes. */
 const READ_MS = 30000, PLAY_RATE = 60;
+const DAY_PLAY_RATE = 720, DAY_PLAY_SKIP_MS = 100 * 60000;
 
 /** @type {Map<number, any>} the messages, by id */
 export const messages = new Map();
@@ -118,7 +119,7 @@ function goBack(/** @type {number} */ ms) {
 /** Plays from the instant looked at, or pauses. */
 function togglePlay() {
   if (playedAt !== null) { playedAt = null; return; }
-  if (viewed === null) goBack(FOREST_WINDOW_MS);
+  if (viewed === null) goBack(livesWanted() ? Date.now() - first - DAY_PLAY_SKIP_MS : FOREST_WINDOW_MS);
   moved = true;
   playedAt = performance.now();
 }
@@ -141,7 +142,7 @@ export function lookedAt(now, cut, sliceEnd, since) {
   }
   // once an image, however many ask
   if (playedAt !== null && viewed !== null && performance.now() - playedAt > 8) {
-    const clock = performance.now(), from = viewed, next = played(from, now, (clock - playedAt) * PLAY_RATE);
+    const clock = performance.now(), from = viewed, next = played(from, now, (clock - playedAt) * (livesWanted() ? DAY_PLAY_RATE : PLAY_RATE));
     // a message passed while playing goes its way again
     for (const m of messages.values()) if (m.at > from && m.at <= next.upTo) send(m);
     viewed = next.viewed;

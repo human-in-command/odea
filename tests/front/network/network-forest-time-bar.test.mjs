@@ -17,7 +17,8 @@ globalThis.document = {
   querySelector: (selector) => bar[selector.replace('#ov-frise ', '')] ?? null,
   documentElement: { dataset: {} },
 };
-globalThis.localStorage = { getItem: () => null, setItem() {} };
+let former = null;
+globalThis.localStorage = { getItem: () => former, setItem() {} };
 Object.defineProperty(globalThis, 'performance', { value: { now: () => clock }, configurable: true });
 
 const { bindTime, followBar, lookedAt } = await import('../../../web/js/network/network-forest-time.js');
@@ -38,10 +39,32 @@ test('play launched from a moment chosen on the bar moves the cursor, the hour a
   frame();
   bar['.ov-f-cursor'].style.left = '75%';
   press('.ov-reading');
-  clock += 60000;
+  clock += 1000;
   frame();
   assert.ok(parseFloat(bar['.ov-f-cursor'].style.left) > 75, 'the cursor runs on');
   assert.equal(bar['.ov-f-note'].hidden, false);
   assert.notEqual(bar['.ov-f-note'].textContent, '');
   assert.equal(bar['.ov-reading'].on, true);
+});
+
+test('play from now crosses the day at twelve minutes a second, from a hundred minutes after its start', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const at = () => lookedAt(now, null, null, since);
+  at();
+  press('.ov-reading');
+  assert.equal(at(), since + 100 * 60000);
+  clock += 1000;
+  assert.equal(at(), since + 112 * 60000);
+  press('.ov-reading');
+});
+
+test('the former view of the forest keeps its pace: twenty minutes back, a minute a second', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now });
+  former = '0';
+  const at = () => lookedAt(now, 1, null, since);
+  at();
+  press('.ov-reading');
+  assert.equal(at(), now - 20 * 60000);
+  clock += 1000;
+  assert.equal(at(), now - 19 * 60000);
 });
