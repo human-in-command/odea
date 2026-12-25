@@ -28,7 +28,7 @@
 
 /* The graph: the background carries the panel's fade, the 3D scene renders
    #0e1116 */
-.graph-wrap { flex: 1; position: relative; min-height: 0; overflow: hidden;
+.graph-wrap { flex: 1; position: relative; min-height: 0; overflow: hidden; isolation: isolate;
   background: radial-gradient(ellipse at 50% 42%, rgba(var(--accent-rgb),.05), transparent 62%), var(--bg); }
 .scene-host { position: absolute; inset: 0; }
 
