@@ -1,5 +1,3 @@
-// Odea v2 — the tidying of the Circuit: new places that start from those of now, and whether
-// the gain is worth the way the towers would travel.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TIDY, worthTidying } from '../../../web/js/network/network-circuit-tidy-pure.js';
@@ -10,11 +8,9 @@ import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const session = (i) => ({ id: `s:${i}`, code: `${i}`, chain: `${i}`, launcher: i ? '0' : null, started: i + 1 });
 const day = (n = 24) => Array.from({ length: n }, (_, i) => session(i));
-/** Threads between sessions that were launched far apart. */
 const NETS = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, ends: [`s:${i + 1}`, `s:${i + 13}`] }));
 const RULE = { ...G5, nets: NETS, circuit: true };
 const places = (members, kept) => new Map(members.map((n) => [n.id, kept.seats.get(n.chain)]));
-/** The places of a day that filled one session at a time, as while the page stays open. */
 const filled = (members) => members.reduce((kept, _, i) => planCity(members.slice(0, i + 1).map((s) => ({ ...s })), RULE, kept).kept, undefined);
 
 test('a gain just under 10 % moves nothing, travel included', () => {
