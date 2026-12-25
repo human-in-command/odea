@@ -9,7 +9,7 @@
 
 import { noteForestMessages } from './network-forest-time.js';
 import { $ } from '../core/core.js';
-import { ELECTRONS, advance, createDeliveries, humanDeliveries, humanParticipations, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack } from './network-pure.js';
+import { ELECTRONS, advance, awaitDeliveries, createDeliveries, humanDeliveries, humanParticipations, landDeliveries, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack, waitingPulse, waitingThreads } from './network-pure.js';
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { drawCityMessages } from './network-city-threads.js';
@@ -18,6 +18,7 @@ import { nodeWorks } from './network-session-state.js';
 import { readActivity } from '../activity/activity.js';
 import { threadLinks } from '../threads/share-pure.js';
 import { tracking } from './network-tracking.js';
+import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 
 // -- electrons ----------------------------------------------
 //
@@ -37,11 +38,11 @@ const isGuestAgentType = (t) => t === 'guest';
  * a gateway guest is in this thread (their gateway is active): what enters and leaves
  * reaches them: in amber.
  */
-function threadWithGuest(tid) {
+function threadWithGuest(/** @type {number} */ tid) {
   return (graph.invites || []).some((x) => x.active && x.thread_id === tid);
 }
 
-function codeNode(code) {
+function codeNode(/** @type {string|null|undefined} */ code) {
   const e = code ? graph.byCode.get(code) : null;
   return e ? e.node : null;
 }
@@ -65,15 +66,16 @@ function resolveLink(e) {
 export function networkActivity(rawR, resumption) {
   const r = rawR;
   if (!r) return;
-  if (resumption || !tracking.livraisons) tracking.livraisons = createDeliveries(startBase(r));
+  if (resumption || !tracking.deliveries) tracking.deliveries = createDeliveries(startBase(r));
   noteForestMessages(r.items);
   const events = [];
   const external = []; // sends whose line is already resolved (same scheduling)
-  recordMessages(tracking.livraisons, r.items.map((m) => {
+  const arrived = r.items.map((m) => {
     const n = m.session_code ? codeNode(m.session_code) : null;
-    return { id: m.id, thread_id: m.thread_id,
-      qui: m.session_code ? (n ? n.id : `c:${m.session_code}`) : null };
-  }));
+    return { id: m.id, thread_id: m.thread_id, system: m.kind === 'system',
+      who: m.session_code ? (n ? n.id : `c:${m.session_code}`) : null };
+  });
+  recordMessages(tracking.deliveries, arrived);
   for (const m of r.items) {
     // the message of someone else's agent (shared thread) arrives without a handle: the
     // electron leaves on my liaison's line to that thread.
@@ -81,18 +83,18 @@ export function networkActivity(rawR, resumption) {
       for (const key of threadLinks(graph.links.keys(), m.thread_id)) {
         const l = graph.links.get(key);
         if (l && l.source && l.source.x !== undefined) {
-          external.push({ lien: key, fil: m.thread_id, sens: 'envoi', invite: threadWithGuest(m.thread_id) });
+          external.push({ lien: key, fil: m.thread_id, mid: m.id, sens: 'envoi', invite: threadWithGuest(m.thread_id) });
         }
       }
       continue;
     }
     const inv = isGuestAgentType(m.agent_type) || threadWithGuest(m.thread_id);
-    events.push(m.session_code ? { fil: m.thread_id, code: m.session_code, sens: 'envoi', invite: inv }
-      : { fil: m.thread_id, hum: m.handle, sens: 'envoi', invite: inv });
+    events.push(m.session_code ? { fil: m.thread_id, mid: m.id, code: m.session_code, sens: 'envoi', invite: inv }
+      : { fil: m.thread_id, mid: m.id, hum: m.handle, sens: 'envoi', invite: inv });
   }
-  const delivered = recordDeliveries(tracking.livraisons, (r.deliveries || []).map((x) => {
+  const delivered = recordDeliveries(tracking.deliveries, (r.deliveries || []).map((x) => {
     const n = codeNode(x.session_code);
-    return { qui: n ? n.id : `c:${x.session_code}`, thread_id: x.thread_id, upto: x.upto,
+    return { who: n ? n.id : `c:${x.session_code}`, thread_id: x.thread_id, upto: x.upto,
       code: x.session_code };
   }));
   const codeOf = new Map((r.deliveries || []).map((x) => {
@@ -101,7 +103,7 @@ export function networkActivity(rawR, resumption) {
   }));
   for (const x of delivered) {
     for (let i = 0; i < Math.min(x.n, ELECTRONS_BY_DELIVERY); i++) {
-      events.push({ fil: x.thread_id, code: codeOf.get(x.qui), sens: 'livraison', invite: threadWithGuest(x.thread_id) });
+      events.push({ fil: x.thread_id, code: codeOf.get(x.who), sens: 'livraison', invite: threadWithGuest(x.thread_id) });
     }
   }
   // a message in a thread a human takes part in (human–thread line) also goes back to their
@@ -117,7 +119,7 @@ export function networkActivity(rawR, resumption) {
     }
   }
   const now = Date.now();
-  const ready = [...external];
+  const ready = /** @type {any[]} */ ([...external]);
   const absents = [];
   for (const e of events) {
     const link = resolveLink(e);
@@ -125,6 +127,8 @@ export function networkActivity(rawR, resumption) {
   }
   const beforeIdx = tracking.file.electrons.length;
   schedule(tracking.file, ready, now);
+  awaitDeliveries(tracking.deliveries, arrived.filter((/** @type {{system: boolean}} */ m) => !m.system), now + ELECTRONS.tripMs);
+  landDeliveries(tracking.deliveries, tracking.file.electrons.slice(beforeIdx));
   saveImpacts(beforeIdx, now, resumption);
   if (absents.length) {
     retain(tracking.attente, absents, now);
@@ -144,10 +148,10 @@ function saveImpacts(sinceIdx, now, resumption) {
     if (x.sens !== 'livraison' || !x.code) continue;
     const node = codeNode(x.code);
     if (!node || !node.sess) continue;
-    recordDeliveryImpact(tracking.allumage, node.id, x.debut, ELECTRONS.dureeMs, {
+    recordDeliveryImpact(tracking.allumage, node.id, x.debut, ELECTRONS.tripMs, {
       dejaAuTravail: nodeWorks(node, now),
     });
-    const imp = x.debut + ELECTRONS.dureeMs;
+    const imp = x.debut + ELECTRONS.tripMs;
     if (impactNext === null || imp < impactNext) impactNext = imp;
   }
   if (impactNext !== null) {
@@ -163,14 +167,31 @@ export function resumeElectrons() {
   if (ready.length) {
     const beforeIdx = tracking.file.electrons.length;
     schedule(tracking.file, ready, now);
+    if (tracking.deliveries) landDeliveries(tracking.deliveries, tracking.file.electrons.slice(beforeIdx));
     saveImpacts(beforeIdx, now, false);
   }
 }
 
+function takers() {
+  /** @type {Map<number, {who: string, alias: string[]}[]>} */
+  const out = new Map();
+  for (const n of graph.nodes.values()) if (n.fil) out.set(n.fil.id, []);
+  for (const { source, __tid: tid } of graph.links.values()) {
+    const s = source.sess;
+    if (!s || s.is_mine === false || s.state === 'ended' || isHibernatedSession(s) || !out.has(tid)) continue;
+    out.get(tid).push({ who: source.id,
+      alias: [s.code, ...(s.handoff_codes || [])].map((/** @type {string} */ c) => `c:${c}`) });
+  }
+  return out;
+}
+
 /** The messages en route: the lines they travel light up (network-city-threads.js). */
 export function drawElectrons() {
-  const activeOnes = advance(tracking.file, Date.now(), { reduit: REDUCED });
+  const now = Date.now();
+  const activeOnes = advance(tracking.file, now, { reduit: REDUCED });
+  const owed = tracking.deliveries?.owing.length ? waitingThreads(tracking.deliveries, takers(), now) : new Set();
   // electrons say the live; during a replay, they do not pass over a past scene.
-  if (replayCut() !== null) activeOnes.length = 0;
-  drawCityMessages(activeOnes);
+  const replay = replayCut() !== null;
+  drawCityMessages(replay ? [] : activeOnes, replay ? [] : [...owed].map((tid) => ({
+    thread: `t:${tid}`, invite: threadWithGuest(tid) })), waitingPulse(now, REDUCED));
 }

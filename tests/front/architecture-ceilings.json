@@ -128,7 +128,7 @@
     "js/network/network-column.js": 9,
     "js/network/network-curve-pure.js": 2,
     "js/network/network-curves.js": 7,
-    "js/network/network-electrons-pure.js": 32,
+    "js/network/network-electrons-pure.js": 25,
     "js/network/network-electrons.js": 15,
     "js/network/network-ended-pure.js": 2,
     "js/network/network-envelopes.js": 31,

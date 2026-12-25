@@ -7,10 +7,10 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { createIgnition, createQueue, createReread, createWaiter } from './network-pure.js';
+import { createDeliveries, createIgnition, createQueue, createReread, createWaiter } from './network-pure.js';
 
 export const tracking = {
-  livraisons: null,          // creerLivraisons: null before the first read
+  deliveries: /** @type {ReturnType<typeof createDeliveries>|null} */ (null), // createDeliveries: null before the first read
   file: createQueue(),
   allumage: createIgnition(), // causal synchronization electron -> column
   relecture: createReread(),

@@ -24,19 +24,19 @@ test('sessionActivityState and stateLine align Participants and Network on in_tu
 test('strict ground truth: never light up if the model is not actually working (e.g. exhausted credit)', () => {
   const allumage = createIgnition();
   const t0 = 10_000;
-  recordDeliveryImpact(allumage, 's:nexus#sans-credit', t0, ELECTRONS.dureeMs, { dejaAuTravail: false });
+  recordDeliveryImpact(allumage, 's:nexus#sans-credit', t0, ELECTRONS.tripMs, { dejaAuTravail: false });
 
   // Neither during the flight, nor at impact, nor after: as long as travailleServeur
   // is false, the column stays off!
   assert.equal(workingSynced(allumage, 's:nexus#sans-credit', false, t0 + 500), false);
-  assert.equal(workingSynced(allumage, 's:nexus#sans-credit', false, t0 + ELECTRONS.dureeMs), false);
-  assert.equal(workingSynced(allumage, 's:nexus#sans-credit', false, t0 + ELECTRONS.dureeMs + 1500), false);
+  assert.equal(workingSynced(allumage, 's:nexus#sans-credit', false, t0 + ELECTRONS.tripMs), false);
+  assert.equal(workingSynced(allumage, 's:nexus#sans-credit', false, t0 + ELECTRONS.tripMs + 1500), false);
 });
 
 test('if the model is actually working, the column waits for electron flight end then lights up on real confirmation', () => {
   const allumage = createIgnition();
   const t0 = 20_000;
-  recordDeliveryImpact(allumage, 's:nexus#nx01', t0, ELECTRONS.dureeMs, { dejaAuTravail: false });
+  recordDeliveryImpact(allumage, 's:nexus#nx01', t0, ELECTRONS.tripMs, { dejaAuTravail: false });
 
   // The connector confirms travaille=true as soon as t0 + 600 ms: held back until the
   // electron touches the column
@@ -44,13 +44,13 @@ test('if the model is actually working, the column waits for electron flight end
 
   // At impact, travailleServeur === true: the column lights up and faithfully follows
   // the real state!
-  const tImpact = t0 + ELECTRONS.dureeMs - IMPACT_LEAD_MS;
+  const tImpact = t0 + ELECTRONS.tripMs - IMPACT_LEAD_MS;
   assert.equal(workingSynced(allumage, 's:nexus#nx01', true, tImpact), true);
   assert.equal(workingSynced(allumage, 's:nexus#nx01', true, tImpact + 8000), true);
   assert.equal(workingSynced(allumage, 's:nexus#nx01', false, tImpact + 8100), false);
 
   // A session already working does not go off during the flight of a second electron
-  recordDeliveryImpact(allumage, 's:nexus#active', t0, ELECTRONS.dureeMs, { dejaAuTravail: true });
+  recordDeliveryImpact(allumage, 's:nexus#active', t0, ELECTRONS.tripMs, { dejaAuTravail: true });
   assert.equal(workingSynced(allumage, 's:nexus#active', true, t0 + 300), true);
 });
 
