@@ -136,10 +136,34 @@ test('a presence change names its session; a card change still rereads', () => {
 
 test('a read position or a reaction starts no read of For You; what it can show does', () => {
   const forYou = (type, payload = { thread_id: 3 }) => parseChangeScope(JSON.stringify({ type, payload })).pourtoi;
-  for (const type of ['receipt.updated', 'reaction_changed']) assert.equal(forYou(type), false, type);
-  assert.equal(forYou('receipt.updated', { machine_id: 2 }), false);
-  for (const type of ['message.created', 'message_created', 'request_created', 'request_status_changed',
-    'request.withdrawn', 'wakeup_scheduled', 'thread_state_changed', 'permission.requested', 'deck.filed']) {
+  for (const type of [
+    'receipt.updated', 'reaction_changed',
+    'breadcrumb', 'breadcrumb.created',
+    'secret.entrusted', 'secret.consumed', 'secret.destroyed',
+    'credit.resumed', 'config.updated',
+    'delivery.claimed', 'delivery.resumed',
+    'handoff.note_reminder',
+    'action.requested', 'action.created',
+  ]) {
+    assert.equal(forYou(type), false, type);
+    assert.equal(forYou(type, { machine_id: 2 }), false, `${type} (machine)`);
+  }
+  for (const type of [
+    'message.created', 'message_created',
+    'request_created', 'request_status_changed', 'request.withdrawn',
+    'thread_created', 'thread_state_changed', 'thread.closed_cold', 'thread.closed_no_agent',
+    'participant_added', 'participant.removed', 'participant.left', 'participant.joined',
+    'pending_agent_invite', 'pending_agent_invite_decided',
+    'wakeup_scheduled', 'wakeup_withdrawn', 'wakeup.stopped',
+    'permission.requested', 'permission.decided', 'permission.closed', 'permission.wait_changed',
+    'deck.filed', 'launch.silent',
+    'handoff.requested', 'session.joined', 'session.end_warned', 'session.expired',
+    'reconnect.requested', 'reconnect.updated', 'reconnect.code', 'reconnect.cancelled',
+    'credit.exhausted', 'action.failed',
+    'invitation.expired', 'availability.expired',
+    'gateway.expired', 'gateway.expiring_soon',
+    'repository.approval_requested',
+  ]) {
     assert.equal(forYou(type), true, type);
   }
 });

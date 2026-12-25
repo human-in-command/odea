@@ -34,33 +34,74 @@ func (h *Handler) loadNextWakeups(ctx context.Context, ids []int64, into map[int
 	}
 }
 
-// isForeignNamed tells that the author is a non-human, non-guest agent of
+// isForeignNamedLastVisible tells that the author is a non-human, non-guest agent of
 // another owner: the viewer sees a public name instead.
 func isForeignNamedLastVisible(r uiports.UIForYouLastVisibleRow, viewerID int64) bool {
 	return r.Author != nil && r.AgentID > 0 && httpx.IsForeignOwner(viewerID, r.OwnerUserID) &&
 		!httpx.IsHumanAgentType(r.AgentType) && !domain.IsGuestAgentType(r.AgentType)
 }
 
-// loadLastVisibleMessages reads the latest visible message of each thread; the
-// author of a foreign agent shows under its public name.
-func (h *Handler) loadLastVisibleMessages(ctx context.Context, actor domain.Actor, ids []int64, into map[int64]lastVisibleMessage) {
+func isForeignNamedExcerpt(r uiports.UIForYouExcerptRow, viewerID int64) bool {
+	return r.AgentID > 0 && httpx.IsForeignOwner(viewerID, r.OwnerUserID) &&
+		!httpx.IsHumanAgentType(r.AgentType) && !httpx.IsGatewayParticipant(r.AgentType, "", r.Author)
+}
+
+func (h *Handler) listForYouLastVisibleRows(ctx context.Context, ids []int64) []uiports.UIForYouLastVisibleRow {
 	if h.deps.UI == nil {
-		return
+		return nil
 	}
 	list, err := h.deps.UI.ListForYouLastVisibleMessages(ctx, ids)
 	if err != nil {
-		return
+		return nil
 	}
+	return list
+}
+
+func (h *Handler) listForYouThreadExcerptRows(ctx context.Context, ids []int64) []uiports.UIForYouExcerptRow {
+	if h.deps.UI == nil {
+		return nil
+	}
+	list, err := h.deps.UI.ListForYouThreadExcerpts(ctx, ids)
+	if err != nil {
+		return nil
+	}
+	return list
+}
+
+// resolveThreadCardPublicNames batches public-name resolution across last-visible and excerpts.
+func (h *Handler) resolveThreadCardPublicNames(
+	ctx context.Context,
+	viewerID int64,
+	lastVis []uiports.UIForYouLastVisibleRow,
+	excerpts []uiports.UIForYouExcerptRow,
+) map[int64]domain.PublicAgentName {
 	var foreignIDs []int64
-	for _, r := range list {
-		if isForeignNamedLastVisible(r, actor.UserID) {
+	for _, r := range lastVis {
+		if isForeignNamedLastVisible(r, viewerID) {
 			foreignIDs = append(foreignIDs, r.AgentID)
 		}
 	}
-	pub := h.reads().ResolvePublicAgentNames(ctx, foreignIDs, nil)
+	for _, r := range excerpts {
+		if isForeignNamedExcerpt(r, viewerID) {
+			foreignIDs = append(foreignIDs, r.AgentID)
+		}
+	}
+	if len(foreignIDs) == 0 {
+		return nil
+	}
+	return h.reads().ResolvePublicAgentNames(ctx, foreignIDs, nil)
+}
+
+// applyLastVisibleMessages maps each thread's latest visible message with public names.
+func applyLastVisibleMessages(
+	viewerID int64,
+	list []uiports.UIForYouLastVisibleRow,
+	pub map[int64]domain.PublicAgentName,
+	into map[int64]lastVisibleMessage,
+) {
 	for _, r := range list {
 		author := r.Author
-		if isForeignNamedLastVisible(r, actor.UserID) {
+		if isForeignNamedLastVisible(r, viewerID) {
 			pn, ok := pub[r.AgentID]
 			if !ok {
 				pn = domain.ResolvePublicAgentName(domain.PublicAgentNameInput{AgentType: r.AgentType})
@@ -72,22 +113,13 @@ func (h *Handler) loadLastVisibleMessages(ctx context.Context, actor domain.Acto
 	}
 }
 
-// loadThreadExcerpts reads the three latest non-system messages of each thread.
-func (h *Handler) loadThreadExcerpts(ctx context.Context, actor domain.Actor, ids []int64, into map[int64][]forYouExcerpt) {
-	if h.deps.UI == nil {
-		return
-	}
-	list, err := h.deps.UI.ListForYouThreadExcerpts(ctx, ids)
-	if err != nil {
-		return
-	}
-	var foreignIDs []int64
-	for _, r := range list {
-		if httpx.IsForeignOwner(actor.UserID, r.OwnerUserID) && !httpx.IsHumanAgentType(r.AgentType) && !domain.IsGuestAgentType(r.AgentType) {
-			foreignIDs = append(foreignIDs, r.AgentID)
-		}
-	}
-	pub := h.reads().ResolvePublicAgentNames(ctx, foreignIDs, nil)
+// applyThreadExcerpts maps up to three latest non-system messages per thread.
+func applyThreadExcerpts(
+	actor domain.Actor,
+	list []uiports.UIForYouExcerptRow,
+	pub map[int64]domain.PublicAgentName,
+	into map[int64][]forYouExcerpt,
+) {
 	for _, r := range list {
 		out := excerptOf(r, actor, pub)
 		if r.ReplyFile != nil {

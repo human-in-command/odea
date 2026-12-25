@@ -11,8 +11,8 @@
 import { $, $$, h, doSessionName, span, now } from '../core/core.js';
 import { tp, tn } from '../i18n/i18n-pure.js';
 import {
-  ageMinute, cardHead, smallLine, forYouParts, disconnectionsTitle,
-  unapprovedRepositoriesTitle, unapprovedRepositoriesHero,
+  ageMinute, cardHead, smallLine, forYouParts, forYouTopSignature, forYouThreadsSignature,
+  disconnectionsTitle, unapprovedRepositoriesTitle, unapprovedRepositoriesHero,
   waitingQuestionCount,
 } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
@@ -200,6 +200,14 @@ export function ptRemaining() {
  */
 export function ptParts() {
   return forYouParts(ptState.data, ptState.done);
+}
+
+export function ptTopPart() {
+  return forYouTopSignature(ptState.data, ptState.done);
+}
+
+export function ptThreadsPart() {
+  return forYouThreadsSignature(ptState.data);
 }
 
 /**

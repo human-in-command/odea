@@ -12,7 +12,7 @@
    the whole width; the threads, below, stay full width. At 880 px, the
    narrower phone screen sees no change. */
 .pt-main { width: 100%; max-width: 880px; margin-inline: auto; }
-.pt-bottom { margin-top: 22px; }
+.pt-bottom { margin-top: 22px; contain: layout style; }
 /* the welcome of someone who arrives (for-you.js, `welcomeCard`). */
 /* Consistent executive header: stacked title + subtitle on the left, live timestamp
    on the right, bottom hairline — identical geometry whether empty or carrying cards. */

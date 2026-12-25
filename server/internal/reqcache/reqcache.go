@@ -78,3 +78,72 @@ func (c *SessionExtras) Get(sessionID int64) (SessionExtra, bool) {
 }
 
 func (c *SessionExtras) Put(sessionID int64, v SessionExtra) { c.bySession[sessionID] = v }
+
+type publicNamesKey struct{}
+
+type publicNameHint struct{ agentID, sessionID int64 }
+
+type PublicNames struct {
+	byKey map[publicNameHint]domain.PublicAgentName
+	known map[publicNameHint]bool
+}
+
+func WithPublicNames(ctx context.Context) context.Context {
+	return context.WithValue(ctx, publicNamesKey{}, &PublicNames{
+		byKey: map[publicNameHint]domain.PublicAgentName{},
+		known: map[publicNameHint]bool{},
+	})
+}
+
+func PublicNamesFrom(ctx context.Context) *PublicNames {
+	c, _ := ctx.Value(publicNamesKey{}).(*PublicNames)
+	return c
+}
+
+func (c *PublicNames) ResolveWithCache(
+	agentIDs []int64,
+	sessionByAgent map[int64]int64,
+	resolve func(ids []int64, sessions map[int64]int64) map[int64]domain.PublicAgentName,
+) map[int64]domain.PublicAgentName {
+	out := make(map[int64]domain.PublicAgentName, len(agentIDs))
+	var missing []int64
+	var missingSessions map[int64]int64
+	var seenMissing map[publicNameHint]struct{}
+	for _, id := range agentIDs {
+		hint := publicNameHint{agentID: id, sessionID: sessionByAgent[id]}
+		if !c.known[hint] {
+			if seenMissing == nil {
+				seenMissing = make(map[publicNameHint]struct{}, len(agentIDs))
+			}
+			if _, dup := seenMissing[hint]; dup {
+				continue
+			}
+			seenMissing[hint] = struct{}{}
+			missing = append(missing, id)
+			if sid, ok := sessionByAgent[id]; ok {
+				if missingSessions == nil {
+					missingSessions = make(map[int64]int64)
+				}
+				missingSessions[id] = sid
+			}
+			continue
+		}
+		if name, ok := c.byKey[hint]; ok {
+			out[id] = name
+		}
+	}
+	if len(missing) == 0 {
+		return out
+	}
+	for id, name := range resolve(missing, missingSessions) {
+		out[id] = name
+	}
+	for _, id := range missing {
+		hint := publicNameHint{agentID: id, sessionID: sessionByAgent[id]}
+		c.known[hint] = true
+		if name, ok := out[id]; ok {
+			c.byKey[hint] = name
+		}
+	}
+	return out
+}
