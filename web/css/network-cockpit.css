@@ -366,6 +366,10 @@
   #view-reseau .ov-grid .graph-tools.graph-filter::after {
     content: none;
   }
+  #view-reseau .ov-side,
+  #view-reseau .ov-drawer {
+    top: 82px;
+  }
   #view-reseau .ov-timeline {
     left: 14px;
     right: 320px;
