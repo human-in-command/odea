@@ -327,6 +327,13 @@ func (r *ContentRepo) GetDeckForRound(ctx context.Context, threadID, deckID int6
 			return domain.Deck{}, nil, err
 		}
 		deck.Title, deck.Question, deck.Nature = record.title, record.question, record.nature
+		if deck.State == string(domain.DeckStateDraft) && targetRound == deck.Round-1 {
+			humans, err := humanAuthors(ctx, q, current)
+			if err != nil {
+				return domain.Deck{}, nil, err
+			}
+			deck.Blocks = domain.WithReaderGestures(deck.Blocks, current, humans)
+		}
 	}
 
 	filteredBlocks := make([]domain.Block, 0, len(deck.Blocks))

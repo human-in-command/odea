@@ -138,3 +138,22 @@ func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, versi
 	hydrateBlockAttachment(b, columns)
 	return firstEdit != nil, nil
 }
+
+func humanAuthors(ctx context.Context, q Querier, blocks []domain.Block) ([]int64, error) {
+	ids := make([]int64, 0, len(blocks))
+	for _, b := range blocks {
+		ids = append(ids, b.CreatedBy)
+		if b.ArchivedBy != nil {
+			ids = append(ids, *b.ArchivedBy)
+		}
+	}
+	rows, err := q.Query(ctx, `SELECT id FROM agents WHERE id = ANY($1::bigint[]) AND agent_type = 'human'`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("list the readers among authors: %w", err)
+	}
+	humans, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, fmt.Errorf("scan the readers among authors: %w", err)
+	}
+	return humans, nil
+}
