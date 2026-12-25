@@ -433,21 +433,35 @@ func (s *Service) WarnAgent(
 // decide decks, the decision tally. For a multi-thread attached deck (!deck.IsOrigin), authors absent
 // from threadID are notified in deck.OriginThreadID. It returns the names of
 // the notified agents.
-func (s *Service) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]string, error) {
+func (s *Service) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64, named *int) ([]string, error) {
 	deck, err := s.stores.Decks.GetDeck(ctx, threadID, deckID, false)
 	if err != nil {
 		return nil, err
 	}
-	tally := domain.DeckDoneTally(deck)
+	current, draft := deck.Round, deck.State == string(domain.DeckStateDraft)
 	answered, err := s.stores.Decks.AnsweredDecks(ctx, []int64{deck.ID})
 	if err != nil {
 		return nil, err
 	}
-	line := func(who, subject string, at int64) string {
+	if domain.ReaderRound(deck.State, deck.Round, named) < current {
+		if deck, err = s.DeckOnScreen(ctx, actor, threadID, deck, named); err != nil {
+			return nil, err
+		}
+	}
+	sent, _ := domain.DeckReviewClose(deck.State, deck.Round)
+	if sent < current && !draft {
+		answered[deck.ID] = domain.OpenChoices(deck.Blocks) == 0
+	}
+	note := domain.DeckSendNote(threadID, deckID, sent, current, draft)
+	tally := domain.DeckDoneTally(deck)
+	plain := func(who, subject string, at int64) string {
 		if deck.Nature == "decide" && !answered[deck.ID] {
 			return domain.LineDeckFiledUnanswered(who, deck.ID, deck.Title, at, subject, domain.OpenChoices(deck.Blocks))
 		}
 		return domain.LineDeckDone(who, deck.ID, deck.Title, at, subject, tally)
+	}
+	line := func(who, subject string, at int64) string {
+		return strings.TrimSpace(plain(who, subject, at) + " " + note)
 	}
 	var warned []string
 	for _, rcp := range domain.ToWarnOfEnd(deck.OwnerAgent, deck.CreatedSession, deck.Blocks) {

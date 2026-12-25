@@ -33,16 +33,32 @@ func (s *Service) LoadOperatorHumanAgentIDs(ctx context.Context, userID, primary
 // earlier version stands as a delivered one, at its own number.
 func (s *Service) DeckOnScreen(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, named *int) (domain.Deck, error) {
 	target := domain.ReaderRound(deck.State, deck.Round, named)
-	if target >= deck.Round {
+	if target < deck.Round {
+		past, _, err := s.GetDeckForRound(ctx, actor, threadID, deck.ID, false, target)
+		if err != nil {
+			return domain.Deck{}, err
+		}
+		deck.Blocks, deck.GlobalRemarks = past.Blocks, past.GlobalRemarks
+		deck.Title, deck.Question, deck.Nature = past.Title, past.Question, past.Nature
+		deck.State, deck.Round, deck.ReadyAt = string(domain.DeckStateReady), target, nil
+	}
+	if target <= 1 {
 		return deck, nil
 	}
-	past, _, err := s.GetDeckForRound(ctx, actor, threadID, deck.ID, false, target)
+	sends, err := s.DeckFeedbackSends(ctx, actor, threadID, deck.ID)
 	if err != nil {
 		return domain.Deck{}, err
 	}
-	deck.Blocks, deck.GlobalRemarks = past.Blocks, past.GlobalRemarks
-	deck.Title, deck.Question, deck.Nature = past.Title, past.Question, past.Nature
-	deck.State, deck.Round = string(domain.DeckStateReady), target
+	earlier := make(map[int][]domain.Block, target-1)
+	for round := 1; round < target; round++ {
+		past, _, err := s.GetDeckForRound(ctx, actor, threadID, deck.ID, false, round)
+		if err != nil {
+			return domain.Deck{}, err
+		}
+		earlier[round] = past.Blocks
+	}
+	humanIDs := s.LoadOperatorHumanAgentIDs(ctx, actor.UserID, 0)
+	deck.Earlier = domain.UnsentEarlierChoices(deck.Blocks, earlier, humanIDs, sends, target)
 	return deck, nil
 }
 

@@ -27,7 +27,7 @@ func (h *Handler) LoadOperatorHumanAgentIDs(ctx context.Context, userID, primary
 // remarks the human never sent: they leave with the filing and are never resolved, so
 // the author can still read and resolve them. Filing with nothing to say posts nothing.
 func BuildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool) {
-	if len(remarks) == 0 {
+	if len(remarks) == 0 && (deck.Earlier == nil || len(deck.Earlier.Choices) == 0) {
 		return "", domain.DocumentEvent{}, false
 	}
 	shortSummary, detail := BuildFeedbackSummaries(deck, deck.Blocks, remarks, false)

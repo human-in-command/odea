@@ -104,11 +104,15 @@ func (h *Handler) loadFileRemarkPreps(
 		if dErr != nil {
 			continue
 		}
+		deck, dErr = h.deps.ContentActions.DeckOnScreen(ctx, actor, it.DeckThreadID(), deck, nil)
+		if dErr != nil {
+			return 0, "", nil, dErr
+		}
 		remarks, tells, rErr := h.deps.ContentActions.DeckExit(ctx, actor, deck, it.DeckThreadID(), humanIDs)
 		if rErr != nil {
 			return 0, "", nil, rErr
 		}
-		if tells && len(remarks) == 0 {
+		if tells && len(remarks) == 0 && (deck.Earlier == nil || len(deck.Earlier.Choices) == 0) {
 			continue
 		}
 		remarkPreps[it.DeckRowID()] = fileRemarkPrep{

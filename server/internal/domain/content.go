@@ -138,6 +138,7 @@ type Attachment struct {
 }
 
 type Deck struct {
+	Earlier                *EarlierAnswers
 	ID                     int64
 	ThreadID               int64
 	OriginThreadID         int64

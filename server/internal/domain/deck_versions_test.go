@@ -44,3 +44,11 @@ func TestReaderVersionGestures(t *testing.T) {
 		t.Error("version 2 is still the one read while 3 is a draft")
 	}
 }
+
+func TestTheNoteOfASendNamesADraftAndTheRealCommand(t *testing.T) {
+	t.Parallel()
+	want := "Answered on version 1. Version 2 is a draft not sent yet; once all your changes are in: `odea doc ready 3 4`."
+	if got := DeckSendNote(3, 4, 1, 2, true); got != want {
+		t.Errorf("note = %q", got)
+	}
+}

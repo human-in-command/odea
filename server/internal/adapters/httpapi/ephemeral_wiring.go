@@ -194,7 +194,7 @@ func (a uiContentAdapter) TakeOutUIDocuments(ctx context.Context, userID int64, 
 }
 
 func (a uiContentAdapter) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]string, error) {
-	return a.svc.WarnDeckEnd(ctx, actor, threadID, deckID)
+	return a.svc.WarnDeckEnd(ctx, actor, threadID, deckID, nil)
 }
 
 func (rt *Router) wireUIAuthDeps(d *uihttp.Deps) {
@@ -408,4 +408,8 @@ func toHTTPXUsageSummary(raw sessionports.OwnerAccountUsageSummary) httpx.OwnerA
 		out.ByProvider[k] = httpx.AccountUsageSummary{Last24h: toHTTPXUsageBucket(s.Last24h), Last7d: toHTTPXUsageBucket(s.Last7d), Daily7d: s.Daily7d}
 	}
 	return out
+}
+
+func (a uiContentAdapter) DeckOnScreen(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, named *int) (domain.Deck, error) {
+	return a.svc.DeckOnScreen(ctx, actor, threadID, deck, named)
 }

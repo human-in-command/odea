@@ -57,7 +57,7 @@ func DeckSendNote(threadID, deckID int64, sent, current int, draft bool) string 
 	case current <= sent:
 		return note
 	case draft:
-		return note + fmt.Sprintf(" Version %d is a draft not sent yet: `odea deck ready %d %d` sends it.", current, threadID, deckID)
+		return note + fmt.Sprintf(" Version %d is a draft not sent yet; once all your changes are in: `odea doc ready %d %d`.", current, threadID, deckID)
 	}
 	return note + fmt.Sprintf(" Version %d has been delivered since.", current)
 }

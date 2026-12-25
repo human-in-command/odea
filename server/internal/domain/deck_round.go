@@ -26,17 +26,18 @@ func LastSendAt(sends []DeckSend) *time.Time {
 }
 
 // DeckExit returns what filing a deck has to tell its authors: the remarks it carries,
-// those of the round, and whether there is anything to tell at all. Once the delivered
-// version was answered, there is nothing without a new remark or a choice the human
-// changed since.
+// and whether there is anything to tell at all. Once the version filed was answered,
+// there is nothing without a remark or a choice that no send covering it holds.
 func DeckExit(deck Deck, open []BlockRemark, humanAgentIDs []int64, sends []DeckSend, upTo int) ([]BlockRemark, bool) {
 	remarks := DeckRoundRemarks(open, sends, upTo)
-	lastFeedbackAt := LastSendAt(sends)
-	if lastFeedbackAt == nil || len(remarks) > 0 || (deck.ReadyAt != nil && deck.ReadyAt.After(*lastFeedbackAt)) {
+	covering := slices.DeleteFunc(slices.Clone(sends), func(s DeckSend) bool { return s.Round != 0 && s.Round < upTo })
+	last := LastSendAt(covering)
+	if last == nil || len(remarks) > 0 || (deck.Earlier != nil && len(deck.Earlier.Choices) > 0) ||
+		(deck.ReadyAt != nil && deck.ReadyAt.After(*last)) {
 		return remarks, true
 	}
 	changed := slices.ContainsFunc(deck.Blocks, func(b Block) bool {
-		return b.ArchivedAt == nil && b.Status != nil && b.UpdatedAt.After(*lastFeedbackAt) &&
+		return b.ArchivedAt == nil && b.Status != nil && DeckAnswerUnsent(upTo, b.UpdatedAt, sends) &&
 			slices.Contains(humanAgentIDs, b.UpdatedBy)
 	})
 	return remarks, changed
