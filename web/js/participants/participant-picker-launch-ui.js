@@ -20,6 +20,7 @@
  */
 import { tp } from '../i18n/i18n-pure.js';
 import { appendAll, clear, h } from '../core/core.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import {
   chosenModelLabel, connectedMachines, effortField, extractModelEffort, initialModel, modelCatalog,
   modelDescriptionSummary, offeredTools, orderedRepos, regroupModelsByBase, toApproveNote, toolOrder, toolQuota,
@@ -170,6 +171,8 @@ export function renderToolsGrid(ctx) {
     const causes = prop.indispos.map((/** @type {{ tool: string, reason: string }} */ x) => `${ctx.toolLib(x.tool)} : ${x.reason}`).join('\n');
     toolsGrid.appendChild(h('div', { class: 'fp-tools-excluded', title: causes, text: tp('cp.excluded', { noms: names }) }));
   }
+  const quotasUnreadNote = unreadSentence(ctx.quotasUnread);
+  if (quotasUnreadNote) toolsGrid.appendChild(h('div', { class: 'error-line', role: 'status', text: quotasUnreadNote }));
   if (ctx.manualValue) {
     // The folded summary says the active manual choice — nothing when a level drives it.
     ctx.manualValue.textContent = !draft.level && draft.tool

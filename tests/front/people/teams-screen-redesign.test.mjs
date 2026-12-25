@@ -425,3 +425,46 @@ test('new Teams screen i18n keys exist in both FR and EN', () => {
   }
   setAppLanguage('fr');
 });
+
+test('loadPeople displays unreadSentence when GET /api/v3/ui/people returns unread parts', async () => {
+  const dom = installFakeDom(async (url) => {
+    if (String(url).includes('/api/v3/ui/availabilities')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ items: [] }) };
+    }
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      json: async () => ({
+        me: { login: 'alice' },
+        roles: ['member'],
+        organizations: [{
+          id: 1, name: 'Org', my_role: 'member', can_manage: false,
+          members: [{ login: 'alice', role: 'member' }],
+          teams: [{ id: 10, name: 'Core', is_default: true, members: ['alice'] }],
+          invitations: [],
+        }],
+        unread: ['project_index'],
+      }),
+    };
+  });
+
+  try {
+    const view = new dom.FakeNode('div');
+    view.id = 'view-personnes';
+    dom.body.appendChild(view);
+
+    const { loadPeople } = await import('../../../web/js/people/people.js');
+    const { unreadSentence } = await import('../../../web/js/core/unread-pure.js');
+    setAppLanguage('en');
+    await loadPeople();
+
+    const line = view.querySelector('.error-line');
+    assert.ok(line, 'unread line rendered');
+    assert.equal(line.attributes.role, 'status');
+    assert.equal(line.textContent, unreadSentence(['project_index'], 'en'));
+  } finally {
+    setAppLanguage('fr');
+    dom.restore();
+  }
+});

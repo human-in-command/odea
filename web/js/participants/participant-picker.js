@@ -20,7 +20,7 @@
 import { tp } from '../i18n/i18n-pure.js';
 import { api, h, navigate } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
-import { cachedArbitration, cachedQuotas, createModels } from './participant-picker-models.js';
+import { cachedArbitration, cachedQuotas, cachedQuotasUnread, createModels } from './participant-picker-models.js';
 import { createCatalog } from './participant-picker-catalog.js';
 import { buildLaunchPanel, buildModalShell, buildPlaceDom, buildThreadHeader } from './participant-picker-dom.js';
 import { createFolderBrowser } from './participant-picker-folder.js';
@@ -105,6 +105,7 @@ import { createSubmit } from './participant-picker-submit.js';
  * @property {(NonNullable<OffersData['unavailable']>[number] & { noModel?: boolean })[]} unavailableOnes
  * @property {{ tool?: string, machine?: string, deprecated?: boolean }[]} toolsRefs
  * @property {NonNullable<Reply<'GET /api/v3/ui/quotas'>['tool_accounts']>} quotasAccounts
+ * @property {readonly string[]} quotasUnread
  * @property {Reply<'GET /api/v3/ui/model-selection'> | null} arbitrationView
  * @property {string} pendingWait
  * @property {string} door `lancer`, `sessions` or `personnes`.
@@ -237,6 +238,7 @@ function initialState(opts, created) {
     unavailableOnes: [],
     toolsRefs: [],
     quotasAccounts: cachedQuotas(),
+    quotasUnread: cachedQuotasUnread(),
     arbitrationView: cachedArbitration(),
     pendingWait: tp('cp.loading_lc'),
     door: opts.initialDoor || 'lancer',

@@ -20,6 +20,7 @@
  */
 
 import { $, api, clear, h } from '../core/core.js';
+import { unreadSentence } from '../core/unread-pure.js';
 import { bindDialog } from '../core/dialog.js';
 import { registerPoll } from '../core/poll.js';
 import { unfilteredPath } from '../core/context-filter-pure.js';
@@ -60,6 +61,8 @@ let forecastLast = null;
 let accountsLast = null;
 /** @type {SubscriptionAccount[]} */
 let detailAccountsLast = [];
+/** @type {readonly string[]} */
+let quotasUnread = [];
 /** @type {LevelsView|null} */ let panelLast = null; // the last view of the levels panel
 let panelFailed = false;  // its last read failed, and nothing was read before
 /** @type {import('./levels-panel-pure.js').ProjectKind} */ let levelsKind = 'none'; // the kind the panel reads: not remembered, reset at each open
@@ -330,9 +333,15 @@ function renderRibbon(el, ordered, nowMs) {
   el.classList.add('pl-host');
   el.classList.toggle('is-folded', folded);
   const prevScroll = el.querySelector('.pl-track')?.scrollLeft; clear(el);
+  const unreadNote = unreadSentence(quotasUnread);
   if (!ordered.length) {
     syncRibbonPopover(null, null);
-    el.hidden = true;
+    if (unreadNote) {
+      el.appendChild(h('div', { class: 'error-line', role: 'status', text: unreadNote }));
+      el.hidden = false;
+    } else {
+      el.hidden = true;
+    }
     return;
   }
 
@@ -340,6 +349,7 @@ function renderRibbon(el, ordered, nowMs) {
   const active = appendRibbonCards(track, ordered, nowMs, ribbonGroups(ordered));
   const { bar, levelsBtn } = ribbonBar(track);
   el.appendChild(bar);
+  if (unreadNote) el.appendChild(h('div', { class: 'error-line', role: 'status', text: unreadNote }));
 
   /** @type {HTMLElement|null} */
   let popNode = null;
@@ -422,6 +432,7 @@ async function refresh() {
   ]);
   if (qRes.status !== 'fulfilled') return;
   accountsLast = qRes.value.tool_accounts || [];
+  quotasUnread = qRes.value.unread || [];
   if (aRes.status === 'fulfilled') actLast = aRes.value;
   if (sRes.status === 'fulfilled') selLast = sRes.value;
   if (dRes.status === 'fulfilled') detailAccountsLast = (dRes.value && (dRes.value.tool_accounts || dRes.value.items)) || [];
@@ -446,7 +457,7 @@ function drawRibbon() {
   );
   const el = $('#forfaits');
   if (!el) return;
-  const snap = stableSnapshot([accountsLast, histLast, actLast, selLast, forecastLast, detailAccountsLast, folded, [...foldedGroups].sort(), openProvider, levelsOpen, levelsKind, panelKind, panelFailed, panelLast, currentAppLanguage()]);
+  const snap = stableSnapshot([accountsLast, histLast, actLast, selLast, forecastLast, detailAccountsLast, quotasUnread, folded, [...foldedGroups].sort(), openProvider, levelsOpen, levelsKind, panelKind, panelFailed, panelLast, currentAppLanguage()]);
   if (snap === lastRibbonSnap) return; lastRibbonSnap = snap;
 
   // Unbound orphan rows of a provider with a real machine-bound account are dropped first

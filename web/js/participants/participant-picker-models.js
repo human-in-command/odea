@@ -57,14 +57,18 @@ import {
 } from '../machines/machines-pure.js';
 
 let lineNumber = 0;
-/** @type {{ lu: number, comptes: QuotaAccounts }} */
-let cacheQuotas = { lu: 0, comptes: [] };
+/** @type {{ lu: number, comptes: QuotaAccounts, unread: readonly string[] }} */
+let cacheQuotas = { lu: 0, comptes: [], unread: [] };
 /** @type {{ lu: number, vue: Arbitration | null }} */
 let arbitrationCache = { lu: 0, vue: null };
 
 /** The last quotas read, reused as the first paint of a new window. */
 export function cachedQuotas() {
   return cacheQuotas.comptes;
+}
+
+export function cachedQuotasUnread() {
+  return cacheQuotas.unread;
 }
 
 /** The last arbitration view read, reused as the first paint of a new window. */
@@ -76,7 +80,7 @@ export async function readQuotas() {
   if (cacheQuotas.comptes.length && Date.now() - cacheQuotas.lu < 45000) return cacheQuotas.comptes;
   try {
     const r = /** @type {Reply<'GET /api/v3/ui/quotas'>} */ (await api('GET', '/api/v3/ui/quotas'));
-    cacheQuotas = { lu: Date.now(), comptes: (r && r.tool_accounts) || [] };
+    cacheQuotas = { lu: Date.now(), comptes: (r && r.tool_accounts) || [], unread: (r && r.unread) || [] };
   } catch (e) { /* optional: the tool cards live without a gauge */ }
   return cacheQuotas.comptes;
 }
