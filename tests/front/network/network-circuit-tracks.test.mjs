@@ -18,14 +18,17 @@ test('brightness rises with the messages of the last hour, in five steps, the hu
 });
 
 test('the room between two sessions of a Circuit is City\'s compact density, whatever the project size', () => {
-  assert.equal(CIRCUIT_SPREAD, 0.86);
+  assert.equal(CIRCUIT_SPREAD, 0.98);
 });
 
 test('the human\'s ground tracks are a luminous warm gold in the dark theme', () => {
-  assert.equal(CIRCUIT_GOLD_HOT, '#ffe7a3');
+  assert.equal(CIRCUIT_GOLD_HOT, '#ffb830');
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(CIRCUIT_GOLD_HOT.slice(i, i + 2), 16));
+  const hue = (60 * (g - b)) / (Math.max(r, g, b) - Math.min(r, g, b));
   assert.ok(r >= g && g > b, 'warm: red over green over blue');
-  assert.ok(r + g + b > parseInt('ff', 16) + parseInt('cc', 16) + parseInt('5c', 16), 'brighter than the flat yellow it replaces');
+  assert.ok(hue >= 39 && hue <= 41, `city hue, got ${hue}`);
+  assert.ok((Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b) >= 0.7, 'saturated');
+  assert.ok(r + g + b > 168 + 120 + 32, 'brighter than the city gold it follows');
 });
 
 const plots = [{ repo: 'a', x: -260, z: 120, R: 150 }, { repo: 'b', x: 260, z: 120, R: 150 }];

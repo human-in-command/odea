@@ -94,17 +94,17 @@ const tidiedRow = (gap, members, nets) => tidyCity(members, { ...G5, nets, circu
 const ENDS = [{ id: 't', ends: ['s:0', 's:2'] }];
 
 test('the way the towers travel counts in the threshold of a project', () => {
-  assert.equal(tidiedRow(34, three([]), ENDS), null);
+  assert.equal(tidiedRow(39, three([]), ENDS), null);
 });
 
 test('the launch link counts in the threshold of a project', () => {
-  assert.equal(tidiedRow(40, three([null, '2']), ENDS), null);
+  assert.equal(tidiedRow(46, three([null, '2']), ENDS), null);
 });
 
 test('a launcher and its launched that already share a thread of two are not linked twice', () => {
-  const tidy = tidiedRow(86, three([null, null, '0']), ENDS);
+  const tidy = tidiedRow(98, three([null, null, '0']), ENDS);
   assert.ok(tidy);
-  assert.deepEqual(tidy, tidiedRow(86, three([]), ENDS));
+  assert.deepEqual(tidy, tidiedRow(98, three([]), ENDS));
 });
 
 test('a tidying leaves the room between two sessions', () => {

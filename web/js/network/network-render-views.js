@@ -8,7 +8,6 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { CIRCUIT_HUMAN } from './network-circuit-tracks-pure.js';
 import { G5 } from './network-g5-pure.js';
 import { HALO_K, colorsHuman, openGuest, paletteScene } from './network-palette.js';
 import { accountOf, toolOf } from './network-pure.js';
@@ -273,40 +272,7 @@ export const CIRCUIT = {
   scene(G, V) {
     return { ...BASE.scene(G, V), straight: true };
   },
-  /** @param {any} n @param {number} r */
-  humain(n, r) {
-    if (n.invite || n.teammate) return CITY.humain(n, r);
-    const V = /** @type {any} */ (graph.V), geo = /** @type {any} */ (graph.geo), grp = new V.THREE.Group();
-    const unseen = () => new V.THREE.Mesh(geo.sph, new V.THREE.MeshBasicMaterial({ visible: false }));
-    const sph = unseen(), ring = unseen(), halo = unseen(), P = paletteScene();
-    const globe = CIRCUIT_HUMAN - 2, shown = P.editorial
-      ? new V.THREE.Mesh(geo.ringMetal, editorialGoldMat(V, { opacity: 0.96, depthWrite: true }))
-      : new V.THREE.Sprite(new V.THREE.SpriteMaterial({ map: humanRingTexture(), color: P.vif, transparent: true, depthWrite: false }));
-    if (P.editorial) { shown.rotation.x = Math.PI / 2.6; shown.scale.setScalar(globe / 0.85); }
-    else shown.scale.setScalar(2 * globe * 1.48 / 0.85);
-    shown.raycast = () => {};
-    halo.visible = false;
-    grp.add(sph, ring, halo, circuitGlobe(V), shown);
-    return { grp, sph, ring, halo, extras: [] };
-  },
 };
-
-/** @param {any} V */
-function circuitGlobe(V) {
-  const color = getComputedStyle(document.documentElement).getPropertyValue('--view-human-globe').trim();
-  const globe = new V.THREE.Mesh(new V.THREE.SphereGeometry(CIRCUIT_HUMAN - 2, 48, 32), new V.THREE.ShaderMaterial({
-    uniforms: { uC: { value: new V.THREE.Color(color) } },
-    vertexShader: `varying vec3 vN,vV; void main(){ vec4 p=modelMatrix*vec4(position,1.0); vN=normalize(mat3(modelMatrix)*normal);
-      vV=cameraPosition-p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }`,
-    fragmentShader: `uniform vec3 uC; varying vec3 vN,vV; void main(){ vec3 n=normalize(vN), v=normalize(vV);
-      float d=max(0.0,dot(n,normalize(vec3(-0.5,0.7,0.5)))), s=pow(max(0.0,dot(reflect(-v,n),normalize(vec3(-0.5,0.8,0.5)))),24.0);
-      gl_FragColor=vec4(uC*(0.45+0.65*d)+vec3(s*0.6),1.0);
-      #include <colorspace_fragment>
-    }`,
-  }));
-  globe.raycast = () => {};
-  return globe;
-}
 
 /** The forest of time: the city's places, each column a stem whose height is time. */
 export const FOREST = {

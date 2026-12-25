@@ -5,7 +5,7 @@ export const CIRCUIT_ROUTING = { trunk: 0.35, rounds: 4 };
 export const circuitSeating = (launched) => ({ crossing: 150, orders: launched <= 20 ? 200 : Math.round(Math.max(24, 80000 / (launched * launched))) });
 export const CIRCUIT_GROUNDS = { clear: 210, behind: 130, plate: 105 };
 export const CIRCUIT_HUMAN = 19;
-export const CIRCUIT_SPREAD = 0.86;
+export const CIRCUIT_SPREAD = 0.98;
 
 /** @param {number} who those who take part, the human included */
 export const circuitTrackWidth = (who) => 1.2 + Math.min(9, 1.8 + 2.2 * (who - 2));
