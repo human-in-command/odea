@@ -51,3 +51,12 @@ func AnsweredRoundAfter(previous *int, sent int) int {
 func GestureMovesDeck(state string, round, sent int) bool {
 	return sent >= max(DeckRoundForHuman(state, round, round), 1)
 }
+
+type DeckRoundAnswer struct {
+	DeckID  int64
+	Round   int
+	BlockID int64
+	ByAgent int64
+	Status  *string
+	At      time.Time
+}

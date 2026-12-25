@@ -101,6 +101,14 @@ type blockStatusStubRepo struct {
 	updated        bool
 }
 
+type verdictLifecycleStub struct {
+	contentports.DeckLifecycleRepository
+}
+
+func (verdictLifecycleStub) LockDeckVersion(context.Context, int64) (contentports.DeckVersion, error) {
+	return contentports.DeckVersion{State: domain.DeckStateReady, Round: 1}, nil
+}
+
 func (r *blockStatusStubRepo) GetThreadSummary(_ context.Context, _ int64) (domain.ThreadSummary, error) {
 	return r.thread, nil
 }
@@ -150,6 +158,7 @@ func TestSetBlockStatusAttachedGuards(t *testing.T) {
 			ThreadAgents:       repo,
 			Blocks:             repo,
 			Decks:              repo,
+			DeckLifecycle:      verdictLifecycleStub{},
 			DeckThreadPolicies: repo,
 		}, nil, clk, domain.SecretKeyRing{})
 		_, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})
@@ -172,6 +181,7 @@ func TestSetBlockStatusAttachedGuards(t *testing.T) {
 			ThreadAgents:       repo,
 			Blocks:             repo,
 			Decks:              repo,
+			DeckLifecycle:      verdictLifecycleStub{},
 			DeckThreadPolicies: repo,
 		}, nil, clk, domain.SecretKeyRing{})
 		_, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})
@@ -193,6 +203,7 @@ func TestSetBlockStatusAttachedGuards(t *testing.T) {
 			ThreadAgents:       repo,
 			Blocks:             repo,
 			Decks:              repo,
+			DeckLifecycle:      verdictLifecycleStub{},
 			DeckThreadPolicies: repo,
 		}, nil, clk, domain.SecretKeyRing{})
 		_, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})

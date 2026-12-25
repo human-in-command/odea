@@ -43,7 +43,7 @@ func (h *Handler) handleUIDeckVerdicts(w http.ResponseWriter, r *http.Request) {
 	}
 	in := make([]contentapp.BlockVerdictInput, len(body.Verdicts))
 	for i, v := range body.Verdicts {
-		in[i] = contentapp.BlockVerdictInput{BlockID: v.BlockID, Status: v.Status, Version: v.Version}
+		in[i] = contentapp.BlockVerdictInput{BlockID: v.BlockID, Status: v.Status, Version: v.Version, Round: body.Round}
 	}
 	blocks, err := h.deps.Content.SetBlockVerdicts(r.Context(), actor, threadID, deckID, in)
 	if err != nil {

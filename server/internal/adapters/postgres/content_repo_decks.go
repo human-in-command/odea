@@ -283,6 +283,16 @@ func rewriteBlockForRound(ctx context.Context, q Querier, b *domain.Block, targe
 	}
 }
 
+func remarksOfRound(remarks []domain.BlockRemark, round int) []domain.BlockRemark {
+	out := make([]domain.BlockRemark, 0, len(remarks))
+	for _, rm := range remarks {
+		if max(rm.Round, 1) == round {
+			out = append(out, rm)
+		}
+	}
+	return out
+}
+
 func (r *ContentRepo) GetDeckForRound(ctx context.Context, threadID, deckID int64, includeArchived bool, requestedRound int) (domain.Deck, []domain.DeckRoundSummary, error) {
 	deck, err := r.GetDeck(ctx, threadID, deckID, includeArchived)
 	if err != nil {
@@ -329,18 +339,13 @@ func (r *ContentRepo) GetDeckForRound(ctx context.Context, threadID, deckID int6
 				rewriteBlockForRound(ctx, q, &b, targetRound)
 			}
 		}
-		remFiltered := make([]domain.BlockRemark, 0, len(b.Remarks))
-		for _, rm := range b.Remarks {
-			rRnd := rm.Round
-			if rRnd <= 0 {
-				rRnd = 1
-			}
-			if rRnd == targetRound {
-				remFiltered = append(remFiltered, rm)
-			}
-		}
-		b.Remarks = remFiltered
+		b.Remarks = remarksOfRound(b.Remarks, targetRound)
 		filteredBlocks = append(filteredBlocks, b)
+	}
+	if targetRound < deck.Round {
+		if err := applyRoundAnswers(ctx, q, deckID, targetRound, filteredBlocks); err != nil {
+			return domain.Deck{}, nil, err
+		}
 	}
 	deck.Blocks = filteredBlocks
 
@@ -375,6 +380,7 @@ func (r *ContentRepo) LockDeckVersion(ctx context.Context, deckID int64) (conten
 		               JOIN blocks b ON b.id = bv.block_id
 		               JOIN agents a ON a.id = bv.by_agent
 		               WHERE b.deck_id = d.id AND bv.round = d.round AND bv.operation = 'status'
+		                 AND bv.at > COALESCE(d.ready_at, d.created_at)
 		                 AND a.agent_type = 'human'
 		                 AND COALESCE(bv.status, '') NOT IN ('', 'to_review', 'a_voir')),
 		       EXISTS (SELECT 1 FROM block_remarks br

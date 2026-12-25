@@ -17,9 +17,16 @@ type addBlockBody struct {
 }
 
 type blockStatusBody struct {
+	Status  *string `json:"status" apiui:"required,nonnull"`
+	Version int     `json:"version" apiui:"required,min=1.0"`
+	_       bool    `apiui:"unread,name=silent,default=false"`
+}
+
+type blockStatusUIBody struct {
 	_       struct{} `apiui:"name=agora__v3__decks__StatusBody,title=StatusBody"`
 	Status  *string  `json:"status" apiui:"required,nonnull"`
 	Version int      `json:"version" apiui:"required,min=1.0"`
+	Round   *int     `json:"round" apiui:"min=1.0"`
 	_       bool     `apiui:"unread,name=silent,default=false"`
 }
 

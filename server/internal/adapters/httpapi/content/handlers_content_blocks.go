@@ -122,6 +122,24 @@ func (h *Handler) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleSetBlockStatus(w http.ResponseWriter, r *http.Request) {
+	var body blockStatusBody
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	h.setBlockStatus(w, r, contentapp.SetBlockStatusInput{Status: body.Status, Version: body.Version})
+}
+
+func (h *Handler) handleUISetBlockStatus(w http.ResponseWriter, r *http.Request) {
+	var body blockStatusUIBody
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	h.setBlockStatus(w, r, contentapp.SetBlockStatusInput{Status: body.Status, Version: body.Version, Round: body.Round})
+}
+
+func (h *Handler) setBlockStatus(w http.ResponseWriter, r *http.Request, in contentapp.SetBlockStatusInput) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
@@ -133,21 +151,13 @@ func (h *Handler) handleSetBlockStatus(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body blockStatusBody
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
 	// Read before the write: a failed read refuses it, with nothing done.
 	reviewing, err := h.isHumanReviewingHumanDeck(r.Context(), actor, threadID, blockID)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	blk, err := h.deps.Content.SetBlockStatus(r.Context(), actor, threadID, blockID, contentapp.SetBlockStatusInput{
-		Status:  body.Status,
-		Version: body.Version,
-	})
+	blk, err := h.deps.Content.SetBlockStatus(r.Context(), actor, threadID, blockID, in)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

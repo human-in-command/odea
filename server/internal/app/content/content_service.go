@@ -49,6 +49,7 @@ type Stores struct {
 	DeckSectionInserts contentports.DeckSectionInsertRepository
 	DeckFileInserts    contentports.DeckFileInsertRepository
 	DeckReviews        contentports.DeckReviewRepository
+	RoundAnswers       contentports.RoundAnswerRepository
 	DeckThreadPolicies contentports.DeckThreadPolicyRepository
 	DeckThreadLinks    contentports.DeckThreadLinkRepository
 	DeckThreadWrites   contentports.DeckThreadWriteRepository
