@@ -1,8 +1,3 @@
-// Pure unit tests for Maquette B2 (Team Quarters & Per-Person Satellite Circles)
-// in share-pure.js and network-g5-pure.js.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/network/network-b2-quarters.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -87,14 +82,11 @@ test('collectB2SharingModel deduplicates multi-team members and detects standalo
 
   const model = S.collectB2SharingModel(ov, sessions, threads);
   assert.ok(model);
-  // Default team excluded when named teams exist.
   assert.deepEqual(model.teams.map((t) => t.name), ['Product', 'Core']);
-  // Peer A belongs to both Product (1 shared thread) and Core (2 shared threads) -> assigned once to Core.
   const peerA = model.peers.find((p) => p.name === 'Peer A');
   assert.equal(peerA.primaryTeamId, 3);
   assert.equal(model.teams[0].peers.some((p) => p.name === 'Peer A'), false);
   assert.equal(model.teams[1].peers.some((p) => p.name === 'Peer A'), true);
-  // Cross Peer is not in any of my teams -> standalone peer.
   assert.equal(model.standalonePeers.length, 1);
   assert.equal(model.standalonePeers[0].name, 'Cross Peer');
   assert.equal(model.standalonePeers[0].standalone, true);
@@ -150,11 +142,9 @@ test('layoutG5 B2 mode: excludes external sessions from islands, places satellit
   });
 
   assert.ok(d.b2);
-  // Rule 3: ZERO NO_REPOSITORY island for external sessions.
   assert.deepEqual(d.islands.map((il) => il.repo).sort(), ['billing', 'web']);
   assert.equal(d.islands.some((il) => il.repo === G.NO_REPOSITORY), false);
 
-  // Rule 1: Me at the center, my islands inside myCircleR.
   const me = d.humans.get('h:me');
   assert.equal(me.x, 0);
   assert.equal(me.z, 0);
@@ -162,7 +152,6 @@ test('layoutG5 B2 mode: excludes external sessions from islands, places satellit
     assert.ok(Math.hypot(il.x, il.z) + il.R < d.b2.myCircleR);
   }
 
-  // Rule 2 & 3: Each peer at their satellite circle, external sessions inside their owner's satellite circle.
   const satA = d.b2.satellites.find((s) => s.name === 'Peer A');
   const satB = d.b2.satellites.find((s) => s.name === 'Peer B');
   const satX = d.b2.satellites.find((s) => s.name === 'Cross Peer');
@@ -179,13 +168,11 @@ test('layoutG5 B2 mode: excludes external sessions from islands, places satellit
   const spX = d.sessions.get('s:ext3');
   assert.ok(Math.hypot(spX.x - satX.x, spX.z - satX.z) < satX.r);
 
-  // Rule 4: Shared thread diamond perched near myCircleR along vector toward Peer A's satellite circle.
   const th2 = d.threads.get('t:2');
   const th2Dist = Math.hypot(th2.x, th2.z);
   assert.ok(th2Dist > d.b2.myCircleR - 25 && th2Dist < d.b2.myCircleR + 45);
   assert.ok(angularDistance(Math.atan2(th2.z, th2.x), satA.angle) < 0.35);
 
-  // Rule 5: Two team quarters are strictly disjoint.
   assert.equal(d.b2.quarters.length, 2);
   const [q0, q1] = d.b2.quarters;
   assert.ok(q0.rIn > d.b2.myCircleR);
@@ -193,7 +180,6 @@ test('layoutG5 B2 mode: excludes external sessions from islands, places satellit
   const minCenterSep = (q0.aEnd - q0.aStart) / 2 + (q1.aEnd - q1.aStart) / 2;
   assert.ok(angularDistance(q0.aMid, q1.aMid) > minCenterSep + 0.15);
 
-  // Rule 7: External guest sits strictly OUTSIDE orgR.
   const guest = d.humans.get('h:guest-1');
   assert.ok(Math.hypot(guest.x, guest.z) > d.b2.orgR + 30);
 });
@@ -214,11 +200,9 @@ test('layoutB2Perimeter handles 3+ teams cleanly and uses two-tier staggered arc
 
   assert.equal(b2.quarters.length, 3);
   assert.equal(b2.twoTiers, true);
-  // All 3 quarters strictly disjoint in angular order.
   for (let i = 0; i < b2.quarters.length - 1; i++) {
     assert.ok(b2.quarters[i].aEnd < b2.quarters[i + 1].aStart);
   }
-  // Zero overlapping satellite circles across all 12 people.
   for (let i = 0; i < b2.satellites.length; i++) {
     for (let j = i + 1; j < b2.satellites.length; j++) {
       const a = b2.satellites[i], b = b2.satellites[j];

@@ -1,4 +1,4 @@
-// My agents lent to a team sit in that team's quarter of the Network view (network-g5-pure.js).
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lentTeamOf, lentByTeam, lentPlaces, lentPlan, makeRoomForBite, layoutG5 } from '../../../web/js/network/network-g5-pure.js';
@@ -38,11 +38,10 @@ test('lentPlaces: inside the wedge, on its inner edge, one place per agent', () 
 test('lentPlan: the share inside the quarter follows the share of lent agents, between 1/4 and 1/2', () => {
   const q = { rIn: 800, aMid: 0 };
   const radial = (p) => p.center.x;
-  // one lent out of four: a quarter of the diameter is past the inner edge
   const quarter = lentPlan({ R: 100 }, q, 3, 1);
   assert.equal(quarter.share, 0.25);
   assert.ok(Math.abs(quarter.center.x + quarter.R - q.rIn - 2 * 0.25 * quarter.R) < 1e-9);
-  // one lent out of ten: bounded below at 1/4 ; all lent: bounded above at 1/2 (center on the edge)
+  // Bounded below at 1/4, bounded above at 1/2 (center on the edge).
   assert.equal(lentPlan({ R: 100 }, q, 9, 1).share, 0.25);
   const half = lentPlan({ R: 100 }, q, 0, 4);
   assert.equal(half.share, 0.5);
@@ -55,7 +54,6 @@ test('lentPlan: home agents sit outside the quarter, lent agents inside, all wit
   const q = { rIn: 800, aMid: 0 };
   const p = lentPlan({ R: 100 }, q, 3, 1);
   assert.ok(p.lent.x > q.rIn);
-  // the home layout (radius R around its point, shrunk) stays inside the circle and outside the quarter
   const far = p.home.x + 100 * p.home.scale;
   assert.ok(far <= p.center.x + p.R);
   assert.ok(p.home.x < q.rIn);
@@ -115,7 +113,6 @@ test('layoutG5: repeated refreshes with a lending island and displaced neighbors
   const t0 = 1_700_000_000_000;
   const first = layoutG5(entry, { format: 16 / 9, now: t0 });
   assert.ok(first.b2, 'B2 layout must be active');
-  // Run N refreshes feeding each pass's memory into the next; positions must be idempotent.
   let cur = first;
   for (let i = 1; i <= 6; i++) {
     cur = layoutG5(entry, { format: 16 / 9, memory: cur.memory, now: t0 + i * 20_000 });
@@ -133,7 +130,6 @@ test('layoutG5: repeated refreshes with a lending island and displaced neighbors
   }
 });
 
-// One thread at a time: nothing else spreads it away from its sessions.
 const withThread = (thread) => layoutG5({
   sessions: [
     { id: 's:a1', repo: 'alpha', working: true, pct: 45, isMine: true },
@@ -159,14 +155,12 @@ const atCenterOf = (d, ids) => {
 };
 
 test('layoutG5: a private thread one of whose agents is lent to a team stays above its sessions', () => {
-  // all of one repository, lent agent included: on its island, at the lowest floor
   for (const members of [['s:a1', 's:a2', 's:a3'], ['s:a3']]) {
     const d = withThread({ members });
     const f = atCenterOf(d, members), island = d.islands.find((i) => i.repo === 'alpha');
     assert.equal(f.y, d.floors.repository);
     assert.ok(Math.hypot(f.x - island.x, f.z - island.z) < island.R);
   }
-  // the lent agent and another repository: between the two
   const d = withThread({ members: ['s:a3', 's:b1'] });
   assert.equal(atCenterOf(d, ['s:a3', 's:b1']).y, d.floors.across);
 });

@@ -1,9 +1,4 @@
-// Pure unit tests: the request the participant picker sends (participant-picker-pure.js —
-// no DOM, no network). A role belongs to the session being launched, never to the thread:
-// the request to an agent already at its post carries no role, no roles and no models.
-//
-// COMMAND (from the repository root):
-//   node tests/front/participants/participant-role-request.test.mjs
+// Domain rule: a role belongs to the launched session, never to the thread or already-posted agents.
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

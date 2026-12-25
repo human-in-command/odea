@@ -1,5 +1,4 @@
-// which names the city shows (network-labels-pure.js): from afar those who work or lead, from
-// close every session and the active threads, and always what the pointer picks.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAM_SPOTS, CITY_CLOSE_PX, HEAD_PX, NAME_AIR, airOf, boxesMeet, stemBox, towerBox, cityNamed, citySlot, headLevel, headNear, headScale, zoomedIn, TIE_PX, shiftInside, stepAside, tieOf, labelRankG5, platesLift } from '../../../web/js/network/network-labels-pure.js';
@@ -44,7 +43,6 @@ test('a plate goes up over the one it would lie on, and the nearest keeps its pl
   assert.equal(lifts[1], 0);
   const rects = plates.map((r, i) => ({ h2: r.h2 - lifts[i], b: r.b - lifts[i] })).sort((a, b) => a.b - b.b);
   for (let i = 1; i < rects.length; i++) assert.ok(rects[i - 1].b <= rects[i].h2);
-  // two plates one over the other keep some air, and it is not taken twice
   const [up, down] = platesLift([at(20, 79), at(0, 100)]);
   assert.deepEqual([Math.round(up), down], [7, 0]);
   assert.deepEqual(platesLift([at(20, 72), at(0, 100)]), [0, 0]);
@@ -124,6 +122,5 @@ test('a tower at work keeps all its height free of the names of others, one at r
   const head = { x: 100, y: 200 }, foot = { x: 104, y: 400 };
   assert.deepEqual(towerBox(head, foot, 10, true), { g: 90, d: 114, h2: 190, b: 400 });
   assert.deepEqual(towerBox(head, foot, 10, false), { g: 90, d: 114, h2: 190, b: 210 });
-  // a flat one ends at its foot
   assert.equal(towerBox(head, { x: 100, y: 205 }, 10, false).b, 205);
 });

@@ -1,5 +1,4 @@
-// Pure unit tests: i18n-pure.js (EN/FR detection, priority, interpolation, strict
-// parity of the fr and en dictionaries).
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -19,9 +18,7 @@ test('normalizeLanguage recognizes fr/en and regional variants', () => {
 test('effectiveLanguage respects priority: local choice > server fr > browser > server/en', () => {
   assert.equal(I.effectiveLanguage('en', 'fr-FR', 'fr'), 'en');
   assert.equal(I.effectiveLanguage('fr', 'en-US', 'en'), 'fr');
-  // Original instance (serverLang=fr) stays FR by default
   assert.equal(I.effectiveLanguage(null, 'en-US', 'fr'), 'fr');
-  // Open Source instance (serverLang=en) follows an FR browser, otherwise EN
   assert.equal(I.effectiveLanguage(null, 'fr-FR', 'en'), 'fr');
   assert.equal(I.effectiveLanguage(null, 'en-US', 'en'), 'en');
   assert.equal(I.effectiveLanguage(null, 'ja-JP', 'en'), 'en');
@@ -36,7 +33,6 @@ test('strict key parity between DICT.fr and DICT.en', () => {
     assert.ok(I.DICT.fr[k].length > 0, `clé FR vide : ${k}`);
     assert.ok(I.DICT.en[k].length > 0, `clé EN vide : ${k}`);
   }
-  // the interpolated variables are the same from one language to the other
   const vars = (s) => [...new Set(s.match(/\{[a-z_]+\}/g) || [])].sort().join(',');
   for (const k of fr) assert.equal(vars(I.DICT.en[k]), vars(I.DICT.fr[k]), `variables différentes : ${k}`);
 });
@@ -52,7 +48,7 @@ test('every literal key passed to t, tr, tp, tn exists in both catalogs', async 
     }
     return out.sort();
   };
-  // The comments go first: a '/*' inside a string must not swallow live code.
+  // Strip comments while tracking string quotes so '/*' inside a string does not swallow live code.
   const stripComments = (raw) => {
     let out = '', i = 0, q = null;
     while (i < raw.length) {
@@ -70,14 +66,11 @@ test('every literal key passed to t, tr, tp, tn exists in both catalogs', async 
     }
     return out;
   };
-  // The keys of a first argument: one literal, or the branches of a ternary
-  // (`cond ? 'a' : 'b'`), or either side of a nullish/logical fallback
-  // (`x ?? 'k'`). The condition of a ternary never holds a key, and an
-  // argument that indexes, calls or concatenates is run time: no key.
+  // Skip ternary conditions and runtime expressions (index/call/concat): only static literal keys can be verified.
   const keysOf = (t) => {
     t = t.trim();
     if (!t) return [];
-    if (t.startsWith('(')) { // a fully parenthesised expression
+    if (t.startsWith('(')) {
       let d = 0, q = null;
       for (let i = 0; i < t.length; i += 1) {
         const c = t[i];
@@ -87,11 +80,11 @@ test('every literal key passed to t, tr, tp, tn exists in both catalogs', async 
         else if (c === ')') { d -= 1; if (d === 0) { if (i === t.length - 1) return keysOf(t.slice(1, -1)); break; } }
       }
     }
-    if (t.startsWith("'")) { // one literal as the whole argument
+    if (t.startsWith("'")) {
       const m = /^'(?:[^'\\]|\\.)*'$/.exec(t);
       return m ? [m[0].slice(1, -1)] : [];
     }
-    const chars = []; // the significant characters: outside strings, outside (), [], {}
+    const chars = [];
     { let q = null, d = 0;
       for (let i = 0; i < t.length; i += 1) {
         const c = t[i];
@@ -103,7 +96,7 @@ test('every literal key passed to t, tr, tp, tn exists in both catalogs', async 
       } }
     const isTern = (j) => chars[j][0] === '?' && chars[j + 1] !== undefined && chars[j + 1][0] !== '?' && chars[j + 1][0] !== '.';
     const q = chars.findIndex((_, j) => isTern(j));
-    if (q !== -1) { // cond ? a : b, with the branches as the only keys
+    if (q !== -1) {
       let depth = 0, colon = -1;
       for (let j = q + 1; j < chars.length; j += 1) {
         const c = chars[j][0];
@@ -113,15 +106,13 @@ test('every literal key passed to t, tr, tp, tn exists in both catalogs', async 
       if (colon !== -1) return [...keysOf(t.slice(chars[q][1] + 1, colon)), ...keysOf(t.slice(colon + 1))];
       return [];
     }
-    for (const op of ['??', '||', '&&']) { // a fallback: either side can be the key
+    for (const op of ['??', '||', '&&']) {
       const e = chars.findIndex((_, j) => chars[j][0] === op[0] && chars[j + 1] !== undefined && chars[j + 1][0] === op[1]);
       if (e !== -1) return [...keysOf(t.slice(0, chars[e][1])), ...keysOf(t.slice(chars[e][1] + 2))];
     }
     return [];
   };
-  // Every literal key in the first argument of each t/tr/tp/tn call; a key
-  // ending with '_' is a prefix, skipped. tn(base, n) reads `${base}_one`
-  // and `${base}_many` in the catalogs.
+  // Trailing '_' keys are dynamic prefixes, skipped.
   const CALL = /(?<![A-Za-z0-9_$."'])(?:t|tr|tp|tn)\(/g;
   const seen = new Map();
   for (const f of walkJs(STATIC + 'js')) {
@@ -192,7 +183,6 @@ test('readLanguage / writeLanguage never throw on missing storage', () => {
 });
 
 test('complete EN coverage of the 5 showcase screens (zero residual FR labels)', () => {
-  // All the critical keys of the 5 views are translated into English (distinct from FR)
   const clesCritiques = [
     'act.working_many', 'ra.label', 'ra.off', 'pt.later',
     'pt.recommended_badge', 'pt.opt_placeholder', 'pt.send', 'pt.relance_concise',
@@ -278,7 +268,6 @@ test('block_status events handle canonical English status keys and localize defa
   }
 });
 
-// One line per notice code the server sends: the sentence it replaced, in French and in English.
 const NOTICE_SENTENCES = {
   no_push_deliverer: ['Cette session n’a pas de livreur actif.', 'Session has no active push deliverer.'],
   no_open_or_spawn: ['Aucune session ouverte et impossible à lancer sur cette machine.', 'No open session and cannot be spawned on this host.'],
@@ -300,7 +289,6 @@ test('noticeText writes every server notice code in French and in English, and f
       I.setAppLanguage('en');
       assert.equal(I.noticeText(code), en, `en ${code}`);
     }
-    // A connector's free text is shown as it is; an unknown code is not a sentence.
     assert.equal(I.noticeText(null, 'CLI login required'), 'CLI login required');
     assert.equal(I.noticeText('a_future_code', 'free text'), 'free text');
     assert.equal(I.noticeText('a_future_code'), '');

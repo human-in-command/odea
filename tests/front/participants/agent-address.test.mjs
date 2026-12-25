@@ -1,7 +1,3 @@
-// Pure unit tests for the single canonical agent-address formatter:
-// `machine · tool · subscription · model` + session identifier.
-//
-// COMMAND (from the repository root): node --test tests/front/participants/agent-address.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -51,7 +47,6 @@ test('formatAgentAddress supports participant and overview shapes (session_code 
     'devbox · OpenCode · Kilo Gateway · kilo/z-ai/glm-5.3:free · #xy78z',
   );
 
-  // Overview shape carries both session_id and code (not session_code).
   assert.equal(
     formatAgentAddress({
       agent_handle: 'worker-opencode@workstation',
@@ -65,7 +60,6 @@ test('formatAgentAddress supports participant and overview shapes (session_code 
     'workstation · OpenCode · Local GPU · localbox/qwen-35b · #loc99',
   );
 
-  // Usage row without code falls back to numeric #id.
   assert.equal(
     formatAgentAddress({
       id: 312,
@@ -155,7 +149,6 @@ test('offerModelSubscription and formatLaunchAddress strictly follow per-account
   assert.equal(offerModelSubscription(opencodeOffer, 'opencode/zen-free'), 'OpenCode Zen');
   // Explicit model outside every account's list must NEVER fall back to OpenCode Zen.
   assert.equal(offerModelSubscription(opencodeOffer, 'unknown/model-x'), '');
-  // Empty/default model resolves to the default account.
   assert.equal(offerModelSubscription(opencodeOffer, ''), 'OpenCode Zen');
 
   assert.equal(

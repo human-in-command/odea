@@ -1,6 +1,3 @@
-// Quoting a passage of a long message shown as a summary card (folded card, inline
-// accordion, Focus sheet): every path must reach the thread composer.
-// COMMAND (from the repository root): node --test tests/front/messages/summary-quote-selection.test.mjs
 
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -343,7 +340,6 @@ test('folded summary, expanded full body, fallback odea:citer without tid, and F
   threadView.append(card, composerZone);
   doc.body.appendChild(threadView);
 
-  // 1. Folded summary text matches QUOTABLE_SELECTOR and triggers floating quote button.
   const summaryTextEl = card.querySelector('.msg-flip-summary-text');
   assert.ok(summaryTextEl, 'folded summary card must render .msg-flip-summary-text');
   assert.ok(summaryTextEl.matches(QUOTABLE_SELECTOR), 'summary text must match QUOTABLE_SELECTOR');
@@ -358,14 +354,12 @@ test('folded summary, expanded full body, fallback odea:citer without tid, and F
   assert.equal(previewUpdates, 1, 'clicking floating quote button must prepare quote in composer');
   assert.equal(focused, 1, 'composer textarea should receive focus');
 
-  // 2. Unfolding the card renders .msg-flip-full.msg-body matching QUOTABLE_SELECTOR.
   card.querySelector('.msg-flip').bubble('click');
   await settle();
   const fullBodyEl = card.querySelector('.msg-flip-full');
   assert.ok(fullBodyEl && fullBodyEl.classList.contains('msg-body'));
   assert.ok(fullBodyEl.matches(QUOTABLE_SELECTOR), 'expanded full body must match QUOTABLE_SELECTOR');
 
-  // 3. odea:citer without tid resolves the live card and targets message.author.
   const detached = doc.createElement('div');
   globalThis.dispatchEvent(new globalThis.CustomEvent('odea:citer', {
     detail: { mid: msg.id, message: msg, passage: 'Worker pool details', el: detached },
@@ -373,7 +367,6 @@ test('folded summary, expanded full body, fallback odea:citer without tid, and F
   assert.equal(previewUpdates, 2, 'fallback odea:citer must reach composer even without tid');
   assert.deepEqual(targetedAuthors, [msg.author], 'fallback odea:citer must target message author');
 
-  // 4. Focus sheet quote carries tid, mid, message, passage, and flipEl to the composer.
   card.querySelector('.msg-focus-btn').click();
   const sfsBody = doc.body.querySelector('.sfs-body');
   const sfsQuoteBtn = doc.body.querySelector('.sfs-quote-btn');

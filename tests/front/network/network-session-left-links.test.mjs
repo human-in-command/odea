@@ -1,9 +1,3 @@
-// Unit tests: the Network view hides links to threads a session has left (agora#104)
-// without altering thread visibility (including 7d/30d shrinkWindow), G5 island placement,
-// or replay, while excluding departed threads from the session tooltip drawn-thread count.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/network/network-session-left-links.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,7 +22,7 @@ test('drawnThreadSessions: live drops member=false, keeps member=true and omitte
 
 test('7d/30d shrinkWindow keeps a low-volume thread whose only live speaker left (visibility unchanged)', () => {
   const w = {
-    h: 168, // 7 days (long period)
+    h: 168,
     sessions: [
       { code: 's1', session_id: 1, state: 'listening', repo: 'alpha', messages: 10, recent: 0 },
       { code: 's2', session_id: 2, state: 'listening', repo: 'beta', messages: 10, recent: 0 },
@@ -36,8 +30,6 @@ test('7d/30d shrinkWindow keeps a low-volume thread whose only live speaker left
     threads: [
       { id: 1, state: 'open', messages: 50, recent: 0, sessions: [{ code: 's1', messages: 50, member: true }], members: [] },
       { id: 2, state: 'open', messages: 40, recent: 0, sessions: [{ code: 's2', messages: 40, member: true }], members: [] },
-      // Low volume (1 msg), recent=0, its only live speaker left (member: false):
-      // shrinkWindow must still retain it because t.sessions stays intact.
       { id: 3, state: 'open', messages: 1, recent: 0, sessions: [{ code: 's1', messages: 1, member: false }], members: [] },
     ],
     humans: [],
@@ -48,7 +40,6 @@ test('7d/30d shrinkWindow keeps a low-volume thread whose only live speaker left
   assert.ok(t3, 'thread 3 must still be kept by shrinkWindow on 7d/30d');
   assert.equal(t3.sessions.length, 1);
   assert.equal(t3.sessions[0].member, false);
-  // Live link drawing omits it; replay keeps it.
   assert.deepEqual(R.drawnThreadSessions(t3, false), []);
   assert.deepEqual(R.drawnThreadSessions(t3, true).map((p) => p.code), ['s1']);
 });
@@ -83,11 +74,9 @@ test('G5 layout: a thread whose speaker left stays anchored near its former spea
 
   assert.deepEqual(after.threads.get('t:1'), before.threads.get('t:1'),
     'thread position must not shift when its speaker leaves');
-  // Must NOT be at the "human alone" fallback (0, 24).
   const pos = after.threads.get('t:1');
   assert.ok(Math.hypot(pos.x - 0, pos.z - 24) > 5,
     `thread jumped near human-alone fallback: (${pos.x}, ${pos.z})`);
-  // And no link is drawn live for thread 1.
   assert.deepEqual(R.drawnThreadSessions(threadsAfterLeave[0], false), []);
 });
 
@@ -102,23 +91,18 @@ test('session tooltip drawn-thread count excludes left threads live and includes
   const threads = [
     { id: 10, sessions: [{ code: 's1', messages: 3, member: true }], members: [] },
     { id: 11, sessions: [{ code: 's1', messages: 2, member: false }], members: [] },
-    { id: 12, sessions: [], members: ['s1'] }, // mute current member
+    { id: 12, sessions: [], members: ['s1'] },
   ];
 
-  // Live: thread 10 (member: true) + thread 12 (mute member) = 2; thread 11 excluded.
   assert.equal(R.drawnSessionThreadCount(s1, threads, false), 2);
-  // Replay: all 3 threads counted.
   assert.equal(R.drawnSessionThreadCount(s1, threads, true), 3);
-  // Fallback when scene threads are not passed: uses s.threads.length.
   assert.equal(R.drawnSessionThreadCount(s1, null, false), 2);
 
-  // sessionFactsText uses the explicit drawn-thread count when provided.
   const liveFacts = R.sessionFactsText(s1, '24 h', 10, R.drawnSessionThreadCount(s1, [threads[0], threads[1]], false));
   const replayFacts = R.sessionFactsText(s1, '24 h', 10, R.drawnSessionThreadCount(s1, [threads[0], threads[1]], true));
   assert.match(liveFacts, /1 (fil|thread)\b/);
   assert.match(replayFacts, /2 (fils|threads)\b/);
 
-  // Aggregated ended-session ball in shrinkWindow propagates member=false when all departed.
   const aggWindow = {
     h: 168,
     sessions: [

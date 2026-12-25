@@ -1,10 +1,3 @@
-// Pure unit tests: the time timeline of the Network view. The period only gives a
-// per-slot series for threads: the timeline makes its histogram, and the replay the
-// heat and state of a thread at a past slot (same computation for a link that would
-// carry its series).
-//
-// COMMAND (from the repository root):
-//   node tests/front/network/network-timeline.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

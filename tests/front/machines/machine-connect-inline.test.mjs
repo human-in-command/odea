@@ -1,13 +1,6 @@
-// The inline panel of the newcomer guide (machine-connect.js::connectInline) in a fake DOM:
-// the enrollment request stays pending while the For You screen redraws the guide card, and
-// the install line, the countdown and the expiry must answer to the card on the page, not to
-// the first draw.
-// COMMAND (from the repository root): node --test tests/front/machines/machine-connect-inline.test.mjs
 
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-
-// ---- a minimal DOM --------------------------------------------------------------------------
 
 class FakeNode {
   constructor(doc, tag) {
@@ -18,7 +11,7 @@ class FakeNode {
     this.parentNode = null;
     this.attributes = {};
     this.listeners = new Map();
-    this.data = '';                                     // a text node
+    this.data = '';
     this.dataset = {};
     this.style = { setProperty() {} };
   }
@@ -100,17 +93,15 @@ class FakeDocument extends FakeNode {
   }
 }
 
-// ---- the world the module expects -----------------------------------------------------------
-
 const GLOBALS = ['Node', 'document', 'navigator', 'fetch', 'localStorage', 'window',
   'dispatchEvent', 'CustomEvent', 'location', 'setInterval', 'clearInterval'];
 const savedGlobals = new Map(GLOBALS.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
 const realDateNow = Date.now;
 
-const intervals = new Map();                        // the captured setInterval callbacks
+const intervals = new Map();
 let nextInterval = 1;
-let clock = 1_700_000_000_000;                      // the mocked Date.now
-let installAnswer = null;                           // the pending POST /api/v3/ui/installations
+let clock = 1_700_000_000_000;
+let installAnswer = null;
 
 const ok = (data) => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => data });
 
@@ -155,12 +146,9 @@ after(() => {
   }
 });
 
-// ---- the For You screen, as the ticket describes it -----------------------------------------
+let shown = null;
 
-let shown = null;                                   // the guide card on the page
-
-// One draw of the guide card (newcomer-guide.js): its root is redrawn by `draw` alone, and
-// the view it passes to the panel is fresh at each draw.
+// Mirrors newcomer-guide.js redraws: each draw replaces the root and passes a fresh view.
 function guideCard() {
   const root = document.createElement('section');
   const draw = () => {
@@ -170,7 +158,6 @@ function guideCard() {
   return { root, draw };
 }
 
-// A redraw of the screen: a fresh card replaces the previous one in the page.
 function screenRedraw() {
   const card = guideCard();
   if (shown) shown.root.remove();
@@ -180,7 +167,6 @@ function screenRedraw() {
 
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); };
 
-// The install line of the card on the page, null when there is none.
 function visibleLine() {
   const pre = shown && shown.root.querySelector('pre.inst-cmd');
   return pre ? pre.textContent : null;
@@ -205,8 +191,8 @@ const CODE = { commands: { unix: 'INSTALL-LINE-XYZ', windows: 'WIN-LINE' }, expi
 
 test('the install line shows without a click when the screen redraws before the code arrives', async () => {
   reset();
-  screenRedraw();                       // step 1 opens the panel: the code is asked for
-  screenRedraw();                       // the screen refreshes while the request is pending
+  screenRedraw();
+  screenRedraw();
   assert.equal(visibleLine(), null, 'no line yet: the code has not arrived');
   installAnswer(CODE);
   await settle();
@@ -216,7 +202,7 @@ test('the install line shows without a click when the screen redraws before the 
 test('the countdown updates the visible card', async () => {
   reset();
   screenRedraw();
-  screenRedraw();                       // the screen refreshes while the request is pending
+  screenRedraw();
   installAnswer(CODE);
   await settle();
   const rest = () => shown.root.querySelector('.inst-rest');
@@ -230,11 +216,11 @@ test('the countdown updates the visible card', async () => {
 test('the expiry updates the visible card', async () => {
   reset();
   screenRedraw();
-  screenRedraw();                       // the screen refreshes while the request is pending
+  screenRedraw();
   installAnswer(CODE);
   await settle();
   assert.equal(visibleLine(), 'INSTALL-LINE-XYZ');
-  clock += 601_000;                     // past the 10 minutes of the code
+  clock += 601_000;
   tickOnce();
   assert.equal(visibleLine(), null, 'the expired line leaves the visible card');
   assert.equal(shown.root.querySelector('.inst-rest'), null, 'and the countdown with it');

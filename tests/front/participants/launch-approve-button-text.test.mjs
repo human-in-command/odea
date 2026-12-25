@@ -1,8 +1,3 @@
-// The red sentence of a refused line must not send to the Machines view when the line shows
-// "Approve and launch again" (#2176). The real window, a fake DOM, the network stubbed.
-//
-// COMMAND (from the repository root):
-//   TZ=UTC node --test tests/front/participants/launch-approve-button-text.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

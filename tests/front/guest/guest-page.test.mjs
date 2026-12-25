@@ -1,5 +1,4 @@
-// The guest page follows the guest's rights (#1741). The table below is written out here,
-// from the server's matrix (gateway API guide, section 7), not read from the page module.
+// Hardcoded server permission matrix (#1741): kept separate from guest-page-pure.js to avoid circular testing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -16,14 +15,12 @@ const MESSAGE = 'POST /messages';
 const ASK = 'POST /ask';
 const DEPOSIT = 'POST /documents';
 
-// The routes the server accepts per mode, written out from the matrix of the API guide.
 const MATRIX = {
   read_write: [THREAD, DOCUMENT, WAIT, MESSAGE, ASK, DEPOSIT],
   read_only: [THREAD, DOCUMENT, WAIT],
   write_only: [MESSAGE, ASK, DEPOSIT],
   read_ask: [THREAD, DOCUMENT, WAIT, ASK],
 };
-// The capabilities the server sends in `allowed`, per mode.
 const ALLOWED = {
   read_write: ['read', 'write', 'ask', 'deposit a document', 'wait'],
   read_only: ['read', 'wait'],
@@ -113,9 +110,6 @@ test('the help lists only what the guest may do', () => {
 });
 
 test('the page never sends a route its rights refuse, when it runs in a browser-like page', async () => {
-  // Drives the real guest.js against a fake server that enforces the matrix above.
-  // Every action is tried (text, deposit, question); the page must send exactly those its
-  // rights open, and nothing on a closed thread.
   const cases = [
     { name: 'read_write', mode: 'read_write', closed: false, sends: ['text', 'deposit', 'question'],
       expectSent: ['POST /messages', 'POST /documents', 'POST /ask'] },
@@ -134,7 +128,6 @@ test('the page never sends a route its rights refuse, when it runs in a browser-
     assert.equal(result.refusals, 0, `${c.name}: refusals received`);
     assert.deepEqual(result.sent, c.expectSent, `${c.name}: the sends`);
     if (c.mode === 'write_only') assert.equal(result.calls.includes(THREAD), false, `${c.name}: no thread read`);
-    // A form that opens hides the writing bar, which comes back once the form closes (#1741).
     for (const form of ['deposit', 'question']) {
       if (result.formBar[form]) {
         assert.equal(result.formBar[form].hiddenWhileOpen, true, `${c.name}: the bar hides while ${form} is open`);
@@ -146,7 +139,7 @@ test('the page never sends a route its rights refuse, when it runs in a browser-
 });
 
 test('a deposit confirms itself on every access that sends one, write-only included', async () => {
-  // Write-only reads nothing back: the confirmation replaces the last status, not the question's.
+  // Write-only cannot read the thread back, so deposit confirmation must show in statusLine.
   const result = await runCase({ name: 'write_only deposit', mode: 'write_only', closed: false,
     sends: ['deposit'] });
   assert.deepEqual(result.sent, ['POST /documents'], 'the deposit is sent');
@@ -180,8 +173,6 @@ test('a failed read of the rights is not a link not recognized: the page waits a
 });
 
 test('a rights change during a run redraws once: one more read of /gateway/me, no loop', async () => {
-  // The guest is write-only, then the operator switches the access to read-only: the send is
-  // refused once, /gateway/me is read once more, and the thread is read from then on.
   const result = await runCase({ name: 'switch', mode: 'write_only', closed: false,
     sends: ['text'], switchTo: 'read_only' });
   assert.equal(result.refusals, 1, 'one refused send');
@@ -189,7 +180,6 @@ test('a rights change during a run redraws once: one more read of /gateway/me, n
   assert.ok(result.calls.includes(THREAD), 'the thread is read once the rights allow it');
 });
 
-// Runs one case in its own process: the page is fresh, and nothing of another case can reach it.
 const DRIVER = path.join(path.dirname(fileURLToPath(import.meta.url)), 'guest-page-driver.mjs');
 function runCase(c) {
   return new Promise((resolve, reject) => {

@@ -1,8 +1,3 @@
-// Pure unit tests for public agent naming across threads, For You cards,
-// team views, and Network view (GH #16).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/participants/agent-public-name.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -62,7 +57,6 @@ test('externalAgentDisplayName uses sheet title or localized fallback and never 
     'agent de Alice · Gemini',
   );
 
-  // Defensive: even if a raw handle slips into an external object, never render it.
   const defensive = externalAgentDisplayName({
     name: 'secret-client-claude@workstation',
     handle: 'secret-client-claude@workstation',

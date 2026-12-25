@@ -1,9 +1,3 @@
-// Unit and behavior tests for the lines of code gateway guests in the 3D Network view (agora#18):
-// a guest writing in its thread gets the same line as an agent — width, full or dotted,
-// halo, distance — by the activity of the thread; only a human's own line stays thin.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/network/network-guest-links.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';

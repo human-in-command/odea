@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { forestBranch, forestEnd, forestRise, forestSpan, forestStem } from '../../../web/js/network/network-forest-pure.js';
 
 const half = 30 * 60 * 1000, now = 100 * half + half;
-// four half hours, the last one ending now
 const at = now - 1;
 
 test('a stem spans the period at a regular scale, resting half hours in one piece', () => {

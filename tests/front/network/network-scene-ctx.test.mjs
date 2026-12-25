@@ -1,7 +1,3 @@
-// Unit tests for the Network scene action context contract (network-graph.js).
-//
-// COMMAND (from repository root):
-//   node --test tests/front/network/network-scene-ctx.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

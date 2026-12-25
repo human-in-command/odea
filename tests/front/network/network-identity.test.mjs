@@ -1,4 +1,4 @@
-// the identity of a session in the scene — tool, account, machine, model.
+
 import assert from 'node:assert/strict';
 
 const R = await import(new URL('../../../web/js/network/network-pure.js', import.meta.url));
@@ -41,7 +41,7 @@ cas('card tokens: one slice per 5 min, omitted ones at zero', () => {
       { start: '2026-10-19T20:05:00Z', output: 9 }] }] };
   const s = R.tokenSeries(hist, 12).get(7);
   assert.equal(s.length, 12);
-  assert.deepEqual([s[0], s[1], s[11]], [100, 0, 40]);   // the slot outside the window is ignored
+  assert.deepEqual([s[0], s[1], s[11]], [100, 0, 40]);
   assert.equal(R.tokenSeries(null).size, 0);
 });
 

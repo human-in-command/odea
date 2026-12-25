@@ -1,9 +1,3 @@
-// Pure unit tests: the activity monitor of the Network view on the phone. Everything
-// is read from GET /api/ui/overview: the series per line (session–thread,
-// human–thread), the `recents` counters, the last messages of each thread (`last3`).
-//
-// COMMAND (from the repository root):
-//   node tests/front/network/network-monitor.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -128,7 +122,6 @@ cas('shortAge: "4 min", "2 h", "3 j"; under one minute says < 1 min', () => {
 cas('pulsePath: a line of the series at common scale, flat without messages', () => {
   assert.equal(R.pulsePath([0, 2, 4], 4, 20, 10), 'M0 9 L10 4.5 L20 0');
   assert.equal(R.pulsePath([0, 0], 4, 10, 10), 'M0 9 L10 9');
-  // a single point: the line holds the whole width
   assert.equal(R.pulsePath([2], 2, 30, 10), 'M0 0 L30 0');
   assert.equal(R.pulsePath([], 2, 30, 10), '');
 });

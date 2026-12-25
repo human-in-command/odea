@@ -1,5 +1,4 @@
-// the threads of the city on the ground (network-city-threads-pure.js): the ring of a pad, and
-// what a gesture picks first.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PICK, distanceToSegment, firstHit, groundRing, thereAt } from '../../../web/js/network/network-city-threads-pure.js';

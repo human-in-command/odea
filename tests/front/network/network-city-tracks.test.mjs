@@ -1,5 +1,4 @@
-// the tracks of the city's threads (network-city-tracks-pure.js): one per thread of two, a pad for
-// more, at 45 degrees, off the grounds they do not concern, and kept while their ends stay.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ROUND, clearSpot, hourMessages, lengthOf, pieceOf, ribbonOf, trackRouter, trackWidth, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
@@ -8,7 +7,7 @@ const tower = (id, x, z, repo = 'atlas') => ({ id, x, z, repo, r: 12 });
 const TOWERS = [tower('a', -150, 0), tower('b', 150, 40), tower('c', 0, 160), tower('d', 0, 10), tower('far', 900, 0, 'beta')];
 const PLOTS = [{ repo: 'atlas', x: 0, z: 0, R: 220 }, { repo: 'other', x: 520, z: 0, R: 150 }, { repo: 'beta', x: 900, z: 0, R: 80 }];
 const laidAll = (nets, kept, towers = TOWERS) => { const r = trackRouter(towers, PLOTS, nets, kept); assert.equal(r.lay(), true); return r.board; };
-/** The turns of a way, its first and last pieces apart: they join the grid to the exact ends. */
+// First and last segments connect the grid to exact tower/pad centers, so exclude them from 45-degree slant checks.
 const slants = (points) => points.slice(2, -1).map((p, i) => Math.atan2(p.z - points[i + 1].z, p.x - points[i + 1].x) / (Math.PI / 4));
 
 test('a thread of two is one track from tower to tower, around the tower between them', () => {

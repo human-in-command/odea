@@ -1,4 +1,4 @@
-// the last known activity of a card at rest (network-pure.js).
+
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';

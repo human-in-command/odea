@@ -1,11 +1,3 @@
-// Unit and behavior tests for the Work / Personal context filter on the Network view:
-// the G5 ghost-island regression (network-g5-pure.js), context mode transitions
-// (`noteOverviewMode`, `noteContext`, `updateGraph`), view reload on `odea:context-filter`,
-// token strip cache invalidation (`tokensCacheKey`, `matchingTokensRead`), and unfiltered
-// session card curves (`readCurves`, `readCurvesDay`).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/network/network-context-filter.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -37,7 +29,6 @@ test('G5 regression: resetting memory on context filter switch leaves zero ghost
   assert.equal(withMemory.islands.some((i) => i.repo === 'personal-repo' && i.n === 0), true,
     'organic decay keeps a ghost island when memory is preserved');
 
-  // Clearing memory on a context filter switch removes filtered islands immediately.
   const afterFilterSwitch = G5.layoutG5({
     sessions: [{ id: 's:w1', code: 'w1', repo: 'work-repo', working: false, pct: 30 }],
     threads: [],
@@ -80,18 +71,15 @@ test('noteOverviewMode and noteContext detect context switches without consuming
     assert.equal(first.contextChanged, false);
     assert.equal(graph.contextMode, 'all');
 
-    // Replaying the previous overview does not consume the switch
     const replay = noteContext(ovAll);
     assert.equal(replay.contextChanged, false);
 
-    // Switching while dragging defers layout reset and preserves contextMode
     graph.dragging = true;
     const whileDrag = noteContext(ovWork);
     assert.equal(whileDrag.contextChanged, true);
     assert.equal(whileDrag.applyReset, false);
     assert.equal(graph.contextMode, 'all');
 
-    // Once drag ends, the switch applies and resets pinned nodes
     graph.dragging = false;
     graph.nodes.set('s:a', { id: 's:a', fx: 1, fy: 2, fz: 3 });
     const afterDrag = noteContext(ovWork);
@@ -144,7 +132,6 @@ test('updateGraph resets G5 memory on context switch, network.js reloads on odea
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
     setAppLanguage('en');
 
-    // 1. Dispatching odea:context-filter reloads overview only when Network is active
     stateMod.setCurrent('fils');
     urls.length = 0;
     globalThis.dispatchEvent(new Event('odea:context-filter'));
@@ -156,7 +143,6 @@ test('updateGraph resets G5 memory on context switch, network.js reloads on odea
     await new Promise((r) => setTimeout(r, 20));
     assert.equal(urls.some((u) => u.includes('/api/v3/ui/overview?window_h=')), true, 'active Network view reloads overview on context filter change');
 
-    // 2. Card curve reads bypass the Work / Personal context filter via unfilteredPath
     env.store.set('odea.context', 'work');
     urls.length = 0;
     graph.curvesRead = { readAt: 0, inFlight: false };
@@ -171,7 +157,6 @@ test('updateGraph resets G5 memory on context switch, network.js reloads on odea
       assert.equal(u.includes('context=work'), false, `card curve request must not be filtered by active mode: ${u}`);
     }
 
-    // 3. updateGraph clears G5 memory and reframes on context change
     graph.ok = true;
     graph.V = vendor;
     graph.G = graphApi;

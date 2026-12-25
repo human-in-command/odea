@@ -1,10 +1,4 @@
-// Pure unit tests: an agent session reacts too (`odea reagir`). The server names the
-// session in `who` (its role, otherwise "repository · code",
-// domain/reactions.nom_reacteur); the interface displays it in "who reacted" like a
-// human, without ever counting it as oneself.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/
+// Server names reacting sessions in `who`; UI displays them like humans without counting them as "me".
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +16,6 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
 }
 
-// The pill as the server renders it: Emma (me) and the Nexus session.
 const pouce = { emoji: '👍', libelle: 'D’accord', count: 2, mine: true,
   who: [{ name: 'Emma', me: true }, { name: 'Nexus', me: false }] };
 const yeux = { emoji: '👀', libelle: 'Je regarde', count: 1, mine: false,

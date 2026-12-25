@@ -1,6 +1,4 @@
-// Pure unit tests: the view logic of the Machines screen (GH #3) — when the 20 s tick
-// skips a rebuild, and what a rebuild puts back (machines-view-pure.js — neither DOM nor
-// network).
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -9,8 +7,6 @@ const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const V = await import(STATIC + 'js/machines/machines-view-pure.js');
 const { underRoot } = await import(STATIC + 'js/machines/machines-pure.js');
 const { formatDateTime } = await import(STATIC + 'js/core/formats-pure.js');
-
-// -- the 20 s tick (F4)
 
 test('snapshotOf ignores the server clock, not the data', () => {
   const a = V.snapshotOf({ now: '2026-12-08T10:00:00Z', machines: [{ machine: 'box' }] }, { x: 1 });
@@ -57,8 +53,6 @@ test('restorable: a field gets its value and a caret within bounds back', () => 
   assert.equal(V.restorable({ open: true }, 'field'), null);
   assert.equal(V.restorable(undefined, 'fold'), null);
 });
-
-// -- what awaits a decision
 
 const conn = { alive: true };
 const repo = (key, more = {}) => ({ key, path: key, name: key.split('/').pop(), tools: ['claude'], declared: true,
@@ -147,8 +141,6 @@ test('toolStates: the owner\'s choice overrides the installation unless it is go
   assert.deepEqual(V.toolStates(p).map((o) => [o.tool, o.state]), [['a', 'confirmed'], ['b', 'absent'], ['c', 'detected']]);
 });
 
-// -- one machine
-
 test('machineHealth: the five states of a connector', () => {
   assert.equal(V.machineHealth({ connector: { alive: true }, sessions: [] }), 'live');
   assert.equal(V.machineHealth({ connector: { alive: false }, sessions: [] }), 'away');
@@ -175,8 +167,6 @@ test('filterVisible: from 8, and it does not vanish under the user\'s hands', ()
   assert.equal(V.filterVisible({ n: 7, wasShown: true }), false);
 });
 
-
-// -- the beat is not stopped by a list filter (retouch after the demo captures)
 
 test('a list filter is poll-free: busy() ignores it, the Machines view bounds its own wait', async () => {
   const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
@@ -340,8 +330,6 @@ test('repository root matching stays case-sensitive on Linux', () => {
   assert.equal(underRoot('/ops/infra', ['/ops']), '/ops');
 });
 
-// -- what could not be read (#1713)
-
 const B = await import(STATIC + 'js/machines/machines-board-pure.js');
 const S = await import(STATIC + 'js/machines/machines-sheet-pure.js');
 const L = await import(STATIC + 'js/machines/machines-list-pure.js');
@@ -390,8 +378,6 @@ test('a machine with an unread part is never filed as quiet', () => {
   assert.deepEqual(S.machinesSheet([{ ...host, unread: ['open_sessions'] }], [], []).quiet, []);
   assert.deepEqual(S.machinesSheet([host], [], [], ['tool_accounts']).quiet, []);
 });
-
-// -- the scopes no living session owns
 
 test('scopesView: nothing from an older connector, a notice when there is nothing to count', () => {
   assert.equal(V.scopesView(undefined), null);

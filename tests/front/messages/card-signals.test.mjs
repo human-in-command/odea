@@ -1,5 +1,4 @@
-// Card figures (card-signals-pure.js): the confidence of each option and the declared stakes.
-// A card without a figure displays nothing new.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CARD_STAKES, optionConfidenceText, stakesKey } from '../../../web/js/messages/card-signals-pure.js';

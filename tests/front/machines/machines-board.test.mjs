@@ -1,5 +1,4 @@
-// Pure unit tests: the board of the Machines screen (GH #3) — its columns and its rows
-// (machines-board-pure.js — neither DOM nor network).
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';

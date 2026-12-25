@@ -1,10 +1,3 @@
-// Unit tests for the pure cognitive 5-tier scale of model-selection-pure.js: the canonical
-// tiers (Basic / Standard / Advanced / Expert / Max, ranks 10–50), the resolution of both
-// level vocabularies (current backend role keys and clean pre-1.0 keys), the tier of a
-// session with its exact model + effort hover tooltip. The wiring of the participant badge and of the
-// plans "Intelligence levels" summary is checked at source level, like i18n.test.mjs does.
-//
-// COMMAND (from the repository root): node --test tests/front/participants/intelligence-levels.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -219,7 +212,6 @@ function installFakeDom(fetchHandler) {
   };
 }
 
-// A model-selection view as served by GET /api/v3/ui/model-selection.
 const SELECTION = {
   tool_accounts: [
     { provider: 'anthropic', label: 'Claude', filling: 100, saturated: true,
@@ -263,16 +255,13 @@ test('tier labels and descriptions read in FR then EN', () => {
 });
 
 test('both level vocabularies and numeric ranks resolve to a cognitive rank', () => {
-  // current backend role keys
   assert.equal(cognitiveTierRank('small-hands'), 10);
   assert.equal(cognitiveTierRank('agent'), 20);
   assert.equal(cognitiveTierRank('coordinator'), 30);
   assert.equal(cognitiveTierRank('expert'), 40);
   assert.equal(cognitiveTierRank('no-one-else'), 50);
-  // clean pre-1.0 keys
   assert.deepEqual(['basic', 'standard', 'advanced', 'expert', 'max'].map(cognitiveTierRank),
     [10, 20, 30, 40, 50]);
-  // case, separators, numeric ranks, level objects
   assert.equal(cognitiveTierRank('Basic'), 10);
   assert.equal(cognitiveTierRank('small_hands'), 10);
   assert.equal(cognitiveTierRank('small hands'), 10);
@@ -280,7 +269,6 @@ test('both level vocabularies and numeric ranks resolve to a cognitive rank', ()
   assert.equal(cognitiveTierRank('40'), 40);
   assert.equal(cognitiveTierRank({ rank: 20 }), 20);
   assert.equal(cognitiveTierRank({ role: 'advanced' }), 30);
-  // unknown or malformed: null, never a guess
   assert.equal(cognitiveTierRank('inconnu'), null);
   assert.equal(cognitiveTierRank('15'), null);
   assert.equal(cognitiveTierRank(''), null);
@@ -288,14 +276,12 @@ test('both level vocabularies and numeric ranks resolve to a cognitive rank', ()
 });
 
 test('a session explicit level wins, with the exact model + effort on hover', () => {
-  // level object (rank), tooltip = exact model · effort
   const byLevel = cognitiveTierForSession(
     { level: { rank: 30 }, model: 'gemini-4-neon-high', effort: { level: 'high', source: 'metric' } }, null);
   assert.equal(byLevel.rank, 30);
   assert.equal(byLevel.label, 'Avancé');
   assert.equal(byLevel.tooltip, 'gemini-4-neon-high · high');
 
-  // clean key of the upcoming vocabulary, effort as a plain string
   const byKey = cognitiveTierForSession({ level: 'basic', model: 'gemini-4-hydrogen-low', effort: 'low' }, null);
   assert.equal(byKey.rank, 10);
   assert.equal(byKey.tooltip, 'gemini-4-hydrogen-low · low');
@@ -305,7 +291,6 @@ test('a session explicit level wins, with the exact model + effort on hover', ()
   const derivedFallback = cognitiveTierForSession({ requested_level: null, level: 'basic', role: 'Ordonnanceur' }, null);
   assert.equal(derivedFallback.rank, 10);
 
-  // current backend key, no effort: the model alone; no model: no tooltip, the rank stays
   assert.equal(cognitiveTierForSession({ level: 'no-one-else', model: 'claude-fable-5-2' }, null).tooltip, 'claude-fable-5-2');
   const withoutModel = cognitiveTierForSession({ level: 'expert' }, null);
   assert.equal(withoutModel.rank, 40);
@@ -313,23 +298,18 @@ test('a session explicit level wins, with the exact model + effort on hover', ()
 });
 
 test('without a level, the model resolves the tier from the arbitration view', () => {
-  // exact identifier of a level's winner
   const exact = cognitiveTierForSession({ model: 'glm-5.3' }, SELECTION);
   assert.equal(exact.rank, 20);
   assert.equal(exact.key, 'standard');
   assert.equal(exact.tooltip, 'glm-5.3');
 
-  // effort variant of a level's model: the base key carries the rank
   const variant = cognitiveTierForSession(
     { model: 'gemini-4-hydrogen-xhigh', effort: { level: 'xhigh', source: 'requested' } }, SELECTION);
   assert.equal(variant.rank, 10);
   assert.equal(variant.tooltip, 'gemini-4-hydrogen-xhigh · xhigh');
 
-  // the fallback of a saturated level serves its rank too
   assert.equal(cognitiveTierForSession({ model: 'gemini-4-carbon' }, SELECTION).rank, 40);
 
-  // a non-winning candidate of a level resolves to that level, and effort-qualified models
-  // distinguish tiers sharing the same base key
   const withCandidates = {
     levels: {
       20: { rank: 20, role: 'standard', model: 'gemini-4-neon-medium', candidates: [{ model_id: 'gemini-4-neon-medium' }] },
@@ -341,7 +321,6 @@ test('without a level, the model resolves the tier from the arbitration view', (
   assert.equal(cognitiveTierForSession({ model: 'gemini-4-neon', effort: { level: 'high' } }, withCandidates).rank, 30);
   assert.equal(cognitiveTierForSession({ model: 'gemini-4-neon', effort: { level: 'xhigh' } }, withCandidates).rank, 40);
 
-  // unknown model, no view: nothing invented
   assert.equal(cognitiveTierForSession({ model: 'inconnu-9' }, SELECTION), null);
   assert.equal(cognitiveTierForSession({ model: 'glm-5.3' }, null), null);
   assert.equal(cognitiveTierForSession({}, SELECTION), null);
@@ -392,7 +371,7 @@ test('the participant card wires the tier badge and its hover tooltip', async ()
     }, new Map());
     dom.body.appendChild(card);
 
-    // Wait for the async GET /api/v3/ui/model-selection to settle and patch badges in place.
+    // Wait for async GET /api/v3/ui/model-selection to patch badges in place.
     await new Promise((r) => setTimeout(r, 10));
 
     assert.ok(calls.some((u) => String(u).includes('/api/v3/ui/model-selection')));

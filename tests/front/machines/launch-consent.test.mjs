@@ -1,4 +1,4 @@
-// The consent a tool waits for before its launch: what the block says and offers.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { awaitingClickCount, awaitsConsent, launchConsentView } from '../../../web/js/machines/launch-consent-pure.js';

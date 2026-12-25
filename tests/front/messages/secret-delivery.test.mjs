@@ -1,10 +1,3 @@
-// Pure unit tests: a secret entrusted from the input of a thread — what sending
-// refuses before leaving, and the state displayed under the message ("livré à N
-// sessions, effacé", "en attente de livraison"), secret-pure.js (no import, neither
-// DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/secret.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -70,8 +63,6 @@ cas('entrusting a secret reloads the thread and "For you"', () => {
   assert.ok(p.threads && p.pourtoi);
 });
 
-// -- the browser does not offer to save the secret ----
-
 cas('default: CSS-masked text field, neither password nor assisted input', () => {
   const a = P.fieldAttributes(false);
   assert.equal(a.type, 'text');
@@ -98,8 +89,6 @@ cas('without CSS masking, field stays masked (type password) even when off', () 
   assert.equal(P.fieldAttributes(false, true).type, 'text');
 });
 
-// -- the icon replaces the emoji on display ------------
-
 cas('notice: leading lock emoji removed, rest intact', () => {
   assert.equal(P.withoutLockEmoji('🔒 Secret confié par Emma — jeton'), 'Secret confié par Emma — jeton');
   assert.equal(P.withoutLockEmoji('🔒\uFE0F Secret confié par Emma'), 'Secret confié par Emma');
@@ -107,8 +96,6 @@ cas('notice: leading lock emoji removed, rest intact', () => {
   assert.equal(P.withoutLockEmoji('note avec 🔒 au milieu'), 'note avec 🔒 au milieu');
   assert.equal(P.withoutLockEmoji(null), '');
 });
-
-// -- Agent -> Human encrypted ephemeral secrets --------
 
 cas('secret_for_human event rendering in FR and EN, never undefined', () => {
   const prevLang = I.currentAppLanguage();

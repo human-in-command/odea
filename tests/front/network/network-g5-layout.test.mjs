@@ -1,9 +1,8 @@
-// the G5 layout of the Network view (network-g5-pure.js).
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { G5, withSomeoneElse, layoutG5, columnHeight, columnHead } from '../../../web/js/network/network-g5-pure.js';
 
-// 9 repositories, 26 sessions, threads of one repository and of two
 function donnees() {
   const sessions = [], threads = [];
   const repos = ['agora', 'nexus', 'lien', 'banque', 'assistant', 'trading', 'media', 'modeles', 'forge'];
@@ -35,7 +34,7 @@ test('each session is on its island, its height reflects its context', () => {
     assert.ok(Math.hypot(p.x - il.x, p.z - il.z) < il.R, s.id);
     assert.equal(p.h, columnHeight(s.pct));
   }
-  assert.ok(d.sessions.get('agora-0').h < d.sessions.get('nexus-0').h);   // 0 % < 17 %
+  assert.ok(d.sessions.get('agora-0').h < d.sessions.get('nexus-0').h);
 });
 
 test('human at the center of the crown, at guest height', () => {
@@ -43,8 +42,7 @@ test('human at the center of the crown, at guest height', () => {
   for (const f of d.threads.values()) assert.ok(Object.values(d.floors).includes(f.y));
   const h = d.humans.get('h');
   assert.deepEqual([h.x, h.z], [0, 0]);
-  assert.equal(h.y, d.floors.human + G5.guestLift);   // a thread with guests: at the level of the guests, above the floor of its threads
-  // the crown goes all around: islands in front, behind, left and right of the human
+  assert.equal(h.y, d.floors.human + G5.guestLift);
   assert.ok(d.islands.some((il) => il.z > 0) && d.islands.some((il) => il.z < 0));
   assert.ok(d.islands.some((il) => il.x > 0) && d.islands.some((il) => il.x < 0));
   for (const f of d.threads.values()) assert.ok(Number.isFinite(f.x) && Number.isFinite(f.z));
@@ -71,7 +69,6 @@ test('sessionless threads placed at the same point separate by minimum distance,
       const e = Math.hypot(a.x - b.x, a.z - b.z);
       assert.ok(e >= min - 1e-6, `${n} threads : ${e} < ${min}`);
     }
-    // each has a neighbor at the minimal distance, no more
     for (let i = 0; i < n; i++) {
       const plusProche = Math.min(...fs.filter((_, j) => j !== i).map((b) => Math.hypot(fs[i].x - b.x, fs[i].z - b.z) / (fs[i].r + b.r + G5.threadGap)));
       assert.ok(plusProche < 1 + 1e-3, `${n} threads : le plus proche à ${plusProche} fois la distance minimale`);
@@ -96,7 +93,6 @@ test('a thread gaining messages does not rearrange sessions', () => {
   assert.deepEqual([...layoutG5(D).sessions], [...un.sessions]);
 });
 
-// the guest at the height of the human, near their thread.
 test('a guest orbits near their thread, one tier above', async () => {
   const { setGuests } = await import('../../../web/js/network/network-g5-pure.js');
   const posF = new Map([['t:1', { x: 100, y: 120, z: 0, r: 6 }]]);
@@ -105,7 +101,7 @@ test('a guest orbits near their thread, one tier above', async () => {
   const a = posH.get('h:a');
   assert.equal(a.y, G5.humanHeight);
   assert.ok(a.x > 100 && Math.hypot(a.x - 100, a.z) < 30, `près du fil, vers l'extérieur : ${JSON.stringify(a)}`);
-  assert.equal(posH.get('h:b').z, 0);   // without a thread: next to the humans, as before
+  assert.equal(posH.get('h:b').z, 0);
 });
 
 test('in the city, a ground once placed stays where it is as sessions arrive', () => {

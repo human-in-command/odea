@@ -1,11 +1,3 @@
-// Unit and behavior tests for the visible armed wake-ups of the 3D Network view:
-// eligibility (`armedWakeup`), boosted placement priority (`labelRankG5`, `labelSet`,
-// `resolveTags`, `resolveTagsG5`), long-period permanent labels (`scaleAndTags`),
-// hover tooltip line (`showTipNode`), and clean thread label rebuilds (`threadTag`).
-// The `--wakeup` token contrast and cyan-hue checks live in `tests/front/shell/theme.test.mjs`.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/network/network-wakeups-3d.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -16,8 +8,6 @@ const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const R = await import(STATIC + 'js/network/network-pure.js');
 const I = await import(STATIC + 'js/i18n/i18n-pure.js');
 
-// -- the eligibility of armed threads -------------------------------------------
-
 test('armedWakeup: a thread is armed only if its next_wakeup has its time set', () => {
   const at = '2026-12-08T05:30:00Z';
   assert.deepEqual(R.armedWakeup({ next_wakeup: { at } }), { at });
@@ -27,8 +17,6 @@ test('armedWakeup: a thread is armed only if its next_wakeup has its time set', 
   assert.equal(R.armedWakeup({}), null);
   assert.equal(R.armedWakeup(null), null);
 });
-
-// -- the boosted placement of armed labels ------------------------------------
 
 test('labelRankG5: an armed wake-up outranks idle threads, behind working and active', () => {
   const armed = R.labelRankG5({ thread: true, armed: true });
@@ -50,8 +38,6 @@ test('labelRankG5: the tiers of before hold, the armed tier alone in between', (
   assert.equal(R.labelRankG5({ thread: true }), 4, 'an unarmed thread keeps its tier');
   assert.equal(R.labelRankG5({}), 5, 'a resting session keeps the last tier');
 });
-
-// -- behavioral checks on tooltip, labels, and permanent tags -----------------
 
 test('showTipNode renders .tt-wakeup with clock icon only when the thread has an armed wake-up', async () => {
   const env = installFakeDom();
@@ -118,11 +104,10 @@ test('labelSet carries the armed flag, and resolveTags / resolveTagsG5 prioritiz
       ['t:2', { id: 't:2', fil: { id: 2, next_wakeup: null } }],
     ]);
 
-    graph.nbrs = new Set(['t:1', 't:2']);   // the city names both, as neighbors of what is pointed at
+    graph.nbrs = new Set(['t:1', 't:2']);
     const cam = { position: new THREE.Vector3(0, 0, 100) };
     const camDir = new THREE.Vector3(0, 0, -1);
     const pending = [];
-    // Idle thread is closer (dCam = 50) than armed thread (dCam = 120), at the exact same screen spot
     labelSet('t:2', new THREE.Vector3(0, 0, 0), cam, camDir, 10, 250, 800, true, 50, pending, false);
     labelSet('t:1', new THREE.Vector3(0, 0, 0), cam, camDir, 10, 250, 800, true, 120, pending, false);
 
@@ -134,14 +119,13 @@ test('labelSet carries the armed flag, and resolveTags / resolveTagsG5 prioritiz
     assert.equal(armedEl.style.opacity, '', 'resolveTags keeps the armed thread visible despite larger dCam');
     assert.equal(idleEl.style.opacity, '0', 'resolveTags hides the overlapping unarmed thread');
 
-    // resolveTagsG5: when only one free slot fits (narrow horizontal band), armed places ahead of idle
     armedEl.style.opacity = '';
     idleEl.style.opacity = '';
     const g5Pending = [
       { el: idleEl, key: 't:2', x: 400, y: 250, nx: 400, ny: 250, r: 10, dCam: 50, hum: false, armed: false },
       { el: armedEl, key: 't:1', x: 400, y: 250, nx: 400, ny: 250, r: 10, dCam: 120, hum: false, armed: true },
     ];
-    // Fill every candidate slot around (400, 250) except right (x > 416) so only one label can place
+    // Block all candidate slots around (400, 250) except right (x > 416) so only one label fits.
     const obstacles = [
       { g: 0, d: 410, h2: 0, b: 500 },
       { g: 410, d: 800, h2: 0, b: 235 },
@@ -171,17 +155,14 @@ test('threadTag prepends .gl-wakeup before subject, skips unchanged rebuilds, an
     assert.ok(el.textContent.includes('Release checklist'));
     const sig1 = el.dataset.sig;
 
-    // Identical input must not rebuild DOM nodes
     threadTag(el, t);
     assert.equal(el.firstChild, wakeSpan, 'unchanged signature does not rebuild the label');
 
-    // Changed wake-up time rebuilds
     threadTag(el, { ...t, next_wakeup: { at: '2026-12-23T11:45:00Z' } });
     assert.notEqual(el.dataset.sig, sig1);
     assert.notEqual(el.firstChild, wakeSpan);
     assert.ok(el.querySelector('.gl-wakeup'));
 
-    // Disarmed thread removes .gl-wakeup
     threadTag(el, { ...t, next_wakeup: null });
     assert.equal(el.querySelector('.gl-wakeup'), null, 'disarmed thread removes .gl-wakeup');
     assert.equal(el.textContent, 'Release checklist');

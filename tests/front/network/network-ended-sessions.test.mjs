@@ -1,6 +1,4 @@
-// an ended session no longer appears live; in replay, as long as it was alive at the
-// replayed instant. A thread that keeps nobody there leaves with it; the
-// disappearance moves nobody.
+
 import assert from 'node:assert/strict';
 
 const R = await import(new URL('../../../web/js/network/network-pure.js', import.meta.url));
@@ -19,10 +17,6 @@ const iso = (minutes) => new Date(t0 + minutes * MIN).toISOString().replace('Z',
 const sess = (code, state, debut, fin, extra = {}) => ({ code, state, started_at: iso(debut),
   ended_at: fin === null ? null : iso(fin), messages: 1, repo: 'depot', ...extra });
 
-/** 3 h, 5 min slots. a: listening; b: unreachable; x: ended at 60 min (born at 0);
- *  y: ended at 150 min (born at 90); z: ended at 30 min (born at 0).
- *  Thread 1: a and x. Thread 2: x alone. Thread 3: y alone, Emma wrote there.
- *  Thread 4: z, and y as mute member. Thread 5: b alone. */
 function fenetre() {
   return {
     h: 3, since: SINCE, bucket_min: 5, buckets: 36,
@@ -74,19 +68,15 @@ cas('the original window is not mutated; without ended sessions, it returns as-i
 
 cas('in replay, an ended session stays as long as it was alive at the replayed slice', () => {
   const w = fenetre();
-  // slot 4: 20 to 25 min — x and z were alive, y not born yet
   let r = R.withoutTerminated(w, R.replaySlice(w, 4));
   assert.equal(codes(r), 'a,b,x,z');
   assert.equal(ids(r), '1,2,3,4,5');
   assert.deepEqual(r.threads.find((t) => t.id === 4).members, [], 'y, pas encore née, n’y est pas membre');
-  // slot 20: 100 to 105 min — only y is still alive among the ended ones
   r = R.withoutTerminated(w, R.replaySlice(w, 20));
   assert.equal(codes(r), 'a,b,y');
   assert.equal(ids(r), '1,3,4,5');
-  // slot 11: 55 to 60 min — x ends within the slot, it is still there
   r = R.withoutTerminated(w, R.replaySlice(w, 11));
   assert.ok(codes(r).includes('x'));
-  // slot 12: 60 to 65 min — x is over
   r = R.withoutTerminated(w, R.replaySlice(w, 12));
   assert.ok(!codes(r).includes('x'));
 });
@@ -118,7 +108,6 @@ cas('over 7 d, no more "N ended" ball when live', () => {
 
 cas('disappearance moves nobody (arrivalPlan)', () => {
   const w = fenetre();
-  // the previous scene, replayed at slot 4: everyone, placed
   const avant = R.withoutTerminated(w, R.replaySlice(w, 4));
   const graphe = (f) => {
     const noeuds = [...f.sessions.map((s) => ({ id: s.code, repo: 'depot' })),
@@ -133,7 +122,6 @@ cas('disappearance moves nobody (arrivalPlan)', () => {
   };
   const g0 = graphe(avant);
   const pos = new Map(g0.noeuds.map((m, i) => [m.id, { x: 10 * i, y: 5 * (i % 3), z: 0 }]));
-  // back to live: x and z leave, with thread 2 and thread 4
   const g1 = graphe(R.withoutTerminated(w));
   const noeuds = g1.noeuds.map((m) => ({ ...m, ...pos.get(m.id), pinned: false }));
   const { mobiles, positions } = R.arrivalPlan(noeuds, g1.liens, {

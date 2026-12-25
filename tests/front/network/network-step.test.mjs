@@ -1,5 +1,4 @@
-// a step of the time bar in the City and the Forest (network-step-pure.js): when the scene can
-// be kept as built, and what a step changes in it.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';

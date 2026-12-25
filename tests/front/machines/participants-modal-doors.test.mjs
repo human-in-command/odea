@@ -1,9 +1,3 @@
-// the two-door "Participants" window — the pure logic of machines-pure.js (grouping
-// of cards, filter, door count, index of spawnable repositories, sentence and
-// footer). Neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/machines/participants-modal-doors.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -12,15 +6,11 @@ import { fileURLToPath } from 'node:url';
 const P = await import(fileURLToPath(new URL(
   '../../../web/js/machines/machines-pure.js', import.meta.url)));
 
-// -- nomAgent -------------------------------------------------------------------------------
-
 test('agentName: tool is stripped from name, address stays on hover', () => {
   assert.equal(P.agentName({ name: 'demo-ops-zcode', agent_type: 'zcode' }), 'demo-ops');
   assert.equal(P.agentName({ name: 'acme-cloud', agent_type: 'claude-code' }), 'acme-cloud');
   assert.equal(P.agentName({ name: '', handle: 'x@host', agent_type: '' }), 'x@host');
 });
-
-// -- cartesInviter / filtrerCartes -------------------------------------------------------
 
 const CARTES = [
   { ref: 'a#1', title: 'T-513 présentations', subtitle: 'web-portal · Claude Code',
@@ -39,8 +29,8 @@ const CARTES = [
 
 test('inviteCards: three groups — live, no-session, humans', () => {
   const g = P.inviteCards(CARTES);
-  assert.deepEqual(g.vivantes.map((x) => x.ref), ['d#3', 'b#2', 'a#1']); // by repository, then title
-  assert.deepEqual(g.sans.map((x) => x.ref), ['c', 'e']);   // without repository last
+  assert.deepEqual(g.vivantes.map((x) => x.ref), ['d#3', 'b#2', 'a#1']);
+  assert.deepEqual(g.sans.map((x) => x.ref), ['c', 'e']);
   assert.deepEqual(g.humains.map((x) => x.ref), ['emma@host']);
 });
 
@@ -65,8 +55,6 @@ test('filterCards: role, repository, tool, machine — accent- and case-insensit
   assert.deepEqual(P.filterCards(g, 'emma').humains.map((x) => x.ref), ['emma@host']);
   assert.equal(P.filterCards(g, 'rien du tout').vivantes.length, 0);
 });
-
-// -- indexDepots -------------------------------------------------------------------------
 
 const OFFRES = [
   { machine: 'host', tool: 'claude-code',
@@ -108,8 +96,6 @@ test('repositoryIndex: tools per machine, in server order', () => {
   assert.equal(idx.outils.size, 2);
 });
 
-// -- phraseLancement --------------------------------------------------------------------
-
 test('launchSentence: "Une session Claude Code sur host, dans…"', () => {
   assert.equal(P.launchSentence({ tool: 'Claude Code', machine: 'host',
     repo: 'web-portal', role: 'Relecteur du lot' }),
@@ -128,8 +114,6 @@ test('launchSentence: chosen folder, another thread, expected role', () => {
 test('launchSentence: without repository or folder, nothing to say', () => {
   assert.equal(P.launchSentence({ tool: 'ZCode', machine: 'host', role: 'Rien' }), null);
 });
-
-// -- textePied --------------------------------------------------------------------------
 
 test('footerText: on creation without launch, "réveillé à la création"', () => {
   assert.equal(P.footerText({ participants: 1, lancees: 0, creation: true }),
@@ -150,8 +134,6 @@ test('footerText: on add without launch, no "réveillé"; empty, sober', () => {
   assert.equal(P.footerText({ participants: 0, lancees: 0, creation: true }),
     'aucun participant pour l’instant');
 });
-
-// -- repliSansSession (acceptance testing) --------------------------------------------------
 
 test('noSessionFold: collapsed by default, open stays open', () => {
   assert.equal(P.noSessionFold(false, ''), true);

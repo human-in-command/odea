@@ -1,4 +1,4 @@
-// what a tower of the city shows from one frame to the next (network-city-rise-pure.js).
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cacheWarmth, climbSpeed, outputRate, rise, risesForView } from '../../../web/js/network/network-city-rise-pure.js';

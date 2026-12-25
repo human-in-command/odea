@@ -1,4 +1,4 @@
-// the threads of the Network view on three floors (network-g5-pure.js).
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { layoutG5, threadFloor, floorHeights } from '../../../web/js/network/network-g5-pure.js';
@@ -12,7 +12,7 @@ test('the rule: human on top, cross-repo in the middle, single repo at the botto
   assert.equal(threadFloor(false, 3), 'across');
   const e = floorHeights();
   assert.ok(e.human > e.across && e.across > e.repository);
-  assert.deepEqual([e.repository, e.across, e.human], [70, 100, 130]);   // inverted
+  assert.deepEqual([e.repository, e.across, e.human], [70, 100, 130]);
 });
 
 test('each thread is placed at its tier height', () => {
@@ -28,6 +28,6 @@ test('each thread is placed at its tier height', () => {
   assert.equal(d.threads.get('emma').y, d.floors.human);
   assert.equal(d.threads.get('interne').y, d.floors.repository);
   assert.equal(d.threads.get('pont').y, d.floors.across);
-  assert.equal(d.threads.get('pont').y > d.threads.get('interne').y, true);   // between repositories higher than a single repository
+  assert.equal(d.threads.get('pont').y > d.threads.get('interne').y, true);
   assert.equal(d.floors.repository, d.floor);
 });

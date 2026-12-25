@@ -1,10 +1,3 @@
-// Unit and behavior tests for the Editorial PBR metallic foundation (`network-palette-pure.js`,
-// `network-metal.js`, `network-init.js`): CSS variable hooks and defaults, procedural PMREM
-// environment map and MeshStandardMaterial factories, Editorial-only gating, and GPU disposal
-// on palette switch and `beforeunload`.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/network/network-pbr-editorial.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -82,7 +75,6 @@ test('syncEditorialPbr is gated on Editorial, builds PMREM + lights, and dispose
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
     setAppLanguage('en');
 
-    // Non-Editorial palette: no PMREM, no scene.environment, no studio lights
     env.doc.documentElement.dataset.theme = 'sombre';
     env.doc.documentElement.dataset.palette = 'sideral';
     forgetPalette();
@@ -93,7 +85,6 @@ test('syncEditorialPbr is gated on Editorial, builds PMREM + lights, and dispose
     assert.equal(state.scene.environment, null);
     assert.equal(pmremCalls.length, 0);
 
-    // Editorial dark: builds PMREM equirectangular env map + directional & hemisphere lights
     env.doc.documentElement.dataset.palette = 'editorial';
     forgetPalette();
     forgetMetalConfig();
@@ -108,7 +99,6 @@ test('syncEditorialPbr is gated on Editorial, builds PMREM + lights, and dispose
     assert.equal(lightChildren.filter((c) => c instanceof THREE.HemisphereLight).length, 1);
     assert.equal(state.renderer.toneMapping, THREE.ACESFilmicToneMapping);
 
-    // Leaving Editorial disposes envRT, clears scene.environment, removes lights, restores toneMapping
     const createdRT = graph.pbr.envRT;
     env.doc.documentElement.dataset.palette = 'forge';
     forgetPalette();
@@ -119,7 +109,6 @@ test('syncEditorialPbr is gated on Editorial, builds PMREM + lights, and dispose
     assert.equal(state.scene.environment, null);
     assert.equal(state.renderer.toneMapping, THREE.NoToneMapping);
 
-    // initGraph wires beforeunload -> disposeEditorialPbr
     env.doc.documentElement.dataset.palette = 'editorial';
     forgetPalette();
     forgetMetalConfig();

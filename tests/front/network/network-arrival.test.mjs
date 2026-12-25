@@ -1,6 +1,4 @@
-// when an element arrives in the Network view, only it moves — what moves, where the
-// new one is born, the bounded speed, and the rebuild that distinguishes a period
-// change.
+
 import assert from 'node:assert/strict';
 
 const R = await import(new URL('../../../web/js/network/network-pure.js', import.meta.url));
@@ -11,8 +9,6 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.log(`# ÉCHEC : ${nom}\n#   ${e.message.split('\n')[0]}`); }
 }
 
-// A thread t1 (at the center) and its two sessions a, b of the agora repository; a
-// thread t2 on the right with session c; the human emma in t1.
 const pose = (id, x, y, o = {}) => ({ id, x, y, z: 0, pinned: false, isThread: false, repo: null, ...o });
 const SCENE = [
   pose('t1', 0, 0, { isThread: true }), pose('a', -40, 0, { repo: 'agora' }), pose('b', 0, 40, { repo: 'agora' }),
@@ -29,7 +25,6 @@ cas('nothing new (a refresh, a departure): nobody moves, nothing to seed', () =>
   const { mobiles, positions } = R.arrivalPlan(SCENE, LIENS, { connus: CONNUS, knownLinks: LIENS_CONNUS });
   assert.equal(mobiles.size, 0);
   assert.equal(positions.size, 0);
-  // a departure: c and t2 are gone, the others stay pinned
   const reste = SCENE.filter((x) => x.id !== 'c' && x.id !== 't2');
   const d = R.arrivalPlan(reste, LIENS.slice(0, 2), { connus: CONNUS, knownLinks: LIENS_CONNUS });
   assert.equal(d.mobiles.size, 0);
@@ -57,7 +52,6 @@ cas('a new thread between two placed sessions: at the centroid of its participan
   const noeuds = [...SCENE, neuf('t3', { isThread: true })];
   const liens = [...LIENS, { a: 'a', b: 't3', key: 't3|a' }, { a: 'c', b: 't3', key: 't3|c' }];
   const { mobiles, positions } = R.arrivalPlan(noeuds, liens, { connus: CONNUS, knownLinks: LIENS_CONNUS });
-  // the lines t3|a and t3|c are new, but to a new node: a and c stay pinned
   assert.deepEqual([...mobiles], ['t3']);
   const q = positions.get('t3');
   assert.ok(dist(q, { x: 100, y: 0 }) <= R.ARRIVAL.rayon + 1e-9);

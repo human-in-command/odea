@@ -1,6 +1,4 @@
-// GH #1458: the topology of an island — launcher roots, transversal bridges, stream members — and
-// the radial sectors, from closed properties only (spawn parent code, thread members).
-// COMMAND: node --test tests/front/network/network-streams.test.mjs
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';

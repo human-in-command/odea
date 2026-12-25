@@ -1,8 +1,4 @@
-// GH #955: the machine pill and the provider badge of a Network session become two name
-// bands: the machine as a plinth below the head, the subscription as a lintel above it —
-// always the subscription, never the model. Decisions and geometry here are measured, not
-// read off a rendering.
-// COMMAND: node --test tests/front/network/network-bands.test.mjs
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -55,7 +51,6 @@ test('OpenCode: the account it runs on, "?" when none is known', () => {
 });
 
 test('a local account says its name, an unknown subscription says "?"', () => {
-  // the account label only names a local account
   assert.deepEqual(subscriptionOf({ provider: 'local', account_label: 'Local server' }, 'opencode'),
     { text: 'Local server', tint: 'depot-6' });
   assert.deepEqual(subscriptionOf({ provider: 'ollama', account_label: 'Atelier' }, 'opencode'),
@@ -96,7 +91,6 @@ test('the plates ride on the head: measured, not by eye', () => {
     'the bottom point of the head is planted in the plinth');
   assert.ok(p.points.every(([x, y]) => p.points.some(([X, Y]) => X === -x && Y === y)),
     'the plinth is centered on the head');
-  // both bands stay within their bound, whatever the name
   assert.equal(lintelProfile(1e4).half, BANDS.LINTEL.max);
   assert.equal(plinthProfile(1e4).half, BANDS.PLINTH.max);
   assert.equal(lintelProfile(0).half, BANDS.LINTEL.min);
@@ -104,7 +98,7 @@ test('the plates ride on the head: measured, not by eye', () => {
 });
 
 test('a long name is bounded, never cut in its middle without a sign', () => {
-  const w = (t) => t.length * 10;   // a measure in head units
+  const w = (t) => t.length * 10;
   assert.equal(fitName('OpenRouter', 172, w), 'OpenRouter');
   assert.equal(fitName('abcdefghij', 50, w), 'abcd…');
   assert.equal(fitName('abc', 50, w), 'abc');
@@ -117,7 +111,6 @@ test('from afar: the color above, a neutral line below, and no blinking at the l
   assert.equal(h.cyFrac, 1, 'its bottom edge rests against the anchor');
   assert.ok(b.anchorY < -BANDS.APEX, 'the plinth bar sits below the point');
   assert.equal(b.cyFrac, 0, 'its top edge rests against the anchor');
-  // the names go when the head is too small on screen; a hysteresis holds the switch
   assert.equal(bandsFar(false, 27), true, 'a small head drops the names');
   assert.equal(bandsFar(false, 29), false, 'a readable head keeps them');
   assert.equal(bandsFar(true, 29), true, 'inside the hysteresis, no blinking back');

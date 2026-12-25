@@ -1,12 +1,5 @@
-// the "Lancer" door did not offer ZCode when opening. Before a repository was chosen,
-// the "Outil" column only showed the tools of the first machine of the offers
-// ("demo", sorted before "host"), which does not have ZCode. Before the
-// repository, it now shows the tools of all machines; choosing a tool, then a
-// repository, keeps a machine that spawns it. Pure logic of machines-pure.js, neither
-// DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/machines/spawn-tool-selection.test.mjs
+// Regression: before choosing a repo, tool list used only the first machine ("demo", sorted before "host"),
+// hiding ZCode; it must merge all machines and keep a matching host when picking tool then repo.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -15,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 const P = await import(fileURLToPath(new URL(
   '../../../web/js/machines/machines-pure.js', import.meta.url)));
 
-// The observed shape: demo first (the server sorts by machine), without ZCode.
 const OFFRES = [
   { machine: 'demo', tool: 'claude-code', repositories: ['demo-control'] },
   { machine: 'demo', tool: 'cursor-agent', repositories: ['demo-control'] },

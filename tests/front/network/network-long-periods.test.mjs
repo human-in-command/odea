@@ -1,10 +1,3 @@
-// Pure unit tests (fixes from a study): the Network view over long periods — bounded
-// separation of repositories, aggregation of ended sessions and threads (7 d and
-// more), live heat coherent with 3 h, size scale without the human, reserved
-// permanent labels, timeline drawn from the total series.
-//
-// COMMAND (from the repository root):
-//   node tests/front/network/network-long-periods.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -21,12 +14,8 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
 }
 
-// -- 1. the separation of repositories ----------------------------------------
-
 const noeud = (x, y, z) => ({ x, y, z, vx: 0, vy: 0, vz: 0 });
 
-/** Center and envelope of a group, like the scene (`enveloppeDepot`): the most
- *  off-center one with its ball, capped at 1.5 × the 3rd quartile, + margin. */
 function envelopper(g, rayon = 4, marge = 14) {
   g.cx = g.cy = g.cz = 0;
   for (const p of g.nodes) { g.cx += p.x; g.cy += p.y; g.cz += p.z; }
@@ -43,7 +32,7 @@ cas('separation: a small overlap between two equal repositories pushes as before
   const rec = a.r + b.r + R.REPOS_SEPARATION.ecart - 52;
   assert.ok(rec > 0 && rec < R.REPOS_SEPARATION.cap, `recouvrement de test : ${rec}`);
   R.separateRepos([a, b], 0.5);
-  const attendu = rec * 2.5 * 0.5;           // along the axis, a moves back toward -x
+  const attendu = rec * 2.5 * 0.5;
   for (const p of a.nodes) assert.ok(Math.abs(p.vx + attendu) < 1e-9, `${p.vx} au lieu de ${-attendu}`);
   for (const p of b.nodes) assert.ok(Math.abs(p.vx - attendu) < 1e-9);
 });
@@ -69,8 +58,7 @@ cas('separation: the smaller repository moves back more (divided by group size)'
 });
 
 cas('separation: 18 mutually overlapping repositories do not diverge (300 steps, recomputed envelopes)', () => {
-  // The cause C1 of the study: feedback between the spread of the nodes and the radius
-  // of the envelopes. Here, the force alone (+ the d3 damping, 0.6).
+  // Guards against feedback loop between node spread and recomputed envelope radius (with d3 damping 0.6).
   let graine = 7;
   const alea = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647 - 0.5; };
   const gs = Array.from({ length: 18 }, () => ({ nodes: Array.from({ length: 12 },
@@ -97,8 +85,6 @@ cas('separation: active up to 8 repositories on 3 h and 24 h, off beyond and fro
   assert.equal(R.separationOn(2, 0), false);
 });
 
-// -- 2. the aggregation of long periods ---------------------------------------
-
 cas('long period: 7 d, 30 d and all time; not 3 h or 24 h', () => {
   assert.equal(R.longPeriod({ h: 3 }), false);
   assert.equal(R.longPeriod({ h: 24 }), false);
@@ -124,16 +110,16 @@ function fenetre7j() {
       sess('t1', 'ended', 'depot/a', 20),
       sess('t2', 'ended', 'depot/a', 30),
       sess('t3', 'ended', 'depot/b', 5),
-      sess('t4', 'ended', 'depot/b', 1),   // its threads will be cut: it leaves
-      sess('t5', 'ended', 'depot/c', 7),   // alone in its repository: kept as is
+      sess('t4', 'ended', 'depot/b', 1),
+      sess('t5', 'ended', 'depot/c', 7),
     ],
     threads: [
       fil(1, 40, [['t1', 20], ['t2', 20]]),
       fil(2, 25, [['t2', 10], ['v1', 5], ['t3', 5]], { members: ['t1'] }),
       fil(3, 12, [['t5', 7], ['t3', 0]]),
       fil(4, 3, [['t4', 1]]),
-      fil(5, 2, [['v1', 2]]),              // small, but a live session speaks there
-      fil(6, 1, [['t4', 1]], { recent: 1 }),  // small, but recent
+      fil(5, 2, [['v1', 2]]),
+      fil(6, 1, [['t4', 1]], { recent: 1 }),
     ],
     humans: [{ handle: 'emma@x', messages: 9, threads: [{ thread_id: 1, messages: 5 }, { thread_id: 4, messages: 4 }] }],
   };
@@ -164,9 +150,7 @@ cas('aggregation: one "N ended" ball per repository, live ones one by one', () =
   assert.equal(a.color_slot, 2);
   assert.match(a.role, /^2 terminées · a$/);
   assert.ok(a.handoff_codes.includes('t1') && a.handoff_codes.includes('t2'));
-  // the threads of the ball: cumulated volumes
   assert.deepEqual(a.threads, [{ thread_id: 1, messages: 40 }, { thread_id: 2, messages: 10 }]);
-  // no aggregated session stays apart
   assert.ok(!parCode.has('t1') && !parCode.has('t2'));
 });
 
@@ -177,7 +161,6 @@ cas('aggregation: thread lines go to the ball, cumulated (messages, recent, seri
   assert.deepEqual(f1.sessions, [{ code: a.code, messages: 40, recent: 0, series: [40, 0] }]);
   const f2 = r.threads.find((t) => t.id === 2);
   assert.deepEqual(f2.sessions.map((p) => p.code).sort(), [a.code, 'v1', r.sessions.find((s) => s.agrege && s.repo === 'depot/b').code].sort());
-  // the mute member t1 joins its ball, which already speaks in the thread: no duplicate dotted line
   assert.deepEqual(f2.members, []);
 });
 
@@ -208,8 +191,6 @@ cas('aggregation: other window fields stay, source is not mutated', () => {
   assert.equal(r.sessions.find((s) => s.code === 'v1'), w.sessions[0], 'la vivante : le même objet');
 });
 
-// -- 3. the live heat --------------------------------------------------
-
 const MIN = 60000;
 const TAU = 20;
 
@@ -227,11 +208,9 @@ cas('heat: on 3 h (5 min slices), the previous formula identically', () => {
 cas('heat: a thread that just spoke is as hot on 7 d as on 3 h', () => {
   const now = Date.parse('2026-10-15T09:46:40Z');
   const derniere = now - 2 * MIN;
-  // 3 h: 4 messages in the last 10 minutes (2 per 5 min slot)
   const s3 = new Array(36).fill(0); s3[34] = 2; s3[35] = 2;
   const w3 = { since: new Date(now - 180 * MIN).toISOString(), bucket_min: 5, buckets: 36 };
   const T3 = R.liveHeat(s3, w3, now, TAU, { recents: 4, recentsMin: 10, lastMs: derniere });
-  // 7 d: the same 4 messages in the last 4 h slot
   const s7 = new Array(42).fill(0); s7[41] = 4;
   const w7 = { since: new Date(now - 168 * 60 * MIN).toISOString(), bucket_min: 240, buckets: 42 };
   const T7 = R.liveHeat(s7, w7, now, TAU, { recents: 4, recentsMin: 10, lastMs: derniere });
@@ -243,17 +222,14 @@ cas('heat: a thread that just spoke is as hot on 7 d as on 3 h', () => {
 cas('heat: recent known messages to the hour (last3) — a thread quiet for 15 min, like on 3 h', () => {
   const now = Date.parse('2026-10-15T09:46:40Z');
   const instants = [now - 15 * MIN, now - 20 * MIN, now - 25 * MIN];
-  // 3 h: those 3 messages, plus 2 forty minutes ago
   const w3 = { since: new Date(now - 180 * MIN).toISOString(), bucket_min: 5, buckets: 36 };
   const s3 = new Array(36).fill(0);
   for (const t of [...instants, now - 40 * MIN, now - 40 * MIN]) s3[Math.floor((t - (now - 180 * MIN)) / (5 * MIN))] += 1;
   const T3 = R.liveHeat(s3, w3, now, TAU, {});
-  // 24 h: 30 min slots, the same messages
   const w24 = { since: new Date(now - 1440 * MIN).toISOString(), bucket_min: 30, buckets: 48 };
   const s24 = new Array(48).fill(0); s24[47] = 4; s24[46] = 1;
   const T24 = R.liveHeat(s24, w24, now, TAU, { recents: 0, recentsMin: 10, lastMs: instants[0], instants });
   assert.ok(Math.abs(T24 - T3) < 0.1, `24 h ${T24} / 3 h ${T3}`);
-  // 7 d: a single 4 h slot
   const w7 = { since: new Date(now - 168 * 60 * MIN).toISOString(), bucket_min: 240, buckets: 42 };
   const s7 = new Array(42).fill(0); s7[41] = 5;
   const T7 = R.liveHeat(s7, w7, now, TAU, { recents: 0, recentsMin: 10, lastMs: instants[0], instants });
@@ -270,7 +246,7 @@ cas('heat: with the server recent series (2 h in 5 min slices), 7 d and 30 d mat
   const recente = { since: new Date(now - 120 * MIN).toISOString(), bucket_min: 5, series: s3.slice(12) };
   const opts = { recents: 2, recentsMin: 10, lastMs: now - MIN, instants: [now - MIN, now - 4 * MIN, now - 12 * MIN], recente };
   const w7 = { since: new Date(now - 168 * 60 * MIN).toISOString(), bucket_min: 240, buckets: 42 };
-  const s7 = new Array(42).fill(0); s7[41] = 11 + 4; s7[39] = 6;   // + 4 messages 2 h 30 ago
+  const s7 = new Array(42).fill(0); s7[41] = 11 + 4; s7[39] = 6;
   const T7 = R.liveHeat(s7, w7, now, TAU, opts);
   assert.ok(Math.abs(T7 - T3) < 0.01, `7 j ${T7} / 3 h ${T3}`);
   const w30 = { since: '2026-09-15T22:00:00Z', bucket_min: 1440, buckets: 30 };
@@ -304,9 +280,7 @@ cas('heat: a thread silent for 3 h is cold on 7 d', () => {
 });
 
 cas('heat: on 30 d, it no longer depends on time of day', () => {
-  // The same thread, last message 6 h before "now": at 10:00 as at 22:00 (Paris), it
-  // is cold; before, at 10:00, the slot of the day dated its messages at noon (in the
-  // future): burning hot.
+  // Regression: at 10:00 Paris, using day-slot midpoint (12:00, future) made 6h-old threads look hot.
   for (const iso of ['2026-10-15T08:00:00Z', '2026-10-15T20:00:00Z']) {
     const now = Date.parse(iso);
     const w = { since: '2026-09-15T22:00:00Z', bucket_min: 1440, buckets: 30 };
@@ -314,7 +288,6 @@ cas('heat: on 30 d, it no longer depends on time of day', () => {
     const T = R.liveHeat(s, w, now, TAU, { recents: 0, recentsMin: 10, lastMs: now - 360 * MIN });
     assert.ok(T < 0.05, `${iso} : ${T}`);
   }
-  // and a thread speaking now is hot, morning as evening
   for (const iso of ['2026-10-15T08:00:00Z', '2026-10-15T20:00:00Z']) {
     const now = Date.parse(iso);
     const w = { since: '2026-09-15T22:00:00Z', bucket_min: 1440, buckets: 30 };
@@ -325,10 +298,9 @@ cas('heat: on 30 d, it no longer depends on time of day', () => {
 });
 
 cas('heat: without known recent or last message, long slices count at midpoint of elapsed time', () => {
-  const now = Date.parse('2026-10-15T08:00:00Z');   // 10:00 in Paris
+  const now = Date.parse('2026-10-15T08:00:00Z');
   const w = { since: '2026-09-15T22:00:00Z', bucket_min: 1440, buckets: 30 };
   const s = new Array(30).fill(0); s[29] = 10;
-  // before: middle of the slot = noon, in the future, age 0 -> burning hot
   assert.ok(R.liveHeat(s, w, now, TAU, {}) < 0.05);
 });
 
@@ -336,8 +308,6 @@ cas('heat: nothing without series or period', () => {
   assert.equal(R.liveHeat(null, { bucket_min: 5, since: '2026-10-15T00:00:00Z' }, 0, TAU, {}), 0);
   assert.equal(R.liveHeat([1], null, 0, TAU, {}), 0);
 });
-
-// -- 5. settings: sizes, labels, timeline -----------------------------------
 
 cas('size scale: human and aggregated balls do not enter it', () => {
   const nmax = R.sizeScale({
@@ -354,7 +324,6 @@ cas('relative size: square root up to 24 h, logarithm beyond; capped at 1', () =
   assert.equal(R.relativeSize(400, 100, false), 1);
   assert.equal(R.relativeSize(0, 100, true), 0);
   assert.ok(Math.abs(R.relativeSize(100, 100, true) - 1) < 1e-12);
-  // logarithmic, a small volume no longer falls to the floor
   assert.ok(R.relativeSize(10, 1574, true) > 0.3);
   assert.ok(R.relativeSize(10, 1574, false) < 0.1);
   assert.equal(R.relativeSize(5, 0, false), 1);
@@ -379,7 +348,6 @@ cas('timeline: server total series when provided, otherwise sum of threads', () 
   const w = { buckets: 3, threads: [{ series: [1, 0, 2] }], series: [5, 4, 3] };
   assert.deepEqual(R.timelineSeries(w), [5, 4, 3]);
   assert.deepEqual(R.timelineSeries({ buckets: 3, threads: [{ series: [1, 0, 2] }] }), [1, 0, 2]);
-  // a total series of the wrong length is not believed
   assert.deepEqual(R.timelineSeries({ buckets: 3, threads: [{ series: [1, 0, 2] }], series: [9] }), [1, 0, 2]);
 });
 

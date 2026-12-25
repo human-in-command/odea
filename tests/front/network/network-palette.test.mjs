@@ -1,12 +1,3 @@
-// Unit and behavior tests for the Network 3D scene palette: pure fallback table and
-// builder (`network-palette-pure.js`), live token reading and caching (`network-palette.js`),
-// color resolvers (`repoSlot`, `repoColor`, `colorsHuman`, `colorsThread`), and live refresh
-// on `odea:theme` (`network-init.js`).
-// CSS token parity, WCAG contrast, Editorial palette bounds, and JS hex scan live in
-// `tests/front/shell/theme.test.mjs`.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/network/network-palette.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -79,7 +70,6 @@ test('paletteScene caches reads, refreshes after forgetPalette and odea:theme, a
     assert.equal(p1.clair, false);
     assert.equal(palMod.paletteScene(), p1, 'cached until forgetPalette');
 
-    // Entity resolvers read the active palette
     assert.equal(palMod.repoSlot(null), p1.gris);
     assert.equal(palMod.repoSlot(0), p1.depots[0]);
     assert.equal(palMod.repoSlot(T.SLOT_COLORS.length), p1.depots[0], 'slot wraps modulo palette size');
@@ -90,7 +80,6 @@ test('paletteScene caches reads, refreshes after forgetPalette and odea:theme, a
     assert.equal(palMod.colorsThread('eteint', false).aretes, '#9098a8', 'open idle thread uses legible muted color');
     assert.equal(palMod.colorsThread('eteint', true).aretes, p1.fil.eteint);
 
-    // initGraph installs the odea:theme listener that calls forgetPalette()
     graph.G = null;
     initGraph(() => {});
     env.doc.documentElement.dataset.theme = 'clair';

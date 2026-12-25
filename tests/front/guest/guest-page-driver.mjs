@@ -1,6 +1,4 @@
-// Runs the real guest.js for one case, in its own process, against a fake server that enforces
-// the permission matrix (#1741). Prints the outcome as one JSON line. Called by guest-page.test.mjs:
-// each case gets a fresh page, so no module instance or timer of another case can touch it.
+// Own-process runner for guest.js (#1741): keeps module singletons and retry timers isolated per case.
 import { register } from 'node:module';
 import { routeKey } from '../../../web/guest/guest-page-pure.js';
 
@@ -11,7 +9,6 @@ const realSetTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (fn, ms, ...args) => realSetTimeout(fn, Math.min(ms ?? 0, 10), ...args);
 
 
-// The elements the page script looks up: the page must have each of them.
 const PAGE_IDS = [
   'guest-can', 'guest-compose', 'guest-compose-error', 'guest-deposit', 'guest-deposit-cancel',
   'guest-deposit-content', 'guest-deposit-error', 'guest-deposit-file', 'guest-deposit-title', 'guest-doc',
@@ -32,8 +29,6 @@ const MESSAGE = 'POST /messages';
 const ASK = 'POST /ask';
 const DEPOSIT = 'POST /documents';
 
-// The routes the server accepts per mode, written out from the matrix of the API guide.
-// The capabilities the server sends in `allowed`, per mode.
 const ALLOWED = {
   read_write: ['read', 'write', 'ask', 'deposit a document', 'wait'],
   read_only: ['read', 'wait'],
@@ -41,7 +36,6 @@ const ALLOWED = {
   read_ask: ['read', 'ask', 'wait'],
 };
 
-// Runs guest.js once with a token, lets it start, and performs the actions the mode allows.
 async function runPage(c) {
   const allowedRoutes = c.matrixOf[c.mode];
   const token = `agt-${c.name.replace(/\W/g, '')}-${Math.random().toString(36).slice(2)}`;
@@ -51,7 +45,6 @@ async function runPage(c) {
   let stopped = false;
   let noticeSeen = false;
   const meFailures = [...(c.meFailures || [])];
-  // The server's mode can change during a run (c.switchTo), as when an operator changes the rights.
   let mode = c.mode;
   let meCount = 0;
   const meta = { name: 'Guest', thread_id: 45, expires_on: '2099-01-01T00:00:00Z' };
@@ -63,7 +56,6 @@ async function runPage(c) {
 
   const elements = new Map();
   for (const id of PAGE_IDS) elements.set(id, fakeElement(id));
-  // The elements the page's HTML starts hidden with.
   for (const id of ['guest-entry', 'guest-closed', 'guest-thread', 'guest-notice', 'guest-doc', 'guest-deposit', 'guest-compose', 'guest-question']) {
     elements.get(id).hidden = true;
   }
@@ -117,8 +109,6 @@ async function runPage(c) {
     return reply({});
   };
 
-  // Load the real page script; each run gets a fresh module instance, and the run waits until the
-  // page has read what its rights let it read before it acts.
   await import(`../../../web/guest/guest.js?run=${encodeURIComponent(token)}`);
   const wantCompose = [MESSAGE, DEPOSIT, ASK].some((r) => allowedRoutes.includes(r));
   const ready = () => calls.includes(ME)
@@ -126,7 +116,6 @@ async function runPage(c) {
     && elements.get('guest-compose').hidden === !wantCompose;
   for (let i = 0; i < 400 && !ready(); i += 1) await settle10();
   await settle();
-  // The operator changes the access while the page is open.
   if (c.switchTo) mode = c.switchTo;
 
   const shown = (id) => !elements.get(id).hidden;
@@ -134,7 +123,6 @@ async function runPage(c) {
     elements.get('guest-text').value = 'bonjour';
     await elements.get('guest-compose').fire('submit');
   }
-  // The writing bar steps aside while a form is open, and comes back when it closes.
   const formBar = { deposit: null, question: null };
   if (c.sends.includes('deposit') && shown('guest-open-deposit') && !elements.get('guest-open-deposit').disabled) {
     await elements.get('guest-open-deposit').fire('click');

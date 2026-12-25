@@ -1,8 +1,3 @@
-// pure logic of the unified "Nouveau fil / Ajouter" modal — context inherited from
-// the thread, project → deduced machine, grouping of effort variants, optional auto
-// role, direct embedding of the draft without the tricky double click "Ajouter au
-// fil", sorting of sessions/threads by repository, and summary of the plans per tool.
-// Neither DOM nor network.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -39,9 +34,7 @@ test('threadContext: prefers live sessions over ended ones', () => {
 test('machineForRepository: infers host alone for agora, and prefers best-equipped machine on shared repository', () => {
   assert.equal(P.machineForRepo(OFFRES, 'agora'), 'host');
   assert.equal(P.machineForRepo(OFFRES, 'demo-control'), 'demo');
-  // On `commun` (present on demo and host), host offers 2 tools vs 1 on demo:
   assert.equal(P.machineForRepo(OFFRES, 'commun'), 'host');
-  // But keeps the explicit choice of the user if allowed:
   assert.equal(P.machineForRepo(OFFRES, 'commun', 'demo'), 'demo');
 });
 
@@ -81,11 +74,9 @@ test('autoLaunchRole: keeps entered role, otherwise generates a clear name cappe
 
 test('autoIncludeDraft: embeds full draft without double button, without trapping other tabs', () => {
   const b = { machine: 'host', tool: 'gemini', repo: 'agora', folder: null, role: '', brief: '', touched: false };
-  // Spawn tab, no chip: embedded directly!
   assert.equal(P.includeAutoDraft({ door: 'lancer', linesCount: 0, draft: b, offers: OFFRES }), true);
-  // Sessions tab, draft untouched: does NOT add a parasite agent when inviting an existing session!
+  // Sessions tab with untouched draft must not add a parasite agent when inviting an existing session.
   assert.equal(P.includeAutoDraft({ door: 'sessions', linesCount: 1, draft: b, offers: OFFRES }), false);
-  // Sessions tab, but the user had written a brief/role in the spawn tab: kept!
   assert.equal(P.includeAutoDraft({ door: 'sessions', linesCount: 1, draft: { ...b, role: 'Renfort' }, offers: OFFRES }), true);
 });
 

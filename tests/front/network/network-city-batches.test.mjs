@@ -1,5 +1,4 @@
-// the lots the city draws its columns in (network-city-batches-pure.js): one per opacity, the
-// color on each vertex, and nothing redrawn while nothing changes.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fadeInPlace } from '../../../web/js/network/network-birth.js';

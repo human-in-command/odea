@@ -1,5 +1,4 @@
-// Pure tests: the writing rule of the "model · effort" pill.
-//   node --test tests/front/participants/model-pill.test.mjs
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { baseModel, briefLabel, modelPill, sessionLevelInfo } from '../../../web/js/participants/model-pure.js';
@@ -116,7 +115,6 @@ test('modelLabel (chips, "By model" pie charts) matches the pill', async () => {
     assert.equal(modelLabel('account:zai/GLM-5.3'), 'GLM-5.3');
     assert.equal(baseModel('claude-sonnet-5-5-medium'), 'claude-sonnet-5-5');
     assert.equal(baseModel('claude-opus-5-5-fast'), 'claude-opus-5-5-fast');
-    // catalog entries keep their declared label
     assert.equal(modelLabel({ id: 'claude-sonnet-5-5', libelle: 'Sonnet maison' }), 'Sonnet maison');
   } finally {
     restore();
@@ -137,7 +135,6 @@ test('resolved Odea level replaces raw model · effort on the pill, keeping deta
       ['basic', 'standard', 'advanced', 'expert', 'max'].map((k) => modelPill('claude-opus-5-5', null, k).texte),
       ['Basique', 'Standard', 'Avancé', 'Expert', 'Ultime'],
     );
-    // Level known without model still renders the tier pill with a localized tooltip.
     const onlyLvlFr = modelPill(null, null, 'expert');
     assert.equal(onlyLvlFr.texte, 'Expert');
     assert.equal(onlyLvlFr.titre, 'niveau : Expert');
@@ -156,12 +153,10 @@ test('resolved Odea level replaces raw model · effort on the pill, keeping deta
     assert.equal(onlyLvlEn.texte, 'Max');
     assert.equal(onlyLvlEn.titre, 'level: Max');
 
-    // Unknown level falls back to raw model · effort.
     const fallback = modelPill('claude-opus-5-5', { level: 'medium', source: 'metric' }, 'unknown-tier');
     assert.equal(fallback.niveau, null);
     assert.equal(fallback.texte, 'Opus 5.5 · medium');
 
-    // Object references and numeric ranks resolve too.
     assert.equal(sessionLevelInfo({ rank: 20 }).key, 'standard');
     assert.equal(sessionLevelInfo({ key: 'basic' }).rank, 10);
     assert.equal(sessionLevelInfo(null), null);

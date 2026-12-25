@@ -8,7 +8,6 @@ test('the screen opens on the last hours, then reads back until the whole period
   assert.deepEqual(nextRead(null, now, now, reach), { until: null, hours: 2 });
   assert.deepEqual(nextRead({ from: now - 2 * H, to: now }, now, now, reach), { until: now - 2 * H, hours: 2 });
   assert.equal(nextRead({ from: now - reach, to: now }, now, now, reach), null);
-  // the oldest hour slides out as time passes: no read for it
   assert.equal(nextRead({ from: now - reach, to: now }, now + 20000, now + 20000, reach), null);
 });
 

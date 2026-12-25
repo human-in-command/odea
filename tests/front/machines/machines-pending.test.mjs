@@ -1,8 +1,4 @@
-// Pure unit tests for the compact grouped "To decide" box (#728, Lot 2):
-// per-kind breakdown, per-machine grouping, safe bulk-approve filtering (never enrollments),
-// progressive folding beyond 2 groups / 2 rows per group, state reconciliation, and bulk
-// outcome summaries.
-// COMMAND: node --test tests/front/machines/machines-pending.test.mjs
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -174,16 +170,13 @@ test('groupPendingByMachine separates enrollments, sorts groups stably by machin
   assert.deepEqual(grouped.enrollments.map((e) => e.key), ['K7Q-2LM']);
   assert.deepEqual(grouped.groups.map((g) => g.machine), ['alpha', 'no-conn', 'zeta']);
 
-  // Single safe item: no bulk button needed (canBulkApprove false).
   assert.equal(grouped.groups[0].total, 1);
   assert.equal(grouped.groups[0].canBulkApprove, false);
 
-  // Disabled items without connector: never bulk-approvable.
   assert.equal(grouped.groups[1].total, 2);
   assert.equal(grouped.groups[1].safeItems.length, 0);
   assert.equal(grouped.groups[1].canBulkApprove, false);
 
-  // Multiple safe items: sorted by kind rank (tool before repository) then label.
   const zeta = grouped.groups[2];
   assert.deepEqual(zeta.items.map((x) => x.id), [
     'tool|zeta|gemini',
@@ -198,7 +191,7 @@ test('slicePendingGroups folds cleanly at scale (12 machines, 30 pending items)'
   const items = [];
   for (let m = 1; m <= 12; m++) {
     const name = `node-${String(m).padStart(2, '0')}`;
-    const count = m <= 6 ? 3 : 2; // 18 + 12 = 30 items
+    const count = m <= 6 ? 3 : 2;
     for (let j = 1; j <= count; j++) {
       items.push(makeItem(j === 1 && m <= 6 ? 'tool' : 'repository', m, name, `/p/${m}/${j}`, { label: `item-${j}` }));
     }
@@ -206,7 +199,6 @@ test('slicePendingGroups folds cleanly at scale (12 machines, 30 pending items)'
   const { groups } = P.groupPendingByMachine(items);
   assert.equal(groups.length, 12);
 
-  // Default collapsed state: 2 groups visible, 2 rows per group, 10 hidden groups.
   const collapsed = P.slicePendingGroups(groups, {});
   assert.equal(collapsed.visibleGroups.length, P.PENDING_GROUPS_VISIBLE);
   assert.equal(collapsed.hiddenGroupsCount, 10);
@@ -215,21 +207,18 @@ test('slicePendingGroups folds cleanly at scale (12 machines, 30 pending items)'
   assert.equal(collapsed.visibleGroups[0].visibleItems.length, P.PENDING_ITEMS_PER_GROUP);
   assert.equal(collapsed.visibleGroups[0].hiddenItemsCount, 1);
 
-  // Expanding one machine group reveals only its remaining rows.
   const oneOpen = P.slicePendingGroups(groups, { expandedGroups: new Set([groups[0].key]) });
   assert.equal(oneOpen.visibleGroups[0].visibleItems.length, 3);
   assert.equal(oneOpen.visibleGroups[0].hiddenItemsCount, 0);
   assert.equal(oneOpen.visibleGroups[1].visibleItems.length, 2);
   assert.equal(oneOpen.hiddenGroupsCount, 10);
 
-  // Expanding all machine groups reveals all 12 groups while keeping per-group folding intact.
   const allGroups = P.slicePendingGroups(groups, { showAllGroups: true });
   assert.equal(allGroups.visibleGroups.length, 12);
   assert.equal(allGroups.hiddenGroupsCount, 0);
   assert.equal(allGroups.visibleGroups[0].hiddenItemsCount, 1);
   assert.equal(allGroups.isFullyExpanded, false);
 
-  // Global "Show all" expands every group and every item.
   const full = P.slicePendingGroups(groups, { showAll: true });
   assert.equal(full.visibleGroups.length, 12);
   assert.equal(full.visibleGroups.every((g) => g.hiddenItemsCount === 0), true);
@@ -250,7 +239,6 @@ test('reconcilePendingView preserves valid expansions across refreshes and prune
   assert.deepEqual([...kept.expandedGroups], ['1'], 'drops non-foldable group 2 and vanished group 99');
   assert.equal(kept.showAllGroups, false, 'resets showAllGroups when <= 2 groups remain');
 
-  // When nothing is foldable anymore, all expansion flags reset cleanly.
   const tiny = P.groupPendingByMachine([makeItem('repository', 1, 'a', '/1')]).groups;
   const reset = P.reconcilePendingView({ showAll: true, showAllGroups: true, expandedGroups: new Set(['1']) }, tiny);
   assert.equal(reset.showAll, false);
@@ -304,12 +292,10 @@ test('tool accounts never appear in PENDING_KINDS and accountsLines never offers
     ]);
     assert.equal(lines.length, 2);
 
-    // Active (auto-confirmed even if machine view says detected): only Exclude, never Confirm.
     const activeButtons = collectButtons(lines[0]);
     assert.deepEqual(activeButtons.map((b) => b.dataset.etat), ['excluded']);
     assert.equal(activeButtons.some((b) => /confirm/i.test(b.textContent)), false);
 
-    // Excluded: Restore button only.
     const excludedButtons = collectButtons(lines[1]);
     assert.deepEqual(excludedButtons.map((b) => b.dataset.etat), ['confirmed']);
     assert.match(excludedButtons[0].textContent, /restore/i);

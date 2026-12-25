@@ -1,11 +1,4 @@
-// the "Lancer" door opens on Odea's default model (`modele_agora` of the offer, set
-// in odea.yaml); "Défaut de l'outil" remains a choice and then goes as the catalogue
-// default the label names, so the proposed model is the launched model (#1039).
-// Pure logic of
-// machines-pure.js, neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/machines/default-agora-model.test.mjs
+// Default model rule (#1039): "Launch" opens on agora_model; "Tool default" resolves to the catalog default so the proposed model is launched.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -41,12 +34,9 @@ test('initial model is Odea default if present in catalog', () => {
 test('button names the preselected model readably', () => {
   const a = OFFRE_CURSOR.agora_model;
   assert.equal(P.chosenModelLabel(CURSOR, a, a), 'Claude Sonnet 5.5 High · défaut Odea');
-  // Without a declared label (ZCode): the end of the identifier.
   const z = OFFRE_ZCODE.agora_model;
   assert.equal(P.chosenModelLabel(ZCODE, z, z), 'GLM-5.3-Flash · défaut Odea');
-  // "Défaut de l'outil" chosen: unchanged.
   assert.equal(P.chosenModelLabel(CURSOR, '', a), 'Défaut de l’outil · Auto');
-  // Another choice: its label alone.
   assert.equal(P.chosenModelLabel(CURSOR, 'gpt-6', a), 'GPT-6');
 });
 
@@ -54,9 +44,7 @@ test('launch body states the choice, and "Défaut de l’outil" explicitly', () 
   const a = OFFRE_CURSOR.agora_model;
   assert.deepEqual(P.launchFields(a, CURSOR, a), { model: a });
   assert.deepEqual(P.launchFields('gpt-6', CURSOR, a), { model: 'gpt-6' });
-  // "Défaut de l'outil" chosen: the catalogue default its label names ('auto').
   assert.deepEqual(P.launchFields('', CURSOR, a), { model: 'auto' });
-  // Without an Odea default (or outside the catalog): still the named default.
   assert.deepEqual(P.launchFields('', CURSOR, null), { model: 'auto' });
   assert.deepEqual(P.launchFields('', CURSOR, 'parti'), { model: 'auto' });
   assert.deepEqual(P.launchFields('', CURSOR), { model: 'auto' });

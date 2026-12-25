@@ -1,10 +1,4 @@
-// Pure unit tests: the request of the 1-1 thread opened by a double click on a session
-// (network-one-to-one-pure.js — no DOM, no network). The thread invites the session itself
-// through `participants`, with its address: `handle#code`, or the handle when it has no code.
-// The former `agent` field is not read by the server, so the thread lost the session's code.
-//
-// COMMAND (from the repository root):
-//   node tests/front/network/one-to-one-request.test.mjs
+// Must invite via participants with handle#code: server ignores legacy agent field, losing session code.
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

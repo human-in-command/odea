@@ -1,10 +1,3 @@
-// Pure unit tests: the Machines screen (formerly "Postes") — inventory folded when
-// everything is confirmed, sessions summarized per repository instead of being
-// listed, what sessions can do once per tool (machines-pure.js — no import, neither
-// DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node tests/front/machines/machines.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -20,8 +13,6 @@ function check(name, f) {
   try { f(); } catch (e) { failures += 1; console.error(`FAIL: ${name}\n  ${e.message}`); }
 }
 
-// -- the accounts of the Subscriptions screen ---------------------------------------------
-
 check('subscriptions: a bare account with unknown filling is hidden unless it is the only one', () => {
   const acct = (provider, filling_known) => ({ provider, filling_known });
   const shown = (...c) => P.shownAccounts(c).map((x) => x.provider);
@@ -30,10 +21,6 @@ check('subscriptions: a bare account with unknown filling is hidden unless it is
   // A local account of a known provider stays: it is the one to attach.
   assert.deepEqual(shown(acct('anthropic', true), acct('anthropic', false), acct('xai', false)), ['anthropic', 'anthropic']);
 });
-
-// -- sessions per repository ------------------------------------------------------------
-
-// -- removal ------------------------------------------------------------------------------
 
 check('removal: reason counter, 1 to 300 characters', () => {
   assert.equal(P.reasonCounter(''), '0 / 300');

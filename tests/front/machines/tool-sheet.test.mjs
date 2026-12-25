@@ -1,6 +1,4 @@
-// Pure unit tests: the sheet of a tool and the comparison of the tools, Machines screen
-// (tool-sheet-pure.js — neither DOM nor network).
-// COMMAND: node --test tests/front/machines/tool-sheet.test.mjs
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';

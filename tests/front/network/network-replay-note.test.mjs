@@ -1,5 +1,4 @@
-// The time shown over the cursor during a replay (network-timeline.js): the time alone, where the
-// cursor stands; what the replay shows is said on hover.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDom } from './network-test-helpers.mjs';

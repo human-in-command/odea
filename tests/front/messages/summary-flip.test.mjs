@@ -1,12 +1,3 @@
-// Pure unit tests for summary-flip-pure.js (GH #42):
-// eligibility rules for long agent messages with a summary (> 1,500 characters, 2,500 from
-// the desktop breakpoint of 900 px: GH #406), session-scoped flip state persistence, keyboard
-// triggers, and FR/EN i18n parity. Then, at the end of the file, the card itself unfolded in
-// a fake DOM: the lazy renderings asked for at unfolding, and the form a message takes at the
-// width of the window.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/messages/summary-flip.test.mjs
 
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -57,7 +48,7 @@ describe('summary-flip-pure: charLength', () => {
     assert.equal(charLength(''), 0);
     assert.equal(charLength(null), 0);
     assert.equal(charLength('abc'), 3);
-    // Surrogate pair emoji counts as 1 code point (matches Go utf8.RuneCountInString)
+    // Surrogate pair counts as 1 code point (matches Go utf8.RuneCountInString).
     assert.equal(charLength('é😀a'), 3);
   });
 });
@@ -114,7 +105,6 @@ describe('summary-flip-pure: isSummaryFlipEligible', () => {
       isSummaryFlipEligible(makeAgentMsg({ recipients: [{ agent_type: 'human' }] }), { viewer }),
       false,
     );
-    // Addressed to another agent only -> still eligible
     assert.equal(
       isSummaryFlipEligible(makeAgentMsg({ recipients: [{ agent_type: 'codex', handle: 'codex@host' }] }), { viewer }),
       true,
@@ -142,11 +132,8 @@ describe('summary-flip-pure: isSummaryFlipEligible', () => {
   });
 });
 
-// The threshold follows the width of the window (GH #406): 2,500 characters from the desktop
-// breakpoint of odea.css, 1,500 below.
 describe('summary-flip-pure: threshold by width (GH #406)', () => {
   const viewer = { id: 7, login: 'operator' };
-  // A message of `chars` characters, seen in a window `width` px wide.
   const at = (chars, width, overrides = {}) =>
     isSummaryFlipEligible(makeAgentMsg({ content: 'x'.repeat(chars), ...overrides }), { viewer, width });
 
@@ -163,7 +150,7 @@ describe('summary-flip-pure: threshold by width (GH #406)', () => {
     for (const width of [undefined, null, NaN, '1440']) {
       assert.equal(summaryFlipThreshold(width), 1500, `width ${String(width)}`);
     }
-    assert.equal(isSummaryFlipEligible(makeAgentMsg(), { viewer }), true);   // 1,501 characters
+    assert.equal(isSummaryFlipEligible(makeAgentMsg(), { viewer }), true);
   });
 
   it('folds at 1,501 and 2,500 characters on a phone, and shows them in full on desktop', () => {
@@ -184,10 +171,9 @@ describe('summary-flip-pure: threshold by width (GH #406)', () => {
   });
 
   it('counts code points and compares strictly at desktop width', () => {
-    // A surrogate pair is one character, as the server counts (utf8.RuneCountInString).
     const emoji = (n) =>
       isSummaryFlipEligible(makeAgentMsg({ content: '😀'.repeat(n) }), { viewer, width: DESKTOP_WIDTH });
-    assert.equal(emoji(2500), false);     // 2,500 characters, 5,000 UTF-16 units
+    assert.equal(emoji(2500), false);
     assert.equal(emoji(2501), true);
   });
 
@@ -209,7 +195,6 @@ describe('summary-flip-pure: threshold by width (GH #406)', () => {
     assert.equal(long({ removed_at: '2026-12-08T10:00:00Z' }), false);
     assert.equal(long({ secret: { id: 1 } }), false);
     assert.equal(long({ _local: true }), false);
-    // Addressed to another agent only: still a card.
     assert.equal(long({ recipients: [{ agent_type: 'codex', handle: 'codex@host' }] }), true);
   });
 
@@ -327,23 +312,12 @@ describe('summary-flip wiring: i18n (Hybrid A + C)', () => {
   });
 });
 
-// -- the card unfolded in a fake DOM -------------------------------------------------------
-//
-// messages.js mounted without a browser, as in the sandbox of katex-on-demand.test.mjs. The fake
-// DOM is honest enough to build a message card, to unfold it and to read what the lazy
-// loaders put in the <head>. The full face of a summary card is built at unfolding, long
-// after the render passes that follow the mounting of the thread: the unfolding itself
-// asks for the rendering of what that face carries, and never for a bundle it has no use
-// for.
-
 const MESSAGES_JS = fileURLToPath(new URL('../../../web/js/messages/messages.js', import.meta.url));
 const APP_JS = fileURLToPath(new URL('../../../web/js/app.js', import.meta.url));
 const MERMAID_JS = '/static/vendor/mermaid/mermaid.min.js';
 const KATEX_JS = '/static/vendor/katex/katex.min.js';
 const KATEX_CSS = '/static/vendor/katex/katex.min.css';
 
-// The part of the selector syntax the message code uses: comma lists, descendant and `>`
-// combinators, tag, .class, #id, [attr], [attr="value"] and :scope.
 const SIMPLE_SELECTOR = /^\[([\w:-]+)(?:\s*=\s*"([^"]*)")?\s*\]|^\.([\w-]+)|^#([\w-]+)|^:scope\b|^\*|^([a-zA-Z][\w:-]*)/;
 
 function parseCompound(text) {
@@ -419,8 +393,6 @@ function* descendants(node) {
   }
 }
 
-/** Reads simple well-formed markup (elements with attributes, text) into a fragment:
- *  what a <template> does with innerHTML. The faked libraries answer with little else. */
 function readMarkup(doc, html, into) {
   const stack = [into];
   const re = /<!--[\s\S]*?-->|<\/[\w:-]+\s*>|<([\w:-]+)((?:\s+[\w:-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'))?)*)\s*(\/?)>|([^<]+)/g;
@@ -444,11 +416,6 @@ function readMarkup(doc, html, into) {
   }
 }
 
-/**
- * A node honest enough to build a message card and unfold it: a tree (fragments
- * included), attributes with the dataset seen through them, a class list, listeners kept
- * and dispatched up the ancestors, the selectors above. No layout: nothing is measured.
- */
 class FakeNode {
   constructor(doc, tag) {
     this.ownerDocument = doc;
@@ -458,7 +425,7 @@ class FakeNode {
     this.parentNode = null;
     this.attributes = {};
     this.listeners = new Map();
-    this.data = '';                                     // a text node
+    this.data = '';
     this.style = { setProperty() {}, removeProperty() {}, zoom: '' };
   }
 
@@ -538,8 +505,7 @@ class FakeNode {
     }
     if (node === this || this.contains(node)) throw new Error('HierarchyRequestError');
     if (node.parentNode) node.parentNode.removeChild(node);
-    // A reference which is not a child (a loose node of the boot): appended, as in a
-    // sandbox that does not reproduce the page.
+    // Append unknown ref nodes since boot creates loose nodes outside the body tree.
     const i = ref === null ? -1 : this.childNodes.indexOf(ref);
     if (i < 0) this.childNodes.push(node); else this.childNodes.splice(i, 0, node);
     node.parentNode = this;
@@ -560,7 +526,6 @@ class FakeNode {
     while (this.firstChild) this.removeChild(this.firstChild);
     this.append(...nodes);
   }
-  // The nodes and strings of `nodes`, placed before `ref` in `parent`.
   placeBefore(parent, nodes, ref) {
     for (const n of nodes) {
       parent.insertBefore(typeof n === 'string' ? this.ownerDocument.createTextNode(n) : n, ref);
@@ -580,7 +545,6 @@ class FakeNode {
     this.listeners.get(type).add(fn);
   }
   removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
-  /** An event fired on the node, which goes up to its ancestors as a click does. */
   bubble(type, extra = {}) {
     const event = {
       type, target: this, defaultPrevented: false, stopped: false,
@@ -589,9 +553,7 @@ class FakeNode {
       ...extra,
     };
     for (let node = this; node && !event.stopped; node = node.parentNode) {
-      // As in a browser: the listeners of a node are taken when the event reaches it. One
-      // added while handling the event there (the end of a phase arming the next) is for
-      // the next event, not this one.
+      // Snapshot listeners before dispatch: listeners added mid-event wait for the next event.
       const listeners = [...(node.listeners.get(type) || [])];
       for (const fn of listeners) {
         if (node.listeners.get(type)?.has(fn)) fn.call(node, event);
@@ -639,23 +601,18 @@ class FakeDocument extends FakeNode {
     for (const n of descendants(this)) if (n.nodeType === 1 && n.getAttribute('id') === String(id)) return n;
     return null;
   }
-  // The static page is not reproduced: a query of the document that finds nothing gets a
-  // loose node, as in the sandbox of katex-on-demand.test.mjs, for the modules that wire its
-  // controls when evaluated. The render passes search with querySelectorAll, a real one.
+  // Return a loose node for unmatched document.querySelector so boot wiring does not throw;
+  // tests search body.
   querySelector(selector) {
     return this.querySelectorAll(selector)[0] || new FakeNode(this, 'div');
   }
 }
 
-// `innerWidth`, given per page by openCard, is listed for the restore alone.
+// innerWidth is listed only so installWorld restores it between pages.
 const GLOBALS = ['window', 'document', 'Node', 'Element', 'DOMParser', 'addEventListener', 'matchMedia',
   'getComputedStyle', 'location', 'history', 'fetch', 'localStorage', 'CustomEvent', 'setInterval', 'innerWidth'];
 
-/**
- * What app.js and its modules expect to find at evaluation. The start (`start()`) waits
- * for /api/ui/session: a fetch that never answers, the boot stops there, without side
- * effect. Its intervals are kept from holding the event loop, so the process ends alone.
- */
+// Hanging /api/ui/session fetch stops app.js boot cleanly; unref intervals so process exits.
 function installWorld() {
   const saved = GLOBALS.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
   const timers = new Set();
@@ -696,9 +653,6 @@ function installWorld() {
   };
 }
 
-// A page: its document, and every <script> / <link> of a lazy bundle put in its <head>.
-// The card is looked for from the body (a strict search), never from the document, whose
-// single queries hand out loose nodes.
 function newPage() {
   const page = new FakeDocument();
   const injections = [];
@@ -719,28 +673,22 @@ function newPage() {
   };
 }
 
-// app.js first, once, without a query (as in the browser: the cycle app <-> core only
-// resolves well from its entry point); messages.js then, a fresh instance per page: the
-// bundle promises and the serialized passes live in the module.
+// Import app.js first (app <-> core cycle TDZ); fresh messages.js per page isolates loader/pass state.
 let instances = 0;
 async function mountMessages() {
   if (instances === 0) await import(APP_JS);
   return import(`${MESSAGES_JS}?page=${++instances}`);
 }
 
-// One turn of the event loop: the passes and the injections go in microtasks.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-// A message long enough to be a summary card (> 1,500 chars), and what its body may carry.
 const PROSE = Array.from({ length: 40 }, (_, i) =>
   `Line ${i + 1}: the worker pool keeps its backpressure under load.`).join('\n\n');
 const DIAGRAM = '\n\n```mermaid\nflowchart TD\n  A[Start] --> B{Backpressure?}\n  B -->|yes| C[Wait]\n  B -->|no| D[Drain]\n```\n';
 const FORMULAS = '\n\nThe drain rate is $x_1 + x_2$ per tick.\n\n$$\nE = mc^2\n$$\n';
 const PLAIN_BLOCKS = '\n\n```go\npool.Drain(ctx)\n```\n\n| Column | Rows |\n|---|---|\n| a | 1 |\n| b | 2 |\n\nA price: 10$ and 20$.\n';
-// What the faked mermaid answers: a diagram of known size, its style attribute to replay.
 const SVG = '<svg id="to-remove" viewBox="0 0 120 40" style="max-width: 120px;">'
   + '<g style="fill: red;"><rect width="10" height="10"></rect></g></svg>';
-// A question its author withdrew: reduced card, body waiting for "Unfold the question".
 const WITHDRAWN = {
   kind: 'request',
   removed_at: '2026-12-09T10:00:00Z',
@@ -751,12 +699,10 @@ describe('summary-flip hydration: the card unfolded in a fake DOM', () => {
   let host = null;
   after(() => { if (host) host.restore(); });
 
-  // The card of `content`, attached to the body of a new page `width` px wide (a phone
-  // unless said otherwise).
   async function openCard(content, overrides = {}, { reducedMotion = true, width = PHONE_WIDTH } = {}) {
     if (!host) host = installWorld();
     host.reducedMotion(reducedMotion);
-    globalThis.innerWidth = width;      // `window` is globalThis here: what messageEl reads
+    globalThis.innerWidth = width;      // window aliases globalThis here, which messageEl reads for innerWidth.
     const view = newPage();
     const M = await mountMessages();
     const message = {
@@ -774,8 +720,6 @@ describe('summary-flip hydration: the card unfolded in a fake DOM', () => {
     return { ...view, M, message, card, flip: card.querySelector('.msg-flip') };
   }
 
-  // The Mermaid bundle arrives on the page: `render` answers the diagram and keeps the
-  // sources it was asked for.
   function mermaidArrives(view) {
     const renders = [];
     globalThis.mermaid = {
@@ -797,7 +741,7 @@ describe('summary-flip hydration: the card unfolded in a fake DOM', () => {
 
   it('asks for the Mermaid bundle when a card carrying a diagram is unfolded', async () => {
     const { flip, injections, scripts, links } = await openCard(PROSE + DIAGRAM);
-    flip.bubble('click');            // reduced motion: the full face is in place at once
+    flip.bubble('click');
     await settle();
     assert.equal(flip.getAttribute('aria-expanded'), 'true');
     assert.ok(flip.querySelector('.mermaid-block[data-mcode]'), 'the full face carries the source');
@@ -826,7 +770,6 @@ describe('summary-flip hydration: the card unfolded in a fake DOM', () => {
     flip.bubble('click');
     await settle();
     assert.equal(flip.querySelectorAll('[data-kmath]').length, 2, 'a block and an inline formula wait');
-    // Two carriers, each one asking for the pass, then the unfolding: one load for all.
     assert.deepEqual(scripts(), [KATEX_JS]);
     assert.deepEqual(links(), [KATEX_CSS]);
     assert.equal(injections.length, 2);
@@ -848,7 +791,7 @@ describe('summary-flip hydration: the card unfolded in a fake DOM', () => {
     const { flip, scripts, links } = await openCard(PROSE + DIAGRAM + FORMULAS);
     flip.bubble('click');
     await settle();
-    assert.deepEqual(scripts(), [KATEX_JS, MERMAID_JS]);   // sorted: the order is no contract
+    assert.deepEqual(scripts(), [KATEX_JS, MERMAID_JS]);   // Sorted because bundle load order is not part of the contract.
     assert.deepEqual(links(), [KATEX_CSS]);
   });
 
@@ -875,7 +818,6 @@ describe('summary-flip hydration: the card unfolded in a fake DOM', () => {
     assert.equal(flip.getAttribute('aria-expanded'), 'true', 'body click keeps accordion open');
     assert.ok(flip.querySelector('.msg-acc-bar'), 'sticky action bar is mounted');
 
-    // Only the explicit Collapse button in the sticky bar collapses it back to summary.
     flip.querySelector('.msg-acc-collapse').bubble('click');
     assert.equal(flip.getAttribute('aria-expanded'), 'false');
     assert.equal(flip.querySelector('.mermaid-block'), null, 'the summary face is back');
@@ -883,7 +825,7 @@ describe('summary-flip hydration: the card unfolded in a fake DOM', () => {
     assert.equal(renders.length, 1, 'nothing is drawn for the summary face');
     assert.deepEqual(view.scripts(), [MERMAID_JS], 'no bundle is asked for');
 
-    flip.bubble('click');            // unfolded again: the face kept its diagram
+    flip.bubble('click');
     assert.equal(flip.querySelector('.mermaid-block').dataset.metat, 'rendu');
     await settle();
     assert.equal(renders.length, 1, 'the rendered diagram is not drawn again');
@@ -903,12 +845,10 @@ describe('summary-flip hydration: the card unfolded in a fake DOM', () => {
     assert.ok(sheet.querySelector('.sfs-body.msg-body .mermaid-block[data-mcode]'), 'Focus sheet hydrates Mermaid');
     assert.deepEqual(view.scripts(), [MERMAID_JS]);
 
-    // When viewer.js lightbox is open above the Focus sheet, 1st Escape leaves the Focus sheet open.
     page.documentElement.classList.add('video-open');
     page.bubble('keydown', { key: 'Escape' });
     assert.ok(body.querySelector('.sfs-veil'), 'Focus sheet stays open while lightbox handles 1st Escape');
 
-    // Once the lightbox closes, 2nd Escape closes the Focus sheet cleanly.
     page.documentElement.classList.remove('video-open');
     page.bubble('keydown', { key: 'Escape' });
     assert.equal(body.querySelector('.sfs-veil'), null, '2nd Escape closes the Focus sheet');
@@ -918,7 +858,7 @@ describe('summary-flip hydration: the card unfolded in a fake DOM', () => {
     const view = await openCard(PROSE + DIAGRAM, WITHDRAWN);
     const { card, body } = view;
     assert.equal(body.querySelector('.mermaid-block'), null, 'a reduced card: the body waits');
-    card.querySelector('.msg-withdrawal .msg-sys-link').bubble('click');   // "Unfold the question"
+    card.querySelector('.msg-withdrawal .msg-sys-link').bubble('click');
     await settle();
     assert.equal(body.querySelector('.msg.retiree'), null, 'the whole card replaced the reduced one');
     assert.equal(body.querySelectorAll('.mermaid-block[data-mcode]').length, 1);
@@ -932,9 +872,9 @@ describe('summary-flip hydration: the card unfolded in a fake DOM', () => {
   it('asks for nothing when a hidden question is shown again: it comes back reduced', async () => {
     const view = await openCard(PROSE + DIAGRAM, WITHDRAWN);
     const { body } = view;
-    view.card.querySelector('.msg-retrait-masquer').bubble('click');       // "Hide"
+    view.card.querySelector('.msg-retrait-masquer').bubble('click');
     assert.ok(body.querySelector('.q-hidden'), 'the thin line replaced the card');
-    body.querySelector('.q-hidden .msg-sys-link').bubble('click');         // "Show"
+    body.querySelector('.q-hidden .msg-sys-link').bubble('click');
     await settle();
     assert.equal(body.querySelector('.q-hidden'), null);
     assert.ok(body.querySelector('.msg.retiree'), 'the reduced card is back');
@@ -942,17 +882,11 @@ describe('summary-flip hydration: the card unfolded in a fake DOM', () => {
     assert.deepEqual(view.injections, []);
   });
 
-  // The form of a message with a summary follows the width of the window, read at each
-  // rendering of the message (GH #406): in full, with its summary line, up to the threshold
-  // of the width; a summary card beyond. The lengths and the widths are those of the
-  // recette of the ticket.
   describe('the form of a message at the width of the window (GH #406)', () => {
     const SUMMARY = 'Migrated the worker pool and verified backpressure.';
-    const SHORT = 'x'.repeat(1600);     // over the threshold of a phone, under the one of desktop
-    const LONG = 'x'.repeat(2600);      // over both
+    const SHORT = 'x'.repeat(1600);
+    const LONG = 'x'.repeat(2600);
 
-    // What the card of `content` shows: the summary card, the summary line of a message in
-    // full, its body.
     async function forms(content, overrides, width) {
       const view = await openCard(content, overrides, { width });
       return [view.flip, view.card.querySelector('.msg-summary'), view.card.querySelector('.msg-body')];
@@ -973,7 +907,7 @@ describe('summary-flip hydration: the card unfolded in a fake DOM', () => {
       assert.equal(flip.getAttribute('aria-expanded'), 'false');
       assert.equal(flip.querySelector('.msg-body'), null, 'folded: the body is not built');
       assert.equal(card.querySelector('.msg-summary'), null, 'no summary line above a card');
-      flip.bubble('click');            // reduced motion: the full face is in place at once
+      flip.bubble('click');
       assert.equal(flip.getAttribute('aria-expanded'), 'true');
       assert.ok(flip.querySelector('.msg-flip-full').textContent.includes(LONG), 'the whole text');
     });
@@ -1000,8 +934,6 @@ describe('summary-flip hydration: the card unfolded in a fake DOM', () => {
       const { M, message, body } = await openCard(SHORT, {}, { width: DESKTOP_WIDTH });
       assert.equal(body.querySelector('.msg-flip'), null, 'on desktop: in full');
       let card = body.querySelector('.msg');
-      // The window is resized across the breakpoint: the next rendering of the message takes
-      // the other form.
       for (const [width, folded] of [[PHONE_WIDTH, true], [DESKTOP_WIDTH, false]]) {
         globalThis.innerWidth = width;
         const next = M.messageEl(message, new Map());

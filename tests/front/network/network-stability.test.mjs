@@ -1,6 +1,4 @@
-// GH #1458: the temporal stability of the island layout — settled sessions stay put, and glide only
-// on a change of topology or when the new layout saves enough crossings and length.
-// COMMAND: node --test tests/front/network/network-stability.test.mjs
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';

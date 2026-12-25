@@ -1,7 +1,4 @@
-// the Sessions drawer and "Who is working" no longer show ended sessions by default
-// (the human: "Yes, everywhere"); a discreet filter brings them back; in replay, the
-// existing rule holds for the lists — an ended session alive at the replayed instant
-// stays visible.
+
 import assert from 'node:assert/strict';
 
 const R = await import(new URL('../../../web/js/network/network-pure.js', import.meta.url));
@@ -19,8 +16,6 @@ const iso = (minutes) => new Date(t0 + minutes * MIN).toISOString().replace('Z',
 const sess = (code, state, debut, fin) => ({ code, state, started_at: iso(debut),
   ended_at: fin === null ? null : iso(fin), messages: 1 });
 
-/** a: listening; b: unreachable; x: ended at 60 min (born at 0);
- *  y: ended at 150 min (born at 90). */
 function fenetre() {
   return {
     h: 3, since: iso(0), bucket_min: 5, buckets: 36,
@@ -44,15 +39,12 @@ cas('the filter (all) brings them all back; nothing hidden anymore', () => {
 
 cas('in replay, an ended session stays as long as it was alive at the replayed slice', () => {
   const w = fenetre();
-  // slot 10: 50 to 55 min — x still alive, y not born yet
   let r = R.listedSessions(w, R.replaySlice(w, 10));
   assert.equal(codes(r), 'a,b,x');
   assert.equal(r.cachees, 1, 'y seule est cachée');
-  // slot 25: 125 to 130 min — y still alive, x is over
   r = R.listedSessions(w, R.replaySlice(w, 25));
   assert.equal(codes(r), 'a,b,y');
   assert.equal(r.cachees, 1, 'x seule est cachée');
-  // the filter overrides the replay rule
   r = R.listedSessions(w, R.replaySlice(w, 25), true);
   assert.equal(codes(r), 'a,b,x,y');
 });
@@ -84,16 +76,14 @@ cas('without ended sessions, the list returns as-is and nothing is hidden', () =
   assert.equal(r.cachees, 0);
 });
 
-// the grids no longer return `since` — the replay of ended sessions had gone out on
-// 3 h, 24 h and 7 d.
+// Grids omit since, so replaySlice falls back to clock + grid geometry.
 cas('the replayed slice is also computed without since, from the grid', () => {
   const grille = { h: 24, bucket_min: 60, buckets: 24 };
-  const mtn = t0 + 37 * MIN; // 10:37, in the middle of a slot
+  const mtn = t0 + 37 * MIN;
   const since = Math.floor(mtn / (60 * MIN)) * 60 * MIN - 23 * 60 * MIN;
   assert.deepEqual(R.replaySlice(grille, 0, mtn), { debutMs: since, finMs: since + 60 * MIN });
   assert.deepEqual(R.replaySlice(grille, 23, mtn),
     { debutMs: since + 23 * 60 * MIN, finMs: since + 24 * 60 * MIN });
-  // without a clock, the grid is unreadable: null (like a live one)
   assert.equal(R.replaySlice(grille, 4), null);
 });
 

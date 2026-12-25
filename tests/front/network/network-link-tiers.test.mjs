@@ -1,6 +1,4 @@
-// GH #1458: the floors of the threads, the tiers and the style of the links, the unified human
-// participation, and the labels kept clear of the crossings.
-// COMMAND: node --test tests/front/network/network-tiers.test.mjs
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';

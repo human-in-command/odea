@@ -1,9 +1,3 @@
-// Pure unit tests: nothing is deleted any more. A message is masked, an attachment
-// archived, only the human erases (mandatory reason); an older server keeps the
-// former display. Neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/messages/message-hide-archive-erase.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -73,7 +67,6 @@ cas('dialog warns of irreversibility and points to the reversible action', () =>
   assert.match(m.avis, /ne se défait pas/);
   assert.match(m.avis, /secret/);
   assert.match(m.avis, /masque-le/);
-  // An agent's message cannot be masked from the interface: no referral.
   assert.doesNotMatch(D.eraseText('message', '', false).avis, /masque/);
   const p = D.eraseText('piece', 'cle.txt');
   assert.match(p.avis, /^« cle\.txt » : le contenu/);

@@ -1,7 +1,3 @@
-// Hibernated sessions stay visible in the Network view: never hidden as terminated,
-// never merged into an "N ended" ball, never counted unreachable.
-// COMMAND (from repository root):
-//   node --test tests/front/network/network-hibernated.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,8 +12,7 @@ const fil = (id, messages, sessions) => ({ id, subject: `thread ${id}`, messages
   sessions: sessions.map(([code, m]) => ({ code, messages: m, recent: 0, series: [m, 0] })),
   members: [], humans: [], series: [messages, 0] });
 
-// A hibernated session as the server now sends it (state + flag), and the older
-// spelling (handoff state) that other payloads still carry.
+// Supports both current (state + hibernated flag) and legacy (ended + handoff) server payloads.
 const hibernated = (code, repo, messages) => sess(code, 'hibernated', repo, messages, { hibernated: true });
 const hibernatedByHandoff = (code, repo, messages) =>
   sess(code, 'ended', repo, messages, { handoff: { state: 'hibernated' } });
@@ -39,7 +34,6 @@ test('withoutTerminated keeps a hibernated session and its thread links', () => 
   const r = withoutTerminated(w);
   assert.deepEqual(r.sessions.map((s) => s.code).sort(), ['h1', 'v1']);
   assert.deepEqual(r.threads[0].sessions.map((p) => p.code).sort(), ['h1', 'v1']);
-  // The older spelling (state ended + hibernated handoff) is kept too.
   const w2 = { ...w, sessions: [hibernatedByHandoff('h2', 'depot/a', 5), sess('t1', 'ended', 'depot/a', 20)] };
   const r2 = withoutTerminated(w2);
   assert.deepEqual(r2.sessions.map((s) => s.code), ['h2']);
@@ -51,7 +45,6 @@ test('listedSessions keeps hibernated sessions out of the hidden ended ones', ()
   const r = listedSessions({ h: 3, sessions, threads: [], humans: [] });
   assert.deepEqual(r.sessions.map((s) => s.code).sort(), ['h1', 'v1']);
   assert.equal(r.cachees, 2);
-  // Even with the server still spelling the state "ended" but flagging the handoff.
   const r2 = listedSessions({ h: 3, sessions: [hibernatedByHandoff('h2', 'depot/a', 5), sess('t1', 'ended', 'depot/a', 20)], threads: [], humans: [] });
   assert.deepEqual(r2.sessions.map((s) => s.code), ['h2']);
   assert.equal(r2.cachees, 1);
@@ -76,9 +69,7 @@ test('shrinkWindow never merges a hibernated session into an "N ended" ball', ()
   const ball = r.sessions.find((s) => s.agrege && s.repo === 'depot/a');
   assert.ok(ball, 'the ended ball of depot/a exists');
   assert.deepEqual(ball.agrege.codes, ['t1', 't2']);
-  // Its thread keeps it as a visible participant (not routed through the ball).
   assert.deepEqual(r.threads[0].sessions.map((p) => p.code).sort(), ['h1', ball.code].sort());
-  // The older spelling stays out of the ball too.
   const w2 = { ...w, sessions: [hibernatedByHandoff('h2', 'depot/a', 12), sess('t1', 'ended', 'depot/a', 20), sess('t2', 'ended', 'depot/a', 30)] };
   const r2 = shrinkWindow(w2, { maxThreads: 5 });
   const ball2 = r2.sessions.find((s) => s.agrege);

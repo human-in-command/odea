@@ -1,17 +1,3 @@
-// Pure unit tests (the human's decision): "electrons" travel on the session–thread
-// lines, both ways — from the session to the thread when it sends, from the thread to
-// the session when a message is delivered to it. network-pure.js imports nothing
-// (neither DOM nor network):
-//  1. a delivery (a thread receipt moving forward) only makes an electron if it
-//     brings a message from someone else, seen since the view was opened; a re-read
-//     receipt (server margin) does not count twice;
-//  2. each electron stays visible at least the duration of one trip (~3 s); a burst
-//     goes out as staggered electrons, never as a single flash;
-//  3. a message from a session absent from the graph re-reads the graph at once
-//     (debounced), and its electron waits for the new line.
-//
-// COMMAND (from the repository root):
-//   node tests/front/network/network-electrons.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +14,6 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
 }
 
-// --- 1. deliveries ---------------------------------------------------------
 const msg = (id, fil, who) => ({ id, thread_id: fil, who });
 const liv = (who, fil, upto) => ({ who, thread_id: fil, upto });
 
@@ -36,8 +21,8 @@ cas('a delivery brings messages from others since the last receipt', () => {
   const e = R.createDeliveries(100);
   R.recordMessages(e, [msg(101, 88, 'A'), msg(102, 88, 'B'), msg(103, 90, 'A')]);
   assert.deepEqual(R.recordDeliveries(e, [liv('B', 88, 102)]),
-    [{ who: 'B', thread_id: 88, n: 1 }]);       // 101 from A; 102 is its own
-  R.recordMessages(e, [msg(104, 88, 'A'), msg(105, 88, null)]);   // null: a human
+    [{ who: 'B', thread_id: 88, n: 1 }]);
+  R.recordMessages(e, [msg(104, 88, 'A'), msg(105, 88, null)]);
   assert.deepEqual(R.recordDeliveries(e, [liv('B', 88, 105)]),
     [{ who: 'B', thread_id: 88, n: 2 }]);
 });
@@ -47,7 +32,7 @@ cas('a re-read receipt (server margin) or one covering only its own: nothing', (
   R.recordMessages(e, [msg(101, 88, 'A'), msg(102, 88, 'B')]);
   assert.equal(R.recordDeliveries(e, [liv('B', 88, 102)]).length, 1);
   assert.deepEqual(R.recordDeliveries(e, [liv('B', 88, 102)]), []);
-  assert.deepEqual(R.recordDeliveries(e, [liv('A', 88, 101)]), []);   // its own message
+  assert.deepEqual(R.recordDeliveries(e, [liv('A', 88, 101)]), []);
 });
 
 cas('before the view opens, nothing is replayed', () => {
@@ -62,7 +47,6 @@ cas('message memory stays bounded', () => {
   assert.ok(e.msgs.get(88).length <= R.ELECTRONS.memory);
 });
 
-// --- 2. electron scheduling --------------------------------------
 const O = R.ELECTRONS;
 
 cas('an electron stays visible for the full duration of its trip (>= 3 s)', () => {
@@ -104,18 +88,17 @@ cas('both directions and two lines do not wait for each other', () => {
 cas('two beats — delivery leaves when its thread send arrives', () => {
   const f = R.createQueue();
   R.schedule(f, [
-    { lien: 'S', threadId: 1, sens: 'livraison' }, // listed before: waits all the same
+    { lien: 'S', threadId: 1, sens: 'livraison' },
     { lien: 'A', threadId: 1, sens: 'envoi' },
     { lien: 'S', threadId: 1, sens: 'livraison' },
     { lien: 'H', threadId: 1, sens: 'livraison' },
-    { lien: 'T', threadId: 2, sens: 'livraison' }, // no sending on thread 2
+    { lien: 'T', threadId: 2, sens: 'livraison' },
   ], 1000);
   const d = (lien) => f.electrons.filter((x) => x.lien === lien).map((x) => x.start);
   assert.deepEqual(d('A'), [1000]);
   assert.deepEqual(d('S'), [1000 + O.tripMs, 1000 + 2 * O.tripMs]);
   assert.deepEqual(d('H'), [1000 + O.tripMs]);
   assert.deepEqual(d('T'), [1000]);
-  // the send touches the thread (p = 1) at the moment the delivery leaves it (p = 1)
   const t = 1000 + O.tripMs;
   assert.equal(R.advance(f, t).find((x) => x.lien === 'S').p, 1);
 });
@@ -165,7 +148,6 @@ cas('the electron keeps what the caller gives it (color)', () => {
   assert.equal(R.advance(f, 0)[0].couleur, '#abc');
 });
 
-// --- 3. re-read and wait for the line -------------------------------------
 cas('a missing line re-reads the graph, once per debounce', () => {
   const r = R.createReread();
   assert.equal(R.mustReread(r, true, 0), true);
@@ -179,11 +161,10 @@ cas('the electron of a missing line waits for the new graph, then expires', () =
   R.retain(att, [{ code: 'x', sens: 'envoi' }, { code: 'y', sens: 'envoi' }], 0);
   const resoudre = (e) => (e.code === 'x' ? 't88|s:x' : null);
   assert.deepEqual(R.takeBack(att, resoudre, 10), [{ code: 'x', sens: 'envoi', lien: 't88|s:x' }]);
-  assert.deepEqual(R.takeBack(att, resoudre, 20), []);       // x is gone
-  assert.deepEqual(R.takeBack(att, (e) => 't|' + e.code, O.attenteTraitMs + 1), []);   // y has expired
+  assert.deepEqual(R.takeBack(att, resoudre, 20), []);
+  assert.deepEqual(R.takeBack(att, (e) => 't|' + e.code, O.attenteTraitMs + 1), []);
 });
 
-// --- 4. brightness (the human: "much brighter") ---
 // Former values: core 3 px, head at 0.95, first trail 0.44, no halo.
 cas('head is a larger core than before, opaque, with a wide additive halo', () => {
   const t = R.electronLook(0, O.trainee);
@@ -215,11 +196,7 @@ cas('trip duration and scheduling do not change', () => {
   assert.equal(O.trainee, 4);
 });
 
-// --- electrons travel up to the human -------------------
-// The human: a message arriving in a thread where they take part sends electrons up
-// to their node, as to a recipient session. They take part when the graph carries a
-// line between their node and the thread (they wrote there, or are a mute member of
-// it). Their own message does not come back to them.
+// Humans receive electrons on threads they participate in (wrote or mute member), never for their own messages.
 const humMsg = (fil, author) => ({ thread_id: fil, author });
 const parts = new Map([['emma@host', new Set([88, 90])]]);
 
@@ -242,7 +219,7 @@ cas('their own message does not come back to them; another human message does', 
 cas('participations are read from the human-thread lines of the graph', () => {
   const p = R.humanParticipations([
     { __hum: 'emma@host', __tid: 88 }, { __hum: 'emma@host', __tid: 90 },
-    { __tid: 88 },   // line of a session: ignored
+    { __tid: 88 },
   ]);
   assert.deepEqual([...p.get('emma@host')].sort(), [88, 90]);
   assert.equal(p.size, 1);

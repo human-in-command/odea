@@ -1,10 +1,3 @@
-// The "Launch" door starts with the MACHINE (only connected ones, that is those with
-// an offer: the server only serves live machines), then the repositories OF THAT
-// machine, then the tool. No more choice of mode (plan / ask) in the interface:
-// Cursor goes without `mode`. Pure logic of machines-pure.js, neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/machines/machine-first-launch.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -47,7 +40,6 @@ test('preselected machine: the current one if connected, otherwise the first', (
 });
 
 test('no mode in the interface: the launch payload never carries one', () => {
-  // even from an offer of an old machine that still declares modes.
   const o = OFFRES[1];
   assert.deepEqual(P.launchFields('', o.models, null), {});
   assert.deepEqual(P.launchFields('m1', o.models, null), { model: 'm1' });

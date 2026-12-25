@@ -1,8 +1,3 @@
-// the choice of the model (search, short list, keyboard) of a spawn; no more mode.
-// Pure logic of machines-pure.js — neither DOM nor network.
-//
-// COMMAND (from the repository root):
-//   node tests/front/machines/spawn-model-picker.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -117,7 +112,6 @@ test('no mode choice exported anymore', () => {
 
 test('POST …/lancer body sends named default, never mode (#1039)', () => {
   const cat = catalogue(4);
-  // No choice: the form names the catalogue default ('auto'), the launch sends it.
   assert.deepEqual(P.launchFields('', cat), { model: 'auto' });
   assert.deepEqual(P.launchFields('  ', cat), { model: 'auto' });
   assert.deepEqual(P.launchFields('auto', cat), { model: 'auto' });

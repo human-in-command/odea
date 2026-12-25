@@ -1,11 +1,3 @@
-// Pure unit tests: approval per repository — the tick box of a repository (approved
-// by its box or by its root, unticked, no longer declared), the "trust new
-// repositories" option of a root, the repositories filed under their root, the
-// folded summary, the 409 `depot_a_approuver` recognized, the folder chosen in the
-// browser judged like the server does (machines-pure.js: neither DOM nor network).
-//
-// COMMAND (from the repository root):
-//   node --test tests/front/machines/repository-approval.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
