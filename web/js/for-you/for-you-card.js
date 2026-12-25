@@ -124,6 +124,36 @@ function holdImages(/** @type {HTMLElement} */ card) {
   }
 }
 
+function pairImages(/** @type {HTMLElement} */ card) {
+  const isImage = (/** @type {Node} */ n) => n.nodeType === 1 && /** @type {HTMLElement} */ (n).dataset.span === 'half'
+    && (/** @type {HTMLElement} */ (n).classList.contains('pt-fr-img') || /** @type {HTMLElement} */ (n).classList.contains('pt-img-missing'));
+  const isGap = (/** @type {Node} */ n) => n.nodeType === 3 ? !(n.textContent || '').trim() : /** @type {Element} */ (n).tagName === 'BR';
+  const parents = new Set(/** @type {HTMLElement[]} */ ([...card.querySelectorAll('.pt-cbody .pt-fr-img[data-span="half"], .pt-cbody .pt-img-missing[data-span="half"]')]).map((w) => w.parentElement));
+  for (const parent of parents) {
+    if (!parent || parent.classList.contains('pt-img-row')) continue;
+    /** @type {Node[][]} */
+    const runs = [];
+    let run = null;
+    for (const node of [...parent.childNodes]) {
+      if (isImage(node)) {
+        if (!run) { run = []; runs.push(run); }
+        run.push(node);
+      } else if (!(run && isGap(node))) run = null;
+    }
+    for (const r of runs.filter((x) => x.length > 1)) {
+      const last = r[r.length - 1];
+      for (let n = r[0].nextSibling; n && n !== last;) {
+        const next = n.nextSibling;
+        parent.removeChild(n);
+        n = next;
+      }
+      const row = h('span', { class: 'pt-img-row' });
+      r[0].before(row);
+      for (const img of r) row.appendChild(img);
+    }
+  }
+}
+
 const warmed = new Set();
 
 /** Reads the images of a question in advance. @param {string} content */
@@ -154,6 +184,7 @@ export function dressCard(card, row) {
   gestures(card);
   columns(card);
   holdImages(card);
+  pairImages(card);
   heading(card, row);
   const close = $('.pt-close', card);
   if (close && close.textContent === t('pt.close_q')) close.textContent = tp('frise.close');

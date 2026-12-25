@@ -1,5 +1,4 @@
 .pt-cbody img.msg-img { display: block; width: 100%; height: auto; max-height: 46vh; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 10px; background: var(--panel-2); }
-.pt-cbody :is(.pt-fr-img, .pt-img-missing)[data-span="half"] { display: inline-block; width: calc(50% - 8px); vertical-align: top; margin: 0 0 8px; }
-.pt-cbody :is(.pt-fr-img, .pt-img-missing)[data-span="half"]:nth-of-type(2n + 1) { margin-right: 16px; }
-.pt-cbody :is(.pt-fr-img, .pt-img-missing)[data-span="half"] + br:has(+ :is(.pt-fr-img, .pt-img-missing)) { display: none; }
+.pt-cbody .pt-img-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0 0 8px; }
+.pt-cbody .pt-img-row > :is(.pt-fr-img, .pt-img-missing) { width: auto; margin: 0; }
 .pt-img-missing { display: block; font-size: 12.5px; color: var(--faint); }
