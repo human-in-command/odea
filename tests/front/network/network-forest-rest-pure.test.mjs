@@ -8,7 +8,7 @@ test('the new forest is wanted only while it is the shown rendering of the visib
   assert.equal(forestNewWanted(SHOWN), true);
   assert.equal(forestNewWanted({ ...SHOWN, onNetwork: false }), false);
   assert.equal(forestNewWanted({ ...SHOWN, hidden: true }), false);
-  assert.equal(forestNewWanted({ ...SHOWN, phone: true }), false);
+  assert.equal(forestNewWanted({ ...SHOWN, phone: true }), true);
   assert.equal(forestNewWanted({ ...SHOWN, forestRendering: false }), false);
   assert.equal(forestNewWanted({ ...SHOWN, enabled: false }), false);
 });

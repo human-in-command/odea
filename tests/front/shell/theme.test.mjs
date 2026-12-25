@@ -971,3 +971,17 @@ if (process.argv.includes('--rapport')) {
 
 console.log(`${n - echecs}/${n} cas verts`);
 process.exit(echecs ? 1 : 0);
+
+const mediaRules = (width) => [...CSS.matchAll(/@media \(max-width: (\d+)px\) \{((?:[^{}]|\{[^{}]*\})*)\}/g)]
+  .filter((m) => width <= Number(m[1])).map((m) => m[2]).join('\n');
+
+cas('the new forest on a phone: the top-view button sits under the reframe button', () => {
+  assert.match(mediaRules(390), /\.forest-new-sky \{ top: 68px; \}/);
+  assert.doesNotMatch(mediaRules(900), /\.forest-new-sky/);
+});
+
+cas('the new forest on a phone: the bar shows one hour label in four', () => {
+  const hidden = (width) => ['1', '2', '3'].filter((n) => mediaRules(width).includes(`.forest-new-tick-text[data-alt="${n}"]`));
+  assert.deepEqual(hidden(390), ['1', '2', '3']);
+  assert.deepEqual(hidden(800), ['1', '3']);
+});
