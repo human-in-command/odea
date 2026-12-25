@@ -1,8 +1,3 @@
-/*
- * Odea v2 — sketch-gestures.js:
- * the pointer interactions of the sketch board: drawing, erasing, and the double-click that
- * edits a label. What a gesture produces is computed in `sketch-board-pure.js`.
- */
 
 import {
   boardPoint, dragObject, finishObject, hitIndex, labelTarget, penStyle, startObject,
@@ -14,11 +9,10 @@ import {
 /** @typedef {ReturnType<typeof import('./sketch-text-field.js').floatingTextField>} TextField */
 
 /**
- * The double-click in a frame (or on an existing text) edits its label.
  * @param {Board} board
  * @param {TextField} text
  * @param {number[]} point
- * @returns {boolean} whether something was there to edit
+ * @returns {boolean}
  */
 function editLabel(board, text, [x, y]) {
   const target = labelTarget(board.objects(), x, y);
@@ -41,8 +35,6 @@ function editLabel(board, text, [x, y]) {
 }
 
 /**
- * Wires the gestures on `canvas`. Returns what the painting reads (`inProgress()`,
- * `hovered()`, the object the eraser is over) and `clearHover()`, `dropInProgress()`.
  * @param {{ canvas: HTMLCanvasElement, board: Board, palette: Palette, text: TextField,
  *   paint: () => void }} parts
  */

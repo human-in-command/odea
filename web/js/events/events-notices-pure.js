@@ -1,10 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — events-notices-pure.js: the lines about wake-ups, questions, secrets, pending invitations and guest-gateway
- * proposals.
- * Each renderer takes the `event_data` and the line, and returns `{famille, ton, qui, texte,
- * ...}`, or null to leave the line to the neutral rendering (the server's text). Pure.
- */
 
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { dateTime } from '../wakeups/wakeups-display-pure.js';
@@ -14,17 +8,11 @@ import { actorName, awaitingDelivery, readableName } from './events-shared-pure.
 /** @typedef {import('./events-shared-pure.js').EventRendering} EventRendering */
 
 /**
- * The data of the event named K, as the server serves it (one shape per event name).
  * @template {keyof import('../../../tests/front/types/api.generated.js').EventDataByName} K
  * @typedef {import('../../../tests/front/types/api.generated.js').EventDataByName[K]} EventDataOf
  */
 
 
-/**
- * The scheduling line of a wake-up, from its server sentence ("Wakeup #41 scheduled for
- * 2026-12-08T08:28:04Z."), as a short local line ("Réveil 41 programmé pour le 08/12
- * 09:28", Paris time); null for any other content.
- */
 /**
  * @param {ThreadLine | null | undefined} m
  * @returns {EventRendering | null}
@@ -37,7 +25,6 @@ export function scheduledWakeupRendering(m) {
     texte: tp('ev.wakeup_scheduled', { n: sm[1], quand: when }) };
 }
 
-/** The stop codes of a wake-up, and the text that says each. */
 /** @type {Record<string, string>} */
 const STOP_REASONS = {
   thread_closed: 'ev.wakeup_reason_thread_closed',
@@ -47,9 +34,8 @@ const STOP_REASONS = {
 
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
+// Map known cadence codes ('once', 'every Nh/Nm', 'days 1..7', 1 = Monday); pass others through.
 /**
- * How often a wake-up rings, from the code of its line: `once`, `every 2h`, `every 5m` or
- * `days 1,3` (1 = Monday). Any other value is shown as it is.
  * @param {string | undefined} code
  */
 function cadenceText(code) {
@@ -61,12 +47,11 @@ function cadenceText(code) {
   return code;
 }
 
+// System actor is not a named withdrawer; keep team threads anonymous.
 /**
- * The line of a stopped wake-up. A team thread names nobody for a withdrawal.
  * @param {EventDataOf<'wake'>} d
  */
 function stopText(d) {
-  // The system actor stands for no one in particular: it is not a withdrawer.
   const who = d.actor?.kind === 'system' ? '' : actorName(d);
   if (d.reason === 'withdrawn') {
     return who ? tp('ev.wakeup_withdrawn_by', { n: d.number, qui: readableName(who) })
@@ -76,7 +61,6 @@ function stopText(d) {
   return tp('ev.wakeup_stopped', { n: d.number, raison: key ? tp(key) : d.reason });
 }
 
-/** The renderers of this family, keyed by event kind. */
 export const NOTICE_RENDERERS = {
   /** @param {EventDataOf<'wake'>} d @param {ThreadLine} first */
   wake: (d, first) => {
@@ -95,7 +79,7 @@ export const NOTICE_RENDERERS = {
   },
   /** @param {EventDataOf<'question_reminder'>} d @param {ThreadLine} first */
   question_reminder: (d, first) => {
-    // `remind_at` in the event data, shown in local time; the raw content is only a fallback.
+    // Prefer structured `remind_at` in local time; fall back to raw content.
     const at = d.remind_at ? new Date(d.remind_at) : null;
     if (!at || Number.isNaN(at.getTime())) {
       return { famille: 'question', ton: null, qui: null, texte: first.content || '' };
@@ -111,8 +95,7 @@ export const NOTICE_RENDERERS = {
   },
   /** @param {EventDataOf<'waiting_turn'>} d @param {ThreadLine} first */
   waiting_turn: (d, first) => {
-    // The server's text; "remis ✅" when the session has received the messages (its ✅
-    // reaction on the line).
+    // Show "remis" badge once session marks delivery with ✅ reaction.
     return { famille: 'neutre', ton: null, qui: null, texte: first.content || '',
       libelle: awaitingDelivery(first) ? tp('ev.remis') : null };
   },

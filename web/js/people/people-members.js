@@ -1,11 +1,3 @@
-/*
- * Odea v2 — interface, people-members.js:
- * Level 2 drawers (+ New team, + Invite) and Tab 2 Members & Access (member directory with
- * human presence, per-row overflow menus, invitations, former accounts, leave organization)
- * split out of people.js.
- *
- * Native ES module, no build tool; imported lazily through people.js.
- */
 
 import { $, api, h, tag, when } from '../core/core.js';
 import { humanPresenceLine } from '../participants/human-presence-pure.js';
@@ -29,8 +21,6 @@ import { ROLE, STATE, isSyntheticEmail, state, emailField, say, confirm, copy } 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleInvitation} Invitation */
 /** @typedef {import('./people.js').PeopleCtx} PeopleCtx */
 /** @typedef {{label: string, danger: boolean, onSelect: () => unknown}} MenuItem */
-
-// -- Level 2 drawers (+ New team, + Invite) ----------------------------------------------
 
 /**
  * @param {Org} o
@@ -85,10 +75,8 @@ export function newTeamDrawer(o, ctx) {
     msg);
 }
 
+// Require explicit target team; never silently assign invited members to a default team.
 /**
- * Simplified + Invite drawer: requires an explicit target team (never silently adding
- * invited members to a default team). When the organization has 0 teams, prompts to
- * create a team inline first before generating an invitation link.
  * @param {Org} o
  * @param {string[] | null | undefined} roles
  * @param {boolean} isOwner
@@ -210,8 +198,6 @@ export function inviteDrawer(o, roles, isOwner, ctx) {
     msg);
 }
 
-// -- Tab 2: Members & Access (Level 3) ---------------------------------------------------
-
 /**
  * @param {Org} o
  * @param {PeopleCtx} ctx
@@ -233,12 +219,11 @@ export function membersTabView(o, ctx) {
 }
 
 /**
- * Per-row overflow menu button (`⋯`) hiding destructive actions from the default scan.
  * @param {string} ariaLabel
  * @param {(MenuItem | null)[]} items
  */
 function rowOverflowMenu(ariaLabel, items) {
-  const valid = /** @type {MenuItem[]} */ (items.filter(Boolean)); // the filter drops the nulls
+  const valid = /** @type {MenuItem[]} */ (items.filter(Boolean));
   if (!valid.length) return null;
   const menu = h('div', { class: 'pp-row-menu', role: 'menu', hidden: true });
   const btn = h('button', {
@@ -264,7 +249,6 @@ function rowOverflowMenu(ariaLabel, items) {
 }
 
 /**
- * Build confirmation strip + trigger callback for disabling/reactivating an account.
  * @param {Org} o
  * @param {Member | Former} c
  * @param {PeopleCtx} ctx
@@ -317,7 +301,7 @@ function membersCard(o, ctx) {
       rem ? { label: tp('people.remove'), danger: true, onSelect: () => rem.open() } : null,
     ]) : null;
 
-    // The contract of a member has no `presence`: the server does not send it.
+    // Contract omits `presence` on member rows; read optionally if present.
     const { presence } = /** @type {{presence?: string}} */ (/** @type {object} */ (m));
     const pres = m.is_me ? null : humanPresenceLine(presence);
     const hasDisplay = m.display_name && m.display_name.toLowerCase() !== m.login;
@@ -367,7 +351,7 @@ function invitationsCard(o, pending, past, ctx) {
       i.created_by ? tp('people.inv_from', { login: i.created_by }) : null,
     ].filter(Boolean).join(' · ');
 
-    // The contract of a listed invitation has no `code`: the server does not send it again.
+    // Contract omits `code` on listed invitations; only in-session links carry it.
     const { code } = /** @type {{code?: string}} */ (/** @type {object} */ (i));
     const link = ctx.recentInviteLinks.get(i.id) || (code ? `${location.origin}/#invitation=${code}` : null);
     const copyStatus = link ? h('span', { class: 'faint pp-copy-status', role: 'status' }) : null;
@@ -405,7 +389,6 @@ function invitationsCard(o, pending, past, ctx) {
 }
 
 /**
- * Collapsed accordion for accounts removed from the organization.
  * @param {Org} o
  * @param {PeopleCtx} ctx
  */

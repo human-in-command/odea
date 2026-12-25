@@ -1,11 +1,3 @@
-/*
- * Odea v2 — sketch-render.js:
- * Canvas 2D rendering primitives (`drawBackgroundGrid`, `drawImageContain`, `drawCurve`,
- * `drawArrow`, `drawShapeLabel`, `drawObject`) and `loadImageBlob` for the
- * thread composer sketch board (`sketch.js`).
- *
- * Native ES module, no build tool; leaf module imported by `sketch.js`.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { toneColor, strokeWidthPx } from './sketch-pure.js';
@@ -22,7 +14,7 @@ export function loadImageBlob(blob) {
       const img = new Image();
       img.onload = () => ok({ img, dataUrl: /** @type {string} a data URL */ (r.result) });
       img.onerror = () => ko(new Error(tp('crq.err_unreadable')));
-      // `readAsDataURL` always yields a string; the DOM type also covers the other read methods.
+      // readAsDataURL always yields a string; FileReader.result type also covers ArrayBuffer.
       img.src = /** @type {string} */ (r.result);
     };
     r.onerror = () => ko(new Error(tp('crq.err_read')));

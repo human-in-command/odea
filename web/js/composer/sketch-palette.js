@@ -1,8 +1,3 @@
-/*
- * Odea v2 — sketch-palette.js:
- * the drawing settings of the sketch board (tool, color, stroke width, dashed) and their
- * buttons. `sketch.js` lays them out and owns what a tool change does to the board.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { h } from '../core/core.js';
@@ -20,7 +15,6 @@ export const TOOLS = [
 ];
 
 /**
- * The color swatches and the free color picker, the chosen one marked.
  * @param {string} initial
  */
 function toneControls(initial) {
@@ -60,7 +54,6 @@ function toneControls(initial) {
   return { swatches, customColor, choose, current: () => tone };
 }
 
-/** The stroke width buttons and the "dashed" toggle. */
 function strokeControls() {
   let width = 'm';
   let dashed = false;
@@ -96,8 +89,6 @@ function strokeControls() {
 }
 
 /**
- * The tool, color and stroke of the next drawing. `onToolClick(id)`: a click on a tool
- * button; the caller then marks it with `markTool`.
  * @param {(id: string) => void} onToolClick
  */
 export function sketchPalette(onToolClick) {

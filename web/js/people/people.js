@@ -1,27 +1,10 @@
-/*
- * Odea v2 — interface, people.js:
- * the Teams & Organization screen (/teams) and public re-exports for guest arrival.
- *
- * Progressive disclosure layout (3 levels):
- * - Level 1 (landing): single-line organization header (+ New team, + Invite) and
- *   a 2-tab bar separating daily usage (Teams grid) from administration (Members & Access).
- * - Level 2 (on click): inline team management drawer (open to managers, and to whoever
- *   lent an agent to the team: their loans, each with Edit and Remove), plus + New team and
- *   + Invite drawers (people-members.js).
- * - Level 3 (Members & Access tab, people-members.js): member directory with human presence
- *   and per-row overflow menus, invitations, former accounts, and Leave organization link.
- * - Shared form helpers, platform admin block, and guest arrival live in people-ui.js.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
-
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleOrg} UiPeopleOrg */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleTeam} UiPeopleTeam */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleMe} UiPeopleMe */
 /** @typedef {NonNullable<Reply<'GET /api/v3/ui/availabilities'>['items']>} Loans */
 /** @typedef {{role: string, team_id?: number | null, label?: string | null, email?: string | null}} InviteBody */
-/** @typedef {typeof screenCtx} PeopleCtx the screen controller the drawers and cards are bound to */
+/** @typedef {typeof screenCtx} PeopleCtx */
 import { $, api, clear, errorBox, h, navigate, tag } from '../core/core.js';
 import { stamp } from '../shell/state.js';
 import { isFiltering, unfilteredPath } from '../core/context-filter-pure.js';
@@ -49,30 +32,26 @@ import { newTeamDrawer, inviteDrawer, membersTabView } from './people-members.js
 export { linkCode, openInvitation };
 
 /** @type {number | null} */
-let chosen = null;           // active organization id
-let activeTab = 'teams';     // 'teams' | 'members'
+let chosen = null;
+let activeTab = 'teams';
 /** @type {string | null} */
-let openDrawer = null;       // null | 'new-team' | 'invite'
+let openDrawer = null;
 /** @type {number | null} */
-let managingTeamId = null;   // team id currently expanded for Level 2 management
+let managingTeamId = null;
 /** @type {import('./people-ui.js').ShownCode | null} */
-let showsCode = null;        // { org, code, link, role, label, email, expires_at, autoCopied }
+let showsCode = null;
 /** @type {Reply<'GET /api/v3/ui/people'> | null} */
-let lastPayload = null;      // last GET /api/v3/ui/people payload for instant local UI toggles
+let lastPayload = null;
 /** @type {Map<number, Set<number>> | null} */
-let shownTeamIds = null;     // org id -> Set of team ids the filtered read kept; null without a filter
+let shownTeamIds = null;
 /** @type {Loans} */
-let lastLoans = [];          // the user's availabilities (GET /api/v3/ui/availabilities), read once
+let lastLoans = [];
 /** @type {string[]} */
 let lastUnread = [];
 /** @type {Map<number, string>} */
-const recentInviteLinks = new Map(); // invitation id -> one-time link created in this session
-
-// -- the "Teams & Organization" screen ---------------------------------------------------
+const recentInviteLinks = new Map();
 
 /**
- * `opts`: the options of `api` (`{delayMs}`, the timeout of a poll), carried by the 20 s
- * tick only.
  * @param {import('../core/core-pure.js').ReadOptions} [opts]
  */
 export async function loadPeople(opts) {
@@ -81,17 +60,16 @@ export async function loadPeople(opts) {
   let scoped = null;
   let loans = null;
   try {
-    // Members, invitations, leaving and inviting are access management: never filtered. Under
-    // a filter, a second read gives the team cards the server keeps (agora#111).
+    // Access management stays unfiltered; refetch under a context filter for team cards.
     [v, scoped, loans] = await Promise.all([
       /** @type {Promise<Reply<'GET /api/v3/ui/people'>>} */ (api('GET', unfilteredPath('/api/v3/ui/people'), undefined, opts)),
       isFiltering(currentContextFilter())
         ? /** @type {Promise<Reply<'GET /api/v3/ui/people'>>} */ (api('GET', '/api/v3/ui/people', undefined, opts))
         : null,
-      readDispositions(opts),   // never refuses: without the loans the drawer shows the rest
+      readDispositions(opts),
     ]);
   } catch (e) {
-    if (missedTick(e)) return; // a missed tick: the view stays, the next one starts again
+    if (missedTick(e)) return; // keep existing view until next poll
     if (e.status !== 401) clear(el).appendChild(errorBox(e));
     return;
   }
@@ -109,7 +87,6 @@ function rerenderLocal() {
 }
 
 /**
- * The organization as the Teams tab shows it: only the team cards the filtered read kept.
  * @param {UiPeopleOrg} o
  * @returns {UiPeopleOrg}
  */
@@ -175,12 +152,9 @@ const screenCtx = {
  * @param {Loans} loans
  */
 function renderPeople(v, loans) {
-  // nothing extra needed: row menus use the shared menu controller
   const el = $('#view-personnes');
-  // The Work / Personal filter applies on the server and only to the team cards; members
-  // and invitations are access management and stay whole.
+  // Context filter narrows team cards server-side; access management stays unfiltered.
   const mine = /** @type {UiPeopleOrg[]} */ ((v.organizations || []).filter((o) => o.my_role));
-  // `my_role` tells the two shapes of an organization apart, which a filter does not narrow.
   const others = /** @type {import('./people-ui.js').OtherOrg[]} */ ((v.organizations || []).filter((o) => !o.my_role));
   if (!mine.some((o) => o.id === chosen)) {
     chosen = (defaultOrganization(mine) || {}).id ?? null;
@@ -190,7 +164,7 @@ function renderPeople(v, loans) {
   const org = mine.find((o) => o.id === chosen) || null;
   if (org && !org.can_manage) {
     openDrawer = null;
-    // A member who is not a manager keeps a drawer open while they have a loan in a team.
+    // Non-managers keep the team drawer open while they hold a loan in a team.
     if (!hasLoansInTeams(loans, withShownTeams(org).teams)) managingTeamId = null;
   }
   if (org && managingTeamId != null && !(withShownTeams(org).teams || []).some((team) => team.id === managingTeamId)) {
@@ -255,8 +229,6 @@ function organisationView(o, v, loans) {
 }
 
 /**
- * Level 1 header: single-line organization banner with title (Fraunces in Editorial),
- * role badge, inline rename toggle, summary counts, and progressive-disclosure CTA buttons.
  * @param {UiPeopleOrg} o
  * @param {ReturnType<typeof orgSummaryStats>} stats
  */
@@ -280,7 +252,6 @@ function organisationHeader(o, stats) {
       type: 'button',
       text: t('people.rename'),
       onclick: () => {
-        // The rename form exists whenever this button does (`can_manage`).
         const renaming = /** @type {HTMLElement} */ (form);
         titleRow.hidden = true;
         renaming.hidden = false;
@@ -299,7 +270,7 @@ function organisationHeader(o, stats) {
 
   if (o.can_manage) {
     const close = () => {
-      /** @type {HTMLElement} */ (form).hidden = true; // built below, before any call
+      /** @type {HTMLElement} */ (form).hidden = true;
       titleRow.hidden = false; clear(msg);
     };
     const go = async () => {
@@ -351,7 +322,6 @@ function organisationHeader(o, stats) {
 }
 
 /**
- * 2-tab navigation separating daily team usage from administration.
  * @param {ReturnType<typeof orgSummaryStats>} stats
  */
 function organisationTabs(stats) {
@@ -380,8 +350,6 @@ function organisationTabs(stats) {
     tabBtn('members', tp('people.tab_members'), stats.memberCount, stats.pendingInviteCount));
 }
 
-// -- Tab 1: Teams grid (Level 1 + Level 2 inline Manage) ---------------------------------
-
 /**
  * @param {UiPeopleOrg} o
  * @param {UiPeopleMe | null} me
@@ -400,7 +368,6 @@ function teamsTabView(o, me, loans) {
 }
 
 /**
- * The members of a team card, each with its removal while the card is being managed.
  * @param {UiPeopleTeam} team
  * @param {string} name
  * @param {ReturnType<typeof memberLookup>} membersMap
@@ -432,7 +399,6 @@ function teamMemberChips(team, name, membersMap, isManaging, msg) {
 }
 
 /**
- * The inline management of a team: adding a member, the invite link, loans and deletion.
  * @param {UiPeopleOrg} o
  * @param {UiPeopleTeam} team
  * @param {string} name
@@ -573,7 +539,7 @@ function teamCard(o, team, me, membersMap, guests, iAmGuest, loans) {
     (openThreadBtn || manageBtn) ? h('footer', { class: 'pp-team-foot' }, openThreadBtn, manageBtn) : null);
 }
 
-// A filter change rereads: the server filters the teams.
+// Refetch on context filter change: teams are filtered server-side.
 addEventListener('odea:context-filter', () => {
   if (lastPayload && $('#view-personnes')) loadPeople();
 });

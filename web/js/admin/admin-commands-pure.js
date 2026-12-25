@@ -1,22 +1,10 @@
-/*
- * Odea v2 — the user's interface, admin-commands-pure.js:
- * pure logic for the "Agent commands" card of the /admin console: strict
- * allowlist of the `commands` block of GET /api/v3/admin/telemetry/functional,
- * EN/FR labels, 7d/30d view model. A refusal (a guardrail, a missing right) is
- * counted apart: it is no failure.
- *
- * Pure logic (neither DOM nor network; imports only `currentAppLanguage` of
- * i18n-pure.js): unit tests in tests/front/admin/admin-commands.test.mjs.
- */
 // @ts-check
 
 /**
- * Telemetry block shapes of GET /api/v3/admin/telemetry/functional.
  * @typedef {import('../../../tests/front/types/api.js').AdminCommandsTelemetry} AdminCommandsTelemetry
  */
 
 /**
- * What the strict allowlist keeps of one window: no `totals`, only the rows the card draws.
  * @typedef {object} SanitizedCommandWindow
  * @property {number} days
  * @property {Array.<{command: string, uses: number, refused: number, errors: number, top_error: string, usage_reasons: Array.<{reason: string, name: string, uses: number}>, p50_ms: number, p95_ms: number}>} by_command
@@ -105,10 +93,9 @@ const LABELS = {
   },
 };
 
-/** Uses below which an agent's failure rate says nothing. */
+// Suppress failure-rate tone below this count to avoid small-sample noise.
 export const MIN_USES_FOR_RATE = 20;
 
-/** A label of the card in the active language, with `{var}` interpolation. */
 /** @param {string} key @param {Record<string, string|number>|null} [vars] @returns {string} */
 export function commandsT(key, vars) {
   const lang = currentAppLanguage() === 'en' ? 'en' : 'fr';
@@ -117,11 +104,9 @@ export function commandsT(key, vars) {
   return txt;
 }
 
-// -- strict allowlist ------------------------------------------------------------------------
-
 const SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
-/** Untrusted input: a record whose fields are read one by one, never trusted. @typedef {Record<string, unknown>} Loose */
+/** Untrusted input: read field by field, never trusted. @typedef {Record<string, unknown>} Loose */
 
 /** @param {unknown} v @returns {Loose} */
 const rec = (v) => (v && typeof v === 'object' ? /** @type {Loose} */ (v) : {});
@@ -178,7 +163,6 @@ function sanitizeWindow(raw, days) {
   };
 }
 
-/** The `commands` block, reduced to what the card shows; null when absent. */
 /** @param {unknown} payload @returns {{window_7d: SanitizedCommandWindow, window_30d: SanitizedCommandWindow}|null} */
 export function sanitizeCommandUsage(payload) {
   const src = rec(payload).commands;
@@ -187,15 +171,12 @@ export function sanitizeCommandUsage(payload) {
   return { window_7d: sanitizeWindow(s.window_7d, 7), window_30d: sanitizeWindow(s.window_30d, 30) };
 }
 
-// -- view model ------------------------------------------------------------------------------
-
 /** @param {number} n @returns {string} */
 const decimal = (n) => {
   const txt = n < 10 ? String(Math.round(n * 10) / 10) : String(Math.round(n));
   return currentAppLanguage() === 'en' ? txt : txt.replace('.', ',');
 };
 
-/** A duration in milliseconds, short: "250 ms", "2,5 s", "2 min"; "—" for none. */
 /** @param {number} ms @returns {string} */
 export function formatMs(ms) {
   if (!ms) return '—';
@@ -203,7 +184,7 @@ export function formatMs(ms) {
   return ms < 60000 ? `${decimal(ms / 1000)} s` : `${decimal(ms / 60000)} min`;
 }
 
-/** The share of failures; a rare one never reads "0 %". */
+// Rare failures (< 1 %) never round down to "0 %".
 /** @param {number} errors @param {number} uses @returns {string} */
 export function formatFailures(errors, uses) {
   if (!uses) return '—';
@@ -212,7 +193,6 @@ export function formatFailures(errors, uses) {
   return pct < 1 ? '< 1 %' : `${Math.round(pct)} %`;
 }
 
-/** The tone of a failure rate; none below the uses that make it meaningful. */
 /** @param {number} errors @param {number} uses @returns {string} */
 function failureTone(errors, uses) {
   if (uses < MIN_USES_FOR_RATE) return '';
@@ -221,8 +201,6 @@ function failureTone(errors, uses) {
 }
 
 /**
- * The reasons of a command's mistyped uses, one line per reason, the most frequent first, with
- * the options or arguments concerned.
  * @param {Array.<{reason: string, name: string, uses: number}>} rows
  * @returns {Array.<{label: string, uses: number, names: string}>}
  */
@@ -257,7 +235,6 @@ const shown = (x) => ({
 });
 
 /**
- * One command row of the card.
  * @typedef {object} CardCommand
  * @property {string} command
  * @property {number} uses
@@ -271,7 +248,6 @@ const shown = (x) => ({
  */
 
 /**
- * One agent row of the card.
  * @typedef {object} CardAgent
  * @property {string} handle
  * @property {number} uses
@@ -281,7 +257,6 @@ const shown = (x) => ({
  */
 
 /**
- * What the card draws for one window.
  * @typedef {object} CommandsCardModel
  * @property {boolean} available
  * @property {boolean} empty
@@ -295,7 +270,6 @@ const shown = (x) => ({
 /** @param {{uses: number}} a @param {{uses: number}} b @returns {number} */
 const byUses = (a, b) => b.uses - a.uses;
 
-/** What the card draws, for the window '7d' or '30d'. */
 /** @param {{window_7d: SanitizedCommandWindow, window_30d: SanitizedCommandWindow}|null} sanitized @param {string} [windowKey] @param {{maxCommands?: number, maxAgents?: number}} [opts] @returns {CommandsCardModel} */
 export function buildCommandsCardModel(sanitized, windowKey = '7d', { maxCommands = 15, maxAgents = 5 } = {}) {
   const key = windowKey === '30d' ? '30d' : '7d';

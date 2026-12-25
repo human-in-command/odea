@@ -1,16 +1,5 @@
 // @ts-check
-// Parsing of the Markdown blocks of messages. Pure: no imports, neither DOM nor network.
-// `parseBlocks(lignes)` returns the tree of blocks of a chunk outside code fences;
-// messages.js (renderBlocks) turns it into nodes. Blocks:
-//   { type: 'para', text }                    lines stitched with a space
-//   { type: 'heading', level, text }          `#` to `###`
-//   { type: 'hr' }                            `---`, `***`, `___`
-//   { type: 'table', head, aligns, rows }     GFM
-//   { type: 'quote', children }               `> ` on each line, recursive
-//   { type: 'list', ordered, start, items }   items: { text, children: [list] }
-// A single line break is not a line end (CommonMark), except inside a quote (#2358): in a
-// paragraph or a list item, the next line extends the text as long as it does not open another block ("lazy"
-// continuation).
+// Lazy continuation extends paragraphs/lists; single line breaks break only inside quotes (#2358).
 
 /**
  * @typedef {object} MarkdownChunk
@@ -56,9 +45,8 @@
  * @property {number} end
  */
 
+// `#35` without a space is a ticket reference, not a heading.
 /**
- * A `## ` heading (1 to 3 hashes, non-empty content): { level, text } or null. `#35` without
- * a space is not one.
  * @param {string} line
  * @returns {HeadingParts | null}
  */
@@ -67,9 +55,8 @@ function readTitle(line) {
   return m ? { level: m[1].length, text: m[2] } : null;
 }
 
+// Tested before lists so `---` is not parsed as an empty list item.
 /**
- * Separator: `---`, `***` or `___` alone on its line, spaces allowed between the markers.
- * Tested before lists.
  * @param {string} line
  */
 export function isSeparator(line) {
@@ -77,8 +64,6 @@ export function isSeparator(line) {
 }
 
 /**
- * A list item: `- text`, `* text` or `12. text`, with its indentation in spaces (tab = 4);
- * null if the line is not one.
  * @param {string} line
  * @returns {ListItemParts | null}
  */
@@ -91,8 +76,6 @@ function readItem(line) {
 }
 
 /**
- * The content of a quote line (`> text`, up to three spaces before, an optional space after
- * the `>`), or null.
  * @param {string} line
  */
 function readQuote(line) {
@@ -116,8 +99,6 @@ function splitCells(line) {
 }
 
 /**
- * Column alignment read from the separator line: 'l', 'r' or 'c' per column; null if it is
- * not one.
  * @param {string | undefined} line
  */
 function alignments(line) {
@@ -132,7 +113,6 @@ function alignments(line) {
 }
 
 /**
- * A table starting at `lignes[i]`: { head, aligns, rows, next } or null.
  * @param {string[]} lines
  * @param {number} i
  * @returns {TableStart | null}
@@ -154,7 +134,6 @@ function readTable(lines, i) {
 }
 
 /**
- * Does the line open a block of its own (hence extends neither paragraph, quote nor item)?
  * @param {string[]} lines
  * @param {number} j
  */
@@ -174,8 +153,8 @@ export function parseBlocks(lines, lineBreak = ' ') {
   /** @type {string[]} */
   let buf = [];
   /** @type {{ block: MarkdownBlock & { items: MarkdownListItem[] }, indent: number, ordered: boolean, last: MarkdownListItem }[]} */
-  let stack = [];        // open lists
-  let followUpItem = false; // the previous line was an item or its continuation
+  let stack = [];
+  let followUpItem = false;
   const flushParagraph = () => {
     if (!buf.length) return;
     const text = buf.join(lineBreak).trim();
@@ -195,7 +174,7 @@ export function parseBlocks(lines, lineBreak = ' ') {
   const setItem = (it) => {
     while (stack.length && it.indent < stack[stack.length - 1].indent) stack.pop();
     const top = stack[stack.length - 1];
-    // Another marker at the same level (bullets then numbers): sister list.
+    // Marker change at same indent starts a sibling list.
     if (top && it.indent === top.indent && it.ordered !== top.ordered) stack.pop();
     const hostName = stack[stack.length - 1];
     if (hostName && it.indent === hostName.indent && it.ordered === hostName.ordered) {
@@ -226,8 +205,7 @@ export function parseBlocks(lines, lineBreak = ' ') {
     if (isSeparator(line)) { flushParagraph(); stack = []; followUpItem = false; out.push({ type: 'hr' }); continue; }
     if (readQuote(line) !== null) {
       flushParagraph(); stack = []; followUpItem = false;
-      // Consecutive ">" lines, plus lazy continuations (a line without ">" that extends the
-      // text of the previous one).
+      // Extend quote with lazy continuation lines unless interrupted by a blank line or block.
       /** @type {string[]} */
       const inner = [];
       let k = j;
@@ -246,7 +224,6 @@ export function parseBlocks(lines, lineBreak = ' ') {
     const it = readItem(line);
     if (it) { flushParagraph(); setItem(it); followUpItem = true; continue; }
     if (stack.length && followUpItem) {
-      // Item text broken by hand: the line extends it.
       const latest = stack[stack.length - 1].last;
       latest.text = (latest.text + lineBreak + line.trim()).trim();
       continue;
@@ -258,13 +235,7 @@ export function parseBlocks(lines, lineBreak = ' ') {
   return out;
 }
 
-/**
- * A `$$…$$` math block starting at `lines[i]`: on one line (`$$x$$`, alone on its line) or
- * several (a line starting with `$$`, up to the first ending with `$$`). Returns { content,
- * end } (end: index of the closing line), or null. A never-closed `$$` swallows nothing:
- * without a closing before an empty line, a ``` fence or the end of the text, the line stays
- * text. LaTeX itself refuses an empty line in a centered formula.
- */
+// Unclosed $$ must not swallow text across blank lines or fences (LaTeX rejects blank lines in $$).
 /** @param {string[]} lines @param {number} i @returns {MathBlock | null} */
 function dollarsBlock(lines, i) {
   const t = lines[i].trim();
@@ -288,10 +259,6 @@ function dollarsBlock(lines, i) {
 }
 
 /**
- * Splits Markdown text into top-level chunks:
- *   - `{ type: 'blocks', lines }`           text outside fences and `$$…$$` blocks (for `parseBlocks`)
- *   - `{ type: 'fence', language, content }` a ``` fenced code block (literal content via `closingContent`)
- *   - `{ type: 'math', content }`           a `$$…$$` display math block
  * @param {string | null | undefined} text
  */
 export function parseMarkdownChunks(text) {
@@ -331,20 +298,15 @@ export function parseMarkdownChunks(text) {
     }
     const after = line.slice(m[0].length);
     if (body === null) { flushText(); language = after.trim(); body = []; }
-    else if (after.trim()) body.push(line);  // false closing: content
-    else closeFence();                       // closing: marker alone
+    else if (after.trim()) body.push(line);
+    else closeFence();
   }
-  if (body !== null) closeFence();  // never closed: to the end
+  if (body !== null) closeFence();
   else flushText();
   return out;
 }
 
-// -- copy ----------------------------------------------------------------------------------
-
 /**
- * The content of a ``` fence: its lines between the opening and closing ones (neither of
- * them, so neither the marker nor the language), minus the last line break. That is what the
- * block shows and what its "Copy" button copies.
  * @param {string[]} body
  */
 export function closingContent(body) {
@@ -352,9 +314,6 @@ export function closingContent(body) {
 }
 
 /**
- * The text of a message that "Copy the text" copies: its Markdown source as the agent wrote
- * it (`texte`, already without the agents' line of an attachment), nothing for a secret or
- * an empty text.
  * @param {{ secret?: unknown, deleted?: boolean } | null | undefined} m
  * @param {string | null | undefined} text
  */

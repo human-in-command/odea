@@ -1,26 +1,13 @@
 // @ts-check
-/*
- * Odea v2 — sketch-pure.js:
- * pure rules of the quick sketch tool in a thread's composer:
- * - injection and lossless reading back of a standard PNG `iTXt` chunk (`odea:croquis`)
- *   carrying the JSON scene;
- * - light smoothing of mouse/finger strokes;
- * - hit detection (per-object eraser);
- * - timestamped naming `croquis-AAAA-MM-JJ-HHMMSS.png`.
- *
- * No DOM or network dependency: testable by Node alone.
- */
 
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { parisParts } from '../core/formats-pure.js';
 const PNG_KEY = 'odea:croquis';
 export const DEFAULT_CANVAS = [1080, 380];
 
+// Stored PNG iTXt JSON schema; French keys kept for compatibility with saved sketches.
 /**
- * The objects of a scene, as the PNG carries them (`server/internal/domain/sketch.go` reads
- * the same names: they are a stored format, not renamed here).
  * @typedef {{ ton?: string, ep?: string, pointille?: boolean, texte?: string }} SketchStyle
- * One member per value of `t`, so that testing `t` narrows the object.
  * @typedef {SketchStyle & { pts: number[][] }} Stroke
  * @typedef {SketchStyle & { x: number, y: number, w: number, h: number }} Shape
  * @typedef {SketchStyle & { x1: number, y1: number, x2: number, y2: number }} Segment
@@ -73,7 +60,6 @@ export function strokeWidthPx(id) {
 
 const SIG_PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 
-// Standard IEEE 802.3 CRC32 table for PNG chunks.
 const CRC_TABLE = (() => {
   const tbl = new Uint32Array(256);
   for (let n = 0; n < 256; n += 1) {
@@ -120,13 +106,12 @@ function buildItxtChunk(key, jsonText) {
   const enc = new TextEncoder();
   const keyBytes = enc.encode(key);
   const txtBytes = enc.encode(jsonText);
-  // iTXt: keyword \0 compFlag(0) compMethod(0) lang("") \0 trans("") \0 text
+  // PNG iTXt: keyword\0 + compFlag(0) + compMethod(0) + lang\0 + trans\0 + text
   const dataLen = keyBytes.length + 5 + txtBytes.length;
   const chunk = new Uint8Array(4 + 4 + dataLen + 4);
   writeU32BE(chunk, 0, dataLen);
-  chunk[4] = 0x69; chunk[5] = 0x54; chunk[6] = 0x58; chunk[7] = 0x74; // 'iTXt'
+  chunk[4] = 0x69; chunk[5] = 0x54; chunk[6] = 0x58; chunk[7] = 0x74;
   chunk.set(keyBytes, 8);
-  // 8 + keyBytes.length .. +4 are already 0 (\0, flag=0, method=0, \0, \0)
   chunk.set(txtBytes, 8 + keyBytes.length + 5);
   const crc = crc32(chunk.subarray(4, 8 + dataLen));
   writeU32BE(chunk, 8 + dataLen, crc);
@@ -134,9 +119,6 @@ function buildItxtChunk(key, jsonText) {
 }
 
 /**
- * Returns a new PNG `Uint8Array` containing the `iTXt` chunk `odea:croquis` just before
- * `IEND` (replacing any older chunk with the same key). If `pngBytes` is not a valid PNG,
- * returns the bytes as they are.
  * @param {Uint8Array | ArrayBuffer} pngBytes
  * @param {unknown} scene
  */
@@ -181,8 +163,6 @@ export function injectPngChunk(pngBytes, scene) {
 }
 
 /**
- * Reads back the `odea:croquis` JSON scene from a PNG `Uint8Array` / `ArrayBuffer`, or
- * `null` if this PNG is not an Odea sketch.
  * @param {Uint8Array | ArrayBuffer | null | undefined} pngBytes
  * @returns {SketchScene | null}
  */
@@ -222,9 +202,8 @@ export function extractPngChunk(pngBytes) {
   return null;
 }
 
+// Simplify micro-jitter and round to 1 decimal to keep PNG chunks compact.
 /**
- * Simplifies mouse micro-jitter (< `thresholdPx`) while always keeping the first and last
- * points, and rounds to 1 decimal to keep a very light PNG chunk.
  * @param {number[][]} pts
  */
 export function smoothPoints(pts, thresholdPx = 2.4) {
@@ -269,8 +248,6 @@ function segmentDistance2(px, py, x1, y1, x2, y2) {
 }
 
 /**
- * True if the cursor `(px, py)` touches object `o` within a radius of `rayon` px (used by
- * the per-object eraser and the double-click on a frame).
  * @param {SketchObject | null | undefined} o
  * @param {number} px
  * @param {number} py

@@ -1,10 +1,3 @@
-/*
- * Odea v2 — the user's interface, shortcuts-pure.js: the shortcut row above the writing
- * area of a thread: the user's presets, "+". Pure logic (neither DOM nor network), tested
- * by node tests/front/composer/composer-shortcuts.test.mjs. Drawing and sending live in thread.js and
- * presets-ui.js.
- */
-
 // @ts-check
 
 /**
@@ -59,14 +52,11 @@
 
 export const PROGRESS_CHECK = 'Où ça en est ?';
 
-/** Where a preset has its button. Without a known setting: the thread. */
 export const PLACES = ['thread', 'for_you', 'both'];
 /** @param {ShortcutPreset|null|undefined} p @returns {string} */
 export function placeOf(p) { return p && p.place && PLACES.includes(p.place) ? p.place : 'thread'; }
 
 /**
- * The presets that have a button at this place (`'thread'` or `'for_you'`), in the order
- * received; title trimmed, those without a title or content are ignored.
  * @param {unknown} presets
  * @param {string} ou
  * @returns {ShortcutRow[]}
@@ -84,9 +74,6 @@ export function placePresets(presets, ou) {
 }
 
 /**
- * The shortcuts of the thread, in display order: the presets set on the thread or both
- * (`placePresets`), then "+". A user with no presets sees zero shortcuts until they create
- * their own. A sending shortcut carries `content`, what leaves.
  * @param {unknown} presets
  * @returns {ShortcutRow[]}
  */
@@ -97,7 +84,6 @@ export function shortcutRow(presets) {
 }
 
 /**
- * Fingerprint of a row: redraw it only if it changed.
  * @param {ShortcutRow[]} row
  * @returns {string}
  */
@@ -105,21 +91,20 @@ export function rowSignature(row) {
   return JSON.stringify(row.map((r) => [r.type, r.id == null ? null : r.id, r.label, r.content || '']));
 }
 
-/** A shortcut leaves without touching the writing area: the draft stays.
+// Keep composer draft intact when sending a preset shortcut.
+/**
  * @returns {boolean}
  */
 export function clearDraftAfter() { return false; }
 
 /**
- * The "To" of the shortcut: that of the composer (empty: all participants).
  * @param {string|null|undefined} value
  * @returns {string}
  */
 export function shortcutFor(value) { return value || ''; }
 
+// Isolate subscriber errors so one failing listener does not block others.
 /**
- * Presets change (creation, editing, deletion): all places showing them update without
- * reload. A failing subscriber does not block the others.
  * @returns {PresetBus}
  */
 export function presetBus() {
@@ -128,16 +113,12 @@ export function presetBus() {
   return {
     subscribe(f) { subscribers.add(f); return () => { subscribers.delete(f); }; },
     emit(items) {
-      for (const f of [...subscribers]) { try { f(items); } catch (e) { /* one subscriber does not block the others */ } }
+      for (const f of [...subscribers]) { try { f(items); } catch (e) {} }
     },
   };
 }
 
-// -- local-first sending of messages in a thread -----------------------------------------
-
 /**
- * Builds the optimistic message object displayed in `0 ms` as soon as Send is clicked,
- * before even the network response of `POST /api/v3/ui/message`. Pure.
  * @param {LocalMessageInput} [input]
  * @returns {LocalMessage}
  */
@@ -162,14 +143,8 @@ export function createLocalMessage({
   };
 }
 
+// Reconciled local-first messages route to toUpdate so polls never duplicate them.
 /**
- * Plans the integration without duplicates of a page `pageItems` coming from the `suivreFil`
- * poll against messages already displayed in the DOM (`shownIds`). Returns `{
- * toAdd, toUpdate, after }`:
- *  - a message already on screen (e.g. reconciled local-first just after the `POST`) goes
- *    into `toUpdate` and is **never** added twice nor counted as news;
- *  - a real new message goes into `toAdd`;
- *  - `after` advances to the highest server `id` received in the page. Pure.
  * @param {{pageItems?: PollPageMessage[], after?: number, shownIds?: Set<number>|number[]}} [input]
  * @returns {PollClassification}
  */

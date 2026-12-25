@@ -1,9 +1,3 @@
-/*
- * Odea v2 — the user's interface, composer.js:
- * writing a message: maximum length, "To" selector, ready-made messages (presets).
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { formatInteger } from '../core/formats-pure.js';
@@ -20,15 +14,7 @@ import { t as tr } from '../i18n/i18n.js';
 /** @typedef {number | string} Id a thread number, as a route takes it */
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 
-// A human message: the cap comes from the server (`apiv3.MessageMaxLen` in
-// shared/apiv3/bounds.go, enforced by `domain.ValidateMessageContent`; the front-end
-// definition lives once in message-length-pure.js, which also counts code points as the
-// server counts runes). No more `maxlength` on input areas: it cut a paste without warning.
-// A warning follows typing, and a send beyond it is refused with the text kept. The
-// concerned fields import the cap and the rule from message-length-pure.js.
 /**
- * The status line of a writing area: it follows typing on its own, and `refresh` brings it
- * up to date when the value changes by code (draft, send, emoji).
  * @typedef {HTMLDivElement & {refresh: () => void}} LengthWarning
  */
 /**
@@ -50,10 +36,7 @@ export function lengthWarning(ta) {
   return w;
 }
 
-// "To": the agent of the thread that the user's message designates; a session of the thread
-// (address `handle#code`), the whole agent as a fallback for a historical participant. The
-// choice is remembered per thread; the For You card does not carry participants, which load
-// at the first click of the selector, once.
+// Lazy-load agent targets on first click; For You cards omit participants.
 const FOR_STORE = 'odea.pour.';
 /** @type {Map<Id, Promise<Participant[]>>} thread_id -> promise of the agent participants */
 export const forAgents = new Map();
@@ -67,13 +50,11 @@ function forSet(tid, handle) {
   try {
     if (handle) localStorage.setItem(FOR_STORE + tid, handle);
     else localStorage.removeItem(FOR_STORE + tid);
-  } catch (e) { /* refused: the choice holds until reload */ }
+  } catch (e) { /* storage refused */ }
 }
 
+// Exclude human and ended sessions; keep legacy whole-agent rows.
 /**
- * The participants a "To" can target: agents (the human is never designated), per session: a
- * closed session will receive nothing any more, it is not offered; a "whole agent" row
- * (historical participant) stays, as a fallback.
  * @template {(Partial<Pick<Participant, 'agent_type' | 'session_ended_at'>> | null | undefined)[]
  *   | null | undefined} L
  * @param {L} shares
@@ -86,9 +67,8 @@ export function forTargets(shares) {
   return /** @type {NonNullable<L>} `filter` keeps the elements of `shares` */ (kept);
 }
 
+// Evict failed fetches so the next open retries.
 /**
- * The targets of a thread, read then cached per thread; a failure is not cached: it will be
- * retried.
  * @param {Id} tid
  */
 function forOptions(tid) {
@@ -104,30 +84,23 @@ function forOptions(tid) {
   return p;
 }
 
+// Prefer stable #code over mutable role for session targets.
 /**
- * The address sent: `handle#code` for a session (the code, stable, rather than the role,
- * which can change), the handle alone for a "whole agent" row.
  * @param {Pick<Participant, 'handle' | 'session_id' | 'session_code'>} p
  */
 export function forValue(p) {
   return p.session_id != null && p.session_code ? `${p.handle}#${p.session_code}` : p.handle;
 }
 /**
- * The label of an option: the session name (role, else code), then
- * `repository-tool@machine`, which removes the ambiguity between two agents; a whole agent
- * row says so.
  * @param {Participant} p
  */
 function forLabel(p) {
-  // The name alone; the address is the `title` of the option.
-  // The name reads no presence, and the participant's is an object where `Identity` has a word.
+  // Strip presence so doSessionName formats identity only.
   const { presence, ...identity } = p;
   return p.session_id != null ? doSessionName(identity) : tp('saisie.whole_agent', { nom: humanAgent(p.handle) });
 }
 
 /**
- * The "To:" label of `forPicker`: the select, the refill of its targets, and `choose`, which
- * sets and remembers a target and returns the value kept.
  * @typedef {HTMLLabelElement & {
  *   sel: HTMLSelectElement,
  *   refill: (shares: Participant[]) => void,
@@ -135,10 +108,6 @@ function forLabel(p) {
  */
 
 /**
- * The "To:" selector, shared by the For You card, the thread composer and the remark of a
- * document: a native select (the user dictates, no at sign to type), "all" by default,
- * targets loaded at the first click (or right away if the thread is already known), the
- * choice remembered per thread. Returns the `label`; the select is `label.sel`.
  * @param {Id} tid
  * @returns {ForPicker}
  */
@@ -150,7 +119,7 @@ export function forPicker(tid) {
   forSel.appendChild(allOpt);
   const remembered = forRead(tid);
   if (remembered) {
-    // a short name serves as the label until the first load
+    // Short placeholder label until targets load.
     const [base, code] = remembered.split('#');
     forSel.appendChild(h('option', { value: remembered, title: remembered,
       text: code || base.split('@')[0] }));
@@ -164,8 +133,7 @@ export function forPicker(tid) {
       const v = forValue(p);
       forSel.appendChild(h('option', { value: v, title: v, text: forLabel(p) }));
     }
-    // the remembered one is no longer a participant of the thread: the choice falls back to
-    // all
+    // Reset to All if remembered target left the thread.
     if ([...forSel.options].some((/** @type {HTMLOptionElement} */ o) => o.value === chosen)) forSel.value = chosen;
     else { forSel.value = ''; forSet(tid, ''); }
   };
@@ -175,7 +143,7 @@ export function forPicker(tid) {
     forLoad = true;
     forOptions(tid).then(fillFor);
   };
-  forSel.addEventListener('mousedown', loadFor); // before the menu opens
+  forSel.addEventListener('mousedown', loadFor); // load before native select opens
   forSel.addEventListener('focus', loadFor);
   forSel.addEventListener('change', () => forSet(tid, forSel.value));
   const label = h('label', { class: 'pt-for' }, h('span', { text: tr('threads.for_label') }), forSel);
@@ -188,17 +156,12 @@ export function forPicker(tid) {
     forSet(tid, next);
     return next;
   };
-  // an already known thread (re-render of the poll, thread view) finds its names again
-  // without a click
+  // Refill immediately when targets are already cached (e.g. poll re-render).
   if (forAgents.has(tid)) { forLoad = true; forOptions(tid).then(fillFor); }
   return label;
 }
 
-// Presets: the user's ready-made messages, common to all threads. A single load per page
-// session, shared by all cards; "Manage…" reloads it to show the real state, each write
-// refreshes it. A failure is not cached: it will be retried.
-// Each successful read warns the bus: the shortcut row of the thread updates after a
-// creation, an edit, a deletion.
+// Shared session cache; failures clear cache so next call retries.
 export const presetsBus = presetBus();
 /** @type {Promise<Preset[]> | null} */
 let promisePresets = null;
@@ -211,8 +174,6 @@ export function loadPresets(force) {
   p.catch(() => { if (promisePresets === p) promisePresets = null; });
   return p;
 }
-
-// -- emoji picker in the chat composer ------------------------------------------------
 
 function smileIcon() {
   const NS = 'http://www.w3.org/2000/svg';
@@ -238,8 +199,6 @@ function smileIcon() {
 let activeEmojiCtrl = null;
 
 /**
- * `😊 Émojis` button + categorized/filterable popover that inserts the emoji at the current
- * cursor position in `ta`.
  * @param {HTMLTextAreaElement | HTMLInputElement} ta
  * @param {(() => void)} [afterInsertion]
  */

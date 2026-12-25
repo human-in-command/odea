@@ -1,16 +1,3 @@
-/*
- * Odea v2 — the user's interface, admin-console.js:
- * the cloisonned /admin console of the platform administrator: system health,
- * accounts and organizations, the machine fleet and its enrollments, telemetry
- * and feedback. Everything is read from GET /api/v3/admin/overview (strictly
- * sealed server-side to the platform administrator) then reduced by the
- * allowlist of admin-console-pure.js: no private thread, message or credential
- * is ever rendered here. The screen also carries the "Standard user view"
- * switch, which hides the admin chrome of the whole interface; the Options
- * menu keeps the way back.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $, $$, ago, api, clear, errorBox, h, machineLabel, navigate, tag, when } from '../core/core.js';
 import { missedTick } from '../core/core-pure.js';
@@ -29,8 +16,7 @@ import { MIN_USES_FOR_RATE, buildCommandsCardModel, commandsT, sanitizeCommandUs
 /** @typedef {import('./admin-console-pure.js').AdmMachine} AdmMachine */
 /** @typedef {import('./admin-commands-pure.js').CardAgent} CardAgent */
 
-// The console filters, kept between the 20 s rereads: a query in progress is
-// not lost when the view refreshes.
+// Keep console filters across 20 s polls so an active search is not lost.
 /** @type {{query: string, sort: string, machines: string, conductWindow: string, commandsWindow: string}} */
 const admState = { query: '', sort: 'created', machines: 'all', conductWindow: '7d', commandsWindow: '7d' };
 
@@ -39,13 +25,6 @@ function storage() {
   try { return window.localStorage; } catch (e) { return null; }
 }
 
-/**
- * Everything the interface shows of the administration: the Admin tab (platform
- * administrators in admin mode alone) and the Options re-entry (platform
- * administrators in standard-user mode alone). Called by app.js once the
- * session is known, and after every switch; the labels follow the live
- * language, without touching the shared catalog.
- */
 /** @param {{platform_admin?: boolean}|null|undefined} session */
 export function syncAdminChrome(session) {
   const view = adminViewState(session, storage());
@@ -67,12 +46,9 @@ export function syncAdminChrome(session) {
   return view;
 }
 
-// A live language change re-says the two labels; nothing else moves.
 addEventListener('odea:lang', () => { syncAdminChrome(currentUserSession()); });
 
-// The Options entry is the way back: entering the console from standard-user
-// view restores the admin mode (the Admin tab comes back) before the screen
-// itself is drawn — the generic navigation wiring of app.js does the rest.
+// Restore admin mode before navigation renders /admin from standard-user view.
 const reentry = $('#menu-pop .menu-item[data-view="admin"]');
 if (reentry) reentry.addEventListener('click', () => {
   if (readViewMode(storage()) === 'standard') {
@@ -81,12 +57,6 @@ if (reentry) reentry.addEventListener('click', () => {
   }
 });
 
-/**
- * The "Standard user view" switch, at the head of the console: one click hides
- * every admin screen (tab and console) and returns to the home; the Options
- * menu keeps the way back. `reload`: what reapplies the chrome after the
- * switch.
- */
 function standardViewSwitch() {
   return h('button', { class: 'btn adm-switch', type: 'button',
     text: admT('adm.switch_standard'), title: admT('adm.switch_standard_help'),
@@ -97,10 +67,8 @@ function standardViewSwitch() {
     } });
 }
 
-/** The session as the chrome sees it: the signed-in account kept by state.js. */
 /**
- * state.js keeps no platform flag (app.js sets it with `setPlatformAdmin`), so the read is
- * undefined, as it has always been here.
+ * state.js holds no platform_admin flag (set by app.js); keep undefined here.
  * @returns {{platform_admin?: boolean}|null}
  */
 function currentUserSession() {
@@ -108,10 +76,7 @@ function currentUserSession() {
   return user ? { platform_admin: undefined } : null;
 }
 
-// -- the console -----------------------------------------------------------------------------
-
-// The last overview and conduct telemetry read: filters and window toggles
-// redraw in place, without a new request, between two ticks.
+// Cache last payloads so filter and window toggles redraw without refetching.
 /** @type {Overview|null} */
 let lastOverview = null;
 /** @type {ConductTelemetry|null} */
@@ -119,19 +84,12 @@ let lastConduct = null;
 /** @type {CommandsTelemetry|null} */
 let lastCommands = null;
 
-/**
- * The /admin screen: reads the platform overview (and the optional functional
- * telemetry), draws the four sections. The page is drawn once (title, switch,
- * filters); the 20 s tick then refreshes the data zones alone, so a query in
- * progress keeps both its value and its focus. `opts`: the options of `api`
- * (`{delayMs}`, the timeout of a poll), carried by the tick only.
- */
+// Skeleton mounts once; 20 s ticks refresh data zones only to keep input focus.
 /** @param {import('../core/core-pure.js').ReadOptions} [opts] */
 export async function loadAdminConsole(opts) {
   const el = /** @type {HTMLElement|null} */ ($('#view-admin'));
   if (!el) return;
-  // Arriving on /admin in standard-user view (bookmark, direct path) is a
-  // return: the admin mode comes back with the screen.
+  // Direct navigation to /admin exits standard-user view.
   const session = currentUserSession();
   if (session && session.platform_admin && readViewMode(storage()) === 'standard') {
     writeViewMode(storage(), 'admin');
@@ -145,15 +103,14 @@ export async function loadAdminConsole(opts) {
   let raw;
   let telemetry = null;
   try {
-    // The functional telemetry is optional: a platform without it keeps the
-    // section, with its clean placeholder.
+    // Functional telemetry is optional: keep section with placeholder when absent.
     const readTelemetry = api('GET', '/api/v3/admin/telemetry/functional', undefined, opts)
       .catch((e) => (missedTick(e) ? Promise.reject(e) : null));
     [raw, telemetry] = await Promise.all([
       api('GET', '/api/v3/admin/overview', undefined, opts), readTelemetry]);
   } catch (e) {
-    if (missedTick(e)) return; // a missed tick: the view stays, the next one starts again
-    if (e.status === 403) { // a non-admin session landed here: back to the home
+    if (missedTick(e)) return; // keep existing view until next poll
+    if (e.status === 403) {
       navigate('/');
       return;
     }
@@ -175,7 +132,6 @@ export async function loadAdminConsole(opts) {
   drawTelemetry(zones.telemetry, functionalRows(telemetry));
 }
 
-/** Draws the page skeleton, once: the controls stay, only the data moves. */
 /** @param {HTMLElement} el */
 function mountConsole(el) {
   const queryInput = h('input', { type: 'search', class: 'adm-search', 'data-adm-query': '',
@@ -264,13 +220,10 @@ function mountConsole(el) {
         h('div', { 'data-adm-zone': 'telemetry' })))));
 }
 
-/** The lists from the last overview read (a filter or a tick). */
 function redrawAll() {
   const page = $('.adm-page');
   if (page && lastOverview) redrawLists(page, lastOverview);
 }
-
-// -- system health ---------------------------------------------------------------------------
 
 /** @param {HTMLElement} zone @param {AdmSystem} system */
 function drawHealth(zone, system) {
@@ -301,8 +254,6 @@ function orgLine(o) {
     h('span', { class: 'adm-facts faint', text: admT('adm.org_members', { n: o.member_count || 0, t: o.team_count || 0 }) }));
 }
 
-// -- machines & enrollments ------------------------------------------------------------------
-
 /** @param {AdmMachine} m */
 function machineLine(m) {
   return h('div', { class: 'adm-row' },
@@ -314,8 +265,6 @@ function machineLine(m) {
     h('span', { class: 'adm-when faint',
       text: m.last_seen_at ? admT('adm.machine_seen', { quand: ago(m.last_seen_at) }) : admT('adm.machine_never') }));
 }
-
-// -- discipline & guardrails -----------------------------------------------------------------
 
 /** @param {HTMLElement|null} zone @param {ConductTelemetry|null} sanitized */
 function drawConduct(zone, sanitized) {
@@ -379,9 +328,6 @@ function drawConduct(zone, sanitized) {
   }
 }
 
-// -- agent commands --------------------------------------------------------------------------
-
-/** A table of the card: `cols` `[{label, tip, num}]`, then rows of cells. */
 /** @param {{label: string, tip?: string|null, num?: boolean}[]} cols @param {HTMLElement[][]} rows */
 function commandsTable(cols, rows) {
   return h('div', { class: 'adm-scroll' }, h('table', { class: 'adm-conduct-table' },
@@ -432,11 +378,8 @@ function drawCommands(zone, sanitized) {
   }
 }
 
-// -- telemetry & feedback --------------------------------------------------------------------
-
 /** @param {HTMLElement} zone @param {ReturnType<typeof functionalRows>} rows */
 function drawTelemetry(zone, rows) {
-  // No tracked endpoint: the whole section is hidden, its text with it.
   const section = zone.closest('section');
   if (section) section.hidden = !rows.length;
   clear(zone);
@@ -447,8 +390,6 @@ function drawTelemetry(zone, rows) {
       h('span', { class: 'adm-facts faint', text: x.summary }),
       h('span', { class: 'adm-when faint', text: x.detail })))));
 }
-
-// -- the lists (reread in place, without touching the controls) ------------------------------
 
 /** @param {HTMLElement} page @param {Overview} overview */
 function redrawLists(page, overview) {

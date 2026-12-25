@@ -1,10 +1,3 @@
-/*
- * Odea v2 — admin-logins.js:
- * Connection log (`loadLogins`) and signed-in user sign-in methods / passkey management
- * (`loadMeans`, passkey registration, rename, and code-confirmed withdrawal).
- *
- * Native ES module, no build tool; leaf module re-exported by `admin.js`.
- */
 
 import { $, api, clear, errorBox, h, tag, when } from '../core/core.js';
 import { stamp } from '../shell/state.js';
@@ -17,12 +10,6 @@ import { missedTick } from '../core/core-pure.js';
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 import { tn, tp } from '../i18n/i18n-pure.js';
 
-// -- connection log -----------------------------------------------------------------------
-
-/**
- * Connections to the interface, most recent first: time, successful or not, account, real
- * IP, origin (local network or Internet), browser. `opts`: the options of `api` (`{delayMs}`).
- */
 /** @param {ReadOptions} [opts] */
 export async function loadLogins(opts) {
   const view = $('#view-connexions');
@@ -71,8 +58,6 @@ export async function loadLogins(opts) {
   el.appendChild(box);
 }
 
-// -- my sign-in methods -------------------------------------------------------------------
-
 /** @param {HTMLElement} zone @param {string} [notice] */
 async function loadMeans(zone, notice) {
   let d;
@@ -86,8 +71,7 @@ async function loadMeans(zone, notice) {
   const reload = () => loadMeans(zone);
   /** @param {RequestError} e */
   const say = (e) => { if (e.status !== 401) clear(msg).appendChild(errorBox(e)); };
-  // The no-database fallback item {kind: 'code'} has no created_at, which factorLine reads as it always
-  // did (a discrepancy noted in thread #6448, not corrected here): the list is typed as the factor view.
+  // No-DB fallback {kind: 'code'} lacks created_at: keep cast as factor view.
   const factors = /** @type {import('./passkeys-pure.js').PasskeyFactor[]} */ (d.items || []);
   const passkeys = factors.filter((f) => f.kind === 'passkey').length;
   const changed = () => loadMeans(zone, tp('admin.code_changed'));
@@ -125,7 +109,7 @@ function averageLine(f, reload, say) {
       onclick: async () => {
         ok.disabled = true;
         try {
-          // The path holds the passkey id, so api() has no route key for it: the answer type is named here.
+          // Path holds passkey id so api() has no literal route key.
           await /** @type {Promise<Reply<'PATCH /api/v3/ui/passkeys/{factor_id}'>>} */ (
             api('PATCH', `/api/v3/ui/passkeys/${f.id}`, { label: name.value }));
           reload();
@@ -143,7 +127,7 @@ function averageLine(f, reload, say) {
         if (!code.value) { code.focus(); return; }
         ok.disabled = true;
         try {
-          // The path holds the passkey id, so api() has no route key for it: the answer type is named here.
+          // Path holds passkey id so api() has no literal route key.
           await /** @type {Promise<Reply<'POST /api/v3/ui/passkeys/{factor_id}/withdraw'>>} */ (
             api('POST', `/api/v3/ui/passkeys/${f.id}/withdraw`, { code: code.value }));
           reload();
@@ -163,7 +147,6 @@ function averageLine(f, reload, say) {
 }
 
 /**
- * The personal code line and the form that changes it.
  * @param {import('./passkeys-pure.js').PasskeyFactor} f
  * @param {() => void} changed
  * @returns {HTMLElement}
@@ -209,7 +192,7 @@ function codeLine(f, changed) {
         changed();
       } catch (e) {
         show();
-        // Under the form that was refused; the next keystroke replaces it with the form's state.
+        // Cleared on the next input event by show().
         if (/** @type {{status?: number}} */ (e).status !== 401) clear(state).appendChild(errorBox(e));
         current.input.focus();
       }
@@ -241,8 +224,7 @@ function addForm(reload, say) {
       code.value = '';
       state.textContent = tp('admin.follow_browser');
       const PKC = window.PublicKeyCredential;
-      // The server's options carry the WebAuthn JSON shape (the contract types residentKey as a string and
-      // excludeCredentials as nullable): the two helpers each take that shape, named at their call.
+      // Contract types residentKey as string and excludeCredentials as nullable; cast for WebAuthn helpers.
       const publicKey = /** @type {PublicKeyCredentialCreationOptions} */ (
         typeof PKC.parseCreationOptionsFromJSON === 'function'
           ? PKC.parseCreationOptionsFromJSON(/** @type {PublicKeyCredentialCreationOptionsJSON} */ (o.options))

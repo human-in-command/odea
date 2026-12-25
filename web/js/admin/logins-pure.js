@@ -1,16 +1,6 @@
-/*
- * Odea v2 — the user's interface, logins-pure.js:
- * the sign-in screen and the connection log: the rule of the code of a new account, the
- * summarized browser, a log line, the text of the "new IP" alert of "For You".
- *
- * Pure logic (neither DOM nor network; imports only the translation, `tp` of i18n-pure.js):
- * unit tests in tests/front/admin/logins.test.mjs.
- */
-
 // @ts-check
 
 /**
- * A connection log row (GET /api/v3/ui/logins), as served.
  * @typedef {object} LoginRow
  * @property {boolean} [ok]
  * @property {string|null} [display_name]
@@ -22,7 +12,6 @@
  */
 
 /**
- * A log row as labels (`loginLine`).
  * @typedef {object} LoginLine
  * @property {string} status
  * @property {boolean} ko
@@ -38,14 +27,11 @@ import { tp } from '../i18n/i18n-pure.js';
 const CODE_MIN = 8;
 const CODE_MAX = 160;
 
-/** The text the server hashes: edges trimmed, composed accents (NFC). */
+// Match server hash input: trim whitespace and NFC-normalize accents.
 /** @param {string} code @returns {string} */
 const normalizedCode = (code) => code.trim().normalize('NFC');
 
-/**
- * The rule of a new code, the same as the server's (`domain.ValidatePersonalCode`):
- * 8 to 160 characters once normalized.
- */
+// Matches server rule (domain.ValidatePersonalCode): 8-160 NFC code points.
 /** @param {unknown} code @returns {boolean} */
 export function codeMatches(code) {
   if (typeof code !== 'string') return false;
@@ -54,7 +40,6 @@ export function codeMatches(code) {
 }
 
 /**
- * Where the form that changes the personal code stands; only `ready` can be sent.
  * @typedef {'no_current'|'no_new'|'length'|'same'|'no_confirm'|'differ'|'ready'} CodeChangeState
  */
 
@@ -83,7 +68,6 @@ const SYSTEMS = [
   [/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Windows/, 'Windows'],
   [/Mac OS X|Macintosh/, 'macOS'], [/CrOS/, 'ChromeOS'], [/Linux/, 'Linux']];
 
-/** "Firefox 131 · Linux"; an unrecognized text, as is, truncated to 40. */
 /** @param {string|null|undefined} ua @returns {string} */
 export function browserSummary(ua) {
   const s = String(ua || '').trim();
@@ -95,11 +79,9 @@ export function browserSummary(ua) {
   return s.slice(0, 40);
 }
 
-// The keys of the origins, translated at use.
 /** @type {Record<string, string>} */
 const ORIGINS = { lan: 'connex.origin_lan', public: 'connex.origin_public' };
 
-/** A log line (`GET /api/v3/ui/logins`), as labels. */
 /** @param {LoginRow} l @returns {LoginLine} */
 export function loginLine(l) {
   return {
@@ -113,10 +95,6 @@ export function loginLine(l) {
   };
 }
 
-/**
- * The text of a "new IP" alert of "For You". A missing field is not written: neither
- * "(undefined)" nor "null".
- */
 /** @param {LoginRow|null|undefined} l @returns {string} */
 export function alertText(l) {
   const a = l || {};
@@ -127,7 +105,6 @@ export function alertText(l) {
 }
 
 /**
- * Derives a short identifier from an e-mail address.
  * @param {string} email
  * @returns {string}
  */
@@ -137,7 +114,6 @@ export function suggestShortLogin(email) {
 }
 
 /**
- * Reports whether the short identifier still holds the e-mail suggestion.
  * @param {string} value
  * @param {string} email
  * @returns {boolean}

@@ -1,37 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, events-pure.js: what the event lines of a thread say.
- * Each event carries its data (`event`, `event_data`): the readable sentence is built here,
- * on the interface side, from each one's display name, never again from the technical
- * address or the action number, which remain in the server's text (the unfoldable "detail").
- *
- * - `readableName`: an address ("ops-control-claude@workstation « Expert UX »", "…#Parti
- *   socialiste", "emma@odea") becomes a display name: the session's role, else the code
- *   after #, else the local part of the handle; a handle without a hyphen is a human's
- *   ("emma" -> "Emma"), agents always carry repository-tool (with hyphens).
- * - `eventRendering`: the line of a kind (`{famille, ton, texte, qui}`), the 22 kinds of the
- *   database, an unknown kind or an older line (without `event`) keeping the server's text
- *   (family `neutre`). `qui` is the name that opens the sentence (the pill puts it in bold);
- *   null when the sentence opens with none ("Une session a été lancée").
- * - `renduBloc` and the kinds `bloc_statut` / `bloc_remarque`: the discreet line of the
- *   human's feedback on a block of a review deck: who, which block (its excerpt), which
- *   decision (the label of the choice, as a tag) or "remarque"; `isBlockLine` recognizes
- *   the line, which the "voir" link opens at the deck. The kind `document_remarque` tells
- *   its remark on a whole document; `isDocumentRemarkLine` recognizes it, "voir" opens
- *   the document.
- * - `mergeEvents`: sequences that make a single thing make a single pill: the
- *   arrival of a spawned session (`lancement` + `lancement_fait` + `invitation`), the end of
- *   a session (`fin_demandee` + `fin_faite` + `retrait` by the system), the opening of the
- *   thread with its goal, the withdrawn question (the card of the request keeps its place,
- *   reduced; the group card + its `request_withdrawn` line carries the card in `demande`, the
- *   values of the withdrawal in `qui` and `raison`; the separate pill no longer exists when
- *   the card is there). A failure (`lancement_echec`, `fin_echec`) stays a line of its own.
- *
- * Pure logic (neither DOM nor network; imports only `*-pure.js` modules: the translation, the
- * spawn-refusal and handoff helpers, and the four events-*-pure.js below). The renderer of each kind lives with its family: events-lifecycle-pure.js,
- * events-documents-pure.js, events-notices-pure.js; the shared helpers in events-shared-pure.js.
- * unit tests in tests/front/evenements-645.test.mjs.
- */
 
 import { DOCUMENT_RENDERERS, documentText } from './events-documents-pure.js';
 import { LIFECYCLE_RENDERERS, closedColdDays, gatewayRendering, removedBySystem } from './events-lifecycle-pure.js';
@@ -51,30 +18,20 @@ export { awaitingDelivery, readableName };
 /** @typedef {import('./events-shared-pure.js').EventPayload} EventPayload */
 
 /**
- * A group of consecutive lines: `m` the representative (the anchor, the time), `members` the
- * whole sequence, `rendering` its rendering (null: the normal message rendering).
  * @typedef {{m: ThreadLine, members: ThreadLine[], rendering: EventRendering | null}} ThreadGroup
  */
 
 /**
- * The document state a document line is read against, as documents-pure.js and messages-events.js
- * build it: `regle` (a rule already decided it), `suiviFichiers` (its files are followed), and the
- * state of the document.
  * @typedef {{state?: string | null, settled?: boolean | null, filesFollowed?: boolean | null,
  *   label?: string | null, nature?: string | null, classe?: string | null, question?: string | null}} DocState
  */
 
-/** The renderer of each kind of event alone, by family of events. */
 /**
  * @typedef {(d: EventPayload, first: ThreadLine) => EventRendering | null} KindRenderer
  */
 /**
- * Each renderer reads the data its own kind carries (EventDataByName). The table is looked up by
- * kind name only, so a renderer is called with the line's payload, which the server sends as the
- * union of the kinds' shapes: the cast only states that union, and each renderer reads its own fields.
  * @type {Record<string, KindRenderer>}
  */
-// The three maps share the renderer shape; the spread gives one record keyed by event kind.
 const KIND_RENDERERS = /** @type {Record<string, KindRenderer>} */ ({ ...LIFECYCLE_RENDERERS, ...DOCUMENT_RENDERERS, ...NOTICE_RENDERERS });
 
 /** @param {ThreadLine | null | undefined} m @returns {boolean} */
@@ -90,11 +47,7 @@ const isDeckFileAddition = (m) => {
   return Number(d.files) > 0 && d.document_id != null;
 };
 
-/**
- * The withdrawal line of a question, WITHOUT its card (the card is outside the pages read):
- * the pill "Question retirée par X — raison" stays. Without the title: it lives on the card,
- * absent from the pages read. `retiree` is the line.
- */
+// Withdrawn question whose card is outside loaded pages: omit card title.
 /** @param {ThreadLine} withdrawn @returns {EventRendering} */
 function loneWithdrawnQuestionRendering(withdrawn) {
   const d = payload(withdrawn);
@@ -107,13 +60,6 @@ function loneWithdrawnQuestionRendering(withdrawn) {
 }
 
 
-/**
- * The line of an event (or of an already merged group). Returns `{famille, ton, texte, qui,
- * ...}`: `qui` the bold name of the pill; `demande` the card of a withdrawn question of the
- * group; block actions carry `libelle` (the label of the decision), `document` and `bloc`.
- * null if `m` is not an event line (normal rendering applies). An unknown kind keeps the
- * server's text (`neutre`).
- */
 /** @param {ThreadLine | null | undefined} m @returns {EventRendering | null} */
 export function eventRendering(m) {
   if (!m || m.kind !== 'system') return null;
@@ -121,9 +67,6 @@ export function eventRendering(m) {
 }
 
 
-/**
- * The line of an event group: the sentence of the sequence, or that of the kind alone. Pure.
- */
 /** @param {ThreadLine[]} members @returns {EventRendering | null} */
 function groupRendering(members) {
   const first = members[0];
@@ -133,9 +76,6 @@ function groupRendering(members) {
     if (rendered) return rendered;
   }
 
-  // -- merged sequences
-  // -------------------------------------------------------------------------
-  // The arrival of a spawned session: "X a rejoint le fil — lancée par Y".
   const invitationData = members.find(invitationByLaunch);
   if (invitationData) {
     const launch = members.find((m) => m.event === 'launch');
@@ -144,7 +84,6 @@ function groupRendering(members) {
     return { famille: 'arrivee', ton: 'live', qui: who,
       texte: tp('ev.joined_thread', { qui: who }) + launchedBy + becauseNote(payload(invitationData)) + chainNote(payload(invitationData)) };
   }
-  // The end of a session: "X terminée par Y et sortie du fil".
   const endDone = members.find((m) => m.event === 'end_done');
   const endRequested = members.find((m) => m.event === 'end_requested');
   const withdrawal = members.find(withdrawalBySystem);
@@ -155,15 +94,12 @@ function groupRendering(members) {
     return { famille: 'sortie', ton: null, qui: session,
       texte: tp('ev.ended', { qui: session }) + par + (withdrawal ? tp('ev.and_left') : '') };
   }
-  // The opening of the thread and its goal: "Emma a ouvert le fil — but : « … »".
   const goal = members.find((m) => m.event === 'goal');
   if (goal && first.event === 'opened') {
     const who = readableName(actorName(d));
     return { famille: 'fil', ton: null, qui: who,
       texte: tp('ev.opened_thread_goal', { qui: who, but: payload(goal).goal }) };
   }
-  // The withdrawn question: its line alone (the card is elsewhere), or the group card +
-  // line: the card keeps its place, reduced.
   if (first.event === 'request_withdrawn') return loneWithdrawnQuestionRendering(first);
   if (first.kind === 'request' && members.length > 1) {
     const withdrawn = members[1];
@@ -180,8 +116,6 @@ function groupRendering(members) {
     };
   }
 
-  // Consecutive file-addition pills for the same deck and author collapse into a single
-  // grouped pill summing their file counts.
   if (members.length > 1 && isDeckFileAddition(first)) {
     const totalFiles = members.reduce((sum, x) => sum + (Number(payload(x).files) || 0), 0);
     const lastPayload = payload(members[members.length - 1]);
@@ -190,18 +124,15 @@ function groupRendering(members) {
     return { famille: 'document', ton: 'accent', qui: who, texte: documentText(mergedData), mergedData };
   }
 
-  // The scheduling line of a wake-up carries no payload, and the API then leaves out its
-  // `event` too: recognized by its server sentence.
+  // Scheduled wake-up lines omit `event` and `event_data`; match server sentence.
   if (!first.event) {
     const scheduled = scheduledWakeupRendering(first);
     if (scheduled) return scheduled;
   }
-  // -- kinds alone
   const renderer = first.event && Object.hasOwn(KIND_RENDERERS, first.event) ? KIND_RENDERERS[first.event] : null;
   const rendered = renderer ? renderer(d, first) : null;
   if (rendered) return rendered;
-  // An unknown kind, or an older line without an event: the server's text, as is (neutral
-  // rendering).
+  // Unknown or legacy lines without `event` fall back to neutral server text.
   return { famille: 'neutre', ton: null, qui: null,
     texte: (first && first.content) || '' };
 }
@@ -210,30 +141,17 @@ function groupRendering(members) {
 
 
 
-/**
- * The line of a human action on a block of a review deck: `block_status` (the decision) or
- * `block_remark`. Pure.
- */
 /** @param {ThreadLine | null | undefined} m @returns {boolean} */
 export function isBlockLine(m) {
   return !!m && m.kind === 'system'
     && (m.event === 'block_status' || m.event === 'block_remark');
 }
 
-/**
- * The line of the human's remark on a whole document: `document_remark`. Pure.
- */
 /** @param {ThreadLine | null | undefined} m @returns {boolean} */
 export function isDocumentRemarkLine(m) {
   return !!m && m.kind === 'system' && m.event === 'document_remark';
 }
 
-/**
- * The messages of a page as groups to render: sequences that make a single thing together
- * (`rendering` non-null), the others as they are (`rendering` null: the normal message rendering).
- * Each group: `{m, members, rendering}`: `m` is the representative (the anchor, the time),
- * `members` the whole sequence. Pure, tested with real data from the database.
- */
 /** @param {ThreadLine[] | null | undefined} items @returns {ThreadGroup[]} */
 export function mergeEvents(items) {
   /** @type {ThreadGroup[]} */
@@ -250,18 +168,11 @@ export function mergeEvents(items) {
   return out;
 }
 
-/**
- * The withdrawal of a question, read from a whole page: the card of a withdrawn request
- * takes the values of ITS `request_withdrawn` line (who (role) and reason) wherever it is in
- * the page (messages are often written between the question and its withdrawal), and the
- * line that has its card in the page is no longer rendered: the separate "Question retirée"
- * pill disappears. The line alone (card outside pages) stays a pill. Pure. Returns
- * `{valeurs: Map(idDemande -> {qui, raison}), absorbees: Set(line id)}`.
- */
+// Absorb `request_withdrawn` pills even when messages separate the request and its withdrawal.
 /** @param {ThreadGroup[] | null | undefined} groups */
 export function pageWithdrawals(groups) {
   const values = new Map();
-  const lines = new Map(); // request id -> id of the line that carries the withdrawal
+  const lines = new Map();
   for (const g of groups || []) {
     const m = g && g.m;
     if (m && m.event === 'request_withdrawn' && !(g.rendering && g.rendering.demande)) {
@@ -281,13 +192,7 @@ export function pageWithdrawals(groups) {
   return { valeurs: values, absorbees: absorbed };
 }
 
-/**
- * The question as the server would return it now that it is withdrawn. The open thread holds
- * its question in memory from before the withdrawal; without setting there the withdrawal of
- * ITS line (time and reason: what the server writes in the question at the time of the
- * action), the card rendered at the heartbeat stayed full, only reduced on reload. Pure,
- * does not touch the received question.
- */
+// Patch in-memory request on withdrawal so poll renders reduced card without refetching.
 /**
  * @template {object} T
  * @param {T} question
@@ -299,11 +204,7 @@ export function withdrawnQuestion(question, line) {
   return Object.assign({}, question, { removed_at: line.created_at, removal_reason: d.reason || null });
 }
 
-/**
- * A human's answer arrives, and the question in memory dates from before it. Set its answer
- * on it (as `withdrawnQuestion` sets the withdrawal): the card loses its answer controls.
- * Pure, touches neither the question nor the answer received.
- */
+// Mark in-memory request answered immediately without waiting for poll refetch.
 /**
  * @template {object} T
  * @param {T} question
@@ -314,40 +215,31 @@ export function answeredQuestion(question, answer) {
   return Object.assign({}, question, { answered_at: answer.created_at });
 }
 
-/**
- * Does the current group accept `m` as a continuation? Pure. The group of a question
- * (rendering still null) only accepts its withdrawal line.
- */
 /** @param {ThreadGroup} group @param {ThreadLine} m @returns {boolean} */
 function groupAccepts(group, m) {
   const firstOnes = group.members;
   const first = firstOnes[0];
   const events = firstOnes.map((x) => x.event);
-  if (!eventRendering(m)) return false; // a normal message closes any group
+  if (!eventRendering(m)) return false;
   if (!group.rendering) {
     return first.kind === 'request' && firstOnes.length === 1
       && m.event === 'request_withdrawn' && payload(m).request_id === first.id;
   }
-  // Arrival: spawn, then spawn done, then entry.
   if (events.includes('launch')) {
     return (firstOnes.length === 1 && (m.event === 'launch_done' || invitationByLaunch(m)))
       || (firstOnes.length === 2 && events.includes('launch_done') && invitationByLaunch(m));
   }
   if (invitationByLaunch(first)) return false;
-  // End: end requested, then end done, then removal by the system.
   if (events.includes('end_requested') || events.includes('end_done')) {
     if (events.includes('end_done')) return firstOnes.length === 2 && withdrawalBySystem(m);
     return m.event === 'end_done' || withdrawalBySystem(m);
   }
   if (withdrawalBySystem(first)) return false;
-  // Opening followed by its goal.
   if (first.event === 'opened') return firstOnes.length === 1 && m.event === 'goal';
-  // Withdrawn question: the card, then its line.
   if (first.kind === 'request') {
     return firstOnes.length === 1 && m.event === 'request_withdrawn'
       && payload(m).request_id === first.id;
   }
-  // Consecutive file-addition pills for the same deck and author.
   if (isDeckFileAddition(first) && isDeckFileAddition(m)) {
     const d1 = payload(first);
     const d2 = payload(m);
@@ -358,18 +250,6 @@ function groupAccepts(group, m) {
 }
 
 /**
- * Classifies a system line into 3 levels of attention (the proposal the user chose):
- *  - `action` (Level 1, double-decker cyan pill): new review deck to decide, files added to
- *    a deck to decide, new document or new version deposited for the human (never a
- *    `--note`, never one's own feedback/archives/deletions).
- *  - `alerte` (Level 2, double-decker amber pill): session blocked on exhausted credit,
- *    spawn/end failure, automatic closing when cold, expired invitation.
- *  - `null` (Level 3): stays a discreet 1-line pill (handoffs, human feedback,
- *    entries/exits, renames, efforts, ⏳…).
- *  Returns `{ niveau, qui, action, sousTitre }` or `null`. Pure.
- */
-/**
- * The alert of a launch that failed: the breaker of automatic handoffs says its own sentence.
  * @param {EventPayload} d
  */
 function launchFailedAlert(d) {
@@ -383,7 +263,6 @@ function launchFailedAlert(d) {
 }
 
 /**
- * The alert of an end that failed: before any session was known, only the action is.
  * @param {EventPayload} d
  */
 function endFailedAlert(d) {
@@ -395,10 +274,7 @@ function endFailedAlert(d) {
     subtitle: d.reason || null };
 }
 
-/**
- * Whether `m` is a file-addition pill for a document currently in `draft` state.
- * Draft file additions are hidden in the thread view; historical pills without a draft state stay visible.
- */
+// Hide draft file additions in thread view; keep legacy pills lacking state.
 /**
  * @param {ThreadLine | null | undefined} m
  * @param {DocState | null} [docState]
@@ -412,13 +288,11 @@ export function isDraftFilePill(m, docState = null) {
 }
 
 /**
- * The line of an event: level, who, what, and for a document ready for review its nature, round
- * and attachments.
  * @typedef {object} EventLevel
  * @property {string} niveau
  * @property {string | null} qui
  * @property {string} action
- * @property {string | null} subtitle a text, or null
+ * @property {string | null} subtitle
  * @property {string} [nature]
  * @property {number | null} [round]
  * @property {number[]} [attachmentIds]
@@ -435,8 +309,7 @@ export function classifyEvent(m, docState = null) {
   if (m.event === 'document') {
     if (d.feedback || d.archive_action || d.pin_action || d.deleted || d.audience === 'note') return null;
     if (isDraftFilePill(m, docState)) return null;
-    // A document or deck already decided / filed / archived / empty, or a deck opening
-    // followed by files added to the same deck, goes back down to a discreet Level 3 pill.
+    // Demote settled docs/decks and followed deck openings to discreet pills.
     if (docState && docState.settled) return null;
     const who = readableName(actorName(d));
     const title = d.title || null;
@@ -538,9 +411,6 @@ export function classifyEvent(m, docState = null) {
   return null;
 }
 
-/**
- * Returns whether an `invite_pending` event targets the currently signed-in user as owner.
- */
 /**
  * @param {{owner_user_id?: number | string | null, owner_name?: string | null} | null | undefined} eventData
  * @param {{id?: number | string | null, display_name?: string | null, login?: string | null} | null | undefined} currentUser
