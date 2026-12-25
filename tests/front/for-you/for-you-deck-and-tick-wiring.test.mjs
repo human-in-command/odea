@@ -8,7 +8,7 @@ installDom();
 globalThis.window.addEventListener = (type) => listened.push(type);
 globalThis.addEventListener ??= (type) => listened.push(type);
 globalThis.removeEventListener ??= () => {};
-const { dressCard } = await import('../../../web/js/for-you/for-you-card.js');
+const { dressCard, fitCard } = await import('../../../web/js/for-you/for-you-card.js');
 const { deckCard } = await import('../../../web/js/for-you/for-you-deck.js');
 const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.js');
 await import('../../../web/js/for-you/for-you-frieze.js');
@@ -85,6 +85,34 @@ test('an answer settled by an automatic rule is ticked in the grey of the automa
   }
 });
 
-test('the wide screen measures the open card again when the panels are read', () => {
+test('the wide screen listens for the panel-read event that draws the open card again', () => {
   assert.ok(listened.includes('pt-boards-read'), 'the screen listens for the event of the panel list');
+});
+
+test('an open card whose panel list is filled is measured again and grows to hold it', () => {
+  const { dom, restore } = installDom();
+  try {
+    const card = dom.makeEl('article');
+    card.classList.add('pt-card', 'pt-fr-shown');
+    const body = dom.makeEl('div');
+    body.classList.add('pt-cbody');
+    card.appendChild(body);
+    Object.defineProperty(card, 'scrollHeight', { get: () => 300 + 22 * card.querySelectorAll('.pt-dk-panel').length });
+    const layout = { zone: 660, narrow: false, cardWidth: 700 };
+    const before = fitCard(card, layout);
+    const panels = dom.makeEl('ul');
+    panels.classList.add('pt-dk-panels');
+    for (let i = 0; i < 13; i++) {
+      const li = dom.makeEl('li');
+      li.classList.add('pt-dk-panel');
+      li.textContent = `Panel ${i + 1}`;
+      panels.appendChild(li);
+    }
+    card.appendChild(panels);
+    const after = fitCard(card, layout);
+    assert.equal(before, 452);
+    assert.equal(after, 586, 'the card holds the thirteen panels: its height follows the content');
+  } finally {
+    restore();
+  }
 });
