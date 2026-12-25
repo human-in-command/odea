@@ -1,0 +1,486 @@
+package postgres
+
+import "strings"
+
+func ForYouHistoryEntriesQueryForExplain() string {
+	return forYouHistoryEntriesQuery()
+}
+
+func forYouHistoryEntriesQuery() string {
+	return strings.Join([]string{
+		"SELECT * FROM (" + forYouHistoryDecksBranchSQL + ") AS decks_hist",
+		"UNION ALL",
+		"SELECT * FROM (" + forYouHistoryPermissionsBranchSQL + ") AS perms_hist",
+		"UNION ALL",
+		"SELECT * FROM (" + forYouHistoryConsentsBranchSQL + ") AS consents_hist",
+		"UNION ALL",
+		"SELECT * FROM (" + forYouHistoryJoinRequestsBranchSQL + ") AS joins_hist",
+		"UNION ALL",
+		"SELECT * FROM (" + forYouHistoryEnrollmentsBranchSQL + ") AS enrolls_hist",
+		"UNION ALL",
+		"SELECT * FROM (" + forYouHistoryAgentInvitesBranchSQL + ") AS invites_hist",
+		"UNION ALL",
+		"SELECT * FROM (" + forYouHistoryGatewaysBranchSQL + ") AS gateways_hist",
+		"UNION ALL",
+		"SELECT * FROM (" + forYouHistoryAlertsBranchSQL + ") AS alerts_hist",
+		"ORDER BY decided_at DESC, kind ASC, id DESC",
+	}, "\n")
+}
+
+var forYouHistoryDecksBranchSQL = `
+	SELECT 'deck'::text AS kind,
+	       d.id,
+	       d.nature AS sub_state,
+	       CASE
+	           WHEN d.answered_round IS NOT NULL
+	            AND d.answered_round = CASE WHEN d.state = 'draft' AND d.round > 1 THEN d.round - 1 ELSE d.round END
+	           THEN 'answered'
+	           WHEN t.state IN ('closed', 'ferme') AND dr.filed_at IS NULL AND d.state <> 'reviewed' THEN 'expired'
+	           ELSE 'seen'
+	       END AS raw_outcome,
+	       d.title,
+	       COALESCE(d.question, '') AS summary,
+	       ''::text AS detail,
+	       CASE
+	           WHEN oa.id IS NULL THEN ''
+	           WHEN gw.id IS NOT NULL THEN gw.name
+	           WHEN oa.agent_type = 'human' THEN oa.name || '@odea'
+	           WHEN om.owner_user_id = $1 OR om.owner_user_id IS NULL THEN COALESCE(oa.name || '@' || om.name, oa.name)
+	           ELSE oa.name
+	       END AS actor_handle,
+	       COALESCE(oa.id, 0)::bigint AS actor_id,
+	       COALESCE(oa.agent_type, '') AS actor_type,
+	       COALESCE(oa.user_id, om.owner_user_id, 0)::bigint AS actor_owner_id,
+	       COALESCE(NULLIF(ou.display_name, ''), ou.login, '') AS actor_owner_name,
+	       (gw.id IS NOT NULL) AS actor_is_guest,
+	       CASE WHEN om.owner_user_id = $1 OR om.owner_user_id IS NULL THEN cs.code ELSE NULL END AS actor_session_code,
+	       cs.role AS actor_session_role,
+	       CASE WHEN om.owner_user_id = $1 OR om.owner_user_id IS NULL THEN NULLIF(oa.repo, '') ELSE NULL END AS actor_repo,
+	       CASE WHEN dr.filed_at IS NOT NULL THEN COALESCE(NULLIF(u1.display_name, ''), u1.login, '') ELSE '' END AS decided_by,
+	       (dr.filed_at IS NOT NULL) AS decided_by_me,
+	       NULL::bigint AS machine_id,
+	       ''::text AS machine_name,
+	       ''::text AS tool,
+	       t.thread_id::bigint AS thread_id,
+	       t.subject AS thread_subject,
+	       t.team_id AS thread_team_id,
+	       NULL::bigint AS session_id,
+	       NULL::bigint AS repository_id,
+	       ''::text AS repository_key,
+	       '{}'::text[] AS spaces,
+	       FALSE AS all_spaces,
+	       COALESCE(d.answered_round, d.round)::int AS int1,
+	       NULL::int AS int2,
+	       (SELECT COUNT(*)::int FROM blocks b WHERE b.deck_id = d.id AND b.archived_at IS NULL AND b.panel_id IS NULL AND b.type <> 'section') AS int3,
+	       (SELECT COUNT(*)::int FROM blocks b WHERE b.deck_id = d.id AND b.archived_at IS NULL AND b.panel_id IS NULL AND b.type <> 'section'
+	         AND b.status IS NOT NULL AND lower(btrim(b.status)) NOT IN ('', 'to_review', 'a_voir')) AS int4,
+	       ''::text AS user_code,
+	       ''::text AS requested_ip,
+	       rc.slot AS color_slot,
+	       rc.color AS color_hex,
+	       COALESCE(d.ready_at, d.created_at) AS created_at,
+	       CASE
+	           WHEN d.state = 'reviewed' OR (d.state = 'draft' AND d.round > 1 AND d.answered_round = d.round - 1)
+	           THEN COALESCE(d.reviewed_at, dr.filed_at, t.closed_at, d.ready_at, d.created_at)
+	           ELSE COALESCE(dr.filed_at, t.closed_at, d.ready_at, d.created_at)
+	       END AS decided_at
+	FROM decks d
+	JOIN LATERAL (
+	    SELECT dt.thread_id, t2.subject, t2.team_id, t2.state, t2.closed_at
+	    FROM deck_threads dt
+	    JOIN threads t2 ON t2.id = dt.thread_id
+	    WHERE dt.deck_id = d.id
+	      AND t2.state <> 'archived'
+	      AND ` + uiUserSeesThreadAliasSQL("t2") + `
+	    ORDER BY (t2.state = 'open') DESC, dt.is_origin DESC, dt.attached_at ASC, dt.thread_id ASC
+	    LIMIT 1
+	) t ON TRUE
+	LEFT JOIN deck_reads dr ON dr.deck_id = d.id AND dr.user_id = $1
+	LEFT JOIN users u1 ON u1.id = $1
+	LEFT JOIN agents oa ON oa.id = d.owner_agent
+	LEFT JOIN machines om ON om.id = oa.machine_id
+	LEFT JOIN users ou ON ou.id = COALESCE(oa.user_id, om.owner_user_id)
+	LEFT JOIN sessions cs ON cs.id = d.created_session
+	LEFT JOIN gateways gw ON gw.agent_id = d.owner_agent AND gw.thread_id = t.thread_id
+	LEFT JOIN repo_colors rc ON rc.owner_user_id = $1 AND rc.repo = oa.repo
+	  AND (om.owner_user_id = $1 OR om.owner_user_id IS NULL)
+	  AND oa.repo NOT IN ('', 'aucun')
+	WHERE d.archived_at IS NULL
+	  AND d.audience <> 'agents'
+	  AND (
+	      d.state = 'reviewed'
+	      OR (d.state = 'draft' AND d.round > 1 AND d.answered_round = d.round - 1)
+	      OR (dr.filed_at IS NOT NULL AND (d.ready_at IS NULL OR d.ready_at <= dr.filed_at))
+	      OR (t.state IN ('closed', 'ferme') AND d.state <> 'draft')
+	  )
+	ORDER BY decided_at DESC, d.id DESC
+	LIMIT $3
+`
+
+const forYouHistoryPermissionsBranchSQL = `
+	SELECT 'permission'::text AS kind,
+	       pr.id,
+	       pr.kind AS sub_state,
+	       pr.state AS raw_outcome,
+	       COALESCE(NULLIF(pr.tool, ''), pr.kind) AS title,
+	       COALESCE(pr.reason, '') AS summary,
+	       COALESCE(pr.decision, '') AS detail,
+	       a.name || '@' || m.name AS actor_handle,
+	       a.id AS actor_id,
+	       COALESCE(a.agent_type, '') AS actor_type,
+	       m.owner_user_id AS actor_owner_id,
+	       ''::text AS actor_owner_name,
+	       FALSE AS actor_is_guest,
+	       s.code AS actor_session_code,
+	       s.role AS actor_session_role,
+	       NULLIF(a.repo, '') AS actor_repo,
+	       COALESCE(pr.decided_by, '') AS decided_by,
+	       (pr.state IN ('allowed', 'denied')) AS decided_by_me,
+	       pr.machine_id::bigint AS machine_id,
+	       m.name AS machine_name,
+	       COALESCE(pr.tool, '') AS tool,
+	       NULL::bigint AS thread_id,
+	       ''::text AS thread_subject,
+	       NULL::bigint AS thread_team_id,
+	       pr.session_id::bigint AS session_id,
+	       NULL::bigint AS repository_id,
+	       ''::text AS repository_key,
+	       '{}'::text[] AS spaces,
+	       FALSE AS all_spaces,
+	       NULL::int AS int1,
+	       NULL::int AS int2,
+	       0::int AS int3,
+	       0::int AS int4,
+	       ''::text AS user_code,
+	       ''::text AS requested_ip,
+	       rc.slot AS color_slot,
+	       rc.color AS color_hex,
+	       COALESCE(pr.since, pr.created_at) AS created_at,
+	       COALESCE(pr.decided_at, pr.updated_at, pr.created_at) AS decided_at
+	FROM permission_requests pr
+	JOIN sessions s ON s.id = pr.session_id
+	JOIN agents a ON a.id = s.agent_id
+	JOIN machines m ON m.id = pr.machine_id
+	LEFT JOIN repo_colors rc ON rc.owner_user_id = $1 AND rc.repo = a.repo AND a.repo NOT IN ('', 'aucun')
+	WHERE m.owner_user_id = $1
+	  AND (pr.state <> 'open' OR pr.decided_at IS NOT NULL)
+	ORDER BY decided_at DESC, pr.id DESC
+	LIMIT $3
+`
+
+const forYouHistoryConsentsBranchSQL = `
+	SELECT 'launch_consent'::text AS kind,
+	       act.id,
+	       act.state AS sub_state,
+	       act.state AS raw_outcome,
+	       COALESCE(NULLIF(i.tool, ''), NULLIF(act.parameters->>'tool', ''), 'tool') AS title,
+	       COALESCE(NULLIF(act.result->>'error', ''), NULLIF(act.result->>'message', ''), '') AS summary,
+	       ''::text AS detail,
+	       ''::text AS actor_handle,
+	       0::bigint AS actor_id,
+	       ''::text AS actor_type,
+	       m.owner_user_id AS actor_owner_id,
+	       ''::text AS actor_owner_name,
+	       FALSE AS actor_is_guest,
+	       NULL::text AS actor_session_code,
+	       NULL::text AS actor_session_role,
+	       NULL::text AS actor_repo,
+	       CASE WHEN act.requester_kind = 'operator' AND act.state IN ('done', 'rejected') THEN act.requester_handle ELSE '' END AS decided_by,
+	       COALESCE((act.requester_kind = 'operator' AND act.state IN ('done', 'rejected')), FALSE) AS decided_by_me,
+	       m.id::bigint AS machine_id,
+	       m.name AS machine_name,
+	       COALESCE(NULLIF(i.tool, ''), NULLIF(act.parameters->>'tool', ''), '') AS tool,
+	       NULL::bigint AS thread_id,
+	       ''::text AS thread_subject,
+	       NULL::bigint AS thread_team_id,
+	       NULL::bigint AS session_id,
+	       NULL::bigint AS repository_id,
+	       ''::text AS repository_key,
+	       '{}'::text[] AS spaces,
+	       FALSE AS all_spaces,
+	       NULL::int AS int1,
+	       NULL::int AS int2,
+	       0::int AS int3,
+	       0::int AS int4,
+	       ''::text AS user_code,
+	       ''::text AS requested_ip,
+	       NULL::int AS color_slot,
+	       NULL::text AS color_hex,
+	       act.requested_at AS created_at,
+	       COALESCE(act.finished_at, act.requested_at) AS decided_at
+	FROM actions act
+	JOIN installations i ON i.id = act.target_installation_id
+	JOIN machines m ON m.id = i.machine_id
+	WHERE m.owner_user_id = $1
+	  AND act.type = $4
+	  AND act.state NOT IN ('requested', 'in_progress')
+	ORDER BY decided_at DESC, act.id DESC
+	LIMIT $3
+`
+
+const forYouHistoryJoinRequestsBranchSQL = `
+	SELECT 'join_request'::text AS kind,
+	       er.id,
+	       er.state AS sub_state,
+	       er.state AS raw_outcome,
+	       t.subject AS title,
+	       er.reason AS summary,
+	       COALESCE(er.decision_note, '') AS detail,
+	       CASE
+	           WHEN gw.id IS NOT NULL THEN gw.name
+	           WHEN a.agent_type = 'human' THEN a.name || '@odea'
+	           WHEN m.owner_user_id = $1 THEN a.name || '@' || m.name
+	           ELSE a.name
+	       END AS actor_handle,
+	       a.id AS actor_id,
+	       COALESCE(a.agent_type, '') AS actor_type,
+	       COALESCE(a.user_id, m.owner_user_id, 0)::bigint AS actor_owner_id,
+	       COALESCE(NULLIF(ou.display_name, ''), ou.login, '') AS actor_owner_name,
+	       (gw.id IS NOT NULL) AS actor_is_guest,
+	       CASE WHEN m.owner_user_id = $1 THEN s.code ELSE NULL END AS actor_session_code,
+	       s.role AS actor_session_role,
+	       CASE WHEN m.owner_user_id = $1 THEN NULLIF(a.repo, '') ELSE NULL END AS actor_repo,
+	       COALESCE(NULLIF(du.display_name, ''), du.login, '') AS decided_by,
+	       COALESCE(er.decided_by = $1, FALSE) AS decided_by_me,
+	       CASE WHEN m.owner_user_id = $1 THEN m.id ELSE NULL END::bigint AS machine_id,
+	       CASE WHEN m.owner_user_id = $1 THEN m.name ELSE '' END AS machine_name,
+	       ''::text AS tool,
+	       er.thread_id::bigint AS thread_id,
+	       t.subject AS thread_subject,
+	       t.team_id AS thread_team_id,
+	       er.session_id::bigint AS session_id,
+	       NULL::bigint AS repository_id,
+	       ''::text AS repository_key,
+	       '{}'::text[] AS spaces,
+	       FALSE AS all_spaces,
+	       NULL::int AS int1,
+	       NULL::int AS int2,
+	       0::int AS int3,
+	       0::int AS int4,
+	       ''::text AS user_code,
+	       ''::text AS requested_ip,
+	       rc.slot AS color_slot,
+	       rc.color AS color_hex,
+	       er.created_at AS created_at,
+	       er.resolved_at AS decided_at
+	FROM entry_requests er
+	JOIN threads t ON t.id = er.thread_id
+	JOIN agents a ON a.id = er.agent_id
+	JOIN machines m ON m.id = a.machine_id
+	LEFT JOIN users ou ON ou.id = COALESCE(a.user_id, m.owner_user_id)
+	LEFT JOIN sessions s ON s.id = er.session_id
+	LEFT JOIN users du ON du.id = er.decided_by
+	LEFT JOIN gateways gw ON gw.agent_id = er.agent_id AND gw.thread_id = er.thread_id
+	LEFT JOIN repo_colors rc ON rc.owner_user_id = $1 AND rc.repo = a.repo
+	  AND m.owner_user_id = $1 AND a.repo NOT IN ('', 'aucun')
+	WHERE er.resolved_at IS NOT NULL
+	  AND t.state NOT IN ('archived', 'archive')
+	  AND ` + uiUserSeesThreadSQL + `
+	ORDER BY er.resolved_at DESC, er.id DESC
+	LIMIT $3
+`
+
+const forYouHistoryEnrollmentsBranchSQL = `
+	SELECT 'enrollment'::text AS kind,
+	       e.id,
+	       e.kind AS sub_state,
+	       e.state AS raw_outcome,
+	       e.machine_name AS title,
+	       ''::text AS summary,
+	       COALESCE(e.decision_note, '') AS detail,
+	       ''::text AS actor_handle,
+	       0::bigint AS actor_id,
+	       ''::text AS actor_type,
+	       COALESCE(e.owner_user_id, 0)::bigint AS actor_owner_id,
+	       ''::text AS actor_owner_name,
+	       FALSE AS actor_is_guest,
+	       NULL::text AS actor_session_code,
+	       NULL::text AS actor_session_role,
+	       NULL::text AS actor_repo,
+	       COALESCE(e.decided_by, '') AS decided_by,
+	       COALESCE((e.state IN ('approved', 'delivered', 'rejected') AND (
+	           (e.owner_user_id = $1 AND COALESCE(e.decided_by, '') = '')
+	           OR LOWER(COALESCE(e.decided_by, '')) IN (LOWER(COALESCE(u1.login, '')), LOWER(COALESCE(u1.login, '') || '@odea'), LOWER(COALESCE(u1.display_name, '')))
+	       )), FALSE) AS decided_by_me,
+	       NULL::bigint AS machine_id,
+	       e.machine_name AS machine_name,
+	       ''::text AS tool,
+	       NULL::bigint AS thread_id,
+	       ''::text AS thread_subject,
+	       NULL::bigint AS thread_team_id,
+	       NULL::bigint AS session_id,
+	       NULL::bigint AS repository_id,
+	       ''::text AS repository_key,
+	       '{}'::text[] AS spaces,
+	       FALSE AS all_spaces,
+	       NULL::int AS int1,
+	       NULL::int AS int2,
+	       0::int AS int3,
+	       0::int AS int4,
+	       e.user_code AS user_code,
+	       COALESCE(e.requested_ip, '') AS requested_ip,
+	       NULL::int AS color_slot,
+	       NULL::text AS color_hex,
+	       e.requested_at AS created_at,
+	       COALESCE(e.decided_at, e.delivered_at, e.expires_at, e.requested_at) AS decided_at
+	FROM enrollments e
+	LEFT JOIN users u1 ON u1.id = $1
+	WHERE e.state <> 'pending'
+	  AND (e.owner_user_id = $1 OR $2)
+	ORDER BY decided_at DESC, e.id DESC
+	LIMIT $3
+`
+
+const forYouHistoryAgentInvitesBranchSQL = `
+	SELECT 'agent_invite'::text AS kind,
+	       p.id,
+	       p.state AS sub_state,
+	       p.state AS raw_outcome,
+	       a.name || '@' || m.name AS title,
+	       p.reason AS summary,
+	       tm.name AS detail,
+	       p.requester_handle AS actor_handle,
+	       a.id AS actor_id,
+	       COALESCE(a.agent_type, '') AS actor_type,
+	       p.owner_user_id AS actor_owner_id,
+	       ''::text AS actor_owner_name,
+	       FALSE AS actor_is_guest,
+	       ts.code AS actor_session_code,
+	       ts.role AS actor_session_role,
+	       NULLIF(a.repo, '') AS actor_repo,
+	       COALESCE(NULLIF(du.display_name, ''), du.login, '') AS decided_by,
+	       COALESCE(p.decided_by = $1, FALSE) AS decided_by_me,
+	       m.id::bigint AS machine_id,
+	       m.name AS machine_name,
+	       ''::text AS tool,
+	       p.thread_id::bigint AS thread_id,
+	       t.subject AS thread_subject,
+	       p.team_id::bigint AS thread_team_id,
+	       p.target_session_id::bigint AS session_id,
+	       NULL::bigint AS repository_id,
+	       ''::text AS repository_key,
+	       '{}'::text[] AS spaces,
+	       FALSE AS all_spaces,
+	       NULL::int AS int1,
+	       NULL::int AS int2,
+	       0::int AS int3,
+	       0::int AS int4,
+	       ''::text AS user_code,
+	       ''::text AS requested_ip,
+	       rc.slot AS color_slot,
+	       rc.color AS color_hex,
+	       p.created_at AS created_at,
+	       COALESCE(p.decided_at, p.created_at) AS decided_at
+	FROM pending_agent_invites p
+	JOIN threads t ON t.id = p.thread_id
+	JOIN teams tm ON tm.id = p.team_id
+	JOIN agents a ON a.id = p.target_agent_id
+	JOIN machines m ON m.id = a.machine_id
+	LEFT JOIN sessions ts ON ts.id = p.target_session_id
+	LEFT JOIN users du ON du.id = p.decided_by
+	LEFT JOIN repo_colors rc ON rc.owner_user_id = $1 AND rc.repo = a.repo AND a.repo NOT IN ('', 'aucun')
+	WHERE p.owner_user_id = $1
+	  AND p.state <> 'pending'
+	  AND t.state NOT IN ('archived', 'archive')
+	ORDER BY decided_at DESC, p.id DESC
+	LIMIT $3
+`
+
+const forYouHistoryGatewaysBranchSQL = `
+	SELECT 'gateway_proposal'::text AS kind,
+	       g.id,
+	       g.action AS sub_state,
+	       g.state AS raw_outcome,
+	       g.name AS title,
+	       g.reason AS summary,
+	       g.permissions AS detail,
+	       g.requester_handle AS actor_handle,
+	       0::bigint AS actor_id,
+	       ''::text AS actor_type,
+	       0::bigint AS actor_owner_id,
+	       ''::text AS actor_owner_name,
+	       FALSE AS actor_is_guest,
+	       NULL::text AS actor_session_code,
+	       NULL::text AS actor_session_role,
+	       NULL::text AS actor_repo,
+	       COALESCE(NULLIF(du.display_name, ''), du.login, '') AS decided_by,
+	       COALESCE(g.decided_by = $1, FALSE) AS decided_by_me,
+	       NULL::bigint AS machine_id,
+	       ''::text AS machine_name,
+	       ''::text AS tool,
+	       g.thread_id::bigint AS thread_id,
+	       t.subject AS thread_subject,
+	       t.team_id AS thread_team_id,
+	       NULL::bigint AS session_id,
+	       NULL::bigint AS repository_id,
+	       ''::text AS repository_key,
+	       '{}'::text[] AS spaces,
+	       FALSE AS all_spaces,
+	       g.duration_h::int AS int1,
+	       NULL::int AS int2,
+	       0::int AS int3,
+	       0::int AS int4,
+	       ''::text AS user_code,
+	       ''::text AS requested_ip,
+	       NULL::int AS color_slot,
+	       NULL::text AS color_hex,
+	       g.created_at AS created_at,
+	       COALESCE(g.decided_at, g.created_at) AS decided_at
+	FROM gateway_proposals g
+	JOIN threads t ON t.id = g.thread_id
+	LEFT JOIN users du ON du.id = g.decided_by
+	WHERE g.state <> 'pending'
+	  AND t.state NOT IN ('archived', 'archive')
+	  AND ` + uiUserSeesThreadSQL + `
+	ORDER BY decided_at DESC, g.id DESC
+	LIMIT $3
+`
+
+const forYouHistoryAlertsBranchSQL = `
+	SELECT 'project_alert'::text AS kind,
+	       a.id,
+	       a.kind AS sub_state,
+	       COALESCE(a.resolution, 'kept') AS raw_outcome,
+	       r.display_name AS title,
+	       a.reason AS summary,
+	       ''::text AS detail,
+	       a.actor_label AS actor_handle,
+	       0::bigint AS actor_id,
+	       ''::text AS actor_type,
+	       a.owner_user_id AS actor_owner_id,
+	       ''::text AS actor_owner_name,
+	       FALSE AS actor_is_guest,
+	       NULL::text AS actor_session_code,
+	       NULL::text AS actor_session_role,
+	       NULLIF(r.display_name, '') AS actor_repo,
+	       COALESCE(a.resolved_by, '') AS decided_by,
+	       COALESCE(a.resolution IN ('kept', 'restored'), FALSE) AS decided_by_me,
+	       NULL::bigint AS machine_id,
+	       ''::text AS machine_name,
+	       ''::text AS tool,
+	       NULL::bigint AS thread_id,
+	       ''::text AS thread_subject,
+	       NULL::bigint AS thread_team_id,
+	       NULL::bigint AS session_id,
+	       a.repository_id::bigint AS repository_id,
+	       r.canonical_key AS repository_key,
+	       ARRAY(SELECT s.key FROM repository_spaces rs JOIN spaces s ON s.id = rs.space_id WHERE rs.repository_id = r.id ORDER BY s.key ASC) AS spaces,
+	       r.all_spaces AS all_spaces,
+	       a.base_version::int AS int1,
+	       a.new_version::int AS int2,
+	       0::int AS int3,
+	       0::int AS int4,
+	       ''::text AS user_code,
+	       ''::text AS requested_ip,
+	       rc.slot AS color_slot,
+	       rc.color AS color_hex,
+	       a.created_at AS created_at,
+	       a.resolved_at AS decided_at
+	FROM repository_alerts a
+	JOIN repositories r ON r.id = a.repository_id
+	LEFT JOIN repo_colors rc ON rc.owner_user_id = $1 AND rc.repo = r.display_name
+	WHERE a.owner_user_id = $1
+	  AND a.resolved_at IS NOT NULL
+	ORDER BY a.resolved_at DESC, a.id DESC
+	LIMIT $3
+`

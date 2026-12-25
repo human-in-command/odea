@@ -66,7 +66,7 @@ func (r *entryMandateStubRepo) InsertSignalBreadcrumb(_ context.Context, toAgent
 func (r *entryMandateStubRepo) ListPendingEntryRequests(context.Context, int64) ([]messagingports.PendingEntryRequestRow, error) {
 	return r.pending, nil
 }
-func (r *entryMandateStubRepo) DeleteEntryRequest(_ context.Context, reqID int64) error {
+func (r *entryMandateStubRepo) RejectPendingEntryRequest(_ context.Context, reqID int64, _ *int64) error {
 	r.deletedReqID = reqID
 	return nil
 }

@@ -197,3 +197,61 @@ func TestQuestionCloserOfReadsTheRecordedAgent(t *testing.T) {
 		t.Errorf("another agent: %q", got)
 	}
 }
+
+func TestForYouHistoryEntryOfAndSpaceFiltering(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 1, 2, 4, 0, 0, 0, time.UTC)
+	tid := int64(42)
+	sid := int64(77)
+	mid := int64(5)
+	rid := int64(9)
+	repo := "odea"
+	row := uiports.UIForYouHistoryEntryRow{
+		Kind:              apiv3.ForYouHistoryKindDeck,
+		ID:                11,
+		Outcome:           apiv3.ForYouHistoryOutcomeAnswered,
+		SubState:          "decide",
+		Title:             "Review deck",
+		Summary:           "Approve layout?",
+		ActorHandle:       "claude@box",
+		ActorRepo:         &repo,
+		DecidedBy:         "Sam",
+		DecidedByMe:       true,
+		ThreadID:          &tid,
+		ThreadSubject:     "UI",
+		DeckBlocksTotal:   3,
+		DeckBlocksDecided: 3,
+		CreatedAt:         now.Add(-time.Hour),
+		DecidedAt:         now,
+	}
+	got := ForYouHistoryEntryOf(row)
+	if got.Kind != apiv3.ForYouHistoryKindDeck || got.Outcome != apiv3.ForYouHistoryOutcomeAnswered || got.ColorSlot == nil || !got.DecidedByMe {
+		t.Fatalf("unexpected entry JSON: %+v", got)
+	}
+	if got.SpacedThreadID() != 42 {
+		t.Fatalf("SpacedThreadID = %d, want 42", got.SpacedThreadID())
+	}
+
+	perm := ForYouHistoryEntryOf(uiports.UIForYouHistoryEntryRow{
+		Kind: apiv3.ForYouHistoryKindPermission, ID: 2, Outcome: apiv3.ForYouHistoryOutcomeApproved,
+		Title: "Bash", SessionID: &sid, MachineID: &mid, CreatedAt: now, DecidedAt: now,
+		Spaces: []string{"personal"},
+	})
+	alert := ForYouHistoryEntryOf(uiports.UIForYouHistoryEntryRow{
+		Kind: apiv3.ForYouHistoryKindProjectAlert, ID: 3, Outcome: apiv3.ForYouHistoryOutcomeKept,
+		Title: "odea", RepositoryID: &rid, CreatedAt: now, DecidedAt: now,
+		Spaces: []string{"work"},
+	})
+	enroll := ForYouHistoryEntryOf(uiports.UIForYouHistoryEntryRow{
+		Kind: apiv3.ForYouHistoryKindEnrollment, ID: 4, Outcome: apiv3.ForYouHistoryOutcomeApproved,
+		Title: "laptop", CreatedAt: now, DecidedAt: now,
+	})
+	consent := ForYouHistoryEntryOf(uiports.UIForYouHistoryEntryRow{
+		Kind: apiv3.ForYouHistoryKindLaunchConsent, ID: 5, Outcome: apiv3.ForYouHistoryOutcomeApproved,
+		Title: "claude-code", MachineID: &mid, CreatedAt: now, DecidedAt: now,
+	})
+	kept := filterHistoryEntriesBySpace([]ForYouHistoryEntryJSON{perm, alert, enroll, consent}, "work")
+	if len(kept) != 3 || kept[0].Kind != apiv3.ForYouHistoryKindProjectAlert || kept[1].Kind != apiv3.ForYouHistoryKindEnrollment || kept[2].Kind != apiv3.ForYouHistoryKindLaunchConsent {
+		t.Fatalf("filtered entries = %+v, want alert, enroll, consent", kept)
+	}
+}

@@ -266,6 +266,17 @@
 .pt-fr-words.by-you { border-left-color: var(--or-2, var(--warn)); }
 .pt-fr-corrected { margin: 0; color: var(--text); }
 .pt-fr-open { align-self: flex-start; }
+@media (min-width: 1280px) {
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-oc:not(:has(> .pt-oc-side)) { grid-template-columns: minmax(0, 1fr); }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-oc:not(:has(> .pt-oc-side)) > .pt-oc-text { padding-right: 0; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-oc:not(:has(> .pt-oc-side)) > .pt-oc-text > .pt-cbody { flex: 0 1 auto; }
+}
+.pt-fr-past-entry .pt-fr-open { margin-top: 10px; }
+.pt-fr-facts { display: grid; gap: 8px; margin: 4px 0 0; }
+.pt-fr-fact { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 12px; align-items: baseline; font-size: 13.5px; }
+.pt-fr-fact dt { margin: 0; font-size: 12px; color: var(--muted); }
+.pt-fr-fact dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.pt-fr-entry-summary { margin: 0 0 8px; font-size: 15px; line-height: 1.5; color: var(--text); }
 
 .pt-fr-failed { position: absolute; left: var(--list-left); top: 112px; width: var(--list-w); box-sizing: border-box; z-index: 4; display: flex; flex-wrap: wrap; align-items: center;
   gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); }

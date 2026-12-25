@@ -93,12 +93,14 @@ function columns(card) {
   let text = $(':scope > .pt-oc-text', card);
   if (!text) {
     text = h('div', { class: 'pt-oc-text' });
-    const side = h('div', { class: 'pt-oc-side' });
+    const singleColumn = card.matches('.pt-fr-past') && !card.querySelector('.pt-copts, .pt-fr-reply');
+    const side = singleColumn ? null : h('div', { class: 'pt-oc-side' });
     for (const child of /** @type {HTMLElement[]} */ ([...card.children])) {
       if (child.matches('.pt-stamp, .pt-actions, .pt-autos, .pt-cwho, .pt-fr-state, .pt-fr-thread-closed, .pt-ctitle')) continue;
-      (child.matches(SIDE) ? side : text).appendChild(child);
+      (side && child.matches(SIDE) ? side : text).appendChild(child);
     }
-    card.append(text, side);
+    card.append(text);
+    if (side && side.children.length) card.append(side);
   }
   // on a narrow screen a long title scrolls with its text; beside the list it spans both columns
   const title = $('.pt-ctitle', card);

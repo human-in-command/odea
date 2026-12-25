@@ -245,7 +245,12 @@ func (s *Service) RejectJoinRequest(ctx context.Context, actor domain.Actor, thr
 	if err != nil {
 		return RejectJoinRequestResult{}, err
 	}
-	if err := s.stores.ThreadEntryRequests.DeleteEntryRequest(ctx, chosen.ID); err != nil {
+	var decidedBy *int64
+	if actor.UserID > 0 {
+		uid := actor.UserID
+		decidedBy = &uid
+	}
+	if err := s.stores.ThreadEntryRequests.RejectPendingEntryRequest(ctx, chosen.ID, decidedBy); err != nil {
 		return RejectJoinRequestResult{}, err
 	}
 

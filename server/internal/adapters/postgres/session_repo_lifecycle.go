@@ -146,15 +146,8 @@ func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason 
 	}
 	_, _ = q.Exec(ctx, `DELETE FROM session_deliverers WHERE session_id = $1`, sessionID)
 	_, _ = q.Exec(ctx, `DELETE FROM turn_waits WHERE session_id = $1`, sessionID)
-	// Resolve pending join requests for this session without deleting the
-	// historical rows so ended sessions never remain actionable in For You.
-	if _, err := q.Exec(ctx, `
-		UPDATE entry_requests
-		SET resolved_at = COALESCE(resolved_at, $2)
-		WHERE session_id = $1
-		  AND resolved_at IS NULL
-	`, sessionID, now); err != nil {
-		return domain.SessionDetail{}, fmt.Errorf("resolve entry requests for session %d: %w", sessionID, err)
+	if err := expirePendingEntryRequestsForSession(ctx, q, sessionID, now); err != nil {
+		return domain.SessionDetail{}, err
 	}
 	if err := r.cleanupEndedSessionThreads(ctx, sessionID, reason, now); err != nil {
 		return domain.SessionDetail{}, err
@@ -550,6 +543,37 @@ func notifySoleRemainingParticipant(ctx context.Context, q Querier, th endedSess
 		VALUES ($1, $2, $3, 'signal', $4, $5)
 	`, sole.AgentID, sole.SessionID, th.id, soleLine, now); err != nil {
 		return fmt.Errorf("insert sole-thread breadcrumb on thread %d: %w", th.id, err)
+	}
+	return nil
+}
+
+func expirePendingEntryRequestsForSession(ctx context.Context, q Querier, sessionID int64, now time.Time) error {
+	if _, err := q.Exec(ctx, `
+		UPDATE entry_requests
+		SET state = CASE WHEN state = 'pending' THEN 'expired' ELSE state END,
+		    resolved_at = COALESCE(resolved_at, $2)
+		WHERE session_id = $1
+		  AND resolved_at IS NULL
+	`, sessionID, now); err != nil {
+		return fmt.Errorf("resolve entry requests for session %d: %w", sessionID, err)
+	}
+	return nil
+}
+
+func expirePendingEntryRequestsForMachine(ctx context.Context, q Querier, machineID int64, now time.Time) error {
+	if _, err := q.Exec(ctx, `
+		UPDATE entry_requests
+		SET state = CASE WHEN state = 'pending' THEN 'expired' ELSE state END,
+		    resolved_at = COALESCE(resolved_at, $2)
+		WHERE resolved_at IS NULL
+		  AND session_id IN (
+		      SELECT s.id
+		      FROM sessions s
+		      JOIN agents a ON a.id = s.agent_id
+		      WHERE a.machine_id = $1 AND s.ended_at IS NOT NULL
+		  )
+	`, machineID, now); err != nil {
+		return fmt.Errorf("resolve entry requests for machine %d: %w", machineID, err)
 	}
 	return nil
 }
