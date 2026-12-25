@@ -1,0 +1,73 @@
+// Odea v2 — the tidying of the Circuit: new places that start from those of now, and whether
+// the gain is worth the way the towers would travel.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TIDY, worthTidying } from '../../../web/js/network/network-circuit-tidy-pure.js';
+import { planCity, tidyCity } from '../../../web/js/network/network-city-plan-pure.js';
+import { linesCost, settle } from '../../../web/js/network/network-city-seating-pure.js';
+import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
+
+const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const session = (i) => ({ id: `s:${i}`, code: `${i}`, chain: `${i}`, launcher: i ? '0' : null, started: i + 1 });
+const day = (n = 24) => Array.from({ length: n }, (_, i) => session(i));
+/** Threads between sessions that were launched far apart. */
+const NETS = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, ends: [`s:${i + 1}`, `s:${i + 13}`] }));
+const RULE = { ...G5, nets: NETS, circuit: true };
+const places = (members, kept) => new Map(members.map((n) => [n.id, kept.seats.get(n.chain)]));
+/** The places of a day that filled one session at a time, as while the page stays open. */
+const filled = (members) => members.reduce((kept, _, i) => planCity(members.slice(0, i + 1).map((s) => ({ ...s })), RULE, kept).kept, undefined);
+
+test('a gain just under 10 % moves nothing, travel included', () => {
+  const travel = 10 / TIDY.TRAVEL;
+  assert.equal(TIDY.GAIN, 0.1);
+  assert.equal(worthTidying(1000, 890, travel), true);
+  assert.equal(worthTidying(1000, 891, travel), false);
+  assert.equal(worthTidying(1000, 890, travel + 1), false);
+  assert.equal(worthTidying(0, 0, 0), false, 'lines that cost nothing move nothing');
+});
+
+test('from the places of now, those who talk come closer and nobody overlaps', () => {
+  const line = new Map(Array.from({ length: 8 }, (_, i) => [`p${i}`, { x: i * 40 - 140, z: 0 }]));
+  const nets = [{ id: 'a', ends: ['p0', 'p7'] }, { id: 'b', ends: ['p1', 'p6'] }];
+  const rule = { R: 200, least: 30, travel: TIDY.TRAVEL };
+  const to = settle(line, nets, rule), all = [...to.values()];
+  assert.ok(linesCost(to, nets) < linesCost(line, nets) / 2);
+  for (const [i, p] of all.entries()) {
+    assert.ok(Math.hypot(p.x, p.z) <= rule.R + 1e-9);
+    for (const q of all.slice(i + 1)) assert.ok(far(p, q) >= rule.least - 1e-9);
+  }
+  assert.deepEqual(settle(line, nets, rule), to, 'the same places and threads give the same result');
+  assert.deepEqual(settle(line, [], rule), line, 'without a thread nothing moves');
+});
+
+test('a unit travelled counts: a dearer way keeps the sessions nearer their places', () => {
+  const kept = filled(day()), from = places(day(), kept);
+  const travelled = (travel) => {
+    const to = settle(from, NETS, { R: kept.size, least: 30, travel, crossing: 150 });
+    return [...to].reduce((sum, [id, p]) => sum + far(p, from.get(id)), 0);
+  };
+  assert.ok(travelled(4) < travelled(TIDY.TRAVEL));
+});
+
+test('a tidying shortens the lines of a day, keeps the ground and is then settled', () => {
+  const members = day(), kept = filled(members), was = structuredClone(kept);
+  const tidy = tidyCity(members.map((s) => ({ ...s })), RULE, kept);
+  assert.ok(tidy);
+  const length = (k) => linesCost(places(members, k), NETS, 0);
+  const crossings = (k) => linesCost(places(members, k), NETS, 1) - length(k);
+  assert.ok(length(tidy) < length(kept));
+  assert.ok(crossings(tidy) <= crossings(kept));
+  assert.equal(tidy.size, kept.size);
+  assert.deepEqual(kept, was, 'the places of now are left as they were');
+  assert.deepEqual(tidyCity(members.map((s) => ({ ...s })), RULE, kept), tidy);
+  assert.equal(tidyCity(members.map((s) => ({ ...s })), RULE, tidy), null);
+  assert.deepEqual(places(members, planCity(members.map((s) => ({ ...s })), RULE, tidy).kept), places(members, tidy));
+});
+
+test('who works changes no place, and a newcomer is placed before the search', () => {
+  const members = day(), kept = filled(members);
+  const busy = members.map((s, i) => ({ ...s, working: i % 2 === 0 }));
+  assert.deepEqual(tidyCity(busy, RULE, kept), tidyCity(members.map((s) => ({ ...s })), RULE, kept));
+  const more = [...members, session(24)].map((s) => ({ ...s }));
+  assert.ok(tidyCity(more, RULE, kept).seats.has('24'));
+});
