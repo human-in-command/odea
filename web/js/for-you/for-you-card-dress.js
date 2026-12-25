@@ -1,11 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, for-you-card-dress.js:
- * the way the card of the open question is dressed and sized in the shape that ties it to its
- * row: its two columns, the answers' confidence, the images, its height.
- *
- * Never imports `for-you.js` or `for-you-frieze.js`.
- */
 
 import { $, clear, h } from '../core/core.js';
 import { refNodes, renderText } from '../messages/messages.js';
@@ -26,7 +19,6 @@ const question = (/** @type {HTMLElement} */ card) => ptState.data
   && ptState.data.questions.find((x) => x.request_id === Number(card.dataset.rid));
 
 /**
- * A question without a short title: its first sentence in large, the rest as running text.
  * @param {HTMLElement} card
  */
 function headline(card) {
@@ -62,8 +54,7 @@ function syncSend(card) {
 }
 
 /**
- * "Send" waits for something to send, and the note of a closing shows at the first click on
- * "close the question", which closes at the second.
+ * Capture phase: first click on .pt-close reveals the note; second click closes.
  * @param {HTMLElement} card
  */
 export function armCard(card) {
@@ -82,11 +73,9 @@ export function armCard(card) {
   }, true);
 }
 
-/** What stands on the right: the answers, or what became of them. */
 const SIDE = '.pt-copts, .pt-free, .pt-fr-reply, .pt-fr-open, .pt-dk-panels, .pt-dk-unsent, .pt-dk-open, .pt-qstat';
 
 /**
- * Sorts the children of a card into its two columns.
  * @param {HTMLElement} card
  */
 function columns(card) {
@@ -102,20 +91,17 @@ function columns(card) {
     card.append(text);
     if (side && side.children.length) card.append(side);
   }
-  // on a narrow screen a long title scrolls with its text; beside the list it spans both columns
   const title = $('.pt-ctitle', card);
   const scrolls = !window.matchMedia(FRIEZE_QUERY).matches;
   if (title && scrolls !== (title.parentElement === text)) {
     if (scrolls) text.prepend(title);
     else text.before(title);
   }
-  // beside its "Send", a narrow field has room for two words
   const field = /** @type {HTMLTextAreaElement | null} */ ($('.pt-free .pt-text', card));
   if (field && card.querySelector('.pt-copt')) field.placeholder = scrolls ? tp('pt.opt_placeholder_short') : t('pt.opt_placeholder');
 }
 
 /**
- * The gestures of the pile card hang from the middle line, above the answers.
  * @param {HTMLElement} card
  */
 function gestures(card) {
@@ -126,7 +112,6 @@ function gestures(card) {
   card.appendChild(row);
 }
 
-/** The thread heads the card, after the diamond of its project. */
 function heading(/** @type {HTMLElement} */ card, /** @type {Row | undefined} */ row) {
   card.style.setProperty('--tint-dark', row?.color || 'var(--muted)');
   card.style.setProperty('--tint-light', (row?.color && sceneTint(row.color, true)) || 'var(--muted)');
@@ -134,13 +119,12 @@ function heading(/** @type {HTMLElement} */ card, /** @type {Row | undefined} */
   if (thread && thread.textContent?.startsWith('· ')) thread.textContent = thread.textContent.slice(2);
   const who = $(':scope > .pt-cwho', card);
   if (!who || !row?.at) return;
-  // under 1280 px the tab says the hour, as the rows above and below it do
   let hour = $('.pt-tab-time', who);
   if (!hour) who.appendChild(hour = h('time', { class: 'pt-tab-time', datetime: row.at }));
   hour.textContent = formatHourMinute(new Date(row.at), currentAppLanguage());
 }
 
-/** An image keeps its place and says it is loading, so nothing moves when it arrives. */
+/** Reserve space and mark loading to prevent layout shift on image load. */
 function holdImages(/** @type {HTMLElement} */ card) {
   for (const img of /** @type {HTMLImageElement[]} */ ([...card.querySelectorAll('.pt-cbody img.msg-img')])) {
     if (img.parentElement?.classList.contains('pt-fr-img')) continue;
@@ -221,7 +205,6 @@ export function dressCard(card, row) {
 }
 
 /**
- * Gives a card, or the block of a request of the system, its height on the middle line.
  * @param {HTMLElement} card
  * @param {ShapeLayout} layout
  * @returns {number}
@@ -253,17 +236,15 @@ function fadeText(/** @type {HTMLElement} */ card, /** @type {boolean} */ stacke
 }
 
 /**
- * The height of the open card: measured again only when what it holds or its width changed.
  * @param {HTMLElement} card
  * @param {ShapeLayout} layout
  */
 export function fitCard(card, layout) {
   const holds = `${card.textContent}|${card.childElementCount}|${card.classList.contains('pt-fr-closing')}|${layout.cardWidth}|${layout.zone}|${layout.stacked}|`
-    // a chosen answer shows its detail on a small screen
     + `${card.querySelectorAll('.pt-copt.chosen, .pt-copt.checked').length}|${document.fonts?.status}`;
   if (card.dataset.holds !== holds) {
     card.dataset.holds = holds;
-    // measuring lets the card take its whole height, which would send its texts back to the top
+    // Clearing height during measurement resets scrollTop; save and restore it.
     const read = [...card.querySelectorAll('.pt-oc-text, .pt-cbody, .pt-copts')].map((box) => ({ box, top: box.scrollTop }));
     card.dataset.height = String(sizeCard(card, layout));
     card.style.height = `${card.dataset.height}px`;

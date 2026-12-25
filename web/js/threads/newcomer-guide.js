@@ -1,13 +1,3 @@
-/*
- * Odea v2 — the user's interface, newcomer-guide.js:
- * the three-step guide that replaces the welcome card of "For You" until an agent has replied:
- * connect a machine, choose an agent, ask a first question. The server decides the states;
- * this file draws them (logic in newcomer-guide-pure.js) and sends the buttons' requests:
- * the existing approval of a tool ("Use") and the existing launch (a new thread and its agent).
- * The enrollment line is the one of the Machines screen (machine-connect.js), held open.
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { api, errorBox, h, navigate } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -18,12 +8,10 @@ import { approvalBody, askBody, installLine, launchFailureText, launchedThread, 
 /** @typedef {import('./newcomer-guide-pure.js').Guide} Guide */
 /** @typedef {import('./newcomer-guide-pure.js').GuideTool} GuideTool */
 /**
- * What draws the card again and rereads the screen.
  * @typedef {{redraw: () => void, reload: () => void}} GuideView
  */
 
-// What survives a redraw of the screen: the question being typed, a request in flight, the
-// error of the last one, the fold of "Other agents".
+// Persists draft, busy state, and fold across For You redraws.
 /** @type {{ text: string, busy: boolean, error: Parameters<typeof errorBox>[0] | null, failure: string | null, othersOpen: boolean }} */
 const draft = { text: '', busy: false, error: null, failure: null, othersOpen: false };
 
@@ -38,7 +26,6 @@ const CHECK = () => {
   return svg;
 };
 
-/** A line to copy: the Machines screen draws these; here the guide only needs the text. */
 /** @param {string} line */
 function installBlock(line) {
   const pre = h('pre', { class: 'inst-cmd', text: line });
@@ -143,8 +130,6 @@ function stepAsk(guide, view) {
 }
 
 /**
- * The guide as a card. `guide`: the `guide` of the For You read; `view`: `{redraw, reload}`,
- * what draws the card again and rereads the screen.
  * @param {Guide} guide
  * @param {GuideView} view
  */

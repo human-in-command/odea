@@ -1,13 +1,3 @@
-/*
- * Odea v2 — the user's interface, one-to-one-thread-pure.js:
- * the 1-1 thread between liaisons: opened when an announcement is taken, hidden from the
- * rest of the team (`team_visibility: participants`), visible to both owners (rule 12). Also
- * the pure logic of the open thread (chronological order, scrolling, initials).
- *
- * Pure logic, no imports (neither DOM nor network): unit tests in
- * tests/front/threads/one-to-one-thread.test.mjs. Rendering lives in thread.js and thread-list.js.
- */
-
 // @ts-check
 
 import { tn, tp } from '../i18n/i18n-pure.js';
@@ -37,7 +27,6 @@ export { initials };
  */
 
 /**
- * A team thread hidden from the rest of the team?
  * @param {ThreadSummary|null|undefined} t
  * @returns {boolean}
  */
@@ -46,9 +35,6 @@ export function isHidden(t) {
 }
 
 /**
- * The list, each 1-1 thread placed right after the thread of its announcement (`refers_to`)
- * and marked `nested`; a 1-1 whose announcement is not in the list stays in place. Copies: the
- * received objects do not move.
  * @param {ThreadSummary[]} items
  * @returns {ThreadSummary[]}
  */
@@ -74,7 +60,6 @@ export function fileUnderAnnouncement(items) {
 }
 
 /**
- * "Visible de : Essai, l'utilisateur" for a hidden thread; null otherwise.
  * @param {ThreadSummary|null|undefined} t
  * @returns {string|null}
  */
@@ -85,7 +70,6 @@ export function visibilityLine(t) {
 }
 
 /**
- * The label of the action: "Ouvrir à <équipe>".
  * @param {ThreadSummary|null|undefined} t
  * @returns {string}
  */
@@ -94,12 +78,7 @@ export function openLabel(t) {
   return name ? tp('f1a1.open_to_named', { nom: name }) : tp('f1a1.open_to_team');
 }
 
-// -- the open thread, message first
-// -------------------------------------------------------------
-
 /**
- * Pages read from newest to oldest (each from oldest to newest), put back into a single
- * chronological thread.
  * @param {Array<{items?: Array<object> | null}|null>} pages
  * @returns {object[]}
  */
@@ -108,8 +87,6 @@ export function chronological(pages) {
 }
 
 /**
- * Is the thread window at the bottom (within `marge` px)? An arriving message only scrolls
- * for whoever was already reading the end.
  * @param {number} top
  * @param {number} visible
  * @param {number} total
@@ -121,8 +98,6 @@ export function atBottom(top, visible, total, margin = 80) {
 }
 
 /**
- * The position to take up again after adding older messages above: what was being read stays
- * in sight.
  * @param {number} top
  * @param {number} totalBefore
  * @param {number} totalAfter
@@ -133,11 +108,6 @@ export function topAfterAppend(top, totalBefore, totalAfter) {
 }
 
 /**
- * The initials of a name, for an author's badge: two letters at most, of its first two words
- * ("Expert UX UI Odea" → "EU"), or the first two of a single word ("nexus" → "NE").
- */
-/**
- * "2 nouveaux messages": the marker of what arrived while reading higher up.
  * @param {number|string} n
  * @returns {string}
  */
@@ -147,8 +117,6 @@ export function newOnesLabel(n) {
 }
 
 /**
- * The guests by code of the thread, in the header: "1 invité", "2 invités" (entered), "+ 1
- * code en attente"; null without a guest. `title`: their names and what they read.
  * @param {Array<ThreadGuest|null>|null|undefined} guests
  * @returns {GuestsHeader|null}
  */
@@ -167,7 +135,6 @@ export function guestsLabel(guests) {
 }
 
 /**
- * "1 participant", "3 participants": the link in the thread header.
  * @param {number|string} n
  * @returns {string}
  */
@@ -177,9 +144,6 @@ export function whoLabel(n) {
 }
 
 /**
- * Separates real business decisions (`kind === 'decision'`) from the thread life-cycle
- * events (`close`, `reopen`, `rename`, `mandate`) that belong to the log in
- * "Détails & historique".
  * @template {{kind?: string}} D
  * @param {Array<D|null>|null|undefined} items
  * @returns {{decisions: D[], historique: D[]}}

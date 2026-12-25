@@ -1,12 +1,3 @@
-/*
- * Odea v2 — thread-live.js:
- * Live tracking for an open thread: the 5 s heartbeat and the reread of what a change made
- * stale (`followThread`), what they apply to the message stream, and the grouped file-line
- * reread (`rereadLinesFiles`). Questions and their
- * bubbles live in thread-questions.js, the sheet refresh in thread-refresh.js.
- *
- * Native ES module, no build tool.
- */
 
 import { $, $$, api, HUMAN_TYPE } from '../core/core.js';
 import { createRouteReader, messageRoutes, threadRoutes } from '../core/change-pure.js';
@@ -39,14 +30,12 @@ const POLL_DELAY = { delayMs: POLL_DELAY_MS };
 
 /**
  * @param {number} id
- * @param {string} path what to read under the thread
- * @returns {Promise<any>} the answer, typed by the caller; null when the read failed
+ * @param {string} path
+ * @returns {Promise<any>}
  */
 const readThread = (id, path) => api('GET', `/api/v3/threads/${id}${path}`, undefined, POLL_DELAY).catch(() => null);
 
 /**
- * The answers of the routes asked for, in the order of `THREAD_ROUTES`; null for a route
- * left unread or whose read failed.
  * @param {TrackedThread} f
  * @param {Set<string>} routes
  * @returns {Promise<[MessagePage|null, ThreadDetail|null, DocumentList|null, AttachmentList|null,
@@ -68,12 +57,11 @@ function readRoutes(f, routes) {
 }
 
 /**
- * The new messages of a page enter the stream; those already shown are rewritten.
  * @param {TrackedThread} f
  * @param {MessagePage} page
  * @param {(stream: TrackedThread['stream']) => void} goAtBottom
  * @param {(fresh: TrackedThread['fresh'], count: number) => void} signalFresh
- * @returns {Message[]|null} the messages added; null for a page without items
+ * @returns {Message[]|null}
  */
 function applyMessages(f, page, goAtBottom, signalFresh) {
   if (!page.items || !page.items.length) return null;
@@ -122,7 +110,6 @@ function applyMessages(f, page, goAtBottom, signalFresh) {
 }
 
 /**
- * What a page says of messages already in the stream: delivery, reactions, secrets.
  * @param {TrackedThread} f
  * @param {MessagePage} page
  * @param {number} fresh
@@ -138,7 +125,7 @@ function applyMessageStates(f, page, fresh) {
     }
   }
   if (fresh || (page.delivery && Object.keys(page.delivery).length)) readActivity();
-  // The server's reaction groups carry the pill fields; `who` may be null on the wire (the pill type says an array).
+  // Server reaction groups may carry null who on the wire.
   if (page.reactions) followReactions(f.box, /** @type {Record<number, import('../messages/reactions-pure.js').ReactionPill[] | undefined>} */ (/** @type {unknown} */ (page.reactions)), msgsById);
   if (page.secrets) {
     for (const [id, s] of Object.entries(page.secrets)) {
@@ -152,7 +139,6 @@ function applyMessageStates(f, page, fresh) {
 }
 
 /**
- * Builds the live question-bubble and 5 s heartbeat controllers bound to `thread.js`.
  * @param {object} screen
  * @param {() => TrackedThread|null} screen.getTrackingThread
  * @param {(id: number, keep?: boolean) => unknown} screen.loadThread
@@ -166,7 +152,6 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
   let listeningTics = 0;
   const { followQuestions } = createThreadQuestions({ getTrackingThread, skipA });
 
-  // Per opening of a thread: what this screen has seen of its handoff lines.
   /** @type {WeakMap<TrackedThread, Map<number, { stage: string, since: number }>>} */
   const handoffStages = new WeakMap();
 
@@ -189,14 +174,12 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
     }
   }
 
-  /** The open sheet, when it is the screen the user sees. */
   const followedThread = () => {
     const f = getTrackingThread();
     return f && current === 'threads' && threadId === f.id && !document.hidden ? f : null;
   };
 
   /**
-   * One read of the routes asked for, then what they say is applied.
    * @param {Set<string>} routes
    * @param {boolean} afterOneAction
    */
@@ -213,7 +196,7 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
       if (added) reader(messageRoutes(added, routes), afterOneAction);
       applyMessageStates(f, page, added ? added.length : 0);
     }
-    // Casts: the rail store types its own reading of the two lists.
+    // Rail store defines its own types for document and attachment lists.
     if (docList || attachments || decks) {
       setDocuments(f.rail, f.id, /** @type {Parameters<typeof setDocuments>[2]} */ (/** @type {unknown} */ (docList)),
         /** @type {Parameters<typeof setDocuments>[3]} */ (/** @type {unknown} */ (attachments)), decks);
@@ -227,7 +210,7 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
 
   /**
    * @param {boolean} [afterOneAction]
-   * @param {{families?: string[]}|null} [scope] what a change made stale; none: everything
+   * @param {{families?: string[]}|null} [scope]
    */
   function followThread(afterOneAction, scope) {
     return followedThread() ? reader(threadRoutes(scope && scope.families), afterOneAction) : null;

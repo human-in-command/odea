@@ -1,13 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, for-you-frieze.js:
- * the list of questions of "For You" and the one it has open, drawn with its card as one
- * shape: beside the card on wide screens, above and under it on narrow ones, where the open
- * row is the tab of the card. A click or the arrows open a question; only the rows in view are
- * in the page. The card is the one of `for-you-card.js`.
- *
- * Never imports `for-you.js`.
- */
 
 import { $, api, clear, doSessionName, errorBox, h } from '../core/core.js';
 import { rememberRefs } from '../messages/messages.js';
@@ -34,9 +25,7 @@ import {
 /** @typedef {import('./for-you-frieze-pure.js').HistoryPage} HistoryPage */
 
 const PAGE = 100;
-/** How close to an end of what is read the chosen row asks for more. */
 const NEAR_ROWS = 8;
-/** A viewport this much shorter than the window is one with a keyboard over it. */
 const KEYBOARD_LEAST = 150;
 
 const view = {
@@ -52,8 +41,6 @@ const view = {
 const geometry = () => view.sizes || measure();
 const measure = () => (view.sizes = measureShape($('#view-pourtoi')));
 const selectedIndex = () => view.rows.findIndex((r) => r.key === view.selected);
-
-// -- reading the history ---------------------------------------------------------------
 
 /**
  * @param {'first' | 'older' | 'newer'} side
@@ -77,7 +64,7 @@ async function read(side) {
     more = side !== 'first' && (side === 'older' ? view.history.next : view.history.previous) !== cursor;
   } catch (e) {
     if (epoch !== view.epoch || e.status === 401) return;
-    // what is already read stays, said to be incomplete; the next refresh asks again
+    // Keep already-loaded history on failure; next refresh retries.
     view.failed = e;
     view.waitingSig = '';
     showFailure();
@@ -88,7 +75,6 @@ async function read(side) {
   }
 }
 
-/** A failed read is said above the list, with a way to ask again. */
 function showFailure() {
   const layout = view.list && view.list.parentElement;
   if (!layout) return;
@@ -101,8 +87,7 @@ function showFailure() {
 }
 
 /**
- * The title of a wide screen: the whole count the tab shows, whatever waits.
- * @param {string} usual the title of the other screens
+ * @param {string} usual
  * @param {number} decisions
  */
 export function wholeTitle(usual, decisions) {
@@ -113,7 +98,6 @@ export function wholeTitle(usual, decisions) {
   return n === 1 ? t('pt.one_decision') : t('pt.n_decisions', { n });
 }
 
-/** The filter changed, or the session ended: nothing read before stays, on screen either. */
 export function forgetFrieze() {
   laterUndo.clear();
   for (const node of document.querySelectorAll('#view-pourtoi :is(.pt-fr-list, .pt-fr-head-bar, .pt-os, .pt-fr-past, .pt-fr-perm, .pt-fr-failed, .pt-fr-undo-bar)')) node.remove();
@@ -140,9 +124,6 @@ const laterUndo = createLaterUndo({
 
 export const offerLaterUndo = (/** @type {number} */ rid) => laterUndo.offer(rid);
 
-// -- rows -----------------------------------------------------------------------------
-
-/** The requests of the system and the assemblages without a question: their card is below. */
 function systemRows() {
   const data = /** @type {Record<string, any>} */ (ptState.data || {});
   const row = (/** @type {string} */ key, /** @type {string} */ title, /** @type {string} */ subject, /** @type {string} */ target) => (
@@ -159,7 +140,7 @@ function systemRows() {
 
 function buildRows() {
   const data = ptState.data;
-  // the order of the pile, so the card shown opens the group; what is put later follows
+  // Match pile order so the shown card opens the waiting group.
   const place = (/** @type {{request_id: number}} */ q) => {
     const at = ptState.order.indexOf(q.request_id);
     return at < 0 ? ptState.order.length : at;
@@ -177,7 +158,6 @@ const drawRow = (/** @type {Row} */ row, /** @type {number} */ index) => rowNode
 
 const resting = (/** @type {number[]} */ middles) => middles[Math.max(0, selectedIndex())] || 0;
 
-/** Draws the rows around the middle line, and around `from` when a motion starts there. */
 function paint(/** @type {number | undefined} */ from = undefined) {
   const list = view.list;
   if (!list) return;
@@ -188,19 +168,17 @@ function paint(/** @type {number | undefined} */ from = undefined) {
   if (view.selected) list.setAttribute('aria-activedescendant', `pt-fr-${view.selected}`);
 }
 
-/** On a narrow screen the rows stand above and under the card, so they follow its height. */
 function placeRows() {
   const list = view.list;
   const g = geometry();
   if (!list || !g.stacked) return;
   const card = openCard();
-  const end = card ? null : $('#view-pourtoi .pt-stack:not([hidden]) .pt-end'); // in the card's place, every row above
+  const end = card ? null : $('#view-pourtoi .pt-stack:not([hidden]) .pt-end');
   const tabTop = g.bottom - (card ? Number(view.shape.dataset.height) || 0 : end?.offsetHeight || 0);
   const mids = centres(view.rows);
   paintStack(list, view.rows, end ? [...mids, (mids.at(-1) || 0) + ROW_PX] : mids, { at: end ? view.rows.length : selectedIndex(), tabTop, g }, drawRow);
   laterUndo.paint();
 }
-/** The next page is read while the chosen row is near an end. */
 function nearEnds() {
   const at = selectedIndex();
   if (view.rows.length - at < NEAR_ROWS) read('older');
@@ -222,13 +200,11 @@ function travel(/** @type {() => void} */ change) {
     shape: view.shape, ghost, was, done: () => { if (view.stale) { view.stale = false; update(); } else paint(); nearEnds(); } });
 }
 
-/** With nothing chosen, or its row gone: the row opened on arrival. */
 function ensureSelected() {
   if (view.rows.some((r) => r.key === view.selected)) return;
   view.selected = openingKey(view.rows);
 }
 
-/** The rows of the chosen project; the open one stays while it is being answered. */
 function shownRows() {
   const all = buildRows();
   const gone = view.project === REQUESTS ? !requestCount(all)
@@ -240,16 +216,15 @@ function shownRows() {
   return kept ? [kept, ...rows] : rows;
 }
 
-/** New rows: the chosen one stays put, whatever arrives around it. */
 function update() {
-  // a read arriving during a motion neither stops it nor changes where it ends
+  // Defer refresh while motion is running so it does not cut off.
   if (running() || view.leaving) { view.stale = true; return; }
   permissions.watch(view.rows[selectedIndex()], buildRows);
   view.rows = shownRows();
   view.list?.parentElement?.classList.toggle('pt-bare', !view.rows.length);
   ensureSelected();
   drawHead();
-  // an unchanged list is left alone: a click in progress keeps its row
+  // Skip repaint when list and selection are unchanged to preserve active clicks.
   const drawn = JSON.stringify([view.rows, view.selected]);
   if (view.list && drawn !== view.drawn) {
     view.drawn = drawn;
@@ -282,7 +257,6 @@ const permissions = permissionPane({
   leave: leaveFor, update, show: showSelected, resized: drawOpen,
 });
 
-/** The filter by project, under the title. */
 function drawHead() {
   const rows = buildRows();
   const g = geometry();
@@ -290,9 +264,7 @@ function drawHead() {
     { width: g.listWidth, menu: g.stacked }, (name) => { view.project = name; update(); });
 }
 
-// -- the card ---------------------------------------------------------------------------
-
-/** An answer is begun on the card shown: pointing elsewhere must not take it away. */
+// An answer is begun on the card shown: pointing elsewhere must not take it away.
 function drafting() {
   const card = $('#view-pourtoi .pt-stack .pt-card.above');
   if (!card) return false;
@@ -300,7 +272,6 @@ function drafting() {
   return fields.some((f) => (f.type === 'checkbox' ? f.checked : !!f.value.trim()) || f === document.activeElement);
 }
 
-/** The card column shows the selected row: the card of the pile, or a settled question. */
 function showSelected() {
   const main = $('#view-pourtoi .pt-main');
   const zone = main && $('.pt-stack', main);
@@ -343,7 +314,6 @@ function prepare(row) {
   if (q) warmImages(q.content);
 }
 
-/** A settled question and a permission keep "Next" while another one waits. */
 function offerNext(/** @type {HTMLElement} */ card) {
   for (const old of card.querySelectorAll(':scope > .pt-actions')) old.remove();
   const key = nextKey(view.rows, view.selected);
@@ -358,14 +328,12 @@ function unshow(/** @type {HTMLElement} */ node) {
   node.style.height = '';
 }
 
-/** The host of the open row: the card, a settled one, or the block of a system request. */
 function openCard() {
   return $('#view-pourtoi .pt-main > .pt-fr-past')
     || $('#view-pourtoi .pt-main > .pt-fr-perm')
     || $('#view-pourtoi .pt-fr-shown') || $('#view-pourtoi .pt-stack:not([hidden]) .pt-card.above');
 }
 
-/** Sizes the open card on the middle line and draws the shape around it and its row. */
 function drawOpen() {
   const card = openCard();
   const row = view.rows[selectedIndex()];
@@ -373,7 +341,6 @@ function drawOpen() {
   if (card && row && card.classList.contains('pt-card')) dressCard(card, row);
   outsideFilter(card, row);
   const g = geometry();
-  // a block of the system has no heading to make a tab of
   if (card && row) drawShape(view.shape, g, fitCard(card, g), row.color || null);
   if (g.stacked) placeRows();
   else laterUndo.paint();
@@ -390,7 +357,6 @@ function outsideFilter(host, row) {
 }
 
 /**
- * Opens a question: the one function a click, a key or "Next" go through.
  * @param {string} key
  */
 export function openRow(key) {
@@ -399,7 +365,7 @@ export function openRow(key) {
   if (key !== view.selected) laterUndo.consumeOpening(true);
   if (row.kind === 'system' && row.urgent && !sectionOf(row)) ptState.callbacks.redraw?.();
   const section = row.kind === 'system' ? sectionOf(row) : null;
-  // the blocks kept above the card are only reached, not opened
+  // System rows without a card below only scroll to their section.
   if (row.kind === 'system' && !section) { goToSystem(row); return; }
   travel(() => {
     view.selected = row.key;
@@ -415,7 +381,6 @@ export function openRow(key) {
 }
 
 /**
- * The block under the card that a system row stands for, if it has one.
  * @param {Row} row
  * @returns {HTMLElement | null}
  */
@@ -433,13 +398,12 @@ function goToSystem(row) {
   setTimeout(() => target.classList.remove('pt-fr-flash'), 1600);
 }
 
-/** What the top card of the pile now says is chosen. */
 function followTop() {
   laterUndo.consumeOpening(false);
   const rid = ptState.current;
   const row = view.rows.find((r) => r.rid === rid);
   const chosen = view.rows[selectedIndex()];
-  // a settled question or a system request being read stays until another row is chosen
+  // Keep settled or urgent system rows open until another row is chosen.
   const held = !!chosen && (chosen.kind === 'past' || chosen.kind === 'permission'
     || (chosen.kind === 'system' && !!chosen.urgent));
   if (row && !held) view.selected = row.key;
@@ -448,18 +412,15 @@ function followTop() {
   showSelected();
 }
 
-/** The pile was redrawn by one of its own gestures: the list follows its top card. */
 export function followPile() {
   if (view.list && !view.moving && !view.leaving) travel(followTop);
 }
 
-/** A gesture that takes the top card away: beside the list it is the same motion (#2359). */
+/** Beside the list, removing the top card shares the same motion (#2359). */
 export function travelPile(/** @type {() => void} */ after) {
   if (!view.list) after();
   else travel(() => { after(); followTop(); });
 }
-
-// -- wiring ------------------------------------------------------------------------------
 
 /** @param {EventTarget | null} target */
 const rowAt = (target) => {
@@ -467,7 +428,6 @@ const rowAt = (target) => {
   return node ? view.rows.find((r) => r.key === node.dataset.key) : undefined;
 };
 
-/** Opens the question `steps` away, stopping at both ends. */
 function move(/** @type {number} */ steps) {
   const from = Math.max(0, selectedIndex());
   let at = from;
@@ -478,7 +438,7 @@ function move(/** @type {number} */ steps) {
 /** @param {KeyboardEvent} ev */
 function onKey(ev) {
   if ((ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-  // the arrows stay with a field while the cursor is in it
+  // Let inputs, dialogs, and editable fields handle arrow keys.
   const held = /** @type {Element} */ (ev.target).closest?.('input, textarea, select, [contenteditable], [role="dialog"], dialog');
   if (held || !view.list?.isConnected || !$('#view-pourtoi.on .pt-frise')) return;
   ev.preventDefault();
@@ -498,7 +458,6 @@ function buildList() {
 
 document.addEventListener('keydown', onKey);
 
-/** The measures the style sheet places everything with. */
 function setSizes(/** @type {HTMLElement} */ layout) {
   const g = geometry();
   for (const [name, value] of Object.entries({ '--list-left': g.listLeft, '--list-w': g.listWidth, '--card-left': g.cardLeft,
@@ -506,20 +465,18 @@ function setSizes(/** @type {HTMLElement} */ layout) {
     '--stage-top': g.stageTop, '--card-bottom': g.bottom, '--tab-w': g.tabWidth })) {
     layout.style.setProperty(name, `${value}px`);
   }
-  // the on-screen keyboard takes what the gestures under the field had
+  // On-screen keyboard covers the bottom; hide gestures under the field.
   const seen = window.visualViewport?.height;
   layout.classList.toggle('pt-keyboard', !!seen && seen < window.innerHeight - KEYBOARD_LEAST);
 }
 
 /**
- * Puts the list and the shape around the card of a freshly drawn screen, and reads the history
- * again. The same list node is put back, so it keeps its place.
  * @param {HTMLElement} layout
- * @param {boolean} [arriving] the screen is being opened
+ * @param {boolean} [arriving]
  */
 export function mountFrieze(layout, arriving = false) {
   if (!ptState.data) return;
-  // on arrival what was answered is forgotten, and what stops an agent comes first
+  // On arrival, forget settled cards and prioritize rows blocking an agent.
   const open = view.rows[selectedIndex()];
   if (arriving && (!open || open.kind === 'past' || view.rows.some((r) => r.urgent && r !== open))
     && !drafting()) view.selected = null;
@@ -540,10 +497,9 @@ export function mountFrieze(layout, arriving = false) {
   update();
   view.waitingSig = waitingSignature();
   read('first');
-  // the start notice can still push the view down while it is measured: look again once painted
+  // Re-measure after paint if a top notice shifted the layout height.
   window.requestAnimationFrame?.(() => { if (view.sizes?.stacked && measureShape($('#view-pourtoi')).zone !== view.sizes.zone) relayout(); });
 }
-/** The window or the keyboard changed the room: the same screen, measured again. */
 function relayout() {
   view.sizes = null;
   const layout = view.list && view.list.parentElement;
@@ -561,7 +517,7 @@ for (const name of ['pt-boards-read', 'pt-card-grew']) window.addEventListener(n
   drawOpen();
 });
 
-// a tap that shows the detail of an answer, a note that opens: the card may need more room
+// Re-measure card height after clicks that may expand details or notes.
 document.addEventListener('click', (ev) => {
   if (view.list?.isConnected && /** @type {Element} */ (ev.target).closest?.('#view-pourtoi .pt-card')) {
     requestAnimationFrame(() => { if (!running()) drawOpen(); });
@@ -570,11 +526,10 @@ document.addEventListener('click', (ev) => {
 
 window.addEventListener('resize', relayout);
 window.visualViewport?.addEventListener('resize', relayout);
-/** A read of "For You" arrived with nothing to redraw: the list follows it all the same. */
 export function refreshFrieze() {
   if (!view.list || !view.list.isConnected) return;
   update();
-  // the history is read again only when what waits has changed, not at every heartbeat
+  // Only refetch history when waiting items change, not on every heartbeat.
   const sig = waitingSignature();
   if (sig === view.waitingSig) return;
   view.waitingSig = sig;

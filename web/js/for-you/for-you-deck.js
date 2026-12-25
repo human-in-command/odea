@@ -1,10 +1,3 @@
-/*
- * Odea v2 — the user's interface, for-you-deck.js:
- * the card of a deck in the "For You" pile: its title, what the document is and holds,
- * and its first image; the answer is given in the document, which "Open" shows.
- *
- * Imports `for-you-shared.js`; never imports `for-you.js` or sibling `for-you-*.js` DOM modules.
- */
 
 import { ago, api, h, navigate } from '../core/core.js';
 import { tp, tn } from '../i18n/i18n-pure.js';
@@ -21,7 +14,7 @@ import { forYouCorner, threadBut } from './for-you-shared.js';
 /** @typedef {import('../decks/decks-blocks-pure.js').DeckBlock} DeckBlock */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UIDeckDetailResponse} DeckDetail */
 
-/** The main action of the card: what it opens, said by the reading rule of the kind.
+/**
  * @param {Deck} deck
  * @param {string} path
  */
@@ -31,9 +24,6 @@ function openButton(deck, path) {
 }
 
 /**
- * The images of the document as thumbnails in three columns; a single image is larger. It starts
- * from the card's previews and is drawn again from the document once read, its panel number and
- * caption beside each. A failing image keeps its place.
  * @param {DeckEntry} entry
  * @param {string} path
  */
@@ -89,8 +79,6 @@ function deckThumbs(entry, path) {
 }
 
 /**
- * The counts of the card, filled as they are known: the kind and the decisions come with
- * the pile's read, the boards with the document.
  * @param {Deck} deck
  * @returns {{ el: HTMLElement, setBoards: (blocks: DeckBlock[] | null | undefined) => void }}
  */
@@ -120,8 +108,6 @@ function panelRows(blocks) {
 }
 
 /**
- * The document of the deck, read once the card is drawn: its panels, its images and the
- * remarks not yet sent. Without the server's answer the card keeps quiet, the document still says it.
  * @param {DeckEntry} entry
  * @param {(doc: DeckDetail) => void} tell
  */
@@ -131,14 +117,10 @@ async function loadDoc(entry, tell) {
     const doc = /** @type {DeckDetail} */ (await api('GET', `/api/v3/ui/threads/${entry.thread_id}/decks/${entry.deck.id}`));
     tell(doc || /** @type {DeckDetail} */ ({}));
   } catch (e) {
-    // a refused read leaves the counts as they are: nothing is guessed
   }
 }
 
 /**
- * A deck as a card of the pile: who delivered it, since when, in which thread, and its
- * title; then what the document is and holds, its first image, and "Open". It leaves the
- * pile once the server has the answer, given in the document.
  * @param {DeckEntry} entry
  */
 export function deckCard(entry) {
@@ -161,7 +143,6 @@ export function deckCard(entry) {
     unsent.textContent = pending ? tn('pt.deck_unsent', pending) : '';
     window.dispatchEvent(new Event('pt-boards-read'));
   });
-  // images make the card taller than the pile's frame: it takes its height and scrolls
   const tall = thumbs.count ? ' tall' : '';
   return h('article', { class: `pt-card above pt-dk${tall}`, dataset: { rid: String(entry.request_id) }, 'aria-label': deck.title },
     h('div', { class: 'pt-stamp tard', 'aria-hidden': 'true', text: tp('pt.later') }),

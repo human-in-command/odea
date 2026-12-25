@@ -1,13 +1,3 @@
-/*
- * Odea v2 — thread-composer.js:
- * Bottom message composer for an open thread: draft persistence, presets shortcuts,
- * emoji/attachment/sketch/secret tools, the "To" selector, the layout for thumb or desktop,
- * and the full-page file drop overlay. Sending lives in thread-send.js, the pending reply in
- * thread-quote.js.
- *
- * Native ES module, no build tool; imports thread-prefs.js, thread-quote.js and
- * thread-send.js only.
- */
 
 import { $, $$, clear, h } from '../core/core.js';
 import { attachmentsZone, wireRepo } from '../attachments/attachments.js';
@@ -31,7 +21,6 @@ import { postFromComposer } from './thread-send.js';
 /** @typedef {NonNullable<ThreadDetail['participants']>[number]} Participant */
 /** @typedef {Parameters<typeof resolveReplyTarget>[0]} Author */
 /**
- * A composer on screen. What the rest of the thread screen asks of it hangs on the element.
  * @typedef {HTMLElement & {
  *   __layout: () => void,
  *   __adjust: () => void,
@@ -42,14 +31,12 @@ import { postFromComposer } from './thread-send.js';
  * }} ComposerZone
  */
 /**
- * A shortcut as `shortcutRow` builds it.
  * @typedef {ReturnType<typeof shortcutRow>[number]} Shortcut
  */
 
 const composerWaiting = pendingAttachments();
 
 /**
- * The writing area, filled with the kept draft.
  * @param {ThreadDetail} t
  */
 function draftArea(t) {
@@ -67,7 +54,6 @@ function draftArea(t) {
 }
 
 /**
- * The "To" selector of the thread, with the warnings of the sessions it designates.
  * @param {ThreadDetail} t
  */
 function targetPicker(t) {
@@ -106,7 +92,6 @@ function targetPicker(t) {
 }
 
 /**
- * The attachment, sketch and secret tools of the writing area.
  * @param {ThreadDetail} t
  * @param {HTMLTextAreaElement} ta
  * @param {HTMLElement} status
@@ -123,7 +108,6 @@ function composerTools(t, ta, status) {
 }
 
 /**
- * The row of preset shortcuts, kept up to date with the presets.
  * @param {ReturnType<typeof presetsPanel>} management
  * @param {(content: string, btn: HTMLButtonElement, keepDraft: boolean) => void} send
  */
@@ -168,8 +152,6 @@ function shortcutsRow(management, send) {
 }
 
 /**
- * What the Send button and Ctrl + Enter do: the sketch in progress joins the message, the
- * attachments leave first, then the text.
  * @param {SendContext} ctx
  * @param {HTMLButtonElement} send
  * @param {ReturnType<typeof composerTools>} tools
@@ -205,7 +187,6 @@ function wireSend(ctx, send, { sketch, attachments }, reply) {
 }
 
 /**
- * The "more" button of the thumb layout and the tray it opens.
  * @param {() => HTMLElement} zoneOf
  */
 function moreTray(zoneOf) {
@@ -230,11 +211,10 @@ thumbMq.addEventListener('change', () => {
 });
 
 /**
- * Places the same controls for a thumb (tools in the tray) or for a desktop (tools in the bar).
- * @param {object} parts the controls of one composer
+ * @param {object} parts
  * @param {HTMLTextAreaElement} parts.ta
  * @param {HTMLElement} parts.send
- * @param {HTMLElement} parts.row the shortcuts
+ * @param {HTMLElement} parts.row
  * @param {HTMLElement} parts.forWhom
  * @param {ReturnType<typeof composerTools>} parts.tools
  * @param {ReturnType<typeof zoneEmojis>} parts.emojis
@@ -272,7 +252,6 @@ function composerLayout({ ta, send, row, forWhom, tools, emojis, more, managemen
 }
 
 /**
- * Builds the composer for an open thread where the human participates.
  * @param {ThreadDetail} t
  * @param {Pick<SendContext, 'getTrackingThread'|'goAtBottom'>} screen
  * @returns {ComposerZone}
@@ -316,8 +295,6 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
   reply.update();
   return zone;
 }
-
-// -- full-page file drop zone for the open thread -----------------------------------------
 
 /** @returns {ComposerZone|null} */
 function openThreadInput() {

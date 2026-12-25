@@ -1,10 +1,3 @@
-/*
- * Odea v2 — thread-panels.js:
- * Open-thread header controls and action panels: back button, `...` actions menu, unusual
- * closing banners, close/reopen/rename/access/open-to-team/join/goal panels.
- *
- * Native ES module, no build tool; imports thread-prefs.js and thread-rail.js only.
- */
 
 import { $, $$, api, clear, errorBox, h, navigate } from '../core/core.js';
 import { bindMenu, hasOpenMenu } from '../core/menu.js';
@@ -19,7 +12,6 @@ import { isWindowFrame, windowedPath } from '../core/paths-pure.js';
 /** @typedef {import('./thread-prefs.js').ThreadDetail} ThreadDetail */
 /** @typedef {import('./thread-prefs.js').RailElement} RailElement */
 /**
- * A header action: its button in the thread menu and, when it asks something, its panel.
  * @typedef {{button: HTMLButtonElement}} MenuAction
  * @typedef {MenuAction & {panel: HTMLElement}} ActionPanel
  * @typedef {ActionPanel & {update: (fresh: ThreadDetail) => void}} AccessPanel
@@ -37,7 +29,6 @@ document.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
   closeRail($('.thread-rail.ouvert'), true);
 });
 
-/** The thread "..." menu (and its relayed rail actions list below 1200 px). */
 /**
  * @param {number} id
  * @param {RailElement} rail
@@ -98,7 +89,6 @@ function closedByOperator(t) {
 }
 
 /**
- * The unusual closing banner, if there is one.
  * @param {ThreadDetail} t
  */
 export function closingBanner(t) {
@@ -124,7 +114,6 @@ function waitingBox(pending, send) {
 }
 
 /**
- * The "Close thread" action panel (handles 409 pending_requests confirmation).
  * @param {ThreadDetail} t
  * @returns {ActionPanel}
  */
@@ -173,7 +162,6 @@ export function closePanel(t) {
 }
 
 /**
- * "Open to <team>" irreversible confirmation panel for hidden 1-1 liaison threads.
  * @param {ThreadDetail} t
  * @returns {ActionPanel}
  */
@@ -209,7 +197,6 @@ export function openToTeamPanel(t) {
 }
 
 /**
- * "Reopen thread" action panel for closed threads.
  * @param {ThreadDetail} t
  * @returns {ActionPanel}
  */
@@ -254,7 +241,6 @@ export function reopenPanel(t) {
 }
 
 /**
- * "Rename" action panel for non-archived threads.
  * @param {ThreadDetail} t
  * @returns {ActionPanel}
  */
@@ -303,7 +289,6 @@ export function renamePanel(t) {
 }
 
 /**
- * Thread access toggle panel ("Switch to free" / "Switch to invitation").
  * @param {ThreadDetail} t
  * @returns {AccessPanel}
  */
@@ -354,13 +339,10 @@ export function panelAccess(t) {
   return { button, panel, update };
 }
 
-// The window a thread opens in: a popup about the width of one phone column.
 const THREAD_WINDOW = 'popup=yes,width=460,height=800';
 
 /**
- * "Open in its own window": the same thread page in a small window of its own, or in a tab if
- * the browser blocks the window. Not offered inside such a window, nor on a phone.
- * @param {{ id: number }} t the thread
+ * @param {{ id: number }} t
  * @returns {MenuAction|null}
  */
 export function windowPanel(t) {
@@ -377,7 +359,6 @@ export function windowPanel(t) {
 }
 
 /**
- * "Join thread" chip for open threads where the human is not yet participating.
  * @param {ThreadDetail} t
  * @param {HTMLElement} col
  */
@@ -402,7 +383,6 @@ export function joinChip(t, col) {
 }
 
 /**
- * "Set goal" / "Edit goal" action panel for non-archived threads.
  * @param {ThreadDetail} t
  * @returns {ActionPanel}
  */

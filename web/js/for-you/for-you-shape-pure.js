@@ -20,7 +20,6 @@ const STACK_TAB_WIDEST = 420;
 const STACK_TAB_SHY = 72;
 export const STACK_TOP = 56;
 export const STACK_BELOW = 48;
-/** Under this height, the older row below the card gives its room away. */
 const STACK_SHORT = 420;
 const STACK_LEAST = 200;
 
@@ -37,9 +36,6 @@ export function slopeAngle(run, rise) {
 }
 
 /**
- * Under the width of the frieze: one card as wide as the screen, its bottom held just above the
- * older row, the chosen question as its tab. `room` is the height between the top of the view
- * and the bottom bar or the keyboard.
  * @param {number} width
  * @param {number} room
  */
@@ -124,11 +120,8 @@ function goldSheen(from, rowEnd, to) {
 }
 
 /**
- * The outline of the chosen row and its card, as one path from the top of the view, and the
- * lower edge that carries the gold. A shorter card keeps the angle of the tallest one: its
- * corner slides along the slope.
  * @param {ShapeLayout} layout
- * @param {number} height of the card
+ * @param {number} height
  */
 export function outlinePaths(layout, height) {
   if (layout.stacked) return tabPaths(layout, height);
@@ -166,10 +159,8 @@ export function outlinePaths(layout, height) {
 }
 
 /**
- * The card with the chosen question as a tab on its top left, whose right edge slopes down into
- * it. The bottom stays where it is; the height moves the tab. A block without a heading has none.
  * @param {ShapeLayout} layout
- * @param {number} height of the card, tab included
+ * @param {number} height
  */
 function tabPaths(layout, height) {
   const { cardLeft, cardWidth, bottom, tab, tabWidth, angle } = layout;

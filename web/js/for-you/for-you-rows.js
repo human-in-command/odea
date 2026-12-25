@@ -1,5 +1,4 @@
 // @ts-check
-// A row of the list of "For You": its hour, its project mark, who asks what, and what became of it.
 
 import { h } from '../core/core.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
@@ -42,7 +41,6 @@ export function rowNode(row, index, { rows, selected }) {
   if (row.kind === 'head') return h('div', { class: 'pt-fr-head', dataset: { key: row.key }, role: 'presentation', text: row.title });
   const chosen = row.key === selected;
   const at = rows.findIndex((r) => r.key === selected);
-  // a request of the system says what it is, then how many
   const named = row.kind === 'permission' || (row.kind !== 'system' && !!row.author);
   return h('div', { class: `pt-fr-row ${row.kind} step-${emphasis(index, at)}` + (row.by ? ` by-${row.by}` : ''),
     style: `--away:${distance(index, at)};${tint(row.color)}`,
@@ -56,8 +54,6 @@ export function rowNode(row, index, { rows, selected }) {
 }
 
 /**
- * Renders and manages the temporary "later / Undo" row (under the card) or floating bar
- * (on small phones, end-of-pile, or wide screens).
  * @param {{ geometry: () => { stacked: boolean, below: number, bottom: number, stageTop: number },
  *   list: () => HTMLElement | null, openCard: () => HTMLElement | null,
  *   findRow: (rid: number) => Row | undefined, restore: (row: Row) => void }} host

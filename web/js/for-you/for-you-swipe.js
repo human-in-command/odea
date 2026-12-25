@@ -29,7 +29,6 @@ function clearIndicator(card) {
 }
 
 /**
- * Phone swipe: left = later, right = tick recommended; swallows following click.
  * @param {HTMLElement} card
  * @param {{ onLeft: () => void, onRight?: () => void, canRight?: () => boolean }} actions
  */

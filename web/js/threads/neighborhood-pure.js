@@ -1,13 +1,3 @@
-/*
- * Odea v2 — interface, neighborhood-pure.js: who the Network view highlights when hovering a
- * node. Hovering a session or a human: them, their threads, and the other participants of
- * these threads (with the links of these threads). Hovering a thread: the thread and its
- * participants, its links only (unchanged). Thread nodes have an identifier `t:<id>`.
- *
- * Pure logic, no imports: tests/front/threads/network-neighborhood.test.mjs. Rendering: highlight()
- * of network-pointer.js.
- */
-
 // @ts-check
 
 /**
@@ -20,8 +10,6 @@
 const isThread = (id) => typeof id === 'string' && id.startsWith('t:');
 
 /**
- * `liens`: [{source, target}] where source/target are identifiers or nodes ({id}). Returns
- * {noeuds: Set of identifiers, liens: Set of highlighted links (same objects as received)}.
  * @param {string} id
  * @param {HoverLink[]} links
  * @returns {{noeuds: Set<string>, liens: Set<HoverLink>}}

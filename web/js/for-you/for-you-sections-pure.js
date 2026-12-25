@@ -1,9 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — for-you-sections-pure.js: the interactive side of "For You": selection and
- * stacking of questions, gestures, progress, reconnection and signature/change detection of
- * the cards. Pure: no DOM, no network.
- */
 
 import { tn, tp, currentAppLanguage } from '../i18n/i18n-pure.js';
 import { normalizePermissions, permissionLabel } from '../threads/gateway-pure.js';
@@ -43,7 +38,6 @@ import { threadWorkingInfo, threadBackgroundJobInfo } from '../activity/activity
  */
 
 /**
- * Put `id` "later": it goes last.
  * @param {number[] | null | undefined} tard
  * @param {number} id
  */
@@ -51,16 +45,10 @@ export function later(tard, id) {
   return (tard || []).filter((x) => x !== id).concat([id]);
 }
 
-/** Below this (px), a press that moves remains a tap. */
 export const CLICK_THRESHOLD = 10;
-/** Beyond this (px), a clear swipe counts as a gesture. */
 export const GESTURE_THRESHOLD = 104;
 
 /**
- * The gesture of a finger, from its final displacement (`dx`, `dy`) and the largest gap
- * reached (`traveled`): `clic` if it never exceeded the tap threshold, `tard` (to the left),
- * `reco` (to the right), otherwise `rien`. A finger that slid then came back is not a click:
- * an option never leaves from a swipe.
  * @param {number} dx
  * @param {number} dy
  * @param {number} traveled
@@ -74,24 +62,18 @@ export function classifyGesture(dx, dy, traveled) {
   return 'rien';
 }
 
-// -- Enter on phones ----------------------------------------------------------------
-
 /**
- * Enter typed in the text field of a card: does it send the answer? On desktop yes, without
- * Shift; on phones never: Enter makes a new line and the answer leaves by its button.
  * @param {string} keyStroke
  * @param {boolean} maj
  * @param {boolean} phone
  * @param {boolean} [repeat]
  */
 export function enterSends(keyStroke, maj, phone, repeat = false) {
-  // A held key never sends: the Enter that chose an option moved the focus to the field, its
-  // repeats land there.
+  // Ignore key repeat so holding Enter after picking an option does not send.
   return keyStroke === 'Enter' && !maj && !phone && !repeat;
 }
 
 /**
- * The title of "For You" when a tool is cut off on a machine (without a waiting decision).
  * @param {NonNullable<Payload['disconnections']>} deco
  */
 export function disconnectionsTitle(deco) {
@@ -100,7 +82,6 @@ export function disconnectionsTitle(deco) {
 }
 
 /**
- * A reconnection flow of a cut-off tool, as any of the reconnect routes answers it.
  * @typedef {Partial<ReconnectStarted> & {step: string}} ReconnectStream
  */
 /**
@@ -109,10 +90,6 @@ export function disconnectionsTitle(deco) {
  */
 
 /**
- * What the card of a cut-off tool shows of its reconnection (`flux`: GET
- * /api/v3/ui/reconnects/<id>, or null). `view`: `bouton` (Reconnect, or Retry after a
- * failure), `attente` (the machine is working), `lien` (open the page; `code`: paste the
- * code), `fait`. `line`: the state sentence; `follow`: reread the flow.
  * @param {ReconnectStream | null | undefined} stream
  * @param {string} [machineName]
  * @returns {ReconnectCard}
@@ -142,9 +119,8 @@ export function reconnectState(stream, machineName) {
 }
 
 /**
- * What the card of a cut-off tool draws, as one string: the card is redrawn only when it
- * changes. A redraw under the mouse swallows a click and wipes a field being typed in, and
- * the flow is reread every 2 s while it is followed.
+ * Redraw only when the card changes: a redraw under the mouse swallows a click and wipes
+ * a field being typed in.
  * @param {ReconnectStream | null | undefined} stream
  * @param {boolean} sending
  * @param {{status?: number} | null | undefined} error
@@ -156,11 +132,6 @@ export function reconnectPaintKey(stream, sending, error) {
 }
 
 /**
- * The questions of a read to notify: those whose `request_id` was never seen. Each one is
- * marked seen (`seen`, a Set, is updated). A quiet read (`quiet`: the first read, or the
- * first one after a Work / Personal filter change, whose questions arrive all at once) marks
- * without notifying. A question about to be answered automatically notifies nothing and stays
- * unseen: it notifies if it comes back to the person.
  * @template {{request_id: number, auto_departs_at?: string}} Q
  * @param {(Q | null)[] | null | undefined} questions
  * @param {Set<number>} seen
@@ -179,8 +150,6 @@ export function newQuestionsToNotify(questions, seen, quiet) {
 }
 
 /**
- * How many questions wait for the person: not yet answered from here (`done`, a Set) and not
- * about to be answered automatically.
  * @param {{ request_id: number, auto_departs_at?: string }[] | null | undefined} questions
  * @param {Set<number | string>} [done]
  */
@@ -188,9 +157,6 @@ export function waitingQuestionCount(questions, done) {
   return (questions || []).filter((q) => !(done && done.has(q.request_id)) && !q.auto_departs_at).length;
 }
 
-/**
- * The fields that move every minute: they update in place and do not count in a signature.
- */
 const noAge = (/** @type {string} */ k, /** @type {unknown} */ v) => (
   k === 'age_min' || k === 'measured_at' ? undefined : v);
 
@@ -223,7 +189,6 @@ export function forYouTopSignature(d, done) {
   return stringifyNoAge([openOnes, x.compactions || [], alerts, x.join_requests || [],
     x.new_logins || [], !!x.short_code, x.enrollments || [], x.abandoned_handoffs || [],
     x.factor_changes || [], x.guide || null,
-    // what a deck has left to review changes as it is read: its line stays
     plainDecks(x).map((d) => [d.id, d.to_review, d.spaces || [], !!d.all_spaces]),
     deckEntries(x).map(({ deck: d }) => [deckSignature(d), d.spaces || [], !!d.all_spaces]),
     (x.permissions || []).map((p) => [permissionSignature(p), p.spaces || [], !!p.all_spaces]),
@@ -242,11 +207,6 @@ export function forYouThreadsSignature(d) {
 }
 
 /**
- * What "For You" displays, in two parts compared from one reread to the next: `top` (the
- * decisions still open outside `fait`, access, requests, sessions beyond the threshold,
- * documents) and `threads`. Ages move every minute and are updated in place: they do not count.
- * A reread that only changes threads only redraws the threads: the top card, its fold and
- * its input stay.
  * @param {Partial<ForYouData> | null} [d]
  * @param {Set<number | string> | null} [done]
  */
@@ -257,12 +217,7 @@ export function forYouParts(d, done) {
   };
 }
 
-// -- an in-place update, what stays and what changes --------------------------------
-
 /**
- * The signature of a question as a card displays it, ages aside; `but` is the goal of its
- * thread (the thread tooltip on the card). Two reads giving the same signature give the same
- * card.
  * @param {Question | null | undefined} q
  * @param {string | null | undefined} goal
  */
@@ -271,8 +226,6 @@ export function questionSignature(q, goal) {
 }
 
 /**
- * The signature of a thread as a card displays it, ages aside. `unread`: the "new" state
- * comes from the browser (what it has read), not from the server.
  * @param {ForYouThread | null | undefined} f
  * @param {boolean} unread
  */
@@ -281,11 +234,6 @@ export function threadSignature(f, unread) {
 }
 
 /**
- * Compares what is displayed with what must be. `before`: Map key → signature (what is drawn,
- * in order); `after`: list of `{ key, sig }` in the wanted order. Returns `kept` (same
- * key, same signature: the node stays), `changed` (same key, other signature: the node is
- * redone), `added`, `removed`, and `moved` (true if the kept cards no longer
- * follow one another in the same order: they must be placed again).
  * @template K
  * @param {Map<K, string> | null | undefined} before
  * @param {{key: K, sig: string}[] | null | undefined} after
@@ -314,11 +262,6 @@ export function compareKeys(before, after) {
 }
 
 /**
- * What becomes of the top card after a reread. `before`: the one drawn (`{ rid, sig }`, or
- * null); `after`: the one needed (or null). `garder`: same question, nothing changed: the
- * node stays, with its text, fold and selection; `refaire`: same question, a field changed:
- * the card is redone in place, without entering again; `entrer`: another question (or the
- * first): only that one plays its entrance; `rien`: no more card.
  * @param {{rid: number, sig: string | undefined} | null} before
  * @param {{rid: number, sig: string | null} | null} after
  */
@@ -329,23 +272,15 @@ export function cardAction(before, after) {
 }
 
 /**
- * The age of a timestamp in whole minutes (`nowStampMs`: the corrected server clock): the count
- * the server's `age_min` used to show. Computed here, the field is no longer sent (it
- * prevented the 304 of the poll). null: unreadable timestamp.
+ * Strip >3 sub-ms digits for browsers whose Date.parse rejects them; avoids server age_min (breaks 304).
  * @param {string | null | undefined} iso
  * @param {number} nowStampMs
  */
 export function ageMinute(iso, nowStampMs) {
-  // Some browsers only read 3 fraction digits (noyau.parse): the server's microseconds are
-  // trimmed.
   const d = Date.parse(String(iso == null ? '' : iso).replace(/(\.\d{3})\d+/, '$1'));
   return Number.isFinite(d) ? Math.max(0, Math.floor((nowStampMs - d) / 60000)) : null;
 }
 
-/**
- * The two follow-ups under a question: one click answers with this fixed text and asks the
- * agent to ask the same question differently.
- */
 export const RESTARTS = [
   { get label() { return tp('pt.relance_concise'); },
     get text() { return tp('pt.relance_concise_text'); } },
@@ -354,8 +289,6 @@ export const RESTARTS = [
 ];
 
 /**
- * Computes the effective badge count for the "For You" tab, ensuring pending team agent
- * invites are always reflected even if the server badge is absent or behind.
  * @param {Partial<ForYouData> | null | undefined} data
  * @param {number} [openQuestionsCount]
  */
@@ -370,7 +303,6 @@ export function forYouBadgeCount(data, openQuestionsCount = 0) {
 }
 
 /**
- * Formats a pending team agent invite record into display fields for the 1-click approval card.
  * @param {Partial<AgentInvite> | null | undefined} inv
  */
 export function pendingInviteView(inv) {
@@ -399,7 +331,6 @@ export function pendingInviteView(inv) {
 }
 
 /**
- * Formats a pending guest gateway proposal into display fields for its approval card.
  * @param {Partial<GatewayProposal> | null | undefined} p
  */
 export function gatewayProposalView(p) {
@@ -451,9 +382,6 @@ export function gatewayProposalView(p) {
 }
 
 /**
- * Computes the spinning-diamond activity view for a thread card in For You,
- * using the server-computed transitive working state fields (`has_working_agent`,
- * `working_via`, `working_agents`).
  * @param {Partial<ForYouThread> | null | undefined} f
  */
 export function forYouThreadWorking(f) {
@@ -461,9 +389,6 @@ export function forYouThreadWorking(f) {
 }
 
 /**
- * Computes the background-job pulsing-dots view for a thread card in For You,
- * using the server-computed transitive background job fields (`has_background_job`,
- * `background_job_agents`).
  * @param {Partial<ForYouThread> | null | undefined} f
  */
 export function forYouThreadBackgroundJob(f) {
@@ -471,10 +396,7 @@ export function forYouThreadBackgroundJob(f) {
 }
 
 /**
- * Does the signed-in human take part in this "For You" thread? The server says it
- * (`me_participant`, the rule of the thread list), which files a thread between agents apart
- * from their own threads, as the thread column does. A thread only followed (`followed`) is not
- * participated. The field absent (older server): participated, as before.
+ * Followed threads are not participated; absent me_participant (old server) defaults to true.
  * @param {Partial<ForYouThread> | null | undefined} f
  */
 export function forYouThreadTakesPart(f) {
@@ -483,8 +405,6 @@ export function forYouThreadTakesPart(f) {
 }
 
 /**
- * Formats an unapproved repository entry into localized display fields for the
- * 1-click Approve / Ignore card in "For You".
  * @param {Partial<UnapprovedRepo> | null | undefined} repo
  * @param {string} [lang]
  */
@@ -525,7 +445,6 @@ export function unapprovedRepositoryView(repo, lang = currentAppLanguage()) {
 }
 
 /**
- * Hero title for "For You" when unapproved repositories await owner approval.
  * @param {number} count
  * @param {string} [lang]
  */
@@ -537,9 +456,6 @@ export function unapprovedRepositoriesTitle(count, lang = currentAppLanguage()) 
   return n === 1 ? '1 repository to approve' : `${n} repositories to approve`;
 }
 
-/**
- * Hero subtitle for "For You" when unapproved repositories await owner approval.
- */
 export function unapprovedRepositoriesHero(lang = currentAppLanguage()) {
   return lang === 'fr'
     ? 'Approuve ou ignore ces dépôts pour autoriser ou bloquer les sessions agents dessus.'

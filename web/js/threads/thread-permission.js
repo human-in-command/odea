@@ -1,16 +1,3 @@
-/*
- * Odea v2 — thread-permission.js: the permission a thread session is waiting for, shown above
- * the composer while the blockage lasts (docs/conception-permissions.md § 8).
- *
- * The case: a session stayed 1 h 50 on a permission; the human wrote "I allow you" in the
- * thread (a session stopped on a permission does not read its thread), then clicked "Seen"
- * on the "For You" card. So the thread says it itself, and says it while the session waits.
- *
- * Data: `GET /api/v3/ui/threads/{id}/permissions` (the reader's sessions, those of the thread
- * only), reread at the thread heartbeat. Answer: the permission door, `POST
- * /api/v3/ui/permissions/{id}/answer`, same guards (once, fingerprint of the displayed input,
- * never "always"). Pure rules: permission-pure.js.
- */
 
 import { sessionAddress, ago, api, clear, errorBox, h, doSessionName } from '../core/core.js';
 import { inputFields, threadKey, threadCommand, threadInstruction, answerBody, isRequest, buttonsState,
@@ -33,17 +20,15 @@ import { tp } from '../i18n/i18n-pure.js';
  * @property {() => void} onOver
  */
 /**
- * A card of the thread: the permission fields plus what names its session.
  * @typedef {PermissionCard & {id: number, since: string} & Parameters<typeof doSessionName>[0]} ThreadPermission
  */
 
 /** @type {Set<number>} */
-const expanded = new Set();   // ids of the requests whose input is unfolded
+const expanded = new Set();
 /** @type {Map<number, string>} */
-const doneValue = new Map();    // id -> accepted decision ("transmitted" until it leaves)
+const doneValue = new Map();
 
 /**
- * Reads what the thread must display; null if the read fails (the next tick will reread).
  * @param {number} tid
  * @param {Parameters<typeof api>[3]} [opts]
  * @returns {Promise<ThreadPermission[]|null>}
@@ -54,10 +39,6 @@ export function readPermissionsThread(tid, opts) {
     .catch(() => null);
 }
 
-/**
- * Format a dense one-line shell command into readable lines on `; `, ` && `, ` || `
- * when it is long and has no line breaks yet.
- */
 /** @param {string} text */
 function formatShellCommand(text) {
   if (!text || text.includes('\n') || text.length < 140) return text;
@@ -67,10 +48,6 @@ function formatShellCommand(text) {
     .replace(/;\s+/g, ';\n');
 }
 
-/**
- * Extract a short list of notable shell verbs/tools from a long command so the human
- * gets an at-a-glance summary without reading a wall of bash.
- */
 /** @param {string} cmd */
 function commandHighlights(cmd) {
   if (!cmd) return [];
@@ -98,10 +75,6 @@ function commandHighlights(cmd) {
   return seen;
 }
 
-/**
- * The full input, unfoldable: long/multiline fields render as formatted code blocks,
- * short scalar parameters (like timeout) render as compact metadata chips.
- */
 /**
  * @param {ThreadPermission} p
  * @param {string} shownDesc
@@ -131,11 +104,6 @@ function expandableEntry(p, shownDesc) {
 }
 
 /**
- * The actions of a request, shared by "For You" (for-you.js) and the thread banner: the
- * unfoldable input, Allow (or "Read the whole command" while a cut command is not unfolded)
- * / Deny and its reason, the readable notice in place of Allow when the input is cut, the
- * state line. `expanded` and `doneValue`: the state kept from one refresh to the next,
- * specific to each view.
  * @param {PermissionCard & {id: number}} p
  * @param {Set<number>} expanded
  * @param {Map<number, string>} doneValue
@@ -210,7 +178,7 @@ export function requestActions(p, expanded, doneValue, { shownDesc = '', onToggl
   });
   bAut.addEventListener('click', () => {
     if (action === 'deplier') {
-      details.open = true; // the "toggle" repaints: Allow takes the place
+      details.open = true;
       details.scrollIntoView({ block: 'nearest' });
       return;
     }
@@ -265,15 +233,11 @@ function card(p) {
   return el;
 }
 
-/** The zone, empty and hidden while no thread session is waiting. */
 export function threadPermissionsZone() {
   return h('div', { class: 'thread-permissions', hidden: true, 'aria-live': 'polite' });
 }
 
 /**
- * Places the list read: an input whose key has not changed stays in place (typed reason,
- * unfolded input, "transmitted" survive the heartbeat); others redraw, parties leave. `null`
- * (failed read): nothing moves.
  * @param {HTMLElement|null|undefined} zone
  * @param {ThreadPermission[]|null} items
  */

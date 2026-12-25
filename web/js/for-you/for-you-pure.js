@@ -1,37 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, for-you-pure.js:
- * "For You" says who is speaking (the session name in plain words, then its address
- * `agent@machine#code` and its repository in small; for someone else's agent the server has
- * already removed machine and repository, nothing is reinvented here), and renders a pending
- * enrollment request.
- *
- * A session without a role is named "repository · code" (`displayName`, sessions-pure.js).
- * A thread excerpt reads as plain text: without Markdown marks (**, `, #, links) nor the
- * agents' line of a carrier message (`readableExcerpt`).
- *
- * For You as cards: one card per decision. The title and body of a question, the option and
- * its impact, the order of the pile ("later" at the end), and the
- * classification of a finger gesture (a swipe is never a click).
- *
- * The whole question on desktop, an unfold that survives the reread, and a reread that only
- * redraws the part that changed (`forYouParts`).
- *
- * "Choose, then send": the selection state of a card (`selectionState`), and the title of a
- * question that only raises a real first line, not a finished sentence ("The problem: …").
- *
- * An in-place update: the signatures of a question and of a thread, the comparison of what
- * is drawn with what must be drawn (`compareKeys`) and the fate of the top card
- * (`cardAction`): an unchanged card keeps its node, only a new question enters.
- *
- * Pure logic (neither DOM nor network; only imports sessions-pure.js and attachments-pure.js, also
- * pure): unit tests in tests/front/for-you/for-you-card-author.test.mjs,
- * tests/front/sessions/session-display-name.test.mjs, tests/front/documents/documents-vocabulary.test.mjs,
- * tests/front/for-you/for-you-cards-stack.test.mjs,
- * tests/front/for-you/for-you-parts-and-alerts.test.mjs,
- * tests/front/for-you/for-you-choose-and-send.test.mjs, and
- * tests/front/for-you/for-you-in-place-updates.test.mjs.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { plainDecks } from './for-you-deck-pure.js';
@@ -44,7 +11,6 @@ import { carrierSummary } from '../attachments/attachments-pure.js';
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
 /** @typedef {import('./for-you-sections-pure.js').Payload} Payload */
 /**
- * What the name of an author is read from.
  * @typedef {import('../participants/agent-name-pure.js').AgentNameSource & {handle?: string | null,
  *   session_code?: string | null, session_role?: string | null, repo?: string | null}} CardSource
  */
@@ -57,7 +23,6 @@ const FACTOR_LINE_KEYS = /** @type {Record<string, string>} */ ({
 });
 
 /**
- * A change of sign-in method in the active language, with the passkey's name.
  * @param {{kind: string, action: string, label: string | null}} change
  * @returns {string}
  */
@@ -67,8 +32,7 @@ export function factorLine(change) {
 }
 
 /**
- * The i18n key of what to do when the change was not the reader's: a changed code cannot be
- * taken back by them, and the administrator is not told to tell themselves.
+ * Admin is not told to contact themselves if their code changed.
  * @param {string} kind
  * @param {boolean} knownAdmin
  * @returns {string}
@@ -78,13 +42,9 @@ export function factorReminderKey(kind, knownAdmin) {
   return knownAdmin ? 'pt.code_reminder_admin' : 'pt.code_reminder';
 }
 
-/** The enrollment reminder in the active language. */
 export function enrollmentReminder() { return tp('enrol.reminder'); }
 
 /**
- * The author of a card, from `{handle, session_code, session_role, repo}`: the name (role,
- * else code, else agent), the address (`handle#code`, handle alone without a code), the
- * repository or null.
  * @param {CardSource | null | undefined} x
  * @returns {CardAuthor}
  */
@@ -105,7 +65,6 @@ export function cardAuthor(x) {
 }
 
 /**
- * The small line under the question: the address (the repository is in the header).
  * @param {CardAuthor} a
  */
 export function smallLine(a) {
@@ -113,8 +72,6 @@ export function smallLine(a) {
 }
 
 /**
- * The header of a card: the session name, then the repository. `name` is the name already
- * formatted by the caller (`nomSession`).
  * @param {string | null | undefined} name
  * @param {Partial<CardAuthor> | null | undefined} a
  */
@@ -123,7 +80,6 @@ export function cardHead(name, a) {
 }
 
 /**
- * The author of a question (`questions` of `GET /api/v3/ui/for-you`).
  * @param {Partial<Question> | null | undefined} q
  */
 export function questionAuthor(q) {
@@ -143,8 +99,6 @@ export function questionAuthor(q) {
 }
 
 /**
- * The author of an entry request (`join_requests`): `ref` is already their address, masked
- * for someone else's agent.
  * @param {Partial<NonNullable<Payload['join_requests']>[number]>} d
  * @returns {CardAuthor}
  */
@@ -160,8 +114,6 @@ export function requestAuthor(d) {
 }
 
 /**
- * The text of a pending enrollment request (`nowStampMs`: the corrected server clock; the age no
- * longer comes from the body).
  * @param {NonNullable<Payload['enrollments']>[number]} e
  * @param {number} nowStampMs
  */
@@ -172,11 +124,7 @@ export function enrollmentText(e, nowStampMs) {
 }
 
 /**
- * A thread excerpt (200 characters at most, cut anywhere) read as plain text: the excerpt is
- * too short for a Markdown rendering (a cut bold does not close), so marks are removed
- * (bold, italic, code, headings, quotes, links and images (their text stays), bullets ("·"))
- * and an orphan mark from a cut. The agents' line of a carrier message becomes "Image: name
- * (size)". Lines follow one another on a single one.
+ * Strip Markdown because 200-char excerpts can cut mid-token (e.g. unclosed **).
  * @param {string | null | undefined} text
  */
 export function readableExcerpt(text) {
@@ -197,17 +145,10 @@ export function readableExcerpt(text) {
   return s.replace(/\s+/g, ' ').trim();
 }
 
-// -- For You as cards --------------------------------------------------------------
-
-/** Beyond this, the first line of a question stays in the body. */
 export const TITLE_MAX = 160;
 
 /**
- * The title and body of a question (`content`, Markdown): the first line as a title, in
- * plain text, if it is short, is not a structure line (list, table, code, quote) and is not
- * a finished sentence: a final period means a running statement, not a title: "The problem:
- * …" stays in the body. Otherwise no title and the whole text as body. The server gives no
- * separate title.
+ * Skip trailing '.' or ';' so finished sentences ("The problem: ...") stay in body.
  * @param {string | null | undefined} content
  */
 export function questionTitle(content) {
@@ -221,12 +162,6 @@ export function questionTitle(content) {
 }
 
 /**
- * "Choose, then send". The state of a card after a gesture, without DOM: `checked`: the boxes
- * checked before (indices); `touched`: the tapped option; `cancel`: Escape; `multi`: the
- * "several choices" mode. Returns `{ o, label }`: the boxes to check afterwards and the
- * label of the send button. Tapping an option selects it alone and renames the button ("Send
- * B"); tapping it again clears it; nothing leaves. In "several choices", tapping checks or
- * unchecks and the button stays "Send". Escape unchecks everything. Nothing to send: "Send".
  * @param {{checked?: number[], touched?: number | null, cancel?: boolean, multi?: boolean}} [gesture]
  */
 export function selectionState({ checked: checkedList = [], touched = null, cancel = false, multi = false } = {}) {
@@ -246,10 +181,7 @@ export function selectionState({ checked: checkedList = [], touched = null, canc
 }
 
 /**
- * An option "choice — its impact" (the format the agents' welcome sheet asks for): the
- * choice, then the impact in small. Without an em dash (or en dash) surrounded by spaces,
- * the text alone. A choice that is only a marker ("A — …", "2) — …") would repeat the badge:
- * the impact becomes the label.
+ * Drop single-token markers ("A — ...") so the letter badge is not duplicated.
  * @param {string | null | undefined} text
  */
 export function splitOption(text) {
@@ -264,21 +196,17 @@ export function splitOption(text) {
 }
 
 /**
- * The order of the pile: the question that has waited the longest first, or the newest first
- * with `newestFirst` (the age is read from the timestamp, `age_min` is no longer sent; an unreadable timestamp goes first, like
- * the former missing age); those put "later" (ids, from oldest gesture to most recent) go
- * last, in their order.
+ * Prioritize remind_back cards; trim sub-ms precision for browsers without >3 fraction digits.
  * @template {{request_id: number, created_at?: string, remind_back?: boolean}} Q
  * @param {Q[] | null | undefined} questions
  * @param {number[] | null | undefined} tard
- * @param {boolean} [newestFirst] beside the frieze; a card back from a reminder stays ahead
+ * @param {boolean} [newestFirst]
  */
 export function stackOrder(questions, tard, newestFirst = false) {
   const age = (/** @type {Q} */ q) => {
     const d = Date.parse(String(q.created_at || '').replace(/(\.\d{3})\d+/, '$1'));
     return Number.isFinite(d) ? d : -Infinity;
   };
-  // A card back from a reminder (`remind_back`, decided by the server) goes before the others.
   const back = (/** @type {Q} */ q) => (q.remind_back ? 0 : 1);
   const sortBy = (questions || []).slice().sort((a, b) => back(a) - back(b)
     || (newestFirst ? -1 : 1) * (age(a) - age(b) || a.request_id - b.request_id));
@@ -291,8 +219,6 @@ export function stackOrder(questions, tard, newestFirst = false) {
 }
 
 /**
- * The top card: the previous one if still to be decided, otherwise the first; null when the
- * pile is empty.
  * @param {number[]} ids
  * @param {number | null | undefined} before
  */
@@ -302,7 +228,6 @@ export function currentItem(ids, before) {
 }
 
 /**
- * "Next": the following card, the first after the last.
  * @param {number[]} ids
  * @param {number} id
  */
@@ -313,8 +238,6 @@ export function following(ids, id) {
 }
 
 /**
- * The card taking the place of `id`, gone (answered, closed, put later): the one after in
- * the old order, otherwise the first; null if `id` was alone.
  * @param {number[]} ids
  * @param {number} id
  */
@@ -326,7 +249,6 @@ export function afterWithdrawal(ids, id) {
 }
 
 /**
- * Bring `id` back from "later" into the pile.
  * @param {number[] | null | undefined} tard
  * @param {number} id
  */
@@ -335,7 +257,6 @@ export function bringBackLate(tard, id) {
 }
 
 /**
- * The "later" ids still open; the others do not accumulate.
  * @param {number[] | null | undefined} tard
  * @param {number[]} aliveList
  */
@@ -345,9 +266,6 @@ export function keepAlive(tard, aliveList) {
 }
 
 /**
- * Visual and ARIA state of an option button in a "For You" question card:
- * single-choice sets `chosen` and keeps the letter key (the tick means sent, not chosen);
- * multi-choice keeps the letter key and sets `checked`.
  * @param {{ checked?: boolean, multi?: boolean, index?: number, recommended?: boolean }} [opts]
  * @returns {{ chosen: boolean, checked: boolean, keyText: string, ariaPressed: string, titleKey: string }}
  */
@@ -364,22 +282,17 @@ export function optionButtonState({ checked = false, multi = false, index = 0, r
   return { chosen, checked: isMulti && isChecked, keyText, ariaPressed, titleKey };
 }
 
-/** Beyond this, progress is a continuous bar, no longer segments. */
-
 import { ageMinute } from './for-you-sections-pure.js';
 
 export {
   later, CLICK_THRESHOLD, GESTURE_THRESHOLD, classifyGesture, enterSends, disconnectionsTitle, reconnectState, reconnectPaintKey, newQuestionsToNotify, waitingQuestionCount, forYouParts, forYouTopSignature, forYouThreadsSignature, questionSignature, threadSignature, compareKeys, cardAction, ageMinute, RESTARTS, forYouBadgeCount, pendingInviteView, gatewayProposalView, forYouThreadWorking, forYouThreadBackgroundJob, forYouThreadTakesPart, unapprovedRepositoryView, unapprovedRepositoriesTitle, unapprovedRepositoriesHero,
 } from './for-you-sections-pure.js';
 
-// -- what the home screen derives from a read --------------------------------------
-
 /** @typedef {import('./for-you-sections-pure.js').ForYouData} ForYouData */
 /** @typedef {import('./for-you-sections-pure.js').ForYouThread} ForYouThread */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3ThreadListItem} ThreadListItem */
 
 /**
- * The texts of the questions of a read where references (#thread, doc…) are looked up.
  * @param {Question[]} questions
  * @returns {string[]}
  */
@@ -400,12 +313,11 @@ export function referenceTexts(questions) {
 }
 
 /**
- * The card of a followed thread, built from its row of the thread list.
  * @param {ThreadListItem} item
  * @returns {ForYouThread}
  */
 export function followedThread(item) {
-  // `a` and `texte` are older spellings of the wake-up, read as a fallback.
+  // a and texte are legacy wakeup field names kept as fallbacks.
   const wake = /** @type {(NonNullable<ThreadListItem['next_wakeup']> & {a?: string, texte?: string}) | null} */ (item.next_wakeup);
   /** @type {ForYouThread} */
   const thread = {
@@ -431,10 +343,9 @@ export function followedThread(item) {
 }
 
 /**
- * The read as the screen keeps it: every list present.
- * @param {Payload & {code_to_set?: string}} data `code_to_set` is read but no server type carries it
- * @param {Question[]} questions those still open here
- * @param {ForYouThread[]} threads the payload's and the followed ones
+ * @param {Payload & {code_to_set?: string}} data
+ * @param {Question[]} questions
+ * @param {ForYouThread[]} threads
  * @returns {ForYouData}
  */
 export function screenData(data, questions, threads) {
@@ -459,9 +370,8 @@ export function screenData(data, questions, threads) {
 }
 
 /**
- * What waits, as the counts the title and the header sentence take.
  * @param {ForYouData} d
- * @param {number} decisions the questions still open here
+ * @param {number} decisions
  */
 export function waitingCounts(d, decisions) {
   const deco = d.disconnections || [];

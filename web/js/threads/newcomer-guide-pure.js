@@ -1,10 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — newcomer-guide-pure.js: the logic of the three-step guide of "For You". The server
- * decides the states (`guide` of GET /api/v3/ui/for-you: steps, agents, recommended, others,
- * ask); this file only turns them into what the screen draws and into the requests the
- * buttons send. Pure: no DOM, no network. Unit tests: tests/front/threads/newcomer-guide.test.mjs.
- */
 
 import { tp } from '../i18n/i18n-pure.js';
 import { launchRefusalText } from '../participants/spawn-refusal-pure.js';
@@ -25,8 +19,6 @@ const STEP_TITLES = {
 };
 
 /**
- * What each step draws: its number (a check when done), its state, its title key and what it
- * says once done (a key and its parameters, or null).
  * @param {Guide} guide
  * @returns {{id: string, n: number, state: string, titleKey: string, done: {key: string, params: object}|null}[]}
  */
@@ -43,8 +35,6 @@ export function stepViews(guide) {
 }
 
 /**
- * The install line to show for an operating system (`linux`, `macos`, `windows`; anything
- * else, or a system without its own line, takes the first line the tool has).
  * @param {GuideTool|null} tool @param {string|null} system
  * @returns {string}
  */
@@ -56,7 +46,6 @@ export function installLine(tool, system) {
 }
 
 /**
- * Where "Other agents" leads: the official page of the tool, else the Machines screen.
  * @param {GuideTool} tool
  * @returns {{href: string, external: boolean}}
  */
@@ -64,7 +53,6 @@ export function toolLink(tool) {
   return tool.doc_url ? { href: tool.doc_url, external: true } : { href: '/machines', external: false };
 }
 
-/** The body of the existing approval ("Use"): `POST /api/v3/ui/machines/choices`. */
 /** @param {GuideAgent} a */
 export function approvalBody(a) {
   return { machine_id: a.machine_id, kind: 'tool', key: a.tool, state: 'confirmed' };
@@ -74,7 +62,6 @@ const MIN_QUESTION = 3;
 const MAX_SUBJECT = 80;
 
 /**
- * The subject of the thread opened by the first question: its first line, cut at a word.
  * @param {string} text
  */
 export function subjectOf(text) {
@@ -86,9 +73,6 @@ export function subjectOf(text) {
 }
 
 /**
- * The body of `POST /api/v3/ui/sessions/launch` for the first question: a new thread and the
- * agent the server approved. No model, no level, no account: the normal selection picks them.
- * Null while the question is too short or no agent is ready.
  * @param {Guide} guide @param {string} text
  */
 export function askBody(guide, text) {
@@ -98,7 +82,7 @@ export function askBody(guide, text) {
     machine: guide.ask.machine,
     tool: guide.ask.tool,
     brief: question,
-    // No project yet: the connector prepares the starter folder this first thread works in.
+    // No project yet: connector prepares the starter folder for this first thread.
     starter: true,
     new_thread: { subject: subjectOf(question) },
   };
@@ -111,13 +95,7 @@ export function launchedThread(res) {
 }
 
 /**
- * What the guide says when the first question is refused: always a sentence of the interface
- * (never the server's raw text), with the gesture to make. The known refusals of a launch
- * (tool to confirm, excluded, no usable model, exhausted account) keep their own wording; a
- * connector that cannot prepare the starter folder says to update it; a model the person's
- * subscriptions do not serve says so; anything else says to check the
- * subscription on the Machines screen.
- * @param {any} err @param {{machine?: string}|null|undefined} body what was sent @param {string} agent
+ * @param {any} err @param {{machine?: string}|null|undefined} body @param {string} agent
  */
 export function launchFailureText(err, body, agent) {
   const known = launchRefusalText(err, body);
@@ -134,7 +112,6 @@ export function launchFailureText(err, body, agent) {
 }
 
 /**
- * The name shown in "Welcome, …": the display name, else the login.
  * @param {{display_name?: string|null, login?: string|null}|null} user
  */
 export function welcomeName(user) {

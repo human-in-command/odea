@@ -1,10 +1,3 @@
-/*
- * Odea v2 — thread-refresh.js:
- * The refresh of an open thread sheet from a new read: each part is rewritten or replaced
- * only when its fingerprint changed, so what the user is doing survives the heartbeat.
- *
- * Native ES module, no build tool; imported by thread-live.js.
- */
 
 import { $, ifText } from '../core/core.js';
 import { goalCardSig } from './goal-pure.js';
@@ -29,9 +22,8 @@ import { codesSessions, decisionsSig, factsSig, threadParticipantsSig, threadStr
  */
 
 /**
- * A field of a closed header panel that the user did not edit follows the server.
  * @param {HTMLElement} col
- * @param {string} label the field's accessible name
+ * @param {string} label
  * @param {string} value
  */
 function followField(col, label, value) {
@@ -44,7 +36,6 @@ function followField(col, label, value) {
 }
 
 /**
- * The title, the header fields and the lines under the title.
  * @param {TrackedThread} f
  * @param {ThreadDetail} t
  * @param {RefreshScreen} screen
@@ -88,7 +79,6 @@ function refreshGoal(f, t) {
 }
 
 /**
- * The wake-ups card, banner and header pill.
  * @param {TrackedThread} f
  * @param {ThreadDetail} t
  */
@@ -117,7 +107,6 @@ function refreshWakeups(f, t) {
 }
 
 /**
- * The participants card, its guests and the composer's targets.
  * @param {TrackedThread} f
  * @param {ThreadDetail} t
  * @param {boolean} afterOneAction
@@ -142,7 +131,6 @@ function refreshPeople(f, t, afterOneAction) {
 }
 
 /**
- * The details and life log, and the decisions block.
  * @param {TrackedThread} f
  * @param {ThreadDetail} t
  */
@@ -175,7 +163,6 @@ function refreshRecords(f, t) {
 }
 
 /**
- * Brings the open sheet up to date with `t`; a structural change reloads it.
  * @param {TrackedThread} f
  * @param {ThreadDetail} t
  * @param {boolean} afterOneAction
@@ -187,7 +174,6 @@ export function refreshThread(f, t, afterOneAction, screen) {
   refreshWakeups(f, t);
   refreshPeople(f, t, afterOneAction);
   refreshRecords(f, t);
-  // The live refresh keeps the unread line of the full load up to date.
   screen.syncUnread(t.unread);
   if (f.struct !== threadStruct(t, iTakePart(t))) {
     if (!afterOneAction && busy($('#view-threads'))) return;

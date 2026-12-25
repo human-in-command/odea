@@ -1,22 +1,3 @@
-/*
- * Odea v2 — the user's interface, for-you.js:
- * "For You", the home screen orchestrator: polling/SSE refresh, partial redraws, browser
- * notifications, badge updates, and screen composition.
- *
- * Sub-modules:
- *  - `for-you-shared.js`: shared state, drafts, badges, icons, titles, and formatters
- *  - `for-you-questions.js`: question forms (`ptQuestion`)
- *  - `for-you-threads.js`: the "Your threads" cards
- *  - `for-you-post.js`: posting a message (`ptPost`)
- *  - `for-you-card.js`: the card of the open question, its form and its gestures
- *  - `for-you-frieze.js`: the list of questions and the shape that ties it to the card
- *  - `for-you-deck.js`: the card of a deck
- *  - `for-you-ops.js`: silent sessions, compactions, permissions, disconnects, decks, handoffs
- *  - `for-you-governance.js`: project alerts, security/access alerts, repo/invite/gateway approvals
- *  - `for-you-alerts.js`: browser notifications and the alert pills of the header
- *
- * Native ES module, no build tool; entry point and loading rules: app.js.
- */
 
 import { $, $$, ago, all, api, afterAction, clear, errorBox, fmtHM, h, doSessionName } from '../core/core.js';
 import { unreadSentence } from '../core/unread-pure.js';
@@ -66,10 +47,9 @@ import {
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
 /** @typedef {boolean | 'geste' | null | undefined} Navigation */
 
-export let ptData = /** @type {ForYouData | null} */ (null); // last successful read
+export let ptData = /** @type {ForYouData | null} */ (null);
 export { PROGRESS_CHECK, ptDone, ptPost, ptQuestion, sessionsSilent };
 
-/** Updates rendered space badges when /api/v3/ui/spaces finishes loading or language changes. */
 function refreshForYouSpaceBadges() {
   if (current !== 'pourtoi' || !ptData) return;
   const el = $('#view-pourtoi');
@@ -90,9 +70,8 @@ function refreshForYouSpaceBadges() {
 }
 
 /**
- * A view where the user is writing (typing in progress, draft not yet set, confirmation
- * open, send in progress) is not redrawn; the badge and notifications always follow.
- * `racine`: the part to redraw, the whole view by default.
+ * Do not redraw a view where the user is writing (typing, draft, open confirmation, or send
+ * in flight) so clicks and typed input are not lost; badges and notices still update.
  * @param {Navigation} navigation
  * @param {HTMLElement} [root]
  */
@@ -111,9 +90,6 @@ function ptBusy(navigation, root) {
 }
 
 /**
- * A question answered or closed here is already removed from the screen ("Answer sent."); if
- * the screen was up to date, it stays so: the next tick does not rebuild everything, and the
- * page does not jump by the height of the lines gone under the user's fingers.
  * @param {number} rid
  */
 function ptWithdrawnHere(rid, /** @type {number | string} */ doneKey = rid) {
@@ -127,8 +103,6 @@ function ptWithdrawnHere(rid, /** @type {number | string} */ doneKey = rid) {
 }
 
 /**
- * With equal data, the view is not rebuilt; only the freshness time, the read error and the
- * ages follow, in place.
  * @param {boolean} [syncFrieze]
  */
 function ptUpdateOnPlace(syncFrieze = true) {
@@ -189,8 +163,7 @@ function write(/** @type {HTMLElement} */ node, /** @type {string} */ text) {
   if (node.textContent !== text) node.textContent = text;
 }
 
-// the press is followed on the view, the release everywhere (the finger may leave); the
-// click arrives just after the release, hence the margin
+// Release arrives after pointerup/blur; 400 ms margin avoids race with click.
 (() => {
   const el = $('#view-pourtoi');
   if (!el) return;
@@ -198,16 +171,13 @@ function write(/** @type {HTMLElement} */ node, /** @type {string} */ text) {
   const end = () => { clearTimeout(ptState.pressEnd); ptState.pressEnd = setTimeout(() => { ptState.press = false; }, 400); };
   window.addEventListener('pointerup', end, true);
   window.addEventListener('pointercancel', end, true);
-  window.addEventListener('blur', end); // released outside the window: never a phantom press
+  window.addEventListener('blur', end);
 })();
 
 /**
- * Rereads "For You" (badge, title, notifications; the view if displayed). `navigation`: true
- * when arriving on the view (always redraws), 'geste' after a user action (redraws if the
- * data changed, even under the press of the action), else the 5 s heartbeat.
  * @param {Navigation} [navigation]
- * @param {unknown} [options] the options of the read (`ReadOptions`)
- * @param {unknown} [ready] a read already under way (a `Promise<Payload>`)
+ * @param {unknown} [options]
+ * @param {unknown} [ready]
  */
 export async function refreshForYou(navigation, options, ready) {
   const opts = /** @type {import('../core/core-pure.js').ReadOptions | undefined} */ (options);
@@ -220,7 +190,7 @@ export async function refreshForYou(navigation, options, ready) {
   /** @type {Payload & {code_to_set?: string}} */
   let data;
   try {
-    // the boot and the screen registry carry the read untyped
+    // Boot and screen registry pass ready untyped.
     data = await (/** @type {Promise<Payload> | undefined} */ (ready) || api('GET', '/api/v3/ui/for-you', undefined, opts));
   } catch (e) {
     if (e.status === 401 || seq !== ptState.seq) return;
@@ -264,13 +234,11 @@ export async function refreshForYou(navigation, options, ready) {
     return;
   }
   if (!ptBusy(navigation)) renderForYou(navigation === true, shares);
-  else ptUpdateOnPlace(); // the list and the count say what arrived while the redraw waits
+  else ptUpdateOnPlace();
 }
 
-/**
- * The lock screen does not reload the page: nothing read or drawn here outlives the session.
- * A read still in flight is dropped too.
- */
+// The lock screen does not reload the page: nothing read or drawn here outlives the session.
+// A read still in flight is dropped too.
 export function forgetForYou() {
   ptState.seq++;
   ptData = null;
@@ -286,9 +254,6 @@ export function forgetForYou() {
 /** @type {string | null} */
 let pendingThreadsSig = null;
 
-/**
- * The threads alone, under the decisions: the card is not touched.
- */
 function paintThreads() {
   const bottom = $('#view-pourtoi .pt-bottom');
   if (!bottom || !ptData) return;
@@ -323,7 +288,6 @@ afterAction('pourtoi', (/** @type {import('../core/change-pure.js').ChangeScope}
   if (concerns(scope, forYouSessionIds(ptData))) forYouGate.request(scope);
 });
 
-/** Sessions beyond the threshold that no card holds: one read each, not one per tick. */
 const askedSessions = new Set();
 
 addEventListener('odea:values', (ev) => {
@@ -331,15 +295,12 @@ addEventListener('odea:values', (ev) => {
   const { reread, changed } = applyForYouValues(ptData, /** @type {CustomEvent} */ (ev).detail, askedSessions);
   if (changed) {
     updateForYouGauges(ptData);
-    // The next read compares with what is drawn now.
     if (ptState.sigRendered !== null) ptState.sigRendered.top = ptTopPart();
   }
   if (reread) forYouGate.request({ threads: false, pourtoi: true, sessions: false, network: false, thread: null, stream: true });
 });
 
 /**
- * Drafts of questions that are gone (answered elsewhere, closed by the author, expired) do
- * not accumulate; those in flight stay.
  * @param {Question[]} questions
  */
 function ptCollect(questions) {
@@ -357,9 +318,6 @@ function ptCollect(questions) {
     }
   } catch (e) { /* storage refused: drafts live in memory */ }
 }
-
-// -- rendering of "For You" ----------------------------------------------------------------
-
 
 /** @param {HTMLElement} hero @param {string} heroTitle @param {string} heroLine @param {boolean} hasWaiters */
 function updateHeroInPlace(hero, heroTitle, heroLine, hasWaiters) {
@@ -385,7 +343,7 @@ function updateHeroInPlace(hero, heroTitle, heroLine, hasWaiters) {
 function buildMainSections(data, existingMain = null) {
   const { nq, nc, not, notAvailable, np, deco, nd, npa, npi, ngp, nur, nlc: nlcCards } = waitingCounts(data,
     data.questions.filter((q) => !ptState.done.has(q.request_id)).length + deckEntries(data).length);
-  const nlc = awaitingClickCount(data.launch_consents || []); // consents waiting for a click
+  const nlc = awaitingClickCount(data.launch_consents || []);
   const alerts = contextAlerts(data.context_sessions);
   const unreadNote = unreadSentence(data.unread);
   const hasWaiters = !!(nq || nc || not || notAvailable || np || nd || npa || npi || ngp || nur || nlcCards);
@@ -407,7 +365,7 @@ function buildMainSections(data, existingMain = null) {
       h('span', { class: 'pt-fresh' }));
   updateHeroInPlace(hero, heroTitle, heroLine, hasWaiters);
 
-  // cast: the generated type lets the guide's lists be null, the server always sends them
+  // Generated type allows null lists on guide, but server always sends arrays.
   const guide = data.guide ? newcomerGuide(/** @type {Parameters<typeof newcomerGuide>[0]} */ (data.guide), { redraw: () => {}, reload: () => refreshForYou('geste') }) : null;
   const oldErr = byClass('pt-erreur');
   const errBox = oldErr && !ptState.err && !oldErr.firstChild ? oldErr
@@ -477,7 +435,6 @@ function renderForYou(/** @type {boolean} */ navigation, /** @type {{top: string
   const scrolls = el.closest('main');
   const here = !navigation && scrolls ? scrolls.scrollTop : null;
   const anchor = !navigation ? anchorScroll(el, scrolls) : null;
-  // before the first read (a failed one), only the lists the screen iterates
   const data = ptData || /** @type {ForYouData} */ (/** @type {unknown} */ ({ questions: [], threads: [], badge: 0 }));
   const existingLayout = !navigation ? $('.pt-layout', el) : null;
   const canPatch = !!(existingLayout && existingLayout.classList.contains('pt-frise') && $('.pt-fr-list', existingLayout));
@@ -554,15 +511,12 @@ Object.assign(ptState.callbacks, {
   redraw: () => renderForYou(false),
 });
 
-// Across the width that fits the frieze, the threads are arranged the other way; the card and
-// what is typed in it stay.
 window.matchMedia(FRIEZE_QUERY).addEventListener('change', () => {
   ptState.threadsEls.clear();
   if (current === 'pourtoi' && ptData) redrawThreads(true);
 });
 
-// The Work / Personal switches changed: the project alerts are read and filtered again.
-// A filter change brings the other context's questions at once: that read stays quiet.
+// Keep filter-change reload quiet so switched-in questions do not notify.
 addEventListener('odea:context-filter', () => { forgetFrieze(); ptState.sigRendered = null; ptState.first = true; ptState.stale = true; refreshForYou('geste'); });
 addEventListener('odea:spaces-loaded', refreshForYouSpaceBadges);
 addEventListener('odea:lang', refreshForYouSpaceBadges);

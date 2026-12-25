@@ -1,22 +1,7 @@
 // @ts-check
-/*
- * Odea v2 — interface, share-pure.js:
- * shared activity, visible to the owner: nothing transparent nor invisible, without
- * notification. In the Network view, an "Organization › Team" ring surrounds the liaison and
- * the open shared threads (on the pattern of repository envelopes) and the liaison's line
- * animates when a message passes, even written by someone else's agent; the availability
- * card says what the agent did in the team (announcements made or taken: who, when, state,
- * link).
- *
- * Without an availability, none of this appears: the server marks no thread (`partage` null)
- * nor session (`liaison` empty). Someone else's agent is read by its name and owner, never
- * by its machine (the server does not send it).
- *
- * Pure logic, no imports (neither DOM nor network): unit tests in
- * tests/front/threads/thread-sharing.test.mjs. Rendering: network.js, network-scene.js, app.js (real-time
- * balls), layouts.js (card).
- */
 
+// Confidentiality: someone else's agent is read by its name and owner, never by its machine
+// (the server does not send it, and the screen never reconstructs it).
 import { externalAgentDisplayName, publicNameSource, shouldAppendOwner } from '../participants/agent-name-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewTeam} OverviewTeam */
@@ -24,12 +9,9 @@ import { externalAgentDisplayName, publicNameSource, shouldAppendOwner } from '.
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} OverviewSession */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewOrg} OverviewOrg */
 /**
- * The team of a thread or of a liaison; only its names are read here.
  * @typedef {{id?: number|null, name?: string|null, organization?: string|null}} TeamRef
  * @typedef {{team?: TeamRef|null, visibility?: string|null}} Sharing
  *
- * The team fields the screens read: `organization_name` is read beside the generated
- * `organization`.
  * @typedef {Omit<OverviewTeam, 'members'|'shared_threads'> & {organization_name?: string,
  *   members?: OverviewMember[]|null,
  *   shared_threads?: Array<OverviewSharedThread>|null}} TeamRow
@@ -37,8 +19,6 @@ import { externalAgentDisplayName, publicNameSource, shouldAppendOwner } from '.
  *   {participant_count?: number}} OverviewSharedThread
  * @typedef {OverviewOrg & {teamCount?: number, memberCount?: number, teams?: unknown[]}} OrgRow
  *
- * A thread of the overview window; `partage` and the string state `ouvert` are the older
- * spellings still accepted.
  * @typedef {object} WindowThread
  * @property {number} [id]
  * @property {string} [subject]
@@ -59,7 +39,6 @@ import { externalAgentDisplayName, publicNameSource, shouldAppendOwner } from '.
  * @property {OrgRow[]|null} [organizations]
  * @property {{threads?: WindowThread[]|null}|null} [window]
  *
- * A node of the Network scene (owned by `network/`), as far as sharing reads it.
  * @typedef {object} SceneNode
  * @property {number} [x]
  * @property {number} [y]
@@ -94,7 +73,6 @@ import { externalAgentDisplayName, publicNameSource, shouldAppendOwner } from '.
  */
 
 /**
- * "Essai › Recette"; '' without a team.
  * @param {Sharing|null|undefined} sharing
  * @returns {string}
  */
@@ -104,15 +82,13 @@ export function teamLabel(sharing) {
 }
 
 /**
- * A liaison session: it holds an active availability.
  * @param {LiaisonSession|null|undefined} s
  * @returns {boolean}
  */
 export function isLiaison(s) { return !!(s && (s.liaisons || s.liaison || []).length); }
 
 /**
- * A liaison stays outside the envelope of its repository: it has its team ring, two forces
- * do not fight over it.
+ * Liaisons stay outside their repo envelope so team ring and repo forces do not fight.
  * @param {SceneNode|null|undefined} n
  * @returns {boolean}
  */
@@ -121,8 +97,6 @@ export function outsideRepo(n) { return !!(n && n.sess && isLiaison(n.sess)); }
 const place = (/** @type {SceneNode} */ n) => Number.isFinite(n.x) && Number.isFinite(n.y) && Number.isFinite(n.z);
 
 /**
- * The placed nodes of each team: its liaison sessions and its open shared threads. Key: the
- * team id; value: label, nodes, center (average). No availability: no entry.
  * @template {SceneNode} N
  * @param {Iterable<N>} nodes
  * @returns {Map<number, TeamGroup<N>>}
@@ -153,8 +127,6 @@ export function teamGroups(nodes) {
 }
 
 /**
- * The keys of the lines from my sessions to thread `tid` ("t<id>|s:…"): the ball of an
- * external message starts on the liaison line.
  * @param {Iterable<string>} keys
  * @param {number|string} tid
  * @returns {string[]}
@@ -165,7 +137,6 @@ export function threadLinks(keys, tid) {
 }
 
 /**
- * "Billing Platform · Claude Code (Alice)" or localized neutral fallback without duplicating owner.
  * @param {(Parameters<typeof publicNameSource>[0] & {name?: string|null, owner?: string|null})|null|undefined} x
  * @returns {string}
  */
@@ -177,7 +148,6 @@ export function who(x) {
   return x.owner && x.owner !== name ? `${name} (${x.owner})` : name;
 }
 
-/** Default visibility toggles for the Network view sharing layers. */
 export const DEFAULT_NETWORK_LAYERS = Object.freeze({
   projects: true,
   teams: true,
@@ -188,8 +158,6 @@ export const DEFAULT_NETWORK_LAYERS = Object.freeze({
 const isOpenState = (/** @type {string|null|undefined} */ state) => !state || state === 'open' || state === 'ouvert';
 
 /**
- * True iff the overview actually has active sharing: server flag, at least one liaison,
- * or at least one team with shared agents or open shared threads. Solo users get false.
  * @param {SharingOverview|null|undefined} overview
  * @returns {boolean}
  */
@@ -208,8 +176,6 @@ export function hasActiveSharing(overview) {
 }
 
 /**
- * Active organization summary for the Network view halo, or null when nothing is shared
- * or no organization metadata is present.
  * @param {SharingOverview|null|undefined} overview
  * @returns {{name: string, memberCount: number, teamCount: number}|null}
  */
@@ -247,8 +213,6 @@ export function organizationSummary(overview) {
 }
 
 /**
- * Collects open shared team threads across `overview.teams` (and `overview.window.threads`
- * as fallback), deduplicated by thread id, for the Network "Shared threads" panel.
  * @param {SharingOverview|null|undefined} overview
  * @returns {SharedThreadRow[]}
  */
@@ -300,10 +264,6 @@ export function sharedThreadsList(overview) {
 }
 
 /**
- * Whether a scene node or envelope is visible under the active Network layer toggles.
- * When `sharedOnly` is enabled, keeps team rings, organization halo (if enabled), liaison
- * sessions, shared threads, and human/teammate nodes; hides private repos, private sessions,
- * and private threads.
  * @param {SceneNode|null|undefined} node
  * @param {{projects?: boolean, teams?: boolean, organization?: boolean, sharedOnly?: boolean}|null} [layers]
  * @returns {boolean}
@@ -329,7 +289,6 @@ function normPersonKey(raw) {
 }
 
 /**
- * A person of my teams, or the owner of an external session, placed once in the scene.
  * @typedef {object} Peer
  * @property {string} key
  * @property {string} handle
@@ -348,7 +307,6 @@ function normPersonKey(raw) {
  */
 
 /**
- * Shared threads per `teamId|normalizedOwnerName`, for the primary-team tie-break.
  * @param {WindowThread[]|null|undefined} threads
  * @param {Map<string, OverviewSession>} extByCode
  * @param {Set<number>} myTeamIds
@@ -372,7 +330,6 @@ function countSharedByTeamOwner(threads, extByCode, myTeamIds) {
 }
 
 /**
- * Who else takes part in a thread: owners of its external sessions and its humans.
  * @param {WindowThread} th
  * @param {Map<string, OverviewSession>} extByCode
  * @returns {Set<string>}
@@ -394,7 +351,6 @@ function threadOwnerKeys(th, extByCode) {
 }
 
 /**
- * Takes into the peer what another membership of the same person knows better.
  * @param {Peer} peer
  * @param {OverviewMember} m
  */
@@ -435,7 +391,6 @@ function memberPeer(m, key, name, nKey) {
 }
 
 /**
- * All teammates across my teams, deduplicated by user_id or normalized name.
  * @param {TeamRow[]} myTeams
  * @returns {PeerIndex}
  */
@@ -463,7 +418,6 @@ function collectTeamPeers(myTeams) {
 }
 
 /**
- * Attaches external sessions to their owner peer; creates a standalone peer outside my teams.
  * @param {PeerIndex} index
  * @param {OverviewSession[]} extSessions
  */
@@ -494,7 +448,6 @@ function attachExternalSessions(index, extSessions) {
 }
 
 /**
- * Assigns a peer once to a single primary team (most shared threads with me, else first).
  * @param {Peer} peer
  * @param {Map<string, number>} shared
  */
@@ -518,14 +471,6 @@ function assignPrimaryTeam(peer, shared) {
 }
 
 /**
- * Builds the normalized sharing model for the 3D Network perimeter layout:
- * - `teams`: only teams the current user belongs to (excluding the implicit default team
- *   when named teams exist), each with its assigned non-duplicated peers;
- * - `peers`: every other person (teammates + cross-team peers owning an external session),
- *   placed once in their primary team (most shared threads with me, else first team), or
- *   marked `standalone: true` when they belong to none of my teams;
- * - `organization`: active organization summary (`{ name }` or null).
- * Returns null when sharing is inactive (solo mode stays untouched).
  * @param {SharingOverview|null|undefined} overview
  * @param {OverviewSession[]|null} [sessions]
  * @param {WindowThread[]|null} [threads]
@@ -537,7 +482,6 @@ export function collectB2SharingModel(overview, sessions = [], threads = []) {
   const myTeams = rawTeams.filter((t) => !(hasNamedTeam && t.is_default));
   const myTeamIds = new Set(myTeams.map((t) => t.id));
 
-  // Map external sessions by code.
   const extSessions = (sessions || []).filter((s) => s && s.is_mine === false);
   /** @type {Map<string, OverviewSession>} */
   const extByCode = new Map();

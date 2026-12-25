@@ -12,7 +12,7 @@ import {
 
 export const LIST_TOP = 112;
 
-/** The first paint of the cards is long: the clock starts once it is done. */
+/** Pause until two rAFs so initial card paint does not eat animation time. */
 const afterFirstPaint = (/** @type {Animation[]} */ played, /** @type {() => boolean} */ wanted) => {
   for (const a of played) a.pause();
   requestAnimationFrame(() => requestAnimationFrame(() => { if (wanted()) for (const a of played) a.play(); }));
@@ -112,13 +112,10 @@ export function leaving(card, shape) {
   return { card: copy, height: Number(shape.dataset.height) || 0 };
 }
 
-/** Where each row of a narrow screen stands, to slide it from there. */
 export const stackedRows = (/** @type {HTMLElement} */ list) => new Map(
   /** @type {HTMLElement[]} */ ([...list.querySelectorAll(':scope > [data-y]')]).map((node) => [node.dataset.key || '', Number(node.dataset.y)]));
 
 /**
- * The rows of a narrow screen: those above the tab, newest first from the top, and the older
- * one under the card. The open row is the tab itself, kept here for the screen readers only.
  * @param {HTMLElement} list
  * @param {Row[]} rows
  * @param {number[]} middles
@@ -156,7 +153,6 @@ export function paintStack(list, rows, middles, { at, tabTop, g }, rowNode) {
 }
 
 /**
- * A finger sliding on the rows or on the tab goes through the questions, one per row height.
  * @param {HTMLElement} layout
  * @param {(steps: number) => void} move
  */
@@ -193,8 +189,6 @@ export function dragRows(layout, move) {
 }
 
 /**
- * Between two questions on a narrow screen: the bottom does not move, the tab and the top of
- * the card slide to the new height, the rows with them, and the new text comes in.
  * @param {Way} way
  */
 function playStacked({ list, middles, from, to, card, shape, g, was, done }) {

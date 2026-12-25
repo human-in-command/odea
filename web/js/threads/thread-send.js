@@ -1,11 +1,3 @@
-/*
- * Odea v2 — thread-send.js:
- * Posting from the composer of an open thread: the message is shown at once in the stream,
- * then replaced by the server's one, with retry and "back to the composer" when the send
- * fails.
- *
- * Native ES module, no build tool; imported by thread-composer.js.
- */
 
 import { $, clear, h, HUMAN_TYPE } from '../core/core.js';
 import { messageLimitErrorText, messageTooLong } from '../composer/message-length-pure.js';
@@ -18,21 +10,19 @@ import { getHumanHandle, keepThread } from './thread-prefs.js';
 /** @typedef {import('./thread-prefs.js').ThreadDetail} ThreadDetail */
 /** @typedef {Parameters<typeof messageEl>[0]} Message */
 /**
- * The open sheet, as far as sending reads it.
  * @typedef {object} SendThread
  * @property {number} id
- * @property {HTMLElement} box the messages
+ * @property {HTMLElement} box
  * @property {HTMLElement & {__stuck?: boolean, __questionRepliedAt?: number}} stream
  */
 /**
- * What the composer lends to the send.
  * @typedef {object} SendContext
  * @property {ThreadDetail} t
  * @property {HTMLTextAreaElement} ta
  * @property {HTMLElement} status
  * @property {import('../composer/composer.js').LengthWarning} warning
  * @property {() => void} adjust
- * @property {HTMLSelectElement} target the "To" selector
+ * @property {HTMLSelectElement} target
  * @property {() => SendThread|null} getTrackingThread
  * @property {(stream: SendThread['stream'], soft?: boolean) => void} goAtBottom
  * @property {(open: boolean) => void} toggleTray
@@ -44,7 +34,7 @@ import { getHumanHandle, keepThread } from './thread-prefs.js';
  * @property {string} content
  * @property {string} forTarget
  * @property {number|null} replyTo
- * @property {HTMLElement} el the message shown before the server answers
+ * @property {HTMLElement} el
  */
 
 let seqLocal = 0;
@@ -74,9 +64,6 @@ function showRefusal(status, text) {
 }
 
 /**
- * The server refused a length the client cap did not predict: put the text back in the
- * composer (the local message is dropped; retrying would fail the same way) and name the
- * server's own bound.
  * @param {Outgoing} out
  * @param {unknown} e
  */
@@ -87,14 +74,13 @@ function refuseLength(out, e) {
   if (!refusal) return;
   ctx.ta.value = content;
   keepThread(ctx.t.id, content);
-  ctx.warning.textContent = ''; // the status line carries the server's bound; typing re-shows it
+  ctx.warning.textContent = ''; // Status line carries the server bound; typing re-shows warning.
   ctx.adjust();
   if (el.isConnected) el.remove();
   showRefusal(ctx.status, refusal);
 }
 
 /**
- * The server accepted: its message takes the place of the local one.
  * @param {Outgoing} out
  * @param {unknown} res
  */
@@ -118,7 +104,6 @@ function confirmSent(out, res) {
 }
 
 /**
- * The send failed: the local message stays, with "retry" and "resume in the composer".
  * @param {Outgoing} out
  */
 function markFailed(out) {
@@ -169,8 +154,6 @@ async function runSend(out) {
 }
 
 /**
- * Posts `content` in the thread of the composer. `keepDraft`: a shortcut leaves without
- * touching the writing area. `keepPosition`: a passage reply does not jump to the bottom.
  * @param {SendContext} ctx
  * @param {string} content
  * @param {{btn: HTMLButtonElement|null, keepDraft: boolean, replyTo?: number|null, keepPosition?: boolean}} options
@@ -178,13 +161,11 @@ async function runSend(out) {
  */
 export async function postFromComposer(ctx, content, { btn, keepDraft, replyTo = null, keepPosition = false }) {
   const { t, status, warning, target } = ctx;
-  // Over the server cap: refuse before clearing the composer or posting a local message,
-  // with the text kept and the limit named (message-length-pure.js). The server remains
-  // the judge; refuseLength covers a bound the client did not predict.
+  // Pre-check client cap before clearing composer; refuseLength handles stricter server bounds.
   const tooLong = messageTooLong(content);
   if (tooLong.tooLong) {
     showRefusal(status, tooLong.text);
-    warning.textContent = ''; // the status line carries the exact refusal; typing re-shows it
+    warning.textContent = ''; // Status line carries the refusal; typing re-shows warning.
     return false;
   }
   const trackedThread = ctx.getTrackingThread();
@@ -205,7 +186,7 @@ export async function postFromComposer(ctx, content, { btn, keepDraft, replyTo =
     localKey: `local-${Date.now()}-${++seqLocal}`,
     threadId: t.id,
     content,
-    // Cast: a participant of the sheet carries null where the local message leaves a field out.
+    // Cast: sheet participants carry null where local message omits fields.
     author: /** @type {NonNullable<Parameters<typeof createLocalMessage>[0]>['author']} */ (
       /** @type {unknown} */ (localHumanAuthor(t))),
     replyTo,
@@ -215,14 +196,9 @@ export async function postFromComposer(ctx, content, { btn, keepDraft, replyTo =
   const el = messageEl(/** @type {Message} */ (/** @type {unknown} */ (mLocal)), msgsById);
   f.box.appendChild(el);
   renderMermaid();
-  // The draft leaves the writing area only once the local message is on screen: a failure
-  // while clearing the composer must never lose both the text and the message (#2108).
+  // Clear draft only after local message is in DOM so a failure never loses both (#2108).
   if (!keepDraft) emptyComposer(ctx);
-  // A passage reply while reading higher up keeps the reading position
-  // (#711): no jump to the bottom, and the height stays frozen for the
-  // poll delivering the confirmed message (same window as an inline
-  // thread answer, thread-live.js) — the fresh pill at the bottom leads
-  // back down to the new replies.
+  // Keep scroll position on passage reply while reading higher up (#711).
   if (keepPosition && !f.stream.__stuck) f.stream.__questionRepliedAt = Date.now();
   else ctx.goAtBottom(f.stream, true);
 

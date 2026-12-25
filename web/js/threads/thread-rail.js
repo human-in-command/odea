@@ -1,11 +1,3 @@
-/*
- * Odea v2 — thread-rail.js:
- * Right column / mobile drawer of an open thread: rail open/close/scroll helpers, phone
- * identity block, goal card, wake-ups banner/pill/card, details & life log (`threadFacts`),
- * business decisions block (`decisionsBlock`), and gateway guests badge.
- *
- * Native ES module, no build tool; imports thread-prefs.js only.
- */
 
 import { $, ago, all, api, clear, DECISION_KIND, errorBox, h, humanAgent, navigate,
   sessionNameEl, tag, when } from '../core/core.js';
@@ -83,7 +75,6 @@ export function showAtRail(rail, sel) {
 }
 
 /**
- * At the top of the mobile "Le fil" drawer: title, tags, activity, and visibility.
  * @param {ThreadDetail} t
  * @param {RailElement} rail
  * @param {ActionPanel|null} openTeam
@@ -99,9 +90,8 @@ export function railIdent(t, rail, openTeam) {
 }
 
 /**
- * The goal card at the top of the right column, compact.
  * @param {ThreadDetail} t
- * @param {HTMLElement|null} putDown the "set goal" button
+ * @param {HTMLElement|null} putDown
  */
 export function goalCard(t, putDown) {
   if (!t.goal && !putDown) return null;
@@ -280,7 +270,6 @@ export function cardWakeups(t) {
 }
 
 /**
- * Detail and life log of the thread, folded at the bottom of the right column.
  * @param {ThreadDetail} t
  */
 export function threadFacts(t) {
@@ -354,15 +343,13 @@ function decisionLine(d, people, human) {
     h('div', { class: 'meta' },
       d.said_by_human ? tag(tp('fil.said_by', { qui: (d.said_by && d.said_by.name) || human || tp('fil.the_human') }),
         tp('fil.human')) : null,
-      // Cast: the sheet's participants carry null where `Identity` leaves a field out; the
-      // name helper reads both the same way.
+      // Cast: thread participants carry null where Identity omits fields.
       who ? sessionNameEl(/** @type {Parameters<typeof sessionNameEl>[0]} */ (/** @type {unknown} */ (who))) : h('span', { text: d.author ? humanAgent(d.author) : 'Odea', title: d.author || '' }),
       h('span', { text: when(d.created_at) }),
       d.message_id ? h('span', { text: `message #${d.message_id}` }) : null));
 }
 
 /**
- * Real business decisions (`kind === 'decision'`), separate from the life log.
  * @param {ThreadDetail} t
  */
 export function decisionsBlock(t) {
@@ -410,7 +397,6 @@ export function decisionsBlock(t) {
 }
 
 /**
- * The badge of guests by code in the thread header.
  * @param {ThreadDetail} t
  * @param {ActionPanel|null} gateway
  */

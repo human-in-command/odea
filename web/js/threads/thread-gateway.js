@@ -1,6 +1,3 @@
-// "Invite by code" in the ⋯ menu of a thread: create a single-use code for a guest without
-// an account, find it again each time while unused, revoke it, or make another one for the
-// same guest.
 
 import { api, clear, copyText, errorBox, h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -80,7 +77,6 @@ function labelCopyButton(label, text, cssClass = 'btn small') {
 }
 
 /**
- * The ⋯ menu button and its panel, on the pattern of "Rename".
  * @param {ThreadDetail} t
  */
 export function panelGateway(t) {
@@ -90,8 +86,7 @@ export function panelGateway(t) {
   const duration = h('select', { class: 'pass-duration', 'aria-label': tp('pass.dur_aria') },
     DURATIONS.map((d) => h('option', { value: String(d.h), text: d.label,
       ...(d.h === DEFAULT_DURATION ? { selected: 'selected' } : {}) })));
-  // History is chosen at each invitation: no default choice, "Create the code" waits for the
-  // answer.
+  // No default history choice: require explicit selection before creating the code.
   const histo = h('select', { class: 'pass-histo', 'aria-label': tp('pass.hist_aria'), required: 'required' },
     h('option', { value: '', text: tp('pass.hist_q'), disabled: 'disabled', selected: 'selected' }),
     h('option', { value: 'since', text: tp('pass.hist_since') }),

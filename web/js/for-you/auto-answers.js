@@ -1,14 +1,5 @@
-/*
- * Odea v2 — the user's interface, auto-answers.js:
- * the minimal screen of automatic answers in "For You": the threshold button at the top, with
- * the global figures in its panel; the time a card leaves; and "I'll answer", which takes a card
- * so no automatic answer leaves. The display follows the server only: a click waits for the
- * answer before it shows anything new. Rules live in `auto-answers-pure.js`.
- *
- * Imports `for-you-shared.js` for the shared state; never imports `for-you.js`. Refreshes go
- * through `ptState.callbacks.refreshForYou`, wired by for-you.js.
- */
-
+// The display follows the server only: a click (threshold, "I'll answer", correction)
+// waits for the server response before showing anything new.
 import { $, $$, api, clear, errorBox, fmtHM, h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { ptState } from './for-you-shared.js';
@@ -18,8 +9,7 @@ import {
 } from './auto-answers-pure.js';
 
 /**
- * `settings` is the last answer of `GET /api/v3/ui/auto-answers` (null until read); `open` keeps
- * the panel open across the redraws of "For You", which rebuild their nodes.
+ * open persists across "For You" redraws, which rebuild DOM nodes.
  * @type {{ open: boolean, settings: any, loading: boolean, failed: boolean }}
  */
 const aa = { open: false, settings: null, loading: false, failed: false };
@@ -30,7 +20,7 @@ function refreshForYou() {
 }
 
 /**
- * Shows a refusal or an error in the zone of "For You" (a 401 is handled by the shell).
+ * 401 is handled by the shell.
  * @param {any} e
  */
 function showError(e) {
@@ -39,12 +29,10 @@ function showError(e) {
   if (zone) clear(zone).appendChild(errorBox(e));
 }
 
-/** Repaints every threshold button on the screen from the server's last answer. */
 function paintAll() {
   for (const bar of $$('.aa')) paint(bar);
 }
 
-/** Reads the threshold and its figures; a failure is shown once and retried on the next open. */
 async function loadSettings() {
   if (aa.loading) return;
   aa.loading = true;
@@ -61,7 +49,6 @@ async function loadSettings() {
 }
 
 /**
- * Sets the global threshold. The panel changes only when the server confirms the new value.
  * @param {string} threshold
  */
 async function setThreshold(threshold) {
@@ -75,8 +62,6 @@ async function setThreshold(threshold) {
 }
 
 /**
- * The panel: the four thresholds (the chosen one pressed), what they answered, and the notice of
- * automatic mode.
  * @param {HTMLElement} pop
  * @param {string} threshold
  */
@@ -104,7 +89,6 @@ function fillPanel(pop, threshold) {
 }
 
 /**
- * Paints one threshold button and its panel from `aa`.
  * @param {HTMLElement} bar
  */
 function paint(bar) {
@@ -119,8 +103,6 @@ function paint(bar) {
 }
 
 /**
- * The threshold button at the top of "For you", with its panel. Built on each redraw; the open
- * state and the server's answer are kept in `aa`.
  * @returns {HTMLElement}
  */
 export function autoAnswersBar() {
@@ -134,7 +116,6 @@ export function autoAnswersBar() {
     aa.open = !aa.open;
     btn.setAttribute('aria-expanded', String(aa.open));
     paintAll();
-    // Opening the panel reads the server again: the figures are the server's, never a guess.
     if (aa.open) {
       aa.failed = false;
       void loadSettings();
@@ -146,8 +127,7 @@ export function autoAnswersBar() {
 }
 
 /**
- * The time a card's automatic answer leaves, as a time of day; null when it stays with the person.
- * @param {any} q a question of `GET /api/v3/ui/for-you`
+ * @param {any} q
  * @returns {HTMLElement | null}
  */
 export function departureLine(q) {
@@ -156,9 +136,7 @@ export function departureLine(q) {
 }
 
 /**
- * "I'll answer": takes the card so no automatic answer leaves. The card leaves its automatic
- * departure only when the server confirms the hold and the next read shows it.
- * @param {any} q a question of `GET /api/v3/ui/for-you`
+ * @param {any} q
  * @returns {HTMLElement}
  */
 export function holdButton(q) {
@@ -177,9 +155,7 @@ export function holdButton(q) {
 }
 
 /**
- * The correction of an automatic answer, by card. Its state lives here, not in the nodes: "For
- * You" rebuilds its nodes on each read, and the box must keep what the human typed, the facts and
- * the offers across them. `views` holds the redraw of the box on screen, per card.
+ * State lives outside DOM nodes so "For You" redraws preserve drafts, facts, and offers.
  * @type {Record<string, { open: boolean, reading: boolean, facts: any, draft: string, sending: boolean, offering: boolean, done: boolean, err: any }>}
  */
 const boxes = {};
@@ -199,8 +175,6 @@ function redrawBox(rid) {
 }
 
 /**
- * Reads the facts before a correction: what the session did since its answer, and whether anybody
- * will read the correction.
  * @param {string} rid
  */
 async function openBox(rid) {
@@ -223,8 +197,6 @@ async function openBox(rid) {
 }
 
 /**
- * Sends the correction once, when the rule allows it (a sent answer, a text or an option). The
- * box shows "corrected" only once the server answers.
  * @param {string} rid
  */
 async function sendCorrection(rid) {
@@ -252,8 +224,6 @@ async function sendCorrection(rid) {
 }
 
 /**
- * The offer chosen after a correction: it changes one threshold, and only on the human's click. The
- * box shows the new value once the server confirms it, then reads the card's facts again.
  * @param {string} rid
  * @param {'raise' | 'stop'} kind
  */
@@ -282,9 +252,8 @@ async function offer(rid, kind) {
 }
 
 /**
- * The "automatic" mark of a sent answer, and its correction: a form that opens on the facts, one
- * correction at most, then the offers. Clicks stop at the box: the card below opens its thread.
- * @param {any} ex the excerpt of the card (`automatic` and `request_id` set)
+ * Stop propagation so clicks and keys in the box do not open the card's thread.
+ * @param {any} ex
  * @returns {HTMLElement}
  */
 export function correctionBox(ex) {

@@ -1,10 +1,3 @@
-/*
- * Odea v2 — thread-head.js:
- * The top of an open thread sheet and its right column: the header actions and their panels,
- * the title lines, and the cards of the rail.
- *
- * Native ES module, no build tool; imported by thread.js.
- */
 
 import { h, signal } from '../core/core.js';
 import { accessLabel } from './access-pure.js';
@@ -24,7 +17,6 @@ import { cardWakeups, closeRail, decisionsBlock, goalCard, guestsBadge, onPhone,
 /** @typedef {import('./thread-prefs.js').RailElement} RailElement */
 
 /**
- * The empty rail of a sheet and the veil that closes it on narrow screens.
  * @returns {{rail: RailElement, veil: HTMLElement}}
  */
 export function emptyRail() {
@@ -35,7 +27,6 @@ export function emptyRail() {
 }
 
 /**
- * The "follow" chip of a thread the human does not take part in.
  * @param {number} id
  */
 function followChip(id) {
@@ -52,7 +43,6 @@ function followChip(id) {
 }
 
 /**
- * The header actions this thread offers, each with its panel, and the menu that lists them.
  * @param {ThreadDetail} t
  * @param {number} id
  * @param {HTMLElement} col
@@ -85,7 +75,6 @@ export function headActions(t, id, col, rail) {
 }
 
 /**
- * The title lines, then the banners and the panels under them.
  * @param {HTMLElement} col
  * @param {ThreadDetail} t
  * @param {RailElement} rail
@@ -121,7 +110,6 @@ export function fillHead(col, t, rail, actions) {
 }
 
 /**
- * The cards of the right column.
  * @param {RailElement} rail
  * @param {ThreadDetail} t
  * @param {ReturnType<typeof headActions>} actions

@@ -1,11 +1,4 @@
 // @ts-check
-/*
- * Odea v2 — the user's interface, for-you-past-card.js:
- * a settled question or non-question decision of the history, read from the frieze:
- * what was asked or proposed, who settled it, when and with what outcome.
- *
- * Native ES module, no build tool.
- */
 
 import { h, navigate } from '../core/core.js';
 import { refNodes, renderText } from '../messages/messages.js';
@@ -51,7 +44,6 @@ function threadLine(item) {
 }
 
 /**
- * The options as the card showed them, the chosen ones in colour.
  * @param {HistoryItem} item
  */
 function choices(item) {
@@ -70,7 +62,6 @@ function choices(item) {
 }
 
 /**
- * Where the card had its field: the words written, and what was corrected after.
  * @param {HistoryItem} item
  */
 function written(item) {

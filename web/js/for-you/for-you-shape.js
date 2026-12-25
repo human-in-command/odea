@@ -24,8 +24,6 @@ const stop = (/** @type {number} */ offset, /** @type {string} */ color, opacity
 };
 
 /**
- * The height left between the top of the view and what covers its bottom: the bar of the
- * screens, or the on-screen keyboard.
  * @param {HTMLElement | null} view
  */
 function room(view) {
@@ -53,11 +51,10 @@ export function shapeNode() {
 }
 
 /**
- * Draws the outline, the halo of the project and the gold lower edge.
  * @param {HTMLElement} layer
  * @param {ShapeLayout} layout
- * @param {number} height of the card
- * @param {string | null} color of the project
+ * @param {number} height
+ * @param {string | null} color
  */
 export function drawShape(layer, layout, height, color) {
   const key = `${layout.cardWidth}|${layout.zone}|${layout.cardLeft}|${layout.tab}|${height}|${color}`;
@@ -66,7 +63,6 @@ export function drawShape(layer, layout, height, color) {
   layer.dataset.height = String(height);
   layer.style.cssText = tint(color);
   const { fill, gold, goldFrom, goldTo, goldStops } = outlinePaths(layout, height);
-  // under the frieze the halo sits on the tab, above the text
   const axis = layout.stacked ? layout.bottom - height + layout.tab / 2 : layout.axis;
   const text = layout.stacked ? layout.cardLeft + layout.cardWidth : layout.cardLeft + layout.textMargin - 6;
   const from = layout.stacked ? layout.cardLeft + layout.tabWidth * 0.4 : layout.listLeft + layout.listWidth + layout.gap * 0.3;
@@ -94,7 +90,6 @@ export function drawShape(layer, layout, height, color) {
   layer.replaceChildren(svg);
 }
 
-/** Slides the upper and lower edges of the drawn outline to another height. */
 export function morphShape(/** @type {HTMLElement} */ layer, /** @type {ShapeLayout} */ layout, /** @type {number} */ height) {
   const { fill, gold } = outlinePaths(layout, height);
   layer.dataset.height = String(height);

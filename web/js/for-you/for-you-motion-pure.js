@@ -92,7 +92,7 @@ export function rowPose(d, { openRow, above, below, kind }) {
   const far = clamp(1 - (Math.abs(pushed) / (room + 24)) ** 2.2, 0, 1);
   const edge = clamp((room + 30 - Math.abs(pushed)) / 60, 0, 1);
   const base = kind === 'head' ? 0.8 * far : (kind === 'past' ? 0.16 : 0.3) + 0.7 * far;
-  // the chosen row is read in the loupe of the tab: here it is gone before it gets in
+  // Fade out the center row because the loupe renders it.
   const [inner, fade] = kind === 'head' ? [20, 30] : [28, 28];
   const out = clamp((Math.abs(d) - inner) / fade, 0, 1);
   return { y, z, turn: clamp(-angle * 180 / Math.PI, -MAX_TURN, MAX_TURN), opacity: out * base * edge };
@@ -114,10 +114,9 @@ export function haloShares(colors, p) {
 }
 
 /**
- * The contour and the cards are cut at the height the outline has at that instant.
- * @param {number} card height of the card
- * @param {number} shape height of the outline
- * @param {number} y how far the card has slid
+ * @param {number} card
+ * @param {number} shape
+ * @param {number} y
  */
 export function cardCut(card, shape, y) {
   const spare = (card - shape) / 2;

@@ -1,17 +1,11 @@
 // @ts-check
-/*
- * Odea v2 — thread-sheet-pure.js:
- * The fingerprints of an open thread sheet: each part of the screen is redrawn only when its
- * fingerprint changes. Pure: no DOM, no network.
- */
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').MessagingThreadDetailResponse} ThreadDetail */
 /** @typedef {{author?: {handle?: string|null, session_code?: string|null}|null}} AuthoredMessage */
 
 /**
- * What a change of which calls for a redraw of the whole sheet.
  * @param {{state: string, team_visibility?: string|null}} t
- * @param {boolean} takesPart whether the human takes part
+ * @param {boolean} takesPart
  * @returns {string}
  */
 export function threadStruct(t, takesPart) {
@@ -19,7 +13,6 @@ export function threadStruct(t, takesPart) {
 }
 
 /**
- * The session codes each handle wrote under, from the loaded messages.
  * @param {Iterable<AuthoredMessage>} messages
  * @returns {Map<string, Set<string>>}
  */
@@ -39,8 +32,7 @@ export function codesSessions(messages) {
 }
 
 /**
- * The measures of a session the card draws. The generated view does not declare `in_turn`,
- * `stale` nor `value_stale`, read here as before.
+ * Generated view omits in_turn, stale, and value_stale; read them anyway.
  * @param {(NonNullable<ThreadDetail['participants']>[number]['metrics']) & {in_turn?: unknown,
  *   stale?: unknown, value_stale?: unknown}|null} m
  */
@@ -49,7 +41,6 @@ function metricsSig(m) {
 }
 
 /**
- * What the participants card shows.
  * @param {Pick<ThreadDetail, 'participants'|'pending_invites'>} t
  * @param {Map<string, Set<string>>} codes
  * @returns {string}
@@ -67,7 +58,6 @@ export function threadParticipantsSig(t, codes) {
 }
 
 /**
- * What the decisions block shows.
  * @param {Pick<ThreadDetail, 'decisions'|'decisions_total'>} t
  * @returns {string}
  */
@@ -81,9 +71,8 @@ export function decisionsSig(t) {
 }
 
 /**
- * What the details and life log show.
  * @param {ThreadDetail} t
- * @param {string} decisions the decisions fingerprint
+ * @param {string} decisions
  * @returns {string}
  */
 export function factsSig(t, decisions) {

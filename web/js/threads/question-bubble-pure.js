@@ -1,11 +1,5 @@
 // @ts-check
 
-// The bubble that leads back to a question off screen. The question lives only once in the
-// thread, whole and answerable where it is; when it leaves the message viewport, a small
-// round bubble is placed on the right edge, at the height where the question sits in the
-// scroll (like a mark in the scrollbar). Clicking scrolls back up to it. Pure: geometry in,
-// bubbles out.
-
 import { tp } from '../i18n/i18n-pure.js';
 
 /**
@@ -25,19 +19,11 @@ import { tp } from '../i18n/i18n-pure.js';
  * @property {string} direction
  */
 
-/** How much of a question must be visible for it to count as "on screen" (px). */
 const SEEN_MIN = 48;
-/** Two bubbles closer than this become one, with the count (px). */
 const MERGE = 34;
-/** Top and bottom margin of the bubble in the viewport (px). */
 export const MARGIN = 18;
 
 /**
- * `cards`: [{ rid, top, height }], `top` in the content frame (scrollTop + offset to the
- * top of the viewport). `win`: { scrollTop, clientHeight, scrollHeight }. Returns the
- * bubbles to place, top to bottom: [{ rids, y, direction }]: `y` in the viewport (px from its
- * top), `direction` 'haut' (the question is above) or 'bas'. A sufficiently visible question has
- * no bubble.
  * @param {QuestionCard[]|null|undefined} cards
  * @param {BubbleWindow|null|undefined} win
  * @returns {QuestionBubble[]}
@@ -64,7 +50,6 @@ export function questionBubbles(cards, win) {
 }
 
 /**
- * The label of a bubble (tooltip and screen reader). Pure.
  * @param {number} n
  * @param {string} direction
  * @returns {string}
@@ -75,9 +60,6 @@ export function bubbleLabel(n, direction) {
 }
 
 /**
- * Tells whether at least one other pending question remains at the same height or lower in
- * the thread than the one just answered (`answeredTop`, `otherTops` in px in the same
- * frame).
  * @param {number} answeredTop
  * @param {unknown} otherTops
  * @returns {boolean}
@@ -88,13 +70,7 @@ export function pendingQuestionBelow(answeredTop, otherTops) {
 }
 
 /**
- * Should the stream stay pinned to the bottom right after sending an inline answer to a
- * question in the thread (`.pt-q-fil`)?
- *  - If at least one unanswered question remains lower: never (`false`), even if the stack
- *    of questions touched the bottom of the stream (avoids `ResizeObserver` or the answer
- *    message sliding the stack).
- *  - Otherwise (single question or last of the stack): only keep the current state
- *    (`wasStuck`), without ever forcing a jump if the user was reading higher up.
+ * Never stick when another question remains below, so ResizeObserver/answer does not scroll down.
  * @param {{wasStuck?: boolean, questionBelow?: boolean}} [input]
  * @returns {boolean}
  */
@@ -104,12 +80,7 @@ export function stickAfterThreadResponse({ wasStuck = false, questionBelow = fal
 }
 
 /**
- * Should we stick to the bottom when new messages arrive in `suivreFil`?
- *  - Already stuck to the bottom: yes.
- *  - Inline answer to a thread question that froze the height (`threadReplyInFlight`): no (the
- *    `HUMAN_TYPE` message created by `/api/v3/ui/answer` must not scroll all the way down
- *    again).
- *  - Free message from the human (composer / other tab): yes.
+ * Keep scroll frozen while inline thread reply is in flight so /answer does not jump down.
  * @param {{wasStuck?: boolean, messages?: Array<{author?: {agent_type?: string}|null}|null>, humanType?: string, threadReplyInFlight?: boolean}} [input]
  * @returns {boolean}
  */
