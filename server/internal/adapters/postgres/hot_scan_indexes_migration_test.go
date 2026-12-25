@@ -79,16 +79,22 @@ func TestHotScanIndexesMigration000095(t *testing.T) {
 		t.Fatalf("spawn edges = %d, want one by requester, one by target and one by result", len(edges))
 	}
 
-	items, err := postgres.NewOrchestrationRepo(pool).FetchUndeliveredItems(ctx,
-		domain.DeliverySessionState{SessionID: reader, AgentID: agentID}, 0, 0, 50)
-	if err != nil {
-		t.Fatalf("undelivered items: %v", err)
+	delivered := func(limit int) (ids []int64) {
+		t.Helper()
+		items, err := postgres.NewOrchestrationRepo(pool).FetchUndeliveredItems(ctx,
+			domain.DeliverySessionState{SessionID: reader, AgentID: agentID}, 0, 0, limit)
+		if err != nil {
+			t.Fatalf("undelivered items: %v", err)
+		}
+		for _, it := range items {
+			ids = append(ids, it.MessageID)
+		}
+		return ids
 	}
-	var got []int64
-	for _, it := range items {
-		got = append(got, it.MessageID)
-	}
-	if !reflect.DeepEqual(got, want) {
+	if got := delivered(50); !reflect.DeepEqual(got, want) {
 		t.Fatalf("delivered %v, want %v: each message once, in order, none before reads_from", got, want)
+	}
+	if got := delivered(2); !reflect.DeepEqual(got, want[:2]) {
+		t.Fatalf("delivered %v with limit 2, want %v: the oldest across threads", got, want[:2])
 	}
 }
