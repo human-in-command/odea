@@ -42,6 +42,11 @@
    tests/front/shell/theme.test.mjs (`--rapport` gives the table). */
 :root {
   color-scheme: dark;
+  --or-mot: linear-gradient(100deg, var(--or-2, var(--warn)) 8%, var(--or-1, var(--or-2, var(--warn))) 46%, var(--or-2, var(--warn)) 88%);
+  --or-frame: linear-gradient(100deg, var(--or-2, var(--warn)) 0%, var(--or-1, var(--or-2, var(--warn))) 30%, var(--or-2, var(--warn)) 62%, var(--or-1, var(--or-2, var(--warn))) 86%, var(--or-2, var(--warn)) 100%);
+  --or-frame-fill: color-mix(in srgb, var(--text) 6%, var(--panel));
+  --auto-frame: color-mix(in srgb, var(--muted) 62%, var(--panel));
+  --auto-frame-fill: color-mix(in srgb, var(--text) 5%, var(--panel));
   --bg: #05070f;
   --panel: #0a1024;
   --panel-2: #111a38;
@@ -157,6 +162,11 @@
 /* Light Halo: pearl background, white cards, deep violet accent. The tokens
    of the Network scene (veil, legend…) are in the view's section. */
 [data-theme="clair"] {
+  --or-mot: linear-gradient(100deg, var(--or-1, #5f4517) 0%, #8a6a2c 46%, var(--or-1, #5f4517) 92%);
+  --or-frame: linear-gradient(100deg, var(--or-2, #74561f) 0%, var(--or-3, var(--or-2, #74561f)) 30%, var(--or-2, #74561f) 62%, var(--or-3, var(--or-2, #74561f)) 86%, var(--or-2, #74561f) 100%);
+  --or-frame-fill: color-mix(in srgb, var(--or-4, var(--or-2, #74561f)) 11%, var(--panel));
+  --auto-frame: color-mix(in srgb, var(--muted) 62%, var(--panel));
+  --auto-frame-fill: color-mix(in srgb, var(--text) 4%, var(--panel));
   --chart-1: #907de4; --chart-2: #126b7c; --chart-3: #00572b; --chart-4: #5b2c82; --chart-5: #3a61c3; --chart-6: #667815; --chart-other: #83868c;
   /* Gold ramp names used by the gilded Editorial theme; bronze on light grounds. */
   --or-1: #5f4517;

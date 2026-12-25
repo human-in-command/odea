@@ -262,8 +262,6 @@ function updateSelection(q, { form, button }, opts, multi) {
     const st = optionButtonState({ checked: b.checked, multi, index: i, recommended: q.recommended === i });
     bt.classList.toggle('chosen', st.chosen);
     bt.classList.toggle('checked', st.checked);
-    // A single choice says yes with its key: the letter becomes a filled check.
-    // "Several choices" keeps every letter, its ticks sit on the side.
     const key = $('.pt-k', bt);
     if (key) key.textContent = st.keyText;
     bt.setAttribute('aria-pressed', st.ariaPressed);

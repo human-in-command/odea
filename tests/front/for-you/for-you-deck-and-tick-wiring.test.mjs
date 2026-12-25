@@ -13,8 +13,8 @@ const { deckCard } = await import('../../../web/js/for-you/for-you-deck.js');
 const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.js');
 await import('../../../web/js/for-you/for-you-frieze.js');
 
-const section = (id, heading) => ({ id, type: 'section', heading, archived: false });
-const decision = (id) => ({ id, type: 'card', content: `Choose ${id}?`, status: 'open' });
+const card = (id, content, options = null) => ({ id, type: 'card', content, status: 'open', choices: (options || ['A']).map((label, key) => ({ key: String(key), label })) });
+const text = (id, content) => ({ id, type: 'text', content });
 
 test('the panel list of a deck sits in the answer column of its wide card', () => {
   const { dom, restore } = installDom();
@@ -44,7 +44,7 @@ test('the panels are listed once the document is read, and the screen is told so
   const { dom, restore } = installDom();
   const told = [];
   const realFetch = globalThis.fetch;
-  const doc = { blocks: [section(1, 'Scope'), decision(2), decision(3), section(4, 'Budget')] };
+  const doc = { blocks: [card(1, 'Scope?', ['A', 'B']), text(2, 'Budget')] };
   globalThis.fetch = async () => ({ ok: true, status: 200, headers: { get: () => 'application/json' },
     json: async () => doc, text: async () => JSON.stringify(doc) });
   globalThis.window.dispatchEvent = (ev) => told.push(ev.type);
@@ -56,7 +56,7 @@ test('the panels are listed once the document is read, and the screen is told so
     const card = deckCard(entry);
     for (let i = 0; i < 20 && !told.length; i++) await new Promise((r) => setTimeout(r, 0));
     const rows = card.querySelectorAll('.pt-dk-panel');
-    assert.deepEqual(rows.map((li) => li.querySelector('.pt-dk-ptitle').textContent), ['Scope', 'Budget']);
+    assert.deepEqual(rows.map((li) => li.querySelector('.pt-dk-ptitle').textContent), ['Scope?', 'Budget']);
     assert.equal(rows[0].querySelector('.pt-dk-pchoices').textContent, '2 choices');
     assert.equal(rows[1].querySelector('.pt-dk-pchoices').classList.contains('faint'), true);
     assert.deepEqual(told, ['pt-boards-read'], 'the screen is asked to measure the card again');

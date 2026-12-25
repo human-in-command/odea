@@ -1,6 +1,6 @@
 // Unit and fake-DOM behavior tests for the visible selection of a question option
 // on a "For You" card: pure `optionButtonState` plus `drawStack` option click
-// toggling `.chosen`, `.checked`, key text (`✓` vs letter), and `aria-pressed`.
+// toggling `.chosen`, `.checked`, key text (letter, never a tick), and `aria-pressed`.
 //
 // COMMAND (from the repository root):
 //   node --test tests/front/for-you/for-you-option-selection.test.mjs
@@ -204,7 +204,7 @@ test('optionButtonState computes chosen/checked classes, key text, and aria-pres
   );
   assert.deepEqual(
     optionButtonState({ checked: true, multi: false, index: 1, recommended: false }),
-    { chosen: true, checked: false, keyText: '✓', ariaPressed: 'true', titleKey: 'pt.opt_tip_single' },
+    { chosen: true, checked: false, keyText: 'B', ariaPressed: 'true', titleKey: 'pt.opt_tip_single' },
   );
   assert.deepEqual(
     optionButtonState({ checked: true, multi: true, index: 1, recommended: true }),
@@ -212,7 +212,7 @@ test('optionButtonState computes chosen/checked classes, key text, and aria-pres
   );
 });
 
-test('drawStack option click swaps single-choice key to check and back, and preserves letters in multi mode', async () => {
+test('drawStack option click keeps the letter of a chosen option, and preserves letters in multi mode', async () => {
   const { dom, restore } = installDom();
 
   try {
@@ -247,12 +247,12 @@ test('drawStack option click swaps single-choice key to check and back, and pres
     assert.equal(optA.querySelector('.pt-k').textContent, 'A');
     assert.equal(optB.querySelector('.pt-k').textContent, 'B');
 
-    // Single-choice click on B: B becomes chosen with ✓, A keeps letter A.
+    // Single-choice click on B: B becomes chosen and keeps its letter, A keeps letter A.
     optB.click();
     assert.equal(optB.classList.contains('chosen'), true);
     assert.equal(optB.classList.contains('checked'), false);
     assert.equal(optB.getAttribute('aria-pressed'), 'true');
-    assert.equal(optB.querySelector('.pt-k').textContent, '✓');
+    assert.equal(optB.querySelector('.pt-k').textContent, 'B');
     assert.equal(optA.classList.contains('chosen'), false);
     assert.equal(optA.querySelector('.pt-k').textContent, 'A');
 

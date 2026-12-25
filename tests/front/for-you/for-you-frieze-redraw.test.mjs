@@ -6,7 +6,7 @@ import { installDom } from './for-you-fake-dom.mjs';
 
 const { dom } = installDom();
 const handlers = {};
-const wide = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+const wide = (q = '') => ({ matches: !String(q).includes('reduced'), addEventListener() {}, removeEventListener() {} });
 globalThis.window.matchMedia = wide;
 globalThis.matchMedia = wide;
 globalThis.window.addEventListener = (type, fn) => { handlers[type] = fn; };
@@ -35,6 +35,33 @@ test('the event for read panels draws the open shape again, and hides it when no
     handlers['pt-boards-read']();
     assert.equal(shape.hidden, true, 'drawOpen ran and found no open card');
   } finally {
+    ptState.data = null;
+  }
+});
+
+test('a read that comes during a motion waits for its end instead of drawing under it', async () => {
+  const { play, halt } = await import('../../../web/js/for-you/for-you-motion.js');
+  const { dom: d } = installDom();
+  const node = () => Object.assign(d.makeEl('div'), { animate: () => ({ currentTime: 0, pause() {}, play() {},
+    finished: new Promise(() => {}), cancel() {} }) });
+  ptState.data = { questions: [], decks: [] };
+  ptState.order = [];
+  const layout = d.makeEl('div');
+  layout.dataset = {};
+  mountFrieze(layout);
+  const shape = layout.children[0];
+  const list = layout.children[2];
+  list.isConnected = true;
+  shape.hidden = false;
+  try {
+    play({ layout: d.makeEl('div'), list: d.makeEl('div'),
+      rows: [{ kind: 'question', key: 'a', color: 'red' }, { kind: 'question', key: 'b', color: 'red' }],
+      middles: [0, 500], from: 0, to: 1, g: { zone: 400, axis: 0, cardLeft: 0, listLeft: 0, rowHeight: 96 },
+      card: null, shape: node(), ghost: null, done: () => {} });
+    handlers['pt-boards-read']();
+    assert.equal(shape.hidden, false, 'a motion under way is not redrawn under');
+  } finally {
+    halt();
     ptState.data = null;
   }
 });
