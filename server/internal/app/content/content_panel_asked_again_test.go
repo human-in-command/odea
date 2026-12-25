@@ -10,7 +10,6 @@ import (
 	contentports "odea/server/internal/ports/content"
 )
 
-// panelStub is a deck delivered in version 1, whose panel 3 has its answer.
 type panelStub struct {
 	contentports.BlockPanelRepository
 	contentports.BlockArchiveRepository
