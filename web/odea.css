@@ -897,6 +897,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   padding: 10px 20px; padding-top: calc(10px + env(safe-area-inset-top));
   background: var(--panel); border-bottom: 1px solid var(--line);
 }
+@media (min-width: 900px) { .top { z-index: 9; } }
 .top .spacer { flex: 1; min-width: 0; }
 @media (min-width: 641px) {
   .top { flex-wrap: nowrap; }
