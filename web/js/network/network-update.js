@@ -29,7 +29,7 @@ import { threadLiveliness } from './network-view-state.js';
 import { noteContext, readOverview, collectTeammates, scaleAndTags } from './network-update-read.js';
 import { syncLabels } from './network-update-labels.js';
 import { newBuild, buildSessions, buildThreads, buildHumans, buildMuteHumans } from './network-update-nodes.js';
-import { applyReplayVolumes, forgetDeparted, countDegrees, restartEngine } from './network-update-engine.js';
+import { applyReplayVolumes, forgetDeparted, restartEngine } from './network-update-engine.js';
 
 /** @typedef {import('./network-view-state.js').NetworkOverview} NetworkOverview */
 /**
@@ -101,7 +101,6 @@ export function updateGraph(rawOv) {
   buildMuteHumans(R, B);
   const fadeAgain = applyReplayVolumes(R, B);
   forgetDeparted(B);
-  countDegrees(B);
   const d = restartEngine(R, B, C);
   if (applyReset) {
     forgetLayout();   // a new period is like a load

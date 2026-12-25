@@ -74,7 +74,7 @@ import { updateCaption } from './network-caption.js';
  *   nmax: number,
  *   longue: boolean,
  *   permanentes: Set<string> | null,
- *   humains: Array<UiHuman & { display_name?: string, is_me?: boolean, teamThreadIds?: number[] }>,
+ *   humains: Array<UiHuman & { teamThreadIds?: number[] }>,
  *   hlNode: SceneNode | null | undefined,
  *   absents: number,
  *   framed: boolean | undefined,
@@ -117,10 +117,9 @@ const g = /** @type {RebuildGraph} */ (/** @type {unknown} */ (graph));
  * @property {NetworkLayers | null} layers
  * @property {UiSession[]} sessions
  * @property {Array<UiThread & { partage?: UiThread['sharing'], __temp?: number, __viv?: number }>} threadList
- * @property {Array<UiHuman & { display_name?: string, is_me?: boolean, teamThreadIds?: number[] }>} humans
- *   (`display_name`, `is_me` and `teamThreadIds` are not in the contract's `UiOverviewHuman`:
- *   `is_me` and `display_name` are read below although the server never sends them on a
- *   window human; `teamThreadIds` is set below on the humans the sharing model knows)
+ * @property {Array<UiHuman & { teamThreadIds?: number[] }>} humans
+ *   (`teamThreadIds` is not in the contract's `UiOverviewHuman`: it is set below on the
+ *   humans the sharing model knows)
  * @property {Array<UiGuest & { invite: boolean }>} guests
  * @property {number | null} [cut]
  * @property {boolean} [isReplay]
@@ -239,10 +238,8 @@ export function collectTeammates(R) {
     const humanByName = new Map();
     const firstToken = (/** @type {unknown} */ raw) => String(raw || '').trim().toLowerCase().split(/[\s@]+/)[0] || '';
     for (const h of humans) {
-      if (h.is_me) continue;
       if (h.handle) humanByName.set(String(h.handle).toLowerCase(), h);
       if (h.name) humanByName.set(String(h.name).toLowerCase(), h);
-      if (h.display_name) humanByName.set(String(h.display_name).toLowerCase(), h);
       const tok = firstToken(h.name || h.handle);
       if (tok && !humanByName.has(tok)) humanByName.set(tok, h);
     }

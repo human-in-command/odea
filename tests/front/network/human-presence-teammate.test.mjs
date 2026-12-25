@@ -102,7 +102,7 @@ test('collectTeammates, showTipNode, and peopleCard wire teammate thread links a
     const { peopleCard } = await import(js('participants/participants.js'));
     I.setAppLanguage('en');
 
-    const existingHuman = { handle: 'alice@box', name: 'Alice', display_name: 'Alice', is_me: false };
+    const existingHuman = { handle: 'alice@box', name: 'Alice' };
     const ov = {
       sharing: { active: true },
       teams: [{
