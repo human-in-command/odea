@@ -16,7 +16,7 @@ import { activeLayers } from './network-links.js';
 import { drawPerimeter } from './network-perimeter.js';
 import { editorialSilverMat } from './network-metal.js';
 import { fadeIsland, islandTexture, plateTexture } from './network-plates.js';
-import { graph } from './network-graph.js';
+import { graph as sharedGraph } from './network-graph.js';
 import { nodeVisibleUnderLayers } from '../threads/share-pure.js';
 import { paletteScene } from './network-palette.js';
 import { rendered } from './network-renders.js';
@@ -25,12 +25,37 @@ import { sieve } from './network-sieve.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 
+/** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
+/** @typedef {import('./network-facts.js').Island} Island */
+/**
+ * @typedef {{
+ *   G: Lib3d,
+ *   V: Lib3d,
+ *   iles?: Array<Island & { piece?: string }>,
+ *   b2Badges?: Array<{ sprite: Lib3d, w: number, h: number }>,
+ *   b2OrgEl?: HTMLElement | null,
+ *   regleG5?: { grp: Lib3d, els: Array<HTMLElement & { __y?: number }>, x: number, z: number } | null,
+ *   g5?: any,
+ *   repoTints?: Map<string, string>,
+ *   dernierOv?: Parameters<typeof activeLayers>[0],
+ *   ilesSig?: string | null,
+ *   ilesStyle?: string | null,
+ *   labelLayer: HTMLElement,
+ * }} IslandsGraph
+ */
+
+/** @type {IslandsGraph} */
+const graph = /** @type {IslandsGraph} */ (/** @type {unknown} */ (sharedGraph));
+
 const da = /** @type {{ piste: string, sol: string, solY: number, disqueIle: [number, number], bordIle: [number, number] }} */ (DA);
 
-/** Takes an island (or the circles) off the scene, with what only it used. */
+/**
+ * Takes an island (or the circles) off the scene, with what only it used.
+ * @param {Lib3d} grp
+ */
 function discardGround(grp) {
   graph.G.scene().remove(grp);
-  grp.traverse((x) => {
+  grp.traverse((/** @type {Lib3d} */ x) => {
     if (x.geometry) x.geometry.dispose();
     if (x.material) {
       if (x.material.map && !(x.material.map.userData && x.material.map.userData.partage)) x.material.map.dispose();
@@ -42,6 +67,7 @@ function discardGround(grp) {
 /**
  * One step of a glide on islands already built: ground moved and scaled, ghost faded, the
  * circles around them redrawn.
+ * @param {{ islands: Array<import('./network-facts.js').IslandLayout>, b2?: Parameters<typeof drawPerimeter>[0] }} d
  */
 function glideIslands(d) {
   const byRepo = new Map(d.islands.map((island) => [island.repo, island]));
@@ -56,21 +82,22 @@ function glideIslands(d) {
     fadeIsland(o.opacities, island.fade);
   }
   const circles = (graph.iles || []).find((o) => o.perimeter);
-  if (!circles || !d.b2) return;
+  if (!circles || !d.b2 || !graph.iles) return;
   discardGround(circles.grp);
-  graph.iles.splice(graph.iles.indexOf(circles), 1);
+  const idx = graph.iles.indexOf(circles);
+  if (idx >= 0) graph.iles.splice(idx, 1);
   graph.b2Badges = [];
-  drawPerimeter(d.b2, circles.perimeter.showTeams, circles.perimeter.showOrg);
+  drawPerimeter(d.b2, Boolean(circles.perimeter?.showTeams), Boolean(circles.perimeter?.showOrg));
 }
 
 /**
- * @typedef {{ V: any, scene: any, P: Record<string, any>, basic: (o: Record<string, any>) => any, neutral: (o: any) => any }} IslandCtx
+ * @typedef {{ V: Lib3d, scene: Lib3d, P: Record<string, any>, basic: (o: Record<string, any>) => Lib3d, neutral: (o: Lib3d) => Lib3d }} IslandCtx
  */
 
 /**
  * Builds one island of the G5 layout: the ground shape, its plate, its fade.
  * @param {IslandCtx} c
- * @param {Record<string, any>} island
+ * @param {import('./network-facts.js').IslandLayout} island
  * @param {Map<string, any>} tints
  * @param {number} k
  */
@@ -120,11 +147,12 @@ function drawIsland(c, island, tints, k) {
   if (ringed) ground.add(...ringed); else if (shapes) for (const o of shapes) ground.add(neutral(o)); else ground.add(disk, edge);
   if (metalRim) ground.add(metalRim);
   grp.add(ground, plate);
+  /** @type {Array<[Lib3d, number]>} */
   const opacities = [];
-  grp.traverse((x) => { if (x.material) opacities.push([x.material, x.material.opacity]); });
+  grp.traverse((/** @type {Lib3d} */ x) => { if (x.material) opacities.push([x.material, x.material.opacity]); });
   fadeIsland(opacities, island.fade);
   scene.add(grp);
-  graph.iles.push({ il: island, grp, ground, built: island, opacities, plaque: plate, w: W * kp, h: H * kp });
+  (graph.iles ||= []).push({ il: island, grp, ground, built: island, opacities, plaque: plate, w: W * kp, h: H * kp });
 }
 
 /**
@@ -202,7 +230,7 @@ function drawFloor(c, extent) {
     grid.position.y = floorY;
     floor.add(grid);
   }
-  graph.iles.push({ il: null, grp: floor });
+  (graph.iles ||= []).push({ il: null, grp: floor });
 }
 
 /**
@@ -222,13 +250,14 @@ function drawRule(c, d) {
   const rule = neutral(new V.THREE.LineSegments(new V.THREE.BufferGeometry().setFromPoints(seg),
     new V.THREE.LineBasicMaterial({ color: P.gris, transparent: true, opacity: 0.9 })));
   const grpR = new V.THREE.Group(); grpR.add(rule); grpR.position.set(R.x, 0, R.z); scene.add(grpR);
+  /** @type {Array<HTMLElement & { __y?: number }>} */
   const els = [0, 50, 100].map((q) => {
-    const el = h('span', { class: 'glabel g5-rule', text: `${q} %` });
+    const el = /** @type {HTMLElement & { __y?: number }} */ (h('span', { class: 'glabel g5-rule', text: `${q} %` }));
     el.__y = R.base + R.hmax * q / 100;
     graph.labelLayer.appendChild(el);
     return el;
   });
-  const title = h('span', { class: 'glabel g5-rule titre' }, tr('net.ctx_l1'), h('br'), tr('net.ctx_l2'));
+  const title = /** @type {HTMLElement & { __y?: number }} */ (h('span', { class: 'glabel g5-rule titre' }, tr('net.ctx_l1'), h('br'), tr('net.ctx_l2')));
   title.__y = R.base + R.hmax * 1.12;
   graph.labelLayer.appendChild(title);
   els.push(title);
@@ -257,11 +286,11 @@ export function updateIslands() {
   const b2Sig = b2 ? [
     showTeams ? 1 : 0, showOrg ? 1 : 0,
     b2.organization ? b2.organization.name : '',
-    ...b2.quarters.map((q) => `${q.id}:${q.name}`),
-    ...b2.satellites.map((s) => s.id),
+    ...b2.quarters.map((/** @type {{ id: unknown, name: string }} */ q) => `${q.id}:${q.name}`),
+    ...b2.satellites.map((/** @type {{ id: unknown }} */ s) => s.id),
   ].join(',') : '';
-  const b2Places = b2 ? [b2.myCircleR, b2.rIn, b2.rOut, b2.orgR, ...b2.quarters.flatMap((q) => [q.aStart * 100, q.aEnd * 100]),
-    ...b2.satellites.flatMap((s) => [s.x, s.z, s.r])].map((x) => x.toFixed(1)).join(',') : '';
+  const b2Places = b2 ? [b2.myCircleR, b2.rIn, b2.rOut, b2.orgR, ...b2.quarters.flatMap((/** @type {{ aStart: number, aEnd: number }} */ q) => [q.aStart * 100, q.aEnd * 100]),
+    ...b2.satellites.flatMap((/** @type {{ x: number, z: number, r: number }} */ s) => [s.x, s.z, s.r])].map((x) => x.toFixed(1)).join(',') : '';
   const islands = d ? d.islands : [], common = d ? [P.version, rendered().city ? 1 : 0, da.piste, da.sol, d.floor, showProjects ? 1 : 0, sieve.decksSig].join('|') : '';
   const looks = (/** @type {any} */ island) => [island.repo, island.working, tints.get(island.repo)].join(':');
   const spot = (/** @type {any} */ island) => [island.x.toFixed(1), island.z.toFixed(1), island.R.toFixed(1), island.fade ?? 1].join(':');
@@ -286,7 +315,9 @@ export function updateIslands() {
     graph.regleG5 = null;
   }
   if (!d) return;
+  /** @param {Record<string, any>} o */
   const basic = (o) => new V.THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
+  /** @param {Lib3d} o */
   const neutral = (o) => { o.raycast = () => {}; return o; };
   const k = P.clair ? 2.2 : 1;
   /** @type {IslandCtx} */
@@ -301,7 +332,7 @@ export function updateIslands() {
   // the ground marker (from user feedback: no more "target" effect of central rays: 4
   // discreet markers switchable live: micro-dots, spaced circles without rays, very wide
   // grid or none).
-  const extent = b2 ? Math.max(60, b2.myCircleR) : Math.max(60, ...islands.map((island) => Math.hypot(island.x, island.z) + island.R));
+  const extent = b2 ? Math.max(60, b2.myCircleR) : Math.max(60, ...islands.map((/** @type {{ x: number, z: number, R: number }} */ island) => Math.hypot(island.x, island.z) + island.R));
   drawFloor(c, extent);
   if (!rendered().city) drawRule(c, d);   // in the city, heights are not the context
 }

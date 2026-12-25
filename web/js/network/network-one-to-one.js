@@ -10,11 +10,18 @@
 import { $, HUMAN_TYPE, all, api, clear, doSessionName, errorBox, h, navigate, sessionAddress } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
 import { current } from '../shell/state.js';
-import { graph } from './network-graph.js';
+import { graph as sharedGraph } from './network-graph.js';
 import { hideTip } from './network-tips.js';
 import { humLabel } from './network-names.js';
 import { oneToOneRequest } from './network-one-to-one-pure.js';
 import { noticeText, tp } from '../i18n/i18n-pure.js';
+
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/threads'>} ThreadListReply */
+/** @typedef {Partial<UiSession> & { agent_handle: string }} OneToOneSession */
+
+/** @type {{ humains?: Array<Parameters<typeof humLabel>[0]> }} */
+const graph = /** @type {{ humains?: Array<Parameters<typeof humLabel>[0]> }} */ (/** @type {unknown} */ (sharedGraph));
 
 // -- thread with a session by double click ----------------------
 //
@@ -26,6 +33,7 @@ import { noticeText, tp } from '../i18n/i18n-pure.js';
 // arrival); an existing open 1:1 with that session leads there without creating anything: a
 // duplicate is not justified.
 
+/** @type {ReturnType<typeof openDialog> | null} */
 let oneDialogCtrl = null;   // the open dialog controller, if any
 
 export function closeDialogOneForOne() {
@@ -40,8 +48,10 @@ export function closeDialogOneForOne() {
  * it (its code). Without code (a session from before codes), the agent-level participant.
  * The inventory comes from GET /api/v3/threads (the Network view only knows the period): one
  * read at gesture time, never in background.
+ * @param {OneToOneSession} s
  */
 async function oneToOneThread(s) {
+  /** @type {{ items: ThreadListReply['items'] }} */
   const r = await all('/api/v3/threads?state=open');
   return (r.items || []).find((t) => {
     const ps = t.participants || [];
@@ -52,19 +62,23 @@ async function oneToOneThread(s) {
   }) || null;
 }
 
+let oneForProgressInOne = false;
 /**
  * The double click resolved into a session: the existing open 1:1 leads there, else the
  * subject dialog. An unreadable inventory does not block the gesture: the dialog opens
  * anyway (and the server keeps its refusals). A second gesture during the read relaunches
  * nothing.
+ * @param {OneToOneSession | null | undefined} s
  */
-let oneForProgressInOne = false;
 export async function oneProposeForOne(s) {
   if (!s || !s.agent_handle || oneForProgressInOne) return;
   oneForProgressInOne = true;
   let existing = null;
   try { existing = await oneToOneThread(s); }
-  catch (e) { if (e.status === 401) { oneForProgressInOne = false; return; } }
+  catch (err) {
+    const e = /** @type {{ status?: number }} */ (err);
+    if (e.status === 401) { oneForProgressInOne = false; return; }
+  }
   oneForProgressInOne = false;
   if (current !== 'reseau') return;   // gone in the meantime
   if (existing) { navigate(`/threads/${existing.id}`); return; }
@@ -79,6 +93,7 @@ export async function oneProposeForOne(s) {
  * the card says so, the button stays off. What would prevent waking it (no handoff)
  * shows before sending. Escape or Cancel close; a double click on another ball replaces the
  * target.
+ * @param {OneToOneSession} s
  */
 function openDialogOneForOne(s) {
   closeDialogOneForOne();
@@ -117,7 +132,7 @@ function openDialogOneForOne(s) {
   });
   if (!terminated) { input.focus(); input.select(); } else cancel.focus();
   cancel.addEventListener('click', closeDialogOneForOne);
-  input.addEventListener('keydown', (ev) => {
+  input.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key === 'Enter') { ev.preventDefault(); open.click(); }
   });
   open.addEventListener('click', async () => {
@@ -136,11 +151,13 @@ function openDialogOneForOne(s) {
     try {
       // the targeted session, by its address (`participants` accepts `handle#code`, or the
       // handle when the session has no code).
+      /** @type {import('../../../tests/front/types/api.generated.js').Reply<'POST /api/v3/ui/threads'>} */
       const view = await api('POST', '/api/v3/ui/threads', oneToOneRequest(subject, address));
       closeDialogOneForOne();
       navigate(`/threads/${view.id}`);
-    } catch (e) {
-      if (e.status !== 401) clear(status).appendChild(errorBox(e));
+    } catch (err) {
+      const e = /** @type {{ status?: number }} */ (err);
+      if (e.status !== 401) clear(status).appendChild(errorBox(err));
       open.disabled = false;
     }
   });

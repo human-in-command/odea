@@ -1,16 +1,5 @@
 {
   "decks/decks-proposals-pure.js": 39,
-  "network/network-bundle.js": 8,
-  "network/network-curve-pure.js": 14,
-  "network/network-curves.js": 10,
-  "network/network-electrons-pure.js": 28,
-  "network/network-electrons.js": 15,
-  "network/network-frame.js": 38,
-  "network/network-framing-pure.js": 20,
-  "network/network-init.js": 56,
-  "network/network-islands.js": 48,
-  "network/network-link-style-pure.js": 2,
-  "network/network-links.js": 2,
-  "network/network-one-to-one.js": 9,
+  "network/network-frame.js": 37,
   "network/network-viz.js": 13
 }

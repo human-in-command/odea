@@ -21,7 +21,7 @@ import { createSwipe, nextHostResize } from './network-pure.js';
 import { disposeEditorialPbr, forgetMetalConfig } from './network-metal.js';
 import { finishG5 } from './network-g5.js';
 import { frameView } from './network-frame.js';
-import { graph } from './network-graph.js';
+import { graph as sharedGraph } from './network-graph.js';
 import { hideTip, placeTip } from './network-tips.js';
 import { installForces } from './network-force-fields.js';
 import { noWebglMessage } from './network-bundle.js';
@@ -33,10 +33,44 @@ import { updateCaption } from './network-caption.js';
 import { nextTap, pressTap, releaseIsTap } from './network-tap-pure.js';
 import { chooseRepoColor, plateUnder } from './network-repo-colors.js';
 
+/** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
+/**
+ * @typedef {{
+ *   ok: boolean | null,
+ *   G: Lib3d,
+ *   V: Lib3d,
+ *   geo: { socle?: Lib3d } | null,
+ *   bloom?: Lib3d,
+ *   output?: Lib3d,
+ *   framed?: boolean,
+ *   cadrageProvisoire?: boolean,
+ *   glissement?: ReturnType<typeof createSwipe>,
+ *   dragging?: boolean,
+ *   userMoved?: boolean,
+ *   interacting?: boolean,
+ *   epingles: Set<string>,
+ *   mobiles: Set<string>,
+ *   legendDepotsSig?: string | null,
+ *   icones?: Map<string, Lib3d>,
+ *   anneauH?: Map<string, Lib3d>,
+ *   geoCol?: Lib3d,
+ *   depots?: Map<string, { grp: Lib3d, rings: Lib3d[], el?: HTMLElement | null }>,
+ *   ilesSig?: string | null,
+ *   dernieresSessions?: Array<import('../../../tests/front/types/api.generated.js').UiOverviewSession>,
+ *   hostSize?: { w: number, h: number } | null,
+ *   fondT?: ReturnType<typeof setTimeout>,
+ *   fitT?: ReturnType<typeof setTimeout>,
+ *   host?: HTMLElement | null,
+ * }} InitGraph
+ */
+
+/** @type {InitGraph} */
+const graph = /** @type {InitGraph} */ (/** @type {unknown} */ (sharedGraph));
+
 /**
  * The force graph with its composer and bloom; returns it with the size of the host at start.
- * @param {any} V
- * @param {any} host
+ * @param {Lib3d} V
+ * @param {HTMLElement} host
  */
 function createGraph(V, host) {
   const G = V.ForceGraph3D({ controlType: 'orbit' })(host)
@@ -59,7 +93,7 @@ function createGraph(V, host) {
   compose.addPass(graph.bloom);
   const output = new V.OutputPass();
   compose.addPass(output);
-  /** @type {any} */ (graph).output = output;
+  graph.output = output;
   {
     adjustGleam(setScene(G, V));
   }
@@ -68,7 +102,7 @@ function createGraph(V, host) {
 
 /**
  * The library callbacks of the scene: objects, links, hover, framing as soon as the engine stops.
- * @param {any} G
+ * @param {Lib3d} G
  */
 function bindSceneCallbacks(G) {
   G.nodeThreeObject(threeOf)
@@ -97,7 +131,7 @@ function bindSceneCallbacks(G) {
 
 /**
  * The end of a gesture, whichever way it comes: the deferred rebuild replays right away.
- * @param {any} G
+ * @param {Lib3d} G
  * @param {() => void} replay
  */
 function installSwipeGuards(G, replay) {
@@ -113,23 +147,23 @@ function installSwipeGuards(G, replay) {
       setTimeout(replay, 0);
     },
   });
-  const swipingEnd = () => setTimeout(() => graph.glissement.fin(), 0);
+  const swipingEnd = () => setTimeout(() => graph.glissement?.fin(), 0);
   window.addEventListener('pointerup', swipingEnd, true);
   window.addEventListener('pointercancel', swipingEnd, true);
   window.addEventListener('blur', swipingEnd);
-  G.onNodeDrag(() => { graph.userMoved = true; graph.dragging = true; graph.glissement.debut(); });
+  G.onNodeDrag(() => { graph.userMoved = true; graph.dragging = true; graph.glissement?.debut(); });
   // The placed node stays where put: the library releases fixity at gesture end, it is set
   // again, until the next period change, the only moment the scene reorganizes on purpose.
-  G.onNodeDragEnd((n) => {
+  G.onNodeDragEnd((/** @type {{ id: string, x?: number, y?: number, z?: number, fx?: number, fy?: number, fz?: number } | null | undefined} */ n) => {
     if (n && n.x !== undefined) { n.fx = n.x; n.fy = n.y; n.fz = n.z; }
     if (n) { graph.epingles.delete(n.id); graph.mobiles.delete(n.id); } // placed by hand, it stays so
-    graph.glissement.fin();
+    graph.glissement?.fin();
   });
 }
 
 /**
  * The opening camera: "almost flat", or the higher and longer G5 view.
- * @param {any} G
+ * @param {Lib3d} G
  */
 function placeCamera(G) {
   // "Almost flat" view: frontal, slightly tilted (~16 degrees).
@@ -142,7 +176,7 @@ function placeCamera(G) {
 
 /**
  * The orbit controls: angles clamped, damping in G5, the user's camera takes precedence.
- * @param {any} G
+ * @param {Lib3d} G
  */
 function setupControls(G) {
   const controls = G.controls();
@@ -178,13 +212,14 @@ function installThemeFollow() {
     delete graph.geoCol;
     if (graph.geo && graph.geo.socle && graph.V) {
       graph.geo.socle.dispose();
-      graph.geo.socle = new graph.V.THREE.PlaneGeometry(G5.columnRadius * 2 * /** @type {any} */ (DA).socle, G5.columnRadius * 2 * /** @type {any} */ (DA).socle).rotateX(-Math.PI / 2);
+      const socle = /** @type {{ socle: number }} */ (DA).socle;
+      graph.geo.socle = new graph.V.THREE.PlaneGeometry(G5.columnRadius * 2 * socle, G5.columnRadius * 2 * socle).rotateX(-Math.PI / 2);
     }
     if (graph.depots && graph.G) {
       const sc = graph.G.scene();
       for (const v of graph.depots.values()) {
         sc.remove(v.grp);
-        v.rings.forEach((r) => { if (r.geometry) r.geometry.dispose(); if (r.material) r.material.dispose(); });
+        v.rings.forEach((/** @type {Lib3d} */ r) => { if (r.geometry) r.geometry.dispose(); if (r.material) r.material.dispose(); });
         if (v.el) v.el.remove();
       }
       graph.depots.clear();
@@ -202,7 +237,7 @@ function installThemeFollow() {
 
 /**
  * The size follows the zone of the host, not the window.
- * @param {any} G
+ * @param {Lib3d} G
  * @param {HTMLElement} host
  * @param {number} w0
  * @param {number} h0
@@ -216,9 +251,9 @@ function installResizeFollow(G, host, w0, h0) {
   // rereads the size at each real change; hidden (0 x 0), it writes nothing and waits for
   // the zone to return.
   const adjust = () => {
-    const step = nextHostResize(graph.tailleHote, host.clientWidth, host.clientHeight, { w: w0, h: h0 });
+    const step = nextHostResize(graph.hostSize, host.clientWidth, host.clientHeight, { w: w0, h: h0 });
     if (!step.apply || !step.size) return;
-    graph.tailleHote = step.size;
+    graph.hostSize = step.size;
     G.width(step.size.w).height(step.size.h);
     if (!step.reframe) return; // the init size: nothing to redo
     // the screen background follows the panel proportion
@@ -237,14 +272,14 @@ function installResizeFollow(G, host, w0, h0) {
 function installTipFollow() {
   const wrap = $('#graph-wrap');
   const tip = $('#gtip');
-  wrap.addEventListener('pointermove', (ev) => {
+  wrap.addEventListener('pointermove', (/** @type {PointerEvent} */ ev) => {
     if (ev.pointerType === 'mouse' && !ev.buttons) cityHover(ev.clientX, ev.clientY);
     if (tip.hidden) return;
     placeTip(ev.clientX, ev.clientY);
   });
   // With a finger, the pointer "leaves" at each lift: the tooltip shown by the tap would
   // stay invisible. Only the mouse removes it.
-  wrap.addEventListener('pointerleave', (ev) => {
+  wrap.addEventListener('pointerleave', (/** @type {PointerEvent} */ ev) => {
     if (ev.pointerType !== 'mouse') return;
     cityHover(null, null);
     hideTip();
@@ -267,22 +302,24 @@ function installTapGestures(host) {
   // within 500 ms (the system default delay) make a double. Capture phase: camera controls
   // deprive us of no event.
   // The target is that of the press: the scene may move before the release.
-  const tape = { bas: null, target: null, plate: null, derniere: null, actifs: new Set() };
+  /** @type {{ down: ReturnType<typeof pressTap>, target: ReturnType<typeof screenTarget>, plate: ReturnType<typeof plateUnder>, last: ReturnType<typeof nextTap>['last'], active: Set<number> }} */
+  const tape = { down: null, target: null, plate: null, last: null, active: new Set() };
   // Pressed pointers, forgotten on lift wherever it happens (a mouse released outside the
   // frame leaves no phantom second finger).
-  const forget = (ev) => tape.actifs.delete(ev.pointerId);
+  const forget = (/** @type {PointerEvent} */ ev) => tape.active.delete(ev.pointerId);
   window.addEventListener('pointerup', forget, true);
   window.addEventListener('pointercancel', forget, true);
-  host.addEventListener('pointerdown', (ev) => {
-    if (/** @type {Element} */ (ev.target).closest('.forest-new')) { tape.bas = null; return; }
-    tape.actifs.add(ev.pointerId);
-    tape.bas = pressTap(tape.actifs.size, ev);
-    tape.plate = tape.bas && plateUnder(ev.clientX, ev.clientY);
-    tape.target = tape.bas && !tape.plate && screenTarget(ev.clientX, ev.clientY, ev.pointerType !== 'mouse');
+  host.addEventListener('pointerdown', (/** @type {PointerEvent} */ ev) => {
+    const targetEl = /** @type {Element | null} */ (ev.target);
+    if (targetEl?.closest('.forest-new')) { tape.down = null; return; }
+    tape.active.add(ev.pointerId);
+    tape.down = pressTap(tape.active.size, ev);
+    tape.plate = tape.down ? plateUnder(ev.clientX, ev.clientY) : null;
+    tape.target = tape.down && !tape.plate ? screenTarget(ev.clientX, ev.clientY, ev.pointerType !== 'mouse') : null;
   }, true);
-  const release = (ev) => {
-    const isTap = releaseIsTap(tape.bas, ev);
-    tape.bas = null;
+  const release = (/** @type {PointerEvent} */ ev) => {
+    const isTap = releaseIsTap(tape.down, ev);
+    tape.down = null;
     if (!isTap) return;   // a drag, not a tap
     // the plate of a project lies over everything: its color is chosen there
     if (tape.plate) { if (ev.type === 'pointerup') chooseRepoColor(tape.plate, ev.clientX, ev.clientY); return; }
@@ -292,16 +329,19 @@ function installTapGestures(host) {
   host.addEventListener('pointercancel', release, true);
   // Durations are read from event timestamps (their arrival), not processing time: a slow
   // scene frame does not turn a double click into two clicks.
-  const onTape = (n, ev) => {
-    const next = nextTap(tape.derniere, n, ev);
-    tape.derniere = next.last;
+  const onTape = (/** @type {ReturnType<typeof screenTarget>} */ n, /** @type {PointerEvent} */ ev) => {
+    const next = nextTap(tape.last, n, ev);
+    tape.last = next.last;
     activateNode(n, next.double, ev);
   };
 }
 
-/** Start the scene; `replay` redoes a rebuild deferred during a gesture, once it ends. */
+/**
+ * Start the scene; `replay` redoes a rebuild deferred during a gesture, once it ends.
+ * @param {() => void} replay
+ */
 export function initGraph(replay) {
-  const V = /** @type {any} */ (window).AgoraVendor3D;
+  const V = /** @type {Window & { AgoraVendor3D?: Lib3d }} */ (window).AgoraVendor3D;
   if (!V) { graph.ok = false; noWebglMessage(); return; }
   graph.V = V;
   buildGeometries(V);
