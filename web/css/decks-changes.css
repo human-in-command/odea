@@ -1,5 +1,4 @@
-/* Loaded after odea.css (web/index.html): equal specificity overrides mark.trv-pas, while
-   mark.trv-pas.on/.actif rules reapply for modified sentences inside a passage. */
+/* Loaded after odea.css (web/index.html): equal specificity overrides mark.trv-pas, while its .on/.actif rules reapply for modified sentences inside a passage. */
 
 .trv { --edit: var(--trv-edit); --edit-strong: var(--trv-edit-strong); --edit-stroke: var(--trv-edit-stroke); }
 

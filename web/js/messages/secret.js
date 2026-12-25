@@ -48,7 +48,6 @@ const CSS_HIDING = typeof CSS !== 'undefined' && CSS.supports
  */
 export function zoneSecret(tid) {
   const status = h('div', { class: 'cmp-secret-stat', role: 'status' });
-  // CSS-masked text field outside <form> avoids browser save prompts unless key toggle allows it.
   const field = h('input', { class: 'cmp-secret-field',
     'aria-label': tp('secret.aria'), placeholder: tp('secret.ph') });
   const key = h('button', { class: 'btn cmp-secret-key', type: 'button', 'aria-pressed': 'false',
