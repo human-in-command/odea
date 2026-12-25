@@ -164,7 +164,7 @@ func (r *ContentRepo) ListOpenHumanDeckRemarks(ctx context.Context, deckID, thre
 	q := QuerierFromContext(ctx, r.pool)
 	allMyRemarks := make([]domain.BlockRemark, 0)
 	rRows, rErr := q.Query(ctx, `
-		SELECT id, block_id, deck_id, thread_id, body, by_agent, at, anchor, anchor_version
+		SELECT id, block_id, deck_id, thread_id, round, body, by_agent, at, anchor, anchor_version
 		FROM block_remarks
 		WHERE deck_id = $1 AND thread_id = $2 AND resolved_at IS NULL AND by_agent = ANY($3)
 		ORDER BY id ASC
@@ -175,7 +175,7 @@ func (r *ContentRepo) ListOpenHumanDeckRemarks(ctx context.Context, deckID, thre
 	defer rRows.Close()
 	for rRows.Next() {
 		var rm domain.BlockRemark
-		if scanErr := rRows.Scan(&rm.ID, &rm.BlockID, &rm.DeckID, &rm.ThreadID, &rm.Body, &rm.ByAgent, &rm.At, &rm.Anchor, &rm.AnchorVersion); scanErr == nil {
+		if scanErr := rRows.Scan(&rm.ID, &rm.BlockID, &rm.DeckID, &rm.ThreadID, &rm.Round, &rm.Body, &rm.ByAgent, &rm.At, &rm.Anchor, &rm.AnchorVersion); scanErr == nil {
 			allMyRemarks = append(allMyRemarks, rm)
 		}
 	}

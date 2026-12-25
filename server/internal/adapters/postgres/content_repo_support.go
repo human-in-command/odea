@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"odea/server/internal/domain"
+
 	contentports "odea/server/internal/ports/content"
 )
 
@@ -60,11 +62,11 @@ func (r *ContentRepo) ListThreadParticipantEndpoints(ctx context.Context, thread
 	return out, nil
 }
 
-func (r *ContentRepo) GetLatestDeckFeedbackTimestamp(ctx context.Context, deckID int64, threadIDs []int64) (time.Time, bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	var feedbackAt time.Time
-	err := q.QueryRow(ctx, `
-		SELECT created_at
+// ListDeckFeedbackSends returns the feedback gestures posted on a deck in these
+// threads, each with the version it names.
+func (r *ContentRepo) ListDeckFeedbackSends(ctx context.Context, deckID int64, threadIDs []int64) ([]domain.DeckSend, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT COALESCE((event_data->>'round')::int, 0), created_at
 		FROM messages
 		WHERE thread_id = ANY($2::bigint[])
 		  AND event = 'document'
@@ -77,16 +79,16 @@ func (r *ContentRepo) GetLatestDeckFeedbackTimestamp(ctx context.Context, deckID
 		     OR COALESCE((event_data->>'fini')::boolean, false)
 		     OR COALESCE((event_data->>'done')::boolean, false)
 		  )
-		ORDER BY id DESC
-		LIMIT 1
-	`, deckID, threadIDs).Scan(&feedbackAt)
+		ORDER BY id
+	`, deckID, threadIDs)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return time.Time{}, false, nil
-		}
-		return time.Time{}, false, err
+		return nil, fmt.Errorf("list the feedback of deck %d: %w", deckID, err)
 	}
-	return feedbackAt, true, nil
+	sends, err := pgx.CollectRows(rows, pgx.RowToStructByPos[domain.DeckSend])
+	if err != nil {
+		return nil, fmt.Errorf("scan the feedback of deck %d: %w", deckID, err)
+	}
+	return sends, nil
 }
 
 func (r *ContentRepo) ListDeckBlocksModifiedAfter(ctx context.Context, deckID int64, after time.Time) ([]int64, error) {

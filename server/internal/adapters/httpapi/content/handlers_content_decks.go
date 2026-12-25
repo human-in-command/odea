@@ -426,7 +426,7 @@ func (h *Handler) buildDeckDetail(r *http.Request, actor domain.Actor, threadID 
 	if refs := h.reads().ResolveTextRefs(r.Context(), actor, refTexts...); refs != nil {
 		detail.Refs = refs
 	}
-	pending, err := h.lookupDeckPendingRemarks(r.Context(), actor, threadID, deck.ID)
+	pending, err := h.lookupDeckPendingRemarks(r.Context(), actor, threadID, deck)
 	if err != nil {
 		return deckDetailResponse{}, err
 	}

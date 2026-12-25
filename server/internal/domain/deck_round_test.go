@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -9,30 +10,31 @@ func TestDeckRoundRemarks(t *testing.T) {
 	t.Parallel()
 	base := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
 	at := func(m int) time.Time { return base.Add(time.Duration(m) * time.Minute) }
-	gesture := at(10)
-	later := at(20)
+	rm := func(id int64, round, m int) BlockRemark { return BlockRemark{ID: id, Round: round, At: at(m)} }
+	sent := func(round, m int) DeckSend { return DeckSend{Round: round, At: at(m)} }
 	cases := []struct {
 		name    string
 		remarks []BlockRemark
-		last    *time.Time
+		sends   []DeckSend
+		upTo    int
 		want    []int64
 	}{
-		{name: "no remark", remarks: nil, last: &gesture, want: []int64{}},
-		{name: "no gesture: every remark", remarks: []BlockRemark{{ID: 1, At: at(1)}, {ID: 2, At: at(30)}}, last: nil, want: []int64{1, 2}},
-		{name: "remarks before the gesture stay out", remarks: []BlockRemark{{ID: 1, At: at(5)}, {ID: 2, At: at(15)}}, last: &gesture, want: []int64{2}},
-		{name: "a remark at the gesture instant stays out", remarks: []BlockRemark{{ID: 1, At: gesture}}, last: &gesture, want: []int64{}},
-		{name: "consecutive gestures: the last one sets the round", remarks: []BlockRemark{{ID: 1, At: at(5)}, {ID: 2, At: at(15)}, {ID: 3, At: at(25)}}, last: &later, want: []int64{3}},
-		{name: "order is kept", remarks: []BlockRemark{{ID: 4, At: at(12)}, {ID: 5, At: at(11)}}, last: &gesture, want: []int64{4, 5}},
+		{"no send: every remark, in order", []BlockRemark{rm(4, 1, 12), rm(5, 1, 11)}, nil, 1, []int64{4, 5}},
+		{"what a send took stays out", []BlockRemark{rm(1, 1, 5), rm(2, 1, 10), rm(3, 1, 15)}, []DeckSend{sent(1, 10)}, 1, []int64{3}},
+		{"an unsent remark of an earlier version leaves with the next send", []BlockRemark{rm(1, 1, 5), rm(2, 2, 15)}, nil, 2, []int64{1, 2}},
+		{"a send never takes a later version", []BlockRemark{rm(1, 2, 5)}, []DeckSend{sent(1, 10)}, 2, []int64{1}},
+		{"sending an earlier version leaves the later one", []BlockRemark{rm(1, 1, 5), rm(2, 2, 6)}, nil, 1, []int64{1}},
+		{"a send of a later version covers the earlier ones", []BlockRemark{rm(1, 1, 5)}, []DeckSend{sent(2, 10)}, 2, []int64{}},
+		{"a message naming no version covers every one", []BlockRemark{rm(1, 3, 5)}, []DeckSend{sent(0, 10)}, 3, []int64{}},
 	}
 	for _, tc := range cases {
-		got := DeckRoundRemarks(tc.remarks, tc.last)
-		if len(got) != len(tc.want) {
-			t.Fatalf("%s: got %d remarks, want %d", tc.name, len(got), len(tc.want))
+		got := DeckRoundRemarks(tc.remarks, tc.sends, tc.upTo)
+		ids := make([]int64, 0, len(got))
+		for _, r := range got {
+			ids = append(ids, r.ID)
 		}
-		for i, rm := range got {
-			if rm.ID != tc.want[i] {
-				t.Fatalf("%s: remark %d is %d, want %d", tc.name, i, rm.ID, tc.want[i])
-			}
+		if !slices.Equal(ids, tc.want) {
+			t.Errorf("%s: got %v, want %v", tc.name, ids, tc.want)
 		}
 	}
 }
@@ -60,7 +62,11 @@ func TestDeckExit(t *testing.T) {
 		{"never sent", Deck{}, []BlockRemark{{At: before}, {At: after}}, nil, 2, true},
 		{"a version delivered since the send", Deck{ReadyAt: &after}, []BlockRemark{{At: before}}, &sent, 0, true},
 	} {
-		remarks, tells := DeckExit(c.deck, c.remarks, []int64{human}, c.last)
+		var sends []DeckSend
+		if c.last != nil {
+			sends = []DeckSend{{At: *c.last}}
+		}
+		remarks, tells := DeckExit(c.deck, c.remarks, []int64{human}, sends, 0)
 		if len(remarks) != c.carried || tells != c.tells {
 			t.Errorf("%s: %d remarks, tells=%v, want %d and %v", c.name, len(remarks), tells, c.carried, c.tells)
 		}

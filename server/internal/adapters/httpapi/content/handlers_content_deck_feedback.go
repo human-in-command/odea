@@ -90,7 +90,7 @@ func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	humanIDs := h.LoadOperatorHumanAgentIDs(r.Context(), actor.UserID, humanAgentID)
-	myRemarks, rErr := h.feedbackRemarks(r.Context(), actor, deck.ID, threadID, humanIDs, sinceRemID)
+	myRemarks, rErr := h.feedbackRemarks(r.Context(), actor, deck, threadID, humanIDs, sinceRemID)
 	if rErr != nil {
 		httpx.WriteError(w, r, h.deps.Logger, rErr)
 		return
@@ -118,11 +118,11 @@ func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 
 // feedbackRemarks returns the remarks a feedback carries: the server round when the
 // request names no starting remark, the remarks after it for a request that still does.
-func (h *Handler) feedbackRemarks(ctx context.Context, actor domain.Actor, deckID, threadID int64, humanIDs []int64, sinceRemID *int64) ([]domain.BlockRemark, error) {
+func (h *Handler) feedbackRemarks(ctx context.Context, actor domain.Actor, deck domain.Deck, threadID int64, humanIDs []int64, sinceRemID *int64) ([]domain.BlockRemark, error) {
 	if sinceRemID == nil {
-		return h.deps.Content.DeckRoundRemarks(ctx, actor, deckID, threadID, humanIDs)
+		return h.deps.Content.DeckRoundRemarks(ctx, actor, deck.ID, threadID, humanIDs, closedRound(deck))
 	}
-	return h.LoadOpenHumanDeckRemarks(ctx, deckID, threadID, humanIDs, sinceRemID)
+	return h.LoadOpenHumanDeckRemarks(ctx, deck.ID, threadID, humanIDs, sinceRemID)
 }
 
 // closedRound returns the round a feedback or a review exit on the deck closes.

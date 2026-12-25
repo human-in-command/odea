@@ -27,7 +27,7 @@ func (h *Handler) lookupDeckFeedback(ctx context.Context, actor domain.Actor, th
 // carries, for the operator who reads it. An agent has no round: the list is empty.
 // A read creates nothing: the human agents the operator already owns are read, and an
 // operator with none has no remark of a human to carry.
-func (h *Handler) lookupDeckPendingRemarks(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]int64, error) {
+func (h *Handler) lookupDeckPendingRemarks(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck) ([]int64, error) {
 	ids := make([]int64, 0)
 	if actor.Kind != domain.ActorOperator || h.deps.Content == nil {
 		return ids, nil
@@ -36,7 +36,7 @@ func (h *Handler) lookupDeckPendingRemarks(ctx context.Context, actor domain.Act
 	if len(humanIDs) == 0 {
 		return ids, nil
 	}
-	remarks, err := h.deps.Content.DeckRoundRemarks(ctx, actor, deckID, threadID, humanIDs)
+	remarks, err := h.deps.Content.DeckRoundRemarks(ctx, actor, deck.ID, threadID, humanIDs, closedRound(deck))
 	if err != nil {
 		return nil, err
 	}

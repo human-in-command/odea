@@ -78,10 +78,19 @@ func (s *Service) LookupDeckFeedback(ctx context.Context, actor domain.Actor, th
 	return &contentports.DeckFeedbackLookup{At: *feedbackAt, New: newIDs}
 }
 
-// LastDeckFeedbackAt returns the time of the last feedback gesture (send or validate)
-// on a deck, read from the thread it is seen in and the threads it is attached to, or
-// nil when the deck has none. Every deck nature has gestures: this is the round boundary.
+// LastDeckFeedbackAt returns the time of the last feedback gesture on a deck, or nil
+// when the deck has none. Every deck nature has gestures: this is the round boundary.
 func (s *Service) LastDeckFeedbackAt(ctx context.Context, actor domain.Actor, threadID, deckID int64) (*time.Time, error) {
+	sends, err := s.DeckFeedbackSends(ctx, actor, threadID, deckID)
+	if err != nil {
+		return nil, err
+	}
+	return domain.LastSendAt(sends), nil
+}
+
+// DeckFeedbackSends returns the feedback gestures on a deck, read from the thread it
+// is seen in and the threads it is attached to.
+func (s *Service) DeckFeedbackSends(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]domain.DeckSend, error) {
 	readableTIDs := []int64{threadID}
 	if links, err := s.ListDeckThreads(ctx, actor, threadID, deckID); err == nil && len(links) > 0 {
 		seen := map[int64]bool{threadID: true}
@@ -92,12 +101,9 @@ func (s *Service) LastDeckFeedbackAt(ctx context.Context, actor domain.Actor, th
 			}
 		}
 	}
-	feedbackAt, found, err := s.stores.Support.GetLatestDeckFeedbackTimestamp(ctx, deckID, readableTIDs)
+	sends, err := s.stores.Support.ListDeckFeedbackSends(ctx, deckID, readableTIDs)
 	if err != nil {
-		return nil, fmt.Errorf("read last feedback of deck %d: %w", deckID, err)
+		return nil, fmt.Errorf("read the feedback of deck %d: %w", deckID, err)
 	}
-	if !found {
-		return nil, nil
-	}
-	return &feedbackAt, nil
+	return sends, nil
 }
