@@ -176,3 +176,50 @@ func TestBuildMachineGlobalMCPs_UnionAndAbsentTools(t *testing.T) {
 		t.Fatalf("file-only check failed: %+v", items[2])
 	}
 }
+
+func TestBuildOverviewToolAccountsLocalityAndAttachSuggestion(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 26, 22, 0, 0, 0, time.UTC)
+	reset := now.Add(11 * time.Hour)
+	snap := machinesapp.MachinesOverviewSnapshot{
+		Machines: []machinesports.OverviewMachineRow{
+			{ID: 1, Name: "sentinel", Kind: "machine", OwnerUserID: 7},
+			{ID: 2, Name: "nomade", Kind: "machine", OwnerUserID: 7},
+		},
+		ToolAccounts: []machinesports.OverviewToolAccountRow{
+			{
+				ID: 10, OwnerUserID: 7, Provider: "google", Label: "Google (Antigravity)", Type: "subscription",
+				BillingTier: domain.BillingTierPaid, Key: "google:antigravity:11111111-1111-1111-1111-111111111111",
+				Capabilities: []byte(`{"machines":{"sentinel":{"tools":["gemini"],"state":"confirmed","seen_at":"2026-12-26T21:55:00Z"}}}`),
+				CreatedAt:    now,
+			},
+			{
+				ID: 11, OwnerUserID: 7, Provider: "google", Label: "Google (Antigravity)", Type: "subscription",
+				BillingTier: domain.BillingTierPaid, Key: "google:antigravity:22222222-2222-2222-2222-222222222222",
+				Capabilities: []byte(`{"machines":{"nomade":{"tools":["gemini"],"state":"detected","seen_at":"2026-12-26T21:56:00Z"}}}`),
+				CreatedAt:    now,
+			},
+		},
+		Quotas: []machinesports.OverviewQuotaRow{
+			{ToolAccountID: 10, Scope: "gemini", WindowName: "week", ResetsAt: &reset, MeasuredAt: now},
+			{ToolAccountID: 11, Scope: "gemini", WindowName: "week", ResetsAt: &reset, MeasuredAt: now},
+		},
+	}
+	idx := buildOverviewMachineIndexes(snap)
+	got := buildOverviewToolAccounts(now, snap, idx, nil)
+	if len(got) != 2 {
+		t.Fatalf("len = %d, want 2", len(got))
+	}
+	if got[0].StableIdentifier || got[0].LocalTo == nil || *got[0].LocalTo != "sentinel" {
+		t.Fatalf("account 10 locality = (stable=%v, local_to=%v), want (false, sentinel)", got[0].StableIdentifier, got[0].LocalTo)
+	}
+	if got[1].StableIdentifier || got[1].LocalTo == nil || *got[1].LocalTo != "nomade" {
+		t.Fatalf("account 11 locality = (stable=%v, local_to=%v), want (false, nomade)", got[1].StableIdentifier, got[1].LocalTo)
+	}
+	if got[0].AttachSuggestion != nil {
+		t.Fatalf("target account 10 should not carry attach_suggestion, got %+v", got[0].AttachSuggestion)
+	}
+	if got[1].AttachSuggestion == nil || got[1].AttachSuggestion.TargetID != 10 || got[1].AttachSuggestion.MatchedWindow != "week" {
+		t.Fatalf("source account 11 attach_suggestion = %+v, want target=10 window=week", got[1].AttachSuggestion)
+	}
+}

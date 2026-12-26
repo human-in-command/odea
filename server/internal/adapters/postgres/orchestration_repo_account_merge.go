@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -53,8 +54,7 @@ func (r *OrchestrationRepo) ListAccountMergeFacts(ctx context.Context, ownerUser
 	return out, nil
 }
 
-func (r *OrchestrationRepo) listAccountChoices(ctx context.Context, accountID int64) ([]domain.AccountChoice, error) {
-	q := QuerierFromContext(ctx, r.pool)
+func listAccountChoices(ctx context.Context, q Querier, accountID int64) ([]domain.AccountChoice, error) {
 	rows, err := q.Query(ctx, `SELECT kind, state FROM tool_account_choices WHERE tool_account_id = $1 ORDER BY kind`, accountID)
 	if err != nil {
 		return nil, fmt.Errorf("list marks of account %d: %w", accountID, err)
@@ -71,38 +71,62 @@ func (r *OrchestrationRepo) listAccountChoices(ctx context.Context, accountID in
 	return out, rows.Err()
 }
 
-func (r *OrchestrationRepo) MergeDefaultAccount(ctx context.Context, p orchestrationports.MergeDefaultAccountParams) ([]domain.AccountChoice, error) {
-	ghostMarks, err := r.listAccountChoices(ctx, p.GhostID)
+func foldAccountRows(ctx context.Context, q Querier, ownerUserID, sourceID, targetID int64) ([]domain.AccountChoice, error) {
+	ghostMarks, err := listAccountChoices(ctx, q, sourceID)
 	if err != nil {
 		return nil, err
 	}
-	targetMarks, err := r.listAccountChoices(ctx, p.TargetID)
+	targetMarks, err := listAccountChoices(ctx, q, targetID)
 	if err != nil {
 		return nil, err
 	}
 	copied, discarded := domain.MergeAccountChoices(ghostMarks, targetMarks)
-	steps := []func(context.Context, orchestrationports.MergeDefaultAccountParams, []domain.AccountChoice) error{
-		r.mergeMarks, r.mergeReferences, r.mergeInstallationAccounts,
-		r.mergeQuotas, r.mergeSettings, r.mergeAliases,
+	p := orchestrationports.MergeDefaultAccountParams{
+		OwnerUserID: ownerUserID,
+		GhostID:     sourceID,
+		TargetID:    targetID,
+	}
+	steps := []func(context.Context, Querier, orchestrationports.MergeDefaultAccountParams, []domain.AccountChoice) error{
+		mergeAccountMarks, mergeAccountReferences, mergeAccountInstallations,
+		mergeAccountQuotas, mergeAccountSettings,
 	}
 	for _, step := range steps {
-		if err := step(ctx, p, copied); err != nil {
+		if err := step(ctx, q, p, copied); err != nil {
 			return nil, err
 		}
-	}
-	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx,
-		`DELETE FROM tool_accounts WHERE id = $1 AND owner_user_id = $2`, p.GhostID, p.OwnerUserID); err != nil {
-		return nil, fmt.Errorf("delete merged account %d: %w", p.GhostID, err)
 	}
 	return discarded, nil
 }
 
-func (r *OrchestrationRepo) mergeMarks(ctx context.Context, p orchestrationports.MergeDefaultAccountParams, copied []domain.AccountChoice) error {
+func deleteFoldedAccount(ctx context.Context, q Querier, ownerUserID, sourceID int64) error {
+	if _, err := q.Exec(ctx,
+		`DELETE FROM tool_accounts WHERE id = $1 AND owner_user_id = $2`, sourceID, ownerUserID); err != nil {
+		return fmt.Errorf("delete merged account %d: %w", sourceID, err)
+	}
+	return nil
+}
+
+func (r *OrchestrationRepo) MergeDefaultAccount(ctx context.Context, p orchestrationports.MergeDefaultAccountParams) ([]domain.AccountChoice, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	discarded, err := foldAccountRows(ctx, q, p.OwnerUserID, p.GhostID, p.TargetID)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.mergeAliases(ctx, p, nil); err != nil {
+		return nil, err
+	}
+	if err := deleteFoldedAccount(ctx, q, p.OwnerUserID, p.GhostID); err != nil {
+		return nil, err
+	}
+	return discarded, nil
+}
+
+func mergeAccountMarks(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, copied []domain.AccountChoice) error {
 	kinds := make([]string, 0, len(copied))
 	for _, c := range copied {
 		kinds = append(kinds, c.Kind)
 	}
-	_, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
+	_, err := q.Exec(ctx, `
 		INSERT INTO tool_account_choices (tool_account_id, kind, state, decided_at, decided_by)
 		SELECT $2, kind, state, decided_at, decided_by
 		FROM tool_account_choices
@@ -115,8 +139,7 @@ func (r *OrchestrationRepo) mergeMarks(ctx context.Context, p orchestrationports
 	return nil
 }
 
-func (r *OrchestrationRepo) mergeReferences(ctx context.Context, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
-	q := QuerierFromContext(ctx, r.pool)
+func mergeAccountReferences(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	for _, stmt := range []string{
 		`UPDATE sessions SET tool_account_id = $2 WHERE tool_account_id = $1`,
 		`UPDATE actions SET target_tool_account_id = $2 WHERE target_tool_account_id = $1`,
@@ -131,8 +154,7 @@ func (r *OrchestrationRepo) mergeReferences(ctx context.Context, p orchestration
 	return nil
 }
 
-func (r *OrchestrationRepo) mergeInstallationAccounts(ctx context.Context, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
-	q := QuerierFromContext(ctx, r.pool)
+func mergeAccountInstallations(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	if _, err := q.Exec(ctx, `
 		INSERT INTO installation_accounts (
 			installation_id, tool_account_id, models, max_slots, available_slots, available, status, warm, measured_at
@@ -149,10 +171,9 @@ func (r *OrchestrationRepo) mergeInstallationAccounts(ctx context.Context, p orc
 	return nil
 }
 
-// mergeQuotas keeps, for a window both accounts measure, the most recent
+// mergeAccountQuotas keeps, for a window both accounts measure, the most recent
 // measurement; the other windows move as they are.
-func (r *OrchestrationRepo) mergeQuotas(ctx context.Context, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
-	q := QuerierFromContext(ctx, r.pool)
+func mergeAccountQuotas(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	for _, stmt := range []string{
 		`UPDATE quotas t
 		 SET utilization = g.utilization, resets_at = g.resets_at, measured_at = g.measured_at,
@@ -174,10 +195,9 @@ func (r *OrchestrationRepo) mergeQuotas(ctx context.Context, p orchestrationport
 	return nil
 }
 
-// mergeSettings: the operator settings of the ghost follow when the target has
+// mergeAccountSettings: the operator settings of the ghost follow when the target has
 // none (a billing tier override and its date go together).
-func (r *OrchestrationRepo) mergeSettings(ctx context.Context, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
-	q := QuerierFromContext(ctx, r.pool)
+func mergeAccountSettings(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	if _, err := q.Exec(ctx, `
 		UPDATE tool_accounts t
 		SET billing_tier_override = g.billing_tier_override,
@@ -198,6 +218,24 @@ func (r *OrchestrationRepo) mergeSettings(ctx context.Context, p orchestrationpo
 		return fmt.Errorf("move preferred tool to account %d: %w", p.TargetID, err)
 	}
 	return nil
+}
+
+func firstDeclaredMachine(caps []byte) string {
+	machines := domain.ReadCapabilities(caps).Machines
+	if len(machines) == 0 {
+		return ""
+	}
+	names := make([]string, 0, len(machines))
+	for name := range machines {
+		if t := strings.TrimSpace(name); t != "" {
+			names = append(names, t)
+		}
+	}
+	sort.Strings(names)
+	if len(names) == 0 {
+		return ""
+	}
+	return names[0]
 }
 
 // mergeAliases records the automatic alias, so that the next keyless report

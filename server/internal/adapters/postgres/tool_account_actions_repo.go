@@ -51,50 +51,112 @@ func (r *UIRepo) GetToolAccountProvider(ctx context.Context, accountID, ownerUse
 	return provider, nil
 }
 
+func (r *UIRepo) resolveAttachMachineName(ctx context.Context, q Querier, params uiports.AttachToolAccountParams, sourceCaps []byte) string {
+	for _, query := range []string{
+		`SELECT m.name FROM installations i JOIN machines m ON m.id = i.machine_id
+		 WHERE i.tool_account_id = $1 AND m.owner_user_id = $2 ORDER BY i.id ASC LIMIT 1`,
+		`SELECT m.name FROM installation_accounts ia JOIN installations i ON i.id = ia.installation_id
+		 JOIN machines m ON m.id = i.machine_id
+		 WHERE ia.tool_account_id = $1 AND m.owner_user_id = $2 ORDER BY i.id ASC LIMIT 1`,
+	} {
+		var instMach string
+		if err := q.QueryRow(ctx, query, params.SourceAccountID, params.OwnerUserID).Scan(&instMach); err == nil && strings.TrimSpace(instMach) != "" {
+			return strings.TrimSpace(instMach)
+		}
+	}
+	if m := firstDeclaredMachine(sourceCaps); m != "" {
+		return m
+	}
+	if _, local := domain.AccountKeyLocality(params.SourceKey, nil, ""); local != nil {
+		return *local
+	}
+	return "ui"
+}
+
 func (r *UIRepo) AttachToolAccountAlias(ctx context.Context, params uiports.AttachToolAccountParams) (string, error) {
-	machineName := "ui"
-	var instMach string
-	if err := r.q(ctx).QueryRow(ctx, `
-		SELECT m.name
-		FROM installations i
-		JOIN machines m ON m.id = i.machine_id
-		WHERE i.tool_account_id = $1 AND m.owner_user_id = $2
-		ORDER BY i.id ASC
-		LIMIT 1
-	`, params.SourceAccountID, params.OwnerUserID).Scan(&instMach); err == nil && strings.TrimSpace(instMach) != "" {
-		machineName = strings.TrimSpace(instMach)
-	}
-	_, err := r.q(ctx).Exec(ctx, `
-		INSERT INTO tool_account_aliases (owner_user_id, key, tool_account_id, machine, set_at, set_by_user)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		ON CONFLICT (owner_user_id, key) DO UPDATE
-		SET tool_account_id = EXCLUDED.tool_account_id,
-		    machine = EXCLUDED.machine,
-		    set_at = EXCLUDED.set_at,
-		    set_by_user = EXCLUDED.set_by_user
-	`, params.OwnerUserID, params.SourceKey, params.TargetAccountID, machineName, params.SetAt, params.SetByUser)
+	var machineName string
+	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
+		q := r.q(txCtx)
+		var sourceCaps, targetCaps []byte
+		_ = q.QueryRow(txCtx, `SELECT capabilities FROM tool_accounts WHERE id = $1 AND owner_user_id = $2`,
+			params.SourceAccountID, params.OwnerUserID).Scan(&sourceCaps)
+		_ = q.QueryRow(txCtx, `SELECT capabilities FROM tool_accounts WHERE id = $1 AND owner_user_id = $2`,
+			params.TargetAccountID, params.OwnerUserID).Scan(&targetCaps)
+
+		machineName = r.resolveAttachMachineName(txCtx, q, params, sourceCaps)
+		if _, err := q.Exec(txCtx, `
+			INSERT INTO tool_account_aliases (owner_user_id, key, tool_account_id, machine, set_at, set_by_user, origin)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
+			ON CONFLICT (owner_user_id, key) DO UPDATE
+			SET tool_account_id = EXCLUDED.tool_account_id,
+			    machine = EXCLUDED.machine,
+			    set_at = EXCLUDED.set_at,
+			    set_by_user = EXCLUDED.set_by_user,
+			    origin = EXCLUDED.origin
+		`, params.OwnerUserID, params.SourceKey, params.TargetAccountID, machineName, params.SetAt, params.SetByUser, domain.AliasOriginUser); err != nil {
+			return fmt.Errorf("attach tool account: %w", err)
+		}
+		if mergedCaps := domain.MergeAccountMachineCapabilities(targetCaps, sourceCaps); len(mergedCaps) > 0 && string(mergedCaps) != string(targetCaps) {
+			if _, err := q.Exec(txCtx, `UPDATE tool_accounts SET capabilities = $1 WHERE id = $2 AND owner_user_id = $3`,
+				mergedCaps, params.TargetAccountID, params.OwnerUserID); err != nil {
+				return fmt.Errorf("merge account machine capabilities: %w", err)
+			}
+		}
+		if _, err := foldAccountRows(txCtx, q, params.OwnerUserID, params.SourceAccountID, params.TargetAccountID); err != nil {
+			return err
+		}
+		if _, err := q.Exec(txCtx, `
+			UPDATE tool_account_aliases
+			SET tool_account_id = $2
+			WHERE owner_user_id = $1 AND tool_account_id = $3
+		`, params.OwnerUserID, params.TargetAccountID, params.SourceAccountID); err != nil {
+			return fmt.Errorf("repoint chained tool account aliases: %w", err)
+		}
+		return deleteFoldedAccount(txCtx, q, params.OwnerUserID, params.SourceAccountID)
+	})
 	if err != nil {
-		return "", fmt.Errorf("attach tool account: %w", err)
+		return "", err
 	}
-	// Best-effort sync of installations pointing to the source account; the alias
-	// record above is the authoritative mapping.
-	_, _ = r.q(ctx).Exec(ctx, `
-		UPDATE installations
-		SET tool_account_id = $1
-		WHERE tool_account_id = $2
-	`, params.TargetAccountID, params.SourceAccountID)
 	return machineName, nil
 }
 
 func (r *UIRepo) DetachToolAccountAlias(ctx context.Context, ownerUserID, accountID int64, machine string) error {
-	_, err := r.q(ctx).Exec(ctx, `
-		DELETE FROM tool_account_aliases
-		WHERE owner_user_id = $1 AND tool_account_id = $2 AND machine = $3
-	`, ownerUserID, accountID, machine)
-	if err != nil {
-		return fmt.Errorf("detach tool account: %w", err)
-	}
-	return nil
+	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
+		q := r.q(txCtx)
+		if _, err := q.Exec(txCtx, `
+			DELETE FROM tool_account_aliases
+			WHERE owner_user_id = $1 AND tool_account_id = $2 AND machine = $3
+		`, ownerUserID, accountID, machine); err != nil {
+			return fmt.Errorf("detach tool account: %w", err)
+		}
+		var stillBound bool
+		if err := q.QueryRow(txCtx, `
+			SELECT EXISTS (
+				SELECT 1 FROM installations i
+				JOIN machines m ON m.id = i.machine_id
+				WHERE m.owner_user_id = $1 AND m.name = $3
+				  AND (i.tool_account_id = $2 OR EXISTS (
+					SELECT 1 FROM installation_accounts ia
+					WHERE ia.installation_id = i.id AND ia.tool_account_id = $2
+				  ))
+			) OR EXISTS (
+				SELECT 1 FROM tool_account_aliases
+				WHERE owner_user_id = $1 AND tool_account_id = $2 AND machine = $3
+			)
+		`, ownerUserID, accountID, machine).Scan(&stillBound); err == nil && !stillBound {
+			var caps []byte
+			if err := q.QueryRow(txCtx, `SELECT capabilities FROM tool_accounts WHERE id = $1 AND owner_user_id = $2`,
+				accountID, ownerUserID).Scan(&caps); err == nil {
+				if nextCaps := domain.RemoveMachineFromAccountCapabilities(caps, machine); string(nextCaps) != string(caps) {
+					if _, err := q.Exec(txCtx, `UPDATE tool_accounts SET capabilities = $1 WHERE id = $2 AND owner_user_id = $3`,
+						nextCaps, accountID, ownerUserID); err != nil {
+						return fmt.Errorf("prune detached machine capabilities: %w", err)
+					}
+				}
+			}
+		}
+		return nil
+	})
 }
 
 func (r *UIRepo) ToolAccountExists(ctx context.Context, accountID, ownerUserID int64) (bool, error) {

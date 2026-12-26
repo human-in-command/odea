@@ -28419,6 +28419,19 @@ components:
           type: string
         set_by:
           type: string
+    Apiv3OverviewAttachSuggestion:
+      type: object
+      required:
+        - matched_scope
+        - matched_window
+        - target_id
+      properties:
+        matched_scope:
+          type: string
+        matched_window:
+          type: string
+        target_id:
+          type: integer
     Apiv3OverviewQuota:
       type: object
       required:
@@ -28488,6 +28501,8 @@ components:
         - type
         - zdr
       properties:
+        attach_suggestion:
+          $ref: '#/components/schemas/Apiv3OverviewAttachSuggestion'
         attached:
           type:
             - array
