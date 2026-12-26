@@ -76,7 +76,7 @@ test('pastCard renders settled questions and all non-question history entry kind
       spaces: null,
     });
     assert.ok(deckCard.textContent.includes('Round 2'));
-    assert.ok(deckCard.textContent.includes('4/4 blocks decided'));
+    assert.ok(deckCard.textContent.includes('4/4 panels decided'));
     deckCard.querySelector('.pt-fr-open').dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
     assert.equal(navigated.at(-1), '/threads/12/doc/t9');
 

@@ -193,7 +193,7 @@ function lineNode(v, item, l, underCopy) {
     href: l.chemin,
     isNew: l.nouveau,
     showDot: false, // NEW badge and bold title already mark unread.
-    isSingleDoc: l.genre === 'document',
+    isSingleDoc: item.nature !== 'decide',
     checked,
     cursor: v.cursor === item.id,
     underCopy,

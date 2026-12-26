@@ -187,7 +187,7 @@ export function decidableItem(p) { return !!p && p.state === 'open'; }
 const CLOSED_STATES = { accepted: 'trv.prop_accepted', rejected: 'trv.prop_refused', withdrawn: 'trv.prop_withdrawn' };
 
 
-export function proposalRefusal(e, m = WORDS.assemblage) {
+export function proposalRefusal(e, m = WORDS.document) {
   const b = (e && e.body) || {};
   if (e && e.status === 0) return tp('trv.err_no_reply');
   if (b.error === 'secret_refuse') return tp('trv.err_text_secret');

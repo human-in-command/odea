@@ -29,7 +29,7 @@ export { fileable } from './all-documents-basics-pure.js';
  */
 export function lineSign(item, kind) {
   const g = kind || itemKind(item);
-  const name = tp(g === 'assemblage' ? 'docs.kind_assemblage' : 'docs.kind_document');
+  const name = tp('docs.kind_document');
   const before = itemSign(item && item.nature, item && item.to_review, item, g);
   const state = item && item.state;
   if (item && item.archived_at) return { label: tp('core.palier_archive'), classe: 'archive', aide: tp('dt.tip_archived', { nom: name }) };

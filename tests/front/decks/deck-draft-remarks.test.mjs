@@ -106,12 +106,12 @@ test('filters no longer carry the Kept or Discarded labels of decision buttons',
 test('a filter leaving no block explains why and offers to remove it', () => {
   const v = T.filterBanner('kept', 0, 12);
   assert.equal(v.empty, true);
-  assert.equal(v.text, 'Aucun bloc retenu : le filtre « Retenus » masque les 12 blocs de l’assemblage.');
+  assert.equal(v.text, 'Aucun panneau retenu : le filtre « Retenus » masque les 12 panneaux du document.');
   assert.equal(v.action, 'Tout afficher');
-  assert.equal(T.filterBanner('captures', 0, 1).text, 'Aucun fichier : le filtre « Fichiers » masque le seul bloc de l’assemblage.');
+  assert.equal(T.filterBanner('captures', 0, 1).text, 'Aucun fichier : le filtre « Fichiers » masque le seul panneau du document.');
   const p = T.filterBanner('to_review', 2, 12);
   assert.equal(p.empty, false);
-  assert.equal(p.text, 'Filtre « À voir » : 2 blocs sur 12.');
+  assert.equal(p.text, 'Filtre « À voir » : 2 panneaux sur 12.');
   assert.equal(T.filterBanner('tout', 0, 12), null);
   assert.equal(T.filterBanner('inconnu', 0, 12), null);
 });
@@ -164,11 +164,11 @@ test('409: the message uses screen wording, accented, without handle or version 
     why: 'Le bloc 72 est en version 3 (derniere ecriture : humain@x) ; vous ecriviez sur la version 2.',
     block: { id: 72, version: 3, status: 'kept', modified_by: { handle: 'humain@x' } } };
   const avecNom = T.conflict({ status: 409, body: corps }, () => 'Une personne');
-  assert.equal(avecNom.message, 'Une personne a changé ce bloc entre-temps : il est maintenant « garder ». '
+  assert.equal(avecNom.message, 'Une personne a changé ce panneau entre-temps : il est maintenant « garder ». '
     + 'Ton choix n’est pas parti ; vérifie et recommence.');
   assert.doesNotMatch(avecNom.message, /version|@|\d/);
   const sansNom = T.conflict({ status: 409, body: { ...corps, block: { ...corps.block, modified_by: null } } }, () => 'X');
-  assert.match(sansNom.message, /^Quelqu’un a changé ce bloc entre-temps : il est maintenant « garder »\./);
+  assert.match(sansNom.message, /^Quelqu’un a changé ce panneau entre-temps : il est maintenant « garder »\./);
   assert.match(T.conflict({ status: 409, body: corps }).message, /^Quelqu’un/, 'sans fonction de nom');
 });
 
@@ -198,12 +198,12 @@ test('a draft hidden by the filter signals itself, with an action to return to i
   const doc = [60, 67, 70, 72];
   const x = T.hiddenDrafts('kept', [70], doc, [67]);
   assert.equal(x.id, 67);
-  assert.equal(x.text, 'Remarque pas envoyée sur le bloc #67 (masqué par le filtre)');
+  assert.equal(x.text, 'Remarque pas envoyée sur le panneau #67 (masqué par le filtre)');
   assert.equal(x.action, 'Y revenir');
   assert.equal(T.hiddenDrafts('discarded', [], doc, [67]).id, 67);
   const p = T.hiddenDrafts('to_review', [60], doc, [72, 67]);
   assert.deepEqual(p.ids, [67, 72]);
-  assert.equal(p.text, 'Remarques pas envoyées sur les blocs #67, #72 (masqués par le filtre)');
+  assert.equal(p.text, 'Remarques pas envoyées sur les panneaux #67, #72 (masqués par le filtre)');
   assert.equal(T.hiddenDrafts('kept', [67], doc, [67]), null);
   assert.equal(T.hiddenDrafts('tout', [], doc, [67]), null);
   assert.equal(T.hiddenDrafts('kept', [], doc, [99]), null);

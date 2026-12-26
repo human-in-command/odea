@@ -155,7 +155,7 @@ cas('document: deck, deposit, files, archive, deletion — accent', () => {
   const r = E.eventRendering(evt('document',
     { actor: { name: 'demo-ops-claude@host' }, title: 'Commenter au fil du texte : la maquette (634)', deck: true, document_id: 145, nature: 'trancher' }));
   assert.equal(r.texte,
-    'demo-ops-claude a ouvert l’assemblage « Commenter au fil du texte : la maquette (634) »');
+    'demo-ops-claude a ouvert le document « Commenter au fil du texte : la maquette (634) »');
   assert.equal(r.famille, 'document');
   assert.equal(r.ton, 'accent');
   assert.equal(phrase('document', { actor: { name: 'Emma' }, title: 'Notes' }),

@@ -57,8 +57,8 @@ test('a short page: middle blocks light up in turn', () => {
 });
 
 test('the header states the author, date, and block count once', () => {
-  assert.equal(T.readingMeta('Expert UX UI Odea', '10/10 à 11:45', 6), 'Expert UX UI Odea · 10/10 à 11:45 · 6 blocs');
-  assert.equal(T.readingMeta('Emma', '11:45', 1), 'Emma · 11:45 · 1 bloc');
+  assert.equal(T.readingMeta('Expert UX UI Odea', '10/10 à 11:45', 6), 'Expert UX UI Odea · 10/10 à 11:45 · 6 panneaux');
+  assert.equal(T.readingMeta('Emma', '11:45', 1), 'Emma · 11:45 · 1 panneau');
   assert.equal(T.readingMeta('', '', 0), '');
-  assert.equal(T.readingMeta('Emma', '', 2), 'Emma · 2 blocs');
+  assert.equal(T.readingMeta('Emma', '', 2), 'Emma · 2 panneaux');
 });

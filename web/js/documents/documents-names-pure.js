@@ -37,19 +37,13 @@ export function presentLines(list) {
 }
 
 /**
- * @param {unknown} v
- * @returns {'document' | 'assemblage'}
+ * @param {unknown} _v
+ * @returns {'document'}
  */
-export function readKind(v) {
-  const x = recordOf(v);
-  if (!x || x.genre === 'texte') return 'document';
-  if (x.nature === 'decide' || (x.genre === 'travail' && x.nature !== 'read')) return 'assemblage';
-  const n = typeof x.block_count === 'number' && Number.isInteger(x.block_count) ? x.block_count
-    : typeof x.blocks === 'number' && Number.isInteger(x.blocks) ? x.blocks : 0;
-  return n > 1 ? 'assemblage' : 'document';
+export function readKind(_v) {
+  return 'document';
 }
 
-// Both nouns are masculine, so French agreement rules match.
 export const WORDS = {
   document: {
     get noun() { return tp('docs.kind_document'); }, get Noun() { return tp('docs.w_doc_Nom'); },
@@ -58,19 +52,12 @@ export const WORDS = {
     get du() { return tp('docs.w_doc_du'); }, get au() { return tp('docs.w_doc_au'); },
     get un() { return tp('docs.w_doc_un'); },
   },
-  assemblage: {
-    get noun() { return tp('docs.kind_assemblage'); }, get Noun() { return tp('docs.w_deck_Nom'); },
-    get le() { return tp('docs.w_deck_le'); }, get Le() { return tp('docs.w_deck_Le'); },
-    get ce() { return tp('docs.w_deck_ce'); }, get Ce() { return tp('docs.w_deck_Ce'); },
-    get du() { return tp('docs.w_deck_du'); }, get au() { return tp('docs.w_deck_au'); },
-    get un() { return tp('docs.w_deck_un'); },
-  },
 };
 
 /**
- * @param {unknown} x
+ * @param {unknown} _x
  */
-export function wordsOf(x) { return WORDS[readKind(x)]; }
+export function wordsOf(_x) { return WORDS.document; }
 
 /**
  * @param {string | null | undefined} type
@@ -98,12 +85,11 @@ export function lineNature(line) {
  * @param {string | null | undefined} natureKind
  * @param {unknown} toReview
  * @param {DocLine | null | undefined} seen
- * @param {string | null | undefined} kind
+ * @param {string | null | undefined} _kind
  * @returns {{ label: string, classe: string, aide: string }}
  */
-export function documentSign(natureKind, toReview, seen, kind) {
-  const name = (kind === 'document' || kind === 'assemblage') ? kind : natureKind === 'decide' ? 'assemblage' : 'document';
-  const said = tp(`docs.kind_${name}`);
+export function documentSign(natureKind, toReview, seen, _kind) {
+  const said = tp('docs.kind_document');
   if (natureKind !== 'decide' && !seen?.answered) {
     // Opening no longer files; "read" requires explicit filing (or seen_at on older servers).
     const humanState = seen && recordOf(seen.human_state);

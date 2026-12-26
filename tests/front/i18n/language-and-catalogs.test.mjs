@@ -475,3 +475,43 @@ test('DICT has no duplicate key in FR or EN catalog', async () => {
   }
   assert.deepEqual(dups, [], `duplicate i18n catalog key(s): ${dups.join(', ')}`);
 });
+
+test('unified Document/Panel terminology: no assemblage/review deck/block labels in document & deck UI catalogs (#2557)', async () => {
+  const targetedCatalogs = [
+    'i18n-documents-pure.js',
+    'i18n-decks-pure.js',
+    'i18n-decks-work-pure.js',
+    'i18n-for-you-pure.js',
+    'i18n-for-you-ops-pure.js',
+    'i18n-events-pure.js',
+    'i18n-threads-pure.js',
+    'i18n-messages-pure.js',
+    'i18n-readers-pure.js',
+  ];
+  const strictUnitCatalogs = new Set([
+    'i18n-documents-pure.js',
+    'i18n-decks-pure.js',
+    'i18n-decks-work-pure.js',
+    'i18n-for-you-pure.js',
+    'i18n-for-you-ops-pure.js',
+  ]);
+  const retiredObjRe = /\b(?:assemblages?|review\s+decks?|assembl(?:y|ies))\b/i;
+  const retiredDeckRe = /\bdecks?\b/i;
+  const retiredUnitRe = /\b(?:blocs?|blocks?|planches?)\b/i;
+  const violations = [];
+  for (const file of targetedCatalogs) {
+    const mod = await import(STATIC + 'js/i18n/' + file);
+    for (const lang of ['fr', 'en']) {
+      for (const [k, val] of Object.entries(mod.TEXTS[lang] || {})) {
+        if (retiredObjRe.test(val)) violations.push(`${file} [${lang}:${k}] retired object term: ${val}`);
+        if ((strictUnitCatalogs.has(file) || k === 'msg.open_deck' || k.startsWith('visio.')) && retiredDeckRe.test(val)) {
+          violations.push(`${file} [${lang}:${k}] retired "deck" term: ${val}`);
+        }
+        if ((strictUnitCatalogs.has(file) || k.startsWith('visio.')) && retiredUnitRe.test(val)) {
+          violations.push(`${file} [${lang}:${k}] retired unit term: ${val}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(violations, [], `retired document terminology found:\n${violations.join('\n')}`);
+});

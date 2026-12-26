@@ -192,11 +192,11 @@ test('labels: status, summary, remarks, position', () => {
 
 test('stackBottom: all decided, or what remains and what was set aside for later', () => {
   const tout = [piece(1, { status: 'kept' }), piece(2, { status: 'discarded' }), texte(3, '# Titre', { heading_only: true })];
-  assert.deepEqual(T.stackBottom(tout, new Set()), { title: 'Tout est tranché.', subtitle: '2 blocs tranchés sur 2.', later: [] });
+  assert.deepEqual(T.stackBottom(tout, new Set()), { title: 'Tout est tranché.', subtitle: '2 panneaux tranchés sur 2.', later: [] });
   const reste = [piece(1, { status: 'kept' }), piece(2), texte(4, 'avis'), piece(5, { archived: true })];
   const f = T.stackBottom(reste, new Set([2, 1]));
   assert.equal(f.title, 'Fin de la pile.');
-  assert.equal(f.subtitle, '1 bloc tranché sur 3 · 2 à voir.');
+  assert.equal(f.subtitle, '1 panneau tranché sur 3 · 2 à voir.');
   assert.deepEqual(f.later.map((b) => b.id), [2]);
 });
 
@@ -335,9 +335,9 @@ test('input is global, or attached to the chosen block', () => {
   assert.equal(T.remarkPath(140, 6, null), '/api/v3/ui/threads/140/decks/6/remarks');
   assert.equal(T.remarkPath(140, 6, 85), '/api/v3/ui/threads/140/blocks/85/remarks');
   assert.equal(T.remarkListPath(152, 5), '/api/v3/threads/152/decks/5/remarks');
-  assert.equal(T.chipLabel(85), 'sur le bloc #85');
-  assert.equal(T.onBlockLabel(84, 'Le fil'), 'sur le bloc #84 · Le fil');
-  assert.equal(T.onBlockLabel(84, '  '), 'sur le bloc #84');
+  assert.equal(T.chipLabel(85), 'sur le panneau #85');
+  assert.equal(T.onBlockLabel(84, 'Le fil'), 'sur le panneau #84 · Le fil');
+  assert.equal(T.onBlockLabel(84, '  '), 'sur le panneau #84');
   const poste = { id: 3, block_id: 85, body: 'ici', by: { agent_type: 'human' }, at: 't' };
   assert.deepEqual(T.remarkList(poste), { id: 3, block: 85, body: 'ici', author: { agent_type: 'human' }, created_at: 't' });
   assert.equal(T.remarkList({ id: 4, block: null, body: 'glob', author: { handle: 'emma@odea' }, created_at: 'u' }).block, null);

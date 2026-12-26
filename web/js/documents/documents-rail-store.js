@@ -7,7 +7,7 @@ import {
   documentsCard, fileAwayHelp, filedWord, filingFeedback, isNew, isNote, jumpLabel,
   lineAccount, lineHelp, lineNature, lineState, linkOldOnes, listFromDeck, listPath,
   merge, newOnesLabel, othersLabel, pinPath, remarkSummaries, sign, signClass,
-  stateWord, whatsNewLabel, wordsOf,
+  stateWord, whatsNewLabel,
 } from './documents-pure.js';
 import { layerPath, validRef } from './documents-screen-pure.js';
 import { icon, pinIcon } from '../attachments/attachments.js';
@@ -342,8 +342,7 @@ function documentLine(tid, l, summary, group = 'pour', file = null, togglePin = 
   const fresh = isNew(l) ? '' : whatsNewLabel(l.news);
   const newItem = (group === 'pour' || (group === 'epingle' && !isNote(l) && !isFiled)) && isNew(l);
   const count = summary ? (summary.total || 0) : 0;
-  const name = wordsOf(l).noun;
-  const doc = name === 'document';
+  const doc = !decide;
   const whenAt = filedDate(l);
   const rawHead = group === 'note' ? tp('docs.state_note')
     : group === 'range' ? `${filedWord(l)}${whenAt ? ` · ${when(whenAt)}` : ''}`

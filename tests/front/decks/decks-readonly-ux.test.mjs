@@ -48,20 +48,20 @@ test('readOnlyCause and readOnlyReason cover all five read-only causes in FR and
     assert.equal(readOnlyReason({ threadState: 'closed' }), 'Fil fermé — lecture seule.');
     assert.equal(readOnlyReason({ threadState: 'archived' }), 'Fil archivé — lecture seule.');
     assert.match(readOnlyReason({ threadState: 'open', doc: { nature: 'read', archived_at: '2026-12-01T10:00:00Z' } }), /Document archivé/);
-    assert.match(readOnlyReason({ threadState: 'open', doc: { nature: 'decide', archived_at: '2026-12-01T10:00:00Z' } }), /Assemblage archivé/);
+    assert.match(readOnlyReason({ threadState: 'open', doc: { nature: 'decide', archived_at: '2026-12-01T10:00:00Z' } }), /Document archivé/);
     assert.equal(readOnlyReason({ threadState: 'open', isPastRound: true, selectedRound: 2 }), 'Consultation de la version 2 (lecture seule)');
     assert.equal(readOnlyReason({ threadState: 'open', isPastRound: true }), 'Ancienne version — lecture seule.');
-    assert.match(readOnlyReason({ threadState: 'open', block: { archived: true } }), /Bloc archivé/);
+    assert.match(readOnlyReason({ threadState: 'open', block: { archived: true } }), /Panneau archivé/);
   });
 
   withLang('en', () => {
     assert.equal(readOnlyReason({ threadState: 'closed' }), 'Thread closed — read-only.');
     assert.equal(readOnlyReason({ threadState: 'archived' }), 'Thread archived — read-only.');
     assert.match(readOnlyReason({ threadState: 'open', doc: { nature: 'read', archived_at: '2026-12-01T10:00:00Z' } }), /Document archived/);
-    assert.match(readOnlyReason({ threadState: 'open', doc: { nature: 'decide', archived_at: '2026-12-01T10:00:00Z' } }), /Review deck archived/);
+    assert.match(readOnlyReason({ threadState: 'open', doc: { nature: 'decide', archived_at: '2026-12-01T10:00:00Z' } }), /Document archived/);
     assert.equal(readOnlyReason({ threadState: 'open', isPastRound: true, selectedRound: 2 }), 'Viewing version 2 (read-only)');
     assert.equal(readOnlyReason({ threadState: 'open', isPastRound: true }), 'Previous version — read-only.');
-    assert.match(readOnlyReason({ threadState: 'open', block: { archived: true } }), /Archived block/);
+    assert.match(readOnlyReason({ threadState: 'open', block: { archived: true } }), /Archived panel/);
   });
 });
 
@@ -102,13 +102,13 @@ test('blockCommentButtonState prevents dead clicks and misleading tooltips in re
     const writable = blockCommentButtonState({ readOnlyReason: '', remarkCount: 0 });
     assert.equal(writable.disabled, false);
     assert.equal(writable.mode, 'write');
-    assert.equal(writable.title, 'Écrire sur ce bloc (C)');
+    assert.equal(writable.title, 'Écrire sur ce panneau (C)');
 
     const roEmpty = blockCommentButtonState({ readOnlyReason: 'Fil fermé — lecture seule.', remarkCount: 0 });
     assert.equal(roEmpty.disabled, true);
     assert.equal(roEmpty.mode, 'disabled');
     assert.equal(roEmpty.title, 'Fil fermé — lecture seule.');
-    assert.notEqual(roEmpty.title, 'Écrire sur ce bloc (C)');
+    assert.notEqual(roEmpty.title, 'Écrire sur ce panneau (C)');
 
     const roWithRemarks = blockCommentButtonState({ readOnlyReason: 'Fil fermé — lecture seule.', remarkCount: 3 });
     assert.equal(roWithRemarks.disabled, false);
@@ -159,11 +159,11 @@ test('the remark field speaks of a document for read-kind documents and of a dec
   assert.equal(isReadOnlyKind({ nature: 'decide' }), false);
   withLang('fr', () => {
     assert.equal(answerLabels({ nature: 'read' }).placeholder, 'Remarque sur le document…');
-    assert.equal(answerLabels({ nature: 'decide' }).placeholder, 'Remarque sur tout l’assemblage…');
+    assert.equal(answerLabels({ nature: 'decide' }).placeholder, 'Remarque sur tout le document…');
   });
   withLang('en', () => {
     assert.equal(answerLabels({ kind: 'read' }).placeholder, 'Remark on the document…');
-    assert.equal(answerLabels({ nature: 'decide' }).placeholder, 'Remark on the whole deck…');
+    assert.equal(answerLabels({ nature: 'decide' }).placeholder, 'Remark on the whole document…');
   });
 });
 
@@ -403,9 +403,9 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
     assert.equal(modalRo.querySelector('span').textContent, 'Thread closed — read-only.');
     assert.ok(modalRo.querySelector('button'));
     const titles = bModal.querySelector('.trv-bmodal-nav').querySelectorAll('button').map((x) => x.getAttribute('title') || x.title);
-    assert.deepEqual(titles, ['Previous block (←)', 'Next block (→)', 'Full screen', 'Close (Esc)']);
+    assert.deepEqual(titles, ['Previous panel (←)', 'Next panel (→)', 'Full screen', 'Close (Esc)']);
     modalApi.openBlockModal(1);
-    assert.equal(bModal.querySelector('.trv-bmodal-empty').textContent, 'No remarks on this block.');
+    assert.equal(bModal.querySelector('.trv-bmodal-empty').textContent, 'No remarks on this panel.');
     modalApi.closeBlockModal(false);
 
     bannerBtn.click();

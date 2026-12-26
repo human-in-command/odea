@@ -19,8 +19,8 @@ const trv = (id, modified_at, title = `travail ${id}`) => ({ id, title, created_
 test('vocabulary: a review deck says "à trancher", a Markdown says "à lire"', () => {
   assert.equal(D.sign({ genre: 'travail' }), 'à trancher');
   assert.equal(D.sign({ genre: 'texte' }), 'à lire');
-  assert.equal(D.lineAccount({ genre: 'travail', blocks: 9 }, 2), '9 blocs · 2 remarques');
-  assert.equal(D.lineAccount({ genre: 'travail', blocks: 1 }, 0), '1 bloc · 0 remarque');
+  assert.equal(D.lineAccount({ genre: 'travail', blocks: 9 }, 2), '9 panneaux · 2 remarques');
+  assert.equal(D.lineAccount({ genre: 'travail', blocks: 1 }, 0), '1 panneau · 0 remarque');
   assert.equal(D.lineAccount({ genre: 'texte' }, 0), '0 remarque');
 });
 

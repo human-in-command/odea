@@ -456,6 +456,6 @@ test('a deck attached read-only: where to answer it, and what is said once the r
   assert.equal(answerElsewhere({ ...attached, access_mode: 'edit' }), null);
   assert.equal(answerElsewhere({ id: 4, is_origin: true, access_mode: 'read' }), null);
   assert.equal(sentElsewhere([panel(1, 'to_review')]),
-    'The agent has your remark. The deck still waits for your choices in the original thread.');
+    'The agent has your remark. The document still waits for your choices in the original thread.');
   assert.equal(sentElsewhere([]), 'The agent has your remark.');
 });
