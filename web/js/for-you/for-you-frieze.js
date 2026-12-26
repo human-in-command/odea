@@ -1,29 +1,31 @@
 // @ts-check
 
-import { $, api, doSessionName, errorBox, h } from '../core/core.js';
+import { $, api, doSessionName, h } from '../core/core.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { rememberRefs } from '../messages/messages.js';
 import { t } from '../i18n/i18n.js';
 import { bringBackLate } from './for-you-pure.js';
-import { deckEntries, plainDecks } from './for-you-deck-pure.js';
+import { deckEntries } from './for-you-deck-pure.js';
 import { ptState, readLater, writeLater } from './for-you-shared.js';
 import { permissionKey, permissionPane, permissionTitle } from './for-you-permission.js';
-import { pastCard } from './for-you-past-card.js';
 import { drawCard } from './for-you-card.js';
 import { dressCard, warmImages } from './for-you-card-dress.js';
-import { attachAuxNav, buildHistoryNodes, buildPeekNode, createLaterUndo } from './for-you-rows.js';
+import {
+  applyNavEnter, attachAuxNav, bindCarouselGestures, buildHistoryNodes, buildSystemRows,
+  createLaterUndo, reconcilePeeks, syncEndCardSlot, syncFailureBanner, syncOutsideFilter,
+  syncPastSlot, syncSysNav, syncToolsUI,
+} from './for-you-rows.js';
 import { halt } from './for-you-motion.js';
 import { drawFilter } from './for-you-filter.js';
 import {
-  CAROUSEL_WIDE_PX, carouselHistoryRows, carouselPeekItems,
-  carouselPendingRows, carouselPosition, carouselStepKey, carouselViewMode,
+  CAROUSEL_END_KEY, carouselBounds, carouselHistoryRows, carouselInitialKey, carouselPeekItems,
+  carouselPendingRows, carouselPosition, carouselStepKey, carouselTrackRows, carouselViewMode,
   isCarouselPendingKind,
 } from './for-you-shape-pure.js';
 import {
-  NO_HISTORY, REQUESTS, SYSTEM_SECTIONS, URGENT, filterRows, friezeRows,
-  headlineCount, historyRefTexts, mergePage, openingKey, permissionRows, projectColor,
-  recordSettledQuestion, requestCount, selectedPastPayload, waitingKey, waitingProjects,
-  waitingSignatureOf,
+  NO_HISTORY, REQUESTS, filterRows, friezeRows, headlineCount, historyRefTexts, mergePage,
+  openingKey, recordSettledQuestion, requestCount, selectedPastPayload, waitingKey,
+  waitingProjects, waitingSignatureOf,
 } from './for-you-frieze-pure.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
@@ -34,18 +36,18 @@ const NEAR_ROWS = 8;
 
 const view = {
   history: NO_HISTORY, rows: /** @type {Row[]} */ ([]), pending: /** @type {Row[]} */ ([]),
+  track: /** @type {Row[]} */ ([]),
   selected: /** @type {string | null} */ (null), openedHistory: /** @type {string | null} */ (null),
   mode: /** @type {'decisions' | 'history'} */ ('decisions'), project: /** @type {string | null} */ (null),
   stage: /** @type {HTMLElement | null} */ (null), peeks: /** @type {HTMLElement | null} */ (null),
   head: /** @type {HTMLElement | null} */ (null), historyBox: /** @type {HTMLElement | null} */ (null),
-  histBtn: /** @type {HTMLButtonElement | null} */ (null),
-  reading: false, again: false, epoch: 0, leaving: false, moving: false,
-  peeksSig: '', historySig: '', waitingSig: '',
-  failed: /** @type {Parameters<typeof errorBox>[0] | null} */ (null),
+  histBtn: /** @type {HTMLButtonElement | null} */ (null), presentBtn: /** @type {HTMLButtonElement | null} */ (null),
+  reading: false, again: false, epoch: 0, leaving: false, moving: false, navDir: /** @type {-1 | 0 | 1} */ (0),
+  peeksSig: '', historySig: '', endSig: '', waitingSig: '',
+  failed: /** @type {Parameters<typeof import('../core/core.js').errorBox>[0] | null} */ (null),
 };
 
 const viewportWidth = () => document.documentElement?.clientWidth || window.innerWidth || 1280;
-const isWide = () => viewportWidth() >= CAROUSEL_WIDE_PX;
 const activeMode = () => carouselViewMode(view.mode, view.pending.length);
 const stageConnected = () => !!view.stage && (view.stage.isConnected ?? !!view.stage.closest?.('#view-pourtoi'));
 
@@ -78,21 +80,14 @@ async function read(side) {
     else if (more && side !== 'first' && stageConnected()) {
       const hist = carouselHistoryRows(view.rows);
       const atHist = hist.findIndex((r) => r.key === view.openedHistory);
-      if (atHist >= 0 && hist.length - atHist < NEAR_ROWS) read('older');
+      const atEdge = view.openedHistory ? (atHist >= 0 && hist.length - atHist < NEAR_ROWS)
+        : (activeMode() === 'decisions' && carouselBounds(view.track, view.selected).index <= 3);
+      if (atEdge) read('older');
     }
   }
 }
 
-function showFailure() {
-  const layout = view.stage?.parentElement?.parentElement;
-  if (!layout) return;
-  const old = $('.pt-fr-failed', layout);
-  if (old) old.remove();
-  if (!view.failed) return;
-  view.stage?.before(h('div', { class: 'pt-fr-failed', role: 'status' },
-    h('b', { text: tp('frise.history_failed') }), errorBox(view.failed),
-    h('button', { class: 'btn small', type: 'button', text: tp('frise.retry'), onclick: () => read('first') })));
-}
+const showFailure = () => syncFailureBanner(view.stage, view.failed, () => read('first'));
 
 /** @param {string} usual @param {number} decisions */
 export function wholeTitle(usual, decisions) {
@@ -109,12 +104,13 @@ export function forgetFrieze() {
   const zone = view.stage && $('.pt-stack', view.stage);
   if (zone && view.stage?.parentElement) { zone.remove(); view.stage.before(zone); }
   const sel = ['.pt-fr-head-bar', '.p2-carousel-stage', '.p2-history-panel', '.pt-fr-past',
-    '.pt-fr-perm', '.pt-fr-failed', '.pt-fr-undo-bar', '.p2-hist-btn'].map((s) => `#view-pourtoi ${s}`).join(',');
+    '.pt-fr-perm', '.p2-end-card', '.pt-fr-failed', '.pt-fr-undo-bar', '.p2-hist-btn', '.p2-present-btn']
+    .map((s) => `#view-pourtoi ${s}`).join(',');
   for (const node of document.querySelectorAll(sel)) node.remove();
   Object.assign(view, {
-    epoch: view.epoch + 1, history: NO_HISTORY, rows: [], pending: [], selected: null, openedHistory: null,
+    epoch: view.epoch + 1, history: NO_HISTORY, rows: [], pending: [], track: [], selected: null, openedHistory: null,
     mode: 'decisions', project: null, stage: null, peeks: null, head: null, historyBox: null, histBtn: null,
-    peeksSig: '', historySig: '', waitingSig: '', failed: null, leaving: false,
+    presentBtn: null, peeksSig: '', historySig: '', endSig: '', waitingSig: '', failed: null, leaving: false, navDir: 0,
   });
   permissions.reset();
 }
@@ -139,22 +135,7 @@ const laterUndo = createLaterUndo({
 
 export const offerLaterUndo = (/** @type {number} */ rid) => laterUndo.offer(rid);
 
-function systemRows() {
-  const data = /** @type {Record<string, any>} */ (ptState.data || {});
-  const row = (/** @type {string} */ key, /** @type {string} */ title, /** @type {string} */ subject, /** @type {string} */ target) => (
-    /** @type {Row} */ ({ key, kind: 'system', rid: null, title, author: subject, subject: '', at: '', target }));
-  /** @type {Row[]} */
-  const out = SYSTEM_SECTIONS.filter(([k]) => (data[k] || []).length)
-    .map(([k, title, target]) => ({ ...row(`sys-${k}`, tp(title), String(data[k].length), target), urgent: URGENT.has(k) }));
-  const perms = (data.permissions || []).filter((/** @type {any} */ p) => !ptState.permSettled.has(permissionKey(p)));
-  out.push(...permissionRows(perms, doSessionName, permissionTitle));
-  for (const d of plainDecks(data)) {
-    const projects = Array.isArray(d.context_projects) ? d.context_projects.filter(Boolean) : [];
-    out.push({ ...row(`doc-${d.id}`, d.title, d.thread_subject, `[data-doc="${d.id}"]`),
-      deck: true, project: d.project_name || projects[0] || '', projects, color: projectColor(d.color_slot, d.color_hex) });
-  }
-  return out;
-}
+const systemRows = () => buildSystemRows(ptState.data, permissionKey, doSessionName, permissionTitle);
 
 function buildRows() {
   const data = ptState.data;
@@ -190,9 +171,9 @@ function shownRows() {
 function ensureSelected() {
   if (view.openedHistory && view.rows.some((r) => r.key === view.openedHistory)) return;
   view.openedHistory = null;
-  if (view.pending.some((r) => r.key === view.selected) || permissions.kept(view.selected)) return;
+  if (view.track.some((r) => r.key === view.selected) || permissions.kept(view.selected)) return;
   const openKey = openingKey(view.rows);
-  view.selected = openKey && view.pending.some((r) => r.key === openKey) ? openKey : (view.pending[0]?.key || null);
+  view.selected = openKey && view.pending.some((r) => r.key === openKey) ? openKey : carouselInitialKey(view.track);
 }
 
 /** @param {number} wait @param {() => void} after */
@@ -212,42 +193,43 @@ function drawHead() {
   view.head.hidden = !view.head.firstChild;
 }
 
-function ensureHistButton() {
+function ensureTools() {
+  const slot = $('#view-pourtoi .p2-hist-slot');
+  if (!view.presentBtn) {
+    view.presentBtn = /** @type {HTMLButtonElement} */ (h('button', {
+      class: 'p2-present-btn', type: 'button', hidden: true,
+      onclick: () => { if (view.presentBtn?.dataset.key) openRow(view.presentBtn.dataset.key); },
+    }));
+  }
   if (!view.histBtn) {
     view.histBtn = /** @type {HTMLButtonElement} */ (h('button', {
       class: 'p2-hist-btn', type: 'button',
       onclick: () => {
-        if (activeMode() === 'history' && view.pending.length > 0) view.mode = 'decisions';
-        else { view.mode = 'history'; if (!view.history.items.length) read('first'); }
+        view.mode = activeMode() === 'history' ? 'decisions' : 'history';
+        if (view.mode === 'history' && !view.history.items.length) read('first');
         view.openedHistory = null;
         update();
       },
     }));
   }
-  const slot = $('#view-pourtoi .p2-hist-slot');
-  if (slot && view.histBtn.parentElement !== slot) slot.appendChild(view.histBtn);
-  return view.histBtn;
+  if (slot) {
+    if (view.presentBtn.parentElement !== slot) slot.appendChild(view.presentBtn);
+    if (view.histBtn.parentElement !== slot) slot.appendChild(view.histBtn);
+  }
+  return { presentBtn: view.presentBtn, histBtn: view.histBtn };
 }
 
 /** @param {'decisions' | 'history'} mode */
 function syncHeroTools(mode) {
-  const posEl = $('#view-pourtoi .p2-queue-pos');
-  if (posEl) {
-    if (mode === 'decisions' && view.pending.length > 0 && !view.openedHistory) {
-      const pos = carouselPosition(view.pending, view.selected);
-      posEl.textContent = `${pos.index} / ${pos.total}`;
-      posEl.hidden = false;
-    } else {
-      posEl.textContent = '';
-      posEl.hidden = true;
-    }
-  }
-  const btn = ensureHistButton();
-  btn.hidden = view.pending.length === 0;
-  if (!btn.hidden) {
-    btn.textContent = mode === 'history' ? tp('te.back_list') : tp('repos.tab_history');
-    btn.setAttribute('aria-pressed', String(mode === 'history'));
-  }
+  const { presentBtn, histBtn } = ensureTools();
+  syncToolsUI({
+    posEl: $('#view-pourtoi .p2-queue-pos'), presentBtn, histBtn, mode,
+    openedHistory: view.openedHistory,
+    pos: carouselPosition(view.pending, view.selected),
+    inPending: mode === 'decisions' && !view.openedHistory && view.pending.some((r) => r.key === view.selected),
+    pendingCount: view.pending.length,
+    bounds: carouselBounds(view.track, view.selected),
+  });
 }
 
 /** @param {'decisions' | 'history'} mode */
@@ -258,13 +240,15 @@ function renderPeeks(mode) {
     if (view.peeksSig !== '') { view.peeksSig = ''; view.peeks.replaceChildren(); }
     return;
   }
-  const items = carouselPeekItems(view.pending, view.selected);
-  const wide = isWide();
-  const sig = JSON.stringify([wide, items.map(({ row, depth }) => [depth, row.key, row.subject, row.author, row.title, row.color || ''])]);
-  view.stage.dataset.depth = String(items.length);
+  const width = viewportWidth();
+  const items = carouselPeekItems(view.track, view.selected, width);
+  const maxDepth = items.reduce((m, it) => Math.max(m, it.depth), 0);
+  const sig = JSON.stringify([width, items.map(({ row, slot, side }) =>
+    [slot, side, row.key, row.kind, row.by || '', row.subject, row.author, row.answer || '', row.title, row.color || ''])]);
+  view.stage.dataset.depth = String(maxDepth);
   if (sig === view.peeksSig) return;
   view.peeksSig = sig;
-  view.peeks.replaceChildren(...items.map(({ row, depth }) => buildPeekNode(row, depth, wide, openRow)));
+  reconcilePeeks(view.peeks, items, width, openRow);
 }
 
 /** @param {'decisions' | 'history'} mode */
@@ -291,9 +275,27 @@ function renderHistory(mode) {
       if (zone) drawCard(zone);
       update();
     },
-    onOpenRow: openRow,
+    onOpenRow: openHistoryRow,
     onLoadMore: () => read('older'),
   }));
+}
+
+/** @param {string} key */
+function openHistoryRow(key) {
+  const row = view.rows.find((r) => r.key === key);
+  if (!row) return;
+  if (row.kind === 'later' && row.rid != null) {
+    writeLater(bringBackLate(readLater(), row.rid));
+    ptState.current = row.rid;
+    const zone = $('#view-pourtoi .pt-stack');
+    if (zone) drawCard(zone);
+    openRow(key);
+    return;
+  }
+  view.mode = 'history';
+  view.openedHistory = key;
+  view.selected = key;
+  update();
 }
 
 /** @param {Row} row */
@@ -310,6 +312,7 @@ function unshow(/** @type {HTMLElement} */ node) {
 function openCard() {
   return $('#view-pourtoi .p2-carousel-stage > .pt-fr-past')
     || $('#view-pourtoi .p2-carousel-stage > .pt-fr-perm')
+    || $('#view-pourtoi .p2-carousel-stage > .p2-end-card')
     || $('#view-pourtoi .pt-fr-shown')
     || $('#view-pourtoi .pt-stack:not([hidden]) .pt-card.above');
 }
@@ -318,50 +321,42 @@ function openCard() {
 function drawOpen(row) {
   const card = openCard();
   if (!card || !row) return;
+  const bounds = carouselBounds(view.track, row.key);
   if (card.classList.contains('pt-card')) {
     card.classList.add('p2-card');
     if (row.kind === 'past' || row.kind === 'permission') {
       attachAuxNav(card, row, {
+        inCarousel: !view.openedHistory,
+        hasPrev: bounds.hasPrev,
+        hasNext: bounds.hasNext,
         histPast: carouselHistoryRows(view.rows).filter((r) => r.kind === 'past'),
-        pendingCount: view.pending.length,
         onBack: () => { view.openedHistory = null; update(); },
-        onOpen: openRow,
+        onOpen: openHistoryRow,
         onMove: move,
       });
     }
     dressCard(card, row);
-    const off = view.pending.length < 2;
     if (row.kind === 'waiting' || row.kind === 'later') {
       const prevBtn = /** @type {HTMLButtonElement | null} */ ($('.pt-actions .pt-g.prec', card));
       const nextBtn = /** @type {HTMLButtonElement | null} */ ($('.pt-actions .pt-g.suiv', card));
-      if (prevBtn) prevBtn.disabled = off;
-      if (nextBtn) nextBtn.disabled = off;
+      if (prevBtn) prevBtn.disabled = !bounds.hasPrev;
+      if (nextBtn) nextBtn.disabled = !bounds.hasNext;
     }
-    outsideFilter(card, row);
+    syncOutsideFilter(card, row, view.project);
   }
+  applyNavEnter(card, view.navDir);
+  view.navDir = 0;
   for (const step of /** @type {const} */ ([-1, 1])) {
-    const key = carouselStepKey(view.pending, row.key, step);
-    prepare(key ? view.pending.find((r) => r.key === key) : undefined);
+    const key = carouselStepKey(view.track, row.key, step);
+    prepare(key ? view.track.find((r) => r.key === key) : undefined);
   }
 }
 
 /** @param {Row | undefined} row */
 function prepare(row) {
-  if (!row || row.rid == null) return;
-  const q = ptState.data?.questions.find((x) => x.request_id === row.rid)
-    || view.history.items.find((x) => x.request_id === row.rid);
+  const q = row?.rid != null && (ptState.data?.questions.find((x) => x.request_id === row.rid)
+    || view.history.items.find((x) => x.request_id === row.rid));
   if (q) warmImages(q.content);
-}
-
-/** @param {HTMLElement | null} host @param {Row | undefined} row */
-function outsideFilter(host, row) {
-  for (const old of document.querySelectorAll('#view-pourtoi .pt-fr-outside')) old.remove();
-  if (!host || !row || !view.project || row.kind === 'system' || row.kind === 'permission'
-    || row.project === view.project || row.projects?.includes(view.project)) return;
-  const line = h('p', { class: 'pt-fr-outside', role: 'status', text: tp('frise.outside_filter') });
-  const textBox = $('.pt-oc-text', host);
-  if (textBox) textBox.prepend(line);
-  else host.prepend(line);
 }
 
 /** @param {'decisions' | 'history'} mode */
@@ -372,44 +367,44 @@ function showSelected(mode) {
   if (!main || !stage || !zone) return;
   const row = view.openedHistory ? view.rows.find((r) => r.key === view.openedHistory)
     : mode === 'decisions'
-      ? (view.pending.find((r) => r.key === view.selected) || permissions.kept(view.selected) || view.pending[0])
+      ? (view.track.find((r) => r.key === view.selected) || permissions.kept(view.selected) || view.track[0])
       : undefined;
   const section = row && row.kind === 'system' ? sectionOf(row) : null;
   for (const old of main.querySelectorAll('.pt-fr-shown')) if (old !== section) unshow(/** @type {HTMLElement} */ (old));
   if (!row) {
-    for (const old of stage.querySelectorAll(':scope > .pt-fr-past')) old.remove();
+    for (const old of stage.querySelectorAll(':scope > .pt-fr-past, :scope > .p2-end-card')) old.remove();
+    view.endSig = '';
     permissions.show(stage, zone, undefined);
     zone.hidden = true;
     stage.hidden = true;
     return;
   }
   stage.hidden = false;
+  if (row.kind === 'end') {
+    for (const old of stage.querySelectorAll(':scope > .pt-fr-past')) old.remove();
+    permissions.show(stage, zone, undefined);
+    zone.hidden = true;
+    const bounds = carouselBounds(view.track, CAROUSEL_END_KEY);
+    view.endSig = syncEndCardSlot(stage, zone, {
+      laterIds: readLater(), doneCount: ptState.done.size, hasPrev: bounds.hasPrev, hasNext: bounds.hasNext,
+      prevSig: view.endSig, onMove: move,
+      onResumeLater: () => { view.mode = 'decisions'; view.openedHistory = null; view.selected = null; drawCard(zone); update(); },
+    });
+    drawOpen(row);
+    return;
+  }
+  for (const old of stage.querySelectorAll(':scope > .p2-end-card')) old.remove();
+  view.endSig = '';
   if ((row.kind === 'waiting' || row.kind === 'later') && row.rid != null && ptState.current !== row.rid && ptState.order.includes(row.rid)) {
     ptState.current = row.rid;
     drawCard(zone);
     return;
   }
-  if (section) {
-    section.classList.add('pt-fr-shown', 'pt-oc', 'p2-card');
-    if (view.pending.length >= 2 && !section.querySelector(':scope > .p2-sys-nav')) {
-      section.appendChild(h('div', { class: 'pt-actions p2-sys-nav' },
-        h('button', { class: 'pt-g prec', type: 'button', onclick: () => move(-1) }, h('span', { text: tp('visio.prev_img') })),
-        h('button', { class: 'pt-g suiv', type: 'button', onclick: () => move(1) }, h('span', { text: t('pt.next_card') }))));
-    }
-  }
+  if (section) syncSysNav(section, carouselBounds(view.track, row.key), view.track.length, move);
   const payload = selectedPastPayload(row, view.history, ptState.data?.questions || []);
-  const shownPast = $('.pt-fr-past', stage);
-  const sig = payload ? JSON.stringify(payload) : '';
-  const samePast = shownPast && payload && shownPast.dataset.key === row.key && shownPast.dataset.sig === sig;
-  if (shownPast && !samePast) shownPast.remove();
+  syncPastSlot(stage, zone, row, payload);
   const permission = permissions.show(stage, zone, row);
   zone.hidden = !!payload || permission || !!section;
-  if (payload && !samePast) {
-    const card = pastCard(payload);
-    card.dataset.key = row.key;
-    card.dataset.sig = sig;
-    zone.before(card);
-  }
   drawOpen(row);
 }
 
@@ -418,6 +413,7 @@ function update() {
   permissions.watch(view.pending.find((r) => r.key === view.selected), buildRows);
   view.rows = shownRows();
   view.pending = carouselPendingRows(view.rows);
+  view.track = carouselTrackRows(view.rows);
   ensureSelected();
   const mode = activeMode();
   view.stage?.parentElement?.parentElement?.classList.toggle('pt-bare', !view.pending.length);
@@ -427,13 +423,17 @@ function update() {
   renderHistory(mode);
   showSelected(mode);
   laterUndo.paint();
+  if (mode === 'decisions' && !view.openedHistory && carouselBounds(view.track, view.selected).index <= 3
+    && view.history.next && !view.reading && stageConnected()) {
+    read('older');
+  }
 }
 
-const currentRow = () => view.pending.find((r) => r.key === view.selected) || permissions.kept(view.selected) || undefined;
+const currentRow = () => view.track.find((r) => r.key === view.selected) || permissions.kept(view.selected) || undefined;
 
 const permissions = permissionPane({
   open: currentRow,
-  nextFrom: (key) => (view.selected === key ? carouselStepKey(view.pending, key, 1) : null),
+  nextFrom: (key) => (view.selected === key ? carouselStepKey(view.track, key, 1) : null),
   leave: leaveFor, update,
   show: () => showSelected(activeMode()),
   resized: () => drawOpen(currentRow()),
@@ -443,7 +443,7 @@ const permissions = permissionPane({
 export function followingRow(rid) {
   if (!stageConnected() || !$('#view-pourtoi.on')) return null;
   const cur = view.pending.find((r) => r.key === view.selected);
-  return cur?.rid === rid ? carouselStepKey(view.pending, cur.key, 1) : null;
+  return cur?.rid === rid ? carouselStepKey(view.track, cur.key, 1) : null;
 }
 
 /** @param {string} key @param {number} [wait] */
@@ -454,18 +454,12 @@ export function leaveFor(key, wait = 0) {
   else go();
 }
 
-/** @param {string} key */
-export function openRow(key) {
-  const row = view.rows.find((r) => r.key === key);
+/** @param {string} key @param {-1 | 0 | 1} [dir] */
+export function openRow(key, dir = 0) {
+  const row = view.track.find((r) => r.key === key) || view.rows.find((r) => r.key === key);
   if (!row || row.kind === 'head') return;
   if (key !== view.selected) laterUndo.consumeOpening(true);
-  if (row.kind === 'past') {
-    view.mode = 'history';
-    view.openedHistory = row.key;
-    view.selected = row.key;
-    update();
-    return;
-  }
+  if (row.kind === 'later') { openHistoryRow(key); return; }
   const section = row.kind === 'system' ? sectionOf(row) : null;
   if (row.kind === 'system' && !section) {
     const target = row.target ? $(`#view-pourtoi ${row.target}`) : null;
@@ -476,14 +470,16 @@ export function openRow(key) {
     }
     return;
   }
+  const fromIdx = view.track.findIndex((r) => r.key === view.selected);
+  const toIdx = view.track.findIndex((r) => r.key === row.key);
+  view.navDir = dir || (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx ? (toIdx < fromIdx ? -1 : 1) : 0);
   view.moving = true;
   try {
     view.mode = 'decisions';
     view.openedHistory = null;
     view.selected = row.key;
     const zone = $('#view-pourtoi .pt-stack');
-    if (row.rid != null && zone) {
-      if (row.kind === 'later') writeLater(bringBackLate(readLater(), row.rid));
+    if (row.rid != null && zone && row.kind === 'waiting') {
       ptState.current = row.rid;
       drawCard(zone);
     }
@@ -497,8 +493,9 @@ function followTop() {
   laterUndo.consumeOpening(false);
   const rid = ptState.current;
   const row = view.rows.find((r) => r.rid === rid);
-  const chosen = view.pending.find((r) => r.key === view.selected) || permissions.kept(view.selected);
-  const held = !!view.openedHistory || (!!chosen && (chosen.kind === 'permission' || (chosen.kind === 'system' && !!chosen.urgent)));
+  const chosen = view.track.find((r) => r.key === view.selected) || permissions.kept(view.selected);
+  const held = !!view.openedHistory || (!!chosen && (chosen.kind === 'past'
+    || chosen.kind === 'permission' || (chosen.kind === 'system' && !!chosen.urgent)));
   if (row && isCarouselPendingKind(row.kind) && !held) view.selected = row.key;
   update();
 }
@@ -518,11 +515,12 @@ export function move(step) {
     const histPast = carouselHistoryRows(view.rows).filter((r) => r.kind === 'past');
     const idx = histPast.findIndex((r) => r.key === view.openedHistory);
     const next = idx >= 0 ? histPast[idx + (step < 0 ? -1 : 1)] : null;
-    if (next) openRow(next.key);
+    if (next) openHistoryRow(next.key);
     return;
   }
-  const key = carouselStepKey(view.pending, view.selected, step < 0 ? -1 : 1);
-  if (key) openRow(key);
+  const dir = step < 0 ? -1 : 1;
+  const key = carouselStepKey(view.track, view.selected, dir);
+  if (key) openRow(key, dir);
 }
 
 /** @param {KeyboardEvent} ev */
@@ -564,6 +562,7 @@ export function mountFrieze(layout, arriving = false) {
   if (stage.parentElement !== main || zone.parentElement !== stage) {
     if (stage.parentElement !== main) zone.before(head, stage, historyBox);
     stage.replaceChildren(peeks, zone);
+    bindCarouselGestures(stage, move);
     peeks.replaceChildren();
     historyBox.replaceChildren();
     historyBox.hidden = true;
@@ -571,6 +570,7 @@ export function mountFrieze(layout, arriving = false) {
   if (arriving) view.selected = waitingKey(view.rows, view.selected);
   view.peeksSig = '';
   view.historySig = '';
+  view.endSig = '';
   showFailure();
   update();
   view.waitingSig = waitingSignature();

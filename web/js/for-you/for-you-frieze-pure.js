@@ -164,7 +164,7 @@ export function chosenOptions(item) {
 /**
  * @typedef {object} Row
  * @property {string} key
- * @property {'head' | 'past' | 'waiting' | 'later' | 'permission' | 'system'} kind
+ * @property {'head' | 'past' | 'waiting' | 'later' | 'permission' | 'system' | 'end'} kind
  * @property {number | null} rid
  * @property {string} title
  * @property {string} author
@@ -351,7 +351,7 @@ export function friezeRows(history, live, heading) {
   const liveDeckIds = new Set(live.waiting.filter((q) => 'deck' in q).map((q) => q.deck.id));
   const liveSystemKeys = new Set(live.system.map((r) => r.key));
   const putLater = new Set(live.later);
-  const pastItems = history.items.filter((i) => !i.waiting && !liveIds.has(i.request_id)).map(pastRow);
+  const pastItems = history.items.filter((i) => !i.waiting && (!liveIds.has(i.request_id) || live.done.has(i.request_id))).map(pastRow);
   const pastEntries = (history.entries || [])
     .filter((e) => !(e.kind === 'deck' && (liveDeckIds.has(e.id) || liveSystemKeys.has(`doc-${e.id}`)))
       && !(e.kind === 'permission' && liveSystemKeys.has(`perm-${e.id}`)))

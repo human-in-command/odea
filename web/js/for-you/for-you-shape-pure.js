@@ -196,8 +196,19 @@ function tabPaths(layout, height) {
   };
 }
 
-export const CAROUSEL_PEEK_LIMIT = 3;
+export const CAROUSEL_PEEK_LIMIT = 2;
 export const CAROUSEL_WIDE_PX = 900;
+export const CAROUSEL_LARGE_PX = 1200;
+export const CAROUSEL_END_KEY = '__p2_end__';
+
+/**
+ * @param {number} width
+ * @returns {'wide' | 'medium' | 'narrow'}
+ */
+export function carouselBand(width) {
+  if (width >= CAROUSEL_LARGE_PX) return 'wide';
+  return width >= CAROUSEL_WIDE_PX ? 'medium' : 'narrow';
+}
 
 /**
  * @param {string} kind
@@ -223,6 +234,34 @@ export function carouselPendingRows(rows) {
 }
 
 /**
+ * Builds the linear chronological carousel track: settled history (oldest -> most recent)
+ * followed by the present frontier (pending items, or a single calm end card when empty).
+ * @template {{ key: string, kind: string }} R
+ * @param {R[]} rows
+ * @returns {(R | { key: string, kind: 'end', rid: null, title: string, author: string, subject: string, at: string })[]}
+ */
+export function carouselTrackRows(rows) {
+  const list = rows || [];
+  const past = list.filter((r) => r.kind === 'past').slice().reverse();
+  const pending = carouselPendingRows(list);
+  const frontier = pending.length
+    ? pending
+    : [{ key: CAROUSEL_END_KEY, kind: /** @type {const} */ ('end'), rid: null, title: '', author: '', subject: '', at: '' }];
+  return [...past, ...frontier];
+}
+
+/**
+ * @template {{ key: string, kind: string }} R
+ * @param {R[]} trackRows
+ * @returns {string | null}
+ */
+export function carouselInitialKey(trackRows) {
+  const list = trackRows || [];
+  const present = list.find((r) => r.kind !== 'past');
+  return present ? present.key : (list[0]?.key || null);
+}
+
+/**
  * @template {{ key: string }} R
  * @param {R[]} pendingRows
  * @param {string | null} currentKey
@@ -236,71 +275,138 @@ export function carouselPosition(pendingRows, currentKey) {
 }
 
 /**
- * @template {{ key: string }} R
- * @param {R[]} pendingRows
+ * @template {{ key: string, kind: string }} R
+ * @param {R[]} trackRows
+ * @param {string | null} currentKey
+ * @returns {{ index: number, total: number, hasPrev: boolean, hasNext: boolean, atPast: boolean, awayFromPresent: number, presentKey: string | null }}
+ */
+export function carouselBounds(trackRows, currentKey) {
+  const list = trackRows || [];
+  const total = list.length;
+  if (!total) return { index: -1, total: 0, hasPrev: false, hasNext: false, atPast: false, awayFromPresent: 0, presentKey: null };
+  const presentIdx = list.findIndex((r) => r.kind !== 'past');
+  const rawIdx = list.findIndex((r) => r.key === currentKey);
+  const index = rawIdx >= 0 ? rawIdx : (presentIdx >= 0 ? presentIdx : 0);
+  const presentKey = presentIdx >= 0 ? list[presentIdx].key : null;
+  const atPast = list[index]?.kind === 'past';
+  const awayFromPresent = presentIdx >= 0 && index < presentIdx ? presentIdx - index : 0;
+  return {
+    index,
+    total,
+    hasPrev: index > 0,
+    hasNext: index < total - 1,
+    atPast,
+    awayFromPresent,
+    presentKey,
+  };
+}
+
+/**
+ * Linear carousel step (no circular wrap-around at edges).
+ * @template {{ key: string, kind?: string }} R
+ * @param {R[]} trackRows
  * @param {string | null} currentKey
  * @param {1 | -1} step
  * @returns {string | null}
  */
-export function carouselStepKey(pendingRows, currentKey, step) {
-  const total = (pendingRows || []).length;
-  if (total < 2) return null;
-  const idx = pendingRows.findIndex((r) => r.key === currentKey);
-  const from = idx >= 0 ? idx : 0;
-  return pendingRows[(from + step + total) % total].key;
+export function carouselStepKey(trackRows, currentKey, step) {
+  const list = trackRows || [];
+  if (list.length < 2) return null;
+  const fallback = list.findIndex((r) => r.kind !== 'past');
+  const rawIdx = currentKey == null ? fallback : list.findIndex((r) => r.key === currentKey);
+  const from = rawIdx >= 0 ? rawIdx : (fallback >= 0 ? fallback : 0);
+  const target = from + (step < 0 ? -1 : 1);
+  if (target < 0 || target >= list.length) return null;
+  return list[target].key;
 }
 
 /**
- * @template {{ key: string }} R
- * @param {R[]} pendingRows
+ * @template {{ key: string, kind?: string }} R
+ * @param {R[]} trackRows
  * @param {string | null} currentKey
- * @param {number} [limit]
- * @returns {{ row: R, depth: number }[]}
+ * @param {'wide' | 'medium' | 'narrow' | number} [bandOrWidth]
+ * @returns {{ row: R, slot: number, depth: number, side: 'left' | 'right' | 'stack' }[]}
  */
-export function carouselPeekItems(pendingRows, currentKey, limit = CAROUSEL_PEEK_LIMIT) {
-  const total = (pendingRows || []).length;
-  const count = Math.min(Math.max(0, limit), Math.max(0, total - 1));
-  if (!count) return [];
-  const idx = pendingRows.findIndex((r) => r.key === currentKey);
-  const from = idx >= 0 ? idx : 0;
-  /** @type {{ row: R, depth: number }[]} */
+export function carouselPeekItems(trackRows, currentKey, bandOrWidth = 'wide') {
+  const list = trackRows || [];
+  if (list.length < 2) return [];
+  const band = typeof bandOrWidth === 'number'
+    ? carouselBand(bandOrWidth)
+    : (bandOrWidth === 'medium' || bandOrWidth === 'narrow' ? bandOrWidth : 'wide');
+  const fallback = list.findIndex((r) => r.kind !== 'past');
+  const rawIdx = currentKey == null ? fallback : list.findIndex((r) => r.key === currentKey);
+  const idx = rawIdx >= 0 ? rawIdx : (fallback >= 0 ? fallback : 0);
+  /** @type {number[]} */
+  const slots = band === 'wide'
+    ? [-2, -1, 1, 2]
+    : band === 'medium'
+      ? [-1, 1]
+      : (idx + 1 < list.length ? [1, 2] : [-1]);
+  /** @type {{ row: R, slot: number, depth: number, side: 'left' | 'right' | 'stack' }[]} */
   const out = [];
-  for (let depth = 1; depth <= count; depth += 1) {
-    out.push({ row: pendingRows[(from + depth) % total], depth });
+  for (const slot of slots) {
+    const target = idx + slot;
+    if (target < 0 || target >= list.length) continue;
+    out.push({
+      row: list[target],
+      slot,
+      depth: Math.abs(slot),
+      side: band === 'narrow' ? 'stack' : (slot < 0 ? 'left' : 'right'),
+    });
   }
   return out;
 }
 
 /**
- * @param {number} depth
- * @param {boolean} wide
- * @returns {{ x: number, y: number, scale: number, opacity: number }}
+ * @param {number} slot
+ * @param {number | boolean} [widthOrWide]
+ * @returns {{ x: number, y: number, scale: number, opacity: number, strip: number, band: 'wide' | 'medium' | 'narrow' }}
  */
-export function carouselPeekPose(depth, wide) {
-  const d = Math.max(1, Math.min(CAROUSEL_PEEK_LIMIT, depth));
-  if (wide) {
+export function carouselPeekPose(slot, widthOrWide = 1440) {
+  const width = typeof widthOrWide === 'boolean' ? (widthOrWide ? 1440 : 390) : (Number(widthOrWide) || 1440);
+  const band = carouselBand(width);
+  const d = Math.max(1, Math.min(CAROUSEL_PEEK_LIMIT, Math.abs(slot) || 1));
+  if (band === 'narrow') {
     return {
-      x: [0, 22, 42, 60][d],
-      y: [0, 10, 20, 29][d],
-      scale: [1, 0.976, 0.952, 0.928][d],
-      opacity: [1, 0.82, 0.60, 0.40][d],
+      x: 0,
+      y: [0, 10, 18][d],
+      scale: [1, 0.972, 0.944][d],
+      opacity: [1, 0.65, 0.38][d],
+      strip: 0,
+      band,
     };
   }
-  return {
-    x: 0,
-    y: [0, 10, 19, 27][d],
-    scale: [1, 0.972, 0.944, 0.916][d],
-    opacity: [1, 0.80, 0.56, 0.35][d],
-  };
+  const sign = slot < 0 ? -1 : 1;
+  const stageMax = Math.min(1380, width - 48);
+  if (band === 'medium') {
+    const cardW = Math.min(740, width - 220);
+    const sideRoom = Math.max(48, (stageMax - cardW) / 2);
+    const scale = 0.87;
+    const overhang = Math.max(48, sideRoom - 8);
+    const x = Math.round((cardW / 2) * (1 - scale) + overhang);
+    const strip = Math.max(76, Math.round(overhang / scale) - 12);
+    return { x: sign * x, y: 0, scale, opacity: 0.58, strip, band };
+  }
+  const cardW = Math.min(800, stageMax);
+  const sideRoom = Math.max(0, (stageMax - cardW) / 2);
+  const overhang2 = Math.max(80, sideRoom - 4);
+  const overhang1 = Math.min(188, Math.round(overhang2 * 0.655));
+  const scale = d === 1 ? 0.87 : 0.75;
+  const overhang = d === 1 ? overhang1 : overhang2;
+  const x = Math.round((cardW / 2) * (1 - scale) + overhang);
+  const exposed = d === 1 ? overhang1 : Math.max(56, overhang2 - overhang1);
+  const strip = Math.max(72, Math.round(exposed / scale) - (d === 1 ? 12 : 8));
+  const opacity = d === 1 ? 0.58 : 0.32;
+  return { x: sign * x, y: 0, scale, opacity, strip, band };
 }
 
 /**
+ * Respects requestedMode ('decisions' by default, 'history' only when user opens History).
  * @param {'decisions' | 'history'} requestedMode
- * @param {number} pendingCount
+ * @param {number} [_pendingCount]
  * @returns {'decisions' | 'history'}
  */
-export function carouselViewMode(requestedMode, pendingCount) {
-  if (pendingCount <= 0) return 'history';
+export function carouselViewMode(requestedMode, _pendingCount = 0) {
   return requestedMode === 'history' ? 'history' : 'decisions';
 }
 

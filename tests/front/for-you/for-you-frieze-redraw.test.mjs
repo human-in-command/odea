@@ -44,33 +44,60 @@ function makeMount() {
   return { view, layout, main, zone, pos, slot };
 }
 
-test('Piste 2 carousel mounts stage, up to 3 depth peeks, and switches to history when empty', () => {
+test('Piste 2 linear chronological carousel renders peeks, keeps calm end card when empty, and opens past cards', async () => {
+  const q = (id) => ({ request_id: id, thread_id: 1, thread_subject: `Fil ${id}`, author_handle: 'a@b', content: `Question ${id}?`, created_at: `2026-12-25T10:0${id}:00Z` });
+  const pastItem = (id) => ({
+    request_id: id, thread_id: 2, thread_subject: `Past ${id}`, author_handle: 'a@b',
+    content: `Past question ${id}?`, options: ['Yes', 'No'], answer_options: [0],
+    answered_at: `2026-12-25T09:${String(id).padStart(2, '0')}:00Z`, answered_by_name: 'Louis',
+    created_at: `2026-12-25T08:${String(id).padStart(2, '0')}:00Z`, waiting: false, all_spaces: false, spaces: null,
+  });
+  const savedFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ items: [pastItem(11), pastItem(10)], entries: [] }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } });
   try {
-    const { layout, main, zone, pos } = makeMount();
-    const q = (id) => ({ request_id: id, thread_id: 1, thread_subject: `Fil ${id}`, author_handle: 'a@b', content: `Question ${id}?`, created_at: `2026-12-25T10:0${id}:00Z` });
+    const { layout, main, pos, slot } = makeMount();
     ptState.data = { questions: [1, 2, 3, 4].map(q), decks: [] };
     ptState.order = [4, 3, 2, 1];
     mountFrieze(layout, true);
+    await new Promise((r) => setTimeout(r, 10));
     assert.ok(layout.classList.contains('pt-p2'), 'mounts .pt-p2 layout');
     const stage = main.querySelector('.p2-carousel-stage');
     assert.ok(stage && main.querySelector('.p2-history-panel'), 'mounts stage and history panel');
-    assert.equal(stage.querySelectorAll('.p2-peek').length, 3, 'renders 3 depth peeks behind active card');
+    assert.equal(stage.querySelectorAll('.p2-peek').length, 4, 'renders -2, -1, +1, +2 peeks around present');
+    assert.equal(stage.querySelectorAll('.p2-peek-left.p2-peek-past').length, 2, 'left peeks are settled history');
+    assert.equal(stage.querySelectorAll('.p2-peek-right.p2-peek-pending').length, 2, 'right peeks are waiting questions');
     assert.equal(pos.textContent, '1 / 4');
     assert.equal(main.querySelector('.p2-history-panel').hidden, true);
     move(1);
     assert.equal(pos.textContent, '2 / 4', 'step forward updates carousel position');
-    openRow('q4');
-    assert.equal(pos.textContent, '4 / 4', 'clicking peek / openRow selects target card');
+    openRow('q11');
+    assert.ok(stage.querySelector('.pt-fr-past'), 'navigating left into history opens full pastCard');
+    assert.equal(main.querySelector('.p2-history-panel').hidden, true, 'carousel stays active when browsing past card');
+    const presentBtn = slot.querySelector('.p2-present-btn');
+    assert.ok(presentBtn && !presentBtn.hidden, 'back-to-present shortcut is visible while viewing past');
+    presentBtn.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(pos.textContent, '1 / 4', 'back-to-present returns to first waiting card');
     forgetFrieze();
 
     ptState.data = { questions: [], decks: [] };
     ptState.order = [];
     mountFrieze(layout, true);
+    await new Promise((r) => setTimeout(r, 10));
     const emptyStage = main.querySelector('.p2-carousel-stage');
-    assert.equal(emptyStage.hidden, true, 'empty queue hides empty stage');
-    assert.equal(main.querySelector('.p2-history-panel').hidden, false, 'empty queue shows history panel directly');
-    assert.ok(zone);
+    assert.equal(emptyStage.hidden, false, 'empty queue keeps stage visible with calm end card');
+    assert.ok(emptyStage.querySelector('.p2-end-card'), 'renders calm Tout est tranché card');
+    assert.equal(emptyStage.querySelectorAll('.p2-peek-left.p2-peek-past').length, 2, 'shows recent history on left');
+    assert.equal(emptyStage.querySelectorAll('.p2-peek-right').length, 0, 'nothing on right when empty');
+    assert.equal(main.querySelector('.p2-history-panel').hidden, true, 'history list stays hidden until clicked');
+    const histBtn = main.querySelector('.p2-hist-btn');
+    assert.ok(histBtn && !histBtn.hidden, 'History button stays accessible when pending === 0');
+    histBtn.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(main.querySelector('.p2-history-panel').hidden, false, 'clicking History opens history list');
+    histBtn.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(main.querySelector('.p2-history-panel').hidden, true, 'clicking History again returns to calm end card');
   } finally {
+    globalThis.fetch = savedFetch;
     forgetFrieze();
     ptState.data = null;
   }
@@ -145,8 +172,9 @@ test('remounting mountFrieze after clear(el) replaces old .pt-stack and stale pe
     mountFrieze(l3, true);
     assert.deepEqual(m3.querySelector('.p2-carousel-stage').querySelectorAll('.pt-stack'), [z3]);
     assert.equal(m3.querySelector('.p2-peeks').children.length, 0);
-    assert.equal(m3.querySelector('.p2-carousel-stage').hidden, true);
-    assert.equal(m3.querySelector('.p2-history-panel').hidden, false);
+    assert.equal(m3.querySelector('.p2-carousel-stage').hidden, false);
+    assert.ok(m3.querySelector('.p2-end-card'));
+    assert.equal(m3.querySelector('.p2-history-panel').hidden, true);
   } finally {
     forgetFrieze();
     ptState.data = null;

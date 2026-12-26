@@ -2,8 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ROW_RADIUS, cardHeight, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize, stackedLayout, STACK_TOP,
-  CAROUSEL_PEEK_LIMIT, isCarouselPendingKind, carouselPendingRows, carouselPosition,
-  carouselStepKey, carouselPeekItems, carouselPeekPose, carouselViewMode, carouselHistoryRows,
+  CAROUSEL_END_KEY, CAROUSEL_LARGE_PX, CAROUSEL_PEEK_LIMIT, CAROUSEL_WIDE_PX,
+  carouselBand, carouselBounds, carouselHistoryRows, carouselInitialKey, carouselPeekItems,
+  carouselPeekPose, carouselPendingRows, carouselPosition, carouselStepKey, carouselTrackRows,
+  carouselViewMode, isCarouselPendingKind,
 } from '../../../web/js/for-you/for-you-shape-pure.js';
 import { FRIEZE_QUERY } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
@@ -139,18 +141,73 @@ test('carouselPendingRows orders permissions, waiting (oldest first), and system
   assert.deepEqual(carouselHistoryRows(rows).map((r) => r.key), ['l1', 'a1']);
 });
 
-test('carouselPosition, carouselStepKey, carouselPeekItems, carouselPeekPose, and carouselViewMode', () => {
-  const pending = [{ key: 'a' }, { key: 'b' }, { key: 'c' }, { key: 'd' }, { key: 'e' }];
-  assert.deepEqual(carouselPosition(pending, 'c'), { index: 3, total: 5 });
+test('carouselTrackRows builds linear chronological track, bounds, linear edges, and symmetric peeks without duplicates', () => {
+  const rows = [
+    { key: 'h-w', kind: 'head' },
+    { key: 'p2', kind: 'past' },
+    { key: 'p1', kind: 'past' },
+    { key: 'q2', kind: 'waiting' },
+    { key: 'q1', kind: 'waiting' },
+  ];
+  const track = carouselTrackRows(rows);
+  assert.deepEqual(track.map((r) => r.key), ['p1', 'p2', 'q1', 'q2']);
+  assert.equal(carouselInitialKey(track), 'q1');
+  assert.deepEqual(carouselPosition(carouselPendingRows(rows), 'q2'), { index: 2, total: 2 });
   assert.deepEqual(carouselPosition([], 'a'), { index: 0, total: 0 });
-  assert.equal(carouselStepKey(pending, 'a', -1), 'e');
-  assert.equal(carouselStepKey(pending, 'e', 1), 'a');
-  assert.equal(carouselStepKey([{ key: 'a' }], 'a', 1), null);
-  const peeks = carouselPeekItems(pending, 'd');
-  assert.equal(peeks.length, CAROUSEL_PEEK_LIMIT);
-  assert.deepEqual(peeks.map((p) => [p.depth, p.row.key]), [[1, 'e'], [2, 'a'], [3, 'b']]);
-  assert.ok(carouselPeekPose(1, true).x > 0 && carouselPeekPose(1, false).x === 0);
-  assert.equal(carouselViewMode('decisions', 0), 'history');
+
+  assert.equal(carouselStepKey(track, 'p1', -1), null, 'left edge does not wrap');
+  assert.equal(carouselStepKey(track, 'q1', -1), 'p2', 'stepping left from present enters most recent past');
+  assert.equal(carouselStepKey(track, 'q2', 1), null, 'right edge does not wrap');
+  assert.equal(carouselStepKey(track, 'p2', 1), 'q1');
+
+  const atStart = carouselBounds(track, 'p1');
+  assert.deepEqual([atStart.index, atStart.hasPrev, atStart.hasNext, atStart.atPast, atStart.awayFromPresent], [0, false, true, true, 2]);
+  const atPresent = carouselBounds(track, 'q1');
+  assert.deepEqual([atPresent.index, atPresent.hasPrev, atPresent.hasNext, atPresent.atPast, atPresent.awayFromPresent], [2, true, true, false, 0]);
+  const atEnd = carouselBounds(track, 'q2');
+  assert.deepEqual([atEnd.index, atEnd.hasPrev, atEnd.hasNext], [3, true, false]);
+
+  const emptyTrack = carouselTrackRows([{ key: 'p2', kind: 'past' }, { key: 'p1', kind: 'past' }]);
+  assert.deepEqual(emptyTrack.map((r) => r.key), ['p1', 'p2', CAROUSEL_END_KEY]);
+  assert.equal(carouselInitialKey(emptyTrack), CAROUSEL_END_KEY);
+  assert.deepEqual(carouselPeekItems(emptyTrack, CAROUSEL_END_KEY, 'wide').map((p) => [p.slot, p.side, p.row.key]),
+    [[-2, 'left', 'p1'], [-1, 'left', 'p2']]);
+  assert.equal(carouselStepKey(emptyTrack, CAROUSEL_END_KEY, 1), null);
+  assert.equal(carouselStepKey(emptyTrack, CAROUSEL_END_KEY, -1), 'p2');
+
+  const brandNew = carouselTrackRows([]);
+  assert.deepEqual(brandNew.map((r) => r.key), [CAROUSEL_END_KEY]);
+  assert.deepEqual(carouselPeekItems(brandNew, CAROUSEL_END_KEY, 'wide'), []);
+
+  const five = [{ key: 'p1', kind: 'past' }, { key: 'p2', kind: 'past' }, { key: 'q1', kind: 'waiting' }, { key: 'q2', kind: 'waiting' }, { key: 'q3', kind: 'waiting' }];
+  const peeks5 = carouselPeekItems(five, 'q1', 'wide');
+  assert.deepEqual(peeks5.map((p) => [p.slot, p.depth, p.side, p.row.key]),
+    [[-2, 2, 'left', 'p1'], [-1, 1, 'left', 'p2'], [1, 1, 'right', 'q2'], [2, 2, 'right', 'q3']]);
+  assert.equal(new Set(peeks5.map((p) => p.row.key)).size, 4);
+  assert.deepEqual(carouselPeekItems(five.slice(2), 'q1', 'wide').map((p) => [p.slot, p.row.key]), [[1, 'q2'], [2, 'q3']]);
+  assert.deepEqual(carouselPeekItems(five.slice(1), 'q1', 'wide').map((p) => [p.slot, p.row.key]), [[-1, 'p2'], [1, 'q2'], [2, 'q3']]);
+  assert.deepEqual(carouselPeekItems(five, 'q1', 'medium').map((p) => [p.slot, p.row.key]), [[-1, 'p2'], [1, 'q2']]);
+  assert.deepEqual(carouselPeekItems(five, 'q1', 'narrow').map((p) => [p.slot, p.side, p.row.key]), [[1, 'stack', 'q2'], [2, 'stack', 'q3']]);
+  assert.deepEqual(carouselPeekItems(five, 'q3', 'narrow').map((p) => [p.slot, p.side, p.row.key]), [[-1, 'stack', 'q2']]);
+
+  assert.deepEqual([carouselBand(1440), carouselBand(1024), carouselBand(768)], ['wide', 'medium', 'narrow']);
+  assert.equal(CAROUSEL_WIDE_PX, 900);
+  assert.equal(CAROUSEL_LARGE_PX, 1200);
+  assert.equal(CAROUSEL_PEEK_LIMIT, 2);
+
+  const w1 = carouselPeekPose(1, 1440);
+  const w2 = carouselPeekPose(2, 1440);
+  const wl = carouselPeekPose(-1, 1440);
+  assert.ok(w1.x >= 220 && w1.x <= 280 && w1.scale === 0.87 && w1.opacity === 0.58 && w1.y === 0);
+  assert.ok(w2.x >= 360 && w2.x <= 430 && w2.scale === 0.75 && w2.opacity === 0.32);
+  assert.equal(wl.x, -w1.x);
+  const m1 = carouselPeekPose(1, 1024);
+  assert.ok(m1.band === 'medium' && m1.x > 0 && m1.scale === 0.87);
+  const n1 = carouselPeekPose(1, 390);
+  assert.ok(n1.band === 'narrow' && n1.x === 0 && n1.y > 0);
+
+  assert.equal(carouselViewMode('decisions', 0), 'decisions');
   assert.equal(carouselViewMode('decisions', 2), 'decisions');
+  assert.equal(carouselViewMode('history', 0), 'history');
   assert.equal(carouselViewMode('history', 2), 'history');
 });

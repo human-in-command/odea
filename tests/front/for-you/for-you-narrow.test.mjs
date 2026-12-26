@@ -240,23 +240,27 @@ test('the closing note says that the card grew, and the card is measured again f
   assert.notEqual(holds(), before);
 });
 
-test('on a phone with all items put later, the history panel shows the resume banner directly', async () => {
+test('on a phone with all items put later, the calm end card offers the resume button directly', async () => {
   setCurrent('pourtoi');
   reset([]);
   view.children.length = 0;
   writeLater([1, 2, 3]);
   try {
     await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [1, 2, 3].map(question), decks: [], threads: [] }));
+    const endCard = view.querySelector('.p2-end-card');
     const historyPanel = view.querySelector('.p2-history-panel');
-    assert.ok(historyPanel && !historyPanel.hidden, 'history panel is visible directly when nothing is pending');
-    assert.ok(historyPanel.querySelector('.pt-end-resume'), 'resume button is offered');
+    assert.ok(endCard, 'calm end card is visible directly when nothing is pending');
+    assert.ok(endCard.querySelector('.pt-end-resume'), 'resume button is offered');
+    assert.equal(historyPanel.hidden, true, 'history list stays hidden until History button is clicked');
+    view.querySelector('.p2-hist-btn').dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(historyPanel.hidden, false, 'clicking History opens the list');
     assert.equal(historyPanel.querySelectorAll('.p2-hist-row').length, 3, 'the three questions put later');
   } finally {
     FY.forgetForYou();
   }
 });
 
-test('empty queue shows history list without an open card, and clicking a history row opens it', async () => {
+test('empty queue shows calm end card without open past card, and History button opens history list', async () => {
   setCurrent('pourtoi');
   reset([]);
   view.children.length = 0;
@@ -285,10 +289,15 @@ test('empty queue shows history list without an open card, and clicking a histor
     await new Promise((r) => setTimeout(r, 20));
     const stage = view.querySelector('.p2-carousel-stage');
     const historyPanel = view.querySelector('.p2-history-panel');
-    assert.equal(stage.hidden, true, 'carousel stage hidden when queue is empty');
-    assert.equal(historyPanel.hidden, false, 'history panel visible directly when queue is empty');
+    const histBtn = view.querySelector('.p2-hist-btn');
+    assert.equal(stage.hidden, false, 'carousel stage remains visible with calm end card');
+    assert.ok(stage.querySelector('.p2-end-card'), 'calm end card is rendered');
+    assert.equal(historyPanel.hidden, true, 'history list stays hidden by default');
     assert.equal(view.querySelector('.pt-fr-past'), null, 'no past card open by default');
-    assert.equal(view.querySelector('.pt-end'), null, 'no .pt-end card stacked');
+    assert.equal(view.querySelector('.pt-stack .pt-end'), null, 'no .pt-end card stacked');
+    assert.ok(histBtn && !histBtn.hidden, 'History button stays accessible when queue is empty');
+    histBtn.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(historyPanel.hidden, false, 'clicking History opens the list');
     assert.equal(historyPanel.querySelectorAll('.p2-hist-row.past').length, 2, 'all history rows rendered in history panel');
     const pastRow = historyPanel.querySelector('.p2-hist-row.past');
     assert.ok(pastRow, 'history row is shown in the list');
@@ -301,7 +310,7 @@ test('empty queue shows history list without an open card, and clicking a histor
   }
 });
 
-test('answering the last waiting question removes it from ptData.questions, keeps it in history, and stays without .pt-end or open card', async () => {
+test('answering the last waiting question removes it from ptData.questions, keeps it at -1 in history, and lands on calm end card', async () => {
   setCurrent('pourtoi');
   reset([]);
   view.children.length = 0;
@@ -316,8 +325,11 @@ test('answering the last waiting question removes it from ptData.questions, keep
     assert.equal(view.querySelector('.pt-card.above'), null, 'waiting card cleared');
     assert.equal(view.querySelector('.pt-fr-past'), null, 'does not jump to a past card');
     assert.equal(view.querySelector('.pt-stack .pt-end'), null, 'does not stack .pt-end');
+    assert.ok(view.querySelector('.p2-end-card'), 'lands on calm end card');
     const historyPanel = view.querySelector('.p2-history-panel');
-    assert.ok(historyPanel && !historyPanel.hidden, 'switches to history panel');
+    assert.equal(historyPanel.hidden, true, 'history list remains hidden until clicked');
+    view.querySelector('.p2-hist-btn').dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(historyPanel.hidden, false, 'opening History reveals settled question');
     assert.ok(historyPanel.querySelector('.p2-hist-row.past'), 'answered question stays in history list');
   } finally {
     FY.forgetForYou();
