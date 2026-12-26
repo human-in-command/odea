@@ -266,35 +266,60 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 	}
 	msgIDKey := fmt.Sprintf("%d", msgID)
 
-	// Before agent reads: open recipient session has inbox_msg_cursor < msgID -> remis=true, lu=false.
+	// Before connector claims delivery: recipient is not deliverable yet -> remis=false, lu=false, busy=false.
 	resp, listBefore := doReq(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), nil, opCookie, nil)
 	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("list messages before read status=%d body=%v", resp.StatusCode, listBefore)
+		t.Fatalf("list messages before claim status=%d body=%v", resp.StatusCode, listBefore)
 	}
 	dlvBefore, _ := listBefore["delivery"].(map[string]any)
 	entryBefore, _ := dlvBefore[msgIDKey].(map[string]any)
-	if entryBefore == nil || entryBefore["remis"] != true || entryBefore["lu"] != false {
-		t.Fatalf("expected remis=true lu=false before read, got %v", entryBefore)
-	}
-	if entryBefore["busy"] != true {
-		t.Fatalf("expected busy=true while the recipient is working, got %v", entryBefore)
+	if entryBefore == nil || entryBefore["remis"] != false || entryBefore["lu"] != false || entryBefore["busy"] != false {
+		t.Fatalf("expected remis=false lu=false busy=false before connector claim, got %v", entryBefore)
 	}
 
-	// Agent reads the thread -> updates thread_receipts (mode=poll) and publishes receipt.updated SSE.
+	claimResp, claimOut := doReq(http.MethodPost, fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", sessID), map[string]any{
+		"deliverer": "connector",
+	}, nil, machHeaders)
+	if claimResp.StatusCode != http.StatusOK {
+		t.Fatalf("claim delivery status=%d body=%v", claimResp.StatusCode, claimOut)
+	}
+	resp, listClaimed := doReq(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), nil, opCookie, nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("list messages after claim status=%d body=%v", resp.StatusCode, listClaimed)
+	}
+	dlvClaimed, _ := listClaimed["delivery"].(map[string]any)
+	entryClaimed, _ := dlvClaimed[msgIDKey].(map[string]any)
+	if entryClaimed == nil || entryClaimed["remis"] != true || entryClaimed["lu"] != false {
+		t.Fatalf("expected remis=true lu=false after connector claim, got %v", entryClaimed)
+	}
+	if entryClaimed["busy"] != true {
+		t.Fatalf("expected busy=true while the recipient is working, got %v", entryClaimed)
+	}
+
+	// Agent reads the thread, then connector acknowledges delivery (mode=push) -> updates thread_receipts and publishes receipt.updated SSE.
 	resp, agentRead := doReq(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), nil, nil, sessHeaders)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("agent read status=%d body=%v", resp.StatusCode, agentRead)
 	}
+	resp, ackOut := doReq(http.MethodPost, "/api/v3/connector/acks", map[string]any{
+		"acks": []map[string]any{{"session_id": sessID, "up_to": fmt.Sprintf("%d.0", msgID)}},
+	}, nil, machHeaders)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("connector ack status=%d body=%v", resp.StatusCode, ackOut)
+	}
+	if acks, _ := ackOut["acks"].([]any); len(acks) != 1 || acks[0].(map[string]any)["taken"] != true {
+		t.Fatalf("expected taken=true from connector ack, got %v", ackOut)
+	}
 
-	// Operator re-reads thread -> delivery flips to remis=true, lu=true!
-	resp, listAfter := doReq(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), nil, opCookie, nil)
+	// Operator re-reads thread (including empty incremental ?after= poll) -> delivery flips to remis=true, lu=true!
+	resp, listAfter := doReq(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=%d", threadID, msgID), nil, opCookie, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("list messages after read status=%d body=%v", resp.StatusCode, listAfter)
 	}
 	dlvAfter, _ := listAfter["delivery"].(map[string]any)
 	entryAfter, _ := dlvAfter[msgIDKey].(map[string]any)
 	if entryAfter == nil || entryAfter["remis"] != true || entryAfter["lu"] != true {
-		t.Fatalf("expected remis=true lu=true after agent read, got %v", entryAfter)
+		t.Fatalf("expected remis=true lu=true after agent read on empty ?after= poll, got %v", entryAfter)
 	}
 	if entryAfter["busy"] != false {
 		t.Fatalf("expected busy=false once read, got %v", entryAfter)

@@ -10,6 +10,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 	"odea/shared/apiv3"
 )
 
@@ -198,23 +199,71 @@ func (s *Service) publishReceiptUpdated(ctx context.Context, actor domain.Actor,
 	if s.bus == nil {
 		return
 	}
-	anyTaken := false
+	takenSIDs := make([]int64, 0, len(results))
 	for _, res := range results {
-		if res.Taken {
-			anyTaken = true
-			break
+		if res.Taken && res.SessionID > 0 {
+			takenSIDs = append(takenSIDs, res.SessionID)
 		}
 	}
-	if !anyTaken {
+	if len(takenSIDs) == 0 {
 		return
 	}
-	// The payload holds an integer: it cannot fail to encode.
-	ev, _ := ports.NewEvent(domain.LiveReceiptUpdated{MachineID: actor.MachineID}, "", now)
-	if actor.UserID > 0 {
-		ch := fmt.Sprintf("user_%d", actor.UserID)
-		ev.Channel = ch
-		_ = s.bus.Publish(ctx, ch, ev)
+	var targets []orchestrationports.ReceiptTarget
+	if s.stores.TurnWaits != nil {
+		targets, _ = s.stores.TurnWaits.ListAckedReceiptTargets(ctx, takenSIDs, now)
 	}
+	if len(targets) == 0 {
+		// Fallback when no thread receipt moved (e.g. breadcrumb-only ACK).
+		ev, _ := ports.NewEvent(domain.LiveReceiptUpdated{MachineID: actor.MachineID}, "", now)
+		if actor.UserID > 0 {
+			ch := fmt.Sprintf("user_%d", actor.UserID)
+			ev.Channel = ch
+			_ = s.bus.Publish(ctx, ch, ev)
+		}
+		return
+	}
+	for _, tgt := range targets {
+		sid := tgt.SessionID
+		upto := tgt.ReceivedUpto
+		ev, _ := ports.NewEvent(domain.LiveReceiptUpdated{
+			MachineID:    actor.MachineID,
+			ThreadID:     tgt.ThreadID,
+			SessionID:    &sid,
+			ReceivedUpto: &upto,
+		}, "", now)
+		for _, ch := range receiptUpdatedChannels(actor, tgt) {
+			ev.Channel = ch
+			_ = s.bus.Publish(ctx, ch, ev)
+		}
+	}
+}
+
+func receiptUpdatedChannels(actor domain.Actor, tgt orchestrationports.ReceiptTarget) []string {
+	seen := make(map[string]struct{}, 4+len(tgt.ParticipantUserIDs))
+	channels := make([]string, 0, 4+len(tgt.ParticipantUserIDs))
+	add := func(ch string) {
+		if _, ok := seen[ch]; ok {
+			return
+		}
+		seen[ch] = struct{}{}
+		channels = append(channels, ch)
+	}
+	if actor.UserID > 0 {
+		add(fmt.Sprintf("user_%d", actor.UserID))
+	}
+	if tgt.OwnerUserID != nil && *tgt.OwnerUserID > 0 {
+		add(fmt.Sprintf("user_%d", *tgt.OwnerUserID))
+	}
+	for _, uid := range tgt.ParticipantUserIDs {
+		if uid > 0 {
+			add(fmt.Sprintf("user_%d", uid))
+		}
+	}
+	th := domain.Thread{TeamID: tgt.TeamID, TeamVisibility: tgt.TeamVisibility}
+	if th.PublishesToTeamChannel() {
+		add(fmt.Sprintf("team_%d", *tgt.TeamID))
+	}
+	return channels
 }
 
 func (s *Service) AnnounceTurnWait(

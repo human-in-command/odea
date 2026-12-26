@@ -53,9 +53,20 @@ type DeliveryStateRepository interface {
 	ClearTurnBlockage(ctx context.Context, sessionID int64) error
 }
 
+type ReceiptTarget struct {
+	SessionID          int64
+	ThreadID           int64
+	ReceivedUpto       int64
+	OwnerUserID        *int64
+	TeamID             *int64
+	TeamVisibility     string
+	ParticipantUserIDs []int64
+}
+
 // TurnWaitRepository advances delivery cursors and manages turn waits.
 type TurnWaitRepository interface {
 	AdvanceDeliveryCursor(ctx context.Context, sessionID int64, msgCursor, bcCursor int64, mode domain.WakeMode, now time.Time) (int64, int64, error)
+	ListAckedReceiptTargets(ctx context.Context, sessionIDs []int64, receivedAt time.Time) ([]ReceiptTarget, error)
 	CreateTurnWait(ctx context.Context, sessionID, threadID, lineID int64, messageIDs []int64, since, now time.Time) (domain.TurnWait, error)
 	GetTurnWait(ctx context.Context, sessionID, lineID int64) (domain.TurnWait, error)
 	MarkTurnWaitDelivered(ctx context.Context, sessionID, lineID int64, now time.Time) (bool, error)

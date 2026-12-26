@@ -18,6 +18,7 @@
  * @property {boolean} network
  * @property {number|string|null} thread
  * @property {boolean} [newMessage]
+ * @property {boolean} [receiptUpdated]
  * @property {string[]} [families]
  * @property {number[]} [only]
  *
@@ -140,7 +141,8 @@ export function parseChangeScope(/** @type {string | undefined | null} */ rawDat
   /** @param {SseScope} scope @returns {SseScope} */
   const withFamilies = (scope) => {
     const seen = UNSEEN_BY_FOR_YOU.has(type) ? { ...scope, pourtoi: false } : scope;
-    return families ? { ...seen, families } : seen;
+    const withReceipt = type === 'receipt.updated' ? { ...seen, receiptUpdated: true } : seen;
+    return families ? { ...withReceipt, families } : withReceipt;
   };
 
   // Heartbeat values are applied in-place, so skip For You and thread list/view reloads.

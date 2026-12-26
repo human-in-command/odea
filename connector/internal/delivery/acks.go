@@ -220,3 +220,53 @@ func (l *Deliverer) CollectEntries() bool {
 	}
 	return seenSet
 }
+
+func (l *Deliverer) NotifyEntered() {
+	if l != nil && l.entriesWake != nil {
+		l.entriesWake.Set()
+	}
+}
+
+func (l *Deliverer) waitEntries(d time.Duration) bool {
+	stopCh, stopped := l.Stop.channel()
+	if stopped {
+		return false
+	}
+	if l.entriesWake == nil {
+		return !l.Stop.Wait(d)
+	}
+	wakeCh, woken := l.entriesWake.channel()
+	if woken {
+		return true
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-stopCh:
+		return false
+	case <-wakeCh:
+		return !l.Stop.Is()
+	case <-t.C:
+		return !l.Stop.Is()
+	}
+}
+
+func (l *Deliverer) entriesLoop() {
+	period := time.Duration(EntriesS * float64(time.Second))
+	for l.waitEntries(period) {
+		if l.entriesWake != nil {
+			l.entriesWake.Clear()
+		}
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					l.journal(fmt.Sprintf("entries: error %T", r))
+				}
+			}()
+			if l.CollectEntries() {
+				l.SendAcks()
+			}
+			l.AnnounceWaits()
+		}()
+	}
+}

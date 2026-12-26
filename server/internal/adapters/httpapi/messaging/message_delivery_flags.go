@@ -3,12 +3,13 @@ package messaging
 import "odea/server/internal/domain"
 
 // boxDelivery is one session's delivery facts for a thread: its inbox cursor,
-// the reads_from floor of the thread, and whether it is occupied.
+// the reads_from floor of the thread, whether occupied, and whether deliverable.
 type boxDelivery struct {
-	sessionID int64
-	boxUpto   int64
-	readsFrom int64
-	busy      bool
+	sessionID   int64
+	boxUpto     int64
+	readsFrom   int64
+	busy        bool
+	deliverable bool
 }
 
 // messageDeliveryFlags returns the "remis" and "busy" flags of one message for
@@ -26,6 +27,7 @@ func messageDeliveryFlags(mid int64, isRead bool, boxes []boxDelivery) (delivere
 			ReadsFrom:      br.readsFrom,
 			InboxMsgCursor: br.boxUpto,
 			Busy:           br.busy,
+			Deliverable:    br.deliverable,
 		})
 		if level == domain.DeliveryLevelDelivered || level == domain.DeliveryLevelBusy {
 			delivered = true

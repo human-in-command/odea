@@ -18,19 +18,27 @@ import (
 
 // Bounded: a writer keeping only the last max bytes.
 type Bounded struct {
-	mu  sync.Mutex
-	b   strings.Builder
-	max int
+	mu     sync.Mutex
+	b      strings.Builder
+	max    int
+	notify chan struct{}
 }
 
 func (t *Bounded) Write(p []byte) (int, error) {
 	t.mu.Lock()
-	defer t.mu.Unlock()
 	t.b.Write(p)
 	if t.b.Len() > t.max {
 		s := t.b.String()
 		t.b.Reset()
 		t.b.WriteString(s[len(s)-t.max:])
+	}
+	ch := t.notify
+	t.mu.Unlock()
+	if ch != nil {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
 	}
 	return len(p), nil
 }
@@ -70,8 +78,8 @@ func newCommand(argv []string, folder string, env []string) *exec.Cmd {
 func Start(argv []string, folder string, env []string) (Turn, error) {
 	c := newCommand(argv, folder, env)
 	c.WaitDelay = OutputsWait
-	t := &Process{cmd: c, output: &Bounded{max: 1 << 20}, errs: &Bounded{max: 64 << 10},
-		done: make(chan struct{})}
+	t := &Process{cmd: c, output: &Bounded{max: 1 << 20, notify: make(chan struct{}, 1)},
+		errs: &Bounded{max: 64 << 10}, done: make(chan struct{})}
 	c.Stdout, c.Stderr = t.output, t.errs
 	Prepare(c)
 	if err := c.Start(); err != nil {

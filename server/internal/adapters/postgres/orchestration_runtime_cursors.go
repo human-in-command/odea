@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"odea/server/internal/domain"
+	orchestrationports "odea/server/internal/ports/orchestration"
 	"strings"
 	"time"
 )
@@ -185,6 +186,67 @@ func (r *OrchestrationRepo) AdvanceDeliveryCursor(
 	}
 
 	return newMsg, newBC, nil
+}
+
+func (r *OrchestrationRepo) ListAckedReceiptTargets(
+	ctx context.Context,
+	sessionIDs []int64,
+	receivedAt time.Time,
+) ([]orchestrationports.ReceiptTarget, error) {
+	if len(sessionIDs) == 0 {
+		return nil, nil
+	}
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT r.session_id,
+		       r.thread_id,
+		       r.received_upto,
+		       t.owner_user_id,
+		       t.team_id,
+		       COALESCE(t.team_visibility, ''),
+		       ARRAY(
+		           SELECT DISTINCT uid
+		           FROM (
+		               SELECT COALESCE(a.user_id, m.owner_user_id) AS uid
+		               FROM thread_participants tp
+		               JOIN agents a ON a.id = tp.agent_id
+		               LEFT JOIN machines m ON m.id = a.machine_id
+		               WHERE tp.thread_id = t.id
+		           ) p
+		           WHERE uid IS NOT NULL AND uid > 0
+		       )
+		FROM thread_receipts r
+		JOIN threads t ON t.id = r.thread_id
+		WHERE r.session_id = ANY($1::bigint[])
+		  AND r.received_at = $2
+		  AND t.archived_at IS NULL
+		ORDER BY r.thread_id ASC, r.session_id ASC
+	`, sessionIDs, receivedAt)
+	if err != nil {
+		return nil, fmt.Errorf("list acked receipt targets: %w", err)
+	}
+	defer rows.Close()
+
+	var out []orchestrationports.ReceiptTarget
+	for rows.Next() {
+		var tgt orchestrationports.ReceiptTarget
+		if err := rows.Scan(
+			&tgt.SessionID,
+			&tgt.ThreadID,
+			&tgt.ReceivedUpto,
+			&tgt.OwnerUserID,
+			&tgt.TeamID,
+			&tgt.TeamVisibility,
+			&tgt.ParticipantUserIDs,
+		); err != nil {
+			return nil, fmt.Errorf("scan acked receipt target: %w", err)
+		}
+		out = append(out, tgt)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate acked receipt targets: %w", err)
+	}
+	return out, nil
 }
 
 func (r *OrchestrationRepo) CreateTurnWait(

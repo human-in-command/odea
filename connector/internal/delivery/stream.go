@@ -161,6 +161,7 @@ func (l *Deliverer) OneTurn() bool {
 			l.depositNormalized(s, page.items)
 		}
 	}
+	l.CollectEntries()
 	l.SendAcks()
 	return true
 }

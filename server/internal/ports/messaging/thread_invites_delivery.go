@@ -43,11 +43,20 @@ type ReceiptRow struct {
 	ReadsFrom int64
 }
 
-// RecipientBoxRow tracks a live non-human session's inbox cursor and reads_from floor.
+// RecipientBoxRow tracks a non-human session's inbox cursor, reads_from, and reachability.
 type RecipientBoxRow struct {
-	SessionID int64
-	BoxUpto   int64
-	ReadsFrom int64
+	SessionID       int64
+	BoxUpto         int64
+	ReadsFrom       int64
+	Ended           bool
+	Hibernated      bool
+	Held            bool
+	MachineRetired  bool
+	PushPaused      bool
+	DeliveryBlocked string
+	Deliverer       string
+	LastSeenAt      time.Time
+	HeartbeatAt     *time.Time
 }
 
 // ThreadInvitesDeliveryRepository reads pending thread invitations and human message delivery state.

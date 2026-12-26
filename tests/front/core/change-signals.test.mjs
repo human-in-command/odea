@@ -303,6 +303,58 @@ await casAsync('reader: a failed read frees the reader', async () => {
   assert.equal(appels, 2);
 });
 
+await casAsync('merge: receiptUpdated scopes preserve urgency across merges and bypass reread throttling via isUrgent', async () => {
+  const receipt = { threads: true, pourtoi: false, sessions: false, network: true, thread: 7, stream: true, receiptUpdated: true };
+  const msg = { threads: true, pourtoi: true, sessions: false, network: true, thread: 7, stream: true };
+  assert.equal(P.mergeScopes(msg, receipt).receiptUpdated, true);
+  assert.equal(P.mergeScopes(receipt, msg).receiptUpdated, true);
+  assert.equal(P.mergeScopes(msg, msg).receiptUpdated, undefined);
+
+  let runs = 0;
+  let now = 1000;
+  const timers = [];
+  const gate = P.createRereadGate({
+    run: () => { runs += 1; },
+    now: () => now,
+    setTimer: (fn, ms) => timers.push({ fn, ms }),
+    isUrgent: (s) => Boolean(s && (s.newMessage || s.receiptUpdated)),
+  });
+  await gate.request({ threads: true, pourtoi: true, sessions: false, network: true, thread: 7, stream: true });
+  assert.equal(runs, 1);
+  now = 1100;
+  await gate.request(receipt);
+  assert.equal(runs, 2);
+  assert.equal(timers.length, 0);
+});
+
+await casAsync('merge: receiptUpdated still respects deferred and inFlight while stream stays true', async () => {
+  const receipt = { threads: true, pourtoi: false, sessions: false, network: true, thread: 7, stream: true, receiptUpdated: true };
+  let runs = 0;
+  let release = () => {};
+  let hidden = true;
+  const timers = [];
+  const gate = P.createRereadGate({
+    run: () => {
+      runs += 1;
+      return new Promise((resolve) => { release = resolve; });
+    },
+    now: () => 1000,
+    setTimer: (fn, ms) => timers.push({ fn, ms }),
+    isUrgent: (s) => Boolean(s && (s.newMessage || s.receiptUpdated)),
+    deferred: () => hidden,
+  });
+  gate.request(receipt);
+  assert.equal(runs, 0);
+  hidden = false;
+  const p = gate.request(receipt);
+  assert.equal(runs, 1);
+  gate.request(receipt);
+  assert.equal(runs, 1);
+  assert.equal(timers.length, 1);
+  release();
+  await p;
+});
+
 console.log(`${n - echecs}/${n} cas`);
 process.exit(echecs ? 1 : 0);
 

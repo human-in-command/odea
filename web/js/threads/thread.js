@@ -422,7 +422,7 @@ const threadGate = createRereadGate({
   // A hidden tab cannot follow its thread: keep the scope for the return to the tab (#2544).
   deferred: () => document.hidden,
   // A new message on the open thread is shown at once, not after the storm gap (#2544).
-  isUrgent: (scope) => Boolean(scope && scope.newMessage),
+  isUrgent: (scope) => Boolean(scope && (scope.newMessage || scope.receiptUpdated)),
 });
 
 /** @returns {import('../core/session-values-pure.js').HeldSession[]} */

@@ -431,6 +431,7 @@ func (d *StuckSessionDetector) evaluateMessageNotReceived(ctx context.Context, n
 			ReadsFrom:      0, // candidate is guaranteed > reads_from by the query
 			InboxMsgCursor: c.InboxMsgCursor,
 			Busy:           busy,
+			Deliverable:    true,
 		})
 		lag, behind := domain.EvaluateMessageNotReceived(domain.MessageNotReceivedInput{
 			LastSeenAt:   c.LastSeenAt,

@@ -209,7 +209,10 @@ func (a *Agent) runBatch(key string, batch []turnspine.Entry) int {
 	a.memorize(c, t, scope, false, ids, plan.outputDir, startedAt)
 	defer a.eraseTurn(c, t)
 	a.journal("conversation %s: resume turn started (session %s)", key, plan.resumed)
+	stopWatch := turnspine.StartEntryWatch(a, c, t, key, ids)
+	defer stopWatch()
 	output, errTurn := t.Result()
+	stopWatch()
 	code := exitCode(errTurn)
 	a.mu.Lock()
 	if c.turn == t {

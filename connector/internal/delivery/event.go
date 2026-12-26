@@ -45,6 +45,12 @@ func (e *Event) Is() bool {
 	return e.placed
 }
 
+func (e *Event) channel() (<-chan struct{}, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.ch, e.placed
+}
+
 // Wait waits for it to be set, at most d; returns its state.
 func (e *Event) Wait(d time.Duration) bool {
 	e.mu.Lock()
