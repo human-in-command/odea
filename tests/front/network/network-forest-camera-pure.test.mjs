@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addZoom, approachInstant, bandMove, bandShift, dragTurn, easeToFrame, easeToward, eyeOf, flyStep, HOME, homeTarget, hourCandidates, hourStep,
-  hourTicks, levelOf, nearestAngle, rayToPlane, skyTarget, slideBy, wheelZoom, zoomAround, zoomStep,
+  addZoom, approachInstant, bandMove, bandShift, dragTurn, easeToFrame, easeToward, eyeOf, flyStep, HOME, HOME_MIN_D,
+  homeDistanceFor, homeTarget, hourCandidates, hourStep, hourTicks, levelOf, nearestAngle, rayToPlane, skyTarget, slideBy,
+  wheelZoom, zoomAround, zoomStep,
 } from '../../../web/js/network/network-forest-camera-pure.js';
 import { PINCH_ZOOM, WHEEL_ZOOM_PER_PX } from '../../../web/js/network/network-view-gestures-pure.js';
 
@@ -213,4 +214,12 @@ test('from above keeps the turn and the ground place', () => {
   assert.equal(up.camera.x, 100);
   assert.equal(up.camera.z, -50);
   assert.equal(up.camera.el, 80);
+});
+
+test('initial camera distance adapts to compact parks and stays at HOME.d for full forests', () => {
+  assert.equal(homeDistanceFor([]), HOME.d);
+  assert.equal(homeDistanceFor([{ x: 2000, z: 0 }]), HOME.d);
+  assert.equal(homeDistanceFor([{ x: 1000, z: 0 }]), 2850);
+  assert.equal(homeDistanceFor([{ x: 200, z: 0 }]), HOME_MIN_D);
+  assert.equal(homeTarget(0, 2850).d, 2850);
 });

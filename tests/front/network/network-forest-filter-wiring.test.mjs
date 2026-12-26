@@ -447,8 +447,9 @@ test('odea:network-filter triggers feedForestNew immediately and dims out-of-fil
   assert.ok(!namedOn.includes(dimmedName), 'the dimmed session gets no name (keptColumns wired to the names)');
 
   const root = graph.host.children[0];
-  root.dispatch('pointerdown', { clientX: 240, clientY: 300, button: 0, pointerId: 1, shiftKey: false });
-  root.dispatch('pointerup', { clientX: 240, clientY: 300, button: 0, pointerId: 1, shiftKey: false });
+  const c1x = (heads.attributes.get('iA').array[0] / 250 + 1) / 2 * 800;
+  root.dispatch('pointerdown', { clientX: c1x, clientY: 300, button: 0, pointerId: 1, shiftKey: false });
+  root.dispatch('pointerup', { clientX: c1x, clientY: 300, button: 0, pointerId: 1, shiftKey: false });
   for (let t = 1032; t <= 3000; t += 16) frame(t);
   assert.equal(colShader.uniforms.uFocus.value, 1, 'a click on the kept column c1 picks it');
 

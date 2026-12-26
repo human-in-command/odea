@@ -1,5 +1,8 @@
 :root {
   --view-ground: #000000;
+  --view-sky-top: #0a142e;
+  --view-sky-bottom: #02040b;
+  --view-sky-glow: #11224a;
   --view-human: #ffcc5c;
   --view-discussion: #d6dfec;
   --view-name-text: #f2f4fb;
@@ -27,6 +30,9 @@
 
 [data-theme="clair"] {
   --view-ground: #f7f8fa;
+  --view-sky-top: #faf9f5;
+  --view-sky-bottom: #e7e4da;
+  --view-sky-glow: #d9e3f5;
   --view-human: #c88814;
   --view-discussion: #5c6675;
   --view-name-text: #101418;

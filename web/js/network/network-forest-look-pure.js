@@ -56,3 +56,13 @@ export function frameOfPoints(points) {
 export function viewShown(root) {
   return root.isConnected === true && root.offsetParent !== null;
 }
+
+/**
+ * @param {{ flying: boolean, framing: boolean, zooming: boolean, instantMoving: boolean,
+ *   focusMoving: boolean, dosageMoving: boolean, dirty: boolean }} state
+ * @returns {boolean} whether the render loop must schedule another animation frame
+ */
+export function forestStepActive(state) {
+  return state.flying || state.framing || state.zooming || state.instantMoving
+    || state.focusMoving || state.dosageMoving || state.dirty;
+}

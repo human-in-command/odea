@@ -5,20 +5,52 @@
 .forest-new.drag { cursor: grabbing; }
 .forest-new-hours { position: absolute; inset: 0; pointer-events: none; }
 .forest-new-hour { position: absolute; left: 18px; transform: translateY(-50%); padding: 0 4px; border-radius: 4px; background: var(--view-hour-bg); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--view-name-rest-text); }
-.forest-new-sky { position: absolute; top: 12px; right: 12px; }
+.forest-new-sky { position: static; font: inherit; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+.forest-new-sky:hover { border-color: var(--accent); }
+.forest-neural-bar { position: absolute; top: 12px; right: 12px; z-index: 8; display: flex; align-items: center; gap: 6px; }
+.forest-threads-switch { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); overflow: hidden; }
+.forest-threads-prefix { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 4px 8px; border-right: 1px solid var(--line); white-space: nowrap; user-select: none; }
+.forest-threads-opt { font-family: var(--mono); font-size: 11.5px; font-weight: 500; color: var(--muted); background: transparent; border: 0; border-right: 1px solid var(--line); padding: 4px 9px; cursor: pointer; white-space: nowrap; }
+.forest-threads-opt:last-child { border-right: 0; }
+.forest-threads-opt:hover { color: var(--text); background: var(--panel-2); }
+.forest-threads-opt.on { color: var(--text); font-weight: 600; background: var(--panel-2); box-shadow: inset 0 -2px 0 var(--accent); }
+.forest-neural-legend-btn { font-family: var(--mono); font-size: 11.5px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+.forest-neural-legend-btn:hover, .forest-neural-legend-btn.on { color: var(--text); border-color: var(--accent); background: var(--panel-2); }
+.forest-neural-legend { position: absolute; top: 48px; right: 12px; z-index: 8; width: min(368px, calc(100% - 24px)); padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font-size: 12px; line-height: 1.45; }
+.forest-neural-legend[hidden] { display: none; }
+.forest-neural-legend-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.forest-neural-legend-list li { display: flex; align-items: center; gap: 9px; color: var(--text); font-size: 11.5px; }
+.forest-lg-swatch { flex: none; width: 16px; height: 10px; box-sizing: border-box; border-radius: 3px; }
+.forest-lg-swatch.sw-activity { background: linear-gradient(90deg, var(--panel-2), var(--accent)); border: 1px solid var(--line); }
+.forest-lg-swatch.sw-seam { height: 2px; background: var(--text); border-radius: 1px; }
+.forest-lg-swatch.sw-arc { height: 8px; border: 2px solid var(--view-discussion); border-bottom: 0; border-radius: 10px 10px 0 0; background: transparent; }
+.forest-lg-swatch.sw-human { height: 8px; border: 2px solid var(--view-human); border-bottom: 0; border-radius: 10px 10px 0 0; background: transparent; }
+.forest-neural-tip { position: absolute; left: 0; top: 0; z-index: 9; max-width: 340px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--text); font-size: 12px; line-height: 1.45; pointer-events: none; }
+.forest-neural-tip[hidden] { display: none; }
+.forest-tip-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; }
+.forest-tip-title { font-size: 12.5px; font-weight: 650; color: var(--text); }
+.forest-tip-badge { font-family: var(--mono); font-size: 10.5px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); }
+.forest-tip-badge.is-open { border-color: var(--view-discussion-name-border); background: var(--view-discussion-name-bg); color: var(--view-discussion-name-text); }
+.forest-tip-badge.is-human { border-color: var(--view-human-name-border); color: var(--view-human-name-text); }
+.forest-tip-row { color: var(--text); font-size: 11.5px; margin-top: 2px; }
+.forest-tip-row.is-muted { color: var(--muted); }
+.forest-tip-threads { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+.forest-tip-thread { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text); }
+.forest-tip-thread-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }
+.forest-tip-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.forest-tip-dot.is-human { background: var(--view-human); }
+.forest-tip-dot.is-agent { background: var(--view-discussion); }
 .forest-new-note { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); z-index: 7; max-width: min(640px, calc(100% - 180px)); margin: 0; padding: 6px 10px; border-radius: 6px; background: var(--view-hour-bg); color: var(--view-name-rest-text); font-size: 13px; line-height: 18px; text-align: center; pointer-events: none; }
 .forest-new-note-host { max-width: min(640px, calc(100% - 24px)); }
 .forest-new-note-centre { top: 50%; transform: translate(-50%, -50%); }
 .forest-new-instant { position: absolute; left: 18px; transform: translateY(-50%); padding: 0 4px; border-radius: 4px; background: var(--view-hour-bg); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--forest-instant-text); }
-.forest-new-sky { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--muted); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
-.forest-new-sky { background: var(--view-hour-bg); }
 .forest-new-names { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 .forest-new-name { position: absolute; left: 0; top: 0; box-sizing: border-box; padding: 2px 8px; border: 1px solid var(--view-name-border); border-radius: 6px; background: var(--view-name-bg); color: var(--view-name-text); font-size: 12px; line-height: 16px; white-space: nowrap; opacity: 0; transition: opacity 160ms linear; }
 .forest-new-name.on { opacity: 1; }
-.forest-new-name-thread { background: var(--view-discussion-name-bg); border-color: var(--view-discussion-name-border); color: var(--view-discussion-name-text); border-radius: 14px; font-size: 13.5px; font-weight: 600; }
-.forest-new-name-session { font-size: 13.5px; font-weight: 500; }
-.forest-new-name-project { border-width: 1.5px; border-radius: 5px; border-color: transparent; background: var(--view-project-name-bg); font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
-@media (max-width: 899px) { .forest-new-sky { top: 68px; } }
+.forest-new-name-thread { background: var(--view-discussion-name-bg); border-color: var(--view-discussion-name-border); color: var(--view-discussion-name-text); border-radius: 14px; font-size: 13px; font-weight: 600; }
+.forest-new-name-session { font-size: 13px; font-weight: 500; }
+.forest-new-name-project { border-width: 1.5px; border-radius: 5px; border-color: transparent; background: var(--view-project-name-bg); font-family: var(--mono); font-size: 14px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+@media (max-width: 899px) { .forest-new-sky { top: 68px; } .forest-neural-bar { top: 68px; } .forest-neural-legend { top: 106px; } }
 @media (max-width: 899px) {
   html.forest-new-on #view-reseau .ov-grid.phone-scene .ov-timeline { display: flex; position: relative; z-index: 6; flex: none; align-items: center; gap: 10px; min-height: 64px; margin-bottom: 14px; padding: 0 10px; border: 1px solid var(--edging); border-radius: 16px; background: var(--panel); font-size: 12px; color: var(--faint); }
   html.forest-new-on #view-reseau .ov-reading { width: 44px; height: 44px; }

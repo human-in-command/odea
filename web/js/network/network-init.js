@@ -16,7 +16,7 @@ import { frameView } from './network-frame.js';
 import { graph as sharedGraph } from './network-graph.js';
 import { hideTip, placeTip } from './network-tips.js';
 import { installForces } from './network-force-fields.js';
-import { noWebglMessage } from './network-bundle.js';
+import { forestNewHolds, noWebglMessage } from './network-bundle.js';
 import { releaseArrival, verifyNew } from './network-arrival.js';
 import { OFFERED_RENDERS, renderedName } from './network-renders.js';
 import { setForestLostFallback } from './network-forest.js';
@@ -223,6 +223,7 @@ function installTipFollow() {
   const wrap = $('#graph-wrap');
   const tip = $('#gtip');
   wrap.addEventListener('pointermove', (/** @type {PointerEvent} */ ev) => {
+    if (forestNewHolds()) { hideTip(); return; }
     if (ev.pointerType === 'mouse' && !ev.buttons) cityHover(ev.clientX, ev.clientY);
     if (tip.hidden) return;
     placeTip(ev.clientX, ev.clientY);

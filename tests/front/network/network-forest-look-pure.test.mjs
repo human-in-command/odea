@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  focusStep, frameOfPoints, pickNearest, PICK_RADIUS, viewShown,
+  focusStep, forestStepActive, frameOfPoints, pickNearest, PICK_RADIUS, viewShown,
 } from '../../../web/js/network/network-forest-look-pure.js';
 
 test('a pixel picks the nearest point within its radius, or nothing', () => {
@@ -33,4 +33,12 @@ test('the focus eases toward its choice, and under less motion it is at its targ
   const eased = focusStep(0, 1, 16, false);
   assert.ok(eased > 0 && eased < 1);
   assert.equal(focusStep(1, 1, 16, false), 1);
+});
+
+test('the render loop goes idle once all animations, camera motion, and updates settle', () => {
+  const idle = { flying: false, framing: false, zooming: false, instantMoving: false, focusMoving: false, dosageMoving: false, dirty: false };
+  assert.equal(forestStepActive(idle), false);
+  for (const key of Object.keys(idle)) {
+    assert.equal(forestStepActive({ ...idle, [key]: true }), true, `${key} keeps loop active`);
+  }
 });

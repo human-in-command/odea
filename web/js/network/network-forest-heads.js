@@ -5,7 +5,7 @@ import { toLight } from './network-forest-messages.js';
 
 const SIZE = 64;
 const HALF = SIZE / 2;
-const SIGN_SCALE = 0.52;
+const SIGN_SCALE = 0.68;
 
 /**
  * @param {string} tool
@@ -68,9 +68,9 @@ function entryOf(h, tool) {
   }
   const material = new THREE.ShaderMaterial({ uniforms: { ...h.uniforms, tx: { value: texture } }, transparent: true, depthWrite: false,
     vertexShader: `attribute vec4 iA,iC; uniform vec2 uRes; varying vec2 vP; varying vec4 vC; varying float vW;
-  void main(){ vP=position.xy; vC=iC; vW=step(0.0,iA.w); vec4 v=viewMatrix*vec4(iA.xyz,1.0); float px=projectionMatrix[1][1]*uRes.y*0.5/-v.z, r=clamp(abs(iA.w)*px, vW>0.5?7.5:4.0, vW>0.5?18.0:12.0);
+  void main(){ vP=position.xy; vC=iC; vW=step(0.0,iA.w); vec4 v=viewMatrix*vec4(iA.xyz,1.0); float px=projectionMatrix[1][1]*uRes.y*0.5/-v.z, r=clamp(abs(iA.w)*px, vW>0.5?9.0:5.0, vW>0.5?20.0:11.0);
   vec4 c=projectionMatrix*v; c.xy+=(position.xy*r+vec2(0.0,r*0.9))/(uRes*0.5)*c.w; c.z-=0.0006*c.w; if(v.z>-9.0) c=vec4(2,2,2,1); gl_Position=c; }`,
-    fragmentShader: `uniform sampler2D tx; uniform float uFocus; uniform float uFilter; uniform vec3 uDark; varying vec2 vP; varying vec4 vC; varying float vW; void main(){ vec4 t=texture2D(tx,vP*0.5+0.5); if(t.a<0.05) discard; vec3 c=mix(uDark,mix(vC.rgb,vec3(1.0),0.12),t.r/max(t.a,0.01)); c=mix(c,vec3(1.0),t.g); gl_FragColor=vec4(c*(vW>0.5?1.0:0.50),t.a*(vW>0.5?1.0:0.85)*mix(1.0,mix(0.22,1.0,vC.a),max(uFocus,uFilter))); }` });
+    fragmentShader: `uniform sampler2D tx; uniform float uFocus; uniform float uFilter; uniform vec3 uDark; varying vec2 vP; varying vec4 vC; varying float vW; void main(){ vec4 t=texture2D(tx,vP*0.5+0.5); if(t.a<0.05) discard; vec3 c=mix(uDark,mix(vC.rgb,vec3(1.0),0.12),t.r/max(t.a,0.01)); c=mix(c,vec3(1.0),t.g); float baseA=vW>0.5?0.96:(vC.a>0.5?0.85:0.32); gl_FragColor=vec4(c*(vW>0.5?1.0:0.72),t.a*baseA*mix(1.0,mix(0.14,1.0,vC.a),max(uFocus,uFilter))); }` });
   if (h.light) toLight(material, false, 9.5);
   const capacity = 16;
   const geometry = geometryOf(THREE, capacity);
@@ -136,7 +136,7 @@ export function frameHeads(h, heads, width, height) {
     }
     const a = e.geometry.getAttribute('iA').array, c = e.geometry.getAttribute('iC').array;
     list.forEach((head, i) => {
-      a.set([head.x, head.y, head.z, head.work ? 24 : -13], i * 4);
+      a.set([head.x, head.y, head.z, head.work ? 32 : -18], i * 4);
       c.set([head.rgb[0], head.rgb[1], head.rgb[2], head.lit], i * 4);
     });
     e.geometry.getAttribute('iA').needsUpdate = true;

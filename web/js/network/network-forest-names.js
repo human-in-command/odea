@@ -5,6 +5,7 @@ import { lifeAt } from './network-forest-columns-pure.js';
 import { PROJECT_DISTANCE, placeNames, sessionScore, threadScore, threadText } from './network-forest-names-pure.js';
 import { HUMAN_POINT } from './network-forest-messages-pure.js';
 import { hasKeptParticipant, isColumnKept } from './network-forest-filter-pure.js';
+import { clearingRadius } from './network-forest-neural-pure.js';
 
 const ELEMENT_KEEP_MS = 4000;
 
@@ -134,7 +135,8 @@ export function followNames(n, project) {
  * @param {{ atMs: number, at: number, camera: { x: number, y: number, z: number }, distance: number, width: number, height: number,
  *   columns: { chain: any[], place: { x: number, z: number } }[], threads: any[], subjects: Map<string, string>,
  *   islands: { repo: string, x: number, z: number, R: number, rgb?: [number, number, number] }[], works: Map<string, boolean>, chosen: string | null,
- *   links: { people: Map<string, number>, threads: Set<number> }, keptColumns?: Set<string> | null, chrome?: { x: number, y: number, w: number, h: number }[] }} data
+ *   links: { people: Map<string, number>, threads: Set<number> }, keptColumns?: Set<string> | null, chrome?: { x: number, y: number, w: number, h: number }[],
+ *   hideHumanPoint?: boolean, alwaysProjects?: boolean }} data
  * @param {(x: number, y: number, z: number) => { x: number, y: number, z: number }} project
  * @returns {{ inputs: any[], reserved: { x: number, y: number, w: number, h: number }[] }} the candidates by rank and the boxes kept free
  */
@@ -145,8 +147,10 @@ export function candidatesOf(n, data, project) {
   const reserved = [];
   /** @type {any[]} */
   const sessions = [];
-  const light = project(HUMAN_POINT.x, at + HUMAN_POINT.y, HUMAN_POINT.z);
-  if (light.z < 1) reserved.push({ x: light.x - 14, y: light.y - 14, w: 28, h: 28 });
+  if (!data.hideHumanPoint) {
+    const light = project(HUMAN_POINT.x, at + HUMAN_POINT.y, HUMAN_POINT.z);
+    if (light.z < 1) reserved.push({ x: light.x - 14, y: light.y - 14, w: 28, h: 28 });
+  }
   for (const box of data.chrome || []) reserved.push(box);
   /** @type {Set<string>} */
   const linkedRepos = new Set();
@@ -189,22 +193,27 @@ export function candidatesOf(n, data, project) {
   threads.sort((a, b) => a.score - b.score);
   /** @type {any[]} */
   const projects = [];
-  if (data.distance > PROJECT_DISTANCE) {
+  if (data.alwaysProjects || data.distance > PROJECT_DISTANCE) {
     for (const isl of data.islands) {
       if (keptColumns && !keptRepos.has(isl.repo)) continue;
       if (data.chosen !== null && !linkedRepos.has(isl.repo)) continue;
       const dx = c.x - isl.x, dz = c.z - isl.z, q = Math.hypot(dx, dz);
-      if (q <= 0) continue;
-      const r = isl.R + 46;
-      const wx = isl.x + dx / q * r, wz = isl.z + dz / q * r;
-      const p = project(wx, at, wz);
-      if (p.z > 1 || (data.distance < 4500 && q > data.distance * 1.5)) continue;
+      const r = data.alwaysProjects ? clearingRadius(isl.R) : isl.R + 46;
+      let wx = q > 1 ? isl.x + dx / q * r : isl.x;
+      let wz = q > 1 ? isl.z + dz / q * r : isl.z;
+      let p = project(wx, at, wz);
+      if (p.z > 1 && data.alwaysProjects) {
+        wx = isl.x;
+        wz = isl.z;
+        p = project(wx, at, wz);
+      }
+      if (p.z > 1 || (!data.alwaysProjects && data.distance < 4500 && q > data.distance * 1.5)) continue;
       const text = isl.repo;
-      projects.push({ id: `p${isl.repo}`, kind: 'project', text, ...sizeOf(n, text, 'project'), dy: p.y < data.height + 60 ? Math.min(12, data.height - 78 - p.y) : 12,
-        more: false, chosen: false, pick: null, wx, wy: at, wz, score: 0, rgb: isl.rgb ?? null });
+      projects.push({ id: `p${isl.repo}`, kind: 'project', text, ...sizeOf(n, text, 'project'), dy: p.y < data.height + 60 ? Math.min(12, data.height - 110 - p.y) : 12,
+        more: true, chosen: false, pick: null, wx, wy: at, wz, score: 0, rgb: isl.rgb ?? null });
     }
   }
-  return { inputs: [...threads, ...projects, ...sessions], reserved };
+  return { inputs: [...projects, ...threads, ...sessions], reserved };
 }
 
 /**

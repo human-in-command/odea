@@ -18,6 +18,7 @@ import { networkFilter } from './network-filter.js';
 import { matchingSessionCodes } from './network-forest-filter-pure.js';
 import { barFirst } from './network-forest-data-pure.js';
 import { resumeScene, restScene, bindForestNew } from './network-bundle.js';
+import { hideTip } from './network-tips.js';
 import { FEED_MS, forestNewWanted } from './network-forest-rest-pure.js';
 import { current } from '../shell/state.js';
 import { darkSessionColor } from './network-view-colors-pure.js';
@@ -143,6 +144,24 @@ export function feedForestNew() {
   const projectHex = (/** @type {any} */ v) => (slots && darkSessionColor(v.n.sess, slots)) || `#${new g.V.THREE.Color().set(String(v.sph.userData.col)).getHexString()}`;
   for (const v of columns) if (v.n.sess?.repo) tints.set(v.n.sess.repo, projectHex(v));
   const threads = new Map((g.sceneThreads || []).map((/** @type {any} */ t) => [String(t.thread_id ?? t.id), t.subject]));
+  /** @type {Map<number, import('./network-forest-neural-pure.js').ThreadMeta>} */
+  const threadMeta = new Map();
+  for (const t of g.sceneThreads || []) {
+    const id = Number(t.thread_id ?? t.id);
+    if (!Number.isFinite(id)) continue;
+    const span = opened.get(id);
+    const hasHuman = Boolean((t.humans && t.humans.length > 0)
+      || (t.human_members && t.human_members.length > 0)
+      || (t.human_participants && t.human_participants.length > 0));
+    threadMeta.set(id, {
+      subject: t.subject || '',
+      open: t.state !== 'closed' && (!span || span.closed === Infinity),
+      hasHuman,
+      openedAtMs: span && Number.isFinite(span.opened) ? span.opened : null,
+      closedAtMs: span && Number.isFinite(span.closed) ? span.closed : null,
+    });
+  }
+  const humanNode = [...(g.hviz?.values() || [])].map((v) => v.n).find((n) => !n.invite && !n.teammate);
   const note = emptyNoteOf({ sessions: (window_.sessions || []).length, historyFailed: historyFailed() });
   const replaying = cut !== null;
   const { kinds, counts } = sieveCounts(replaying);
@@ -152,7 +171,8 @@ export function feedForestNew() {
     replaying,
     [...kinds].map(([n, list]) => [n.sess?.code || '', list]),
   );
-  const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, threads, light: paletteScene().clair,
+  const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, threads, threadMeta, opened,
+    humanLabel: humanNode?.label || '', light: paletteScene().clair,
     crown: fallback.size > 0, lives: livesAnswer(), note, keptSessions, atMs: at };
   const drawn = frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, minute), minute), fail: failNew, model });
   if (drawn) setHostNote(g.host, null);
@@ -171,6 +191,7 @@ export function syncForestNew(on) {
     if (!rendered().forest) closeForestNew();
     return;
   }
+  hideTip();
   feedForestNew();
   if (newOn()) feedT = setInterval(feedForestNew, FEED_MS);
 }

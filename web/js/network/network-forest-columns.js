@@ -7,7 +7,7 @@ const VERTEX = `
 attribute vec2 aDir; attribute vec2 aNrm; attribute float aU; attribute float aHol; attribute float aR;
 attribute vec3 aCol; attribute vec4 aMeta; attribute vec2 aBase;
 uniform float uAt; uniform float uOff; uniform float uN; uniform float uGlass; uniform sampler2D tState;
-varying vec3 vC; varying float vS, vE, vF, vH, vT, vY, vZ, vSt, vL;
+varying vec3 vC; varying float vU, vS, vE, vF, vH, vT, vY, vZ, vSt, vL;
 void main() {
   vec4 s = texture2D(tState, vec2((aMeta.x + 0.5) / uN, 0.25));
   vec4 q = texture2D(tState, vec2((aMeta.x + 0.5) / uN, 0.75));
@@ -29,45 +29,57 @@ void main() {
   vec4 v = viewMatrix * vec4(p, 1.0);
   vS = (0.30 + 0.70 * max(0.0, dot(nv, normalize(vec3(-0.62, 0.25, 0.72))))) * mix(0.62, 1.0, smoothstep(0.62, 0.98, aHol));
   vE = abs(dot(nv, normalize(-v.xyz)));
-  vC = cap > 0.5 ? q.rgb : aCol; vF = cap > 0.5 ? q.a : aMeta.y; vH = aMeta.z; vT = thin; vY = p.y; vZ = -v.z; vSt = st; vL = s.a;
+  vU = aU; vC = cap > 0.5 ? q.rgb : aCol; vF = cap > 0.5 ? q.a : aMeta.y; vH = aMeta.z; vT = thin; vY = p.y; vZ = -v.z; vSt = st; vL = s.a;
   gl_Position = keep > 0.5 ? projectionMatrix * v : vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
+const EDGE = `float e = vU < 0.0 ? 0.0 : vU > 1.5 ? smoothstep(0.55, 0.12, vE) : 1.0 - smoothstep(0.4, 1.7, min(vU, 1.0 - vU) / max(fwidth(vU), 1e-5));`;
+
 const SOLID = `
 uniform float uAt; uniform float uDist; uniform float uFocus; uniform float uFilter;
-varying vec3 vC; varying float vS, vE, vF, vH, vT, vY, vZ, vSt, vL;
+varying vec3 vC; varying float vU, vS, vE, vF, vH, vT, vY, vZ, vSt, vL;
 void main() {
   float p = vSt, h = vF;
   float m = h < 0.5 ? 1.0 : h < 1.5 ? 0.5 : h < 2.5 ? 0.25 : h < 3.5 ? 0.13 : 0.6;
-  float q = p < 0.5 ? 1.12 : p < 1.5 ? 0.86 : p < 2.5 ? 0.55 : p < 3.5 ? 0.52 : 0.35;
+  float q = p < 0.5 ? 1.12 : p < 1.5 ? 0.86 : p < 2.5 ? 0.55 : p < 3.5 ? 0.52 : 0.48;
   vec3 rest = mix(vC, vec3(0.761, 0.749, 0.722), 0.28);
   vec3 hue = (p < 1.5 || p > 3.5) ? vC : rest;
   vec3 rim = p < 0.5 ? mix(vC, vec3(1.0), 0.62) : p < 1.5 ? vC * 0.72 : p < 2.5 ? hue * 0.62 : p < 3.5 ? hue * 0.58 : hue * 0.60;
-  float e = 1.0 - smoothstep(0.12, 0.55, vE);
-  float far = mix(0.46, 1.0, exp(-max(uAt - vY, 0.0) / 1000.0));
+  ${EDGE}
+  float far = mix(0.48, 1.0, exp(-max(uAt - vY, 0.0) / 1000.0));
   float fog = mix(1.0, 0.45, smoothstep(1.0, 1.75, vZ / uDist));
   float dim = mix(1.0, mix(0.22, 1.0, vL), max(uFocus, uFilter));
+  float stripes = 0.0;
+  if (vU >= 0.0 && vF > 2.5 && vF < 3.5 && vSt < 3.5) {
+    float z = vY / 9.0, w = fwidth(z);
+    stripes = (1.0 - smoothstep(0.20, 0.20 + w, abs(fract(z) - 0.5))) * (1.0 - smoothstep(0.3, 0.9, w));
+  }
   vec3 c = hue * vS * m * q;
   if (h < 0.5) c += hue * 0.10 * q;
-  c = mix(c, rim * (p < 0.5 ? 0.62 + 0.38 * m : 0.45 + 0.55 * m), e * (p < 0.5 ? 0.95 : 0.8));
-  if (vT > 0.5 && (p < 2.5 || p > 3.5)) c = mix(vC, vec3(1.0), 0.10) * 0.74 * mix(0.75, 1.0, far);
+  c += hue * 0.20 * q * stripes;
+  c = mix(c, rim * (p < 0.5 ? 0.62 + 0.38 * m : 0.45 + 0.55 * m), e * (p < 0.5 ? 0.95 : 0.85));
+  if (vT > 0.5 && (p < 2.5 || p > 3.5)) {
+    c = mix(vC, vec3(1.0), 0.10) * 0.74 * mix(0.75, 1.0, far);
+    if (stripes > 0.0) c = mix(c * 0.65, c + hue * 0.28, stripes);
+  }
   if (vH > 0.5) c = mix(hue, vec3(1.0), 0.6) * q;
   gl_FragColor = vec4(c * fog * far * dim, 1.0);
 }`;
 
 const GLASS = `
 uniform float uAt; uniform float uDist; uniform float uFocus; uniform float uFilter;
-varying vec3 vC; varying float vS, vE, vF, vH, vT, vY, vZ, vSt, vL;
+varying vec3 vC; varying float vU, vS, vE, vF, vH, vT, vY, vZ, vSt, vL;
 void main() {
   float p = vSt;
   vec3 rest = mix(vC, vec3(0.761, 0.749, 0.722), 0.28);
   vec3 hue = (p < 1.5 || p > 3.5) ? vC : rest;
-  float e = 1.0 - smoothstep(0.12, 0.55, vE);
-  float far = mix(0.46, 1.0, exp(-max(uAt - vY, 0.0) / 1000.0));
+  ${EDGE}
+  float thin = (vU >= 0.0 && vU <= 1.5) ? 1.0 - smoothstep(0.06, 0.30, fwidth(vU)) : 1.0;
+  float far = mix(0.54, 1.0, exp(-max(uAt - vY, 0.0) / 1000.0));
   float fog = mix(1.0, 0.45, smoothstep(1.0, 1.75, vZ / uDist));
   float z = vY / 16.0, w = fwidth(z);
   float s = p > 2.5 ? (1.0 - smoothstep(0.20, 0.20 + w, abs(fract(z) - 0.5))) * (1.0 - smoothstep(0.3, 0.9, w)) : 0.0;
-  float a = min(0.60, (0.12 + 0.30 * s) * (0.6 + 0.6 * vS) + 0.42 * e);
+  float a = min(0.68, (0.18 + 0.32 * s) * (0.6 + 0.6 * vS) + 0.50 * e * thin);
   float dim = mix(1.0, mix(0.22, 1.0, vL), max(uFocus, uFilter));
   gl_FragColor = vec4(mix(hue, mix(hue, vec3(1.0), 0.25), e), a * fog * far * dim);
 }`;

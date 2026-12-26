@@ -3,10 +3,10 @@
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { motionMs, ZOOM_EASE_MS } from './network-view-gestures-pure.js';
 import {
-  approachInstant, bandMove, bandShift, DISTANCE, easeToFrame, eyeOf, FLY_EASE_MS, flyStep, HOME, homeTarget, hourCandidates, hourStep,
-  hourTicks, INSTANT_EASE_MS, levelOf, rayToPlane, skyTarget, clamp, UNIT, zoomAround, zoomStep,
+  approachInstant, bandMove, bandShift, DISTANCE, easeToFrame, eyeOf, FLY_EASE_MS, flyStep, HOME, homeTarget,
+  hourCandidates, hourStep, hourTicks, INSTANT_EASE_MS, levelOf, rayToPlane, clamp, UNIT, zoomAround, zoomStep,
 } from './network-forest-camera-pure.js';
-import { focusStep, viewShown } from './network-forest-look-pure.js';
+import { focusStep, forestStepActive, viewShown } from './network-forest-look-pure.js';
 import { frameOfChoice, pickAt, screenOf } from './network-forest-picking.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { hourLabel, zoneOffsetMs } from './network-forest-data-pure.js';
@@ -14,10 +14,11 @@ import { bindCamera } from './network-forest-gestures.js';
 import { REDUCED } from './network-palette.js';
 import { buildColumnsMesh, chainsOf, columnStates, rgbOfHex } from './network-forest-columns-pure.js';
 import { livesOf, periodStartOf } from './network-forest-model-pure.js';
-import { adoptPlaces, placesOfText, placesStep, placesToText, placingOf } from './network-forest-kept-places-pure.js';
+import { adoptPlaces, placesOfText, placesStep, placesToText, placingOf, scaleForestPlaces } from './network-forest-kept-places-pure.js';
 import { disposeColumns, makeColumns, setColumns, setInstant, setStates } from './network-forest-columns.js';
 import { activity } from './network-forest-activity.js';
 import { disposeMessages, frameMessages, setChoice } from './network-forest-messages.js';
+import { messagesStamp } from './network-forest-messages-pure.js';
 import { disposeHeads } from './network-forest-heads.js';
 import { makeNames } from './network-forest-names.js';
 import { linksOf } from './network-forest-choice-pure.js';
@@ -25,12 +26,16 @@ import { columnLit, filterSignature, keptColumnRoots, keptPick } from './network
 import { buildMessagesOf, headsFrame, namesFrame, worksByRepo } from './network-forest-frame.js';
 export { NAME_RETURN_WAIT_MS } from './network-view-names-pure.js';
 import { lives } from './network-forest-time.js';
+import { disposeNeuralForest } from './network-forest-neural.js';
+import { makeNeuralHud } from './network-forest-neural-hud.js';
+import { applyForestConfigure, applyThreadsMode, frameNeuralLayer, initNeuralState, neuralLinksAt, rebuildNeuralModel, renderNeuralBackdrop } from './network-forest-neural-frame.js';
+import { FOREST_COLUMN_GAP, forestHomeDistance, forestSkyTarget, forestSpanOf, separateProjectIslands } from './network-forest-neural-pure.js';
 
 /** @type {any} */
 let view = null;
 
-const PLACES_KEY = 'odea_forest_new_lineages';
-const GAP = 90;
+const PLACES_KEY = 'odea_forest_new_lineages_v2';
+const GAP = FOREST_COLUMN_GAP;
 const RESIDE_MS = 500;
 const MINUTE = 60000;
 const BUILD_MS = 5 * MINUTE;
@@ -38,6 +43,30 @@ const BUILD_MS = 5 * MINUTE;
 /** @returns {string} */
 function groundColor() {
   return getComputedStyle(document.documentElement).getPropertyValue('--view-ground').trim() || 'black';
+}
+
+/** @param {any} THREE @returns {any} */
+function clearColor(THREE) {
+  const color = new THREE.Color();
+  if (typeof color.setStyle === 'function') color.setStyle(groundColor(), THREE.LinearSRGBColorSpace);
+  else return new THREE.Color(groundColor());
+  return color;
+}
+
+/**
+ * @param {any} model
+ * @param {number} minute
+ * @returns {string}
+ */
+function modelStamp(model, minute) {
+  if (!model) return '';
+  const bucket = Math.floor(minute / BUILD_MS);
+  const sessions = (model.sessions || []).map((/** @type {any} */ s) =>
+    `${s?.code},${s?.state},${s?.ended_at ?? ''},${s?.hibernated ? 1 : 0},${s?.level ?? ''},${s?.work_half_hours?.length ?? 0},`
+    + `${model.works?.get(s?.code) ? 1 : 0},${model.contexts?.get(s?.code)?.size ?? 0},${activity.get(s?.code)?.length ?? 0},${model.tints?.get(s?.repo) ?? ''}`).join(';');
+  const msgs = model.messages ? messagesStamp(model.messages.values()) : '';
+  return `${minute}|${bucket}|${model.light ? 1 : 0}|${model.crown ? 1 : 0}|${model.lives ?? ''}:${lives.size}|`
+    + `${model.note ?? ''}|${filterSignature(model.keptSessions ?? null)}|${model.threads?.size ?? 0}|${sessions}|${msgs}`;
 }
 
 
@@ -111,14 +140,16 @@ function updateInstant(v, minute) {
 /**
  * @param {any} v
  * @param {number} now
+ * @returns {boolean} whether another frame is needed
  */
 function step(v, now) {
   const s = v.state;
   const dt = v.last ? now - v.last : 16;
   v.last = now;
+  v.needsDraw = false;
   s.goal = clamp(s.goal, v.first, 0);
   if (s.fly) {
-    const next = flyStep(s, s.fly.home ? homeTarget(s.at) : s.fly, dt, motionMs(REDUCED, FLY_EASE_MS));
+    const next = flyStep(s, s.fly.home ? homeTarget(s.at, v.homeDistance) : s.fly, dt, motionMs(REDUCED, FLY_EASE_MS));
     Object.assign(s, next.camera);
     if (next.arrived) s.fly = null;
   }
@@ -148,18 +179,31 @@ function step(v, now) {
   }
   placeCamera(v);
   const minute = Math.floor(Date.now() / MINUTE) * MINUTE;
-  if (v.model && now - v.built >= RESIDE_MS) {
+  const buildAt = Math.floor(Date.now() / BUILD_MS) * BUILD_MS;
+  if (v.model && (v.modelDirty || buildAt !== v.builtAt) && (v.built === -Infinity || now - v.built >= RESIDE_MS)) {
     v.built = now;
-    buildModel(v, Math.floor(Date.now() / BUILD_MS) * BUILD_MS);
+    v.modelDirty = false;
+    buildModel(v, buildAt);
   }
   updateInstant(v, minute);
-  if (v.msg) frameMessages(v.msg, { atMs: minute + s.at * MINUTE, at: levelOf(s.at), dist: s.d, width: v.width, height: v.height,
-    focus: v.fk, dt, reduced: REDUCED, works: worksByRepo(v, minute + s.at * MINUTE, minute), linked: linksAt(v, minute + s.at * MINUTE).threads });
-  headsFrame(v, minute + s.at * MINUTE, levelOf(s.at), minute, linksAt);
-  focusFrame(v, dt, s.pick ?? null);
-  namesFrame(v, minute + s.at * MINUTE, levelOf(s.at), s, minute, linksAt);
+  const atMs = minute + s.at * MINUTE;
+  const atY = levelOf(s.at);
+  if (v.msg && v.msg.group.visible) frameMessages(v.msg, { atMs, at: atY, dist: s.d, width: v.width, height: v.height,
+    focus: v.fk, dt, reduced: REDUCED, works: worksByRepo(v, atMs, minute), linked: linksAt(v, atMs).threads });
+  if (v.model) headsFrame(v, atMs, atY, minute, linksAt);
+  focusFrame(v, dt, s.pick ?? v.hoverPick ?? null);
+  if (v.neural && v.model) frameNeuralLayer(v, atMs, atY, minute, now);
+  const active = forestStepActive({
+    flying: !!s.fly, framing: !!s.frameTo, zooming: s.zoomLeft !== 0, instantMoving: s.at !== s.goal,
+    focusMoving: v.fk !== ((s.pick ?? v.hoverPick) ? 1 : 0), dosageMoving: !!(v.msg && v.msg.group.visible && v.msg.dose !== v.msg.goal),
+    dirty: v.needsDraw || v.modelDirty,
+  });
+  if (!active) v.names.layAt = -Infinity;
+  if (v.model) namesFrame(v, atMs, atY, s, minute, linksAt);
+  renderNeuralBackdrop(v);
   v.renderer.render(v.scene, v.camera);
-  drawHours(v, minute, levelOf(s.at));
+  drawHours(v, minute, atY);
+  return active;
 }
 
 /**
@@ -198,6 +242,7 @@ function focusFrame(v, dt, pick) {
  * @returns {import('./network-forest-choice-pure.js').Links} the links of the choice at the instant
  */
 function linksAt(v, atMs) {
+  if (v.neural) return neuralLinksAt(v, atMs);
   return linksOf(v.currentChoice || { thread: null, root: null }, v.msg ? v.msg.threads : [], atMs);
 }
 
@@ -226,7 +271,8 @@ function newView(THREE, host, fail) {
   root.className = 'forest-new';
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-  renderer.setClearColor(new THREE.Color(groundColor()), 1);
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  renderer.setClearColor(clearColor(THREE), 1);
   const labels = document.createElement('div');
   labels.className = 'forest-new-hours';
   const sky = document.createElement('button');
@@ -239,11 +285,12 @@ function newView(THREE, host, fail) {
   note.setAttribute('role', 'status');
   /** @type {any} */
   const v = {
-    THREE, root, renderer, labels, sky, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(36, 1, 8, 30000),
+    THREE, root, renderer, labels, sky, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(36, 1, 8, 45000),
     state: { ...HOME, at: 0, goal: 0, fly: null, frameTo: null, zoomLeft: 0, zoomPivot: null, pick: null },
     first: -840, ticks: new Map(), frame: 0, last: 0, size: '', width: 1, height: 1, fail, unbind: () => {}, running: false, note,
   };
   v.columnsView = makeColumns(THREE);
+  v.columnsView.group.visible = false;
   v.scene.add(v.columnsView.group);
   v.columns = [];
   v.colour = new Map();
@@ -257,6 +304,13 @@ function newView(THREE, host, fail) {
   labels.append(v.instantEl);
   v.model = null;
   v.built = -Infinity;
+  v.modelStamp = '';
+  v.modelDirty = false;
+  v.needsDraw = true;
+  v.renderedOnce = false;
+  v.homeDistance = HOME.d;
+  v.cameraMoved = false;
+  v.lastNote = null;
   v.places = placesOfText(localStorage.getItem(PLACES_KEY));
   v.savedPlaces = placesToText(v.places);
   v.names = makeNames(root);
@@ -267,11 +321,11 @@ function newView(THREE, host, fail) {
   v.filterKey = '';
   v.modelFilterKey = '';
   v.heads = null;
-  root.append(renderer.domElement, labels, sky, note);
-  v.unbind = bindCamera(root, v.state, {
+  root.append(renderer.domElement, labels, note);
+  const neuralHooks = initNeuralState(v, sky, () => askDraw(v), pickAt, makeNeuralHud);
+  const unbindCam = bindCamera(root, v.state, {
     aim: (x, y) => pointAt(v, x, y),
     height: () => v.height,
-    pick: (/** @type {number} */ x, /** @type {number} */ y) => pickAt(v, x, y),
     play: () => /** @type {HTMLElement | null} */ (document.querySelector('#ov-frise .ov-reading'))?.click(),
     pinch: (ratio, x, y) => {
       const s = v.state, focusY = levelOf(s.at);
@@ -282,18 +336,31 @@ function newView(THREE, host, fail) {
       s.frameTo = null;
     },
     shown: () => viewShown(root),
+    wake: () => { v.cameraMoved = true; askDraw(v); },
+    ...neuralHooks,
   });
-  sky.addEventListener('click', () => { v.state.fly = skyTarget(v.state, levelOf(v.state.at)); v.state.frameTo = null; });
+  const onResize = () => askDraw(v);
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null;
+  ro?.observe(root);
+  window.addEventListener('resize', onResize);
+  v.unbind = () => { unbindCam(); ro?.disconnect(); window.removeEventListener('resize', onResize); };
+  sky.addEventListener('click', () => {
+    v.cameraMoved = true;
+    v.state.fly = forestSkyTarget(v.state, levelOf(v.state.at), v.forestSpan || 0, v.homeDistance);
+    v.state.frameTo = null;
+    askDraw(v);
+  });
   renderer.domElement.addEventListener('webglcontextlost', () => { if (view === v) fail(new Error('context lost')); });
   host.append(root);
-  startLoop(v);
+  askDraw(v);
   return v;
 }
 
 /**
  * @param {any} v
  */
-function startLoop(v) {
+function askDraw(v) {
+  if (view !== v || v.running) return;
   v.running = true;
   v.frame = requestAnimationFrame((now) => tick(v, now));
 }
@@ -304,17 +371,21 @@ function startLoop(v) {
  */
 function tick(v, now) {
   if (view !== v) return;
+  v.running = false;
   if (!viewShown(v.root)) {
-    v.running = false;
     v.last = 0;
     return;
   }
-  v.frame = requestAnimationFrame((next) => tick(v, next));
+  let again = false;
   try {
-    step(v, now);
+    again = step(v, now);
+    v.renderedOnce = true;
   } catch (error) {
     v.fail(error);
+    return;
   }
+  if (again) askDraw(v);
+  else v.last = 0;
 }
 
 /** @param {HTMLElement} el @param {string | null} key */
@@ -356,23 +427,47 @@ export function frameForestNew(input) {
     }
     document.documentElement.classList.add('forest-new-on');
   }
-  view.first = input.first;
+  if (view.first !== input.first) {
+    view.first = input.first;
+    view.needsDraw = true;
+  }
+  const minute = Math.floor(Date.now() / MINUTE) * MINUTE;
   const atMs = input.model?.atMs;
-  if (Number.isFinite(atMs)) view.state.goal = clamp((atMs - Math.floor(Date.now() / MINUTE) * MINUTE) / MINUTE, input.first, 0);
+  if (Number.isFinite(atMs)) {
+    const nextGoal = clamp((atMs - minute) / MINUTE, input.first, 0);
+    if (nextGoal !== view.state.goal) {
+      view.state.goal = nextGoal;
+      view.needsDraw = true;
+    }
+  }
   view.model = input.model || null;
   const nextModelFilter = filterSignature(input.model?.keptSessions ?? null);
   if (nextModelFilter !== view.modelFilterKey) {
     view.modelFilterKey = nextModelFilter;
     view.built = -Infinity;
+    view.modelDirty = true;
+    view.needsDraw = true;
     view.names.layAt = -Infinity;
+  }
+  const stamp = modelStamp(view.model, minute);
+  if (stamp !== view.modelStamp) {
+    view.modelStamp = stamp;
+    view.modelDirty = true;
+    view.needsDraw = true;
   }
   const light = !!input.model?.light;
   if (view.clearLight !== light) {
     view.clearLight = light;
-    view.renderer.setClearColor(new view.THREE.Color(groundColor()), 1);
+    view.renderer.setClearColor(clearColor(view.THREE), 1);
+    view.needsDraw = true;
   }
-  setNote(view.note, input.model?.note ?? null);
-  if (!view.running) startLoop(view);
+  const nextNote = input.model?.note ?? null;
+  if (nextNote !== view.lastNote) {
+    view.lastNote = nextNote;
+    setNote(view.note, nextNote);
+    view.needsDraw = true;
+  }
+  if (!view.renderedOnce || view.needsDraw || view.modelDirty) askDraw(view);
   return true;
 }
 
@@ -407,9 +502,11 @@ function buildModel(v, nowMs) {
   const placing = placingOf(m.crown, m.lives);
   v.places = adoptPlaces(v.places, chains.map((chain) => chain.map((l) => l.code)));
   if (v.state.pick) v.state.pick = lineageOf.get(v.state.pick) ?? v.state.pick;
-  const step = placesStep(v.places, placing, newcomers, fallback, GAP);
+  const scaledFallback = scaleForestPlaces(fallback, GAP);
+  const step = placesStep(v.places, placing, newcomers, scaledFallback, GAP);
   v.places = step.kept;
-  v.shownPlaces = step.shown;
+  const repoByRoot = new Map(chains.map((chain) => [chain[0].code, chain[0].sess?.repo || '']));
+  v.shownPlaces = separateProjectIslands(step.shown, repoByRoot);
   const text = placesToText(v.places);
   if (placing.save && text !== v.savedPlaces) {
     localStorage.setItem(PLACES_KEY, text);
@@ -417,7 +514,7 @@ function buildModel(v, nowMs) {
   }
   const columns = [];
   for (const chain of chains) {
-    const place = step.shown.get(chain[0].code);
+    const place = v.shownPlaces.get(chain[0].code);
     if (place) columns.push({ chain, place });
   }
   /** @type {Map<string, [number, number, number] | null>} */
@@ -441,7 +538,9 @@ function buildModel(v, nowMs) {
     `${l.code},${l.startMs},${l.endMs},${l.hibernatedMs},${l.wokenMs},${l.successorCode},${l.context.length},${l.activity.length},${colour.get(l.code)},${l.sess?.level}`).join('/')}`).join(';')}`;
   if (signature !== v.signature) {
     v.signature = signature;
-    const mesh = buildColumnsMesh(columns, { nowMs, from, rgbOf: (code) => colour.get(code) ?? null });
+    const mesh = v.columnsView.group.visible
+      ? buildColumnsMesh(columns, { nowMs, from, rgbOf: (code) => colour.get(code) ?? null })
+      : { vertices: new Float32Array(0), indices: new Uint32Array(0), glow: new Float32Array(0), glowIndices: new Uint32Array(0) };
     setColumns(v.columnsView, mesh, columns.length);
     v.columnsEpoch += 1;
     v.statesKey = '';
@@ -451,9 +550,23 @@ function buildModel(v, nowMs) {
   v.filterKey = filterSignature(v.keptColumns);
   v.columnsView.shared.uFilter.value = v.keptColumns ? 1 : 0;
   if (v.heads) v.heads.uniforms.uFilter.value = v.keptColumns ? 1 : 0;
-  buildMessagesOf(v, { chains, colour, placed: step.shown, minute: Math.floor(Date.now() / MINUTE) * MINUTE });
+  const minute = Math.floor(Date.now() / MINUTE) * MINUTE;
+  buildMessagesOf(v, { chains, colour, placed: v.shownPlaces, minute });
+  rebuildNeuralModel(v, { nowMs: minute, from, chains, placed: v.shownPlaces });
+  v.forestSpan = forestSpanOf(v.msg ? v.msg.islands : [], v.shownPlaces.values(), v.humanPlace ?? null);
+  v.homeDistance = forestHomeDistance(v.forestSpan);
+  if (!v.cameraMoved && !v.state.fly && !v.state.frameTo && v.state.zoomLeft === 0) {
+    v.state.d = v.homeDistance;
+    placeCamera(v);
+  }
   if (v.state.pick) v.state.pick = keptPick(v.state.pick, v.keptColumns, v.msg ? v.msg.threads : []);
 }
+
+/** @param {string} nextMode */
+export function setForestThreadsMode(nextMode) { applyThreadsMode(view, nextMode, () => { if (view) askDraw(view); }); }
+
+/** @param {{ threadsMode?: string, legendOpen?: boolean, hover?: string | null, hoverPos?: { x: number, y: number }, camera?: Record<string, number> }} opts */
+export function configureForestView(opts) { return applyForestConfigure(view, opts, () => { if (view) placeCamera(view); }, () => { if (view) askDraw(view); }); }
 
 export function reframeForest() {
   if (!view) return false;
@@ -462,6 +575,7 @@ export function reframeForest() {
   s.frameTo = null;
   s.zoomLeft = 0;
   s.zoomPivot = null;
+  askDraw(view);
   return true;
 }
 
@@ -472,6 +586,8 @@ export function closeForestNew() {
   cancelAnimationFrame(v.frame);
   v.unbind();
   disposeColumns(v.columnsView);
+  if (v.neural) disposeNeuralForest(v.neural);
+  if (v.hud) v.hud.dispose();
   if (v.msg) disposeMessages(v.msg);
   if (v.heads) disposeHeads(v.heads);
   v.names.layer.remove();
