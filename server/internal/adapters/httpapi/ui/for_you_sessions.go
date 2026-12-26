@@ -57,18 +57,17 @@ func (c *ForYouContextSessionJSON) SpacedSessionID() int64 { return c.SessionID 
 // ForYouSessionCards loads open compaction requests and context-measured
 // sessions for userID while reading installation declared models at most once.
 func (h *Handler) ForYouSessionCards(ctx context.Context, userID int64, now time.Time) ([]ForYouCompactionJSON, []ForYouContextSessionJSON) {
-	compRows := h.loadCompactionRows(ctx, userID)
-	ctxRows := h.loadContextSessionRows(ctx, userID)
-	mids := make([]int64, 0, len(compRows)+len(ctxRows))
-	for _, r := range compRows {
+	cards := h.loadSessionCardsData(ctx, userID)
+	mids := make([]int64, 0, len(cards.Compactions)+len(cards.ContextSessions))
+	for _, r := range cards.Compactions {
 		mids = append(mids, r.Measure.MachineID)
 	}
-	for _, r := range ctxRows {
+	for _, r := range cards.ContextSessions {
 		mids = append(mids, r.Measure.MachineID)
 	}
 	declared := h.declaredModelsOf(ctx, httpx.DedupePositiveIDsHTTP(mids))
-	compactions, bySession := buildForYouCompactions(now, compRows, declared)
-	contextSessions := buildForYouContextSessions(now, ctxRows, declared, bySession)
+	compactions, bySession := buildForYouCompactions(now, cards.Compactions, declared)
+	contextSessions := buildForYouContextSessions(now, cards.ContextSessions, declared, bySession)
 	return compactions, contextSessions
 }
 
@@ -112,15 +111,15 @@ func sessionMeasureView(now time.Time, m uiports.UIForYouSessionMeasure, used *i
 	})
 }
 
-func (h *Handler) loadCompactionRows(ctx context.Context, userID int64) []uiports.UIForYouCompactionRow {
+func (h *Handler) loadSessionCardsData(ctx context.Context, userID int64) uiports.UIForYouSessionCardsData {
 	if h.deps.UI == nil {
-		return nil
+		return uiports.UIForYouSessionCardsData{}
 	}
-	list, err := h.deps.UI.ListForYouCompactions(ctx, userID)
+	data, err := h.deps.UI.ListForYouSessionCards(ctx, userID)
 	if err != nil {
-		return nil
+		return uiports.UIForYouSessionCardsData{}
 	}
-	return list
+	return data
 }
 
 func decodeNonEmptyJSONString(raw json.RawMessage) *string {
@@ -202,15 +201,4 @@ func buildForYouContextSessions(now time.Time, list []uiports.UIForYouContextSes
 		out = append(out, cards[i].card)
 	}
 	return out
-}
-
-func (h *Handler) loadContextSessionRows(ctx context.Context, userID int64) []uiports.UIForYouContextSessionRow {
-	if h.deps.UI == nil {
-		return nil
-	}
-	list, err := h.deps.UI.ListForYouContextSessions(ctx, userID)
-	if err != nil {
-		return nil
-	}
-	return list
 }

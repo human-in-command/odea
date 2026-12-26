@@ -35,19 +35,41 @@ func (r *UIRepo) getForYou(ctx context.Context, userID int64, platformAdmin bool
 		Drifts:             make([]uiports.UIProjectDrift, 0),
 	}
 
-	// The newcomer guide stays until an agent has replied to the user.
-	guide, err := r.loadNewcomerGuide(ctx, userID)
+	silentCutoff := now.UTC().Add(-time.Duration(domain.HandoffDefaultReturnDelayMins * float64(time.Minute)))
+	rows, err := r.q(ctx).Query(ctx, forYouMainQuery(), userID, silentCutoff, forYouUnseenHandoffsScanLimit, platformAdmin, includeAlerts, now.UTC())
 	if err != nil {
-		return uiports.UIForYouData{}, err
+		return uiports.UIForYouData{}, fmt.Errorf("query for you: %w", err)
 	}
-	out.Guide = guide
+	defer rows.Close()
 
-	// 1. Open requests targeting the user's human agents in visible open threads.
-	items, foreignReqs, foreignAgentIDs, err := r.loadForYouPendingRequests(ctx, userID)
-	if err != nil {
-		return uiports.UIForYouData{}, err
+	var (
+		agentReplied    bool
+		foreignReqs     []forYouPendingReqMeta
+		foreignAgentIDs []int64
+	)
+	for rows.Next() {
+		replied, err := r.appendForYouMainRow(rows, userID, now, &out, &foreignReqs, &foreignAgentIDs)
+		if err != nil {
+			return uiports.UIForYouData{}, err
+		}
+		if replied {
+			agentReplied = true
+		}
 	}
-	out.PendingRequests = items
+	if err := rows.Err(); err != nil {
+		return uiports.UIForYouData{}, fmt.Errorf("iterate for you: %w", err)
+	}
+	rows.Close()
+
+	// The newcomer guide stays until an agent has replied to the user.
+	if !agentReplied {
+		guide, err := r.loadNewcomerGuide(ctx, userID)
+		if err != nil {
+			return uiports.UIForYouData{}, err
+		}
+		out.Guide = guide
+	}
+
 	r.applyForYouPublicRequestNames(ctx, out.PendingRequests, foreignReqs, foreignAgentIDs, userID, now)
 	visible := out.PendingRequests[:0]
 	for _, q := range out.PendingRequests {
@@ -56,42 +78,198 @@ func (r *UIRepo) getForYou(ctx context.Context, userID int64, platformAdmin bool
 		}
 	}
 	out.PendingRequests = visible
-
-	// 2. Pending machine enrollments (platform administrators only).
-	if platformAdmin {
-		enrollments, err := r.loadForYouPendingEnrollments(ctx, now)
-		if err != nil {
-			return uiports.UIForYouData{}, err
-		}
-		out.PendingEnrollments = enrollments
-	}
-
-	// 3. Unresolved project alerts for the user (skipped when ProjectsService loads them).
-	if includeAlerts {
-		alerts, err := r.loadForYouProjectAlerts(ctx, userID)
-		if err != nil {
-			return uiports.UIForYouData{}, err
-		}
-		out.ProjectAlerts = alerts
-	}
-
-	// 4. Unseen abandoned handoffs and silent completed handoffs for the user.
-	handoffs, err := r.loadForYouUnseenHandoffs(ctx, userID, now)
-	if err != nil {
-		return uiports.UIForYouData{}, err
-	}
-	out.UnseenHandoffs = handoffs
-
-	// 5. Unresolved project drifts for direct GetForYou callers.
-	if includeAlerts {
-		drifts, err := r.loadForYouProjectDrifts(ctx, userID)
-		if err != nil {
-			return uiports.UIForYouData{}, err
-		}
-		out.Drifts = drifts
-	}
-
 	return out, nil
+}
+
+type forYouMainScanRow struct {
+	section                    string
+	ord, id1, id2, id3, id4    int64
+	opt1                       *int64
+	i1, i2, i3                 *int
+	b1, b2, b3, b4             bool
+	ts1, ts2, ts3, ts4, ts5    *time.Time
+	s1, s2, s3, s4, s5, s6, s7 *string
+	s8, s9, s10, s11, s12, s13 *string
+	j1, j2                     []byte
+	arr1                       []string
+}
+
+func (r *UIRepo) appendForYouMainRow(
+	rows pgx.Rows,
+	userID int64,
+	now time.Time,
+	out *uiports.UIForYouData,
+	foreignReqs *[]forYouPendingReqMeta,
+	foreignAgentIDs *[]int64,
+) (bool, error) {
+	var row forYouMainScanRow
+	if err := rows.Scan(
+		&row.section, &row.ord, &row.id1, &row.id2, &row.id3, &row.id4, &row.opt1,
+		&row.i1, &row.i2, &row.i3, &row.b1, &row.b2, &row.b3, &row.b4,
+		&row.ts1, &row.ts2, &row.ts3, &row.ts4, &row.ts5,
+		&row.s1, &row.s2, &row.s3, &row.s4, &row.s5, &row.s6, &row.s7,
+		&row.s8, &row.s9, &row.s10, &row.s11, &row.s12, &row.s13,
+		&row.j1, &row.j2, &row.arr1,
+	); err != nil {
+		return false, fmt.Errorf("scan for you row: %w", err)
+	}
+	switch row.section {
+	case "guide_replied":
+		return row.b1, nil
+	case "request":
+		return false, appendForYouMainRequest(row, userID, out, foreignReqs, foreignAgentIDs)
+	case "enrollment":
+		out.PendingEnrollments = append(out.PendingEnrollments, domain.Enrollment{
+			ID:              row.id1,
+			OwnerUserID:     row.opt1,
+			DeviceCodeHash:  derefText(row.s1),
+			UserCode:        derefText(row.s2),
+			MachineName:     derefText(row.s3),
+			Account:         derefText(row.s4),
+			Kind:            derefText(row.s5),
+			State:           derefText(row.s6),
+			RequestedAt:     derefTime(row.ts1),
+			ExpiresAt:       derefTime(row.ts2),
+			RequestedIP:     derefText(row.s7),
+			IntervalSeconds: derefInt(row.i1),
+			LastPollAt:      row.ts3,
+			PollsCount:      derefInt(row.i2),
+			DecidedAt:       row.ts4,
+			DecidedBy:       derefText(row.s8),
+			DecisionNote:    derefText(row.s9),
+			ReplaceActive:   row.b1,
+			DeliveredAt:     row.ts5,
+		})
+	case "handoff":
+		appendForYouMainHandoff(row, now, out)
+	case "alert":
+		out.ProjectAlerts = append(out.ProjectAlerts, uiports.UIProjectAlert{
+			ID:             row.id1,
+			RepositoryID:   row.id2,
+			RepositoryKey:  derefText(row.s1),
+			RepositoryName: derefText(row.s2),
+			Spaces:         row.arr1,
+			AllSpaces:      row.b1,
+			Kind:           derefText(row.s3),
+			BaseVersion:    row.i1,
+			NewVersion:     row.i2,
+			ActorLabel:     derefText(row.s4),
+			Reason:         derefText(row.s5),
+			CreatedAt:      derefTime(row.ts1),
+		})
+	case "drift":
+		out.Drifts = append(out.Drifts, uiports.UIProjectDrift{
+			ID:             row.id1,
+			RepositoryID:   row.id2,
+			RepositoryKey:  derefText(row.s1),
+			RepositoryName: derefText(row.s2),
+			Spaces:         row.arr1,
+			AllSpaces:      row.b1,
+			MachineID:      row.id3,
+			MachineName:    derefText(row.s3),
+			Kind:           derefText(row.s4),
+			Subject:        derefText(row.s5),
+			Summary:        derefText(row.s6),
+			DetectedAt:     derefTime(row.ts1),
+		})
+	}
+	return false, nil
+}
+
+func appendForYouMainRequest(
+	row forYouMainScanRow,
+	userID int64,
+	out *uiports.UIForYouData,
+	foreignReqs *[]forYouPendingReqMeta,
+	foreignAgentIDs *[]int64,
+) error {
+	confs, err := decodeCardInts(row.j2)
+	if err != nil {
+		return fmt.Errorf("decode confidences of request %d: %w", row.id1, err)
+	}
+	authorType := derefText(row.s2)
+	item := uiports.UIPendingRequest{
+		MessageID:         row.id1,
+		ThreadID:          row.id2,
+		ThreadSubject:     derefText(row.s1),
+		AuthorHandle:      derefText(row.s4),
+		AuthorAgentType:   authorType,
+		AuthorSessionCode: row.s5,
+		AuthorSessionRole: row.s6,
+		AuthorRepo:        row.s7,
+		Content:           derefText(row.s8),
+		Summary:           derefText(row.s9),
+		Options:           row.j1,
+		Recommended:       row.i2,
+		CreatedAt:         derefTime(row.ts1),
+		ReceivedAt:        row.ts2,
+		StartedAt:         row.ts3,
+		ETAMinutes:        row.i1,
+		RemindAt:          row.ts4,
+		Confidences:       confs,
+		Stakes:            derefText(row.s11),
+		ProjectName:       derefText(row.s12),
+		ColorSlot:         row.i3,
+		ColorHex:          derefText(row.s13),
+	}
+	if row.id3 > 0 && row.id4 > 0 && row.id4 != userID && !row.b1 && !domain.IsHumanAgentType(authorType) && !domain.IsGuestAgentType(authorType) {
+		*foreignReqs = append(*foreignReqs, forYouPendingReqMeta{
+			idx:       len(out.PendingRequests),
+			agentID:   row.id3,
+			teamID:    row.opt1,
+			agentType: authorType,
+			ownerName: derefText(row.s3),
+		})
+		*foreignAgentIDs = append(*foreignAgentIDs, row.id3)
+	}
+	out.PendingRequests = append(out.PendingRequests, item)
+	return nil
+}
+
+func appendForYouMainHandoff(row forYouMainScanRow, now time.Time, out *uiports.UIForYouData) {
+	if len(out.UnseenHandoffs) >= forYouUnseenHandoffsMax {
+		return
+	}
+	item := uiports.UIUnseenHandoff{
+		ID:                    row.id1,
+		SessionID:             row.id2,
+		SessionCode:           derefText(row.s1),
+		State:                 derefText(row.s2),
+		TriggerKind:           derefText(row.s3),
+		Reason:                derefText(row.s4),
+		RequestedAt:           derefTime(row.ts1),
+		AbandonedAt:           row.ts2,
+		DoneAt:                row.ts3,
+		SeenAt:                row.ts4,
+		SessionEnded:          row.b1,
+		LaterHandoffSucceeded: row.b2,
+		SuccessorSessionID:    row.opt1,
+		SuccessorEnded:        row.b3,
+		SuccessorWorked:       row.b4,
+	}
+	dec := domain.EvaluateForYouHandoffCard(domain.ForYouHandoffFacts{
+		State:                 item.State,
+		Seen:                  item.SeenAt != nil,
+		AbandonedAt:           item.AbandonedAt,
+		DoneAt:                item.DoneAt,
+		SessionEnded:          item.SessionEnded,
+		LaterHandoffSucceeded: item.LaterHandoffSucceeded,
+		HasSuccessor:          item.SuccessorSessionID != nil,
+		SuccessorEnded:        item.SuccessorEnded,
+		SuccessorWorked:       item.SuccessorWorked,
+	}, now)
+	if !dec.Show {
+		return
+	}
+	item.Silent = dec.Silent
+	out.UnseenHandoffs = append(out.UnseenHandoffs, item)
+}
+
+func derefInt(v *int) int {
+	if v == nil {
+		return 0
+	}
+	return *v
 }
 
 type forYouPendingReqMeta struct {
@@ -148,47 +326,6 @@ const forYouQuestionJoinsSQL = `
 		  AND (am.owner_user_id = $1 OR am.owner_user_id IS NULL)
 		  AND aa.repo NOT IN ('', 'aucun')
 `
-
-func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([]uiports.UIPendingRequest, []forYouPendingReqMeta, []int64, error) {
-	items := make([]uiports.UIPendingRequest, 0)
-	reqRows, err := r.q(ctx).Query(ctx, `
-		SELECT DISTINCT ON (m.id) `+forYouQuestionColumnsSQL+forYouQuestionJoinsSQL+`
-		WHERE m.kind IN ('request', 'demande')
-		  AND m.deleted_at IS NULL
-		  AND m.withdrawn_at IS NULL
-		  AND t.state IN ('open', 'ouvert')
-		  AND rs.done_at IS NULL
-		  AND ta.agent_type = 'human'
-		  AND (ta.user_id = $1 OR (t.owner_user_id = $1 AND ta.user_id IS NULL))
-		  AND `+uiUserSeesThreadSQL+`
-		ORDER BY m.id ASC, ta.id ASC
-		LIMIT 100
-	`, userID)
-	if err != nil {
-		return nil, nil, nil, fmt.Errorf("query pending requests: %w", err)
-	}
-	defer reqRows.Close()
-
-	var foreignReqs []forYouPendingReqMeta
-	var foreignAgentIDs []int64
-	for reqRows.Next() {
-		item, foreign, err := scanForYouQuestion(reqRows, userID)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		if foreign != nil {
-			foreign.idx = len(items)
-			foreignReqs = append(foreignReqs, *foreign)
-			foreignAgentIDs = append(foreignAgentIDs, foreign.agentID)
-		}
-		items = append(items, item)
-	}
-	if err := reqRows.Err(); err != nil {
-		return nil, nil, nil, fmt.Errorf("iterate pending requests: %w", err)
-	}
-
-	return items, foreignReqs, foreignAgentIDs, nil
-}
 
 // scanForYouQuestion reads forYouQuestionColumnsSQL, then the columns of extra.
 // The meta is set when the author is another person's agent, whose name the
@@ -281,49 +418,6 @@ func (r *UIRepo) applyForYouPublicRequestNames(ctx context.Context, items []uipo
 			it.AuthorRef = ref
 		}
 	}
-}
-
-func (r *UIRepo) loadForYouPendingEnrollments(ctx context.Context, now time.Time) ([]domain.Enrollment, error) {
-	enrollments := make([]domain.Enrollment, 0)
-	enrRows, err := r.q(ctx).Query(ctx, `
-		SELECT id, owner_user_id, device_code_hash, user_code, machine_name,
-		       account, kind, state, requested_at, expires_at, requested_ip,
-		       interval_seconds, last_poll_at, polls_count, decided_at,
-		       decided_by, decision_note, replace_active, delivered_at
-		FROM enrollments
-		WHERE state = 'pending' AND expires_at > $1
-		ORDER BY requested_at DESC
-		LIMIT 50
-	`, now.UTC())
-	if err != nil {
-		return nil, fmt.Errorf("query pending enrollments: %w", err)
-	}
-	defer enrRows.Close()
-
-	for enrRows.Next() {
-		var (
-			e                                             domain.Enrollment
-			account, requestedIP, decidedBy, decisionNote *string
-		)
-		if err := enrRows.Scan(
-			&e.ID, &e.OwnerUserID, &e.DeviceCodeHash, &e.UserCode, &e.MachineName,
-			&account, &e.Kind, &e.State, &e.RequestedAt, &e.ExpiresAt, &requestedIP,
-			&e.IntervalSeconds, &e.LastPollAt, &e.PollsCount, &e.DecidedAt,
-			&decidedBy, &decisionNote, &e.ReplaceActive, &e.DeliveredAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan pending enrollment: %w", err)
-		}
-		e.Account = derefText(account)
-		e.RequestedIP = derefText(requestedIP)
-		e.DecidedBy = derefText(decidedBy)
-		e.DecisionNote = derefText(decisionNote)
-		enrollments = append(enrollments, e)
-	}
-	if err := enrRows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate pending enrollments: %w", err)
-	}
-
-	return enrollments, nil
 }
 
 func (r *UIRepo) loadForYouProjectAlerts(ctx context.Context, userID int64) ([]uiports.UIProjectAlert, error) {
@@ -436,90 +530,3 @@ const forYouUnseenHandoffsQuery = `
 		ORDER BY h.requested_at DESC
 		LIMIT $3
 `
-
-func (r *UIRepo) loadForYouUnseenHandoffs(ctx context.Context, userID int64, now time.Time) ([]uiports.UIUnseenHandoff, error) {
-	silentCutoff := now.UTC().Add(-time.Duration(domain.HandoffDefaultReturnDelayMins * float64(time.Minute)))
-	handoffs := make([]uiports.UIUnseenHandoff, 0)
-	handoffRows, err := r.q(ctx).Query(ctx, forYouUnseenHandoffsQuery, userID, silentCutoff, forYouUnseenHandoffsScanLimit)
-	if err != nil {
-		return nil, fmt.Errorf("query unseen handoffs: %w", err)
-	}
-	defer handoffRows.Close()
-
-	for handoffRows.Next() {
-		var (
-			item   uiports.UIUnseenHandoff
-			reason *string
-		)
-		if err := handoffRows.Scan(
-			&item.ID, &item.SessionID, &item.SessionCode, &item.State,
-			&item.TriggerKind, &reason, &item.RequestedAt, &item.AbandonedAt, &item.DoneAt, &item.SeenAt,
-			&item.SessionEnded, &item.LaterHandoffSucceeded,
-			&item.SuccessorSessionID, &item.SuccessorEnded, &item.SuccessorWorked,
-		); err != nil {
-			return nil, fmt.Errorf("scan unseen handoff: %w", err)
-		}
-		item.Reason = derefText(reason)
-		dec := domain.EvaluateForYouHandoffCard(domain.ForYouHandoffFacts{
-			State:                 item.State,
-			Seen:                  item.SeenAt != nil,
-			AbandonedAt:           item.AbandonedAt,
-			DoneAt:                item.DoneAt,
-			SessionEnded:          item.SessionEnded,
-			LaterHandoffSucceeded: item.LaterHandoffSucceeded,
-			HasSuccessor:          item.SuccessorSessionID != nil,
-			SuccessorEnded:        item.SuccessorEnded,
-			SuccessorWorked:       item.SuccessorWorked,
-		}, now)
-		if !dec.Show {
-			continue
-		}
-		item.Silent = dec.Silent
-		handoffs = append(handoffs, item)
-		if len(handoffs) >= forYouUnseenHandoffsMax {
-			break
-		}
-	}
-	if err := handoffRows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate unseen handoffs: %w", err)
-	}
-
-	return handoffs, nil
-}
-
-func (r *UIRepo) loadForYouProjectDrifts(ctx context.Context, userID int64) ([]uiports.UIProjectDrift, error) {
-	drifts := make([]uiports.UIProjectDrift, 0)
-	driftRows, err := r.q(ctx).Query(ctx, `
-		SELECT d.id, d.repository_id, r.canonical_key, r.display_name,
-		       ARRAY(SELECT s.key FROM repository_spaces rs JOIN spaces s ON s.id = rs.space_id WHERE rs.repository_id = r.id ORDER BY s.key ASC),
-		       r.all_spaces,
-		       d.machine_id, m.name, d.kind, d.subject, d.summary, d.detected_at
-		FROM repository_drifts d
-		JOIN repositories r ON r.id = d.repository_id
-		JOIN machines m ON m.id = d.machine_id
-		WHERE d.owner_user_id = $1 AND d.resolved_at IS NULL
-		ORDER BY d.detected_at DESC
-		LIMIT 100
-	`, userID)
-	if err != nil {
-		return nil, fmt.Errorf("query project drifts: %w", err)
-	}
-	defer driftRows.Close()
-
-	for driftRows.Next() {
-		var item uiports.UIProjectDrift
-		if err := driftRows.Scan(
-			&item.ID, &item.RepositoryID, &item.RepositoryKey, &item.RepositoryName, &item.Spaces, &item.AllSpaces,
-			&item.MachineID, &item.MachineName, &item.Kind, &item.Subject,
-			&item.Summary, &item.DetectedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan project drift: %w", err)
-		}
-		drifts = append(drifts, item)
-	}
-	if err := driftRows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate project drifts: %w", err)
-	}
-
-	return drifts, nil
-}

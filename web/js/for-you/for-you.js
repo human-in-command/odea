@@ -3,7 +3,6 @@ import { $, $$, ago, all, api, afterAction, clear, errorBox, fmtHM, h, doSession
 import { unreadSentence } from '../core/unread-pure.js';
 import { appEl, current, getCurrentUser } from '../shell/state.js';
 import { welcomeName } from '../threads/newcomer-guide-pure.js';
-import { createRereadGate } from '../core/change-pure.js';
 import { applyForYouValues, concerns, forYouSessionIds } from '../core/session-values-pure.js';
 import { tracked } from '../threads/thread-cards.js';
 import { contextAlerts } from '../sessions/sessions-pure.js';
@@ -29,6 +28,7 @@ import { newcomerGuide } from '../threads/newcomer-guide.js';
 import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
 import { place } from './for-you-threads.js';
 import { createHeldPaint } from './for-you-paint-pure.js';
+import { createForYouRefreshCoalescer } from './for-you-refresh-pure.js';
 import { afterCard, drawCard } from './for-you-card.js';
 import { followPile, travelPile, followingRow, leaveFor, deferLeave, settleQuestion, offerLaterUndo, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle, move } from './for-you-frieze.js';
 import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
@@ -179,14 +179,10 @@ function write(/** @type {HTMLElement} */ node, /** @type {string} */ text) {
  * @param {unknown} [options]
  * @param {unknown} [ready]
  */
-export async function refreshForYou(navigation, options, ready) {
+async function executeRefreshForYou(navigation, options, ready) {
   const opts = /** @type {import('../core/core-pure.js').ReadOptions | undefined} */ (options);
   if (document.hidden || /** @type {HTMLElement} */ (appEl).hidden) return;
   const seq = ++ptState.seq;
-  if (navigation === true && ptData && !ptState.stale && !ptBusy(true)) {
-    renderForYou(true);
-    navigation = undefined;
-  }
   /** @type {Payload & {code_to_set?: string}} */
   let data;
   try {
@@ -236,10 +232,30 @@ export async function refreshForYou(navigation, options, ready) {
   else { ptUpdateOnPlace(); topPaint.request(); }
 }
 
+const refreshCoalescer = createForYouRefreshCoalescer({
+  run: (navigation, options, ready) => executeRefreshForYou(navigation, options, ready),
+  hidden: () => document.hidden || /** @type {HTMLElement} */ (appEl).hidden,
+});
+
+/**
+ * @param {Navigation} [navigation]
+ * @param {unknown} [options]
+ * @param {unknown} [ready]
+ */
+export async function refreshForYou(navigation, options, ready) {
+  if (document.hidden || /** @type {HTMLElement} */ (appEl).hidden) return;
+  if (navigation === true && ptData && !ptState.stale && !ptBusy(true)) {
+    renderForYou(true);
+    navigation = undefined;
+  }
+  return refreshCoalescer.request(navigation, options, ready);
+}
+
 // The lock screen does not reload the page: nothing read or drawn here outlives the session.
 // A read still in flight is dropped too.
 export function forgetForYou() {
   ptState.seq++;
+  refreshCoalescer.reset();
   ptData = null;
   ptState.data = null;
   ptState.readAt = null;
@@ -256,9 +272,8 @@ const topPaint = createHeldPaint({
   paint: () => { if (ptData) renderForYou(false, ptParts()); },
 });
 
-const forYouGate = createRereadGate({ run: () => refreshForYou('geste') });
 afterAction('pourtoi', (/** @type {import('../core/change-pure.js').ChangeScope} */ scope) => {
-  if (concerns(scope, forYouSessionIds(ptData))) forYouGate.request(scope);
+  if (concerns(scope, forYouSessionIds(ptData))) refreshCoalescer.requestFromChange(scope);
 });
 
 const askedSessions = new Set();
@@ -270,7 +285,7 @@ addEventListener('odea:values', (ev) => {
     updateForYouGauges(ptData);
     if (ptState.sigRendered !== null) ptState.sigRendered.top = ptTopPart();
   }
-  if (reread) forYouGate.request({ threads: false, pourtoi: true, sessions: false, network: false, thread: null, stream: true });
+  if (reread) refreshCoalescer.requestFromChange({ threads: false, pourtoi: true, sessions: false, network: false, thread: null, stream: true });
 });
 
 /**
@@ -491,6 +506,6 @@ window.matchMedia(FRIEZE_QUERY).addEventListener('change', () => {
 });
 
 // Keep filter-change reload quiet so switched-in questions do not notify.
-addEventListener('odea:context-filter', () => { forgetFrieze(); ptState.sigRendered = null; ptState.first = true; ptState.stale = true; refreshForYou('geste'); });
+addEventListener('odea:context-filter', () => { forgetFrieze(); ptState.seq++; ptState.sigRendered = null; ptState.first = true; ptState.stale = true; refreshForYou('geste'); });
 addEventListener('odea:spaces-loaded', refreshForYouSpaceBadges);
 addEventListener('odea:lang', refreshForYouSpaceBadges);

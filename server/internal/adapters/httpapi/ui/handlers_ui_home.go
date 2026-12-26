@@ -107,6 +107,7 @@ func (h *Handler) handleUIForYou(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	timer.Describe("context", contextMode)
 	var data uiports.UIForYouData
 	if h.deps.HasProjects && actor.UserID > 0 {
 		data, err = h.deps.UI.GetForYouWithoutAlerts(r.Context(), actor)

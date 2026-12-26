@@ -99,29 +99,30 @@ func (h *Handler) BuildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 		h.loadForYouDatabaseSections(ctx, actor, now, &s, timer)
 	}
 	h.applyForYouSpaces(ctx, actor.UserID, &s)
+	timer.Mark("spaces")
 	return h.forYouPayload(ctx, actor, data, &s)
 }
 
 // loadForYouDatabaseSections fills the sections read from the database.
 func (h *Handler) loadForYouDatabaseSections(ctx context.Context, actor domain.Actor, now time.Time, s *forYouSections, timer *httpx.StageTimer) {
 	s.threads = h.forYouThreads(ctx, actor)
-	timer.Mark("sections")
+	timer.Mark("threads")
 	s.documents, s.decks = h.loadForYouDocumentsAndDecks(ctx, actor.UserID, now)
 	timer.Mark("documents_decks")
-	s.joinRequests = h.LoadForYouJoinRequests(ctx, actor.UserID, now)
-	timer.Mark("join_requests")
-	h.loadForYouSimpleSections(ctx, actor.UserID, s)
+	h.loadForYouSections(ctx, actor.UserID, now, s)
 	s.compactions, s.contextSessions = h.ForYouSessionCards(ctx, actor.UserID, now)
-	s.permissions = h.forYouPermissions(ctx, actor.UserID, now)
 	s.launchConsents = h.forYouLaunchConsents(ctx, actor.UserID)
+	timer.Mark("sections")
 }
 
-func (h *Handler) loadForYouSimpleSections(ctx context.Context, userID int64, s *forYouSections) {
+func (h *Handler) loadForYouSections(ctx context.Context, userID int64, now time.Time, s *forYouSections) {
 	if h.deps.UI == nil {
+		s.permissions = h.appendPermissionWaitCards(ctx, userID, nil)
 		return
 	}
-	raw, err := h.deps.UI.ListForYouSimpleSections(ctx, userID)
+	raw, err := h.deps.UI.ListForYouSections(ctx, userID, now.Add(-48*time.Hour), now)
 	if err != nil {
+		s.permissions = h.appendPermissionWaitCards(ctx, userID, nil)
 		return
 	}
 	s.newLogins = mapForYouNewLogins(raw.NewLogins)
@@ -129,6 +130,8 @@ func (h *Handler) loadForYouSimpleSections(ctx context.Context, userID int64, s 
 	s.disconnections = mapForYouDisconnections(raw.Disconnections)
 	s.pendingInvites = mapForYouAgentInvites(raw.PendingInvites)
 	s.gatewayProposals = mapForYouGatewayProposals(raw.GatewayProposal)
+	s.joinRequests = h.buildForYouJoinRequests(ctx, userID, raw.JoinRequests)
+	s.permissions = h.buildForYouPermissions(ctx, userID, raw.OpenPermissions)
 }
 
 // forYouPayload assembles the For You payload: the lists, their badge count,

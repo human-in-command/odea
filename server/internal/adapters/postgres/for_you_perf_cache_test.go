@@ -106,9 +106,8 @@ func TestUIRepoLoadProjectIndexSharesReqcacheWithPublicNames(t *testing.T) {
 	}
 }
 
-// TestForYouBatchedQueriesParityAndCeiling verifies query ceilings with dbtrace.WithCounter
-// and strict scope/sorting parity for the batched For You queries: ForYouAlerts,
-// ListAgentAvailabilityRefsByTeams, LoadDeckNewsBulk, and ListForYouSimpleSections.
+// TestForYouBatchedQueriesParityAndCeiling verifies query ceilings and scope parity
+// for ForYouAlerts, ListAgentAvailabilityRefsByTeams, LoadDeckNewsBulk, and For You queries.
 func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -241,27 +240,91 @@ func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 		t.Fatalf("unexpected deck news: %+v", got)
 	}
 
-	// 4. Consolidated ListForYouSimpleSections (1 query instead of 5), with owner & thread visibility scoping.
+	// 4. Consolidated ListForYouSections (1 query for simple sections + join requests + open permissions).
 	mustExec(`INSERT INTO tool_connections (machine_id, tool, state, reconnect, reason, updated_at) VALUES ($1, 'claude-code', 'disconnected', TRUE, 'auth', $2), ($3, 'gemini', 'disconnected', TRUE, 'other', $2)`, machOwner, now, machOther)
 	mustExec(`INSERT INTO pending_agent_invites (thread_id, team_id, target_agent_id, owner_user_id, requester_handle, reason, state, created_at) VALUES ($1, $2, $3, $4, 'other@box', 'help', 'pending', $5), ($6, $2, $7, $8, 'x@box', 'other', 'pending', $5)`, thOwn, team1, ownerAgent, owner, now, thOther, foreign1, other)
 	mustExec(`INSERT INTO gateway_proposals (thread_id, name, duration_h, include_history, requester_handle, state, action, permissions, created_at) VALUES ($1, 'gw-own', 24, TRUE, 'own@box', 'pending', 'create', 'read_write', $2), ($3, 'gw-other', 24, TRUE, 'other@box', 'pending', 'create', 'read_write', $2)`, thOwn, now, thOther)
 	mustExec(`INSERT INTO ui_logins (user_id, at, ok, ip, origin, browser, new_ip, method) VALUES ($1, $3, TRUE, '192.0.2.10', 'lan', 'Firefox', TRUE, 'code'), ($2, $3, TRUE, '192.0.2.11', 'lan', 'Firefox', TRUE, 'code')`, owner, other, now)
 	mustExec(`INSERT INTO ui_factor_alerts (user_id, at, action, kind, label, ip, origin, browser) VALUES ($1, $3, 'added', 'passkey', 'Key A', '192.0.2.10', 'lan', 'Firefox'), ($2, $3, 'added', 'passkey', 'Key B', '192.0.2.11', 'lan', 'Firefox')`, owner, other, now)
 
+	sessOwn := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at) VALUES ($1, 'fyow1', 'codex', 'push', $2, $2) RETURNING id`, ownerAgent, now)
+	sessOther := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at) VALUES ($1, 'fyot1', 'claude', 'push', $2, $2) RETURNING id`, foreign1, now)
+	mustExec(`INSERT INTO entry_requests (thread_id, agent_id, session_id, reason, created_at) VALUES ($1, $2, $3, 'Need access', $4)`, thOwn, ownerAgent, sessOwn, now)
+	mustExec(`INSERT INTO permission_requests (request_id, machine_id, session_id, kind, tool, state, since, expires_on, created_at) VALUES ('perm-own', $1, $2, 'tool', 'bash', 'open', $3, $4, $3), ('perm-other', $5, $6, 'tool', 'bash', 'open', $3, $4, $3)`, machOwner, sessOwn, now, now.Add(time.Hour), machOther, sessOther)
+
 	secCtx, secCounter := dbtrace.WithCounter(ctx)
-	sections, err := uiRepo.ListForYouSimpleSections(secCtx, owner)
+	sections, err := uiRepo.ListForYouSections(secCtx, owner, now.Add(-48*time.Hour), now)
 	if err != nil {
-		t.Fatalf("ListForYouSimpleSections: %v", err)
+		t.Fatalf("ListForYouSections: %v", err)
 	}
 	if secCounter.Count() != 1 {
-		t.Fatalf("ListForYouSimpleSections issued %d queries, want 1", secCounter.Count())
+		t.Fatalf("ListForYouSections issued %d queries, want 1", secCounter.Count())
 	}
 	if len(sections.Disconnections) != 1 || sections.Disconnections[0].MachineID != machOwner ||
 		len(sections.PendingInvites) != 1 || sections.PendingInvites[0].ThreadID != thOwn ||
 		len(sections.GatewayProposal) != 1 || sections.GatewayProposal[0].Name != "gw-own" ||
 		len(sections.NewLogins) != 1 || sections.NewLogins[0].IP != "192.0.2.10" ||
-		len(sections.FactorChanges) != 1 || sections.FactorChanges[0].Label != "Key A" {
-		t.Fatalf("unexpected simple sections or leaked other-user item: %+v", sections)
+		len(sections.FactorChanges) != 1 || sections.FactorChanges[0].Label != "Key A" ||
+		len(sections.JoinRequests) != 1 || sections.JoinRequests[0].ThreadID != thOwn ||
+		len(sections.OpenPermissions) != 1 || sections.OpenPermissions[0].RequestID != "perm-own" {
+		t.Fatalf("unexpected sections or leaked other-user item: %+v", sections)
+	}
+
+	// 5. Consolidated ListForYouSessionCards (1 query instead of 2).
+	mustExec(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, requested_at) VALUES ($1, $2, 'operator', 'fy-owner@odea', 1, 'requested', $3)`, domain.ActionTypeSessionCompact, sessOwn, now)
+	mustExec(`INSERT INTO session_metrics (session_id, context_used, context_max, measured_at) VALUES ($1, 42000, 100000, $2)`, sessOwn, now)
+
+	scCtx, scCounter := dbtrace.WithCounter(ctx)
+	sessionCards, err := uiRepo.ListForYouSessionCards(scCtx, owner)
+	if err != nil {
+		t.Fatalf("ListForYouSessionCards: %v", err)
+	}
+	if scCounter.Count() != 1 {
+		t.Fatalf("ListForYouSessionCards issued %d queries, want 1", scCounter.Count())
+	}
+	if len(sessionCards.Compactions) != 1 || sessionCards.Compactions[0].SessionID != sessOwn ||
+		len(sessionCards.ContextSessions) != 1 || sessionCards.ContextSessions[0].SessionID != sessOwn {
+		t.Fatalf("unexpected session cards: %+v", sessionCards)
+	}
+
+	// 6. Consolidated ListForYouOpenThreadCards (1 query instead of 4 when no attachment reply).
+	mustExec(`INSERT INTO thread_participants (thread_id, agent_id, role, joined_at) VALUES ($1, $2, 'member', $3), ($1, $4, 'member', $3)`, thOwn, humanOwner, now, ownerAgent)
+	mustExec(`INSERT INTO wakeups (thread_id, number, body, first_fire_at, ends_at, next_fire_at, set_by_agent, set_at, state) VALUES ($1, 1, 'Check status', $2, $3, $2, $4, $5, 'active')`, thOwn, now.Add(time.Hour), now.Add(2*time.Hour), humanOwner, now)
+	msgOwn := one(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at) VALUES ($1, $2, 'message', $3, $4, 'Agent reply', $5) RETURNING id`, thOwn, owner, ownerAgent, sessOwn, now)
+	mustExec(`UPDATE threads SET last_message_id = $2 WHERE id = $1`, thOwn, msgOwn)
+
+	tcCtx, tcCounter := dbtrace.WithCounter(ctx)
+	threadCards, err := uiRepo.ListForYouOpenThreadCards(tcCtx, owner)
+	if err != nil {
+		t.Fatalf("ListForYouOpenThreadCards: %v", err)
+	}
+	if tcCounter.Count() != 1 {
+		t.Fatalf("ListForYouOpenThreadCards issued %d queries, want 1", tcCounter.Count())
+	}
+	if len(threadCards.Threads) != 1 || threadCards.Threads[0].ID != thOwn ||
+		threadCards.NextWakeups[thOwn].Body != "Check status" ||
+		len(threadCards.LastVisible) != 1 || threadCards.LastVisible[0].MessageID != msgOwn ||
+		len(threadCards.Excerpts) != 1 || threadCards.Excerpts[0].MessageID != msgOwn {
+		t.Fatalf("unexpected open thread cards: %+v", threadCards)
+	}
+
+	// 7. Consolidated GetForYouWithoutAlerts (1 query for established user without foreign requests).
+	reqMsg := one(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, options, created_at) VALUES ($1, $2, 'request', $3, $4, 'Approve?', '["Yes","No"]'::jsonb, $5) RETURNING id`, thOwn, owner, ownerAgent, sessOwn, now)
+	mustExec(`INSERT INTO request_statuses (message_id, agent_id) VALUES ($1, $2)`, reqMsg, humanOwner)
+	mustExec(`INSERT INTO enrollments (owner_user_id, device_code_hash, user_code, machine_name, kind, state, requested_at, expires_at, requested_ip, interval_seconds) VALUES ($1, 'hash-1', 'ABC123', 'new-box', 'machine', 'pending', $2, $3, '192.0.2.20', 5)`, owner, now, now.Add(time.Hour))
+	mustExec(`INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, reason, requested_at, abandoned_at) VALUES ($1, $2, 'abandoned', 'operator', 'fy-owner@odea', $3, 'timeout', $4, $4)`, sessOwn, ownerAgent, owner, now)
+
+	fyCtx, fyCounter := dbtrace.WithCounter(ctx)
+	fyData, err := uiRepo.GetForYouWithoutAlerts(fyCtx, owner, true, now)
+	if err != nil {
+		t.Fatalf("GetForYouWithoutAlerts: %v", err)
+	}
+	if fyCounter.Count() != 1 {
+		t.Fatalf("GetForYouWithoutAlerts issued %d queries, want 1", fyCounter.Count())
+	}
+	if fyData.Guide != nil || len(fyData.PendingRequests) != 1 || fyData.PendingRequests[0].MessageID != reqMsg ||
+		len(fyData.PendingEnrollments) != 1 || len(fyData.UnseenHandoffs) != 1 {
+		t.Fatalf("unexpected GetForYouWithoutAlerts data: %+v", fyData)
 	}
 }
 

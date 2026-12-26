@@ -35,12 +35,19 @@ func (j *ForYouJoinRequestJSON) SpacedThreadID() int64 { return j.ThreadID }
 
 // LoadForYouJoinRequests reads unresolved join requests surfaced in For You.
 func (h *Handler) LoadForYouJoinRequests(ctx context.Context, userID int64, now time.Time) []ForYouJoinRequestJSON {
-	joinRequestsOut := make([]ForYouJoinRequestJSON, 0)
 	if h.deps.UI == nil {
-		return joinRequestsOut
+		return make([]ForYouJoinRequestJSON, 0)
 	}
-	rawList, err := h.deps.UI.ListForYouJoinRequests(ctx, userID, now.Add(-48*time.Hour))
+	sections, err := h.deps.UI.ListForYouSections(ctx, userID, now.Add(-48*time.Hour), now)
 	if err != nil {
+		return make([]ForYouJoinRequestJSON, 0)
+	}
+	return h.buildForYouJoinRequests(ctx, userID, sections.JoinRequests)
+}
+
+func (h *Handler) buildForYouJoinRequests(ctx context.Context, userID int64, rawList []uiports.UIForYouJoinRequestRow) []ForYouJoinRequestJSON {
+	joinRequestsOut := make([]ForYouJoinRequestJSON, 0, len(rawList))
+	if len(rawList) == 0 {
 		return joinRequestsOut
 	}
 	var foreignIDs []int64

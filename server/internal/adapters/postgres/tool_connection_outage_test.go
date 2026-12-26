@@ -59,7 +59,7 @@ func TestToolOutageOnlyForADisconnectedToolStillOnItsMachine(t *testing.T) {
 	}
 	check := func(when string, want int) {
 		t.Helper()
-		sections, err := forYou.ListForYouSimpleSections(ctx, owner)
+		sections, err := forYou.ListForYouSections(ctx, owner, now.Add(-48*time.Hour), now)
 		if err != nil {
 			t.Fatalf("%s: for you: %v", when, err)
 		}

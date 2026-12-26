@@ -13,173 +13,104 @@ import (
 
 var _ uiports.UIForYouSectionsRepository = (*UIRepo)(nil)
 
-func forYouSimpleSectionsQuery() string {
-	return `
-		SELECT section, ord, id, ref1, ref2, ref3, opt1, int_val, ts, b1, b2, s1, s2, s3, s4, s5, s6
-		FROM (
-			SELECT 'disconnect'::text AS section,
-			       row_number() OVER (ORDER BY COALESCE(tc.since, tc.updated_at) ASC, tc.machine_id ASC) AS ord,
-			       tc.machine_id AS id,
-			       0::bigint AS ref1, 0::bigint AS ref2, 0::bigint AS ref3,
-			       NULL::bigint AS opt1, 0 AS int_val,
-			       COALESCE(tc.since, tc.updated_at) AS ts,
-			       tc.reconnect AS b1, FALSE AS b2,
-			       m.name AS s1, tc.tool AS s2, COALESCE(tc.reason, '') AS s3,
-			       '' AS s4, '' AS s5, '' AS s6
-			FROM tool_connections tc
-			JOIN machines m ON m.id = tc.machine_id
-			WHERE ` + toolOutageSQL + `
-			  AND m.owner_user_id = $1
-			ORDER BY COALESCE(tc.since, tc.updated_at) ASC, tc.machine_id ASC
-			LIMIT 50
-		) AS disconn
-		UNION ALL
-		SELECT section, ord, id, ref1, ref2, ref3, opt1, int_val, ts, b1, b2, s1, s2, s3, s4, s5, s6
-		FROM (
-			SELECT 'invite'::text AS section,
-			       row_number() OVER (ORDER BY p.created_at DESC, p.id DESC) AS ord,
-			       p.id, p.thread_id AS ref1, p.team_id AS ref2, p.target_agent_id AS ref3,
-			       p.target_session_id AS opt1, 0 AS int_val,
-			       p.created_at AS ts,
-			       FALSE AS b1, FALSE AS b2,
-			       th.subject AS s1, tm.name AS s2, p.reason AS s3,
-			       a.name AS s4, m.name AS s5, p.requester_handle AS s6
-			FROM pending_agent_invites p
-			JOIN threads th ON th.id = p.thread_id
-			JOIN teams tm ON tm.id = p.team_id
-			JOIN agents a ON a.id = p.target_agent_id
-			JOIN machines m ON m.id = a.machine_id
-			WHERE p.owner_user_id = $1
-			  AND p.state = 'pending'
-			  AND th.state NOT IN ('archived', 'archive')
-			ORDER BY p.created_at DESC, p.id DESC
-			LIMIT 50
-		) AS invites
-		UNION ALL
-		SELECT section, ord, id, ref1, ref2, ref3, opt1, int_val, ts, b1, b2, s1, s2, s3, s4, s5, s6
-		FROM (
-			SELECT 'gateway'::text AS section,
-			       row_number() OVER (ORDER BY g.created_at DESC, g.id DESC) AS ord,
-			       g.id, g.thread_id AS ref1, COALESCE(g.target_gateway_id, 0) AS ref2, 0::bigint AS ref3,
-			       gw.read_up_to AS opt1, g.duration_h AS int_val,
-			       g.created_at AS ts,
-			       g.include_history AS b1, (g.target_gateway_id IS NOT NULL) AS b2,
-			       th.subject AS s1, g.name AS s2, g.permissions AS s3,
-			       g.requester_handle AS s4, g.action AS s5, '' AS s6
-			FROM gateway_proposals g
-			JOIN threads th ON th.id = g.thread_id
-			LEFT JOIN gateways gw ON gw.id = g.target_gateway_id
-			WHERE g.state = 'pending'
-			  AND th.state NOT IN ('archived', 'archive')
-			  AND ` + uiUserSeesThreadAliasSQL("th") + `
-			ORDER BY g.created_at DESC, g.id DESC
-			LIMIT 50
-		) AS gateways
-		UNION ALL
-		SELECT section, ord, id, ref1, ref2, ref3, opt1, int_val, ts, b1, b2, s1, s2, s3, s4, s5, s6
-		FROM (
-			SELECT 'login'::text AS section,
-			       row_number() OVER (ORDER BY at DESC, id DESC) AS ord,
-			       id, 0::bigint AS ref1, 0::bigint AS ref2, 0::bigint AS ref3,
-			       NULL::bigint AS opt1, 0 AS int_val,
-			       at AS ts,
-			       ok AS b1, new_ip AS b2,
-			       COALESCE(ip, '') AS s1, COALESCE(origin, '') AS s2, COALESCE(browser, '') AS s3,
-			       COALESCE(method, '') AS s4, '' AS s5, '' AS s6
-			FROM ui_logins
-			WHERE user_id = $1 AND ok = TRUE AND new_ip = TRUE AND seen_at IS NULL
-			ORDER BY at DESC, id DESC
-			LIMIT 20
-		) AS logins
-		UNION ALL
-		SELECT section, ord, id, ref1, ref2, ref3, opt1, int_val, ts, b1, b2, s1, s2, s3, s4, s5, s6
-		FROM (
-			SELECT 'factor'::text AS section,
-			       row_number() OVER (ORDER BY at DESC, id DESC) AS ord,
-			       id, 0::bigint AS ref1, 0::bigint AS ref2, 0::bigint AS ref3,
-			       NULL::bigint AS opt1, 0 AS int_val,
-			       at AS ts,
-			       FALSE AS b1, FALSE AS b2,
-			       COALESCE(ip, '') AS s1, COALESCE(origin, '') AS s2, COALESCE(browser, '') AS s3,
-			       action AS s4, kind AS s5, COALESCE(label, '') AS s6
-			FROM ui_factor_alerts
-			WHERE user_id = $1 AND seen_at IS NULL
-			ORDER BY at DESC, id DESC
-			LIMIT 20
-		) AS factors
-		ORDER BY section ASC, ord ASC
-	`
-}
-
-// ListForYouSimpleSections loads the five bounded per-user non-thread sections in one query.
-func (r *UIRepo) ListForYouSimpleSections(ctx context.Context, userID int64) (uiports.UIForYouSimpleSections, error) {
-	out := uiports.UIForYouSimpleSections{
-		Disconnections:  make([]uiports.UIForYouDisconnectionRow, 0),
-		PendingInvites:  make([]uiports.UIForYouAgentInviteRow, 0),
-		GatewayProposal: make([]uiports.UIForYouGatewayProposalRow, 0),
-		NewLogins:       make([]uiports.UIForYouLoginRow, 0),
-		FactorChanges:   make([]uiports.UIForYouFactorChangeRow, 0),
+// ListForYouSections loads non-thread sections, join requests, and open permissions in one query.
+func (r *UIRepo) ListForYouSections(ctx context.Context, userID int64, joinSince, now time.Time) (uiports.UIForYouSectionsData, error) {
+	out := uiports.UIForYouSectionsData{
+		UIForYouSimpleSections: uiports.UIForYouSimpleSections{
+			Disconnections:  make([]uiports.UIForYouDisconnectionRow, 0),
+			PendingInvites:  make([]uiports.UIForYouAgentInviteRow, 0),
+			GatewayProposal: make([]uiports.UIForYouGatewayProposalRow, 0),
+			NewLogins:       make([]uiports.UIForYouLoginRow, 0),
+			FactorChanges:   make([]uiports.UIForYouFactorChangeRow, 0),
+		},
 	}
-	rows, err := r.q(ctx).Query(ctx, forYouSimpleSectionsQuery(), userID)
+	rows, err := r.q(ctx).Query(ctx, forYouSectionsQuery(), userID, joinSince, now)
 	if err != nil {
-		return out, fmt.Errorf("list for-you simple sections: %w", err)
+		return out, fmt.Errorf("list for-you sections: %w", err)
 	}
 	defer rows.Close()
 
 	for rows.Next() {
-		appendForYouSimpleSectionRow(rows, &out)
+		if err := appendForYouSectionRow(rows, &out); err != nil {
+			return out, fmt.Errorf("scan for-you section row: %w", err)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return out, fmt.Errorf("iterate for-you sections: %w", err)
 	}
 	return out, nil
 }
 
-func appendForYouSimpleSectionRow(rows pgx.Rows, out *uiports.UIForYouSimpleSections) {
-	var (
-		section                   string
-		ord, id, ref1, ref2, ref3 int64
-		opt1                      *int64
-		intVal                    int
-		ts                        *time.Time
-		b1, b2                    bool
-		s1, s2, s3, s4, s5, s6    string
-	)
+type forYouSectionScanRow struct {
+	section                   string
+	ord, id, ref1, ref2, ref3 int64
+	opt1, opt2                *int64
+	intVal                    int
+	ts, ts2, ts3              *time.Time
+	b1, b2                    bool
+	s1, s2, s3, s4, s5, s6    string
+	s7, s8, s9                *string
+	s10, s11                  string
+	j1, j2                    []byte
+}
+
+func appendForYouSectionRow(rows pgx.Rows, out *uiports.UIForYouSectionsData) error {
+	var r forYouSectionScanRow
 	if err := rows.Scan(
-		&section, &ord, &id, &ref1, &ref2, &ref3, &opt1, &intVal, &ts, &b1, &b2,
-		&s1, &s2, &s3, &s4, &s5, &s6,
+		&r.section, &r.ord, &r.id, &r.ref1, &r.ref2, &r.ref3, &r.opt1, &r.opt2, &r.intVal,
+		&r.ts, &r.ts2, &r.ts3, &r.b1, &r.b2,
+		&r.s1, &r.s2, &r.s3, &r.s4, &r.s5, &r.s6, &r.s7, &r.s8, &r.s9, &r.s10, &r.s11,
+		&r.j1, &r.j2,
 	); err != nil {
-		return
+		return err
 	}
-	switch section {
+	switch r.section {
 	case "disconnect":
 		out.Disconnections = append(out.Disconnections, uiports.UIForYouDisconnectionRow{
-			MachineID: id, Machine: s1, Tool: s2, Since: ts, Reason: s3, Reconnectable: b1,
+			MachineID: r.id, Machine: r.s1, Tool: r.s2, Since: r.ts, Reason: r.s3, Reconnectable: r.b1,
 		})
 	case "invite":
 		out.PendingInvites = append(out.PendingInvites, uiports.UIForYouAgentInviteRow{
-			ID: id, ThreadID: ref1, ThreadSubject: s1, TeamID: ref2, TeamName: s2,
-			TargetAgentID: ref3, TargetAgentName: s4, TargetMachineName: s5, TargetSessionID: opt1,
-			RequesterHandle: s6, Reason: s3, CreatedAt: derefTime(ts),
+			ID: r.id, ThreadID: r.ref1, ThreadSubject: r.s1, TeamID: r.ref2, TeamName: r.s2,
+			TargetAgentID: r.ref3, TargetAgentName: r.s4, TargetMachineName: r.s5, TargetSessionID: r.opt1,
+			RequesterHandle: r.s6, Reason: r.s3, CreatedAt: derefTime(r.ts),
 		})
 	case "gateway":
 		var targetGW *int64
-		if b2 {
-			v := ref2
+		if r.b2 {
+			v := r.ref2
 			targetGW = &v
 		}
 		out.GatewayProposal = append(out.GatewayProposal, uiports.UIForYouGatewayProposalRow{
-			ID: id, ThreadID: ref1, ThreadSubject: s1, Name: s2, DurationH: intVal,
-			IncludeHistory: b1, Permissions: s3, RequesterHandle: s4, CreatedAt: derefTime(ts),
-			Action: s5, TargetGatewayID: targetGW, ReadUpTo: opt1,
+			ID: r.id, ThreadID: r.ref1, ThreadSubject: r.s1, Name: r.s2, DurationH: r.intVal,
+			IncludeHistory: r.b1, Permissions: r.s3, RequesterHandle: r.s4, CreatedAt: derefTime(r.ts),
+			Action: r.s5, TargetGatewayID: targetGW, ReadUpTo: r.opt1,
 		})
 	case "login":
 		out.NewLogins = append(out.NewLogins, uiports.UIForYouLoginRow{
-			ID: id, At: derefTime(ts), OK: b1, IP: s1, Origin: s2, Browser: s3, NewIP: b2, Method: s4,
+			ID: r.id, At: derefTime(r.ts), OK: r.b1, IP: r.s1, Origin: r.s2, Browser: r.s3, NewIP: r.b2, Method: r.s4,
 		})
 	case "factor":
 		out.FactorChanges = append(out.FactorChanges, uiports.UIForYouFactorChangeRow{
-			ID: id, At: derefTime(ts), Action: domain.AuthFactorAction(s4), Kind: domain.AuthFactorKind(s5),
-			Label: s6, IP: s1, Origin: s2, Browser: s3,
+			ID: r.id, At: derefTime(r.ts), Action: domain.AuthFactorAction(r.s4), Kind: domain.AuthFactorKind(r.s5),
+			Label: r.s6, IP: r.s1, Origin: r.s2, Browser: r.s3,
+		})
+	case "join_request":
+		out.JoinRequests = append(out.JoinRequests, uiports.UIForYouJoinRequestRow{
+			ID: r.id, ThreadID: r.ref1, Subject: r.s1, TeamID: r.opt1, AgentID: r.ref2,
+			AgentName: r.s2, AgentType: r.s3, MachineName: r.s4, OwnerUserID: r.opt2, OwnerName: r.s5,
+			SessionCode: r.s7, SessionRole: r.s8, Repo: r.s9, Reason: r.s6, CreatedAt: derefTime(r.ts),
+		})
+	case "permission":
+		out.OpenPermissions = append(out.OpenPermissions, uiports.UIForYouPermissionRow{
+			ID: r.id, RequestID: r.s1, SessionID: r.ref1, Kind: r.s2, Tool: r.s3,
+			InputRaw: r.j1, InputTruncated: r.b1, InputSHA256: r.s4,
+			OptionsRaw: r.j2, State: r.s5, Since: r.ts, ExpiresOn: r.ts2, CreatedAt: derefTime(r.ts3),
+			SessionCode: r.s6, SessionRole: r.s7, Handle: derefText(r.s8), AgentType: derefText(r.s9),
+			Repo: r.s10, Machine: r.s11,
 		})
 	}
+	return nil
 }
 
 func derefTime(t *time.Time) time.Time {
@@ -220,102 +151,4 @@ func (r *UIRepo) ListForYouHandoffMeta(ctx context.Context, handoffIDs []int64) 
 		}
 	}
 	return meta, nil
-}
-
-// ListForYouJoinRequests returns up to 50 unresolved entry requests visible to userID since the given cutoff.
-func (r *UIRepo) ListForYouJoinRequests(ctx context.Context, userID int64, since time.Time) ([]uiports.UIForYouJoinRequestRow, error) {
-	rows, err := r.q(ctx).Query(ctx, `
-		SELECT DISTINCT ON (er.thread_id, COALESCE(er.session_id, 0), er.agent_id)
-		       er.id, er.thread_id, t.subject, t.team_id,
-		       a.id, a.name, a.agent_type, m.name, m.owner_user_id,
-		       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
-		       s.code, s.role, `+uiSessionRepoSQLExpr("NULL")+`, COALESCE(er.reason, ''), er.created_at
-		FROM entry_requests er
-		JOIN threads t ON t.id = er.thread_id
-		JOIN agents a ON a.id = er.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		LEFT JOIN users ou ON ou.id = m.owner_user_id
-		LEFT JOIN sessions s ON s.id = er.session_id
-		WHERE (
-		    t.owner_user_id = $1
-		    OR EXISTS (
-		      SELECT 1 FROM thread_participants hp
-		      JOIN agents ha ON ha.id = hp.agent_id
-		      WHERE hp.thread_id = t.id AND ha.user_id = $1
-		    )
-		    OR (t.scope = 'team' AND t.team_id IS NOT NULL AND EXISTS (
-		      SELECT 1 FROM team_members tm WHERE tm.team_id = t.team_id AND tm.user_id = $1
-		    ))
-		  )
-		  AND t.state NOT IN ('archived', 'archive')
-		  AND er.created_at >= $2
-		  AND er.resolved_at IS NULL
-		  AND (er.session_id IS NULL OR s.ended_at IS NULL)
-		  AND NOT EXISTS (
-		    SELECT 1 FROM thread_participants tp
-		    WHERE tp.thread_id = er.thread_id
-		      AND ((er.session_id IS NOT NULL AND tp.session_id = er.session_id)
-		           OR (er.session_id IS NULL AND tp.agent_id = er.agent_id))
-		  )
-		ORDER BY er.thread_id, COALESCE(er.session_id, 0), er.agent_id, er.created_at DESC
-		LIMIT 50
-	`, userID, since)
-	if err != nil {
-		return nil, fmt.Errorf("list for-you join requests: %w", err)
-	}
-	defer rows.Close()
-
-	var out []uiports.UIForYouJoinRequestRow
-	for rows.Next() {
-		var row uiports.UIForYouJoinRequestRow
-		if err := rows.Scan(
-			&row.ID, &row.ThreadID, &row.Subject, &row.TeamID, &row.AgentID, &row.AgentName, &row.AgentType,
-			&row.MachineName, &row.OwnerUserID, &row.OwnerName, &row.SessionCode, &row.SessionRole,
-			&row.Repo, &row.Reason, &row.CreatedAt,
-		); err == nil {
-			out = append(out, row)
-		}
-	}
-	return out, nil
-}
-
-// ListForYouOpenPermissions returns up to 50 open non-expired permission requests for userID's active sessions.
-func (r *UIRepo) ListForYouOpenPermissions(ctx context.Context, userID int64, now time.Time) ([]uiports.UIForYouPermissionRow, error) {
-	rows, err := r.q(ctx).Query(ctx, `
-		SELECT pr.id, pr.request_id, pr.session_id, pr.kind, COALESCE(pr.tool, ''),
-		       pr.input, pr.input_truncated, COALESCE(pr.input_sha256, ''),
-		       pr.options, pr.state, pr.since, pr.expires_on, pr.created_at,
-		       s.code, s.role, a.name || '@' || m.name, COALESCE(a.agent_type, ''),
-		       COALESCE(a.repo, ''), m.name
-		FROM permission_requests pr
-		JOIN sessions s ON s.id = pr.session_id
-		JOIN agents a ON a.id = s.agent_id
-		JOIN machines m ON m.id = pr.machine_id
-		WHERE pr.state = 'open'
-		  AND pr.decided_at IS NULL
-		  AND s.ended_at IS NULL
-		  AND (pr.expires_on IS NULL OR pr.expires_on > $2)
-		  AND m.owner_user_id = $1
-		ORDER BY COALESCE(pr.since, pr.created_at) ASC, pr.id ASC
-		LIMIT 50
-	`, userID, now)
-	if err != nil {
-		return nil, fmt.Errorf("list for-you open permissions: %w", err)
-	}
-	defer rows.Close()
-
-	var out []uiports.UIForYouPermissionRow
-	for rows.Next() {
-		var row uiports.UIForYouPermissionRow
-		if err := rows.Scan(
-			&row.ID, &row.RequestID, &row.SessionID, &row.Kind, &row.Tool,
-			&row.InputRaw, &row.InputTruncated, &row.InputSHA256,
-			&row.OptionsRaw, &row.State, &row.Since, &row.ExpiresOn, &row.CreatedAt,
-			&row.SessionCode, &row.SessionRole, &row.Handle, &row.AgentType,
-			&row.Repo, &row.Machine,
-		); err == nil {
-			out = append(out, row)
-		}
-	}
-	return out, nil
 }

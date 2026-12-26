@@ -1,7 +1,12 @@
 package ui
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,33 +18,73 @@ import (
 )
 
 type stubForYouThreadsRepo struct {
-	openThreads []uiports.UIForYouOpenThreadRow
-	lastVis     []uiports.UIForYouLastVisibleRow
-	excerpts    []uiports.UIForYouExcerptRow
+	openThreads  []uiports.UIForYouOpenThreadRow
+	nextWakeups  map[int64]uiports.UIForYouNextWakeupRow
+	lastVis      []uiports.UIForYouLastVisibleRow
+	excerpts     []uiports.UIForYouExcerptRow
+	sessionCalls int
+	threadCalls  int
+	sectionCalls int
 }
 
-func (s *stubForYouThreadsRepo) ListForYouCompactions(context.Context, int64) ([]uiports.UIForYouCompactionRow, error) {
+func (s *stubForYouThreadsRepo) ListForYouSections(context.Context, int64, time.Time, time.Time) (uiports.UIForYouSectionsData, error) {
+	s.sectionCalls++
+	return uiports.UIForYouSectionsData{}, nil
+}
+
+func (s *stubForYouThreadsRepo) ListForYouHandoffMeta(context.Context, []int64) (map[int64]uiports.UIForYouHandoffMetaRow, error) {
+	return map[int64]uiports.UIForYouHandoffMetaRow{}, nil
+}
+
+func (s *stubForYouThreadsRepo) ListForYouSessionCards(context.Context, int64) (uiports.UIForYouSessionCardsData, error) {
+	s.sessionCalls++
+	return uiports.UIForYouSessionCardsData{}, nil
+}
+
+func (s *stubForYouThreadsRepo) ListForYouOpenThreadCards(context.Context, int64) (uiports.UIForYouOpenThreadCardsData, error) {
+	s.threadCalls++
+	nw := s.nextWakeups
+	if nw == nil {
+		nw = map[int64]uiports.UIForYouNextWakeupRow{}
+	}
+	return uiports.UIForYouOpenThreadCardsData{
+		Threads:     s.openThreads,
+		NextWakeups: nw,
+		LastVisible: s.lastVis,
+		Excerpts:    s.excerpts,
+	}, nil
+}
+
+type stubForYouViewsRepo struct {
+	uiports.ViewsRepository
+	data  uiports.UIForYouData
+	calls int
+}
+
+func (s *stubForYouViewsRepo) GetForYou(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+	s.calls++
+	return s.data, nil
+}
+
+func (s *stubForYouViewsRepo) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+	s.calls++
+	return s.data, nil
+}
+
+type stubForYouActionsRepo struct {
+	uiports.UIActionsRepository
+}
+
+func (s *stubForYouActionsRepo) ListOpenPermissionWaitCards(context.Context, int64) ([]uiports.PermissionWaitCard, error) {
 	return nil, nil
 }
 
-func (s *stubForYouThreadsRepo) ListForYouContextSessions(context.Context, int64) ([]uiports.UIForYouContextSessionRow, error) {
+type stubForYouLaunchConsentRepo struct {
+	uiports.LaunchConsentRepository
+}
+
+func (s *stubForYouLaunchConsentRepo) ListConsentAwaitingInstallations(context.Context, int64) ([]uiports.ConsentInstallationRow, error) {
 	return nil, nil
-}
-
-func (s *stubForYouThreadsRepo) ListForYouNextWakeups(context.Context, []int64) (map[int64]uiports.UIForYouNextWakeupRow, error) {
-	return map[int64]uiports.UIForYouNextWakeupRow{}, nil
-}
-
-func (s *stubForYouThreadsRepo) ListForYouLastVisibleMessages(context.Context, []int64) ([]uiports.UIForYouLastVisibleRow, error) {
-	return s.lastVis, nil
-}
-
-func (s *stubForYouThreadsRepo) ListForYouThreadExcerpts(context.Context, []int64) ([]uiports.UIForYouExcerptRow, error) {
-	return s.excerpts, nil
-}
-
-func (s *stubForYouThreadsRepo) ListForYouOpenThreads(context.Context, int64) ([]uiports.UIForYouOpenThreadRow, error) {
-	return s.openThreads, nil
 }
 
 type spyPublicNameResolver struct {
@@ -103,6 +148,9 @@ func TestForYouThreadsBatchesPublicNameLookupsOnce(t *testing.T) {
 	ctx := httpx.WithPublicNameCache(context.Background())
 	threads := h.forYouThreads(ctx, domain.Actor{UserID: 1})
 
+	if repo.threadCalls != 1 {
+		t.Fatalf("ListForYouOpenThreadCards called %d times, want 1", repo.threadCalls)
+	}
 	if len(spy.calls) != 1 {
 		t.Fatalf("ResolvePublicAgentNames called %d times (%v), want 1 batched call", len(spy.calls), spy.calls)
 	}
@@ -128,5 +176,54 @@ func TestForYouThreadsBatchesPublicNameLookupsOnce(t *testing.T) {
 	}
 	if cached[501].Name != "Odea · Claude" || cached[502].Name != "Partner · Gemini" {
 		t.Fatalf("cached names = %+v", cached)
+	}
+}
+
+func TestForYouHandlerSingleCallPerConsolidatedRepoAndStageTimer(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	clk := ports.NewFakeClock(now)
+	views := &stubForYouViewsRepo{}
+	repo := &stubForYouThreadsRepo{}
+	svc := uiapp.NewService(uiapp.Stores{
+		Views:          views,
+		ForYouSections: repo,
+		ForYouThreads:  repo,
+		Actions:        &stubForYouActionsRepo{},
+		LaunchConsent:  &stubForYouLaunchConsentRepo{},
+	}, clk, "test")
+
+	h := NewHandler(Deps{
+		Clock:   clk,
+		DBReady: true,
+		UI:      svc,
+		Reads: &httpx.ReadModel{
+			Clock: clk,
+			UI:    &ovTestViews{},
+		},
+		LoadForYouProjectAlerts: func(context.Context, domain.Actor, []uiports.UIProjectAlert) []forYouProjectAlertJSON {
+			time.Sleep(httpx.SlowRequestThreshold + 10*time.Millisecond)
+			return nil
+		},
+	})
+
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	mw := httpx.RequestIDMiddleware(httpx.ObservabilityMiddleware(logger, nil, nil, nil)(http.HandlerFunc(h.handleUIForYou)))
+	rec := httptest.NewRecorder()
+	mw.ServeHTTP(rec, operatorRequest("/api/v3/ui/for-you"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if views.calls != 1 || repo.threadCalls != 1 || repo.sectionCalls != 1 || repo.sessionCalls != 1 {
+		t.Fatalf("unexpected repo call counts: views=%d threads=%d sections=%d sessions=%d, want all 1",
+			views.calls, repo.threadCalls, repo.sectionCalls, repo.sessionCalls)
+	}
+	line := logs.String()
+	for _, stage := range []string{"get_for_you", "project_alerts", "threads", "documents_decks", "sections", "spaces", "build_json", "unapproved_repos", "write_json"} {
+		key := "stage_" + stage + "_ms="
+		if got := strings.Count(line, key); got != 1 {
+			t.Fatalf("stage %s count = %d, want 1 in log:\n%s", stage, got, line)
+		}
 	}
 }

@@ -403,7 +403,6 @@ export function ptHandoff(list) {
       seen.disabled = true;
       try {
         await api('POST', `/api/v3/ui/handoffs/${r.id}/seen`, {});
-        ptState.callbacks.refreshForYou('geste');
       } catch (e) {
         seen.disabled = false;
         if (e.status !== 401) clear(stat).appendChild(errorBox(e));

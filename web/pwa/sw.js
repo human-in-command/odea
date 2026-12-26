@@ -159,6 +159,7 @@ const MODULES = [
   'for-you/for-you-post.js',
   'for-you/for-you-pure.js',
   'for-you/for-you-questions.js',
+  'for-you/for-you-refresh-pure.js',
   'for-you/for-you-rows.js',
   'for-you/for-you-sections-pure.js',
   'for-you/for-you-send-pure.js',

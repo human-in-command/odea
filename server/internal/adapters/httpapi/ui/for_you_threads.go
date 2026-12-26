@@ -76,28 +76,31 @@ type forYouExcerpt struct {
 // their wakeup, last visible message, excerpts and working state.
 func (h *Handler) forYouThreads(ctx context.Context, actor domain.Actor) []forYouThreadJSON {
 	out := make([]forYouThreadJSON, 0)
-	list := h.loadOpenThreadRows(ctx, actor.UserID)
-	ids := make([]int64, 0, len(list))
-	for _, row := range list {
+	raw := h.loadOpenThreadCards(ctx, actor.UserID)
+	if len(raw.Threads) == 0 {
+		return out
+	}
+	ids := make([]int64, 0, len(raw.Threads))
+	for _, row := range raw.Threads {
 		ids = append(ids, row.ID)
 	}
-	cards := h.loadThreadCardData(ctx, actor, ids)
-	for _, row := range list {
+	cards := h.buildThreadCardData(ctx, actor, ids, raw)
+	for _, row := range raw.Threads {
 		out = append(out, threadCardOf(row, cards))
 	}
 	return out
 }
 
-// loadOpenThreadRows reads the viewer's open threads.
-func (h *Handler) loadOpenThreadRows(ctx context.Context, userID int64) []uiports.UIForYouOpenThreadRow {
+// loadOpenThreadCards reads the viewer's open threads and their card details in one batch.
+func (h *Handler) loadOpenThreadCards(ctx context.Context, userID int64) uiports.UIForYouOpenThreadCardsData {
 	if h.deps.UI == nil {
-		return nil
+		return uiports.UIForYouOpenThreadCardsData{}
 	}
-	list, err := h.deps.UI.ListForYouOpenThreads(ctx, userID)
+	data, err := h.deps.UI.ListForYouOpenThreadCards(ctx, userID)
 	if err != nil {
-		return nil
+		return uiports.UIForYouOpenThreadCardsData{}
 	}
-	return list
+	return data
 }
 
 // threadCardData is what the cards of a batch of threads read beyond the
@@ -109,7 +112,7 @@ type threadCardData struct {
 	working  map[int64]httpx.ThreadWorkingState
 }
 
-func (h *Handler) loadThreadCardData(ctx context.Context, actor domain.Actor, ids []int64) threadCardData {
+func (h *Handler) buildThreadCardData(ctx context.Context, actor domain.Actor, ids []int64, raw uiports.UIForYouOpenThreadCardsData) threadCardData {
 	var working map[int64]httpx.ThreadWorkingState
 	if h.deps.ComputeThreadsWorkingState != nil {
 		working = h.deps.ComputeThreadsWorkingState(ctx, actor.UserID, ids, false)
@@ -123,12 +126,16 @@ func (h *Handler) loadThreadCardData(ctx context.Context, actor domain.Actor, id
 	if len(ids) == 0 {
 		return d
 	}
-	h.loadNextWakeups(ctx, ids, d.wakeups)
-	lastVisRows := h.listForYouLastVisibleRows(ctx, ids)
-	excerptRows := h.listForYouThreadExcerptRows(ctx, ids)
-	pub := h.resolveThreadCardPublicNames(ctx, actor.UserID, lastVisRows, excerptRows)
-	applyLastVisibleMessages(actor.UserID, lastVisRows, pub, d.lastVis)
-	applyThreadExcerpts(actor, excerptRows, pub, d.excerpts)
+	for tid, row := range raw.NextWakeups {
+		d.wakeups[tid] = forYouNextWakeup{
+			At:        row.At.UTC().Format(time.RFC3339Nano),
+			Body:      row.Body,
+			Recurring: row.Recurring,
+		}
+	}
+	pub := h.resolveThreadCardPublicNames(ctx, actor.UserID, raw.LastVisible, raw.Excerpts)
+	applyLastVisibleMessages(actor.UserID, raw.LastVisible, pub, d.lastVis)
+	applyThreadExcerpts(actor, raw.Excerpts, pub, d.excerpts)
 	return d
 }
 

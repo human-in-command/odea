@@ -2,42 +2,38 @@ package ui
 
 import (
 	"context"
-	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	uiports "odea/server/internal/ports/ui"
 )
 
-// forYouPermissions lists the permission cards of the viewer's active sessions:
-// the open permission requests, then the blockages not yet seen of sessions
-// that have no open request card.
-func (h *Handler) forYouPermissions(ctx context.Context, userID int64, now time.Time) []httpx.PermissionCard {
-	out := make([]httpx.PermissionCard, 0)
-	if h.deps.UI != nil {
-		if rows, err := h.deps.UI.ListForYouOpenPermissions(ctx, userID, now); err == nil {
-			for _, r := range rows {
-				out = append(out, httpx.NewPermissionRequestCard(BuildUIPermissionCard(PermissionRow{
-					ID:             r.ID,
-					RequestID:      r.RequestID,
-					SessionID:      r.SessionID,
-					Kind:           r.Kind,
-					Tool:           r.Tool,
-					InputRaw:       r.InputRaw,
-					InputTruncated: r.InputTruncated,
-					InputSHA256:    r.InputSHA256,
-					OptionsRaw:     r.OptionsRaw,
-					State:          r.State,
-					Since:          r.Since,
-					ExpiresOn:      r.ExpiresOn,
-					CreatedAt:      r.CreatedAt,
-					SessionCode:    r.SessionCode,
-					SessionRole:    r.SessionRole,
-					Handle:         r.Handle,
-					AgentType:      r.AgentType,
-					Repo:           r.Repo,
-					Machine:        r.Machine,
-				})))
-			}
-		}
+// buildForYouPermissions builds the permission cards of the viewer's active
+// sessions: the open permission requests, then the blockages not yet seen of
+// sessions that have no open request card.
+func (h *Handler) buildForYouPermissions(ctx context.Context, userID int64, rows []uiports.UIForYouPermissionRow) []httpx.PermissionCard {
+	out := make([]httpx.PermissionCard, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, httpx.NewPermissionRequestCard(BuildUIPermissionCard(PermissionRow{
+			ID:             r.ID,
+			RequestID:      r.RequestID,
+			SessionID:      r.SessionID,
+			Kind:           r.Kind,
+			Tool:           r.Tool,
+			InputRaw:       r.InputRaw,
+			InputTruncated: r.InputTruncated,
+			InputSHA256:    r.InputSHA256,
+			OptionsRaw:     r.OptionsRaw,
+			State:          r.State,
+			Since:          r.Since,
+			ExpiresOn:      r.ExpiresOn,
+			CreatedAt:      r.CreatedAt,
+			SessionCode:    r.SessionCode,
+			SessionRole:    r.SessionRole,
+			Handle:         r.Handle,
+			AgentType:      r.AgentType,
+			Repo:           r.Repo,
+			Machine:        r.Machine,
+		})))
 	}
 	return h.appendPermissionWaitCards(ctx, userID, out)
 }

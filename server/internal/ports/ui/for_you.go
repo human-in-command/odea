@@ -234,20 +234,32 @@ type UIForYouSimpleSections struct {
 	FactorChanges   []UIForYouFactorChangeRow
 }
 
+type UIForYouSectionsData struct {
+	UIForYouSimpleSections
+	JoinRequests    []UIForYouJoinRequestRow
+	OpenPermissions []UIForYouPermissionRow
+}
+
+type UIForYouSessionCardsData struct {
+	Compactions     []UIForYouCompactionRow
+	ContextSessions []UIForYouContextSessionRow
+}
+
+type UIForYouOpenThreadCardsData struct {
+	Threads     []UIForYouOpenThreadRow
+	NextWakeups map[int64]UIForYouNextWakeupRow
+	LastVisible []UIForYouLastVisibleRow
+	Excerpts    []UIForYouExcerptRow
+}
+
 // UIForYouSectionsRepository reads non-thread section rows for /api/v3/ui/for-you.
 type UIForYouSectionsRepository interface {
-	ListForYouSimpleSections(ctx context.Context, userID int64) (UIForYouSimpleSections, error)
+	ListForYouSections(ctx context.Context, userID int64, joinSince, now time.Time) (UIForYouSectionsData, error)
 	ListForYouHandoffMeta(ctx context.Context, handoffIDs []int64) (map[int64]UIForYouHandoffMetaRow, error)
-	ListForYouJoinRequests(ctx context.Context, userID int64, since time.Time) ([]UIForYouJoinRequestRow, error)
-	ListForYouOpenPermissions(ctx context.Context, userID int64, now time.Time) ([]UIForYouPermissionRow, error)
 }
 
 // UIForYouThreadsRepository reads thread, compaction, and context-session rows for /api/v3/ui/for-you.
 type UIForYouThreadsRepository interface {
-	ListForYouCompactions(ctx context.Context, userID int64) ([]UIForYouCompactionRow, error)
-	ListForYouContextSessions(ctx context.Context, userID int64) ([]UIForYouContextSessionRow, error)
-	ListForYouNextWakeups(ctx context.Context, threadIDs []int64) (map[int64]UIForYouNextWakeupRow, error)
-	ListForYouLastVisibleMessages(ctx context.Context, threadIDs []int64) ([]UIForYouLastVisibleRow, error)
-	ListForYouThreadExcerpts(ctx context.Context, threadIDs []int64) ([]UIForYouExcerptRow, error)
-	ListForYouOpenThreads(ctx context.Context, userID int64) ([]UIForYouOpenThreadRow, error)
+	ListForYouSessionCards(ctx context.Context, userID int64) (UIForYouSessionCardsData, error)
+	ListForYouOpenThreadCards(ctx context.Context, userID int64) (UIForYouOpenThreadCardsData, error)
 }

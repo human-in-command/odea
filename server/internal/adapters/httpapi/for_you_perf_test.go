@@ -47,14 +47,14 @@ func (r *stubForYouPerfUIRepo) ListForYouProjectAlerts(context.Context, int64) (
 	return r.projectAlerts, nil
 }
 
-func (r *stubForYouPerfUIRepo) ListForYouCompactions(context.Context, int64) ([]uiports.UIForYouCompactionRow, error) {
-	return r.compactions, nil
+func (r *stubForYouPerfUIRepo) ListForYouSections(context.Context, int64, time.Time, time.Time) (uiports.UIForYouSectionsData, error) {
+	return uiports.UIForYouSectionsData{JoinRequests: r.joinRequests}, nil
 }
-func (r *stubForYouPerfUIRepo) ListForYouContextSessions(context.Context, int64) ([]uiports.UIForYouContextSessionRow, error) {
-	return r.contextSessions, nil
-}
-func (r *stubForYouPerfUIRepo) ListForYouJoinRequests(context.Context, int64, time.Time) ([]uiports.UIForYouJoinRequestRow, error) {
-	return r.joinRequests, nil
+func (r *stubForYouPerfUIRepo) ListForYouSessionCards(context.Context, int64) (uiports.UIForYouSessionCardsData, error) {
+	return uiports.UIForYouSessionCardsData{
+		Compactions:     r.compactions,
+		ContextSessions: r.contextSessions,
+	}, nil
 }
 func (r *stubForYouPerfUIRepo) ListAgentAvailabilityRefsByTeams(_ context.Context, teamIDs []int64, _ []int64, _ time.Time) map[int64]map[int64]string {
 	r.availCalls++

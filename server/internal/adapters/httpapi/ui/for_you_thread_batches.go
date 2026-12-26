@@ -16,24 +16,6 @@ type lastVisibleMessage struct {
 	author *string
 }
 
-// loadNextWakeups reads the next active wakeup of each thread.
-func (h *Handler) loadNextWakeups(ctx context.Context, ids []int64, into map[int64]forYouNextWakeup) {
-	if h.deps.UI == nil {
-		return
-	}
-	loaded, err := h.deps.UI.ListForYouNextWakeups(ctx, ids)
-	if err != nil {
-		return
-	}
-	for tid, row := range loaded {
-		into[tid] = forYouNextWakeup{
-			At:        row.At.UTC().Format(time.RFC3339Nano),
-			Body:      row.Body,
-			Recurring: row.Recurring,
-		}
-	}
-}
-
 // isForeignNamedLastVisible tells that the author is a non-human, non-guest agent of
 // another owner: the viewer sees a public name instead.
 func isForeignNamedLastVisible(r uiports.UIForYouLastVisibleRow, viewerID int64) bool {
@@ -44,28 +26,6 @@ func isForeignNamedLastVisible(r uiports.UIForYouLastVisibleRow, viewerID int64)
 func isForeignNamedExcerpt(r uiports.UIForYouExcerptRow, viewerID int64) bool {
 	return r.AgentID > 0 && httpx.IsForeignOwner(viewerID, r.OwnerUserID) &&
 		!httpx.IsHumanAgentType(r.AgentType) && !httpx.IsGatewayParticipant(r.AgentType, "", r.Author)
-}
-
-func (h *Handler) listForYouLastVisibleRows(ctx context.Context, ids []int64) []uiports.UIForYouLastVisibleRow {
-	if h.deps.UI == nil {
-		return nil
-	}
-	list, err := h.deps.UI.ListForYouLastVisibleMessages(ctx, ids)
-	if err != nil {
-		return nil
-	}
-	return list
-}
-
-func (h *Handler) listForYouThreadExcerptRows(ctx context.Context, ids []int64) []uiports.UIForYouExcerptRow {
-	if h.deps.UI == nil {
-		return nil
-	}
-	list, err := h.deps.UI.ListForYouThreadExcerpts(ctx, ids)
-	if err != nil {
-		return nil
-	}
-	return list
 }
 
 // resolveThreadCardPublicNames batches public-name resolution across last-visible and excerpts.
