@@ -1,6 +1,6 @@
 // @ts-check
 
-import { TIMING, glideAt, glideClock, glidePlan, lookingClose, noteSharing, pending, sharingOf, stepClock, tidyDue } from './network-circuit-tidy-pure.js';
+import { TIMING, glideAt, glideClock, glidePlan, islandSessionsForTidy, lookingClose, noteSharing, pending, sharingOf, stepClock, tidyDue } from './network-circuit-tidy-pure.js';
 import { stepFade } from './network-circuit-tracks.js';
 import { askRings } from './network-city-rings.js';
 import { tracksWorker } from './network-city-worker.js';
@@ -50,13 +50,15 @@ function giveUp(/** @type {any} */ t) {
 
 /**
  * @param {Member[]} sessions @param {{ends: string[]}[]} nets
+ * @param {import('./network-g5-measures-pure.js').Sharing|null} [sharing]
  */
-export function noteTidy(sessions, nets) {
+export function noteTidy(sessions, nets, sharing = null) {
   const t = stateOf();
-  t.sessions = sessions; t.nets = nets;
-  if (!sessions.length) return;
-  if (!noteSharing(t.pending, sharingOf(sessions, nets), performance.now())) return;
-  if (t.asked && t.members !== membersOf(sessions)) giveUp(t);
+  const island = islandSessionsForTidy(sessions, sharing);
+  t.sessions = island; t.nets = nets;
+  if (!island.length) return;
+  if (!noteSharing(t.pending, sharingOf(island, nets), performance.now())) return;
+  if (t.asked && t.members !== membersOf(island)) giveUp(t);
   if (t.glide && t.glide.clock.speed === 0) abandon(t);
 }
 

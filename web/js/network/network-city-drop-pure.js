@@ -67,11 +67,12 @@ function strip(way, from, to, widthAt, alphaAt, crossed) {
 }
 
 const HELD = { hole: 6.7, heart: 4.9, inner: 10.4, outer: 17, most: 23, lift: 0.3 };
+export const CIRCUIT_HELD = { hole: 3.0, heart: 2.1, inner: 4.8, outer: 8.6, most: 12.2, lift: 0.3 };
 
-function ring(/** @type {Point} */ at, /** @type {number} */ from, /** @type {number} */ to, /** @type {number} */ a, b = a) {
-  const out = /** @type {Strip} */ ({ points: [], alphas: [] }), sides = 28;
+function ring(/** @type {Point} */ at, /** @type {number} */ from, /** @type {number} */ to, /** @type {number} */ a, b = a, lift = HELD.lift, sides = 28) {
+  const out = /** @type {Strip} */ ({ points: [], alphas: [] });
   const corner = (/** @type {number} */ i, /** @type {number} */ r, /** @type {number} */ alpha) => {
-    out.points.push(at.x + Math.cos(i * 2 * Math.PI / sides) * r, at.y + HELD.lift, at.z + Math.sin(i * 2 * Math.PI / sides) * r);
+    out.points.push(at.x + Math.cos(i * 2 * Math.PI / sides) * r, at.y + lift, at.z + Math.sin(i * 2 * Math.PI / sides) * r);
     out.alphas.push(alpha);
   };
   for (let i = 0; i < sides; i++) {
@@ -81,12 +82,12 @@ function ring(/** @type {Point} */ at, /** @type {number} */ from, /** @type {nu
   return out;
 }
 
-/** @param {Point} at @param {number} pulse */
-export function heldOf(at, pulse) {
+/** @param {Point} at @param {number} pulse @param {typeof HELD} [spec] @param {number} [sides] */
+export function heldOf(at, pulse, spec = HELD, sides = 28) {
   return {
-    hole: ring(at, 0, HELD.hole, 0.9),
-    crown: ring(at, HELD.inner, HELD.outer + (HELD.most - HELD.outer) * pulse, 0.45 + 0.5 * pulse, 0),
-    heart: ring(at, 0, HELD.heart, 1),
+    hole: ring(at, 0, spec.hole, 0.9, 0.9, spec.lift, sides),
+    crown: ring(at, spec.inner, spec.outer + (spec.most - spec.outer) * pulse, 0.45 + 0.5 * pulse, 0, spec.lift, sides),
+    heart: ring(at, 0, spec.heart, 1, 1, spec.lift, sides),
   };
 }
 

@@ -8,7 +8,7 @@ import { levelSection } from './network-level-shape-pure.js';
 /**
  * @typedef {{x: number, z: number, r: number, h: number, level: string,
  *   color: {r: number, g: number, b: number}, dimmed: boolean, glass: boolean, band: number,
- *   way: number, white: number, flash: number, stripe: number}} CircuitTower
+ *   way: number, white: number, flash: number}} CircuitTower
  */
 
 export const CIRCUIT_LEVELS = ['basic', 'standard', 'advanced', 'expert', 'max'];
@@ -64,13 +64,13 @@ function towerShape(T, level) {
 }
 
 const VERTEX = `attribute vec4 iPlace; attribute vec3 iColor; attribute vec4 iRun, iState; attribute float cap, hol;
-  varying vec3 vC, vN, vV; varying vec4 vR, vS; varying float vCap, vHol, vY, vH; varying vec2 vP;
-  void main(){ vC=iColor; vR=iRun; vS=iState; vCap=cap; vHol=hol; vN=normal; vH=iPlace.w; vY=position.y*vH; vP=position.xz;
+  varying vec3 vC, vN, vV; varying vec4 vR, vS; varying float vCap, vHol, vY, vH;
+  void main(){ vC=iColor; vR=iRun; vS=iState; vCap=cap; vHol=hol; vN=normal; vH=iPlace.w; vY=position.y*vH;
     vec3 p=vec3(position.x*iPlace.z,vY,position.z*iPlace.z)+vec3(iPlace.x,0.0,iPlace.y); vV=cameraPosition-p;
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); if(vH<0.05) gl_Position=vec4(2.0,2.0,2.0,1.0); }`;
 
 const HEAD = `uniform float uLight; uniform vec3 uPaper;
-  varying vec3 vC, vN, vV; varying vec4 vR, vS; varying float vCap, vHol, vY, vH; varying vec2 vP;
+  varying vec3 vC, vN, vV; varying vec4 vR, vS; varying float vCap, vHol, vY, vH;
   const float FL=${BLOCK_HEIGHT.toFixed(1)};
   float ln(float d, float w){ return 1.0-smoothstep(w-0.6,w+0.6,d); }
   void main(){ vec3 n=normalize(vN), v=normalize(vV); bool roof=vCap>0.5; float up=vY/max(vH,0.01), fy=max(fwidth(vY),1e-4), face=abs(dot(n,v));
@@ -83,8 +83,6 @@ const GLASS = `
     float e=max(max(rim,foot),max(turn*0.9,roof?0.0:joint*0.22)), a=mix(uLight>0.5?0.13:0.10,uLight>0.5?0.95:0.85,e);
     vec3 line=uLight>0.5?mix(vC,vec3(0.25,0.28,0.33),0.35):mix(vC,white,0.35); col=mix(uLight>0.5?vC:vC*0.55,line,e);
     { float f=vS.x*0.92*(1.0-e); col=mix(col,uLight>0.5?mix(vC,white,0.72):white,f); a=mix(a,1.0,vS.x*0.8); }
-    float sx=(roof?(vP.x+vP.y)*3.2:atan(vP.y,vP.x)*2.4+vY*0.55), st=smoothstep(0.32,0.32+fwidth(sx)*1.5+0.02,abs(fract(sx)-0.5)*2.0-0.18);
-    if(vS.y>0.01){ float q=vS.y*st; a=max(a,q*(uLight>0.5?0.62:0.50)); col=mix(col,uLight>0.5?vC:mix(vC,white,0.12),q*(1.0-e)); }
     col=mix(col,uPaper,vS.z*0.80); a*=1.0-0.6*vS.z;`;
 
 const SOLID = `
@@ -160,4 +158,4 @@ function set(/** @type {Lib3d} */ attribute, /** @type {number} */ at, /** @type
 
 function runOf(/** @type {CircuitTower} */ s) { return [s.band, s.way, s.band > -9 ? 1 : 0, s.white]; }
 
-function stateOf(/** @type {CircuitTower} */ s) { return [s.flash, s.stripe, s.dimmed ? 1 : 0, 0]; }
+function stateOf(/** @type {CircuitTower} */ s) { return [s.flash, 0, s.dimmed ? 1 : 0, 0]; }

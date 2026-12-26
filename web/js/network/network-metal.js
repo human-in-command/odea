@@ -114,12 +114,12 @@ export function disposeEditorialPbr(G) {
 }
 
 /**
- * @param {Lib3d} G @param {Lib3d} V
+ * @param {Lib3d} G @param {Lib3d} V @param {boolean} [forcePbr]
  */
-export function syncEditorialPbr(G, V) {
+export function syncEditorialPbr(G, V, forcePbr = false) {
   if (!G || !V || !V.THREE) return;
   const P = paletteScene();
-  if (!P.editorial) {
+  if (!P.editorial && !forcePbr) {
     disposeEditorialPbr(G);
     return;
   }

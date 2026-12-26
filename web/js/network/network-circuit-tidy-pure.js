@@ -1,8 +1,19 @@
 // @ts-check
 
 import { waysOf } from './network-city-tracks-pure.js';
+import { lentTeamOf } from './network-g5-perimeter-pure.js';
 
 export const TIDY = { GAIN: 0.1, TRAVEL: 0.2 };
+
+/** @template {import('./network-g5-measures-pure.js').EntrySession & {repo: string, lentTeam?: number|null}} T @param {T[]} sessions @param {import('./network-g5-measures-pure.js').Sharing|null|undefined} sharing @returns {T[]} */
+export function islandSessionsForTidy(sessions, sharing) {
+  if (!sharing) return sessions;
+  return sessions.filter((s) => {
+    if (s.isMine === false) return false;
+    const lentTeam = 'lentTeam' in s ? s.lentTeam : lentTeamOf(s, sharing, true);
+    return lentTeam == null;
+  });
+}
 
 /** @param {number} now @param {number} then @param {number} travelled */
 export function worthTidying(now, then, travelled) {

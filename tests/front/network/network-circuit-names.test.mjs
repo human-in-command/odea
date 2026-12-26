@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { circuitNameRank, circuitNamed, circuitOnImage, circuitSignPx, pinnedShare } from '../../../web/js/network/network-circuit-names-pure.js';
+import { circuitHumanPolicy, circuitNameRank, circuitNamed, circuitOnImage, circuitSignOpacity, circuitSignPx, pinnedShare } from '../../../web/js/network/network-circuit-names-pure.js';
 import { framedOn, heldControls, orbitOf, pinchZoom, seenFrom, slidBy, turned, wheelZoom, zoomPlayed, zoomedAbout } from '../../../web/js/network/network-circuit-camera-pure.js';
 
 const named = (kind, radius, more = {}) => circuitNamed({ kind, radius, ...more });
@@ -108,4 +108,42 @@ test('a choice brings the view on it, in the middle of what the sheet leaves', (
   assert.ok(Math.abs(orbitOf(beside.cam, beside.target).d - frame.d) < 1e-6);
   const thread = framedOn([{ x: -400, z: 0, h: 30 }, { x: 400, z: 0, h: 30 }], { d: 500, el: 30, aspect: 1, fov: 18, session: false });
   assert.ok(thread.target.x === 0 && thread.d > 800 * 1.5);
+});
+
+test('circuitHumanPolicy reserves forced=true to current user or picked, and hides offline teammates below 600 px', () => {
+  const me = circuitHumanPolicy({ isMe: true, invite: false, teammate: false, online: true, picked: false, near: false, shown: true, width: 390 });
+  assert.equal(me.forced, true);
+  assert.equal(me.named, true);
+  assert.equal(me.datasetCircuit, 'me');
+  assert.equal(me.rank, 3000);
+
+  const guest = circuitHumanPolicy({ isMe: false, invite: true, teammate: false, online: false, picked: false, near: false, shown: false, width: 390 });
+  assert.equal(guest.forced, false);
+  assert.equal(guest.named, true);
+  assert.equal(guest.datasetCircuit, 'invite');
+
+  const offPhone = circuitHumanPolicy({ isMe: false, invite: false, teammate: true, online: false, picked: false, near: false, shown: false, width: 390 });
+  assert.equal(offPhone.forced, false);
+  assert.equal(offPhone.named, false);
+
+  const offPhonePicked = circuitHumanPolicy({ isMe: false, invite: false, teammate: true, online: false, picked: true, near: false, shown: false, width: 390 });
+  assert.equal(offPhonePicked.forced, true);
+  assert.equal(offPhonePicked.named, true);
+
+  const offDesktop = circuitHumanPolicy({ isMe: false, invite: false, teammate: true, online: false, picked: false, near: false, shown: false, width: 1440 });
+  assert.equal(offDesktop.forced, false);
+  assert.equal(offDesktop.named, true);
+
+  const onPhone = circuitHumanPolicy({ isMe: false, invite: false, teammate: true, online: true, picked: false, near: false, shown: false, width: 390 });
+  assert.equal(onPhone.forced, false);
+  assert.equal(onPhone.named, true);
+});
+
+test('circuitSignOpacity applies STILL_SIGN to cold and hibernated towers alike', () => {
+  const weights = { far: 0.25, still: 0.72 };
+  assert.equal(circuitSignOpacity(true, 'working', 'working', weights), 0.25);
+  assert.equal(circuitSignOpacity(false, 'hibernated', 'hibernated', weights), 0.72);
+  assert.equal(circuitSignOpacity(false, 'rest', 'cold', weights), 0.72);
+  assert.equal(circuitSignOpacity(false, 'rest', 'warm', weights), 1);
+  assert.equal(circuitSignOpacity(false, 'working', 'working', weights), 1);
 });

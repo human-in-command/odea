@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const { nextHostResize } = await import(STATIC + 'js/network/network-framing-pure.js');
+const { mobileB2NodeIncluded, nextHostResize } = await import(STATIC + 'js/network/network-framing-pure.js');
 
 test('nextHostResize ignores 0x0 hidden host and unchanged sizes', () => {
   assert.deepEqual(nextHostResize(null, 0, 0, { w: 800, h: 500 }), { apply: false, reframe: false, size: null });
@@ -21,6 +21,27 @@ test('nextHostResize skips reframe on first matching init size and reframes on r
     { apply: true, reframe: true, size: { w: 1024, h: 640 } });
   assert.deepEqual(nextHostResize(null, 1024, 640, { w: 800, h: 500 }),
     { apply: true, reframe: true, size: { w: 1024, h: 640 } });
+});
+
+test('mobileB2NodeIncluded tightens mobile (< 600 px) framing to home islands and myCircleR', () => {
+  const b2 = { myCircleR: 220 };
+  const item = (over) => ({ x: 0, z: 0, peer: false, hasSession: false, mineSession: true, isThread: false, inHome: false, ...over });
+  const mine = item({ x: 120, hasSession: true, inHome: true });
+  const ext = item({ x: 340, hasSession: true, mineSession: false, inHome: false });
+  const lent = item({ x: 320, z: 40, hasSession: true, mineSession: true, inHome: false });
+  const peer = item({ x: 330, peer: true });
+  const bridgeThread = item({ x: 232, isThread: true });
+  const localThread = item({ x: 80, isThread: true });
+  const me = item({});
+
+  assert.equal(mobileB2NodeIncluded(mine, b2, 390, true), true);
+  assert.equal(mobileB2NodeIncluded(me, b2, 390, true), true);
+  assert.equal(mobileB2NodeIncluded(localThread, b2, 390, true), true);
+  assert.equal(mobileB2NodeIncluded(ext, b2, 390, true), false);
+  assert.equal(mobileB2NodeIncluded(lent, b2, 390, true), false);
+  assert.equal(mobileB2NodeIncluded(peer, b2, 390, true), false);
+  assert.equal(mobileB2NodeIncluded(bridgeThread, b2, 390, true), false);
+  assert.equal(mobileB2NodeIncluded(ext, b2, 1440, true), true);
 });
 
 test('initGraph observes #scene with ResizeObserver, ignores 0x0, and reframes without overriding userMoved', async () => {
@@ -80,6 +101,16 @@ test('initGraph observes #scene with ResizeObserver, ignores 0x0, and reframes w
     assert.ok(fitTimer, 'reframe timer is scheduled after resize');
     fitTimer.fn();
     assert.equal(state.cameraCalls.length, 0, 'non-forced reframe respects userMoved = true');
+
+    let projUpdates = 0;
+    state.camera.aspect = 390 / 844;
+    state.camera.updateProjectionMatrix = () => { projUpdates += 1; };
+    dom.scene.clientWidth = 360;
+    dom.scene.clientHeight = 398;
+    const { frameView } = await import(STATIC + 'js/network/network-frame.js');
+    frameView(true, 0);
+    assert.ok(Math.abs(state.camera.aspect - 360 / 398) < 1e-6);
+    assert.equal(projUpdates, 1);
   } finally {
     globalThis.setTimeout = savedSetTimeout;
     globalThis.clearTimeout = savedClearTimeout;

@@ -1,24 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
-import { CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIT } from '../../../web/js/network/network-palette-pure.js';
-import { circuitSeating, circuitShownTracks, circuitTrackWidth, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING, CIRCUIT_SPREAD, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.js';
+import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIT } from '../../../web/js/network/network-palette-pure.js';
+import { chamferRing, circuitRibbonOf, circuitSeating, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, ringAcrossProfile, ringPerpProfile, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING, CIRCUIT_SPREAD, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.js';
 import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
 import { placeCircuitGrounds, planCity } from '../../../web/js/network/network-city-plan-pure.js';
 
-test('a track is as wide as those who take part, up to a most', () => {
-  assert.deepEqual([2, 3, 5, 20].map((n) => Math.round(circuitTrackWidth(n) * 10) / 10), [3, 5.2, 9.6, 10.2]);
+test('a track is as wide as those who take part, capped below diagonal step', () => {
+  assert.deepEqual([2, 3, 5, 20].map((n) => Math.round(circuitTrackWidth(n) * 10) / 10), [4, 5.8, 7.5, 7.5]);
+  assert.ok(circuitTrackWidth(100) <= 7.5);
+  assert.ok(circuitTrackWidth(100) < 11 / Math.SQRT2);
 });
 
-test('brightness rises with the messages of the last hour, in five steps, the human brighter', () => {
+test('brightness rises with the messages of the last hour, and human rest opacity sits around 0.68-0.72', () => {
   assert.deepEqual([0, 1, 8, 30, 500].map(trackHeat), [0, 0.2, 0.6, 1, 1]);
-  assert.equal(Math.round(trackOpacity(0, false, false) * 1000) / 1000, 0.289);
-  assert.equal(Math.round(trackOpacity(1, false, true) * 1000) / 1000, 0.874);
-  assert.equal(Math.round(trackOpacity(1, true, true) * 100) / 100, 0.95);
+  assert.equal(Math.round(trackOpacity(0, false, false) * 1000) / 1000, 0.405);
+  assert.equal(Math.round(trackOpacity(1, false, true) * 1000) / 1000, 0.892);
+  assert.equal(Math.round(trackOpacity(1, true, true) * 100) / 100, 0.97);
+  const darkRest = trackOpacity(0, true, false);
+  const lightRest = trackOpacity(0, true, true);
+  assert.ok(darkRest >= 0.67 && darkRest <= 0.72, `dark rest ${darkRest}`);
+  assert.ok(lightRest >= 0.68 && lightRest <= 0.73, `light rest ${lightRest}`);
 });
 
-test('the room between two sessions of a Circuit is City\'s compact density, whatever the project size', () => {
-  assert.equal(CIRCUIT_SPREAD, 0.98);
+test('the room between two sessions of a Circuit gives comfortable island breathing room', () => {
+  assert.equal(CIRCUIT_SPREAD, 1.14);
 });
 
 test('a human track lightens while a message is carried or the place is busy, in the dark theme', () => {
@@ -28,14 +34,76 @@ test('a human track lightens while a message is carried or the place is busy, in
   assert.notEqual(CIRCUIT_GOLD_LIT, CIRCUIT_GOLD_HOT);
 });
 
-test('the human\'s ground tracks are a luminous warm gold in the dark theme', () => {
-  assert.equal(CIRCUIT_GOLD_HOT, '#ffb830');
+test('the human\'s ground tracks are a luminous warm gold and cross-repo agent tracks are metallic silver', () => {
+  assert.equal(CIRCUIT_GOLD_HOT, '#ffcc5c');
+  assert.equal(CIRCUIT_GOLD_LIT, '#ffe7a3');
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(CIRCUIT_GOLD_HOT.slice(i, i + 2), 16));
   const hue = (60 * (g - b)) / (Math.max(r, g, b) - Math.min(r, g, b));
   assert.ok(r >= g && g > b, 'warm: red over green over blue');
-  assert.ok(hue >= 39 && hue <= 41, `city hue, got ${hue}`);
-  assert.ok((Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b) >= 0.7, 'saturated');
+  assert.ok(hue >= 39 && hue <= 42, `gold hue, got ${hue}`);
+  assert.ok((Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b) >= 0.6, 'saturated');
   assert.ok(r + g + b > 168 + 120 + 32, 'brighter than the city gold it follows');
+  for (const hex of [CIRCUIT_CROSS.dark, CIRCUIT_CROSS.light]) {
+    const [cr, cg, cb] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const spread = Math.max(cr, cg, cb) - Math.min(cr, cg, cb);
+    assert.ok(spread <= 30, `neutral silver ${hex} (spread ${spread})`);
+  }
+});
+
+test('dedupeTrackWays eliminates coincident trunks while preserving distinct parallel tracks and split branches', () => {
+  const t1 = { way: [{ x: 0, z: 0 }, { x: 44, z: 0 }], width: 5, priority: 100 };
+  const t2 = { way: [{ x: 0, z: 0 }, { x: 22, z: 0 }, { x: 33, z: 11 }], width: 3, priority: 90 };
+  const t3 = { way: [{ x: 0, z: 0 }, { x: 22, z: 0 }, { x: 33, z: -11 }], width: 3, priority: 80 };
+  const exact = { way: [{ x: 10, z: 0.2 }, { x: 30, z: 0.2 }], width: 5, priority: 70 };
+  const parallel = { way: [{ x: 0, z: 5 }, { x: 22, z: 5 }, { x: 33, z: -6 }], width: 5, priority: 60 };
+  const res = dedupeTrackWays([t1, t2, t3, exact, parallel]);
+  assert.equal(res[0].ways.length, 1);
+  assert.deepEqual(res[0].ways[0], [{ x: 0, z: 0 }, { x: 44, z: 0 }]);
+  assert.equal(res[1].ways.length, 1);
+  assert.deepEqual(res[1].ways[0], [{ x: 22, z: 0 }, { x: 33, z: 11 }]);
+  assert.equal(res[2].ways.length, 1);
+  assert.deepEqual(res[2].ways[0], [{ x: 22, z: 0 }, { x: 33, z: -11 }]);
+  assert.equal(res[3].ways.length, 0, 'coincident track within 0.6 unit is deduplicated');
+  assert.equal(res[4].ways.length, 1, 'distinct parallel track keeps full route to diagonal');
+});
+
+test('circuitRibbonOf builds 3D chamfered geometry, welds interior T-junctions, and prevents endpoint spikes', () => {
+  const trunks = [{ a: { x: -40, z: 0 }, b: { x: 40, z: 0 }, width: 6 }];
+  const branch = [{ x: -20, z: 20 }, { x: 0, z: 0 }];
+  const { points, normals } = circuitRibbonOf(branch, 4, 1.3, trunks);
+  assert.equal(points.length, 72);
+  assert.equal(normals.length, 72);
+  for (let i = 0; i < normals.length; i += 3) {
+    assert.ok(Math.abs(Math.hypot(normals[i], normals[i + 1], normals[i + 2]) - 1) < 1e-6);
+    assert.ok(normals[i + 1] > 0, 'surface normal points upward');
+    assert.ok(Math.abs(normals[i] * 1 + normals[i + 2] * -1) < 1e-6, '3D normal orthogonal to segment direction');
+  }
+  const minEndZ = Math.min(...points.filter((_, i) => i % 3 === 2));
+  assert.ok(minEndZ >= 2.4 && minEndZ <= 3.1, `branch end z=${minEndZ} welds 0.5 inside trunk edge z=3`);
+  assert.deepEqual(ringAcrossProfile(6), [1, -1, 1, 1, -1, -1]);
+  const radial = ringPerpProfile(4);
+  assert.equal(radial.length, 48);
+  assert.deepEqual(radial.slice(0, 6).map((v) => Math.round(v)), [1, 0, 1, 0, 0, 1]);
+  const ring3d = chamferRing({ x: 0, z: 0 }, 4.8, 2.9, 2.03, 0.34, 48);
+  assert.equal(ring3d.points.length, 48 * 4 * 6 * 3);
+  assert.equal(ring3d.normals.length, 48 * 4 * 6 * 3);
+});
+
+test('circuitRibbonOf assigns per-segment 3D normals across 45-degree bends and avoids dangling endpoint bevels', () => {
+  const bent = circuitRibbonOf([{ x: 0, z: 0 }, { x: 20, z: 0 }, { x: 40, z: 20 }], 4, 1.3);
+  for (let i = 0; i < 72; i += 3) {
+    assert.ok(Math.abs(bent.normals[i]) < 1e-6, 'first segment along +x has zero nx');
+  }
+  const s2 = Math.SQRT1_2;
+  for (let i = 72; i < 144; i += 3) {
+    assert.ok(Math.abs(bent.normals[i] * s2 + bent.normals[i + 2] * s2) < 1e-6, '45-deg segment normal is orthogonal to (s2, 0, s2)');
+  }
+  const trunks = [{ a: { x: 0, z: -20 }, b: { x: 0, z: 20 }, width: 8 }, { a: { x: 7, z: -20 }, b: { x: 7, z: 20 }, width: 8 }];
+  assert.equal(circuitRibbonOf([{ x: 0, z: 0 }, { x: 7, z: 0 }], 4, 1.3, trunks).points.length, 0, 'collapsed bridge micro-stub omitted');
+  const diagEnd = [{ a: { x: 11, z: 0 }, b: { x: 22, z: -11 }, width: 7.5 }];
+  const parallel = circuitRibbonOf([{ x: 0, z: 0 }, { x: 11, z: 0 }], 5, 1.3, diagEnd);
+  const xs = parallel.points.filter((_, idx) => idx % 3 === 0);
+  assert.equal(Math.max(...xs), 11, 'parallel end meeting trunk endpoint stays flush without asymmetric bevel spike');
 });
 
 const plots = [{ repo: 'a', x: -260, z: 120, R: 150 }, { repo: 'b', x: 260, z: 120, R: 150 }];

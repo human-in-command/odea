@@ -25,7 +25,9 @@ export async function mountElectrons({ reducedMotion = false } = {}) {
       setAttribute(k, v) { this.attributes[k] = v; } dispose() {} },
     Float32BufferAttribute: class { constructor(array) { this.array = array; } },
     MeshBasicMaterial: class { constructor(o) { Object.assign(this, o); } dispose() {} },
+    MeshStandardMaterial: class { constructor(o) { Object.assign(this, o); } dispose() {} },
     Color: class { constructor(v) { this.r = v; this.g = 1; this.b = 1; } lerp() { return this; }
+      clone() { return new THREE.Color(this.r); } multiplyScalar() { return this; }
       getHexString() { return String(this.r); } },
     ShaderMaterial: class { constructor(o) { Object.assign(this, o); } dispose() {} },
   };

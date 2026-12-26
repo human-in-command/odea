@@ -62,7 +62,7 @@ export function humanLastMessageText(lastMessageAt, lastMessageSinceS, { include
 }
 
 /** @param {HumanPresence|null|undefined} presence @returns {boolean} */
-function isHumanOnline(presence) {
+export function isHumanOnline(presence) {
   return Boolean(presence && (presence.online === true || presence.state === 'online'));
 }
 

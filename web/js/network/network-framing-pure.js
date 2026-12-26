@@ -117,3 +117,20 @@ export function nextHostResize(prevSize, w, h, initSize) {
   const reframe = !(firstOne && w === initSize.w && h === initSize.h);
   return { apply: true, reframe, size };
 }
+
+export const MOBILE_FRAME_PX = 600;
+
+/**
+ * @param {{x: number, z: number, peer: boolean, hasSession: boolean, mineSession: boolean, isThread: boolean, inHome: boolean}} item
+ * @param {{myCircleR: number}|null|undefined} b2
+ * @param {number} width
+ * @param {boolean} city
+ * @returns {boolean}
+ */
+export function mobileB2NodeIncluded(item, b2, width, city) {
+  if (!b2 || !city || width >= MOBILE_FRAME_PX) return true;
+  if (item.peer) return false;
+  if (item.hasSession) return item.mineSession && item.inHome;
+  if (item.isThread) return Math.hypot(item.x, item.z) <= b2.myCircleR + 2;
+  return true;
+}

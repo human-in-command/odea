@@ -109,6 +109,11 @@ test('syncEditorialPbr is gated on Editorial, builds PMREM + lights, and dispose
     assert.equal(state.scene.environment, null);
     assert.equal(state.renderer.toneMapping, THREE.NoToneMapping);
 
+    syncEditorialPbr(graphApi, vendor, true);
+    assert.ok(graph.pbr, 'forcePbr keeps PBR active outside Editorial (e.g. Circuit)');
+    assert.equal(state.scene.environment, graph.pbr.envRT.texture);
+    disposeEditorialPbr(graphApi);
+
     env.doc.documentElement.dataset.palette = 'editorial';
     forgetPalette();
     forgetMetalConfig();

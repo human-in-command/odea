@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { G5, withSomeoneElse, layoutG5, columnHeight, columnHead } from '../../../web/js/network/network-g5-pure.js';
+import { CIRCUIT_HUMAN } from '../../../web/js/network/network-circuit-tracks-pure.js';
 
 function donnees() {
   const sessions = [], threads = [];
@@ -137,4 +138,27 @@ test('the city, which leaves the ended sessions, seats everyone where the forest
   assert.deepEqual(where(after), where(forest));
   for (const [id, p] of city.sessions) assert.deepEqual([p.x, p.z], [forest.sessions.get(id).x, forest.sessions.get(id).z], id);
   for (const [id, p] of after.sessions) assert.deepEqual([p.x, p.z], [forest.sessions.get(id).x, forest.sessions.get(id).z], id);
+});
+
+test('in Circuit mode, teammates and external guests stand on the ground at y = CIRCUIT_HUMAN', () => {
+  const entry = {
+    sessions: [{ id: 's:r1', repo: 'alpha', working: true, pct: 50, isMine: true }],
+    threads: [{ id: 't:1', msgs: 5, members: ['s:r1'], human: true, shared: true, teamId: 10 }],
+    humans: [
+      { id: 'h:me', invite: false, teammate: false },
+      { id: 'h:peer', invite: false, teammate: true, peerName: 'Peer', threads: ['t:1'] },
+      { id: 'h:guest', invite: true, teammate: false, threads: ['t:1'] },
+    ],
+    sharing: {
+      teams: [{ id: 10, name: 'Team', peers: [{ handle: 'peer', name: 'Peer', hasMachine: false }] }],
+      standalonePeers: [],
+      organization: { name: 'Org' },
+    },
+  };
+  for (const e of [entry, { ...entry, sharing: undefined }]) {
+    const d = layoutG5(e, { ...G5, city: true, plan: true, circuit: true });
+    for (const id of ['h:me', 'h:peer', 'h:guest']) {
+      assert.equal(d.humans.get(id).y, CIRCUIT_HUMAN, id);
+    }
+  }
 });

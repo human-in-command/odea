@@ -439,3 +439,20 @@ test('what stands at load is not tidied', () => {
   noteTidy(members(), NETS);
   assert.equal(graph.tidy.pending.since, null);
 });
+
+test('setG5 passes only island sessions to noteTidy when B2 sharing is active', () => {
+  V.THREE.LineLoop ??= class extends V.THREE.Line { computeLineDistances() {} };
+  scene();
+  forgetTidy();
+  const mine = { id: 's:mine', sess: { code: 'mine', repo: 'atlas', started_at: '2026-12-01T00:00:00Z', is_mine: true, liaisons: [] }, x: 0, y: 0, z: 0 };
+  const lent = { id: 's:lent', sess: { code: 'lent', repo: 'atlas', started_at: '2026-12-01T00:01:00Z', is_mine: true, liaisons: [{ id: 2 }] }, x: 0, y: 0, z: 0 };
+  const ext = { id: 's:ext', sess: { code: 'ext', repo: '', started_at: '2026-12-01T00:02:00Z', is_mine: false, owner_display_name: 'Peer', liaisons: [] }, x: 0, y: 0, z: 0 };
+  graph.nodes = new Map([mine, lent, ext].map((n) => [n.id, n]));
+  graph.links = new Map();
+  graph.b2Model = { teams: [{ id: 2, name: 'Core', peers: [{ name: 'Peer', handle: 'peer' }] }], organization: { name: 'Acme' } };
+  graph.G.graphData = () => ({ nodes: [...graph.nodes.values()], links: [] });
+  graph.G.d3ReheatSimulation = () => {};
+  setG5();
+  assert.deepEqual(graph.tidy.sessions.map((s) => s.id), ['s:mine']);
+  graph.b2Model = null;
+});

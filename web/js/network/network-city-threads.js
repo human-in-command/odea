@@ -4,7 +4,7 @@ import { askRings, clearRings, drawRings, goldWay, hungAt, theHuman } from './ne
 import { circuitTracks, reveal } from './network-circuit-tracks.js';
 import { CIRCUIT_HUMAN, CIRCUIT_ROUTING, circuitTrackWidth } from './network-circuit-tracks-pure.js';
 import { groundTint } from './network-city-towers.js';
-import { dropOf, heldOf } from './network-city-drop-pure.js';
+import { CIRCUIT_HELD, dropOf, heldOf } from './network-city-drop-pure.js';
 import { MESSAGE_LIFT, THREAD_LIFT, groundRing, thereAt } from './network-city-threads-pure.js';
 import { ROUND, hourMessages, pieceOf, lengthOf, ribbonOf, trackRouter, trackWidth, waysOf } from './network-city-tracks-pure.js';
 import { tracksWorker } from './network-city-worker.js';
@@ -294,7 +294,7 @@ export function drawCityMessages(active, waiting = [], pulse = 1) {
   for (const { thread, invite: guest } of waiting) {
     const at = standOf(thread);
     if (!at || !g.nodes.has(thread) || shownOf(thread) <= 0.5) continue;
-    const { hole, crown, heart } = heldOf(at, pulse);
+    const { hole, crown, heart } = rendered().circuit ? heldOf(at, pulse, CIRCUIT_HELD, 48) : heldOf(at, pulse);
     const around = guest ? invite.electron.lueur : g.ringColors?.get(thread) || message.heart;
     g.cityMessages.push(faded(V, hole, message.shade, 5), faded(V, crown, around, 5.2), faded(V, heart, message.heart, 5.5));
   }

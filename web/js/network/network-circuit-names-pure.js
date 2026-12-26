@@ -61,3 +61,33 @@ export function humanGround(x, y, worldRadius, dist, tan, height) {
 
 /** @param {{x: number, y: number, z: number}} at in normalized device coordinates */
 export const circuitOnImage = ({ x, y, z }) => Math.abs(x) <= 1 && Math.abs(y) <= 1 && z < 1;
+
+export const CIRCUIT_MOBILE_PX = 600;
+
+/**
+ * @param {{isMe: boolean, invite: boolean, teammate: boolean, online: boolean, picked: boolean, near: boolean, shown: boolean, width: number}} of
+ */
+export function circuitHumanPolicy({ isMe, invite, teammate, online, picked, near, shown, width }) {
+  const forced = isMe || picked;
+  const hiddenMobile = teammate && !isMe && width < CIRCUIT_MOBILE_PX && !online && !picked;
+  const named = isMe || !hiddenMobile;
+  const datasetCircuit = isMe ? 'me' : invite ? 'invite' : teammate ? 'teammate' : 'human';
+  const rank = isMe ? 3000 : circuitNameRank({ kind: online || invite ? 'human' : 'rest', picked, near, shown });
+  return { forced, named, datasetCircuit, rank };
+}
+
+/** @param {number} ringRadius @param {number} dist @param {number} tan @param {number} height @param {number} minUp @param {number} pad */
+export function threadClearancePx(ringRadius, dist, tan, height, minUp, pad) {
+  return Math.max(minUp, ringRadius * (height / 2) / (Math.max(1, dist) * tan) + pad);
+}
+
+/**
+ * @param {boolean} dim @param {'working'|'rest'|'hibernated'} state @param {string|undefined} motionSign
+ * @param {{far: number, still: number}} weights
+ * @returns {number}
+ */
+export function circuitSignOpacity(dim, state, motionSign, { far, still }) {
+  if (dim) return far;
+  if (state === 'hibernated' || motionSign === 'cold') return still;
+  return 1;
+}
