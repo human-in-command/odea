@@ -4,6 +4,7 @@ import { tp } from '../i18n/i18n-pure.js';
 import { parseBlocks, parseMarkdownChunks } from '../composer/markdown-pure.js';
 import { innerPath } from '../core/paths-pure.js';
 import { renderRefText, resolveInlineCodeRef, splitRefs } from '../core/refs-pure.js';
+import { linkUrl, splitAutolinks } from './markdown-autolink-pure.js';
 
 /** @typedef {import('../composer/markdown-pure.js').MarkdownBlock} MarkdownBlock */
 /** @typedef {import('../core/refs-pure.js').RefSegment} RefSegment */
@@ -22,7 +23,6 @@ import { renderRefText, resolveInlineCodeRef, splitRefs } from '../core/refs-pur
  * }} MarkdownDeps
  */
 
-const LINK_SCHEMA = /^(https?:\/\/|mailto:)/i;
 const SCHEMA_IMAGE = /^https?:\/\//i;
 
 /**
@@ -37,17 +37,6 @@ function validMathPair(s, content, open, afterClose) {
   if (s[open - 1] === '$' || s[afterClose] === '$') return false;
   if (afterClose < s.length && /[0-9]/.test(s[afterClose])) return false;
   return true;
-}
-
-/**
- * @param {string} raw
- * @returns {string | null}
- */
-function linkUrl(raw) {
-  if (!LINK_SCHEMA.test(raw)) return null;
-  let u;
-  try { u = new URL(raw); } catch (e) { return null; }
-  return ['http:', 'https:', 'mailto:'].includes(u.protocol) ? u.href : null;
 }
 
 /**
@@ -80,9 +69,23 @@ function refLinkEl(seg) {
 function refNodes(deps, text, withoutLink) {
   /** @type {Node[]} */
   const out = [];
+  const origin = globalThis.location?.origin;
   for (const seg of splitRefs(text, deps.resolvedRefs)) {
     if (seg.ref && !withoutLink) {
       out.push(refLinkEl(seg));
+    } else if (!withoutLink) {
+      for (const part of splitAutolinks(seg.text, origin)) {
+        if (part.link) {
+          out.push(h('a', {
+            href: part.link.href,
+            target: part.link.internal ? null : '_blank',
+            rel: 'noopener noreferrer',
+            text: part.text,
+          }));
+        } else {
+          out.push(document.createTextNode(part.text));
+        }
+      }
     } else {
       out.push(document.createTextNode(seg.text));
     }
