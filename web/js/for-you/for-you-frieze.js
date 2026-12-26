@@ -198,7 +198,7 @@ function drawHead() {
   const rows = buildRows();
   const w = viewportWidth();
   drawFilter(view.head, requestCount(rows), waitingProjects(rows), view.project,
-    { width: Math.min(w, 720), menu: w <= 760 }, (name) => { view.project = name; view.openedHistory = null; update(); });
+    { width: Math.min(w, 720), menu: false, scroll: w <= 760 }, (name) => { view.project = name; view.openedHistory = null; update(); });
   view.head.hidden = !view.head.firstChild;
 }
 

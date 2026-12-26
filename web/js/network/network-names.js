@@ -6,12 +6,9 @@ import { dateOrTime, wakeupTip } from '../wakeups/wakeups-display-pure.js';
 import { presenceLine } from '../participants/guest-presence-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 
-/**
- * @param {{name?: string}|null|undefined} x
- */
-export function humLabel(x) {
-  return x && x.name ? x.name.charAt(0).toUpperCase() + x.name.slice(1) : '';
-}
+import { humLabel } from './network-view-names-pure.js';
+
+export { humLabel };
 
 /** @type {Record<string, string>} */
 const SHORT_STATE = { ecoute: 'en écoute', actif: 'actif', vu: 'vu récemment', muet: 'muet' };

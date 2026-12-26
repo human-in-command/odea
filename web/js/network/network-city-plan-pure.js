@@ -206,17 +206,29 @@ export function placeCircuitGrounds(grounds, air, held) {
   const before = new Map(usual.map((g) => [g.repo, g]));
   /** @type {{x: number, z: number, R: number}[]} */
   const placed = [{ x: 0, z: -40, R: clear - air / 2 }, { x: 0, z: -280, R: behind }, { x: 0, z: -480, R: behind }];
+  /** @type {{x: number, z: number, R: number}[]} */
+  const real = [];
   for (const g of [...grounds].sort((a, b) => b.R - a.R || (a.repo < b.repo ? -1 : 1))) {
     const kept = held.get(g.repo), side = /** @type {At} */ (before.get(g.repo)), wide = Math.max(g.R, plate);
-    if (kept) { g.x = kept.x; g.z = kept.z; placed.push({ x: g.x, z: g.z, R: wide }); continue; }
+    if (kept) {
+      g.x = kept.x; g.z = kept.z;
+      const entry = { x: g.x, z: g.z, R: wide };
+      placed.push(entry);
+      real.push(entry);
+      continue;
+    }
     let least = Infinity;
     for (let k = -20; k <= 20; k++) {
       const a = Math.atan2(side.z, side.x) + k * 0.045, ux = Math.cos(a), uz = Math.sin(a);
       let d = 0;
       while (placed.some((p) => Math.hypot(ux * d - p.x, uz * d - p.z) < p.R + wide + air)) d += 6;
-      const cost = Math.hypot(ux * d, SPREAD * uz * d) + Math.abs(k) * 22;
-      if (cost < least) { least = cost; g.x = ux * d; g.z = uz * d; }
+      const cx = ux * d, cz = uz * d;
+      const sightlineOverlap = real.reduce((s, p) => (Math.abs(p.z - cz) > 20 ? s + Math.max(0, p.R + wide - Math.abs(cx - p.x)) : s), 0);
+      const cost = Math.hypot(cx, SPREAD * cz) + Math.abs(k) * 22 + sightlineOverlap * 6;
+      if (cost < least) { least = cost; g.x = cx; g.z = cz; }
     }
-    placed.push({ x: g.x, z: g.z, R: wide });
+    const entry = { x: g.x, z: g.z, R: wide };
+    placed.push(entry);
+    real.push(entry);
   }
 }

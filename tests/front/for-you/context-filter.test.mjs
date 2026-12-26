@@ -288,3 +288,22 @@ test('the pure module filters no list: the server does', async () => {
     assert.equal(M[gone], undefined, gone);
   }
 });
+
+test('default space seeded as Défaut renders as Default in EN and Défaut in FR, while custom renames are preserved', async () => {
+  const { spaceDisplayLabel } = await import('../../../web/js/core/context-filter-pure.js');
+  const spaces = [
+    { key: 'default', label: 'Défaut', is_default: true, project_count: 2 },
+    { key: 'custom', label: 'Perso', is_default: true, project_count: 1 },
+    { key: 'work', label: 'Pro', is_default: false, project_count: 3 },
+  ];
+  assert.equal(spaceDisplayLabel(spaces[0], 'en'), 'Default');
+  assert.equal(spaceDisplayLabel(spaces[0], 'fr'), 'Défaut');
+  assert.equal(spaceDisplayLabel(spaces[1], 'en'), 'Perso');
+  assert.equal(activeSpaceLabel({ mode: 'default' }, spaces, 'en'), 'Default');
+  assert.equal(activeSpaceLabel({ mode: 'default' }, spaces, 'fr'), 'Défaut');
+  assert.equal(spaceChoices({ mode: 'all' }, spaces, 'en').find((c) => c.mode === 'default')?.label, 'Default');
+  assert.equal(spacePills(['default'], false, spaces, 'en')[0].label, 'Default');
+  assert.equal(projectSpaceLabel(['default'], false, spaces, 'en'), 'Default');
+  assert.equal(spaceBadgeView({ spaces: ['default'], all_spaces: false }, 'for-you', spaces, 'en')?.label, 'Default');
+  assert.equal(spaceBadgeView({ spaces: ['default'], all_spaces: false }, 'thread-list', spaces, 'fr')?.label, 'Défaut');
+});

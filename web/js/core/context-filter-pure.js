@@ -1,6 +1,6 @@
 // @ts-check
 
-import { currentAppLanguage } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, translate } from '../i18n/i18n-pure.js';
 import { filteredViewIds } from '../shell/screens-pure.js';
 
 export const STORAGE_KEY = 'odea.context_filter';
@@ -159,6 +159,16 @@ export function visibleSpaces(spaces, keepKeys = []) {
   return list.filter((s) => !(s && s.is_default === true && s.project_count === 0 && !keep.has(s.key)));
 }
 
+/** @param {ContextSpace | null | undefined} space @param {string | null} [lang] @returns {string} */
+export function spaceDisplayLabel(space, lang) {
+  if (!space || typeof space.key !== 'string') return '';
+  const raw = typeof space.label === 'string' ? space.label.trim() : '';
+  if (space.is_default && (!raw || raw === 'Défaut' || raw === 'Default')) {
+    return translate(lang || currentAppLanguage(), 'repos.space_default');
+  }
+  return raw || space.key;
+}
+
 /** @param {ContextFilterInput|null|undefined} filter @param {ContextSpace[]|null|undefined} spaces @param {string|null} [lang] @returns {{mode: string, label: string, on: boolean}[]} */
 export function spaceChoices(filter, spaces, lang) {
   const cur = contextMode(filter);
@@ -168,7 +178,7 @@ export function spaceChoices(filter, spaces, lang) {
     { mode: SPACE_ALL, label: labels.all, on: cur === SPACE_ALL },
     ...list.filter((s) => s && typeof s.key === 'string' && s.key !== SPACE_ALL).map((s) => ({
       mode: s.key,
-      label: s.label || s.key,
+      label: spaceDisplayLabel(s, lang),
       on: cur === s.key,
     })),
   ];
@@ -181,7 +191,7 @@ export function activeSpaceLabel(filter, spaces, lang) {
   if (mode === SPACE_ALL) return labels.all;
   const list = Array.isArray(spaces) ? spaces : [];
   const found = list.find((s) => s && s.key === mode);
-  return found ? (found.label || found.key) : mode;
+  return found ? spaceDisplayLabel(found, lang) : mode;
 }
 
 /** @param {string[]|null|undefined} projectSpaces @param {boolean|null|undefined} allSpaces @param {ContextSpace[]|null|undefined} spaces @param {string|null} [lang] */
@@ -193,7 +203,7 @@ export function spacePills(projectSpaces, allSpaces, spaces, lang) {
   return [
     ...list.filter((s) => s && typeof s.key === 'string' && s.key !== SPACE_ALL).map((s) => ({
       key: s.key,
-      label: s.label || s.key,
+      label: spaceDisplayLabel(s, lang),
       on: !isAll && selected.has(s.key),
       isAll: false,
     })),
@@ -235,7 +245,7 @@ export function projectSpaceLabel(projectSpaces, allSpaces, spaces, lang) {
   if (allSpaces === true) return labels.all;
   const keys = Array.isArray(projectSpaces) ? projectSpaces.filter((k) => typeof k === 'string' && k.trim() !== '') : [];
   if (!keys.length) return null;
-  const byKey = new Map((Array.isArray(spaces) ? spaces : []).filter((s) => s && s.key).map((s) => [s.key, s.label || s.key]));
+  const byKey = new Map((Array.isArray(spaces) ? spaces : []).filter((s) => s && s.key).map((s) => [s.key, spaceDisplayLabel(s, lang)]));
   return keys.map((k) => byKey.get(k) || k).join(' · ');
 }
 
@@ -244,7 +254,7 @@ export function spacesCatalogSig(spaces) {
   if (!Array.isArray(spaces) || !spaces.length) return '';
   return spaces
     .filter((s) => s && typeof s.key === 'string' && s.key !== '')
-    .map((s) => `${s.key}:${s.label || s.key}`)
+    .map((s) => `${s.key}:${spaceDisplayLabel(s)}`)
     .join('|');
 }
 

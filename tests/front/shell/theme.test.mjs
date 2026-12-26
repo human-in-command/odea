@@ -38,8 +38,10 @@ function collectStylesheets(dir, relBase = '') {
 const ALL_CSS_FILES = collectStylesheets(STATIC);
 const FEUILLES = existsSync(STATIC + 'css')
   ? readdirSync(STATIC + 'css').filter((f) => f.endsWith('.css')).sort() : [];
-const CSS = [STATIC + 'odea.css', ...FEUILLES.map((f) => STATIC + 'css/' + f)]
-  .map((f) => readFileSync(f, 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+const CSS_SOURCES = Object.fromEntries(
+  ['odea.css', ...FEUILLES.map((f) => 'css/' + f)].map((rel) => [rel, readFileSync(STATIC + rel, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')]),
+);
+const CSS = Object.values(CSS_SOURCES).join('\n');
 const ESTJETONS = /^\s*(?:--[\w-]+\s*:[^;]*;\s*|color-scheme\s*:[^;]*;\s*)*$/;
 
 function isThemeTokenSelector(sel) {
@@ -921,7 +923,12 @@ const mediaRules = (width) => [...CSS.matchAll(/@media \(max-width: (\d+)px\) \{
 
 cas('the new forest on a phone: the top-view button sits under the reframe button', () => {
   assert.match(mediaRules(390), /\.forest-new-sky \{ top: 68px; \}/);
+  assert.match(mediaRules(390), /\.forest-neural-bar \{ top: 68px; left: 12px; right: 12px; overflow-x: auto; scrollbar-width: none; \}/);
+  assert.match(mediaRules(390), /\.forest-neural-bar > :first-child \{ margin-left: auto; \}/);
+  assert.doesNotMatch(mediaRules(390), /\.forest-neural-bar \{[^}]*justify-content:\s*flex-end/);
+  assert.match(mediaRules(390), /\.forest-neural-legend \{ top: 106px; \}/);
   assert.doesNotMatch(mediaRules(900), /\.forest-new-sky/);
+  assert.doesNotMatch(mediaRules(900), /\.forest-neural-bar/);
 });
 
 cas('the new forest on a phone: the time strip of the view shows there, in the Forest only', () => {
@@ -933,6 +940,22 @@ cas('the new forest on a phone: the time strip of the view shows there, in the F
   const wide = [...CSS.matchAll(/@media \(min-width: 900px\) \{((?:[^{}]|\{[^{}]*\})*)\}/g)].map((m) => m[1]).join('\n');
   for (const part of ['.ov-reading {', '.ov-rail {', '.ov-bars {', '.ov-f-cursor {', '.ov-f-end {']) {
     assert.ok(CSS.includes(part) && !wide.includes(part), `${part} is styled at every width`);
+  }
+});
+
+cas('for-you-frieze.css never places a trailing color token after a comma in background shorthand (prevents IACVT)', () => {
+  for (const rel of ['css/for-you-frieze.css', 'css/for-you.css']) {
+    for (const [, val] of CSS_SOURCES[rel].matchAll(/(?:^|[;{\s])background\s*:\s*([^;{}]+);/g)) {
+      let depth = 0;
+      for (let i = 0; i < val.length; i += 1) {
+        const ch = val[i];
+        if (ch === '(') depth += 1;
+        else if (ch === ')') depth = Math.max(0, depth - 1);
+        else if (depth === 0 && ch === ',') {
+          assert.doesNotMatch(val.slice(i), /^,\s*var\(--(?:panel|panel-2|bg)\b/);
+        }
+      }
+    }
   }
 });
 

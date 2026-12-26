@@ -158,6 +158,7 @@ test('full buildModel placement pipeline compacts bloated islands and keeps oute
   assert.ok(sky.d < DISTANCE.max, `top view distance stays below DISTANCE.max clamp (${sky.d} < ${DISTANCE.max})`);
 
   const hp = humanPlaceOf(islands);
+  assert.ok(HUMAN_ORB_CLEARANCE >= 280, `human orb clearance must keep clearing rim far from project labels (${HUMAN_ORB_CLEARANCE})`);
   for (const isl of islands) {
     const lay = clearingLayout(isl.R);
     const dist = Math.hypot(hp.x - isl.x, hp.z - isl.z);

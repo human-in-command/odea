@@ -5,7 +5,7 @@ import { lifeAt } from './network-forest-columns-pure.js';
 import { PROJECT_DISTANCE, placeNames, sessionScore, threadScore, threadText } from './network-forest-names-pure.js';
 import { HUMAN_POINT } from './network-forest-messages-pure.js';
 import { hasKeptParticipant, isColumnKept } from './network-forest-filter-pure.js';
-import { clearingRadius } from './network-forest-neural-pure.js';
+import { HUMAN_ORB_LIFT, clearingRadius } from './network-forest-neural-pure.js';
 
 const ELEMENT_KEEP_MS = 4000;
 
@@ -136,7 +136,7 @@ export function followNames(n, project) {
  *   columns: { chain: any[], place: { x: number, z: number } }[], threads: any[], subjects: Map<string, string>,
  *   islands: { repo: string, x: number, z: number, R: number, rgb?: [number, number, number] }[], works: Map<string, boolean>, chosen: string | null,
  *   links: { people: Map<string, number>, threads: Set<number> }, keptColumns?: Set<string> | null, chrome?: { x: number, y: number, w: number, h: number }[],
- *   hideHumanPoint?: boolean, alwaysProjects?: boolean }} data
+ *   hideHumanPoint?: boolean, alwaysProjects?: boolean, humanLabel?: string, humanPlace?: { x: number, z: number } | null, humanVisible?: boolean }} data
  * @param {(x: number, y: number, z: number) => { x: number, y: number, z: number }} project
  * @returns {{ inputs: any[], reserved: { x: number, y: number, w: number, h: number }[] }} the candidates by rank and the boxes kept free
  */
@@ -147,9 +147,24 @@ export function candidatesOf(n, data, project) {
   const reserved = [];
   /** @type {any[]} */
   const sessions = [];
+  /** @type {any[]} */
+  const human = [];
   if (!data.hideHumanPoint) {
     const light = project(HUMAN_POINT.x, at + HUMAN_POINT.y, HUMAN_POINT.z);
     if (light.z < 1) reserved.push({ x: light.x - 14, y: light.y - 14, w: 28, h: 28 });
+  }
+  if (data.humanVisible && data.humanPlace) {
+    const orb = project(data.humanPlace.x, at + HUMAN_ORB_LIFT, data.humanPlace.z);
+    if (orb.z < 1) {
+      reserved.push({ x: orb.x - 28, y: orb.y - 26, w: 56, h: 52 });
+      if (data.humanLabel) {
+        human.push({
+          id: 'h_me', kind: 'human', text: data.humanLabel, ...sizeOf(n, data.humanLabel, 'human'),
+          dy: -30, more: true, chosen: false, pick: null,
+          wx: data.humanPlace.x, wy: at + HUMAN_ORB_LIFT, wz: data.humanPlace.z, score: 0,
+        });
+      }
+    }
   }
   for (const box of data.chrome || []) reserved.push(box);
   /** @type {Set<string>} */
@@ -213,7 +228,7 @@ export function candidatesOf(n, data, project) {
         more: true, chosen: false, pick: null, wx, wy: at, wz, score: 0, rgb: isl.rgb ?? null });
     }
   }
-  return { inputs: [...projects, ...threads, ...sessions], reserved };
+  return { inputs: [...human, ...projects, ...threads, ...sessions], reserved };
 }
 
 /**

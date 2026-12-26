@@ -7,7 +7,9 @@
 .forest-new-hour { position: absolute; left: 18px; transform: translateY(-50%); padding: 0 4px; border-radius: 4px; background: var(--view-hour-bg); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--view-name-rest-text); }
 .forest-new-sky { position: static; font: inherit; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
 .forest-new-sky:hover { border-color: var(--accent); }
-.forest-neural-bar { position: absolute; top: 12px; right: 12px; z-index: 8; display: flex; align-items: center; gap: 6px; }
+.forest-neural-bar { position: absolute; top: 12px; right: 12px; z-index: 8; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 24px); }
+.forest-neural-bar > * { flex: none; }
+.forest-neural-bar::-webkit-scrollbar { display: none; }
 .forest-threads-switch { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); overflow: hidden; }
 .forest-threads-prefix { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 4px 8px; border-right: 1px solid var(--line); white-space: nowrap; user-select: none; }
 .forest-threads-opt { font-family: var(--mono); font-size: 11.5px; font-weight: 500; color: var(--muted); background: transparent; border: 0; border-right: 1px solid var(--line); padding: 4px 9px; cursor: pointer; white-space: nowrap; }
@@ -49,8 +51,9 @@
 .forest-new-name.on { opacity: 1; }
 .forest-new-name-thread { background: var(--view-discussion-name-bg); border-color: var(--view-discussion-name-border); color: var(--view-discussion-name-text); border-radius: 14px; font-size: 13px; font-weight: 600; }
 .forest-new-name-session { font-size: 13px; font-weight: 500; }
+.forest-new-name-human { background: var(--view-name-bg); border-color: var(--view-human-name-border); color: var(--view-human-name-text); border-radius: 7px; padding: 2px 10px; font-size: 14px; font-weight: 700; }
 .forest-new-name-project { border-width: 1.5px; border-radius: 5px; border-color: transparent; background: var(--view-project-name-bg); font-family: var(--mono); font-size: 14px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
-@media (max-width: 899px) { .forest-new-sky { top: 68px; } .forest-neural-bar { top: 68px; } .forest-neural-legend { top: 106px; } }
+@media (max-width: 899px) { .forest-new-sky { top: 68px; } .forest-neural-bar { top: 68px; left: 12px; right: 12px; overflow-x: auto; scrollbar-width: none; } .forest-neural-bar > :first-child { margin-left: auto; } .forest-neural-legend { top: 106px; } }
 @media (max-width: 899px) {
   html.forest-new-on #view-reseau .ov-grid.phone-scene .ov-timeline { display: flex; position: relative; z-index: 6; flex: none; align-items: center; gap: 10px; min-height: 64px; margin-bottom: 14px; padding: 0 10px; border: 1px solid var(--edging); border-radius: 16px; background: var(--panel); font-size: 12px; color: var(--faint); }
   html.forest-new-on #view-reseau .ov-reading { width: 44px; height: 44px; }

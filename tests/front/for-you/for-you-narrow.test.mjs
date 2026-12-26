@@ -1,6 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { currentAppLanguage, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 import { installDom } from './for-you-fake-dom.mjs';
 
 const { dom } = installDom();
@@ -370,4 +371,26 @@ test('wheelCard scrolls .pt-oc-text in stacked mode when wheeling outside .pt-oc
     preventDefault() { innerPrevented = true; },
   });
   assert.equal(innerPrevented, false, 'wheel inside .pt-oc-text uses native scroll');
+});
+
+test('the mobile filter renders all project chips in a scrollable bar without collapsing into .pt-fr-more', () => {
+  const prev = currentAppLanguage();
+  setAppLanguage('en');
+  try {
+    const bar = dom.makeEl('div');
+    const chosen = [];
+    drawFilter(bar, 1, [
+      { name: 'Alpha', color: null, count: 2 },
+      { name: 'Beta', color: null, count: 1 },
+      { name: 'Gamma', color: null, count: 3 },
+    ], null, { width: 390, menu: false, scroll: true }, (n) => chosen.push(n));
+    assert.equal(bar.querySelector('details.pt-fr-more'), null);
+    const chips = bar.querySelectorAll('.pt-fr-chip');
+    assert.equal(chips.length, 5);
+    assert.equal(chips[0].textContent, 'All');
+    press(chips[2]);
+    assert.deepEqual(chosen, ['Alpha']);
+  } finally {
+    setAppLanguage(prev);
+  }
 });

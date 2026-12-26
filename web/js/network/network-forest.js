@@ -24,6 +24,7 @@ import { current } from '../shell/state.js';
 import { darkSessionColor } from './network-view-colors-pure.js';
 import { SLOT_COLORS } from '../core/tints-pure.js';
 import { EDITORIAL_DARK_SLOTS } from './network-palette-pure.js';
+import { humanNodeLabel } from './network-view-names-pure.js';
 
 const tints = new Map();
 
@@ -172,7 +173,7 @@ export function feedForestNew() {
     [...kinds].map(([n, list]) => [n.sess?.code || '', list]),
   );
   const model = { sessions: window_.sessions || [], works, fallback, tints, contexts, messages, threads, threadMeta, opened,
-    humanLabel: humanNode?.label || '', light: paletteScene().clair,
+    humanLabel: humanNodeLabel(humanNode, window_.humans), light: paletteScene().clair,
     crown: fallback.size > 0, lives: livesAnswer(), note, keptSessions, atMs: at };
   const drawn = frameForestNew({ THREE: g.V.THREE, host: g.host, first: barFirst(sinceWindow(window_, minute), minute), fail: failNew, model });
   if (drawn) setHostNote(g.host, null);

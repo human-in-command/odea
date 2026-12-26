@@ -18,7 +18,7 @@ const THREAD_TEXT_MAX = 34;
 
 /**
  * @typedef {{ x: number, y: number, w: number, h: number }} Box
- * @typedef {{ id: string, kind: 'thread' | 'session' | 'project', ax: number, ay: number, w: number, h: number, dy: number,
+ * @typedef {{ id: string, kind: 'thread' | 'session' | 'project' | 'human', ax: number, ay: number, w: number, h: number, dy: number,
  *   more: boolean, chosen: boolean, score: number, shown: boolean, leftAt: number | null }} NameInput
  * @typedef {{ id: string, box: Box }} PlacedName
  */
@@ -115,15 +115,15 @@ export function placeNames(inputs, view) {
   const caps = capsOf(view.distance, view.width);
   const counts = { thread: 0, session: 0 };
   for (const item of inputs) {
-    if (item.kind !== 'project') {
+    if (item.kind !== 'project' && item.kind !== 'human') {
       const cap = item.kind === 'thread' ? caps.threads : caps.sessions;
       if (counts[item.kind] >= cap && !item.chosen) continue;
     }
-    const waits = !view.anyChosen && !item.shown && !item.chosen;
+    const waits = !view.anyChosen && !item.shown && !item.chosen && item.kind !== 'human';
     if (waits && !nameMayReturn(item.leftAt, view.nowMs)) continue;
     const placed = tryPlace(item, used, view, corner);
     if (!placed) continue;
-    if (item.kind !== 'project') counts[item.kind] += 1;
+    if (item.kind !== 'project' && item.kind !== 'human') counts[item.kind] += 1;
     used.push(withMargin(placed));
     out.push({ id: item.id, box: placed });
   }

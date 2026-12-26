@@ -59,3 +59,23 @@ test('a discussion name tries its places around the node, a session name only ab
   assert.equal(placesOf(80, 18, false, false).length, 1);
   assert.equal(placesOf(80, 18, true, false).length, 4);
 });
+
+test('the human badge is never capped or delayed, reserves its box against project labels, and preserves hysteresis', () => {
+  const human = item('h_me', { kind: 'human', ax: 500, ay: 300, w: 68, h: 22, dy: -30, more: true, leftAt: 99800 });
+  const proj = item('podea', { kind: 'project', ax: 500, ay: 270, w: 72, h: 20, dy: 12, more: true });
+  const delayed = item('s1', { ax: 800, ay: 300, leftAt: 99800 });
+  const placed = placeNames([human, proj, delayed], view({
+    reserved: [{ x: 472, y: 274, w: 56, h: 52 }],
+  }));
+  const ids = placed.map((p) => p.id);
+  assert.ok(ids.includes('h_me'), 'human badge appears immediately without waiting');
+  assert.ok(!ids.includes('s1'), 'human badge does not disable hysteresis for other labels');
+  const hBox = placed.find((p) => p.id === 'h_me').box;
+  assert.equal(hBox.y + hBox.h, 270, 'human badge sits cleanly above the reserved orb box');
+  if (ids.includes('podea')) {
+    const pBox = placed.find((p) => p.id === 'podea').box;
+    const overlapX = hBox.x < pBox.x + pBox.w && hBox.x + hBox.w > pBox.x;
+    const overlapY = hBox.y < pBox.y + pBox.h && hBox.y + hBox.h > pBox.y;
+    assert.ok(!(overlapX && overlapY), 'project label never overlaps the human badge');
+  }
+});
