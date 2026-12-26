@@ -45,9 +45,11 @@ type lot1aOrchRepo struct {
 	// aliveChainLaunch, when set, is the alive chain launch FindAliveChainLaunch
 	// returns (#1007 C tests).
 	aliveChainLaunch *domain.Action
-	handoffs         map[int64]domain.Handoff
-	autoCfg          domain.UserAutoSuccessorConfig
-	autoGuard        domain.AutoHandoffGuard
+	handoffs          map[int64]domain.Handoff
+	recentReturns     map[int64]domain.SuccessorRecentReturn
+	sessionMetricsMin map[int64]*int
+	autoCfg           domain.UserAutoSuccessorConfig
+	autoGuard         domain.AutoHandoffGuard
 
 	createdActions  []domain.Action
 	removedSessions []int64
@@ -161,7 +163,17 @@ func (r *lot1aOrchRepo) GetUserAutoSuccessorConfig(_ context.Context, _ int64) (
 	return r.autoCfg, nil
 }
 
-func (r *lot1aOrchRepo) UpsertSessionMetrics(_ context.Context, _ domain.SessionMetricRecord) error {
+func (r *lot1aOrchRepo) UpsertSessionMetrics(_ context.Context, rec domain.SessionMetricRecord) error {
+	if cand := domain.SessionMetricFillCandidate(rec); cand != nil {
+		if r.sessionMetricsMin == nil {
+			r.sessionMetricsMin = make(map[int64]*int)
+		}
+		prev := r.sessionMetricsMin[rec.SessionID]
+		if prev == nil || *cand < *prev {
+			v := *cand
+			r.sessionMetricsMin[rec.SessionID] = &v
+		}
+	}
 	return nil
 }
 

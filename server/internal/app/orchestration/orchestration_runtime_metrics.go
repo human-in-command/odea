@@ -360,7 +360,7 @@ func (s *Service) maybeTriggerAutoHandoff(ctx context.Context, actor domain.Acto
 		return true
 	}
 	s.logAutoHandoffFailure(sess, ctxUsed, thresh, it.ContextMax, hErr)
-	s.recordAutoHandoffRefusal(ctx, it.SessionID, now)
+	s.recordAutoHandoffRefusalForError(ctx, it.SessionID, &ctxUsed, &thresh, hErr, now)
 	return false
 }
 
@@ -424,17 +424,16 @@ func (s *Service) logAutoHandoffFailure(sess domain.SessionDetail, ctxUsed, thre
 	logger.Error("automatic handoff failed", attrs...)
 }
 
+const autoHandoffRefusalUntilKVPrefix = "auto_handoff_refusal_until:"
+
 func (s *Service) isAutoHandoffRefusalOnCooldown(ctx context.Context, sessionID int64, now time.Time) bool {
 	if s.ephemeral != nil {
-		key := fmt.Sprintf("auto_handoff_refusal:%d", sessionID)
+		key := fmt.Sprintf("%s%d", autoHandoffRefusalUntilKVPrefix, sessionID)
 		if v, ok, err := s.ephemeral.GetKV(ctx, key); err == nil && ok && len(v) > 0 {
-			if ts, pErr := time.Parse(time.RFC3339Nano, string(v)); pErr == nil {
-				if now.Before(ts.Add(autoHandoffRefusalCooldown)) {
-					return true
-				}
-			} else {
-				return true
+			if until, pErr := time.Parse(time.RFC3339Nano, string(v)); pErr == nil {
+				return now.Before(until)
 			}
+			return true
 		}
 	}
 	s.autoMu.Lock()
@@ -445,17 +444,41 @@ func (s *Service) isAutoHandoffRefusalOnCooldown(ctx context.Context, sessionID 
 	return false
 }
 
+func (s *Service) recordAutoHandoffRefusalForError(ctx context.Context, sessionID int64, triggerContext, triggerThreshold *int, err error, now time.Time) {
+	var guardUntil *time.Time
+	var refusal *domain.Refusal
+	if errors.As(err, &refusal) && refusal.Code == apiv3.CodeHandoffInProgress {
+		if dec, cErr := s.handoffReturnCooldown(ctx, sessionID, triggerContext, triggerThreshold); cErr == nil && !dec.Until.IsZero() {
+			if dec.Active {
+				u := dec.Until
+				guardUntil = &u
+			} else if !now.Before(dec.Until) {
+				return
+			}
+		}
+	}
+	s.recordAutoHandoffRefusalUntil(ctx, sessionID, domain.AutoHandoffRefusalUntil(now, autoHandoffRefusalCooldown, guardUntil), now)
+}
+
 func (s *Service) recordAutoHandoffRefusal(ctx context.Context, sessionID int64, now time.Time) {
+	s.recordAutoHandoffRefusalUntil(ctx, sessionID, now.Add(autoHandoffRefusalCooldown), now)
+}
+
+func (s *Service) recordAutoHandoffRefusalUntil(ctx context.Context, sessionID int64, until, now time.Time) {
+	ttl := until.Sub(now)
+	if ttl <= 0 {
+		return
+	}
 	if s.ephemeral != nil {
-		key := fmt.Sprintf("auto_handoff_refusal:%d", sessionID)
-		_ = s.ephemeral.SetKV(ctx, key, []byte(now.Format(time.RFC3339Nano)), autoHandoffRefusalCooldown)
+		key := fmt.Sprintf("%s%d", autoHandoffRefusalUntilKVPrefix, sessionID)
+		_ = s.ephemeral.SetKV(ctx, key, []byte(until.Format(time.RFC3339Nano)), ttl)
 	}
 	s.autoMu.Lock()
 	defer s.autoMu.Unlock()
 	if s.autoRefusalUntil == nil {
 		s.autoRefusalUntil = make(map[int64]time.Time)
 	}
-	s.autoRefusalUntil[sessionID] = now.Add(autoHandoffRefusalCooldown)
+	s.autoRefusalUntil[sessionID] = until
 }
 
 // isAutoHandoffOwnerRateLimited reports whether the owner's pace holds at now,

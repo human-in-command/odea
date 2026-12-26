@@ -90,9 +90,9 @@ func (r *failingReads) ListUserLevelModelChoices(ctx context.Context, owner int6
 	return r.lot1aOrchRepo.ListUserLevelModelChoices(ctx, owner)
 }
 
-func (r *failingReads) GetSuccessorRecentReturn(ctx context.Context, session int64) (*time.Time, *time.Time, error) {
+func (r *failingReads) GetSuccessorRecentReturn(ctx context.Context, session int64) (domain.SuccessorRecentReturn, error) {
 	if err := r.err("recent return"); err != nil {
-		return nil, nil, err
+		return domain.SuccessorRecentReturn{}, err
 	}
 	return r.lot1aOrchRepo.GetSuccessorRecentReturn(ctx, session)
 }

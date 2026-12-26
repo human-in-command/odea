@@ -119,8 +119,8 @@ func (r *handoffHTTPStubOrchRepo) ListHandoffReturnTimestamps(context.Context, [
 	return nil, nil
 }
 
-func (r *handoffHTTPStubOrchRepo) GetSuccessorRecentReturn(context.Context, int64) (*time.Time, *time.Time, error) {
-	return nil, nil, nil
+func (r *handoffHTTPStubOrchRepo) GetSuccessorRecentReturn(context.Context, int64) (domain.SuccessorRecentReturn, error) {
+	return domain.SuccessorRecentReturn{}, nil
 }
 
 func (r *handoffHTTPStubOrchRepo) BuildSessionThreadInventory(context.Context, int64, int64, time.Time) ([]domain.HandoffThreadInventory, error) {
