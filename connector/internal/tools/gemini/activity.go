@@ -410,84 +410,89 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	return reconcileTokensLocked(c, conv, sameConv, confirmed, obs)
 }
 
-func reconcileTokensLocked(c *conversation, conv string, sameConv bool, confirmed tokensConfirmedKey, obs transcriptTokenSnap) (*contract.Tokens, error) {
-	// Start from the confirmed totals (from finished turns).
+func confirmedBaseTokens(c *conversation) contract.Tokens {
 	var t contract.Tokens
-	if c.Tokens != nil {
-		t.Input = c.Tokens.Input
-		t.Output = c.Tokens.Output
-		t.CacheRead = c.Tokens.CacheRead
-		t.CacheWrite = c.Tokens.CacheWrite
-		t.WithCacheWrite = c.Tokens.WithCacheWrite
-		if c.Tokens.Requests != nil {
-			t.Requests = *c.Tokens.Requests
-			t.WithRequests = true
-		} else if c.Tokens.Turns == 0 {
-			t.WithRequests = true
-		}
-	} else {
+	if c.Tokens == nil {
+		t.WithRequests = true
+		return t
+	}
+	t.Input = c.Tokens.Input
+	t.Output = c.Tokens.Output
+	t.CacheRead = c.Tokens.CacheRead
+	t.CacheWrite = c.Tokens.CacheWrite
+	t.WithCacheWrite = c.Tokens.WithCacheWrite
+	if c.Tokens.Requests != nil {
+		t.Requests = *c.Tokens.Requests
+		t.WithRequests = true
+	} else if c.Tokens.Turns == 0 {
 		t.WithRequests = true
 	}
-	// Confirmed floor: the last step already reflected in the totals above.
+	return t
+}
+
+func confirmedStepFloor(c *conversation, sameConv bool, steps map[int]geminiStepTokens) int {
+	if c.LastConfirmedStep != nil {
+		return *c.LastConfirmedStep
+	}
+	if c.Tokens == nil || c.Tokens.Turns <= 0 {
+		return -1
+	}
+	if c.TurnEndStep != nil {
+		return *c.TurnEndStep
+	}
 	floor := -1
-	switch {
-	case c.LastConfirmedStep != nil:
-		floor = *c.LastConfirmedStep
-	case c.Tokens != nil && c.Tokens.Turns > 0:
-		// Session persisted before incremental reading: the totals already
-		// include every finished turn, so the historical transcript must not
-		// be re-counted as in flight. Floor = end of the last turn if known,
-		// else the last step currently in the transcript (beginACPTurn
-		// persists a stepBefore baseline when the next turn starts).
-		if c.TurnEndStep != nil {
-			floor = *c.TurnEndStep
-		} else if sameConv {
-			for step := range obs.steps {
-				if step > floor {
-					floor = step
-				}
-			}
-		}
-	}
-	// Pre-upgrade conversation without a persisted request count: start from
-	// the historical transcript up to the confirmed floor, not from zero. If
-	// the transcript is absent/empty or the conversation changed, leave
-	// WithRequests false (unknown, never zero).
-	if c.Tokens != nil && c.Tokens.Requests == nil && c.Tokens.Turns > 0 && sameConv && len(obs.steps) > 0 {
-		t.WithRequests = true
-		for step := range obs.steps {
-			if step <= floor {
-				t.Requests++
-			}
-		}
-	}
-	// Merge the newly observed steps into the accumulator (same conversation
-	// only: a re-attach during the unlocked read discards this round's merge).
 	if sameConv {
-		switch {
-		case obs.incremental:
-			if len(obs.deltas) > 0 {
-				if c.inFlightSteps == nil {
-					c.inFlightSteps = map[int]geminiStepTokens{}
-				}
-				for _, d := range obs.deltas {
-					if d.step > floor {
-						c.inFlightSteps[d.step] = d.tk
-					}
-				}
-			}
-		case !obs.unchanged && len(obs.steps) > 0 && obs.maxPlanStep > floor:
-			if c.inFlightSteps == nil {
-				c.inFlightSteps = map[int]geminiStepTokens{}
-			}
-			for step, tk := range obs.steps {
-				if step > floor {
-					c.inFlightSteps[step] = tk
-				}
+		for step := range steps {
+			if step > floor {
+				floor = step
 			}
 		}
 	}
-	for step, tk := range c.inFlightSteps {
+	return floor
+}
+
+func mergeInFlightSteps(c *conversation, obs transcriptTokenSnap, floor int) {
+	if obs.incremental {
+		if len(obs.deltas) == 0 {
+			return
+		}
+		if c.inFlightSteps == nil {
+			c.inFlightSteps = map[int]geminiStepTokens{}
+		}
+		for _, d := range obs.deltas {
+			if d.step > floor {
+				c.inFlightSteps[d.step] = d.tk
+			}
+		}
+		return
+	}
+	if obs.unchanged || len(obs.steps) == 0 || obs.maxPlanStep <= floor {
+		return
+	}
+	if c.inFlightSteps == nil {
+		c.inFlightSteps = map[int]geminiStepTokens{}
+	}
+	for step, tk := range obs.steps {
+		if step > floor {
+			c.inFlightSteps[step] = tk
+		}
+	}
+}
+
+func addPreUpgradeRequests(c *conversation, sameConv bool, obs transcriptTokenSnap, floor int, t *contract.Tokens) {
+	if c.Tokens == nil || c.Tokens.Requests != nil || c.Tokens.Turns <= 0 || !sameConv || len(obs.steps) == 0 {
+		return
+	}
+	t.WithRequests = true
+	for step := range obs.steps {
+		if step <= floor {
+			t.Requests++
+		}
+	}
+}
+
+func sumInFlightSteps(steps map[int]geminiStepTokens, floor int, t *contract.Tokens) {
+	for step, tk := range steps {
 		if step > floor {
 			t.Input += tk.Input
 			t.Output += tk.Output
@@ -495,6 +500,16 @@ func reconcileTokensLocked(c *conversation, conv string, sameConv bool, confirme
 			t.Requests++
 		}
 	}
+}
+
+func reconcileTokensLocked(c *conversation, conv string, sameConv bool, confirmed tokensConfirmedKey, obs transcriptTokenSnap) (*contract.Tokens, error) {
+	t := confirmedBaseTokens(c)
+	floor := confirmedStepFloor(c, sameConv, obs.steps)
+	addPreUpgradeRequests(c, sameConv, obs, floor, &t)
+	if sameConv {
+		mergeInFlightSteps(c, obs, floor)
+	}
+	sumInFlightSteps(c.inFlightSteps, floor, &t)
 	t = clampReportedFloor(c, t)
 	nilResult := c.Tokens == nil && t.Input == 0 && t.Output == 0 && t.CacheRead == 0 && t.CacheWrite == 0 && t.Requests == 0
 	if sameConv && !obs.transient {
