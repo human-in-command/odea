@@ -16,7 +16,7 @@ globalThis.fetch = async () => new Response('{"items":[],"entries":[]}', { statu
 
 const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
 const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
-const { mountFrieze, forgetFrieze, openRow, move } = await import('../../../web/js/for-you/for-you-frieze.js');
+const { mountFrieze, refreshFrieze, forgetFrieze, openRow, move } = await import('../../../web/js/for-you/for-you-frieze.js');
 ptState.callbacks.ptQuestion = ptQuestion;
 
 function makeMount() {
@@ -85,4 +85,72 @@ test('ptQuestion hides stakes === "none" in For You while preserving it in threa
   const q = { request_id: 99, thread_id: 1, content: 'Question?', stakes: 'none', created_at: '2026-12-25T10:00:00Z' };
   assert.equal(ptQuestion(q).querySelector('.pt-stakes'), null);
   assert.ok(ptQuestion(q, { inThread: true }).querySelector('.pt-stakes'));
+});
+
+test('remounting mountFrieze after clear(el) replaces old .pt-stack and stale peeks without duplicating singletons', () => {
+  const q = (id) => ({ request_id: id, thread_id: 1, thread_subject: `Fil ${id}`, author_handle: 'a@b', content: `Question ${id}?`, created_at: `2026-12-25T10:0${id}:00Z` });
+  const buildShell = (view) => {
+    const layout = dom.makeEl('div');
+    layout.dataset = {};
+    const main = dom.makeEl('div');
+    main.className = 'pt-main';
+    const hero = dom.makeEl('div');
+    hero.className = 'pt-hero';
+    const pos = dom.makeEl('span');
+    pos.className = 'p2-queue-pos';
+    const slot = dom.makeEl('span');
+    slot.className = 'p2-hist-slot';
+    hero.append(pos, slot);
+    const zone = dom.makeEl('section');
+    zone.className = 'pt-stack';
+    main.append(hero, zone);
+    layout.appendChild(main);
+    view.appendChild(layout);
+    return { layout, main, zone, pos, slot };
+  };
+  try {
+    const { view, layout: l1, zone: z1 } = makeMount();
+    ptState.data = { questions: [1, 2].map(q), decks: [] };
+    ptState.order = [1, 2];
+    ptState.current = 1;
+    mountFrieze(l1, true);
+    assert.deepEqual(l1.querySelector('.p2-carousel-stage').querySelectorAll('.pt-stack'), [z1]);
+
+    view.replaceChildren();
+    const { layout: l2, main: m2, zone: z2, pos: p2, slot: s2 } = buildShell(view);
+    mountFrieze(l2, true);
+
+    const stage2 = m2.querySelector('.p2-carousel-stage');
+    stage2.isConnected = true;
+    assert.deepEqual(stage2.querySelectorAll('.pt-stack'), [z2], 'stage holds strictly the new .pt-stack');
+    assert.equal(stage2.querySelectorAll('.p2-peeks').length, 1);
+    assert.equal(m2.querySelectorAll('.pt-fr-head-bar').length, 1);
+    assert.equal(m2.querySelectorAll('.p2-carousel-stage').length, 1);
+    assert.equal(m2.querySelectorAll('.p2-history-panel').length, 1);
+    assert.equal(s2.querySelectorAll('.p2-hist-btn').length, 1);
+
+    ptState.data = { questions: [q(2)], decks: [] };
+    ptState.order = [2];
+    refreshFrieze();
+    assert.deepEqual(stage2.querySelectorAll('.pt-stack'), [z2]);
+    assert.equal(p2.textContent, '1 / 1');
+    assert.equal(stage2.querySelectorAll('.p2-peek').length, 0);
+    assert.equal(ptState.current, 2);
+
+    view.replaceChildren();
+    const { layout: l3, main: m3, zone: z3 } = buildShell(view);
+    ptState.data = { questions: [], decks: [] };
+    ptState.order = [];
+    ptState.current = null;
+    mountFrieze(l3, true);
+    assert.deepEqual(m3.querySelector('.p2-carousel-stage').querySelectorAll('.pt-stack'), [z3]);
+    assert.equal(m3.querySelector('.p2-peeks').children.length, 0);
+    assert.equal(m3.querySelector('.p2-carousel-stage').hidden, true);
+    assert.equal(m3.querySelector('.p2-history-panel').hidden, false);
+  } finally {
+    forgetFrieze();
+    ptState.data = null;
+    ptState.order = [];
+    ptState.current = null;
+  }
 });

@@ -561,9 +561,12 @@ export function mountFrieze(layout, arriving = false) {
   const stage = view.stage || (view.stage = h('div', { class: 'p2-carousel-stage' }));
   const peeks = view.peeks || (view.peeks = h('div', { class: 'p2-peeks' }));
   const historyBox = view.historyBox || (view.historyBox = h('div', { class: 'p2-history-panel', hidden: true }));
-  if (stage.parentElement !== main) {
-    zone.before(head, stage, historyBox);
-    stage.append(peeks, zone);
+  if (stage.parentElement !== main || zone.parentElement !== stage) {
+    if (stage.parentElement !== main) zone.before(head, stage, historyBox);
+    stage.replaceChildren(peeks, zone);
+    peeks.replaceChildren();
+    historyBox.replaceChildren();
+    historyBox.hidden = true;
   }
   if (arriving) view.selected = waitingKey(view.rows, view.selected);
   view.peeksSig = '';

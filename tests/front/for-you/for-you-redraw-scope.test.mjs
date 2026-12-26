@@ -62,6 +62,11 @@ proto.cloneNode = function cloneNode() {
 };
 proto.getBoundingClientRect = () => ({ top: 100, bottom: 200 });
 proto.value = '';
+Object.defineProperty(proto, 'firstChild', { get() { return this.children[0] || null; }, configurable: true });
+Object.defineProperty(proto, 'isConnected', {
+  get() { for (let n = this; n; n = n.parentNode) if (n === mainEl) return true; return false; },
+  configurable: true,
+});
 globalThis.window.requestAnimationFrame ??= () => 0;
 
 const app = dom.makeEl('div');
@@ -173,6 +178,51 @@ test('refresh never drops typed input, focus, or an open menu', async () => {
     assert.equal(mainEl.scrollTop, 180, 'scroll kept');
   } finally {
     globalThis.document.activeElement = null;
+    FY.forgetForYou();
+  }
+});
+
+test('return navigation (renderForYou(true)) followed by refresh keeps a single .pt-stack and updates it', async () => {
+  isWide = true;
+  setCurrent('pourtoi');
+  store.clear();
+  ptState.done.clear();
+  ptState.current = null;
+  const threads = [makeThread(1), makeThread(2)];
+
+  try {
+    await FY.refreshForYou(true, undefined, Promise.resolve({
+      questions: [makeQuestion(1), makeQuestion(2)],
+      decks: [],
+      threads,
+    }));
+    const firstStack = view.querySelector('.pt-stack');
+    assert.ok(firstStack);
+
+    await FY.refreshForYou(true, undefined, Promise.resolve({
+      questions: [makeQuestion(1), makeQuestion(2)],
+      decks: [],
+      threads,
+    }));
+    const stacksAfterReturn = view.querySelectorAll('.pt-stack');
+    assert.equal(stacksAfterReturn.length, 1, 'return navigation leaves strictly one .pt-stack');
+    assert.notEqual(stacksAfterReturn[0], firstStack, 'old .pt-stack is not retained in .p2-carousel-stage');
+    assert.equal(view.querySelectorAll('.p2-carousel-stage').length, 1);
+    assert.equal(view.querySelectorAll('.p2-peeks').length, 1);
+    assert.equal(view.querySelectorAll('.pt-fr-head-bar').length, 1);
+    assert.equal(view.querySelectorAll('.p2-history-panel').length, 1);
+
+    await FY.refreshForYou(false, undefined, Promise.resolve({
+      questions: [makeQuestion(2)],
+      decks: [],
+      threads,
+    }));
+    assert.equal(view.querySelectorAll('.pt-stack').length, 1);
+    const activeCard = view.querySelector('.pt-stack .pt-card.above');
+    assert.ok(activeCard);
+    assert.ok(activeCard.textContent.includes('Decision 2'), 'single stack shows updated Decision 2');
+    assert.ok(!activeCard.textContent.includes('Decision 1'), 'stale Decision 1 is gone');
+  } finally {
     FY.forgetForYou();
   }
 });
