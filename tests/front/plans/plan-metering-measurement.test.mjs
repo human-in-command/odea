@@ -136,13 +136,10 @@ e = blockState([differeApres429], NOW);
 egal('périmé, un poste en 429, l\'autre diffère : 429', [e.stale, e.causeCode, e.cause], [true, 'rate_limited', '429']);
 e = blockState([{ ...differeApres429, quotas: [q('week', 70, 10)] }], NOW);
 egal('frais : un poste sans erreur mesure, pas de cause', [e.degrade, e.cause], [false, null]);
-// the cause of an account only applies if it carries the displayed measurement
 const mixte = [compte429, { ...sain, quotas: [q('5h', 20, 2), q('week', 88, 2)] }];
 e = blockState(mixte, NOW);
 egal('un autre compte mesure frais : pas de cause', [e.degrade, e.cause], [false, null]);
-// #518: no_recent_rate_limit (Codex without a recent session) is neutral, not a failure:
-// no error label (cause/causeDetail null so no red anywhere), lastObserved set, the
-// last figure stays visible muted through degrade/stale — and a real failure stays red.
+// #518: no_recent_rate_limit is neutral (no red label), lastObserved set.
 const codexSansRecent = { quotas: [q('5h', 42, 45), q('week', 60, 45)],
   quota_readable: { state: 'no', code: 'no_recent_rate_limit', reason: 'no recent Codex session rate limit reported' },
   machines: [] };
@@ -159,8 +156,7 @@ e = blockState([{ ...compte429, quota_readable: { state: 'no', code: 'rate_limit
 egal('une vraie panne de lecture reste rouge', [e.degrade, e.causeCode, e.cause, e.causeDetail != null, e.lastObserved],
   [true, 'rate_limited', '429', true, false]);
 
-// Behavior guardrail: unknown prose is never parsed into structured failure causes;
-// accountCause and blockState always resolve arbitrary prose strings to read_failed.
+// Unknown prose is never parsed: it always resolves to read_failed.
 for (const prose of [
   'HTTP 429 Too Many Requests',
   'adapter foo does not implement lire_quotas()',

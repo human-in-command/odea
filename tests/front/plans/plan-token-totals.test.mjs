@@ -1,8 +1,3 @@
-// The ribbon totals route (GET /api/v3/ui/quotas/token-history) must give
-// the same per-provider hourly figures as the former week of activity
-// sessions. This file keeps the former aggregation as an oracle, simulates
-// the server SQL grouping (input + output per tool and hour, window
-// [start, until), zero hours dropped), and compares the two paths.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -14,7 +9,6 @@ const STEP_MS = 60 * 60 * 1000;
 const atMin = (minFromStart) => new Date(START + minFromStart * 60000).toISOString();
 const atHour = (h) => atMin(h * 60);
 
-// Former tokensByProvider over activity/history sessions, kept as oracle.
 function ancienTokensByProvider(hist, n) {
   const out = new Map();
   if (!hist || !Array.isArray(hist.sessions) || !(n > 0)) return out;
@@ -36,7 +30,6 @@ function ancienTokensByProvider(hist, n) {
   return out;
 }
 
-// Simulated server grouping over the same slices (minute == slice start).
 function serverTotalsFromSessions(hist, n) {
   const t0 = Date.parse(hist.start);
   const stepMs = (hist.step_min || 60) * 60 * 1000;
@@ -70,7 +63,6 @@ function normalized(map, n) {
   return out;
 }
 
-// Absent provider == all-zero series: compare over the union of providers.
 function assertSameTotals(label, hist, n) {
   const avant = ancienTokensByProvider(hist, n);
   const apres = tokensByProviderFromTotals(serverTotalsFromSessions(hist, n), n);
