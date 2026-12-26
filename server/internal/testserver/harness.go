@@ -434,7 +434,7 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 		Pool: pool, Clk: clk, Srv: srv, OpHeaders: opHeaders,
 		MachHeaders: machHeaders,
 		OwnerUserID: ownerUserID, MachineID: machineID,
-		SecretKeys:  ring,
-		Orch:        orchSvc, Worker: workerSvc, eph: eph, Bus: bus,
+		SecretKeys: ring,
+		Orch:       orchSvc, Worker: workerSvc, eph: eph, Bus: bus,
 	}
 }

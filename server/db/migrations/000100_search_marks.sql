@@ -1,7 +1,7 @@
 -- Add content_key_id and keyed search_marks columns with GIN indexes on
 -- threads, messages, blocks and decisions, and drop the unused
 -- documents.search_vector column and index.
--- Additive, idempotent, single-transaction safe, no CONCURRENTLY.
+-- Additive, idempotent, single-transaction safe.
 
 ALTER TABLE threads
     ADD COLUMN IF NOT EXISTS content_key_id TEXT,

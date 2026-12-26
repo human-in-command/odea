@@ -241,10 +241,10 @@ func TestSearchMarksKeyRotationAndValidation(t *testing.T) {
 	}
 
 	for name, badScope := range map[string]SearchMarkScope{
-		"empty kind":    {Kind: "", ID: 1},
-		"invalid kind":  {Kind: "thread", ID: 1},
-		"zero id":       OwnerSearchMarkScope(0),
-		"negative id":   TeamSearchMarkScope(-4),
+		"empty kind":   {Kind: "", ID: 1},
+		"invalid kind": {Kind: "thread", ID: 1},
+		"zero id":      OwnerSearchMarkScope(0),
+		"negative id":  TeamSearchMarkScope(-4),
 	} {
 		if _, err := SearchMarks(ringV2, badScope, "hello"); !errors.Is(err, ErrInvalidInput) {
 			t.Errorf("%s: SearchMarks error = %v, want ErrInvalidInput", name, err)
