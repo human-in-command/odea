@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ROW_RADIUS, cardHeight, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize, stackedLayout, STACK_TOP,
   CAROUSEL_END_KEY, CAROUSEL_LARGE_PX, CAROUSEL_PAST_SIDE, CAROUSEL_PEEK_LIMIT, CAROUSEL_WIDE_PX, CAROUSEL_XL_PX,
-  carouselBand, carouselBounds, carouselHistoryRows, carouselInitialKey, carouselPeekItems,
+  carouselBand, carouselBounds, carouselCardHeight, carouselHistoryRows, carouselInitialKey, carouselPeekItems,
   carouselPeekPose, carouselPendingRows, carouselPosition, carouselStepKey, carouselTrackRows,
   carouselViewMode, isCarouselPendingKind, textareaAutoHeight,
 } from '../../../web/js/for-you/for-you-shape-pure.js';
@@ -239,4 +239,9 @@ test('carouselTrackRows builds linear chronological track, bounds, linear edges,
     { min: 88, max: 240, height: 185, overflow: false });
   assert.deepEqual(textareaAutoHeight({ hasOptions: false, hasText: true, scrollHeight: 320 }),
     { min: 88, max: 240, height: 240, overflow: true });
+
+  assert.equal(carouselCardHeight(900, 142), 742);
+  assert.equal(carouselCardHeight(1080, 142), 922);
+  assert.equal(carouselCardHeight(1440, 142), 1200);
+  assert.equal(carouselCardHeight(600, 140), 520);
 });

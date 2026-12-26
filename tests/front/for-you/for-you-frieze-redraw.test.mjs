@@ -302,7 +302,7 @@ test('attachAuxNav preserves .pt-fr-open on pastCard and pastEntryCard (deck) in
     assert.ok(bodyOpen, 'deck pastEntryCard includes visible body CTA .pt-fr-open-doc');
     assert.ok(deckCard.querySelector('.pt-actions .prec') && deckCard.querySelector('.pt-actions .suiv'));
     topOpen.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
-    assert.equal(navigated.at(-1), '/threads/12/doc/t9');
+    assert.equal(navigated.at(-1), '/threads/12');
     bodyOpen.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
     assert.equal(navigated.at(-1), '/threads/12/doc/t9');
 

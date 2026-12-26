@@ -97,7 +97,7 @@ export function armCard(card) {
   }, true);
 }
 
-const SIDE = '.pt-copts, .pt-free, .pt-fr-reply, .pt-fr-no-choice, .pt-fr-foot, .pt-fr-open, .pt-dk-panels, .pt-dk-unsent, .pt-dk-open, .pt-qstat';
+const SIDE = '.pt-copts, .pt-free, .pt-fr-reply, .pt-fr-no-choice, .pt-fr-open, .pt-dk-panels, .pt-dk-unsent, .pt-dk-open, .pt-qstat';
 
 /**
  * @param {HTMLElement} card
@@ -125,7 +125,7 @@ function columns(card) {
     scrollBody = h('div', { class: 'p2-scroll-body' });
     text = h('div', { class: 'pt-oc-text' });
     const singleColumn = card.matches('.pt-fr-past-entry')
-      || (card.matches('.pt-fr-past') && !card.querySelector('.pt-copts, .pt-fr-reply, .pt-fr-no-choice, .pt-fr-foot'));
+      || (card.matches('.pt-fr-past') && !card.querySelector('.pt-copts, .pt-fr-reply, .pt-fr-no-choice'));
     side = singleColumn ? null : h('div', { class: 'pt-oc-side' });
     for (const child of /** @type {HTMLElement[]} */ ([...card.children])) {
       if (child.matches('.pt-stamp, .pt-actions, .pt-autos, .pt-cwho')) continue;

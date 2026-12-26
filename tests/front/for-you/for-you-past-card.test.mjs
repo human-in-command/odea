@@ -77,7 +77,11 @@ test('pastCard renders settled questions and all non-question history entry kind
     });
     assert.ok(deckCard.textContent.includes('Round 2'));
     assert.ok(deckCard.textContent.includes('4/4 panels decided'));
+    assert.equal(deckCard.querySelector('.pt-fr-open').textContent, 'Open thread');
     deckCard.querySelector('.pt-fr-open').dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(navigated.at(-1), '/threads/12');
+    assert.equal(deckCard.querySelector('.pt-fr-open-doc').textContent, 'Open the document');
+    deckCard.querySelector('.pt-fr-open-doc').dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
     assert.equal(navigated.at(-1), '/threads/12/doc/t9');
 
     const readDeckCard = pastCard({
@@ -85,7 +89,8 @@ test('pastCard renders settled questions and all non-question history entry kind
       title: 'Read-only memo', thread_id: 13, thread_subject: 'Notes',
       created_at: '2026-01-02T08:00:00Z', decided_at: '2026-01-02T11:00:00Z', all_spaces: false, spaces: null,
     });
-    assert.equal(readDeckCard.querySelector('.pt-fr-open').textContent, 'Open the document');
+    assert.equal(readDeckCard.querySelector('.pt-fr-open').textContent, 'Open thread');
+    assert.equal(readDeckCard.querySelector('.pt-fr-open-doc').textContent, 'Open the document');
 
     const cases = [
       [{
@@ -167,7 +172,7 @@ test('pastCard renders settled questions and all non-question history entry kind
   }
 });
 
-test('pastCard clarifies withdrawn and closed-without-choice questions and exposes prominent footer navigation', async () => {
+test('pastCard clarifies withdrawn and closed-without-choice questions and avoids duplicate bottom open buttons', async () => {
   const { restore } = installDom();
   const navigated = [];
   const saved = { location: globalThis.location, history: globalThis.history, dispatchEvent: globalThis.dispatchEvent };
@@ -195,9 +200,10 @@ test('pastCard clarifies withdrawn and closed-without-choice questions and expos
     assert.ok(noChoiceW && noChoiceW.textContent.includes('Withdrawn by its author'));
     dressCard(withdrawn, undefined);
     assert.ok(withdrawn.querySelector('.pt-oc-side .pt-fr-no-choice'));
-    const footBtn = withdrawn.querySelector('.pt-oc-side .pt-fr-foot .pt-fr-foot-open');
-    assert.ok(footBtn);
-    footBtn.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(withdrawn.querySelector('.pt-fr-foot'), null);
+    const topOpen = withdrawn.querySelector('.pt-actions .pt-fr-open');
+    assert.ok(topOpen);
+    topOpen.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
     assert.equal(navigated.at(-1), '/threads/19#m71');
 
     const closed = pastCard({

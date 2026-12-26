@@ -435,6 +435,18 @@ export function carouselPeekPose(slot, widthOrWide = 1440) {
 }
 
 /**
+ * Computes desktop carousel card height to fill remaining viewport down to ~16px from bottom.
+ * @param {number} viewportHeight
+ * @param {number} stageTop
+ * @returns {number}
+ */
+export function carouselCardHeight(viewportHeight, stageTop) {
+  const vh = Number(viewportHeight) || 900;
+  const top = Math.max(0, Number(stageTop) || 0);
+  return Math.round(Math.max(520, Math.min(1200, vh - top - 16)));
+}
+
+/**
  * Computes auto-grow height and scroll state for the Piste 2 reply textarea.
  * @param {{ hasOptions: boolean, hasText: boolean, scrollHeight: number }} opts
  * @returns {{ min: number, max: number, height: number, overflow: boolean }}

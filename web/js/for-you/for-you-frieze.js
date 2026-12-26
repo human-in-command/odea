@@ -10,23 +10,17 @@ import { ptState, readLater, writeLater } from './for-you-shared.js';
 import { permissionKey, permissionPane, permissionTitle } from './for-you-permission.js';
 import { drawCard } from './for-you-card.js';
 import { dressCard, warmImages } from './for-you-card-dress.js';
-import {
-  applyNavEnter, attachAuxNav, bindCarouselGestures, buildHistoryNodes, buildSystemRows,
-  createLaterUndo, hasCardDraft, reconcilePeeks, syncEndCardSlot, syncFailureBanner,
-  syncOutsideFilter, syncPastSlot, syncSysNav, syncToolsUI, sysSectionOf, unshowSysSection,
-} from './for-you-rows.js';
+import { applyNavEnter, attachAuxNav, bindCarouselGestures, buildHistoryNodes, buildSystemRows, createLaterUndo,
+  hasCardDraft, reconcilePeeks, syncEndCardSlot, syncFailureBanner, syncOutsideFilter, syncPastSlot, syncSysNav,
+  syncToolsUI, sysSectionOf, unshowSysSection } from './for-you-rows.js';
 import { halt } from './for-you-motion.js';
 import { drawFilter } from './for-you-filter.js';
-import {
-  CAROUSEL_END_KEY, CAROUSEL_PAST_SIDE, carouselBounds, carouselHistoryRows, carouselInitialKey, carouselPeekItems,
-  carouselPendingRows, carouselPosition, carouselStepKey, carouselTrackRows, carouselViewMode,
-  isCarouselPendingKind,
-} from './for-you-shape-pure.js';
-import {
-  NO_HISTORY, REQUESTS, filterRows, friezeRows, headlineCount, historyRefTexts, mergePage,
-  openingKey, recordSettledQuestion, requestCount, selectedPastPayload, waitingKey,
-  waitingProjects, waitingSignatureOf,
-} from './for-you-frieze-pure.js';
+import { CAROUSEL_END_KEY, CAROUSEL_PAST_SIDE, carouselBounds, carouselCardHeight, carouselHistoryRows,
+  carouselInitialKey, carouselPeekItems, carouselPendingRows, carouselPosition, carouselStepKey, carouselTrackRows,
+  carouselViewMode, isCarouselPendingKind } from './for-you-shape-pure.js';
+import { NO_HISTORY, REQUESTS, filterRows, friezeRows, headlineCount, historyRefTexts, mergePage, openingKey,
+  recordSettledQuestion, requestCount, selectedPastPayload, waitingKey, waitingProjects,
+  waitingSignatureOf } from './for-you-frieze-pure.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
 /** @typedef {import('./for-you-frieze-pure.js').HistoryPage} HistoryPage */
@@ -52,6 +46,14 @@ const viewportWidth = () => document.documentElement?.clientWidth || window.inne
 const activeMode = () => carouselViewMode(view.mode, view.pending.length);
 const stageConnected = () => !!view.stage && (view.stage.isConnected ?? !!view.stage.closest?.('#view-pourtoi'));
 const clearLeaveTimer = () => { if (view.leaveTimer) { clearTimeout(view.leaveTimer); view.leaveTimer = null; } view.leaving = false; };
+
+function syncStageHeight() {
+  const layout = /** @type {HTMLElement | null} */ (view.stage?.closest?.('.pt-p2') || null);
+  if (!layout?.style) return;
+  if (!view.stage || view.stage.hidden || viewportWidth() <= 760) { layout.style.removeProperty?.('--p2-card-h'); return; }
+  const rect = view.stage.getBoundingClientRect?.();
+  if (rect && rect.top > 0) layout.style.setProperty('--p2-card-h', `${carouselCardHeight(window.innerHeight || 900, rect.top)}px`);
+}
 
 /** @param {'first' | 'older' | 'newer'} side */
 async function read(side) {
@@ -419,6 +421,8 @@ function update() {
   renderPeeks(mode);
   renderHistory(mode);
   showSelected(mode);
+  syncStageHeight();
+  requestAnimationFrame?.(syncStageHeight);
   laterUndo.paint();
   if (mode === 'decisions' && !view.openedHistory && carouselBounds(view.track, view.selected).nearPastEdge
     && view.history.next && !view.reading && stageConnected()) {
@@ -577,7 +581,7 @@ for (const name of ['pt-boards-read', 'pt-card-grew']) {
 
 window.addEventListener('resize', () => {
   if (!stageConnected() || !$('#view-pourtoi.on')) return;
-  drawHead(); renderPeeks(activeMode()); laterUndo.paint();
+  drawHead(); syncStageHeight(); renderPeeks(activeMode()); laterUndo.paint();
 });
 
 export function refreshFrieze() {

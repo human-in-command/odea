@@ -52,12 +52,6 @@ function noChoiceBanner(item) {
   return h('p', { class: `pt-fr-no-choice by-${by}`, text: tp(key) });
 }
 
-/** @param {string} label @param {string} path */
-function openFoot(label, path) {
-  return h('div', { class: 'pt-fr-foot' },
-    h('button', { class: 'btn pt-fr-foot-open', type: 'button', text: label, onclick: () => navigate(path) }));
-}
-
 /** @param {HistoryItem} item */
 function choices(item) {
   const options = Array.isArray(item.options) ? /** @type {string[]} */ (item.options) : [];
@@ -155,6 +149,15 @@ function entryTarget(entry) {
   return null;
 }
 
+/** @param {HistoryEntry} entry @returns {{ label: string, path: string } | null} */
+function entryTopTarget(entry) {
+  if (entry.thread_id && (entry.kind === 'deck' || entry.kind === 'join_request'
+    || entry.kind === 'agent_invite' || entry.kind === 'gateway_proposal')) {
+    return { label: t('pt.open_thread'), path: `/threads/${entry.thread_id}` };
+  }
+  return entryTarget(entry);
+}
+
 /** @param {HistoryEntry} entry */
 function pastEntryCard(entry) {
   const by = entrySettledBy(entry);
@@ -170,15 +173,16 @@ function pastEntryCard(entry) {
       : h('span', { class: 'pt-cfil', text: primary }));
   const facts = entryFacts(entry);
   const target = entryTarget(entry);
+  const topTarget = entryTopTarget(entry);
   const stateMod = isYou ? ' by-you' : (by === 'withdrawn' || by === 'closed' ? ` by-${by}` : '');
   return h('article', { class: `pt-card pt-fr-past pt-fr-past-entry${stateMod}`, 'aria-label': tp('frise.hist_past_entry_aria') },
     h('div', { class: 'pt-cwho' },
       h('b', { class: 'pt-cname', text: secondary }),
       primaryNode,
       entry.created_at ? h('span', { class: 'pt-cage', text: whenText(entry.created_at) }) : null),
-    target ? h('div', { class: 'pt-actions' },
-      h('button', { class: 'pt-g pt-fr-open', type: 'button', text: target.label,
-        onclick: () => navigate(target.path) })) : null,
+    topTarget ? h('div', { class: 'pt-actions' },
+      h('button', { class: 'pt-g pt-fr-open', type: 'button', text: topTarget.label,
+        onclick: () => navigate(topTarget.path) })) : null,
     h('p', { class: `pt-fr-state by-${by}` },
       isYou ? h('span', { class: 'pt-fr-entry-check', 'aria-hidden': 'true', text: '✓' }) : null,
       h('b', { text: entryOutcomeText(entry, tp) }),
@@ -190,9 +194,6 @@ function pastEntryCard(entry) {
         h('div', { class: 'pt-fr-fact' }, h('dt', { text: label }), h('dd', { text: val })))) : null,
       entry.kind === 'deck' && target ? h('div', { class: 'pt-fr-deck-cta' },
         h('button', { class: 'btn primary pt-fr-open-doc', type: 'button', text: target.label,
-          onclick: () => navigate(target.path) })) : null,
-      entry.kind !== 'deck' && target ? h('div', { class: 'pt-fr-deck-cta' },
-        h('button', { class: 'btn pt-fr-foot-open', type: 'button', text: target.label,
           onclick: () => navigate(target.path) })) : null));
 }
 
@@ -218,6 +219,5 @@ export function pastCard(item) {
     body ? h('div', { class: 'pt-cbody pt-qtext deplie' }, renderText(body)) : null,
     noChoiceBanner(q),
     choices(q),
-    written(q),
-    openFoot(t('pt.open_thread'), `/threads/${q.thread_id}#m${q.request_id}`));
+    written(q));
 }
