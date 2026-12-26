@@ -22,10 +22,13 @@ func TestBuildSessionMetricsOnConflictProvenanceFollowsContextMax(t *testing.T) 
 			t.Fatalf("on-conflict clause for %s must not keep the old provenance via COALESCE", col)
 		}
 	}
+	if !strings.Contains(sqlText, "context_used_min = CASE") || !strings.Contains(sqlText, "LEAST(COALESCE(session_metrics.context_used_min, EXCLUDED.context_used_min), EXCLUDED.context_used_min)") {
+		t.Fatalf("on-conflict clause must keep the minimum valid context_used_min, got %q", sqlText)
+	}
 	// The single-row upsert builds its statement from the same on-conflict
-	// clause; its insert part carries exactly 21 placeholders.
+	// clause; its insert part carries exactly 22 placeholders.
 	single := buildSessionMetricsInsertValues() + buildSessionMetricsOnConflict()
-	if !strings.Contains(single, "$21") || strings.Contains(single, "$22") {
-		t.Fatalf("single-row upsert must bind exactly 21 placeholders, got %q", single)
+	if !strings.Contains(single, "$22") || strings.Contains(single, "$23") {
+		t.Fatalf("single-row upsert must bind exactly 22 placeholders, got %q", single)
 	}
 }
