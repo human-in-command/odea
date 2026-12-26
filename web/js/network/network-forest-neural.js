@@ -1,6 +1,6 @@
 // @ts-check
 
-import { CLEARING_RING_UV, FOREST_STYLE, clearingLayout } from './network-forest-neural-pure.js';
+import { CLEARING_RING_UV, FOREST_STYLE, HUMAN_ORB_LIFT, clearingLayout } from './network-forest-neural-pure.js';
 import {
   CROWN_FRAGMENT, CROWN_VERTEX, HUMAN_HALO_FRAGMENT, HUMAN_HALO_VERTEX, HUMAN_ORB_FRAGMENT, HUMAN_ORB_VERTEX,
   HUMAN_SPINE_FRAGMENT, HUMAN_SPINE_VERTEX, NEURON_FRAGMENT, NEURON_VERTEX, OVERLAY_FRAGMENT, OVERLAY_VERTEX,
@@ -12,7 +12,6 @@ import {
 /** @typedef {import('./network-forest-neural-pure.js').Place} Place */
 
 const HUMAN_ORB_RADIUS = 26;
-const HUMAN_ORB_LIFT = 12;
 
 /** @param {any} THREE @param {number} count @returns {any} */
 function makeStateTexture(THREE, count) {

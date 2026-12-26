@@ -233,3 +233,18 @@ test('a ring rather bites a tower by a hair than touch another ring', () => {
   const at = pointAt(laidNet.tracks[0].points, clearSpot(laidNet, new Map([['n', laidNet], ['o', other]]), towers, 'me'));
   assert.ok(at.x < 400, `${at.x}`);
 });
+
+test('on 3 to 6 projects, Circuit keeps every disc clear of front-disc tower sightlines from the default camera', () => {
+  for (const n of [3, 4, 5, 6]) {
+    const grounds = Array.from({ length: n }, (_, i) => ({ repo: `r${i}`, R: 70 + (n - i) * 15, usual: 100 + (n - i) * 15, x: 0, z: 0 }));
+    placeCircuitGrounds(grounds, 56, new Map());
+    for (let i = 0; i < grounds.length; i++) {
+      for (let j = i + 1; j < grounds.length; j++) {
+        const a = grounds[i], b = grounds[j];
+        if (Math.abs(a.z - b.z) <= 20) continue;
+        assert.ok(Math.abs(a.x - b.x) >= (a.R + b.R) * 0.95,
+          `N=${n}: ${a.repo} (${a.x.toFixed(1)}, ${a.z.toFixed(1)}) occluded by ${b.repo} (${b.x.toFixed(1)}, ${b.z.toFixed(1)})`);
+      }
+    }
+  }
+});
