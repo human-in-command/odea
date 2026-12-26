@@ -1,10 +1,11 @@
 // @ts-check
 
 import { asksDecision, isCard, isHeader, sections } from '../decks/decks-blocks-pure.js';
+import { blockChoices, statusLabel } from '../decks/decks-choices-pure.js';
 import { attachmentKind } from '../decks/decks-attachments-pure.js';
 import { isReading } from '../documents/all-documents-basics-pure.js';
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiDeckInboxItemJSON} Deck */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiDeckInboxItemJSON & { project_name?: string | null }} Deck */
 
 export const DECK_PANELS_SHOWN = 12;
 export const DECK_THUMBS_SHOWN = 9;
@@ -130,9 +131,50 @@ export function deckPanels(blocks) {
 }
 
 /**
+ * @param {DeckBlock[] | null | undefined} blocks
+ * @returns {{ id: number, number: number, title: string, excerpt: string, choices: number, verdict: string, imageIds: number[] }[]}
+ */
+export function deckRichPanels(blocks) {
+  const all = (blocks || []).filter((b) => !!b && !b.archived);
+  return sections(panelBlocks(all), isCard).map((s, i) => {
+    const headId = s.head ? s.head.id : null;
+    const members = headId == null ? s.blocks
+      : [s.head, ...all.filter((b) => b !== s.head && b.panel === headId)];
+    const parts = [];
+    /** @type {number[]} */
+    const imageIds = [];
+    for (const b of members) {
+      if (!b) continue;
+      if (attachmentKind(b) === 'image') {
+        const aid = Number(/** @type {any} */ (b).attachment?.id);
+        if (Number.isInteger(aid) && aid > 0 && !imageIds.includes(aid)) imageIds.push(aid);
+      }
+      const raw = String(b.content || b.description || '').trim();
+      if (!raw) continue;
+      const rawLines = raw.replace(/\r\n?/g, '\n').split('\n');
+      const cleaned = (b === s.head && s.title && rawLines[0]?.replace(/^#+\s*/, '').trim().includes(s.title))
+        ? rawLines.slice(1).join(' ').trim() : raw;
+      if (cleaned) parts.push(cleaned);
+    }
+    const rawSt = s.head?.status || '';
+    const verdict = rawSt && rawSt !== 'to_review' && rawSt !== 'open' ? statusLabel(rawSt, blockChoices(s.head)) : '';
+    return {
+      id: headId ?? i + 1,
+      number: i + 1,
+      title: s.title || '',
+      excerpt: parts.join(' ').replace(/\s+/g, ' ').trim(),
+      choices: choicesOf(s.head),
+      verdict,
+      imageIds: imageIds.slice(0, 4),
+    };
+  });
+}
+
+/**
  * @param {Deck} d
  * @returns {string}
  */
 export function deckSignature(d) {
-  return JSON.stringify([d.id, d.thread_id, d.title, d.round, d.ready_at, d.decisions, d.author, d.thread_subject]);
+  return JSON.stringify([d.id, d.thread_id, d.title, d.round, d.ready_at, d.decisions, d.author, d.thread_subject,
+    d.context_projects || null, d.color_slot ?? null, d.color_hex || null]);
 }

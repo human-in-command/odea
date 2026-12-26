@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  NO_HISTORY, mergePage, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis,
+  NO_HISTORY, mergePage, recordSettledQuestion, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis,
   arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount, headlineCount, shownThreads, splitQuestion, distance,
   permissionRows, entryRowKey, entryHeader, entrySettledBy, entryTitle, entryOutcomeText, entryPastRow, historyRefTexts, selectedPastPayload, waitingSignatureOf,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
@@ -83,7 +83,7 @@ test('what stops an agent comes before the questions', () => {
     waiting: [{ request_id: 1, subject: 'q', created_at: '2026-01-01T10:00:00Z' }],
     later: [], done: new Set(), system: [system('sys-compactions', false), ...permissionRows([{ id: 4 }], String, String)],
   }, (g) => g);
-  assert.deepEqual(rows.map((r) => r.kind === 'head' ? r.key : r.rid ?? r.key), ['h-waiting', 'perm-4', 1, 'sys-compactions']);
+  assert.deepEqual(rows.map((r) => r.kind === 'head' ? r.key : r.rid ?? r.key), ['h-waiting', 'perm-4', 1, 'h-requests', 'sys-compactions']);
 });
 
 test('the arrows step over headings', () => {
@@ -136,12 +136,31 @@ test('a project keeps its color, and none is gold', () => {
   assert.equal(projectColor(undefined, undefined), null);
 });
 
-test('on arrival: a waiting permission, else the oldest waiting question', () => {
+test('on arrival: a waiting permission, else the oldest waiting question, never a past or deferred row', () => {
   const rows = [row('h-waiting', 'head'), row('q9', 'waiting'), row('q4', 'waiting'), row('h-past', 'head'), row('q2', 'past')];
   assert.equal(openingKey(rows), 'q4');
   assert.equal(openingKey([{ key: 'perm-4', kind: 'permission', rid: null }, ...rows]), 'perm-4');
-  assert.equal(openingKey([row('h-past', 'head'), row('q2', 'past')]), 'q2');
+  assert.equal(openingKey([{ key: 'sys-1', kind: 'system', rid: null }, row('h-past', 'head'), row('q2', 'past')]), 'sys-1');
+  assert.equal(openingKey([row('h-past', 'head'), row('q2', 'past')]), null);
+  assert.equal(openingKey([row('h-later', 'head'), row('q3', 'later')]), null);
   assert.equal(openingKey([]), null);
+});
+
+test('recordSettledQuestion moves an answered question into settled history before the next fetch', () => {
+  const waitingQ = item(5, { waiting: true, content: 'Ship now?', options: ['Yes', 'No'] });
+  const h0 = { items: [waitingQ, item(2)], entries: [], next: null, previous: null };
+  const h1 = recordSettledQuestion(h0, waitingQ, {
+    answer_options: [0],
+    answer_text: 'after CI',
+    answered_at: '2026-01-02T12:00:00Z',
+    answered_by_name: 'Louis',
+  });
+  const rows = friezeRows(h1, { waiting: [], later: [], done: new Set([5]), system: [] }, head);
+  assert.deepEqual(rows.map((r) => r.key), ['h-past', 'q5', 'q2']);
+  assert.equal(rows[1].by, 'you');
+  assert.equal(rows[1].answer, 'Yes · after CI');
+  const h2 = mergePage(h1, page([item(5, { answered_at: '2026-01-02T12:00:00Z', answered_by_name: 'Louis', answer_options: [0], answer_text: 'after CI' }), item(2)]), 'first');
+  assert.deepEqual(h2.items.map((i) => i.request_id), [5, 2]);
 });
 
 test('next goes up to the most recent, then back to the oldest', () => {
@@ -160,7 +179,12 @@ test('the filter shows the projects that wait, and keeps what stops an agent', (
   assert.equal(filterRows(rows, null), rows);
   assert.deepEqual(filterRows([...rows, { key: 'doc-1', kind: 'system' }], REQUESTS).map((r) => r.key), ['sys-permissions']);
   assert.equal(requestCount([{ key: 'sys-permissions', kind: 'system', author: '2' }, { key: 'sys-join_requests', kind: 'system', author: '3' }, { key: 'doc-1', kind: 'system', author: 'S' }]), 5);
-  assert.deepEqual(filterRows([{ key: 'd1', kind: 'waiting', rid: -1, deck: true }], 'one').map((r) => r.key), ['d1']);
+  assert.deepEqual(filterRows([
+    { key: 'd1', kind: 'waiting', rid: -1, deck: true },
+    { key: 'd2', kind: 'waiting', rid: -2, deck: true, project: 'one', projects: ['one'] },
+    { key: 'd3', kind: 'waiting', rid: -3, deck: true, project: 'two', projects: ['two', 'one'] },
+    { key: 'doc1', kind: 'system', rid: null, deck: true, project: 'two', projects: ['two'] },
+  ], 'one').map((r) => r.key), ['d2', 'd3']);
 });
 
 test('coming back keeps a waiting question open and forgets a settled one', () => {
@@ -296,4 +320,68 @@ test('entryHeader returns [primary, secondary] across all 8 history kinds includ
     ['Partner', 'lead@desk']);
   assert.deepEqual(entryHeader(histEntry('project_alert', 9, { title: 'Boreal', actor_handle: 'agent@desk' }), tr),
     ['Boreal', 'agent@desk']);
+});
+
+test('decks carry context_projects and color into waitingProjects, strict filterRows, and split read vs requests groups', () => {
+  const rows = friezeRows({ items: [] }, {
+    waiting: [
+      {
+        request_id: -11,
+        thread_id: 7,
+        thread_subject: 'Jarvis thread',
+        created_at: '2026-01-01T10:00:00Z',
+        deck: { id: 11, title: 'Deck A', author: 'dev', context_projects: ['Jarvis.', 'Tools'], color_slot: 1, color_hex: '#336699' },
+      },
+      {
+        request_id: -12,
+        thread_id: 8,
+        thread_subject: 'Odea thread',
+        created_at: '2026-01-01T09:00:00Z',
+        deck: { id: 12, title: 'Deck B', author: 'dev', context_projects: ['Odea'], color_slot: 2 },
+      },
+    ],
+    later: [],
+    done: new Set(),
+    system: [
+      { key: 'sys-join_requests', kind: 'system', rid: null, title: 'Join', author: '3', subject: '', at: '', urgent: false },
+      { key: 'doc-99', kind: 'system', rid: null, title: 'Plain deck', author: 'T', subject: '', at: '', deck: true, project: 'Jarvis.', projects: ['Jarvis.'], color: '#336699' },
+    ],
+  }, head);
+  assert.deepEqual(rows.map((r) => r.key), ['h-waiting', 'd11', 'd12', 'h-requests', 'sys-join_requests', 'h-read', 'doc-99']);
+  assert.deepEqual(waitingProjects(rows).map((p) => p.name), ['Jarvis.', 'Odea', 'Tools']);
+  assert.equal(rows.find((r) => r.key === 'd11')?.color, '#336699');
+  assert.deepEqual(filterRows(rows, 'Odea').map((r) => r.key), ['h-waiting', 'd12', 'h-requests', 'sys-join_requests']);
+  assert.deepEqual(filterRows(rows, 'Jarvis.').map((r) => r.key), ['h-waiting', 'd11', 'h-requests', 'sys-join_requests', 'h-read', 'doc-99']);
+});
+
+test('friezeRows enriches pending and past rows with body excerpts, option previews, and deck block counts', () => {
+  const rows = friezeRows({
+    items: [item(2, {
+      content: '**Settled title?**\nSummary body line for settled peek.',
+      withdrawn_at: '2026-01-02T10:00:00Z', withdrawn_by: 'author',
+    })],
+    entries: [histEntry('deck', 9, {
+      title: 'Design doc', summary: 'Executive summary of panels.', deck_blocks_total: 5, deck_blocks_decided: 5,
+    })],
+    next: null, previous: null,
+  }, {
+    waiting: [{
+      ...item(5, {
+        content: '**Ship carousel?**\nBody details for lateral peek.',
+        options: ['Ship now — full width', 'Wait — keep testing', 'Cancel'],
+        waiting: true,
+      }),
+    }],
+    later: [], done: new Set(), system: [],
+  }, head);
+  const w = rows.find((r) => r.key === 'q5');
+  assert.equal(w.excerpt, 'Body details for lateral peek.');
+  assert.deepEqual(w.optionsPreview, ['A · Ship now', 'B · Wait']);
+  assert.equal(w.optionCount, 3);
+  const p = rows.find((r) => r.key === 'q2');
+  assert.equal(p.excerpt, 'Summary body line for settled peek.');
+  assert.equal(p.by, 'withdrawn');
+  const d = rows.find((r) => r.key === 'e-deck-9');
+  assert.equal(d.excerpt, 'Executive summary of panels.');
+  assert.equal(d.deckBlocks, 5);
 });

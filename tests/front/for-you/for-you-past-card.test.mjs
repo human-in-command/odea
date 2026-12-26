@@ -52,8 +52,10 @@ test('pastCard renders settled questions and all non-question history entry kind
     assert.ok(questionCard.classList.contains('pt-fr-past'));
     assert.equal(questionCard.classList.contains('pt-fr-past-entry'), false);
     assert.equal(questionCard.querySelector('.pt-ctitle').textContent, 'Ship now?');
+    assert.ok(questionCard.querySelector('.pt-cwho .pt-cage'), 'past question shows its timestamp in the header');
     dressCard(questionCard, undefined);
-    assert.ok(questionCard.querySelector('.pt-oc-side .pt-fr-open'), 'settled choice questions keep their right column');
+    assert.ok(questionCard.querySelector('.pt-oc-side .pt-copts'), 'settled choice questions keep their right column');
+    assert.ok(questionCard.querySelector('.pt-actions .pt-fr-open'), 'open thread action sits in the top action bar');
 
     const deckCard = pastCard({
       kind: 'deck',
@@ -74,8 +76,16 @@ test('pastCard renders settled questions and all non-question history entry kind
       spaces: null,
     });
     assert.ok(deckCard.textContent.includes('Round 2'));
-    assert.ok(deckCard.textContent.includes('4/4 blocks decided'));
+    assert.ok(deckCard.textContent.includes('4/4 panels decided'));
+    assert.ok(deckCard.querySelector('.pt-fr-deck-meta'), 'past deck renders compact meta line instead of table');
+    assert.equal(deckCard.querySelector('.pt-fr-facts'), null);
+    assert.equal(deckCard.querySelector('.pt-fr-open').textContent, 'Open thread');
     deckCard.querySelector('.pt-fr-open').dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(navigated.at(-1), '/threads/12');
+    dressCard(deckCard, undefined);
+    assert.ok(deckCard.querySelector('.pt-oc-side .pt-fr-open-doc'), 'past deck pins Open the document in the sticky bottom dock');
+    assert.equal(deckCard.querySelector('.pt-fr-open-doc').textContent, 'Open the document');
+    deckCard.querySelector('.pt-fr-open-doc').dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
     assert.equal(navigated.at(-1), '/threads/12/doc/t9');
 
     const readDeckCard = pastCard({
@@ -83,7 +93,8 @@ test('pastCard renders settled questions and all non-question history entry kind
       title: 'Read-only memo', thread_id: 13, thread_subject: 'Notes',
       created_at: '2026-01-02T08:00:00Z', decided_at: '2026-01-02T11:00:00Z', all_spaces: false, spaces: null,
     });
-    assert.equal(readDeckCard.querySelector('.pt-fr-open').textContent, 'Open the document');
+    assert.equal(readDeckCard.querySelector('.pt-fr-open').textContent, 'Open thread');
+    assert.equal(readDeckCard.querySelector('.pt-fr-open-doc').textContent, 'Open the document');
 
     const cases = [
       [{
@@ -142,17 +153,134 @@ test('pastCard renders settled questions and all non-question history entry kind
       if (entry.kind === 'permission') {
         assert.equal(card.querySelector('.pt-cfil').textContent, 'Coder');
         assert.equal(card.querySelector('.pt-cname').textContent, 'desk');
+        assert.ok(card.classList.contains('by-you'), 'user-approved entry carries by-you marker');
+        assert.ok(card.querySelector('.pt-fr-entry-check'), 'user-approved entry shows gold check marker');
+        assert.ok(card.querySelector('.pt-fr-facts.by-you'), 'user-approved entry frames facts in light gold');
       }
       if (entry.kind === 'join_request') {
         assert.ok(card.querySelector('.pt-fr-state').classList.contains('by-other'));
+        assert.equal(card.classList.contains('by-you'), false);
+        assert.equal(card.querySelector('.pt-fr-entry-check'), null);
+        assert.equal(card.querySelector('.pt-fr-facts.by-you'), null);
       }
       dressCard(card, undefined);
       assert.equal(card.querySelector('.pt-oc-side'), null, `${entry.kind} entry card keeps single column without empty side`);
-      assert.ok(card.querySelector('.pt-oc-text .pt-fr-open'), `${entry.kind} open button stays inside .pt-oc-text`);
+      assert.ok(card.querySelector('.pt-actions .pt-fr-open'), `${entry.kind} open button stays in the top action row`);
     }
     assert.ok(dom);
   } finally {
     for (const [k, v] of Object.entries(savedGlobals)) {
+      if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
+    }
+    restore();
+  }
+});
+
+test('pastCard clarifies withdrawn and closed-without-choice questions and avoids duplicate bottom open buttons', async () => {
+  const { restore } = installDom();
+  const navigated = [];
+  const saved = { location: globalThis.location, history: globalThis.history, dispatchEvent: globalThis.dispatchEvent };
+  globalThis.location = { pathname: '/', search: '', hash: '' };
+  globalThis.history = {
+    pushState: (_s, _t, path) => navigated.push(String(path)),
+    replaceState: (_s, _t, path) => navigated.push(String(path)),
+  };
+  globalThis.dispatchEvent = () => true;
+  try {
+    const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
+    setAppLanguage('en');
+    const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.js');
+    const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
+
+    const withdrawn = pastCard({
+      request_id: 71, thread_id: 19, thread_subject: 'Superseded prompt', author_handle: 'agent@box',
+      content: '**Keep old gate?**\nReplaced by deterministic check.', options: ['Yes', 'No'],
+      withdrawn_at: '2026-01-03T10:00:00Z', withdrawn_by: 'author',
+      created_at: '2026-01-03T09:00:00Z', waiting: false, all_spaces: false, spaces: null,
+    });
+    assert.ok(withdrawn.classList.contains('by-withdrawn'));
+    assert.ok(withdrawn.querySelector('.pt-fr-state.by-withdrawn'));
+    const noChoiceW = withdrawn.querySelector('.pt-fr-no-choice');
+    assert.ok(noChoiceW && noChoiceW.textContent.includes('Withdrawn by its author'));
+    dressCard(withdrawn, undefined);
+    assert.ok(withdrawn.querySelector('.pt-oc-side .pt-fr-no-choice'));
+    assert.equal(withdrawn.querySelector('.pt-fr-foot'), null);
+    const topOpen = withdrawn.querySelector('.pt-actions .pt-fr-open');
+    assert.ok(topOpen);
+    topOpen.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(navigated.at(-1), '/threads/19#m71');
+
+    const closed = pastCard({
+      request_id: 72, thread_id: 20, thread_subject: 'Old branch', author_handle: 'agent@box',
+      content: '**Merge now?**\nDetails.', options: ['Merge', 'Wait'],
+      thread_closed_at: '2026-01-04T10:00:00Z',
+      created_at: '2026-01-04T09:00:00Z', waiting: false, all_spaces: false, spaces: null,
+    });
+    assert.ok(closed.classList.contains('by-closed'));
+    assert.ok(closed.querySelector('.pt-fr-state.by-closed'));
+    const noChoiceC = closed.querySelector('.pt-fr-no-choice');
+    assert.ok(noChoiceC && noChoiceC.textContent.includes('Closed without a chosen option'));
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
+    }
+    restore();
+  }
+});
+
+test('pastCard loads and caches rich panel cards for settled Document entries', async () => {
+  const { restore } = installDom();
+  let fetches = 0;
+  const saved = {
+    fetch: globalThis.fetch,
+    location: globalThis.location,
+    history: globalThis.history,
+    dispatchEvent: globalThis.dispatchEvent,
+  };
+  globalThis.location = { pathname: '/', search: '', hash: '' };
+  globalThis.history = { pushState: () => {}, replaceState: () => {} };
+  globalThis.dispatchEvent = () => true;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/decks/88')) fetches += 1;
+    return {
+      ok: true, status: 200, headers: { get: () => 'application/json' },
+      async json() {
+        return {
+          blocks: [
+            { id: 1, type: 'card', status: 'kept', content: '# Arrival in Phnom Penh\nMuseum visit', choices: [{ key: 'kept', label: 'Keep' }] },
+            { id: 2, type: 'text', content: 'Evening dinner details.', panel: 1 },
+            { id: 3, type: 'text', content: 'Sunset boat option.' },
+          ],
+        };
+      },
+    };
+  };
+  try {
+    const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
+    setAppLanguage('en');
+    const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.js');
+    const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
+    const item = {
+      kind: 'deck', id: 88, sub_state: 'decide', outcome: 'answered', decided_by_me: true, decided_by: 'Louis',
+      title: 'Cambodia 2027 (v3)', thread_id: 33, thread_subject: 'Travel', deck_round: 1,
+      deck_blocks_total: 2, deck_blocks_decided: 1, created_at: '2026-01-05T08:00:00Z',
+      decided_at: '2026-01-05T09:00:00Z', all_spaces: false, spaces: null,
+    };
+    const cardA = pastCard(item);
+    dressCard(cardA, undefined);
+    await new Promise((r) => setTimeout(r, 20));
+    const panelsA = [...cardA.querySelectorAll('.p2-dk-panel-card')];
+    assert.equal(panelsA.length, 2);
+    assert.ok(panelsA[0].textContent.includes('Arrival in Phnom Penh'));
+    assert.ok(panelsA[0].textContent.includes('Keep'));
+    assert.ok(cardA.querySelector('.pt-oc-side .pt-fr-open-doc'));
+
+    const cardB = pastCard(item);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(cardB.querySelectorAll('.p2-dk-panel-card').length, 2);
+    assert.equal(fetches, 1, 'second render reuses cached Document detail');
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
       if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
     }
     restore();

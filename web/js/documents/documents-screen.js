@@ -288,7 +288,7 @@ function docCard(ctx, l, group) {
   const newItem = (group === 'pour' || (group === 'epingle' && !isNote(l) && !isFiled)) && isNew(l);
   const summary = summaries && summaries.get(String(l.key));
   const count = summary ? summary.total : 0;
-  const isSingleDoc = wordsOf(l).noun === 'document';
+  const isSingleDoc = !decide;
   const whenAt = filedDate(l);
   const rawHead = group === 'note' ? tp('docs.state_note')
     : group === 'range' ? `${filedWord(l)}${whenAt ? ` · ${when(whenAt)}` : ''}`

@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyDeckAttachment, deckContents, deckSlides } from '../../../web/js/decks/decks-pure.js';
+import { classifyDeckAttachment, deckContents, deckSlides, slideIndexForBlock, slideRemarksCount } from '../../../web/js/decks/decks-pure.js';
 import { tableGroups } from '../../../web/js/decks/decks-table-pure.js';
 
 const GENERIC = 'application/octet-stream';
@@ -52,4 +52,43 @@ test('the full screen holds every panel of the deck, in order, with the count of
 test('a written panel without title or caption still has a name in the full screen', () => {
   const [slide] = deckSlides([{ id: 7, type: 'text', content: 'no heading here', archived: false }]);
   assert.equal(slide.name, '#7');
+});
+
+test('a panel with child media yields one slide per media without a preceding text slide', () => {
+  const blocks = [
+    { id: 1, type: 'section', heading: 'Part A', archived: false, attachment: { id: 100, name: 'sec.png', type: 'image/png' } },
+    { id: 10, type: 'text', content: '# Single image question?\n\nDetails here.', archived: false },
+    { id: 11, type: 'attachment', panel: 10, caption: '', archived: false, attachment: { id: 101, name: 'one.png', type: 'image/png' } },
+    { id: 20, type: 'text', content: '# Multi image panel\n\nCompare both.', archived: false },
+    { id: 21, type: 'attachment', panel: 20, caption: 'First', archived: false, attachment: { id: 102, name: 'a.png', type: 'image/png' } },
+    { id: 22, type: 'attachment', panel: 20, caption: '', archived: false, attachment: { id: 103, name: 'b.png', type: 'image/png' } },
+    { id: 30, type: 'text', content: '# Text only panel\n\nNo media attached.', archived: false },
+  ];
+  const slides = deckSlides(blocks);
+  assert.deepEqual(slides.map((s) => s.bloc), [1, 11, 21, 22, 30]);
+  assert.deepEqual(slides.map((s) => s.kind), ['image', 'image', 'image', 'image', 'written']);
+  assert.deepEqual(slides.map((s) => s.panelId), [null, 10, 20, 20, 30]);
+  assert.deepEqual(slides.map((s) => s.rank), [null, 1, 2, 2, 3]);
+  assert.ok(slides.every((s) => s.total === 3));
+  assert.equal(slides[0].titre, 'Part A');
+  assert.equal(slides[1].titre, 'Single image question?');
+  assert.equal(slides[2].titre, 'First');
+  assert.equal(slides[3].titre, 'Multi image panel');
+  assert.equal(slides[4].titre, 'Text only panel');
+
+  assert.equal(slideIndexForBlock(slides, 1), 0);
+  assert.equal(slideIndexForBlock(slides, 10), 1);
+  assert.equal(slideIndexForBlock(slides, 11, 10), 1);
+  assert.equal(slideIndexForBlock(slides, 20), 2);
+  assert.equal(slideIndexForBlock(slides, 21, 20), 2);
+  assert.equal(slideIndexForBlock(slides, 22, 20), 3);
+  assert.equal(slideIndexForBlock(slides, 30), 4);
+  assert.equal(slideIndexForBlock(slides, 999), 0);
+
+  const parent = { id: 10, remarks: [{ id: 1 }] };
+  const child = { id: 11, panel: 10, remarks: [{ id: 2 }] };
+  assert.equal(slideRemarksCount(child, parent), 2);
+  assert.equal(slideRemarksCount(parent, parent), 1);
+  assert.equal(slideRemarksCount(null, parent), 1);
+  assert.equal(slideRemarksCount(null, null), 0);
 });

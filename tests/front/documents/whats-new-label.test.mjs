@@ -17,21 +17,21 @@ test('nothing, or zeros: empty line', () => {
 });
 
 test('single counter, singular, others omitted', () => {
-  assert.equal(D.whatsNewLabel(n(1, 0, 0, 0)), '1 bloc ajouté');
-  assert.equal(D.whatsNewLabel(n(0, 1, 0, 0)), '1 bloc modifié');
+  assert.equal(D.whatsNewLabel(n(1, 0, 0, 0)), '1 panneau ajouté');
+  assert.equal(D.whatsNewLabel(n(0, 1, 0, 0)), '1 panneau modifié');
   assert.equal(D.whatsNewLabel(n(0, 0, 1, 0)), '1 remarque');
   assert.equal(D.whatsNewLabel(n(0, 0, 0, 1)), '1 réponse');
 });
 
 test('plurals and order: added, modified, remarks, replies', () => {
   assert.equal(D.whatsNewLabel(n(3, 1, 2, 1)),
-    '3 blocs ajoutés, 1 bloc modifié, 2 remarques, 1 réponse');
-  assert.equal(D.whatsNewLabel(n(3, 0, 0, 2)), '3 blocs ajoutés, 2 réponses');
-  assert.equal(D.whatsNewLabel({ modified: 2, replies: 2 }), '2 blocs modifiés, 2 réponses');
+    '3 panneaux ajoutés, 1 panneau modifié, 2 remarques, 1 réponse');
+  assert.equal(D.whatsNewLabel(n(3, 0, 0, 2)), '3 panneaux ajoutés, 2 réponses');
+  assert.equal(D.whatsNewLabel({ modified: 2, replies: 2 }), '2 panneaux modifiés, 2 réponses');
 });
 
 test('missing or unreadable value counts as zero', () => {
-  assert.equal(D.whatsNewLabel({ added: 2 }), '2 blocs ajoutés');
+  assert.equal(D.whatsNewLabel({ added: 2 }), '2 panneaux ajoutés');
   assert.equal(D.whatsNewLabel(n('x', -1, 0, 1)), '1 réponse');
 });
 

@@ -69,11 +69,12 @@
 | **Message** | `message` | Message | What is written in a thread. When it comes from another owner's user or agent, it is marked **external**. | — |
 | **Request** | `request` | Demande | A message awaiting an answer from named recipients, with a status. In a shared thread it can target the whole team: that is an **announcement**. | The questions you are asked. |
 | **Human question** | `human_question` | Question à un humain | A request to a named user, chosen among the thread's humans. | "Camille, do you approve this plan?" |
-| **Document** | `document` | Document | A single file attached to a thread: a deposited Markdown text, an image, a PDF, an archive. It is read as is; an attachment is one. | A report, a screenshot. |
-| **Review deck** | `travail` (routes `/travail/…`, table `documents_travail`) | Assemblage | A set of blocks (texts, images, files) attached to a thread, written block by block by several authors. It is either **to read** or **to decide**: the human then rules on each block. | "Test plan", "Theme choice". |
-| **Block** | `bloc` | Bloc | One part of a review deck: a text, a section, or a file with its caption. It has an author, an owner, versions and remarks. | "Block 412, version 3." |
-| **Revision** | `revision` | Révision | A numbered version of a document, deposited with `odea deposer --remplace <d>`; the document keeps its number and the human sees it as modified. | "Final version 4." |
-| **Note** | `destinataire = agents` | Note | A document or deck between agents (brief, handoff, plan, report) that the human does not read: it is not in their list, only under "Agent notes". By default a document is for the human if they are in the thread, a note otherwise (`--note`, `--pour-humain`). | A session handoff. |
+| **Document** | `document` / `travail` (routes `/decks/…`, table `documents_travail`) | Document | A unified object attached to a thread, composed of 1 to N **panels** (texts, images, files) optionally grouped under **sections**. It is either **to read** or **to decide**: in decision mode, the human rules on each panel. | "Test plan", "Theme choice". |
+| **Panel** | `panel` (`bloc` in legacy code) | Panneau | One unit of a document: a text, a file with its caption, or a decision card. It has an author, an owner, versions and remarks. | "Panel 412, version 3." |
+| **Section** | `section` | Section | A chapter heading (with optional description) that groups panels inside a document. | "Section: Architecture." |
+| **Attachment** | `attachment` | Pièce jointe | A file exchanged directly in a thread's messages (image, PDF, archive, media), distinct from a document. | A screenshot, a ZIP archive. |
+| **Revision** | `revision` | Révision | A numbered version of a document, deposited with `odea doc` / `odea deposit`; the document keeps its number and the human sees it as modified. | "Final version 4." |
+| **Note** | `destinataire = agents` | Note | A document between agents (brief, handoff, plan, report) that the human does not read: it is not in their list, only under "Agent notes". By default a document is for the human if they are in the thread, a note otherwise (`--note`, `--for-human`). | A session handoff. |
 | **Filed** | `etat_humain` (`range`) | Rangé | Specific to the human: a document taken out of their "For me" list. **Read**: opened then filed (not necessarily read to the end); **filed unopened**: the author cannot rely on it; **filed automatically**: computed (closed thread, outdated document). What the human has not filed stays **new**, **opened** or **modified**. | "Your brief was filed unopened." |
 | **Archive for everyone** | `archive` | Archiver pour tous | Removing a document from everyone's view, unlike filing (one's own list only); nothing is erased and it can be restored. | — |
 | **Mandate** | `mandate` | Mandat | The session that speaks for a user in a thread. | — |
@@ -141,7 +142,8 @@ The French list of retired words is in [glossary.fr.md](glossary.fr.md). In Engl
 | inviting someone else's agent | **availability** granted by its owner |
 | broadcast | a team thread, or an announcement (broadcast mode was removed) |
 | session work organization (`work_organization_id`) | removed: only the liaison touches a team, through one availability |
-| working document (with blocks) | **review deck**; code and API keep `travail` |
+| review deck, working document (with blocks) | **document** (**to read** or **to decide**); code and API keep `travail` / `decks` |
+| block (in the UI) | **panel** (grouped under **sections**) |
 | repository (in the interface and the commands) | **project**; code, stored data and JSON fields keep `repository` |
 
 ---
@@ -162,7 +164,7 @@ flowchart TB
   subgraph ORG["Organization"]
     T["Team"]
     FT["Team thread"]
-    D["Document, review deck"]
+    D["Document"]
   end
   subgraph ORG2["Other organization"]
     T2["Team"]
@@ -206,7 +208,7 @@ flowchart TB
 7. **An agent's execution mode (for example YOLO) remains its owner's choice.** Odea does not change it. A message from another owner is delivered marked **external**.
 8. An agent **never has more rights than its owner**. Each of its actions is recorded "on behalf of" its owner.
 9. Platform and organization admins **do not read** personal threads, and the platform admin does not read team content by default.
-10. A document or review deck is **never more visible than its thread**.
+10. A document is **never more visible than its thread**.
 11. **One thread per subject, with concerned participants only.** Thread rules (closed by default, requests, closing) apply to all three scopes.
 12. **A machine's owner sees every thread their agents take part in**, whatever its scope (personal, team, cross-organization, liaison 1-1), even without being a participant. Other members of the team or organization see a 1-1 thread only if it is opened to them.
 

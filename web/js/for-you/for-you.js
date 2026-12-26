@@ -17,7 +17,7 @@ import { t } from '../i18n/i18n.js';
 import { currentSpaces } from '../core/context-filter.js';
 import { spaceBadgeView } from '../core/context-filter-pure.js';
 import {
-  PT_STORE, ptState, ptDone, ptRemaining, ptParts, ptTopPart, ptThreadsPart, updateForYouBadge,
+  PT_STORE, ptState, ptDone, ptRemaining, ptParts, ptTopPart, updateForYouBadge,
   ageQuestion, shortAge, excerptAge, excerptAuthor,
   forYouTitle, heroSentence,
 } from './for-you-shared.js';
@@ -27,10 +27,10 @@ import { alertsPills, notifyQuestions } from './for-you-alerts.js';
 import { autoAnswersBar } from './auto-answers.js';
 import { newcomerGuide } from '../threads/newcomer-guide.js';
 import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
-import { place, ptThreadsReplies } from './for-you-threads.js';
+import { place } from './for-you-threads.js';
 import { createHeldPaint } from './for-you-paint-pure.js';
 import { afterCard, drawCard } from './for-you-card.js';
-import { followPile, travelPile, followingRow, leaveFor, offerLaterUndo, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle } from './for-you-frieze.js';
+import { followPile, travelPile, followingRow, leaveFor, deferLeave, settleQuestion, offerLaterUndo, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle, move } from './for-you-frieze.js';
 import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import {
@@ -91,15 +91,31 @@ function ptBusy(navigation, root) {
 
 /**
  * @param {number} rid
+ * @param {number | string} [doneKey]
+ * @param {import('./for-you-shared.js').QuestionSettlement | null} [settlement]
  */
-function ptWithdrawnHere(rid, /** @type {number | string} */ doneKey = rid) {
+function ptWithdrawnHere(rid, doneKey = rid, settlement = null) {
   const drawn = ptState.sigRendered;
   const aDay = drawn !== null && ptTopPart() === drawn.top;
+  const q = ptData?.questions?.find((x) => x.request_id === rid) || null;
   const next = ptState.callbacks.followingRow(rid);
   ptState.done.add(doneKey);
+  if (ptData && Array.isArray(ptData.questions)) {
+    ptData.questions = ptData.questions.filter((x) => x.request_id !== rid);
+    if (Array.isArray(ptData.all_questions)) {
+      ptData.all_questions = ptData.all_questions.filter((x) => x.request_id !== rid);
+    }
+    if (q && !q.auto_departs_at && ptData.badge != null) {
+      ptData.badge = Math.max(0, Number(ptData.badge) - 1);
+    }
+  }
+  const settled = settlement && settlement.answered_at && !settlement.answered_by_name
+    ? { ...settlement, answered_by_name: getCurrentUser()?.display_name || getCurrentUser()?.login || tp('frise.you') }
+    : settlement;
+  ptState.callbacks.settleQuestion?.(q, settled);
   if (next) ptState.callbacks.leaveFor(next, 450);
+  else afterCard(rid);
   if (aDay) { drawn.top = ptTopPart(); ptUpdateOnPlace(); }
-  if (!next) afterCard(rid);
 }
 
 /**
@@ -140,22 +156,6 @@ function ptUpdateOnPlace(syncFrieze = true) {
     const m = $(`.pt-q[data-rid="${q.request_id}"] .pt-qmeta`, el);
     if (m) write(m, ageQuestion(q));
     for (const a of $$(`.pt-cage[data-rid="${q.request_id}"]`, el)) write(a, shortAge(q));
-  }
-  updateThreadAges(el);
-}
-
-function updateThreadAges(/** @type {HTMLElement} */ root) {
-  if (!ptData) return;
-  const cards = new Map($$('.pt-thread[data-tid]', root).map((c) => [c.dataset.tid, c]));
-  if (!cards.size) return;
-  for (const f of ptData.threads) {
-    const c = cards.get(String(f.thread_id));
-    if (!c) continue;
-    const a = $('.pt-fage', c);
-    if (a) write(a, (f.followed ? tp('pt.followed_prefix') : '') + ago(f.last_activity_at));
-    const latest = (f.excerpts || [])[0];
-    const x = $('.pt-xh', c);
-    if (x && latest) write(x, doSessionName(excerptAuthor(latest)) + excerptAge(latest));
   }
 }
 
@@ -229,12 +229,11 @@ export async function refreshForYou(navigation, options, ready) {
   if (current !== 'pourtoi') return;
   const shares = ptParts();
   if (navigation !== true && ptState.sigRendered !== null && shares.top === ptState.sigRendered.top) {
-    if (shares.threads !== ptState.sigRendered.threads) redrawThreads(false, shares.threads);
     ptUpdateOnPlace(false);
     return;
   }
   if (!ptBusy(navigation)) renderForYou(navigation === true, shares);
-  else ptUpdateOnPlace();
+  else { ptUpdateOnPlace(); topPaint.request(); }
 }
 
 // The lock screen does not reload the page: nothing read or drawn here outlives the session.
@@ -246,42 +245,16 @@ export function forgetForYou() {
   ptState.readAt = null;
   ptState.sigRendered = null;
   ptState.threadsEls.clear();
-  threadsPaint.cancel();
+  topPaint.cancel();
   forgetFrieze();
   clear($('#view-pourtoi'));
 }
 
-/** @type {string | null} */
-let pendingThreadsSig = null;
-
-function paintThreads() {
-  const bottom = $('#view-pourtoi .pt-bottom');
-  if (!bottom || !ptData) return;
-  const el = $('#view-pourtoi');
-  const anchor = anchorScroll(el, el.closest('main'));
-  ptThreadsReplies(bottom, ptData);
-  const sig = pendingThreadsSig ?? ptThreadsPart();
-  pendingThreadsSig = null;
-  if (ptState.sigRendered !== null) ptState.sigRendered.threads = sig;
-  if (anchor) anchor();
-}
-
-const threadsPaint = createHeldPaint({
+const topPaint = createHeldPaint({
   active: () => current === 'pourtoi' && !!ptData,
-  busy: () => ptBusy(null, $('#view-pourtoi .pt-bottom')),
-  paint: paintThreads,
+  busy: () => ptBusy(null),
+  paint: () => { if (ptData) renderForYou(false, ptParts()); },
 });
-
-/** @param {boolean} force @param {string} [threadsSig] */
-function redrawThreads(force, threadsSig) {
-  pendingThreadsSig = threadsSig ?? null;
-  if (!force) {
-    threadsPaint.request();
-    return;
-  }
-  threadsPaint.cancel();
-  paintThreads();
-}
 
 const forYouGate = createRereadGate({ run: () => refreshForYou('geste') });
 afterAction('pourtoi', (/** @type {import('../core/change-pure.js').ChangeScope} */ scope) => {
@@ -358,11 +331,22 @@ function buildMainSections(data, existingMain = null) {
   const fullEmpty = !hasWaiters;
   const byClass = (/** @type {string} */ cls) => (existingMain
     ? /** @type {HTMLElement | undefined} */ ([...existingMain.children].find((c) => c.classList.contains(cls))) || null : null);
+  const oldBar = existingMain ? ($('.pt-hero .aa', existingMain) || byClass('aa')) : null;
   const oldHero = byClass('pt-hero');
   const hero = oldHero && !fullEmpty && !$('.pt-pill', oldHero) ? oldHero
     : h('div', { class: 'pt-hero' },
-      h('div', { class: 'pt-hero-t' }, h('h1', { class: 'pt-h1' }), h('p', { class: 'pt-ctx' })),
-      h('span', { class: 'pt-fresh' }));
+      h('div', { class: 'pt-hero-t' },
+        h('div', { class: 'p2-hero-title' }, h('h1', { class: 'pt-h1' }), h('span', { class: 'p2-queue-pos', hidden: true })),
+        h('p', { class: 'pt-ctx' })),
+      h('div', { class: 'p2-bar-tools' },
+        h('span', { class: 'p2-hist-slot' }),
+        oldBar || autoAnswersBar(),
+        h('span', { class: 'pt-fresh' })));
+  if (hero === oldHero && oldBar && !$('.aa', hero)) {
+    const tools = $('.p2-bar-tools', hero);
+    const frNode = $('.pt-fresh', hero);
+    if (tools && frNode) frNode.before(oldBar);
+  }
   updateHeroInPlace(hero, heroTitle, heroLine, hasWaiters);
 
   // Generated type allows null lists on guide, but server always sends arrays.
@@ -380,12 +364,9 @@ function buildMainSections(data, existingMain = null) {
     then = h('div', { class: 'pt-then', hidden: fullEmpty || !ptState.alertPills.length });
     for (const a of ptState.alertPills) (fullEmpty ? hero : then).appendChild(a);
   }
-  const oldBar = byClass('aa');
-  const aaBar = autoAnswersBar();
-  const barNode = oldBar && aaBar.hidden && oldBar.hidden ? oldBar : aaBar;
   const beforeZone = /** @type {(Node | null)[]} */ ([
     unreadNote ? h('div', { class: 'error-line', role: 'status', text: unreadNote }) : null,
-    barNode, hero, guide, errBox, then,
+    hero, guide, errBox, then,
     npi ? ptPendingInvites(data.pending_agent_invites) : null,
     ngp ? ptGatewayProposals(data.gateway_proposals) : null,
     nur ? ptUnapprovedRepositories(data.unapproved_repositories) : null,
@@ -430,35 +411,29 @@ function drawCardForRender(zone) {
 }
 
 function renderForYou(/** @type {boolean} */ navigation, /** @type {{top: string, threads: string} | undefined} */ shares) {
-  threadsPaint.cancel();
+  topPaint.cancel();
   const el = $('#view-pourtoi');
   const scrolls = el.closest('main');
   const here = !navigation && scrolls ? scrolls.scrollTop : null;
   const anchor = !navigation ? anchorScroll(el, scrolls) : null;
   const data = ptData || /** @type {ForYouData} */ (/** @type {unknown} */ ({ questions: [], threads: [], badge: 0 }));
   const existingLayout = !navigation ? $('.pt-layout', el) : null;
-  const canPatch = !!(existingLayout && existingLayout.classList.contains('pt-frise') && $('.pt-fr-list', existingLayout));
+  const canPatch = !!(existingLayout && existingLayout.classList.contains('pt-p2') && $('.p2-carousel-stage', existingLayout));
   const existingMain = canPatch ? $('.pt-main', existingLayout) : null;
-  const existingBottom = canPatch ? $('.pt-bottom', existingLayout) : null;
   const existingZone = canPatch && existingMain ? $('.pt-stack', existingMain) : null;
 
-  if (canPatch && existingMain && existingBottom && existingZone) {
-    const prevSig = ptState.sigRendered;
+  if (canPatch && existingMain && existingZone) {
+    const byChild = (/** @type {string} */ cls) => /** @type {HTMLElement | undefined} */ (
+      [...existingMain.children].find((c) => c.classList.contains(cls))) || null;
     ptState.sigRendered = shares || ptParts();
     const { nq, beforeZone, afterZone } = buildMainSections(data, existingMain);
     existingLayout.classList.toggle('with-q', !!nq);
     existingMain.className = 'pt-main' + (data.guide ? ' welcomed' : '');
-    const keptCards = [...existingMain.children].filter((c) => c.classList.contains('pt-fr-past') || c.classList.contains('pt-fr-perm'));
-    place(existingMain, [...beforeZone, ...keptCards, existingZone, ...afterZone]);
+    const existingHeadBar = byChild('pt-fr-head-bar');
+    const existingStage = byChild('p2-carousel-stage');
+    const existingHistory = byChild('p2-history-panel');
+    place(existingMain, [...beforeZone, existingHeadBar, existingStage, existingHistory, ...afterZone]);
     drawCardForRender(existingZone);
-    if (!prevSig || ptState.sigRendered.threads !== prevSig.threads || !existingBottom.firstChild) {
-      if (!ptBusy(null, existingBottom)) ptThreadsReplies(existingBottom, data);
-      else {
-        const wantedSig = ptState.sigRendered.threads;
-        ptState.sigRendered.threads = prevSig ? prevSig.threads : '';
-        redrawThreads(false, wantedSig);
-      }
-    }
     refreshFrieze();
   } else {
     const beforeZone = !navigation ? $('.pt-stack', el) : null;
@@ -471,10 +446,8 @@ function renderForYou(/** @type {boolean} */ navigation, /** @type {{top: string
     const zone = beforeZone || h('section', { class: 'pt-stack', 'aria-label': tp('pt.decisions_aria') });
     main.appendChild(zone);
     for (const n of tailNodes) if (n) main.appendChild(n);
-    const bottom = h('div', { class: 'pt-bottom' });
-    el.appendChild(h('div', { class: 'pt-layout' + (nq ? ' with-q' : '') }, main, bottom));
+    el.appendChild(h('div', { class: 'pt-layout' + (nq ? ' with-q' : '') }, main));
     drawCardForRender(zone);
-    ptThreadsReplies(bottom, data);
     mountFrieze(/** @type {HTMLElement} */ (main.parentElement), navigation);
   }
   if (here != null && scrolls) scrolls.scrollTop = here;
@@ -484,12 +457,11 @@ function renderForYou(/** @type {boolean} */ navigation, /** @type {{top: string
 function anchorScroll(/** @type {HTMLElement} */ el, /** @type {HTMLElement | null} */ scrolls) {
   if (!scrolls || scrolls.scrollTop <= 0) return null;
   const top = scrolls.getBoundingClientRect().top;
-  const view = $$('.pt-card.above, .pt-thread[data-tid]', el).find((c) => c.getBoundingClientRect().bottom > top);
+  const view = $$('.pt-card.above', el).find((c) => c.getBoundingClientRect().bottom > top);
   if (!view) return null;
-  const sel = view.dataset.tid ? `.pt-thread[data-tid="${view.dataset.tid}"]` : '.pt-card.above';
   const offset = view.getBoundingClientRect().top - top;
   return () => {
-    const after = $(sel, el);
+    const after = $('.pt-card.above', el);
     if (!after) return;
     const gap = after.getBoundingClientRect().top - top - offset;
     if (gap) scrolls.scrollTop += gap;
@@ -500,20 +472,22 @@ Object.assign(ptState.callbacks, {
   refreshForYou,
   ptWithdrawnHere,
   ptUpdateOnPlace,
-  redrawThreads,
+  redrawThreads: () => {},
   ptQuestion,
   ptPost,
   stackDrawn: followPile,
   travelPile,
+  stepPile: move,
   followingRow,
   leaveFor,
+  deferLeave,
+  settleQuestion,
   offerLaterUndo,
   redraw: () => renderForYou(false),
 });
 
 window.matchMedia(FRIEZE_QUERY).addEventListener('change', () => {
   ptState.threadsEls.clear();
-  if (current === 'pourtoi' && ptData) redrawThreads(true);
 });
 
 // Keep filter-change reload quiet so switched-in questions do not notify.

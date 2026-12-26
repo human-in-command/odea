@@ -55,5 +55,15 @@ cas('remark subject: the caption of the image, else the rank of the panel', () =
   assert.equal(A.remarkSubject(null), null);
 });
 
+cas('slide advice: shows untitled parent body on child slide, never repeats on text-only slide', () => {
+  const untitled = panel(10, '  Explication sans titre.\n\nSuite.  ');
+  const titled = panel(20, '# Question ?\n\nConseil.');
+  assert.equal(A.panelSlideAdvice(untitled, 11), 'Explication sans titre.\n\nSuite.');
+  assert.equal(A.panelSlideAdvice(untitled, 10), '');
+  assert.equal(A.panelSlideAdvice(titled, 21), 'Conseil.');
+  assert.equal(A.panelSlideAdvice(titled, 20), 'Conseil.');
+  assert.equal(A.panelSlideAdvice(null, 11), '');
+});
+
 console.log(`# ${failures ? 'FAIL' : 'ok'} : ${n} cases`);
 if (failures) process.exit(1);

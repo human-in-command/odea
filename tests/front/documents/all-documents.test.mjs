@@ -20,7 +20,7 @@ const item = (sur) => ({
 test('label: shared function from documents-pure.js (tested by whats-new-label.test.mjs)', () => {
   assert.equal(D.whatsNewLabel, P.whatsNewLabel);
   assert.equal(D.whatsNewLabel({ added: 3, modified: 0, remarks: 0, replies: 2 }),
-    '3 blocs ajoutés, 2 réponses');
+    '3 panneaux ajoutés, 2 réponses');
 });
 
 test('modified sign: whenever any counter is present, not otherwise', () => {
@@ -70,7 +70,7 @@ test('line: title, thread, signs, label, path, in received order', () => {
   assert.equal(l.classe, 'trancher');
   assert.equal(l.lecture, false);
   assert.equal(l.modifie, true);
-  assert.equal(l.nouveautes, '3 blocs ajoutés, 2 réponses');
+  assert.equal(l.nouveautes, '3 panneaux ajoutés, 2 réponses');
   assert.equal(l.quand, '09:04');
   assert.equal(l.chemin, '/threads/140/doc/t7');
   const calme = D.line(item({ nature: 'read', news: { added: 0, modified: 0, remarks: 0, replies: 0 } }), MAINTENANT);
@@ -83,7 +83,7 @@ test('empty state: one sentence per chip, another once a filter is set', () => {
   assert.equal(D.emptyLabel('pour_moi'), 'Rien ne t’attend : tout est rangé.');
   assert.equal(D.emptyLabel('notes'), 'Aucune note des agents.');
   assert.equal(D.emptyLabel('ranges', true), 'Rien pour ces filtres.');
-  assert.equal(D.emptyLabel({}), 'Aucun assemblage ni document.');
+  assert.equal(D.emptyLabel({}), 'Aucun document.');
 });
 
 test('next page: cursor only when more remain', () => {

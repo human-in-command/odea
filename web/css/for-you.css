@@ -170,7 +170,7 @@
 .pt-end-t { font-size: 24px; font-weight: 650; letter-spacing: -.02em; }
 .pt-end-p { color: var(--muted); font-size: 15px; }
 .pt-end-resume { display: none; }
-@media (max-width: 1279.98px) {
+@media (max-width: 1023.98px) {
   .pt-end-resume { display: inline-flex; align-items: center; justify-content: center; min-height: 48px;
     padding: 0 22px; margin-top: 4px; border-radius: 99px; font-weight: 600;
     border-color: rgba(var(--accent-2-rgb),.6); color: var(--accent-2); }

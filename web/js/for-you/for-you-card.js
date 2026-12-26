@@ -19,6 +19,7 @@ import { canSwipeRight } from './for-you-swipe-pure.js';
 import { departureLine, holdButton } from './auto-answers.js';
 import { deckCard } from './for-you-deck.js';
 import { deckEntries, deckSignature } from './for-you-deck-pure.js';
+import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
 
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
@@ -56,6 +57,10 @@ export function drawCard(zone) {
   if (action === 'garder') { beforeAbove.remove(); if (beforeActions) beforeActions.remove(); }
   clear(zone);
 
+  const inP2 = !!zone.closest?.('.pt-p2');
+  const inFrieze = !!zone.closest?.('.pt-frise');
+  const showEnd = inP2 ? false : inFrieze ? (laterList.length > 0 && !window.matchMedia(FRIEZE_QUERY).matches)
+    : (facts > 0 || laterList.length > 0);
   if (here) {
     const card = action === 'garder' ? beforeAbove : 'deck' in here ? deckCard(here) : decisionCard(here, zone);
     if (action !== 'garder' && 'deck' in here) armSwipe(card, { onLeft: () => putLater(zone) });
@@ -66,10 +71,13 @@ export function drawCard(zone) {
     }
     zone.appendChild(h('div', { class: 'pt-scene' }, card));
     if (action === 'garder' && beforeActions) {
-      $('.pt-g.suiv', beforeActions).disabled = nothingElse();
+      const off = nothingElse();
+      const prevBtn = $('.pt-g.prec', beforeActions);
+      if (prevBtn) prevBtn.disabled = off;
+      $('.pt-g.suiv', beforeActions).disabled = off;
       zone.appendChild(beforeActions);
     } else zone.appendChild(cardActions(here, zone));
-  } else if (facts || laterList.length) {
+  } else if (showEnd) {
     zone.appendChild(h('div', { class: 'pt-scene fin' }, stackBottom(facts, laterList.length, zone)));
   }
   ptState.callbacks.stackDrawn?.();
@@ -112,7 +120,7 @@ function nothingElse() {
 }
 
 /**
- * @param {'tard' | 'suivante'} direction
+ * @param {'tard' | 'suivante' | 'precedente'} direction
  * @param {HTMLElement} zone
  */
 function push(direction, zone) {
@@ -121,17 +129,21 @@ function push(direction, zone) {
   if (direction === 'tard') {
     const openForm = $('.pt-card.above .pt-free .pt-q', zone);
     if (openForm) ptSave(rid, openForm);
-  }
-  const next = ptState.callbacks.followingRow?.(rid);
-  if (direction === 'tard') {
     writeLater(later(readLater(), rid));
     ptState.callbacks.offerLaterUndo?.(rid);
+  } else if (ptState.callbacks.stepPile) {
+    ptState.callbacks.stepPile(direction === 'precedente' ? -1 : 1);
+    return;
   }
+  const next = direction !== 'precedente' ? ptState.callbacks.followingRow?.(rid) : null;
   if (next) {
     ptState.callbacks.leaveFor(next);
     return;
   }
-  ptState.current = direction === 'tard' ? afterWithdrawal(nextOrder(), rid) : following(nextOrder(), rid);
+  const ord = nextOrder();
+  ptState.current = direction === 'tard' ? afterWithdrawal(ord, rid)
+    : direction === 'precedente' ? following([...ord].reverse(), rid)
+      : following(ord, rid);
   travel(() => drawCard(zone));
 }
 
@@ -146,12 +158,14 @@ function cardActions(q, zone) {
     /** @type {Parameters<typeof doIcon>[0]} */ icon, /** @type {() => void} */ f, /** @type {boolean} */ off = false) => h('button', { class: `pt-g ${cls}`, type: 'button',
     disabled: off || null, onclick: f }, h('span', { class: 'pt-circle' }, doIcon(icon)), h('span', { text: label }));
   const openThread = () => navigate(`/threads/${q.thread_id}`);
+  const off = nothingElse();
   const row = h('div', { class: 'pt-actions' },
     action('tard', t('pt.later'), 'tard', () => putLater(zone)),
     'deck' in q ? null : remindAction(q, zone),
     action('fil', t('pt.open_thread'), 'fil', openThread),
     moreAction(openThread),
-    action('suiv', t('pt.next_card'), 'suiv', () => push('suivante', zone), nothingElse()));
+    action('prec', tp('visio.prev_img'), 'prec', () => push('precedente', zone), off),
+    action('suiv', t('pt.next_card'), 'suiv', () => push('suivante', zone), off));
   if ('deck' in q || !q.auto_departs_at) return row;
   return h('div', { class: 'pt-autos' }, holdButton(q), row);
 }
@@ -211,8 +225,12 @@ export function afterCard(rid) {
   if (aboveWas) ptState.current = afterWithdrawal(nextOrder(), rid);
   const next = () => { if (zone.isConnected) { drawCard(zone); ptState.callbacks.ptUpdateOnPlace(); } };
   const card = $(`.pt-card.above[data-rid="${rid}"]`, zone);
-  if (card && aboveWas) setTimeout(() => travel(next), 450);
-  else next();
+  if (card && aboveWas) {
+    if (ptState.callbacks.deferLeave) ptState.callbacks.deferLeave(450, () => travel(next));
+    else setTimeout(() => travel(next), 450);
+  } else {
+    next();
+  }
 }
 
 /**

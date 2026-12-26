@@ -18,19 +18,19 @@ function cas(nom, f) {
 
 cas('to decide: remaining count after middle dot', () => {
   assert.deepEqual(D.documentSign('decide', 3),
-    { label: 'à trancher · 3', classe: 'trancher', aide: 'assemblage à trancher, 3 blocs à voir' });
-  assert.equal(D.documentSign('decide', 1).aide, 'assemblage à trancher, 1 bloc à voir');
+    { label: 'à trancher · 3', classe: 'trancher', aide: 'document à trancher, 3 panneaux à voir' });
+  assert.equal(D.documentSign('decide', 1).aide, 'document à trancher, 1 panneau à voir');
 });
 
 cas('nothing left to review: "tranché" with its own class', () => {
   assert.deepEqual(D.documentSign('decide', 0),
-    { label: 'tranché', classe: 'tranche', aide: 'assemblage tranché, plus rien à voir' });
+    { label: 'tranché', classe: 'tranche', aide: 'document tranché, plus rien à voir' });
 });
 
 cas('without to_review (older server) or invalid value: "à trancher" as before', () => {
   for (const x of [undefined, null, '', '2', -1, 1.5, NaN]) {
     assert.deepEqual(D.documentSign('decide', x),
-      { label: 'à trancher', classe: 'trancher', aide: 'assemblage à trancher, bloc par bloc' }, String(x));
+      { label: 'à trancher', classe: 'trancher', aide: 'document à trancher, panneau par panneau' }, String(x));
   }
 });
 
@@ -90,7 +90,7 @@ cas('Documents view: item line follows to_review', () => {
   const t = T.line({ ...it, to_review: 0 });
   assert.equal(t.signe, 'tranché');
   assert.equal(t.classe, 'tranche');
-  assert.equal(t.aide, 'assemblage tranché, plus rien à voir');
+  assert.equal(t.aide, 'document tranché, plus rien à voir');
   assert.equal(t.lecture, false);
   assert.equal(T.line({ ...it, to_review: 5 }).signe, 'à trancher · 5');
   assert.equal(T.line(it).signe, 'à trancher');
@@ -115,7 +115,7 @@ cas('document screen: remaining count recomputed from blocks, including headings
 cas('a sent answer reads "envoyé", whatever remains to see: nothing is awaited from the human', () => {
   for (const x of [2, 0, undefined]) {
     assert.deepEqual(D.documentSign('decide', x, { deck_state: 'reviewed' }),
-      { label: 'envoyé', classe: 'tranche', aide: 'assemblage envoyé à son auteur' }, String(x));
+      { label: 'envoyé', classe: 'tranche', aide: 'document envoyé à son auteur' }, String(x));
   }
   assert.equal(D.documentSign('decide', 2, { deck_state: 'ready' }).label, 'à trancher · 2');
   assert.equal(D.sign({ genre: 'travail', nature: 'decide', blocks: 3, to_review: 2, deck_state: 'reviewed' }), 'envoyé');

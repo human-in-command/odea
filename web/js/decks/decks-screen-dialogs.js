@@ -128,7 +128,7 @@ function createFilingDialogs({ state, tid, docId, canFile, block, words, read, s
       close.addEventListener('click', () => closeWindow());
       return [
         h('p', { class: 'faint trv-agent-p', text: tp('te.agent_view_desc', { auteur: f.block != null ? tp('te.block_author_cap') : tp('te.doc_author_cap', { du: words().du }), qui: who ? `, ${authorName(who)},` : '', le: words().le }) }),
-        h('span', { class: 'trv-kicker', text: `odea assemblage lire ${tid} ${docId}` }),
+        h('span', { class: 'trv-kicker', text: `odea doc ${tid} ${docId}` }),
         h('pre', { class: 'trv-fen-pre trv-agent', text: f.remarks.map((r) => agentView(r).join('\n')).join('\n\n') }),
         h('div', { class: 'trv-fen-a' }, close)];
     }, 'large');

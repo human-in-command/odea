@@ -73,10 +73,10 @@ cas('previous / next neighbor follows this order, without wrapping', () => {
   assert.equal(V.neighbor(ids.indexOf(5), ids.length, 1), null);
 });
 
-cas('deckCounter: "bloc N / M · suivant : title"', () => {
-  assert.equal(V.deckCounter(0, 7, { name: 'suivante.png' }), 'bloc 1 / 7 · suivant : suivante.png');
-  assert.equal(V.deckCounter(2, 7, { titre: 'Le contexte', name: 'planche.png' }), 'bloc 3 / 7 · suivant : Le contexte');
-  assert.equal(V.deckCounter(6, 7, null), 'bloc 7 / 7');
+cas('deckCounter: "panneau N / M · suivant : title"', () => {
+  assert.equal(V.deckCounter(0, 7, { name: 'suivante.png' }), 'panneau 1 / 7 · suivant : suivante.png');
+  assert.equal(V.deckCounter(2, 7, { titre: 'Le contexte', name: 'planche.png' }), 'panneau 3 / 7 · suivant : Le contexte');
+  assert.equal(V.deckCounter(6, 7, null), 'panneau 7 / 7');
   assert.equal(V.deckCounter(0, 1, null), '');
 });
 

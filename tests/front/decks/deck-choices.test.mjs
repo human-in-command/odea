@@ -90,11 +90,11 @@ test('labels: agent choice as-is, neutral color; the three defaults keep theirs'
   assert.equal(T.accountLabel('kept', 2, OUI_NON), '2 retenus');
   const c = T.conflict({ status: 409, body: { error: 'stale_version', block: bloc(1, 'je_ne_sais_pas') } }, null, OUI_NON);
   assert.match(c.message, /« je ne sais pas »/);
-  assert.equal(T.filterBanner('oui', 0, 4, T.filtersOf(OUI_NON)).text, 'Aucun bloc « Oui » : le filtre « Oui » masque les 4 blocs de l’assemblage.');
+  assert.equal(T.filterBanner('oui', 0, 4, T.filtersOf(OUI_NON)).text, 'Aucun panneau « Oui » : le filtre « Oui » masque les 4 panneaux du document.');
 });
 
 test('end of stack with agent choices', () => {
-  assert.equal(T.stackBottom([bloc(1, 'oui'), bloc(2, 'to_review')], new Set([2]), OUI_NON).subtitle, '1 bloc tranché sur 2 · 1 à voir.');
+  assert.equal(T.stackBottom([bloc(1, 'oui'), bloc(2, 'to_review')], new Set([2]), OUI_NON).subtitle, '1 panneau tranché sur 2 · 1 à voir.');
 });
 
 test('choice keys that are stored status names take the name blocks carry', () => {

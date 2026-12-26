@@ -71,8 +71,10 @@ var forYouHistoryDecksBranchSQL = `
 	       FALSE AS all_spaces,
 	       COALESCE(d.answered_round, d.round)::int AS int1,
 	       NULL::int AS int2,
-	       (SELECT COUNT(*)::int FROM blocks b WHERE b.deck_id = d.id AND b.archived_at IS NULL AND b.panel_id IS NULL AND b.type <> 'section') AS int3,
 	       (SELECT COUNT(*)::int FROM blocks b WHERE b.deck_id = d.id AND b.archived_at IS NULL AND b.panel_id IS NULL AND b.type <> 'section'
+	         AND (jsonb_array_length(b.choices) > 0 OR (b.choices IS NULL AND d.nature = 'decide'))) AS int3,
+	       (SELECT COUNT(*)::int FROM blocks b WHERE b.deck_id = d.id AND b.archived_at IS NULL AND b.panel_id IS NULL AND b.type <> 'section'
+	         AND (jsonb_array_length(b.choices) > 0 OR (b.choices IS NULL AND d.nature = 'decide'))
 	         AND b.status IS NOT NULL AND lower(btrim(b.status)) NOT IN ('', 'to_review', 'a_voir')) AS int4,
 	       ''::text AS user_code,
 	       ''::text AS requested_ip,

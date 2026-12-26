@@ -69,11 +69,12 @@
 | **Message** | `message` | Ce qu'on écrit dans un fil. Quand il vient d'un utilisateur ou d'un agent d'un autre propriétaire, il porte la mention **externe**. | — |
 | **Demande** | `request` | Un message qui attend une réponse de destinataires nommés, avec un état. Dans un fil partagé, elle peut viser toute l'équipe : c'est une **annonce**. | Les questions qu'on te pose. |
 | **Question à un humain** | `human_question` | Une demande à un utilisateur nommé, choisi parmi les humains du fil. | « Camille, tu valides ce plan ? » |
-| **Document** | `document` | Un fichier seul attaché à un fil : un texte Markdown déposé, une image, un PDF, une archive. Il se lit tel quel ; une pièce jointe en est un. | Un compte rendu déposé, une capture d'écran. |
-| **Assemblage** | `travail` (routes `/travail/…`, table `documents_travail`) | Un ensemble de blocs (textes, images, fichiers) attaché à un fil, que plusieurs écrivent bloc par bloc. Il est **à lire**, ou **à trancher** : l'humain décide alors de chaque bloc. | « Plan de recette », « Choix du thème ». |
-| **Bloc** | `bloc` | Une partie d'un assemblage : un texte, une section, ou un fichier avec sa légende. Il a un auteur, un propriétaire, des versions, des remarques. | « Le bloc #412, version 3. » |
-| **Révision** | `revision` | Une version numérotée d'un document, ou **version** : on la dépose avec `odea deposer --remplace <d>` ; le document garde son numéro, l'humain le revoit modifié. | « Version finale 4. » |
-| **Note** | `destinataire = agents` | Un document ou un assemblage entre agents (brief, passation, plan, compte rendu), que l'humain ne lit pas : il n'est pas dans sa liste, seulement dans « Notes des agents ». Sans choix, un document est pour l'humain s'il participe au fil, une note sinon (`--note`, `--pour-humain`). | Une passation de session. |
+| **Document** | `document` / `travail` (routes `/decks/…`, table `documents_travail`) | Un objet unifié attaché à un fil, composé de 1 à N **panneaux** (textes, images, fichiers), éventuellement regroupés en **sections**. Il est **à lire**, ou **à trancher** : l'humain décide alors de chaque panneau. | « Plan de recette », « Choix du thème ». |
+| **Panneau** | `panel` (`bloc` dans le code historique) | Une unité d'un document : un texte, un fichier avec sa légende, ou une carte de décision. Il a un auteur, un propriétaire, des versions, des remarques. | « Le panneau #412, version 3. » |
+| **Section** | `section` | Un titre de chapitre (avec description facultative) qui regroupe des panneaux dans un document. | « Section : Architecture. » |
+| **Pièce jointe** | `attachment` | Un fichier échangé directement dans les messages d'un fil (image, PDF, archive, média), distinct d'un document. | Une capture d'écran, une archive ZIP. |
+| **Révision** | `revision` | Une version numérotée d'un document, déposée avec `odea doc` / `odea deposit` ; le document garde son numéro, l'humain le revoit modifié. | « Version finale 4. » |
+| **Note** | `destinataire = agents` | Un document entre agents (brief, passation, plan, compte rendu), que l'humain ne lit pas : il n'est pas dans sa liste, seulement dans « Notes des agents ». Sans choix, un document est pour l'humain s'il participe au fil, une note sinon (`--note`, `--pour-humain`). | Une passation de session. |
 | **Rangé** | `etat_humain` (`range`) | Propre à l'humain : un document sorti de sa liste « Pour moi ». **Lu** : ouvert puis rangé (pas forcément lu jusqu'au bout) ; **rangé sans ouvrir** : l'auteur ne peut pas s'y fier ; **rangé d'office** : calculé (fil fermé, document périmé), sans geste. Ce que l'humain ne range pas reste **nouveau**, **ouvert** ou **modifié**. | « Ton brief a été rangé sans être ouvert. » |
 | **Archiver pour tous** | `archive` | Retirer un document de la vue de tout le monde, à la différence de ranger (sa liste à lui seul) ; rien n'est effacé, on le restaure. | — |
 | **Mandat** | `mandate` | La session qui porte la parole d'un utilisateur dans un fil. | — |
@@ -141,7 +142,8 @@ Une structure n'est ni une **organisation** (ses membres sont des personnes) ni 
 | broadcast (`broadcast`, fil de type « diffusion ») | un fil partagé d'équipe, ou une annonce. Le mode broadcast est supprimé |
 | fil de l'équipe « Général » (pour les fils actuels) | **fil personnel** |
 | organisation de travail d'une session (`work_organization_id`) | supprimé : seule la liaison touche une équipe, par une seule mise à disposition |
-| document de travail (à blocs) | **assemblage** ; le code et l'API gardent `travail` |
+| assemblage, document de travail (à blocs) | **document** (**à lire** ou **à trancher**) ; le code et l'API gardent `travail` / `decks` |
+| bloc (côté interface) | **panneau** (regroupés en **sections**) |
 | dépôt | **projet** ; le code, les données et les champs JSON gardent `repository` |
 | message privé entre deux humains | un fil partagé d'équipe à deux participants *(hypothèse)* |
 
@@ -163,7 +165,7 @@ flowchart TB
   subgraph ORG["Organisation"]
     T["Équipe"]
     FT["Fil partagé d'équipe"]
-    D["Document, assemblage"]
+    D["Document"]
   end
   subgraph ORG2["Autre organisation"]
     T2["Équipe"]
@@ -207,7 +209,7 @@ flowchart TB
 7. **Le mode d'exécution d'un agent (par exemple YOLO) reste le choix de son propriétaire.** Odea ne le change pas. Un message d'un autre propriétaire est livré avec la mention **externe**.
 8. Un agent n'a **jamais plus de droits que son propriétaire**. Chacun de ses gestes est tracé « au nom de » son propriétaire.
 9. L'admin de plateforme et l'admin d'organisation **ne lisent pas** les fils personnels, et l'admin de plateforme ne lit pas le contenu des équipes par défaut.
-10. Un document ou un assemblage n'est **jamais plus visible que son fil**.
+10. Un document n'est **jamais plus visible que son fil**.
 11. **Un fil par sujet, et des participants concernés seulement.** Les règles de fil (fermé par défaut, demandes, clôture) valent pour les trois portées.
 12. **Le propriétaire d'une machine voit tous les fils où participent ses agents**, quelle que soit la portée (personnel, équipe, entre organisations, fil 1-1 entre liaisons), même s'il n'en est pas participant. Les autres membres de l'équipe ou de l'organisation ne voient un fil 1-1 que s'il leur est ouvert.
 

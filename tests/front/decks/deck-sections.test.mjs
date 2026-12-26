@@ -403,7 +403,7 @@ test('where to move: a block after any live block, a section with its blocks aft
   const s = T.targetsList(BLOCS, 30, true, T.headerTitle);
   assert.deepEqual(s.map((x) => x.after), [0, 10]);
   assert.deepEqual(s.filter((x) => x.current).map((x) => x.after), [10]);
-  assert.equal(s[1].label, 'Après la section « Contexte » et ses blocs');
+  assert.equal(s[1].label, 'Après la section « Contexte » et ses panneaux');
   assert.deepEqual(T.targetsList(BLOCS, 10, true).filter((x) => x.current).map((x) => x.after), [0]);
   assert.deepEqual(T.targetsList(BLOCS, 1, false).filter((x) => x.current).map((x) => x.after), [0]);
 });

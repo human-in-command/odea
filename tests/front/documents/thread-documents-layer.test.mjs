@@ -101,11 +101,11 @@ test('sign: "à trancher" for a deck, "à lire" for Markdown', () => {
 });
 
 test('lineAccount: blocks and remarks for a deck, remarks only for Markdown', () => {
-  assert.equal(P.lineAccount({ genre: 'travail', blocks: 5 }, 2), '5 blocs · 2 remarques');
-  assert.equal(P.lineAccount({ genre: 'travail', blocks: 1 }, 0), '1 bloc · 0 remarque');
+  assert.equal(P.lineAccount({ genre: 'travail', blocks: 5 }, 2), '5 panneaux · 2 remarques');
+  assert.equal(P.lineAccount({ genre: 'travail', blocks: 1 }, 0), '1 panneau · 0 remarque');
   assert.equal(P.lineAccount({ genre: 'texte' }, 3), '3 remarques');
   assert.equal(P.lineAccount({ genre: 'texte' }, 0), '0 remarque');
-  assert.equal(P.lineAccount({ genre: 'travail' }, 1), '0 bloc · 1 remarque');
+  assert.equal(P.lineAccount({ genre: 'travail' }, 1), '0 panneau · 1 remarque');
 });
 
 test('without nature, dual list remains and deck is to decide', () => {
@@ -132,7 +132,7 @@ test('with nature, list comes from decks alone', () => {
   assert.equal(P.signClass(l[0]), 'lire');
   assert.equal(P.sign(l[1]), 'à trancher');
   assert.equal(P.lineAccount(l[0], 2), '2 remarques');
-  assert.equal(P.lineAccount(l[1], 2), '9 blocs · 2 remarques');
+  assert.equal(P.lineAccount(l[1], 2), '9 panneaux · 2 remarques');
   assert.equal(P.isReading({ nature: 'read' }), true);
 });
 

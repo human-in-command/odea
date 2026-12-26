@@ -64,6 +64,7 @@ test('the boards are the panels the cards open, not the headings of the document
 test('a deck answering again does not rebuild the pile for nothing', () => {
   assert.equal(deckSignature(deck(1)), deckSignature(deck(1, { to_review: 0, activity_at: 'later' })));
   assert.notEqual(deckSignature(deck(1)), deckSignature(deck(1, { title: 'Another' })));
+  assert.notEqual(deckSignature(deck(1)), deckSignature(deck(1, { context_projects: ['Odea'], color_slot: 2 })));
   const parts = (d) => forYouParts({ decks: [d] }).top;
   assert.equal(parts(deck(1)), parts(deck(1, { to_review: 0 })));
   assert.notEqual(parts(deck(1)), parts(deck(1, { title: 'Another' })));

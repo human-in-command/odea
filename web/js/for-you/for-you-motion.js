@@ -2,6 +2,7 @@
 // Plays the motion (#2359): every frame is computed at the start, nothing is measured during it.
 
 import { h } from '../core/core.js';
+import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
 import { haloLayers, morphShape } from './for-you-shape.js';
 import {
   ROW_PX, indexAt, rowPose, cardPose, cardCut, haloShares, passPose, ease, plan, positionAfter, waitBeforeStart, wheelStart, wheelSteps,
@@ -79,6 +80,15 @@ export function paintWheel(list, rows, middles, { s, from = s, g }, rowNode) {
     nodes.push(node);
   }
   list.replaceChildren(...nodes, loupeNode(rows, middles, { s, from, g }, rowNode));
+}
+
+/**
+ * @param {HTMLElement} list
+ * @param {Row[]} rows
+ * @param {(row: Row, index: number) => HTMLElement} rowNode
+ */
+export function paintPlain(list, rows, rowNode) {
+  list.replaceChildren(...rows.map((row, i) => rowNode(row, i)));
 }
 
 /** @type {{ from: number, to: number, moving: number, clock: Animation, end: () => void } | null} */
@@ -352,6 +362,7 @@ export function wheelList(list, move) {
     move(steps);
   };
   list.addEventListener('wheel', (/** @type {WheelEvent & { wheelDeltaY?: number }} */ ev) => {
+    if (list.parentElement?.classList.contains('pt-idle')) return;
     if (ev.ctrlKey || Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) return;
     ev.preventDefault();
     const out = wheelSteps(state, { deltaY: ev.deltaY, deltaMode: ev.deltaMode, wheelDeltaY: ev.wheelDeltaY, time: ev.timeStamp });
@@ -376,8 +387,11 @@ export function wheelCard(layout) {
   layout.addEventListener('wheel', (/** @type {WheelEvent & { wheelDeltaY?: number }} */ ev) => {
     const target = /** @type {Element} */ (ev.target);
     const card = target.closest('.pt-oc');
-    const body = card && card.querySelector('.pt-oc-text > .pt-cbody');
-    if (!body || ev.ctrlKey || target.closest('.pt-cbody, .pt-oc-side, .pt-actions, .pt-autos')
+    const stacked = !window.matchMedia(FRIEZE_QUERY).matches;
+    const body = card && (stacked ? card.querySelector('.pt-oc-text') || card.querySelector('.pt-oc-text > .pt-cbody')
+      : card.querySelector('.pt-oc-text > .pt-cbody'));
+    const ownScroll = stacked ? '.pt-oc-text, .pt-oc-side, .pt-actions, .pt-autos' : '.pt-cbody, .pt-oc-side, .pt-actions, .pt-autos';
+    if (!body || ev.ctrlKey || target.closest(ownScroll)
       || Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) return;
     const room = body.scrollHeight - body.clientHeight;
     if (room < 1) return;

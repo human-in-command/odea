@@ -48,10 +48,10 @@ test('progress: pending, uploading, done, with refusals', () => {
   assert.equal(T.progression(l('ok', 'envoi', 'attente')).text, '1 / 3 envoyé — envoi de f1.png…');
   assert.equal(T.progression(l('ok', 'ok', 'envoi')).text, '2 / 3 envoyés — envoi de f2.png…');
   const fini = T.progression(l('ok', 'ok', 'ok'));
-  assert.equal(fini.text, '3 fichiers ajoutés à l’assemblage');
+  assert.equal(fini.text, '3 fichiers ajoutés au document');
   assert.equal(fini.finished, true);
-  assert.equal(T.progression(l('ok')).text, '1 fichier ajouté à l’assemblage');
-  assert.equal(T.progression(l('ok', 'refus', 'ok')).text, '2 fichiers ajoutés à l’assemblage, 1 refusé');
+  assert.equal(T.progression(l('ok')).text, '1 fichier ajouté au document');
+  assert.equal(T.progression(l('ok', 'refus', 'ok')).text, '2 fichiers ajoutés au document, 1 refusé');
   assert.equal(T.progression(l('refus', 'refus')).text, 'Aucun fichier ajouté, 2 refusés');
   assert.equal(T.progression(l('ok', 'attente')).text, '1 / 2 envoyé · 1 fichier à ajouter');
   // a refusal before sending does not enter "n / N envoyés"
@@ -59,9 +59,9 @@ test('progress: pending, uploading, done, with refusals', () => {
   assert.equal(T.progression(avant).text, '1 fichier à ajouter · 1 refusé');
   assert.equal(T.progression([avant[0]]).text, '1 fichier refusé');
   assert.equal(T.progression([avant[0]]).finished, false);
-  assert.equal(T.progression([avant[0], { state: 'ok', name: 'a.png' }]).text, '1 fichier ajouté à l’assemblage, 1 refusé');
-  assert.equal(T.addLabel(1), 'Ajouter le fichier à l’assemblage');
-  assert.equal(T.addLabel(3), 'Ajouter 3 fichiers à l’assemblage');
+  assert.equal(T.progression([avant[0], { state: 'ok', name: 'a.png' }]).text, '1 fichier ajouté au document, 1 refusé');
+  assert.equal(T.addLabel(1), 'Ajouter le fichier au document');
+  assert.equal(T.addLabel(3), 'Ajouter 3 fichiers au document');
 });
 
 const ligne = (data, extra = {}) => ({ id: 9536, thread_id: 143, kind: 'system', event: 'document',
@@ -132,7 +132,7 @@ test('a file filed in a document cannot be deleted; the 409 is stated plainly', 
   assert.equal(D.deletable({ genre: 'image', id: 82, message_id: 9400 }), true);
   assert.equal(D.deletable({ genre: 'texte', id: 3 }), true);
   const e = erreur(409, { error: 'document_attachment' });
-  assert.equal(D.deletionRefusal(e, 'Maquettes'), 'Ce fichier appartient à l’assemblage « Maquettes » : archiver son bloc dans l’assemblage.');
-  assert.match(D.deletionRefusal(e), /appartient à un assemblage/);
+  assert.equal(D.deletionRefusal(e, 'Maquettes'), 'Ce fichier appartient au document « Maquettes » : archiver son panneau dans le document.');
+  assert.match(D.deletionRefusal(e), /appartient à un document/);
   assert.equal(D.deletionRefusal(erreur(409, { error: 'autre' })), null);
 });

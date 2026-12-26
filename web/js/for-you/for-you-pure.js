@@ -146,6 +146,16 @@ export function readableExcerpt(text) {
 }
 
 export const TITLE_MAX = 160;
+export const QUESTION_LINE_MAX = 240;
+
+/**
+ * @param {string | null | undefined} text
+ * @returns {boolean}
+ */
+export function isQuestionParagraph(text) {
+  const s = String(text == null ? '' : text).trim();
+  return s.length > 0 && s.length <= QUESTION_LINE_MAX && /[?？]$/.test(s);
+}
 
 /**
  * Skip trailing '.' or ';' so finished sentences ("The problem: ...") stay in body.

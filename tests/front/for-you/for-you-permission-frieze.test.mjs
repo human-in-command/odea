@@ -39,7 +39,7 @@ test('the open permission that leaves the read says so beside the list', async (
   view.appendChild(layout);
   body.appendChild(view);
   mountFrieze(layout, true);
-  layout.querySelector('.pt-fr-list').isConnected = true;
+  layout.querySelector('.p2-carousel-stage').isConnected = true;
   assert.ok(main.querySelector('.pt-fr-perm'), 'card');
   assert.equal(zone.hidden, true);
   ptState.data = { questions: [], decks: [], permissions: [] };

@@ -35,6 +35,18 @@ proto.insertBefore = function insertBefore(node, ref) {
   return node;
 };
 proto.value = ''; // an empty field, for the draft the list looks for
+Object.defineProperty(proto, 'firstChild', {
+  get() { return this.children[0] || null; },
+  configurable: true,
+});
+Object.defineProperty(proto, 'isConnected', {
+  get() {
+    let n = this;
+    while (n) { if (n === view) return true; n = n.parentNode; }
+    return false;
+  },
+  configurable: true,
+});
 const app = dom.makeEl('div');
 app.hidden = false;
 globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' ? view : sel === '#app' ? app
@@ -45,7 +57,7 @@ const FY = await import('../../../web/js/for-you/for-you.js');
 const { ptState, writeLater, readLater } = await import('../../../web/js/for-you/for-you-shared.js');
 const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
 const { drawFilter } = await import('../../../web/js/for-you/for-you-filter.js');
-const { paintStack, dragRows } = await import('../../../web/js/for-you/for-you-motion.js');
+const { paintStack, dragRows, wheelCard } = await import('../../../web/js/for-you/for-you-motion.js');
 const { armCard, dressCard, fitCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
 
 const question = (id) => ({ request_id: id, thread_id: 3, thread_subject: 'S', author_handle: 'a@host',
@@ -209,8 +221,8 @@ test('a refused send says that the card grew', async () => {
 test('the closing note says that the card grew, and the card is measured again for it', () => {
   const card = dom.makeEl('article');
   card.className = 'pt-card';
-  dom.makeEl('div').appendChild(card).className = 'pt-frise';
-  card.parentNode.className = 'pt-frise';
+  dom.makeEl('div').appendChild(card).className = 'pt-p2';
+  card.parentNode.className = 'pt-p2';
   const close = card.appendChild(dom.makeEl('button'));
   close.className = 'pt-close';
   armCard(card);
@@ -228,22 +240,134 @@ test('the closing note says that the card grew, and the card is measured again f
   assert.notEqual(holds(), before);
 });
 
-test('on a phone the end tick takes the card\'s place, with every row above it', async () => {
+test('on a phone with all items put later, the calm end card offers the resume button directly', async () => {
   setCurrent('pourtoi');
   reset([]);
   view.children.length = 0;
   writeLater([1, 2, 3]);
-  Object.defineProperty(proto, 'offsetHeight', { configurable: true,
-    get() { return this.classList?.contains('pt-end') ? 300 : 0; } });
   try {
     await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [1, 2, 3].map(question), decks: [], threads: [] }));
-    const shown = view.querySelectorAll('.pt-fr-row').filter((r) => r.dataset.y !== undefined);
-    assert.ok(shown.length >= 3, 'the three questions put later');
-    const lowest = Math.max(...shown.map((r) => Number(r.dataset.y)));
-    assert.ok(lowest <= 844 - 300 - 56 / 2, `lowest row at ${lowest}`);
-    assert.equal(view.querySelectorAll('.pt-fr-tabbed, .pt-fr-older').length, 0, 'no tab and nothing below');
+    const endCard = view.querySelector('.p2-end-card');
+    const historyPanel = view.querySelector('.p2-history-panel');
+    assert.ok(endCard, 'calm end card is visible directly when nothing is pending');
+    assert.ok(endCard.querySelector('.pt-end-resume'), 'resume button is offered');
+    assert.equal(historyPanel.hidden, true, 'history list stays hidden until History button is clicked');
+    view.querySelector('.p2-hist-btn').dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(historyPanel.hidden, false, 'clicking History opens the list');
+    assert.equal(historyPanel.querySelectorAll('.p2-hist-row').length, 3, 'the three questions put later');
   } finally {
-    delete proto.offsetHeight;
     FY.forgetForYou();
   }
+});
+
+test('empty queue shows calm end card without open past card, and History button opens history list', async () => {
+  setCurrent('pourtoi');
+  reset([]);
+  view.children.length = 0;
+  const savedFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/history')) {
+      return new Response(JSON.stringify({
+        items: [{
+          request_id: 2, thread_id: 3, thread_subject: 'Past thread', author_handle: 'a@host',
+          content: 'Settled question?', options: ['Yes', 'No'], answer_options: [0],
+          answered_at: '2026-01-01T09:00:00Z', answered_by_name: 'Louis',
+          created_at: '2026-01-01T08:00:00Z', waiting: false, all_spaces: false, spaces: null,
+        }, {
+          request_id: 1, thread_id: 4, thread_subject: 'Older thread', author_handle: 'b@host',
+          content: 'Earlier question?', options: ['Yes', 'No'], answer_options: [1],
+          answered_at: '2026-01-01T07:00:00Z', answered_by_name: 'Louis',
+          created_at: '2026-01-01T06:00:00Z', waiting: false, all_spaces: false, spaces: null,
+        }],
+        entries: [], next_cursor: null, previous_cursor: null,
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [], decks: [], threads: [] }));
+    await new Promise((r) => setTimeout(r, 20));
+    const stage = view.querySelector('.p2-carousel-stage');
+    const historyPanel = view.querySelector('.p2-history-panel');
+    const histBtn = view.querySelector('.p2-hist-btn');
+    assert.equal(stage.hidden, false, 'carousel stage remains visible with calm end card');
+    assert.ok(stage.querySelector('.p2-end-card'), 'calm end card is rendered');
+    assert.equal(historyPanel.hidden, true, 'history list stays hidden by default');
+    assert.equal(view.querySelector('.pt-fr-past'), null, 'no past card open by default');
+    assert.equal(view.querySelector('.pt-stack .pt-end'), null, 'no .pt-end card stacked');
+    assert.ok(histBtn && !histBtn.hidden, 'History button stays accessible when queue is empty');
+    histBtn.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(historyPanel.hidden, false, 'clicking History opens the list');
+    assert.equal(historyPanel.querySelectorAll('.p2-hist-row.past').length, 2, 'all history rows rendered in history panel');
+    const pastRow = historyPanel.querySelector('.p2-hist-row.past');
+    assert.ok(pastRow, 'history row is shown in the list');
+    pastRow.dispatchEvent({ type: 'click', target: pastRow, currentTarget: pastRow, preventDefault() {}, stopPropagation() {} });
+    assert.equal(historyPanel.hidden, true, 'clicking a history row hides the list');
+    assert.ok(view.querySelector('.pt-fr-past'), 'clicking a history row opens its card');
+  } finally {
+    globalThis.fetch = savedFetch;
+    FY.forgetForYou();
+  }
+});
+
+test('answering the last waiting question removes it from ptData.questions, keeps it at -1 in history, and lands on calm end card', async () => {
+  setCurrent('pourtoi');
+  reset([]);
+  view.children.length = 0;
+  try {
+    await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [question(10)], decks: [], threads: [], badge: 1 }));
+    assert.ok(view.querySelector('.pt-card.above'), 'waiting card is open');
+    ptState.callbacks.ptWithdrawnHere(10, 10, {
+      answer_options: [0], answered_at: '2026-01-02T10:00:00Z', answered_by_name: 'Louis',
+    });
+    assert.equal(FY.ptData.questions.length, 0, 'answered rid removed from ptData.questions');
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(view.querySelector('.pt-card.above'), null, 'waiting card cleared');
+    assert.equal(view.querySelector('.pt-fr-past'), null, 'does not jump to a past card');
+    assert.equal(view.querySelector('.pt-stack .pt-end'), null, 'does not stack .pt-end');
+    assert.ok(view.querySelector('.p2-end-card'), 'lands on calm end card');
+    const historyPanel = view.querySelector('.p2-history-panel');
+    assert.equal(historyPanel.hidden, true, 'history list remains hidden until clicked');
+    view.querySelector('.p2-hist-btn').dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(historyPanel.hidden, false, 'opening History reveals settled question');
+    assert.ok(historyPanel.querySelector('.p2-hist-row.past'), 'answered question stays in history list');
+  } finally {
+    FY.forgetForYou();
+  }
+});
+
+test('wheelCard scrolls .pt-oc-text in stacked mode when wheeling outside .pt-oc-text', () => {
+  const layout = dom.makeEl('div');
+  const card = dom.makeEl('article');
+  card.className = 'pt-oc';
+  const head = dom.makeEl('div');
+  head.className = 'pt-cwho';
+  const text = dom.makeEl('div');
+  text.className = 'pt-oc-text';
+  text.scrollTop = 10;
+  text.scrollHeight = 400;
+  text.clientHeight = 150;
+  const cbody = dom.makeEl('div');
+  cbody.className = 'pt-cbody';
+  cbody.scrollHeight = 0;
+  cbody.clientHeight = 0;
+  text.appendChild(cbody);
+  card.append(head, text);
+  layout.appendChild(card);
+  wheelCard(layout);
+
+  let prevented = false;
+  layout.dispatchEvent({
+    type: 'wheel', target: head, deltaY: 30, deltaMode: 0, wheelDeltaY: -30, deltaX: 0,
+    preventDefault() { prevented = true; },
+  });
+  assert.equal(prevented, true);
+  assert.equal(text.scrollTop, 40);
+
+  let innerPrevented = false;
+  layout.dispatchEvent({
+    type: 'wheel', target: cbody, deltaY: 30, deltaMode: 0, wheelDeltaY: -30, deltaX: 0,
+    preventDefault() { innerPrevented = true; },
+  });
+  assert.equal(innerPrevented, false, 'wheel inside .pt-oc-text uses native scroll');
 });

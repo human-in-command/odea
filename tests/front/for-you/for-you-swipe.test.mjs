@@ -95,7 +95,7 @@ test('armSwipe ticks recommended, moves shape, reveals Later, ignores multi/left
   globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k), get length() { return store.size; }, key: (i) => [...store.keys()][i] };
   globalThis.document.querySelector = (sel) => (sel === '#app' ? app : prevDocQuery(sel));
   globalThis.fetch = async () => { fetchCalls++; return new Response('{}', { status: 200 }); };
-  globalThis.window.matchMedia = (q) => ({ get matches() { return q === '(min-width: 1280px)' ? desktop : phone; }, addEventListener() {}, removeEventListener() {} });
+  globalThis.window.matchMedia = (q) => ({ get matches() { return q === '(min-width: 1024px)' ? desktop : phone; }, addEventListener() {}, removeEventListener() {} });
   globalThis.matchMedia = globalThis.window.matchMedia;
   try {
     const { ptState, ptReadDraft, readLater, writeLater } = await import('../../../web/js/for-you/for-you-shared.js');
@@ -312,7 +312,7 @@ test('drawn For You screen keeps Undo across refreshes, restores choice/text, ex
     : sel === '#app' ? app : sel.startsWith('#view-pourtoi') ? view.querySelector(sel.replace(/^#view-pourtoi(?:\.on)?\s*/, '')) : null);
   globalThis.document.querySelectorAll = (sel) => (sel.startsWith('#view-pourtoi') ? view.querySelectorAll(sel.replace(/^#view-pourtoi(?:\.on)?\s*/, '')) : []);
   globalThis.window.innerHeight = 844;
-  globalThis.window.matchMedia = (q) => ({ get matches() { return q === '(min-width: 1280px)' ? desktop : q === '(prefers-reduced-motion: reduce)' ? desktop : phone; }, addEventListener() {}, removeEventListener() {} });
+  globalThis.window.matchMedia = (q) => ({ get matches() { return q === '(min-width: 1024px)' ? desktop : q === '(prefers-reduced-motion: reduce)' ? desktop : phone; }, addEventListener() {}, removeEventListener() {} });
   globalThis.matchMedia = globalThis.window.matchMedia;
   const bodyText = JSON.stringify({ items: [], next_cursor: null, previous_cursor: null, refs: {} });
   globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), text: async () => bodyText, json: async () => JSON.parse(bodyText) });
@@ -338,10 +338,10 @@ test('drawn For You screen keeps Undo across refreshes, restores choice/text, ex
     await Promise.resolve();
     await Promise.resolve();
     assert.equal(ptState.current, 802);
-    assert.ok(view.querySelector('.pt-fr-undo'), 'Undo row appears after left swipe');
+    assert.ok(view.querySelector('.pt-fr-undo-bar'), 'Undo bar appears after left swipe');
 
     await FY.refreshForYou(false, undefined, Promise.resolve({ questions: [q3, q2, q1], decks: [], threads: [] }));
-    assert.ok(view.querySelector('.pt-fr-undo'), 'Undo survives refresh bringing new question');
+    assert.ok(view.querySelector('.pt-fr-undo-bar'), 'Undo survives refresh bringing new question');
 
     press(view.querySelector('.pt-fr-undo-btn'));
     assert.equal(ptState.current, 801);
@@ -350,9 +350,9 @@ test('drawn For You screen keeps Undo across refreshes, restores choice/text, ex
     assert.equal(restored.querySelector('.pt-text').value, 'saved words');
 
     press(view.querySelector('.pt-actions .pt-g.tard'));
-    assert.ok(view.querySelector('.pt-fr-undo'), 'Undo row appears after Later button');
+    assert.ok(view.querySelector('.pt-fr-undo-bar'), 'Undo bar appears after Later button');
     t.mock.timers.tick(6000);
-    assert.equal(view.querySelector('.pt-fr-undo'), null, 'Undo expires after 6s');
+    assert.equal(view.querySelector('.pt-fr-undo-bar'), null, 'Undo expires after 6s');
     assert.deepEqual(readLater(), [801]);
 
     desktop = true; phone = false;

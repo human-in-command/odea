@@ -2,7 +2,8 @@
 
 import { freeColor, nearGold, slotBase } from '../core/tints-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { questionTitle, readableExcerpt } from './for-you-pure.js';
+import { deckExcerpt } from './for-you-deck-pure.js';
+import { questionTitle, readableExcerpt, splitOption } from './for-you-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiForYouHistoryItemJSON} HistoryItem */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiForYouHistoryEntryJSON} HistoryEntry */
@@ -10,7 +11,7 @@ import { questionTitle, readableExcerpt } from './for-you-pure.js';
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
 
-export const FRIEZE_QUERY = '(min-width: 1280px)';
+export const FRIEZE_QUERY = '(min-width: 1024px)';
 
 /**
  * @typedef {{ items: HistoryItem[], entries: HistoryEntry[], next: string | null, previous: string | null }} History
@@ -88,6 +89,30 @@ export function mergePage(history, page, side) {
 }
 
 /**
+ * @param {History} history
+ * @param {Question | null | undefined} q
+ * @param {{ request_id?: number, answer_options?: number[], answer_text?: string, answered_at?: string,
+ *   answered_by_name?: string, withdrawn_at?: string, withdrawn_by?: 'author' | 'reader' } | null | undefined} settlement
+ * @returns {History}
+ */
+export function recordSettledQuestion(history, q, settlement) {
+  const rid = q?.request_id ?? settlement?.request_id;
+  if (rid == null) return history;
+  const existing = history.items.find((i) => i.request_id === rid);
+  const base = existing || q;
+  if (!base) return history;
+  /** @type {HistoryItem} */
+  const settled = {
+    ...base,
+    ...(settlement || {}),
+    waiting: false,
+  };
+  const items = [settled, ...history.items.filter((i) => i.request_id !== rid)]
+    .sort((a, b) => b.request_id - a.request_id);
+  return { ...history, items };
+}
+
+/**
  * @param {HistoryItem} item
  * @returns {'you' | 'other' | 'auto' | 'withdrawn' | 'closed_by_you' | 'closed'}
  */
@@ -140,7 +165,7 @@ export function chosenOptions(item) {
 /**
  * @typedef {object} Row
  * @property {string} key
- * @property {'head' | 'past' | 'waiting' | 'later' | 'permission' | 'system'} kind
+ * @property {'head' | 'past' | 'waiting' | 'later' | 'permission' | 'system' | 'end'} kind
  * @property {number | null} rid
  * @property {string} title
  * @property {string} author
@@ -148,12 +173,17 @@ export function chosenOptions(item) {
  * @property {string} at
  * @property {string | null} [code]
  * @property {string | null} [repo]
+ * @property {string} [excerpt]
+ * @property {string[]} [optionsPreview]
+ * @property {number} [optionCount]
+ * @property {number} [deckBlocks]
  * @property {string} [answer]
  * @property {ReturnType<typeof settledBy>} [by]
  * @property {boolean} [deck]
  * @property {boolean} [urgent]
  * @property {string} [target]
  * @property {string} [project]
+ * @property {string[]} [projects]
  * @property {string | null} [color]
  * @property {HistoryEntry} [entry]
  */
@@ -170,7 +200,14 @@ export function rowTitle(content) {
  * @returns {Row}
  */
 function questionRow(q, kind) {
-  return { key: `q${q.request_id}`, kind, rid: q.request_id, title: rowTitle(q.content),
+  const named = questionTitle(q.content || '');
+  const title = rowTitle(q.content);
+  const excerpt = named.title ? readableExcerpt(named.body).slice(0, ROW_CHARS) : '';
+  const opts = Array.isArray(q.options) ? q.options : [];
+  const optionsPreview = opts.slice(0, 2).map((o, i) => `${String.fromCharCode(65 + i)} · ${splitOption(o).title}`).filter(Boolean);
+  return { key: `q${q.request_id}`, kind, rid: q.request_id, title, excerpt,
+    optionsPreview: optionsPreview.length ? optionsPreview : undefined,
+    optionCount: opts.length || undefined,
     author: q.author_session_role || q.author_repo || q.author_handle || '',
     subject: q.thread_subject || `#${q.thread_id}`, at: q.created_at,
     code: q.author_session_code, repo: q.author_repo,
@@ -266,6 +303,9 @@ export function entryPastRow(entry, translate = tp) {
     kind: 'past',
     rid: null,
     title: entryTitle(entry, translate),
+    excerpt: entry.summary ? readableExcerpt(entry.summary).slice(0, ROW_CHARS)
+      : (entry.detail ? readableExcerpt(entry.detail).slice(0, ROW_CHARS) : ''),
+    deckBlocks: entry.deck_blocks_total || 0,
     author,
     subject,
     at: entry.decided_at || entry.created_at,
@@ -282,8 +322,17 @@ export function entryPastRow(entry, translate = tp) {
 
 /** @param {DeckEntry} entry @param {Row['kind']} kind @returns {Row} */
 function deckRow(entry, kind) {
-  return { key: `d${entry.deck.id}`, kind, rid: entry.request_id, title: entry.deck.title,
-    author: entry.deck.author || '', subject: entry.thread_subject, at: entry.created_at, deck: true };
+  const d = entry.deck;
+  const projects = Array.isArray(d.context_projects) ? d.context_projects.filter(Boolean) : [];
+  const project = d.project_name || projects[0] || '';
+  return {
+    key: `d${d.id}`, kind, rid: entry.request_id, title: d.title,
+    excerpt: readableExcerpt(deckExcerpt(d)).slice(0, ROW_CHARS),
+    deckBlocks: Number(d.decisions) || 0,
+    author: d.author || '', subject: entry.thread_subject, at: entry.created_at, deck: true,
+    project, projects: projects.length ? projects : (project ? [project] : []),
+    color: projectColor(d.color_slot, d.color_hex),
+  };
 }
 
 /**
@@ -311,7 +360,7 @@ const newerFirst = (a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0);
 /**
  * @param {History} history
  * @param {Live} live
- * @param {(group: 'past' | 'waiting' | 'later') => string} heading
+ * @param {(group: 'past' | 'waiting' | 'requests' | 'read' | 'later') => string} heading
  * @returns {Row[]}
  */
 export function friezeRows(history, live, heading) {
@@ -319,7 +368,7 @@ export function friezeRows(history, live, heading) {
   const liveDeckIds = new Set(live.waiting.filter((q) => 'deck' in q).map((q) => q.deck.id));
   const liveSystemKeys = new Set(live.system.map((r) => r.key));
   const putLater = new Set(live.later);
-  const pastItems = history.items.filter((i) => !i.waiting && !liveIds.has(i.request_id)).map(pastRow);
+  const pastItems = history.items.filter((i) => !i.waiting && (!liveIds.has(i.request_id) || live.done.has(i.request_id))).map(pastRow);
   const pastEntries = (history.entries || [])
     .filter((e) => !(e.kind === 'deck' && (liveDeckIds.has(e.id) || liveSystemKeys.has(`doc-${e.id}`)))
       && !(e.kind === 'permission' && liveSystemKeys.has(`perm-${e.id}`)))
@@ -335,8 +384,9 @@ export function friezeRows(history, live, heading) {
     .map((i) => questionRow(i, 'later'));
   const groups = /** @type {const} */ ([
     // Urgent system items (permissions, disconnections) block agents: place before questions.
-    ['waiting', [...live.system.filter((r) => r.urgent).sort((a, b) => clock(b) - clock(a)), ...present.filter((r) => r.kind === 'waiting'),
-      ...live.system.filter((r) => !r.urgent)]],
+    ['waiting', [...live.system.filter((r) => r.urgent).sort((a, b) => clock(b) - clock(a)), ...present.filter((r) => r.kind === 'waiting')]],
+    ['requests', live.system.filter((r) => !r.urgent && !r.deck)],
+    ['read', live.system.filter((r) => !r.urgent && !!r.deck)],
     ['later', [...present.filter((r) => r.kind === 'later'), ...reminded].sort(newerFirst)],
     ['past', past],
   ]);
@@ -460,7 +510,7 @@ const asks = (r) => (r.kind === 'waiting' && r.rid != null) || r.kind === 'permi
 export function openingKey(rows) {
   const row = rows.find((r) => r.kind === 'permission')
     || rows.filter(asks).at(-1)
-    || rows.find((r) => r.kind !== 'head');
+    || rows.find((r) => r.kind === 'system');
   return row ? row.key : null;
 }
 
@@ -494,10 +544,12 @@ export function waitingProjects(rows) {
   /** @type {Map<string, { name: string, color: string | null, count: number }>} */
   const found = new Map();
   for (const r of rows.filter(asks)) {
-    if (!r.project) continue;
-    const entry = found.get(r.project) || { name: r.project, color: r.color || null, count: 0 };
-    entry.count++;
-    found.set(r.project, entry);
+    const names = Array.isArray(r.projects) && r.projects.length ? r.projects : (r.project ? [r.project] : []);
+    for (const name of names) {
+      const entry = found.get(name) || { name, color: r.color || null, count: 0 };
+      entry.count++;
+      found.set(name, entry);
+    }
   }
   return [...found.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
@@ -511,12 +563,19 @@ export const requestCount = (rows) => rows.filter(isRequest)
   .reduce((sum, r) => sum + (r.kind === 'permission' ? 1 : Number(r.author)), 0);
 
 /**
+ * @param {Row} r
+ * @param {string} project
+ */
+const matchesProject = (r, project) => r.project === project
+  || (Array.isArray(r.projects) && r.projects.includes(project));
+
+/**
  * @param {Row[]} rows
  * @param {string | null} project
  */
 export function filterRows(rows, project) {
   if (!project) return rows;
   const kept = rows.filter((r) => r.kind === 'head' || (project === REQUESTS ? isRequest(r)
-    : r.kind === 'system' || r.kind === 'permission' || r.deck || r.project === project));
+    : (r.kind === 'system' && !r.deck) || r.kind === 'permission' || matchesProject(r, project)));
   return kept.filter((r, i) => r.kind !== 'head' || (kept[i + 1] && kept[i + 1].kind !== 'head'));
 }

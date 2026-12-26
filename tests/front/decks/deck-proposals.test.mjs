@@ -95,7 +95,7 @@ test('a read proposal: what it proposes, stated plainly', () => {
   const p = { id: 15, block: 412, operation: 'edit', author: { name: 'Nexus' }, reason: 'coquille', state: 'open',
     stale: false, base_version: 3, block_version: 3 };
   assert.equal(T.proposalTitle(p, nommer), 'Nexus propose une modification');
-  assert.equal(T.proposalTitle({ ...p, operation: 'archive' }, nommer), 'Nexus propose d’archiver ce bloc');
+  assert.equal(T.proposalTitle({ ...p, operation: 'archive' }, nommer), 'Nexus propose d’archiver ce panneau');
   assert.equal(T.proposalTitle({ ...p, author: null }, nommer), 'Quelqu’un propose une modification');
   assert.equal(T.staleNotice(p), null);
   assert.match(T.staleNotice({ ...p, stale: true, block_version: 5 }), /version 3.*version 5/);

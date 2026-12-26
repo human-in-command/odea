@@ -7,7 +7,7 @@ export {
 } from './decks-choices-pure.js';
 
 export {
-  HEADER_MAX, HEADING, accounts, asksDecision, cardTitle, commentedByHuman,
+  HEADER_MAX, HEADING, accounts, asksDecision, blockMenuActions, cardTitle, commentedByHuman,
   doneForm, fileable, filteredView, guard, headerBody, headerTitle,
   isCard, isContent, isHeader, isLiveSection, isSection, isToReview, isUntitledDiagram, outlineShown,
   leftToReview, lines, onlyNew, panelContents, phoneView, remarkAuthor,
@@ -25,7 +25,7 @@ export {
   classifyDeckAttachment, deckContents, deckSlides, depositRefusal, fileDepositPath, fileOf, files,
   isFilesLine, isHandoffStageLine, keptRenders, linesToReread, progression, readBlock,
   readOffset, readingGroups, readingLine, readingMarkers, readingMeta, readingTitle,
-  refusalBeforeDeposit, textKey
+  refusalBeforeDeposit, slideIndexForBlock, slideRemarksCount, textKey
 } from './decks-attachments-pure.js';
 
 export {

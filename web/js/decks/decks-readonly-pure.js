@@ -51,7 +51,7 @@ export function readOnlyReason({ threadState = 'open', doc = null, isPastRound =
   if (cause === 'thread_archived') return tp('te.thread_archived_ro');
   if (cause === 'thread_closed') return tp('te.thread_closed_ro');
   if (cause === 'doc_archived') {
-    const w = isReadOnlyKind(doc) ? WORDS.document : WORDS.assemblage;
+    const w = WORDS.document;
     return tp('te.archived_ro', { nom: w.Noun });
   }
   if (cause === 'past_version') {

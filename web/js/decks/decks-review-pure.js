@@ -296,7 +296,7 @@ export function filterBanner(filter, shown, total, filters = filtersOf()) {
     const noneOf = NONE[filter] ? tp(NONE[filter]) : tp('trv.none_custom', { f: f[1] });
     return { empty: true, text: `${noneOf} : ${name} ${hidden}.`, action: tp('trv.show_all') };
   }
-  return { empty: false, text: tp('trv.filter_shown', { f: f[1], blocs: tn('docs.blocks', shown), total: Math.max(total, shown) }),
+  return { empty: false, text: tp('trv.filter_shown', { f: f[1], panels: tn('docs.blocks', shown), total: Math.max(total, shown) }),
     action: tp('trv.show_all') };
 }
 

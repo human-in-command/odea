@@ -147,5 +147,12 @@ cas('beside the frieze the newest comes first, what is back from a reminder stil
   assert.deepEqual(o.toDecide.map((q) => q.request_id), [3, 2, 1]);
 });
 
+cas('isQuestionParagraph detects concise trailing question paragraphs', () => {
+  assert.equal(P.isQuestionParagraph('Quel nom unique préfères-tu pour cet objet ?'), true);
+  assert.equal(P.isQuestionParagraph('Choose an option?'), true);
+  assert.equal(P.isQuestionParagraph('Plain explanation without a question mark.'), false);
+  assert.equal(P.isQuestionParagraph(`${'x'.repeat(P.QUESTION_LINE_MAX + 1)}?`), false);
+});
+
 console.log(`${n - echecs}/${n} cas passent`);
 if (echecs) process.exit(1);

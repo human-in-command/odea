@@ -6,7 +6,8 @@ import { tp } from '../i18n/i18n-pure.js';
 /**
  * @typedef {{
  *   id: number | string, type?: string, created_at?: string, name?: string, titre?: string, auteur?: unknown,
- *   bloc?: string | null, message_id?: number | null, render?: () => unknown,
+ *   bloc?: string | null, panelId?: number | null, block?: { caption?: unknown } | null,
+ *   message_id?: number | null, render?: () => unknown,
  *   rank?: number | null, total?: number, [key: string]: unknown
  * }} ViewerImage
  */
@@ -339,34 +340,40 @@ export function sizeWithMargins(nw, nh, vw, vh, m) {
 
 /**
  * @typedef {{
- *   id?: string, type?: string, archived?: boolean, heading?: unknown, description?: unknown,
- *   version?: number, author?: string | null, modified_at?: string, created_at?: string
+ *   id?: number | string, type?: string, archived?: boolean, panel?: number | string | null,
+ *   heading?: unknown, description?: unknown, version?: number, author?: string | null,
+ *   modified_at?: string, created_at?: string
  * }} DeckBlock
  */
 
 /**
- * @typedef {{ block?: string, body?: unknown, author?: string | null, created_at?: string, id?: number }} DeckRemark
+ * @typedef {{ block?: number | string, body?: unknown, author?: string | null, created_at?: string, id?: number }} DeckRemark
  */
 
 /**
  * @param {DeckBlock[] | null | undefined} blocks
  * @param {DeckRemark[] | null | undefined} remarks
- * @param {string} blockId
+ * @param {number | string} blockId
  * @returns {{ section: { titre: string, texte: string } | null, remarks: DeckRemark[] }}
  */
 export function blockContext(blocks, remarks, blockId) {
   /** @type {DeckBlock | null} */
   let section = null;
+  /** @type {number | string | null} */
+  let panelId = null;
   for (const b of blocks || []) {
     if (!b) continue;
     if (b.type === 'section' && !b.archived) section = b;
-    if (b.id === blockId) break;
+    if (b.id === blockId) {
+      panelId = b.panel != null ? b.panel : null;
+      break;
+    }
   }
   const s = section ? {
     titre: (typeof section.heading === 'string' ? section.heading : '').trim(),
     texte: (typeof section.description === 'string' ? section.description : '').trim(),
   } : null;
-  const rs = (remarks || []).filter((r) => r && r.block === blockId && String(r.body || '').trim())
+  const rs = (remarks || []).filter((r) => r && (r.block === blockId || (panelId !== null && r.block === panelId)) && String(r.body || '').trim())
     .sort((a, b) => (Date.parse(a.created_at || '') || 0) - (Date.parse(b.created_at || '') || 0) || Number(a.id || 0) - Number(b.id || 0));
   return { section: s && (s.titre || s.texte) ? s : null, remarks: rs };
 }

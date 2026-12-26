@@ -4,7 +4,7 @@ import { api, clear, errorBox, h, when } from '../core/core.js';
 import { bindMenu, fillMenuItems } from '../core/menu.js';
 import { authorName, renderInline, renderText, renderMermaid } from '../messages/messages.js';
 import { thumbnail, videoReader, enlargeImage } from '../attachments/attachments.js';
-import { blockChoices, statusClass, headerBody, isHeader, isSection, isCard, isContent, isLiveSection, deckSlides, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, headerTitle, keyStroke, classifyDeckAttachment } from './decks-pure.js';
+import { blockChoices, statusClass, headerBody, isHeader, isSection, blockMenuActions, isLiveSection, deckSlides, slideIndexForBlock, slideRemarksCount, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, headerTitle, keyStroke, classifyDeckAttachment } from './decks-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions, responseVersions, versionHasAttachment } from './decks-pure.js';
 import { blockCommentButtonState, readingMarkers, readOffset } from './decks-pure.js';
@@ -25,7 +25,7 @@ import { tableGroups, tableSegments } from './decks-table-pure.js';
 /** @typedef {import('./decks-screen-shared.js').Forwarded} Forwarded */
 
 /**
- * @typedef {Pick<DeckDeps, 'boardCols' | 'center' | 'state' | 'words' | 'isNatureReading' | 'seg' | 'banner' | 'draftBanner' | 'laidOut' | 'card' | 'renderBlockModal' | 'readOnlyReasonFor' | 'brs' | 'openBlockModal' | 'focusInput' | 'renderedText' | 'draw' | 'openSheet' | 'renders' | 'tid' | 'content' | 'canFile' | 'canCorrect' | 'correctDialog' | 'moveDialog' | 'propositionDialog' | 'block' | 'openWindow' | 'closeWindow' | 'canWrite' | 'panelOf' | 'decide' | 'sendRemark' | 'drawTable'>} DeckCardHeadArgs
+ * @typedef {Pick<DeckDeps, 'boardCols' | 'center' | 'state' | 'words' | 'isNatureReading' | 'seg' | 'banner' | 'draftBanner' | 'laidOut' | 'card' | 'renderBlockModal' | 'readOnlyReasonFor' | 'brs' | 'openBlockModal' | 'focusInput' | 'renderedText' | 'draw' | 'openSheet' | 'renders' | 'tid' | 'content' | 'propositionDialog' | 'block' | 'openWindow' | 'closeWindow' | 'canWrite' | 'panelOf' | 'decide' | 'sendRemark' | 'drawTable'>} DeckCardHeadArgs
  * @typedef {DeckCardHeadArgs & Pick<DeckDeps, 'drawCenter' | 'header' | 'chooseHeader' | 'sectionAttachment' | 'sectionBody' | 'blockActions' | 'propositionsMark' | 'previousVerdictAndDiff' | 'versionsButton' | 'historyDialog' | 'mediaViewer' | 'fullScreen'> & { blockMenuButton: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockMenuButtonOf> }} DeckCardHeadCtx
  */
 
@@ -219,16 +219,22 @@ function blockActionsOf(ctx, b) {
  * @param {DeckBlock} b
  */
 function blockMenuButtonOf(ctx, b) {
-  const { canFile, canCorrect, correctDialog, moveDialog, historyDialog } = ctx;
-  const items = [
-    !b.archived && (isCard(b) || isContent(b) || b.attachment) ? { key: 'full', icon: 'agrandir', label: tp('te.full_screen'), run: () => fullScreenOf(ctx, b) } : null,
-    canCorrect(b) ? { key: 'corriger', icon: 'crayon', label: tp('te.edit_text'), note: tp('te.applies_now'),
-      run: () => correctDialog(b.id) } : null,
-    canFile() && !b.archived ? { key: 'deplacer', icon: 'deplacer', label: tp('te.move_dots'),
-      run: () => moveDialog(b.id) } : null,
-    { key: 'historique', icon: 'doc', label: tp('te.history_ver', { v: b.version }),
+  const { historyDialog } = ctx;
+  const actions = blockMenuActions(b);
+  if (!actions.length) return null;
+  const defs = {
+    full: { key: 'full', icon: 'agrandir', label: tp('te.full_screen'), run: () => fullScreenOf(ctx, b) },
+    history: { key: 'history', icon: 'doc', label: tp('te.history_ver', { v: b.version || 1 }),
       run: () => historyDialog(b.id) },
-  ].flatMap((x) => (x ? [x] : []));
+  };
+  if (actions.length === 1) {
+    const only = defs[actions[0]];
+    const btn = h('button', { class: 'trv-menu3-b trv-menu3-direct', type: 'button',
+      dataset: { f: `x${b.id}-${only.key}` }, 'aria-label': only.label, title: only.label }, ic(only.icon));
+    btn.addEventListener('click', (/** @type {MouseEvent} */ ev) => { ev.stopPropagation(); only.run(); });
+    return btn;
+  }
+  const items = actions.map((k) => defs[k]);
   const what = isLiveSection(b) ? tp('trv.the_section', { nom: headerTitle(b) }) : tp('te.the_block', { id: b.id });
   const x = h('button', { class: 'trv-menu3-b', type: 'button', dataset: { f: `x${b.id}` },
     'aria-label': tp('te.more_actions_on', { quoi: what }), 'aria-haspopup': 'menu', 'aria-expanded': 'false',
@@ -245,8 +251,7 @@ function blockMenuButtonOf(ctx, b) {
   for (const it of items) {
     const y = h('button', { class: 'trv-menu3-i', type: 'button', role: 'menuitem',
       dataset: { f: `x${b.id}-${it.key}` } },
-    ic(it.icon), h('span', { class: 'trv-menu3-t' }, h('span', { text: it.label }),
-      it.note ? h('small', { class: 'trv-menu3-n', text: it.note }) : null));
+    ic(it.icon), h('span', { class: 'trv-menu3-t' }, h('span', { text: it.label })));
     y.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
       ev.stopPropagation();
       ctrl.close(false);
@@ -361,7 +366,7 @@ function mediaViewerOf(ctx, b) {
     return el;
   };
   const slides = deckSlides(state.blocks).map((s) => (s.kind === 'image' || s.kind === 'video' ? s : { ...s, render: () => draw(s) }));
-  return { liste: /** @type {import('../viewer/viewer-pure.js').ViewerImage[]} */ (/** @type {unknown} */ (slides)), index: Math.max(0, slides.findIndex((s) => s.bloc === b.id)), answerable: false, assemblage: videoWorkshopOf(ctx, b),
+  return { liste: /** @type {import('../viewer/viewer-pure.js').ViewerImage[]} */ (/** @type {unknown} */ (slides)), index: slideIndexForBlock(slides, b.id, ctx.panelOf(b.id)), answerable: false, assemblage: videoWorkshopOf(ctx, b),
     player: (/** @type {import('../viewer/viewer-pure.js').ViewerImage} */ v) => videoReader(tid, /** @type {Attachment} */ (v)),
     miniature: (/** @type {number | string} */ id) => thumbnail(tid, id, 's') };
 }
@@ -392,7 +397,11 @@ function videoWorkshopOf(ctx, b) {
       { cle: c.key, libelle: c.label, raccourci: choiceShortcut(c, i, all), classe: statusClass(c.key) })),
     canWrite: canWrite(),
     libelleRemarques: remarksLabel,
-    lire: (/** @type {number} */ id) => { const x = block(id); const p = block(panelOf(id)); return { status: p ? p.status : null, remarks: x ? (x.remarks || []).length : 0 }; },
+    lire: (/** @type {number} */ id) => {
+      const x = block(id);
+      const p = block(panelOf(id));
+      return { status: p ? p.status : null, remarks: slideRemarksCount(x, p) };
+    },
     note: (/** @type {number} */ id) => state.notes.get(panelOf(id)) || null,
     decider: (/** @type {number} */ id, /** @type {string} */ key) => decide(panelOf(id), key, false),
     remarquer: remarkFromFullScreen(sendRemark, draw),
@@ -409,9 +418,9 @@ function videoWorkshopOf(ctx, b) {
 
 /** @param {DeckCardHeadArgs} deps */
 export function createDeckCardHead({
-  boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, canFile, canCorrect, correctDialog, moveDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable,
+  boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable,
 }) {
-  const ctx = /** @type {DeckCardHeadCtx} */ ({ boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, canFile, canCorrect, correctDialog, moveDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable });
+  const ctx = /** @type {DeckCardHeadCtx} */ ({ boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable });
   /** @type {DeckDeps['drawCenter']} */
   const drawCenter = (v) => drawCenterOf(ctx, v);
   /** @type {DeckDeps['header']} */
