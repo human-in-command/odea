@@ -17,13 +17,17 @@
  * @property {boolean} sessions
  * @property {boolean} network
  * @property {number|string|null} thread
+ * @property {boolean} [newMessage]
  * @property {string[]} [families]
  * @property {number[]} [only]
  *
  * @typedef {object} SseEventSourceLike
  * @property {(type: string, listener: (ev: {data?: string}) => void) => void} addEventListener
  * @property {() => void} close
- *
+ * @property {number} [readyState]
+ */
+
+/**
  * @typedef {object} SseClientDeps
  * @property {string} [url]
  * @property {((url: string) => (SseEventSourceLike|null))} [createEventSource]
@@ -77,6 +81,9 @@ const UNSEEN_BY_FOR_YOU = new Set([
 ]);
 
 const SESSION_EVENTS = new Set(['session.activity', 'session.presence', 'session.metrics']);
+
+// Events that bring a new message or request to a thread: never rate-limited on the open thread (#2544).
+const NEW_MESSAGE_EVENTS = new Set(['message_created', 'message.created', 'request_created']);
 
 /**
  * @param {string} type
@@ -151,6 +158,7 @@ export function parseChangeScope(/** @type {string | undefined | null} */ rawDat
       sessions: type.startsWith('session.') || type.startsWith('handoff.'),
       network: true,
       thread: threadId,
+      ...(NEW_MESSAGE_EVENTS.has(type) ? { newMessage: true } : {}),
     });
   }
   if (type === 'session.activity' || type === 'session.presence') {
@@ -165,7 +173,8 @@ export function parseChangeScope(/** @type {string | undefined | null} */ rawDat
       thread: '*',
     });
   }
-  return withFamilies({ ...BROAD_SCOPE });
+  const wide = withFamilies({ ...BROAD_SCOPE });
+  return NEW_MESSAGE_EVENTS.has(type) ? { ...wide, newMessage: true } : wide;
 }
 
 /** @param {SseClientDeps} [deps] @returns {SseClient} */
@@ -182,17 +191,23 @@ export function createSseClient(deps = {}) {
   let connected = false;
   let disabled = false;
 
-  function markConnected() {
+  /**
+   * @param {boolean} [skipCatchUp]
+   */
+  function markConnected(skipCatchUp = false) {
+    // A reconnect after a drop may have missed frames: reread everything, once (#2544).
+    const wasReconnect = everOpened && !connected;
     everOpened = true;
     if (!connected) {
       connected = true;
       setSseConnected(true);
     }
+    if (wasReconnect && !skipCatchUp) dispatchChange({ ...BROAD_SCOPE });
   }
 
   /** @param {{data?: string}|null|undefined} ev */
   function handleChange(ev) {
-    markConnected();
+    markConnected(true);
     const data = ev && typeof ev.data === 'string' ? ev.data : '';
     const values = pushedValues(data);
     if (values && values.length) dispatchValues(values);
@@ -215,7 +230,13 @@ export function createSseClient(deps = {}) {
   }
 
   function start() {
-    if (disabled || source || !createEventSource) return false;
+    if (disabled || !createEventSource) return false;
+    if (source) {
+      // A CLOSED stream (sleeping mobile tab) never reconnects on its own: rebuild it (#2544).
+      if (source.readyState !== 2) return false;
+      try { source.close(); } catch {}
+      source = null;
+    }
     /** @type {SseEventSourceLike|null} */
     let es;
     try {
@@ -231,8 +252,8 @@ export function createSseClient(deps = {}) {
       return false;
     }
     source = es;
-    es.addEventListener('open', markConnected);
-    es.addEventListener('connected', markConnected);
+    es.addEventListener('open', () => markConnected());
+    es.addEventListener('connected', () => markConnected());
     es.addEventListener('odea.change', handleChange);
     es.addEventListener('error', handleError);
     return true;

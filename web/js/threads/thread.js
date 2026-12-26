@@ -413,11 +413,17 @@ function showUnreadThread(main, parts) {
 // Rate-limit stream rereads and merge pending scopes so no route is lost.
 /** @type {import('../core/change-pure.js').ChangeScope|null} */
 let waitingScope = null;
-const threadGate = createRereadGate({ run: () => {
-  const scope = waitingScope;
-  waitingScope = null;
-  return followThread(true, scope) || undefined;
-} });
+const threadGate = createRereadGate({
+  run: () => {
+    const scope = waitingScope;
+    waitingScope = null;
+    return followThread(true, scope) || undefined;
+  },
+  // A hidden tab cannot follow its thread: keep the scope for the return to the tab (#2544).
+  deferred: () => document.hidden,
+  // A new message on the open thread is shown at once, not after the storm gap (#2544).
+  isUrgent: (scope) => Boolean(scope && scope.newMessage),
+});
 
 /** @returns {import('../core/session-values-pure.js').HeldSession[]} */
 const heldParticipants = (/** @type {{thread: {participants?: import('../core/session-values-pure.js').HeldSession[]|null}}} */ f) => (

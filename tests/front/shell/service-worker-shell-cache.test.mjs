@@ -319,5 +319,14 @@ await cas('online precache failure still degrades to stale cache when live fetch
   assert.deepEqual([...env.nomsCaches.keys()], ['odea-racine-v1']);
 });
 
+await cas('the SSE stream bypasses the service worker entirely', async () => {
+  const env = environnement({ version: 'v1', contenus: {} });
+  const ecouteurs = charger(env);
+  const tenue = requete(ecouteurs, '/api/v3/ui/events');
+  assert.equal(tenue, null, 'the SSE stream must get no respondWith');
+  assert.deepEqual(env.fetchAppels, [], 'the SSE stream must not be fetched by the SW');
+  assert.ok(requete(ecouteurs, '/api/v3/threads/1/messages') !== null, 'other API routes stay intercepted');
+});
+
 console.log(`${n - echecs}/${n} cas`);
 process.exit(echecs ? 1 : 0);
