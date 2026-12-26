@@ -486,3 +486,31 @@ func TestDeliverMessageNoticeAndEmptyID(t *testing.T) {
 		t.Fatalf("unexpected batches: %+v", h.batches)
 	}
 }
+
+func TestQueueBusyTurnLeavesEntriesForTakeInTurn(t *testing.T) {
+	t.Parallel()
+	h := newFakeHooks()
+	h.convs["k"] = &fakeConv{key: "k", awaits: true}
+	h.outcome = TurnWaiting
+	q := NewQueue(h, "k")
+	var timers int
+	q.SetAfterFunc(func(_ time.Duration, _ func()) *time.Timer {
+		timers++
+		return nil
+	})
+	for _, id := range []string{"41", "42"} {
+		if err := q.Deliver("msg "+id, &contract.DeliveryMessage{ID: id, Thread: "3"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(h.batches) != 0 {
+		t.Fatalf("push ran RunBatch while turn busy: %+v", h.batches)
+	}
+	if timers != 2 {
+		t.Fatalf("timers = %d, want 2", timers)
+	}
+	batch, hand := q.TakeInTurn(0)
+	if hand == "" || len(batch) != 2 || batch[0].ID != "41" || batch[1].ID != "42" {
+		t.Fatalf("TakeInTurn = (%+v, %q), want [41 42]", batch, hand)
+	}
+}

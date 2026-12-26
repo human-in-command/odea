@@ -264,15 +264,38 @@ func (q *Queue[C]) withoutAcked(batch []Entry) []Entry {
 // Restart: (re)start the push loop in the background.
 func (q *Queue[C]) Restart() { q.hooks.SpineInBackground(q.push) }
 
-func (q *Queue[C]) push() {
-	q.mu.Lock()
-	q.reclaimLocked(time.Now())
+func (q *Queue[C]) canPushLocked(now time.Time) bool {
+	q.reclaimLocked(now)
 	if q.inProgress {
 		q.restartPending = true
+		return false
+	}
+	return !q.closed && len(q.file) > 0 && !now.Before(q.next)
+}
+
+func (q *Queue[C]) push() {
+	q.mu.Lock()
+	if !q.canPushLocked(time.Now()) {
 		q.mu.Unlock()
 		return
 	}
-	if q.closed || len(q.file) == 0 || time.Now().Before(q.next) {
+	q.mu.Unlock()
+
+	// Keep q.file intact while a turn is busy so TakeInTurn sees queued entries.
+	q.hooks.SpineLock()
+	busy := TurnBusy(q.hooks, q.hooks.ConvFor(q.key))
+	q.hooks.SpineUnlock()
+	if busy {
+		q.mu.Lock()
+		if !q.closed {
+			q.afterFunc(ResumeWait, q.push)
+		}
+		q.mu.Unlock()
+		return
+	}
+
+	q.mu.Lock()
+	if !q.canPushLocked(time.Now()) {
 		q.mu.Unlock()
 		return
 	}
@@ -481,64 +504,6 @@ func (q *Queue[C]) reclaimLocked(now time.Time) {
 	if len(back) > 0 {
 		q.file = append(back, q.file...)
 	}
-}
-
-// Acknowledge: persist the messages a turn entered, so a restarted connector
-// reports them as entered (nothing lost) and never re-delivers them (nothing
-// twice).
-func Acknowledge[C Conv](h AckHooks[C], key string, ids []string) {
-	clean := make([]string, 0, len(ids))
-	seen := map[string]bool{}
-	for _, id := range ids {
-		if id == "" || seen[id] {
-			continue
-		}
-		seen[id] = true
-		clean = append(clean, id)
-	}
-	if len(clean) == 0 {
-		return
-	}
-	h.SpineLock()
-	c := h.ConvFor(key)
-	c.SetSpineAcks(append(c.SpineAcks(), clean...))
-	h.SpineUnlock()
-	h.SpinePersist()
-	if q, ok := h.Deliveries().ByKey(key).(*Queue[C]); ok {
-		q.ResumeAcks()
-	}
-}
-
-// AlreadyAcked: the message id is in the conversation's persisted
-// acknowledgements.
-func AlreadyAcked[C Conv](h AckHooks[C], key, id string) bool {
-	if id == "" {
-		return false
-	}
-	h.SpineLock()
-	defer h.SpineUnlock()
-	c := h.ConvFor(key)
-	for _, x := range c.SpineAcks() {
-		if x == id {
-			return true
-		}
-	}
-	return false
-}
-
-// RemoveAck: drop one persisted acknowledgement.
-func RemoveAck[C Conv](h AckHooks[C], key, id string) {
-	h.SpineLock()
-	c := h.ConvFor(key)
-	rest := c.SpineAcks()[:0]
-	for _, x := range c.SpineAcks() {
-		if x != id {
-			rest = append(rest, x)
-		}
-	}
-	c.SetSpineAcks(append([]string(nil), rest...))
-	h.SpineUnlock()
-	h.SpinePersist()
 }
 
 // Pending: how many messages are queued (test/observability accessor).
