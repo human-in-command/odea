@@ -7,6 +7,7 @@ import { thumbnail } from '../attachments/attachments.js';
 import { pendingRemarkCount } from '../decks/decks-round-pure.js';
 import { shownBlocks } from '../decks/decks-version-pure.js';
 import { deckBlockImageIds, deckBoardCount, deckExcerpt, deckImageMarks, deckKindKey, deckPanels, deckPreviewIds, thumbWindow } from './for-you-deck-pure.js';
+import { readableExcerpt } from './for-you-pure.js';
 import { forYouCorner, threadBut } from './for-you-shared.js';
 
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
@@ -130,7 +131,7 @@ export function deckCard(entry) {
   const author = deck.author || tp('pt.an_agent');
   const facts = deckFacts(deck);
   const thumbs = deckThumbs(entry, path);
-  const excerpt = deckExcerpt(deck);
+  const excerpt = readableExcerpt(deckExcerpt(deck));
   const panels = h('ul', { class: 'pt-dk-panels' });
   const unsent = h('p', { class: 'pt-dk-unsent' });
   loadDoc(entry, (doc) => {
@@ -156,8 +157,9 @@ export function deckCard(entry) {
       forYouCorner(deck, h('span', { class: 'pt-cage', text: ago(entry.created_at) }))),
     h('h2', { class: 'pt-ctitle', text: deck.title }),
     facts.el,
-    excerpt ? h('p', { class: 'pt-dk-excerpt', text: excerpt }) : null,
-    thumbs.el,
+    h('div', { class: 'pt-cbody' },
+      excerpt ? h('p', { class: 'pt-dk-excerpt', text: excerpt }) : null,
+      thumbs.el),
     panels,
     unsent,
     openButton(deck, path));

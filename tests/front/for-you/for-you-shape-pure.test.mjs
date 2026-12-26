@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ROW_RADIUS, cardHeight, isIdleStage, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize, stackedLayout,
+  ROW_RADIUS, cardHeight, isIdleStage, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize, stackedLayout, STACK_TOP,
 } from '../../../web/js/for-you/for-you-shape-pure.js';
+import { FRIEZE_QUERY } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
 const degrees = (a) => (a * 180) / Math.PI;
 
@@ -114,4 +115,14 @@ test('idle stage holds only when neither a row is selected nor an end card is op
   assert.equal(isIdleStage({ selected: null, hasEndCard: false }), true);
   assert.equal(isIdleStage({ selected: 'q2', hasEndCard: false }), false);
   assert.equal(isIdleStage({ selected: null, hasEndCard: true }), false);
+});
+
+test('from 1024 px the frieze switches to the two-column medium layout with compact widths', () => {
+  assert.equal(FRIEZE_QUERY, '(min-width: 1024px)');
+  assert.equal(STACK_TOP, 88);
+  const tablet = shapeLayout(1024, 768);
+  assert.deepEqual([tablet.listLeft, tablet.listWidth, tablet.gap, tablet.cardLeft, tablet.cardRight, tablet.cardWidth, tablet.answersWidth],
+    [20, 320, 42, 382, 20, 622, 260]);
+  const wider = shapeLayout(1279, 768);
+  assert.deepEqual([wider.listWidth, wider.cardWidth, wider.answersWidth], [320, 877, 326]);
 });

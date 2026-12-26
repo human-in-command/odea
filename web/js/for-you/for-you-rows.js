@@ -42,13 +42,16 @@ export function rowNode(row, index, { rows, selected }) {
   const chosen = row.key === selected;
   const at = rows.findIndex((r) => r.key === selected);
   const named = row.kind === 'permission' || (row.kind !== 'system' && !!row.author);
+  const sysCount = row.kind === 'system' && /^\d+$/.test(row.author) ? row.author : '';
   return h('div', { class: `pt-fr-row ${row.kind} step-${emphasis(index, at)}` + (row.by ? ` by-${row.by}` : ''),
     style: `--away:${distance(index, at)};${tint(row.color)}`,
     role: 'option', id: `pt-fr-${row.key}`, 'aria-selected': String(chosen), dataset: { key: row.key } },
   timeNode(row, rows[index - 1]),
   h('span', { class: 'pt-fr-mark', 'aria-hidden': 'true' }, h('i', {})),
   h('span', { class: 'pt-fr-text' },
-    h('span', { class: 'pt-fr-who' }, named ? row.subject : row.title, named && row.author ? h('small', { text: row.author }) : null),
+    h('span', { class: 'pt-fr-who' }, named ? row.subject : row.title,
+      named && row.author ? h('small', { text: row.author }) : null,
+      sysCount ? h('span', { class: 'pt-fr-sys-count', text: sysCount }) : null),
     h('span', { class: 'pt-fr-q', text: named ? row.title : '' }),
     h('span', { class: 'pt-fr-meta' }, rowMeta(row))));
 }

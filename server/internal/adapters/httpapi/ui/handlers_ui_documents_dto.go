@@ -62,4 +62,6 @@ type DeckInboxItemJSON struct {
 	Spaces               *[]string                      `json:"spaces,omitempty"`
 	AllSpaces            *bool                          `json:"all_spaces,omitempty"`
 	ContextProjects      *[]string                      `json:"context_projects,omitempty"`
+	ColorHex             string                         `json:"color_hex,omitempty"`
+	ColorSlot            *int                           `json:"color_slot,omitempty"`
 }

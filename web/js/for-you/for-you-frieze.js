@@ -18,7 +18,7 @@ import { dragRows, halt, leaving, paintPlain, paintStack, paintWheel, play, posi
 import { drawFilter } from './for-you-filter.js';
 import { t } from '../i18n/i18n.js';
 import {
-  NO_HISTORY, mergePage, recordSettledQuestion, historyRefTexts, selectedPastPayload, waitingSignatureOf, friezeRows, arrowTarget, headlineCount, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount,
+  NO_HISTORY, mergePage, recordSettledQuestion, historyRefTexts, selectedPastPayload, waitingSignatureOf, friezeRows, arrowTarget, headlineCount, openingKey, waitingKey, nextKey, waitingProjects, filterRows, projectColor, REQUESTS, requestCount,
   permissionRows, SYSTEM_SECTIONS, URGENT,
 } from './for-you-frieze-pure.js';
 
@@ -135,7 +135,12 @@ function systemRows() {
       urgent: URGENT.has(k) }));
   const permissions = (data.permissions || []).filter((/** @type {any} */ p) => !ptState.permSettled.has(permissionKey(p)));
   out.push(...permissionRows(permissions, doSessionName, permissionTitle));
-  for (const d of plainDecks(data)) out.push(row(`doc-${d.id}`, d.title, d.thread_subject, `[data-doc="${d.id}"]`));
+  for (const d of plainDecks(data)) {
+    const projects = Array.isArray(d.context_projects) ? d.context_projects.filter(Boolean) : [];
+    const project = d.project_name || projects[0] || '';
+    out.push({ ...row(`doc-${d.id}`, d.title, d.thread_subject, `[data-doc="${d.id}"]`),
+      deck: true, project, projects, color: projectColor(d.color_slot, d.color_hex) });
+  }
   return out;
 }
 
@@ -223,7 +228,7 @@ function ensureSelected() {
 function shownRows() {
   const all = buildRows();
   const gone = view.project === REQUESTS ? !requestCount(all)
-    : !all.some((r) => r.kind === 'waiting' && r.project === view.project);
+    : !all.some((r) => r.kind === 'waiting' && (r.project === view.project || r.projects?.includes(view.project || '')));
   if (view.project && gone) view.project = null;
   const rows = filterRows(all, view.project);
   if (rows.some((r) => r.key === view.selected)) return rows;
@@ -389,7 +394,8 @@ function drawOpen() {
 /** @param {HTMLElement | null} host @param {Row | undefined} row */
 function outsideFilter(host, row) {
   for (const old of document.querySelectorAll('#view-pourtoi .pt-fr-outside')) old.remove();
-  if (!host || !row || !view.project || row.kind === 'system' || row.kind === 'permission' || row.project === view.project) return;
+  if (!host || !row || !view.project || row.kind === 'system' || row.kind === 'permission'
+    || row.project === view.project || row.projects?.includes(view.project)) return;
   const line = h('p', { class: 'pt-fr-outside', role: 'status', text: tp('frise.outside_filter') });
   const who = host.querySelector(':scope > .pt-cwho');
   if (who) who.after(line);

@@ -178,3 +178,34 @@ func TestFilterSilentThreadsByContext(t *testing.T) {
 		t.Errorf("work: thread 2 sessions %v, want [22]", got)
 	}
 }
+
+func TestApplyDeckThreadProjectsAndColors(t *testing.T) {
+	t.Parallel()
+	items := []DeckInboxItemJSON{
+		{ID: 1, ThreadID: 10},
+		{ID: 2, ThreadID: 20},
+		{ID: 3, ThreadID: 30},
+	}
+	contexts := map[int64]httpx.ThreadContext{
+		10: {Projects: []string{"Odea", "Docs"}},
+		20: {Projects: []string{"FallbackProj"}},
+		30: {},
+	}
+	repoSlots := map[string]int{"odea": 3}
+	repoColors := map[string]string{"odea": "#336699"}
+
+	applyDeckThreadProjectsAndColors(items, contexts, repoSlots, repoColors)
+
+	if items[0].ContextProjects == nil || len(*items[0].ContextProjects) != 2 || (*items[0].ContextProjects)[0] != "Odea" {
+		t.Fatalf("item 0 context_projects = %+v, want [Odea Docs]", items[0].ContextProjects)
+	}
+	if items[0].ColorSlot == nil || *items[0].ColorSlot != 3 || items[0].ColorHex != "#336699" {
+		t.Fatalf("item 0 color = (slot=%v, hex=%q), want (3, #336699)", items[0].ColorSlot, items[0].ColorHex)
+	}
+	if items[1].ContextProjects == nil || (*items[1].ContextProjects)[0] != "FallbackProj" || items[1].ColorSlot == nil {
+		t.Fatalf("item 1 fallback = (projects=%v, slot=%v), want project and deterministic slot", items[1].ContextProjects, items[1].ColorSlot)
+	}
+	if items[2].ContextProjects != nil || items[2].ColorSlot != nil || items[2].ColorHex != "" {
+		t.Fatalf("item 2 without projects must stay unset, got projects=%v slot=%v hex=%q", items[2].ContextProjects, items[2].ColorSlot, items[2].ColorHex)
+	}
+}

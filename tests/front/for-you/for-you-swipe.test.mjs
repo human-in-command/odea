@@ -95,7 +95,7 @@ test('armSwipe ticks recommended, moves shape, reveals Later, ignores multi/left
   globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k), get length() { return store.size; }, key: (i) => [...store.keys()][i] };
   globalThis.document.querySelector = (sel) => (sel === '#app' ? app : prevDocQuery(sel));
   globalThis.fetch = async () => { fetchCalls++; return new Response('{}', { status: 200 }); };
-  globalThis.window.matchMedia = (q) => ({ get matches() { return q === '(min-width: 1280px)' ? desktop : phone; }, addEventListener() {}, removeEventListener() {} });
+  globalThis.window.matchMedia = (q) => ({ get matches() { return q === '(min-width: 1024px)' ? desktop : phone; }, addEventListener() {}, removeEventListener() {} });
   globalThis.matchMedia = globalThis.window.matchMedia;
   try {
     const { ptState, ptReadDraft, readLater, writeLater } = await import('../../../web/js/for-you/for-you-shared.js');
@@ -312,7 +312,7 @@ test('drawn For You screen keeps Undo across refreshes, restores choice/text, ex
     : sel === '#app' ? app : sel.startsWith('#view-pourtoi') ? view.querySelector(sel.replace(/^#view-pourtoi(?:\.on)?\s*/, '')) : null);
   globalThis.document.querySelectorAll = (sel) => (sel.startsWith('#view-pourtoi') ? view.querySelectorAll(sel.replace(/^#view-pourtoi(?:\.on)?\s*/, '')) : []);
   globalThis.window.innerHeight = 844;
-  globalThis.window.matchMedia = (q) => ({ get matches() { return q === '(min-width: 1280px)' ? desktop : q === '(prefers-reduced-motion: reduce)' ? desktop : phone; }, addEventListener() {}, removeEventListener() {} });
+  globalThis.window.matchMedia = (q) => ({ get matches() { return q === '(min-width: 1024px)' ? desktop : q === '(prefers-reduced-motion: reduce)' ? desktop : phone; }, addEventListener() {}, removeEventListener() {} });
   globalThis.matchMedia = globalThis.window.matchMedia;
   const bodyText = JSON.stringify({ items: [], next_cursor: null, previous_cursor: null, refs: {} });
   globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers({ 'Content-Type': 'application/json' }), text: async () => bodyText, json: async () => JSON.parse(bodyText) });

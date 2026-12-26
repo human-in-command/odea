@@ -1,9 +1,19 @@
 
 import { tp } from '../i18n/i18n-pure.js';
 import { appendAll, clear, h, doSessionName, when } from '../core/core.js';
+import { createRefsStore } from '../core/refs-pure.js';
+import { createMarkdownEngine } from '../messages/messages-markdown.js';
+import { readableExcerpt } from '../for-you/for-you-pure.js';
 import { recommendedKey } from '../decks/decks-answer-pure.js';
 import { blockContext, viewerChoiceShortcut } from './viewer-pure.js';
 import { panelOfBlock, panelQuestion, panelSlideAdvice, remarkSubject } from './viewer-advice-pure.js';
+
+const md = createMarkdownEngine({
+  resolvedRefs: createRefsStore(),
+  mathEl: () => null,
+  waitingInMaths: () => h('span'),
+  observeWideBlock: null,
+});
 
 /**
  * @typedef {import('./viewer-pure.js').ViewerImage} ViewerImage
@@ -90,7 +100,7 @@ function createPaneState(opts) {
   const sendButton = h('button', { class: 'btn primary video-rem-e', type: 'button',
     disabled: true, title: tp('visio.note_btn_tip') }, h('span', { text: tp('visio.note_btn') }));
   const voQ = h('p', { class: 'video-q', hidden: true });
-  const voAdv = h('p', { class: 'video-q-adv', hidden: true });
+  const voAdv = h('div', { class: 'video-q-adv msg-body', hidden: true });
   const qBlock = h('div', { class: 'video-q-block', hidden: true }, voQ, voAdv);
   const remAbout = h('p', { class: 'video-rem-about' });
   const voLeg = h('p', { class: 'video-vo-leg' });
@@ -240,20 +250,22 @@ function updateButtons(S) {
 function content(S, deck) {
   const p = S.opts.getItem();
   const bid = currentBlock(S);
-  S.voQ.textContent = deck.question;
-  S.voQ.hidden = !deck.question;
-  S.voAdv.textContent = deck.advice;
+  const qText = readableExcerpt(deck.question);
+  S.voQ.textContent = qText;
+  S.voQ.hidden = !qText;
+  clear(S.voAdv);
+  if (deck.advice) S.voAdv.append(...md.renderText(deck.advice));
   S.voAdv.hidden = !deck.advice;
-  S.qBlock.hidden = !deck.question && !deck.advice;
-  S.stripQ.textContent = deck.question;
-  S.stripQ.hidden = !deck.question;
+  S.qBlock.hidden = !qText && !deck.advice;
+  S.stripQ.textContent = qText;
+  S.stripQ.hidden = !qText;
   const subject = remarkSubject(/** @type {*} */ (p));
   S.remAbout.textContent = !subject ? tp('visio.remark_about_block')
     : subject.kind === 'caption' ? tp('visio.remark_about', { what: subject.text })
       : tp('visio.remark_about_rank', { n: subject.n });
-  const ownLeg = (p.block && typeof p.block.caption === 'string' ? p.block.caption : '').trim();
-  const leg = ownLeg || (!deck.question ? (p.titre || '').trim() : '');
-  S.voLeg.textContent = leg || p.name || '';
+  const ownLeg = readableExcerpt(p.block && typeof p.block.caption === 'string' ? p.block.caption : '');
+  const leg = ownLeg || (!deck.question ? readableExcerpt(p.titre || '') : '');
+  S.voLeg.textContent = leg || readableExcerpt(p.name || '');
   S.voLeg.classList.toggle('sans', !leg);
   /** @type {{ blocks?: DeckBlock[], remarks?: DeckRemark[] }} */
   const rawCtx = (S.A.contexte && S.A.contexte()) || {};
@@ -263,9 +275,10 @@ function content(S, deck) {
   clear(S.voSection);
   S.voSection.hidden = !c.section;
   if (c.section) {
+    const secTitle = readableExcerpt(c.section.titre);
     appendAll(S.voSection, [h('div', { class: 'video-vo-k', text: tp('visio.section') }),
-      c.section.titre ? h('p', { class: 'video-vo-st', text: c.section.titre }) : null,
-      c.section.texte ? h('p', { class: 'video-vo-sx', text: c.section.texte }) : null]);
+      secTitle ? h('p', { class: 'video-vo-st', text: secTitle }) : null,
+      c.section.texte ? h('div', { class: 'video-vo-sx msg-body' }, md.renderText(c.section.texte)) : null]);
   }
   clear(S.voHist);
   const blk = bid !== null && Array.isArray(rawCtx.blocks)
@@ -292,7 +305,7 @@ function content(S, deck) {
       S.voRem.appendChild(h('li', { class: 'video-vo-r' },
         h('div', { class: 'video-vo-rh' }, h('b', { text: r.author ? doSessionName(r.author) : '' }),
           h('span', { text: r.created_at ? when(r.created_at) : '' })),
-        h('p', { class: 'video-vo-rt', text: r.body })));
+        h('div', { class: 'video-vo-rt msg-body' }, md.renderText(String(r.body || '')))));
     }
   } else {
     S.voRem.hidden = true;

@@ -44634,6 +44634,10 @@ components:
             - 'null'
         blocks:
           type: integer
+        color_hex:
+          type: string
+        color_slot:
+          type: integer
         comment:
           type:
             - string

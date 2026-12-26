@@ -58,6 +58,7 @@ a.trv-ans-origin:hover { text-decoration: underline; }
     border: 1px solid rgba(var(--accent-rgb),.4); border-radius: 22px; align-self: flex-start; max-height: calc(100% - 32px); }
   .trv-answer > * { flex: none; }
   .trv-ans-slot { display: block; }
+  .trv-answer > .trv-ans-slot { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .trv:not([data-mode="mobile"]) .trv-answer > .trv-ans-slot.has-origin { flex: none; }
   .trv-answer > .trv-ans-sent { flex: none; }
   .trv-ans-outcome { display: block; margin: -8px 0 0; font-size: 12.5px; text-align: center; }

@@ -231,6 +231,44 @@ func (h *Handler) applyForYouThreadSpaces(ctx context.Context, userID int64, s *
 	httpx.ApplyThreadSpaces(s.documents, contexts)
 	httpx.ApplyThreadSpaces(s.decks, contexts)
 	httpx.ApplyThreadSpaces(s.joinRequests, contexts)
+	if len(s.decks) > 0 || len(s.documents) > 0 {
+		repoSlots, repoColors := h.loadRepoColorSlots(ctx, userID)
+		applyDeckThreadProjectsAndColors(s.decks, contexts, repoSlots, repoColors)
+		applyDeckThreadProjectsAndColors(s.documents, contexts, repoSlots, repoColors)
+	}
+}
+
+func applyDeckThreadProjectsAndColors(
+	items []DeckInboxItemJSON,
+	contexts map[int64]httpx.ThreadContext,
+	repoSlots map[string]int,
+	repoColors map[string]string,
+) {
+	for i := range items {
+		projects := contexts[items[i].ThreadID].Projects
+		if len(projects) == 0 {
+			continue
+		}
+		pCopy := append([]string(nil), projects...)
+		items[i].ContextProjects = &pCopy
+		islandKey := domain.ProjectIslandKey(domain.ProjectIndexRepo{DisplayName: projects[0]})
+		slotKey := islandKey
+		if slotKey == "" {
+			slotKey = projects[0]
+		}
+		slot := domain.RepoColorSlotFromKey(slotKey)
+		if s, ok := repoSlots[islandKey]; ok {
+			slot = s
+		} else if s, ok := repoSlots[projects[0]]; ok {
+			slot = s
+		}
+		items[i].ColorSlot = &slot
+		if hex, ok := repoColors[islandKey]; ok && hex != "" {
+			items[i].ColorHex = hex
+		} else if hex, ok := repoColors[projects[0]]; ok && hex != "" {
+			items[i].ColorHex = hex
+		}
+	}
 }
 
 func (h *Handler) applyForYouSessionSpaces(ctx context.Context, userID int64, s *forYouSections) {

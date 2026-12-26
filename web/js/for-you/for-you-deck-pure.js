@@ -4,7 +4,7 @@ import { asksDecision, isCard, isHeader, sections } from '../decks/decks-blocks-
 import { attachmentKind } from '../decks/decks-attachments-pure.js';
 import { isReading } from '../documents/all-documents-basics-pure.js';
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiDeckInboxItemJSON} Deck */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiDeckInboxItemJSON & { project_name?: string | null }} Deck */
 
 export const DECK_PANELS_SHOWN = 12;
 export const DECK_THUMBS_SHOWN = 9;
@@ -134,5 +134,6 @@ export function deckPanels(blocks) {
  * @returns {string}
  */
 export function deckSignature(d) {
-  return JSON.stringify([d.id, d.thread_id, d.title, d.round, d.ready_at, d.decisions, d.author, d.thread_subject]);
+  return JSON.stringify([d.id, d.thread_id, d.title, d.round, d.ready_at, d.decisions, d.author, d.thread_subject,
+    d.context_projects || null, d.color_slot ?? null, d.color_hex || null]);
 }

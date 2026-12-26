@@ -83,7 +83,7 @@ test('what stops an agent comes before the questions', () => {
     waiting: [{ request_id: 1, subject: 'q', created_at: '2026-01-01T10:00:00Z' }],
     later: [], done: new Set(), system: [system('sys-compactions', false), ...permissionRows([{ id: 4 }], String, String)],
   }, (g) => g);
-  assert.deepEqual(rows.map((r) => r.kind === 'head' ? r.key : r.rid ?? r.key), ['h-waiting', 'perm-4', 1, 'sys-compactions']);
+  assert.deepEqual(rows.map((r) => r.kind === 'head' ? r.key : r.rid ?? r.key), ['h-waiting', 'perm-4', 1, 'h-requests', 'sys-compactions']);
 });
 
 test('the arrows step over headings', () => {
@@ -179,7 +179,12 @@ test('the filter shows the projects that wait, and keeps what stops an agent', (
   assert.equal(filterRows(rows, null), rows);
   assert.deepEqual(filterRows([...rows, { key: 'doc-1', kind: 'system' }], REQUESTS).map((r) => r.key), ['sys-permissions']);
   assert.equal(requestCount([{ key: 'sys-permissions', kind: 'system', author: '2' }, { key: 'sys-join_requests', kind: 'system', author: '3' }, { key: 'doc-1', kind: 'system', author: 'S' }]), 5);
-  assert.deepEqual(filterRows([{ key: 'd1', kind: 'waiting', rid: -1, deck: true }], 'one').map((r) => r.key), ['d1']);
+  assert.deepEqual(filterRows([
+    { key: 'd1', kind: 'waiting', rid: -1, deck: true },
+    { key: 'd2', kind: 'waiting', rid: -2, deck: true, project: 'one', projects: ['one'] },
+    { key: 'd3', kind: 'waiting', rid: -3, deck: true, project: 'two', projects: ['two', 'one'] },
+    { key: 'doc1', kind: 'system', rid: null, deck: true, project: 'two', projects: ['two'] },
+  ], 'one').map((r) => r.key), ['d2', 'd3']);
 });
 
 test('coming back keeps a waiting question open and forgets a settled one', () => {
@@ -315,4 +320,36 @@ test('entryHeader returns [primary, secondary] across all 8 history kinds includ
     ['Partner', 'lead@desk']);
   assert.deepEqual(entryHeader(histEntry('project_alert', 9, { title: 'Boreal', actor_handle: 'agent@desk' }), tr),
     ['Boreal', 'agent@desk']);
+});
+
+test('decks carry context_projects and color into waitingProjects, strict filterRows, and split read vs requests groups', () => {
+  const rows = friezeRows({ items: [] }, {
+    waiting: [
+      {
+        request_id: -11,
+        thread_id: 7,
+        thread_subject: 'Jarvis thread',
+        created_at: '2026-01-01T10:00:00Z',
+        deck: { id: 11, title: 'Deck A', author: 'dev', context_projects: ['Jarvis.', 'Tools'], color_slot: 1, color_hex: '#336699' },
+      },
+      {
+        request_id: -12,
+        thread_id: 8,
+        thread_subject: 'Odea thread',
+        created_at: '2026-01-01T09:00:00Z',
+        deck: { id: 12, title: 'Deck B', author: 'dev', context_projects: ['Odea'], color_slot: 2 },
+      },
+    ],
+    later: [],
+    done: new Set(),
+    system: [
+      { key: 'sys-join_requests', kind: 'system', rid: null, title: 'Join', author: '3', subject: '', at: '', urgent: false },
+      { key: 'doc-99', kind: 'system', rid: null, title: 'Plain deck', author: 'T', subject: '', at: '', deck: true, project: 'Jarvis.', projects: ['Jarvis.'], color: '#336699' },
+    ],
+  }, head);
+  assert.deepEqual(rows.map((r) => r.key), ['h-waiting', 'd11', 'd12', 'h-requests', 'sys-join_requests', 'h-read', 'doc-99']);
+  assert.deepEqual(waitingProjects(rows).map((p) => p.name), ['Jarvis.', 'Odea', 'Tools']);
+  assert.equal(rows.find((r) => r.key === 'd11')?.color, '#336699');
+  assert.deepEqual(filterRows(rows, 'Odea').map((r) => r.key), ['h-waiting', 'd12', 'h-requests', 'sys-join_requests']);
+  assert.deepEqual(filterRows(rows, 'Jarvis.').map((r) => r.key), ['h-waiting', 'd11', 'h-requests', 'sys-join_requests', 'h-read', 'doc-99']);
 });

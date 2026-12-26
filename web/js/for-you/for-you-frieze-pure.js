@@ -10,7 +10,7 @@ import { questionTitle, readableExcerpt } from './for-you-pure.js';
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
 
-export const FRIEZE_QUERY = '(min-width: 1280px)';
+export const FRIEZE_QUERY = '(min-width: 1024px)';
 
 /**
  * @typedef {{ items: HistoryItem[], entries: HistoryEntry[], next: string | null, previous: string | null }} History
@@ -178,6 +178,7 @@ export function chosenOptions(item) {
  * @property {boolean} [urgent]
  * @property {string} [target]
  * @property {string} [project]
+ * @property {string[]} [projects]
  * @property {string | null} [color]
  * @property {HistoryEntry} [entry]
  */
@@ -306,8 +307,15 @@ export function entryPastRow(entry, translate = tp) {
 
 /** @param {DeckEntry} entry @param {Row['kind']} kind @returns {Row} */
 function deckRow(entry, kind) {
-  return { key: `d${entry.deck.id}`, kind, rid: entry.request_id, title: entry.deck.title,
-    author: entry.deck.author || '', subject: entry.thread_subject, at: entry.created_at, deck: true };
+  const d = entry.deck;
+  const projects = Array.isArray(d.context_projects) ? d.context_projects.filter(Boolean) : [];
+  const project = d.project_name || projects[0] || '';
+  return {
+    key: `d${d.id}`, kind, rid: entry.request_id, title: d.title,
+    author: d.author || '', subject: entry.thread_subject, at: entry.created_at, deck: true,
+    project, projects: projects.length ? projects : (project ? [project] : []),
+    color: projectColor(d.color_slot, d.color_hex),
+  };
 }
 
 /**
@@ -335,7 +343,7 @@ const newerFirst = (a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0);
 /**
  * @param {History} history
  * @param {Live} live
- * @param {(group: 'past' | 'waiting' | 'later') => string} heading
+ * @param {(group: 'past' | 'waiting' | 'requests' | 'read' | 'later') => string} heading
  * @returns {Row[]}
  */
 export function friezeRows(history, live, heading) {
@@ -359,8 +367,9 @@ export function friezeRows(history, live, heading) {
     .map((i) => questionRow(i, 'later'));
   const groups = /** @type {const} */ ([
     // Urgent system items (permissions, disconnections) block agents: place before questions.
-    ['waiting', [...live.system.filter((r) => r.urgent).sort((a, b) => clock(b) - clock(a)), ...present.filter((r) => r.kind === 'waiting'),
-      ...live.system.filter((r) => !r.urgent)]],
+    ['waiting', [...live.system.filter((r) => r.urgent).sort((a, b) => clock(b) - clock(a)), ...present.filter((r) => r.kind === 'waiting')]],
+    ['requests', live.system.filter((r) => !r.urgent && !r.deck)],
+    ['read', live.system.filter((r) => !r.urgent && !!r.deck)],
     ['later', [...present.filter((r) => r.kind === 'later'), ...reminded].sort(newerFirst)],
     ['past', past],
   ]);
@@ -518,10 +527,12 @@ export function waitingProjects(rows) {
   /** @type {Map<string, { name: string, color: string | null, count: number }>} */
   const found = new Map();
   for (const r of rows.filter(asks)) {
-    if (!r.project) continue;
-    const entry = found.get(r.project) || { name: r.project, color: r.color || null, count: 0 };
-    entry.count++;
-    found.set(r.project, entry);
+    const names = Array.isArray(r.projects) && r.projects.length ? r.projects : (r.project ? [r.project] : []);
+    for (const name of names) {
+      const entry = found.get(name) || { name, color: r.color || null, count: 0 };
+      entry.count++;
+      found.set(name, entry);
+    }
   }
   return [...found.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
@@ -535,12 +546,19 @@ export const requestCount = (rows) => rows.filter(isRequest)
   .reduce((sum, r) => sum + (r.kind === 'permission' ? 1 : Number(r.author)), 0);
 
 /**
+ * @param {Row} r
+ * @param {string} project
+ */
+const matchesProject = (r, project) => r.project === project
+  || (Array.isArray(r.projects) && r.projects.includes(project));
+
+/**
  * @param {Row[]} rows
  * @param {string | null} project
  */
 export function filterRows(rows, project) {
   if (!project) return rows;
   const kept = rows.filter((r) => r.kind === 'head' || (project === REQUESTS ? isRequest(r)
-    : r.kind === 'system' || r.kind === 'permission' || r.deck || r.project === project));
+    : (r.kind === 'system' && !r.deck) || r.kind === 'permission' || matchesProject(r, project)));
   return kept.filter((r, i) => r.kind !== 'head' || (kept[i + 1] && kept[i + 1].kind !== 'head'));
 }

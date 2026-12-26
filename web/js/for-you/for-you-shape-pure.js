@@ -4,6 +4,7 @@ const LARGE_FROM = 1600;
 const SIZES = {
   large: { listLeft: 40, listWidth: 480, gap: 80, cardRight: 40, rowHeight: 96, textMargin: 40, overlap: 14 },
   small: { listLeft: 28, listWidth: 416, gap: 62, cardRight: 28, rowHeight: 92, textMargin: 28, overlap: 8 },
+  medium: { listLeft: 20, listWidth: 320, gap: 42, cardRight: 20, rowHeight: 88, textMargin: 22, overlap: 6 },
 };
 export const ROW_RADIUS = 38;
 export const CARD_RADIUS = 32;
@@ -18,7 +19,7 @@ const STACK_MARGIN = 8;
 const STACK_WIDEST = 720;
 const STACK_TAB_WIDEST = 420;
 const STACK_TAB_SHY = 72;
-export const STACK_TOP = 56;
+export const STACK_TOP = 88;
 export const STACK_BELOW = 48;
 const STACK_SHORT = 420;
 const STACK_LEAST = 200;
@@ -57,7 +58,7 @@ export function stackedLayout(width, room) {
  * @param {number} height
  */
 export function shapeLayout(width, height) {
-  const size = width >= LARGE_FROM ? SIZES.large : SIZES.small;
+  const size = width >= LARGE_FROM ? SIZES.large : width < 1280 ? SIZES.medium : SIZES.small;
   const zone = even(height - AROUND_ZONE);
   const cardLeft = size.listLeft + size.listWidth + size.gap;
   const cardWidth = width - size.cardRight - cardLeft;
@@ -67,7 +68,7 @@ export function shapeLayout(width, height) {
   return {
     stacked: /** @type {const} */ (false), tab: 0, tabWidth: 0, bottom: 0, stageTop: 0, below: 0,
     ...size, zone, axis: AXIS_OFFSET + zone / 2, cardLeft, cardWidth, narrow, angle,
-    answersWidth: narrow ? 326 : 440,
+    answersWidth: narrow ? (cardWidth < 700 ? 260 : 326) : 440,
   };
 }
 

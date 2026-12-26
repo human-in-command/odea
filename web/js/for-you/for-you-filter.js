@@ -16,7 +16,7 @@ import { REQUESTS } from './for-you-frieze-pure.js';
  * @param {(name: string | null) => void} choose
  */
 export function drawFilter(bar, requests, projects, chosen, { width, menu }, choose) {
-  const fit = menu ? 0 : (width < 450 ? 3 : 4) - (requests ? 1 : 0);
+  const fit = menu ? 0 : (width < 360 ? 2 : width < 450 ? 3 : 4) - (requests ? 1 : 0);
   const sig = JSON.stringify([requests, projects, chosen, fit, menu, currentAppLanguage()]);
   if (bar.dataset.sig === sig) return;
   bar.dataset.sig = sig;

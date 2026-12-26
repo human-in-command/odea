@@ -26,10 +26,33 @@ test('the card shows the excerpt, its images with panel number and caption, and 
     const card = deckCard(entry);
     for (let i = 0; i < 20 && !card.querySelector('.pt-dk-unsent').textContent; i++) await new Promise((r) => setTimeout(r, 0));
     assert.equal(card.querySelector('.pt-dk-excerpt').textContent, 'Start of the text.');
+    assert.equal(card.querySelector('.pt-cbody .pt-dk-excerpt')?.textContent, 'Start of the text.');
+    assert.ok(card.querySelector('.pt-cbody .pt-dk-thumbs'), 'thumbs live inside .pt-cbody for internal scrolling');
     const labels = card.querySelectorAll('.pt-dk-thumb-cap').map((c) => c.textContent);
     assert.deepEqual(labels, ['1 · Plan', '2 · Vue']);
     assert.equal(card.querySelector('.pt-dk-unsent').textContent, '1 comment not sent yet');
     assert.equal(card.querySelectorAll('.pt-dk-thumb').length, 2);
+  } finally {
+    globalThis.fetch = realFetch;
+    restore();
+  }
+});
+
+test('the deck excerpt strips raw markdown formatting', () => {
+  const { restore } = installDom();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, status: 200, headers: { get: () => 'application/json' },
+    json: async () => ({ blocks: [] }), text: async () => '{}' });
+  try {
+    const entry = { request_id: -13, thread_id: 3, created_at: '2026-12-20T10:00:00Z',
+      deck: { id: 13, thread_id: 3, thread_subject: 'Plan', title: 'Md deck', author: 'writer',
+        excerpt: '## Heading\n**Bold** and `code`',
+        preview_attachment_ids: [], question: null, decisions: 0, round: 1, turn: 'human', nature: 'read',
+        to_review: 0, created_at: '2026-12-20T10:00:00Z' } };
+    const card = deckCard(entry);
+    const text = card.querySelector('.pt-dk-excerpt').textContent;
+    assert.ok(!text.includes('##') && !text.includes('**'), `raw markdown leaked: ${text}`);
+    assert.match(text, /Heading.*Bold.*code/);
   } finally {
     globalThis.fetch = realFetch;
     restore();

@@ -251,7 +251,7 @@
     "js/threads/thread-rail.js": 1,
     "js/threads/thread-refresh.js": 0,
     "js/usage/usage-explore-sessions.js": 6,
-    "js/viewer/viewer-deck-pane.js": 12,
+    "js/viewer/viewer-deck-pane.js": 11,
     "js/viewer/viewer-icons.js": 4,
     "js/viewer/viewer-pure.js": 8,
     "js/viewer/viewer-register.js": 2,

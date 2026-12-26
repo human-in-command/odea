@@ -62,8 +62,8 @@ header.top:has(#forfaits:not([hidden])) {
   .state-stack .ra-btn { padding: 0 8px; }
 }
 
-/* #713: keep nav and status pills on one scrolling row between 900 and 1199 px. */
-@media (min-width: 900px) and (max-width: 1199px) {
+/* #713: keep nav and status pills on one scrolling row between 641 and 1199 px. */
+@media (min-width: 641px) and (max-width: 1199px) {
   header.top .state-stack {
     flex-direction: row;
     align-items: center;
@@ -77,8 +77,10 @@ header.top:has(#forfaits:not([hidden])) {
   }
   .top .nav::-webkit-scrollbar { display: none; }
   .top .nav .tab { flex: none; }
-  .top .spacer { flex: 1 1 12px; min-width: 8px; }
   .top .wordmark, .top > .menu-wrap { flex: none; }
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .top .spacer { flex: 1 1 12px; min-width: 8px; }
 }
 
 /* Reset odea.css .plans grid rules so host spans full header width. */

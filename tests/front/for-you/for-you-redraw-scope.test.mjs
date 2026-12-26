@@ -5,7 +5,7 @@ import { installDom } from './for-you-fake-dom.mjs';
 const { dom } = installDom();
 let isWide = true;
 const makeMatchMedia = (q = '') => ({
-  matches: String(q).includes('min-width: 1280px') ? isWide : false,
+  matches: String(q).includes('min-width: 1024px') ? isWide : false,
   addEventListener() {},
   removeEventListener() {},
 });

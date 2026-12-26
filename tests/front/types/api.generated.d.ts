@@ -8605,6 +8605,8 @@ export interface UiDeckInboxItemJSON {
   spaces?: string[];
   all_spaces?: boolean;
   context_projects?: string[];
+  color_hex?: string;
+  color_slot?: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.DeckInboxPageJSON */
