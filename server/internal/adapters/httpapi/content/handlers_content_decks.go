@@ -247,28 +247,26 @@ func (h *Handler) handleListDecks(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	var read map[int64]domain.Deck
 	if actor.Kind == domain.ActorOperator {
-		if err := h.listDraftsAsRead(r.Context(), list, blockStatsByDeck, previewsByDeck); err != nil {
+		read, err = h.listDraftsAsRead(r.Context(), list, blockStatsByDeck, previewsByDeck)
+		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
 			return
 		}
 	}
 	h.maskDecksForViewer(r.Context(), actor.UserID, list)
-	turns := make(map[int64]domain.DeckTurn, len(list))
-	for _, dk := range list {
-		turn, err := h.deps.Content.DeckTurn(r.Context(), actor, threadID, dk, false)
-		if err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, err)
-			return
-		}
-		turns[dk.ID] = turn
-	}
-	items := deckListRows(list, humanName, blockStatsByDeck, remarkCountsByDeck, humanStatesByDeck, previewsByDeck, turns, h.deps.DBReady)
 	answered, err := h.deps.Content.AnsweredDecks(r.Context(), deckIDs)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	turns, err := h.deps.Content.DeckTurns(r.Context(), list, deckFiledStates(humanStatesByDeck), read, answered)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	items := deckListRows(list, humanName, blockStatsByDeck, remarkCountsByDeck, humanStatesByDeck, previewsByDeck, turns, h.deps.DBReady)
 	for i := range items {
 		items[i].Answered = answered[items[i].ID]
 	}
@@ -564,10 +562,18 @@ func versionViewToJSON(view *domain.DeckVersionView) *apiv3.DeckVersionView {
 	return out
 }
 
-func (h *Handler) listDraftsAsRead(ctx context.Context, list []domain.Deck, stats map[int64]deckBlockStats, previews map[int64]DeckPreview) error {
+func deckFiledStates(states map[int64]deckHumanState) map[int64]bool {
+	filed := make(map[int64]bool, len(states))
+	for id, state := range states {
+		filed[id] = state.State == "filed"
+	}
+	return filed
+}
+
+func (h *Handler) listDraftsAsRead(ctx context.Context, list []domain.Deck, stats map[int64]deckBlockStats, previews map[int64]DeckPreview) (map[int64]domain.Deck, error) {
 	read, err := h.deps.Content.VersionsReadUnderADraft(ctx, list)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for i := range list {
 		past, ok := read[list[i].ID]
@@ -579,5 +585,5 @@ func (h *Handler) listDraftsAsRead(ctx context.Context, list []domain.Deck, stat
 		st.blockCount, st.toReview, st.maxUpdated = len(past.Blocks), domain.OpenChoices(past.Blocks), list[i].ReadyAt
 		stats[list[i].ID], previews[list[i].ID] = st, DeckPreviewOf(past.Blocks)
 	}
-	return nil
+	return read, nil
 }
