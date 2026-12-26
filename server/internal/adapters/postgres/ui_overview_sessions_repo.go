@@ -10,6 +10,7 @@ import (
 
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/server/internal/reqcache"
 )
 
 var (
@@ -83,7 +84,9 @@ func (r *UIRepo) ListRepoColorSlots(ctx context.Context, userID int64) ([]uiport
 
 // ListOverviewSessions returns the visible session rows for the Network overview window.
 func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, presenceCut, windowStart time.Time, allTime bool) ([]uiports.UIOverviewSessionRow, error) {
-	rows, err := r.q(ctx).Query(ctx, uiOverviewSessionsSQL(), userID, now, presenceCut, windowStart, allTime)
+	cache := reqcache.SessionExtrasFrom(ctx)
+	withExtras := cache != nil
+	rows, err := r.q(ctx).Query(ctx, uiOverviewSessionsSelectSQL(withExtras), userID, now, presenceCut, windowStart, allTime)
 	if err != nil {
 		return nil, fmt.Errorf("list overview sessions: %w", err)
 	}
@@ -92,10 +95,16 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 	var out []uiports.UIOverviewSessionRow
 	for rows.Next() {
 		var (
-			sr       uiports.UIOverviewSessionRow
-			wakeMode string
+			sr            uiports.UIOverviewSessionRow
+			wakeMode      string
+			extraRepoID   *int64
+			extraRemote   string
+			extraRepoRoot string
+			extraCWD      string
+			extraAgRepo   string
+			extraParams   []byte
 		)
-		if err := rows.Scan(
+		dest := []any{
 			&sr.ID, &sr.AgentID, &sr.MachineID, &sr.OwnerUserID, &sr.OwnerDisplayName,
 			&sr.Code, &sr.Role, &sr.Handle, &sr.AgentName, &sr.Repo, &sr.AgentType,
 			&sr.StartedAt, &sr.EndedAt, &sr.LastSeenAt,
@@ -104,9 +113,28 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 			&sr.ContextUsed, &sr.ContextMax, &sr.MetricNature, &sr.MetricState, &sr.MetricReason, &sr.MeasuredAt, &sr.MeasuredFor,
 			&sr.RelaunchOf, &sr.Machine, &sr.ToolAccountID, &sr.AccountProvider, &sr.AccountLabel,
 			&sr.Hibernated, &sr.HibernatedAt, &sr.SpawnParentCode, &sr.HandoffNoteChars, &sr.HandoffState,
-		); err == nil {
+		}
+		if withExtras {
+			dest = append(dest, &extraRepoID, &extraRemote, &extraRepoRoot, &extraCWD, &extraAgRepo, &extraParams)
+		}
+		if err := rows.Scan(dest...); err == nil {
 			sr.WakeMode = domain.WakeMode(wakeMode)
 			out = append(out, sr)
+			if cache != nil {
+				cache.Put(sr.ID, reqcache.SessionExtra{
+					Input: domain.SessionProjectInput{
+						RepositoryID: extraRepoID,
+						Remote:       extraRemote,
+						RepoRoot:     extraRepoRoot,
+						CWD:          extraCWD,
+						AgentRepo:    extraAgRepo,
+						MachineID:    sr.MachineID,
+					},
+					MachineOwner: sr.OwnerUserID,
+					Parameters:   extraParams,
+					Found:        true,
+				})
+			}
 		}
 	}
 	return out, nil

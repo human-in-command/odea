@@ -19,19 +19,27 @@ func (r *UIRepo) ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs 
 		return nil, nil
 	}
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT am.session_id,
+		WITH agg AS (
+			SELECT am.session_id,
+			       LEAST($3::int - 1, GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (am.minute - $2::timestamptz)) / $4::double precision)::int)) AS bucket,
+			       SUM(am.working_seconds)::bigint AS working_seconds,
+			       (ARRAY_AGG(am.prompt_tokens_per_call ORDER BY am.minute DESC) FILTER (WHERE am.prompt_tokens_per_call IS NOT NULL))[1] AS context_tokens,
+			       MAX(am.minute) FILTER (WHERE am.prompt_tokens_per_call IS NOT NULL) AS context_at
+			FROM activity_minutes am
+			WHERE am.session_id = ANY($1::bigint[])
+			  AND am.minute >= $2::timestamptz
+			GROUP BY 1, 2
+		)
+		SELECT agg.session_id,
 		       COALESCE(m.owner_user_id, 0),
-		       LEAST($3::int - 1, GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (am.minute - $2::timestamptz)) / $4::double precision)::int)) AS bucket,
-		       SUM(am.working_seconds)::bigint,
-		       (ARRAY_AGG(am.prompt_tokens_per_call ORDER BY am.minute DESC) FILTER (WHERE am.prompt_tokens_per_call IS NOT NULL))[1],
-		       MAX(am.minute) FILTER (WHERE am.prompt_tokens_per_call IS NOT NULL)
-		FROM activity_minutes am
-		JOIN sessions s ON s.id = am.session_id
+		       agg.bucket,
+		       agg.working_seconds,
+		       agg.context_tokens,
+		       agg.context_at
+		FROM agg
+		JOIN sessions s ON s.id = agg.session_id
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
-		WHERE am.session_id = ANY($1::bigint[])
-		  AND am.minute >= $2::timestamptz
-		GROUP BY 1, 2, 3
 	`, sessionIDs, windowStart, buckets, float64(domain.OverviewWorkBucketMin*60))
 	if err != nil {
 		return nil, fmt.Errorf("list overview session work buckets: %w", err)

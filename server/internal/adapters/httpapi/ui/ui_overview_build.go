@@ -116,6 +116,147 @@ type overviewHumRow struct {
 	lastSeen time.Time
 }
 
+// overviewReadCache memoizes per-request team context tags and user presences.
+type overviewReadCache struct {
+	teamTags       map[int64][]string
+	teamTagsLoaded map[int64]bool
+	userPresence   map[int64]*httpx.UiUserPresence
+	userPresLoaded map[int64]bool
+}
+
+func newOverviewReadCache() *overviewReadCache {
+	return &overviewReadCache{
+		teamTags:       make(map[int64][]string),
+		teamTagsLoaded: make(map[int64]bool),
+		userPresence:   make(map[int64]*httpx.UiUserPresence),
+		userPresLoaded: make(map[int64]bool),
+	}
+}
+
+func (c *overviewReadCache) loadTeamTags(ctx context.Context, h *Handler, teamIDs []int64) (map[int64][]string, error) {
+	if len(teamIDs) == 0 {
+		return c.teamTags, nil
+	}
+	var missing []int64
+	seen := make(map[int64]struct{}, len(teamIDs))
+	for _, tid := range teamIDs {
+		if tid <= 0 || c.teamTagsLoaded[tid] {
+			continue
+		}
+		if _, dup := seen[tid]; dup {
+			continue
+		}
+		seen[tid] = struct{}{}
+		missing = append(missing, tid)
+	}
+	if len(missing) > 0 {
+		fetched, err := h.reads().LoadTeamContextTagsByIDs(ctx, missing)
+		if err != nil {
+			return nil, err
+		}
+		for _, tid := range missing {
+			c.teamTagsLoaded[tid] = true
+			if tags, ok := fetched[tid]; ok {
+				c.teamTags[tid] = tags
+			}
+		}
+	}
+	return c.teamTags, nil
+}
+
+func (c *overviewReadCache) loadUserPresence(ctx context.Context, h *Handler, userIDs []int64) map[int64]*httpx.UiUserPresence {
+	if len(userIDs) == 0 {
+		return c.userPresence
+	}
+	var missing []int64
+	seen := make(map[int64]struct{}, len(userIDs))
+	for _, uid := range userIDs {
+		if uid <= 0 || c.userPresLoaded[uid] {
+			continue
+		}
+		if _, dup := seen[uid]; dup {
+			continue
+		}
+		seen[uid] = struct{}{}
+		missing = append(missing, uid)
+	}
+	if len(missing) > 0 {
+		fetched := h.reads().PresenceForUsers(ctx, missing)
+		for _, uid := range missing {
+			c.userPresLoaded[uid] = true
+			if p, ok := fetched[uid]; ok {
+				c.userPresence[uid] = p
+			}
+		}
+	}
+	return c.userPresence
+}
+
+func (h *Handler) overviewWindowBounds(ctx context.Context, actor domain.Actor, windowH int, now time.Time, allTime bool) (windowStart time.Time, bucketMin, buckets int, sinceVal *string) {
+	if allTime {
+		var firstMsg *time.Time
+		if h.deps.UI != nil && actor.UserID > 0 {
+			firstMsg, _ = h.deps.UI.GetOverviewFirstMessageAt(ctx, actor.UserID)
+		}
+		today := now.UTC().Truncate(24 * time.Hour)
+		startDay := today
+		if firstMsg != nil && !firstMsg.IsZero() {
+			fmDay := firstMsg.UTC().Truncate(24 * time.Hour)
+			if fmDay.Before(startDay) {
+				startDay = fmDay
+			}
+		}
+		windowStart = startDay
+		bucketMin = 1440
+		buckets = int(today.Sub(startDay)/(24*time.Hour)) + 1
+		if buckets < 1 {
+			buckets = 1
+		}
+		sinceVal = httpx.PtrOf(windowStart.Format(time.RFC3339))
+	} else {
+		windowStart, bucketMin, buckets, sinceVal = computeOverviewPeriod(now, windowH)
+	}
+	return windowStart, bucketMin, buckets, sinceVal
+}
+
+func (h *Handler) loadOverviewWindowSeries(ctx context.Context, actor domain.Actor, series []int, windowStart time.Time, buckets, bucketMin int) ([]int, int) {
+	totalMsgs := 0
+	if h.deps.UI == nil {
+		return series, totalMsgs
+	}
+	if rows, err := h.deps.UI.ListOverviewWindowSeriesBuckets(ctx, actor.UserID, windowStart, buckets, bucketMin); err == nil {
+		for _, row := range rows {
+			idx := row.Bucket
+			if idx < 0 {
+				idx = 0
+			}
+			if idx >= buckets {
+				idx = buckets - 1
+			}
+			series[idx] += row.Count
+			totalMsgs += row.Count
+		}
+	}
+	return series, totalMsgs
+}
+
+func (h *Handler) loadRepoColorSlots(ctx context.Context, userID int64) (map[string]int, map[string]string) {
+	repoSlots := make(map[string]int)
+	repoColors := make(map[string]string)
+	if h.deps.UI == nil {
+		return repoSlots, repoColors
+	}
+	if rows, err := h.deps.UI.ListRepoColorSlots(ctx, userID); err == nil {
+		for _, row := range rows {
+			repoSlots[row.Repo] = row.Slot
+			if row.Color != nil && *row.Color != "" {
+				repoColors[row.Repo] = *row.Color
+			}
+		}
+	}
+	return repoSlots, repoColors
+}
+
 func (h *Handler) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, windowH int) OverviewResponse {
 	if windowH < 0 {
 		windowH = 3
@@ -156,7 +297,8 @@ func (h *Handler) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, w
 	var resolveChainCode func(string) string
 
 	if h.deps.DBReady && actor.UserID > 0 {
-		availData = h.loadOverviewAvailabilities(ctx, actor.UserID, now)
+		reqCache := newOverviewReadCache()
+		availData = h.loadOverviewAvailabilities(ctx, actor.UserID, now, reqCache)
 		// Count non-system messages in window and aggregate directly into series buckets in SQL.
 		series, totalMsgs = h.loadOverviewWindowSeries(ctx, actor, series, windowStart, buckets, bucketMin)
 
@@ -167,16 +309,16 @@ func (h *Handler) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, w
 
 		timer.Mark("repo_colors")
 
-		sessionsOut, listeningCount, busyCount, silentCount, resolveChainCode = h.loadOverviewSessions(ctx, actor, availData, now, presenceCut, windowStart, recentCutoff, allTime, repoSlots, repoColors, domain.OverviewWorkBuckets(windowH), timer)
+		sessionsOut, listeningCount, busyCount, silentCount, resolveChainCode = h.loadOverviewSessions(ctx, actor, availData, now, presenceCut, windowStart, recentCutoff, allTime, repoSlots, repoColors, domain.OverviewWorkBuckets(windowH))
 		timer.Mark("sessions")
 
-		threadsOut, openThreadsCount = h.loadOverviewThreads(ctx, actor, now, recentCutoff, windowStart, allTime, buckets, bucketMin, resolveChainCode, sharedThreadsByTeam, timer)
+		threadsOut, openThreadsCount = h.loadOverviewThreads(ctx, actor, now, recentCutoff, windowStart, allTime, buckets, bucketMin, resolveChainCode, sharedThreadsByTeam, reqCache)
 		timer.Mark("threads")
 
-		humansOut = h.loadOverviewHumans(ctx, actor, windowStart, recentCutoff, timer)
+		humansOut = h.loadOverviewHumans(ctx, actor, windowStart, recentCutoff)
 		timer.Mark("humans")
 
-		guestsOut, sharingSummary, orgsOut, teamsOut = h.loadOverviewGuestsSharing(ctx, actor, now, windowStart, recentCutoff, availData, sharedThreadsByTeam, sessionsOut, threadsOut, timer, unread)
+		guestsOut, sharingSummary, orgsOut, teamsOut = h.loadOverviewGuestsSharing(ctx, actor, now, windowStart, recentCutoff, availData, sharedThreadsByTeam, sessionsOut, threadsOut, unread, reqCache)
 		timer.Mark("guests_sharing")
 
 	}

@@ -17,8 +17,21 @@ func (h *Handler) loadOverviewSessionFolds(ctx context.Context, sList []overview
 			precedent[sr.id] = *sr.relaunchOf
 		}
 	}
-	if h.deps.UI != nil && len(sids) > 0 {
-		if aRows, aErr := h.deps.UI.ListOverviewSessionAncestors(ctx, sids); aErr == nil {
+	var missingAncIDs []int64
+	seenMissing := make(map[int64]struct{})
+	for _, sr := range sList {
+		if sr.relaunchOf != nil && *sr.relaunchOf > 0 {
+			pid := *sr.relaunchOf
+			if _, inList := codeByID[pid]; !inList {
+				if _, dup := seenMissing[pid]; !dup {
+					seenMissing[pid] = struct{}{}
+					missingAncIDs = append(missingAncIDs, pid)
+				}
+			}
+		}
+	}
+	if h.deps.UI != nil && len(missingAncIDs) > 0 {
+		if aRows, aErr := h.deps.UI.ListOverviewSessionAncestors(ctx, missingAncIDs); aErr == nil {
 			for _, a := range aRows {
 				codeByID[a.ID] = a.Code
 				if a.RelaunchOf != nil && *a.RelaunchOf > 0 {

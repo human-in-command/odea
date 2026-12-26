@@ -13,23 +13,36 @@ import (
 
 var _ uiports.UIThreadContextRepository = (*UIRepo)(nil)
 
-// ThreadSessionProjectRowsSQL returns, for the given threads, each session that takes
-// part, wrote a message or created the thread, with its project fields. Its read of
-// messages is served by ix_messages_thread_authors alone (000085).
+// ThreadSessionProjectRowsSQL returns each thread's relevant sessions with project fields.
+// Threads with an active non-human participant never use historical rows in
+// domain.DeriveThreadContext, so only the rest scan messages via ix_messages_thread_authors (000085).
 const ThreadSessionProjectRowsSQL = `
-		WITH src AS (
-		    SELECT tp.thread_id AS tid, tp.session_id AS sid, (s.ended_at IS NULL) AS is_current
+		WITH tp_rows AS MATERIALIZED (
+		    SELECT tp.thread_id AS tid, tp.session_id AS sid,
+		           (s.ended_at IS NULL) AS is_current,
+		           (s.ended_at IS NULL AND a.agent_type <> 'human') AS is_current_agent
 		    FROM thread_participants tp
 		    JOIN sessions s ON s.id = tp.session_id
+		    JOIN agents a ON a.id = s.agent_id
 		    WHERE tp.thread_id = ANY($1::bigint[]) AND tp.session_id IS NOT NULL
+		),
+		need_hist AS MATERIALIZED (
+		    SELECT u.tid
+		    FROM unnest($1::bigint[]) AS u(tid)
+		    WHERE NOT EXISTS (
+		        SELECT 1 FROM tp_rows c WHERE c.tid = u.tid AND c.is_current_agent
+		    )
+		),
+		src AS (
+		    SELECT tid, sid, is_current FROM tp_rows
 		    UNION ALL
 		    SELECT m.thread_id AS tid, m.author_session AS sid, FALSE AS is_current
 		    FROM messages m
-		    WHERE m.thread_id = ANY($1::bigint[]) AND m.author_session IS NOT NULL
+		    WHERE m.thread_id IN (SELECT tid FROM need_hist) AND m.author_session IS NOT NULL
 		    UNION ALL
 		    SELECT t.id AS tid, t.created_session AS sid, FALSE AS is_current
 		    FROM threads t
-		    WHERE t.id = ANY($1::bigint[]) AND t.created_session IS NOT NULL
+		    WHERE t.id IN (SELECT tid FROM need_hist) AND t.created_session IS NOT NULL
 		),
 		dedup AS (
 		    SELECT tid, sid, bool_or(is_current) AS is_current
@@ -137,12 +150,20 @@ func (r *UIRepo) ListOverviewSessionExtras(ctx context.Context, sessionIDs []int
 		return out, nil
 	}
 	rows, err := r.q(ctx).Query(ctx, `
+		WITH superseded AS MATERIALIZED (
+		    SELECT DISTINCT relaunch_of AS id
+		    FROM sessions
+		    WHERE id = ANY($1::bigint[]) AND relaunch_of IS NOT NULL AND id > relaunch_of
+		)
 		SELECT s.id,
-		       jsonb_build_object('level', act.parameters->'`+apiv3.ParamLevel+`', 'rank', act.parameters->'`+apiv3.ParamRank+`'),
+		       CASE
+		           WHEN s.spawn_action_id IS NOT NULL AND sup.id IS NULL
+		           THEN (SELECT jsonb_build_object('level', p->'`+apiv3.ParamLevel+`', 'rank', p->'`+apiv3.ParamRank+`') FROM (SELECT act.parameters AS p FROM actions act WHERE act.id = s.spawn_action_id) x)
+		       END,
 		       `+sessionProjectColumnsSQL+`
 		FROM sessions s
 		`+sessionProjectJoinsSQL+`
-		LEFT JOIN actions act ON act.id = s.spawn_action_id
+		LEFT JOIN superseded sup ON sup.id = s.id
 		WHERE s.id = ANY($1::bigint[])
 	`, missing)
 	if err != nil {

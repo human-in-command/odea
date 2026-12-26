@@ -11,71 +11,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-func (h *Handler) overviewWindowBounds(ctx context.Context, actor domain.Actor, windowH int, now time.Time, allTime bool) (windowStart time.Time, bucketMin, buckets int, sinceVal *string) {
-	if allTime {
-		var firstMsg *time.Time
-		if h.deps.UI != nil && actor.UserID > 0 {
-			firstMsg, _ = h.deps.UI.GetOverviewFirstMessageAt(ctx, actor.UserID)
-		}
-		today := now.UTC().Truncate(24 * time.Hour)
-		startDay := today
-		if firstMsg != nil && !firstMsg.IsZero() {
-			fmDay := firstMsg.UTC().Truncate(24 * time.Hour)
-			if fmDay.Before(startDay) {
-				startDay = fmDay
-			}
-		}
-		windowStart = startDay
-		bucketMin = 1440
-		buckets = int(today.Sub(startDay)/(24*time.Hour)) + 1
-		if buckets < 1 {
-			buckets = 1
-		}
-		sinceVal = httpx.PtrOf(windowStart.Format(time.RFC3339))
-	} else {
-		windowStart, bucketMin, buckets, sinceVal = computeOverviewPeriod(now, windowH)
-	}
-	return windowStart, bucketMin, buckets, sinceVal
-}
-
-func (h *Handler) loadOverviewWindowSeries(ctx context.Context, actor domain.Actor, series []int, windowStart time.Time, buckets, bucketMin int) ([]int, int) {
-	totalMsgs := 0
-	if h.deps.UI == nil {
-		return series, totalMsgs
-	}
-	if rows, err := h.deps.UI.ListOverviewWindowSeriesBuckets(ctx, actor.UserID, windowStart, buckets, bucketMin); err == nil {
-		for _, row := range rows {
-			idx := row.Bucket
-			if idx < 0 {
-				idx = 0
-			}
-			if idx >= buckets {
-				idx = buckets - 1
-			}
-			series[idx] += row.Count
-			totalMsgs += row.Count
-		}
-	}
-	return series, totalMsgs
-}
-
-func (h *Handler) loadRepoColorSlots(ctx context.Context, userID int64) (map[string]int, map[string]string) {
-	repoSlots := make(map[string]int)
-	repoColors := make(map[string]string)
-	if h.deps.UI == nil {
-		return repoSlots, repoColors
-	}
-	if rows, err := h.deps.UI.ListRepoColorSlots(ctx, userID); err == nil {
-		for _, row := range rows {
-			repoSlots[row.Repo] = row.Slot
-			if row.Color != nil && *row.Color != "" {
-				repoColors[row.Repo] = *row.Color
-			}
-		}
-	}
-	return repoSlots, repoColors
-}
-
 // overviewSessionBuild carries the side data of the sessions section, shared by the
 // entry builder steps.
 type overviewSessionBuild struct {
@@ -109,7 +44,7 @@ type overviewSessionBuild struct {
 	silent                *int
 }
 
-func (h *Handler) loadOverviewSessions(ctx context.Context, actor domain.Actor, availData overviewSharingData, now, presenceCut, windowStart, recentCutoff time.Time, allTime bool, repoSlots map[string]int, repoColors map[string]string, workBuckets int, timer *httpx.StageTimer) (sessionsOut []OverviewSession, listeningCount, busyCount, silentCount int, resolveChainCode func(string) string) {
+func (h *Handler) loadOverviewSessions(ctx context.Context, actor domain.Actor, availData overviewSharingData, now, presenceCut, windowStart, recentCutoff time.Time, allTime bool, repoSlots map[string]int, repoColors map[string]string, workBuckets int) (sessionsOut []OverviewSession, listeningCount, busyCount, silentCount int, resolveChainCode func(string) string) {
 	// Load open sessions (alive within silent_dead_min or active in window)
 	// plus ended sessions that had non-system messages in the window.
 	codeToHeadCode := make(map[string]string)
@@ -119,14 +54,14 @@ func (h *Handler) loadOverviewSessions(ctx context.Context, actor domain.Actor, 
 		}
 		return code
 	}
-	sList, sids, machSet := h.scanOverviewSessionRows(ctx, actor, now, presenceCut, windowStart, allTime)
+	sList, sids := h.scanOverviewSessionRows(ctx, actor, now, presenceCut, windowStart, allTime)
 	b := &overviewSessionBuild{
 		actor: actor, now: now, availData: availData,
 		repoSlots: repoSlots, repoColors: repoColors,
 		listening: &listeningCount, busy: &busyCount, silent: &silentCount,
 		workBuckets: workBuckets,
 	}
-	h.loadOverviewSessionSideData(ctx, b, sList, sids, machSet)
+	h.loadOverviewSessionSideData(ctx, b, sList, sids)
 	if len(sids) > 0 && actor.UserID > 0 {
 		projects := h.reads().LoadOverviewSessionProjects(ctx, actor.UserID, sids)
 		b.resolvedRepos = make(map[int64]string, len(projects))
@@ -154,16 +89,14 @@ func (h *Handler) loadOverviewSessions(ctx context.Context, actor domain.Actor, 
 		sessionsOut = append(sessionsOut, b.buildOverviewSessionEntry(sr))
 	}
 
-	timer.Mark("sessions")
 	return sessionsOut, listeningCount, busyCount, silentCount, resolveChainCode
 }
 
 // scanOverviewSessionRows reads the open sessions (alive within silent_dead_min or active in
 // the window) plus the ended sessions that had non-system messages in the window.
-func (h *Handler) scanOverviewSessionRows(ctx context.Context, actor domain.Actor, now, presenceCut, windowStart time.Time, allTime bool) (sList []overviewSessRow, sids []int64, machSet map[int64]struct{}) {
-	machSet = make(map[int64]struct{})
+func (h *Handler) scanOverviewSessionRows(ctx context.Context, actor domain.Actor, now, presenceCut, windowStart time.Time, allTime bool) (sList []overviewSessRow, sids []int64) {
 	if h.deps.UI == nil {
-		return sList, sids, machSet
+		return sList, sids
 	}
 	if rows, err := h.deps.UI.ListOverviewSessions(ctx, actor.UserID, now, presenceCut, windowStart, allTime); err == nil {
 		for _, r := range rows {
@@ -209,25 +142,39 @@ func (h *Handler) scanOverviewSessionRows(ctx context.Context, actor domain.Acto
 			}
 			sList = append(sList, sr)
 			sids = append(sids, sr.id)
-			machSet[sr.machineID] = struct{}{}
 		}
 	}
-	return sList, sids, machSet
+	return sList, sids
 }
 
-// loadOverviewSessionSideData loads the per-session readings: declared models, tool outages,
-// orchestration presences and answer states.
-func (h *Handler) loadOverviewSessionSideData(ctx context.Context, b *overviewSessionBuild, sList []overviewSessRow, sids []int64, machSet map[int64]struct{}) {
-	machIDs := make([]int64, 0, len(machSet))
-	for mid := range machSet {
-		machIDs = append(machIDs, mid)
+// loadOverviewSessionSideData loads per-session readings for owned or live/hibernated rows.
+func (h *Handler) loadOverviewSessionSideData(ctx context.Context, b *overviewSessionBuild, sList []overviewSessRow, sids []int64) {
+	ownedMachSeen := make(map[int64]struct{})
+	liveMachSeen := make(map[int64]struct{})
+	var ownedMachIDs, liveMachIDs, liveSIDs []int64
+	for _, sr := range sList {
+		if sr.ownerUserID == b.actor.UserID && sr.machineID > 0 {
+			if _, dup := ownedMachSeen[sr.machineID]; !dup {
+				ownedMachSeen[sr.machineID] = struct{}{}
+				ownedMachIDs = append(ownedMachIDs, sr.machineID)
+			}
+		}
+		if sr.endedAt == nil || sr.hibernated {
+			liveSIDs = append(liveSIDs, sr.id)
+			if sr.machineID > 0 {
+				if _, dup := liveMachSeen[sr.machineID]; !dup {
+					liveMachSeen[sr.machineID] = struct{}{}
+					liveMachIDs = append(liveMachIDs, sr.machineID)
+				}
+			}
+		}
 	}
-	b.declaredModels = h.reads().LoadInstallationDeclaredModels(ctx, machIDs)
-	b.toolOutages = h.reads().LoadActiveToolOutages(ctx, machIDs, b.now)
+	b.declaredModels = h.reads().LoadInstallationDeclaredModels(ctx, ownedMachIDs)
+	b.toolOutages = h.reads().LoadActiveToolOutages(ctx, liveMachIDs, b.now)
 	if h.deps.HasOrchestration && len(sids) > 0 {
 		b.presences = httpx.GetSessionPresences(ctx, h.deps.Ephemeral, sids)
 	}
-	b.deliveryStates = h.reads().LoadAnswerReadings(ctx, sids)
+	b.deliveryStates = h.reads().LoadAnswerReadings(ctx, liveSIDs)
 }
 
 // loadOverviewSessionCounts batch-loads the per-session message counts (full window plus the
@@ -286,20 +233,25 @@ func (h *Handler) resolveOverviewForeignSessionNames(ctx context.Context, actor 
 	return h.reads().ResolvePublicAgentNames(ctx, foreignSessAgentIDs, foreignSessByAgent)
 }
 
-// loadOverviewSessionLevelData loads the level overrides, model choices and requested levels
-// of the session owners.
+// loadOverviewSessionLevelData loads owner level overrides/choices (when needed) and head requested levels.
 func (h *Handler) loadOverviewSessionLevelData(ctx context.Context, b *overviewSessionBuild, sList []overviewSessRow) {
-	sessOwnerIDs := make([]int64, 0, len(sList))
-	sessionIDs := make([]int64, 0, len(sList))
+	headIDs := make([]int64, 0, len(sList))
+	needOwnerLevels := false
 	for _, sr := range sList {
-		sessionIDs = append(sessionIDs, sr.id)
-		if sr.ownerUserID > 0 {
-			sessOwnerIDs = append(sessOwnerIDs, sr.ownerUserID)
+		if b.fold.Head[sr.id] != sr.id {
+			continue
+		}
+		headIDs = append(headIDs, sr.id)
+		if sr.ownerUserID == b.actor.UserID && sr.model != nil && strings.TrimSpace(*sr.model) != "" {
+			needOwnerLevels = true
 		}
 	}
-	b.levelOverridesByOwner = h.reads().LoadUserLevelOverridesByOwners(ctx, sessOwnerIDs)
-	b.levelChoicesByOwner = h.reads().LoadUserLevelModelChoicesByOwners(ctx, sessOwnerIDs)
-	b.requestedLevels = h.reads().LoadOverviewRequestedLevels(ctx, sessionIDs)
+	if needOwnerLevels && b.actor.UserID > 0 {
+		owners := []int64{b.actor.UserID}
+		b.levelOverridesByOwner = h.reads().LoadUserLevelOverridesByOwners(ctx, owners)
+		b.levelChoicesByOwner = h.reads().LoadUserLevelModelChoicesByOwners(ctx, owners)
+	}
+	b.requestedLevels = h.reads().LoadOverviewRequestedLevels(ctx, headIDs)
 }
 
 // buildOverviewSessionEntry emits one node per handoff chain head.
