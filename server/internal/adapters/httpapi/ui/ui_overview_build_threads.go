@@ -74,7 +74,7 @@ func (h *Handler) scanOverviewThreadRows(ctx context.Context, actor domain.Actor
 // nil, exactly as before.
 func (h *Handler) loadOverviewTeamTags(ctx context.Context, actor domain.Actor, ovTeamIDs []int64, reqCache *overviewReadCache) map[int64][]string {
 	var (
-		ovTeamTags    map[int64][]string
+		ovTeamTags   map[int64][]string
 		ovTeamTagErr error
 	)
 	if reqCache != nil {

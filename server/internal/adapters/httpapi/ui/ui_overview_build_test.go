@@ -459,7 +459,7 @@ func TestOverviewBuildAssemblyJSONParity(t *testing.T) {
 		threadCounts: []uiports.UIOverviewSessionThreadCountRow{{SessionID: 2, ThreadID: 100, Count: 3, Recent: 1}},
 	}
 	threadsRepo := &ovTestThreadsRepo{
-		threads: []uiports.UIOverviewThreadRow{{ID: 100, Subject: "Shared", State: domain.ThreadStateOpen, Type: "team", Scope: "team", TeamID: &teamID, TeamVisibility: "team", TeamName: "pro", OrgName: "Acme", LastActivityAt: now}},
+		threads:  []uiports.UIOverviewThreadRow{{ID: 100, Subject: "Shared", State: domain.ThreadStateOpen, Type: "team", Scope: "team", TeamID: &teamID, TeamVisibility: "team", TeamName: "pro", OrgName: "Acme", LastActivityAt: now}},
 		messages: []uiports.UIOverviewThreadMessageRow{{ThreadID: 100, CreatedAt: now.Add(-time.Minute), SessionCode: "h1", OwnerUserID: 7, OwnerDisplayName: "Owner"}},
 	}
 	sharingRepo := &ovTestSharingRepo{
