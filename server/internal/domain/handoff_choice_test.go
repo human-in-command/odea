@@ -25,11 +25,11 @@ func TestStoredChoiceNeedsArbitration(t *testing.T) {
 		{"no provider known", ChoiceOdea, "", false},
 	}
 	for _, c := range cases {
-		if got := StoredChoiceNeedsArbitration(c.choice, c.provider, accounts, now); got != c.want {
+		if got := StoredChoiceNeedsArbitration(c.choice, nil, c.provider, accounts, now); got != c.want {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}
-	if got := StoredChoiceNeedsArbitration(ChoiceOdea, "grok", accounts, now.Add(2*time.Hour)); got {
+	if got := StoredChoiceNeedsArbitration(ChoiceOdea, nil, "grok", accounts, now.Add(2*time.Hour)); got {
 		t.Error("a pause that ended must not force a new arbitration")
 	}
 }

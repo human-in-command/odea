@@ -108,7 +108,7 @@ func TestCreditIsReadByAccount(t *testing.T) {
 			ON CONFLICT (tool_account_id, kind) DO UPDATE SET state = EXCLUDED.state`, acc, state, now.Add(-time.Hour))
 	}
 	mark(accA, "confirmed")
-	check("A suspended, B without a mark follows", map[int64]held{onA: {suspended: true}, onB: {suspended: true}, unknown: {suspended: true}})
+	check("A suspended, B without a mark stays active", map[int64]held{onA: {suspended: true}, onB: {}, unknown: {suspended: true}})
 	mark(accB, "excluded")
 	check("A suspended, B resumed", map[int64]held{onA: {suspended: true}, onB: {}, unknown: {suspended: true}})
 

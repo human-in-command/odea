@@ -5,12 +5,23 @@ import "strings"
 // Which tool carries a launch, once the subscription and the model are chosen: several
 // tools can use the same subscription with the same model.
 
-// PreferredToolsOf is the tool the owner set on each subscription, by provider.
+// PreferredToolsOf is the tool the owner set on each subscription.
 func PreferredToolsOf(accounts []ToolAccount) map[string]string {
 	out := make(map[string]string)
+	countByProv := make(map[string]int, len(accounts))
 	for _, acc := range accounts {
-		if tool := canonicalTool(acc.PreferredTool); tool != "" {
-			out[canonicalProvider(acc.Provider)] = tool
+		if prov := canonicalProvider(acc.Provider); prov != "" {
+			countByProv[prov]++
+		}
+	}
+	for _, acc := range accounts {
+		tool := canonicalTool(acc.PreferredTool)
+		if tool == "" {
+			continue
+		}
+		out[SubscriptionKey(acc.ID, acc.Provider)] = tool
+		if prov := canonicalProvider(acc.Provider); prov != "" && countByProv[prov] == 1 {
+			out[prov] = tool
 		}
 	}
 	return out
@@ -24,7 +35,11 @@ func canonicalProvider(provider string) string { return strings.ToLower(strings.
 // the default order, then any other tool.
 func (a Arbiter) toolPlace(m AvailableModel) int {
 	tool := canonicalTool(m.Tool)
-	if tool == a.PreferredTools[canonicalProvider(m.Account)] {
+	pref := a.PreferredTools[m.DecisionKey()]
+	if pref == "" && m.ToolAccountID > 0 {
+		pref = a.PreferredTools[canonicalProvider(m.Account)]
+	}
+	if pref != "" && tool == pref {
 		return 0
 	}
 	if IsNativeProvider(m.Tool, m.Account) {
@@ -57,6 +72,6 @@ func (a Arbiter) withBestTool(chosen AvailableModel, candidates []AvailableModel
 // sameOffer reports whether two entries are the same model of the same subscription, with
 // the same effort and level, whatever the tool.
 func sameOffer(x, y AvailableModel) bool {
-	return canonicalProvider(x.Account) == canonicalProvider(y.Account) && x.Rank == y.Rank && x.Effort == y.Effort &&
+	return x.DecisionKey() == y.DecisionKey() && x.Rank == y.Rank && x.Effort == y.Effort &&
 		strings.EqualFold(BareModelID(x.ID), BareModelID(y.ID))
 }

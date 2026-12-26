@@ -370,8 +370,8 @@ func TestChainRetryTwoAccountsSameProvider(t *testing.T) {
 				}},
 		},
 		accounts: []domain.ToolAccount{
-			{ID: 9, OwnerUserID: 1, Provider: "xai", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierFree},
-			{ID: 48427, OwnerUserID: 1, Provider: "xai", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierFree},
+			{ID: 9, OwnerUserID: 1, Provider: "xai", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierFree, AutoPick: true},
+			{ID: 48427, OwnerUserID: 1, Provider: "xai", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierFree, AutoPick: true},
 		},
 	}
 	params := `{"machine_id":10,"machine":"workstation","tool":"grok","model":"grok-4.7","tool_account_id":48427,"level":"standard","rank":20,"role":"Builder","thread_id":101,"origin_thread_id":101,"choice":"odea"}`

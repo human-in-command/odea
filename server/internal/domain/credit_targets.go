@@ -161,15 +161,26 @@ func (t *CreditTargets) Serves(inst Installation, m AvailableModel) bool {
 	if t.out[prov] || t.failing[inst.ID] {
 		return false
 	}
-	if !t.partial[prov] {
+	if m.ToolAccountID > 0 && t.excluded[m.ToolAccountID] {
+		return false
+	}
+	if !t.partial[prov] && (m.ToolAccountID == 0 || (len(inst.Accounts) == 0 && inst.ToolAccountID == nil)) {
 		return true
 	}
 	byID := indexToolAccounts(t.Accounts)
 	if len(inst.Accounts) == 0 {
-		return inst.ToolAccountID != nil && !t.excluded[*inst.ToolAccountID] &&
-			canonicalProvider(byID[*inst.ToolAccountID].Provider) == prov
+		if inst.ToolAccountID == nil || t.excluded[*inst.ToolAccountID] {
+			return false
+		}
+		if m.ToolAccountID > 0 && *inst.ToolAccountID != m.ToolAccountID {
+			return false
+		}
+		return canonicalProvider(byID[*inst.ToolAccountID].Provider) == prov
 	}
 	for _, ia := range inst.Accounts {
+		if m.ToolAccountID > 0 && ia.ToolAccountID != m.ToolAccountID {
+			continue
+		}
 		acc, ok := byID[ia.ToolAccountID]
 		if !ok || t.excluded[ia.ToolAccountID] || canonicalProvider(acc.Provider) != prov {
 			continue
@@ -221,6 +232,24 @@ func QuotasByProvider(accounts []ToolAccount, quotas []QuotaWindow) map[string][
 	for _, w := range quotas {
 		if acc, ok := byID[w.ToolAccountID]; ok {
 			out[acc.Provider] = append(out[acc.Provider], w)
+		}
+	}
+	return out
+}
+
+func QuotasBySubscription(accounts []ToolAccount, quotas []QuotaWindow) map[string][]QuotaWindow {
+	byID := indexToolAccounts(accounts)
+	out := make(map[string][]QuotaWindow, len(accounts)*2)
+	for _, acc := range accounts {
+		out[SubscriptionKey(acc.ID, acc.Provider)] = nil
+	}
+	for _, w := range quotas {
+		if acc, ok := byID[w.ToolAccountID]; ok {
+			key := SubscriptionKey(acc.ID, acc.Provider)
+			out[key] = append(out[key], w)
+			if prov := canonicalProvider(acc.Provider); prov != "" {
+				out[prov] = append(out[prov], w)
+			}
 		}
 	}
 	return out

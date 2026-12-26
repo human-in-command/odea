@@ -9,13 +9,14 @@ import (
 // LaunchAccountInput holds the pure inputs for resolving which bound account
 // of an installation serves a launch model.
 type LaunchAccountInput struct {
-	Installation      Installation
-	ModelID           string
-	PreferredProvider string
-	Accounts          []ToolAccount
-	Quotas            []QuotaWindow
-	ActiveByAccount   map[int64]int
-	Now               time.Time
+	Installation       Installation
+	ModelID            string
+	PreferredProvider  string
+	PreferredAccountID *int64
+	Accounts           []ToolAccount
+	Quotas             []QuotaWindow
+	ActiveByAccount    map[int64]int
+	Now                time.Time
 }
 
 type LaunchAccountResult struct {
@@ -96,6 +97,9 @@ func selectLaunchCandidate(
 		prov := strings.ToLower(strings.TrimSpace(suspended[0].acc.Provider))
 		return LaunchAccountResult{Suspended: SuspendedRefusal(prov, in.Installation.Tool)}
 	}
+	if in.PreferredAccountID != nil && *in.PreferredAccountID > 0 {
+		active = narrowCandidatesByAccountID(active, *in.PreferredAccountID)
+	}
 	active = narrowCandidatesByProvider(active, prefProv)
 	best := pickBestAccountCandidate(active, in.Installation.Tool, modelID, quotasByAcc, in.ActiveByAccount, in.Now)
 	id := best.acc.ID
@@ -118,6 +122,18 @@ func partitionActiveCandidates(
 		}
 	}
 	return active, suspended
+}
+
+func narrowCandidatesByAccountID(candidates []accountCandidate, accountID int64) []accountCandidate {
+	if accountID <= 0 || len(candidates) <= 1 {
+		return candidates
+	}
+	for _, c := range candidates {
+		if c.acc.ID == accountID {
+			return []accountCandidate{c}
+		}
+	}
+	return candidates
 }
 
 func narrowCandidatesByProvider(candidates []accountCandidate, provider string) []accountCandidate {

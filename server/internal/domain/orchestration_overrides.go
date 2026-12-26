@@ -30,11 +30,12 @@ type UserLevelOverride struct {
 // LevelCandidate describes a (tool, model) candidate evaluated for one
 // cognitive tier in the model-selection overview.
 type LevelCandidate struct {
-	Tool        string
-	ModelID     string
-	Provider    string
-	Rank        int
-	DefaultRank int
+	Tool          string
+	ModelID       string
+	Provider      string
+	ToolAccountID int64
+	Rank          int
+	DefaultRank   int
 	// ServesRanks are the cognitive tier ranks the model serves under the
 	// owner's per-level choices (the catalog range plus chosen levels, minus
 	// levels taken by another chosen model or emptied).
@@ -154,41 +155,44 @@ func (a Arbiter) levelCandidateOf(it levelEvalItem, accounts map[string]QuotaAcc
 	m := it.model
 	sat := a.isSaturatedModel(m, accounts)
 	cand := LevelCandidate{
-		Tool:        m.Tool,
-		ModelID:     m.LevelID(),
-		Provider:    m.Account,
-		Rank:        m.Rank,
-		DefaultRank: it.defaultRank,
-		ServesRanks: m.ServedLevels(),
-		Filling:     a.fillingOfModel(m, accounts),
-		Pace:        a.paceOfModel(m, accounts),
-		Saturated:   sat,
-		Overridden:  it.overridden,
+		Tool:          m.Tool,
+		ModelID:       m.LevelID(),
+		Provider:      m.Account,
+		ToolAccountID: m.ToolAccountID,
+		Rank:          m.Rank,
+		DefaultRank:   it.defaultRank,
+		ServesRanks:   m.ServedLevels(),
+		Filling:       a.fillingOfModel(m, accounts),
+		Pace:          a.paceOfModel(m, accounts),
+		Saturated:     sat,
+		Overridden:    it.overridden,
 	}
 	switch {
 	case it.disabled:
 		cand.Reason = "disabled"
-	case a.Suspended[m.Account]:
+	case a.hasFlag(a.Suspended, m):
 		cand.Reason = "suspended"
-	case a.ManualOnly[m.Account]:
+	case a.hasFlag(a.ManualOnly, m):
 		cand.Reason = "manual_only"
-	case a.LocalUnavailable[m.Account] != "":
-		cand.Reason = a.LocalUnavailable[m.Account]
-	case a.QuotaPaused[m.Account]:
+	case a.localUnavailableOf(m) != "":
+		cand.Reason = a.localUnavailableOf(m)
+	case a.hasFlag(a.QuotaPaused, m):
 		cand.Reason = "quota_paused"
-	case a.Unknown[m.Account]:
+	case a.hasFlag(a.Unknown, m):
 		cand.Reason = "unknown_filling"
-	case a.Supervised[m.Account]:
+	case a.hasFlag(a.Supervised, m):
 		cand.Reason = "supervised"
-	case a.zdrExcluded(m.Account):
+	case a.zdrExcluded(m):
 		cand.Reason = "zdr_excluded"
 	case inCatalog != nil && !inCatalog(m.Tool, m.ID):
 		cand.Reason = "out_of_catalog"
 	default:
 		cand.Eligible = true
+		sameSub := choice != nil && (choice.Model.DecisionKey() == m.DecisionKey() ||
+			((m.ToolAccountID == 0 || choice.Model.ToolAccountID == 0) && strings.EqualFold(choice.Model.Account, m.Account)))
 		if choice != nil &&
 			strings.EqualFold(choice.Model.Tool, m.Tool) &&
-			strings.EqualFold(choice.Model.Account, m.Account) &&
+			sameSub &&
 			BareModelID(choice.Model.LevelID()) == BareModelID(m.LevelID()) {
 			cand.Selected = true
 			cand.Reason = "best_quota"

@@ -175,9 +175,13 @@ func TestGetLaunchOffersSnapshotFiltersByAccount(t *testing.T) {
 	if _, ok := got[2]; len(got) != 2 || !ok || got[3] != 1 {
 		t.Fatalf("offers (installation: linked accounts) = %v, want 2 and 3 with one account", got)
 	}
-	// An account without a mark follows its provider.
 	repo.accounts[1].Resumed = false
+	got = offered()
+	if _, ok := got[2]; len(got) != 2 || !ok || got[3] != 1 {
+		t.Fatalf("offers with unmarked sibling = %v, want 2 and 3 with one account", got)
+	}
+	repo.accounts[1].Suspended = true
 	if got := offered(); len(got) != 0 {
-		t.Fatalf("offers = %v, want none", got)
+		t.Fatalf("offers when both suspended = %v, want none", got)
 	}
 }

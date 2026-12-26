@@ -228,6 +228,7 @@ func (r *WorkerRepo) ListRecentCreditSwitches(ctx context.Context, ownerUserID i
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT COALESCE(lower(ta.provider), ''),
+		       COALESCE(ta.id, 0),
 		       COALESCE(inst.tool, ''),
 		       COALESCE(h.parameters->>'tool', ''),
 		       h.requested_at
@@ -251,11 +252,12 @@ func (r *WorkerRepo) ListRecentCreditSwitches(ctx context.Context, ownerUserID i
 	for rows.Next() {
 		var (
 			provider    string
+			accountID   int64
 			instTool    string
 			paramTool   string
 			requestedAt time.Time
 		)
-		if err := rows.Scan(&provider, &instTool, &paramTool, &requestedAt); err != nil {
+		if err := rows.Scan(&provider, &accountID, &instTool, &paramTool, &requestedAt); err != nil {
 			return nil, fmt.Errorf("scan recent credit switch: %w", err)
 		}
 		if provider == "" {
@@ -268,8 +270,9 @@ func (r *WorkerRepo) ListRecentCreditSwitches(ctx context.Context, ownerUserID i
 			continue
 		}
 		out = append(out, domain.RecentCreditSwitch{
-			TargetProvider: provider,
-			SwitchedAt:     requestedAt.UTC(),
+			TargetProvider:  provider,
+			TargetAccountID: accountID,
+			SwitchedAt:      requestedAt.UTC(),
 		})
 	}
 	return out, rows.Err()

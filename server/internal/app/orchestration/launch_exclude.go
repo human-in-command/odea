@@ -26,8 +26,7 @@ func (s *Service) boardExcludingTried(ctx context.Context, ownerUserID int64, in
 	// keeps its behaviour (the saturated choice is reported with its reason).
 	kept := board.models[:0]
 	for _, m := range board.models {
-		qa, ok := board.accounts[m.Account]
-		if ok && qa.IsSaturatedFor(domain.ScopesForModel(m.Tool, m.ID, m.Account)) {
+		if board.arb.IsSaturatedModel(m, board.accounts) {
 			continue
 		}
 		kept = append(kept, m)
@@ -64,18 +63,21 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 	for _, q := range quotas {
 		quotasByAcc[q.ToolAccountID] = append(quotasByAcc[q.ToolAccountID], q)
 	}
-	b.accounts = make(map[string]domain.QuotaAccount, len(accounts))
+	b.accounts = make(map[string]domain.QuotaAccount, len(accounts)*2)
 	b.quotasByProv = make(map[string][]domain.QuotaWindow)
+	b.quotasByKey = make(map[string][]domain.QuotaWindow, len(accounts)*2)
 	for _, acc := range accounts {
-		if acc.ManualOnly {
-			b.arb.ManualOnly[acc.Provider] = true
-		}
-		b.quotasByProv[acc.Provider] = append(b.quotasByProv[acc.Provider], quotasByAcc[acc.ID]...)
+		key := domain.SubscriptionKey(acc.ID, acc.Provider)
+		wins := quotasByAcc[acc.ID]
+		b.quotasByKey[key] = wins
+		b.accounts[key] = buildSingleQuotaAccount(acc.Provider, wins, b.now)
+		b.quotasByProv[acc.Provider] = append(b.quotasByProv[acc.Provider], wins...)
 	}
 	for prov, wins := range b.quotasByProv {
 		b.accounts[prov] = BuildQuotaAccount(prov, wins, b.now)
 	}
-	b.arb.Suspended = domain.SuspendedProviders(accounts)
+	b.arb.ManualOnly = domain.ManualOnlyAccounts(accounts)
+	b.arb.Suspended = domain.SuspendedAccounts(accounts)
 	b.arb.Unknown = domain.UnknownFillings(accounts, quotas, b.now)
 	b.arb.PreferredTools = domain.PreferredToolsOf(accounts)
 	if b.arb.LastLaunch, err = s.lastLaunchByProvider(ctx, ownerUserID); err != nil {

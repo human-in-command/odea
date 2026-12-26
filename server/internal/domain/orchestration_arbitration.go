@@ -42,8 +42,20 @@ func (a Arbiter) scopesOf(m AvailableModel) []string {
 	return ScopesForModel(m.Tool, m.ID, m.Account)
 }
 
+func (a Arbiter) quotaAccountOf(m AvailableModel, accounts map[string]QuotaAccount) (QuotaAccount, bool) {
+	if acc, ok := accounts[m.DecisionKey()]; ok {
+		return acc, true
+	}
+	if m.ToolAccountID == 0 {
+		if acc, ok := accounts[m.Account]; ok {
+			return acc, true
+		}
+	}
+	return QuotaAccount{}, false
+}
+
 func (a Arbiter) isSaturatedModel(m AvailableModel, accounts map[string]QuotaAccount) bool {
-	acc, ok := accounts[m.Account]
+	acc, ok := a.quotaAccountOf(m, accounts)
 	if !ok {
 		return false
 	}
@@ -67,17 +79,44 @@ func hasAllCapabilities(have, req map[string]bool) bool {
 	return true
 }
 
-func (a Arbiter) zdrExcluded(provider string) bool {
-	return a.ZDROnly && !a.ZDRAllowed[strings.ToLower(strings.TrimSpace(provider))]
+func (a Arbiter) hasFlag(flags map[string]bool, m AvailableModel) bool {
+	if flags[m.DecisionKey()] {
+		return true
+	}
+	if m.ToolAccountID > 0 {
+		return flags[canonicalProvider(m.Account)] || flags[m.Account]
+	}
+	return flags[m.Account]
 }
 
-func (a Arbiter) keepsOut(provider string) bool {
-	return a.Suspended[provider] || a.ManualOnly[provider] || a.Unknown[provider] || a.Supervised[provider] ||
-		a.zdrExcluded(provider) || a.LocalUnavailable[provider] != "" || a.QuotaPaused[provider]
+func (a Arbiter) localUnavailableOf(m AvailableModel) string {
+	if r := a.LocalUnavailable[m.DecisionKey()]; r != "" {
+		return r
+	}
+	if r := a.LocalUnavailable[canonicalProvider(m.Account)]; r != "" {
+		return r
+	}
+	return a.LocalUnavailable[m.Account]
 }
 
-func (a Arbiter) tierOf(provider string) BillingTier {
-	if t, ok := a.AccountTiers[strings.ToLower(strings.TrimSpace(provider))]; ok {
+func (a Arbiter) zdrExcluded(m AvailableModel) bool {
+	if !a.ZDROnly {
+		return false
+	}
+	return !a.hasFlag(a.ZDRAllowed, m)
+}
+
+func (a Arbiter) keepsOut(m AvailableModel) bool {
+	return a.hasFlag(a.Suspended, m) || a.hasFlag(a.ManualOnly, m) || a.hasFlag(a.Unknown, m) ||
+		a.hasFlag(a.Supervised, m) || a.zdrExcluded(m) || a.localUnavailableOf(m) != "" ||
+		a.hasFlag(a.QuotaPaused, m)
+}
+
+func (a Arbiter) tierOf(m AvailableModel) BillingTier {
+	if t, ok := a.AccountTiers[m.DecisionKey()]; ok {
+		return NormalizeBillingTier(t, "")
+	}
+	if t, ok := a.AccountTiers[canonicalProvider(m.Account)]; ok {
 		return NormalizeBillingTier(t, "")
 	}
 	return BillingTierPaid
@@ -93,7 +132,7 @@ func (a Arbiter) compareCandidates(mi, mj AvailableModel, pi, pj LaunchPlace, ra
 	if satI != satJ {
 		return satI - satJ
 	}
-	ti, tj := a.tierOf(mi.Account), a.tierOf(mj.Account)
+	ti, tj := a.tierOf(mi), a.tierOf(mj)
 	if ri, rj := billingTierRank(ti), billingTierRank(tj); ri != rj {
 		return ri - rj
 	}
@@ -106,7 +145,7 @@ func (a Arbiter) compareCandidates(mi, mj AvailableModel, pi, pj LaunchPlace, ra
 			return uj - ui
 		}
 		if ui == 1 {
-			if c := turnsBefore(a.lastLaunchOf(mi.Account), a.lastLaunchOf(mj.Account)); c != 0 {
+			if c := turnsBefore(a.lastLaunchOf(mi), a.lastLaunchOf(mj)); c != 0 {
 				return c
 			}
 		}
@@ -153,8 +192,8 @@ func turnsBefore(i, j time.Time) int {
 	}
 }
 
-func (a Arbiter) lastLaunchOf(provider string) time.Time {
-	return a.LastLaunch[strings.ToLower(strings.TrimSpace(provider))]
+func (a Arbiter) lastLaunchOf(m AvailableModel) time.Time {
+	return a.LastLaunch[m.DecisionKey()]
 }
 
 func rankDistance(m AvailableModel, rank int) int {
@@ -171,7 +210,7 @@ func (a Arbiter) Category(models []AvailableModel, rank int, requiredCaps map[st
 	top := rank + a.RankTolerance
 	var out []AvailableModel
 	for _, m := range models {
-		if a.keepsOut(m.Account) {
+		if a.keepsOut(m) {
 			continue
 		}
 		if m.Rank <= 0 {
@@ -233,7 +272,7 @@ func (a Arbiter) Fallback(
 	}
 	var neighbors []AvailableModel
 	for _, m := range models {
-		if a.keepsOut(m.Account) {
+		if a.keepsOut(m) {
 			continue
 		}
 		if m.LevelsServed.Computed() && !m.ServesAny() {

@@ -57,12 +57,8 @@ func (s *Service) buildCreditFailoverArbiter(ctx context.Context, ownerID int64,
 // the marks and the pauses it reads are theirs, never those of the account left.
 func creditArbiter(arbiterCtx creditFailoverArbiterContext, inputs *creditFailoverInputs, accounts []domain.ToolAccount, now time.Time) domain.Arbiter {
 	arbiter := domain.NewDefaultArbiter()
-	for _, acc := range accounts {
-		if acc.ManualOnly {
-			arbiter.ManualOnly[acc.Provider] = true
-		}
-	}
-	arbiter.Suspended = domain.SuspendedProviders(accounts)
+	arbiter.ManualOnly = domain.ManualOnlyAccounts(accounts)
+	arbiter.Suspended = domain.SuspendedAccounts(accounts)
 	arbiter.Unknown = domain.UnknownFillings(accounts, inputs.quotas, now)
 	arbiter.PreferredTools = domain.PreferredToolsOf(accounts)
 	arbiter.LastLaunch = arbiterCtx.lastLaunch
@@ -117,7 +113,7 @@ func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlocke
 	}
 	inst, model := pickFailoverTarget(
 		creditArbiter(arbiterCtx, inputs, targets.Accounts, now).ForProject(c.project, targets.Accounts), catalog,
-		domain.QuotasByProvider(targets.Accounts, inputs.quotas), arbiterCtx.lastSwitchByProv, targets,
+		domain.QuotasBySubscription(targets.Accounts, inputs.quotas), arbiterCtx.lastSwitchByProv, targets,
 		c.tool, rank, c.cause, now,
 	)
 	// No successor in a project the owner has not approved.
@@ -170,9 +166,22 @@ func pickFailoverTarget(
 		available = append(available, m)
 	}
 
-	quotaAccounts := make(map[string]domain.QuotaAccount, len(quotasByProv))
-	for prov, windows := range quotasByProv {
-		quotaAccounts[prov] = orchestrationapp.BuildQuotaAccount(prov, windows, now)
+	quotaAccounts := make(map[string]domain.QuotaAccount, len(quotasByProv)+len(targets.Accounts))
+	provByKey := make(map[string]string, len(targets.Accounts))
+	for _, acc := range targets.Accounts {
+		key := domain.SubscriptionKey(acc.ID, acc.Provider)
+		provByKey[key] = acc.Provider
+		quotaAccounts[key] = orchestrationapp.BuildQuotaAccount(acc.Provider, quotasByProv[key], now)
+	}
+	for key, windows := range quotasByProv {
+		if _, exists := quotaAccounts[key]; exists {
+			continue
+		}
+		prov := provByKey[key]
+		if prov == "" {
+			prov = key
+		}
+		quotaAccounts[key] = orchestrationapp.BuildQuotaAccount(prov, windows, now)
 	}
 	choice := arbiter.ChooseCreditSwitchTarget(available, quotaAccounts, quotasByProv, lastSwitchByProv, rank, cause, now)
 	if choice == nil {

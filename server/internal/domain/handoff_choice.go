@@ -29,10 +29,17 @@ func HandoffLaunchChoice(namesExplicitChoice bool) string {
 // StoredChoiceNeedsArbitration reports whether a handoff's stored setup must be
 // arbitrated again when it is replayed: it came from the arbitration, and its
 // subscription has been set aside since (suspended, or paused after a refusal).
-// A setup the requester imposed is kept as it is; the launch checks refuse it.
-func StoredChoiceNeedsArbitration(choice, provider string, accounts []ToolAccount, now time.Time) bool {
+// When accountID is known, that subscription decides alone; otherwise its
+// provider does. A setup the requester imposed is kept as it is; the launch
+// checks refuse it.
+func StoredChoiceNeedsArbitration(choice string, accountID *int64, provider string, accounts []ToolAccount, now time.Time) bool {
 	if choice != ChoiceOdea {
 		return false
+	}
+	if accountID != nil && *accountID > 0 {
+		if acc, ok := indexToolAccounts(accounts)[*accountID]; ok {
+			return acc.Suspended || accountQuotaPaused(acc, now)
+		}
 	}
 	prov := strings.ToLower(strings.TrimSpace(provider))
 	if prov == "" {

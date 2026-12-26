@@ -120,6 +120,7 @@ type handoffArbitrationResult struct {
 	model           string
 	effort          string
 	provider        string
+	accountID       int64
 	levelReason     string
 	arbitrated      bool
 	saturated       bool
@@ -190,6 +191,7 @@ func (s *Service) arbitrateHandoffLaunch(
 		model:           strings.TrimSpace(arbChoice.Model.ID),
 		effort:          arbChoice.Model.Effort,
 		provider:        strings.ToLower(strings.TrimSpace(arbChoice.Model.Account)),
+		accountID:       arbChoice.Model.ToolAccountID,
 		levelReason:     arbChoice.Unavailable,
 		arbitrated:      true,
 		saturated:       arbChoice.Saturated,
@@ -313,14 +315,16 @@ func (s *Service) prepareHandoffLaunch(
 		choice.Model = &m
 	}
 	arbitratedProvider := arb.provider
-	if reqModel == "" && domain.NeedsZDRModel(project.marks, targetTool, finalModel, project.machine, project.accounts) {
-		var zdrErr error
-		finalModel, finalReasoning, arbitratedProvider, zdrErr = s.applyHandoffZDRChoice(
-			ctx, sess.OwnerUserID, targetRank, project, targetTool, finalModel, finalReasoning, arbitratedProvider, setChoiceModel,
-		)
-		if zdrErr != nil {
-			return preparedHandoff{}, zdrErr
-		}
+	var arbitratedAccountID *int64
+	if arb.accountID > 0 {
+		id := arb.accountID
+		arbitratedAccountID = &id
+	}
+	finalModel, finalReasoning, arbitratedProvider, arbitratedAccountID, err = s.applyHandoffZDRChoice(
+		ctx, sess.OwnerUserID, targetRank, project, reqModel, targetTool, finalModel, finalReasoning, arbitratedProvider, arbitratedAccountID, setChoiceModel,
+	)
+	if err != nil {
+		return preparedHandoff{}, err
 	}
 	if err := s.checkHandoffToolNotSuspended(ctx, sess, targetTool); err != nil {
 		return preparedHandoff{}, err
@@ -328,7 +332,7 @@ func (s *Service) prepareHandoffLaunch(
 	if ref := domain.CheckProjectTool(project.marks, targetTool, project.machine, project.accounts); ref != nil {
 		return preparedHandoff{}, ref
 	}
-	quad, qErr := s.prepareHandoffQuadruplet(ctx, in.ActorKind, sess, reqTool, reqModel, targetTool, finalModel, arbitratedProvider, project)
+	quad, qErr := s.prepareHandoffQuadruplet(ctx, in.ActorKind, sess, reqTool, reqModel, targetTool, finalModel, arbitratedProvider, arbitratedAccountID, project)
 	if qErr != nil {
 		return preparedHandoff{}, qErr
 	}

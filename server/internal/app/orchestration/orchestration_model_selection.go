@@ -122,16 +122,14 @@ func buildModelSelectionAccountViews(accounts []domain.ToolAccount, quotas []dom
 			instByAcc[*inst.ToolAccountID] = append(instByAcc[*inst.ToolAccountID], inst)
 		}
 	}
-	quotaAccounts := make(map[string]domain.QuotaAccount, len(accounts))
+	quotaAccounts := make(map[string]domain.QuotaAccount, len(accounts)*2)
 	quotasByProv := make(map[string][]domain.QuotaWindow)
 	arb := domain.NewDefaultArbiter()
 	accViews := make([]ToolAccountView, 0, len(accounts))
 	for _, acc := range accounts {
-		if acc.ManualOnly {
-			arb.ManualOnly[acc.Provider] = true
-		}
 		quotasByProv[acc.Provider] = append(quotasByProv[acc.Provider], quotasByAcc[acc.ID]...)
-		qa := BuildQuotaAccount(acc.Provider, quotasByAcc[acc.ID], now)
+		qa := buildSingleQuotaAccount(acc.Provider, quotasByAcc[acc.ID], now)
+		quotaAccounts[domain.SubscriptionKey(acc.ID, acc.Provider)] = qa
 		scopesView := make(map[string]ScopeFillingView, len(qa.Scopes))
 		for sc, sub := range qa.Scopes {
 			scopesView[sc] = ScopeFillingView{Filling: shownFilling(sub.Filling()), Saturated: sub.IsSaturated()}
@@ -150,9 +148,12 @@ func buildModelSelectionAccountViews(accounts []domain.ToolAccount, quotas []dom
 			State:          state,
 		})
 	}
-	arb.Suspended = domain.SuspendedProviders(accounts)
+	arb.ManualOnly = domain.ManualOnlyAccounts(accounts)
+	arb.Suspended = domain.SuspendedAccounts(accounts)
 	arb.Unknown = domain.UnknownFillings(accounts, quotas, now)
 	arb.PreferredTools = domain.PreferredToolsOf(accounts)
+	arb.AccountTiers = domain.BillingTiersOf(accounts)
+	arb.QuotaPaused = domain.QuotaPausedProviders(accounts, now)
 	for prov, wins := range quotasByProv {
 		quotaAccounts[prov] = BuildQuotaAccount(prov, wins, now)
 	}

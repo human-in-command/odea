@@ -22,6 +22,7 @@ type arbitrationBoard struct {
 	choices      []domain.LevelModelChoice
 	overrides    []domain.UserLevelOverride
 	quotasByProv map[string][]domain.QuotaWindow
+	quotasByKey  map[string][]domain.QuotaWindow
 	accounts     map[string]domain.QuotaAccount
 	arb          domain.Arbiter
 	// catalog is every model the grid ranks here, models those a launch may take.
@@ -40,7 +41,7 @@ func (s *Service) loadArbitrationBoard(ctx context.Context, ownerUserID int64, i
 func (b *arbitrationBoard) pick(rank int) (*domain.ArbitrationChoice, string) {
 	choice := b.arb.Choose(b.models, b.accounts, rank, nil)
 	saturated := func(m domain.AvailableModel) bool {
-		return b.accounts[m.Account].IsSaturatedFor(domain.ScopesForModel(m.Tool, m.ID, m.Account))
+		return b.arb.IsSaturatedModel(m, b.accounts)
 	}
 	if choice != nil && !saturated(choice.Model) {
 		return choice, "best_quota"
@@ -76,7 +77,11 @@ func (b *arbitrationBoard) forProject(installations []domain.Installation, proje
 // spentCredit is the window that leaves a model's subscription without credit, nil when
 // it has some.
 func (b *arbitrationBoard) spentCredit(m domain.AvailableModel) *domain.QuotaWindow {
-	return domain.CreditExhausted(b.quotasByProv[m.Account], domain.ScopesForModel(m.Tool, m.ID, m.Account), b.now)
+	wins, ok := b.quotasByKey[m.DecisionKey()]
+	if !ok && m.ToolAccountID == 0 {
+		wins = b.quotasByProv[m.Account]
+	}
+	return domain.CreditExhausted(wins, domain.ScopesForModel(m.Tool, m.ID, m.Account), b.now)
 }
 
 // automaticPick is what a launch that names no tool takes: pick, or nothing when the
@@ -415,6 +420,10 @@ func (s *Service) launchArbitrateUnsetToolModel(ctx context.Context, actorKind d
 			sel.Tool = choice.Model.Tool
 			sel.Model = choice.Model.ID
 			sel.Provider = strings.ToLower(strings.TrimSpace(choice.Model.Account))
+			if choice.Model.ToolAccountID > 0 {
+				id := choice.Model.ToolAccountID
+				sel.AccountID = &id
+			}
 			if sel.effort == "" {
 				sel.effort = choice.Model.Effort
 			}
@@ -470,6 +479,10 @@ func (s *Service) launchPickZDRModel(ctx context.Context, rc launchRefusalContex
 	if p := strings.ToLower(strings.TrimSpace(choice.Model.Account)); p != "" {
 		sel.Provider = p
 	}
+	if choice.Model.ToolAccountID > 0 {
+		id := choice.Model.ToolAccountID
+		sel.AccountID = &id
+	}
 	if choice.Unavailable != "" {
 		sel.levelReason = choice.Unavailable
 	}
@@ -493,6 +506,10 @@ func (s *Service) launchPickDeclaredToolModel(ctx context.Context, ownerUserID i
 		sel.Model = choice.Model.ID
 		if p := strings.ToLower(strings.TrimSpace(choice.Model.Account)); p != "" {
 			sel.Provider = p
+		}
+		if choice.Model.ToolAccountID > 0 {
+			id := choice.Model.ToolAccountID
+			sel.AccountID = &id
 		}
 		if sel.effort == "" {
 			sel.effort = choice.Model.Effort

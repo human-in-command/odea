@@ -273,6 +273,13 @@ func FilterInstallationsForTried(installations []Installation, tried []TriedAtte
 			// Every link of this installation was tried: it leaves the snapshot.
 			continue
 		}
+		if len(inst.Accounts) == 0 && inst.ToolAccountID != nil && dropAcc[*inst.ToolAccountID] {
+			continue
+		}
+		if cp.ToolAccountID != nil && dropAcc[*cp.ToolAccountID] && len(cp.Accounts) > 0 {
+			id := cp.Accounts[0].ToolAccountID
+			cp.ToolAccountID = &id
+		}
 		out = append(out, cp)
 	}
 	return out
@@ -356,8 +363,9 @@ func FilterModelsForTried(models []AvailableModel, accounts []ToolAccount, insta
 }
 
 // modelServableOnMachine reports whether some installation of the machine links the
-// model's provider to an account that was not tried at account level and did not
-// try this exact model (model_gone), and that still declares the model.
+// model's subscription (or provider when unbound) to an account that was not tried
+// at account level and did not try this exact model (model_gone), and that still
+// declares the model.
 func modelServableOnMachine(m AvailableModel, installations []Installation, accByID map[int64]ToolAccount, triedModel map[int64]map[string]bool) bool {
 	prov := strings.ToLower(strings.TrimSpace(m.Account))
 	tool := strings.ToLower(strings.TrimSpace(m.Tool))
@@ -365,9 +373,28 @@ func modelServableOnMachine(m AvailableModel, installations []Installation, accB
 		if strings.ToLower(strings.TrimSpace(inst.Tool)) != tool {
 			continue
 		}
+		if len(inst.Accounts) == 0 {
+			if inst.ToolAccountID == nil {
+				continue
+			}
+			a, ok := accByID[*inst.ToolAccountID]
+			if !ok || strings.ToLower(strings.TrimSpace(a.Provider)) != prov {
+				continue
+			}
+			if m.ToolAccountID > 0 && a.ID != m.ToolAccountID {
+				continue
+			}
+			if models := triedModel[a.ID]; models != nil && models[modelKey(m.ID)] {
+				continue
+			}
+			return true
+		}
 		for _, ia := range inst.Accounts {
 			a, ok := accByID[ia.ToolAccountID]
 			if !ok || strings.ToLower(strings.TrimSpace(a.Provider)) != prov {
+				continue
+			}
+			if m.ToolAccountID > 0 && a.ID != m.ToolAccountID {
 				continue
 			}
 			if models := triedModel[a.ID]; models != nil && models[modelKey(m.ID)] {

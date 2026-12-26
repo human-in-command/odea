@@ -20,10 +20,14 @@ func TestSuspendedProvidersIsPerProvider(t *testing.T) {
 	if !got["anthropic"] || got["openai"] || len(got) != 1 {
 		t.Fatalf("want only anthropic suspended, got %v", got)
 	}
-	// One flagged account is enough: the provider is out of play.
+	// One flagged account leaves its unmarked sibling active: the provider is
+	// not wholly suspended until every subscription at that provider is suspended.
 	partial := []ToolAccount{{ID: 2, Provider: "openai"}, {ID: 3, Provider: "OpenAI", Suspended: true}}
-	if !SuspendedProviders(partial)["openai"] {
-		t.Fatal("a provider with a suspended account must be suspended")
+	if SuspendedProviders(partial)["openai"] {
+		t.Fatal("an active sibling subscription must keep the provider out of SuspendedProviders")
+	}
+	if !SuspendedAccounts(partial)[SubscriptionKey(3, "openai")] || SuspendedAccounts(partial)[SubscriptionKey(2, "openai")] {
+		t.Fatal("only the suspended subscription must appear in SuspendedAccounts")
 	}
 }
 

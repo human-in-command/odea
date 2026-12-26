@@ -216,24 +216,38 @@ func singleAccountHasRoomForCause(windows []QuotaWindow, scopes []string, cause 
 }
 
 // RecentCreditSwitch records one recent automatic switch toward a target
-// provider, used to enforce CreditTargetCooldown per target provider.
+// subscription (and its provider), used to enforce CreditTargetCooldown per
+// target subscription.
 type RecentCreditSwitch struct {
-	TargetProvider string
-	SwitchedAt     time.Time
+	TargetProvider  string
+	TargetAccountID int64
+	SwitchedAt      time.Time
 }
 
 // LatestCreditSwitchByProvider returns the most recent switch timestamp per
-// target provider within CreditTargetCooldown ending at now.
+// target subscription (keyed by SubscriptionKey when TargetAccountID > 0, and
+// per provider for switches without a recorded account) within
+// CreditTargetCooldown ending at now.
 func LatestCreditSwitchByProvider(switches []RecentCreditSwitch, now time.Time) map[string]time.Time {
 	out := make(map[string]time.Time)
 	cutoff := now.Add(-CreditTargetCooldown)
+	record := func(key string, at time.Time) {
+		if key == "" {
+			return
+		}
+		if prev, ok := out[key]; !ok || at.After(prev) {
+			out[key] = at
+		}
+	}
 	for _, sw := range switches {
 		prov := strings.ToLower(strings.TrimSpace(sw.TargetProvider))
-		if prov == "" || sw.SwitchedAt.IsZero() || sw.SwitchedAt.After(now) || !sw.SwitchedAt.After(cutoff) {
+		if (prov == "" && sw.TargetAccountID <= 0) || sw.SwitchedAt.IsZero() || sw.SwitchedAt.After(now) || !sw.SwitchedAt.After(cutoff) {
 			continue
 		}
-		if prev, ok := out[prov]; !ok || sw.SwitchedAt.After(prev) {
-			out[prov] = sw.SwitchedAt
+		if sw.TargetAccountID > 0 {
+			record(SubscriptionKey(sw.TargetAccountID, prov), sw.SwitchedAt)
+		} else if prov != "" {
+			record(prov, sw.SwitchedAt)
 		}
 	}
 	return out
@@ -443,8 +457,12 @@ func (a Arbiter) ChooseCreditSwitchTarget(
 	tierOfCandidate := make(map[int]BillingTier)
 	for _, m := range available {
 		scopes := a.scopesOf(m)
-		windows := windowsByProvider[m.Account]
-		tier := a.tierOf(m.Account)
+		key := m.DecisionKey()
+		windows := windowsByProvider[key]
+		if len(windows) == 0 && m.ToolAccountID == 0 {
+			windows = windowsByProvider[m.Account]
+		}
+		tier := a.tierOf(m)
 		// A local or free subscription that cannot be measured is accepted: it
 		// has no quota to run out of. Pause and repeated failures are already
 		// out of the candidates (Arbiter.keepsOut, the failing providers).
@@ -452,8 +470,13 @@ func (a Arbiter) ChooseCreditSwitchTarget(
 		if !unmeasured && !CreditHasRoomForCause(windows, scopes, cause, now) {
 			continue
 		}
-		provKey := strings.ToLower(strings.TrimSpace(m.Account))
-		ready := unmeasured || CreditTargetReady(windows, scopes, lastSwitchByProvider[provKey], now)
+		lastSwitch := lastSwitchByProvider[key]
+		if m.ToolAccountID > 0 {
+			if provSwitch := lastSwitchByProvider[canonicalProvider(m.Account)]; provSwitch.After(lastSwitch) {
+				lastSwitch = provSwitch
+			}
+		}
+		ready := unmeasured || CreditTargetReady(windows, scopes, lastSwitch, now)
 		if tier == BillingTierPaid && !ready {
 			continue // the paid tier keeps today's cooldown
 		}

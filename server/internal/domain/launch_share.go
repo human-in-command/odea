@@ -17,24 +17,34 @@ const NearlyFull = 90.0
 // in the last hour of a window.
 const minPaceTimeLeft = time.Hour
 
-// ProviderLastLaunch is the date of the last launch on one provider, read from
-// the launches already recorded.
+// ProviderLastLaunch is the date of the last launch on one subscription (or
+// provider when AccountID is 0), read from the launches already recorded.
 type ProviderLastLaunch struct {
-	Provider string
-	At       time.Time
+	Provider  string
+	AccountID int64
+	At        time.Time
 }
 
-// LastLaunchByProvider maps each provider to the date of its last launch, so free
-// subscriptions without a reading take turns between launches (#970).
+// LastLaunchByProvider maps each subscription (and each provider for launches
+// without an AccountID) to the date of its last launch, so free subscriptions
+// without a reading take turns between launches (#970).
 func LastLaunchByProvider(launches []ProviderLastLaunch) map[string]time.Time {
 	out := make(map[string]time.Time, len(launches))
+	record := func(key string, at time.Time) {
+		if key == "" {
+			return
+		}
+		if prev, ok := out[key]; !ok || at.After(prev) {
+			out[key] = at
+		}
+	}
 	for _, l := range launches {
 		prov := strings.ToLower(strings.TrimSpace(l.Provider))
-		if prov == "" {
-			continue
+		if l.AccountID > 0 {
+			record(SubscriptionKey(l.AccountID, prov), l.At)
 		}
-		if at, ok := out[prov]; !ok || l.At.After(at) {
-			out[prov] = l.At
+		if prov != "" {
+			record(prov, l.At)
 		}
 	}
 	return out
@@ -246,12 +256,33 @@ func (a Arbiter) PlaceOf(provider string, scopes []string, accounts map[string]Q
 }
 
 func (a Arbiter) placeOfModel(m AvailableModel, accounts map[string]QuotaAccount) LaunchPlace {
-	return a.PlaceOf(m.Account, a.scopesOf(m), accounts)
+	acc, ok := a.quotaAccountOf(m, accounts)
+	if !ok {
+		return LaunchPlace{tier: tierUnread}
+	}
+	scopes := a.scopesOf(m)
+	filling, known := acc.FillingFor(scopes)
+	if !known {
+		return LaunchPlace{tier: tierUnread}
+	}
+	pace, _ := acc.PaceFor(scopes)
+	place := LaunchPlace{tier: tierRoom, score: pace}
+	switch {
+	case filling >= SaturationThreshold:
+		place.tier = tierFull
+	case filling >= NearlyFull:
+		place.tier = tierNearlyFull
+	}
+	return place
 }
 
 // fillingOfModel is nil without a reading.
 func (a Arbiter) fillingOfModel(m AvailableModel, accounts map[string]QuotaAccount) *float64 {
-	f, known := accounts[m.Account].FillingFor(a.scopesOf(m))
+	acc, ok := a.quotaAccountOf(m, accounts)
+	if !ok {
+		return nil
+	}
+	f, known := acc.FillingFor(a.scopesOf(m))
 	if !known {
 		return nil
 	}
@@ -260,7 +291,11 @@ func (a Arbiter) fillingOfModel(m AvailableModel, accounts map[string]QuotaAccou
 
 // paceOfModel is nil without a reading.
 func (a Arbiter) paceOfModel(m AvailableModel, accounts map[string]QuotaAccount) *float64 {
-	p, known := accounts[m.Account].PaceFor(a.scopesOf(m))
+	acc, ok := a.quotaAccountOf(m, accounts)
+	if !ok {
+		return nil
+	}
+	p, known := acc.PaceFor(a.scopesOf(m))
 	if !known {
 		return nil
 	}

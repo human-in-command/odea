@@ -48,9 +48,25 @@ func declaresQuotaReading(capabilities []byte) bool {
 	return present
 }
 
-// UnknownFillings marks the providers whose filling is unknown. The only subscription of
-// its owner is left out, since there is nothing to choose; not a pay-per-use account,
-// which is never spent by surprise. So is everything before any account is declared.
+// AccountFillingUnknown keeps unmeasured paid subscriptions out of automatic choice (#2323).
+func AccountFillingUnknown(acc ToolAccount, totalAccounts int, quotas []QuotaWindow, now time.Time) bool {
+	tier := EffectiveAccountBillingTier(acc)
+	if tier == BillingTierLocal {
+		return false
+	}
+	if tier == BillingTierFree && acc.AutoPick {
+		return false
+	}
+	if FillingKnown(acc, quotas, now) {
+		return false
+	}
+	if totalAccounts == 1 && acc.Type != AccountTypeAPI {
+		return false
+	}
+	return true
+}
+
+// UnknownFillings marks each subscription whose filling is unknown.
 func UnknownFillings(accounts []ToolAccount, quotas []QuotaWindow, now time.Time) map[string]bool {
 	out := make(map[string]bool)
 	if len(accounts) == 0 {
@@ -61,31 +77,65 @@ func UnknownFillings(accounts []ToolAccount, quotas []QuotaWindow, now time.Time
 			out[prov] = !readProviders[prov]
 		}
 	}
-	perUse := false
-	owned := make(map[string]bool)
+	unknownByProv := make(map[string]bool)
+	knownByProv := make(map[string]bool)
 	for _, acc := range accounts {
-		prov := strings.ToLower(strings.TrimSpace(acc.Provider))
-		owned[prov] = true
-		out[prov] = true
-		perUse = perUse || acc.Type == "api"
+		prov := canonicalProvider(acc.Provider)
+		if AccountFillingUnknown(acc, len(accounts), quotas, now) {
+			out[SubscriptionKey(acc.ID, acc.Provider)] = true
+			if prov != "" {
+				unknownByProv[prov] = true
+			}
+		} else if prov != "" {
+			knownByProv[prov] = true
+		}
 	}
-	for _, acc := range accounts {
-		prov := strings.ToLower(strings.TrimSpace(acc.Provider))
-		tier := EffectiveAccountBillingTier(acc)
-		if tier == BillingTierLocal ||
-			(tier == BillingTierFree && acc.AutoPick) ||
-			FillingKnown(acc, quotas, now) ||
-			(len(owned) == 1 && !perUse) {
+	for prov := range unknownByProv {
+		if !knownByProv[prov] {
+			out[prov] = true
+		} else {
 			delete(out, prov)
 		}
+	}
+	for prov := range knownByProv {
+		delete(out, prov)
 	}
 	return out
 }
 
 // FirstPickable is the installation taken when no model of the level can be: the first one
-// Odea may pick by itself; -1 for none. keptOut lists the providers only a named tool takes.
+// Odea may pick by itself; -1 for none. keptOut lists the subscriptions (keyed by
+// SubscriptionKey or provider) only a named tool takes.
 func FirstPickable(insts []Installation, accounts []ToolAccount, keptOut map[string]bool) int {
+	byID := indexToolAccounts(accounts)
+	accountKeptOut := func(id int64, prov string) bool {
+		return keptOut[SubscriptionKey(id, prov)] || keptOut[prov]
+	}
 	for i, inst := range insts {
+		if len(inst.Accounts) > 0 {
+			pickable := false
+			for _, ia := range inst.Accounts {
+				prov := canonicalProvider(ia.Provider)
+				if acc, ok := byID[ia.ToolAccountID]; ok {
+					prov = canonicalProvider(acc.Provider)
+				}
+				if !accountKeptOut(ia.ToolAccountID, prov) {
+					pickable = true
+					break
+				}
+			}
+			if pickable {
+				return i
+			}
+			continue
+		}
+		if inst.ToolAccountID != nil {
+			prov := InstallationProvider(inst, accounts)
+			if accountKeptOut(*inst.ToolAccountID, prov) {
+				continue
+			}
+			return i
+		}
 		if keptOut[InstallationProvider(inst, accounts)] {
 			continue
 		}

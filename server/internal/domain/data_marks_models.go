@@ -103,7 +103,7 @@ func NeedsZDRModel(p ProjectMarks, tool, modelID string, insts []Installation, a
 		return false
 	}
 	norm := NormalizeToolAlias(strings.TrimSpace(tool))
-	accProvByID := accountProvidersByID(accounts)
+	accByID := indexToolAccounts(accounts)
 	for _, inst := range insts {
 		if !strings.EqualFold(NormalizeToolAlias(inst.Tool), norm) {
 			continue
@@ -112,7 +112,11 @@ func NeedsZDRModel(p ProjectMarks, tool, modelID string, insts []Installation, a
 			return true
 		}
 		for _, ia := range inst.Accounts {
-			if !providerZDR(accProvByID[ia.ToolAccountID], accounts) {
+			if acc, ok := accByID[ia.ToolAccountID]; ok {
+				if !accountZDR(acc) {
+					return true
+				}
+			} else if !providerZDR(ia.Provider, accounts) {
 				return true
 			}
 		}
@@ -125,7 +129,7 @@ func CheckProjectModel(p ProjectMarks, tool, modelID string, insts []Installatio
 		return nil
 	}
 	norm := NormalizeToolAlias(strings.TrimSpace(tool))
-	accProvByID := accountProvidersByID(accounts)
+	accByID := indexToolAccounts(accounts)
 	if p.ClientZDR && NeedsZDRModel(p, tool, modelID, insts, accounts) {
 		return Conflict(
 			CodeClientZDRRequired,
@@ -133,7 +137,7 @@ func CheckProjectModel(p ProjectMarks, tool, modelID string, insts []Installatio
 			"Name a model with --model, or a level with --level: Odea then picks a ZDR one.",
 		)
 	}
-	if ref := supervisedOwnPickRefusal(p, tool, norm, modelID, insts, accProvByID, accounts); ref != nil {
+	if ref := supervisedOwnPickRefusal(p, tool, norm, modelID, insts, accByID, accounts); ref != nil {
 		return ref
 	}
 	if isToolOwnPick(modelID) {
@@ -142,13 +146,76 @@ func CheckProjectModel(p ProjectMarks, tool, modelID string, insts []Installatio
 	if ref := declaredNotZDRModelRefusal(p, tool, modelID, norm, insts); ref != nil {
 		return ref
 	}
+	if matched := boundModelAccounts(norm, modelID, insts, accByID); len(matched) > 0 {
+		return modelAccountsRefusal(p, tool, modelID, matched)
+	}
 	if ref := modelProviderRefusal(p, tool, modelID, modelProviders(norm, modelID, insts, accounts), accounts); ref != nil {
 		return ref
 	}
 	return nil
 }
 
-func supervisedOwnPickRefusal(p ProjectMarks, tool, norm, modelID string, insts []Installation, accProvByID map[int64]string, accounts []ToolAccount) *Refusal {
+func boundModelAccounts(normTool, modelID string, insts []Installation, accByID map[int64]ToolAccount) []ToolAccount {
+	if BareModelID(modelID) == "" {
+		return nil
+	}
+	var out []ToolAccount
+	seen := make(map[int64]bool)
+	for _, inst := range insts {
+		if !strings.EqualFold(NormalizeToolAlias(inst.Tool), normTool) {
+			continue
+		}
+		for _, ia := range inst.Accounts {
+			if len(ia.Models) == 0 || seen[ia.ToolAccountID] {
+				continue
+			}
+			if !declaredListMatchesModel(declaredModelsFromArray(ia.Models), modelID) {
+				continue
+			}
+			if acc, ok := accByID[ia.ToolAccountID]; ok {
+				seen[ia.ToolAccountID] = true
+				out = append(out, acc)
+			}
+		}
+	}
+	return out
+}
+
+func modelAccountsRefusal(p ProjectMarks, tool, modelID string, matched []ToolAccount) *Refusal {
+	hasZDR, hasUnsup := false, false
+	for _, acc := range matched {
+		if p.acceptsAccount(acc) {
+			return nil
+		}
+		if accountZDR(acc) {
+			hasZDR = true
+		}
+		if !acc.Supervised {
+			hasUnsup = true
+		}
+	}
+	if p.ClientZDR && !hasZDR {
+		return Conflict(
+			CodeClientZDRRequired,
+			fmt.Sprintf("%s works for a client under zero data retention: it only runs on subscriptions marked as ZDR, and the subscription behind model %s on %s is not.", p.label(), modelID, tool),
+			markZDRAdvice,
+		)
+	}
+	if p.NoSupervised && !hasUnsup {
+		return Conflict(
+			CodeSupervisedRefused,
+			fmt.Sprintf("%s is set to \"No supervised subscription\", and the subscription behind model %s on %s is supervised by a company.", p.label(), modelID, tool),
+			"Use a model on a subscription that is not supervised. Only the owner changes the setting, in Projects.",
+		)
+	}
+	return Conflict(
+		CodeClientZDRRequired,
+		fmt.Sprintf("%s works for a client under zero data retention: it only runs on subscriptions marked as ZDR, and the subscription behind model %s on %s is not.", p.label(), modelID, tool),
+		markZDRAdvice,
+	)
+}
+
+func supervisedOwnPickRefusal(p ProjectMarks, tool, norm, modelID string, insts []Installation, accByID map[int64]ToolAccount, accounts []ToolAccount) *Refusal {
 	if !p.NoSupervised || !isToolOwnPick(modelID) {
 		return nil
 	}
@@ -157,7 +224,13 @@ func supervisedOwnPickRefusal(p ProjectMarks, tool, norm, modelID string, insts 
 			continue
 		}
 		for _, ia := range inst.Accounts {
-			if providerSupervised(accProvByID[ia.ToolAccountID], accounts) {
+			supervised := false
+			if acc, ok := accByID[ia.ToolAccountID]; ok {
+				supervised = acc.Supervised
+			} else {
+				supervised = providerSupervised(ia.Provider, accounts)
+			}
+			if supervised {
 				return Conflict(
 					CodeSupervisedRefused,
 					fmt.Sprintf("%s is set to \"No supervised subscription\", and %s would pick its model itself across accounts that include one supervised by a company.", p.label(), tool),
@@ -358,15 +431,16 @@ func declaredModelsNotZDR(list []declaredModel, modelID string) bool {
 }
 
 // ModelsOffered keeps the models of base whose tool is among insts (already reduced by
-// InstallationsForProject) and whose provider account is accepted by p. zdrOnly also
-// leaves out those their tool declares as not ZDR: a client project, or a folder that
-// requires ZDR.
+// InstallationsForProject) and whose subscription (or provider when unbound) is accepted
+// by p. zdrOnly also leaves out those their tool declares as not ZDR: a client project,
+// or a folder that requires ZDR.
 func ModelsOffered(base []AvailableModel, insts []Installation, accounts []ToolAccount, p ProjectMarks, zdrOnly bool) []AvailableModel {
 	byTool := make(map[string][]Installation)
 	for _, inst := range insts {
 		key := strings.ToLower(NormalizeToolAlias(inst.Tool))
 		byTool[key] = append(byTool[key], inst)
 	}
+	accByID := indexToolAccounts(accounts)
 	notZDR := func(tool, id string) bool {
 		for _, inst := range byTool[tool] {
 			if instModelNotZDR(inst, id) {
@@ -381,8 +455,18 @@ func ModelsOffered(base []AvailableModel, insts []Installation, accounts []ToolA
 		if len(byTool[tool]) == 0 || isToolOwnPick(m.ID) {
 			continue
 		}
-		if (p.ClientZDR || p.NoSupervised) && !p.accepts(m.Account, accounts) {
-			continue
+		if p.ClientZDR || p.NoSupervised {
+			if m.ToolAccountID > 0 {
+				if acc, ok := accByID[m.ToolAccountID]; ok {
+					if !p.acceptsAccount(acc) {
+						continue
+					}
+				} else if !p.accepts(m.Account, accounts) {
+					continue
+				}
+			} else if !p.accepts(m.Account, accounts) {
+				continue
+			}
 		}
 		if zdrOnly && notZDR(tool, m.ID) {
 			continue

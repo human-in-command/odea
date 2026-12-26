@@ -409,16 +409,41 @@ func CheckParallelAccountAssignment(tool string, fact ParallelAccountsFact, exis
 	)
 }
 
-// BillingTiersOf maps each provider (lowercase) to its best (lowest-cost)
-// billing tier among the owner's accounts.
+func ManualOnlyAccounts(accounts []ToolAccount) map[string]bool {
+	out := make(map[string]bool)
+	manualByProv := make(map[string]bool)
+	autoByProv := make(map[string]bool)
+	for _, acc := range accounts {
+		prov := canonicalProvider(acc.Provider)
+		if acc.ManualOnly {
+			out[SubscriptionKey(acc.ID, acc.Provider)] = true
+			if prov != "" {
+				manualByProv[prov] = true
+			}
+		} else if prov != "" {
+			autoByProv[prov] = true
+		}
+	}
+	for prov := range manualByProv {
+		if !autoByProv[prov] {
+			out[prov] = true
+		}
+	}
+	return out
+}
+
+// BillingTiersOf maps each subscription to its effective billing tier.
 func BillingTiersOf(accounts []ToolAccount) map[string]BillingTier {
-	out := make(map[string]BillingTier, len(accounts))
+	out := make(map[string]BillingTier, len(accounts)*2)
 	for _, acc := range accounts {
 		prov := strings.ToLower(strings.TrimSpace(acc.Provider))
+		tier := EffectiveAccountBillingTier(acc)
+		if acc.ID > 0 {
+			out[SubscriptionKey(acc.ID, prov)] = tier
+		}
 		if prov == "" {
 			continue
 		}
-		tier := EffectiveAccountBillingTier(acc)
 		if prev, ok := out[prov]; !ok || billingTierRank(tier) < billingTierRank(prev) {
 			out[prov] = tier
 		}
@@ -426,66 +451,83 @@ func BillingTiersOf(accounts []ToolAccount) map[string]BillingTier {
 	return out
 }
 
-// LocalUnavailableOf evaluates local accounts attached to installations against
-// server-side active session counts and returns the refusal reason for each
-// local provider that currently has no usable capacity.
+// LocalUnavailableOf returns the refusal reason for each local subscription
+// with no usable capacity.
 func LocalUnavailableOf(installations []Installation, accounts []ToolAccount, activeByAccount map[int64]int) map[string]string {
 	accByID := make(map[int64]ToolAccount, len(accounts))
-	localProvs := make(map[string]bool)
+	var localAccounts []ToolAccount
 	for _, acc := range accounts {
 		accByID[acc.ID] = acc
 		if EffectiveAccountBillingTier(acc) == BillingTierLocal {
-			if prov := strings.ToLower(strings.TrimSpace(acc.Provider)); prov != "" {
-				localProvs[prov] = true
-			}
+			localAccounts = append(localAccounts, acc)
 		}
 	}
-	if len(localProvs) == 0 {
+	if len(localAccounts) == 0 {
 		return map[string]string{}
 	}
-	usable := make(map[string]bool)
-	reasons := make(map[string]string)
+	usableByID := make(map[int64]bool)
+	reasonByID := make(map[int64]string)
 	for _, inst := range installations {
 		for _, ia := range inst.Accounts {
 			acc, ok := accByID[ia.ToolAccountID]
 			if !ok || EffectiveAccountBillingTier(acc) != BillingTierLocal {
 				continue
 			}
-			prov := strings.ToLower(strings.TrimSpace(acc.Provider))
-			if prov == "" {
-				continue
-			}
 			active := activeByAccount[ia.ToolAccountID]
 			if okCap, reason := LocalAccountHasCapacity(ia, active); okCap {
-				usable[prov] = true
-			} else if reasons[prov] == "" {
-				reasons[prov] = reason
+				usableByID[ia.ToolAccountID] = true
+			} else if reasonByID[ia.ToolAccountID] == "" {
+				reasonByID[ia.ToolAccountID] = reason
 			}
 		}
 	}
 	out := make(map[string]string)
-	for prov := range localProvs {
-		if usable[prov] {
+	usableProv := make(map[string]bool)
+	provReason := make(map[string]string)
+	for _, acc := range localAccounts {
+		prov := canonicalProvider(acc.Provider)
+		if usableByID[acc.ID] {
+			if prov != "" {
+				usableProv[prov] = true
+			}
 			continue
 		}
-		if r := reasons[prov]; r != "" {
-			out[prov] = r
-		} else {
-			out[prov] = "unknown_availability"
+		reason := reasonByID[acc.ID]
+		if reason == "" {
+			reason = "unknown_availability"
+		}
+		out[SubscriptionKey(acc.ID, acc.Provider)] = reason
+		if prov != "" && provReason[prov] == "" {
+			provReason[prov] = reason
+		}
+	}
+	for prov, reason := range provReason {
+		if !usableProv[prov] {
+			out[prov] = reason
 		}
 	}
 	return out
 }
 
-// QuotaPausedProviders reports free-tier providers currently paused after a
-// quota refusal (recorded in account capabilities backoff until a future time).
+// QuotaPausedProviders reports free-tier subscriptions paused after a refusal.
 func QuotaPausedProviders(accounts []ToolAccount, now time.Time) map[string]bool {
 	out := make(map[string]bool)
+	pausedByProv := make(map[string]bool)
+	unpausedByProv := make(map[string]bool)
 	for _, acc := range accounts {
+		prov := canonicalProvider(acc.Provider)
 		if accountQuotaPaused(acc, now) {
-			if prov := strings.ToLower(strings.TrimSpace(acc.Provider)); prov != "" {
-				out[prov] = true
+			out[SubscriptionKey(acc.ID, acc.Provider)] = true
+			if prov != "" {
+				pausedByProv[prov] = true
 			}
+		} else if prov != "" {
+			unpausedByProv[prov] = true
+		}
+	}
+	for prov := range pausedByProv {
+		if !unpausedByProv[prov] {
+			out[prov] = true
 		}
 	}
 	return out

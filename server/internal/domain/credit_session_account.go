@@ -274,7 +274,7 @@ func NewCreditBoard(accounts []ToolAccount, windows []QuotaWindow, outcomes []Pr
 		_, failing := accountFailures[acc.ID]
 		b.byAccount[acc.ID] = CreditState{
 			Windows:        windowsByAccount[acc.ID],
-			SuspendedSince: suspensions.switchesSince(acc, providerSuspensions),
+			SuspendedSince: suspensions.switchesSince(acc),
 			Failing:        failing,
 			ManualOnly:     acc.ManualOnly,
 		}

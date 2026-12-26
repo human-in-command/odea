@@ -170,3 +170,53 @@ func TestFallbackAllowedModelsNeverOffersLocal(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveArbitrableModelsForAccountsExpandsMultipleSubscriptions(t *testing.T) {
+	accounts := []domain.ToolAccount{
+		{ID: 10, Provider: "openrouter", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierPaid, Suspended: true},
+		{ID: 20, Provider: "openrouter", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierPaid},
+		{ID: 30, Provider: "openrouter", Type: domain.AccountTypeAPI, BillingTier: domain.BillingTierPaid},
+	}
+	insts := []domain.Installation{{
+		ID: 1, MachineID: 7, Tool: "opencode",
+		Accounts: []domain.InstallationAccount{
+			{ToolAccountID: 10, Provider: "openrouter", Models: []byte(`["openrouter/openrouter/free"]`)},
+			{ToolAccountID: 20, Provider: "openrouter", Models: []byte(`["openrouter/openrouter/free"]`)},
+			{ToolAccountID: 30, Provider: "openrouter", Models: []byte(`["openrouter/openrouter/free"]`)},
+		},
+	}}
+	got := ResolveArbitrableModelsForAccounts(insts, accounts, nil, nil)
+	seen := make(map[int64]bool)
+	for _, m := range got {
+		if m.Tool == "opencode" && m.ID == domain.OpenRouterFreeRouter {
+			seen[m.ToolAccountID] = true
+		}
+	}
+	if seen[10] || !seen[20] || !seen[30] {
+		t.Fatalf("seen ToolAccountIDs = %v, want 20 and 30 only (10 is suspended)", seen)
+	}
+}
+
+func TestResolveArbitrableModelsIsolatesMultipleLocalEndpoints(t *testing.T) {
+	accounts := []domain.ToolAccount{
+		{ID: 401, Provider: "local", Type: domain.AccountTypeLocal, BillingTier: domain.BillingTierLocal},
+		{ID: 402, Provider: "local", Type: domain.AccountTypeLocal, BillingTier: domain.BillingTierLocal},
+	}
+	insts := []domain.Installation{{
+		ID: 1, MachineID: 7, Tool: "opencode",
+		Accounts: []domain.InstallationAccount{
+			{ToolAccountID: 401, Provider: "local", Models: []byte(`["ep1/qwen4-35b-a3b"]`)},
+			{ToolAccountID: 402, Provider: "local", Models: []byte(`["ep2/qwen4-35b-a3b"]`)},
+		},
+	}}
+	got := ResolveArbitrableModelsForAccounts(insts, accounts, nil, nil)
+	byAcc := make(map[int64]string)
+	for _, m := range got {
+		if m.Account == "local" {
+			byAcc[m.ToolAccountID] = m.ID
+		}
+	}
+	if byAcc[401] != "ep1/qwen4-35b-a3b" || byAcc[402] != "ep2/qwen4-35b-a3b" {
+		t.Fatalf("local resolved models by account = %v, want 401->ep1/qwen4-35b-a3b and 402->ep2/qwen4-35b-a3b", byAcc)
+	}
+}

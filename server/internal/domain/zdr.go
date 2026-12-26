@@ -28,11 +28,13 @@ type UnapprovedRepository struct {
 	Path string
 }
 
-// ZDRAllowedProviders returns the set of providers whose every account is
-// explicitly marked ZDR (fail-closed allowlist for ClientZDR arbitration).
+// ZDRAllowedProviders returns subscriptions explicitly marked ZDR (excluding free-tier).
 func ZDRAllowedProviders(accounts []ToolAccount) map[string]bool {
 	out := make(map[string]bool)
 	for _, acc := range accounts {
+		if accountZDR(acc) {
+			out[SubscriptionKey(acc.ID, acc.Provider)] = true
+		}
 		prov := strings.ToLower(strings.TrimSpace(acc.Provider))
 		if prov != "" && providerZDR(prov, accounts) {
 			out[prov] = true
@@ -41,11 +43,25 @@ func ZDRAllowedProviders(accounts []ToolAccount) map[string]bool {
 	return out
 }
 
+// SupervisedProviders returns company-supervised subscriptions.
 func SupervisedProviders(accounts []ToolAccount) map[string]bool {
 	out := make(map[string]bool)
+	supByProv := make(map[string]bool)
+	unsupByProv := make(map[string]bool)
 	for _, acc := range accounts {
+		prov := canonicalProvider(acc.Provider)
 		if acc.Supervised {
-			out[strings.ToLower(strings.TrimSpace(acc.Provider))] = true
+			out[SubscriptionKey(acc.ID, acc.Provider)] = true
+			if prov != "" {
+				supByProv[prov] = true
+			}
+		} else if prov != "" {
+			unsupByProv[prov] = true
+		}
+	}
+	for prov := range supByProv {
+		if !unsupByProv[prov] {
+			out[prov] = true
 		}
 	}
 	return out

@@ -178,7 +178,7 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 	// lists, never from the tool's default account.
 	quad, err := s.resolveLaunchQuadruplet(
 		ctx, actor.UserID, mach.Name, snap.available, sel.InstallationID,
-		sel.Tool, sel.Model, sel.Provider, snap.ownerAccounts,
+		sel.Tool, sel.Model, sel.Provider, sel.AccountID, snap.ownerAccounts,
 	)
 	if err != nil {
 		return launchFinalized{}, err

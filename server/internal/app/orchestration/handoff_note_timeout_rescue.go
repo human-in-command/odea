@@ -111,7 +111,11 @@ func (s *Service) rescueHandoffSetup(
 		prep.Project = project
 	}
 	prep.LaunchChoice = domain.ChoiceOf(handoffParams.Choice)
-	rearbitrated, err := s.rearbitrateSetAsideChoice(ctx, sess, handoff, &prep, storedLevel)
+	if prep.TargetAccountID == nil && handoffParams.ToolAccountID > 0 {
+		id := handoffParams.ToolAccountID
+		prep.TargetAccountID = &id
+	}
+	rearbitrated, err := s.rearbitrateSetAsideChoice(ctx, sess, handoff, &prep, handoffParams.ToolAccountID, storedLevel)
 	if err != nil {
 		return preparedHandoff{}, err
 	}

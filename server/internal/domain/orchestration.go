@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -61,10 +62,7 @@ type ToolAccount struct {
 	Capabilities []byte
 	Key          string
 	ManualOnly   bool
-	// Suspended is the human's own mark on the account: out of play until they
-	// resume it, never chosen by arbitration nor by an explicit tool or model (#121).
-	// Resumed is the opposite mark. Neither: nothing was decided for this account,
-	// and it follows its provider (ReadSuspensions).
+	// Suspended is the human's own mark on the account (#121); Resumed is its opposite.
 	Suspended bool
 	Resumed   bool
 	// SwitchesSessionsSince dates a suspension that switches open sessions to
@@ -241,11 +239,12 @@ type AvailableModel struct {
 	Rank int
 	// UpToRank is the optional upper cognitive tier rank the model also serves
 	// (strictly greater than Rank and strictly less than MaxRank); 0 means single-tier.
-	UpToRank     int
-	Account      string
-	Capabilities map[string]bool
-	Tool         string
-	Scopes       []string
+	UpToRank int
+	Account       string
+	ToolAccountID int64
+	Capabilities  map[string]bool
+	Tool          string
+	Scopes        []string
 	// Effort is the reasoning effort the model is started with to serve Rank;
 	// "" leaves the tool's default.
 	Effort string
@@ -259,6 +258,17 @@ type AvailableModel struct {
 	// Rank/UpToRank; computed-but-empty — the model serves nothing, and Rank
 	// still carries the catalog rank (the max guardrail reads it).
 	LevelsServed LevelsServed
+}
+
+func SubscriptionKey(accountID int64, provider string) string {
+	if accountID > 0 {
+		return "account:" + strconv.FormatInt(accountID, 10)
+	}
+	return canonicalProvider(provider)
+}
+
+func (m AvailableModel) DecisionKey() string {
+	return SubscriptionKey(m.ToolAccountID, m.Account)
 }
 
 // ServesRank reports whether m serves the requested cognitive tier rank: from
@@ -283,35 +293,19 @@ func (m AvailableModel) ServesRank(rank int) bool {
 }
 
 type Arbiter struct {
-	ManualOnly map[string]bool
-	// Suspended lists providers whose every account is suspended: they are
-	// never candidates, whatever the rank.
-	Suspended map[string]bool
-	// Unknown lists providers whose filling is unknown (UnknownFillings): only a
-	// named tool or model takes them.
-	Unknown map[string]bool
-	// Supervised lists providers a company supervises, when the work is for no known
-	// project (ForProject): only a named tool or model takes them.
-	Supervised map[string]bool
-	// ZDROnly enables fail-closed ZDR allowlist filtering via ZDRAllowed when
-	// the project requires ClientZDR (ForProject).
-	ZDROnly    bool
-	ZDRAllowed map[string]bool
-	// PreferredTools is the tool its owner set on each subscription (PreferredToolsOf).
-	PreferredTools map[string]string
-	// LastLaunch is the date of the last launch on each provider, read from the
-	// launches already recorded: free subscriptions without a quota reading take
-	// turns by it (#970).
-	LastLaunch map[string]time.Time
-	// AccountTiers maps each provider to its billing tier (local, free, paid).
-	// Absent defaults to paid.
-	AccountTiers map[string]BillingTier
-	// LocalUnavailable maps each unavailable local provider to its reason
-	// (unknown_availability, local_unavailable, local_busy, local_full).
+	// Decision maps below are keyed by SubscriptionKey (#2323).
+	ManualOnly       map[string]bool
+	Suspended        map[string]bool
+	Unknown          map[string]bool
+	Supervised       map[string]bool
+	ZDROnly          bool
+	ZDRAllowed       map[string]bool
+	PreferredTools   map[string]string
+	LastLaunch       map[string]time.Time
+	AccountTiers     map[string]BillingTier
 	LocalUnavailable map[string]string
-	// QuotaPaused marks free-tier providers currently paused after a quota refusal.
-	QuotaPaused   map[string]bool
-	RankTolerance int
+	QuotaPaused      map[string]bool
+	RankTolerance    int
 }
 
 // ArbitrationChoice is the selected candidate, with its subscription's filling and pace

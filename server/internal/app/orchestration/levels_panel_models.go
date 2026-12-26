@@ -97,16 +97,17 @@ func (b *arbitrationBoard) panelModels(installations []domain.Installation) []Le
 	}
 
 	// The resolved models are those of the grid, in its order, less those no machine
-	// offers; the identifier of the settings is the grid's.
+	// offers; consume consecutive sibling-subscription entries in lockstep.
 	resolved := shared.ResolveDeclaredModelsForAccounts(installations, b.toolAccounts, nil, nil)
 	for _, m := range domain.ExpandLocalGridModels(domain.ModelsFor(installations), b.toolAccounts) {
-		if len(resolved) == 0 {
+		for len(resolved) > 0 {
+			r := resolved[0]
+			if r.Tool == m.Tool && r.Account == m.Account && r.SettingsID == m.SettingsID && r.Rank == m.Rank && strings.HasPrefix(same(r.ID), same(m.ID)) {
+				add(m, r.ID, m.LevelID())
+				resolved = resolved[1:]
+				continue
+			}
 			break
-		}
-		r := resolved[0]
-		if r.Tool == m.Tool && r.Account == m.Account && r.SettingsID == m.SettingsID && r.Rank == m.Rank && strings.HasPrefix(same(r.ID), same(m.ID)) {
-			add(m, r.ID, m.LevelID())
-			resolved = resolved[1:]
 		}
 	}
 	addChosen(offered, add)

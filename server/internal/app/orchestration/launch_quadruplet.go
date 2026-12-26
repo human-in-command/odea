@@ -53,6 +53,7 @@ func (s *Service) resolveLaunchQuadruplet(
 	availableInstallations []domain.Installation,
 	targetInstID *int64,
 	chosenTool, chosenModel, chosenProvider string,
+	preferredAccountID *int64,
 	ownerAccounts []domain.ToolAccount,
 ) (quadrupletResolution, error) {
 	res := quadrupletResolution{LaunchTarget: domain.LaunchTarget{
@@ -103,13 +104,14 @@ func (s *Service) resolveLaunchQuadruplet(
 	}
 
 	resolved := domain.ResolveLaunchAccount(domain.LaunchAccountInput{
-		Installation:      inst,
-		ModelID:           res.Model,
-		PreferredProvider: res.Provider,
-		Accounts:          ownerAccounts,
-		Quotas:            quotas,
-		ActiveByAccount:   activeByAccount,
-		Now:               s.clock.Now().UTC(),
+		Installation:       inst,
+		ModelID:            res.Model,
+		PreferredProvider:  res.Provider,
+		PreferredAccountID: preferredAccountID,
+		Accounts:           ownerAccounts,
+		Quotas:             quotas,
+		ActiveByAccount:    activeByAccount,
+		Now:                s.clock.Now().UTC(),
 	})
 	if resolved.Suspended != nil {
 		res.Refusal = resolved.Suspended
@@ -137,6 +139,7 @@ func (s *Service) prepareHandoffQuadruplet(
 	actorKind domain.ActorKind,
 	sess domain.SessionDetail,
 	reqTool, reqModel, targetTool, finalModel, preferredProvider string,
+	preferredAccountID *int64,
 	project handoffProject,
 ) (quadrupletResolution, error) {
 	if strings.TrimSpace(targetTool) == "" {
@@ -198,7 +201,7 @@ func (s *Service) prepareHandoffQuadruplet(
 	}
 	return s.resolveLaunchQuadruplet(
 		ctx, sess.OwnerUserID, sess.MachineName, availableInstallations, nil,
-		targetTool, finalModel, preferredProvider, ownerAccounts,
+		targetTool, finalModel, preferredProvider, preferredAccountID, ownerAccounts,
 	)
 }
 
@@ -223,7 +226,7 @@ func (s *Service) handoffSpawnActionTarget(
 		}
 		return prep.TargetInstID, prep.TargetAccountID, prep.Provider, accounts, nil
 	}
-	return s.resolveHandoffTargetAccount(ctx, sess, prep.Tool, prep.Model, prep.Provider)
+	return s.resolveHandoffTargetAccount(ctx, sess, prep.Tool, prep.Model, prep.Provider, prep.TargetAccountID)
 }
 
 func applyHandoffOptionalParams(p *apiv3.SpawnParameters, prep preparedHandoff, approvedBy int64) {
@@ -252,6 +255,7 @@ func (s *Service) resolveHandoffTargetAccount(
 	ctx context.Context,
 	sess domain.SessionDetail,
 	tool, model, provider string,
+	preferredAccountID *int64,
 ) (*int64, *int64, string, []domain.ToolAccount, error) {
 	if sess.OwnerUserID <= 0 || sess.MachineID <= 0 || strings.TrimSpace(tool) == "" {
 		return nil, nil, strings.ToLower(strings.TrimSpace(provider)), nil, nil
@@ -274,7 +278,7 @@ func (s *Service) resolveHandoffTargetAccount(
 		}
 	}
 	quad, qErr := s.resolveLaunchQuadruplet(
-		ctx, sess.OwnerUserID, sess.MachineName, insts, nil, tool, model, provider, accounts,
+		ctx, sess.OwnerUserID, sess.MachineName, insts, nil, tool, model, provider, preferredAccountID, accounts,
 	)
 	if qErr != nil {
 		return nil, nil, "", nil, domain.ReadFailed(qErr)
@@ -344,13 +348,19 @@ func ResolveFailoverTargetAccount(
 	activeByAccount map[int64]int,
 	now time.Time,
 ) domain.LaunchAccountResult {
+	var preferredAcc *int64
+	if target.ToolAccountID > 0 {
+		id := target.ToolAccountID
+		preferredAcc = &id
+	}
 	return domain.ResolveLaunchAccount(domain.LaunchAccountInput{
-		Installation:      targetInst,
-		ModelID:           target.ID,
-		PreferredProvider: target.Account,
-		Accounts:          accounts,
-		Quotas:            quotas,
-		ActiveByAccount:   activeByAccount,
-		Now:               now,
+		Installation:       targetInst,
+		ModelID:            target.ID,
+		PreferredProvider:  target.Account,
+		PreferredAccountID: preferredAcc,
+		Accounts:           accounts,
+		Quotas:             quotas,
+		ActiveByAccount:    activeByAccount,
+		Now:                now,
 	})
 }

@@ -25,7 +25,8 @@ func link(id int64, models string) InstallationAccount {
 }
 
 // Three states of one account next to a suspended one: its own suspension, no mark at
-// all (it follows its provider), and resumed by the human (it follows nothing).
+// all (never born suspended — each subscription carries its own decision), and resumed
+// by the human.
 func TestSuspensionIsReadByAccount(t *testing.T) {
 	const other = int64(12)
 	for _, tc := range []struct {
@@ -34,7 +35,7 @@ func TestSuspensionIsReadByAccount(t *testing.T) {
 		wantB, wantAll bool
 	}{
 		{"suspended too", ToolAccount{ID: accountB, Provider: "openrouter", Suspended: true}, true, true},
-		{"no mark: connected after the suspension", ToolAccount{ID: accountB, Provider: "OpenRouter"}, true, true},
+		{"no mark: connected after the suspension", ToolAccount{ID: accountB, Provider: "OpenRouter"}, false, false},
 		{"resumed", ToolAccount{ID: accountB, Provider: "openrouter", Resumed: true}, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -87,18 +87,19 @@ func (r ProjectIndexRepo) Marks() ProjectMarks {
 	return ProjectMarks{Name: name, ClientZDR: r.ClientZDR, NoSupervised: r.NoSupervised}
 }
 
+// accountZDR reports whether one subscription guarantees zero data retention:
+// explicitly marked ZDR and not free-tier (free gateways never guarantee ZDR).
+func accountZDR(acc ToolAccount) bool {
+	return EffectiveAccountBillingTier(acc) != BillingTierFree && acc.ZDR == ZDRMarkYes
+}
+
 func providerZDR(provider string, accounts []ToolAccount) bool {
 	found := false
 	for _, acc := range accounts {
 		if provider == "" || !strings.EqualFold(strings.TrimSpace(acc.Provider), provider) {
 			continue
 		}
-		// A free-tier account is never treated as ZDR, however it is marked:
-		// free gateways do not guarantee zero data retention.
-		if EffectiveAccountBillingTier(acc) == BillingTierFree {
-			return false
-		}
-		if acc.ZDR != ZDRMarkYes {
+		if !accountZDR(acc) {
 			return false
 		}
 		found = true
@@ -129,12 +130,30 @@ func (a Arbiter) ForProject(p ProjectMarks, accounts []ToolAccount) Arbiter {
 	return a
 }
 
-// accepts reports whether the project may run on a provider of the owner.
+// acceptsAccount reports whether the project may run on one concrete subscription.
+func (p ProjectMarks) acceptsAccount(acc ToolAccount) bool {
+	if p.ClientZDR && !accountZDR(acc) {
+		return false
+	}
+	return !p.NoSupervised || !acc.Supervised
+}
+
+// accepts reports whether the project may run on a provider of the owner when
+// no specific subscription is known.
 func (p ProjectMarks) accepts(provider string, accounts []ToolAccount) bool {
 	if p.ClientZDR && !providerZDR(provider, accounts) {
 		return false
 	}
 	return !p.NoSupervised || !providerSupervised(provider, accounts)
+}
+
+func (p ProjectMarks) acceptsInstallation(inst Installation, accounts []ToolAccount, accByID map[int64]ToolAccount) bool {
+	if inst.ToolAccountID != nil {
+		if acc, ok := accByID[*inst.ToolAccountID]; ok {
+			return p.acceptsAccount(acc)
+		}
+	}
+	return p.accepts(InstallationProvider(inst, accounts), accounts)
 }
 
 func accountProvidersByID(accounts []ToolAccount) map[int64]string {
@@ -152,13 +171,17 @@ func InstallationsForProject(insts []Installation, accounts []ToolAccount, p Pro
 	if !p.ClientZDR && !p.NoSupervised {
 		return insts
 	}
-	accProvByID := accountProvidersByID(accounts)
+	accByID := indexToolAccounts(accounts)
 	out := make([]Installation, 0, len(insts))
 	for _, inst := range insts {
 		if len(inst.Accounts) > 0 {
 			var kept []InstallationAccount
 			for _, ia := range inst.Accounts {
-				if p.accepts(accProvByID[ia.ToolAccountID], accounts) {
+				if acc, ok := accByID[ia.ToolAccountID]; ok {
+					if p.acceptsAccount(acc) {
+						kept = append(kept, ia)
+					}
+				} else if p.accepts(ia.Provider, accounts) {
 					kept = append(kept, ia)
 				}
 			}
@@ -166,14 +189,14 @@ func InstallationsForProject(insts []Installation, accounts []ToolAccount, p Pro
 				continue
 			}
 			inst.Accounts = kept
-			if !p.accepts(InstallationProvider(inst, accounts), accounts) {
+			if !p.acceptsInstallation(inst, accounts, accByID) {
 				id := kept[0].ToolAccountID
 				inst.ToolAccountID = &id
 			}
 			out = append(out, inst)
 			continue
 		}
-		if p.accepts(InstallationProvider(inst, accounts), accounts) {
+		if p.acceptsInstallation(inst, accounts, accByID) {
 			out = append(out, inst)
 		}
 	}
@@ -223,12 +246,30 @@ func (p ProjectMarks) refuseProviderForTool(prov, tool string, accounts []ToolAc
 	return nil
 }
 
+func (p ProjectMarks) refuseAccountForTool(acc ToolAccount, tool string) *Refusal {
+	if p.ClientZDR && !accountZDR(acc) {
+		return Conflict(
+			CodeClientZDRRequired,
+			fmt.Sprintf("%s works for a client under zero data retention: it only runs on subscriptions marked as ZDR, and the one behind %s is not.", p.label(), tool),
+			markZDRAdvice,
+		)
+	}
+	if p.NoSupervised && acc.Supervised {
+		return Conflict(
+			CodeSupervisedRefused,
+			fmt.Sprintf("%s is set to \"No supervised subscription\", and the subscription behind %s is supervised by a company.", p.label(), tool),
+			"Use a subscription that is not supervised. Only the owner changes the setting, in Projects.",
+		)
+	}
+	return nil
+}
+
 func CheckProjectTool(p ProjectMarks, tool string, insts []Installation, accounts []ToolAccount) *Refusal {
 	if strings.TrimSpace(tool) == "" || (!p.ClientZDR && !p.NoSupervised) {
 		return nil
 	}
 	norm := NormalizeToolAlias(strings.TrimSpace(tool))
-	accProvByID := accountProvidersByID(accounts)
+	accByID := indexToolAccounts(accounts)
 	matched := false
 	for _, inst := range insts {
 		if !strings.EqualFold(NormalizeToolAlias(inst.Tool), norm) {
@@ -236,11 +277,19 @@ func CheckProjectTool(p ProjectMarks, tool string, insts []Installation, account
 		}
 		matched = true
 		if len(inst.Accounts) > 0 {
-			hasZDR, hasUnsupervised, hasAccepted := p.toolAccountFlags(inst, accProvByID, accounts)
+			hasZDR, hasUnsupervised, hasAccepted := p.toolAccountFlags(inst, accByID, accounts)
 			if ref := p.toolAccountsRefusal(tool, hasZDR, hasUnsupervised, hasAccepted); ref != nil {
 				return ref
 			}
 			continue
+		}
+		if inst.ToolAccountID != nil {
+			if acc, ok := accByID[*inst.ToolAccountID]; ok {
+				if ref := p.refuseAccountForTool(acc, tool); ref != nil {
+					return ref
+				}
+				continue
+			}
 		}
 		if ref := p.refuseProviderForTool(InstallationProvider(inst, accounts), tool, accounts); ref != nil {
 			return ref
@@ -254,10 +303,22 @@ func CheckProjectTool(p ProjectMarks, tool string, insts []Installation, account
 	return nil
 }
 
-func (p ProjectMarks) toolAccountFlags(inst Installation, accProvByID map[int64]string, accounts []ToolAccount) (bool, bool, bool) {
+func (p ProjectMarks) toolAccountFlags(inst Installation, accByID map[int64]ToolAccount, accounts []ToolAccount) (bool, bool, bool) {
 	hasZDR, hasUnsupervised, hasAccepted := false, false, false
 	for _, ia := range inst.Accounts {
-		prov := accProvByID[ia.ToolAccountID]
+		if acc, ok := accByID[ia.ToolAccountID]; ok {
+			if accountZDR(acc) {
+				hasZDR = true
+			}
+			if !acc.Supervised {
+				hasUnsupervised = true
+			}
+			if p.acceptsAccount(acc) {
+				hasAccepted = true
+			}
+			continue
+		}
+		prov := canonicalProvider(ia.Provider)
 		if providerZDR(prov, accounts) {
 			hasZDR = true
 		}

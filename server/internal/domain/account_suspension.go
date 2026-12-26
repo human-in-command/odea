@@ -6,68 +6,77 @@ import (
 	"time"
 )
 
-// Account suspension (#121): the human takes a subscription out of play until they
-// resume it. Suspension is stronger than manual-only: the account is never chosen,
-// neither by automatic arbitration (launch, handoff, failover) nor by an explicit
-// tool or model. Its open sessions are switched to another subscription as messages
-// reach them (#176), unless the suspension predates that rule.
-//
-// The mark belongs to the account. The Subscriptions screen writes it on every
-// account of the provider at once, so an account that appears afterwards carries no
-// mark at all: it follows its provider, or connecting the tool again would undo the
-// suspension. An account the human resumed has its own mark and follows nothing.
+// Account suspension (#121, #2323): each subscription carries its own mark
+// without spilling onto siblings or newly added accounts.
 
 type Suspensions struct {
-	accounts map[int64]bool
-	// providers have at least one account marked as suspended.
-	providers map[string]bool
+	accounts      map[int64]bool
+	any           bool
+	anyByProvider map[string]bool
+	allByProvider map[string]bool
 }
 
 // ReadSuspensions reads the suspensions of an owner's accounts.
 func ReadSuspensions(accounts []ToolAccount) Suspensions {
-	s := Suspensions{accounts: make(map[int64]bool), providers: make(map[string]bool)}
+	s := Suspensions{
+		accounts:      make(map[int64]bool, len(accounts)),
+		anyByProvider: make(map[string]bool),
+		allByProvider: make(map[string]bool),
+	}
+	activeByProv := make(map[string]bool)
 	for _, acc := range accounts {
+		prov := canonicalProvider(acc.Provider)
+		s.accounts[acc.ID] = acc.Suspended
 		if acc.Suspended {
-			s.providers[canonicalProvider(acc.Provider)] = true
+			s.any = true
+			if prov != "" {
+				s.anyByProvider[prov] = true
+			}
+		} else if prov != "" {
+			activeByProv[prov] = true
 		}
 	}
-	for _, acc := range accounts {
-		s.accounts[acc.ID] = s.covers(acc)
+	for prov := range s.anyByProvider {
+		if !activeByProv[prov] {
+			s.allByProvider[prov] = true
+		}
 	}
 	return s
 }
 
 func (s Suspensions) covers(acc ToolAccount) bool {
-	return acc.Suspended || (!acc.Resumed && s.providers[canonicalProvider(acc.Provider)])
+	return acc.Suspended
 }
 
-func (s Suspensions) Any() bool { return len(s.providers) > 0 }
+func (s Suspensions) Any() bool { return s.any }
 
 func (s Suspensions) Account(id int64) bool { return s.accounts[id] }
 
 // Provider reports whether a use of the provider whose account is unknown counts
 // as suspended: one suspended account is enough.
-func (s Suspensions) Provider(provider string) bool { return s.providers[canonicalProvider(provider)] }
+func (s Suspensions) Provider(provider string) bool { return s.anyByProvider[canonicalProvider(provider)] }
+
+func (s Suspensions) AllOfProvider(provider string) bool {
+	return s.allByProvider[canonicalProvider(provider)]
+}
 
 // Installation reports whether the account an installation is linked to is
-// suspended; without a known one, its provider decides.
+// suspended; without a known one, the installation is suspended only when
+// every account of its provider is suspended.
 func (s Suspensions) Installation(inst Installation, accounts []ToolAccount) bool {
 	if inst.ToolAccountID != nil {
 		if suspended, known := s.accounts[*inst.ToolAccountID]; known {
 			return suspended
 		}
 	}
-	return s.Provider(InstallationProvider(inst, accounts))
+	return s.AllOfProvider(InstallationProvider(inst, accounts))
 }
 
 // switchesSince dates the suspension of an account when it moves open sessions
-// elsewhere. An account that follows its provider follows its date too.
-func (s Suspensions) switchesSince(acc ToolAccount, byProvider map[string]time.Time) *time.Time {
+// elsewhere. Each subscription carries its own date without spilling onto siblings.
+func (s Suspensions) switchesSince(acc ToolAccount) *time.Time {
 	if acc.Suspended {
 		return acc.SwitchesSessionsSince
-	}
-	if at, ok := byProvider[canonicalProvider(acc.Provider)]; ok && s.covers(acc) {
-		return &at
 	}
 	return nil
 }
@@ -76,14 +85,23 @@ func (s Suspensions) switchesSince(acc ToolAccount, byProvider map[string]time.T
 // model of theirs can be served.
 func SuspendedProviders(accounts []ToolAccount) map[string]bool {
 	s := ReadSuspensions(accounts)
-	out := make(map[string]bool, len(s.providers))
-	for prov := range s.providers {
+	out := make(map[string]bool, len(s.allByProvider))
+	for prov := range s.allByProvider {
 		out[prov] = true
 	}
+	return out
+}
+
+func SuspendedAccounts(accounts []ToolAccount) map[string]bool {
+	s := ReadSuspensions(accounts)
+	out := make(map[string]bool, len(s.allByProvider))
 	for _, acc := range accounts {
-		if !s.covers(acc) {
-			delete(out, canonicalProvider(acc.Provider))
+		if acc.Suspended {
+			out[SubscriptionKey(acc.ID, acc.Provider)] = true
 		}
+	}
+	for prov := range s.allByProvider {
+		out[prov] = true
 	}
 	return out
 }
@@ -312,7 +330,7 @@ func CheckToolNotSuspended(tool string, insts []Installation, accounts []ToolAcc
 		}
 	}
 	if !matched {
-		if prov := ToolProvider(norm); suspensions.Provider(prov) {
+		if prov := ToolProvider(norm); suspensions.AllOfProvider(prov) {
 			return SuspendedRefusal(prov, norm)
 		}
 	}
