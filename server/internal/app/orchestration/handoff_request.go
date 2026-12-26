@@ -149,11 +149,11 @@ func (s *Service) loadHandoffRequestSession(ctx context.Context, actor domain.Ac
 	}
 	// 30-minute AFTER_RETURN anti-loop guard for automatic handoffs.
 	if trigger == domain.HandoffTriggerAuto {
-		active, cErr := s.IsHandoffReturnCooldownActive(ctx, sess.ID)
+		dec, cErr := s.handoffReturnCooldown(ctx, sess.ID, in.TriggerContext, in.TriggerThreshold)
 		if cErr != nil {
 			return domain.SessionDetail{}, "", fmt.Errorf("read the last return of session %d: %w", sess.ID, cErr)
 		}
-		if active {
+		if dec.Active {
 			return domain.SessionDetail{}, "", domain.Conflict(
 				apiv3.CodeHandoffInProgress,
 				fmt.Sprintf("Session %d recently completed a handoff takeover; waiting for the 30-minute post-return cooldown.", sess.ID),

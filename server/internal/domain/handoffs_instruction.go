@@ -496,14 +496,11 @@ func EvaluateHandoffReturn(h Handoff, returnedAt *time.Time, now time.Time, dela
 // HandoffReturnCooldownActive reports whether the 30-minute post-return
 // anti-loop guard is still active for a successor session.
 func HandoffReturnCooldownActive(returnedAt, doneAt *time.Time, now time.Time) bool {
-	ref := returnedAt
-	if ref == nil || ref.IsZero() {
-		ref = doneAt
-	}
-	if ref == nil || ref.IsZero() {
-		return false
-	}
-	return now.Before(ref.Add(HandoffAfterReturn))
+	return EvaluateHandoffReturnCooldown(HandoffReturnCooldownInput{
+		ReturnedAt: returnedAt,
+		DoneAt:     doneAt,
+		Now:        now,
+	}).Active
 }
 
 // HandoffSoftEndShouldWait reports whether Odea should keep waiting before

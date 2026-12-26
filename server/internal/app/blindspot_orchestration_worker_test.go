@@ -185,8 +185,8 @@ func (*stubOrchRepo) ListHandoffReturnTimestamps(context.Context, []int64) (map[
 	return nil, nil
 }
 
-func (*stubOrchRepo) GetSuccessorRecentReturn(context.Context, int64) (*time.Time, *time.Time, error) {
-	return nil, nil, nil
+func (*stubOrchRepo) GetSuccessorRecentReturn(context.Context, int64) (domain.SuccessorRecentReturn, error) {
+	return domain.SuccessorRecentReturn{}, nil
 }
 
 func newWorkerStubOrchService(

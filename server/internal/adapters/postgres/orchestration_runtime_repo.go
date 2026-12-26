@@ -126,7 +126,7 @@ func (r *OrchestrationRepo) UpsertSessionMetrics(ctx context.Context, rec domain
 		rec.TokensCacheWrite5m, rec.TokensCacheWrite1h, rec.TokensPrompt, rec.TokensPromptPerCall,
 		rec.TokensRequestCount, rec.TokensAt,
 		nullableText(rec.Nature), nullableText(rec.MetricState), nullableText(rec.MetricReason),
-		rec.MeasuredAt, rec.MeasuredFor,
+		rec.MeasuredAt, rec.MeasuredFor, intPtrToInt64(domain.SessionMetricFillCandidate(rec)),
 	)
 	if err != nil {
 		return fmt.Errorf("upsert session metrics for session %d: %w", rec.SessionID, err)

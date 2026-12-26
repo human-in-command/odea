@@ -76,7 +76,7 @@ func buildSessionMetricsInsert() string {
 			tokens_input, tokens_output, tokens_cache_read, tokens_cache_write,
 			tokens_cache_write_5m, tokens_cache_write_1h, tokens_prompt, tokens_prompt_per_call,
 			tokens_request_count, tokens_at,
-			nature, metric_state, metric_reason, measured_at, measured_for
+			nature, metric_state, metric_reason, measured_at, measured_for, context_used_min
 		)
 		SELECT * FROM unnest(
 			$1::bigint[], $2::bigint[], $3::bigint[],
@@ -84,7 +84,7 @@ func buildSessionMetricsInsert() string {
 			$7::bigint[], $8::bigint[], $9::bigint[], $10::bigint[],
 			$11::bigint[], $12::bigint[], $13::bigint[], $14::bigint[],
 			$15::bigint[], $16::timestamptz[],
-			$17::text[], $18::text[], $19::text[], $20::timestamptz[], $21::timestamptz[]
+			$17::text[], $18::text[], $19::text[], $20::timestamptz[], $21::timestamptz[], $22::bigint[]
 		)
 	`
 }
@@ -97,9 +97,9 @@ func buildSessionMetricsInsertValues() string {
 			tokens_input, tokens_output, tokens_cache_read, tokens_cache_write,
 			tokens_cache_write_5m, tokens_cache_write_1h, tokens_prompt, tokens_prompt_per_call,
 			tokens_request_count, tokens_at,
-			nature, metric_state, metric_reason, measured_at, measured_for
+			nature, metric_state, metric_reason, measured_at, measured_for, context_used_min
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
 	`
 }
 
@@ -125,7 +125,11 @@ func buildSessionMetricsOnConflict() string {
 		    metric_state = COALESCE(EXCLUDED.metric_state, session_metrics.metric_state),
 		    metric_reason = EXCLUDED.metric_reason,
 		    measured_at = COALESCE(EXCLUDED.measured_at, session_metrics.measured_at),
-		    measured_for = COALESCE(EXCLUDED.measured_for, session_metrics.measured_for)
+		    measured_for = COALESCE(EXCLUDED.measured_for, session_metrics.measured_for),
+		    context_used_min = CASE
+		        WHEN EXCLUDED.context_used_min IS NOT NULL THEN LEAST(COALESCE(session_metrics.context_used_min, EXCLUDED.context_used_min), EXCLUDED.context_used_min)
+		        ELSE session_metrics.context_used_min
+		    END
 	`
 }
 
@@ -141,6 +145,7 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 	n := len(recs)
 	ids := make([]int64, n)
 	ctxUsed := make([]*int64, n)
+	ctxUsedMin := make([]*int64, n)
 	ctxMax := make([]*int64, n)
 	ctxSrc := make([]*string, n)
 	ctxRel := make([]*string, n)
@@ -172,6 +177,7 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 	for i, rec := range recs {
 		ids[i] = rec.SessionID
 		ctxUsed[i], ctxMax[i] = intPtrToInt64(rec.ContextUsed), intPtrToInt64(rec.ContextMax)
+		ctxUsedMin[i] = intPtrToInt64(domain.SessionMetricFillCandidate(rec))
 		ctxSrc[i] = textPtr(derefPtrStr(rec.ContextMaxSource))
 		ctxRel[i] = textPtr(derefPtrStr(rec.ContextMaxReliability))
 		ctxNote[i] = textPtr(derefPtrStr(rec.ContextMaxNote))
@@ -196,7 +202,7 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 			metaSeen = append(metaSeen, rec.MeasuredAt)
 		}
 	}
-	if _, err := q.Exec(ctx, buildSessionMetricsInsert()+buildSessionMetricsOnConflict(), ids, ctxUsed, ctxMax, ctxSrc, ctxRel, ctxNote, tIn, tOut, tCR, tCW, tCW5m, tCW1h, tPromptTok, tPrompt, tReq, tAt, nature, mState, mReason, measuredAt, measuredFor); err != nil {
+	if _, err := q.Exec(ctx, buildSessionMetricsInsert()+buildSessionMetricsOnConflict(), ids, ctxUsed, ctxMax, ctxSrc, ctxRel, ctxNote, tIn, tOut, tCR, tCW, tCW5m, tCW1h, tPromptTok, tPrompt, tReq, tAt, nature, mState, mReason, measuredAt, measuredFor, ctxUsedMin); err != nil {
 		return fmt.Errorf("batch upsert session metrics (%d sessions): %w", n, err)
 	}
 	if len(metaIDs) == 0 {

@@ -256,14 +256,11 @@ func (r *OrchestrationRepo) ListHandoffReturnTimestamps(ctx context.Context, han
 	return out, rows.Err()
 }
 
-// GetSuccessorRecentReturn returns (returnedAt, doneAt) for the latest completed
-// handoff whose successor_session_id is sessionID. Used for the 30m AFTER_RETURN guard.
-func (r *OrchestrationRepo) GetSuccessorRecentReturn(ctx context.Context, sessionID int64) (*time.Time, *time.Time, error) {
+// GetSuccessorRecentReturn returns timing and lowest observed context fill for
+// the latest completed handoff whose successor_session_id is sessionID.
+func (r *OrchestrationRepo) GetSuccessorRecentReturn(ctx context.Context, sessionID int64) (domain.SuccessorRecentReturn, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var (
-		doneAt     *time.Time
-		returnedAt *time.Time
-	)
+	var out domain.SuccessorRecentReturn
 	err := q.QueryRow(ctx, `
 		SELECT h.done_at,
 		       (
@@ -274,20 +271,22 @@ func (r *OrchestrationRepo) GetSuccessorRecentReturn(ctx context.Context, sessio
 		             AND m.deleted_at IS NULL
 		             AND h.done_at IS NOT NULL
 		             AND m.created_at >= h.done_at
-		       ) AS returned_at
+		       ) AS returned_at,
+		       sm.context_used_min
 		FROM handoffs h
+		LEFT JOIN session_metrics sm ON sm.session_id = h.successor_session_id
 		WHERE h.successor_session_id = $1
 		  AND h.state = 'done'
 		ORDER BY h.id DESC
 		LIMIT 1
-	`, sessionID).Scan(&doneAt, &returnedAt)
+	`, sessionID).Scan(&out.DoneAt, &out.ReturnedAt, &out.MinContextUsed)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil, nil
+			return domain.SuccessorRecentReturn{}, nil
 		}
-		return nil, nil, fmt.Errorf("get successor %d recent return: %w", sessionID, err)
+		return domain.SuccessorRecentReturn{}, fmt.Errorf("get successor %d recent return: %w", sessionID, err)
 	}
-	return returnedAt, doneAt, nil
+	return out, nil
 }
 
 // ListSilentDoneHandoffsByOwner lists unseen completed handoffs whose done_at

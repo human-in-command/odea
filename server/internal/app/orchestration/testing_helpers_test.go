@@ -309,8 +309,12 @@ func (r *lot1aOrchRepo) ListHandoffReturnTimestamps(context.Context, []int64) (m
 	return nil, nil
 }
 
-func (r *lot1aOrchRepo) GetSuccessorRecentReturn(context.Context, int64) (*time.Time, *time.Time, error) {
-	return nil, nil, nil
+func (r *lot1aOrchRepo) GetSuccessorRecentReturn(_ context.Context, sessionID int64) (domain.SuccessorRecentReturn, error) {
+	ret := r.recentReturns[sessionID]
+	if ret.MinContextUsed == nil && r.sessionMetricsMin != nil {
+		ret.MinContextUsed = r.sessionMetricsMin[sessionID]
+	}
+	return ret, nil
 }
 
 func (r *lot1aOrchRepo) ListSilentDoneHandoffsByOwner(context.Context, int64, time.Time) ([]domain.Handoff, error) {

@@ -570,12 +570,30 @@ func (s *Service) ListSilentHandoffs(ctx context.Context, ownerUserID int64, del
 	return s.stores.HandoffReturns.ListSilentDoneHandoffsByOwner(ctx, ownerUserID, cutoff)
 }
 
+func (s *Service) handoffReturnCooldown(ctx context.Context, sessionID int64, triggerContext, triggerThreshold *int) (domain.HandoffReturnCooldownDecision, error) {
+	if s.stores.HandoffReturns == nil {
+		return domain.HandoffReturnCooldownDecision{}, nil
+	}
+	ret, err := s.stores.HandoffReturns.GetSuccessorRecentReturn(ctx, sessionID)
+	if err != nil {
+		return domain.HandoffReturnCooldownDecision{}, err
+	}
+	return domain.EvaluateHandoffReturnCooldown(domain.HandoffReturnCooldownInput{
+		ReturnedAt:       ret.ReturnedAt,
+		DoneAt:           ret.DoneAt,
+		MinContextUsed:   ret.MinContextUsed,
+		TriggerContext:   triggerContext,
+		TriggerThreshold: triggerThreshold,
+		Now:              s.clock.Now().UTC(),
+	}), nil
+}
+
 // IsHandoffReturnCooldownActive reports whether sessionID is within the
 // 30-minute AFTER_RETURN anti-loop cooldown window after a handoff takeover.
 func (s *Service) IsHandoffReturnCooldownActive(ctx context.Context, sessionID int64) (bool, error) {
-	retAt, doneAt, err := s.stores.HandoffReturns.GetSuccessorRecentReturn(ctx, sessionID)
+	dec, err := s.handoffReturnCooldown(ctx, sessionID, nil, nil)
 	if err != nil {
 		return false, err
 	}
-	return domain.HandoffReturnCooldownActive(retAt, doneAt, s.clock.Now().UTC()), nil
+	return dec.Active, nil
 }
