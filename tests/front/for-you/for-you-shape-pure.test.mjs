@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ROW_RADIUS, cardHeight, isIdleStage, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize, stackedLayout, STACK_TOP,
+  ROW_RADIUS, cardHeight, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize, stackedLayout, STACK_TOP,
+  CAROUSEL_PEEK_LIMIT, isCarouselPendingKind, carouselPendingRows, carouselPosition,
+  carouselStepKey, carouselPeekItems, carouselPeekPose, carouselViewMode, carouselHistoryRows,
 } from '../../../web/js/for-you/for-you-shape-pure.js';
 import { FRIEZE_QUERY } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
@@ -111,12 +113,6 @@ test('the tab is part of the outline: its top, its slope, and the bottom that do
   }
 });
 
-test('idle stage holds only when neither a row is selected nor an end card is open', () => {
-  assert.equal(isIdleStage({ selected: null, hasEndCard: false }), true);
-  assert.equal(isIdleStage({ selected: 'q2', hasEndCard: false }), false);
-  assert.equal(isIdleStage({ selected: null, hasEndCard: true }), false);
-});
-
 test('from 1024 px the frieze switches to the two-column medium layout with compact widths', () => {
   assert.equal(FRIEZE_QUERY, '(min-width: 1024px)');
   assert.equal(STACK_TOP, 88);
@@ -125,4 +121,36 @@ test('from 1024 px the frieze switches to the two-column medium layout with comp
     [20, 320, 42, 382, 20, 622, 260]);
   const wider = shapeLayout(1279, 768);
   assert.deepEqual([wider.listWidth, wider.cardWidth, wider.answersWidth], [320, 877, 326]);
+});
+
+test('carouselPendingRows orders permissions, waiting (oldest first), and system cards', () => {
+  const rows = [
+    { key: 'h-w', kind: 'head' },
+    { key: 'p1', kind: 'permission' },
+    { key: 'q2', kind: 'waiting' },
+    { key: 'q1', kind: 'waiting' },
+    { key: 's1', kind: 'system' },
+    { key: 'l1', kind: 'later' },
+    { key: 'a1', kind: 'past' },
+  ];
+  assert.equal(isCarouselPendingKind('waiting'), true);
+  assert.equal(isCarouselPendingKind('past'), false);
+  assert.deepEqual(carouselPendingRows(rows).map((r) => r.key), ['p1', 'q1', 'q2', 's1']);
+  assert.deepEqual(carouselHistoryRows(rows).map((r) => r.key), ['l1', 'a1']);
+});
+
+test('carouselPosition, carouselStepKey, carouselPeekItems, carouselPeekPose, and carouselViewMode', () => {
+  const pending = [{ key: 'a' }, { key: 'b' }, { key: 'c' }, { key: 'd' }, { key: 'e' }];
+  assert.deepEqual(carouselPosition(pending, 'c'), { index: 3, total: 5 });
+  assert.deepEqual(carouselPosition([], 'a'), { index: 0, total: 0 });
+  assert.equal(carouselStepKey(pending, 'a', -1), 'e');
+  assert.equal(carouselStepKey(pending, 'e', 1), 'a');
+  assert.equal(carouselStepKey([{ key: 'a' }], 'a', 1), null);
+  const peeks = carouselPeekItems(pending, 'd');
+  assert.equal(peeks.length, CAROUSEL_PEEK_LIMIT);
+  assert.deepEqual(peeks.map((p) => [p.depth, p.row.key]), [[1, 'e'], [2, 'a'], [3, 'b']]);
+  assert.ok(carouselPeekPose(1, true).x > 0 && carouselPeekPose(1, false).x === 0);
+  assert.equal(carouselViewMode('decisions', 0), 'history');
+  assert.equal(carouselViewMode('decisions', 2), 'decisions');
+  assert.equal(carouselViewMode('history', 2), 'history');
 });

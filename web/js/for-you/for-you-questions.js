@@ -158,9 +158,10 @@ function ptConfidence(q, i) {
 
 /**
  * @param {{ stakes?: string|null }} q
+ * @param {boolean} [inThread]
  */
-function ptStakes(q) {
-  if (!q.stakes || q.stakes === 'none') return null;
+function ptStakes(q, inThread = false) {
+  if (!inThread && q.stakes === 'none') return null;
   const key = stakesKey(q.stakes);
   return key ? h('div', { class: 'pt-stakes' }, tp('card.stakes_label'), ' ', tp(key)) : null;
 }
@@ -218,7 +219,7 @@ export function ptQuestion(q, settings = {}) {
 
   async function close() {
     const comment = closeNote.value.trim();
-    const button = block.querySelector('.pt-close');
+    const button = /** @type {HTMLButtonElement | null} */ ((block.closest('.pt-card') || block).querySelector('.pt-close'));
     if (button) button.disabled = true;
     try {
       await api('POST', `/api/v3/ui/question/${encodeURIComponent(rid)}/close`,
@@ -269,7 +270,7 @@ export function ptQuestion(q, settings = {}) {
         onclick: close })),
     thread ? null : authorSmall(questionCardAuthor(q)),
     body,
-    ptStakes(q),
+    ptStakes(q, thread),
     h('div', { class: 'pt-reply' }, text, send),
     textWarning,
     thread ? null : closeNote,

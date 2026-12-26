@@ -338,10 +338,10 @@ test('drawn For You screen keeps Undo across refreshes, restores choice/text, ex
     await Promise.resolve();
     await Promise.resolve();
     assert.equal(ptState.current, 802);
-    assert.ok(view.querySelector('.pt-fr-undo'), 'Undo row appears after left swipe');
+    assert.ok(view.querySelector('.pt-fr-undo-bar'), 'Undo bar appears after left swipe');
 
     await FY.refreshForYou(false, undefined, Promise.resolve({ questions: [q3, q2, q1], decks: [], threads: [] }));
-    assert.ok(view.querySelector('.pt-fr-undo'), 'Undo survives refresh bringing new question');
+    assert.ok(view.querySelector('.pt-fr-undo-bar'), 'Undo survives refresh bringing new question');
 
     press(view.querySelector('.pt-fr-undo-btn'));
     assert.equal(ptState.current, 801);
@@ -350,9 +350,9 @@ test('drawn For You screen keeps Undo across refreshes, restores choice/text, ex
     assert.equal(restored.querySelector('.pt-text').value, 'saved words');
 
     press(view.querySelector('.pt-actions .pt-g.tard'));
-    assert.ok(view.querySelector('.pt-fr-undo'), 'Undo row appears after Later button');
+    assert.ok(view.querySelector('.pt-fr-undo-bar'), 'Undo bar appears after Later button');
     t.mock.timers.tick(6000);
-    assert.equal(view.querySelector('.pt-fr-undo'), null, 'Undo expires after 6s');
+    assert.equal(view.querySelector('.pt-fr-undo-bar'), null, 'Undo expires after 6s');
     assert.deepEqual(readLater(), [801]);
 
     desktop = true; phone = false;

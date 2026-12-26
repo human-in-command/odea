@@ -195,3 +195,120 @@ function tabPaths(layout, height) {
       [[0, 'line'], [0.06, 'f1'], [0.35, 'f2'], [0.7, 'f1'], [1, 'line']]),
   };
 }
+
+export const CAROUSEL_PEEK_LIMIT = 3;
+export const CAROUSEL_WIDE_PX = 900;
+
+/**
+ * @param {string} kind
+ * @returns {boolean}
+ */
+export function isCarouselPendingKind(kind) {
+  return kind === 'waiting' || kind === 'permission' || kind === 'system';
+}
+
+/**
+ * Orders navigable pending rows in carousel traversal order: urgent permissions, waiting
+ * questions/decks (oldest first to match openingKey/nextKey), then other system cards.
+ * @template {{ key: string, kind: string }} R
+ * @param {R[]} rows
+ * @returns {R[]}
+ */
+export function carouselPendingRows(rows) {
+  const list = rows || [];
+  const permissions = list.filter((r) => r.kind === 'permission');
+  const waiting = list.filter((r) => r.kind === 'waiting').reverse();
+  const system = list.filter((r) => r.kind === 'system');
+  return [...permissions, ...waiting, ...system];
+}
+
+/**
+ * @template {{ key: string }} R
+ * @param {R[]} pendingRows
+ * @param {string | null} currentKey
+ * @returns {{ index: number, total: number }}
+ */
+export function carouselPosition(pendingRows, currentKey) {
+  const total = (pendingRows || []).length;
+  if (!total) return { index: 0, total: 0 };
+  const idx = pendingRows.findIndex((r) => r.key === currentKey);
+  return { index: (idx >= 0 ? idx : 0) + 1, total };
+}
+
+/**
+ * @template {{ key: string }} R
+ * @param {R[]} pendingRows
+ * @param {string | null} currentKey
+ * @param {1 | -1} step
+ * @returns {string | null}
+ */
+export function carouselStepKey(pendingRows, currentKey, step) {
+  const total = (pendingRows || []).length;
+  if (total < 2) return null;
+  const idx = pendingRows.findIndex((r) => r.key === currentKey);
+  const from = idx >= 0 ? idx : 0;
+  return pendingRows[(from + step + total) % total].key;
+}
+
+/**
+ * @template {{ key: string }} R
+ * @param {R[]} pendingRows
+ * @param {string | null} currentKey
+ * @param {number} [limit]
+ * @returns {{ row: R, depth: number }[]}
+ */
+export function carouselPeekItems(pendingRows, currentKey, limit = CAROUSEL_PEEK_LIMIT) {
+  const total = (pendingRows || []).length;
+  const count = Math.min(Math.max(0, limit), Math.max(0, total - 1));
+  if (!count) return [];
+  const idx = pendingRows.findIndex((r) => r.key === currentKey);
+  const from = idx >= 0 ? idx : 0;
+  /** @type {{ row: R, depth: number }[]} */
+  const out = [];
+  for (let depth = 1; depth <= count; depth += 1) {
+    out.push({ row: pendingRows[(from + depth) % total], depth });
+  }
+  return out;
+}
+
+/**
+ * @param {number} depth
+ * @param {boolean} wide
+ * @returns {{ x: number, y: number, scale: number, opacity: number }}
+ */
+export function carouselPeekPose(depth, wide) {
+  const d = Math.max(1, Math.min(CAROUSEL_PEEK_LIMIT, depth));
+  if (wide) {
+    return {
+      x: [0, 22, 42, 60][d],
+      y: [0, 10, 20, 29][d],
+      scale: [1, 0.976, 0.952, 0.928][d],
+      opacity: [1, 0.82, 0.60, 0.40][d],
+    };
+  }
+  return {
+    x: 0,
+    y: [0, 10, 19, 27][d],
+    scale: [1, 0.972, 0.944, 0.916][d],
+    opacity: [1, 0.80, 0.56, 0.35][d],
+  };
+}
+
+/**
+ * @param {'decisions' | 'history'} requestedMode
+ * @param {number} pendingCount
+ * @returns {'decisions' | 'history'}
+ */
+export function carouselViewMode(requestedMode, pendingCount) {
+  if (pendingCount <= 0) return 'history';
+  return requestedMode === 'history' ? 'history' : 'decisions';
+}
+
+/**
+ * @template {{ kind: string }} R
+ * @param {R[]} rows
+ * @returns {R[]}
+ */
+export function carouselHistoryRows(rows) {
+  return (rows || []).filter((r) => r.kind === 'past' || r.kind === 'later');
+}

@@ -39,6 +39,7 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  * @property {() => void} redraw
  * @property {() => void} stackDrawn
  * @property {(after: () => void) => void} travelPile
+ * @property {(step: -1 | 1) => void} [stepPile]
  * @property {typeof import('./for-you-frieze.js').followingRow} followingRow
  * @property {typeof import('./for-you-frieze.js').leaveFor} leaveFor
  * @property {(q: Question | null, settlement?: QuestionSettlement | null) => void} [settleQuestion]
@@ -207,6 +208,7 @@ const NS_SVG = 'http://www.w3.org/2000/svg';
 const ICONS = {
   tard: [['circle', { cx: 12, cy: 13, r: 8 }], ['path', { d: 'M12 9v4l2.5 2M9 2h6' }]],
   fil: [['path', { d: 'M5 5h14v10H9l-4 4z' }]],
+  prec: [['path', { d: 'm15 18-6-6 6-6' }]],
   suiv: [['path', { d: 'M12 19V5M6 11l6-6 6 6' }]],
   coche: [['path', { d: 'm5 12 5 5 9-10' }]],
   rappel: [['path', { d: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9' }], ['path', { d: 'M13.7 21a2 2 0 0 1-3.4 0' }]],

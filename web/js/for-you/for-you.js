@@ -30,7 +30,7 @@ import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
 import { place, ptThreadsReplies } from './for-you-threads.js';
 import { createHeldPaint } from './for-you-paint-pure.js';
 import { afterCard, drawCard } from './for-you-card.js';
-import { followPile, travelPile, followingRow, leaveFor, deferLeave, settleQuestion, offerLaterUndo, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle } from './for-you-frieze.js';
+import { followPile, travelPile, followingRow, leaveFor, deferLeave, settleQuestion, offerLaterUndo, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle, move } from './for-you-frieze.js';
 import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import {
@@ -374,11 +374,22 @@ function buildMainSections(data, existingMain = null) {
   const fullEmpty = !hasWaiters;
   const byClass = (/** @type {string} */ cls) => (existingMain
     ? /** @type {HTMLElement | undefined} */ ([...existingMain.children].find((c) => c.classList.contains(cls))) || null : null);
+  const oldBar = existingMain ? ($('.pt-hero .aa', existingMain) || byClass('aa')) : null;
   const oldHero = byClass('pt-hero');
   const hero = oldHero && !fullEmpty && !$('.pt-pill', oldHero) ? oldHero
     : h('div', { class: 'pt-hero' },
-      h('div', { class: 'pt-hero-t' }, h('h1', { class: 'pt-h1' }), h('p', { class: 'pt-ctx' })),
-      h('span', { class: 'pt-fresh' }));
+      h('div', { class: 'pt-hero-t' },
+        h('div', { class: 'p2-hero-title' }, h('h1', { class: 'pt-h1' }), h('span', { class: 'p2-queue-pos', hidden: true })),
+        h('p', { class: 'pt-ctx' })),
+      h('div', { class: 'p2-bar-tools' },
+        h('span', { class: 'p2-hist-slot' }),
+        oldBar || autoAnswersBar(),
+        h('span', { class: 'pt-fresh' })));
+  if (hero === oldHero && oldBar && !$('.aa', hero)) {
+    const tools = $('.p2-bar-tools', hero);
+    const frNode = $('.pt-fresh', hero);
+    if (tools && frNode) frNode.before(oldBar);
+  }
   updateHeroInPlace(hero, heroTitle, heroLine, hasWaiters);
 
   // Generated type allows null lists on guide, but server always sends arrays.
@@ -396,12 +407,9 @@ function buildMainSections(data, existingMain = null) {
     then = h('div', { class: 'pt-then', hidden: fullEmpty || !ptState.alertPills.length });
     for (const a of ptState.alertPills) (fullEmpty ? hero : then).appendChild(a);
   }
-  const oldBar = byClass('aa');
-  const aaBar = autoAnswersBar();
-  const barNode = oldBar && aaBar.hidden && oldBar.hidden ? oldBar : aaBar;
   const beforeZone = /** @type {(Node | null)[]} */ ([
     unreadNote ? h('div', { class: 'error-line', role: 'status', text: unreadNote }) : null,
-    barNode, hero, guide, errBox, then,
+    hero, guide, errBox, then,
     npi ? ptPendingInvites(data.pending_agent_invites) : null,
     ngp ? ptGatewayProposals(data.gateway_proposals) : null,
     nur ? ptUnapprovedRepositories(data.unapproved_repositories) : null,
@@ -453,19 +461,23 @@ function renderForYou(/** @type {boolean} */ navigation, /** @type {{top: string
   const anchor = !navigation ? anchorScroll(el, scrolls) : null;
   const data = ptData || /** @type {ForYouData} */ (/** @type {unknown} */ ({ questions: [], threads: [], badge: 0 }));
   const existingLayout = !navigation ? $('.pt-layout', el) : null;
-  const canPatch = !!(existingLayout && existingLayout.classList.contains('pt-frise') && $('.pt-fr-list', existingLayout));
+  const canPatch = !!(existingLayout && existingLayout.classList.contains('pt-p2') && $('.p2-carousel-stage', existingLayout));
   const existingMain = canPatch ? $('.pt-main', existingLayout) : null;
   const existingBottom = canPatch ? $('.pt-bottom', existingLayout) : null;
   const existingZone = canPatch && existingMain ? $('.pt-stack', existingMain) : null;
 
   if (canPatch && existingMain && existingBottom && existingZone) {
+    const byChild = (/** @type {string} */ cls) => /** @type {HTMLElement | undefined} */ (
+      [...existingMain.children].find((c) => c.classList.contains(cls))) || null;
     const prevSig = ptState.sigRendered;
     ptState.sigRendered = shares || ptParts();
     const { nq, beforeZone, afterZone } = buildMainSections(data, existingMain);
     existingLayout.classList.toggle('with-q', !!nq);
     existingMain.className = 'pt-main' + (data.guide ? ' welcomed' : '');
-    const keptCards = [...existingMain.children].filter((c) => c.classList.contains('pt-fr-past') || c.classList.contains('pt-fr-perm'));
-    place(existingMain, [...beforeZone, ...keptCards, existingZone, ...afterZone]);
+    const existingHeadBar = byChild('pt-fr-head-bar');
+    const existingStage = byChild('p2-carousel-stage');
+    const existingHistory = byChild('p2-history-panel');
+    place(existingMain, [...beforeZone, existingHeadBar, existingStage, existingHistory, ...afterZone]);
     drawCardForRender(existingZone);
     if (!prevSig || ptState.sigRendered.threads !== prevSig.threads || !existingBottom.firstChild) {
       if (!ptBusy(null, existingBottom)) ptThreadsReplies(existingBottom, data);
@@ -521,6 +533,7 @@ Object.assign(ptState.callbacks, {
   ptPost,
   stackDrawn: followPile,
   travelPile,
+  stepPile: move,
   followingRow,
   leaveFor,
   deferLeave,

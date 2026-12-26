@@ -221,8 +221,8 @@ test('a refused send says that the card grew', async () => {
 test('the closing note says that the card grew, and the card is measured again for it', () => {
   const card = dom.makeEl('article');
   card.className = 'pt-card';
-  dom.makeEl('div').appendChild(card).className = 'pt-frise';
-  card.parentNode.className = 'pt-frise';
+  dom.makeEl('div').appendChild(card).className = 'pt-p2';
+  card.parentNode.className = 'pt-p2';
   const close = card.appendChild(dom.makeEl('button'));
   close.className = 'pt-close';
   armCard(card);
@@ -240,22 +240,18 @@ test('the closing note says that the card grew, and the card is measured again f
   assert.notEqual(holds(), before);
 });
 
-test('on a phone the end tick takes the card\'s place, with every row above it', async () => {
+test('on a phone with all items put later, the history panel shows the resume banner directly', async () => {
   setCurrent('pourtoi');
   reset([]);
   view.children.length = 0;
   writeLater([1, 2, 3]);
-  Object.defineProperty(proto, 'offsetHeight', { configurable: true,
-    get() { return this.classList?.contains('pt-end') ? 300 : 0; } });
   try {
     await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [1, 2, 3].map(question), decks: [], threads: [] }));
-    const shown = view.querySelectorAll('.pt-fr-row').filter((r) => r.dataset.y !== undefined);
-    assert.ok(shown.length >= 3, 'the three questions put later');
-    const lowest = Math.max(...shown.map((r) => Number(r.dataset.y)));
-    assert.ok(lowest <= 844 - 300 - 56 / 2, `lowest row at ${lowest}`);
-    assert.equal(view.querySelectorAll('.pt-fr-tabbed, .pt-fr-older').length, 0, 'no tab and nothing below');
+    const historyPanel = view.querySelector('.p2-history-panel');
+    assert.ok(historyPanel && !historyPanel.hidden, 'history panel is visible directly when nothing is pending');
+    assert.ok(historyPanel.querySelector('.pt-end-resume'), 'resume button is offered');
+    assert.equal(historyPanel.querySelectorAll('.p2-hist-row').length, 3, 'the three questions put later');
   } finally {
-    delete proto.offsetHeight;
     FY.forgetForYou();
   }
 });

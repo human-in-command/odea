@@ -8,7 +8,8 @@ import { optionConfidenceText } from '../messages/card-signals-pure.js';
 import { sceneTint } from '../core/tints-pure.js';
 import { formatHourMinute } from '../core/formats-pure.js';
 import { ptState } from './for-you-shared.js';
-import { FRIEZE_QUERY, splitQuestion } from './for-you-frieze-pure.js';
+import { isQuestionParagraph } from './for-you-pure.js';
+import { splitQuestion } from './for-you-frieze-pure.js';
 import { bodySize, cardHeight, titleSize } from './for-you-shape-pure.js';
 import { imageSpan } from './for-you-images-pure.js';
 
@@ -64,7 +65,7 @@ export function armCard(card) {
   for (const type of ['input', 'change']) card.addEventListener(type, () => syncSend(card));
   card.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
     const close = /** @type {Element} */ (ev.target).closest('.pt-close');
-    if (!close || card.classList.contains('pt-fr-closing') || !card.closest('.pt-frise')) return;
+    if (!close || card.classList.contains('pt-fr-closing') || !card.closest('.pt-frise, .pt-p2')) return;
     ev.stopPropagation();
     card.classList.add('pt-fr-closing');
     window.dispatchEvent?.(new Event('pt-card-grew'));
@@ -78,27 +79,52 @@ const SIDE = '.pt-copts, .pt-free, .pt-fr-reply, .pt-fr-open, .pt-dk-panels, .pt
 /**
  * @param {HTMLElement} card
  */
+function markFinalQuestion(card) {
+  const body = $('.pt-cbody', card);
+  if (!body) return;
+  const blocks = /** @type {HTMLElement[]} */ ([...(body.children || [])]).filter((n) => n.nodeType === 1);
+  if (!blocks.length) return;
+  const hasLead = blocks.length > 1 || !!$('.pt-ctitle', card);
+  const last = blocks[blocks.length - 1];
+  if (hasLead && last.tagName === 'P' && isQuestionParagraph(last.textContent)) {
+    last.classList.add('p2-question-line');
+  }
+}
+
+/**
+ * @param {HTMLElement} card
+ */
 function columns(card) {
-  let text = $(':scope > .pt-oc-text', card);
+  let scrollBody = $(':scope > .p2-scroll-body', card);
+  let text = $('.pt-oc-text', scrollBody || card);
+  let side = $('.pt-oc-side', scrollBody || card);
   if (!text) {
+    scrollBody = h('div', { class: 'p2-scroll-body' });
     text = h('div', { class: 'pt-oc-text' });
     const singleColumn = card.matches('.pt-fr-past') && !card.querySelector('.pt-copts, .pt-fr-reply');
-    const side = singleColumn ? null : h('div', { class: 'pt-oc-side' });
+    side = singleColumn ? null : h('div', { class: 'pt-oc-side' });
     for (const child of /** @type {HTMLElement[]} */ ([...card.children])) {
-      if (child.matches('.pt-stamp, .pt-actions, .pt-autos, .pt-cwho, .pt-fr-state, .pt-fr-thread-closed, .pt-ctitle')) continue;
+      if (child.matches('.pt-stamp, .pt-actions, .pt-autos, .pt-cwho')) continue;
       (side && child.matches(SIDE) ? side : text).appendChild(child);
     }
-    card.append(text);
-    if (side && side.children.length) card.append(side);
+    text.appendChild(h('div', { class: 'p2-reading-fade', 'aria-hidden': 'true' }));
+    scrollBody.append(text);
+    if (side && side.children.length) scrollBody.append(side);
+    else side = null;
+    card.append(scrollBody);
   }
   const title = $('.pt-ctitle', card);
-  const scrolls = !window.matchMedia(FRIEZE_QUERY).matches;
-  if (title && scrolls !== (title.parentElement === text)) {
-    if (scrolls) text.prepend(title);
-    else text.before(title);
+  if (title && title.parentElement !== text) text.prepend(title);
+  if (side && !card.matches('.pt-fr-past') && (side.querySelector('.pt-copts, .pt-free')) && !$('.p2-dock-head', side)) {
+    const dockHead = h('div', { class: 'p2-dock-head' }, h('span', { class: 'p2-eyebrow', text: tp('visio.answer_btn') }));
+    const qhead = $('.pt-free .pt-qhead', side);
+    if (qhead) dockHead.appendChild(qhead);
+    side.prepend(dockHead);
   }
+  markFinalQuestion(text);
+  const mobile = window.matchMedia('(max-width: 760px)').matches;
   const field = /** @type {HTMLTextAreaElement | null} */ ($('.pt-free .pt-text', card));
-  if (field && card.querySelector('.pt-copt')) field.placeholder = scrolls ? tp('pt.opt_placeholder_short') : t('pt.opt_placeholder');
+  if (field && card.querySelector('.pt-copt')) field.placeholder = mobile ? tp('pt.opt_placeholder_short') : t('pt.opt_placeholder');
 }
 
 /**
@@ -200,6 +226,7 @@ export function dressCard(card, row) {
   holdImages(card);
   pairImages(card);
   heading(card, row);
+  fadeText(card, true);
   const close = $('.pt-close', card);
   if (close && close.textContent === t('pt.close_q')) close.textContent = tp('frise.close');
 }
