@@ -52,12 +52,12 @@ func ExcludeGitPath(folder, relPath string) error {
 		buf.WriteByte('\n')
 	}
 	buf.WriteString("# odea\n" + relPath + "\n")
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	fileHandle, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
 	}
-	_, err = f.Write(buf.Bytes())
-	if cerr := f.Close(); err == nil {
+	_, err = fileHandle.Write(buf.Bytes())
+	if cerr := fileHandle.Close(); err == nil {
 		err = cerr
 	}
 	return err
@@ -92,9 +92,9 @@ func notGitRepo(exitCode int, stderr string) bool {
 	return exitCode == 128 && strings.Contains(stderr, "not a git repository")
 }
 
-func wholeLine(b []byte, line string) bool {
-	for _, l := range bytes.Split(b, []byte("\n")) {
-		if string(bytes.TrimSpace(l)) == line {
+func wholeLine(data []byte, line string) bool {
+	for _, entry := range bytes.Split(data, []byte("\n")) {
+		if string(bytes.TrimSpace(entry)) == line {
 			return true
 		}
 	}
@@ -114,43 +114,43 @@ func IsSymlink(path string) bool {
 
 // ReadCursorDoc reads a `.cursor/mcp.json` document from path, bounded by MaxFileSize.
 func ReadCursorDoc(path string) (CursorDoc, error) {
-	b, err := os.ReadFile(path)
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		return CursorDoc{}, err
 	}
-	if len(b) > MaxFileSize {
+	if len(raw) > MaxFileSize {
 		return CursorDoc{}, errors.New("too large")
 	}
 	var top map[string]json.RawMessage
-	if json.Unmarshal(b, &top) != nil || top == nil {
+	if json.Unmarshal(raw, &top) != nil || top == nil {
 		return CursorDoc{}, errors.New("unreadable")
 	}
 	var doc CursorDoc
 	doc.Mark, _ = jsonString(top[CursorMarkKey])
 	doc.LegacyMark, _ = jsonString(top["agoraMcp"])
-	if raw, ok := top["mcpServers"]; ok && !isJSONNull(raw) {
-		_ = json.Unmarshal(raw, &doc.Servers)
+	if serversRaw, ok := top["mcpServers"]; ok && !isJSONNull(serversRaw) {
+		_ = json.Unmarshal(serversRaw, &doc.Servers)
 	}
 	return doc, nil
 }
 
-// WriteObject atomically writes v as indented JSON with mode 0600, through a
+// WriteObject atomically writes value as indented JSON with mode 0600, through a
 // unique temporary file of the same directory.
-func WriteObject(path string, v any) error {
+func WriteObject(path string, value any) error {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(v); err != nil {
+	if err := enc.Encode(value); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	tmpFile, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
 	if err != nil {
 		return err
 	}
-	tmp := f.Name()
-	_, err = f.Write(buf.Bytes())
-	if cerr := f.Close(); err == nil {
+	tmp := tmpFile.Name()
+	_, err = tmpFile.Write(buf.Bytes())
+	if cerr := tmpFile.Close(); err == nil {
 		err = cerr
 	}
 	if err == nil {

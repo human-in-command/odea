@@ -52,15 +52,15 @@ func TestGlobalAllowlistUnionsWiredAndLocal(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "global.json")
 	writeFile(t, path, `{"mcpServers":{"a":{},"b":{}}}`)
 	files := []GlobalFile{{Path: path, KeyPath: []string{"mcpServers"}}}
-	var g GlobalAllowlist
-	if err := g.Audit(nil, files); err != nil {
+	var allowlist GlobalAllowlist
+	if err := allowlist.Audit(nil, files); err != nil {
 		t.Fatalf("no list: audit off, got %v", err)
 	}
-	g.WireAllowedGlobalMCPs([]string{"a"})
-	if err := g.Audit(nil, files); err == nil {
+	allowlist.WireAllowedGlobalMCPs([]string{"a"})
+	if err := allowlist.Audit(nil, files); err == nil {
 		t.Fatal("b is in neither list")
 	}
-	if err := g.Audit(&[]string{"b"}, files); err != nil {
+	if err := allowlist.Audit(&[]string{"b"}, files); err != nil {
 		t.Fatalf("union wins: %v", err)
 	}
 }

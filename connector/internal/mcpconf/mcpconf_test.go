@@ -123,8 +123,8 @@ func TestResolveHelpersRejectsUnsafeAndEmpty(t *testing.T) {
 		{Name: "empty", Kind: "http", URL: "https://c.example/mcp", Helper: "h3"},
 		{Name: "fail", Kind: "http", URL: "https://d.example/mcp", Helper: "h4"},
 	}
-	resolved, failures := ResolveHelpers("/tmp", servers, func(_, h string) (map[string]string, error) {
-		switch h {
+	resolved, failures := ResolveHelpers("/tmp", servers, func(_, helper string) (map[string]string, error) {
+		switch helper {
 		case "h1":
 			return map[string]string{"x-api-key": testSecret}, nil
 		case "h2":
@@ -192,16 +192,16 @@ func TestCheckGlobalJSONFileTopLevelAndNested(t *testing.T) {
 func TestReadProjectFileSymlinkAndReadAllowedGlobals(t *testing.T) {
 	dir := t.TempDir()
 	// Absent .mcp.json.
-	pr, err := ReadProjectFile(dir)
-	if err != nil || pr.Present {
-		t.Fatalf("absent .mcp.json: %+v, %v", pr, err)
+	projectRead, err := ReadProjectFile(dir)
+	if err != nil || projectRead.Present {
+		t.Fatalf("absent .mcp.json: %+v, %v", projectRead, err)
 	}
 
 	// Valid .mcp.json with one active and one disabled entry.
 	writeFile(t, filepath.Join(dir, ".mcp.json"), `{"mcpServers":{"a":{"type":"http","url":"https://a.example/mcp"},"b":{"type":"http","url":"https://b.example/mcp","disabled":true}}}`)
-	pr, err = ReadProjectFile(dir)
-	if err != nil || !pr.Present || len(pr.Servers) != 1 || !slices.Equal(pr.RawActive, []string{"a"}) {
-		t.Fatalf("valid .mcp.json: %+v, %v", pr, err)
+	projectRead, err = ReadProjectFile(dir)
+	if err != nil || !projectRead.Present || len(projectRead.Servers) != 1 || !slices.Equal(projectRead.RawActive, []string{"a"}) {
+		t.Fatalf("valid .mcp.json: %+v, %v", projectRead, err)
 	}
 
 	// ReadAllowedGlobals distinguishes absent (nil) from present empty ([]string{}).
@@ -243,12 +243,12 @@ func TestReadCursorDocAndWriteObject(t *testing.T) {
 	if err := WriteObject(path, doc); err != nil {
 		t.Fatalf("WriteObject: %v", err)
 	}
-	fi, err := os.Stat(path)
+	fileInfo, err := os.Stat(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
-		t.Fatalf("expected mode 0600, got %o", fi.Mode().Perm())
+	if runtime.GOOS != "windows" && fileInfo.Mode().Perm() != 0o600 {
+		t.Fatalf("expected mode 0600, got %o", fileInfo.Mode().Perm())
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {

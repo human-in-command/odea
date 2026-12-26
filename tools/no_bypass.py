@@ -47,6 +47,7 @@ CEILING_JSONS = (
     "tests/front/screens-strict-ceilings.json",
     "tools/tool_name_ceilings.json",
     "tools/comment_ceilings.json",
+    "tools/names_types_ceilings.json",
 )
 EXCEPTION_LIST_FILES = (
     "tools/leak-gate-allow.txt",
@@ -55,6 +56,7 @@ EXCEPTION_LIST_FILES = (
 PROTECTED = ("tools/no_bypass*.py", "tools/pr_title.py", "tools/leak_gate.py", "tools/screens_typecheck.py",
              "tools/tool_name_guard.py", "tools/contract_break.py",
              "tools/comment_guard*.py", "tools/comment_proof*.py", "tools/comment_proof/*",
+             "tools/names_types_guard*.py",
              "server/internal/architecture*_test.go",
              ".github/workflows/no-bypass.yml", ".github/workflows/ci.yml",
              ".golangci.yml")

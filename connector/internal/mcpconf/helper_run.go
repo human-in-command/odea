@@ -58,16 +58,16 @@ type bound struct {
 	excess bool
 }
 
-func (w *bound) Write(p []byte) (int, error) {
-	n := len(p)
+func (w *bound) Write(chunk []byte) (int, error) {
+	total := len(chunk)
 	if w.b.Len() >= w.n {
 		w.excess = true
-		return n, nil
+		return total, nil
 	}
-	if len(p) > w.n-w.b.Len() {
+	if len(chunk) > w.n-w.b.Len() {
 		w.excess = true
-		p = p[:w.n-w.b.Len()]
+		chunk = chunk[:w.n-w.b.Len()]
 	}
-	_, _ = w.b.Write(p)
-	return n, nil
+	_, _ = w.b.Write(chunk)
+	return total, nil
 }
