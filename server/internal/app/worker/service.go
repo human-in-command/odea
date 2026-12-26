@@ -28,6 +28,9 @@ const (
 	lockKeyThreadZDR        int64 = 0x61676f726100000a
 	lockKeyWarmHibernate    int64 = 0x61676f726100000b
 	lockKeyAutoAnswers      int64 = 0x61676f726100000c
+	lockKeyAutoHandoffQueue int64 = 0x61676f726100000d
+
+	defaultAutoHandoffQueueInterval = 5 * time.Second
 
 	creditAlertTTL = 90 * 24 * time.Hour
 	creditAlertCap = 4096
@@ -43,29 +46,30 @@ const (
 )
 
 type Config struct {
-	FastInterval            time.Duration
-	SweeperInterval         time.Duration
-	DisableSweeper          bool
-	StaggerLoops            bool
-	WakeupBatchLimit        int
-	WarmHibernateBatchLimit int
-	EndWithoutThreadGrace   time.Duration
-	SilentLaunchDelay       time.Duration
-	SilentLaunchWindow      time.Duration
-	FilingBreadcrumbDelay   time.Duration
-	ColdCloseAfter          time.Duration
-	NoAgentCloseAfter       time.Duration
-	ArchiveAfter            time.Duration
-	SessionExpireAfter      time.Duration
-	SessionExpireByAdapter  map[string]time.Duration
-	OrphanRequestedTimeout  time.Duration
-	OrphanInProgressTimeout time.Duration
-	HandoffGentleEndMaxWait time.Duration
-	ActivityRetentionDays   int
-	AuthRetentionDays       int
-	LoadRetentionDays       int
-	PurgeMaxRows            int
-	StuckSessionThreshold   time.Duration
+	FastInterval             time.Duration
+	AutoHandoffQueueInterval time.Duration
+	SweeperInterval          time.Duration
+	DisableSweeper           bool
+	StaggerLoops             bool
+	WakeupBatchLimit         int
+	WarmHibernateBatchLimit  int
+	EndWithoutThreadGrace    time.Duration
+	SilentLaunchDelay        time.Duration
+	SilentLaunchWindow       time.Duration
+	FilingBreadcrumbDelay    time.Duration
+	ColdCloseAfter           time.Duration
+	NoAgentCloseAfter        time.Duration
+	ArchiveAfter             time.Duration
+	SessionExpireAfter       time.Duration
+	SessionExpireByAdapter   map[string]time.Duration
+	OrphanRequestedTimeout   time.Duration
+	OrphanInProgressTimeout  time.Duration
+	HandoffGentleEndMaxWait  time.Duration
+	ActivityRetentionDays    int
+	AuthRetentionDays        int
+	LoadRetentionDays        int
+	PurgeMaxRows             int
+	StuckSessionThreshold    time.Duration
 	// Location is the instance time zone of recurring wake-ups (nil: UTC).
 	Location *time.Location
 	// AutoAnswerNotBefore is the earliest departure of an automatic answer:
@@ -75,27 +79,28 @@ type Config struct {
 
 func DefaultConfig() Config {
 	return Config{
-		FastInterval:            60 * time.Second,
-		SweeperInterval:         10 * time.Minute,
-		StaggerLoops:            true,
-		WakeupBatchLimit:        100,
-		WarmHibernateBatchLimit: DefaultWarmHibernateBatchLimit,
-		EndWithoutThreadGrace:   30 * time.Minute,
-		SilentLaunchDelay:       90 * time.Second,
-		SilentLaunchWindow:      30 * time.Minute,
-		FilingBreadcrumbDelay:   2 * time.Minute,
-		ColdCloseAfter:          72 * time.Hour,
-		NoAgentCloseAfter:       domain.NoAgentCloseAfter,
-		ArchiveAfter:            240 * time.Hour,
-		SessionExpireAfter:      720 * time.Hour,
-		OrphanRequestedTimeout:  10 * time.Minute,
-		OrphanInProgressTimeout: 15 * time.Minute,
-		HandoffGentleEndMaxWait: 5 * time.Minute,
-		ActivityRetentionDays:   7,
-		AuthRetentionDays:       90,
-		LoadRetentionDays:       int(apiv3.MachineLoadRetention / (24 * time.Hour)),
-		PurgeMaxRows:            10000,
-		StuckSessionThreshold:   DefaultStuckSessionThreshold,
+		FastInterval:             60 * time.Second,
+		AutoHandoffQueueInterval: defaultAutoHandoffQueueInterval,
+		SweeperInterval:          10 * time.Minute,
+		StaggerLoops:             true,
+		WakeupBatchLimit:         100,
+		WarmHibernateBatchLimit:  DefaultWarmHibernateBatchLimit,
+		EndWithoutThreadGrace:    30 * time.Minute,
+		SilentLaunchDelay:        90 * time.Second,
+		SilentLaunchWindow:       30 * time.Minute,
+		FilingBreadcrumbDelay:    2 * time.Minute,
+		ColdCloseAfter:           72 * time.Hour,
+		NoAgentCloseAfter:        domain.NoAgentCloseAfter,
+		ArchiveAfter:             240 * time.Hour,
+		SessionExpireAfter:       720 * time.Hour,
+		OrphanRequestedTimeout:   10 * time.Minute,
+		OrphanInProgressTimeout:  15 * time.Minute,
+		HandoffGentleEndMaxWait:  5 * time.Minute,
+		ActivityRetentionDays:    7,
+		AuthRetentionDays:        90,
+		LoadRetentionDays:        int(apiv3.MachineLoadRetention / (24 * time.Hour)),
+		PurgeMaxRows:             10000,
+		StuckSessionThreshold:    DefaultStuckSessionThreshold,
 	}
 }
 
@@ -103,6 +108,12 @@ func (c Config) withDefaults() Config {
 	d := DefaultConfig()
 	if c.FastInterval <= 0 {
 		c.FastInterval = d.FastInterval
+	}
+	if c.AutoHandoffQueueInterval <= 0 {
+		c.AutoHandoffQueueInterval = d.AutoHandoffQueueInterval
+	}
+	if c.FastInterval < c.AutoHandoffQueueInterval {
+		c.AutoHandoffQueueInterval = c.FastInterval
 	}
 	if c.SweeperInterval <= 0 && !c.DisableSweeper {
 		c.SweeperInterval = d.SweeperInterval
@@ -226,6 +237,10 @@ type WarmHibernateOrchestrator interface {
 	RetryDeferred(ctx context.Context) (int, error)
 }
 
+type AutoHandoffQueueDrainer interface {
+	DrainAutoHandoffQueue(ctx context.Context) (int, error)
+}
+
 type livenessStore interface {
 	ports.PresenceStore
 	ports.KVStore
@@ -244,6 +259,7 @@ type Service struct {
 	warmHibernate       WarmHibernateOrchestrator
 	handoffRescuer      orchestrationapp.ExpiredHandoffRescuer
 	handoffNoteReminder orchestrationapp.HandoffNoteReminderSweeper
+	autoHandoffDrainer  AutoHandoffQueueDrainer
 	ticks               workerports.TickMetrics
 
 	mu                   sync.Mutex
@@ -285,6 +301,13 @@ func (s *Service) SetHandoffNoteReminderSweeper(r orchestrationapp.HandoffNoteRe
 		return
 	}
 	s.handoffNoteReminder = r
+}
+
+func (s *Service) SetAutoHandoffQueueDrainer(d AutoHandoffQueueDrainer) {
+	if s == nil {
+		return
+	}
+	s.autoHandoffDrainer = d
 }
 
 func NewService(
@@ -355,6 +378,14 @@ func (s *Service) Run(ctx context.Context) {
 	}
 
 	loops := fastLoops
+	if s.cfg.AutoHandoffQueueInterval > 0 {
+		loops = append(loops, loopSpec{
+			name:     "auto_handoff_queue",
+			interval: s.cfg.AutoHandoffQueueInterval,
+			offset:   0,
+			fn:       s.RunAutoHandoffQueueTick,
+		})
+	}
 	if !s.cfg.DisableSweeper && s.cfg.SweeperInterval > 0 {
 		loops = append(loops, loopSpec{
 			name:     "sweeper",

@@ -34,6 +34,7 @@ type Stores struct {
 	HandoffRelay        orchestrationports.HandoffRelayRepository
 	HandoffContext      orchestrationports.HandoffContextRepository
 	HandoffReminders    orchestrationports.HandoffReminderRepository
+	AutoHandoffQueue    orchestrationports.AutoHandoffQueueRepository
 	WarmHibernate       orchestrationports.WarmHibernateHandoffRepository
 	WarmHibernateCancel orchestrationports.WarmHibernateCancellationRepository
 	ConnectorConfig     orchestrationports.ConnectorConfigRepository
@@ -82,6 +83,7 @@ type Service struct {
 	content     *contentapp.Service
 	bus         ports.EventBus
 	ephemeral   livenessStore
+	autoLocks   ports.LockStore
 	clock       ports.Clock
 	quotaSlots  *quotaReadSlots
 	secretKeys  *domain.SecretKeyRing
@@ -95,7 +97,9 @@ type Service struct {
 	autoRefusalUntil map[int64]time.Time
 	// autoOwnerLast is the request time of each owner's latest automatic handoff,
 	// the in-process fallback of the per-owner pace (see auto_handoff_pace in the domain).
-	autoOwnerLast map[int64]time.Time
+	autoOwnerLast  map[int64]time.Time
+	autoQueueMu    sync.Mutex
+	autoOwnerLocks map[int64]*sync.Mutex
 
 	reconnectCodeMu sync.Mutex
 	reconnectCodes  map[string]string
@@ -111,6 +115,10 @@ func (s *Service) SetContentService(c *contentapp.Service) {
 
 func (s *Service) SetEphemeralStore(ephemeral livenessStore) {
 	s.ephemeral = ephemeral
+}
+
+func (s *Service) SetLockStore(locks ports.LockStore) {
+	s.autoLocks = locks
 }
 
 // SetSecretKeys attaches the AEAD key ring used to decrypt human-to-agent

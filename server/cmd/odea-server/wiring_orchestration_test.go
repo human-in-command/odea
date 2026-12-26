@@ -72,6 +72,7 @@ func TestWiringSharesSingleOrchestrationInstance(t *testing.T) {
 		{"WorkerService.warmHibernate", worker.svc, "warmHibernate"},
 		{"WorkerService.handoffRescuer", worker.svc, "handoffRescuer"},
 		{"WorkerService.handoffNoteReminder", worker.svc, "handoffNoteReminder"},
+		{"WorkerService.autoHandoffDrainer", worker.svc, "autoHandoffDrainer"},
 		{"MessagingService.hibernatedWaker", svcs.messaging, "hibernatedWaker"},
 		{"SessionService.spawnAttacher", svcs.sessions, "spawnAttacher"},
 	} {

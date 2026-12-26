@@ -346,6 +346,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 	workerSvc.SetWarmHibernateOrchestrator(svcs.orchestration)
 	workerSvc.SetExpiredHandoffRescuer(svcs.orchestration)
 	workerSvc.SetHandoffNoteReminderSweeper(svcs.orchestration)
+	workerSvc.SetAutoHandoffQueueDrainer(svcs.orchestration)
 
 	metrics := httpx.NewMetrics(func() httpx.DBPoolStats {
 		if pool == nil {

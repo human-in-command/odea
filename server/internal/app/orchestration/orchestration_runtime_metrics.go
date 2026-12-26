@@ -320,65 +320,42 @@ func (s *Service) autoSuccessorConfig(ctx context.Context, userID int64) domain.
 }
 
 func (s *Service) maybeTriggerAutoHandoff(ctx context.Context, actor domain.Actor, it ConnectorSessionMetricInput, nature, mState string, autoCfg domain.UserAutoSuccessorConfig, now time.Time) bool {
-	effectiveThreshold := domain.AutoHandoffEffectiveThreshold(autoCfg.Threshold, it.ContextMax)
-	if !autoCfg.Enabled || effectiveThreshold <= 0 ||
-		it.ContextUsed == nil || *it.ContextUsed < effectiveThreshold ||
-		nature == "cumulative" || (mState != "" && mState != "ok") {
-		return false
-	}
-	aboveCap := it.InTurn == nil || !*it.InTurn || float64(*it.ContextUsed) > domain.AutoHandoffInTurnCap(effectiveThreshold, it.ContextMax)
-	if !aboveCap {
+	eval := domain.EvaluateAutoHandoffTrigger(domain.AutoHandoffTriggerInput{
+		Enabled:         autoCfg.Enabled,
+		GlobalThreshold: autoCfg.Threshold,
+		ContextUsed:     it.ContextUsed,
+		ContextMax:      it.ContextMax,
+		Nature:          nature,
+		MetricState:     mState,
+		InTurn:          it.InTurn != nil && *it.InTurn,
+	})
+	if !eval.Eligible {
+		if s.stores.AutoHandoffQueue != nil && (eval.SkipReason == "under_threshold" || eval.SkipReason == "disabled") {
+			if err := s.stores.AutoHandoffQueue.DequeueAutoHandoff(ctx, it.SessionID); err != nil {
+				s.deferredLogger().Warn("dequeue ineligible auto handoff failed",
+					slog.Int64("session_id", it.SessionID), slog.String("reason", eval.SkipReason), slog.String("error", err.Error()))
+			}
+		}
 		return false
 	}
 	guard, gErr := s.stores.HandoffRelay.GetSessionAutoHandoffGuard(ctx, it.SessionID)
-	if gErr != nil || s.autoHandoffBlocked(ctx, it, guard, now) {
+	if gErr != nil {
 		return false
 	}
-	sess, sErr := s.sessions.GetSessionByID(ctx, it.SessionID)
-	if sErr != nil {
-		return false
-	}
-	ctxUsed := *it.ContextUsed
-	thresh := effectiveThreshold
-	// On a client project the data marks choose the successor, in RequestHandoff.
-	if _, marksErr := s.sessionProjectMarks(ctx, sess); marksErr != nil {
-		s.recordAutoHandoffRefusal(ctx, it.SessionID, now)
-		return false
-	}
-	_, hErr := s.RequestHandoff(ctx, actor, it.SessionID, RequestHandoffInput{
-		Reason:           fmt.Sprintf("Automatic handoff: context reached %d tokens (threshold %d).", ctxUsed, thresh),
-		TriggerKind:      "auto",
-		TriggerContext:   &ctxUsed,
-		TriggerThreshold: &thresh,
-	})
-	if hErr == nil {
-		if s.ephemeral != nil {
-			cooldownKey := fmt.Sprintf("auto_handoff_cooldown:%d", it.SessionID)
-			_ = s.ephemeral.SetKV(ctx, cooldownKey, []byte(now.Format(time.RFC3339)), time.Hour)
+	if s.autoHandoffSessionBlocked(ctx, it.SessionID, guard, now) {
+		if s.stores.AutoHandoffQueue != nil {
+			if err := s.stores.AutoHandoffQueue.DequeueAutoHandoff(ctx, it.SessionID); err != nil {
+				s.deferredLogger().Warn("dequeue blocked auto handoff failed",
+					slog.Int64("session_id", it.SessionID), slog.String("error", err.Error()))
+			}
 		}
-		s.recordAutoHandoffOwnerTrigger(ctx, guard.OwnerUserID, now)
-		return true
+		return false
 	}
-	s.logAutoHandoffFailure(sess, ctxUsed, thresh, it.ContextMax, hErr)
-	s.recordAutoHandoffRefusalForError(ctx, it.SessionID, &ctxUsed, &thresh, hErr, now)
-	return false
+	return s.triggerOrQueueAutoHandoff(ctx, actor, it, guard, eval.EffectiveThreshold, now)
 }
 
 func (s *Service) autoHandoffBlocked(ctx context.Context, it ConnectorSessionMetricInput, guard domain.AutoHandoffGuard, now time.Time) bool {
-	recentAbandon := guard.LastAbandonedAt != nil && now.Before(guard.LastAbandonedAt.Add(time.Hour))
-	onCooldown := false
-	if s.ephemeral != nil {
-		cooldownKey := fmt.Sprintf("auto_handoff_cooldown:%d", it.SessionID)
-		if v, ok, err := s.ephemeral.GetKV(ctx, cooldownKey); err == nil && ok && len(v) > 0 {
-			onCooldown = true
-		}
-	}
-	onRefusalCooldown := s.isAutoHandoffRefusalOnCooldown(ctx, it.SessionID, now)
-	blocked := guard.SessionEnded || !guard.LaunchedByAgora ||
-		domain.AutoHandoffBreakerTripped(guard.AbandonedCount) ||
-		guard.HasActiveHandoff || guard.AlreadyRelayed || guard.HasPendingTerminate ||
-		recentAbandon || onCooldown || onRefusalCooldown
-	if blocked {
+	if s.autoHandoffSessionBlocked(ctx, it.SessionID, guard, now) {
 		return true
 	}
 	if domain.AutoHandoffPaceWaits(guard.LastOwnerAutoAt, now) || s.isAutoHandoffOwnerRateLimited(ctx, guard.OwnerUserID, now) {
@@ -388,6 +365,18 @@ func (s *Service) autoHandoffBlocked(ctx context.Context, it ConnectorSessionMet
 		return true
 	}
 	return false
+}
+
+func (s *Service) autoHandoffSessionBlocked(ctx context.Context, sessionID int64, guard domain.AutoHandoffGuard, now time.Time) bool {
+	onCooldown := false
+	if s.ephemeral != nil {
+		cooldownKey := fmt.Sprintf("auto_handoff_cooldown:%d", sessionID)
+		if v, ok, err := s.ephemeral.GetKV(ctx, cooldownKey); err == nil && ok && len(v) > 0 {
+			onCooldown = true
+		}
+	}
+	onRefusalCooldown := s.isAutoHandoffRefusalOnCooldown(ctx, sessionID, now)
+	return domain.AutoHandoffSessionBlocked(guard, onCooldown, onRefusalCooldown, now)
 }
 
 const autoHandoffRefusalCooldown = 15 * time.Minute
