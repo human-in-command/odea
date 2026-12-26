@@ -220,6 +220,8 @@ test('3D chamfered PBR meshes use MeshStandardMaterial with normals and opaque h
     assert.ok(m, 'metallic PBR mesh exists');
     assert.ok(m.material instanceof MeshStandardMaterial, 'uses MeshStandardMaterial PBR');
     assert.ok(m.material.metalness >= 0.8, `metalness ${m.material.metalness} >= 0.8`);
+    assert.ok(m.material.roughness <= 0.16, `gold/silver track roughness ${m.material.roughness} <= 0.16`);
+    assert.ok(m.material.envMapIntensity > 1.35, `gold/silver track envMapIntensity ${m.material.envMapIntensity} > 1.35`);
     assert.equal(m.material.customProgramCacheKey(), 'circuit-pbr-track');
     assert.equal(typeof m.material.onBeforeCompile, 'function');
     assert.ok(m.geometry.attributes.normal, '3D normal attribute bound');

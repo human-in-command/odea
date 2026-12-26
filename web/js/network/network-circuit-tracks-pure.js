@@ -159,9 +159,9 @@ function junctionOffsets(pEnd, u, n, rb, segLen, trunks) {
 
 const TRACK_PROFILE = [
   { f: -1.0, h: 0.0 },
-  { f: -0.78, h: 0.62 },
+  { f: -0.72, h: 0.48 },
   { f: 0.0, h: 0.72 },
-  { f: 0.78, h: 0.62 },
+  { f: 0.72, h: 0.48 },
   { f: 1.0, h: 0.0 },
 ];
 
@@ -223,10 +223,10 @@ export function circuitRibbonOf(way, width, y, trunks = [], hubs = []) {
   /** @type {number[]} */ const normals = [];
   for (let i = 1; i < sides.length; i++) {
     const h = heading[i - 1], px = h.z, pz = -h.x;
-    const chL = unit3(-px * 0.62, 0.22 * rb, -pz * 0.62);
-    const chR = unit3(px * 0.62, 0.22 * rb, pz * 0.62);
-    const topL = unit3(-px * 0.10, 0.78 * rb, -pz * 0.10);
-    const topR = unit3(px * 0.10, 0.78 * rb, pz * 0.10);
+    const chL = unit3(-px * 0.78, 0.62, -pz * 0.78);
+    const chR = unit3(px * 0.78, 0.62, pz * 0.78);
+    const topL = unit3(-px * 0.44, 0.90, -pz * 0.44);
+    const topR = unit3(px * 0.44, 0.90, pz * 0.44);
     /** @type {Array<[number, number, [number, number, number], [number, number, number]]>} */
     const strips = [
       [0, 1, chL, chL],
@@ -254,9 +254,9 @@ export function chamferRing(at, outR, inR, baseY, height, pieces) {
   const span = Math.max(0.1, outR - inR), step = (Math.PI * 2) / pieces;
   const prof = [
     { r: inR, h: 0 },
-    { r: inR + span * 0.22, h: height * 0.86 },
+    { r: inR + span * 0.24, h: height * 0.66 },
     { r: inR + span * 0.50, h: height },
-    { r: outR - span * 0.22, h: height * 0.86 },
+    { r: outR - span * 0.24, h: height * 0.66 },
     { r: outR, h: 0 },
   ];
   const nSlope = (/** @type {number} */ dr, /** @type {number} */ dh, /** @type {number} */ c, /** @type {number} */ s) => {
@@ -268,10 +268,10 @@ export function chamferRing(at, outR, inR, baseY, height, pieces) {
   for (let i = 0; i < pieces; i++) {
     const a0 = i * step, a1 = (i + 1) * step;
     const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
-    const in0 = nSlope(-span * 0.22, height * 0.86, c0, s0), in1 = nSlope(-span * 0.22, height * 0.86, c1, s1);
-    const topIn0 = nSlope(-span * 0.28, height * 0.14, c0, s0), topIn1 = nSlope(-span * 0.28, height * 0.14, c1, s1);
-    const topOut0 = nSlope(span * 0.28, height * 0.14, c0, s0), topOut1 = nSlope(span * 0.28, height * 0.14, c1, s1);
-    const out0 = nSlope(span * 0.22, height * 0.86, c0, s0), out1 = nSlope(span * 0.22, height * 0.86, c1, s1);
+    const in0 = nSlope(-1, 1.25, c0, s0), in1 = nSlope(-1, 1.25, c1, s1);
+    const topIn0 = nSlope(-1, 0.44, c0, s0), topIn1 = nSlope(-1, 0.44, c1, s1);
+    const topOut0 = nSlope(1, 0.44, c0, s0), topOut1 = nSlope(1, 0.44, c1, s1);
+    const out0 = nSlope(1, 1.25, c0, s0), out1 = nSlope(1, 1.25, c1, s1);
     /** @type {Array<[number, number, [number, number, number], [number, number, number], [number, number, number], [number, number, number]]>} */
     const strips = [
       [0, 1, in0, in0, in1, in1],

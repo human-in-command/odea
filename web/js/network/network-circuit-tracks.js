@@ -75,8 +75,14 @@ function pbrMesh(V, cfg) {
   const move = moved && moved.length === points.length ? moved.flatMap((v, i) => (i % 3 === 1 ? [] : [v - points[i]])) : new Array(verts * 2).fill(0);
   geometry.setAttribute('aMove', new V.THREE.Float32BufferAttribute(move, 2));
   const baseOpts = { color, opacity, depthWrite: false, side: V.THREE.DoubleSide };
-  const material = kind === 'gold' ? editorialGoldMat(V, baseOpts)
-    : kind === 'silver' ? editorialSilverMat(V, baseOpts)
+  const metalOpts = kind === 'project' ? baseOpts : {
+    ...baseOpts,
+    roughness: kind === 'gold' ? 0.14 : 0.15,
+    envMapIntensity: light ? 1.45 : 1.75,
+    emissive: color.clone().multiplyScalar(light ? 0.08 : 0.09),
+  };
+  const material = kind === 'gold' ? editorialGoldMat(V, metalOpts)
+    : kind === 'silver' ? editorialSilverMat(V, metalOpts)
       : new V.THREE.MeshStandardMaterial({
         ...baseOpts,
         metalness: 0.84,
