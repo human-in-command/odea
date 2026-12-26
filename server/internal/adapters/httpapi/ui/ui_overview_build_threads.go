@@ -20,14 +20,14 @@ type overviewThreadBatch struct {
 	totalMsgsByThread    map[int64]int
 }
 
-func (h *Handler) loadOverviewThreads(ctx context.Context, actor domain.Actor, now, recentCutoff, windowStart time.Time, allTime bool, buckets, bucketMin int, resolveChainCode func(string) string, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary, timer *httpx.StageTimer) (threadsOut []overviewThread, openThreadsCount int) {
+func (h *Handler) loadOverviewThreads(ctx context.Context, actor domain.Actor, now, recentCutoff, windowStart time.Time, allTime bool, buckets, bucketMin int, resolveChainCode func(string) string, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary, reqCache *overviewReadCache) (threadsOut []overviewThread, openThreadsCount int) {
 	// Load all visible open threads (never evicted by closed threads) plus non-archived
 	// closed threads with activity in the window.
 	thList, thIDs, ovTeamIDs := h.scanOverviewThreadRows(ctx, actor, windowStart, allTime)
-	ovTeamTags := h.loadOverviewTeamTags(ctx, actor, ovTeamIDs)
+	ovTeamTags := h.loadOverviewTeamTags(ctx, actor, ovTeamIDs, reqCache)
 	batch := h.loadOverviewThreadBatch(ctx, actor, thIDs, windowStart, recentCutoff)
 	extMsgPubNames := h.resolveOverviewThreadPublicNames(ctx, actor, thList, batch.thMsgsByID)
-	allHPPresence := h.loadOverviewHumanPresence(ctx, thList, batch)
+	allHPPresence := h.loadOverviewHumanPresence(ctx, thList, batch, reqCache)
 	for _, ot := range thList {
 		openThreadsCount++
 		acc := newOverviewThreadAcc(ot, actor, now, recentCutoff, windowStart, buckets, bucketMin, resolveChainCode, extMsgPubNames)
@@ -37,7 +37,6 @@ func (h *Handler) loadOverviewThreads(ctx context.Context, actor domain.Actor, n
 		threadsOut = append(threadsOut, h.buildOverviewThreadEntry(ot, acc, batch, ovTeamTags, allHPPresence, sharedThreadsByTeam))
 	}
 
-	timer.Mark("threads")
 	return threadsOut, openThreadsCount
 }
 
@@ -73,8 +72,16 @@ func (h *Handler) scanOverviewThreadRows(ctx context.Context, actor domain.Actor
 
 // loadOverviewTeamTags loads the context tags of the threads' teams; a failed read leaves them
 // nil, exactly as before.
-func (h *Handler) loadOverviewTeamTags(ctx context.Context, actor domain.Actor, ovTeamIDs []int64) map[int64][]string {
-	ovTeamTags, ovTeamTagErr := h.reads().LoadTeamContextTagsByIDs(ctx, ovTeamIDs)
+func (h *Handler) loadOverviewTeamTags(ctx context.Context, actor domain.Actor, ovTeamIDs []int64, reqCache *overviewReadCache) map[int64][]string {
+	var (
+		ovTeamTags   map[int64][]string
+		ovTeamTagErr error
+	)
+	if reqCache != nil {
+		ovTeamTags, ovTeamTagErr = reqCache.loadTeamTags(ctx, h, ovTeamIDs)
+	} else {
+		ovTeamTags, ovTeamTagErr = h.reads().LoadTeamContextTagsByIDs(ctx, ovTeamIDs)
+	}
 	if ovTeamTagErr != nil {
 		if h.deps.Logger != nil {
 			h.deps.Logger.ErrorContext(ctx, "load overview thread team context tags failed", "error", ovTeamTagErr, "user_id", actor.UserID)
@@ -212,7 +219,7 @@ func (h *Handler) resolveOverviewThreadPublicNames(ctx context.Context, actor do
 
 // loadOverviewHumanPresence preloads the human participant presence across all open threads
 // in a single batch.
-func (h *Handler) loadOverviewHumanPresence(ctx context.Context, thList []overviewThreadRow, batch overviewThreadBatch) map[int64]*httpx.UiUserPresence {
+func (h *Handler) loadOverviewHumanPresence(ctx context.Context, thList []overviewThreadRow, batch overviewThreadBatch, reqCache *overviewReadCache) map[int64]*httpx.UiUserPresence {
 	var allHPIDs []int64
 	allHPSeen := make(map[int64]struct{})
 	add := func(uid int64) {
@@ -232,6 +239,9 @@ func (h *Handler) loadOverviewHumanPresence(ctx context.Context, thList []overvi
 				add(mr.ownerUserID)
 			}
 		}
+	}
+	if reqCache != nil {
+		return reqCache.loadUserPresence(ctx, h, allHPIDs)
 	}
 	return h.reads().PresenceForUsers(ctx, allHPIDs)
 }

@@ -10,7 +10,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-func (h *Handler) loadOverviewHumans(ctx context.Context, actor domain.Actor, windowStart, recentCutoff time.Time, timer *httpx.StageTimer) (humansOut []overviewHuman) {
+func (h *Handler) loadOverviewHumans(ctx context.Context, actor domain.Actor, windowStart, recentCutoff time.Time) (humansOut []overviewHuman) {
 	// Load humans.
 	if h.deps.UI != nil {
 		if rows, err := h.deps.UI.ListOverviewHumans(ctx, actor.UserID); err == nil {
@@ -67,11 +67,10 @@ func (h *Handler) loadOverviewHumans(ctx context.Context, actor domain.Actor, wi
 		}
 	}
 
-	timer.Mark("humans")
 	return humansOut
 }
 
-func (h *Handler) loadOverviewGuestsSharing(ctx context.Context, actor domain.Actor, now, windowStart, recentCutoff time.Time, availData overviewSharingData, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary, sessionsOut []OverviewSession, threadsOut []overviewThread, timer *httpx.StageTimer, unread *uiapp.UnreadParts) (guestsOut []overviewGuest, sharingSummary overviewSharing, orgsOut []overviewOrg, teamsOut []overviewTeam) {
+func (h *Handler) loadOverviewGuestsSharing(ctx context.Context, actor domain.Actor, now, windowStart, recentCutoff time.Time, availData overviewSharingData, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary, sessionsOut []OverviewSession, threadsOut []overviewThread, unread *uiapp.UnreadParts, reqCache *overviewReadCache) (guestsOut []overviewGuest, sharingSummary overviewSharing, orgsOut []overviewOrg, teamsOut []overviewTeam) {
 	// Load active guests.
 	if h.deps.UI != nil {
 		if rows, err := h.deps.UI.ListOverviewActiveGuests(ctx, actor.UserID); err == nil {
@@ -99,9 +98,8 @@ func (h *Handler) loadOverviewGuestsSharing(ctx context.Context, actor domain.Ac
 
 	h.addGuestVolumes(ctx, guestsOut, windowStart, recentCutoff)
 
-	sharingSummary, orgsOut, teamsOut = h.loadOverviewSharingSummary(ctx, actor.UserID, availData, sharedThreadsByTeam)
+	sharingSummary, orgsOut, teamsOut = h.loadOverviewSharingSummary(ctx, actor.UserID, availData, sharedThreadsByTeam, reqCache)
 	h.addOverviewContexts(ctx, actor.UserID, sessionsOut, threadsOut, unread)
-	timer.Mark("guests_sharing")
 	return guestsOut, sharingSummary, orgsOut, teamsOut
 }
 
@@ -495,8 +493,10 @@ func (h *Handler) addOverviewThreadContexts(ctx context.Context, userID int64, t
 func (h *Handler) addOverviewSessionContexts(ctx context.Context, userID int64, sessions []OverviewSession, contexts map[int64]httpx.ThreadContext, threadIDsByCode map[string][]int64, unread *uiapp.UnreadParts) {
 	sessionIDs := make([]int64, 0, len(sessions))
 	for _, s := range sessions {
-		sessionIDs = append(sessionIDs, s.SessionID)
-		sessionIDs = append(sessionIDs, s.handoffSessionIDs...)
+		if s.IsMine {
+			sessionIDs = append(sessionIDs, s.SessionID)
+			sessionIDs = append(sessionIDs, s.handoffSessionIDs...)
+		}
 	}
 	spacesBySession, spacesUnread := h.reads().LoadOverviewSessionSpaces(ctx, userID, sessionIDs)
 	unread.Add(spacesUnread...)

@@ -53,7 +53,7 @@ type overviewTeamInfo struct {
 // loadOverviewAvailabilities loads active availabilities visible to userID (owned by the user
 // or belonging to a non-guest team the user is a member of). Private machine/repository fields
 // are never selected or exposed.
-func (h *Handler) loadOverviewAvailabilities(ctx context.Context, userID int64, now time.Time) overviewSharingData {
+func (h *Handler) loadOverviewAvailabilities(ctx context.Context, userID int64, now time.Time, reqCache *overviewReadCache) overviewSharingData {
 	out := overviewSharingData{
 		liaisonsBySession: make(map[int64][]overviewSessionLiaison),
 		topLevelLiaisons:  make([]overviewLiaison, 0),
@@ -70,7 +70,15 @@ func (h *Handler) loadOverviewAvailabilities(ctx context.Context, userID int64, 
 
 	rawRows, foreignAgentIDs, availTeamIDs := convertOverviewAvailabilityRows(rows, userID)
 	pubNames := h.reads().ResolvePublicAgentNames(ctx, foreignAgentIDs, nil)
-	teamTagsByID, tagErr := h.reads().LoadTeamContextTagsByIDs(ctx, availTeamIDs)
+	var (
+		teamTagsByID map[int64][]string
+		tagErr       error
+	)
+	if reqCache != nil {
+		teamTagsByID, tagErr = reqCache.loadTeamTags(ctx, h, availTeamIDs)
+	} else {
+		teamTagsByID, tagErr = h.reads().LoadTeamContextTagsByIDs(ctx, availTeamIDs)
+	}
 	if tagErr != nil {
 		if h.deps.Logger != nil {
 			h.deps.Logger.ErrorContext(ctx, "load overview availability team context tags failed", "error", tagErr, "user_id", userID)
@@ -217,6 +225,7 @@ func (h *Handler) loadOverviewSharingSummary(
 	userID int64,
 	avail overviewSharingData,
 	sharedThreadsByTeam map[int64][]overviewSharedThreadSummary,
+	reqCache *overviewReadCache,
 ) (sharingOut overviewSharing, orgsOut []overviewOrg, teamsOut []overviewTeam) {
 	orgsOut = make([]overviewOrg, 0)
 	teamsOut = make([]overviewTeam, 0)
@@ -235,9 +244,9 @@ func (h *Handler) loadOverviewSharingSummary(
 		return sharingOut, orgsOut, teamsOut
 	}
 
-	membersByTeam := h.loadOverviewTeamMembersWithPresence(ctx, userID, teamIDs)
+	membersByTeam := h.loadOverviewTeamMembersWithPresence(ctx, userID, teamIDs, reqCache)
 	orgsOut = h.loadOverviewSharingOrgs(ctx, orgIDs)
-	summaryTeamTags := h.loadOverviewSharingTeamTags(ctx, userID, teamIDs)
+	summaryTeamTags := h.loadOverviewSharingTeamTags(ctx, userID, teamIDs, reqCache)
 	teamsOut = buildOverviewTeamsList(relevantTeams, membersByTeam, avail.agentsByTeam, sharedThreadsByTeam, summaryTeamTags)
 
 	sharingOut = overviewSharing{
@@ -317,7 +326,7 @@ func (h *Handler) collectRelevantOverviewTeams(
 	return relevantTeams, teamIDs, orgIDs, true
 }
 
-func (h *Handler) loadOverviewTeamMembersWithPresence(ctx context.Context, userID int64, teamIDs []int64) map[int64][]overviewTeamMember {
+func (h *Handler) loadOverviewTeamMembersWithPresence(ctx context.Context, userID int64, teamIDs []int64, reqCache *overviewReadCache) map[int64][]overviewTeamMember {
 	membersByTeam := make(map[int64][]overviewTeamMember, len(teamIDs))
 	if rows, err := h.deps.UI.ListOverviewTeamMembers(ctx, teamIDs); err == nil {
 		for _, row := range rows {
@@ -340,7 +349,12 @@ func (h *Handler) loadOverviewTeamMembersWithPresence(ctx context.Context, userI
 			}
 		}
 	}
-	pres := h.reads().PresenceForUsers(ctx, memberIDs)
+	var pres map[int64]*httpx.UiUserPresence
+	if reqCache != nil {
+		pres = reqCache.loadUserPresence(ctx, h, memberIDs)
+	} else {
+		pres = h.reads().PresenceForUsers(ctx, memberIDs)
+	}
 	lastMsgs := h.reads().LastMessageForUsers(ctx, userID, memberIDs, 0)
 	now := h.deps.Clock.Now().UTC()
 	for _, list := range membersByTeam {
@@ -377,8 +391,16 @@ func (h *Handler) loadOverviewSharingOrgs(ctx context.Context, orgIDs []int64) [
 	return orgsOut
 }
 
-func (h *Handler) loadOverviewSharingTeamTags(ctx context.Context, userID int64, teamIDs []int64) map[int64][]string {
-	tags, err := h.reads().LoadTeamContextTagsByIDs(ctx, teamIDs)
+func (h *Handler) loadOverviewSharingTeamTags(ctx context.Context, userID int64, teamIDs []int64, reqCache *overviewReadCache) map[int64][]string {
+	var (
+		tags map[int64][]string
+		err  error
+	)
+	if reqCache != nil {
+		tags, err = reqCache.loadTeamTags(ctx, h, teamIDs)
+	} else {
+		tags, err = h.reads().LoadTeamContextTagsByIDs(ctx, teamIDs)
+	}
 	if err != nil {
 		if h.deps.Logger != nil {
 			h.deps.Logger.ErrorContext(ctx, "load overview sharing team context tags failed", "error", err, "user_id", userID)
