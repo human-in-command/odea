@@ -23,14 +23,40 @@ func (s *Service) ListMessageAttachmentsRaw(ctx context.Context, msgIDs []int64)
 	if len(msgIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.MessagePayloadData.ListMessageAttachmentsRaw(ctx, msgIDs)
+	rows, err := s.stores.MessagePayloadData.ListMessageAttachmentsRaw(ctx, msgIDs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		if rows[i].ContentKeyID != nil && rows[i].ThreadID > 0 {
+			name, derr := domain.DecryptAttachmentName(s.secretKeys, rows[i].ThreadID, rows[i].ContentKeyID, rows[i].AttName)
+			if derr != nil {
+				return nil, derr
+			}
+			rows[i].AttName = name
+		}
+	}
+	return rows, nil
 }
 
 func (s *Service) ListMessageFilesRaw(ctx context.Context, msgIDs []int64) ([]messagingports.MessageFileRaw, error) {
 	if len(msgIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.MessagePayloadData.ListMessageFilesRaw(ctx, msgIDs)
+	rows, err := s.stores.MessagePayloadData.ListMessageFilesRaw(ctx, msgIDs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		if rows[i].ContentKeyID != nil && rows[i].ThreadID > 0 {
+			name, derr := domain.DecryptAttachmentName(s.secretKeys, rows[i].ThreadID, rows[i].ContentKeyID, rows[i].AttName)
+			if derr != nil {
+				return nil, derr
+			}
+			rows[i].AttName = name
+		}
+	}
+	return rows, nil
 }
 
 func (s *Service) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64) ([]messagingports.MessageExtraRaw, error) {

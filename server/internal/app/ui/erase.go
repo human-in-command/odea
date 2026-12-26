@@ -136,10 +136,14 @@ func (s *Service) PrepareAttachmentErase(ctx context.Context, actor domain.Actor
 		}
 		return PreparedAttachmentErase{}, err
 	}
+	name, err := domain.DecryptAttachmentName(s.secretKeys, th.ID, row.ContentKeyID, row.Name)
+	if err != nil {
+		return PreparedAttachmentErase{}, fmt.Errorf("decrypt attachment %d name: %w", attachmentID, err)
+	}
 	return PreparedAttachmentErase{
 		ThreadID:     th.ID,
 		AttachmentID: attachmentID,
-		Name:         row.Name,
+		Name:         name,
 		ObjectKey:    row.ObjectKey,
 		MessageID:    row.MessageID,
 		SHA256Hex:    row.SHA256Hex,

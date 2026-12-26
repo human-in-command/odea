@@ -42,12 +42,27 @@ func (b *RecordingEventBus) HasChannel(ch string) bool {
 	return false
 }
 
+type memReadSeekCloser struct {
+	*bytes.Reader
+}
+
+func (memReadSeekCloser) Close() error { return nil }
+
 type MemObjectStore struct {
-	mu   sync.Mutex
-	data map[string][]byte
+	mu        sync.Mutex
+	data      map[string][]byte
+	encrypted map[string]bool
 }
 
 func (m *MemObjectStore) Put(_ context.Context, key, contentType string, _ int64, body io.Reader) (ports.ObjectMeta, error) {
+	return m.putObject(key, contentType, body, false)
+}
+
+func (m *MemObjectStore) PutEncrypted(_ context.Context, key string, _ int64, body io.Reader) (ports.ObjectMeta, error) {
+	return m.putObject(key, "application/octet-stream", body, true)
+}
+
+func (m *MemObjectStore) putObject(key, contentType string, body io.Reader, encrypted bool) (ports.ObjectMeta, error) {
 	raw, err := io.ReadAll(body)
 	if err != nil {
 		return ports.ObjectMeta{}, err
@@ -55,38 +70,57 @@ func (m *MemObjectStore) Put(_ context.Context, key, contentType string, _ int64
 	sum := sha256.Sum256(raw)
 	m.mu.Lock()
 	m.data[key] = raw
+	if m.encrypted == nil {
+		m.encrypted = make(map[string]bool)
+	}
+	m.encrypted[key] = encrypted
 	m.mu.Unlock()
-	return ports.ObjectMeta{Key: key, ContentType: contentType, SizeBytes: int64(len(raw)), SHA256: hex.EncodeToString(sum[:])}, nil
+	return ports.ObjectMeta{
+		Key:         key,
+		ContentType: contentType,
+		SizeBytes:   int64(len(raw)),
+		SHA256:      hex.EncodeToString(sum[:]),
+		Encrypted:   encrypted,
+	}, nil
 }
 
 func (m *MemObjectStore) Get(_ context.Context, key string) (io.ReadCloser, ports.ObjectMeta, error) {
 	m.mu.Lock()
 	raw, ok := m.data[key]
+	enc := m.encrypted[key]
 	m.mu.Unlock()
 	if !ok {
 		return nil, ports.ObjectMeta{}, domain.ErrNotFound
 	}
-	return io.NopCloser(bytes.NewReader(raw)), ports.ObjectMeta{Key: key, SizeBytes: int64(len(raw))}, nil
+	return memReadSeekCloser{bytes.NewReader(raw)}, ports.ObjectMeta{Key: key, SizeBytes: int64(len(raw)), Encrypted: enc}, nil
 }
 
 func (m *MemObjectStore) Head(_ context.Context, key string) (ports.ObjectMeta, error) {
 	m.mu.Lock()
 	raw, ok := m.data[key]
+	enc := m.encrypted[key]
 	m.mu.Unlock()
 	if !ok {
 		return ports.ObjectMeta{}, domain.ErrNotFound
 	}
-	return ports.ObjectMeta{Key: key, SizeBytes: int64(len(raw))}, nil
+	return ports.ObjectMeta{Key: key, SizeBytes: int64(len(raw)), Encrypted: enc}, nil
 }
 
 func (m *MemObjectStore) Delete(_ context.Context, key string) error {
 	m.mu.Lock()
 	delete(m.data, key)
+	delete(m.encrypted, key)
 	m.mu.Unlock()
 	return nil
 }
 
-func (m *MemObjectStore) PresignGet(_ context.Context, _ string, _ time.Duration) (string, error) {
+func (m *MemObjectStore) PresignGet(_ context.Context, key string, _ time.Duration) (string, error) {
+	m.mu.Lock()
+	enc := m.encrypted[key]
+	m.mu.Unlock()
+	if enc {
+		return "", ports.ErrPresignEncrypted
+	}
 	return "", ports.ErrUnsupported
 }
 
@@ -228,7 +262,10 @@ func (s *MemSub) Close() error {
 }
 
 func NewMemObjectStore() *MemObjectStore {
-	return &MemObjectStore{data: make(map[string][]byte)}
+	return &MemObjectStore{
+		data:      make(map[string][]byte),
+		encrypted: make(map[string]bool),
+	}
 }
 
 func NewMemEventBus() *MemEventBus {

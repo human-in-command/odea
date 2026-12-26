@@ -88,17 +88,17 @@ func recordedRoundBlocks(ctx context.Context, q Querier, rec *deckRoundRecord, c
 
 func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, version int) (bool, error) {
 	var (
-		content, caption, status *string
-		attID, attSize           *int64
-		attName, attType         *string
-		at                       time.Time
-		firstEdit                *int
-		chosenBy                 *int64
-		chosenAt                 *time.Time
+		content, caption, status           *string
+		attID, attThreadID, attSize        *int64
+		attName, attType, attKeyID         *string
+		at                                 time.Time
+		firstEdit                          *int
+		chosenBy                           *int64
+		chosenAt                           *time.Time
 	)
 	err := q.QueryRow(ctx, `
 		SELECT v.content, v.attachment_id, v.caption, v.status, v.at,
-		       att.name, att.content_type, att.size_bytes,
+		       att.thread_id, att.name, att.content_type, att.size_bytes, att.content_key_id,
 		       (SELECT MIN(e.version) FROM block_versions e
 		        WHERE e.block_id = v.block_id AND e.version > v.version AND e.operation = 'edit'),
 		       c.by_agent, c.at
@@ -111,7 +111,7 @@ func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, versi
 		    ORDER BY s.version DESC LIMIT 1
 		) c ON TRUE
 		WHERE v.block_id = $1 AND v.version = $2
-	`, b.ID, version).Scan(&content, &attID, &caption, &status, &at, &attName, &attType, &attSize, &firstEdit, &chosenBy, &chosenAt)
+	`, b.ID, version).Scan(&content, &attID, &caption, &status, &at, &attThreadID, &attName, &attType, &attSize, &attKeyID, &firstEdit, &chosenBy, &chosenAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -131,7 +131,7 @@ func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, versi
 		b.UpdatedBy, b.UpdatedAt = *chosenBy, *chosenAt
 	}
 	b.Attachment = nil
-	columns := blockNullableColumns{attName: attName, attCT: attType, attSize: attSize}
+	columns := blockNullableColumns{attThreadID: attThreadID, attName: attName, attCT: attType, attSize: attSize, attKeyID: attKeyID}
 	if attName != nil {
 		columns.attID = attID
 	}

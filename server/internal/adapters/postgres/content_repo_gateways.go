@@ -231,7 +231,9 @@ const listGatewayMessagesSQL = `
 			COALESCE(msg.caused_by_agent, 0),
 			COALESCE(msg.author_agent, 0),
 			msg.viewing_doc,
+			COALESCE(file.thread_id, 0),
 			COALESCE(file.name, ''),
+			file.content_key_id,
 			reply.id,
 			COALESCE(reply.kind, ''),
 			COALESCE(reply.event, ''),
@@ -242,7 +244,7 @@ const listGatewayMessagesSQL = `
 		LEFT JOIN sessions s ON s.id = msg.author_session
 		LEFT JOIN gateways gw ON gw.agent_id = msg.author_agent AND gw.thread_id = msg.thread_id
 		LEFT JOIN LATERAL (
-			SELECT att.name
+			SELECT att.thread_id, att.name, att.content_key_id
 			FROM (
 				SELECT mf.attachment_id, mf.position FROM message_files mf WHERE mf.message_id = msg.id
 				UNION ALL
@@ -346,7 +348,9 @@ func scanGatewayMessage(rows pgx.Rows) (contentports.GatewayMessageRow, []byte, 
 		&causedByAgent,
 		&row.AuthorAgentID,
 		&row.ViewingDoc,
+		&row.AttachmentThreadID,
 		&row.AttachmentName,
+		&row.AttachmentContentKeyID,
 		&replyID,
 		&replyKind,
 		&replyEvent,

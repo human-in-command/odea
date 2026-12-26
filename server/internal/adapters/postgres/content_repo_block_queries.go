@@ -93,18 +93,20 @@ func (r *ContentRepo) GetBlockView(ctx context.Context, threadID, blockID int64)
 		b         domain.Block
 		ownerName string
 		updName   string
-		attID     *int64
-		attName   *string
-		attType   *string
-		attSize   *int64
-		attDelAt  *time.Time
+		attID       *int64
+		attThreadID *int64
+		attName     *string
+		attType     *string
+		attSize     *int64
+		attKeyID    *string
+		attDelAt    *time.Time
 	)
 	err := q.QueryRow(ctx, `
 		SELECT b.id, b.deck_id, b.thread_id, b.position, b.round, b.type, b.content, b.attachment_id,
 		       b.caption, b.status, b.version, b.created_by, b.created_session, b.created_at,
 		       b.owner_agent, b.updated_by, b.updated_session, b.updated_at, b.archived_at,
 		       COALESCE(ao.name, ''), COALESCE(au.name, ''),
-		       att.id, att.name, att.content_type, att.size_bytes, att.archived_at
+		       att.id, att.thread_id, att.name, att.content_type, att.size_bytes, att.content_key_id, att.archived_at
 		FROM blocks b
 		JOIN deck_threads dt ON dt.deck_id = b.deck_id AND dt.thread_id = $2
 		LEFT JOIN agents ao ON ao.id = b.owner_agent
@@ -116,7 +118,7 @@ func (r *ContentRepo) GetBlockView(ctx context.Context, threadID, blockID int64)
 		&b.Caption, &b.Status, &b.Version, &b.CreatedBy, &b.CreatedSession, &b.CreatedAt,
 		&b.OwnerAgent, &b.UpdatedBy, &b.UpdatedSession, &b.UpdatedAt, &b.ArchivedAt,
 		&ownerName, &updName,
-		&attID, &attName, &attType, &attSize, &attDelAt,
+		&attID, &attThreadID, &attName, &attType, &attSize, &attKeyID, &attDelAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -139,12 +141,18 @@ func (r *ContentRepo) GetBlockView(ctx context.Context, threadID, blockID int64)
 		if attSize != nil {
 			size = *attSize
 		}
+		var attTID int64
+		if attThreadID != nil {
+			attTID = *attThreadID
+		}
 		b.Attachment = &domain.BlockAttachment{
-			ID:          *attID,
-			Name:        name,
-			ContentType: ctype,
-			SizeBytes:   size,
-			Deleted:     attDelAt != nil,
+			ID:           *attID,
+			ThreadID:     attTID,
+			Name:         name,
+			ContentType:  ctype,
+			SizeBytes:    size,
+			ContentKeyID: attKeyID,
+			Deleted:      attDelAt != nil,
 		}
 	}
 	return b, nil

@@ -56,7 +56,7 @@ func (r *MessagingRepo) GetTeamThreadTeamName(ctx context.Context, threadID int6
 
 func (r *MessagingRepo) ListMessageAttachmentsRaw(ctx context.Context, msgIDs []int64) ([]messagingports.MessageAttachmentRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT att.id, att.message_id, att.name, att.content_type, att.size_bytes, att.archived_at,
+		SELECT att.id, att.thread_id, att.message_id, att.name, att.content_type, att.size_bytes, att.content_key_id, att.archived_at,
 		       (SELECT b.deck_id FROM blocks b WHERE b.thread_id = att.thread_id AND b.attachment_id = att.id ORDER BY b.id ASC LIMIT 1) AS deck_id
 		FROM attachments att
 		WHERE att.message_id = ANY($1::bigint[])
@@ -69,7 +69,7 @@ func (r *MessagingRepo) ListMessageAttachmentsRaw(ctx context.Context, msgIDs []
 	var out []messagingports.MessageAttachmentRaw
 	for rows.Next() {
 		var row messagingports.MessageAttachmentRaw
-		if err := rows.Scan(&row.AttID, &row.MsgID, &row.AttName, &row.AttType, &row.SizeBytes, &row.ArchivedAt, &row.DeckID); err == nil {
+		if err := rows.Scan(&row.AttID, &row.ThreadID, &row.MsgID, &row.AttName, &row.AttType, &row.SizeBytes, &row.ContentKeyID, &row.ArchivedAt, &row.DeckID); err == nil {
 			out = append(out, row)
 		}
 	}
@@ -78,7 +78,7 @@ func (r *MessagingRepo) ListMessageAttachmentsRaw(ctx context.Context, msgIDs []
 
 func (r *MessagingRepo) ListMessageFilesRaw(ctx context.Context, msgIDs []int64) ([]messagingports.MessageFileRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT src.message_id, att.id, att.name, att.content_type, att.size_bytes, att.archived_at IS NOT NULL
+		SELECT src.message_id, att.id, att.thread_id, att.name, att.content_type, att.size_bytes, att.content_key_id, att.archived_at IS NOT NULL
 		FROM (
 			SELECT mf.message_id, mf.attachment_id, mf.position
 			FROM message_files mf
@@ -103,7 +103,7 @@ func (r *MessagingRepo) ListMessageFilesRaw(ctx context.Context, msgIDs []int64)
 	var out []messagingports.MessageFileRaw
 	for rows.Next() {
 		var row messagingports.MessageFileRaw
-		if err := rows.Scan(&row.MsgID, &row.AttID, &row.AttName, &row.AttType, &row.SizeBytes, &row.Archived); err == nil {
+		if err := rows.Scan(&row.MsgID, &row.AttID, &row.ThreadID, &row.AttName, &row.AttType, &row.SizeBytes, &row.ContentKeyID, &row.Archived); err == nil {
 			out = append(out, row)
 		}
 	}

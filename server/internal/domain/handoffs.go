@@ -113,11 +113,12 @@ type HandoffDocSummary struct {
 // HandoffAttachment describes an unarchived file attached to a message or thread,
 // rendered verbatim in emergency handoff briefs.
 type HandoffAttachment struct {
-	ID          int64
-	Name        string
-	ContentType string
-	SizeBytes   int64
-	MessageID   *int64
+	ID           int64
+	Name         string
+	ContentType  string
+	SizeBytes    int64
+	MessageID    *int64
+	ContentKeyID *string
 }
 
 // HandoffThreadInventory holds the structured state of an open thread for

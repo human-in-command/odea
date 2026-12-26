@@ -484,7 +484,7 @@ func loadInventoryDecisionDecks(ctx context.Context, q Querier, inv *domain.Hand
 // loadInventoryAttachments fills the thread's unarchived attachments.
 func loadInventoryAttachments(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64) {
 	attRows, attErr := q.Query(ctx, `
-		SELECT id, name, content_type, size_bytes, message_id
+		SELECT id, name, content_key_id, content_type, size_bytes, message_id
 		FROM attachments
 		WHERE thread_id = $1
 		  AND archived_at IS NULL
@@ -496,7 +496,7 @@ func loadInventoryAttachments(ctx context.Context, q Querier, inv *domain.Handof
 	}
 	for attRows.Next() {
 		var att domain.HandoffAttachment
-		if attRows.Scan(&att.ID, &att.Name, &att.ContentType, &att.SizeBytes, &att.MessageID) != nil {
+		if attRows.Scan(&att.ID, &att.Name, &att.ContentKeyID, &att.ContentType, &att.SizeBytes, &att.MessageID) != nil {
 			continue
 		}
 		inv.Attachments = append(inv.Attachments, att)

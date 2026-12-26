@@ -100,21 +100,22 @@ func (r *MessagingRepo) AttachFilesToMessage(
 	files := make([]domain.MessageFile, 0, len(attachmentIDs))
 	for i, attID := range attachmentIDs {
 		var (
-			id          int64
-			attThreadID int64
-			attMsgID    *int64
-			name        string
-			contentType string
-			sizeBytes   int64
-			createdBy   int64
-			archivedAt  *time.Time
+			id           int64
+			attThreadID  int64
+			attMsgID     *int64
+			name         string
+			contentKeyID *string
+			contentType  string
+			sizeBytes    int64
+			createdBy    int64
+			archivedAt   *time.Time
 		)
 		err := q.QueryRow(ctx, `
-			SELECT id, thread_id, message_id, name, content_type, size_bytes, created_by, archived_at
+			SELECT id, thread_id, message_id, name, content_key_id, content_type, size_bytes, created_by, archived_at
 			FROM attachments
 			WHERE id = $1
 			FOR UPDATE
-		`, attID).Scan(&id, &attThreadID, &attMsgID, &name, &contentType, &sizeBytes, &createdBy, &archivedAt)
+		`, attID).Scan(&id, &attThreadID, &attMsgID, &name, &contentKeyID, &contentType, &sizeBytes, &createdBy, &archivedAt)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, domain.InvalidInput(
@@ -173,11 +174,13 @@ func (r *MessagingRepo) AttachFilesToMessage(
 			return nil, fmt.Errorf("insert message_files (%d, %d): %w", messageID, attID, err)
 		}
 		files = append(files, domain.MessageFile{
-			ID:          id,
-			Name:        name,
-			ContentType: contentType,
-			SizeBytes:   sizeBytes,
-			Archived:    false,
+			ID:           id,
+			ThreadID:     attThreadID,
+			Name:         name,
+			ContentType:  contentType,
+			SizeBytes:    sizeBytes,
+			ContentKeyID: contentKeyID,
+			Archived:     false,
 		})
 	}
 	return files, nil
@@ -190,7 +193,7 @@ func (r *MessagingRepo) ListMessageFiles(ctx context.Context, messageIDs []int64
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT src.message_id, att.id, att.name, att.content_type, att.size_bytes, att.archived_at IS NOT NULL
+		SELECT src.message_id, att.id, att.thread_id, att.name, att.content_type, att.size_bytes, att.content_key_id, att.archived_at IS NOT NULL
 		FROM (
 			SELECT mf.message_id, mf.attachment_id, mf.position
 			FROM message_files mf
@@ -214,7 +217,7 @@ func (r *MessagingRepo) ListMessageFiles(ctx context.Context, messageIDs []int64
 	for rows.Next() {
 		var msgID int64
 		var f domain.MessageFile
-		if err := rows.Scan(&msgID, &f.ID, &f.Name, &f.ContentType, &f.SizeBytes, &f.Archived); err != nil {
+		if err := rows.Scan(&msgID, &f.ID, &f.ThreadID, &f.Name, &f.ContentType, &f.SizeBytes, &f.ContentKeyID, &f.Archived); err != nil {
 			return nil, fmt.Errorf("scan message file: %w", err)
 		}
 		out[msgID] = append(out[msgID], f)

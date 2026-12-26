@@ -67,6 +67,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("arbitration_audit_log", "reason", "closed arbitration outcome code"),
 	clearText("arbitration_audit_log", "requested_level", "requested intelligence level enum"),
 	clearText("attachments", "archived_by", "actor handle that archived the attachment"),
+	clearText("attachments", "content_key_id", "active encryption key identifier for encrypted attachment name and object"),
 	clearText("attachments", "content_type", "MIME type required to serve and preview the attachment"),
 	contentText("attachments", "name"),
 	clearText("attachments", "object_key", "opaque object-store key locating encrypted bytes"),

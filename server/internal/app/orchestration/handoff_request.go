@@ -444,6 +444,7 @@ func (s *Service) handoffMemoryAidLines(ctx context.Context, sess domain.Session
 			slog.Int64("session", sess.ID), slog.String("error", err.Error()))
 		return []string{domain.HandoffLineThreadsUnread}
 	}
+	shared.DecryptHandoffInventoryAttachments(s.secretKeys, inv)
 	return domain.HandoffMemoryAidLines(inv)
 }
 

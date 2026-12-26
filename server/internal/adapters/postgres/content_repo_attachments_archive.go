@@ -16,10 +16,10 @@ func (r *ContentRepo) GetAttachmentArchiveTarget(ctx context.Context, threadID, 
 	q := QuerierFromContext(ctx, r.pool)
 	var t contentports.AttachmentArchiveTarget
 	err := q.QueryRow(ctx, `
-		SELECT name, created_by, archived_at, archived_by
+		SELECT name, content_key_id, created_by, archived_at, archived_by
 		FROM attachments
 		WHERE id = $1 AND thread_id = $2
-	`, attID, threadID).Scan(&t.Name, &t.CreatedBy, &t.ArchivedAt, &t.ArchivedBy)
+	`, attID, threadID).Scan(&t.Name, &t.ContentKeyID, &t.CreatedBy, &t.ArchivedAt, &t.ArchivedBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return t, domain.ErrNotFound
 	}

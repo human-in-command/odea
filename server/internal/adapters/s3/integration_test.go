@@ -17,6 +17,7 @@ import (
 
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
 )
 
@@ -242,5 +243,65 @@ func TestS3Integration(t *testing.T) {
 	// Idempotent Delete on missing key.
 	if err := store.Delete(ctx, key); err != nil {
 		t.Fatalf("idempotent Delete: %v", err)
+	}
+
+	// Encrypted object: PutEncrypted, Head, Get, stream decryption, and PresignGet refusal (#1838).
+	ring, err := domain.NewSecretKeyRingFromHex("v1", strings.Repeat("a1", 32))
+	if err != nil {
+		t.Fatalf("NewSecretKeyRingFromHex: %v", err)
+	}
+	encKey := "threads/42/encrypted-check.bin"
+	encScope := domain.AttachmentStreamScope{ThreadID: 42, ObjectKey: encKey}
+	plain := bytes.Repeat([]byte("chunked-s3-encryption-payload-"), 5000)
+	encReader, err := domain.NewEncryptedAttachmentReader(ring, encScope, bytes.NewReader(plain))
+	if err != nil {
+		t.Fatalf("NewEncryptedAttachmentReader: %v", err)
+	}
+	encMeta, err := store.PutEncrypted(ctx, encKey, domain.EncryptedAttachmentSize(int64(len(plain)), domain.AttachmentChunkPlainSize), encReader)
+	if err != nil {
+		t.Fatalf("PutEncrypted: %v", err)
+	}
+	if !encMeta.Encrypted {
+		t.Fatal("expected PutEncrypted meta.Encrypted = true")
+	}
+	if headEnc, err := store.Head(ctx, encKey); err != nil || !headEnc.Encrypted {
+		t.Fatalf("Head encrypted = (%+v, %v)", headEnc, err)
+	}
+	if _, err := store.PresignGet(ctx, encKey, 2*time.Minute); !errors.Is(err, ports.ErrPresignEncrypted) {
+		t.Fatalf("PresignGet on encrypted object = %v, want ErrPresignEncrypted", err)
+	}
+	rawRC, rawMeta, err := store.Get(ctx, encKey)
+	if err != nil || !rawMeta.Encrypted {
+		t.Fatalf("Get encrypted = (%+v, %v)", rawMeta, err)
+	}
+	decRC, err := domain.OpenEncryptedAttachmentStream(ring, "v1", encScope, int64(len(plain)), rawMeta.SizeBytes, rawRC)
+	if err != nil {
+		_ = rawRC.Close()
+		t.Fatalf("OpenEncryptedAttachmentStream: %v", err)
+	}
+	defer func() { _ = decRC.Close() }()
+	rs := decRC.(io.ReadSeeker)
+	if _, err := rs.Seek(50000, io.SeekStart); err != nil {
+		t.Fatalf("Seek range: %v", err)
+	}
+	rangeGot := make([]byte, 128)
+	if _, err := io.ReadFull(rs, rangeGot); err != nil {
+		t.Fatalf("ReadFull range: %v", err)
+	}
+	if !bytes.Equal(rangeGot, plain[50000:50128]) {
+		t.Fatal("S3 encrypted range read mismatch")
+	}
+	if _, err := rs.Seek(0, io.SeekStart); err != nil {
+		t.Fatalf("Seek start: %v", err)
+	}
+	fullGot, err := io.ReadAll(rs)
+	if err != nil {
+		t.Fatalf("ReadAll decrypted S3 object: %v", err)
+	}
+	if !bytes.Equal(fullGot, plain) {
+		t.Fatal("S3 encrypted full read mismatch")
+	}
+	if err := store.Delete(ctx, encKey); err != nil {
+		t.Fatalf("Delete encrypted: %v", err)
 	}
 }

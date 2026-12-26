@@ -26,10 +26,11 @@ type (
 
 // HandoffSources are the stores of those reads; a nil one is not asked.
 type HandoffSources struct {
-	Inventory handoffInventoryReader
-	Origin    handoffOriginReader
-	Team      handoffTeamReader
-	Logger    *slog.Logger
+	Inventory  handoffInventoryReader
+	Origin     handoffOriginReader
+	Team       handoffTeamReader
+	Logger     *slog.Logger
+	SecretKeys *domain.SecretKeyRing
 }
 
 // HandoffPredecessor is the session being taken over. Role and Brief are what
@@ -68,6 +69,7 @@ func (src HandoffSources) Load(ctx context.Context, p HandoffPredecessor, now ti
 	if src.Inventory != nil {
 		threads, err := src.Inventory.BuildSessionThreadInventory(ctx, p.SessionID, p.AgentID, now)
 		if c.unread.Threads = failed("threads", err); !c.unread.Threads {
+			DecryptHandoffInventoryAttachments(src.SecretKeys, threads)
 			c.threads = threads
 		}
 		launched, err := src.Inventory.ListAliveSpawnedSessions(ctx, p.SessionID)
@@ -104,4 +106,22 @@ func (c HandoffContext) Instruction(in domain.HandoffInstructionInput) string {
 		brief = domain.TeamSessionNotice + "\n\n" + brief
 	}
 	return brief
+}
+
+// DecryptHandoffInventoryAttachments decrypts attachment names in place when a key ring is configured (#1838).
+func DecryptHandoffInventoryAttachments(ring *domain.SecretKeyRing, threads []domain.HandoffThreadInventory) {
+	if ring == nil {
+		return
+	}
+	for i := range threads {
+		for j := range threads[i].Attachments {
+			att := &threads[i].Attachments[j]
+			if att.ContentKeyID == nil {
+				continue
+			}
+			if name, err := domain.DecryptAttachmentName(*ring, threads[i].ID, att.ContentKeyID, att.Name); err == nil {
+				att.Name = name
+			}
+		}
+	}
 }

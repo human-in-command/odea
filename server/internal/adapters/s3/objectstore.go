@@ -25,6 +25,7 @@ const (
 	defaultRequestTimeout = 30 * time.Second
 	maxPresignTTL         = 7 * 24 * time.Hour
 	defaultContentType    = "application/octet-stream"
+	encryptedUserMetaKey  = "odea-encrypted"
 )
 
 // Config configures an S3-compatible ObjectStore client.
@@ -133,6 +134,16 @@ func (s *ObjectStore) EnsureBucket(ctx context.Context) error {
 // Put streams body into S3 under key while computing its SHA-256 digest in a
 // single pass. Pass size = -1 when the size is unknown ahead of time.
 func (s *ObjectStore) Put(ctx context.Context, key string, contentType string, size int64, body io.Reader) (ports.ObjectMeta, error) {
+	return s.putObject(ctx, key, contentType, size, body, false)
+}
+
+// PutEncrypted streams ciphertext into S3 marked as encrypted at rest so
+// PresignGet refuses direct unauthenticated object-store redirects (#1838).
+func (s *ObjectStore) PutEncrypted(ctx context.Context, key string, size int64, body io.Reader) (ports.ObjectMeta, error) {
+	return s.putObject(ctx, key, defaultContentType, size, body, true)
+}
+
+func (s *ObjectStore) putObject(ctx context.Context, key string, contentType string, size int64, body io.Reader, encrypted bool) (ports.ObjectMeta, error) {
 	if err := validateObjectKey(key); err != nil {
 		return ports.ObjectMeta{}, err
 	}
@@ -149,9 +160,13 @@ func (s *ObjectStore) Put(ctx context.Context, key string, contentType string, s
 	hasher := sha256.New()
 	tee := io.TeeReader(body, hasher)
 
-	info, err := s.client.PutObject(reqCtx, s.bucket, key, tee, size, minio.PutObjectOptions{
+	opts := minio.PutObjectOptions{
 		ContentType: contentType,
-	})
+	}
+	if encrypted {
+		opts.UserMetadata = map[string]string{encryptedUserMetaKey: "1"}
+	}
+	info, err := s.client.PutObject(reqCtx, s.bucket, key, tee, size, opts)
 	if err != nil {
 		return ports.ObjectMeta{}, mapMinIOError("put", key, err)
 	}
@@ -161,6 +176,7 @@ func (s *ObjectStore) Put(ctx context.Context, key string, contentType string, s
 		ContentType: contentType,
 		SizeBytes:   info.Size,
 		SHA256:      hex.EncodeToString(hasher.Sum(nil)),
+		Encrypted:   encrypted,
 	}, nil
 }
 
@@ -229,6 +245,14 @@ func (s *ObjectStore) PresignGet(ctx context.Context, key string, ttl time.Durat
 	reqCtx, cancel := s.withTimeout(ctx)
 	defer cancel()
 
+	info, err := s.client.StatObject(reqCtx, s.bucket, key, minio.StatObjectOptions{})
+	if err != nil {
+		return "", mapMinIOError("presign_get", key, err)
+	}
+	if objectEncryptedFromInfo(info) {
+		return "", fmt.Errorf("s3 presign_get %q: %w", key, ports.ErrPresignEncrypted)
+	}
+
 	u, err := s.client.PresignedGetObject(reqCtx, s.bucket, key, ttl, url.Values{})
 	if err != nil {
 		return "", mapMinIOError("presign_get", key, err)
@@ -261,7 +285,18 @@ func objectMetaFromInfo(key string, info minio.ObjectInfo) ports.ObjectMeta {
 		ContentType: ct,
 		SizeBytes:   info.Size,
 		SHA256:      sum,
+		Encrypted:   objectEncryptedFromInfo(info),
 	}
+}
+
+func objectEncryptedFromInfo(info minio.ObjectInfo) bool {
+	for k, v := range info.UserMetadata {
+		if strings.EqualFold(strings.TrimSpace(k), encryptedUserMetaKey) {
+			val := strings.TrimSpace(v)
+			return val == "1" || strings.EqualFold(val, "true")
+		}
+	}
+	return false
 }
 
 func validateObjectKey(key string) error {

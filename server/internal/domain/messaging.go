@@ -286,11 +286,13 @@ type ThreadFilter struct {
 }
 
 type MessageFile struct {
-	ID          int64
-	Name        string
-	ContentType string
-	SizeBytes   int64
-	Archived    bool
+	ID           int64
+	ThreadID     int64
+	Name         string
+	ContentType  string
+	SizeBytes    int64
+	ContentKeyID *string
+	Archived     bool
 }
 
 type Message struct {

@@ -85,12 +85,14 @@ type DeckNewsRef struct {
 
 // DeckPreviewBlockRow holds the minimal block and attachment fields to build deck previews.
 type DeckPreviewBlockRow struct {
-	DeckID                int64
-	BlockType             string
-	Content               string
-	AttachmentID          *int64
-	AttachmentName        string
-	AttachmentContentType string
+	DeckID                 int64
+	BlockType              string
+	Content                string
+	AttachmentID           *int64
+	AttachmentThreadID     int64
+	AttachmentName         string
+	AttachmentContentType  string
+	AttachmentContentKeyID *string
 }
 
 // AttachmentDeckInfo identifies the parent deck of an attachment for UI listings.

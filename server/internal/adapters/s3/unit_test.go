@@ -1,8 +1,10 @@
 package s3
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"testing"
 	"time"
@@ -10,6 +12,7 @@ import (
 	"github.com/minio/minio-go/v7"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 func TestNewObjectStoreValidation(t *testing.T) {
@@ -75,5 +78,58 @@ func TestPresignTTLValidation(t *testing.T) {
 	}
 	if _, err := store.PresignGet(context.Background(), "a/b", 8*24*time.Hour); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Fatalf("expected ErrInvalidInput for >7d ttl, got %v", err)
+	}
+}
+
+func TestMemoryObjectStoreEncryptedPresignRefusal(t *testing.T) {
+	t.Parallel()
+	store := NewMemoryObjectStore()
+	ctx := context.Background()
+
+	plainKey := "threads/1/plain.txt"
+	if _, err := store.Put(ctx, plainKey, "text/plain", 5, bytes.NewReader([]byte("hello"))); err != nil {
+		t.Fatalf("Put plain: %v", err)
+	}
+	if _, err := store.PresignGet(ctx, plainKey, time.Minute); !errors.Is(err, ports.ErrUnsupported) {
+		t.Fatalf("plain PresignGet = %v, want ErrUnsupported", err)
+	}
+
+	encKey := "threads/1/secret.bin"
+	meta, err := store.PutEncrypted(ctx, encKey, 6, bytes.NewReader([]byte("cipher")))
+	if err != nil {
+		t.Fatalf("PutEncrypted: %v", err)
+	}
+	if !meta.Encrypted {
+		t.Fatal("expected PutEncrypted meta.Encrypted = true")
+	}
+	headMeta, err := store.Head(ctx, encKey)
+	if err != nil || !headMeta.Encrypted {
+		t.Fatalf("Head encrypted = (%+v, %v)", headMeta, err)
+	}
+	rc, getMeta, err := store.Get(ctx, encKey)
+	if err != nil || !getMeta.Encrypted {
+		t.Fatalf("Get encrypted = (%+v, %v)", getMeta, err)
+	}
+	if _, ok := rc.(io.ReadSeeker); !ok {
+		t.Fatal("expected MemoryObjectStore.Get to return io.ReadSeeker")
+	}
+	_ = rc.Close()
+
+	_, err = store.PresignGet(ctx, encKey, time.Minute)
+	if !errors.Is(err, ports.ErrPresignEncrypted) || !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("encrypted PresignGet = %v, want ErrPresignEncrypted / ErrConflict", err)
+	}
+}
+
+func TestObjectEncryptedFromInfo(t *testing.T) {
+	t.Parallel()
+	if objectEncryptedFromInfo(minio.ObjectInfo{}) {
+		t.Fatal("empty metadata must not be encrypted")
+	}
+	if !objectEncryptedFromInfo(minio.ObjectInfo{UserMetadata: map[string]string{"Odea-Encrypted": "1"}}) {
+		t.Fatal("expected Odea-Encrypted=1 to be recognized")
+	}
+	if !objectEncryptedFromInfo(minio.ObjectInfo{UserMetadata: map[string]string{"odea-encrypted": "true"}}) {
+		t.Fatal("expected odea-encrypted=true to be recognized")
 	}
 }

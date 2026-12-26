@@ -255,10 +255,11 @@ type ephemeralStore interface {
 
 // stores groups the infrastructure the services are built on.
 type stores struct {
-	eventBus   ports.EventBus
-	ephemeral  ephemeralStore
-	objStore   ports.ObjectStore
-	secretKeys domain.SecretKeyRing
+	eventBus          ports.EventBus
+	ephemeral         ephemeralStore
+	objStore          ports.ObjectStore
+	secretKeys        domain.SecretKeyRing
+	contentEncryption domain.ContentEncryptionMode
 }
 
 func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos repositories, st stores) services {
@@ -273,6 +274,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	contentSvc.SetThreadReadChecker(messagingSvc.CanReadThread)
 	orchestrationSvc := newOrchestrationService(logger, clk, repos, st, messagingSvc, contentSvc)
 	uiSvc := newUIService(clk, repos)
+	uiSvc.SetSecretKeys(st.secretKeys)
 	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, orchestrationSvc, uiSvc)
 	sessionSvc.SetSpawnAttacher(orchestrationSvc)
 	return services{
@@ -402,7 +404,7 @@ func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clo
 		return nil, nil, err
 	}
 
-	st := stores{eventBus: eventBus, ephemeral: ephemeral, objStore: objStore, secretKeys: secretKeys}
+	st := stores{eventBus: eventBus, ephemeral: ephemeral, objStore: objStore, secretKeys: secretKeys, contentEncryption: cfg.ContentEncryption}
 	svcs := newServices(cfg, logger, clk, repos, st)
 	worker := newWorker(cfg, clk, logger, pool, repos, svcs, st)
 

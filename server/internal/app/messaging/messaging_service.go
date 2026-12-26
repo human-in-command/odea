@@ -85,6 +85,12 @@ type Service struct {
 	ephemeral       ports.PresenceStore
 	logger          *slog.Logger
 	location        *time.Location
+	secretKeys      domain.SecretKeyRing
+}
+
+// SetSecretKeys attaches the AEAD key ring used to decrypt attachment names.
+func (s *Service) SetSecretKeys(ring domain.SecretKeyRing) {
+	s.secretKeys = ring
 }
 
 // SetHibernatedHandoffWaker attaches an optional waker notified after a real

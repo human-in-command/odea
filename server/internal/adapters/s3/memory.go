@@ -35,7 +35,21 @@ func NewMemoryObjectStore() *MemoryObjectStore {
 	}
 }
 
+type memoryReadSeekCloser struct {
+	*bytes.Reader
+}
+
+func (memoryReadSeekCloser) Close() error { return nil }
+
 func (m *MemoryObjectStore) Put(_ context.Context, key string, contentType string, _ int64, body io.Reader) (ports.ObjectMeta, error) {
+	return m.putObject(key, contentType, body, false)
+}
+
+func (m *MemoryObjectStore) PutEncrypted(_ context.Context, key string, _ int64, body io.Reader) (ports.ObjectMeta, error) {
+	return m.putObject(key, defaultContentType, body, true)
+}
+
+func (m *MemoryObjectStore) putObject(key, contentType string, body io.Reader, encrypted bool) (ports.ObjectMeta, error) {
 	if err := validateObjectKey(key); err != nil {
 		return ports.ObjectMeta{}, err
 	}
@@ -55,6 +69,7 @@ func (m *MemoryObjectStore) Put(_ context.Context, key string, contentType strin
 		ContentType: contentType,
 		SizeBytes:   int64(len(raw)),
 		SHA256:      hex.EncodeToString(sum[:]),
+		Encrypted:   encrypted,
 	}
 	m.mu.Lock()
 	m.objects[key] = memoryObject{data: raw, meta: meta}
@@ -74,7 +89,7 @@ func (m *MemoryObjectStore) Get(_ context.Context, key string) (io.ReadCloser, p
 	}
 	cp := make([]byte, len(obj.data))
 	copy(cp, obj.data)
-	return io.NopCloser(bytes.NewReader(cp)), obj.meta, nil
+	return memoryReadSeekCloser{bytes.NewReader(cp)}, obj.meta, nil
 }
 
 func (m *MemoryObjectStore) Head(_ context.Context, key string) (ports.ObjectMeta, error) {
@@ -100,6 +115,15 @@ func (m *MemoryObjectStore) Delete(_ context.Context, key string) error {
 	return nil
 }
 
-func (m *MemoryObjectStore) PresignGet(_ context.Context, _ string, _ time.Duration) (string, error) {
+func (m *MemoryObjectStore) PresignGet(_ context.Context, key string, _ time.Duration) (string, error) {
+	if err := validateObjectKey(key); err != nil {
+		return "", err
+	}
+	m.mu.RLock()
+	obj, ok := m.objects[key]
+	m.mu.RUnlock()
+	if ok && obj.meta.Encrypted {
+		return "", fmt.Errorf("memory objectstore presign_get %q: %w", key, ports.ErrPresignEncrypted)
+	}
 	return "", ports.ErrUnsupported
 }

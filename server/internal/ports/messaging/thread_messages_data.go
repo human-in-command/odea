@@ -9,23 +9,27 @@ import (
 
 // MessageAttachmentRaw holds a primary message attachment row with optional deck link.
 type MessageAttachmentRaw struct {
-	AttID      int64
-	MsgID      int64
-	AttName    string
-	AttType    string
-	SizeBytes  int64
-	ArchivedAt *time.Time
-	DeckID     *int64
+	AttID        int64
+	ThreadID     int64
+	MsgID        int64
+	AttName      string
+	AttType      string
+	SizeBytes    int64
+	ContentKeyID *string
+	ArchivedAt   *time.Time
+	DeckID       *int64
 }
 
 // MessageFileRaw holds an ordered message file row.
 type MessageFileRaw struct {
-	MsgID     int64
-	AttID     int64
-	AttName   string
-	AttType   string
-	SizeBytes int64
-	Archived  bool
+	MsgID        int64
+	AttID        int64
+	ThreadID     int64
+	AttName      string
+	AttType      string
+	SizeBytes    int64
+	ContentKeyID *string
+	Archived     bool
 }
 
 // MessageExtraRaw holds extra metadata columns for a message page item.

@@ -364,11 +364,11 @@ func (r *ContentRepo) CreateAttachment(ctx context.Context, att domain.Attachmen
 	err := q.QueryRow(ctx, `
 		INSERT INTO attachments (
 			thread_id, message_id, name, content_type, size_bytes, sha256, object_key,
-			created_by, created_session, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			content_key_id, created_by, created_session, created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		RETURNING id
 	`, att.ThreadID, att.MessageID, att.Name, att.ContentType, att.SizeBytes, att.SHA256, att.ObjectKey,
-		att.CreatedBy, att.CreatedSession, now,
+		att.ContentKeyID, att.CreatedBy, att.CreatedSession, now,
 	).Scan(&id)
 	if err != nil {
 		return domain.Attachment{}, fmt.Errorf("insert attachment: %w", err)
@@ -399,7 +399,7 @@ func (r *ContentRepo) GetAttachment(ctx context.Context, threadID, attID int64) 
 	err := q.QueryRow(ctx, `
 		SELECT
 			att.id, att.thread_id, att.message_id, att.name, att.content_type,
-			att.size_bytes, att.sha256, att.object_key,
+			att.size_bytes, att.sha256, att.object_key, att.content_key_id,
 			att.created_by, att.created_session, att.created_at, att.archived_at, att.archived_by,
 			a.name, m.name, a.agent_type, a.repo,
 			s.code, s.role
@@ -420,7 +420,7 @@ func (r *ContentRepo) GetAttachment(ctx context.Context, threadID, attID int64) 
 		  )
 	`, threadID, attID).Scan(
 		&out.ID, &out.ThreadID, &out.MessageID, &out.Name, &out.ContentType,
-		&out.SizeBytes, &out.SHA256, &out.ObjectKey,
+		&out.SizeBytes, &out.SHA256, &out.ObjectKey, &out.ContentKeyID,
 		&out.CreatedBy, &out.CreatedSession, &out.CreatedAt, &out.ArchivedAt, &archivedBy,
 		&out.Author.Name, &out.Author.Machine, &out.Author.AgentType, &out.Author.Repo,
 		&sessionCode, &sessionRole,
@@ -453,7 +453,7 @@ func (r *ContentRepo) ListAttachments(ctx context.Context, threadID int64, inclu
 	rows, err := q.Query(ctx, `
 		SELECT
 			att.id, att.thread_id, att.message_id, att.name, att.content_type,
-			att.size_bytes, att.sha256, att.object_key,
+			att.size_bytes, att.sha256, att.object_key, att.content_key_id,
 			att.created_by, att.created_session, att.created_at, att.archived_at, att.archived_by,
 			a.name, m.name, a.agent_type, a.repo,
 			s.code, s.role
@@ -481,7 +481,7 @@ func (r *ContentRepo) ListAttachments(ctx context.Context, threadID int64, inclu
 		)
 		if err := rows.Scan(
 			&att.ID, &att.ThreadID, &att.MessageID, &att.Name, &att.ContentType,
-			&att.SizeBytes, &att.SHA256, &att.ObjectKey,
+			&att.SizeBytes, &att.SHA256, &att.ObjectKey, &att.ContentKeyID,
 			&att.CreatedBy, &att.CreatedSession, &att.CreatedAt, &att.ArchivedAt, &archivedBy,
 			&att.Author.Name, &att.Author.Machine, &att.Author.AgentType, &att.Author.Repo,
 			&sessionCode, &sessionRole,

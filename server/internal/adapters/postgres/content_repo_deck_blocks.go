@@ -20,7 +20,8 @@ type blockNullableColumns struct {
 	ownerName, ownerMachine, ownerType, ownerRepo                         *string
 	updName, updMachine, updType, updRepo, updSessionCode, updSessionRole *string
 	attID                                                                 *int64
-	attName, attCT                                                        *string
+	attThreadID                                                           *int64
+	attName, attCT, attKeyID                                              *string
 	attSize                                                               *int64
 }
 
@@ -30,7 +31,7 @@ func (c *blockNullableColumns) scanTargets() []any {
 		&c.sessionCode, &c.sessionRole,
 		&c.ownerName, &c.ownerMachine, &c.ownerType, &c.ownerRepo,
 		&c.updName, &c.updMachine, &c.updType, &c.updRepo, &c.updSessionCode, &c.updSessionRole,
-		&c.attID, &c.attName, &c.attCT, &c.attSize,
+		&c.attID, &c.attThreadID, &c.attName, &c.attCT, &c.attSize, &c.attKeyID,
 	}
 }
 
@@ -126,8 +127,12 @@ func hydrateBlockAttachment(b *domain.Block, c blockNullableColumns) {
 		return
 	}
 	att := &domain.BlockAttachment{
-		ID:      *c.attID,
-		Deleted: false,
+		ID:           *c.attID,
+		ContentKeyID: c.attKeyID,
+		Deleted:      false,
+	}
+	if c.attThreadID != nil {
+		att.ThreadID = *c.attThreadID
 	}
 	if c.attName != nil {
 		att.Name = *c.attName
@@ -154,7 +159,7 @@ func (r *ContentRepo) listDeckBlocks(ctx context.Context, threadID, deckID int64
 			oa.name, om.name, oa.agent_type, oa.repo,
 			ua.name, um.name, ua.agent_type, ua.repo,
 			us.code, us.role,
-			att.id, att.name, att.content_type, att.size_bytes,
+			att.id, att.thread_id, att.name, att.content_type, att.size_bytes, att.content_key_id,
 			b.panel_id, EXISTS (SELECT 1 FROM blocks c WHERE c.panel_id = b.id AND c.archived_at IS NULL),
 			b.beside, b.recommended, b.choices, dk.nature, dk.choice
 		FROM blocks b

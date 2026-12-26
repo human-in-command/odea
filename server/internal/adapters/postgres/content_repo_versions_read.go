@@ -47,7 +47,7 @@ const versionsReadSQL = `
 	SELECT w.deck_id, COALESCE(w.title, w.now_title),
 	       CASE WHEN w.panels IS NULL THEN w.now_question ELSE w.question END, w.nature, w.choice,
 	       b.id, b.type, p.panel_id, p.choices, v.content, v.caption, v.attachment_id,
-	       att.name, att.content_type, att.size_bytes, CASE WHEN a.block_id IS NOT NULL THEN a.status ELSE v.status END,
+	       att.thread_id, att.name, att.content_type, att.size_bytes, att.content_key_id, CASE WHEN a.block_id IS NOT NULL THEN a.status ELSE v.status END,
 	       CASE WHEN w.panels IS NULL THEN 0 ELSE p.version END,
 	       (SELECT MIN(e.version) FROM block_versions e
 	        WHERE e.block_id = p.id AND e.version > p.version AND e.operation = 'edit'),
@@ -95,18 +95,18 @@ func scanVersionRead(rows pgx.Rows, out map[int64]domain.Deck) error {
 	var (
 		deck                    domain.Deck
 		deckChoices, stored     []byte
-		blockID, attID, attSize *int64
-		kind                    *string
-		b                       domain.Block
-		attName, attType        *string
-		recorded, firstEdit     *int
-		chosenBy                *int64
-		chosenAt                *time.Time
-		chooser                 *string
+		blockID, attID, attThreadID, attSize *int64
+		kind                               *string
+		b                                  domain.Block
+		attName, attType, attKeyID         *string
+		recorded, firstEdit                *int
+		chosenBy                           *int64
+		chosenAt                           *time.Time
+		chooser                            *string
 	)
 	if err := rows.Scan(&deck.ID, &deck.Title, &deck.Question, &deck.Nature, &deckChoices,
 		&blockID, &kind, &b.PanelID, &stored, &b.Content, &b.Caption, &attID,
-		&attName, &attType, &attSize, &b.Status, &recorded, &firstEdit, &chosenBy, &chosenAt, &chooser); err != nil {
+		&attThreadID, &attName, &attType, &attSize, &attKeyID, &b.Status, &recorded, &firstEdit, &chosenBy, &chosenAt, &chooser); err != nil {
 		return err
 	}
 	if read, ok := out[deck.ID]; ok {
@@ -137,7 +137,7 @@ func scanVersionRead(rows pgx.Rows, out map[int64]domain.Deck) error {
 		if chooser != nil {
 			b.UpdatedByActor.AgentType = *chooser
 		}
-		columns := blockNullableColumns{attName: attName, attCT: attType, attSize: attSize}
+		columns := blockNullableColumns{attThreadID: attThreadID, attName: attName, attCT: attType, attSize: attSize, attKeyID: attKeyID}
 		if attName != nil {
 			columns.attID = attID
 		}

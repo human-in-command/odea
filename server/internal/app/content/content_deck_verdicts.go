@@ -57,6 +57,9 @@ func (s *Service) SetBlockStatus(ctx context.Context, actor domain.Actor, thread
 	if err != nil {
 		return domain.Block{}, err
 	}
+	if err := s.decryptBlockAttachment(updated.Attachment); err != nil {
+		return domain.Block{}, err
+	}
 	return updated, nil
 }
 
@@ -121,6 +124,11 @@ func (s *Service) SetBlockVerdicts(ctx context.Context, actor domain.Actor, thre
 	})
 	if err != nil {
 		return nil, err
+	}
+	for i := range updated {
+		if err := s.decryptBlockAttachment(updated[i].Attachment); err != nil {
+			return nil, err
+		}
 	}
 	return updated, nil
 }

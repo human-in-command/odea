@@ -31,10 +31,11 @@ type EraseDocumentResult struct {
 
 // EraseAttachmentRow holds attachment metadata needed before removing its object blob.
 type EraseAttachmentRow struct {
-	Name      string
-	ObjectKey string
-	MessageID *int64
-	SHA256Hex string
+	Name         string
+	ContentKeyID *string
+	ObjectKey    string
+	MessageID    *int64
+	SHA256Hex    string
 }
 
 // MarkAttachmentErasedParams carries the inputs to archive an attachment row and erase its carrier message.

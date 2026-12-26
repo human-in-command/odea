@@ -189,6 +189,12 @@ func (s *Service) narrowToNewVersions(ctx context.Context, shown map[int64]domai
 	if err != nil {
 		return nil, err
 	}
+	for id, dk := range bases {
+		if err := s.decryptDeckBlocks(&dk); err != nil {
+			return nil, err
+		}
+		bases[id] = dk
+	}
 	narrowed := make(map[int64][]domain.Block, len(since))
 	for id := range since {
 		dk := shown[id]
@@ -226,7 +232,17 @@ func (s *Service) VersionsReadUnderADraft(ctx context.Context, decks []domain.De
 	if len(rounds) == 0 {
 		return map[int64]domain.Deck{}, nil
 	}
-	return s.stores.DeckBulk.ListVersionsRead(ctx, rounds)
+	bases, err := s.stores.DeckBulk.ListVersionsRead(ctx, rounds)
+	if err != nil {
+		return nil, err
+	}
+	for id, dk := range bases {
+		if err := s.decryptDeckBlocks(&dk); err != nil {
+			return nil, err
+		}
+		bases[id] = dk
+	}
+	return bases, nil
 }
 
 // DeckTurn says whose move a deck waits for, for the actor reading it. blocksLoaded

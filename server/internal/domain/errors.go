@@ -31,6 +31,12 @@ var (
 	ErrRateLimited       = errors.New("rate limited")
 )
 
+var ErrPresignEncrypted = Conflict(
+	apiv3.RefusalCode("presign_encrypted_object"),
+	"Presigned object-store URLs are refused for encrypted objects.",
+	"Stream the decrypted bytes through the server instead.",
+)
+
 // HTTP status code constants kept as plain integers so package domain never
 // imports net/http.
 const (

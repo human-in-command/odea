@@ -108,11 +108,13 @@ func DefaultDeckChoices() []DeckChoice {
 }
 
 type BlockAttachment struct {
-	ID          int64
-	Name        string
-	ContentType string
-	SizeBytes   int64
-	Deleted     bool
+	ID           int64
+	ThreadID     int64
+	Name         string
+	ContentType  string
+	SizeBytes    int64
+	ContentKeyID *string
+	Deleted      bool
 }
 
 // SplitSectionContent splits a section block's content into its heading title

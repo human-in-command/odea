@@ -17,9 +17,11 @@ type GatewayMessageRow struct {
 	EventData json.RawMessage
 	// The stored references of the message; the service decides what the guest
 	// reads of them.
-	AuthorAgentID  int64
-	ViewingDoc     *int64
-	AttachmentName string
+	AuthorAgentID          int64
+	ViewingDoc             *int64
+	AttachmentThreadID     int64
+	AttachmentName         string
+	AttachmentContentKeyID *string
 	// ReplyTarget is the message replied to, nil when there is none or it is
 	// deleted, archived, or older than what the guest was given.
 	ReplyTarget *GatewayReplyTarget

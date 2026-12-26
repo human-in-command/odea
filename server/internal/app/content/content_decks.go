@@ -120,6 +120,9 @@ func (s *Service) ListDecks(ctx context.Context, actor domain.Actor, threadID in
 		}
 		decks[i].OriginHasActiveGateway = hasGW
 		decks[i].AttachedThreads = filterDeckThreadsForActor(actor, threadID, decks[i].IsOrigin, decks[i].AttachedThreads, readable)
+		if err := s.decryptDeckBlocks(&decks[i]); err != nil {
+			return nil, err
+		}
 	}
 	return decks, nil
 }
@@ -223,7 +226,7 @@ func (s *Service) enrichDeckForActor(ctx context.Context, actor domain.Actor, th
 		deck.Blocks[i].Remarks = domain.FilterDeckRemarksByReadableThreads(deck.Blocks[i].Remarks, readable)
 		deck.Blocks[i].OpenProposals = domain.FilterBlockProposalsByReadableThreads(deck.Blocks[i].OpenProposals, readable)
 	}
-	return nil
+	return s.decryptDeckBlocks(deck)
 }
 
 func filterDeckThreadsForActor(actor domain.Actor, threadID int64, isOrigin bool, links []domain.DeckThreadLink, readable map[int64]bool) []domain.DeckThreadLink {
@@ -433,6 +436,9 @@ func (s *Service) GetBlockDetail(ctx context.Context, actor domain.Actor, thread
 	}
 	b.Remarks = domain.FilterDeckRemarksByReadableThreads(b.Remarks, readable)
 	b.OpenProposals = domain.FilterBlockProposalsByReadableThreads(b.OpenProposals, readable)
+	if err := s.decryptBlockAttachment(b.Attachment); err != nil {
+		return domain.Block{}, err
+	}
 	return b, nil
 }
 

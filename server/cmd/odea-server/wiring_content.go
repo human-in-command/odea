@@ -53,6 +53,7 @@ func newContentService(clk ports.Clock, repos repositories, st stores) *contenta
 		UIDocVisits:        repos.content,
 		UIDocReads:         repos.content,
 	}, st.objStore, clk, st.secretKeys)
+	contentSvc.SetContentEncryption(st.contentEncryption)
 	contentSvc.SetEventBus(st.eventBus)
 	return contentSvc
 }

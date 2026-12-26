@@ -8,10 +8,11 @@ import (
 // AttachmentArchiveTarget is the stored state of an attachment acted on by an
 // archive or restore request.
 type AttachmentArchiveTarget struct {
-	Name       string
-	CreatedBy  int64
-	ArchivedAt *time.Time
-	ArchivedBy *string
+	Name         string
+	ContentKeyID *string
+	CreatedBy    int64
+	ArchivedAt   *time.Time
+	ArchivedBy   *string
 }
 
 // AttachmentArchiveRepository reads and updates attachment archive markers.

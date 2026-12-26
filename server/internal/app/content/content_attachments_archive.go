@@ -49,6 +49,10 @@ func (s *Service) ArchiveAttachment(
 			"Ask the uploader to archive or restore the attachment.",
 		)
 	}
+	name, err := domain.DecryptAttachmentName(s.secretKeys, threadID, target.ContentKeyID, target.Name)
+	if err != nil {
+		return AttachmentArchiveResult{}, fmt.Errorf("decrypt attachment %d name: %w", attID, err)
+	}
 	already := (target.ArchivedAt != nil) == archive
 	if !already {
 		var newAt *time.Time
@@ -70,7 +74,7 @@ func (s *Service) ArchiveAttachment(
 		ArchivedAt: target.ArchivedAt,
 		ArchivedBy: target.ArchivedBy,
 		ID:         attID,
-		Name:       target.Name,
+		Name:       name,
 		ThreadID:   threadID,
 	}, nil
 }

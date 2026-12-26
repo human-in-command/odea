@@ -14,11 +14,13 @@ type ReplyTarget struct {
 // ReplyFile is that file as the reader sees it. Rank and Total count the files
 // of the replied message that are still there: an erased one shifts those after.
 type ReplyFile struct {
-	ID          int64
-	Name        string
-	ContentType string
-	Rank        int
-	Total       int
+	ID           int64
+	ThreadID     int64
+	Name         string
+	ContentType  string
+	ContentKeyID *string
+	Rank         int
+	Total        int
 }
 
 // SeenReplyFile returns the answered file among the replied message's files, or
@@ -37,7 +39,7 @@ func SeenReplyFile(t ReplyTarget, files []MessageFile) *ReplyFile {
 		}
 		total++
 		if f.ID == t.FileID {
-			found = &ReplyFile{ID: f.ID, Name: f.Name, ContentType: f.ContentType, Rank: total}
+			found = &ReplyFile{ID: f.ID, ThreadID: f.ThreadID, Name: f.Name, ContentType: f.ContentType, ContentKeyID: f.ContentKeyID, Rank: total}
 		}
 	}
 	if found != nil {

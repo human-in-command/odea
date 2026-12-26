@@ -85,6 +85,9 @@ func (s *Service) AddBlock(ctx context.Context, actor domain.Actor, threadID, de
 	if err != nil {
 		return domain.Block{}, err
 	}
+	if err := s.decryptBlockAttachment(created.Attachment); err != nil {
+		return domain.Block{}, err
+	}
 	return created, nil
 }
 

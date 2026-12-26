@@ -399,6 +399,13 @@ func (s *Service) createPostMessageRecord(txCtx context.Context, actor domain.Ac
 		if err != nil {
 			return domain.Message{}, err
 		}
+		for i := range attached {
+			name, derr := domain.DecryptAttachmentName(s.secretKeys, attached[i].ThreadID, attached[i].ContentKeyID, attached[i].Name)
+			if derr != nil {
+				return domain.Message{}, derr
+			}
+			attached[i].Name = name
+		}
 		msg.Files = attached
 	}
 	if in.Announcement && th.TeamID != nil {

@@ -47,5 +47,19 @@ func (s *Service) ListSeenReplyFiles(ctx context.Context, actor domain.Actor, ms
 	if len(msgIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.MessagePayloadData.ListSeenReplyFiles(ctx, msgIDs, actor.AgentID, actor.SessionID)
+	files, err := s.stores.MessagePayloadData.ListSeenReplyFiles(ctx, msgIDs, actor.AgentID, actor.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	for mid, rf := range files {
+		if rf.ContentKeyID != nil && rf.ThreadID > 0 {
+			name, derr := domain.DecryptAttachmentName(s.secretKeys, rf.ThreadID, rf.ContentKeyID, rf.Name)
+			if derr != nil {
+				return nil, derr
+			}
+			rf.Name = name
+			files[mid] = rf
+		}
+	}
+	return files, nil
 }

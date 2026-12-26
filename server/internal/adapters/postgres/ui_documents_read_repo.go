@@ -267,7 +267,7 @@ func (r *ContentRepo) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64
 	rows, err := q.Query(ctx, `
 		SELECT b.deck_id, b.type,
 		       CASE WHEN b.type = 'text' THEN LEFT(COALESCE(b.content, ''), 2048) ELSE '' END,
-		       b.attachment_id, COALESCE(a.name, ''), COALESCE(a.content_type, '')
+		       b.attachment_id, COALESCE(a.thread_id, 0), COALESCE(a.name, ''), COALESCE(a.content_type, ''), a.content_key_id
 		FROM blocks b
 		LEFT JOIN attachments a ON a.id = b.attachment_id
 		WHERE b.deck_id = ANY($1::bigint[])
@@ -282,7 +282,7 @@ func (r *ContentRepo) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64
 	out := make([]contentports.DeckPreviewBlockRow, 0)
 	for rows.Next() {
 		var row contentports.DeckPreviewBlockRow
-		if err := rows.Scan(&row.DeckID, &row.BlockType, &row.Content, &row.AttachmentID, &row.AttachmentName, &row.AttachmentContentType); err != nil {
+		if err := rows.Scan(&row.DeckID, &row.BlockType, &row.Content, &row.AttachmentID, &row.AttachmentThreadID, &row.AttachmentName, &row.AttachmentContentType, &row.AttachmentContentKeyID); err != nil {
 			return nil, fmt.Errorf("scan deck preview block: %w", err)
 		}
 		out = append(out, row)

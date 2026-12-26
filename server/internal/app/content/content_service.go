@@ -82,9 +82,51 @@ type Service struct {
 	bus               ports.EventBus
 	clock             ports.Clock
 	secretKeys        domain.SecretKeyRing
+	contentEncryption domain.ContentEncryptionMode
 	threadReadChecker func(ctx context.Context, actor domain.Actor, threadID int64) (bool, error)
 	pendingCodesMu    sync.RWMutex
 	pendingCodes      map[int64]string
+}
+
+// SetContentEncryption configures whether new attachments are encrypted at rest (#1838).
+func (s *Service) SetContentEncryption(mode domain.ContentEncryptionMode) {
+	s.contentEncryption = mode
+}
+
+func (s *Service) decryptAttachment(att *domain.Attachment) error {
+	if att == nil {
+		return nil
+	}
+	name, err := domain.DecryptAttachmentName(s.secretKeys, att.ThreadID, att.ContentKeyID, att.Name)
+	if err != nil {
+		return fmt.Errorf("decrypt attachment %d name: %w", att.ID, err)
+	}
+	att.Name = name
+	return nil
+}
+
+func (s *Service) decryptBlockAttachment(ba *domain.BlockAttachment) error {
+	if ba == nil || ba.Deleted || ba.ContentKeyID == nil {
+		return nil
+	}
+	name, err := domain.DecryptAttachmentName(s.secretKeys, ba.ThreadID, ba.ContentKeyID, ba.Name)
+	if err != nil {
+		return fmt.Errorf("decrypt block attachment %d name: %w", ba.ID, err)
+	}
+	ba.Name = name
+	return nil
+}
+
+func (s *Service) decryptDeckBlocks(deck *domain.Deck) error {
+	if deck == nil {
+		return nil
+	}
+	for i := range deck.Blocks {
+		if err := s.decryptBlockAttachment(deck.Blocks[i].Attachment); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // SetEventBus attaches a real-time EventBus so targeted deck breadcrumbs wake

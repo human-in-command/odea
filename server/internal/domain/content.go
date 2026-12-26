@@ -129,6 +129,7 @@ type Attachment struct {
 	SizeBytes      int64
 	SHA256         string
 	ObjectKey      string
+	ContentKeyID   *string
 	CreatedBy      int64
 	CreatedSession *int64
 	Author         ActorIdentity

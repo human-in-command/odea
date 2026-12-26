@@ -13,10 +13,11 @@ import (
 // Call it outside any transaction.
 func (s *Service) loadHandoffContext(ctx context.Context, sess domain.SessionDetail, now time.Time) shared.HandoffContext {
 	return shared.HandoffSources{
-		Inventory: s.stores.HandoffInventory,
-		Origin:    s.stores.HandoffContext,
-		Team:      s.stores.Authz,
-		Logger:    s.logger,
+		Inventory:  s.stores.HandoffInventory,
+		Origin:     s.stores.HandoffContext,
+		Team:       s.stores.Authz,
+		Logger:     s.logger,
+		SecretKeys: s.secretKeys,
 	}.Load(ctx, shared.HandoffPredecessor{SessionID: sess.ID, AgentID: sess.AgentID, Role: sess.Role}, now)
 }
 

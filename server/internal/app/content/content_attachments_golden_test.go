@@ -97,6 +97,16 @@ func (f *uploadGoldenFake) Put(_ context.Context, key, contentType string, size 
 	return meta, f.log("Put", fmt.Sprintf("%s type=%s declared=%d read=%d sha=%.8s", key, contentType, size, n, meta.SHA256))
 }
 
+func (f *uploadGoldenFake) PutEncrypted(_ context.Context, key string, size int64, body io.Reader) (ports.ObjectMeta, error) {
+	h := sha256.New()
+	n, err := io.Copy(h, body)
+	if err != nil {
+		return ports.ObjectMeta{}, err
+	}
+	meta := ports.ObjectMeta{Key: key, SizeBytes: n, SHA256: fmt.Sprintf("%x", h.Sum(nil)), Encrypted: true}
+	return meta, f.log("PutEncrypted", fmt.Sprintf("%s declared=%d read=%d sha=%.8s", key, size, n, meta.SHA256))
+}
+
 func (f *uploadGoldenFake) Delete(_ context.Context, key string) error {
 	return f.log("Delete", key)
 }

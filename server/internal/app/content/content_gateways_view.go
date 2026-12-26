@@ -382,6 +382,13 @@ func (s *Service) addGuestReferences(
 		return nil
 	}
 	msg.Mine = row.AuthorAgentID == gw.AgentID
+	if row.AttachmentContentKeyID != nil && row.AttachmentThreadID > 0 {
+		name, err := domain.DecryptAttachmentName(s.secretKeys, row.AttachmentThreadID, row.AttachmentContentKeyID, row.AttachmentName)
+		if err != nil {
+			return err
+		}
+		row.AttachmentName = name
+	}
 	msg.AttachmentName = row.AttachmentName
 	if row.ViewingDoc == nil {
 		return nil

@@ -193,7 +193,20 @@ func (s *Service) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64) ([
 	if len(deckIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.UIDocReads.ListDeckPreviewBlocks(ctx, deckIDs)
+	rows, err := s.stores.UIDocReads.ListDeckPreviewBlocks(ctx, deckIDs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		if rows[i].AttachmentContentKeyID != nil && rows[i].AttachmentThreadID > 0 {
+			name, derr := domain.DecryptAttachmentName(s.secretKeys, rows[i].AttachmentThreadID, rows[i].AttachmentContentKeyID, rows[i].AttachmentName)
+			if derr != nil {
+				return nil, derr
+			}
+			rows[i].AttachmentName = name
+		}
+	}
+	return rows, nil
 }
 
 func (s *Service) ListAttachmentParentDecks(ctx context.Context, attachmentIDs []int64) (map[int64]contentports.AttachmentDeckInfo, error) {

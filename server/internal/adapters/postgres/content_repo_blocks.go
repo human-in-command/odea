@@ -124,7 +124,7 @@ func (r *ContentRepo) GetBlock(ctx context.Context, threadID, blockID int64) (do
 			oa.name, om.name, oa.agent_type, oa.repo,
 			ua.name, um.name, ua.agent_type, ua.repo,
 			us.code, us.role,
-			att.id, att.name, att.content_type, att.size_bytes,
+			att.id, att.thread_id, att.name, att.content_type, att.size_bytes, att.content_key_id,
 			b.panel_id, EXISTS (SELECT 1 FROM blocks c WHERE c.panel_id = b.id AND c.archived_at IS NULL),
 			b.beside, b.recommended, b.choices, dk.nature, dk.choice
 		FROM blocks b

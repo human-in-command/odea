@@ -87,10 +87,15 @@ type Stores struct {
 // Service orchestrates projections and operator actions for the web interface
 // (/api/v3/ui/*) and /api/v3/selfdoc.
 type Service struct {
-	stores    Stores
-	ephemeral ports.PresenceStore
-	clock     ports.Clock
-	version   string
+	stores     Stores
+	ephemeral  ports.PresenceStore
+	clock      ports.Clock
+	version    string
+	secretKeys domain.SecretKeyRing
+}
+
+func (s *Service) SetSecretKeys(ring domain.SecretKeyRing) {
+	s.secretKeys = ring
 }
 
 func NewService(stores Stores, clk ports.Clock, version string) *Service {

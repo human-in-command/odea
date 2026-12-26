@@ -325,6 +325,21 @@ func (s *Service) prepareConnectorDeliveryItems(items []domain.DeliveryItem, vie
 	for i := range items {
 		items[i] = domain.MaskCrossOwnerDeliveryItem(items[i], viewerOwnerID)
 		s.applyDeliverySecret(&items[i])
+		if s.secretKeys != nil {
+			for j := range items[i].Files {
+				f := &items[i].Files[j]
+				if f.ContentKeyID != nil && f.ThreadID > 0 {
+					if name, err := domain.DecryptAttachmentName(*s.secretKeys, f.ThreadID, f.ContentKeyID, f.Name); err == nil {
+						f.Name = name
+					}
+				}
+			}
+			if rf := items[i].ReplyFile; rf != nil && rf.ContentKeyID != nil && rf.ThreadID > 0 {
+				if name, err := domain.DecryptAttachmentName(*s.secretKeys, rf.ThreadID, rf.ContentKeyID, rf.Name); err == nil {
+					rf.Name = name
+				}
+			}
+		}
 	}
 	return items
 }

@@ -3,8 +3,11 @@ package content
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"path"
 	"strings"
@@ -63,7 +66,7 @@ func (s *Service) UploadAttachment(ctx context.Context, actor domain.Actor, thre
 	if err != nil {
 		return domain.Attachment{}, err
 	}
-	meta, err := s.storeAttachmentObject(ctx, objectKey, contentType, payload)
+	meta, err := s.storeAttachmentObject(ctx, threadID, objectKey, contentType, payload)
 	if err != nil {
 		return domain.Attachment{}, err
 	}
@@ -132,13 +135,61 @@ func newAttachmentObjectKey(threadID int64, name string) (string, error) {
 	return fmt.Sprintf("threads/%d/%s%s", threadID, keyRand, ext), nil
 }
 
+type plainStreamMeter struct {
+	r      io.Reader
+	hasher hash.Hash
+	size   int64
+}
+
+func newPlainStreamMeter(r io.Reader) *plainStreamMeter {
+	return &plainStreamMeter{r: r, hasher: sha256.New()}
+}
+
+func (m *plainStreamMeter) Read(p []byte) (int, error) {
+	n, err := m.r.Read(p)
+	if n > 0 {
+		m.size += int64(n)
+		_, _ = m.hasher.Write(p[:n])
+	}
+	return n, err
+}
+
+func (m *plainStreamMeter) sha256Hex() string {
+	return hex.EncodeToString(m.hasher.Sum(nil))
+}
+
 // storeAttachmentObject uploads the payload to S3/MinIO, outside the database
 // transaction, and removes what it refuses.
-func (s *Service) storeAttachmentObject(ctx context.Context, objectKey, contentType string, payload uploadPayload) (ports.ObjectMeta, error) {
+func (s *Service) storeAttachmentObject(ctx context.Context, threadID int64, objectKey, contentType string, payload uploadPayload) (ports.ObjectMeta, error) {
 	body := payload.body
 	if payload.streamed {
 		// Never store more than the ceiling, even when the declared size lies.
 		body = &ceilingReader{r: body, remaining: apiv3.AttachmentMaxBytes + 1}
+	}
+	if s.contentEncryption == domain.ContentEncryptionOn {
+		meter := newPlainStreamMeter(body)
+		scope := domain.AttachmentStreamScope{ThreadID: threadID, ObjectKey: objectKey}
+		encBody, err := domain.NewEncryptedAttachmentReader(s.secretKeys, scope, meter)
+		if err != nil {
+			return ports.ObjectMeta{}, fmt.Errorf("init encrypted attachment stream: %w", err)
+		}
+		encDeclared := domain.EncryptedAttachmentSize(payload.declared, domain.AttachmentChunkPlainSize)
+		meta, err := s.objects.PutEncrypted(ctx, objectKey, encDeclared, encBody)
+		if err != nil {
+			_ = s.objects.Delete(ctx, objectKey)
+			return ports.ObjectMeta{}, fmt.Errorf("store encrypted attachment object: %w", err)
+		}
+		if meter.size > apiv3.AttachmentMaxBytes {
+			_ = s.objects.Delete(ctx, objectKey)
+			return ports.ObjectMeta{}, domain.AttachmentTooLargeRefusal()
+		}
+		return ports.ObjectMeta{
+			Key:         meta.Key,
+			ContentType: contentType,
+			SizeBytes:   meter.size,
+			SHA256:      meter.sha256Hex(),
+			Encrypted:   true,
+		}, nil
 	}
 	meta, err := s.objects.Put(ctx, objectKey, contentType, payload.declared, body)
 	if err != nil {
@@ -155,35 +206,59 @@ func (s *Service) storeAttachmentObject(ctx context.Context, objectKey, contentT
 // recordAttachment writes the metadata, and the message that carries the file
 // unless it is skipped, in one transaction.
 func (s *Service) recordAttachment(ctx context.Context, thread domain.ThreadSummary, draft domain.Attachment, skipCarrier bool) (domain.Attachment, error) {
+	storedName, keyID, err := domain.EncryptAttachmentName(s.contentEncryption, s.secretKeys, thread.ID, draft.Name)
+	if err != nil {
+		return domain.Attachment{}, err
+	}
+	plainName := draft.Name
+	dbDraft := draft
+	dbDraft.Name = storedName
+	dbDraft.ContentKeyID = keyID
+
 	now := s.clock.Now().UTC()
 	var att domain.Attachment
-	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		if !skipCarrier {
-			carrierText := fmt.Sprintf("1 attachment: %s (%d B, %s)", draft.Name, draft.SizeBytes, draft.ContentType)
-			agentID := draft.CreatedBy
+			carrierText := fmt.Sprintf("1 attachment: %s (%d B, %s)", plainName, dbDraft.SizeBytes, dbDraft.ContentType)
+			agentID := dbDraft.CreatedBy
 			msgID, err := s.stores.ThreadMessages.AppendThreadMessage(
-				txCtx, thread, domain.MessageKindMessage, &agentID, draft.CreatedSession, nil, nil, carrierText, nil, nil, nil, now,
+				txCtx, thread, domain.MessageKindMessage, &agentID, dbDraft.CreatedSession, nil, nil, carrierText, nil, nil, nil, now,
 			)
 			if err != nil {
 				return err
 			}
-			draft.MessageID = &msgID
+			dbDraft.MessageID = &msgID
 		}
-		created, err := s.stores.Attachments.CreateAttachment(txCtx, draft, now)
+		created, err := s.stores.Attachments.CreateAttachment(txCtx, dbDraft, now)
 		if err != nil {
 			return err
 		}
 		att = created
 		return nil
 	})
-	return att, err
+	if err != nil {
+		return domain.Attachment{}, err
+	}
+	if err := s.decryptAttachment(&att); err != nil {
+		return domain.Attachment{}, err
+	}
+	return att, nil
 }
 
 func (s *Service) ListAttachments(ctx context.Context, actor domain.Actor, threadID int64, includeArchived bool, limit int) ([]domain.Attachment, error) {
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return nil, err
 	}
-	return s.stores.Attachments.ListAttachments(ctx, threadID, includeArchived, clampLimit(limit))
+	list, err := s.stores.Attachments.ListAttachments(ctx, threadID, includeArchived, clampLimit(limit))
+	if err != nil {
+		return nil, err
+	}
+	for i := range list {
+		if err := s.decryptAttachment(&list[i]); err != nil {
+			return nil, err
+		}
+	}
+	return list, nil
 }
 
 // GetAttachmentMetadata verifies thread readability and returns attachment
@@ -199,6 +274,9 @@ func (s *Service) GetAttachmentMetadata(ctx context.Context, actor domain.Actor,
 		}
 		return domain.Attachment{}, err
 	}
+	if err := s.decryptAttachment(&att); err != nil {
+		return domain.Attachment{}, err
+	}
 	return att, nil
 }
 
@@ -212,6 +290,9 @@ func (s *Service) GetAttachmentMetadataByToken(ctx context.Context, threadID, at
 		}
 		return domain.Attachment{}, err
 	}
+	if err := s.decryptAttachment(&att); err != nil {
+		return domain.Attachment{}, err
+	}
 	return att, nil
 }
 
@@ -219,14 +300,23 @@ func (s *Service) OpenAttachmentObject(ctx context.Context, att domain.Attachmen
 	if s.objects == nil {
 		return nil, fmt.Errorf("object store is not configured")
 	}
-	rc, _, err := s.objects.Get(ctx, att.ObjectKey)
+	rc, meta, err := s.objects.Get(ctx, att.ObjectKey)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return nil, domain.NotFound(apiv3.CodeAttachmentMissing, "Attachment object is missing from storage.", "Re-upload the attachment.")
 		}
 		return nil, fmt.Errorf("read attachment object: %w", err)
 	}
-	return rc, nil
+	if domain.ContentStorageFormOf(att.ContentKeyID) == domain.ContentFormPlain {
+		return rc, nil
+	}
+	scope := domain.AttachmentStreamScope{ThreadID: att.ThreadID, ObjectKey: att.ObjectKey}
+	dec, err := domain.OpenEncryptedAttachmentStream(s.secretKeys, *att.ContentKeyID, scope, att.SizeBytes, meta.SizeBytes, rc)
+	if err != nil {
+		_ = rc.Close() // close source stream when decryption setup fails (#1838)
+		return nil, fmt.Errorf("open encrypted attachment object: %w", err)
+	}
+	return dec, nil
 }
 
 func (s *Service) DownloadAttachment(ctx context.Context, actor domain.Actor, threadID, attID int64) (domain.Attachment, io.ReadCloser, error) {
