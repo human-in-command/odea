@@ -324,7 +324,7 @@ func (s *Service) resolvePostRecipients(txCtx context.Context, actor domain.Acto
 	}
 	loader := &lazyPostParts{service: s, threadID: th.ID}
 	if len(in.RequestRecipients) > 0 {
-		recipients, err := s.resolveNamedPostRecipients(txCtx, actor, th, in, now, loader)
+		recipients, err := s.resolveNamedPostRecipients(txCtx, actor, th, author, in, now, loader)
 		return domain.MessageKindRequest, recipients, err
 	}
 	if in.Question {
@@ -356,7 +356,7 @@ func (l *lazyPostParts) load(txCtx context.Context) ([]domain.ThreadParticipant,
 	return parts, nil
 }
 
-func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain.Actor, th domain.Thread, in PostMessageInput, now time.Time, loader *lazyPostParts) ([]resolvedTarget, error) {
+func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, in PostMessageInput, now time.Time, loader *lazyPostParts) ([]resolvedTarget, error) {
 	recipients := make([]resolvedTarget, 0, len(in.RequestRecipients))
 	seen := make(map[string]struct{}, len(in.RequestRecipients))
 	for _, raw := range in.RequestRecipients {
@@ -385,15 +385,7 @@ func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain
 			isPart = matched.isPart
 		}
 		if !isPart {
-			whatToDo := "Invite the recipient to the thread before sending them a request."
-			if parts, pErr := loader.load(txCtx); pErr == nil {
-				whatToDo = otherSessionHint(parts, actor, t)
-			}
-			return nil, domain.InvalidInput(
-				apiv3.CodeRecipientNotParticipant,
-				fmt.Sprintf("Recipient %q is not a participant of thread %d.", raw, th.ID),
-				whatToDo,
-			)
+			return nil, s.nonParticipantRecipientError(txCtx, actor, th, author, in, raw, t, loader)
 		}
 		k := participantKey(t.agentID, t.sessionID)
 		if _, dup := seen[k]; dup {
@@ -401,6 +393,9 @@ func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain
 		}
 		seen[k] = struct{}{}
 		recipients = append(recipients, t)
+	}
+	if allSelfTargets(author, recipients) {
+		return nil, selfTargetRefusal(actor)
 	}
 	return recipients, nil
 }

@@ -25,7 +25,7 @@
       "name": "spawn",
       "former": "lancer",
       "family": "Machines",
-      "summary": "spawn a session on a machine",
+      "summary": "open another session on a machine (use handoff to change your own session's level, model, or tool)",
       "main": {
         "rank": 10
       },
@@ -421,7 +421,7 @@
       "name": "handoff",
       "former": "relais",
       "family": "Machines",
-      "summary": "hand a session over: it writes its handoff note, Odea spawns a relay at the same point which takes over its threads, then stops it",
+      "summary": "change a session's level, model, or tool (or hand it over): it writes its handoff note, Odea spawns a relay at the same point which takes over its threads, then stops it",
       "who": "the session itself (resumptions included), the one that spawned it or the human, among your owner's sessions; never a liaison session",
       "args": [
         {
