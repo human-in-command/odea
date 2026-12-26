@@ -86,6 +86,30 @@ func TestParseConfig(t *testing.T) {
 		}
 	})
 
+	t.Run("thumbnail cache dir", func(t *testing.T) {
+		t.Parallel()
+		cfg, err := parseConfig(nil, func(k string) string {
+			if k == "ODEA_THUMBNAIL_CACHE_DIR" {
+				return "/var/cache/odea/thumbnails"
+			}
+			return ""
+		})
+		if err != nil {
+			t.Fatalf("parseConfig thumbnail cache dir env: %v", err)
+		}
+		if cfg.ThumbnailCacheDir != "/var/cache/odea/thumbnails" {
+			t.Fatalf("ThumbnailCacheDir = %q, want /var/cache/odea/thumbnails", cfg.ThumbnailCacheDir)
+		}
+
+		cfg, err = parseConfig([]string{"-thumbnail-cache-dir=/tmp/thumbnails"}, func(k string) string { return "" })
+		if err != nil {
+			t.Fatalf("parseConfig thumbnail cache dir flag: %v", err)
+		}
+		if cfg.ThumbnailCacheDir != "/tmp/thumbnails" {
+			t.Fatalf("ThumbnailCacheDir = %q, want /tmp/thumbnails", cfg.ThumbnailCacheDir)
+		}
+	})
+
 	t.Run("rejects invalid mode", func(t *testing.T) {
 		t.Parallel()
 		if _, err := parseConfig([]string{"-mode=invalid"}, func(string) string { return "" }); err == nil {

@@ -128,6 +128,15 @@ func (c *ThumbnailCache) SetDiskDir(dir string) {
 	c.mu.Unlock()
 }
 
+func (c *ThumbnailCache) DiskDir() string {
+	if c == nil {
+		return ""
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.diskDir
+}
+
 func (c *ThumbnailCache) now() time.Time {
 	if c != nil && c.NowFn != nil {
 		return c.NowFn()
@@ -218,6 +227,13 @@ func (c *ThumbnailCache) putDisk(diskDir, key string, val CachedThumbnail) {
 	finalPath := filepath.Join(diskDir, safe+thumbExtForContentType(val.ContentType))
 	if err := os.Rename(tmpPath, finalPath); err != nil {
 		_ = os.Remove(tmpPath)
+		return
+	}
+	for _, ext := range []string{".jpg", ".png", ".webp"} {
+		if ext == thumbExtForContentType(val.ContentType) {
+			continue
+		}
+		_ = os.Remove(filepath.Join(diskDir, safe+ext))
 	}
 }
 
@@ -236,7 +252,7 @@ func (c *ThumbnailCache) Get(key string) (CachedThumbnail, bool) {
 	c.mu.Unlock()
 
 	if val, ok := c.getDisk(diskDir, key); ok {
-		c.Put(key, val)
+		c.remember(key, val, false)
 		return val, true
 	}
 	return CachedThumbnail{}, false
@@ -250,35 +266,70 @@ func (c *ThumbnailCache) Put(key string, val CachedThumbnail) {
 	if size > MaxCacheableThumbBytes || size > c.maxBytes {
 		return
 	}
+	c.remember(key, val, true)
+}
+
+func (c *ThumbnailCache) remember(key string, val CachedThumbnail, persist bool) {
+	evicted, diskDir := c.putMemory(key, val)
+	for _, evictedKey := range evicted {
+		purgeDiskKey(diskDir, evictedKey)
+	}
+	if persist {
+		c.putDisk(diskDir, key, val)
+	}
+}
+
+func (c *ThumbnailCache) putMemory(key string, val CachedThumbnail) ([]string, string) {
 	c.mu.Lock()
+	defer c.mu.Unlock()
+	diskDir := c.diskDir
+	if int64(len(val.Data)) > c.maxBytes {
+		return nil, diskDir
+	}
 	delete(c.negItems, key)
 	if el, ok := c.items[key]; ok {
 		entry := el.Value.(*thumbCacheEntry)
 		c.curBytes -= entry.size
 		entry.value = val
-		entry.size = size
-		c.curBytes += size
+		entry.size = int64(len(val.Data))
+		c.curBytes += entry.size
 		c.lru.MoveToFront(el)
-	} else {
-		entry := &thumbCacheEntry{key: key, value: val, size: size}
-		el := c.lru.PushFront(entry)
-		c.items[key] = el
-		c.curBytes += size
+		return nil, diskDir
 	}
+	entry := &thumbCacheEntry{key: key, value: val, size: int64(len(val.Data))}
+	el := c.lru.PushFront(entry)
+	c.items[key] = el
+	c.curBytes += entry.size
+	evicted := make([]string, 0, 2)
 	for (c.curBytes > c.maxBytes || c.lru.Len() > c.maxEntries) && c.lru.Len() > 0 {
 		back := c.lru.Back()
 		if back == nil {
 			break
 		}
 		c.lru.Remove(back)
-		entry := back.Value.(*thumbCacheEntry)
-		delete(c.items, entry.key)
-		c.curBytes -= entry.size
+		old := back.Value.(*thumbCacheEntry)
+		delete(c.items, old.key)
+		c.curBytes -= old.size
+		evicted = append(evicted, old.key)
 	}
-	diskDir := c.diskDir
-	c.mu.Unlock()
+	return evicted, diskDir
+}
 
-	c.putDisk(diskDir, key, val)
+func purgeDiskKey(diskDir, key string) int {
+	if diskDir == "" {
+		return 0
+	}
+	safe := sanitizeThumbDiskKey(key)
+	if safe == "" {
+		return 0
+	}
+	removed := 0
+	for _, ext := range []string{".jpg", ".png", ".webp"} {
+		if os.Remove(filepath.Join(diskDir, safe+ext)) == nil {
+			removed++
+		}
+	}
+	return removed
 }
 
 func (c *ThumbnailCache) putNegative(key string, err error) {
@@ -403,7 +454,7 @@ func (c *ThumbnailCache) GetOrBuild(key string, build func() (CachedThumbnail, e
 	c.mu.Unlock()
 
 	if val, ok := c.getDisk(diskDir, key); ok {
-		c.Put(key, val)
+		c.remember(key, val, false)
 		return val, nil
 	}
 
@@ -514,9 +565,12 @@ func resizeRGBA(dst *image.NRGBA, s *image.RGBA, b image.Rectangle, sw, sh, dw, 
 				dst.Pix[di+2] = 0
 				dst.Pix[di+3] = 0
 			default:
-				dst.Pix[di] = uint8(uint16(s.Pix[si]) * 0xff / uint16(a))
-				dst.Pix[di+1] = uint8(uint16(s.Pix[si+1]) * 0xff / uint16(a))
-				dst.Pix[di+2] = uint8(uint16(s.Pix[si+2]) * 0xff / uint16(a))
+				r := uint32(s.Pix[si]) * 0xffff / uint32(a)
+				g := uint32(s.Pix[si+1]) * 0xffff / uint32(a)
+				b := uint32(s.Pix[si+2]) * 0xffff / uint32(a)
+				dst.Pix[di] = uint8(r >> 8)
+				dst.Pix[di+1] = uint8(g >> 8)
+				dst.Pix[di+2] = uint8(b >> 8)
 				dst.Pix[di+3] = a
 			}
 		}
