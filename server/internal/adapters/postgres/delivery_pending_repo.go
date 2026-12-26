@@ -54,6 +54,21 @@ func participationReadsSQL(agent, session string) string {
 		        AND m.id > tp.reads_from`
 }
 
+func openRequestDeliveryWhereSQL(agent, session string) string {
+	return `rs.agent_id = ` + agent + `
+		        AND (rs.session_id IS NULL OR rs.session_id = ` + session + `)
+		        AND rs.done_at IS NULL
+		        AND rs.received_at IS NULL
+		        AND m.kind = 'request'
+		        AND m.withdrawn_at IS NULL
+		        AND m.deleted_at IS NULL
+		        AND m.archived_at IS NULL
+		        AND m.xmin::text::xid8 < pg_snapshot_xmin(pg_current_snapshot())
+		        AND COALESCE(m.author_session, 0) <> ` + session + `
+		        AND COALESCE(m.caused_by_session, 0) <> ` + session + `
+		        AND ` + participationReadsSQL(agent, session)
+}
+
 // announcementSourceSQL is the announcements and the threads that carry them.
 const announcementSourceSQL = `
 		FROM announcements an
@@ -119,6 +134,13 @@ func sessionsMaybePendingQuery() string {
 		       AND m.id > ` + participationFloorSQL("p.session_id", "p.after_msg") + `
 		      WHERE ` + participationReadsSQL("p.agent_id", "p.session_id") + `
 		        AND ` + messageUnreceivedSQL("p.session_id", "p.after_msg") + `
+		  )
+		  OR EXISTS (
+		      SELECT 1
+		      FROM request_statuses rs
+		      JOIN messages m ON m.id = rs.message_id
+		      JOIN thread_participants tp ON tp.thread_id = m.thread_id
+		      WHERE ` + openRequestDeliveryWhereSQL("p.agent_id", "p.session_id") + `
 		  )
 		  OR EXISTS (
 		      SELECT 1` + announcementSourceSQL + `

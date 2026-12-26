@@ -33,3 +33,32 @@ func ThreadRefLine(before, subject string, threadID int64, after string) string 
 	}
 	return head + clean + tail
 }
+
+func InvitationBreadcrumbLine(subject string, threadID int64, reason string) string {
+	cleanReason := collapseSpaces(reason)
+	if cleanReason == "" {
+		return ThreadRefLine("Invited to ", subject, threadID, "")
+	}
+	const reasonPrefix = " — reason: "
+	cleanSubject := collapseSpaces(subject)
+	head := `Invited to "`
+	mid := fmt.Sprintf(`" (thread #%d)%s`, threadID, reasonPrefix)
+	avail := BreadcrumbLineMax - utf8.RuneCountInString(head) - utf8.RuneCountInString(mid)
+	if avail <= 0 {
+		return ThreadRefLine("Invited to ", subject, threadID, "")
+	}
+	subjLen := utf8.RuneCountInString(cleanSubject)
+	reasonLen := utf8.RuneCountInString(cleanReason)
+	if subjLen+reasonLen <= avail {
+		return head + cleanSubject + mid + cleanReason
+	}
+	const minSubj = 24
+	if subjLen > minSubj && reasonLen <= avail-minSubj {
+		return head + shortenRunes(cleanSubject, avail-reasonLen) + mid + cleanReason
+	}
+	subjCap := min(subjLen, max(minSubj, avail/2))
+	if reasonLen <= avail-subjCap {
+		subjCap = avail - reasonLen
+	}
+	return head + shortenRunes(cleanSubject, subjCap) + mid + shortenRunes(cleanReason, avail-subjCap)
+}

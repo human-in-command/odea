@@ -74,12 +74,18 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 
 	accepted := 0
 	for _, p := range pending {
-		if _, err := q.Exec(ctx, `
+		tag, err := q.Exec(ctx, `
 			INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
 			VALUES ($1, $2, $3, 'member', $4, $5, $6)
 			ON CONFLICT DO NOTHING
-		`, p.threadID, agentID, sessionID, now, p.invitedBy, p.readsFrom); err != nil {
+		`, p.threadID, agentID, sessionID, now, p.invitedBy, p.readsFrom)
+		if err != nil {
 			return accepted, fmt.Errorf("add participant from pending invitation %d: %w", p.id, err)
+		}
+		if tag.RowsAffected() > 0 {
+			if err := seedSessionThreadReceiptFromCommittedMax(ctx, q, sessionID, p.threadID, now); err != nil {
+				return accepted, fmt.Errorf("seed receipt from pending invitation %d: %w", p.id, err)
+			}
 		}
 
 		historyNote := ""

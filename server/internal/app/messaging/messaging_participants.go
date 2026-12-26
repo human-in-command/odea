@@ -377,6 +377,14 @@ func (s *Service) finalizeDirectInvite(txCtx context.Context, th domain.Thread, 
 // addInviteParticipant adds the target directly and posts the arrival line,
 // which names the inviter and says why (#943).
 func (s *Service) addInviteParticipant(txCtx context.Context, th domain.Thread, target resolvedTarget, inviter resolvedActorIdentity, readsFrom int64, reason string, now time.Time) (domain.ThreadParticipant, bool, domain.Thread, error) {
+	alreadyParticipant := false
+	if target.sessionID != nil && *target.sessionID > 0 {
+		_, already, err := s.stores.ParticipantReads.FindParticipant(txCtx, th.ID, target.agentID, target.sessionID)
+		if err != nil {
+			return domain.ThreadParticipant{}, false, th, err
+		}
+		alreadyParticipant = already
+	}
 	p, wasAdded, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 		ThreadID:  th.ID,
 		AgentID:   target.agentID,
@@ -390,6 +398,11 @@ func (s *Service) addInviteParticipant(txCtx context.Context, th domain.Thread, 
 		return domain.ThreadParticipant{}, false, th, err
 	}
 	if wasAdded {
+		if target.sessionID != nil && domain.ShouldAdvanceEntryReceipt(*target.sessionID, wasAdded, alreadyParticipant) {
+			if err := s.seedSessionEntryThreadReceipt(txCtx, *target.sessionID, th.ID, now); err != nil {
+				return domain.ThreadParticipant{}, false, th, err
+			}
+		}
 		inviteRef := target.displayRef()
 		// The sessions the line speaks of: the one that enters and the one that
 		// brings it in, so each side reads its own role (#943).
@@ -426,7 +439,7 @@ func (s *Service) addInviteParticipant(txCtx context.Context, th domain.Thread, 
 		}
 		th.LastMessageID = &sysMsg.ID
 		th.LastActivityAt = now
-		line := domain.ThreadRefLine("Invited to ", th.Subject, th.ID, "")
+		line := domain.InvitationBreadcrumbLine(th.Subject, th.ID, reason)
 		if _, err := s.stores.Conduct.CreateBreadcrumb(txCtx, domain.Breadcrumb{
 			ToAgent:   target.agentID,
 			ThreadID:  &th.ID,

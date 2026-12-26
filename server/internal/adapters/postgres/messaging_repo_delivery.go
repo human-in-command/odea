@@ -15,43 +15,48 @@ import (
 	"odea/server/internal/domain"
 )
 
-func (r *MessagingRepo) UpsertThreadReceipt(ctx context.Context, rec domain.ThreadReceipt) error {
-	q := QuerierFromContext(ctx, r.pool)
-	mode := rec.Mode
-	if mode != "push" && mode != "poll" {
-		mode = "poll"
-	}
-	_, err := q.Exec(ctx, `
-		INSERT INTO thread_receipts (session_id, thread_id, received_upto, received_at, mode)
-		VALUES ($1, $2, $3, $4, $5)
+const upsertThreadReceiptConflictSQL = `
 		ON CONFLICT (session_id, thread_id) DO UPDATE
 		SET received_at = CASE WHEN EXCLUDED.received_upto > thread_receipts.received_upto
 		                       THEN EXCLUDED.received_at ELSE thread_receipts.received_at END,
 		    mode = CASE WHEN EXCLUDED.received_upto > thread_receipts.received_upto
 		                THEN EXCLUDED.mode ELSE thread_receipts.mode END,
 		    received_upto = GREATEST(thread_receipts.received_upto, EXCLUDED.received_upto)
-	`, rec.SessionID, rec.ThreadID, rec.ReceivedUpto, rec.ReceivedAt, mode)
+`
+
+func (r *MessagingRepo) UpsertThreadReceipt(ctx context.Context, rec domain.ThreadReceipt) error {
+	return r.upsertThreadReceipt(ctx, rec, "poll")
+}
+
+func (r *MessagingRepo) SeedThreadReceipt(ctx context.Context, rec domain.ThreadReceipt) error {
+	return r.upsertThreadReceipt(ctx, rec, "push")
+}
+
+func (r *MessagingRepo) upsertThreadReceipt(ctx context.Context, rec domain.ThreadReceipt, defaultMode string) error {
+	q := QuerierFromContext(ctx, r.pool)
+	mode := rec.Mode
+	if mode != "push" && mode != "poll" {
+		mode = defaultMode
+	}
+	_, err := q.Exec(ctx, `
+		INSERT INTO thread_receipts (session_id, thread_id, received_upto, received_at, mode)
+		VALUES ($1, $2, $3, $4, $5)
+	`+upsertThreadReceiptConflictSQL, rec.SessionID, rec.ThreadID, rec.ReceivedUpto, rec.ReceivedAt, mode)
 	if err != nil {
 		return fmt.Errorf("upsert thread receipt (%d, %d): %w", rec.SessionID, rec.ThreadID, err)
 	}
 	return nil
 }
 
-func (r *MessagingRepo) SeedThreadReceipt(ctx context.Context, rec domain.ThreadReceipt) error {
-	q := QuerierFromContext(ctx, r.pool)
-	mode := rec.Mode
-	if mode != "push" && mode != "poll" {
-		mode = "push"
-	}
+func seedSessionThreadReceiptFromCommittedMax(ctx context.Context, q Querier, sessionID, threadID int64, now time.Time) error {
 	_, err := q.Exec(ctx, `
 		INSERT INTO thread_receipts (session_id, thread_id, received_upto, received_at, mode)
-		VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (session_id, thread_id) DO NOTHING
-	`, rec.SessionID, rec.ThreadID, rec.ReceivedUpto, rec.ReceivedAt, mode)
-	if err != nil {
-		return fmt.Errorf("seed thread receipt (%d, %d): %w", rec.SessionID, rec.ThreadID, err)
-	}
-	return nil
+		SELECT $1, $2, COALESCE(MAX(id), 0), $3, 'push'
+		FROM messages
+		WHERE thread_id = $2
+		  AND xmin::text::xid8 < pg_snapshot_xmin(pg_current_snapshot())
+	`+upsertThreadReceiptConflictSQL, sessionID, threadID, now)
+	return err
 }
 
 func (r *MessagingRepo) GetThreadReceiptUpto(ctx context.Context, sessionID, threadID int64) (int64, error) {
