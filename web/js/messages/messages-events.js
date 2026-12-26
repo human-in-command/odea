@@ -8,6 +8,7 @@ import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
   isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from '../events/events-pure.js';
 import { payload } from '../events/events-shared-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
+import { messageRenderSig } from './message-diff-pure.js';
 import { getCurrentUser } from '../shell/state.js';
 
 /** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
@@ -313,7 +314,11 @@ function pillEl(deps, group) {
   const cls = `msg-sys fam-${r.famille}` + (r.ton ? ` ton-${r.ton}` : '')
     + (m.event ? ` evt-${m.event}` : '');
   /** @type {Record<string, string>} */
-  const marks = { mid: String(m.id), fus: group.members.map((x) => x.id).join(',') };
+  const marks = {
+    mid: String(m.id),
+    fus: group.members.map((x) => x.id).join(','),
+    renderSig: messageRenderSig(m),
+  };
   const icon = h('span', { class: 'msg-sys-ic', 'aria-hidden': 'true' }, eventIcon(r.famille));
   const textValue = h('span', { class: 'msg-sys-x' },
     r.qui ? [h('b', { class: 'msg-sys-who', text: r.qui }),

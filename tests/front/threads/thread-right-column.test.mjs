@@ -6,6 +6,7 @@ import { layerPath, refFromPath, validRef } from '../../../web/js/documents/docu
 import { eventRendering } from '../../../web/js/events/events-pure.js';
 import { sortActiveWakeups } from '../../../web/js/wakeups/wakeups-display-pure.js';
 import { splitThreadDecisions } from '../../../web/js/threads/one-to-one-thread-pure.js';
+import { codesSessions, threadParticipantsLayoutSig, threadParticipantsSig } from '../../../web/js/threads/thread-sheet-pure.js';
 
 describe('clean right column (2 useful cards, 0 greyed-out line)', () => {
   it('cleanly formats Gemini model identifiers without repeating medium', () => {
@@ -67,5 +68,30 @@ describe('subtle system pill for feedback sent to the thread', () => {
     assert.equal(r.famille, 'document');
     assert.equal(r.qui, 'Emma');
     assert.equal(r.texte, 'Emma a envoyé ses retours sur « Audit de la colonne de droite » (1 remarque)');
+  });
+});
+
+describe('participants layout signature skips full card rebuild on metrics-only updates', () => {
+  it('keeps threadParticipantsLayoutSig stable when only metrics change', () => {
+    const codes = codesSessions([]);
+    const p1 = {
+      handle: 'odea-gemini@sentinel',
+      name: 'Gemini',
+      machine: 'sentinel',
+      agent_type: 'gemini',
+      repo: 'odea',
+      session_id: 10,
+      session_code: '2brwx',
+      session_role: 'Perf',
+      role: 'member',
+      metrics: { state: 'ok', percent: 15, context_used: 150000 },
+    };
+    const p2 = { ...p1, metrics: { state: 'ok', percent: 25, context_used: 250000 } };
+    const t1 = { participants: [p1], pending_invites: [] };
+    const t2 = { participants: [p2], pending_invites: [] };
+    assert.equal(threadParticipantsLayoutSig(t1, codes), threadParticipantsLayoutSig(t2, codes));
+    assert.notEqual(threadParticipantsSig(t1, codes), threadParticipantsSig(t2, codes));
+    const p3 = { ...p1, session_role: 'Lead' };
+    assert.notEqual(threadParticipantsLayoutSig(t1, codes), threadParticipantsLayoutSig({ participants: [p3], pending_invites: [] }, codes));
   });
 });

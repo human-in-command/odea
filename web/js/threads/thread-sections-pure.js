@@ -208,3 +208,72 @@ export function isFolded(section, preferences) {
   const v = preferences && preferences[section.key];
   return typeof v === 'boolean' ? v : !!section.foldedByDefault;
 }
+
+/**
+ * @param {{key: string, unread?: number, items?: unknown[]}} section
+ * @param {boolean} folded
+ * @param {string} lang
+ * @returns {string}
+ */
+export function sectionHeaderRenderSig(section, folded, lang) {
+  const point = folded && (section.unread || 0) > 0;
+  return `${section.key}|${folded ? 1 : 0}|${(section.items || []).length}|${point ? 1 : 0}|${lang}`;
+}
+
+/**
+ * @param {SectionThread & {
+ *   id?: number|null, subject?: string|null, goal?: string|null, messages_count?: number|null,
+ *   dimmed?: boolean|null, nested?: boolean|null, access?: string|null, access_reason?: string|null,
+ *   team_visibility?: string|null, has_working_agent?: boolean|null, has_background_job?: boolean|null,
+ *   team?: {organization?: string|null}|null,
+ *   next_wakeup?: {number?: number|null, at?: string|null}|null,
+ *   mandate?: {mode?: string|null, holder?: string|{handle?: string|null, name?: string|null}|null}|null,
+ *   participants?: Array<{handle?: string|null, name?: string|null, session_code?: string|null,
+ *     session_role?: string|null, agent_type?: string|null, repo?: string|null, messages?: number|null}|null>|null
+ * }} t
+ * @param {{
+ *   selected?: boolean, unread?: boolean, working?: boolean, bgJob?: boolean,
+ *   bgLabel?: string, diamondState?: string, ageText?: string,
+ *   spaceLabel?: string|null, takesPart?: boolean, lang?: string
+ * }} ctx
+ * @returns {string}
+ */
+export function threadItemRenderSig(t, ctx) {
+  const mark = t.mark && typeof t.mark === 'object' ? /** @type {{kind?: string, note?: string|null, since?: string|null, depuis?: string|null}} */ (t.mark) : null;
+  const parts = (t.participants || []).map((p) => (p ? [
+    p.handle || '', p.name || '', p.session_code || '', p.session_role || '',
+    p.agent_type || '', p.repo || '', p.messages || 0,
+  ] : null));
+  return JSON.stringify([
+    t.id ?? null,
+    t.subject || '',
+    t.goal || '',
+    t.state || '',
+    t.messages_count || 0,
+    !!t.dimmed,
+    !!t.nested,
+    t.scope || '',
+    t.team_visibility || '',
+    t.team && t.team.organization ? t.team.organization : '',
+    t.access || '',
+    t.access_reason || '',
+    !!ctx.selected,
+    !!ctx.unread,
+    !!ctx.working,
+    !!ctx.bgJob,
+    ctx.bgLabel || '',
+    ctx.diamondState || '',
+    ctx.ageText || '',
+    ctx.spaceLabel || '',
+    !!ctx.takesPart,
+    ctx.lang || '',
+    brandOf(t) || '',
+    mark ? mark.note || '' : '',
+    mark ? (mark.since || mark.depuis || '') : '',
+    t.next_wakeup ? [t.next_wakeup.number || 0, t.next_wakeup.at || ''] : null,
+    t.mandate && t.mandate.holder ? (typeof t.mandate.holder === 'string'
+      ? [t.mandate.mode || '', t.mandate.holder, '']
+      : [t.mandate.mode || '', t.mandate.holder.handle || '', t.mandate.holder.name || '']) : null,
+    parts,
+  ]);
+}

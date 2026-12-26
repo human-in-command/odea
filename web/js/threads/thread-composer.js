@@ -46,6 +46,10 @@ function draftArea(t) {
   const warning = lengthWarning(ta);
   const adjust = () => {
     if (!ta.isConnected) return;
+    if (!ta.value) {
+      if (ta.style.height) ta.style.height = '';
+      return;
+    }
     ta.style.height = 'auto';
     ta.style.height = `${Math.min(ta.scrollHeight + 2, Math.round(innerHeight * 0.4))}px`;
   };
@@ -80,10 +84,18 @@ function targetPicker(t) {
     if (forWhom.choose) forWhom.choose(chosen);
     updateWarning();
   };
+  /** @param {Participant[]} targets */
+  const targetsSig = (targets) => JSON.stringify(targets.map((p) => [
+    forValue(p), p.name || '', p.session_role || '', p.repo || '', p.warning_code || '',
+  ]));
+  let lastTargetsSig = targetsSig(activeTargets());
   /** @param {Participant[]|null} participants */
   const updateParticipants = (participants) => {
     currentParticipants = participants || [];
     const targets = activeTargets();
+    const nextSig = targetsSig(targets);
+    if (nextSig === lastTargetsSig) return;
+    lastTargetsSig = nextSig;
     forAgents.set(t.id, Promise.resolve(targets));
     if (forWhom.refill) forWhom.refill(targets);
     updateWarning();

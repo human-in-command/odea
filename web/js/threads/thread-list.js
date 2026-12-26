@@ -1,7 +1,7 @@
 
 import { $, $$, sessionAddress, ago, all, api, afterAction, clear, errorBox, h, navigate, HUMAN_TYPE, doSessionName, parse, now } from '../core/core.js';
 import { createRereadGate } from '../core/change-pure.js';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.js';
 import { threadId } from '../shell/state.js';
 import { sectionHeader, unreadThread, iTakePart, waitingLine, loadThread, jumpToMessage, scopePill, pin,
   foldedSection } from './thread.js';
@@ -9,7 +9,7 @@ import { anchorFromHash } from '../core/anchor-pure.js';
 import { openNewThread } from '../participants/participants.js';
 import { accessLabel, accessTooltip } from './access-pure.js';
 import { isHidden, fileUnderAnnouncement } from './one-to-one-thread-pure.js';
-import { classifyThreads, brandOf } from './thread-sections-pure.js';
+import { classifyThreads, brandOf, sectionHeaderRenderSig, threadItemRenderSig } from './thread-sections-pure.js';
 import { filterThreads, normalizeQuery } from './thread-filter-pure.js';
 import { missedTick } from '../core/core-pure.js';
 import { unreadSentence } from '../core/unread-pure.js';
@@ -172,7 +172,7 @@ function redrawThreadListSpaces() {
   if (!box) return;
   const scrolls = list.closest('.thread-side');
   const top = scrolls ? scrolls.scrollTop : 0;
-  try { drawSections(clear(box), visibleThreads()); } finally { if (scrolls) scrolls.scrollTop = top; }
+  try { drawSections(box, visibleThreads()); } finally { if (scrolls) scrolls.scrollTop = top; }
 }
 addEventListener('odea:spaces-loaded', redrawThreadListSpaces);
 addEventListener('odea:lang', redrawThreadListSpaces);
@@ -234,7 +234,6 @@ async function loadThreadList(opts) {
  * @param {boolean} complete
  */
 function drawList(list, items, total, complete) {
-  clear(list);
   lastRead = { total, complete };
   // Work/Personal context filter is applied server-side via api().
   $('#threads-count').textContent = tn('threads.count', total);
@@ -247,6 +246,7 @@ function drawList(list, items, total, complete) {
   items = byScope(items, scopeFilter);
   itemsLast = items;
   if (!items.length) {
+    clear(list);
     const line = unreadListLine();
     if (line) list.appendChild(line);
     /** @type {Record<string, string>} */
@@ -271,24 +271,45 @@ function unreadListLine() {
   return unreadLineNode;
 }
 
+/**
+ * @param {HTMLElement} box
+ * @param {HTMLElement[]} desired
+ */
+function reconcileChildren(box, desired) {
+  const keep = new Set(desired);
+  for (const child of Array.from(box.children)) {
+    if (!keep.has(/** @type {HTMLElement} */ (child))) child.remove();
+  }
+  for (let i = 0; i < desired.length; i++) {
+    const node = desired[i];
+    const current = box.children[i];
+    if (current !== node) box.insertBefore(node, current || null);
+  }
+}
+
 /** @param {HTMLElement} list */
 function paintList(list) {
-  clear(list);
   const kept = visibleThreads();
   $('#threads-count').textContent = searchActive()
     ? tp('threads.count_match', { n: kept.length, total: itemsLast.length })
     : tn('threads.count', lastRead.total);
   const line = unreadListLine();
-  if (line) list.appendChild(line);
-  if (!lastRead.complete) {
-    list.appendChild(h('div', { class: 'faint',
-      text: tp('fl.truncated') }));
-  }
   if (!kept.length) {
+    clear(list);
+    if (line) list.appendChild(line);
+    if (!lastRead.complete) list.appendChild(h('div', { class: 'faint', text: tp('fl.truncated') }));
     list.appendChild(h('div', { class: 'empty', text: tp('threads.none_match') }));
     return;
   }
-  drawSections(list.appendChild(h('div', { class: 'fsecs' })), kept);
+  const existingBox = /** @type {HTMLElement|null} */ ($(':scope > .fsecs', list));
+  for (const child of Array.from(list.children)) {
+    if (child !== existingBox) child.remove();
+  }
+  const box = existingBox || h('div', { class: 'fsecs' });
+  if (!existingBox) list.appendChild(box);
+  if (!lastRead.complete) list.insertBefore(h('div', { class: 'faint', text: tp('fl.truncated') }), box);
+  if (line) list.insertBefore(line, list.firstChild);
+  drawSections(box, kept);
 }
 
 /**
@@ -297,14 +318,56 @@ function paintList(list) {
  */
 function drawSections(box, items) {
   const filtering = searchActive();
+  const lang = currentAppLanguage();
+  /** @type {Map<string, HTMLElement>} */
+  const prevHeaders = new Map();
+  /** @type {Map<string, HTMLElement>} */
+  const prevRows = new Map();
+  for (const child of Array.from(box.children)) {
+    const el = /** @type {HTMLElement} */ (child);
+    if (el.classList.contains('fsec') && el.dataset.sec) prevHeaders.set(el.dataset.sec, el);
+    else if (el.classList.contains('thread-item') && el.dataset.id) prevRows.set(el.dataset.id, el);
+  }
+  /** @type {HTMLElement[]} */
+  const desired = [];
   for (const s of classifyThreads(items, { nowMs: Date.now(),
     takesPart: (t) => iTakePart(/** @type {ThreadRow} */ (t)),
     isUnread: (t) => unreadThread(/** @type {ThreadRow} */ (t).id, t) })) {
     if (filtering && !(s.items && s.items.length)) continue;
-    box.appendChild(sectionHeader(s, 'fils', () => drawSections(clear(box), visibleThreads())));
-    if (!filtering && foldedSection(s, 'fils')) continue;
-    fileUnderAnnouncement(s.items).forEach((t) => box.appendChild(threadItem(/** @type {ListedThread} */ (t))));
+    const folded = !filtering && foldedSection(s, 'fils');
+    const secSig = sectionHeaderRenderSig(s, folded, lang);
+    const oldHead = prevHeaders.get(s.key);
+    /** @type {HTMLElement} */
+    const head = oldHead && oldHead.dataset.sig === secSig
+      ? oldHead
+      : (() => {
+        const el = sectionHeader(s, 'fils', () => drawSections(box, visibleThreads()));
+        el.dataset.sig = secSig;
+        return el;
+      })();
+    desired.push(head);
+    if (folded) continue;
+    for (const raw of fileUnderAnnouncement(s.items)) {
+      const t = /** @type {ListedThread} */ (raw);
+      const rendered = threadRowState(t, lang);
+      const oldRow = prevRows.get(String(t.id));
+      if (oldRow && oldRow.dataset.sig === rendered.sig) {
+        oldRow.classList.toggle('sel', t.id === threadId);
+        oldRow.classList.toggle('is-working', rendered.isWorking);
+        oldRow.classList.toggle('is-bg-job', rendered.isBgJob);
+        /** @type {any} */ (oldRow).__participants = t.participants;
+        /** @type {any} */ (oldRow).__serverWorking = !!t.has_working_agent;
+        /** @type {any} */ (oldRow).__serverBgJob = rendered.bgInfo.active;
+        /** @type {any} */ (oldRow).__bgJobLabel = rendered.bgLabel;
+        desired.push(oldRow);
+      } else {
+        const el = threadItem(t, rendered);
+        el.dataset.sig = rendered.sig;
+        desired.push(el);
+      }
+    }
   }
+  reconcileChildren(box, desired);
 }
 
 /**
@@ -365,13 +428,21 @@ function chipJoin(t) {
  * Computed locally from server thresholds so thread-list does not pull network.js into boot graph.
  * @param {ThreadRow} t
  * @param {ThreadListPage['thresholds']|null} thr
+ * @returns {'actif' | 'pause' | 'eteint'}
  */
-function threadDiamond(t, thr) {
+function threadDiamondState(t, thr) {
   const act = (thr && thr.thread_active_min != null) ? thr.thread_active_min * 60 : 1800;
   const idle = (thr && thr.thread_idle_min != null) ? thr.thread_idle_min * 60 : 21600;
   const d = parse(t.last_activity_at);
   const age = d ? Math.max(0, (now() - d.getTime()) / 1000) : null;
-  const state = age === null ? 'eteint' : age <= act ? 'actif' : age <= idle ? 'pause' : 'eteint';
+  return age === null ? 'eteint' : age <= act ? 'actif' : age <= idle ? 'pause' : 'eteint';
+}
+
+/**
+ * @param {ThreadRow} t
+ * @param {'actif' | 'pause' | 'eteint'} state
+ */
+function threadDiamond(t, state) {
   const LABEL = { actif: tp('net.th_active'), pause: tp('ss.paused'), eteint: tp('net.th_idle') };
   const closed = t.state !== 'open';
   return h('span', {
@@ -382,12 +453,10 @@ function threadDiamond(t, thr) {
 
 /**
  * @param {ListedThread} t
+ * @param {string} lang
  */
-function threadItem(t) {
-  const n = tn('fl.msgs', t.messages_count || 0);
-  const who = (t.participants || []).map((p) => doSessionName(p)).join(', ');
+function threadRowState(t, lang) {
   const spaceBadge = spaceBadgeView(t, 'thread-list', currentSpaces());
-  const hasParticipants = (t.participants || []).length > 0;
   // activity/ types threadId from null until that folder is typed.
   const threadKeyId = /** @type {null} */ (/** @type {unknown} */ (t.id));
   const isWorking = threadHasWorking(t.participants, threadKeyId, !!t.has_working_agent);
@@ -395,6 +464,35 @@ function threadItem(t) {
   const liveBg = threadBackgroundJobState(t.id);
   const isBgJob = !isWorking && threadHasBackgroundJob(t.participants, threadKeyId, bgInfo.active);
   const bgLabel = (liveBg ? backgroundJobLabel(liveBg) : bgInfo.label) || tp('act.thread_bg_job');
+  const diamondState = threadDiamondState(t, threadThresholds);
+  const ageText = t.state === 'open' ? ago(t.last_activity_at).replace(/^il y a | ago$/, '')
+    : tp(t.state === 'archived' ? 'core.thread_archived' : 'core.thread_closed');
+  const isUnread = unreadThread(t.id, t);
+  const takesPart = iTakePart(t);
+  const sig = threadItemRenderSig(t, {
+    selected: t.id === threadId,
+    unread: isUnread,
+    working: isWorking,
+    bgJob: isBgJob,
+    bgLabel,
+    diamondState,
+    ageText,
+    spaceLabel: spaceBadge ? `${spaceBadge.label}\0${spaceBadge.tooltip}` : '',
+    takesPart,
+    lang,
+  });
+  return { spaceBadge, isWorking, bgInfo, isBgJob, bgLabel, diamondState, ageText, isUnread, sig };
+}
+
+/**
+ * @param {ListedThread} t
+ * @param {ReturnType<typeof threadRowState>} rendered
+ */
+function threadItem(t, rendered) {
+  const { spaceBadge, isWorking, bgInfo, isBgJob, bgLabel, diamondState, ageText, isUnread } = rendered;
+  const n = tn('fl.msgs', t.messages_count || 0);
+  const who = (t.participants || []).map((p) => doSessionName(p)).join(', ');
+  const hasParticipants = (t.participants || []).length > 0;
   const el = h('button', {
     class: 'card thread-item' + (t.state !== 'open' ? ' clos' : '')
       + (t.dimmed ? ' attenue' : '')
@@ -408,7 +506,7 @@ function threadItem(t) {
     onclick: () => { navigate(`/threads/${t.id}`); },
   },
     h('div', { class: 'tl1' },
-      threadDiamond(t, threadThresholds),
+      threadDiamond(t, diamondState),
       h('span', { class: 'th-bgjob', role: 'img', hidden: !isBgJob,
         'aria-label': bgLabel, title: bgLabel },
         h('i'), h('i'), h('i')),
@@ -420,11 +518,10 @@ function threadItem(t) {
         title: tp('fl.one_on_one_tip') }) : null,
       t.access === 'free' && accessLabel(t)
         ? h('span', { class: 'tscope cache acces', text: tr('threads.tag_open_access'), title: accessTooltip(t) }) : null,
-      unreadThread(t.id, t)
+      isUnread
         ? h('span', { class: 'nouveau', title: tp('fl.unread_tip') }) : null,
       pin(t.id, t),
-      h('span', { class: 'tage', text: t.state === 'open' ? ago(t.last_activity_at).replace(/^il y a | ago$/, '')
-        : tp(t.state === 'archived' ? 'core.thread_archived' : 'core.thread_closed') })),
+      h('span', { class: 'tage', text: ageText })),
     waitingLine(t, 'tattente'),
     t.goal ? h('div', { class: 'tgoal', text: t.goal }) : null,
     spaceBadge ? h('div', { class: 'tspace-row', title: spaceBadge.tooltip },

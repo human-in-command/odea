@@ -6,6 +6,7 @@ import { canMergeCarrierIntoText, continuationOf, groupHumanCarriers, isDeckCarr
 import { answeredQuestion, isDraftFilePill, mergeEvents, pageWithdrawals } from '../events/events-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { EVERYTHING, slice, SLICE } from './mounting-pure.js';
+import { shouldRebuildMessage } from './message-diff-pure.js';
 import { chronological, topAfterAppend } from '../threads/one-to-one-thread-pure.js';
 
 /** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
@@ -249,8 +250,11 @@ function carrierMergeEl(deps, box, m, msgsById) {
 function addMessage(deps, box, m) {
   const msgsById = deps.getMsgsById();
   if (isDeckCarrierBubble(m) || isDraftFilePill(m, deps.pillDocumentState(m))) return null;
-  const existing = m && typeof m.id === 'number' ? box.querySelector(`.msg[data-mid="${m.id}"], .msg-sys[data-mid="${m.id}"]`) : null;
+  const existing = m && typeof m.id === 'number'
+    ? /** @type {HTMLElement | null} */ (box.querySelector(`.msg[data-mid="${m.id}"], .msg-sys[data-mid="${m.id}"]`))
+    : null;
   if (existing) {
+    if (!shouldRebuildMessage(existing.dataset?.renderSig, m, true)) return existing;
     const fresh = deps.messageEl(m, msgsById);
     existing.replaceWith(fresh);
     return fresh;

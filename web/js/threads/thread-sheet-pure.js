@@ -45,6 +45,22 @@ function metricsSig(m) {
  * @param {Map<string, Set<string>>} codes
  * @returns {string}
  */
+export function threadParticipantsLayoutSig(t, codes) {
+  return JSON.stringify([
+    (t.participants || []).map((p) => [p.handle, p.name, p.machine, p.agent_type,
+      p.repo, p.session_id, p.session_code, p.session_role, p.role, p.warning_code,
+      p.launch, p.model, p.effort, p.level, p.requested_level, p.takeover_of]),
+    (t.pending_invites || []).map((i) => [i.id, i.target_agent_id, i.target_agent_name,
+      i.owner_user_id, i.owner_name, i.requester_handle, !!i.can_decide]),
+    [...codes].map(([handle, set]) => [handle, [...set].sort()]),
+  ]);
+}
+
+/**
+ * @param {Pick<ThreadDetail, 'participants'|'pending_invites'>} t
+ * @param {Map<string, Set<string>>} codes
+ * @returns {string}
+ */
 export function threadParticipantsSig(t, codes) {
   return JSON.stringify([
     (t.participants || []).map((p) => [p.handle, p.name, p.machine, p.agent_type,

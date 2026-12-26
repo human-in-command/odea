@@ -240,5 +240,46 @@ cas('a team thread I am not in — "Mes équipes · à rejoindre", unfolded', ()
   assert.equal(P.isFolded(r[1], {}), false);
 });
 
+cas('render signatures detect thread list item & section header changes without rebuilding unchanged rows', () => {
+  const baseRow = fil(42, {
+    subject: 'Perf UI',
+    goal: 'Eliminate freezes',
+    messages_count: 10,
+    participants: [{ handle: 'a@x', name: 'A', session_code: 'abcd', messages: 5 }],
+  });
+  const baseCtx = {
+    selected: true,
+    unread: false,
+    working: true,
+    bgJob: false,
+    bgLabel: '',
+    diamondState: 'actif',
+    ageText: 'à l’instant',
+    spaceLabel: 'odea',
+    takesPart: true,
+    lang: 'fr',
+  };
+  assert.equal(P.threadItemRenderSig(baseRow, baseCtx), P.threadItemRenderSig({ ...baseRow }, { ...baseCtx }));
+  assert.notEqual(
+    P.threadItemRenderSig(baseRow, baseCtx),
+    P.threadItemRenderSig({ ...baseRow, messages_count: 11 }, baseCtx),
+  );
+  assert.notEqual(
+    P.threadItemRenderSig(baseRow, baseCtx),
+    P.threadItemRenderSig(baseRow, { ...baseCtx, unread: true }),
+  );
+  assert.notEqual(
+    P.threadItemRenderSig(baseRow, baseCtx),
+    P.threadItemRenderSig({ ...baseRow, access_reason: 'restricted' }, baseCtx),
+  );
+  assert.notEqual(
+    P.threadItemRenderSig(baseRow, baseCtx),
+    P.threadItemRenderSig({ ...baseRow, participants: [{ handle: 'a@x', name: 'A', session_code: 'abcd', repo: 'other', messages: 5 }] }, baseCtx),
+  );
+  const sec = { key: 'miens', items: [baseRow], unread: 1 };
+  assert.equal(P.sectionHeaderRenderSig(sec, false, 'fr'), P.sectionHeaderRenderSig(sec, false, 'fr'));
+  assert.notEqual(P.sectionHeaderRenderSig(sec, false, 'fr'), P.sectionHeaderRenderSig(sec, true, 'fr'));
+});
+
 console.log(`${n - echecs}/${n} cas`);
 process.exit(echecs ? 1 : 0);

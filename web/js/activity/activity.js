@@ -279,10 +279,16 @@ export function participantMarkEl(sessionId, handle) {
  * @param {ParticipantMark | null} m
  */
 function setMark(el, m) {
-  el.className = 'ppl-act' + (m ? ` ${m.state}` : '');
-  el.hidden = !m;
-  el.textContent = m ? m.text : '';
-  if (m) el.title = m.title; else el.removeAttribute('title');
+  const nextCls = 'ppl-act' + (m ? ` ${m.state}` : '');
+  if (el.className !== nextCls) el.className = nextCls;
+  if (el.hidden !== !m) el.hidden = !m;
+  const nextText = m ? m.text : '';
+  if (el.textContent !== nextText) el.textContent = nextText;
+  if (m) {
+    if (el.title !== m.title) el.title = m.title;
+  } else if (el.title) {
+    el.removeAttribute('title');
+  }
 }
 
 /**
@@ -417,12 +423,14 @@ export function threadHasBackgroundJob(participants, threadId = null, serverHint
  */
 function setBgJobDots(bgEl, isBgJob, tid, owner) {
   if (!bgEl) return;
-  bgEl.hidden = !isBgJob;
+  if (bgEl.hidden !== !isBgJob) bgEl.hidden = !isBgJob;
   if (isBgJob) {
     const bgInfo = threadBackgroundJobState(tid);
     const bgLabel = bgInfo ? backgroundJobLabel(bgInfo) : (owner.__bgJobLabel || tp('act.thread_bg_job'));
-    bgEl.setAttribute('aria-label', bgLabel);
-    bgEl.title = bgLabel;
+    if (typeof bgEl.getAttribute !== 'function' || bgEl.getAttribute('aria-label') !== bgLabel) {
+      bgEl.setAttribute('aria-label', bgLabel);
+    }
+    if (bgEl.title !== bgLabel) bgEl.title = bgLabel;
   }
 }
 

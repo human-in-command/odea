@@ -4,13 +4,14 @@ import { goalCardSig } from './goal-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { msgsById } from '../messages/messages.js';
 import { whoLabel } from './one-to-one-thread-pure.js';
-import { peopleCard, updateGuestsOfThread, updateMarksListening } from '../participants/participants.js';
+import { peopleCard, updateGuestsOfThread, updateMarksListening, updateParticipantGauge } from '../participants/participants.js';
 import { busy } from '../shell/state.js';
 import { wakeupsSig } from '../wakeups/wakeups-pure.js';
 import { iTakePart, threadEssence, threadWithoutAgent } from './thread-prefs.js';
 import { decisionsBlock, goalCard, guestsBadge, threadFacts, updateWakeups,
   wakeupBannerOf, wakeupPillOf } from './thread-rail.js';
-import { codesSessions, decisionsSig, factsSig, threadParticipantsSig, threadStruct } from './thread-sheet-pure.js';
+import { codesSessions, decisionsSig, factsSig, threadParticipantsLayoutSig,
+  threadParticipantsSig, threadStruct } from './thread-sheet-pure.js';
 
 /** @typedef {import('./thread-prefs.js').ThreadDetail} ThreadDetail */
 /** @typedef {import('./thread-prefs.js').TrackedThread} TrackedThread */
@@ -114,12 +115,21 @@ function refreshWakeups(f, t) {
 function refreshPeople(f, t, afterOneAction) {
   const codes = codesSessions(msgsById.values());
   const whoSig = threadParticipantsSig(t, codes);
+  const layoutSig = threadParticipantsLayoutSig(t, codes);
   const cardOld = $('.thread-people', f.rail);
   if (cardOld && cardOld.dataset.sig !== whoSig && (afterOneAction || !busy(cardOld))) {
-    const neu = peopleCard(t, codes);
-    neu.dataset.sig = whoSig;
-    cardOld.replaceWith(neu);
-    updateMarksListening();
+    if (cardOld.dataset.layoutSig === layoutSig) {
+      for (const p of t.participants || []) {
+        if (p && p.session_id != null) updateParticipantGauge(cardOld, p);
+      }
+      cardOld.dataset.sig = whoSig;
+    } else {
+      const neu = peopleCard(t, codes);
+      neu.dataset.sig = whoSig;
+      neu.dataset.layoutSig = layoutSig;
+      cardOld.replaceWith(neu);
+      updateMarksListening();
+    }
   }
   const whoCard = $('.thread-people', f.rail);
   if (whoCard) {

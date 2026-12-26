@@ -57,17 +57,32 @@ function goQuestion(f, skipA, rid) {
 function setBubbles(f, skipA) {
   const { stream, bubbles, col } = f;
   if (!bubbles || !stream.isConnected) return;
+  const attendCards = /** @type {HTMLElement[]} */ ($$('.msg.attend', f.box));
+  if (!attendCards.length) {
+    if (bubbles.dataset.sig) {
+      bubbles.dataset.sig = '';
+      clear(bubbles);
+    }
+    return;
+  }
   const rf = stream.getBoundingClientRect();
   const rc = col.getBoundingClientRect();
-  const cards = /** @type {HTMLElement[]} */ ($$('.msg.attend', f.box)).map((el) => {
+  const cards = attendCards.map((el) => {
     const r = el.getBoundingClientRect();
     return { rid: Number(el.dataset.mid), top: stream.scrollTop + r.top - rf.top, height: r.height };
   });
   const list = questionBubbles(cards, { scrollTop: stream.scrollTop, clientHeight: stream.clientHeight,
     scrollHeight: stream.scrollHeight });
-  bubbles.style.top = `${Math.round(rf.top - rc.top)}px`;
-  bubbles.style.height = `${Math.round(rf.height)}px`;
-  bubbles.style.right = `${Math.round(rc.right - rf.right + (stream.offsetWidth - stream.clientWidth) + 6)}px`;
+  const topPx = `${Math.round(rf.top - rc.top)}px`;
+  const heightPx = `${Math.round(rf.height)}px`;
+  const rightPx = `${Math.round(rc.right - rf.right + (stream.offsetWidth - stream.clientWidth) + 6)}px`;
+  const posSig = `${topPx}|${heightPx}|${rightPx}`;
+  if (bubbles.dataset.posSig !== posSig) {
+    bubbles.dataset.posSig = posSig;
+    bubbles.style.top = topPx;
+    bubbles.style.height = heightPx;
+    bubbles.style.right = rightPx;
+  }
   const sig = list.map((b) => `${b.rids.join('+')}@${b.y}${b.direction}`).join(',');
   if (bubbles.dataset.sig === sig) return;
   bubbles.dataset.sig = sig;
@@ -113,7 +128,7 @@ export function createThreadQuestions({ getTrackingThread, skipA }) {
     f.stream.addEventListener('scroll', () => update(false), { passive: true });
     if (typeof MutationObserver !== 'undefined') {
       const mo = new MutationObserver(() => update(true));
-      mo.observe(f.box, { childList: true, subtree: true });
+      mo.observe(f.box, { childList: true });
       obsQuestions.push(mo);
     }
     if (typeof ResizeObserver !== 'undefined') {
