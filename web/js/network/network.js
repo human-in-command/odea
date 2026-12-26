@@ -24,6 +24,9 @@ import {
 import {
   createNetworkUnread, networkUnreadSentence, updateNetworkUnread,
 } from './network-unread-pure.js';
+import {
+  createNetworkHiddenState, networkIsBackground, planNetworkLoad, takeNetworkCatchUp,
+} from './network-hidden-pure.js';
 import { createRereadGate } from '../core/change-pure.js';
 import { contextMode } from '../core/context-filter-pure.js';
 import { currentContextFilter } from '../core/context-filter.js';
@@ -208,11 +211,28 @@ function noteOvFresh(err) {
   el.textContent = tp('net.upd_ok', { heure: fmtHM.format(new Date()), s: POLL_MS / 1000 });
 }
 
+const hiddenState = createNetworkHiddenState();
+
+function networkBackground() {
+  return networkIsBackground(document.hidden, /** @type {HTMLElement} */ (appEl).hidden);
+}
+
 const rereadGate = createRereadGate({ run: () => (current === 'reseau' ? loadNetwork() : undefined) });
 afterAction('reseau', (scope) => { if (current === 'reseau') rereadGate.request(scope); });
 
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  const visibleAtMs = Date.now();
+  setTimeout(() => {
+    if (takeNetworkCatchUp(hiddenState, {
+      isBackground: networkBackground(), networkActive: current === 'reseau', visibleAtMs,
+    })) loadNetwork();
+  }, 0);
+});
+
 /** @param {import('../core/core-pure.js').ReadOptions} [opts] */
 export async function loadNetwork(opts) {
+  if (planNetworkLoad(hiddenState, networkBackground(), Date.now()) === 'defer') return;
   const seq = ++seqClean;
   initOvPeriods();
   const mode = contextMode(currentContextFilter());

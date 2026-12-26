@@ -360,6 +360,7 @@ const MODULES = [
   'network/network-geometries.js',
   'network/network-graph.js',
   'network/network-heat-pure.js',
+  'network/network-hidden-pure.js',
   'network/network-icons.js',
   'network/network-identity-pure.js',
   'network/network-init.js',
