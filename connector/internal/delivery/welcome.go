@@ -17,6 +17,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/sessionsecrets"
 )
 
 // Settings of the welcome.
@@ -60,6 +61,8 @@ type Welcome struct {
 	// OnDeclaration: notifies SessionsLoop as soon as a session is
 	// declared.
 	OnDeclaration func()
+	Secrets       *sessionsecrets.Store
+	UpdateOnTrial func() bool
 
 	mu            sync.Mutex
 	Stop          *Event
@@ -116,6 +119,10 @@ func (a *Welcome) toolState(n string) string {
 		return ""
 	}
 	return a.ToolState(n)
+}
+
+func (a *Welcome) onTrial() bool {
+	return a.UpdateOnTrial != nil && a.UpdateOnTrial()
 }
 
 // -- contract.WelcomeContext -------------------------------------------

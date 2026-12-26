@@ -23,6 +23,7 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/reaper"
+	"odea/connector/internal/sessionsecrets"
 	"odea/connector/internal/state"
 	"odea/connector/internal/version"
 )
@@ -221,6 +222,9 @@ func primeConnector(m contract.Machine, o connectorOptions) (c *connector.Connec
 	if ch.State != "" {
 		c.StarterState = filepath.Join(ch.State, "starter.json")
 	}
+	if ch.Secrets != "" {
+		c.Secrets = sessionsecrets.Open(sessionsecrets.Config{Path: ch.Secrets})
+	}
 	c.HooksOnConfirm = installedBinary(ch)
 	for _, path := range lockPaths(ch) {
 		lock, err := c.Machine.Lock(path)
@@ -254,6 +258,7 @@ func primeConnector(m contract.Machine, o connectorOptions) (c *connector.Connec
 	c.Detect()
 	if errConf == nil {
 		reparerHooks(c, ch, log)
+		c.PurgeSessionSecrets()
 	}
 	var tools []string
 	for _, n := range c.ServedTools() {

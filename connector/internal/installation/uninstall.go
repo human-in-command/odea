@@ -18,8 +18,10 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
+	"odea/connector/internal/sessionsecrets"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools"
+	"odea/shared/apiv3"
 )
 
 // UninstallOptions: the arguments of `odea desinstaller`. `Machine`:
@@ -131,10 +133,20 @@ func detachSessions(c state.Paths) []string {
 		return []string{"sessions: Odea URL missing, detach skipped"}
 	}
 	cl := api.New(url, token)
+	var secrets *sessionsecrets.Store
+	if c.Secrets != "" {
+		secrets = sessionsecrets.Open(sessionsecrets.Config{Path: c.Secrets})
+	}
 	var out []string
 	for _, s := range e.Sessions {
 		if s.SessionID == 0 {
 			continue
+		}
+		cl.SessionSecret = ""
+		if secrets != nil {
+			if entry, ok, err := secrets.BySession(s.SessionID); err == nil && ok && !entry.Current.Empty() {
+				cl.SessionSecret = apiv3.SessionSecret(entry.Current.Reveal())
+			}
 		}
 		_, err := cl.Do("DELETE", fmt.Sprintf("/api/v3/sessions/%d", s.SessionID),
 			struct {

@@ -92,7 +92,7 @@ func shutdownSignal(c *connector.Connector, log func(string)) operations.Signal 
 // Windows: restarted and seen answering).
 func updateGuard(m contract.Machine, ch state.Paths, log func(string)) {
 	e := update.Read(ch.Update)
-	if e.Trial == "" || e.Trial != version.Version || e.Ready {
+	if !e.OnTrial(version.Version) {
 		return
 	}
 	log(fmt.Sprintf("update: version %s on trial (previous %s)", e.Trial, e.Previous))
@@ -120,13 +120,14 @@ func markReady(c *connector.Connector, ch state.Paths, loadedConf bool, log func
 		loadedConf = err == nil
 		if loadedConf {
 			reparerHooks(c, ch, log) // the choices read late, the startup repair too
+			c.PurgeSessionSecrets()
 		}
 	}
 	if !loadedConf {
 		return
 	}
 	e := update.Read(ch.Update)
-	if e.Trial == version.Version && !e.Ready {
+	if e.OnTrial(version.Version) {
 		if err := update.MarkReady(ch); err == nil {
 			log(fmt.Sprintf("update: version %s ready", version.Version))
 		}

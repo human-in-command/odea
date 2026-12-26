@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"odea/connector/internal/api"
+	"odea/shared/apiv3"
 )
 
 var (
@@ -83,5 +84,34 @@ func TestAuthRefusalsAtMostOnePerMinute(t *testing.T) {
 	}
 	if k.after(t0.Add(AuthCheckEveryS*time.Second+time.Second), err401) {
 		t.Fatal("the next one needs another series and another minute")
+	}
+}
+
+func TestAuthRefusalsIgnoreSessionSecret401Codes(t *testing.T) {
+	errRequired := api.NewRefusal(401, map[string]any{"error": string(apiv3.CodeSessionSecretRequired)})
+	errInvalid := api.NewRefusal(401, map[string]any{"error": string(apiv3.CodeSessionSecretInvalid)})
+
+	for name, err := range map[string]error{"required": errRequired, "invalid": errInvalid} {
+		t.Run(name, func(t *testing.T) {
+			var k authRefusals
+			for i := 0; i < AuthRefusedBeforeCheck*2; i++ {
+				if k.after(t0, err) {
+					t.Fatalf("session secret 401 (%s) woke update check on call %d", name, i+1)
+				}
+			}
+		})
+	}
+
+	var k authRefusals
+	k.after(t0, err401)
+	k.after(t0, err401)
+	if k.after(t0, errRequired) {
+		t.Fatal("session_secret_required must not wake update check")
+	}
+	if k.after(t0, errInvalid) {
+		t.Fatal("session_secret_invalid must not wake update check")
+	}
+	if k.after(t0, err401) {
+		t.Fatal("session secret refusal proves machine token worked and resets the 401 series")
 	}
 }

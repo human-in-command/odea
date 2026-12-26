@@ -47,7 +47,7 @@ func startConnectorService(c *connector.Connector, conf *config.MachineConfig, l
 	// of messages — the sessions resumed at startup from the state (their
 	// cursors are at Odea's). "livraison": false: no push (the sessions are
 	// declared, they read their threads).
-	deliverer, welcome, watches := serviceDelivery(c, conf, log)
+	deliverer, welcome, watches := serviceDelivery(c, conf, ch, log)
 	// `odea welcome` adds the connector's wake-up line for the session, like
 	// the hook.
 	service.Wakeup = welcome.WakeupOf
@@ -535,7 +535,7 @@ func quietOutage() float64 {
 // reception and the watches of the service. The state of the served sessions
 // is ~/.odea/etat/livraisons.json (0600), messaging tokens included (on
 // disk, purged when the session dies).
-func serviceDelivery(c *connector.Connector, conf *config.MachineConfig, log func(string)) (*delivery.Deliverer, *delivery.Welcome, *delivery.Watches) {
+func serviceDelivery(c *connector.Connector, conf *config.MachineConfig, ch state.Paths, log func(string)) (*delivery.Deliverer, *delivery.Welcome, *delivery.Watches) {
 	call := func(m, ch string, body any, d time.Duration, s int64) (any, error) {
 		return c.AgentCall(delivery.Agent, m, ch, body, d, s)
 	}
@@ -551,7 +551,7 @@ func serviceDelivery(c *connector.Connector, conf *config.MachineConfig, log fun
 		l.CallRaw = callRaw
 		l.ToolState, l.Journal, l.QuietOutageS, l.WatchUp = c.ToolState, log, quietOutage(), watches.Up
 		l.OnActivity = c.WakeSessions
-		if ch, err := state.Here(); err == nil {
+		if ch.Deliveries != "" {
 			l.File, l.KeepTokens = ch.Deliveries, true
 		}
 	}
@@ -560,6 +560,13 @@ func serviceDelivery(c *connector.Connector, conf *config.MachineConfig, log fun
 	a.Tools = c.Tools
 	a.Project = c.DeclaredProjectRoot
 	a.ToolState, a.Journal, a.URL = c.ToolState, log, c.URL
+	a.Secrets = c.Secrets
+	if ch.Update != "" {
+		updatePath := ch.Update
+		a.UpdateOnTrial = func() bool {
+			return update.Read(updatePath).OnTrial(version.Version)
+		}
+	}
 	a.OnDeclaration = func() { c.WakeSessions(true) }
 	// The mode of the spawn, for the "Permissions" line of a session born
 	// from an action whose hook shim did not see the mode.
