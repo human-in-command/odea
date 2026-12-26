@@ -22,9 +22,9 @@ cas('to decide: remaining count after middle dot', () => {
   assert.equal(D.documentSign('decide', 1).aide, 'document à trancher, 1 panneau à voir');
 });
 
-cas('nothing left to review: "tranché" with its own class', () => {
+cas('nothing left to review before sending: "à envoyer" with awaiting class', () => {
   assert.deepEqual(D.documentSign('decide', 0),
-    { label: 'tranché', classe: 'tranche', aide: 'document tranché, plus rien à voir' });
+    { label: 'à envoyer', classe: 'trancher', aide: 'document prêt à envoyer' });
 });
 
 cas('without to_review (older server) or invalid value: "à trancher" as before', () => {
@@ -77,8 +77,8 @@ cas('thread card: line carries to_review, sign and class follow it', () => {
   const [l] = D.merge([], null, [{ id: 138, title: 't', nature: 'decide', to_review: 0, block_count: 3,
     created_at: '2026-10-10T08:00:00Z', owner: {} }]);
   assert.equal(l.to_review, 0);
-  assert.equal(D.sign(l), 'tranché');
-  assert.equal(D.signClass(l), 'tranche');
+  assert.equal(D.sign(l), 'à envoyer');
+  assert.equal(D.signClass(l), 'trancher');
   assert.equal(D.sign({ ...l, to_review: 2 }), 'à trancher · 2');
   const [ancien] = D.merge([], null, [{ id: 3, title: 't', created_at: '2026-10-10T08:00:00Z' }]);
   assert.equal('to_review' in ancien, false);
@@ -88,9 +88,9 @@ cas('thread card: line carries to_review, sign and class follow it', () => {
 cas('Documents view: item line follows to_review', () => {
   const it = { id: 7, thread_id: 140, title: 'x', nature: 'decide', activity_at: '2026-10-10T07:04:00Z' };
   const t = T.line({ ...it, to_review: 0 });
-  assert.equal(t.signe, 'tranché');
-  assert.equal(t.classe, 'tranche');
-  assert.equal(t.aide, 'document tranché, plus rien à voir');
+  assert.equal(t.signe, 'à envoyer');
+  assert.equal(t.classe, 'trancher');
+  assert.equal(t.aide, 'document prêt à envoyer');
   assert.equal(t.lecture, false);
   assert.equal(T.line({ ...it, to_review: 5 }).signe, 'à trancher · 5');
   assert.equal(T.line(it).signe, 'à trancher');
@@ -129,7 +129,7 @@ cas('the pill of a sent deck in the thread flow reads "envoyé" too', () => {
   const pill = (deck) => D.threadLineDocumentStatus({ event: 'document', event_data: { document_id: 7, deck: true } },
     D.indexThreadDocuments([{ genre: 'travail', id: 7, title: 'Essai', nature: 'decide', blocks: 3, ...deck }]));
   for (const to_review of [2, 0]) assert.equal(pill({ deck_state: 'reviewed', to_review }).label, 'envoyé', String(to_review));
-  assert.equal(pill({ deck_state: 'ready', to_review: 0 }).label, 'tranché');
+  assert.equal(pill({ deck_state: 'ready', to_review: 0 }).settled, false);
 });
 
 console.log(`${n - echecs}/${n} cas`);

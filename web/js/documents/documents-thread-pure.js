@@ -1,7 +1,7 @@
 // @ts-check
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { isNew, isNote, lineNature, lineState, listFromDeck, presentLines, recordOf, sign } from './documents-names-pure.js';
+import { documentSign, isNew, isNote, lineNature, lineState, listFromDeck, presentLines, readKind, recordOf, sign } from './documents-names-pure.js';
 
 /**
  * @typedef {{ byDeck: Map<number, import('./documents-names-pure.js').DocLine>, byDoc: Map<number, import('./documents-names-pure.js').DocLine>,
@@ -384,9 +384,9 @@ function documentStatusOf(l) {
   if (l.genre === 'travail' && !l.blocks) {
     return { settled: true, empty: true, label: tp('docs.st_empty'), classe: 'range', nature: natureKind };
   }
-  const sent = !!l.answered || l.deck_state === 'reviewed';
-  if ((l.answered || (natureKind === 'decide' && Number(l.blocks) > 0 && (sent || l.to_review === 0)))) {
-    return { settled: true, label: tp(sent ? 'docs.sign_sent' : 'docs.sign_tranche'), classe: 'tranche', nature: natureKind };
+  const signResult = documentSign(natureKind, l.to_review, l, readKind(l));
+  if (l.answered || (natureKind === 'decide' && Number(l.blocks) > 0 && signResult.classe === 'tranche')) {
+    return { settled: true, label: signResult.label, classe: signResult.classe, nature: natureKind };
   }
   return { settled: false, nature: natureKind };
 }

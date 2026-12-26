@@ -109,8 +109,10 @@ export function documentSign(natureKind, toReview, seen, _kind) {
     return { label: tp('docs.sign_trancher'), classe: 'trancher', aide: tp('docs.sign_trancher_tip', { nom: said }) };
   }
   if (sent || !toReview) {
-    const [word, tip] = sent ? ['docs.sign_sent', 'docs.sign_sent_tip'] : ['docs.sign_tranche', 'docs.sign_tranche_tip'];
-    return { label: tp(word), classe: 'tranche', aide: tp(tip, { nom: said }) };
+    const [word, cssClass, tip] = sent
+      ? ['docs.sign_sent', 'tranche', 'docs.sign_sent_tip']
+      : ['docs.sign_to_send', 'trancher', 'docs.sign_to_send_tip'];
+    return { label: tp(word), classe: cssClass, aide: tp(tip, { nom: said }) };
   }
   const left = /** @type {number} */ (toReview);
   return { label: tp('docs.sign_n', { n: left }), classe: 'trancher',

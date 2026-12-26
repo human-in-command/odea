@@ -44,6 +44,34 @@ func TestFiledUnansweredLine(t *testing.T) {
 	}
 }
 
+func TestDeckWithUnsentRemarksOnlyAwaitsHumanSend(t *testing.T) {
+	t.Parallel()
+	open := "to_review"
+	humanRemark := []BlockRemark{{Author: ActorIdentity{AgentType: "human"}, Body: "needs work"}}
+	deck := Deck{
+		Nature:   "decide",
+		State:    string(DeckStateReady),
+		Round:    1,
+		Audience: "human",
+		Blocks: []Block{
+			{ID: 1, Type: "text", Choices: DefaultDeckChoices(), Status: &open, Remarks: humanRemark},
+			{ID: 2, Type: "text", Choices: DefaultDeckChoices(), Status: &open, Remarks: humanRemark},
+		},
+	}
+	if got := AwaitedDecisions(deck.Blocks); got != 0 {
+		t.Fatalf("AwaitedDecisions = %d, want 0", got)
+	}
+	if DeckAnswered(deck.State, deck.Round, nil) {
+		t.Fatal("unsent deck with remarks only must not be answered")
+	}
+	if got := DeckTurnOf(DeckTurnInputOf(deck, false)); got != DeckTurnHuman {
+		t.Fatalf("DeckTurnOf = %q, want %q", got, DeckTurnHuman)
+	}
+	if got := DeckFeedbackCommentOf(deck); got != DeckFeedbackCommentRead {
+		t.Fatalf("DeckFeedbackCommentOf = %q, want %q", got, DeckFeedbackCommentRead)
+	}
+}
+
 func TestCarriesDeckAnswer(t *testing.T) {
 	t.Parallel()
 	for data, want := range map[string]bool{
