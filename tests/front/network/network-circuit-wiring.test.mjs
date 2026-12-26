@@ -128,18 +128,28 @@ test('the human of a Circuit is the orb and ring of City', () => {
   assert.equal(CIRCUIT.humain, CITY.humain);
 });
 
-test('a gold track of the human lightens when its thread is set forward by a hover, and not at rest', async () => {
-  const { circuitTracks } = await load('network/network-circuit-tracks.js');
+function rgbThree() {
   const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
   class Rgb {
-    constructor(v) { const h = typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? hex(v) : [0, 0, 0]; [this.r, this.g, this.b] = h; }
+    constructor(v) {
+      const h = typeof v === 'number' ? [(v >> 16) & 255, (v >> 8) & 255, v & 255]
+        : typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? hex(v) : [0, 0, 0];
+      [this.r, this.g, this.b] = h;
+    }
+    clone() { const c = new Rgb(0); c.r = this.r; c.g = this.g; c.b = this.b; return c; }
+    multiplyScalar(s) { this.r *= s; this.g *= s; this.b *= s; return this; }
     lerp(o, t) { this.r += (o.r - this.r) * t; this.g += (o.g - this.g) * t; this.b += (o.b - this.b) * t; return this; }
-    getHexString() { return [this.r, this.g, this.b].map((c) => Math.round(c).toString(16).padStart(2, '0')).join(''); }
+    getHexString() { return [this.r, this.g, this.b].map((c) => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, '0')).join(''); }
   }
-  class Geo { setAttribute() {} }
-  class Mat { constructor(o) { Object.assign(this, o); this.opacity = 1; } }
-  class Mesh { constructor(geometry, material) { this.geometry = geometry; this.material = material; } }
-  const V = { THREE: { Color: Rgb, BufferGeometry: Geo, Float32BufferAttribute: function attr(a) { this.array = a; }, ShaderMaterial: Mat, Mesh, DoubleSide: 2 } };
+  class StdMat extends T.MeshStandardMaterial {
+    constructor(opts = {}) { super(opts); this.color = opts.color instanceof Rgb ? opts.color : new Rgb(opts.color); }
+  }
+  return { THREE: { ...T, Color: Rgb, MeshStandardMaterial: StdMat } };
+}
+
+test('a gold track of the human lightens when its thread is set forward by a hover, and not at rest', async () => {
+  const { circuitTracks } = await load('network/network-circuit-tracks.js');
+  const V = rgbThree();
   const tracks = (way, said) => {
     scene();
     const points = [{ x: 0, z: 0 }, { x: 60, z: 0 }, { x: 120, z: 0 }, { x: 180, z: 0 }];
@@ -149,12 +159,12 @@ test('a gold track of the human lightens when its thread is set forward by a hov
     graph.netRepos = new Map(); graph.netEnds = new Map([['h:me', new Set(['e:1'])]]);
     graph.cityHubs = new Map(); graph.aviz = new Map(); graph.repoTints = new Map();
     const meshes = circuitTracks(graph, V, { forward: () => way, said: () => said });
-    return meshes.map((m) => m.material.uniforms.uC.value.getHexString());
+    return meshes.filter((m) => m.material instanceof T.MeshStandardMaterial).map((m) => m.material.color.getHexString());
   };
   const [rest] = tracks(0, 0);
   const [hovered] = tracks(1, 0);
-  assert.equal(rest, 'ffcc5c', 'at rest the human track keeps the rest gold');
-  assert.ok(hex(`#${hovered}`).reduce((s, c) => s + c, 0) > hex(`#${rest}`).reduce((s, c) => s + c, 0), `hovered ${hovered} is lighter than ${rest}`);
+  const lum = (h) => [0, 2, 4].reduce((s, i) => s + parseInt(h.slice(i, i + 2), 16), 0);
+  assert.ok(lum(hovered) > lum(rest), `hovered ${hovered} is lighter than ${rest}`);
 });
 
 test('ring holes read paletteScene().fond rather than --view-ground', async () => {
@@ -164,17 +174,8 @@ test('ring holes read paletteScene().fond rather than --view-ground', async () =
   env.doc.documentElement.dataset.palette = 'editorial';
   env.setStyle({ '--scene-fond': '#f4f1ea', '--view-ground': '#000000', '--view-human': '#c88814' });
   forgetPalette();
-  const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
-  class Rgb {
-    constructor(v) { const h = typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? hex(v) : [0, 0, 0]; [this.r, this.g, this.b] = h; }
-    lerp(o, t) { this.r += (o.r - this.r) * t; this.g += (o.g - this.g) * t; this.b += (o.b - this.b) * t; return this; }
-    getHexString() { return [this.r, this.g, this.b].map((c) => Math.round(c).toString(16).padStart(2, '0')).join(''); }
-  }
-  class Geo { setAttribute() {} }
-  class Mat { constructor(o) { Object.assign(this, o); this.opacity = 1; } }
-  class Mesh { constructor(geometry, material) { this.geometry = geometry; this.material = material; } }
-  const V = { THREE: { Color: Rgb, BufferGeometry: Geo, Float32BufferAttribute: function attr(a) { this.array = a; }, ShaderMaterial: Mat, Mesh, DoubleSide: 2 } };
   scene();
+  const V = rgbThree();
   const points = [{ x: 0, z: 0 }, { x: 100, z: 0 }];
   graph.nodes.set('t:1', { id: 't:1', x: 50, y: 0, z: 0 });
   graph.nodes.set('s:1', { id: 's:1', x: 0, y: 0, z: 0 });
@@ -193,21 +194,9 @@ test('ring holes read paletteScene().fond rather than --view-ground', async () =
   forgetPalette();
 });
 
-test('metallic chamfer shader binds aPerp and cameraPosition-reactive vView on tracks and rings', async () => {
+test('3D chamfered PBR meshes use MeshStandardMaterial with normals and opaque hover masks', async () => {
   const { circuitTracks } = await load('network/network-circuit-tracks.js');
-  const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
-  class Rgb {
-    constructor(v) { const h = typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? hex(v) : [0, 0, 0]; [this.r, this.g, this.b] = h; }
-    lerp(o, t) { this.r += (o.r - this.r) * t; this.g += (o.g - this.g) * t; this.b += (o.b - this.b) * t; return this; }
-    getHexString() { return [this.r, this.g, this.b].map((c) => Math.round(c).toString(16).padStart(2, '0')).join(''); }
-  }
-  class Geo {
-    attributes = {};
-    setAttribute(name, attr) { this.attributes[name] = attr; }
-  }
-  class Mat { constructor(o) { Object.assign(this, o); this.opacity = 1; } }
-  class Mesh { constructor(geometry, material) { this.geometry = geometry; this.material = material; } }
-  const V = { THREE: { Color: Rgb, BufferGeometry: Geo, Float32BufferAttribute: function attr(a, n) { this.array = a; this.itemSize = n; }, ShaderMaterial: Mat, Mesh, DoubleSide: 2 } };
+  const { MeshStandardMaterial } = T;
   scene();
   const points = [{ x: 0, z: 0 }, { x: 100, z: 0 }];
   graph.nodes.set('t:1', { id: 't:1', x: 50, y: 0, z: 0 });
@@ -228,18 +217,13 @@ test('metallic chamfer shader binds aPerp and cameraPosition-reactive vView on t
   const footMesh = meshes.find((m) => Math.round(m.renderOrder * 10) === 16);
   const ringMesh = meshes.find((m) => Math.floor(m.renderOrder) === 3);
   for (const m of [trackMesh, padMesh, footMesh, ringMesh]) {
-    assert.ok(m, 'metallic mesh exists');
-    assert.ok(m.geometry.attributes.aPerp, 'aPerp attribute bound');
-    assert.equal(m.geometry.attributes.aPerp.itemSize, 2);
-    assert.ok(m.geometry.attributes.aPerp.array.some((v) => v !== 0), 'aPerp populated');
-    assert.match(m.material.vertexShader, /cameraPosition/);
-    assert.match(m.material.fragmentShader, /vView/);
-    assert.doesNotMatch(m.material.fragmentShader, /\bsin\s*\(/, 'smooth machined metal without periodic sin waves');
-    assert.match(m.material.fragmentShader, /mix\(col,uSpec,specCore\)/);
-    assert.doesNotMatch(m.material.fragmentShader, /mix\(uHi,vec3\(1\.0\)/, 'F0 specular tint uses uSpec rather than hardcoded white');
-    assert.equal(m.material.uniforms.uShine.value, 1);
-    const sp = m.material.uniforms.uSpec.value;
-    assert.ok(sp.r - sp.b >= 100, `gold uSpec stays warm gold (${sp.getHexString()})`);
+    assert.ok(m, 'metallic PBR mesh exists');
+    assert.ok(m.material instanceof MeshStandardMaterial, 'uses MeshStandardMaterial PBR');
+    assert.ok(m.material.metalness >= 0.8, `metalness ${m.material.metalness} >= 0.8`);
+    assert.equal(m.material.customProgramCacheKey(), 'circuit-pbr-track');
+    assert.equal(typeof m.material.onBeforeCompile, 'function');
+    assert.ok(m.geometry.attributes.normal, '3D normal attribute bound');
+    assert.equal(m.geometry.attributes.normal.itemSize, 3);
   }
   assert.ok(padMask && footMask, 'paper masks emitted beneath tower pads and human base');
   assert.equal(padMask.material.opacity, 1, 'tower pad mask stays opaque');
@@ -249,7 +233,7 @@ test('metallic chamfer shader binds aPerp and cameraPosition-reactive vView on t
   const pos = ringMesh.geometry.attributes.position.array;
   const radii = [];
   for (let i = 0; i < pos.length; i += 3) radii.push(Math.hypot(pos[i] - 50, pos[i + 2]));
-  assert.equal(pos.length, 48 * 6 * 3, '48-piece smooth via ring');
+  assert.equal(pos.length, 48 * 4 * 6 * 3, '48-piece 3D chamfered via ring');
   assert.ok(Math.abs(Math.max(...radii) - 4.8) < 1e-4, `ring out ${Math.max(...radii)}`);
   assert.ok(Math.abs(Math.min(...radii) - 2.9) < 1e-4, `ring in ${Math.min(...radii)}`);
   const padPos = padMesh.geometry.attributes.position.array;

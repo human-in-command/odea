@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
 import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIT } from '../../../web/js/network/network-palette-pure.js';
-import { circuitRibbonOf, circuitSeating, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, ringAcrossProfile, ringPerpProfile, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING, CIRCUIT_SPREAD, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.js';
+import { chamferRing, circuitRibbonOf, circuitSeating, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, ringAcrossProfile, ringPerpProfile, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING, CIRCUIT_SPREAD, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.js';
 import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
 import { placeCircuitGrounds, planCity } from '../../../web/js/network/network-city-plan-pure.js';
 
@@ -50,57 +50,60 @@ test('the human\'s ground tracks are a luminous warm gold and cross-repo agent t
   }
 });
 
-test('dedupeTrackWays eliminates overlapping shared trunks, parallel glued flaps, and preserves split branches', () => {
+test('dedupeTrackWays eliminates coincident trunks while preserving distinct parallel tracks and split branches', () => {
   const t1 = { way: [{ x: 0, z: 0 }, { x: 44, z: 0 }], width: 5, priority: 100 };
   const t2 = { way: [{ x: 0, z: 0 }, { x: 22, z: 0 }, { x: 33, z: 11 }], width: 3, priority: 90 };
   const t3 = { way: [{ x: 0, z: 0 }, { x: 22, z: 0 }, { x: 33, z: -11 }], width: 3, priority: 80 };
-  const flap = { way: [{ x: 10, z: 1.5 }, { x: 30, z: 1.5 }], width: 5, priority: 70 };
-  const res = dedupeTrackWays([t1, t2, t3, flap]);
+  const exact = { way: [{ x: 10, z: 0.2 }, { x: 30, z: 0.2 }], width: 5, priority: 70 };
+  const parallel = { way: [{ x: 0, z: 5 }, { x: 22, z: 5 }, { x: 33, z: -6 }], width: 5, priority: 60 };
+  const res = dedupeTrackWays([t1, t2, t3, exact, parallel]);
   assert.equal(res[0].ways.length, 1);
   assert.deepEqual(res[0].ways[0], [{ x: 0, z: 0 }, { x: 44, z: 0 }]);
   assert.equal(res[1].ways.length, 1);
   assert.deepEqual(res[1].ways[0], [{ x: 22, z: 0 }, { x: 33, z: 11 }]);
   assert.equal(res[2].ways.length, 1);
   assert.deepEqual(res[2].ways[0], [{ x: 22, z: 0 }, { x: 33, z: -11 }]);
-  assert.equal(res[3].ways.length, 0, 'parallel flap within 0.45 * width is deduplicated');
+  assert.equal(res[3].ways.length, 0, 'coincident track within 0.6 unit is deduplicated');
+  assert.equal(res[4].ways.length, 1, 'distinct parallel track keeps full route to diagonal');
 });
 
-test('circuitRibbonOf welds branch ends slightly inside trunk edge without square overhangs', () => {
+test('circuitRibbonOf builds 3D chamfered geometry, welds interior T-junctions, and prevents endpoint spikes', () => {
   const trunks = [{ a: { x: -40, z: 0 }, b: { x: 40, z: 0 }, width: 6 }];
   const branch = [{ x: -20, z: 20 }, { x: 0, z: 0 }];
-  const { points, across, perp } = circuitRibbonOf(branch, 4, 1.3, trunks);
-  assert.equal(points.length, 18);
-  assert.equal(across.length, 6);
-  assert.equal(perp.length, 12);
-  for (let i = 0; i < perp.length; i += 2) {
-    assert.ok(Math.abs(Math.hypot(perp[i], perp[i + 1]) - 1) < 1e-6);
-    assert.ok(Math.abs(perp[i] * 1 + perp[i + 1] * -1) < 1e-6, 'perp is orthogonal to segment (-20,20)->(0,0)');
+  const { points, normals } = circuitRibbonOf(branch, 4, 1.3, trunks);
+  assert.equal(points.length, 72);
+  assert.equal(normals.length, 72);
+  for (let i = 0; i < normals.length; i += 3) {
+    assert.ok(Math.abs(Math.hypot(normals[i], normals[i + 1], normals[i + 2]) - 1) < 1e-6);
+    assert.ok(normals[i + 1] > 0, 'surface normal points upward');
+    assert.ok(Math.abs(normals[i] * 1 + normals[i + 2] * -1) < 1e-6, '3D normal orthogonal to segment direction');
   }
-  const endZs = [points[8], points[11], points[17]];
-  for (const z of endZs) assert.ok(z >= 2.4 && z <= 3.1, `branch end z=${z} welds 0.5 inside trunk edge z=3`);
+  const minEndZ = Math.min(...points.filter((_, i) => i % 3 === 2));
+  assert.ok(minEndZ >= 2.4 && minEndZ <= 3.1, `branch end z=${minEndZ} welds 0.5 inside trunk edge z=3`);
   assert.deepEqual(ringAcrossProfile(6), [1, -1, 1, 1, -1, -1]);
   const radial = ringPerpProfile(4);
   assert.equal(radial.length, 48);
   assert.deepEqual(radial.slice(0, 6).map((v) => Math.round(v)), [1, 0, 1, 0, 0, 1]);
+  const ring3d = chamferRing({ x: 0, z: 0 }, 4.8, 2.9, 2.03, 0.34, 48);
+  assert.equal(ring3d.points.length, 48 * 4 * 6 * 3);
+  assert.equal(ring3d.normals.length, 48 * 4 * 6 * 3);
 });
 
-test('circuitRibbonOf assigns per-segment normals across 45-degree bends and drops collapsed micro-stubs', () => {
+test('circuitRibbonOf assigns per-segment 3D normals across 45-degree bends and avoids dangling endpoint bevels', () => {
   const bent = circuitRibbonOf([{ x: 0, z: 0 }, { x: 20, z: 0 }, { x: 40, z: 20 }], 4, 1.3);
-  for (let i = 0; i < 12; i += 2) {
-    assert.ok(Math.abs(bent.perp[i]) < 1e-6 && Math.abs(bent.perp[i + 1] + 1) < 1e-6, 'first segment keeps constant (0, -1) perp');
+  for (let i = 0; i < 72; i += 3) {
+    assert.ok(Math.abs(bent.normals[i]) < 1e-6, 'first segment along +x has zero nx');
   }
   const s2 = Math.SQRT1_2;
-  for (let i = 12; i < 24; i += 2) {
-    assert.ok(Math.abs(bent.perp[i] - s2) < 1e-6 && Math.abs(bent.perp[i + 1] + s2) < 1e-6, '45-deg segment keeps constant (s2, -s2) perp');
+  for (let i = 72; i < 144; i += 3) {
+    assert.ok(Math.abs(bent.normals[i] * s2 + bent.normals[i + 2] * s2) < 1e-6, '45-deg segment normal is orthogonal to (s2, 0, s2)');
   }
   const trunks = [{ a: { x: 0, z: -20 }, b: { x: 0, z: 20 }, width: 8 }, { a: { x: 7, z: -20 }, b: { x: 7, z: 20 }, width: 8 }];
   assert.equal(circuitRibbonOf([{ x: 0, z: 0 }, { x: 7, z: 0 }], 4, 1.3, trunks).points.length, 0, 'collapsed bridge micro-stub omitted');
-  const cornerTrunks = [{ a: { x: 11, z: 0 }, b: { x: 22, z: 11 }, width: 7.5 }];
-  const edge = circuitRibbonOf([{ x: 0, z: 0 }, { x: 11, z: 0 }], 5, 1.3, cornerTrunks);
-  const maxX = Math.max(...edge.points.filter((_, idx) => idx % 3 === 0));
-  assert.ok(maxX >= 8.4, `corner pullback stays attached to segment start without air gap (maxX=${maxX})`);
-  const atHub = circuitRibbonOf([{ x: 0, z: 0 }, { x: 11, z: 0 }], 5, 1.3, cornerTrunks, [{ x: 11, z: 0 }]);
-  assert.equal(Math.max(...atHub.points.filter((_, idx) => idx % 3 === 0)), 11, 'track entering a via hub runs all the way into the hub');
+  const diagEnd = [{ a: { x: 11, z: 0 }, b: { x: 22, z: -11 }, width: 7.5 }];
+  const parallel = circuitRibbonOf([{ x: 0, z: 0 }, { x: 11, z: 0 }], 5, 1.3, diagEnd);
+  const xs = parallel.points.filter((_, idx) => idx % 3 === 0);
+  assert.equal(Math.max(...xs), 11, 'parallel end meeting trunk endpoint stays flush without asymmetric bevel spike');
 });
 
 const plots = [{ repo: 'a', x: -260, z: 120, R: 150 }, { repo: 'b', x: 260, z: 120, R: 150 }];

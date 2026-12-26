@@ -94,7 +94,7 @@ export function dedupeTrackWays(items) {
         if (Math.abs(info.ux * tx + info.uz * tz) < 0.992) continue;
         const midX = (a.x + b.x) * 0.5, midZ = (a.z + b.z) * 0.5;
         const lat = Math.abs((midX - seg.a.x) * -tz + (midZ - seg.a.z) * tx);
-        if (lat > Math.max(item.width, seg.width) * 0.45) continue;
+        if (lat > 0.6) continue;
         const p0 = seg.a.x * info.ux + seg.a.z * info.uz, p1 = seg.b.x * info.ux + seg.b.z * info.uz;
         used.push([Math.min(p0, p1), Math.max(p0, p1)]);
       }
@@ -146,27 +146,43 @@ function junctionOffsets(pEnd, u, n, rb, segLen, trunks) {
     const dotN = n.x * nx + n.z * nz, dotT = n.x * tx + n.z * tz, uDotT = u.x * tx + u.z * tz, rt = seg.width / 2;
     const target = Math.max(0, rt - 0.5);
     const cap = Math.min(segLen * 0.9, seg.width * 1.5);
-    const clampSide = (/** @type {number} */ s, /** @type {number} */ side) => {
-      let c = Math.max(-cap, Math.min(0, s));
-      if (Math.abs(uDotT) > 1e-4) {
-        const at = proj + side * rb * dotT + c * uDotT;
-        if (at < -0.25) c = Math.max(-cap, Math.min(0, (-0.25 - proj - side * rb * dotT) / uDotT));
-        else if (at > len + 0.25) c = Math.max(-cap, Math.min(0, (len + 0.25 - proj - side * rb * dotT) / uDotT));
-      }
-      return c;
-    };
+    const rawL = Math.max(-cap, Math.min(0, (-target - rb * dotN) / dotU));
+    const rawR = Math.max(-cap, Math.min(0, (-target + rb * dotN) / dotU));
+    const atL = proj + rb * dotT + rawL * uDotT;
+    const atR = proj - rb * dotT + rawR * uDotT;
+    if (atL < -0.25 || atL > len + 0.25 || atR < -0.25 || atR > len + 0.25) continue;
     bestAbs = dotU;
-    bestS = [clampSide((-target - rb * dotN) / dotU, 1), clampSide((-target + rb * dotN) / dotU, -1)];
+    bestS = [rawL, rawR];
   }
   return bestS;
 }
 
+const TRACK_PROFILE = [
+  { f: -1.0, h: 0.0 },
+  { f: -0.78, h: 0.62 },
+  { f: 0.0, h: 0.72 },
+  { f: 0.78, h: 0.62 },
+  { f: 1.0, h: 0.0 },
+];
+
+/** @param {number[]} pA @param {number[]} pB @param {number} f */
+const mixEdge = (pA, pB, f) => {
+  const t = (f + 1) * 0.5;
+  return [pA[0] + (pB[0] - pA[0]) * t, pA[1] + (pB[1] - pA[1]) * t];
+};
+
+/** @param {number} sx @param {number} sy @param {number} sz @returns {[number, number, number]} */
+const unit3 = (sx, sy, sz) => {
+  const l = Math.hypot(sx, sy, sz) || 1;
+  return [sx / l, sy / l, sz / l];
+};
+
 /**
  * @param {At[]} way @param {number} width @param {number} y @param {SegmentRef[]} [trunks] @param {At[]} [hubs]
- * @returns {{points: number[], across: number[], perp: number[]}}
+ * @returns {{points: number[], normals: number[]}}
  */
 export function circuitRibbonOf(way, width, y, trunks = [], hubs = []) {
-  if (way.length < 2) return { points: [], across: [], perp: [] };
+  if (way.length < 2) return { points: [], normals: [] };
   const heading = way.slice(1).map((b, i) => {
     const a = way[i], d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
     return { x: (b.x - a.x) / d, z: (b.z - a.z) / d, len: d };
@@ -186,11 +202,11 @@ export function circuitRibbonOf(way, width, y, trunks = [], hubs = []) {
     const others = trunks.filter((s) => !own.has(`${s.a.x.toFixed(1)},${s.a.z.toFixed(1)}|${s.b.x.toFixed(1)},${s.b.z.toFixed(1)}`)
       && !own.has(`${s.b.x.toFixed(1)},${s.b.z.toFixed(1)}|${s.a.x.toFixed(1)},${s.a.z.toFixed(1)}`));
     const hEnd = heading[heading.length - 1], nEnd = { x: -hEnd.z, z: hEnd.x };
-    let [sL, sR] = atHub(way[way.length - 1]) ? [0, 0] : junctionOffsets(way[way.length - 1], hEnd, nEnd, rb, hEnd.len, others);
+    const [sL, sR] = atHub(way[way.length - 1]) ? [0, 0] : junctionOffsets(way[way.length - 1], hEnd, nEnd, rb, hEnd.len, others);
     const hStart = heading[0], uStart = { x: -hStart.x, z: -hStart.z }, nStart = { x: -hStart.z, z: hStart.x };
-    let [bL, bR] = atHub(way[0]) ? [0, 0] : junctionOffsets(way[0], uStart, nStart, rb, hStart.len, others);
+    const [bL, bR] = atHub(way[0]) ? [0, 0] : junctionOffsets(way[0], uStart, nStart, rb, hStart.len, others);
     if (way.length === 2 && (-bL - sL >= hStart.len - 1.5 || -bR - sR >= hStart.len - 1.5)) {
-      return { points: [], across: [], perp: [] };
+      return { points: [], normals: [] };
     }
     if (sL < 0 || sR < 0) {
       const last = sides[sides.length - 1];
@@ -204,19 +220,75 @@ export function circuitRibbonOf(way, width, y, trunks = [], hubs = []) {
     }
   }
   /** @type {number[]} */ const points = [];
-  /** @type {number[]} */ const across = [];
-  /** @type {number[]} */ const perp = [];
-  const edgeVal = [-1, 1, -1, -1, 1, 1];
+  /** @type {number[]} */ const normals = [];
   for (let i = 1; i < sides.length; i++) {
-    const four = [sides[i - 1][0], sides[i - 1][1], sides[i][0], sides[i][1]];
-    const h = heading[i - 1], segPerp = [h.z, -h.x];
-    [0, 1, 2, 2, 1, 3].forEach((k, idx) => {
-      points.push(four[k][0], y, four[k][1]);
-      across.push(edgeVal[idx]);
-      perp.push(segPerp[0], segPerp[1]);
-    });
+    const h = heading[i - 1], px = h.z, pz = -h.x;
+    const chL = unit3(-px * 0.62, 0.22 * rb, -pz * 0.62);
+    const chR = unit3(px * 0.62, 0.22 * rb, pz * 0.62);
+    const topL = unit3(-px * 0.10, 0.78 * rb, -pz * 0.10);
+    const topR = unit3(px * 0.10, 0.78 * rb, pz * 0.10);
+    /** @type {Array<[number, number, [number, number, number], [number, number, number]]>} */
+    const strips = [
+      [0, 1, chL, chL],
+      [1, 2, topL, [0, 1, 0]],
+      [2, 3, [0, 1, 0], topR],
+      [3, 4, chR, chR],
+    ];
+    for (const [k0, k1, n0, n1] of strips) {
+      const a0 = mixEdge(sides[i - 1][0], sides[i - 1][1], TRACK_PROFILE[k0].f), y0 = y + TRACK_PROFILE[k0].h;
+      const a1 = mixEdge(sides[i - 1][0], sides[i - 1][1], TRACK_PROFILE[k1].f), y1 = y + TRACK_PROFILE[k1].h;
+      const b0 = mixEdge(sides[i][0], sides[i][1], TRACK_PROFILE[k0].f);
+      const b1 = mixEdge(sides[i][0], sides[i][1], TRACK_PROFILE[k1].f);
+      points.push(a0[0], y0, a0[1], a1[0], y1, a1[1], b0[0], y0, b0[1], b0[0], y0, b0[1], a1[0], y1, a1[1], b1[0], y1, b1[1]);
+      normals.push(...n0, ...n1, ...n0, ...n0, ...n1, ...n1);
+    }
   }
-  return { points, across, perp };
+  return { points, normals };
+}
+
+/**
+ * @param {At} at @param {number} outR @param {number} inR @param {number} baseY @param {number} height @param {number} pieces
+ * @returns {{points: number[], normals: number[]}}
+ */
+export function chamferRing(at, outR, inR, baseY, height, pieces) {
+  const span = Math.max(0.1, outR - inR), step = (Math.PI * 2) / pieces;
+  const prof = [
+    { r: inR, h: 0 },
+    { r: inR + span * 0.22, h: height * 0.86 },
+    { r: inR + span * 0.50, h: height },
+    { r: outR - span * 0.22, h: height * 0.86 },
+    { r: outR, h: 0 },
+  ];
+  const nSlope = (/** @type {number} */ dr, /** @type {number} */ dh, /** @type {number} */ c, /** @type {number} */ s) => {
+    const sign = dr >= 0 ? 1 : -1;
+    return unit3(sign * c * Math.abs(dh), Math.abs(dr), sign * s * Math.abs(dh));
+  };
+  /** @type {number[]} */ const points = [];
+  /** @type {number[]} */ const normals = [];
+  for (let i = 0; i < pieces; i++) {
+    const a0 = i * step, a1 = (i + 1) * step;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+    const in0 = nSlope(-span * 0.22, height * 0.86, c0, s0), in1 = nSlope(-span * 0.22, height * 0.86, c1, s1);
+    const topIn0 = nSlope(-span * 0.28, height * 0.14, c0, s0), topIn1 = nSlope(-span * 0.28, height * 0.14, c1, s1);
+    const topOut0 = nSlope(span * 0.28, height * 0.14, c0, s0), topOut1 = nSlope(span * 0.28, height * 0.14, c1, s1);
+    const out0 = nSlope(span * 0.22, height * 0.86, c0, s0), out1 = nSlope(span * 0.22, height * 0.86, c1, s1);
+    /** @type {Array<[number, number, [number, number, number], [number, number, number], [number, number, number], [number, number, number]]>} */
+    const strips = [
+      [0, 1, in0, in0, in1, in1],
+      [1, 2, topIn0, [0, 1, 0], topIn1, [0, 1, 0]],
+      [2, 3, [0, 1, 0], topOut0, [0, 1, 0], topOut1],
+      [3, 4, out0, out0, out1, out1],
+    ];
+    for (const [k0, k1, nA0, nA1, nB0, nB1] of strips) {
+      const r0 = prof[k0].r, y0 = baseY + prof[k0].h, r1 = prof[k1].r, y1 = baseY + prof[k1].h;
+      points.push(
+        at.x + c0 * r0, y0, at.z + s0 * r0, at.x + c0 * r1, y1, at.z + s0 * r1, at.x + c1 * r0, y0, at.z + s1 * r0,
+        at.x + c1 * r0, y0, at.z + s1 * r0, at.x + c0 * r1, y1, at.z + s0 * r1, at.x + c1 * r1, y1, at.z + s1 * r1,
+      );
+      normals.push(...nA0, ...nA1, ...nB0, ...nB0, ...nA1, ...nB1);
+    }
+  }
+  return { points, normals };
 }
 
 /**

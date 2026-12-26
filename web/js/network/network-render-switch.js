@@ -62,7 +62,7 @@ export function setScene(G, V) {
   panel?.classList.toggle('rendered-circuit', !!rendered().circuit);
   for (const o of view.decor || []) { G.scene().remove(o); }
   const conf = rendered().scene(G, V) || { bloom: null, decor: [] };
-  syncEditorialPbr(G, V);
+  syncEditorialPbr(G, V, !!rendered().circuit);
   view.decor = conf.decor || [];
   for (const o of view.decor) G.scene().add(o);
   return conf;
