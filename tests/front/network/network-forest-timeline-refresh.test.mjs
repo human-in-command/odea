@@ -50,7 +50,6 @@ test('periodic timeline refresh does not reset cursor, trace, note, or play butt
     renderTimeline(currentWindow, null, () => '24 h');
     bindTime(() => true);
 
-    // Scrub to the first slice via keyboard Home, then advance 6 steps with ArrowRight.
     const rail = frise.querySelector('.ov-rail');
     for (const fn of rail.listeners.keydown || []) fn({ key: 'Home', preventDefault() {} });
     for (let i = 0; i < 6; i++) {
@@ -67,12 +66,10 @@ test('periodic timeline refresh does not reset cursor, trace, note, or play butt
     };
     frame();
 
-    // Start Forest playback by clicking the play button (.ov-reading).
     const btn = frise.querySelector('.ov-reading');
     for (const fn of env.doc.listeners.click || []) fn({ target: btn, stopImmediatePropagation() {} });
     assert.equal(barMoved(), true);
 
-    // Advance playback so cursor moves past the initially scrubbed slot (6 -> > 29.17%).
     perfNow += 2000;
     frame();
 
@@ -86,7 +83,6 @@ test('periodic timeline refresh does not reset cursor, trace, note, or play butt
     assert.ok(parseFloat(playedLeft) > ((6 + 1) / 24) * 100, 'playback moved cursor past scrubbed slot');
     assert.equal(btn.classList.contains('on'), true);
 
-    // Simulate a periodic 20s poll refresh with changed bar series.
     currentWindow = makeWindow(Array.from({ length: 24 }, (_, i) => (i === 5 ? 3 : i === 23 ? 2 : 0)));
     renderTimeline(currentWindow, null, () => '24 h');
 
@@ -97,14 +93,12 @@ test('periodic timeline refresh does not reset cursor, trace, note, or play butt
     assert.equal(note.style.left, playedNoteLeft, 'time note position must not snap back');
     assert.equal(btn.classList.contains('on'), true, 'play button must stay active');
 
-    // Scrubbing the bar during Forest playback must still move the cursor and clear Forest playback.
     for (const fn of rail.listeners.keydown || []) fn({ key: 'ArrowRight', preventDefault() {} });
     assert.equal(replayCut(), 7);
     assert.equal(barMoved(), false);
     assert.equal(cursor.style.left, `${((7 + 1) / 24) * 100}%`);
     assert.equal(btn.classList.contains('on'), false);
 
-    // Clicking Now returns to live.
     const endBtn = frise.querySelector('.ov-f-end');
     for (const fn of env.doc.listeners.click || []) fn({ target: endBtn, stopImmediatePropagation() {} });
     for (const fn of endBtn.listeners.click || []) fn({});
