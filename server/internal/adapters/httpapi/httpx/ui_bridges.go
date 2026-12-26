@@ -35,21 +35,31 @@ type AccountUsageBucket struct {
 	Sessions           int64
 }
 
-// AccountUsageSummary holds 24h and 7d real observed consumption plus 7 daily
-// token buckets (oldest to newest).
+// AccountUsageSummary holds the 24h/7d consumption and 7 daily buckets.
 type AccountUsageSummary struct {
 	Last24h AccountUsageBucket
 	Last7d  AccountUsageBucket
 	Daily7d [7]int64
 }
 
-// OwnerAccountUsageSummary indexes account usage summaries by tool_account_id
-// and by resolved provider.
+// OwnerAccountUsageSummary indexes usage summaries by account id or provider.
 type OwnerAccountUsageSummary struct {
 	ByAccount  map[int64]AccountUsageSummary
 	ByProvider map[string]AccountUsageSummary
 	// Unreadable says the summary could not be read: its zeros mean nothing.
 	Unreadable bool
+}
+
+// PlanTokenPoint is one hourly token total of the subscription ribbon.
+type PlanTokenPoint struct {
+	Hour   int
+	Tokens int64
+}
+
+// PlanTokenTotal groups the hourly token points of one tool.
+type PlanTokenTotal struct {
+	Tool   string
+	Points []PlanTokenPoint
 }
 
 // AuthSessionUser carries the minimal user attributes needed by UI boot handlers.

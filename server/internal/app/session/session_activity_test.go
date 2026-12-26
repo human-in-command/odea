@@ -21,6 +21,11 @@ type sessionActivityStubRepo struct {
 	historyErr    error
 	lastMsgCalled bool
 	hourCalled    bool
+	tokenRows     []sessionports.ToolTokenHour
+	tokenErr      error
+	tokenOwner    int64
+	tokenStart    time.Time
+	tokenUntil    time.Time
 }
 
 func (r *sessionActivityStubRepo) ListVisibleActivitySessions(context.Context, bool, int64, string) ([]sessionports.ActivitySessionRow, error) {
@@ -51,6 +56,16 @@ func (r *sessionActivityStubRepo) ListActivityHistoryMinutes(context.Context, ti
 		return nil, r.historyErr
 	}
 	return r.historyRows, nil
+}
+
+func (r *sessionActivityStubRepo) ListOwnerToolTokenHours(_ context.Context, ownerUserID int64, start, until time.Time) ([]sessionports.ToolTokenHour, error) {
+	r.tokenOwner = ownerUserID
+	r.tokenStart = start
+	r.tokenUntil = until
+	if r.tokenErr != nil {
+		return nil, r.tokenErr
+	}
+	return r.tokenRows, nil
 }
 
 func TestGetActivitySnapshotWithAndWithoutSessions(t *testing.T) {
@@ -153,6 +168,62 @@ func TestGetActivityHistoryAggregatesBucketsAndFiltersWindow(t *testing.T) {
 	}
 	if !sessions[1].Ended || len(sessions[1].Slices) != 1 || sessions[1].Slices[0].Index != 1 {
 		t.Fatalf("unexpected second session: %+v", sessions[1])
+	}
+}
+
+func TestGetPlanTokenTotalsGroupsByToolAndHour(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 21, 10, 30, 45, 0, time.UTC)
+	wantStart := now.Add(-7 * 24 * time.Hour).Truncate(time.Minute)
+	repo := &sessionActivityStubRepo{tokenRows: []sessionports.ToolTokenHour{
+		{Tool: "zcode", Hour: 5, Tokens: 1000},
+		{Tool: "claude-code", Hour: 2, Tokens: 15},
+		{Tool: "claude-code", Hour: 0, Tokens: 150},
+		{Tool: "claude-code", Hour: 0, Tokens: 50},
+		{Tool: "claude-code", Hour: 9, Tokens: 0},
+		{Tool: "", Hour: 1, Tokens: 999},
+		{Tool: "unknown-tool", Hour: 1, Tokens: 42},
+	}}
+	svc := NewService(nil, Stores{Activity: repo}, nil, nil, "test")
+
+	totals, start, err := svc.GetPlanTokenTotals(context.Background(), 7, now)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !start.Equal(wantStart) {
+		t.Fatalf("want start %v, got %v", wantStart, start)
+	}
+	if repo.tokenOwner != 7 || !repo.tokenStart.Equal(wantStart) || !repo.tokenUntil.Equal(now) {
+		t.Fatalf("unexpected query window: owner=%d start=%v until=%v", repo.tokenOwner, repo.tokenStart, repo.tokenUntil)
+	}
+	want := []sessionports.ToolTokenTotal{
+		{Tool: "claude-code", Points: []sessionports.ToolTokenPoint{{Hour: 0, Tokens: 200}, {Hour: 2, Tokens: 15}}},
+		{Tool: "unknown-tool", Points: []sessionports.ToolTokenPoint{{Hour: 1, Tokens: 42}}},
+		{Tool: "zcode", Points: []sessionports.ToolTokenPoint{{Hour: 5, Tokens: 1000}}},
+	}
+	if len(totals) != len(want) {
+		t.Fatalf("want %d tools, got %+v", len(want), totals)
+	}
+	for i := range want {
+		if totals[i].Tool != want[i].Tool || len(totals[i].Points) != len(want[i].Points) {
+			t.Fatalf("tool %d: want %+v, got %+v", i, want[i], totals[i])
+		}
+		for j := range want[i].Points {
+			if totals[i].Points[j] != want[i].Points[j] {
+				t.Fatalf("tool %s point %d: want %+v, got %+v", want[i].Tool, j, want[i].Points[j], totals[i].Points[j])
+			}
+		}
+	}
+}
+
+func TestGetPlanTokenTotalsPropagatesError(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 21, 10, 30, 0, 0, time.UTC)
+	svc := NewService(nil, Stores{Activity: &sessionActivityStubRepo{tokenErr: errors.New("db down")}}, nil, nil, "test")
+
+	_, _, err := svc.GetPlanTokenTotals(context.Background(), 7, now)
+	if err == nil {
+		t.Fatal("expected error, got nil")
 	}
 }
 

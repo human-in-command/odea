@@ -5,8 +5,7 @@ import (
 	"time"
 )
 
-// ActivitySessionRow holds the active session, agent, machine, and latest
-// token metrics fields needed by the live activity endpoint.
+// ActivitySessionRow holds the active session, agent, machine and token fields.
 type ActivitySessionRow struct {
 	MachineName        string
 	OwnerUserID        int64
@@ -25,8 +24,7 @@ type ActivitySessionRow struct {
 	TokensAt           *time.Time
 }
 
-// ActivityHourSummary holds aggregated working seconds and token/request
-// counts over the trailing hour for a single session.
+// ActivityHourSummary aggregates seconds, tokens and requests of one session.
 type ActivityHourSummary struct {
 	WorkingSeconds     int
 	InputTokens        int64
@@ -57,11 +55,30 @@ type ActivityMinuteRow struct {
 	MachineName      string
 }
 
-// SessionActivityRepository loads the durable state required to assemble
-// live session activity and historical minute-bucketed activity views.
+// ToolTokenHour is one hour-step of input plus output tokens for one tool.
+type ToolTokenHour struct {
+	Tool   string
+	Hour   int
+	Tokens int64
+}
+
+// ToolTokenPoint is the grouped form of one ToolTokenHour.
+type ToolTokenPoint struct {
+	Hour   int
+	Tokens int64
+}
+
+// ToolTokenTotal groups the hourly token points of one tool.
+type ToolTokenTotal struct {
+	Tool   string
+	Points []ToolTokenPoint
+}
+
+// SessionActivityRepository loads live activity and history views.
 type SessionActivityRepository interface {
 	ListVisibleActivitySessions(ctx context.Context, platformAdmin bool, viewerUserID int64, machineFilter string) ([]ActivitySessionRow, error)
 	ListSessionLastMessages(ctx context.Context, sessionIDs []int64, platformAdmin bool, viewerUserID int64) (map[int64]time.Time, error)
 	SumSessionActivityMinutesSince(ctx context.Context, sessionIDs []int64, since time.Time) (map[int64]ActivityHourSummary, error)
 	ListActivityHistoryMinutes(ctx context.Context, start, end time.Time, viewerUserID int64, machineFilter string) ([]ActivityMinuteRow, error)
+	ListOwnerToolTokenHours(ctx context.Context, ownerUserID int64, start, until time.Time) ([]ToolTokenHour, error)
 }

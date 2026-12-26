@@ -40,8 +40,7 @@ type ActivityHistorySession struct {
 	Slices  []ActivityHistorySlice
 }
 
-// GetActivitySnapshot loads visible active sessions and best-effort secondary
-// last-message and trailing-hour summaries.
+// GetActivitySnapshot loads visible active sessions and secondary summaries.
 func (s *Service) GetActivitySnapshot(
 	ctx context.Context,
 	actor domain.Actor,
@@ -89,8 +88,7 @@ type activityHistoryAcc struct {
 	slices  map[int]*ActivityHistorySlice
 }
 
-// GetActivityHistory loads minute-level activity rows in [baseStart, now) and
-// aggregates them into deterministic session order and sorted step buckets.
+// GetActivityHistory aggregates minute rows in [baseStart, now) into step buckets.
 func (s *Service) GetActivityHistory(
 	ctx context.Context,
 	actor domain.Actor,
@@ -152,6 +150,50 @@ func (s *Service) GetActivityHistory(
 	}
 
 	return buildOrderedHistorySessions(sessOrder, bySess), baseStart, nil
+}
+
+const planTokenWindow = 7 * 24 * time.Hour
+
+// GetPlanTokenTotals returns the per-tool hourly token totals of ownerUserID
+// over [start, now), grouped in SQL, sorted by tool then hour.
+func (s *Service) GetPlanTokenTotals(
+	ctx context.Context,
+	ownerUserID int64,
+	now time.Time,
+) ([]sessionports.ToolTokenTotal, time.Time, error) {
+	nowUTC := now.UTC()
+	start := nowUTC.Add(-planTokenWindow).Truncate(time.Minute)
+	rows, err := s.stores.Activity.ListOwnerToolTokenHours(ctx, ownerUserID, start, nowUTC)
+	if err != nil {
+		return nil, start, fmt.Errorf("query plan token totals: %w", err)
+	}
+	byTool := make(map[string][]sessionports.ToolTokenPoint)
+	for _, row := range rows {
+		if row.Tool == "" || row.Tokens <= 0 {
+			continue
+		}
+		byTool[row.Tool] = append(byTool[row.Tool], sessionports.ToolTokenPoint{Hour: row.Hour, Tokens: row.Tokens})
+	}
+	tools := make([]string, 0, len(byTool))
+	for tool := range byTool {
+		tools = append(tools, tool)
+	}
+	sort.Strings(tools)
+	out := make([]sessionports.ToolTokenTotal, 0, len(tools))
+	for _, tool := range tools {
+		points := byTool[tool]
+		sort.Slice(points, func(i, j int) bool { return points[i].Hour < points[j].Hour })
+		merged := points[:0]
+		for _, p := range points {
+			if n := len(merged); n > 0 && merged[n-1].Hour == p.Hour {
+				merged[n-1].Tokens += p.Tokens
+				continue
+			}
+			merged = append(merged, p)
+		}
+		out = append(out, sessionports.ToolTokenTotal{Tool: tool, Points: merged})
+	}
+	return out, start, nil
 }
 
 func buildOrderedHistorySessions(

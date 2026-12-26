@@ -34,6 +34,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/ui/messages/{message_id}/thread", h.handleUIMessageThread)
 	mux.HandleFunc("GET /api/v3/ui/quotas", h.handleUIQuotas)
 	mux.HandleFunc("GET /api/v3/ui/quotas/history", h.handleUIQuotasHistory)
+	mux.HandleFunc("GET /api/v3/ui/quotas/token-history", h.handleUIQuotasTokenHistory)
 	mux.HandleFunc("GET /api/v3/ui/quotas/forecast", h.handleUIQuotasForecast)
 	mux.HandleFunc("GET /api/v3/ui/recent", h.handleUIRecent)
 	mux.HandleFunc("GET /api/v3/ui/silent-sessions", h.handleUISilentSessions)

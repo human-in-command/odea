@@ -29,12 +29,11 @@ test('live effort: codex sets it at spawn, like claude-code', () => {
 });
 
 test('plans: codex tokens go to provider openai', () => {
-  const t0 = '2026-11-12T10:00:00Z';
-  const hist = { start: t0, step_min: 60, sessions: [
-    { id: 1, tool: 'codex', slices: [{ start: t0, input: 40, output: 2 }] },
-    { id: 2, tool: 'claude-code', slices: [{ start: t0, input: 1, output: 1 }] },
+  const totals = { tools: [
+    { tool: 'codex', points: [[0, 42]] },
+    { tool: 'claude-code', points: [[0, 2]] },
   ] };
-  const conso = F.tokensByProvider(hist, 2);
+  const conso = F.tokensByProviderFromTotals(totals, 2);
   assert.deepEqual(conso.get('openai'), [42, 0]);
   assert.deepEqual(conso.get('anthropic'), [2, 0]);
 });

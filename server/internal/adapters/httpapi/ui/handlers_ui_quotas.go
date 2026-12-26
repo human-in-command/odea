@@ -20,8 +20,7 @@ type quotaDedupEntry struct {
 	payload    quotaWindowItem
 }
 
-// quotaAccount bundles one scanned account row with everything derived from
-// it, so the loaders pass one value per account instead of parallel maps.
+// quotaAccount bundles one scanned account row with its derived data.
 type quotaAccount struct {
 	entry    *quotaAccountItem
 	caps     apiv3.Capabilities
@@ -235,6 +234,47 @@ func (h *Handler) handleUIQuotas(w http.ResponseWriter, r *http.Request) {
 		Now:          now.Format(time.RFC3339Nano),
 		ToolAccounts: accounts,
 		Unread:       unread,
+	})
+}
+
+// handleUIQuotasTokenHistory serves the ribbon's per-tool hourly token totals.
+func (h *Handler) handleUIQuotasTokenHistory(w http.ResponseWriter, r *http.Request) {
+	actor, err := h.requireUIOperator(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if !h.EnsureUIService(w, r) {
+		return
+	}
+	if h.deps.GetPlanTokenTotals == nil {
+		httpx.WriteError(w, r, h.deps.Logger, domain.NewRefusal(
+			http.StatusServiceUnavailable,
+			apiv3.CodeServiceUnavailable,
+			"Plan token totals are unavailable.",
+			"Retry when the database is available.",
+		))
+		return
+	}
+	now := h.deps.Clock.Now().UTC()
+	totals, start, err := h.deps.GetPlanTokenTotals(r.Context(), actor.UserID, now)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	tools := make([]planTokenTool, 0, len(totals))
+	for _, total := range totals {
+		points := make([]planTokenPoint, 0, len(total.Points))
+		for _, point := range total.Points {
+			points = append(points, planTokenPoint{Hour: point.Hour, Tokens: point.Tokens})
+		}
+		tools = append(tools, planTokenTool{Tool: total.Tool, Points: points})
+	}
+	httpx.WriteJSON(w, http.StatusOK, planTokenHistoryResponse{
+		Now:     now.Format(time.RFC3339Nano),
+		Start:   start.UTC().Format(time.RFC3339Nano),
+		StepMin: 60,
+		Tools:   tools,
 	})
 }
 

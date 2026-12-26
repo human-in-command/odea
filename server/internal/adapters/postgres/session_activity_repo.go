@@ -10,9 +10,7 @@ import (
 
 var _ sessionports.SessionActivityRepository = (*SessionRepo)(nil)
 
-// ListVisibleActivitySessions returns active non-human sessions visible to
-// viewerUserID (or all active sessions when platformAdmin is true), optionally
-// filtered by machine name.
+// ListVisibleActivitySessions returns active non-human sessions visible to the viewer.
 func (r *SessionRepo) ListVisibleActivitySessions(
 	ctx context.Context,
 	platformAdmin bool,
@@ -185,6 +183,52 @@ func (r *SessionRepo) SumSessionActivityMinutesSince(
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate session activity summaries: %w", err)
+	}
+	return out, nil
+}
+
+// ListOwnerToolTokenHours aggregates minutes by session-hour before the joins.
+func (r *SessionRepo) ListOwnerToolTokenHours(
+	ctx context.Context,
+	ownerUserID int64,
+	start, until time.Time,
+) ([]sessionports.ToolTokenHour, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		WITH per_session AS (
+			SELECT session_id,
+			       FLOOR(EXTRACT(EPOCH FROM minute - $2) / 3600.0)::int AS hour_idx,
+			       SUM(input_tokens + output_tokens)::bigint AS tokens
+			FROM activity_minutes
+			WHERE minute >= $2 AND minute < $3
+			GROUP BY session_id, hour_idx
+		)
+		SELECT a.agent_type, p.hour_idx, SUM(p.tokens)::bigint AS tokens
+		FROM per_session p
+		JOIN sessions s ON s.id = p.session_id
+		JOIN agents a ON a.id = s.agent_id
+		JOIN machines m ON m.id = a.machine_id
+		WHERE m.owner_user_id = $1
+		  AND a.agent_type <> 'human'
+		GROUP BY a.agent_type, p.hour_idx
+		HAVING SUM(p.tokens) > 0
+		ORDER BY a.agent_type ASC, p.hour_idx ASC
+	`, ownerUserID, start, until)
+	if err != nil {
+		return nil, fmt.Errorf("list owner tool token hours: %w", err)
+	}
+	defer rows.Close()
+
+	var out []sessionports.ToolTokenHour
+	for rows.Next() {
+		var row sessionports.ToolTokenHour
+		if err := rows.Scan(&row.Tool, &row.Hour, &row.Tokens); err != nil {
+			return nil, fmt.Errorf("scan owner tool token hour: %w", err)
+		}
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate owner tool token hours: %w", err)
 	}
 	return out, nil
 }
