@@ -211,6 +211,9 @@ test('metallic chamfer shader binds aPerp and cameraPosition-reactive vView on t
   scene();
   const points = [{ x: 0, z: 0 }, { x: 100, z: 0 }];
   graph.nodes.set('t:1', { id: 't:1', x: 50, y: 0, z: 0 });
+  graph.nodes.set('s:1', { id: 's:1', x: 0, y: 0, z: 0, sess: { session_id: 1 } });
+  graph.nodes.set('s:2', { id: 's:2', x: 100, y: 0, z: 0, sess: { session_id: 2 } });
+  graph.nodes.set('h:me', { id: 'h:me', x: 0, y: 0, z: 0 });
   graph.cityBoard = new Map([['t:1', { pad: null, spot: 0.5, tracks: [{ points, end: 's:1' }] }]]);
   graph.cityGoldIds = new Set(['t:1']);
   graph.netRepos = new Map([['t:1', new Set(['r'])]]);
@@ -218,9 +221,14 @@ test('metallic chamfer shader binds aPerp and cameraPosition-reactive vView on t
   graph.cityHubs = new Map([['t:1', { x: 50, z: 0 }]]);
   graph.aviz = new Map(); graph.repoTints = new Map();
   const meshes = circuitTracks(graph, V, { forward: () => 0, said: () => 0 });
-  const trackMesh = meshes.find((m) => Math.floor(m.renderOrder) === 1);
+  const trackMesh = meshes.find((m) => m.renderOrder >= 1 && m.renderOrder < 1.1);
+  const padMask = meshes.find((m) => Math.round(m.renderOrder * 10) === 12);
+  const padMesh = meshes.find((m) => Math.round(m.renderOrder * 10) === 13);
+  const footMask = meshes.find((m) => Math.round(m.renderOrder * 10) === 14);
+  const footMesh = meshes.find((m) => Math.round(m.renderOrder * 10) === 16);
   const ringMesh = meshes.find((m) => Math.floor(m.renderOrder) === 3);
-  for (const m of [trackMesh, ringMesh]) {
+  for (const m of [trackMesh, padMesh, footMesh, ringMesh]) {
+    assert.ok(m, 'metallic mesh exists');
     assert.ok(m.geometry.attributes.aPerp, 'aPerp attribute bound');
     assert.equal(m.geometry.attributes.aPerp.itemSize, 2);
     assert.ok(m.geometry.attributes.aPerp.array.some((v) => v !== 0), 'aPerp populated');
@@ -228,11 +236,17 @@ test('metallic chamfer shader binds aPerp and cameraPosition-reactive vView on t
     assert.match(m.material.fragmentShader, /vView/);
     assert.equal(m.material.uniforms.uShine.value, 1);
   }
+  assert.ok(padMask && footMask, 'paper masks emitted beneath tower pads and human base');
   const pos = ringMesh.geometry.attributes.position.array;
   const radii = [];
   for (let i = 0; i < pos.length; i += 3) radii.push(Math.hypot(pos[i] - 50, pos[i + 2]));
-  assert.ok(Math.abs(Math.max(...radii) - 7.4) < 1e-4, `ring out ${Math.max(...radii)}`);
-  assert.ok(Math.abs(Math.min(...radii) - 5.0) < 1e-4, `ring in ${Math.min(...radii)}`);
+  assert.ok(Math.abs(Math.max(...radii) - 5.8) < 1e-4, `ring out ${Math.max(...radii)}`);
+  assert.ok(Math.abs(Math.min(...radii) - 3.8) < 1e-4, `ring in ${Math.min(...radii)}`);
+  const padPos = padMesh.geometry.attributes.position.array;
+  const padRadii = [];
+  for (let i = 0; i < padPos.length; i += 3) padRadii.push(Math.hypot(padPos[i], padPos[i + 2]));
+  assert.ok(Math.abs(Math.min(...padRadii) - 3.0) < 1e-4, `tower pad in ${Math.min(...padRadii)}`);
+  assert.ok(padRadii.some((r) => Math.abs(r - 5.8) < 1e-4), 'tower pad out 5.8');
 });
 
 test('Circuit teammates and guests pass anti-collision and offline teammates hide under 600 px', () => {

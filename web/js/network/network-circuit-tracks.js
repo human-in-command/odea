@@ -12,42 +12,52 @@ import { theHuman } from './network-city-rings.js';
 import { paletteScene } from './network-palette.js';
 import { shownOf } from './network-sieve.js';
 
-const RING = { out: 7.4, in: 5.0, hole: 5.3 }, FOOT = { in: CIRCUIT_HUMAN * 1.63, out: CIRCUIT_HUMAN * 1.8 };
+const RING = { out: 5.8, in: 3.8, hole: 4.0 }, PAD_RING = { out: 5.8, in: 3.0, hole: 5.5 };
+const FOOT = { in: CIRCUIT_HUMAN * 1.63, out: CIRCUIT_HUMAN * 1.8 }, HUB_PAD = { out: 12.5, in: 6.2 };
 const OPEN = 1e5, BACK = { track: 0.07, ring: 0.15, hole: 0.3 };
 
 export const reveal = { value: OPEN }, glided = { value: 0 };
 
 const TRACK_VERTEX = `uniform float uK; attribute vec2 aMove, aPerp; attribute float aAcross;
-  varying vec2 vG, vPerp; varying float vAcross; varying vec3 vView;
-  void main(){ vec3 p=position+vec3(aMove.x,0.0,aMove.y)*uK; vG=p.xz; vPerp=aPerp; vAcross=aAcross; vView=cameraPosition-p;
+  varying vec2 vG, vPerp; varying float vAcross; varying vec3 vView, vCam;
+  void main(){ vec3 p=position+vec3(aMove.x,0.0,aMove.y)*uK; vG=p.xz; vPerp=aPerp; vAcross=aAcross;
+    vView=cameraPosition-p; vCam=cameraPosition;
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); }`;
 
 const TRACK_FRAGMENT = `uniform float uR, uA, uShine, uLight; uniform vec3 uC, uHi, uEdge;
-  varying vec2 vG, vPerp; varying float vAcross; varying vec3 vView;
+  varying vec2 vG, vPerp; varying float vAcross; varying vec3 vView, vCam;
+  float spotGlint(vec3 R, vec3 pW, vec3 sPos, float pwr){
+    vec3 L=normalize(sPos-pW);
+    return pow(max(dot(R,L),0.0),pwr);
+  }
   void main(){ float d=uR-length(vG); if(d<0.0) discard;
-    vec3 trace=uC;
+    vec3 trace=uC; float alpha=uA;
     if(uShine>0.01){
       float e=clamp(abs(vAcross),0.0,1.0), hasPerp=step(1e-4,dot(vPerp,vPerp));
       vec2 pDir=hasPerp>0.5?normalize(vPerp):vec2(0.0,1.0), tDir=vec2(-pDir.y,pDir.x);
-      float tilt=(vAcross>=0.0?1.0:-1.0)*(smoothstep(0.0,0.52,e)*0.24+smoothstep(0.46,0.96,e)*0.72)*hasPerp;
-      float along=dot(vG,tDir), brush=(sin(along*0.55+vAcross*14.0)*0.045+sin(along*1.45-vAcross*27.0)*0.025)*hasPerp;
-      vec3 N=normalize(vec3(pDir.x*tilt+tDir.x*brush,1.0,pDir.y*tilt+tDir.y*brush)), V=normalize(vView);
-      float NdotV=max(dot(N,V),0.04);
-      vec3 L1=normalize(vec3(-0.56,0.72,0.41)), L2=normalize(vec3(0.66,0.46,-0.59));
-      vec3 H1=normalize(L1+V), H2=normalize(L2+V), R=reflect(-V,N);
-      float diff1=max(dot(N,L1),0.0), diff2=max(dot(N,L2),0.0);
-      float NdotH1=max(dot(N,H1),0.0), NdotH2=max(dot(N,H2),0.0);
-      float satin=pow(NdotH1,4.5)*0.78+pow(NdotH2,4.0)*0.52;
-      float glint=pow(NdotH1,22.0)*0.95+pow(NdotH2,18.0)*0.70;
-      float fresnel=pow(1.0-NdotV,2.6);
-      float envBand=smoothstep(0.18,0.85,R.y)*(0.55+0.45*sin(R.x*3.4+R.z*2.6));
-      float groove=smoothstep(0.62,1.0,e), shade=clamp(0.28+0.62*diff1+0.34*diff2,0.0,1.15);
-      vec3 body=mix(uEdge,uC,clamp(shade*(1.0-0.58*groove),0.0,1.0));
-      vec3 col=mix(body,uHi,clamp((satin*0.62+envBand*(0.28+0.42*fresnel))*uShine,0.0,0.92));
-      col=mix(col,mix(uHi,vec3(1.0),0.58),clamp((glint+pow(NdotH1,10.0)*0.22*(1.0-groove))*uShine,0.0,1.0));
-      trace=mix(col,uEdge*(uLight>0.5?0.82:0.72),groove*(0.45+0.25*(1.0-diff1))*uShine);
+      float crown=smoothstep(0.0,0.72,e)*0.36, bevel=smoothstep(0.62,0.98,e)*0.68;
+      float tilt=(vAcross>=0.0?1.0:-1.0)*(crown+bevel)*hasPerp;
+      float along=dot(vG,tDir), brush=(sin(along*0.42+vAcross*11.0)*0.05+sin(along*1.15-vAcross*23.0)*0.03)*hasPerp;
+      vec3 N=normalize(vec3(pDir.x*tilt+tDir.x*brush,1.0,pDir.y*tilt+tDir.y*brush));
+      vec3 V=normalize(vView), R=reflect(-V,N), pW=vec3(vG.x,1.3,vG.y);
+      float NdotV=max(dot(N,V),0.05), fresnel=pow(1.0-NdotV,2.2);
+      vec3 sCam=vec3(-vCam.x*0.45,max(140.0,vCam.y*0.16),-vCam.z*0.45);
+      float gCam=spotGlint(R,pW,sCam,14.0), gA=spotGlint(R,pW,vec3(-420.0,165.0,-260.0),18.0);
+      float gB=spotGlint(R,pW,vec3(460.0,155.0,-190.0),18.0), gC=spotGlint(R,pW,vec3(80.0,190.0,420.0),16.0);
+      float hot=clamp(gCam*0.95+gA*1.15+gB*1.15+gC*0.85,0.0,1.4);
+      float broad=clamp(spotGlint(R,pW,sCam,3.5)*0.55+spotGlint(R,pW,vec3(-420.0,165.0,-260.0),4.0)*0.65+spotGlint(R,pW,vec3(460.0,155.0,-190.0),4.0)*0.65,0.0,1.1);
+      float skyWave=sin(R.x*5.4+R.z*4.6+dot(vG,vec2(0.0055,-0.0042)));
+      float ribDark=smoothstep(0.25,-0.75,skyWave), ribBright=smoothstep(0.20,0.90,skyWave);
+      float spine=exp(-e*e*2.6), rim=smoothstep(0.76,1.0,e);
+      vec3 valley=mix(uEdge,uC,0.22*(1.0-ribDark));
+      vec3 rich=mix(valley,uC*(uLight>0.5?1.18:1.12),clamp(0.32+broad*0.72+ribBright*0.42+fresnel*0.30,0.0,1.0));
+      vec3 col=mix(rich,uHi,clamp((broad*0.45+ribBright*0.38*spine+hot*0.55)*uShine,0.0,0.96));
+      float specCore=clamp((pow(hot,1.45)*0.92+ribBright*spine*0.34)*uShine,0.0,1.0);
+      col=mix(col,mix(uHi,vec3(1.0),0.82),specCore);
+      trace=mix(col,uEdge*(uLight>0.5?0.78:0.65),rim*0.75*uShine);
+      if(uShine>0.5) alpha=mix(uA,1.0,clamp(specCore*0.92+broad*0.35*(1.0-rim),0.0,1.0));
     }
-    gl_FragColor=vec4(mix(vec3(1.0),trace,smoothstep(0.0,70.0,d)),uA*smoothstep(0.0,14.0,d));
+    gl_FragColor=vec4(mix(vec3(1.0),trace,smoothstep(0.0,70.0,d)),alpha*smoothstep(0.0,14.0,d));
     #include <colorspace_fragment>
   }`;
 
@@ -105,8 +115,22 @@ function trackLook(V, light, mine, cross, way, heat, base) {
   const edge = mine ? new V.THREE.Color(light ? CIRCUIT_GOLD_LIGHT.edge : CIRCUIT_GOLD_EDGE_DARK)
     : cross ? new V.THREE.Color(light ? CIRCUIT_SILVER_EDGE.light : CIRCUIT_SILVER_EDGE.dark)
       : new V.THREE.Color('#' + color.getHexString()).lerp(new V.THREE.Color(light ? CIRCUIT_PROJECT_EDGE.light : CIRCUIT_PROJECT_EDGE.dark), 0.44);
-  const shine = mine || cross ? (way < 0 ? 0.45 : 1.0) : (way < 0 ? 0.28 : 0.62);
+  const shine = mine || cross ? (way < 0 ? 0.42 : 1.0) : (way < 0 ? 0.25 : 0.68);
   return { color, hi, edge, shine, light };
+}
+
+/** @param {(look: any, a: number, o: number, p: string, pts: number[], acr: number[], prp: number[], mov: number[]) => void} add
+ * @param {any} glide @param {{from: any, to: any, look: any, holeLook: any, opacity: number, holeOpacity: number, ringOrder: number, holeOrder: number, phase: string, spec: {out: number, in: number, hole: number}, lift: number, pieces: number}} cfg */
+function addPiercedRing(add, glide, cfg) {
+  const { from, to, look, holeLook, opacity, holeOpacity, ringOrder, holeOrder, phase, spec, lift, pieces } = cfg;
+  const emit = (/** @type {any} */ lk, /** @type {number} */ a, /** @type {number} */ order, /** @type {number} */ radius, /** @type {number} */ y, /** @type {number} */ hollow) => {
+    const pts = groundRing(from, radius, y, hollow, pieces), verts = pts.length / 3;
+    const prof = hollow > 0 ? ringAcrossProfile(verts) : new Array(verts).fill(0);
+    const perp = hollow > 0 ? ringPerpProfile(pieces) : new Array(verts * 2).fill(0);
+    add(lk, a, order, phase, pts, prof, perp, glide && to ? groundRing(to, radius, y, hollow, pieces) : []);
+  };
+  emit(holeLook, holeOpacity, holeOrder, spec.hole, lift, 0);
+  emit(look, opacity, ringOrder, spec.out, lift + 0.08, spec.in / spec.out);
 }
 
 /** @param {any} g @param {any} V @param {{forward: (id: string) => number, said: (id: string) => number}} read @returns {any[]} */
@@ -126,8 +150,15 @@ export function circuitTracks(g, V, { forward, said }) {
   };
   const gold = () => new V.THREE.Color(readCss('--view-human') || CIRCUIT_GOLD_LIGHT.base);
   const trackGold = () => (light ? gold() : new V.THREE.Color(CIRCUIT_GOLD_HOT));
+  const holeLook = { color: paper, hi: paper, edge: paper, shine: 0, light };
   const laidOut = glide ? glide.parts : [...g.cityBoard || []].map(([id, laid]) => ({ id, from: laid, phase: 'kept' }));
   /** @type {Array<{way: any[], width: number, priority: number, look: any, opacity: number, phase: string}>} */ const staticTracks = [];
+  /** @type {Map<string, {from: any, to: any, look: any, opacity: number, holeOpacity: number, priority: number, phase: string}>} */ const towerPads = new Map();
+  const notePad = (/** @type {string} */ endId, /** @type {any} */ fromPt, /** @type {any} */ toPt, /** @type {any} */ look, /** @type {number} */ opacity, /** @type {number} */ holeOpacity, /** @type {number} */ priority, /** @type {string} */ phase) => {
+    if (!fromPt || !endId || endId === me?.id || !g.nodes.get(endId)?.sess) return;
+    const key = `${endId}|${phase}`, prev = towerPads.get(key);
+    if (!prev || priority > prev.priority) towerPads.set(key, { from: fromPt, to: toPt || fromPt, look, opacity, holeOpacity, priority, phase });
+  };
   for (const { id, from: laid, to, phase, hubFrom, hubTo } of laidOut) {
     const n = g.nodes.get(id);
     if (!n) continue;
@@ -138,23 +169,27 @@ export function circuitTracks(g, V, { forward, said }) {
     const rest = trackOpacity(heat, mine, light) * (n.__absent ? 0.3 : 1);
     const opacity = way < 0 ? BACK.track : way > 0 ? 1 : Math.round(rest * 100) / 100;
     const width = circuitTrackWidth((g.netEnds.get(id)?.size || 0) + (mine ? 1 : 0));
-    const shown = circuitShownTracks(laid.tracks, g.netEnds.get(id) || [], (e) => shownOf(e) > 0.5);
-    if (!laid.pad && [...(g.netEnds.get(id) || [])].some((e) => shownOf(e) <= 0.5)) continue;
+    const ends = [...(g.netEnds.get(id) || [])], prio = opacity * 100 + (mine ? 10 : 0) + width * 0.1;
+    const shown = circuitShownTracks(laid.tracks, ends, (e) => shownOf(e) > 0.5);
+    if (!laid.pad && ends.some((e) => shownOf(e) <= 0.5)) continue;
     const hub = glide ? hubFrom : g.cityHubs.get(id);
     for (const { track: t, trunk } of shown) {
+      const endTo = glide ? to.tracks.find((/** @type {any} */ o) => o.end === t.end) : null;
+      const otherId = !laid.pad ? ends.find((e) => e !== t.end) || '' : '';
+      notePad(t.end, t.points[0], endTo?.points[0], look, way < 0 ? BACK.ring : 1, way < 0 ? BACK.hole : 1, prio, phase);
+      if (otherId) notePad(otherId, t.points.at(-1), endTo?.points.at(-1), look, way < 0 ? BACK.ring : 1, way < 0 ? BACK.hole : 1, prio, phase);
       if (glide) {
-        const end = to.tracks.find((/** @type {any} */ o) => o.end === t.end);
-        const pts = trunk || t.points, nxt = trunk ? end?.drawn : end.points;
+        const pts = trunk || t.points, nxt = trunk ? endTo?.drawn : endTo?.points;
         const rb = ribbonOf(pts, width, THREAD_LIFT), prof = circuitRibbonOf(pts, width, THREAD_LIFT);
         const verts = rb.length / 3;
         const across = prof.across.length === verts ? prof.across : new Array(verts).fill(0);
         const perp = prof.perp.length === verts * 2 ? prof.perp : new Array(verts * 2).fill(0);
         add(look, opacity, 1, phase, rb, across, perp, nxt ? ribbonOf(nxt, width, THREAD_LIFT) : []);
       } else if (trunk) {
-        staticTracks.push({ way: trunk, width, priority: opacity * 100 + (mine ? 10 : 0) + width * 0.1, look, opacity, phase });
+        staticTracks.push({ way: trunk, width, priority: prio, look, opacity, phase });
       } else {
         const gap = RING.in / Math.max(RING.out * 2, lengthOf(t.points)), at = laid.pad ? 1 : laid.spot ?? 0.5;
-        const p1 = pieceOf(t.points, 0, at - gap), prio = opacity * 100 + (mine ? 10 : 0) + width * 0.1;
+        const p1 = pieceOf(t.points, 0, at - gap);
         if (p1.length >= 2) staticTracks.push({ way: p1, width, priority: prio, look, opacity, phase });
         if (!laid.pad) {
           const p2 = pieceOf(t.points, at + gap, 1);
@@ -165,14 +200,8 @@ export function circuitTracks(g, V, { forward, said }) {
     if (!hub || !shown.length) continue;
     ringed.add(id);
     (g.ringColors ||= new Map()).set(id, look.color);
-    const ring = (/** @type {any} */ lk, /** @type {number} */ a, /** @type {number} */ order, /** @type {number} */ radius, /** @type {number} */ lift, /** @type {number} */ hollow) => {
-      const pts = groundRing(hub, radius, lift, hollow, 28), verts = pts.length / 3;
-      const prof = hollow > 0 ? ringAcrossProfile(verts) : new Array(verts).fill(0);
-      const perp = hollow > 0 ? ringPerpProfile(28) : new Array(verts * 2).fill(0);
-      add(lk, a, order, phase, pts, prof, perp, glide ? groundRing(hubTo, radius, lift, hollow, 28) : []);
-    };
-    ring({ color: paper, hi: paper, edge: paper, shine: 0, light }, way < 0 ? BACK.hole : 1, 2, RING.hole, THREAD_LIFT + 0.1, 0);
-    ring(look, way < 0 ? BACK.ring : 1, 3, RING.out, THREAD_LIFT + 0.2, RING.in / RING.out);
+    addPiercedRing(add, glide, { from: hub, to: hubTo, look, holeLook, opacity: way < 0 ? BACK.ring : 1,
+      holeOpacity: way < 0 ? BACK.hole : 1, ringOrder: 3, holeOrder: 2, phase, spec: RING, lift: THREAD_LIFT + 0.1, pieces: 28 });
   }
   if (!glide && staticTracks.length) {
     const deduped = dedupeTrackWays(staticTracks);
@@ -184,10 +213,17 @@ export function circuitTracks(g, V, { forward, said }) {
       }
     }
   }
+  for (const pad of towerPads.values()) {
+    addPiercedRing(add, glide, { ...pad, holeLook, ringOrder: 1.3, holeOrder: 1.2, spec: PAD_RING, lift: THREAD_LIFT + 0.05, pieces: 24 });
+  }
   if (me && shownOf(me.id) > 0.5) {
-    const foot = groundRing({ x: 0, z: 0 }, FOOT.out, THREAD_LIFT, FOOT.in / FOOT.out, 72);
     const footLook = trackLook(V, light, true, false, 1, 1, trackGold());
-    add(footLook, 1, 1, 'kept', foot, ringAcrossProfile(foot.length / 3), ringPerpProfile(72), foot);
+    const mask = groundRing({ x: 0, z: 0 }, FOOT.in + 0.5, THREAD_LIFT + 0.08, 0, 72);
+    add(holeLook, 1, 1.4, 'kept', mask, new Array(mask.length / 3).fill(0), new Array((mask.length / 3) * 2).fill(0), mask);
+    for (const [spec, pieces] of /** @type {Array<[{out: number, in: number}, number]>} */ ([[FOOT, 72], [HUB_PAD, 48]])) {
+      const ring = groundRing({ x: 0, z: 0 }, spec.out, THREAD_LIFT + 0.15, spec.in / spec.out, pieces);
+      add(footLook, 1, 1.6, 'kept', ring, ringAcrossProfile(ring.length / 3), ringPerpProfile(pieces), ring);
+    }
   }
   if (glide) glide.faded = [];
   const meshes = [...out.values()].sort((a, b) => a.order - b.order || a.opacity - b.opacity).map((d, i) => {
