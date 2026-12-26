@@ -120,7 +120,8 @@ export function namesFrame(v, atMs, at, s, nowMs, linksAt) {
     const data = { atMs, at, camera: v.camera.position, distance: s.d, width: v.width, height: v.height, columns: v.columns,
       threads: labelThreads, subjects: v.model.threads, islands: v.msg ? v.msg.islands.map((/** @type {any} */ i) => ({ ...i, rgb: nameRgbOf(i.rgb, v.model.light) })) : [],
       works: workingAt(v.columns, atMs, nowMs), chosen: activePick, links, keptColumns: v.keptColumns ?? null, chrome: chromeBoxes(v),
-      hideHumanPoint: !!v.neural, alwaysProjects: !!v.neural };
+      hideHumanPoint: !!v.neural, alwaysProjects: !!v.neural,
+      humanLabel: v.model?.humanLabel || '', humanPlace: v.humanPlace ?? null, humanVisible: !!v.neural?.human?.group?.visible };
     const cand = candidatesOf(v.names, data, project);
     layoutNames(v.names, { inputs: cand.inputs, reserved: cand.reserved, width: v.width, height: v.height, distance: s.d,
       nowMs: Date.now() }, project);

@@ -42,7 +42,8 @@ export const CLEARING_RING_UV = 0.88;
 const CLEARING_RING_PAD = 96;
 const CLEARING_MIN_RADIUS = 136;
 const CLEARING_RING_HALF_WIDTH = 6.5;
-export const HUMAN_ORB_CLEARANCE = 160;
+export const HUMAN_ORB_CLEARANCE = 280;
+export const HUMAN_ORB_LIFT = 12;
 
 /** @param {number} islR @returns {{ ringR: number, planeHalf: number, ringSharp: number }} */
 export function clearingLayout(islR) {
