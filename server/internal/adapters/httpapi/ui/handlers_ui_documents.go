@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
+	"odea/server/internal/reqcache"
 	"odea/shared/apiv3"
 )
 
@@ -101,16 +102,16 @@ func (h *Handler) LoadDeckInboxItems(
 	if h.deps.Content == nil {
 		return nil, nil
 	}
-	selfIDs, err := h.LoadHumanSelfAgentIDs(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
 	rawRows, err := h.deps.Content.ListDeckInboxRows(ctx, userID, threadID, onlyIDs, scope)
 	if err != nil {
 		return nil, err
 	}
 	if len(rawRows) == 0 {
 		return nil, nil
+	}
+	selfIDs, err := h.LoadHumanSelfAgentIDs(ctx, userID)
+	if err != nil {
+		return nil, err
 	}
 
 	deckRows := h.applyForeignDeckAuthors(ctx, userID, rawRows)
@@ -119,20 +120,31 @@ func (h *Handler) LoadDeckInboxItems(
 		deckIDs = append(deckIDs, r.ID)
 	}
 
-	toReviewByDeck, err := h.deps.Content.LoadDeckToReviewCounts(ctx, deckIDs)
+	toReviewByDeck := make(map[int64]int, len(deckRows))
+	drafted, read, err := h.listAsRead(ctx, deckRows, toReviewByDeck)
 	if err != nil {
 		return nil, err
+	}
+	remainingToReviewIDs := make([]int64, 0, len(deckRows))
+	for _, r := range deckRows {
+		if _, ok := read[r.ID]; !ok {
+			remainingToReviewIDs = append(remainingToReviewIDs, r.ID)
+		}
+	}
+	if len(remainingToReviewIDs) > 0 {
+		loadedToReview, err := h.deps.Content.LoadDeckToReviewCounts(ctx, remainingToReviewIDs)
+		if err != nil {
+			return nil, err
+		}
+		for id, count := range loadedToReview {
+			toReviewByDeck[id] = count
+		}
 	}
 	newsByDeck, err := h.LoadDeckNewsBulk(ctx, userID, deckIDs, selfIDs)
 	if err != nil {
 		return nil, err
 	}
 	attachedByDeck, err := h.loadDeckAttachedThreadsBulk(ctx, userID, deckIDs)
-	if err != nil {
-		return nil, err
-	}
-
-	drafted, read, err := h.listAsRead(ctx, deckRows, toReviewByDeck)
 	if err != nil {
 		return nil, err
 	}
@@ -269,7 +281,7 @@ func (h *Handler) filterDeckItemsByContext(
 	// and leaves the list, its counts and its total when that context is the other one. A read
 	// limited to one thread (`thread_id`, the documents panel of an open thread) is not a list:
 	// the filter does not apply to it.
-	if contextMode == domain.SpaceKeyAll || threadFilter != nil {
+	if contextMode == domain.SpaceKeyAll || threadFilter != nil || len(allItems) == 0 {
 		return allItems, nil
 	}
 	threadIDs := make([]int64, 0, len(allItems))
@@ -342,14 +354,20 @@ func (h *Handler) renderDeckInboxPage(
 
 	pageDeckIDs := make([]int64, 0, len(pageSlice))
 	for _, it := range pageSlice {
-		pageDeckIDs = append(pageDeckIDs, it.row.ID)
+		if it.preview == nil {
+			pageDeckIDs = append(pageDeckIDs, it.row.ID)
+		}
 	}
-	previewsByDeck, err := h.deps.Content.LoadDeckPreviewsBulk(ctx, pageDeckIDs)
-	if err != nil {
-		return DeckInboxPageJSON{}, err
+	var previewsByDeck map[int64]httpx.DeckPreview
+	if len(pageDeckIDs) > 0 {
+		var err error
+		previewsByDeck, err = h.deps.Content.LoadDeckPreviewsBulk(ctx, pageDeckIDs)
+		if err != nil {
+			return DeckInboxPageJSON{}, err
+		}
 	}
 
-	if contexts == nil {
+	if contexts == nil && len(pageSlice) > 0 {
 		pageThreadIDs := make([]int64, 0, len(pageSlice))
 		seenThreads := make(map[int64]bool, len(pageSlice))
 		for _, it := range pageSlice {
@@ -394,6 +412,8 @@ func (h *Handler) renderDeckInboxPage(
 
 // HandleUIListDocumentsParity serves GET /api/v3/ui/documents.
 func (h *Handler) HandleUIListDocumentsParity(w http.ResponseWriter, r *http.Request) {
+	ctx, timer := httpx.NewStageTimer(reqcache.WithSessionExtras(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context()))))
+	r = r.WithContext(ctx)
 	actor, err := h.requireUIOperator(r)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -417,18 +437,30 @@ func (h *Handler) HandleUIListDocumentsParity(w http.ResponseWriter, r *http.Req
 
 	now := h.deps.Clock.Now().UTC()
 	allItems, err := h.LoadDeckInboxItems(r.Context(), actor.UserID, now, params.threadFilter, nil, domain.DeckInboxScopeAll)
+	timer.Mark("load_items")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
 	unread := uiapp.NewUnreadParts(h.deps.Logger)
 	filteredByContext, contexts := h.filterDeckItemsByContext(r.Context(), actor.UserID, allItems, params.contextMode, params.threadFilter, unread)
+	timer.Mark("filter_context")
 	payload, err := h.renderDeckInboxPage(r.Context(), actor.UserID, filteredByContext, contexts, params, now, unread)
+	timer.Mark("render_page")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	timer.Describe(
+		"view", params.view,
+		"limit", params.limit,
+		"context_mode", params.contextMode,
+		"items", len(allItems),
+		"filtered", len(filteredByContext),
+		"page_items", len(payload.Items),
+	)
 	httpx.WriteJSON(w, http.StatusOK, payload)
+	timer.Mark("write_json")
 }
 
 // forYouDocumentsMax and forYouDecksMax bound the number of deck items surfaced in For You.
