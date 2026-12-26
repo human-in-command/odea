@@ -10093,6 +10093,20 @@ export interface UiPeopleTeam {
   created_at: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.planTokenHistoryResponse */
+export interface UiPlanTokenHistoryResponse {
+  now: string;
+  start: string;
+  step_min: number;
+  tools: UiPlanTokenTool[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.planTokenTool */
+export interface UiPlanTokenTool {
+  tool: string;
+  points: [number, number][] | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.Preset */
 export interface UiPreset {
   id: number;
@@ -10889,6 +10903,7 @@ export interface Routes {
   'GET /api/v3/ui/quotas': UiQuotasResponse;
   'GET /api/v3/ui/quotas/forecast': UiQuotasForecastResponse;
   'GET /api/v3/ui/quotas/history': UiQuotaHistoryResponse;
+  'GET /api/v3/ui/quotas/token-history': UiPlanTokenHistoryResponse;
   'GET /api/v3/ui/recent': UiRecentResponse;
   'GET /api/v3/ui/reconnects': UiReconnectsResponse;
   'GET /api/v3/ui/reconnects/{stream_id}': UiReconnectViewJSON;

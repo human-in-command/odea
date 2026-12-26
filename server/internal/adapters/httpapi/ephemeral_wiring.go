@@ -413,6 +413,18 @@ func toHTTPXUsageSummary(raw sessionports.OwnerAccountUsageSummary) httpx.OwnerA
 	return out
 }
 
+func toHTTPXPlanTokenTotals(raw []sessionports.ToolTokenTotal) []httpx.PlanTokenTotal {
+	out := make([]httpx.PlanTokenTotal, 0, len(raw))
+	for _, total := range raw {
+		points := make([]httpx.PlanTokenPoint, 0, len(total.Points))
+		for _, point := range total.Points {
+			points = append(points, httpx.PlanTokenPoint{Hour: point.Hour, Tokens: point.Tokens})
+		}
+		out = append(out, httpx.PlanTokenTotal{Tool: total.Tool, Points: points})
+	}
+	return out
+}
+
 func (a uiContentAdapter) DeckOnScreen(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, named *int) (domain.Deck, error) {
 	return a.svc.DeckOnScreen(ctx, actor, threadID, deck, named)
 }

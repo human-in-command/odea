@@ -396,6 +396,13 @@ func (rt *Router) uiDeps() uihttp.Deps {
 		d.ComputeThreadsWorkingState = rt.messagingHandler.ComputeThreadsWorkingState
 	}
 	if rt.deps.Sessions != nil {
+		d.GetPlanTokenTotals = func(ctx context.Context, ownerUserID int64, now time.Time) ([]httpx.PlanTokenTotal, time.Time, error) {
+			totals, start, err := rt.deps.Sessions.GetPlanTokenTotals(ctx, ownerUserID, now)
+			if err != nil {
+				return nil, start, err
+			}
+			return toHTTPXPlanTokenTotals(totals), start, nil
+		}
 		d.GetOwnerAccountUsageSummary = func(ctx context.Context, ownerUserID int64, now time.Time) httpx.OwnerAccountUsageSummary {
 			sum, err := rt.deps.Sessions.GetOwnerAccountUsageSummary(ctx, ownerUserID, now)
 			if !shared.NewUnreadParts(rt.deps.Logger).Read(ctx, apiv3.UnreadPartAccountUsage, err) {

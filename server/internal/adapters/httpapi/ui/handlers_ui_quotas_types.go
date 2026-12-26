@@ -10,10 +10,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Typed JSON contracts of GET /api/v3/ui/quotas, GET /api/v3/ui/quotas/forecast
-// and the tool-account action endpoints. Structs mirror the exact keys and
-// nullability of the previous untyped literals; nullable fields use pointers
-// without omitempty, and list fields are non-nil so they serialize as [].
+// Typed JSON contracts of the quotas endpoints: exact keys and nullability,
+// nullable pointers, list fields non-nil so they serialize as [].
 
 // quotaUsageSummary is the "usage_24h" bucket of an account.
 type quotaUsageSummary struct {
@@ -280,9 +278,8 @@ func enrichQuotaAccountEntry(
 	}
 }
 
-// QuotaHistoryPoint is one measurement of GET /api/v3/ui/quotas/history.
-// utilization renders null when the row carried none; resets_at is null when
-// the row had no reset.
+// QuotaHistoryPoint is one measurement of GET /api/v3/ui/quotas/history;
+// null utilization or resets_at render as null.
 type QuotaHistoryPoint struct {
 	AccountID     int64  `json:"account_id"`
 	ToolAccountID int64  `json:"tool_account_id"`
@@ -301,4 +298,30 @@ type quotaHistoryResponse struct {
 	Now          string              `json:"now"`
 	SinceMin     int                 `json:"since_min"`
 	Measurements []QuotaHistoryPoint `json:"measurements"`
+}
+
+// planTokenPoint is one [hour_index, tokens] point; empty hours are absent.
+type planTokenPoint struct {
+	Hour   int
+	Tokens int64
+}
+
+func (planTokenPoint) WebContractType() string { return "[number, number]" }
+
+func (p planTokenPoint) MarshalJSON() ([]byte, error) {
+	return json.Marshal([2]any{p.Hour, p.Tokens})
+}
+
+// planTokenTool is one tool entry of the token-history payload.
+type planTokenTool struct {
+	Tool   string           `json:"tool"`
+	Points []planTokenPoint `json:"points"`
+}
+
+// planTokenHistoryResponse is the top-level token-history payload.
+type planTokenHistoryResponse struct {
+	Now     string          `json:"now"`
+	Start   string          `json:"start"`
+	StepMin int             `json:"step_min"`
+	Tools   []planTokenTool `json:"tools"`
 }

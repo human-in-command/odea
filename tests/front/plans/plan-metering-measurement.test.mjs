@@ -1,7 +1,7 @@
 
 import { REQUEST_HIST_MIN, QUOTA_READ_CODES, normalizeQuotaReadCode, shortCause, localizeCause, accountCause,
          measureLast, shownWindows, mainScope, scopeLabel, windowBurn, blockState, shortWindow,
-         tokensByProvider, weekMarkers, windowSerie,
+         tokensByProviderFromTotals, weekMarkers, windowSerie,
          PLANS_FOLDED_KEY, readPlansFolded, writePlansFolded, weeklyTokenTotal,
          isBackupProvider, isManualOnlyProvider, levelTier,
          longestQuota, quotaTier,
@@ -225,37 +225,24 @@ const sc = windowSerie({ id: 7 }, { measurements: [
 ] }, 'cycle', NOW);
 egal('cycle : deux points lus', sc.length, 2);
 
-const H = (min) => new Date(NOW - min * 60000).toISOString();
-const HIST_ACT = {
-  start: H(180), step_min: 60,
-  sessions: [
-    { id: 1, tool: 'claude-code', slices: [
-      { start: H(180), input: 100, output: 50 },
-      { start: H(60), input: 10, output: 5 },
-    ] },
-    { id: 2, tool: 'zcode', slices: [
-      { start: H(120), input: 700, output: 300 },
-    ] },
-    { id: 3, tool: 'cursor-agent', slices: [
-      { start: H(180), input: 7, output: 3 },
-    ] },
-    { id: 4, tool: 'cursor-ide', slices: [
-      { start: H(120), input: 2, output: 1 },
-    ] },
-    { id: 5, tool: 'humain', slices: [ { start: H(180), input: 999, output: 999 } ] },
-  ],
-};
-const conso = tokensByProvider(HIST_ACT, 3);
+const TOTALS_ACT = { tools: [
+  { tool: 'claude-code', points: [[0, 150], [2, 15]] },
+  { tool: 'zcode', points: [[1, 1000]] },
+  { tool: 'cursor-agent', points: [[0, 10]] },
+  { tool: 'cursor-ide', points: [[1, 3]] },
+  { tool: 'humain', points: [[0, 1998]] },
+] };
+const conso = tokensByProviderFromTotals(TOTALS_ACT, 3);
 egal('claude : entrée + sortie par tranche, trous à 0',
   conso.get('anthropic'), [150, 0, 15]);
 egal('zcode : sa tranche', conso.get('zai'), [0, 1000, 0]);
 egal('cursor : agent et IDE au même forfait', conso.get('cursor'), [10, 3, 0]);
 egal('un humain ne consomme pas un forfait', conso.has('application') || [...conso.keys()].length, 3);
-egal('sans réponse : rien', tokensByProvider(null, 3).size, 0);
-egal('sans sessions : rien', tokensByProvider({ start: H(0), step_min: 60, sessions: [] }, 3).size, 0);
-egal('une tranche hors fenêtre est ignorée', tokensByProvider({
-  start: H(120), step_min: 60,
-  sessions: [{ id: 1, tool: 'zcode', slices: [{ start: H(180), input: 1, output: 1 }] }],
+egal('sans réponse : rien', tokensByProviderFromTotals(null, 3).size, 0);
+egal('sans outils : rien', tokensByProviderFromTotals({ tools: [] }, 3).size, 0);
+egal('sans outils (null) : rien', tokensByProviderFromTotals({ tools: null }, 3).size, 0);
+egal('un point hors fenêtre est ignoré', tokensByProviderFromTotals({
+  tools: [{ tool: 'zcode', points: [[2, 2]] }],
 }, 2).get('zai'), [0, 0]);
 
 const rep = weekMarkers(168);

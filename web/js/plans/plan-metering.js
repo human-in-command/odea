@@ -206,27 +206,25 @@ export function weekMarkers(nbSlices = SLICES_WEEK) {
 }
 
 /**
- * @param {{start?: string, step_min?: number, sessions?: Array.<{tool: string, slices?: Array.<{start: string, input?: number, output?: number}>}>}|null|undefined} hist
- * @param {number} [n]
+ * @param {{tools?: Array<{tool: string, points?: Array<[number, number]>}>}|null|undefined} totals
  * @returns {Map<string, number[]>}
  */
-export function tokensByProvider(hist, n = SLICES_WEEK) {
+export function tokensByProviderFromTotals(totals, n = SLICES_WEEK) {
   /** @type {Map<string, number[]>} */
   const out = new Map();
-  if (!hist || !Array.isArray(hist.sessions) || !(n > 0)) return out;
-  const t0 = parseIsoTime(hist.start);
-  const stepMs = (hist.step_min || 60) * 60 * 1000;
-  if (t0 == null) return out;
-  for (const s of hist.sessions) {
-    const f = Object.hasOwn(SHEETS, s.tool) ? SHEETS[s.tool].provider : undefined;
+  if (!totals || !Array.isArray(totals.tools) || !(n > 0)) return out;
+  for (const entry of totals.tools) {
+    const tool = entry && entry.tool;
+    const f = typeof tool === 'string' && Object.hasOwn(SHEETS, tool) ? SHEETS[tool].provider : undefined;
     if (!f) continue;
     /** @type {number[]} */
     const seriesEntry = out.get(f) || new Array(n).fill(0);
-    for (const t of s.slices || []) {
-      const dt = parseIsoTime(t.start);
-      if (dt == null) continue;
-      const i = Math.floor((dt - t0) / stepMs);
-      if (i >= 0 && i < n) seriesEntry[i] += (t.input || 0) + (t.output || 0);
+    for (const point of entry.points || []) {
+      if (!Array.isArray(point)) continue;
+      const [i, tokens] = point;
+      if (!Number.isInteger(i) || i < 0 || i >= n) continue;
+      if (typeof tokens !== 'number' || !Number.isFinite(tokens)) continue;
+      seriesEntry[i] += tokens;
     }
     out.set(f, seriesEntry);
   }

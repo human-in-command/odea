@@ -3,8 +3,7 @@ import { $, api, clear, h } from '../core/core.js';
 import { unreadSentence } from '../core/unread-pure.js';
 import { bindDialog } from '../core/dialog.js';
 import { registerPoll } from '../core/poll.js';
-import { unfilteredPath } from '../core/context-filter-pure.js';
-import { WEEK_MIN, SLICES_WEEK, tokensByProvider, readPlansFolded, writePlansFolded, readFoldedGroups, writeFoldedGroups, accountLiveUsage, ribbonGroupSummary, providerHasMeter, ribbonDisplayName, ribbonTierLabel, ribbonAccounts, ribbonKeepsAccount, bareLocalEntry, bareSuspendedEntry, bareUnmeasuredEntry, orderProvidersByImportance } from './plan-metering.js';
+import { WEEK_MIN, SLICES_WEEK, tokensByProviderFromTotals, readPlansFolded, writePlansFolded, readFoldedGroups, writeFoldedGroups, accountLiveUsage, ribbonGroupSummary, providerHasMeter, ribbonDisplayName, ribbonTierLabel, ribbonAccounts, ribbonKeepsAccount, bareLocalEntry, bareSuspendedEntry, bareUnmeasuredEntry, orderProvidersByImportance } from './plan-metering.js';
 import { mergeAccountDetails } from './subscription-models-pure.js';
 import { renderLevelsPanel } from './levels-panel.js';
 import { collapseLevelsExpansion, resetLevelsExpansion } from './levels-panel.js';
@@ -31,7 +30,7 @@ const POLL_MS = 60000;
 let timer = null;
 /** @type {QuotaHistory|null} */
 let histLast = null;
-/** @type {Parameters<typeof tokensByProvider>[0]} */
+/** @type {Parameters<typeof tokensByProviderFromTotals>[0]} */
 let actLast = null;
 /** @type {ModelSelection|null} */
 let selLast = null;
@@ -381,8 +380,8 @@ async function refresh() {
   if (openProvider) readPopoverDetails();
   const [qRes, aRes, sRes, dRes] = await Promise.allSettled([
     api('GET', '/api/v3/ui/quotas'),
-    // Plan metering covers the whole account: never filtered.
-    api('GET', unfilteredPath(`/api/v3/activity/history?since=${WEEK_MIN}&step=60`)),
+    // Plan metering covers the whole account: no space filter on totals.
+    api('GET', '/api/v3/ui/quotas/token-history'),
     api('GET', '/api/v3/ui/model-selection'),
     api('GET', '/api/v3/ui/tool-accounts'),
   ]);
@@ -402,7 +401,7 @@ async function readPopoverDetails() {
 }
 
 function drawRibbon() {
-  const usage = tokensByProvider(actLast, SLICES_WEEK);
+  const usage = tokensByProviderFromTotals(actLast, SLICES_WEEK);
   /** @type {Set<number>} */
   const manualOnlyIds = new Set(
     ((selLast && selLast.tool_accounts) || [])

@@ -11810,6 +11810,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/quotas/token-history:
+    get:
+      operationId: get_ui_quotas_token_history
+      summary: Get per-tool hourly token totals over the last seven days (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiPlanTokenHistoryResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/quotas/forecast:
     get:
       operationId: get_ui_quotas_forecast
@@ -49319,6 +49341,44 @@ components:
           type: string
         thread_count:
           type: integer
+    UiPlanTokenHistoryResponse:
+      description: planTokenHistoryResponse is the top-level token-history payload.
+      type: object
+      required:
+        - now
+        - start
+        - step_min
+        - tools
+      properties:
+        now:
+          type: string
+        start:
+          type: string
+        step_min:
+          type: integer
+        tools:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiPlanTokenTool'
+    UiPlanTokenTool:
+      description: planTokenTool is one tool entry of the token-history payload.
+      type: object
+      required:
+        - points
+        - tool
+      properties:
+        points:
+          type:
+            - array
+            - 'null'
+          items:
+            type: array
+            items:
+              type: number
+        tool:
+          type: string
     UiPreset:
       description: Preset is one preset row, as returned by the preset endpoints.
       type: object
@@ -49674,7 +49734,7 @@ components:
             - runs_out
             - unknown
     UiQuotaHistoryPoint:
-      description: QuotaHistoryPoint is one measurement of GET /api/v3/ui/quotas/history. utilization renders null when the row carried none; resets_at is null when the row had no reset.
+      description: QuotaHistoryPoint is one measurement of GET /api/v3/ui/quotas/history; null utilization or resets_at render as null.
       type: object
       required:
         - account_id

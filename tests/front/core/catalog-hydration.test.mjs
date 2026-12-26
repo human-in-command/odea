@@ -23,7 +23,7 @@ import {
 } from '../../../web/js/events/events-shared-pure.js';
 import { accountToolOptions } from '../../../web/js/plans/subscription-models-pure.js';
 import { shortTool } from '../../../web/js/activity/activity-pure.js';
-import { tokensByProvider } from '../../../web/js/plans/plan-metering.js';
+import { tokensByProviderFromTotals } from '../../../web/js/plans/plan-metering.js';
 
 afterEach(() => {
   resetCatalog();
@@ -100,12 +100,8 @@ test('hydrateCatalog updates TOOLS, PROVIDERS, ICONS, connectableTools and reset
 
   // Dynamic consumers read hydrated TOOLS without stale import-time snapshots.
   assert.equal(shortTool('nova'), 'Nova CLI');
-  const hist = {
-    start: '2026-12-20T00:00:00Z',
-    step_min: 60,
-    sessions: [{ tool: 'nova', slices: [{ start: '2026-12-20T00:00:00Z', input: 12, output: 8 }] }],
-  };
-  assert.deepEqual([...tokensByProvider(hist, 2).keys()], ['acme']);
+  const totals = { tools: [{ tool: 'nova', points: [[0, 20]] }] };
+  assert.deepEqual([...tokensByProviderFromTotals(totals, 2).keys()], ['acme']);
 
   // subscription-models-pure reads declared connectable from hydrated TOOLS.
   const opts = accountToolOptions(null).map((o) => o.value);

@@ -31,8 +31,7 @@ test('synthetic tool: network scene, activity, effort, plans', () => {
   assert.equal(A.shortTool('factice'), 'Fac');
   assert.equal(G.noHotEffortCause('factice'),
     'l’effort d’une session factice se pose à son lancement ; la relève le reprend tel quel');
-  const hist = { start: '2026-11-13T00:00:00Z', step_min: 60,
-    sessions: [{ tool: 'factice', slices: [{ t: '2026-11-13T00:00:00Z', input: 10, output: 5 }] }] };
-  assert.deepEqual([...F.tokensByProvider(hist, 3).keys()], ['acme']);
+  const totals = { tools: [{ tool: 'factice', points: [[0, 15]] }] };
+  assert.deepEqual([...F.tokensByProviderFromTotals(totals, 3).keys()], ['acme']);
 });
 
