@@ -8,6 +8,7 @@
  * @property {boolean} network
  * @property {number|string|null} thread
  * @property {boolean} [stream]
+ * @property {boolean} [newMessage]
  * @property {string[]} [families]
  * @property {number[]} [only]
  */
@@ -20,6 +21,7 @@
  * @property {boolean} [network]
  * @property {number|string|null} [thread]
  * @property {boolean} [stream]
+ * @property {boolean} [newMessage]
  */
 
 /**
@@ -48,6 +50,8 @@
  * @property {number} [minGapMs]
  * @property {() => number} [now]
  * @property {(fn: () => void, ms: number) => unknown} [setTimer]
+ * @property {(scope: ChangeScope|null|undefined) => boolean} [isUrgent]
+ * @property {() => boolean} [deferred]
  */
 
 /** @type {ChangeScope} */
@@ -185,7 +189,8 @@ export function mergeScopes(first, second) {
     ? [...new Set(acting.flatMap((s) => s.only || []))] : null;
   return { ...(families ? { families } : {}), ...(only ? { only } : {}), threads: a.threads || b.threads, pourtoi: a.pourtoi || b.pourtoi,
     sessions: a.sessions || b.sessions, network: a.network || b.network, thread,
-    ...(a.stream && b.stream ? { stream: true } : {}) };
+    ...(a.stream && b.stream ? { stream: true } : {}),
+    ...(a.newMessage || b.newMessage ? { newMessage: true } : {}) };
 }
 
 /** @param {ChangeScope|null|undefined} p @param {AffectedContext} [ctx] @returns {Set<string>} */
@@ -219,7 +224,7 @@ export function rereadDecision({ last, now, inFlight, minGapMs = REREAD_MIN_GAP_
 
 /** @param {RereadGateOptions} input @returns {{request: (s: ChangeScope|null|undefined) => Promise<void>|undefined}} */
 export function createRereadGate({ run, minGapMs = REREAD_MIN_GAP_MS, now = () => Date.now(),
-  setTimer = (fn, ms) => setTimeout(fn, ms) }) {
+  setTimer = (fn, ms) => setTimeout(fn, ms), isUrgent = () => false, deferred = () => false }) {
   /** @type {number|null} */
   let last = null;
   let inFlight = false;
@@ -232,7 +237,11 @@ export function createRereadGate({ run, minGapMs = REREAD_MIN_GAP_MS, now = () =
   /** @param {ChangeScope|null|undefined} scope */
   function request(scope) {
     if (!(scope && scope.stream)) return start();
-    const d = rereadDecision({ last, now: now(), inFlight, minGapMs });
+    // A deferred gate (hidden tab) reads nothing and keeps the scope pending (#2544).
+    if (deferred()) return undefined;
+    // An urgent scope (a new message on the open thread) skips the storm gap (#2544);
+    // a read in flight still blocks so requests never run concurrently.
+    const d = rereadDecision({ last, now: now(), inFlight, minGapMs: isUrgent(scope) ? 0 : minGapMs });
     if (d.run) return start();
     if (waiting) return undefined;
     waiting = true;

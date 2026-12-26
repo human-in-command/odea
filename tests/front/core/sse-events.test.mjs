@@ -37,6 +37,7 @@ test('parseChangeScope maps thread_id, session events, and falls back safely', (
     network: true,
     thread: 42,
     families: ['message'],
+    newMessage: true,
   });
 
   const sessScope = parseChangeScope(JSON.stringify({
@@ -263,4 +264,80 @@ test('createSseClient restores polling on transient drop after open and re-enabl
   es.emit('open');
   assert.deepEqual(sseStates, [true, false, true]);
   assert.equal(client.state().connected, true);
+});
+
+test('parseChangeScope marks only new-message events as urgent, and never a plain fallback', () => {
+  const mark = (type) => parseChangeScope(JSON.stringify({ type, payload: { thread_id: 5 } })).newMessage;
+  for (const type of ['message_created', 'message.created', 'request_created']) {
+    assert.equal(mark(type), true, type);
+  }
+  for (const type of ['receipt.updated', 'reaction_changed', 'request_status_changed',
+    'thread_state_changed', 'wakeup_scheduled', 'something.new']) {
+    assert.equal(mark(type), undefined, type);
+  }
+  assert.equal(parseChangeScope('not-json').newMessage, undefined);
+});
+
+test('a reconnect dispatches exactly one broad catch-up, never on first open', () => {
+  const es = makeFakeEventSource();
+  const dispatched = [];
+  const client = createSseClient({
+    createEventSource: () => es,
+    dispatchChange: (scope) => dispatched.push(scope),
+  });
+
+  client.start();
+  es.emit('open');
+  assert.equal(dispatched.length, 0);
+  es.emit('connected');
+  assert.equal(dispatched.length, 0);
+
+  es.emit('error');
+  es.emit('open');
+  assert.equal(dispatched.length, 1);
+  assert.deepEqual(dispatched[0], { threads: true, pourtoi: true, sessions: true, network: true, thread: '*' });
+  es.emit('connected');
+  assert.equal(dispatched.length, 1);
+});
+
+test('a change frame that reconnects the stream rereads itself, without a broad catch-up', () => {
+  const es = makeFakeEventSource();
+  const dispatched = [];
+  const client = createSseClient({
+    createEventSource: () => es,
+    dispatchChange: (scope) => dispatched.push(scope),
+  });
+
+  client.start();
+  es.emit('open');
+  es.emit('error');
+  es.emit('odea.change', { data: JSON.stringify({ type: 'message.created', payload: { thread_id: 9 } }) });
+  assert.equal(dispatched.length, 1);
+  assert.equal(dispatched[0].thread, 9);
+  es.emit('open');
+  assert.equal(dispatched.length, 1);
+});
+
+test('start() rebuilds a CLOSED stream and leaves a live one alone', () => {
+  let made = 0;
+  let es = null;
+  const client = createSseClient({
+    createEventSource: () => {
+      made += 1;
+      es = makeFakeEventSource();
+      es.readyState = 0;
+      return es;
+    },
+  });
+
+  assert.equal(client.start(), true);
+  assert.equal(client.start(), false);
+  assert.equal(made, 1);
+
+  es.readyState = 2;
+  const closed = es;
+  assert.equal(client.start(), true);
+  assert.equal(closed.isClosed(), true);
+  assert.equal(made, 2);
+  assert.equal(client.state().active, true);
 });

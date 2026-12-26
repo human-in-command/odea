@@ -6,7 +6,7 @@ import { appEl, busy, current, isPlatformAdmin, POLL_MS, setBadge,
 import { registerPoll, unregisterPoll } from './core/poll.js';
 import { viewNeedsFastBeat } from './core/poll-pure.js';
 import { startSse, stopSse } from './core/sse.js';
-import { createGuard, POLL_DELAY_MS, pollZone, set } from './core/core-pure.js';
+import { createGuard, POLL_DELAY_MS, pollZone, resumeTargets, set } from './core/core-pure.js';
 import { startUp } from './shell/startup-pure.js';
 import { canonicalPath, innerPath, isWindowFrame, pathFromHash, pathParts } from './core/paths-pure.js';
 import { isSameThreadPath } from './core/anchor-pure.js';
@@ -251,25 +251,29 @@ function stopPolling() {
   unregisterPoll('for-you');
 }
 
-window.addEventListener('odea:reprise', () => {
-  if (appEl.hidden) return;
-  verifyVersion();
+function backFromDowntime() {
+  // A closed stream (sleeping tab) or a missed frame is caught up from here (#2544).
+  startSse();
   refreshForYou();
   const view = currentView();
-  if (view && view !== 'pourtoi' && !busy($('#view-' + view))) {
+  if (!view) return;
+  const { openThread, screen } = resumeTargets(view);
+  if (openThread) followThread();
+  if (screen && !busy($('#view-' + view))) {
     refreshBadge();
     loadScreen(view, false);
   }
+}
+
+window.addEventListener('odea:reprise', () => {
+  if (appEl.hidden) return;
+  verifyVersion();
+  backFromDowntime();
 });
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || appEl.hidden) return;
-  refreshForYou();
-  const view = currentView();
-  if (view && view !== 'pourtoi' && !busy($('#view-' + view))) {
-    refreshBadge();
-    loadScreen(view, false);
-  }
+  backFromDowntime();
 });
 
 /** @param {AppUser | null | undefined} user */

@@ -340,6 +340,18 @@ export function createRaceTokens() {
   };
 }
 
+// What a return to the tab or a recovery from downtime refreshes, besides SSE and For You (#2544).
+// The open thread is followed even when the view is busy (focus in the composer),
+// unlike the screen reload, which waits for the view to be free.
+/**
+ * @param {string | null | undefined} view
+ * @returns {{ openThread: boolean, screen: boolean }}
+ */
+export function resumeTargets(view) {
+  if (!view || view === 'pourtoi') return { openThread: false, screen: false };
+  return { openThread: view === 'threads', screen: true };
+}
+
 /**
  * @param {string | null | undefined} iso
  * @returns {string}

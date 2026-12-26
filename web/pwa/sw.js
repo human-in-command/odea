@@ -757,6 +757,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(serveShell(event.request, filePath));
     return;
   }
+  // The SSE stream must bypass the SW: no respondWith keeps it on the network (#2544).
+  if (filePath === '/api/v3/ui/events') return;
   if (under(filePath, '/api') || under(filePath, '/v2'))
     // Network-only: never cache API responses.
     event.respondWith(fetch(event.request));

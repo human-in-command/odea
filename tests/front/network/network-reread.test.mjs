@@ -55,14 +55,23 @@ test('merged signals stay "stream" only when every one of them comes from the st
   assert.equal('stream' in C.mergeScopes(action, action), false);
 });
 
+test('merged scopes keep the new-message urgency when any side carries it', () => {
+  const calm = { threads: true, pourtoi: true, sessions: false, network: true, thread: 3, stream: true };
+  const urgent = { ...calm, newMessage: true };
+  assert.equal(C.mergeScopes(urgent, calm).newMessage, true);
+  assert.equal(C.mergeScopes(calm, urgent).newMessage, true);
+  assert.equal('newMessage' in C.mergeScopes(calm, calm), false);
+});
+
 const CP = await import(fileURLToPath(new URL('../../../web/js/core/change-pure.js', import.meta.url)));
 
-function fakeGate() {
+function fakeGate(gateOpts = {}) {
   const st = { now: 0, timers: [], runs: 0, release: null };
   const gate = CP.createRereadGate({
     run: () => { st.runs++; return new Promise((res) => { st.release = res; }); },
     now: () => st.now,
     setTimer: (fn, ms) => st.timers.push({ fn, at: st.now + ms }),
+    ...gateOpts,
   });
   st.gate = gate;
   st.advance = (ms) => {
@@ -110,4 +119,46 @@ test("the user's own actions read at once, without waiting", async () => {
   assert.equal(st.runs, 2);
   st.gate.request(null);
   assert.equal(st.runs, 3);
+});
+
+test('an urgent gate reads a new-message stream signal at once, right after a read', async () => {
+  const st = fakeGate({ isUrgent: (s) => Boolean(s.newMessage) });
+  st.gate.request({ stream: true });
+  st.release(); await Promise.resolve(); await Promise.resolve();
+  st.gate.request({ stream: true, newMessage: true });
+  assert.equal(st.runs, 2);
+  assert.equal(st.timers.length, 0);
+});
+
+test('an urgent gate never doubles a read in flight, and retries on release', async () => {
+  const st = fakeGate({ isUrgent: (s) => Boolean(s.newMessage) });
+  st.gate.request({ stream: true });
+  st.gate.request({ stream: true, newMessage: true });
+  assert.equal(st.runs, 1);
+  st.release(); await Promise.resolve(); await Promise.resolve();
+  st.advance(CP.REREAD_BUSY_RETRY_MS);
+  assert.equal(st.runs, 2);
+});
+
+test('without the isUrgent option, the storm gap still holds stream signals', async () => {
+  const st = fakeGate();
+  st.gate.request({ stream: true, newMessage: true });
+  st.release(); await Promise.resolve(); await Promise.resolve();
+  st.gate.request({ stream: true, newMessage: true });
+  assert.equal(st.runs, 1);
+  st.advance(CP.REREAD_MIN_GAP_MS);
+  assert.equal(st.runs, 2);
+});
+
+test('a deferred gate reads nothing while deferred, then reads on the next signal', async () => {
+  const st = fakeGate({ deferred: () => st.hidden });
+  st.hidden = true;
+  st.gate.request({ stream: true });
+  st.gate.request({ stream: true, newMessage: true });
+  assert.equal(st.runs, 0);
+  assert.equal(st.timers.length, 0);
+  st.hidden = false;
+  st.gate.request({ stream: true });
+  assert.equal(st.runs, 1);
+  st.release(); await Promise.resolve(); await Promise.resolve();
 });
