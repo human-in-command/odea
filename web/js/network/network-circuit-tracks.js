@@ -2,7 +2,7 @@
 
 import { fadeAt } from './network-circuit-tidy-pure.js';
 import { CIRCUIT_HUMAN, CIRCUIT_VIA, circuitRibbonOf, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, ringAcrossProfile, ringPerpProfile, trackHeat, trackLift, trackOpacity } from './network-circuit-tracks-pure.js';
-import { CIRCUIT_CROSS, CIRCUIT_GOLD_EDGE_DARK, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIGHT, CIRCUIT_GOLD_LIT, CIRCUIT_PROJECT_EDGE, CIRCUIT_SILVER_EDGE, CIRCUIT_SILVER_LIT, EDITORIAL_DARK_SLOTS } from './network-palette-pure.js';
+import { CIRCUIT_CROSS, CIRCUIT_GOLD_EDGE_DARK, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIGHT, CIRCUIT_GOLD_LIT, CIRCUIT_GOLD_SPEC, CIRCUIT_PROJECT_EDGE, CIRCUIT_SILVER_EDGE, CIRCUIT_SILVER_LIT, CIRCUIT_SILVER_SPEC, EDITORIAL_DARK_SLOTS } from './network-palette-pure.js';
 import { SLOT_COLORS } from '../core/tints-pure.js';
 import { lightSessionColor } from './network-view-colors-pure.js';
 import { repoG5 } from './network-g5-facts.js';
@@ -24,7 +24,7 @@ const TRACK_VERTEX = `uniform float uK; attribute vec2 aMove, aPerp; attribute f
     vView=cameraPosition-p; vCam=cameraPosition;
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); }`;
 
-const TRACK_FRAGMENT = `uniform float uR, uA, uShine, uLight; uniform vec3 uC, uHi, uEdge;
+const TRACK_FRAGMENT = `uniform float uR, uA, uShine, uLight; uniform vec3 uC, uHi, uEdge, uSpec;
   varying vec2 vG, vPerp; varying float vAcross; varying vec3 vView, vCam;
   float spotGlint(vec3 R, vec3 pW, vec3 sPos, float pwr){
     vec3 L=normalize(sPos-pW);
@@ -48,11 +48,11 @@ const TRACK_FRAGMENT = `uniform float uR, uA, uShine, uLight; uniform vec3 uC, u
       float studioSide=smoothstep(-0.35,0.75,R.z*0.65-R.x*0.48);
       float bevelZone=smoothstep(0.74,0.88,e)*(1.0-smoothstep(0.93,1.0,e));
       float rim=smoothstep(0.88,1.0,e);
-      vec3 valley=mix(uEdge,uC,0.34+0.34*studioSide+0.22*fresnel);
-      vec3 rich=mix(valley,uC*(uLight>0.5?1.04:1.10),clamp(broad*0.78+fresnel*0.25,0.0,1.0));
-      vec3 col=mix(rich,uHi,clamp((pow(broad,1.25)*0.52+hot*0.62+bevelZone*0.48*(studioSide+hot))*uShine,0.0,0.92));
-      float specCore=clamp((pow(hot,1.55)*0.90+bevelZone*hot*0.42)*uShine,0.0,1.0);
-      col=mix(col,mix(uHi,vec3(1.0),0.78),specCore);
+      vec3 valley=mix(uEdge,uC*(uLight>0.5?0.90:0.86),0.24+0.44*studioSide+0.22*fresnel);
+      vec3 rich=mix(valley,uC*(uLight>0.5?1.04:1.08),clamp(broad*0.82+fresnel*0.26,0.0,1.0));
+      vec3 col=mix(rich,uHi,clamp((pow(broad,1.25)*0.54+hot*0.58+bevelZone*0.50*(studioSide+hot))*uShine,0.0,0.92));
+      float specCore=clamp((pow(hot,1.55)*0.90+bevelZone*hot*0.44)*uShine,0.0,1.0);
+      col=mix(col,uSpec,specCore);
       trace=mix(col,uEdge*(uLight>0.5?0.74:0.62),rim*0.78*uShine);
       if(uShine>0.5&&uA>0.25){
         float fadeIn=clamp(uA/0.35,0.0,1.0);
@@ -68,7 +68,7 @@ const TRACK_FRAGMENT = `uniform float uR, uA, uShine, uLight; uniform vec3 uC, u
   }`;
 
 /** @param {any} V @param {number[]} points @param {any} color @param {number} opacity @param {number} order
- * @param {number[]} [moved] @param {{across?: number[], perp?: number[], hi?: any, edge?: any, shine?: number, light?: boolean}} [metal] */
+ * @param {number[]} [moved] @param {{across?: number[], perp?: number[], hi?: any, edge?: any, spec?: any, shine?: number, light?: boolean}} [metal] */
 function flat(V, points, color, opacity, order, moved, metal) {
   const geometry = new V.THREE.BufferGeometry();
   geometry.setAttribute('position', new V.THREE.Float32BufferAttribute(points, 3));
@@ -81,6 +81,7 @@ function flat(V, points, color, opacity, order, moved, metal) {
     uniforms: {
       uR: reveal, uK: glided, uC: { value: color },
       uHi: { value: metal?.hi || color }, uEdge: { value: metal?.edge || color },
+      uSpec: { value: metal?.spec || metal?.hi || color },
       uShine: { value: metal?.shine || 0 }, uLight: { value: metal?.light ? 1 : 0 },
       uA: { get value() { return material.opacity; } },
     },
@@ -117,12 +118,15 @@ function trackLook(V, light, mine, cross, way, heat, base) {
   if (!light && way >= 0) color.lerp(new V.THREE.Color(mine ? CIRCUIT_GOLD_LIT : '#ffffff'), trackLift(way, heat));
   const hi = mine ? new V.THREE.Color(CIRCUIT_GOLD_LIT)
     : cross ? new V.THREE.Color(light ? CIRCUIT_SILVER_LIT.light : CIRCUIT_SILVER_LIT.dark)
-      : new V.THREE.Color('#' + color.getHexString()).lerp(new V.THREE.Color('#ffffff'), light ? 0.46 : 0.65);
+      : new V.THREE.Color('#' + color.getHexString()).lerp(new V.THREE.Color('#ffffff'), light ? 0.42 : 0.56);
+  const spec = mine ? new V.THREE.Color(light ? CIRCUIT_GOLD_SPEC.light : CIRCUIT_GOLD_SPEC.dark)
+    : cross ? new V.THREE.Color(light ? CIRCUIT_SILVER_SPEC.light : CIRCUIT_SILVER_SPEC.dark)
+      : new V.THREE.Color('#' + color.getHexString()).lerp(new V.THREE.Color('#ffffff'), light ? 0.56 : 0.72);
   const edge = mine ? new V.THREE.Color(light ? CIRCUIT_GOLD_LIGHT.edge : CIRCUIT_GOLD_EDGE_DARK)
     : cross ? new V.THREE.Color(light ? CIRCUIT_SILVER_EDGE.light : CIRCUIT_SILVER_EDGE.dark)
-      : new V.THREE.Color('#' + color.getHexString()).lerp(new V.THREE.Color(light ? CIRCUIT_PROJECT_EDGE.light : CIRCUIT_PROJECT_EDGE.dark), 0.44);
+      : new V.THREE.Color('#' + color.getHexString()).lerp(new V.THREE.Color(light ? CIRCUIT_PROJECT_EDGE.light : CIRCUIT_PROJECT_EDGE.dark), 0.48);
   const shine = mine || cross ? (way < 0 ? 0.42 : 1.0) : (way < 0 ? 0.25 : 0.68);
-  return { color, hi, edge, shine, light };
+  return { color, hi, edge, spec, shine, light };
 }
 
 /** @param {(look: any, a: number, o: number, p: string, pts: number[], acr: number[], prp: number[], mov: number[]) => void} add
@@ -144,7 +148,7 @@ export function circuitTracks(g, V, { forward, said }) {
   const P = paletteScene(), light = P.clair, me = theHuman(), tint = projectTints(g, V);
   const readCss = (/** @type {string} */ name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const paper = new V.THREE.Color(P.fond || readCss('--view-ground')), ringed = g.circuitRinged = new Set(), glide = g.circuitGlide;
-  /** @type {Map<string, {color: any, hi: any, edge: any, shine: number, light: boolean, opacity: number, order: number, phase: string, points: number[], across: number[], perp: number[], moved: number[]}>} */ const out = new Map();
+  /** @type {Map<string, {color: any, hi: any, edge: any, spec: any, shine: number, light: boolean, opacity: number, order: number, phase: string, points: number[], across: number[], perp: number[], moved: number[]}>} */ const out = new Map();
   const add = (/** @type {any} */ look, /** @type {number} */ opacity, /** @type {number} */ order, /** @type {string} */ phase, /** @type {number[]} */ points, /** @type {number[]} */ across, /** @type {number[]} */ perp, /** @type {number[]} */ moved) => {
     const key = `${look.color.getHexString()}|${look.hi.getHexString()}|${opacity}|${order}|${phase}|${look.shine}`;
     const lot = out.get(key) || { ...look, opacity, order, phase, points: [], across: [], perp: [], moved: [] };
@@ -183,8 +187,8 @@ export function circuitTracks(g, V, { forward, said }) {
     for (const { track: t, trunk } of shown) {
       const endTo = glide ? to.tracks.find((/** @type {any} */ o) => o.end === t.end) : null;
       const otherId = !laid.pad ? ends.find((e) => e !== t.end) || '' : '';
-      notePad(t.end, t.points[0], endTo?.points[0], look, way < 0 ? BACK.ring : 1, way < 0 ? BACK.hole : 1, prio, phase);
-      if (otherId) notePad(otherId, t.points.at(-1), endTo?.points.at(-1), look, way < 0 ? BACK.ring : 1, way < 0 ? BACK.hole : 1, prio, phase);
+      notePad(t.end, t.points[0], endTo?.points[0], look, way < 0 ? BACK.ring : 1, 1, prio, phase);
+      if (otherId) notePad(otherId, t.points.at(-1), endTo?.points.at(-1), look, way < 0 ? BACK.ring : 1, 1, prio, phase);
       if (glide) {
         const pts = trunk || t.points, nxt = trunk ? endTo?.drawn : endTo?.points;
         const rb = ribbonOf(pts, width, THREAD_LIFT), prof = circuitRibbonOf(pts, width, THREAD_LIFT);
@@ -235,7 +239,7 @@ export function circuitTracks(g, V, { forward, said }) {
   if (glide) glide.faded = [];
   const meshes = [...out.values()].sort((a, b) => a.order - b.order || a.opacity - b.opacity).map((d, i) => {
     const mesh = flat(V, d.points, d.color, d.opacity, d.order + i * 0.001, glide ? d.moved : undefined,
-      { across: d.across, perp: d.perp, hi: d.hi, edge: d.edge, shine: d.shine, light: d.light });
+      { across: d.across, perp: d.perp, hi: d.hi, edge: d.edge, spec: d.spec, shine: d.shine, light: d.light });
     if (glide && d.phase !== 'kept') glide.faded.push({ material: mesh.material, base: d.opacity, phase: d.phase });
     return mesh;
   });

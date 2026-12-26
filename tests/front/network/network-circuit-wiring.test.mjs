@@ -235,9 +235,17 @@ test('metallic chamfer shader binds aPerp and cameraPosition-reactive vView on t
     assert.match(m.material.vertexShader, /cameraPosition/);
     assert.match(m.material.fragmentShader, /vView/);
     assert.doesNotMatch(m.material.fragmentShader, /\bsin\s*\(/, 'smooth machined metal without periodic sin waves');
+    assert.match(m.material.fragmentShader, /mix\(col,uSpec,specCore\)/);
+    assert.doesNotMatch(m.material.fragmentShader, /mix\(uHi,vec3\(1\.0\)/, 'F0 specular tint uses uSpec rather than hardcoded white');
     assert.equal(m.material.uniforms.uShine.value, 1);
+    const sp = m.material.uniforms.uSpec.value;
+    assert.ok(sp.r - sp.b >= 100, `gold uSpec stays warm gold (${sp.getHexString()})`);
   }
   assert.ok(padMask && footMask, 'paper masks emitted beneath tower pads and human base');
+  assert.equal(padMask.material.opacity, 1, 'tower pad mask stays opaque');
+  const dimMeshes = circuitTracks(graph, V, { forward: () => -1, said: () => 0 });
+  const dimPadMask = dimMeshes.find((m) => Math.round(m.renderOrder * 10) === 12);
+  assert.equal(dimPadMask.material.opacity, 1, 'tower pad mask remains opaque when dimmed on hover');
   const pos = ringMesh.geometry.attributes.position.array;
   const radii = [];
   for (let i = 0; i < pos.length; i += 3) radii.push(Math.hypot(pos[i] - 50, pos[i + 2]));

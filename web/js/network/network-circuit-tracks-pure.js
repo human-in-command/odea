@@ -86,12 +86,24 @@ export function dedupeTrackWays(items) {
       if (!info) continue;
       const forward = info.tB >= info.tA;
       const lo = Math.min(info.tA, info.tB), hi = Math.max(info.tA, info.tB);
-      const used = lineSpans.get(info.key) || [];
+      const used = [...(lineSpans.get(info.key) || [])];
+      for (const seg of claimed) {
+        const dx = seg.b.x - seg.a.x, dz = seg.b.z - seg.a.z, slen = Math.hypot(dx, dz);
+        if (slen < 1e-4) continue;
+        const tx = dx / slen, tz = dz / slen;
+        if (Math.abs(info.ux * tx + info.uz * tz) < 0.992) continue;
+        const midX = (a.x + b.x) * 0.5, midZ = (a.z + b.z) * 0.5;
+        const lat = Math.abs((midX - seg.a.x) * -tz + (midZ - seg.a.z) * tx);
+        if (lat > Math.max(item.width, seg.width) * 0.45) continue;
+        const p0 = seg.a.x * info.ux + seg.a.z * info.uz, p1 = seg.b.x * info.ux + seg.b.z * info.uz;
+        used.push([Math.min(p0, p1), Math.max(p0, p1)]);
+      }
       const kept = subtractIntervals(lo, hi, used);
       if (!forward) kept.reverse();
+      const ownUsed = lineSpans.get(info.key) || [];
       for (const [k0, k1] of kept) {
-        used.push([k0, k1]);
-        lineSpans.set(info.key, used);
+        ownUsed.push([k0, k1]);
+        lineSpans.set(info.key, ownUsed);
         const s0 = ((forward ? k0 : k1) - info.tA) / (info.tB - info.tA);
         const s1 = ((forward ? k1 : k0) - info.tA) / (info.tB - info.tA);
         const p0 = { x: a.x + (b.x - a.x) * s0, z: a.z + (b.z - a.z) * s0 };
@@ -132,6 +144,7 @@ function junctionOffsets(pEnd, u, n, rb, segLen, trunks) {
     if (dotU < 0) { nx = -nx; nz = -nz; dotU = -dotU; }
     if (dotU < 0.25 || dotU <= bestAbs) continue;
     const dotN = n.x * nx + n.z * nz, dotT = n.x * tx + n.z * tz, uDotT = u.x * tx + u.z * tz, rt = seg.width / 2;
+    const target = Math.max(0, rt - 0.5);
     const cap = Math.min(segLen * 0.9, seg.width * 1.5);
     const clampSide = (/** @type {number} */ s, /** @type {number} */ side) => {
       let c = Math.max(-cap, Math.min(0, s));
@@ -143,7 +156,7 @@ function junctionOffsets(pEnd, u, n, rb, segLen, trunks) {
       return c;
     };
     bestAbs = dotU;
-    bestS = [clampSide((-rt - rb * dotN) / dotU, 1), clampSide((-rt + rb * dotN) / dotU, -1)];
+    bestS = [clampSide((-target - rb * dotN) / dotU, 1), clampSide((-target + rb * dotN) / dotU, -1)];
   }
   return bestS;
 }

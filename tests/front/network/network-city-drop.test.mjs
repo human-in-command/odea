@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { bodyOf, dropLight, dropOf, dropWidth, heldOf, shadeAt } from '../../../web/js/network/network-city-drop-pure.js';
+import { CIRCUIT_HELD, bodyOf, dropLight, dropOf, dropWidth, heldOf, shadeAt } from '../../../web/js/network/network-city-drop-pure.js';
 
 const way = [{ x: 0, y: 1, z: 0 }, { x: 200, y: 1, z: 0 }, { x: 200, y: 1, z: 200 }];
 const xs = (s) => s.points.filter((_, i) => i % 3 === 0), zs = (s) => s.points.filter((_, i) => i % 3 === 2);
@@ -55,4 +55,8 @@ test('a held light lies flat over its round, and its crown swells with the pulse
   assert.deepEqual([low, high].map((l) => Math.max(...l.crown.alphas)), [0.45, 0.95]);
   assert.equal(Math.min(...high.crown.alphas), 0);
   for (const s of Object.values(high)) assert.ok(s.points.every((v, i) => (i % 3 === 1 ? v === 1.3 + 0.3 : Number.isFinite(v))));
+  const cHigh = heldOf(at, 1, CIRCUIT_HELD, 48);
+  assert.deepEqual([span(cHigh.hole), span(cHigh.heart), span(cHigh.crown)],
+    [[0, 3], [0, 2.1], [4.8, 12.2]], 'Circuit held halo scales to 4.8 via');
+  assert.equal(cHigh.crown.alphas.length, 48 * 6, '48-sided smooth Circuit held halo');
 });

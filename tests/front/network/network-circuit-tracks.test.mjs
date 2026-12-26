@@ -50,20 +50,22 @@ test('the human\'s ground tracks are a luminous warm gold and cross-repo agent t
   }
 });
 
-test('dedupeTrackWays eliminates overlapping shared trunks and preserves split branches', () => {
+test('dedupeTrackWays eliminates overlapping shared trunks, parallel glued flaps, and preserves split branches', () => {
   const t1 = { way: [{ x: 0, z: 0 }, { x: 44, z: 0 }], width: 5, priority: 100 };
   const t2 = { way: [{ x: 0, z: 0 }, { x: 22, z: 0 }, { x: 33, z: 11 }], width: 3, priority: 90 };
   const t3 = { way: [{ x: 0, z: 0 }, { x: 22, z: 0 }, { x: 33, z: -11 }], width: 3, priority: 80 };
-  const res = dedupeTrackWays([t1, t2, t3]);
+  const flap = { way: [{ x: 10, z: 1.5 }, { x: 30, z: 1.5 }], width: 5, priority: 70 };
+  const res = dedupeTrackWays([t1, t2, t3, flap]);
   assert.equal(res[0].ways.length, 1);
   assert.deepEqual(res[0].ways[0], [{ x: 0, z: 0 }, { x: 44, z: 0 }]);
   assert.equal(res[1].ways.length, 1);
   assert.deepEqual(res[1].ways[0], [{ x: 22, z: 0 }, { x: 33, z: 11 }]);
   assert.equal(res[2].ways.length, 1);
   assert.deepEqual(res[2].ways[0], [{ x: 22, z: 0 }, { x: 33, z: -11 }]);
+  assert.equal(res[3].ways.length, 0, 'parallel flap within 0.45 * width is deduplicated');
 });
 
-test('circuitRibbonOf clips branch ends flush on the trunk edge without square overhangs', () => {
+test('circuitRibbonOf welds branch ends slightly inside trunk edge without square overhangs', () => {
   const trunks = [{ a: { x: -40, z: 0 }, b: { x: 40, z: 0 }, width: 6 }];
   const branch = [{ x: -20, z: 20 }, { x: 0, z: 0 }];
   const { points, across, perp } = circuitRibbonOf(branch, 4, 1.3, trunks);
@@ -74,8 +76,8 @@ test('circuitRibbonOf clips branch ends flush on the trunk edge without square o
     assert.ok(Math.abs(Math.hypot(perp[i], perp[i + 1]) - 1) < 1e-6);
     assert.ok(Math.abs(perp[i] * 1 + perp[i + 1] * -1) < 1e-6, 'perp is orthogonal to segment (-20,20)->(0,0)');
   }
-  const endZs = [points[8], points[14], points[17]];
-  for (const z of endZs) assert.ok(z >= 3 - 1e-6, `branch end z=${z} stays on or outside trunk edge z=3`);
+  const endZs = [points[8], points[11], points[17]];
+  for (const z of endZs) assert.ok(z >= 2.4 && z <= 3.1, `branch end z=${z} welds 0.5 inside trunk edge z=3`);
   assert.deepEqual(ringAcrossProfile(6), [1, -1, 1, 1, -1, -1]);
   const radial = ringPerpProfile(4);
   assert.equal(radial.length, 48);
