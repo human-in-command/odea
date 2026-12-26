@@ -29,8 +29,8 @@ func (e *returnGuardEphemeral) GetPresences(context.Context, []int64) (map[int64
 func setupReturnGuardHarness(t *testing.T, doneAt, retAt time.Time) (*wakeTestHarness, *stubClock, domain.Actor) {
 	t.Helper()
 	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
-	h.repo.lot1aOrchRepo.autoCfg = domain.UserAutoSuccessorConfig{Enabled: true, Threshold: 300000}
-	h.repo.lot1aOrchRepo.recentReturns = map[int64]domain.SuccessorRecentReturn{
+	h.repo.autoCfg = domain.UserAutoSuccessorConfig{Enabled: true, Threshold: 300000}
+	h.repo.recentReturns = map[int64]domain.SuccessorRecentReturn{
 		h.sess.ID: {DoneAt: &doneAt, ReturnedAt: &retAt},
 	}
 	h.svc.stores.HandoffRelay = agoraLaunchedGuardRelay{HandoffRelayRepository: h.svc.stores.HandoffRelay}
