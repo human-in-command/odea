@@ -84,6 +84,9 @@ type conversation struct {
 	// ReadTokens never returns less per counter (monotone, rule 5) even if
 	// the transcript is truncated. In memory only. Guarded by Agent.mu.
 	reportedFloor contract.Tokens
+	// tokensCache: last ReadTokens result and transcript/confirmed keys for
+	// O(1) cache hits when nothing changed. In memory only. Guarded by Agent.mu.
+	tokensCache tokensReadCache
 	// the `agy acp` server held for this conversation, the state of its in-flight
 	// prompt, and its detached relay persisted on disk.
 	acp             acpEngine

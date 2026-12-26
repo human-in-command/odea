@@ -152,7 +152,7 @@ func (a *Agent) busyForDelivery(c *conversation) bool {
 
 	ts := transcriptState{lastStep: -1}
 	if path != "" {
-		ts, _ = a.readTranscript(path)
+		ts = a.readTranscriptState(path)
 	}
 	if occ {
 		// A zombie session/prompt (no ACP progress, no transcript advance)
@@ -219,7 +219,7 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 
 	ts := transcriptState{lastStep: -1}
 	if path != "" {
-		ts, _ = a.readTranscript(path)
+		ts = a.readTranscriptState(path)
 	}
 	if occ {
 		// Same zombie-turn expiry as busyForDelivery: an expired turn reads
@@ -273,6 +273,98 @@ func (a *Agent) readInTurnActivityWith(c *conversation, since, turnEnded string,
 	return contract.Activity{State: contract.ActivityWorking, Detail: "tour", Since: since}
 }
 
+type tokensConfirmedKey struct {
+	hasTokens  bool
+	input      int64
+	output     int64
+	cacheRead  int64
+	cacheWrite int64
+	turns      int64
+	withCW     bool
+	hasReq     bool
+	requests   int64
+	hasLCS     bool
+	lcs        int
+	hasTES     bool
+	tes        int
+}
+
+type tokensReadCache struct {
+	valid     bool
+	conv      string
+	resetVer  uint64
+	stepsVer  uint64
+	floor     int
+	confirmed tokensConfirmedKey
+	nilResult bool
+	result    contract.Tokens
+}
+
+func confirmedKeyFor(c *conversation) tokensConfirmedKey {
+	k := tokensConfirmedKey{}
+	if c.Tokens != nil {
+		k.hasTokens = true
+		k.input = c.Tokens.Input
+		k.output = c.Tokens.Output
+		k.cacheRead = c.Tokens.CacheRead
+		k.cacheWrite = c.Tokens.CacheWrite
+		k.turns = c.Tokens.Turns
+		k.withCW = c.Tokens.WithCacheWrite
+		if c.Tokens.Requests != nil {
+			k.hasReq = true
+			k.requests = *c.Tokens.Requests
+		}
+	}
+	if c.LastConfirmedStep != nil {
+		k.hasLCS = true
+		k.lcs = *c.LastConfirmedStep
+	}
+	if c.TurnEndStep != nil {
+		k.hasTES = true
+		k.tes = *c.TurnEndStep
+	}
+	return k
+}
+
+func knownConfirmedFloor(c *conversation) (int, bool) {
+	if c.LastConfirmedStep != nil {
+		return *c.LastConfirmedStep, true
+	}
+	if c.Tokens != nil && c.Tokens.Turns > 0 {
+		if c.TurnEndStep != nil {
+			return *c.TurnEndStep, true
+		}
+		return 0, false
+	}
+	return -1, true
+}
+
+func clampReportedFloor(c *conversation, t contract.Tokens) contract.Tokens {
+	if t.Input < c.reportedFloor.Input {
+		t.Input = c.reportedFloor.Input
+	}
+	if t.Output < c.reportedFloor.Output {
+		t.Output = c.reportedFloor.Output
+	}
+	if t.CacheRead < c.reportedFloor.CacheRead {
+		t.CacheRead = c.reportedFloor.CacheRead
+	}
+	if t.CacheWrite < c.reportedFloor.CacheWrite {
+		t.CacheWrite = c.reportedFloor.CacheWrite
+	}
+	if c.reportedFloor.WithCacheWrite {
+		t.WithCacheWrite = true
+	}
+	if c.reportedFloor.WithRequests {
+		t.WithRequests = true
+	}
+	if t.Requests < c.reportedFloor.Requests {
+		t.Requests = c.reportedFloor.Requests
+	}
+	c.reportedFloor = t
+	return t
+}
+
 // ReadTokens: contract.ReadsTokens — the confirmed total of finished turns
 // plus the counters of transcript steps still in flight (step_index above the
 // confirmed floor), accumulated across reads: confirmed + inFlight(steps >
@@ -290,15 +382,35 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 		return nil, nil
 	}
 	conv := c.Conversation
+	cache := c.tokensCache
+	knownFloor, hasKnownFloor := knownConfirmedFloor(c)
+	legacyReqUnknown := c.Tokens != nil && c.Tokens.Requests == nil && c.Tokens.Turns > 0
 	a.mu.Unlock()
 
-	var observed map[int]geminiStepTokens
+	var obs transcriptTokenSnap
 	if conv != "" {
-		observed, _, _ = a.readTranscriptSteps(conv)
+		useUnchanged := cache.valid && cache.conv == conv
+		useDelta := useUnchanged && hasKnownFloor && !legacyReqUnknown
+		obs = a.readTranscriptTokens(conv, useUnchanged, useDelta, cache.resetVer, cache.stepsVer, knownFloor)
 	}
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	confirmed := confirmedKeyFor(c)
+	sameConv := c.Conversation == conv
+	if sameConv && c.tokensCache.valid && c.tokensCache.conv == conv &&
+		c.tokensCache.confirmed == confirmed &&
+		(conv == "" || (obs.unchanged && obs.resetVer == c.tokensCache.resetVer && obs.stepsVer == c.tokensCache.stepsVer)) {
+		if c.tokensCache.nilResult {
+			return nil, nil
+		}
+		t := c.tokensCache.result
+		return &t, nil
+	}
+	return reconcileTokensLocked(c, conv, sameConv, confirmed, obs)
+}
+
+func reconcileTokensLocked(c *conversation, conv string, sameConv bool, confirmed tokensConfirmedKey, obs transcriptTokenSnap) (*contract.Tokens, error) {
 	// Start from the confirmed totals (from finished turns).
 	var t contract.Tokens
 	if c.Tokens != nil {
@@ -329,8 +441,8 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 		// persists a stepBefore baseline when the next turn starts).
 		if c.TurnEndStep != nil {
 			floor = *c.TurnEndStep
-		} else if c.Conversation == conv {
-			for step := range observed {
+		} else if sameConv {
+			for step := range obs.steps {
 				if step > floor {
 					floor = step
 				}
@@ -341,9 +453,9 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	// the historical transcript up to the confirmed floor, not from zero. If
 	// the transcript is absent/empty or the conversation changed, leave
 	// WithRequests false (unknown, never zero).
-	if c.Tokens != nil && c.Tokens.Requests == nil && c.Tokens.Turns > 0 && c.Conversation == conv && len(observed) > 0 {
+	if c.Tokens != nil && c.Tokens.Requests == nil && c.Tokens.Turns > 0 && sameConv && len(obs.steps) > 0 {
 		t.WithRequests = true
-		for step := range observed {
+		for step := range obs.steps {
 			if step <= floor {
 				t.Requests++
 			}
@@ -351,13 +463,27 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	}
 	// Merge the newly observed steps into the accumulator (same conversation
 	// only: a re-attach during the unlocked read discards this round's merge).
-	if c.Conversation == conv && len(observed) > 0 {
-		if c.inFlightSteps == nil {
-			c.inFlightSteps = map[int]geminiStepTokens{}
-		}
-		for step, tk := range observed {
-			if step > floor {
-				c.inFlightSteps[step] = tk
+	if sameConv {
+		switch {
+		case obs.incremental:
+			if len(obs.deltas) > 0 {
+				if c.inFlightSteps == nil {
+					c.inFlightSteps = map[int]geminiStepTokens{}
+				}
+				for _, d := range obs.deltas {
+					if d.step > floor {
+						c.inFlightSteps[d.step] = d.tk
+					}
+				}
+			}
+		case !obs.unchanged && len(obs.steps) > 0 && obs.maxPlanStep > floor:
+			if c.inFlightSteps == nil {
+				c.inFlightSteps = map[int]geminiStepTokens{}
+			}
+			for step, tk := range obs.steps {
+				if step > floor {
+					c.inFlightSteps[step] = tk
+				}
 			}
 		}
 	}
@@ -369,32 +495,23 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 			t.Requests++
 		}
 	}
-	// Monotone floor: never report less than a previous read.
-	if t.Input < c.reportedFloor.Input {
-		t.Input = c.reportedFloor.Input
+	t = clampReportedFloor(c, t)
+	nilResult := c.Tokens == nil && t.Input == 0 && t.Output == 0 && t.CacheRead == 0 && t.CacheWrite == 0 && t.Requests == 0
+	if sameConv && !obs.transient {
+		c.tokensCache = tokensReadCache{
+			valid:     true,
+			conv:      conv,
+			resetVer:  obs.resetVer,
+			stepsVer:  obs.stepsVer,
+			floor:     floor,
+			confirmed: confirmed,
+			nilResult: nilResult,
+			result:    t,
+		}
+	} else {
+		c.tokensCache.valid = false
 	}
-	if t.Output < c.reportedFloor.Output {
-		t.Output = c.reportedFloor.Output
-	}
-	if t.CacheRead < c.reportedFloor.CacheRead {
-		t.CacheRead = c.reportedFloor.CacheRead
-	}
-	if t.CacheWrite < c.reportedFloor.CacheWrite {
-		t.CacheWrite = c.reportedFloor.CacheWrite
-	}
-	if c.reportedFloor.WithCacheWrite {
-		t.WithCacheWrite = true
-	}
-	if c.reportedFloor.WithRequests {
-		t.WithRequests = true
-	}
-	if t.Requests < c.reportedFloor.Requests {
-		t.Requests = c.reportedFloor.Requests
-	}
-	c.reportedFloor = t
-	// Nothing counted yet (no confirmed totals, no live step counters): nothing
-	// to report (nil), as before the incremental reading.
-	if c.Tokens == nil && t.Input == 0 && t.Output == 0 && t.CacheRead == 0 && t.CacheWrite == 0 && t.Requests == 0 {
+	if nilResult {
 		return nil, nil
 	}
 	return &t, nil

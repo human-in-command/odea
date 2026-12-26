@@ -13,7 +13,29 @@ import (
 	"time"
 )
 
-const transcriptTailCheck = 64
+const (
+	transcriptTailCheck = 64
+	maxStepDeltas       = 128
+)
+
+type stepTokenDelta struct {
+	ver  uint64
+	step int
+	tk   geminiStepTokens
+}
+
+type transcriptTokenSnap struct {
+	unchanged   bool
+	incremental bool
+	transient   bool
+	known       bool
+	lastStep    int
+	maxPlanStep int
+	resetVer    uint64
+	stepsVer    uint64
+	deltas      []stepTokenDelta
+	steps       map[int]geminiStepTokens
+}
 
 type transcriptToolCall struct {
 	Name string `json:"name"`
@@ -47,6 +69,10 @@ type transcriptSnapshot struct {
 	tail        []byte
 	state       transcriptState
 	steps       map[int]geminiStepTokens
+	stepsShared bool
+	resetVer    uint64
+	stepsVer    uint64
+	maxPlanStep int
 	inProgress  bool
 	turnStart   string
 	endAt       string
@@ -56,8 +82,12 @@ type transcriptSnapshot struct {
 }
 
 type transcriptCursor struct {
-	mu   sync.Mutex
-	snap transcriptSnapshot
+	mu           sync.Mutex
+	snap         transcriptSnapshot
+	ver          uint64
+	resetVer     uint64
+	deltasMinVer uint64
+	deltas       []stepTokenDelta
 }
 
 // parseTranscriptString (pure): parses a transcript snippet using the same
@@ -83,7 +113,10 @@ func transcriptStepTokens(queue string) (map[int]geminiStepTokens, bool) {
 }
 
 func emptyTranscriptSnapshot() transcriptSnapshot {
-	return transcriptSnapshot{state: transcriptState{lastStep: -1}}
+	return transcriptSnapshot{
+		state:       transcriptState{lastStep: -1},
+		maxPlanStep: -1,
+	}
 }
 
 func parseTranscriptEntry(raw []byte) (transcriptEntry, bool) {
@@ -131,9 +164,15 @@ func (s *transcriptSnapshot) applyEntry(l transcriptEntry, steps *map[int]gemini
 		}
 	}
 	if l.Type == "PLANNER_RESPONSE" {
+		if *l.StepIndex > s.maxPlanStep {
+			s.maxPlanStep = *l.StepIndex
+		}
 		if *steps == nil {
-			*steps = maps.Clone(s.steps)
-			if *steps == nil {
+			if s.steps != nil && !s.stepsShared {
+				*steps = s.steps
+			} else if s.steps != nil {
+				*steps = maps.Clone(s.steps)
+			} else {
 				*steps = map[int]geminiStepTokens{}
 			}
 		}
@@ -229,7 +268,31 @@ func (s *transcriptSnapshot) matches(st os.FileInfo) bool {
 		time.Since(st.ModTime()) >= 100*time.Millisecond
 }
 
-func (s *transcriptSnapshot) appendCompleteLine(line, headBuf, tailBuf []byte, steps *map[int]geminiStepTokens) ([]byte, []byte) {
+func (c *transcriptCursor) reset() {
+	if c.resetVer > 0 && c.snap.info == nil && c.snap.offset == 0 && !c.snap.state.known {
+		return
+	}
+	c.resetVer++
+	c.ver++
+	c.deltas = c.deltas[:0]
+	c.deltasMinVer = c.ver
+	c.snap = emptyTranscriptSnapshot()
+	c.snap.resetVer = c.resetVer
+	c.snap.stepsVer = c.ver
+}
+
+func (c *transcriptCursor) recordStepDelta(step int, tk geminiStepTokens) {
+	c.ver++
+	c.deltas = append(c.deltas, stepTokenDelta{ver: c.ver, step: step, tk: tk})
+	if len(c.deltas) > maxStepDeltas {
+		drop := len(c.deltas) - maxStepDeltas
+		c.deltasMinVer = c.deltas[drop-1].ver
+		copy(c.deltas, c.deltas[drop:])
+		c.deltas = c.deltas[:maxStepDeltas]
+	}
+}
+
+func (s *transcriptSnapshot) appendCompleteLine(line, headBuf, tailBuf []byte, steps *map[int]geminiStepTokens, onPlan func(int, geminiStepTokens)) ([]byte, []byte) {
 	if len(headBuf) < transcriptTailCheck {
 		need := min(transcriptTailCheck-len(headBuf), len(line))
 		headBuf = append(headBuf, line[:need]...)
@@ -237,11 +300,15 @@ func (s *transcriptSnapshot) appendCompleteLine(line, headBuf, tailBuf []byte, s
 	tailBuf = shiftTail(tailBuf, line)
 	if l, ok := parseTranscriptEntry(line); ok {
 		s.applyEntry(l, steps)
+		if l.Type == "PLANNER_RESPONSE" && onPlan != nil {
+			onPlan(*l.StepIndex, (*steps)[*l.StepIndex])
+		}
 	}
 	return headBuf, tailBuf
 }
 
-func (s *transcriptSnapshot) consume(f *os.File, st os.FileInfo) []byte {
+func (c *transcriptCursor) consume(f *os.File, st os.FileInfo) []byte {
+	s := &c.snap
 	var nextSteps map[int]geminiStepTokens
 	var tailing []byte
 	headBuf := append([]byte(nil), s.head...)
@@ -256,7 +323,7 @@ func (s *transcriptSnapshot) consume(f *os.File, st os.FileInfo) []byte {
 				tailing = line
 			} else {
 				committed += int64(len(line))
-				headBuf, tailBuf = s.appendCompleteLine(line, headBuf, tailBuf, &nextSteps)
+				headBuf, tailBuf = s.appendCompleteLine(line, headBuf, tailBuf, &nextSteps, c.recordStepDelta)
 			}
 		}
 		if err != nil {
@@ -265,6 +332,8 @@ func (s *transcriptSnapshot) consume(f *os.File, st os.FileInfo) []byte {
 	}
 	if nextSteps != nil {
 		s.steps = nextSteps
+		s.stepsShared = false
+		s.stepsVer = c.ver
 	}
 	s.offset += committed
 	s.size = st.Size()
@@ -276,19 +345,72 @@ func (s *transcriptSnapshot) consume(f *os.File, st os.FileInfo) []byte {
 	return tailing
 }
 
-func (s transcriptSnapshot) withTailing(tailing []byte, modTime time.Time) (transcriptState, map[int]geminiStepTokens) {
+func (s transcriptSnapshot) withTailing(tailing []byte, modTime time.Time) (transcriptState, map[int]geminiStepTokens, int, bool) {
 	if len(tailing) > 0 {
 		if l, ok := parseTranscriptEntry(tailing); ok {
+			s.stepsShared = true
 			var tmpSteps map[int]geminiStepTokens
 			s.applyEntry(l, &tmpSteps)
 			s.finalizeState(modTime)
 			if tmpSteps != nil {
-				return s.state, tmpSteps
+				return s.state, tmpSteps, s.maxPlanStep, true
 			}
-			return s.state, s.steps
+			return s.state, s.steps, s.maxPlanStep, false
 		}
 	}
-	return s.state, s.steps
+	return s.state, s.steps, s.maxPlanStep, false
+}
+
+func (a *Agent) readTranscriptLocked(cur *transcriptCursor, path string) ([]byte, bool) {
+	st, err := os.Stat(path)
+	if err != nil {
+		cur.reset()
+		return nil, false
+	}
+	if cur.snap.matches(st) {
+		return nil, false
+	}
+
+	f, err := os.Open(path)
+	if err != nil {
+		cur.reset()
+		return nil, false
+	}
+	defer func() { _ = f.Close() }()
+	st, err = f.Stat()
+	if err != nil {
+		cur.reset()
+		return nil, false
+	}
+	if !cur.snap.canResume(f, st) {
+		cur.reset()
+		if _, err := f.Seek(0, io.SeekStart); err != nil {
+			return nil, false
+		}
+	} else if st.Size() == cur.snap.offset && cur.snap.offset == cur.snap.size {
+		cur.snap.modTime = st.ModTime()
+		cur.snap.info = st
+		cur.snap.finalizeState(st.ModTime())
+		return nil, false
+	}
+	tailing := cur.consume(f, st)
+	return tailing, len(tailing) > 0
+}
+
+func (a *Agent) readTranscriptState(path string) transcriptState {
+	if path == "" {
+		return transcriptState{lastStep: -1}
+	}
+	cur := a.transcriptCursorFor(path)
+	cur.mu.Lock()
+	defer cur.mu.Unlock()
+
+	tailing, hasTailing := a.readTranscriptLocked(cur, path)
+	if hasTailing {
+		st, _, _, _ := cur.snap.withTailing(tailing, cur.snap.modTime)
+		return st
+	}
+	return cur.snap.state
 }
 
 // #2548: readTranscript incrementally reads transcript.jsonl from the last
@@ -301,34 +423,82 @@ func (a *Agent) readTranscript(path string) (transcriptState, map[int]geminiStep
 	cur.mu.Lock()
 	defer cur.mu.Unlock()
 
-	st, err := os.Stat(path)
-	if err != nil {
-		cur.snap = emptyTranscriptSnapshot()
-		return cur.snap.state, nil
+	tailing, hasTailing := a.readTranscriptLocked(cur, path)
+	if hasTailing {
+		st, steps, _, tailPlan := cur.snap.withTailing(tailing, cur.snap.modTime)
+		if !tailPlan && steps != nil {
+			cur.snap.stepsShared = true
+		}
+		return st, steps
 	}
-	if cur.snap.matches(st) {
-		return cur.snap.state, cur.snap.steps
+	if cur.snap.steps != nil {
+		cur.snap.stepsShared = true
 	}
+	return cur.snap.state, cur.snap.steps
+}
 
-	f, err := os.Open(path)
-	if err != nil {
-		cur.snap = emptyTranscriptSnapshot()
-		return cur.snap.state, nil
+func (a *Agent) readTranscriptTokens(conv string, useUnchanged, useDelta bool, sinceResetVer, sinceStepsVer uint64, floor int) transcriptTokenSnap {
+	path := a.transcriptPath(conv)
+	if path == "" {
+		return transcriptTokenSnap{lastStep: -1, maxPlanStep: -1}
 	}
-	defer func() { _ = f.Close() }()
-	st, err = f.Stat()
-	if err != nil {
-		cur.snap = emptyTranscriptSnapshot()
-		return cur.snap.state, nil
-	}
-	if !cur.snap.canResume(f, st) {
-		cur.snap = emptyTranscriptSnapshot()
-		if _, err := f.Seek(0, io.SeekStart); err != nil {
-			return cur.snap.state, nil
+	cur := a.transcriptCursorFor(path)
+	cur.mu.Lock()
+	defer cur.mu.Unlock()
+
+	tailing, hasTailing := a.readTranscriptLocked(cur, path)
+	if hasTailing {
+		st, tmpSteps, maxPlan, tailPlan := cur.snap.withTailing(tailing, cur.snap.modTime)
+		if tailPlan {
+			return transcriptTokenSnap{
+				transient:   true,
+				known:       st.known,
+				lastStep:    st.lastStep,
+				maxPlanStep: maxPlan,
+				steps:       tmpSteps,
+			}
 		}
 	}
-	tailing := cur.snap.consume(f, st)
-	return cur.snap.withTailing(tailing, st.ModTime())
+	if useUnchanged && cur.snap.resetVer == sinceResetVer && cur.snap.stepsVer == sinceStepsVer {
+		return transcriptTokenSnap{
+			unchanged:   true,
+			known:       cur.snap.state.known,
+			lastStep:    cur.snap.state.lastStep,
+			maxPlanStep: cur.snap.maxPlanStep,
+			resetVer:    cur.snap.resetVer,
+			stepsVer:    cur.snap.stepsVer,
+		}
+	}
+	if useDelta && cur.snap.resetVer == sinceResetVer && sinceStepsVer >= cur.deltasMinVer {
+		var deltas []stepTokenDelta
+		if cur.snap.maxPlanStep > floor {
+			for _, d := range cur.deltas {
+				if d.ver > sinceStepsVer && d.step > floor {
+					deltas = append(deltas, d)
+				}
+			}
+		}
+		return transcriptTokenSnap{
+			incremental: true,
+			known:       cur.snap.state.known,
+			lastStep:    cur.snap.state.lastStep,
+			maxPlanStep: cur.snap.maxPlanStep,
+			resetVer:    cur.snap.resetVer,
+			stepsVer:    cur.snap.stepsVer,
+			deltas:      deltas,
+		}
+	}
+	if cur.snap.steps != nil {
+		cur.snap.stepsShared = true
+	}
+	return transcriptTokenSnap{
+		known:       cur.snap.state.known,
+		lastStep:    cur.snap.state.lastStep,
+		maxPlanStep: cur.snap.maxPlanStep,
+		resetVer:    cur.snap.resetVer,
+		stepsVer:    cur.snap.stepsVer,
+		steps:       cur.snap.steps,
+	}
 }
 
 func (a *Agent) readTranscriptSteps(conv string) (map[int]geminiStepTokens, int, bool) {
@@ -346,7 +516,7 @@ func (a *Agent) transcriptPath(conv string) string {
 // lastTranscriptStep: the last complete `step_index` present in
 // `transcript.jsonl` for `conv` (`-1` if absent or unreadable).
 func (a *Agent) lastTranscriptStep(conv string) int {
-	ts, _ := a.readTranscript(a.transcriptPath(conv))
+	ts := a.readTranscriptState(a.transcriptPath(conv))
 	if !ts.known {
 		return -1
 	}
