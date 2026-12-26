@@ -196,12 +196,25 @@ function tabPaths(layout, height) {
   };
 }
 
-export const CAROUSEL_PEEK_LIMIT = 3;
+export const CAROUSEL_PEEK_LIMIT = 5;
 export const CAROUSEL_WIDE_PX = 900;
 export const CAROUSEL_LARGE_PX = 1200;
 export const CAROUSEL_XL_PX = 1520;
 export const CAROUSEL_END_KEY = '__p2_end__';
 export const CAROUSEL_PAST_SIDE = /** @type {-1 | 1} */ (-1);
+
+/**
+ * @param {number} width
+ * @returns {1 | 2 | 3 | 4 | 5}
+ */
+export function carouselSideDepth(width) {
+  const w = Number(width) || 1440;
+  if (w >= 2600) return 5;
+  if (w >= 2100) return 4;
+  if (w >= 1600) return 3;
+  if (w >= 1280) return 2;
+  return 1;
+}
 
 /**
  * @param {number} width
@@ -350,14 +363,13 @@ export function carouselPeekItems(trackRows, currentKey, bandOrWidth = 'wide') {
   const fallback = list.findIndex((r) => r.kind !== 'past');
   const rawIdx = currentKey == null ? fallback : list.findIndex((r) => r.key === currentKey);
   const idx = rawIdx >= 0 ? rawIdx : (fallback >= 0 ? fallback : 0);
+  const depth = typeof bandOrWidth === 'number'
+    ? (band === 'narrow' ? 2 : carouselSideDepth(bandOrWidth))
+    : (band === 'xl' ? 3 : band === 'wide' ? 2 : band === 'medium' ? 1 : 2);
   /** @type {number[]} */
-  const slots = band === 'xl'
-    ? [-3, -2, -1, 1, 2, 3]
-    : band === 'wide'
-      ? [-2, -1, 1, 2]
-      : band === 'medium'
-        ? [-1, 1]
-        : (idx + 1 < list.length ? [1, 2] : [-1]);
+  const slots = band === 'narrow'
+    ? (idx + 1 < list.length ? [1, 2] : [-1])
+    : [...Array.from({ length: depth }, (_, i) => -(depth - i)), ...Array.from({ length: depth }, (_, i) => i + 1)];
   /** @type {{ row: R, slot: number, depth: number, side: 'left' | 'right' | 'stack' }[]} */
   const out = [];
   for (const slot of slots) {
@@ -395,7 +407,7 @@ export function carouselPeekPose(slot, widthOrWide = 1440) {
   }
   const sign = slot < 0 ? -1 : 1;
   const stageMax = band === 'xl'
-    ? Math.min(1760, width - 40)
+    ? Math.max(920, width - 40)
     : width >= 1440
       ? Math.min(1408, width - 32)
       : Math.min(1380, width - 48);
@@ -411,15 +423,24 @@ export function carouselPeekPose(slot, widthOrWide = 1440) {
   const cardW = band === 'xl' ? Math.min(920, stageMax) : (width >= 1440 ? 900 : Math.min(800, stageMax));
   const sideRoom = Math.max(0, (stageMax - cardW) / 2);
   if (band === 'xl') {
-    const overhang3 = Math.max(180, sideRoom - 4);
-    const overhang2 = Math.min(296, Math.round(overhang3 * 0.78));
-    const overhang1 = Math.min(188, Math.round(overhang3 * 0.5));
-    const scale = d === 1 ? 0.87 : d === 2 ? 0.75 : 0.65;
-    const overhang = d === 1 ? overhang1 : d === 2 ? overhang2 : overhang3;
+    const sideDepth = carouselSideDepth(width);
+    const ds = Math.min(sideDepth, d);
+    const scale = [1, 0.87, 0.75, 0.65, 0.56, 0.48][ds];
+    const ops = sideDepth >= 5 ? [1, 0.62, 0.45, 0.32, 0.23, 0.16]
+      : sideDepth === 4 ? [1, 0.60, 0.42, 0.28, 0.19] : [1, 0.58, 0.32, 0.18];
+    const opacity = ops[ds];
+    let overhangs;
+    if (sideDepth <= 3 && sideRoom < 420) {
+      const o3 = Math.max(180, sideRoom - 4);
+      overhangs = [0, Math.min(188, Math.round(o3 * 0.5)), Math.min(296, Math.round(o3 * 0.78)), o3];
+    } else {
+      const maxO = Math.max(180, Math.min(sideRoom - 16, sideDepth * 245));
+      overhangs = [0, ...Array.from({ length: sideDepth }, (_, i) => Math.round(maxO * ((i + 1) / sideDepth) ** 0.92))];
+    }
+    const overhang = overhangs[ds];
+    const exposed = ds === 1 ? overhang : Math.max(48, overhang - overhangs[ds - 1]);
     const x = Math.round((cardW / 2) * (1 - scale) + overhang);
-    const exposed = d === 1 ? overhang1 : d === 2 ? Math.max(56, overhang2 - overhang1) : Math.max(48, overhang3 - overhang2);
-    const strip = Math.max(64, Math.round(exposed / scale) - (d === 1 ? 12 : d === 2 ? 8 : 6));
-    const opacity = d === 1 ? 0.58 : d === 2 ? 0.32 : 0.18;
+    const strip = Math.max(64, Math.round(exposed / scale) - (ds === 1 ? 12 : ds === 2 ? 8 : 6));
     return { x: sign * x, y: 0, scale, opacity, strip, band };
   }
   const dw = Math.min(2, d);

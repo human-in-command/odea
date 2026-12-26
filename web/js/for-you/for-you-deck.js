@@ -114,36 +114,46 @@ function panelRows(blocks) {
  * @param {string} path
  * @returns {HTMLElement[]}
  */
-function richPanelCards(blocks, tid, path) {
+export function richPanelCards(blocks, tid, path) {
   return deckRichPanels(blocks).map((p) => {
     const imgs = p.imageIds.map((id) => {
-      const img = h('img', { alt: p.title || '' });
+      const img = h('img', { alt: p.title || '', loading: 'lazy' });
       thumbnail(tid, id, 'l').then((url) => { img.src = url; }).catch(() => { img.remove(); });
       return h('span', { class: 'p2-dk-panel-thumb' }, img);
     });
     const text = p.excerpt ? readableExcerpt(p.excerpt) : '';
+    const badgeCls = p.verdict ? 'p2-dk-panel-badge is-verdict'
+      : (p.choices ? 'p2-dk-panel-badge' : 'p2-dk-panel-badge faint');
+    const badgeText = p.verdict || (p.choices ? tn('pt.deck_panel_choices', p.choices) : t('pt.deck_panel_to_read'));
     return h('button', { class: 'p2-dk-panel-card', type: 'button', onclick: () => navigate(path) },
       h('span', { class: 'p2-dk-panel-top' },
         h('span', { class: 'p2-dk-panel-num', text: `#${p.number}` }),
         h('span', { class: 'p2-dk-panel-title', text: p.title || t('pt.deck_panel_untitled') }),
-        h('span', { class: p.choices ? 'p2-dk-panel-badge' : 'p2-dk-panel-badge faint',
-          text: p.choices ? tn('pt.deck_panel_choices', p.choices) : t('pt.deck_panel_to_read') })),
+        h('span', { class: badgeCls, text: badgeText })),
       text ? h('span', { class: 'p2-dk-panel-body', text }) : null,
       imgs.length ? h('span', { class: 'p2-dk-panel-thumbs' }, imgs) : null);
   });
 }
 
+/** @type {Map<string, Promise<DeckDetail>>} */
+const docCache = new Map();
+
 /**
- * @param {DeckEntry} entry
- * @param {(doc: DeckDetail) => void} tell
+ * @param {number} tid
+ * @param {number} docId
+ * @param {{ fresh?: boolean }} [opts]
+ * @returns {Promise<DeckDetail>}
  */
-async function loadDoc(entry, tell) {
-  try {
-    /** @type {DeckDetail} */
-    const doc = /** @type {DeckDetail} */ (await api('GET', `/api/v3/ui/threads/${entry.thread_id}/decks/${entry.deck.id}`));
-    tell(doc || /** @type {DeckDetail} */ ({}));
-  } catch (e) {
-  }
+export function loadDeckDetail(tid, docId, { fresh = false } = {}) {
+  const key = `${tid}:${docId}`;
+  const hit = !fresh ? docCache.get(key) : null;
+  if (hit) return hit;
+  const req = Promise.resolve()
+    .then(() => api('GET', `/api/v3/ui/threads/${tid}/decks/${docId}`))
+    .then((doc) => /** @type {DeckDetail} */ (doc || {}))
+    .catch(() => { docCache.delete(key); return /** @type {DeckDetail} */ ({}); });
+  docCache.set(key, req);
+  return req;
 }
 
 /**
@@ -160,7 +170,7 @@ export function deckCard(entry) {
   const richPanels = h('div', { class: 'p2-dk-panels-rich' });
   const panels = h('ul', { class: 'pt-dk-panels' });
   const unsent = h('p', { class: 'pt-dk-unsent' });
-  loadDoc(entry, (doc) => {
+  loadDeckDetail(tid, deck.id, { fresh: true }).then((doc) => {
     const all = /** @type {DeckBlock[]} */ (/** @type {unknown} */ (doc.blocks || []));
     const blocks = shownBlocks(all, doc.version_view, null);
     facts.setBoards(blocks);
@@ -169,7 +179,7 @@ export function deckCard(entry) {
     thumbs.setDoc(blocks, deckImageMarks(blocks), blocks.length < all.length);
     const pending = pendingRemarkCount(/** @type {any} */ (doc));
     unsent.textContent = pending ? tn('pt.deck_unsent', pending) : '';
-    window.dispatchEvent(new Event('pt-boards-read'));
+    window.dispatchEvent?.(new Event('pt-boards-read'));
   });
   const tall = thumbs.count ? ' tall' : '';
   return h('article', { class: `pt-card above pt-dk${tall}`, dataset: { rid: String(entry.request_id) }, 'aria-label': deck.title },

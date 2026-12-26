@@ -77,9 +77,13 @@ test('pastCard renders settled questions and all non-question history entry kind
     });
     assert.ok(deckCard.textContent.includes('Round 2'));
     assert.ok(deckCard.textContent.includes('4/4 panels decided'));
+    assert.ok(deckCard.querySelector('.pt-fr-deck-meta'), 'past deck renders compact meta line instead of table');
+    assert.equal(deckCard.querySelector('.pt-fr-facts'), null);
     assert.equal(deckCard.querySelector('.pt-fr-open').textContent, 'Open thread');
     deckCard.querySelector('.pt-fr-open').dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
     assert.equal(navigated.at(-1), '/threads/12');
+    dressCard(deckCard, undefined);
+    assert.ok(deckCard.querySelector('.pt-oc-side .pt-fr-open-doc'), 'past deck pins Open the document in the sticky bottom dock');
     assert.equal(deckCard.querySelector('.pt-fr-open-doc').textContent, 'Open the document');
     deckCard.querySelector('.pt-fr-open-doc').dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
     assert.equal(navigated.at(-1), '/threads/12/doc/t9');
@@ -216,6 +220,65 @@ test('pastCard clarifies withdrawn and closed-without-choice questions and avoid
     assert.ok(closed.querySelector('.pt-fr-state.by-closed'));
     const noChoiceC = closed.querySelector('.pt-fr-no-choice');
     assert.ok(noChoiceC && noChoiceC.textContent.includes('Closed without a chosen option'));
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
+    }
+    restore();
+  }
+});
+
+test('pastCard loads and caches rich panel cards for settled Document entries', async () => {
+  const { restore } = installDom();
+  let fetches = 0;
+  const saved = {
+    fetch: globalThis.fetch,
+    location: globalThis.location,
+    history: globalThis.history,
+    dispatchEvent: globalThis.dispatchEvent,
+  };
+  globalThis.location = { pathname: '/', search: '', hash: '' };
+  globalThis.history = { pushState: () => {}, replaceState: () => {} };
+  globalThis.dispatchEvent = () => true;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/decks/88')) fetches += 1;
+    return {
+      ok: true, status: 200, headers: { get: () => 'application/json' },
+      async json() {
+        return {
+          blocks: [
+            { id: 1, type: 'card', status: 'kept', content: '# Arrival in Phnom Penh\nMuseum visit', choices: [{ key: 'kept', label: 'Keep' }] },
+            { id: 2, type: 'text', content: 'Evening dinner details.', panel: 1 },
+            { id: 3, type: 'text', content: 'Sunset boat option.' },
+          ],
+        };
+      },
+    };
+  };
+  try {
+    const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
+    setAppLanguage('en');
+    const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.js');
+    const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
+    const item = {
+      kind: 'deck', id: 88, sub_state: 'decide', outcome: 'answered', decided_by_me: true, decided_by: 'Louis',
+      title: 'Cambodia 2027 (v3)', thread_id: 33, thread_subject: 'Travel', deck_round: 1,
+      deck_blocks_total: 2, deck_blocks_decided: 1, created_at: '2026-01-05T08:00:00Z',
+      decided_at: '2026-01-05T09:00:00Z', all_spaces: false, spaces: null,
+    };
+    const cardA = pastCard(item);
+    dressCard(cardA, undefined);
+    await new Promise((r) => setTimeout(r, 20));
+    const panelsA = [...cardA.querySelectorAll('.p2-dk-panel-card')];
+    assert.equal(panelsA.length, 2);
+    assert.ok(panelsA[0].textContent.includes('Arrival in Phnom Penh'));
+    assert.ok(panelsA[0].textContent.includes('Keep'));
+    assert.ok(cardA.querySelector('.pt-oc-side .pt-fr-open-doc'));
+
+    const cardB = pastCard(item);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(cardB.querySelectorAll('.p2-dk-panel-card').length, 2);
+    assert.equal(fetches, 1, 'second render reuses cached Document detail');
   } finally {
     for (const [k, v] of Object.entries(saved)) {
       if (v === undefined) delete globalThis[k]; else globalThis[k] = v;

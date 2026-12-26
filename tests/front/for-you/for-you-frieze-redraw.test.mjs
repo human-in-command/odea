@@ -297,9 +297,9 @@ test('attachAuxNav preserves .pt-fr-open on pastCard and pastEntryCard (deck) in
     const deckCard = main.querySelector('.p2-carousel-stage .pt-fr-past-entry');
     assert.ok(deckCard, 'deck pastEntryCard opens in carousel');
     const topOpen = deckCard.querySelector('.pt-actions .pt-fr-open');
-    const bodyOpen = deckCard.querySelector('.pt-cbody .pt-fr-open-doc');
+    const bodyOpen = deckCard.querySelector('.pt-oc-side .pt-fr-open-doc');
     assert.ok(topOpen, 'top bar keeps .pt-fr-open after attachAuxNav in carousel');
-    assert.ok(bodyOpen, 'deck pastEntryCard includes visible body CTA .pt-fr-open-doc');
+    assert.ok(bodyOpen, 'deck pastEntryCard pins CTA .pt-fr-open-doc in fixed bottom dock');
     assert.ok(deckCard.querySelector('.pt-actions .prec') && deckCard.querySelector('.pt-actions .suiv'));
     topOpen.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
     assert.equal(navigated.at(-1), '/threads/12');

@@ -1,6 +1,7 @@
 // @ts-check
 
 import { asksDecision, isCard, isHeader, sections } from '../decks/decks-blocks-pure.js';
+import { blockChoices, statusLabel } from '../decks/decks-choices-pure.js';
 import { attachmentKind } from '../decks/decks-attachments-pure.js';
 import { isReading } from '../documents/all-documents-basics-pure.js';
 
@@ -131,7 +132,7 @@ export function deckPanels(blocks) {
 
 /**
  * @param {DeckBlock[] | null | undefined} blocks
- * @returns {{ id: number, number: number, title: string, excerpt: string, choices: number, imageIds: number[] }[]}
+ * @returns {{ id: number, number: number, title: string, excerpt: string, choices: number, verdict: string, imageIds: number[] }[]}
  */
 export function deckRichPanels(blocks) {
   const all = (blocks || []).filter((b) => !!b && !b.archived);
@@ -155,13 +156,16 @@ export function deckRichPanels(blocks) {
         ? rawLines.slice(1).join(' ').trim() : raw;
       if (cleaned) parts.push(cleaned);
     }
+    const rawSt = s.head?.status || '';
+    const verdict = rawSt && rawSt !== 'to_review' && rawSt !== 'open' ? statusLabel(rawSt, blockChoices(s.head)) : '';
     return {
       id: headId ?? i + 1,
       number: i + 1,
       title: s.title || '',
       excerpt: parts.join(' ').replace(/\s+/g, ' ').trim(),
       choices: choicesOf(s.head),
-      imageIds: imageIds.slice(0, 3),
+      verdict,
+      imageIds: imageIds.slice(0, 4),
     };
   });
 }

@@ -4,7 +4,7 @@ import {
   ROW_RADIUS, cardHeight, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize, stackedLayout, STACK_TOP,
   CAROUSEL_END_KEY, CAROUSEL_LARGE_PX, CAROUSEL_PAST_SIDE, CAROUSEL_PEEK_LIMIT, CAROUSEL_WIDE_PX, CAROUSEL_XL_PX,
   carouselBand, carouselBounds, carouselCardHeight, carouselHistoryRows, carouselInitialKey, carouselPeekItems,
-  carouselPeekPose, carouselPendingRows, carouselPosition, carouselStepKey, carouselTrackRows,
+  carouselPeekPose, carouselPendingRows, carouselPosition, carouselSideDepth, carouselStepKey, carouselTrackRows,
   carouselViewMode, isCarouselPendingKind, textareaAutoHeight,
 } from '../../../web/js/for-you/for-you-shape-pure.js';
 import { FRIEZE_QUERY } from '../../../web/js/for-you/for-you-frieze-pure.js';
@@ -194,7 +194,18 @@ test('carouselTrackRows builds linear chronological track, bounds, linear edges,
   assert.equal(CAROUSEL_WIDE_PX, 900);
   assert.equal(CAROUSEL_LARGE_PX, 1200);
   assert.equal(CAROUSEL_XL_PX, 1520);
-  assert.equal(CAROUSEL_PEEK_LIMIT, 3);
+  assert.equal(CAROUSEL_PEEK_LIMIT, 5);
+  assert.deepEqual([1024, 1440, 1600, 2400, 3440].map(carouselSideDepth), [1, 2, 3, 4, 5]);
+
+  const eleven = [
+    { key: 'p_2', kind: 'past' }, { key: 'p_1', kind: 'past' }, { key: 'p0', kind: 'past' },
+    ...five,
+    { key: 'q4', kind: 'waiting' }, { key: 'q5', kind: 'waiting' }, { key: 'q6', kind: 'waiting' },
+  ];
+  assert.deepEqual(carouselPeekItems(eleven, 'q1', 3440).map((p) => p.slot), [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5]);
+  const uw5 = carouselPeekPose(5, 3440);
+  const uw4 = carouselPeekPose(4, 3440);
+  assert.ok(uw5.band === 'xl' && uw5.scale === 0.48 && uw4.scale === 0.56 && uw5.x > uw4.x && uw5.x > 1300);
 
   const seven = [{ key: 'p0', kind: 'past' }, ...five, { key: 'q4', kind: 'waiting' }];
   assert.deepEqual(carouselPeekItems(seven, 'q1', 'xl').map((p) => [p.slot, p.depth, p.row.key]),
