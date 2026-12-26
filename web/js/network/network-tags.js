@@ -27,7 +27,7 @@ import { withSomeoneElse } from './network-g5-pure.js';
 /** @import {NodeSession, SceneNode} from '../../../tests/front/types/network-scene.js' */
 /**
  * @typedef {HTMLElement & {__w?: number, __h?: number, __slot?: number, __on?: boolean, __off?: boolean, __look?: string,
- *   __at?: {x: number, b: number, box: Box}|null}} TagElement
+ *   __tie?: string, __at?: {x: number, b: number, box: Box}|null}} TagElement
  */
 /**
  * @typedef {{el: TagElement, key: string, x: number, y: number, dCam: number, hum: boolean,
@@ -105,12 +105,18 @@ export function labelSet(key, pv, cam, camDir, pxRadius, hPx, wL, seen, dCam, pe
  */
 export function resolveTags(pending, wL, hTotal, hover) {
   const margin = 4;
+  const capW = Math.max(40, wL - margin * 2 - 14);
+  const capWStr = `${capW}px`;
   for (const p of pending) {
     // Open hovered card before measuring so bounds reflect expanded height.
-    if (p.el.classList.contains('carte')) p.el.classList.toggle('hovered', p.key === hover);
+    if (p.el.classList.contains('carte')) {
+      const shouldHover = p.key === hover;
+      if (p.el.classList.contains('hovered') !== shouldHover) p.el.classList.toggle('hovered', shouldHover);
+    }
     // Apply maxWidth before offsetWidth so ellipsis truncation fits inside frame bounds.
-    const capW = Math.max(40, wL - margin * 2 - 14);
-    if (p.el.style.maxWidth !== capW + 'px') p.el.style.maxWidth = capW + 'px';
+    if (p.el.style.maxWidth !== capWStr) p.el.style.maxWidth = capWStr;
+  }
+  for (const p of pending) {
     const w = p.el.offsetWidth || 60;
     const h = p.el.offsetHeight || 16;
     p.w = w; p.h = h;
@@ -130,6 +136,8 @@ export function resolveTags(pending, wL, hTotal, hover) {
   /** @type {Box[]} */
   const placed = [];
   const overlaps = (/** @type {Box} */ bx) => placed.some(q => !(bx.d < q.g || bx.g > q.d || bx.b < q.h2 || bx.h2 > q.b));
+  /** @type {Array<{ el: TagElement, opacity: string, transform: string }>} */
+  const writes = [];
   for (const p of order) {
     let box = { g: p.x - p.w / 2, d: p.x + p.w / 2, h2: p.y - p.h, b: p.y };
     if (p.el.classList.contains('carte') && overlaps(box)) {
@@ -141,9 +149,16 @@ export function resolveTags(pending, wL, hTotal, hover) {
     }
     const keyStroke = overlaps(box);
     const guard = p.hum || p.key === hover;
-    p.el.style.opacity = (keyStroke && !guard) ? '0' : '';
     if (!keyStroke || guard) placed.push(box);
-    p.el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
+    writes.push({
+      el: p.el,
+      opacity: (keyStroke && !guard) ? '0' : '',
+      transform: `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`,
+    });
+  }
+  for (const w of writes) {
+    if (w.el.style.opacity !== w.opacity) w.el.style.opacity = w.opacity;
+    if (w.el.style.transform !== w.transform) w.el.style.transform = w.transform;
   }
 }
 
@@ -182,6 +197,31 @@ function placeInCity(p, cands, free, within, placed, towers, islands) {
 }
 
 /**
+ * @typedef {{ el: TagElement, tieSide: string | null, tiePx: string | null,
+ *   overflow: string, transition: string, opacity: string, transform: string | null }} G5TagWrite
+ */
+
+/** @param {G5TagWrite[]} writes */
+function applyTagWritesG5(writes) {
+  for (const w of writes) {
+    const el = w.el;
+    if (w.tieSide && w.tiePx) {
+      if (el.dataset.tie !== w.tieSide) el.dataset.tie = w.tieSide;
+      if (el.__tie !== w.tiePx) {
+        el.__tie = w.tiePx;
+        el.style.setProperty('--tie', w.tiePx);
+      }
+    } else if (el.dataset.tie !== undefined) {
+      delete el.dataset.tie;
+    }
+    if (el.style.overflow !== w.overflow) el.style.overflow = w.overflow;
+    if (el.style.transition !== w.transition) el.style.transition = w.transition;
+    if (el.style.opacity !== w.opacity) el.style.opacity = w.opacity;
+    if (w.transform !== null && el.style.transform !== w.transform) el.style.transform = w.transform;
+  }
+}
+
+/**
  * @param {PendingTag[]} pending @param {number} wL @param {number} hTotal
  * @param {string|null|undefined} hover @param {Islands} islands
  */
@@ -189,11 +229,17 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
   const margin = 4;
   const zone = currentZone(wL, hTotal);
   const capW = Math.max(40, wL - margin * 2 - 14);
+  const capWStr = `${capW}px`;
   const rank = (/** @type {PendingTag} */ p) => labelRankG5({ guard: p.guard, leads: p.leads && (replayCut() === null || p.working), working: p.working, active: p.active,
     armed: p.armed, thread: p.thread });
   for (const p of pending) {
-    if (p.el.classList.contains('carte')) p.el.classList.toggle('hovered', p.key === hover);
-    if (p.el.style.maxWidth !== capW + 'px') p.el.style.maxWidth = capW + 'px';
+    if (p.el.classList.contains('carte')) {
+      const shouldHover = p.key === hover;
+      if (p.el.classList.contains('hovered') !== shouldHover) p.el.classList.toggle('hovered', shouldHover);
+    }
+    if (p.el.style.maxWidth !== capWStr) p.el.style.maxWidth = capWStr;
+  }
+  for (const p of pending) {
     const w = p.el.offsetWidth || 60, hh = p.el.offsetHeight || 16;
     p.h = hh;
     p.w = w;
@@ -228,6 +274,8 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     return [above, right, left, below, box(nx + e + w / 2, ny - r / 2, w, hh), box(nx - e - w / 2, ny - r / 2, w, hh),
       box(nx, ny - e - hh - 2, w, hh)];
   };
+  /** @type {G5TagWrite[]} */
+  const writes = [];
   for (const p of order) {
     const free = (/** @type {Box} */ bx, /** @type {boolean} */ island) => within(bx) && !keyStroke(bx, p.key) && !(island && p.sess && withSomeoneElse(bx, islands.ellipses, p.repo));
     let bx = null;
@@ -242,21 +290,33 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     }
     if (!read) p.el.__on = !!bx;
     if (p.key !== hover) p.el.__at = bx && { x: (bx.g + bx.d) / 2, b: bx.b, box: bx };
+    let tieSide = null, tiePx = null;
     if (bx && p.sess && !p.guard) {
       const tie = tieOf(/** @type {number} */ (p.el.__slot), p.h, p.r);
-      p.el.dataset.tie = tie.side;
-      p.el.style.setProperty('--tie', `${tie.length}px`);
+      tieSide = tie.side;
+      tiePx = `${tie.length}px`;
       if (towers) placed.push({ owner: p.key, ...stemBox(bx, tie) });
-    } else delete p.el.dataset.tie;
+    }
     // Stems extend outside the label box; hide exits instantly so fading text never overlaps arrivals.
-    p.el.style.overflow = p.el.dataset.tie ? 'visible' : 'hidden';
-    p.el.style.transition = bx ? 'opacity .12s' : 'none';
-    if (!bx) { p.el.style.opacity = '0'; continue; }
-    p.el.style.opacity = '';
+    const overflow = tieSide ? 'visible' : 'hidden';
+    const transition = bx ? 'opacity .12s' : 'none';
+    if (!bx) {
+      writes.push({ el: p.el, tieSide, tiePx, overflow, transition, opacity: '0', transform: null });
+      continue;
+    }
     if (p.key !== hover || p.hum) placed.push(bx);
     else if (read) placed.push(read.box);
-    p.el.style.transform = `translate(${Math.round((bx.g + bx.d) / 2)}px, ${Math.round(bx.b)}px) translate(-50%, -100%)`;
+    writes.push({
+      el: p.el,
+      tieSide,
+      tiePx,
+      overflow,
+      transition,
+      opacity: '',
+      transform: `translate(${Math.round((bx.g + bx.d) / 2)}px, ${Math.round(bx.b)}px) translate(-50%, -100%)`,
+    });
   }
+  applyTagWritesG5(writes);
 }
 
 /**

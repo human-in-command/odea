@@ -1,5 +1,6 @@
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.js';
+import { countsBarSig } from './network-panel-diff-pure.js';
 import {
   $, $$, api, afterAction, appendAll, clear, SESSION_STATE, PL_SESSION_STATE,
   fmtHM, fmtHMS, h, now, statePoint,
@@ -328,51 +329,66 @@ function recentsMark(/** @type {number} */ n) {
 function renderOvCounts(/** @type {OverviewWindow} */ w) {
   const c = /** @type {Partial<OverviewWindow['counts']>} */ (w.counts || {});
   const count = (/** @type {number|undefined} */ n) => n ?? 0;
-  const counter = (/** @type {keyof typeof PL_SESSION_STATE} */ state, /** @type {number} */ n, /** @type {string} */ title, plural = false) => h('button', { class: `ct link ct-state ct-${state}`, type: 'button',
-    title: tp('net.open_table_tip', { titre: title }),
-    onclick: state === 'injoignable' ? () => { if (!goUnreachable(PHONE.matches)) openDrawer(); } : openDrawer },
-    statePoint(state), h('b', { text: String(n) }),
-    ` ${plural && n > 1 ? PL_SESSION_STATE[state] : SESSION_STATE[state]}`);
-  const summary = [
-    `${count(c.busy)} ${SESSION_STATE.occupee}`,
-    `${count(c.silent)} ${count(c.silent) > 1 ? PL_SESSION_STATE.injoignable : SESSION_STATE.injoignable}`,
-    tn('net.n_humans', count(c.humans)),
-  ].join(' · ');
-  const listening = counter('ecoute', count(c.listening), tp('net.cnt_listening_tip'));
-  listening.title = `${tp('net.cnt_listening_tip')}\n${summary}\n`
-    + tp('net.click_open_table', { upd: $('#ov-updated').textContent });
-  appendAll(clear($('#net-stats')), [
-    listening,
-    count(c.busy) > 0 ? counter('occupee', count(c.busy), tp('net.cnt_busy_tip'), true) : null,
-    counter('injoignable', count(c.silent), tp('net.cnt_silent_tip'), true),
-    count(c.humans) > 0 ? h('span', { class: 'ct ct-state', title: tp('net.cnt_humans_tip') },
-      h('span', { class: 'hm-glyph', 'aria-hidden': 'true', text: '⊙' }),
-      h('b', { text: String(count(c.humans)) }),
-      ` ${tp(count(c.humans) > 1 ? 'net.human_many' : 'net.human_one')}`) : null,
-    h('span', { class: 'ct ct-period', title: tp('net.threads_spoke_tip', { periode: periodLabel() }) },
-      h('b', { text: String(count(c.threads)) }),
-      ` ${tp(count(c.threads) > 1 ? 'net.active_thread_many' : 'net.active_thread_one')}`),
-    h('span', { class: 'ct ct-period', title: tp('net.msgs_period_sub', { periode: periodLabel() }) },
-      h('b', { text: fmtNum(count(c.messages)) }),
-      ` ${tp(count(c.messages) > 1 ? 'net.msg_many' : 'net.msg_one')}`)]);
-  const drawn = drawnText(count(c.threads), (/** @type {OverviewWindow} */ (sceneWindow(w)).threads || []).length);
+  const lang = currentAppLanguage();
+  const period = periodLabel();
+  const updatedText = $('#ov-updated')?.textContent || '';
+  const netStats = $('#net-stats');
+  const netSig = countsBarSig([lang, period, updatedText, count(c.listening), count(c.busy), count(c.silent),
+    count(c.humans), count(c.threads), count(c.messages)]);
+  if (netStats && (!netStats.dataset || netStats.dataset.renderSig !== netSig)) {
+    if (netStats.dataset) netStats.dataset.renderSig = netSig;
+    const counter = (/** @type {keyof typeof PL_SESSION_STATE} */ state, /** @type {number} */ n, /** @type {string} */ title, plural = false) => h('button', { class: `ct link ct-state ct-${state}`, type: 'button',
+      title: tp('net.open_table_tip', { titre: title }),
+      onclick: state === 'injoignable' ? () => { if (!goUnreachable(PHONE.matches)) openDrawer(); } : openDrawer },
+      statePoint(state), h('b', { text: String(n) }),
+      ` ${plural && n > 1 ? PL_SESSION_STATE[state] : SESSION_STATE[state]}`);
+    const summary = [
+      `${count(c.busy)} ${SESSION_STATE.occupee}`,
+      `${count(c.silent)} ${count(c.silent) > 1 ? PL_SESSION_STATE.injoignable : SESSION_STATE.injoignable}`,
+      tn('net.n_humans', count(c.humans)),
+    ].join(' · ');
+    const listening = counter('ecoute', count(c.listening), tp('net.cnt_listening_tip'));
+    listening.title = `${tp('net.cnt_listening_tip')}\n${summary}\n`
+      + tp('net.click_open_table', { upd: updatedText });
+    appendAll(clear(netStats), [
+      listening,
+      count(c.busy) > 0 ? counter('occupee', count(c.busy), tp('net.cnt_busy_tip'), true) : null,
+      counter('injoignable', count(c.silent), tp('net.cnt_silent_tip'), true),
+      count(c.humans) > 0 ? h('span', { class: 'ct ct-state', title: tp('net.cnt_humans_tip') },
+        h('span', { class: 'hm-glyph', 'aria-hidden': 'true', text: '⊙' }),
+        h('b', { text: String(count(c.humans)) }),
+        ` ${tp(count(c.humans) > 1 ? 'net.human_many' : 'net.human_one')}`) : null,
+      h('span', { class: 'ct ct-period', title: tp('net.threads_spoke_tip', { periode: period }) },
+        h('b', { text: String(count(c.threads)) }),
+        ` ${tp(count(c.threads) > 1 ? 'net.active_thread_many' : 'net.active_thread_one')}`),
+      h('span', { class: 'ct ct-period', title: tp('net.msgs_period_sub', { periode: period }) },
+        h('b', { text: fmtNum(count(c.messages)) }),
+        ` ${tp(count(c.messages) > 1 ? 'net.msg_many' : 'net.msg_one')}`)]);
+  }
+  const drawnCount = (/** @type {OverviewWindow} */ (sceneWindow(w)).threads || []).length;
   const openList = (w.threads || []).filter((t) => t.state !== 'closed').length;
   const closedList = Math.max(0, count(c.threads) - openList);
+  const isLong = longPeriod(w);
+  const ovStats = $('#ov-stats');
+  const ovSig = countsBarSig([lang, period, count(c.threads), count(c.messages), drawnCount, openList, closedList, isLong]);
+  if (!ovStats || (ovStats.dataset && ovStats.dataset.renderSig === ovSig)) return;
+  if (ovStats.dataset) ovStats.dataset.renderSig = ovSig;
+  const drawn = drawnText(count(c.threads), drawnCount);
   const partsAccount = [tr(openList > 1 ? 'net.open_many' : 'net.open_one', { n: openList })];
   if (closedList) partsAccount.push(tr(closedList > 1 ? 'net.closed_many' : 'net.closed_one', { n: closedList }));
   const account = partsAccount.join(' · ');
-  appendAll(clear($('#ov-stats')), [
+  appendAll(clear(ovStats), [
     h('button', { class: 'ov-stat', type: 'button',
-      title: tp('net.threads_spoke_tip', { periode: periodLabel() })
+      title: tp('net.threads_spoke_tip', { periode: period })
         + (drawn ? tp('net.scene_draws_tip', { n: drawn.split(' ')[0] })
-          + (longPeriod(w) ? tp('net.scene_draws_long') : '') : '')
+          + (isLong ? tp('net.scene_draws_long') : '') : '')
         + tp('net.click_list'),
       onclick: () => doOpenDrawer('fils') },
       h('b', { text: String(count(c.threads)) }),
       tr(count(c.threads) > 1 ? 'net.thread_many' : 'net.thread_one'),
       h('span', { class: 'faint', text: ` · ${account}` })),
     h('button', { class: 'ov-stat', type: 'button',
-      title: tp('net.msgs_by_sess_tip', { periode: periodLabel() }),
+      title: tp('net.msgs_by_sess_tip', { periode: period }),
       onclick: () => doOpenDrawer('sessions') },
       h('b', { text: fmtNum(count(c.messages)) }),
       tp(count(c.messages) > 1 ? 'net.msg_many' : 'net.msg_one'))]);

@@ -11,6 +11,7 @@ import { wakeupTip } from '../wakeups/wakeups-display-pure.js';
 import { blockedText } from '../core/core-pure.js';
 import { hasActiveSharing, sharedThreadsList, teamLabel, who } from '../threads/share-pure.js';
 import { cockpitHandleSummary, selectCockpitTab, toggleCockpit, writeCockpitTab } from './network-cockpit-pure.js';
+import { dockRenderSig, sessionSheetSig, sessionsListRenderSig, threadSheetSig, threadsListRenderSig } from './network-panel-sig.js';
 import { livelinessState, listedSessions, replaySlice } from './network-pure.js';
 import { formatAgentAddress } from '../participants/agent-address-pure.js';
 import {
@@ -208,18 +209,29 @@ export function renderSharingDock(/** @type {Parameters<typeof sharedThreadsList
   const dock = $('#ov-sharing-dock');
   if (!dock) return;
   if (!hasActiveSharing(ov)) {
+    if (dock.dataset && dock.dataset.renderSig === 'hidden') return;
+    if (dock.dataset) dock.dataset.renderSig = 'hidden';
     dock.hidden = true;
-    delete dock.dataset.open;
+    if (dock.dataset) delete dock.dataset.open;
     clear(dock);
     return;
   }
   const cockpitState = ctx.getCockpitState();
   const networkLayers = ctx.getNetworkLayers();
+  const sharedThreads = sharedThreadsList(ov);
+  const sig = dockRenderSig({
+    active: true,
+    open: cockpitState.open,
+    tab: cockpitState.tab,
+    layers: networkLayers,
+    threads: sharedThreads,
+  });
+  if (dock.dataset && dock.dataset.renderSig === sig) return;
+  if (dock.dataset) dock.dataset.renderSig = sig;
   dock.hidden = false;
   dock.dataset.open = cockpitState.open ? 'true' : 'false';
   dock.setAttribute('aria-label', tp('net.cockpit_aria'));
 
-  const sharedThreads = sharedThreadsList(ov);
   const summary = cockpitHandleSummary(networkLayers, sharedThreads.length);
 
   const handle = dockHandle(ctx, cockpitState, summary);
@@ -232,20 +244,27 @@ export function renderSharingDock(/** @type {Parameters<typeof sharedThreadsList
 }
 
 export function renderOvSessions(/** @type {OverviewWindow} */ w, /** @type {PanelsCtx} */ ctx) {
-  clear($('#ov-sess-sub')).append(tp('net.msgs_period_sub', { periode: ctx.periodLabel() }));
+  const period = ctx.periodLabel();
+  const subText = tp('net.msgs_period_sub', { periode: period });
+  const sub = $('#ov-sess-sub');
+  if (sub && sub.textContent !== subText) sub.textContent = subText;
   const list = $('#ov-sess-list');
-  clear(list);
   const humans = w.humans || [];
   const { sessions, cachees: hidden } = /** @type {{sessions: OverviewSession[], cachees: number}} */ (listedSessions(w, /** @type {any} */ (replaySlice(w, replayCut(), now())), ctx.getShowTerminated()));
-  const filter = ctx.terminatedFilter(hidden, sessions.some((s) => s.state === 'ended'), 'link ov-ended');
+  const endedShown = sessions.some((s) => s.state === 'ended');
+  const max = Math.max(1, ...sessions.map((s) => s.messages),
+                       ...humans.map((x) => x.messages || 0));
+  const sig = sessionsListRenderSig({ period, subText, max, hidden, endedShown, humans, sessions }, ctx);
+  if (list.dataset && list.dataset.renderSig === sig) return;
+  if (list.dataset) list.dataset.renderSig = sig;
+  clear(list);
+  const filter = ctx.terminatedFilter(hidden, endedShown, 'link ov-ended');
   if (filter) list.appendChild(filter);
   if (!sessions.length && !humans.length) {
     list.appendChild(h('div', { class: 'empty',
       text: tp('net.no_sess_period') }));
     return;
   }
-  const max = Math.max(1, ...sessions.map((s) => s.messages),
-                       ...humans.map((x) => x.messages || 0));
   for (const x of humans) {
     const threads = (x.threads || []).length;
     const nf = tn('net.n_threads', threads);
@@ -313,20 +332,40 @@ export function threadDiamond(/** @type {{state?: string, last_activity_at?: str
 
 export function renderOvThreads(/** @type {OverviewWindow} */ w, /** @type {PanelsCtx} */ ctx) {
   const panel = $('#ov-threads-panel');
-  clear(panel);
   const threadList = w.threads || [];
   const ovSessSel = ctx.getOvSessSel();
   if (ovSessSel !== null) {
     const s = (w.sessions || []).find((x) => x.session_id === ovSessSel);
-    if (s) { panel.appendChild(sheetSession(s, ctx)); return; }
+    if (s) {
+      const sig = sessionSheetSig(s, ctx);
+      if (panel.dataset && panel.dataset.renderSig === sig) return;
+      if (panel.dataset) panel.dataset.renderSig = sig;
+      clear(panel);
+      panel.appendChild(sheetSession(s, ctx));
+      return;
+    }
     ctx.clearSessSel();
   }
   const ovThreadSel = ctx.getOvThreadSel();
   if (ovThreadSel !== null) {
     const t = threadList.find((x) => x.id === ovThreadSel);
-    if (t) { panel.appendChild(sheetThread(t, w, ctx)); return; }
+    if (t) {
+      const sig = threadSheetSig(t, w, ctx);
+      if (panel.dataset && panel.dataset.renderSig === sig) return;
+      if (panel.dataset) panel.dataset.renderSig = sig;
+      clear(panel);
+      panel.appendChild(sheetThread(t, w, ctx));
+      return;
+    }
     ctx.clearThreadSel();
   }
+  const thr = w.thresholds || {};
+  const byCode = new Map((w.sessions || []).map((x) => [x.code, x]));
+  const sessName = (/** @type {{code: string}} */ x) => { const s2 = byCode.get(x.code); return s2 ? doSessionName(s2) : x.code; };
+  const listSig = threadsListRenderSig(threadList, w, ctx);
+  if (panel.dataset && panel.dataset.renderSig === listSig) return;
+  if (panel.dataset) panel.dataset.renderSig = listSig;
+  clear(panel);
   panel.appendChild(h('div', { class: 'panel-title' }, tp('nav.threads'),
     h('span', { class: 'sub', text: tp('net.msgs_period_sub', { periode: ctx.periodLabel() }) })));
   const body = h('div', { class: 'panel-body' });
@@ -337,9 +376,6 @@ export function renderOvThreads(/** @type {OverviewWindow} */ w, /** @type {Pane
     return;
   }
   const max = Math.max(1, ...threadList.map((t) => t.messages));
-  const thr = w.thresholds || {};
-  const byCode = new Map((w.sessions || []).map((x) => [x.code, x]));
-  const sessName = (/** @type {{code: string}} */ x) => { const s2 = byCode.get(x.code); return s2 ? doSessionName(s2) : x.code; };
   for (const t of threadList) {
     body.appendChild(h('button', {
       class: 'ov-trow', type: 'button', dataset: { id: String(t.id) },

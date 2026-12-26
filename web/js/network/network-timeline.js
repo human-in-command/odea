@@ -1,5 +1,6 @@
 
-import { tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { timelineRenderSigs } from './network-panel-diff-pure.js';
 import { formatShortDay, formatShortDayTime } from '../core/formats-pure.js';
 import { ageS, appendAll, clear, fmtHM, h, now, parse } from '../core/core.js';
 import { t as tr } from '../i18n/i18n.js';
@@ -161,48 +162,72 @@ export function renderTimeline(w, read, periodLabel) {
   if (!timeline.el) return;
   const seriesEntry = timelineSeries(w);
   const max = Math.max(0, ...seriesEntry);
-  appendAll(clear(timeline.barres), seriesEntry.map((/** @type {number} */ n) => h('u', {
-    class: `n${barLevel(n, max)}`,
-    style: `height:${n && max ? Math.max(12, Math.round((n / max) * 100)) : 0}%` })));
   const tokens = read ? tokensBySlice(read.hist, w, now()) : [];
   const tmax = Math.max(0, ...tokens);
-  timeline.tokens.hidden = !tmax;
-  appendAll(clear(timeline.tokens), tmax ? tokens.map((n) => h('u', {
-    class: `n${barLevel(n, tmax)}`,
-    style: `height:${n ? Math.max(12, Math.round((n / tmax) * 100)) : 0}%` })) : []);
-  timeline.start.textContent = startLabel(w);
-  timeline.rail.setAttribute('aria-valuemax', String(Math.max(0, w.buckets - 1)));
+  const start = startLabel(w);
   const tokensLine = tokensTitle(tmax ? kTokens(tokens.reduce((a, b) => a + b, 0)) : '', !!(read && read.truncated));
-  timeline.el.title = tp('net.timeline_tip', { periode: periodLabel(), tranche: sliceText(w) })
+  const title = tp('net.timeline_tip', { periode: periodLabel(), tranche: sliceText(w) })
     + (cityTexts ? tp('net.timeline_tip_city') : replayByStroke(w.threads)
       ? tp('net.timeline_tip_edges')
       : tp('net.timeline_tip_threads'))
     + (tokensLine ? `\n${tokensLine}` : '');
-  updateTimeline(w);
+  const { barresSig, tokensSig, metaSig } = timelineRenderSigs({
+    series: seriesEntry,
+    tokens,
+    tmax,
+    startLabel: start,
+    buckets: w.buckets,
+    title,
+  });
+  if (!timeline.barres.dataset || timeline.barres.dataset.renderSig !== barresSig) {
+    if (timeline.barres.dataset) timeline.barres.dataset.renderSig = barresSig;
+    appendAll(clear(timeline.barres), seriesEntry.map((/** @type {number} */ n) => h('u', {
+      class: `n${barLevel(n, max)}`,
+      style: `height:${n && max ? Math.max(12, Math.round((n / max) * 100)) : 0}%` })));
+  }
+  if (!timeline.tokens.dataset || timeline.tokens.dataset.renderSig !== tokensSig) {
+    if (timeline.tokens.dataset) timeline.tokens.dataset.renderSig = tokensSig;
+    if (timeline.tokens.hidden !== !tmax) timeline.tokens.hidden = !tmax;
+    appendAll(clear(timeline.tokens), tmax ? tokens.map((n) => h('u', {
+      class: `n${barLevel(n, tmax)}`,
+      style: `height:${n ? Math.max(12, Math.round((n / tmax) * 100)) : 0}%` })) : []);
+  }
+  if (!timeline.el.dataset || timeline.el.dataset.metaSig !== metaSig) {
+    if (timeline.el.dataset) timeline.el.dataset.metaSig = metaSig;
+    if (timeline.start.textContent !== start) timeline.start.textContent = start;
+    timeline.rail.setAttribute('aria-valuemax', String(Math.max(0, w.buckets - 1)));
+    if (timeline.el.title !== title) timeline.el.title = title;
+  }
+  updateTimeline(w, `${barresSig}|${tokensSig}`);
 }
 
 /**
  * @param {UiWindow | null | undefined} w
+ * @param {string} [barsSig]
  */
-function updateTimeline(w) {
+function updateTimeline(w, barsSig = '') {
   if (!timeline.el || !w) return;
   const end = w.buckets - 1;
   const here = replayRun === null ? end : replayRun;
   const part = w.buckets ? (here + 1) / w.buckets : 1;
+  const label = replayRun === null ? tp('net.now') : sliceLabel(w, replayRun);
+  const byStroke = replayByStroke(w.threads);
+  const updSig = `${currentAppLanguage()}|${replayRun}|${w.buckets}|${label}|${reading !== null}|${cityTexts}|${byStroke}|${barsSig}`;
+  if (timeline.el.dataset && timeline.el.dataset.updSig === updSig) return;
+  if (timeline.el.dataset) timeline.el.dataset.updSig = updSig;
   timeline.trace.style.width = `${part * 100}%`;
   timeline.curseur.style.left = `${part * 100}%`;
   timeline.el.classList.toggle('replay', replayRun !== null);
   for (const bars of [timeline.barres, timeline.tokens]) {
     bars.querySelectorAll('u').forEach((u, i) => u.classList.toggle('after', replayRun !== null && i > replayRun));
   }
-  const label = replayRun === null ? tp('net.now') : sliceLabel(w, replayRun);
   timeline.rail.setAttribute('aria-valuenow', String(here));
   timeline.rail.setAttribute('aria-valuetext', label);
   timeline.note.hidden = replayRun === null;
   if (replayRun !== null) {
     timeline.note.textContent = label;
     timeline.note.style.left = `${part * 100}%`;
-    timeline.note.title = cityTexts ? tp('net.replay_note_city') : replayByStroke(w.threads)
+    timeline.note.title = cityTexts ? tp('net.replay_note_city') : byStroke
       ? tp('net.replay_note_edges')
       : tp('net.replay_note_threads');
   }
