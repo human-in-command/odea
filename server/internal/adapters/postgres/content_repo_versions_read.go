@@ -93,16 +93,16 @@ func (r *ContentRepo) ListVersionsRead(ctx context.Context, rounds map[int64]int
 
 func scanVersionRead(rows pgx.Rows, out map[int64]domain.Deck) error {
 	var (
-		deck                    domain.Deck
-		deckChoices, stored     []byte
+		deck                                 domain.Deck
+		deckChoices, stored                  []byte
 		blockID, attID, attThreadID, attSize *int64
-		kind                               *string
-		b                                  domain.Block
-		attName, attType, attKeyID         *string
-		recorded, firstEdit                *int
-		chosenBy                           *int64
-		chosenAt                           *time.Time
-		chooser                            *string
+		kind                                 *string
+		b                                    domain.Block
+		attName, attType, attKeyID           *string
+		recorded, firstEdit                  *int
+		chosenBy                             *int64
+		chosenAt                             *time.Time
+		chooser                              *string
 	)
 	if err := rows.Scan(&deck.ID, &deck.Title, &deck.Question, &deck.Nature, &deckChoices,
 		&blockID, &kind, &b.PanelID, &stored, &b.Content, &b.Caption, &attID,

@@ -90,9 +90,9 @@ func (r *ContentRepo) ListBlockVersions(ctx context.Context, blockID int64) ([]d
 func (r *ContentRepo) GetBlockView(ctx context.Context, threadID, blockID int64) (domain.Block, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
-		b         domain.Block
-		ownerName string
-		updName   string
+		b           domain.Block
+		ownerName   string
+		updName     string
 		attID       *int64
 		attThreadID *int64
 		attName     *string

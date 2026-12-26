@@ -88,13 +88,13 @@ func recordedRoundBlocks(ctx context.Context, q Querier, rec *deckRoundRecord, c
 
 func applyRecordedVersion(ctx context.Context, q Querier, b *domain.Block, version int) (bool, error) {
 	var (
-		content, caption, status           *string
-		attID, attThreadID, attSize        *int64
-		attName, attType, attKeyID         *string
-		at                                 time.Time
-		firstEdit                          *int
-		chosenBy                           *int64
-		chosenAt                           *time.Time
+		content, caption, status    *string
+		attID, attThreadID, attSize *int64
+		attName, attType, attKeyID  *string
+		at                          time.Time
+		firstEdit                   *int
+		chosenBy                    *int64
+		chosenAt                    *time.Time
 	)
 	err := q.QueryRow(ctx, `
 		SELECT v.content, v.attachment_id, v.caption, v.status, v.at,
