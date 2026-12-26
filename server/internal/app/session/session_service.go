@@ -498,7 +498,17 @@ func (s *Service) GetSession(ctx context.Context, actor domain.Actor, sessionID 
 		}
 		return domain.SessionDetail{}, err
 	}
-	if !actor.CanAdmin() && detail.MachineID != actor.MachineID {
+	if actor.Kind == domain.ActorOperator {
+		if !domain.CanReadWorkingResource(domain.WorkingReadProjectWork, domain.WorkingReadRelation{
+			Owner: detail.OwnerUserID > 0 && detail.OwnerUserID == actor.UserID,
+		}) {
+			return domain.SessionDetail{}, domain.NotFound(
+				apiv3.CodeUnknownSession,
+				fmt.Sprintf("Session %d was not found.", sessionID),
+				"Verify the session identifier and retry.",
+			).WithResource("session", sessionID)
+		}
+	} else if detail.MachineID != actor.MachineID {
 		return domain.SessionDetail{}, domain.Forbidden(
 			apiv3.CodeForeignSession,
 			"You cannot access a session belonging to another machine.",
@@ -529,20 +539,10 @@ func (s *Service) ListSessions(ctx context.Context, actor domain.Actor) ([]domai
 			"Provide a valid machine token or interface session.",
 		)
 	}
-	filter := domain.SessionFilter{}
-	if !actor.CanAdmin() {
-		filter.OwnerUserID = actor.UserID
+	if actor.UserID <= 0 {
+		return []domain.SessionDetail{}, nil
 	}
-	return s.stores.Queries.ListActiveSessions(ctx, filter)
-}
-
-func (s *Service) ListUISessions(ctx context.Context, actor domain.Actor) ([]domain.SessionDetail, error) {
-	if !actor.CanAdmin() {
-		return nil, domain.Forbidden(
-			apiv3.CodeNotOperator,
-			"Operator privileges are required to list UI sessions.",
-			"Authenticate as a platform operator and retry.",
-		)
-	}
-	return s.stores.Queries.ListActiveSessions(ctx, domain.SessionFilter{})
+	return s.stores.Queries.ListActiveSessions(ctx, domain.SessionFilter{
+		OwnerUserID: actor.UserID,
+	})
 }

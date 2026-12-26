@@ -72,7 +72,7 @@ func TestCommandUsageMigration000033(t *testing.T) {
 			t.Fatalf("AddCommandUsage: %v", err)
 		}
 	}
-	w, err := repo.QueryCommandUsage(ctx, 7, domain.CommandUsageSince(now, 7))
+	w, err := repo.QueryCommandUsage(ctx, 7, domain.CommandUsageSince(now, 7), userID)
 	if err != nil {
 		t.Fatalf("QueryCommandUsage: %v", err)
 	}

@@ -9,10 +9,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// LoadAccountMarks reads the owner's data marks on tool accounts, or all
-// owners' marks when all is true.
-func (s *Service) LoadAccountMarks(ctx context.Context, ownerUserID int64, all bool) (map[int64]uiports.AccountMarks, error) {
-	return s.stores.DataMarks.LoadAccountMarks(ctx, ownerUserID, all)
+// LoadAccountMarks reads the owner's data marks on tool accounts.
+func (s *Service) LoadAccountMarks(ctx context.Context, ownerUserID int64) (map[int64]uiports.AccountMarks, error) {
+	return s.stores.DataMarks.LoadAccountMarks(ctx, ownerUserID)
 }
 
 // SetToolAccountMarks validates and applies data marks (zdr, supervised) to an
@@ -54,7 +53,7 @@ func (s *Service) SetToolAccountMarks(ctx context.Context, actor domain.Actor, a
 	if err := s.stores.DataMarks.ApplyToolAccountMarks(ctx, accountID, states, s.clock.Now().UTC(), by); err != nil {
 		return uiports.AccountMarks{}, err
 	}
-	marks, err := s.stores.DataMarks.LoadAccountMarks(ctx, actor.UserID, false)
+	marks, err := s.stores.DataMarks.LoadAccountMarks(ctx, actor.UserID)
 	if err != nil {
 		return uiports.AccountMarks{}, err
 	}

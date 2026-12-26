@@ -35,10 +35,10 @@ func (s *stubUIMessagePostRepo) FindThreadParticipantByAgent(context.Context, in
 func (s *stubUIMessagePostRepo) FindThreadParticipantByAvailability(context.Context, int64, int64, int64) (int64, *int64, error) {
 	return s.partAgent, s.partSess, s.partErr
 }
-func (s *stubUIMessagePostRepo) FindSessionRecipient(context.Context, string, bool, int64) (int64, int64, error) {
+func (s *stubUIMessagePostRepo) FindSessionRecipient(context.Context, string, int64) (int64, int64, error) {
 	return s.sessAgent, s.sessID, s.sessErr
 }
-func (s *stubUIMessagePostRepo) FindAgentRecipient(context.Context, string, string, bool, int64) (int64, error) {
+func (s *stubUIMessagePostRepo) FindAgentRecipient(context.Context, string, string, int64) (int64, error) {
 	return s.agentID, s.agentErr
 }
 func (s *stubUIMessagePostRepo) GetUserDisplayName(context.Context, int64) (string, error) {

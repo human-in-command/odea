@@ -245,7 +245,10 @@ func TestGetServedWelcomeAuthzAndSuccess(t *testing.T) {
 	assertRefusal(err, 403, "other_session")
 
 	_, err = svc.GetServedWelcome(ctx, domain.Actor{Kind: domain.ActorOperator, UserID: 99}, 55)
-	assertRefusal(err, 403, apiv3.CodeAccessDenied)
+	assertRefusal(err, 404, apiv3.CodeUnknownSession)
+
+	_, err = svc.GetServedWelcome(ctx, domain.Actor{Kind: domain.ActorOperator, UserID: 99, PlatformAdmin: true}, 55)
+	assertRefusal(err, 404, apiv3.CodeUnknownSession)
 
 	notFoundOwnerSvcRepo := &sessionSupportStubRepo{ownerErr: domain.ErrNotFound}
 	notFoundOwnerSvc := NewService(nil, Stores{Support: notFoundOwnerSvcRepo, Candidates: notFoundOwnerSvcRepo}, nil, nil, "test")

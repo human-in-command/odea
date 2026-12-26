@@ -28,14 +28,14 @@ type sessionActivityStubRepo struct {
 	tokenUntil    time.Time
 }
 
-func (r *sessionActivityStubRepo) ListVisibleActivitySessions(context.Context, bool, int64, string) ([]sessionports.ActivitySessionRow, error) {
+func (r *sessionActivityStubRepo) ListVisibleActivitySessions(context.Context, int64, string) ([]sessionports.ActivitySessionRow, error) {
 	if r.sessionsErr != nil {
 		return nil, r.sessionsErr
 	}
 	return r.sessions, nil
 }
 
-func (r *sessionActivityStubRepo) ListSessionLastMessages(context.Context, []int64, bool, int64) (map[int64]time.Time, error) {
+func (r *sessionActivityStubRepo) ListSessionLastMessages(context.Context, []int64, int64) (map[int64]time.Time, error) {
 	r.lastMsgCalled = true
 	if r.lastMsgsErr != nil {
 		return nil, r.lastMsgsErr

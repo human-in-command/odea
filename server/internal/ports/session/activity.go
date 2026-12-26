@@ -76,8 +76,8 @@ type ToolTokenTotal struct {
 
 // SessionActivityRepository loads live activity and history views.
 type SessionActivityRepository interface {
-	ListVisibleActivitySessions(ctx context.Context, platformAdmin bool, viewerUserID int64, machineFilter string) ([]ActivitySessionRow, error)
-	ListSessionLastMessages(ctx context.Context, sessionIDs []int64, platformAdmin bool, viewerUserID int64) (map[int64]time.Time, error)
+	ListVisibleActivitySessions(ctx context.Context, viewerUserID int64, machineFilter string) ([]ActivitySessionRow, error)
+	ListSessionLastMessages(ctx context.Context, sessionIDs []int64, viewerUserID int64) (map[int64]time.Time, error)
 	SumSessionActivityMinutesSince(ctx context.Context, sessionIDs []int64, since time.Time) (map[int64]ActivityHourSummary, error)
 	ListActivityHistoryMinutes(ctx context.Context, start, end time.Time, viewerUserID int64, machineFilter string) ([]ActivityMinuteRow, error)
 	ListOwnerToolTokenHours(ctx context.Context, ownerUserID int64, start, until time.Time) ([]ToolTokenHour, error)

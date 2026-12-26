@@ -282,7 +282,6 @@ type ThreadFilter struct {
 	Limit                int
 	AfterID              int64
 	BeforeID             int64
-	PlatformAdmin        bool
 }
 
 type MessageFile struct {
@@ -461,15 +460,14 @@ type MessageFilter struct {
 }
 
 type MyRequestFilter struct {
-	AgentID       int64
-	SessionID     *int64
-	OwnerUserID   int64
-	TeamIDs       []int64
-	PlatformAdmin bool
-	State         string
-	Limit         int
-	AfterID       int64
-	BeforeID      int64
+	AgentID     int64
+	SessionID   *int64
+	OwnerUserID int64
+	TeamIDs     []int64
+	State       string
+	Limit       int
+	AfterID     int64
+	BeforeID    int64
 }
 
 type MyRequestItem struct {

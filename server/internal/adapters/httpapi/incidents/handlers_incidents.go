@@ -226,10 +226,6 @@ func (h *handler) serveListIncidents(w http.ResponseWriter, r *http.Request, act
 		Severity:    strings.TrimSpace(q.Get("severity")),
 		SessionCode: strings.TrimSpace(q.Get("session_code")),
 	}
-	if !actor.CanAdmin() {
-		ownerID := actor.UserID
-		filter.OwnerUserID = &ownerID
-	}
 
 	if rawSince := strings.TrimSpace(q.Get("since")); rawSince != "" {
 		parsedSince, err := parseSinceParam(rawSince, h.clock.Now().UTC())
@@ -254,7 +250,7 @@ func (h *handler) serveListIncidents(w http.ResponseWriter, r *http.Request, act
 		filter.Limit = n
 	}
 
-	list, err := h.svc.List(r.Context(), filter)
+	list, err := h.svc.List(r.Context(), actor, filter)
 	if err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return

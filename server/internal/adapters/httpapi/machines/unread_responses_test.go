@@ -20,7 +20,7 @@ import (
 // overviewRepo answers one machine with one open session; the other reads stay empty.
 type unreadOverviewRepo struct{ machinesports.Overview }
 
-func (r *unreadOverviewRepo) ListOverviewMachines(context.Context, bool, int64) ([]machinesports.OverviewMachineRow, error) {
+func (r *unreadOverviewRepo) ListOverviewMachines(context.Context, int64) ([]machinesports.OverviewMachineRow, error) {
 	return []machinesports.OverviewMachineRow{{ID: 1, Name: "m", Kind: "dev", OwnerUserID: 7}}, nil
 }
 func (r *unreadOverviewRepo) ListMachineConfirmedRoots(context.Context, int64) ([]string, error) {
@@ -49,16 +49,16 @@ func (r *unreadInventoryRepo) ListMachineIgnoredRepos(context.Context, []int64) 
 
 type unreadAccountsRepo struct{ machinesports.OverviewAccounts }
 
-func (r *unreadAccountsRepo) ListOverviewToolAccountChoices(context.Context, bool, int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
+func (r *unreadAccountsRepo) ListOverviewToolAccountChoices(context.Context, int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
 	return nil, nil
 }
-func (r *unreadAccountsRepo) ListOverviewQuotas(context.Context, bool, int64) ([]machinesports.OverviewQuotaRow, error) {
+func (r *unreadAccountsRepo) ListOverviewQuotas(context.Context, int64) ([]machinesports.OverviewQuotaRow, error) {
 	return nil, nil
 }
-func (r *unreadAccountsRepo) ListOverviewToolAccountAliases(context.Context, bool, int64) ([]machinesports.OverviewAccountAliasRow, error) {
+func (r *unreadAccountsRepo) ListOverviewToolAccountAliases(context.Context, int64) ([]machinesports.OverviewAccountAliasRow, error) {
 	return nil, nil
 }
-func (r *unreadAccountsRepo) ListOverviewToolAccounts(context.Context, bool, int64) ([]machinesports.OverviewToolAccountRow, error) {
+func (r *unreadAccountsRepo) ListOverviewToolAccounts(context.Context, int64) ([]machinesports.OverviewToolAccountRow, error) {
 	return nil, nil
 }
 
@@ -77,7 +77,7 @@ func TestMachinesOverviewNamesAnUnreadProjectIndex(t *testing.T) {
 		Clock:    clk,
 		DBReady:  true,
 		Machines: svc,
-		LoadAccountMarks: func(context.Context, int64, bool) (map[int64]AccountMarks, error) {
+		LoadAccountMarks: func(context.Context, int64) (map[int64]AccountMarks, error) {
 			return nil, nil
 		},
 		LoadProjectIndex: func(context.Context, int64) (*domain.ProjectIndex, error) {

@@ -15,7 +15,7 @@ type AccountMarks struct {
 
 // UIDataMarksRepository reads and updates owner data marks on tool accounts.
 type UIDataMarksRepository interface {
-	LoadAccountMarks(ctx context.Context, ownerUserID int64, all bool) (map[int64]AccountMarks, error)
+	LoadAccountMarks(ctx context.Context, ownerUserID int64) (map[int64]AccountMarks, error)
 	ToolAccountOwnedExists(ctx context.Context, accountID, ownerUserID int64) (bool, error)
 	ApplyToolAccountMarks(ctx context.Context, accountID int64, states map[string]string, now time.Time, decidedBy string) error
 }

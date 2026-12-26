@@ -350,7 +350,7 @@ func (s *Service) GetNetwork(ctx context.Context, actor domain.Actor, windowHour
 }
 
 func (s *Service) ListActivity(ctx context.Context, actor domain.Actor, filter uiports.UIActivityFilter) ([]uiports.UIActivityEntry, error) {
-	userID, isAdmin, err := requireUIActor(actor)
+	userID, _, err := requireUIActor(actor)
 	if err != nil {
 		return nil, err
 	}
@@ -360,7 +360,8 @@ func (s *Service) ListActivity(ctx context.Context, actor domain.Actor, filter u
 	if filter.Limit > 200 {
 		filter.Limit = 200
 	}
-	return s.stores.OverviewViews.ListActivity(ctx, userID, isAdmin, filter)
+	filter.IncludeServerEntries = domain.CanReadAdminResource(actor, domain.AdminReadServerActivity)
+	return s.stores.OverviewViews.ListActivity(ctx, userID, filter)
 }
 
 func (s *Service) SelfDoc() UISelfDoc {

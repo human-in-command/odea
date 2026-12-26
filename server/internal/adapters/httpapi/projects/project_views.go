@@ -142,7 +142,7 @@ func (h *handler) listProjectMachinesJSON(ctx context.Context, actor domain.Acto
 	if h.svc == nil {
 		return out
 	}
-	items, err := h.svc.ListProjectMachines(ctx, actor.PlatformAdmin, actor.UserID)
+	items, err := h.svc.ListProjectMachines(ctx, actor.UserID)
 	if err != nil {
 		return out
 	}

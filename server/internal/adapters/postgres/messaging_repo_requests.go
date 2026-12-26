@@ -80,7 +80,7 @@ func countMyRequests(ctx context.Context, q Querier, filter domain.MyRequestFilt
 	var total int
 	if err := q.QueryRow(ctx,
 		`SELECT COUNT(*) FROM messages msg JOIN threads t ON t.id = msg.thread_id `+baseWhere,
-		filter.AgentID, filter.SessionID, onlyOpen, filter.PlatformAdmin, filter.OwnerUserID, teamIDs,
+		filter.AgentID, filter.SessionID, onlyOpen, filter.OwnerUserID, teamIDs,
 	).Scan(&total); err != nil {
 		return 0, fmt.Errorf("count my requests for agent %d: %w", filter.AgentID, err)
 	}
@@ -161,9 +161,9 @@ func (r *MessagingRepo) ListMyRequests(ctx context.Context, filter domain.MyRequ
 			)
 		  )
 		  AND (
-			(t.scope = 'personal' AND t.owner_user_id = $5)
+			(t.scope = 'personal' AND t.owner_user_id = $4)
 			OR (t.scope = 'team' AND t.team_id IS NOT NULL AND (
-				(COALESCE(t.team_visibility, 'team') = 'team' AND ($4::boolean OR t.team_id = ANY($6::bigint[])))
+				(COALESCE(t.team_visibility, 'team') = 'team' AND t.team_id = ANY($5::bigint[]))
 				OR EXISTS (
 					SELECT 1 FROM thread_participants tp
 					WHERE tp.thread_id = t.id
@@ -200,11 +200,11 @@ func (r *MessagingRepo) ListMyRequests(ctx context.Context, filter domain.MyRequ
 	`
 
 	rows, err := q.Query(ctx, selectCols+baseFrom+baseWhere+`
-		  AND ($7::bigint = 0 OR msg.id > $7)
-		  AND ($8::bigint = 0 OR msg.id < $8)
+		  AND ($6::bigint = 0 OR msg.id > $6)
+		  AND ($7::bigint = 0 OR msg.id < $7)
 		`+orderClause+`
-		LIMIT $9
-	`, filter.AgentID, filter.SessionID, onlyOpen, filter.PlatformAdmin, filter.OwnerUserID, teamIDs,
+		LIMIT $8
+	`, filter.AgentID, filter.SessionID, onlyOpen, filter.OwnerUserID, teamIDs,
 		filter.AfterID, filter.BeforeID, limit)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list my requests for agent %d: %w", filter.AgentID, err)

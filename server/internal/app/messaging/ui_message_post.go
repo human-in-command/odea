@@ -66,7 +66,7 @@ func (s *Service) ResolveUIPostRecipient(ctx context.Context, actor domain.Actor
 		return nil, nil, ref
 	}
 	if parsed.SessionCode != "" {
-		ag, sess, findErr := s.stores.UIPostRecipient.FindSessionRecipient(ctx, parsed.SessionCode, actor.PlatformAdmin, actor.UserID)
+		ag, sess, findErr := s.stores.UIPostRecipient.FindSessionRecipient(ctx, parsed.SessionCode, actor.UserID)
 		if errors.Is(findErr, domain.ErrNotFound) {
 			return nil, nil, domain.NotFound(apiv3.CodeUnknownSession, fmt.Sprintf("Unknown session code %q.", parsed.SessionCode), "Verify the 'for' recipient.")
 		}
@@ -75,7 +75,7 @@ func (s *Service) ResolveUIPostRecipient(ctx context.Context, actor domain.Actor
 		}
 		return &ag, &sess, nil
 	}
-	ag, findErr := s.stores.UIPostRecipient.FindAgentRecipient(ctx, parsed.AgentName, parsed.MachineName, actor.PlatformAdmin, actor.UserID)
+	ag, findErr := s.stores.UIPostRecipient.FindAgentRecipient(ctx, parsed.AgentName, parsed.MachineName, actor.UserID)
 	if errors.Is(findErr, domain.ErrNotFound) {
 		return nil, nil, unknownUIPostRecipient(forRef)
 	}

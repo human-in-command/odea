@@ -318,7 +318,7 @@ func (r *UIRepo) loadNetworkParticipationLinks(ctx context.Context, sessionIDLis
 	return links, nil
 }
 
-func (r *UIRepo) ListActivity(ctx context.Context, userID int64, platformAdmin bool, filter uiports.UIActivityFilter) ([]uiports.UIActivityEntry, error) {
+func (r *UIRepo) ListActivity(ctx context.Context, userID int64, filter uiports.UIActivityFilter) ([]uiports.UIActivityEntry, error) {
 	limit := filter.Limit
 	if limit <= 0 || limit > 200 {
 		limit = 50
@@ -328,9 +328,14 @@ func (r *UIRepo) ListActivity(ctx context.Context, userID int64, platformAdmin b
 		clauses []string
 		args    []any
 	)
-	if !platformAdmin {
-		args = append(args, userID)
-		p := len(args)
+	args = append(args, userID)
+	p := len(args)
+	if filter.IncludeServerEntries {
+		clauses = append(clauses, fmt.Sprintf(
+			"((actor_user_id = $%d OR on_behalf_of_user_id = $%d) OR (actor_kind IN ('system', 'service') AND actor_user_id IS NULL AND on_behalf_of_user_id IS NULL))",
+			p, p,
+		))
+	} else {
 		clauses = append(clauses, fmt.Sprintf("(actor_user_id = $%d OR on_behalf_of_user_id = $%d)", p, p))
 	}
 	if act := strings.TrimSpace(filter.Action); act != "" {

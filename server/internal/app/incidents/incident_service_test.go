@@ -114,7 +114,7 @@ func TestServiceIngestAndRecordOnce(t *testing.T) {
 		t.Fatalf("duplicate RecordOnce = (%v, %v), want (false, nil)", ok, err)
 	}
 
-	if _, err := svc.List(context.Background(), domain.IncidentFilter{
+	if _, err := svc.List(context.Background(), actor, domain.IncidentFilter{
 		Kind:        "  shim_error ",
 		Severity:    " error ",
 		SessionCode: " s1 ",
@@ -123,5 +123,16 @@ func TestServiceIngestAndRecordOnce(t *testing.T) {
 	}
 	if repo.lastFilt.Kind != "shim_error" || repo.lastFilt.Severity != "error" || repo.lastFilt.SessionCode != "s1" {
 		t.Fatalf("untrimmed filter: %+v", repo.lastFilt)
+	}
+	if repo.lastFilt.OwnerUserID == nil || *repo.lastFilt.OwnerUserID != actor.UserID {
+		t.Fatalf("expected OwnerUserID=%d, got %v", actor.UserID, repo.lastFilt.OwnerUserID)
+	}
+
+	admin := domain.Actor{Kind: domain.ActorOperator, UserID: 99, PlatformAdmin: true}
+	if _, err := svc.List(context.Background(), admin, domain.IncidentFilter{}); err != nil {
+		t.Fatalf("List as admin: %v", err)
+	}
+	if repo.lastFilt.OwnerUserID == nil || *repo.lastFilt.OwnerUserID != 99 {
+		t.Fatalf("expected admin OwnerUserID=99, got %v", repo.lastFilt.OwnerUserID)
 	}
 }

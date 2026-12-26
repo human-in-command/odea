@@ -26,14 +26,14 @@ type sessionPulseStubRepo struct {
 
 var _ sessionports.SessionPulseRepository = (*sessionPulseStubRepo)(nil)
 
-func (r *sessionPulseStubRepo) ListPulseAgents(context.Context, bool, int64, int64) ([]sessionports.PulseAgentRow, error) {
+func (r *sessionPulseStubRepo) ListPulseAgents(context.Context, int64, int64) ([]sessionports.PulseAgentRow, error) {
 	if r.agentsErr != nil {
 		return nil, r.agentsErr
 	}
 	return r.agents, nil
 }
 
-func (r *sessionPulseStubRepo) ListPulseAgentThreadPairs(context.Context, []int64, bool, int64) ([]sessionports.PulseAgentThreadPair, error) {
+func (r *sessionPulseStubRepo) ListPulseAgentThreadPairs(context.Context, []int64, int64) ([]sessionports.PulseAgentThreadPair, error) {
 	r.threadsCalled = true
 	if r.threadPairsErr != nil {
 		return nil, r.threadPairsErr
@@ -41,7 +41,7 @@ func (r *sessionPulseStubRepo) ListPulseAgentThreadPairs(context.Context, []int6
 	return r.threadPairs, nil
 }
 
-func (r *sessionPulseStubRepo) ListPulseEndedSessionPairs(context.Context, []int64, bool, int64) ([]sessionports.PulseAgentSessionPair, error) {
+func (r *sessionPulseStubRepo) ListPulseEndedSessionPairs(context.Context, []int64, int64) ([]sessionports.PulseAgentSessionPair, error) {
 	r.endedCalled = true
 	if r.endedPairsErr != nil {
 		return nil, r.endedPairsErr
@@ -49,7 +49,7 @@ func (r *sessionPulseStubRepo) ListPulseEndedSessionPairs(context.Context, []int
 	return r.endedPairs, nil
 }
 
-func (r *sessionPulseStubRepo) ListPulseOpenSessions(context.Context, []int64, bool, int64, int64) ([]sessionports.PulseOpenSessionRow, error) {
+func (r *sessionPulseStubRepo) ListPulseOpenSessions(context.Context, []int64, int64, int64) ([]sessionports.PulseOpenSessionRow, error) {
 	r.openCalled = true
 	if r.openSessionsErr != nil {
 		return nil, r.openSessionsErr
@@ -57,7 +57,7 @@ func (r *sessionPulseStubRepo) ListPulseOpenSessions(context.Context, []int64, b
 	return r.openSessions, nil
 }
 
-func (r *sessionPulseStubRepo) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]sessionports.PulseSessionAncestorRow, error) {
+func (r *sessionPulseStubRepo) ListPulseSessionAncestors(context.Context, []int64, int64) ([]sessionports.PulseSessionAncestorRow, error) {
 	return nil, r.ancestorsErr
 }
 
@@ -70,7 +70,7 @@ func TestGetPulseSnapshotEmptyAgentsSkipsSecondaryReads(t *testing.T) {
 	repo := &sessionPulseStubRepo{}
 	svc := NewService(nil, Stores{Pulse: repo}, nil, nil, "test")
 
-	snap, err := svc.GetPulseSnapshot(context.Background(), false, 1, 0)
+	snap, err := svc.GetPulseSnapshot(context.Background(), 1, 0)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -88,7 +88,7 @@ func TestGetPulseSnapshotAgentsErrorPropagates(t *testing.T) {
 	repo := &sessionPulseStubRepo{agentsErr: errors.New("db down")}
 	svc := NewService(nil, Stores{Pulse: repo}, nil, nil, "test")
 
-	if _, err := svc.GetPulseSnapshot(context.Background(), false, 1, 0); err == nil {
+	if _, err := svc.GetPulseSnapshot(context.Background(), 1, 0); err == nil {
 		t.Fatal("expected error when ListPulseAgents fails")
 	}
 	if repo.threadsCalled || repo.endedCalled || repo.openCalled {
@@ -120,7 +120,7 @@ func TestGetPulseSnapshotAggregatesAndDeduplicates(t *testing.T) {
 	}
 	svc := NewService(nil, Stores{Pulse: repo}, nil, nil, "test")
 
-	snap, err := svc.GetPulseSnapshot(context.Background(), true, 1, 0)
+	snap, err := svc.GetPulseSnapshot(context.Background(), 1, 0)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -153,7 +153,7 @@ func TestGetPulseSnapshotBestEffortSecondaryReads(t *testing.T) {
 	}
 	svc := NewService(nil, Stores{Pulse: repo}, nil, nil, "test")
 
-	snap, err := svc.GetPulseSnapshot(context.Background(), false, 1, 0)
+	snap, err := svc.GetPulseSnapshot(context.Background(), 1, 0)
 	if err != nil {
 		t.Fatalf("a failed secondary read must not fail the answer, got %v", err)
 	}
@@ -171,7 +171,7 @@ func TestGetPulseSnapshotOpenSessionsErrorPropagates(t *testing.T) {
 	repo := &sessionPulseStubRepo{agents: []sessionports.PulseAgentRow{{ID: 1}}, openSessionsErr: boom}
 	svc := NewService(nil, Stores{Pulse: repo}, nil, nil, "test")
 
-	if _, err := svc.GetPulseSnapshot(context.Background(), false, 1, 0); !errors.Is(err, boom) {
+	if _, err := svc.GetPulseSnapshot(context.Background(), 1, 0); !errors.Is(err, boom) {
 		t.Fatalf("err = %v", err)
 	}
 }

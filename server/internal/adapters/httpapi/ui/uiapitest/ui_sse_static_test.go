@@ -132,7 +132,7 @@ func (f *uiSSEViewsStub) GetOverviewCounts(context.Context, int64, time.Time) (u
 func (f *uiSSEViewsStub) GetNetworkGraph(context.Context, int64, time.Time, time.Time) (uiports.UINetworkGraph, error) {
 	return f.graph, nil
 }
-func (f *uiSSEViewsStub) ListActivity(context.Context, int64, bool, uiports.UIActivityFilter) ([]uiports.UIActivityEntry, error) {
+func (f *uiSSEViewsStub) ListActivity(context.Context, int64, uiports.UIActivityFilter) ([]uiports.UIActivityEntry, error) {
 	return f.activity, nil
 }
 

@@ -112,26 +112,14 @@ func (r *MessagingRepo) ListRelevantThreadNodes(ctx context.Context, reqTIDs, op
 	return out, nil
 }
 
-func (r *MessagingRepo) FilterVisibleOpenThreads(ctx context.Context, threadIDs []int64, platformAdmin bool, userID int64) ([]int64, error) {
+func (r *MessagingRepo) FilterVisibleOpenThreads(ctx context.Context, threadIDs []int64, userID int64) ([]int64, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT t.id
 		FROM threads t
 		WHERE t.id = ANY($1::bigint[])
 		  AND t.state = 'open'
-		  AND (
-		    $2::boolean
-		    OR t.owner_user_id = $3
-		    OR EXISTS (
-		      SELECT 1
-		      FROM team_members tm
-		      JOIN teams team ON team.id = tm.team_id
-		      LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
-		      WHERE tm.team_id = t.team_id
-		        AND tm.user_id = $3
-		        AND COALESCE(mb.role, 'member') <> 'guest'
-		    )
-		  )
-	`, threadIDs, platformAdmin, userID)
+		  AND `+uiUserSeesThreadSQLParam("$2")+`
+	`, threadIDs, userID)
 	if err != nil {
 		return nil, err
 	}

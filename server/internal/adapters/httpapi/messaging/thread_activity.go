@@ -200,7 +200,7 @@ func (h *Handler) VisibleWorkingThreadsJSON(ctx context.Context, actor domain.Ac
 	for tid := range workingMap {
 		tids = append(tids, tid)
 	}
-	visibleIDs, err := h.deps.Messaging.FilterVisibleOpenThreads(ctx, tids, actor.PlatformAdmin, actor.UserID)
+	visibleIDs, err := h.deps.Messaging.FilterVisibleOpenThreads(ctx, tids, actor.UserID)
 	if err != nil {
 		return out
 	}

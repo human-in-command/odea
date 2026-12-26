@@ -24,7 +24,6 @@ type Deps struct {
 	FunctionalMetrics *httpx.FunctionalMetricsTracker
 	Auth              *authapp.Service
 	Conduct           ports.ConductRepository
-	Reads             *httpx.ReadModel
 	RateLimiter       *httpx.IPRateLimiter
 	Passkeys          *PasskeyCeremonyStore
 	BinariesDir       string

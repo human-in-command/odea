@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -220,80 +219,19 @@ func (h *handler) queryConductTelemetry(ctx context.Context, viewerUserID int64,
 	if logger == nil {
 		logger = slog.Default()
 	}
-	if w7, err := h.deps.Conduct.QueryConductWindow(ctx, 7, now.AddDate(0, 0, -7), telemetryMaxConductAgents); err == nil {
+	if w7, err := h.deps.Conduct.QueryConductWindow(ctx, 7, now.AddDate(0, 0, -7), viewerUserID, telemetryMaxConductAgents); err == nil {
+		domain.FilterConductAgentsForViewer(&w7, viewerUserID)
 		out.Window7d = w7
 	} else {
 		logger.Warn("conduct telemetry query failed", slog.Int("days", 7), slog.Any("error", err))
 	}
-	if w30, err := h.deps.Conduct.QueryConductWindow(ctx, 30, now.AddDate(0, 0, -30), telemetryMaxConductAgents); err == nil {
+	if w30, err := h.deps.Conduct.QueryConductWindow(ctx, 30, now.AddDate(0, 0, -30), viewerUserID, telemetryMaxConductAgents); err == nil {
+		domain.FilterConductAgentsForViewer(&w30, viewerUserID)
 		out.Window30d = w30
 	} else {
 		logger.Warn("conduct telemetry query failed", slog.Int("days", 30), slog.Any("error", err))
 	}
-	h.maskConductAgentHandles(ctx, viewerUserID, &out.Window7d, &out.Window30d)
 	return out
-}
-
-// maskConductAgentHandles applies the #16 public agent name resolver to every
-// foreign-owned agent in conduct telemetry so another user's raw folder name
-// or machine hostname never appears in /admin.
-func (h *handler) maskConductAgentHandles(ctx context.Context, viewerUserID int64, windows ...*domain.ConductWindowReport) {
-	foreignIDs := collectForeignConductAgentIDs(viewerUserID, windows...)
-	if len(foreignIDs) == 0 {
-		return
-	}
-	pubNames := h.deps.Reads.ResolvePublicAgentNames(ctx, foreignIDs, nil)
-	for _, w := range windows {
-		if w == nil || len(w.ByAgent) == 0 {
-			continue
-		}
-		for i := range w.ByAgent {
-			a := &w.ByAgent[i]
-			if !httpx.IsForeignOwner(viewerUserID, a.OwnerUserID) {
-				continue
-			}
-			if pn, ok := pubNames[a.AgentID]; ok && strings.TrimSpace(pn.Name) != "" {
-				a.AgentHandle = pn.Name
-			} else {
-				a.AgentHandle = fmt.Sprintf("agent #%d", a.AgentID)
-			}
-		}
-		sortConductWindowByAgent(w)
-	}
-}
-
-func collectForeignConductAgentIDs(viewerUserID int64, windows ...*domain.ConductWindowReport) []int64 {
-	var foreignIDs []int64
-	seen := make(map[int64]struct{})
-	for _, w := range windows {
-		if w == nil {
-			continue
-		}
-		for _, a := range w.ByAgent {
-			if a.AgentID <= 0 || !httpx.IsForeignOwner(viewerUserID, a.OwnerUserID) {
-				continue
-			}
-			if _, ok := seen[a.AgentID]; !ok {
-				seen[a.AgentID] = struct{}{}
-				foreignIDs = append(foreignIDs, a.AgentID)
-			}
-		}
-	}
-	return foreignIDs
-}
-
-func sortConductWindowByAgent(w *domain.ConductWindowReport) {
-	sort.Slice(w.ByAgent, func(i, j int) bool {
-		ti := w.ByAgent[i].Reminded + w.ByAgent[i].Blocked
-		tj := w.ByAgent[j].Reminded + w.ByAgent[j].Blocked
-		if ti != tj {
-			return ti > tj
-		}
-		if w.ByAgent[i].AgentHandle != w.ByAgent[j].AgentHandle {
-			return w.ByAgent[i].AgentHandle < w.ByAgent[j].AgentHandle
-		}
-		return w.ByAgent[i].AgentID < w.ByAgent[j].AgentID
-	})
 }
 
 func (h *handler) queryHandoffsTelemetry(ctx context.Context) handoffsTelemetryJSON {

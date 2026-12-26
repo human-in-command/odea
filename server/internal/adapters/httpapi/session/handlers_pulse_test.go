@@ -32,25 +32,25 @@ type pulseTestSessionRepo struct {
 	threadFilters   []int64
 }
 
-func (r *pulseTestSessionRepo) ListPulseAgents(_ context.Context, _ bool, _, threadID int64) ([]sessionports.PulseAgentRow, error) {
+func (r *pulseTestSessionRepo) ListPulseAgents(_ context.Context, _, threadID int64) ([]sessionports.PulseAgentRow, error) {
 	r.mu.Lock()
 	r.threadFilters = append(r.threadFilters, threadID)
 	r.mu.Unlock()
 	return r.agents, nil
 }
-func (r *pulseTestSessionRepo) ListPulseAgentThreadPairs(context.Context, []int64, bool, int64) ([]sessionports.PulseAgentThreadPair, error) {
+func (r *pulseTestSessionRepo) ListPulseAgentThreadPairs(context.Context, []int64, int64) ([]sessionports.PulseAgentThreadPair, error) {
 	return nil, nil
 }
-func (r *pulseTestSessionRepo) ListPulseEndedSessionPairs(context.Context, []int64, bool, int64) ([]sessionports.PulseAgentSessionPair, error) {
+func (r *pulseTestSessionRepo) ListPulseEndedSessionPairs(context.Context, []int64, int64) ([]sessionports.PulseAgentSessionPair, error) {
 	return nil, nil
 }
-func (r *pulseTestSessionRepo) ListPulseOpenSessions(_ context.Context, _ []int64, _ bool, _, threadID int64) ([]sessionports.PulseOpenSessionRow, error) {
+func (r *pulseTestSessionRepo) ListPulseOpenSessions(_ context.Context, _ []int64, _, threadID int64) ([]sessionports.PulseOpenSessionRow, error) {
 	r.mu.Lock()
 	r.threadFilters = append(r.threadFilters, threadID)
 	r.mu.Unlock()
 	return r.openSessions, nil
 }
-func (r *pulseTestSessionRepo) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]sessionports.PulseSessionAncestorRow, error) {
+func (r *pulseTestSessionRepo) ListPulseSessionAncestors(context.Context, []int64, int64) ([]sessionports.PulseSessionAncestorRow, error) {
 	return r.ancestors, nil
 }
 func (r *pulseTestSessionRepo) ListPulseLaunchThreads(_ context.Context, threadIDs []int64) ([]sessionports.PulseLaunchThreadRow, error) {

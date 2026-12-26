@@ -243,11 +243,13 @@ func (s *Service) authorizeOperatorThread(ctx context.Context, actor domain.Acto
 func (s *Service) operatorSeesThread(ctx context.Context, actor domain.Actor, th domain.Thread) (bool, error) {
 	switch th.Scope {
 	case domain.ThreadScopePersonal:
-		return th.OwnerUserID != nil && *th.OwnerUserID == actor.UserID, nil
+		return domain.CanReadWorkingResource(domain.WorkingReadTeamThread, domain.WorkingReadRelation{
+			Owner: th.OwnerUserID != nil && *th.OwnerUserID == actor.UserID,
+		}), nil
 	case domain.ThreadScopeTeam:
 		return s.operatorSeesTeamThread(ctx, actor, th)
 	default:
-		return actor.PlatformAdmin, nil
+		return false, nil
 	}
 }
 
@@ -255,15 +257,16 @@ func (s *Service) operatorSeesTeamThread(ctx context.Context, actor domain.Actor
 	if th.TeamID == nil || *th.TeamID <= 0 || actor.UserID <= 0 {
 		return false, nil
 	}
-	if th.TeamVisibility != "participants" {
-		if actor.PlatformAdmin {
-			return true, nil
-		}
+	participantsOnly := th.TeamVisibility == "participants"
+	if !participantsOnly {
 		isMember, err := s.stores.TeamMembership.IsTeamMember(ctx, *th.TeamID, actor.UserID)
 		if err != nil {
 			return false, err
 		}
-		if isMember {
+		if domain.CanReadWorkingResource(domain.WorkingReadTeamThread, domain.WorkingReadRelation{
+			TeamMember:           isMember,
+			TeamParticipantsOnly: participantsOnly,
+		}) {
 			return true, nil
 		}
 	}
@@ -271,10 +274,17 @@ func (s *Service) operatorSeesTeamThread(ctx context.Context, actor domain.Actor
 	if err != nil {
 		return false, err
 	}
-	if isHumanPart {
-		return true, nil
+	isAdmittedAgent := false
+	if !isHumanPart {
+		isAdmittedAgent, err = s.stores.ThreadGrants.UserHasAdmittedAgentInThread(ctx, th.ID, actor.UserID)
+		if err != nil {
+			return false, err
+		}
 	}
-	return s.stores.ThreadGrants.UserHasAdmittedAgentInThread(ctx, th.ID, actor.UserID)
+	return domain.CanReadWorkingResource(domain.WorkingReadTeamThread, domain.WorkingReadRelation{
+		Participant:          isHumanPart || isAdmittedAgent,
+		TeamParticipantsOnly: participantsOnly,
+	}), nil
 }
 
 func (s *Service) resolveActorIdentity(ctx context.Context, actor domain.Actor, now time.Time) (resolvedActorIdentity, error) {

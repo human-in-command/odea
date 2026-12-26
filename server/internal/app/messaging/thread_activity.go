@@ -24,9 +24,9 @@ func (s *Service) ListRelevantThreadNodes(ctx context.Context, reqTIDs, openSess
 	return s.stores.ThreadActivity.ListRelevantThreadNodes(ctx, reqTIDs, openSessionIDs, openAgentIDs)
 }
 
-func (s *Service) FilterVisibleOpenThreads(ctx context.Context, threadIDs []int64, platformAdmin bool, userID int64) ([]int64, error) {
+func (s *Service) FilterVisibleOpenThreads(ctx context.Context, threadIDs []int64, userID int64) ([]int64, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.ThreadActivity.FilterVisibleOpenThreads(ctx, threadIDs, platformAdmin, userID)
+	return s.stores.ThreadActivity.FilterVisibleOpenThreads(ctx, threadIDs, userID)
 }

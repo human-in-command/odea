@@ -254,7 +254,6 @@ func (rt *Router) registerRoutes() {
 		FunctionalMetrics: rt.functionalMetrics,
 		Auth:              rt.deps.Auth,
 		Conduct:           rt.deps.Conduct,
-		Reads:             rt.reads(),
 		RateLimiter:       rt.rateLimiter(),
 		Passkeys:          rt.passkeys,
 		BinariesDir:       rt.deps.BinariesDir,
@@ -554,8 +553,8 @@ func (rt *Router) listGuestMessageMeta(ctx context.Context, messageIDs []int64) 
 	return out, nil
 }
 
-func (rt *Router) loadMachineAccountMarks(ctx context.Context, ownerUserID int64, all bool) (map[int64]machineshttp.AccountMarks, error) {
-	marks, err := rt.loadAccountMarks(ctx, ownerUserID, all)
+func (rt *Router) loadMachineAccountMarks(ctx context.Context, ownerUserID int64) (map[int64]machineshttp.AccountMarks, error) {
+	marks, err := rt.loadAccountMarks(ctx, ownerUserID)
 	if err != nil {
 		return nil, err
 	}

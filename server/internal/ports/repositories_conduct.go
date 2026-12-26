@@ -16,5 +16,5 @@ type ConductRepository interface {
 	ResolveThreadReminders(ctx context.Context, threadID int64, rule domain.ConductRule, since time.Time, followed domain.ConductEventRecord) error
 	ResolveLatestAgentReminder(ctx context.Context, agentID int64, rule domain.ConductRule, since time.Time, followed domain.ConductEventRecord) error
 	RecordWriteRefusal(ctx context.Context, rec domain.WriteRefusalRecord) error
-	QueryConductWindow(ctx context.Context, days int, since time.Time, maxAgents int) (domain.ConductWindowReport, error)
+	QueryConductWindow(ctx context.Context, days int, since time.Time, viewerUserID int64, maxAgents int) (domain.ConductWindowReport, error)
 }

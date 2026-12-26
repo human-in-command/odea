@@ -79,7 +79,7 @@ func (s *Service) GetServedWelcome(ctx context.Context, actor domain.Actor, sess
 			"Use your own session ID.",
 		)
 	}
-	if actor.Kind != domain.ActorSession && !actor.CanAdmin() {
+	if actor.Kind != domain.ActorSession {
 		ownerID, err := s.stores.Candidates.GetSessionOwnerUserID(ctx, sessionID)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
@@ -91,11 +91,13 @@ func (s *Service) GetServedWelcome(ctx context.Context, actor domain.Actor, sess
 			}
 			return sessionports.ServedWelcomeRow{}, err
 		}
-		if ownerID != actor.UserID {
-			return sessionports.ServedWelcomeRow{}, domain.Forbidden(
-				apiv3.CodeAccessDenied,
-				"You do not have access to this session's served welcome sheet.",
-				"Use a session belonging to your account.",
+		if !domain.CanReadWorkingResource(domain.WorkingReadServedWelcome, domain.WorkingReadRelation{
+			Owner: ownerID > 0 && ownerID == actor.UserID,
+		}) {
+			return sessionports.ServedWelcomeRow{}, domain.NotFound(
+				apiv3.CodeUnknownSession,
+				"Session was not found.",
+				"Verify the session identifier.",
 			)
 		}
 	}

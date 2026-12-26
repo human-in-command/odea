@@ -169,7 +169,7 @@ func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 	dedupByAcc map[int64]map[string]quotaDedupEntry, dedupOrder map[int64][]string,
 	usageSummary httpx.OwnerAccountUsageSummary,
 ) []quotaAccountItem {
-	accountMarksMap, _ := h.LoadAccountMarks(ctx, userID, false)
+	accountMarksMap, _ := h.LoadAccountMarks(ctx, userID)
 	accounts := make([]quotaAccountItem, 0, len(accountsIn))
 	for _, acc := range accountsIn {
 		id := acc.entry.ID

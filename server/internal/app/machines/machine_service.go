@@ -38,15 +38,14 @@ func (s *Service) ListMachines(ctx context.Context, actor domain.Actor, includeR
 			"Provide a valid machine token or interface session.",
 		)
 	}
-	ownerFilter := actor.UserID
-	if actor.CanAdmin() {
-		ownerFilter = 0
+	if actor.UserID <= 0 {
+		return []domain.Machine{}, nil
 	}
-	return s.stores.Machines.ListMachines(ctx, ownerFilter, includeRetired)
+	return s.stores.Machines.ListMachines(ctx, actor.UserID, includeRetired)
 }
 
 func (s *Service) ListAdminMachines(ctx context.Context, actor domain.Actor, includeRetired bool) ([]domain.Machine, error) {
-	if !actor.CanAdmin() {
+	if !domain.CanReadAdminResource(actor, domain.AdminReadMachines) {
 		return nil, domain.Forbidden(
 			apiv3.CodeNotOperator,
 			"Operator privileges are required to access admin machine management.",

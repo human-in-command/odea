@@ -282,12 +282,13 @@ func (r *ConductRepo) RecordWriteRefusal(ctx context.Context, rec domain.WriteRe
 	return nil
 }
 
-// QueryConductWindow aggregates conduct events since cutoff into per-rule and
-// per-agent summaries for GET /api/v3/admin/telemetry/functional.
+// QueryConductWindow aggregates installation-wide conduct events since cutoff
+// into per-rule totals and names only the agents owned by viewerUserID.
 func (r *ConductRepo) QueryConductWindow(
 	ctx context.Context,
 	days int,
 	since time.Time,
+	viewerUserID int64,
 	maxAgents int,
 ) (domain.ConductWindowReport, error) {
 	if r == nil || r.pool == nil {
@@ -329,51 +330,54 @@ func (r *ConductRepo) QueryConductWindow(
 		return domain.EmptyConductWindowReport(days), fmt.Errorf("iterate conduct rules: %w", err)
 	}
 
-	agentRows, err := r.pool.Query(ctx, `
-		SELECT
-			e.agent_id,
-			COALESCE(m.owner_user_id, 0)::bigint AS owner_user_id,
-			COALESCE(
-				CASE
-					WHEN a.name IS NOT NULL AND m.name IS NOT NULL AND m.name <> '' THEN a.name || '@' || m.name
-					ELSE a.name
-				END,
-				''
-			) AS agent_handle,
-			COUNT(*) FILTER (WHERE e.outcome = 'reminded')::bigint AS reminded,
-			COUNT(*) FILTER (
-				WHERE e.outcome = 'reminded'
-				  AND EXISTS (SELECT 1 FROM conduct_events f WHERE f.ref_event_id = e.id)
-			)::bigint AS followed,
-			COUNT(*) FILTER (WHERE e.outcome = 'blocked')::bigint AS blocked
-		FROM conduct_events e
-		LEFT JOIN agents a ON a.id = e.agent_id
-		LEFT JOIN machines m ON m.id = a.machine_id
-		WHERE e.at >= $1
-		  AND e.outcome IN ('reminded', 'blocked')
-		  AND e.agent_id IS NOT NULL
-		GROUP BY e.agent_id, m.owner_user_id, a.name, m.name
-		ORDER BY (
-			COUNT(*) FILTER (WHERE e.outcome = 'reminded') +
-			COUNT(*) FILTER (WHERE e.outcome = 'blocked')
-		) DESC, agent_handle ASC, e.agent_id ASC
-		LIMIT $2
-	`, cutoff, maxAgents)
-	if err != nil {
-		return domain.EmptyConductWindowReport(days), fmt.Errorf("query conduct by agent: %w", err)
-	}
-	defer agentRows.Close()
-
 	var rawAgents []domain.ConductAgentStats
-	for agentRows.Next() {
-		var row domain.ConductAgentStats
-		if scanErr := agentRows.Scan(&row.AgentID, &row.OwnerUserID, &row.AgentHandle, &row.Reminded, &row.Followed, &row.Blocked); scanErr != nil {
-			return domain.EmptyConductWindowReport(days), fmt.Errorf("scan conduct agent: %w", scanErr)
+	if viewerUserID > 0 {
+		agentRows, err := r.pool.Query(ctx, `
+			SELECT
+				e.agent_id,
+				COALESCE(m.owner_user_id, 0)::bigint AS owner_user_id,
+				COALESCE(
+					CASE
+						WHEN a.name IS NOT NULL AND m.name IS NOT NULL AND m.name <> '' THEN a.name || '@' || m.name
+						ELSE a.name
+					END,
+					''
+				) AS agent_handle,
+				COUNT(*) FILTER (WHERE e.outcome = 'reminded')::bigint AS reminded,
+				COUNT(*) FILTER (
+					WHERE e.outcome = 'reminded'
+					  AND EXISTS (SELECT 1 FROM conduct_events f WHERE f.ref_event_id = e.id)
+				)::bigint AS followed,
+				COUNT(*) FILTER (WHERE e.outcome = 'blocked')::bigint AS blocked
+			FROM conduct_events e
+			JOIN agents a ON a.id = e.agent_id
+			JOIN machines m ON m.id = a.machine_id
+			WHERE e.at >= $1
+			  AND e.outcome IN ('reminded', 'blocked')
+			  AND e.agent_id IS NOT NULL
+			  AND m.owner_user_id = $2
+			GROUP BY e.agent_id, m.owner_user_id, a.name, m.name
+			ORDER BY (
+				COUNT(*) FILTER (WHERE e.outcome = 'reminded') +
+				COUNT(*) FILTER (WHERE e.outcome = 'blocked')
+			) DESC, agent_handle ASC, e.agent_id ASC
+			LIMIT $3
+		`, cutoff, viewerUserID, maxAgents)
+		if err != nil {
+			return domain.EmptyConductWindowReport(days), fmt.Errorf("query conduct by agent: %w", err)
 		}
-		rawAgents = append(rawAgents, row)
-	}
-	if err := agentRows.Err(); err != nil {
-		return domain.EmptyConductWindowReport(days), fmt.Errorf("iterate conduct agents: %w", err)
+		defer agentRows.Close()
+
+		for agentRows.Next() {
+			var row domain.ConductAgentStats
+			if scanErr := agentRows.Scan(&row.AgentID, &row.OwnerUserID, &row.AgentHandle, &row.Reminded, &row.Followed, &row.Blocked); scanErr != nil {
+				return domain.EmptyConductWindowReport(days), fmt.Errorf("scan conduct agent: %w", scanErr)
+			}
+			rawAgents = append(rawAgents, row)
+		}
+		if err := agentRows.Err(); err != nil {
+			return domain.EmptyConductWindowReport(days), fmt.Errorf("iterate conduct agents: %w", err)
+		}
 	}
 
 	return domain.BuildConductWindowReport(days, rawRules, rawAgents), nil

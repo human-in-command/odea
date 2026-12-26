@@ -90,7 +90,7 @@ func (h *Handler) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 
 	var unreadParts []apiv3.UnreadPart
 	if h.deps.Sessions != nil {
-		snap, err := h.deps.Sessions.GetPulseSnapshot(r.Context(), actor.PlatformAdmin, actor.UserID, threadID)
+		snap, err := h.deps.Sessions.GetPulseSnapshot(r.Context(), actor.UserID, threadID)
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, fmt.Errorf("read the pulse: %w", err))
 			return

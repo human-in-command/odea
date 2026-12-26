@@ -24,10 +24,9 @@ import (
 	"odea/server/internal/testui"
 )
 
-// GH #3: GET /api/v3/machines says, per machine, whether the caller owns it (`mine`), and
-// names the owner of the others (`owner`), which only the platform administrator sees. The
-// Machines screen limits its "To decide" banner to `mine`: inventory choices are accepted
-// from the owner only.
+// GET /api/v3/machines scopes every caller — including a platform administrator —
+// strictly to their own machines (`mine=true`). Cross-account machine inventory
+// stays on the administration endpoints (/api/v3/admin/machines, /api/v3/admin/overview).
 func TestMachinesMineAndOwnerPG17(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	clk := ports.NewFakeClock(time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC))
@@ -216,10 +215,10 @@ func TestMachinesMineAndOwnerPG17(t *testing.T) {
 		return out
 	}
 
-	// The administrator sees both: theirs is `mine` without `owner`, the other names its owner.
+	// Working route GET /api/v3/machines returns only the administrator's own machine.
 	adminView := machines(adminHeaders)
-	if len(adminView) != 2 {
-		t.Fatalf("admin: expected 2 machines, got %d: %v", len(adminView), adminView)
+	if len(adminView) != 1 {
+		t.Fatalf("admin: expected only own machine on GET /api/v3/machines, got %d: %v", len(adminView), adminView)
 	}
 	if adminView["admin-box"]["mine"] != true {
 		t.Fatalf("admin-box: expected mine=true, got %v", adminView["admin-box"]["mine"])
@@ -227,9 +226,18 @@ func TestMachinesMineAndOwnerPG17(t *testing.T) {
 	if _, ok := adminView["admin-box"]["owner"]; ok {
 		t.Fatalf("admin-box: own machine must not carry owner: %v", adminView["admin-box"])
 	}
-	if adminView["member-box"]["mine"] != false || adminView["member-box"]["owner"] != "member1" {
-		t.Fatalf("member-box seen by admin: expected mine=false owner=member1, got mine=%v owner=%v",
-			adminView["member-box"]["mine"], adminView["member-box"]["owner"])
+	if _, leaked := adminView["member-box"]; leaked {
+		t.Fatalf("GET /api/v3/machines leaked foreign machine member-box to platform admin")
+	}
+
+	// Administration route GET /api/v3/admin/machines still lists both machines.
+	admResp, admBody, admRaw := doJSON(http.MethodGet, "/api/v3/admin/machines?kind=machine", nil, adminHeaders)
+	if admResp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/v3/admin/machines status=%d body=%s", admResp.StatusCode, admRaw)
+	}
+	admList, _ := admBody["machines"].([]any)
+	if len(admList) != 2 {
+		t.Fatalf("GET /api/v3/admin/machines: expected 2 machines, got %d: %s", len(admList), admRaw)
 	}
 
 	// The ordinary user sees only their machine, as `mine`.

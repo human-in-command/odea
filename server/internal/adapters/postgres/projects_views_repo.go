@@ -176,8 +176,8 @@ func (r *ProjectsRepo) ListForgeAliasesByOwner(ctx context.Context, ownerUserID 
 	return out, nil
 }
 
-// ListProjectMachines returns non-retired machines with their connector and session liveness timestamps.
-func (r *ProjectsRepo) ListProjectMachines(ctx context.Context, platformAdmin bool, ownerUserID int64) ([]projectports.ProjectMachineRow, error) {
+// ListProjectMachines returns non-retired machines owned by ownerUserID with their connector and session liveness timestamps.
+func (r *ProjectsRepo) ListProjectMachines(ctx context.Context, ownerUserID int64) ([]projectports.ProjectMachineRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT id, name, kind,
@@ -186,9 +186,9 @@ func (r *ProjectsRepo) ListProjectMachines(ctx context.Context, platformAdmin bo
 		        WHERE a.machine_id = machines.id AND s.ended_at IS NULL)
 		FROM machines
 		WHERE retired_at IS NULL AND kind = 'machine'
-		  AND ($1::boolean OR owner_user_id = $2)
+		  AND owner_user_id = $1
 		ORDER BY id ASC
-	`, platformAdmin, ownerUserID)
+	`, ownerUserID)
 	if err != nil {
 		return nil, fmt.Errorf("list project machines: %w", err)
 	}

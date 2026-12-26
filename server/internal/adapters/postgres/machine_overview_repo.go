@@ -11,17 +11,17 @@ var _ machinesports.Overview = (*MachineRepo)(nil)
 var _ machinesports.OverviewInventory = (*MachineRepo)(nil)
 var _ machinesports.OverviewAccounts = (*MachineRepo)(nil)
 
-// ListOverviewMachines lists active non-operator machines visible to the caller.
-func (r *MachineRepo) ListOverviewMachines(ctx context.Context, platformAdmin bool, userID int64) ([]machinesports.OverviewMachineRow, error) {
+// ListOverviewMachines lists active non-operator machines owned by userID.
+func (r *MachineRepo) ListOverviewMachines(ctx context.Context, userID int64) ([]machinesports.OverviewMachineRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT m.id, m.name, m.kind, m.system, m.capabilities, m.owner_user_id, u.login, m.launches_elsewhere
 		FROM machines m
 		JOIN users u ON u.id = m.owner_user_id
 		WHERE m.retired_at IS NULL AND m.kind = 'machine' AND NOT m.is_operator
-		  AND ($1::boolean OR m.owner_user_id = $2)
+		  AND m.owner_user_id = $1
 		ORDER BY m.name ASC
-	`, platformAdmin, userID)
+	`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list overview machines: %w", err)
 	}
@@ -102,16 +102,16 @@ func (r *MachineRepo) ListMachineIgnoredRepos(ctx context.Context, machineIDs []
 	return out, nil
 }
 
-// ListOverviewToolAccountChoices lists manual_only, suspended, and auto_pick choices visible to the caller.
-func (r *MachineRepo) ListOverviewToolAccountChoices(ctx context.Context, platformAdmin bool, userID int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
+// ListOverviewToolAccountChoices lists manual_only, suspended, and auto_pick choices owned by userID.
+func (r *MachineRepo) ListOverviewToolAccountChoices(ctx context.Context, userID int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT tac.tool_account_id, tac.kind, tac.state
 		FROM tool_account_choices tac
 		JOIN tool_accounts ta ON ta.id = tac.tool_account_id
 		WHERE tac.kind IN ('manual_only', 'suspended', 'auto_pick')
-		  AND ($1::boolean OR ta.owner_user_id = $2)
-	`, platformAdmin, userID)
+		  AND ta.owner_user_id = $1
+	`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list overview tool account choices: %w", err)
 	}
@@ -131,17 +131,17 @@ func (r *MachineRepo) ListOverviewToolAccountChoices(ctx context.Context, platfo
 	return out, nil
 }
 
-// ListOverviewQuotas lists quota rows for tool accounts visible to the caller.
-func (r *MachineRepo) ListOverviewQuotas(ctx context.Context, platformAdmin bool, userID int64) ([]machinesports.OverviewQuotaRow, error) {
+// ListOverviewQuotas lists quota rows for tool accounts owned by userID.
+func (r *MachineRepo) ListOverviewQuotas(ctx context.Context, userID int64) ([]machinesports.OverviewQuotaRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT q.tool_account_id, q.scope, q.window_name, q.utilization,
 		       q.resets_at, q.measured_at, q.source, q.reliability, q.machine
 		FROM quotas q
 		JOIN tool_accounts ta ON ta.id = q.tool_account_id
-		WHERE ($1::boolean OR ta.owner_user_id = $2)
+		WHERE ta.owner_user_id = $1
 		ORDER BY q.tool_account_id ASC, q.scope ASC, q.window_name ASC
-	`, platformAdmin, userID)
+	`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list overview quotas: %w", err)
 	}
@@ -164,16 +164,16 @@ func (r *MachineRepo) ListOverviewQuotas(ctx context.Context, platformAdmin bool
 	return out, nil
 }
 
-// ListOverviewToolAccountAliases lists tool_account_aliases for tool accounts visible to the caller.
-func (r *MachineRepo) ListOverviewToolAccountAliases(ctx context.Context, platformAdmin bool, userID int64) ([]machinesports.OverviewAccountAliasRow, error) {
+// ListOverviewToolAccountAliases lists tool_account_aliases for tool accounts owned by userID.
+func (r *MachineRepo) ListOverviewToolAccountAliases(ctx context.Context, userID int64) ([]machinesports.OverviewAccountAliasRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT taa.tool_account_id, taa.machine, taa.set_at, taa.set_by_user
 		FROM tool_account_aliases taa
 		JOIN tool_accounts ta ON ta.id = taa.tool_account_id
-		WHERE ($1::boolean OR ta.owner_user_id = $2)
+		WHERE ta.owner_user_id = $1
 		ORDER BY taa.machine ASC
-	`, platformAdmin, userID)
+	`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list overview tool account aliases: %w", err)
 	}
@@ -193,16 +193,16 @@ func (r *MachineRepo) ListOverviewToolAccountAliases(ctx context.Context, platfo
 	return out, nil
 }
 
-// ListOverviewToolAccounts lists tool_accounts visible to the caller.
-func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, platformAdmin bool, userID int64) ([]machinesports.OverviewToolAccountRow, error) {
+// ListOverviewToolAccounts lists tool_accounts owned by userID.
+func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, userID int64) ([]machinesports.OverviewToolAccountRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT id, provider, label, type, billing_tier, COALESCE(billing_tier_override, ''), billing_tier_override_at,
 		       COALESCE(preferred_tool, ''), key, capabilities, created_at
 		FROM tool_accounts
-		WHERE ($1::boolean OR owner_user_id = $2)
+		WHERE owner_user_id = $1
 		ORDER BY id ASC
-	`, platformAdmin, userID)
+	`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list overview tool accounts: %w", err)
 	}

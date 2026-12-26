@@ -24,13 +24,12 @@ type toolAccountMarksResponse struct {
 	ZDR        domain.ZDRMark `json:"zdr"`
 }
 
-// LoadAccountMarks reads the marks of an owner's subscriptions, those of every owner
-// with all.
-func (h *Handler) LoadAccountMarks(ctx context.Context, ownerUserID int64, all bool) (map[int64]accountMarks, error) {
+// LoadAccountMarks reads the marks of an owner's subscriptions.
+func (h *Handler) LoadAccountMarks(ctx context.Context, ownerUserID int64) (map[int64]accountMarks, error) {
 	if h.deps.UI == nil {
 		return nil, fmt.Errorf("ui service not configured")
 	}
-	return h.deps.UI.LoadAccountMarks(ctx, ownerUserID, all)
+	return h.deps.UI.LoadAccountMarks(ctx, ownerUserID)
 }
 
 // HandleUISetToolAccountMarks sets or lifts the marks of a subscription; a field left

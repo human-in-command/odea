@@ -115,21 +115,20 @@ func (r *MessagingRepo) LockThread(ctx context.Context, threadID int64) error {
 
 // threadListScopeWhere is the WHERE clause of the thread list (ListThreads, ListThreadIDs):
 // the threads the caller may see, by state and, for a session, by participation. Parameters:
-// $1 platform admin, $2 owner user, $3 team IDs, $4 agent, $5 state, $6 participant only,
-// $7 participant session.
+// $1 owner user, $2 team IDs, $3 agent, $4 state, $5 participant only, $6 participant session.
 const threadListScopeWhere = `
 		WHERE (
-			(t.scope = 'personal' AND t.owner_user_id = $2)
+			(t.scope = 'personal' AND t.owner_user_id = $1)
 			OR (t.scope = 'team' AND t.team_id IS NOT NULL AND (
-				(COALESCE(t.team_visibility, 'team') = 'team' AND ($1::boolean OR t.team_id = ANY($3::bigint[])))
+				(COALESCE(t.team_visibility, 'team') = 'team' AND t.team_id = ANY($2::bigint[]))
 				OR EXISTS (
 					SELECT 1
 					FROM thread_participants tp
 					JOIN agents pa ON pa.id = tp.agent_id
-					JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = $2
+					JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = $1
 					WHERE tp.thread_id = t.id
 					  AND pa.agent_type = 'human'
-					  AND pa.user_id = $2
+					  AND pa.user_id = $1
 				)
 				OR EXISTS (
 					SELECT 1
@@ -146,35 +145,35 @@ const threadListScopeWhere = `
 					LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
 					WHERE tp.thread_id = t.id
 					  AND pa.agent_type <> 'human'
-					  AND pm.owner_user_id = $2
+					  AND pm.owner_user_id = $1
 					  AND tp.session_id IS NOT NULL
 					  AND COALESCE(mb.role, 'member') <> 'guest'
 				)
-				OR ($4::bigint > 0 AND EXISTS (
+				OR ($3::bigint > 0 AND EXISTS (
 					SELECT 1
 					FROM thread_participants tp
 					JOIN thread_agent_grants g ON g.thread_id = t.id AND g.agent_id = tp.agent_id AND g.revoked_at IS NULL
 					WHERE tp.thread_id = t.id
-					  AND tp.agent_id = $4
-					  AND (tp.session_id IS NULL OR tp.session_id = $7)
+					  AND tp.agent_id = $3
+					  AND (tp.session_id IS NULL OR tp.session_id = $6)
 					  AND t.state = 'open'
 				))
 			))
 		)
-		AND ($5::text = '' OR t.state = $5)
+		AND ($4::text = '' OR t.state = $4)
 		AND (
-			NOT $6::boolean
+			NOT $5::boolean
 			OR (
 				EXISTS (
 					SELECT 1 FROM thread_participants tp
 					WHERE tp.thread_id = t.id
-					  AND tp.agent_id = $4
-					  AND (tp.session_id IS NULL OR tp.session_id = $7)
+					  AND tp.agent_id = $3
+					  AND (tp.session_id IS NULL OR tp.session_id = $6)
 				)
 				AND (
-					(t.scope = 'personal' AND t.owner_user_id = $2)
+					(t.scope = 'personal' AND t.owner_user_id = $1)
 					OR (t.scope = 'team' AND t.team_id IS NOT NULL AND (
-						($7::bigint > 0 AND EXISTS (
+						($6::bigint > 0 AND EXISTS (
 							SELECT 1
 							FROM availabilities av
 							JOIN agents a ON a.id = av.agent_id
@@ -182,16 +181,16 @@ const threadListScopeWhere = `
 							JOIN team_members tm ON tm.team_id = av.team_id AND tm.user_id = m.owner_user_id
 							JOIN teams team ON team.id = tm.team_id
 							LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
-							WHERE av.agent_id = $4
+							WHERE av.agent_id = $3
 							  AND av.team_id = t.team_id
-							  AND av.liaison_session_id = $7
+							  AND av.liaison_session_id = $6
 							  AND av.revoked_at IS NULL
 							  AND (av.expires_at IS NULL OR av.expires_at > now())
 							  AND COALESCE(mb.role, 'member') <> 'guest'
 						))
 						OR EXISTS (
 							SELECT 1 FROM thread_agent_grants g
-							WHERE g.thread_id = t.id AND g.agent_id = $4 AND g.revoked_at IS NULL AND t.state = 'open'
+							WHERE g.thread_id = t.id AND g.agent_id = $3 AND g.revoked_at IS NULL AND t.state = 'open'
 						)
 					))
 				)
@@ -209,7 +208,7 @@ func (r *MessagingRepo) ListThreadIDs(ctx context.Context, filter domain.ThreadF
 	}
 	rows, err := q.Query(ctx, `SELECT t.id FROM threads t `+threadListScopeWhere+`
 		ORDER BY t.last_activity_at DESC, t.id DESC`,
-		filter.PlatformAdmin, filter.OwnerUserID, teamIDs, filter.AgentID, filter.State,
+		filter.OwnerUserID, teamIDs, filter.AgentID, filter.State,
 		filter.ParticipantOnly, filter.ParticipantSessionID,
 	)
 	if err != nil {
@@ -246,7 +245,7 @@ func (r *MessagingRepo) ListThreads(ctx context.Context, filter domain.ThreadFil
 
 	var total int
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM threads t `+threadListScopeWhere,
-		filter.PlatformAdmin, filter.OwnerUserID, teamIDs, filter.AgentID, filter.State,
+		filter.OwnerUserID, teamIDs, filter.AgentID, filter.State,
 		filter.ParticipantOnly, filter.ParticipantSessionID,
 	).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count threads: %w", err)
@@ -274,18 +273,18 @@ func (r *MessagingRepo) ListThreads(ctx context.Context, filter domain.ThreadFil
 		FROM threads t
 		`+threadListScopeWhere+`
 		  AND (
-			$8::bigint = 0
-			OR ($9::timestamptz IS NOT NULL AND (t.last_activity_at, t.id) < ($9, $8))
-			OR ($9::timestamptz IS NULL AND t.id < $8)
+			$7::bigint = 0
+			OR ($8::timestamptz IS NOT NULL AND (t.last_activity_at, t.id) < ($8, $7))
+			OR ($8::timestamptz IS NULL AND t.id < $7)
 		  )
 		  AND (
-			$10::bigint = 0
-			OR ($11::timestamptz IS NOT NULL AND (t.last_activity_at, t.id) < ($11, $10))
-			OR ($11::timestamptz IS NULL AND t.id < $10)
+			$9::bigint = 0
+			OR ($10::timestamptz IS NOT NULL AND (t.last_activity_at, t.id) < ($10, $9))
+			OR ($10::timestamptz IS NULL AND t.id < $9)
 		  )
 		ORDER BY t.last_activity_at DESC, t.id DESC
-		LIMIT $12
-	`, filter.PlatformAdmin, filter.OwnerUserID, teamIDs, filter.AgentID, filter.State,
+		LIMIT $11
+	`, filter.OwnerUserID, teamIDs, filter.AgentID, filter.State,
 		filter.ParticipantOnly, filter.ParticipantSessionID,
 		filter.AfterID, afterAt, filter.BeforeID, beforeAt, limit)
 	if err != nil {

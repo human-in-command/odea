@@ -36,5 +36,5 @@ type ThreadActivityRepository interface {
 	ListOpenActivitySessions(ctx context.Context, viewerUserID int64) ([]OpenActivitySessionRow, error)
 	ListSpawnActionEdges(ctx context.Context, openSessionIDs []int64) ([]SpawnActionEdgeRow, error)
 	ListRelevantThreadNodes(ctx context.Context, reqTIDs, openSessionIDs, openAgentIDs []int64) ([]RelevantThreadNodeRow, error)
-	FilterVisibleOpenThreads(ctx context.Context, threadIDs []int64, platformAdmin bool, userID int64) ([]int64, error)
+	FilterVisibleOpenThreads(ctx context.Context, threadIDs []int64, userID int64) ([]int64, error)
 }

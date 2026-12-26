@@ -13,7 +13,6 @@ var _ sessionports.SessionActivityRepository = (*SessionRepo)(nil)
 // ListVisibleActivitySessions returns active non-human sessions visible to the viewer.
 func (r *SessionRepo) ListVisibleActivitySessions(
 	ctx context.Context,
-	platformAdmin bool,
 	viewerUserID int64,
 	machineFilter string,
 ) ([]sessionports.ActivitySessionRow, error) {
@@ -31,31 +30,19 @@ func (r *SessionRepo) ListVisibleActivitySessions(
 		WHERE s.ended_at IS NULL
 		  AND a.agent_type <> 'human'
 		  AND (
-		    $1::boolean
-		    OR m.owner_user_id = $2
+		    m.owner_user_id = $1
 		    OR EXISTS (
 		      SELECT 1
 		      FROM thread_participants tp
 		      JOIN threads t ON t.id = tp.thread_id
 		      WHERE tp.session_id = s.id
 		        AND t.state = 'open'
-		        AND (
-		          t.owner_user_id = $2
-		          OR EXISTS (
-		            SELECT 1
-		            FROM team_members tm
-		            JOIN teams team ON team.id = tm.team_id
-		            LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
-		            WHERE tm.team_id = t.team_id
-		              AND tm.user_id = $2
-		              AND COALESCE(mb.role, 'member') <> 'guest'
-		          )
-		        )
+		        AND `+uiUserSeesThreadSQL+`
 		    )
 		  )
-		  AND ($3 = '' OR m.name = $3)
+		  AND ($2 = '' OR m.name = $2)
 		ORDER BY m.name ASC, s.id ASC
-	`, platformAdmin, viewerUserID, machineFilter)
+	`, viewerUserID, machineFilter)
 	if err != nil {
 		return nil, fmt.Errorf("list visible activity sessions: %w", err)
 	}
@@ -84,7 +71,6 @@ func (r *SessionRepo) ListVisibleActivitySessions(
 func (r *SessionRepo) ListSessionLastMessages(
 	ctx context.Context,
 	sessionIDs []int64,
-	platformAdmin bool,
 	viewerUserID int64,
 ) (map[int64]time.Time, error) {
 	out := make(map[int64]time.Time, len(sessionIDs))
@@ -98,21 +84,9 @@ func (r *SessionRepo) ListSessionLastMessages(
 		JOIN threads t ON t.id = m.thread_id
 		WHERE m.author_session = ANY($1::bigint[])
 		  AND m.deleted_at IS NULL
-		  AND (
-		    $2::boolean
-		    OR t.owner_user_id = $3
-		    OR EXISTS (
-		      SELECT 1
-		      FROM team_members tm
-		      JOIN teams team ON team.id = tm.team_id
-		      LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
-		      WHERE tm.team_id = t.team_id
-		        AND tm.user_id = $3
-		        AND COALESCE(mb.role, 'member') <> 'guest'
-		    )
-		  )
+		  AND `+uiUserSeesThreadSQLParam("$2")+`
 		GROUP BY m.author_session
-	`, sessionIDs, platformAdmin, viewerUserID)
+	`, sessionIDs, viewerUserID)
 	if err != nil {
 		return nil, fmt.Errorf("list session last messages: %w", err)
 	}

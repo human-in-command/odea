@@ -112,7 +112,7 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 	}
 
 	// Delayed session has not reported effort yet -> zero incidents so far.
-	delayedAfterTick1, err := incSvc.List(ctx, domain.IncidentFilter{
+	delayedAfterTick1, err := incSvc.List(ctx, machActor, domain.IncidentFilter{
 		Kind:        domain.IncidentKindConfigDrift,
 		SessionCode: sessDelayedCode,
 	})
@@ -154,7 +154,7 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		t.Fatalf("expected duplicate RecordOnceForSession to return inserted=false")
 	}
 
-	escIncidents, err := incSvc.List(ctx, domain.IncidentFilter{
+	escIncidents, err := incSvc.List(ctx, machActor, domain.IncidentFilter{
 		Kind:        domain.IncidentKindConfigDrift,
 		SessionCode: sessEscCode,
 	})
@@ -181,7 +181,7 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		t.Errorf("unexpected esc details: %+v (want action_id=%d, medium->max)", escDetails, actEscID)
 	}
 
-	delayedIncidents, err := incSvc.List(ctx, domain.IncidentFilter{
+	delayedIncidents, err := incSvc.List(ctx, machActor, domain.IncidentFilter{
 		Kind:        domain.IncidentKindConfigDrift,
 		SessionCode: sessDelayedCode,
 	})
@@ -211,7 +211,7 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		{"normalized model", sessNormCode},
 		{"suffix model", sessSuffixCode},
 	} {
-		list, err := incSvc.List(ctx, domain.IncidentFilter{
+		list, err := incSvc.List(ctx, machActor, domain.IncidentFilter{
 			Kind:        domain.IncidentKindConfigDrift,
 			SessionCode: tc.code,
 		})

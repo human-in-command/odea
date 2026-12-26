@@ -2,10 +2,8 @@ package httpapi
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -64,40 +62,15 @@ func (rt *Router) queryCommandUsage(ctx context.Context, viewerUserID int64, now
 		return out
 	}
 	for _, w := range []*domain.CommandUsageWindow{&out.Window7d, &out.Window30d} {
-		got, err := rt.deps.CommandUsage.QueryCommandUsage(ctx, w.Days, domain.CommandUsageSince(now, w.Days))
+		got, err := rt.deps.CommandUsage.QueryCommandUsage(ctx, w.Days, domain.CommandUsageSince(now, w.Days), viewerUserID)
 		if err != nil {
 			if rt.deps.Logger != nil {
 				rt.deps.Logger.Warn("command usage query failed", slog.Int("days", w.Days), slog.Any("error", err))
 			}
 			continue
 		}
+		domain.FilterCommandUsageAgentsForViewer(&got, viewerUserID)
 		*w = got
-		rt.maskCommandAgents(ctx, viewerUserID, w)
 	}
 	return out
-}
-
-// maskCommandAgents names another user's agents by their public name, as the
-// conduct telemetry does.
-func (rt *Router) maskCommandAgents(ctx context.Context, viewerUserID int64, w *domain.CommandUsageWindow) {
-	var foreign []int64
-	for _, a := range w.ByAgent {
-		if httpx.IsForeignOwner(viewerUserID, a.OwnerUserID) {
-			foreign = append(foreign, a.AgentID)
-		}
-	}
-	if len(foreign) == 0 {
-		return
-	}
-	names := rt.reads().ResolvePublicAgentNames(ctx, foreign, nil)
-	for i := range w.ByAgent {
-		a := &w.ByAgent[i]
-		if !httpx.IsForeignOwner(viewerUserID, a.OwnerUserID) {
-			continue
-		}
-		a.AgentHandle = fmt.Sprintf("agent #%d", a.AgentID)
-		if pn, ok := names[a.AgentID]; ok && strings.TrimSpace(pn.Name) != "" {
-			a.AgentHandle = pn.Name
-		}
-	}
 }

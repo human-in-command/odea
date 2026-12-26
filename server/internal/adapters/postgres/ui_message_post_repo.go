@@ -75,7 +75,7 @@ func (r *MessagingRepo) FindThreadParticipantByAvailability(ctx context.Context,
 	return agent, session, nil
 }
 
-func (r *MessagingRepo) FindSessionRecipient(ctx context.Context, code string, platformAdmin bool, viewerUserID int64) (int64, int64, error) {
+func (r *MessagingRepo) FindSessionRecipient(ctx context.Context, code string, viewerUserID int64) (int64, int64, error) {
 	var agID, sessID int64
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 				SELECT s.agent_id, s.id
@@ -83,9 +83,9 @@ func (r *MessagingRepo) FindSessionRecipient(ctx context.Context, code string, p
 				JOIN agents a ON a.id = s.agent_id
 				JOIN machines m ON m.id = a.machine_id
 				WHERE lower(s.code) = lower($1)
-				  AND ($2::boolean OR m.owner_user_id = $3)
+				  AND m.owner_user_id = $2
 				LIMIT 1
-			`, code, platformAdmin, viewerUserID).Scan(&agID, &sessID)
+			`, code, viewerUserID).Scan(&agID, &sessID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, 0, domain.ErrNotFound
 	}
@@ -95,7 +95,7 @@ func (r *MessagingRepo) FindSessionRecipient(ctx context.Context, code string, p
 	return agID, sessID, nil
 }
 
-func (r *MessagingRepo) FindAgentRecipient(ctx context.Context, agentName, machineName string, platformAdmin bool, viewerUserID int64) (int64, error) {
+func (r *MessagingRepo) FindAgentRecipient(ctx context.Context, agentName, machineName string, viewerUserID int64) (int64, error) {
 	var agID int64
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 				SELECT a.id
@@ -104,10 +104,10 @@ func (r *MessagingRepo) FindAgentRecipient(ctx context.Context, agentName, machi
 				WHERE lower(a.name) = lower($1)
 				  AND lower(m.name) = lower($2)
 				  AND m.retired_at IS NULL
-				  AND ($3::boolean OR m.owner_user_id = $4)
+				  AND m.owner_user_id = $3
 				ORDER BY a.last_seen_at DESC
 				LIMIT 1
-			`, agentName, machineName, platformAdmin, viewerUserID).Scan(&agID)
+			`, agentName, machineName, viewerUserID).Scan(&agID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, domain.ErrNotFound
 	}

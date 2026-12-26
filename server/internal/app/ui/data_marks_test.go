@@ -19,7 +19,7 @@ type stubUIDataMarksRepo struct {
 	marks         map[int64]uiports.AccountMarks
 }
 
-func (s *stubUIDataMarksRepo) LoadAccountMarks(context.Context, int64, bool) (map[int64]uiports.AccountMarks, error) {
+func (s *stubUIDataMarksRepo) LoadAccountMarks(context.Context, int64) (map[int64]uiports.AccountMarks, error) {
 	return s.marks, nil
 }
 func (s *stubUIDataMarksRepo) ToolAccountOwnedExists(context.Context, int64, int64) (bool, error) {

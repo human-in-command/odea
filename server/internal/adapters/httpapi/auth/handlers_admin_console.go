@@ -31,7 +31,7 @@ func (h *handler) requireAdminConsoleOperator(r *http.Request) (domain.Actor, er
 	if err != nil {
 		return domain.Actor{}, err
 	}
-	if !actor.CanAdmin() {
+	if !domain.CanReadAdminResource(actor, domain.AdminReadAccounts) {
 		return domain.Actor{}, domain.Forbidden(
 			apiv3.CodeNotPlatformAdmin,
 			"The administration console is restricted to the platform administrator.",

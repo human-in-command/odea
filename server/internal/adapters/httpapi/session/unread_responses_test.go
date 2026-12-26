@@ -33,7 +33,7 @@ type pulseEndedRepo struct {
 	pulseTestSessionRepo
 }
 
-func (r *pulseEndedRepo) ListPulseEndedSessionPairs(context.Context, []int64, bool, int64) ([]sessionports.PulseAgentSessionPair, error) {
+func (r *pulseEndedRepo) ListPulseEndedSessionPairs(context.Context, []int64, int64) ([]sessionports.PulseAgentSessionPair, error) {
 	return []sessionports.PulseAgentSessionPair{{AgentID: 5, SessionID: 11}}, nil
 }
 
@@ -44,10 +44,10 @@ type activityRepo struct {
 	minute time.Time
 }
 
-func (r *activityRepo) ListVisibleActivitySessions(context.Context, bool, int64, string) ([]sessionports.ActivitySessionRow, error) {
+func (r *activityRepo) ListVisibleActivitySessions(context.Context, int64, string) ([]sessionports.ActivitySessionRow, error) {
 	return []sessionports.ActivitySessionRow{{MachineName: "m", OwnerUserID: 7, SessionID: 11, Code: "s1", AgentName: "a", AgentType: "claude"}}, nil
 }
-func (r *activityRepo) ListSessionLastMessages(context.Context, []int64, bool, int64) (map[int64]time.Time, error) {
+func (r *activityRepo) ListSessionLastMessages(context.Context, []int64, int64) (map[int64]time.Time, error) {
 	return nil, nil
 }
 func (r *activityRepo) SumSessionActivityMinutesSince(context.Context, []int64, time.Time) (map[int64]sessionports.ActivityHourSummary, error) {

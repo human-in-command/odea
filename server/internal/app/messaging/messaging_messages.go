@@ -209,15 +209,14 @@ func (s *Service) ListMyRequests(ctx context.Context, actor domain.Actor, state 
 
 	limit = domain.ClampPageLimit(limit)
 	items, total, err := s.stores.MessageReads.ListMyRequests(ctx, domain.MyRequestFilter{
-		AgentID:       id.agentID,
-		SessionID:     id.sessionID,
-		OwnerUserID:   actor.UserID,
-		TeamIDs:       teamIDs,
-		PlatformAdmin: actor.CanAdmin(),
-		State:         state,
-		Limit:         limit + 1,
-		AfterID:       afterID,
-		BeforeID:      beforeID,
+		AgentID:     id.agentID,
+		SessionID:   id.sessionID,
+		OwnerUserID: actor.UserID,
+		TeamIDs:     teamIDs,
+		State:       state,
+		Limit:       limit + 1,
+		AfterID:     afterID,
+		BeforeID:    beforeID,
 	})
 	if err != nil {
 		return MyRequestPage{}, err

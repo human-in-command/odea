@@ -184,7 +184,7 @@ type Views interface {
 // ViewLookups provides read queries for forge aliases, project machines, keys, alert diffs, and For You alerts.
 type ViewLookups interface {
 	ListForgeAliasesByOwner(ctx context.Context, ownerUserID int64) ([]domain.ForgeAliasRow, error)
-	ListProjectMachines(ctx context.Context, platformAdmin bool, ownerUserID int64) ([]ProjectMachineRow, error)
+	ListProjectMachines(ctx context.Context, ownerUserID int64) ([]ProjectMachineRow, error)
 	ListRepositoryKeysByIDs(ctx context.Context, repositoryIDs []int64) (map[int64]string, error)
 	ListRepositoryAlertDiffs(ctx context.Context, alertIDs []int64) (map[int64][]byte, error)
 	ListForYouOpenAlerts(ctx context.Context, ownerUserID int64) ([]ForYouOpenAlertRow, error)

@@ -63,7 +63,7 @@ func TestPulseThreadFilterPG18(t *testing.T) {
 	join(whole, nil)
 
 	repo := postgres.NewSessionRepo(pool)
-	agents, err := repo.ListPulseAgents(ctx, false, ownerID, threadID)
+	agents, err := repo.ListPulseAgents(ctx, ownerID, threadID)
 	if err != nil {
 		t.Fatalf("ListPulseAgents: %v", err)
 	}
@@ -76,7 +76,7 @@ func TestPulseThreadFilterPG18(t *testing.T) {
 		t.Fatalf("agents = %v, want %v", agentIDs, []int64{named, whole})
 	}
 
-	rows, err := repo.ListPulseOpenSessions(ctx, agentIDs, false, ownerID, threadID)
+	rows, err := repo.ListPulseOpenSessions(ctx, agentIDs, ownerID, threadID)
 	if err != nil {
 		t.Fatalf("ListPulseOpenSessions: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestPulseThreadFilterPG18(t *testing.T) {
 		t.Fatalf("sessions = %v, want %v", got, want)
 	}
 
-	unfiltered, err := repo.ListPulseAgents(ctx, false, ownerID, 0)
+	unfiltered, err := repo.ListPulseAgents(ctx, ownerID, 0)
 	if err != nil || len(unfiltered) != 3 {
 		t.Fatalf("without the filter: %d agents, err = %v", len(unfiltered), err)
 	}

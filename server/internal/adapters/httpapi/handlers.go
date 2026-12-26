@@ -489,8 +489,8 @@ func (rt *Router) publishedPublicKey() string { return rt.ui().PublishedPublicKe
 func (rt *Router) servedVersionForMachine(name string) string {
 	return rt.ui().ServedVersionForMachine(name)
 }
-func (rt *Router) loadAccountMarks(ctx context.Context, uid int64, all bool) (map[int64]uiports.AccountMarks, error) {
-	return rt.ui().LoadAccountMarks(ctx, uid, all)
+func (rt *Router) loadAccountMarks(ctx context.Context, uid int64) (map[int64]uiports.AccountMarks, error) {
+	return rt.ui().LoadAccountMarks(ctx, uid)
 }
 func (rt *Router) loadProjectIndex(ctx context.Context, uid int64) (*domain.ProjectIndex, error) {
 	return rt.ui().LoadProjectIndex(ctx, uid)

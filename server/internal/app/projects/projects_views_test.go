@@ -72,7 +72,7 @@ func (r *projectsViewStubRepo) ListForgeAliasesByOwner(context.Context, int64) (
 	r.aliasesCalled = true
 	return r.aliases, r.aliasesErr
 }
-func (r *projectsViewStubRepo) ListProjectMachines(context.Context, bool, int64) ([]projectports.ProjectMachineRow, error) {
+func (r *projectsViewStubRepo) ListProjectMachines(context.Context, int64) ([]projectports.ProjectMachineRow, error) {
 	return r.machines, r.machinesErr
 }
 func (r *projectsViewStubRepo) ListRepositoryKeysByIDs(context.Context, []int64) (map[int64]string, error) {
@@ -138,7 +138,7 @@ func TestListProjectMachinesComputesOnlineLiveness(t *testing.T) {
 	}
 	svc := NewService(nil, Stores{Views: repo, ViewLookups: repo, RepositoryLookups: repo}, projectsViewTestClock{now: now})
 
-	items, err := svc.ListProjectMachines(context.Background(), false, 7)
+	items, err := svc.ListProjectMachines(context.Background(), 7)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -185,7 +185,7 @@ func TestProjectsViewsPassThroughAndErrors(t *testing.T) {
 	if _, err := errSvc.ListForgeAliasesByOwner(ctx, 1); !errors.Is(err, errBoom) {
 		t.Fatalf("expected aliases error, got %v", err)
 	}
-	if _, err := errSvc.ListProjectMachines(ctx, true, 1); !errors.Is(err, errBoom) {
+	if _, err := errSvc.ListProjectMachines(ctx, 1); !errors.Is(err, errBoom) {
 		t.Fatalf("expected machines error, got %v", err)
 	}
 	if _, err := errSvc.ListRepositoryKeysByIDs(ctx, []int64{1}); !errors.Is(err, errBoom) {

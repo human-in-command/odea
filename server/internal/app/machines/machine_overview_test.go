@@ -38,7 +38,7 @@ type machineOverviewFakeRepo struct {
 	sessionsErr       error
 }
 
-func (f *machineOverviewFakeRepo) ListOverviewMachines(context.Context, bool, int64) ([]machinesports.OverviewMachineRow, error) {
+func (f *machineOverviewFakeRepo) ListOverviewMachines(context.Context, int64) ([]machinesports.OverviewMachineRow, error) {
 	return f.machines, f.machinesErr
 }
 
@@ -52,19 +52,19 @@ func (f *machineOverviewFakeRepo) ListMachineIgnoredRepos(context.Context, []int
 	return f.ignored, f.ignoredErr
 }
 
-func (f *machineOverviewFakeRepo) ListOverviewToolAccountChoices(context.Context, bool, int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
+func (f *machineOverviewFakeRepo) ListOverviewToolAccountChoices(context.Context, int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
 	return f.accountChoices, f.accountChoicesErr
 }
 
-func (f *machineOverviewFakeRepo) ListOverviewQuotas(context.Context, bool, int64) ([]machinesports.OverviewQuotaRow, error) {
+func (f *machineOverviewFakeRepo) ListOverviewQuotas(context.Context, int64) ([]machinesports.OverviewQuotaRow, error) {
 	return f.quotas, f.quotasErr
 }
 
-func (f *machineOverviewFakeRepo) ListOverviewToolAccountAliases(context.Context, bool, int64) ([]machinesports.OverviewAccountAliasRow, error) {
+func (f *machineOverviewFakeRepo) ListOverviewToolAccountAliases(context.Context, int64) ([]machinesports.OverviewAccountAliasRow, error) {
 	return f.aliases, f.aliasesErr
 }
 
-func (f *machineOverviewFakeRepo) ListOverviewToolAccounts(context.Context, bool, int64) ([]machinesports.OverviewToolAccountRow, error) {
+func (f *machineOverviewFakeRepo) ListOverviewToolAccounts(context.Context, int64) ([]machinesports.OverviewToolAccountRow, error) {
 	return f.accounts, f.accountsErr
 }
 
@@ -105,7 +105,7 @@ func TestGetMachinesOverviewSnapshotEmptyMachinesStillLoadsToolAccounts(t *testi
 	}
 	svc := NewService(Stores{Overview: repo, OverviewInventory: repo, OverviewAccounts: repo})
 
-	snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), false, 1)
+	snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), 1)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -143,7 +143,7 @@ func TestGetMachinesOverviewSnapshotFullAggregation(t *testing.T) {
 	}
 	svc := NewService(Stores{Overview: repo, OverviewInventory: repo, OverviewAccounts: repo})
 
-	snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), true, 1)
+	snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), 1)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -173,7 +173,7 @@ func TestGetMachinesOverviewSnapshotReturnsTheMachineListError(t *testing.T) {
 	repo := &machineOverviewFakeRepo{machinesErr: boom}
 	svc := NewService(Stores{Overview: repo, OverviewInventory: repo, OverviewAccounts: repo})
 
-	if _, err := svc.GetMachinesOverviewSnapshot(context.Background(), false, 2); !errors.Is(err, boom) {
+	if _, err := svc.GetMachinesOverviewSnapshot(context.Background(), 2); !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want the machine list error", err)
 	}
 }
@@ -202,7 +202,7 @@ func TestGetMachinesOverviewSnapshotNamesTheUnreadPart(t *testing.T) {
 			tc.fail(repo)
 			svc := NewService(Stores{Overview: repo, OverviewInventory: repo, OverviewAccounts: repo})
 
-			snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), false, 2)
+			snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), 2)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}

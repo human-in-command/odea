@@ -193,10 +193,11 @@ type UINetworkGraph struct {
 
 // UIActivityFilter constrains recent activity log reads.
 type UIActivityFilter struct {
-	Action     string
-	ObjectType string
-	Since      *time.Time
-	Limit      int
+	Action               string
+	ObjectType           string
+	Since                *time.Time
+	Limit                int
+	IncludeServerEntries bool
 }
 
 // UIActivityEntry represents a single audit/activity log item.
@@ -225,5 +226,5 @@ type ViewsRepository interface {
 type UIOverviewViewsRepository interface {
 	GetOverviewCounts(ctx context.Context, userID int64, onlineSince time.Time) (UIOverviewCounts, error)
 	GetNetworkGraph(ctx context.Context, userID int64, since time.Time, onlineSince time.Time) (UINetworkGraph, error)
-	ListActivity(ctx context.Context, userID int64, platformAdmin bool, filter UIActivityFilter) ([]UIActivityEntry, error)
+	ListActivity(ctx context.Context, userID int64, filter UIActivityFilter) ([]UIActivityEntry, error)
 }

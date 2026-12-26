@@ -25,7 +25,7 @@ type unreadStores struct {
 	err error
 }
 
-func (s unreadStores) ListOverviewMachines(context.Context, bool, int64) ([]machinesports.OverviewMachineRow, error) {
+func (s unreadStores) ListOverviewMachines(context.Context, int64) ([]machinesports.OverviewMachineRow, error) {
 	return []machinesports.OverviewMachineRow{{ID: 1, Name: "devbox", Kind: "machine", OwnerUserID: 7}}, nil
 }
 func (s unreadStores) ListMachineConfirmedRoots(context.Context, int64) ([]string, error) {
@@ -46,16 +46,16 @@ func (s unreadStores) ListMachineInventoryChoices(context.Context, []int64) ([]m
 func (s unreadStores) ListMachineIgnoredRepos(context.Context, []int64) ([]machinesports.MachineIgnoredRepoRow, error) {
 	return nil, nil
 }
-func (s unreadStores) ListOverviewToolAccountChoices(context.Context, bool, int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
+func (s unreadStores) ListOverviewToolAccountChoices(context.Context, int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
 	return nil, nil
 }
-func (s unreadStores) ListOverviewQuotas(context.Context, bool, int64) ([]machinesports.OverviewQuotaRow, error) {
+func (s unreadStores) ListOverviewQuotas(context.Context, int64) ([]machinesports.OverviewQuotaRow, error) {
 	return nil, s.err
 }
-func (s unreadStores) ListOverviewToolAccountAliases(context.Context, bool, int64) ([]machinesports.OverviewAccountAliasRow, error) {
+func (s unreadStores) ListOverviewToolAccountAliases(context.Context, int64) ([]machinesports.OverviewAccountAliasRow, error) {
 	return nil, nil
 }
-func (s unreadStores) ListOverviewToolAccounts(context.Context, bool, int64) ([]machinesports.OverviewToolAccountRow, error) {
+func (s unreadStores) ListOverviewToolAccounts(context.Context, int64) ([]machinesports.OverviewToolAccountRow, error) {
 	return nil, nil
 }
 func (s unreadStores) GetMachineByID(context.Context, int64) (domain.Machine, error) {
@@ -95,7 +95,7 @@ func getWithUnreadStores(t *testing.T, path string, fail error) map[string]json.
 			Machines: stores, Overview: stores, OverviewInventory: stores,
 			OverviewAccounts: stores, AdminDetails: stores, Logger: logger,
 		}),
-		LoadAccountMarks: func(context.Context, int64, bool) (map[int64]AccountMarks, error) { return nil, nil },
+		LoadAccountMarks: func(context.Context, int64) (map[int64]AccountMarks, error) { return nil, nil },
 		LoadSessionSpaces: func(context.Context, int64, []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
 			return nil, nil
 		},

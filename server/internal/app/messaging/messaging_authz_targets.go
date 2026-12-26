@@ -332,9 +332,6 @@ func (s *Service) verifyRefersToVisible(ctx context.Context, actor domain.Actor,
 		}
 		return err
 	}
-	if actor.PlatformAdmin {
-		return nil
-	}
 	var isPart bool
 	if creator.agentID > 0 {
 		_, isPart, _ = s.stores.ParticipantReads.FindParticipant(ctx, refTh.ID, creator.agentID, creator.sessionID)

@@ -59,8 +59,9 @@ func (r *CommandUsageRepo) AddCommandUsage(
 	return nil
 }
 
-// QueryCommandUsage aggregates the totals since a day.
-func (r *CommandUsageRepo) QueryCommandUsage(ctx context.Context, days int, since time.Time) (domain.CommandUsageWindow, error) {
+// QueryCommandUsage aggregates installation-wide totals since a day, naming
+// only the agents owned by viewerUserID in ByAgent.
+func (r *CommandUsageRepo) QueryCommandUsage(ctx context.Context, days int, since time.Time, viewerUserID int64) (domain.CommandUsageWindow, error) {
 	empty := domain.BuildCommandUsageWindow(days, nil, nil)
 
 	rows, err := r.pool.Query(ctx, `
@@ -85,28 +86,31 @@ func (r *CommandUsageRepo) QueryCommandUsage(ctx context.Context, days int, sinc
 		return empty, fmt.Errorf("iterate command usage: %w", err)
 	}
 
-	agentRows, err := r.pool.Query(ctx, `
-		SELECT u.agent_id, m.owner_user_id, a.name || '@' || m.name, u.outcome, SUM(u.uses)::bigint
-		FROM command_usage u
-		JOIN agents a ON a.id = u.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		WHERE u.day >= $1::date
-		GROUP BY u.agent_id, m.owner_user_id, a.name, m.name, u.outcome
-	`, since.UTC())
-	if err != nil {
-		return empty, fmt.Errorf("query command usage by agent: %w", err)
-	}
-	defer agentRows.Close()
 	var agents []domain.CommandAgentCount
-	for agentRows.Next() {
-		var a domain.CommandAgentCount
-		if err := agentRows.Scan(&a.AgentID, &a.OwnerUserID, &a.AgentHandle, &a.Outcome, &a.Uses); err != nil {
-			return empty, fmt.Errorf("scan command usage by agent: %w", err)
+	if viewerUserID > 0 {
+		agentRows, err := r.pool.Query(ctx, `
+			SELECT u.agent_id, m.owner_user_id, a.name || '@' || m.name, u.outcome, SUM(u.uses)::bigint
+			FROM command_usage u
+			JOIN agents a ON a.id = u.agent_id
+			JOIN machines m ON m.id = a.machine_id
+			WHERE u.day >= $1::date
+			  AND m.owner_user_id = $2
+			GROUP BY u.agent_id, m.owner_user_id, a.name, m.name, u.outcome
+		`, since.UTC(), viewerUserID)
+		if err != nil {
+			return empty, fmt.Errorf("query command usage by agent: %w", err)
 		}
-		agents = append(agents, a)
-	}
-	if err := agentRows.Err(); err != nil {
-		return empty, fmt.Errorf("iterate command usage by agent: %w", err)
+		defer agentRows.Close()
+		for agentRows.Next() {
+			var a domain.CommandAgentCount
+			if err := agentRows.Scan(&a.AgentID, &a.OwnerUserID, &a.AgentHandle, &a.Outcome, &a.Uses); err != nil {
+				return empty, fmt.Errorf("scan command usage by agent: %w", err)
+			}
+			agents = append(agents, a)
+		}
+		if err := agentRows.Err(); err != nil {
+			return empty, fmt.Errorf("iterate command usage by agent: %w", err)
+		}
 	}
 	return domain.BuildCommandUsageWindow(days, commands, agents), nil
 }

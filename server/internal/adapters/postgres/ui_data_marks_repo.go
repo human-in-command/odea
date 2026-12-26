@@ -13,13 +13,13 @@ import (
 
 var _ uiports.UIDataMarksRepository = (*UIRepo)(nil)
 
-func (r *UIRepo) LoadAccountMarks(ctx context.Context, ownerUserID int64, all bool) (map[int64]uiports.AccountMarks, error) {
+func (r *UIRepo) LoadAccountMarks(ctx context.Context, ownerUserID int64) (map[int64]uiports.AccountMarks, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT tac.tool_account_id, tac.kind, tac.state
 		FROM tool_account_choices tac
 		JOIN tool_accounts ta ON ta.id = tac.tool_account_id
-		WHERE tac.kind IN ('zdr', 'supervised') AND ($1::boolean OR ta.owner_user_id = $2)
-	`, all, ownerUserID)
+		WHERE tac.kind IN ('zdr', 'supervised') AND ta.owner_user_id = $1
+	`, ownerUserID)
 	if err != nil {
 		return nil, fmt.Errorf("list subscription marks: %w", err)
 	}

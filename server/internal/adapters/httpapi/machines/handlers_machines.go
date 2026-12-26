@@ -70,13 +70,13 @@ func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 	var readUnread []apiv3.UnreadPart
 
 	if h.deps.DBReady && h.deps.Machines != nil {
-		snap, err := h.deps.Machines.GetMachinesOverviewSnapshot(r.Context(), actor.PlatformAdmin, actor.UserID)
+		snap, err := h.deps.Machines.GetMachinesOverviewSnapshot(r.Context(), actor.UserID)
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
 			return
 		}
 		// A mark that cannot be read is said so, never shown as absent.
-		marksByAccount, err := h.deps.LoadAccountMarks(r.Context(), actor.UserID, actor.PlatformAdmin)
+		marksByAccount, err := h.deps.LoadAccountMarks(r.Context(), actor.UserID)
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
 			return

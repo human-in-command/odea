@@ -129,7 +129,7 @@ type OverviewMachineSessionRow struct {
 
 // Overview reads the machine rows of the overview projection.
 type Overview interface {
-	ListOverviewMachines(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewMachineRow, error)
+	ListOverviewMachines(ctx context.Context, userID int64) ([]OverviewMachineRow, error)
 	ListMachineConfirmedRoots(ctx context.Context, machineID int64) ([]string, error)
 	GetMachineTokenActivity(ctx context.Context, machineID int64) (MachineTokenActivityRow, error)
 	ListMachineOverviewInstallations(ctx context.Context, machineID int64) ([]OverviewInstallationRow, error)
@@ -144,8 +144,8 @@ type OverviewInventory interface {
 
 // OverviewAccounts reads the tool accounts of the overview projection.
 type OverviewAccounts interface {
-	ListOverviewToolAccountChoices(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewToolAccountChoiceRow, error)
-	ListOverviewQuotas(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewQuotaRow, error)
-	ListOverviewToolAccountAliases(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewAccountAliasRow, error)
-	ListOverviewToolAccounts(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewToolAccountRow, error)
+	ListOverviewToolAccountChoices(ctx context.Context, userID int64) ([]OverviewToolAccountChoiceRow, error)
+	ListOverviewQuotas(ctx context.Context, userID int64) ([]OverviewQuotaRow, error)
+	ListOverviewToolAccountAliases(ctx context.Context, userID int64) ([]OverviewAccountAliasRow, error)
+	ListOverviewToolAccounts(ctx context.Context, userID int64) ([]OverviewToolAccountRow, error)
 }

@@ -35,12 +35,12 @@ type MachinesOverviewSnapshot struct {
 // GetMachinesOverviewSnapshot loads the machines overview projection. The list of
 // machines carries the answer: its failure is returned. Any other read that fails
 // leaves its part empty and names it in Unread, of the snapshot or of the machine.
-func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, platformAdmin bool, userID int64) (MachinesOverviewSnapshot, error) {
+func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, userID int64) (MachinesOverviewSnapshot, error) {
 	snap := MachinesOverviewSnapshot{
 		DetailsByMachine: make(map[int64]MachineOverviewDetail),
 	}
 
-	machines, err := s.stores.Overview.ListOverviewMachines(ctx, platformAdmin, userID)
+	machines, err := s.stores.Overview.ListOverviewMachines(ctx, userID)
 	if err != nil {
 		return MachinesOverviewSnapshot{}, fmt.Errorf("list overview machines: %w", err)
 	}
@@ -49,7 +49,7 @@ func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, platformAdmin
 	if len(snap.Machines) > 0 {
 		s.loadMachineInventory(ctx, &snap, unread)
 	}
-	s.loadOverviewAccounts(ctx, &snap, platformAdmin, userID, unread)
+	s.loadOverviewAccounts(ctx, &snap, userID, unread)
 	snap.Unread = unread.List()
 
 	for _, mr := range snap.Machines {
@@ -79,20 +79,20 @@ func (s *Service) loadMachineInventory(ctx context.Context, snap *MachinesOvervi
 	}
 }
 
-func (s *Service) loadOverviewAccounts(ctx context.Context, snap *MachinesOverviewSnapshot, platformAdmin bool, userID int64, unread *shared.UnreadParts) {
-	accChoices, err := s.stores.OverviewAccounts.ListOverviewToolAccountChoices(ctx, platformAdmin, userID)
+func (s *Service) loadOverviewAccounts(ctx context.Context, snap *MachinesOverviewSnapshot, userID int64, unread *shared.UnreadParts) {
+	accChoices, err := s.stores.OverviewAccounts.ListOverviewToolAccountChoices(ctx, userID)
 	if unread.Read(ctx, apiv3.UnreadPartAccountChoices, err) {
 		snap.AccountChoices = accChoices
 	}
-	quotas, err := s.stores.OverviewAccounts.ListOverviewQuotas(ctx, platformAdmin, userID)
+	quotas, err := s.stores.OverviewAccounts.ListOverviewQuotas(ctx, userID)
 	if unread.Read(ctx, apiv3.UnreadPartQuotas, err) {
 		snap.Quotas = quotas
 	}
-	aliases, err := s.stores.OverviewAccounts.ListOverviewToolAccountAliases(ctx, platformAdmin, userID)
+	aliases, err := s.stores.OverviewAccounts.ListOverviewToolAccountAliases(ctx, userID)
 	if unread.Read(ctx, apiv3.UnreadPartAccountAliases, err) {
 		snap.AccountAliases = aliases
 	}
-	accounts, err := s.stores.OverviewAccounts.ListOverviewToolAccounts(ctx, platformAdmin, userID)
+	accounts, err := s.stores.OverviewAccounts.ListOverviewToolAccounts(ctx, userID)
 	if unread.Read(ctx, apiv3.UnreadPartToolAccounts, err) {
 		snap.ToolAccounts = accounts
 	}

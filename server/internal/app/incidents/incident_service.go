@@ -140,7 +140,12 @@ func (s *Service) emitIncidentTelemetry(inc domain.ConnectorIncident) {
 	}
 }
 
-func (s *Service) List(ctx context.Context, filter domain.IncidentFilter) ([]domain.ConnectorIncident, error) {
+func (s *Service) List(ctx context.Context, actor domain.Actor, filter domain.IncidentFilter) ([]domain.ConnectorIncident, error) {
+	if !actor.IsAuthenticated() || actor.UserID <= 0 {
+		return []domain.ConnectorIncident{}, nil
+	}
+	ownerID := actor.UserID
+	filter.OwnerUserID = &ownerID
 	filter.Limit = domain.NormalizeIncidentLimit(filter.Limit)
 	filter.Kind = strings.TrimSpace(filter.Kind)
 	filter.Severity = strings.TrimSpace(filter.Severity)

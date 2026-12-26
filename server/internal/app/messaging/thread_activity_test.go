@@ -27,7 +27,7 @@ func (s *stubThreadActivityRepo) ListSpawnActionEdges(context.Context, []int64) 
 func (s *stubThreadActivityRepo) ListRelevantThreadNodes(context.Context, []int64, []int64, []int64) ([]messagingports.RelevantThreadNodeRow, error) {
 	return s.nodes, nil
 }
-func (s *stubThreadActivityRepo) FilterVisibleOpenThreads(context.Context, []int64, bool, int64) ([]int64, error) {
+func (s *stubThreadActivityRepo) FilterVisibleOpenThreads(context.Context, []int64, int64) ([]int64, error) {
 	s.visibleCalled = true
 	return s.visibleIDs, nil
 }
@@ -46,7 +46,7 @@ func TestThreadActivityDelegationsParity(t *testing.T) {
 	if got, err := svc.ListSpawnActionEdges(ctx, nil); err != nil || got != nil || repo.edgesCalled {
 		t.Fatalf("empty session IDs should short-circuit: got=%v err=%v called=%v", got, err, repo.edgesCalled)
 	}
-	if got, err := svc.FilterVisibleOpenThreads(ctx, nil, false, 1); err != nil || got != nil || repo.visibleCalled {
+	if got, err := svc.FilterVisibleOpenThreads(ctx, nil, 1); err != nil || got != nil || repo.visibleCalled {
 		t.Fatalf("empty thread IDs should short-circuit: got=%v err=%v called=%v", got, err, repo.visibleCalled)
 	}
 	if got, err := svc.ListOpenActivitySessions(ctx, 1); err != nil || len(got) != 1 || got[0].ID != 10 {
@@ -58,7 +58,7 @@ func TestThreadActivityDelegationsParity(t *testing.T) {
 	if got, err := svc.ListRelevantThreadNodes(ctx, []int64{5}, []int64{10}, []int64{2}); err != nil || len(got) != 1 {
 		t.Fatalf("ListRelevantThreadNodes = %+v, %v", got, err)
 	}
-	if got, err := svc.FilterVisibleOpenThreads(ctx, []int64{5}, true, 1); err != nil || !reflect.DeepEqual(got, []int64{5}) {
+	if got, err := svc.FilterVisibleOpenThreads(ctx, []int64{5}, 1); err != nil || !reflect.DeepEqual(got, []int64{5}) {
 		t.Fatalf("FilterVisibleOpenThreads = %v, %v", got, err)
 	}
 }

@@ -47,7 +47,7 @@ func (s *Service) GetActivitySnapshot(
 	machineFilter string,
 	now time.Time,
 ) (ActivitySnapshot, error) {
-	rows, err := s.stores.Activity.ListVisibleActivitySessions(ctx, actor.PlatformAdmin, actor.UserID, machineFilter)
+	rows, err := s.stores.Activity.ListVisibleActivitySessions(ctx, actor.UserID, machineFilter)
 	if err != nil {
 		return ActivitySnapshot{}, err
 	}
@@ -60,7 +60,7 @@ func (s *Service) GetActivitySnapshot(
 	lastMsgs := make(map[int64]time.Time, len(sids))
 	lastHour := make(map[int64]sessionports.ActivityHourSummary, len(sids))
 	if len(sids) > 0 {
-		if lm, lmErr := s.stores.Activity.ListSessionLastMessages(ctx, sids, actor.PlatformAdmin, actor.UserID); lmErr == nil {
+		if lm, lmErr := s.stores.Activity.ListSessionLastMessages(ctx, sids, actor.UserID); lmErr == nil {
 			lastMsgs = lm
 		}
 		since := now.UTC().Add(-time.Hour).Truncate(time.Minute)

@@ -234,3 +234,51 @@ func TestAuthorizeThreadReadRefusesLikeTheThread(t *testing.T) {
 		}
 	}
 }
+
+func TestPlatformAdminOutsideTeamGetsNotFoundLikeAnyNonMember(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	owner, team := int64(1), int64(5)
+	threads := readAccessThreads{threads: map[int64]domain.Thread{
+		20: {ID: 20, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner},
+		21: {ID: 21, Scope: domain.ThreadScopeTeam, TeamID: &team, TeamVisibility: "team"},
+		22: {ID: 22, Scope: domain.ThreadScopeTeam, TeamID: &team, TeamVisibility: "participants"},
+		23: {ID: 23, Scope: "unknown"},
+	}}
+	svc := newReadAccessService(threads, readAccessParticipants{})
+
+	nonMemberAdmin := domain.Actor{Kind: domain.ActorOperator, UserID: 99, PlatformAdmin: true}
+	nonMemberUser := domain.Actor{Kind: domain.ActorOperator, UserID: 88, PlatformAdmin: false}
+	memberAdmin := domain.Actor{Kind: domain.ActorOperator, UserID: 1, PlatformAdmin: true}
+
+	// Non-member platform administrator gets the exact same 404 as any non-member on every thread.
+	for _, tid := range []int64{20, 21, 22, 23} {
+		errAdmin := svc.AuthorizeThreadRead(ctx, nonMemberAdmin, tid)
+		errUser := svc.AuthorizeThreadRead(ctx, nonMemberUser, tid)
+		var refAdmin, refUser *domain.Refusal
+		if !errors.As(errAdmin, &refAdmin) || refAdmin.HTTPStatus() != 404 || refAdmin.Code != apiv3.CodeNotFound {
+			t.Fatalf("thread %d non-member admin: got %v, want 404 not_found", tid, errAdmin)
+		}
+		if !errors.As(errUser, &refUser) || refAdmin.Code != refUser.Code || refAdmin.HTTPStatus() != refUser.HTTPStatus() {
+			t.Fatalf("thread %d admin (%v) differed from non-member (%v)", tid, errAdmin, errUser)
+		}
+		if acc, err := svc.ThreadReadAccess(ctx, nonMemberAdmin, tid); err != nil || acc.Level != domain.ThreadReadNone {
+			t.Fatalf("thread %d ThreadReadAccess(nonMemberAdmin) = (%+v, %v), want none", tid, acc, err)
+		}
+		if err := svc.verifyRefersToVisible(ctx, nonMemberAdmin, resolvedActorIdentity{}, tid); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("thread %d verifyRefersToVisible(nonMemberAdmin) = %v, want ErrNotFound", tid, err)
+		}
+	}
+
+	// An administrator who belongs to team 5 reads its open team thread like any other member,
+	// and is still denied on a participants-only team thread without participation.
+	if err := svc.AuthorizeThreadRead(ctx, memberAdmin, 21); err != nil {
+		t.Fatalf("team member admin denied open team thread: %v", err)
+	}
+	if err := svc.verifyRefersToVisible(ctx, memberAdmin, resolvedActorIdentity{}, 21); err != nil {
+		t.Fatalf("team member admin denied refers_to on open team thread: %v", err)
+	}
+	if err := svc.AuthorizeThreadRead(ctx, memberAdmin, 22); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("non-participating member admin on participants-only thread: got %v, want ErrNotFound", err)
+	}
+}

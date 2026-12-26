@@ -145,7 +145,7 @@ func TestConductEventsMigration000024(t *testing.T) {
 		t.Fatalf("RecordWriteRefusal old: %v", err)
 	}
 
-	win7, err := repo.QueryConductWindow(ctx, 7, now.AddDate(0, 0, -7), 30)
+	win7, err := repo.QueryConductWindow(ctx, 7, now.AddDate(0, 0, -7), userID, 30)
 	if err != nil {
 		t.Fatalf("QueryConductWindow 7d: %v", err)
 	}

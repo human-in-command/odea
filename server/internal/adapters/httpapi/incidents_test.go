@@ -374,10 +374,14 @@ func TestConnectorIncidentsListIsScopedToOwner(t *testing.T) {
 	}
 
 	admin := domain.Actor{Kind: domain.ActorOperator, UserID: 999, PlatformAdmin: true}
-	if got := listAs("/api/v3/ui/incidents", admin); len(got) != 3 {
-		t.Errorf("platform admin sees %d incidents, want 3", len(got))
+	if got := listAs("/api/v3/ui/incidents", admin); len(got) != 0 {
+		t.Errorf("platform admin sees %d foreign incidents, want 0", len(got))
 	}
-	if got := listAs("/api/v3/connector/incidents", admin); len(got) != 3 {
-		t.Errorf("platform admin via connector route sees %d incidents, want 3", len(got))
+	if got := listAs("/api/v3/connector/incidents", admin); len(got) != 0 {
+		t.Errorf("platform admin via connector route sees %d foreign incidents, want 0", len(got))
+	}
+	aliceAdmin := domain.Actor{Kind: domain.ActorOperator, UserID: 101, PlatformAdmin: true}
+	if got := messagesOf(listAs("/api/v3/ui/incidents", aliceAdmin)); len(got) != 1 || got[0] != "m1" {
+		t.Errorf("platform admin owning m1 sees %v, want [m1]", got)
 	}
 }
