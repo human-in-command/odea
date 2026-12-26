@@ -72,3 +72,24 @@ test('deckRichPanels extracts number, title, body excerpt, choices, verdict, and
   const twentyFour = Array.from({ length: 24 }, (_, i) => card(100 + i, `Panel ${i + 1}`, ['A']));
   assert.equal(deckRichPanels(twentyFour).length, 24);
 });
+
+test('deckPanels and deckRichPanels fall back to block caption or attachment name for image panels without markdown title', () => {
+  const blocks = [
+    card(1, '# Intro\nOverview', ['A']),
+    { id: 2, type: 'attachment', caption: 'Hero layout mobile', attachment: { id: 10, type: 'image/png', name: 'mobile.png' } },
+    { id: 3, type: 'attachment', caption: '', attachment: { id: 11, type: 'image/png', name: 'desktop.png' } },
+    { id: 4, type: 'attachment', caption: '', attachment: { id: 12, type: 'image/png' } },
+  ];
+  assert.deepEqual(deckPanels(blocks).panels.map((p) => p.title), [
+    'Intro',
+    'Hero layout mobile',
+    'desktop.png',
+    '',
+  ]);
+  assert.deepEqual(deckRichPanels(blocks).map((p) => p.title), [
+    'Intro',
+    'Hero layout mobile',
+    'desktop.png',
+    '',
+  ]);
+});

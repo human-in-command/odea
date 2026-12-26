@@ -12,12 +12,12 @@ import { REQUESTS } from './for-you-frieze-pure.js';
  * @param {number} requests
  * @param {Project[]} projects
  * @param {string | null} chosen
- * @param {{ width: number, menu: boolean }} room
+ * @param {{ width: number, menu: boolean, scroll?: boolean }} room
  * @param {(name: string | null) => void} choose
  */
-export function drawFilter(bar, requests, projects, chosen, { width, menu }, choose) {
-  const fit = menu ? 0 : (width < 360 ? 2 : width < 450 ? 3 : 4) - (requests ? 1 : 0);
-  const sig = JSON.stringify([requests, projects, chosen, fit, menu, currentAppLanguage()]);
+export function drawFilter(bar, requests, projects, chosen, { width, menu, scroll = false }, choose) {
+  const fit = menu ? 0 : scroll ? projects.length : (width < 360 ? 2 : width < 450 ? 3 : 4) - (requests ? 1 : 0);
+  const sig = JSON.stringify([requests, projects, chosen, fit, menu, scroll, currentAppLanguage()]);
   if (bar.dataset.sig === sig) return;
   bar.dataset.sig = sig;
   const chip = (/** @type {string | null} */ name, /** @type {string} */ label, /** @type {string | null} */ color, /** @type {number} */ count) => h('button', {

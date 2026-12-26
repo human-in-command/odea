@@ -10,7 +10,7 @@ import { whatsNewLabel } from './documents-pure.js';
  *   nature?: unknown, turn?: unknown, resuming?: unknown, archived_at?: unknown,
  *   activity_at?: unknown, created_at?: unknown, version_max?: unknown, news?: unknown,
  *   comment?: unknown, blocks?: unknown, total_blocks?: unknown, decided_blocks?: unknown,
- *   decided?: unknown, to_review?: unknown, has_images?: unknown, has_files?: unknown,
+ *   decided?: unknown, decisions?: unknown, to_review?: unknown, has_images?: unknown, has_files?: unknown,
  *   has_text?: unknown, images_count?: unknown, files_count?: unknown, kind?: unknown,
  *   context_projects?: unknown, attached_count?: unknown, answered?: unknown }} DocItem
  */
