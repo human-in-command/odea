@@ -8,6 +8,10 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/dbtrace"
+	"odea/server/internal/domain"
+	uiports "odea/server/internal/ports/ui"
+	"odea/server/internal/reqcache"
 	"odea/server/internal/testpg"
 )
 
@@ -197,5 +201,173 @@ func TestUIOverviewSessionsSQLMatchesLegacy(t *testing.T) {
 					[]int64{sOpenOld, sEndedNoMsg, sEndedFresh, sOpenDeletedMsg, sForeign})
 			}
 		})
+	}
+}
+
+func TestUIOverviewSessionsBundleParityAndQueryCount(t *testing.T) {
+	pool := testpg.NewDatabase(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+
+	one := func(query string, args ...any) int64 {
+		t.Helper()
+		var id int64
+		if err := pool.QueryRow(ctx, query, args...).Scan(&id); err != nil {
+			t.Fatalf("seed %q: %v", query, err)
+		}
+		return id
+	}
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, query, args...); err != nil {
+			t.Fatalf("seed %q: %v", query, err)
+		}
+	}
+
+	me := one(`INSERT INTO users (login, display_name, email, state) VALUES ('bundle-me', 'Bundle Me', 'bundle-me@example.test', 'active') RETURNING id`)
+	other := one(`INSERT INTO users (login, display_name, email, state) VALUES ('bundle-other', 'Bundle Other', 'bundle-other@example.test', 'active') RETURNING id`)
+	myMach := one(`INSERT INTO machines (name, owner_user_id, kind, is_operator, is_interface, created_at) VALUES ('b-box', $1, 'machine', FALSE, FALSE, $2) RETURNING id`, me, now)
+	otherMach := one(`INSERT INTO machines (name, owner_user_id, kind, is_operator, is_interface, created_at) VALUES ('o-box', $1, 'machine', FALSE, FALSE, $2) RETURNING id`, other, now)
+
+	myAgent := one(`INSERT INTO agents (machine_id, name, agent_type, repo, created_at, last_seen_at) VALUES ($1, 'claude', 'claude-code', 'odea', $2, $2) RETURNING id`, myMach, now)
+	otherAgent := one(`INSERT INTO agents (machine_id, name, agent_type, repo, created_at, last_seen_at) VALUES ($1, 'codex', 'codex', 'secret', $2, $2) RETURNING id`, otherMach, now)
+
+	spaceWork := one(`INSERT INTO spaces (owner_user_id, key, label, is_default, created_at) VALUES ($1, 'work', 'Work', FALSE, $2) RETURNING id`, me, now)
+	myRepo := one(`INSERT INTO repositories (owner_user_id, canonical_key, display_name, current_version, created_at, updated_at) VALUES ($1, 'git.example.test/me/odea', 'odea', 1, $2, $2) RETURNING id`, me, now)
+	exec(`INSERT INTO repository_spaces (repository_id, space_id) VALUES ($1, $2)`, myRepo, spaceWork)
+	otherRepo := one(`INSERT INTO repositories (owner_user_id, canonical_key, display_name, current_version, created_at, updated_at) VALUES ($1, 'git.example.test/other/secret', 'secret', 1, $2, $2) RETURNING id`, other, now)
+	exec(`INSERT INTO repository_sheet_versions (repository_id, version, title, author_kind, author_label, created_at) VALUES ($1, 1, 'Secret Sheet', 'human', 'other@odea', $2)`, otherRepo, now)
+
+	taID := one(`INSERT INTO tool_accounts (owner_user_id, provider, label, type, key, billing_tier) VALUES ($1, 'anthropic', 'Claude Sub', 'subscription', 'bundle-ta-1', 'paid') RETURNING id`, me)
+	exec(`INSERT INTO tool_account_choices (tool_account_id, kind, state, switches_sessions, decided_at, decided_by) VALUES ($1, 'suspended', 'confirmed', TRUE, $2, 'bundle-test')`, taID, now)
+	instID := one(`INSERT INTO installations (machine_id, tool, tool_account_id, capabilities) VALUES ($1, 'claude-code', $2, '{"models":[{"id":"claude-opus-4-6","context_window":200000}]}'::jsonb) RETURNING id`, myMach, taID)
+	exec(`INSERT INTO tool_connections (machine_id, tool, state, reason, since, updated_at) VALUES ($1, 'claude-code', 'disconnected', 'auth', $2, $2)`, myMach, now)
+	exec(`INSERT INTO user_level_overrides (owner_user_id, tool, provider, model_id, rank, updated_at) VALUES ($1, 'claude-code', 'anthropic', 'claude-opus-4-6', 40, $2)`, me, now)
+	exec(`INSERT INTO user_level_model_choices (owner_user_id, tool, provider, level_rank, model_id, updated_at) VALUES ($1, 'claude-code', 'anthropic', 40, 'claude-opus-4-6', $2)`, me, now)
+
+	old := now.Add(-6 * time.Hour)
+	launcher := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at) VALUES ($1, 'lnch1', 'claude-code', 'push', $2, $3) RETURNING id`, myAgent, old, now)
+	pred := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, ended_at, end_reason, last_seen_at) VALUES ($1, 'pred1', 'claude-code', 'push', $2, $2, 'handoff', $2) RETURNING id`, myAgent, old)
+	head := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, model, reasoning, relaunch_of, tool_account_id, installation_id, repository_id, started_at, last_seen_at)
+	             VALUES ($1, 'head1', 'claude-code', 'push', 'claude-opus-4-6', 'high', $2, $3, $4, $5, $6, $7) RETURNING id`, myAgent, pred, taID, instID, myRepo, now.Add(-time.Hour), now)
+	spawnAct := one(`INSERT INTO actions (type, target_session_id, requester_kind, requester_session_id, requester_handle, depth, state, parameters, requested_at)
+	                 VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'claude@b-box', 1, 'done', '{"level":"expert","rank":40}'::jsonb, $3) RETURNING id`, head, launcher, now)
+	exec(`UPDATE sessions SET spawn_action_id = $2 WHERE id = $1`, head, spawnAct)
+
+	hib := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, ended_at, end_reason, last_seen_at) VALUES ($1, 'hib01', 'claude-code', 'push', $2, $2, 'hibernated', $2) RETURNING id`, myAgent, old)
+	exec(`INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, handoff_note, reason, requested_at, deposited_at, trigger_kind) VALUES ($1, $2, 'hibernated', 'operator', 'bundle@odea', $3, 'paused', 'idle', $4, $4, 'hibernate')`, hib, myAgent, me, old)
+
+	foreignSess := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, repository_id, started_at, last_seen_at) VALUES ($1, 'for01', 'codex', 'push', $2, $3, $3) RETURNING id`, otherAgent, otherRepo, now)
+	th := one(`INSERT INTO threads (subject, created_by, state, scope, owner_user_id, created_at, last_activity_at) VALUES ('shared', $1, 'open', 'personal', $2, $3, $3) RETURNING id`, myAgent, me, now)
+	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member')`, th, otherAgent, foreignSess)
+	exec(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at) VALUES ($1, $2, 'message', $3, $4, 'hi', $5)`, th, me, myAgent, head, now.Add(-2*time.Minute))
+	exec(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at) VALUES ($1, $2, 'message', $3, $4, 'yo', $5)`, th, me, otherAgent, foreignSess, now.Add(-time.Minute))
+
+	workStart := domain.OverviewWorkWindowStart(now, 6)
+	exec(`INSERT INTO activity_minutes (session_id, minute, working_seconds, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, requests)
+	      VALUES ($1, $3, 45, 0, 0, 0, 0, 0), ($2, $3, 15, 0, 0, 0, 0, 0)`, head, pred, workStart.Add(5*time.Minute))
+
+	uiRepo := postgres.NewUIRepo(pool)
+	sessRepo := postgres.NewSessionRepo(pool)
+	orchRepo := postgres.NewOrchestrationRepo(pool)
+	msgRepo := postgres.NewMessagingRepo(pool)
+
+	presenceCut := now.Add(-30 * time.Minute)
+	windowStart := now.Add(-3 * time.Hour)
+	recentCut := now.Add(-10 * time.Minute)
+
+	legCtx, legCounter := dbtrace.WithCounter(reqcache.WithSessionExtras(reqcache.WithProjectIndexes(ctx)))
+	legRows, err := uiRepo.ListOverviewSessions(legCtx, me, now, presenceCut, windowStart, false)
+	if err != nil {
+		t.Fatalf("legacy ListOverviewSessions: %v", err)
+	}
+	var legSIDs, legOwnedMach, legLiveMach, legLiveSIDs, legForeignAgents []int64
+	legForeignByAgent := make(map[int64]int64)
+	for _, r := range legRows {
+		legSIDs = append(legSIDs, r.ID)
+		if r.OwnerUserID == me && r.MachineID > 0 && !slices.Contains(legOwnedMach, r.MachineID) {
+			legOwnedMach = append(legOwnedMach, r.MachineID)
+		}
+		if r.EndedAt == nil || r.Hibernated {
+			legLiveSIDs = append(legLiveSIDs, r.ID)
+			if r.MachineID > 0 && !slices.Contains(legLiveMach, r.MachineID) {
+				legLiveMach = append(legLiveMach, r.MachineID)
+			}
+		}
+		if r.OwnerUserID != me && r.AgentID > 0 {
+			legForeignAgents = append(legForeignAgents, r.AgentID)
+			legForeignByAgent[r.AgentID] = r.ID
+		}
+	}
+	legModels, _ := sessRepo.ListInstallationsDeclaredModels(legCtx, legOwnedMach)
+	legOutages, _ := sessRepo.ListActiveToolOutages(legCtx, legLiveMach)
+	legDelivery, _ := orchRepo.GetDeliverySessionStates(legCtx, legLiveSIDs)
+	legAnc, _ := uiRepo.ListOverviewSessionAncestors(legCtx, []int64{pred})
+	legLauncher, _ := uiRepo.ListOverviewLauncherNodes(legCtx, legSIDs)
+	legWork, _ := uiRepo.ListOverviewSessionWorkBuckets(legCtx, []int64{launcher, head, pred, hib, foreignSess}, workStart, 6)
+	legCounts, _ := uiRepo.ListOverviewSessionThreadCounts(legCtx, me, legSIDs, windowStart, recentCut, false)
+	legForeignNames := msgRepo.ResolvePublicAgentNames(legCtx, legForeignAgents, legForeignByAgent)
+	legOv, _ := orchRepo.ListUserLevelOverridesByOwners(legCtx, []int64{me})
+	legCh, _ := orchRepo.ListUserLevelModelChoicesByOwners(legCtx, []int64{me})
+	legIdx, err := uiRepo.LoadProjectIndex(legCtx, me)
+	if err != nil {
+		t.Fatalf("legacy LoadProjectIndex: %v", err)
+	}
+	_ = legAnc
+	_ = legLauncher
+	_ = legIdx
+
+	bCtx := reqcache.WithSessionExtras(reqcache.WithProjectIndexes(ctx))
+	bCtx, bCounter := dbtrace.WithCounter(bCtx)
+	bundle, err := uiRepo.LoadOverviewSessionsBundle(bCtx, uiports.UIOverviewSessionsBundleRequest{
+		UserID:          me,
+		Now:             now,
+		PresenceCut:     presenceCut,
+		WindowStart:     windowStart,
+		RecentCutoff:    recentCut,
+		AllTime:         false,
+		WorkWindowStart: workStart,
+		WorkBuckets:     6,
+	})
+	if err != nil {
+		t.Fatalf("LoadOverviewSessionsBundle: %v", err)
+	}
+	if bCounter.Count() != 1 {
+		t.Fatalf("LoadOverviewSessionsBundle issued %d queries, want 1 (legacy issued %d)", bCounter.Count(), legCounter.Count())
+	}
+	if bCounter.Count() >= legCounter.Count() {
+		t.Fatalf("expected bundle (%d) < legacy (%d)", bCounter.Count(), legCounter.Count())
+	}
+	if !reflect.DeepEqual(bundle.Sessions, legRows) {
+		t.Fatalf("sessions mismatch:\n bundle: %+v\n legacy: %+v", bundle.Sessions, legRows)
+	}
+	if !reflect.DeepEqual(bundle.ThreadCounts, legCounts) {
+		t.Fatalf("thread counts mismatch:\n bundle: %+v\n legacy: %+v", bundle.ThreadCounts, legCounts)
+	}
+	if len(bundle.WorkBuckets) != len(legWork) {
+		t.Fatalf("work buckets len = %d, want %d", len(bundle.WorkBuckets), len(legWork))
+	}
+	if len(bundle.DeclaredModels) != len(legModels) || len(bundle.ToolOutages) != len(legOutages) {
+		t.Fatalf("models/outages mismatch: models=%d/%d outages=%d/%d", len(bundle.DeclaredModels), len(legModels), len(bundle.ToolOutages), len(legOutages))
+	}
+	if !reflect.DeepEqual(bundle.LevelOverrides, legOv) || !reflect.DeepEqual(bundle.LevelChoices, legCh) {
+		t.Fatalf("levels mismatch: ov=%+v/%+v ch=%+v/%+v", bundle.LevelOverrides, legOv, bundle.LevelChoices, legCh)
+	}
+	if !reflect.DeepEqual(bundle.ForeignPublicNames, legForeignNames) {
+		t.Fatalf("foreign names mismatch: bundle=%+v legacy=%+v", bundle.ForeignPublicNames, legForeignNames)
+	}
+	if !bundle.DeliveryStates[head].Suspended || !legDelivery[head].Suspended {
+		t.Fatalf("expected suspended delivery state on head: bundle=%+v legacy=%+v", bundle.DeliveryStates[head], legDelivery[head])
+	}
+	beforeWarm := bCounter.Count()
+	if _, err := uiRepo.LoadProjectIndex(bCtx, me); err != nil {
+		t.Fatalf("warmed LoadProjectIndex: %v", err)
+	}
+	if _, err := uiRepo.ListOverviewSessionExtras(bCtx, legSIDs); err != nil {
+		t.Fatalf("warmed ListOverviewSessionExtras: %v", err)
+	}
+	if bCounter.Count() != beforeWarm {
+		t.Fatalf("warmed caches issued %d extra queries, want 0", bCounter.Count()-beforeWarm)
 	}
 }

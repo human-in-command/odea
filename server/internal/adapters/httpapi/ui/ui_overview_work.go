@@ -1,11 +1,8 @@
 package ui
 
 import (
-	"context"
-	"log/slog"
-	"time"
-
 	"odea/server/internal/domain"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // overviewLauncherGraph is the launcher graph of the visible sessions, as the store
@@ -15,20 +12,17 @@ type overviewLauncherGraph struct {
 	spawn     map[int64]int64
 }
 
-// loadOverviewLauncherGraph reads the launcher graph of sids. A read failure is
-// logged and leaves the overview without launchers, like the other best-effort reads.
-func (h *Handler) loadOverviewLauncherGraph(ctx context.Context, sids []int64) overviewLauncherGraph {
+// buildOverviewLauncherGraph converts preloaded launcher closure nodes and visible rows
+// into the launcher graph maps without issuing an extra store read.
+func buildOverviewLauncherGraph(sList []overviewSessRow, nodes []uiports.UIOverviewLauncherNode) overviewLauncherGraph {
 	g := overviewLauncherGraph{
-		precedent: make(map[int64]int64),
-		spawn:     make(map[int64]int64),
+		precedent: make(map[int64]int64, len(nodes)+len(sList)),
+		spawn:     make(map[int64]int64, len(nodes)),
 	}
-	if h.deps.UI == nil || len(sids) == 0 {
-		return g
-	}
-	nodes, err := h.deps.UI.ListOverviewLauncherNodes(ctx, sids)
-	if err != nil {
-		slog.Warn("overview launcher graph unavailable", "err", err)
-		return g
+	for _, sr := range sList {
+		if sr.relaunchOf != nil && *sr.relaunchOf > 0 {
+			g.precedent[sr.id] = *sr.relaunchOf
+		}
 	}
 	for _, n := range nodes {
 		if n.RelaunchOf != nil && *n.RelaunchOf > 0 {
@@ -136,17 +130,10 @@ func overviewWorkSessions(sids []int64, precedent map[int64]int64) []int64 {
 	return out
 }
 
-// loadOverviewSessionWork reads the half-hour working seconds of the chain sessions
-// over the buckets-long grid that ends with the half hour of now, with the owner of
-// each session, grouped by session. Rules about whose work counts belong to
-// domain.OwnedChainWorkSeries.
-func (h *Handler) loadOverviewSessionWork(ctx context.Context, sids []int64, precedent map[int64]int64, now time.Time, buckets int) map[int64][]domain.WorkBucket {
-	if h.deps.UI == nil || len(sids) == 0 || buckets <= 0 {
-		return nil
-	}
-	rows, err := h.deps.UI.ListOverviewSessionWorkBuckets(ctx, overviewWorkSessions(sids, precedent), domain.OverviewWorkWindowStart(now, buckets), buckets)
-	if err != nil {
-		slog.Warn("overview session work unavailable", "err", err)
+// buildOverviewSessionWorkMap groups half-hour working seconds by session within the
+// buckets-long grid. Rules about whose work counts belong to domain.OwnedChainWorkSeries.
+func buildOverviewSessionWorkMap(rows []uiports.UIOverviewSessionWorkBucket, buckets int) map[int64][]domain.WorkBucket {
+	if len(rows) == 0 || buckets <= 0 {
 		return nil
 	}
 	out := make(map[int64][]domain.WorkBucket)

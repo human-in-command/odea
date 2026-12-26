@@ -60,6 +60,9 @@ func (r *ovTestSessionsRepo) ListOverviewSessionThreadCounts(context.Context, in
 
 type ovTestWorkRepo struct {
 	uiports.UIOverviewWorkRepository
+	bundle         uiports.UIOverviewSessionsBundle
+	bundleCalls    int
+	loadBundleHook func()
 }
 
 func (r *ovTestWorkRepo) ListOverviewSessionWorkBuckets(context.Context, []int64, time.Time, int) ([]uiports.UIOverviewSessionWorkBucket, error) {
@@ -68,6 +71,14 @@ func (r *ovTestWorkRepo) ListOverviewSessionWorkBuckets(context.Context, []int64
 
 func (r *ovTestWorkRepo) ListOverviewLauncherNodes(context.Context, []int64) ([]uiports.UIOverviewLauncherNode, error) {
 	return nil, nil
+}
+
+func (r *ovTestWorkRepo) LoadOverviewSessionsBundle(context.Context, uiports.UIOverviewSessionsBundleRequest) (uiports.UIOverviewSessionsBundle, error) {
+	r.bundleCalls++
+	if r.loadBundleHook != nil {
+		r.loadBundleHook()
+	}
+	return r.bundle, nil
 }
 
 type ovTestActorsRepo struct {
@@ -226,104 +237,95 @@ func (o *ovTestOrchestration) ListUserLevelModelChoicesByOwners(_ context.Contex
 	return map[int64][]domain.LevelModelChoice{}, nil
 }
 
-func TestOverviewSessionFoldsAndLevelsSkipRedundantReads(t *testing.T) {
-	clk := ports.NewFakeClock(time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC))
-	sessRepo := &ovTestSessionsRepo{
-		ancestors: []uiports.UIOverviewSessionAncestor{{ID: 10, Code: "c10"}},
-	}
-	svc := uiapp.NewService(uiapp.Stores{OverviewSessions: sessRepo}, clk, "test")
-	views := &ovTestViews{requestedLevels: map[int64]string{21: "high"}}
+func TestOverviewSessionFoldsAndLevelsUseBundleWithoutExtraReads(t *testing.T) {
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	clk := ports.NewFakeClock(now)
+	sessRepo := &ovTestSessionsRepo{}
+	views := &ovTestViews{}
 	orch := &ovTestOrchestration{}
+	inst := &ovTestInstallations{}
+	model := "claude-opus-4-6"
+	workRepo := &ovTestWorkRepo{
+		bundle: uiports.UIOverviewSessionsBundle{
+			Loaded: true,
+			Sessions: []uiports.UIOverviewSessionRow{
+				{ID: 11, OwnerUserID: 9, Code: "c11", RelaunchOf: ptrInt64(10), Model: &model, LastSeenAt: now},
+				{ID: 20, OwnerUserID: 7, Code: "c20", Model: &model, LastSeenAt: now},
+				{ID: 21, OwnerUserID: 7, Code: "c21", RelaunchOf: ptrInt64(20), Model: &model, LastSeenAt: now},
+			},
+			LauncherNodes: []uiports.UIOverviewLauncherNode{
+				{SessionID: 10, Code: "c10"},
+				{SessionID: 11, Code: "c11", RelaunchOf: ptrInt64(10)},
+				{SessionID: 20, Code: "c20"},
+				{SessionID: 21, Code: "c21", RelaunchOf: ptrInt64(20)},
+			},
+			SessionExtras: []uiports.OverviewSessionExtraRow{
+				{SessionID: 21, MachineOwner: 7, Parameters: []byte(`{"level":"expert"}`)},
+			},
+		},
+	}
+	svc := uiapp.NewService(uiapp.Stores{OverviewSessions: sessRepo, OverviewWork: workRepo}, clk, "test")
 	h := NewHandler(Deps{
 		Clock: clk,
 		UI:    svc,
-		Reads: &httpx.ReadModel{Clock: clk, UI: views, Orchestration: orch},
+		Reads: &httpx.ReadModel{Clock: clk, UI: views, Orchestration: orch, Sessions: inst},
 	})
 
-	sList := []overviewSessRow{
-		{id: 11, code: "c11", relaunchOf: ptrInt64(10)},
-		{id: 20, code: "c20"},
-		{id: 21, code: "c21", relaunchOf: ptrInt64(20)},
+	sessionsOut, _, _, _, resolveChain := h.loadOverviewSessions(
+		context.Background(),
+		domain.Actor{Kind: domain.ActorOperator, UserID: 7},
+		overviewSharingData{},
+		now, now.Add(-30*time.Minute), now.Add(-3*time.Hour), now.Add(-10*time.Minute),
+		false, map[string]int{}, map[string]string{}, 6,
+	)
+	if workRepo.bundleCalls != 1 {
+		t.Fatalf("bundleCalls = %d, want 1", workRepo.bundleCalls)
 	}
-	codeToHead := make(map[string]string)
-	fold, codeByID := h.loadOverviewSessionFolds(context.Background(), sList, []int64{11, 20, 21}, codeToHead)
-	if len(sessRepo.ancestorCalls) != 1 || !reflect.DeepEqual(sessRepo.ancestorCalls[0], []int64{10}) {
-		t.Fatalf("ancestorCalls = %v, want [[10]]", sessRepo.ancestorCalls)
+	if len(sessRepo.ancestorCalls) != 0 || len(views.requestedCalls) != 0 || len(orch.overrideCalls) != 0 || len(orch.choiceCalls) != 0 || len(inst.declaredCalls) != 0 || len(inst.outageCalls) != 0 || len(orch.answerCalls) != 0 {
+		t.Fatalf("unexpected fallback reads after bundle: anc=%v req=%v ov=%v ch=%v dec=%v out=%v ans=%v",
+			sessRepo.ancestorCalls, views.requestedCalls, orch.overrideCalls, orch.choiceCalls, inst.declaredCalls, inst.outageCalls, orch.answerCalls)
 	}
-	if codeByID[10] != "c10" || codeToHead["c20"] != "c21" || fold.Head[20] != 21 {
-		t.Fatalf("unexpected fold/codes: codeByID=%v codeToHead=%v fold.Head=%v", codeByID, codeToHead, fold.Head)
+	if resolveChain("c20") != "c21" || resolveChain("c10") != "c10" {
+		t.Fatalf("unexpected resolveChain: c20->%q c10->%q", resolveChain("c20"), resolveChain("c10"))
 	}
-
-	sessRepo.ancestorCalls = nil
-	inWindow := []overviewSessRow{{id: 20, code: "c20"}, {id: 21, code: "c21", relaunchOf: ptrInt64(20)}}
-	h.loadOverviewSessionFolds(context.Background(), inWindow, []int64{20, 21}, make(map[string]string))
-	if len(sessRepo.ancestorCalls) != 0 {
-		t.Fatalf("expected zero ancestor calls when all predecessors in sList, got %v", sessRepo.ancestorCalls)
+	if len(sessionsOut) != 2 || sessionsOut[0].Code != "c11" || sessionsOut[1].Code != "c21" || sessionsOut[1].HandedOff != 1 || sessionsOut[1].Chain != "c20" {
+		t.Fatalf("unexpected folded sessions: %+v", sessionsOut)
 	}
-
-	model := "claude-opus-4-6"
-	bNoModel := &overviewSessionBuild{actor: domain.Actor{UserID: 7}, fold: fold}
-	h.loadOverviewSessionLevelData(context.Background(), bNoModel, []overviewSessRow{
-		{id: 20, ownerUserID: 7, model: &model},
-		{id: 11, ownerUserID: 9, model: &model},
-		{id: 21, ownerUserID: 7},
-	})
-	if len(orch.overrideCalls) != 0 || len(orch.choiceCalls) != 0 {
-		t.Fatalf("expected no owner level calls without owned head model, got overrides=%v choices=%v", orch.overrideCalls, orch.choiceCalls)
-	}
-	if len(views.requestedCalls) != 1 || !reflect.DeepEqual(views.requestedCalls[0], []int64{11, 21}) {
-		t.Fatalf("requestedCalls = %v, want [[11 21]]", views.requestedCalls)
-	}
-
-	bWithModel := &overviewSessionBuild{actor: domain.Actor{UserID: 7}, fold: fold}
-	h.loadOverviewSessionLevelData(context.Background(), bWithModel, []overviewSessRow{
-		{id: 20, ownerUserID: 7},
-		{id: 21, ownerUserID: 7, model: &model},
-	})
-	if len(orch.overrideCalls) != 1 || !reflect.DeepEqual(orch.overrideCalls[0], []int64{7}) {
-		t.Fatalf("overrideCalls = %v, want [[7]]", orch.overrideCalls)
-	}
-	if len(orch.choiceCalls) != 1 || !reflect.DeepEqual(orch.choiceCalls[0], []int64{7}) {
-		t.Fatalf("choiceCalls = %v, want [[7]]", orch.choiceCalls)
+	if sessionsOut[1].RequestedLevel == nil || *sessionsOut[1].RequestedLevel != "expert" {
+		t.Fatalf("RequestedLevel = %v, want expert", sessionsOut[1].RequestedLevel)
 	}
 }
 
-func TestOverviewSessionSideDataEndedVsHibernated(t *testing.T) {
+func TestOverviewSessionBuildEndedVsHibernated(t *testing.T) {
 	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
 	endedAt := now.Add(-15 * time.Minute)
 	clk := ports.NewFakeClock(now)
-	inst := &ovTestInstallations{}
-	orch := &ovTestOrchestration{}
-	h := NewHandler(Deps{
-		Clock: clk,
-		Reads: &httpx.ReadModel{Clock: clk, Sessions: inst, Orchestration: orch},
-	})
+	h := NewHandler(Deps{Clock: clk})
 
-	var listening, busy, silent int
-	b := &overviewSessionBuild{
-		actor: domain.Actor{UserID: 7}, now: now,
-		listening: &listening, busy: &busy, silent: &silent,
-	}
 	sList := []overviewSessRow{
 		{id: 1, machineID: 101, ownerUserID: 7, code: "ended", endedAt: &endedAt, lastSeenAt: endedAt},
-		{id: 2, machineID: 102, ownerUserID: 7, code: "hib", endedAt: &endedAt, hibernated: true, lastSeenAt: endedAt},
+		{id: 2, machineID: 102, ownerUserID: 7, code: "hib", endedAt: &endedAt, hibernated: true, handoffState: string(domain.HandoffStateHibernated), lastSeenAt: endedAt},
 		{id: 3, machineID: 103, ownerUserID: 99, code: "foreign", lastSeenAt: now},
 	}
-	h.loadOverviewSessionSideData(context.Background(), b, sList, []int64{1, 2, 3})
-
-	if !reflect.DeepEqual(inst.declaredCalls, [][]int64{{101, 102}}) {
-		t.Fatalf("declaredCalls = %v, want [[101 102]] (owned only)", inst.declaredCalls)
-	}
-	if !reflect.DeepEqual(inst.outageCalls, [][]int64{{102, 103}}) {
-		t.Fatalf("outageCalls = %v, want [[102 103]] (hibernated+live only)", inst.outageCalls)
-	}
-	if !reflect.DeepEqual(orch.answerCalls, [][]int64{{2, 3}}) {
-		t.Fatalf("answerCalls = %v, want [[2 3]] (ended non-hibernated skipped)", orch.answerCalls)
-	}
+	var listening, busy, silent int
+	b := h.newOverviewSessionBuildFromBundle(
+		context.Background(),
+		domain.Actor{UserID: 7},
+		overviewSharingData{},
+		now,
+		nil, nil, 6,
+		&listening, &busy, &silent,
+		uiports.UIOverviewSessionsBundle{Loaded: true},
+		sList, []int64{1, 2, 3}, make(map[string]string),
+	)
 
 	endedEntry := b.buildOverviewSessionEntry(sList[0])
 	if endedEntry.State != domain.SessionStateEnded {
 		t.Fatalf("ended session state = %q, want %q", endedEntry.State, domain.SessionStateEnded)
+	}
+	hibEntry := b.buildOverviewSessionEntry(sList[1])
+	if hibEntry.State != domain.SessionStateHibernated {
+		t.Fatalf("hibernated session state = %q, want %q", hibEntry.State, domain.SessionStateHibernated)
 	}
 	if listening != 0 || busy != 0 || silent != 0 {
 		t.Fatalf("ended/non-live build counters = %d/%d/%d, want 0/0/0", listening, busy, silent)
@@ -401,14 +403,14 @@ func TestOverviewReadCacheGuestsAndContexts(t *testing.T) {
 func TestOverviewStageTimerMarksEachStageOnce(t *testing.T) {
 	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
-	sessRepo := &ovTestSessionsRepo{
-		listSessionsHook: func() {
+	workRepo := &ovTestWorkRepo{
+		loadBundleHook: func() {
 			time.Sleep(httpx.SlowRequestThreshold + 10*time.Millisecond)
 		},
 	}
 	svc := uiapp.NewService(uiapp.Stores{
-		OverviewSessions:      sessRepo,
-		OverviewWork:          &ovTestWorkRepo{},
+		OverviewSessions:      &ovTestSessionsRepo{},
+		OverviewWork:          workRepo,
 		OverviewActors:        &ovTestActorsRepo{},
 		OverviewThreads:       &ovTestThreadsRepo{},
 		OverviewThreadMembers: &ovTestThreadMembersRepo{},
@@ -449,14 +451,26 @@ func TestOverviewBuildAssemblyJSONParity(t *testing.T) {
 	teamID := int64(10)
 	model := "claude-opus-4-6"
 
-	sessRepo := &ovTestSessionsRepo{
-		sessions: []uiports.UIOverviewSessionRow{
-			{ID: 1, AgentID: 11, MachineID: 101, OwnerUserID: 7, OwnerDisplayName: "Owner", Code: "h0", EndedAt: &endedAt, LastSeenAt: endedAt, StartedAt: endedAt.Add(-time.Hour)},
-			{ID: 2, AgentID: 11, MachineID: 101, OwnerUserID: 7, OwnerDisplayName: "Owner", Code: "h1", RelaunchOf: ptrInt64(1), Model: &model, LastSeenAt: now, StartedAt: now.Add(-10 * time.Minute)},
-			{ID: 3, AgentID: 12, MachineID: 102, OwnerUserID: 7, OwnerDisplayName: "Owner", Code: "hib1", EndedAt: &endedAt, Hibernated: true, HandoffState: string(domain.HandoffStateHibernated), LastSeenAt: endedAt, StartedAt: endedAt.Add(-time.Hour)},
-			{ID: 4, AgentID: 13, MachineID: 201, OwnerUserID: 9, OwnerDisplayName: "Ann", Code: "for1", AgentType: "codex", LastSeenAt: now, StartedAt: now.Add(-5 * time.Minute)},
+	workRepo := &ovTestWorkRepo{
+		bundle: uiports.UIOverviewSessionsBundle{
+			Loaded: true,
+			Sessions: []uiports.UIOverviewSessionRow{
+				{ID: 1, AgentID: 11, MachineID: 101, OwnerUserID: 7, OwnerDisplayName: "Owner", Code: "h0", EndedAt: &endedAt, LastSeenAt: endedAt, StartedAt: endedAt.Add(-time.Hour)},
+				{ID: 2, AgentID: 11, MachineID: 101, OwnerUserID: 7, OwnerDisplayName: "Owner", Code: "h1", RelaunchOf: ptrInt64(1), Model: &model, LastSeenAt: now, StartedAt: now.Add(-10 * time.Minute)},
+				{ID: 3, AgentID: 12, MachineID: 102, OwnerUserID: 7, OwnerDisplayName: "Owner", Code: "hib1", EndedAt: &endedAt, Hibernated: true, HandoffState: string(domain.HandoffStateHibernated), LastSeenAt: endedAt, StartedAt: endedAt.Add(-time.Hour)},
+				{ID: 4, AgentID: 13, MachineID: 201, OwnerUserID: 9, OwnerDisplayName: "Ann", Code: "for1", AgentType: "codex", LastSeenAt: now, StartedAt: now.Add(-5 * time.Minute)},
+			},
+			LauncherNodes: []uiports.UIOverviewLauncherNode{
+				{SessionID: 1, Code: "h0"},
+				{SessionID: 2, Code: "h1", RelaunchOf: ptrInt64(1)},
+				{SessionID: 3, Code: "hib1"},
+				{SessionID: 4, Code: "for1"},
+			},
+			ThreadCounts: []uiports.UIOverviewSessionThreadCountRow{{SessionID: 2, ThreadID: 100, Count: 3, Recent: 1}},
+			ForeignPublicNames: map[int64]domain.PublicAgentName{
+				13: {Name: "Ann's Codex", Source: domain.PublicNameSourceFallback},
+			},
 		},
-		threadCounts: []uiports.UIOverviewSessionThreadCountRow{{SessionID: 2, ThreadID: 100, Count: 3, Recent: 1}},
 	}
 	threadsRepo := &ovTestThreadsRepo{
 		threads:  []uiports.UIOverviewThreadRow{{ID: 100, Subject: "Shared", State: domain.ThreadStateOpen, Type: "team", Scope: "team", TeamID: &teamID, TeamVisibility: "team", TeamName: "pro", OrgName: "Acme", LastActivityAt: now}},
@@ -473,10 +487,12 @@ func TestOverviewBuildAssemblyJSONParity(t *testing.T) {
 	}
 	views := &ovTestViews{spacesBySession: map[int64]domain.SpaceSet{1: {Keys: []string{"work"}}, 2: {Keys: []string{"work"}}, 3: {Keys: []string{"personal"}}}}
 	teamCtx := &ovTestTeamContexts{tags: map[int64][]string{teamID: {"work"}}}
+	inst := &ovTestInstallations{}
+	orch := &ovTestOrchestration{}
 
 	svc := uiapp.NewService(uiapp.Stores{
-		OverviewSessions:      sessRepo,
-		OverviewWork:          &ovTestWorkRepo{},
+		OverviewSessions:      &ovTestSessionsRepo{},
+		OverviewWork:          workRepo,
 		OverviewActors:        actorsRepo,
 		OverviewThreads:       threadsRepo,
 		OverviewThreadMembers: &ovTestThreadMembersRepo{},
@@ -490,8 +506,8 @@ func TestOverviewBuildAssemblyJSONParity(t *testing.T) {
 			Clock:           clk,
 			UI:              views,
 			Teams:           teamCtx,
-			Orchestration:   &ovTestOrchestration{},
-			Sessions:        &ovTestInstallations{},
+			Orchestration:   orch,
+			Sessions:        inst,
 			PresenceTracker: httpx.NewUserPresenceTracker(),
 			LoadContexts: func(context.Context, int64, []int64) map[int64]httpx.ThreadContext {
 				return map[int64]httpx.ThreadContext{100: {Spaces: domain.SpaceSet{Keys: []string{"work"}}}}
@@ -500,6 +516,13 @@ func TestOverviewBuildAssemblyJSONParity(t *testing.T) {
 	})
 
 	resp := h.buildUIOverviewJSON(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 7}, 3)
+	if workRepo.bundleCalls != 1 {
+		t.Fatalf("bundleCalls = %d, want 1", workRepo.bundleCalls)
+	}
+	if len(inst.declaredCalls) != 0 || len(inst.outageCalls) != 0 || len(orch.answerCalls) != 0 || len(orch.overrideCalls) != 0 || len(orch.choiceCalls) != 0 {
+		t.Fatalf("expected zero per-session ReadModel side queries, got dec=%v out=%v ans=%v ov=%v ch=%v",
+			inst.declaredCalls, inst.outageCalls, orch.answerCalls, orch.overrideCalls, orch.choiceCalls)
+	}
 	raw, err := json.Marshal(resp)
 	if err != nil {
 		t.Fatal(err)

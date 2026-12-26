@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
 )
 
@@ -84,4 +85,33 @@ func (s *Service) ListOverviewLauncherNodes(ctx context.Context, sessionIDs []in
 		return nil, nil
 	}
 	return s.stores.OverviewWork.ListOverviewLauncherNodes(ctx, sessionIDs)
+}
+
+func (s *Service) LoadOverviewSessionsBundle(ctx context.Context, req uiports.UIOverviewSessionsBundleRequest) (uiports.UIOverviewSessionsBundle, error) {
+	if s == nil || s.stores.OverviewWork == nil {
+		return uiports.UIOverviewSessionsBundle{}, nil
+	}
+	bundle, err := s.stores.OverviewWork.LoadOverviewSessionsBundle(ctx, req)
+	if err != nil {
+		return uiports.UIOverviewSessionsBundle{}, err
+	}
+	if len(bundle.SessionExtras) > 0 {
+		if bundle.RequestedLevels == nil {
+			bundle.RequestedLevels = make(map[int64]string)
+			for _, extra := range bundle.SessionExtras {
+				if level := domain.ParseActionLaunchLevel(extra.Parameters); level != "" {
+					bundle.RequestedLevels[extra.SessionID] = level
+				}
+			}
+		}
+		if bundle.SessionProjects == nil && bundle.OwnerProjectIndex != nil && req.UserID > 0 {
+			bundle.SessionProjects = make(map[int64]domain.ProjectIndexRepo, len(bundle.SessionExtras))
+			for _, extra := range bundle.SessionExtras {
+				if p, ok := resolveSessionProjectForUser(extra.Input, extra.MachineOwner, req.UserID, bundle.OwnerProjectIndex); ok {
+					bundle.SessionProjects[extra.SessionID] = p
+				}
+			}
+		}
+	}
+	return bundle, nil
 }

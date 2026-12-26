@@ -1,43 +1,29 @@
 package ui
 
 import (
-	"context"
-
 	"odea/server/internal/domain"
+	uiports "odea/server/internal/ports/ui"
 )
 
-// loadOverviewSessionFolds loads the full relaunch_of lineage and folds the handoff chains,
-// filling codeToHeadCode.
-func (h *Handler) loadOverviewSessionFolds(ctx context.Context, sList []overviewSessRow, sids []int64, codeToHeadCode map[string]string) (domain.FoldResult, map[int64]string) {
-	precedent := make(map[int64]int64, len(sids))
-	codeByID := make(map[int64]string, len(sids))
+// foldOverviewSessions folds handoff chains across visible sessions and their launcher
+// closure nodes, filling codeToHeadCode without extra SQL round-trips.
+func foldOverviewSessions(sList []overviewSessRow, sids []int64, nodes []uiports.UIOverviewLauncherNode, codeToHeadCode map[string]string) (domain.FoldResult, map[int64]string) {
+	precedent := make(map[int64]int64, len(sids)+len(nodes))
+	codeByID := make(map[int64]string, len(sids)+len(nodes))
+	for _, n := range nodes {
+		if n.Code != "" {
+			codeByID[n.SessionID] = n.Code
+		}
+		if n.RelaunchOf != nil && *n.RelaunchOf > 0 {
+			precedent[n.SessionID] = *n.RelaunchOf
+		}
+	}
 	for _, sr := range sList {
-		codeByID[sr.id] = sr.code
+		if sr.code != "" {
+			codeByID[sr.id] = sr.code
+		}
 		if sr.relaunchOf != nil && *sr.relaunchOf > 0 {
 			precedent[sr.id] = *sr.relaunchOf
-		}
-	}
-	var missingAncIDs []int64
-	seenMissing := make(map[int64]struct{})
-	for _, sr := range sList {
-		if sr.relaunchOf != nil && *sr.relaunchOf > 0 {
-			pid := *sr.relaunchOf
-			if _, inList := codeByID[pid]; !inList {
-				if _, dup := seenMissing[pid]; !dup {
-					seenMissing[pid] = struct{}{}
-					missingAncIDs = append(missingAncIDs, pid)
-				}
-			}
-		}
-	}
-	if h.deps.UI != nil && len(missingAncIDs) > 0 {
-		if aRows, aErr := h.deps.UI.ListOverviewSessionAncestors(ctx, missingAncIDs); aErr == nil {
-			for _, a := range aRows {
-				codeByID[a.ID] = a.Code
-				if a.RelaunchOf != nil && *a.RelaunchOf > 0 {
-					precedent[a.ID] = *a.RelaunchOf
-				}
-			}
 		}
 	}
 	fold := domain.FoldChains(precedent, sids)

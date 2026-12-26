@@ -140,12 +140,52 @@ type UIOverviewSessionsRepository interface {
 	ListOverviewSessionThreadCounts(ctx context.Context, userID int64, sessionIDs []int64, windowStart, recentCutoff time.Time, allTime bool) ([]UIOverviewSessionThreadCountRow, error)
 }
 
-// UIOverviewLauncherNode holds one session of a launcher graph: its relaunch
-// predecessor and its spawn parent.
+// UIOverviewLauncherNode holds one session of a launcher graph.
 type UIOverviewLauncherNode struct {
 	SessionID     int64
+	Code          string
 	RelaunchOf    *int64
 	SpawnParentID *int64
+}
+
+type UIOverviewDeclaredModelsRow struct {
+	MachineID int64
+	Tool      string
+	ModelsRaw []byte
+}
+
+type UIOverviewToolOutageRow struct {
+	MachineID int64
+	Tool      string
+}
+
+type UIOverviewSessionsBundleRequest struct {
+	UserID          int64
+	Now             time.Time
+	PresenceCut     time.Time
+	WindowStart     time.Time
+	RecentCutoff    time.Time
+	AllTime         bool
+	WorkWindowStart time.Time
+	WorkBuckets     int
+}
+
+type UIOverviewSessionsBundle struct {
+	Loaded             bool
+	Sessions           []UIOverviewSessionRow
+	SessionExtras      []OverviewSessionExtraRow
+	LauncherNodes      []UIOverviewLauncherNode
+	WorkBuckets        []UIOverviewSessionWorkBucket
+	ThreadCounts       []UIOverviewSessionThreadCountRow
+	DeclaredModels     []UIOverviewDeclaredModelsRow
+	ToolOutages        []UIOverviewToolOutageRow
+	DeliveryStates     map[int64]domain.DeliverySessionState
+	LevelOverrides     map[int64][]domain.UserLevelOverride
+	LevelChoices       map[int64][]domain.LevelModelChoice
+	ForeignPublicNames map[int64]domain.PublicAgentName
+	OwnerProjectIndex  *domain.ProjectIndex
+	SessionProjects    map[int64]domain.ProjectIndexRepo
+	RequestedLevels    map[int64]string
 }
 
 // UIOverviewWorkRepository reads the per-session work and the launcher graph of the
@@ -153,6 +193,7 @@ type UIOverviewLauncherNode struct {
 type UIOverviewWorkRepository interface {
 	ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs []int64, windowStart time.Time, buckets int) ([]UIOverviewSessionWorkBucket, error)
 	ListOverviewLauncherNodes(ctx context.Context, sessionIDs []int64) ([]UIOverviewLauncherNode, error)
+	LoadOverviewSessionsBundle(ctx context.Context, req UIOverviewSessionsBundleRequest) (UIOverviewSessionsBundle, error)
 }
 
 // UIOverviewActorsRepository reads overview human and guest actor projections.

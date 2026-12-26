@@ -114,3 +114,69 @@ func TestUIOverviewSessionsService(t *testing.T) {
 		t.Fatalf("mismatched guestVolumes = (%+v, %v), want nil", got, err)
 	}
 }
+
+type stubUIOverviewWorkBundleRepo struct {
+	bundle uiports.UIOverviewSessionsBundle
+}
+
+func (s *stubUIOverviewWorkBundleRepo) ListOverviewSessionWorkBuckets(context.Context, []int64, time.Time, int) ([]uiports.UIOverviewSessionWorkBucket, error) {
+	return nil, nil
+}
+func (s *stubUIOverviewWorkBundleRepo) ListOverviewLauncherNodes(context.Context, []int64) ([]uiports.UIOverviewLauncherNode, error) {
+	return nil, nil
+}
+func (s *stubUIOverviewWorkBundleRepo) LoadOverviewSessionsBundle(context.Context, uiports.UIOverviewSessionsBundleRequest) (uiports.UIOverviewSessionsBundle, error) {
+	return s.bundle, nil
+}
+
+func TestServiceLoadOverviewSessionsBundleDerivesProjectsAndLevels(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	idx := domain.NewProjectIndex([]domain.ProjectIndexRepo{{
+		ID:           42,
+		CanonicalKey: "git.example.test/org/odea",
+		DisplayName:  "odea",
+		Spaces:       []string{"work"},
+	}}, nil, nil, nil)
+	repoID := int64(42)
+	workRepo := &stubUIOverviewWorkBundleRepo{
+		bundle: uiports.UIOverviewSessionsBundle{
+			Loaded:            true,
+			OwnerProjectIndex: idx,
+			SessionExtras: []uiports.OverviewSessionExtraRow{
+				{
+					SessionID:    10,
+					MachineOwner: 7,
+					Input:        domain.SessionProjectInput{RepositoryID: &repoID},
+					Parameters:   []byte(`{"level":"expert"}`),
+				},
+				{
+					SessionID:    11,
+					MachineOwner: 99,
+					Input:        domain.SessionProjectInput{AgentRepo: "secret-foreign-repo"},
+					Parameters:   []byte(`{"rank":40}`),
+				},
+			},
+		},
+	}
+	svc := NewService(Stores{OverviewWork: workRepo}, ports.NewFakeClock(now), "test")
+	got, err := svc.LoadOverviewSessionsBundle(context.Background(), uiports.UIOverviewSessionsBundleRequest{UserID: 7, Now: now})
+	if err != nil {
+		t.Fatalf("LoadOverviewSessionsBundle: %v", err)
+	}
+	if got.RequestedLevels[10] != "expert" || got.RequestedLevels[11] != "expert" {
+		t.Fatalf("RequestedLevels = %v, want expert for 10 and 11", got.RequestedLevels)
+	}
+	if got.SessionProjects[10].DisplayName != "odea" {
+		t.Fatalf("SessionProjects[10] = %+v, want odea", got.SessionProjects[10])
+	}
+	if _, ok := got.SessionProjects[11]; ok {
+		t.Fatalf("foreign machine agent_repo must not resolve against viewer index: %+v", got.SessionProjects[11])
+	}
+
+	nilSvc := NewService(Stores{}, ports.NewFakeClock(now), "test")
+	empty, err := nilSvc.LoadOverviewSessionsBundle(context.Background(), uiports.UIOverviewSessionsBundleRequest{UserID: 7})
+	if err != nil || empty.Loaded {
+		t.Fatalf("nil OverviewWork = (%+v, %v), want unloaded empty bundle", empty, err)
+	}
+}

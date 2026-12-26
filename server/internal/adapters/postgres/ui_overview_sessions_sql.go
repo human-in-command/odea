@@ -2,43 +2,29 @@ package postgres
 
 import "odea/shared/apiv3"
 
-// uiOverviewSessionsSQL lists the sessions the Network overview shows: open sessions alive
-// or active in the window, ended sessions that spoke in the window, restricted to what the
-// user may see. What exists is listed: a sleeping session keeps its place whatever
-// the window is (#1020). Parameters: $1 user id, $2 now, $3 presence cut,
-// $4 window start, $5 all time.
-//
-// Shape (#1886): candidate_sessions unions the three activity sources, visible_sessions
-// materializes the filtered IDs, and one LEFT JOIN replaces the two lateral handoffs reads.
+// uiOverviewSessionsSQL lists Network overview sessions (#1020, #1886):
+// candidate_sessions unions activity sources, visible_sessions materializes IDs.
+// Params: $1 user_id, $2 now, $3 presence_cut, $4 window_start, $5 all_time.
 func uiOverviewSessionsSQL() string {
 	return uiOverviewSessionsSelectSQL(false)
 }
 
-// uiOverviewSessionsSelectSQL returns the sessions query, optionally including project
-// fields and head-only launch parameters for reqcache.SessionExtras.
+// uiOverviewSessionsSelectSQL optionally includes project fields and head-only parameters.
 func uiOverviewSessionsSelectSQL(withExtras bool) string {
 	supersededCTE := ""
-	extraCols := ""
-	supersededJoin := ""
 	if withExtras {
 		supersededCTE = `,
-		superseded_sessions AS MATERIALIZED (
-			SELECT DISTINCT relaunch_of AS id
-			FROM visible_sessions
-			WHERE relaunch_of IS NOT NULL AND id > relaunch_of
-		)`
-		extraCols = `,
-		       s.repository_id, COALESCE(s.repo_remote, ''), COALESCE(s.repo_root, ''), COALESCE(s.cwd, ''),
-		       COALESCE(a.repo, ''),
-		       CASE
-		           WHEN s.spawn_action_id IS NOT NULL AND sup.id IS NULL
-		           THEN (SELECT jsonb_build_object('level', p->'` + apiv3.ParamLevel + `', 'rank', p->'` + apiv3.ParamRank + `') FROM (SELECT sa.parameters AS p) x)
-		       END`
-		supersededJoin = `
-		LEFT JOIN superseded_sessions sup ON sup.id = s.id`
+		` + uiOverviewSupersededCTE()
 	}
 	return `
-		WITH candidate_sessions AS (
+		WITH ` + uiOverviewCandidateVisibleCTEsSQL() + supersededCTE + `
+		` + uiOverviewSessionsBodySQL(withExtras, false) + `
+		ORDER BY s.id ASC
+	`
+}
+
+func uiOverviewCandidateVisibleCTEsSQL() string {
+	return `candidate_sessions AS (
 			SELECT msg.author_session AS id
 			FROM messages msg
 			WHERE msg.author_session IS NOT NULL
@@ -61,7 +47,7 @@ func uiOverviewSessionsSelectSQL(withExtras bool) string {
 			WHERE hh.state = 'hibernated'
 		),
 		visible_sessions AS MATERIALIZED (
-			SELECT s.id, s.relaunch_of
+			SELECT s.id, s.relaunch_of, a.machine_id, COALESCE(m.owner_user_id, 0) AS owner_user_id, s.ended_at
 			FROM candidate_sessions cs
 			JOIN sessions s ON s.id = cs.id
 			JOIN agents a ON a.id = s.agent_id
@@ -88,21 +74,58 @@ func uiOverviewSessionsSelectSQL(withExtras bool) string {
 			        AND COALESCE(mb.role, 'member') <> 'guest'
 			    )
 			  )
-		)` + supersededCTE + `
-		SELECT s.id, a.id, m.id, COALESCE(m.owner_user_id, 0), COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
-		       s.code, COALESCE(s.role, ''),
-		       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END,
-		       a.name,
-		       ` + uiSessionRepoSQLExpr("'aucun'") + `, a.agent_type, s.started_at, s.ended_at, s.last_seen_at,
-		       s.wake_mode, s.model, s.reasoning, s.delivery_blocked,
-		       COALESCE(sd.deliverer, s.deliverer), s.deliverer_at, COALESCE(sd.heartbeat_at, s.deliverer_at),
-		       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,
-		       s.relaunch_of, m.name, s.tool_account_id, COALESCE(ta.provider, ''), COALESCE(ta.label, ''),
-		       COALESCE(hs.state = 'hibernated', FALSE),
-		       CASE WHEN hs.state = 'hibernated' THEN hs.deposited_at END,
-		       psp.code,
-		       CASE WHEN hs.state = 'hibernated' THEN length(hs.handoff_note) END,
-		       COALESCE(hs.state, '')` + extraCols + `
+		)`
+}
+
+func uiOverviewSupersededCTE() string {
+	return `superseded_sessions AS MATERIALIZED (
+			SELECT DISTINCT relaunch_of AS id
+			FROM visible_sessions
+			WHERE relaunch_of IS NOT NULL AND id > relaunch_of
+		)`
+}
+
+func uiOverviewSessionsBodySQL(withExtras, withDelivery bool) string {
+	extraCols := ""
+	supersededJoin := ""
+	if withExtras {
+		extraCols = `,
+		       s.repository_id AS repository_id, COALESCE(s.repo_remote, '') AS repo_remote,
+		       COALESCE(s.repo_root, '') AS repo_root, COALESCE(s.cwd, '') AS cwd,
+		       COALESCE(a.repo, '') AS agent_repo,
+		       CASE
+		           WHEN s.spawn_action_id IS NOT NULL AND sup.id IS NULL
+		           THEN (SELECT jsonb_build_object('level', p->'` + apiv3.ParamLevel + `', 'rank', p->'` + apiv3.ParamRank + `') FROM (SELECT sa.parameters AS p) x)
+		       END AS parameters`
+		supersededJoin = `
+		LEFT JOIN superseded_sessions sup ON sup.id = s.id`
+	}
+	deliveryCols := ""
+	if withDelivery {
+		deliveryCols = `,
+		       COALESCE(s.adapter, '') AS adapter, s.installation_id AS installation_id`
+	}
+	return `SELECT s.id AS id, a.id AS agent_id, m.id AS machine_id,
+		       COALESCE(m.owner_user_id, 0) AS owner_user_id,
+		       COALESCE(NULLIF(ou.display_name, ''), ou.login, '') AS owner_display_name,
+		       s.code AS code, COALESCE(s.role, '') AS role,
+		       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END AS handle,
+		       a.name AS agent_name,
+		       ` + uiSessionRepoSQLExpr("'aucun'") + ` AS repo, a.agent_type AS agent_type,
+		       s.started_at AS started_at, s.ended_at AS ended_at, s.last_seen_at AS last_seen_at,
+		       s.wake_mode AS wake_mode, s.model AS model, s.reasoning AS reasoning, s.delivery_blocked AS delivery_blocked,
+		       COALESCE(sd.deliverer, s.deliverer) AS deliverer, s.deliverer_at AS deliverer_at,
+		       COALESCE(sd.heartbeat_at, s.deliverer_at) AS heartbeat_at,
+		       sm.context_used AS context_used, sm.context_max AS context_max, sm.nature AS metric_nature,
+		       sm.metric_state AS metric_state, sm.metric_reason AS metric_reason,
+		       sm.measured_at AS measured_at, sm.measured_for AS measured_for,
+		       s.relaunch_of AS relaunch_of, m.name AS machine, s.tool_account_id AS tool_account_id,
+		       COALESCE(ta.provider, '') AS account_provider, COALESCE(ta.label, '') AS account_label,
+		       COALESCE(hs.state = 'hibernated', FALSE) AS hibernated,
+		       CASE WHEN hs.state = 'hibernated' THEN hs.deposited_at END AS hibernated_at,
+		       psp.code AS spawn_parent_code,
+		       CASE WHEN hs.state = 'hibernated' THEN length(hs.handoff_note) END AS handoff_note_chars,
+		       COALESCE(hs.state, '') AS handoff_state` + extraCols + deliveryCols + `
 		FROM visible_sessions v
 		JOIN sessions s ON s.id = v.id
 		JOIN agents a ON a.id = s.agent_id
@@ -115,7 +138,5 @@ func uiOverviewSessionsSelectSQL(withExtras bool) string {
 		LEFT JOIN visible_sessions pspv ON pspv.id = sa.requester_session_id
 		LEFT JOIN sessions psp ON psp.id = pspv.id
 		LEFT JOIN handoffs hs ON hs.session_id = s.id
-		                     AND hs.state IN (` + pulseHandoffStatesSQL + `)` + supersededJoin + `
-		ORDER BY s.id ASC
-	`
+		                     AND hs.state IN (` + pulseHandoffStatesSQL + `)` + supersededJoin
 }

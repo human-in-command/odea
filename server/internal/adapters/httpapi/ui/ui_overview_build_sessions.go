@@ -9,6 +9,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // overviewSessionBuild carries the side data of the sessions section, shared by the
@@ -54,33 +55,27 @@ func (h *Handler) loadOverviewSessions(ctx context.Context, actor domain.Actor, 
 		}
 		return code
 	}
-	sList, sids := h.scanOverviewSessionRows(ctx, actor, now, presenceCut, windowStart, allTime)
-	b := &overviewSessionBuild{
-		actor: actor, now: now, availData: availData,
-		repoSlots: repoSlots, repoColors: repoColors,
-		listening: &listeningCount, busy: &busyCount, silent: &silentCount,
-		workBuckets: workBuckets,
+	if h.deps.UI == nil {
+		return sessionsOut, listeningCount, busyCount, silentCount, resolveChainCode
 	}
-	h.loadOverviewSessionSideData(ctx, b, sList, sids)
-	if len(sids) > 0 && actor.UserID > 0 {
-		projects := h.reads().LoadOverviewSessionProjects(ctx, actor.UserID, sids)
-		b.resolvedRepos = make(map[int64]string, len(projects))
-		for id, p := range projects {
-			if key := domain.ProjectIslandKey(p); key != "" {
-				b.resolvedRepos[id] = key
-			}
+	bundle, err := h.deps.UI.LoadOverviewSessionsBundle(ctx, uiports.UIOverviewSessionsBundleRequest{
+		UserID:          actor.UserID,
+		Now:             now,
+		PresenceCut:     presenceCut,
+		WindowStart:     windowStart,
+		RecentCutoff:    recentCutoff,
+		AllTime:         allTime,
+		WorkWindowStart: domain.OverviewWorkWindowStart(now, workBuckets),
+		WorkBuckets:     workBuckets,
+	})
+	if err != nil {
+		if h.deps.Logger != nil {
+			h.deps.Logger.WarnContext(ctx, "overview sessions bundle unavailable", "err", err)
 		}
+		return sessionsOut, listeningCount, busyCount, silentCount, resolveChainCode
 	}
-	b.fold, b.codeByID = h.loadOverviewSessionFolds(ctx, sList, sids, codeToHeadCode)
-	graph := h.loadOverviewLauncherGraph(ctx, sids)
-	b.liveLauncherByHead = overviewLauncherByHead(sList, b.fold, graph, b.codeByID, true)
-	b.launcherByHead = overviewLauncherByHead(sList, b.fold, graph, b.codeByID, false)
-	b.workMembers = overviewChainMembers(sList, b.fold, graph.precedent)
-	b.workBySession = h.loadOverviewSessionWork(ctx, sids, graph.precedent, now, workBuckets)
-	sessCountsByID := h.loadOverviewSessionCounts(ctx, actor, sids, windowStart, recentCutoff, allTime)
-	b.headMsgCount, b.headRecentCount, b.headThreadCounts, b.headStartedAt = accumulateOverviewChainCounts(sList, sessCountsByID, b.fold)
-	b.foreignSessPubNames = h.resolveOverviewForeignSessionNames(ctx, actor, sList)
-	h.loadOverviewSessionLevelData(ctx, b, sList)
+	sList, sids := overviewSessRowsFromPort(bundle.Sessions)
+	b := h.newOverviewSessionBuildFromBundle(ctx, actor, availData, now, repoSlots, repoColors, workBuckets, &listeningCount, &busyCount, &silentCount, bundle, sList, sids, codeToHeadCode)
 	for _, sr := range sList {
 		// Emit one node per handoff chain (the head session).
 		if b.fold.Head[sr.id] != sr.id {
@@ -92,105 +87,124 @@ func (h *Handler) loadOverviewSessions(ctx context.Context, actor domain.Actor, 
 	return sessionsOut, listeningCount, busyCount, silentCount, resolveChainCode
 }
 
-// scanOverviewSessionRows reads the open sessions (alive within silent_dead_min or active in
-// the window) plus the ended sessions that had non-system messages in the window.
-func (h *Handler) scanOverviewSessionRows(ctx context.Context, actor domain.Actor, now, presenceCut, windowStart time.Time, allTime bool) (sList []overviewSessRow, sids []int64) {
-	if h.deps.UI == nil {
-		return sList, sids
-	}
-	if rows, err := h.deps.UI.ListOverviewSessions(ctx, actor.UserID, now, presenceCut, windowStart, allTime); err == nil {
-		for _, r := range rows {
-			sr := overviewSessRow{
-				id:               r.ID,
-				agentID:          r.AgentID,
-				machineID:        r.MachineID,
-				ownerUserID:      r.OwnerUserID,
-				ownerDisplayName: r.OwnerDisplayName,
-				code:             r.Code,
-				role:             r.Role,
-				handle:           r.Handle,
-				agentName:        r.AgentName,
-				repo:             r.Repo,
-				agentType:        r.AgentType,
-				startedAt:        r.StartedAt,
-				endedAt:          r.EndedAt,
-				lastSeenAt:       r.LastSeenAt,
-				wakeMode:         r.WakeMode,
-				model:            r.Model,
-				reasoning:        r.Reasoning,
-				delivBlocked:     r.DeliveryBlocked,
-				deliverer:        r.Deliverer,
-				delivererAt:      r.DelivererAt,
-				heartbeatAt:      r.HeartbeatAt,
-				ctxUsed:          r.ContextUsed,
-				ctxMax:           r.ContextMax,
-				mNature:          r.MetricNature,
-				mState:           r.MetricState,
-				mReason:          r.MetricReason,
-				mMeasuredAt:      r.MeasuredAt,
-				mMeasuredFor:     r.MeasuredFor,
-				relaunchOf:       r.RelaunchOf,
-				machine:          r.Machine,
-				toolAccountID:    r.ToolAccountID,
-				accountProvider:  r.AccountProvider,
-				accountLabel:     r.AccountLabel,
-				hibernated:       r.Hibernated,
-				hibernatedAt:     r.HibernatedAt,
-				spawnParentCode:  r.SpawnParentCode,
-				handoffNoteChars: r.HandoffNoteChars,
-				handoffState:     r.HandoffState,
-			}
-			sList = append(sList, sr)
-			sids = append(sids, sr.id)
+func overviewSessRowsFromPort(rows []uiports.UIOverviewSessionRow) ([]overviewSessRow, []int64) {
+	sList := make([]overviewSessRow, 0, len(rows))
+	sids := make([]int64, 0, len(rows))
+	for _, r := range rows {
+		sr := overviewSessRow{
+			id:               r.ID,
+			agentID:          r.AgentID,
+			machineID:        r.MachineID,
+			ownerUserID:      r.OwnerUserID,
+			ownerDisplayName: r.OwnerDisplayName,
+			code:             r.Code,
+			role:             r.Role,
+			handle:           r.Handle,
+			agentName:        r.AgentName,
+			repo:             r.Repo,
+			agentType:        r.AgentType,
+			startedAt:        r.StartedAt,
+			endedAt:          r.EndedAt,
+			lastSeenAt:       r.LastSeenAt,
+			wakeMode:         r.WakeMode,
+			model:            r.Model,
+			reasoning:        r.Reasoning,
+			delivBlocked:     r.DeliveryBlocked,
+			deliverer:        r.Deliverer,
+			delivererAt:      r.DelivererAt,
+			heartbeatAt:      r.HeartbeatAt,
+			ctxUsed:          r.ContextUsed,
+			ctxMax:           r.ContextMax,
+			mNature:          r.MetricNature,
+			mState:           r.MetricState,
+			mReason:          r.MetricReason,
+			mMeasuredAt:      r.MeasuredAt,
+			mMeasuredFor:     r.MeasuredFor,
+			relaunchOf:       r.RelaunchOf,
+			machine:          r.Machine,
+			toolAccountID:    r.ToolAccountID,
+			accountProvider:  r.AccountProvider,
+			accountLabel:     r.AccountLabel,
+			hibernated:       r.Hibernated,
+			hibernatedAt:     r.HibernatedAt,
+			spawnParentCode:  r.SpawnParentCode,
+			handoffNoteChars: r.HandoffNoteChars,
+			handoffState:     r.HandoffState,
 		}
+		sList = append(sList, sr)
+		sids = append(sids, sr.id)
 	}
 	return sList, sids
 }
 
-// loadOverviewSessionSideData loads per-session readings for owned or live/hibernated rows.
-func (h *Handler) loadOverviewSessionSideData(ctx context.Context, b *overviewSessionBuild, sList []overviewSessRow, sids []int64) {
-	ownedMachSeen := make(map[int64]struct{})
-	liveMachSeen := make(map[int64]struct{})
-	var ownedMachIDs, liveMachIDs, liveSIDs []int64
-	for _, sr := range sList {
-		if sr.ownerUserID == b.actor.UserID && sr.machineID > 0 {
-			if _, dup := ownedMachSeen[sr.machineID]; !dup {
-				ownedMachSeen[sr.machineID] = struct{}{}
-				ownedMachIDs = append(ownedMachIDs, sr.machineID)
-			}
-		}
-		if sr.endedAt == nil || sr.hibernated {
-			liveSIDs = append(liveSIDs, sr.id)
-			if sr.machineID > 0 {
-				if _, dup := liveMachSeen[sr.machineID]; !dup {
-					liveMachSeen[sr.machineID] = struct{}{}
-					liveMachIDs = append(liveMachIDs, sr.machineID)
-				}
+func (h *Handler) newOverviewSessionBuildFromBundle(
+	ctx context.Context,
+	actor domain.Actor,
+	availData overviewSharingData,
+	now time.Time,
+	repoSlots map[string]int,
+	repoColors map[string]string,
+	workBuckets int,
+	listening, busy, silent *int,
+	bundle uiports.UIOverviewSessionsBundle,
+	sList []overviewSessRow,
+	sids []int64,
+	codeToHeadCode map[string]string,
+) *overviewSessionBuild {
+	b := &overviewSessionBuild{
+		actor: actor, now: now, availData: availData,
+		repoSlots: repoSlots, repoColors: repoColors,
+		listening: listening, busy: busy, silent: silent,
+		workBuckets:           workBuckets,
+		deliveryStates:        bundle.DeliveryStates,
+		foreignSessPubNames:   bundle.ForeignPublicNames,
+		levelOverridesByOwner: bundle.LevelOverrides,
+		levelChoicesByOwner:   bundle.LevelChoices,
+		requestedLevels:       bundle.RequestedLevels,
+	}
+	if len(bundle.SessionProjects) > 0 {
+		b.resolvedRepos = make(map[int64]string, len(bundle.SessionProjects))
+		for id, p := range bundle.SessionProjects {
+			if key := domain.ProjectIslandKey(p); key != "" {
+				b.resolvedRepos[id] = key
 			}
 		}
 	}
-	b.declaredModels = h.reads().LoadInstallationDeclaredModels(ctx, ownedMachIDs)
-	b.toolOutages = h.reads().LoadActiveToolOutages(ctx, liveMachIDs, b.now)
+	b.declaredModels = make(map[httpx.MachineToolKey][]httpx.DeclaredModelWindow, len(bundle.DeclaredModels))
+	for _, row := range bundle.DeclaredModels {
+		if parsed := httpx.ParseDeclaredModelsJSON(row.ModelsRaw); len(parsed) > 0 {
+			b.declaredModels[httpx.MachineToolKey{MachineID: row.MachineID, Tool: row.Tool}] = parsed
+		}
+	}
+	b.toolOutages = make(map[httpx.ToolOutageKey]domain.ToolOutage, len(bundle.ToolOutages))
+	for _, row := range bundle.ToolOutages {
+		b.toolOutages[httpx.ToolOutageKey{MachineID: row.MachineID, Tool: row.Tool}] = domain.ToolOutage{
+			MachineID: row.MachineID,
+			Tool:      row.Tool,
+		}
+	}
 	if h.deps.HasOrchestration && len(sids) > 0 {
 		b.presences = httpx.GetSessionPresences(ctx, h.deps.Ephemeral, sids)
 	}
-	b.deliveryStates = h.reads().LoadAnswerReadings(ctx, liveSIDs)
+	b.fold, b.codeByID = foldOverviewSessions(sList, sids, bundle.LauncherNodes, codeToHeadCode)
+	graph := buildOverviewLauncherGraph(sList, bundle.LauncherNodes)
+	b.liveLauncherByHead = overviewLauncherByHead(sList, b.fold, graph, b.codeByID, true)
+	b.launcherByHead = overviewLauncherByHead(sList, b.fold, graph, b.codeByID, false)
+	b.workMembers = overviewChainMembers(sList, b.fold, graph.precedent)
+	b.workBySession = buildOverviewSessionWorkMap(bundle.WorkBuckets, workBuckets)
+	sessCountsByID := buildOverviewSessionCountsMap(bundle.ThreadCounts, len(sids))
+	b.headMsgCount, b.headRecentCount, b.headThreadCounts, b.headStartedAt = accumulateOverviewChainCounts(sList, sessCountsByID, b.fold)
+	return b
 }
 
-// loadOverviewSessionCounts batch-loads the per-session message counts (full window plus the
-// 10-minute recent window) to avoid N+1 scans.
-func (h *Handler) loadOverviewSessionCounts(ctx context.Context, actor domain.Actor, sids []int64, windowStart, recentCutoff time.Time, allTime bool) map[int64][]overviewSessThCount {
-	sessCountsByID := make(map[int64][]overviewSessThCount, len(sids))
-	if h.deps.UI != nil && len(sids) > 0 {
-		if mRows, mErr := h.deps.UI.ListOverviewSessionThreadCounts(ctx, actor.UserID, sids, windowStart, recentCutoff, allTime); mErr == nil {
-			for _, row := range mRows {
-				sessCountsByID[row.SessionID] = append(sessCountsByID[row.SessionID], overviewSessThCount{
-					threadID: row.ThreadID,
-					count:    row.Count,
-					recent:   row.Recent,
-				})
-			}
-		}
+func buildOverviewSessionCountsMap(rows []uiports.UIOverviewSessionThreadCountRow, capHint int) map[int64][]overviewSessThCount {
+	sessCountsByID := make(map[int64][]overviewSessThCount, capHint)
+	for _, row := range rows {
+		sessCountsByID[row.SessionID] = append(sessCountsByID[row.SessionID], overviewSessThCount{
+			threadID: row.ThreadID,
+			count:    row.Count,
+			recent:   row.Recent,
+		})
 	}
 	return sessCountsByID
 }
@@ -217,41 +231,6 @@ func accumulateOverviewChainCounts(sList []overviewSessRow, sessCountsByID map[i
 		}
 	}
 	return headMsgCount, headRecentCount, headThreadCounts, headStartedAt
-}
-
-// resolveOverviewForeignSessionNames resolves the public names of the sessions of other
-// users (non-human, non-guest agents).
-func (h *Handler) resolveOverviewForeignSessionNames(ctx context.Context, actor domain.Actor, sList []overviewSessRow) map[int64]domain.PublicAgentName {
-	var foreignSessAgentIDs []int64
-	foreignSessByAgent := make(map[int64]int64)
-	for _, sr := range sList {
-		if sr.ownerUserID != actor.UserID && sr.agentID > 0 && !domain.IsHumanAgentType(sr.agentType) && !domain.IsGuestAgentType(sr.agentType) {
-			foreignSessAgentIDs = append(foreignSessAgentIDs, sr.agentID)
-			foreignSessByAgent[sr.agentID] = sr.id
-		}
-	}
-	return h.reads().ResolvePublicAgentNames(ctx, foreignSessAgentIDs, foreignSessByAgent)
-}
-
-// loadOverviewSessionLevelData loads owner level overrides/choices (when needed) and head requested levels.
-func (h *Handler) loadOverviewSessionLevelData(ctx context.Context, b *overviewSessionBuild, sList []overviewSessRow) {
-	headIDs := make([]int64, 0, len(sList))
-	needOwnerLevels := false
-	for _, sr := range sList {
-		if b.fold.Head[sr.id] != sr.id {
-			continue
-		}
-		headIDs = append(headIDs, sr.id)
-		if sr.ownerUserID == b.actor.UserID && sr.model != nil && strings.TrimSpace(*sr.model) != "" {
-			needOwnerLevels = true
-		}
-	}
-	if needOwnerLevels && b.actor.UserID > 0 {
-		owners := []int64{b.actor.UserID}
-		b.levelOverridesByOwner = h.reads().LoadUserLevelOverridesByOwners(ctx, owners)
-		b.levelChoicesByOwner = h.reads().LoadUserLevelModelChoicesByOwners(ctx, owners)
-	}
-	b.requestedLevels = h.reads().LoadOverviewRequestedLevels(ctx, headIDs)
 }
 
 // buildOverviewSessionEntry emits one node per handoff chain head.
