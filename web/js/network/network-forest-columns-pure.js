@@ -1,6 +1,6 @@
 // @ts-check
 
-import { levelSection, levelSides } from './network-level-shape-pure.js';
+import { levelSides } from './network-level-shape-pure.js';
 import { sessionSign, signFactsOf } from './network-signs-pure.js';
 import { GROUND_Y, UNIT } from './network-forest-camera-pure.js';
 
@@ -356,12 +356,14 @@ export function piecesOf(chain, fromMs, toMs, nowMs) {
  * @param {number} nowMs
  * @param {(code: string) => [number, number, number] | null} rgbOf the colour of a stretch, by its session code
  * @param {(root: string) => number} litOf the link of a lineage to the choice: 1 when linked or when nothing is chosen
+ * @param {Float32Array} [target]
  * @returns {Float32Array} two rows of four values per column: the state, the radius of the top and the link at the instant, then the colour and the force of the stretch at the instant
  */
-export function columnStates(columns, atMs, nowMs, rgbOf, litOf = () => 1) {
+export function columnStates(columns, atMs, nowMs, rgbOf, litOf = () => 1, target) {
   const n = Math.max(1, columns.length);
-  const out = new Float32Array(n * 8);
-  columns.forEach((column, i) => {
+  const out = target && target.length === n * 8 ? target : new Float32Array(n * 8);
+  for (let i = 0; i < columns.length; i++) {
+    const column = columns[i];
     const { state, top } = columnAt(column.chain, atMs, nowMs);
     const cell = cellAt(column.chain, atMs, nowMs);
     out[i * 4] = state;
@@ -373,7 +375,7 @@ export function columnStates(columns, atMs, nowMs, rgbOf, litOf = () => 1) {
     out[(n + i) * 4 + 1] = rgb[1];
     out[(n + i) * 4 + 2] = rgb[2];
     out[(n + i) * 4 + 3] = cell ? cell.force : FORCE.plain;
-  });
+  }
   return out;
 }
 
@@ -399,7 +401,8 @@ export function rgbOfHex(hex) {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
-const OUTLINE_STEP = 5;
+const FACET_WIDE = /** @type {Record<number, number>} */ ({ 3: 1.3, 4: 1.12, 6: 1.03, 8: 1 });
+const ROUND_POINTS = 72;
 
 /** @typedef {{ sides: number, points: number[][], normals: number[][], hollow: number[] }} Outline */
 
@@ -408,24 +411,22 @@ const outlines = new Map();
 
 /**
  * @param {string | null} level
- * @returns {Outline} the cross-section of the level, the same as Circuit's: round when the level has no lobes
+ * @returns {Outline} the cross-section of the level: flat-sided polygon for lobed levels, round otherwise
  */
 export function outlineShape(level) {
   const sides = levelSides(level);
   let shape = outlines.get(sides);
   if (!shape) {
-    const points = levelSection(level).points.filter((_, i) => i % OUTLINE_STEP === 0).map((p) => [-p.y, p.x]);
-    const n = points.length;
-    const far = Math.max(...points.map(([x, z]) => Math.hypot(x, z)));
-    shape = {
-      sides,
-      points,
-      normals: points.map((_, i) => {
-        const a = points[(i + n - 1) % n], b = points[(i + 1) % n], u = b[0] - a[0], v = b[1] - a[1], l = Math.hypot(u, v) || 1;
-        return [v / l, -u / l];
-      }),
-      hollow: points.map(([x, z]) => Math.hypot(x, z) / far),
-    };
+    const n = sides > 0 ? sides : ROUND_POINTS;
+    const wide = sides > 0 ? (FACET_WIDE[sides] ?? 1) : 1;
+    const points = Array.from({ length: n }, (_, k) => {
+      const a = (2 * Math.PI * k) / n;
+      return [Math.cos(a) * wide, Math.sin(a) * wide];
+    });
+    const normals = sides > 0
+      ? points.map((_, k) => { const m = (2 * Math.PI * (k + 0.5)) / n; return [Math.cos(m), Math.sin(m)]; })
+      : points.map(([x, z]) => [x, z]);
+    shape = { sides, points, normals, hollow: points.map(() => 1) };
     outlines.set(sides, shape);
   }
   return shape;
@@ -494,24 +495,10 @@ function chainEnd(chain, nowMs) {
 }
 
 /**
- * @param {Sink} out
- * @param {number} x
- * @param {number} y
- * @param {number} z
- * @param {number} dx
- * @param {number} dz
- * @param {number} nx
- * @param {number} nz
- * @param {number} u
- * @param {number} hollow 1 on the lobes, less in the hollows between them
- * @param {number} r
- * @param {number[]} rgb
- * @param {number} c
- * @param {number} force
- * @param {number} handoff
- * @param {number} thin
- * @param {number} low the height of the bottom of the stretch
- * @param {number} lowR the radius at that bottom
+ * @param {Sink} out @param {number} x @param {number} y @param {number} z @param {number} dx @param {number} dz
+ * @param {number} nx @param {number} nz @param {number} u @param {number} hollow @param {number} r
+ * @param {number[]} rgb @param {number} c @param {number} force @param {number} handoff @param {number} thin
+ * @param {number} low @param {number} lowR
  */
 function pushVertex(out, x, y, z, dx, dz, nx, nz, u, hollow, r, rgb, c, force, handoff, thin, low, lowR) {
   out.reserve(STRIDE);
@@ -520,38 +507,37 @@ function pushVertex(out, x, y, z, dx, dz, nx, nz, u, hollow, r, rgb, c, force, h
   out.put(low); out.put(lowR);
 }
 
-/**
- * @param {Sink} index
- * @param {number} a
- * @param {number} b
- * @param {number} d
- */
+/** @param {Sink} index @param {number} a @param {number} b @param {number} d */
 function triangle(index, a, b, d) {
   index.reserve(3);
   index.put(a); index.put(b); index.put(d);
 }
 
 /**
- * @param {Sink} verts
- * @param {Sink} index
- * @param {Piece} piece
- * @param {{ x: number, z: number }} place
- * @param {number[]} rgb
- * @param {number} c
- * @param {number} nowMs
+ * @param {Sink} verts @param {Sink} index @param {Piece} piece @param {{ x: number, z: number }} place
+ * @param {number[]} rgb @param {number} c @param {number} nowMs
  */
 function pushPrism(verts, index, piece, place, rgb, c, nowMs) {
-  const { points, normals, hollow } = outlineShape(piece.level);
+  const { sides, points, normals, hollow } = outlineShape(piece.level);
   const n = points.length, base = verts.n / STRIDE;
   const y0 = heightOf(piece.fromMs, nowMs), y1 = heightOf(piece.toMs, nowMs);
   const thin = piece.kind === 'thread' ? 1 : 0, handoff = piece.kind === 'step' ? 1 : 0;
-  for (let i = 0; i < n; i++) {
-    const [dx, dz] = points[i], [nx, nz] = normals[i];
-    pushVertex(verts, place.x, y0, place.z, dx, dz, nx, nz, 0.5, hollow[i], piece.w0, rgb, c, piece.force, handoff, thin, y0, piece.w0);
-    pushVertex(verts, place.x, y1, place.z, dx, dz, nx, nz, 0.5, hollow[i], piece.w1, rgb, c, piece.force, handoff, thin, y0, piece.w0);
+  if (sides > 0) {
+    for (let i = 0; i < n; i++) {
+      const [dx0, dz0] = points[i], [dx1, dz1] = points[(i + 1) % n], [nx, nz] = normals[i], f = base + 4 * i;
+      pushVertex(verts, place.x, y0, place.z, dx0, dz0, nx, nz, 0, hollow[i], piece.w0, rgb, c, piece.force, handoff, thin, y0, piece.w0);
+      pushVertex(verts, place.x, y1, place.z, dx0, dz0, nx, nz, 0, hollow[i], piece.w1, rgb, c, piece.force, handoff, thin, y0, piece.w0);
+      pushVertex(verts, place.x, y0, place.z, dx1, dz1, nx, nz, 1, hollow[i], piece.w0, rgb, c, piece.force, handoff, thin, y0, piece.w0);
+      pushVertex(verts, place.x, y1, place.z, dx1, dz1, nx, nz, 1, hollow[i], piece.w1, rgb, c, piece.force, handoff, thin, y0, piece.w0);
+      triangle(index, f, f + 2, f + 3);
+      triangle(index, f, f + 3, f + 1);
+    }
+    return;
   }
   for (let i = 0; i < n; i++) {
-    const a = base + 2 * i, b = base + 2 * ((i + 1) % n);
+    const [dx, dz] = points[i], [nx, nz] = normals[i], a = base + 2 * i, b = base + 2 * ((i + 1) % n);
+    pushVertex(verts, place.x, y0, place.z, dx, dz, nx, nz, 2, hollow[i], piece.w0, rgb, c, piece.force, handoff, thin, y0, piece.w0);
+    pushVertex(verts, place.x, y1, place.z, dx, dz, nx, nz, 2, hollow[i], piece.w1, rgb, c, piece.force, handoff, thin, y0, piece.w0);
     triangle(index, a, b, b + 1);
     triangle(index, a, b + 1, a + 1);
   }
@@ -572,7 +558,7 @@ function pushPrism(verts, index, piece, place, rgb, c, nowMs) {
  */
 function pushDisc(verts, index, place, y, radius, rgb, c, piece, thin, shape, cut = false) {
   const n = shape.points.length, base = verts.n / STRIDE;
-  const u = cut ? -1 - shape.sides : 0.5;
+  const u = cut ? -1 - shape.sides : -0.25;
   pushVertex(verts, place.x, y, place.z, 0, 0, 0, 0, u, 1, radius, rgb, c, piece.force, 0, thin, y, radius);
   for (const [dx, dz] of shape.points) {
     pushVertex(verts, place.x, y, place.z, dx, dz, 0, 0, u, 1, radius, rgb, c, piece.force, 0, thin, y, radius);

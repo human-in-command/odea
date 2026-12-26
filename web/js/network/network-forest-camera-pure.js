@@ -11,6 +11,8 @@ import { DRAG_TURN_DEG_PER_PX, PINCH_ZOOM, WHEEL_ZOOM_PER_PX, ZOOM_EASE_MS } fro
 export const UNIT = 5.5;
 export const GROUND_Y = 480 * UNIT;
 export const HOME = { az: 0, el: 19, d: 5700, x: 0, y: 1960, z: 0 };
+export const HOME_MIN_D = 2200;
+export const HOME_SPAN_FACTOR = 2.85;
 export const DISTANCE = { min: 420, max: 15000, recentre: 7000 };
 export const TILT = { min: 1, max: 85, perPx: 0.2 };
 export const ZOOM_LEFT_MAX = 1.6;
@@ -239,11 +241,23 @@ export function flyStep(camera, target, dtMs, tauMs) {
 }
 
 /**
+ * @param {Iterable<{ x: number, z: number }>} places
+ * @returns {number} initial camera distance adapted to the forest footprint, up to HOME.d
+ */
+export function homeDistanceFor(places) {
+  let maxR = 0;
+  for (const p of places) maxR = Math.max(maxR, Math.hypot(p.x, p.z));
+  if (!(maxR > 0)) return HOME.d;
+  return clamp(maxR * HOME_SPAN_FACTOR, HOME_MIN_D, HOME.d);
+}
+
+/**
  * @param {number} at
+ * @param {number} [distance]
  * @returns {FlyTarget & { az: number, x: number, z: number }}
  */
-export function homeTarget(at) {
-  return { az: HOME.az, el: HOME.el, d: HOME.d, x: HOME.x, z: HOME.z, y: HOME.y + at * UNIT };
+export function homeTarget(at, distance = HOME.d) {
+  return { az: HOME.az, el: HOME.el, d: distance, x: HOME.x, z: HOME.z, y: HOME.y + at * UNIT };
 }
 
 /**

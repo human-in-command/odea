@@ -28,7 +28,10 @@ function showTip(/** @type {unknown[]} */ kids) {
   appendAll(tip, kids);
 }
 
-export function hideTip() { $('#gtip').hidden = true; }
+export function hideTip() {
+  const tip = $('#gtip');
+  if (tip) tip.hidden = true;
+}
 
 /** Tooltip position. @param {number} cx @param {number} cy */
 export function placeTip(cx, cy) {

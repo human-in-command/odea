@@ -8,6 +8,50 @@
 const RINGS = 8;
 const ORIGIN = { x: 0, z: 0 };
 const SPOKES = 12;
+const FOREST_TARGET_RADIUS = 2000;
+const FOREST_MAX_RADIUS = 2200;
+const COMPACT_COUNT = 20;
+const MIN_NN_FLOOR = 10;
+
+/**
+ * @param {Map<string, Place>} places
+ * @param {number} gap
+ * @returns {Map<string, Place>} places coherently dilated around the origin to Forest scale with spacing at least gap
+ */
+export function scaleForestPlaces(places, gap) {
+  const entries = [...places.entries()];
+  if (entries.length === 0) return new Map();
+  if (entries.length === 1) return new Map([[entries[0][0], { x: 0, z: 0 }]]);
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const [, p] of entries) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.z < minZ) minZ = p.z;
+    if (p.z > maxZ) maxZ = p.z;
+  }
+  const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+  let rMax = 0;
+  for (const [, p] of entries) rMax = Math.max(rMax, Math.hypot(p.x - cx, p.z - cz));
+  if (!(rMax > 1e-6)) return new Map(entries.map(([id]) => [id, { x: 0, z: 0 }]));
+  /** @type {number[]} */
+  const nns = [];
+  for (let i = 0; i < entries.length; i++) {
+    let best = Infinity;
+    for (let j = 0; j < entries.length; j++) {
+      if (i === j) continue;
+      const d = Math.hypot(entries[i][1].x - entries[j][1].x, entries[i][1].z - entries[j][1].z);
+      if (d > 1e-3 && d < best) best = d;
+    }
+    if (Number.isFinite(best)) nns.push(best);
+  }
+  nns.sort((a, b) => a - b);
+  const nn = nns.length ? nns[Math.floor(nns.length * 0.2)] : rMax;
+  const kGap = gap / Math.max(MIN_NN_FLOOR, nn);
+  const targetR = entries.length >= COMPACT_COUNT ? FOREST_TARGET_RADIUS : rMax;
+  const k = rMax >= FOREST_MAX_RADIUS ? 1 : Math.min(FOREST_MAX_RADIUS / rMax, Math.max(1, kGap, targetR / rMax));
+  if (k === 1 && Math.hypot(cx, cz) < gap) return new Map(entries);
+  return new Map(entries.map(([id, p]) => [id, { x: (p.x - cx) * k, z: (p.z - cz) * k }]));
+}
 
 /**
  * @param {Place} at

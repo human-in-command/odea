@@ -27,7 +27,7 @@ const THREE = new Proxy({
   Float32BufferAttribute: Attribute,
   InstancedBufferAttribute: Attribute,
   InstancedBufferGeometry: Geometry,
-  ShaderMaterial: class { constructor(o) { this.uniforms = o.uniforms; } dispose() {} },
+  ShaderMaterial: class { constructor(o) { Object.assign(this, o); } dispose() {} },
   DynamicDrawUsage: 35048,
   AdditiveBlending: 2,
   NormalBlending: 1,
@@ -69,4 +69,18 @@ test('a human link older than two hours keeps its gold trail to the node: the vi
   const link = { atMs: T0, root: 'a1', node: { x: 40, z: 0 }, place };
   assert.equal(goldReachesNode([]), false);
   assert.equal(goldReachesNode([link]), true);
+});
+
+test('the outer human halo is softened in light theme to avoid an orange smudge', async () => {
+  const { frameMessages } = await import('../../../web/js/network/network-forest-messages.js');
+  const link = { atMs: T0, root: 'a1', node: { x: 40, z: 0 }, place };
+  const sample = (light) => {
+    const m = makeMessages(THREE, light, palette);
+    setMessages(m, { nowMs: T0 + 10 * MIN, placeOf: () => place, rgbOf: () => [1, 0, 0], threads: [], births: [], humans: [link], islands: [] });
+    frameMessages(m, { atMs: T0 + 10 * MIN, at: 2640, dist: 5700, width: 800, height: 600, focus: 0, dt: 16, reduced: true, works: new Map(), linked: new Set() });
+    return { size: m.parts.goldGlows.geometry.getAttribute('iA').array[3], alpha: m.parts.goldGlows.geometry.getAttribute('iC').array[3] };
+  };
+  const dark = sample(false), light = sample(true);
+  assert.equal(dark.size, 210);
+  assert.ok(light.size < dark.size && light.alpha < dark.alpha * 0.3);
 });

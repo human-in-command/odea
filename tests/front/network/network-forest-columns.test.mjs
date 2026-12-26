@@ -82,3 +82,11 @@ test('the texture follows the number of columns, and disposing frees the materia
   assert.equal(glow.geometry.disposed, true);
   assert.equal(view.group.children.length, 0);
 });
+
+test('SOLID and GLASS shaders draw 1 px crease edges from vU and SOLID draws hibernation stripes', () => {
+  const view = makeColumns(THREE);
+  assert.ok(view.solid.fragmentShader.includes('min(vU, 1.0 - vU) / max(fwidth(vU), 1e-5)'));
+  assert.ok(view.glass.fragmentShader.includes('min(vU, 1.0 - vU) / max(fwidth(vU), 1e-5)'));
+  assert.ok(view.solid.fragmentShader.includes('vF > 2.5 && vF < 3.5 && vSt < 3.5'));
+  assert.ok(view.solid.fragmentShader.includes('stripes'));
+});

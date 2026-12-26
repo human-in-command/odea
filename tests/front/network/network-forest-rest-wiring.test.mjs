@@ -135,3 +135,25 @@ test('the old face view draws nothing under the new one', () => {
   forest.faceFrame([]);
   assert.equal(touched, false);
 });
+
+test('tooltip hides and cityHover bails out immediately while the new forest holds the screen', async () => {
+  const tip = { hidden: false };
+  const realGet = globalThis.document.getElementById;
+  const realQuery = globalThis.document.querySelector;
+  globalThis.document.getElementById = () => tip;
+  globalThis.document.querySelector = (/** @type {string} */ s) => (s === '#gtip' ? tip : null);
+  try {
+    const { cityHover } = await import('../../../web/js/network/network-pointer.js');
+    fakeScene();
+    renders.selectRendered('forest');
+    forest.syncForestNew(true);
+    assert.equal(tip.hidden, true, 'syncForestNew(true) hides any open tooltip');
+    tip.hidden = false;
+    cityHover(100, 100);
+    assert.equal(tip.hidden, true, 'cityHover suppresses tooltip when forest holds the screen');
+  } finally {
+    globalThis.document.getElementById = realGet;
+    globalThis.document.querySelector = realQuery;
+    forest.syncForestNew(false);
+  }
+});

@@ -488,7 +488,11 @@ function frameNow(m, f) {
     dyn.push(...segments(bezierCurve([HUM[0], hy, HUM[2]], [s.x / 2, hy + 30, (HUM[2] + s.z) / 2], [s.x, f.at + 260, s.z], [s.x, f.at + 6, s.z], 18),
       { c: m.palette.gold, o: 0.75, w: 5, kind: 2, t: 0 }));
   }
-  if (dyn.length > 0) goldGlows.push(HUM[0], hy, HUM[2], 210, ...m.palette.gold, 0.9 * (1 - 0.8 * f.focus), HUM[0], hy, HUM[2], 60, 1, 0.93, 0.7, 1 - 0.8 * f.focus);
+  const outerSize = m.light ? 115 : 210, outerAlpha = m.light ? 0.18 : 0.9, innerAlpha = m.light ? 0.65 : 1;
+  if (dyn.length > 0) goldGlows.push(
+    HUM[0], hy, HUM[2], outerSize, ...m.palette.gold, outerAlpha * (1 - 0.8 * f.focus),
+    HUM[0], hy, HUM[2], 60, 1, 0.93, 0.7, innerAlpha * (1 - 0.8 * f.focus),
+  );
   fillQuads(m.parts.goldGlows, goldGlows, 8);
   fillLines(m.parts.dyn.geometry, dyn);
 }

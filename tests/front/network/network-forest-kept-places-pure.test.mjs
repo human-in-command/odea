@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adoptPlaces, freeNear, keepPlaces, placesOfText, placesStep, placesToText, placingOf } from '../../../web/js/network/network-forest-kept-places-pure.js';
+import { adoptPlaces, freeNear, keepPlaces, placesOfText, placesStep, placesToText, placingOf, scaleForestPlaces } from '../../../web/js/network/network-forest-kept-places-pure.js';
 
 const GAP = 100;
 
@@ -94,4 +94,37 @@ test('a column whose oldest life comes late keeps the place given to it under a 
   const out = adoptPlaces(kept, [['a', 'b', 'c'], ['z'], ['new']]);
   assert.deepEqual([...out], [['z', { x: 9, z: 9 }], ['a', { x: 1, z: 2 }]]);
   assert.equal(kept.size, 2, 'the places given are not changed in place');
+});
+
+test('compact Circuit coordinates are coherently dilated to Forest scale with spacing at least GAP', () => {
+  const raw = new Map();
+  for (let i = 0; i < 36; i++) {
+    const a = i * 2.39996;
+    const r = 45 * Math.sqrt(i + 1);
+    raw.set(`s${i}`, { x: 100 + Math.cos(a) * r, z: -80 + Math.sin(a) * r });
+  }
+  const scaled = scaleForestPlaces(raw, 90);
+  const pts = [...scaled.values()];
+  const maxR = Math.max(...pts.map((p) => Math.hypot(p.x, p.z)));
+  assert.ok(maxR >= 1800 && maxR <= 2200, `expected Forest radius 1800-2200, got ${maxR}`);
+  let minD = Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    for (let j = i + 1; j < pts.length; j++) minD = Math.min(minD, Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z));
+  }
+  assert.ok(minD >= 90 - 1e-6, `expected spacing >= 90, got ${minD}`);
+});
+
+test('a compact park keeps a proportionate footprint while still reaching GAP spacing', () => {
+  const raw = new Map([
+    ['a', { x: 0, z: 0 }], ['b', { x: 30, z: 0 }], ['c', { x: 0, z: 30 }], ['d', { x: 30, z: 30 }],
+  ]);
+  const scaled = scaleForestPlaces(raw, 90);
+  const pts = [...scaled.values()];
+  const maxR = Math.max(...pts.map((p) => Math.hypot(p.x, p.z)));
+  assert.ok(maxR < 500, `compact park should not stretch to 2000, got ${maxR}`);
+  let minD = Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    for (let j = i + 1; j < pts.length; j++) minD = Math.min(minD, Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z));
+  }
+  assert.ok(minD >= 90 - 1e-6);
 });

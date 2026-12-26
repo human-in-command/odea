@@ -19,6 +19,9 @@ const element = () => {
       if (key === 'addEventListener') {
         return (type, fn) => { t.listeners.set(type, [...(t.listeners.get(type) || []), fn]); };
       }
+      if (key === 'append') {
+        return (...kids) => { for (const k of kids) if (k && typeof k === 'object') k.parentNode = el; };
+      }
       return universal();
     },
     set: (t, key, value) => { t[key] = value; return true; },
@@ -62,7 +65,18 @@ class PerspectiveCamera {
   lookAt() {}
   updateMatrixWorld() {}
 }
-const THREE = new Proxy({ PerspectiveCamera }, { get: (t, key) => (key in t ? t[key] : universal()) });
+const renderers = [];
+class WebGLRenderer {
+  constructor() { renderers.push(this); }
+  setPixelRatio() {}
+  setSize() {}
+  render() {}
+  dispose() {}
+  forceContextLoss() {}
+  setClearColor() {}
+  get domElement() { return element(); }
+}
+const THREE = new Proxy({ PerspectiveCamera, WebGLRenderer, LinearSRGBColorSpace: 'srgb-linear' }, { get: (t, key) => (key in t ? t[key] : universal()) });
 
 const scene = await import('../../../web/js/network/network-forest-scene.js');
 
@@ -99,5 +113,22 @@ test('Reframe in the Forest flies the camera back to the opening view after "Vie
   assert.equal(scene.reframeForest(), true);
   run(10);
   eyeNear(cameras.at(-1).eye, [0, 3816, 5389]);
+  assert.equal(env.frames.length, 0, 'settled view stops requesting animation frames');
+  scene.closeForestNew();
+});
+
+test('on-demand render skips redraw on identical model frames and uses LinearSRGBColorSpace', () => {
+  const host = element();
+  const ok = scene.frameForestNew({ THREE, host, first: -840, fail: () => {} });
+  assert.equal(ok, true);
+  assert.equal(renderers.at(-1).outputColorSpace, 'srgb-linear');
+  run(5);
+  assert.equal(env.frames.length, 0, 'idle after initial render');
+  scene.frameForestNew({ THREE, host, first: -840, fail: () => {} });
+  assert.equal(env.frames.length, 0, 'no frame queued when nothing changed');
+  assert.equal(scene.reframeForest(), true);
+  assert.equal(env.frames.length, 1, 'reframe wakes the loop');
+  run(5);
+  assert.equal(env.frames.length, 0, 'idle again after reframe settles');
   scene.closeForestNew();
 });

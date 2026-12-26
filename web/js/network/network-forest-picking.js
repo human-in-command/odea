@@ -1,12 +1,12 @@
 // @ts-check
 
-import { levelOf } from './network-forest-camera-pure.js';
-import { PICK_RADIUS } from './network-forest-look-pure.js';
+import { levelOf, UNIT } from './network-forest-camera-pure.js';
+import { PICK_RADIUS, pickNearest } from './network-forest-look-pure.js';
 import { answeringHeads, frameOfDiscussion, frameOfSession, linksOf } from './network-forest-choice-pure.js';
 import { nameBoxes } from './network-forest-names.js';
 import { pickTarget } from './network-forest-pick-pure.js';
 import { archPoints, MINUTE_MS as MINUTE } from './network-forest-messages-pure.js';
-import { lifeAt } from './network-forest-columns-pure.js';
+import { heightOf, lifeAt } from './network-forest-columns-pure.js';
 import { hasKeptParticipant, isColumnKept } from './network-forest-filter-pure.js';
 
 const HEAD_LIFT = 12;
@@ -36,12 +36,15 @@ export function pickAt(v, x, y) {
   const lines = [];
   const links = v.currentChoice ? linksOf(v.currentChoice, v.msg ? v.msg.threads : [], atMs) : null;
   const linked = links ? links.threads : null;
-  for (const t of v.msg ? v.msg.threads : []) {
-    const web = t.webs.find((/** @type {any} */ w) => atMs >= w.y0Ms && atMs < w.y1Ms);
-    if (!web || (linked && !linked.has(t.thread)) || !hasKeptParticipant(web.people, keptColumns)) continue;
-    for (const root of web.people) {
-      const place = (v.shownPlaces ?? v.places).get(root);
-      if (place) lines.push({ id: `thread:${t.thread}`, points: archPoints(place, web.node, web.h).map(([px, py, pz]) => screenOf(v, px, py + at, pz)) });
+  const showLines = !v.neural || v.threadsMode === 'open' || v.currentChoice !== null || v.hoverPick !== null;
+  if (showLines) {
+    for (const t of v.msg ? v.msg.threads : []) {
+      const web = t.webs.find((/** @type {any} */ w) => atMs >= w.y0Ms && atMs < w.y1Ms);
+      if (!web || (linked && !linked.has(t.thread)) || !hasKeptParticipant(web.people, keptColumns)) continue;
+      for (const root of web.people) {
+        const place = (v.shownPlaces ?? v.places).get(root);
+        if (place) lines.push({ id: `thread:${t.thread}`, points: archPoints(place, web.node, web.h).map(([px, py, pz]) => screenOf(v, px, py + at, pz)) });
+      }
     }
   }
   const keptCols = v.columns.filter((/** @type {{ chain: any[] }} */ column) => isColumnKept(column.chain[0].code, keptColumns));
@@ -54,9 +57,48 @@ export function pickAt(v, x, y) {
     }), links));
   const names = nameBoxes(v.names, (/** @type {number} */ px, /** @type {number} */ py, /** @type {number} */ pz) => projectOf(v, px, py, pz));
   const hit = pickTarget({ names, heads, lines, columns }, x - r.left, y - r.top, PICK_RADIUS);
-  if (!hit) return null;
-  if (hit.kind === 'name' && hit.id === null) return v.state.pick ?? null;
-  return hit.id;
+  if (hit) {
+    if (hit.kind === 'name' && hit.id === null) return v.state.pick ?? null;
+    return hit.id;
+  }
+  if (v.neural) {
+    const builtAt = v.neuralBuiltAt ?? v.builtAt;
+    const yOff = ((builtAt - minute) / MINUTE) * UNIT;
+    const lx = x - r.left, ly = y - r.top;
+    const relays = (v.neural.relayMarkers || [])
+      .filter((/** @type {any} */ m) => m.y + yOff <= at + 4 && isColumnKept(m.root, keptColumns))
+      .map((/** @type {any} */ m) => ({ id: `relay:${m.root}@${m.atMs}`, ...screenOf(v, m.x, m.y + yOff, m.z) }));
+    const relayHit = pickNearest(relays, lx, ly, 10);
+    if (relayHit) return relayHit;
+    const ribbonHit = pickNeuralRibbon(v, keptCols, builtAt, at, yOff, lx, ly);
+    if (ribbonHit) return ribbonHit;
+  }
+  return null;
+}
+
+/** @param {any} v @param {any[]} keptCols @param {number} builtAt @param {number} at @param {number} yOff @param {number} lx @param {number} ly @returns {string | null} */
+function pickNeuralRibbon(v, keptCols, builtAt, at, yOff, lx, ly) {
+  let bestId = null;
+  let bestD2 = 22 * 22;
+  for (const col of keptCols) {
+    const startMs = col.chain[0].startMs;
+    const endMs = Math.max(...col.chain.map((/** @type {any} */ l) => l.endMs));
+    const yBot = heightOf(startMs, builtAt) + yOff;
+    const yTop = Math.min(at, Number.isFinite(endMs) ? heightOf(endMs, builtAt) + yOff : at);
+    if (yTop <= yBot + 4) continue;
+    const a = screenOf(v, col.place.x, yBot, col.place.z);
+    const b = screenOf(v, col.place.x, yTop, col.place.z);
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 > 1e-4 ? Math.max(0, Math.min(1, ((lx - a.x) * dx + (ly - a.y) * dy) / len2)) : 0;
+    const px = a.x + dx * t - lx, py = a.y + dy * t - ly;
+    const d2 = px * px + py * py;
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      bestId = col.chain[0].code;
+    }
+  }
+  return bestId;
 }
 
 /**

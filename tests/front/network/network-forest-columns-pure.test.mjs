@@ -5,7 +5,6 @@ import {
   STATE, STRIDE,
   stampedActivity, stateOfLife, widthAt, widthOf, WIDTH_MIN, SAMPLE_MS,
 } from '../../../web/js/network/network-forest-columns-pure.js';
-import { outlineOf } from '../../../web/js/network/network-circuit-towers.js';
 import { GROUND_Y } from '../../../web/js/network/network-forest-camera-pure.js';
 
 const T0 = Date.UTC(2026, 11, 24, 8, 0);
@@ -206,14 +205,23 @@ test('each corner of a stretch carries the bottom it starts from, for the shader
   }
 });
 
-test('the cross-section of a level is the one Circuit draws, round when the level has no lobes', () => {
-  for (const level of ['standard', 'advanced', 'expert', 'max']) {
-    assert.deepEqual(outlineShape(level).points, outlineOf(level));
-    assert.ok(Math.min(...outlineShape(level).hollow) < 0.95, `${level} has hollows`);
+test('the cross-section of a level is a flat-sided polygon for 3, 4, 6, 8 sides, round otherwise', () => {
+  const expected = { standard: 3, advanced: 4, expert: 6, max: 8 };
+  for (const [level, sides] of Object.entries(expected)) {
+    const shape = outlineShape(level);
+    assert.equal(shape.sides, sides);
+    assert.equal(shape.points.length, sides);
+    for (let i = 0; i < sides; i++) {
+      const a = shape.points[i], b = shape.points[(i + 1) % sides], [nx, nz] = shape.normals[i];
+      const dot = (b[0] - a[0]) * nx + (b[1] - a[1]) * nz;
+      assert.ok(Math.abs(dot) < 1e-9, `${level} face ${i} normal is orthogonal to edge`);
+    }
   }
   for (const level of [null, 'basic', 'unknown-level']) {
-    assert.equal(outlineShape(level).sides, 0);
-    assert.ok(Math.min(...outlineShape(level).hollow) > 0.999, 'round');
+    const shape = outlineShape(level);
+    assert.equal(shape.sides, 0);
+    assert.equal(shape.points.length, 72);
+    assert.ok(Math.min(...shape.hollow) > 0.999, 'round');
   }
 });
 
@@ -225,22 +233,31 @@ test('the level of a session holds over its whole life, with or without a histor
   assert.equal(columnStates([{ chain }], T0 + 60000, NOW, () => null)[2], 8);
 });
 
-test('a stretch, its closed top and the live top follow the lobed outline of the level, at the radius of the context', () => {
+test('a faceted prism emits planar faces with face normals and aU from 0 to 1, keeping aU < 0 on caps', () => {
   const end = T0 + H;
   const chain = chainsOf([life({ endMs: end, sess: { state: 'busy', level: 'standard' }, context: [[T0, 300000]] })])[0];
   const mesh = buildColumnsMesh([{ chain, place: { x: 0, z: 0 } }], { nowMs: NOW, from: T0, rgbOf: () => [1, 0, 0] });
-  const outline = outlineOf('standard');
+  const shape = outlineShape('standard');
   const y = heightOf(end, NOW);
-  const top = [], live = [];
+  const topFaces = [], live = [], staticDiscs = [];
   for (let i = 0; i + STRIDE <= mesh.vertices.length; i += STRIDE) {
     const v = mesh.vertices;
     if (v[i + 3] === 0 && v[i + 4] === 0) continue;
-    if (v[i + 1] === y && v[i + 7] === 0.5 && (v[i + 5] !== 0 || v[i + 6] !== 0)) top.push([v[i + 3], v[i + 4], v[i + 9]]);
+    if (v[i + 1] === y && (v[i + 7] === 0 || v[i + 7] === 1) && (v[i + 5] !== 0 || v[i + 6] !== 0)) {
+      topFaces.push({ x: v[i + 3], z: v[i + 4], nx: v[i + 5], nz: v[i + 6], u: v[i + 7], r: v[i + 9] });
+    }
     if (v[i + 7] === -4) live.push([v[i + 3], v[i + 4]]);
+    if (v[i + 1] === y && v[i + 5] === 0 && v[i + 6] === 0) staticDiscs.push(v[i + 7]);
   }
-  for (const ring of [top, live]) {
-    assert.equal(ring.length, outline.length);
-    ring.forEach(([x, z], k) => assert.ok(Math.abs(x - outline[k][0]) < 1e-6 && Math.abs(z - outline[k][1]) < 1e-6, `point ${k}`));
-  }
-  assert.ok(top.every(([, , r]) => Math.abs(r - widthOf(300000)) < 1e-4));
+  assert.equal(topFaces.length, shape.sides * 2);
+  assert.deepEqual(topFaces.map((f) => f.u), [0, 1, 0, 1, 0, 1]);
+  topFaces.forEach((f, idx) => {
+    const faceIdx = Math.floor(idx / 2);
+    assert.ok(Math.abs(f.nx - shape.normals[faceIdx][0]) < 1e-6);
+    assert.ok(Math.abs(f.nz - shape.normals[faceIdx][1]) < 1e-6);
+    assert.ok(Math.abs(f.r - widthOf(300000)) < 1e-4);
+  });
+  assert.equal(live.length, shape.points.length);
+  live.forEach(([x, z], k) => assert.ok(Math.abs(x - shape.points[k][0]) < 1e-6 && Math.abs(z - shape.points[k][1]) < 1e-6));
+  assert.ok(staticDiscs.length === shape.points.length && staticDiscs.every((u) => u < 0 && u > -0.5));
 });

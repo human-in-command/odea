@@ -11,6 +11,7 @@ import { toolOf } from './network-identity-pure.js';
 import { haloValues, headsAt, workingAt } from './network-forest-heads-pure.js';
 import { lightNameColor } from './network-view-colors-pure.js';
 import { columnLit, filterDiscussion } from './network-forest-filter-pure.js';
+import { visibleForestLabelThreads } from './network-forest-neural-canopy-pure.js';
 
 /**
  * @param {[number, number, number] | null | undefined} rgb
@@ -88,7 +89,7 @@ export function headsFrame(v, atMs, at, nowMs, linksAt) {
   const heads = headsAt(v.columns, { atMs, at, works: workingAt(v.columns, atMs, nowMs), lit,
     rgbOf: (/** @type {string} */ code) => v.colour.get(code) ?? null, toolOf });
   frameHeads(v.heads, heads, v.width, v.height);
-  if (v.msg) setHalos(v.msg, haloValues(heads, Math.max(v.fk, kept ? 1 : 0)));
+  if (v.msg && v.msg.group.visible) setHalos(v.msg, haloValues(heads, Math.max(v.fk, kept ? 1 : 0)));
 }
 
 /**
@@ -102,9 +103,24 @@ export function headsFrame(v, atMs, at, nowMs, linksAt) {
 export function namesFrame(v, atMs, at, s, nowMs, linksAt) {
   const project = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => projectOf(v, x, y, z);
   if (Date.now() - v.names.layAt >= PLACE_EVERY_MS) {
+    const links = linksAt(v, atMs);
+    const activePick = v.neural ? (s.pick ?? v.hoverPick ?? null) : (s.pick ?? null);
+    const labelThreads = v.neural
+      ? visibleForestLabelThreads({
+        threads: v.msg ? v.msg.threads : [],
+        threadsMode: v.threadsMode,
+        threadMeta: v.model?.threadMeta,
+        openedMap: v.model?.opened,
+        atMs,
+        nowMs,
+        activePick,
+        linkedThreads: links.threads,
+      })
+      : (v.msg ? v.msg.threads : []);
     const data = { atMs, at, camera: v.camera.position, distance: s.d, width: v.width, height: v.height, columns: v.columns,
-      threads: v.msg ? v.msg.threads : [], subjects: v.model.threads, islands: v.msg ? v.msg.islands.map((/** @type {any} */ i) => ({ ...i, rgb: nameRgbOf(i.rgb, v.model.light) })) : [],
-      works: workingAt(v.columns, atMs, nowMs), chosen: s.pick ?? null, links: linksAt(v, atMs), keptColumns: v.keptColumns ?? null, chrome: chromeBoxes(v) };
+      threads: labelThreads, subjects: v.model.threads, islands: v.msg ? v.msg.islands.map((/** @type {any} */ i) => ({ ...i, rgb: nameRgbOf(i.rgb, v.model.light) })) : [],
+      works: workingAt(v.columns, atMs, nowMs), chosen: activePick, links, keptColumns: v.keptColumns ?? null, chrome: chromeBoxes(v),
+      hideHumanPoint: !!v.neural, alwaysProjects: !!v.neural };
     const cand = candidatesOf(v.names, data, project);
     layoutNames(v.names, { inputs: cand.inputs, reserved: cand.reserved, width: v.width, height: v.height, distance: s.d,
       nowMs: Date.now() }, project);
@@ -118,7 +134,8 @@ export function namesFrame(v, atMs, at, s, nowMs, linksAt) {
  */
 function chromeBoxes(v) {
   const r = v.root.getBoundingClientRect();
-  return [v.sky, ...document.querySelectorAll('#view-reseau .graph-tools')].map((el) => el.getBoundingClientRect())
+  const els = [v.sky, v.hud?.bar, v.hud && !v.hud.legend.hidden ? v.hud.legend : null, ...document.querySelectorAll('#view-reseau .graph-tools')].filter(Boolean);
+  return els.map((el) => el.getBoundingClientRect())
     .filter((k) => k.width > 0).map((k) => ({ x: k.left - r.left, y: k.top - r.top, w: k.width, h: k.height }));
 }
 
