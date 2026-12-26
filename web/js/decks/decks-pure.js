@@ -25,7 +25,7 @@ export {
   classifyDeckAttachment, deckContents, deckSlides, depositRefusal, fileDepositPath, fileOf, files,
   isFilesLine, isHandoffStageLine, keptRenders, linesToReread, progression, readBlock,
   readOffset, readingGroups, readingLine, readingMarkers, readingMeta, readingTitle,
-  refusalBeforeDeposit, textKey
+  refusalBeforeDeposit, slideIndexForBlock, slideRemarksCount, textKey
 } from './decks-attachments-pure.js';
 
 export {

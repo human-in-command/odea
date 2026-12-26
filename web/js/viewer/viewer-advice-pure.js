@@ -39,6 +39,20 @@ export function panelAdvice(panel) {
 }
 
 /**
+ * @param {AdviceBlock | null | undefined} panel
+ * @param {string | number | null | undefined} [slideBlockId]
+ * @returns {string}
+ */
+export function panelSlideAdvice(panel, slideBlockId) {
+  const advice = panelAdvice(panel);
+  if (advice) return advice;
+  if (panel && slideBlockId != null && panel.id !== slideBlockId && panel.type === 'text' && !panelQuestion(panel)) {
+    return String(panel.content || '').trim();
+  }
+  return '';
+}
+
+/**
  * @param {{ rank?: number | null, block?: { caption?: unknown } | null } | null | undefined} p
  * @returns {{ kind: 'caption', text: string } | { kind: 'rank', n: number } | null}
  */

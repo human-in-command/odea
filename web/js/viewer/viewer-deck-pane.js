@@ -3,7 +3,7 @@ import { tp } from '../i18n/i18n-pure.js';
 import { appendAll, clear, h, doSessionName, when } from '../core/core.js';
 import { recommendedKey } from '../decks/decks-answer-pure.js';
 import { blockContext, viewerChoiceShortcut } from './viewer-pure.js';
-import { panelAdvice, panelOfBlock, panelQuestion, remarkSubject } from './viewer-advice-pure.js';
+import { panelOfBlock, panelQuestion, panelSlideAdvice, remarkSubject } from './viewer-advice-pure.js';
 
 /**
  * @typedef {import('./viewer-pure.js').ViewerImage} ViewerImage
@@ -162,7 +162,7 @@ function deckOf(S, bid) {
   const panel = panelOfBlock(Array.isArray(blocks) ? /** @type {*} */ (blocks) : null, bid);
   return {
     question: panelQuestion(panel),
-    advice: panelAdvice(panel),
+    advice: panelSlideAdvice(panel, bid),
     reco: panel ? recommendedKey(/** @type {*} */ (panel)) : null,
   };
 }
@@ -251,7 +251,8 @@ function content(S, deck) {
   S.remAbout.textContent = !subject ? tp('visio.remark_about_block')
     : subject.kind === 'caption' ? tp('visio.remark_about', { what: subject.text })
       : tp('visio.remark_about_rank', { n: subject.n });
-  const leg = (p.titre || '').trim();
+  const ownLeg = (p.block && typeof p.block.caption === 'string' ? p.block.caption : '').trim();
+  const leg = ownLeg || (!deck.question ? (p.titre || '').trim() : '');
   S.voLeg.textContent = leg || p.name || '';
   S.voLeg.classList.toggle('sans', !leg);
   /** @type {{ blocks?: DeckBlock[], remarks?: DeckRemark[] }} */
@@ -284,6 +285,7 @@ function content(S, deck) {
   }
   clear(S.voRem);
   if (Array.isArray(c.remarks)) {
+    if (Array.isArray(rawCtx.remarks)) S.remAccount.textContent = S.A.libelleRemarques(c.remarks.length);
     S.voRemT.hidden = false;
     S.voRem.hidden = !c.remarks.length;
     for (const r of c.remarks) {

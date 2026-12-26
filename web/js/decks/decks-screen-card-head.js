@@ -4,7 +4,7 @@ import { api, clear, errorBox, h, when } from '../core/core.js';
 import { bindMenu, fillMenuItems } from '../core/menu.js';
 import { authorName, renderInline, renderText, renderMermaid } from '../messages/messages.js';
 import { thumbnail, videoReader, enlargeImage } from '../attachments/attachments.js';
-import { blockChoices, statusClass, headerBody, isHeader, isSection, isCard, isContent, isLiveSection, deckSlides, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, headerTitle, keyStroke, classifyDeckAttachment } from './decks-pure.js';
+import { blockChoices, statusClass, headerBody, isHeader, isSection, isCard, isContent, isLiveSection, deckSlides, slideIndexForBlock, slideRemarksCount, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, headerTitle, keyStroke, classifyDeckAttachment } from './decks-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions, responseVersions, versionHasAttachment } from './decks-pure.js';
 import { blockCommentButtonState, readingMarkers, readOffset } from './decks-pure.js';
@@ -361,7 +361,7 @@ function mediaViewerOf(ctx, b) {
     return el;
   };
   const slides = deckSlides(state.blocks).map((s) => (s.kind === 'image' || s.kind === 'video' ? s : { ...s, render: () => draw(s) }));
-  return { liste: /** @type {import('../viewer/viewer-pure.js').ViewerImage[]} */ (/** @type {unknown} */ (slides)), index: Math.max(0, slides.findIndex((s) => s.bloc === b.id)), answerable: false, assemblage: videoWorkshopOf(ctx, b),
+  return { liste: /** @type {import('../viewer/viewer-pure.js').ViewerImage[]} */ (/** @type {unknown} */ (slides)), index: slideIndexForBlock(slides, b.id, ctx.panelOf(b.id)), answerable: false, assemblage: videoWorkshopOf(ctx, b),
     player: (/** @type {import('../viewer/viewer-pure.js').ViewerImage} */ v) => videoReader(tid, /** @type {Attachment} */ (v)),
     miniature: (/** @type {number | string} */ id) => thumbnail(tid, id, 's') };
 }
@@ -392,7 +392,11 @@ function videoWorkshopOf(ctx, b) {
       { cle: c.key, libelle: c.label, raccourci: choiceShortcut(c, i, all), classe: statusClass(c.key) })),
     canWrite: canWrite(),
     libelleRemarques: remarksLabel,
-    lire: (/** @type {number} */ id) => { const x = block(id); const p = block(panelOf(id)); return { status: p ? p.status : null, remarks: x ? (x.remarks || []).length : 0 }; },
+    lire: (/** @type {number} */ id) => {
+      const x = block(id);
+      const p = block(panelOf(id));
+      return { status: p ? p.status : null, remarks: slideRemarksCount(x, p) };
+    },
     note: (/** @type {number} */ id) => state.notes.get(panelOf(id)) || null,
     decider: (/** @type {number} */ id, /** @type {string} */ key) => decide(panelOf(id), key, false),
     remarquer: remarkFromFullScreen(sendRemark, draw),

@@ -2,7 +2,7 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { GENERIC, SIZE_MAX, readableSize, refusalBeforeSend } from '../attachments/attachments-pure.js';
-import { HEADING, headerTitle, isSection, isCard, isContent, cardTitle, lines } from './decks-blocks-pure.js';
+import { HEADING, headerTitle, isHeader, isSection, isCard, isContent, cardTitle, lines } from './decks-blocks-pure.js';
 import { isDeckLine } from './decks-merge-pure.js';
 
 /** @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock */
@@ -80,7 +80,7 @@ export function deckContents(blocks) {
 // Browser player needs explicit video/mp4 when upload MIME is generic.
 const VIDEO_TYPE = 'video/mp4';
 
-/** @typedef {DeckImage & { kind: ContentKind | 'written', block: DeckBlock, rank: number | null, total: number }} DeckSlide */
+/** @typedef {DeckImage & { kind: ContentKind | 'written', block: DeckBlock, panelId: number | null, rank: number | null, total: number }} DeckSlide */
 
 /**
  * @param {DeckBlock[] | null | undefined} blocks
@@ -88,18 +88,54 @@ const VIDEO_TYPE = 'video/mp4';
  */
 export function deckSlides(blocks) {
   const all = (blocks || []).filter((b) => b && !b.archived);
+  const byId = new Map(all.map((b) => [b.id, b]));
   const ranks = new Map(all.filter(isCard).map((b, i) => [b.id, i + 1]));
   const files = new Map(deckContents(all).map((c) => [c.block.id, c]));
-  return all.filter((b) => isCard(b) || isContent(b) || files.has(b.id)).map((b) => {
+  const childMediaPanels = new Set(all.filter((b) => isContent(b) && files.has(b.id)).map((b) => b.panel));
+  return all.filter((b) => (isCard(b) && !childMediaPanels.has(b.id)) || isContent(b) || files.has(b.id)).map((b) => {
     const c = files.get(b.id);
     const kind = c ? c.kind : 'written';
     const file = c ? fileOf(c.file) : { id: `b${b.id}`, name: `#${b.id}`, type: '', size: 0 };
+    const parent = isContent(b) ? byId.get(/** @type {number} */ (b.panel)) || null : null;
+    const panelId = isHeader(b) ? null : isContent(b) ? /** @type {number} */ (b.panel) : b.id;
     // Never fall back to the raw filename for slide titles.
-    const title = b.caption || (isSection(b) ? headerTitle(b) : c ? null : cardTitle(b)) || null;
+    const title = b.caption || (isSection(b) ? headerTitle(b) : isContent(b) ? cardTitle(parent) : c ? null : cardTitle(b)) || null;
     return { ...file, ...(kind === 'video' && !/^video\//.test(file.type || '') ? { type: VIDEO_TYPE } : null),
       titre: title, auteur: b.author, created_at: b.modified_at || b.created_at, bloc: b.id, kind, block: b,
-      rank: ranks.get(/** @type {number} */ (isContent(b) ? b.panel : b.id)) ?? null, total: ranks.size };
+      panelId, rank: panelId != null ? (ranks.get(panelId) ?? null) : null, total: ranks.size };
   });
+}
+
+
+/**
+ * @param {readonly DeckSlide[] | null | undefined} slides
+ * @param {number | null | undefined} blockId
+ * @param {number | null | undefined} [panelId]
+ * @returns {number}
+ */
+export function slideIndexForBlock(slides, blockId, panelId = blockId) {
+  if (!Array.isArray(slides)) return 0;
+  if (blockId != null) {
+    const direct = slides.findIndex((s) => s.bloc === blockId);
+    if (direct >= 0) return direct;
+  }
+  if (panelId != null) {
+    const byPanel = slides.findIndex((s) => s.panelId === panelId);
+    if (byPanel >= 0) return byPanel;
+  }
+  return 0;
+}
+
+
+/**
+ * @param {DeckBlock | null | undefined} block
+ * @param {DeckBlock | null | undefined} [panel]
+ * @returns {number}
+ */
+export function slideRemarksCount(block, panel) {
+  const own = block ? (block.remarks || []).length : 0;
+  const parent = panel && panel !== block ? (panel.remarks || []).length : 0;
+  return own + parent;
 }
 
 
