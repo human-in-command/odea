@@ -98,14 +98,38 @@ func (s *Service) deckWaits(ctx context.Context, decks []domain.Deck, filed map[
 			return nil, err
 		}
 	}
-	if answered == nil {
-		answered = map[int64]bool{}
-		if len(read) > 0 {
-			if answered, err = s.stores.Decks.AnsweredDecks(ctx, slices.Collect(maps.Keys(read))); err != nil {
-				return nil, err
-			}
-		}
+	if answered, err = s.answeredUnderDraft(ctx, read, answered); err != nil {
+		return nil, err
 	}
+	shown, versions := shownDecks(reads, facts, read)
+	narrowed, err := s.narrowToNewVersions(ctx, shown, versions)
+	if err != nil {
+		return nil, err
+	}
+	for id, dk := range shown {
+		seen, hasSeen := narrowed[id]
+		_, underDraft := read[id]
+		out[id] = waitOfDeck(dk, seen, hasSeen, underDraft, answered[id])
+	}
+	return out, nil
+}
+
+func (s *Service) answeredUnderDraft(ctx context.Context, read map[int64]domain.Deck, answered map[int64]bool) (map[int64]bool, error) {
+	if answered != nil {
+		return answered, nil
+	}
+	answered = map[int64]bool{}
+	if len(read) == 0 {
+		return answered, nil
+	}
+	loaded, err := s.stores.Decks.AnsweredDecks(ctx, slices.Collect(maps.Keys(read)))
+	if err != nil {
+		return nil, err
+	}
+	return loaded, nil
+}
+
+func shownDecks(reads []domain.Deck, facts, read map[int64]domain.Deck) (map[int64]domain.Deck, map[int64]int) {
 	shown := make(map[int64]domain.Deck, len(reads))
 	versions := make(map[int64]int, len(reads))
 	for _, dk := range reads {
@@ -118,27 +142,23 @@ func (s *Service) deckWaits(ctx context.Context, decks []domain.Deck, filed map[
 		}
 		shown[dk.ID] = dk
 	}
-	narrowed, err := s.narrowToNewVersions(ctx, shown, versions)
-	if err != nil {
-		return nil, err
+	return shown, versions
+}
+
+func waitOfDeck(dk domain.Deck, seen []domain.Block, narrowed, underDraft, answered bool) domain.DeckWait {
+	full := dk
+	if narrowed {
+		dk.Blocks = seen
 	}
-	for id, dk := range shown {
-		_, underDraft := read[id]
-		full := dk
-		if seen, ok := narrowed[id]; ok {
-			dk.Blocks = seen
-		}
-		turn := domain.DeckTurnInputOf(dk, false)
-		turn.FollowUp = domain.DeckAsksFollowUp(full)
-		turn.Unanswered = underDraft && !answered[id]
-		wait := domain.DeckWait{Turn: domain.DeckTurnOf(turn), Decisions: domain.DeckDecisions(dk.Blocks)}
-		if _, ok := narrowed[id]; ok {
-			open := domain.OpenChoices(dk.Blocks)
-			wait.ToReview = &open
-		}
-		out[id] = wait
+	turn := domain.DeckTurnInputOf(dk, false)
+	turn.FollowUp = domain.DeckAsksFollowUp(full)
+	turn.Unanswered = underDraft && !answered
+	wait := domain.DeckWait{Turn: domain.DeckTurnOf(turn), Decisions: domain.DeckDecisions(dk.Blocks)}
+	if narrowed {
+		open := domain.OpenChoices(dk.Blocks)
+		wait.ToReview = &open
 	}
-	return out, nil
+	return wait
 }
 
 func (s *Service) narrowToNewVersions(ctx context.Context, shown map[int64]domain.Deck, versions map[int64]int) (map[int64][]domain.Block, error) {
