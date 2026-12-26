@@ -239,7 +239,7 @@ type AvailableModel struct {
 	Rank int
 	// UpToRank is the optional upper cognitive tier rank the model also serves
 	// (strictly greater than Rank and strictly less than MaxRank); 0 means single-tier.
-	UpToRank int
+	UpToRank      int
 	Account       string
 	ToolAccountID int64
 	Capabilities  map[string]bool

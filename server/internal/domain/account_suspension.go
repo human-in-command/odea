@@ -54,7 +54,9 @@ func (s Suspensions) Account(id int64) bool { return s.accounts[id] }
 
 // Provider reports whether a use of the provider whose account is unknown counts
 // as suspended: one suspended account is enough.
-func (s Suspensions) Provider(provider string) bool { return s.anyByProvider[canonicalProvider(provider)] }
+func (s Suspensions) Provider(provider string) bool {
+	return s.anyByProvider[canonicalProvider(provider)]
+}
 
 func (s Suspensions) AllOfProvider(provider string) bool {
 	return s.allByProvider[canonicalProvider(provider)]
