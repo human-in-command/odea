@@ -117,6 +117,28 @@ func memoryEncryptedDecisionsQuery(f memoryports.DecisionFilter, lookups []searc
 	return q.String(), args
 }
 
+func appendVerifiedDecisions(
+	ctx context.Context,
+	batch []memoryports.DecisionRecord,
+	terms []domain.MemorySearchTerm,
+	verified []memoryports.DecisionRecord,
+	limit int,
+) ([]memoryports.DecisionRecord, bool, error) {
+	for _, rec := range batch {
+		if err := ctx.Err(); err != nil {
+			return nil, false, err
+		}
+		if !decisionRecordMatchesTerms(rec, terms) {
+			continue
+		}
+		verified = append(verified, rec)
+		if len(verified) >= limit {
+			return verified, true, nil
+		}
+	}
+	return verified, false, nil
+}
+
 func (r *MemoryDecisionsRepo) listEncryptedDecisionRecords(ctx context.Context, f memoryports.DecisionFilter) ([]memoryports.DecisionRecord, error) {
 	if len(r.secretKeys.Keys) == 0 || len(f.Terms) == 0 || f.Limit <= 0 {
 		return nil, nil
@@ -141,20 +163,10 @@ func (r *MemoryDecisionsRepo) listEncryptedDecisionRecords(ctx context.Context, 
 		if err != nil {
 			return nil, err
 		}
-		for _, rec := range batch {
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			if !decisionRecordMatchesTerms(rec, f.Terms) {
-				continue
-			}
-			verified = append(verified, rec)
-			if len(verified) >= f.Limit {
-				return verified, nil
-			}
-		}
-		if len(batch) < batchLimit {
-			return verified, nil
+		var reachedLimit bool
+		verified, reachedLimit, err = appendVerifiedDecisions(ctx, batch, f.Terms, verified, f.Limit)
+		if err != nil || reachedLimit || len(batch) < batchLimit {
+			return verified, err
 		}
 		cur.After = decisionRecordKey(batch[len(batch)-1])
 	}
