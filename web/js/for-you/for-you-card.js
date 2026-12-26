@@ -57,8 +57,9 @@ export function drawCard(zone) {
   if (action === 'garder') { beforeAbove.remove(); if (beforeActions) beforeActions.remove(); }
   clear(zone);
 
+  const inP2 = !!zone.closest?.('.pt-p2');
   const inFrieze = !!zone.closest?.('.pt-frise');
-  const showEnd = inFrieze ? (laterList.length > 0 && !window.matchMedia(FRIEZE_QUERY).matches)
+  const showEnd = inP2 ? false : inFrieze ? (laterList.length > 0 && !window.matchMedia(FRIEZE_QUERY).matches)
     : (facts > 0 || laterList.length > 0);
   if (here) {
     const card = action === 'garder' ? beforeAbove : 'deck' in here ? deckCard(here) : decisionCard(here, zone);

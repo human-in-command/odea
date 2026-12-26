@@ -6,8 +6,6 @@ import (
 )
 
 func TestForYouHistoryDecksBranchSQLCountsDecisionBlocksOnly(t *testing.T) {
-	// Both int3 (total) and int4 (decided) must restrict to root decision blocks
-	// (matching domain.BlockAsksDecision criteria: non-empty choices, never read-only panels).
 	totalIdx := strings.Index(forYouHistoryDecksBranchSQL, ") AS int3,")
 	decidedIdx := strings.Index(forYouHistoryDecksBranchSQL, ") AS int4,")
 	if totalIdx < 0 || decidedIdx <= totalIdx {

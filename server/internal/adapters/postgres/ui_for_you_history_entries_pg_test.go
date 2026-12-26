@@ -37,14 +37,12 @@ func TestListForYouHistoryEntriesDeckBlocksCountsDecisionPanelsOnlyPG17(t *testi
 		RETURNING id
 	`, threadID, agentID, now)
 
-	// 1 root decision panel (decided)
 	seed(&rootDecisionID, `
 		INSERT INTO blocks (deck_id, thread_id, position, round, type, content, status, choices, version, created_by, owner_agent, updated_by, created_at, updated_at)
 		VALUES ($1, $2, 1, 1, 'text', 'Decision panel', 'approved', '[{"key":"approved","label":"Approve"},{"key":"rejected","label":"Reject"}]'::jsonb, 1, $3, $3, $3, $4, $4)
 		RETURNING id
 	`, deckID, threadID, agentID, now)
 
-	// 3 informative root blocks (empty choices: "to read" only), 1 section, and 1 child block inside the panel.
 	for pos, query := range []string{
 		`INSERT INTO blocks (deck_id, thread_id, position, round, type, content, status, choices, version, created_by, owner_agent, updated_by, created_at, updated_at)
 		 VALUES ($1, $2, $3, 1, 'text', 'Info 1', NULL, '[]'::jsonb, 1, $4, $4, $4, $5, $5)`,
@@ -66,7 +64,6 @@ func TestListForYouHistoryEntriesDeckBlocksCountsDecisionPanelsOnlyPG17(t *testi
 		t.Fatalf("seed child block: %v", err)
 	}
 
-	// Read-only deck with 2 blocks (no decision panels): total and decided must both be 0.
 	seed(&readDeckID, `
 		INSERT INTO decks (thread_id, title, owner_agent, nature, state, round, created_at)
 		VALUES ($1, 'Read-only deck', $2, 'read', 'ready', 1, $3)

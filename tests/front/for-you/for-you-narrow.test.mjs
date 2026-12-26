@@ -283,15 +283,17 @@ test('empty queue shows history list without an open card, and clicking a histor
   try {
     await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [], decks: [], threads: [] }));
     await new Promise((r) => setTimeout(r, 20));
-    const layout = view.querySelector('.pt-layout');
-    assert.ok(layout.classList.contains('pt-idle'), 'idle class set when queue is empty');
+    const stage = view.querySelector('.p2-carousel-stage');
+    const historyPanel = view.querySelector('.p2-history-panel');
+    assert.equal(stage.hidden, true, 'carousel stage hidden when queue is empty');
+    assert.equal(historyPanel.hidden, false, 'history panel visible directly when queue is empty');
     assert.equal(view.querySelector('.pt-fr-past'), null, 'no past card open by default');
     assert.equal(view.querySelector('.pt-end'), null, 'no .pt-end card stacked');
-    assert.equal(view.querySelectorAll('.pt-fr-row.past').length, 2, 'all history rows rendered in plain idle list');
-    const pastRow = view.querySelector('.pt-fr-row.past');
+    assert.equal(historyPanel.querySelectorAll('.p2-hist-row.past').length, 2, 'all history rows rendered in history panel');
+    const pastRow = historyPanel.querySelector('.p2-hist-row.past');
     assert.ok(pastRow, 'history row is shown in the list');
-    view.querySelector('.pt-fr-list').dispatchEvent({ type: 'click', target: pastRow, currentTarget: pastRow, preventDefault() {}, stopPropagation() {} });
-    assert.equal(layout.classList.contains('pt-idle'), false, 'clicking a history row leaves idle');
+    pastRow.dispatchEvent({ type: 'click', target: pastRow, currentTarget: pastRow, preventDefault() {}, stopPropagation() {} });
+    assert.equal(historyPanel.hidden, true, 'clicking a history row hides the list');
     assert.ok(view.querySelector('.pt-fr-past'), 'clicking a history row opens its card');
   } finally {
     globalThis.fetch = savedFetch;
@@ -313,9 +315,10 @@ test('answering the last waiting question removes it from ptData.questions, keep
     await new Promise((r) => setTimeout(r, 500));
     assert.equal(view.querySelector('.pt-card.above'), null, 'waiting card cleared');
     assert.equal(view.querySelector('.pt-fr-past'), null, 'does not jump to a past card');
-    assert.equal(view.querySelector('.pt-end'), null, 'does not stack .pt-end');
-    assert.ok(view.querySelector('.pt-layout').classList.contains('pt-idle'), 'switches to idle history list');
-    assert.ok(view.querySelector('.pt-fr-row.past[data-key="q10"]'), 'answered question stays in history list');
+    assert.equal(view.querySelector('.pt-stack .pt-end'), null, 'does not stack .pt-end');
+    const historyPanel = view.querySelector('.p2-history-panel');
+    assert.ok(historyPanel && !historyPanel.hidden, 'switches to history panel');
+    assert.ok(historyPanel.querySelector('.p2-hist-row.past'), 'answered question stays in history list');
   } finally {
     FY.forgetForYou();
   }
