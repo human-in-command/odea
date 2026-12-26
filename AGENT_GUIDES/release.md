@@ -44,11 +44,11 @@ A change that makes an open session act differently is also announced to agents:
 
 ## Cutting a Version (maintainers)
 
-A version is a tag `vX.Y.Z` placed by the PO on a green `main` or on its stabilization branch `release/X.Y`. Agents never tag.
+A version is a tag `vX.Y.Z` placed by the PO on a green `main` or on its stabilization branch `release/<X.Y>`. Agents never tag.
 
-- **Stabilization branch (`release/X.Y`)**: when a minor release enters final RC freeze (so `main` can move on to the next version), the PO cuts `release/X.Y` from the verified RC commit. Stable tags `vX.Y.Z` and patch fixes (`X.Y.Z+1`, cherry-picked from `main`) are cut from `release/X.Y`; once the next minor version ships, `release/X.Y` is retired.
+- **Stabilization branch (`release/<X.Y>`)**: when a minor release enters final RC freeze (so `main` can move on to the next version), the PO cuts `release/<X.Y>` from the verified RC commit. Stable tags `vX.Y.Z` and patch fixes (`X.Y.Z+1`, cherry-picked from `main`) are cut from `release/<X.Y>`; once the next minor version ships, `release/<X.Y>` is retired.
 
-1. The PO checks that CI is green on the target commit (`main` or `release/X.Y`) and the leak gate is clean.
+1. The PO checks that CI is green on the target commit (`main` or `release/<X.Y>`) and the leak gate is clean.
 2. The PO tags that commit `v<version>` and pushes the tag.
 3. The tag triggers `.github/workflows/release.yml`: it cross-compiles the six connector targets, smoke-tests them natively on Linux, macOS and Windows, generates release notes and `changelog.json` from merged PRs since the previous tag, publishes a GitHub Release with `SHA256SUMS` and `changelog.json`, and pushes a multi-arch image to GHCR after a boot test.
 4. Upgrade instances as described in [deployment](../docs/guides/deployment.md#upgrading).
