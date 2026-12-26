@@ -295,3 +295,81 @@ func TestDeclarationPayloadRedactsSecretsWhenFormatted(t *testing.T) {
 		t.Fatalf("formatted payload leaked secret: %s", s)
 	}
 }
+
+func TestStartEnvIncludesSessionProofWhenPresentAndOmitsWhenAbsent(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		withStore bool
+		onTrial   bool
+		outcome   string
+		wantProof bool
+	}{
+		{"adopted", true, false, string(apiv3.SessionSecretAdopted), true},
+		{"none_keeps_entry_proof", true, false, string(apiv3.SessionSecretNone), true},
+		{"on_trial_no_entry", true, true, string(apiv3.SessionSecretNone), false},
+		{"no_store", false, false, string(apiv3.SessionSecretNone), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store, _ := newTestSecretStore(t)
+			var logs []string
+			a := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+				if strings.HasSuffix(path, "/welcome") {
+					return map[string]any{"text": "Welcome"}, nil
+				}
+				return map[string]any{
+					"session_id":             61,
+					"code":                   "dalor",
+					"session_secret_outcome": tc.outcome,
+				}, nil
+			}, fakeMachine{parents: map[int]int{999: 4242}}, nil)
+			a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
+			a.Root = func(string) string { return "/srv/app" }
+			a.Journal = func(m string) { logs = append(logs, m) }
+			if tc.withStore {
+				a.Secrets = store
+			}
+			a.UpdateOnTrial = func() bool { return tc.onTrial }
+
+			raw := a.Start(map[string]any{
+				"outil":  "claude-code",
+				"cle":    "conv-proof-1",
+				"cwd":    "/srv/app",
+				"pid":    4242,
+				"source": "startup",
+			}, 999, true)
+
+			var reply struct {
+				Output string            `json:"output"`
+				Env    map[string]string `json:"env"`
+			}
+			if err := json.Unmarshal(raw, &reply); err != nil {
+				t.Fatal(err)
+			}
+			if reply.Env["ODEA_SESSION_ID"] != "61" || reply.Env["ODEA_SESSION_CODE"] != "dalor" {
+				t.Fatalf("env missing identity: %v", reply.Env)
+			}
+			gotProof, hasProof := reply.Env["ODEA_SESSION_PROOF"]
+			if !tc.wantProof {
+				if hasProof {
+					t.Fatalf("unexpected ODEA_SESSION_PROOF in env: %v", reply.Env)
+				}
+				return
+			}
+			entry, ok, err := store.ByKey("claude-code", "conv-proof-1")
+			if err != nil || !ok || entry.Proof.Empty() {
+				t.Fatalf("missing proof in store: ok=%v err=%v", ok, err)
+			}
+			if !hasProof || gotProof != entry.Proof.Reveal() {
+				t.Fatalf("ODEA_SESSION_PROOF = %q (present=%v), want stored proof", gotProof, hasProof)
+			}
+			if strings.Contains(reply.Output, gotProof) {
+				t.Fatalf("welcome output leaked proof: %s", reply.Output)
+			}
+			for _, l := range logs {
+				if strings.Contains(l, gotProof) {
+					t.Fatalf("journal leaked proof: %s", l)
+				}
+			}
+		})
+	}
+}

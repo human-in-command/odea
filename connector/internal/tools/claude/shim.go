@@ -225,8 +225,10 @@ func envLines(variables map[string]string, env map[string]string, goos string) [
 			return 0
 		case "ODEA_SESSION_CODE":
 			return 1
+		case "ODEA_SESSION_PROOF":
+			return 2
 		}
-		return 2
+		return 3
 	}
 	for i := 1; i < len(keys); i++ {
 		for j := i; j > 0 && (order(keys[j]) < order(keys[j-1]) || (order(keys[j]) == order(keys[j-1]) && keys[j] < keys[j-1])); j-- {

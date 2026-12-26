@@ -113,7 +113,7 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		provider = account
 	}
 	provider = turnspine.OdeaProvider(provider, id.Model)
-	guardEnv, rerr := a.routeEnv(a.turnEnv(turnspine.ConfEnv(&a.Core), id.Role, turnspine.Identity(&id)...), provider)
+	guardEnv, rerr := a.routeEnv(a.turnEnv(turnspine.ConfEnv(&a.Core), id.Role, turnspine.Identity(&a.Core, &id)...), provider)
 	if rerr != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, rerr), false
 	}

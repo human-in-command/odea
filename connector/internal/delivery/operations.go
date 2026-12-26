@@ -112,9 +112,10 @@ type startField struct {
 }
 
 type startReply struct {
-	fields         []startField
-	envSessionID   string
-	envSessionCode string
+	fields          []startField
+	envSessionID    string
+	envSessionCode  string
+	envSessionProof string
 }
 
 // receive follows `_recevoir`: (signal valid and coming from the session,
@@ -241,17 +242,34 @@ func (a *Welcome) startTyped(raw any, peerPID int, aPID bool) startReply {
 		fields: []startField{
 			{"code", 0}, {"output", output}, {"env", nil}, {"session_id", sid}, {"served", served},
 		},
-		envSessionID:   fmt.Sprint(sid),
-		envSessionCode: code,
+		envSessionID:    fmt.Sprint(sid),
+		envSessionCode:  code,
+		envSessionProof: a.sessionProof(sig.Tool, sig.Key, sid),
 	}
 }
 
-type startEnv struct {
-	SessionID   string `json:"ODEA_SESSION_ID"`
-	SessionCode string `json:"ODEA_SESSION_CODE,omitempty"`
+func (a *Welcome) sessionProof(tool, key string, sid int64) string {
+	if a.Secrets == nil {
+		return ""
+	}
+	proof, ok, err := a.Secrets.Proof(tool, key, sid)
+	if err != nil {
+		a.journal(fmt.Sprintf("session secrets: proof read failed (%v)", err))
+		return ""
+	}
+	if !ok || proof.Empty() {
+		return ""
+	}
+	return proof.Reveal()
 }
 
-func encodeStartFields(fields []startField, envSessionID, envSessionCode string) json.RawMessage {
+type startEnv struct {
+	SessionID    string `json:"ODEA_SESSION_ID"`
+	SessionCode  string `json:"ODEA_SESSION_CODE,omitempty"`
+	SessionProof string `json:"ODEA_SESSION_PROOF,omitempty"`
+}
+
+func encodeStartFields(fields []startField, envSessionID, envSessionCode, envSessionProof string) json.RawMessage {
 	var buf bytes.Buffer
 	buf.WriteByte('{')
 	for i, f := range fields {
@@ -262,7 +280,7 @@ func encodeStartFields(fields []startField, envSessionID, envSessionCode string)
 		buf.Write(k)
 		buf.WriteByte(':')
 		if f.key == "env" {
-			v, _ := encodeJSON(startEnv{SessionID: envSessionID, SessionCode: envSessionCode})
+			v, _ := encodeJSON(startEnv{SessionID: envSessionID, SessionCode: envSessionCode, SessionProof: envSessionProof})
 			buf.Write(v)
 			continue
 		}
@@ -277,7 +295,7 @@ func encodeStartFields(fields []startField, envSessionID, envSessionCode string)
 // reads the welcome sheet, hands it over to the deliverer.
 func (a *Welcome) Start(raw any, peerPID int, aPID bool) json.RawMessage {
 	r := a.startTyped(raw, peerPID, aPID)
-	return encodeStartFields(r.fields, r.envSessionID, r.envSessionCode)
+	return encodeStartFields(r.fields, r.envSessionID, r.envSessionCode, r.envSessionProof)
 }
 
 // Declare: `POST /api/v3/sessions` with the machine's token.

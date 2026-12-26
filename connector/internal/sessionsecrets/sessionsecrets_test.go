@@ -302,3 +302,41 @@ func TestTouchUnknownSessionIsIgnored(t *testing.T) {
 		t.Fatal("touch created a file")
 	}
 }
+
+func TestProofLookupByKeyAndSessionFallback(t *testing.T) {
+	s, _, path := newStore(t)
+	if _, ok, err := s.Proof("tool-a", "k1", 5); ok || err != nil {
+		t.Fatalf("empty store: ok=%v err=%v", ok, err)
+	}
+	if _, err := s.Prepare("tool-a", "k1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Abandon("tool-a", "k1", 0); err != nil {
+		t.Fatal(err)
+	}
+	wantKey, _, _ := s.ByKey("tool-a", "k1")
+	p, ok, err := s.Proof("tool-a", "k1", 0)
+	if err != nil || !ok || p != wantKey.Proof || p.Empty() {
+		t.Fatalf("proof by key after abandon: ok=%v err=%v", ok, err)
+	}
+	if _, err := s.Prepare("tool-b", "k2"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Confirm("tool-b", "k2", 42); err != nil {
+		t.Fatal(err)
+	}
+	wantSess, _, _ := s.BySession(42)
+	p2, ok, err := s.Proof("", "", 42)
+	if err != nil || !ok || p2 != wantSess.Proof {
+		t.Fatalf("proof by session fallback: ok=%v err=%v", ok, err)
+	}
+	if _, ok, err := s.Proof("tool-a", "missing", 999); ok || err != nil {
+		t.Fatalf("unknown entry: ok=%v err=%v", ok, err)
+	}
+	if err := os.WriteFile(path, []byte(`{"version":1,"corrupt":"`+p.Reveal()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := s.Proof("tool-a", "k1", 0); ok || !errors.Is(err, ErrUnreadable) || strings.Contains(err.Error(), p.Reveal()) {
+		t.Fatalf("corrupt file: ok=%v err=%v", ok, err)
+	}
+}

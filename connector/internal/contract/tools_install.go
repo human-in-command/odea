@@ -139,6 +139,10 @@ type DeclaredByConnector interface {
 	WireDeclaration(declare func(sig Signal) (Declared, error))
 }
 
+type SessionProofByConnector interface {
+	WireSessionProof(read func(tool, key string, sid int64) string)
+}
+
 // WelcomeSheetByConnector: optional, without capability: the tool serves the
 // welcome of its sessions itself (cursor-agent: at the top of the first
 // prompt, bounded); the connector gives it the means to read again the

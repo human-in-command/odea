@@ -4,7 +4,8 @@ package operations
 // the bounded wait for the measurement.
 
 import (
-	"odea/connector/internal/v3fake"
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
+	"odea/connector/internal/v3fake"
 	"odea/shared/apiv3"
 )
 
@@ -259,5 +261,62 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 		"context: not measured yet (first reading pending)"
 	if sCap.Text != want3 {
 		t.Fatalf("capacité serveur oui sans mesure :\nreçu : %q\nattendu : %q", sCap.Text, want3)
+	}
+}
+
+func TestWhoamiJSONAndLogsNeverLeakSessionProof(t *testing.T) {
+	const proof = "proofSecretValue_0123456789ABCDEFabcdef"
+	gr, err := grammar.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessions := apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{v3fake.Session(61, "dalor", "k61")}}
+	var logs []string
+	sv := &Service{
+		API: v3fake.SessionCall(t, func(meth, path string, body any, session int64) (any, error) {
+			if path == "/api/v3/connector/sessions" {
+				return v3fake.JSON(sessions), nil
+			}
+			return v3fake.Reply(t, sheet, pyjson.O("metrics", nil)), nil
+		}),
+		Machine: fakeMachine{},
+		Grammar: gr,
+		Journal: func(m string) { logs = append(logs, m) },
+	}
+	type jsonWireRequest struct {
+		V       int64             `json:"v"`
+		Command string            `json:"command"`
+		Args    commandArgs       `json:"args"`
+		JSON    bool              `json:"json"`
+		Hints   map[string]string `json:"hints,omitempty"`
+	}
+	for _, asJSON := range []bool{false, true} {
+		rep := callHandle(t, sv, jsonWireRequest{
+			V:       int64(gr.Protocol),
+			Command: "whoami",
+			Args:    commandArgs{},
+			JSON:    asJSON,
+			Hints:   map[string]string{"ODEA_SESSION_ID": "61", "ODEA_SESSION_PROOF": proof},
+		}, 0, false)
+		raw, _ := json.Marshal(rep)
+		if strings.Contains(string(raw), proof) {
+			t.Fatalf("whoami (json=%v) leaked ODEA_SESSION_PROOF: %s", asJSON, raw)
+		}
+	}
+	errRep := callHandle(t, sv, jsonWireRequest{
+		V:       int64(gr.Protocol),
+		Command: "whoami",
+		Args:    commandArgs{},
+		JSON:    true,
+		Hints:   map[string]string{"ODEA_SESSION_ID": "999", "ODEA_SESSION_PROOF": proof},
+	}, 0, false)
+	rawErr, _ := json.Marshal(errRep)
+	if strings.Contains(string(rawErr), proof) {
+		t.Fatalf("whoami error leaked ODEA_SESSION_PROOF: %s", rawErr)
+	}
+	for _, l := range logs {
+		if strings.Contains(l, proof) {
+			t.Fatalf("service journal leaked ODEA_SESSION_PROOF: %s", l)
+		}
 	}
 }

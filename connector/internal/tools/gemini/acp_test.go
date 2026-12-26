@@ -2568,3 +2568,43 @@ func TestACPRunawayAndFailedEOSGuard(t *testing.T) {
 		}
 	})
 }
+
+func TestSessionProofInACPEnv(t *testing.T) {
+	const proof = "gemini-proof-value-1"
+	for _, withProof := range []bool{true, false} {
+		a := trialAgent(t)
+		repo := filepath.Join(a.home, "repo")
+		if err := os.MkdirAll(repo, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		bin := filepath.Join(a.home, "agy")
+		if err := os.WriteFile(bin, []byte("agy"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		a.candidates = func() []string { return []string{bin} }
+		a.gitRoot = func(string) string { return repo }
+		a.workRoot = func(string) string { return repo }
+		a.WireTrust(func(d string) bool { return d == repo })
+		a.WireApproval(func(d string) bool { return d == repo })
+		a.WireDeclaration(func(sig contract.Signal) (contract.Declared, error) {
+			return contract.Declared{SessionID: 3581, Code: "demo", Welcome: "Welcome"}, nil
+		})
+		if withProof {
+			a.WireSessionProof(func(tool, key string, sid int64) string {
+				if tool == Tool && key != "" && sid == 3581 {
+					return proof
+				}
+				return ""
+			})
+		}
+		srv := &memoryACPServer{createdSession: "aaaaaaaa-1111-2222-3333-000000000001"}
+		a.buildACP = srv.plug
+		if _, err := a.Launch(contract.Launch{Binary: bin, Folder: repo, Instruction: "hi"}); err != nil {
+			t.Fatalf("Launch: %v", err)
+		}
+		a.jobs.Wait()
+		if got := slices.Contains(srv.receivedEnv, "ODEA_SESSION_PROOF="+proof); got != withProof {
+			t.Fatalf("acp withProof=%v: hasProof=%v env=%v", withProof, got, srv.receivedEnv)
+		}
+	}
+}

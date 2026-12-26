@@ -150,7 +150,7 @@ func (a *Agent) planBatch(key string, file []entry) (plan batchPlan, outcome int
 	if err != nil {
 		return batchPlan{}, a.refused(key, err), false
 	}
-	sup := identity(&id)
+	sup := a.identity(&id)
 	if id.Model != "" && !caps.ModelFlag {
 		sup = append(sup, [2]string{"VIBE_ACTIVE_MODEL", id.Model})
 	}

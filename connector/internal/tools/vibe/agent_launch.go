@@ -116,7 +116,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	turn.Invite = prompt
 	turn.OutputDir = outputDir
 	argv, _ := VibeCommand(a.goos, bin, turn)
-	sup := append(identity(c), [2]string{"ODEA_VIBE_JOB", job})
+	sup := append(a.identity(c), [2]string{"ODEA_VIBE_JOB", job})
 	if model != "" {
 		sup = append(sup, [2]string{"VIBE_ACTIVE_MODEL", model})
 	}
@@ -165,10 +165,18 @@ func (a *Agent) declareLaunch(declare func(contract.Signal) (contract.Declared, 
 	return c, d, nil
 }
 
-func identity(c *conversation) [][2]string {
+func (a *Agent) identity(c *conversation) [][2]string {
 	out := [][2]string{{"ODEA_SESSION_ID", fmt.Sprint(c.SID)}}
 	if c.Code != "" {
 		out = append(out, [2]string{"ODEA_SESSION_CODE", c.Code})
+	}
+	a.mu.Lock()
+	readProof := a.sessionProof
+	a.mu.Unlock()
+	if readProof != nil {
+		if proof := readProof(Tool, c.Key, c.SID); proof != "" {
+			out = append(out, [2]string{"ODEA_SESSION_PROOF", proof})
+		}
 	}
 	return out
 }

@@ -204,6 +204,9 @@ func wireToolsToConnector(c *connector.Connector, welcome *delivery.Welcome) {
 		if f, ok := o.(contract.WelcomeSheetByConnector); ok {
 			f.WireWelcomeSheet(welcome.ReadWelcomeSheet)
 		}
+		if p, ok := o.(contract.SessionProofByConnector); ok {
+			p.WireSessionProof(c.SessionProof)
+		}
 	}
 }
 

@@ -41,10 +41,22 @@ func DeclareLaunch[C BaseConv](c *Core[C], job, root string, l contract.Launch, 
 }
 
 // Identity: the Odea session identity a turn's process carries.
-func Identity[C BaseConv](cv C) [][2]string {
-	out := [][2]string{{"ODEA_SESSION_ID", fmt.Sprint(cv.SpineSID())}}
+func Identity[C BaseConv](c *Core[C], cv C) [][2]string {
+	sid := cv.SpineSID()
+	out := [][2]string{{"ODEA_SESSION_ID", fmt.Sprint(sid)}}
 	if code := cv.SpineCode(); code != "" {
 		out = append(out, [2]string{"ODEA_SESSION_CODE", code})
+	}
+	if c != nil {
+		c.Mu.Lock()
+		readProof := c.SessionProof
+		tool := c.Tool
+		c.Mu.Unlock()
+		if readProof != nil {
+			if proof := readProof(tool, cv.SpineKey(), sid); proof != "" {
+				out = append(out, [2]string{"ODEA_SESSION_PROOF", proof})
+			}
+		}
 	}
 	return out
 }

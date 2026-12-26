@@ -3,6 +3,7 @@ package dsh
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -444,5 +445,55 @@ func TestReadTokensWithCacheWrite(t *testing.T) {
 	tok2, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c2.Key})
 	if err != nil || tok2 == nil || tok2.WithCacheWrite || tok2.CacheWrite != 0 {
 		t.Fatalf("expected WithCacheWrite=false when omitted, got %+v err=%v", tok2, err)
+	}
+}
+
+func TestSessionProofInLaunchAndResumeEnv(t *testing.T) {
+	t.Parallel()
+	const proof = "dsh-proof-value-1"
+	for _, withProof := range []bool{true, false} {
+		a, _ := newTestAgent(t)
+		a.WireAccountProvider("deepseek")
+		a.readRoutes = func() map[string]bool { return map[string]bool{"deepseek": true} }
+		repo := filepath.Join(a.Home, "repo")
+		if err := os.MkdirAll(repo, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if withProof {
+			a.WireSessionProof(func(tool, key string, sid int64) string {
+				if tool == Tool && key != "" && sid == 7 {
+					return proof
+				}
+				return ""
+			})
+		}
+		var launchEnv []string
+		orig := a.LaunchFile
+		a.LaunchFile = func(argv []string, folder string, env []string, output, errs string) (currentTurn, error) {
+			launchEnv = append([]string(nil), env...)
+			return orig(argv, folder, env, output, errs)
+		}
+		sl, err := a.Launch(contract.Launch{
+			Folder:      repo,
+			Env:         map[string]string{"DEEPSEEK_API_KEY": "k"},
+			Instruction: "hi",
+		})
+		if err != nil {
+			t.Fatalf("Launch: %v", err)
+		}
+		a.Mu.Lock()
+		c := a.Convs[sl.SessionKey]
+		a.Mu.Unlock()
+		<-c.FirstDone
+		if got := slices.Contains(launchEnv, "ODEA_SESSION_PROOF="+proof); got != withProof {
+			t.Fatalf("launch withProof=%v: hasProof=%v", withProof, got)
+		}
+		prep, outcome, ok := a.prepareTurn(sl.SessionKey, []turnspine.Entry{{ID: "m1", Thread: "1", Text: "next"}})
+		if !ok {
+			t.Fatalf("prepareTurn failed: outcome=%d", outcome)
+		}
+		if got := slices.Contains(prep.Env, "ODEA_SESSION_PROOF="+proof); got != withProof {
+			t.Fatalf("resume withProof=%v: hasProof=%v", withProof, got)
+		}
 	}
 }

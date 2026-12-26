@@ -158,10 +158,18 @@ func (a *Agent) declareLaunch(declare func(contract.Signal) (contract.Declared, 
 
 // identity: the Odea identity of a turn of the conversation, and its job for
 // agy's hooks (`ODEA_GEMINI_JOB`, read by `odea cale gemini`).
-func identity(c *conversation) [][2]string {
+func (a *Agent) identity(c *conversation) [][2]string {
 	out := [][2]string{{"ODEA_SESSION_ID", fmt.Sprint(c.SID)}}
 	if c.Code != "" {
 		out = append(out, [2]string{"ODEA_SESSION_CODE", c.Code})
+	}
+	a.mu.Lock()
+	readProof := a.sessionProof
+	a.mu.Unlock()
+	if readProof != nil {
+		if proof := readProof(Tool, c.Key, c.SID); proof != "" {
+			out = append(out, [2]string{"ODEA_SESSION_PROOF", proof})
+		}
 	}
 	job := c.Job
 	if job == "" {

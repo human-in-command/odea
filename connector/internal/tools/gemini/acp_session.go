@@ -189,7 +189,7 @@ func (a *Agent) startACPEngine(c *conversation, bin, folder, role string, args [
 	a.mu.Lock()
 	idSnap := *c
 	a.mu.Unlock()
-	sup := identity(&idSnap)
+	sup := a.identity(&idSnap)
 	cfg := acpConfig{
 		Key:    c.Key,
 		Binary: bin,

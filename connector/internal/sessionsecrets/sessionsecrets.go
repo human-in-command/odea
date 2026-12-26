@@ -194,6 +194,28 @@ func (s *Store) BySession(session int64) (Entry, bool, error) {
 	return Entry{}, false, nil
 }
 
+func (s *Store) Proof(tool, key string, session int64) (Secret, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	es, err := load(s.cfg.Path)
+	if err != nil {
+		return "", false, err
+	}
+	if tool != "" && key != "" {
+		if i := find(es, tool, key); i >= 0 && es[i].Proof != "" {
+			return Secret(es[i].Proof), true, nil
+		}
+	}
+	if session > 0 {
+		for _, e := range es {
+			if e.Session == session && e.Proof != "" {
+				return Secret(e.Proof), true, nil
+			}
+		}
+	}
+	return "", false, nil
+}
+
 func (s *Store) Touch(session int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

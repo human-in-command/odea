@@ -61,23 +61,24 @@ type Agent struct {
 	conf    *config.ToolConfig
 	goos    string
 	// Replaceable by tests.
-	candidates  func() []string
-	gitRoot     func(string) string
-	workRoot    func(string) string
-	start       func(argv []string, folder string, env []string) (currentTurn, error)
-	launchFile  func(argv []string, folder string, env []string, output, errs string) (currentTurn, error)
-	offService  func(cmd []string, unit string) []string
-	scopes      machine.Scopes
-	readCaps    func(bin string) cliCaps
-	getenv      func(string) string
-	turnsFolder string
-	followStep  time.Duration
-	fileState   string
-	home        string
-	declare     func(sig contract.Signal) (contract.Declared, error)
-	sheet       func(sid int64, short bool) (string, error)
-	trust       func(folder string) bool
-	checked     func(repo string) bool
+	candidates   func() []string
+	gitRoot      func(string) string
+	workRoot     func(string) string
+	start        func(argv []string, folder string, env []string) (currentTurn, error)
+	launchFile   func(argv []string, folder string, env []string, output, errs string) (currentTurn, error)
+	offService   func(cmd []string, unit string) []string
+	scopes       machine.Scopes
+	readCaps     func(bin string) cliCaps
+	getenv       func(string) string
+	turnsFolder  string
+	followStep   time.Duration
+	fileState    string
+	home         string
+	declare      func(sig contract.Signal) (contract.Declared, error)
+	sessionProof func(tool, key string, sid int64) string
+	sheet        func(sid int64, short bool) (string, error)
+	trust        func(folder string) bool
+	checked      func(repo string) bool
 
 	jobs sync.WaitGroup
 
@@ -189,6 +190,12 @@ func (a *Agent) AddFields(contract.Signal) contract.ToolFields { return contract
 func (a *Agent) WireDeclaration(f func(sig contract.Signal) (contract.Declared, error)) {
 	a.mu.Lock()
 	a.declare = f
+	a.mu.Unlock()
+}
+
+func (a *Agent) WireSessionProof(read func(tool, key string, sid int64) string) {
+	a.mu.Lock()
+	a.sessionProof = read
 	a.mu.Unlock()
 }
 

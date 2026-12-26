@@ -380,7 +380,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	turn.Invite = prompt
 	argv, _ := OpenCodeCommand(a.Goos, bin, turn)
 	argv = a.withServer(argv, turn.Modern)
-	sup := append(turnspine.Identity(c), [2]string{"ODEA_OPENCODE_JOB", job})
+	sup := append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_OPENCODE_JOB", job})
 	launchEnv := a.turnEnv(env, l.Role, sup...)
 	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, launchEnv, ""); err != nil {
 		return nil, err

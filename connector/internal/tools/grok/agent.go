@@ -338,7 +338,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		a.Persist()
 		return nil, contract.NewRefusal("%v", err)
 	}
-	sup := append(turnspine.Identity(c), [2]string{"ODEA_GROK_JOB", job})
+	sup := append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_GROK_JOB", job})
 	env := l.Env
 	if len(env) == 0 {
 		env = a.confEnv()

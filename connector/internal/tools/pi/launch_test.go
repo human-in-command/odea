@@ -3,6 +3,7 @@ package pi
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -177,5 +178,52 @@ func TestLaunchConversationStartsWithBriefAcknowledged(t *testing.T) {
 	}
 	if got := a.newConv("pi-1-2", a.Home, contract.Launch{}, "", "").SpineAcks(); len(got) != 0 {
 		t.Fatalf("no brief, acks = %v", got)
+	}
+}
+
+func TestSessionProofInLaunchAndResumeEnv(t *testing.T) {
+	t.Parallel()
+	const proof = "pi-proof-value-1"
+	for _, withProof := range []bool{true, false} {
+		a, _ := newTestAgent(t)
+		a.readAuth = func() map[string]bool { return map[string]bool{"ep0": true} }
+		repo := filepath.Join(a.Home, "repo")
+		if withProof {
+			a.WireSessionProof(func(tool, key string, sid int64) string {
+				if tool == Tool && key != "" && sid == 7 {
+					return proof
+				}
+				return ""
+			})
+		}
+		var launchEnv []string
+		orig := a.LaunchFile
+		a.LaunchFile = func(argv []string, folder string, env []string, output, errs string) (currentTurn, error) {
+			launchEnv = append([]string(nil), env...)
+			return orig(argv, folder, env, output, errs)
+		}
+		launched, err := a.Launch(contract.Launch{
+			Folder:      repo,
+			Provider:    "local",
+			Model:       "ep0/demo-7b",
+			Instruction: "say hello",
+		})
+		if err != nil {
+			t.Fatalf("Launch: %v", err)
+		}
+		a.Mu.Lock()
+		c := a.Convs[launched.SessionKey]
+		a.Mu.Unlock()
+		<-c.FirstDone
+		if got := slices.Contains(launchEnv, "ODEA_SESSION_PROOF="+proof); got != withProof {
+			t.Fatalf("launch withProof=%v: hasProof=%v", withProof, got)
+		}
+		prep, outcome, ok := a.prepareTurn(launched.SessionKey, []turnspine.Entry{{ID: "m1", Thread: "t1", Text: "hi"}})
+		if !ok {
+			t.Fatalf("prepareTurn failed: outcome=%d", outcome)
+		}
+		if got := slices.Contains(prep.Env, "ODEA_SESSION_PROOF="+proof); got != withProof {
+			t.Fatalf("resume withProof=%v: hasProof=%v", withProof, got)
+		}
 	}
 }

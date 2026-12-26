@@ -3,6 +3,7 @@ package opencode
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -110,4 +111,71 @@ func TestLaunchBriefNotDeliveredTwiceWhenStreamRacesDeclareAndEntries(t *testing
 		t.Fatalf("entered = %v, want [197746] so server acknowledges it", got)
 	}
 	_ = res
+}
+
+func TestSessionProofInLaunchAndResumeEnv(t *testing.T) {
+	t.Parallel()
+	const proof = "opencode-proof-value-1"
+	for _, withProof := range []bool{true, false} {
+		dir := t.TempDir()
+		bin := filepath.Join(dir, "opencode")
+		if err := os.WriteFile(bin, []byte("opencode"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		repo := filepath.Join(dir, "repo")
+		if err := os.MkdirAll(repo, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		a := newTestAgent()
+		a.Home = dir
+		a.TurnsFolder = filepath.Join(dir, "turns")
+		a.FileState = filepath.Join(dir, "opencode.json")
+		a.Trust = func(string) bool { return true }
+		a.Checked = func(string) bool { return true }
+		a.Candidates = func() []string { return []string{bin} }
+		a.OffService = func(cmd []string, _ string) []string { return cmd }
+		a.readModels = func(string, string) (string, error) { return zenVerbose, nil }
+		a.GitRoot = func(string) string { return repo }
+		a.WorkRoot = func(string) string { return repo }
+		a.Declare = func(sig contract.Signal) (contract.Declared, error) {
+			return contract.Declared{SessionID: 42, Code: "demo", Welcome: "welcome"}, nil
+		}
+		if withProof {
+			a.WireSessionProof(func(tool, key string, sid int64) string {
+				if tool == Tool && key != "" && sid == 42 {
+					return proof
+				}
+				return ""
+			})
+		}
+		var launchEnv []string
+		a.Start = func(_ []string, _ string, env []string) (currentTurn, error) {
+			launchEnv = append([]string(nil), env...)
+			return newFakeTurn(`{"type":"step_finish","sessionID":"ses_fast123456","part":{"reason":"stop","tokens":{"input":1,"output":1}}}`, nil), nil
+		}
+		sl, err := a.Launch(contract.Launch{
+			Binary:      bin,
+			Folder:      repo,
+			Instruction: "hi",
+			Model:       "opencode/zen-free",
+		})
+		if err != nil {
+			t.Fatalf("Launch: %v", err)
+		}
+		a.Jobs.Wait()
+		if got := slices.Contains(launchEnv, "ODEA_SESSION_PROOF="+proof); got != withProof {
+			t.Fatalf("launch withProof=%v: hasProof=%v", withProof, got)
+		}
+		a.Mu.Lock()
+		c := a.Convs[sl.SessionKey]
+		c.Conversation = "ses_fast123456"
+		a.Mu.Unlock()
+		prep, outcome, ok := a.prepareTurn(sl.SessionKey, []turnspine.Entry{{ID: "m1", Thread: "1", Text: "next"}})
+		if !ok {
+			t.Fatalf("prepareTurn failed: outcome=%d", outcome)
+		}
+		if got := slices.Contains(prep.Env, "ODEA_SESSION_PROOF="+proof); got != withProof {
+			t.Fatalf("resume withProof=%v: hasProof=%v", withProof, got)
+		}
+	}
 }

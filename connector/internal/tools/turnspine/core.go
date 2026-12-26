@@ -39,9 +39,10 @@ type Core[C BaseConv] struct {
 	FollowStep  time.Duration
 	Discarded   []string // env prefixes dropped from every turn
 
-	Declare func(contract.Signal) (contract.Declared, error)
-	Trust   func(folder string) bool
-	Checked func(repo string) bool
+	Declare      func(contract.Signal) (contract.Declared, error)
+	SessionProof func(tool, key string, sid int64) string
+	Trust        func(folder string) bool
+	Checked      func(repo string) bool
 
 	AccountProvider string
 	OnPlan          func(provider, window string, resumed time.Time, detail string)
@@ -98,6 +99,12 @@ func NewCore[C BaseConv](tool string, m contract.Machine, conf *config.ToolConfi
 
 func (c *Core[C]) SpineLock()   { c.Mu.Lock() }
 func (c *Core[C]) SpineUnlock() { c.Mu.Unlock() }
+
+func (c *Core[C]) WireSessionProof(read func(tool, key string, sid int64) string) {
+	c.Mu.Lock()
+	c.SessionProof = read
+	c.Mu.Unlock()
+}
 
 func (c *Core[C]) SpineJournal(f string, x ...any) {
 	if c.Journal != nil {

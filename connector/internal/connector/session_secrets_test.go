@@ -250,3 +250,47 @@ func TestSessionSecret401RefusalsDoNotWakeUpdateLoop(t *testing.T) {
 		}
 	}
 }
+
+func TestConnectorSessionProofAndRedactedErrors(t *testing.T) {
+	storePath := filepath.Join(t.TempDir(), "state", "session_secrets.json")
+	store := sessionsecrets.Open(sessionsecrets.Config{
+		Path: storePath,
+		Now:  func() time.Time { return time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC) },
+		Rand: &secretTestRand{},
+	})
+	if _, err := store.Prepare("pi", "pi-job-1"); err != nil {
+		t.Fatal(err)
+	}
+	entry, ok, err := store.ByKey("pi", "pi-job-1")
+	if err != nil || !ok || entry.Proof.Empty() {
+		t.Fatalf("entry missing proof: ok=%v err=%v", ok, err)
+	}
+	var logs []string
+	c := New(&config.MachineConfig{URL: "memory://odea.invalid"}, "tok", machine.LocalePath(), func(m string) {
+		logs = append(logs, m)
+	})
+	if got := c.SessionProof("pi", "pi-job-1", 0); got != "" {
+		t.Fatalf("nil Secrets returned %q", got)
+	}
+	c.Secrets = store
+	if got := c.SessionProof("pi", "pi-job-1", 0); got != entry.Proof.Reveal() {
+		t.Fatalf("SessionProof = %q, want stored proof", got)
+	}
+	if got := c.SessionProof("pi", "missing", 99); got != "" {
+		t.Fatalf("missing entry returned %q", got)
+	}
+	if err := os.WriteFile(storePath, []byte(`{"version":1,"broken":"`+entry.Proof.Reveal()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.SessionProof("pi", "pi-job-1", 0); got != "" {
+		t.Fatalf("corrupt store returned %q", got)
+	}
+	if len(logs) == 0 {
+		t.Fatal("expected safe log line on unreadable store")
+	}
+	for _, l := range logs {
+		if strings.Contains(l, entry.Proof.Reveal()) || strings.Contains(l, "broken") {
+			t.Fatalf("log leaked secret or content: %s", l)
+		}
+	}
+}

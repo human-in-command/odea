@@ -193,7 +193,7 @@ func TestShimDeliveryMidTurnAndSubagent(t *testing.T) {
 	a.retain(c)
 
 	// identite carries ODEA_GEMINI_JOB for all turns (first and resumes).
-	id := identity(c)
+	id := a.identity(c)
 	if !slices.Contains(id, [2]string{"ODEA_GEMINI_JOB", job}) || !slices.Contains(id, [2]string{"ODEA_SESSION_CODE", "jopor"}) {
 		t.Fatalf("identite incomplète : %v", id)
 	}

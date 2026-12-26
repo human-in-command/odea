@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -525,5 +526,70 @@ func TestMemorizeKeepsFingerprintOfNewAgentStart(t *testing.T) {
 	}
 	if turnspine.SameTurn(turn, ev) != true {
 		t.Fatal("the in-memory turn is not the persisted one")
+	}
+}
+
+func TestSessionProofInLaunchAndResumeEnv(t *testing.T) {
+	t.Parallel()
+	const proof = "cursor-proof-value-1"
+	for _, withProof := range []bool{true, false} {
+		tmp := t.TempDir()
+		repo := filepath.Join(tmp, "repo")
+		if err := os.MkdirAll(repo, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		bin := filepath.Join(tmp, "cursor-agent")
+		if err := os.WriteFile(bin, []byte("cursor-agent"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		a := NewAgent(&fakeMachine{name: "linux"}, nil, nil)
+		a.Home = tmp
+		a.attachments = tmp
+		a.cursorFolder = filepath.Join(tmp, "cursor-home", ".cursor")
+		a.FileState = filepath.Join(tmp, "state.json")
+		a.TurnsFolder = filepath.Join(tmp, "turns")
+		a.Convs, a.ByJob = map[string]*conversation{}, map[string]*conversation{}
+		a.Candidates = func() []string { return []string{bin} }
+		a.GitRoot = func(string) string { return repo }
+		a.WorkRoot = func(string) string { return repo }
+		a.Trust = func(string) bool { return true }
+		a.Checked = func(string) bool { return true }
+		a.OffService = nil
+		a.Declare = func(sig contract.Signal) (contract.Declared, error) {
+			return contract.Declared{SessionID: 42, Code: "demo", Welcome: "Welcome"}, nil
+		}
+		if withProof {
+			a.WireSessionProof(func(tool, key string, sid int64) string {
+				if tool == AgentTool && key != "" && sid == 42 {
+					return proof
+				}
+				return ""
+			})
+		}
+		var launchEnv []string
+		a.LaunchFile = nil
+		a.Start = func(_ []string, _ string, env []string) (turnspine.Turn, error) {
+			launchEnv = append([]string(nil), env...)
+			return newFakeTurn(pongResult, nil, ""), nil
+		}
+		sl, err := a.Launch(contract.Launch{Binary: bin, Folder: repo, Instruction: "hi"})
+		if err != nil {
+			t.Fatalf("Launch: %v", err)
+		}
+		a.Jobs.Wait()
+		if got := slices.Contains(launchEnv, "ODEA_SESSION_PROOF="+proof); got != withProof {
+			t.Fatalf("launch withProof=%v: hasProof=%v env=%v", withProof, got, launchEnv)
+		}
+		a.Mu.Lock()
+		c := a.Convs[sl.SessionKey]
+		c.Conversation = agentKey
+		a.Mu.Unlock()
+		prep, outcome, ok := a.prepareTurn(sl.SessionKey, []turnspine.Entry{{ID: "m1", Thread: "1", Text: "next"}})
+		if !ok {
+			t.Fatalf("prepareTurn failed: outcome=%d", outcome)
+		}
+		if got := slices.Contains(prep.Env, "ODEA_SESSION_PROOF="+proof); got != withProof {
+			t.Fatalf("resume withProof=%v: hasProof=%v env=%v", withProof, got, prep.Env)
+		}
 	}
 }

@@ -356,7 +356,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	turn.Invite = prompt
 	argv, sup, _ := AgentCommand(a.Goos, bin, turn)
-	sup = append(sup, turnspine.Identity(c)...)
+	sup = append(sup, turnspine.Identity(&a.Core, c)...)
 	sup = append(sup, [2]string{"ODEA_CURSOR_JOB", job}, [2]string{turnKeyVar, job})
 	sup = append(sup, mcpEnv...)
 	a.tightenCursor() // at spawn, before the turn

@@ -17,6 +17,7 @@ import (
 	"odea/connector/internal/machine"
 	"odea/connector/internal/sessionsecrets"
 	"odea/connector/internal/state"
+	"odea/connector/internal/tools"
 	"odea/connector/internal/update"
 	"odea/connector/internal/version"
 )
@@ -262,5 +263,41 @@ func TestServiceDeliveryWiresSecretsAndUpdateTrial(t *testing.T) {
 	}
 	if welcome.UpdateOnTrial() {
 		t.Fatal("expected trial to end after MarkReady")
+	}
+}
+
+type proofCheckTool struct {
+	contract.Tool
+	read func(tool, key string, sid int64) string
+}
+
+func (*proofCheckTool) Name() string { return "proof-check" }
+
+func (p *proofCheckTool) WireSessionProof(f func(tool, key string, sid int64) string) { p.read = f }
+
+func TestWireToolsToConnectorWiresSessionProof(t *testing.T) {
+	ch := state.For(t.TempDir(), "linux")
+	store := sessionsecrets.Open(sessionsecrets.Config{Path: ch.Secrets})
+	if _, err := store.Prepare("pi", "pi-wire-1"); err != nil {
+		t.Fatal(err)
+	}
+	entry, _, _ := store.ByKey("pi", "pi-wire-1")
+	c := connector.New(&config.MachineConfig{URL: "memory://odea.invalid"}, "tok", machine.LocalePath(), func(string) {})
+	c.Secrets = store
+	custom := &proofCheckTool{}
+	c.Tools = append(tools.All(machine.LocalePath(), nil, nil), custom)
+	noDelivery := false
+	_, welcome, _ := serviceDelivery(c, &config.MachineConfig{Delivery: &noDelivery}, ch, func(string) {})
+	wireToolsToConnector(c, welcome)
+	if custom.read == nil || custom.read("pi", "pi-wire-1", 0) != entry.Proof.Reveal() {
+		t.Fatal("wireToolsToConnector did not wire SessionProofByConnector")
+	}
+	for _, o := range c.Tools {
+		switch o.Name() {
+		case "cursor-agent", "dsh", "gemini", "grok", "opencode", "pi", "vibe":
+			if _, ok := o.(contract.SessionProofByConnector); !ok {
+				t.Fatalf("%s does not implement contract.SessionProofByConnector", o.Name())
+			}
+		}
 	}
 }

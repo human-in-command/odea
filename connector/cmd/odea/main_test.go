@@ -263,3 +263,16 @@ func TestPingAndCommandQueryWireFormat(t *testing.T) {
 		t.Fatalf("commandQuery without tmp = %s, want %s", withoutTmpRaw, wantWithoutTmp)
 	}
 }
+
+func TestSessionHintsIncludesSessionProof(t *testing.T) {
+	g, err := grammar.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ODEA_SESSION_ID", "61")
+	t.Setenv("ODEA_SESSION_PROOF", "proof-abc_123-XYZ")
+	hints := sessionHints(g)
+	if hints["ODEA_SESSION_ID"] != "61" || hints["ODEA_SESSION_PROOF"] != "proof-abc_123-XYZ" {
+		t.Fatalf("sessionHints = %v", hints)
+	}
+}

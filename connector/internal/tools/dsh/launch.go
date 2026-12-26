@@ -128,7 +128,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	turn.Invite = prompt
 	argv, _ := DshCommand(a.Goos, bin, turn)
-	finalEnv, rerr := a.routeEnv(a.turnEnv(env0, l.Role, append(turnspine.Identity(c), [2]string{"ODEA_DSH_JOB", job})...), provider)
+	finalEnv, rerr := a.routeEnv(a.turnEnv(env0, l.Role, append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_DSH_JOB", job})...), provider)
 	if rerr != nil {
 		return nil, rerr
 	}

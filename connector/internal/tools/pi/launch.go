@@ -94,7 +94,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	turn.Invite = prompt
 	argv, promptFile, _ := a.turnArgvAndPrompt(a.Goos, bin, turn, job)
-	sup := append(turnspine.Identity(c), [2]string{"ODEA_PI_JOB", job})
+	sup := append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_PI_JOB", job})
 	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, turnspine.TurnEnv(&a.Core, env, l.Role, sup...), promptFile); err != nil {
 		return nil, err
 	}

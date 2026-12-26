@@ -1165,3 +1165,70 @@ func TestCatalogWiredWindowsAndFallback(t *testing.T) {
 		t.Fatalf("family windowOf(grok-4.6-beta) = %d, want 256000", w)
 	}
 }
+
+func TestSessionProofInLaunchAndResumeEnv(t *testing.T) {
+	t.Parallel()
+	const proof = "grok-proof-value-1"
+	for _, withProof := range []bool{true, false} {
+		dir := t.TempDir()
+		repo := filepath.Join(dir, "repo")
+		if err := os.MkdirAll(repo, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		bin := filepath.Join(dir, "grok")
+		if err := os.WriteFile(bin, []byte("grok"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(dir, ".grok"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, ".grok", "config.toml"), []byte(hardenedConfigTOML), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		a := newTestAgent()
+		a.Home = dir
+		a.TurnsFolder = filepath.Join(dir, "turns")
+		a.FileState = filepath.Join(dir, "grok.json")
+		a.Candidates = func() []string { return []string{bin} }
+		a.GitRoot = func(string) string { return repo }
+		a.WorkRoot = func(string) string { return repo }
+		a.Trust = func(string) bool { return true }
+		a.Checked = func(string) bool { return true }
+		a.OffService = nil
+		a.Declare = func(sig contract.Signal) (contract.Declared, error) {
+			return contract.Declared{SessionID: 42, Code: "demo", Welcome: "Welcome"}, nil
+		}
+		if withProof {
+			a.WireSessionProof(func(tool, key string, sid int64) string {
+				if tool == Tool && key != "" && sid == 42 {
+					return proof
+				}
+				return ""
+			})
+		}
+		var launchEnv []string
+		a.Start = func(_ []string, _ string, env []string) (currentTurn, error) {
+			launchEnv = append([]string(nil), env...)
+			return newFakeTurn(streamOK, "", nil), nil
+		}
+		sl, err := a.Launch(contract.Launch{Binary: bin, Folder: repo, Instruction: "hi"})
+		if err != nil {
+			t.Fatalf("Launch: %v", err)
+		}
+		a.Jobs.Wait()
+		if got := slices.Contains(launchEnv, "ODEA_SESSION_PROOF="+proof); got != withProof {
+			t.Fatalf("launch withProof=%v: hasProof=%v", withProof, got)
+		}
+		a.Mu.Lock()
+		c := a.Convs[sl.SessionKey]
+		c.Conversation = testUUID
+		a.Mu.Unlock()
+		prep, outcome, ok := a.prepareTurn(sl.SessionKey, []turnspine.Entry{{ID: "m1", Thread: "1", Text: "next"}})
+		if !ok {
+			t.Fatalf("prepareTurn failed: outcome=%d", outcome)
+		}
+		if got := slices.Contains(prep.Env, "ODEA_SESSION_PROOF="+proof); got != withProof {
+			t.Fatalf("resume withProof=%v: hasProof=%v", withProof, got)
+		}
+	}
+}

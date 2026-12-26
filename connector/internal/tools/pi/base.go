@@ -103,7 +103,7 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	if err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
-	env := turnspine.TurnEnv(&a.Core, turnspine.ConfEnv(&a.Core), id.Role, turnspine.Identity(&id)...)
+	env := turnspine.TurnEnv(&a.Core, turnspine.ConfEnv(&a.Core), id.Role, turnspine.Identity(&a.Core, &id)...)
 	if err := a.checkGlobalMCP(env); err != nil {
 		if promptFile != "" {
 			_ = os.Remove(promptFile)

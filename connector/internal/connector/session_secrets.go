@@ -24,6 +24,21 @@ func (c *Connector) sessionSecret(session int64) apiv3.SessionSecret {
 	return apiv3.SessionSecret(entry.Current.Reveal())
 }
 
+func (c *Connector) SessionProof(tool, key string, session int64) string {
+	if c.Secrets == nil {
+		return ""
+	}
+	proof, ok, err := c.Secrets.Proof(tool, key, session)
+	if err != nil {
+		c.Journal(fmt.Sprintf("session secrets: proof read failed (%v)", err))
+		return ""
+	}
+	if !ok || proof.Empty() {
+		return ""
+	}
+	return proof.Reveal()
+}
+
 func (c *Connector) PurgeSessionSecrets() {
 	if c.Secrets == nil {
 		return

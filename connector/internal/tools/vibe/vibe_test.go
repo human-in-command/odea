@@ -667,3 +667,76 @@ func TestReadTokensWithRequests(t *testing.T) {
 		t.Fatalf("expected Requests=2 WithRequests=true WithCacheWrite=false, got %+v err=%v", tok2, err)
 	}
 }
+
+func TestSessionProofInLaunchAndResumeEnv(t *testing.T) {
+	t.Parallel()
+	const proof = "vibe-proof-value-1"
+	for _, withProof := range []bool{true, false} {
+		tmp := t.TempDir()
+		repo := filepath.Join(tmp, "repo")
+		if err := os.MkdirAll(repo, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		bin := filepath.Join(tmp, "vibe")
+		if err := os.WriteFile(bin, []byte("vibe"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		a := &Agent{
+			conf:        &config.ToolConfig{},
+			goos:        "linux",
+			home:        filepath.Join(tmp, "home"),
+			fileState:   filepath.Join(tmp, "vibe.json"),
+			turnsFolder: filepath.Join(tmp, "tours"),
+			gitRoot:     func(string) string { return repo },
+			workRoot:    func(string) string { return repo },
+			candidates:  func() []string { return []string{bin} },
+			readCaps:    func(string) cliCaps { return cliCaps{OutputDir: true, ModelFlag: true, ThinkingFlag: true} },
+			getenv:      func(string) string { return "" },
+			trust:       func(string) bool { return true },
+			checked:     func(string) bool { return true },
+			declare: func(sig contract.Signal) (contract.Declared, error) {
+				return contract.Declared{SessionID: 42, Code: "demo", Welcome: "Welcome to Odea"}, nil
+			},
+			convs: map[string]*conversation{},
+			byJob: map[string]*conversation{},
+		}
+		if withProof {
+			a.WireSessionProof(func(tool, key string, sid int64) string {
+				if tool == Tool && key != "" && sid == 42 {
+					return proof
+				}
+				return ""
+			})
+		}
+		var seenEnvs [][]string
+		a.launchFile = func(argv []string, folder string, env []string, output, errs string) (currentTurn, error) {
+			seenEnvs = append(seenEnvs, append([]string(nil), env...))
+			done := make(chan struct{})
+			close(done)
+			return &fakeTurn{done: done, output: streamOK}, nil
+		}
+		sl, err := a.Launch(contract.Launch{Binary: bin, Folder: repo, Instruction: "ping"})
+		if err != nil {
+			t.Fatalf("Launch: %v", err)
+		}
+		a.jobs.Wait()
+		if len(seenEnvs) != 1 {
+			t.Fatalf("launch turns = %d", len(seenEnvs))
+		}
+		if got := slices.Contains(seenEnvs[0], "ODEA_SESSION_PROOF="+proof); got != withProof {
+			t.Fatalf("launch withProof=%v: hasProof=%v", withProof, got)
+		}
+		a.mu.Lock()
+		c := a.convs[sl.SessionKey]
+		c.Conversation = "621d925a-aec2-4cfe-89d7-0eb286c7fa16"
+		a.mu.Unlock()
+		plan, outcome, ok := a.planBatch(sl.SessionKey, []entry{{id: "m1", thread: "1", text: "pong"}})
+		if !ok {
+			t.Fatalf("planBatch failed: outcome=%d", outcome)
+		}
+		resumeEnv := a.turnEnv(a.confEnv(), plan.role, plan.sup)
+		if got := slices.Contains(resumeEnv, "ODEA_SESSION_PROOF="+proof); got != withProof {
+			t.Fatalf("resume withProof=%v: hasProof=%v", withProof, got)
+		}
+	}
+}

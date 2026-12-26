@@ -136,7 +136,7 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		a.SpineJournal("conversation %s: project MCP failed (%v)", key, err)
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
-	sup := append(psEnv, turnspine.Identity(c)...)
+	sup := append(psEnv, turnspine.Identity(&a.Core, c)...)
 	sup = append(sup, [2]string{turnKeyVar, key})
 	sup = append(sup, mcpEnv...)
 	env := a.turnEnv(a.confEnv(), id.SpineRole(), sup)
