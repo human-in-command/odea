@@ -262,8 +262,11 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 		quotaReadable := httpx.BuildQuotaReadableJSON(stored, latestMeasuredByAccount[ta.ID], now)
 		accMachines, mainVal := buildOverviewToolAccountMachines(ta, stored, idx, aliasMachinesByAccount[ta.ID])
 
-		localTo := httpx.LocalMachineFromAccountKey(ta.Key)
-		stableID := ta.Key != "" && localTo == nil && !strings.Contains(ta.Key, ":ancien:")
+		machineNames := make([]string, 0, len(accMachines))
+		for _, m := range accMachines {
+			machineNames = append(machineNames, m.Machine)
+		}
+		stableID, localTo := domain.AccountKeyLocality(ta.Key, machineNames, httpx.DerefStrPtr(mainVal))
 		attachedList := aliasesByAccount[ta.ID]
 		if attachedList == nil {
 			attachedList = make([]overviewAliasJSON, 0)
@@ -318,7 +321,63 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 			Declaration:      cleanDecl,
 		})
 	}
+	applyOverviewAttachSuggestions(now, snap, out)
 	return out
+}
+
+func applyOverviewAttachSuggestions(now time.Time, snap machinesapp.MachinesOverviewSnapshot, out []overviewToolAccountJSON) {
+	if len(out) < 2 {
+		return
+	}
+	rowsByID := make(map[int64]machinesports.OverviewToolAccountRow, len(snap.ToolAccounts))
+	for _, ta := range snap.ToolAccounts {
+		rowsByID[ta.ID] = ta
+	}
+	quotasByID := make(map[int64][]domain.DuplicateQuotaWindow)
+	for _, q := range snap.Quotas {
+		quotasByID[q.ToolAccountID] = append(quotasByID[q.ToolAccountID], domain.DuplicateQuotaWindow{
+			Scope:      q.Scope,
+			Window:     q.WindowName,
+			ResetsAt:   q.ResetsAt,
+			MeasuredAt: q.MeasuredAt,
+		})
+	}
+	candidates := make([]domain.DuplicateAccountCandidate, 0, len(out))
+	idxByID := make(map[int64]int, len(out))
+	for i, acc := range out {
+		idxByID[acc.ID] = i
+		row := rowsByID[acc.ID]
+		machineNames := make([]string, 0, len(acc.Machines))
+		confirmed := false
+		for _, m := range acc.Machines {
+			machineNames = append(machineNames, m.Machine)
+			if m.State == domain.ToolAccountState("confirmed") {
+				confirmed = true
+			}
+		}
+		candidates = append(candidates, domain.DuplicateAccountCandidate{
+			ID:               acc.ID,
+			OwnerUserID:      row.OwnerUserID,
+			Provider:         acc.Provider,
+			Key:              row.Key,
+			EffectiveTier:    acc.EffectiveBillingTier,
+			Suspended:        acc.Suspended,
+			ManualOnly:       acc.ManualOnly,
+			StableIdentifier: acc.StableIdentifier,
+			Machines:         machineNames,
+			MachineConfirmed: confirmed,
+			Quotas:           quotasByID[acc.ID],
+		})
+	}
+	for _, s := range domain.DetectDuplicateAccounts(candidates, now) {
+		if idx, ok := idxByID[s.SourceID]; ok {
+			out[idx].AttachSuggestion = &apiv3.OverviewAttachSuggestion{
+				TargetID:      s.TargetID,
+				MatchedScope:  s.MatchedScope,
+				MatchedWindow: s.MatchedWindow,
+			}
+		}
+	}
 }
 
 func buildOverviewToolAccountMachines(ta machinesports.OverviewToolAccountRow, decl apiv3.Capabilities, idx *machinesOverviewIndexes, aliasMachines map[string]bool) ([]toolAccountMachineEntryJSON, *string) {

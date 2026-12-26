@@ -404,3 +404,30 @@
 
 #view-abonnements .sp-settings { margin-top: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.5rem; }
 #view-abonnements .sp-settings > summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 0.25rem 0; }
+
+#view-abonnements .sp-dup-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border-color: var(--warn);
+  background: var(--panel-2);
+}
+#view-abonnements .sp-dup-hdr {
+  font: 600 12px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--warn-strong);
+}
+#view-abonnements .sp-dup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text);
+}
+#view-abonnements .sp-dup-btn {
+  white-space: nowrap;
+}

@@ -2465,6 +2465,13 @@ export interface Apiv3OverviewAlias {
   set_by: string;
 }
 
+/** Go: odea/shared/apiv3.OverviewAttachSuggestion */
+export interface Apiv3OverviewAttachSuggestion {
+  target_id: number;
+  matched_scope: string;
+  matched_window: string;
+}
+
 /** Go: odea/shared/apiv3.OverviewQuota */
 export interface Apiv3OverviewQuota {
   scope: string;
@@ -2508,6 +2515,7 @@ export interface Apiv3OverviewToolAccount {
   attached: Apiv3OverviewAlias[] | null;
   quotas: Apiv3OverviewQuota[] | null;
   declaration: Record<string, Untyped> | null;
+  attach_suggestion?: Apiv3OverviewAttachSuggestion;
 }
 
 /** Go: odea/shared/apiv3.OwnerlessScope */

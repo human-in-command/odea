@@ -36,6 +36,7 @@ import {
   accountIconKey,
   accountPlanSubtitle,
   accountPrimaryQuota,
+  duplicateMergeSuggestions,
   groupSubscriptionSections,
   mergeQuotaTelemetry,
   noMeterRestLine,
@@ -402,6 +403,41 @@ function wireEscape() {
 }
 
 /**
+ * @param {SubAccount[]} accounts
+ * @param {() => Promise<void>} onReload
+ */
+function duplicateSuggestionsBanner(accounts, onReload) {
+  const suggestions = duplicateMergeSuggestions(accounts);
+  if (!suggestions.length) return null;
+  const msg = h('div', { class: 'inv-msg', role: 'status' });
+  const rows = suggestions.map((s) => {
+    const btn = h('button', {
+      class: 'btn small sp-dup-btn',
+      type: 'button',
+      text: tp('abonnements.dup_merge_btn'),
+    });
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      clear(msg);
+      try {
+        await /** @type {Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/attach'>>} */ (api('POST', `/api/v3/ui/tool-accounts/${s.source.id}/attach`, { to: s.target.id }));
+        await onReload();
+      } catch (e) {
+        btn.disabled = false;
+        if (e.status !== 401) msg.appendChild(errorBox(e));
+      }
+    });
+    return h('div', { class: 'sp-dup-row' },
+      h('span', { text: tp('abonnements.dup_item', { source: s.sourceLabel, target: s.targetLabel, window: s.windowLabel }) }),
+      btn);
+  });
+  return h('section', { class: 'card sp-dup-banner', role: 'region', 'aria-label': tp('abonnements.dup_banner_title') },
+    h('div', { class: 'sp-dup-hdr', text: tp('abonnements.dup_banner_title') }),
+    rows,
+    msg);
+}
+
+/**
  * @param {HTMLElement} el
  * @param {SubAccount[]} accounts
  * @param {PanelView | null} view
@@ -436,6 +472,7 @@ function drawSubscriptions(el, accounts, view, unread = []) {
   };
 
   const mainPane = h('div', { class: 'sp-main-pane' },
+    duplicateSuggestionsBanner(accounts, () => loadSubscriptions()),
     accounts.length ? [
       sectionBlock('abonnements.sec_local', sections.local, accounts, view, { isLocal: true, onSelect }),
       sectionBlock('abonnements.sec_free', sections.free, accounts, view, { onSelect }),

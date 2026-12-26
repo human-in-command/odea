@@ -197,7 +197,7 @@ func (r *MachineRepo) ListOverviewToolAccountAliases(ctx context.Context, platfo
 func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, platformAdmin bool, userID int64) ([]machinesports.OverviewToolAccountRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT id, provider, label, type, billing_tier, COALESCE(billing_tier_override, ''), billing_tier_override_at,
+		SELECT id, owner_user_id, provider, label, type, billing_tier, COALESCE(billing_tier_override, ''), billing_tier_override_at,
 		       COALESCE(preferred_tool, ''), key, capabilities, created_at
 		FROM tool_accounts
 		WHERE ($1::boolean OR owner_user_id = $2)
@@ -212,7 +212,7 @@ func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, platformAdmi
 	for rows.Next() {
 		var row machinesports.OverviewToolAccountRow
 		if err := rows.Scan(
-			&row.ID, &row.Provider, &row.Label, &row.Type, &row.BillingTier,
+			&row.ID, &row.OwnerUserID, &row.Provider, &row.Label, &row.Type, &row.BillingTier,
 			&row.BillingTierOverride, &row.BillingTierOverrideAt, &row.PreferredTool,
 			&row.Key, &row.Capabilities, &row.CreatedAt,
 		); err != nil {
