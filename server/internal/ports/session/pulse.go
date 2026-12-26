@@ -112,3 +112,7 @@ type SessionPulseRepository interface {
 	ListPulseSessionAncestors(ctx context.Context, sessionIDs []int64, platformAdmin bool, userID int64) ([]PulseSessionAncestorRow, error)
 	ListPulseLaunchThreads(ctx context.Context, threadIDs []int64) ([]PulseLaunchThreadRow, error)
 }
+
+type SessionPulseOpenThreadRepository interface {
+	ListPulseCallerOpenThreadSessionIDs(ctx context.Context, userID, agentID, sessionID int64, openSessionIDs []int64) ([]int64, error)
+}

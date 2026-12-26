@@ -2804,6 +2804,8 @@ export interface Apiv3PulseResponse {
   machines: Apiv3PulseMachine[] | null;
   trees: Apiv3PulsePersonTree[] | null;
   scope?: Apiv3PulseScope;
+  scope_project?: string;
+  hidden_listening_sessions?: number;
   window_s: number;
   expire_after_h: number;
   sessions_by_type: Apiv3PulseSessionsByType;

@@ -65,6 +65,10 @@ func (r *sessionPulseStubRepo) ListPulseLaunchThreads(context.Context, []int64) 
 	return nil, nil
 }
 
+func (r *sessionPulseStubRepo) ListPulseCallerOpenThreadSessionIDs(context.Context, int64, int64, int64, []int64) ([]int64, error) {
+	return nil, nil
+}
+
 func TestGetPulseSnapshotEmptyAgentsSkipsSecondaryReads(t *testing.T) {
 	t.Parallel()
 	repo := &sessionPulseStubRepo{}

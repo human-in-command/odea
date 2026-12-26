@@ -29342,6 +29342,8 @@ components:
           type: integer
         has_more:
           type: boolean
+        hidden_listening_sessions:
+          type: integer
         items:
           type:
             - array
@@ -29364,6 +29366,8 @@ components:
             - all
             - default
             - project
+        scope_project:
+          type: string
         sessions_by_type:
           $ref: '#/components/schemas/Apiv3PulseSessionsByType'
         total:

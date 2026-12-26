@@ -87,6 +87,10 @@ func (h *Handler) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 	byMachine := make(map[string]*pulseMachineJSON)
 	machOrder := make([]string, 0)
 	trees := make([]apiv3.PulsePersonTree, 0)
+	var (
+		scopeProject            *string
+		hiddenListeningSessions *int
+	)
 
 	var unreadParts []apiv3.UnreadPart
 	if h.deps.Sessions != nil {
@@ -98,7 +102,14 @@ func (h *Handler) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 		unread := sessionapp.NewUnreadParts(h.deps.Logger)
 		var built pulseBuiltState
 		items, byMachine, machOrder, built = h.assemblePulseItems(r.Context(), actor, contextMode, machineFilter, agentFilter, now, snap, unread)
-		trees = h.assemblePulseTrees(r.Context(), actor, scope, projectFilter, snap, built, unread)
+		treeRes := h.assemblePulseTrees(r.Context(), actor, scope, projectFilter, snap, built, unread)
+		trees = treeRes.Trees
+		if treeRes.Filtered && treeRes.ScopeProject != "" {
+			sp := treeRes.ScopeProject
+			hl := treeRes.HiddenListeningSessions
+			scopeProject = &sp
+			hiddenListeningSessions = &hl
+		}
 		unreadParts = append(snap.Unread, unread.List()...)
 	}
 
@@ -113,17 +124,19 @@ func (h *Handler) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 		machinesOut = append(machinesOut, *byMachine[m])
 	}
 	httpx.WriteJSON(w, http.StatusOK, pulseResponseJSON{
-		Items:          items,
-		Total:          total,
-		HasMore:        hasMore,
-		NextCursor:     nil,
-		Machines:       machinesOut,
-		Trees:          trees,
-		Scope:          scope,
-		WindowS:        45,
-		ExpireAfterH:   720,
-		SessionsByType: pulseSessionsByTypeJSON{ZCode: pulseZCodeSessionLimitsJSON{InactiveAfterMin: 60.0, ExpireAfterH: 720.0}},
-		Unread:         unreadParts,
+		Items:                   items,
+		Total:                   total,
+		HasMore:                 hasMore,
+		NextCursor:              nil,
+		Machines:                machinesOut,
+		Trees:                   trees,
+		Scope:                   scope,
+		ScopeProject:            scopeProject,
+		HiddenListeningSessions: hiddenListeningSessions,
+		WindowS:                 45,
+		ExpireAfterH:            720,
+		SessionsByType:          pulseSessionsByTypeJSON{ZCode: pulseZCodeSessionLimitsJSON{InactiveAfterMin: 60.0, ExpireAfterH: 720.0}},
+		Unread:                  unreadParts,
 	})
 }
 func parsePulseLimit(raw string) int {

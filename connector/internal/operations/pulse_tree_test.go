@@ -102,4 +102,64 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 			t.Fatalf("got %q, want %q", out.Text, "nobody")
 		}
 	})
+
+	t.Run("single-project scope reports project name, hidden count, and --all command", func(t *testing.T) {
+		payload := pyjson.O(
+			"scope", "default",
+			"scope_project", "Odea",
+			"hidden_listening_sessions", 2,
+			"trees", []any{
+				pyjson.O(
+					"owner_user_id", int64(1),
+					"person", "Louis",
+					"roots", []any{
+						pyjson.O(
+							"session_id", int64(10),
+							"code", "od01",
+							"handle", "dev@box",
+							"state", "listening",
+						),
+					},
+				),
+			},
+		)
+		g := NewOnes(func(method, path string, body any) (any, error) {
+			return payload, nil
+		}, &local.Identification{SessionID: 1}, nil)
+		out, err := g.pulse(A{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := strings.Join([]string{
+			"Louis",
+			"  dev@box#od01 · listening",
+			"Showing project Odea only (2 listening sessions in other projects hidden — run odea pulse --all)",
+		}, "\n")
+		if out.Text != want {
+			t.Errorf("got:\n%s\n\nwant:\n%s", out.Text, want)
+		}
+		if out.Raw != payload {
+			t.Errorf("expected raw payload preserved for --json")
+		}
+	})
+
+	t.Run("single-project scope with zero hidden sessions and empty tree", func(t *testing.T) {
+		payload := pyjson.O(
+			"scope", "default",
+			"scope_project", "Odea",
+			"hidden_listening_sessions", 0,
+			"trees", []any{},
+		)
+		g := NewOnes(func(method, path string, body any) (any, error) {
+			return payload, nil
+		}, &local.Identification{SessionID: 1}, nil)
+		out, err := g.pulse(A{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "nobody\nShowing project Odea only (0 listening sessions in other projects hidden — run odea pulse --all)"
+		if out.Text != want {
+			t.Errorf("got:\n%s\n\nwant:\n%s", out.Text, want)
+		}
+	})
 }

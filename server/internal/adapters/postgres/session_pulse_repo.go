@@ -9,6 +9,7 @@ import (
 )
 
 var _ sessionports.SessionPulseRepository = (*SessionRepo)(nil)
+var _ sessionports.SessionPulseOpenThreadRepository = (*SessionRepo)(nil)
 
 // ListPulseAgents returns non-retired agents visible to the actor ordered by handle.
 // A positive threadID keeps the agents that participate in that thread.
@@ -227,6 +228,70 @@ func (r *SessionRepo) ListPulseLaunchThreads(ctx context.Context, threadIDs []in
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate pulse launch threads: %w", err)
+	}
+	return out, nil
+}
+
+func (r *SessionRepo) ListPulseCallerOpenThreadSessionIDs(ctx context.Context, userID, agentID, sessionID int64, openSessionIDs []int64) ([]int64, error) {
+	if len(openSessionIDs) == 0 || userID <= 0 {
+		return nil, nil
+	}
+	q := QuerierFromContext(ctx, r.pool)
+	var (
+		query string
+		args  []any
+	)
+	if sessionID > 0 {
+		query = `
+			SELECT DISTINCT s.id
+			FROM sessions s
+			JOIN thread_participants tp
+			  ON tp.agent_id = s.agent_id
+			 AND (tp.session_id IS NULL OR tp.session_id = s.id)
+			JOIN threads t ON t.id = tp.thread_id
+			JOIN thread_participants caller_tp ON caller_tp.thread_id = t.id
+			WHERE s.id = ANY($1::bigint[])
+			  AND t.state = 'open'
+			  AND (
+			    caller_tp.session_id = $2
+			    OR ($3::bigint > 0 AND caller_tp.session_id IS NULL AND caller_tp.agent_id = $3)
+			  )
+		`
+		args = []any{openSessionIDs, sessionID, agentID}
+	} else {
+		query = `
+			SELECT DISTINCT s.id
+			FROM sessions s
+			JOIN thread_participants tp
+			  ON tp.agent_id = s.agent_id
+			 AND (tp.session_id IS NULL OR tp.session_id = s.id)
+			JOIN threads t ON t.id = tp.thread_id
+			JOIN thread_participants caller_tp ON caller_tp.thread_id = t.id
+			JOIN agents ca ON ca.id = caller_tp.agent_id
+			JOIN machines cm ON cm.id = ca.machine_id
+			WHERE s.id = ANY($1::bigint[])
+			  AND t.state = 'open'
+			  AND cm.owner_user_id = $2
+			  AND ca.agent_type = 'human'
+		`
+		args = []any{openSessionIDs, userID}
+	}
+	rows, err := q.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list pulse caller open thread sessions: %w", err)
+	}
+	defer rows.Close()
+
+	var out []int64
+	for rows.Next() {
+		var sid int64
+		if err := rows.Scan(&sid); err != nil {
+			return nil, fmt.Errorf("scan pulse caller open thread session: %w", err)
+		}
+		out = append(out, sid)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate pulse caller open thread sessions: %w", err)
 	}
 	return out, nil
 }

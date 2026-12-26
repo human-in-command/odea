@@ -101,13 +101,20 @@ func (h *Handler) assemblePulseTrees(
 	snap sessionapp.PulseSnapshot,
 	built pulseBuiltState,
 	unread *sessionapp.UnreadParts,
-) []apiv3.PulsePersonTree {
+) domain.PulseTreeResult {
 	if len(snap.Agents) == 0 {
-		return []apiv3.PulsePersonTree{}
+		return domain.BuildPulseTreesWithScope(domain.PulseTreeInput{
+			CallerUserID:     actor.UserID,
+			Scope:            scope,
+			ProjectFilter:    projectFilter,
+			CallerProject:    built.callerProject.DisplayName,
+			CallerProjectKey: built.callerProject.CanonicalKey,
+		})
 	}
 
 	pubNames := h.resolvePulseForeignNames(ctx, actor.UserID, snap)
 	threadsByID := h.loadPulseLaunchThreads(ctx, actor, snap, unread)
+	inCallerOpenThread := h.loadPulseCallerOpenThreadSessions(ctx, actor, snap, unread)
 	launchers := buildPulseVisibleLaunchers(actor.UserID, snap, pubNames)
 
 	var sessions []domain.PulseTreeSessionInput
@@ -142,6 +149,7 @@ func (h *Handler) assemblePulseTrees(
 				LaunchRequesterLabel:  resolvePulseLauncherLabel(isOwned, pr.LaunchRequesterKind, pr.LaunchRequesterSessID, pr.LaunchRequesterHandle, launchers),
 				HasLaunchThreadID:     pr.LaunchThreadID != nil && *pr.LaunchThreadID > 0,
 				LaunchThread:          lookupPulseLaunchThread(pr.LaunchThreadID, threadsByID),
+				InCallerOpenThread:    inCallerOpenThread[pr.SessionID],
 			})
 		}
 	}
@@ -169,7 +177,7 @@ func (h *Handler) assemblePulseTrees(
 		})
 	}
 
-	return domain.BuildPulseTrees(domain.PulseTreeInput{
+	return domain.BuildPulseTreesWithScope(domain.PulseTreeInput{
 		CallerUserID:     actor.UserID,
 		Scope:            scope,
 		ProjectFilter:    projectFilter,
@@ -178,6 +186,28 @@ func (h *Handler) assemblePulseTrees(
 		Sessions:         sessions,
 		Ancestors:        ancestors,
 	})
+}
+
+func (h *Handler) loadPulseCallerOpenThreadSessions(
+	ctx context.Context,
+	actor domain.Actor,
+	snap sessionapp.PulseSnapshot,
+	unread *sessionapp.UnreadParts,
+) map[int64]bool {
+	out := make(map[int64]bool)
+	if h.deps.Sessions == nil || len(snap.AllOpenSessionIDs) == 0 || actor.UserID <= 0 {
+		return out
+	}
+	ids, err := h.deps.Sessions.ListPulseCallerOpenThreadSessionIDs(ctx, actor.UserID, actor.AgentID, actor.SessionID, snap.AllOpenSessionIDs)
+	if !unread.Read(ctx, apiv3.UnreadPartThreadLinks, err) {
+		return out
+	}
+	for _, id := range ids {
+		if id > 0 {
+			out[id] = true
+		}
+	}
+	return out
 }
 
 func (h *Handler) resolvePulseForeignNames(ctx context.Context, viewerUserID int64, snap sessionapp.PulseSnapshot) map[int64]domain.PublicAgentName {

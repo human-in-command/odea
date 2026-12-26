@@ -23,13 +23,14 @@ import (
 type pulseTestSessionRepo struct {
 	sessionports.SessionPulseRepository
 	sessionports.SessionSupportRepository
-	agents          []sessionports.PulseAgentRow
-	openSessions    []sessionports.PulseOpenSessionRow
-	ancestors       []sessionports.PulseSessionAncestorRow
-	threads         map[int64]sessionports.PulseLaunchThreadRow
-	mu              sync.Mutex
-	queriedThreadID []int64
-	threadFilters   []int64
+	agents                   []sessionports.PulseAgentRow
+	openSessions             []sessionports.PulseOpenSessionRow
+	ancestors                []sessionports.PulseSessionAncestorRow
+	threads                  map[int64]sessionports.PulseLaunchThreadRow
+	callerOpenThreadSessions []int64
+	mu                       sync.Mutex
+	queriedThreadID          []int64
+	threadFilters            []int64
 }
 
 func (r *pulseTestSessionRepo) ListPulseAgents(_ context.Context, _ bool, _, threadID int64) ([]sessionports.PulseAgentRow, error) {
@@ -70,6 +71,9 @@ func (r *pulseTestSessionRepo) ListInstallationsDeclaredModels(context.Context, 
 }
 func (r *pulseTestSessionRepo) ListActiveToolOutages(context.Context, []int64) ([]sessionports.ActiveToolOutageRow, error) {
 	return nil, nil
+}
+func (r *pulseTestSessionRepo) ListPulseCallerOpenThreadSessionIDs(context.Context, int64, int64, int64, []int64) ([]int64, error) {
+	return r.callerOpenThreadSessions, nil
 }
 
 type pulseTestContentRepo struct {
@@ -404,6 +408,105 @@ func TestHandlePulseTrees_FailClosedWhenContentNilAndSessionActorScope(t *testin
 		}
 		if len(bodyAll.Trees) != 1 || len(bodyAll.Trees[0].Roots[0].Children) != 2 {
 			t.Fatalf("expected both 101 and 102 for all=true, got %+v", bodyAll.Trees)
+		}
+	})
+}
+
+func TestHandlePulseTrees_ProjectScopeHiddenCountAndOpenThreadParticipants(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	deliverer := "connector"
+	hb := now
+	repoOdea, repoOther, repoThird := int64(1), int64(2), int64(3)
+
+	newHandler := func(openThreadSessionIDs []int64, includeThird bool) *Handler {
+		agents := []sessionports.PulseAgentRow{
+			{ID: 1, MachineID: 1, OwnerUserID: 1, OwnerName: "Louis", Name: "dev-odea", Machine: "box", AgentType: "claude-code", Handle: "dev-odea@box", CreatedAt: now, LastSeenAt: now},
+			{ID: 2, MachineID: 1, OwnerUserID: 1, OwnerName: "Louis", Name: "dev-other", Machine: "box", AgentType: "codex", Handle: "dev-other@box", CreatedAt: now, LastSeenAt: now},
+		}
+		openSessions := []sessionports.PulseOpenSessionRow{
+			{AgentID: 1, SessionID: 101, Code: "od1", StartedAt: now, LastSeenAt: now, WakeMode: domain.WakeModePush, Deliverer: &deliverer, HeartbeatAt: &hb},
+			{AgentID: 2, SessionID: 102, Code: "ot2", StartedAt: now, LastSeenAt: now, WakeMode: domain.WakeModePush, Deliverer: &deliverer, HeartbeatAt: &hb},
+		}
+		rows := []httpx.SessionProjectRow{
+			{SessionID: 101, Input: domain.SessionProjectInput{RepositoryID: &repoOdea}, MachineOwner: 1},
+			{SessionID: 102, Input: domain.SessionProjectInput{RepositoryID: &repoOther}, MachineOwner: 1},
+		}
+		if includeThird {
+			agents = append(agents, sessionports.PulseAgentRow{
+				ID: 3, MachineID: 1, OwnerUserID: 1, OwnerName: "Louis", Name: "dev-third", Machine: "box", AgentType: "gemini", Handle: "dev-third@box", CreatedAt: now, LastSeenAt: now,
+			})
+			openSessions = append(openSessions, sessionports.PulseOpenSessionRow{
+				AgentID: 3, SessionID: 103, Code: "th3", StartedAt: now, LastSeenAt: now, WakeMode: domain.WakeModePush, Deliverer: &deliverer, HeartbeatAt: &hb,
+			})
+			rows = append(rows, httpx.SessionProjectRow{
+				SessionID: 103, Input: domain.SessionProjectInput{RepositoryID: &repoThird}, MachineOwner: 1,
+			})
+		}
+
+		sessRepo := &pulseTestSessionRepo{
+			agents:                   agents,
+			openSessions:             openSessions,
+			callerOpenThreadSessions: openThreadSessionIDs,
+		}
+		ui := &pulseTestUIRepo{
+			index: domain.NewProjectIndex([]domain.ProjectIndexRepo{
+				{ID: repoOdea, CanonicalKey: "github.com/org/odea", DisplayName: "Odea"},
+				{ID: repoOther, CanonicalKey: "github.com/org/other", DisplayName: "Other"},
+				{ID: repoThird, CanonicalKey: "github.com/org/third", DisplayName: "Third"},
+			}, nil, nil, nil),
+			rows: rows,
+		}
+		h := newPulseTestHandler(ports.NewFakeClock(now), sessRepo)
+		h.deps.LoadProjectIndex = ui.LoadProjectIndex
+		h.deps.ListSessionProjectRows = ui.ListSessionProjectRows
+		return h
+	}
+
+	caller := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 1, SessionID: 101}
+
+	t.Run("includes open-thread participant from another project and counts remaining hidden listening sessions", func(t *testing.T) {
+		t.Parallel()
+		rt := newHandler([]int64{102}, true)
+		code, body, _ := callPulseHandler(t, rt, caller, "/api/v3/pulse")
+		if code != http.StatusOK {
+			t.Fatalf("status = %d", code)
+		}
+		if body.ScopeProject == nil || *body.ScopeProject != "Odea" {
+			t.Fatalf("ScopeProject = %v, want Odea", body.ScopeProject)
+		}
+		if body.HiddenListeningSessions == nil || *body.HiddenListeningSessions != 1 {
+			t.Fatalf("HiddenListeningSessions = %v, want 1 (session 103)", body.HiddenListeningSessions)
+		}
+		if len(body.Trees) != 1 || len(body.Trees[0].Roots) != 2 {
+			t.Fatalf("expected 2 roots (101 in Odea + 102 in open thread), got %+v", body.Trees)
+		}
+	})
+
+	t.Run("reports zero hidden listening sessions when none are left out", func(t *testing.T) {
+		t.Parallel()
+		rt := newHandler([]int64{102}, false)
+		code, body, _ := callPulseHandler(t, rt, caller, "/api/v3/pulse")
+		if code != http.StatusOK {
+			t.Fatalf("status = %d", code)
+		}
+		if body.ScopeProject == nil || *body.ScopeProject != "Odea" {
+			t.Fatalf("ScopeProject = %v, want Odea", body.ScopeProject)
+		}
+		if body.HiddenListeningSessions == nil || *body.HiddenListeningSessions != 0 {
+			t.Fatalf("HiddenListeningSessions = %v, want 0", body.HiddenListeningSessions)
+		}
+	})
+
+	t.Run("omits scope_project and hidden_listening_sessions with all=true", func(t *testing.T) {
+		t.Parallel()
+		rt := newHandler([]int64{102}, true)
+		code, body, _ := callPulseHandler(t, rt, caller, "/api/v3/pulse?all=true")
+		if code != http.StatusOK {
+			t.Fatalf("status = %d", code)
+		}
+		if body.ScopeProject != nil || body.HiddenListeningSessions != nil {
+			t.Fatalf("expected nil scope metadata for all=true, got project=%v hidden=%v", body.ScopeProject, body.HiddenListeningSessions)
 		}
 	})
 }

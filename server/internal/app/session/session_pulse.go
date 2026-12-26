@@ -90,6 +90,17 @@ func (s *Service) ListPulseLaunchThreads(ctx context.Context, threadIDs []int64)
 	return s.stores.Pulse.ListPulseLaunchThreads(ctx, threadIDs)
 }
 
+func (s *Service) ListPulseCallerOpenThreadSessionIDs(ctx context.Context, userID, agentID, sessionID int64, openSessionIDs []int64) ([]int64, error) {
+	if len(openSessionIDs) == 0 || userID <= 0 {
+		return nil, nil
+	}
+	reader, ok := s.stores.Pulse.(sessionports.SessionPulseOpenThreadRepository)
+	if !ok {
+		return nil, nil
+	}
+	return reader.ListPulseCallerOpenThreadSessionIDs(ctx, userID, agentID, sessionID, openSessionIDs)
+}
+
 func (s *Service) loadPulseSessionLineage(
 	ctx context.Context,
 	openRows []sessionports.PulseOpenSessionRow,

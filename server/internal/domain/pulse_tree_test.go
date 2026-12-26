@@ -305,3 +305,83 @@ func TestAllPulseScopes(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildPulseTreesWithScope_HiddenCountAndOpenThreads(t *testing.T) {
+	t.Parallel()
+	baseSessions := []PulseTreeSessionInput{
+		{
+			SessionID: 1, AgentID: 1, OwnerUserID: 1, OwnerName: "Louis",
+			Code: "od01", Handle: "odea-dev@box", State: SessionStateListening,
+			Project: "Odea", ProjectKey: "github.com/org/odea",
+		},
+		{
+			SessionID: 2, AgentID: 2, OwnerUserID: 1, OwnerName: "Louis",
+			Code: "ot02", Handle: "other-dev@box", State: SessionStateListening,
+			Project: "Other", ProjectKey: "github.com/org/other",
+			InCallerOpenThread: true,
+		},
+		{
+			SessionID: 3, AgentID: 3, OwnerUserID: 2, OwnerName: "Alice",
+			Code: "al03", Handle: "Alice · Codex", State: SessionStateBusy,
+			Project: "Other", ProjectKey: "github.com/org/other",
+		},
+		{
+			SessionID: 4, AgentID: 4, OwnerUserID: 2, OwnerName: "Alice",
+			Code: "al04", Handle: "Alice · Gemini", State: SessionStateUnreachable,
+			Project: "Other", ProjectKey: "github.com/org/other",
+		},
+		{
+			SessionID: 5, AgentID: 5, OwnerUserID: 1, OwnerName: "Louis",
+			Code: "st05", Handle: "standby@box", State: SessionStateHibernated, Hibernated: true,
+			Project: "Third", ProjectKey: "github.com/org/third",
+		},
+	}
+
+	t.Run("default scope keeps open-thread participant and counts hidden listening sessions", func(t *testing.T) {
+		t.Parallel()
+		res := BuildPulseTreesWithScope(PulseTreeInput{
+			CallerUserID:     1,
+			Scope:            PulseScopeDefault,
+			CallerProject:    "Odea",
+			CallerProjectKey: "github.com/org/odea",
+			Sessions:         baseSessions,
+		})
+		if !res.Filtered || res.ScopeProject != "Odea" {
+			t.Fatalf("got Filtered=%v ScopeProject=%q, want true, Odea", res.Filtered, res.ScopeProject)
+		}
+		if res.HiddenListeningSessions != 2 {
+			t.Fatalf("HiddenListeningSessions = %d, want 2", res.HiddenListeningSessions)
+		}
+		if len(res.Trees) != 1 || len(res.Trees[0].Roots) != 2 {
+			t.Fatalf("expected Louis with 2 roots (1 and 2), got %+v", res.Trees)
+		}
+	})
+
+	t.Run("default scope with no hidden sessions reports zero", func(t *testing.T) {
+		t.Parallel()
+		res := BuildPulseTreesWithScope(PulseTreeInput{
+			CallerUserID:     1,
+			Scope:            PulseScopeDefault,
+			CallerProject:    "Odea",
+			CallerProjectKey: "github.com/org/odea",
+			Sessions:         baseSessions[:2],
+		})
+		if !res.Filtered || res.ScopeProject != "Odea" || res.HiddenListeningSessions != 0 {
+			t.Fatalf("got %+v, want Filtered=true ScopeProject=Odea Hidden=0", res)
+		}
+	})
+
+	t.Run("all scope is not filtered and has zero hidden count", func(t *testing.T) {
+		t.Parallel()
+		res := BuildPulseTreesWithScope(PulseTreeInput{
+			CallerUserID:     1,
+			Scope:            PulseScopeAll,
+			CallerProject:    "Odea",
+			CallerProjectKey: "github.com/org/odea",
+			Sessions:         baseSessions,
+		})
+		if res.Filtered || res.ScopeProject != "" || res.HiddenListeningSessions != 0 {
+			t.Fatalf("got %+v, want unfiltered", res)
+		}
+	})
+}

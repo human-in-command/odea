@@ -29,6 +29,7 @@ type PulseTreeSessionInput struct {
 	LaunchRequesterLabel  string
 	HasLaunchThreadID     bool
 	LaunchThread          *apiv3.PulseLaunchThread
+	InCallerOpenThread    bool
 }
 
 // PulseTreeAncestorInput describes a visible relaunch_of ancestor or ended
@@ -46,6 +47,7 @@ type PulseTreeAncestorInput struct {
 	LaunchRequesterLabel  string
 	HasLaunchThreadID     bool
 	LaunchThread          *apiv3.PulseLaunchThread
+	InCallerOpenThread    bool
 }
 
 type PulseTreeInput struct {
@@ -56,6 +58,13 @@ type PulseTreeInput struct {
 	CallerProjectKey string
 	Sessions         []PulseTreeSessionInput
 	Ancestors        []PulseTreeAncestorInput
+}
+
+type PulseTreeResult struct {
+	Trees                   []apiv3.PulsePersonTree
+	Filtered                bool
+	ScopeProject            string
+	HiddenListeningSessions int
 }
 
 type pulseLaunchOrigin struct {
@@ -78,8 +87,17 @@ type resolvedPulseSession struct {
 // BuildPulseTrees builds one launch tree per person from visible open/standby
 // sessions and their relaunch_of lineage, applying cycle guards and scope filtering.
 func BuildPulseTrees(in PulseTreeInput) []apiv3.PulsePersonTree {
+	return BuildPulseTreesWithScope(in).Trees
+}
+
+func BuildPulseTreesWithScope(in PulseTreeInput) PulseTreeResult {
 	if len(in.Sessions) == 0 {
-		return []apiv3.PulsePersonTree{}
+		filtered, scopeProject := resolvePulseTreeScopeMeta(in, nil)
+		return PulseTreeResult{
+			Trees:        []apiv3.PulsePersonTree{},
+			Filtered:     filtered,
+			ScopeProject: scopeProject,
+		}
 	}
 
 	sessions := append([]PulseTreeSessionInput(nil), in.Sessions...)
@@ -128,12 +146,30 @@ func BuildPulseTrees(in PulseTreeInput) []apiv3.PulsePersonTree {
 		resolved[sid] = r
 	}
 
-	included := filterPulseTreeScope(in, sessions, parentOf)
+	included, filtered, scopeProject := filterPulseTreeScope(in, sessions, parentOf)
+	hiddenListening := 0
+	if filtered {
+		for _, s := range sessions {
+			if !included[s.SessionID] && isPulseListeningState(s.State) {
+				hiddenListening++
+			}
+		}
+	}
 	if len(included) == 0 {
-		return []apiv3.PulsePersonTree{}
+		return PulseTreeResult{
+			Trees:                   []apiv3.PulsePersonTree{},
+			Filtered:                filtered,
+			ScopeProject:            scopeProject,
+			HiddenListeningSessions: hiddenListening,
+		}
 	}
 
-	return assemblePulsePersonTrees(in.CallerUserID, sessions, resolved, parentOf, included)
+	return PulseTreeResult{
+		Trees:                   assemblePulsePersonTrees(in.CallerUserID, sessions, resolved, parentOf, included),
+		Filtered:                filtered,
+		ScopeProject:            scopeProject,
+		HiddenListeningSessions: hiddenListening,
+	}
 }
 
 func resolvePulseLiveSuccessors(
@@ -283,17 +319,57 @@ func breakPulseLauncherCycles(parentOf map[int64]int64, orderedIDs []int64) map[
 	return broken
 }
 
+func isPulseListeningState(st SessionState) bool {
+	switch st {
+	case SessionStateListening, SessionStateBusy, SessionStateHibernated:
+		return true
+	default:
+		return false
+	}
+}
+
+func resolvePulseTreeScopeMeta(in PulseTreeInput, sessions []PulseTreeSessionInput) (filtered bool, scopeProject string) {
+	if in.Scope == PulseScopeAll {
+		return false, ""
+	}
+	if in.Scope == PulseScopeProject {
+		target := strings.TrimSpace(in.ProjectFilter)
+		if target == "" {
+			return false, ""
+		}
+		for _, s := range sessions {
+			if pulseProjectMatches(s, target, "") && strings.TrimSpace(s.Project) != "" {
+				return true, strings.TrimSpace(s.Project)
+			}
+		}
+		return true, target
+	}
+	target := strings.TrimSpace(in.CallerProject)
+	targetKey := strings.TrimSpace(in.CallerProjectKey)
+	if target == "" && targetKey == "" {
+		return false, ""
+	}
+	if target != "" {
+		return true, target
+	}
+	return true, targetKey
+}
+
 func filterPulseTreeScope(
 	in PulseTreeInput,
 	sessions []PulseTreeSessionInput,
 	parentOf map[int64]int64,
-) map[int64]bool {
+) (map[int64]bool, bool, string) {
 	included := make(map[int64]bool, len(sessions))
-	if in.Scope == PulseScopeAll {
+	filtered, scopeProject := resolvePulseTreeScopeMeta(in, sessions)
+	if !filtered && in.Scope != PulseScopeProject {
 		for _, s := range sessions {
 			included[s.SessionID] = true
 		}
-		return included
+		return included, false, ""
+	}
+	if !filtered {
+		return included, false, ""
 	}
 
 	target := strings.TrimSpace(in.CallerProject)
@@ -301,18 +377,11 @@ func filterPulseTreeScope(
 	if in.Scope == PulseScopeProject {
 		target = strings.TrimSpace(in.ProjectFilter)
 		targetKey = ""
-		if target == "" {
-			return included
-		}
-	} else if target == "" && targetKey == "" {
-		for _, s := range sessions {
-			included[s.SessionID] = true
-		}
-		return included
 	}
 
 	for _, s := range sessions {
-		if !pulseProjectMatches(s, target, targetKey) {
+		includeByThread := in.Scope == PulseScopeDefault && s.InCallerOpenThread
+		if !pulseProjectMatches(s, target, targetKey) && !includeByThread {
 			continue
 		}
 		cur := s.SessionID
@@ -323,7 +392,7 @@ func filterPulseTreeScope(
 			cur = parentOf[cur]
 		}
 	}
-	return included
+	return included, true, scopeProject
 }
 
 func pulseProjectMatches(s PulseTreeSessionInput, target, targetKey string) bool {

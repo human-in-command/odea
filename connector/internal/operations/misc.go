@@ -150,6 +150,9 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 		if t == "" {
 			t = "nobody"
 		}
+		if notice := formatPulseScopeNotice(resp.ScopeProject, resp.HiddenListeningSessions); notice != "" {
+			t += "\n" + notice
+		}
 		return Output{Text: t, Raw: raw}, nil
 	}
 	rawItemsField, _ := rawObjectField(rawBytesOf(raw), "items")
@@ -319,6 +322,22 @@ func formatPulseLaunchThread(lt *apiv3.PulseLaunchThread) string {
 		}
 	}
 	return thBit
+}
+
+func formatPulseScopeNotice(scopeProject *string, hidden *int) string {
+	if scopeProject == nil || strings.TrimSpace(*scopeProject) == "" {
+		return ""
+	}
+	proj := strings.TrimSpace(*scopeProject)
+	n := 0
+	if hidden != nil {
+		n = *hidden
+	}
+	unit := "listening sessions"
+	if n == 1 {
+		unit = "listening session"
+	}
+	return fmt.Sprintf("Showing project %s only (%d %s in other projects hidden — run odea pulse --all)", proj, n, unit)
 }
 
 func (g *Operations) sign(a A, _ *string) (Output, error) {
