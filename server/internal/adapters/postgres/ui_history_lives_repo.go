@@ -15,7 +15,7 @@ var _ uiports.UIHistoryLivesRepository = (*UIRepo)(nil)
 
 func (r *UIRepo) ListLifeSessions(ctx context.Context, userID int64, since, until time.Time) ([]domain.LifeSession, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT s.id, s.code, s.started_at, s.ended_at
+		SELECT s.id, s.code, s.started_at, s.ended_at, COALESCE(a.agent_type, ''), s.model
 		FROM machines m
 		JOIN agents a ON a.machine_id = m.id
 		JOIN sessions s ON s.agent_id = a.id

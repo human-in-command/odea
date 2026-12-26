@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 type SessionSuccession string
 
@@ -14,6 +17,8 @@ type LifeSession struct {
 	Code      string
 	StartedAt time.Time
 	EndedAt   *time.Time
+	AgentType string
+	Model     *string
 }
 
 type LifeHandoff struct {
@@ -35,6 +40,7 @@ type LifeEffort struct {
 	SessionID int64
 	At        time.Time
 	Effort    string
+	Level     string
 }
 
 type SessionLife struct {
@@ -45,6 +51,8 @@ type SessionLife struct {
 	Succession    SessionSuccession
 	HibernatedAt  *time.Time
 	WokenAt       *time.Time
+	AgentType     string
+	Model         *string
 	Efforts       []LifeEffort
 }
 
@@ -65,7 +73,7 @@ func BuildSessionLives(sessions []LifeSession, handoffs []LifeHandoff, resumes [
 	}
 	out := make([]SessionLife, 0, len(sessions))
 	for _, s := range sessions {
-		life := SessionLife{Code: s.Code, StartedAt: s.StartedAt, EndedAt: s.EndedAt, Efforts: effortsOf[s.ID]}
+		life := SessionLife{Code: s.Code, StartedAt: s.StartedAt, EndedAt: s.EndedAt, AgentType: s.AgentType, Model: s.Model, Efforts: effortsOf[s.ID]}
 		for _, h := range handoffsOf[s.ID] {
 			life.applyHandoff(h)
 		}
@@ -105,5 +113,17 @@ func (l *SessionLife) applyResume(r LifeResume) {
 	if l.HibernatedAt != nil && l.WokenAt == nil && !r.StartedAt.Before(*l.HibernatedAt) {
 		woken := r.StartedAt
 		l.WokenAt, l.Succession = &woken, SessionSuccessionHibernation
+	}
+}
+
+func ResolveLifeEffortLevels(lives []SessionLife, choices []LevelModelChoice, legacy []UserLevelOverride) {
+	for i := range lives {
+		model := ""
+		if lives[i].Model != nil {
+			model = strings.TrimSpace(*lives[i].Model)
+		}
+		for j := range lives[i].Efforts {
+			lives[i].Efforts[j].Level = ResolveSessionLevel(lives[i].AgentType, model, lives[i].Efforts[j].Effort, choices, legacy)
+		}
 	}
 }

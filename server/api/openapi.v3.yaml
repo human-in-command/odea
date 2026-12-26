@@ -46583,6 +46583,14 @@ components:
           type: string
         effort:
           type: string
+        level:
+          type: string
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
     UiHistoryLife:
       type: object
       required:

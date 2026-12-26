@@ -26,8 +26,9 @@ type historyLife struct {
 }
 
 type historyEffort struct {
-	At     string `json:"at"`
-	Effort string `json:"effort"`
+	At     string                `json:"at"`
+	Effort string                `json:"effort"`
+	Level  domain.CognitiveLevel `json:"level,omitempty"`
 }
 
 func (h *Handler) buildHistoryLives(ctx context.Context, userID int64, since, until time.Time, contextMode string, unread *uiapp.UnreadParts) (*historyLives, error) {
@@ -50,6 +51,9 @@ func (h *Handler) buildHistoryLives(ctx context.Context, userID int64, since, un
 	if err != nil {
 		return nil, err
 	}
+	choices := h.reads().LoadUserLevelModelChoicesByOwners(ctx, []int64{userID})[userID]
+	overrides := h.reads().LoadUserLevelOverridesByOwners(ctx, []int64{userID})[userID]
+	domain.ResolveLifeEffortLevels(lives, choices, overrides)
 	return historyLivesOf(lives), nil
 }
 
@@ -76,7 +80,7 @@ func historyLivesOf(lives []domain.SessionLife) *historyLives {
 			item.Succession = httpx.PtrOf(l.Succession)
 		}
 		for _, e := range l.Efforts {
-			item.Efforts = append(item.Efforts, historyEffort{At: stamp(e.At), Effort: e.Effort})
+			item.Efforts = append(item.Efforts, historyEffort{At: stamp(e.At), Effort: e.Effort, Level: domain.CognitiveLevel(e.Level)})
 		}
 		out.Sessions = append(out.Sessions, item)
 	}

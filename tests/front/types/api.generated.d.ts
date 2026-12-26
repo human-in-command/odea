@@ -9162,6 +9162,7 @@ export interface UiHistoryContext {
 export interface UiHistoryEffort {
   at: string;
   effort: string;
+  level?: Apiv3CognitiveLevel;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.historyLife */
