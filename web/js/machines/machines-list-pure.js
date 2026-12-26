@@ -92,7 +92,7 @@ export function pendingCountByMachine(pendingList) {
 export function machineCounters(column, toolsOf) {
   const host = column && column.host;
   if (!host) return { tools: 0, totalTools: 0, projects: 0, totalProjects: 0, sessions: 0 };
-  const allTools = toolsOf ? toolsOf(host).filter((o) => o && o.etat !== 'absent') : [];
+  const allTools = toolsOf ? toolsOf(host).filter((o) => !!o && !new Set(['absent', 'removed']).has(o.etat || '')) : [];
   const activeTools = allTools.filter((o) => o.etat !== 'excluded');
   const repos = host.repositories || [];
   const visibleRepos = repos.filter((d) => !(d.ignored && !d.checked));
@@ -142,7 +142,7 @@ export function filterMachineColumns(columns, { query = '', status = 'all', pend
     if (c.host) {
       if (toolsOf) {
         for (const t of toolsOf(c.host)) {
-          if (t && t.etat !== 'absent') fields.push(t.outil);
+          if (t && !new Set(['absent', 'removed']).has(t.etat || '')) fields.push(t.outil);
         }
       }
       for (const r of c.host.repositories || []) {

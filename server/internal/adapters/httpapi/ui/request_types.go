@@ -114,7 +114,7 @@ type choiceBody struct {
 	_             struct{} `api:"name=ChoiceIn"`
 	MachineID     int64    `json:"machine_id" api:"required,min=1"`
 	Kind          string   `json:"kind" api:"required,enum=tool|root|tool_account|repository|trusted_root|global_mcp"`
-	State         string   `json:"state" api:"required,enum=confirmed|excluded"`
+	State         string   `json:"state" api:"required,enum=confirmed|excluded|removed"`
 	Key           string   `json:"key" api:"null,max=1024,min=1"`
 	ToolAccountID *int64   `json:"tool_account_id"`
 	Confirm       bool     `json:"confirm"`

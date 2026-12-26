@@ -33,7 +33,7 @@ func (r *OrchestrationRepo) ListAccountMergeFacts(ctx context.Context, ownerUser
 		                             WHERE ia.installation_id = i.id AND ia.tool_account_id = ta.id))
 		       ) AS carried
 		FROM tool_accounts ta
-		WHERE ta.owner_user_id = $1 AND lower(ta.provider) = lower($2)
+		WHERE ta.owner_user_id = $1 AND lower(ta.provider) = lower($2) AND ta.ended_at IS NULL
 		ORDER BY ta.id ASC
 	`, ownerUserID, provider)
 	if err != nil {
@@ -274,7 +274,8 @@ func (r *OrchestrationRepo) aliasedToolAccount(ctx context.Context, ownerUserID 
 		SELECT a.tool_account_id, a.origin, ta.provider,
 		       (SELECT count(*) FROM tool_accounts x
 		        WHERE x.owner_user_id = a.owner_user_id AND lower(x.provider) = lower(ta.provider)
-		          AND lower(x.key) <> lower(ta.provider) || ':default')
+		          AND lower(x.key) <> lower(ta.provider) || ':default'
+		          AND x.ended_at IS NULL)
 		FROM tool_account_aliases a
 		JOIN tool_accounts ta ON ta.id = a.tool_account_id
 		WHERE a.owner_user_id = $1 AND a.key = $2
@@ -305,10 +306,10 @@ func (r *OrchestrationRepo) GetToolAccountByID(ctx context.Context, id int64) (d
 	)
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT id, owner_user_id, provider, label, type, billing_tier, billing_tier_override,
-		       billing_tier_override_at, preferred_tool, capabilities, key, created_at
+		       billing_tier_override_at, preferred_tool, capabilities, key, ended_at, COALESCE(ended_by, ''), created_at
 		FROM tool_accounts WHERE id = $1
 	`, id).Scan(&out.ID, &out.OwnerUserID, &out.Provider, &out.Label, &out.Type, &billingTier,
-		&billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &out.Capabilities, &out.Key, &out.CreatedAt)
+		&billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt)
 	if err != nil {
 		return domain.ToolAccount{}, fmt.Errorf("read tool account %d: %w", id, err)
 	}

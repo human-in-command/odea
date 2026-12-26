@@ -29,7 +29,7 @@ var (
 // --- 4. Credit Failover ---
 func (r *WorkerRepo) ListToolAccountOwners(ctx context.Context) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `SELECT DISTINCT owner_user_id FROM tool_accounts ORDER BY owner_user_id ASC`)
+	rows, err := q.Query(ctx, `SELECT DISTINCT owner_user_id FROM tool_accounts WHERE ended_at IS NULL ORDER BY owner_user_id ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("list tool account owners: %w", err)
 	}
@@ -96,7 +96,7 @@ func (r *WorkerRepo) ListOwnerToolAccounts(ctx context.Context, ownerUserID int6
 		       ON tasup.tool_account_id = ta.id AND tasup.kind = 'supervised'
 		LEFT JOIN tool_account_choices taap
 		       ON taap.tool_account_id = ta.id AND taap.kind = 'auto_pick'
-		WHERE ta.owner_user_id = $1
+		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL
 		ORDER BY ta.id ASC
 	`, ownerUserID)
 	if err != nil {

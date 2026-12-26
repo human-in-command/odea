@@ -261,7 +261,7 @@ function pageHeader(columns, m) {
  */
 function openPanels(columns, m) {
   const out = [
-    connectPanel(CONNECT_VIEW, (p) => machineTools(p).filter((o) => o.etat !== 'excluded' && o.etat !== 'absent').length),
+    connectPanel(CONNECT_VIEW, (p) => machineTools(p).filter((o) => !new Set(['excluded', 'absent', 'removed']).has(o.etat || '')).length),
     ...columns.map((c) => (c.host ? reconnectPanel(c.host, CONNECT_VIEW) : null)),
   ].filter(Boolean);
   return out.length ? h('div', { class: 'ml-panels' }, out) : null;

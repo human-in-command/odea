@@ -424,6 +424,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("tool_accounts", "billing_tier", "closed subscription billing tier enum"),
 	clearText("tool_accounts", "billing_tier_override", "operator-set billing tier override enum"),
 	clearJSONB("tool_accounts", "capabilities", "declared tool account capability flags"),
+	clearText("tool_accounts", "ended_by", "actor handle that ended the tool account"),
 	clearText("tool_accounts", "key", "tool account routing key"),
 	clearText("tool_accounts", "label", "operator label for tool account"),
 	clearText("tool_accounts", "preferred_tool", "preferred coding tool identifier"),

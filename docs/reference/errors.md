@@ -309,6 +309,7 @@ Source: `shared/apiv3/refusals.go`.
 |---|---|
 | `tool_to_confirm` | `CodeToolToConfirm` |
 | `tool_excluded` | `CodeToolExcluded` |
+| `tool_removed` | `CodeToolRemoved` |
 
 ## owner (LaunchConsent)
 
@@ -345,3 +346,9 @@ Source: `shared/apiv3/refusals.go`.
 | Wire code | Go constant |
 |---|---|
 | `explicit_account_required` | `CodeExplicitAccountRequired` |
+
+## A spawn or action aimed at a subscription the owner has ended (#2328)
+
+| Wire code | Go constant |
+|---|---|
+| `account_ended` | `CodeAccountEnded` |

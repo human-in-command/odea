@@ -39,11 +39,10 @@ var choiceKinds = []string{"tools", "roots", "tool_accounts", "repositories", "t
 // GlobalMCPsKind is the Choices kind of the server-side global MCP allowlist.
 const GlobalMCPsKind = "global_mcps"
 
-// ChosenState follows `etat_choisi` (pure): `confirmed`, `excluded`,
-// otherwise `detected`.
+// ChosenState returns the stored choice state, defaulting to "detected".
 func ChosenState(choices Choices, kind, key string) string {
 	v := choices[kind][key]
-	if v == "confirmed" || v == "excluded" {
+	if v == "confirmed" || v == "excluded" || (kind == "tools" && v == "removed") {
 		return v
 	}
 	return "detected"
@@ -65,7 +64,7 @@ func choicesFromConfigResponse(resp apiv3.ConnectorConfigResponse) Choices {
 	for _, s := range sets {
 		out[s.kind] = map[string]string{}
 		for k, v := range s.m {
-			if v != apiv3.ChoiceStateConfirmed && v != apiv3.ChoiceStateExcluded {
+			if v != apiv3.ChoiceStateConfirmed && v != apiv3.ChoiceStateExcluded && (s.kind != "tools" || v != apiv3.ChoiceStateRemoved) {
 				continue
 			}
 			if s.kind == "repositories" {
@@ -112,7 +111,7 @@ func choicesFromRawFields(fields rawChoicesFields) Choices {
 		}
 		for k, rawVal := range m {
 			v, ok := rawString(rawVal)
-			if !ok || (v != "confirmed" && v != "excluded") {
+			if !ok || (v != "confirmed" && v != "excluded" && (s.kind != "tools" || v != "removed")) {
 				continue
 			}
 			if s.kind == "repositories" {

@@ -86,6 +86,20 @@ func nullableJSON(b []byte) []byte {
 	return b
 }
 
+func (r *OrchestrationRepo) IsToolAccountEnded(ctx context.Context, accountID int64) (bool, error) {
+	if accountID <= 0 {
+		return false, nil
+	}
+	var ended bool
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT EXISTS(SELECT 1 FROM tool_accounts WHERE id = $1 AND ended_at IS NOT NULL)
+	`, accountID).Scan(&ended)
+	if err != nil {
+		return false, fmt.Errorf("check tool account ended %d: %w", accountID, err)
+	}
+	return ended, nil
+}
+
 func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.ToolAccount) (domain.ToolAccount, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	// One rule, applied where every account input goes through: a local
@@ -112,25 +126,26 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 		INSERT INTO tool_accounts (owner_user_id, provider, label, type, billing_tier, preferred_tool, capabilities, key)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT (owner_user_id, key) DO UPDATE
-		SET provider = EXCLUDED.provider,
-		    label = EXCLUDED.label,
-		    type = EXCLUDED.type,
-		    billing_tier = CASE WHEN $9 THEN EXCLUDED.billing_tier ELSE tool_accounts.billing_tier END,
-		    preferred_tool = COALESCE(EXCLUDED.preferred_tool, tool_accounts.preferred_tool),
+		SET provider = CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.provider ELSE tool_accounts.provider END,
+		    label = CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.label ELSE tool_accounts.label END,
+		    type = CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.type ELSE tool_accounts.type END,
+		    billing_tier = CASE WHEN tool_accounts.ended_at IS NULL AND $9 THEN EXCLUDED.billing_tier ELSE tool_accounts.billing_tier END,
+		    preferred_tool = CASE WHEN tool_accounts.ended_at IS NULL THEN COALESCE(EXCLUDED.preferred_tool, tool_accounts.preferred_tool) ELSE tool_accounts.preferred_tool END,
 		    -- a writer holding an older read has no "trial" key: it keeps the trial
 		    -- another launch took meanwhile; only an explicit null ends it
 		    capabilities = CASE
+		        WHEN tool_accounts.ended_at IS NOT NULL THEN tool_accounts.capabilities
 		        WHEN EXCLUDED.capabilities IS NULL THEN tool_accounts.capabilities
 		        WHEN jsonb_typeof(tool_accounts.capabilities->'trial') = 'object'
 		             AND NOT (EXCLUDED.capabilities ? 'trial')
 		            THEN EXCLUDED.capabilities || jsonb_build_object('trial', tool_accounts.capabilities->'trial')
 		        ELSE EXCLUDED.capabilities
 		    END
-		RETURNING id, owner_user_id, provider, label, type, billing_tier, billing_tier_override, billing_tier_override_at, preferred_tool, capabilities, key, created_at
+		RETURNING id, owner_user_id, provider, label, type, billing_tier, billing_tier_override, billing_tier_override_at, preferred_tool, capabilities, key, ended_at, COALESCE(ended_by, ''), created_at
 	`, acc.OwnerUserID, acc.Provider, acc.Label, accType, string(tier), nullableText(acc.PreferredTool),
 		nullableJSON(acc.Capabilities), acc.Key, strings.TrimSpace(string(acc.BillingTier)) != "").Scan(
 		&out.ID, &out.OwnerUserID, &out.Provider, &out.Label, &out.Type,
-		&billingTier, &billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &out.Capabilities, &out.Key, &out.CreatedAt,
+		&billingTier, &billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt,
 	)
 	if err != nil {
 		return domain.ToolAccount{}, fmt.Errorf("upsert tool account %q: %w", acc.Key, err)
@@ -172,7 +187,7 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 		       ON tasup.tool_account_id = ta.id AND tasup.kind = 'supervised'
 		LEFT JOIN tool_account_choices taap
 		       ON taap.tool_account_id = ta.id AND taap.kind = 'auto_pick'
-		WHERE ta.owner_user_id = $1
+		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL
 		ORDER BY ta.id ASC
 	`, ownerUserID)
 	if err != nil {
@@ -236,7 +251,7 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 		       ON tasup.tool_account_id = ta.id AND tasup.kind = 'supervised'
 		LEFT JOIN tool_account_choices taap
 		       ON taap.tool_account_id = ta.id AND taap.kind = 'auto_pick'
-		WHERE ta.owner_user_id = $1 AND lower(ta.provider) = lower($2)
+		WHERE ta.owner_user_id = $1 AND lower(ta.provider) = lower($2) AND ta.ended_at IS NULL
 		ORDER BY
 			CASE WHEN EXISTS (
 				SELECT 1
@@ -336,7 +351,7 @@ func (r *OrchestrationRepo) ListQuotasByOwner(ctx context.Context, ownerUserID i
 		       q.resets_at, q.measured_at, q.source, q.reliability, q.machine
 		FROM quotas q
 		JOIN tool_accounts ta ON ta.id = q.tool_account_id
-		WHERE ta.owner_user_id = $1
+		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL
 		ORDER BY q.tool_account_id ASC, q.scope ASC, q.window_name ASC
 	`, ownerUserID)
 	if err != nil {

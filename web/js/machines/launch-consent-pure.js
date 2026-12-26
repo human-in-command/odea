@@ -36,7 +36,7 @@ export function launchConsentView({ kind, request, machine, tool, mine }) {
  * @returns {boolean}
  */
 export function awaitsConsent(line) {
-  return !!line.consent && line.consent.state === 'required' && line.etat !== 'excluded' && line.etat !== 'absent';
+  return !!line.consent && line.consent.state === 'required' && !new Set(['excluded', 'absent', 'removed']).has(line.etat || '');
 }
 
 /**

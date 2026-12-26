@@ -148,9 +148,11 @@ export function anyLaunchRight(columns, machines) {
  * @returns {string}
  */
 function toolState(entry) {
-  if (!entry || entry.etat === 'absent') return 'none';
-  if (entry.etat === 'excluded') return 'off';
-  if (entry.etat === 'detected') return 'new';
+  if (!entry) return 'none';
+  const st = entry.etat;
+  if (st === 'absent' || st === 'removed') return 'none';
+  if (st === 'excluded') return 'off';
+  if (st === 'detected') return 'new';
   return 'on';
 }
 

@@ -24,6 +24,7 @@ type LaunchAccountResult struct {
 	Provider        string
 	ResolvedModelID string
 	Suspended       *Refusal
+	Ended           *Refusal
 	OutOfCatalog    *Refusal
 }
 
@@ -98,10 +99,13 @@ func selectLaunchCandidate(
 			return LaunchAccountResult{}
 		}
 	}
-	active, suspended := partitionActiveCandidates(candidates, suspensions)
+	active, suspended, ended := partitionActiveCandidates(candidates, suspensions)
 	if len(active) == 0 {
-		prov := strings.ToLower(strings.TrimSpace(suspended[0].acc.Provider))
-		return LaunchAccountResult{Suspended: SuspendedRefusal(prov, in.Installation.Tool)}
+		if len(suspended) > 0 {
+			prov := strings.ToLower(strings.TrimSpace(suspended[0].acc.Provider))
+			return LaunchAccountResult{Suspended: SuspendedRefusal(prov, in.Installation.Tool)}
+		}
+		return LaunchAccountResult{Ended: EndedRefusal(ended[0].acc.Label, ended[0].acc.Provider, in.Installation.Tool)}
 	}
 	if in.PreferredAccountID == nil || *in.PreferredAccountID <= 0 {
 		autoPickable := filterAutoPickableCandidates(active)
@@ -135,15 +139,17 @@ func filterAutoPickableCandidates(candidates []accountCandidate) []accountCandid
 func partitionActiveCandidates(
 	candidates []accountCandidate,
 	suspensions Suspensions,
-) (active, suspended []accountCandidate) {
+) (active, suspended, ended []accountCandidate) {
 	for _, c := range candidates {
-		if suspensions.covers(c.acc) {
+		if c.acc.EndedAt != nil {
+			ended = append(ended, c)
+		} else if suspensions.covers(c.acc) {
 			suspended = append(suspended, c)
 		} else {
 			active = append(active, c)
 		}
 	}
-	return active, suspended
+	return active, suspended, ended
 }
 
 func narrowCandidatesByAccountID(candidates []accountCandidate, accountID int64) []accountCandidate {

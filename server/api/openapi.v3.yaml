@@ -16963,6 +16963,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/tool-accounts/{account_id}/end:
+    post:
+      operationId: post_ui_tool_accounts_account_id_end
+      summary: End a tool account subscription in Odea (UI)
+      description: Marks a subscription ended in Odea while keeping its historical sessions, quotas, and usage readable. Odea never cancels anything at the provider.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Account Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiEndToolAccountResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/projects/{repo_id}/client-zdr:
     put:
       operationId: put_ui_projects_repo_id_client_zdr
@@ -17855,6 +17885,7 @@ components:
           enum:
             - confirmed
             - excluded
+            - removed
           title: State
         key:
           anyOf:
@@ -23529,6 +23560,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         repositories:
           type:
             - object
@@ -23538,6 +23570,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         roots:
           type:
             - object
@@ -23547,6 +23580,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         tool_accounts:
           type:
             - object
@@ -23556,6 +23590,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         tools:
           type:
             - object
@@ -23565,6 +23600,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         trusted_roots:
           type:
             - object
@@ -23574,6 +23610,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
     Apiv3ConnectorConfigResponse:
       type: object
       required:
@@ -23611,6 +23648,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         installations:
           type:
             - array
@@ -23630,6 +23668,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         roots:
           type:
             - object
@@ -23639,6 +23678,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         served_version:
           type: string
         tool_accounts:
@@ -23650,6 +23690,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         tools:
           type:
             - object
@@ -23659,6 +23700,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         trusted_roots:
           type:
             - object
@@ -23668,6 +23710,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         version:
           type: string
     Apiv3ConnectorFoldersResponse:
@@ -26352,6 +26395,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
     Apiv3InventoryRoot:
       type: object
       required:
@@ -26368,6 +26412,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
         trust_new:
           type: boolean
     Apiv3InventoryTool:
@@ -26401,6 +26446,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
         tool:
           type: string
         version:
@@ -26838,6 +26884,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
         tools:
           type:
             - array
@@ -26901,6 +26948,8 @@ components:
           type: string
         id:
           type: integer
+        installed:
+          type: boolean
         launch_consent:
           $ref: '#/components/schemas/Apiv3LaunchConsent'
         level:
@@ -26924,6 +26973,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
         tested_max_version:
           type:
             - string
@@ -27215,6 +27265,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
         tools:
           type:
             - array
@@ -32530,6 +32581,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
         tools:
           type:
             - array
@@ -45119,6 +45171,20 @@ components:
           type: string
         version:
           type: integer
+    UiEndToolAccountResponse:
+      description: endToolAccountResponse is the end-subscription response.
+      type: object
+      required:
+        - account_id
+        - ended
+        - ended_at
+      properties:
+        account_id:
+          type: integer
+        ended:
+          type: boolean
+        ended_at:
+          type: string
     UiEnrollmentsResponse:
       description: EnrollmentsResponse is the enrollments list answer; NextCursor is always null, Items is [] when empty.
       type: object
@@ -47351,6 +47417,7 @@ components:
           enum:
             - confirmed
             - excluded
+            - removed
     UiMachineChoiceJSON:
       type: object
       required:
@@ -47381,6 +47448,7 @@ components:
           enum:
             - confirmed
             - excluded
+            - removed
     UiMachineChoiceRemovedJSON:
       type: object
       required:
@@ -49964,6 +50032,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
         tools: {description: Forwarded from the connector declaration.}
     UiQuotaUsage7d:
       description: quotaUsage7d is the "usage_7d" bucket, with its trailing daily totals.

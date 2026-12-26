@@ -22,7 +22,7 @@ func IsSyntheticInstallation(inst domain.Installation) bool {
 }
 
 func choiceStateExcludes(state string) bool {
-	return state == "excluded" || state == "detected"
+	return state == "excluded" || state == "detected" || state == "removed" || state == "absent"
 }
 
 func capabilityStateExcludes(rawCaps []byte) bool {
@@ -86,12 +86,20 @@ func ownerKeptOutRefusal(actor domain.Actor, machineName string, inst domain.Ins
 	if actor.Kind != domain.ActorSession {
 		whatToDo = "Accept it on the Machines page (Use), then launch again."
 	}
-	if state == "excluded" {
+	switch state {
+	case "excluded":
 		code = apiv3.CodeToolExcluded
 		why = fmt.Sprintf("Tool %q on machine %q is excluded by its owner.", inst.Tool, machineName)
 		whatToDo = "Only the human owner can include it again on the Machines page (Use), then launch again."
 		if actor.Kind != domain.ActorSession {
 			whatToDo = "Include it again on the Machines page (Use), then launch again."
+		}
+	case "removed":
+		code = apiv3.CodeToolRemoved
+		why = fmt.Sprintf("Tool %q on machine %q has been marked removed by its owner.", inst.Tool, machineName)
+		whatToDo = "Only the human owner can reinstall it and accept it on the Machines page (Use), then launch again."
+		if actor.Kind != domain.ActorSession {
+			whatToDo = "Reinstall it and accept it on the Machines page (Use), then launch again."
 		}
 	}
 	var ref *domain.Refusal

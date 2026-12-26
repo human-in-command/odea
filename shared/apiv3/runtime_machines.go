@@ -210,6 +210,7 @@ type MachineInstallation struct {
 	Tool              string                      `json:"tool"`
 	Version           *string                     `json:"version"`
 	State             ToolAccountState            `json:"state"`
+	Installed         *bool                       `json:"installed,omitempty"`
 	ToolAccountID     *int64                      `json:"tool_account_id"`
 	CredentialMissing bool                        `json:"credential_missing,omitempty"`
 	Capabilities      map[string]CapabilityEntry  `json:"capabilities"`

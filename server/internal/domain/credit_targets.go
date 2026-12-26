@@ -32,6 +32,8 @@ type CreditTargets struct {
 
 // NewCreditTargets keeps, on one machine, what can take a session judged on source.
 func NewCreditTargets(accounts []ToolAccount, machine []Installation, source SessionCreditAccount, sourceScopes []string, cause UnavailableCause, tried []TriedAttempt, board CreditBoard, now time.Time) CreditTargets {
+	machine = WithoutEndedInstallations(machine, accounts)
+	accounts = WithoutEndedAccounts(accounts)
 	targets := CreditTargets{
 		out:            make(map[string]bool),
 		partial:        make(map[string]bool),

@@ -125,7 +125,7 @@ export function isUnmeasuredConnected(csOrAccount) {
     for (const m of c.machines) {
       if (!m || typeof m !== 'object') continue;
       const st = String(m.state || '').trim().toLowerCase();
-      if (st === 'excluded' || st === 'absent') continue;
+      if (st === 'excluded' || st === 'absent' || st === 'removed') continue;
       const errCode = String(m.error_code || '').trim().toLowerCase();
       if (BLOCKING_CONN_ERROR_CODES.has(errCode)) continue;
       return true;

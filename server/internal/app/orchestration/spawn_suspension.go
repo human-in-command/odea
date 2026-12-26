@@ -37,13 +37,20 @@ func (s *Service) rejectSuspendedSpawns(ctx context.Context, actor domain.Actor,
 		s.warnSuspensionCheck("tool accounts lookup failed", err)
 		return actions
 	}
-	if !domain.ReadSuspensions(accounts).Any() {
+	hasSuspended := domain.ReadSuspensions(accounts).Any()
+	endedChecker, hasEndedCheck := s.stores.ToolAccounts.(interface {
+		IsToolAccountEnded(context.Context, int64) (bool, error)
+	})
+	if !hasSuspended && !hasEndedCheck {
 		return actions
 	}
-	insts, err := s.stores.Installations.ListInstallationsByMachine(ctx, actor.MachineID)
-	if err != nil {
-		s.warnSuspensionCheck("installations lookup failed", err)
-		return actions
+	var insts []domain.Installation
+	if hasSuspended {
+		insts, err = s.stores.Installations.ListInstallationsByMachine(ctx, actor.MachineID)
+		if err != nil {
+			s.warnSuspensionCheck("installations lookup failed", err)
+			return actions
+		}
 	}
 
 	kept := make([]domain.Action, 0, len(actions))
@@ -52,7 +59,21 @@ func (s *Service) rejectSuspendedSpawns(ctx context.Context, actor domain.Actor,
 			kept = append(kept, a)
 			continue
 		}
-		ref := suspendedSpawnRefusal(a, insts, accounts)
+		var ref *domain.Refusal
+		if a.TargetToolAccountID != nil && hasEndedCheck {
+			if ended, endErr := endedChecker.IsToolAccountEnded(ctx, *a.TargetToolAccountID); endErr == nil && ended {
+				var params struct {
+					Tool string `json:"tool"`
+				}
+				if len(a.Parameters) > 0 {
+					_ = json.Unmarshal(a.Parameters, &params)
+				}
+				ref = domain.EndedRefusal("", "", params.Tool)
+			}
+		}
+		if ref == nil && hasSuspended {
+			ref = suspendedSpawnRefusal(a, insts, accounts)
+		}
 		if ref == nil {
 			kept = append(kept, a)
 			continue

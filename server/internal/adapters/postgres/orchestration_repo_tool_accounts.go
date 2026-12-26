@@ -115,7 +115,7 @@ const ownerToolAccountColumnsSQL = `
 		       ON tasup.tool_account_id = ta.id AND tasup.kind = 'supervised'
 		LEFT JOIN tool_account_choices taap
 		       ON taap.tool_account_id = ta.id AND taap.kind = 'auto_pick'
-		WHERE ta.owner_user_id = $1
+		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL
 	), '[]'::json),
 	COALESCE((
 		SELECT json_agg(json_build_object(
@@ -132,7 +132,7 @@ const ownerToolAccountColumnsSQL = `
 		) ORDER BY q.tool_account_id ASC, q.scope ASC, q.window_name ASC)
 		FROM quotas q
 		JOIN tool_accounts ta ON ta.id = q.tool_account_id
-		WHERE ta.owner_user_id = $1
+		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL
 	), '[]'::json),
 	COALESCE((
 		SELECT json_agg(json_build_object(
@@ -141,7 +141,7 @@ const ownerToolAccountColumnsSQL = `
 			'machine_name', m.name,
 			'tool', i.tool,
 			'version', COALESCE(i.version, ''),
-			'tool_account_id', i.tool_account_id,
+			'tool_account_id', CASE WHEN ta_inst.ended_at IS NULL THEN i.tool_account_id END,
 			'capabilities', i.capabilities,
 			'measured_at', i.measured_at,
 			'tested_min_version', COALESCE(i.tested_min_version, ''),
@@ -160,11 +160,13 @@ const ownerToolAccountColumnsSQL = `
 					'measured_at', ia.measured_at
 				) ORDER BY ia.tool_account_id ASC)
 				FROM installation_accounts ia
-				WHERE ia.installation_id = i.id
+				JOIN tool_accounts ta ON ta.id = ia.tool_account_id
+				WHERE ia.installation_id = i.id AND ta.ended_at IS NULL
 			), '[]'::json)
 		) ORDER BY m.name ASC, i.tool ASC)
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
+		LEFT JOIN tool_accounts ta_inst ON ta_inst.id = i.tool_account_id
 		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
 	), '[]'::json)
 `

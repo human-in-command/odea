@@ -50,6 +50,8 @@ func normalizeInventoryState(state string) string {
 		return "excluded"
 	case "detecte", "detected":
 		return "detected"
+	case "supprime", "supprimé", "removed":
+		return "removed"
 	default:
 		return strings.ToLower(strings.TrimSpace(state))
 	}

@@ -117,6 +117,10 @@ func (s *Service) resolveLaunchQuadruplet(
 		res.Refusal = resolved.Suspended
 		return res, nil
 	}
+	if resolved.Ended != nil {
+		res.Refusal = resolved.Ended
+		return res, nil
+	}
 	if resolved.OutOfCatalog != nil {
 		res.Refusal = resolved.OutOfCatalog
 		return res, nil

@@ -113,6 +113,7 @@ func loadDeliveryCredit(ctx context.Context, q Querier, ownerIDs []int64, now ti
 		      AND q.measured_at >= $3
 		      AND (q.resets_at IS NULL OR q.resets_at > $4)
 		WHERE ta.owner_user_id = ANY($1::bigint[])
+		  AND ta.ended_at IS NULL
 		ORDER BY ta.id ASC, q.id ASC
 	`, ownerIDs, domain.WallThreshold, now.Add(-domain.CreditMeasureMaxAge), now)
 	if err != nil {
@@ -170,10 +171,11 @@ func loadDeliveryInstallations(ctx context.Context, q Querier, machineIDs []int6
 		return nil, nil
 	}
 	rows, err := q.Query(ctx, `
-		SELECT i.id, i.machine_id, i.tool, i.tool_account_id,
+		SELECT i.id, i.machine_id, i.tool, CASE WHEN ta.ended_at IS NULL THEN i.tool_account_id END,
 		       jsonb_build_object('parallel_accounts', i.capabilities->'parallel_accounts'),
 		       `+installationAccountLinksSQL+`
 		FROM installations i
+		LEFT JOIN tool_accounts ta ON ta.id = i.tool_account_id
 		WHERE i.machine_id = ANY($1::bigint[])
 		ORDER BY i.id ASC
 	`, machineIDs)
@@ -207,7 +209,8 @@ const installationAccountLinksSQL = `COALESCE((
 		           SELECT json_agg(json_build_object('tool_account_id', ia.tool_account_id, 'models', ia.models)
 		                           ORDER BY ia.tool_account_id)
 		           FROM installation_accounts ia
-		           WHERE ia.installation_id = i.id
+		           JOIN tool_accounts ta ON ta.id = ia.tool_account_id
+		           WHERE ia.installation_id = i.id AND ta.ended_at IS NULL
 		       ), '[]'::json)`
 
 func decodeInstallationAccountLinks(raw []byte) ([]domain.InstallationAccount, error) {

@@ -143,7 +143,8 @@ export function toolQuota(accounts, tool, machineName = '') {
  * @returns {{notConnected: boolean, labelKey: string, hintKey: string}|null}
  */
 export function toolConnectionStatus(item) {
-  if (!item || item.credentialMissing !== true || item.etat === 'absent') return null;
+  const st = item && item.etat;
+  if (!item || item.credentialMissing !== true || st === 'absent' || st === 'removed') return null;
   return {
     notConnected: true,
     labelKey: 'machines.tool_not_connected',

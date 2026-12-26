@@ -335,7 +335,8 @@ func (c *Connector) DeclarationBody() *DeclarationBodyPayload {
 	c.mu.Lock()
 	var excludedList []string
 	for _, o := range c.Tools {
-		if c.states[o.Name()] == "excluded" && c.installations[o.Name()] != nil {
+		st := c.states[o.Name()]
+		if (st == "excluded" || st == "removed") && c.installations[o.Name()] != nil {
 			excludedList = append(excludedList, o.Name())
 		}
 	}

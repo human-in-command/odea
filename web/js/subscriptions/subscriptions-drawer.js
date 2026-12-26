@@ -497,6 +497,39 @@ function windowsSection(c, live) {
 }
 
 /**
+ * @param {SubAccount} c
+ * @param {HTMLElement} msg
+ * @param {() => void} onClose
+ * @param {() => Promise<void>} onReload
+ */
+function endSubscriptionSection(c, msg, onClose, onReload) {
+  const row = h('div', { class: 'cp-end-row' });
+  const showIdle = () => {
+    const startBtn = h('button', { class: 'btn small', type: 'button', text: tp('abonnements.end_btn') });
+    startBtn.addEventListener('click', showConfirm);
+    clear(row).appendChild(startBtn);
+  };
+  const showConfirm = () => {
+    const yes = h('button', { class: 'btn small danger', type: 'button', text: tp('abonnements.end_confirm') });
+    const no = h('button', { class: 'btn small', type: 'button', text: tp('common.cancel'), onclick: showIdle });
+    yes.addEventListener('click', () => action([yes, no], msg, async () => {
+      await /** @type {Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/end'>>} */ (
+        api('POST', `/api/v3/ui/tool-accounts/${c.id}/end`, {}));
+      refreshPlans();
+    }, async () => {
+      onClose();
+      await onReload();
+    }));
+    clear(row).append(yes, ' ', no);
+  };
+  showIdle();
+  return h('div', { class: 'sp-dr-sec' },
+    h('div', { class: 'sp-dr-sec-h' }, h('span', { text: tp('abonnements.drawer_end_section') })),
+    h('p', { class: 'faint', text: tp('abonnements.end_notice') }),
+    row);
+}
+
+/**
  * @param {{account: SubAccount, all: SubAccount[], view: PanelView | null, onClose: () => void, onReload: () => Promise<void>}} opts
  */
 export function renderAccountDrawer({ account: c, all, view, onClose, onReload }) {
@@ -552,6 +585,7 @@ export function renderAccountDrawer({ account: c, all, view, onClose, onReload }
     accountMarks(c, manualMsg, onReload),
     billingTierChoice(c, all, manualMsg, onReload),
     attachment(c, all, onReload)),
+  endSubscriptionSection(c, manualMsg, onClose, onReload),
   h('div', { class: 'sp-dr-foot' },
     machinesOf(c).length
       ? h('div', { class: 'cp-by' }, ...consumers, marker ? h('span', {

@@ -266,6 +266,7 @@
         "tool": "codex",
         "version": null,
         "state": "absent",
+        "installed": false,
         "tool_account_id": null,
         "capabilities": {},
         "declaration": {

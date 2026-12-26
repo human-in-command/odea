@@ -266,3 +266,23 @@ func (s *Service) SetToolAccountSuspended(ctx context.Context, actor domain.Acto
 		Suspended: *suspended,
 	}, nil
 }
+
+func (s *Service) EndToolAccount(ctx context.Context, actor domain.Actor, accountID int64) (uiports.EndToolAccountResult, error) {
+	userID, _, err := requireUIActor(actor)
+	if err != nil {
+		return uiports.EndToolAccountResult{}, err
+	}
+	res, err := s.stores.ToolAccountActions.EndToolAccount(ctx, uiports.EndToolAccountParams{
+		OwnerUserID: userID,
+		AccountID:   accountID,
+		EndedAt:     s.clock.Now().UTC(),
+		EndedBy:     actorDecider(actor),
+	})
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return uiports.EndToolAccountResult{}, domain.NotFound(apiv3.CodeNotFound, "Tool account not found.", "Verify account_id.")
+		}
+		return uiports.EndToolAccountResult{}, err
+	}
+	return res, nil
+}

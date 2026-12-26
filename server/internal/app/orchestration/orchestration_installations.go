@@ -11,61 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UpsertConnectorInstallations persists machine tool installations with SemVer
-// compatibility evaluation and optional tool account binding.
-func (s *Service) UpsertConnectorInstallations(ctx context.Context, actor domain.Actor, items []InstallationItemInput) ([]domain.Installation, error) {
-	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
-		return nil, domain.Forbidden(
-			apiv3.CodeConnectorOnly,
-			"Only enrolled machine connectors may report installations.",
-			"Authenticate with a machine X-Odea-Token.",
-		)
-	}
-	now := s.clock.Now().UTC()
-	return s.upsertConnectorInstallationsTx(ctx, actor, items, now)
-}
-
-func (s *Service) upsertConnectorInstallationsTx(ctx context.Context, actor domain.Actor, items []InstallationItemInput, now time.Time) ([]domain.Installation, error) {
-	out := make([]domain.Installation, 0, len(items))
-	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		saved, txErr := s.upsertConnectorInstallationsInTx(txCtx, actor, items, now)
-		out = saved
-		return txErr
-	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (s *Service) upsertConnectorInstallationsInTx(txCtx context.Context, actor domain.Actor, items []InstallationItemInput, now time.Time) ([]domain.Installation, error) {
-	out := make([]domain.Installation, 0, len(items))
-	for _, item := range items {
-		tool := strings.TrimSpace(item.Tool)
-		if tool == "" {
-			return nil, domain.InvalidInput(
-				apiv3.CodeInvalidField,
-				"Each installation must specify a non-empty tool name.",
-				"Provide 'tool' for every installation entry.",
-				apiv3.FieldProblem{Name: "tool", Problem: "required"},
-			)
-		}
-		accID, instAccounts, err := s.resolveInstallationAccountsInTx(txCtx, actor, item, tool, now)
-		if err != nil {
-			return nil, err
-		}
-		saved, err := s.upsertSingleInstallationInTx(txCtx, actor, item, tool, accID, instAccounts, now)
-		if err != nil {
-			return nil, err
-		}
-		if err := s.reconcileInstallationProviders(txCtx, actor.UserID, item, tool, now); err != nil {
-			return nil, err
-		}
-		out = append(out, saved)
-	}
-	return out, nil
-}
-
 func (s *Service) resolveInstallationAccountsInTx(txCtx context.Context, actor domain.Actor, item InstallationItemInput, tool string, now time.Time) (*int64, []domain.InstallationAccount, error) {
 	if len(item.Accounts) > 0 && actor.UserID > 0 {
 		return s.resolveInstallationMultiAccountsInTx(txCtx, actor, item, tool, now)
@@ -131,6 +76,9 @@ func (s *Service) resolveInstallationMultiAccountsInTx(txCtx context.Context, ac
 		acc, err := s.resolveInstallationAccountInTx(txCtx, actor, ai, prov, accType)
 		if err != nil {
 			return nil, nil, err
+		}
+		if acc.ID == 0 || acc.EndedAt != nil {
+			continue
 		}
 		// At declaration only a declared "no" refuses: a connector that does not send
 		// the fact yet keeps its installation. The 409 for an unknown fact is for a
@@ -210,6 +158,9 @@ func (s *Service) resolveInstallationLegacyAccountInTx(txCtx context.Context, ac
 	})
 	if err != nil {
 		return nil, err
+	}
+	if acc.EndedAt != nil {
+		return nil, nil
 	}
 	id := acc.ID
 	return &id, nil
@@ -358,6 +309,9 @@ func (s *Service) UpsertConnectorQuotas(ctx context.Context, actor domain.Actor,
 			})
 			if err != nil {
 				return err
+			}
+			if acc.EndedAt != nil {
+				continue
 			}
 			measuredAt := now
 			if item.MeasuredAt != nil && !item.MeasuredAt.IsZero() {

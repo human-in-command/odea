@@ -263,6 +263,36 @@ async function actionReco(s, run) {
 }
 
 /**
+ * @param {Disconnection} d
+ * @param {HTMLElement | null} stat
+ */
+function removeDisconnectionBtn(d, stat) {
+  const btn = h('button', {
+    class: 'btn',
+    type: 'button',
+    text: tp('pt.removed_btn'),
+    title: tp('pt.removed_tip'),
+  });
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    if (stat) clear(stat);
+    try {
+      await api('POST', '/api/v3/ui/machines/choices', {
+        machine_id: d.machine_id,
+        kind: 'tool',
+        key: d.tool,
+        state: 'removed',
+      });
+      if (ptState.callbacks.refreshForYou) await ptState.callbacks.refreshForYou('geste');
+    } catch (err) {
+      btn.disabled = false;
+      if (stat && err.status !== 401) clear(stat).appendChild(errorBox(err));
+    }
+  });
+  return btn;
+}
+
+/**
  * @param {Reconnection} s
  * @returns {HTMLElement}
  */
@@ -270,11 +300,14 @@ function contentReco(s) {
   const e = reconnectState(s.stream, s.d.machine);
   const z = h('div', { class: 'pt-reco-corps' });
   if (e.view === 'bouton') {
+    const stat = h('div', { class: 'pt-qstat' });
     if (e.line) z.appendChild(h('p', { class: 'pt-compact-line' + (e.error ? ' pt-reco-echec' : ''),
       text: e.line }));
     z.appendChild(h('div', { class: 'pt-compact-actions' },
       h('button', { class: 'btn primary', type: 'button', text: e.button, disabled: s.inFlight,
-        onclick: () => actionReco(s, () => api('POST', '/api/v3/ui/reconnects', { card: s.d.id })) })));
+        onclick: () => actionReco(s, () => api('POST', '/api/v3/ui/reconnects', { card: s.d.id })) }),
+      removeDisconnectionBtn(s.d, stat)));
+    z.appendChild(stat);
   } else if (e.view === 'lien') {
     z.appendChild(h('p', { class: 'pt-compact-line' },
       e.code ? '1. ' : '', tp('pt.reco_open_intro'),
@@ -333,13 +366,17 @@ export function ptDisconnections(list) {
       h('span', { class: 'sub', text: tn('pt.n_machines', list.length) })));
   for (const d of list) {
     const s = d.reconnectable ? stateReco(d) : null;
+    const stat = s ? null : h('div', { class: 'pt-qstat' });
     box.appendChild(h('div', { class: 'card pt-compact pt-deconnexion', dataset: { aid: String(d.id) } },
       h('div', { class: 'pt-compact-head' },
         h('span', { class: 'pt-compact-name', text: tp('pt.tool_on_machine', { outil: d.tool_name, machine: d.machine }) })),
       h('p', { class: 'pt-compact-line', text: tp('pt.deco_one', { outil: d.tool_name, machine: d.machine }) }),
       s ? h('div', { class: 'pt-reco', dataset: { paint: reconnectPaintKey(s.stream, s.inFlight, s.error) } },
         contentReco(s))
-        : h('p', { class: 'pt-compact-line', text: d.instruction || '' }),
+        : h('div', null,
+          d.instruction ? h('p', { class: 'pt-compact-line', text: d.instruction }) : null,
+          h('div', { class: 'pt-compact-actions' }, removeDisconnectionBtn(d, stat)),
+          stat),
       h('div', { class: 'pt-qmeta', text: [d.since ? tp('pt.disconnected_ago', { ago: ago(d.since) }) : '', d.reason || '']
         .filter(Boolean).join(' · ') })));
     if (s) followReco(s);

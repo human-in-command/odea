@@ -82,6 +82,8 @@ type ToolAccount struct {
 	PreferredTool string
 	// AutoPick enables automatic selection of an unmeasured free-tier account.
 	AutoPick  bool
+	EndedAt   *time.Time
+	EndedBy   string
 	CreatedAt time.Time
 }
 

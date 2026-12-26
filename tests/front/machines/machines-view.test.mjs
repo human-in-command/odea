@@ -135,10 +135,17 @@ test('focusAfter: the next line, else the previous one, else the title', () => {
   assert.equal(V.focusAfter(l, 'zz'), null);
 });
 
-test('toolStates: the owner\'s choice overrides the installation unless it is gone', () => {
-  const p = { installations: [{ tool: 'a', state: 'detected' }, { tool: 'b', state: 'absent' }],
-    inventory: { tools: [{ tool: 'a', state: 'confirmed' }, { tool: 'b', state: 'confirmed' }, { tool: 'c', state: 'detected', version: '1' }] } };
-  assert.deepEqual(V.toolStates(p).map((o) => [o.tool, o.state]), [['a', 'confirmed'], ['b', 'absent'], ['c', 'detected']]);
+test('toolStates: the owner\'s choice overrides the installation unless it is gone or removed', () => {
+  const p = {
+    installations: [{ tool: 'a', state: 'detected' }, { tool: 'b', state: 'absent' }, { tool: 'r', state: 'removed' }],
+    inventory: { tools: [
+      { tool: 'a', state: 'confirmed' },
+      { tool: 'b', state: 'confirmed' },
+      { tool: 'c', state: 'detected', version: '1' },
+      { tool: 'r', installed: false, state: 'removed' },
+    ] },
+  };
+  assert.deepEqual(V.toolStates(p).map((o) => [o.tool, o.state]), [['a', 'confirmed'], ['b', 'absent'], ['r', 'removed'], ['c', 'detected']]);
 });
 
 test('machineHealth: the five states of a connector', () => {

@@ -24,7 +24,7 @@ func (r *UIRepo) GetToolAccountKeyAndProvider(ctx context.Context, accountID, ow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT key, provider
 		FROM tool_accounts
-		WHERE id = $1 AND owner_user_id = $2
+		WHERE id = $1 AND owner_user_id = $2 AND ended_at IS NULL
 	`, accountID, ownerUserID).Scan(&key, &provider)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -40,7 +40,7 @@ func (r *UIRepo) GetToolAccountProvider(ctx context.Context, accountID, ownerUse
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT provider
 		FROM tool_accounts
-		WHERE id = $1 AND owner_user_id = $2
+		WHERE id = $1 AND owner_user_id = $2 AND ended_at IS NULL
 	`, accountID, ownerUserID).Scan(&provider)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -162,7 +162,7 @@ func (r *UIRepo) DetachToolAccountAlias(ctx context.Context, ownerUserID, accoun
 func (r *UIRepo) ToolAccountExists(ctx context.Context, accountID, ownerUserID int64) (bool, error) {
 	var exists bool
 	err := r.q(ctx).QueryRow(ctx, `
-		SELECT EXISTS(SELECT 1 FROM tool_accounts WHERE id = $1 AND owner_user_id = $2)
+		SELECT EXISTS(SELECT 1 FROM tool_accounts WHERE id = $1 AND owner_user_id = $2 AND ended_at IS NULL)
 	`, accountID, ownerUserID).Scan(&exists)
 	if err != nil {
 		return false, fmt.Errorf("check tool account exists %d: %w", accountID, err)
@@ -188,7 +188,7 @@ func (r *UIRepo) GetToolAccountCandidate(ctx context.Context, accountID, ownerUs
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT id, owner_user_id, provider, label, type, key
 		FROM tool_accounts
-		WHERE id = $1 AND owner_user_id = $2
+		WHERE id = $1 AND owner_user_id = $2 AND ended_at IS NULL
 	`, accountID, ownerUserID).Scan(
 		&candidate.ID,
 		&candidate.OwnerUserID,
@@ -211,6 +211,7 @@ func (r *UIRepo) ListParallelToolAccounts(ctx context.Context, ownerUserID, excl
 		SELECT DISTINCT ta.id, ta.provider, ta.label, ta.key
 		FROM tool_accounts ta
 		WHERE ta.owner_user_id = $1
+		  AND ta.ended_at IS NULL
 		  AND ta.id <> $2
 		  AND (
 		    lower(COALESCE(ta.preferred_tool, '')) = lower($3)
@@ -263,7 +264,7 @@ func (r *UIRepo) UpdateToolAccountPreferredTool(ctx context.Context, accountID, 
 	_, err := r.q(ctx).Exec(ctx, `
 		UPDATE tool_accounts
 		SET preferred_tool = $1
-		WHERE id = $2 AND owner_user_id = $3
+		WHERE id = $2 AND owner_user_id = $3 AND ended_at IS NULL
 	`, prefParam, accountID, ownerUserID)
 	if err != nil {
 		return fmt.Errorf("set tool account preferred_tool: %w", err)
@@ -281,7 +282,7 @@ func (r *UIRepo) SetToolAccountBillingTier(ctx context.Context, params uiports.S
 		err := r.q(txCtx).QueryRow(txCtx, `
 			SELECT provider, label, type, billing_tier, billing_tier_override
 			FROM tool_accounts
-			WHERE id = $1 AND owner_user_id = $2
+			WHERE id = $1 AND owner_user_id = $2 AND ended_at IS NULL
 		`, params.AccountID, params.OwnerUserID).Scan(&provider, &label, &accType, &detectedRaw, &prevOverride)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -377,7 +378,7 @@ func (r *UIRepo) SetToolAccountSuspendedChoice(ctx context.Context, params uipor
 		INSERT INTO tool_account_choices (tool_account_id, kind, state, decided_at, decided_by, switches_sessions)
 		SELECT ta.id, 'suspended', $3::text, $4, $5, ($3::text = 'confirmed')
 		FROM tool_accounts ta
-		WHERE ta.id = $2 AND ta.owner_user_id = $1
+		WHERE ta.id = $2 AND ta.owner_user_id = $1 AND ta.ended_at IS NULL
 		ON CONFLICT (tool_account_id, kind)
 		DO UPDATE SET state = EXCLUDED.state, decided_at = EXCLUDED.decided_at, decided_by = EXCLUDED.decided_by,
 		              switches_sessions = EXCLUDED.switches_sessions

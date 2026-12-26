@@ -250,6 +250,9 @@ func (s *Service) upsertConnectorToolAccountInTx(txCtx context.Context, actor do
 	if txErr != nil {
 		return connectorToolAccountUpsert{}, txErr
 	}
+	if acc.EndedAt != nil {
+		return connectorToolAccountUpsert{acc: acc}, nil
+	}
 	declState, confirmed, txErr := s.maybeAutoConfirmToolAccount(txCtx, actor.MachineID, norm.key, acc, it.State, now)
 	if txErr != nil {
 		return connectorToolAccountUpsert{}, txErr
