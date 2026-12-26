@@ -7,6 +7,7 @@ import { linesToReread } from '../decks/decks-pure.js';
 import { readWorksRail, setDocuments } from '../documents/documents-rail-store.js';
 import { addMessage, deliveryEl, hiddenParam, messageEl, msgsById,
   rememberMessagePageRefs, renderMermaid } from '../messages/messages.js';
+import { shouldRebuildMessage, shouldReplaceDelivery } from '../messages/message-diff-pure.js';
 import { readListening } from '../participants/participants.js';
 import { stickAfterNewMessages } from './question-bubble-pure.js';
 import { followReactions } from '../messages/reactions.js';
@@ -75,21 +76,34 @@ function applyMessages(f, page, goAtBottom, signalFresh) {
     shownIds: alreadyShownIds,
   });
   f.after = afterNew;
+  let needsMermaid = false;
+  let rebuilt = 0;
+  const hasMermaid = (/** @type {Element | null | undefined} */ el) => Boolean(
+    el && (el.matches('.mermaid-block[data-mcode]') || el.querySelector('.mermaid-block[data-mcode]')),
+  );
   for (const m of /** @type {Message[]} */ (toUpdate)) {
     msgsById.set(m.id, m);
-    const already = f.box.querySelector(`.msg[data-mid="${m.id}"]`);
-    if (already) already.replaceWith(messageEl(m, msgsById));
+    const already = /** @type {HTMLElement | null} */ (f.box.querySelector(`.msg[data-mid="${m.id}"]`));
+    if (already && shouldRebuildMessage(already.dataset?.renderSig, m, true)) {
+      const freshEl = messageEl(m, msgsById);
+      already.replaceWith(freshEl);
+      rebuilt++;
+      if (hasMermaid(freshEl)) needsMermaid = true;
+    }
   }
   /** @type {Message[]} */
   const added = [];
   for (const m of /** @type {Message[]} */ (toAdd)) {
     msgsById.set(m.id, m);
     const el = addMessage(f.box, m);
-    if (el) el.classList.add('neuf');
+    if (el) {
+      el.classList.add('neuf');
+      if (hasMermaid(el)) needsMermaid = true;
+    }
     added.push(m);
   }
   const fresh = added.length;
-  if ((fresh || toUpdate.length) && empty) empty.remove();
+  if ((fresh || rebuilt) && empty) empty.remove();
   if (fresh) {
     const threadResponseInFlight = Boolean(
       f.stream.__questionRepliedAt && (Date.now() - f.stream.__questionRepliedAt) < 10000
@@ -105,7 +119,7 @@ function applyMessages(f, page, goAtBottom, signalFresh) {
   if (fresh && f.stream.__stuck) goAtBottom(f.stream);
   else if (fresh) signalFresh(f.fresh, fresh);
   markSeen(f.id, f.after);
-  renderMermaid();
+  if (needsMermaid) renderMermaid();
   return added;
 }
 
@@ -115,16 +129,21 @@ function applyMessages(f, page, goAtBottom, signalFresh) {
  * @param {number} fresh
  */
 function applyMessageStates(f, page, fresh) {
+  let deliveryChanged = false;
   if (page.delivery) {
     for (const [id, d] of Object.entries(page.delivery)) {
       const m = msgsById.get(Number(id));
+      const prevDelivery = m ? m.delivery : null;
       if (m) m.delivery = d;
       const curEl = f.box.querySelector(`.msg[data-mid="${id}"] .msg-dlv`);
-      const neu = deliveryEl(d);
-      if (curEl && neu) curEl.replaceWith(neu);
+      if (curEl && shouldReplaceDelivery(prevDelivery, d, true)) {
+        deliveryChanged = true;
+        const neu = deliveryEl(d);
+        if (neu) curEl.replaceWith(neu);
+      }
     }
   }
-  if (fresh || (page.delivery && Object.keys(page.delivery).length)) readActivity();
+  if (fresh || deliveryChanged) readActivity();
   // Server reaction groups may carry null who on the wire.
   if (page.reactions) followReactions(f.box, /** @type {Record<number, import('../messages/reactions-pure.js').ReactionPill[] | undefined>} */ (/** @type {unknown} */ (page.reactions)), msgsById);
   if (page.secrets) {

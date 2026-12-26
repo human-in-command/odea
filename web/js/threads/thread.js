@@ -39,7 +39,7 @@ import {
   unreadThread,
   waitingLine,
 } from './thread-prefs.js';
-import { codesSessions, threadParticipantsSig, threadStruct } from './thread-sheet-pure.js';
+import { codesSessions, threadParticipantsLayoutSig, threadParticipantsSig, threadStruct } from './thread-sheet-pure.js';
 
 /** @typedef {import('./thread-prefs.js').ThreadDetail} ThreadDetail */
 /** @typedef {import('./thread-prefs.js').RailElement} RailElement */
@@ -309,6 +309,7 @@ function redrawPeople(rail, t) {
   const codesInit = codesSessions(msgsById.values());
   const neuPeople = peopleCard(t, codesInit);
   neuPeople.dataset.sig = threadParticipantsSig(t, codesInit);
+  neuPeople.dataset.layoutSig = threadParticipantsLayoutSig(t, codesInit);
   previousOne.replaceWith(neuPeople);
 }
 
@@ -444,7 +445,9 @@ addEventListener('odea:values', (ev) => {
   const card = changed.length ? $('.thread-people', f.rail) : null;
   if (!card) return;
   for (const p of changed) updateParticipantGauge(card, p);
-  card.dataset.sig = threadParticipantsSig(f.thread, codesSessions(msgsById.values()));
+  const codes = codesSessions(msgsById.values());
+  card.dataset.sig = threadParticipantsSig(f.thread, codes);
+  card.dataset.layoutSig = threadParticipantsLayoutSig(f.thread, codes);
 });
 
 addEventListener('odea:masques', (ev) => {

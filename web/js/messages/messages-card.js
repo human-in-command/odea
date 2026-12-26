@@ -15,6 +15,7 @@ import { participantOwnerLabel } from '../core/layout-pure.js';
 import { initials } from '../threads/one-to-one-thread-pure.js';
 import { longPress, reactButton, reactionsRow } from './reactions.js';
 import { canReact } from './reactions-pure.js';
+import { messageRenderSig } from './message-diff-pure.js';
 import { secretEl } from './secret.js';
 import { getCurrentUser } from '../shell/state.js';
 import { isSummaryFlipEligible, shouldCollapseRestoreScroll, shouldFlipOnKey } from './summary-flip-pure.js';
@@ -480,7 +481,11 @@ export function createMessageCardRenderer(deps) {
   /** @type {CardContext} */
   const ctx = {
     ...deps,
-    messageEl: (m, byId, group, withdrawal) => messageEl(ctx, m, byId, group, withdrawal),
+    messageEl: (m, byId, group, withdrawal) => {
+      const el = messageEl(ctx, m, byId, group, withdrawal);
+      if (el && el.dataset && m) el.dataset.renderSig = messageRenderSig(m);
+      return el;
+    },
   };
   return {
     messageEl: ctx.messageEl,

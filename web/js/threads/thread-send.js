@@ -4,6 +4,7 @@ import { messageLimitErrorText, messageTooLong } from '../composer/message-lengt
 import { createLocalMessage, shortcutFor } from '../composer/shortcuts-pure.js';
 import { ptPost } from '../for-you/for-you-post.js';
 import { tp } from '../i18n/i18n-pure.js';
+import { shouldRebuildMessage } from '../messages/message-diff-pure.js';
 import { messageEl, msgsById, renderMermaid } from '../messages/messages.js';
 import { getHumanHandle, keepThread } from './thread-prefs.js';
 
@@ -80,6 +81,9 @@ function refuseLength(out, e) {
   showRefusal(ctx.status, refusal);
 }
 
+/** @param {Element | null | undefined} el */
+const hasPendingMermaid = (el) => Boolean(el && (el.matches('.mermaid-block[data-mcode]') || el.querySelector('.mermaid-block[data-mcode]')));
+
 /**
  * @param {Outgoing} out
  * @param {unknown} res
@@ -89,14 +93,19 @@ function confirmSent(out, res) {
   const sent = /** @type {Message & {id?: unknown}} */ (res);
   if (typeof res === 'object' && typeof sent.id === 'number') {
     msgsById.set(sent.id, sent);
-    const alreadyByPoll = f.box.querySelector(`.msg[data-mid="${sent.id}"]`);
+    const alreadyByPoll = /** @type {HTMLElement | null} */ (f.box.querySelector(`.msg[data-mid="${sent.id}"]`));
     if (alreadyByPoll) {
       if (el.isConnected) el.remove();
-      alreadyByPoll.replaceWith(messageEl(sent, msgsById));
+      if (shouldRebuildMessage(alreadyByPoll.dataset?.renderSig, sent, true)) {
+        const freshEl = messageEl(sent, msgsById);
+        alreadyByPoll.replaceWith(freshEl);
+        if (hasPendingMermaid(freshEl)) renderMermaid();
+      }
     } else if (el.isConnected) {
-      el.replaceWith(messageEl(sent, msgsById));
+      const freshEl = messageEl(sent, msgsById);
+      el.replaceWith(freshEl);
+      if (hasPendingMermaid(freshEl)) renderMermaid();
     }
-    renderMermaid();
     if (f.stream.__stuck) ctx.goAtBottom(f.stream);
   } else if (el.isConnected) {
     el.remove();
@@ -195,7 +204,7 @@ export async function postFromComposer(ctx, content, { btn, keepDraft, replyTo =
   if (empty) empty.remove();
   const el = messageEl(/** @type {Message} */ (/** @type {unknown} */ (mLocal)), msgsById);
   f.box.appendChild(el);
-  renderMermaid();
+  if (hasPendingMermaid(el)) renderMermaid();
   // Clear draft only after local message is in DOM so a failure never loses both (#2108).
   if (!keepDraft) emptyComposer(ctx);
   // Keep scroll position on passage reply while reading higher up (#711).
