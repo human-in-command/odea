@@ -43,9 +43,22 @@ function threadLine(item) {
   return note ? h('p', { class: 'pt-fr-thread-closed', text: tp(note.key, { date: whenText(item.thread_closed_at || '') }) }) : null;
 }
 
-/**
- * @param {HistoryItem} item
- */
+/** @param {HistoryItem} item */
+function noChoiceBanner(item) {
+  if (chosenOptions(item).length || item.answer_text || (item.auto && item.auto.option != null)) return null;
+  const by = settledBy(item);
+  if (by !== 'withdrawn' && by !== 'closed' && by !== 'closed_by_you') return null;
+  const key = by === 'withdrawn' ? 'frise.no_choice_withdrawn' : 'frise.no_choice_closed';
+  return h('p', { class: `pt-fr-no-choice by-${by}`, text: tp(key) });
+}
+
+/** @param {string} label @param {string} path */
+function openFoot(label, path) {
+  return h('div', { class: 'pt-fr-foot' },
+    h('button', { class: 'btn pt-fr-foot-open', type: 'button', text: label, onclick: () => navigate(path) }));
+}
+
+/** @param {HistoryItem} item */
 function choices(item) {
   const options = Array.isArray(item.options) ? /** @type {string[]} */ (item.options) : [];
   if (!options.length) return null;
@@ -157,7 +170,8 @@ function pastEntryCard(entry) {
       : h('span', { class: 'pt-cfil', text: primary }));
   const facts = entryFacts(entry);
   const target = entryTarget(entry);
-  return h('article', { class: 'pt-card pt-fr-past pt-fr-past-entry' + (isYou ? ' by-you' : ''), 'aria-label': tp('frise.hist_past_entry_aria') },
+  const stateMod = isYou ? ' by-you' : (by === 'withdrawn' || by === 'closed' ? ` by-${by}` : '');
+  return h('article', { class: `pt-card pt-fr-past pt-fr-past-entry${stateMod}`, 'aria-label': tp('frise.hist_past_entry_aria') },
     h('div', { class: 'pt-cwho' },
       h('b', { class: 'pt-cname', text: secondary }),
       primaryNode,
@@ -176,6 +190,9 @@ function pastEntryCard(entry) {
         h('div', { class: 'pt-fr-fact' }, h('dt', { text: label }), h('dd', { text: val })))) : null,
       entry.kind === 'deck' && target ? h('div', { class: 'pt-fr-deck-cta' },
         h('button', { class: 'btn primary pt-fr-open-doc', type: 'button', text: target.label,
+          onclick: () => navigate(target.path) })) : null,
+      entry.kind !== 'deck' && target ? h('div', { class: 'pt-fr-deck-cta' },
+        h('button', { class: 'btn pt-fr-foot-open', type: 'button', text: target.label,
           onclick: () => navigate(target.path) })) : null));
 }
 
@@ -183,8 +200,10 @@ function pastEntryCard(entry) {
 export function pastCard(item) {
   if ('kind' in item && item.kind) return pastEntryCard(item);
   const q = /** @type {HistoryItem} */ (item);
+  const by = settledBy(q);
+  const stateMod = by === 'withdrawn' || by === 'closed' || by === 'closed_by_you' ? ` by-${by}` : '';
   const { title, body } = splitQuestion(q.content);
-  return h('article', { class: 'pt-card pt-fr-past', 'aria-label': tp('frise.past_aria') },
+  return h('article', { class: `pt-card pt-fr-past${stateMod}`, 'aria-label': tp('frise.past_aria') },
     h('div', { class: 'pt-cwho' },
       h('b', { class: 'pt-cname', text: q.author_session_role || q.author_repo || q.author_handle }),
       h('button', { class: 'pt-cfil', type: 'button', text: `· ${q.thread_subject || `#${q.thread_id}`}`,
@@ -197,6 +216,8 @@ export function pastCard(item) {
     threadLine(q),
     title ? h('h2', { class: 'pt-ctitle' + (title.length > 140 ? ' pt-fr-long' : '') }, refNodes(title)) : null,
     body ? h('div', { class: 'pt-cbody pt-qtext deplie' }, renderText(body)) : null,
+    noChoiceBanner(q),
     choices(q),
-    written(q));
+    written(q),
+    openFoot(t('pt.open_thread'), `/threads/${q.thread_id}#m${q.request_id}`));
 }

@@ -389,10 +389,13 @@ function showSelected(mode) {
   }
   for (const old of stage.querySelectorAll(':scope > .p2-end-card')) old.remove();
   view.endSig = '';
-  if ((row.kind === 'waiting' || row.kind === 'later') && row.rid != null && ptState.current !== row.rid && ptState.order.includes(row.rid)) {
+  const shown = /** @type {HTMLElement | null} */ ($('.pt-card.above', zone));
+  if ((row.kind === 'waiting' || row.kind === 'later') && row.rid != null
+    && (ptState.current !== row.rid || Number(shown?.dataset.rid) !== row.rid)
+    && ptState.order.includes(row.rid)) {
     ptState.current = row.rid;
     drawCard(zone);
-    return;
+    if (/** @type {unknown} */ (ptState.callbacks.stackDrawn) && !view.moving && !view.leaving) return;
   }
   if (section) syncSysNav(section, carouselBounds(view.track, row.key), view.track.length, move);
   const payload = selectedPastPayload(row, view.history, ptState.data?.questions || []);

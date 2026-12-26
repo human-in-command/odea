@@ -67,6 +67,8 @@ test('Piste 2 linear chronological carousel renders peeks, keeps calm end card w
     assert.equal(stage.querySelectorAll('.p2-peek').length, 4, 'renders -2, -1, +1, +2 peeks around present');
     assert.equal(stage.querySelectorAll('.p2-peek-left.p2-peek-past').length, 2, 'left peeks are settled history');
     assert.equal(stage.querySelectorAll('.p2-peek-right.p2-peek-pending').length, 2, 'right peeks are waiting questions');
+    assert.ok(stage.querySelector('.p2-peek-left.p2-peek-d1 .p2-peek-foot .p2-peek-pill'), 'past peek shows outcome pill footer');
+    assert.ok(stage.querySelector('.p2-peek-right.p2-peek-d1 .p2-peek-foot'), 'pending peek renders footer preview');
     assert.equal(pos.textContent, '1 / 4');
     assert.equal(main.querySelector('.p2-history-panel').hidden, true);
     move(1);
@@ -112,6 +114,82 @@ test('ptQuestion hides stakes === "none" in For You while preserving it in threa
   const q = { request_id: 99, thread_id: 1, content: 'Question?', stakes: 'none', created_at: '2026-12-25T10:00:00Z' };
   assert.equal(ptQuestion(q).querySelector('.pt-stakes'), null);
   assert.ok(ptQuestion(q, { inThread: true }).querySelector('.pt-stakes'));
+});
+
+test('armCard auto-grows .pt-text up to options/open caps and resets cleanly when cleared', async () => {
+  const { armCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
+  const buildCard = (withOption) => {
+    const card = dom.makeEl('article');
+    card.dataset = { rid: '88' };
+    if (withOption) {
+      const opt = dom.makeEl('button');
+      opt.className = 'pt-copt';
+      card.append(opt);
+    }
+    const reply = dom.makeEl('div');
+    reply.className = 'pt-reply';
+    const field = dom.makeEl('textarea');
+    field.className = 'pt-text';
+    field.value = '';
+    field.scrollHeight = 40;
+    const send = dom.makeEl('button');
+    send.className = 'btn primary';
+    reply.append(field, send);
+    card.append(reply);
+    return { card, field, send };
+  };
+
+  const open = buildCard(false);
+  armCard(open.card);
+  assert.equal(open.field.style.height, '88px');
+  assert.equal(open.field.style.overflowY, 'hidden');
+  open.field.value = 'Ligne 1\nLigne 2\nLigne 3\nLigne 4\nLigne 5';
+  open.field.scrollHeight = 165;
+  open.card.dispatchEvent({ type: 'input', preventDefault() {}, stopPropagation() {} });
+  assert.equal(open.field.style.height, '165px');
+  assert.equal(open.field.style.overflowY, 'hidden');
+  open.field.scrollHeight = 310;
+  open.card.dispatchEvent({ type: 'input', preventDefault() {}, stopPropagation() {} });
+  assert.equal(open.field.style.height, '240px');
+  assert.equal(open.field.style.overflowY, 'auto');
+  open.field.value = '';
+  open.field.scrollHeight = 40;
+  open.card.dispatchEvent({ type: 'reset', preventDefault() {}, stopPropagation() {} });
+  assert.equal(open.field.style.height, '88px');
+
+  const withOpts = buildCard(true);
+  armCard(withOpts.card);
+  assert.equal(withOpts.field.style.height, '44px');
+  withOpts.field.value = 'Précision longue';
+  withOpts.field.scrollHeight = 200;
+  withOpts.card.dispatchEvent({ type: 'input', preventDefault() {}, stopPropagation() {} });
+  assert.equal(withOpts.field.style.height, '160px');
+  assert.equal(withOpts.field.style.overflowY, 'auto');
+});
+
+test('ptQuestion long titles receive .pt-fr-long and advice badge moves inline inside option label', () => {
+  const q = {
+    request_id: 97, thread_id: 1, author_handle: 'a@b', created_at: '2026-12-25T10:00:00Z',
+    recommended: 0, confidences: [80, 20],
+    content: `${'A'.repeat(100)}?\nContext paragraph.`,
+    options: ['Option A — detail', 'Option B — other'],
+  };
+  ptState.data = { questions: [q], decks: [] };
+  try {
+    const { layout, main } = makeMount();
+    ptState.order = [97];
+    ptState.current = 97;
+    mountFrieze(layout, true);
+    const title = main.querySelector('.p2-card .pt-ctitle');
+    assert.ok(title && title.classList.contains('pt-fr-long'));
+    const label = main.querySelector('.p2-card .pt-copt.reco .pt-copt-l');
+    assert.ok(label && label.querySelector('.pt-advice'));
+  } finally {
+    forgetFrieze();
+    ptState.data = null;
+    ptState.order = [];
+    ptState.current = null;
+  }
 });
 
 test('remounting mountFrieze after clear(el) replaces old .pt-stack and stale peeks without duplicating singletons', () => {

@@ -35,15 +35,19 @@ globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' ? view : s
 const { setCurrent } = await import('../../../web/js/shell/state.js');
 const FY = await import('../../../web/js/for-you/for-you.js');
 
-const data = (text) => ({ questions: [], decks: [], threads: [{ thread_id: 7, subject: 's',
-  last_activity_at: '2026-12-25T00:00:00Z', excerpts: [{ excerpt: text }] }] });
+const data = (text) => ({
+  questions: [{ request_id: 7, thread_id: 7, thread_subject: 's', author_handle: 'agent@host', content: text,
+    created_at: '2026-12-25T00:00:00Z' }],
+  decks: [],
+  threads: [],
+});
 
 test('a read during the press of Send is drawn once the press is over', async () => {
   setCurrent('pourtoi');
   try {
     await FY.refreshForYou(true, undefined, Promise.resolve(data('before')));
     view.dispatchEvent({ type: 'pointerdown' });
-    await FY.refreshForYou('geste', undefined, Promise.resolve(data('after')));
+    await FY.refreshForYou(undefined, undefined, Promise.resolve(data('after')));
     assert.ok(!view.textContent.includes('after'), 'not drawn under the press');
     for (const f of handlers.pointerup || []) f({ type: 'pointerup' });
     await new Promise((r) => setTimeout(r, 900));

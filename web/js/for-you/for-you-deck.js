@@ -6,7 +6,7 @@ import { initials } from '../core/formats-pure.js';
 import { thumbnail } from '../attachments/attachments.js';
 import { pendingRemarkCount } from '../decks/decks-round-pure.js';
 import { shownBlocks } from '../decks/decks-version-pure.js';
-import { deckBlockImageIds, deckBoardCount, deckExcerpt, deckImageMarks, deckKindKey, deckPanels, deckPreviewIds, thumbWindow } from './for-you-deck-pure.js';
+import { deckBlockImageIds, deckBoardCount, deckExcerpt, deckImageMarks, deckKindKey, deckPanels, deckPreviewIds, deckRichPanels, thumbWindow } from './for-you-deck-pure.js';
 import { readableExcerpt } from './for-you-pure.js';
 import { forYouCorner, threadBut } from './for-you-shared.js';
 
@@ -109,6 +109,31 @@ function panelRows(blocks) {
 }
 
 /**
+ * @param {DeckBlock[] | null | undefined} blocks
+ * @param {number} tid
+ * @param {string} path
+ * @returns {HTMLElement[]}
+ */
+function richPanelCards(blocks, tid, path) {
+  return deckRichPanels(blocks).map((p) => {
+    const imgs = p.imageIds.map((id) => {
+      const img = h('img', { alt: p.title || '' });
+      thumbnail(tid, id, 'l').then((url) => { img.src = url; }).catch(() => { img.remove(); });
+      return h('span', { class: 'p2-dk-panel-thumb' }, img);
+    });
+    const text = p.excerpt ? readableExcerpt(p.excerpt) : '';
+    return h('button', { class: 'p2-dk-panel-card', type: 'button', onclick: () => navigate(path) },
+      h('span', { class: 'p2-dk-panel-top' },
+        h('span', { class: 'p2-dk-panel-num', text: `#${p.number}` }),
+        h('span', { class: 'p2-dk-panel-title', text: p.title || t('pt.deck_panel_untitled') }),
+        h('span', { class: p.choices ? 'p2-dk-panel-badge' : 'p2-dk-panel-badge faint',
+          text: p.choices ? tn('pt.deck_panel_choices', p.choices) : t('pt.deck_panel_to_read') })),
+      text ? h('span', { class: 'p2-dk-panel-body', text }) : null,
+      imgs.length ? h('span', { class: 'p2-dk-panel-thumbs' }, imgs) : null);
+  });
+}
+
+/**
  * @param {DeckEntry} entry
  * @param {(doc: DeckDetail) => void} tell
  */
@@ -132,6 +157,7 @@ export function deckCard(entry) {
   const facts = deckFacts(deck);
   const thumbs = deckThumbs(entry, path);
   const excerpt = readableExcerpt(deckExcerpt(deck));
+  const richPanels = h('div', { class: 'p2-dk-panels-rich' });
   const panels = h('ul', { class: 'pt-dk-panels' });
   const unsent = h('p', { class: 'pt-dk-unsent' });
   loadDoc(entry, (doc) => {
@@ -139,6 +165,7 @@ export function deckCard(entry) {
     const blocks = shownBlocks(all, doc.version_view, null);
     facts.setBoards(blocks);
     panels.replaceChildren(...panelRows(blocks));
+    richPanels.replaceChildren(...richPanelCards(blocks, tid, path));
     thumbs.setDoc(blocks, deckImageMarks(blocks), blocks.length < all.length);
     const pending = pendingRemarkCount(/** @type {any} */ (doc));
     unsent.textContent = pending ? tn('pt.deck_unsent', pending) : '';
@@ -159,6 +186,7 @@ export function deckCard(entry) {
     facts.el,
     h('div', { class: 'pt-cbody' },
       excerpt ? h('p', { class: 'pt-dk-excerpt', text: excerpt }) : null,
+      richPanels,
       thumbs.el),
     panels,
     unsent,

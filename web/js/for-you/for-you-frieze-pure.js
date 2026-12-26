@@ -2,7 +2,8 @@
 
 import { freeColor, nearGold, slotBase } from '../core/tints-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { questionTitle, readableExcerpt } from './for-you-pure.js';
+import { deckExcerpt } from './for-you-deck-pure.js';
+import { questionTitle, readableExcerpt, splitOption } from './for-you-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiForYouHistoryItemJSON} HistoryItem */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiForYouHistoryEntryJSON} HistoryEntry */
@@ -172,6 +173,10 @@ export function chosenOptions(item) {
  * @property {string} at
  * @property {string | null} [code]
  * @property {string | null} [repo]
+ * @property {string} [excerpt]
+ * @property {string[]} [optionsPreview]
+ * @property {number} [optionCount]
+ * @property {number} [deckBlocks]
  * @property {string} [answer]
  * @property {ReturnType<typeof settledBy>} [by]
  * @property {boolean} [deck]
@@ -195,7 +200,14 @@ export function rowTitle(content) {
  * @returns {Row}
  */
 function questionRow(q, kind) {
-  return { key: `q${q.request_id}`, kind, rid: q.request_id, title: rowTitle(q.content),
+  const named = questionTitle(q.content || '');
+  const title = rowTitle(q.content);
+  const excerpt = named.title ? readableExcerpt(named.body).slice(0, ROW_CHARS) : '';
+  const opts = Array.isArray(q.options) ? q.options : [];
+  const optionsPreview = opts.slice(0, 2).map((o, i) => `${String.fromCharCode(65 + i)} · ${splitOption(o).title}`).filter(Boolean);
+  return { key: `q${q.request_id}`, kind, rid: q.request_id, title, excerpt,
+    optionsPreview: optionsPreview.length ? optionsPreview : undefined,
+    optionCount: opts.length || undefined,
     author: q.author_session_role || q.author_repo || q.author_handle || '',
     subject: q.thread_subject || `#${q.thread_id}`, at: q.created_at,
     code: q.author_session_code, repo: q.author_repo,
@@ -291,6 +303,9 @@ export function entryPastRow(entry, translate = tp) {
     kind: 'past',
     rid: null,
     title: entryTitle(entry, translate),
+    excerpt: entry.summary ? readableExcerpt(entry.summary).slice(0, ROW_CHARS)
+      : (entry.detail ? readableExcerpt(entry.detail).slice(0, ROW_CHARS) : ''),
+    deckBlocks: entry.deck_blocks_total || 0,
     author,
     subject,
     at: entry.decided_at || entry.created_at,
@@ -312,6 +327,8 @@ function deckRow(entry, kind) {
   const project = d.project_name || projects[0] || '';
   return {
     key: `d${d.id}`, kind, rid: entry.request_id, title: d.title,
+    excerpt: readableExcerpt(deckExcerpt(d)).slice(0, ROW_CHARS),
+    deckBlocks: Number(d.decisions) || 0,
     author: d.author || '', subject: entry.thread_subject, at: entry.created_at, deck: true,
     project, projects: projects.length ? projects : (project ? [project] : []),
     color: projectColor(d.color_slot, d.color_hex),

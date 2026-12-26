@@ -5,7 +5,7 @@ import {
   CAROUSEL_END_KEY, CAROUSEL_LARGE_PX, CAROUSEL_PAST_SIDE, CAROUSEL_PEEK_LIMIT, CAROUSEL_WIDE_PX, CAROUSEL_XL_PX,
   carouselBand, carouselBounds, carouselHistoryRows, carouselInitialKey, carouselPeekItems,
   carouselPeekPose, carouselPendingRows, carouselPosition, carouselStepKey, carouselTrackRows,
-  carouselViewMode, isCarouselPendingKind,
+  carouselViewMode, isCarouselPendingKind, textareaAutoHeight,
 } from '../../../web/js/for-you/for-you-shape-pure.js';
 import { FRIEZE_QUERY } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
@@ -205,8 +205,8 @@ test('carouselTrackRows builds linear chronological track, bounds, linear edges,
   const w1 = carouselPeekPose(1, 1440);
   const w2 = carouselPeekPose(2, 1440);
   const wl = carouselPeekPose(-1, 1440);
-  assert.ok(w1.x >= 220 && w1.x <= 280 && w1.scale === 0.87 && w1.opacity === 0.58 && w1.y === 0);
-  assert.ok(w2.x >= 360 && w2.x <= 430 && w2.scale === 0.75 && w2.opacity === 0.32);
+  assert.ok(w1.x >= 220 && w1.x <= 280 && w1.scale === 0.87 && w1.opacity === 0.58 && w1.y === 0 && w1.strip >= 160);
+  assert.ok(w2.x >= 360 && w2.x <= 430 && w2.scale === 0.75 && w2.opacity === 0.32 && w2.strip >= 95);
   assert.equal(wl.x, -w1.x);
   const m1 = carouselPeekPose(1, 1024);
   assert.ok(m1.band === 'medium' && m1.x > 0 && m1.scale === 0.87);
@@ -226,4 +226,17 @@ test('carouselTrackRows builds linear chronological track, bounds, linear edges,
   assert.equal(carouselViewMode('decisions', 2), 'decisions');
   assert.equal(carouselViewMode('history', 0), 'history');
   assert.equal(carouselViewMode('history', 2), 'history');
+
+  assert.deepEqual(textareaAutoHeight({ hasOptions: true, hasText: false, scrollHeight: 44 }),
+    { min: 44, max: 160, height: 44, overflow: false });
+  assert.deepEqual(textareaAutoHeight({ hasOptions: true, hasText: true, scrollHeight: 112 }),
+    { min: 44, max: 160, height: 112, overflow: false });
+  assert.deepEqual(textareaAutoHeight({ hasOptions: true, hasText: true, scrollHeight: 220 }),
+    { min: 44, max: 160, height: 160, overflow: true });
+  assert.deepEqual(textareaAutoHeight({ hasOptions: false, hasText: false, scrollHeight: 40 }),
+    { min: 88, max: 240, height: 88, overflow: false });
+  assert.deepEqual(textareaAutoHeight({ hasOptions: false, hasText: true, scrollHeight: 185 }),
+    { min: 88, max: 240, height: 185, overflow: false });
+  assert.deepEqual(textareaAutoHeight({ hasOptions: false, hasText: true, scrollHeight: 320 }),
+    { min: 88, max: 240, height: 240, overflow: true });
 });

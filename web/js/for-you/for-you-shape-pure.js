@@ -394,7 +394,11 @@ export function carouselPeekPose(slot, widthOrWide = 1440) {
     };
   }
   const sign = slot < 0 ? -1 : 1;
-  const stageMax = band === 'xl' ? Math.min(1560, width - 32) : Math.min(1380, width - 48);
+  const stageMax = band === 'xl'
+    ? Math.min(1760, width - 40)
+    : width >= 1440
+      ? Math.min(1408, width - 32)
+      : Math.min(1380, width - 48);
   if (band === 'medium') {
     const cardW = Math.min(740, width - 220);
     const sideRoom = Math.max(48, (stageMax - cardW) / 2);
@@ -404,7 +408,7 @@ export function carouselPeekPose(slot, widthOrWide = 1440) {
     const strip = Math.max(76, Math.round(overhang / scale) - 12);
     return { x: sign * x, y: 0, scale, opacity: 0.58, strip, band };
   }
-  const cardW = Math.min(800, stageMax);
+  const cardW = band === 'xl' ? Math.min(920, stageMax) : (width >= 1440 ? 900 : Math.min(800, stageMax));
   const sideRoom = Math.max(0, (stageMax - cardW) / 2);
   if (band === 'xl') {
     const overhang3 = Math.max(180, sideRoom - 4);
@@ -428,6 +432,20 @@ export function carouselPeekPose(slot, widthOrWide = 1440) {
   const strip = Math.max(72, Math.round(exposed / scale) - (dw === 1 ? 12 : 8));
   const opacity = dw === 1 ? 0.58 : 0.32;
   return { x: sign * x, y: 0, scale, opacity, strip, band };
+}
+
+/**
+ * Computes auto-grow height and scroll state for the Piste 2 reply textarea.
+ * @param {{ hasOptions: boolean, hasText: boolean, scrollHeight: number }} opts
+ * @returns {{ min: number, max: number, height: number, overflow: boolean }}
+ */
+export function textareaAutoHeight({ hasOptions, hasText, scrollHeight }) {
+  const min = hasOptions ? 44 : 88;
+  const max = hasOptions ? 160 : 240;
+  const measured = Number(scrollHeight) || 0;
+  const raw = hasText ? Math.max(min, measured) : min;
+  const height = Math.min(max, Math.max(min, raw));
+  return { min, max, height, overflow: hasText && measured > max };
 }
 
 /**

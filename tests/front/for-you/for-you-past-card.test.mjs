@@ -166,3 +166,54 @@ test('pastCard renders settled questions and all non-question history entry kind
     restore();
   }
 });
+
+test('pastCard clarifies withdrawn and closed-without-choice questions and exposes prominent footer navigation', async () => {
+  const { restore } = installDom();
+  const navigated = [];
+  const saved = { location: globalThis.location, history: globalThis.history, dispatchEvent: globalThis.dispatchEvent };
+  globalThis.location = { pathname: '/', search: '', hash: '' };
+  globalThis.history = {
+    pushState: (_s, _t, path) => navigated.push(String(path)),
+    replaceState: (_s, _t, path) => navigated.push(String(path)),
+  };
+  globalThis.dispatchEvent = () => true;
+  try {
+    const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
+    setAppLanguage('en');
+    const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.js');
+    const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
+
+    const withdrawn = pastCard({
+      request_id: 71, thread_id: 19, thread_subject: 'Superseded prompt', author_handle: 'agent@box',
+      content: '**Keep old gate?**\nReplaced by deterministic check.', options: ['Yes', 'No'],
+      withdrawn_at: '2026-01-03T10:00:00Z', withdrawn_by: 'author',
+      created_at: '2026-01-03T09:00:00Z', waiting: false, all_spaces: false, spaces: null,
+    });
+    assert.ok(withdrawn.classList.contains('by-withdrawn'));
+    assert.ok(withdrawn.querySelector('.pt-fr-state.by-withdrawn'));
+    const noChoiceW = withdrawn.querySelector('.pt-fr-no-choice');
+    assert.ok(noChoiceW && noChoiceW.textContent.includes('Withdrawn by its author'));
+    dressCard(withdrawn, undefined);
+    assert.ok(withdrawn.querySelector('.pt-oc-side .pt-fr-no-choice'));
+    const footBtn = withdrawn.querySelector('.pt-oc-side .pt-fr-foot .pt-fr-foot-open');
+    assert.ok(footBtn);
+    footBtn.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(navigated.at(-1), '/threads/19#m71');
+
+    const closed = pastCard({
+      request_id: 72, thread_id: 20, thread_subject: 'Old branch', author_handle: 'agent@box',
+      content: '**Merge now?**\nDetails.', options: ['Merge', 'Wait'],
+      thread_closed_at: '2026-01-04T10:00:00Z',
+      created_at: '2026-01-04T09:00:00Z', waiting: false, all_spaces: false, spaces: null,
+    });
+    assert.ok(closed.classList.contains('by-closed'));
+    assert.ok(closed.querySelector('.pt-fr-state.by-closed'));
+    const noChoiceC = closed.querySelector('.pt-fr-no-choice');
+    assert.ok(noChoiceC && noChoiceC.textContent.includes('Closed without a chosen option'));
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
+    }
+    restore();
+  }
+});

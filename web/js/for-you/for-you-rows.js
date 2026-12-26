@@ -7,7 +7,7 @@ import { t } from '../i18n/i18n.js';
 import { plainDecks } from './for-you-deck-pure.js';
 import { pastCard } from './for-you-past-card.js';
 import { PHONE, doIcon, ptReadDraft, ptState, readLater, writeLater } from './for-you-shared.js';
-import { SYSTEM_SECTIONS, URGENT, dayMark, distance, emphasis, permissionRows, projectColor } from './for-you-frieze-pure.js';
+import { SYSTEM_SECTIONS, URGENT, dayMark, distance, emphasis, isToday, permissionRows, projectColor } from './for-you-frieze-pure.js';
 import { carouselPeekPose } from './for-you-shape-pure.js';
 import { tint } from './for-you-shape.js';
 
@@ -172,23 +172,44 @@ export function buildPeekNode(row, slot, width, onOpen) {
   return node;
 }
 
-/**
- * @param {HTMLButtonElement} node
- * @param {Row} row
- * @param {number} slot
- * @param {number} width
- */
+/** @param {Row} row */
+function peekTag(row) {
+  if (row.kind !== 'past') return row.deck ? tp('frise.deck_mark') : tp('frise.group_waiting');
+  if (row.by === 'withdrawn') return tp('frise.withdrawn_tag');
+  if (row.by === 'closed' || row.by === 'closed_by_you') return tp('frise.closed_tag');
+  return row.deck ? tp('frise.deck_mark') : tp('frise.settled_tag');
+}
+
+/** @param {Row} row */
+function peekFooter(row) {
+  if (row.deck) {
+    const n = row.deckBlocks || 0;
+    const text = n > 0 ? tp(n === 1 ? 'frise.peek_doc_one' : 'frise.peek_doc_many', { n }) : (row.answer || tp('pt.deck_pill'));
+    return h('span', { class: 'p2-peek-foot' }, h('span', { class: `p2-peek-pill by-${row.by || 'other'}`, text }));
+  }
+  if (row.kind === 'past') {
+    const unchosen = row.by === 'withdrawn' || row.by === 'closed' || row.by === 'closed_by_you';
+    const text = row.answer || tp(unchosen ? (row.by === 'withdrawn' ? 'frise.by_withdrawn' : 'frise.by_closed') : 'frise.answered');
+    return h('span', { class: 'p2-peek-foot' }, h('span', { class: `p2-peek-pill by-${row.by || 'other'}`, text }));
+  }
+  const opts = row.optionsPreview || [];
+  if (!opts.length) return h('span', { class: 'p2-peek-foot' }, h('span', { class: 'p2-peek-pill', text: tp('pt.your_opinion') }));
+  const more = (row.optionCount || opts.length) - opts.length;
+  return h('span', { class: 'p2-peek-foot' },
+    opts.map((opt) => h('span', { class: 'p2-peek-opt', text: opt })),
+    more > 0 ? h('span', { class: 'p2-peek-more', text: tp('frise.peek_options_count', { n: row.optionCount }) }) : null);
+}
+
+/** @param {HTMLButtonElement} node @param {Row} row @param {number} slot @param {number} width */
 function syncPeekNode(node, row, slot, width) {
   const pose = carouselPeekPose(slot, width);
   const depth = Math.abs(slot) || 1;
   const side = pose.band === 'narrow' ? 'stack' : (slot < 0 ? 'left' : 'right');
   const kindCls = row.kind === 'past' ? 'p2-peek-past' : row.kind === 'end' ? 'p2-peek-end' : 'p2-peek-pending';
-  const byCls = row.by ? ` by-${row.by}` : '';
-  node.className = `p2-peek p2-peek-d${depth} p2-peek-${side} ${kindCls}${byCls}`;
+  node.className = `p2-peek p2-peek-d${depth} p2-peek-${side} ${kindCls}${row.by ? ` by-${row.by}` : ''}`;
   node.dataset.key = row.key;
   node.dataset.side = side;
-  const label = row.kind === 'end' ? t('pt.nothing') : (row.title || row.subject);
-  node.setAttribute('aria-label', label);
+  node.setAttribute('aria-label', row.kind === 'end' ? t('pt.nothing') : (row.title || row.subject));
   const style = `--p2-x:${pose.x}px;--p2-y:${pose.y}px;--p2-scale:${pose.scale};--p2-op:${pose.opacity};`
     + (pose.strip ? `--p2-peek-strip:${pose.strip}px;` : '') + tint(row.color);
   node.style.removeProperty?.('--p2-peek-strip');
@@ -196,24 +217,28 @@ function syncPeekNode(node, row, slot, width) {
     const i = decl.indexOf(':');
     if (i > 0) node.style.setProperty(decl.slice(0, i).trim(), decl.slice(i + 1).trim());
   }
-  const contentSig = JSON.stringify([row.kind, row.by || '', row.subject, row.author, row.answer || '', row.title]);
+  const contentSig = JSON.stringify([row.kind, row.by || '', row.subject, row.author, row.answer || '',
+    row.title, row.excerpt || '', row.optionsPreview || null, row.deckBlocks || 0, row.at]);
   if (node.dataset.contentSig === contentSig) return;
   node.dataset.contentSig = contentSig;
   if (row.kind === 'end') {
     node.replaceChildren(h('span', { class: 'p2-peek-body' },
       h('span', { class: 'p2-peek-tag', text: tp('pt.pile_all_done') }),
-      h('span', { class: 'p2-peek-sub', text: t('pt.nothing') }),
-      h('span', { class: 'p2-peek-title', text: t('pt.hero_empty') })));
+      h('span', { class: 'p2-peek-main' }, h('span', { class: 'p2-peek-sub', text: t('pt.nothing') }),
+        h('span', { class: 'p2-peek-title', text: t('pt.hero_empty') }))));
     return;
   }
-  const tagText = row.kind === 'past' ? tp('frise.settled_tag') : tp('frise.group_waiting');
-  const subMeta = row.kind === 'past' ? (row.answer || row.author) : row.author;
+  const at = row.at ? new Date(row.at) : null;
+  const when = at ? (isToday(row.at, new Date()) ? formatHourMinute(at, currentAppLanguage()) : formatDayMonth(at, currentAppLanguage())) : '';
   node.replaceChildren(h('span', { class: 'p2-peek-body' },
-    h('span', { class: 'p2-peek-tag', text: tagText }),
+    h('span', { class: 'p2-peek-tag', text: peekTag(row) }),
     h('span', { class: 'p2-peek-head' }, h('i', { class: 'p2-peek-diamond', 'aria-hidden': 'true' }),
       h('span', { class: 'p2-peek-sub', text: row.subject || row.title })),
-    subMeta ? h('span', { class: 'p2-peek-author', text: subMeta }) : null,
-    h('span', { class: 'p2-peek-title', text: row.title })));
+    (row.author || when) ? h('span', { class: 'p2-peek-author', text: [row.author, when].filter(Boolean).join(' · ') }) : null,
+    h('span', { class: 'p2-peek-main' },
+      h('span', { class: 'p2-peek-title', text: row.title }),
+      row.excerpt ? h('span', { class: 'p2-peek-excerpt', text: row.excerpt }) : null),
+    peekFooter(row)));
 }
 
 /**

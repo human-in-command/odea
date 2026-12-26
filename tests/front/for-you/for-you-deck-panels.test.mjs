@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DECK_PANELS_SHOWN, deckPanels } from '../../../web/js/for-you/for-you-deck-pure.js';
+import { DECK_PANELS_SHOWN, deckPanels, deckRichPanels } from '../../../web/js/for-you/for-you-deck-pure.js';
 
 const card = (id, content, options = null) => ({ id, type: 'card', content, status: options ? 'open' : null,
   ...(options ? { choices: options.map((label, key) => ({ key: String(key), label })) } : {}) });
@@ -52,4 +52,17 @@ test('an empty or missing document has no panel', () => {
   assert.deepEqual(deckPanels([]), { panels: [], more: 0 });
   assert.deepEqual(deckPanels(null), { panels: [], more: 0 });
   assert.deepEqual(deckPanels(undefined), { panels: [], more: 0 });
+});
+
+test('deckRichPanels extracts number, title, body excerpt, choices, and child images per panel', () => {
+  const blocks = [
+    card(1, '# Scope?\nLead decision details.', ['A', 'B']),
+    text(2, 'Second paragraph of panel 1.', 1),
+    { id: 3, type: 'attachment', panel: 1, attachment: { id: 42, type: 'image/png', name: 'shot.png' } },
+    text(4, 'Reading only panel'),
+  ];
+  assert.deepEqual(deckRichPanels(blocks), [
+    { id: 1, number: 1, title: 'Scope?', excerpt: 'Lead decision details. Second paragraph of panel 1.', choices: 2, imageIds: [42] },
+    { id: 4, number: 2, title: 'Reading only panel', excerpt: '', choices: 0, imageIds: [] },
+  ]);
 });

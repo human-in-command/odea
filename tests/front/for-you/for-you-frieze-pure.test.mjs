@@ -353,3 +353,35 @@ test('decks carry context_projects and color into waitingProjects, strict filter
   assert.deepEqual(filterRows(rows, 'Odea').map((r) => r.key), ['h-waiting', 'd12', 'h-requests', 'sys-join_requests']);
   assert.deepEqual(filterRows(rows, 'Jarvis.').map((r) => r.key), ['h-waiting', 'd11', 'h-requests', 'sys-join_requests', 'h-read', 'doc-99']);
 });
+
+test('friezeRows enriches pending and past rows with body excerpts, option previews, and deck block counts', () => {
+  const rows = friezeRows({
+    items: [item(2, {
+      content: '**Settled title?**\nSummary body line for settled peek.',
+      withdrawn_at: '2026-01-02T10:00:00Z', withdrawn_by: 'author',
+    })],
+    entries: [histEntry('deck', 9, {
+      title: 'Design doc', summary: 'Executive summary of panels.', deck_blocks_total: 5, deck_blocks_decided: 5,
+    })],
+    next: null, previous: null,
+  }, {
+    waiting: [{
+      ...item(5, {
+        content: '**Ship carousel?**\nBody details for lateral peek.',
+        options: ['Ship now — full width', 'Wait — keep testing', 'Cancel'],
+        waiting: true,
+      }),
+    }],
+    later: [], done: new Set(), system: [],
+  }, head);
+  const w = rows.find((r) => r.key === 'q5');
+  assert.equal(w.excerpt, 'Body details for lateral peek.');
+  assert.deepEqual(w.optionsPreview, ['A · Ship now', 'B · Wait']);
+  assert.equal(w.optionCount, 3);
+  const p = rows.find((r) => r.key === 'q2');
+  assert.equal(p.excerpt, 'Summary body line for settled peek.');
+  assert.equal(p.by, 'withdrawn');
+  const d = rows.find((r) => r.key === 'e-deck-9');
+  assert.equal(d.excerpt, 'Executive summary of panels.');
+  assert.equal(d.deckBlocks, 5);
+});
