@@ -246,3 +246,11 @@ func (*Agent) ReadModelCondition(*contract.LocalSession) string { return "" }
 func OutOfCreditSign(output string) bool {
 	return contract.HasFailureSign(Tool, contract.MarkRefusal, output)
 }
+
+func (a *Agent) modelGone(key string, first bool, cause string) bool {
+	if contract.HasFailureSign(Tool, contract.MarkModelGone, cause) {
+		a.TurnGaveUp(key, first, cause)
+		return true
+	}
+	return a.GaveUpOnModelGone(key, first, cause)
+}

@@ -32,18 +32,13 @@ type geminiStepTokens struct {
 	Output    int64
 }
 
-func nowISO() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000000Z") }
-
 func (a *Agent) nowISO() string {
 	return a.now().UTC().Format("2006-01-02T15:04:05.000000Z")
 }
 
-// saidReply: what the log says of a turn's reply.
-func (a *Agent) saidReply(c *conversation, text string) string {
-	a.mu.Lock()
-	since := c.TurnSince
-	a.mu.Unlock()
-	return contract.JournalReply(text, since, time.Now())
+// saidReplyFrom: what the log says of a turn's reply started at `since`.
+func (a *Agent) saidReplyFrom(since, text string) string {
+	return contract.JournalReply(text, since, a.now())
 }
 
 // acpPromptWaitsBackground: under `agy acp`, when a turn starts a `run_command`
@@ -66,8 +61,9 @@ func (a *Agent) acpPromptWaitsBackgroundWith(c *conversation, ts transcriptState
 	finished := c.Terminated
 	acpAlive := c.acp != nil && c.acp.Alive()
 	awaitsFirst := c.awaitsFirst
+	postInv := c.postInvocation > 0
 	a.mu.Unlock()
-	if finished || !inACPTurn || awaitsFirst || !acpAlive || conv == "" {
+	if finished || !inACPTurn || awaitsFirst || !acpAlive || conv == "" || postInv {
 		return false, ""
 	}
 	if !ts.known || ts.working || ts.lastStep <= stepBefore {

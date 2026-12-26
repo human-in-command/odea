@@ -672,3 +672,38 @@ func BenchmarkReadTokens(b *testing.B) {
 		}
 	})
 }
+
+func TestTranscriptStatusErrorCanceledAndCheckpoint(t *testing.T) {
+	for _, status := range []string{"ERROR", "CANCELED", "CANCELLED"} {
+		queue := strings.Join([]string{
+			`{"step_index":1,"type":"USER_INPUT","created_at":"2026-12-20T10:00:00Z"}`,
+			`{"step_index":2,"type":"PLANNER_RESPONSE","created_at":"2026-12-20T10:00:01Z","tool_calls":[{"name":"run_command"}]}`,
+			`{"step_index":3,"type":"GENERIC","status":"` + status + `","created_at":"2026-12-20T10:00:05Z"}`,
+		}, "\n")
+		ts, _ := parseTranscriptString(queue)
+		if !ts.known || ts.working || ts.lastStep != 3 || ts.since != "2026-12-20T10:00:05Z" {
+			t.Fatalf("status %s did not end turn: %+v", status, ts)
+		}
+	}
+
+	// CHECKPOINT at rest must not flip working=true or advance lastStep.
+	atRest := strings.Join([]string{
+		`{"step_index":1,"type":"USER_INPUT","created_at":"2026-12-20T10:00:00Z"}`,
+		`{"step_index":2,"type":"PLANNER_RESPONSE","created_at":"2026-12-20T10:00:05Z","tool_calls":[]}`,
+		`{"step_index":3,"type":"CHECKPOINT","created_at":"2026-12-20T10:00:06Z"}`,
+	}, "\n")
+	tsRest, _ := parseTranscriptString(atRest)
+	if !tsRest.known || tsRest.working || tsRest.lastStep != 2 || tsRest.since != "2026-12-20T10:00:05Z" {
+		t.Fatalf("CHECKPOINT at rest corrupted state: %+v", tsRest)
+	}
+
+	// CHECKPOINT mid-turn must keep working=true and lastStep on the real step.
+	midTurn := strings.Join([]string{
+		`{"step_index":1,"type":"USER_INPUT","created_at":"2026-12-20T10:00:00Z"}`,
+		`{"step_index":2,"type":"CHECKPOINT","created_at":"2026-12-20T10:00:01Z"}`,
+	}, "\n")
+	tsMid, _ := parseTranscriptString(midTurn)
+	if !tsMid.known || !tsMid.working || tsMid.lastStep != 1 {
+		t.Fatalf("CHECKPOINT mid-turn corrupted state: %+v", tsMid)
+	}
+}

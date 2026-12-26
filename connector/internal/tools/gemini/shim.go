@@ -209,6 +209,26 @@ func (a *Agent) Signals(_ contract.RepositoryChecker, _ []contract.Tool) map[str
 	}
 }
 
+func (a *Agent) beginPostInvocation(c *conversation) {
+	if c == nil {
+		return
+	}
+	a.mu.Lock()
+	c.postInvocation++
+	a.mu.Unlock()
+}
+
+func (a *Agent) endPostInvocation(c *conversation) {
+	if c == nil {
+		return
+	}
+	a.mu.Lock()
+	if c.postInvocation > 0 {
+		c.postInvocation--
+	}
+	a.mu.Unlock()
+}
+
 func (a *Agent) shimSignal(req contract.SignalRequest) (contract.SignalReply, error) {
 	key := strings.TrimSpace(req.Signal.Key)
 	evt := strings.TrimSpace(req.Signal.Name)
@@ -226,10 +246,6 @@ func (a *Agent) shimSignal(req contract.SignalRequest) (contract.SignalReply, er
 		return contract.SignalReply{Code: grammar.OK}, nil
 	}
 	currentOne := c.Conversation
-	var turnIDs []string
-	if len(c.acpMessages) > 0 {
-		turnIDs = append([]string(nil), c.acpMessages...)
-	}
 	a.mu.Unlock()
 
 	if currentOne == "" {
@@ -243,6 +259,27 @@ func (a *Agent) shimSignal(req contract.SignalRequest) (contract.SignalReply, er
 	}
 	if evt != contract.GeminiAfterInvocation || subagent {
 		return contract.SignalReply{Code: grammar.OK, Subagent: &subagent}, nil
+	}
+
+	a.beginPostInvocation(c)
+	defer a.endPostInvocation(c)
+
+	a.mu.Lock()
+	hasACP := c.acp != nil
+	turnStepBefore := c.turnStepBefore
+	var turnIDs []string
+	if len(c.acpMessages) > 0 {
+		turnIDs = append([]string(nil), c.acpMessages...)
+	}
+	a.mu.Unlock()
+
+	// #2549: if steering replaced the prompt before its first step reached
+	// transcript.jsonl, do not ack the new prompt's messages or inject mid-turn.
+	if hasACP && currentOne != "" && turnStepBefore >= 0 {
+		ts := a.readTranscriptState(a.transcriptPath(currentOne))
+		if ts.known && ts.lastStep <= turnStepBefore {
+			return contract.SignalReply{Code: grammar.OK, Messages: "", WithMessages: true}, nil
+		}
 	}
 
 	la, _ := a.deliveries.ByKey(c.Key).(*agentDelivery)

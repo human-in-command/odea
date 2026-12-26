@@ -279,3 +279,37 @@ func TestGeminiLegacyAgoraBatchCleanupPreservesForeignHooks(t *testing.T) {
 		t.Fatalf("expected empty agora batch deleted while keeping other before odea: %v", root2.Keys())
 	}
 }
+
+func TestHooksInPlaceCachesStatAndInvalidatesOnInstallRemove(t *testing.T) {
+	a := trialAgent(t)
+	bin := filepath.Join(a.home, ".odea", "bin", "odea")
+	path := filepath.Join(a.configFolder, "hooks.json")
+
+	if a.hooksInPlace() {
+		t.Fatal("hooksInPlace must be false before Install")
+	}
+	if _, err := a.Install(bin); err != nil {
+		t.Fatal(err)
+	}
+	if !a.hooksInPlace() {
+		t.Fatal("hooksInPlace must be true immediately after Install")
+	}
+	if os.Geteuid() != 0 {
+		t.Cleanup(func() { _ = os.Chmod(path, 0o600) })
+		if err := os.Chmod(path, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		if !a.hooksInPlace() {
+			t.Fatal("hooksInPlace must hit stat cache without re-reading hooks.json")
+		}
+		if err := os.Chmod(path, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := a.Remove(); err != nil {
+		t.Fatal(err)
+	}
+	if a.hooksInPlace() {
+		t.Fatal("hooksInPlace must invalidate immediately on Remove")
+	}
+}

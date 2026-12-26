@@ -23,6 +23,7 @@ func (a *Agent) resumeACPRelay() {
 	for _, c := range list {
 		a.adoptACPRelay(c)
 	}
+	a.cleanOrphanEngineFiles()
 }
 
 func (a *Agent) adoptACPRelay(c *conversation) {
@@ -116,6 +117,7 @@ type adoptedTurn struct {
 	ch       <-chan acpPromptResponse
 	promptID int64
 	first    bool
+	since    string
 	msgs     []string
 }
 
@@ -141,13 +143,15 @@ func (a *Agent) restoreACPTurn(c *conversation, cli *acpClient, rel *persistedAC
 		c.lastACPPromptID = t.promptID
 	}
 	c.acpStepBefore = stepBefore
+	c.turnStepBefore = stepBefore
 	c.acpMessages = t.msgs
 	if t.first && c.Conversation == "" && rel.ACPSession == "" {
 		c.awaitsFirst = true
 	}
 	if c.TurnSince == "" {
-		c.TurnSince = nowISO()
+		c.TurnSince = a.nowISO()
 	}
+	t.since = c.TurnSince
 	a.mu.Unlock()
 	t.ch = cli.WatchAdoptedPrompt(t.promptID, func() {
 		a.acknowledgeMessages(c, t.msgs)
@@ -176,7 +180,7 @@ func (a *Agent) finishAdoptedTurn(c *conversation, cli *acpClient, t adoptedTurn
 		if !t.first && len(t.msgs) > 0 {
 			a.acknowledgeMessages(c, t.msgs)
 		}
-		a.journal("conversation %s: readopted acp turn completed (%s)", c.Key, a.saidReply(c, resp.Text))
+		a.journal("conversation %s: readopted acp turn completed (%s)", c.Key, a.saidReplyFrom(t.since, resp.Text))
 	} else {
 		a.failAdoptedTurn(c, cli, t.first, resp.Err)
 	}
@@ -195,7 +199,7 @@ func (a *Agent) failAdoptedTurn(c *conversation, cli *acpClient, first bool, err
 		a.forgetACPEngineIfDead(c, cli)
 	}
 	a.journal("conversation %s: readopted acp turn failed: %v", c.Key, contract.JournalCause(err.Error()))
-	if !a.GaveUpOnModelGone(c.Key, first, err.Error()) && (first || !OutOfCreditSign(err.Error())) {
+	if !a.modelGone(c.Key, first, err.Error()) && (first || !OutOfCreditSign(err.Error())) {
 		a.TurnFailed(c.Key, first, err.Error())
 	}
 }

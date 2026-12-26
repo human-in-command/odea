@@ -25,6 +25,8 @@ func (s *stubACPEngine) Call(context.Context, string, any) (json.RawMessage, err
 	return nil, nil
 }
 
+func (s *stubACPEngine) Notify(string, any) error { return nil }
+
 func (s *stubACPEngine) Prompt(int64, string, string, func()) (<-chan acpPromptResponse, error) {
 	return nil, nil
 }
@@ -192,6 +194,8 @@ type goneACPEngine struct {
 func (s *goneACPEngine) Call(context.Context, string, any) (json.RawMessage, error) {
 	return nil, nil
 }
+
+func (s *goneACPEngine) Notify(string, any) error { return nil }
 
 func (s *goneACPEngine) Prompt(int64, string, string, func()) (<-chan acpPromptResponse, error) {
 	if s.promptErr != nil {

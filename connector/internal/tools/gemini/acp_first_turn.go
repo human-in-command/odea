@@ -9,7 +9,7 @@ import (
 // firstACPTurnFailed: reports a failed first ACP turn — gave up when the
 // provider withdrew the model, quota exhaustion via noteOutOfCredit, else TurnFailed.
 func (a *Agent) firstACPTurnFailed(c *conversation, cause error) {
-	if a.GaveUpOnModelGone(c.Key, true, cause.Error()) {
+	if a.modelGone(c.Key, true, cause.Error()) {
 		return
 	}
 	if OutOfCreditSign(cause.Error()) {
@@ -24,7 +24,7 @@ func (a *Agent) firstACPTurnFailed(c *conversation, cause error) {
 // wakes delivery if messages were waiting.
 func (a *Agent) followFirstACPTurn(c *conversation, bin, prompt string, args []string, extraEnv map[string]string, initialMCP []json.RawMessage) {
 	promptID := nextPromptID()
-	a.beginACPTurn(c, promptID, true, nil, -1)
+	since := a.beginACPTurn(c, promptID, true, nil, -1)
 	evicted := false
 	defer func() {
 		if evicted {
@@ -66,6 +66,7 @@ func (a *Agent) followFirstACPTurn(c *conversation, bin, prompt string, args []s
 	a.mu.Lock()
 	if c.promptIDACP == promptID {
 		c.acpStepBefore = stepBefore
+		c.turnStepBefore = stepBefore
 		if c.ACPRelay != nil {
 			sa := stepBefore
 			c.ACPRelay.InFlightTurn = true
@@ -80,6 +81,7 @@ func (a *Agent) followFirstACPTurn(c *conversation, bin, prompt string, args []s
 
 	ch, err := m.Prompt(promptID, sessionID, prompt, nil)
 	if err != nil {
+		closeACPSession(m, sessionID)
 		m.Close()
 		a.forgetACPEngine(c, m)
 		a.journal("spawn %s: failed to send first acp prompt (conversation %s): %v", c.Job, sessionID, contract.JournalCause(err.Error()))
@@ -113,5 +115,5 @@ func (a *Agent) followFirstACPTurn(c *conversation, bin, prompt string, args []s
 	a.TurnSucceeded(c.Key)
 	a.noteACPTokens(c, resp.Usage)
 	a.noteModel(c)
-	a.journal("launch %s: first turn completed (acp, conversation %s, %s)", c.Job, sessionID, a.saidReply(c, resp.Text))
+	a.journal("launch %s: first turn completed (acp, conversation %s, %s)", c.Job, sessionID, a.saidReplyFrom(since, resp.Text))
 }

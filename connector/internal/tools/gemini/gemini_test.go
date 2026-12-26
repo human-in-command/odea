@@ -137,3 +137,46 @@ func TestDefinitiveRefusal(t *testing.T) {
 		t.Fatal("pas d'erreur, pas de refus")
 	}
 }
+
+func TestGeminiFailureSignsAndModelGone(t *testing.T) {
+	for _, msg := range []string{
+		"HTTP 429 Too Many Requests",
+		"MODEL_CAPACITY_EXHAUSTED: no capacity available",
+		"status: 429 rate-limited",
+		"error 429",
+	} {
+		if !OutOfCreditSign(msg) {
+			t.Errorf("OutOfCreditSign(%q) = false, want true", msg)
+		}
+	}
+	for _, msg := range []string{
+		"OAuth token expired, please sign in again",
+		"OAuth error: invalid_grant",
+		"UNAUTHENTICATED: credentials expired",
+	} {
+		if !contract.HasFailureSign(Tool, contract.MarkSignedOut, msg) {
+			t.Errorf("MarkSignedOut(%q) = false, want true", msg)
+		}
+	}
+
+	a := trialAgent(t)
+	var events []contract.TurnResult
+	a.OnTurn(func(r contract.TurnResult) { events = append(events, r) })
+	for _, msg := range []string{
+		"Requested model is not supported",
+		"Unsupported model requested",
+		"Model unavailable for this account",
+	} {
+		if !a.modelGone("k-mg", false, msg) {
+			t.Errorf("modelGone(%q) = false, want true", msg)
+		}
+	}
+	if len(events) != 3 {
+		t.Fatalf("expected 3 gave-up events, got %d", len(events))
+	}
+	for _, ev := range events {
+		if !ev.GaveUp {
+			t.Fatalf("expected GaveUp=true, got %+v", ev)
+		}
+	}
+}

@@ -7,7 +7,29 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 )
+
+const acpCloseTimeout = 2 * time.Second
+
+type acpSessionIDParams struct {
+	SessionID string `json:"sessionId"`
+}
+
+func cancelACPSession(m acpEngine, sessionID string) {
+	if m != nil && m.Alive() && sessionID != "" {
+		_ = m.Notify("session/cancel", acpSessionIDParams{SessionID: sessionID})
+	}
+}
+
+func closeACPSession(m acpEngine, sessionID string) {
+	if m == nil || !m.Alive() || sessionID == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), acpCloseTimeout)
+	defer cancel()
+	_, _ = m.Call(ctx, "session/close", acpSessionIDParams{SessionID: sessionID})
+}
 
 // -- ACP orchestration of a conversation --------------------------------------------------
 
@@ -100,6 +122,7 @@ func (a *Agent) ensureACPEngine(c *conversation, bin, folder, role string, args 
 	if err != nil {
 		return nil, "", err
 	}
+	defer a.untrackRelayFiles(newRel)
 	a.noteRelayScope(c, newRel)
 
 	sessionID, err := a.openACPSession(c, m, conv, folder, mcpServers, model)
@@ -109,6 +132,7 @@ func (a *Agent) ensureACPEngine(c *conversation, bin, folder, role string, args 
 	}
 
 	if err := a.registerACPEngine(c, m, newRel, sessionID, model); err != nil {
+		closeACPSession(m, sessionID)
 		m.Close()
 		return nil, "", err
 	}
@@ -125,6 +149,7 @@ func (a *Agent) reuseACPEngine(c *conversation, existing acpEngine, conv, model 
 	_, err := existing.Call(ctx, "session/set_model", acpSetModelParams{SessionID: conv, ModelID: model})
 	cancel()
 	if err != nil {
+		closeACPSession(existing, conv)
 		existing.Close()
 		a.forgetACPEngine(c, existing)
 		return nil, "", err
@@ -210,6 +235,7 @@ func (a *Agent) openACPSession(c *conversation, m acpEngine, conv, folder string
 
 	if model != "" {
 		if _, err := callACP(m, "session/set_model", acpSetModelParams{SessionID: sessionID, ModelID: model}); err != nil {
+			closeACPSession(m, sessionID)
 			return "", fmt.Errorf("session/set_model %s : %w", model, err)
 		}
 	}
@@ -355,17 +381,23 @@ func (a *Agent) closeACPEngineOf(c *conversation) bool {
 	a.mu.Lock()
 	m := c.acp
 	rel := c.ACPRelay
+	conv := c.Conversation
 	inFlight := c.inACPTurn || (rel != nil && rel.InFlightTurn)
 	c.acp = nil
 	c.evictedACP = nil
 	c.inACPTurn = false
 	c.promptIDACP = 0
 	c.acpStepBefore = -1
+	c.turnStepBefore = -1
 	c.acpMessages = nil
 	c.ACPRelay = nil
 	a.mu.Unlock()
 	a.persist()
 	if m != nil {
+		if inFlight {
+			cancelACPSession(m, conv)
+		}
+		closeACPSession(m, conv)
 		m.Close()
 		return inFlight || true
 	}

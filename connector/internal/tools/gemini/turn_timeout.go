@@ -135,6 +135,7 @@ func (a *Agent) expireStalledACPTurnWith(c *conversation, ts transcriptState) bo
 
 	a.persist()
 	if m != nil {
+		cancelACPSession(m, s.conv)
 		m.Close()
 	} else if rel != nil {
 		a.cutACPRelay(rel)
