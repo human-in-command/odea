@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	messagingports "odea/server/internal/ports/messaging"
 )
 
@@ -11,6 +12,7 @@ var (
 	_ messagingports.ThreadDetailDataRepository = (*MessagingRepo)(nil)
 	_ messagingports.ThreadListViewerRepository = (*MessagingRepo)(nil)
 	_ messagingports.ThreadListStatsRepository  = (*MessagingRepo)(nil)
+	_ messagingports.ThreadListBundleRepository = (*MessagingRepo)(nil)
 )
 
 func (r *MessagingRepo) GetUserDisplayNameOrLogin(ctx context.Context, userID int64) (string, error) {
@@ -326,4 +328,165 @@ func (r *MessagingRepo) ListThreadNextWakeupsRaw(ctx context.Context, threadIDs 
 		}
 	}
 	return out, nil
+}
+
+const threadListBundleSQL = `
+	SELECT 'human_agent'::text AS row_kind,
+	       0::bigint AS thread_id,
+	       id AS id_val,
+	       0::bigint AS id_val2,
+	       0 AS int_val,
+	       NULL::timestamptz AS ts_val,
+	       FALSE AS bool_val,
+	       NULL::bigint AS opt_id,
+	       '' AS s1,
+	       '' AS s2,
+	       NULL::text AS opt_s
+	FROM (
+		SELECT id
+		FROM agents
+		WHERE $1::bigint > 0 AND user_id = $1 AND agent_type = 'human'
+		ORDER BY id ASC
+		LIMIT 1
+	) ha
+	UNION ALL
+	SELECT 'pin'::text, thread_id, 0::bigint, 0::bigint, 0, pinned_at, FALSE, NULL::bigint,
+	       kind, '', note
+	FROM thread_pins
+	WHERE $1::bigint > 0 AND user_id = $1 AND thread_id = ANY($2::bigint[])
+	UNION ALL
+	SELECT 'msg_count'::text, thread_id,
+	       CASE WHEN author_agent IS NOT NULL AND kind != 'system' THEN author_agent ELSE 0 END,
+	       0::bigint, COUNT(*)::int, NULL::timestamptz, FALSE, NULL::bigint,
+	       '', '', NULL::text
+	FROM messages
+	WHERE thread_id = ANY($2::bigint[]) AND deleted_at IS NULL AND archived_at IS NULL
+	GROUP BY 1, 2, 3
+	UNION ALL
+	SELECT 'open_req'::text, m.thread_id, 0::bigint, 0::bigint, COUNT(DISTINCT m.id)::int,
+	       NULL::timestamptz, FALSE, NULL::bigint, '', '', NULL::text
+	FROM messages m
+	JOIN request_statuses rs ON rs.message_id = m.id
+	WHERE m.thread_id = ANY($2::bigint[])
+	  AND m.kind = 'request'
+	  AND m.deleted_at IS NULL
+	  AND m.withdrawn_at IS NULL
+	  AND m.answered_at IS NULL
+	  AND rs.done_at IS NULL
+	GROUP BY m.thread_id
+	UNION ALL
+	SELECT 'last_msg'::text, t.tid, m.id, COALESCE(a.user_id, mach.owner_user_id, 0),
+	       0, NULL::timestamptz, FALSE, m.author_agent,
+	       m.kind, COALESCE(a.agent_type, ''),
+	       CASE
+	         WHEN a.id IS NULL THEN NULL
+	         WHEN a.agent_type = 'human' THEN a.name || '@odea'
+	         WHEN $1::bigint > 0 AND COALESCE(a.user_id, mach.owner_user_id) IS NOT NULL AND COALESCE(a.user_id, mach.owner_user_id) <> $1 THEN a.name
+	         ELSE a.name || '@' || mach.name
+	       END
+	FROM unnest($2::bigint[]) AS t(tid)
+	JOIN LATERAL (
+		SELECT id, kind, author_agent
+		FROM messages
+		WHERE thread_id = t.tid
+		  AND deleted_at IS NULL
+		  AND archived_at IS NULL
+		  AND NOT (
+			  kind = 'system'
+			  AND event = 'goal'
+			  AND (event_data->>'confirmed' = 'true' OR event_data->>'reconfirme' = 'true')
+		  )
+		ORDER BY id DESC
+		LIMIT 1
+	) m ON true
+	LEFT JOIN agents a ON a.id = m.author_agent
+	LEFT JOIN machines mach ON mach.id = a.machine_id
+	UNION ALL
+	SELECT 'goal_count'::text, g.tid, 0::bigint, 0::bigint, COUNT(m.id)::int,
+	       NULL::timestamptz, FALSE, NULL::bigint, '', '', NULL::text
+	FROM unnest($3::bigint[], $4::timestamptz[]) AS g(tid, since_at)
+	LEFT JOIN messages m
+	  ON m.thread_id = g.tid
+	 AND m.created_at > g.since_at
+	 AND m.kind <> 'system'
+	 AND m.deleted_at IS NULL
+	 AND m.archived_at IS NULL
+	GROUP BY g.tid
+	UNION ALL
+	SELECT 'next_wakeup'::text, thread_id, 0::bigint, 0::bigint, 0,
+	       next_fire_at, recurring, NULL::bigint, body, '', NULL::text
+	FROM (
+		SELECT DISTINCT ON (thread_id) thread_id, next_fire_at, body,
+		       (interval_seconds IS NOT NULL OR days IS NOT NULL) AS recurring
+		FROM wakeups
+		WHERE thread_id = ANY($2::bigint[]) AND state = 'active' AND next_fire_at IS NOT NULL
+		ORDER BY thread_id, next_fire_at ASC
+	) nw
+`
+
+func (r *MessagingRepo) LoadThreadListBundle(ctx context.Context, in messagingports.ThreadListBundleInput) (messagingports.ThreadListBundle, error) {
+	var out messagingports.ThreadListBundle
+	threadIDs := in.ThreadIDs
+	if threadIDs == nil {
+		threadIDs = []int64{}
+	}
+	goalIDs := in.GoalThreadIDs
+	if goalIDs == nil {
+		goalIDs = []int64{}
+	}
+	goalAts := in.GoalSinceAts
+	if goalAts == nil {
+		goalAts = []time.Time{}
+	}
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, threadListBundleSQL, in.ViewerUserID, threadIDs, goalIDs, goalAts)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		scanThreadListBundleRow(rows, &out)
+	}
+	return out, rows.Err()
+}
+
+func scanThreadListBundleRow(rows pgx.Rows, out *messagingports.ThreadListBundle) {
+	var (
+		kind          string
+		threadID, id1 int64
+		id2           int64
+		intVal        int
+		tsVal         *time.Time
+		boolVal       bool
+		optID         *int64
+		s1, s2        string
+		optS          *string
+	)
+	if err := rows.Scan(&kind, &threadID, &id1, &id2, &intVal, &tsVal, &boolVal, &optID, &s1, &s2, &optS); err != nil {
+		return
+	}
+	switch kind {
+	case "human_agent":
+		out.HumanAgentID = id1
+	case "pin":
+		if tsVal != nil {
+			out.Pins = append(out.Pins, messagingports.ThreadPinRow{ThreadID: threadID, Kind: s1, Note: optS, PinnedAt: *tsVal})
+		}
+	case "msg_count":
+		out.MessageCounts = append(out.MessageCounts, messagingports.ThreadMessageCountRow{ThreadID: threadID, AuthorAgentID: id1, Count: intVal})
+	case "open_req":
+		out.OpenRequestCounts = append(out.OpenRequestCounts, messagingports.ThreadCountRow{ThreadID: threadID, Count: intVal})
+	case "last_msg":
+		out.LastMessages = append(out.LastMessages, messagingports.ThreadLastMessageRaw{
+			ThreadID: threadID, MessageID: id1, Kind: s1, AgentID: optID, AgentType: s2, OwnerID: id2, Author: optS,
+		})
+	case "goal_count":
+		out.GoalMessageCounts = append(out.GoalMessageCounts, messagingports.ThreadCountRow{ThreadID: threadID, Count: intVal})
+	case "next_wakeup":
+		if tsVal != nil {
+			out.NextWakeups = append(out.NextWakeups, messagingports.ThreadNextWakeupRaw{
+				ThreadID: threadID, NextFireAt: *tsVal, Body: s1, Recurring: boolVal,
+			})
+		}
+	}
 }

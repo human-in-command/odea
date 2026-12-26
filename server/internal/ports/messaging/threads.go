@@ -28,6 +28,7 @@ type ApplyThreadGoalInput struct {
 type ThreadQueryRepository interface {
 	GetThread(ctx context.Context, threadID int64) (domain.Thread, error)
 	ListThreads(ctx context.Context, filter domain.ThreadFilter) ([]domain.Thread, int, error)
+	ListThreadsByIDs(ctx context.Context, threadIDs []int64) ([]domain.Thread, error)
 	// ListThreadIDs returns the IDs of every thread ListThreads would list (limit and
 	// cursors ignored), in the same order.
 	ListThreadIDs(ctx context.Context, filter domain.ThreadFilter) ([]int64, error)

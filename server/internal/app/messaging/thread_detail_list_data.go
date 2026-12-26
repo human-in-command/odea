@@ -93,3 +93,30 @@ func (s *Service) ListThreadNextWakeupsRaw(ctx context.Context, threadIDs []int6
 	}
 	return s.stores.ThreadListStats.ListThreadNextWakeupsRaw(ctx, threadIDs)
 }
+
+// LoadThreadListBundle loads viewer and per-thread list metadata in one round-trip, falling back to individual stores.
+func (s *Service) LoadThreadListBundle(ctx context.Context, in messagingports.ThreadListBundleInput) (messagingports.ThreadListBundle, error) {
+	if len(in.ThreadIDs) == 0 {
+		return messagingports.ThreadListBundle{}, nil
+	}
+	if s.stores.ThreadListBundle != nil {
+		return s.stores.ThreadListBundle.LoadThreadListBundle(ctx, in)
+	}
+	var out messagingports.ThreadListBundle
+	if in.ViewerUserID > 0 && s.stores.ThreadListViewer != nil {
+		out.HumanAgentID, _ = s.GetHumanAgentIDForUser(ctx, in.ViewerUserID)
+		out.Pins, _ = s.ListThreadPinsForUser(ctx, in.ViewerUserID, in.ThreadIDs)
+	}
+	if s.stores.ThreadListStats != nil {
+		out.MessageCounts, _ = s.ListThreadMessageCounts(ctx, in.ThreadIDs)
+		out.OpenRequestCounts, _ = s.ListThreadOpenRequestCounts(ctx, in.ThreadIDs)
+		if len(in.GoalThreadIDs) > 0 && len(in.GoalThreadIDs) == len(in.GoalSinceAts) {
+			out.GoalMessageCounts, _ = s.ListThreadGoalMessageCounts(ctx, in.GoalThreadIDs, in.GoalSinceAts)
+		}
+		out.NextWakeups, _ = s.ListThreadNextWakeupsRaw(ctx, in.ThreadIDs)
+	}
+	if s.stores.ThreadListViewer != nil {
+		out.LastMessages, _ = s.ListThreadLastMessagesRaw(ctx, in.ThreadIDs, in.ViewerUserID)
+	}
+	return out, nil
+}

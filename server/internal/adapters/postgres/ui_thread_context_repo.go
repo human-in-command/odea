@@ -13,11 +13,8 @@ import (
 
 var _ uiports.UIThreadContextRepository = (*UIRepo)(nil)
 
-// ThreadSessionProjectRowsSQL returns each thread's relevant sessions with project fields.
-// Threads with an active non-human participant never use historical rows in
-// domain.DeriveThreadContext, so only the rest scan messages via ix_messages_thread_authors (000085).
-const ThreadSessionProjectRowsSQL = `
-		WITH tp_rows AS MATERIALIZED (
+const threadSessionProjectCTEsSQL = `
+		tp_rows AS MATERIALIZED (
 		    SELECT tp.thread_id AS tid, tp.session_id AS sid,
 		           (s.ended_at IS NULL) AS is_current,
 		           (s.ended_at IS NULL AND a.agent_type <> 'human') AS is_current_agent
@@ -49,6 +46,12 @@ const ThreadSessionProjectRowsSQL = `
 		    FROM src
 		    GROUP BY tid, sid
 		)
+`
+
+// ThreadSessionProjectRowsSQL returns each thread's relevant sessions with project fields;
+// threads with an active non-human participant skip message scans via ix_messages_thread_authors (000085).
+const ThreadSessionProjectRowsSQL = `
+		WITH ` + threadSessionProjectCTEsSQL + `
 		SELECT dedup.tid, dedup.is_current, spa.agent_type = 'human', ` + sessionProjectColumnsSQL + `
 		FROM dedup
 		JOIN sessions s ON s.id = dedup.sid
@@ -76,14 +79,36 @@ func (r *UIRepo) ListThreadSessionProjectRows(ctx context.Context, threadIDs []i
 	return out, nil
 }
 
-func (r *UIRepo) ListThreadsAwaitingUser(ctx context.Context, threadIDs []int64, userID int64) ([]int64, error) {
+func (r *UIRepo) LoadThreadContextInputs(ctx context.Context, threadIDs []int64, userID int64) uiports.ThreadContextInputs {
+	var out uiports.ThreadContextInputs
+	if len(threadIDs) == 0 {
+		return out
+	}
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT DISTINCT m.thread_id
+		WITH `+threadSessionProjectCTEsSQL+`
+		SELECT 'proj'::text AS row_kind,
+		       dedup.tid,
+		       dedup.is_current,
+		       (spa.agent_type = 'human') AS is_human,
+		       s.repository_id,
+		       COALESCE(s.repo_remote, ''),
+		       COALESCE(s.repo_root, ''),
+		       COALESCE(s.cwd, ''),
+		       COALESCE(spa.repo, ''),
+		       spa.machine_id,
+		       spm.owner_user_id
+		FROM dedup
+		JOIN sessions s ON s.id = dedup.sid
+		`+sessionProjectJoinsSQL+`
+		UNION ALL
+		SELECT DISTINCT 'await'::text, m.thread_id, FALSE, FALSE,
+		       NULL::bigint, '', '', '', '', 0::bigint, 0::bigint
 		FROM messages m
 		JOIN threads t ON t.id = m.thread_id
 		JOIN request_statuses rs ON rs.message_id = m.id
 		JOIN agents ta ON ta.id = rs.agent_id
-		WHERE m.thread_id = ANY($1::bigint[])
+		WHERE $2::bigint > 0
+		  AND m.thread_id = ANY($1::bigint[])
 		  AND m.kind = 'request'
 		  AND m.deleted_at IS NULL
 		  AND m.withdrawn_at IS NULL
@@ -91,29 +116,53 @@ func (r *UIRepo) ListThreadsAwaitingUser(ctx context.Context, threadIDs []int64,
 		  AND rs.done_at IS NULL
 		  AND ta.agent_type = 'human'
 		  AND (ta.user_id = $2 OR (t.owner_user_id = $2 AND ta.user_id IS NULL))
-	`, threadIDs, userID)
-	if err != nil {
-		return nil, fmt.Errorf("list threads awaiting user: %w", err)
-	}
-	defer rows.Close()
-	return scanInt64IDs(rows), nil
-}
-
-func (r *UIRepo) ListThreadsWithUserWakeup(ctx context.Context, threadIDs []int64, userID int64) ([]int64, error) {
-	rows, err := r.q(ctx).Query(ctx, `
-		SELECT DISTINCT w.thread_id
+		UNION ALL
+		SELECT DISTINCT 'wakeup'::text, w.thread_id, FALSE, FALSE,
+		       NULL::bigint, '', '', '', '', 0::bigint, 0::bigint
 		FROM wakeups w
 		JOIN agents a ON a.id = w.set_by_agent
-		WHERE w.thread_id = ANY($1::bigint[])
+		WHERE $2::bigint > 0
+		  AND w.thread_id = ANY($1::bigint[])
 		  AND w.state = 'active'
 		  AND a.agent_type = 'human'
 		  AND a.user_id = $2
 	`, threadIDs, userID)
 	if err != nil {
-		return nil, fmt.Errorf("list threads with user wakeup: %w", err)
+		wrapped := fmt.Errorf("load thread context inputs: %w", err)
+		out.RowsErr, out.AwaitingErr, out.WakeupErr = wrapped, wrapped, wrapped
+		return out
 	}
 	defer rows.Close()
-	return scanInt64IDs(rows), nil
+
+	for rows.Next() {
+		scanThreadContextInputRow(rows, &out)
+	}
+	if err := rows.Err(); err != nil {
+		wrapped := fmt.Errorf("iterate thread context inputs: %w", err)
+		out.RowsErr, out.AwaitingErr, out.WakeupErr = wrapped, wrapped, wrapped
+	}
+	return out
+}
+
+func scanThreadContextInputRow(rows pgx.Rows, out *uiports.ThreadContextInputs) {
+	var (
+		kind string
+		row  uiports.ThreadSessionProjectRow
+	)
+	in := &row.Input
+	if rows.Scan(&kind, &row.ThreadID, &row.IsCurrent, &row.IsHuman,
+		&in.RepositoryID, &in.Remote, &in.RepoRoot, &in.CWD,
+		&in.AgentRepo, &in.MachineID, &row.MachineOwner) != nil {
+		return
+	}
+	switch kind {
+	case "proj":
+		out.Rows = append(out.Rows, row)
+	case "await":
+		out.AwaitingIDs = append(out.AwaitingIDs, row.ThreadID)
+	case "wakeup":
+		out.WakeupIDs = append(out.WakeupIDs, row.ThreadID)
+	}
 }
 
 func (r *UIRepo) UserSpaceExists(ctx context.Context, userID int64, key string) (bool, error) {
@@ -193,15 +242,4 @@ func (r *UIRepo) ListOverviewSessionExtras(ctx context.Context, sessionIDs []int
 		}
 	}
 	return out, nil
-}
-
-func scanInt64IDs(rows pgx.Rows) []int64 {
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if rows.Scan(&id) == nil {
-			ids = append(ids, id)
-		}
-	}
-	return ids
 }

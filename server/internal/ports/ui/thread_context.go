@@ -26,12 +26,19 @@ type OverviewSessionExtraRow struct {
 	Parameters   []byte
 }
 
+type ThreadContextInputs struct {
+	Rows        []ThreadSessionProjectRow
+	RowsErr     error
+	AwaitingIDs []int64
+	AwaitingErr error
+	WakeupIDs   []int64
+	WakeupErr   error
+}
+
 // UIThreadContextRepository reads thread-context inputs, user space existence,
 // and overview session project rows.
 type UIThreadContextRepository interface {
-	ListThreadSessionProjectRows(ctx context.Context, threadIDs []int64) ([]ThreadSessionProjectRow, error)
-	ListThreadsAwaitingUser(ctx context.Context, threadIDs []int64, userID int64) ([]int64, error)
-	ListThreadsWithUserWakeup(ctx context.Context, threadIDs []int64, userID int64) ([]int64, error)
+	LoadThreadContextInputs(ctx context.Context, threadIDs []int64, userID int64) ThreadContextInputs
 	UserSpaceExists(ctx context.Context, userID int64, key string) (bool, error)
 	// ListOverviewSessionExtras reads, in one query, the project fields, machine owner and
 	// launch level keys of sessions. Sessions without an agent or a machine are left out.

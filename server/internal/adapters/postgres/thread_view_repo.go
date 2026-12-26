@@ -34,7 +34,7 @@ func (r *MessagingRepo) ListAnnouncementsForMessages(ctx context.Context, msgIDs
 func (r *MessagingRepo) LookupThreadTeams(ctx context.Context, teamIDs []int64) (map[int64]messagingports.ThreadTeamMeta, error) {
 	teams := make(map[int64]messagingports.ThreadTeamMeta)
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT t.id, t.name, t.organization_id, COALESCE(o.name, '')
+		SELECT t.id, t.name, t.organization_id, COALESCE(o.name, ''), t.context_tags
 		FROM teams t
 		LEFT JOIN organizations o ON o.id = t.organization_id
 		WHERE t.id = ANY($1::bigint[])
@@ -44,9 +44,15 @@ func (r *MessagingRepo) LookupThreadTeams(ctx context.Context, teamIDs []int64) 
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var m messagingports.ThreadTeamMeta
-		if err := rows.Scan(&m.ID, &m.Name, &m.OrgID, &m.OrgName); err == nil {
-			m.ContextTags = []string{}
+		var (
+			m    messagingports.ThreadTeamMeta
+			tags []string
+		)
+		if err := rows.Scan(&m.ID, &m.Name, &m.OrgID, &m.OrgName, &tags); err == nil {
+			if tags == nil {
+				tags = []string{}
+			}
+			m.ContextTags = tags
 			teams[m.ID] = m
 		}
 	}

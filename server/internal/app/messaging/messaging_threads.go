@@ -462,6 +462,18 @@ func (s *Service) ListThreads(ctx context.Context, actor domain.Actor, in ListTh
 	}, nil
 }
 
+// ListThreadDetailsByIDs returns ThreadDetail items for caller-authorized threadIDs in list order.
+func (s *Service) ListThreadDetailsByIDs(ctx context.Context, threadIDs []int64) ([]domain.ThreadDetail, error) {
+	if len(threadIDs) == 0 {
+		return []domain.ThreadDetail{}, nil
+	}
+	threads, err := s.stores.ThreadQueries.ListThreadsByIDs(ctx, threadIDs)
+	if err != nil {
+		return nil, err
+	}
+	return s.buildThreadListItems(ctx, threads)
+}
+
 func (s *Service) buildThreadListItems(ctx context.Context, threads []domain.Thread) ([]domain.ThreadDetail, error) {
 	items := make([]domain.ThreadDetail, 0, len(threads))
 	if len(threads) == 0 {
@@ -491,9 +503,31 @@ func (s *Service) buildThreadListItems(ctx context.Context, threads []domain.Thr
 	if err != nil {
 		return nil, err
 	}
-	handlesByAgent, err := s.stores.AgentIdentity.GetAgentHandles(ctx, agentIDs)
-	if err != nil {
-		return nil, err
+	handlesByAgent := make(map[int64]string, len(agentIDs))
+	for _, parts := range partsByThread {
+		for _, p := range parts {
+			if p.AgentID <= 0 || handlesByAgent[p.AgentID] != "" {
+				continue
+			}
+			if h := p.Handle(); h != "" {
+				handlesByAgent[p.AgentID] = h
+			}
+		}
+	}
+	var missingAgents []int64
+	for _, aid := range agentIDs {
+		if handlesByAgent[aid] == "" {
+			missingAgents = append(missingAgents, aid)
+		}
+	}
+	if len(missingAgents) > 0 {
+		fetched, err := s.stores.AgentIdentity.GetAgentHandles(ctx, missingAgents)
+		if err != nil {
+			return nil, err
+		}
+		for id, h := range fetched {
+			handlesByAgent[id] = h
+		}
 	}
 	for _, th := range threads {
 		parts := partsByThread[th.ID]

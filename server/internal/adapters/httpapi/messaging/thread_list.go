@@ -82,13 +82,7 @@ func (h *Handler) buildThreadListItemsJSON(ctx context.Context, actor domain.Act
 
 	b.workingMap = h.ComputeThreadsWorkingState(ctx, actor.UserID, ids.threads, false)
 	timer.Mark("working_state")
-	b.humanAgentID = h.loadThreadListHumanAgentID(ctx, actor.UserID)
-	b.pins = h.loadThreadListPins(ctx, actor.UserID, ids.threads)
-	b.msgCounts, b.partMsgCounts = h.loadThreadListMessageCounts(ctx, ids.threads)
-	b.openReqs = h.loadThreadListOpenRequests(ctx, ids.threads)
-	b.lastMsgInfo = h.loadThreadListLastMessages(ctx, actor.UserID, ids.threads, b.agentsMap)
-	b.goalMsgsSince = h.loadThreadListGoalCounts(ctx, items)
-	b.nextWakeups = h.loadThreadListNextWakeups(ctx, ids.threads)
+	h.applyThreadListBundle(ctx, actor.UserID, ids.threads, items, b)
 
 	for _, th := range items {
 		out = append(out, b.item(th))

@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	messagingapp "odea/server/internal/app/messaging"
 	"odea/server/internal/domain"
+	"odea/server/internal/reqcache"
 )
 
 func (h *Handler) handleJoinThread(w http.ResponseWriter, r *http.Request) {
@@ -196,7 +197,7 @@ func (h *Handler) handleCreateThread(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleListThreads(w http.ResponseWriter, r *http.Request) {
-	ctx, timer := httpx.NewStageTimer(r.Context())
+	ctx, timer := httpx.NewStageTimer(reqcache.WithUserTeams(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context()))))
 	r = r.WithContext(ctx)
 	actor, _ := httpx.ActorFromContext(r.Context())
 	q := r.URL.Query()
@@ -270,6 +271,8 @@ func (h *Handler) handleListThreads(w http.ResponseWriter, r *http.Request) {
 		},
 		Unread: unread.List(),
 	})
+	timer.Mark("write_json")
+	timer.Describe("threads", len(items))
 }
 
 func (h *Handler) handleGetThread(w http.ResponseWriter, r *http.Request) {
@@ -288,14 +291,12 @@ func (h *Handler) handleGetThread(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) listThreadsForContext(ctx context.Context, actor domain.Actor, in messagingapp.ListThreadsInput, contextMode string, afterID, beforeID int64, unread *messagingapp.UnreadParts) (messagingapp.ThreadPage, map[int64]httpx.ThreadContext, *int, error) {
-	var known map[int64]httpx.ThreadContext
-	var total *int
 	if afterID == 0 && beforeID == 0 {
 		ids, err := h.deps.Messaging.ListThreadIDs(ctx, actor, in)
 		if err != nil {
 			return messagingapp.ThreadPage{}, nil, nil, err
 		}
-		known = h.reads().LoadThreadContexts(ctx, actor.UserID, ids)
+		known := h.reads().LoadThreadContexts(ctx, actor.UserID, ids)
 		visible := 0
 		for _, id := range ids {
 			// The total read every thread the filter covers: a part that could not be
@@ -305,13 +306,25 @@ func (h *Handler) listThreadsForContext(ctx context.Context, actor domain.Actor,
 				visible++
 			}
 		}
-		total = &visible
+		total := &visible
+		limit := domain.ClampPageLimit(in.Limit)
+		keptIDs, contexts, hasMore, nextCursor := selectContextPageIDs(ids, known, contextMode, limit)
+		items, err := h.deps.Messaging.ListThreadDetailsByIDs(ctx, keptIDs)
+		if err != nil {
+			return messagingapp.ThreadPage{}, nil, nil, err
+		}
+		return messagingapp.ThreadPage{
+			Items:      items,
+			Total:      visible,
+			HasMore:    hasMore,
+			NextCursor: nextCursor,
+		}, contexts, total, nil
 	}
-	page, contexts, err := h.listThreadsInContext(ctx, actor, in, contextMode, known, unread)
+	page, contexts, err := h.listThreadsInContext(ctx, actor, in, contextMode, nil, unread)
 	if err != nil {
 		return messagingapp.ThreadPage{}, nil, nil, err
 	}
-	return page, contexts, total, nil
+	return page, contexts, nil, nil
 }
 
 func (h *Handler) handleInviteParticipant(w http.ResponseWriter, r *http.Request) {

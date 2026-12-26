@@ -2,10 +2,11 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
 	"odea/server/internal/reqcache"
@@ -83,6 +84,51 @@ func mergeResponderRepos(ownerIDs []int64, respByOwner map[int64]map[int64]int64
 	return out
 }
 
+const projectIndexByOwnersSQL = `
+	SELECT 'repo'::text AS kind,
+	       r.owner_user_id,
+	       r.id AS sort_id,
+	       r.id AS id_val,
+	       r.canonical_key AS s1,
+	       r.display_name AS s2,
+	       COALESCE(sv.title, '') AS s3,
+	       r.merged_into_id AS opt1,
+	       r.responder_agent_id AS opt2,
+	       ARRAY(SELECT s.key FROM repository_spaces rs JOIN spaces s ON s.id = rs.space_id WHERE rs.repository_id = r.id ORDER BY s.key ASC) AS spaces,
+	       r.all_spaces
+	FROM repositories r
+	LEFT JOIN repository_sheet_versions sv
+	       ON sv.repository_id = r.id
+	      AND sv.version = r.current_version
+	      AND r.current_version > 0
+	WHERE r.owner_user_id = ANY($1::bigint[])
+	UNION ALL
+	SELECT 'key_alias'::text, owner_user_id, 0::bigint, repository_id,
+	       alias_key, '', '', NULL::bigint, NULL::bigint, '{}'::text[], FALSE
+	FROM repository_key_aliases
+	WHERE owner_user_id = ANY($1::bigint[])
+	UNION ALL
+	SELECT 'forge_alias'::text, owner_user_id, id, 0::bigint,
+	       alias_host, canonical_host, '', NULL::bigint, NULL::bigint, '{}'::text[], FALSE
+	FROM forge_aliases
+	WHERE owner_user_id = ANY($1::bigint[])
+	UNION ALL
+	SELECT 'presence'::text, r.owner_user_id, 0::bigint, p.repository_id,
+	       p.path, '', '', p.machine_id, NULL::bigint, '{}'::text[], FALSE
+	FROM repository_presences p
+	JOIN repositories r ON r.id = p.repository_id
+	WHERE r.owner_user_id = ANY($1::bigint[]) AND p.archived_at IS NULL
+	ORDER BY kind, sort_id
+`
+
+type projectIndexAccumulator struct {
+	reposByOwner      map[int64][]domain.ProjectIndexRepo
+	respByOwner       map[int64]map[int64]int64
+	keyAliasesByOwner map[int64]map[string]int64
+	forgeByOwner      map[int64]map[string]string
+	presencesByOwner  map[int64][]domain.ProjectIndexPresence
+}
+
 func loadProjectIndexesByOwnersUncached(
 	ctx context.Context,
 	q Querier,
@@ -92,148 +138,97 @@ func loadProjectIndexesByOwnersUncached(
 	if len(ownerIDs) == 0 {
 		return indexes, make(map[int64]map[int64]int64), nil
 	}
-	reposByOwner, respByOwner, errRepos := loadProjectReposByOwner(ctx, q, ownerIDs)
-	keyAliasesByOwner, errAliases := loadProjectKeyAliasesByOwner(ctx, q, ownerIDs)
-	forgeByOwner, errForge := loadProjectForgeAliasesByOwner(ctx, q, ownerIDs)
-	presencesByOwner, errPresences := loadProjectPresencesByOwner(ctx, q, ownerIDs)
+	acc := projectIndexAccumulator{
+		reposByOwner:      make(map[int64][]domain.ProjectIndexRepo, len(ownerIDs)),
+		respByOwner:       make(map[int64]map[int64]int64, len(ownerIDs)),
+		keyAliasesByOwner: make(map[int64]map[string]int64, len(ownerIDs)),
+		forgeByOwner:      make(map[int64]map[string]string, len(ownerIDs)),
+		presencesByOwner:  make(map[int64][]domain.ProjectIndexPresence, len(ownerIDs)),
+	}
+	rows, err := q.Query(ctx, projectIndexByOwnersSQL, ownerIDs)
+	if err != nil {
+		for _, oid := range ownerIDs {
+			indexes[oid] = domain.NewProjectIndex(nil, nil, nil, nil)
+		}
+		return indexes, acc.respByOwner, fmt.Errorf("read project index: %w", err)
+	}
+	defer rows.Close()
 
+	for rows.Next() {
+		if err := scanProjectIndexRow(rows, &acc); err != nil {
+			for _, oid := range ownerIDs {
+				indexes[oid] = domain.NewProjectIndex(nil, nil, nil, nil)
+			}
+			return indexes, make(map[int64]map[int64]int64), err
+		}
+	}
+	if err := rows.Err(); err != nil {
+		for _, oid := range ownerIDs {
+			indexes[oid] = domain.NewProjectIndex(nil, nil, nil, nil)
+		}
+		return indexes, make(map[int64]map[int64]int64), fmt.Errorf("read project index: %w", err)
+	}
 	for _, oid := range ownerIDs {
 		indexes[oid] = domain.NewProjectIndex(
-			reposByOwner[oid],
-			keyAliasesByOwner[oid],
-			forgeByOwner[oid],
-			presencesByOwner[oid],
+			acc.reposByOwner[oid],
+			acc.keyAliasesByOwner[oid],
+			acc.forgeByOwner[oid],
+			acc.presencesByOwner[oid],
 		)
 	}
-	return indexes, respByOwner, errors.Join(errRepos, errAliases, errForge, errPresences)
+	return indexes, acc.respByOwner, nil
 }
 
-func loadProjectReposByOwner(ctx context.Context, q Querier, ownerIDs []int64) (map[int64][]domain.ProjectIndexRepo, map[int64]map[int64]int64, error) {
-	respByOwner := make(map[int64]map[int64]int64, len(ownerIDs))
-	reposByOwner := make(map[int64][]domain.ProjectIndexRepo, len(ownerIDs))
-	rows, err := q.Query(ctx, `
-		SELECT r.owner_user_id, r.id, r.canonical_key, r.display_name,
-		       COALESCE(sv.title, ''), r.merged_into_id, r.responder_agent_id,
-		       ARRAY(SELECT s.key FROM repository_spaces rs JOIN spaces s ON s.id = rs.space_id WHERE rs.repository_id = r.id ORDER BY s.key ASC),
-		       r.all_spaces
-		FROM repositories r
-		LEFT JOIN repository_sheet_versions sv
-		       ON sv.repository_id = r.id
-		      AND sv.version = r.current_version
-		      AND r.current_version > 0
-		WHERE r.owner_user_id = ANY($1::bigint[])
-		ORDER BY r.id
-	`, ownerIDs)
-	if err != nil {
-		return reposByOwner, respByOwner, fmt.Errorf("read project repositories: %w", err)
+func scanProjectIndexRow(rows pgx.Rows, acc *projectIndexAccumulator) error {
+	var (
+		kind, s1, s2, s3 string
+		oid, sortID, id  int64
+		opt1, opt2       *int64
+		spaces           []string
+		allSpaces        bool
+	)
+	if err := rows.Scan(&kind, &oid, &sortID, &id, &s1, &s2, &s3, &opt1, &opt2, &spaces, &allSpaces); err != nil {
+		return fmt.Errorf("scan project index row: %w", err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var (
-			oid    int64
-			r      domain.ProjectIndexRepo
-			respID *int64
-		)
-		if err := rows.Scan(&oid, &r.ID, &r.CanonicalKey, &r.DisplayName, &r.SheetTitle, &r.MergedIntoID, &respID, &r.Spaces, &r.AllSpaces); err != nil {
-			return reposByOwner, respByOwner, fmt.Errorf("scan project repository: %w", err)
-		}
-		reposByOwner[oid] = append(reposByOwner[oid], r)
-		if respID != nil && *respID > 0 {
-			if respByOwner[oid] == nil {
-				respByOwner[oid] = make(map[int64]int64)
+	switch kind {
+	case "repo":
+		acc.reposByOwner[oid] = append(acc.reposByOwner[oid], domain.ProjectIndexRepo{
+			ID:           id,
+			CanonicalKey: s1,
+			DisplayName:  s2,
+			SheetTitle:   s3,
+			MergedIntoID: opt1,
+			Spaces:       spaces,
+			AllSpaces:    allSpaces,
+		})
+		if opt2 != nil && *opt2 > 0 {
+			if acc.respByOwner[oid] == nil {
+				acc.respByOwner[oid] = make(map[int64]int64)
 			}
-			if _, exists := respByOwner[oid][*respID]; !exists {
-				respByOwner[oid][*respID] = r.ID
+			if _, exists := acc.respByOwner[oid][*opt2]; !exists {
+				acc.respByOwner[oid][*opt2] = id
 			}
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return reposByOwner, respByOwner, fmt.Errorf("read project repositories: %w", err)
-	}
-	return reposByOwner, respByOwner, nil
-}
-
-func loadProjectKeyAliasesByOwner(ctx context.Context, q Querier, ownerIDs []int64) (map[int64]map[string]int64, error) {
-	keyAliasesByOwner := make(map[int64]map[string]int64, len(ownerIDs))
-	rows, err := q.Query(ctx, `
-		SELECT owner_user_id, alias_key, repository_id
-		FROM repository_key_aliases
-		WHERE owner_user_id = ANY($1::bigint[])
-	`, ownerIDs)
-	if err != nil {
-		return keyAliasesByOwner, fmt.Errorf("read project key aliases: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var oid, rid int64
-		var k string
-		if err := rows.Scan(&oid, &k, &rid); err != nil {
-			return keyAliasesByOwner, fmt.Errorf("scan project key alias: %w", err)
+	case "key_alias":
+		if acc.keyAliasesByOwner[oid] == nil {
+			acc.keyAliasesByOwner[oid] = make(map[string]int64)
 		}
-		if keyAliasesByOwner[oid] == nil {
-			keyAliasesByOwner[oid] = make(map[string]int64)
+		acc.keyAliasesByOwner[oid][s1] = id
+	case "forge_alias":
+		if acc.forgeByOwner[oid] == nil {
+			acc.forgeByOwner[oid] = make(map[string]string)
 		}
-		keyAliasesByOwner[oid][k] = rid
-	}
-	if err := rows.Err(); err != nil {
-		return keyAliasesByOwner, fmt.Errorf("read project key aliases: %w", err)
-	}
-	return keyAliasesByOwner, nil
-}
-
-func loadProjectForgeAliasesByOwner(ctx context.Context, q Querier, ownerIDs []int64) (map[int64]map[string]string, error) {
-	forgeByOwner := make(map[int64]map[string]string, len(ownerIDs))
-	rows, err := q.Query(ctx, `
-		SELECT owner_user_id, alias_host, canonical_host
-		FROM forge_aliases
-		WHERE owner_user_id = ANY($1::bigint[])
-		ORDER BY id
-	`, ownerIDs)
-	if err != nil {
-		return forgeByOwner, fmt.Errorf("read forge aliases: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var oid int64
-		var a, c string
-		if err := rows.Scan(&oid, &a, &c); err != nil {
-			return forgeByOwner, fmt.Errorf("scan forge alias: %w", err)
+		acc.forgeByOwner[oid][s1] = s2
+	case "presence":
+		if opt1 != nil {
+			acc.presencesByOwner[oid] = append(acc.presencesByOwner[oid], domain.ProjectIndexPresence{
+				RepositoryID: id,
+				MachineID:    *opt1,
+				Path:         s1,
+			})
 		}
-		if forgeByOwner[oid] == nil {
-			forgeByOwner[oid] = make(map[string]string)
-		}
-		forgeByOwner[oid][a] = c
 	}
-	if err := rows.Err(); err != nil {
-		return forgeByOwner, fmt.Errorf("read forge aliases: %w", err)
-	}
-	return forgeByOwner, nil
-}
-
-func loadProjectPresencesByOwner(ctx context.Context, q Querier, ownerIDs []int64) (map[int64][]domain.ProjectIndexPresence, error) {
-	presencesByOwner := make(map[int64][]domain.ProjectIndexPresence, len(ownerIDs))
-	rows, err := q.Query(ctx, `
-		SELECT r.owner_user_id, p.repository_id, p.machine_id, p.path
-		FROM repository_presences p
-		JOIN repositories r ON r.id = p.repository_id
-		WHERE r.owner_user_id = ANY($1::bigint[]) AND p.archived_at IS NULL
-	`, ownerIDs)
-	if err != nil {
-		return presencesByOwner, fmt.Errorf("read repository presences: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var oid int64
-		var p domain.ProjectIndexPresence
-		if err := rows.Scan(&oid, &p.RepositoryID, &p.MachineID, &p.Path); err != nil {
-			return presencesByOwner, fmt.Errorf("scan repository presence: %w", err)
-		}
-		presencesByOwner[oid] = append(presencesByOwner[oid], p)
-	}
-	if err := rows.Err(); err != nil {
-		return presencesByOwner, fmt.Errorf("read repository presences: %w", err)
-	}
-	return presencesByOwner, nil
+	return nil
 }
 
 // lookupAgentAvailabilityRefs returns active "dispo:<id>" refs for agentIDs

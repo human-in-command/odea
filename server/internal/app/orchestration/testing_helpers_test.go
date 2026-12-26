@@ -88,6 +88,7 @@ func newTestMessagingService(tx ports.TxManager, repo any, auth messagingports.U
 		stores.ThreadDetailData, _ = repo.(messagingports.ThreadDetailDataRepository)
 		stores.ThreadListViewer, _ = repo.(messagingports.ThreadListViewerRepository)
 		stores.ThreadListStats, _ = repo.(messagingports.ThreadListStatsRepository)
+		stores.ThreadListBundle, _ = repo.(messagingports.ThreadListBundleRepository)
 		stores.ThreadEntry, _ = repo.(messagingports.ThreadEntryRepository)
 		stores.ThreadEntryRequests, _ = repo.(messagingports.ThreadEntryRequestsRepository)
 		stores.ThreadMandate, _ = repo.(messagingports.ThreadMandateRepository)

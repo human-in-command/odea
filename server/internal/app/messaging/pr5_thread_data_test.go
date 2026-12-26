@@ -307,3 +307,111 @@ func TestPR5ThreadDataDelegationsParity(t *testing.T) {
 		t.Fatalf("ListThreadReactionsRaw = %+v, %v", got, err)
 	}
 }
+
+type stubThreadListPerfStores struct {
+	messagingports.ThreadQueryRepository
+	messagingports.ParticipantReadRepository
+	messagingports.AgentIdentityRepository
+	messagingports.TeamMembershipRepository
+	messagingports.ThreadListBundleRepository
+	threads           []domain.Thread
+	byIDs             []domain.Thread
+	participants      map[int64][]domain.ThreadParticipant
+	handles           map[int64]string
+	handleCalls       int
+	bundleCalls       int
+	listByIDsCalls    int
+	capturedHandleIDs []int64
+	capturedBundleIn  messagingports.ThreadListBundleInput
+	bundleOut         messagingports.ThreadListBundle
+}
+
+func (s *stubThreadListPerfStores) ListUserTeamIDs(context.Context, int64) ([]int64, error) {
+	return nil, nil
+}
+func (s *stubThreadListPerfStores) ListThreads(context.Context, domain.ThreadFilter) ([]domain.Thread, int, error) {
+	return s.threads, len(s.threads), nil
+}
+func (s *stubThreadListPerfStores) ListThreadsByIDs(_ context.Context, ids []int64) ([]domain.Thread, error) {
+	s.listByIDsCalls++
+	return s.byIDs, nil
+}
+func (s *stubThreadListPerfStores) ListParticipantsByThreads(context.Context, []int64) (map[int64][]domain.ThreadParticipant, error) {
+	return s.participants, nil
+}
+func (s *stubThreadListPerfStores) GetAgentHandles(_ context.Context, ids []int64) (map[int64]string, error) {
+	s.handleCalls++
+	s.capturedHandleIDs = append([]int64(nil), ids...)
+	return s.handles, nil
+}
+func (s *stubThreadListPerfStores) LoadThreadListBundle(_ context.Context, in messagingports.ThreadListBundleInput) (messagingports.ThreadListBundle, error) {
+	s.bundleCalls++
+	s.capturedBundleIn = in
+	return s.bundleOut, nil
+}
+
+func TestThreadListSkipsRedundantHandleLookupsAndUsesBundle(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	now := time.Unix(1700000000, 0).UTC()
+	closedBy := int64(30)
+	repo := &stubThreadListPerfStores{
+		threads: []domain.Thread{
+			{ID: 1, Subject: "Open", CreatedBy: 10, State: domain.ThreadStateOpen, CreatedAt: now, LastActivityAt: now},
+			{ID: 2, Subject: "Closed", CreatedBy: 20, ClosedBy: &closedBy, State: domain.ThreadStateClosed, CreatedAt: now, LastActivityAt: now},
+		},
+		participants: map[int64][]domain.ThreadParticipant{
+			1: {{ID: 1, ThreadID: 1, AgentID: 10, AgentName: "a1", MachineName: "m1", AgentType: "claude"}},
+			2: {{ID: 2, ThreadID: 2, AgentID: 20, AgentName: "op", MachineName: "odea", AgentType: "human"}},
+		},
+		handles: map[int64]string{30: "absent@m2"},
+		bundleOut: messagingports.ThreadListBundle{
+			HumanAgentID: 20,
+		},
+	}
+	svc := NewService(nil, Stores{
+		TeamMembership:   repo,
+		ThreadQueries:    repo,
+		ParticipantReads: repo,
+		AgentIdentity:    repo,
+		ThreadListBundle: repo,
+	}, nil, nil, nil)
+
+	page, err := svc.ListThreads(ctx, domain.Actor{Kind: domain.ActorOperator, UserID: 1}, ListThreadsInput{})
+	if err != nil {
+		t.Fatalf("ListThreads: %v", err)
+	}
+	if repo.handleCalls != 1 || len(repo.capturedHandleIDs) != 1 || repo.capturedHandleIDs[0] != 30 {
+		t.Fatalf("GetAgentHandles calls=%d ids=%v, want 1 call with [30]", repo.handleCalls, repo.capturedHandleIDs)
+	}
+	if page.Items[0].CreatedByHandle != "a1@m1" || page.Items[1].CreatedByHandle != "op@odea" || page.Items[1].ClosedByHandle != "absent@m2" {
+		t.Fatalf("unexpected handles: %+v", page.Items)
+	}
+
+	repo.handleCalls = 0
+	repo.threads = repo.threads[:1]
+	if _, err := svc.ListThreads(ctx, domain.Actor{Kind: domain.ActorOperator, UserID: 1}, ListThreadsInput{}); err != nil {
+		t.Fatalf("ListThreads open-only: %v", err)
+	}
+	if repo.handleCalls != 0 {
+		t.Fatalf("GetAgentHandles called %d times when participants covered all creators", repo.handleCalls)
+	}
+
+	empty, err := svc.ListThreadDetailsByIDs(ctx, nil)
+	if err != nil || len(empty) != 0 || repo.listByIDsCalls != 0 {
+		t.Fatalf("empty ListThreadDetailsByIDs = %+v, err=%v, calls=%d", empty, err, repo.listByIDsCalls)
+	}
+	repo.byIDs = repo.threads
+	gotByIDs, err := svc.ListThreadDetailsByIDs(ctx, []int64{1})
+	if err != nil || len(gotByIDs) != 1 || repo.listByIDsCalls != 1 {
+		t.Fatalf("ListThreadDetailsByIDs = %+v, err=%v, calls=%d", gotByIDs, err, repo.listByIDsCalls)
+	}
+
+	if _, err := svc.LoadThreadListBundle(ctx, messagingports.ThreadListBundleInput{ViewerUserID: 1}); err != nil || repo.bundleCalls != 0 {
+		t.Fatalf("empty LoadThreadListBundle calls=%d err=%v", repo.bundleCalls, err)
+	}
+	b, err := svc.LoadThreadListBundle(ctx, messagingports.ThreadListBundleInput{ViewerUserID: 1, ThreadIDs: []int64{1}})
+	if err != nil || repo.bundleCalls != 1 || b.HumanAgentID != 20 {
+		t.Fatalf("LoadThreadListBundle = %+v, err=%v, calls=%d", b, err, repo.bundleCalls)
+	}
+}

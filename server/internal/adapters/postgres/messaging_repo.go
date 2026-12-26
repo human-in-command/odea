@@ -12,6 +12,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	messagingports "odea/server/internal/ports/messaging"
+	"odea/server/internal/reqcache"
 	"time"
 )
 
@@ -52,6 +53,14 @@ func NewMessagingRepo(pool *pgxpool.Pool) *MessagingRepo {
 }
 
 func (r *MessagingRepo) ListUserTeamIDs(ctx context.Context, userID int64) ([]int64, error) {
+	_, inTx := TxFromContext(ctx)
+	if cache := reqcache.UserTeamsFrom(ctx); cache != nil && !inTx {
+		if cached, ok := cache.Get(userID); ok {
+			out := make([]int64, len(cached))
+			copy(out, cached)
+			return out, nil
+		}
+	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT tm.team_id
@@ -77,6 +86,9 @@ func (r *MessagingRepo) ListUserTeamIDs(ctx context.Context, userID int64) ([]in
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate team IDs: %w", err)
+	}
+	if cache := reqcache.UserTeamsFrom(ctx); cache != nil && !inTx {
+		cache.Put(userID, out)
 	}
 	return out, nil
 }

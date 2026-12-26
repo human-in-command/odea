@@ -56,3 +56,22 @@ func TestPublicNamesCacheDeduplicatesAndMemoizesAcrossCalls(t *testing.T) {
 		t.Fatalf("third result = %+v, want Session Agent", third)
 	}
 }
+
+func TestUserTeamsCacheMemoizesAndCopies(t *testing.T) {
+	t.Parallel()
+	ctx := WithUserTeams(context.Background())
+	cache := UserTeamsFrom(ctx)
+	if cache == nil {
+		t.Fatal("expected UserTeams cache on context")
+	}
+	if _, ok := cache.Get(7); ok {
+		t.Fatal("expected miss before Put")
+	}
+	src := []int64{10, 20}
+	cache.Put(7, src)
+	src[0] = 999
+	got, ok := cache.Get(7)
+	if !ok || len(got) != 2 || got[0] != 10 || got[1] != 20 {
+		t.Fatalf("got = %v (ok=%v), want [10 20]", got, ok)
+	}
+}

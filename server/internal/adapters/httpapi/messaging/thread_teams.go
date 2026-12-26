@@ -19,6 +19,16 @@ func (h *Handler) lookupThreadTeams(ctx context.Context, teamIDs []int64) map[in
 	if err != nil {
 		return make(map[int64]threadTeamMeta)
 	}
+	needTags := false
+	for _, m := range teams {
+		if m.ContextTags == nil {
+			needTags = true
+			break
+		}
+	}
+	if !needTags {
+		return teams
+	}
 	teamTags, tagErr := h.reads().LoadTeamContextTagsByIDs(ctx, teamIDs)
 	if tagErr != nil {
 		if h.deps.Logger != nil {

@@ -79,6 +79,32 @@ func (c *SessionExtras) Get(sessionID int64) (SessionExtra, bool) {
 
 func (c *SessionExtras) Put(sessionID int64, v SessionExtra) { c.bySession[sessionID] = v }
 
+type userTeamsKey struct{}
+
+type UserTeams struct {
+	byUser map[int64][]int64
+}
+
+func WithUserTeams(ctx context.Context) context.Context {
+	return context.WithValue(ctx, userTeamsKey{}, &UserTeams{byUser: map[int64][]int64{}})
+}
+
+func UserTeamsFrom(ctx context.Context) *UserTeams {
+	c, _ := ctx.Value(userTeamsKey{}).(*UserTeams)
+	return c
+}
+
+func (c *UserTeams) Get(userID int64) ([]int64, bool) {
+	v, ok := c.byUser[userID]
+	return v, ok
+}
+
+func (c *UserTeams) Put(userID int64, teamIDs []int64) {
+	cp := make([]int64, len(teamIDs))
+	copy(cp, teamIDs)
+	c.byUser[userID] = cp
+}
+
 type publicNamesKey struct{}
 
 type publicNameHint struct{ agentID, sessionID int64 }

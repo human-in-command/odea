@@ -243,67 +243,116 @@ func (r *MessagingRepo) ListThreads(ctx context.Context, filter domain.ThreadFil
 		teamIDs = []int64{}
 	}
 
-	var total int
-	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM threads t `+threadListScopeWhere,
-		filter.OwnerUserID, teamIDs, filter.AgentID, filter.State,
-		filter.ParticipantOnly, filter.ParticipantSessionID,
-	).Scan(&total); err != nil {
-		return nil, 0, fmt.Errorf("count threads: %w", err)
-	}
-
-	var (
-		afterAt  *time.Time
-		beforeAt *time.Time
-	)
-	if filter.AfterID > 0 {
-		var ts time.Time
-		if err := q.QueryRow(ctx, `SELECT last_activity_at FROM threads WHERE id = $1`, filter.AfterID).Scan(&ts); err == nil {
-			afterAt = &ts
-		}
-	}
-	if filter.BeforeID > 0 {
-		var ts time.Time
-		if err := q.QueryRow(ctx, `SELECT last_activity_at FROM threads WHERE id = $1`, filter.BeforeID).Scan(&ts); err == nil {
-			beforeAt = &ts
-		}
-	}
-
 	rows, err := q.Query(ctx, `
-		SELECT `+threadColumnsPrefixed+`
-		FROM threads t
-		`+threadListScopeWhere+`
-		  AND (
-			$7::bigint = 0
-			OR ($8::timestamptz IS NOT NULL AND (t.last_activity_at, t.id) < ($8, $7))
-			OR ($8::timestamptz IS NULL AND t.id < $7)
-		  )
-		  AND (
-			$9::bigint = 0
-			OR ($10::timestamptz IS NOT NULL AND (t.last_activity_at, t.id) < ($10, $9))
-			OR ($10::timestamptz IS NULL AND t.id < $9)
-		  )
-		ORDER BY t.last_activity_at DESC, t.id DESC
-		LIMIT $11
+		WITH scoped AS MATERIALIZED (
+			SELECT t.*
+			FROM threads t
+			`+threadListScopeWhere+`
+		),
+		total_cnt AS (
+			SELECT COUNT(*)::int AS total FROM scoped
+		),
+		cursors AS (
+			SELECT
+				CASE WHEN $7::bigint > 0 THEN (SELECT last_activity_at FROM threads WHERE id = $7) END AS after_at,
+				CASE WHEN $8::bigint > 0 THEN (SELECT last_activity_at FROM threads WHERE id = $8) END AS before_at
+		)
+		SELECT tc.total, s.id,
+		       COALESCE(s.type, ''), COALESCE(s.subject, ''), COALESCE(s.created_by, 0), s.created_session,
+		       COALESCE(s.created_at, 'epoch'::timestamptz),
+		       COALESCE(s.state, ''), s.closed_at, s.closed_by, COALESCE(s.closed_reason, ''), COALESCE(s.conclusion, ''),
+		       s.reopened_at, s.archived_at, s.last_message_id, COALESCE(s.last_activity_at, 'epoch'::timestamptz),
+		       COALESCE(s.mandate_mode, ''), s.mandate_holder, s.mandate_since, s.mandate_session,
+		       s.refers_to, COALESCE(s.human_quote, ''), COALESCE(s.goal, ''),
+		       s.goal_reviewed_at, COALESCE(s.goal_reviewed_by, ''),
+		       COALESCE(s.scope, ''), s.owner_user_id, s.team_id, COALESCE(s.team_visibility, ''), COALESCE(s.access, ''),
+		       COALESCE(s.creator_absent, FALSE)
+		FROM total_cnt tc
+		LEFT JOIN LATERAL (
+			SELECT sc.*
+			FROM scoped sc, cursors cur
+			WHERE (
+				$7::bigint = 0
+				OR (cur.after_at IS NOT NULL AND (sc.last_activity_at, sc.id) < (cur.after_at, $7))
+				OR (cur.after_at IS NULL AND sc.id < $7)
+			)
+			AND (
+				$8::bigint = 0
+				OR (cur.before_at IS NOT NULL AND (sc.last_activity_at, sc.id) < (cur.before_at, $8))
+				OR (cur.before_at IS NULL AND sc.id < $8)
+			)
+			ORDER BY sc.last_activity_at DESC, sc.id DESC
+			LIMIT $9
+		) s ON TRUE
+		ORDER BY s.last_activity_at DESC NULLS LAST, s.id DESC NULLS LAST
 	`, filter.OwnerUserID, teamIDs, filter.AgentID, filter.State,
 		filter.ParticipantOnly, filter.ParticipantSessionID,
-		filter.AfterID, afterAt, filter.BeforeID, beforeAt, limit)
+		filter.AfterID, filter.BeforeID, limit)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list threads: %w", err)
 	}
 	defer rows.Close()
 
+	var total int
 	out := make([]domain.Thread, 0)
 	for rows.Next() {
-		item, err := scanThread(rows)
-		if err != nil {
-			return nil, 0, err
+		var (
+			rowTotal int
+			rowID    *int64
+			item     domain.Thread
+		)
+		if err := rows.Scan(
+			&rowTotal, &rowID,
+			&item.Type, &item.Subject, &item.CreatedBy, &item.CreatedSession, &item.CreatedAt,
+			&item.State, &item.ClosedAt, &item.ClosedBy, &item.ClosedReason, &item.Conclusion,
+			&item.ReopenedAt, &item.ArchivedAt, &item.LastMessageID, &item.LastActivityAt,
+			&item.MandateMode, &item.MandateHolder, &item.MandateSince, &item.MandateSession,
+			&item.RefersTo, &item.HumanQuote, &item.Goal,
+			&item.GoalReviewedAt, &item.GoalReviewedBy,
+			&item.Scope, &item.OwnerUserID, &item.TeamID, &item.TeamVisibility, &item.Access, &item.CreatorAbsent,
+		); err != nil {
+			return nil, 0, fmt.Errorf("scan thread: %w", err)
 		}
-		out = append(out, item)
+		total = rowTotal
+		if rowID != nil {
+			item.ID = *rowID
+			out = append(out, item)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, 0, fmt.Errorf("iterate threads: %w", err)
 	}
 	return out, total, nil
+}
+
+func (r *MessagingRepo) ListThreadsByIDs(ctx context.Context, threadIDs []int64) ([]domain.Thread, error) {
+	if len(threadIDs) == 0 {
+		return []domain.Thread{}, nil
+	}
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT `+threadColumnsPrefixed+`
+		FROM threads t
+		WHERE t.id = ANY($1::bigint[])
+		ORDER BY t.last_activity_at DESC, t.id DESC
+	`, threadIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list threads by ids: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]domain.Thread, 0, len(threadIDs))
+	for rows.Next() {
+		item, err := scanThread(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate threads by ids: %w", err)
+	}
+	return out, nil
 }
 
 func (r *MessagingRepo) UpdateThreadLastActivity(ctx context.Context, threadID int64, lastMessageID *int64, at time.Time) error {

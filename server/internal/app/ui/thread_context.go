@@ -53,26 +53,24 @@ func (s *Service) LoadThreadContextsWith(ctx context.Context, userID int64, thre
 
 	unread := shared.NewUnreadParts(nil)
 	indexRead := unread.Read(ctx, apiv3.UnreadPartProjectIndex, idxErr)
-	rows, err := s.stores.ThreadContext.ListThreadSessionProjectRows(ctx, threadIDs)
-	rowsRead := indexRead && unread.Read(ctx, apiv3.UnreadPartThreadProjects, err)
+	inputs := s.stores.ThreadContext.LoadThreadContextInputs(ctx, threadIDs, userID)
+	rowsRead := indexRead && unread.Read(ctx, apiv3.UnreadPartThreadProjects, inputs.RowsErr)
 	var currentProjects, historyProjects map[int64][]domain.ProjectIndexRepo
 	var hasCurrent map[int64]bool
 	if rowsRead {
-		currentProjects, historyProjects, hasCurrent = threadProjectsOf(rows, userID, idx)
+		currentProjects, historyProjects, hasCurrent = threadProjectsOf(inputs.Rows, userID, idx)
 	}
 
 	awaits := make(map[int64]bool)
-	tids, err := s.stores.ThreadContext.ListThreadsAwaitingUser(ctx, threadIDs, userID)
-	if unread.Read(ctx, apiv3.UnreadPartAwaitingHuman, err) {
-		for _, tid := range tids {
+	if unread.Read(ctx, apiv3.UnreadPartAwaitingHuman, inputs.AwaitingErr) {
+		for _, tid := range inputs.AwaitingIDs {
 			awaits[tid] = true
 		}
 	}
 
 	wakeups := make(map[int64]bool)
-	tids, err = s.stores.ThreadContext.ListThreadsWithUserWakeup(ctx, threadIDs, userID)
-	if unread.Read(ctx, apiv3.UnreadPartHumanWakeup, err) {
-		for _, tid := range tids {
+	if unread.Read(ctx, apiv3.UnreadPartHumanWakeup, inputs.WakeupErr) {
+		for _, tid := range inputs.WakeupIDs {
 			wakeups[tid] = true
 		}
 	}

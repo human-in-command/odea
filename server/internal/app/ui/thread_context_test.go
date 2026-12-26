@@ -37,14 +37,15 @@ func (s *stubUIThreadContextRepo) LoadProjectIndex(context.Context, int64) (*dom
 	}
 	return domain.NewProjectIndex(nil, nil, nil, nil), nil
 }
-func (s *stubUIThreadContextRepo) ListThreadSessionProjectRows(context.Context, []int64) ([]uiports.ThreadSessionProjectRow, error) {
-	return s.threadRows, s.threadRowsErr
-}
-func (s *stubUIThreadContextRepo) ListThreadsAwaitingUser(context.Context, []int64, int64) ([]int64, error) {
-	return s.awaitingIDs, s.awaitingErr
-}
-func (s *stubUIThreadContextRepo) ListThreadsWithUserWakeup(context.Context, []int64, int64) ([]int64, error) {
-	return s.wakeupIDs, s.wakeupErr
+func (s *stubUIThreadContextRepo) LoadThreadContextInputs(context.Context, []int64, int64) uiports.ThreadContextInputs {
+	return uiports.ThreadContextInputs{
+		Rows:        s.threadRows,
+		RowsErr:     s.threadRowsErr,
+		AwaitingIDs: s.awaitingIDs,
+		AwaitingErr: s.awaitingErr,
+		WakeupIDs:   s.wakeupIDs,
+		WakeupErr:   s.wakeupErr,
+	}
 }
 func (s *stubUIThreadContextRepo) UserSpaceExists(context.Context, int64, string) (bool, error) {
 	return s.spaceExists, s.spaceExistsErr

@@ -98,3 +98,24 @@ type ThreadListStatsRepository interface {
 	ListThreadGoalMessageCounts(ctx context.Context, threadIDs []int64, sinceAts []time.Time) ([]ThreadCountRow, error)
 	ListThreadNextWakeupsRaw(ctx context.Context, threadIDs []int64) ([]ThreadNextWakeupRaw, error)
 }
+
+type ThreadListBundleInput struct {
+	ViewerUserID  int64
+	ThreadIDs     []int64
+	GoalThreadIDs []int64
+	GoalSinceAts  []time.Time
+}
+
+type ThreadListBundle struct {
+	HumanAgentID      int64
+	Pins              []ThreadPinRow
+	MessageCounts     []ThreadMessageCountRow
+	OpenRequestCounts []ThreadCountRow
+	LastMessages      []ThreadLastMessageRaw
+	GoalMessageCounts []ThreadCountRow
+	NextWakeups       []ThreadNextWakeupRaw
+}
+
+type ThreadListBundleRepository interface {
+	LoadThreadListBundle(ctx context.Context, in ThreadListBundleInput) (ThreadListBundle, error)
+}

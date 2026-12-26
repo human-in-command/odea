@@ -82,6 +82,43 @@ func (h *Handler) listThreadsInContext(ctx context.Context, actor domain.Actor, 
 	return out, contexts, nil
 }
 
+// selectContextPageIDs selects the first `limit` thread IDs matching `mode`
+// within at most `threadContextScanPagesMax` unfiltered pages of `ids`, returning
+// the exact same kept IDs, contexts, HasMore, and NextCursor as listThreadsInContext.
+func selectContextPageIDs(ids []int64, known map[int64]httpx.ThreadContext, mode string, limit int) (keptIDs []int64, contexts map[int64]httpx.ThreadContext, hasMore bool, nextCursor string) {
+	keptIDs = make([]int64, 0, limit)
+	contexts = make(map[int64]httpx.ThreadContext, limit)
+	for offset, pages := 0, 0; pages < threadContextScanPagesMax && offset < len(ids); pages++ {
+		end := offset + limit
+		if end > len(ids) {
+			end = len(ids)
+		}
+		chunk := ids[offset:end]
+		chunkHasMore := end < len(ids)
+		for _, id := range chunk {
+			c := known[id]
+			if !domain.SpaceSetVisible(c.Spaces, mode) {
+				continue
+			}
+			if len(keptIDs) == limit {
+				return keptIDs, contexts, true, fmt.Sprintf("%d", keptIDs[limit-1])
+			}
+			keptIDs = append(keptIDs, id)
+			contexts[id] = c
+		}
+		if !chunkHasMore {
+			return keptIDs, contexts, false, ""
+		}
+		hasMore = true
+		nextCursor = fmt.Sprintf("%d", chunk[len(chunk)-1])
+		if len(keptIDs) == limit {
+			return keptIDs, contexts, true, nextCursor
+		}
+		offset = end
+	}
+	return keptIDs, contexts, hasMore, nextCursor
+}
+
 // unknownThreadContexts derives the context of the threads of a page that
 // known does not hold.
 func (h *Handler) unknownThreadContexts(ctx context.Context, userID int64, threads []domain.ThreadDetail, known map[int64]httpx.ThreadContext) map[int64]httpx.ThreadContext {
