@@ -44,4 +44,4 @@ A warm hibernation deposits the handoff note, ends the source session (the serve
 
 Odea keeps no process of its own between two turns. A process that the agent itself started in the background is not stopped by a hibernation, and keeps running.
 
-To add a first-class `contract.Tool` adapter under `connector/internal/tools/<tool>/`, see [CONTRIBUTING.md](../../.github/CONTRIBUTING.md#adding-a-coding-agent-adapter). For provider compliance guidance across teams, see [docs/providers-terms.md](providers-terms.md). For what Odea does not do yet, see [docs/limitations.md](limitations.md).
+To add a first-class `contract.Tool` adapter under `connector/internal/tools/<tool>/`, see [CONTRIBUTING.md](../../.github/CONTRIBUTING.md#adding-a-coding-agent-adapter). For the exact SemVer ranges tested per adapter, see [tool-versions.md](tool-versions.md). For provider compliance guidance across teams, see [docs/providers-terms.md](providers-terms.md). For what Odea does not do yet, see [docs/limitations.md](limitations.md).
