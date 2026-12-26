@@ -337,6 +337,10 @@ func (e State) Refused(v string) bool {
 	return false
 }
 
+func (e State) OnTrial(v string) bool {
+	return e.Trial != "" && e.Trial == v && !e.Ready
+}
+
 // AfterShutdown: a crash of the service (ExecStopPost). `propre`: requested
 // stop (SERVICE_RESULT=success), which is not a crash. Returns the updated
 // state and whether to go back to the previous version: trial not ready, and
@@ -508,7 +512,7 @@ func RollBack(ch state.Paths) (string, error) {
 // reached); the trial is over.
 func MarkReady(ch state.Paths) error {
 	e := Read(ch.Update)
-	if e.Trial == "" || e.Trial != version.Version || e.Ready {
+	if !e.OnTrial(version.Version) {
 		return nil
 	}
 	e.Ready, e.Crashes, e.Startups = true, nil, nil

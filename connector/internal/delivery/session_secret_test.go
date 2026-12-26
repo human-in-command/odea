@@ -1,0 +1,297 @@
+package delivery
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"odea/connector/internal/api"
+	"odea/connector/internal/contract"
+	"odea/connector/internal/sessionsecrets"
+	"odea/shared/apiv3"
+)
+
+type deliverySecretRand struct {
+	mu sync.Mutex
+	n  byte
+}
+
+func (r *deliverySecretRand) Read(p []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.n++
+	for i := range p {
+		p[i] = r.n + byte(i)
+	}
+	return len(p), nil
+}
+
+func newTestSecretStore(t *testing.T) (*sessionsecrets.Store, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "state", "session_secrets.json")
+	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	return sessionsecrets.Open(sessionsecrets.Config{
+		Path: path,
+		Now:  func() time.Time { return now },
+		Rand: &deliverySecretRand{},
+	}), path
+}
+
+func decodePayload(t *testing.T, body any) DeclarationPayload {
+	t.Helper()
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p DeclarationPayload
+	if err := json.Unmarshal(raw, &p); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestDeclarationPreparesConfirmsAdoptedAndChainsPrevious(t *testing.T) {
+	store, _ := newTestSecretStore(t)
+	var sent []DeclarationPayload
+	var nextSID int64 = 61
+	var sawPendingOnDisk bool
+
+	a := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+		p := decodePayload(t, body)
+		sent = append(sent, p)
+		e, ok, err := store.ByKey("claude-code", "conv-1")
+		if err == nil && ok && !e.Pending.Empty() && e.Pending.Reveal() == p.SessionSecret.Reveal() {
+			sawPendingOnDisk = true
+		}
+		sid := nextSID
+		nextSID++
+		return map[string]any{
+			"session_id":             sid,
+			"code":                   "dalor",
+			"session_secret_outcome": string(apiv3.SessionSecretAdopted),
+		}, nil
+	}, fakeMachine{}, nil)
+	a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
+	a.Secrets = store
+
+	sig := contract.Signal{Tool: "claude-code", Key: "conv-1", Cwd: "/srv/app"}
+	if _, err := a.Declare(sig, "app"); err != nil {
+		t.Fatal(err)
+	}
+	if !sawPendingOnDisk {
+		t.Fatal("prepared secret was not written to disk before POST /api/v3/sessions")
+	}
+	if len(sent) != 1 || sent[0].SessionSecret == "" || sent[0].PreviousSessionSecret != "" {
+		t.Fatalf("first declaration secrets = %+v", sent)
+	}
+	e, ok, err := store.BySession(61)
+	if err != nil || !ok || e.Current.Reveal() != sent[0].SessionSecret.Reveal() || !e.Pending.Empty() {
+		t.Fatalf("after adopt 1: ok=%v err=%v pendingEmpty=%v", ok, err, e.Pending.Empty())
+	}
+
+	if _, err := a.Declare(sig, "app"); err != nil {
+		t.Fatal(err)
+	}
+	if len(sent) != 2 || sent[1].PreviousSessionSecret != sent[0].SessionSecret || sent[1].SessionSecret == "" || sent[1].SessionSecret == sent[0].SessionSecret {
+		t.Fatal("second declaration did not chain previous_session_secret and fresh session_secret")
+	}
+	e, ok, err = store.BySession(62)
+	if err != nil || !ok || e.Current.Reveal() != sent[1].SessionSecret.Reveal() || !e.Pending.Empty() {
+		t.Fatalf("after adopt 2: ok=%v err=%v pendingEmpty=%v", ok, err, e.Pending.Empty())
+	}
+}
+
+func TestDeclarationLostResponseThenRetrySendsSamePairForAdoptedAndKept(t *testing.T) {
+	t.Run("adopted", func(t *testing.T) {
+		store, _ := newTestSecretStore(t)
+		var sent []DeclarationPayload
+		failFirst := true
+		a := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+			sent = append(sent, decodePayload(t, body))
+			if failFirst {
+				failFirst = false
+				return nil, &api.Unreachable{Reason: "connection reset"}
+			}
+			return map[string]any{
+				"session_id":             71,
+				"session_secret_outcome": string(apiv3.SessionSecretAdopted),
+			}, nil
+		}, fakeMachine{}, nil)
+		a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
+		a.Secrets = store
+
+		sig := contract.Signal{Tool: "claude-code", Key: "conv-retry-adopt", Cwd: "/srv/app"}
+		if _, err := a.Declare(sig, "app"); err == nil {
+			t.Fatal("expected first attempt to fail")
+		}
+		if _, err := a.Declare(sig, "app"); err != nil {
+			t.Fatal(err)
+		}
+		if len(sent) != 2 || sent[0].SessionSecret != sent[1].SessionSecret || sent[0].PreviousSessionSecret != sent[1].PreviousSessionSecret {
+			t.Fatal("retry after lost response did not send the same pair")
+		}
+		e, ok, _ := store.BySession(71)
+		if !ok || e.Current.Reveal() != sent[0].SessionSecret.Reveal() || !e.Pending.Empty() {
+			t.Fatal("confirmed secret mismatch after retry")
+		}
+	})
+
+	t.Run("kept", func(t *testing.T) {
+		store, _ := newTestSecretStore(t)
+		first, _ := store.Prepare("claude-code", "conv-retry-kept")
+		if err := store.Confirm("claude-code", "conv-retry-kept", 80); err != nil {
+			t.Fatal(err)
+		}
+		var sent []DeclarationPayload
+		failFirst := true
+		a := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+			sent = append(sent, decodePayload(t, body))
+			if failFirst {
+				failFirst = false
+				return nil, &api.Unreachable{Reason: "timeout"}
+			}
+			return map[string]any{
+				"session_id":             80,
+				"session_secret_outcome": string(apiv3.SessionSecretKept),
+			}, nil
+		}, fakeMachine{}, nil)
+		a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
+		a.Secrets = store
+
+		sig := contract.Signal{Tool: "claude-code", Key: "conv-retry-kept", Cwd: "/srv/app"}
+		if _, err := a.Declare(sig, "app"); err == nil {
+			t.Fatal("expected first attempt to fail")
+		}
+		if _, err := a.Declare(sig, "app"); err != nil {
+			t.Fatal(err)
+		}
+		if len(sent) != 2 || sent[0].SessionSecret != sent[1].SessionSecret ||
+			sent[0].PreviousSessionSecret != sent[1].PreviousSessionSecret ||
+			sent[0].PreviousSessionSecret.Reveal() != first.Next.Reveal() {
+			t.Fatal("retry after lost response did not send the same pair for kept")
+		}
+		e, ok, _ := store.BySession(80)
+		if !ok || e.Current != first.Next || !e.Pending.Empty() {
+			t.Fatal("kept outcome did not preserve previous secret and clear pending")
+		}
+	})
+}
+
+func TestDeclarationOlderServerLeavesSessionUnprotected(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		outcome string
+	}{
+		{"missing field (older server)", ""},
+		{"explicit none", string(apiv3.SessionSecretNone)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store, _ := newTestSecretStore(t)
+			a := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+				resp := map[string]any{"session_id": 91}
+				if tc.outcome != "" {
+					resp["session_secret_outcome"] = tc.outcome
+				}
+				return resp, nil
+			}, fakeMachine{}, nil)
+			a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
+			a.Secrets = store
+
+			sig := contract.Signal{Tool: "claude-code", Key: "conv-old", Cwd: "/srv/app"}
+			if _, err := a.Declare(sig, "app"); err != nil {
+				t.Fatal(err)
+			}
+			if _, ok, _ := store.BySession(91); ok {
+				t.Fatal("unprotected session should not be bound by session ID")
+			}
+			e, ok, _ := store.ByKey("claude-code", "conv-old")
+			if !ok || !e.Current.Empty() || !e.Pending.Empty() {
+				t.Fatal("older server did not abandon pending secret")
+			}
+		})
+	}
+}
+
+func TestDeclarationDuringUpdateTrialProtectsNothing(t *testing.T) {
+	store, _ := newTestSecretStore(t)
+	onTrial := true
+	var sent []DeclarationPayload
+	a := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+		sent = append(sent, decodePayload(t, body))
+		return map[string]any{
+			"session_id":             101,
+			"session_secret_outcome": string(apiv3.SessionSecretNone),
+		}, nil
+	}, fakeMachine{}, nil)
+	a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
+	a.Secrets = store
+	a.UpdateOnTrial = func() bool { return onTrial }
+
+	sig := contract.Signal{Tool: "claude-code", Key: "conv-trial", Cwd: "/srv/app"}
+	if _, err := a.Declare(sig, "app"); err != nil {
+		t.Fatal(err)
+	}
+	if len(sent) != 1 || sent[0].SessionSecret != "" || sent[0].PreviousSessionSecret != "" {
+		t.Fatal("declaration during update trial sent a secret")
+	}
+	if _, ok, _ := store.ByKey("claude-code", "conv-trial"); ok {
+		t.Fatal("declaration during update trial created a secrets entry")
+	}
+
+	onTrial = false
+	if _, err := a.Declare(sig, "app"); err != nil {
+		t.Fatal(err)
+	}
+	if len(sent) != 2 || sent[1].SessionSecret == "" {
+		t.Fatal("declaration after update trial did not send a secret")
+	}
+}
+
+func TestDeclarationUnreadableSecretsFileContinuesAndLogsWithoutSecret(t *testing.T) {
+	store, path := newTestSecretStore(t)
+	p, _ := store.Prepare("claude-code", "seed")
+	if err := os.WriteFile(path, []byte(`{"version":1,"broken":"`+p.Next.Reveal()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var logs []string
+	var got DeclarationPayload
+	a := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+		got = decodePayload(t, body)
+		return map[string]any{"session_id": 111}, nil
+	}, fakeMachine{}, nil)
+	a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
+	a.Secrets = store
+	a.Journal = func(m string) { logs = append(logs, m) }
+
+	if _, err := a.Declare(contract.Signal{Tool: "claude-code", Key: "conv-err", Cwd: "/srv/app"}, "app"); err != nil {
+		t.Fatalf("declaration failed on unreadable store: %v", err)
+	}
+	if got.SessionSecret != "" || got.PreviousSessionSecret != "" {
+		t.Fatal("expected no secret on unreadable store")
+	}
+	if len(logs) == 0 {
+		t.Fatal("expected log line for unreadable secrets file")
+	}
+	for _, l := range logs {
+		if strings.Contains(l, p.Next.Reveal()) || strings.Contains(l, "broken") {
+			t.Fatalf("log leaked secrets file content: %s", l)
+		}
+	}
+}
+
+func TestDeclarationPayloadRedactsSecretsWhenFormatted(t *testing.T) {
+	store, _ := newTestSecretStore(t)
+	p1, _ := store.Prepare("claude-code", "k1")
+	_ = store.Confirm("claude-code", "k1", 1)
+	p2, _ := store.Prepare("claude-code", "k1")
+	payload := DeclarationBody(contract.Signal{Tool: "claude-code", Key: "k1", Cwd: "/srv/app"}, "app", contract.System{}, nil).WithSecrets(p2)
+	s := fmt.Sprintf("%v %+v %#v", payload, payload, payload)
+	if strings.Contains(s, p1.Next.Reveal()) || strings.Contains(s, p2.Next.Reveal()) {
+		t.Fatalf("formatted payload leaked secret: %s", s)
+	}
+}

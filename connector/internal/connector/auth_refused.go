@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"odea/connector/internal/api"
+	"odea/shared/apiv3"
 )
 
 const (
@@ -41,13 +42,25 @@ type authRefusals struct {
 // since the last wake-up. A 401 counts only as an Odea refusal; an answer
 // that is not a 401 (success, another refusal) ends the series; a network
 // error decides nothing (it is not a refusal of the token).
+func isSessionSecretRefusal(r *api.Refusal) bool {
+	if r == nil {
+		return false
+	}
+	switch apiv3.RefusalCode(r.ErrorName) {
+	case apiv3.CodeSessionSecretRequired, apiv3.CodeSessionSecretInvalid:
+		return true
+	default:
+		return false
+	}
+}
+
 func (k *authRefusals) after(now time.Time, err error) bool {
 	var r *api.Refusal
 	isRefusal := errors.As(err, &r)
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	switch {
-	case isRefusal && r.Code == 401:
+	case isRefusal && r.Code == 401 && !isSessionSecretRefusal(r):
 		k.consecutive++
 	case err == nil || isRefusal:
 		k.consecutive = 0

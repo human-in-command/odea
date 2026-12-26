@@ -39,6 +39,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/providers"
+	"odea/connector/internal/sessionsecrets"
 	"odea/connector/internal/stale"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools"
@@ -129,6 +130,7 @@ type Connector struct {
 	Tools        []contract.Tool
 	Providers    []contract.Provider
 	Catalog      *catalog.Store
+	Secrets      *sessionsecrets.Store
 	QuotasS      float64
 	Metrics      *float64
 	Fingerprint  string
@@ -492,6 +494,7 @@ func (c *Connector) agentCallRaw(agent, alias, method, path string, body any, ti
 	sess := ""
 	if session != 0 {
 		sess = fmt.Sprint(session)
+		cl.SessionSecret = c.sessionSecret(session)
 	}
 	var raw []byte
 	v, err := c.keepAccount(func() (any, error) {
@@ -519,6 +522,7 @@ func (c *Connector) DownloadWithAlias(alias, path string, timeout time.Duration,
 	sess := ""
 	if session != 0 {
 		sess = fmt.Sprint(session)
+		cl.SessionSecret = c.sessionSecret(session)
 	}
 	var f *api.File
 	_, err := c.keepAccount(func() (any, error) {
@@ -545,6 +549,7 @@ func (c *Connector) DepositWithAlias(alias, path string, bytesList []byte, typ s
 	sess := ""
 	if session != 0 {
 		sess = fmt.Sprint(session)
+		cl.SessionSecret = c.sessionSecret(session)
 	}
 	return c.keepAccount(func() (any, error) { return cl.Deposit(path, sess, bytesList, typ) })
 }

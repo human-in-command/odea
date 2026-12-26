@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 // File: the bytes of an attachment and what the response headers say
@@ -36,6 +38,9 @@ func (c *Client) Download(path, session string, max int64) (*File, error) {
 	req.Header.Set("X-Odea-Token", c.Token)
 	if session != "" {
 		req.Header.Set("X-Odea-Session", session)
+		if c.SessionSecret != "" {
+			req.Header.Set(apiv3.SessionSecretHeader, c.SessionSecret.Reveal())
+		}
 	}
 	if c.Alias != "" {
 		req.Header.Set("X-Odea-Alias", c.Alias)
@@ -48,6 +53,9 @@ func (c *Client) Download(path, session string, max int64) (*File, error) {
 	cl := http.Client{Transport: Transport, CheckRedirect: CheckRedirect}
 	if c.Http != nil {
 		cl = *c.Http
+	}
+	if cl.CheckRedirect == nil {
+		cl.CheckRedirect = CheckRedirect
 	}
 	cl.Timeout = c.Timeout
 	if cl.Timeout == 0 {
@@ -86,6 +94,9 @@ func (c *Client) Deposit(path, session string, bytesRead []byte, typ string) (an
 	headers := map[string]string{"X-Odea-Token": c.Token, "Content-Type": typ}
 	if session != "" {
 		headers["X-Odea-Session"] = session
+		if c.SessionSecret != "" {
+			headers[apiv3.SessionSecretHeader] = c.SessionSecret.Reveal()
+		}
 	}
 	if c.Alias != "" {
 		headers["X-Odea-Alias"] = c.Alias

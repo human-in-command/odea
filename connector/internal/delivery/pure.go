@@ -10,6 +10,8 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/sessionsecrets"
+	"odea/shared/apiv3"
 )
 
 func dans(l []string, s string) bool {
@@ -134,8 +136,20 @@ type DeclarationPayload struct {
 	Remote     string             `json:"remote,omitempty"`
 	RepoRoot   string             `json:"repo_root,omitempty"`
 	// FolderProof: the identity of the git root folder, empty for a linked worktree.
-	FolderProof         string `json:"folder_proof,omitempty"`
-	PathCaseInsensitive bool   `json:"path_case_insensitive,omitempty"`
+	FolderProof           string              `json:"folder_proof,omitempty"`
+	PathCaseInsensitive   bool                `json:"path_case_insensitive,omitempty"`
+	SessionSecret         apiv3.SessionSecret `json:"session_secret,omitempty"`
+	PreviousSessionSecret apiv3.SessionSecret `json:"previous_session_secret,omitempty"`
+}
+
+func (p DeclarationPayload) WithSecrets(pair sessionsecrets.Pair) DeclarationPayload {
+	if !pair.Next.Empty() {
+		p.SessionSecret = apiv3.SessionSecret(pair.Next.Reveal())
+	}
+	if !pair.Previous.Empty() {
+		p.PreviousSessionSecret = apiv3.SessionSecret(pair.Previous.Reveal())
+	}
+	return p
 }
 
 // DeclarationBody follows `corps_declaration`: the body of `POST

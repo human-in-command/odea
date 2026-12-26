@@ -15,6 +15,10 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/incidents"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/sessionsecrets"
+	"odea/connector/internal/state"
+	"odea/connector/internal/update"
+	"odea/connector/internal/version"
 )
 
 type usageRoundTripFunc func(*http.Request) (*http.Response, error)
@@ -229,5 +233,34 @@ func TestDecodeSignalFieldsWireCompatibility(t *testing.T) {
 	if gotReq.Signal.Key != "k3" || gotReq.Signal.Name != "n3" || gotReq.Signal.Source != "s3" ||
 		gotReq.Signal.Repository != "/r" || gotReq.Signal.Cwd != "/c" || gotReq.PeerPID != 9 || !gotReq.HasPID {
 		t.Fatalf("unexpected SignalRequest from raw JSON: %+v", gotReq)
+	}
+}
+
+func TestServiceDeliveryWiresSecretsAndUpdateTrial(t *testing.T) {
+	ch := state.For(t.TempDir(), "linux")
+	c := connector.New(&config.MachineConfig{URL: "memory://odea.invalid"}, "tok", machine.LocalePath(), func(string) {})
+	c.Secrets = sessionsecrets.Open(sessionsecrets.Config{Path: ch.Secrets})
+	noDelivery := false
+	_, welcome, _ := serviceDelivery(c, &config.MachineConfig{Delivery: &noDelivery}, ch, func(string) {})
+	if welcome.Secrets != c.Secrets {
+		t.Fatal("welcome.Secrets not wired to connector store")
+	}
+	if welcome.UpdateOnTrial == nil {
+		t.Fatal("welcome.UpdateOnTrial not wired")
+	}
+	if welcome.UpdateOnTrial() {
+		t.Fatal("expected not on trial without maj.json")
+	}
+	if err := update.Write(ch.Update, update.State{Trial: version.Version, Previous: "1.2.0"}); err != nil {
+		t.Fatal(err)
+	}
+	if !welcome.UpdateOnTrial() {
+		t.Fatal("expected on trial when maj.json lists current version unready")
+	}
+	if err := update.MarkReady(ch); err != nil {
+		t.Fatal(err)
+	}
+	if welcome.UpdateOnTrial() {
+		t.Fatal("expected trial to end after MarkReady")
 	}
 }

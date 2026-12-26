@@ -16,13 +16,14 @@ import (
 )
 
 type decodedDeclareSession struct {
-	sid    int64
-	hasSID bool
-	code   string
-	role   string
-	name   string
-	wake   *string
-	ident  contract.WelcomeIdentity
+	sid           int64
+	hasSID        bool
+	code          string
+	role          string
+	name          string
+	wake          *string
+	ident         contract.WelcomeIdentity
+	secretOutcome apiv3.SessionSecretOutcome
 }
 
 func decodeDeclareSession(raw []byte, rep any) decodedDeclareSession {
@@ -47,12 +48,13 @@ func decodeDeclareSession(raw []byte, rep any) decodedDeclareSession {
 			}
 		}
 		return decodedDeclareSession{
-			sid:    resp.SessionID,
-			hasSID: true,
-			code:   resp.Code,
-			role:   resp.Role,
-			name:   resp.Identity.Name,
-			wake:   wake,
+			sid:           resp.SessionID,
+			hasSID:        true,
+			code:          resp.Code,
+			role:          resp.Role,
+			name:          resp.Identity.Name,
+			wake:          wake,
+			secretOutcome: resp.SessionSecretOutcome,
 			ident: contract.WelcomeIdentity{
 				Machine:   resp.Identity.Machine,
 				Repo:      resp.Identity.Repo,
@@ -63,11 +65,12 @@ func decodeDeclareSession(raw []byte, rep any) decodedDeclareSession {
 		}
 	}
 	var probe struct {
-		SessionID json.RawMessage `json:"session_id"`
-		Code      json.RawMessage `json:"code"`
-		Role      json.RawMessage `json:"role"`
-		WakeMode  json.RawMessage `json:"wake_mode"`
-		Identity  json.RawMessage `json:"identity"`
+		SessionID            json.RawMessage `json:"session_id"`
+		Code                 json.RawMessage `json:"code"`
+		Role                 json.RawMessage `json:"role"`
+		WakeMode             json.RawMessage `json:"wake_mode"`
+		Identity             json.RawMessage `json:"identity"`
+		SessionSecretOutcome json.RawMessage `json:"session_secret_outcome"`
 	}
 	if json.Unmarshal(raw, &probe) != nil {
 		return decodedDeclareSession{}
@@ -87,13 +90,14 @@ func decodeDeclareSession(raw []byte, rep any) decodedDeclareSession {
 		wake = &w
 	}
 	return decodedDeclareSession{
-		sid:    sid,
-		hasSID: hasSID,
-		code:   jsonPyStrOr(probe.Code, ""),
-		role:   jsonPyStrOr(probe.Role, ""),
-		name:   ident.Name,
-		wake:   wake,
-		ident:  ident,
+		sid:           sid,
+		hasSID:        hasSID,
+		code:          jsonPyStrOr(probe.Code, ""),
+		role:          jsonPyStrOr(probe.Role, ""),
+		name:          ident.Name,
+		wake:          wake,
+		ident:         ident,
+		secretOutcome: apiv3.SessionSecretOutcome(jsonStringOrEmpty(probe.SessionSecretOutcome)),
 	}
 }
 
@@ -311,19 +315,49 @@ func (a *Welcome) declareRaw(sig contract.Signal, repo string) ([]byte, any, err
 			}
 		}
 	}
-	raw, r, err := a.callRaw("POST", "/api/v3/sessions", DeclarationBody(sig, repo, sy, a.tool(sig.Tool)), 10*time.Second, 0)
+	body := DeclarationBody(sig, repo, sy, a.tool(sig.Tool))
+	prepared := false
+	if a.Secrets != nil && !a.onTrial() && sig.Tool != "" && sig.Key != "" {
+		pair, err := a.Secrets.Prepare(sig.Tool, sig.Key)
+		if err != nil {
+			a.journal(fmt.Sprintf("session secrets: prepare skipped (%v)", err))
+		} else {
+			body = body.WithSecrets(pair)
+			prepared = true
+		}
+	}
+	raw, r, err := a.callRaw("POST", "/api/v3/sessions", body, 10*time.Second, 0)
 	if err == nil {
-		if repoRoot != "" {
-			dec := decodeDeclareSession(raw, r)
-			if dec.hasSID && dec.sid > 0 {
-				a.recordBaseline(dec.sid, sig.Key, repoRoot)
-			}
+		dec := decodeDeclareSession(raw, r)
+		if prepared && dec.hasSID && dec.sid > 0 {
+			a.settleDeclarationSecret(sig.Tool, sig.Key, dec.sid, dec.secretOutcome)
+		}
+		if repoRoot != "" && dec.hasSID && dec.sid > 0 {
+			a.recordBaseline(dec.sid, sig.Key, repoRoot)
 		}
 		if a.OnDeclaration != nil {
 			a.OnDeclaration()
 		}
 	}
 	return raw, r, err
+}
+
+func (a *Welcome) settleDeclarationSecret(tool, key string, sid int64, outcome apiv3.SessionSecretOutcome) {
+	if a.Secrets == nil {
+		return
+	}
+	var err error
+	switch outcome {
+	case apiv3.SessionSecretAdopted:
+		err = a.Secrets.Confirm(tool, key, sid)
+	case apiv3.SessionSecretKept:
+		err = a.Secrets.Abandon(tool, key, sid)
+	default:
+		err = a.Secrets.Abandon(tool, key, 0)
+	}
+	if err != nil {
+		a.journal(fmt.Sprintf("session secrets: settle skipped (%v)", err))
+	}
 }
 
 // Deliver follows `Welcome.livrer`: hands the session over to the deliverer;

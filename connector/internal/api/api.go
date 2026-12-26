@@ -192,7 +192,8 @@ type Client struct {
 	Ordered bool
 	// Alias: when non-empty, sent in the X-Odea-Alias header to track
 	// retired command aliases.
-	Alias string
+	Alias         string
+	SessionSecret apiv3.SessionSecret
 }
 
 // New: a client with the Python's default values (15 s).
@@ -309,6 +310,9 @@ func (c *Client) DoRaw(method, path string, body any, session string) ([]byte, a
 	}
 	if session != "" {
 		headers["X-Odea-Session"] = session
+		if c.SessionSecret != "" {
+			headers[apiv3.SessionSecretHeader] = c.SessionSecret.Reveal()
+		}
 	}
 	if c.Alias != "" {
 		headers["X-Odea-Alias"] = c.Alias
@@ -417,6 +421,9 @@ func RequestHeaders(method, address string, body io.Reader, headers map[string]s
 	cl := http.Client{Transport: Transport, CheckRedirect: CheckRedirect}
 	if h != nil {
 		cl = *h
+	}
+	if cl.CheckRedirect == nil {
+		cl.CheckRedirect = CheckRedirect
 	}
 	cl.Timeout = timeout
 	rep, err := cl.Do(req)

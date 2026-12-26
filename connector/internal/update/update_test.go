@@ -223,3 +223,18 @@ func TestManifestLegacyDecode(t *testing.T) {
 		t.Fatalf("%+v", m)
 	}
 }
+
+func TestStateOnTrial(t *testing.T) {
+	if (State{}).OnTrial("1.3.0") {
+		t.Fatal("empty state is not on trial")
+	}
+	if !(State{Trial: "1.3.0"}).OnTrial("1.3.0") {
+		t.Fatal("unready matching version must be on trial")
+	}
+	if (State{Trial: "1.3.0", Ready: true}).OnTrial("1.3.0") {
+		t.Fatal("ready version is no longer on trial")
+	}
+	if (State{Trial: "1.3.0"}).OnTrial("1.2.0") {
+		t.Fatal("other version must not be on trial")
+	}
+}
