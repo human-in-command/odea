@@ -145,6 +145,12 @@ export function followBar(/** @type {number} */ now, /** @type {number} */ at) {
 }
 
 export const playing = () => playedAt !== null;
+export const barMoved = () => moved;
+
+export function resetBarMoved() {
+  playedAt = null;
+  moved = false;
+}
 
 /**
  * @param {() => boolean} shows

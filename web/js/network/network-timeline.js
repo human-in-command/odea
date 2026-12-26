@@ -10,6 +10,8 @@ import {
   recency, recencyAt, liveliness,
 } from './network-pure.js';
 import { kTokens } from '../activity/activity-pure.js';
+import { barMoved, resetBarMoved } from './network-forest-time.js';
+import { rendered } from './network-renders.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewWindow} UiWindow */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread */
@@ -38,7 +40,10 @@ export function setCityTexts(/** @type {boolean} */ city) { cityTexts = city; }
 export function replayCut() { return replayRun; }
 export function replayPlaying() { return reading !== null; }
 
-export function resetReplay() { replayRun = null; }
+export function resetReplay() {
+  replayRun = null;
+  resetBarMoved();
+}
 
 /**
  * @param {number} buckets
@@ -207,20 +212,22 @@ export function renderTimeline(w, read, periodLabel) {
  */
 function updateTimeline(w, barsSig = '') {
   if (!timeline.el || !w) return;
+  const forestOwnsBar = !!rendered().forest && barMoved();
   const end = w.buckets - 1;
   const here = replayRun === null ? end : replayRun;
   const part = w.buckets ? (here + 1) / w.buckets : 1;
   const label = replayRun === null ? tp('net.now') : sliceLabel(w, replayRun);
   const byStroke = replayByStroke(w.threads);
-  const updSig = `${currentAppLanguage()}|${replayRun}|${w.buckets}|${label}|${reading !== null}|${cityTexts}|${byStroke}|${barsSig}`;
+  const updSig = `${currentAppLanguage()}|${replayRun}|${w.buckets}|${label}|${reading !== null}|${cityTexts}|${byStroke}|${forestOwnsBar}|${barsSig}`;
   if (timeline.el.dataset && timeline.el.dataset.updSig === updSig) return;
   if (timeline.el.dataset) timeline.el.dataset.updSig = updSig;
-  timeline.trace.style.width = `${part * 100}%`;
-  timeline.curseur.style.left = `${part * 100}%`;
   timeline.el.classList.toggle('replay', replayRun !== null);
   for (const bars of [timeline.barres, timeline.tokens]) {
     bars.querySelectorAll('u').forEach((u, i) => u.classList.toggle('after', replayRun !== null && i > replayRun));
   }
+  if (forestOwnsBar) return;
+  timeline.trace.style.width = `${part * 100}%`;
+  timeline.curseur.style.left = `${part * 100}%`;
   timeline.rail.setAttribute('aria-valuenow', String(here));
   timeline.rail.setAttribute('aria-valuetext', label);
   timeline.note.hidden = replayRun === null;
@@ -237,6 +244,7 @@ function updateTimeline(w, barsSig = '') {
 }
 
 function setReplay(/** @type {number|null} */ cut, /** @type {TimelineCtx} */ ctx) {
+  resetBarMoved();
   replayRun = cut;
   const w = ctx.filteredWindow();
   updateTimeline(w);
