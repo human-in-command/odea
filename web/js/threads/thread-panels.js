@@ -347,7 +347,7 @@ const THREAD_WINDOW = 'popup=yes,width=460,height=800';
  */
 export function windowPanel(t) {
   if (onPhone() || isWindowFrame(location.search)) return null;
-  const button = h('button', { class: 'thread-window-open', type: 'button', text: tp('fil.open_window'),
+  const button = h('button', { class: 'chip thread-window-open', type: 'button', text: tp('fil.open_window'),
     title: tp('fil.open_window_tip') });
   button.addEventListener('click', () => {
     const plain = `/threads/${t.id}`;
