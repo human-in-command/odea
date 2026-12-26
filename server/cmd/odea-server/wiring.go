@@ -171,6 +171,9 @@ func loadSecretKeys(cfg config, logger *slog.Logger) (domain.SecretKeyRing, erro
 
 func loadActiveSecretKey(cfg config, logger *slog.Logger) (domain.SecretKeyRing, error) {
 	state := domain.ContentKeyStateOf(cfg.SecretKeyHex)
+	if err := domain.ValidateContentEncryption(cfg.ContentEncryption, state); err != nil {
+		return domain.SecretKeyRing{}, err
+	}
 	if state == domain.ContentKeyLasting {
 		ring, err := domain.NewSecretKeyRingFromHex(cfg.SecretKeyID, cfg.SecretKeyHex)
 		if err != nil {

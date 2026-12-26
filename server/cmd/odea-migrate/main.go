@@ -103,20 +103,33 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 }
 
 func loadSecretKeyRing(getenv func(string) string) (domain.SecretKeyRing, error) {
-	keyID := getenv("ODEA_SECRET_KEY_ID")
+	keyID := strings.TrimSpace(getenv("ODEA_SECRET_KEY_ID"))
 	if keyID == "" {
 		keyID = "v1"
 	}
-	if hexKey := strings.TrimSpace(getenv("ODEA_SECRET_KEY")); hexKey != "" {
-		ring, err := domain.NewSecretKeyRingFromHex(keyID, hexKey)
+	hexKey := strings.TrimSpace(getenv("ODEA_SECRET_KEY"))
+	mode, err := domain.ParseContentEncryptionMode(getenv("ODEA_CONTENT_ENCRYPTION"))
+	if err != nil {
+		return domain.SecretKeyRing{}, err
+	}
+	state := domain.ContentKeyStateOf(hexKey)
+	if err := domain.ValidateContentEncryption(mode, state); err != nil {
+		return domain.SecretKeyRing{}, err
+	}
+	var ring domain.SecretKeyRing
+	if state == domain.ContentKeyLasting {
+		ring, err = domain.NewSecretKeyRingFromHex(keyID, hexKey)
 		if err != nil {
 			return domain.SecretKeyRing{}, fmt.Errorf("parse ODEA_SECRET_KEY: %w", err)
 		}
-		return ring, nil
+	} else {
+		ring, err = domain.NewEphemeralSecretKeyRing(keyID)
+		if err != nil {
+			return domain.SecretKeyRing{}, fmt.Errorf("generate ephemeral secret key: %w", err)
+		}
 	}
-	ring, err := domain.NewEphemeralSecretKeyRing(keyID)
-	if err != nil {
-		return domain.SecretKeyRing{}, fmt.Errorf("generate ephemeral secret key: %w", err)
+	if err := ring.AddFormerKeys(getenv("ODEA_SECRET_FORMER_KEYS")); err != nil {
+		return domain.SecretKeyRing{}, fmt.Errorf("parse ODEA_SECRET_FORMER_KEYS: %w", err)
 	}
 	return ring, nil
 }

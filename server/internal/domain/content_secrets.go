@@ -216,6 +216,10 @@ func SealSecret(ring SecretKeyRing, aad, plaintext []byte) (SecretEnvelope, erro
 			apiv3.FieldProblem{Name: "secret", Problem: "must not be empty"},
 		)
 	}
+	return sealAEAD(ring, aad, plaintext)
+}
+
+func sealAEAD(ring SecretKeyRing, aad, plaintext []byte) (SecretEnvelope, error) {
 	key, ok := ring.Keys[ring.ActiveKeyID]
 	if !ok || len(key) != SecretKeySizeBytes {
 		return SecretEnvelope{}, fmt.Errorf("active secret key %q is unavailable", ring.ActiveKeyID)

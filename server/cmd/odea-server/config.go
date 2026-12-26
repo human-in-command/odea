@@ -6,6 +6,8 @@ import (
 	"io"
 	"strings"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 type runMode string
@@ -38,6 +40,7 @@ type config struct {
 	SecretKeyHex          string
 	SecretKeyID           string
 	SecretFormerKeys      string
+	ContentEncryption     domain.ContentEncryptionMode
 	PasskeyRPID           string
 	PublicURL             string
 	StaticDir             string
@@ -117,16 +120,11 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	}
 	defaultDB := getenv("ODEA_DATABASE_URL")
 	defaultValkey := getenv("ODEA_VALKEY_ADDR")
-	defaultS3Endpoint := getenv("ODEA_S3_ENDPOINT")
-	defaultS3AccessKey := getenv("ODEA_S3_ACCESS_KEY")
-	defaultS3SecretKey := getenv("ODEA_S3_SECRET_KEY")
-	defaultS3Bucket := getenv("ODEA_S3_BUCKET")
-	if defaultS3Bucket == "" {
-		defaultS3Bucket = "agora-attachments"
+	s3Settings := readS3Settings(getenv)
+	secretKeys, err := readSecretKeySettings(getenv)
+	if err != nil {
+		return config{}, err
 	}
-	defaultS3Region := getenv("ODEA_S3_REGION")
-	defaultS3UseSSL := parseBoolEnv(getenv("ODEA_S3_USE_SSL"))
-	secretKeys := readSecretKeySettings(getenv)
 	defaultPasskeyRPID := getenv("ODEA_PASSKEY_RP_ID")
 	defaultPublicURL := getenv("ODEA_PUBLIC_URL")
 	defaultStaticDir := getenv("ODEA_STATIC_DIR")
@@ -196,15 +194,16 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 		ListenAddr:            *listenFlag,
 		DatabaseURL:           strings.TrimSpace(*dbFlag),
 		ValkeyAddr:            strings.TrimSpace(*valkeyFlag),
-		S3Endpoint:            strings.TrimSpace(defaultS3Endpoint),
-		S3AccessKey:           strings.TrimSpace(defaultS3AccessKey),
-		S3SecretKey:           strings.TrimSpace(defaultS3SecretKey),
-		S3Bucket:              strings.TrimSpace(defaultS3Bucket),
-		S3Region:              strings.TrimSpace(defaultS3Region),
-		S3UseSSL:              defaultS3UseSSL,
+		S3Endpoint:            s3Settings.endpoint,
+		S3AccessKey:           s3Settings.accessKey,
+		S3SecretKey:           s3Settings.secretKey,
+		S3Bucket:              s3Settings.bucket,
+		S3Region:              s3Settings.region,
+		S3UseSSL:              s3Settings.useSSL,
 		SecretKeyHex:          secretKeys.active,
 		SecretKeyID:           secretKeys.activeID,
 		SecretFormerKeys:      secretKeys.former,
+		ContentEncryption:     secretKeys.contentEncryption,
 		PasskeyRPID:           strings.TrimSpace(*passkeyRPIDFlag),
 		PublicURL:             strings.TrimRight(strings.TrimSpace(*publicURLFlag), "/"),
 		StaticDir:             strings.TrimSpace(*staticDirFlag),
@@ -220,21 +219,51 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	}, nil
 }
 
+type s3EnvSettings struct {
+	endpoint, accessKey, secretKey, bucket, region string
+	useSSL                                         bool
+}
+
+func readS3Settings(getenv func(string) string) s3EnvSettings {
+	bucket := strings.TrimSpace(getenv("ODEA_S3_BUCKET"))
+	if bucket == "" {
+		bucket = "agora-attachments"
+	}
+	return s3EnvSettings{
+		endpoint:  strings.TrimSpace(getenv("ODEA_S3_ENDPOINT")),
+		accessKey: strings.TrimSpace(getenv("ODEA_S3_ACCESS_KEY")),
+		secretKey: strings.TrimSpace(getenv("ODEA_S3_SECRET_KEY")),
+		bucket:    bucket,
+		region:    strings.TrimSpace(getenv("ODEA_S3_REGION")),
+		useSSL:    parseBoolEnv(getenv("ODEA_S3_USE_SSL")),
+	}
+}
+
 // secretKeySettings are the content key settings, read from the environment only.
 type secretKeySettings struct {
 	active, activeID, former string
+	contentEncryption        domain.ContentEncryptionMode
 }
 
-func readSecretKeySettings(getenv func(string) string) secretKeySettings {
+func readSecretKeySettings(getenv func(string) string) (secretKeySettings, error) {
 	id := getenv("ODEA_SECRET_KEY_ID")
 	if id == "" {
 		id = "v1"
 	}
-	return secretKeySettings{
-		active:   strings.TrimSpace(getenv("ODEA_SECRET_KEY")),
-		activeID: strings.TrimSpace(id),
-		former:   strings.TrimSpace(getenv("ODEA_SECRET_FORMER_KEYS")),
+	active := strings.TrimSpace(getenv("ODEA_SECRET_KEY"))
+	mode, err := domain.ParseContentEncryptionMode(getenv("ODEA_CONTENT_ENCRYPTION"))
+	if err != nil {
+		return secretKeySettings{}, err
 	}
+	if err := domain.ValidateContentEncryption(mode, domain.ContentKeyStateOf(active)); err != nil {
+		return secretKeySettings{}, err
+	}
+	return secretKeySettings{
+		active:            active,
+		activeID:          strings.TrimSpace(id),
+		former:            strings.TrimSpace(getenv("ODEA_SECRET_FORMER_KEYS")),
+		contentEncryption: mode,
+	}, nil
 }
 
 // loadLocation resolves the instance time zone. An unknown name stops the
