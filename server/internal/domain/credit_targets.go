@@ -224,19 +224,6 @@ func linkedAccountIDs(inst Installation) []int64 {
 	return out
 }
 
-// QuotasByProvider groups the quota windows of these accounts by provider; the
-// windows of any other account are left out.
-func QuotasByProvider(accounts []ToolAccount, quotas []QuotaWindow) map[string][]QuotaWindow {
-	byID := indexToolAccounts(accounts)
-	out := make(map[string][]QuotaWindow)
-	for _, w := range quotas {
-		if acc, ok := byID[w.ToolAccountID]; ok {
-			out[acc.Provider] = append(out[acc.Provider], w)
-		}
-	}
-	return out
-}
-
 func QuotasBySubscription(accounts []ToolAccount, quotas []QuotaWindow) map[string][]QuotaWindow {
 	byID := indexToolAccounts(accounts)
 	out := make(map[string][]QuotaWindow, len(accounts)*2)
