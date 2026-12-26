@@ -1,7 +1,6 @@
 package gemini
 
 import (
-	"os"
 	"strconv"
 	"time"
 
@@ -58,7 +57,7 @@ type acpTurnSnapshot struct {
 }
 
 // acpTurnSnapshotOf reads the turn state of c under the agent lock, including
-// the engine's last usage_update as ACP progress proof (LastContext).
+// the engine's last ACP progress and usage_update timestamps.
 func (a *Agent) acpTurnSnapshotOf(c *conversation) acpTurnSnapshot {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -71,37 +70,21 @@ func (a *Agent) acpTurnSnapshotOf(c *conversation) acpTurnSnapshot {
 		turnSince:  c.TurnSince,
 	}
 	if s.inTurn && c.acp != nil {
+		s.lastProgress = c.acp.LastProgress()
 		if used, at := c.acp.LastContext(); used > 0 {
 			if t, err := time.Parse(time.RFC3339Nano, at); err == nil {
-				s.lastProgress = t
+				s.lastProgress = newest(s.lastProgress, t)
 			}
 		}
 	}
 	return s
 }
 
-// transcriptProgressOf: the transcript modification time of conv and whether
-// the transcript holds a step past stepBefore (the turn advanced it).
-func (a *Agent) transcriptProgressOf(conv string, stepBefore int) (mod time.Time, advanced bool) {
-	path := a.transcriptPath(conv)
-	if path == "" {
-		return time.Time{}, false
-	}
-	st, err := os.Stat(path)
-	if err != nil {
-		return time.Time{}, false
-	}
-	if _, _, lastStep, known := TranscriptActivityAndStep(readQueue(path, 128<<10)); known && lastStep > stepBefore {
-		advanced = true
-	}
-	return st.ModTime(), advanced
-}
-
-// expireStalledACPTurn clears a zombie ACP turn of conversation c: a turn whose
-// session/prompt never returned and whose transcript stopped advancing. It
-// returns true when the turn was expired (the caller must then treat the
-// conversation as not busy). The incident is reported at most once per prompt.
-func (a *Agent) expireStalledACPTurn(c *conversation) bool {
+// expireStalledACPTurnWith clears a zombie ACP turn of conversation c: a turn
+// whose session/prompt never returned, whose transcript stopped advancing, and
+// which has no live run_command child under enginePID. The stuck engine is
+// closed and persisted so settle(ch) unblocks and requeues unentered messages.
+func (a *Agent) expireStalledACPTurnWith(c *conversation, ts transcriptState) bool {
 	if c == nil {
 		return false
 	}
@@ -113,37 +96,55 @@ func (a *Agent) expireStalledACPTurn(c *conversation) bool {
 	if t, err := time.Parse(time.RFC3339Nano, s.turnSince); err == nil {
 		turnSince = t
 	}
-	transcriptMod, transcriptAdvanced := a.transcriptProgressOf(s.conv, s.stepBefore)
+	transcriptAdvanced := ts.known && ts.lastStep > s.stepBefore
 	timeout := a.acpTurnIdleTimeout
 	if timeout <= 0 {
 		timeout = defaultACPTurnIdleTimeout
 	}
-	if !isACPTurnStalled(a.now(), turnSince, s.lastProgress, transcriptMod, transcriptAdvanced, timeout) {
+	if !isACPTurnStalled(a.now(), turnSince, s.lastProgress, ts.modTime, transcriptAdvanced, timeout) {
 		return false
+	}
+	enginePID := a.enginePIDOf(c)
+	if a.hasBackgroundChild != nil || (a.goos == "linux" && enginePID > 0) {
+		if a.checkBackgroundChild(enginePID, s.conv, true) {
+			return false
+		}
 	}
 
 	now := a.now()
 	a.mu.Lock()
 	// A new prompt may have replaced the stalled one while the transcript was
 	// read unlocked: only expire the turn we measured.
-	if !c.inACPTurn || c.Terminated || c.promptIDACP != s.promptID {
+	if !c.inACPTurn || c.Terminated || c.awaitsFirst || c.promptIDACP != s.promptID {
 		a.mu.Unlock()
 		return false
 	}
+	m := c.acp
+	rel := c.ACPRelay
+	c.acp = nil
+	c.evictedACP = nil
 	c.inACPTurn = false
+	c.promptIDACP = 0
+	c.acpStepBefore = -1
+	c.acpMessages = nil
 	c.TurnEnd = now.UTC().Format(time.RFC3339Nano)
-	if c.ACPRelay != nil {
-		c.ACPRelay.InFlightTurn = false
-	}
+	c.ACPRelay = nil
 	alreadyReported := c.stalledPromptID == s.promptID
 	c.stalledPromptID = s.promptID
 	a.mu.Unlock()
+
+	a.persist()
+	if m != nil {
+		m.Close()
+	} else if rel != nil {
+		a.cutACPRelay(rel)
+	}
 	if alreadyReported {
 		return true
 	}
 	stalledSince := newest(turnSince, s.lastProgress)
 	if transcriptAdvanced {
-		stalledSince = newest(stalledSince, transcriptMod)
+		stalledSince = newest(stalledSince, ts.modTime)
 	}
 	mins := int(now.Sub(stalledSince) / time.Minute)
 	incidents.Report(incidents.Incident{

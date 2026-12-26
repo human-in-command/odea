@@ -7,11 +7,16 @@ import (
 )
 
 // firstACPTurnFailed: reports a failed first ACP turn — gave up when the
-// provider withdrew the model, failed otherwise.
+// provider withdrew the model, quota exhaustion via noteOutOfCredit, else TurnFailed.
 func (a *Agent) firstACPTurnFailed(c *conversation, cause error) {
-	if !a.GaveUpOnModelGone(c.Key, true, cause.Error()) {
-		a.TurnFailed(c.Key, true, cause.Error())
+	if a.GaveUpOnModelGone(c.Key, true, cause.Error()) {
+		return
 	}
+	if OutOfCreditSign(cause.Error()) {
+		a.noteOutOfCredit(cause.Error())
+		return
+	}
+	a.TurnFailed(c.Key, true, cause.Error())
 }
 
 // followFirstACPTurn: runs the first turn of a spawn in `agy acp`, keeps the
@@ -84,6 +89,8 @@ func (a *Agent) followFirstACPTurn(c *conversation, bin, prompt string, args []s
 	resp := <-ch
 	a.mu.Lock()
 	finished := c.Terminated
+	replaces := c.lastACPPromptID > promptID
+	stalled := c.stalledPromptID == promptID
 	a.mu.Unlock()
 	if finished {
 		a.journal("spawn %s: ended during first acp turn", c.Job)
@@ -91,8 +98,11 @@ func (a *Agent) followFirstACPTurn(c *conversation, bin, prompt string, args []s
 	}
 	if resp.Err != nil {
 		if !m.Alive() {
-			evicted = a.liveACPRelay(c)
+			evicted = a.isEvictedACPTurn(c, m, promptID)
 			a.forgetACPEngineIfDead(c, m)
+		}
+		if replaces && !stalled {
+			return
 		}
 		a.journal("spawn %s: first acp turn failed (conversation %s): %v", c.Job, sessionID, contract.JournalCause(resp.Err.Error()))
 		if !evicted {
@@ -100,6 +110,7 @@ func (a *Agent) followFirstACPTurn(c *conversation, bin, prompt string, args []s
 		}
 		return
 	}
+	a.TurnSucceeded(c.Key)
 	a.noteACPTokens(c, resp.Usage)
 	a.noteModel(c)
 	a.journal("launch %s: first turn completed (acp, conversation %s, %s)", c.Job, sessionID, a.saidReply(c, resp.Text))

@@ -156,60 +156,11 @@ func hasLiveBackgroundChild(procRoot string, enginePID int, convID string, allow
 	return false
 }
 
-// transcriptBackgroundKind inspects the tail of `transcript.jsonl` to classify
-// what background task was launched in the latest turn:
-//   - `bgKindCommand` if `run_command` was invoked,
-//   - `bgKindSubagent` if `invoke_subagent` or `run_workflow` was invoked,
-//   - `bgKindTimer` if only `schedule` was invoked,
-//   - `bgKindNone` otherwise.
+// transcriptBackgroundKind inspects `transcript.jsonl` to classify what
+// background task was launched in the latest turn.
 func transcriptBackgroundKind(queue string) string {
-	type toolCall struct {
-		Name string `json:"name"`
-	}
-	type transcriptLine struct {
-		StepIndex *int       `json:"step_index"`
-		Type      string     `json:"type"`
-		ToolCalls []toolCall `json:"tool_calls"`
-	}
-	hasCommand := false
-	hasSubagent := false
-	hasTimer := false
-	for _, raw := range strings.Split(queue, "\n") {
-		s := strings.TrimSpace(raw)
-		if !strings.HasPrefix(s, "{") || !strings.HasSuffix(s, "}") {
-			continue
-		}
-		var l transcriptLine
-		if json.Unmarshal([]byte(s), &l) != nil || l.StepIndex == nil || l.Type == "" {
-			continue
-		}
-		if l.Type == "USER_INPUT" || l.Type == "SYSTEM_MESSAGE" {
-			hasCommand = false
-			hasSubagent = false
-			hasTimer = false
-			continue
-		}
-		for _, tc := range l.ToolCalls {
-			switch tc.Name {
-			case "run_command":
-				hasCommand = true
-			case "invoke_subagent", "run_workflow":
-				hasSubagent = true
-			case "schedule":
-				hasTimer = true
-			}
-		}
-	}
-	switch {
-	case hasCommand:
-		return bgKindCommand
-	case hasSubagent:
-		return bgKindSubagent
-	case hasTimer:
-		return bgKindTimer
-	default:
-		return bgKindNone
-	}
+	ts, _ := parseTranscriptString(queue)
+	return ts.bgKind
 }
 
 func (a *Agent) enginePIDOf(c *conversation) int {
@@ -240,10 +191,10 @@ func (a *Agent) checkBackgroundChild(enginePID int, convID string, allowPTYFallb
 	return hasLiveBackgroundChild("/proc", enginePID, convID, allowPTYFallback)
 }
 
-// hasActiveBackgroundWork reports whether `c` is currently executing a live
-// non-daemon background task (command or subagent), excluding standing daemons,
-// MCP servers, and idle schedule timers.
-func (a *Agent) hasActiveBackgroundWork(c *conversation, waitsBackground bool, transcriptPath string) bool {
+// hasActiveBackgroundWorkWith reports whether `c` is currently executing a
+// live non-daemon background task (command or subagent), excluding standing
+// daemons, MCP servers, and idle schedule timers.
+func (a *Agent) hasActiveBackgroundWorkWith(c *conversation, waitsBackground bool, ts transcriptState) bool {
 	if c == nil {
 		return false
 	}
@@ -265,10 +216,7 @@ func (a *Agent) hasActiveBackgroundWork(c *conversation, waitsBackground bool, t
 		return false
 	}
 
-	var kind string
-	if transcriptPath != "" {
-		kind = transcriptBackgroundKind(readQueue(transcriptPath, 128<<10))
-	}
+	kind := ts.bgKind
 	switch kind {
 	case bgKindTimer:
 		return false

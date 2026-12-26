@@ -19,7 +19,7 @@ func (a *Agent) noteACPContext(c *conversation, used int64) {
 		c.Tokens = &geminiTokens{}
 	}
 	c.Tokens.Context = used
-	c.Tokens.ContextAt = nowISO()
+	c.Tokens.ContextAt = a.nowISO()
 	a.mu.Unlock()
 }
 
@@ -156,7 +156,7 @@ func (a *Agent) beginACPTurn(c *conversation, promptID int64, first bool, ids []
 		sb := stepBefore
 		c.LastConfirmedStep = &sb
 	}
-	c.TurnSince = nowISO()
+	c.TurnSince = a.nowISO()
 	c.acpMessages = append([]string(nil), ids...)
 	if c.ACPRelay != nil {
 		sa := stepBefore
@@ -247,13 +247,13 @@ func (a *Agent) noteACPInjection(c *conversation) {
 	if path == "" {
 		return
 	}
-	working, _, lastStep, known := TranscriptActivityAndStep(readQueue(path, 128<<10))
-	if !known || lastStep < 0 {
+	ts, _ := a.readTranscript(path)
+	if !ts.known || ts.lastStep < 0 {
 		return
 	}
-	target := lastStep
-	if working {
-		target = lastStep + 1
+	target := ts.lastStep
+	if ts.working {
+		target = ts.lastStep + 1
 	}
 	modified := false
 	a.mu.Lock()
@@ -293,7 +293,7 @@ func (l *agentDelivery) acpTurn(c *conversation, bin, folder, role, text string,
 	promptID := nextPromptID()
 	a.beginACPTurn(c, promptID, false, ids, stepBefore)
 
-	run := &acpTurnRun{l: l, c: c, m: m, promptID: promptID, sessionID: sessionID, ids: ids, batch: batch}
+	run := &acpTurnRun{l: l, c: c, m: m, promptID: promptID, stepBefore: stepBefore, sessionID: sessionID, ids: ids, batch: batch}
 	ch, err := m.Prompt(promptID, sessionID, text, run.confirm)
 	if err != nil {
 		return l.acpSendFailed(c, m, promptID, len(ids), err)
@@ -339,15 +339,16 @@ func (l *agentDelivery) acpSendFailed(c *conversation, m acpEngine, promptID int
 
 // acpTurnRun: one prompt sent on an ACP server, from its sending to its settlement.
 type acpTurnRun struct {
-	l         *agentDelivery
-	c         *conversation
-	m         acpEngine
-	promptID  int64
-	sessionID string
-	ids       []string
-	batch     []entry
-	seenEntry atomic.Bool
-	evicted   bool
+	l          *agentDelivery
+	c          *conversation
+	m          acpEngine
+	promptID   int64
+	stepBefore int
+	sessionID  string
+	ids        []string
+	batch      []entry
+	seenEntry  atomic.Bool
+	evicted    bool
 }
 
 // confirm: the messages entered the model (once).
@@ -397,13 +398,20 @@ func (r *acpTurnRun) settle(ch <-chan acpPromptResponse) {
 func (r *acpTurnRun) failed(err error, replaces bool) {
 	l, a := r.l, r.l.tool
 	if !r.m.Alive() {
-		r.evicted = a.liveACPRelay(r.c)
+		r.evicted = a.isEvictedACPTurn(r.c, r.m, r.promptID)
 		a.forgetACPEngineIfDead(r.c, r.m)
 	}
-	if replaces {
-		// This prompt had already finished its model step in transcript.jsonl when a
-		// later steering replaced it: its messages did enter, never stack them again nor
-		// penalize the queue.
+	a.mu.Lock()
+	stalled := r.c.stalledPromptID == r.promptID
+	conv := r.c.Conversation
+	a.mu.Unlock()
+	entered := r.seenEntry.Load()
+	if !entered && replaces && !stalled && conv != "" && r.stepBefore >= 0 {
+		entered = a.lastTranscriptStep(conv) > r.stepBefore
+	}
+	if replaces && !stalled && entered {
+		// This prompt had already entered or advanced transcript.jsonl when a
+		// later steering replaced it: never stack its messages again.
 		r.confirm()
 		l.releaseInFlight(r.batch)
 		return

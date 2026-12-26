@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -1110,6 +1111,7 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 
 	mach := &trialRelayMachine{starts: map[int]string{}}
 	a := trialAgent(t)
+	t.Cleanup(a.jobs.Wait)
 	a.machine = mach
 	repo := filepath.Join(a.home, "agora")
 	if err := os.MkdirAll(repo, 0o755); err != nil {
@@ -1313,6 +1315,7 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 	closePipe()
 	close(blockPrompt5)
 	close(bgTaskEnd)
+	_ = liv.Close()
 	a.jobs.Wait()
 
 	// Re-read gemini_agy.json on disk: ACPRelay and its InFlightTurn must have stayed
@@ -1754,7 +1757,12 @@ func TestPreUpgradeBaselineNotRecounted(t *testing.T) {
 	if lcs != 11 {
 		t.Fatalf("lastConfirmedStep after beginACPTurn: %d, want 11", lcs)
 	}
-	if raw, err := os.ReadFile(a.fileState); err != nil || !strings.Contains(string(raw), `"last_confirmed_step": 11`) {
+	raw, err := os.ReadFile(a.fileState)
+	if err != nil {
+		t.Fatalf("baseline not persisted: err=%v", err)
+	}
+	var persisted []*conversation
+	if err := json.Unmarshal(raw, &persisted); err != nil || len(persisted) == 0 || persisted[0].LastConfirmedStep == nil || *persisted[0].LastConfirmedStep != 11 {
 		t.Fatalf("baseline not persisted: err=%v state=%s", err, raw)
 	}
 
@@ -2002,4 +2010,392 @@ func TestReadTokensWithCacheWrite(t *testing.T) {
 	if err != nil || tokConfirmed == nil || !tokConfirmed.WithCacheWrite || tokConfirmed.CacheWrite != 0 {
 		t.Fatalf("confirmed ACP usage with CachedWriteTokens=0 must set WithCacheWrite=true, got %+v err=%v", tokConfirmed, err)
 	}
+}
+
+func TestLaunchBriefPreAcknowledged(t *testing.T) {
+	a := trialAgent(t)
+	repo := filepath.Join(a.home, "repo")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	binAgy := filepath.Join(a.home, "agy")
+	if err := os.WriteFile(binAgy, []byte("bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a.candidates = func() []string { return []string{binAgy} }
+	a.gitRoot = func(string) string { return repo }
+	a.workRoot = func(string) string { return repo }
+	a.trust = func(string) bool { return true }
+	a.checked = func(string) bool { return true }
+	a.declare = func(sig contract.Signal) (contract.Declared, error) {
+		return contract.Declared{SessionID: 9100, Code: "brief1"}, nil
+	}
+
+	srv := &memoryACPServer{createdSession: "aaaaaaaa-bbbb-cccc-dddd-000000000001"}
+	a.buildACP = srv.plug
+
+	sl, err := a.Launch(contract.Launch{
+		Folder:      repo,
+		Role:        "Worker",
+		Instruction: "Do work",
+		Thread:      6862,
+		BriefMsg:    298255,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.jobs.Wait()
+
+	loc, no := a.LocalSession(contract.SessionRef{SessionKey: sl.SessionKey})
+	if no != nil {
+		t.Fatalf("LocalSession: %+v", no)
+	}
+	liv, err := a.OpenDelivery(loc, contract.Signal{Tool: Tool, Key: sl.SessionKey, SessionID: 9100, WithSessionID: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer liv.Close()
+
+	entered := liv.(contract.Entered).Entered()
+	if !slices.Equal(entered, []string{"298255"}) {
+		t.Fatalf("Entered after OpenDelivery = %v, want [298255]", entered)
+	}
+	if err := liv.Deliver("duplicate brief", &contract.DeliveryMessage{ID: "298255", Thread: "6862"}); err != nil {
+		t.Fatal(err)
+	}
+	a.jobs.Wait()
+	enteredAfterDeliver := liv.(contract.Entered).Entered()
+	if !slices.Equal(enteredAfterDeliver, []string{"298255"}) {
+		t.Fatalf("Entered after Deliver of pre-acked brief = %v, want [298255]", enteredAfterDeliver)
+	}
+
+	srv.mu.Lock()
+	promptCount := len(srv.prompts)
+	srv.mu.Unlock()
+	if promptCount != 1 {
+		t.Fatalf("expected exactly 1 prompt (launch brief only, no redelivery), got %d", promptCount)
+	}
+}
+
+func TestACPFeedLatestPromptSteeringAndUsage(t *testing.T) {
+	p1Calls, p2Calls := 0, 0
+	client := &acpClient{
+		prompts: map[int64]*acpPromptWait{
+			10: {onInput: func() { p1Calls++ }},
+			20: {onInput: func() { p2Calls++ }},
+		},
+	}
+
+	client.handleUpdate([]byte(`{"update":{"sessionUpdate":"usage_update","used":12000}}`))
+	client.handleUpdate([]byte(`{"update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"p1 residual"}}}`))
+	client.handleUpdate([]byte(`{"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"p1 text"}}}`))
+	client.handleUpdate([]byte(`{"update":{"sessionUpdate":"tool_call_update"}}`))
+	if p1Calls != 0 || p2Calls != 0 {
+		t.Fatalf("steering must not confirm on usage_update or residual updates while P1 open: p1=%d p2=%d", p1Calls, p2Calls)
+	}
+
+	client.handleUpdate([]byte(`{"update":{"sessionUpdate":"user_message_chunk"}}`))
+	if p2Calls != 1 {
+		t.Fatalf("user_message_chunk must confirm P2 once, got %d", p2Calls)
+	}
+
+	// Single prompt case: usage_update still does not confirm, agent_message_chunk does.
+	p3Calls := 0
+	single := &acpClient{
+		prompts: map[int64]*acpPromptWait{
+			30: {onInput: func() { p3Calls++ }},
+		},
+	}
+	single.handleUpdate([]byte(`{"update":{"sessionUpdate":"usage_update","used":9000}}`))
+	if p3Calls != 0 {
+		t.Fatalf("usage_update alone must not confirm prompt entry, got %d", p3Calls)
+	}
+	single.handleUpdate([]byte(`{"update":{"sessionUpdate":"tool_call_update"}}`))
+	if p3Calls != 1 {
+		t.Fatalf("tool_call_update with sole prompt open must confirm entry, got %d", p3Calls)
+	}
+}
+
+func TestACPSteeringFailureRequeuesWhenOnlyResidualUpdates(t *testing.T) {
+	backupFailure := failureWait
+	failureWait = time.Hour
+	t.Cleanup(func() { failureWait = backupFailure })
+
+	a := trialAgent(t)
+	repo := filepath.Join(a.home, "repo")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	binAgy := filepath.Join(a.home, "agy")
+	if err := os.WriteFile(binAgy, []byte("bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a.candidates = func() []string { return []string{binAgy} }
+	a.gitRoot = func(string) string { return repo }
+	a.workRoot = func(string) string { return repo }
+	a.trust = func(string) bool { return true }
+	a.checked = func(string) bool { return true }
+	a.declare = func(sig contract.Signal) (contract.Declared, error) {
+		return contract.Declared{SessionID: 9101, Code: "steer1"}, nil
+	}
+
+	const convID = "bbbbbbbb-1111-2222-3333-444444444444"
+	path := a.transcriptPath(convID)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"step_index":4,"type":"PLANNER_RESPONSE","tool_calls":[]}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	c2sR, c2sW := io.Pipe()
+	s2cR, s2cW := io.Pipe()
+	cli := newACPClientFromStream(bufio.NewReader(s2cR), c2sW, acpConfig{Key: "k-steer"}, true, "", func() {
+		_ = s2cW.Close()
+		_ = c2sR.Close()
+	}, true)
+	defer cli.Close()
+
+	c := &conversation{
+		Key:           "k-steer",
+		Job:           "k-steer",
+		Conversation:  convID,
+		Folder:        repo,
+		Code:          "cst1",
+		acp:           cli,
+		inACPTurn:     true,
+		promptIDACP:   100,
+		acpStepBefore: 2,
+	}
+	a.retain(c)
+	l := &agentDelivery{tool: a, key: c.Key}
+	a.deliveries.Keep(c.Key, l)
+	defer l.Close()
+
+	// P1 open on client, waiting on background task.
+	ch1 := cli.WatchAdoptedPrompt(100, func() {})
+	go func() {
+		r := bufio.NewReader(c2sR)
+		for {
+			line, err := r.ReadBytes('\n')
+			if err != nil {
+				return
+			}
+			var req struct {
+				ID int64 `json:"id"`
+			}
+			if json.Unmarshal(line, &req) == nil && req.ID > 100 {
+				// Emit P1 residual updates while P1 is still open, then fail P2 with 429.
+				_, _ = s2cW.Write([]byte(`{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"usage_update","used":25000}}}` + "\n"))
+				_, _ = s2cW.Write([]byte(`{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"residual"}}}}` + "\n"))
+				b, _ := json.Marshal(testRPCMsg{
+					JSONRPC: "2.0",
+					ID:      rpcID(req.ID),
+					Error: &struct {
+						Code    int    `json:"code"`
+						Message string `json:"message"`
+					}{Code: -32603, Message: "HTTP 429 RESOURCE_EXHAUSTED"},
+				})
+				_, _ = s2cW.Write(append(b, '\n'))
+				return
+			}
+		}
+	}()
+
+	batch := []entry{{id: "m-steer-fail", text: "steer msg"}}
+	if res := l.acpTurn(c, binAgy, repo, "", "steer msg", []string{"m-steer-fail"}, batch); res != turnInFlight {
+		t.Fatalf("acpTurn = %d, want turnInFlight", res)
+	}
+	a.jobs.Wait()
+	_ = s2cW.Close()
+	<-ch1
+
+	if ent := l.Entered(); len(ent) != 0 {
+		t.Fatalf("P2 must not be acknowledged on residual updates before 429, got Entered=%v", ent)
+	}
+	l.mu.Lock()
+	queued := len(l.file)
+	inFlight := len(l.inFlight)
+	l.mu.Unlock()
+	if queued != 1 || inFlight != 0 || l.file[0].id != "m-steer-fail" {
+		t.Fatalf("expected P2 batch requeued on 429, got file=%+v inFlight=%d", l.file, inFlight)
+	}
+}
+
+func TestACPTurnStalledReplacedDoesNotConfirm(t *testing.T) {
+	backupFailure := failureWait
+	failureWait = time.Hour
+	t.Cleanup(func() { failureWait = backupFailure })
+
+	a := trialAgent(t)
+	c := &conversation{
+		Key:             "k-stalled-rep",
+		Job:             "k-stalled-rep",
+		Conversation:    "cccccccc-1111-2222-3333-444444444444",
+		Code:            "cst2",
+		lastACPPromptID: 200,
+		stalledPromptID: 100,
+	}
+	a.retain(c)
+	l := &agentDelivery{tool: a, key: c.Key}
+	a.deliveries.Keep(c.Key, l)
+	defer l.Close()
+
+	batch := []entry{{id: "m-stalled", text: "hello"}}
+	l.mu.Lock()
+	l.addInFlightLocked(batch)
+	l.mu.Unlock()
+
+	run := &acpTurnRun{
+		l:          l,
+		c:          c,
+		m:          &goneACPEngine{},
+		promptID:   100,
+		stepBefore: 5,
+		sessionID:  c.Conversation,
+		ids:        []string{"m-stalled"},
+		batch:      batch,
+	}
+	run.failed(errors.New("acp connection closed"), true)
+
+	if ent := l.Entered(); len(ent) != 0 {
+		t.Fatalf("stalled prompt must not confirm when replaced, got Entered=%v", ent)
+	}
+	l.mu.Lock()
+	queued := len(l.file)
+	inFlight := len(l.inFlight)
+	l.mu.Unlock()
+	if queued != 1 || inFlight != 0 {
+		t.Fatalf("stalled prompt must requeue unentered batch, got file=%d inFlight=%d", queued, inFlight)
+	}
+}
+
+func TestFollowFirstACPTurnPreemptedQuotaAndSuccess(t *testing.T) {
+	setup := func(t *testing.T) (*Agent, string, string, *[]contract.TurnResult, *sync.Mutex, *int) {
+		t.Helper()
+		a := trialAgent(t)
+		repo := filepath.Join(a.home, "repo")
+		if err := os.MkdirAll(repo, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		binAgy := filepath.Join(a.home, "agy")
+		if err := os.WriteFile(binAgy, []byte("bin"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		a.candidates = func() []string { return []string{binAgy} }
+		a.gitRoot = func(string) string { return repo }
+		a.workRoot = func(string) string { return repo }
+		a.trust = func(string) bool { return true }
+		a.checked = func(string) bool { return true }
+		a.declare = func(sig contract.Signal) (contract.Declared, error) {
+			return contract.Declared{SessionID: 9200, Code: "first1"}, nil
+		}
+		var mu sync.Mutex
+		var turns []contract.TurnResult
+		plans := 0
+		a.OnTurn(func(r contract.TurnResult) {
+			mu.Lock()
+			turns = append(turns, r)
+			mu.Unlock()
+		})
+		a.OnPlanExhausted(func(provider, window string, _ time.Time, _ string) {
+			mu.Lock()
+			if provider == "google" && window == "5h" {
+				plans++
+			}
+			mu.Unlock()
+		})
+		return a, repo, binAgy, &turns, &mu, &plans
+	}
+
+	t.Run("success reports TurnSucceeded", func(t *testing.T) {
+		a, repo, _, turns, mu, _ := setup(t)
+		srv := &memoryACPServer{createdSession: "dddddddd-1111-2222-3333-000000000001"}
+		a.buildACP = srv.plug
+		sl, err := a.Launch(contract.Launch{Folder: repo, Role: "W", Instruction: "hi"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.jobs.Wait()
+		mu.Lock()
+		defer mu.Unlock()
+		if len(*turns) != 1 || (*turns)[0].Key != sl.SessionKey || (*turns)[0].Cause != "" {
+			t.Fatalf("expected TurnSucceeded for first turn, got %+v", *turns)
+		}
+	})
+
+	t.Run("429 reports noteOutOfCredit without TurnFailed", func(t *testing.T) {
+		a, repo, _, turns, mu, plans := setup(t)
+		srv := &memoryACPServer{
+			createdSession: "dddddddd-1111-2222-3333-000000000002",
+			promptError: func(n int, _ string) *acpRPCError {
+				return &acpRPCError{Code: -32603, Message: "HTTP 429 RESOURCE_EXHAUSTED"}
+			},
+		}
+		a.buildACP = srv.plug
+		if _, err := a.Launch(contract.Launch{Folder: repo, Role: "W", Instruction: "hi"}); err != nil {
+			t.Fatal(err)
+		}
+		a.jobs.Wait()
+		mu.Lock()
+		defer mu.Unlock()
+		if *plans != 1 || len(*turns) != 0 {
+			t.Fatalf("expected 429 plan exhaustion without TurnFailed, got plans=%d turns=%+v", *plans, *turns)
+		}
+	})
+
+	t.Run("preempted by steering ignores yield error", func(t *testing.T) {
+		a, repo, _, turns, mu, plans := setup(t)
+		const convID = "dddddddd-1111-2222-3333-000000000003"
+		path := a.transcriptPath(convID)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		bgEnd := make(chan struct{})
+		p1Seen := make(chan struct{})
+		p2Seen := make(chan struct{})
+		srv := &memoryACPServer{
+			createdSession: convID,
+			waitBackground: bgEnd,
+			errorOnSteer:   &acpRPCError{Code: -32800, Message: "Request cancelled by newer prompt"},
+			onPromptReceived: func(n int, _ string) {
+				switch n {
+				case 1:
+					_ = os.WriteFile(path, []byte(`{"step_index":1,"type":"PLANNER_RESPONSE","tool_calls":[]}`+"\n"), 0o600)
+					close(p1Seen)
+				case 2:
+					_ = os.WriteFile(path, []byte(`{"step_index":2,"type":"PLANNER_RESPONSE","tool_calls":[]}`+"\n"), 0o600)
+					close(p2Seen)
+				}
+			},
+		}
+		a.buildACP = srv.plug
+		sl, err := a.Launch(contract.Launch{Folder: repo, Role: "W", Instruction: "hi"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		<-p1Seen
+		loc, _ := a.LocalSession(contract.SessionRef{SessionKey: sl.SessionKey})
+		liv, err := a.OpenDelivery(loc, contract.Signal{Tool: Tool, Key: sl.SessionKey, SessionID: 9200, WithSessionID: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer liv.Close()
+		if err := liv.Deliver("steer", &contract.DeliveryMessage{ID: "m-first-steer", Thread: "1"}); err != nil {
+			t.Fatal(err)
+		}
+		<-p2Seen
+		close(bgEnd)
+		a.jobs.Wait()
+		mu.Lock()
+		defer mu.Unlock()
+		if *plans != 0 {
+			t.Fatalf("unexpected plan exhaustion: %d", *plans)
+		}
+		for _, tr := range *turns {
+			if tr.Cause != "" || tr.First {
+				t.Fatalf("preempted first turn must not report TurnFailed, got %+v", *turns)
+			}
+		}
+	})
 }

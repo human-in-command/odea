@@ -60,6 +60,7 @@ func (a *Agent) adoptACPRelay(c *conversation) {
 
 	cfg := acpConfig{
 		Key:     c.Key,
+		Clock:   a.clock,
 		OnUsage: func(used int64) { a.noteACPContext(c, used) },
 	}
 	cli := newACPClientFromStream(reader, conn, cfg, true, rel.Errors, func() { a.cutACPRelay(rel) }, false)
@@ -67,6 +68,7 @@ func (a *Agent) adoptACPRelay(c *conversation) {
 	adopted := a.restoreACPTurn(c, cli, rel)
 	a.mu.Lock()
 	c.acp = cli
+	c.evictedACP = nil
 	if rel.ACPSession != "" && c.Conversation == "" {
 		c.Conversation = rel.ACPSession
 	}
@@ -156,7 +158,7 @@ func (a *Agent) restoreACPTurn(c *conversation, cli *acpClient, rel *persistedAC
 // finishAdoptedTurn: waits for the end of a re-adopted turn and settles it.
 func (a *Agent) finishAdoptedTurn(c *conversation, cli *acpClient, t adoptedTurn) {
 	resp := <-t.ch
-	evicted := resp.Err != nil && !cli.Alive() && a.liveACPRelay(c)
+	evicted := resp.Err != nil && !cli.Alive() && a.isEvictedACPTurn(c, cli, t.promptID)
 	if evicted {
 		a.finishEvictedACPTurn(c, t.promptID)
 		a.forgetACPEngineIfDead(c, cli)

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // acpConfig: what is needed to start or re-adopt an `agy acp` server.
@@ -20,6 +21,7 @@ type acpConfig struct {
 	Folder  string
 	Env     []string
 	OnUsage func(used int64)
+	Clock   func() time.Time
 }
 
 // acpPromptUsage: the `usage` returned by `session/prompt` (already a per-turn
@@ -47,6 +49,7 @@ type acpEngine interface {
 	Prompt(id int64, sessionID, text string, onInput func()) (<-chan acpPromptResponse, error)
 	WatchAdoptedPrompt(id int64, onInput func()) <-chan acpPromptResponse
 	LastContext() (int64, string)
+	LastProgress() time.Time
 	LastError() string
 	Alive() bool
 	Detached() bool
@@ -101,8 +104,10 @@ type acpClient struct {
 	calls   map[int64]chan acpRPCResponse
 	prompts map[int64]*acpPromptWait
 
-	ctxUsed int64
-	ctxAt   string
+	ctxUsed      int64
+	ctxAt        string
+	lastProgress time.Time
+	clock        func() time.Time
 
 	onUsage   func(int64)
 	errMu     sync.Mutex
@@ -165,6 +170,7 @@ func newACPClientFromStream(reader *bufio.Reader, stdin io.WriteCloser, cfg acpC
 		calls:    map[int64]chan acpRPCResponse{},
 		prompts:  map[int64]*acpPromptWait{},
 		onUsage:  cfg.OnUsage,
+		clock:    cfg.Clock,
 		errFile:  errFile,
 		detached: detached,
 		shut:     shut,
@@ -406,8 +412,18 @@ func (u *acpUpdate) usageKnown() bool {
 
 // showsActivity: the kinds of update that prove an in-flight prompt is running.
 func (u *acpUpdate) showsActivity() bool {
-	su := u.SessionUpdate
-	return su == "usage_update" || su == "agent_message_chunk" || su == "agent_thought_chunk" || su == "user_message_chunk" || su == "tool_call"
+	switch u.SessionUpdate {
+	case "usage_update", "agent_message_chunk", "agent_thought_chunk", "user_message_chunk", "tool_call", "tool_call_update":
+		return true
+	}
+	return false
+}
+
+func (c *acpClient) now() time.Time {
+	if c.clock != nil {
+		return c.clock()
+	}
+	return time.Now()
 }
 
 func (c *acpClient) handleUpdate(raw json.RawMessage) {
@@ -419,7 +435,7 @@ func (c *acpClient) handleUpdate(raw json.RawMessage) {
 	}
 	if p.Update.usageKnown() {
 		used := *p.Update.Used
-		at := nowISO()
+		at := c.now().UTC().Format("2006-01-02T15:04:05.000000Z")
 		c.mu.Lock()
 		c.ctxUsed, c.ctxAt = used, at
 		c.mu.Unlock()
@@ -427,11 +443,11 @@ func (c *acpClient) handleUpdate(raw json.RawMessage) {
 			c.onUsage(used)
 		}
 	}
-	// At the first sign that an in-flight prompt is running, confirm the entry of the
-	// messages and accumulate the start of the reply text for the log. If a new
-	// session/prompt has just made the previous turn yield (ACP steering), only the
-	// current prompt (highest id) receives the following chunks.
 	if p.Update.showsActivity() {
+		now := c.now()
+		c.mu.Lock()
+		c.lastProgress = now
+		c.mu.Unlock()
 		if callback := c.feedLatestPrompt(&p.Update); callback != nil {
 			callback()
 		}
@@ -462,8 +478,10 @@ func (c *acpClient) feedLatestPrompt(u *acpUpdate) func() {
 		}
 		att.text.WriteString(txt)
 	}
-	// A usage_update with no positive fill does not count as a sign of input.
-	if att.onInput != nil && !att.seenEntry && (u.SessionUpdate != "usage_update" || u.usageKnown()) {
+	// #2548: usage_update never proves prompt entry; while steering an open
+	// prompt (len > 1), require user_message_chunk before confirming entry.
+	if att.onInput != nil && !att.seenEntry && u.SessionUpdate != "usage_update" &&
+		(len(c.prompts) == 1 || u.SessionUpdate == "user_message_chunk") {
 		att.seenEntry = true
 		return att.onInput
 	}
@@ -517,6 +535,12 @@ func (c *acpClient) LastContext() (int64, string) {
 	return c.ctxUsed, c.ctxAt
 }
 
+func (c *acpClient) LastProgress() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.lastProgress
+}
+
 func (c *acpClient) LastError() string {
 	if c.errFile != "" {
 		return readQueue(c.errFile, errACPSize)
@@ -558,4 +582,5 @@ func (c *acpClient) Close() {
 	if fn != nil {
 		fn()
 	}
+	c.closeAllPending(errors.New("acp connection closed"))
 }
