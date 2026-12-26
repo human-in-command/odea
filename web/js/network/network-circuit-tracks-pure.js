@@ -5,13 +5,13 @@ export const CIRCUIT_ROUTING = { trunk: 0.35, rounds: 4 };
 export const circuitSeating = (launched) => ({ crossing: 150, orders: launched <= 20 ? 200 : Math.round(Math.max(24, 80000 / (launched * launched))) });
 export const CIRCUIT_GROUNDS = { clear: 210, behind: 130, plate: 105 };
 export const CIRCUIT_HUMAN = 19;
-export const CIRCUIT_SPREAD = 0.98;
+export const CIRCUIT_SPREAD = 1.14;
 
 /** @param {number} way the pointer's forward on the thread (-1 back, 0 at rest, 1 set forward by a hover) @param {number} heat the activity of the last hour */
 export const trackLift = (way, heat) => (way > 0 ? 0.55 : 0.45 * heat);
 
 /** @param {number} who those who take part, the human included */
-export const circuitTrackWidth = (who) => 1.2 + Math.min(6, 1.8 + 2.2 * Math.max(0, who - 2));
+export const circuitTrackWidth = (who) => 1.5 + Math.min(6, 2.5 + 1.8 * Math.max(0, who - 2));
 
 /** @param {number} messages of the last hour */
 export const trackHeat = (messages) => Math.round(Math.min(1, Math.sqrt(Math.max(0, messages) / 30)) * 5) / 5;
@@ -141,21 +141,21 @@ function junctionOffsets(pEnd, u, n, rb, segLen, trunks) {
 
 /**
  * @param {At[]} way @param {number} width @param {number} y @param {SegmentRef[]} [trunks]
- * @returns {{points: number[], across: number[]}}
+ * @returns {{points: number[], across: number[], perp: number[]}}
  */
 export function circuitRibbonOf(way, width, y, trunks = []) {
-  if (way.length < 2) return { points: [], across: [] };
+  if (way.length < 2) return { points: [], across: [], perp: [] };
   const heading = way.slice(1).map((b, i) => {
     const a = way[i], d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
     return { x: (b.x - a.x) / d, z: (b.z - a.z) / d, len: d };
   });
   const rb = width / 2;
-  /** @type {Array<[number[], number[]]>} */
+  /** @type {Array<[number[], number[], number[]]>} */
   const sides = way.map((p, i) => {
     const u = heading[Math.max(0, i - 1)], v = heading[Math.min(heading.length - 1, i)];
     const nx = -(u.z + v.z), nz = u.x + v.x, l = Math.hypot(nx, nz) || 1;
     const k = rb / Math.max(0.7, (nx * -u.z + nz * u.x) / l) / l;
-    return [[p.x + nx * k, p.z + nz * k], [p.x - nx * k, p.z - nz * k]];
+    return [[p.x + nx * k, p.z + nz * k], [p.x - nx * k, p.z - nz * k], [-nx / l, -nz / l]];
   });
   if (trunks.length) {
     const own = new Set();
@@ -179,15 +179,18 @@ export function circuitRibbonOf(way, width, y, trunks = []) {
   }
   /** @type {number[]} */ const points = [];
   /** @type {number[]} */ const across = [];
+  /** @type {number[]} */ const perp = [];
   const edgeVal = [-1, 1, -1, -1, 1, 1];
   for (let i = 1; i < sides.length; i++) {
-    const four = [...sides[i - 1], ...sides[i]];
+    const four = [sides[i - 1][0], sides[i - 1][1], sides[i][0], sides[i][1]];
+    const perps = [sides[i - 1][2], sides[i - 1][2], sides[i][2], sides[i][2]];
     [0, 1, 2, 2, 1, 3].forEach((k, idx) => {
       points.push(four[k][0], y, four[k][1]);
       across.push(edgeVal[idx]);
+      perp.push(perps[k][0], perps[k][1]);
     });
   }
-  return { points, across };
+  return { points, across, perp };
 }
 
 /**
@@ -196,4 +199,18 @@ export function circuitRibbonOf(way, width, y, trunks = []) {
 export function ringAcrossProfile(vertexCount) {
   const pattern = [1, -1, 1, 1, -1, -1];
   return Array.from({ length: vertexCount }, (_, i) => pattern[i % 6]);
+}
+
+/**
+ * @param {number} pieces @returns {number[]}
+ */
+export function ringPerpProfile(pieces) {
+  /** @type {number[]} */ const perp = [];
+  const step = (Math.PI * 2) / pieces;
+  for (let i = 0; i < pieces; i++) {
+    const a0 = i * step, a1 = (i + 1) * step;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+    perp.push(c0, s0, c0, s0, c1, s1, c1, s1, c0, s0, c1, s1);
+  }
+  return perp;
 }

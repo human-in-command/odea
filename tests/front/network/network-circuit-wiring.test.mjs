@@ -193,6 +193,48 @@ test('ring holes read paletteScene().fond rather than --view-ground', async () =
   forgetPalette();
 });
 
+test('metallic chamfer shader binds aPerp and cameraPosition-reactive vView on tracks and rings', async () => {
+  const { circuitTracks } = await load('network/network-circuit-tracks.js');
+  const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+  class Rgb {
+    constructor(v) { const h = typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? hex(v) : [0, 0, 0]; [this.r, this.g, this.b] = h; }
+    lerp(o, t) { this.r += (o.r - this.r) * t; this.g += (o.g - this.g) * t; this.b += (o.b - this.b) * t; return this; }
+    getHexString() { return [this.r, this.g, this.b].map((c) => Math.round(c).toString(16).padStart(2, '0')).join(''); }
+  }
+  class Geo {
+    attributes = {};
+    setAttribute(name, attr) { this.attributes[name] = attr; }
+  }
+  class Mat { constructor(o) { Object.assign(this, o); this.opacity = 1; } }
+  class Mesh { constructor(geometry, material) { this.geometry = geometry; this.material = material; } }
+  const V = { THREE: { Color: Rgb, BufferGeometry: Geo, Float32BufferAttribute: function attr(a, n) { this.array = a; this.itemSize = n; }, ShaderMaterial: Mat, Mesh, DoubleSide: 2 } };
+  scene();
+  const points = [{ x: 0, z: 0 }, { x: 100, z: 0 }];
+  graph.nodes.set('t:1', { id: 't:1', x: 50, y: 0, z: 0 });
+  graph.cityBoard = new Map([['t:1', { pad: null, spot: 0.5, tracks: [{ points, end: 's:1' }] }]]);
+  graph.cityGoldIds = new Set(['t:1']);
+  graph.netRepos = new Map([['t:1', new Set(['r'])]]);
+  graph.netEnds = new Map([['t:1', new Set(['s:1', 's:2'])]]);
+  graph.cityHubs = new Map([['t:1', { x: 50, z: 0 }]]);
+  graph.aviz = new Map(); graph.repoTints = new Map();
+  const meshes = circuitTracks(graph, V, { forward: () => 0, said: () => 0 });
+  const trackMesh = meshes.find((m) => Math.floor(m.renderOrder) === 1);
+  const ringMesh = meshes.find((m) => Math.floor(m.renderOrder) === 3);
+  for (const m of [trackMesh, ringMesh]) {
+    assert.ok(m.geometry.attributes.aPerp, 'aPerp attribute bound');
+    assert.equal(m.geometry.attributes.aPerp.itemSize, 2);
+    assert.ok(m.geometry.attributes.aPerp.array.some((v) => v !== 0), 'aPerp populated');
+    assert.match(m.material.vertexShader, /cameraPosition/);
+    assert.match(m.material.fragmentShader, /vView/);
+    assert.equal(m.material.uniforms.uShine.value, 1);
+  }
+  const pos = ringMesh.geometry.attributes.position.array;
+  const radii = [];
+  for (let i = 0; i < pos.length; i += 3) radii.push(Math.hypot(pos[i] - 50, pos[i + 2]));
+  assert.ok(Math.abs(Math.max(...radii) - 7.4) < 1e-4, `ring out ${Math.max(...radii)}`);
+  assert.ok(Math.abs(Math.min(...radii) - 5.0) < 1e-4, `ring in ${Math.min(...radii)}`);
+});
+
 test('Circuit teammates and guests pass anti-collision and offline teammates hide under 600 px', () => {
   scene();
   const label = (key, extra = {}) => {

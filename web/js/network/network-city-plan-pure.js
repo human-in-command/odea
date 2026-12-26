@@ -13,7 +13,7 @@ const WIDE = 0.87, WITHIN = 0.93;
 const APART = 0.74;
 const GROWTH = 1.12, TRIES = 240;
 const ROOM = 0.86;
-export const CIRCUIT_TOWER_GAP = 34;
+export const CIRCUIT_TOWER_GAP = 52;
 
 /**
  * @typedef {import('./network-city-places-pure.js').Citizen} Citizen

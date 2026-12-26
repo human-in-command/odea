@@ -99,7 +99,7 @@ function frontRow(/** @type {Island[]} */ O, /** @type {Map<string, number>} */ 
 
 // Inter-ground clearance prevents trees and towers from overlapping neighboring grounds.
 const CITY_AIR = 260;
-const PLAN_AIR = 45;
+const PLAN_AIR = 56;
 const HELD_AIR = 40, HELD_ROUNDS = 400;
 const ROW_MOST = 3, ROW_AHEAD = 180, ROW_STEP = 330;
 

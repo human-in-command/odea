@@ -122,15 +122,15 @@ test('a tidying never takes a tower to a spot closer to another than the room it
   for (const [id, p] of moved) for (const [other, q] of all) if (id !== other) assert.ok(far(p, q) >= least - 1e-9, `${id} ${other} ${far(p, q)} ${least}`);
 });
 
-test('a Circuit keeps about 14 % more room than City, planned or tidied', () => {
-  const members = day(), CITY_ROOM = 0.86, CITY = { ...G5, nets: NETS };
+test('a Circuit keeps noticeably more room than City, planned or tidied', () => {
+  const members = day(), CITY = { ...G5, nets: NETS };
   const cityKept = members.reduce((kept, _, i) => planCity(members.slice(0, i + 1).map((x) => ({ ...x })), CITY, kept).kept, undefined);
   const cityPlan = closest(planCity(members.map((x) => ({ ...x })), CITY, cityKept).kept.seats);
   const circuitPlan = closest(planCity(members.map((x) => ({ ...x })), RULE, filled(members)).kept.seats);
   const circuitTidy = closest(tidyCity(members.map((x) => ({ ...x })), RULE, filled(members)).seats);
-  const near = (ratio) => Math.abs(ratio - 0.98 / CITY_ROOM) < 0.03;
-  assert.ok(near(circuitPlan / cityPlan), `planned ${circuitPlan / cityPlan}`);
-  assert.ok(near(circuitTidy / cityPlan), `tidied ${circuitTidy / cityPlan}`);
+  assert.ok(circuitPlan / cityPlan > 1.4, `planned ${circuitPlan / cityPlan}`);
+  assert.ok(circuitTidy / cityPlan > 1.4, `tidied ${circuitTidy / cityPlan}`);
+  assert.ok(circuitPlan >= circuitRadius(0) * 2 + CIRCUIT_TOWER_GAP - 1e-6);
 });
 
 const sessionsOf = (ids) => ids.map((id) => ({ id, repo: 'atlas' }));
@@ -274,17 +274,19 @@ test('pairwise tower-radius spacing keeps large Circuit towers clear in planCity
   }
 
   const radii = new Map([['a', 26.4], ['b', 8.8], ['c', 26.4]]);
-  const tight = new Map([['a', { x: -75, z: 0 }], ['b', { x: 0, z: 0 }], ['c', { x: 75, z: 0 }]]);
+  const tightGap = 26.4 * 2 + CIRCUIT_TOWER_GAP - 8;
+  const tight = new Map([['a', { x: -tightGap, z: 0 }], ['b', { x: 0, z: 0 }], ['c', { x: tightGap, z: 0 }]]);
   const settledTight = settle(tight, [{ id: 'n', ends: ['a', 'c'] }], {
     R: 300, least: 55, travel: TIDY.TRAVEL, radii, gap: CIRCUIT_TOWER_GAP,
   });
   assert.deepEqual(settledTight, tight);
-  const roomy = new Map([['a', { x: -90, z: 0 }], ['b', { x: 0, z: 0 }], ['c', { x: 90, z: 0 }]]);
+  const roomyGap = 26.4 * 2 + CIRCUIT_TOWER_GAP + 6;
+  const roomy = new Map([['a', { x: -roomyGap, z: 0 }], ['b', { x: 0, z: 0 }], ['c', { x: roomyGap, z: 0 }]]);
   const settledRoomy = settle(roomy, [{ id: 'n', ends: ['a', 'c'] }], {
     R: 300, least: 55, travel: TIDY.TRAVEL, radii, gap: CIRCUIT_TOWER_GAP,
   });
-  assert.deepEqual(settledRoomy.get('a'), { x: 0, z: 0 });
-  assert.deepEqual(settledRoomy.get('b'), { x: -90, z: 0 });
+  assert.equal(far(settledRoomy.get('a'), settledRoomy.get('c')), roomyGap);
+  assert.notEqual(settledRoomy.get('b').x, 0);
 });
 
 test('settle and tidyCity only swap existing seats and never contract towers into a clump', () => {

@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
 import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIT } from '../../../web/js/network/network-palette-pure.js';
-import { circuitRibbonOf, circuitSeating, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, ringAcrossProfile, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING, CIRCUIT_SPREAD, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.js';
+import { circuitRibbonOf, circuitSeating, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, ringAcrossProfile, ringPerpProfile, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING, CIRCUIT_SPREAD, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.js';
 import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
 import { placeCircuitGrounds, planCity } from '../../../web/js/network/network-city-plan-pure.js';
 
 test('a track is as wide as those who take part, capped below diagonal step', () => {
-  assert.deepEqual([2, 3, 5, 20].map((n) => Math.round(circuitTrackWidth(n) * 10) / 10), [3, 5.2, 7.2, 7.2]);
-  assert.ok(circuitTrackWidth(100) <= 7.2);
+  assert.deepEqual([2, 3, 5, 20].map((n) => Math.round(circuitTrackWidth(n) * 10) / 10), [4, 5.8, 7.5, 7.5]);
+  assert.ok(circuitTrackWidth(100) <= 7.5);
   assert.ok(circuitTrackWidth(100) < 11 / Math.SQRT2);
 });
 
@@ -23,8 +23,8 @@ test('brightness rises with the messages of the last hour, and human rest opacit
   assert.ok(lightRest >= 0.68 && lightRest <= 0.73, `light rest ${lightRest}`);
 });
 
-test('the room between two sessions of a Circuit is City\'s compact density, whatever the project size', () => {
-  assert.equal(CIRCUIT_SPREAD, 0.98);
+test('the room between two sessions of a Circuit gives comfortable island breathing room', () => {
+  assert.equal(CIRCUIT_SPREAD, 1.14);
 });
 
 test('a human track lightens while a message is carried or the place is busy, in the dark theme', () => {
@@ -66,12 +66,20 @@ test('dedupeTrackWays eliminates overlapping shared trunks and preserves split b
 test('circuitRibbonOf clips branch ends flush on the trunk edge without square overhangs', () => {
   const trunks = [{ a: { x: -40, z: 0 }, b: { x: 40, z: 0 }, width: 6 }];
   const branch = [{ x: -20, z: 20 }, { x: 0, z: 0 }];
-  const { points, across } = circuitRibbonOf(branch, 4, 1.3, trunks);
+  const { points, across, perp } = circuitRibbonOf(branch, 4, 1.3, trunks);
   assert.equal(points.length, 18);
   assert.equal(across.length, 6);
+  assert.equal(perp.length, 12);
+  for (let i = 0; i < perp.length; i += 2) {
+    assert.ok(Math.abs(Math.hypot(perp[i], perp[i + 1]) - 1) < 1e-6);
+    assert.ok(Math.abs(perp[i] * 1 + perp[i + 1] * -1) < 1e-6, 'perp is orthogonal to segment (-20,20)->(0,0)');
+  }
   const endZs = [points[8], points[14], points[17]];
   for (const z of endZs) assert.ok(z >= 3 - 1e-6, `branch end z=${z} stays on or outside trunk edge z=3`);
   assert.deepEqual(ringAcrossProfile(6), [1, -1, 1, 1, -1, -1]);
+  const radial = ringPerpProfile(4);
+  assert.equal(radial.length, 48);
+  assert.deepEqual(radial.slice(0, 6).map((v) => Math.round(v)), [1, 0, 1, 0, 0, 1]);
 });
 
 const plots = [{ repo: 'a', x: -260, z: 120, R: 150 }, { repo: 'b', x: 260, z: 120, R: 150 }];

@@ -339,7 +339,7 @@ test('a layout or a late board during the glide lays nothing; after it the place
 
 test('a ring hung over a tower follows it', () => {
   const { towers } = scene();
-  graph.links.set('h>t4', { source: { id: 'h', humain: true }, target: graph.nodes.get('t4') });
+  graph.links.set('h>t0', { source: { id: 'h', humain: true }, target: graph.nodes.get('t0') });
   askBoard(towers, []);
   frames(5200);
   answer();
