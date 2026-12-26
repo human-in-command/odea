@@ -129,6 +129,9 @@ func (l *agentDelivery) addEnteredLocked(ids []string) {
 // at once and returns the text to inject (`""`: nothing waiting).
 func (l *agentDelivery) takeInTurn(c *conversation) string {
 	a := l.tool
+	a.beginPostInvocation(c)
+	defer a.endPostInvocation(c)
+
 	l.mu.Lock()
 	if l.closed || len(l.file) == 0 {
 		l.mu.Unlock()

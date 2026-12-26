@@ -95,6 +95,8 @@ type conversation struct {
 	promptIDACP     int64
 	lastACPPromptID int64
 	acpStepBefore   int
+	turnStepBefore  int
+	postInvocation  int
 	acpMessages     []string
 	ACPRelay        *persistedACPRelay `json:"acp_relay,omitempty"`
 	// Scopes: the systemd scopes of the relays this conversation had. A relay gone,
@@ -156,16 +158,19 @@ type Agent struct {
 	// wait for it before removing their directory.
 	jobs sync.WaitGroup
 
-	mu          sync.Mutex
-	convs       map[string]*conversation // by key
-	byJob       map[string]*conversation
-	acpLocks    map[string]*sync.Mutex
-	tmu         sync.Mutex
-	transcripts map[string]*transcriptCursor
-	number      int
-	vmu         sync.Mutex
-	version     versionCache
-	deliveries  deliveries.Deliveries
+	mu                sync.Mutex
+	convs             map[string]*conversation // by key
+	byJob             map[string]*conversation
+	acpLocks          map[string]*sync.Mutex
+	pendingRelayFiles map[string]int
+	tmu               sync.Mutex
+	transcripts       map[string]*transcriptCursor
+	number            int
+	vmu               sync.Mutex
+	version           versionCache
+	hmu               sync.Mutex
+	hooksCheck        hooksCheckCache
+	deliveries        deliveries.Deliveries
 
 	// The model catalog (models.go): its reader (replaceable by tests) and its
 	// cache.

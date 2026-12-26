@@ -60,6 +60,8 @@ type memoryACPServer struct {
 	receivedEnv      []string
 	newMCPServers    [][]testMCPServer
 	resumedMCPs      [][]testMCPServer
+	canceledSessions []string
+	closedSessions   []string
 	closeS2CStream   func()
 }
 
@@ -191,6 +193,21 @@ func (s *memoryACPServer) loop(r *bufio.Reader, w *io.PipeWriter) {
 							ID:      rpcID(req.ID),
 							Result:  acpSessionResult{SessionID: sid},
 						})
+					}
+				case "session/cancel":
+					var p acpSessionIDParams
+					_ = json.Unmarshal(req.Params, &p)
+					s.mu.Lock()
+					s.canceledSessions = append(s.canceledSessions, p.SessionID)
+					s.mu.Unlock()
+				case "session/close":
+					var p acpSessionIDParams
+					_ = json.Unmarshal(req.Params, &p)
+					s.mu.Lock()
+					s.closedSessions = append(s.closedSessions, p.SessionID)
+					s.mu.Unlock()
+					if req.ID != 0 {
+						write(testRPCMsg{JSONRPC: "2.0", ID: rpcID(req.ID), Result: struct{}{}})
 					}
 				case "session/set_model":
 					var p acpSetModelParams

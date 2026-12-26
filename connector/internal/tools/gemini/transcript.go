@@ -44,6 +44,7 @@ type transcriptToolCall struct {
 type transcriptEntry struct {
 	StepIndex       *int                 `json:"step_index"`
 	Type            string               `json:"type"`
+	Status          string               `json:"status"`
 	CreatedAt       string               `json:"created_at"`
 	ToolCalls       []transcriptToolCall `json:"tool_calls"`
 	InputTokens     int64                `json:"input_tokens"`
@@ -131,12 +132,22 @@ func parseTranscriptEntry(raw []byte) (transcriptEntry, bool) {
 	return l, true
 }
 
+func isTerminalTranscriptStatus(status string) bool {
+	return strings.EqualFold(status, "ERROR") ||
+		strings.EqualFold(status, "CANCELED") ||
+		strings.EqualFold(status, "CANCELLED")
+}
+
 func (s *transcriptSnapshot) applyEntry(l transcriptEntry, steps *map[int]geminiStepTokens) {
+	if l.Type == "CHECKPOINT" {
+		return
+	}
 	s.state.known = true
 	if *l.StepIndex > s.state.lastStep {
 		s.state.lastStep = *l.StepIndex
 	}
-	end := (l.Type == "PLANNER_RESPONSE" && len(l.ToolCalls) == 0) || l.Type == "ERROR_MESSAGE"
+	end := (l.Type == "PLANNER_RESPONSE" && len(l.ToolCalls) == 0) ||
+		l.Type == "ERROR_MESSAGE" || isTerminalTranscriptStatus(l.Status)
 	if end {
 		s.inProgress = false
 		s.turnStart = ""
@@ -202,10 +213,10 @@ func (s *transcriptSnapshot) finalizeState(modTime time.Time) {
 	switch {
 	case s.hasCommand:
 		s.state.bgKind = bgKindCommand
-	case s.hasSubagent:
-		s.state.bgKind = bgKindSubagent
 	case s.hasTimer:
 		s.state.bgKind = bgKindTimer
+	case s.hasSubagent:
+		s.state.bgKind = bgKindSubagent
 	default:
 		s.state.bgKind = bgKindNone
 	}

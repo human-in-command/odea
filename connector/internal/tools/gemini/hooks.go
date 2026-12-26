@@ -23,12 +23,23 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/hooks"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/state"
 )
+
+type hooksCheckCache struct {
+	valid   bool
+	path    string
+	binary  string
+	exists  bool
+	modTime time.Time
+	size    int64
+	inPlace bool
+}
 
 const geminiHookTimeout = 10
 
@@ -139,6 +150,12 @@ func (a *Agent) configPath() string {
 	return filepath.Join(a.home, ".gemini", "config")
 }
 
+func (a *Agent) invalidateHooksCache() {
+	a.hmu.Lock()
+	a.hooksCheck = hooksCheckCache{}
+	a.hmu.Unlock()
+}
+
 // hooksInPlace: Odea's hooks (in particular PostInvocation for injection in the
 // middle of a turn) are in place in `<configFolder>/hooks.json`.
 func (a *Agent) hooksInPlace() bool {
@@ -155,7 +172,38 @@ func (a *Agent) hooksInPlace() bool {
 	if binary == "" {
 		return false
 	}
-	return hooks.State(GeminiFile(a.configPath()), GeminiHooks(binary)) == "in place"
+	cfgDir := a.configPath()
+	path := filepath.Join(cfgDir, "hooks.json")
+	st, err := os.Stat(path)
+	exists := err == nil
+	var modTime time.Time
+	var size int64
+	if exists {
+		modTime = st.ModTime()
+		size = st.Size()
+	}
+	a.hmu.Lock()
+	c := a.hooksCheck
+	if c.valid && c.path == path && c.binary == binary && c.exists == exists &&
+		(!exists || (c.modTime.Equal(modTime) && c.size == size)) {
+		a.hmu.Unlock()
+		return c.inPlace
+	}
+	a.hmu.Unlock()
+
+	inPlace := hooks.State(GeminiFile(cfgDir), GeminiHooks(binary)) == "in place"
+	a.hmu.Lock()
+	a.hooksCheck = hooksCheckCache{
+		valid:   true,
+		path:    path,
+		binary:  binary,
+		exists:  exists,
+		modTime: modTime,
+		size:    size,
+		inPlace: inPlace,
+	}
+	a.hmu.Unlock()
+	return inPlace
 }
 
 // Install: contrat.Hooks.
@@ -170,6 +218,7 @@ func (a *Agent) Install(binary string) (string, error) {
 		return "", err
 	}
 	_ = removeLegacyGeminiBatch(f.Path, ch.Backups)
+	a.invalidateHooksCache()
 	return line, nil
 }
 
@@ -264,6 +313,7 @@ func (a *Agent) Remove() (string, error) {
 		return "", err
 	}
 	deleted, err := cleanAgoraBatch(f.Path)
+	a.invalidateHooksCache()
 	if err != nil {
 		return "", err
 	}

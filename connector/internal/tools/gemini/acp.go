@@ -29,12 +29,89 @@ package gemini
 // which re-adopts it at startup (`adopterRelaisACP`).
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 )
+
+// acpConfig: what is needed to start or re-adopt an `agy acp` server.
+type acpConfig struct {
+	Key     string
+	Binary  string
+	Args    []string
+	Folder  string
+	Env     []string
+	OnUsage func(used int64)
+	Clock   func() time.Time
+}
+
+// acpPromptUsage: the `usage` returned by `session/prompt` (already a per-turn
+// delta, measured on agy 1.5.14: unlike `agy -p`, the counters are not cumulated
+// from one ACP prompt to the next).
+type acpPromptUsage struct {
+	InputTokens       int64 `json:"inputTokens"`
+	OutputTokens      int64 `json:"outputTokens"`
+	ThoughtTokens     int64 `json:"thoughtTokens"`
+	CachedReadTokens  int64 `json:"cachedReadTokens"`
+	CachedWriteTokens int64 `json:"cachedWriteTokens"`
+}
+
+// acpPromptResponse: the end of a `session/prompt` (or of a re-adopted prompt).
+type acpPromptResponse struct {
+	StopReason string
+	Text       string
+	Usage      *acpPromptUsage
+	Err        error
+}
+
+// acpEngine: the interface of a held `agy acp` server (replaceable in tests).
+type acpEngine interface {
+	Call(ctx context.Context, method string, params any) (json.RawMessage, error)
+	Notify(method string, params any) error
+	Prompt(id int64, sessionID, text string, onInput func()) (<-chan acpPromptResponse, error)
+	WatchAdoptedPrompt(id int64, onInput func()) <-chan acpPromptResponse
+	LastContext() (int64, string)
+	LastProgress() time.Time
+	LastError() string
+	Alive() bool
+	Detached() bool
+	Close()
+}
+
+// persistedACPRelay: the identity of a detached relay of `agy acp`, persisted on
+// the conversation for re-adoption after a restart of the connector.
+type persistedACPRelay struct {
+	SystemdUnit      string   `json:"unit,omitempty"`
+	Socket           string   `json:"socket"`
+	Errors           string   `json:"errors,omitempty"`
+	PID              int      `json:"pid"`
+	Start            string   `json:"start"`
+	EnginePID        int      `json:"engine_pid"`
+	EngineStart      string   `json:"engine_start"`
+	ACPSession       string   `json:"acp_session,omitempty"`
+	PlacedModel      string   `json:"placed_model,omitempty"`
+	InFlightTurn     bool     `json:"turn_in_flight,omitempty"`
+	First            bool     `json:"first,omitempty"`
+	PromptID         int64    `json:"prompt_id,omitempty"`
+	StepBefore       *int     `json:"step_before,omitempty"`
+	InFlightMessages []string `json:"messages_in_flight,omitempty"`
+}
+
+// acpRelayBanner: the first JSON line written by `zcode.RelayMain`
+// (`agora __relais-gemini`) on connection to its Unix socket.
+type acpRelayBanner struct {
+	Relay  int    `json:"relais"`
+	PID    int    `json:"pid"`
+	Start  string `json:"debut"`
+	Engine struct {
+		PID   int    `json:"pid"`
+		Start string `json:"debut"`
+	} `json:"moteur"`
+}
 
 const (
 	acpCallTimeout   = 45 * time.Second

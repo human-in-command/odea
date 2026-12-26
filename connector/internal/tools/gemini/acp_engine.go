@@ -12,13 +12,17 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"odea/connector/internal/state"
 )
 
 // -- real start (detached relay on Linux, otherwise direct pipes) -------------------------
+
+var acpRelaySeq atomic.Uint64
 
 func shortACPHash(s string) string {
 	h := sha256.Sum256([]byte(s))
@@ -30,7 +34,10 @@ func (a *Agent) acpEnginePaths(key string) (socket, errs, journal string, err er
 	if err := os.MkdirAll(d, 0o700); err != nil {
 		return "", "", "", err
 	}
-	base := filepath.Join(d, shortACPHash(key))
+	// #2549: per-instance nonce prevents a dying relay's closeSocket() from
+	// removing a newly started relay's socket.
+	nonce := strconv.FormatInt(time.Now().UnixNano(), 36) + "-" + strconv.FormatUint(acpRelaySeq.Add(1), 36)
+	base := filepath.Join(d, shortACPHash(key)+"-"+nonce)
 	return base + ".sock", base + ".err", base + ".relais.log", nil
 }
 
@@ -41,6 +48,108 @@ func (a *Agent) acpEnginesFolder() string {
 	return filepath.Join(state.For(a.home, runtime.GOOS).State, "gemini-moteurs")
 }
 
+func (a *Agent) trackPendingRelayFiles(paths []string, add bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if add {
+		if a.pendingRelayFiles == nil {
+			a.pendingRelayFiles = map[string]int{}
+		}
+		for _, p := range paths {
+			if p != "" {
+				a.pendingRelayFiles[p]++
+			}
+		}
+		return
+	}
+	for _, p := range paths {
+		if p == "" {
+			continue
+		}
+		if n := a.pendingRelayFiles[p]; n <= 1 {
+			delete(a.pendingRelayFiles, p)
+		} else {
+			a.pendingRelayFiles[p] = n - 1
+		}
+	}
+}
+
+func (a *Agent) untrackRelayFiles(rel *persistedACPRelay) {
+	if rel == nil {
+		return
+	}
+	var paths []string
+	if rel.Socket != "" {
+		paths = append(paths, rel.Socket)
+	}
+	if rel.Errors != "" {
+		paths = append(paths, rel.Errors, strings.TrimSuffix(rel.Errors, ".err")+".relais.log")
+	}
+	a.trackPendingRelayFiles(paths, false)
+}
+
+func removeRelayFiles(socket, errs, relayJournal string) {
+	if socket != "" {
+		_ = os.Remove(socket)
+		if errs == "" {
+			base := strings.TrimSuffix(socket, ".sock")
+			_ = os.Remove(base + ".err")
+			_ = os.Remove(base + ".relais.log")
+		}
+	}
+	if errs != "" {
+		_ = os.Remove(errs)
+		_ = os.Remove(strings.TrimSuffix(errs, ".err") + ".relais.log")
+	}
+	if relayJournal != "" {
+		_ = os.Remove(relayJournal)
+	}
+}
+
+// cleanOrphanEngineFiles removes leftover .sock/.err/.relais.log files in
+// gemini-moteurs that no active or starting relay owns (#2549).
+func (a *Agent) cleanOrphanEngineFiles() {
+	d := a.acpEnginesFolder()
+	entries, err := os.ReadDir(d)
+	if err != nil {
+		return
+	}
+	keep := map[string]bool{}
+	a.mu.Lock()
+	for p, n := range a.pendingRelayFiles {
+		if n > 0 {
+			keep[p] = true
+		}
+	}
+	for _, c := range a.convs {
+		if c == nil || c.Terminated || c.ACPRelay == nil {
+			continue
+		}
+		rel := c.ACPRelay
+		if rel.Socket != "" {
+			keep[rel.Socket] = true
+		}
+		if rel.Errors != "" {
+			keep[rel.Errors] = true
+			keep[strings.TrimSuffix(rel.Errors, ".err")+".relais.log"] = true
+		}
+	}
+	a.mu.Unlock()
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		if !strings.HasSuffix(name, ".err") && !strings.HasSuffix(name, ".relais.log") && !strings.HasSuffix(name, ".sock") {
+			continue
+		}
+		full := filepath.Join(d, name)
+		if !keep[full] {
+			_ = os.Remove(full)
+		}
+	}
+}
+
 // startRealACP: starts an `agy acp` server — through a detached relay outside
 // the service's cgroup on Linux when possible (it survives restarts of the
 // connector), otherwise through direct pipes in its own process group.
@@ -49,10 +158,12 @@ func (a *Agent) startRealACP(cfg acpConfig) (acpEngine, *persistedACPRelay, erro
 	if err != nil {
 		return nil, nil, err
 	}
-	if m, rel, errR := a.startRelayACP(cfg, argv); errR == nil {
+	m, rel, errR := a.startRelayACP(cfg, argv)
+	if errR == nil {
 		return m, rel, nil
 	}
-	m, err := startDirectACP(cfg, argv)
+	a.journal("conversation %s: acp relay failed (%v), falling back to direct pipes", cfg.Key, errR)
+	m, err = startDirectACP(cfg, argv)
 	return m, nil, err
 }
 
@@ -68,20 +179,27 @@ func (a *Agent) startRelayACP(cfg acpConfig, engineArgv []string) (acpEngine, *p
 	if err != nil {
 		return nil, nil, err
 	}
-	_ = os.Remove(socket)
+	paths := []string{socket, errs, relayJournal}
+	a.trackPendingRelayFiles(paths, true)
+	fail := func(err error) (acpEngine, *persistedACPRelay, error) {
+		removeRelayFiles(socket, errs, relayJournal)
+		a.trackPendingRelayFiles(paths, false)
+		return nil, nil, err
+	}
+
 	relayArgv := []string{self, "__relais-gemini", "--socket", socket, "--erreurs", errs,
 		"--journal", relayJournal, "--"}
 	relayArgv = append(relayArgv, engineArgv...)
-	unit := fmt.Sprintf("odea-gemini-acp-%s-%d", shortACPHash(cfg.Key), time.Now().UnixNano())
+	unit := "odea-gemini-acp-" + strings.TrimSuffix(filepath.Base(socket), ".sock")
 	cmdArgv := a.offService(relayArgv, unit)
 	if len(cmdArgv) == 0 || cmdArgv[0] == relayArgv[0] {
-		return nil, nil, errors.New("systemd scope unavailable")
+		return fail(errors.New("systemd scope unavailable"))
 	}
 	cmd := exec.Command(cmdArgv[0], cmdArgv[1:]...)
 	cmd.Dir, cmd.Env = cfg.Folder, cfg.Env
 	prepareTree(cmd)
 	if err := cmd.Start(); err != nil {
-		return nil, nil, err
+		return fail(err)
 	}
 	go func() { _ = cmd.Wait() }()
 
@@ -92,7 +210,7 @@ func (a *Agent) startRelayACP(cfg acpConfig, engineArgv []string) (acpEngine, *p
 		}
 		if time.Now().After(end) {
 			_ = stopPid(cmd.Process.Pid)
-			return nil, nil, errors.New("gemini relay socket did not appear")
+			return fail(errors.New("gemini relay socket did not appear"))
 		}
 		time.Sleep(acpSocketStep)
 	}
@@ -101,7 +219,7 @@ func (a *Agent) startRelayACP(cfg acpConfig, engineArgv []string) (acpEngine, *p
 	cli, banner, err = a.plugACPSocket(cfg, socket, errs)
 	if err != nil {
 		_ = stopPid(cmd.Process.Pid)
-		return nil, nil, err
+		return fail(err)
 	}
 	rel := &persistedACPRelay{
 		SystemdUnit: unit,
@@ -148,21 +266,18 @@ func (a *Agent) cutACPRelay(rel *persistedACPRelay) {
 	if rel == nil {
 		return
 	}
+	// #2549: stop the engine while it is still alive so turnspine.StopPid can
+	// capture PTY setsid() descendants and the scope cgroup before the relay exits.
+	if rel.EnginePID > 0 && (rel.EngineStart == "" || a.alive(rel.EnginePID, rel.EngineStart)) {
+		_ = stopPid(rel.EnginePID)
+	}
 	if rel.PID > 0 && (rel.Start == "" || a.alive(rel.PID, rel.Start)) {
 		stopRelayProcess(rel.PID, func() bool {
 			return rel.Start != "" && a.alive(rel.PID, rel.Start)
 		})
 	}
-	if rel.EnginePID > 0 && (rel.EngineStart == "" || a.alive(rel.EnginePID, rel.EngineStart)) {
-		_ = stopPid(rel.EnginePID)
-	}
-	if rel.Socket != "" {
-		_ = os.Remove(rel.Socket)
-	}
-	if rel.Errors != "" {
-		_ = os.Remove(rel.Errors)
-		_ = os.Remove(strings.TrimSuffix(rel.Errors, ".err") + ".relais.log")
-	}
+	removeRelayFiles(rel.Socket, rel.Errors, "")
+	a.untrackRelayFiles(rel)
 }
 
 func startDirectACP(cfg acpConfig, argv []string) (acpEngine, error) {

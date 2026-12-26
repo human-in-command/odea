@@ -140,7 +140,8 @@ func nextPromptID() int64 {
 	}
 }
 
-func (a *Agent) beginACPTurn(c *conversation, promptID int64, first bool, ids []string, stepBefore int) {
+func (a *Agent) beginACPTurn(c *conversation, promptID int64, first bool, ids []string, stepBefore int) string {
+	since := a.nowISO()
 	a.mu.Lock()
 	c.inACPTurn = true
 	c.promptIDACP = promptID
@@ -148,6 +149,7 @@ func (a *Agent) beginACPTurn(c *conversation, promptID int64, first bool, ids []
 		c.lastACPPromptID = promptID
 	}
 	c.acpStepBefore = stepBefore
+	c.turnStepBefore = stepBefore
 	// Pre-upgrade baseline: a session that already has confirmed turns but no
 	// confirmed step floor must not re-count its historical transcript as in
 	// flight; stepBefore (observed just before this prompt) becomes that
@@ -156,7 +158,7 @@ func (a *Agent) beginACPTurn(c *conversation, promptID int64, first bool, ids []
 		sb := stepBefore
 		c.LastConfirmedStep = &sb
 	}
-	c.TurnSince = a.nowISO()
+	c.TurnSince = since
 	c.acpMessages = append([]string(nil), ids...)
 	if c.ACPRelay != nil {
 		sa := stepBefore
@@ -168,6 +170,7 @@ func (a *Agent) beginACPTurn(c *conversation, promptID int64, first bool, ids []
 	}
 	a.mu.Unlock()
 	a.persist()
+	return since
 }
 
 func (a *Agent) finishACPTurn(c *conversation, promptID int64) {
@@ -191,6 +194,7 @@ func (a *Agent) finishACPTurn(c *conversation, promptID int64) {
 		c.inACPTurn = false
 		c.promptIDACP = 0
 		c.acpStepBefore = -1
+		c.turnStepBefore = -1
 		c.acpMessages = nil
 		c.TurnEnd = a.now().UTC().Format("2006-01-02T15:04:05.000000Z")
 		if endStep >= 0 {
@@ -222,6 +226,7 @@ func (a *Agent) finishEvictedACPTurn(c *conversation, promptID int64) {
 		c.inACPTurn = false
 		c.promptIDACP = 0
 		c.acpStepBefore = -1
+		c.turnStepBefore = -1
 		c.acpMessages = nil
 	}
 	a.mu.Unlock()
@@ -291,12 +296,12 @@ func (l *agentDelivery) acpTurn(c *conversation, bin, folder, role, text string,
 
 	stepBefore := a.lastTranscriptStep(sessionID)
 	promptID := nextPromptID()
-	a.beginACPTurn(c, promptID, false, ids, stepBefore)
+	since := a.beginACPTurn(c, promptID, false, ids, stepBefore)
 
-	run := &acpTurnRun{l: l, c: c, m: m, promptID: promptID, stepBefore: stepBefore, sessionID: sessionID, ids: ids, batch: batch}
+	run := &acpTurnRun{l: l, c: c, m: m, promptID: promptID, stepBefore: stepBefore, sessionID: sessionID, since: since, ids: ids, batch: batch}
 	ch, err := m.Prompt(promptID, sessionID, text, run.confirm)
 	if err != nil {
-		return l.acpSendFailed(c, m, promptID, len(ids), err)
+		return l.acpSendFailed(c, m, sessionID, promptID, len(ids), err)
 	}
 	a.journal("conversation %s: acp turn started (conversation %s)", l.key, sessionID)
 
@@ -315,7 +320,7 @@ func (l *agentDelivery) acpStartFailed(c *conversation, err error) int {
 	}
 	a.journal("conversation %s: acp resume failed (%v)", l.key, contract.JournalCause(err.Error()))
 	// An MCP refusal names servers and files: its words say nothing of the model.
-	if !mcpconf.IsGlobalRefusal(err) && a.GaveUpOnModelGone(l.key, false, err.Error()) {
+	if !mcpconf.IsGlobalRefusal(err) && a.modelGone(l.key, false, err.Error()) {
 		return turnAbandon // model gone: the batch is dropped, not requeued
 	}
 	a.TurnFailed(l.key, false, err.Error())
@@ -323,12 +328,13 @@ func (l *agentDelivery) acpStartFailed(c *conversation, err error) int {
 }
 
 // acpSendFailed: `session/prompt` could not be sent.
-func (l *agentDelivery) acpSendFailed(c *conversation, m acpEngine, promptID int64, count int, err error) int {
+func (l *agentDelivery) acpSendFailed(c *conversation, m acpEngine, sessionID string, promptID int64, count int, err error) int {
 	a := l.tool
 	a.finishACPTurn(c, promptID)
+	closeACPSession(m, sessionID)
 	m.Close()
 	a.forgetACPEngine(c, m)
-	if a.GaveUpOnModelGone(l.key, false, err.Error()) {
+	if a.modelGone(l.key, false, err.Error()) {
 		a.journal("conversation %s: acp prompt send failed, model gone (%v), %d message(s) dropped", l.key, contract.JournalCause(err.Error()), count)
 		return turnAbandon
 	}
@@ -345,6 +351,7 @@ type acpTurnRun struct {
 	promptID   int64
 	stepBefore int
 	sessionID  string
+	since      string
 	ids        []string
 	batch      []entry
 	seenEntry  atomic.Bool
@@ -392,7 +399,7 @@ func (r *acpTurnRun) settle(ch <-chan acpPromptResponse) {
 	r.l.releaseInFlight(r.batch)
 	a.noteACPTokens(r.c, resp.Usage)
 	a.noteModel(r.c)
-	a.journal("conversation %s: acp turn completed (conversation %s, %s)", r.l.key, r.sessionID, a.saidReply(r.c, resp.Text))
+	a.journal("conversation %s: acp turn completed (conversation %s, %s)", r.l.key, r.sessionID, a.saidReplyFrom(r.since, resp.Text))
 }
 
 func (r *acpTurnRun) failed(err error, replaces bool) {
@@ -420,7 +427,7 @@ func (r *acpTurnRun) failed(err error, replaces bool) {
 		l.releaseInFlight(r.batch)
 		return
 	}
-	if a.GaveUpOnModelGone(l.key, false, err.Error()) {
+	if a.modelGone(l.key, false, err.Error()) {
 		a.journal("conversation %s: acp turn failed, model gone (conversation %s), %d message(s) dropped: %v",
 			l.key, r.sessionID, len(r.ids), contract.JournalCause(err.Error()))
 		l.releaseInFlight(r.batch)

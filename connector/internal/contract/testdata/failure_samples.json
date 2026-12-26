@@ -139,9 +139,85 @@
     "origin": "repository",
     "message": "Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day"
   },
+  "gemini-auth-required": {
+    "origin": "composed",
+    "message": "Authentication required for Gemini CLI"
+  },
+  "gemini-capacity-exhausted": {
+    "origin": "composed",
+    "message": "MODEL_CAPACITY_EXHAUSTED: no capacity available"
+  },
+  "gemini-creds-expired": {
+    "origin": "composed",
+    "message": "OAuth credentials expired"
+  },
+  "gemini-exhausted-capacity": {
+    "origin": "composed",
+    "message": "You have exhausted your capacity on this model"
+  },
+  "gemini-invalid-grant": {
+    "origin": "composed",
+    "message": "OAuth error: invalid_grant (Token has been expired or revoked)"
+  },
+  "gemini-login": {
+    "origin": "composed",
+    "message": "Please log in again to continue"
+  },
+  "gemini-model-not-found": {
+    "origin": "composed",
+    "message": "API error: model_not_found"
+  },
+  "gemini-model-not-found-text": {
+    "origin": "composed",
+    "message": "Model not found for this endpoint"
+  },
+  "gemini-model-not-supported": {
+    "origin": "composed",
+    "message": "Requested model is not supported"
+  },
+  "gemini-model-unavailable": {
+    "origin": "composed",
+    "message": "Model unavailable for this account"
+  },
+  "gemini-model-unavailable-code": {
+    "origin": "composed",
+    "message": "Error code: model_unavailable"
+  },
+  "gemini-oauth-expired": {
+    "origin": "composed",
+    "message": "OAuth token expired, please sign in again"
+  },
   "gemini-rate-limit": {
     "origin": "repository",
     "message": "status 429 rate limit"
+  },
+  "gemini-reauth": {
+    "origin": "composed",
+    "message": "Please re-authenticate your Google account"
+  },
+  "gemini-signin": {
+    "origin": "composed",
+    "message": "Please sign in again"
+  },
+  "gemini-token-expired": {
+    "origin": "composed",
+    "message": "Google token expired"
+  },
+  "gemini-token-has-expired": {
+    "origin": "composed",
+    "message": "Token has expired or been revoked"
+  },
+  "gemini-unauthenticated": {
+    "origin": "composed",
+    "message": "UNAUTHENTICATED: invalid authentication credentials"
+  },
+  "gemini-unknown-model-id": {
+    "origin": "repository",
+    "message": "Unknown model ID: modele-inconnu"
+  },
+  "gemini-unsupported-model": {
+    "origin": "composed",
+    "message": "Unsupported model requested"
   },
   "gemini-usage-limit": {
     "origin": "composed",

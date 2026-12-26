@@ -149,6 +149,17 @@ func TestTranscriptBackgroundKind(t *testing.T) {
 			want: bgKindSubagent,
 		},
 		{
+			name: "completed subagent before schedule timer",
+			lines: []string{
+				`{"step_index":1,"type":"USER_INPUT"}`,
+				`{"step_index":2,"type":"PLANNER_RESPONSE","tool_calls":[{"name":"invoke_subagent"}]}`,
+				`{"step_index":3,"type":"TOOL_RESPONSE"}`,
+				`{"step_index":4,"type":"PLANNER_RESPONSE","tool_calls":[{"name":"schedule"}]}`,
+				`{"step_index":5,"type":"PLANNER_RESPONSE","tool_calls":[]}`,
+			},
+			want: bgKindTimer,
+		},
+		{
 			name: "plain response resets after previous turn",
 			lines: []string{
 				`{"step_index":1,"type":"PLANNER_RESPONSE","tool_calls":[{"name":"run_command"}]}`,
