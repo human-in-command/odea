@@ -82,6 +82,25 @@ test('circuitRibbonOf clips branch ends flush on the trunk edge without square o
   assert.deepEqual(radial.slice(0, 6).map((v) => Math.round(v)), [1, 0, 1, 0, 0, 1]);
 });
 
+test('circuitRibbonOf assigns per-segment normals across 45-degree bends and drops collapsed micro-stubs', () => {
+  const bent = circuitRibbonOf([{ x: 0, z: 0 }, { x: 20, z: 0 }, { x: 40, z: 20 }], 4, 1.3);
+  for (let i = 0; i < 12; i += 2) {
+    assert.ok(Math.abs(bent.perp[i]) < 1e-6 && Math.abs(bent.perp[i + 1] + 1) < 1e-6, 'first segment keeps constant (0, -1) perp');
+  }
+  const s2 = Math.SQRT1_2;
+  for (let i = 12; i < 24; i += 2) {
+    assert.ok(Math.abs(bent.perp[i] - s2) < 1e-6 && Math.abs(bent.perp[i + 1] + s2) < 1e-6, '45-deg segment keeps constant (s2, -s2) perp');
+  }
+  const trunks = [{ a: { x: 0, z: -20 }, b: { x: 0, z: 20 }, width: 8 }, { a: { x: 7, z: -20 }, b: { x: 7, z: 20 }, width: 8 }];
+  assert.equal(circuitRibbonOf([{ x: 0, z: 0 }, { x: 7, z: 0 }], 4, 1.3, trunks).points.length, 0, 'collapsed bridge micro-stub omitted');
+  const cornerTrunks = [{ a: { x: 11, z: 0 }, b: { x: 22, z: 11 }, width: 7.5 }];
+  const edge = circuitRibbonOf([{ x: 0, z: 0 }, { x: 11, z: 0 }], 5, 1.3, cornerTrunks);
+  const maxX = Math.max(...edge.points.filter((_, idx) => idx % 3 === 0));
+  assert.ok(maxX >= 8.4, `corner pullback stays attached to segment start without air gap (maxX=${maxX})`);
+  const atHub = circuitRibbonOf([{ x: 0, z: 0 }, { x: 11, z: 0 }], 5, 1.3, cornerTrunks, [{ x: 11, z: 0 }]);
+  assert.equal(Math.max(...atHub.points.filter((_, idx) => idx % 3 === 0)), 11, 'track entering a via hub runs all the way into the hub');
+});
+
 const plots = [{ repo: 'a', x: -260, z: 120, R: 150 }, { repo: 'b', x: 260, z: 120, R: 150 }];
 const towers = [['a1', -300, 80], ['a2', -220, 80], ['a3', -260, 190], ['a4', -340, 150], ['b1', 220, 90], ['b2', 300, 160], ['b3', 250, 200]]
   .map(([id, x, z]) => ({ id, x, z, r: 12, repo: id[0] })).concat({ id: 'me', x: 0, z: 0, r: CIRCUIT_HUMAN, repo: '' });

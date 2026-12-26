@@ -76,6 +76,11 @@ export function circuitHumanPolicy({ isMe, invite, teammate, online, picked, nea
   return { forced, named, datasetCircuit, rank };
 }
 
+/** @param {number} ringRadius @param {number} dist @param {number} tan @param {number} height @param {number} minUp @param {number} pad */
+export function threadClearancePx(ringRadius, dist, tan, height, minUp, pad) {
+  return Math.max(minUp, ringRadius * (height / 2) / (Math.max(1, dist) * tan) + pad);
+}
+
 /**
  * @param {boolean} dim @param {'working'|'rest'|'hibernated'} state @param {string|undefined} motionSign
  * @param {{far: number, still: number}} weights

@@ -6,6 +6,7 @@ export const circuitSeating = (launched) => ({ crossing: 150, orders: launched <
 export const CIRCUIT_GROUNDS = { clear: 210, behind: 130, plate: 105 };
 export const CIRCUIT_HUMAN = 19;
 export const CIRCUIT_SPREAD = 1.14;
+export const CIRCUIT_VIA = { out: 4.8, in: 2.9, hole: 3.1 };
 
 /** @param {number} way the pointer's forward on the thread (-1 back, 0 at rest, 1 set forward by a hover) @param {number} heat the activity of the last hour */
 export const trackLift = (way, heat) => (way > 0 ? 0.55 : 0.45 * heat);
@@ -31,7 +32,7 @@ export function circuitShownTracks(tracks, ends, seen) {
 /** @typedef {{x: number, z: number}} At */
 /** @typedef {{a: At, b: At, width: number}} SegmentRef */
 
-const KEY_PREC = 1000, PERP_PREC = 20, MIN_SEG = 0.4;
+const KEY_PREC = 1000, PERP_PREC = 20, MIN_SEG = 1.8;
 
 /** @param {At} a @param {At} b */
 function canonicalLine(a, b) {
@@ -99,12 +100,12 @@ export function dedupeTrackWays(items) {
         if (cur.length && Math.hypot(cur[cur.length - 1].x - p0.x, cur[cur.length - 1].z - p0.z) < 0.05) {
           cur.push(p1);
         } else {
-          if (cur.length >= 2) ways.push(cur);
+          if (cur.length >= 2 && (cur.length > 2 || Math.hypot(cur[1].x - cur[0].x, cur[1].z - cur[0].z) >= MIN_SEG)) ways.push(cur);
           cur = [p0, p1];
         }
       }
     }
-    if (cur.length >= 2) ways.push(cur);
+    if (cur.length >= 2 && (cur.length > 2 || Math.hypot(cur[1].x - cur[0].x, cur[1].z - cur[0].z) >= MIN_SEG)) ways.push(cur);
     results.push({ item, ways, claimed, idx });
   }
   return results.sort((a, b) => a.idx - b.idx).map(({ item, ways, claimed: c }) => ({ item, ways, claimed: c }));
@@ -130,47 +131,59 @@ function junctionOffsets(pEnd, u, n, rb, segLen, trunks) {
     let dotU = u.x * nx + u.z * nz;
     if (dotU < 0) { nx = -nx; nz = -nz; dotU = -dotU; }
     if (dotU < 0.25 || dotU <= bestAbs) continue;
-    const dotN = n.x * nx + n.z * nz, rt = seg.width / 2;
+    const dotN = n.x * nx + n.z * nz, dotT = n.x * tx + n.z * tz, uDotT = u.x * tx + u.z * tz, rt = seg.width / 2;
     const cap = Math.min(segLen * 0.9, seg.width * 1.5);
-    const clampS = (/** @type {number} */ s) => Math.max(-cap, Math.min(0, s));
+    const clampSide = (/** @type {number} */ s, /** @type {number} */ side) => {
+      let c = Math.max(-cap, Math.min(0, s));
+      if (Math.abs(uDotT) > 1e-4) {
+        const at = proj + side * rb * dotT + c * uDotT;
+        if (at < -0.25) c = Math.max(-cap, Math.min(0, (-0.25 - proj - side * rb * dotT) / uDotT));
+        else if (at > len + 0.25) c = Math.max(-cap, Math.min(0, (len + 0.25 - proj - side * rb * dotT) / uDotT));
+      }
+      return c;
+    };
     bestAbs = dotU;
-    bestS = [clampS((-rt - rb * dotN) / dotU), clampS((-rt + rb * dotN) / dotU)];
+    bestS = [clampSide((-rt - rb * dotN) / dotU, 1), clampSide((-rt + rb * dotN) / dotU, -1)];
   }
   return bestS;
 }
 
 /**
- * @param {At[]} way @param {number} width @param {number} y @param {SegmentRef[]} [trunks]
+ * @param {At[]} way @param {number} width @param {number} y @param {SegmentRef[]} [trunks] @param {At[]} [hubs]
  * @returns {{points: number[], across: number[], perp: number[]}}
  */
-export function circuitRibbonOf(way, width, y, trunks = []) {
+export function circuitRibbonOf(way, width, y, trunks = [], hubs = []) {
   if (way.length < 2) return { points: [], across: [], perp: [] };
   const heading = way.slice(1).map((b, i) => {
     const a = way[i], d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
     return { x: (b.x - a.x) / d, z: (b.z - a.z) / d, len: d };
   });
   const rb = width / 2;
-  /** @type {Array<[number[], number[], number[]]>} */
+  /** @type {Array<[number[], number[]]>} */
   const sides = way.map((p, i) => {
     const u = heading[Math.max(0, i - 1)], v = heading[Math.min(heading.length - 1, i)];
     const nx = -(u.z + v.z), nz = u.x + v.x, l = Math.hypot(nx, nz) || 1;
     const k = rb / Math.max(0.7, (nx * -u.z + nz * u.x) / l) / l;
-    return [[p.x + nx * k, p.z + nz * k], [p.x - nx * k, p.z - nz * k], [-nx / l, -nz / l]];
+    return [[p.x + nx * k, p.z + nz * k], [p.x - nx * k, p.z - nz * k]];
   });
   if (trunks.length) {
+    const atHub = (/** @type {At} */ p) => hubs.some((h) => Math.hypot(h.x - p.x, h.z - p.z) < 0.5);
     const own = new Set();
     for (let i = 1; i < way.length; i++) own.add(`${way[i - 1].x.toFixed(1)},${way[i - 1].z.toFixed(1)}|${way[i].x.toFixed(1)},${way[i].z.toFixed(1)}`);
     const others = trunks.filter((s) => !own.has(`${s.a.x.toFixed(1)},${s.a.z.toFixed(1)}|${s.b.x.toFixed(1)},${s.b.z.toFixed(1)}`)
       && !own.has(`${s.b.x.toFixed(1)},${s.b.z.toFixed(1)}|${s.a.x.toFixed(1)},${s.a.z.toFixed(1)}`));
     const hEnd = heading[heading.length - 1], nEnd = { x: -hEnd.z, z: hEnd.x };
-    const [sL, sR] = junctionOffsets(way[way.length - 1], hEnd, nEnd, rb, hEnd.len, others);
+    let [sL, sR] = atHub(way[way.length - 1]) ? [0, 0] : junctionOffsets(way[way.length - 1], hEnd, nEnd, rb, hEnd.len, others);
+    const hStart = heading[0], uStart = { x: -hStart.x, z: -hStart.z }, nStart = { x: -hStart.z, z: hStart.x };
+    let [bL, bR] = atHub(way[0]) ? [0, 0] : junctionOffsets(way[0], uStart, nStart, rb, hStart.len, others);
+    if (way.length === 2 && (-bL - sL >= hStart.len - 1.5 || -bR - sR >= hStart.len - 1.5)) {
+      return { points: [], across: [], perp: [] };
+    }
     if (sL < 0 || sR < 0) {
       const last = sides[sides.length - 1];
       last[0] = [last[0][0] + hEnd.x * sL, last[0][1] + hEnd.z * sL];
       last[1] = [last[1][0] + hEnd.x * sR, last[1][1] + hEnd.z * sR];
     }
-    const hStart = heading[0], uStart = { x: -hStart.x, z: -hStart.z }, nStart = { x: -hStart.z, z: hStart.x };
-    const [bL, bR] = junctionOffsets(way[0], uStart, nStart, rb, hStart.len, others);
     if (bL < 0 || bR < 0) {
       const first = sides[0];
       first[0] = [first[0][0] + uStart.x * bL, first[0][1] + uStart.z * bL];
@@ -183,11 +196,11 @@ export function circuitRibbonOf(way, width, y, trunks = []) {
   const edgeVal = [-1, 1, -1, -1, 1, 1];
   for (let i = 1; i < sides.length; i++) {
     const four = [sides[i - 1][0], sides[i - 1][1], sides[i][0], sides[i][1]];
-    const perps = [sides[i - 1][2], sides[i - 1][2], sides[i][2], sides[i][2]];
+    const h = heading[i - 1], segPerp = [h.z, -h.x];
     [0, 1, 2, 2, 1, 3].forEach((k, idx) => {
       points.push(four[k][0], y, four[k][1]);
       across.push(edgeVal[idx]);
-      perp.push(perps[k][0], perps[k][1]);
+      perp.push(segPerp[0], segPerp[1]);
     });
   }
   return { points, across, perp };

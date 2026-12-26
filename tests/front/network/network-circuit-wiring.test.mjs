@@ -234,19 +234,29 @@ test('metallic chamfer shader binds aPerp and cameraPosition-reactive vView on t
     assert.ok(m.geometry.attributes.aPerp.array.some((v) => v !== 0), 'aPerp populated');
     assert.match(m.material.vertexShader, /cameraPosition/);
     assert.match(m.material.fragmentShader, /vView/);
+    assert.doesNotMatch(m.material.fragmentShader, /\bsin\s*\(/, 'smooth machined metal without periodic sin waves');
     assert.equal(m.material.uniforms.uShine.value, 1);
   }
   assert.ok(padMask && footMask, 'paper masks emitted beneath tower pads and human base');
   const pos = ringMesh.geometry.attributes.position.array;
   const radii = [];
   for (let i = 0; i < pos.length; i += 3) radii.push(Math.hypot(pos[i] - 50, pos[i + 2]));
-  assert.ok(Math.abs(Math.max(...radii) - 5.8) < 1e-4, `ring out ${Math.max(...radii)}`);
-  assert.ok(Math.abs(Math.min(...radii) - 3.8) < 1e-4, `ring in ${Math.min(...radii)}`);
+  assert.equal(pos.length, 48 * 6 * 3, '48-piece smooth via ring');
+  assert.ok(Math.abs(Math.max(...radii) - 4.8) < 1e-4, `ring out ${Math.max(...radii)}`);
+  assert.ok(Math.abs(Math.min(...radii) - 2.9) < 1e-4, `ring in ${Math.min(...radii)}`);
   const padPos = padMesh.geometry.attributes.position.array;
   const padRadii = [];
   for (let i = 0; i < padPos.length; i += 3) padRadii.push(Math.hypot(padPos[i], padPos[i + 2]));
   assert.ok(Math.abs(Math.min(...padRadii) - 3.0) < 1e-4, `tower pad in ${Math.min(...padRadii)}`);
   assert.ok(padRadii.some((r) => Math.abs(r - 5.8) < 1e-4), 'tower pad out 5.8');
+});
+
+test('threadClearancePx keeps overview offset and clears zoomed via radius', async () => {
+  const { threadClearancePx } = await load('network/network-circuit-names-pure.js');
+  const tan = Math.tan(9 * Math.PI / 180);
+  assert.equal(threadClearancePx(4.8, 2400, tan, 900, 13, 6), 13);
+  const zoomed = threadClearancePx(4.8, 300, tan, 900, 13, 6);
+  assert.ok(zoomed > 48 && zoomed < 56, `zoomed clearance ${zoomed}`);
 });
 
 test('Circuit teammates and guests pass anti-collision and offline teammates hide under 600 px', () => {

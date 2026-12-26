@@ -1,6 +1,6 @@
 import { CITY_CLOSE_PX } from './network-labels-pure.js';
-import { circuitHumanPolicy, circuitNameRank, circuitNamed, circuitOnImage, circuitSignOpacity, circuitSignPx, humanGround, pinnedShare } from './network-circuit-names-pure.js';
-import { CIRCUIT_HUMAN } from './network-circuit-tracks-pure.js';
+import { circuitHumanPolicy, circuitNameRank, circuitNamed, circuitOnImage, circuitSignOpacity, circuitSignPx, humanGround, pinnedShare, threadClearancePx } from './network-circuit-names-pure.js';
+import { CIRCUIT_HUMAN, CIRCUIT_VIA } from './network-circuit-tracks-pure.js';
 import { theHuman } from './network-city-rings.js';
 import { G5, columnHead } from './network-g5-measures-pure.js';
 import { graph } from './network-graph.js';
@@ -139,7 +139,9 @@ export function resolveCircuitNames(pending, width, height, hover, plates) {
       kind = tower.state === 'working' ? 'working' : n.__head && n.__rank > 0 ? 'lead' : tower.state;
       sayState(p.el, n);
     } else {
-      radius = THREAD_HEAD * (height / 2) / (Math.max(1, at.set(n.x, n.y, n.z).distanceTo(cam.position)) * tan);
+      const dist = Math.max(1, at.set(n.x, n.y, n.z).distanceTo(cam.position));
+      radius = THREAD_HEAD * (height / 2) / (dist * tan);
+      y = p.ny - threadClearancePx(CIRCUIT_VIA.out, dist, tan, height, THREAD_UP, 6);
       kind = g.cityGoldIds?.has(p.key) ? 'human' : 'thread';
     }
     p.el.dataset.circuit = humanPolicy ? humanPolicy.datasetCircuit : kind;
