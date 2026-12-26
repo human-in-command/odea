@@ -53,10 +53,26 @@ func sameQuestion(a, b *string) bool {
 }
 
 // DeckWaits says whose move each deck waits for and how many decisions it asks, for many
-// decks at once: one read of their blocks and open remarks, then the rules of the domain. filed tells which decks the
-// reader has filed as they stand: a deck re-delivered after filing is not filed. Decks that
-// cannot wait for anyone are not read.
+// decks at once: one bulk read, then the domain rules. filed marks decks filed as they stand.
 func (s *Service) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[int64]bool, read map[int64]domain.Deck) (map[int64]domain.DeckWait, error) {
+	return s.deckWaits(ctx, decks, filed, read, nil)
+}
+
+// DeckTurns says whose move each deck waits for, for many decks at once, reusing the
+// filed flags, versions read and answered decks the caller already loaded.
+func (s *Service) DeckTurns(ctx context.Context, decks []domain.Deck, filed map[int64]bool, read map[int64]domain.Deck, answered map[int64]bool) (map[int64]domain.DeckTurn, error) {
+	waits, err := s.deckWaits(ctx, decks, filed, read, answered)
+	if err != nil {
+		return nil, err
+	}
+	turns := make(map[int64]domain.DeckTurn, len(waits))
+	for id, wait := range waits {
+		turns[id] = wait.Turn
+	}
+	return turns, nil
+}
+
+func (s *Service) deckWaits(ctx context.Context, decks []domain.Deck, filed map[int64]bool, read map[int64]domain.Deck, answered map[int64]bool) (map[int64]domain.DeckWait, error) {
 	out := make(map[int64]domain.DeckWait, len(decks))
 	var reads []domain.Deck
 	for _, dk := range decks {
@@ -82,10 +98,12 @@ func (s *Service) DeckWaits(ctx context.Context, decks []domain.Deck, filed map[
 			return nil, err
 		}
 	}
-	answered := map[int64]bool{}
-	if len(read) > 0 {
-		if answered, err = s.stores.Decks.AnsweredDecks(ctx, slices.Collect(maps.Keys(read))); err != nil {
-			return nil, err
+	if answered == nil {
+		answered = map[int64]bool{}
+		if len(read) > 0 {
+			if answered, err = s.stores.Decks.AnsweredDecks(ctx, slices.Collect(maps.Keys(read))); err != nil {
+				return nil, err
+			}
 		}
 	}
 	shown := make(map[int64]domain.Deck, len(reads))
