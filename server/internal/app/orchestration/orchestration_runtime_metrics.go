@@ -448,13 +448,9 @@ func (s *Service) recordAutoHandoffRefusalForError(ctx context.Context, sessionI
 	var guardUntil *time.Time
 	var refusal *domain.Refusal
 	if errors.As(err, &refusal) && refusal.Code == apiv3.CodeHandoffInProgress {
-		if dec, cErr := s.handoffReturnCooldown(ctx, sessionID, triggerContext, triggerThreshold); cErr == nil && !dec.Until.IsZero() {
-			if dec.Active {
-				u := dec.Until
-				guardUntil = &u
-			} else if !now.Before(dec.Until) {
-				return
-			}
+		if dec, cErr := s.handoffReturnCooldown(ctx, sessionID, triggerContext, triggerThreshold); cErr == nil && dec.Active && !dec.Until.IsZero() {
+			u := dec.Until
+			guardUntil = &u
 		}
 	}
 	s.recordAutoHandoffRefusalUntil(ctx, sessionID, domain.AutoHandoffRefusalUntil(now, autoHandoffRefusalCooldown, guardUntil), now)

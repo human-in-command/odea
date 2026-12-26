@@ -7,6 +7,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 type returnGuardEphemeral struct {
@@ -133,6 +134,22 @@ func TestAutoHandoffReturnCooldownLightStartVsLoop(t *testing.T) {
 		ack := pushMetric(t, h, machActor, 165000, 200000, "fill", "ok")
 		if ack.AutoHandoffTriggered {
 			t.Fatal("cumulative/failed low readings must not count as a light start")
+		}
+	})
+
+	t.Run("expired post-return guard with handoff_in_progress refusal records normal cooldown", func(t *testing.T) {
+		t.Parallel()
+		h, clk, _ := setupReturnGuardHarness(t, doneAt, retAt)
+		later := retAt.Add(3 * time.Hour)
+		clk.now = later
+		ctxUsed, thresh := 165000, 160000
+		err := domain.Conflict(apiv3.CodeHandoffInProgress, "Session already has an active handoff in progress.", "Wait.")
+		h.svc.recordAutoHandoffRefusalForError(h.ctx, h.sess.ID, &ctxUsed, &thresh, err, later)
+		if !h.svc.isAutoHandoffRefusalOnCooldown(h.ctx, h.sess.ID, later.Add(14*time.Minute)) {
+			t.Fatal("expected normal 15m refusal cooldown to stay active at +14m after guard expired")
+		}
+		if h.svc.isAutoHandoffRefusalOnCooldown(h.ctx, h.sess.ID, later.Add(15*time.Minute)) {
+			t.Fatal("expected normal 15m refusal cooldown to expire at +15m")
 		}
 	})
 }
