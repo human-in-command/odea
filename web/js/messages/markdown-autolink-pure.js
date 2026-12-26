@@ -68,8 +68,6 @@ function trimTrailingUrlPunct(raw) {
 }
 
 /**
- * Splits plain text into literal segments and autolinked bare http(s) URLs.
- *
  * @param {string} text
  * @param {string} [origin]
  * @returns {AutolinkSegment[]}
