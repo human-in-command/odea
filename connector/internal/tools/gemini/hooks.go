@@ -48,6 +48,7 @@ func GeminiHooks(bin string) []hooks.Hook {
 	b := hooks.Quote(bin) + " shim " + Tool + " "
 	return []hooks.Hook{
 		{Event: "PreToolUse", Matcher: "run_command", Command: b + "pre-tool", Timeout: geminiHookTimeout},
+		{Event: "PreInvocation", Command: b + "before-invocation", Timeout: geminiHookTimeout},
 		{Event: "PostInvocation", Command: b + "after-invocation", Timeout: geminiHookTimeout},
 	}
 }

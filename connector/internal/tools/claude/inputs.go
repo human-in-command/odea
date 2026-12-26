@@ -30,11 +30,20 @@ func (c *Claude) noteEntered(key string, files []string) {
 		return
 	}
 	c.emu.Lock()
-	defer c.emu.Unlock()
 	if c.entered == nil {
 		c.entered = map[string][]string{}
 	}
 	c.entered[key] = append(c.entered[key], idents...)
+	c.emu.Unlock()
+	if l, ok := c.deliveries.ByKey(key).(*claudeDelivery); ok {
+		l.notifyEntry()
+	}
+}
+
+func (c *Claude) hasEntered(key string) bool {
+	c.emu.Lock()
+	defer c.emu.Unlock()
+	return len(c.entered[key]) > 0
 }
 
 // takeEntered: the identifiers (file names) that entered since the last call.
@@ -46,21 +55,46 @@ func (c *Claude) takeEntered(key string) []string {
 	return out
 }
 
+func (l *claudeDelivery) SetOnEntry(fn func()) {
+	hasQueued := l.tool.hasEntered(l.key)
+	l.mu.Lock()
+	l.onEntry = fn
+	hasEntered := hasQueued || len(l.directs) > 0
+	l.mu.Unlock()
+	if fn != nil && hasEntered {
+		fn()
+	}
+}
+
+func (l *claudeDelivery) notifyEntry() {
+	l.mu.Lock()
+	fn := l.onEntry
+	l.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
 // noteDelivered: `id` went into the channel (direct) or waits on the machine.
 func (l *claudeDelivery) noteDelivered(id string, direct bool) {
 	if id == "" {
 		return
 	}
 	l.mu.Lock()
-	defer l.mu.Unlock()
 	if direct {
 		l.directs = append(l.directs, id)
+		fn := l.onEntry
+		l.mu.Unlock()
+		if fn != nil {
+			fn()
+		}
 		return
 	}
 	if l.expectedSet == nil {
 		l.expectedSet = map[string]string{}
 	}
 	l.expectedSet[state.Safe(id)] = id
+	l.mu.Unlock()
 }
 
 // Entered: the messages that entered the session since the last call

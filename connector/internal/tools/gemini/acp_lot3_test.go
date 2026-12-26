@@ -88,6 +88,14 @@ func TestPostInvocationDoesNotAckNewSteeredPromptBeforeFirstStep(t *testing.T) {
 	if ent := liv.(contract.Entered).Entered(); len(ent) != 0 {
 		t.Fatalf("stale PostInvocation prematurely acked new prompt messages: %v", ent)
 	}
+	out.Reset()
+	a.Run("before-invocation", []byte(`{"conversationId":"`+convID+`","invocationNum":1}`), []string{"ODEA_GEMINI_JOB=" + job}, svc, &out, &errB)
+	if strings.TrimSpace(out.String()) != "{}" {
+		t.Fatalf("stale PreInvocation injected into replaced prompt: %q", out.String())
+	}
+	if ent := liv.(contract.Entered).Entered(); len(ent) != 0 {
+		t.Fatalf("stale PreInvocation prematurely acked new prompt messages: %v", ent)
+	}
 
 	// Once P2 writes step 5, PostInvocation acknowledges m-new and injects m-queued.
 	if err := os.WriteFile(path, []byte(

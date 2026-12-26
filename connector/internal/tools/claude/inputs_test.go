@@ -47,3 +47,37 @@ func TestInputsAtTurnEnd(t *testing.T) {
 		t.Fatalf("tour en échec, entré quand même : %v", e)
 	}
 }
+
+func TestClaudeDeliverySetOnEntryWakesOnDirectAndQueuedEntry(t *testing.T) {
+	b := newBench(t)
+	key := "cse_onentry1"
+	b.known("job-oe", key, t.TempDir())
+	l := b.delivery(key, filepath.Join(t.TempDir(), "morte.sock"))
+	b.c.deliveries.Keep(key, l)
+	defer l.Close()
+
+	calls := 0
+	l.SetOnEntry(func() { calls++ })
+	if calls != 0 {
+		t.Fatalf("unexpected initial callback: %d", calls)
+	}
+
+	l.noteDelivered("direct-1", true)
+	if calls != 1 {
+		t.Fatalf("expected direct noteDelivered to wake onEntry, got %d", calls)
+	}
+	l.noteDelivered("queued-1", false)
+	if calls != 1 {
+		t.Fatalf("expected non-direct noteDelivered not to wake onEntry, got %d", calls)
+	}
+	b.c.noteEntered(key, []string{"1700000000-0001-agora-queued-1.msg"})
+	if calls != 2 {
+		t.Fatalf("expected noteEntered to wake onEntry, got %d", calls)
+	}
+
+	calls2 := 0
+	l.SetOnEntry(func() { calls2++ })
+	if calls2 != 1 {
+		t.Fatalf("expected SetOnEntry to fire for buffered entries, got %d", calls2)
+	}
+}
