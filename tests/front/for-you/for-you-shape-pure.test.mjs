@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ROW_RADIUS, cardHeight, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize, stackedLayout, STACK_TOP,
-  CAROUSEL_END_KEY, CAROUSEL_LARGE_PX, CAROUSEL_PEEK_LIMIT, CAROUSEL_WIDE_PX,
+  CAROUSEL_END_KEY, CAROUSEL_LARGE_PX, CAROUSEL_PAST_SIDE, CAROUSEL_PEEK_LIMIT, CAROUSEL_WIDE_PX, CAROUSEL_XL_PX,
   carouselBand, carouselBounds, carouselHistoryRows, carouselInitialKey, carouselPeekItems,
   carouselPeekPose, carouselPendingRows, carouselPosition, carouselStepKey, carouselTrackRows,
   carouselViewMode, isCarouselPendingKind,
@@ -190,10 +190,17 @@ test('carouselTrackRows builds linear chronological track, bounds, linear edges,
   assert.deepEqual(carouselPeekItems(five, 'q1', 'narrow').map((p) => [p.slot, p.side, p.row.key]), [[1, 'stack', 'q2'], [2, 'stack', 'q3']]);
   assert.deepEqual(carouselPeekItems(five, 'q3', 'narrow').map((p) => [p.slot, p.side, p.row.key]), [[-1, 'stack', 'q2']]);
 
-  assert.deepEqual([carouselBand(1440), carouselBand(1024), carouselBand(768)], ['wide', 'medium', 'narrow']);
+  assert.deepEqual([carouselBand(1600), carouselBand(1440), carouselBand(1024), carouselBand(768)], ['xl', 'wide', 'medium', 'narrow']);
   assert.equal(CAROUSEL_WIDE_PX, 900);
   assert.equal(CAROUSEL_LARGE_PX, 1200);
-  assert.equal(CAROUSEL_PEEK_LIMIT, 2);
+  assert.equal(CAROUSEL_XL_PX, 1520);
+  assert.equal(CAROUSEL_PEEK_LIMIT, 3);
+
+  const seven = [{ key: 'p0', kind: 'past' }, ...five, { key: 'q4', kind: 'waiting' }];
+  assert.deepEqual(carouselPeekItems(seven, 'q1', 'xl').map((p) => [p.slot, p.depth, p.row.key]),
+    [[-3, 3, 'p0'], [-2, 2, 'p1'], [-1, 1, 'p2'], [1, 1, 'q2'], [2, 2, 'q3'], [3, 3, 'q4']]);
+  const xl3 = carouselPeekPose(3, 1600);
+  assert.ok(xl3.band === 'xl' && xl3.scale === 0.65 && xl3.opacity === 0.18 && xl3.x > 460);
 
   const w1 = carouselPeekPose(1, 1440);
   const w2 = carouselPeekPose(2, 1440);
@@ -205,6 +212,15 @@ test('carouselTrackRows builds linear chronological track, bounds, linear edges,
   assert.ok(m1.band === 'medium' && m1.x > 0 && m1.scale === 0.87);
   const n1 = carouselPeekPose(1, 390);
   assert.ok(n1.band === 'narrow' && n1.x === 0 && n1.y > 0);
+
+  assert.equal(CAROUSEL_PAST_SIDE, -1);
+  assert.equal(atStart.nearPastEdge, true);
+  assert.equal(atEnd.nearPastEdge, true);
+  const reversed = carouselTrackRows(rows, 1);
+  assert.deepEqual(reversed.map((r) => r.key), ['q2', 'q1', 'p2', 'p1']);
+  assert.equal(carouselInitialKey(reversed, 1), 'q1');
+  const revBounds = carouselBounds(reversed, 'p1', 1);
+  assert.deepEqual([revBounds.index, revBounds.hasNext, revBounds.atPast, revBounds.awayFromPresent, revBounds.nearPastEdge], [3, false, true, 2, true]);
 
   assert.equal(carouselViewMode('decisions', 0), 'decisions');
   assert.equal(carouselViewMode('decisions', 2), 'decisions');

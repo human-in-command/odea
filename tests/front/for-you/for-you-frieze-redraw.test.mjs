@@ -182,3 +182,68 @@ test('remounting mountFrieze after clear(el) replaces old .pt-stack and stale pe
     ptState.current = null;
   }
 });
+
+test('attachAuxNav preserves .pt-fr-open on pastCard and pastEntryCard (deck) in carousel and History list', async () => {
+  const navigated = [];
+  const saved = { location: globalThis.location, history: globalThis.history, dispatchEvent: globalThis.dispatchEvent };
+  globalThis.location = { pathname: '/', search: '', hash: '' };
+  globalThis.history = {
+    pushState: (_s, _t, p) => navigated.push(String(p)),
+    replaceState: (_s, _t, p) => navigated.push(String(p)),
+  };
+  globalThis.dispatchEvent = () => true;
+  const savedFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    items: [{
+      request_id: 21, thread_id: 7, thread_subject: 'Fil question', author_handle: 'a@b',
+      content: '**Question tranchée ?**\nDétail.', options: ['Oui', 'Non'], answer_options: [0],
+      answered_at: '2026-12-25T10:00:00Z', answered_by_name: 'Louis',
+      created_at: '2026-12-25T09:00:00Z', waiting: false, all_spaces: false, spaces: null,
+    }],
+    entries: [{
+      kind: 'deck', id: 9, sub_state: 'decide', outcome: 'answered', title: 'Revue doc',
+      summary: 'Résumé document.', actor_session_role: 'Arch', thread_id: 12, thread_subject: 'Architecture',
+      deck_round: 1, deck_blocks_total: 2, deck_blocks_decided: 2,
+      created_at: '2026-12-25T08:00:00Z', decided_at: '2026-12-25T11:00:00Z', all_spaces: false, spaces: null,
+    }],
+    refs: {},
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  try {
+    const { layout, main } = makeMount();
+    ptState.data = { questions: [], decks: [] };
+    ptState.order = [];
+    mountFrieze(layout, true);
+    await new Promise((r) => setTimeout(r, 15));
+
+    openRow('e-deck-9');
+    const deckCard = main.querySelector('.p2-carousel-stage .pt-fr-past-entry');
+    assert.ok(deckCard, 'deck pastEntryCard opens in carousel');
+    const topOpen = deckCard.querySelector('.pt-actions .pt-fr-open');
+    const bodyOpen = deckCard.querySelector('.pt-cbody .pt-fr-open-doc');
+    assert.ok(topOpen, 'top bar keeps .pt-fr-open after attachAuxNav in carousel');
+    assert.ok(bodyOpen, 'deck pastEntryCard includes visible body CTA .pt-fr-open-doc');
+    assert.ok(deckCard.querySelector('.pt-actions .prec') && deckCard.querySelector('.pt-actions .suiv'));
+    topOpen.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(navigated.at(-1), '/threads/12/doc/t9');
+    bodyOpen.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(navigated.at(-1), '/threads/12/doc/t9');
+
+    main.querySelector('.p2-hist-btn').dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    const qRow = [...main.querySelectorAll('.p2-hist-row')].find((r) => r.textContent.includes('Fil question'));
+    assert.ok(qRow, 'question row appears in History list');
+    qRow.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    const pastQ = main.querySelector('.p2-carousel-stage .pt-fr-past');
+    assert.ok(pastQ.querySelector('.pt-actions .p2-back-list'), 'History mode keeps back-to-list button');
+    const qOpen = pastQ.querySelector('.pt-actions .pt-fr-open');
+    assert.ok(qOpen, 'History mode preserves .pt-fr-open alongside back-to-list');
+    qOpen.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.equal(navigated.at(-1), '/threads/7#m21');
+  } finally {
+    forgetFrieze();
+    ptState.data = null;
+    globalThis.fetch = savedFetch;
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
+    }
+  }
+});

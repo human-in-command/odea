@@ -173,7 +173,10 @@ function pastEntryCard(entry) {
     h('div', { class: 'pt-cbody pt-qtext deplie' },
       entry.summary ? h('div', { class: 'pt-fr-entry-summary' }, renderText(entry.summary)) : null,
       facts.length ? h('dl', { class: 'pt-fr-facts' + (isYou ? ' by-you' : '') }, facts.map(([label, val]) =>
-        h('div', { class: 'pt-fr-fact' }, h('dt', { text: label }), h('dd', { text: val })))) : null));
+        h('div', { class: 'pt-fr-fact' }, h('dt', { text: label }), h('dd', { text: val })))) : null,
+      entry.kind === 'deck' && target ? h('div', { class: 'pt-fr-deck-cta' },
+        h('button', { class: 'btn primary pt-fr-open-doc', type: 'button', text: target.label,
+          onclick: () => navigate(target.path) })) : null));
 }
 
 /** @param {HistoryItem | HistoryEntry} item */

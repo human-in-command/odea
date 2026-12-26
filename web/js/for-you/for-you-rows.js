@@ -222,8 +222,9 @@ function syncPeekNode(node, row, slot, width) {
  * @param {{ row: Row, slot: number, side: string }[]} items
  * @param {number} width
  * @param {(key: string) => void} onOpen
+ * @param {boolean} [animateNew]
  */
-export function reconcilePeeks(container, items, width, onOpen) {
+export function reconcilePeeks(container, items, width, onOpen, animateNew = false) {
   const existing = /** @type {HTMLButtonElement[]} */ ([...container.children]);
   /** @type {Map<string, HTMLButtonElement>} */
   const byId = new Map();
@@ -240,7 +241,14 @@ export function reconcilePeeks(container, items, width, onOpen) {
     const id = `${item.row.key}:${item.side}`;
     const reused = byId.get(id);
     if (reused) syncPeekNode(reused, item.row, item.slot, width);
-    else container.appendChild(buildPeekNode(item.row, item.slot, width, onOpen));
+    else {
+      const created = buildPeekNode(item.row, item.slot, width, onOpen);
+      if (animateNew) {
+        created.classList.add('p2-peek-appear');
+        created.addEventListener('animationend', () => created.classList.remove('p2-peek-appear'), { once: true });
+      }
+      container.appendChild(created);
+    }
   }
 }
 
@@ -325,12 +333,21 @@ export function buildHistoryNodes({ pendingCount, laterIds, doneCount, histRows,
  *   onBack: () => void, onOpen: (key: string) => void, onMove: (step: number) => void }} nav
  */
 export function attachAuxNav(card, row, { inCarousel, hasPrev, hasNext, histPast, onBack, onOpen, onMove }) {
-  for (const old of card.querySelectorAll(':scope > .pt-actions')) old.remove();
+  /** @type {Element[]} */
+  const kept = [];
+  for (const old of card.querySelectorAll(':scope > .pt-actions')) {
+    for (const child of [...old.children]) {
+      if (!child.classList.contains('p2-back-list') && !child.classList.contains('prec') && !child.classList.contains('suiv')) {
+        kept.push(child);
+      }
+    }
+    old.remove();
+  }
   if (row.kind === 'past' && !inCarousel) {
     const idx = histPast.findIndex((r) => r.key === row.key);
     const prev = idx > 0 ? histPast[idx - 1] : null;
     const next = idx >= 0 && idx + 1 < histPast.length ? histPast[idx + 1] : null;
-    card.appendChild(h('div', { class: 'pt-actions' },
+    card.appendChild(h('div', { class: 'pt-actions' }, ...kept,
       h('button', { class: 'pt-g p2-back-list', type: 'button', onclick: onBack }, h('span', { text: tp('te.back_list') })),
       h('button', { class: 'pt-g prec', type: 'button', disabled: !prev || null, onclick: () => { if (prev) onOpen(prev.key); } },
         h('span', { text: tp('visio.prev_img') })),
@@ -338,7 +355,7 @@ export function attachAuxNav(card, row, { inCarousel, hasPrev, hasNext, histPast
         h('span', { text: t('pt.next_card') }))));
     return;
   }
-  card.appendChild(h('div', { class: 'pt-actions' },
+  card.appendChild(h('div', { class: 'pt-actions' }, ...kept,
     h('button', { class: 'pt-g prec', type: 'button', disabled: !hasPrev || null, onclick: () => onMove(-1) },
       h('span', { text: tp('visio.prev_img') })),
     h('button', { class: 'pt-g suiv', type: 'button', disabled: !hasNext || null, onclick: () => onMove(1) },
@@ -382,6 +399,26 @@ export function bindCarouselGestures(stage, onMove) {
     if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.3) onMove(dx < 0 ? 1 : -1);
   }, { passive: true });
   stage.addEventListener('pointercancel', () => { ptrStart = null; }, { passive: true });
+}
+
+/** @returns {boolean} */
+export function hasCardDraft() {
+  const card = $('#view-pourtoi .pt-stack .pt-card.above');
+  if (!card) return false;
+  const fields = /** @type {HTMLInputElement[]} */ ([...card.querySelectorAll('textarea, input[type="text"], input[type="checkbox"]')]);
+  return fields.some((f) => (f.type === 'checkbox' ? f.checked : !!(f.value && f.value.trim())) || f === document.activeElement);
+}
+
+/** @param {Row} row */
+export function sysSectionOf(row) {
+  const target = row.target ? $(`#view-pourtoi ${row.target}`) : null;
+  return target && target.closest('.pt-steps > *, .pt-sides > *, .pt-main > .pt-assemblages, .pt-main > .pt-pinv-list');
+}
+
+/** @param {HTMLElement} node */
+export function unshowSysSection(node) {
+  node.classList.remove('pt-fr-shown', 'pt-oc', 'p2-card');
+  for (const nav of node.querySelectorAll(':scope > .p2-sys-nav')) nav.remove();
 }
 
 /**

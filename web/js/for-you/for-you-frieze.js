@@ -12,13 +12,13 @@ import { drawCard } from './for-you-card.js';
 import { dressCard, warmImages } from './for-you-card-dress.js';
 import {
   applyNavEnter, attachAuxNav, bindCarouselGestures, buildHistoryNodes, buildSystemRows,
-  createLaterUndo, reconcilePeeks, syncEndCardSlot, syncFailureBanner, syncOutsideFilter,
-  syncPastSlot, syncSysNav, syncToolsUI,
+  createLaterUndo, hasCardDraft, reconcilePeeks, syncEndCardSlot, syncFailureBanner,
+  syncOutsideFilter, syncPastSlot, syncSysNav, syncToolsUI, sysSectionOf, unshowSysSection,
 } from './for-you-rows.js';
 import { halt } from './for-you-motion.js';
 import { drawFilter } from './for-you-filter.js';
 import {
-  CAROUSEL_END_KEY, carouselBounds, carouselHistoryRows, carouselInitialKey, carouselPeekItems,
+  CAROUSEL_END_KEY, CAROUSEL_PAST_SIDE, carouselBounds, carouselHistoryRows, carouselInitialKey, carouselPeekItems,
   carouselPendingRows, carouselPosition, carouselStepKey, carouselTrackRows, carouselViewMode,
   isCarouselPendingKind,
 } from './for-you-shape-pure.js';
@@ -43,6 +43,7 @@ const view = {
   head: /** @type {HTMLElement | null} */ (null), historyBox: /** @type {HTMLElement | null} */ (null),
   histBtn: /** @type {HTMLButtonElement | null} */ (null), presentBtn: /** @type {HTMLButtonElement | null} */ (null),
   reading: false, again: false, epoch: 0, leaving: false, moving: false, navDir: /** @type {-1 | 0 | 1} */ (0),
+  leaveTimer: /** @type {ReturnType<typeof setTimeout> | null} */ (null),
   peeksSig: '', historySig: '', endSig: '', waitingSig: '',
   failed: /** @type {Parameters<typeof import('../core/core.js').errorBox>[0] | null} */ (null),
 };
@@ -50,6 +51,7 @@ const view = {
 const viewportWidth = () => document.documentElement?.clientWidth || window.innerWidth || 1280;
 const activeMode = () => carouselViewMode(view.mode, view.pending.length);
 const stageConnected = () => !!view.stage && (view.stage.isConnected ?? !!view.stage.closest?.('#view-pourtoi'));
+const clearLeaveTimer = () => { if (view.leaveTimer) { clearTimeout(view.leaveTimer); view.leaveTimer = null; } view.leaving = false; };
 
 /** @param {'first' | 'older' | 'newer'} side */
 async function read(side) {
@@ -81,7 +83,7 @@ async function read(side) {
       const hist = carouselHistoryRows(view.rows);
       const atHist = hist.findIndex((r) => r.key === view.openedHistory);
       const atEdge = view.openedHistory ? (atHist >= 0 && hist.length - atHist < NEAR_ROWS)
-        : (activeMode() === 'decisions' && carouselBounds(view.track, view.selected).index <= 3);
+        : (activeMode() === 'decisions' && carouselBounds(view.track, view.selected).nearPastEdge);
       if (atEdge) read('older');
     }
   }
@@ -100,6 +102,7 @@ export function wholeTitle(usual, decisions) {
 
 export function forgetFrieze() {
   halt();
+  clearLeaveTimer();
   laterUndo.clear();
   const zone = view.stage && $('.pt-stack', view.stage);
   if (zone && view.stage?.parentElement) { zone.remove(); view.stage.before(zone); }
@@ -150,13 +153,6 @@ function buildRows() {
   }, (group) => tp(`frise.group_${group}`));
 }
 
-function drafting() {
-  const card = $('#view-pourtoi .pt-stack .pt-card.above');
-  if (!card) return false;
-  const fields = /** @type {HTMLInputElement[]} */ ([...card.querySelectorAll('textarea, input[type="text"], input[type="checkbox"]')]);
-  return fields.some((f) => (f.type === 'checkbox' ? f.checked : !!(f.value && f.value.trim())) || f === document.activeElement);
-}
-
 function shownRows() {
   const all = buildRows();
   const gone = view.project === REQUESTS ? !requestCount(all)
@@ -164,7 +160,7 @@ function shownRows() {
   if (view.project && gone) view.project = null;
   const rows = filterRows(all, view.project);
   if (rows.some((r) => r.key === view.selected)) return rows;
-  const kept = permissions.kept(view.selected) || (drafting() && all.find((r) => r.key === view.selected));
+  const kept = permissions.kept(view.selected) || (hasCardDraft() && all.find((r) => r.key === view.selected));
   return kept ? [kept, ...rows] : rows;
 }
 
@@ -172,17 +168,28 @@ function ensureSelected() {
   if (view.openedHistory && view.rows.some((r) => r.key === view.openedHistory)) return;
   view.openedHistory = null;
   if (view.track.some((r) => r.key === view.selected) || permissions.kept(view.selected)) return;
+  if (view.selected === CAROUSEL_END_KEY && view.pending.length > 0) {
+    view.navDir = /** @type {-1 | 1} */ (-CAROUSEL_PAST_SIDE);
+  }
   const openKey = openingKey(view.rows);
   view.selected = openKey && view.pending.some((r) => r.key === openKey) ? openKey : carouselInitialKey(view.track);
 }
 
 /** @param {number} wait @param {() => void} after */
-export const deferLeave = (wait, after) => { view.leaving = true; setTimeout(() => { view.leaving = false; after(); }, wait); };
+export const deferLeave = (wait, after) => {
+  clearLeaveTimer();
+  view.leaving = true;
+  view.leaveTimer = setTimeout(() => { view.leaving = false; view.leaveTimer = null; after(); }, wait);
+};
 
 /** @param {import('./for-you-sections-pure.js').Question | null} q @param {import('./for-you-shared.js').QuestionSettlement | null} [settlement] */
 export function settleQuestion(q, settlement = null) {
   if (q && settlement) view.history = recordSettledQuestion(view.history, q, settlement);
-  if (q && view.selected === `q${q.request_id}`) view.selected = null;
+  if (q && view.selected === `q${q.request_id}`) {
+    openCard()?.classList.add('p2-card-validated');
+    view.selected = null;
+    view.navDir = /** @type {-1 | 1} */ (-CAROUSEL_PAST_SIDE);
+  }
 }
 function drawHead() {
   if (!view.head) return;
@@ -247,8 +254,9 @@ function renderPeeks(mode) {
     [slot, side, row.key, row.kind, row.by || '', row.subject, row.author, row.answer || '', row.title, row.color || ''])]);
   view.stage.dataset.depth = String(maxDepth);
   if (sig === view.peeksSig) return;
+  const hadPeeks = view.peeksSig !== '';
   view.peeksSig = sig;
-  reconcilePeeks(view.peeks, items, width, openRow);
+  reconcilePeeks(view.peeks, items, width, openRow, hadPeeks);
 }
 
 /** @param {'decisions' | 'history'} mode */
@@ -292,27 +300,13 @@ function openHistoryRow(key) {
     openRow(key);
     return;
   }
-  view.mode = 'history';
-  view.openedHistory = key;
-  view.selected = key;
-  update();
-}
-
-/** @param {Row} row */
-function sectionOf(row) {
-  const target = row.target ? $(`#view-pourtoi ${row.target}`) : null;
-  return target && target.closest('.pt-steps > *, .pt-sides > *, .pt-main > .pt-assemblages, .pt-main > .pt-pinv-list');
-}
-
-function unshow(/** @type {HTMLElement} */ node) {
-  node.classList.remove('pt-fr-shown', 'pt-oc', 'p2-card');
-  for (const nav of node.querySelectorAll(':scope > .p2-sys-nav')) nav.remove();
+  view.mode = 'history'; view.openedHistory = key; view.selected = key; update();
 }
 
 function openCard() {
-  return $('#view-pourtoi .p2-carousel-stage > .pt-fr-past')
-    || $('#view-pourtoi .p2-carousel-stage > .pt-fr-perm')
-    || $('#view-pourtoi .p2-carousel-stage > .p2-end-card')
+  return $('#view-pourtoi .p2-carousel-stage .pt-fr-past')
+    || $('#view-pourtoi .p2-carousel-stage .pt-fr-perm')
+    || $('#view-pourtoi .p2-carousel-stage .p2-end-card')
     || $('#view-pourtoi .pt-fr-shown')
     || $('#view-pourtoi .pt-stack:not([hidden]) .pt-card.above');
 }
@@ -369,8 +363,8 @@ function showSelected(mode) {
     : mode === 'decisions'
       ? (view.track.find((r) => r.key === view.selected) || permissions.kept(view.selected) || view.track[0])
       : undefined;
-  const section = row && row.kind === 'system' ? sectionOf(row) : null;
-  for (const old of main.querySelectorAll('.pt-fr-shown')) if (old !== section) unshow(/** @type {HTMLElement} */ (old));
+  const section = row && row.kind === 'system' ? sysSectionOf(row) : null;
+  for (const old of main.querySelectorAll('.pt-fr-shown')) if (old !== section) unshowSysSection(/** @type {HTMLElement} */ (old));
   if (!row) {
     for (const old of stage.querySelectorAll(':scope > .pt-fr-past, :scope > .p2-end-card')) old.remove();
     view.endSig = '';
@@ -423,7 +417,7 @@ function update() {
   renderHistory(mode);
   showSelected(mode);
   laterUndo.paint();
-  if (mode === 'decisions' && !view.openedHistory && carouselBounds(view.track, view.selected).index <= 3
+  if (mode === 'decisions' && !view.openedHistory && carouselBounds(view.track, view.selected).nearPastEdge
     && view.history.next && !view.reading && stageConnected()) {
     read('older');
   }
@@ -448,19 +442,21 @@ export function followingRow(rid) {
 
 /** @param {string} key @param {number} [wait] */
 export function leaveFor(key, wait = 0) {
+  clearLeaveTimer();
   view.leaving = true;
-  const go = () => { view.leaving = false; openRow(key); ptState.callbacks.ptUpdateOnPlace?.(); };
-  if (wait) setTimeout(go, wait);
+  const go = () => { view.leaving = false; view.leaveTimer = null; openRow(key); ptState.callbacks.ptUpdateOnPlace?.(); };
+  if (wait) view.leaveTimer = setTimeout(go, wait);
   else go();
 }
 
 /** @param {string} key @param {-1 | 0 | 1} [dir] */
 export function openRow(key, dir = 0) {
+  clearLeaveTimer();
   const row = view.track.find((r) => r.key === key) || view.rows.find((r) => r.key === key);
   if (!row || row.kind === 'head') return;
   if (key !== view.selected) laterUndo.consumeOpening(true);
   if (row.kind === 'later') { openHistoryRow(key); return; }
-  const section = row.kind === 'system' ? sectionOf(row) : null;
+  const section = row.kind === 'system' ? sysSectionOf(row) : null;
   if (row.kind === 'system' && !section) {
     const target = row.target ? $(`#view-pourtoi ${row.target}`) : null;
     if (target) {
@@ -500,14 +496,9 @@ function followTop() {
   update();
 }
 
-export function followPile() {
-  if (view.stage && !view.moving && !view.leaving) followTop();
-}
+export function followPile() { if (view.stage && !view.moving && !view.leaving) followTop(); }
 
-export function travelPile(/** @type {() => void} */ after) {
-  after();
-  if (view.stage) followTop();
-}
+export function travelPile(/** @type {() => void} */ after) { after(); if (view.stage) followTop(); }
 
 /** @param {number} step */
 export function move(step) {
@@ -548,7 +539,7 @@ export function mountFrieze(layout, arriving = false) {
   const main = $('.pt-main', layout);
   const zone = main && $('.pt-stack', main);
   if (!main || !zone) return;
-  if (arriving && !drafting()) {
+  if (arriving && !hasCardDraft()) {
     view.mode = 'decisions';
     view.openedHistory = null;
     const open = view.pending.find((r) => r.key === view.selected);

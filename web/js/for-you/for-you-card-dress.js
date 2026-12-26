@@ -97,7 +97,7 @@ function markFinalQuestion(card) {
 function columns(card) {
   let scrollBody = $(':scope > .p2-scroll-body', card);
   let text = $('.pt-oc-text', scrollBody || card);
-  let side = $('.pt-oc-side', scrollBody || card);
+  let side = $('.pt-oc-side', card);
   if (!text) {
     scrollBody = h('div', { class: 'p2-scroll-body' });
     text = h('div', { class: 'pt-oc-text' });
@@ -109,9 +109,9 @@ function columns(card) {
     }
     text.appendChild(h('div', { class: 'p2-reading-fade', 'aria-hidden': 'true' }));
     scrollBody.append(text);
-    if (side && side.children.length) scrollBody.append(side);
-    else side = null;
     card.append(scrollBody);
+    if (side && side.children.length) card.append(side);
+    else side = null;
   }
   const title = $('.pt-ctitle', card);
   if (title && title.parentElement !== text) text.prepend(title);
