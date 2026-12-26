@@ -19,7 +19,7 @@ Each place answers one question. Put a piece of information where its question i
 
 - The code says what happens, and the tests check it.
 - The documentation keeps what the code does not say: why, how to use it, how to work.
-- Lists, such as commands and error codes, come from the code. They are never written by hand. Generating them is planned in [#2354](https://github.com/human-in-command/odea/issues/2354).
+- Lists, such as commands, models, tested tool versions, design tokens, and error codes, come from the code (`python3 tools/gen_ref_docs.py write`, checked in CI). They are never written by hand.
 
 ## Rules for Agents
 

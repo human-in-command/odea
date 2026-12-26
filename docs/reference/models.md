@@ -1,6 +1,6 @@
 # Models and Levels
 
-Odea picks a model by level: `basic` (monitoring, triage, simple checks, fixing an identified bug, implementing a clear and bounded spec in 1–3 files, docs, targeted tests, read-only audits), `standard`, `advanced`, `expert` or `max`. One JSON file per tool says which models serve which level. This guide explains how to change them. How a model is then chosen is in [architecture.md](architecture.md).
+Odea picks a model by level: `basic` (monitoring, triage, simple checks, fixing an identified bug, implementing a clear and bounded spec in 1–3 files, docs, targeted tests, read-only audits), `standard`, `advanced`, `expert` or `max`. One JSON file per tool says which models serve which level. This guide explains how to change them; the shipped tools, providers, level grids, and canonical models are listed in [models-catalog.md](models-catalog.md). How a model is then chosen is in [architecture.md](architecture.md).
 
 Three sources, line by line, the first one winning:
 
