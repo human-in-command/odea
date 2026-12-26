@@ -167,7 +167,7 @@ func TestAutomaticAnswerSending(t *testing.T) {
 	// The memory decision source reads the card as automatic.
 	decisionStatus := func() apiv3.AutoAnswerStatus {
 		t.Helper()
-		records, err := postgres.NewMemoryDecisionsRepo(pool).ListDecisionRecords(ctx, memoryports.DecisionFilter{ViewerUserID: userID, ViewerAgentID: agentID, Limit: 100})
+		records, err := postgres.NewMemoryDecisionsRepo(pool, domain.SecretKeyRing{}).ListDecisionRecords(ctx, memoryports.DecisionFilter{ViewerUserID: userID, ViewerAgentID: agentID, Limit: 100})
 		if err != nil {
 			t.Fatalf("decisions: %v", err)
 		}

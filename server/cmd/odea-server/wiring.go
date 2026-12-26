@@ -211,7 +211,7 @@ type repositories struct {
 	memorySearch   *postgres.MemorySearchRepo
 }
 
-func newRepositories(pool *pgxpool.Pool) repositories {
+func newRepositories(pool *pgxpool.Pool, secretKeys domain.SecretKeyRing) repositories {
 	return repositories{
 		txMgr:          postgres.NewTxManager(pool),
 		auth:           postgres.NewAuthRepo(pool),
@@ -228,8 +228,8 @@ func newRepositories(pool *pgxpool.Pool) repositories {
 		worker:         postgres.NewWorkerRepo(pool),
 		incident:       postgres.NewIncidentRepo(pool),
 		conduct:        postgres.NewConductRepo(pool),
-		decisions:      postgres.NewMemoryDecisionsRepo(pool),
-		memorySearch:   postgres.NewMemorySearchRepo(pool),
+		decisions:      postgres.NewMemoryDecisionsRepo(pool, secretKeys),
+		memorySearch:   postgres.NewMemorySearchRepo(pool, secretKeys),
 	}
 }
 
@@ -392,12 +392,12 @@ func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clo
 	if err != nil {
 		return nil, nil, err
 	}
-	repos := newRepositories(pool)
-	objStore, err := openObjectStore(ctx, cfg, logger, cleanups)
+	secretKeys, err := loadSecretKeys(cfg, logger)
 	if err != nil {
 		return nil, nil, err
 	}
-	secretKeys, err := loadSecretKeys(cfg, logger)
+	repos := newRepositories(pool, secretKeys)
+	objStore, err := openObjectStore(ctx, cfg, logger, cleanups)
 	if err != nil {
 		return nil, nil, err
 	}

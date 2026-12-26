@@ -1,8 +1,10 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,14 +17,15 @@ import (
 
 // MemorySearchRepo finds threads, messages and documents by their words.
 type MemorySearchRepo struct {
-	pool *pgxpool.Pool
+	pool       *pgxpool.Pool
+	secretKeys domain.SecretKeyRing
 }
 
 var _ memoryports.SearchStore = (*MemorySearchRepo)(nil)
 
 // NewMemorySearchRepo creates a MemorySearchRepo bound to pool.
-func NewMemorySearchRepo(pool *pgxpool.Pool) *MemorySearchRepo {
-	return &MemorySearchRepo{pool: pool}
+func NewMemorySearchRepo(pool *pgxpool.Pool, secretKeys domain.SecretKeyRing) *MemorySearchRepo {
+	return &MemorySearchRepo{pool: pool, secretKeys: secretKeys}
 }
 
 // The branches below share their first arguments: $1 the threads, $2 the
@@ -33,7 +36,9 @@ const memorySearchFirstTermArg = 7
 // memorySearchReads lists the threads searched with the caller's read point,
 // chosen among its participations as FindParticipant does.
 const memorySearchReads = `
-	SELECT t.id AS thread_id, t.subject, t.last_activity_at, COALESCE(p.reads_from, 0) AS reads_from
+	SELECT t.id AS thread_id, t.subject, t.content_key_id AS thread_key_id,
+	       COALESCE(t.owner_user_id, 0) AS owner_user_id, COALESCE(t.team_id, 0) AS team_id,
+	       t.last_activity_at, COALESCE(p.reads_from, 0) AS reads_from
 	FROM threads t
 	LEFT JOIN LATERAL (
 		SELECT tp.reads_from
@@ -51,7 +56,9 @@ const memorySearchReads = `
 // memorySearchJoinable lists the threads open to all the session is not in. An
 // archived thread takes no new participant.
 const memorySearchJoinable = `
-	SELECT t.id AS thread_id, t.subject, t.last_activity_at, 0::bigint AS reads_from
+	SELECT t.id AS thread_id, t.subject, t.content_key_id AS thread_key_id,
+	       COALESCE(t.owner_user_id, 0) AS owner_user_id, COALESCE(t.team_id, 0) AS team_id,
+	       t.last_activity_at, 0::bigint AS reads_from
 	FROM threads t
 	WHERE t.id = ANY($1::bigint[])
 	  AND ($2::bigint = 0 OR t.id = $2)
@@ -68,37 +75,39 @@ const memorySearchJoinable = `
 // it; the counts show it in every thread that carries it.
 const (
 	memorySearchOneLink = `
-		SELECT DISTINCT ON (dt.deck_id) dt.deck_id, s.thread_id, s.subject
+		SELECT DISTINCT ON (dt.deck_id) dt.deck_id, s.thread_id, s.subject, s.thread_key_id, s.last_activity_at
 		FROM deck_threads dt JOIN searched s ON s.thread_id = dt.thread_id
 		ORDER BY dt.deck_id, dt.is_origin DESC, dt.thread_id`
 	memorySearchEveryLink = `
-		SELECT dt.deck_id, s.thread_id, s.subject
+		SELECT dt.deck_id, s.thread_id, s.subject, s.thread_key_id, s.last_activity_at
 		FROM deck_threads dt JOIN searched s ON s.thread_id = dt.thread_id`
 )
 
 func memorySearchThreadsSQL(match string) string {
 	return `
-	SELECT 'thread'::text AS kind, t.id, s.thread_id, s.subject,
+	SELECT 'thread'::text AS kind, t.id, s.thread_id, s.subject, s.thread_key_id,
 	       date_trunc('milliseconds', t.last_activity_at) AS at, t.created_by AS author,
 	       ''::text AS title,
 	       concat_ws(' — ', NULLIF(t.goal, ''), NULLIF(t.conclusion, ''), t.subject) AS body,
 	       ''::text AS deck_state
 	FROM searched s
 	JOIN threads t ON t.id = s.thread_id
-	WHERE (t.search_vector || to_tsvector('agora_search', COALESCE(t.conclusion, ''))) @@ ` + match + `
+	WHERE t.content_key_id IS NULL
+	  AND (t.search_vector || to_tsvector('agora_search', COALESCE(t.conclusion, ''))) @@ ` + match + `
 	  AND (NOT $5::boolean OR t.created_session = ANY($6::bigint[]))`
 }
 
 func memorySearchMessagesSQL(match string) string {
 	return `
-	SELECT 'message'::text AS kind, m.id, s.thread_id, s.subject,
+	SELECT 'message'::text AS kind, m.id, s.thread_id, s.subject, s.thread_key_id,
 	       date_trunc('milliseconds', m.created_at) AS at, m.author_agent AS author,
 	       ''::text AS title,
 	       concat_ws(' — ', NULLIF(m.summary, ''), m.content) AS body,
 	       ''::text AS deck_state
 	FROM searched s
 	JOIN messages m ON m.thread_id = s.thread_id AND m.id >= s.reads_from
-	WHERE m.search_vector @@ ` + match + `
+	WHERE m.content_key_id IS NULL
+	  AND m.search_vector @@ ` + match + `
 	  AND m.kind <> 'system'
 	  AND m.deleted_at IS NULL
 	  AND m.archived_at IS NULL
@@ -107,7 +116,7 @@ func memorySearchMessagesSQL(match string) string {
 
 func memorySearchDocumentsSQL(match, links string) string {
 	return `
-	SELECT 'document'::text AS kind, dk.id, link.thread_id, link.subject,
+	SELECT 'document'::text AS kind, dk.id, link.thread_id, link.subject, link.thread_key_id,
 	       date_trunc('milliseconds', COALESCE(
 	           (SELECT max(b.updated_at) FROM blocks b WHERE b.deck_id = dk.id AND b.archived_at IS NULL),
 	           dk.created_at)) AS at,
@@ -118,7 +127,7 @@ func memorySearchDocumentsSQL(match, links string) string {
 	LEFT JOIN (
 		SELECT DISTINCT ON (b.deck_id) b.deck_id, concat_ws(' — ', b.content, b.caption) AS body
 		FROM blocks b
-		WHERE b.archived_at IS NULL AND b.search_vector @@ ` + match + `
+		WHERE b.archived_at IS NULL AND b.content_key_id IS NULL AND b.search_vector @@ ` + match + `
 		ORDER BY b.deck_id, b.position, b.id
 	) hit ON hit.deck_id = dk.id
 	WHERE (hit.deck_id IS NOT NULL OR to_tsvector('agora_search', dk.title) @@ ` + match + `)
@@ -175,7 +184,7 @@ func (r *MemorySearchRepo) FindMatches(ctx context.Context, scope memoryports.Se
 	args = append(args, beforeAt, beforeKind, beforeID, query.Limit)
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, fmt.Sprintf(`
 		WITH searched AS (%s)
-		SELECT f.kind, f.id, f.thread_id, f.subject, f.at, COALESCE(f.author, 0), f.title, f.body, f.deck_state
+		SELECT f.kind, f.id, f.thread_id, f.subject, f.thread_key_id, f.at, COALESCE(f.author, 0), f.title, f.body, f.deck_state
 		FROM (%s) f
 		WHERE $%d::timestamptz IS NULL
 		   OR (f.at, f.kind COLLATE "C", f.id) < ($%d::timestamptz, $%d::text COLLATE "C", $%d::bigint)
@@ -186,14 +195,26 @@ func (r *MemorySearchRepo) FindMatches(ctx context.Context, scope memoryports.Se
 	}
 	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.MemoryMatch, error) {
 		var m domain.MemoryMatch
-		err := row.Scan(&m.Kind, &m.ID, &m.ThreadID, &m.ThreadSubject, &m.At, &m.AuthorAgentID,
-			&m.Title, &m.Text, &m.DeckState)
-		return m, err
+		var threadKeyID *string
+		if err := row.Scan(&m.Kind, &m.ID, &m.ThreadID, &m.ThreadSubject, &threadKeyID, &m.At, &m.AuthorAgentID,
+			&m.Title, &m.Text, &m.DeckState); err != nil {
+			return m, err
+		}
+		subject, err := domain.ReadStoredContent(r.secretKeys, domain.ThreadContentScope("threads", "subject", m.ThreadID), threadKeyID, m.ThreadSubject)
+		if err != nil {
+			return m, err
+		}
+		m.ThreadSubject = subject
+		return m, nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("search memory: %w", err)
 	}
-	return found, nil
+	encrypted, err := r.findEncryptedMatches(ctx, scope, query)
+	if err != nil {
+		return nil, err
+	}
+	return mergeMemoryMatches(found, encrypted, query.Limit), nil
 }
 
 // CountJoinable implements memoryports.SearchStore.
@@ -203,25 +224,70 @@ func (r *MemorySearchRepo) CountJoinable(ctx context.Context, scope memoryports.
 	if !ok || branches == "" {
 		return nil, nil
 	}
-	args = append(args, query.Limit)
+	plainArgs := args[memorySearchFirstTermArg-1:]
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, fmt.Sprintf(`
 		WITH searched AS (%s)
-		SELECT s.thread_id, s.subject, count(*)
+		SELECT s.thread_id, s.subject, s.thread_key_id, s.last_activity_at, count(*)
 		FROM (%s) f
 		JOIN searched s ON s.thread_id = f.thread_id
-		GROUP BY s.thread_id, s.subject, s.last_activity_at
-		ORDER BY s.last_activity_at DESC, s.thread_id DESC
-		LIMIT $%d`, memorySearchJoinable, branches, len(args)), args...)
+		GROUP BY s.thread_id, s.subject, s.thread_key_id, s.last_activity_at
+		ORDER BY s.last_activity_at DESC, s.thread_id DESC`, memorySearchJoinable, branches), args...)
 	if err != nil {
 		return nil, fmt.Errorf("count joinable matches: %w", err)
 	}
-	counted, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.MemoryJoinable, error) {
-		var j domain.MemoryJoinable
-		err := row.Scan(&j.ThreadID, &j.Subject, &j.Matches)
-		return j, err
-	})
-	if err != nil {
+	byThread := map[int64]*joinableThreadStat{}
+	for rows.Next() {
+		var (
+			st          joinableThreadStat
+			threadKeyID *string
+		)
+		if err := rows.Scan(&st.threadID, &st.subject, &threadKeyID, &st.lastActivityAt, &st.matches); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("count joinable matches: %w", err)
+		}
+		subject, err := domain.ReadStoredContent(r.secretKeys, domain.ThreadContentScope("threads", "subject", st.threadID), threadKeyID, st.subject)
+		if err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("count joinable matches: %w", err)
+		}
+		st.subject = subject
+		cp := st
+		byThread[st.threadID] = &cp
+	}
+	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("count joinable matches: %w", err)
+	}
+	encStats, err := r.countEncryptedJoinable(ctx, scope, query, match, plainArgs)
+	if err != nil {
+		return nil, err
+	}
+	for tid, st := range encStats {
+		if existing, ok := byThread[tid]; ok {
+			existing.matches += st.matches
+		} else {
+			byThread[tid] = st
+		}
+	}
+	all := make([]*joinableThreadStat, 0, len(byThread))
+	for _, st := range byThread {
+		all = append(all, st)
+	}
+	slices.SortFunc(all, func(a, b *joinableThreadStat) int {
+		return cmp.Or(
+			b.lastActivityAt.Compare(a.lastActivityAt),
+			cmp.Compare(b.threadID, a.threadID),
+		)
+	})
+	if len(all) > query.Limit {
+		all = all[:query.Limit]
+	}
+	counted := make([]domain.MemoryJoinable, 0, len(all))
+	for _, st := range all {
+		counted = append(counted, domain.MemoryJoinable{
+			ThreadID: st.threadID,
+			Subject:  st.subject,
+			Matches:  st.matches,
+		})
 	}
 	return counted, nil
 }
@@ -232,13 +298,18 @@ func (r *MemorySearchRepo) ThreadSubjects(ctx context.Context, threadIDs []int64
 	var (
 		id      int64
 		subject string
+		keyID   *string
 	)
-	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `SELECT id, subject FROM threads WHERE id = ANY($1::bigint[])`, threadIDs)
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `SELECT id, subject, content_key_id FROM threads WHERE id = ANY($1::bigint[])`, threadIDs)
 	if err != nil {
 		return nil, fmt.Errorf("thread subjects: %w", err)
 	}
-	if _, err := pgx.ForEachRow(rows, []any{&id, &subject}, func() error {
-		out[id] = subject
+	if _, err := pgx.ForEachRow(rows, []any{&id, &subject, &keyID}, func() error {
+		plain, err := domain.ReadStoredContent(r.secretKeys, domain.ThreadContentScope("threads", "subject", id), keyID, subject)
+		if err != nil {
+			return err
+		}
+		out[id] = plain
 		return nil
 	}); err != nil {
 		return nil, fmt.Errorf("thread subjects: %w", err)

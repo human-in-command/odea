@@ -39,6 +39,7 @@ type W3Harness struct {
 	MachHeaders map[string]string
 	OwnerUserID int64
 	MachineID   int64
+	SecretKeys  domain.SecretKeyRing
 	Orch        *orchestrationapp.Service
 	Worker      *workerapp.Service
 	eph         httpapi.EphemeralStore
@@ -349,6 +350,9 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 	if err != nil {
 		t.Fatalf("secret key ring: %v", err)
 	}
+	if err := ring.AddKey("w3-former", bytes.Repeat([]byte{0x42}, domain.SecretKeySizeBytes), false); err != nil {
+		t.Fatalf("former secret key: %v", err)
+	}
 
 	authSvc := authapp.NewService(tx, authapp.Stores{
 		Users:           authRepo,
@@ -395,7 +399,7 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerapp.DefaultConfig())
 
-	memorySvc := memoryapp.NewService(msgSvc, memoryapp.NewDecisions(msgSvc, postgres.NewMemoryDecisionsRepo(pool)))
+	memorySvc := memoryapp.NewService(msgSvc, memoryapp.NewDecisions(msgSvc, postgres.NewMemoryDecisionsRepo(pool, ring)))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
 		Version:          "test-w3",
 		Clock:            clk,
@@ -413,7 +417,7 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 		Conduct:          conductRepo,
 		CommandUsage:     postgres.NewCommandUsageRepo(pool),
 		Memory:           memorySvc,
-		MemorySearch:     memoryapp.NewSearch(memorySvc, msgSvc, postgres.NewMemorySearchRepo(pool)),
+		MemorySearch:     memoryapp.NewSearch(memorySvc, msgSvc, postgres.NewMemorySearchRepo(pool, ring)),
 		PublicAgentNames: msgRepo,
 		EventBus:         bus,
 		Ephemeral:        eph,
@@ -430,6 +434,7 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 		Pool: pool, Clk: clk, Srv: srv, OpHeaders: opHeaders,
 		MachHeaders: machHeaders,
 		OwnerUserID: ownerUserID, MachineID: machineID,
-		Orch: orchSvc, Worker: workerSvc, eph: eph, Bus: bus,
+		SecretKeys:  ring,
+		Orch:        orchSvc, Worker: workerSvc, eph: eph, Bus: bus,
 	}
 }

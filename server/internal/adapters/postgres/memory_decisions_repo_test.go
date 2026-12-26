@@ -70,7 +70,7 @@ func TestMemoryDecisionsRepo(t *testing.T) {
 		}
 	}
 
-	repo := postgres.NewMemoryDecisionsRepo(pool)
+	repo := postgres.NewMemoryDecisionsRepo(pool, domain.SecretKeyRing{})
 	filter := memoryports.DecisionFilter{ViewerUserID: user.ID, ViewerAgentID: agent.ID, Limit: 1}
 	first, err := repo.ListDecisionRecords(ctx, filter)
 	if err != nil {

@@ -68,7 +68,7 @@ func TestAnsweredCardSearchIndexMigration000086(t *testing.T) {
 		t.Fatalf("the searched text changed for messages %v", differing)
 	}
 
-	repo := postgres.NewMemoryDecisionsRepo(pool)
+	repo := postgres.NewMemoryDecisionsRepo(pool, domain.SecretKeyRing{})
 	filter := memoryports.DecisionFilter{ViewerUserID: userID, ViewerAgentID: agentID, Limit: 10000}
 	for _, word := range words {
 		filter.Terms = []domain.MemorySearchTerm{{Words: []string{word}}}

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/domain"
 	"odea/server/internal/testhttp"
 	"odea/server/internal/testserver"
 	"odea/shared/apiv3"
@@ -293,5 +294,178 @@ func TestMemorySearchRefusalsIntegration(t *testing.T) {
 	// Whatever is typed is data for the search, never syntax.
 	for _, hostile := range []string{`a' | b:* & !c`, `x/'); DROP TABLE messages;--`, `a/b@c.go`, `\\ <-> "`} {
 		s.search(t, s.session, url.Values{"q": {"zebra " + hostile}})
+	}
+}
+
+func (s *memorySeed) keyRingFor(t *testing.T, keyID string) domain.SecretKeyRing {
+	t.Helper()
+	raw, ok := s.SecretKeys.Keys[keyID]
+	if !ok {
+		t.Fatalf("unknown test key %q", keyID)
+	}
+	ring, err := domain.NewSecretKeyRing(keyID, raw)
+	if err != nil {
+		t.Fatalf("NewSecretKeyRing(%q): %v", keyID, err)
+	}
+	return ring
+}
+
+func (s *memorySeed) encMessage(t *testing.T, threadID int64, keyID, content string, extraMarks ...int64) int64 {
+	t.Helper()
+	ring := s.keyRingFor(t, keyID)
+	scope := domain.OwnerSearchMarkScope(s.OwnerUserID)
+	sealed, err := domain.SealContent(ring, domain.ThreadContentScope("messages", "content", threadID), content)
+	if err != nil {
+		t.Fatalf("SealContent: %v", err)
+	}
+	marks, err := domain.SearchMarks(ring, scope, content)
+	if err != nil {
+		t.Fatalf("SearchMarks: %v", err)
+	}
+	marks = append(marks, extraMarks...)
+	s.at = s.at.Add(time.Minute)
+	return s.insert(t, `INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, content_key_id, search_marks, created_at)
+		VALUES ($1, $2, 'message', $3, $4, $5, $6, $7)`, threadID, s.OwnerUserID, s.agentID, sealed.Value, sealed.KeyID, marks, s.at)
+}
+
+func (s *memorySeed) encDocument(t *testing.T, threadID int64, keyID, title, state, content string) (deckID, blockID int64) {
+	t.Helper()
+	ring := s.keyRingFor(t, keyID)
+	scope := domain.OwnerSearchMarkScope(s.OwnerUserID)
+	sealed, err := domain.SealContent(ring, domain.ThreadContentScope("blocks", "content", threadID), content)
+	if err != nil {
+		t.Fatalf("SealContent(block): %v", err)
+	}
+	marks, err := domain.SearchMarks(ring, scope, content)
+	if err != nil {
+		t.Fatalf("SearchMarks(block): %v", err)
+	}
+	deckID = s.insert(t, `INSERT INTO decks (thread_id, title, owner_agent, state) VALUES ($1, $2, $3, $4)`,
+		threadID, title, s.agentID, state)
+	blockID = s.insert(t, `INSERT INTO blocks (deck_id, thread_id, position, type, content, content_key_id, search_marks, version, created_by, owner_agent, updated_by)
+		VALUES ($1, $2, 1, 'text', $3, $4, $5, 1, $6, $6, $6)`, deckID, threadID, sealed.Value, sealed.KeyID, marks, s.agentID)
+	return deckID, blockID
+}
+
+func (s *memorySeed) encDecision(t *testing.T, threadID int64, keyID, text string) int64 {
+	t.Helper()
+	ring := s.keyRingFor(t, keyID)
+	scope := domain.OwnerSearchMarkScope(s.OwnerUserID)
+	sealed, err := domain.SealContent(ring, domain.ThreadContentScope("decisions", "text", threadID), text)
+	if err != nil {
+		t.Fatalf("SealContent(decision): %v", err)
+	}
+	marks, err := domain.SearchMarks(ring, scope, text)
+	if err != nil {
+		t.Fatalf("SearchMarks(decision): %v", err)
+	}
+	s.at = s.at.Add(time.Minute)
+	return s.insert(t, `INSERT INTO decisions (thread_id, kind, text, content_key_id, search_marks, author_agent, created_at)
+		VALUES ($1, 'decision', $2, $3, $4, $5, $6)`, threadID, sealed.Value, sealed.KeyID, marks, s.agentID, s.at)
+}
+
+func TestMemorySearchEncryptedAndMixedIntegration(t *testing.T) {
+	s := seedMemorySearch(t)
+	ownerScope := domain.OwnerSearchMarkScope(s.OwnerUserID)
+	activeRing := s.keyRingFor(t, "w3-test")
+	zebraMarks, err := domain.SearchMarks(activeRing, ownerScope, "zebra")
+	if err != nil {
+		t.Fatalf("SearchMarks: %v", err)
+	}
+
+	before := s.encMessage(t, s.mine, "w3-former", "zebra before the read point")
+	visiblePlain := s.message(t, s.mine, "zebra plain visible")
+	visibleFormer := s.encMessage(t, s.mine, "w3-former", "Le ZÈBRA ancien en v1")
+	visibleActive := s.encMessage(t, s.mine, "w3-test", "zebra actif en v2")
+	s.encMessage(t, s.mine, "w3-test", "elephant collision candidate", zebraMarks...)
+	hidden := s.encMessage(t, s.mine, "w3-test", "zebra hidden")
+	deleted := s.encMessage(t, s.mine, "w3-test", "zebra deleted")
+	s.exec(t, `UPDATE messages SET archived_at = now() WHERE id = $1`, hidden)
+	s.exec(t, `UPDATE messages SET deleted_at = now(), deleted_reason = 'test' WHERE id = $1`, deleted)
+	s.exec(t, `UPDATE thread_participants SET reads_from = $1 WHERE thread_id = $2 AND agent_id = $3`, visiblePlain, s.mine, s.agentID)
+	openEnc := s.encMessage(t, s.open, "w3-test", "zebra open encrypted")
+	s.encMessage(t, s.open, "w3-test", "elephant open collision", zebraMarks...)
+	secretEnc := s.encMessage(t, s.invitation, "w3-former", "zebra invitation encrypted")
+
+	out, raw := s.search(t, s.session, url.Values{"q": {"zebra"}})
+	wantFound(t, "session mixed", out, apiv3.MemoryResultKindMessage, visibleActive, visibleFormer, visiblePlain)
+	if len(out.Joinable) != 1 || out.Joinable[0].ThreadID != s.open || out.Joinable[0].Matches != 1 {
+		t.Errorf("joinable = %+v, want open thread with 1 verified match", out.Joinable)
+	}
+	for _, leaked := range []string{"open encrypted", "invitation encrypted", "before the read point", "elephant"} {
+		if strings.Contains(raw, leaked) {
+			t.Errorf("answer leaked %q: %s", leaked, raw)
+		}
+	}
+
+	out, _ = s.search(t, s.OpHeaders, url.Values{"q": {"zebra"}})
+	wantFound(t, "human mixed", out, apiv3.MemoryResultKindMessage, secretEnc, openEnc, visibleActive, visibleFormer, visiblePlain, before)
+
+	sharedDoc, _ := s.encDocument(t, s.invitation, "w3-former", "Shared encrypted", "ready", "zebra in shared encrypted doc")
+	s.exec(t, `INSERT INTO deck_threads (deck_id, thread_id) VALUES ($1, $2)`, sharedDoc, s.mine)
+	draftDoc, _ := s.encDocument(t, s.mine, "w3-test", "Encrypted draft", "draft", "zebra in encrypted draft")
+	out, _ = s.search(t, s.session, url.Values{"q": {"zebra"}, "in": {"documents"}})
+	gotDocs := foundIDs(out, apiv3.MemoryResultKindDocument)
+	slices.Sort(gotDocs)
+	if want := []int64{sharedDoc, draftDoc}; !slices.Equal(gotDocs, want) {
+		t.Errorf("session encrypted docs = %v, want %v", gotDocs, want)
+	}
+	out, _ = s.search(t, s.OpHeaders, url.Values{"q": {"zebra"}, "in": {"documents"}, "thread": {fmt.Sprint(s.mine)}})
+	if got := foundIDs(out, apiv3.MemoryResultKindDocument); !slices.Equal(got, []int64{sharedDoc}) {
+		t.Errorf("human encrypted docs = %v, want [%d]", got, sharedDoc)
+	}
+
+	pathMsg := s.encMessage(t, s.mine, "w3-test", "Regarde a/b.go, puis `server/internal/app/memory/search.go`.")
+	identMsg := s.encMessage(t, s.mine, "w3-former", "La colonne session_id manque")
+	subjSealed, err := domain.SealContent(activeRing, domain.ThreadContentScope("threads", "subject", s.mine), "Encrypted thread subject")
+	if err != nil {
+		t.Fatalf("seal subject: %v", err)
+	}
+	goalSealed, err := domain.SealContent(activeRing, domain.ThreadContentScope("threads", "goal", s.mine), "Ship the giraffe")
+	if err != nil {
+		t.Fatalf("seal goal: %v", err)
+	}
+	concSealed, err := domain.SealContent(activeRing, domain.ThreadContentScope("threads", "conclusion", s.mine), "The okapi was kept")
+	if err != nil {
+		t.Fatalf("seal conclusion: %v", err)
+	}
+	threadMarks, err := domain.SearchMarks(activeRing, ownerScope, "Encrypted thread subject", "Ship the giraffe", "The okapi was kept")
+	if err != nil {
+		t.Fatalf("thread marks: %v", err)
+	}
+	s.exec(t, `UPDATE threads SET subject = $2, goal = $3, conclusion = $4, content_key_id = $5, search_marks = $6 WHERE id = $1`,
+		s.mine, subjSealed.Value, goalSealed.Value, concSealed.Value, subjSealed.KeyID, threadMarks)
+
+	for query, want := range map[string]int64{
+		"a/b.go":                               pathMsg,
+		"server/internal/app/memory/search.go": pathMsg,
+		"session_id":                           identMsg,
+		"colonnes":                             0,
+		"colon":                                identMsg,
+		`"colonne session_id"`:                 identMsg,
+		`"session colonne"`:                    0,
+	} {
+		out, _ := s.search(t, s.session, url.Values{"q": {query}, "in": {"messages"}})
+		if want == 0 {
+			wantFound(t, query, out, apiv3.MemoryResultKindMessage)
+			continue
+		}
+		wantFound(t, query, out, apiv3.MemoryResultKindMessage, want)
+	}
+	for _, query := range []string{"giraffe", "okapi", "giraffe okapi"} {
+		out, _ := s.search(t, s.session, url.Values{"q": {query}, "in": {"threads"}})
+		wantFound(t, query, out, apiv3.MemoryResultKindThread, s.mine)
+	}
+
+	decPlain := s.insert(t, `INSERT INTO decisions (thread_id, kind, text, author_agent, created_at) VALUES ($1, 'decision', 'Keep plain zebra', $2, $3)`,
+		s.mine, s.agentID, s.at.Add(time.Minute))
+	s.at = s.at.Add(time.Minute)
+	decFormer := s.encDecision(t, s.mine, "w3-former", "Keep encrypted zebra v1")
+	decActive := s.encDecision(t, s.mine, "w3-test", "Keep encrypted zebra v2")
+	s.encDecision(t, s.invitation, "w3-test", "zebra secret decision")
+	out, raw = s.search(t, s.session, url.Values{"q": {"zebra"}, "in": {"decisions"}})
+	wantFound(t, "decisions mixed", out, apiv3.MemoryResultKindDecision, decActive, decFormer, decPlain)
+	if strings.Contains(raw, "secret decision") {
+		t.Errorf("decision leaked from invitation thread: %s", raw)
 	}
 }
