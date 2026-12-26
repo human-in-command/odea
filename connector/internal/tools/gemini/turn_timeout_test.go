@@ -1,11 +1,14 @@
 package gemini
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -259,5 +262,276 @@ func TestACPTurnWithdrawnModelGivesUp(t *testing.T) {
 	ld2.mu.Unlock()
 	if requeued != 0 || inFlight != 0 {
 		t.Fatalf("the batch must be dropped, not requeued: file=%d inFlight=%d", requeued, inFlight)
+	}
+}
+
+func TestACPClientLastProgressAllUpdates(t *testing.T) {
+	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	updates := []string{
+		"agent_message_chunk",
+		"agent_thought_chunk",
+		"tool_call",
+		"tool_call_update",
+		"usage_update",
+		"user_message_chunk",
+	}
+	for i, kind := range updates {
+		stamp := now.Add(time.Duration(i+1) * time.Minute)
+		cli := &acpClient{
+			clock:   func() time.Time { return stamp },
+			prompts: map[int64]*acpPromptWait{1: {}},
+		}
+		payload := `{"update":{"sessionUpdate":"` + kind + `"}}`
+		cli.handleUpdate([]byte(payload))
+		if got := cli.LastProgress(); !got.Equal(stamp) {
+			t.Fatalf("%s: LastProgress = %v, want %v", kind, got, stamp)
+		}
+	}
+
+	a, c := timeoutAgent(t, now.Add(50*time.Minute), now, time.Time{})
+	c.acp = &acpClient{
+		lastProgress: now.Add(45 * time.Minute),
+	}
+	if !a.busyForDelivery(c) {
+		t.Fatal("recent LastProgress (e.g. tool_call_update) must prevent timeout")
+	}
+}
+
+func TestExpireStalledACPTurnBlockedByRunCommandChild(t *testing.T) {
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	a, c := timeoutAgent(t, now, now.Add(-45*time.Minute), time.Time{})
+	hasChild := true
+	a.hasBackgroundChild = func(int, string, bool) bool { return hasChild }
+
+	if !a.busyForDelivery(c) {
+		t.Fatal("live run_command child under enginePID must prevent timeout")
+	}
+	if !c.inACPTurn || c.stalledPromptID != 0 {
+		t.Fatal("turn with live child must keep its in-flight state")
+	}
+
+	hasChild = false
+	if a.busyForDelivery(c) {
+		t.Fatal("once run_command child exits, silent turn must expire")
+	}
+	if c.inACPTurn || c.stalledPromptID != 7 {
+		t.Fatalf("expired turn state not cleaned: inACPTurn=%v stalledPromptID=%d", c.inACPTurn, c.stalledPromptID)
+	}
+}
+
+func TestExpireStalledACPTurnClosesEngineAndRequeuesUnentered(t *testing.T) {
+	backupFailure := failureWait
+	failureWait = time.Hour
+	t.Cleanup(func() { failureWait = backupFailure })
+
+	var muClock sync.Mutex
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	a := trialAgent(t)
+	a.clock = func() time.Time {
+		muClock.Lock()
+		defer muClock.Unlock()
+		return now
+	}
+	a.acpTurnIdleTimeout = 10 * time.Minute
+
+	repo := filepath.Join(a.home, "repo")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	binAgy := filepath.Join(a.home, "agy")
+	if err := os.WriteFile(binAgy, []byte("bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a.candidates = func() []string { return []string{binAgy} }
+	a.gitRoot = func(string) string { return repo }
+	a.workRoot = func(string) string { return repo }
+	a.trust = func(string) bool { return true }
+	a.checked = func(string) bool { return true }
+
+	const convID = "deadbeef-1111-2222-3333-444444444444"
+	c2sR, c2sW := io.Pipe()
+	s2cR, s2cW := io.Pipe()
+	promptSent := make(chan struct{})
+	go func() {
+		r := bufio.NewReader(c2sR)
+		if _, err := r.ReadBytes('\n'); err == nil {
+			close(promptSent)
+		}
+		_, _ = io.Copy(io.Discard, r)
+	}()
+
+	eng := newACPClientFromStream(bufio.NewReader(s2cR), c2sW, acpConfig{
+		Key:   "k-stall",
+		Clock: a.clock,
+	}, true, "", func() {
+		_ = s2cW.Close()
+		_ = c2sR.Close()
+	}, true)
+
+	c := &conversation{
+		Key:          "k-stall",
+		Job:          "k-stall",
+		Conversation: convID,
+		Folder:       repo,
+		Code:         "cstll",
+		acp:          eng,
+		ACPRelay: &persistedACPRelay{
+			Socket:       filepath.Join(a.home, "k-stall.sock"),
+			ACPSession:   convID,
+			InFlightTurn: true,
+		},
+	}
+	a.retain(c)
+	l := &agentDelivery{tool: a, key: c.Key}
+	a.deliveries.Keep(c.Key, l)
+	defer l.Close()
+
+	batch := []entry{{id: "m-unentered", text: "wake up"}}
+	if res := l.acpTurn(c, binAgy, repo, "", "wake up", []string{"m-unentered"}, batch); res != turnInFlight {
+		t.Fatalf("acpTurn = %d, want turnInFlight", res)
+	}
+	<-promptSent
+	muClock.Lock()
+	now = now.Add(20 * time.Minute)
+	muClock.Unlock()
+
+	if a.busyForDelivery(c) {
+		t.Fatal("stalled turn must expire and clear busy state")
+	}
+	a.jobs.Wait()
+
+	a.mu.Lock()
+	inTurn := c.inACPTurn
+	promptID := c.promptIDACP
+	stepBefore := c.acpStepBefore
+	msgs := len(c.acpMessages)
+	acpEng := c.acp
+	rel := c.ACPRelay
+	a.mu.Unlock()
+	if inTurn || promptID != 0 || stepBefore != -1 || msgs != 0 || acpEng != nil || rel != nil {
+		t.Fatalf("stalled turn cleanup incomplete: inTurn=%v promptID=%d stepBefore=%d msgs=%d acp=%v rel=%v",
+			inTurn, promptID, stepBefore, msgs, acpEng != nil, rel != nil)
+	}
+	if eng.Alive() {
+		t.Fatal("stalled ACP engine must be closed on timeout")
+	}
+	l.mu.Lock()
+	requeued := len(l.file)
+	inFlight := len(l.inFlight)
+	l.mu.Unlock()
+	if requeued != 1 || inFlight != 0 || l.file[0].id != "m-unentered" {
+		t.Fatalf("expected unentered batch requeued with zero inFlight, got file=%+v inFlight=%d", l.file, inFlight)
+	}
+	raw, err := os.ReadFile(a.fileState)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"turn_in_flight":true`) {
+		t.Fatalf("persisted state kept stale turn_in_flight: %s", raw)
+	}
+}
+
+type deadACPEngine struct {
+	goneACPEngine
+}
+
+func (deadACPEngine) Alive() bool { return false }
+
+func TestStalledACPTurnFailedWithNewLiveRelayRequeuesMessage(t *testing.T) {
+	backupFailure := failureWait
+	failureWait = time.Hour
+	t.Cleanup(func() { failureWait = backupFailure })
+
+	a := trialAgent(t)
+	a.machine = &trialRelayMachine{starts: map[int]string{5001: "s1", 5002: "s2"}}
+
+	m1 := &deadACPEngine{}
+	m2 := &stubACPEngine{}
+	rel2 := &persistedACPRelay{
+		PID:          5001,
+		Start:        "s1",
+		EnginePID:    5002,
+		EngineStart:  "s2",
+		PromptID:     102,
+		InFlightTurn: true,
+	}
+	c := &conversation{
+		Key:             "k-stalled-evict",
+		Job:             "k-stalled-evict",
+		Conversation:    "conv-stalled-evict",
+		Folder:          "/repo",
+		Code:            "ste1",
+		acp:             m2,
+		inACPTurn:       true,
+		promptIDACP:     102,
+		lastACPPromptID: 102,
+		stalledPromptID: 101,
+		ACPRelay:        rel2,
+	}
+	a.retain(c)
+	l := &agentDelivery{tool: a, key: c.Key}
+	defer l.Close()
+
+	batch := []entry{{id: "m1", text: "hello"}}
+	l.mu.Lock()
+	l.addInFlightLocked(batch)
+	l.mu.Unlock()
+
+	run := &acpTurnRun{
+		l:          l,
+		c:          c,
+		m:          m1,
+		promptID:   101,
+		stepBefore: -1,
+		sessionID:  c.Conversation,
+		ids:        []string{"m1"},
+		batch:      batch,
+	}
+	run.failed(errors.New("closed"), true)
+
+	if run.evicted {
+		t.Fatal("stalled prompt with newer live relay must not be treated as evicted")
+	}
+	l.mu.Lock()
+	requeued := append([]entry(nil), l.file...)
+	inFlight := len(l.inFlight)
+	l.mu.Unlock()
+	if len(requeued) != 1 || requeued[0].id != "m1" || inFlight != 0 {
+		t.Fatalf("expected m1 requeued and inFlight cleared, got file=%+v inFlight=%d", requeued, inFlight)
+	}
+	a.mu.Lock()
+	keptEngine := c.acp == m2
+	keptRelay := c.ACPRelay == rel2
+	a.mu.Unlock()
+	if !keptEngine || !keptRelay {
+		t.Fatalf("newer live engine/relay must remain intact: keptEngine=%v keptRelay=%v", keptEngine, keptRelay)
+	}
+}
+
+func TestReadActivityChecksTranscriptWhenInTurnWithoutLiveACP(t *testing.T) {
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	a, c := timeoutAgent(t, now, now.Add(-40*time.Minute), time.Time{})
+	c.acp = nil
+	c.acpStepBefore = 2
+
+	path := a.transcriptPath(c.Conversation)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	line := `{"step_index": 5, "type": "PLANNER_RESPONSE", "tool_calls": [{"id": "t1"}], "created_at": "` +
+		now.UTC().Format(time.RFC3339Nano) + `"}` + "\n"
+	if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, now.Add(-5*time.Minute), now.Add(-5*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+
+	act, ok, err := a.ReadActivity(&contract.LocalSession{Key: c.Key})
+	if err != nil || !ok || act.State != contract.ActivityWorking {
+		t.Fatalf("ReadActivity = %+v ok=%v err=%v, want working", act, ok, err)
+	}
+	if c.stalledPromptID != 0 {
+		t.Fatalf("turn with recent transcript advance must not be expired, stalledPromptID=%d", c.stalledPromptID)
 	}
 }

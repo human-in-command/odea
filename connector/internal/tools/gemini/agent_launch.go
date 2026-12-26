@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -131,6 +132,11 @@ func (a *Agent) declareLaunch(declare func(contract.Signal) (contract.Declared, 
 	l contract.Launch) (*conversation, contract.Declared, error) {
 	c := &conversation{Key: job, Job: job, Folder: root, Repository: strings.TrimSpace(l.Repository), Role: l.Role,
 		Model: strings.TrimSpace(l.Model), awaitsFirst: true}
+	if l.BriefMsg > 0 {
+		// #2548: mark the launch brief delivered before DeclareLaunch opens delivery
+		// so OpenDelivery -> resumeAcks suppresses a second delivery.
+		c.ToAcknowledge = []string{strconv.FormatInt(l.BriefMsg, 10)}
+	}
 	a.retain(c)
 	d, err := declare(contract.Signal{Tool: Tool, Key: job, Cwd: root, Repository: c.Repository, Role: c.Role,
 		Source: "startup", Action: l.Action})
@@ -201,7 +207,7 @@ func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
 	if c == nil {
 		a.mu.Unlock()
 		if ConversationRe.MatchString(key) {
-			a.retain(&conversation{Key: key, Terminated: true})
+			a.retain(&conversation{Key: key, Terminated: true, TerminatedAt: a.now().UTC().Format(time.RFC3339Nano)})
 			return "conversation " + key + ": no turn in progress, will not resume", nil
 		}
 		return "", contract.NewRefusal("spawn %s unknown to this connector", job)
@@ -215,6 +221,7 @@ func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
 		return "conversation " + name + ": already ended, nothing to stop", nil
 	}
 	c.Terminated = true
+	c.TerminatedAt = a.now().UTC().Format(time.RFC3339Nano)
 	a.mu.Unlock()
 	a.persist()
 	if a.closeACPEngineOf(c) {

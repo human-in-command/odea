@@ -15,6 +15,8 @@ type entry struct {
 	text   string
 }
 
+const ackGenerationSize = 512
+
 type agentDelivery struct {
 	tool *Agent
 	key  string
@@ -25,11 +27,14 @@ type agentDelivery struct {
 	inFlight       map[string]int
 	entered        []string
 	acks           map[string]bool
+	acksPrev       map[string]bool
 	inProgress     bool
 	restartPending bool // a wake-up arrived during a delivery turn: it is not lost
 	closed         bool
 	failures       int
 	next           time.Time
+	retryTimer     *time.Timer
+	retryAt        time.Time
 }
 
 // markEntered: records `ids` among the entered messages (without duplicates,
@@ -86,15 +91,33 @@ func (l *agentDelivery) releaseInFlight(batch []entry) {
 	l.mu.Unlock()
 }
 
+func (l *agentDelivery) isAckedLocked(id string) bool {
+	return id != "" && (l.acks[id] || l.acksPrev[id])
+}
+
+func (l *agentDelivery) appendEnteredLocked(id string) {
+	if id == "" {
+		return
+	}
+	for _, e := range l.entered {
+		if e == id {
+			return
+		}
+	}
+	l.entered = append(l.entered, id)
+}
+
 func (l *agentDelivery) addEnteredLocked(ids []string) {
 	if l.acks == nil {
 		l.acks = map[string]bool{}
-	} else if len(l.acks) > 512 {
-		l.acks = map[string]bool{}
 	}
 	for _, id := range ids {
-		if id == "" || l.acks[id] {
+		if id == "" || l.isAckedLocked(id) {
 			continue
+		}
+		if len(l.acks) >= ackGenerationSize {
+			l.acksPrev = l.acks
+			l.acks = map[string]bool{}
 		}
 		l.acks[id] = true
 		l.entered = append(l.entered, id)
@@ -116,7 +139,7 @@ func (l *agentDelivery) takeInTurn(c *conversation) string {
 	var batch []entry
 	var ids []string
 	for _, e := range rawBatch {
-		if e.id != "" && l.acks[e.id] {
+		if l.isAckedLocked(e.id) {
 			continue
 		}
 		batch = append(batch, e)
@@ -170,12 +193,20 @@ func (l *agentDelivery) Deliver(text string, msg *contract.DeliveryMessage) erro
 		thread = msg.Thread
 	}
 	if id != "" && l.tool.alreadyAcked(l.key, id) {
-		l.markEntered([]string{id})
+		l.mu.Lock()
+		l.addEnteredLocked([]string{id})
+		l.appendEnteredLocked(id)
+		l.mu.Unlock()
 		l.tool.removeAck(l.key, id)
 		return nil
 	}
 	l.mu.Lock()
-	if id != "" && (l.acks[id] || l.inFlight[id] > 0) {
+	if l.isAckedLocked(id) {
+		l.appendEnteredLocked(id)
+		l.mu.Unlock()
+		return nil
+	}
+	if id != "" && l.inFlight[id] > 0 {
 		l.mu.Unlock()
 		return nil
 	}
@@ -191,9 +222,11 @@ func (l *agentDelivery) Deliver(text string, msg *contract.DeliveryMessage) erro
 			return nil
 		}
 	}
-	l.file = append(l.file, entry{id, thread, text})
+	if !l.closed {
+		l.file = append(l.file, entry{id, thread, text})
+		l.restartLocked()
+	}
 	l.mu.Unlock()
-	l.restart()
 	return nil
 }
 
@@ -207,8 +240,18 @@ func (a *Agent) inBackground(f func()) {
 	}()
 }
 
+func (l *agentDelivery) restartLocked() {
+	if !l.closed {
+		l.tool.inBackground(l.push)
+	}
+}
+
 // restart: a delivery attempt, in the background.
-func (l *agentDelivery) restart() { l.tool.inBackground(l.push) }
+func (l *agentDelivery) restart() {
+	l.mu.Lock()
+	l.restartLocked()
+	l.mu.Unlock()
+}
 
 // failureWait: the initial delay before a new attempt after a failed turn
 // (doubled on each consecutive failure up to 10 min).
@@ -225,7 +268,7 @@ func (l *agentDelivery) filterUnackedLocked(batch []entry) []entry {
 	seen := map[string]bool{}
 	for _, e := range batch {
 		if e.id != "" {
-			if l.acks[e.id] || alreadyQueued[e.id] || seen[e.id] {
+			if l.isAckedLocked(e.id) || alreadyQueued[e.id] || seen[e.id] {
 				continue
 			}
 			seen[e.id] = true
@@ -251,6 +294,39 @@ func (l *agentDelivery) requeueLocked(batch []entry) time.Duration {
 	return d
 }
 
+func (l *agentDelivery) stopRetryTimerLocked() {
+	if l.retryTimer != nil {
+		l.retryTimer.Stop()
+		l.retryTimer = nil
+		l.retryAt = time.Time{}
+	}
+}
+
+func (l *agentDelivery) scheduleRetryLocked(d time.Duration) {
+	if l.closed || d <= 0 {
+		return
+	}
+	target := time.Now().Add(d)
+	if l.retryTimer != nil && !target.Before(l.retryAt) {
+		return
+	}
+	l.stopRetryTimerLocked()
+	var t *time.Timer
+	t = time.AfterFunc(d, func() {
+		l.mu.Lock()
+		if l.closed || l.retryTimer != t {
+			l.mu.Unlock()
+			return
+		}
+		l.retryTimer = nil
+		l.retryAt = time.Time{}
+		l.restartLocked()
+		l.mu.Unlock()
+	})
+	l.retryTimer = t
+	l.retryAt = target
+}
+
 // failInFlightACP: releases the in-flight state of an ACP batch that failed
 // asynchronously and, if its messages had not entered yet, puts them back at the
 // head of the queue atomically with exponential backoff.
@@ -261,10 +337,32 @@ func (l *agentDelivery) failInFlightACP(batch []entry, alreadyEntered bool) {
 	if !alreadyEntered {
 		d = l.requeueLocked(batch)
 	}
-	l.mu.Unlock()
 	if d > 0 {
-		time.AfterFunc(d, l.push)
+		l.scheduleRetryLocked(d)
 	}
+	l.mu.Unlock()
+}
+
+func (l *agentDelivery) claimNextBatchLocked() ([]entry, string, bool) {
+	if l.inProgress {
+		l.restartPending = true
+		return nil, "", false
+	}
+	if l.closed || len(l.file) == 0 {
+		l.stopRetryTimerLocked()
+		return nil, "", false
+	}
+	if now := time.Now(); now.Before(l.next) {
+		l.scheduleRetryLocked(l.next.Sub(now))
+		return nil, "", false
+	}
+	l.stopRetryTimerLocked()
+	l.restartPending = false
+	batch, waits, note := batchThatFits(l.file, batchBudget(l.tool.goos), l.tool.goos)
+	l.file = waits
+	l.addInFlightLocked(batch)
+	l.inProgress = true
+	return batch, note, true
 }
 
 // push: a resume turn for what is waiting, if there is not one already. The
@@ -281,57 +379,62 @@ func (l *agentDelivery) push() {
 		l.mu.Unlock()
 		return
 	}
-	if l.closed || len(l.file) == 0 || time.Now().Before(l.next) {
+	if l.closed || len(l.file) == 0 {
+		l.stopRetryTimerLocked()
 		l.mu.Unlock()
 		return
 	}
-	// If a turn is already running (first turn or re-adopted turn), keep the queue
-	// intact: the next PostInvocation hook will take it in the middle of the turn, and
-	// the end of the turn will restart pousser() as a fallback.
-	if l.tool.isBusy(l.key) {
+	if now := time.Now(); now.Before(l.next) {
+		l.scheduleRetryLocked(l.next.Sub(now))
 		l.mu.Unlock()
-		time.AfterFunc(resumeWait, l.push)
 		return
 	}
-	l.restartPending = false
-	batch, waits, note := batchThatFits(l.file, batchBudget(l.tool.goos), l.tool.goos)
-	l.file = waits
-	l.addInFlightLocked(batch)
-	l.inProgress = true
 	l.mu.Unlock()
+
+	if l.tool.isBusy(l.key) {
+		l.mu.Lock()
+		if !l.closed && len(l.file) > 0 {
+			l.scheduleRetryLocked(resumeWait)
+		}
+		l.mu.Unlock()
+		return
+	}
+
+	l.mu.Lock()
+	batch, note, claimed := l.claimNextBatchLocked()
+	l.mu.Unlock()
+	if !claimed {
+		return
+	}
 	if note != "" {
 		l.tool.journal("conversation %s : %s", l.key, note)
 	}
 	r := l.turn(batch)
 	ok := r != turnFailed && r != turnWaiting
-	var failureDelay time.Duration
 	l.mu.Lock()
 	l.inProgress = false
 	if r != turnInFlight {
 		l.removeInFlightLocked(batch)
 	}
 	if r == turnWaiting && !l.closed {
-		// The first turn is still running: the batch waits for its end (which restarts
-		// delivery), and a new attempt without penalty just in case.
 		redeliver := l.filterUnackedLocked(batch)
 		if len(redeliver) > 0 {
 			l.file = append(redeliver, l.file...)
 		}
-		time.AfterFunc(resumeWait, l.push)
+		l.scheduleRetryLocked(resumeWait)
 		if l.restartPending {
 			l.restartPending = false
-			l.restart()
+			l.restartLocked()
 		}
 	} else if !ok && !l.closed {
-		failureDelay = l.requeueLocked(batch)
+		if failureDelay := l.requeueLocked(batch); failureDelay > 0 {
+			l.scheduleRetryLocked(failureDelay)
+		}
 	}
-	rest := len(l.file) > 0 && (ok || l.restartPending)
+	rest := !l.closed && len(l.file) > 0 && (ok || l.restartPending)
 	l.restartPending = false
-	l.mu.Unlock()
-	if failureDelay > 0 {
-		time.AfterFunc(failureDelay, l.push)
-	}
 	if rest {
-		l.restart()
+		l.restartLocked()
 	}
+	l.mu.Unlock()
 }

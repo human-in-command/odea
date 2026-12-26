@@ -4,13 +4,6 @@ package gemini
 // `agy acp`.
 
 import (
-	"bufio"
-	"bytes"
-	"encoding/json"
-	"io"
-	"os"
-	"path/filepath"
-	"strings"
 	"time"
 
 	"odea/connector/internal/contract"
@@ -39,70 +32,11 @@ type geminiStepTokens struct {
 	Output    int64
 }
 
-// parseTranscriptSteps (pure): streams transcript.jsonl lines and returns the
-// counters of each PLANNER_RESPONSE step (indexed by step_index), the highest
-// step_index seen across any valid line (-1 if none), and whether any valid
-// line was read.
-func parseTranscriptSteps(r io.Reader) (map[int]geminiStepTokens, int, bool) {
-	type transcriptLine struct {
-		StepIndex       *int   `json:"step_index"`
-		Type            string `json:"type"`
-		InputTokens     int64  `json:"input_tokens"`
-		CacheReadTokens int64  `json:"cache_read_tokens"`
-		OutputTokens    int64  `json:"output_tokens"`
-	}
-	out := map[int]geminiStepTokens{}
-	lastStep := -1
-	known := false
-	br := bufio.NewReader(r)
-	for {
-		line, err := br.ReadBytes('\n')
-		s := bytes.TrimSpace(line)
-		if len(s) > 0 && s[0] == '{' && s[len(s)-1] == '}' {
-			var l transcriptLine
-			if json.Unmarshal(s, &l) == nil && l.StepIndex != nil && l.Type != "" {
-				known = true
-				if *l.StepIndex > lastStep {
-					lastStep = *l.StepIndex
-				}
-				if l.Type == "PLANNER_RESPONSE" {
-					out[*l.StepIndex] = geminiStepTokens{
-						Input:     l.InputTokens,
-						CacheRead: l.CacheReadTokens,
-						Output:    l.OutputTokens,
-					}
-				}
-			}
-		}
-		if err != nil {
-			break
-		}
-	}
-	return out, lastStep, known
-}
-
-// transcriptStepTokens (pure): parses a transcript snippet and returns the
-// counters of each step observed as a PLANNER_RESPONSE (indexed by
-// step_index), plus whether any PLANNER_RESPONSE was read.
-func transcriptStepTokens(queue string) (map[int]geminiStepTokens, bool) {
-	out, _, _ := parseTranscriptSteps(strings.NewReader(queue))
-	return out, len(out) > 0
-}
-
-func (a *Agent) readTranscriptSteps(conv string) (map[int]geminiStepTokens, int, bool) {
-	path := a.transcriptPath(conv)
-	if path == "" {
-		return nil, -1, false
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, -1, false
-	}
-	defer func() { _ = f.Close() }()
-	return parseTranscriptSteps(f)
-}
-
 func nowISO() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000000Z") }
+
+func (a *Agent) nowISO() string {
+	return a.now().UTC().Format("2006-01-02T15:04:05.000000Z")
+}
 
 // saidReply: what the log says of a turn's reply.
 func (a *Agent) saidReply(c *conversation, text string) string {
@@ -110,82 +44,6 @@ func (a *Agent) saidReply(c *conversation, text string) string {
 	since := c.TurnSince
 	a.mu.Unlock()
 	return contract.JournalReply(text, since, time.Now())
-}
-
-// TranscriptActivityAndStep (pure): reads the tail of Antigravity CLI's
-// `transcript.jsonl`
-// (`brain/<conv>/.system_generated/logs/transcript.jsonl`) to detect a turn in
-// progress — in particular an internal wake-up triggered by the end of a
-// `run_command` background task, of a subagent or of a timer under `agy acp` — and
-// also returns the last complete `step_index` observed (`-1` if none) to tell a
-// `session/prompt` that has just started from a `session/prompt` whose model has
-// already finished speaking (`PLANNER_RESPONSE` without `tool_calls`) but that
-// `agy acp` holds while waiting for a `run_command` background task.
-func TranscriptActivityAndStep(queue string) (working bool, since string, lastStep int, known bool) {
-	type transcriptLine struct {
-		StepIndex *int              `json:"step_index"`
-		Type      string            `json:"type"`
-		CreatedAt string            `json:"created_at"`
-		ToolCalls []json.RawMessage `json:"tool_calls"`
-	}
-	lastStep = -1
-	var turnStart, endAt string
-	inProgress := false
-	for _, raw := range strings.Split(queue, "\n") {
-		s := strings.TrimSpace(raw)
-		if !strings.HasPrefix(s, "{") || !strings.HasSuffix(s, "}") {
-			continue
-		}
-		var l transcriptLine
-		if json.Unmarshal([]byte(s), &l) != nil || l.StepIndex == nil || l.Type == "" {
-			continue
-		}
-		known = true
-		if *l.StepIndex > lastStep {
-			lastStep = *l.StepIndex
-		}
-		end := (l.Type == "PLANNER_RESPONSE" && len(l.ToolCalls) == 0) || l.Type == "ERROR_MESSAGE"
-		if end {
-			inProgress = false
-			turnStart = ""
-			if l.CreatedAt != "" {
-				endAt = l.CreatedAt
-			}
-		} else if !inProgress {
-			inProgress = true
-			turnStart = l.CreatedAt
-		} else if turnStart == "" && l.CreatedAt != "" {
-			turnStart = l.CreatedAt
-		}
-	}
-	if !known {
-		return false, "", -1, false
-	}
-	if inProgress {
-		return true, turnStart, lastStep, true
-	}
-	return false, endAt, lastStep, true
-}
-
-func (a *Agent) transcriptPath(conv string) string {
-	if conv == "" || a.convsFolder == "" {
-		return ""
-	}
-	return filepath.Join(filepath.Dir(a.convsFolder), "brain", conv, ".system_generated", "logs", "transcript.jsonl")
-}
-
-// lastTranscriptStep: the last complete `step_index` present in
-// `transcript.jsonl` for `conv` (`-1` if absent or unreadable).
-func (a *Agent) lastTranscriptStep(conv string) int {
-	path := a.transcriptPath(conv)
-	if path == "" {
-		return -1
-	}
-	_, _, lastStep, known := TranscriptActivityAndStep(readQueue(path, 128<<10))
-	if !known {
-		return -1
-	}
-	return lastStep
 }
 
 // acpPromptWaitsBackground: under `agy acp`, when a turn starts a `run_command`
@@ -196,7 +54,7 @@ func (a *Agent) lastTranscriptStep(conv string) int {
 // ACP prompt has already gone past `acpStepBefore` in `transcript.jsonl` and the
 // model has come back to rest there: the session is then free to receive a new
 // `session/prompt` (ACP steering) at once, without waiting for the end of the task.
-func (a *Agent) acpPromptWaitsBackground(c *conversation) (bool, string) {
+func (a *Agent) acpPromptWaitsBackgroundWith(c *conversation, ts transcriptState) (bool, string) {
 	if c == nil {
 		return false, ""
 	}
@@ -212,12 +70,7 @@ func (a *Agent) acpPromptWaitsBackground(c *conversation) (bool, string) {
 	if finished || !inACPTurn || awaitsFirst || !acpAlive || conv == "" {
 		return false, ""
 	}
-	path := a.transcriptPath(conv)
-	if path == "" {
-		return false, ""
-	}
-	working, endAt, lastStep, known := TranscriptActivityAndStep(readQueue(path, 128<<10))
-	if !known || working || lastStep <= stepBefore {
+	if !ts.known || ts.working || ts.lastStep <= stepBefore {
 		return false, ""
 	}
 	a.mu.Lock()
@@ -226,7 +79,7 @@ func (a *Agent) acpPromptWaitsBackground(c *conversation) (bool, string) {
 	if !samePrompt {
 		return false, ""
 	}
-	return true, endAt
+	return true, ts.since
 }
 
 const maxTranscriptWakeTimeout = 10 * time.Minute
@@ -238,7 +91,7 @@ func (a *Agent) now() time.Time {
 	return time.Now()
 }
 
-// transcriptStateOutsideTurn: interprets `transcript.jsonl` when no `session/prompt`
+// transcriptStateOutsideTurnFrom: interprets `transcript.jsonl` when no `session/prompt`
 // of the connector is in flight (`!occ`). An unfinished step of the transcript only
 // signals an autonomous internal wake-up of `agy acp`:
 //  1. if it is after the end of the connector's last turn (`lastStep >
@@ -247,30 +100,28 @@ func (a *Agent) now() time.Time {
 //     final `PLANNER_RESPONSE` nor `ERROR_MESSAGE` in the transcript;
 //  2. and if the file has moved less than `maxTranscriptWakeTimeout` ago — rules
 //     out an internal wake-up that itself aborted silently.
-func (a *Agent) transcriptStateOutsideTurn(path, turnEnded string, turnEndStep *int) (working bool, since string, known bool) {
-	working, dep, lastStep, known := TranscriptActivityAndStep(readQueue(path, 128<<10))
-	if !known {
+func (a *Agent) transcriptStateOutsideTurnFrom(ts transcriptState, turnEnded string, turnEndStep *int) (working bool, since string, known bool) {
+	if !ts.known {
 		return false, "", false
 	}
-	if !working {
-		return false, dep, true
+	if !ts.working {
+		return false, ts.since, true
 	}
-	if turnEndStep != nil && lastStep <= *turnEndStep {
+	if turnEndStep != nil && ts.lastStep <= *turnEndStep {
 		return false, turnEnded, true
 	}
-	st, err := os.Stat(path)
-	if err != nil {
+	if ts.modTime.IsZero() {
 		return false, turnEnded, true
 	}
 	if turnEndStep == nil && turnEnded != "" {
-		if tFin, err := time.Parse(time.RFC3339Nano, turnEnded); err == nil && !st.ModTime().After(tFin) {
+		if tFin, err := time.Parse(time.RFC3339Nano, turnEnded); err == nil && !ts.modTime.After(tFin) {
 			return false, turnEnded, true
 		}
 	}
-	if a.now().Sub(st.ModTime()) > maxTranscriptWakeTimeout {
+	if a.now().Sub(ts.modTime) > maxTranscriptWakeTimeout {
 		return false, turnEnded, true
 	}
-	return true, dep, true
+	return true, ts.since, true
 }
 
 // busyForDelivery: true if and only if an active model turn holds the
@@ -286,6 +137,7 @@ func (a *Agent) busyForDelivery(c *conversation) bool {
 	}
 	a.mu.Lock()
 	occ := a.turnBusy(c)
+	awaitsFirst := c.awaitsFirst
 	turnEnded := c.TurnEnd
 	var endStep *int
 	if c.TurnEndStep != nil {
@@ -293,21 +145,26 @@ func (a *Agent) busyForDelivery(c *conversation) bool {
 		endStep = &sf
 	}
 	var path string
-	if !occ && !c.Terminated && c.acp != nil && c.acp.Alive() && c.Conversation != "" {
+	if !c.Terminated && c.Conversation != "" && ((occ && !awaitsFirst) || (!occ && c.acp != nil && c.acp.Alive())) {
 		path = a.transcriptPath(c.Conversation)
 	}
 	a.mu.Unlock()
+
+	ts := transcriptState{lastStep: -1}
+	if path != "" {
+		ts, _ = a.readTranscript(path)
+	}
 	if occ {
 		// A zombie session/prompt (no ACP progress, no transcript advance)
 		// must not freeze delivery on "handed over - agent busy" forever.
-		if a.expireStalledACPTurn(c) {
+		if a.expireStalledACPTurnWith(c, ts) {
 			return false
 		}
-		waitsBackground, _ := a.acpPromptWaitsBackground(c)
+		waitsBackground, _ := a.acpPromptWaitsBackgroundWith(c, ts)
 		return !waitsBackground
 	}
 	if path != "" {
-		if working, _, known := a.transcriptStateOutsideTurn(path, turnEnded, endStep); known && working {
+		if working, _, known := a.transcriptStateOutsideTurnFrom(ts, turnEnded, endStep); known && working {
 			return true
 		}
 	}
@@ -345,6 +202,8 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 		return contract.Activity{}, false, nil
 	}
 	occ := a.turnBusy(c)
+	awaitsFirst := c.awaitsFirst
+	acpAlive := c.acp != nil && c.acp.Alive()
 	since := c.TurnSince
 	turnEnded := c.TurnEnd
 	var endStep *int
@@ -353,23 +212,28 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 		endStep = &sf
 	}
 	var path string
-	if !c.Terminated && c.acp != nil && c.acp.Alive() && c.Conversation != "" {
+	if !c.Terminated && c.Conversation != "" && ((occ && !awaitsFirst) || (!occ && acpAlive)) {
 		path = a.transcriptPath(c.Conversation)
 	}
 	a.mu.Unlock()
+
+	ts := transcriptState{lastStep: -1}
+	if path != "" {
+		ts, _ = a.readTranscript(path)
+	}
 	if occ {
 		// Same zombie-turn expiry as busyForDelivery: an expired turn reads
 		// idle instead of working.
-		if a.expireStalledACPTurn(c) {
+		if a.expireStalledACPTurnWith(c, ts) {
 			a.mu.Lock()
 			turnEnded = c.TurnEnd
 			a.mu.Unlock()
 		} else {
-			return a.readInTurnActivity(c, since, turnEnded, path), true, nil
+			return a.readInTurnActivityWith(c, since, turnEnded, ts), true, nil
 		}
 	}
-	if path != "" {
-		if working, dep, known := a.transcriptStateOutsideTurn(path, turnEnded, endStep); known {
+	if !occ && path != "" {
+		if working, dep, known := a.transcriptStateOutsideTurnFrom(ts, turnEnded, endStep); known {
 			if working {
 				return contract.Activity{State: contract.ActivityWorking, Detail: "tour", Since: dep}, true, nil
 			}
@@ -378,7 +242,7 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 			}
 		}
 	}
-	if a.hasActiveBackgroundWork(c, false, path) {
+	if a.hasActiveBackgroundWorkWith(c, false, ts) {
 		bgSince := turnEnded
 		if bgSince == "" {
 			bgSince = since
@@ -390,11 +254,11 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 
 func (a *Agent) ReadActivityCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// readInTurnActivity: the activity of a conversation still holding an active
-// model turn (prompt of the connector); path is its transcript path.
-func (a *Agent) readInTurnActivity(c *conversation, since, turnEnded, path string) contract.Activity {
-	if waitsBackground, bgEnd := a.acpPromptWaitsBackground(c); waitsBackground {
-		if a.hasActiveBackgroundWork(c, true, path) {
+// readInTurnActivityWith: the activity of a conversation still holding an active
+// model turn (prompt of the connector); ts is its transcript snapshot.
+func (a *Agent) readInTurnActivityWith(c *conversation, since, turnEnded string, ts transcriptState) contract.Activity {
+	if waitsBackground, bgEnd := a.acpPromptWaitsBackgroundWith(c, ts); waitsBackground {
+		if a.hasActiveBackgroundWorkWith(c, true, ts) {
 			bgSince := since
 			if bgSince == "" {
 				bgSince = bgEnd

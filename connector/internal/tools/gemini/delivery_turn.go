@@ -38,7 +38,7 @@ func (a *Agent) noteBlockage(c *conversation, err error) bool {
 	a.mu.Lock()
 	already := c.BlockedBy != ""
 	if !already {
-		c.BlockedBy, c.BlockedSince = err.Error(), nowISO()
+		c.BlockedBy, c.BlockedSince = err.Error(), a.nowISO()
 	}
 	a.mu.Unlock()
 	if !already {
@@ -261,6 +261,7 @@ func (l *agentDelivery) SessionID() int64 {
 func (l *agentDelivery) Close() error {
 	l.mu.Lock()
 	l.closed = true
+	l.stopRetryTimerLocked()
 	l.mu.Unlock()
 	l.tool.deliveries.Forget(l.key, l)
 	return nil

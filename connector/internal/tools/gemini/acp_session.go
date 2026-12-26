@@ -174,6 +174,7 @@ func (a *Agent) startACPEngine(c *conversation, bin, folder, role string, args [
 		OnUsage: func(used int64) {
 			a.noteACPContext(c, used)
 		},
+		Clock: a.clock,
 	}
 	if a.buildACP != nil {
 		m, err := a.buildACP(cfg)
@@ -271,6 +272,7 @@ func (a *Agent) registerACPEngine(c *conversation, m acpEngine, newRel *persiste
 		return errors.New("conversation ended during acp startup")
 	}
 	c.acp = m
+	c.evictedACP = nil
 	if newRel != nil {
 		newRel.ACPSession = sessionID
 		newRel.PlacedModel = model
@@ -291,12 +293,29 @@ func (a *Agent) registerACPEngine(c *conversation, m acpEngine, newRel *persiste
 
 func (a *Agent) forgetACPEngine(c *conversation, m acpEngine) {
 	a.mu.Lock()
-	if c.acp == m {
+	changed := c.acp == m
+	if changed {
 		c.acp = nil
 		c.ACPRelay = nil
 	}
+	if c.evictedACP == m {
+		c.evictedACP = nil
+	}
 	a.mu.Unlock()
-	a.persist()
+	if changed {
+		a.persist()
+	}
+}
+
+func (a *Agent) isEvictedACPTurn(c *conversation, m acpEngine, promptID int64) bool {
+	if c == nil || m == nil {
+		return false
+	}
+	a.mu.Lock()
+	same := c.acp == m || c.evictedACP == m
+	notStalled := promptID == 0 || c.stalledPromptID != promptID
+	a.mu.Unlock()
+	return same && notStalled && a.liveACPRelay(c)
 }
 
 // liveACPRelay: true if and only if the conversation is held by a detached
@@ -324,6 +343,7 @@ func (a *Agent) forgetACPEngineIfDead(c *conversation, m acpEngine) {
 		a.mu.Lock()
 		if c.acp == m {
 			c.acp = nil
+			c.evictedACP = m
 		}
 		a.mu.Unlock()
 		return
@@ -337,6 +357,7 @@ func (a *Agent) closeACPEngineOf(c *conversation) bool {
 	rel := c.ACPRelay
 	inFlight := c.inACPTurn || (rel != nil && rel.InFlightTurn)
 	c.acp = nil
+	c.evictedACP = nil
 	c.inACPTurn = false
 	c.promptIDACP = 0
 	c.acpStepBefore = -1
