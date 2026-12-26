@@ -26,9 +26,6 @@ func TestListForYouHistoryEntriesDeckBlocksCountsDecisionPanelsOnlyPG17(t *testi
 	seed(&machineID, `INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, 'hist-box', 'machine') RETURNING id`, userID)
 	seed(&agentID, `INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'claude-code', 'author', 'demo') RETURNING id`, machineID)
 	seed(&threadID, `INSERT INTO threads (subject, owner_user_id, created_by, scope) VALUES ('Deck counts', $1, $2, 'personal') RETURNING id`, userID, agentID)
-	if _, err := pool.Exec(ctx, `INSERT INTO thread_members (thread_id, user_id) VALUES ($1, $2)`, threadID, userID); err != nil {
-		t.Fatalf("seed thread_member: %v", err)
-	}
 
 	now := time.Now().UTC()
 	seed(&deckID, `
@@ -94,6 +91,9 @@ func TestListForYouHistoryEntriesDeckBlocksCountsDecisionPanelsOnlyPG17(t *testi
 	}
 	if byID[deckID] != 1 || byDecided[deckID] != 1 {
 		t.Fatalf("mixed deck counts = %d/%d, want 1/1", byDecided[deckID], byID[deckID])
+	}
+	if _, ok := byID[readDeckID]; !ok {
+		t.Fatalf("read-only deck %d missing from ListForYouHistoryEntries", readDeckID)
 	}
 	if byID[readDeckID] != 0 || byDecided[readDeckID] != 0 {
 		t.Fatalf("read-only deck counts = %d/%d, want 0/0", byDecided[readDeckID], byID[readDeckID])
