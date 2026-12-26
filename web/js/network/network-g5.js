@@ -237,7 +237,7 @@ export function setG5() {
   const inReplay = replayCut() !== null, view = rendered().forest ? 'forest' : rendered().circuit ? 'circuit' : 'city';
   const memory = inReplay ? null : graph.g5Memory;
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms, { nets } = threadNets();
-  if (round && !inReplay) noteTidy(entry.sessions, nets);
+  if (round && !inReplay) noteTidy(entry.sessions, nets, entry.sharing);
   const lay = (/** @type {Settings['memory']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(layoutG5(entry, { elevation: G5_CAMERA.elevation, memory: from, now: at, glideMs, tighten, city: true, plan: !rendered().forest, circuit: !!rendered().circuit, seats: (inReplay ? pastSeats(view) : graph.seats)?.[view], nets, ...cityMeasures(tallest) }));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memory;

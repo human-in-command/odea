@@ -40,3 +40,15 @@ test('the same city always gives the same places', () => {
   const nets = [{ id: 't', ends: ['k1', 'g2', 'alone'] }];
   assert.deepEqual(crownPlan(ALL, FAMILY, nets, 50), crownPlan(ALL, FAMILY, nets, 50));
 });
+
+test('large crowns fill concentric rings calmly without an exaggerated empty center', () => {
+  const many = Array.from({ length: 24 }, (_, i) => `c${i}`);
+  const parent = new Map(many.map((id) => [id, 'root']));
+  const { at } = crownPlan(['root', ...many], parent, [], 60);
+  const root = at.get('root');
+  const dists = many.map((id) => far(root, at.get(id)));
+  const minD = Math.min(...dists), maxD = Math.max(...dists);
+  assert.ok(minD < 60 * 1.5, `inner ring stays near root (${minD})`);
+  assert.ok(maxD - minD > 60 * 0.8, `multiple concentric rings form (${minD}..${maxD})`);
+  assert.ok(closest(at) >= 59.9, `homogeneous spacing (${closest(at)})`);
+});

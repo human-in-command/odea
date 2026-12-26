@@ -94,14 +94,12 @@ export const kinLength = (at, kin) => kin.reduce((sum, [a, b]) => {
   return p && q ? sum + Math.hypot(p.x - q.x, p.z - q.z) : sum;
 }, 0);
 
-/**
- * @param {Map<string, At>} from @param {Net[]} nets
- * @param {{R: number, least: number, travel: number, crossing?: number, kin?: [string, string][]}} rule
- * @returns {Map<string, At>}
- */
-export function settle(from, nets, { R, least, travel, crossing, kin = [] }) {
+/** @param {Map<string, At>} from @param {Net[]} nets @param {{R: number, least: number, travel: number, crossing?: number, kin?: [string, string][], radii?: Map<string, number>, gap?: number}} rule @returns {Map<string, At>} */
+export function settle(from, nets, { R, least, travel, crossing, kin = [], radii, gap = 0 }) {
   const next = draws(), lines = linesOf(from, nets, crossing), { ids, px, pz, netsOf } = lines;
   const home = ids.map((id) => /** @type {At} */ (from.get(id)));
+  const rad = radii ? Float64Array.from(ids, (id) => radii.get(id) ?? 0) : null;
+  const need = (/** @type {number} */ i, /** @type {number} */ j) => (rad ? Math.max(least, rad[i] + rad[j] + gap) : least);
   const pairs = kin.flatMap(([a, b]) => {
     const i = lines.index.get(a), j = lines.index.get(b);
     return i === undefined || j === undefined ? [] : [[i, j]];
@@ -111,8 +109,15 @@ export function settle(from, nets, { R, least, travel, crossing, kin = [] }) {
   const talkers = ids.flatMap((_, i) => (netsOf[i].length || kinOf[i].length ? [i] : []));
   const rounds = talkers.length ? Math.min(MOST, TRIED * ids.length) : 0;
   const strayed = (/** @type {number} */ i) => travel * Math.hypot(px[i] - home[i].x, pz[i] - home[i].z);
-  const free = (/** @type {number} */ i, /** @type {number} */ x, /** @type {number} */ z) => Math.hypot(x, z) <= R
-    && ids.every((_, j) => j === i || Math.hypot(px[j] - x, pz[j] - z) >= least);
+  const canSwap = (/** @type {number} */ i, /** @type {number} */ j) => {
+    if (Math.hypot(px[i] - px[j], pz[i] - pz[j]) < need(i, j)) return false;
+    for (let q = 0; q < ids.length; q++) {
+      if (q === i || q === j) continue;
+      if (Math.hypot(px[j] - px[q], pz[j] - pz[q]) < need(i, q)) return false;
+      if (Math.hypot(px[i] - px[q], pz[i] - pz[q]) < need(j, q)) return false;
+    }
+    return true;
+  };
   const attempt = (/** @type {number[]} */ who, /** @type {() => void} */ change, /** @type {number} */ heat) => {
     const list = [...new Set(who.flatMap((i) => netsOf[i]))];
     const was = who.map((i) => [px[i], pz[i]]);
@@ -130,58 +135,123 @@ export function settle(from, nets, { R, least, travel, crossing, kin = [] }) {
     const heat = WARM * (1 - k / rounds) ** 2 + 0.01, i = talkers[Math.floor(next() * talkers.length)];
     const ties = netsOf[i].length + kinOf[i].length, tie = Math.floor(next() * ties);
     const net = tie < netsOf[i].length ? lines.members[netsOf[i][tie]] : kinOf[i][tie - netsOf[i].length];
-    const mate = net[Math.floor(next() * net.length)], a = next() * TAU, r = least * (1 + next());
+    const mate = net[Math.floor(next() * net.length)], a = next() * TAU, r = need(i, mate) * (1 + next());
     const x = px[mate] + Math.cos(a) * r, z = pz[mate] + Math.sin(a) * r;
-    if (next() < 0.5) {
-      if (mate !== i && free(i, x, z)) attempt([i], () => { px[i] = x; pz[i] = z; }, heat);
-    } else {
-      let j = -1, close = Infinity;
-      for (let q = 0; q < ids.length; q++) {
-        const d = Math.hypot(px[q] - x, pz[q] - z);
-        if (q !== i && q !== mate && d < close) { close = d; j = q; }
-      }
-      if (j >= 0) attempt([i, j], () => { [px[i], px[j]] = [px[j], px[i]]; [pz[i], pz[j]] = [pz[j], pz[i]]; }, heat);
+    let j = -1, close = Infinity;
+    for (let q = 0; q < ids.length; q++) {
+      const d = Math.hypot(px[q] - x, pz[q] - z);
+      if (q !== i && q !== mate && d < close) { close = d; j = q; }
     }
+    if (j >= 0 && canSwap(i, j)) attempt([i, j], () => { [px[i], px[j]] = [px[j], px[i]]; [pz[i], pz[j]] = [pz[j], pz[i]]; }, heat);
   }
   return new Map(ids.map((id, i) => [id, { x: px[i], z: pz[i] }]));
 }
 
-// Outer fan angle for nested crowns; split into two rows from 9 leaf children.
+// Outer fan angle for nested crowns; multi-ring concentric filling starts from 9 leaf children.
 const FAN = Math.PI * 1.15;
-const ROWS = { from: 9, out: 0.86, half: 0.36 };
+const ROWS = { from: 9, inner: 1.22, step: 0.96 };
 const ORDERS = 60;
 
 /**
- * @typedef {{id: string, kids: Branch[], R: number, step: number, half: number[], wide: number}} Branch
+ * @typedef {{r: number, count: number, half: number[], step: number}} LeafRow
+ * @typedef {{id: string, kids: Branch[], R: number, subR: number, rows: LeafRow[],
+ *   subHalf: number[], spanOf: number, wide: number}} Branch
  */
 
 /** @typedef {{b: Branch, r: number, x: number, z: number, turn: number}} Disc */
 
-/** Size crowns. @param {Branch} b @param {number} room */
-function size(b, room, root = true) {
-  for (const k of b.kids) size(k, room, false);
-  const rows = b.kids.filter((k) => !k.kids.length).length >= ROWS.from;
-  b.step = rows ? room * ROWS.out : 0;
-  const span = root ? TAU : FAN, half = (/** @type {number} */ R) => b.kids.map((k) => (k.kids.length ? Math.atan2(k.wide, R + b.step) : Math.atan2(rows ? room * ROWS.half : k.wide, R)));
-  let R = room;
-  while (half(R).reduce((s, h) => s + 2 * h, 0) > span) R *= 1.03;
-  b.R = b.kids.length ? R : 0;
-  b.half = half(b.R || 1);
-  b.wide = Math.max(room / 2, ...b.kids.map((k) => b.R + b.step + k.wide));
+/** @param {Branch} b @param {Branch[]} leaves @param {number} arcSpan @param {number} room @returns {{rows: LeafRow[], outer: number}} */
+function planLeafRings(b, leaves, arcSpan, room) {
+  if (!leaves.length) return { rows: [], outer: 0 };
+  if (leaves.length < ROWS.from) {
+    let R = Math.max(room, ...leaves.map((k) => b.spanOf + k.spanOf));
+    const maxSpan = Math.max(...leaves.map((k) => k.spanOf));
+    const halfOf = (/** @type {number} */ r) => leaves.map((k) => Math.asin(Math.min(0.95, k.spanOf / r)));
+    while (R < maxSpan / 0.95 || halfOf(R).reduce((s, h) => s + 2 * h, 0) > arcSpan) R *= 1.03;
+    return { rows: [{ r: R, count: leaves.length, half: halfOf(R), step: 0 }], outer: R + maxSpan };
+  }
+  /** @type {LeafRow[]} */ const rows = [];
+  let r = Math.max(room * ROWS.inner, ...leaves.map((k) => b.spanOf + k.spanOf));
+  let idx = 0, prevMax = 0;
+  while (idx < leaves.length) {
+    const first = leaves[idx];
+    if (r < first.spanOf / 0.95) r = first.spanOf / 0.95;
+    if (rows.length) r = Math.max(r, rows[rows.length - 1].r + Math.max(room * ROWS.step, prevMax + first.spanOf));
+    /** @type {number[]} */ let half = [];
+    let used = 0, maxSpan = 0, count = 0;
+    while (idx + count < leaves.length) {
+      const k = leaves[idx + count];
+      if (k.spanOf / r > 0.95 || (rows.length && r < rows[rows.length - 1].r + prevMax + k.spanOf)) {
+        if (!count) { r = Math.max(k.spanOf / 0.95, rows.length ? rows[rows.length - 1].r + prevMax + k.spanOf : r); continue; }
+        break;
+      }
+      const h = Math.asin(Math.min(0.95, k.spanOf / r));
+      if (count > 0 && used + 2 * h > arcSpan) break;
+      half.push(h);
+      used += 2 * h;
+      maxSpan = Math.max(maxSpan, k.spanOf);
+      count++;
+    }
+    rows.push({ r, count, half, step: 0 });
+    prevMax = maxSpan;
+    idx += count;
+    r += Math.max(room * ROWS.step, prevMax * 2);
+  }
+  return { rows, outer: rows[rows.length - 1].r + prevMax };
+}
+
+/** Size crowns. @param {Branch} b @param {number} room @param {(id: string) => number} spanOf */
+function size(b, room, spanOf, root = true) {
+  b.spanOf = spanOf(b.id);
+  for (const k of b.kids) size(k, room, spanOf, false);
+  const leaves = b.kids.filter((k) => !k.kids.length), subs = b.kids.filter((k) => k.kids.length);
+  const arcSpan = root ? TAU : FAN;
+  const { rows, outer } = planLeafRings(b, leaves, arcSpan, room);
+  b.rows = rows;
+  let subR = 0;
+  if (subs.length) {
+    subR = Math.max(room, ...subs.map((k) => b.spanOf + k.spanOf));
+    if (outer) subR = Math.max(subR, ...subs.map((k) => outer + Math.max(k.spanOf, k.wide * 0.5)));
+    while (subs.reduce((s, k) => s + 2 * Math.atan2(k.wide, subR), 0) > arcSpan) subR *= 1.03;
+  }
+  b.subR = subR;
+  b.subHalf = subs.map((k) => Math.atan2(k.wide, subR || 1));
+  b.R = rows.length ? rows[0].r : subR;
+  b.wide = Math.max(b.spanOf, outer, ...subs.map((k) => subR + k.wide));
 }
 
 function seat(/** @type {Branch} */ b, /** @type {number} */ x, /** @type {number} */ z, /** @type {number} */ out,
   /** @type {Map<string, At>} */ at, root = true) {
   at.set(b.id, { x, z });
-  const need = b.half.reduce((s, h) => s + 2 * h, 0), span = root ? TAU : Math.min(FAN, need * 1.15), air = b.kids.length ? (span - need) / b.kids.length : 0;
-  let a = out - span / 2, row = 0;
-  b.kids.forEach((k, i) => {
-    const mid = a + air / 2 + b.half[i];
-    // Sessions with sub-crowns stand in the outer row.
-    const R = b.R + (k.kids.length || row++ % 2 ? b.step : 0);
-    seat(k, x + Math.cos(mid) * R, z + Math.sin(mid) * R, mid, at, false);
-    a += air + 2 * b.half[i];
+  const leaves = b.kids.filter((k) => !k.kids.length), subs = b.kids.filter((k) => k.kids.length);
+  let idx = 0;
+  b.rows.forEach((row, m) => {
+    const need = row.half.reduce((s, h) => s + 2 * h, 0);
+    const span = root ? TAU : Math.min(FAN, need * 1.15);
+    const air = row.count ? (span - need) / row.count : 0;
+    const stagger = root && m % 2 && row.count > 1 ? span / (2 * row.count) : 0;
+    let a = out - span / 2 + stagger;
+    for (let c = 0; c < row.count; c++, idx++) {
+      const mid = a + air / 2 + row.half[c];
+      at.set(leaves[idx].id, { x: x + Math.cos(mid) * row.r, z: z + Math.sin(mid) * row.r });
+      a += air + 2 * row.half[c];
+    }
   });
+  if (subs.length === 1) {
+    const sub = subs[0], pos = b.kids.indexOf(sub), base = root ? TAU : FAN;
+    const mid = b.kids.length === 1 ? out : out - base / 2 + (pos + 0.5) / b.kids.length * base;
+    seat(sub, x + Math.cos(mid) * b.subR, z + Math.sin(mid) * b.subR, mid, at, false);
+  } else if (subs.length > 1) {
+    const subHalf = subs.map((k) => Math.atan2(k.wide, b.subR || 1));
+    const need = subHalf.reduce((s, h) => s + 2 * h, 0);
+    const span = root ? TAU : Math.min(FAN, need * 1.15), air = (span - need) / subs.length;
+    let a = out - span / 2;
+    subs.forEach((sub, i) => {
+      const mid = a + air / 2 + subHalf[i];
+      seat(sub, x + Math.cos(mid) * b.subR, z + Math.sin(mid) * b.subR, mid, at, false);
+      a += air + 2 * subHalf[i];
+    });
+  }
 }
 
 function pack(/** @type {{r: number, x: number, z: number}[]} */ discs) {
@@ -202,21 +272,25 @@ function pack(/** @type {{r: number, x: number, z: number}[]} */ discs) {
 /**
  * @param {string[]} who @param {Map<string, string>} parent
  * @param {Net[]} nets @param {number} room
- * @param {{crossing?: number, orders?: number}} [search]
+ * @param {{crossing?: number, orders?: number, radii?: Map<string, number>, gap?: number}} [search]
  * @returns {{at: Map<string, At>, R: number}}
  */
 export function crownPlan(who, parent, nets, room, search = {}) {
-  const branch = new Map(who.map((id) => [id, /** @type {Branch} */ ({ id, kids: [], R: 0, step: 0, half: [], wide: 0 })]));
+  const { radii, gap = 0 } = search;
+  const spanOf = (/** @type {string} */ id) => Math.max(room / 2, (radii?.get(id) ?? 0) + gap / 2);
+  const branch = new Map(who.map((id) => [id, /** @type {Branch} */ ({
+    id, kids: [], R: 0, subR: 0, rows: [], subHalf: [], spanOf: spanOf(id), wide: 0,
+  })]));
   /** @type {Branch[]} */ const roots = [];
   for (const [id, b] of branch) {
     const up = branch.get(parent.get(id) || '');
     if (up) up.kids.push(b); else roots.push(b);
   }
-  for (const b of roots) size(b, room);
+  for (const b of roots) size(b, room, spanOf);
   const reach = (/** @type {Branch} */ b) => {
     /** @type {Map<string, At>} */ const own = new Map();
     seat(b, 0, 0, 0, own);
-    return Math.max(...[...own.values()].map((p) => Math.hypot(p.x, p.z))) + room / 2;
+    return Math.max(...[...own].map(([id, p]) => Math.hypot(p.x, p.z) + spanOf(id)));
   };
   const discs = roots.map((b) => ({ b, r: reach(b), x: 0, z: 0, turn: Math.PI / 2 }));
   pack(discs);
@@ -227,18 +301,30 @@ export function crownPlan(who, parent, nets, room, search = {}) {
   };
   const inside = nets.map((n) => ({ ...n, ends: n.ends.filter((e) => branch.has(e)) })).filter((n) => n.ends.length > 1);
   if (inside.length && who.length > 3) order(discs, [...branch.values()], place(), inside, search);
-  const at = place(), R = Math.max(room * 0.6, ...[...at.values()].map((p) => Math.hypot(p.x, p.z) + room * 0.45));
+  const at = place(), R = Math.max(room * 0.6, ...[...at].map(([id, p]) => Math.hypot(p.x, p.z) + Math.max(room * 0.45, spanOf(id))));
   return { at, R };
 }
 
 function order(/** @type {Disc[]} */ discs, /** @type {Branch[]} */ all, /** @type {Map<string, At>} */ at, /** @type {Net[]} */ nets,
-  /** @type {{crossing?: number, orders?: number}} */ { crossing, orders = ORDERS }) {
+  /** @type {{crossing?: number, orders?: number, radii?: Map<string, number>, gap?: number}} */ { crossing, orders = ORDERS, radii, gap = 0 }) {
   const next = draws(), lines = linesOf(at, nets, crossing), rounds = orders * all.length;
   const indexOf = (/** @type {string} */ id) => /** @type {number} */ (lines.index.get(id));
   /** @type {(b: Branch) => string[]} */ const below = (b) => [b.id, ...b.kids.flatMap(below)];
   const touched = (/** @type {Disc[]} */ of) => [...new Set(of.flatMap((d) => below(d.b)).flatMap((id) => lines.netsOf[indexOf(id)]))];
   const threads = new Map(discs.map((d) => [d, touched([d])]));
   const crowns = discs.flatMap((d) => below(d.b).flatMap((id) => { const b = all.find((k) => k.id === id); return b && b.kids.length > 1 ? [{ d, b }] : []; }));
+  const membersOf = new Map(discs.map((d) => [d, below(d.b).map(indexOf)]));
+  const needIdx = (/** @type {number} */ p, /** @type {number} */ q) => (radii ? (radii.get(lines.ids[p]) ?? 0) + (radii.get(lines.ids[q]) ?? 0) + gap : 0);
+  const canTrade = (/** @type {Disc} */ d, /** @type {number} */ p, /** @type {number} */ q) => {
+    if (!radii) return true;
+    const { px, pz } = lines, group = membersOf.get(d) || [];
+    for (const k of group) {
+      if (k === p || k === q) continue;
+      if (Math.hypot(px[q] - px[k], pz[q] - pz[k]) < needIdx(p, k)) return false;
+      if (Math.hypot(px[p] - px[k], pz[p] - pz[k]) < needIdx(q, k)) return false;
+    }
+    return true;
+  };
   /** @type {Map<string, At>} */ const now = new Map();
   const put = (/** @type {Disc[]} */ of) => {
     now.clear();
@@ -267,10 +353,13 @@ function order(/** @type {Disc[]} */ discs, /** @type {Branch[]} */ all, /** @ty
     const heat = WARM * 2 * (1 - k / rounds) ** 2 + 0.01, what = next(), d = discs[Math.floor(next() * discs.length)];
     if (what < 0.75 && crowns.length) {
       const { d: of, b } = crowns[Math.floor(next() * crowns.length)], i = Math.floor(next() * b.kids.length), j = Math.floor(next() * b.kids.length);
-      const flip = () => { [b.kids[i], b.kids[j]] = [b.kids[j], b.kids[i]]; [b.half[i], b.half[j]] = [b.half[j], b.half[i]]; };
+      const flip = () => { [b.kids[i], b.kids[j]] = [b.kids[j], b.kids[i]]; };
       if (i === j) continue;
       if (b.kids[i].kids.length || b.kids[j].kids.length) attempt([of], flip, flip, heat);
-      else trade(indexOf(b.kids[i].id), indexOf(b.kids[j].id), flip, heat);
+      else {
+        const p = indexOf(b.kids[i].id), q = indexOf(b.kids[j].id);
+        if (canTrade(of, p, q)) trade(p, q, flip, heat);
+      }
     } else if (what < 0.87) {
       const was = d.turn, turn = next() * TAU;
       attempt([d], () => { d.turn = turn; }, () => { d.turn = was; }, heat);

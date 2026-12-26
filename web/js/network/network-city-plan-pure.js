@@ -1,6 +1,7 @@
 // @ts-check
 
 import { families, setRanks } from './network-city-places-pure.js';
+import { circuitRadius } from './network-circuit-size-pure.js';
 import { TIDY, worthTidying } from './network-circuit-tidy-pure.js';
 import { crownPlan, kinLength, linesCost, settle } from './network-city-seating-pure.js';
 import { CIRCUIT_GROUNDS, CIRCUIT_SPREAD, circuitSeating } from './network-circuit-tracks-pure.js';
@@ -12,6 +13,7 @@ const WIDE = 0.87, WITHIN = 0.93;
 const APART = 0.74;
 const GROWTH = 1.12, TRIES = 240;
 const ROOM = 0.86;
+export const CIRCUIT_TOWER_GAP = 34;
 
 /**
  * @typedef {import('./network-city-places-pure.js').Citizen} Citizen
@@ -23,10 +25,18 @@ const ROOM = 0.86;
 /** @param {Citizen} n */
 const nameOf = (n) => n.chain || n.id;
 
+/** @param {(Citizen & {r?: number})[]} members @param {Net[]} nets @param {boolean} circuit @returns {Map<string, number>|null} */
+function towerRadii(members, nets, circuit) {
+  if (!circuit) return null;
+  /** @type {Map<string, number>} */ const counts = new Map();
+  for (const n of nets) for (const id of new Set(n.ends)) counts.set(id, (counts.get(id) || 0) + 1);
+  return new Map(members.map((m) => [m.id, Number.isFinite(m.r) ? /** @type {number} */ (m.r) : circuitRadius(counts.get(m.id) || 0)]));
+}
+
 /**
  * @param {Citizen[]} m @param {Map<Citizen, Citizen>} parent @param {Net[]} nets
  * @param {number} spacing @param {number} apart
- * @param {{crossing?: number, orders?: number}} [search]
+ * @param {{crossing?: number, orders?: number, radii?: Map<string, number>, gap?: number}} [search]
  * @returns {{seats: Map<Citizen, At>, size: number}}
  */
 function firstSeats(m, parent, nets, spacing, apart, search) {
@@ -35,12 +45,14 @@ function firstSeats(m, parent, nets, spacing, apart, search) {
   return { seats: new Map(m.map((n) => [n, /** @type {At} */ (at.get(n.id))])), size: Math.max(R, spacing * WIDE * Math.sqrt(m.length)) };
 }
 
-function freeSpot(/** @type {At[]} */ taken, /** @type {At} */ at, /** @type {number} */ from,
-  /** @type {number} */ R, /** @type {number} */ least) {
+function freeSpot(/** @type {(At & {r?: number})[]} */ taken, /** @type {At} */ at, /** @type {number} */ from,
+  /** @type {number} */ R, /** @type {number} */ least, /** @type {number} */ ownR = 0, /** @type {number} */ gap = 0, /** @type {number} */ leadR = 0) {
+  const step = gap ? Math.max(least, ownR + leadR + gap) : least;
   for (let k = 1; k < TRIES; k++) {
-    const r = least * 0.75 * Math.sqrt(k + 1), a = from + k * GOLDEN;
+    const r = step * 0.75 * Math.sqrt(k + 1), a = from + k * GOLDEN;
     const spot = { x: at.x + Math.cos(a) * r, z: at.z + Math.sin(a) * r };
-    if (Math.hypot(spot.x, spot.z) <= R && taken.every((t) => Math.hypot(t.x - spot.x, t.z - spot.z) >= least)) return spot;
+    if (Math.hypot(spot.x, spot.z) <= R
+      && taken.every((t) => Math.hypot(t.x - spot.x, t.z - spot.z) >= (gap ? Math.max(least, ownR + (t.r ?? 0) + gap) : least))) return spot;
   }
   return null;
 }
@@ -52,26 +64,34 @@ function freeSpot(/** @type {At[]} */ taken, /** @type {At} */ at, /** @type {nu
  */
 export function planCity(members, r = G5, kept) {
   const m = placeOrder(members), spacing = sessionSpacing(r), apart = r.circuit ? CIRCUIT_SPREAD : ROOM;
-  const { turns, parent } = families(m);
+  const { turns, parent } = families(m), nets = r.nets || [];
   setRanks(m, parent);
+  const radii = towerRadii(m, nets, !!r.circuit), gap = radii ? CIRCUIT_TOWER_GAP : 0;
   let size = kept?.size || 0;
   /** @type {Ground['seats']} */ const seats = new Map(kept?.seats);
   const put = (/** @type {Citizen} */ n, /** @type {At} */ at) => seats.set(nameOf(n), { x: at.x, z: at.z, team: nameOf(n), tree: nameOf(n) });
   if (!seats.size) {
-    const first = firstSeats(m, parent, r.nets || [], spacing, apart, r.circuit ? circuitSeating(parent.size) : undefined);
+    const base = r.circuit ? circuitSeating(parent.size) : {};
+    const first = firstSeats(m, parent, nets, spacing, apart, { ...base, ...(radii && { radii, gap }) });
     size = first.size;
     for (const [n, at] of first.seats) put(n, at);
   }
   const present = new Set(m.map(nameOf)), least = spacing * APART * apart / ROOM;
+  const byName = new Map(m.map((n) => [nameOf(n), n])), baseR = radii ? circuitRadius(0) : 0;
+  const takenWithRadii = () => [...seats].map(([name, s]) => {
+    const who = byName.get(name);
+    return { ...s, r: radii && who ? (radii.get(who.id) ?? baseR) : baseR };
+  });
   for (const n of turns) {
     if (seats.has(nameOf(n))) continue;
     const lead = parent.get(n), at = (lead && seats.get(nameOf(lead))) || { x: 0, z: 0 }, from = drawn(nameOf(n)) * TAU;
-    let spot = freeSpot([...seats.values()], at, from, size * WITHIN, least);
+    const ownR = radii ? (radii.get(n.id) ?? baseR) : 0, leadR = radii && lead ? (radii.get(lead.id) ?? baseR) : ownR;
+    let spot = freeSpot(takenWithRadii(), at, from, size * WITHIN, least, ownR, gap, leadR);
     if (!spot) {
       for (const name of [...seats.keys()]) if (!present.has(name)) seats.delete(name);
-      spot = freeSpot([...seats.values()], at, from, size * WITHIN, least);
+      spot = freeSpot(takenWithRadii(), at, from, size * WITHIN, least, ownR, gap, leadR);
     }
-    while (!spot) { size *= GROWTH; spot = freeSpot([...seats.values()], { x: 0, z: 0 }, from, size * WITHIN, least); }
+    while (!spot) { size *= GROWTH; spot = freeSpot(takenWithRadii(), { x: 0, z: 0 }, from, size * WITHIN, least, ownR, gap, leadR); }
     put(n, spot);
   }
   for (const n of m) {
@@ -95,10 +115,12 @@ export function tidyCity(members, r, kept) {
   const { m, R: size, kept: now } = planCity(members, r, kept), nets = r.nets || [];
   const apart = r.circuit ? CIRCUIT_SPREAD : ROOM, { parent } = families(m);
   const crossing = r.circuit ? circuitSeating(parent.size).crossing : undefined;
+  const radii = towerRadii(m, nets, !!r.circuit);
   const from = new Map(m.map((n) => [n.id, /** @type {At} */ ({ x: n.lx, z: n.lz })]));
   const paired = new Set(nets.filter((n) => n.ends.length === 2).map((n) => String([...n.ends].sort())));
   const kin = [...parent].flatMap(([n, lead]) => (paired.has(String([n.id, lead.id].sort())) ? [] : [/** @type {[string, string]} */ ([n.id, lead.id])]));
-  const to = settle(from, nets, { R: size, least: sessionSpacing(r) * apart * 0.94, travel: TIDY.TRAVEL, crossing, kin });
+  const to = settle(from, nets, { R: size, least: sessionSpacing(r) * apart * 0.94, travel: TIDY.TRAVEL, crossing, kin,
+    ...(radii && { radii, gap: CIRCUIT_TOWER_GAP }) });
   let travelled = 0;
   for (const [id, at] of to) {
     const was = /** @type {At} */ (from.get(id));

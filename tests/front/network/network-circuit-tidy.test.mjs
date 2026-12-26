@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TIDY, TIMING, eased, fadeAt, glideAt, glideClock, glidePlan, lookingClose, noteSharing, pending, sharingOf, stepClock, tidyDue, worthTidying } from '../../../web/js/network/network-circuit-tidy-pure.js';
-import { planCity, tidyCity, tidyProjects } from '../../../web/js/network/network-city-plan-pure.js';
+import { TIDY, TIMING, eased, fadeAt, glideAt, glideClock, glidePlan, islandSessionsForTidy, lookingClose, noteSharing, pending, sharingOf, stepClock, tidyDue, worthTidying } from '../../../web/js/network/network-circuit-tidy-pure.js';
+import { CIRCUIT_TOWER_GAP, planCity, tidyCity, tidyProjects } from '../../../web/js/network/network-city-plan-pure.js';
+import { circuitRadius } from '../../../web/js/network/network-circuit-size-pure.js';
 import { linesCost, settle } from '../../../web/js/network/network-city-seating-pure.js';
 import { sessionSpacing } from '../../../web/js/network/network-places-pure.js';
 import { CIRCUIT_SPREAD } from '../../../web/js/network/network-circuit-tracks-pure.js';
@@ -112,11 +113,11 @@ test('a launcher and its launched that already share a thread of two are not lin
   assert.deepEqual(tidy, tidiedRow(98, three([]), ENDS));
 });
 
-test('a tidying never takes a tower to a new spot closer to another than the room it keeps', () => {
+test('a tidying never takes a tower to a spot closer to another than the room it keeps', () => {
   const members = day(), kept = filled(day()), tidy = tidyCity(members, RULE, kept);
   const least = sessionSpacing(RULE) * CIRCUIT_SPREAD * 0.94;
   const was = places(members, kept), all = [...places(members, tidy)];
-  const moved = all.filter(([, at]) => [...was.values()].every((old) => far(at, old) > 0));
+  const moved = all.filter(([id, at]) => far(at, was.get(id)) > 0);
   assert.ok(moved.length > 1);
   for (const [id, p] of moved) for (const [other, q] of all) if (id !== other) assert.ok(far(p, q) >= least - 1e-9, `${id} ${other} ${far(p, q)} ${least}`);
 });
@@ -240,4 +241,80 @@ test('every project is tidied from its own places, and the towers asked follow t
     assert.ok(Math.abs(end.find((t) => t.id === m.id).x - 1000 - m.to.x) < 1e-9);
   }
   assert.deepEqual(end.at(-1), towers.at(-1));
+});
+
+test('pairwise tower-radius spacing keeps large Circuit towers clear in planCity, freeSpot and tidyCity/settle', () => {
+  const members = Array.from({ length: 10 }, (_, i) => session(i));
+  const nets = Array.from({ length: 22 }, (_, k) => ({
+    id: `heavy-${k}`,
+    ends: ['s:1', 's:2', 's:3', `s:${4 + (k % 5)}`],
+  }));
+  const rule = { ...G5, nets, circuit: true };
+  const count = (id) => nets.filter((n) => n.ends.includes(id)).length;
+  const rOf = (id) => circuitRadius(count(id));
+  assert.equal(rOf('s:1'), 26.4);
+  assert.equal(rOf('s:9'), 8.8);
+
+  const initial = planCity(members.slice(0, 9).map((s) => ({ ...s })), rule);
+  const posInit = places(members.slice(0, 9), initial.kept);
+  for (let i = 0; i < 9; i++) for (let j = i + 1; j < 9; j++) {
+    const a = `s:${i}`, b = `s:${j}`;
+    assert.ok(far(posInit.get(a), posInit.get(b)) >= rOf(a) + rOf(b) + CIRCUIT_TOWER_GAP - 1e-6, `${a} ${b}`);
+  }
+
+  const heavyNew = { ...session(10), launcher: '1' };
+  const moreNets = [...nets, ...Array.from({ length: 22 }, (_, k) => ({ id: `new-${k}`, ends: ['s:10', 's:1'] }))];
+  const withNew = planCity([...members, heavyNew].map((s) => ({ ...s })), { ...G5, nets: moreNets, circuit: true }, initial.kept);
+  const posNew = places([...members, heavyNew], withNew.kept);
+  const rNew = circuitRadius(22);
+  assert.equal(rNew, 26.4);
+  for (const other of members) {
+    const d = far(posNew.get('s:10'), posNew.get(other.id));
+    assert.ok(d >= rNew + rOf(other.id) + CIRCUIT_TOWER_GAP - 1e-6, `freeSpot ${other.id}: ${d}`);
+  }
+
+  const radii = new Map([['a', 26.4], ['b', 8.8], ['c', 26.4]]);
+  const tight = new Map([['a', { x: -75, z: 0 }], ['b', { x: 0, z: 0 }], ['c', { x: 75, z: 0 }]]);
+  const settledTight = settle(tight, [{ id: 'n', ends: ['a', 'c'] }], {
+    R: 300, least: 55, travel: TIDY.TRAVEL, radii, gap: CIRCUIT_TOWER_GAP,
+  });
+  assert.deepEqual(settledTight, tight);
+  const roomy = new Map([['a', { x: -90, z: 0 }], ['b', { x: 0, z: 0 }], ['c', { x: 90, z: 0 }]]);
+  const settledRoomy = settle(roomy, [{ id: 'n', ends: ['a', 'c'] }], {
+    R: 300, least: 55, travel: TIDY.TRAVEL, radii, gap: CIRCUIT_TOWER_GAP,
+  });
+  assert.deepEqual(settledRoomy.get('a'), { x: 0, z: 0 });
+  assert.deepEqual(settledRoomy.get('b'), { x: -90, z: 0 });
+});
+
+test('settle and tidyCity only swap existing seats and never contract towers into a clump', () => {
+  const members = day(), kept = filled(members);
+  const was = places(members, kept);
+  const tidy = tidyCity(members.map((s) => ({ ...s })), RULE, kept);
+  assert.ok(tidy);
+  const after = places(members, tidy);
+  const coords = (map) => [...map.values()].map((p) => `${p.x.toFixed(6)},${p.z.toFixed(6)}`).sort();
+  assert.deepEqual(coords(after), coords(was), 'exact seat permutation: zero contraction');
+  assert.ok(closest(tidy.seats) >= closest(kept.seats) - 1e-9);
+
+  const wideRing = new Map(Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * Math.PI * 2;
+    return [`p${i}`, { x: Math.cos(a) * 240, z: Math.sin(a) * 240 }];
+  }));
+  const crossNets = [{ id: 'c0', ends: ['p0', 'p4'] }, { id: 'c1', ends: ['p1', 'p5'] }];
+  const settled = settle(wideRing, crossNets, { R: 300, least: 55, travel: TIDY.TRAVEL });
+  assert.deepEqual(coords(settled), coords(wideRing), 'wide ring keeps its geometry without collapsing inward');
+});
+
+test('islandSessionsForTidy excludes external and team-lent sessions when B2 sharing is active', () => {
+  const sharing = { teams: [{ id: 2, name: 'Core' }], organization: { name: 'Acme' } };
+  const all = [
+    { id: 's:mine', repo: 'app', isMine: true, liaisonTeams: [] },
+    { id: 's:ext', repo: '', isMine: false, liaisonTeams: [] },
+    { id: 's:lent', repo: 'app', isMine: true, liaisonTeams: [2] },
+    { id: 's:multi', repo: 'app', isMine: true, liaisonTeams: [2, 3] },
+    { id: 's:unknown-team', repo: 'app', isMine: true, liaisonTeams: [99] },
+  ];
+  assert.deepEqual(islandSessionsForTidy(all, null).map((s) => s.id), all.map((s) => s.id));
+  assert.deepEqual(islandSessionsForTidy(all, sharing).map((s) => s.id), ['s:mine', 's:multi', 's:unknown-team']);
 });
