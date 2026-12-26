@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NAME_RETURN_WAIT_MS, boxesOverlap, nameMayReturn, placeNames } from '../../../web/js/network/network-view-names-pure.js';
+import { NAME_RETURN_WAIT_MS, boxesOverlap, humLabel, humanNodeLabel, nameMayReturn, placeNames } from '../../../web/js/network/network-view-names-pure.js';
 
 const box = (x, y, w = 10, h = 4) => ({ x, y, w, h });
 
@@ -24,4 +24,14 @@ test('a name that left waits 0.7 seconds before coming back', () => {
   assert.deepEqual(placeNames(names, { a: 1000 }, 1699), []);
   assert.deepEqual(placeNames(names, { a: 1000 }, 1700), ['a']);
   assert.equal(nameMayReturn(null, 0), true);
+});
+
+test('humanNodeLabel resolves the real g.hviz human node shape without .label', () => {
+  const realNode = { humain: { handle: 'alice@example', name: 'alice' }, peerName: 'alice', invite: false, teammate: false };
+  const humans = [{ handle: 'alice@example', name: 'alice', invite: false, teammate: false }];
+  assert.equal(humLabel(humans[0]), 'Alice');
+  assert.equal(humanNodeLabel(realNode, humans), 'Alice');
+  assert.equal(humanNodeLabel(realNode), 'Alice');
+  assert.equal(humanNodeLabel({ label: 'Fallback' }), 'Fallback');
+  assert.equal(humanNodeLabel(null, humans), '');
 });
