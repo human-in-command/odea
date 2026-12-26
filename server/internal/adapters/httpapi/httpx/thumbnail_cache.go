@@ -7,8 +7,6 @@ import (
 	"image"
 	"image/color"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -118,107 +116,11 @@ func NewThumbnailCache(maxBytes int64, maxEntries int) *ThumbnailCache {
 	}
 }
 
-// SetDiskDir configures an optional on-disk cache directory for rendered thumbnails.
-func (c *ThumbnailCache) SetDiskDir(dir string) {
-	if c == nil {
-		return
-	}
-	c.mu.Lock()
-	c.diskDir = strings.TrimSpace(dir)
-	c.mu.Unlock()
-}
-
 func (c *ThumbnailCache) now() time.Time {
 	if c != nil && c.NowFn != nil {
 		return c.NowFn()
 	}
 	return time.Now()
-}
-
-func sanitizeThumbDiskKey(key string) string {
-	var b strings.Builder
-	b.Grow(len(key))
-	for i := 0; i < len(key); i++ {
-		ch := key[i]
-		if (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '-' || ch == '_' || ch == '.' {
-			b.WriteByte(ch)
-		} else {
-			b.WriteByte('_')
-		}
-	}
-	out := strings.Trim(b.String(), ".")
-	if out == "" {
-		return ""
-	}
-	return out
-}
-
-func thumbExtForContentType(ct string) string {
-	switch ct {
-	case "image/png":
-		return ".png"
-	case "image/webp":
-		return ".webp"
-	default:
-		return ".jpg"
-	}
-}
-
-func (c *ThumbnailCache) getDisk(diskDir, key string) (CachedThumbnail, bool) {
-	if diskDir == "" {
-		return CachedThumbnail{}, false
-	}
-	safe := sanitizeThumbDiskKey(key)
-	if safe == "" {
-		return CachedThumbnail{}, false
-	}
-	for _, candidate := range []struct {
-		ext string
-		ct  string
-	}{
-		{".jpg", "image/jpeg"},
-		{".png", "image/png"},
-		{".webp", "image/webp"},
-	} {
-		p := filepath.Join(diskDir, safe+candidate.ext)
-		raw, err := os.ReadFile(p)
-		if err == nil && len(raw) > 0 && int64(len(raw)) <= MaxCacheableThumbBytes {
-			return CachedThumbnail{ContentType: candidate.ct, Data: raw}, true
-		}
-	}
-	return CachedThumbnail{}, false
-}
-
-func (c *ThumbnailCache) putDisk(diskDir, key string, val CachedThumbnail) {
-	if diskDir == "" || len(val.Data) == 0 || int64(len(val.Data)) > MaxCacheableThumbBytes {
-		return
-	}
-	safe := sanitizeThumbDiskKey(key)
-	if safe == "" {
-		return
-	}
-	if err := os.MkdirAll(diskDir, 0o700); err != nil {
-		return
-	}
-	tmp, err := os.CreateTemp(diskDir, ".thumb-*")
-	if err != nil {
-		return
-	}
-	tmpPath := tmp.Name()
-	if _, err := tmp.Write(val.Data); err != nil {
-		_ = tmp.Close()
-		_ = os.Remove(tmpPath)
-		return
-	}
-	if err := tmp.Close(); err != nil {
-		_ = os.Remove(tmpPath)
-		return
-	}
-	_ = os.Chmod(tmpPath, 0o600)
-	finalPath := filepath.Join(diskDir, safe+thumbExtForContentType(val.ContentType))
-	if err := os.Rename(tmpPath, finalPath); err != nil {
-		_ = os.Remove(tmpPath)
-	}
 }
 
 func (c *ThumbnailCache) Get(key string) (CachedThumbnail, bool) {
@@ -236,7 +138,7 @@ func (c *ThumbnailCache) Get(key string) (CachedThumbnail, bool) {
 	c.mu.Unlock()
 
 	if val, ok := c.getDisk(diskDir, key); ok {
-		c.Put(key, val)
+		c.remember(key, val, false)
 		return val, true
 	}
 	return CachedThumbnail{}, false
@@ -250,35 +152,53 @@ func (c *ThumbnailCache) Put(key string, val CachedThumbnail) {
 	if size > MaxCacheableThumbBytes || size > c.maxBytes {
 		return
 	}
+	c.remember(key, val, true)
+}
+
+func (c *ThumbnailCache) remember(key string, val CachedThumbnail, persist bool) {
+	evicted, diskDir := c.putMemory(key, val)
+	for _, evictedKey := range evicted {
+		purgeDiskKey(diskDir, evictedKey)
+	}
+	if persist {
+		c.putDisk(diskDir, key, val)
+	}
+}
+
+func (c *ThumbnailCache) putMemory(key string, val CachedThumbnail) ([]string, string) {
 	c.mu.Lock()
+	defer c.mu.Unlock()
+	diskDir := c.diskDir
+	if int64(len(val.Data)) > c.maxBytes {
+		return nil, diskDir
+	}
 	delete(c.negItems, key)
 	if el, ok := c.items[key]; ok {
 		entry := el.Value.(*thumbCacheEntry)
 		c.curBytes -= entry.size
 		entry.value = val
-		entry.size = size
-		c.curBytes += size
+		entry.size = int64(len(val.Data))
+		c.curBytes += entry.size
 		c.lru.MoveToFront(el)
-	} else {
-		entry := &thumbCacheEntry{key: key, value: val, size: size}
-		el := c.lru.PushFront(entry)
-		c.items[key] = el
-		c.curBytes += size
+		return nil, diskDir
 	}
+	entry := &thumbCacheEntry{key: key, value: val, size: int64(len(val.Data))}
+	el := c.lru.PushFront(entry)
+	c.items[key] = el
+	c.curBytes += entry.size
+	evicted := make([]string, 0, 2)
 	for (c.curBytes > c.maxBytes || c.lru.Len() > c.maxEntries) && c.lru.Len() > 0 {
 		back := c.lru.Back()
 		if back == nil {
 			break
 		}
 		c.lru.Remove(back)
-		entry := back.Value.(*thumbCacheEntry)
-		delete(c.items, entry.key)
-		c.curBytes -= entry.size
+		old := back.Value.(*thumbCacheEntry)
+		delete(c.items, old.key)
+		c.curBytes -= old.size
+		evicted = append(evicted, old.key)
 	}
-	diskDir := c.diskDir
-	c.mu.Unlock()
-
-	c.putDisk(diskDir, key, val)
+	return evicted, diskDir
 }
 
 func (c *ThumbnailCache) putNegative(key string, err error) {
@@ -358,26 +278,6 @@ func (c *ThumbnailCache) PurgePrefix(prefix string) int {
 	return removed
 }
 
-func purgeDiskPrefix(diskDir, prefix string) int {
-	safePrefix := sanitizeThumbDiskKey(prefix)
-	if safePrefix == "" {
-		return 0
-	}
-	entries, err := os.ReadDir(diskDir)
-	if err != nil {
-		return 0
-	}
-	removed := 0
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasPrefix(e.Name(), safePrefix) {
-			if os.Remove(filepath.Join(diskDir, e.Name())) == nil {
-				removed++
-			}
-		}
-	}
-	return removed
-}
-
 // GetOrBuild returns a cached thumbnail or coalesces concurrent builds for the
 // same content-addressed key so burst requests decode and encode only once.
 func (c *ThumbnailCache) GetOrBuild(key string, build func() (CachedThumbnail, error)) (CachedThumbnail, error) {
@@ -403,7 +303,7 @@ func (c *ThumbnailCache) GetOrBuild(key string, build func() (CachedThumbnail, e
 	c.mu.Unlock()
 
 	if val, ok := c.getDisk(diskDir, key); ok {
-		c.Put(key, val)
+		c.remember(key, val, false)
 		return val, nil
 	}
 
@@ -514,9 +414,12 @@ func resizeRGBA(dst *image.NRGBA, s *image.RGBA, b image.Rectangle, sw, sh, dw, 
 				dst.Pix[di+2] = 0
 				dst.Pix[di+3] = 0
 			default:
-				dst.Pix[di] = uint8(uint16(s.Pix[si]) * 0xff / uint16(a))
-				dst.Pix[di+1] = uint8(uint16(s.Pix[si+1]) * 0xff / uint16(a))
-				dst.Pix[di+2] = uint8(uint16(s.Pix[si+2]) * 0xff / uint16(a))
+				r := uint32(s.Pix[si]) * 0xffff / uint32(a)
+				g := uint32(s.Pix[si+1]) * 0xffff / uint32(a)
+				b := uint32(s.Pix[si+2]) * 0xffff / uint32(a)
+				dst.Pix[di] = uint8(r >> 8)
+				dst.Pix[di+1] = uint8(g >> 8)
+				dst.Pix[di+2] = uint8(b >> 8)
 				dst.Pix[di+3] = a
 			}
 		}

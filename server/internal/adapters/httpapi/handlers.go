@@ -77,6 +77,7 @@ type Dependencies struct {
 	AutoAnswerNotBefore time.Time
 	StaticDir           string
 	BinariesDir         string
+	ThumbnailCacheDir   string
 	PasskeyRPID         string
 	PasskeyOrigin       string
 	PublicURL           string // public address handed to guests; same option as PasskeyOrigin

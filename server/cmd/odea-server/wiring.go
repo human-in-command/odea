@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -43,21 +44,35 @@ type buildInfo struct {
 // buildHandler wires the HTTP handler and, when a database is configured,
 // the worker service. Without a database it only serves the health routes.
 func buildHandler(ctx, runCtx context.Context, cfg config, clk ports.Clock, logger *slog.Logger, cleanups *cleanupStack, build buildInfo) (http.Handler, *workerapp.Service, error) {
+	if err := prepareThumbnailCacheDir(cfg); err != nil {
+		return nil, nil, err
+	}
 	if cfg.DatabaseURL == "" {
 		return httpapi.NewRouter(httpapi.Dependencies{
-			Version:       build.version,
-			Commit:        build.commit,
-			Clock:         clk,
-			Logger:        logger,
-			ShutdownCtx:   runCtx,
-			PasskeyRPID:   cfg.PasskeyRPID,
-			PasskeyOrigin: cfg.PublicURL,
-			PublicURL:     cfg.PublicURL,
-			StaticDir:     cfg.StaticDir,
-			BinariesDir:   cfg.BinariesDir,
+			Version:           build.version,
+			Commit:            build.commit,
+			Clock:             clk,
+			Logger:            logger,
+			ShutdownCtx:       runCtx,
+			PasskeyRPID:       cfg.PasskeyRPID,
+			PasskeyOrigin:     cfg.PublicURL,
+			PublicURL:         cfg.PublicURL,
+			StaticDir:         cfg.StaticDir,
+			BinariesDir:       cfg.BinariesDir,
+			ThumbnailCacheDir: cfg.ThumbnailCacheDir,
 		}), nil, nil
 	}
 	return buildDatabaseHandler(ctx, runCtx, cfg, clk, logger, cleanups, build)
+}
+
+func prepareThumbnailCacheDir(cfg config) error {
+	if cfg.ThumbnailCacheDir == "" {
+		return nil
+	}
+	if err := os.MkdirAll(cfg.ThumbnailCacheDir, 0o700); err != nil {
+		return fmt.Errorf("thumbnail cache dir %q: %w", cfg.ThumbnailCacheDir, err)
+	}
+	return nil
 }
 
 // connectDatabase opens the PostgreSQL pool and applies the migrations when
@@ -454,6 +469,7 @@ func newHTTPDependencies(
 		PublicURL:         cfg.PublicURL,
 		StaticDir:         cfg.StaticDir,
 		BinariesDir:       cfg.BinariesDir,
+		ThumbnailCacheDir: cfg.ThumbnailCacheDir,
 
 		AutoAnswerNotBefore: autoAnswerNotBefore,
 	}

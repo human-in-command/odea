@@ -157,34 +157,43 @@ func (h *Handler) renderAttachmentThumbnail(ctx context.Context, att domain.Atta
 		cacheKey = att.SHA256 + ":" + variantSuffix
 	}
 	return h.deps.ThumbCache.GetOrBuild(cacheKey, func() (httpx.CachedThumbnail, error) {
-		rc, err := h.deps.Content.OpenAttachmentObject(ctx, att)
-		if err != nil {
-			return httpx.CachedThumbnail{}, err
+		render := func(rc io.ReadCloser, maxSide, page int) (httpx.CachedThumbnail, error) {
+			switch {
+			case att.ContentType == "application/pdf":
+				return RenderPDFThumbnail(ctx, rc, maxSide, page)
+			case strings.HasPrefix(att.ContentType, "video/"):
+				return RenderVideoThumbnail(ctx, rc, maxSide)
+			case att.ContentType == "image/webp":
+				return renderWebPThumbnail(rc, maxSide)
+			}
+			return renderStaticImageThumbnail(rc, maxSide)
 		}
-		defer func() { _ = rc.Close() }()
-
-		release, acqErr := httpx.AcquireMediaDecode(ctx)
-		if acqErr != nil {
-			return httpx.CachedThumbnail{}, domain.NewRefusal(
-				http.StatusServiceUnavailable,
-				"media_busy",
-				"Too many media files are being processed right now.",
-				"Retry shortly.",
-			)
-		}
-		defer release()
-
-		switch {
-		case att.ContentType == "application/pdf":
-			return RenderPDFThumbnail(ctx, rc, maxSide, page)
-		case strings.HasPrefix(att.ContentType, "video/"):
-			return RenderVideoThumbnail(ctx, rc, maxSide)
-		case att.ContentType == "image/webp":
-			return renderWebPThumbnail(rc, maxSide)
-		}
-		return renderStaticImageThumbnail(rc, maxSide)
+		return renderThumbnailWithDecodeSlot(ctx, att, maxSide, page, httpx.AcquireMediaDecode, h.deps.Content.OpenAttachmentObject, render)
 	})
 }
+
+func renderThumbnailWithDecodeSlot(ctx context.Context, att domain.Attachment, maxSide, page int, acquire thumbnailDecodeAcquire, open func(context.Context, domain.Attachment) (io.ReadCloser, error), render func(io.ReadCloser, int, int) (httpx.CachedThumbnail, error)) (httpx.CachedThumbnail, error) {
+	release, err := acquire(ctx)
+	if err != nil {
+		return httpx.CachedThumbnail{}, domain.NewRefusal(
+			http.StatusServiceUnavailable,
+			"media_busy",
+			"Too many media files are being processed right now.",
+			"Retry shortly.",
+		)
+	}
+	defer release()
+
+	rc, err := open(ctx, att)
+	if err != nil {
+		return httpx.CachedThumbnail{}, err
+	}
+	defer func() { _ = rc.Close() }()
+
+	return render(rc, maxSide, page)
+}
+
+type thumbnailDecodeAcquire func(context.Context) (func(), error)
 
 // renderWebPThumbnail decodes WebP through the static decoder when it can, and
 // otherwise serves the original bytes when they stay within the thumbnail bounds.

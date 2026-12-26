@@ -49,6 +49,26 @@ type Router struct {
 
 // NewRouter constructs the /api/v3/ HTTP handler with its middleware chain.
 func NewRouter(deps Dependencies) http.Handler {
+	r, deps := newRouter(deps)
+	var h http.Handler = http.HandlerFunc(r.serveMuxWithJSONErrors)
+	h = httpx.PresenceMiddleware(r.presence, r.deps.Clock, h)
+	authed := authenticate(deps.Auth, deps.Logger)(h)
+	h = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if (req.Method == http.MethodGet || req.Method == http.MethodHead) && req.URL.Path == "/api/v3/onboarding" {
+			authhttp.HandleOnboardingText(w, req, r.deps.PublicURL)
+			return
+		}
+		authed.ServeHTTP(w, req)
+	})
+	h = httpx.CompressMiddleware(h)
+	h = httpx.ObservabilityMiddleware(deps.Logger, deps.Metrics, r.telemetry, r.functionalMetrics)(httpx.NULURLMiddleware(deps.Logger, h))
+	h = httpx.RequestIDMiddleware(h)
+	h = httpx.ShutdownContextMiddleware(deps.ShutdownCtx)(h)
+	h = httpx.RecoverMiddleware(deps.Logger)(h)
+	return h
+}
+
+func newRouter(deps Dependencies) (*Router, Dependencies) {
 	if deps.Clock == nil {
 		deps.Clock = ports.RealClock{}
 	}
@@ -94,28 +114,20 @@ func NewRouter(deps Dependencies) http.Handler {
 		passkeys:          authhttp.NewPasskeyCeremonyStore(deps.Ephemeral),
 		telemetry:         httpx.NewUITelemetryCollector(deps.Clock.Now().UTC()),
 		functionalMetrics: httpx.NewFunctionalMetricsTracker(),
-		thumbCache:        httpx.NewThumbnailCache(httpx.DefaultThumbCacheMaxBytes, httpx.DefaultThumbCacheMaxEntries),
+		thumbCache:        newThumbnailCache(deps),
 		presence:          httpx.NewUserPresenceTracker(),
 		ipLimiter:         httpx.NewIPRateLimiter(deps.Ephemeral, deps.Clock),
 	}
 	r.registerRoutes()
+	return r, deps
+}
 
-	var h http.Handler = http.HandlerFunc(r.serveMuxWithJSONErrors)
-	h = httpx.PresenceMiddleware(r.presence, r.deps.Clock, h)
-	authed := authenticate(deps.Auth, deps.Logger)(h)
-	h = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if (req.Method == http.MethodGet || req.Method == http.MethodHead) && req.URL.Path == "/api/v3/onboarding" {
-			authhttp.HandleOnboardingText(w, req, r.deps.PublicURL)
-			return
-		}
-		authed.ServeHTTP(w, req)
-	})
-	h = httpx.CompressMiddleware(h)
-	h = httpx.ObservabilityMiddleware(deps.Logger, deps.Metrics, r.telemetry, r.functionalMetrics)(httpx.NULURLMiddleware(deps.Logger, h))
-	h = httpx.RequestIDMiddleware(h)
-	h = httpx.ShutdownContextMiddleware(deps.ShutdownCtx)(h)
-	h = httpx.RecoverMiddleware(deps.Logger)(h)
-	return h
+func newThumbnailCache(deps Dependencies) *httpx.ThumbnailCache {
+	cache := httpx.NewThumbnailCache(httpx.DefaultThumbCacheMaxBytes, httpx.DefaultThumbCacheMaxEntries)
+	if deps.ThumbnailCacheDir != "" {
+		cache.SetDiskDir(deps.ThumbnailCacheDir)
+	}
+	return cache
 }
 
 type probeResponseWriter struct {
