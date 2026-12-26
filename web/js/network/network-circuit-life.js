@@ -69,7 +69,7 @@ export function liveCircuit(g, columns, { then, still, light, V, unborn, colorOf
     const color = colorOf(v, shaft), r = G5.columnRadius * shaft.w;
     const band = bandFloor(m, { block: BLOCK_HEIGHT, pause: CITY_PAUSE, still });
     towers.push({ x: shaft.x, z: shaft.z, r, h, color, level: sessionLevelInfo(s)?.key || 'basic', dimmed: !!v.dim,
-      glass: m.glass, band, way: m.way, white: m.white, flash: m.flash, stripe: m.stripe });
+      glass: m.glass, band, way: m.way, white: m.white, flash: m.flash });
     const on = (m.sign === 'working' || m.sign === 'note') && !v.dim ? born : 0;
     const whiten = Math.max(m.white, m.flash);
     const tint = whiten > 0.02 ? color.clone().lerp(flash, whiten) : color;

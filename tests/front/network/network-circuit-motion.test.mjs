@@ -54,13 +54,17 @@ test('a note begins where the band is, goes down and whitens the bottom floor', 
   assert.ok(m.white > 0.999);
 });
 
-test('note there: down to one block, then glass with stripes', () => {
+test('note there: down to one block, then plain glass without stripes', () => {
   const m = settled('note', 105, block);
   retarget(m, 'hibernated', 105, o);
   run(m, 1.3);
   assert.ok(m.at < 105 && m.at > block && !m.glass);
   run(m, 2.5);
-  assert.deepEqual([m.at, m.glass, m.stripe, m.white, m.phase], [block, true, 1, 0, null]);
+  assert.deepEqual([m.at, m.glass, m.white, m.phase], [block, true, 0, null]);
+  assert.equal('stripe' in m, false);
+  const still = settled('hibernated', 105, block);
+  assert.deepEqual([still.at, still.glass], [block, true]);
+  assert.equal('stripe' in still, false);
 });
 
 test('note, rest, then hibernation: the white of the bottom floor fades, it does not cut', () => {
@@ -81,7 +85,7 @@ test('waking: the reverse of the glass, the tower grows back in about two second
   const m = settled('hibernated', 105, block);
   retarget(m, 'working', 105, o);
   run(m, 0.5);
-  assert.ok(m.at > block && m.at < 105 && m.stripe === 0);
+  assert.ok(m.at > block && m.at < 105 && !('stripe' in m));
   run(m, 2);
   assert.ok(!m.glass && m.at === 105 && m.phase === null);
 });
@@ -95,7 +99,7 @@ test('interrupted on its way down or to glass, a tower goes on from where it is'
   step(down, 0.05, { rate: 1000, block });
   assert.ok(Math.abs(down.at - height) < 2);
   run(down, 3);
-  assert.deepEqual([down.sign, down.at, down.glass, down.stripe], ['working', 105, false, 0]);
+  assert.deepEqual([down.sign, down.at, down.glass], ['working', 105, false]);
 
   const turning = settled('warm', 105, block);
   retarget(turning, 'cold', 105, o);

@@ -2,9 +2,9 @@
 
 /** @typedef {import('./network-signs-pure.js').SessionSign} SessionSign */
 
-/** @typedef {{sign: SessionSign, at: number, full: number, run: number, way: 1|-1, white: number, flash: number, stripe: number, glass: boolean, turn: {to: boolean, t: number}|null, phase: 'down'|'up'|null, from: number, t: number}} Motion a tower: `at` the height shown, `full` the one of its context, `t` the seconds since its sign or movement began */
+/** @typedef {{sign: SessionSign, at: number, full: number, run: number, way: 1|-1, white: number, flash: number, glass: boolean, turn: {to: boolean, t: number}|null, phase: 'down'|'up'|null, from: number, t: number}} Motion a tower: `at` the height shown, `full` the one of its context, `t` the seconds since its sign or movement began */
 
-const NOTE_PASSES = 14, TURN_S = 0.7, DOWN_S = 2.6, UP_S = 1.8, WHITEN_S = 4, STRIPE_S = 0.7, FADE_S = 0.7;
+const NOTE_PASSES = 14, TURN_S = 0.7, DOWN_S = 2.6, UP_S = 1.8, WHITEN_S = 4, FADE_S = 0.7;
 const FLASHES = 5;
 
 const unit = (/** @type {number} */ x) => Math.max(0, Math.min(1, x));
@@ -20,7 +20,7 @@ const isGlass = (/** @type {SessionSign} */ sign) => sign === 'cold' || sign ===
 /** @param {SessionSign} sign @param {number} full @param {number} block @returns {Motion} without movement */
 export function settled(sign, full, block) {
   return { sign, full, at: sign === 'hibernated' ? block : full, run: 0, way: sign === 'note' ? -1 : 1,
-    white: sign === 'note' ? 1 : 0, flash: 0, stripe: sign === 'hibernated' ? 1 : 0, glass: isGlass(sign),
+    white: sign === 'note' ? 1 : 0, flash: 0, glass: isGlass(sign),
     turn: null, phase: null, from: full, t: 0 };
 }
 
@@ -44,7 +44,7 @@ export function retarget(m, sign, full, { block, pause, flash = true }) {
     else { m.at = block; turnTo(m, true, true); }
     return;
   }
-  if (sinking) Object.assign(m, { phase: 'up', from: m.at, stripe: 0, white: 0 });
+  if (sinking) Object.assign(m, { phase: 'up', from: m.at, white: 0 });
   turnTo(m, sign === 'cold', flash);
   if (sign === 'working') Object.assign(m, { run: 0, way: 1 });
   if (sign === 'note') {
@@ -77,7 +77,6 @@ export function step(m, dt, { rate, block }) {
   }
   const to = m.sign === 'hibernated' ? block : m.full;
   m.at = Math.abs(to - m.at) < 0.05 ? to : m.at + (to - m.at) * unit(dt * 3);
-  m.stripe = m.sign === 'hibernated' ? Math.min(1, m.stripe + dt / STRIPE_S) : 0;
   if (m.sign === 'note') m.white = Math.max(m.white, unit(m.t / WHITEN_S));
   if (m.turn) return;
   if (m.sign === 'working') m.run = (m.run + dt * bandPasses(rate) / 60) % 1;
