@@ -3,7 +3,7 @@ import { lotsOf, lotsSignature } from './network-city-batches-pure.js';
 import { CITY_HEIGHT } from './network-city-places-pure.js';
 import { CIRCUIT_LEVELS, circuitTowers, moveCircuitTowers } from './network-circuit-towers.js';
 import { lightSessionColor } from './network-view-colors-pure.js';
-import { EDITORIAL_DARK_SLOTS } from './network-palette-pure.js';
+import { CIRCUIT_GOLD_HOT, EDITORIAL_DARK_SLOTS } from './network-palette-pure.js';
 import { SLOT_COLORS } from '../core/tints-pure.js';
 import { pastWarmth } from './network-city-past.js';
 import { liveCircuit } from './network-circuit-life.js';
@@ -107,7 +107,7 @@ function projectColor(/** @type {any} */ V, /** @type {any} */ sess, /** @type {
 
 function drawCircuit(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} */ scene, /** @type {any[]} */ towers) {
   const P = paletteScene();
-  const paper = getComputedStyle(document.documentElement).getPropertyValue('--view-ground').trim();
+  const paper = P.fond || getComputedStyle(document.documentElement).getPropertyValue('--view-ground').trim();
   for (const kind of CIRCUIT_TOWERS) {
     const items = towers.filter((s) => kind === `circuit-${s.level}${s.glass ? '-glass' : ''}`);
     const sig = P.version + items.map((s) => `${s.r.toFixed(1)},${s.color.getHex()}`).join('|');
@@ -192,7 +192,11 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
   }
   for (const v of g.hviz.values()) {
     if (v.n.invite || v.n.teammate || !Number.isFinite(v.n.x)) continue;
-    glow.push({ x: v.n.x, y: v.n.y, z: v.n.z, size: SUN, flat: false, color: new V.THREE.Color(colorsHuman(v.n).de), opacity: (v.dim ? 0.15 : 0.9) * (light ? 0.6 : 1) });
+    if (round) {
+      glow.push({ x: v.n.x, y: 1.1, z: v.n.z, size: SUN, flat: true, color: new V.THREE.Color(CIRCUIT_GOLD_HOT), opacity: (v.dim ? 0.15 : 0.75) * (light ? 0.6 : 0.9) });
+    } else {
+      glow.push({ x: v.n.x, y: v.n.y, z: v.n.z, size: SUN, flat: false, color: new V.THREE.Color(colorsHuman(v.n).de), opacity: (v.dim ? 0.15 : 0.9) * (light ? 0.6 : 1) });
+    }
   }
   g.towerRises = rises;
   g.towerSnap = risesForView(rises, { forest: false, round, wasRound: round, snap: !!g.towerSnap, gliding: anyGliding }).snap;

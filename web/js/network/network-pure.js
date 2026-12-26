@@ -117,9 +117,11 @@ export {
 export {
   FOG_DISTANCE_REF,
   FRAMING,
+  MOBILE_FRAME_PX,
   fogDensity,
   framingBox,
   framingCorrection,
+  mobileB2NodeIncluded,
   nextHostResize,
   zoneMargins
 } from './network-framing-pure.js';

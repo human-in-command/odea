@@ -71,10 +71,15 @@ const graph = /** @type {SceneGraph} */ (sharedGraph);
  * @param {T} layout
  */
 function onTheGround(layout) {
-  const { threads, humans } = layout, city = !rendered().forest;
+  const { threads, humans } = layout, city = !rendered().forest, round = !!rendered().circuit;
   for (const [id, p] of threads) Object.assign(p, (city && standOf(id)) || { y: THREAD_LIFT });
-  const sun = city && humans.get(theHuman()?.id);
-  if (sun) Object.assign(sun, rendered().circuit ? { x: 0, y: CIRCUIT_HUMAN, z: 0 } : { y: sunHeight() });
+  const meId = theHuman()?.id;
+  if (round) {
+    for (const [id, p] of humans) Object.assign(p, id === meId ? { x: 0, y: CIRCUIT_HUMAN, z: 0 } : { y: CIRCUIT_HUMAN });
+  } else {
+    const sun = city && humans.get(meId);
+    if (sun) Object.assign(sun, { y: sunHeight() });
+  }
   return layout;
 }
 

@@ -153,8 +153,95 @@ test('a gold track of the human lightens when its thread is set forward by a hov
   };
   const [rest] = tracks(0, 0);
   const [hovered] = tracks(1, 0);
-  assert.equal(rest, 'ffb830', 'at rest the human track keeps the rest gold');
+  assert.equal(rest, 'ffcc5c', 'at rest the human track keeps the rest gold');
   assert.ok(hex(`#${hovered}`).reduce((s, c) => s + c, 0) > hex(`#${rest}`).reduce((s, c) => s + c, 0), `hovered ${hovered} is lighter than ${rest}`);
+});
+
+test('ring holes read paletteScene().fond rather than --view-ground', async () => {
+  const { circuitTracks } = await load('network/network-circuit-tracks.js');
+  const { forgetPalette } = await load('network/network-palette.js');
+  env.doc.documentElement.dataset.theme = 'clair';
+  env.doc.documentElement.dataset.palette = 'editorial';
+  env.setStyle({ '--scene-fond': '#f4f1ea', '--view-ground': '#000000', '--view-human': '#c88814' });
+  forgetPalette();
+  const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+  class Rgb {
+    constructor(v) { const h = typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? hex(v) : [0, 0, 0]; [this.r, this.g, this.b] = h; }
+    lerp(o, t) { this.r += (o.r - this.r) * t; this.g += (o.g - this.g) * t; this.b += (o.b - this.b) * t; return this; }
+    getHexString() { return [this.r, this.g, this.b].map((c) => Math.round(c).toString(16).padStart(2, '0')).join(''); }
+  }
+  class Geo { setAttribute() {} }
+  class Mat { constructor(o) { Object.assign(this, o); this.opacity = 1; } }
+  class Mesh { constructor(geometry, material) { this.geometry = geometry; this.material = material; } }
+  const V = { THREE: { Color: Rgb, BufferGeometry: Geo, Float32BufferAttribute: function attr(a) { this.array = a; }, ShaderMaterial: Mat, Mesh, DoubleSide: 2 } };
+  scene();
+  const points = [{ x: 0, z: 0 }, { x: 100, z: 0 }];
+  graph.nodes.set('t:1', { id: 't:1', x: 50, y: 0, z: 0 });
+  graph.nodes.set('s:1', { id: 's:1', x: 0, y: 0, z: 0 });
+  graph.nodes.set('s:2', { id: 's:2', x: 100, y: 0, z: 0 });
+  graph.cityBoard = new Map([['t:1', { pad: null, spot: 0.5, tracks: [{ points, end: 's:1' }] }]]);
+  graph.cityGoldIds = new Set(['t:1']);
+  graph.netRepos = new Map([['t:1', new Set(['r'])]]);
+  graph.netEnds = new Map([['t:1', new Set(['s:1', 's:2'])]]);
+  graph.cityHubs = new Map([['t:1', { x: 50, z: 0 }]]);
+  graph.aviz = new Map(); graph.repoTints = new Map();
+  const meshes = circuitTracks(graph, V, { forward: () => 0, said: () => 0 });
+  const hole = meshes.find((m) => Math.floor(m.renderOrder) === 2);
+  assert.equal(hole.material.uniforms.uC.value.getHexString(), 'f4f1ea');
+  env.doc.documentElement.dataset.theme = 'sombre';
+  env.doc.documentElement.dataset.palette = 'editorial';
+  forgetPalette();
+});
+
+test('Circuit teammates and guests pass anti-collision and offline teammates hide under 600 px', () => {
+  scene();
+  const label = (key, extra = {}) => {
+    const el = env.doc.createElement('div');
+    el.textContent = key;
+    Object.defineProperty(el, 'offsetWidth', { get: () => 90 });
+    Object.defineProperty(el, 'offsetHeight', { get: () => 18 });
+    graph.nodes.set(key, { id: key, x: 0, y: 0, z: 0, ...extra });
+    return { key, el, nx: 200, ny: 250, y: 250, hum: true };
+  };
+  const me = label('h:me', { invite: false, teammate: false });
+  const peerOn = label('h:peer-on', { teammate: true, presence: { state: 'online', online: true } });
+  const peerOff = label('h:peer-off', { teammate: true, presence: { state: 'offline', last_seen_at: '2026-01-01T00:00:00Z' } });
+  const guest = label('h:guest', { invite: true });
+  graph.circuitAsked = null;
+  resolveCircuitNames([me, peerOn, peerOff, guest], 390, 700, null, []);
+  assert.equal(me.el.dataset.circuit, 'me');
+  assert.notEqual(me.el.style.opacity, '0');
+  assert.equal(peerOff.el.style.opacity, '0', 'offline teammate hidden below 600 px');
+  assert.equal(peerOn.el.style.opacity, '0', 'online teammate overlapping me yields via anti-collision');
+  assert.equal(guest.el.style.opacity, '0', 'guest overlapping me yields via anti-collision');
+
+  peerOn.nx = 320; peerOn.ny = 120; peerOn.y = 120;
+  graph.circuitAsked = null;
+  resolveCircuitNames([me, peerOn, peerOff], 390, 700, null, []);
+  assert.notEqual(peerOn.el.style.opacity, '0', 'non-overlapping online teammate is shown');
+  assert.equal(peerOff.el.style.opacity, '0', 'offline teammate stays hidden below 600 px');
+
+  resolveCircuitNames([me, peerOn, peerOff], 390, 700, 'h:peer-off', []);
+  assert.notEqual(peerOff.el.style.opacity, '0', 'hovered offline teammate is shown even below 600 px');
+});
+
+test('cold tower icon badges use STILL_SIGN opacity like hibernated towers', () => {
+  scene();
+  const coldNode = { id: 's:cold', x: 0, y: 80, z: 0, sess: { session_id: 1, agent_type: 'claude', state: 'idle' }, __width: 0.35 };
+  const warmNode = { id: 's:warm', x: 100, y: 80, z: 0, sess: { session_id: 2, agent_type: 'claude', state: 'idle' }, __width: 0.35 };
+  graph.nodes.set('s:cold', coldNode);
+  graph.nodes.set('s:warm', warmNode);
+  graph.aviz.set('s:cold', { n: coldNode, grp: new T.Group(), dim: false });
+  graph.aviz.set('s:warm', { n: warmNode, grp: new T.Group(), dim: false });
+  graph.circuitLife = { motions: new Map([['s:cold', { sign: 'cold' }], ['s:warm', { sign: 'warm' }]]) };
+  const pending = [
+    { key: 's:cold', el: env.doc.createElement('div'), nx: 200, ny: 200 },
+    { key: 's:warm', el: env.doc.createElement('div'), nx: 400, ny: 200 },
+  ];
+  resolveCircuitNames(pending, 1200, 800, null, []);
+  assert.equal(graph.aviz.get('s:cold').circuitSign.material.opacity, 0.72);
+  assert.equal(graph.aviz.get('s:warm').circuitSign.material.opacity, 1);
+  graph.circuitLife = undefined;
 });
 
 test('two fingers slide what is looked at, as they zoom', () => {

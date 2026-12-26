@@ -1,6 +1,7 @@
 // @ts-check
 
 import { placeCircuitGrounds, placeGrounds, planCity } from './network-city-plan-pure.js';
+import { CIRCUIT_HUMAN } from './network-circuit-tracks-pure.js';
 import { seatCity } from './network-city-places-pure.js';
 import { circularMeanAngle, g5PointAngle, g5ThreadAngle, resolveCompassSlots } from './network-g5-angles-pure.js';
 import { GLIDE, applyGlide, membership, placesOf, planGlide } from './network-g5-glide-pure.js';
@@ -212,6 +213,7 @@ function lineUp(fs, ux, uz, r) {
  */
 function g5Guests(m, b2, satByName, satById, myCircleR, posFrom, islandByRepo) {
   const { r } = m;
+  const humanY = r.circuit ? CIRCUIT_HUMAN : r.humanHeight;
   const threads = /** @type {PlacedThread[]} */ (m.threads);
   const entry = m.entry;
   const hums = entry.humans || [];
@@ -219,11 +221,11 @@ function g5Guests(m, b2, satByName, satById, myCircleR, posFrom, islandByRepo) {
   const truthy = hums.filter((x) => !x.invite && !x.teammate);
   const guests = hums.filter((x) => x.invite && !x.teammate);
   const peers = hums.filter((x) => x.teammate);
-  truthy.forEach((x, i) => posH.set(x.id, { x: (i - (truthy.length - 1) / 2) * 40, y: r.humanHeight, z: 0 }));
+  truthy.forEach((x, i) => posH.set(x.id, { x: (i - (truthy.length - 1) / 2) * 40, y: humanY, z: 0 }));
   if (b2) {
     for (const p of peers) {
       const sat = satById.get(p.id) || satByName.get(normKey(p.peerName)) || satByName.get(normKey(p.id.replace(/^h:/, '')));
-      if (sat) posH.set(p.id, { x: sat.x, y: r.humanHeight, z: sat.z });
+      if (sat) posH.set(p.id, { x: sat.x, y: humanY, z: sat.z });
     }
   }
 
@@ -254,7 +256,7 @@ function g5Guests(m, b2, satByName, satById, myCircleR, posFrom, islandByRepo) {
     });
     const resolvedGuests = resolveCompassSlots(guestSlots, guestMinSep, 0.58);
     for (const rg of resolvedGuests) {
-      posH.set(rg.id, { x: Math.cos(rg.center) * guestR, y: r.humanHeight, z: Math.sin(rg.center) * guestR });
+      posH.set(rg.id, { x: Math.cos(rg.center) * guestR, y: humanY, z: Math.sin(rg.center) * guestR });
     }
   } else {
     // Derive angles from sessions rather than threads (which shift per message) and sort for stability.
@@ -273,9 +275,9 @@ function g5Guests(m, b2, satByName, satById, myCircleR, posFrom, islandByRepo) {
       return { id: g.id, span: 0, target: circularMeanAngle(angs) };
     });
     for (const rg of resolveCompassSlots(guestSlots, guestMinSep, 0.58)) {
-      posH.set(rg.id, { x: Math.cos(rg.center) * guestR, y: r.humanHeight, z: Math.sin(rg.center) * guestR });
+      posH.set(rg.id, { x: Math.cos(rg.center) * guestR, y: humanY, z: Math.sin(rg.center) * guestR });
     }
-    if (!b2) setGuests(peers, posFrom, posH, truthy.length, r);
+    if (!b2) setGuests(peers, posFrom, posH, truthy.length, { ...r, humanHeight: humanY });
   }
   return posH;
 }

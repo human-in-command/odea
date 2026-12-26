@@ -25,9 +25,13 @@ export const SCENE_FOLD = Object.freeze({
 });
 
 export const CIRCUIT_FLASH = { dark: '#ffffff', light: '#7b8494' };
-export const CIRCUIT_GOLD_HOT = '#ffb830';
-export const CIRCUIT_GOLD_LIT = '#ffd25a';
-export const CIRCUIT_CROSS = { dark: '#a8fadb', light: '#386e58' };
+export const CIRCUIT_GOLD_HOT = '#ffcc5c';
+export const CIRCUIT_GOLD_LIT = '#ffe7a3';
+export const CIRCUIT_GOLD_LIGHT = { base: '#c88814', lit: '#ffe7a3', edge: '#7d5204' };
+export const CIRCUIT_GOLD_EDGE_DARK = '#b87f14';
+export const CIRCUIT_CROSS = { dark: '#d6dfec', light: '#5c6675' };
+export const CIRCUIT_SILVER_LIT = { dark: '#ffffff', light: '#dce4f0' };
+export const CIRCUIT_SILVER_EDGE = { dark: '#8b96a8', light: '#3b424d' };
 
 export const EDITORIAL_DARK_SLOTS = ['#6fb6ff', '#b79bff', '#ff8fbf', '#70d08f', '#4fd3e6', '#a9b9d6', '#add76a',
   '#548fee', '#8f7bfc', '#ee70cc', '#fd7f84', '#3cb2a7', '#a4e7d1', '#d48bf0'];

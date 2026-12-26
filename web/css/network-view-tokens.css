@@ -1,7 +1,7 @@
 :root {
   --view-ground: #000000;
   --view-human: #ffcc5c;
-  --view-discussion: #a8fadb;
+  --view-discussion: #d6dfec;
   --view-name-text: #f2f4fb;
   --view-name-bg: rgba(6, 8, 16, 0.88);
   --view-name-border: rgba(255, 255, 255, 0.28);
@@ -27,8 +27,8 @@
 
 [data-theme="clair"] {
   --view-ground: #f7f8fa;
-  --view-human: #b57800;
-  --view-discussion: #386e58;
+  --view-human: #c88814;
+  --view-discussion: #5c6675;
   --view-name-text: #101418;
   --view-name-bg: #ffffff;
   --view-name-border: #aab0bd;

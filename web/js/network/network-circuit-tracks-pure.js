@@ -11,13 +11,13 @@ export const CIRCUIT_SPREAD = 0.98;
 export const trackLift = (way, heat) => (way > 0 ? 0.55 : 0.45 * heat);
 
 /** @param {number} who those who take part, the human included */
-export const circuitTrackWidth = (who) => 1.2 + Math.min(9, 1.8 + 2.2 * (who - 2));
+export const circuitTrackWidth = (who) => 1.2 + Math.min(6, 1.8 + 2.2 * Math.max(0, who - 2));
 
 /** @param {number} messages of the last hour */
 export const trackHeat = (messages) => Math.round(Math.min(1, Math.sqrt(Math.max(0, messages) / 30)) * 5) / 5;
 
 /** @param {number} heat @param {boolean} human a thread of the human's @param {boolean} light */
-export const trackOpacity = (heat, human, light) => ((human ? 0.6 : 0.34) + (human ? 0.4 : 0.58) * heat) * (light ? 0.95 : 0.85);
+export const trackOpacity = (heat, human, light) => ((human ? 0.74 : 0.44) + (human ? 0.26 : 0.48) * heat) * (light ? 0.97 : 0.92);
 
 /**
  * @param {import('./network-city-tracks-pure.js').Track[]} tracks @param {Iterable<string>} ends of the thread
@@ -26,4 +26,174 @@ export const trackOpacity = (heat, human, light) => ((human ? 0.6 : 0.34) + (hum
 export function circuitShownTracks(tracks, ends, seen) {
   const cut = [...ends].some((e) => !seen(e));
   return tracks.filter((t) => seen(t.end)).map((track) => ({ track, trunk: cut ? undefined : track.drawn }));
+}
+
+/** @typedef {{x: number, z: number}} At */
+/** @typedef {{a: At, b: At, width: number}} SegmentRef */
+
+const KEY_PREC = 1000, PERP_PREC = 20, MIN_SEG = 0.4;
+
+/** @param {At} a @param {At} b */
+function canonicalLine(a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
+  if (len < 1e-4) return null;
+  let ux = dx / len, uz = dz / len;
+  if (ux < -1e-6 || (Math.abs(ux) <= 1e-6 && uz < 0)) { ux = -ux; uz = -uz; }
+  const perp = a.x * -uz + a.z * ux;
+  const tA = a.x * ux + a.z * uz, tB = b.x * ux + b.z * uz;
+  const key = `${Math.round(ux * KEY_PREC)}|${Math.round(uz * KEY_PREC)}|${Math.round(perp * PERP_PREC)}`;
+  return { key, ux, uz, tA, tB, len };
+}
+
+/**
+ * @param {number} lo @param {number} hi @param {Array<[number, number]>} used
+ * @returns {Array<[number, number]>}
+ */
+function subtractIntervals(lo, hi, used) {
+  /** @type {Array<[number, number]>} */
+  let spans = [[lo, hi]];
+  for (const [u0, u1] of used) {
+    /** @type {Array<[number, number]>} */
+    const next = [];
+    for (const [s0, s1] of spans) {
+      if (u1 <= s0 + 0.05 || u0 >= s1 - 0.05) { next.push([s0, s1]); continue; }
+      if (u0 > s0 + MIN_SEG) next.push([s0, u0]);
+      if (u1 < s1 - MIN_SEG) next.push([u1, s1]);
+    }
+    spans = next;
+    if (!spans.length) break;
+  }
+  return spans;
+}
+
+/**
+ * @template {{way: At[], width: number, priority: number}} T
+ * @param {T[]} items
+ * @returns {Array<{item: T, ways: At[][], claimed: SegmentRef[]}>}
+ */
+export function dedupeTrackWays(items) {
+  const ordered = items.map((item, idx) => ({ item, idx })).sort((a, b) => b.item.priority - a.item.priority || a.idx - b.idx);
+  /** @type {Map<string, Array<[number, number]>>} */ const lineSpans = new Map();
+  /** @type {SegmentRef[]} */ const claimed = [];
+  /** @type {Array<{item: T, ways: At[][], claimed: SegmentRef[], idx: number}>} */ const results = [];
+  for (const { item, idx } of ordered) {
+    const way = item.way;
+    /** @type {At[][]} */ const ways = [];
+    /** @type {At[]} */ let cur = [];
+    for (let i = 1; i < way.length; i++) {
+      const a = way[i - 1], b = way[i], info = canonicalLine(a, b);
+      if (!info) continue;
+      const forward = info.tB >= info.tA;
+      const lo = Math.min(info.tA, info.tB), hi = Math.max(info.tA, info.tB);
+      const used = lineSpans.get(info.key) || [];
+      const kept = subtractIntervals(lo, hi, used);
+      if (!forward) kept.reverse();
+      for (const [k0, k1] of kept) {
+        used.push([k0, k1]);
+        lineSpans.set(info.key, used);
+        const s0 = ((forward ? k0 : k1) - info.tA) / (info.tB - info.tA);
+        const s1 = ((forward ? k1 : k0) - info.tA) / (info.tB - info.tA);
+        const p0 = { x: a.x + (b.x - a.x) * s0, z: a.z + (b.z - a.z) * s0 };
+        const p1 = { x: a.x + (b.x - a.x) * s1, z: a.z + (b.z - a.z) * s1 };
+        claimed.push({ a: p0, b: p1, width: item.width });
+        if (cur.length && Math.hypot(cur[cur.length - 1].x - p0.x, cur[cur.length - 1].z - p0.z) < 0.05) {
+          cur.push(p1);
+        } else {
+          if (cur.length >= 2) ways.push(cur);
+          cur = [p0, p1];
+        }
+      }
+    }
+    if (cur.length >= 2) ways.push(cur);
+    results.push({ item, ways, claimed, idx });
+  }
+  return results.sort((a, b) => a.idx - b.idx).map(({ item, ways, claimed: c }) => ({ item, ways, claimed: c }));
+}
+
+/**
+ * @param {At} pEnd @param {At} u @param {At} n
+ * @param {number} rb @param {number} segLen
+ * @param {SegmentRef[]} trunks
+ * @returns {[number, number]}
+ */
+function junctionOffsets(pEnd, u, n, rb, segLen, trunks) {
+  let bestAbs = 0, bestS = /** @type {[number, number]} */ ([0, 0]);
+  for (const seg of trunks) {
+    const dx = seg.b.x - seg.a.x, dz = seg.b.z - seg.a.z, len = Math.hypot(dx, dz);
+    if (len < 1e-4) continue;
+    const tx = dx / len, tz = dz / len;
+    const proj = ((pEnd.x - seg.a.x) * tx + (pEnd.z - seg.a.z) * tz);
+    if (proj < -0.5 || proj > len + 0.5) continue;
+    const perp = Math.abs((pEnd.x - seg.a.x) * -tz + (pEnd.z - seg.a.z) * tx);
+    if (perp > 0.5) continue;
+    let nx = -tz, nz = tx;
+    let dotU = u.x * nx + u.z * nz;
+    if (dotU < 0) { nx = -nx; nz = -nz; dotU = -dotU; }
+    if (dotU < 0.25 || dotU <= bestAbs) continue;
+    const dotN = n.x * nx + n.z * nz, rt = seg.width / 2;
+    const cap = Math.min(segLen * 0.9, seg.width * 1.5);
+    const clampS = (/** @type {number} */ s) => Math.max(-cap, Math.min(0, s));
+    bestAbs = dotU;
+    bestS = [clampS((-rt - rb * dotN) / dotU), clampS((-rt + rb * dotN) / dotU)];
+  }
+  return bestS;
+}
+
+/**
+ * @param {At[]} way @param {number} width @param {number} y @param {SegmentRef[]} [trunks]
+ * @returns {{points: number[], across: number[]}}
+ */
+export function circuitRibbonOf(way, width, y, trunks = []) {
+  if (way.length < 2) return { points: [], across: [] };
+  const heading = way.slice(1).map((b, i) => {
+    const a = way[i], d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    return { x: (b.x - a.x) / d, z: (b.z - a.z) / d, len: d };
+  });
+  const rb = width / 2;
+  /** @type {Array<[number[], number[]]>} */
+  const sides = way.map((p, i) => {
+    const u = heading[Math.max(0, i - 1)], v = heading[Math.min(heading.length - 1, i)];
+    const nx = -(u.z + v.z), nz = u.x + v.x, l = Math.hypot(nx, nz) || 1;
+    const k = rb / Math.max(0.7, (nx * -u.z + nz * u.x) / l) / l;
+    return [[p.x + nx * k, p.z + nz * k], [p.x - nx * k, p.z - nz * k]];
+  });
+  if (trunks.length) {
+    const own = new Set();
+    for (let i = 1; i < way.length; i++) own.add(`${way[i - 1].x.toFixed(1)},${way[i - 1].z.toFixed(1)}|${way[i].x.toFixed(1)},${way[i].z.toFixed(1)}`);
+    const others = trunks.filter((s) => !own.has(`${s.a.x.toFixed(1)},${s.a.z.toFixed(1)}|${s.b.x.toFixed(1)},${s.b.z.toFixed(1)}`)
+      && !own.has(`${s.b.x.toFixed(1)},${s.b.z.toFixed(1)}|${s.a.x.toFixed(1)},${s.a.z.toFixed(1)}`));
+    const hEnd = heading[heading.length - 1], nEnd = { x: -hEnd.z, z: hEnd.x };
+    const [sL, sR] = junctionOffsets(way[way.length - 1], hEnd, nEnd, rb, hEnd.len, others);
+    if (sL < 0 || sR < 0) {
+      const last = sides[sides.length - 1];
+      last[0] = [last[0][0] + hEnd.x * sL, last[0][1] + hEnd.z * sL];
+      last[1] = [last[1][0] + hEnd.x * sR, last[1][1] + hEnd.z * sR];
+    }
+    const hStart = heading[0], uStart = { x: -hStart.x, z: -hStart.z }, nStart = { x: -hStart.z, z: hStart.x };
+    const [bL, bR] = junctionOffsets(way[0], uStart, nStart, rb, hStart.len, others);
+    if (bL < 0 || bR < 0) {
+      const first = sides[0];
+      first[0] = [first[0][0] + uStart.x * bL, first[0][1] + uStart.z * bL];
+      first[1] = [first[1][0] + uStart.x * bR, first[1][1] + uStart.z * bR];
+    }
+  }
+  /** @type {number[]} */ const points = [];
+  /** @type {number[]} */ const across = [];
+  const edgeVal = [-1, 1, -1, -1, 1, 1];
+  for (let i = 1; i < sides.length; i++) {
+    const four = [...sides[i - 1], ...sides[i]];
+    [0, 1, 2, 2, 1, 3].forEach((k, idx) => {
+      points.push(four[k][0], y, four[k][1]);
+      across.push(edgeVal[idx]);
+    });
+  }
+  return { points, across };
+}
+
+/**
+ * @param {number} vertexCount @returns {number[]}
+ */
+export function ringAcrossProfile(vertexCount) {
+  const pattern = [1, -1, 1, 1, -1, -1];
+  return Array.from({ length: vertexCount }, (_, i) => pattern[i % 6]);
 }

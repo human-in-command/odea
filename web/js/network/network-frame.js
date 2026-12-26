@@ -1,5 +1,5 @@
 
-import { FRAMING, framingBox, framingCorrection } from './network-pure.js';
+import { FRAMING, MOBILE_FRAME_PX, framingBox, framingCorrection, mobileB2NodeIncluded } from './network-pure.js';
 import { duration } from '../activity/activity-pure.js';
 import { envelopes } from './network-envelopes.js';
 import { graph } from './network-graph.js';
@@ -48,9 +48,16 @@ function screenContent(wL, earlyH) {
   }
   // City frames on projects and human; guests/teammates/rings fill remaining space.
   const city = !!rendered().city;
+  const g5 = /** @type {any} */ (graph).g5;
+  const b2 = g5 && g5.b2;
+  const homeIds = new Set();
+  if (g5 && g5.islands) for (const il of g5.islands) for (const id of il.members || []) homeIds.add(id);
+  const mobileKeep = (/** @type {any} */ n) => mobileB2NodeIncluded({ x: n.x, z: n.z, peer: !!(n.invite || n.teammate), hasSession: !!n.sess,
+    mineSession: n.sess?.is_mine !== false, isThread: !!n.id?.startsWith('t:'), inHome: homeIds.has(n.id) }, b2, wL, city);
   for (const n of graph.nodes.values()) {
     if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) continue;
     if (city && (n.invite || n.teammate)) continue;
+    if (!mobileKeep(n)) continue;
     p.set(n.x, rendered().circuit && n.__g5 ? n.__g5.y : n.y, n.z);
     const dN = Math.max(1, p.distanceTo(cam.position));
     if (p.clone().sub(cam.position).dot(camDir) <= 0) continue;
@@ -70,6 +77,9 @@ function screenContent(wL, earlyH) {
     if (graph.g5.b2 && !city) {
       const rOrg = graph.g5.b2.orgR;
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; pts.push([Math.cos(a) * rOrg, 0, Math.sin(a) * rOrg]); }
+    } else if (b2 && city && wL < MOBILE_FRAME_PX) {
+      const rMy = b2.myCircleR;
+      for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; pts.push([Math.cos(a) * rMy, 0, Math.sin(a) * rMy]); }
     }
     const R = graph.g5.rule, footer = ruleFooter(cam);
     if (city) { /* no ruler or org ring in city */ } else if (graph.g5.b2) {
@@ -113,10 +123,21 @@ export function frameView(force, duration) {
   if ((graph.userMoved && !force) || !graph.G || !graph.nodes.size) return;
   if (force) { graph.nouveaux.clear(); signalOutsideFrame(false); }
   const V = graph.V, G = graph.G, cam = G.camera(), ctl = G.controls();
-  const tanH = Math.tan((cam.fov * Math.PI / 180) / 2), aspect = cam.aspect;
+  const wL = (graph.host && graph.host.clientWidth) || 800, earlyH = (graph.host && graph.host.clientHeight) || 500;
+  if (wL > 0 && earlyH > 0 && typeof cam.updateProjectionMatrix === 'function' && Math.abs(cam.aspect - wL / earlyH) > 1e-3) {
+    cam.aspect = wL / earlyH;
+    cam.updateProjectionMatrix();
+  }
+  const tanH = Math.tan((cam.fov * Math.PI / 180) / 2), aspect = cam.aspect || (wL / earlyH);
+  const forest = !!rendered().forest, city = !!rendered().city && !forest;
+  const g = /** @type {any} */ (graph);
+  const homeIds = new Set();
+  if (g.g5 && g.g5.islands) for (const il of g.g5.islands) for (const id of il.members || []) homeIds.add(id);
   let minX = 1e9, minY = 1e9, minZ = 1e9, maxX = -1e9, maxY = -1e9, maxZ = -1e9;
   for (const n of graph.nodes.values()) {
     if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) continue;
+    if (!mobileB2NodeIncluded({ x: n.x, z: n.z, peer: !!(n.invite || n.teammate), hasSession: !!n.sess,
+      mineSession: n.sess?.is_mine !== false, isThread: !!n.id?.startsWith('t:'), inHome: homeIds.has(n.id) }, g.g5 && g.g5.b2, wL, city)) continue;
     minX = Math.min(minX, n.x); maxX = Math.max(maxX, n.x);
     minY = Math.min(minY, n.y); maxY = Math.max(maxY, n.y);
     minZ = Math.min(minZ, n.z); maxZ = Math.max(maxZ, n.z);
@@ -128,15 +149,11 @@ export function frameView(force, duration) {
   if (!Number.isFinite(dir.x) || !Number.isFinite(dir.y) || !Number.isFinite(dir.z)) {
     dir.set(0, 0.28, 1).normalize(); // recover from poisoned NaN direction
   }
-  const forest = !!rendered().forest;
-  const g = /** @type {any} */ (graph);
-  const city = !!rendered().city && !forest;
   if (g.elevationDue || ((forest || city) && (force || !g.framed))) {
     g.elevationDue = false;
     const e = (forest ? FOREST_ELEVATION : city ? CITY_ELEVATION : G5_CAMERA.elevation) * Math.PI / 180, flat = Math.hypot(dir.x, dir.z) || 1;
     dir.set(dir.x / flat * Math.cos(e), Math.sin(e), dir.z / flat * Math.cos(e));
   }
-  const wL = (graph.host && graph.host.clientWidth) || 800, earlyH = (graph.host && graph.host.clientHeight) || 500;
   // Frame within open canvas left of B2 sharing dock when visible.
   const isB2 = Boolean(graph.g5 && graph.g5.b2);
   let dockW = 0;
