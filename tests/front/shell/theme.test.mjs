@@ -923,7 +923,12 @@ const mediaRules = (width) => [...CSS.matchAll(/@media \(max-width: (\d+)px\) \{
 
 cas('the new forest on a phone: the top-view button sits under the reframe button', () => {
   assert.match(mediaRules(390), /\.forest-new-sky \{ top: 68px; \}/);
+  assert.match(mediaRules(390), /\.forest-neural-bar \{ top: 68px; left: 12px; right: 12px; overflow-x: auto; scrollbar-width: none; \}/);
+  assert.match(mediaRules(390), /\.forest-neural-bar > :first-child \{ margin-left: auto; \}/);
+  assert.doesNotMatch(mediaRules(390), /\.forest-neural-bar \{[^}]*justify-content:\s*flex-end/);
+  assert.match(mediaRules(390), /\.forest-neural-legend \{ top: 106px; \}/);
   assert.doesNotMatch(mediaRules(900), /\.forest-new-sky/);
+  assert.doesNotMatch(mediaRules(900), /\.forest-neural-bar/);
 });
 
 cas('the new forest on a phone: the time strip of the view shows there, in the Forest only', () => {
