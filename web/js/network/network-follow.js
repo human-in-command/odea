@@ -144,6 +144,8 @@ export function followIslands(cam, hPx, wL) {
     }
   }
   placeTeams(out, screen, screenTop, rightEdge, currentZone(wL, hPx * 2), hPx, rendered().forest ? [] : towerBoxes(wL, hPx * 2));
+  /** @type {Array<{ el: HTMLElement, off: boolean, transform: string }>} */
+  const domWrites = [];
   // Position B2 organization title at the back/top of the outer org dotted ring.
   const b2 = sceneGraph().g5 && sceneGraph().g5.b2;
   const orgEl = sceneGraph().b2OrgEl;
@@ -155,8 +157,11 @@ export function followIslands(cam, hPx, wL) {
     const z = currentZone(wL, hPx * 2);
     const x2 = Math.min(Math.max(c.x, w / 2 + 12), wL - w / 2 - 12);
     const y2 = Math.min(Math.max(c.y - 8, z.haut + hh + 6), hPx * 2 - z.bas - 6);
-    el.classList.toggle('off', c.z > 1);
-    el.style.transform = `translate(${Math.round(x2)}px, ${Math.round(y2)}px) translate(-50%, -100%)`;
+    domWrites.push({
+      el,
+      off: c.z > 1,
+      transform: `translate(${Math.round(x2)}px, ${Math.round(y2)}px) translate(-50%, -100%)`,
+    });
     if (c.z <= 1) out.obstacles.push({ g: x2 - w / 2, d: x2 + w / 2, h2: y2 - hh, b: y2 });
   }
   const R = sceneGraph().regleG5;
@@ -170,10 +175,17 @@ export function followIslands(cam, hPx, wL) {
       const w = el.offsetWidth || 30, hh = el.offsetHeight || 14;
       const title = el.classList.contains('titre');
       const x = title ? c.x - w / 2 : c.x - w - 10, y = title ? c.y - hh - 4 : c.y - hh / 2;
-      el.classList.toggle('off', c.z > 1);
-      el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      domWrites.push({
+        el,
+        off: c.z > 1,
+        transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)`,
+      });
       out.obstacles.push({ g: x, d: x + w, h2: y, b: y + hh });
     }
+  }
+  for (const w of domWrites) {
+    if (w.el.classList.contains('off') !== w.off) w.el.classList.toggle('off', w.off);
+    if (w.el.style.transform !== w.transform) w.el.style.transform = w.transform;
   }
   return out;
 }

@@ -381,6 +381,8 @@ const MODULES = [
   'network/network-one-to-one.js',
   'network/network-palette-pure.js',
   'network/network-palette.js',
+  'network/network-panel-diff-pure.js',
+  'network/network-panel-sig.js',
   'network/network-panels.js',
   'network/network-perimeter.js',
   'network/network-places-pure.js',

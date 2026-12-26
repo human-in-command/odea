@@ -12,6 +12,8 @@ import { rendered } from './network-renders.js';
 import { resumeElectrons } from './network-electrons.js';
 import { sessionTag } from './network-tags.js';
 import { forgetLayout, liftSessions, setG5 } from './network-g5.js';
+import { g5ActivitySig } from './network-panel-diff-pure.js';
+import { sessionWorks } from './network-session-state.js';
 import { markThen } from './network-city-places-pure.js';
 import { barRests, canStep, stepValues } from './network-step-pure.js';
 import { replaySlice } from './network-pure.js';
@@ -28,9 +30,31 @@ import { applyReplayVolumes, forgetDeparted, restartEngine } from './network-upd
  */
 const g = /** @type {import('./network-update-read.js').RebuildGraph} */ (/** @type {unknown} */ (graph));
 
+let lastG5ActivitySig = '';
+
+function currentG5ActivitySig() {
+  if (!g.G) return '';
+  const view = rendered().forest ? 'forest' : rendered().circuit ? 'circuit' : 'city';
+  const cut = replayCut();
+  /** @type {Array<[number | string, boolean]>} */
+  const entries = [];
+  if (cut === null) {
+    for (const n of g.G.graphData().nodes || []) {
+      if (n && n.sess) entries.push([n.sess.session_id ?? n.id, sessionWorks(n.sess)]);
+    }
+  }
+  return g5ActivitySig({ cut, view, entries });
+}
+
 addEventListener('odea:activite', () => {
   if (g.updating) return;
-  if (g.G && rendered().g5 && current === 'reseau') setG5();
+  if (g.G && rendered().g5 && current === 'reseau') {
+    const nextSig = currentG5ActivitySig();
+    if (nextSig !== lastG5ActivitySig) {
+      lastG5ActivitySig = nextSig;
+      setG5();
+    }
+  }
   if (!g.labels || !g.sessionsEtiquetees) return;
   for (const s of g.sessionsEtiquetees) {
     const el = g.labels.get(sessKey(s));
@@ -85,7 +109,10 @@ export function updateGraph(rawOv) {
     g.ilesStyle = null;
     clearTimeout(g.decayT);
   }
-  if (rendered().g5) setG5();
+  if (rendered().g5) {
+    lastG5ActivitySig = currentG5ActivitySig();
+    setG5();
+  }
   redress(); // Redress in place instead of G.refresh() to avoid frame-wide opacity flicker.
   if (contextChanged && !g.dragging && g.nodes.size) frameView(true, 400);
   else if (rendered().g5 && !g.framed && !g.dragging && g.nodes.size) {
@@ -156,6 +183,7 @@ function settleReplay(rawOv) {
     sessionTag(el, s);
     if (playing) told.tags.set(el, works);
   }
+  lastG5ActivitySig = currentG5ActivitySig();
   setG5();
   redress();
   if (fadeAgain) highlight(g.hlNode);
