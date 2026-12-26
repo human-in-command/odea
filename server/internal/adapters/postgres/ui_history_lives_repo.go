@@ -95,5 +95,19 @@ func (r *UIRepo) ListLifeEfforts(ctx context.Context, sessionIDs []int64, since,
 	if err != nil {
 		return nil, fmt.Errorf("list life efforts: %w", err)
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[domain.LifeEffort])
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[lifeEffortRow])
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.LifeEffort, 0, len(found))
+	for _, e := range found {
+		out = append(out, domain.LifeEffort{SessionID: e.SessionID, At: e.At, Effort: e.Effort})
+	}
+	return out, nil
+}
+
+type lifeEffortRow struct {
+	SessionID int64
+	At        time.Time
+	Effort    string
 }
