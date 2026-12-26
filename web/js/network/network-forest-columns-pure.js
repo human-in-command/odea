@@ -38,6 +38,8 @@ const GREY = [0.5, 0.5, 0.5];
  * @property {number | null} lifetimeMin the cache lifetime its tool declares
  * @property {boolean} working measured at work now
  * @property {Life[]} [chain]
+ * @property {EffortStep[]} [efforts] the changes of effort, in time order; absent without history
+ * @typedef {{ atMs: number, effort: string, level: string | null }} EffortStep the effort, and the level the history gives, from an instant
  * @typedef {object} Piece
  * @property {number} fromMs
  * @property {number} toMs
@@ -267,6 +269,12 @@ export function levelOfLife(life) {
   return life.sess?.level ?? null;
 }
 
+/** @param {Life} life @param {number} at @returns {string | null} the level the history gives for the effort in force, else the session's */
+export function levelAt(life, at) {
+  const step = (life.efforts || []).filter((s) => s.atMs <= at).pop();
+  return step?.level ?? levelOfLife(life);
+}
+
 /**
  * @param {Life[]} chain
  * @param {number} at
@@ -277,12 +285,12 @@ export function cellAt(chain, at, nowMs) {
   const life = lifeAt(chain, at);
   if (life) {
     const hibernated = hibernatedAt(life, at);
-    return { kind: hibernated ? 'thread' : 'live', force: forceAt(life, at, nowMs), level: levelOfLife(life), code: life.code };
+    return { kind: hibernated ? 'thread' : 'live', force: forceAt(life, at, nowMs), level: levelAt(life, at), code: life.code };
   }
   const before = endedBefore(chain, at);
   if (!before || before === chain[chain.length - 1]) return null;
   return {
-    kind: before.succession === 'hibernation' ? 'thread' : 'step', force: FORCE.plain, level: levelOfLife(before), code: before.code,
+    kind: before.succession === 'hibernation' ? 'thread' : 'step', force: FORCE.plain, level: levelAt(before, at), code: before.code,
   };
 }
 
@@ -300,13 +308,14 @@ function endedBefore(chain, at) {
 /**
  * @param {Life[]} chain
  * @param {number} at
- * @returns {number} the first start or end of a life after the instant, Infinity when none
+ * @returns {number} the first start, end or change of effort of a life after the instant, Infinity when none
  */
 function nextChange(chain, at) {
   let next = Infinity;
   for (const l of chain) {
     if (l.startMs > at) next = Math.min(next, l.startMs);
     if (l.endMs > at) next = Math.min(next, l.endMs);
+    for (const s of l.efforts || []) if (s.atMs > at) next = Math.min(next, s.atMs);
   }
   return next;
 }
@@ -458,8 +467,9 @@ export function buildColumnsMesh(columns, input) {
     let lastRgb = pieces[0].rgb, maxW = 0;
     pieces.forEach(({ piece, rgb }, i) => {
       const thin = piece.kind === 'thread' ? 1 : 0;
-      const capped = endsLife(chain, piece);
-      const joint = i > 0 && pieces[i - 1].piece.kind !== piece.kind && !endsLife(chain, pieces[i - 1].piece);
+      const after = pieces[i + 1]?.piece, before = i > 0 ? pieces[i - 1].piece : null;
+      const capped = endsLife(chain, piece) || (after !== undefined && after.fromMs === piece.toMs && after.level !== piece.level);
+      const joint = before !== null && (before.kind !== piece.kind || before.level !== piece.level) && !endsLife(chain, before);
       pushPrism(verts, index, piece, place, rgb, c, input.nowMs);
       if (capped) pushDisc(verts, index, place, heightOf(piece.toMs, input.nowMs), piece.w1, rgb, c, piece, thin, outlineShape(piece.level));
       if (joint) pushDisc(verts, index, place, heightOf(piece.fromMs, input.nowMs), piece.w0, rgb, c, piece, thin, outlineShape(piece.level));

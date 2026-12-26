@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildColumnsMesh, chainsOf, columnAt, columnStates, FORCE, levelOfLife, heightOf, lifeAt, outlineShape, piecesOf, rgbOfHex,
+  buildColumnsMesh, chainsOf, columnAt, columnStates, FORCE, levelAt, levelOfLife, heightOf, lifeAt, outlineShape, piecesOf, rgbOfHex,
   STATE, STRIDE,
   stampedActivity, stateOfLife, widthAt, widthOf, WIDTH_MIN, SAMPLE_MS,
 } from '../../../web/js/network/network-forest-columns-pure.js';
@@ -260,4 +260,59 @@ test('a faceted prism emits planar faces with face normals and aU from 0 to 1, k
   assert.equal(live.length, shape.points.length);
   live.forEach(([x, z], k) => assert.ok(Math.abs(x - shape.points[k][0]) < 1e-6 && Math.abs(z - shape.points[k][1]) < 1e-6));
   assert.ok(staticDiscs.length === shape.points.length && staticDiscs.every((u) => u < 0 && u > -0.5));
+});
+
+const LEVELS_PATH = [
+  { atMs: T0 + 10 * 60000, effort: 'medium', level: 'advanced' },
+  { atMs: T0 + 40 * 60000, effort: 'high', level: 'expert' },
+  { atMs: T0 + 80 * 60000, effort: 'max', level: 'max' },
+];
+
+test('the level at an instant is the one of the change of effort in force, the session level before the first change', () => {
+  const l = life({ endMs: T0 + 2 * H, sess: { state: 'busy', level: 'standard' }, efforts: LEVELS_PATH });
+  assert.equal(levelAt(l, T0), 'standard', 'before the first change: the level of the session');
+  assert.equal(levelAt(l, T0 + 10 * 60000), 'advanced', 'a change is in force from its instant');
+  assert.equal(levelAt(l, T0 + 39 * 60000), 'advanced');
+  assert.equal(levelAt(l, T0 + 40 * 60000), 'expert');
+  assert.equal(levelAt(l, T0 + 2 * H - 1), 'max');
+});
+
+test('a change of effort that gives no level holds the level of the session', () => {
+  const l = life({ sess: { state: 'busy', level: 'expert' }, efforts: [{ atMs: T0 + 60000, effort: 'low', level: null }] });
+  assert.equal(levelAt(l, T0 + 2 * 60000), 'expert');
+  assert.equal(levelAt(life({ sess: { state: 'busy' } }), T0), null);
+});
+
+test('a multi-level history cuts the column where the level changes, and the pieces read the levels in order', () => {
+  const chain = chainsOf([life({ endMs: T0 + 2 * H, sess: { state: 'busy', level: 'standard' }, efforts: LEVELS_PATH })])[0];
+  const pieces = piecesOf(chain, T0, T0 + 2 * H, NOW);
+  assert.deepEqual(pieces.map((p) => p.level), ['standard', 'advanced', 'expert', 'max']);
+  assert.deepEqual(pieces.map((p) => [p.fromMs, p.toMs]), [
+    [T0, T0 + 10 * 60000], [T0 + 10 * 60000, T0 + 40 * 60000], [T0 + 40 * 60000, T0 + 80 * 60000], [T0 + 80 * 60000, T0 + 2 * H],
+  ]);
+  assert.deepEqual(pieces.map((p) => outlineShape(p.level).sides), [3, 4, 6, 8]);
+});
+
+test('each change of level is a transition ring: the top of the stretch below and the base of the one above, each in its own cross-section', () => {
+  const sides = { standard: 3, advanced: 4, expert: 6, max: 8 };
+  const chain = chainsOf([life({ endMs: T0 + 2 * H, sess: { state: 'busy', level: 'standard' }, efforts: LEVELS_PATH })])[0];
+  const mesh = buildColumnsMesh([{ chain, place: { x: 0, z: 0 } }], { nowMs: NOW, from: T0, rgbOf: () => [1, 0, 0] });
+  const steps = [[T0 + 10 * 60000, 'standard', 'advanced'], [T0 + 40 * 60000, 'advanced', 'expert'], [T0 + 80 * 60000, 'expert', 'max']];
+  for (const [at, below, above] of steps) {
+    const y = heightOf(at, NOW);
+    let flat = 0;
+    for (let i = 0; i + STRIDE <= mesh.vertices.length; i += STRIDE) {
+      if (mesh.vertices[i + 1] === y && mesh.vertices[i + 7] === -0.25) flat++;
+    }
+    assert.equal(flat, (1 + sides[below]) + (1 + sides[above]), `${below} -> ${above} at ${at}`);
+  }
+});
+
+test('a column whose history gives no level keeps one stretch and no transition ring', () => {
+  const chain = chainsOf([life({ endMs: T0 + 2 * H, sess: { state: 'busy', level: 'standard' }, efforts: [
+    { atMs: T0 + 40 * 60000, effort: 'high', level: null },
+  ] })])[0];
+  const pieces = piecesOf(chain, T0, T0 + 2 * H, NOW);
+  assert.equal(pieces.length, 1);
+  assert.equal(pieces[0].level, 'standard');
 });

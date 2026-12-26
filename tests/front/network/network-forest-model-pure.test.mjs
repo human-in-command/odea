@@ -76,3 +76,27 @@ test('a predecessor the overview lists as its own session is not drawn twice', (
   const lives = livesOf(sessions, new Map([['a', record('06:00', '11:00', { successor_code: 'b' })]]), READERS);
   assert.deepEqual(lives.map((l) => l.code).sort(), ['a', 'b']);
 });
+
+test('the changes of effort of the history are read in time order, and the unreadable ones are dropped', () => {
+  const record = {
+    started_at: '2026-12-24T08:00:00Z', ended_at: null, successor_code: null, succession: null, hibernated_at: null, woken_at: null,
+    efforts: [
+      { at: '2026-12-24T08:40:00Z', effort: 'high' },
+      { at: 'not a time', effort: 'max' },
+      { at: '2026-12-24T08:10:00Z', effort: 'medium', level: 'advanced' },
+      { at: '2026-12-24T08:20:00Z', effort: '' },
+      { at: '2026-12-24T08:30:00Z', effort: 'low', level: '' },
+    ],
+  };
+  const life = lifeOf({ code: 'a', session_id: 1, started_at: '2026-12-24T08:00:00Z', state: 'busy' }, record, READERS);
+  assert.deepEqual(life?.efforts.map((s) => [s.atMs, s.effort, s.level]), [
+    [Date.UTC(2026, 11, 24, 8, 10), 'medium', 'advanced'],
+    [Date.UTC(2026, 11, 24, 8, 30), 'low', null],
+    [Date.UTC(2026, 11, 24, 8, 40), 'high', null],
+  ]);
+});
+
+test('a life without a history has no change of effort', () => {
+  const life = lifeOf({ code: 'a', session_id: 1, started_at: '2026-12-24T08:00:00Z', state: 'busy' }, undefined, READERS);
+  assert.deepEqual(life?.efforts, []);
+});

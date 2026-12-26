@@ -1,6 +1,7 @@
 // @ts-check
 
 /** @typedef {import('./network-forest-columns-pure.js').Life} Life */
+/** @typedef {import('./network-forest-columns-pure.js').EffortStep} EffortStep */
 
 /**
  * @typedef {object} LifeRecord
@@ -10,6 +11,7 @@
  * @property {string | null} succession
  * @property {string | null} hibernated_at
  * @property {string | null} woken_at
+ * @property {{ at: string, effort: string, level?: string | null }[]} [efforts] the changes of effort, by time; level only once the history gives it
  */
 
 /**
@@ -20,6 +22,21 @@ function timeOf(text) {
   if (!text) return null;
   const t = Date.parse(text);
   return Number.isFinite(t) ? t : null;
+}
+
+/**
+ * @param {LifeRecord | undefined} record
+ * @returns {EffortStep[]} the changes of effort of the life, in time order; the unreadable ones are dropped
+ */
+export function effortsOf(record) {
+  /** @type {EffortStep[]} */
+  const out = [];
+  for (const e of record?.efforts || []) {
+    const atMs = timeOf(e?.at);
+    if (atMs === null || typeof e.effort !== 'string' || e.effort === '') continue;
+    out.push({ atMs, effort: e.effort, level: typeof e.level === 'string' && e.level !== '' ? e.level : null });
+  }
+  return out.sort((a, b) => a.atMs - b.atMs);
 }
 
 /**
@@ -41,6 +58,7 @@ export function lifeOf(sess, record, readers) {
     wokenMs: timeOf(record?.woken_at),
     successorCode: record?.successor_code || null,
     succession: record?.succession || null,
+    efforts: effortsOf(record),
     context: readers.contextOf(sess.code),
     activity: readers.activityOf(sess.code),
     sess,
