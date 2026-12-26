@@ -5,11 +5,6 @@ import "testing"
 func TestCanReadWorkingResourceMatrix(t *testing.T) {
 	t.Parallel()
 
-	// Table test covering owner, team member, organization guest, participant,
-	// and a platform administrator who is none of these, against each of the
-	// five working reads. Platform administrator privilege is not an input to
-	// CanReadWorkingResource, so a non-member administrator has the exact same
-	// relation (empty) as any other outsider.
 	type callerCase struct {
 		name string
 		rel  WorkingReadRelation
@@ -136,7 +131,6 @@ func TestCanReadWorkingResourceMatrix(t *testing.T) {
 		}
 	}
 
-	// Unknown read kind fails closed even for an owner.
 	if CanReadWorkingResource(WorkingReadKind("unknown"), WorkingReadRelation{Owner: true}) {
 		t.Error("unknown WorkingReadKind must be denied by default")
 	}

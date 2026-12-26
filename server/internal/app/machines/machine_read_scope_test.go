@@ -31,7 +31,6 @@ func TestListMachinesScopesAdminToOwnerWhileAdminListRemainsGlobal(t *testing.T)
 	admin := domain.Actor{Kind: domain.ActorOperator, UserID: 7, PlatformAdmin: true}
 	member := domain.Actor{Kind: domain.ActorOperator, UserID: 8, PlatformAdmin: false}
 
-	// Working list scopes even a platform administrator strictly to their own user ID.
 	if _, err := svc.ListMachines(ctx, admin, false); err != nil {
 		t.Fatalf("ListMachines(admin): %v", err)
 	}
@@ -39,7 +38,6 @@ func TestListMachinesScopesAdminToOwnerWhileAdminListRemainsGlobal(t *testing.T)
 		t.Fatalf("ListMachines(admin) ownerFilter = %d, want 7", repo.lastOwnerFilter)
 	}
 
-	// Admin-only machine inventory passes 0 (all owners) and rejects non-admins.
 	if _, err := svc.ListAdminMachines(ctx, admin, false); err != nil {
 		t.Fatalf("ListAdminMachines(admin): %v", err)
 	}

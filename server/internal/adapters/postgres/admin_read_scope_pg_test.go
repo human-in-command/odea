@@ -12,10 +12,6 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// TestAdminReadScopeQueriesPG17 verifies every working-read and admin-card
-// repository query against PostgreSQL 17 with two primary accounts (regular
-// owner Alice vs non-member platform administrator Bob), plus a team member
-// (Carol) and an organization guest (Dave).
 func TestAdminReadScopeQueriesPG17(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx := context.Background()
@@ -36,8 +32,6 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 		return id
 	}
 
-	// Accounts: Alice (regular owner), Bob (platform admin outside Alice's team),
-	// Carol (member of Alice's team), Dave (org guest also listed in team_members).
 	alice := insert(`INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
 		VALUES ('alice-rs', 'Alice', 'alice-rs@example.test', FALSE, 'active', $1) RETURNING id`, now)
 	bobAdmin := insert(`INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
@@ -57,7 +51,6 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 		($1, $2, $5), ($1, $3, $5), ($1, $4, $5)`,
 		teamID, alice, carol, daveGuest, now)
 
-	// Machines, agents, sessions (open, ended, ancestor) for Alice and Bob.
 	aliceMach := insert(`INSERT INTO machines (owner_user_id, name, kind, created_at)
 		VALUES ($1, 'alice-box', 'machine', $2) RETURNING id`, alice, now)
 	bobMach := insert(`INSERT INTO machines (owner_user_id, name, kind, created_at)
@@ -75,7 +68,6 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 	bobSess := insert(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at)
 		VALUES ($1, 'bliv1', 'codex', 'push', $2, $2) RETURNING id`, bobAgent, now)
 
-	// Threads: Alice's personal, Alice's open team thread (team visibility), Alice's participants-only team thread.
 	thPersonal := insert(`INSERT INTO threads (subject, created_by, created_at, state, scope, owner_user_id, last_activity_at)
 		VALUES ('Alice personal', $1, $2, 'open', 'personal', $3, $2) RETURNING id`, aliceAgent, now, alice)
 	thTeamOpen := insert(`INSERT INTO threads (subject, created_by, created_at, state, scope, team_id, team_visibility, last_activity_at)
@@ -86,14 +78,12 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
 		VALUES ($1, $2, $3, 'creator', $4)`, thTeamOpen, aliceAgent, aliceSess, now)
 
-	// Messages + requests in Alice's threads.
 	exec(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at)
 		VALUES ($1, $2, 'message', $3, $4, 'personal msg', $5)`, thPersonal, alice, aliceAgent, aliceSess, now)
 	reqMsgID := insert(`INSERT INTO messages (thread_id, team_id, kind, author_agent, author_session, content, created_at)
 		VALUES ($1, $2, 'request', $3, $4, 'team request', $5) RETURNING id`, thTeamOpen, teamID, aliceAgent, aliceSess, now)
 	exec(`INSERT INTO request_statuses (message_id, agent_id, session_id) VALUES ($1, $2, $3)`, reqMsgID, bobAgent, bobSess)
 
-	// Subscriptions, choices, quotas, aliases, and data marks for Alice and Bob.
 	aliceAcc := insert(`INSERT INTO tool_accounts (owner_user_id, provider, label, type, key, created_at)
 		VALUES ($1, 'openai', 'Alice Sub', 'subscription', 'openai:alice-rs', $2) RETURNING id`, alice, now)
 	bobAcc := insert(`INSERT INTO tool_accounts (owner_user_id, provider, label, type, key, created_at)
@@ -109,15 +99,15 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 		($1, 'alias:alice', $3, 'alice-box', $5, 'alice'), ($2, 'alias:bob', $4, 'bob-box', $5, 'bob')`,
 		alice, bobAdmin, aliceAcc, bobAcc, now)
 
-	// Audit log: Alice's entry, Bob's entry, Alice's agent entry (no user ID), server system entry (no user ID).
 	exec(`INSERT INTO audit_log (at, actor_kind, actor_user_id, action) VALUES
 		($1, 'user', $2, 'alice.action'), ($1, 'user', $3, 'bob.action')`, now, alice, bobAdmin)
 	exec(`INSERT INTO audit_log (at, actor_kind, actor_agent_id, action) VALUES
 		($1, 'agent', $2, 'alice.agent_action')`, now, aliceAgent)
+	exec(`INSERT INTO audit_log (at, actor_kind, actor_session_id, action) VALUES
+		($1, 'service', $2, 'alice.session_service')`, now, aliceSess)
 	exec(`INSERT INTO audit_log (at, actor_kind, action) VALUES
 		($1, 'system', 'server.maintenance')`, now)
 
-	// Command usage & conduct events for both Alice's and Bob's agents.
 	cmdRepo := postgres.NewCommandUsageRepo(pool)
 	if err := cmdRepo.AddCommandUsage(ctx, aliceMach, now, []domain.CommandUsageTotal{
 		{SessionID: aliceSess, Command: "read", Outcome: domain.CommandOutcomeOK, LeMS: 100, Uses: 5},
@@ -150,7 +140,6 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 	uiRepo := postgres.NewUIRepo(pool)
 
 	t.Run("messaging threads, requests, working state, and UI post recipients", func(t *testing.T) {
-		// Bob (non-member admin) has no team memberships -> sees 0 of Alice's threads.
 		bobTeams, err := msgRepo.ListUserTeamIDs(ctx, bobAdmin)
 		if err != nil || len(bobTeams) != 0 {
 			t.Fatalf("ListUserTeamIDs(bobAdmin) = %v, %v", bobTeams, err)
@@ -161,7 +150,6 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 		if list, total, err := msgRepo.ListThreads(ctx, domain.ThreadFilter{OwnerUserID: bobAdmin, TeamIDs: bobTeams}); err != nil || total != 0 || len(list) != 0 {
 			t.Fatalf("ListThreads(bobAdmin) = (%d, %d, %v), want empty", len(list), total, err)
 		}
-		// Carol (team member) sees open team thread only; Dave (org guest) sees none.
 		carolTeams, _ := msgRepo.ListUserTeamIDs(ctx, carol)
 		if ids, err := msgRepo.ListThreadIDs(ctx, domain.ThreadFilter{OwnerUserID: carol, TeamIDs: carolTeams}); err != nil || len(ids) != 1 || ids[0] != thTeamOpen {
 			t.Fatalf("ListThreadIDs(carol) = %v, %v, want [%d]", ids, err, thTeamOpen)
@@ -171,14 +159,12 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 			t.Fatalf("ListThreadIDs(daveGuest) = %v, %v, want empty", ids, err)
 		}
 
-		// ListMyRequests: Bob (non-member admin, not participating in thTeamOpen) sees 0.
 		if reqs, total, err := msgRepo.ListMyRequests(ctx, domain.MyRequestFilter{
 			AgentID: bobAgent, SessionID: &bobSess, OwnerUserID: bobAdmin, TeamIDs: bobTeams, State: "open",
 		}); err != nil || total != 0 || len(reqs) != 0 {
 			t.Fatalf("ListMyRequests(bobAdmin) = (%d, %d, %v), want empty", len(reqs), total, err)
 		}
 
-		// FilterVisibleOpenThreads: Bob sees none; Carol sees thTeamOpen; Dave sees none.
 		allTIDs := []int64{thPersonal, thTeamOpen, thTeamParts}
 		if vis, err := msgRepo.FilterVisibleOpenThreads(ctx, allTIDs, bobAdmin); err != nil || len(vis) != 0 {
 			t.Fatalf("FilterVisibleOpenThreads(bobAdmin) = %v, %v, want empty", vis, err)
@@ -190,7 +176,6 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 			t.Fatalf("FilterVisibleOpenThreads(daveGuest) = %v, %v, want empty", vis, err)
 		}
 
-		// UI post recipient lookup: Bob cannot resolve Alice's session code or agent@machine.
 		if _, _, err := msgRepo.FindSessionRecipient(ctx, "aliv1", bobAdmin); !errors.Is(err, domain.ErrNotFound) {
 			t.Fatalf("FindSessionRecipient(bobAdmin -> alice) = %v, want ErrNotFound", err)
 		}
@@ -203,7 +188,6 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 	})
 
 	t.Run("sessions activity and pulse scope", func(t *testing.T) {
-		// Bob sees only his own session; Carol sees Alice's session via shared open team thread; Dave sees none.
 		bobAct, err := sessRepo.ListVisibleActivitySessions(ctx, bobAdmin, "")
 		if err != nil || len(bobAct) != 1 || bobAct[0].SessionID != bobSess {
 			t.Fatalf("ListVisibleActivitySessions(bobAdmin) = %+v, %v", bobAct, err)
@@ -217,7 +201,6 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 			t.Fatalf("ListVisibleActivitySessions(daveGuest) = %+v, %v, want empty", daveAct, err)
 		}
 
-		// Last messages: Bob does not see Alice's messages in Alice's threads.
 		if lm, err := sessRepo.ListSessionLastMessages(ctx, []int64{aliceSess, bobSess}, bobAdmin); err != nil || len(lm) != 0 {
 			t.Fatalf("ListSessionLastMessages(bobAdmin) = %v, %v, want empty", lm, err)
 		}
@@ -225,7 +208,6 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 			t.Fatalf("ListSessionLastMessages(carol) = %v, %v, want 1", lm, err)
 		}
 
-		// Pulse queries: Bob sees only Bob's agent/sessions/ancestors.
 		if ags, err := sessRepo.ListPulseAgents(ctx, bobAdmin, 0); err != nil || len(ags) != 1 || ags[0].ID != bobAgent {
 			t.Fatalf("ListPulseAgents(bobAdmin) = %+v, %v", ags, err)
 		}
@@ -241,7 +223,6 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 		if anc, err := sessRepo.ListPulseSessionAncestors(ctx, []int64{aliceSess, bobSess}, bobAdmin); err != nil || len(anc) != 1 || anc[0].SessionID != bobSess {
 			t.Fatalf("ListPulseSessionAncestors(bobAdmin) = %+v, %v", anc, err)
 		}
-		// Carol (team member on shared open thread) sees Alice's open session but NOT Alice's ended session pairs.
 		if open, err := sessRepo.ListPulseOpenSessions(ctx, []int64{aliceAgent}, carol, 0); err != nil || len(open) != 1 || open[0].SessionID != aliceSess {
 			t.Fatalf("ListPulseOpenSessions(carol) = %+v, %v", open, err)
 		}
@@ -291,7 +272,7 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 		for _, e := range bobActs {
 			seen[e.Action] = true
 		}
-		if !seen["bob.action"] || !seen["server.maintenance"] || seen["alice.action"] || seen["alice.agent_action"] {
+		if !seen["bob.action"] || !seen["server.maintenance"] || seen["alice.action"] || seen["alice.agent_action"] || seen["alice.session_service"] {
 			t.Fatalf("ListActivity(bobAdmin) actions = %v, want {bob.action, server.maintenance} only", seen)
 		}
 	})

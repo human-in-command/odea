@@ -332,7 +332,7 @@ func (r *UIRepo) ListActivity(ctx context.Context, userID int64, filter uiports.
 	p := len(args)
 	if filter.IncludeServerEntries {
 		clauses = append(clauses, fmt.Sprintf(
-			"((actor_user_id = $%d OR on_behalf_of_user_id = $%d) OR (actor_kind IN ('system', 'service') AND actor_user_id IS NULL AND on_behalf_of_user_id IS NULL))",
+			"((actor_user_id = $%d OR on_behalf_of_user_id = $%d) OR (actor_kind IN ('system', 'service') AND actor_user_id IS NULL AND on_behalf_of_user_id IS NULL AND actor_agent_id IS NULL AND actor_session_id IS NULL))",
 			p, p,
 		))
 	} else {

@@ -59,8 +59,7 @@ func (r *CommandUsageRepo) AddCommandUsage(
 	return nil
 }
 
-// QueryCommandUsage aggregates installation-wide totals since a day, naming
-// only the agents owned by viewerUserID in ByAgent.
+// QueryCommandUsage aggregates installation-wide totals and viewer-owned agent stats since a day.
 func (r *CommandUsageRepo) QueryCommandUsage(ctx context.Context, days int, since time.Time, viewerUserID int64) (domain.CommandUsageWindow, error) {
 	empty := domain.BuildCommandUsageWindow(days, nil, nil)
 
