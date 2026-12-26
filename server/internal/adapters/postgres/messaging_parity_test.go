@@ -244,16 +244,24 @@ func TestMessagingParitySuite(t *testing.T) {
 			t.Fatalf("unexpected join event_data: %v", joinData)
 		}
 
-		// Agent session joining must seed its receipt >= its own joined system message.
+		// Agent session joining seeds receipt at pre-join max (< selfJoinMsgID) to preserve xmin concurrency while excluding selfJoinMsgID via caused_by_session.
+		var preJoinMaxID int64
+		if err := pool.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM messages WHERE thread_id = $1`, th.ID).Scan(&preJoinMaxID); err != nil {
+			t.Fatalf("query pre-join max msg id: %v", err)
+		}
 		if _, err := svc.JoinThread(ctx, actorA1Alt, th.ID, "reading the thread on my own"); err != nil {
 			t.Fatalf("actorA1Alt JoinThread: %v", err)
 		}
 		var selfJoinMsgID int64
+		var causedBySession *int64
 		var selfJoinData []byte
 		if err := pool.QueryRow(ctx, `
-			SELECT id, event_data FROM messages WHERE thread_id = $1 AND event = 'joined' ORDER BY id DESC LIMIT 1
-		`, th.ID).Scan(&selfJoinMsgID, &selfJoinData); err != nil {
+			SELECT id, caused_by_session, event_data FROM messages WHERE thread_id = $1 AND event = 'joined' ORDER BY id DESC LIMIT 1
+		`, th.ID).Scan(&selfJoinMsgID, &causedBySession, &selfJoinData); err != nil {
 			t.Fatalf("query self join msg id: %v", err)
+		}
+		if causedBySession == nil || *causedBySession != sessA1Alt.ID {
+			t.Fatalf("self join caused_by_session = %v, want %d", causedBySession, sessA1Alt.ID)
 		}
 		// The line stores the session it speaks of: an agent is not a session, and
 		// the role it reads is the one of that session (#943).
@@ -268,8 +276,23 @@ func TestMessagingParitySuite(t *testing.T) {
 		if err != nil {
 			t.Fatalf("get receipt upto: %v", err)
 		}
-		if receiptUpto < selfJoinMsgID {
-			t.Fatalf("joining session receipt_upto=%d < self joined msg id=%d", receiptUpto, selfJoinMsgID)
+		if receiptUpto != preJoinMaxID || receiptUpto >= selfJoinMsgID {
+			t.Fatalf("joining session receipt_upto=%d, want %d (< self joined msg id=%d)", receiptUpto, preJoinMaxID, selfJoinMsgID)
+		}
+		orchRepo := postgres.NewOrchestrationRepo(pool)
+		undelivered, err := orchRepo.FetchUndeliveredItems(ctx, domain.DeliverySessionState{
+			SessionID: sessA1Alt.ID,
+			AgentID:   agentA1.ID,
+			MachineID: machA.ID,
+			WakeMode:  "poll",
+		}, 0, 0, 50)
+		if err != nil {
+			t.Fatalf("FetchUndeliveredItems for joining session: %v", err)
+		}
+		for _, it := range undelivered {
+			if it.Kind == "message" && it.ThreadID == th.ID {
+				t.Fatalf("joining session unexpectedly received message %d (self joined msg id=%d)", it.MessageID, selfJoinMsgID)
+			}
 		}
 
 		// Human operator leaves with a reason.
