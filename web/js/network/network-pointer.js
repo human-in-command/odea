@@ -3,7 +3,9 @@ import { PICK } from './network-city-threads-pure.js';
 import { keptName } from './network-tap-pure.js';
 import { cityPick } from './network-city-pick.js';
 import { $, navigate } from '../core/core.js';
+import { NO_REPOSITORY, insideEllipse } from './network-g5-pure.js';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.js';
+import { plateUnder } from './network-repo-colors.js';
 import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.js';
 import { hoverNeighborhood } from '../threads/neighborhood-pure.js';
 import { oneProposeForOne } from './network-one-to-one.js';
@@ -15,8 +17,9 @@ import { rendered } from './network-renders.js';
 /**
  * @typedef {{dragging?: boolean, hoverNode: SceneNode|null, hoverLink: SceneLink|null,
  *   hlNode?: SceneNode|null, circuitChoice?: SceneNode|null, nbrs?: Set<string>|null,
+ *   hoverRepo?: string|null, lastEllipses?: Array<{ repo: string, cx: number, cy: number, rx: number, ry: number }>,
  *   tidyGlide?: boolean|null, tidyEnded?: number, hoverAt?: {x: number, y: number, node: SceneNode}|null,
-*   nameRead?: ReturnType<typeof keptName>['read'], G: Lib3d, V: {THREE: Lib3d},
+ *   nameRead?: ReturnType<typeof keptName>['read'], G: Lib3d, V: {THREE: Lib3d},
  *   host?: HTMLElement|null, nodes: Map<string, SceneNode>, links: Map<string, SceneLink>,
  *   aviz: Map<string, Lib3d>, hviz: Map<string, Lib3d>, tviz: Map<string, Lib3d>,
  *   labels?: Map<string, import('./network-tags.js').TagElement>}} PointerGraph
@@ -64,6 +67,7 @@ function cityTarget(cx, cy, finger) {
  */
 export function cityHover(cx, cy) {
   if (forestNewHolds()) {
+    graph.hoverRepo = null;
     if (graph.hoverNode) onNodeHover(null);
     if (graph.hoverLink) onLinkHover(null);
     hideTip();
@@ -71,7 +75,7 @@ export function cityHover(cx, cy) {
   }
   const g = graph;
   if (!g.G || !g.V || !g.host) return;
-  if (cx === null || cy === null) g.nameRead = null;
+  if (cx === null || cy === null) { g.nameRead = null; g.hoverRepo = null; }
   const rested = cx === null || cy === null ? null : restedOn(cx, cy);
   if (rested) {
     if (rested !== g.hoverNode) onNodeHover(rested);
@@ -79,6 +83,13 @@ export function cityHover(cx, cy) {
   }
   const hit = cx === null || cy === null ? null : cityTarget(cx, cy, false);
   const node = hit?.node || null, link = hit?.link || null;
+  let hoverRepo = cx !== null && cy !== null ? plateUnder(cx, cy) : null;
+  if (!hoverRepo && !node && !link && rendered().circuit && cx !== null && cy !== null && g.lastEllipses?.length) {
+    const frame = g.host.getBoundingClientRect();
+    const hitEllipse = g.lastEllipses.find((e) => insideEllipse(e, cx - frame.left, cy - frame.top));
+    if (hitEllipse && hitEllipse.repo !== NO_REPOSITORY) hoverRepo = hitEllipse.repo;
+  }
+  g.hoverRepo = hoverRepo;
   g.hoverAt = node?.sess && cx !== null && cy !== null ? { x: cx, y: cy, node } : null;
   if (node !== g.hoverNode) onNodeHover(node);
   if (link !== g.hoverLink) onLinkHover(link);

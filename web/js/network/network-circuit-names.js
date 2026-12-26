@@ -1,7 +1,9 @@
 import { CITY_CLOSE_PX } from './network-labels-pure.js';
-import { circuitHumanPolicy, circuitNameRank, circuitNamed, circuitOnImage, circuitSignOpacity, circuitSignPx, humanGround, pinnedShare, threadClearancePx } from './network-circuit-names-pure.js';
+import { CIRCUIT_WIDE_PROJECTS, circuitHumanPolicy, circuitNameRank, circuitNamed, circuitOnImage, circuitSignOpacity, circuitSignPx, circuitThreadCompact, humanGround, pinnedShare, threadClearancePx } from './network-circuit-names-pure.js';
 import { CIRCUIT_HUMAN, CIRCUIT_VIA } from './network-circuit-tracks-pure.js';
+import { viewZoomedIn } from './network-city-heads.js';
 import { theHuman } from './network-city-rings.js';
+import { networkFilter } from './network-filter.js';
 import { G5, columnHead } from './network-g5-measures-pure.js';
 import { graph } from './network-graph.js';
 import { toolOf } from './network-identity-pure.js';
@@ -9,6 +11,7 @@ import { icosaSign } from './network-icons.js';
 import { paletteScene } from './network-palette.js';
 import { sessionSceneState } from './network-session-state.js';
 import { icon } from './network-textures.js';
+import { replayCut } from './network-timeline.js';
 import { boxesOverlap, nameMayReturn, placeNames } from './network-view-names-pure.js';
 import { currentZone } from './network-zone.js';
 import { isHumanOnline } from '../participants/human-presence-pure.js';
@@ -20,7 +23,7 @@ const CHOOSE_MS = 110, MEASURE_MS = 1000;
 /** @param {any} el a label @param {number} now @returns {{w: number, h: number}} its size, read again when what it says changes */
 function sizeOf(el, now) {
   const sign = el.querySelector('.gl-name')?.dataset.sign;
-  const key = [el.className, el.dataset.circuit, el.textContent, sign].join('|');
+  const key = [el.className, el.dataset.circuit, el.dataset.wake, el.textContent, sign].join('|');
   if (el.__size?.key !== key || now - el.__size.at > MEASURE_MS) el.__size = { key, at: now, w: el.offsetWidth || 60, h: el.offsetHeight || 16 };
   return el.__size;
 }
@@ -103,6 +106,11 @@ function sayState(el, n) {
   if (name && sign) name.dataset.sign = tp(`net.sign_${sign}`);
 }
 
+/** @param {any} g @returns {number} */
+function visibleProjectCount(g) {
+  return g.visibleProjects ?? (g.g5?.islands?.length || 0);
+}
+
 /**
  * @param {any[]} pending the labels of the frame
  * @param {number} width @param {number} height of the view
@@ -113,10 +121,29 @@ export function resolveCircuitNames(pending, width, height, hover, plates) {
   const g = /** @type {any} */ (graph), now = performance.now();
   const leftAt = g.circuitLeft || (g.circuitLeft = {});
   const zone = currentZone(width, height), top = zone.haut + MARGIN;
+  const chosen = g.hlNode?.id, meId = theHuman()?.id;
+  const wide = visibleProjectCount(g) >= CIRCUIT_WIDE_PROJECTS;
+  const zoomed = viewZoomedIn();
+  const scheduledFilter = replayCut() === null && networkFilter().has('scheduled');
+  for (const p of pending) {
+    const n = g.nodes.get(p.key);
+    if (!n) continue;
+    const picked = p.key === hover || p.key === chosen || (g.sheetSession != null && n.sess?.session_id === g.sheetSession);
+    const near = !!g.nbrs?.has(p.key);
+    const isThread = !p.hum && !n.sess;
+    const threadKind = /** @type {'human'|'thread'} */ (g.cityGoldIds?.has(p.key) ? 'human' : 'thread');
+    const armed = isThread && p.el.dataset.wake === '1';
+    const compact = isThread ? circuitThreadCompact({
+      kind: threadKind, picked: picked || (near && !!chosen), armed, wide, zoomed, scheduledFilter,
+    }) : false;
+    p.el.classList.toggle('hovered', p.key === hover);
+    p.el.classList.toggle('compact', compact);
+    delete p.el.dataset.tie;
+    p.el.style.overflow = 'hidden';
+  }
   const sizes = new Map(pending.map((p) => [p.key, sizeOf(p.el, now)]));
   const towers = roofs(g, { width, height, top }, (key) => sizes.get(key)?.h || 16);
   const cam = g.G.camera(), tan = Math.tan(cam.fov * Math.PI / 360), at = new g.V.THREE.Vector3();
-  const chosen = g.hlNode?.id, meId = theHuman()?.id;
   const names = [], humans = [];
   for (const p of pending) {
     const n = g.nodes.get(p.key), { w, h } = /** @type {{w: number, h: number}} */ (sizes.get(p.key));
@@ -124,10 +151,7 @@ export function resolveCircuitNames(pending, width, height, hover, plates) {
     const tower = towers.get(p.key);
     const picked = p.key === hover || p.key === chosen || (g.sheetSession != null && n.sess?.session_id === g.sheetSession);
     const near = !!g.nbrs?.has(p.key);
-    p.el.classList.toggle('hovered', p.key === hover);
-    delete p.el.dataset.tie;
-    p.el.style.overflow = 'hidden';
-    let x = p.nx, y = p.ny - THREAD_UP, kind, radius;
+    let x = p.nx, y = p.ny - THREAD_UP, kind, radius, armed = false;
     const isMe = !!p.hum && (meId ? p.key === meId : !n.invite && !n.teammate);
     const humanPolicy = p.hum ? circuitHumanPolicy({
       isMe, invite: !!n.invite, teammate: !!n.teammate, online: isHumanOnline(n.presence),
@@ -143,18 +167,19 @@ export function resolveCircuitNames(pending, width, height, hover, plates) {
       radius = THREAD_HEAD * (height / 2) / (dist * tan);
       y = p.ny - threadClearancePx(CIRCUIT_VIA.out, dist, tan, height, THREAD_UP, 6);
       kind = g.cityGoldIds?.has(p.key) ? 'human' : 'thread';
+      armed = p.el.dataset.wake === '1';
     }
     p.el.dataset.circuit = humanPolicy ? humanPolicy.datasetCircuit : kind;
     const drawn = p.hum || !!tower || !!g.circuitRinged?.has(p.key) || !!g.cityRings?.has(p.key);
     const gone = !!p.hum && !circuitOnImage(at.set(n.x, n.y, n.z).project(cam));
     const named = humanPolicy ? humanPolicy.named
-      : circuitNamed({ kind, radius, picked: picked || (near && !!chosen), unrelated: !!chosen && !near, drawn });
+      : circuitNamed({ kind, radius, picked: picked || (near && !!chosen), unrelated: !!chosen && !near, drawn, armed, wide, scheduledFilter });
     const left = Math.min(Math.max(x - w / 2, MARGIN), width - w - MARGIN);
     const forced = humanPolicy ? humanPolicy.forced : (p.key === hover || p.key === chosen);
     const out = gone || y > height - zone.bas || (!forced && (x < 0 || x > width)) || (!forced && (y - h < top - 1 || (tower && !tower.ahead)));
     if (isMe && named && !out) humans.push(p);
     names.push({ id: p.key, el: p.el, forced, on: named && !out, box: { x: left, y: forced ? Math.max(top, y - h) : y - h, w, h },
-      rank: humanPolicy ? humanPolicy.rank : circuitNameRank({ kind, picked, near, level: n.__rank || 0, threads: n.__width || 0, shown: !!p.el.__on }) });
+      rank: humanPolicy ? humanPolicy.rank : circuitNameRank({ kind, picked, near, level: n.__rank || 0, threads: n.__width || 0, shown: !!p.el.__on, wide, armed }) });
   }
   names.sort((a, b) => b.rank - a.rank);
   const ground = humans.flatMap((p) => {
@@ -165,7 +190,7 @@ export function resolveCircuitNames(pending, width, height, hover, plates) {
   });
   const taken = [...plates.map((q) => ({ x: q.g, y: q.h2, w: q.d - q.g, h: q.b - q.h2 })), ...ground, ...names.filter((n) => n.forced && n.on).map((n) => n.box)];
   const free = names.filter((n) => n.on && !n.forced && !taken.some((box) => boxesOverlap(box, n.box)));
-  const asked = `${hover}|${chosen}|${pending.length}`;
+  const asked = `${hover}|${chosen}|${pending.length}|${wide ? 1 : 0}|${zoomed ? 1 : 0}|${scheduledFilter ? 1 : 0}`;
   const choose = asked !== g.circuitAsked || now - g.circuitChoseAt >= CHOOSE_MS;
   if (choose) { g.circuitAsked = asked; g.circuitChoseAt = now; }
   const placed = new Set(choose ? placeNames(free, leftAt, now) : names.filter((n) => n.on && !n.forced && n.el.__on).map((n) => n.id));

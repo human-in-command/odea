@@ -46,6 +46,8 @@ test('a plate goes up over the one it would lie on, and the nearest keeps its pl
   const [up, down] = platesLift([at(20, 79), at(0, 100)]);
   assert.deepEqual([Math.round(up), down], [7, 0]);
   assert.deepEqual(platesLift([at(20, 72), at(0, 100)]), [0, 0]);
+  const mixed = [at(0, 100), at(10, 96), at(10, 92)];
+  assert.deepEqual(platesLift(mixed, 8, [false, true, false]), [0, 0, 20]);
 });
 
 test('the name of a team tries the middle of its arc, then both sides, and never the very ends', () => {

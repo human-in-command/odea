@@ -10,9 +10,9 @@ import { tn } from '../i18n/i18n-pure.js';
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThresholds} UiThresholds */
 /** @typedef {import('./network-birth.js').VizEntry} VizEntry */
 /**
- * @typedef {{ il: IslandLayout, grp: any, ground: any, built: any, opacities: any, plaque: any, onScreen?: {g: number, d: number, h2: number, b: number}|null, w: number, h: number, perimeter?: undefined }} PlateIsland
- * @typedef {{ repo: string, fade?: number, [key: string]: any }} IslandLayout
- * @typedef {{ il?: null, grp: any, onScreen?: null, plaque?: undefined, w?: undefined, h?: undefined, ground?: undefined, built?: undefined, opacities?: undefined, perimeter?: { showTeams: boolean, showOrg: boolean } }} FloorIsland
+ * @typedef {{ il: IslandLayout, grp: any, ground: any, built: any, opacities: any, plaque: any, onScreen?: {g: number, d: number, h2: number, b: number}|null, sieveFade?: number, w: number, h: number, perimeter?: undefined }} PlateIsland
+ * @typedef {{ repo: string, fade?: number, working?: number, n?: number, members?: string[], [key: string]: any }} IslandLayout
+ * @typedef {{ il?: null, grp: any, onScreen?: null, sieveFade?: undefined, plaque?: undefined, w?: undefined, h?: undefined, ground?: undefined, built?: undefined, opacities?: undefined, perimeter?: { showTeams: boolean, showOrg: boolean } }} FloorIsland
  * @typedef {PlateIsland | FloorIsland} Island
  */
 /** @typedef {{ update: (counts: Record<string, number>, replaying: boolean) => void }} FilterBar */
@@ -72,6 +72,10 @@ import { tn } from '../i18n/i18n-pure.js';
  * @property {UiThread[]|null} sceneThreads
  * @property {Partial<UiThresholds>|undefined} thr
  * @property {SceneNode|null} hoverNode
+ * @property {SceneNode|null|undefined} [hlNode]
+ * @property {string|null|undefined} [hoverRepo]
+ * @property {number|undefined} [visibleProjects]
+ * @property {Array<{ repo: string, cx: number, cy: number, rx: number, ry: number }>|undefined} [lastEllipses]
  * @property {Array<{ handle: string, active?: boolean, thread_id?: number }>|undefined} invites
  * @property {Map<string, HTMLElement>} labels
  * @property {HTMLElement} labelLayer

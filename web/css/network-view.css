@@ -71,6 +71,7 @@
 .glabel .gl-wakeup { display: inline-flex; align-items: center; gap: 2px; margin-right: 5px; vertical-align: -1px;
   color: var(--wakeup); font: 500 10.5px var(--mono); font-style: normal; font-variant-numeric: tabular-nums; }
 .glabel .gl-wakeup .ic-clock { width: 11px; height: 11px; }
+.glabel .ic-diamond { display: none; width: 10px; height: 10px; flex: none; }
 .glabel.agent { font-size: 11.5px; color: var(--muted); background: rgba(var(--bg-rgb),.55); }
 .glabel.depot { background: none; font-size: 11px; letter-spacing: .04em; opacity: .85; padding: 0 2px; }
 .glabel.depot.equipe { font-family: var(--mono); font-size: 10.5px; opacity: .95; }

@@ -1,9 +1,11 @@
 
 import { $ } from '../core/core.js';
-import { PLATE_MIN_PX } from './network-g5-facts.js';
+import { PLATE_MIN_PX, repoG5 } from './network-g5-facts.js';
 import { currentZone } from './network-zone.js';
 import { sceneGraph } from './network-facts.js';
 import { rendered } from './network-renders.js';
+import { viewZoomedIn } from './network-city-heads.js';
+import { circuitPlateScale, circuitProjectPolicy } from './network-circuit-names-pure.js';
 import { TEAM_SPOTS, boxesMeet, citySlot, platesLift, shiftInside } from './network-labels-pure.js';
 import { towerBoxes } from './network-city-pick.js';
 
@@ -12,7 +14,7 @@ const PHONE_VIEW_PX = 600, PHONE_PLATE = 0.6;
 /** Screen rect. @typedef {{ g: number, d: number, h2: number, b: number }} Rect */
 /** Island ellipse. @typedef {{ repo: string, cx: number, cy: number, rx: number, ry: number }} Ellipse */
 /**
- * @typedef {{ o: any, h: number, rect: Rect }} Plate
+ * @typedef {{ o: any, h: number, compact: boolean, rect: Rect }} Plate
  */
 
 /**
@@ -85,24 +87,24 @@ function placeTeams(out, screen, screenTop, rightEdge, zone, hPx, towers) {
 
 /**
  * @param {any} cam
- * @param {number} hPx
+ * @param {(v: any) => { x: number, y: number, z: number }} screen
+ * @param {any} right
+ * @param {any} before
+ * @param {any} screenTop
  * @param {number} wL
- * @returns {{ ellipses: Ellipse[], obstacles: Rect[] }}
+ * @param {{ ellipses: Ellipse[], obstacles: Rect[] }} out
  */
-export function followIslands(cam, hPx, wL) {
-  /** @type {{ ellipses: Ellipse[], obstacles: Rect[] }} */
-  const out = { ellipses: [], obstacles: [] };
-  if (!sceneGraph().iles || !sceneGraph().iles.length) return out;
+function placePlates(cam, screen, right, before, screenTop, wL, out) {
   const V = sceneGraph().V, p = new V.THREE.Vector3(), q = new V.THREE.Vector3();
-  /** @param {any} v */
-  const screen = (v) => { v.project(cam); return { x: ((v.x + 1) / 2) * wL, y: ((1 - v.y) / 2) * hPx * 2, z: v.z }; };
-  const right = new V.THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); right.y = 0; right.normalize();
-  const screenTop = new V.THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).normalize();
-  const before = cam.getWorldDirection(new V.THREE.Vector3()); before.y = 0;
-  if (before.lengthSq() < 1e-6) before.set(0, 0, -1);
-  before.normalize();
   /** @type {Plate[]} */
   const plates = [];
+  const projectCount = sceneGraph().iles.filter((o) => o.il && o.grp.visible).length;
+  sceneGraph().visibleProjects = projectCount;
+  const isCircuit = !!rendered().circuit;
+  const zoomed = viewZoomedIn();
+  const hoverRepo = sceneGraph().hoverRepo || null;
+  const hoverNodeRepo = sceneGraph().hoverNode ? repoG5(sceneGraph().hoverNode) : null;
+  const chosenRepo = sceneGraph().hlNode ? repoG5(sceneGraph().hlNode) : null;
   for (const o of sceneGraph().iles) {
     if (!o.il || !o.grp.visible) continue;
     o.onScreen = null;
@@ -115,23 +117,62 @@ export function followIslands(cam, hPx, wL) {
     const a = screen(q.set(island.x + right.x * island.R, 0, island.z + right.z * island.R));
     const b = screen(q.set(island.x + before.x * island.R, 0, island.z + before.z * island.R));
     out.ellipses.push({ repo: island.repo, cx: c.x, cy: c.y, rx: Math.hypot(a.x - c.x, a.y - c.y), ry: Math.abs(b.y - c.y) });
-    // Upscale distant plates to remain legible.
     const pb = screen(p.copy(o.plaque.position));
     const ph = screen(q.copy(o.plaque.position).addScaledVector(screenTop, o.h));
     const least = wL < PHONE_VIEW_PX ? PLATE_MIN_PX * PHONE_PLATE : PLATE_MIN_PX;
-    const h0 = Math.abs(pb.y - ph.y), k = h0 > 0 && h0 < least ? least / h0 : 1;
+    const hasRecent = (island.members || []).some((id) => {
+      const s = sceneGraph().nodes.get(id)?.sess;
+      return !!s && ((s.recent || 0) > 0 || (s.work_half_hours?.slice(-2).some((w) => w > 0) ?? false));
+    });
+    const hovered = island.repo === hoverRepo || island.repo === hoverNodeRepo || island.repo === chosenRepo;
+    const policy = circuitProjectPolicy({
+      circuit: isCircuit,
+      projectCount,
+      zoomed,
+      hovered,
+      working: island.working || 0,
+      n: island.n ?? island.members?.length ?? 0,
+      recent: hasRecent,
+    });
+    const h0 = Math.abs(pb.y - ph.y), k = circuitPlateScale(h0, least, policy.compact);
     o.plaque.scale.set(o.w * k, o.h * k, 1);
+    o.plaque.renderOrder = hovered ? 12 : policy.compact ? 9 : 10;
+    if (o.plaque.material) {
+      const plaqueBase = (o.opacities || []).find((/** @type {[any, number]} */ [m]) => m === o.plaque.material)?.[1] ?? 1;
+      o.plaque.material.opacity = plaqueBase * (island.fade ?? 1) * (o.sieveFade ?? 1) * policy.opacityScale;
+    }
     const hp = h0 * k, wp = hp * o.w / o.h;
-    plates.push({ o, h: hp, rect: { g: pb.x - wp / 2, d: pb.x + wp / 2, h2: pb.y - hp, b: pb.y } });
+    plates.push({ o, h: hp, compact: policy.compact, rect: { g: pb.x - wp / 2, d: pb.x + wp / 2, h2: pb.y - hp, b: pb.y } });
   }
-  // Lift overlapping plates of small neighboring projects.
-  const lifts = platesLift(plates.map((x) => x.rect));
+  sceneGraph().lastEllipses = out.ellipses;
+  const lifts = platesLift(plates.map((x) => x.rect), 8, plates.map((x) => x.compact));
   plates.forEach(({ o, h, rect }, i) => {
     const lift = lifts[i] || 0;
-    o.plaque.center.set(0.5, h > 0 ? -lift / h : 0);
+    o.plaque.center.set(0.5, lift && h > 0 ? -lift / h : 0);
     o.onScreen = { g: rect.g, d: rect.d, h2: rect.h2 - lift, b: rect.b - lift };
     out.obstacles.push(o.onScreen);
   });
+}
+
+/**
+ * @param {any} cam
+ * @param {number} hPx
+ * @param {number} wL
+ * @returns {{ ellipses: Ellipse[], obstacles: Rect[] }}
+ */
+export function followIslands(cam, hPx, wL) {
+  /** @type {{ ellipses: Ellipse[], obstacles: Rect[] }} */
+  const out = { ellipses: [], obstacles: [] };
+  if (!sceneGraph().iles || !sceneGraph().iles.length) return out;
+  const V = sceneGraph().V, p = new V.THREE.Vector3();
+  /** @param {any} v */
+  const screen = (v) => { v.project(cam); return { x: ((v.x + 1) / 2) * wL, y: ((1 - v.y) / 2) * hPx * 2, z: v.z }; };
+  const right = new V.THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); right.y = 0; right.normalize();
+  const screenTop = new V.THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).normalize();
+  const before = cam.getWorldDirection(new V.THREE.Vector3()); before.y = 0;
+  if (before.lengthSq() < 1e-6) before.set(0, 0, -1);
+  before.normalize();
+  placePlates(cam, screen, right, before, screenTop, wL, out);
   // Reserve sharing dock area so labels do not slide underneath.
   const frame = sceneGraph().host?.getBoundingClientRect();
   const dock = document.querySelector('#view-reseau .ov-sharing-dock');

@@ -61,13 +61,17 @@ export function cityNamed({ picked = false, thread = false, working = false, lea
 
 /**
  * Lowest screen plates stay put; higher ones lift above them.
+ * Compact plates (`skip[i]`) stay on their ground edge without lifting or stacking into a wall.
  * @param {{g: number, d: number, h2: number, b: number}[]} plates
+ * @param {number} [gap]
+ * @param {boolean[]|null} [skip]
  * @returns {number[]}
  */
-export function platesLift(plates, gap = 8) {
+export function platesLift(plates, gap = 8, skip = null) {
   const lifts = plates.map(() => 0);
   /** @type {{g: number, d: number, h2: number, b: number}[]} */ const placed = [];
   for (const i of plates.map((_, k) => k).sort((a, b) => plates[b].b - plates[a].b)) {
+    if (skip && skip[i]) continue;
     const r = plates[i];
     let lift = 0, over;
     while ((over = placed.find((o) => !(r.d <= o.g || r.g >= o.d || r.b - lift <= o.h2 - gap + 0.01 || r.h2 - lift >= o.b + gap - 0.01)))) {

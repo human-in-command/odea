@@ -3,19 +3,35 @@
 import { CITY_CLOSE_PX } from './network-labels-pure.js';
 
 export const CIRCUIT_REST_PX = 7, CIRCUIT_ICON_PX = 6;
+export const CIRCUIT_WIDE_PROJECTS = 8;
+export const CIRCUIT_DORMANT_SESSIONS = 2;
+export const CIRCUIT_DORMANT_PLATE_MAX_PX = 12;
+export const CIRCUIT_DORMANT_PLATE_OPACITY = 0.55;
 const SIGN_OF_HEAD = 0.52, SIGN_WORKING = 8, SIGN_STILL = 6.5, SIGN_MOST = 24;
 
 /** @typedef {'working'|'lead'|'rest'|'hibernated'|'human'|'thread'} CircuitKind */
 
 /**
- * @param {{kind: CircuitKind, radius?: number, picked?: boolean, unrelated?: boolean, drawn?: boolean}} of
+ * @param {{kind: CircuitKind, radius?: number, picked?: boolean, unrelated?: boolean, drawn?: boolean, armed?: boolean, wide?: boolean, scheduledFilter?: boolean}} of
  */
-export function circuitNamed({ kind, radius = 0, picked = false, unrelated = false, drawn = true }) {
+export function circuitNamed({ kind, radius = 0, picked = false, unrelated = false, drawn = true, armed = false, wide = false, scheduledFilter = false }) {
   if (!drawn) return false;
   if (picked) return true;
   if (unrelated && (kind === 'human' || kind === 'thread')) return false;
   if (kind === 'working' || kind === 'lead' || kind === 'human') return true;
+  if (armed && (wide || scheduledFilter)) return true;
   return radius >= (kind === 'rest' ? CIRCUIT_REST_PX : CITY_CLOSE_PX);
+}
+
+/**
+ * Wide zoomed-out views collapse wakeups and human threads into compact markers until hovered, zoomed, or filtered.
+ * @param {{kind: 'human'|'thread', picked?: boolean, armed?: boolean, wide?: boolean, zoomed?: boolean, scheduledFilter?: boolean}} of
+ * @returns {boolean}
+ */
+export function circuitThreadCompact({ kind, picked = false, armed = false, wide = false, zoomed = false, scheduledFilter = false }) {
+  if (!wide || picked || zoomed) return false;
+  if (scheduledFilter && armed) return false;
+  return armed || kind === 'human';
 }
 
 /**
@@ -30,14 +46,47 @@ export function circuitSignPx(state, radius) {
 }
 
 /**
- * @param {{kind: CircuitKind, picked?: boolean, near?: boolean, level?: number, threads?: number, shown?: boolean}} of
+ * @param {{kind: CircuitKind, picked?: boolean, near?: boolean, level?: number, threads?: number, shown?: boolean, wide?: boolean, armed?: boolean}} of
  * @returns {number} the higher is placed first
  */
-export function circuitNameRank({ kind, picked = false, near = false, level = 0, threads = 0, shown = false }) {
-  const rank = picked ? 2000 : near ? 1500 : kind === 'human' ? 800
-    : kind === 'working' || kind === 'lead' ? 600 + level * 20 + threads * 6
-      : kind === 'rest' ? 420 + level * 5 : kind === 'hibernated' ? 260 : 200;
+export function circuitNameRank({ kind, picked = false, near = false, level = 0, threads = 0, shown = false, wide = false, armed = false }) {
+  const rank = picked ? 2000 : near ? 1500
+    : kind === 'human' ? (wide ? (armed ? 520 : 500) : 800)
+      : kind === 'working' || kind === 'lead' ? 600 + level * 20 + threads * 6
+        : armed && wide ? 520
+          : kind === 'rest' ? 420 + level * 5 : kind === 'hibernated' ? 260 : 200;
   return rank + (shown ? 40 : 0);
+}
+
+/**
+ * @param {{ working?: number, n?: number, recent?: boolean }} project
+ * @returns {boolean}
+ */
+export function isSmallDormantProject({ working = 0, n = 0, recent = false }) {
+  return working <= 0 && !recent && n <= CIRCUIT_DORMANT_SESSIONS;
+}
+
+/**
+ * @param {{ circuit: boolean, projectCount: number, zoomed: boolean, hovered: boolean,
+ *   working?: number, n?: number, recent?: boolean }} of
+ * @returns {{ compact: boolean, opacityScale: number }}
+ */
+export function circuitProjectPolicy({ circuit, projectCount, zoomed, hovered, working = 0, n = 0, recent = false }) {
+  const wide = circuit && projectCount >= CIRCUIT_WIDE_PROJECTS;
+  const compact = wide && !zoomed && !hovered && isSmallDormantProject({ working, n, recent });
+  return { compact, opacityScale: compact ? CIRCUIT_DORMANT_PLATE_OPACITY : 1 };
+}
+
+/**
+ * @param {number} h0 natural plate height in px
+ * @param {number} least minimum plate height in px
+ * @param {boolean} compact
+ * @returns {number}
+ */
+export function circuitPlateScale(h0, least, compact) {
+  if (h0 <= 0) return 1;
+  if (compact) return h0 > CIRCUIT_DORMANT_PLATE_MAX_PX ? CIRCUIT_DORMANT_PLATE_MAX_PX / h0 : 1;
+  return h0 < least ? least / h0 : 1;
 }
 
 /**

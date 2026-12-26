@@ -85,6 +85,7 @@ export function applySieve(t) {
   for (const o of sceneGraph().iles || []) {
     if (o.il) {
       const f = sieve.repos.get(o.il.repo) ?? (sieve.kept ? 0 : 1);
+      o.sieveFade = f;
       o.grp.visible = f > 0;
       fadeIsland(o.opacities, (o.il.fade ?? 1) * f);
     } else if (o.perimeter) {

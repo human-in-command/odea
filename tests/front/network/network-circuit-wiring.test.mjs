@@ -15,7 +15,13 @@ const { graph } = await load('network/network-graph.js');
 const { stepCircuitCamera } = await load('network/network-circuit-camera.js');
 const { resolveCircuitNames } = await load('network/network-circuit-names.js');
 const { CITY, CIRCUIT } = await load('network/network-render-views.js');
-const { activateNode, onNodeHover } = await load('network/network-pointer.js');
+const { activateNode, cityHover, onNodeHover } = await load('network/network-pointer.js');
+const { followIslands } = await load('network/network-follow.js');
+const { readZoom } = await load('network/network-city-heads.js');
+const { PLATE_MIN_PX } = await load('network/network-g5-facts.js');
+const { plateUnder } = await load('network/network-repo-colors.js');
+const { threadTag } = await load('network/network-names.js');
+const { createFilterBar } = await load('network/network-filter.js');
 
 const V = createFakeVendor3D();
 const T = V.THREE || V;
@@ -440,5 +446,149 @@ test('liveCircuit completes opening after 2.7s on slow frames and measures reach
   } finally {
     performance.now = realNow;
     graph.circuitLife = undefined;
+  }
+});
+
+test('wide Circuit view prioritizes working sessions over wakeups, compacts wakeup icons, and expands on hover, zoom, or Scheduled filter', async () => {
+  scene();
+  const makeLabel = (key, text) => {
+    const el = env.doc.createElement('div');
+    el.className = 'glabel entree';
+    el.textContent = text;
+    Object.defineProperty(el, 'offsetWidth', { get: () => (el.classList.contains('compact') ? 20 : 140) });
+    Object.defineProperty(el, 'offsetHeight', { get: () => 20 });
+    return el;
+  };
+  const cam = graph.G.camera();
+  cam.position.set(0, 1600, 1600);
+  graph.framedDistance = Math.hypot(1600, 1600);
+  readZoom();
+
+  const worker = { id: 's:work', x: 0, y: 80, z: 0, __lit: true, __width: 0.4, sess: { session_id: 1, code: 'w1', agent_type: 'claude', state: 'working' } };
+  const wake = { id: 't:wake', x: 0, y: 0, z: 0, fil: { id: 10, subject: 'Daily check', state: 'open', next_wakeup: { at: '2026-12-27T09:00:00Z' } } };
+  const wakeAway = { id: 't:wake2', x: 100, y: 0, z: 0, fil: { id: 11, subject: 'Nightly', state: 'open', next_wakeup: { at: '2026-12-27T21:00:00Z' } } };
+  graph.nodes.set(worker.id, worker);
+  graph.nodes.set(wake.id, wake);
+  graph.nodes.set(wakeAway.id, wakeAway);
+  graph.aviz.set(worker.id, { n: worker, grp: new T.Group(), dim: false });
+  graph.cityGoldIds = new Set([wake.id, wakeAway.id]);
+  graph.circuitRinged = new Set([wake.id, wakeAway.id]);
+  graph.cityRings = new Map();
+  graph.iles = Array.from({ length: 10 }, (_, i) => ({ il: { repo: `r${i}`, working: i === 0 ? 1 : 0, n: 1 }, grp: { visible: true } }));
+
+  const wEl = makeLabel(worker.id, 'worker-1');
+  const kEl = makeLabel(wake.id, '');
+  threadTag(kEl, wake.fil);
+  const k2El = makeLabel(wakeAway.id, '');
+  threadTag(k2El, wakeAway.fil);
+  graph.visibleProjects = 10;
+  const pending = [
+    { key: worker.id, el: wEl, nx: 400, ny: 250 },
+    { key: wake.id, el: kEl, nx: 400, ny: 230 },
+    { key: wakeAway.id, el: k2El, nx: 600, ny: 250 },
+  ];
+  const origProject = T.Vector3.prototype.project;
+  T.Vector3.prototype.project = function () {
+    this.x = (this.x === 100 ? 0.5 : 0);
+    this.y = 0.05;
+    this.z = 0.5;
+    return this;
+  };
+  try {
+    graph.circuitAsked = null;
+    resolveCircuitNames(pending, 800, 500, null, []);
+    assert.equal(wEl.style.opacity, '', 'working session keeps its label in wide view');
+    assert.equal(kEl.style.opacity, '0', 'overlapping wakeup icon yields to working session');
+    assert.equal(k2El.style.opacity, '', 'non-overlapping wakeup renders');
+    assert.equal(k2El.classList.contains('compact'), true, 'non-overlapping wakeup renders compact in wide view');
+
+    resolveCircuitNames(pending, 800, 500, wakeAway.id, []);
+    assert.equal(k2El.classList.contains('compact'), false, 'hovered wakeup expands to full banner');
+
+    graph.visibleProjects = 4;
+    graph.circuitAsked = null;
+    resolveCircuitNames(pending, 800, 500, null, []);
+    assert.equal(k2El.classList.contains('compact'), false, 'small account keeps human thread expanded');
+
+    graph.visibleProjects = 10;
+    cam.position.set(0, 600, 600);
+    readZoom();
+    resolveCircuitNames(pending, 800, 500, null, []);
+    assert.equal(k2El.classList.contains('compact'), false, 'zooming in expands wakeup banner');
+
+    cam.position.set(0, 1600, 1600);
+    readZoom();
+    resolveCircuitNames(pending, 800, 500, null, []);
+    assert.equal(k2El.classList.contains('compact'), true);
+
+    const bar = createFilterBar('graph-filter');
+    const filterBtn = bar.el.querySelectorAll('.gtool')[4];
+    assert.ok(filterBtn, 'Scheduled filter button exists');
+    filterBtn.click();
+    resolveCircuitNames(pending, 800, 500, null, []);
+    assert.equal(k2El.classList.contains('compact'), false, 'Scheduled filter expands wakeup banner');
+    filterBtn.click();
+  } finally {
+    T.Vector3.prototype.project = origProject;
+    graph.framedDistance = undefined;
+    graph.visibleProjects = undefined;
+    graph.iles = [];
+    readZoom();
+  }
+});
+
+test('wide Circuit view compacts dormant project plates without PLATE_MIN_PX or platesLift wall and restores on hover or zoom', () => {
+  scene();
+  const cam = graph.G.camera();
+  cam.getWorldDirection = (v) => v.set(0, 0, -1);
+  cam.position.set(0, 1600, 1600);
+  graph.framedDistance = Math.hypot(1600, 1600);
+  readZoom();
+  const makeIsland = (repo, x, z, working, n, members = []) => {
+    const mat = { opacity: 1 };
+    const plaque = { position: new T.Vector3(), scale: new T.Vector3(1, 1, 1), center: new T.Vector2(), material: mat, renderOrder: 10 };
+    return { il: { repo, x, z, R: 20, working, n, members, fade: 1 }, grp: { visible: true }, plaque, opacities: [[mat, 1]], w: 4, h: 0.01 };
+  };
+  const activeA = makeIsland('active-a', -200, 0, 1, 2);
+  const activeB = makeIsland('active-b', -198, 0, 1, 2);
+  const dormant = Array.from({ length: 8 }, (_, i) => makeIsland(`dormant-${i}`, 200 + i * 0.5, 0, 0, 1, [`s:d${i}`]));
+  for (let i = 0; i < 8; i++) graph.nodes.set(`s:d${i}`, { id: `s:d${i}`, sess: { session_id: 100 + i, repo: `dormant-${i}`, recent: 0, state: 'hibernated' } });
+  graph.iles = [activeA, activeB, ...dormant];
+  try {
+    followIslands(cam, 250, 1200);
+    assert.equal(Math.round(activeA.plaque.scale.y * 250), PLATE_MIN_PX);
+    assert.ok(activeA.plaque.center.y !== 0 || activeB.plaque.center.y !== 0, 'overlapping active plates still lift');
+    for (const d of dormant) {
+      assert.ok(Math.round(d.plaque.scale.y * 250) < PLATE_MIN_PX, `${d.il.repo} avoids PLATE_MIN_PX upscaling`);
+      assert.equal(d.plaque.center.y, 0, `${d.il.repo} skips platesLift stack`);
+      assert.ok(d.plaque.material.opacity < 0.7, `${d.il.repo} is subdued`);
+      assert.ok(d.onScreen, `${d.il.repo} keeps clickable screen bounds`);
+    }
+    const rect0 = dormant[0].onScreen;
+    const cx = (rect0.g + rect0.d) / 2, cy = (rect0.h2 + rect0.b) / 2;
+    assert.equal(plateUnder(cx, cy), 'dormant-0');
+    cityHover(cx, cy);
+    followIslands(cam, 250, 1200);
+    assert.equal(Math.round(dormant[0].plaque.scale.y * 250), PLATE_MIN_PX, 'hovering dormant plate expands to full PLATE_MIN_PX');
+    assert.equal(dormant[0].plaque.material.opacity, 1, 'hovering dormant plate restores full opacity');
+
+    cityHover(null, null);
+    cam.position.set(0, 600, 600);
+    readZoom();
+    followIslands(cam, 250, 1200);
+    assert.equal(Math.round(dormant[1].plaque.scale.y * 250), PLATE_MIN_PX, 'zooming in restores full dormant plate');
+    assert.equal(dormant[1].plaque.material.opacity, 1);
+
+    cam.position.set(0, 1600, 1600);
+    readZoom();
+    graph.iles = [activeA, dormant[0], dormant[1], dormant[2]];
+    followIslands(cam, 250, 1200);
+    assert.equal(Math.round(dormant[0].plaque.scale.y * 250), PLATE_MIN_PX, 'small account keeps PLATE_MIN_PX on dormant plates');
+    assert.equal(dormant[0].plaque.material.opacity, 1);
+  } finally {
+    cityHover(null, null);
+    graph.framedDistance = undefined;
+    graph.iles = [];
+    readZoom();
   }
 });

@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { circuitHumanPolicy, circuitNameRank, circuitNamed, circuitOnImage, circuitSignOpacity, circuitSignPx, pinnedShare } from '../../../web/js/network/network-circuit-names-pure.js';
+import {
+  CIRCUIT_DORMANT_PLATE_MAX_PX, CIRCUIT_DORMANT_PLATE_OPACITY, CIRCUIT_WIDE_PROJECTS,
+  circuitHumanPolicy, circuitNameRank, circuitNamed, circuitOnImage, circuitPlateScale,
+  circuitProjectPolicy, circuitSignOpacity, circuitSignPx, circuitThreadCompact,
+  isSmallDormantProject, pinnedShare,
+} from '../../../web/js/network/network-circuit-names-pure.js';
 import { framedOn, heldControls, orbitOf, pinchZoom, seenFrom, slidBy, turned, wheelZoom, zoomPlayed, zoomedAbout } from '../../../web/js/network/network-circuit-camera-pure.js';
 
 const named = (kind, radius, more = {}) => circuitNamed({ kind, radius, ...more });
@@ -146,4 +151,58 @@ test('circuitSignOpacity applies STILL_SIGN to cold and hibernated towers alike'
   assert.equal(circuitSignOpacity(false, 'rest', 'cold', weights), 0.72);
   assert.equal(circuitSignOpacity(false, 'rest', 'warm', weights), 1);
   assert.equal(circuitSignOpacity(false, 'working', 'working', weights), 1);
+});
+
+test('wide view demotes thread and armed wakeup ranks below working and lead sessions while small accounts stay unchanged', () => {
+  assert.ok(circuitNameRank({ kind: 'human', wide: false }) > circuitNameRank({ kind: 'working', wide: false }));
+  for (const session of [{ kind: 'working' }, { kind: 'lead' }]) {
+    const sessRank = circuitNameRank({ ...session, wide: true });
+    assert.ok(sessRank > circuitNameRank({ kind: 'human', armed: true, shown: true, wide: true }));
+    assert.ok(sessRank > circuitNameRank({ kind: 'human', armed: false, shown: true, wide: true }));
+    assert.ok(sessRank > circuitNameRank({ kind: 'thread', armed: true, shown: true, wide: true }));
+  }
+  assert.ok(circuitNameRank({ kind: 'human', armed: true, wide: true }) > circuitNameRank({ kind: 'rest', wide: true }));
+});
+
+test('wide view collapses armed wakeups and human threads to compact icons and expands on hover, zoom, or Scheduled filter', () => {
+  assert.equal(circuitThreadCompact({ kind: 'human', armed: true, wide: false, zoomed: false }), false);
+  assert.equal(circuitThreadCompact({ kind: 'human', armed: true, wide: true, zoomed: false }), true);
+  assert.equal(circuitThreadCompact({ kind: 'human', armed: false, wide: true, zoomed: false }), true);
+  assert.equal(circuitThreadCompact({ kind: 'thread', armed: true, wide: true, zoomed: false }), true);
+  assert.equal(circuitThreadCompact({ kind: 'thread', armed: false, wide: true, zoomed: false }), false);
+  assert.equal(circuitNamed({ kind: 'thread', radius: 1, armed: true, wide: true }), true);
+  assert.equal(circuitNamed({ kind: 'thread', radius: 1, armed: true, scheduledFilter: true }), true);
+  assert.equal(circuitThreadCompact({ kind: 'human', armed: true, wide: true, zoomed: false, picked: true }), false);
+  assert.equal(circuitThreadCompact({ kind: 'human', armed: true, wide: true, zoomed: true }), false);
+  assert.equal(circuitThreadCompact({ kind: 'human', armed: true, wide: true, zoomed: false, scheduledFilter: true }), false);
+  assert.equal(circuitThreadCompact({ kind: 'thread', armed: true, wide: true, zoomed: false, scheduledFilter: true }), false);
+  assert.equal(circuitThreadCompact({ kind: 'human', armed: false, wide: true, zoomed: false, scheduledFilter: true }), true);
+});
+
+test('wide Circuit view compacts small dormant project badges without PLATE_MIN_PX upscaling while keeping small accounts and active projects full-size', () => {
+  assert.equal(isSmallDormantProject({ working: 0, n: 1, recent: false }), true);
+  assert.equal(isSmallDormantProject({ working: 0, n: 2, recent: false }), true);
+  assert.equal(isSmallDormantProject({ working: 0, n: 3, recent: false }), false);
+  assert.equal(isSmallDormantProject({ working: 1, n: 1, recent: false }), false);
+  assert.equal(isSmallDormantProject({ working: 0, n: 1, recent: true }), false);
+
+  assert.deepEqual(circuitProjectPolicy({ circuit: true, projectCount: 4, zoomed: false, hovered: false, working: 0, n: 1, recent: false }),
+    { compact: false, opacityScale: 1 });
+  assert.ok(10 >= CIRCUIT_WIDE_PROJECTS);
+  assert.deepEqual(circuitProjectPolicy({ circuit: true, projectCount: 10, zoomed: false, hovered: false, working: 1, n: 1, recent: false }),
+    { compact: false, opacityScale: 1 });
+  assert.deepEqual(circuitProjectPolicy({ circuit: true, projectCount: 10, zoomed: false, hovered: false, working: 0, n: 2, recent: true }),
+    { compact: false, opacityScale: 1 });
+  assert.deepEqual(circuitProjectPolicy({ circuit: true, projectCount: 10, zoomed: false, hovered: false, working: 0, n: 2, recent: false }),
+    { compact: true, opacityScale: CIRCUIT_DORMANT_PLATE_OPACITY });
+  assert.deepEqual(circuitProjectPolicy({ circuit: true, projectCount: 10, zoomed: false, hovered: true, working: 0, n: 2, recent: false }),
+    { compact: false, opacityScale: 1 });
+  assert.deepEqual(circuitProjectPolicy({ circuit: true, projectCount: 10, zoomed: true, hovered: false, working: 0, n: 2, recent: false }),
+    { compact: false, opacityScale: 1 });
+  assert.deepEqual(circuitProjectPolicy({ circuit: false, projectCount: 12, zoomed: false, hovered: false, working: 0, n: 1, recent: false }),
+    { compact: false, opacityScale: 1 });
+
+  assert.equal(circuitPlateScale(8, 20, false), 2.5);
+  assert.equal(circuitPlateScale(8, 20, true), 1);
+  assert.equal(circuitPlateScale(16, 20, true), CIRCUIT_DORMANT_PLATE_MAX_PX / 16);
 });
