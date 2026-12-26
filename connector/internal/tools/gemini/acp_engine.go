@@ -263,16 +263,20 @@ func (a *Agent) plugACPSocket(cfg acpConfig, socket, errs string) (*acpClient, a
 }
 
 func (a *Agent) cutACPRelay(rel *persistedACPRelay) {
+	a.cutACPRelayWith(rel, stopPid, stopRelayProcess)
+}
+
+func (a *Agent) cutACPRelayWith(rel *persistedACPRelay, stopEngine func(int) error, stopRelay func(int, func() bool)) {
 	if rel == nil {
 		return
 	}
 	// #2549: stop the engine while it is still alive so turnspine.StopPid can
 	// capture PTY setsid() descendants and the scope cgroup before the relay exits.
 	if rel.EnginePID > 0 && (rel.EngineStart == "" || a.alive(rel.EnginePID, rel.EngineStart)) {
-		_ = stopPid(rel.EnginePID)
+		_ = stopEngine(rel.EnginePID)
 	}
 	if rel.PID > 0 && (rel.Start == "" || a.alive(rel.PID, rel.Start)) {
-		stopRelayProcess(rel.PID, func() bool {
+		stopRelay(rel.PID, func() bool {
 			return rel.Start != "" && a.alive(rel.PID, rel.Start)
 		})
 	}

@@ -341,3 +341,86 @@ func TestACPSessionCancelAndCloseOnTimeoutAndTerminate(t *testing.T) {
 		t.Fatalf("expected session/cancel notification before Close, got %s", all)
 	}
 }
+
+func TestCutACPRelayStopsEngineBeforeRelay(t *testing.T) {
+	a := trialAgent(t)
+	m := &trialRelayMachine{starts: map[int]string{101: "s-relay", 202: "s-engine"}}
+	a.machine = m
+	sock, errs, rlog, err := a.acpEnginePaths("k-cut")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{sock, errs, rlog} {
+		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.trackPendingRelayFiles([]string{sock, errs, rlog}, true)
+
+	var order []string
+	var relayAliveAtStop bool
+	a.cutACPRelayWith(&persistedACPRelay{
+		Socket:      sock,
+		Errors:      errs,
+		PID:         101,
+		Start:       "s-relay",
+		EnginePID:   202,
+		EngineStart: "s-engine",
+	}, func(pid int) error {
+		order = append(order, "engine")
+		if pid != 202 {
+			t.Fatalf("unexpected engine pid %d", pid)
+		}
+		return nil
+	}, func(pid int, alive func() bool) {
+		order = append(order, "relay")
+		if pid != 101 {
+			t.Fatalf("unexpected relay pid %d", pid)
+		}
+		relayAliveAtStop = alive()
+		m.mu.Lock()
+		delete(m.starts, 101)
+		m.mu.Unlock()
+		if alive() {
+			t.Fatal("expected alive() to return false after relay exit")
+		}
+	})
+
+	if !slices.Equal(order, []string{"engine", "relay"}) {
+		t.Fatalf("expected engine stopped before relay, got %v", order)
+	}
+	if !relayAliveAtStop {
+		t.Fatal("expected alive() true before relay exit")
+	}
+	for _, p := range []string{sock, errs, rlog} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("expected relay file %s removed", p)
+		}
+	}
+	a.mu.Lock()
+	pending := len(a.pendingRelayFiles)
+	a.mu.Unlock()
+	if pending != 0 {
+		t.Fatalf("expected pendingRelayFiles untracked, got %d", pending)
+	}
+
+	// Dead engine is skipped while live relay is still stopped.
+	order = nil
+	m.mu.Lock()
+	m.starts = map[int]string{303: "s-relay-2"}
+	m.mu.Unlock()
+	a.cutACPRelayWith(&persistedACPRelay{
+		PID:         303,
+		Start:       "s-relay-2",
+		EnginePID:   404,
+		EngineStart: "s-dead",
+	}, func(int) error {
+		order = append(order, "engine")
+		return nil
+	}, func(int, func() bool) {
+		order = append(order, "relay")
+	})
+	if !slices.Equal(order, []string{"relay"}) {
+		t.Fatalf("expected only live relay stopped when engine already dead, got %v", order)
+	}
+}

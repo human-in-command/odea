@@ -25,19 +25,23 @@ func stopPid(pid int) error { return turnspine.StopPid(pid) }
 // cuts its engine's group), waits up to 4 s for its exit, then sends SIGKILL if it
 // is still alive.
 func stopRelayProcess(pid int, alive func() bool) {
+	stopRelayProcessWith(pid, alive, syscall.Kill, time.Now, time.Sleep)
+}
+
+func stopRelayProcessWith(pid int, alive func() bool, kill func(int, syscall.Signal) error, now func() time.Time, sleep func(time.Duration)) {
 	if pid <= 0 {
 		return
 	}
-	_ = syscall.Kill(pid, syscall.SIGTERM)
-	end := time.Now().Add(4 * time.Second)
-	for time.Now().Before(end) {
+	_ = kill(pid, syscall.SIGTERM)
+	end := now().Add(4 * time.Second)
+	for now().Before(end) {
 		if !alive() {
 			return
 		}
-		time.Sleep(25 * time.Millisecond)
+		sleep(25 * time.Millisecond)
 	}
 	if alive() {
-		_ = syscall.Kill(pid, syscall.SIGKILL)
+		_ = kill(pid, syscall.SIGKILL)
 	}
 }
 
