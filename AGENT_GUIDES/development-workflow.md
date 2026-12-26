@@ -1,6 +1,6 @@
 # Development Workflow: Branches, Pull Requests, CI and Publication
 
-Odea is developed trunk-based: every change travels on a short-lived branch and a pull request, GitHub CI is the gate, and the product owner (PO) reviews and merges on GitHub. `main` is protected: nobody pushes to it directly. External contributors follow the same cycle from a fork ([CONTRIBUTING.md](../.github/CONTRIBUTING.md#pull-request-process)).
+Odea is developed on `main` (always targeting the next release) with short-lived stabilization branches `release/X.Y`: every change travels on a short-lived branch and a pull request, GitHub CI is the gate, and the product owner (PO) reviews and merges on GitHub. `main` is protected: nobody pushes to it directly. When a minor version freezes for release candidates, the PO cuts `release/X.Y` from the verified commit so `main` keeps merging the next version while `vX.Y.Z` tags and `X.Y.Z+1` hotfixes (cherry-picked from `main`) ship from `release/X.Y`. External contributors follow the same cycle from a fork ([CONTRIBUTING.md](../.github/CONTRIBUTING.md#pull-request-process)).
 
 ## Source of Truth
 
