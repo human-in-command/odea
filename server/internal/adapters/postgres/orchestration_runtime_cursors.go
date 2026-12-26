@@ -88,8 +88,24 @@ func markRequestsReceivedOnCursor(ctx context.Context, q Querier, sessionID, age
 		WHERE rs.agent_id = $2
 		  AND (rs.session_id IS NULL OR rs.session_id = $1)
 		  AND rs.message_id <= $4
-		  AND ($3 = 0::bigint OR rs.message_id > GREATEST(0::bigint, $3 - 200))
 		  AND rs.received_at IS NULL
+		  AND (
+		      $3 = 0::bigint
+		      OR rs.message_id > GREATEST(0::bigint, $3 - 200)
+		      OR (
+		          rs.done_at IS NULL
+		          AND EXISTS (
+		              SELECT 1
+		              FROM messages m
+		              JOIN thread_participants tp ON tp.thread_id = m.thread_id
+		              WHERE m.id = rs.message_id
+		                AND tp.agent_id = $2
+		                AND (tp.session_id IS NULL OR tp.session_id = $1)
+		                AND m.id > tp.reads_from
+		                AND m.xmin::text::xid8 < pg_snapshot_xmin(pg_current_snapshot())
+		          )
+		      )
+		  )
 	`, sessionID, agentID, prevMsg, newMsg, now, mode)
 	if err != nil {
 		return fmt.Errorf("mark request statuses received for session %d: %w", sessionID, err)

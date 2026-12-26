@@ -47,7 +47,12 @@ func (r *MessagingRepo) AddParticipant(ctx context.Context, p domain.ThreadParti
 func (r *MessagingRepo) GetThreadMaxMessageID(ctx context.Context, threadID int64) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var maxID int64
-	if err := q.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM messages WHERE thread_id = $1`, threadID).Scan(&maxID); err != nil {
+	if err := q.QueryRow(ctx, `
+		SELECT COALESCE(MAX(id), 0)
+		FROM messages
+		WHERE thread_id = $1
+		  AND xmin::text::xid8 < pg_snapshot_xmin(pg_current_snapshot())
+	`, threadID).Scan(&maxID); err != nil {
 		return 0, fmt.Errorf("get max message id for thread %d: %w", threadID, err)
 	}
 	return maxID, nil

@@ -64,3 +64,57 @@ func TestThreadRefLineCollapsesBlankSpaceAndTakesNoSubject(t *testing.T) {
 		t.Errorf("no subject: %q, want %q", got, want)
 	}
 }
+
+func TestInvitationBreadcrumbLine(t *testing.T) {
+	t.Parallel()
+	if got, want := InvitationBreadcrumbLine("Dev #2374", 42, ""), `Invited to "Dev #2374" (thread #42)`; got != want {
+		t.Fatalf("empty reason: got %q, want %q", got, want)
+	}
+	if got, want := InvitationBreadcrumbLine("Dev #2374", 42, "  review   the patch "), `Invited to "Dev #2374" (thread #42) — reason: review the patch`; got != want {
+		t.Fatalf("with reason: got %q, want %q", got, want)
+	}
+	longSubj := strings.Repeat("subject ", 30)
+	line := InvitationBreadcrumbLine(longSubj, 42, "check receipt")
+	if n := utf8.RuneCountInString(line); n > BreadcrumbLineMax {
+		t.Fatalf("long subject rune len = %d > %d: %q", n, BreadcrumbLineMax, line)
+	}
+	if !strings.Contains(line, `(thread #42) — reason: check receipt`) {
+		t.Fatalf("lost thread ref or reason: %q", line)
+	}
+	longReason := strings.Repeat("r", 200)
+	line2 := InvitationBreadcrumbLine("Dev #2374", 42, longReason)
+	if n := utf8.RuneCountInString(line2); n > BreadcrumbLineMax {
+		t.Fatalf("long reason rune len = %d > %d: %q", n, BreadcrumbLineMax, line2)
+	}
+	if !strings.Contains(line2, `"Dev #2374" (thread #42) — reason: `) {
+		t.Fatalf("lost subject or reason prefix: %q", line2)
+	}
+}
+
+func TestEntryReceiptRules(t *testing.T) {
+	t.Parallel()
+	if !ShouldAdvanceEntryReceipt(10, true, false) {
+		t.Fatal("newly added or returning session should advance entry receipt")
+	}
+	for _, tc := range []struct {
+		name               string
+		sessionID          int64
+		added              bool
+		alreadyParticipant bool
+	}{
+		{"non-session", 0, true, false},
+		{"already present session row", 10, false, true},
+		{"already present without flag", 10, false, false},
+		{"agent-level row already present", 10, true, true},
+	} {
+		if ShouldAdvanceEntryReceipt(tc.sessionID, tc.added, tc.alreadyParticipant) {
+			t.Errorf("%s: ShouldAdvanceEntryReceipt = true, want false", tc.name)
+		}
+	}
+	if got := AdvanceReceiptUpto(100, 150); got != 150 {
+		t.Fatalf("AdvanceReceiptUpto(100, 150) = %d, want 150", got)
+	}
+	if got := AdvanceReceiptUpto(150, 100); got != 150 {
+		t.Fatalf("AdvanceReceiptUpto(150, 100) = %d, want 150 (never backwards)", got)
+	}
+}

@@ -42,6 +42,20 @@ type ThreadReceipt struct {
 	Mode         string
 }
 
+func ShouldAdvanceEntryReceipt(sessionID int64, added, alreadyParticipant bool) bool {
+	return sessionID > 0 && added && !alreadyParticipant
+}
+
+func AdvanceReceiptUpto(existingUpto, entryMaxMsgID int64) int64 {
+	if existingUpto < 0 {
+		existingUpto = 0
+	}
+	if entryMaxMsgID > existingUpto {
+		return entryMaxMsgID
+	}
+	return existingUpto
+}
+
 // AgentTarget is a parsed participant or recipient reference such as
 // "agent@machine#code", "agent@machine", or "#code".
 type AgentTarget struct {

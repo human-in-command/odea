@@ -31,7 +31,7 @@ func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID i
 		notifyUsers []int64
 	)
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		th, _, err := s.loadAuthorizedThreadWithJoin(txCtx, actor, threadID, false, true)
+		th, part, err := s.loadAuthorizedThreadWithJoin(txCtx, actor, threadID, false, true)
 		if err != nil {
 			return err
 		}
@@ -55,17 +55,12 @@ func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID i
 				return err
 			}
 		}
-		// Keep reads_from = 0 so joining a thread preserves access to prior
-		// history. Seed thread_receipts for sessions instead to avoid replaying
-		// historical messages over push delivery.
-		p, wasAdded, joinMsgID, err := s.addJoinThreadParticipant(txCtx, th, me, actor, reason, now)
+		// Keep reads_from = 0 for history; seed receipt before sysMsg (#2374).
+		p, wasAdded, joinMsgID, err := s.addJoinThreadParticipant(txCtx, th, me, actor, reason, part != nil, now)
 		if err != nil {
 			return err
 		}
 		sysMsgID = joinMsgID
-		if err := s.seedJoinThreadReceipt(txCtx, actor, th, sysMsgID, now); err != nil {
-			return err
-		}
 		thread = th
 		participant = p
 		added = wasAdded
@@ -97,7 +92,7 @@ func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID i
 	}, nil
 }
 
-func (s *Service) addJoinThreadParticipant(txCtx context.Context, th domain.Thread, me resolvedActorIdentity, actor domain.Actor, reason string, now time.Time) (domain.ThreadParticipant, bool, int64, error) {
+func (s *Service) addJoinThreadParticipant(txCtx context.Context, th domain.Thread, me resolvedActorIdentity, actor domain.Actor, reason string, alreadyParticipant bool, now time.Time) (domain.ThreadParticipant, bool, int64, error) {
 	p, wasAdded, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 		ThreadID:  th.ID,
 		AgentID:   me.agentID,
@@ -112,6 +107,11 @@ func (s *Service) addJoinThreadParticipant(txCtx context.Context, th domain.Thre
 	}
 	if !wasAdded {
 		return p, false, 0, nil
+	}
+	if actor.Kind == domain.ActorSession && domain.ShouldAdvanceEntryReceipt(actor.SessionID, wasAdded, alreadyParticipant) {
+		if err := s.seedSessionEntryThreadReceipt(txCtx, actor.SessionID, th.ID, now); err != nil {
+			return domain.ThreadParticipant{}, false, 0, err
+		}
 	}
 	msgID, err := s.postJoinThreadMessage(txCtx, th, me, actor, reason, now)
 	if err != nil {
@@ -162,20 +162,17 @@ func (s *Service) postJoinThreadMessage(txCtx context.Context, th domain.Thread,
 	return sysMsg.ID, nil
 }
 
-func (s *Service) seedJoinThreadReceipt(txCtx context.Context, actor domain.Actor, th domain.Thread, sysMsgID int64, now time.Time) error {
-	if actor.Kind != domain.ActorSession || actor.SessionID <= 0 {
+func (s *Service) seedSessionEntryThreadReceipt(txCtx context.Context, sessionID, threadID int64, now time.Time) error {
+	if sessionID <= 0 {
 		return nil
 	}
-	maxMsgID, err := s.stores.ParticipantReads.GetThreadMaxMessageID(txCtx, th.ID)
+	maxMsgID, err := s.stores.ParticipantReads.GetThreadMaxMessageID(txCtx, threadID)
 	if err != nil {
 		return err
 	}
-	if sysMsgID > maxMsgID {
-		maxMsgID = sysMsgID
-	}
 	return s.stores.Receipts.SeedThreadReceipt(txCtx, domain.ThreadReceipt{
-		SessionID:    actor.SessionID,
-		ThreadID:     th.ID,
+		SessionID:    sessionID,
+		ThreadID:     threadID,
 		ReceivedUpto: maxMsgID,
 		ReceivedAt:   now,
 		Mode:         "push",
@@ -331,13 +328,6 @@ func (s *Service) applyPendingInviteDecision(txCtx context.Context, actor domain
 		if err := s.stores.ThreadGrants.GrantThreadAgent(txCtx, th.ID, inv.TargetAgentID, actor.UserID, now); err != nil {
 			return pendingInviteDecision{}, err
 		}
-		// Seed thread_receipts before posting the approval message so an
-		// already-running target session receives the new line without
-		// replaying older messages over push, while reads_from = 0 lets it
-		// read full thread history on demand.
-		if err := s.seedInviteTargetThreadReceipt(txCtx, th, inv, now); err != nil {
-			return pendingInviteDecision{}, err
-		}
 		sysEvent, approvalData, err := domain.EncodeEventFields(domain.InviteApprovedEvent{
 			Action:      domain.InviteApprovalThreadOnly,
 			AgentID:     inv.TargetAgentID,
@@ -379,9 +369,6 @@ func (s *Service) applyPendingInviteDecision(txCtx context.Context, actor domain
 			eventType:  domain.LiveTypeParticipantAdded,
 		}
 		if th.State == domain.ThreadStateOpen {
-			if err := s.seedInviteTargetThreadReceipt(txCtx, th, inv, now); err != nil {
-				return pendingInviteDecision{}, err
-			}
 			p, err := s.addInviteeParticipant(txCtx, th, inv, decider, now)
 			if err != nil {
 				return pendingInviteDecision{}, err
@@ -450,7 +437,15 @@ func (s *Service) addInviteDecisionParticipant(txCtx context.Context, th domain.
 }
 
 func (s *Service) addInviteeParticipant(txCtx context.Context, th domain.Thread, inv domain.PendingAgentInvite, decider resolvedActorIdentity, now time.Time) (domain.ThreadParticipant, error) {
-	p, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
+	alreadyParticipant := false
+	if inv.TargetSessionID != nil && *inv.TargetSessionID > 0 {
+		_, already, err := s.stores.ParticipantReads.FindParticipant(txCtx, th.ID, inv.TargetAgentID, inv.TargetSessionID)
+		if err != nil {
+			return domain.ThreadParticipant{}, err
+		}
+		alreadyParticipant = already
+	}
+	p, wasAdded, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 		ThreadID:  th.ID,
 		AgentID:   inv.TargetAgentID,
 		SessionID: inv.TargetSessionID,
@@ -462,26 +457,12 @@ func (s *Service) addInviteeParticipant(txCtx context.Context, th domain.Thread,
 	if err != nil {
 		return domain.ThreadParticipant{}, err
 	}
+	if inv.TargetSessionID != nil && domain.ShouldAdvanceEntryReceipt(*inv.TargetSessionID, wasAdded, alreadyParticipant) {
+		if err := s.seedSessionEntryThreadReceipt(txCtx, *inv.TargetSessionID, th.ID, now); err != nil {
+			return domain.ThreadParticipant{}, err
+		}
+	}
 	return p, nil
-}
-
-// seedInviteTargetThreadReceipt seeds the target session's receipt to the
-// thread's latest message before the decision message is posted.
-func (s *Service) seedInviteTargetThreadReceipt(txCtx context.Context, th domain.Thread, inv domain.PendingAgentInvite, now time.Time) error {
-	if inv.TargetSessionID == nil || *inv.TargetSessionID <= 0 {
-		return nil
-	}
-	maxMsgID, err := s.stores.ParticipantReads.GetThreadMaxMessageID(txCtx, th.ID)
-	if err != nil {
-		return err
-	}
-	return s.stores.Receipts.SeedThreadReceipt(txCtx, domain.ThreadReceipt{
-		SessionID:    *inv.TargetSessionID,
-		ThreadID:     th.ID,
-		ReceivedUpto: maxMsgID,
-		ReceivedAt:   now,
-		Mode:         "push",
-	})
 }
 
 // finalizePendingInviteDecision records the decision, posts its system

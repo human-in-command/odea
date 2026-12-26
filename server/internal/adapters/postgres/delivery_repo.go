@@ -73,19 +73,27 @@ var undeliveredMessagesSQL = `
 		       CASE WHEN m.reply_to IS NOT NULL AND NOT m.reply_to_defaulted THEN m.reply_to ELSE 0 END,
 		       COALESCE(NOT m.reply_to_defaulted AND parent.kind = 'request' AND parent.answered_at IS NOT NULL, FALSE)
 		FROM (
-		    SELECT DISTINCT unread.id
-		    FROM thread_participants tp
-		    CROSS JOIN LATERAL (
+		    SELECT id FROM (
+		        SELECT DISTINCT unread.id
+		        FROM thread_participants tp
+		        CROSS JOIN LATERAL (
+		            SELECT m.id
+		            FROM messages m
+		            WHERE m.thread_id = tp.thread_id
+		              AND m.id > ` + participationFloorSQL("$2", "$3") + `
+		              AND ` + messageUnreceivedSQL("$2", "$3") + `
+		            ORDER BY m.thread_id, m.id
+		            LIMIT $4
+		        ) unread
+		        WHERE ` + participationOfSQL("$1", "$2") + `
+		        UNION
 		        SELECT m.id
-		        FROM messages m
-		        WHERE m.thread_id = tp.thread_id
-		          AND m.id > ` + participationFloorSQL("$2", "$3") + `
-		          AND ` + messageUnreceivedSQL("$2", "$3") + `
-		        ORDER BY m.thread_id, m.id
-		        LIMIT $4
-		    ) unread
-		    WHERE ` + participationOfSQL("$1", "$2") + `
-		    ORDER BY unread.id
+		        FROM request_statuses rs
+		        JOIN messages m ON m.id = rs.message_id
+		        JOIN thread_participants tp ON tp.thread_id = m.thread_id
+		        WHERE ` + openRequestDeliveryWhereSQL("$1", "$2") + `
+		    ) combined
+		    ORDER BY combined.id
 		    LIMIT $4
 		) picked
 		JOIN messages m ON m.id = picked.id

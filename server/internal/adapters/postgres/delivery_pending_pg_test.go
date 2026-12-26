@@ -150,6 +150,24 @@ func TestDeliveryProbeCoversFetchPG18(t *testing.T) {
 	check("announcement alone", liaison, 0, 0, true)
 	check("announcement under the cursor", liaison, announced, 0, false)
 
+	reqTarget := newSession("reqtarget", "prb07")
+	reqThread := newThread()
+	openReq := insert(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at)
+		VALUES ($1, $2, 'request', $3, $4, 'handle this', $5) RETURNING id`,
+		reqThread, userID, author.AgentID, author.SessionID, now)
+	exec(`INSERT INTO request_statuses (message_id, agent_id, session_id) VALUES ($1, $2, $3)`,
+		openReq, reqTarget.AgentID, reqTarget.SessionID)
+	afterAbsence := post(reqThread)
+	join(reqThread, reqTarget, 0)
+	exec(`INSERT INTO thread_receipts (session_id, thread_id, received_upto, mode) VALUES ($1, $2, $3, 'push')`,
+		reqTarget.SessionID, reqThread, afterAbsence)
+	check("open request written before entry under receipt and cursor", reqTarget, afterAbsence+500, 0, true)
+	exec(`UPDATE sessions SET inbox_msg_cursor = $2 WHERE id = $1`, reqTarget.SessionID, afterAbsence+500)
+	if _, _, err := repo.AdvanceDeliveryCursor(ctx, reqTarget.SessionID, afterAbsence+500, 0, domain.WakeModePush, now); err != nil {
+		t.Fatalf("AdvanceDeliveryCursor for open request: %v", err)
+	}
+	check("open request after ack", reqTarget, afterAbsence+500, 0, false)
+
 	// One query answers for all the sessions at once, each with its own cursors.
 	pending, err := repo.ListSessionsMaybePending(ctx, []orchestrationports.DeliveryProbe{
 		{SessionID: late.SessionID, AgentID: late.AgentID, AfterMsgID: below + 500},

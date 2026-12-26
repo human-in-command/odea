@@ -281,13 +281,13 @@ func TestHandoffForwardCursorsAndSpawnBriefDeliveryPostgres(t *testing.T) {
 		AgentID:   agentBID,
 		SessionID: joinerSess.ID,
 	}
-	joinRes, err := msgSvc.JoinThread(ctx, joinActor, thread1ID, "joining to read the thread")
-	if err != nil {
-		t.Fatalf("JoinThread: %v", err)
-	}
 	var maxThread1MsgID int64
 	if err := pool.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM messages WHERE thread_id = $1`, thread1ID).Scan(&maxThread1MsgID); err != nil {
 		t.Fatalf("max msg id in thread 1: %v", err)
+	}
+	joinRes, err := msgSvc.JoinThread(ctx, joinActor, thread1ID, "joining to read the thread")
+	if err != nil {
+		t.Fatalf("JoinThread: %v", err)
 	}
 	if joinRes.Participant.ReadsFrom != 0 {
 		t.Fatalf("JoinThread reads_from = %d, want 0", joinRes.Participant.ReadsFrom)
