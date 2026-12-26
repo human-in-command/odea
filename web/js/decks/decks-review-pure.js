@@ -149,7 +149,7 @@ export function stackBottom(blocks, later, choice = DEFAULT_CHOICE) {
   if (!b.total) return { title: tp('trv.deck_end'), subtitle: '', later: [] };
   const slice = tn('trv.blocks_decided_of', b.decided, { total: b.total });
   return {
-    title: remainder ? tp('trv.deck_end') : tp('trv.all_decided'),
+    title: !remainder && b.decided > 0 ? tp('trv.all_decided') : tp('trv.deck_end'),
     subtitle: remainder ? tp('trv.deck_end_sub_rest', { tranche: slice, reste: remainder }) : `${slice}.`,
     later: (blocks || []).filter((x) => isToReview(x) && later.has(x.id)),
   };

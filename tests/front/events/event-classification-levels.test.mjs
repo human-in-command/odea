@@ -59,21 +59,27 @@ test('Level 3 (discreet -> null) — human feedback, archives, notes, handoffs, 
 
 test('document or deck already decided, filed, read, archived, or note drops back to discreet Level 3', () => {
   const index = indexThreadDocuments([
-    { genre: 'travail', key: 't1148', id: 1148, titre: 'Maquettes', nature: 'decide', blocks: 7, to_review: 0 },
+    { genre: 'travail', key: 't1148', id: 1148, titre: 'Maquettes', nature: 'decide', blocks: 7, to_review: 0, answered: true, deck_state: 'reviewed' },
     { genre: 'travail', key: 't1149', id: 1149, titre: 'En cours', nature: 'decide', blocks: 4, to_review: 2 },
     { genre: 'travail', key: 't1150', id: 1150, titre: 'Rapport lu', nature: 'read', state: 'filed', comment: 'read' },
     { genre: 'travail', key: 't1151', id: 1151, titre: 'Rapport rangé', nature: 'read', state: 'filed', comment: 'unopened' },
     { genre: 'travail', key: 't1152', id: 1152, titre: 'Archivé', nature: 'read', archived_at: '2026-11-24T18:00:00Z' },
     { genre: 'travail', key: 't1153', id: 1153, titre: 'Note interne', nature: 'read', audience: 'agents' },
     { genre: 'travail', key: 't1154', id: 1154, title: 'Nouveau doc', nature: 'read', state: 'new' },
+    { genre: 'travail', key: 't1156', id: 1156, titre: 'Remarques non envoyées', nature: 'decide', blocks: 3, to_review: 0 },
   ]);
 
   const mOuv = sys('document', { actor: { name: 'agora-gemini@host' }, title: 'Maquettes', deck: true, document_id: 1148 });
   const mFich = sys('document', { actor: { name: 'agora-gemini@host' }, title: 'Maquettes', files: 4, document_id: 1148 });
   const s1148 = threadLineDocumentStatus(mOuv, index);
-  assert.deepEqual(s1148, { settled: true, label: 'tranché', classe: 'tranche', nature: 'decide' });
+  assert.deepEqual(s1148, { settled: true, label: 'envoyé', classe: 'tranche', nature: 'decide' });
   assert.equal(classifyEvent(mOuv, s1148), null);
   assert.equal(classifyEvent(mFich, threadLineDocumentStatus(mFich, index)), null);
+
+  const mUnsent = sys('document', { actor: { name: 'agora-gemini@host' }, title: 'Remarques non envoyées', deck: true, document_id: 1156 });
+  const s1156 = threadLineDocumentStatus(mUnsent, index);
+  assert.deepEqual(s1156, { settled: false, nature: 'decide' });
+  assert.equal(classifyEvent(mUnsent, s1156).niveau, 'action');
 
   const mActif = sys('document', { actor: { name: 'agora-gemini@host' }, title: 'En cours', deck: true, document_id: 1149 });
   const s1149 = threadLineDocumentStatus(mActif, index);

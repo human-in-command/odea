@@ -198,6 +198,11 @@ test('stackBottom: all decided, or what remains and what was set aside for later
   assert.equal(f.title, 'Fin de la pile.');
   assert.equal(f.subtitle, '1 panneau tranché sur 3 · 2 à voir.');
   assert.deepEqual(f.later.map((b) => b.id), [2]);
+  const remarksOnly = [
+    piece(1, { remarks: [{ author: { agent_type: 'human' } }] }),
+    piece(2, { remarks: [{ author: { agent_type: 'human' } }] }),
+  ];
+  assert.deepEqual(T.stackBottom(remarksOnly, new Set()), { title: 'Fin de la pile.', subtitle: '0 panneau tranché sur 2.', later: [] });
 });
 
 test('real headers (a real document): neither in summary, nor in filters, nor in Captures only', () => {
