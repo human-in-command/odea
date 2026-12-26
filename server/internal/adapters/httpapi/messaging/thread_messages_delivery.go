@@ -93,12 +93,32 @@ func (h *Handler) loadRecipientBoxes(ctx context.Context, threadID, authorID int
 	if h.deps.Messaging == nil {
 		return nil
 	}
+	now := time.Now().UTC()
+	if h.deps.Clock != nil {
+		now = h.deps.Clock.Now().UTC()
+	}
 	raws, err := h.deps.Messaging.ListRecipientBoxes(ctx, threadID, authorID)
 	var boxes []boxDelivery
 	if err == nil {
 		boxes = make([]boxDelivery, len(raws))
 		for i, r := range raws {
-			boxes[i] = boxDelivery{sessionID: r.SessionID, boxUpto: r.BoxUpto, readsFrom: r.ReadsFrom}
+			deliverable := domain.RecipientDeliverable(domain.RecipientDeliveryState{
+				Ended:           r.Ended,
+				Hibernated:      r.Hibernated,
+				Held:            r.Held,
+				MachineRetired:  r.MachineRetired,
+				PushPaused:      r.PushPaused,
+				DeliveryBlocked: r.DeliveryBlocked,
+				Deliverer:       r.Deliverer,
+				LastSeenAt:      r.LastSeenAt,
+				HeartbeatAt:     r.HeartbeatAt,
+			}, now)
+			boxes[i] = boxDelivery{
+				sessionID:   r.SessionID,
+				boxUpto:     r.BoxUpto,
+				readsFrom:   r.ReadsFrom,
+				deliverable: deliverable,
+			}
 		}
 	}
 	if !h.deps.HasOrchestration || len(boxes) == 0 {
@@ -111,7 +131,7 @@ func (h *Handler) loadRecipientBoxes(ctx context.Context, threadID, authorID int
 	presences := httpx.GetSessionPresences(ctx, h.deps.Ephemeral, sids)
 	for i := range boxes {
 		if p, ok := presences[boxes[i].sessionID]; ok {
-			_, boxes[i].busy = httpx.BuildSessionActivityView(time.Now().UTC(), nil, &p, nil)
+			_, boxes[i].busy = httpx.BuildSessionActivityView(now, nil, &p, nil)
 		}
 	}
 	return boxes

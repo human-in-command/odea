@@ -92,13 +92,14 @@ func TestEvaluateMessageNotReceivedDeliveryLevels(t *testing.T) {
 func TestMessageDeliveryLevel(t *testing.T) {
 	t.Parallel()
 
-	mk := func(msgID, receivedUpto, readsFrom, inboxCursor int64, busy bool) MessageDeliveryInput {
+	mk := func(msgID, receivedUpto, readsFrom, inboxCursor int64, busy, deliverable bool) MessageDeliveryInput {
 		return MessageDeliveryInput{
 			MessageID:      msgID,
 			ReceivedUpto:   receivedUpto,
 			ReadsFrom:      readsFrom,
 			InboxMsgCursor: inboxCursor,
 			Busy:           busy,
+			Deliverable:    deliverable,
 		}
 	}
 
@@ -106,17 +107,85 @@ func TestMessageDeliveryLevel(t *testing.T) {
 		in   MessageDeliveryInput
 		want DeliveryLevel
 	}{
-		"read":                  {in: mk(100, 100, 0, 0, false), want: DeliveryLevelRead},
-		"delivered, not busy":   {in: mk(100, 99, 0, 99, false), want: DeliveryLevelDelivered},
-		"delivered, busy":       {in: mk(100, 99, 0, 99, true), want: DeliveryLevelBusy},
-		"waiting":               {in: mk(100, 99, 0, 100, false), want: DeliveryLevelWaiting},
-		"waiting, below cursor": {in: mk(100, 99, 0, 200, true), want: DeliveryLevelWaiting},
-		"below reads_from":      {in: mk(50, 40, 60, 0, false), want: DeliveryLevelWaiting},
+		"read":                     {in: mk(100, 100, 0, 0, false, true), want: DeliveryLevelRead},
+		"read even if offline":     {in: mk(100, 100, 0, 0, false, false), want: DeliveryLevelRead},
+		"delivered, not busy":      {in: mk(100, 99, 0, 99, false, true), want: DeliveryLevelDelivered},
+		"delivered, busy":          {in: mk(100, 99, 0, 99, true, true), want: DeliveryLevelBusy},
+		"not deliverable, waiting": {in: mk(100, 99, 0, 99, false, false), want: DeliveryLevelWaiting},
+		"not deliverable, busy":    {in: mk(100, 99, 0, 99, true, false), want: DeliveryLevelWaiting},
+		"waiting":                  {in: mk(100, 99, 0, 100, false, true), want: DeliveryLevelWaiting},
+		"waiting, below cursor":    {in: mk(100, 99, 0, 200, true, true), want: DeliveryLevelWaiting},
+		"below reads_from":         {in: mk(50, 40, 60, 0, false, true), want: DeliveryLevelWaiting},
 	}
 	for name, tc := range cases {
 		if got := MessageDeliveryLevel(tc.in); got != tc.want {
 			t.Errorf("%s: got %s, want %s", name, got, tc.want)
 		}
+	}
+}
+
+func TestRecipientDeliverable(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
+	fresh := now.Add(-30 * time.Second)
+	stale := now.Add(-(ConnectorPulseWindow + time.Second))
+
+	cases := map[string]struct {
+		st   RecipientDeliveryState
+		want bool
+	}{
+		"live connector with fresh heartbeat": {
+			st:   RecipientDeliveryState{Deliverer: "connector", LastSeenAt: stale, HeartbeatAt: &fresh},
+			want: true,
+		},
+		"live connector with fresh last_seen_at": {
+			st:   RecipientDeliveryState{Deliverer: "connector", LastSeenAt: fresh},
+			want: true,
+		},
+		"ended": {
+			st:   RecipientDeliveryState{Ended: true, Deliverer: "connector", LastSeenAt: fresh, HeartbeatAt: &fresh},
+			want: false,
+		},
+		"hibernated": {
+			st:   RecipientDeliveryState{Hibernated: true, Deliverer: "connector", LastSeenAt: fresh, HeartbeatAt: &fresh},
+			want: false,
+		},
+		"held": {
+			st:   RecipientDeliveryState{Held: true, Deliverer: "connector", LastSeenAt: fresh, HeartbeatAt: &fresh},
+			want: false,
+		},
+		"machine retired": {
+			st:   RecipientDeliveryState{MachineRetired: true, Deliverer: "connector", LastSeenAt: fresh, HeartbeatAt: &fresh},
+			want: false,
+		},
+		"push paused": {
+			st:   RecipientDeliveryState{PushPaused: true, Deliverer: "connector", LastSeenAt: fresh, HeartbeatAt: &fresh},
+			want: false,
+		},
+		"delivery blocked": {
+			st:   RecipientDeliveryState{DeliveryBlocked: "quota", Deliverer: "connector", LastSeenAt: fresh, HeartbeatAt: &fresh},
+			want: false,
+		},
+		"no connector deliverer": {
+			st:   RecipientDeliveryState{Deliverer: "", LastSeenAt: fresh, HeartbeatAt: &fresh},
+			want: false,
+		},
+		"stale heartbeat overrides fresh last_seen_at": {
+			st:   RecipientDeliveryState{Deliverer: "connector", LastSeenAt: fresh, HeartbeatAt: &stale},
+			want: false,
+		},
+		"stale last_seen_at without heartbeat": {
+			st:   RecipientDeliveryState{Deliverer: "connector", LastSeenAt: stale},
+			want: false,
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got := RecipientDeliverable(tc.st, now); got != tc.want {
+				t.Fatalf("RecipientDeliverable(%+v) = %v, want %v", tc.st, got, tc.want)
+			}
+		})
 	}
 }
 

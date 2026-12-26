@@ -47,6 +47,36 @@ type MessageDeliveryInput struct {
 	ReadsFrom      int64
 	InboxMsgCursor int64
 	Busy           bool
+	Deliverable    bool
+}
+
+type RecipientDeliveryState struct {
+	Ended           bool
+	Hibernated      bool
+	Held            bool
+	MachineRetired  bool
+	PushPaused      bool
+	DeliveryBlocked string
+	Deliverer       string
+	LastSeenAt      time.Time
+	HeartbeatAt     *time.Time
+}
+
+func RecipientDeliverable(st RecipientDeliveryState, now time.Time) bool {
+	if st.Ended || st.Hibernated || st.Held || st.MachineRetired || st.PushPaused {
+		return false
+	}
+	if strings.TrimSpace(st.DeliveryBlocked) != "" {
+		return false
+	}
+	if st.Deliverer != "connector" {
+		return false
+	}
+	ref := st.LastSeenAt
+	if st.HeartbeatAt != nil {
+		ref = *st.HeartbeatAt
+	}
+	return !ref.IsZero() && !ref.Before(now.Add(-ConnectorPulseWindow))
 }
 
 // MessageDeliveryLevel returns the delivery level of one message for one
@@ -56,7 +86,7 @@ func MessageDeliveryLevel(in MessageDeliveryInput) DeliveryLevel {
 	if in.ReceivedUpto >= in.MessageID && in.MessageID >= in.ReadsFrom {
 		return DeliveryLevelRead
 	}
-	if in.MessageID >= in.ReadsFrom && in.MessageID > in.InboxMsgCursor {
+	if in.Deliverable && in.MessageID >= in.ReadsFrom && in.MessageID > in.InboxMsgCursor {
 		if in.Busy {
 			return DeliveryLevelBusy
 		}

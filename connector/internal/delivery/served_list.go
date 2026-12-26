@@ -73,15 +73,16 @@ type Deliverer struct {
 	// true) or of a delivery / entry of a message (`rereadList` false).
 	OnActivity func(rereadList bool)
 
-	mu         sync.Mutex
-	persistMu  sync.Mutex
-	acksM      sync.Mutex
-	servedList map[int64]*Served
-	order      []int64
-	Wakeup     *Event
-	Stop       *Event
-	outage     *outage
-	backoff    float64
+	mu          sync.Mutex
+	persistMu   sync.Mutex
+	acksM       sync.Mutex
+	servedList  map[int64]*Served
+	order       []int64
+	Wakeup      *Event
+	entriesWake *Event
+	Stop        *Event
+	outage      *outage
+	backoff     float64
 	// the sessions to be resumed (Odea unreachable at restart), not yet
 	// validated (ReadSignal does it at each try)
 	toResume  []persistedEntry
@@ -110,7 +111,7 @@ type detachSessionRequest struct {
 func NewDeliverer(call Call, tools []contract.Tool, m contract.Machine) *Deliverer {
 	l := &Deliverer{Call: call, Tools: map[string]contract.Tool{}, Machine: m,
 		QuietOutageS: QuietOutageS, servedList: map[int64]*Served{}, Wakeup: NewEvent(),
-		Stop: NewEvent(), backoff: 1}
+		entriesWake: NewEvent(), Stop: NewEvent(), backoff: 1}
 	for _, o := range tools {
 		l.Tools[o.Name()] = o
 	}
@@ -412,6 +413,9 @@ func (l *Deliverer) commitServed(already *Served, delivered contract.Delivers, s
 	}
 	l.restorePendingAcks(s)
 	l.put(s)
+	if n, ok := liv.(interface{ SetOnEntry(func()) }); ok {
+		n.SetOnEntry(l.NotifyEntered)
+	}
 	return liv, nil
 }
 
@@ -449,6 +453,9 @@ func (l *Deliverer) shut(s *Served, why string, detach bool) {
 		}
 	} else {
 		l.journal(fmt.Sprintf("session %d plus servie : %s", s.SessionID, why))
+	}
+	if n, ok := s.Delivery.(interface{ SetOnEntry(func()) }); ok {
+		n.SetOnEntry(nil)
 	}
 	func() {
 		defer func() {
@@ -496,12 +503,18 @@ func (l *Deliverer) DropByKey(tool, key, why string) bool {
 func (l *Deliverer) Shutdown() {
 	l.Stop.Set()
 	l.Wakeup.Set()
+	if l.entriesWake != nil {
+		l.entriesWake.Set()
+	}
 	l.CollectEntries()
 	l.Persist()
 	l.mu.Lock()
 	servedList := l.list()
 	l.mu.Unlock()
 	for _, s := range servedList {
+		if n, ok := s.Delivery.(interface{ SetOnEntry(func()) }); ok {
+			n.SetOnEntry(nil)
+		}
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
@@ -570,11 +583,6 @@ func (l *Deliverer) loop(period float64, name string, f func()) {
 func (l *Deliverer) Start() *Deliverer {
 	go l.StreamLoop()
 	go l.loop(LifetimeS, "session lifetime", l.OnePulse)
-	go l.loop(EntriesS, "entries", func() {
-		if l.CollectEntries() {
-			l.SendAcks()
-		}
-		l.AnnounceWaits()
-	})
+	go l.entriesLoop()
 	return l
 }

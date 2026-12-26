@@ -9,6 +9,7 @@
  * @property {number|string|null} thread
  * @property {boolean} [stream]
  * @property {boolean} [newMessage]
+ * @property {boolean} [receiptUpdated]
  * @property {string[]} [families]
  * @property {number[]} [only]
  */
@@ -22,6 +23,7 @@
  * @property {number|string|null} [thread]
  * @property {boolean} [stream]
  * @property {boolean} [newMessage]
+ * @property {boolean} [receiptUpdated]
  */
 
 /**
@@ -190,7 +192,8 @@ export function mergeScopes(first, second) {
   return { ...(families ? { families } : {}), ...(only ? { only } : {}), threads: a.threads || b.threads, pourtoi: a.pourtoi || b.pourtoi,
     sessions: a.sessions || b.sessions, network: a.network || b.network, thread,
     ...(a.stream && b.stream ? { stream: true } : {}),
-    ...(a.newMessage || b.newMessage ? { newMessage: true } : {}) };
+    ...(a.newMessage || b.newMessage ? { newMessage: true } : {}),
+    ...(a.receiptUpdated || b.receiptUpdated ? { receiptUpdated: true } : {}) };
 }
 
 /** @param {ChangeScope|null|undefined} p @param {AffectedContext} [ctx] @returns {Set<string>} */

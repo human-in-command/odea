@@ -107,6 +107,7 @@ type Queue[C Conv] struct {
 	// Tests inject their own per queue (SetAfterFunc), never a package global:
 	// another test's goroutines may still be reading while a test swaps it.
 	afterFunc      func(time.Duration, func()) *time.Timer
+	onEntry        func()
 	sid            int64
 	file           []Entry
 	entered        []string
@@ -162,6 +163,21 @@ func (q *Queue[C]) SetAfterFunc(f func(time.Duration, func()) *time.Timer) {
 	q.mu.Unlock()
 }
 
+func (q *Queue[C]) SetOnEntry(fn func()) {
+	q.mu.Lock()
+	q.onEntry = fn
+	q.mu.Unlock()
+}
+
+func (q *Queue[C]) notifyEntry() {
+	q.mu.Lock()
+	fn := q.onEntry
+	q.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
 // SetSID: the Odea session number, when known.
 func (q *Queue[C]) SetSID(sid int64) {
 	q.mu.Lock()
@@ -198,12 +214,14 @@ func (q *Queue[C]) Deliver(text string, msg *contract.DeliveryMessage) error {
 		q.appendEnteredLocked(id)
 		q.mu.Unlock()
 		RemoveAck(q.hooks, q.key, id)
+		q.notifyEntry()
 		return nil
 	}
 	q.mu.Lock()
 	if id != "" && q.acked[id] {
 		q.appendEnteredLocked(id)
 		q.mu.Unlock()
+		q.notifyEntry()
 		return nil
 	}
 	for _, e := range q.file {
@@ -272,6 +290,7 @@ func (q *Queue[C]) push() {
 	q.inProgress = false
 	// What was acknowledged while the batch was out is not given back to the queue.
 	batch = q.withoutAcked(batch)
+	enteredAny := false
 	if r.Outcome == TurnWaiting && !q.closed {
 		q.file = append(batch, q.file...)
 		q.afterFunc(ResumeWait, q.push)
@@ -293,12 +312,16 @@ func (q *Queue[C]) push() {
 		q.failures, q.next = 0, time.Time{}
 		for _, e := range batch {
 			if e.ID != "" {
-				q.entered = append(q.entered, e.ID)
+				q.appendEnteredLocked(e.ID)
+				enteredAny = true
 			}
 		}
 	}
 	rest := len(q.file) > 0 && ok
 	q.mu.Unlock()
+	if enteredAny {
+		q.notifyEntry()
+	}
 	if rest {
 		q.Restart()
 	}
@@ -320,13 +343,15 @@ func (q *Queue[C]) ResumeAcks() {
 	}
 	h.SpinePersist()
 	taken := map[string]bool{}
+	enteredAny := false
 	q.mu.Lock()
 	for _, id := range ids {
 		if id == "" || taken[id] {
 			continue
 		}
 		taken[id] = true
-		q.entered = append(q.entered, id)
+		q.appendEnteredLocked(id)
+		enteredAny = true
 		if q.acked == nil {
 			q.acked = map[string]bool{}
 		}
@@ -346,6 +371,9 @@ func (q *Queue[C]) ResumeAcks() {
 		q.file = rest
 	}
 	q.mu.Unlock()
+	if enteredAny {
+		q.notifyEntry()
+	}
 }
 
 // TakeInTurn: the waiting entries that fit, out of the queue and handed to
@@ -389,12 +417,17 @@ func (q *Queue[C]) ConfirmInTurn(hand string) {
 	}
 	batch := q.handed[n].batch
 	q.handed = append(q.handed[:n], q.handed[n+1:]...)
+	enteredAny := false
 	for _, e := range batch {
 		if e.ID != "" {
-			q.entered = append(q.entered, e.ID)
+			q.appendEnteredLocked(e.ID)
+			enteredAny = true
 		}
 	}
 	q.mu.Unlock()
+	if enteredAny {
+		q.notifyEntry()
+	}
 	q.hooks.SpineJournal("conversation %s: %d message(s) delivered during the turn (mid-turn hook)", q.key, len(batch))
 }
 

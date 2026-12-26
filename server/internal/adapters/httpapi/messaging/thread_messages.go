@@ -179,6 +179,8 @@ func (h *Handler) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 		timer.Mark("message_extras")
 		h.loadMessageSecrets(ctx, threadID, d)
 		timer.Mark("secrets")
+	}
+	if h.deps.DBReady && actor.Kind != domain.ActorSession {
 		h.loadMessageDelivery(ctx, actor, threadID, page, d)
 	}
 

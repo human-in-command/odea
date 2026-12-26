@@ -366,7 +366,16 @@ func RunBatch[C BaseConv](c *Core[C], key string, batch []Entry) BatchResult {
 func ReportTurn[C BaseConv](c *Core[C], prep TurnPrep[C], t Turn, batch []Entry, startedAt time.Time) BatchResult {
 	cv := prep.Conv
 	defer c.SpineAfterTurn(cv) // every turn's end, also when the session was terminated during it
+	var ids []string
+	for _, e := range batch {
+		if e.ID != "" {
+			ids = append(ids, e.ID)
+		}
+	}
+	stopWatch := StartEntryWatch(c, cv, t, cv.SpineKey(), ids)
+	defer stopWatch()
 	output, errTurn := t.Result()
+	stopWatch()
 	code := ExitCode(errTurn)
 	c.Mu.Lock()
 	if cv.SpineTurn() == t {

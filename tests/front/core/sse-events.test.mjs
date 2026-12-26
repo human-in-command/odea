@@ -40,6 +40,20 @@ test('parseChangeScope maps thread_id, session events, and falls back safely', (
     newMessage: true,
   });
 
+  const receiptScope = parseChangeScope(JSON.stringify({
+    type: 'receipt.updated',
+    payload: { thread_id: 42, session_id: 5 },
+  }));
+  assert.deepEqual(receiptScope, {
+    threads: true,
+    pourtoi: false,
+    sessions: false,
+    network: true,
+    thread: 42,
+    receiptUpdated: true,
+    families: ['message'],
+  });
+
   const sessScope = parseChangeScope(JSON.stringify({
     type: 'session.ended',
     payload: {},
