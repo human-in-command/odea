@@ -136,7 +136,11 @@ async function ptSend(qEl, fixed = null) {
     });
     if (!stream.__stuck) stream.__questionRepliedAt = Date.now();
   }
-  ptState.callbacks.ptWithdrawnHere(rid);
+  ptState.callbacks.ptWithdrawnHere(rid, rid, {
+    answer_options: opts.length ? opts : undefined,
+    answer_text: text || undefined,
+    answered_at: new Date().toISOString(),
+  });
   ptEraseDraft(rid);
   qEl.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.reply_sent') }));
   updateForYouBadge(ptRemaining());
@@ -156,6 +160,7 @@ function ptConfidence(q, i) {
  * @param {{ stakes?: string|null }} q
  */
 function ptStakes(q) {
+  if (!q.stakes || q.stakes === 'none') return null;
   const key = stakesKey(q.stakes);
   return key ? h('div', { class: 'pt-stakes' }, tp('card.stakes_label'), ' ', tp(key)) : null;
 }
@@ -231,7 +236,10 @@ export function ptQuestion(q, settings = {}) {
       if (e.status !== 401) clear(qstat).appendChild(errorBox(e));
       return;
     }
-    ptState.callbacks.ptWithdrawnHere(rid);
+    ptState.callbacks.ptWithdrawnHere(rid, rid, {
+      withdrawn_at: new Date().toISOString(),
+      withdrawn_by: 'reader',
+    });
     ptEraseDraft(rid);
     updateForYouBadge(ptRemaining());
     block.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.closed_q') }));

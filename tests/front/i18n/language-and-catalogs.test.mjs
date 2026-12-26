@@ -208,6 +208,13 @@ test('complete EN coverage of the 5 showcase screens (zero residual FR labels)',
   }
 });
 
+test('For You multi-select and option placeholder labels match FR and EN wording (#2550)', () => {
+  assert.equal(I.translate('fr', 'pt.multi'), 'Plusieurs choix');
+  assert.equal(I.translate('en', 'pt.multi'), 'Multi-select');
+  assert.equal(I.translate('fr', 'pt.opt_placeholder'), 'Préciser, ou répondre avec tes mots');
+  assert.equal(I.translate('en', 'pt.opt_placeholder'), 'Add details, or reply in your own words');
+});
+
 test('review deck default choice labels localize in FR and EN while preserving custom labels', async () => {
   const D = await import(STATIC + 'js/decks/decks-pure.js');
   const enServerChoices = [

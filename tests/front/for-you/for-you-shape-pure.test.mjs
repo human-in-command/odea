@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ROW_RADIUS, cardHeight, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize, stackedLayout,
+  ROW_RADIUS, cardHeight, isIdleStage, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize, stackedLayout,
 } from '../../../web/js/for-you/for-you-shape-pure.js';
 
 const degrees = (a) => (a * 180) / Math.PI;
@@ -108,4 +108,10 @@ test('the tab is part of the outline: its top, its slope, and the bottom that do
     assert.ok(gold.includes(`${layout.bottom - height}`), 'top of the tab');
     assert.ok(gold.includes(`${layout.bottom - height + layout.tab}`), 'top of the card');
   }
+});
+
+test('idle stage holds only when neither a row is selected nor an end card is open', () => {
+  assert.equal(isIdleStage({ selected: null, hasEndCard: false }), true);
+  assert.equal(isIdleStage({ selected: 'q2', hasEndCard: false }), false);
+  assert.equal(isIdleStage({ selected: null, hasEndCard: true }), false);
 });

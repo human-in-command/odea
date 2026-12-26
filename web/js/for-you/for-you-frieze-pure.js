@@ -88,6 +88,30 @@ export function mergePage(history, page, side) {
 }
 
 /**
+ * @param {History} history
+ * @param {Question | null | undefined} q
+ * @param {{ request_id?: number, answer_options?: number[], answer_text?: string, answered_at?: string,
+ *   answered_by_name?: string, withdrawn_at?: string, withdrawn_by?: 'author' | 'reader' } | null | undefined} settlement
+ * @returns {History}
+ */
+export function recordSettledQuestion(history, q, settlement) {
+  const rid = q?.request_id ?? settlement?.request_id;
+  if (rid == null) return history;
+  const existing = history.items.find((i) => i.request_id === rid);
+  const base = existing || q;
+  if (!base) return history;
+  /** @type {HistoryItem} */
+  const settled = {
+    ...base,
+    ...(settlement || {}),
+    waiting: false,
+  };
+  const items = [settled, ...history.items.filter((i) => i.request_id !== rid)]
+    .sort((a, b) => b.request_id - a.request_id);
+  return { ...history, items };
+}
+
+/**
  * @param {HistoryItem} item
  * @returns {'you' | 'other' | 'auto' | 'withdrawn' | 'closed_by_you' | 'closed'}
  */
@@ -460,7 +484,7 @@ const asks = (r) => (r.kind === 'waiting' && r.rid != null) || r.kind === 'permi
 export function openingKey(rows) {
   const row = rows.find((r) => r.kind === 'permission')
     || rows.filter(asks).at(-1)
-    || rows.find((r) => r.kind !== 'head');
+    || rows.find((r) => r.kind === 'system');
   return row ? row.key : null;
 }
 

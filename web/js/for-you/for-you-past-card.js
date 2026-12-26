@@ -145,6 +145,7 @@ function entryTarget(entry) {
 /** @param {HistoryEntry} entry */
 function pastEntryCard(entry) {
   const by = entrySettledBy(entry);
+  const isYou = by === 'you';
   const title = entryTitle(entry, tp);
   const [primary, secondary] = entryHeader(entry, tp);
   const threadLink = (entry.kind === 'deck' || entry.kind === 'join_request'
@@ -156,20 +157,23 @@ function pastEntryCard(entry) {
       : h('span', { class: 'pt-cfil', text: primary }));
   const facts = entryFacts(entry);
   const target = entryTarget(entry);
-  return h('article', { class: 'pt-card pt-fr-past pt-fr-past-entry', 'aria-label': tp('frise.hist_past_entry_aria') },
+  return h('article', { class: 'pt-card pt-fr-past pt-fr-past-entry' + (isYou ? ' by-you' : ''), 'aria-label': tp('frise.hist_past_entry_aria') },
     h('div', { class: 'pt-cwho' },
       h('b', { class: 'pt-cname', text: secondary }),
-      primaryNode),
+      primaryNode,
+      entry.created_at ? h('span', { class: 'pt-cage', text: whenText(entry.created_at) }) : null),
+    target ? h('div', { class: 'pt-actions' },
+      h('button', { class: 'pt-g pt-fr-open', type: 'button', text: target.label,
+        onclick: () => navigate(target.path) })) : null,
     h('p', { class: `pt-fr-state by-${by}` },
+      isYou ? h('span', { class: 'pt-fr-entry-check', 'aria-hidden': 'true', text: '✓' }) : null,
       h('b', { text: entryOutcomeText(entry, tp) }),
       ` · ${whenText(entry.decided_at || entry.created_at)}`),
     h('h2', { class: 'pt-ctitle' + (title.length > 140 ? ' pt-fr-long' : ''), text: title }),
     h('div', { class: 'pt-cbody pt-qtext deplie' },
       entry.summary ? h('div', { class: 'pt-fr-entry-summary' }, renderText(entry.summary)) : null,
-      facts.length ? h('dl', { class: 'pt-fr-facts' }, facts.map(([label, val]) =>
-        h('div', { class: 'pt-fr-fact' }, h('dt', { text: label }), h('dd', { text: val })))) : null),
-    target ? h('button', { class: 'btn small pt-fr-open', type: 'button', text: target.label,
-      onclick: () => navigate(target.path) }) : null);
+      facts.length ? h('dl', { class: 'pt-fr-facts' + (isYou ? ' by-you' : '') }, facts.map(([label, val]) =>
+        h('div', { class: 'pt-fr-fact' }, h('dt', { text: label }), h('dd', { text: val })))) : null));
 }
 
 /** @param {HistoryItem | HistoryEntry} item */
@@ -181,13 +185,15 @@ export function pastCard(item) {
     h('div', { class: 'pt-cwho' },
       h('b', { class: 'pt-cname', text: q.author_session_role || q.author_repo || q.author_handle }),
       h('button', { class: 'pt-cfil', type: 'button', text: `· ${q.thread_subject || `#${q.thread_id}`}`,
-        onclick: () => navigate(`/threads/${q.thread_id}`) })),
+        onclick: () => navigate(`/threads/${q.thread_id}`) }),
+      q.created_at ? h('span', { class: 'pt-cage', text: whenText(q.created_at) }) : null),
+    h('div', { class: 'pt-actions' },
+      h('button', { class: 'pt-g pt-fr-open', type: 'button', text: t('pt.open_thread'),
+        onclick: () => navigate(`/threads/${q.thread_id}#m${q.request_id}`) })),
     settledLine(q),
     threadLine(q),
     title ? h('h2', { class: 'pt-ctitle' + (title.length > 140 ? ' pt-fr-long' : '') }, refNodes(title)) : null,
     body ? h('div', { class: 'pt-cbody pt-qtext deplie' }, renderText(body)) : null,
     choices(q),
-    written(q),
-    h('button', { class: 'btn small pt-fr-open', type: 'button', text: t('pt.open_thread'),
-      onclick: () => navigate(`/threads/${q.thread_id}#m${q.request_id}`) }));
+    written(q));
 }

@@ -52,8 +52,10 @@ test('pastCard renders settled questions and all non-question history entry kind
     assert.ok(questionCard.classList.contains('pt-fr-past'));
     assert.equal(questionCard.classList.contains('pt-fr-past-entry'), false);
     assert.equal(questionCard.querySelector('.pt-ctitle').textContent, 'Ship now?');
+    assert.ok(questionCard.querySelector('.pt-cwho .pt-cage'), 'past question shows its timestamp in the header');
     dressCard(questionCard, undefined);
-    assert.ok(questionCard.querySelector('.pt-oc-side .pt-fr-open'), 'settled choice questions keep their right column');
+    assert.ok(questionCard.querySelector('.pt-oc-side .pt-copts'), 'settled choice questions keep their right column');
+    assert.ok(questionCard.querySelector('.pt-actions .pt-fr-open'), 'open thread action sits in the top action bar');
 
     const deckCard = pastCard({
       kind: 'deck',
@@ -142,13 +144,19 @@ test('pastCard renders settled questions and all non-question history entry kind
       if (entry.kind === 'permission') {
         assert.equal(card.querySelector('.pt-cfil').textContent, 'Coder');
         assert.equal(card.querySelector('.pt-cname').textContent, 'desk');
+        assert.ok(card.classList.contains('by-you'), 'user-approved entry carries by-you marker');
+        assert.ok(card.querySelector('.pt-fr-entry-check'), 'user-approved entry shows gold check marker');
+        assert.ok(card.querySelector('.pt-fr-facts.by-you'), 'user-approved entry frames facts in light gold');
       }
       if (entry.kind === 'join_request') {
         assert.ok(card.querySelector('.pt-fr-state').classList.contains('by-other'));
+        assert.equal(card.classList.contains('by-you'), false);
+        assert.equal(card.querySelector('.pt-fr-entry-check'), null);
+        assert.equal(card.querySelector('.pt-fr-facts.by-you'), null);
       }
       dressCard(card, undefined);
       assert.equal(card.querySelector('.pt-oc-side'), null, `${entry.kind} entry card keeps single column without empty side`);
-      assert.ok(card.querySelector('.pt-oc-text .pt-fr-open'), `${entry.kind} open button stays inside .pt-oc-text`);
+      assert.ok(card.querySelector('.pt-actions .pt-fr-open'), `${entry.kind} open button stays in the top action row`);
     }
     assert.ok(dom);
   } finally {

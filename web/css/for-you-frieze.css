@@ -52,7 +52,7 @@
 .pt-fr-meta:empty, .pt-fr-row:not(.past):not(.step-0) .pt-fr-meta { display: none; }
 .pt-fr-list > .pt-fr-row.past { height: 64px; margin-top: -32px; }
 .pt-fr-row.past .pt-fr-who { font-size: 15px; color: var(--muted); }
-.pt-fr-row.past .pt-fr-q { margin-top: 1px; }
+.pt-fr-row.past .pt-fr-q { margin-top: 1px; color: var(--faint); }
 .pt-fr-row.step-3 .pt-fr-who { color: var(--muted); }
 .pt-fr-row.step-3 .pt-fr-q { color: var(--faint); }
 .pt-fr-row:hover .pt-fr-q { color: var(--text); }
@@ -108,7 +108,9 @@
   mask-image: linear-gradient(transparent, var(--text) var(--fade-top), var(--text) calc(100% - var(--fade-bottom)), transparent); }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc .pt-cbody.pt-more-below { --fade-bottom: 60px; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc .pt-cbody.pt-scrolled { --fade-top: 28px; }
-.pt-oc-side { grid-area: 6 / 2; min-height: 0; margin: -10px -8px 0; padding: 0 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-oc.pt-oc-measure { height: auto; max-height: none; translate: none; overflow: visible; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-oc.pt-oc-measure :is(.pt-oc-text, .pt-cbody, .pt-oc-side, .pt-copts) { flex: none; overflow: visible; max-height: none; }
+.pt-oc-side { grid-area: 6 / 2; min-height: 0; margin: -10px -8px 0; padding: 0 8px; display: flex; flex-direction: column; gap: 8px; }
 .pt-oc-side > * { flex: none; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-actions, :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-autos {
   grid-area: 1 / 2; align-self: center; min-width: 0; }
@@ -230,9 +232,12 @@
 }
 
 .pt-fr-state { margin: 0; font-size: 13px; color: var(--muted); }
+.pt-fr-past .pt-fr-state { margin: 0 0 6px; }
+.pt-fr-past .pt-cwho > .pt-cage { margin-left: auto; }
 .pt-fr-thread-closed { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
 .pt-fr-state b { color: var(--text); }
-.pt-fr-state.by-you b { background: var(--or-mot); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pt-fr-state.by-you b, .pt-fr-entry-check { background: var(--or-mot); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pt-fr-entry-check { margin-right: 6px; font-weight: 700; }
 .pt-fr-outside { margin: 0; font-size: 12px; color: var(--muted); }
 
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-fr-past .pt-copt { cursor: default; color: var(--faint); }
@@ -245,14 +250,22 @@
 .pt-fr-words { margin: 0; padding: 4px 0 4px 14px; border-left: 1px solid var(--line); font-size: 15px; color: var(--text); }
 .pt-fr-words.by-you { border-left-color: var(--or-2, var(--warn)); }
 .pt-fr-corrected { margin: 0; color: var(--text); }
-.pt-fr-open { align-self: flex-start; }
 @media (min-width: 1280px) {
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc:not(:has(> .pt-oc-side)) { grid-template-columns: minmax(0, 1fr); }
-:root #app #view-pourtoi .pt-layout.pt-frise .pt-oc:not(:has(> .pt-oc-side)) > .pt-oc-text { padding-right: 0; }
+:root #app #view-pourtoi .pt-layout.pt-frise .pt-oc:not(:has(> .pt-oc-side)) > .pt-oc-text { grid-column: 1 / -1; padding-right: 0; }
 :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc:not(:has(> .pt-oc-side)) > .pt-oc-text > .pt-cbody { flex: 0 1 auto; }
+.pt-frise.pt-idle { padding-top: 112px; }
+.pt-frise.pt-idle > .pt-fr-list { position: relative; left: auto; top: auto; margin: 0 0 32px var(--list-left);
+  height: auto; max-height: calc(var(--zone) - 112px); overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: var(--ligne-forte) transparent; perspective: none; touch-action: pan-y; }
+.pt-frise.pt-idle > .pt-fr-list > :is(.pt-fr-head, .pt-fr-row) { position: static; top: auto; left: auto; right: auto;
+  margin-top: 0; height: auto; min-height: 58px; padding-block: 8px; }
+.pt-frise.pt-idle > .pt-fr-list > .pt-fr-head { min-height: 0; padding: 14px 0 8px 82px; }
+.pt-frise.pt-idle > .pt-fr-list > .pt-fr-row.past { min-height: 64px; height: auto; margin-top: 0; }
 }
-.pt-fr-past-entry .pt-fr-open { margin-top: 10px; }
 .pt-fr-facts { display: grid; gap: 8px; margin: 4px 0 0; }
+.pt-fr-facts.by-you { padding: 12px 14px; border: 1.5px solid transparent; border-radius: 8px;
+  background: linear-gradient(var(--or-frame-fill), var(--or-frame-fill)) padding-box, var(--or-frame) border-box; }
 .pt-fr-fact { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 12px; align-items: baseline; font-size: 13.5px; }
 .pt-fr-fact dt { margin: 0; font-size: 12px; color: var(--muted); }
 .pt-fr-fact dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
@@ -283,7 +296,13 @@
 
 @media (max-width: 1279.98px) {
   .pt-frise { padding-top: calc(var(--zone) + 8px); }
-  .pt-frise.pt-bare { padding-top: var(--stage-top); }
+  .pt-frise.pt-bare, .pt-frise.pt-idle { padding-top: var(--stage-top); }
+  .pt-frise.pt-idle > .pt-fr-list { position: static; width: auto; height: auto; max-height: min(460px, 56dvh);
+    margin: 0; padding: 0 12px 16px; overflow-y: auto; touch-action: pan-y; perspective: none; }
+  .pt-frise.pt-idle.pt-bare > .pt-fr-list { display: none; }
+  .pt-frise.pt-idle > .pt-fr-list > :is(.pt-fr-head, .pt-fr-row, .pt-fr-row.past) { position: static; top: auto; left: auto; right: auto;
+    margin-top: 0; height: auto; min-height: 56px; touch-action: pan-y; }
+  .pt-frise.pt-idle > .pt-fr-list > .pt-fr-head { min-height: 0; padding: 12px 0 6px 88px; }
   .pt-frise > .pt-main { position: static; max-width: none; margin: 0; padding: 0 12px; }
   .pt-frise > .pt-bottom { padding: 0 12px; }
   .pt-frise .pt-hero { left: calc(var(--list-left) + 8px); top: 4px; width: calc(var(--list-w) - 112px); height: 44px; align-items: center; }
@@ -327,7 +346,7 @@
   .pt-frise .pt-oc .pt-cfil::after { content: ''; position: absolute; inset: -11px 0; }
   .pt-frise .pt-oc .pt-cwho > .pt-late { display: none; }
 
-  :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-oc-text { flex: 0 1000 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-oc-text { flex: 0 1.5 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
     gap: 8px; margin: 0; padding: 10px 0 0; scrollbar-width: none; --fade-top: 0px; --fade-bottom: 0px;
     -webkit-mask-image: linear-gradient(transparent, var(--text) var(--fade-top), var(--text) calc(100% - var(--fade-bottom)), transparent);
     mask-image: linear-gradient(transparent, var(--text) var(--fade-top), var(--text) calc(100% - var(--fade-bottom)), transparent); }
@@ -335,12 +354,12 @@
   :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-oc-text.pt-scrolled { --fade-top: 28px; }
   :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc .pt-oc-text > .pt-cbody { flex: none; overflow: visible; padding: 0; -webkit-mask-image: none; mask-image: none; }
   .pt-frise .pt-oc .pt-oc-text > .pt-ctitle { margin: 0; text-wrap: pretty; }
-  :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-oc-side { flex: 0 1 auto; min-height: 0; margin: 0 -8px; padding: 8px 8px 0; overflow: hidden; }
-  .pt-oc-side > .pt-copts { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  :root #app #view-pourtoi .pt-layout.pt-frise .pt-oc > .pt-oc-side { flex: 0 1 auto; min-height: 0; margin: 0 -8px; padding: 6px 8px 0; gap: 6px; overflow: hidden; }
+  .pt-oc-side > .pt-copts { flex: 0 1 auto; min-height: 0; max-height: 32dvh; overflow-y: auto; }
   /* Reserve horizontal pan for swipe-to-defer while letting card text scroll vertically. */
   .pt-frise .pt-oc-text, .pt-oc-side > .pt-copts { touch-action: pan-y; }
   :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copts { margin: 0 -8px; }
-  :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt { min-height: 44px; padding-block: 10px; }
+  :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt { min-height: 44px; padding-block: 8px; }
   :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-copt-l { font-size: 16px; }
   :root #app #view-pourtoi .pt-layout.pt-frise .pt-card .pt-reply { grid-template-columns: minmax(0, 1fr) 112px; }
   :root #app #view-pourtoi .pt-layout.pt-frise .pt-card.pt-fr-perm .pt-reply { grid-template-columns: minmax(0, 1fr); }

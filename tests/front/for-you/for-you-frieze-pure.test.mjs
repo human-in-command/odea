@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  NO_HISTORY, mergePage, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis,
+  NO_HISTORY, mergePage, recordSettledQuestion, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis,
   arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount, headlineCount, shownThreads, splitQuestion, distance,
   permissionRows, entryRowKey, entryHeader, entrySettledBy, entryTitle, entryOutcomeText, entryPastRow, historyRefTexts, selectedPastPayload, waitingSignatureOf,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
@@ -136,12 +136,31 @@ test('a project keeps its color, and none is gold', () => {
   assert.equal(projectColor(undefined, undefined), null);
 });
 
-test('on arrival: a waiting permission, else the oldest waiting question', () => {
+test('on arrival: a waiting permission, else the oldest waiting question, never a past or deferred row', () => {
   const rows = [row('h-waiting', 'head'), row('q9', 'waiting'), row('q4', 'waiting'), row('h-past', 'head'), row('q2', 'past')];
   assert.equal(openingKey(rows), 'q4');
   assert.equal(openingKey([{ key: 'perm-4', kind: 'permission', rid: null }, ...rows]), 'perm-4');
-  assert.equal(openingKey([row('h-past', 'head'), row('q2', 'past')]), 'q2');
+  assert.equal(openingKey([{ key: 'sys-1', kind: 'system', rid: null }, row('h-past', 'head'), row('q2', 'past')]), 'sys-1');
+  assert.equal(openingKey([row('h-past', 'head'), row('q2', 'past')]), null);
+  assert.equal(openingKey([row('h-later', 'head'), row('q3', 'later')]), null);
   assert.equal(openingKey([]), null);
+});
+
+test('recordSettledQuestion moves an answered question into settled history before the next fetch', () => {
+  const waitingQ = item(5, { waiting: true, content: 'Ship now?', options: ['Yes', 'No'] });
+  const h0 = { items: [waitingQ, item(2)], entries: [], next: null, previous: null };
+  const h1 = recordSettledQuestion(h0, waitingQ, {
+    answer_options: [0],
+    answer_text: 'after CI',
+    answered_at: '2026-01-02T12:00:00Z',
+    answered_by_name: 'Louis',
+  });
+  const rows = friezeRows(h1, { waiting: [], later: [], done: new Set([5]), system: [] }, head);
+  assert.deepEqual(rows.map((r) => r.key), ['h-past', 'q5', 'q2']);
+  assert.equal(rows[1].by, 'you');
+  assert.equal(rows[1].answer, 'Yes · after CI');
+  const h2 = mergePage(h1, page([item(5, { answered_at: '2026-01-02T12:00:00Z', answered_by_name: 'Louis', answer_options: [0], answer_text: 'after CI' }), item(2)]), 'first');
+  assert.deepEqual(h2.items.map((i) => i.request_id), [5, 2]);
 });
 
 test('next goes up to the most recent, then back to the oldest', () => {

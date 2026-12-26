@@ -12,12 +12,13 @@ import { drawCard } from './for-you-card.js';
 import { dressCard, fitCard, warmImages } from './for-you-card-dress.js';
 import { rowNode, createLaterUndo } from './for-you-rows.js';
 import { drawShape, measureShape, shapeNode } from './for-you-shape.js';
+import { isIdleStage } from './for-you-shape-pure.js';
 import { centres, ROW_PX } from './for-you-motion-pure.js';
-import { dragRows, halt, leaving, paintStack, paintWheel, play, position, running, stackedRows, wheelCard, wheelList } from './for-you-motion.js';
+import { dragRows, halt, leaving, paintPlain, paintStack, paintWheel, play, position, running, stackedRows, wheelCard, wheelList } from './for-you-motion.js';
 import { drawFilter } from './for-you-filter.js';
 import { t } from '../i18n/i18n.js';
 import {
-  NO_HISTORY, mergePage, historyRefTexts, selectedPastPayload, waitingSignatureOf, friezeRows, arrowTarget, headlineCount, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount,
+  NO_HISTORY, mergePage, recordSettledQuestion, historyRefTexts, selectedPastPayload, waitingSignatureOf, friezeRows, arrowTarget, headlineCount, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount,
   permissionRows, SYSTEM_SECTIONS, URGENT,
 } from './for-you-frieze-pure.js';
 
@@ -158,11 +159,25 @@ const drawRow = (/** @type {Row} */ row, /** @type {number} */ index) => rowNode
 
 const resting = (/** @type {number[]} */ middles) => middles[Math.max(0, selectedIndex())] || 0;
 
+function hasEndCard() {
+  return !view.selected && !!$('#view-pourtoi .pt-stack:not([hidden]) .pt-end');
+}
+
+function syncIdleClass() {
+  view.list?.parentElement?.classList.toggle('pt-idle', isIdleStage({ selected: view.selected, hasEndCard: hasEndCard() }));
+}
+
 function paint(/** @type {number | undefined} */ from = undefined) {
   const list = view.list;
   if (!list) return;
-  const middles = centres(view.rows);
+  syncIdleClass();
   const g = geometry();
+  if (isIdleStage({ selected: view.selected, hasEndCard: hasEndCard() })) {
+    paintPlain(list, view.rows, drawRow);
+    list.removeAttribute?.('aria-activedescendant');
+    return;
+  }
+  const middles = centres(view.rows);
   if (g.stacked) placeRows();
   else paintWheel(list, view.rows, middles, { s: resting(middles), from, g }, drawRow);
   if (view.selected) list.setAttribute('aria-activedescendant', `pt-fr-${view.selected}`);
@@ -193,7 +208,7 @@ function travel(/** @type {() => void} */ change) {
   view.moving = true;
   try { change(); } finally { view.moving = false; }
   const list = view.list, layout = list && list.parentElement;
-  if (!list || !layout || view.selected === chosen) { paint(); return; }
+  if (!list || !layout || view.selected === chosen || chosen === null || view.selected === null) { paint(); return; }
   if (!stacked) paint(from);
   const middles = centres(view.rows);
   play({ layout, list, rows: view.rows, middles, from, to: Math.max(0, selectedIndex()), g: geometry(), card: openCard(),
@@ -223,9 +238,11 @@ function update() {
   view.rows = shownRows();
   view.list?.parentElement?.classList.toggle('pt-bare', !view.rows.length);
   ensureSelected();
+  const idle = isIdleStage({ selected: view.selected, hasEndCard: hasEndCard() });
+  syncIdleClass();
   drawHead();
   // Skip repaint when list and selection are unchanged to preserve active clicks.
-  const drawn = JSON.stringify([view.rows, view.selected]);
+  const drawn = JSON.stringify([view.rows, view.selected, idle]);
   if (view.list && drawn !== view.drawn) {
     view.drawn = drawn;
     paint();
@@ -250,6 +267,24 @@ export function leaveFor(key, wait = 0) {
   const go = () => { view.leaving = false; openRow(key); ptState.callbacks.ptUpdateOnPlace?.(); };
   if (wait) setTimeout(go, wait);
   else go();
+}
+
+/**
+ * @param {number} wait
+ * @param {() => void} after
+ */
+export function deferLeave(wait, after) {
+  view.leaving = true;
+  setTimeout(() => { view.leaving = false; after(); }, wait);
+}
+
+/**
+ * @param {import('./for-you-sections-pure.js').Question | null} q
+ * @param {import('./for-you-shared.js').QuestionSettlement | null} [settlement]
+ */
+export function settleQuestion(q, settlement = null) {
+  if (q && settlement) view.history = recordSettledQuestion(view.history, q, settlement);
+  if (q && view.selected === `q${q.request_id}`) view.selected = null;
 }
 
 const permissions = permissionPane({
@@ -300,6 +335,7 @@ function showSelected() {
   }
   const settled = payload ? $('.pt-fr-past', main) : permission ? $('.pt-fr-perm', main) : null;
   if (settled) offerNext(settled);
+  syncIdleClass();
   drawOpen();
   for (const step of /** @type {const} */ ([-1, 1])) {
     const at = selectedIndex();
@@ -315,12 +351,16 @@ function prepare(row) {
 }
 
 function offerNext(/** @type {HTMLElement} */ card) {
-  for (const old of card.querySelectorAll(':scope > .pt-actions')) old.remove();
+  const existing = /** @type {HTMLElement | null} */ (card.querySelector(':scope > .pt-actions'));
+  if (existing) for (const old of existing.querySelectorAll('.pt-g.suiv')) old.remove();
   const key = nextKey(view.rows, view.selected);
-  if (key) {
-    card.appendChild(h('div', { class: 'pt-actions' },
-      h('button', { class: 'pt-g suiv', type: 'button', onclick: () => openRow(key) }, h('span', { text: t('pt.next_card') }))));
+  if (!key) {
+    if (existing && !existing.children.length) existing.remove();
+    return;
   }
+  const actions = existing || h('div', { class: 'pt-actions' });
+  if (!existing) card.appendChild(actions);
+  actions.appendChild(h('button', { class: 'pt-g suiv', type: 'button', onclick: () => openRow(key) }, h('span', { text: t('pt.next_card') })));
 }
 
 function unshow(/** @type {HTMLElement} */ node) {
@@ -342,7 +382,7 @@ function drawOpen() {
   outsideFilter(card, row);
   const g = geometry();
   if (card && row) drawShape(view.shape, g, fitCard(card, g), row.color || null);
-  if (g.stacked) placeRows();
+  if (g.stacked && !isIdleStage({ selected: view.selected, hasEndCard: hasEndCard() })) placeRows();
   else laterUndo.paint();
 }
 
@@ -401,7 +441,7 @@ function goToSystem(row) {
 function followTop() {
   laterUndo.consumeOpening(false);
   const rid = ptState.current;
-  const row = view.rows.find((r) => r.rid === rid);
+  const row = rid != null ? view.rows.find((r) => r.rid === rid) : undefined;
   const chosen = view.rows[selectedIndex()];
   // Keep settled or urgent system rows open until another row is chosen.
   const held = !!chosen && (chosen.kind === 'past' || chosen.kind === 'permission'
@@ -448,6 +488,12 @@ function onKey(ev) {
 function buildList() {
   const list = h('div', { class: 'pt-fr-list', role: 'listbox', tabindex: '0', 'aria-label': tp('frise.list_aria') });
   wheelList(list, (steps) => { move(steps); nearEnds(); });
+  list.addEventListener('scroll', () => {
+    if (list.parentElement?.classList.contains('pt-idle')
+      && list.scrollTop + list.clientHeight >= list.scrollHeight - 120) {
+      read('older');
+    }
+  }, { passive: true });
   list.addEventListener('pointerover', (/** @type {PointerEvent} */ ev) => prepare(rowAt(ev.target)));
   list.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
     const row = rowAt(ev.target);

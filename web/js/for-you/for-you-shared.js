@@ -25,9 +25,13 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  * @typedef {{placeholder?: string, rows?: string, inThread?: boolean}} QuestionSettings
  */
 /**
+ * @typedef {{ answer_options?: number[], answer_text?: string, answered_at?: string,
+ *   answered_by_name?: string, withdrawn_at?: string, withdrawn_by?: 'author' | 'reader' }} QuestionSettlement
+ */
+/**
  * @typedef {object} ForYouCallbacks
  * @property {typeof import('./for-you.js').refreshForYou} refreshForYou
- * @property {(rid: number, doneKey?: string) => void} ptWithdrawnHere
+ * @property {(rid: number, doneKey?: number | string, settlement?: QuestionSettlement | null) => void} ptWithdrawnHere
  * @property {() => void} ptUpdateOnPlace
  * @property {(force: boolean) => void} redrawThreads
  * @property {typeof import('./for-you-questions.js').ptQuestion} ptQuestion
@@ -37,6 +41,8 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  * @property {(after: () => void) => void} travelPile
  * @property {typeof import('./for-you-frieze.js').followingRow} followingRow
  * @property {typeof import('./for-you-frieze.js').leaveFor} leaveFor
+ * @property {(q: Question | null, settlement?: QuestionSettlement | null) => void} [settleQuestion]
+ * @property {(wait: number, after: () => void) => void} [deferLeave]
  * @property {(rid: number) => void} [offerLaterUndo]
  */
 

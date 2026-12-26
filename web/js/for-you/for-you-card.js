@@ -19,6 +19,7 @@ import { canSwipeRight } from './for-you-swipe-pure.js';
 import { departureLine, holdButton } from './auto-answers.js';
 import { deckCard } from './for-you-deck.js';
 import { deckEntries, deckSignature } from './for-you-deck-pure.js';
+import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
 
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
@@ -56,6 +57,9 @@ export function drawCard(zone) {
   if (action === 'garder') { beforeAbove.remove(); if (beforeActions) beforeActions.remove(); }
   clear(zone);
 
+  const inFrieze = !!zone.closest?.('.pt-frise');
+  const showEnd = inFrieze ? (laterList.length > 0 && !window.matchMedia(FRIEZE_QUERY).matches)
+    : (facts > 0 || laterList.length > 0);
   if (here) {
     const card = action === 'garder' ? beforeAbove : 'deck' in here ? deckCard(here) : decisionCard(here, zone);
     if (action !== 'garder' && 'deck' in here) armSwipe(card, { onLeft: () => putLater(zone) });
@@ -69,7 +73,7 @@ export function drawCard(zone) {
       $('.pt-g.suiv', beforeActions).disabled = nothingElse();
       zone.appendChild(beforeActions);
     } else zone.appendChild(cardActions(here, zone));
-  } else if (facts || laterList.length) {
+  } else if (showEnd) {
     zone.appendChild(h('div', { class: 'pt-scene fin' }, stackBottom(facts, laterList.length, zone)));
   }
   ptState.callbacks.stackDrawn?.();
@@ -211,8 +215,12 @@ export function afterCard(rid) {
   if (aboveWas) ptState.current = afterWithdrawal(nextOrder(), rid);
   const next = () => { if (zone.isConnected) { drawCard(zone); ptState.callbacks.ptUpdateOnPlace(); } };
   const card = $(`.pt-card.above[data-rid="${rid}"]`, zone);
-  if (card && aboveWas) setTimeout(() => travel(next), 450);
-  else next();
+  if (card && aboveWas) {
+    if (ptState.callbacks.deferLeave) ptState.callbacks.deferLeave(450, () => travel(next));
+    else setTimeout(() => travel(next), 450);
+  } else {
+    next();
+  }
 }
 
 /**

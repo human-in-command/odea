@@ -119,3 +119,13 @@ test('what follows an answer is asked before the question leaves, and opened by 
     assert.deepEqual([asked, opened], [[[41, false]], [['q42', 450]]]);
   } finally { restore(); }
 });
+
+test('ptQuestion omits stakes when stakes is none or absent and renders real stakes', async () => {
+  const { restore } = installDom();
+  try {
+    const { ptQuestion } = await modules();
+    assert.equal(ptQuestion({ ...question, stakes: 'none' }).querySelector('.pt-stakes'), null);
+    assert.equal(ptQuestion({ ...question }).querySelector('.pt-stakes'), null);
+    assert.ok(ptQuestion({ ...question, stakes: 'deletion' }).querySelector('.pt-stakes'));
+  } finally { restore(); }
+});

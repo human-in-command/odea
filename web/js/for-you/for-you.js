@@ -30,7 +30,7 @@ import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
 import { place, ptThreadsReplies } from './for-you-threads.js';
 import { createHeldPaint } from './for-you-paint-pure.js';
 import { afterCard, drawCard } from './for-you-card.js';
-import { followPile, travelPile, followingRow, leaveFor, offerLaterUndo, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle } from './for-you-frieze.js';
+import { followPile, travelPile, followingRow, leaveFor, deferLeave, settleQuestion, offerLaterUndo, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle } from './for-you-frieze.js';
 import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import {
@@ -91,15 +91,31 @@ function ptBusy(navigation, root) {
 
 /**
  * @param {number} rid
+ * @param {number | string} [doneKey]
+ * @param {import('./for-you-shared.js').QuestionSettlement | null} [settlement]
  */
-function ptWithdrawnHere(rid, /** @type {number | string} */ doneKey = rid) {
+function ptWithdrawnHere(rid, doneKey = rid, settlement = null) {
   const drawn = ptState.sigRendered;
   const aDay = drawn !== null && ptTopPart() === drawn.top;
+  const q = ptData?.questions?.find((x) => x.request_id === rid) || null;
   const next = ptState.callbacks.followingRow(rid);
   ptState.done.add(doneKey);
+  if (ptData && Array.isArray(ptData.questions)) {
+    ptData.questions = ptData.questions.filter((x) => x.request_id !== rid);
+    if (Array.isArray(ptData.all_questions)) {
+      ptData.all_questions = ptData.all_questions.filter((x) => x.request_id !== rid);
+    }
+    if (q && !q.auto_departs_at && ptData.badge != null) {
+      ptData.badge = Math.max(0, Number(ptData.badge) - 1);
+    }
+  }
+  const settled = settlement && settlement.answered_at && !settlement.answered_by_name
+    ? { ...settlement, answered_by_name: getCurrentUser()?.display_name || getCurrentUser()?.login || tp('frise.you') }
+    : settlement;
+  ptState.callbacks.settleQuestion?.(q, settled);
   if (next) ptState.callbacks.leaveFor(next, 450);
+  else afterCard(rid);
   if (aDay) { drawn.top = ptTopPart(); ptUpdateOnPlace(); }
-  if (!next) afterCard(rid);
 }
 
 /**
@@ -507,6 +523,8 @@ Object.assign(ptState.callbacks, {
   travelPile,
   followingRow,
   leaveFor,
+  deferLeave,
+  settleQuestion,
   offerLaterUndo,
   redraw: () => renderForYou(false),
 });

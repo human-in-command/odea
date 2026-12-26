@@ -35,6 +35,18 @@ proto.insertBefore = function insertBefore(node, ref) {
   return node;
 };
 proto.value = ''; // an empty field, for the draft the list looks for
+Object.defineProperty(proto, 'firstChild', {
+  get() { return this.children[0] || null; },
+  configurable: true,
+});
+Object.defineProperty(proto, 'isConnected', {
+  get() {
+    let n = this;
+    while (n) { if (n === view) return true; n = n.parentNode; }
+    return false;
+  },
+  configurable: true,
+});
 const app = dom.makeEl('div');
 app.hidden = false;
 globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' ? view : sel === '#app' ? app
@@ -45,7 +57,7 @@ const FY = await import('../../../web/js/for-you/for-you.js');
 const { ptState, writeLater, readLater } = await import('../../../web/js/for-you/for-you-shared.js');
 const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
 const { drawFilter } = await import('../../../web/js/for-you/for-you-filter.js');
-const { paintStack, dragRows } = await import('../../../web/js/for-you/for-you-motion.js');
+const { paintStack, dragRows, wheelCard } = await import('../../../web/js/for-you/for-you-motion.js');
 const { armCard, dressCard, fitCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
 
 const question = (id) => ({ request_id: id, thread_id: 3, thread_subject: 'S', author_handle: 'a@host',
@@ -246,4 +258,105 @@ test('on a phone the end tick takes the card\'s place, with every row above it',
     delete proto.offsetHeight;
     FY.forgetForYou();
   }
+});
+
+test('empty queue shows history list without an open card, and clicking a history row opens it', async () => {
+  setCurrent('pourtoi');
+  reset([]);
+  view.children.length = 0;
+  const savedFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/history')) {
+      return new Response(JSON.stringify({
+        items: [{
+          request_id: 2, thread_id: 3, thread_subject: 'Past thread', author_handle: 'a@host',
+          content: 'Settled question?', options: ['Yes', 'No'], answer_options: [0],
+          answered_at: '2026-01-01T09:00:00Z', answered_by_name: 'Louis',
+          created_at: '2026-01-01T08:00:00Z', waiting: false, all_spaces: false, spaces: null,
+        }, {
+          request_id: 1, thread_id: 4, thread_subject: 'Older thread', author_handle: 'b@host',
+          content: 'Earlier question?', options: ['Yes', 'No'], answer_options: [1],
+          answered_at: '2026-01-01T07:00:00Z', answered_by_name: 'Louis',
+          created_at: '2026-01-01T06:00:00Z', waiting: false, all_spaces: false, spaces: null,
+        }],
+        entries: [], next_cursor: null, previous_cursor: null,
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [], decks: [], threads: [] }));
+    await new Promise((r) => setTimeout(r, 20));
+    const layout = view.querySelector('.pt-layout');
+    assert.ok(layout.classList.contains('pt-idle'), 'idle class set when queue is empty');
+    assert.equal(view.querySelector('.pt-fr-past'), null, 'no past card open by default');
+    assert.equal(view.querySelector('.pt-end'), null, 'no .pt-end card stacked');
+    assert.equal(view.querySelectorAll('.pt-fr-row.past').length, 2, 'all history rows rendered in plain idle list');
+    const pastRow = view.querySelector('.pt-fr-row.past');
+    assert.ok(pastRow, 'history row is shown in the list');
+    view.querySelector('.pt-fr-list').dispatchEvent({ type: 'click', target: pastRow, currentTarget: pastRow, preventDefault() {}, stopPropagation() {} });
+    assert.equal(layout.classList.contains('pt-idle'), false, 'clicking a history row leaves idle');
+    assert.ok(view.querySelector('.pt-fr-past'), 'clicking a history row opens its card');
+  } finally {
+    globalThis.fetch = savedFetch;
+    FY.forgetForYou();
+  }
+});
+
+test('answering the last waiting question removes it from ptData.questions, keeps it in history, and stays without .pt-end or open card', async () => {
+  setCurrent('pourtoi');
+  reset([]);
+  view.children.length = 0;
+  try {
+    await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [question(10)], decks: [], threads: [], badge: 1 }));
+    assert.ok(view.querySelector('.pt-card.above'), 'waiting card is open');
+    ptState.callbacks.ptWithdrawnHere(10, 10, {
+      answer_options: [0], answered_at: '2026-01-02T10:00:00Z', answered_by_name: 'Louis',
+    });
+    assert.equal(FY.ptData.questions.length, 0, 'answered rid removed from ptData.questions');
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(view.querySelector('.pt-card.above'), null, 'waiting card cleared');
+    assert.equal(view.querySelector('.pt-fr-past'), null, 'does not jump to a past card');
+    assert.equal(view.querySelector('.pt-end'), null, 'does not stack .pt-end');
+    assert.ok(view.querySelector('.pt-layout').classList.contains('pt-idle'), 'switches to idle history list');
+    assert.ok(view.querySelector('.pt-fr-row.past[data-key="q10"]'), 'answered question stays in history list');
+  } finally {
+    FY.forgetForYou();
+  }
+});
+
+test('wheelCard scrolls .pt-oc-text in stacked mode when wheeling outside .pt-oc-text', () => {
+  const layout = dom.makeEl('div');
+  const card = dom.makeEl('article');
+  card.className = 'pt-oc';
+  const head = dom.makeEl('div');
+  head.className = 'pt-cwho';
+  const text = dom.makeEl('div');
+  text.className = 'pt-oc-text';
+  text.scrollTop = 10;
+  text.scrollHeight = 400;
+  text.clientHeight = 150;
+  const cbody = dom.makeEl('div');
+  cbody.className = 'pt-cbody';
+  cbody.scrollHeight = 0;
+  cbody.clientHeight = 0;
+  text.appendChild(cbody);
+  card.append(head, text);
+  layout.appendChild(card);
+  wheelCard(layout);
+
+  let prevented = false;
+  layout.dispatchEvent({
+    type: 'wheel', target: head, deltaY: 30, deltaMode: 0, wheelDeltaY: -30, deltaX: 0,
+    preventDefault() { prevented = true; },
+  });
+  assert.equal(prevented, true);
+  assert.equal(text.scrollTop, 40);
+
+  let innerPrevented = false;
+  layout.dispatchEvent({
+    type: 'wheel', target: cbody, deltaY: 30, deltaMode: 0, wheelDeltaY: -30, deltaX: 0,
+    preventDefault() { innerPrevented = true; },
+  });
+  assert.equal(innerPrevented, false, 'wheel inside .pt-oc-text uses native scroll');
 });

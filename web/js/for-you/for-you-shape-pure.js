@@ -84,6 +84,13 @@ export function cardHeight({ stacked, zone, bottom, stageTop }, { natural, answe
 }
 
 /**
+ * @param {{ selected: string | null, hasEndCard?: boolean }} state
+ */
+export function isIdleStage({ selected, hasEndCard = false }) {
+  return !selected && !hasEndCard;
+}
+
+/**
  * @param {ShapeLayout} layout
  * @param {string} title
  * @param {string} body
