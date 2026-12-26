@@ -354,7 +354,7 @@ export function docRound(item) {
  */
 export function docProgress(item) {
   if (!item || isReading(item.nature)) return null;
-  const total = countOf(item.total_blocks) ?? countOf(item.blocks) ?? 0;
+  const total = countOf(item.decisions) ?? countOf(item.total_blocks) ?? countOf(item.blocks) ?? 0;
   if (!(total > 0)) return null;
   let decided = countOf(item.decided_blocks) ?? countOf(item.decided);
   const toReview = countOf(item.to_review);

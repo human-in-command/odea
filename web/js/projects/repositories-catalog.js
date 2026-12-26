@@ -7,6 +7,7 @@
 
 
 import { $, api, clear, h } from '../core/core.js';
+import { spaceDisplayLabel } from '../core/context-filter-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import {
   FILTERS,
@@ -119,7 +120,7 @@ function spaceRow(ctx, sp, renamingSpaceKey, msgEl) {
   }
 
   return h('li', { class: 'rp-alias-row' },
-    h('strong', { text: sp.label }),
+    h('strong', { text: spaceDisplayLabel(sp) }),
     h('span', { class: 'rp-muted', text: tp('repos.space_projects', { n: sp.project_count || 0 }) }),
     sp.is_default ? h('span', { class: 'rp-pill', text: tp('repos.space_default') }) : null,
     h('button', {

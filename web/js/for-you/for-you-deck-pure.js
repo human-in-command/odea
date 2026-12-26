@@ -120,11 +120,32 @@ export function deckBlockImageIds(blocks) {
 export function deckExcerpt(d) { return typeof d.excerpt === 'string' ? d.excerpt.trim() : ''; }
 
 /**
+ * @param {{ title: string, head: DeckBlock | null, blocks: DeckBlock[] }} section
+ * @param {readonly (DeckBlock | null | undefined)[]} [members]
+ * @returns {string}
+ */
+function panelTitle(section, members = section.blocks) {
+  if (section.title) return section.title;
+  const list = [section.head, ...members];
+  for (const b of list) {
+    if (!b) continue;
+    const cap = String(/** @type {{ caption?: unknown }} */ (b).caption || '').replace(/\s+/g, ' ').trim();
+    if (cap) return cap;
+  }
+  for (const b of list) {
+    if (!b) continue;
+    const name = String(/** @type {{ attachment?: { name?: unknown } | null }} */ (b).attachment?.name || '').trim();
+    if (name) return name;
+  }
+  return '';
+}
+
+/**
  * @param {DeckBlock[] | null | undefined} blocks
  * @returns {{ panels: { title: string, choices: number }[], more: number }}
  */
 export function deckPanels(blocks) {
-  const all = sections(panelBlocks(blocks), isCard).map((s) => ({ title: s.title, choices: choicesOf(s.head) }));
+  const all = sections(panelBlocks(blocks), isCard).map((s) => ({ title: panelTitle(s), choices: choicesOf(s.head) }));
   return all.length > DECK_PANELS_SHOWN
     ? { panels: all.slice(0, DECK_PANELS_SHOWN), more: all.length - DECK_PANELS_SHOWN }
     : { panels: all, more: 0 };
@@ -161,7 +182,7 @@ export function deckRichPanels(blocks) {
     return {
       id: headId ?? i + 1,
       number: i + 1,
-      title: s.title || '',
+      title: panelTitle(s, members),
       excerpt: parts.join(' ').replace(/\s+/g, ' ').trim(),
       choices: choicesOf(s.head),
       verdict,

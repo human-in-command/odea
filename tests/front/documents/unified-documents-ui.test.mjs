@@ -445,3 +445,24 @@ test('global Documents view renders unified document-card and omits obsolete sha
     if (prevAdd === undefined) delete globalThis.addEventListener; else globalThis.addEventListener = prevAdd;
   }
 });
+
+test('docProgress counts only decidable panels (decisions) and ignores informative blocks', () => {
+  assert.deepEqual(docProgress({
+    nature: 'decide',
+    blocks: 5,
+    decisions: 4,
+    to_review: 4,
+  }), { decided: 0, total: 4, pct: 0 });
+  assert.deepEqual(docProgress({
+    nature: 'decide',
+    blocks: 5,
+    decisions: 4,
+    to_review: 1,
+  }), { decided: 3, total: 4, pct: 75 });
+  assert.equal(docProgress({
+    nature: 'decide',
+    blocks: 2,
+    decisions: 0,
+    to_review: 0,
+  }), null);
+});
