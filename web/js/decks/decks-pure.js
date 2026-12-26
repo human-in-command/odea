@@ -7,7 +7,7 @@ export {
 } from './decks-choices-pure.js';
 
 export {
-  HEADER_MAX, HEADING, accounts, asksDecision, cardTitle, commentedByHuman,
+  HEADER_MAX, HEADING, accounts, asksDecision, blockMenuActions, cardTitle, commentedByHuman,
   doneForm, fileable, filteredView, guard, headerBody, headerTitle,
   isCard, isContent, isHeader, isLiveSection, isSection, isToReview, isUntitledDiagram, outlineShown,
   leftToReview, lines, onlyNew, panelContents, phoneView, remarkAuthor,

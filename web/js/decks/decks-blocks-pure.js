@@ -357,3 +357,16 @@ export function doneForm(doc, blocks) {
   const remainder = accounts(blocks).to_review;
   return { shape: remainder ? 'discret' : 'grand', remaining: remainder };
 }
+
+/**
+ * @param {DeckBlock | null | undefined} b
+ * @returns {('full' | 'history')[]}
+ */
+export function blockMenuActions(b) {
+  if (!b) return [];
+  /** @type {('full' | 'history')[]} */
+  const actions = [];
+  if (!b.archived && (isCard(b) || isContent(b) || !!b.attachment)) actions.push('full');
+  if ((b.version || 1) > 1) actions.push('history');
+  return actions;
+}
