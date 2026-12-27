@@ -216,7 +216,6 @@ test('drawCard option click keeps the letter of a chosen option, and preserves l
     ptState.callbacks.ptQuestion = ptQuestion;
     ptState.callbacks.refreshForYou = () => {};
     ptState.done.clear();
-    ptState.current = null;
     ptState.data = {
       questions: [{
         request_id: 701,
@@ -231,7 +230,7 @@ test('drawCard option click keeps the letter of a chosen option, and preserves l
     };
 
     const zone = dom.makeEl('div');
-    drawCard(zone);
+    drawCard(zone, ptState.data.questions[0]);
 
     const optA = zone.querySelector('.pt-copt[data-i="0"]');
     const optB = zone.querySelector('.pt-copt[data-i="1"]');
@@ -277,12 +276,11 @@ test('"Send" follows the ticks of a decision card as they are made and undone', 
     ptState.callbacks.refreshForYou = () => {};
     ptState.done.clear();
     ptState.multi.clear();
-    ptState.current = null;
     ptState.data = { questions: [{ request_id: 702, thread_id: 10, thread_subject: 'Test', author_handle: 'writer@demo',
       content: 'Pick an option', options: ['Option A', 'Option B'], created_at: '2026-12-04T05:00:00Z' }] };
 
     const zone = dom.makeEl('div');
-    drawCard(zone);
+    drawCard(zone, ptState.data.questions[0]);
     dom.document.querySelector = () => zone;
     const card = zone.querySelector('.pt-card');
     armCard(card);

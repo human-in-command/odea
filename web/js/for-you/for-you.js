@@ -22,8 +22,8 @@ import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.js';
 import { place } from './for-you-threads.js';
 import { createHeldPaint } from './for-you-paint-pure.js';
 import { createForYouRefreshCoalescer } from './for-you-refresh-pure.js';
-import { afterCard, drawCard } from './for-you-card.js';
-import { followPile, travelPile, followingRow, leaveFor, deferLeave, settleQuestion, forgetFrieze, mountFrieze, refreshFrieze, move } from './for-you-frieze.js';
+import { afterCard } from './for-you-card.js';
+import { followingRow, leaveFor, deferLeave, settleQuestion, forgetFrieze, mountFrieze, redrawOpen, refreshFrieze, showCurrent, move } from './for-you-frieze.js';
 import { wholeTitle, writeTitle } from './for-you-system-card.js';
 import { restoreSysSections } from './for-you-sys.js';
 import { systemKeys } from './for-you-system-pure.js';
@@ -404,14 +404,6 @@ function buildMainSections(data, existingMain = null) {
   return { nq, beforeZone, afterZone: /** @type {(Node | null)[]} */ ([notAvailable ? ptAssemblages(plainDecks(data)) : null, sides]) };
 }
 
-/** @param {HTMLElement} zone */
-function drawCardForRender(zone) {
-  const prevCurrent = ptState.current;
-  const savedStackDrawn = ptState.callbacks.stackDrawn;
-  ptState.callbacks.stackDrawn = () => { if (ptState.current !== prevCurrent) savedStackDrawn?.(); };
-  try { drawCard(zone); } finally { ptState.callbacks.stackDrawn = savedStackDrawn; }
-}
-
 function renderForYou(/** @type {boolean} */ navigation, /** @type {{top: string, threads: string} | undefined} */ shares) {
   topPaint.cancel();
   const el = $('#view-pourtoi');
@@ -436,7 +428,7 @@ function renderForYou(/** @type {boolean} */ navigation, /** @type {{top: string
     existingLayout.classList.toggle('with-q', !!nq);
     existingMain.className = 'pt-main' + (data.guide ? ' welcomed' : '');
     place(existingMain, [...beforeZone, existingHeadBar, existingStage, existingHistory, ...afterZone]);
-    drawCardForRender(existingZone);
+    redrawOpen(existingZone);
     refreshFrieze();
   } else {
     const beforeZone = !navigation ? $('.pt-stack', el) : null;
@@ -450,7 +442,7 @@ function renderForYou(/** @type {boolean} */ navigation, /** @type {{top: string
     main.appendChild(zone);
     for (const n of tailNodes) if (n) main.appendChild(n);
     el.appendChild(h('div', { class: 'pt-layout' + (nq ? ' with-q' : '') }, main));
-    drawCardForRender(zone);
+    redrawOpen(zone);
     mountFrieze(/** @type {HTMLElement} */ (main.parentElement), navigation);
   }
   if (here != null && scrolls) scrolls.scrollTop = here;
@@ -479,8 +471,8 @@ Object.assign(ptState.callbacks, {
   redrawThreads: () => {},
   ptQuestion,
   ptPost,
-  stackDrawn: followPile,
-  travelPile,
+  redrawOpen,
+  showCurrent,
   stepPile: move,
   followingRow,
   leaveFor,

@@ -105,7 +105,6 @@ test('For You does not render .pt-bottom / .pt-thread and keeps layout and card 
   setCurrent('pourtoi');
   store.clear();
   ptState.done.clear();
-  ptState.current = null;
   const threads = Array.from({ length: 20 }, (_, i) => makeThread(i + 1));
 
   try {
@@ -146,7 +145,6 @@ test('refresh never drops typed input, focus, or an open menu', async () => {
   setCurrent('pourtoi');
   store.clear();
   ptState.done.clear();
-  ptState.current = null;
   const threads = [makeThread(1), makeThread(2)];
 
   try {
@@ -188,7 +186,6 @@ test('return navigation (renderForYou(true)) followed by refresh keeps a single 
   setCurrent('pourtoi');
   store.clear();
   ptState.done.clear();
-  ptState.current = null;
   const threads = [makeThread(1), makeThread(2)];
 
   try {
@@ -233,7 +230,6 @@ test('regression #2714: answering a question keeps the remaining 1/1 request or 
   setCurrent('pourtoi');
   store.clear();
   ptState.done.clear();
-  ptState.current = null;
   view.className = 'on';
   const origDocQS = globalThis.document.querySelector;
   const matchesBareAttr = (el, sel) => {
@@ -370,7 +366,6 @@ test('a resolved system card leaves no ghost behind, and the next item takes its
   setCurrent('pourtoi');
   store.clear();
   ptState.done.clear();
-  ptState.current = null;
   view.className = 'on';
   const invite = (id) => ({ id, requester_handle: 'a@b', target_agent_id: 2, target_agent_name: `Helper ${id}`, thread_id: 3, thread_subject: 'T', created_at: '2026-12-25T10:00:00Z' });
   const read = (extra) => Promise.resolve({ questions: [], decks: [], threads: [makeThread(1)], ...extra });
@@ -399,7 +394,6 @@ test('the screen title follows the cards: one fewer decision, then a settled car
   store.clear();
   ptState.done.clear();
   ptState.sysSettled.clear();
-  ptState.current = null;
   view.className = 'on';
   const invite = (id) => ({ id, requester_handle: 'a@b', target_agent_id: 2, target_agent_name: `Helper ${id}`, thread_id: 3, thread_subject: 'T', created_at: `2026-12-25T10:0${id}:00Z` });
   const read = (list) => Promise.resolve({ questions: [], decks: [], threads: [makeThread(1)], pending_agent_invites: list, badge: list.length });

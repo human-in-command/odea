@@ -24,7 +24,6 @@ test('the open permission that leaves the read says so beside the list', async (
   const { mountFrieze, refreshFrieze } = await import('../../../web/js/for-you/for-you-frieze.js');
   const permission = { id: 7, type: 'permission_request', tool: 'Bash', command: 'ls', options: ['allow', 'deny'] };
   ptState.data = { questions: [], decks: [], permissions: [permission] };
-  ptState.order = [];
   const view = dom.makeEl('div');
   view.id = 'view-pourtoi';
   view.className = 'on vp';

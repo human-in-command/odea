@@ -2,12 +2,12 @@
 
 import { $, $$, api, sessionAddress, clear, clearTints, h, navigate, sessionStyle } from '../core/core.js';
 import { refNodes, refPlainText, renderText } from '../messages/messages.js';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 import {
   cardAction, questionSignature, questionAuthor as questionCardAuthor, enterSends,
-  afterWithdrawal, currentItem, splitOption, selectionState,
-  initials, stackOrder, following, questionTitle, optionButtonState,
+  splitOption, selectionState,
+  initials, questionTitle, optionButtonState,
 } from './for-you-pure.js';
 import {
   PHONE, ptState, forYouCorner, doIcon, shortAge, authorSmall,
@@ -18,8 +18,7 @@ import { armSwipe } from './for-you-swipe.js';
 import { canSwipeRight } from './for-you-swipe-pure.js';
 import { departureLine, holdButton } from './auto-answers.js';
 import { deckCard } from './for-you-deck.js';
-import { deckEntries, deckSignature, plainDecks } from './for-you-deck-pure.js';
-import { systemKeys } from './for-you-system-pure.js';
+import { deckSignature } from './for-you-deck-pure.js';
 
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
@@ -43,71 +42,29 @@ function shadeAuthors(data) {
 
 /**
  * @param {HTMLElement} zone
+ * @param {Question | DeckEntry | null} here
  */
-export function drawCard(zone) {
+export function drawCard(zone, here) {
   const beforeAbove = $('.pt-card.above', zone);
   const before = beforeAbove && !beforeAbove.style.transform
     ? { rid: Number(beforeAbove.dataset.rid), sig: beforeAbove.dataset.sig } : null;
   const beforeActions = $('.pt-actions', zone);
-  /** @type {{questions: Question[], all_questions?: Question[]}} */
-  const data = ptState.data || { questions: [] };
-  shadeAuthors(data);
-  const decks = deckEntries(data);
-  const aliveOnes = [...data.questions.filter((q) => !ptState.done.has(q.request_id)), ...decks];
-  const toDecide = stackOrder(aliveOnes, true);
-  ptState.order = toDecide.map((q) => q.request_id);
-  ptState.current = currentItem(ptState.order, ptState.current);
-  const here = toDecide.find((q) => q.request_id === ptState.current) || null;
-  const facts = ptState.done.size;
+  shadeAuthors(ptState.data || { questions: [] });
   const sig = !here ? null : 'deck' in here ? deckSignature(here.deck) : questionSignature(here, goalOf(here.thread_id));
   const action = cardAction(before, here ? { rid: here.request_id, sig } : null);
   if (action === 'garder') { beforeAbove.remove(); if (beforeActions) beforeActions.remove(); }
   clear(zone);
-
-  const inP2 = !!zone.closest?.('.pt-p2');
-  const inFrieze = !!zone.closest?.('.pt-frise');
-  const rec = /** @type {Record<string, unknown>} */ (data);
-  const hasPendingOther = systemKeys(rec).some((key) => !ptState.sysSettled.has(key))
-    || plainDecks(data).length > 0;
-  const showEnd = !(inP2 || hasPendingOther || inFrieze) && facts > 0;
-  if (here) {
-    const card = action === 'garder' ? beforeAbove : 'deck' in here ? deckCard(here) : decisionCard(here, zone);
-    if (action !== 'garder' && 'deck' in here) armSwipe(card, { onLeft: () => push('suivante', zone), canLeft: () => nextEnabled(card, zone) });
-    card.dataset.sig = sig;
-    if (action === 'entrer') {
-      card.classList.add('entree');
-      card.addEventListener('animationend', () => card.classList.remove('entree'), { once: true });
-    }
-    zone.appendChild(h('div', { class: 'pt-scene' }, card));
-    if (action === 'garder' && beforeActions) {
-      const off = nothingElse();
-      const prevBtn = $('.pt-g.prec', beforeActions);
-      if (prevBtn) prevBtn.disabled = off;
-      $('.pt-g.suiv', beforeActions).disabled = off;
-      zone.appendChild(beforeActions);
-    } else zone.appendChild(cardActions(here, zone));
-  } else if (showEnd) {
-    zone.appendChild(h('div', { class: 'pt-scene fin' }, stackBottom(facts)));
+  if (!here) return;
+  const card = action === 'garder' ? beforeAbove : 'deck' in here ? deckCard(here) : decisionCard(here, zone);
+  if (action !== 'garder' && 'deck' in here) armSwipe(card, { onLeft: () => push('suivante'), canLeft: () => nextEnabled(card, zone) });
+  card.dataset.sig = sig;
+  if (action === 'entrer') {
+    card.classList.add('entree');
+    card.addEventListener('animationend', () => card.classList.remove('entree'), { once: true });
   }
-  ptState.callbacks.stackDrawn?.();
+  zone.appendChild(h('div', { class: 'pt-scene' }, card));
+  zone.appendChild(action === 'garder' && beforeActions ? beforeActions : cardActions(here, zone));
 }
-
-/**
- * @param {number} facts
- */
-function stackBottom(facts) {
-  return h('div', { class: 'pt-end' },
-    h('div', { class: 'pt-end-halo' }, doIcon('coche')),
-    h('h2', { class: 'pt-end-t', text: tp('pt.pile_all_done') }),
-    h('p', { class: 'pt-end-p', text: tn('pt.decided_here', facts) }));
-}
-
-function travel(/** @type {() => void} */ change) {
-  if (ptState.callbacks.travelPile) ptState.callbacks.travelPile(change);
-  else change();
-}
-
-const nextOrder = () => [...ptState.order].reverse();
 
 /** @param {HTMLElement} card @param {HTMLElement} zone */
 function nextEnabled(card, zone) {
@@ -115,29 +72,9 @@ function nextEnabled(card, zone) {
   return !button || button.getAttribute('disabled') === null;
 }
 
-function nothingElse() {
-  return ptState.order.length < 2 && !systemKeys(ptState.data).length;
-}
-
-/**
- * @param {'suivante' | 'precedente'} direction
- * @param {HTMLElement} zone
- */
-function push(direction, zone) {
-  const rid = ptState.current;
-  if (rid == null) return;
-  if (ptState.callbacks.stepPile) {
-    ptState.callbacks.stepPile(direction === 'precedente' ? -1 : 1);
-    return;
-  }
-  const next = direction !== 'precedente' ? ptState.callbacks.followingRow?.(rid) : null;
-  if (next) {
-    ptState.callbacks.leaveFor(next);
-    return;
-  }
-  const ord = nextOrder();
-  ptState.current = direction === 'precedente' ? following([...ord].reverse(), rid) : following(ord, rid);
-  travel(() => drawCard(zone));
+/** @param {'suivante' | 'precedente'} direction */
+function push(direction) {
+  ptState.callbacks.stepPile?.(direction === 'precedente' ? -1 : 1);
 }
 
 /**
@@ -146,16 +83,15 @@ function push(direction, zone) {
  */
 function cardActions(q, zone) {
   const action = (/** @type {string} */ cls, /** @type {string} */ label,
-    /** @type {Parameters<typeof doIcon>[0]} */ icon, /** @type {() => void} */ f, /** @type {boolean} */ off = false) => h('button', { class: `pt-g ${cls}`, type: 'button',
-    disabled: off || null, onclick: f }, h('span', { class: 'pt-circle' }, doIcon(icon)), h('span', { text: label }));
+    /** @type {Parameters<typeof doIcon>[0]} */ icon, /** @type {() => void} */ f) => h('button', { class: `pt-g ${cls}`, type: 'button',
+    onclick: f }, h('span', { class: 'pt-circle' }, doIcon(icon)), h('span', { text: label }));
   const openThread = () => navigate(`/threads/${q.thread_id}`);
-  const off = nothingElse();
   const row = h('div', { class: 'pt-actions' },
     'deck' in q ? null : remindAction(q, zone),
     action('fil', t('pt.open_thread'), 'fil', openThread),
     moreAction(openThread),
-    action('prec', tp('visio.prev_img'), 'prec', () => push('precedente', zone), off),
-    action('suiv', t('pt.next_card'), 'suiv', () => push('suivante', zone), off));
+    action('prec', tp('visio.prev_img'), 'prec', () => push('precedente')),
+    action('suiv', t('pt.next_card'), 'suiv', () => push('suivante')));
   if ('deck' in q || !q.auto_departs_at) return row;
   return h('div', { class: 'pt-autos' }, holdButton(q), row);
 }
@@ -211,13 +147,11 @@ function closeMoreOutside() {
 export function afterCard(rid) {
   const zone = $('#view-pourtoi .pt-stack');
   if (!zone) return;
-  const aboveWas = ptState.current === rid;
-  if (aboveWas) ptState.current = afterWithdrawal(nextOrder(), rid);
-  const next = () => { if (zone.isConnected) { drawCard(zone); ptState.callbacks.ptUpdateOnPlace(); } };
+  const next = () => { if (zone.isConnected) { ptState.callbacks.redrawOpen(zone); ptState.callbacks.ptUpdateOnPlace(); } };
   const card = $(`.pt-card.above[data-rid="${rid}"]`, zone);
-  if (card && aboveWas) {
-    if (ptState.callbacks.deferLeave) ptState.callbacks.deferLeave(450, () => travel(next));
-    else setTimeout(() => travel(next), 450);
+  if (card) {
+    if (ptState.callbacks.deferLeave) ptState.callbacks.deferLeave(450, next);
+    else setTimeout(next, 450);
   } else {
     next();
   }
@@ -390,7 +324,7 @@ function decisionCard(q, zone) {
   else redraw();
   const hasRecommended = q.recommended != null && q.recommended >= 0 && q.recommended < options.length;
   armSwipe(card, {
-    onLeft: () => push('suivante', zone),
+    onLeft: () => push('suivante'),
     canLeft: () => nextEnabled(card, zone),
     onRight: () => {
       if (!hasRecommended || card.classList.contains('multi') || q.recommended == null) return;
@@ -428,10 +362,9 @@ function remindAction(q, zone) {
         }
         const rid = q.request_id;
         const next = ptState.callbacks.followingRow?.(rid);
-        if (!next) ptState.current = afterWithdrawal(nextOrder(), rid);
         ptState.callbacks.forgetCard?.(rid);
         if (next) ptState.callbacks.leaveFor(next);
-        else travel(() => drawCard(zone));
+        else { ptState.callbacks.redrawOpen?.(zone); ptState.callbacks.showCurrent?.(); }
       } })));
   wrap.append(main, menu, err);
   return wrap;

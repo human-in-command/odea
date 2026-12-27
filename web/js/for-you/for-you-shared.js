@@ -36,8 +36,8 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  * @property {typeof import('./for-you-questions.js').ptQuestion} ptQuestion
  * @property {typeof import('./for-you-post.js').ptPost} ptPost
  * @property {() => void} redraw
- * @property {() => void} stackDrawn
- * @property {(after: () => void) => void} travelPile
+ * @property {(zone: HTMLElement) => void} redrawOpen
+ * @property {() => void} showCurrent
  * @property {(step: -1 | 1) => void} [stepPile]
  * @property {typeof import('./for-you-frieze.js').followingRow} followingRow
  * @property {typeof import('./for-you-frieze.js').leaveFor} leaveFor
@@ -50,9 +50,7 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  */
 
 export const ptState = {
-  current: /** @type {number | null} */ (null),
   closeNotes: /** @type {Map<number, CloseNote>} */ (new Map()),
-  order: /** @type {number[]} */ ([]),
   seq: 0,
   data: /** @type {ForYouData | null} */ (null),
   readAt: /** @type {Date | null} */ (null),

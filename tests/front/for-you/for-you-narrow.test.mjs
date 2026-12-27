@@ -68,7 +68,6 @@ const reset = (questions) => {
   store.clear();
   ptState.done.clear();
   ptState.failed.clear();
-  ptState.current = null;
   ptState.data = { questions, decks: [] };
 };
 
@@ -87,20 +86,11 @@ test('the screen draws the card, and keeps a card for the alerts that have no ro
   }
 });
 
-test('with everything decided here, the end tick has nothing to take back', () => {
-  reset([question(1)]);
-  ptState.done.add(1);
-  const zone = dom.makeEl('section');
-  drawCard(zone);
-  assert.ok(zone.querySelector('.pt-end'));
-  assert.equal(zone.querySelector('.pt-end-resume'), null);
-});
-
 test('"•••" holds the thread and the gestures of the form, and each entry runs its own', () => {
   reset([question(1)]);
   const zone = dom.makeEl('section');
   dom.makeEl('div').appendChild(zone);
-  drawCard(zone);
+  drawCard(zone, question(1));
   const card = zone.querySelector('.pt-card');
   const multi = card.querySelector('.pt-qhead .pt-multi-b');
   let pressed = 0;
@@ -167,7 +157,7 @@ test('the filter is one button on a narrow screen, naming the chosen project', (
 test('the tab gets the hour of its row, once however often the card is dressed', () => {
   reset([question(1)]);
   const zone = dom.makeEl('section');
-  drawCard(zone);
+  drawCard(zone, question(1));
   const card = zone.querySelector('.pt-card');
   const row = { at: '2026-01-01T09:30:00Z' };
   dressCard(card, row);
@@ -180,7 +170,7 @@ test('the tab gets the hour of its row, once however often the card is dressed',
 test('a refused send says that the card grew', async () => {
   reset([question(1)]);
   const zone = dom.makeEl('section');
-  drawCard(zone);
+  drawCard(zone, question(1));
   const ok = globalThis.fetch;
   globalThis.fetch = async () => new Response('{"error":"refused"}', { status: 400, headers: { 'Content-Type': 'application/json' } });
   told.length = 0;

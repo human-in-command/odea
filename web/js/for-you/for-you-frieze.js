@@ -5,6 +5,7 @@ import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { rememberRefs } from '../messages/messages.js';
 import { deckEntries } from './for-you-deck-pure.js';
 import { ptState } from './for-you-shared.js';
+import { stackOrder } from './for-you-pure.js';
 import { followTitle, isSystemCard, systemPane, views } from './for-you-system-card.js';
 import { drawCard } from './for-you-card.js';
 import { dressCard, warmImages } from './for-you-card-dress.js';
@@ -38,7 +39,7 @@ const view = {
   head: /** @type {HTMLElement | null} */ (null), historyBox: /** @type {HTMLElement | null} */ (null),
   histBtn: /** @type {HTMLButtonElement | null} */ (null), presentBtn: /** @type {HTMLButtonElement | null} */ (null),
   asideBtn: /** @type {HTMLButtonElement | null} */ (null),
-  reading: false, again: false, epoch: 0, leaving: false, stale: false, moving: false, navDir: /** @type {-1 | 0 | 1} */ (0),
+  reading: false, again: false, epoch: 0, leaving: false, stale: false, navDir: /** @type {-1 | 0 | 1} */ (0),
   leaveTimer: /** @type {ReturnType<typeof setTimeout> | null} */ (null),
   peeksSig: '', historySig: '', endSig: '', waitingSig: '',
   failed: /** @type {Parameters<typeof import('../core/core.js').errorBox>[0] | null} */ (null),
@@ -110,7 +111,7 @@ export function forgetFrieze() {
   Object.assign(view, { epoch: view.epoch + 1, history: NO_HISTORY, rows: [], pending: [], track: [], selected: null,
     openedHistory: null, overviewTarget: null, pendingScrollGroup: null, mode: 'decisions', project: null, stage: null,
     peeks: null, head: null, historyBox: null, histBtn: null, presentBtn: null, asideBtn: null, peeksSig: '',
-    historySig: '', endSig: '', waitingSig: '', failed: null, leaving: false, stale: false, moving: false, navDir: 0 });
+    historySig: '', endSig: '', waitingSig: '', failed: null, leaving: false, stale: false, navDir: 0 });
   cards.reset(); ptState.openInfo = false;
 }
 
@@ -118,15 +119,32 @@ const systemRows = () => buildSystemRows(ptState.data, views());
 
 function buildRows() {
   const data = ptState.data;
-  const place = (/** @type {{request_id: number}} */ q) => {
-    const at = ptState.order.indexOf(q.request_id);
-    return at < 0 ? ptState.order.length : at;
-  };
-  const waiting = (data ? [...data.questions, ...deckEntries(data)] : []).sort((a, b) => place(a) - place(b));
+  const waiting = data ? stackOrder([...data.questions, ...deckEntries(data)], true) : [];
   return friezeRows(view.history, {
     waiting: /** @type {Parameters<typeof friezeRows>[1]['waiting']} */ (waiting),
     done: ptState.done, system: systemRows(),
   }, (group) => tp(`frise.group_${group}`));
+}
+
+function drawable() {
+  const data = ptState.data;
+  return data ? stackOrder([...data.questions.filter((q) => !ptState.done.has(q.request_id)), ...deckEntries(data)], true) : [];
+}
+
+const shownRid = (/** @type {HTMLElement} */ zone) => Number($('.pt-card.above', zone)?.dataset.rid);
+
+/** @param {HTMLElement} zone */
+export function redrawOpen(zone) {
+  if (view.leaving) return;
+  const live = drawable();
+  let open = view.rows.find((r) => r.key === view.selected);
+  if (open?.kind === 'waiting' && !view.openedHistory && !live.some((q) => q.request_id === open?.rid)) {
+    // A question answered elsewhere gives way to the newest pending one, not to its neighbour (#2822).
+    const next = view.rows.find((r) => r.rid === live[0]?.request_id && isCarouselPendingKind(r.kind));
+    if (next) { view.selected = next.key; open = next; }
+  }
+  const rid = open?.kind === 'waiting' ? open.rid : shownRid(zone);
+  drawCard(zone, live.find((q) => q.request_id === rid) || null);
 }
 
 function shownRows() {
@@ -163,7 +181,7 @@ export function settleQuestion(q, settlement = null) {
   if (q && settlement) view.history = recordSettledQuestion(view.history, q, settlement);
   if (q && view.selected === `q${q.request_id}`) {
     openCard()?.classList.add('p2-card-validated');
-    view.selected = null;
+    view.selected = $('#view-pourtoi.on') ? null : nextPendingFrom(view.selected);
     view.navDir = /** @type {-1 | 1} */ (-CAROUSEL_PAST_SIDE);
   }
 }
@@ -320,6 +338,12 @@ function showSelected(mode) {
       : undefined;
   const section = row && row.kind === 'system' && !row.card ? sysSectionOf(row) : null;
   for (const old of main.querySelectorAll('.pt-fr-shown')) if (old !== section) unshowSysSection(/** @type {HTMLElement} */ (old));
+  const held = shownRid(zone);
+  if (row?.kind === 'waiting') {
+    if (held !== row.rid) drawCard(zone, drawable().find((q) => q.request_id === row.rid) || null);
+  } else if (held && !view.leaving && !drawable().some((q) => q.request_id === held)) {
+    drawCard(zone, null);
+  }
   if (!row) {
     for (const old of stage.querySelectorAll(':scope > .pt-fr-past, :scope > .p2-end-card')) old.remove();
     view.endSig = '';
@@ -344,14 +368,6 @@ function showSelected(mode) {
   }
   for (const old of stage.querySelectorAll(':scope > .p2-end-card')) old.remove();
   view.endSig = '';
-  const shown = /** @type {HTMLElement | null} */ ($('.pt-card.above', zone));
-  if (row.rid != null && (row.kind === 'waiting' || (row.kind === 'reminded' && ptState.order.includes(row.rid)))
-    && (ptState.current !== row.rid || Number(shown?.dataset.rid) !== row.rid)) {
-    ptState.current = row.rid;
-    const wasMoving = view.moving;
-    view.moving = true;
-    try { drawCard(zone); } finally { view.moving = wasMoving; }
-  }
   if (section) syncSysNav(section, carouselBounds(view.track, row.key), view.track.length, move, stage, zone);
   const payload = selectedPastPayload(row, view.history, ptState.data?.questions || []);
   syncPastSlot(stage, zone, row, payload);
@@ -441,29 +457,12 @@ export function openRow(key, dir = 0) {
   const fromIdx = view.track.findIndex((r) => r.key === view.selected);
   const toIdx = view.track.findIndex((r) => r.key === row.key);
   view.navDir = dir || (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx ? (toIdx < fromIdx ? -1 : 1) : view.navDir);
-  view.moving = true;
-  try {
-    view.mode = 'decisions'; view.openedHistory = null; view.overviewTarget = null; view.pendingScrollGroup = null;
-    view.selected = row.key;
-    const zone = $('#view-pourtoi .pt-stack');
-    if (row.rid != null && zone && row.kind === 'waiting') { ptState.current = row.rid; drawCard(zone); }
-    update();
-  } finally { view.moving = false; }
-}
-
-function followTop() {
-  const rid = ptState.current;
-  const row = view.rows.find((r) => r.rid === rid);
-  const chosen = view.track.find((r) => r.key === view.selected) || cards.kept(view.selected);
-  const held = !!view.openedHistory || (!!chosen && (chosen.kind === 'past'
-    || isSystemCard(chosen) || (chosen.kind === 'system' && !!chosen.urgent)));
-  if (row && isCarouselPendingKind(row.kind) && !held) view.selected = row.key;
+  view.mode = 'decisions'; view.openedHistory = null; view.overviewTarget = null; view.pendingScrollGroup = null;
+  view.selected = row.key;
   update();
 }
 
-export function followPile() { if (view.stage && !view.moving && !view.leaving) followTop(); }
-
-export function travelPile(/** @type {() => void} */ after) { after(); if (view.stage) followTop(); }
+export function showCurrent() { if (view.stage) update(); }
 
 /** @param {number} step */
 export function move(step) {

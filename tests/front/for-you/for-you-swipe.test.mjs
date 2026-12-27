@@ -105,7 +105,6 @@ test('armSwipe ticks recommended, moves shape, springs back on the last card, ig
     ptState.callbacks.refreshForYou = () => {};
     ptState.done.clear();
     ptState.multi.clear();
-    ptState.current = null;
     ptState.data = {
       questions: [{
         request_id: 910, thread_id: 1, thread_subject: 'T', author_handle: 'a@b',
@@ -119,8 +118,11 @@ test('armSwipe ticks recommended, moves shape, springs back on the last card, ig
     shape.className = 'pt-os';
     const zone = dom.makeEl('div');
     frise.append(shape, zone);
-    drawCard(zone);
+    const steps = [];
+    ptState.callbacks.stepPile = (step) => steps.push(step);
+    drawCard(zone, ptState.data.questions[0]);
     const card = zone.querySelector('.pt-card');
+    zone.querySelector('.pt-actions .pt-g.suiv').setAttribute('disabled', '');
     const optA = card.querySelector('.pt-copt[data-i="0"]');
     const optB = card.querySelector('.pt-copt[data-i="1"]');
     const field = card.querySelector('.pt-text');
@@ -162,7 +164,7 @@ test('armSwipe ticks recommended, moves shape, springs back on the last card, ig
       assert.equal(shape.style.transform, 'translate3d(-12px, 0, 0)');
     });
     assert.equal(card.style.transform, '', 'the card is back in place');
-    assert.equal(ptState.current, 910, 'no other card: the same card stays');
+    assert.equal(zone.querySelector('.pt-card.above'), card, 'no other card: the same card stays');
     assert.equal(zone.querySelector('.pt-swipe-later'), null, 'no Later indicator is drawn');
 
     drag(100, 300, 220, 300, 220, optB, () => {
@@ -177,7 +179,7 @@ test('armSwipe ticks recommended, moves shape, springs back on the last card, ig
 
     drag(220, 300, 100, 300, 100, optA);
     assert.equal(card.style.transform, '', 'a left swipe on the last card springs back');
-    assert.equal(ptState.current, 910);
+    assert.equal(zone.querySelector('.pt-card.above'), card);
     assert.equal(field.value, 'keep these words', 'the draft is kept');
   } finally {
     phone = true; desktop = false;
@@ -222,21 +224,22 @@ test('a left swipe follows the displayed Next: a disabled Next springs the card 
       card.dispatchEvent({ type: 'pointermove', pointerType: 'touch', pointerId: 1, clientX: 100, clientY: 300, target: card });
       card.dispatchEvent({ type: 'pointerup', pointerType: 'touch', pointerId: 1, clientX: 100, clientY: 300, target: card });
     };
-    ptState.current = 921;
-    drawCard(zone);
+    const steps = [];
+    ptState.callbacks.stepPile = (step) => steps.push(step);
+    drawCard(zone, ptState.data.questions[0]);
     const first = zone.querySelector('.pt-card');
     assert.equal(first.dataset.rid, '921');
     assert.equal(zone.querySelector('.pt-actions .pt-g.suiv').getAttribute('disabled'), null, 'Next is enabled with two cards');
     swipeLeft(first);
-    assert.equal(ptState.current, 922, 'an enabled Next: the left swipe goes to the next card');
+    assert.deepEqual(steps, [1], 'an enabled Next: the left swipe goes to the next card');
 
     const zone2 = dom.makeEl('div');
-    drawCard(zone2);
+    drawCard(zone2, ptState.data.questions[1]);
     const last = zone2.querySelector('.pt-card');
     assert.equal(last.dataset.rid, '922');
     zone2.querySelector('.pt-actions .pt-g.suiv').setAttribute('disabled', '');
     swipeLeft(last);
-    assert.equal(ptState.current, 922, 'a disabled Next: the card stays open');
+    assert.deepEqual(steps, [1], 'a disabled Next: the card stays open');
     assert.equal(last.style.transform, '', 'and springs back');
   } finally {
     globalThis.window.matchMedia = prevMatch;
@@ -313,7 +316,6 @@ test('drawn For You screen: a left swipe opens the next card and keeps the draft
     const { ptState, ptSave } = await import('../../../web/js/for-you/for-you-shared.js');
     setCurrent('pourtoi');
     ptState.done.clear();
-    ptState.current = null;
     const q1 = mkQ(801, '01'), q2 = mkQ(802, '05');
     await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [q2, q1], decks: [], threads: [] }));
     const card1 = view.querySelector('.pt-card.above');
@@ -329,11 +331,11 @@ test('drawn For You screen: a left swipe opens the next card and keeps the draft
     await Promise.resolve();
     await Promise.resolve();
     ptSave(801, card1);
-    assert.equal(ptState.current, 802, 'a left swipe opens the next card, as Next does');
+    assert.equal(view.querySelector('.pt-card.above').dataset.rid, '802', 'a left swipe opens the next card, as Next does');
     assert.equal(view.querySelector('.pt-fr-undo-bar'), null, 'no Undo bar any more');
 
     press(view.querySelector('.pt-actions .pt-g.prec'));
-    assert.equal(ptState.current, 801);
+    assert.equal(view.querySelector('.pt-card.above').dataset.rid, '801');
     const back = view.querySelector('.pt-card.above');
     assert.equal(back.querySelector('.pt-copt[data-i="1"]').classList.contains('chosen'), true, 'the choice is kept');
     assert.equal(back.querySelector('.pt-text').value, 'saved words', 'the draft is kept');
@@ -344,7 +346,7 @@ test('drawn For You screen: a left swipe opens the next card and keeps the draft
     last.dispatchEvent({ type: 'pointermove', pointerType: 'touch', pointerId: 1, clientX: 100, clientY: 300, target: last });
     last.dispatchEvent({ type: 'pointerup', pointerType: 'touch', pointerId: 1, clientX: 100, clientY: 300, target: last });
     await Promise.resolve();
-    assert.equal(ptState.current, 801, 'the last card stays open');
+    assert.equal(view.querySelector('.pt-card.above').dataset.rid, '801', 'the last card stays open');
     assert.equal(last.style.transform, '', 'and springs back');
 
     desktop = true; phone = false;

@@ -79,24 +79,6 @@ cas('on equal age, smallest id first; missing timestamp goes first', () => {
   assert.deepEqual(o.map((x) => x.request_id), [9, 5, 7]);
 });
 
-cas('the top card stays as long as it remains to be decided', () => {
-  assert.equal(P.currentItem([3, 1], 1), 1);
-  assert.equal(P.currentItem([3, 1], 8), 3);
-  assert.equal(P.currentItem([], 1), null);
-});
-
-cas('"next" wraps around', () => {
-  assert.equal(P.following([3, 1, 6], 1), 6);
-  assert.equal(P.following([3, 1, 6], 6), 3);
-  assert.equal(P.following([3], 3), 3);
-});
-
-cas('after a withdrawal, the next card takes its place', () => {
-  assert.equal(P.afterWithdrawal([3, 1, 6], 1), 6);
-  assert.equal(P.afterWithdrawal([3, 1, 6], 6), 3);
-  assert.equal(P.afterWithdrawal([3], 3), null);
-});
-
 cas('a still press is a tap', () => {
   assert.equal(P.classifyGesture(3, -4, 5), 'clic');
 });

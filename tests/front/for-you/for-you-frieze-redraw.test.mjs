@@ -62,7 +62,6 @@ test('Piste 2 linear chronological carousel renders peeks, keeps calm end card w
   try {
     const { layout, main, pos, slot } = makeMount();
     ptState.data = { questions: [1, 2, 3, 4].map(q), decks: [] };
-    ptState.order = [4, 3, 2, 1];
     mountFrieze(layout, true);
     await new Promise((r) => setTimeout(r, 10));
     assert.ok(layout.classList.contains('pt-p2'), 'mounts .pt-p2 layout');
@@ -87,7 +86,6 @@ test('Piste 2 linear chronological carousel renders peeks, keeps calm end card w
     forgetFrieze();
 
     ptState.data = { questions: [], decks: [] };
-    ptState.order = [];
     mountFrieze(layout, true);
     await new Promise((r) => setTimeout(r, 10));
     const emptyStage = main.querySelector('.p2-carousel-stage');
@@ -181,8 +179,6 @@ test('ptQuestion long titles receive .pt-fr-long and advice badge moves inline i
   ptState.data = { questions: [q], decks: [] };
   try {
     const { layout, main } = makeMount();
-    ptState.order = [97];
-    ptState.current = 97;
     mountFrieze(layout, true);
     const title = main.querySelector('.p2-card .pt-ctitle');
     assert.ok(title && title.classList.contains('pt-fr-long'));
@@ -191,8 +187,6 @@ test('ptQuestion long titles receive .pt-fr-long and advice badge moves inline i
   } finally {
     forgetFrieze();
     ptState.data = null;
-    ptState.order = [];
-    ptState.current = null;
   }
 });
 
@@ -220,8 +214,6 @@ test('remounting mountFrieze after clear(el) replaces old .pt-stack and stale pe
   try {
     const { view, layout: l1, zone: z1 } = makeMount();
     ptState.data = { questions: [1, 2].map(q), decks: [] };
-    ptState.order = [1, 2];
-    ptState.current = 1;
     mountFrieze(l1, true);
     assert.deepEqual(l1.querySelector('.p2-carousel-stage').querySelectorAll('.pt-stack'), [z1]);
 
@@ -239,18 +231,15 @@ test('remounting mountFrieze after clear(el) replaces old .pt-stack and stale pe
     assert.equal(s2.querySelectorAll('.p2-hist-btn').length, 1);
 
     ptState.data = { questions: [q(2)], decks: [] };
-    ptState.order = [2];
     refreshFrieze();
     assert.deepEqual(stage2.querySelectorAll('.pt-stack'), [z2]);
     assert.equal(p2.textContent, '1 / 1');
     assert.equal(stage2.querySelectorAll('.p2-peek').length, 0);
-    assert.equal(ptState.current, 2);
+    assert.equal(z2.querySelector('.pt-card.above').dataset.rid, '2');
 
     view.replaceChildren();
     const { layout: l3, main: m3, zone: z3 } = buildShell(view);
     ptState.data = { questions: [], decks: [] };
-    ptState.order = [];
-    ptState.current = null;
     mountFrieze(l3, true);
     assert.deepEqual(m3.querySelector('.p2-carousel-stage').querySelectorAll('.pt-stack'), [z3]);
     assert.equal(m3.querySelector('.p2-peeks').children.length, 0);
@@ -260,8 +249,6 @@ test('remounting mountFrieze after clear(el) replaces old .pt-stack and stale pe
   } finally {
     forgetFrieze();
     ptState.data = null;
-    ptState.order = [];
-    ptState.current = null;
   }
 });
 
@@ -293,7 +280,6 @@ test('attachAuxNav preserves .pt-fr-open on pastCard and pastEntryCard (deck) in
   try {
     const { layout, main } = makeMount();
     ptState.data = { questions: [], decks: [] };
-    ptState.order = [];
     mountFrieze(layout, true);
     await new Promise((r) => setTimeout(r, 15));
 
@@ -330,25 +316,19 @@ test('attachAuxNav preserves .pt-fr-open on pastCard and pastEntryCard (deck) in
   }
 });
 
-test('regression #2714: showSelected unhides zone after permission/past even when stackDrawn is guarded and ptState.order was stale', () => {
+test('regression #2714: showSelected unhides zone after permission/past when a question arrives', () => {
   const q = (id) => ({ request_id: id, thread_id: 1, thread_subject: `Fil ${id}`, author_handle: 'a@b', content: `Question ${id}?`, created_at: `2026-12-25T10:${String(id).padStart(2, '0')}:00Z` });
   const permission = { id: 7, type: 'permission_request', tool: 'Bash', command: 'ls', options: ['allow', 'deny'] };
-  const savedStackDrawn = ptState.callbacks.stackDrawn;
   try {
     const { layout, main, zone, pos } = makeMount();
     ptState.data = { questions: [], decks: [], permissions: [permission] };
-    ptState.order = [];
-    ptState.current = null;
     mountFrieze(layout, true);
     main.querySelector('.p2-carousel-stage').isConnected = true;
     assert.equal(zone.hidden, true, 'permission card hides question stack');
     assert.ok(main.querySelector('.pt-fr-perm'));
 
     ptState.sysSettled.add('sys-permission-7');
-    ptState.callbacks.stackDrawn = () => {};
     ptState.data = { questions: [q(42)], decks: [], permissions: [] };
-    ptState.order = [];
-    ptState.current = null;
     refreshFrieze();
 
     assert.equal(zone.hidden, false, 'waiting question unhides .pt-stack');
@@ -358,11 +338,8 @@ test('regression #2714: showSelected unhides zone after permission/past even whe
     assert.ok(card && card.dataset.rid === '42', 'renders and dresses waiting question');
   } finally {
     ptState.sysSettled.clear();
-    ptState.callbacks.stackDrawn = savedStackDrawn;
     forgetFrieze();
     ptState.data = null;
-    ptState.order = [];
-    ptState.current = null;
   }
 });
 
@@ -371,8 +348,6 @@ test('regression #2714: leaveFor flushes stale updates when target vanishes duri
   try {
     const { layout, main, zone, pos } = makeMount();
     ptState.data = { questions: [q(1), q(2)], decks: [] };
-    ptState.order = [2, 1];
-    ptState.current = 1;
     mountFrieze(layout, true);
     const stage = main.querySelector('.p2-carousel-stage');
     stage.isConnected = true;
@@ -394,8 +369,6 @@ test('regression #2714: leaveFor flushes stale updates when target vanishes duri
 
     leaveFor('q3', 60);
     ptState.data = { questions: [q(4)], decks: [] };
-    ptState.order = [4];
-    ptState.current = 4;
     mountFrieze(layout, true);
     assert.equal(pos.textContent, '1 / 1');
     const remounted = zone.querySelector('.pt-card.above.p2-card');
@@ -403,8 +376,6 @@ test('regression #2714: leaveFor flushes stale updates when target vanishes duri
   } finally {
     forgetFrieze();
     ptState.data = null;
-    ptState.order = [];
-    ptState.current = null;
   }
 });
 
@@ -425,8 +396,6 @@ test('the card room is measured again when the quota ribbon arrives, and the car
     : s === '#forfaits' ? ribbon : s === '#view-pourtoi.on' ? view : baseQuery(s));
   try {
     ptState.data = { questions: [q(1)], decks: [] };
-    ptState.order = [1];
-    ptState.current = 1;
     mountFrieze(layout, true);
     await new Promise((r) => setTimeout(r, 10));
     const stage = main.querySelector('.p2-carousel-stage');
@@ -464,8 +433,6 @@ test('the card room is measured again when the quota ribbon arrives, and the car
     globalThis.document.querySelector = baseQuery;
     forgetFrieze();
     ptState.data = null;
-    ptState.order = [];
-    ptState.current = null;
   }
 });
 
@@ -495,8 +462,6 @@ test('shortcuts, 3-section overview, reminded opening, and followingRow at track
       entries: [], refs: {}, next_cursor: null, previous_cursor: null,
     }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     ptState.data = { questions: [q(1), q(2), q(3)], decks: [] };
-    ptState.order = [1, 2, 3];
-    ptState.current = 1;
     mountFrieze(layout, true);
     await new Promise((r) => setTimeout(r, 50));
 
@@ -506,7 +471,7 @@ test('shortcuts, 3-section overview, reminded opening, and followingRow at track
     assert.ok(asideBtn && !asideBtn.hidden, 'Set aside shortcut visible when pendingCount > 0');
     assert.equal(asideBtn.textContent, 'Set aside (1)', 'only the reminded card is set aside');
     assert.equal(pos.hidden, false);
-    assert.equal(pos.textContent, '3 / 3');
+    assert.equal(pos.textContent, '1 / 3');
 
     openRow('q1');
     assert.equal(followingRow(1), 'q2', 'answering/deferring lands on the next unanswered card');
@@ -540,7 +505,6 @@ test('shortcuts, 3-section overview, reminded opening, and followingRow at track
       questions: [q(1)], decks: [],
       permissions: [{ id: 7, type: 'permission_request', tool: 'Bash', command: 'ls', options: ['allow', 'deny'] }],
     };
-    ptState.order = [1];
     refreshFrieze();
     openRow('q1');
     assert.equal(followingRow(1), 'sys-permission-7', 'followingRow at track end falls back to remaining system/permission card');
@@ -550,8 +514,6 @@ test('shortcuts, 3-section overview, reminded opening, and followingRow at track
     globalThis.localStorage = savedStorage;
     forgetFrieze();
     ptState.data = null;
-    ptState.order = [];
-    ptState.current = null;
   }
 });
 
@@ -563,29 +525,21 @@ test('returning to For You opens a remind_back card that arrived in background w
   try {
     const { layout, zone } = makeMount();
     ptState.data = { questions: [q(1), q(2)], decks: [] };
-    ptState.order = [2, 1];
-    ptState.current = 1;
     mountFrieze(layout, true);
     openRow('q2');
     assert.equal(zone.querySelector('.pt-card.above.p2-card')?.dataset.rid, '2');
 
     ptState.data = { questions: [q(1), q(2), q(3, { remind_back: true })], decks: [] };
-    ptState.order = [3, 2, 1];
     const next = makeMount();
     mountFrieze(next.layout, true);
-    assert.equal(ptState.current, 3);
-    assert.equal(next.zone.querySelector('.pt-card.above.p2-card')?.dataset.rid, '3');
+        assert.equal(next.zone.querySelector('.pt-card.above.p2-card')?.dataset.rid, '3');
 
     ptState.data = { questions: [q(1), q(2)], decks: [] };
-    ptState.order = [2, 1];
     const away = makeMount();
     mountFrieze(away.layout, true);
-    assert.equal(ptState.current, 1);
-    assert.equal(away.zone.querySelector('.pt-card.above.p2-card')?.dataset.rid, '1');
+        assert.equal(away.zone.querySelector('.pt-card.above.p2-card')?.dataset.rid, '1');
   } finally {
     forgetFrieze();
     ptState.data = null;
-    ptState.order = [];
-    ptState.current = null;
   }
 });

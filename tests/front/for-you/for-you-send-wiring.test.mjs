@@ -32,7 +32,6 @@ async function modules() {
   ptState.failed.clear();
   ptState.inFlight.clear();
   ptState.sends.clear();
-  ptState.current = null;
   Object.assign(ptState.callbacks, { ptQuestion, ptWithdrawnHere: (rid) => ptState.done.add(rid),
     followingRow: () => null, leaveFor: () => {} });
   return { ptState, ptQuestion, drawCard };
@@ -88,17 +87,17 @@ test('"Next" and a failed card go through the frieze and its label; no Later con
   const { dom, restore } = installDom();
   try {
     const { ptState, drawCard } = await modules();
-    const opened = [];
-    Object.assign(ptState.callbacks, { followingRow: (rid) => `q${rid + 1}`, leaveFor: (key) => opened.push(key) });
+    const steps = [];
+    Object.assign(ptState.callbacks, { stepPile: (step) => steps.push(step) });
     ptState.data = { questions: [question, { ...question, request_id: 42 }] };
     ptState.failed.set(42, { kind: 'not_sent', error: null });
     const zone = dom.makeEl('div');
-    drawCard(zone);
+    drawCard(zone, ptState.data.questions[1]);
     const card = zone.querySelector('.pt-card.above');
     assert.equal(card.querySelector('.pt-reply .btn.primary span').textContent, 'Retry');
     assert.equal(zone.querySelector('.pt-g.tard'), null, 'no Later button');
     press(zone.querySelector('.pt-g.suiv'));
-    assert.deepEqual(opened, [`q${ptState.current + 1}`]);
+    assert.deepEqual(steps, [1], 'Next walks the carousel track');
   } finally { restore(); }
 });
 

@@ -222,36 +222,6 @@ export function stackOrder(questions, newestFirst = false) {
 }
 
 /**
- * @param {number[]} ids
- * @param {number | null | undefined} before
- */
-export function currentItem(ids, before) {
-  if (before != null && ids.includes(before)) return before;
-  return ids.length ? ids[0] : null;
-}
-
-/**
- * @param {number[]} ids
- * @param {number} id
- */
-export function following(ids, id) {
-  const i = ids.indexOf(id);
-  if (i < 0) return ids.length ? ids[0] : null;
-  return ids[(i + 1) % ids.length];
-}
-
-/**
- * @param {number[]} ids
- * @param {number} id
- */
-export function afterWithdrawal(ids, id) {
-  const remainder = ids.filter((x) => x !== id);
-  if (!remainder.length) return null;
-  const i = ids.indexOf(id);
-  return i >= 0 && i < remainder.length ? remainder[i] : remainder[0];
-}
-
-/**
  * @param {{ checked?: boolean, multi?: boolean, index?: number, recommended?: boolean }} [opts]
  * @returns {{ chosen: boolean, checked: boolean, keyText: string, ariaPressed: string, titleKey: string }}
  */
