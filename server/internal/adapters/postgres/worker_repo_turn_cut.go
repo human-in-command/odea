@@ -29,9 +29,14 @@ func (r *WorkerRepo) ListLineageLeftAccounts(ctx context.Context, sessionID int6
 		    WHERE h.parameters->>'credit_switch' = 'true'
 		      AND h.requested_at > $2
 		)
-		SELECT s.tool_account_id, c.at
+		SELECT s.tool_account_id, c.at,
+		       COALESCE(s.model, ''),
+		       COALESCE(NULLIF(s.adapter, ''), a.agent_type, ''),
+		       COALESCE(ta.provider, '')
 		FROM chain c
 		JOIN sessions s ON s.id = c.id
+		LEFT JOIN agents a ON a.id = s.agent_id
+		LEFT JOIN tool_accounts ta ON ta.id = s.tool_account_id
 		WHERE s.tool_account_id IS NOT NULL
 	`, sessionID, since.UTC())
 	if err != nil {
@@ -41,7 +46,7 @@ func (r *WorkerRepo) ListLineageLeftAccounts(ctx context.Context, sessionID int6
 	var out []domain.LeftAccount
 	for rows.Next() {
 		var l domain.LeftAccount
-		if err := rows.Scan(&l.AccountID, &l.LeftAt); err != nil {
+		if err := rows.Scan(&l.AccountID, &l.LeftAt, &l.Model, &l.Tool, &l.Provider); err != nil {
 			return nil, fmt.Errorf("scan lineage left account: %w", err)
 		}
 		l.LeftAt = l.LeftAt.UTC()

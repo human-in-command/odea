@@ -40,7 +40,7 @@ func TestCreditTargets(t *testing.T) {
 			if tc.mutate != nil {
 				tc.mutate(accounts, insts)
 			}
-			targets := NewCreditTargets(accounts, insts, tc.source, tc.tried, NewCreditBoard(accounts, nil, tc.outcomes, now), now)
+			targets := NewCreditTargets(accounts, insts, tc.source, nil, UnavailableCauseExhausted, tc.tried, NewCreditBoard(accounts, nil, tc.outcomes, now), now)
 			if got := targets.Serves(targets.Installations[0], router); got != tc.want {
 				t.Fatalf("another account of the provider can serve = %v, want %v", got, tc.want)
 			}
@@ -66,9 +66,103 @@ func TestCreditTargetsOfAnInstallationWithoutLinks(t *testing.T) {
 		{ID: 1, MachineID: 5, Tool: "opencode", ToolAccountID: idPtr(accountA)},
 		{ID: 2, MachineID: 5, Tool: "pi", ToolAccountID: idPtr(accountB)},
 	}
-	targets := NewCreditTargets(accounts, insts, SessionCreditAccount{accountA, "openrouter", CreditBasisAccount}, nil, NewCreditBoard(accounts, nil, nil, now), now)
+	targets := NewCreditTargets(accounts, insts, SessionCreditAccount{accountA, "openrouter", CreditBasisAccount}, nil, UnavailableCauseExhausted, nil, NewCreditBoard(accounts, nil, nil, now), now)
 	model := AvailableModel{ID: "m", Account: "openrouter"}
 	if targets.Serves(targets.Installations[0], model) || !targets.Serves(targets.Installations[1], model) {
 		t.Fatal("want the installation of B as the only target")
 	}
+}
+
+func TestCreditTargetsScopedExclusion(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	googID := int64(10)
+	fromGoogle := SessionCreditAccount{googID, "google", CreditBasisAccount}
+	claudeOnGoogle := AvailableModel{ID: "claude-opus-5-5", Tool: "gemini", Account: "google"}
+	geminiOnGoogle := AvailableModel{ID: "gemini-4-hydrogen-medium", Tool: "gemini", Account: "google"}
+	unknownOnGoogle := AvailableModel{ID: "", Tool: "gemini", Account: "google"}
+	claudeScopes := ScopesForModel("gemini", "claude-opus-5-5", "google")
+
+	baseAccounts := func() []ToolAccount {
+		return []ToolAccount{{ID: googID, Provider: "google"}}
+	}
+	baseInsts := func() []Installation {
+		return []Installation{{ID: 1, MachineID: 5, Tool: "gemini", ToolAccountID: &googID}}
+	}
+
+	t.Run("exhausted scope excludes same scope and unknown scope but allows healthy scope on same account", func(t *testing.T) {
+		targets := NewCreditTargets(baseAccounts(), baseInsts(), fromGoogle, claudeScopes, UnavailableCauseExhausted, nil, NewCreditBoard(baseAccounts(), nil, nil, now), now)
+		if targets.Serves(targets.Installations[0], claudeOnGoogle) {
+			t.Fatal("same excluded scope must be refused")
+		}
+		if targets.Serves(targets.Installations[0], unknownOnGoogle) {
+			t.Fatal("unknown/empty scope must be refused when account has excluded scopes")
+		}
+		if !targets.Serves(targets.Installations[0], geminiOnGoogle) {
+			t.Fatal("disjoint healthy scope on same account must be allowed")
+		}
+		if got := targets.AccountsForModel(targets.Installations[0], claudeOnGoogle); len(got) != 0 {
+			t.Fatalf("AccountsForModel for excluded scope = %v, want empty", got)
+		}
+		if got := targets.AccountsForModel(targets.Installations[0], geminiOnGoogle); len(got) != 1 || got[0].ID != googID {
+			t.Fatalf("AccountsForModel for healthy scope = %v, want [%d]", got, googID)
+		}
+	})
+
+	t.Run("turn cut excludes only its scope", func(t *testing.T) {
+		targets := NewCreditTargets(baseAccounts(), baseInsts(), fromGoogle, claudeScopes, UnavailableCauseTurnCut, nil, NewCreditBoard(baseAccounts(), nil, nil, now), now)
+		if targets.Serves(targets.Installations[0], claudeOnGoogle) || !targets.Serves(targets.Installations[0], geminiOnGoogle) {
+			t.Fatal("turn cut must exclude only the cut scope")
+		}
+	})
+
+	t.Run("whole-account exclusion on suspended, failing, manual, quota-paused, unknown-scope, or tried without model", func(t *testing.T) {
+		for _, tc := range []struct {
+			name     string
+			cause    UnavailableCause
+			scopes   []string
+			tried    []TriedAttempt
+			mutate   func([]ToolAccount)
+			outcomes []ProviderLaunchOutcome
+		}{
+			{name: "suspended cause", cause: UnavailableCauseSuspended, scopes: claudeScopes},
+			{name: "launch failures cause", cause: UnavailableCauseLaunchFailures, scopes: claudeScopes},
+			{name: "empty source scopes", cause: UnavailableCauseExhausted, scopes: nil},
+			{name: "account-wide only scope", cause: UnavailableCauseExhausted, scopes: []string{""}},
+			{name: "account suspended", cause: UnavailableCauseExhausted, scopes: claudeScopes, mutate: func(a []ToolAccount) { a[0].Suspended = true }},
+			{name: "account manual only", cause: UnavailableCauseExhausted, scopes: claudeScopes, mutate: func(a []ToolAccount) { a[0].ManualOnly = true }},
+			{name: "account quota paused", cause: UnavailableCauseExhausted, scopes: claudeScopes, mutate: func(a []ToolAccount) {
+				a[0].BillingTier = BillingTierFree
+				a[0].Capabilities = WriteAccountBackoff(nil, &AccountBackoff{N: 1, Until: now.Add(time.Hour)})
+			}},
+			{name: "account failing", cause: UnavailableCauseExhausted, scopes: claudeScopes, outcomes: failedLaunches(LaunchFailureThreshold, "google", googID, now)},
+			{name: "tried without model", cause: UnavailableCauseExhausted, scopes: claudeScopes, tried: []TriedAttempt{{Account: googID}}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				accs := baseAccounts()
+				if tc.mutate != nil {
+					tc.mutate(accs)
+				}
+				targets := NewCreditTargets(accs, baseInsts(), fromGoogle, tc.scopes, tc.cause, tc.tried, NewCreditBoard(accs, nil, tc.outcomes, now), now)
+				if targets.Serves(targets.Installations[0], geminiOnGoogle) {
+					t.Fatal("whole-account exclusion must refuse all scopes on the account")
+				}
+			})
+		}
+	})
+
+	t.Run("tried with model excludes only its scope on that account", func(t *testing.T) {
+		targets := NewCreditTargets(
+			baseAccounts(), baseInsts(),
+			SessionCreditAccount{99, "anthropic", CreditBasisAccount},
+			nil, UnavailableCauseExhausted,
+			[]TriedAttempt{{Account: googID, Model: "claude-opus-5-5"}},
+			NewCreditBoard(baseAccounts(), nil, nil, now), now,
+		)
+		if targets.Serves(targets.Installations[0], claudeOnGoogle) {
+			t.Fatal("scope of tried model must be excluded")
+		}
+		if !targets.Serves(targets.Installations[0], geminiOnGoogle) {
+			t.Fatal("other healthy scope on same account must remain available")
+		}
+	})
 }

@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // A turn cut by a usage limit leaves unfinished work. The session carries that fact
 // (a failed turn of kind quota, reported by its connector) until a turn ends
@@ -73,11 +76,14 @@ func DecideTurnCut(waitUntil *time.Time, limitOn bool, resetsAt *time.Time, now 
 type LeftAccount struct {
 	AccountID int64
 	LeftAt    time.Time
+	Model     string
+	Tool      string
+	Provider  string
 }
 
 // LeftAccountsTried turns the accounts the lineage left in the last
-// LineageLeftWindow into excluded targets, whole accounts: the session never goes
-// back to one of them, however many accounts it has left. After the window an
+// LineageLeftWindow into excluded targets: only the left model/scope when known
+// and scoped, or the whole account when unknown or unscoped. After the window an
 // account serves again.
 func LeftAccountsTried(left []LeftAccount, now time.Time) []TriedAttempt {
 	var out []TriedAttempt
@@ -85,7 +91,12 @@ func LeftAccountsTried(left []LeftAccount, now time.Time) []TriedAttempt {
 		if l.AccountID <= 0 || l.LeftAt.After(now) || now.Sub(l.LeftAt) >= LineageLeftWindow {
 			continue
 		}
-		out = append(out, TriedAttempt{Account: l.AccountID})
+		attempt := TriedAttempt{Account: l.AccountID}
+		if model := strings.TrimSpace(l.Model); model != "" && !IsToolOwnPick(model) &&
+			len(nonEmptyScopes(ScopesForModel(l.Tool, model, l.Provider))) > 0 {
+			attempt.Model = model
+		}
+		out = append(out, attempt)
 	}
 	return out
 }

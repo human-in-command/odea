@@ -99,6 +99,14 @@ func TestLeftAccountsTriedHoldsTheLastDayOnly(t *testing.T) {
 	if n := len(LeftAccountsTried(many, now)); n != 6 {
 		t.Fatalf("got %d excluded, want 6", n)
 	}
+	scoped := LeftAccountsTried([]LeftAccount{
+		{AccountID: 1, LeftAt: now.Add(-time.Hour), Model: "claude-opus-5-5", Tool: "gemini", Provider: "google"},
+		{AccountID: 2, LeftAt: now.Add(-time.Hour), Model: "glm-5.3", Tool: "zcode", Provider: "zai"},
+		{AccountID: 3, LeftAt: now.Add(-time.Hour), Model: "", Tool: "gemini", Provider: "google"},
+	}, now)
+	if len(scoped) != 3 || scoped[0].Model != "claude-opus-5-5" || scoped[1].Model != "" || scoped[2].Model != "" {
+		t.Fatalf("scoped LeftAccountsTried = %+v, want model kept only for scoped google model", scoped)
+	}
 }
 
 func TestTurnCutAwaitsSession(t *testing.T) {

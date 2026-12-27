@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Where a session of the failover may go, account by account. Another account of
 // the provider the session leaves is a subscription like any other: it is judged on
@@ -20,39 +23,29 @@ type CreditTargets struct {
 	// partial are the providers that keep some accounts and lose others.
 	partial map[string]bool
 	// excluded are the accounts that cannot take the session.
-	excluded map[int64]bool
+	excluded       map[int64]bool
+	excludedScopes map[int64]map[string]bool
+	partialScope   map[string]bool
 	// failing are the installations every launch of which fails.
 	failing map[int64]bool
 }
 
-// NewCreditTargets keeps, on one machine, what can take a session judged on source:
-// not its own account, nor a suspended one, nor one whose launches fail, nor an
-// account of the same provider its lineage already left (tried). When the account of
-// the session is unknown, its whole provider is left out.
-func NewCreditTargets(accounts []ToolAccount, machine []Installation, source SessionCreditAccount, tried []TriedAttempt, board CreditBoard, now time.Time) CreditTargets {
-	t := CreditTargets{out: make(map[string]bool), partial: make(map[string]bool), excluded: make(map[int64]bool), failing: make(map[int64]bool)}
+// NewCreditTargets keeps, on one machine, what can take a session judged on source.
+func NewCreditTargets(accounts []ToolAccount, machine []Installation, source SessionCreditAccount, sourceScopes []string, cause UnavailableCause, tried []TriedAttempt, board CreditBoard, now time.Time) CreditTargets {
+	t := CreditTargets{
+		out:            make(map[string]bool),
+		partial:        make(map[string]bool),
+		excluded:       make(map[int64]bool),
+		excludedScopes: make(map[int64]map[string]bool),
+		partialScope:   make(map[string]bool),
+		failing:        make(map[int64]bool),
+	}
 	sourceProv := canonicalProvider(source.Provider)
 	if source.Basis != CreditBasisAccount {
 		t.out[sourceProv] = true
 	}
-	left := make(map[int64]bool)
-	for _, a := range tried {
-		left[a.Account] = left[a.Account] || a.Model == ""
-	}
-	suspensions := ReadSuspensions(accounts)
-	total, failing := make(map[string]int), make(map[string]bool)
-	for _, acc := range accounts {
-		prov := canonicalProvider(acc.Provider)
-		total[prov]++
-		fails := board.byAccount[acc.ID].Failing
-		failing[prov] = failing[prov] || fails
-		// Beside the account the session leaves, only one Odea may pick by itself
-		// counts: otherwise it would keep the healthy ones of its provider out.
-		setAside := prov == sourceProv && (acc.ManualOnly || left[acc.ID] || accountQuotaPaused(acc, now))
-		if (source.Basis == CreditBasisAccount && acc.ID == source.AccountID) || fails || suspensions.Account(acc.ID) || setAside {
-			t.excluded[acc.ID] = true
-		}
-	}
+	left := t.applyTriedAttempts(accounts, tried)
+	total, failing := t.excludeUnavailableAccounts(accounts, source, nonEmptyScopes(sourceScopes), cause, left, board, now)
 	for prov, state := range board.byProvider {
 		// Failures no account explains: any of them may be the one that fails.
 		if state.Failing && !failing[prov] {
@@ -72,6 +65,54 @@ func NewCreditTargets(accounts []ToolAccount, machine []Installation, source Ses
 		t.Installations = append(t.Installations, t.withoutExcluded(inst))
 	}
 	return t
+}
+
+func (t *CreditTargets) applyTriedAttempts(accounts []ToolAccount, tried []TriedAttempt) map[int64]bool {
+	byID := indexToolAccounts(accounts)
+	left := make(map[int64]bool)
+	for _, a := range tried {
+		if a.Model == "" {
+			left[a.Account] = true
+			continue
+		}
+		if acc, ok := byID[a.Account]; ok {
+			t.addExcludedScopes(a.Account, acc.Provider, ScopesForModel("", a.Model, acc.Provider))
+		}
+	}
+	return left
+}
+
+func (t *CreditTargets) excludeUnavailableAccounts(
+	accounts []ToolAccount,
+	source SessionCreditAccount,
+	nonEmptySource []string,
+	cause UnavailableCause,
+	left map[int64]bool,
+	board CreditBoard,
+	now time.Time,
+) (map[string]int, map[string]bool) {
+	sourceProv := canonicalProvider(source.Provider)
+	scopedSource := source.Basis == CreditBasisAccount &&
+		(cause == UnavailableCauseExhausted || cause == UnavailableCauseTurnCut) &&
+		len(nonEmptySource) > 0
+	suspensions := ReadSuspensions(accounts)
+	total, failing := make(map[string]int), make(map[string]bool)
+	for _, acc := range accounts {
+		prov := canonicalProvider(acc.Provider)
+		total[prov]++
+		fails := board.byAccount[acc.ID].Failing
+		failing[prov] = failing[prov] || fails
+		// Beside the account the session leaves, only one Odea may pick by itself
+		// counts: otherwise it would keep the healthy ones of its provider out.
+		setAside := prov == sourceProv && (acc.ManualOnly || left[acc.ID] || accountQuotaPaused(acc, now))
+		leavingSource := source.Basis == CreditBasisAccount && acc.ID == source.AccountID
+		if (leavingSource && !scopedSource) || fails || suspensions.Account(acc.ID) || setAside {
+			t.excluded[acc.ID] = true
+		} else if leavingSource && scopedSource {
+			t.addExcludedScopes(acc.ID, acc.Provider, nonEmptySource)
+		}
+	}
+	return total, failing
 }
 
 // keepReachable sorts the providers that lose an account: the accounts they keep
@@ -161,17 +202,32 @@ func (t *CreditTargets) Serves(inst Installation, m AvailableModel) bool {
 	if t.out[prov] || t.failing[inst.ID] {
 		return false
 	}
-	if !t.partial[prov] {
+	if !t.partial[prov] && !t.partialScope[prov] {
 		return true
 	}
 	byID := indexToolAccounts(t.Accounts)
 	if len(inst.Accounts) == 0 {
-		return inst.ToolAccountID != nil && !t.excluded[*inst.ToolAccountID] &&
-			canonicalProvider(byID[*inst.ToolAccountID].Provider) == prov
+		if inst.ToolAccountID != nil {
+			return !t.excluded[*inst.ToolAccountID] &&
+				canonicalProvider(byID[*inst.ToolAccountID].Provider) == prov &&
+				t.scopeAllowed(*inst.ToolAccountID, m)
+		}
+		if t.partial[prov] {
+			return false
+		}
+		for _, acc := range t.Accounts {
+			if !t.excluded[acc.ID] && canonicalProvider(acc.Provider) == prov && t.scopeAllowed(acc.ID, m) {
+				return true
+			}
+		}
+		return false
 	}
 	for _, ia := range inst.Accounts {
 		acc, ok := byID[ia.ToolAccountID]
 		if !ok || t.excluded[ia.ToolAccountID] || canonicalProvider(acc.Provider) != prov {
+			continue
+		}
+		if !t.scopeAllowed(ia.ToolAccountID, m) {
 			continue
 		}
 		ids := ExtractDeclaredModelIDsFromArray(ia.Models)
@@ -197,6 +253,71 @@ func (t *CreditTargets) AccountsFor(inst Installation, provider string) []ToolAc
 	for _, acc := range t.Accounts {
 		if canonicalProvider(acc.Provider) != prov || acc.ID == *inst.ToolAccountID {
 			out = append(out, acc)
+		}
+	}
+	return out
+}
+
+func (t *CreditTargets) AccountsForModel(inst Installation, m AvailableModel) []ToolAccount {
+	accounts := t.AccountsFor(inst, m.Account)
+	prov := canonicalProvider(m.Account)
+	if !t.partialScope[prov] {
+		return accounts
+	}
+	out := make([]ToolAccount, 0, len(accounts))
+	for _, acc := range accounts {
+		if canonicalProvider(acc.Provider) == prov && !t.scopeAllowed(acc.ID, m) {
+			continue
+		}
+		out = append(out, acc)
+	}
+	return out
+}
+
+func (t *CreditTargets) addExcludedScopes(accountID int64, provider string, scopes []string) {
+	nonEmpty := nonEmptyScopes(scopes)
+	if len(nonEmpty) == 0 {
+		return
+	}
+	if t.excludedScopes[accountID] == nil {
+		t.excludedScopes[accountID] = make(map[string]bool)
+	}
+	for _, s := range nonEmpty {
+		t.excludedScopes[accountID][s] = true
+	}
+	if prov := canonicalProvider(provider); prov != "" {
+		t.partialScope[prov] = true
+	}
+}
+
+func (t *CreditTargets) scopeAllowed(accountID int64, m AvailableModel) bool {
+	excluded := t.excludedScopes[accountID]
+	if len(excluded) == 0 {
+		return true
+	}
+	if strings.TrimSpace(m.ID) == "" || IsToolOwnPick(m.ID) {
+		return false
+	}
+	scopes := nonEmptyScopes(m.Scopes)
+	if len(scopes) == 0 {
+		scopes = nonEmptyScopes(ScopesForModel(m.Tool, m.ID, m.Account))
+	}
+	if len(scopes) == 0 {
+		return false
+	}
+	for _, s := range scopes {
+		if excluded[s] {
+			return false
+		}
+	}
+	return true
+}
+
+func nonEmptyScopes(scopes []string) []string {
+	var out []string
+	for _, s := range scopes {
+		if norm := strings.ToLower(strings.TrimSpace(s)); norm != "" {
+			out = append(out, norm)
 		}
 	}
 	return out
