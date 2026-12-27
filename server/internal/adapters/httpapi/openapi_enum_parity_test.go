@@ -163,6 +163,10 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "window", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllUsageWindowNames())}},
 		{property: "cache_write_measure", exact: true, minEnums: 5, lists: []map[string]bool{valuesOf(apiv3.AllMeasureStates()), screenMeasures}},
 		{property: "requests_measure", exact: true, minEnums: 6, lists: []map[string]bool{valuesOf(apiv3.AllMeasureStates()), screenMeasures}},
+		{property: "source", minEnums: 3, closedUniverse: true, lists: []map[string]bool{
+			valuesOf(apiv3.AllCapabilitiesSources()), valuesOf(apiv3.AllWakeupSources()),
+			valuesOf(domain.AllLevelSlotSources()),
+		}},
 		{property: "reliability", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(apiv3.AllQuotaReliabilities())}},
 		{property: "mode", minEnums: 1, lists: []map[string]bool{
 			valuesOf(domain.AllSessionEndModes()),
