@@ -147,15 +147,15 @@ func (a Arbiter) EvaluateLevelCandidatesWithCatalog(
 	}
 	winners := a.LevelWinners(eligible)
 	kept, next := out[:0], 0
-	for _, c := range out {
-		if c.Eligible {
+	for _, candidate := range out {
+		if candidate.Eligible {
 			won := servesLevel(winners[next], LevelOfRank(rank))
 			next++
 			if !won {
 				continue
 			}
 		}
-		kept = append(kept, c)
+		kept = append(kept, candidate)
 	}
 	out = kept
 	sort.SliceStable(out, func(i, j int) bool {
