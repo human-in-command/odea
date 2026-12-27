@@ -70,3 +70,11 @@ export function syncSysNav(section, bounds, trackLen, onMove, stage, zone) {
     h('button', { class: 'pt-g suiv', type: 'button', disabled: !bounds.hasNext || null, onclick: () => onMove(1) },
       h('span', { text: t('pt.next_card') }))));
 }
+
+/** @param {HTMLElement | null | undefined} stage */
+export function restoreSysSections(stage) {
+  if (!stage) return;
+  for (const node of [...stage.children]) {
+    if (node.classList.contains('pt-fr-shown')) unshowSysSection(/** @type {HTMLElement} */ (node));
+  }
+}

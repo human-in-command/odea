@@ -31,6 +31,7 @@ import { createHeldPaint } from './for-you-paint-pure.js';
 import { createForYouRefreshCoalescer } from './for-you-refresh-pure.js';
 import { afterCard, drawCard } from './for-you-card.js';
 import { followPile, travelPile, followingRow, leaveFor, deferLeave, settleQuestion, offerLaterUndo, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle, move } from './for-you-frieze.js';
+import { restoreSysSections } from './for-you-sys.js';
 import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
 import {
@@ -442,12 +443,13 @@ function renderForYou(/** @type {boolean} */ navigation, /** @type {{top: string
     const byChild = (/** @type {string} */ cls) => /** @type {HTMLElement | undefined} */ (
       [...existingMain.children].find((c) => c.classList.contains(cls))) || null;
     ptState.sigRendered = shares || ptParts();
-    const { nq, beforeZone, afterZone } = buildMainSections(data, existingMain);
-    existingLayout.classList.toggle('with-q', !!nq);
-    existingMain.className = 'pt-main' + (data.guide ? ' welcomed' : '');
     const existingHeadBar = byChild('pt-fr-head-bar');
     const existingStage = byChild('p2-carousel-stage');
     const existingHistory = byChild('p2-history-panel');
+    restoreSysSections(existingStage);
+    const { nq, beforeZone, afterZone } = buildMainSections(data, existingMain);
+    existingLayout.classList.toggle('with-q', !!nq);
+    existingMain.className = 'pt-main' + (data.guide ? ' welcomed' : '');
     place(existingMain, [...beforeZone, existingHeadBar, existingStage, existingHistory, ...afterZone]);
     drawCardForRender(existingZone);
     refreshFrieze();
