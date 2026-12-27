@@ -707,7 +707,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 
 	// --- Suspending a provider holds messages for its open sessions (#176) ---
 	t.Run("SuspensionHoldsDelivery", func(t *testing.T) {
-		var agID, authorID, thID, accountID, sessID int64
+		var agID, authorID, thID, accountID, siblingID, sessID int64
 		scan := func(dst *int64, query string, args ...any) {
 			t.Helper()
 			if err := pool.QueryRow(ctx, query, args...).Scan(dst); err != nil {
@@ -737,9 +737,12 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 			INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member')
 		`, thID, agID, sessID)
 		scan(&accountID, `
+			SELECT id FROM tool_accounts WHERE owner_user_id = $1 AND key = 'google:hygiene-test'
+		`, ownerUserID)
+		scan(&siblingID, `
 			INSERT INTO tool_accounts (owner_user_id, provider, label, type, key)
-			VALUES ($1, 'google', 'Google', 'subscription', 'google:susp')
-			ON CONFLICT DO NOTHING RETURNING id
+			VALUES ($1, 'google', 'Google Alt', 'subscription', 'google:susp')
+			RETURNING id
 		`, ownerUserID)
 		exec(`
 			INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
@@ -747,9 +750,9 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		`, thID, ownerUserID, authorID, clk.Current.Add(time.Minute))
 
 		orchRepo := postgres.NewOrchestrationRepo(pool)
-		suspend := func(on bool) {
+		suspend := func(id int64, on bool) {
 			t.Helper()
-			resp, raw := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/tool-accounts/%d/suspended", accountID),
+			resp, raw := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/tool-accounts/%d/suspended", id),
 				map[string]any{"suspended": on}, opHeaders)
 			if resp.StatusCode != http.StatusOK {
 				t.Fatalf("suspended=%v status=%d: %s", on, resp.StatusCode, string(raw))
@@ -785,20 +788,23 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		}
 
 		check("active", false)
+		suspend(siblingID, true)
+		check("sibling suspended", false)
+		suspend(siblingID, false)
 		// A suspension made before the rule, and suspending again on top of it.
 		exec(`
 			INSERT INTO tool_account_choices (tool_account_id, kind, state, decided_by) VALUES ($1, 'suspended', 'confirmed', 'owner')
 		`, accountID)
 		check("suspended before the rule", false)
-		suspend(true)
+		suspend(accountID, true)
 		check("suspended again", false)
-		suspend(false)
+		suspend(accountID, false)
 		check("resumed", false)
-		suspend(true)
+		suspend(accountID, true)
 		check("suspended", true)
-		suspend(true)
+		suspend(accountID, true)
 		check("suspended twice", true)
-		suspend(false)
+		suspend(accountID, false)
 		check("resumed at last", false)
 	})
 }
