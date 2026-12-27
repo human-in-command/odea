@@ -23,11 +23,17 @@ type CreditTargets struct {
 	// partial are the providers that keep some accounts and lose others.
 	partial map[string]bool
 	// excluded are the accounts that cannot take the session.
-	excluded       map[int64]bool
-	excludedScopes map[int64]map[string]bool
-	partialScope   map[string]bool
+	excluded map[int64]bool
+	// excludedQuotas are the quotas one account refuses, each with its provider.
+	excludedQuotas map[quotaPoolKey]string
 	// failing are the installations every launch of which fails.
 	failing map[int64]bool
+}
+
+type quotaPoolKey struct {
+	accountID int64
+	quotaKey  string
+	sublimit  string
 }
 
 // NewCreditTargets keeps, on one machine, what can take a session judged on source.
@@ -38,8 +44,7 @@ func NewCreditTargets(accounts []ToolAccount, machine []Installation, source Ses
 		out:            make(map[string]bool),
 		partial:        make(map[string]bool),
 		excluded:       make(map[int64]bool),
-		excludedScopes: make(map[int64]map[string]bool),
-		partialScope:   make(map[string]bool),
+		excludedQuotas: make(map[quotaPoolKey]string),
 		failing:        make(map[int64]bool),
 	}
 	sourceProv := canonicalProvider(source.Provider)
@@ -78,7 +83,7 @@ func (t *CreditTargets) applyTriedAttempts(accounts []ToolAccount, tried []Tried
 			continue
 		}
 		if acc, ok := byID[a.Account]; ok {
-			t.addExcludedScopes(a.Account, acc.Provider, ScopesForModel("", a.Model, acc.Provider))
+			t.excludeQuota(a.Account, acc.Provider, ResolveModelQuotaPool(acc.Provider, "", a.Model))
 		}
 	}
 	return left
@@ -111,7 +116,9 @@ func (t *CreditTargets) excludeUnavailableAccounts(
 		if (leavingSource && !scopedSource) || fails || suspensions.Account(acc.ID) || setAside {
 			t.excluded[acc.ID] = true
 		} else if leavingSource && scopedSource {
-			t.addExcludedScopes(acc.ID, acc.Provider, nonEmptySource)
+			for _, scope := range nonEmptySource {
+				t.excludeQuota(acc.ID, acc.Provider, QuotaPoolOfScope(acc.Provider, scope))
+			}
 		}
 	}
 	return total, failing
@@ -204,10 +211,10 @@ func (t *CreditTargets) Serves(inst Installation, m AvailableModel) bool {
 	if t.out[prov] || t.failing[inst.ID] {
 		return false
 	}
-	if m.ToolAccountID > 0 && (t.excluded[m.ToolAccountID] || !t.scopeAllowed(m.ToolAccountID, m)) {
+	if m.ToolAccountID > 0 && (t.excluded[m.ToolAccountID] || !t.quotaAllowed(m.ToolAccountID, m)) {
 		return false
 	}
-	if !t.partial[prov] && !t.partialScope[prov] && (m.ToolAccountID == 0 || (len(inst.Accounts) == 0 && inst.ToolAccountID == nil)) {
+	if !t.partial[prov] && !t.hasExcludedQuota(prov) && (m.ToolAccountID == 0 || (len(inst.Accounts) == 0 && inst.ToolAccountID == nil)) {
 		return true
 	}
 	byID := indexToolAccounts(t.Accounts)
@@ -220,13 +227,13 @@ func (t *CreditTargets) Serves(inst Installation, m AvailableModel) bool {
 				return false
 			}
 			return canonicalProvider(byID[*inst.ToolAccountID].Provider) == prov &&
-				t.scopeAllowed(*inst.ToolAccountID, m)
+				t.quotaAllowed(*inst.ToolAccountID, m)
 		}
 		if t.partial[prov] {
 			return false
 		}
 		for _, acc := range t.Accounts {
-			if !t.excluded[acc.ID] && canonicalProvider(acc.Provider) == prov && t.scopeAllowed(acc.ID, m) {
+			if !t.excluded[acc.ID] && canonicalProvider(acc.Provider) == prov && t.quotaAllowed(acc.ID, m) {
 				return true
 			}
 		}
@@ -240,7 +247,7 @@ func (t *CreditTargets) Serves(inst Installation, m AvailableModel) bool {
 		if !ok || t.excluded[ia.ToolAccountID] || canonicalProvider(acc.Provider) != prov {
 			continue
 		}
-		if !t.scopeAllowed(ia.ToolAccountID, m) {
+		if !t.quotaAllowed(ia.ToolAccountID, m) {
 			continue
 		}
 		ids := ExtractDeclaredModelIDsFromArray(ia.Models)
@@ -274,12 +281,12 @@ func (t *CreditTargets) AccountsFor(inst Installation, provider string) []ToolAc
 func (t *CreditTargets) AccountsForModel(inst Installation, model AvailableModel) []ToolAccount {
 	accounts := t.AccountsFor(inst, model.Account)
 	prov := canonicalProvider(model.Account)
-	if !t.partialScope[prov] {
+	if !t.hasExcludedQuota(prov) {
 		return accounts
 	}
 	out := make([]ToolAccount, 0, len(accounts))
 	for _, acc := range accounts {
-		if canonicalProvider(acc.Provider) == prov && !t.scopeAllowed(acc.ID, model) {
+		if canonicalProvider(acc.Provider) == prov && !t.quotaAllowed(acc.ID, model) {
 			continue
 		}
 		out = append(out, acc)
@@ -287,43 +294,57 @@ func (t *CreditTargets) AccountsForModel(inst Installation, model AvailableModel
 	return out
 }
 
-func (t *CreditTargets) addExcludedScopes(accountID int64, provider string, scopes []string) {
-	nonEmpty := nonEmptyScopes(scopes)
-	if len(nonEmpty) == 0 {
+func (t *CreditTargets) excludeQuota(accountID int64, provider string, pool ModelQuotaPool) {
+	if pool == (ModelQuotaPool{}) {
 		return
 	}
-	if t.excludedScopes[accountID] == nil {
-		t.excludedScopes[accountID] = make(map[string]bool)
-	}
-	for _, s := range nonEmpty {
-		t.excludedScopes[accountID][s] = true
-	}
-	if prov := canonicalProvider(provider); prov != "" {
-		t.partialScope[prov] = true
-	}
+	t.excludedQuotas[quotaPoolKey{accountID, pool.QuotaKey, pool.Sublimit}] = canonicalProvider(provider)
 }
 
-func (t *CreditTargets) scopeAllowed(accountID int64, model AvailableModel) bool {
-	excluded := t.excludedScopes[accountID]
-	if len(excluded) == 0 {
+func (t *CreditTargets) hasExcludedQuota(provider string) bool {
+	for _, prov := range t.excludedQuotas {
+		if prov != "" && prov == provider {
+			return true
+		}
+	}
+	return false
+}
+
+// quotaAllowed refuses, on an account with an excluded quota, a model whose quota
+// cannot be told.
+func (t *CreditTargets) quotaAllowed(accountID int64, model AvailableModel) bool {
+	restricted := false
+	for key := range t.excludedQuotas {
+		restricted = restricted || key.accountID == accountID
+	}
+	if !restricted {
 		return true
 	}
-	if strings.TrimSpace(model.ID) == "" || IsToolOwnPick(model.ID) {
+	if IsToolOwnPick(model.ID) {
 		return false
 	}
-	scopes := nonEmptyScopes(model.Scopes)
-	if len(scopes) == 0 {
-		scopes = nonEmptyScopes(ScopesForModel(model.Tool, model.ID, model.Account))
-	}
-	if len(scopes) == 0 {
-		return false
-	}
-	for _, s := range scopes {
-		if excluded[s] {
+	pools := modelQuotaPools(model)
+	for _, pool := range pools {
+		if _, excluded := t.excludedQuotas[quotaPoolKey{accountID, pool.QuotaKey, pool.Sublimit}]; excluded {
 			return false
 		}
 	}
-	return true
+	return len(pools) > 0
+}
+
+// modelQuotaPools reads the scopes the model carries, else those of the catalog.
+func modelQuotaPools(model AvailableModel) []ModelQuotaPool {
+	var out []ModelQuotaPool
+	for _, scope := range nonEmptyScopes(model.Scopes) {
+		out = append(out, QuotaPoolOfScope(model.Account, scope))
+	}
+	if len(out) > 0 {
+		return out
+	}
+	if pool := ResolveModelQuotaPool(model.Account, model.Tool, model.ID); pool != (ModelQuotaPool{}) {
+		out = append(out, pool)
+	}
+	return out
 }
 
 func nonEmptyScopes(scopes []string) []string {

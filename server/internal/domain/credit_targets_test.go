@@ -166,3 +166,33 @@ func TestCreditTargetsScopedExclusion(t *testing.T) {
 		}
 	})
 }
+
+func TestCreditTargetsExcludesOneQuotaOfAnAccount(t *testing.T) {
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	const id = int64(10)
+	for _, tc := range []struct {
+		name     string
+		provider string
+		tool     string
+		refused  string
+		next     string
+		want     bool
+	}{
+		{"a Gemini refusal leaves Claude open on Google", "google", "gemini", "gemini-4-neon-high", "claude-opus-5-5", true},
+		{"an Opus refusal leaves Sonnet open on Anthropic", "anthropic", "claude-code", "claude-opus-5-5", "claude-sonnet-4-5", true},
+		{"an Opus refusal closes Opus", "anthropic", "claude-code", "claude-opus-5-5", "claude-opus-5-5", false},
+		{"a model without a sublimit stays excluded", "anthropic", "claude-code", "claude-opus-5-5", "claude-haiku-5-5", false},
+		{"the tool's own choice stays excluded", "anthropic", "claude-code", "claude-opus-5-5", "auto", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			accounts := []ToolAccount{{ID: id, Provider: tc.provider}}
+			insts := []Installation{{ID: 1, MachineID: 5, Tool: tc.tool, ToolAccountID: idPtr(id)}}
+			targets := NewCreditTargets(accounts, insts, SessionCreditAccount{id, tc.provider, CreditBasisAccount},
+				ScopesForModel(tc.tool, tc.refused, tc.provider), UnavailableCauseExhausted, nil, NewCreditBoard(accounts, nil, nil, now), now)
+			next := AvailableModel{ID: tc.next, Tool: tc.tool, Account: tc.provider}
+			if got := targets.Serves(targets.Installations[0], next); got != tc.want {
+				t.Fatalf("Serves(%q) after a refusal of %q = %v, want %v", tc.next, tc.refused, got, tc.want)
+			}
+		})
+	}
+}
