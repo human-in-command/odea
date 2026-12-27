@@ -46,6 +46,7 @@ type CatalogReader interface {
 	ContextWindow(model string) int
 	IsRetired(tool, model string) bool
 	FallbackModels(tool string) []CatalogModel
+	QuotaScope(tool, model, provider string) string
 }
 
 // CatalogConsumer is an optional adapter interface wired by the connector with

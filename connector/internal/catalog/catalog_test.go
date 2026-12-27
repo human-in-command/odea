@@ -151,3 +151,33 @@ func TestSnapshotIsRetiredAndFallbacks(t *testing.T) {
 		t.Fatal("nil Snapshot must return false and nil")
 	}
 }
+
+func TestSnapshotQuotaScope(t *testing.T) {
+	resp := sampleCatalogResponse()
+	resp.Providers = map[string]apiv3.CatalogProvider{
+		"google": {DisplayName: "Google", DefaultScope: "gemini"},
+	}
+	resp.Models["claude-opus-4-6"] = apiv3.CatalogModel{
+		Provider:    "anthropic",
+		QuotaScopes: map[string]string{"google": "claude-gpt"},
+	}
+	resp.Models["gemini-4-hydrogen-medium"] = apiv3.CatalogModel{
+		Provider:    "google",
+		QuotaScopes: map[string]string{"google": "gemini"},
+	}
+	snap := NewSnapshot(resp)
+
+	if got := snap.QuotaScope("gemini", "claude-opus-4-6", "google"); got != "claude-gpt" {
+		t.Fatalf("QuotaScope(claude-opus-4-6) = %q, want claude-gpt", got)
+	}
+	if got := snap.QuotaScope("gemini", "gemini-4-hydrogen-medium", "google"); got != "gemini" {
+		t.Fatalf("QuotaScope(gemini-4-hydrogen-medium) = %q, want gemini", got)
+	}
+	if got := snap.QuotaScope("gemini", "", "google"); got != "gemini" {
+		t.Fatalf("QuotaScope(empty) = %q, want gemini (DefaultScope)", got)
+	}
+	var nilSnap *Snapshot
+	if got := nilSnap.QuotaScope("gemini", "claude-opus-4-6", "google"); got != "" {
+		t.Fatalf("nil Snapshot QuotaScope = %q, want empty", got)
+	}
+}

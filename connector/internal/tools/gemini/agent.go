@@ -183,7 +183,8 @@ type Agent struct {
 	// Journal: the service log, injected (nil: silent).
 	Journal func(string)
 	// immediately reports a 429 / exhausted Google quota to the server.
-	onPlan func(provider, window string, resumed time.Time, detail string)
+	onPlan       func(provider, window string, resumed time.Time, detail string)
+	onScopedPlan func(contract.OutOfCreditEvent)
 	// allowedGlobals: machine-wide MCP servers allowed in
 	// `~/.gemini/config/mcp_config.json` (wired via contract.GlobalMCPPolicy).
 	allowedGlobals []string
@@ -196,6 +197,13 @@ type Agent struct {
 func (a *Agent) OnPlanExhausted(fn func(provider, window string, resumed time.Time, detail string)) {
 	a.mu.Lock()
 	a.onPlan = fn
+	a.mu.Unlock()
+}
+
+// OnScopedPlanExhausted: plugs in the scoped callback called on a Google 429.
+func (a *Agent) OnScopedPlanExhausted(fn func(contract.OutOfCreditEvent)) {
+	a.mu.Lock()
+	a.onScopedPlan = fn
 	a.mu.Unlock()
 }
 
