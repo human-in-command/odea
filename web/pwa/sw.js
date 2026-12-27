@@ -494,6 +494,7 @@ const MODULES = [
   'plans/quota-forecast-pure.js',
   'plans/ribbon-card-pure.js',
   'plans/ribbon-quota-pure.js',
+  'plans/subscription-allowances-pure.js',
   'plans/subscription-availability-pure.js',
   'plans/subscription-models-pure.js',
   'projects/project-auto-answers-pure.js',

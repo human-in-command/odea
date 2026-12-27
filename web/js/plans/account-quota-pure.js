@@ -35,6 +35,7 @@
  * @property {Array.<import('../../../tests/front/types/api.js').QuotaMachine & {tools?: string[]|null}>} [machines]
  * @property {Array.<{id?: number|null, tool?: string|null, tool_account_id?: number|null, accounts?: Array<{tool_account_id?: number|null, max_slots?: number|null, available_slots?: number|null, status?: string|null, available?: boolean, warm?: boolean}>}>} [installations]
  * @property {Array.<import('../../../tests/front/types/api.js').QuotaWindow & {source?: string|null}>} [quotas]
+ * @property {Array.<import('./subscription-allowances-pure.js').SubscriptionAllowance>} [allowances]
  */
 
 /**

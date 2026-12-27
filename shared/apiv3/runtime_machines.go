@@ -94,6 +94,7 @@ type OverviewToolAccount struct {
 	Machines              []ToolAccountMachineEntry  `json:"machines"`
 	Attached              []OverviewAlias            `json:"attached"`
 	Quotas                []OverviewQuota            `json:"quotas"`
+	Allowances            []SubscriptionAllowance    `json:"allowances"`
 	Declaration           map[string]json.RawMessage `json:"declaration"`
 	AttachSuggestion      *OverviewAttachSuggestion  `json:"attach_suggestion,omitempty"`
 }

@@ -285,8 +285,21 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 			cleanDecl[k] = v
 		}
 
-		detectedTier := domain.NormalizeBillingTier(ta.BillingTier, ta.Type)
+		domainAcc := domain.ToolAccount{
+			ID:                  ta.ID,
+			Provider:            ta.Provider,
+			Type:                ta.Type,
+			BillingTier:         ta.BillingTier,
+			BillingTierOverride: ta.BillingTierOverride,
+			Allowances:          ta.Allowances,
+		}
+		detectedTier := domain.DerivedBillingTierFromAllowances(domainAcc)
 		effectiveTier := domain.EffectiveBillingTier(detectedTier, ta.BillingTierOverride)
+		resolvedAllowances := domain.ResolveAccountAllowances(domainAcc, quotaWindows, nil)
+		allowancesOut := make([]apiv3.SubscriptionAllowance, 0, len(resolvedAllowances))
+		for _, a := range resolvedAllowances {
+			allowancesOut = append(allowancesOut, a.ToAPIV3())
+		}
 		out = append(out, overviewToolAccountJSON{
 			ID:                    ta.ID,
 			Provider:              ta.Provider,
@@ -318,6 +331,7 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 			Machines:         accMachines,
 			Attached:         attachedList,
 			Quotas:           quotasList,
+			Allowances:       allowancesOut,
 			Declaration:      cleanDecl,
 		})
 	}

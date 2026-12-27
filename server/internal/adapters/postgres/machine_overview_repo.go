@@ -209,6 +209,7 @@ func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, userID int64
 	defer rows.Close()
 
 	var out []machinesports.OverviewToolAccountRow
+	var ids []int64
 	for rows.Next() {
 		var row machinesports.OverviewToolAccountRow
 		if err := rows.Scan(
@@ -218,10 +219,18 @@ func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, userID int64
 		); err != nil {
 			return nil, fmt.Errorf("scan overview tool account: %w", err)
 		}
+		ids = append(ids, row.ID)
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate overview tool accounts: %w", err)
+	}
+	allowancesByID, err := loadAllowancesByAccountIDs(ctx, q, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Allowances = allowancesByID[out[i].ID]
 	}
 	return out, nil
 }

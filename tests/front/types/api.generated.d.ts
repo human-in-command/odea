@@ -143,6 +143,18 @@ export interface Apiv3AgentIdentity {
   tool_account_id?: number;
 }
 
+/** Go: odea/shared/apiv3.AllowanceKind */
+export type Apiv3AllowanceKind = 'credit' | 'plan' | 'slots';
+
+/** Go: odea/shared/apiv3.AllowanceMeasureOrigin */
+export type Apiv3AllowanceMeasureOrigin = 'computed' | 'declared' | 'read';
+
+/** Go: odea/shared/apiv3.AllowancePayer */
+export type Apiv3AllowancePayer = 'free' | 'paid';
+
+/** Go: odea/shared/apiv3.AllowancePlanUnit */
+export type Apiv3AllowancePlanUnit = 'percent' | 'requests' | 'tokens';
+
 /** Go: odea/shared/apiv3.Announcement */
 export interface Apiv3Announcement {
   mine: boolean;
@@ -2516,6 +2528,7 @@ export interface Apiv3OverviewToolAccount {
   machines: Apiv3ToolAccountMachineEntry[] | null;
   attached: Apiv3OverviewAlias[] | null;
   quotas: Apiv3OverviewQuota[] | null;
+  allowances: Apiv3SubscriptionAllowance[] | null;
   declaration: Record<string, Untyped> | null;
   attach_suggestion?: Apiv3OverviewAttachSuggestion;
 }
@@ -3544,6 +3557,24 @@ export interface Apiv3SheetVersion {
   author_agent_id?: number;
   author_session_id?: number;
   author_machine?: string;
+}
+
+/** Go: odea/shared/apiv3.SubscriptionAllowance */
+export interface Apiv3SubscriptionAllowance {
+  id?: number;
+  kind: Apiv3AllowanceKind;
+  payer: Apiv3AllowancePayer;
+  measure_origin: Apiv3AllowanceMeasureOrigin;
+  measure_known: boolean;
+  used_share?: number;
+  used_unit?: Apiv3AllowancePlanUnit;
+  renews_at?: string;
+  remaining_amount?: number;
+  currency?: string;
+  expires_at?: string;
+  available_slots?: number;
+  max_slots?: number;
+  measured_at?: string;
 }
 
 /** Go: odea/shared/apiv3.TakeAnnouncementResponse */
@@ -7756,6 +7787,7 @@ export interface OrchestrationToolAccountViewJSON {
   state: DomainAccountCreditState;
   windows: Apiv3QuotaWindow[] | null;
   quotas: Apiv3QuotaWindow[] | null;
+  allowances: Apiv3SubscriptionAllowance[] | null;
   installations: Apiv3Installation[] | null;
 }
 
@@ -10248,6 +10280,7 @@ export interface UiQuotaAccountItem {
   machines: UiQuotaMachineItem[] | null;
   quotas: UiQuotaWindowItem[] | null;
   windows: UiQuotaWindowItem[] | null;
+  allowances: Apiv3SubscriptionAllowance[] | null;
   zdr: DomainZDRMark;
   supervised: boolean;
   quota_readable: Apiv3QuotaReadable;

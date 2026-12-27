@@ -51,6 +51,14 @@
     ],
     "attached": [],
     "quotas": [],
+    "allowances": [
+      {
+        "kind": "plan",
+        "payer": "paid",
+        "measure_origin": "read",
+        "measure_known": false
+      }
+    ],
     "declaration": {
       "main": "devbox",
       "note": {
@@ -97,6 +105,14 @@
     "machines": [],
     "attached": [],
     "quotas": [],
+    "allowances": [
+      {
+        "kind": "plan",
+        "payer": "paid",
+        "measure_origin": "read",
+        "measure_known": false
+      }
+    ],
     "declaration": {
       "plan": null,
       "provider_label": 3
@@ -133,6 +149,14 @@
     "machines": [],
     "attached": [],
     "quotas": [],
+    "allowances": [
+      {
+        "kind": "plan",
+        "payer": "paid",
+        "measure_origin": "read",
+        "measure_known": false
+      }
+    ],
     "declaration": {}
   }
 ]

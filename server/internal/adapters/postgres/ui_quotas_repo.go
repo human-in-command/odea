@@ -35,6 +35,7 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 	defer rows.Close()
 
 	accounts := make([]uiports.UIQuotaAccountRow, 0)
+	ids := make([]int64, 0)
 	for rows.Next() {
 		var (
 			row                        uiports.UIQuotaAccountRow
@@ -49,10 +50,18 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		row.Type = domain.ToolAccountType(typ)
 		row.BillingTier = domain.BillingTier(tier)
 		row.BillingTierOverride = domain.BillingTier(tierOverrideStr)
+		ids = append(ids, row.ID)
 		accounts = append(accounts, row)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate tool accounts: %w", err)
+	}
+	allowancesByID, err := loadAllowancesByAccountIDs(ctx, r.q(ctx), ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range accounts {
+		accounts[i].Allowances = allowancesByID[accounts[i].ID]
 	}
 	return accounts, nil
 }

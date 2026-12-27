@@ -57,33 +57,34 @@ type quotaWindowItem struct {
 
 // quotaAccountItem is one account entry of GET /api/v3/ui/quotas.
 type quotaAccountItem struct {
-	ID                    int64                      `json:"id"`
-	Provider              string                     `json:"provider"`
-	ProviderLabel         string                     `json:"provider_label"`
-	Label                 string                     `json:"label"`
-	Type                  domain.ToolAccountType     `json:"type"`
-	BillingTier           domain.BillingTier         `json:"billing_tier"`
-	DetectedBillingTier   domain.BillingTier         `json:"detected_billing_tier"`
-	BillingTierOverride   *domain.BillingTier        `json:"billing_tier_override"`
-	EffectiveBillingTier  domain.BillingTier         `json:"effective_billing_tier"`
-	BillingTierOverrideAt *string                    `json:"billing_tier_override_at"`
-	PreferredTool         *string                    `json:"preferred_tool"`
-	Key                   string                     `json:"key"`
-	Plan                  *string                    `json:"plan"`
-	ManualOnly            bool                       `json:"manual_only"`
-	Suspended             bool                       `json:"suspended"`
-	AutoPick              bool                       `json:"auto_pick"`
-	Machines              []httpx.UiQuotaMachineItem `json:"machines"`
-	Quotas                []quotaWindowItem          `json:"quotas"`
-	Windows               []quotaWindowItem          `json:"windows"`
-	ZDR                   domain.ZDRMark             `json:"zdr"`
-	Supervised            bool                       `json:"supervised"`
-	QuotaReadable         httpx.UiQuotaReadable      `json:"quota_readable"`
-	RetryAt               *string                    `json:"retry_at"`
-	RetryAttempt          int                        `json:"retry_attempt"`
-	RetryReason           *string                    `json:"retry_reason"`
-	Usage24h              quotaUsageSummary          `json:"usage_24h"`
-	Usage7d               quotaUsage7d               `json:"usage_7d"`
+	ID                    int64                         `json:"id"`
+	Provider              string                        `json:"provider"`
+	ProviderLabel         string                        `json:"provider_label"`
+	Label                 string                        `json:"label"`
+	Type                  domain.ToolAccountType        `json:"type"`
+	BillingTier           domain.BillingTier            `json:"billing_tier"`
+	DetectedBillingTier   domain.BillingTier            `json:"detected_billing_tier"`
+	BillingTierOverride   *domain.BillingTier           `json:"billing_tier_override"`
+	EffectiveBillingTier  domain.BillingTier            `json:"effective_billing_tier"`
+	BillingTierOverrideAt *string                       `json:"billing_tier_override_at"`
+	PreferredTool         *string                       `json:"preferred_tool"`
+	Key                   string                        `json:"key"`
+	Plan                  *string                       `json:"plan"`
+	ManualOnly            bool                          `json:"manual_only"`
+	Suspended             bool                          `json:"suspended"`
+	AutoPick              bool                          `json:"auto_pick"`
+	Machines              []httpx.UiQuotaMachineItem    `json:"machines"`
+	Quotas                []quotaWindowItem             `json:"quotas"`
+	Windows               []quotaWindowItem             `json:"windows"`
+	Allowances            []apiv3.SubscriptionAllowance `json:"allowances"`
+	ZDR                   domain.ZDRMark                `json:"zdr"`
+	Supervised            bool                          `json:"supervised"`
+	QuotaReadable         httpx.UiQuotaReadable         `json:"quota_readable"`
+	RetryAt               *string                       `json:"retry_at"`
+	RetryAttempt          int                           `json:"retry_attempt"`
+	RetryReason           *string                       `json:"retry_reason"`
+	Usage24h              quotaUsageSummary             `json:"usage_24h"`
+	Usage7d               quotaUsage7d                  `json:"usage_7d"`
 }
 
 // quotasResponse is the top-level GET /api/v3/ui/quotas payload.
