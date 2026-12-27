@@ -165,7 +165,6 @@ func (a Arbiter) EvaluateLevelCandidatesWithCatalog(
 		if out[i].Eligible != out[j].Eligible {
 			return out[i].Eligible
 		}
-		// the same order as the choice itself (compareCandidates, #970)
 		return out[i].Eligible && a.compareCandidates(out[i].model, out[j].model, out[i].place, out[j].place, rank, true) < 0
 	})
 	list := make([]LevelCandidate, 0, len(out))

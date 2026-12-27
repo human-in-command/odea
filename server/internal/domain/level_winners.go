@@ -42,7 +42,6 @@ func (a Arbiter) winnersOfLevel(models []AvailableModel, level int) map[string]A
 	return winners
 }
 
-// takesSlot puts the owner's choice before any default, whatever its tool.
 func takesSlot(model, winner AvailableModel, level int) bool {
 	if chosen := model.ChosenLevels.Has(level); chosen != winner.ChosenLevels.Has(level) {
 		return chosen

@@ -92,7 +92,6 @@ func TestChooseTakesTheNextLineAfterARemovedModel(t *testing.T) {
 func TestLevelWinnersPutsTheOwnersChoiceBeforeAnotherToolsDefault(t *testing.T) {
 	arb := NewDefaultArbiter()
 	choice := []LevelModelChoice{{Tool: "pi", Provider: "zai", LevelRank: StandardRank, ModelID: "glm-b"}}
-	// zcode is the native tool of zai: its default comes before pi's, not before a choice.
 	for _, defaultTool := range []string{"opencode", "zcode"} {
 		catalog := []AvailableModel{
 			offerOf(defaultTool, "zai", "glm-a", StandardRank),

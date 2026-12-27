@@ -436,7 +436,6 @@ func TestUpToRangeArbitrationAndOverrides(t *testing.T) {
 	}
 	arb := NewDefaultArbiter()
 
-	// One model per subscription: model-range comes first of the two on anthropic.
 	if cat := arb.Category(catalog, StandardRank, nil); len(cat) != 1 || cat[0].ID != "model-range" {
 		t.Fatalf("Category(standard) = %+v, want model-range alone", cat)
 	}
