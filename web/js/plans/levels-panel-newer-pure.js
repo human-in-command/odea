@@ -2,6 +2,7 @@
 
 import { formatTokensShort, formatUsd } from '../core/formats-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
+import { scopeLabel } from './plan-metering-core-pure.js';
 import { accountName, modelName } from './levels-panel-pure.js';
 
 /**
@@ -12,6 +13,7 @@ import { accountName, modelName } from './levels-panel-pure.js';
  * @property {string} model
  * @property {string} used
  * @property {string} choice_id
+ * @property {string} [quota_key] "" when the provider has a single quota
  * @property {number} machines
  * @property {number} machines_total
  * @property {number|null} price_input_per_m
@@ -44,12 +46,18 @@ function machinesText(o) {
  * @param {Map<string|number, string>|null} names
  */
 export function newerModelLines(view, rank, names) {
-  return ((view && view.newer_models) || []).filter((o) => o.rank === rank).map((o) => ({
-    text: tp('levels.newer_line', { model: modelName(o.model, ''), used: modelName(o.used, '') }),
-    account: accountName(o.provider, null, names),
-    price: priceText(o),
-    machines: machinesText(o),
-    use: { choices: [{ tool: o.tool, provider: o.provider, rank: o.rank, model_id: o.choice_id }] },
-    keep: { tool: o.tool, provider: o.provider, rank: o.rank, model: o.model },
-  }));
+  return ((view && view.newer_models) || []).filter((o) => o.rank === rank).map((o) => {
+    const quota = o.quota_key || '';
+    const choice = quota
+      ? { tool: o.tool, provider: o.provider, rank: o.rank, model_id: o.choice_id, quota_key: quota }
+      : { tool: o.tool, provider: o.provider, rank: o.rank, model_id: o.choice_id };
+    return {
+      text: tp('levels.newer_line', { model: modelName(o.model, ''), used: modelName(o.used, '') }),
+      account: quota ? `${accountName(o.provider, null, names)} · ${scopeLabel(quota)}` : accountName(o.provider, null, names),
+      price: priceText(o),
+      machines: machinesText(o),
+      use: { choices: [choice] },
+      keep: { tool: o.tool, provider: o.provider, rank: o.rank, model: o.model },
+    };
+  });
 }

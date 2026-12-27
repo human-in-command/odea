@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
 import { newerModelLines } from '../../../web/js/plans/levels-panel-newer-pure.js';
+import { scopeLabel } from '../../../web/js/plans/plan-metering-core-pure.js';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const OFFER = {
@@ -48,3 +49,11 @@ test('the line is written in French too', () => {
   setAppLanguage('fr');
   assert.equal(lines(OFFER)[0].text, 'Opus 5.7 est disponible, Opus 5.6 est utilisé');
 });
+
+test('a newer model of a multi-quota provider sends its quota and names it', () => {
+  const [line] = lines({ ...OFFER, quota_key: 'claude-gpt' });
+  assert.deepEqual(line.use, { choices: [{ tool: 'claude-code', provider: 'anthropic', rank: 40, model_id: 'claude-opus-5-7', quota_key: 'claude-gpt' }] });
+  assert.equal(line.account, `Claude · ${scopeLabel('claude-gpt')}`);
+  assert.notEqual(scopeLabel('claude-gpt'), 'claude-gpt');
+});
+

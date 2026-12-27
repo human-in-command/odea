@@ -6,6 +6,7 @@ import { sessionLevelInfo } from '../participants/model-pure.js';
 import { COGNITIVE_TIERS } from '../participants/model-selection-pure.js';
 import { subscriptionToolPair } from '../core/tools.js';
 import { canonicalAccountName } from './account-quota-pure.js';
+import { scopeLabel } from './plan-metering-core-pure.js';
 import { accountName, modelName } from './levels-panel-pure.js';
 import {
   accountLiveUsage,
@@ -33,6 +34,8 @@ import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
  * @property {number|null} [retry_attempt]
  * @property {number|null} [tool_account_id]
  * @property {number|null} [account_id]
+ * @property {string} [quota_key] "" when the subscription has a single quota
+ * @property {string} [sublimit]
  */
 
 /**
@@ -40,7 +43,7 @@ import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
  * @property {number} rank
  * @property {string} [reason]
  * @property {RawCandidate[]} [candidates]
- * @property {{tool?: string, model?: string, effort?: string, provider?: string, rank?: number, account_id?: number|null, tool_account_id?: number|null}} [chosen]
+ * @property {{tool?: string, model?: string, effort?: string, provider?: string, rank?: number, account_id?: number|null, tool_account_id?: number|null, quota_key?: string}} [chosen]
  */
 
 /**
@@ -63,6 +66,8 @@ import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
  * @property {string} iconKey
  * @property {string} billingTier
  * @property {string} tierLabel
+ * @property {string} quotaKey
+ * @property {string} quotaText
  * @property {string} reason
  * @property {boolean} selected
  * @property {boolean} eligible
@@ -250,6 +255,8 @@ function normalizeCandidate(raw, idx, accountIndex, nowMs) {
   const billingTier = accountIndex.resolveTier(raw);
   const pa = accountIndex.panelAccountFor(provider, accountId);
   const qs = accountIndex.quotaAccountsFor(provider, accountId);
+  const quotaKey = String(raw.quota_key || '').trim();
+  const sublimit = String(raw.sublimit || '').trim();
   const live = qs.length ? accountLiveUsage(qs, nowMs) : { usage24h: null, usage7d: null, retry: null };
   const retryAt = raw.retry_at || (pa && pa.retry_at) || null;
   const retry = retryCountdown(retryAt, nowMs) || (live.retry && live.retry.active ? live.retry : null);
@@ -281,6 +288,8 @@ function normalizeCandidate(raw, idx, accountIndex, nowMs) {
     iconKey,
     billingTier,
     tierLabel: tierLabel(billingTier),
+    quotaKey,
+    quotaText: [quotaKey, sublimit].filter(Boolean).map((s) => scopeLabel(s)).join(' · '),
     reason,
     selected,
     eligible,
@@ -300,7 +309,7 @@ function normalizeCandidate(raw, idx, accountIndex, nowMs) {
 }
 
 /**
- * @template {{provider?: string, accountId?: number|null, model?: string, reason?: string, eligible?: boolean, selected?: boolean, extraModels?: string[]}} T
+ * @template {{provider?: string, accountId?: number|null, quotaKey?: string, model?: string, reason?: string, eligible?: boolean, selected?: boolean, extraModels?: string[]}} T
  * @param {T[]|null|undefined} list
  * @returns {T[]}
  */
@@ -308,7 +317,8 @@ export function groupCandidatesByProvider(list) {
   const out = [];
   const seen = new Map();
   for (const item of list || []) {
-    const subKey = item.accountId != null ? `id:${item.accountId}` : item.provider;
+    const base = item.accountId != null ? `id:${item.accountId}` : item.provider;
+    const subKey = item.quotaKey ? `${base}#${item.quotaKey}` : base;
     const bucket = item.selected
       ? `selected:${subKey}:${item.model}`
       : `${item.eligible ? 'elig' : 'excl'}:${subKey}:${item.reason}`;
@@ -439,7 +449,8 @@ export function buildLevelsCascade(view, names = null, quotaAccounts = [], nowMs
     // Ensure `level.chosen` is always #1 even on cross-tier fallback or minimal legacy payloads.
     if (level && level.chosen) {
       const ch = level.chosen;
-      const alreadyFirst = activeRaw[0] && activeRaw[0].selected;
+      const alreadyFirst = activeRaw[0] && activeRaw[0].selected
+        && activeRaw[0].quotaKey === (ch.quota_key || '');
       if (!alreadyFirst) {
         const chId = ch.account_id ?? ch.tool_account_id ?? null;
         const pa = accountIndex.panelAccountFor(ch.provider || '', chId);
@@ -449,6 +460,7 @@ export function buildLevelsCascade(view, names = null, quotaAccounts = [], nowMs
           effort: ch.effort,
           provider: ch.provider,
           account_id: chId,
+          quota_key: ch.quota_key || '',
           reason: level.reason || 'best_quota',
           selected: true,
           eligible: true,

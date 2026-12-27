@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { buildLevelsCascade, groupCandidatesByProvider } from '../../../web/js/plans/levels-cascade-pure.js';
+import { scopeLabel } from '../../../web/js/plans/plan-metering-core-pure.js';
 import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 function installFakeDom() {
@@ -355,3 +356,47 @@ test('the kind switch marks its answer, shows no older answer while a kind loads
     restore();
   }
 });
+
+test('two quotas of one subscription keep their own rows, each with its quota', () => {
+  setAppLanguage('en');
+  const cand = (quota_key, selected, reason, filling) => ({
+    quota_key, sublimit: '', tool: 'gemini', model: 'gemini-4-neon-high', effort: '', provider: 'google', account_id: 20,
+    billing_tier: 'paid', selected, eligible: true, reason, filling, pace: null,
+  });
+  const view = {
+    levels: [{
+      rank: 40,
+      reason: 'best_quota',
+      chosen: { tool: 'gemini', model: 'gemini-4-neon-high', effort: '', provider: 'google', account_id: 20, rank: 40, quota_key: 'gemini' },
+      candidates: [cand('gemini', true, 'best_quota', 30), cand('claude-gpt', false, 'runner_up', 70)],
+    }],
+    accounts: [{ id: 20, provider: 'google', label: 'Google AI', billing_tier: 'paid' }],
+  };
+  const [expert] = buildLevelsCascade(view, new Map([[20, 'Google AI']]), [], NOW).filter((i) => i.rank === 40);
+  assert.equal(expert.active.length, 2);
+  assert.deepEqual(expert.active.map((c) => c.quotaKey), ['gemini', 'claude-gpt']);
+  assert.deepEqual(expert.active.map((c) => c.extraModels), [[], []]);
+  assert.equal(expert.primary.quotaKey, 'gemini');
+  assert.equal(expert.primary.quotaText, scopeLabel('gemini'));
+  assert.notEqual(expert.primary.quotaText, 'gemini');
+});
+
+test('a single-quota subscription carries no quota key', () => {
+  setAppLanguage('en');
+  const view = {
+    levels: [{ rank: 20, reason: 'best_quota', candidates: [
+      { tool: 'claude-code', model: 'claude-sonnet-5-5', provider: 'anthropic', account_id: 11, billing_tier: 'paid', selected: true, eligible: true, reason: 'best_quota', filling: 25 },
+    ] }],
+    accounts: [{ id: 11, provider: 'anthropic', label: 'Claude Max', billing_tier: 'paid' }],
+  };
+  const [std] = buildLevelsCascade(view, new Map([[11, 'Claude · Claude Max']]), [], NOW).filter((i) => i.rank === 20);
+  assert.equal(std.primary.quotaKey, '');
+  assert.equal(std.primary.quotaText, '');
+});
+
+test('groupCandidatesByProvider never merges rows that differ only by quota', () => {
+  const row = (quotaKey) => ({ provider: 'google', accountId: 20, quotaKey, model: 'gemini-4-neon-high', reason: 'runner_up', eligible: true, selected: false, extraModels: [] });
+  assert.equal(groupCandidatesByProvider([row('gemini'), row('claude-gpt')]).length, 2);
+  assert.equal(groupCandidatesByProvider([row('gemini'), row('gemini')]).length, 1);
+});
+
