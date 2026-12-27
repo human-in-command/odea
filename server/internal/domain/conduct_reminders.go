@@ -81,40 +81,6 @@ func JournalRunMessages(recent []ConductRecentMessage, author ConductAuthor, now
 	return run
 }
 
-// SecondsForBurst computes the elapsed seconds since the author's previous
-// speech message in the thread, or nil when the write is not a burst (the write
-// is a request/question card, another participant spoke in between, the
-// previous message was the sole initial short acknowledgement, or the write
-// pairs an explanatory message with a question).
-// recent must be ordered newest-first.
-func SecondsForBurst(recent []ConductRecentMessage, author ConductAuthor, now time.Time, kind string, isQuestion bool) *float64 {
-	if kind == MessageKindRequest {
-		return nil
-	}
-	speeches := make([]ConductRecentMessage, 0, len(recent))
-	for _, m := range recent {
-		if IsSpeechMessage(m) || !sameConductAuthor(authorOfRecent(m), author) {
-			speeches = append(speeches, m)
-		}
-	}
-	if len(speeches) == 0 {
-		return nil
-	}
-	last := speeches[0]
-	if !sameConductAuthor(authorOfRecent(last), author) {
-		return nil
-	}
-	if isQuestion != IsQuestionMessage(last) {
-		return nil
-	}
-	isFirst := len(speeches) < 2 || !sameConductAuthor(authorOfRecent(speeches[1]), author)
-	if isFirst && IsShortAck(last) {
-		return nil
-	}
-	since := now.Sub(last.CreatedAt).Seconds()
-	return &since
-}
-
 func JournalReminder(run, threshold int) *ConductReminder {
 	if threshold > 0 && run >= threshold {
 		return &ConductReminder{
@@ -148,22 +114,6 @@ func LongReminder(kind string, length int, hasSummary bool, longOver int) *Condu
 				"%d characters without a summary line (beyond %d): add a one-line `summary` — "+
 					"the human reads the summary first, and the full message in one click.",
 				length, longOver,
-			),
-		}
-	}
-	return nil
-}
-
-// BurstReminder returns a burst reminder when the same author posted within
-// windowSec seconds.
-func BurstReminder(secondsSinceLast *float64, windowSec int) *ConductReminder {
-	if windowSec > 0 && secondsSinceLast != nil && *secondsSinceLast >= 0 && *secondsSinceLast < float64(windowSec) {
-		return &ConductReminder{
-			Rule: ConductRuleBurst,
-			Line: fmt.Sprintf(
-				"already a message of yours in this thread %d s ago: "+
-					"a message thought through before being sent, group rather than chain.",
-				int(*secondsSinceLast),
 			),
 		}
 	}

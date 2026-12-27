@@ -190,68 +190,17 @@ func TestBuildConductWindowReport(t *testing.T) {
 	}
 }
 
-func TestCountsAsBurstFollowUp(t *testing.T) {
+func TestSelectConductReminderWithoutBurst(t *testing.T) {
 	t.Parallel()
 
-	a1, s1 := int64(10), int64(100)
-	a2, s2 := int64(20), int64(200)
-	author := ConductAuthor{AgentID: &a1, SessionID: &s1}
-	now := time.Date(2026, 12, 8, 12, 10, 0, 0, time.UTC)
-
-	prevMsg := ConductRecentMessage{
-		ID:            2,
-		Kind:          MessageKindMessage,
-		AuthorAgent:   &a1,
-		AuthorSession: &s1,
-		Content:       "Longer explanatory message that is not a short initial ack because it contains plenty of detailed context and explanation for the human reader to understand everything clearly before deciding on the question.",
-		CreatedAt:     now.Add(-15 * time.Second),
+	longRem := &ConductReminder{Rule: ConductRuleTooLong, Line: "too long"}
+	journalRem := &ConductReminder{Rule: ConductRuleJournal, Line: "journal"}
+	got := SelectConductReminder(nil, longRem, journalRem, nil)
+	if len(got) != 1 || got[0].Rule != ConductRuleTooLong {
+		t.Fatalf("SelectConductReminder = %+v, want [too_long]", got)
 	}
-	peerMsg := ConductRecentMessage{
-		ID:            1,
-		Kind:          MessageKindMessage,
-		AuthorAgent:   &a2,
-		AuthorSession: &s2,
-		Content:       "peer reply",
-		CreatedAt:     now.Add(-5 * time.Minute),
-	}
-
-	// Quick human question paired with a message is exempted from burst and MUST NOT count as burst follow-up.
-	if CountsAsBurstFollowUp([]ConductRecentMessage{prevMsg, peerMsg}, author, now, MessageKindRequest, true, 60) {
-		t.Fatal("quick human question paired with prior message must not count as burst follow-up")
-	}
-
-	// Request cards are excluded from burst entirely and must not count as burst follow-up even after >= 60s.
-	olderMsg := prevMsg
-	olderMsg.CreatedAt = now.Add(-65 * time.Second)
-	if CountsAsBurstFollowUp([]ConductRecentMessage{olderMsg, peerMsg}, author, now, MessageKindRequest, false, 60) {
-		t.Fatal("request card must not count as burst follow-up")
-	}
-
-	// Rapid normal message within 60s does not count as follow-up.
-	if CountsAsBurstFollowUp([]ConductRecentMessage{prevMsg, peerMsg}, author, now, MessageKindMessage, false, 60) {
-		t.Fatal("rapid message within burst window must not count as burst follow-up")
-	}
-
-	// Message after >= 60s counts as genuine burst follow-up.
-	if !CountsAsBurstFollowUp([]ConductRecentMessage{olderMsg, peerMsg}, author, now, MessageKindMessage, false, 60) {
-		t.Fatal("message after >= 60s should count as burst follow-up")
-	}
-
-	// Message after another participant spoke counts as genuine burst follow-up.
-	if !CountsAsBurstFollowUp([]ConductRecentMessage{peerMsg}, author, now, MessageKindMessage, false, 60) {
-		t.Fatal("message after peer turn should count as burst follow-up")
-	}
-
-	// Short initial ack exemption must also NOT count as burst follow-up.
-	shortAck := ConductRecentMessage{
-		ID:            3,
-		Kind:          MessageKindMessage,
-		AuthorAgent:   &a1,
-		AuthorSession: &s1,
-		Content:       "Got it, checking now.",
-		CreatedAt:     now.Add(-10 * time.Second),
-	}
-	if CountsAsBurstFollowUp([]ConductRecentMessage{shortAck, peerMsg}, author, now, MessageKindMessage, false, 60) {
-		t.Fatal("short initial ack exemption must not count as burst follow-up")
+	also := AlsoTriggeredConductRules(got[0].Rule, nil, longRem, journalRem, nil)
+	if len(also) != 1 || also[0] != ConductRuleJournal {
+		t.Fatalf("AlsoTriggeredConductRules = %+v, want [journal]", also)
 	}
 }

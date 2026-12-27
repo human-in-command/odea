@@ -126,9 +126,6 @@ func (c PostConductCapture) followedRules() []domain.ConductRule {
 	if c.JournalWaited {
 		rules = append(rules, domain.ConductRuleJournal)
 	}
-	if c.BurstFollowed {
-		rules = append(rules, domain.ConductRuleBurst)
-	}
 	return rules
 }
 

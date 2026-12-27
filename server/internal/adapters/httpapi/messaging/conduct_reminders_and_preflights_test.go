@@ -151,7 +151,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 	}, http.StatusCreated)
 	threadID := int64(th["id"].(float64))
 
-	t.Run("long_reminder, burst_reminder, journal_reminder and 422 journal_refused", func(t *testing.T) {
+	t.Run("long_reminder, no_burst_reminder, journal_reminder and 422 journal_refused", func(t *testing.T) {
 		// 1st message: too long without summary -> too_long reminder.
 		longContent := strings.Repeat("Detailed technical context sentence. ", 50)
 		resp1 := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
@@ -182,15 +182,14 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			t.Fatalf("polling-agent@workstation state = %q, want unreachable", statesByHandle["polling-agent@workstation"])
 		}
 
-		// 2nd message 10s later (with summary, so no too_long) -> burst reminder.
+		// 2nd message 10s later (with summary, so no too_long) -> no burst reminder.
 		clk.Advance(10 * time.Second)
 		resp2 := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Second consecutive message right away.",
 			"summary": "Follow-up",
 		}, http.StatusCreated)
-		rems2 := resp2["reminders"].([]any)
-		if len(rems2) != 1 || rems2[0].(map[string]any)["rule"] != string(domain.ConductRuleBurst) {
-			t.Fatalf("expected burst reminder, got %v", resp2["reminders"])
+		if rems2, ok := resp2["reminders"].([]any); ok && len(rems2) != 0 {
+			t.Fatalf("expected no reminder for consecutive write within 60s, got %v", resp2["reminders"])
 		}
 
 		// 3rd consecutive message 90s later (outside burst window) -> journal reminder.

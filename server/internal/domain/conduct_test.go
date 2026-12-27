@@ -25,9 +25,6 @@ func TestJournalRunMessagesAndExemptions(t *testing.T) {
 		if got := JournalRunMessages(recent, me, now, 20, false); got != 1 {
 			t.Fatalf("JournalRunMessages = %d, want 1", got)
 		}
-		if got := SecondsForBurst(recent, me, now, MessageKindMessage, false); got != nil {
-			t.Fatalf("SecondsForBurst = %v, want nil for ack->answer", *got)
-		}
 	})
 
 	t.Run("system trace between ack and answer does not break exemption", func(t *testing.T) {
@@ -61,13 +58,6 @@ func TestJournalRunMessagesAndExemptions(t *testing.T) {
 		if JournalRefused(run, 0) {
 			t.Fatal("expected JournalRefused(3, 0) == false when disabled")
 		}
-		secs := SecondsForBurst(recent, me, now, MessageKindMessage, false)
-		if secs == nil || int(*secs) != 15 {
-			t.Fatalf("SecondsForBurst = %v, want 15", secs)
-		}
-		if b := BurstReminder(secs, 60); b == nil || b.Rule != ConductRuleBurst {
-			t.Fatalf("BurstReminder = %+v, want burst reminder", b)
-		}
 	})
 
 	t.Run("question paired with explanation is exempted", func(t *testing.T) {
@@ -78,9 +68,6 @@ func TestJournalRunMessagesAndExemptions(t *testing.T) {
 		}
 		if got := JournalRunMessages(recent, me, now, 20, true); got != 1 {
 			t.Fatalf("JournalRunMessages(question) = %d, want 1", got)
-		}
-		if got := SecondsForBurst(recent, me, now, MessageKindRequest, true); got != nil {
-			t.Fatalf("SecondsForBurst(question) = %v, want nil", *got)
 		}
 	})
 
@@ -126,9 +113,6 @@ func TestJournalRunMessagesAndExemptions(t *testing.T) {
 		}
 		if got := JournalRunMessages(cardsOnly, me, now, 20, true); got != 1 {
 			t.Fatalf("JournalRunMessages(4-card batch) = %d, want 1", got)
-		}
-		if got := SecondsForBurst(cardsOnly, me, now, MessageKindRequest, true); got != nil {
-			t.Fatalf("SecondsForBurst(request batch) = %v, want nil", *got)
 		}
 		// 1 explanation + 3 additional question cards.
 		withExpl := []ConductRecentMessage{

@@ -41,7 +41,6 @@ const (
 	DefaultJournalThreshold    = 3
 	DefaultJournalRefuseAt     = 0
 	DefaultLongOverChars       = 1500
-	DefaultBurstWindowSec      = 60
 	ReactionExcerptMax         = 80
 	ReactionBreadcrumbMaxLen   = 200
 	ReactionNoReplyFooter      = `No reply expected — end your turn with "Done.".`
@@ -54,7 +53,6 @@ type ConductConfig struct {
 	JournalThreshold int
 	JournalRefuseAt  int
 	LongOver         int
-	BurstWindowSec   int
 }
 
 func DefaultConductConfig() ConductConfig {
@@ -62,7 +60,6 @@ func DefaultConductConfig() ConductConfig {
 		JournalThreshold: DefaultJournalThreshold,
 		JournalRefuseAt:  DefaultJournalRefuseAt,
 		LongOver:         DefaultLongOverChars,
-		BurstWindowSec:   DefaultBurstWindowSec,
 	}
 }
 
