@@ -42,10 +42,15 @@ func TestMachineLivenessAgreesAcrossProjectsAndLaunchPG17(t *testing.T) {
 
 	insertToken := func(machineID int64, hash string, lastUsed time.Time, revokedAt *time.Time) {
 		t.Helper()
+		var reason *string
+		if revokedAt != nil {
+			text := "lost"
+			reason = &text
+		}
 		if _, err := pool.Exec(ctx, `
-			INSERT INTO machine_tokens (machine_id, token_hash, issued_via, last_used_at, revoked_at)
-			VALUES ($1, $2, 'enrollment', $3, $4)
-		`, machineID, hash, lastUsed, revokedAt); err != nil {
+			INSERT INTO machine_tokens (machine_id, token_hash, issued_via, last_used_at, revoked_at, revoked_reason)
+			VALUES ($1, $2, 'enrollment', $3, $4, $5)
+		`, machineID, hash, lastUsed, revokedAt, reason); err != nil {
 			t.Fatalf("insert token %s: %v", hash, err)
 		}
 	}
