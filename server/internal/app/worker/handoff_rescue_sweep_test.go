@@ -178,3 +178,27 @@ func TestSweepHandoffs_RemindsBeforeExpiryHandling(t *testing.T) {
 		t.Fatalf("rescued handoff must not be abandoned, got %v", repo.abandon)
 	}
 }
+
+func TestSweepHandoffs_UnreadRescueBoundedByAgeSinceDeadline(t *testing.T) {
+	withinNow := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	svc, repo := rescueSweepService(t, []workerports.ActiveHandoff{expiredNoteHandoff(9, domain.HandoffTriggerAuto)})
+	svc.SetExpiredHandoffRescuer(&fakeExpiredHandoffRescuer{err: domain.ErrUnavailable})
+	n, _, err := svc.sweepHandoffs(context.Background(), withinNow)
+	if err != nil {
+		t.Fatalf("sweepHandoffs within 1h: %v", err)
+	}
+	if n != 0 || len(repo.abandon) != 0 {
+		t.Fatalf("expected handoff 9 kept within 1h: n=%d abandon=%v", n, repo.abandon)
+	}
+
+	pastNow := withinNow.Add(time.Second)
+	svc2, repo2 := rescueSweepService(t, []workerports.ActiveHandoff{expiredNoteHandoff(9, domain.HandoffTriggerAuto)})
+	svc2.SetExpiredHandoffRescuer(&fakeExpiredHandoffRescuer{err: domain.ErrUnavailable})
+	n, _, err = svc2.sweepHandoffs(context.Background(), pastNow)
+	if err != nil {
+		t.Fatalf("sweepHandoffs past 1h: %v", err)
+	}
+	if n != 1 || len(repo2.abandon) != 1 || repo2.abandon[0] != 9 {
+		t.Fatalf("expected abandon of handoff 9 past 1h: n=%d abandon=%v", n, repo2.abandon)
+	}
+}

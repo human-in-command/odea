@@ -329,7 +329,7 @@ func (s *Service) tryRescueExpiredHandoff(ctx context.Context, h workerports.Act
 		return true, rescued
 	}
 	if errors.Is(rErr, domain.ErrUnavailable) && h.DueAt != nil && domain.KeepsUnreadHandoff(*h.DueAt, now) {
-		// Not a refusal of the rescue: the handoff is kept for the next pass.
+		// Bound is age since DueAt (not failure duration): >1h outage abandons on 1 read failure.
 		s.logger.Warn("expired handoff rescue: read failed, retrying on the next pass",
 			slog.Int64("handoff_id", h.ID),
 			slog.String("error", rErr.Error()),
