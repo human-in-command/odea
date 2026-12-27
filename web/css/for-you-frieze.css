@@ -58,7 +58,7 @@
   padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2);
   box-shadow: 0 14px 32px rgba(var(--shadow-rgb), .4); }
 
-.p2-carousel-stage { position: relative; width: 100%; max-width: min(1380px, calc(100vw - 48px));
+.p2-carousel-stage { position: relative; z-index: 0; isolation: isolate; width: 100%; max-width: min(1380px, calc(100vw - 48px));
   margin-inline: auto; --p2-stage-pad: 0px; padding-bottom: var(--p2-stage-pad); }
 @media (min-width: 1440px) {
   .p2-carousel-stage { max-width: min(1408px, calc(100vw - 32px)); }

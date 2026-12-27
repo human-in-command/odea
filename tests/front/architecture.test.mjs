@@ -1316,3 +1316,19 @@ test('guardrail 15: tests/front/ files never read source text beyond the frozen 
     ),
   );
 });
+
+test('regression #2659: header.top z-index stays above .p2-carousel-stage cards on mobile and desktop', () => {
+  const odeaCss = readText(path.join(WEB_DIR, 'odea.css'));
+  const friezeCss = readText(path.join(WEB_DIR, 'css', 'for-you-frieze.css'));
+  const stageMatch = friezeCss.match(/\.p2-carousel-stage\s*\{[^}]+\}/);
+  assert.ok(stageMatch, 'expected .p2-carousel-stage rule in web/css/for-you-frieze.css');
+  assert.match(stageMatch[0], /isolation:\s*isolate\b/);
+  const stageZ = Number(stageMatch[0].match(/z-index:\s*(\d+)/)?.[1]);
+  assert.equal(stageZ, 0, `expected .p2-carousel-stage z-index: 0, got ${stageZ}`);
+  const topMobileZ = Number(odeaCss.match(/\.top\s*\{[^}]+\}/)?.[0].match(/z-index:\s*(\d+)/)?.[1]);
+  const topDesktopZ = Number(
+    odeaCss.match(/@media\s*\(min-width:\s*900px\)\s*\{\s*\.top\s*\{[^}]+\}/)?.[0].match(/z-index:\s*(\d+)/)?.[1],
+  );
+  assert.ok(topMobileZ > 10, `expected mobile .top z-index (${topMobileZ}) > 10`);
+  assert.ok(topDesktopZ > 10, `expected desktop .top z-index (${topDesktopZ}) > 10`);
+});
