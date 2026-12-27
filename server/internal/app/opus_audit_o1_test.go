@@ -193,6 +193,7 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 		Support:        sessRepo,
 		Candidates:     sessRepo,
 		UIList:         sessRepo,
+		Takeovers:      sessRepo,
 		Usage:          sessRepo,
 		LaunchUsage:    sessRepo,
 		AccountUsage:   sessRepo,

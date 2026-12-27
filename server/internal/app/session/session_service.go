@@ -71,6 +71,7 @@ type Stores struct {
 	Support        sessionports.SessionSupportRepository
 	Candidates     sessionports.SessionCandidatesRepository
 	UIList         sessionports.SessionUIListRepository
+	Takeovers      sessionports.SessionTakeoverRepository
 	Usage          sessionports.SessionUsageRepository
 	LaunchUsage    sessionports.SessionLaunchUsageRepository
 	AccountUsage   sessionports.AccountUsageRepository

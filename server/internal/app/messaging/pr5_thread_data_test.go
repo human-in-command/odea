@@ -178,6 +178,7 @@ func TestPR5ThreadDataDelegationsParity(t *testing.T) {
 		RequestDetail:         repo,
 		ThreadDecisions:       repo,
 		ThreadDetailData:      repo,
+		ThreadTakeovers:       repo,
 		ThreadListViewer:      repo,
 		ThreadListStats:       repo,
 		ThreadMessagesContext: repo,

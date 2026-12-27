@@ -3,8 +3,6 @@ package messaging
 import (
 	"context"
 	"time"
-
-	"odea/server/internal/domain"
 )
 
 // RepoColorRow holds a user's repo color slot and optional custom hex color.
@@ -84,7 +82,6 @@ type ThreadDetailDataRepository interface {
 	ListThreadGuestsRaw(ctx context.Context, threadID int64) ([]ThreadGuestRaw, error)
 	ListHibernatedHandoffs(ctx context.Context, sessionIDs []int64) ([]HibernatedHandoffRaw, error)
 	ListThreadVisibleToNames(ctx context.Context, threadID int64) ([]string, error)
-	ListThreadTakeovers(ctx context.Context, userID, threadID int64, sessionIDs []int64) ([]domain.SessionTakeover, error)
 }
 
 // ThreadListViewerRepository loads viewer-scoped thread list metadata rows.

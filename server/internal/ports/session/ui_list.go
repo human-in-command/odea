@@ -111,7 +111,5 @@ type SessionUIListRepository interface {
 	ListAgentThreadParticipations(ctx context.Context, agentIDs []int64) ([]AgentThreadParticipationRow, error)
 	ListUISessionLastMessages(ctx context.Context, sessionIDs []int64) (map[int64]time.Time, error)
 	ListUISessionActions(ctx context.Context, sessionIDs, legacySpawnSessionIDs []int64) ([]SessionOpenActionRow, error)
-	ListSessionTakeoverSources(ctx context.Context, userID int64, sessionIDs []int64) ([]domain.SessionTakeover, error)
-	ListSessionTakeoversByCode(ctx context.Context, userID int64, codes []string) ([]domain.SessionTakeover, error)
 	ListUIInstallations(ctx context.Context, machineIDs []int64) ([]UIInstallationRow, error)
 }

@@ -112,7 +112,7 @@ func TestUISessionsSnapshotNamesEachFailedRead(t *testing.T) {
 	} {
 		repo := &sessionUIListStubRepo{sessions: []sessionports.UISessionListRow{{ID: 1, AgentID: 2, MachineID: 3}}}
 		breakRead(repo)
-		snap, err := NewService(nil, Stores{UIList: repo}, nil, nil, "test").GetUISessionsSnapshot(context.Background(), 7)
+		snap, err := NewService(nil, Stores{UIList: repo, Takeovers: repo}, nil, nil, "test").GetUISessionsSnapshot(context.Background(), 7)
 		if err != nil || !slices.Equal(snap.Unread, []apiv3.UnreadPart{part}) {
 			t.Errorf("%s: Unread = %v, err = %v", part, snap.Unread, err)
 		}

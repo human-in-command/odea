@@ -95,6 +95,7 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		Support:        sessionRepo,
 		Candidates:     sessionRepo,
 		UIList:         sessionRepo,
+		Takeovers:      sessionRepo,
 		Usage:          sessionRepo,
 		LaunchUsage:    sessionRepo,
 		AccountUsage:   sessionRepo,

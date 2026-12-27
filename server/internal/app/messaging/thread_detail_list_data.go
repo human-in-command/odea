@@ -123,5 +123,5 @@ func (s *Service) LoadThreadListBundle(ctx context.Context, in messagingports.Th
 }
 
 func (s *Service) ListThreadTakeovers(ctx context.Context, userID, threadID int64, sessionIDs []int64) ([]domain.SessionTakeover, error) {
-	return s.stores.ThreadDetailData.ListThreadTakeovers(ctx, userID, threadID, sessionIDs)
+	return s.stores.ThreadTakeovers.ListThreadTakeovers(ctx, userID, threadID, sessionIDs)
 }

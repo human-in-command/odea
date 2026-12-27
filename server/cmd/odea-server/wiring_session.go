@@ -21,6 +21,7 @@ func newSessionService(clk ports.Clock, txMgr ports.TxManager, repo *postgres.Se
 		Support:        repo,
 		Candidates:     repo,
 		UIList:         repo,
+		Takeovers:      repo,
 		Usage:          repo,
 		LaunchUsage:    repo,
 		AccountUsage:   repo,

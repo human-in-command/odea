@@ -84,7 +84,7 @@ func (r *sessionUIListStubRepo) ListUIInstallations(context.Context, []int64) ([
 func TestGetUISessionsSnapshotEmptySkipsSecondaryReads(t *testing.T) {
 	t.Parallel()
 	repo := &sessionUIListStubRepo{}
-	svc := NewService(nil, Stores{UIList: repo}, nil, nil, "test")
+	svc := NewService(nil, Stores{UIList: repo, Takeovers: repo}, nil, nil, "test")
 
 	snap, err := svc.GetUISessionsSnapshot(context.Background(), 1)
 	if err != nil {
@@ -98,7 +98,7 @@ func TestGetUISessionsSnapshotEmptySkipsSecondaryReads(t *testing.T) {
 func TestGetUISessionsSnapshotErrorPropagates(t *testing.T) {
 	t.Parallel()
 	repo := &sessionUIListStubRepo{sessionsErr: errors.New("db down")}
-	svc := NewService(nil, Stores{UIList: repo}, nil, nil, "test")
+	svc := NewService(nil, Stores{UIList: repo, Takeovers: repo}, nil, nil, "test")
 
 	if _, err := svc.GetUISessionsSnapshot(context.Background(), 1); err == nil {
 		t.Fatal("expected error when ListUISessions fails")
@@ -138,7 +138,7 @@ func TestGetUISessionsSnapshotFullAggregation(t *testing.T) {
 			{ID: 1, MachineID: 10, Tool: "claude-code", Capabilities: []byte(`{"present":{"odea/session.effort.set":{"via":"cli"}}}`)},
 		},
 	}
-	svc := NewService(nil, Stores{UIList: repo}, nil, nil, "test")
+	svc := NewService(nil, Stores{UIList: repo, Takeovers: repo}, nil, nil, "test")
 
 	snap, err := svc.GetUISessionsSnapshot(context.Background(), 1)
 	if err != nil {
@@ -184,7 +184,7 @@ func TestGetUISessionsSnapshotNullSpawnActionFallback(t *testing.T) {
 			{TargetSessionID: 2, ID: 400, Type: "odea/host.session.spawn", State: "done", Parameters: []byte(`{"level":"basic"}`), IsFinished: true, RequestedAt: now},
 		},
 	}
-	svc := NewService(nil, Stores{UIList: repo}, nil, nil, "test")
+	svc := NewService(nil, Stores{UIList: repo, Takeovers: repo}, nil, nil, "test")
 
 	snap, err := svc.GetUISessionsSnapshot(context.Background(), 1)
 	if err != nil {
@@ -215,7 +215,7 @@ func TestGetUISessionsSnapshotBestEffortSecondaryErrors(t *testing.T) {
 		takeoversErr:    errors.New("takeovers failed"),
 		installationsEr: errors.New("installations failed"),
 	}
-	svc := NewService(nil, Stores{UIList: repo}, nil, nil, "test")
+	svc := NewService(nil, Stores{UIList: repo, Takeovers: repo}, nil, nil, "test")
 
 	snap, err := svc.GetUISessionsSnapshot(context.Background(), 1)
 	if err != nil {
@@ -242,7 +242,7 @@ func TestGetUISessionsSnapshotRequestedLevelsIgnoreActionTypeAndLegacy(t *testin
 			{TargetSessionID: 2, ID: 400, Type: domain.ActionTypeSessionSpawn, State: "done", Parameters: []byte(`{"level":"basic"}`), IsFinished: true, RequestedAt: now},
 		},
 	}
-	snap, err := NewService(nil, Stores{UIList: repo}, nil, nil, "test").GetUISessionsSnapshot(context.Background(), 1)
+	snap, err := NewService(nil, Stores{UIList: repo, Takeovers: repo}, nil, nil, "test").GetUISessionsSnapshot(context.Background(), 1)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

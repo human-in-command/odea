@@ -53,6 +53,7 @@ type Stores struct {
 	MessageHide           messagingports.MessageHideRepository
 	ThreadActivity        messagingports.ThreadActivityRepository
 	ThreadDetailData      messagingports.ThreadDetailDataRepository
+	ThreadTakeovers       messagingports.ThreadTakeoverRepository
 	ThreadListViewer      messagingports.ThreadListViewerRepository
 	ThreadListStats       messagingports.ThreadListStatsRepository
 	ThreadListBundle      messagingports.ThreadListBundleRepository
