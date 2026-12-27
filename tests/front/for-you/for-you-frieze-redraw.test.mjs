@@ -14,9 +14,9 @@ globalThis.document.documentElement = { clientWidth: 1440 };
 globalThis.window.innerHeight = 900;
 globalThis.fetch = async () => new Response('{"items":[],"entries":[]}', { status: 200, headers: { 'Content-Type': 'application/json' } });
 
-const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
+const { ptState, readLater, writeLater } = await import('../../../web/js/for-you/for-you-shared.js');
 const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
-const { mountFrieze, refreshFrieze, forgetFrieze, openRow, move, leaveFor, settleQuestion } = await import('../../../web/js/for-you/for-you-frieze.js');
+const { mountFrieze, refreshFrieze, forgetFrieze, openRow, move, leaveFor, settleQuestion, followingRow } = await import('../../../web/js/for-you/for-you-frieze.js');
 ptState.callbacks.ptQuestion = ptQuestion;
 
 function makeMount() {
@@ -462,6 +462,97 @@ test('the card room is measured again when the quota ribbon arrives, and the car
   } finally {
     globalThis.ResizeObserver = savedRO;
     globalThis.document.querySelector = baseQuery;
+    forgetFrieze();
+    ptState.data = null;
+    ptState.order = [];
+    ptState.current = null;
+  }
+});
+
+test('shortcuts, 3-section overview, non-recursive reminded/later opening, and followingRow at track end (#2813)', async () => {
+  const q = (id, subject = `Fil ${id}`) => ({
+    request_id: id, thread_id: id, thread_subject: subject, author_handle: 'a@b',
+    content: `**Question ${id}?**\nDetail ${id}`, created_at: `2026-12-27T10:0${id}:00Z`,
+  });
+  const { view, layout, main, slot, pos } = makeMount();
+  const baseQuery = globalThis.document.querySelector;
+  const savedFetch = globalThis.fetch;
+  const savedStorage = globalThis.localStorage;
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); },
+  };
+  globalThis.document.querySelector = (s) => (s === '#view-pourtoi.on' ? view : baseQuery(s));
+  const click = { type: 'click', preventDefault() {}, stopPropagation() {} };
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      items: [
+        { ...q(9, 'Fil Rappel'), waiting: true },
+        { ...q(8, 'Fil Passé'), waiting: false, answered_at: '2026-12-27T09:00:00Z', answered_by_name: 'Louis', answer_text: 'OK' },
+      ],
+      entries: [], refs: {}, next_cursor: null, previous_cursor: null,
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    ptState.data = { questions: [q(1), q(2), q(3)], decks: [] };
+    ptState.order = [1, 2, 3];
+    ptState.current = 1;
+    writeLater([2]);
+    mountFrieze(layout, true);
+    await new Promise((r) => setTimeout(r, 50));
+
+    const stage = main.querySelector('.p2-carousel-stage');
+    stage.isConnected = true;
+    const asideBtn = slot.querySelector('.p2-aside-btn');
+    assert.ok(asideBtn && !asideBtn.hidden, 'Set aside shortcut visible when pendingCount > 0');
+    assert.equal(asideBtn.textContent, 'Set aside (2)');
+    assert.equal(pos.hidden, false);
+    assert.equal(pos.textContent, '2 / 2');
+
+    openRow('q1');
+    assert.equal(followingRow(1), 'q3', 'answering/deferring at end of carousel lands on remaining unanswered card');
+
+    asideBtn.dispatchEvent(click);
+    const historyBox = main.querySelector('.p2-history-panel');
+    assert.equal(historyBox.hidden, false);
+    const sections = [...historyBox.querySelectorAll('.p2-overview-section')].map((s) => s.dataset.overviewGroup);
+    assert.deepEqual(sections, ['unanswered', 'aside', 'answered']);
+
+    let scrollCalls = 0;
+    const asideSec = historyBox.querySelector('[data-overview-group="aside"]');
+    asideSec.scrollIntoView = () => { scrollCalls++; };
+    asideBtn.dispatchEvent(click);
+    assert.equal(scrollCalls, 1, 'clicking Set aside shortcut scrolls once to the section');
+    refreshFrieze();
+    assert.equal(scrollCalls, 1, 'subsequent refreshFrieze does not re-scroll');
+
+    const remindedRow = historyBox.querySelector('.p2-hist-row.is-reminded');
+    assert.ok(remindedRow, 'reminded row rendered in Set aside');
+    remindedRow.dispatchEvent(click);
+    const past = stage.querySelector('.pt-fr-past');
+    assert.ok(past, 'reminded card opens in detail view');
+    assert.ok(past.querySelector('.pt-fr-state.is-reminded'), 'shows reminded waiting state instead of closed');
+    assert.ok(past.querySelector('.p2-back-list'), 'Back to list button attached');
+
+    past.querySelector('.p2-back-list').dispatchEvent(click);
+    const localRow = historyBox.querySelector('.p2-hist-row.is-local');
+    assert.ok(localRow, 'local later row rendered in Set aside');
+    localRow.dispatchEvent(click);
+    assert.equal(readLater().includes(2), false, 'local later card restored');
+    assert.equal(historyBox.hidden, true, 'returns to carousel on restored card');
+
+    ptState.data = {
+      questions: [q(1)], decks: [],
+      permissions: [{ id: 7, type: 'permission_request', tool: 'Bash', command: 'ls', options: ['allow', 'deny'] }],
+    };
+    ptState.order = [1];
+    refreshFrieze();
+    openRow('q1');
+    assert.equal(followingRow(1), 'sys-permission-7', 'followingRow at track end falls back to remaining system/permission card');
+  } finally {
+    globalThis.document.querySelector = baseQuery;
+    globalThis.fetch = savedFetch;
+    globalThis.localStorage = savedStorage;
     forgetFrieze();
     ptState.data = null;
     ptState.order = [];

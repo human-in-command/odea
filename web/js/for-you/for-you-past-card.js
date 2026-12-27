@@ -27,6 +27,10 @@ export function whenText(iso) {
 
 /** @param {HistoryItem} item */
 function settledLine(item) {
+  if (item.waiting) {
+    return h('p', { class: 'pt-fr-state is-reminded' },
+      h('b', { text: tp('frise.reminded_waiting') }), ` · ${whenText(item.created_at)}`);
+  }
   if (settledByThread(item)) {
     return h('p', { class: 'pt-fr-state by-closed' },
       h('b', { text: tp('frise.thread_closed_no_answer', { date: whenText(item.thread_closed_at || '') }) }));
@@ -47,6 +51,7 @@ function threadLine(item) {
 
 /** @param {HistoryItem} item */
 function noChoiceBanner(item) {
+  if (item.waiting) return null;
   if (chosenOptions(item).length || item.answer_text || (item.auto && item.auto.option != null)) return null;
   const by = settledBy(item);
   if (by !== 'withdrawn' && by !== 'closed' && by !== 'closed_by_you') return null;

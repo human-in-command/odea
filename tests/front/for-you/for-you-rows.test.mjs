@@ -5,7 +5,7 @@ import { installDom } from './for-you-fake-dom.mjs';
 installDom();
 globalThis.addEventListener ??= () => {};
 const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
-const { rowNode, syncToolsUI } = await import('../../../web/js/for-you/for-you-rows.js');
+const { rowNode, syncToolsUI, buildHistoryNodes, buildEndCard } = await import('../../../web/js/for-you/for-you-rows.js');
 
 test('numeric system rows show an inline .pt-fr-sys-count pill next to the title', () => {
   const { restore } = installDom();
@@ -66,6 +66,86 @@ test('syncToolsUI labels jump-back button for open items vs end card in FR and E
       bounds: { atPast: true, awayFromPresent: 1, presentKey: 'end' },
     });
     assert.equal(presentBtn.textContent, 'Back to end');
+  } finally {
+    setAppLanguage('fr');
+    restore();
+  }
+});
+
+test('syncToolsUI shows unanswered and aside shortcuts when pendingCount > 0 and when pendingCount === 0 (#2813)', () => {
+  const { dom, restore } = installDom();
+  try {
+    const makeBtn = () => {
+      const btn = dom.makeEl('button');
+      btn.setAttribute = (k, v) => { btn.attrs[k] = String(v); };
+      return btn;
+    };
+    const posEl = makeBtn();
+    const presentBtn = makeBtn();
+    const asideBtn = makeBtn();
+    const histBtn = makeBtn();
+
+    setAppLanguage('fr');
+    syncToolsUI({
+      posEl, presentBtn, asideBtn, asideCount: 2, overviewGroup: null, histBtn,
+      mode: 'decisions', openedHistory: null, pos: { index: 2, total: 4 }, inPending: true, pendingCount: 4,
+      bounds: { atPast: false, awayFromPresent: 0, presentKey: 'q1' },
+    });
+    assert.equal(posEl.hidden, false);
+    assert.equal(posEl.textContent, '2 / 4');
+    assert.equal(asideBtn.hidden, false);
+    assert.equal(asideBtn.textContent, 'Mises de côté (2)');
+
+    syncToolsUI({
+      posEl, presentBtn, asideBtn, asideCount: 2, overviewGroup: null, histBtn,
+      mode: 'decisions', openedHistory: null, pos: { index: 1, total: 4 }, inPending: false, pendingCount: 4,
+      bounds: { atPast: true, awayFromPresent: 1, presentKey: 'q1' },
+    });
+    assert.equal(posEl.hidden, false);
+    assert.equal(posEl.textContent, 'À répondre (4)');
+
+    setAppLanguage('en');
+    syncToolsUI({
+      posEl, presentBtn, asideBtn, asideCount: 1, overviewGroup: 'aside', histBtn,
+      mode: 'history', openedHistory: null, pos: { index: 0, total: 0 }, inPending: false, pendingCount: 0,
+      bounds: { atPast: false, awayFromPresent: 0, presentKey: null },
+    });
+    assert.equal(posEl.hidden, true);
+    assert.equal(asideBtn.hidden, false);
+    assert.equal(asideBtn.textContent, 'Set aside (1)');
+    assert.equal(asideBtn.attrs['aria-pressed'], 'true');
+  } finally {
+    setAppLanguage('fr');
+    restore();
+  }
+});
+
+test('buildHistoryNodes renders 3 sections with Resume all even when pendingCount > 0, and buildEndCard notes reminded cards (#2813)', () => {
+  const { restore } = installDom();
+  try {
+    setAppLanguage('fr');
+    const rows = [
+      { key: 'q1', kind: 'waiting', rid: 1, title: 'Open Q', author: 'A', subject: 'S1', at: '2026-12-27T10:00:00Z' },
+      { key: 'q2', kind: 'later', asideOrigin: 'local', rid: 2, title: 'Later Q', author: 'B', subject: 'S2', at: '2026-12-27T10:01:00Z' },
+      { key: 'q3', kind: 'later', asideOrigin: 'reminded', rid: 3, title: 'Reminded Q', author: 'C', subject: 'S3', at: '2026-12-27T10:02:00Z' },
+      { key: 'q4', kind: 'past', rid: 4, title: 'Done Q', author: 'D', subject: 'S4', at: '2026-12-27T10:03:00Z', by: 'you', answer: 'Option A' },
+    ];
+    const nodes = buildHistoryNodes({
+      pendingCount: 1, laterIds: [2], doneCount: 1, rows, histRows: rows.filter((r) => r.kind !== 'waiting'),
+      hasMore: false, reading: false, onResumeLater: () => {}, onOpenRow: () => {}, onLoadMore: () => {},
+    });
+    assert.deepEqual(nodes.map((n) => n.dataset?.overviewGroup), ['unanswered', 'aside', 'answered']);
+    const asideSec = nodes[1];
+    assert.ok(asideSec.querySelector('.p2-aside-resume'), 'Resume all offered in Set aside even when pendingCount > 0');
+    assert.ok(asideSec.querySelector('.p2-hist-badge.is-later'));
+    assert.ok(asideSec.querySelector('.p2-hist-badge.is-reminded'));
+
+    const end = buildEndCard({
+      laterIds: [2], remindedCount: 1, doneCount: 1, hasPrev: true, hasNext: false,
+      onMove: () => {}, onResumeLater: () => {},
+    });
+    assert.ok(end.querySelector('.pt-end-resume'), 'end card offers Resume local later');
+    assert.ok(end.querySelector('.pt-end-p')?.textContent.includes('1 carte en rappel'), 'end card notes reminded card');
   } finally {
     setAppLanguage('fr');
     restore();

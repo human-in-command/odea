@@ -332,7 +332,7 @@ function buildMainSections(data, existingMain = null) {
   const hero = oldHero && !fullEmpty && !$('.pt-pill', oldHero) ? oldHero
     : h('div', { class: 'pt-hero' },
       h('div', { class: 'pt-hero-t' },
-        h('div', { class: 'p2-hero-title' }, h('h1', { class: 'pt-h1' }), h('span', { class: 'p2-queue-pos', hidden: true })),
+        h('div', { class: 'p2-hero-title' }, h('h1', { class: 'pt-h1' }), h('button', { class: 'p2-queue-pos', type: 'button', hidden: true })),
         h('p', { class: 'pt-ctx' })),
       h('div', { class: 'p2-bar-tools' },
         h('span', { class: 'p2-hist-slot' }),

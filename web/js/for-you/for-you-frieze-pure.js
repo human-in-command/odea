@@ -148,9 +148,14 @@ export function chosenOptions(item) {
 }
 
 /**
+ * @typedef {'local' | 'reminded'} AsideOrigin
+ */
+
+/**
  * @typedef {object} Row
  * @property {string} key
  * @property {'head' | 'past' | 'waiting' | 'later' | 'permission' | 'system' | 'end'} kind
+ * @property {AsideOrigin} [asideOrigin]
  * @property {number | null} rid
  * @property {string} title
  * @property {string} author
@@ -373,12 +378,13 @@ export function friezeRows(history, live, heading) {
   const past = [...pastItems, ...pastEntries].sort(newerFirst);
   const rowOf = (/** @type {Question | DeckEntry} */ q) => {
     const kind = putLater.has(q.request_id) ? 'later' : 'waiting';
-    return 'deck' in q ? deckRow(q, kind) : questionRow(q, kind);
+    const row = 'deck' in q ? deckRow(q, kind) : questionRow(q, kind);
+    return kind === 'later' ? { ...row, asideOrigin: /** @type {AsideOrigin} */ ('local') } : row;
   };
   const present = live.waiting.filter((q) => !live.done.has(q.request_id)).map(rowOf);
   // Waiting on the server but absent here: set aside by a reminder.
   const reminded = history.items.filter((i) => i.waiting && !liveIds.has(i.request_id) && !live.done.has(i.request_id))
-    .map((i) => questionRow(i, 'later'));
+    .map((i) => ({ ...questionRow(i, 'later'), asideOrigin: /** @type {AsideOrigin} */ ('reminded') }));
   const groups = /** @type {const} */ ([
     // Urgent system items (permissions, disconnections) block agents: place before questions.
     ['waiting', [...live.system.filter((r) => r.urgent).sort((a, b) => clock(b) - clock(a)), ...present.filter((r) => r.kind === 'waiting')]],

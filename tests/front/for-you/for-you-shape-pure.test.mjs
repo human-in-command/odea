@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {
   ROW_RADIUS, cardHeight, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize, stackedLayout, STACK_TOP,
   CAROUSEL_END_KEY, CAROUSEL_LARGE_PX, CAROUSEL_PAST_SIDE, CAROUSEL_PEEK_LIMIT, CAROUSEL_WIDE_PX, CAROUSEL_XL_PX,
-  carouselBand, carouselBounds, carouselCardHeight, carouselHistoryRows, carouselInitialKey, carouselPeekItems,
-  carouselPeekPose, carouselPendingRows, carouselPosition, carouselSideDepth, carouselStageRoom, carouselStepKey,
-  carouselTrackRows, carouselViewMode, isCarouselPendingKind, textareaAutoHeight,
+  carouselBand, carouselBounds, carouselCardHeight, carouselHistoryRows, carouselInitialKey, carouselOverviewGroups,
+  carouselPeekItems, carouselPeekPose, carouselPendingRows, carouselPosition, carouselSideDepth, carouselStageRoom,
+  carouselStepKey, carouselTrackRows, carouselViewMode, isCarouselPendingKind, OVERVIEW_GROUPS, overviewRowGroup,
+  textareaAutoHeight,
 } from '../../../web/js/for-you/for-you-shape-pure.js';
 import { FRIEZE_QUERY } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
@@ -275,4 +276,30 @@ test('the card room follows the stage when the quota ribbon arrives, folds or le
   assert.equal(room(142, { viewportWidth: 390 }), null);
   assert.equal(room(142, { stageHidden: true }), null);
   assert.equal(room(300, { viewportHeight: 600 }), 520);
+});
+
+test('carouselOverviewGroups separates unanswered, aside (local + reminded) and answered rows (#2813)', () => {
+  assert.deepEqual(OVERVIEW_GROUPS, ['unanswered', 'aside', 'answered']);
+  assert.equal(overviewRowGroup({ kind: 'permission' }), 'unanswered');
+  assert.equal(overviewRowGroup({ kind: 'waiting' }), 'unanswered');
+  assert.equal(overviewRowGroup({ kind: 'system' }), 'unanswered');
+  assert.equal(overviewRowGroup({ kind: 'later' }), 'aside');
+  assert.equal(overviewRowGroup({ kind: 'past' }), 'answered');
+  assert.equal(overviewRowGroup({ kind: 'head' }), null);
+
+  const rows = [
+    { key: 'h-w', kind: 'head' },
+    { key: 'q2', kind: 'waiting' },
+    { key: 'q1', kind: 'waiting' },
+    { key: 'p1', kind: 'permission' },
+    { key: 's1', kind: 'system' },
+    { key: 'l1', kind: 'later', asideOrigin: 'local' },
+    { key: 'r1', kind: 'later', asideOrigin: 'reminded' },
+    { key: 'a1', kind: 'past' },
+  ];
+  const groups = carouselOverviewGroups(rows);
+  assert.deepEqual(groups.unanswered.map((r) => r.key), ['p1', 'q1', 'q2', 's1']);
+  assert.deepEqual(groups.aside.map((r) => r.key), ['l1', 'r1']);
+  assert.deepEqual(groups.answered.map((r) => r.key), ['a1']);
+  assert.deepEqual(groups.counts, { unanswered: 4, aside: 2, asideLocal: 1, asideReminded: 1, answered: 1 });
 });

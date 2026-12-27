@@ -6,10 +6,12 @@ import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
 import { t } from '../i18n/i18n.js';
 import { plainDecks } from './for-you-deck-pure.js';
 import { pastCard } from './for-you-past-card.js';
-import { PHONE, doIcon, ptReadDraft, ptState, readLater, writeLater } from './for-you-shared.js';
+import { PHONE, doIcon, ptReadDraft, ptState } from './for-you-shared.js';
 import { dayMark, distance, emphasis, isToday, projectColor, systemCardRows } from './for-you-frieze-pure.js';
 import { carouselPeekPose } from './for-you-shape-pure.js';
 import { tint } from './for-you-shape.js';
+
+export { buildEndCard, buildHistoryNodes, syncEndCardSlot, syncToolsUI } from './for-you-overview.js';
 
 /** @typedef {import('./for-you-frieze-pure.js').Row} Row */
 
@@ -139,25 +141,6 @@ export function createLaterUndo(host) {
   };
 }
 
-/** @param {Row} row @param {Row | undefined} above */
-function historyTime(row, above) {
-  if (!row.at) return '';
-  const lang = currentAppLanguage();
-  const at = new Date(row.at);
-  const mark = dayMark(row.at, above ? above.at : '', new Date());
-  const day = mark === 'yesterday' ? tp('frise.yesterday') : mark === 'date' ? formatDayMonth(at, lang) : '';
-  return [day, formatHourMinute(at, lang)].filter(Boolean).join(' · ');
-}
-
-/** @param {Row} row */
-function historyMeta(row) {
-  if (row.kind === 'later') return tp('frise.later_mark');
-  const who = row.by === 'you' ? tp('frise.you') : row.by === 'auto' ? tp('frise.auto') : null;
-  const body = row.answer || tp(row.by === 'you' || row.by === 'other' ? 'frise.answered' : `frise.by_${row.by || 'closed'}`);
-  return [who ? h('b', { class: `pt-fr-by by-${row.by}`, text: who }) : null, who ? ' · ' : null, body,
-    row.rid != null && ptReadDraft(row.rid) ? ` · ${tp('frise.draft_mark')}` : null];
-}
-
 /**
  * @param {Row} row
  * @param {number} slot
@@ -280,80 +263,6 @@ export function reconcilePeeks(container, items, width, onOpen, animateNew = fal
 }
 
 /**
- * @param {{ laterIds: number[], doneCount: number, hasPrev: boolean, hasNext: boolean,
- *   onMove: (step: number) => void, onResumeLater: () => void }} opts
- * @returns {HTMLElement}
- */
-export function buildEndCard({ laterIds, doneCount, hasPrev, hasNext, onMove, onResumeLater }) {
-  const laterCount = laterIds.length;
-  const title = laterCount || doneCount ? tp(laterCount ? 'pt.pile_done_now' : 'pt.pile_all_done') : t('pt.nothing');
-  const desc = laterCount ? '' : t('pt.hero_empty');
-  return h('article', { class: 'pt-card p2-card p2-end-card', 'aria-label': title },
-    (hasPrev || hasNext) ? h('div', { class: 'pt-actions p2-end-nav' },
-      h('button', { class: 'pt-g prec', type: 'button', disabled: !hasPrev || null, onclick: () => onMove(-1) },
-        h('span', { text: tp('visio.prev_img') })),
-      h('button', { class: 'pt-g suiv', type: 'button', disabled: !hasNext || null, onclick: () => onMove(1) },
-        h('span', { text: t('pt.next_card') }))) : null,
-    h('div', { class: 'p2-end-body' },
-      h('span', { class: 'pt-end-halo', 'aria-hidden': 'true' }, doIcon('coche')),
-      h('h2', { class: 'pt-end-t', text: title }),
-      desc ? h('p', { class: 'pt-end-p', text: desc }) : null,
-      laterCount ? h('button', { class: 'btn pt-end-resume', type: 'button',
-        text: t('pt.resume_later', { quoi: t(laterCount === 1 ? 'pt.later_q_phrase_one' : 'pt.later_q_phrase_many', { n: laterCount }) }),
-        onclick: () => {
-          const ids = readLater();
-          writeLater([]);
-          if (ids[0] != null) ptState.current = ids[0];
-          onResumeLater();
-        } }) : null));
-}
-
-/**
- * @param {{ pendingCount: number, laterIds: number[], doneCount: number, histRows: Row[],
- *   hasMore: boolean, reading: boolean, onResumeLater: () => void,
- *   onOpenRow: (key: string) => void, onLoadMore: () => void }} opts
- * @returns {HTMLElement[]}
- */
-export function buildHistoryNodes({ pendingCount, laterIds, doneCount, histRows, hasMore, reading, onResumeLater, onOpenRow, onLoadMore }) {
-  /** @type {HTMLElement[]} */
-  const children = [];
-  const laterCount = laterIds.length;
-  if (pendingCount === 0 && (laterCount > 0 || doneCount > 0 || !histRows.length)) {
-    const title = laterCount || doneCount ? tp(laterCount ? 'pt.pile_done_now' : 'pt.pile_all_done') : t('pt.nothing');
-    const desc = laterCount || doneCount ? '' : t('pt.hero_empty');
-    children.push(h('div', { class: 'p2-empty-banner pt-end' },
-      h('div', { class: 'p2-empty-main' }, h('span', { class: 'pt-end-halo', 'aria-hidden': 'true' }, doIcon('coche')),
-        h('div', { class: 'p2-empty-copy' }, h('h2', { class: 'pt-end-t', text: title }),
-          desc ? h('p', { class: 'pt-end-p', text: desc }) : null)),
-      laterCount ? h('button', { class: 'btn pt-end-resume', type: 'button',
-        text: t('pt.resume_later', { quoi: t(laterCount === 1 ? 'pt.later_q_phrase_one' : 'pt.later_q_phrase_many', { n: laterCount }) }),
-        onclick: () => {
-          const ids = readLater();
-          writeLater([]);
-          if (ids[0] != null) ptState.current = ids[0];
-          onResumeLater();
-        } }) : null));
-  }
-  if (histRows.length) {
-    children.push(h('div', { class: 'p2-hist-list', role: 'list', 'aria-label': tp('repos.tab_history') },
-      histRows.map((row, i) => h('button', {
-        class: `p2-hist-row ${row.kind}` + (row.by ? ` by-${row.by}` : ''), type: 'button', role: 'listitem',
-        style: tint(row.color), onclick: () => onOpenRow(row.key) },
-      h('span', { class: 'p2-hist-top' }, h('i', { class: 'p2-hist-dot', 'aria-hidden': 'true' }),
-        h('span', { class: 'p2-hist-sub', text: row.subject || row.title }),
-        row.author ? h('span', { class: 'p2-hist-author', text: row.author }) : null,
-        h('time', { class: 'p2-hist-time', datetime: row.at, text: historyTime(row, histRows[i - 1]) })),
-      h('span', { class: 'p2-hist-title', text: row.author ? row.title : '' }),
-      h('span', { class: 'p2-hist-meta' }, historyMeta(row))))));
-  }
-  if (hasMore) {
-    children.push(h('button', { class: 'btn p2-hist-more', type: 'button', disabled: reading || null,
-      text: tp('frise.filter_more'), onclick: onLoadMore }));
-  }
-  return children;
-}
-
-/**
  * @param {HTMLElement} card
  * @param {{ kind: string, key: string }} row
  * @param {{ inCarousel: boolean, hasPrev: boolean, hasNext: boolean, histPast: { key: string }[],
@@ -370,7 +279,7 @@ export function attachAuxNav(card, row, { inCarousel, hasPrev, hasNext, histPast
     }
     old.remove();
   }
-  if (row.kind === 'past' && !inCarousel) {
+  if ((row.kind === 'past' || row.kind === 'later') && !inCarousel) {
     const idx = histPast.findIndex((r) => r.key === row.key);
     const prev = idx > 0 ? histPast[idx - 1] : null;
     const next = idx >= 0 && idx + 1 < histPast.length ? histPast[idx + 1] : null;
@@ -437,22 +346,6 @@ export function hasCardDraft() {
 }
 
 /**
- * @param {HTMLElement} stage
- * @param {HTMLElement} zone
- * @param {{ laterIds: number[], doneCount: number, hasPrev: boolean, hasNext: boolean,
- *   prevSig: string, onMove: (step: number) => void, onResumeLater: () => void }} opts
- * @returns {string}
- */
-export function syncEndCardSlot(stage, zone, { laterIds, doneCount, hasPrev, hasNext, prevSig, onMove, onResumeLater }) {
-  const sig = JSON.stringify([laterIds, doneCount, hasPrev, hasNext, currentAppLanguage()]);
-  const existing = $('.p2-end-card', stage);
-  if (existing && sig === prevSig) return sig;
-  if (existing) existing.remove();
-  zone.before(buildEndCard({ laterIds, doneCount, hasPrev, hasNext, onMove, onResumeLater }));
-  return sig;
-}
-
-/**
  * @param {HTMLElement} card
  * @param {-1 | 0 | 1} navDir
  */
@@ -495,29 +388,6 @@ export function syncOutsideFilter(host, row, project) {
   const textBox = $('.pt-oc-text', host);
   if (textBox) textBox.prepend(line);
   else host.prepend(line);
-}
-
-/**
- * @param {{ posEl: HTMLElement | null, presentBtn: HTMLButtonElement, histBtn: HTMLButtonElement,
- *   mode: 'decisions' | 'history', openedHistory: string | null,
- *   pos: { index: number, total: number }, inPending: boolean, pendingCount: number,
- *   bounds: { atPast: boolean, awayFromPresent: number, presentKey: string | null } }} opts
- */
-export function syncToolsUI({ posEl, presentBtn, histBtn, mode, openedHistory, pos, inPending, pendingCount, bounds }) {
-  if (posEl) {
-    posEl.hidden = !(inPending && pendingCount > 0);
-    posEl.textContent = posEl.hidden ? '' : `${pos.index} / ${pos.total}`;
-  }
-  const showPresent = mode === 'decisions' && !openedHistory && bounds.atPast && !!bounds.presentKey;
-  presentBtn.hidden = !showPresent;
-  if (showPresent && bounds.presentKey) {
-    presentBtn.dataset.key = bounds.presentKey;
-    const label = tp(pendingCount > 0 ? 'frise.back_open' : 'frise.back_end');
-    presentBtn.textContent = bounds.awayFromPresent > 1 ? `${label} (${bounds.awayFromPresent})` : label;
-  }
-  histBtn.hidden = false;
-  histBtn.textContent = mode === 'history' && pendingCount > 0 ? tp('te.back_list') : tp('repos.tab_history');
-  histBtn.setAttribute('aria-pressed', String(mode === 'history'));
 }
 
 /**

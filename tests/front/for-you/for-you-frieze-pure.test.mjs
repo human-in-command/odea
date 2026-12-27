@@ -389,3 +389,19 @@ test('every card of a project is counted in its chip and filtered with it', () =
   assert.deepEqual(waitingProjects(rows).map((p) => [p.name, p.count]), [['ledger', 2], ['shop', 1]]);
   assert.deepEqual(filterRows(rows, 'shop').map((r) => r.key), ['sys-join-3', 'sys-login-4']);
 });
+
+test('friezeRows tags local later rows and server-reminded rows with closed asideOrigin (#2813)', () => {
+  const rows = friezeRows({
+    items: [item(9, { waiting: true, content: '**Reminded?**' })],
+    entries: [], next: null, previous: null,
+  }, {
+    waiting: [item(5, { waiting: true, content: '**Local later?**' })],
+    later: [5], done: new Set(), system: [],
+  }, head);
+  const local = rows.find((r) => r.key === 'q5');
+  const reminded = rows.find((r) => r.key === 'q9');
+  assert.equal(local?.kind, 'later');
+  assert.equal(local?.asideOrigin, 'local');
+  assert.equal(reminded?.kind, 'later');
+  assert.equal(reminded?.asideOrigin, 'reminded');
+});
