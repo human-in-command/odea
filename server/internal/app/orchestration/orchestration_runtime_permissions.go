@@ -498,9 +498,12 @@ func (s *Service) DeleteConnectorPermission(ctx context.Context, actor domain.Ac
 			return err
 		}
 		if closed {
-			if owner, ownerErr := s.stores.Permissions.GetPermissionOwner(txCtx, requestID); ownerErr == nil {
-				ownerUserID = owner
+			owner, ownerErr := s.stores.Permissions.GetPermissionOwner(txCtx, requestID)
+			if ownerErr != nil {
+				// Roll the close back rather than publish without the owner's screens.
+				return ownerErr
 			}
+			ownerUserID = owner
 			var (
 				sessIDPtr  *int64
 				objIDPtr   *int64
