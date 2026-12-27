@@ -58,7 +58,7 @@ func TestBuildQuotaAccountPreservesScopedSaturation(t *testing.T) {
 
 func targetsLeaving(provider string, accounts []domain.ToolAccount, machine []domain.Installation, failures []domain.ProviderLaunchOutcome, now time.Time) domain.CreditTargets {
 	source := domain.SessionCreditAccount{Provider: provider, Basis: domain.CreditBasisProvider}
-	return domain.NewCreditTargets(accounts, machine, source, nil, domain.NewCreditBoard(accounts, nil, failures, now), now)
+	return domain.NewCreditTargets(accounts, machine, source, nil, domain.UnavailableCauseExhausted, nil, domain.NewCreditBoard(accounts, nil, failures, now), now)
 }
 
 type fakeKVEphemeral struct {

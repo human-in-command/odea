@@ -365,6 +365,14 @@ func modelServableOnMachine(m AvailableModel, installations []Installation, accB
 		if strings.ToLower(strings.TrimSpace(inst.Tool)) != tool {
 			continue
 		}
+		if len(inst.Accounts) == 0 && inst.ToolAccountID != nil {
+			a, ok := accByID[*inst.ToolAccountID]
+			if ok && strings.ToLower(strings.TrimSpace(a.Provider)) == prov &&
+				(triedModel[a.ID] == nil || !triedModel[a.ID][modelKey(m.ID)]) {
+				return true
+			}
+			continue
+		}
 		for _, ia := range inst.Accounts {
 			a, ok := accByID[ia.ToolAccountID]
 			if !ok || strings.ToLower(strings.TrimSpace(a.Provider)) != prov {
