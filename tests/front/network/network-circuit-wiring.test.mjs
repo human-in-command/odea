@@ -15,6 +15,9 @@ const { graph } = await load('network/network-graph.js');
 const { stepCircuitCamera } = await load('network/network-circuit-camera.js');
 const { resolveCircuitNames } = await load('network/network-circuit-names.js');
 const { CITY, CIRCUIT } = await load('network/network-render-views.js');
+const { buildGeometries } = await load('network/network-geometries.js');
+const { forgetPalette } = await load('network/network-palette.js');
+const { PALETTES } = await load('shell/theme-pure.js');
 const { activateNode, cityHover, onNodeHover } = await load('network/network-pointer.js');
 const { followIslands } = await load('network/network-follow.js');
 const { readZoom } = await load('network/network-city-heads.js');
@@ -132,6 +135,41 @@ test('no name is written on the ground of the human', () => {
 
 test('the human of a Circuit is the orb and ring of City', () => {
   assert.equal(CIRCUIT.humain, CITY.humain);
+});
+
+test('the human marker records its depth across all six palettes, including guests, teammates and dimmed state', () => {
+  scene();
+  buildGeometries(graph.V);
+  const prevPalette = env.doc.documentElement.dataset.palette;
+  try {
+    for (const palette of PALETTES) {
+      env.doc.documentElement.dataset.palette = palette;
+      forgetPalette();
+      for (const node of [
+        { id: 'h:me', humain: { handle: 'me' } },
+        { id: 'h:guest', humain: { handle: 'g', active: true }, invite: true },
+        { id: 'h:peer', humain: { handle: 'p' }, teammate: true },
+      ]) {
+        const built = CIRCUIT.humain(node, 11);
+        const depthWriters = built.grp.children.filter((c) => c.material?.depthWrite === true);
+        assert.ok(depthWriters.length > 0, `${palette} ${node.id}: at least one child must write depth`);
+        if (palette !== 'editorial') {
+          const mask = depthWriters.find((c) => c.isSprite);
+          assert.ok(mask, `${palette} ${node.id}: depth writer is a sprite mask`);
+          assert.equal(mask.material.colorWrite, false);
+          assert.ok(mask.material.alphaTest > 0);
+          assert.ok(mask.renderOrder > 0 && mask.renderOrder < 1);
+          const v = { n: node, ...built, base: 11, dim: true, pbr: !!built.pbr };
+          CIRCUIT.peindreHumain(v);
+          assert.equal(mask.material.opacity, 1);
+        }
+      }
+    }
+  } finally {
+    if (prevPalette === undefined) delete env.doc.documentElement.dataset.palette;
+    else env.doc.documentElement.dataset.palette = prevPalette;
+    forgetPalette();
+  }
 });
 
 function rgbThree() {

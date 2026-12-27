@@ -170,9 +170,14 @@ const BASE = {
     const disk = sprite(diskTexture(), n.invite ? Hc.de : P.electron.tete);
     const gleam = sprite(gleamTexture(), Hc.de);
     const ring = sprite(humanRingTexture(), n.invite ? Hc.a : P.vif);
+    const depthMask = new V.THREE.Sprite(new V.THREE.SpriteMaterial({
+      map: diskTexture(), transparent: true, colorWrite: false, depthWrite: true, alphaTest: 0.5,
+    }));
+    depthMask.raycast = () => {};
+    depthMask.renderOrder = 0.5;
     sph.scale.setScalar(r); ring.scale.setScalar(r); halo.scale.setScalar(r * HALO_K);
-    grp.add(halo, gleam, sph, ring, disk);
-    return { grp, sph, ring, halo, extras: [{ obj: disk, k: 1.5 }, { obj: gleam, k: 4.2 }] };
+    grp.add(halo, gleam, sph, ring, disk, depthMask);
+    return { grp, sph, ring, halo, extras: [{ obj: disk, k: 1.5 }, { obj: gleam, k: 4.2 }, { obj: depthMask, k: 1.5 }] };
   },
   fil() {
     const V = /** @type {any} */ (graph.V), geo = /** @type {any} */ (graph.geo);
