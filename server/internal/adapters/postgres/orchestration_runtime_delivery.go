@@ -88,7 +88,8 @@ func (r *OrchestrationRepo) GetDeliverySessionState(ctx context.Context, session
 		SELECT s.id, s.agent_id, a.machine_id, m.owner_user_id, s.code, s.wake_mode,
 		       COALESCE(sd.deliverer, s.deliverer),
 		       `+deliveryHeldSQL+`, s.ended_at, s.inbox_msg_cursor, s.inbox_bc_cursor,
-		       s.delivery_blocked, s.adapter, a.agent_type,
+		       s.delivery_blocked, COALESCE(s.delivery_blocked_author, ''), COALESCE(s.turn_failure_kind, ''),
+		       s.adapter, a.agent_type,
 		       COALESCE(s.model, ''), s.tool_account_id, s.installation_id
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
@@ -98,7 +99,8 @@ func (r *OrchestrationRepo) GetDeliverySessionState(ctx context.Context, session
 	`, sessionID).Scan(
 		&st.SessionID, &st.AgentID, &st.MachineID, &st.OwnerUserID, &st.Code, &st.WakeMode,
 		&deliverer, &st.HeldAt, &st.EndedAt, &st.InboxMsgCursor, &st.InboxBCCursor,
-		&blocked, &adapter, &agentType, &model, &toolAccountID, &installationID,
+		&blocked, &st.DeliveryBlockedAuthor, &st.TurnFailureKind,
+		&adapter, &agentType, &model, &toolAccountID, &installationID,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -135,7 +137,8 @@ func (r *OrchestrationRepo) GetDeliverySessionStates(ctx context.Context, sessio
 		SELECT s.id, s.agent_id, a.machine_id, m.owner_user_id, s.code, s.wake_mode,
 		       COALESCE(sd.deliverer, s.deliverer),
 		       `+deliveryHeldSQL+`, s.ended_at, s.inbox_msg_cursor, s.inbox_bc_cursor,
-		       s.delivery_blocked, s.adapter, a.agent_type,
+		       s.delivery_blocked, COALESCE(s.delivery_blocked_author, ''), COALESCE(s.turn_failure_kind, ''),
+		       s.adapter, a.agent_type,
 		       COALESCE(s.model, ''), s.tool_account_id, s.installation_id
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
@@ -164,7 +167,8 @@ func (r *OrchestrationRepo) GetDeliverySessionStates(ctx context.Context, sessio
 		if err := rows.Scan(
 			&st.SessionID, &st.AgentID, &st.MachineID, &st.OwnerUserID, &st.Code, &st.WakeMode,
 			&deliverer, &st.HeldAt, &st.EndedAt, &st.InboxMsgCursor, &st.InboxBCCursor,
-			&blocked, &adapter, &agentType, &model, &toolAccountID, &installationID,
+			&blocked, &st.DeliveryBlockedAuthor, &st.TurnFailureKind,
+			&adapter, &agentType, &model, &toolAccountID, &installationID,
 		); err != nil {
 			return nil, fmt.Errorf("scan delivery session state: %w", err)
 		}

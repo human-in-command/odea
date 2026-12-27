@@ -1,11 +1,14 @@
 package domain
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"odea/shared/apiv3"
 )
 
 func TestHandoffLineRequestAndBounds(t *testing.T) {
@@ -636,5 +639,47 @@ func TestSuccessorFetchLinesDoNotGrow(t *testing.T) {
 	const sizeBeforeRecall = 505
 	if n := utf8.RuneCountInString(got); n > sizeBeforeRecall {
 		t.Fatalf("fetch section has %d runes; limit %d", n, sizeBeforeRecall)
+	}
+}
+
+func TestManualHandoffNoNoteCause(t *testing.T) {
+	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
+	future := now.Add(time.Hour)
+	past := now.Add(-time.Minute)
+
+	cases := []struct {
+		name string
+		st   DeliverySessionState
+		want UnavailableCause
+	}{
+		{name: "normal", st: DeliverySessionState{}, want: ""},
+		{name: "suspended", st: DeliverySessionState{Suspended: true}, want: UnavailableCauseSuspended},
+		{name: "credit paused nil until", st: DeliverySessionState{CreditPaused: true}, want: UnavailableCauseExhausted},
+		{name: "credit paused future until", st: DeliverySessionState{CreditPaused: true, CreditPausedUntil: &future}, want: UnavailableCauseExhausted},
+		{name: "credit paused past until", st: DeliverySessionState{CreditPaused: true, CreditPausedUntil: &past}, want: ""},
+		{name: "delivery blocked turn", st: DeliverySessionState{DeliveryBlocked: "turn"}, want: UnavailableCauseTurnCut},
+		{name: "turn failure quota", st: DeliverySessionState{DeliveryBlockedAuthor: "turn", TurnFailureKind: string(apiv3.TurnFailureQuota)}, want: UnavailableCauseTurnCut},
+		{name: "other delivery block", st: DeliverySessionState{DeliveryBlocked: "permission pending"}, want: ""},
+	}
+	for _, tc := range cases {
+		if got := tc.st.ManualHandoffNoNoteCause(now); got != tc.want {
+			t.Errorf("%s: ManualHandoffNoNoteCause = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestHandoffRequestLine(t *testing.T) {
+	due := time.Date(2026, 12, 27, 10, 15, 0, 0, time.UTC)
+	pausedParams, _ := json.Marshal(map[string]any{"fallback_credit": true})
+	noteParams, _ := json.Marshal(map[string]any{"fallback_credit": false})
+
+	if got := HandoffRequestLine(Handoff{State: HandoffStateLaunch, DueAt: &due, Parameters: pausedParams}); !strings.Contains(got, "without a handoff note") {
+		t.Fatalf("paused launch line = %q, want no-note launch text", got)
+	}
+	if got := HandoffRequestLine(Handoff{State: HandoffStateLaunch, DueAt: &due, Parameters: noteParams}); got != "successor launch queued" {
+		t.Fatalf("launch line = %q, want %q", got, "successor launch queued")
+	}
+	if got := HandoffRequestLine(Handoff{State: HandoffStateNote, DueAt: &due}); got != "writing its handoff note (before 10:15 UTC)" {
+		t.Fatalf("note line = %q", got)
 	}
 }

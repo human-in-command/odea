@@ -69,5 +69,28 @@ cas('batch: the report per session (the server line, or the refusal and its reas
   assert.equal(R.handoffResult({ session_id: 2, ok: false, code: 'x' }), 'refusé : x');
 });
 
+cas('batch: done handoff with ended successor is eligible again', () => {
+  const r = R.handoffBatch([
+    ses(1, 50, { handoff: { id: 5, state: 'done', successor: { name: 'x', ended_at: '2026-10-09T12:05:00Z' } } }),
+  ]);
+  assert.deepEqual(ids(r.parties), [1]);
+  assert.equal(r.exclues.length, 0);
+});
+
+cas('batch: credit-paused sessions state immediate no-note launch in FR', () => {
+  const paused = ses(1, 50, { state: 'will_not_answer', answer: { reason: 'subscription_paused' } });
+  const suspended = ses(2, 50, { state: 'will_not_answer', answer: { reason: 'subscription_suspended' } });
+  const turnCut = ses(3, 50, { delivery_blocked: 'turn' });
+  assert.equal(R.isCreditPausedSession(paused), true);
+  assert.equal(R.isCreditPausedSession(suspended), true);
+  assert.equal(R.isCreditPausedSession(turnCut), true);
+  assert.equal(R.isCreditPausedSession(ses(4, 50)), false);
+  assert.match(R.shortHandoffEffect(paused), /pause crédit.*immédiatement sans passation/);
+  assert.match(R.shortHandoffEffect(ses(4, 50, { end: { mode: 'odea_only' }, state: 'will_not_answer', answer: { reason: 'subscription_paused' } })), /fermée dans Odea/);
+  assert.match(R.batchHandoffEffect(1, 1), /1 session en pause crédit.*immédiatement sans passation/);
+  assert.match(R.batchHandoffEffect(2, 2), /2 sessions en pause crédit.*immédiatement sans passation/);
+  assert.match(R.batchHandoffEffect(3, 1), /3 relèves.*1 en pause crédit immédiatement sans passation/);
+});
+
 console.log(`${n - echecs}/${n} cas`);
 process.exit(echecs ? 1 : 0);
