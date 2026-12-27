@@ -126,9 +126,8 @@ function g5Glided(m, O, circleOf) {
   const to = { ...placesOf(all.map((i) => (i.ghost ? { ...i, fade: 0 } : i))), circle: circleOf(O) };
   let glide = mem.glide, tightens = false;
   if (!glide || !sameRecords(glide.to.islands, to.islands) || !sameRecords(glide.to.sessions, to.sessions)) {
-    // Re-glide when lent shares exist because neighbor displacement is only known once shown.
     glide = planGlide({ islands: mem.islands, sessions: mem.sessions, circle: mem.circle, shown: mem.shown },
-      to, now, lentShares.size > 0);
+      to, now, false);
     const seats = O.reduce((a, i) => a + i.m.length, 0);
     const before = [...mem.islands.values()].reduce((a, i) => a + (i.ids ? i.ids.split(' ').length : 0), 0);
     tightens = !!glide && (before > seats || !!r.tighten);

@@ -263,7 +263,7 @@ export function setG5() {
       n.x = n.fx = p.x; n.y = n.fy = p.y; n.z = n.fz = p.z;
       n.vx = n.vy = n.vz = 0;
       moves = true;
-    } else if (Math.abs((n.fx ?? 0) - p.x) + Math.abs((n.fy ?? 0) - p.y) + Math.abs((n.fz ?? 0) - p.z) > 0.05) moves = true;
+    } else if (Math.abs((n.fx ?? 0) - p.x) + (round ? 0 : Math.abs((n.fy ?? 0) - p.y)) + Math.abs((n.fz ?? 0) - p.z) > 0.05) moves = true;
   }
   graph.g5 = d;
   graph.g5End = () => (d.gliding ? lay(d.memory, now + GLIDE.ms) : d);
@@ -317,12 +317,18 @@ function frameOn(d, ms) {
 // Snap residual glide offsets when the simulation stops at low frame rates.
 export function finishG5() {
   if (!graph.G) return false;
+  const circuit = !!rendered().circuit;
   let remainder = false;
   for (const n of graph.nodes.values()) {
     const c = n.__g5;
     if (!c || !Number.isFinite(n.fx)) continue;
-    if (Math.abs(n.fx - c.x) + Math.abs(n.fy - c.y) + Math.abs(n.fz - c.z) > 0.05) {
-      n.fx = c.x; n.fy = c.y; n.fz = c.z; remainder = true;
+    // In Circuit, liveCircuit() animates n.fy continuously; ignore y so stop does not reheat in a 4s loop.
+    const dy = circuit ? 0 : Math.abs((n.fy ?? 0) - c.y);
+    if (Math.abs(n.fx - c.x) + dy + Math.abs((n.fz ?? 0) - c.z) > 0.05) {
+      n.fx = c.x;
+      if (!circuit) n.fy = c.y;
+      n.fz = c.z;
+      remainder = true;
     }
   }
   if (remainder) graph.G.d3ReheatSimulation();

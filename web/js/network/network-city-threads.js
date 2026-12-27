@@ -51,12 +51,15 @@ function flat(V, points, color, opacity, order) {
  */
 export function askBoard(towers, plots) {
   const g = /** @type {any} */ (graph);
-  g.cityStamp = (g.cityStamp || 0) + 1;
   g.cityArgs = [towers, plots];
   const round = !!rendered().circuit, me = round ? theHuman() : null;
   if (me) towers = [...towers, { id: me.id, repo: '', x: 0, z: 0, r: CIRCUIT_HUMAN }];
   const how = me ? { ...CIRCUIT_ROUTING, human: me.id } : {};
-  if (g.cityBoardRound !== round) { g.cityBoardRound = round; g.cityBoard = g.cityHubs = g.cityWays = null; }
+  if (g.cityBoardRound !== round) {
+    g.cityBoardRound = round;
+    if (g.cityBoard) g.cityStamp = (g.cityStamp || 0) + 1;
+    g.cityBoard = g.cityHubs = g.cityWays = null;
+  }
   const { nets, hung } = threadNets();
   g.cityHung = hung.map((n) => ({ ...n, wrote: writers(g, n.id) }));
   askRings(g.cityHung, towers);
@@ -68,7 +71,10 @@ export function askBoard(towers, plots) {
   g.cityRouter = null;
   const known = boards.get(sig); // reuse cached board for identical layout signature
   if (known) { takeBoard(g, known); return; }
-  if (!towers.length) return;
+  if (!towers.length) {
+    if (g.cityBoard) { g.cityBoard = g.cityHubs = g.cityWays = null; g.cityStamp = (g.cityStamp || 0) + 1; }
+    return;
+  }
   g.cityWaiting = { asked: sig, towers, plots, nets, how };
   if (laborer(g)) sendWaiting(g);
   else g.cityRouter = trackRouter(towers, plots, nets, g.cityBoard || new Map(), how);
@@ -102,10 +108,10 @@ export function threadNets() {
     if (source.sess) ends.set(target.id, [...(ends.get(target.id) || []), source.id]);
     else if (source.humain && !source.invite && !source.teammate) gold.add(target.id);
   }
-  const all = [...ends].map(([id, who]) => ({ id, ends: who }));
+  const all = [...ends].map(([id, who]) => ({ id, ends: [...new Set(who)].sort() })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const me = rendered().circuit ? theHuman() : null;
   g.cityGoldIds = me ? gold : null;
-  if (me) return { nets: all.map((n) => (gold.has(n.id) ? { ...n, ends: [...n.ends, me.id] } : n)), hung: [] };
+  if (me) return { nets: all.map((n) => (gold.has(n.id) ? { ...n, ends: [...new Set([...n.ends, me.id])].sort() } : n)), hung: [] };
   return { nets: all.filter((n) => !gold.has(n.id)), hung: all.filter((n) => gold.has(n.id)) };
 }
 
@@ -148,7 +154,7 @@ export const showBoard = (/** @type {import('./network-city-tracks-pure.js').Boa
 function takeBoard(/** @type {any} */ g, /** @type {import('./network-city-tracks-pure.js').Board} */ board) {
   g.cityBoard = board;
   g.cityDraft = null;
-  g.cityStamp++;
+  g.cityStamp = (g.cityStamp || 0) + 1;
   g.cityHubs = new Map();
   g.cityWays = new Map();
   for (const [id, laid] of g.cityBoard) {
@@ -167,7 +173,11 @@ export function standOf(/** @type {string} */ id) {
 function standOnHubs(/** @type {any} */ g) {
   for (const id of [...(g.cityHubs || new Map()).keys(), ...(g.cityRings || new Map()).keys()]) {
     const n = g.nodes.get(id), at = standOf(id);
-    if (n && at) { n.x = n.fx = at.x; n.y = n.fy = at.y; n.z = n.fz = at.z; }
+    if (n && at) {
+      n.x = n.fx = at.x; n.y = n.fy = at.y; n.z = n.fz = at.z;
+      if (n.__g5) { n.__g5.x = at.x; n.__g5.y = at.y; n.__g5.z = at.z; }
+      else n.__g5 = { x: at.x, y: at.y, z: at.z };
+    }
   }
 }
 

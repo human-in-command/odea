@@ -58,7 +58,6 @@ export function buildSessions(R, B) {
     const v = graph.aviz.get(key);
     if (v) {
       v.base = nodeRadius(n);
-      v.sph.scale.setScalar(v.base);
       // Reset painted state so peindreSession applies current agent or unreachable color.
       v.sph.userData.col = sessionSceneColor(s);
       v.etatPeint = null;
@@ -157,8 +156,6 @@ export function buildHumans(R, B, M, telling) {
     const v = graph.hviz.get(key);
     if (v) {
       v.base = radiusHuman(n);
-      v.sph.scale.setScalar(v.base);
-      v.ring.scale.setScalar(v.base);
     }
     // Hide left threads live (`member` false); keep history in replay.
     for (const p of drawnHumanThreads(x, isReplay)) {
