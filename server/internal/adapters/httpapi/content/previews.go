@@ -67,7 +67,7 @@ func cleanDeckExcerptTableLine(s string) string {
 
 func cleanDeckExcerptLine(line string) string {
 	s := strings.TrimSpace(line)
-	if s == "" || strings.HasPrefix(s, "```") || strings.HasPrefix(s, "~~~") {
+	if s == "" {
 		return ""
 	}
 	if deckMDHRulePattern.MatchString(s) || deckMDTableSepPattern.MatchString(s) {
@@ -86,12 +86,47 @@ func cleanDeckExcerptLine(line string) string {
 	return stripInlineMarkdown(s)
 }
 
+func openingFence(line string) string {
+	s := strings.TrimLeft(line, "> \t")
+	rest := strings.TrimLeft(s, "`")
+	if len(s)-len(rest) >= 3 && !strings.Contains(rest, "`") {
+		return s[:len(s)-len(rest)]
+	}
+	if rest = strings.TrimLeft(s, "~"); len(s)-len(rest) >= 3 {
+		return s[:len(s)-len(rest)]
+	}
+	return ""
+}
+
+func closesFence(line, fence string) bool {
+	s := strings.TrimRight(strings.TrimLeft(line, "> \t"), " \t")
+	return strings.HasPrefix(s, fence) && strings.Trim(s, fence[:1]) == ""
+}
+
+func linesOutsideCode(lines []string) []string {
+	kept := make([]string, 0, len(lines))
+	fence := ""
+	for _, line := range lines {
+		switch {
+		case fence != "":
+			if closesFence(line, fence) {
+				fence = ""
+			}
+		case openingFence(line) != "":
+			fence = openingFence(line)
+		default:
+			kept = append(kept, line)
+		}
+	}
+	return kept
+}
+
 // BuildDeckExcerpt extracts a bounded plain-text summary from Markdown content.
 func BuildDeckExcerpt(content string) string {
 	normalized := strings.ReplaceAll(strings.ReplaceAll(content, "\r\n", "\n"), "\r", "\n")
 	lines := strings.Split(normalized, "\n")
 	parts := make([]string, 0, len(lines))
-	for _, line := range lines {
+	for _, line := range linesOutsideCode(lines) {
 		if cleaned := cleanDeckExcerptLine(line); cleaned != "" {
 			parts = append(parts, cleaned)
 		}
