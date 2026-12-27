@@ -10,8 +10,31 @@ import (
 	"odea/server/internal/domain"
 )
 
-func (h *handler) enrichProjectItemJSON(ctx context.Context, pv projectsapp.ProjectView, includeDetail bool) httpx.ProjectViewJSON {
+func (h *handler) loadProjectColors(ctx context.Context) map[string]httpx.RepoColor {
+	actor, _ := httpx.ActorFromContext(ctx)
+	return h.reads.RepoColors(ctx, actor.UserID)
+}
+
+func (h *handler) projectViewJSON(ctx context.Context, pv projectsapp.ProjectView) httpx.ProjectViewJSON {
 	out := projectViewToJSON(pv)
+	applyProjectColor(&out, h.loadProjectColors(ctx))
+	return out
+}
+
+func applyProjectColor(out *httpx.ProjectViewJSON, colors map[string]httpx.RepoColor) {
+	out.ColorKey = httpx.ProjectColorKey(out.DisplayName, out.CanonicalKey)
+	c := httpx.ProjectColor(colors, out.ColorKey)
+	out.ColorSlot = c.Slot
+	out.ColorHex = c.Color
+}
+
+func (h *handler) enrichProjectItemJSON(ctx context.Context, pv projectsapp.ProjectView, includeDetail bool) httpx.ProjectViewJSON {
+	return h.enrichProjectItemJSONWith(ctx, pv, includeDetail, h.loadProjectColors(ctx))
+}
+
+func (h *handler) enrichProjectItemJSONWith(ctx context.Context, pv projectsapp.ProjectView, includeDetail bool, colors map[string]httpx.RepoColor) httpx.ProjectViewJSON {
+	out := projectViewToJSON(pv)
+	applyProjectColor(&out, colors)
 	if h.svc != nil && pv.Repository.DisplayName != "" {
 		if out.Sheet != nil {
 			h.enrichSheetAuthorFields(ctx, out.Sheet)

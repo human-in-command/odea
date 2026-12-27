@@ -37,7 +37,7 @@ func TestProjectsSharedWireParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := `{"items":[{"id":7,"canonical_key":"forge.example.org/org/alpha","key_aliases":[],"spaces":[],"all_spaces":false,"client_zdr":false,"no_supervised":false,"display_name":"personal/alpha","status":"active","current_version":2,"modified_at":null,"verified_at":null,"verified_by":null,"mark":null,"mark_reason":null,"mark_at":null,"mark_by":null,"merged_into_id":null,"created_at":"2026-12-20T10:00:00Z","updated_at":"2026-12-20T10:00:00Z","sheet":null,"active_agents":[],"presences":[],"drifts":[],"mandate":null,"activity":{"score":3,"live_sessions":0,"recent_sessions":0,"open_threads":0,"recent_threads":0,"last_activity_at":null},"activity_score":3,"stale":false,"showable_outside":false}],"count":1}`
+		want := `{"items":[{"id":7,"canonical_key":"forge.example.org/org/alpha","key_aliases":[],"spaces":[],"all_spaces":false,"client_zdr":false,"no_supervised":false,"display_name":"personal/alpha","color_key":"","color_slot":0,"color_hex":null,"status":"active","current_version":2,"modified_at":null,"verified_at":null,"verified_by":null,"mark":null,"mark_reason":null,"mark_at":null,"mark_by":null,"merged_into_id":null,"created_at":"2026-12-20T10:00:00Z","updated_at":"2026-12-20T10:00:00Z","sheet":null,"active_agents":[],"presences":[],"drifts":[],"mandate":null,"activity":{"score":3,"live_sessions":0,"recent_sessions":0,"open_threads":0,"recent_threads":0,"last_activity_at":null},"activity_score":3,"stale":false,"showable_outside":false}],"count":1}`
 		if string(got) != want {
 			t.Fatalf("got %s, want %s", got, want)
 		}

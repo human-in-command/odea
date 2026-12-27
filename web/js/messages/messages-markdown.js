@@ -5,6 +5,7 @@ import { parseBlocks, parseMarkdownChunks } from '../composer/markdown-pure.js';
 import { innerPath } from '../core/paths-pure.js';
 import { renderRefText, resolveInlineCodeRef, splitRefs } from '../core/refs-pure.js';
 import { linkUrl, splitAutolinks } from './markdown-autolink-pure.js';
+import { COLOR_KEY_ATTR, projectColorOf, projectMentionPieces } from '../projects/project-catalog.js';
 
 /** @typedef {import('../composer/markdown-pure.js').MarkdownBlock} MarkdownBlock */
 /** @typedef {import('../core/refs-pure.js').RefSegment} RefSegment */
@@ -61,6 +62,21 @@ function refLinkEl(seg) {
 }
 
 /**
+ * @param {string} text
+ * @returns {Node[]}
+ */
+function projectTextNodes(text) {
+  return projectMentionPieces(text).map((piece) => (piece.key === null
+    ? document.createTextNode(piece.text)
+    : h('span', {
+      class: 'proj-mention',
+      [COLOR_KEY_ATTR]: piece.key,
+      style: `--proj-color:${projectColorOf(piece.key)}`,
+      text: piece.text,
+    })));
+}
+
+/**
  * @param {MarkdownDeps} deps
  * @param {string} text
  * @param {boolean} [withoutLink]
@@ -83,7 +99,7 @@ function refNodes(deps, text, withoutLink) {
             text: part.text,
           }));
         } else {
-          out.push(document.createTextNode(part.text));
+          out.push(...projectTextNodes(part.text));
         }
       }
     } else {

@@ -103,6 +103,7 @@ type viewSource interface {
 	LoadOverviewSessionProjects(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.ProjectIndexRepo
 	LoadOverviewRequestedLevels(ctx context.Context, sessionIDs []int64) map[int64]string
 	UserSpaceExists(ctx context.Context, userID int64, key string) (bool, error)
+	RepoColors(ctx context.Context, userID int64) map[string]RepoColor
 }
 
 // DeclaredModelsRow holds the raw models JSON an installation declares, with its machine.

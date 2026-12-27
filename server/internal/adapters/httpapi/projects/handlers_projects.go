@@ -51,6 +51,7 @@ func (h *handler) registerProjectRoutes(mux *http.ServeMux) {
 
 	// UI mirrors and operator-only project directory actions.
 	mux.HandleFunc("GET /api/v3/ui/projects", h.handleListProjects)
+	mux.HandleFunc("GET /api/v3/ui/projects/colors", h.handleProjectColors)
 	mux.HandleFunc("POST /api/v3/ui/projects", h.handleCreateProject)
 	mux.HandleFunc("POST /api/v3/ui/projects/same", h.handleDeclareSame)
 	mux.HandleFunc("POST /api/v3/ui/projects/alerts/{alert_id}/resolve", h.handleResolveAlert)
@@ -138,6 +139,7 @@ func (h *handler) handleListProjects(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items := make([]httpx.ProjectViewJSON, 0, len(res.Items))
+	colors := h.loadProjectColors(r.Context())
 	activeCount := 0
 	archivedCount := 0
 	withoutSheet := 0
@@ -149,7 +151,7 @@ func (h *handler) handleListProjects(w http.ResponseWriter, r *http.Request) {
 		if !domain.SpaceVisible(pv.Repository.Spaces, pv.Repository.AllSpaces, contextMode) {
 			continue
 		}
-		item := h.enrichProjectItemJSON(r.Context(), pv, false)
+		item := h.enrichProjectItemJSONWith(r.Context(), pv, false, colors)
 		items = append(items, item)
 		if pv.Repository.Status == "archived" {
 			archivedCount++
@@ -217,7 +219,7 @@ func (h *handler) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, projectViewToJSON(view))
+	httpx.WriteJSON(w, http.StatusCreated, h.projectViewJSON(r.Context(), view))
 }
 
 func (h *handler) handleGetProject(w http.ResponseWriter, r *http.Request) {
@@ -291,6 +293,31 @@ func (h *handler) handleWhoHandles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+func (h *handler) handleProjectColors(writer http.ResponseWriter, request *http.Request) {
+	if !h.requireProjectsService(writer, request) {
+		return
+	}
+	actor, _ := httpx.ActorFromContext(request.Context())
+	repos, err := h.svc.ProjectColorCatalog(request.Context(), actor)
+	if err != nil {
+		httpx.WriteError(writer, request, h.logger, err)
+		return
+	}
+	colors := h.loadProjectColors(request.Context())
+	items := make([]projectColorJSON, 0, len(repos))
+	for _, repo := range repos {
+		key := httpx.ProjectColorKey(repo.DisplayName, repo.CanonicalKey)
+		color := httpx.ProjectColor(colors, key)
+		items = append(items, projectColorJSON{
+			ColorKey:    key,
+			DisplayName: repo.DisplayName,
+			ColorSlot:   color.Slot,
+			ColorHex:    color.Color,
+		})
+	}
+	httpx.WriteJSON(writer, http.StatusOK, projectColorsPayload{Items: items, Count: len(items)})
 }
 
 func (h *handler) handleProjectsSummary(w http.ResponseWriter, r *http.Request) {

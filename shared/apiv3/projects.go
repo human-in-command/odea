@@ -265,6 +265,9 @@ type ProjectView struct {
 	ClientZDR             bool                `json:"client_zdr"`
 	NoSupervised          bool                `json:"no_supervised"`
 	DisplayName           string              `json:"display_name"`
+	ColorKey              string              `json:"color_key"`
+	ColorSlot             int                 `json:"color_slot"`
+	ColorHex              *string             `json:"color_hex"`
 	Status                ProjectStatus       `json:"status"`
 	CurrentVersion        int                 `json:"current_version"`
 	ModifiedAt            *string             `json:"modified_at"`

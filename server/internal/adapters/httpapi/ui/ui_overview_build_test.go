@@ -191,6 +191,10 @@ func (v *ovTestViews) ListPersistedUserActivity(_ context.Context, userIDs []int
 	return map[int64]time.Time{}, nil
 }
 
+func (v *ovTestViews) RepoColors(context.Context, int64) map[string]httpx.RepoColor {
+	return nil
+}
+
 func (v *ovTestViews) LoadOverviewRequestedLevels(_ context.Context, sessionIDs []int64) map[int64]string {
 	v.requestedCalls = append(v.requestedCalls, append([]int64(nil), sessionIDs...))
 	return v.requestedLevels

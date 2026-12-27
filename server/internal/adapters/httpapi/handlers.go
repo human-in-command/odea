@@ -182,6 +182,22 @@ type uiReadAdapter struct {
 	*uiapp.Service
 }
 
+func (a uiReadAdapter) RepoColors(ctx context.Context, userID int64) map[string]httpx.RepoColor {
+	out := make(map[string]httpx.RepoColor)
+	rows, err := a.ListRepoColorSlots(ctx, userID)
+	if err != nil {
+		return out
+	}
+	for _, row := range rows {
+		c := httpx.RepoColor{Slot: row.Slot}
+		if row.Color != nil && *row.Color != "" {
+			c.Color = row.Color
+		}
+		out[row.Repo] = c
+	}
+	return out
+}
+
 func (a uiReadAdapter) ResolveTextRefs(ctx context.Context, viewerUserID int64, targets httpx.TextRefTargets) ([]httpx.TextRefQueryRow, error) {
 	rows, err := a.Service.ResolveTextRefs(ctx, viewerUserID, uiports.UITextRefTargets{
 		ThreadIDs:   targets.ThreadIDs,

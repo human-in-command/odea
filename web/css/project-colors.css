@@ -1,0 +1,32 @@
+
+.proj-color-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.7em;
+  height: 0.7em;
+  margin-inline-end: 0.4em;
+  border-radius: 50%;
+  background: var(--proj-color, var(--muted));
+  vertical-align: middle;
+}
+
+.proj-color-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.proj-color-palette {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  padding: 0.5em 0;
+}
+
+.proj-mention {
+  text-decoration-line: underline;
+  text-decoration-color: var(--proj-color, currentColor);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}

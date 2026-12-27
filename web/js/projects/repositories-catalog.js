@@ -7,6 +7,7 @@
 
 
 import { $, api, clear, h } from '../core/core.js';
+import { projectColorDot } from './repositories-color.js';
 import { spaceDisplayLabel } from '../core/context-filter-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import {
@@ -426,7 +427,10 @@ function renderRepoCards(ctx, gridEl, visible) {
     },
       // Full-width short name above a wrapping badge row so badges never squeeze the title.
       h('div', { class: 'rp-project-head' },
-        h('span', { class: 'rp-item-title', title: heading !== shortHeading ? heading : null, text: shortHeading }),
+        h('div', { class: 'rp-project-name' },
+          projectColorDot(r),
+          h('span', { class: 'rp-item-title', title: heading !== shortHeading ? heading : null, text: shortHeading }),
+        ),
         h('span', { class: 'rp-card-badges' },
           renderMatchPill(r._match),
           liveCount > 0 ? pill(tn('repos.activity_live', liveCount), 'live') : null,

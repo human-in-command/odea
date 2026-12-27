@@ -151,6 +151,16 @@
   min-width: 0;
 }
 
+.rp-project-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.rp-project-name .rp-item-title {
+  min-width: 0;
+}
+
 .rp-project-head .rp-item-title {
   white-space: nowrap;
   overflow: hidden;

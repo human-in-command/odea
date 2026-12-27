@@ -22,6 +22,8 @@ import { createRepositoriesGovernance } from './repositories-governance.js';
 import { createRepositoriesAutoAnswers } from './repositories-auto-answers.js';
 import { createRepositoriesForms } from './repositories-forms.js';
 import { createRepositoriesTags } from './repositories-tags.js';
+import { projectColorDot, projectColorPalette } from './repositories-color.js';
+import { COLOR_EVENT } from './project-catalog.js';
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('./repositories-pure.js').ProjectView} ProjectView */
@@ -29,6 +31,21 @@ import { createRepositoriesTags } from './repositories-tags.js';
 /** @typedef {ProjectView & {_match?: import('./repositories-pure.js').WhoHandlesMatch}} ProjectRow */
 /** @typedef {ReturnType<typeof import('./repositories-pure.js').projectsTarget>} Target */
 /** @typedef {typeof viewCtx} RepositoriesCtx */
+
+/** @type {number | null} */
+let colorOpenFor = null;
+
+window.addEventListener(COLOR_EVENT, (ev) => {
+  const d = /** @type {CustomEvent<{repo: string, slot: number | null, color: string | null}>} */ (ev).detail;
+  if (!d) return;
+  const repaint = (/** @type {ProjectRow} */ p) => {
+    if (p.color_key !== d.repo) return;
+    p.color_slot = d.slot ?? p.color_slot;
+    p.color_hex = d.color;
+  };
+  ((overview && overview.items) || []).forEach(repaint);
+  if (detail) repaint(detail);
+});
 
 /** @type {Reply<'GET /api/v3/ui/projects'> | null} */
 let overview = null;
@@ -431,6 +448,35 @@ function renderMainPane() {
   return h('div', { class: 'rp-detail' }, top, banner, body);
 }
 
+function closeColorPalette() {
+  colorOpenFor = null;
+  render();
+  /** @type {HTMLElement | null} */ (document.querySelector('.rp-color-btn'))?.focus();
+}
+
+/**
+ * @param {ProjectView} repo
+ */
+function renderColorControl(repo) {
+  const open = colorOpenFor === repo.id;
+  return h('span', { class: 'proj-color-control' },
+    h('button', {
+      class: 'btn rp-color-btn',
+      type: 'button',
+      'aria-expanded': open ? 'true' : 'false',
+      text: tp('repos.color_change'),
+      onclick: () => {
+        colorOpenFor = open ? null : repo.id;
+        render();
+        if (colorOpenFor !== null) {
+          /** @type {HTMLElement | null} */ (document.querySelector('.proj-color-palette .repo-color[aria-pressed="true"]')
+            || document.querySelector('.proj-color-palette .repo-color'))?.focus();
+        }
+      },
+    }),
+  );
+}
+
 /** @param {ProjectView} repo */
 function renderDetailHeader(repo) {
   const badges = repoBadges(repo);
@@ -439,7 +485,10 @@ function renderDetailHeader(repo) {
   const hosts = cardMachines(repo, (machinesOverview && machinesOverview.machines) || []);
   return h('div', { class: 'rp-detail-head' },
     h('div', { class: 'rp-detail-titles' },
-      h('h2', { class: 'rp-detail-h2', text: cardHeading(repo) }),
+      h('h2', { class: 'rp-detail-h2' },
+        projectColorDot(repo),
+        h('span', { text: cardHeading(repo) }),
+      ),
       h('div', { class: 'rp-detail-sub' },
         h('code', { text: repo.display_name }),
         ...hosts.map((host) => renderHostChip(host.machine, host.online, host.path)),
@@ -450,7 +499,9 @@ function renderDetailHeader(repo) {
         ...badges.map((b) => pill(badgeLabel(b.kind), b.tone)),
       ),
     ),
+    ...(colorOpenFor === repo.id ? [projectColorPalette(repo, closeColorPalette)] : []),
     h('div', { class: 'rp-detail-actions' },
+      renderColorControl(repo),
       h('button', {
         class: 'btn primary',
         type: 'button',

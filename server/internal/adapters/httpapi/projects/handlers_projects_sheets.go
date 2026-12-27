@@ -191,8 +191,8 @@ func (h *handler) handleDeclareSame(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	targetJSON := projectViewToJSON(res.Target)
-	sourceJSON := projectViewToJSON(res.Source)
+	targetJSON := h.projectViewJSON(r.Context(), res.Target)
+	sourceJSON := h.projectViewJSON(r.Context(), res.Source)
 	httpx.WriteJSON(w, http.StatusOK, httpx.DeclareSamePayload{
 		MergeID:             res.Merge.ID,
 		TargetRepository:    targetJSON,
@@ -219,8 +219,8 @@ func (h *handler) handleUnmergeProject(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	targetJSON := projectViewToJSON(res.Target)
-	sourceJSON := projectViewToJSON(res.Source)
+	targetJSON := h.projectViewJSON(r.Context(), res.Target)
+	sourceJSON := h.projectViewJSON(r.Context(), res.Source)
 	httpx.WriteJSON(w, http.StatusOK, httpx.UnmergePayload{
 		MergeID:          res.Merge.ID,
 		Reverted:         true,

@@ -1,9 +1,9 @@
 
-import { $, api, h } from '../core/core.js';
+import { $, h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { NO_REPOSITORY } from './network-g5-pure.js';
 import { graph as sharedGraph } from './network-graph.js';
-import { SLOT_COLORS, repoSlot } from './network-palette.js';
+import { colorSwatches, saveRepoColor } from './repo-color-picker.js';
 
 const graph = /** @type {any} */ (sharedGraph);
 
@@ -26,8 +26,7 @@ export function plateUnder(/** @type {number} */ cx, /** @type {number} */ cy) {
 
 async function choose(/** @type {string} */ repo, /** @type {number} */ slot, /** @type {HTMLButtonElement} */ b) {
   try {
-    /** @type {import('../../../tests/front/types/api.generated.js').Reply<'PUT /api/v3/ui/network/color'>} */
-    const _saved = await api('PUT', '/api/v3/ui/network/color', { repo, slot });
+    await saveRepoColor(repo, slot);
     if (open?.repo === repo) close();
   } catch (err) {
     const e = /** @type {{status?: number, body?: {why?: string}, message?: string}} */ (err);
@@ -45,12 +44,10 @@ export function chooseRepoColor(repo, cx, cy) {
   close();
   if (again) return;
   const session = [...graph.nodes.values()].find((n) => n.sess?.repo === repo)?.sess;
-  const n = SLOT_COLORS.length, worn = session?.color_slot == null ? -1 : ((session.color_slot % n) + n) % n;
-  const buttons = SLOT_COLORS.map((_, i) => {
-    const b = /** @type {HTMLButtonElement} */ (h('button', { class: 'repo-color', type: 'button', title: tp('net.swatch_tip', { n: i + 1 }),
-      'aria-label': tp('net.swatch_tip', { n: i + 1 }), 'aria-pressed': i === worn ? 'true' : 'false', style: `background:${repoSlot(i)}` }));
-    b.addEventListener('click', () => choose(repo, i, b));
-    return b;
+  const buttons = colorSwatches({
+    worn: session?.color_slot,
+    label: (n) => tp('net.swatch_tip', { n }),
+    onChoose: (slot, b) => choose(repo, slot, b),
   });
   const el = h('div', { class: 'repo-colors', role: 'group', 'aria-label': tp('net.repo_color_aria', { repo }) }, ...buttons);
   const wrap = /** @type {HTMLElement} */ ($('#graph-wrap')), frame = wrap.getBoundingClientRect(), stop = new AbortController();
@@ -59,7 +56,7 @@ export function chooseRepoColor(repo, cx, cy) {
   const within = (/** @type {number} */ v, /** @type {number} */ size, /** @type {number} */ room) => Math.max(8, Math.min(room - size - 8, v));
   el.style.left = `${within(cx - frame.left - el.offsetWidth / 2, el.offsetWidth, frame.width)}px`;
   el.style.top = `${within(cy - frame.top + 14, el.offsetHeight, frame.height)}px`;
-  (buttons[worn] || buttons[0]).focus({ preventScroll: true });
+  (buttons.find((b) => b.getAttribute('aria-pressed') === 'true') || buttons[0]).focus({ preventScroll: true });
   const { signal } = stop;
   /** @type {{x: number, y: number}|null} */ let from = null;
   document.addEventListener('pointerdown', (ev) => { if (!el.contains(/** @type {Node} */ (ev.target)) && plateUnder(ev.clientX, ev.clientY) !== repo) close(); }, { capture: true, signal });

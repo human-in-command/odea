@@ -1,6 +1,8 @@
 
 import { $, $$, api, call, h, inResumption, navigate, reopenApi, replayUncoveredStreamChanges } from './core/core.js';
 import { loadCatalog } from './core/catalog.js';
+import { listenProjectCatalogRefresh, listenProjectColor, loadProjectCatalog, setProjectPalette } from './projects/project-catalog.js';
+import { repoColor, repoSlot, SLOT_COLORS } from './network/network-palette.js';
 import { appEl, busy, current, isPlatformAdmin, POLL_MS, setBadge,
   setCurrent, setCurrentUser, setDocRef, setPlatformAdmin, setThreadId, threadId } from './shell/state.js';
 import { registerPoll, unregisterPoll } from './core/poll.js';
@@ -36,6 +38,8 @@ import { followNetworkActivity, hasNetworkGraph, loadScreen, refreshBadgeDocumen
 import './composer/composer.js';
 import './participants/participants.js';
 import './messages/messages.js';
+
+setProjectPalette({ colorOf: repoColor, slotCount: SLOT_COLORS.length, slotColor: repoSlot });
 
 /** @typedef {{ platform_admin?: boolean, login?: string }} AppUser */
 
@@ -312,6 +316,9 @@ addEventListener('odea:lang', () => {
 function showApp(user, ready) {
   reopenApi();
   void loadCatalog();
+  listenProjectColor();
+  listenProjectCatalogRefresh();
+  void loadProjectCatalog();
   if (user) applyRole(user);
   else call('GET', '/api/v3/ui/session').then((s) => { applyRole(s.user); refreshBadge(); }, () => {});
   verifyVersion();

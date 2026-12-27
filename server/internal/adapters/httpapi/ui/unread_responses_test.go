@@ -45,6 +45,9 @@ func (viewsStub) LoadOverviewSessionProjects(context.Context, int64, []int64) ma
 }
 func (viewsStub) LoadOverviewRequestedLevels(context.Context, []int64) map[int64]string { return nil }
 func (viewsStub) UserSpaceExists(context.Context, int64, string) (bool, error)          { return true, nil }
+func (viewsStub) RepoColors(context.Context, int64) map[string]httpx.RepoColor {
+	return nil
+}
 
 // The stubs below embed their port interface and answer only what the cases read.
 
