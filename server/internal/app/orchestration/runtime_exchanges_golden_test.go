@@ -79,6 +79,10 @@ func (r *auditRecorder) RecordAuditLog(_ context.Context, e domain.AuditLogEntry
 	return nil
 }
 
+func (r *auditRecorder) GetPermissionOwner(context.Context, string) (int64, error) {
+	return 1, nil
+}
+
 func (r *auditRecorder) ClosePermissionRequest(context.Context, string, int64, string, string, time.Time) (bool, error) {
 	return true, nil
 }

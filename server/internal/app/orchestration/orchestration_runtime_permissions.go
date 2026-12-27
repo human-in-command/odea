@@ -244,14 +244,24 @@ func (s *Service) DecidePermission(ctx context.Context, actor domain.Actor, requ
 	if err != nil {
 		return domain.PermissionRequest{}, err
 	}
-	if s.bus != nil {
-		// The payload holds strings only: it cannot fail to encode.
-		ev, _ := ports.NewEvent(domain.LivePermissionDecided{
-			RequestID: updated.RequestID, State: updated.State, Decision: updated.Decision,
-		}, "", now)
-		_ = s.bus.Publish(ctx, PermissionChannel(updated.RequestID), ev)
-	}
+	s.publishPermissionDecided(ctx, updated, actor.UserID, now)
 	return updated, nil
+}
+
+// publishPermissionDecided wakes the waiting connector and refreshes the owner's open screens,
+// so a thread view clears an answered permission card without a reload.
+func (s *Service) publishPermissionDecided(ctx context.Context, updated domain.PermissionRequest, ownerUserID int64, now time.Time) {
+	if s.bus == nil {
+		return
+	}
+	// The payload holds strings only: it cannot fail to encode.
+	event, _ := ports.NewEvent(domain.LivePermissionDecided{
+		RequestID: updated.RequestID, State: updated.State, Decision: updated.Decision,
+	}, "", now)
+	_ = s.bus.Publish(ctx, PermissionChannel(updated.RequestID), event)
+	if ownerUserID > 0 {
+		_ = s.bus.Publish(ctx, fmt.Sprintf("user_%d", ownerUserID), event)
+	}
 }
 
 func (s *Service) loadDecidablePermission(ctx context.Context, actor domain.Actor, requestRef string) (domain.PermissionRequest, error) {
@@ -470,6 +480,7 @@ func (s *Service) DeleteConnectorPermission(ctx context.Context, actor domain.Ac
 	}
 	trimmedReason := strings.ToLower(strings.TrimSpace(reason))
 	now := s.clock.Now().UTC()
+	var ownerUserID int64
 	if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		pr, getErr := s.stores.Permissions.GetPermissionRequest(txCtx, requestID)
 		if getErr != nil {
@@ -487,6 +498,9 @@ func (s *Service) DeleteConnectorPermission(ctx context.Context, actor domain.Ac
 			return err
 		}
 		if closed {
+			if owner, ownerErr := s.stores.Permissions.GetPermissionOwner(txCtx, requestID); ownerErr == nil {
+				ownerUserID = owner
+			}
 			var (
 				sessIDPtr  *int64
 				objIDPtr   *int64
@@ -520,10 +534,20 @@ func (s *Service) DeleteConnectorPermission(ctx context.Context, actor domain.Ac
 	}); err != nil {
 		return err
 	}
-	if s.bus != nil {
-		// The payload holds strings only: it cannot fail to encode.
-		ev, _ := ports.NewEvent(domain.LivePermissionClosed{RequestID: requestID, State: state}, "", now)
-		_ = s.bus.Publish(ctx, PermissionChannel(requestID), ev)
-	}
+	s.publishPermissionClosed(ctx, requestID, state, ownerUserID, now)
 	return nil
+}
+
+// publishPermissionClosed tells the connector and, when the owner is known, the owner's open screens
+// that a permission request was closed without an answer.
+func (s *Service) publishPermissionClosed(ctx context.Context, requestID, state string, ownerUserID int64, now time.Time) {
+	if s.bus == nil {
+		return
+	}
+	// The payload holds strings only: it cannot fail to encode.
+	event, _ := ports.NewEvent(domain.LivePermissionClosed{RequestID: requestID, State: state}, "", now)
+	_ = s.bus.Publish(ctx, PermissionChannel(requestID), event)
+	if ownerUserID > 0 {
+		_ = s.bus.Publish(ctx, fmt.Sprintf("user_%d", ownerUserID), event)
+	}
 }
