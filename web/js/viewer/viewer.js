@@ -53,7 +53,10 @@ export { recordImages } from './viewer-register.js';
  *   fingers: Map<number, { x: number, y: number }>, departure: Departure | null,
  *   pinchValue: (ImageState & { d: number, m: { x: number, y: number } }) | null,
  *   pressLast: { t: number, x: number, y: number } | null, entry: boolean, videoBox: HTMLElement | null,
- *   dlg: ReturnType<typeof openDialog> | null, resize: () => void, onBack: (ev: Event) => void
+ *   dlg: ReturnType<typeof openDialog> | null, resize: () => void, onBack: (ev: Event) => void,
+ *   savedScroll?: { x: number, y: number, ancestors: { el: Element, top: number, left: number }[] } | null,
+ *   prevScrollRestoration?: ScrollRestoration,
+ *   afterClose?: (() => void) | undefined
  * }} ViewerState
  */
 
@@ -175,10 +178,48 @@ function buildViewer(V) {
 }
 
 /**
+ * @param {Element | null | undefined} anchor
+ * @returns {{ x: number, y: number, ancestors: Array<{ el: Element, top: number, left: number }> }}
+ */
+function captureScroll(anchor) {
+  /** @type {Array<{ el: Element, top: number, left: number }>} */
+  const ancestors = [];
+  let cur = anchor ? anchor.parentElement : null;
+  while (cur) {
+    if (cur.scrollTop !== 0 || cur.scrollLeft !== 0) {
+      ancestors.push({ el: cur, top: cur.scrollTop, left: cur.scrollLeft });
+    }
+    cur = cur.parentElement;
+  }
+  return { x: window.scrollX || 0, y: window.scrollY || 0, ancestors };
+}
+
+/**
+ * @param {{ x: number, y: number, ancestors: Array<{ el: Element, top: number, left: number }> } | null | undefined} saved
+ */
+function restoreScroll(saved) {
+  if (!saved) return;
+  for (const item of saved.ancestors) {
+    if (item.el.isConnected) {
+      item.el.scrollTop = item.top;
+      item.el.scrollLeft = item.left;
+    }
+  }
+  if (window.scrollX !== saved.x || window.scrollY !== saved.y) {
+    window.scrollTo(saved.x, saved.y);
+  }
+}
+
+/**
  * @param {ViewerState} V
  */
 function openDialogFor(V) {
   const { root } = V;
+  V.savedScroll = captureScroll(V.before);
+  if ('scrollRestoration' in history) {
+    V.prevScrollRestoration = history.scrollRestoration;
+    history.scrollRestoration = 'manual';
+  }
   V.resize = () => {
     measure(V);
     if (V.workshop) V.workshop.hauteurSaisie();
@@ -206,7 +247,7 @@ function openDialogFor(V) {
     initialFocus: () => root.querySelector('.video-x'),
     closeOnBackdrop: false,
     onKeyDown: (ev) => keyStroke(V, ev),
-    onClose: () => cleanupViewer(V),
+    onClose: () => cleanupViewer(V, V.afterClose),
   });
   if (V.workshop && matchMedia('(max-width: 899px)').matches) V.workshop.plier(true, false);
   else if (V.workshop && foldedPane()) V.workshop.plier(true);
@@ -507,20 +548,33 @@ function keyStroke(V, ev) {
 function cleanupViewer(V, after) {
   if (open !== V.root) return;
   open = null;
+  V.afterClose = undefined;
   if (V.A && V.A.leave) V.A.leave();
   V.currentItem += 1;
   dropVideo(V);
   window.removeEventListener('popstate', V.onBack, true);
+  restoreScroll(V.savedScroll);
+  const restoreHistoryScroll = () => {
+    if (V.prevScrollRestoration && 'scrollRestoration' in history) {
+      history.scrollRestoration = V.prevScrollRestoration;
+      V.prevScrollRestoration = undefined;
+    }
+  };
   if (V.entry) {
     V.entry = false;
     const swallow = (/** @type {Event} */ ev) => {
       ev.stopImmediatePropagation();
       window.removeEventListener('popstate', swallow, true);
+      restoreScroll(V.savedScroll);
+      restoreHistoryScroll();
       if (after) after();
     };
     window.addEventListener('popstate', swallow, true);
     history.back();
-  } else if (after) after();
+  } else {
+    restoreHistoryScroll();
+    if (after) after();
+  }
   window.removeEventListener('resize', V.resize);
   window.removeEventListener('orientationchange', V.resize);
 }
@@ -531,6 +585,7 @@ function cleanupViewer(V, after) {
  */
 function closeViewer(V, after) {
   if (open !== V.root) return;
-  cleanupViewer(V, after);
+  V.afterClose = after;
   if (V.dlg) V.dlg.close({ restoreFocus: true });
+  else cleanupViewer(V, after);
 }
