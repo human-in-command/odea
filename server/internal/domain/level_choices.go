@@ -105,8 +105,11 @@ func LevelsServedOf(rank, upToRank int) LevelsServed {
 // this level"; no choice at all means Odea's default. Provider "" is the wildcard
 // for every provider of the tool; an exact provider wins over it.
 type LevelModelChoice struct {
-	Tool      string
-	Provider  string
+	Tool     string
+	Provider string
+	QuotaKey string
+	// A per-quota choice restored to Odea's default, still hiding the provider-wide ones.
+	Default   bool
 	LevelRank int
 	// ModelID is the catalog identifier (LevelID, effort included) of the chosen
 	// model; "" empties the level.
@@ -214,22 +217,19 @@ func legacyDisabled(legacy []UserLevelOverride, m AvailableModel) bool {
 
 // choiceNamesModel reports whether any choice names the model (any level): such a
 // choice lifts a legacy rank-0 disable.
-func choiceNamesModel(choices []LevelModelChoice, m AvailableModel) bool {
-	for _, c := range choices {
-		if c.ModelID != "" && choiceMatchesModel(c, m) {
+func choiceNamesModel(choices []LevelModelChoice, model AvailableModel) bool {
+	for _, c := range choicesForModel(choices, model) {
+		if c.ModelID != "" && choiceMatchesModel(c, model) {
 			return true
 		}
 	}
 	return false
 }
 
-// ApplyLevelChoices applies the owner's per-level model choices to a catalog (#838).
-// For each level of a (tool, provider) with a choice, only the chosen model serves
-// it ("" empties the level); every other level keeps the catalog default exactly.
-// A chosen model also serves its default levels. A legacy rank-0 override still
-// removes its model, unless a choice names it. A chosen model missing from the
-// catalog is appended as a candidate serving its chosen levels. The result carries
-// each model's served set in LevelsServed, which ServesRank reads.
+// ApplyLevelChoices applies the owner's per-level model choices to a catalog (#838):
+// at a chosen level only that model serves, "" empties it, other levels keep the default.
+// A legacy rank-0 override still removes its model unless a choice names it, and a
+// chosen model missing from the catalog is appended as a candidate.
 func ApplyLevelChoices(models []AvailableModel, choices []LevelModelChoice, legacy []UserLevelOverride) []AvailableModel {
 	out := make([]AvailableModel, 0, len(models)+len(choices))
 	matched := matchedChoices(models, choices)
@@ -283,6 +283,7 @@ func applyChoicesToModel(models []AvailableModel, choices []LevelModelChoice, le
 		m.LevelsServed = levelsComputed // computed, serves nothing
 		return m
 	}
+	choices = choicesForModel(choices, m)
 	served := LevelsServedOf(m.Rank, m.UpToRank)
 	exact, wild := levelChoicesFor(choices, m.Tool, m.Account)
 	for rank, modelID := range exact {
@@ -319,6 +320,10 @@ func materializeUnmatchedChoices(choices []LevelModelChoice, matched []bool) []A
 		if matched[i] || c.ModelID == "" {
 			continue
 		}
+		effective, shown := effectiveChoice(choices, c)
+		if !shown {
+			continue
+		}
 		normTool := NormalizeToolAlias(c.Tool)
 		prov := strings.ToLower(strings.TrimSpace(c.Provider))
 		if prov == "" {
@@ -327,7 +332,7 @@ func materializeUnmatchedChoices(choices []LevelModelChoice, matched []bool) []A
 		if normTool == "" || prov == "" {
 			continue
 		}
-		served := servedLevelsOfChoice(choices, c)
+		served := servedLevelsOfChoice(effective, c)
 		served.MarkComputed()
 		ranks := served.Ranks()
 		base := 0
@@ -445,13 +450,13 @@ func legacyMatchesAny(legacy []UserLevelOverride, m AvailableModel) bool {
 
 // HighestChosenLevel returns the highest level rank at which a choice names the
 // model (wildcard or exact provider), 0 when no choice does.
-func HighestChosenLevel(choices []LevelModelChoice, m AvailableModel) int {
+func HighestChosenLevel(choices []LevelModelChoice, model AvailableModel) int {
 	best := 0
-	for _, c := range choices {
+	for _, c := range choicesForModel(choices, model) {
 		if c.ModelID == "" || c.LevelRank <= best {
 			continue
 		}
-		if choiceMatchesModel(c, m) {
+		if choiceMatchesModel(c, model) {
 			best = c.LevelRank
 		}
 	}

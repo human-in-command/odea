@@ -260,13 +260,30 @@ func renderModelSelectionLevelEntry(lv orchestrationapp.ModelSelectionLevelView)
 	return entry
 }
 
-// modelSelectionChoiceItemJSON is one stored per-level model choice (#838).
-// ModelID "" means "no model at this level".
+// modelSelectionChoiceItemJSON: a stored choice (#838); ModelID "" is "no model" unless Default.
 type modelSelectionChoiceItemJSON struct {
 	Tool     string `json:"tool"`
 	Provider string `json:"provider"`
+	QuotaKey string `json:"quota_key"`
 	Rank     int    `json:"rank"`
 	ModelID  string `json:"model_id"`
+	// True when this quota was restored to Odea's default, over the provider-wide choice (#2740).
+	Default bool `json:"default"`
+}
+
+func choiceItemsJSON(choices []domain.LevelModelChoice) []modelSelectionChoiceItemJSON {
+	items := make([]modelSelectionChoiceItemJSON, 0, len(choices))
+	for _, c := range choices {
+		items = append(items, modelSelectionChoiceItemJSON{
+			Tool:     c.Tool,
+			Provider: c.Provider,
+			QuotaKey: c.QuotaKey,
+			Rank:     c.LevelRank,
+			ModelID:  c.ModelID,
+			Default:  c.Default,
+		})
+	}
+	return items
 }
 
 type modelSelectionViewJSON struct {
@@ -292,20 +309,11 @@ func renderModelSelectionView(view orchestrationapp.ModelSelectionView) modelSel
 			levels[strconv.Itoa(lv.Rank)] = entry
 		}
 	}
-	choices := make([]modelSelectionChoiceItemJSON, 0, len(view.Choices))
-	for _, c := range view.Choices {
-		choices = append(choices, modelSelectionChoiceItemJSON{
-			Tool:     c.Tool,
-			Provider: c.Provider,
-			Rank:     c.LevelRank,
-			ModelID:  c.ModelID,
-		})
-	}
 	return modelSelectionViewJSON{
 		ToolAccounts: accounts,
 		Levels:       levels,
 		Tiers:        tiers,
-		Choices:      choices,
+		Choices:      choiceItemsJSON(view.Choices),
 	}
 }
 
@@ -335,6 +343,7 @@ func (h *Handler) handlePutUIModelSelectionLevels(w http.ResponseWriter, r *http
 		inputs = append(inputs, orchestrationapp.LevelChoiceInput{
 			Tool:     c.Tool,
 			Provider: c.Provider,
+			QuotaKey: c.QuotaKey,
 			Rank:     c.Rank,
 			ModelID:  c.ModelID,
 		})

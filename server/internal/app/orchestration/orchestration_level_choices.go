@@ -17,10 +17,11 @@ import (
 // LevelChoiceInput carries one item of PUT /api/v3/ui/model-selection/levels:
 // the model chosen for one level of one (tool, provider). ModelID nil restores
 // Odea's default for that level, "" means "no model at this level", an id
-// chooses that model.
+// chooses that model. QuotaKey "" covers the whole provider (#2740).
 type LevelChoiceInput struct {
 	Tool     string
 	Provider string
+	QuotaKey string
 	Rank     int
 	ModelID  *string
 }
@@ -70,18 +71,42 @@ func parseLevelChoiceInputs(inputs []LevelChoiceInput) ([]domain.LevelModelChoic
 				apiv3.FieldProblem{Name: "choices", Problem: "invalid rank"},
 			)
 		}
+		quota := strings.ToLower(strings.TrimSpace(in.QuotaKey))
+		if err := checkLevelChoiceQuota(i, tool, prov, quota, in.ModelID); err != nil {
+			return nil, nil, err
+		}
 		if in.ModelID == nil {
-			resets = append(resets, orchestrationports.LevelChoiceKey{Tool: tool, Provider: prov, Rank: in.Rank})
+			resets = append(resets, orchestrationports.LevelChoiceKey{Tool: tool, Provider: prov, QuotaKey: quota, Rank: in.Rank})
 			continue
 		}
 		upserts = append(upserts, domain.LevelModelChoice{
 			Tool:      tool,
 			Provider:  prov,
+			QuotaKey:  quota,
 			LevelRank: in.Rank,
 			ModelID:   strings.TrimSpace(*in.ModelID),
 		})
 	}
 	return upserts, resets, nil
+}
+
+func checkLevelChoiceQuota(item int, tool, provider, quota string, modelID *string) error {
+	if quota == "" {
+		return nil
+	}
+	model := ""
+	if modelID != nil {
+		model = strings.TrimSpace(*modelID)
+	}
+	if domain.LevelChoiceFitsQuota(provider, tool, quota, model) {
+		return nil
+	}
+	return domain.InvalidInput(
+		apiv3.CodeInvalidField,
+		fmt.Sprintf("choices[%d].quota_key %q does not fit provider %q and model %q.", item, quota, provider, model),
+		"Name the provider, one of its independent quotas and a model that draws on it, or omit quota_key to set the whole provider.",
+		apiv3.FieldProblem{Name: "choices", Problem: "invalid quota_key"},
+	)
 }
 
 // persistLevelChoices writes the choices in one transaction, and also deletes
@@ -151,6 +176,10 @@ func legacyRank0ResetsForInput(catalog []domain.AvailableModel, stored []domain.
 	}
 	var out [][3]string
 	for _, m := range catalog {
+		quota := strings.ToLower(strings.TrimSpace(in.QuotaKey))
+		if quota != "" && domain.ResolveModelQuotaPool(m.Account, m.Tool, m.LevelID()).QuotaKey != quota {
+			continue
+		}
 		if !catalogModelCoversLevel(m, tool, prov, in.Rank) {
 			continue
 		}

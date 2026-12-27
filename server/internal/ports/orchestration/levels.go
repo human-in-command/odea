@@ -7,11 +7,13 @@ import (
 	"odea/server/internal/domain"
 )
 
-// LevelChoiceKey identifies a per-level model choice row (#838) for reset
-// ("restore Odea's default"): tool, provider ("" wildcard) and level rank.
+// LevelChoiceKey identifies a per-level model choice (#838) for reset ("restore
+// Odea's default"): tool, provider ("" wildcard), quota ("" the whole provider)
+// and level rank.
 type LevelChoiceKey struct {
 	Tool     string
 	Provider string
+	QuotaKey string
 	Rank     int
 }
 

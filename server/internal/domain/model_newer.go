@@ -13,6 +13,7 @@ type NewerModel struct {
 	Tool     string
 	Provider string
 	Rank     int
+	QuotaKey string
 	// Model is the newer model as a machine declares it, Used the one serving the level.
 	Model string
 	Used  string
@@ -76,6 +77,7 @@ func NewerModels(serving []AvailableModel, insts []Installation, accounts []Tool
 			Tool: line.model.Tool, Provider: line.model.Account, Rank: LevelOfRank(line.model.Rank),
 			Model: newest, Used: used, ChoiceID: newest, Price: catalogPrice(newest),
 		}
+		offer.QuotaKey = ResolveModelQuotaPool(offer.Provider, offer.Tool, newest).QuotaKey
 		if line.model.SettingsID != "" {
 			offer.ChoiceID = newest + "-" + line.model.Effort
 		}

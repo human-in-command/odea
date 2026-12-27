@@ -10490,6 +10490,10 @@ paths:
                         type: string
                         nullable: true
                         description: An id chooses that model for the level, "" means "no model at this level", null restores Odea's default.
+                      quota_key:
+                        description: One independent quota of the provider; absent or "" covers the whole provider and drops its per-quota choices of the level (#2740).
+                        type: string
+                        maxLength: 40
       responses:
         '200':
           description: The refreshed model selection
@@ -40871,23 +40875,6 @@ components:
           type: boolean
         tool:
           type: string
-    OrchestrationLevelsPanelChoiceItemJSON:
-      description: levelsPanelChoiceItemJSON is one stored per-level model choice (#838); model_id "" means "no model at this level".
-      type: object
-      required:
-        - model_id
-        - provider
-        - rank
-        - tool
-      properties:
-        model_id:
-          type: string
-        provider:
-          type: string
-        rank:
-          type: integer
-        tool:
-          type: string
     OrchestrationLevelsPanelChoiceJSON:
       type: object
       required:
@@ -40972,7 +40959,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/OrchestrationLevelsPanelChoiceItemJSON'
+            $ref: '#/components/schemas/OrchestrationModelSelectionChoiceItemJSON'
         evaluated_at:
           type: string
         handoffs:
@@ -41201,6 +41188,7 @@ components:
         - price_input_per_m
         - price_output_per_m
         - provider
+        - quota_key
         - rank
         - tool
         - used
@@ -41230,6 +41218,9 @@ components:
             - number
             - 'null'
         provider:
+          type: string
+        quota_key:
+          description: The independent quota of the newer model; "" when its provider has a single one (#2740).
           type: string
         rank:
           type: integer
@@ -41387,17 +41378,24 @@ components:
         tool:
           type: string
     OrchestrationModelSelectionChoiceItemJSON:
-      description: modelSelectionChoiceItemJSON is one stored per-level model choice (#838). ModelID "" means "no model at this level".
+      description: 'modelSelectionChoiceItemJSON: a stored choice (#838); ModelID "" is "no model" unless Default.'
       type: object
       required:
+        - default
         - model_id
         - provider
+        - quota_key
         - rank
         - tool
       properties:
+        default:
+          description: True when this quota was restored to Odea's default, over the provider-wide choice (#2740).
+          type: boolean
         model_id:
           type: string
         provider:
+          type: string
+        quota_key:
           type: string
         rank:
           type: integer

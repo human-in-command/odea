@@ -190,10 +190,10 @@ func uiOverviewBundleSideDataSQL() string {
 				) lo
 			), '[]'::json),
 			COALESCE((
-				SELECT json_agg(row_to_json(lc) ORDER BY lc.owner_user_id ASC, lc.tool ASC, lc.provider ASC, lc.level_rank ASC)
+				SELECT json_agg(row_to_json(lc) ORDER BY lc.owner_user_id ASC, lc.tool ASC, lc.provider ASC, lc.quota_key ASC, lc.level_rank ASC)
 				FROM (
-					SELECT owner_user_id, tool, provider, level_rank, model_id, updated_at
-					FROM user_level_model_choices
+					SELECT owner_user_id, tool, provider, quota_key, level_rank, model_id, updated_at
+					FROM ` + levelChoiceRowsSQL + ` c
 					WHERE $1 > 0 AND owner_user_id = $1
 					  AND EXISTS (
 					      SELECT 1 FROM visible_sessions v

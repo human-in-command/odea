@@ -343,20 +343,21 @@ func decodeBundleLevels(raw bundleOverviewRawPayloads) (map[int64][]domain.UserL
 		})
 	}
 	var rawChoices []struct {
-		OwnerUserID int64  `json:"owner_user_id"`
-		Tool        string `json:"tool"`
-		Provider    string `json:"provider"`
-		LevelRank   int    `json:"level_rank"`
-		ModelID     string `json:"model_id"`
+		OwnerUserID int64   `json:"owner_user_id"`
+		Tool        string  `json:"tool"`
+		Provider    string  `json:"provider"`
+		QuotaKey    string  `json:"quota_key"`
+		LevelRank   int     `json:"level_rank"`
+		ModelID     *string `json:"model_id"`
 	}
 	if err := json.Unmarshal(raw.levelChoices, &rawChoices); err != nil {
 		return nil, nil, fmt.Errorf("decode bundle level choices: %w", err)
 	}
 	choices := make(map[int64][]domain.LevelModelChoice)
 	for _, c := range rawChoices {
-		choices[c.OwnerUserID] = append(choices[c.OwnerUserID], domain.LevelModelChoice{
-			Tool: c.Tool, Provider: c.Provider, LevelRank: c.LevelRank, ModelID: c.ModelID,
-		})
+		choice := domain.LevelModelChoice{Tool: c.Tool, Provider: c.Provider, QuotaKey: c.QuotaKey, LevelRank: c.LevelRank}
+		choice.SetStoredModel(c.ModelID)
+		choices[c.OwnerUserID] = append(choices[c.OwnerUserID], choice)
 	}
 	return overrides, choices, nil
 }

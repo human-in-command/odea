@@ -49,3 +49,26 @@ func TestParseLevelChoiceInputs(t *testing.T) {
 		}
 	}
 }
+
+func TestParseLevelChoiceInputsQuota(t *testing.T) {
+	id := func(s string) *string { return &s }
+	item := func(quota string, modelID *string) []LevelChoiceInput {
+		return []LevelChoiceInput{{Tool: "gemini", Provider: "google", QuotaKey: quota, Rank: 40, ModelID: modelID}}
+	}
+
+	upserts, _, err := parseLevelChoiceInputs(item("", id("claude-opus-5-5")))
+	if err != nil || len(upserts) != 1 || upserts[0].QuotaKey != "" {
+		t.Fatalf("without quota_key: upserts = %+v, err = %v", upserts, err)
+	}
+	upserts, _, err = parseLevelChoiceInputs(item(" Gemini ", id("gemini-4-neon-high")))
+	if err != nil || len(upserts) != 1 || upserts[0].QuotaKey != "gemini" {
+		t.Fatalf("with quota_key: upserts = %+v, err = %v", upserts, err)
+	}
+	_, resets, err := parseLevelChoiceInputs(item("claude-gpt", nil))
+	if err != nil || len(resets) != 1 || resets[0].QuotaKey != "claude-gpt" {
+		t.Fatalf("restore: resets = %+v, err = %v", resets, err)
+	}
+	if _, _, err := parseLevelChoiceInputs(item("gemini", id("claude-opus-5-5"))); err == nil {
+		t.Fatal("a claude-gpt model was accepted on the gemini quota")
+	}
+}

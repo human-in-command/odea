@@ -14,7 +14,7 @@ import (
 // other owner reads of GET /api/v3/ui/model-selection (#1435):
 //   - users.auto_switch_on_unavailable (GetUserAutoSwitchOnUnavailable)
 //   - user_level_overrides (ListUserLevelOverrides)
-//   - user_level_model_choices (ListUserLevelModelChoices)
+//   - the level model choices, both tables (ListUserLevelModelChoices)
 //   - ListProviderLastLaunches (providerLastLaunchesSQL)
 //
 // Any change to filters, ordering or scanned columns in those functions must be
@@ -39,10 +39,11 @@ SELECT` + ownerToolAccountColumnsSQL + `,
 		SELECT json_agg(json_build_object(
 			'tool', c.tool,
 			'provider', c.provider,
+			'quota_key', c.quota_key,
 			'level_rank', c.level_rank,
 			'model_id', c.model_id
-		) ORDER BY c.tool ASC, c.provider ASC, c.level_rank ASC)
-		FROM user_level_model_choices c
+		) ORDER BY c.tool ASC, c.provider ASC, c.quota_key ASC, c.level_rank ASC)
+		FROM ` + levelChoiceRowsSQL + ` c
 		WHERE c.owner_user_id = $1
 	), '[]'::json),
 	COALESCE((
@@ -61,10 +62,11 @@ type ownerLevelOverrideRow struct {
 }
 
 type ownerLevelChoiceRow struct {
-	Tool      string `json:"tool"`
-	Provider  string `json:"provider"`
-	LevelRank int    `json:"level_rank"`
-	ModelID   string `json:"model_id"`
+	Tool      string  `json:"tool"`
+	Provider  string  `json:"provider"`
+	QuotaKey  string  `json:"quota_key"`
+	LevelRank int     `json:"level_rank"`
+	ModelID   *string `json:"model_id"`
 }
 
 type ownerLastLaunchRow struct {
@@ -129,9 +131,9 @@ func decodeOwnerLevelData(overridesJSON, choicesJSON, launchesJSON []byte) ([]do
 	}
 	choices := make([]domain.LevelModelChoice, 0, len(chRows))
 	for _, row := range chRows {
-		choices = append(choices, domain.LevelModelChoice{
-			Tool: row.Tool, Provider: row.Provider, LevelRank: row.LevelRank, ModelID: row.ModelID,
-		})
+		choice := domain.LevelModelChoice{Tool: row.Tool, Provider: row.Provider, QuotaKey: row.QuotaKey, LevelRank: row.LevelRank}
+		choice.SetStoredModel(row.ModelID)
+		choices = append(choices, choice)
 	}
 	launches := make([]domain.ProviderLastLaunch, 0, len(llRows))
 	for _, row := range llRows {

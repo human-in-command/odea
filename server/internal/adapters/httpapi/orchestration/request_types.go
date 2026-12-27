@@ -312,6 +312,8 @@ type levelChoicesBody struct {
 		Tool string `json:"tool" api:"required"`
 		// The subscription's provider; "" applies to every provider of the tool.
 		Provider string `json:"provider"`
+		// One independent quota of the provider; absent or "" covers the whole provider and drops its per-quota choices of the level (#2740).
+		QuotaKey string `json:"quota_key" api:"max=40"`
 		Rank     int    `json:"rank" api:"required,enum=10|20|30|40|50"`
 		// An id chooses that model for the level, "" means "no model at this level", null restores Odea's default.
 		ModelID *string `json:"model_id" api:"required"`

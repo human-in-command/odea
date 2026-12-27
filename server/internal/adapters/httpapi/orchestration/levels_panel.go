@@ -73,7 +73,7 @@ type levelsPanelJSON struct {
 	// The models the machines offer, with the level each serves.
 	Models []levelsPanelModelJSON `json:"models"`
 	// Choices are the owner's stored per-level model choices (#838).
-	Choices []levelsPanelChoiceItemJSON `json:"choices"`
+	Choices []modelSelectionChoiceItemJSON `json:"choices"`
 	// Declared models newer than the one a level uses, not turned down.
 	NewerModels []levelsPanelNewerModelJSON `json:"newer_models"`
 	// The subscriptions, in the order they are picked.
@@ -89,19 +89,12 @@ type levelsPanelJSON struct {
 	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
-// levelsPanelChoiceItemJSON is one stored per-level model choice (#838);
-// model_id "" means "no model at this level".
-type levelsPanelChoiceItemJSON struct {
-	Tool     string `json:"tool"`
-	Provider string `json:"provider"`
-	Rank     int    `json:"rank"`
-	ModelID  string `json:"model_id"`
-}
-
 type levelsPanelNewerModelJSON struct {
 	Tool     string `json:"tool"`
 	Provider string `json:"provider"`
 	Rank     int    `json:"rank"`
+	// The independent quota of the newer model; "" when its provider has a single one (#2740).
+	QuotaKey string `json:"quota_key"`
 	// The newer model, and the one the level uses.
 	Model string `json:"model"`
 	Used  string `json:"used"`
@@ -120,7 +113,7 @@ func levelsPanelNewerModelsJSON(view orchestrationapp.LevelsPanelView) []levelsP
 	out := make([]levelsPanelNewerModelJSON, 0, len(view.NewerModels))
 	for _, m := range view.NewerModels {
 		item := levelsPanelNewerModelJSON{
-			Tool: m.Tool, Provider: m.Provider, Rank: m.Rank, Model: m.Model, Used: m.Used,
+			Tool: m.Tool, Provider: m.Provider, Rank: m.Rank, QuotaKey: m.QuotaKey, Model: m.Model, Used: m.Used,
 			ChoiceID: m.ChoiceID, Machines: m.Machines, MachinesTotal: m.MachinesTotal,
 		}
 		if p := m.Price; p != nil {
@@ -445,19 +438,10 @@ func levelsPanelToJSON(view orchestrationapp.LevelsPanelView, visible func(sessi
 		}
 	}
 
-	choices := make([]levelsPanelChoiceItemJSON, 0, len(view.Choices))
-	for _, c := range view.Choices {
-		choices = append(choices, levelsPanelChoiceItemJSON{
-			Tool:     c.Tool,
-			Provider: c.Provider,
-			Rank:     c.LevelRank,
-			ModelID:  c.ModelID,
-		})
-	}
 	return levelsPanelJSON{
 		Levels:      levelsPanelLevelsJSON(view),
 		Models:      levelsPanelModelsJSON(view),
-		Choices:     choices,
+		Choices:     choiceItemsJSON(view.Choices),
 		NewerModels: levelsPanelNewerModelsJSON(view),
 		Accounts:    levelsPanelAccountsJSON(view),
 		NextLaunch:  nextLaunch,
