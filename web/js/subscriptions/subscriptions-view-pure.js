@@ -11,6 +11,7 @@ import {
 } from '../plans/plan-metering-ribbon-pure.js';
 import { partitionProviderQuotas } from '../plans/ribbon-quota-pure.js';
 import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '../plans/subscription-availability-pure.js';
+import { isMultiQuota } from '../plans/subscription-quotas-pure.js';
 // @ts-check
 
 /**
@@ -35,6 +36,8 @@ import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '
  * @property {string|null} [retry_reason]
  * @property {{tokens?: number, sessions?: number, requests?: number}|null} [usage_24h]
  * @property {{tokens?: number, sessions?: number, requests?: number, daily?: number[], requests_measure?: string}|null} [usage_7d]
+ * @property {Array<{quota_key: string, state: string, retry_at?: string|null, retry_attempt?: number, retry_reason?: string|null}>|null} [allowances]
+ * @property {Array<{scope?: string, window?: string, machine?: string, quota_key?: string, sublimit?: string}>|null} [quotas]
  */
 
 /**
@@ -141,7 +144,26 @@ export function mergeQuotaTelemetry(accounts, quotaAccounts) {
       retry_reason: acc.retry_reason ?? src.retry_reason ?? null,
       usage_24h: acc.usage_24h ?? src.usage_24h ?? null,
       usage_7d: acc.usage_7d ?? src.usage_7d ?? null,
+      allowances: acc.allowances ?? src.allowances ?? null,
+      quotas: withQuotaKeys(acc.quotas, src.quotas),
     };
+  });
+}
+
+/**
+ * @param {SubscriptionAccount['quotas']} windows
+ * @param {QuotaTelemetryAccount['quotas']} sourceWindows
+ * @returns {SubscriptionAccount['quotas']}
+ */
+function withQuotaKeys(windows, sourceWindows) {
+  if (!Array.isArray(windows) || !Array.isArray(sourceWindows) || !sourceWindows.length) return windows;
+  return windows.map((w) => {
+    if (!w) return w;
+    const win = /** @type {typeof w & {quota_key?: string, sublimit?: string}} */ (w);
+    if (win.quota_key != null) return win;
+    const match = sourceWindows.find((x) => x && x.scope === w.scope && x.window === w.window
+      && (x.machine ?? '') === ((/** @type {{machine?: string}} */ (w)).machine ?? ''));
+    return match ? { ...win, quota_key: match.quota_key, sublimit: match.sublimit } : win;
   });
 }
 
@@ -317,7 +339,7 @@ export function accountHealthBadges(c, nowMs = Date.now(), primaryInfo = null) {
     });
   }
   const info = primaryInfo || accountPrimaryQuota(c);
-  if (info.secondaryCount > 0) {
+  if (info.secondaryCount > 0 && !isMultiQuota(c)) {
     const firstSec = info.secondaryPools[0];
     const secLabel = firstSec && firstSec.scope ? scopeLabel(firstSec.scope, { short: true }) : '';
     const secQuota = firstSec && firstSec.quotas && firstSec.quotas[0];

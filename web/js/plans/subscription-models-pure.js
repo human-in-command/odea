@@ -5,6 +5,10 @@ import { modelName } from './levels-panel-pure.js';
 import { COGNITIVE_TIERS } from '../participants/model-selection-pure.js';
 import { TOOLS, subscriptionToolPair, toolDisplayName } from '../core/tools.js';
 import { canonicalAccountName, isLocalAccount } from './account-quota-pure.js';
+import { isMultiQuota, levelSlotOf, quotaKeysOf, quotaName } from './subscription-quotas-pure.js';
+
+/** @typedef {import('./subscription-quotas-pure.js').LevelSlotLike} LevelSlotLike */
+/** @typedef {{key: string, accountId: number|null, slots: LevelSlotLike[]|null}} QuotaView */
 
 export { subscriptionToolPair, toolDisplayName };
 
@@ -34,6 +38,7 @@ export { subscriptionToolPair, toolDisplayName };
  * @property {string} tool
  * @property {string} model
  * @property {string} [effort]
+ * @property {string} [quota_key]
  * @property {number} [rank]
  * @property {number|null} [up_to_rank]
  * @property {number|null} [default_rank]
@@ -46,6 +51,8 @@ export { subscriptionToolPair, toolDisplayName };
  * @typedef {object} LevelChoice
  * @property {string} [tool]
  * @property {string} [provider]
+ * @property {string} [quota_key] named quota; '' or absent = the whole provider
+ * @property {boolean} [default] true = restored to Odea's default; not an own choice
  * @property {number} rank
  * @property {string|null} [model_id]
  */
@@ -83,16 +90,16 @@ const servesAny = (m) => Array.isArray(m.serves_ranks) ? m.serves_ranks.length >
  * @param {number} rank
  * @returns {LevelChoice|null}
  */
-function choiceAt(choices, provider, tool, rank) {
-  /** @type {LevelChoice|null} */
-  let wild = null;
-  for (const c of choices || []) {
-    if (!c || c.rank !== rank) continue;
-    if (tool && c.tool !== tool) continue;
-    if (c.provider === provider) return c;
-    if (!c.provider && !wild) wild = c;
+function choiceAt(choices, provider, tool, rank, quotaKey = '') {
+  const live = (choices || []).filter((c) => c && c.rank === rank && (!tool || c.tool === tool));
+  const prov = provider || '';
+  if (quotaKey) {
+    const named = live.find((c) => c.quota_key === quotaKey && (c.provider || '') === prov);
+    if (named) return named.default === true ? null : named;
   }
-  return wild;
+  const own = live.find((c) => !c.quota_key && (c.provider || '') === prov);
+  if (own) return own.default === true ? null : own;
+  return live.find((c) => !c.quota_key && !c.provider && c.default !== true) || null;
 }
 
 /**
@@ -316,8 +323,8 @@ function modelsOf(models, provider, tool = '') {
  * @param {number} rank
  * @returns {NamedModel|undefined}
  */
-function shownAt(at, choices, provider, tool, rank) {
-  const ch = choiceAt(choices, provider, tool, rank);
+function shownAt(at, choices, provider, tool, rank, quotaKey = '') {
+  const ch = choiceAt(choices, provider, tool, rank, quotaKey);
   if (ch && ch.model_id) {
     const chosen = at.find((m) => m.model === ch.model_id);
     if (chosen) return chosen;
@@ -330,17 +337,28 @@ function shownAt(at, choices, provider, tool, rank) {
  * @param {string} provider
  * @param {string} [tool]
  * @param {LevelChoice[]|null|undefined} [choices]
+ * @param {QuotaView|null} [quota] one named quota: its models only, its slots when given
  */
-export function levelRows(models, provider, tool = '', choices = []) {
-  const mine = modelsOf(models, provider, tool);
+export function levelRows(models, provider, tool = '', choices = [], quota = null) {
+  const quotaKey = quota ? quota.key : '';
+  const mine = modelsOf(quota ? (models || []).filter((m) => (m.quota_key || '') === quota.key) : models, provider, tool);
   /** @type {{rank: number, label: string, current: string, name: string, own: boolean}[]} */
   const rows = [];
   /** @type {{rank: number, label: string, own: boolean}[]} */
   const missing = [];
   for (const { rank, label } of COGNITIVE_TIERS) {
+    const slot = quota && quota.slots && quota.accountId != null
+      ? levelSlotOf(quota.slots, quota.accountId, quota.key, rank) : null;
+    if (slot) {
+      const hit = slot.model ? mine.find((m) => m.model === slot.model) : undefined;
+      const own = slot.source === 'choice';
+      if (hit) rows.push({ rank, label, current: hit.key, name: hit.name, own });
+      else missing.push({ rank, label, own });
+      continue;
+    }
     const at = mine.filter((m) => servesLevel(m, rank));
-    const shown = shownAt(at, choices, provider, tool, rank);
-    const own = !!choiceAt(choices, provider, tool, rank);
+    const shown = shownAt(at, choices, provider, tool, rank, quotaKey);
+    const own = !!choiceAt(choices, provider, tool, rank, quotaKey);
     if (shown) rows.push({ rank, label, current: shown.key, name: shown.name, own });
     else missing.push({ rank, label, own });
   }
@@ -361,15 +379,17 @@ export function levelRows(models, provider, tool = '', choices = []) {
  * @param {number} rank
  * @param {string} key
  * @param {string} [tool]
- * @returns {Array.<{tool: string, provider: string, rank: number, model_id: string}>}
+ * @param {string} [quotaKey] the quota of the cell, used when no model is chosen
+ * @returns {Array.<{tool: string, provider: string, rank: number, model_id: string, quota_key?: string}>}
  */
-export function chooseModel(models, provider, rank, key, tool = '') {
+export function chooseModel(models, provider, rank, key, tool = '', quotaKey = '') {
   const mine = scopedModels(models, provider, tool);
   const chosen = key ? mine.find((m) => keyOf(m) === key) : null;
   const modelID = chosen ? chosen.model : '';
+  const quota = chosen ? (chosen.quota_key || '') : quotaKey;
   const tools = [...new Set(mine.map((m) => m.tool).filter(Boolean))];
   if (!tools.length) tools.push(tool || '');
-  return tools.map((t) => ({ tool: t, provider: provider || '', rank, model_id: modelID }));
+  return tools.map((t) => withQuota({ tool: t, provider: provider || '', rank, model_id: modelID }, quota));
 }
 
 /**
@@ -377,40 +397,81 @@ export function chooseModel(models, provider, rank, key, tool = '') {
  * @param {string} provider
  * @param {number} rank
  * @param {string} [tool]
- * @returns {Array.<{tool: string, provider: string, rank: number, model_id: null}>}
+ * @param {string} [quotaKey] only this quota; by default one item per quota of the models
+ * @returns {Array.<{tool: string, provider: string, rank: number, model_id: null, quota_key?: string}>}
  */
-export function restoreLevel(models, provider, rank, tool = '') {
+export function restoreLevel(models, provider, rank, tool = '', quotaKey = '') {
   const mine = scopedModels(models, provider, tool);
   const tools = [...new Set(mine.map((m) => m.tool).filter(Boolean))];
   if (!tools.length) tools.push(tool || '');
-  return tools.map((t) => ({ tool: t, provider: provider || '', rank, model_id: null }));
+  const named = quotaKey ? [quotaKey] : [...new Set(mine.map((m) => m.quota_key || '').filter(Boolean))];
+  const quotas = named.length ? named : [''];
+  return tools.flatMap((t) => quotas.map((q) => withQuota({ tool: t, provider: provider || '', rank, model_id: null }, q)));
+}
+
+/**
+ * @template {object} T
+ * @param {T} item
+ * @param {string} quota
+ * @returns {T & {quota_key?: string}}
+ */
+function withQuota(item, quota) {
+  return quota ? { ...item, quota_key: quota } : item;
+}
+
+/**
+ * @param {{id?: number|null, provider?: string, cardId: string}} col
+ * @param {LevelSlotLike} slot
+ * @param {NamedModel[]} mine
+ * @param {number} rank
+ */
+function slotCell(col, slot, mine, rank) {
+  const base = { accountId: col.id, cardId: col.cardId, provider: col.provider, own: slot.source === 'choice' };
+  if (!slot.model) {
+    return { ...base, empty: true, text: EM_DASH, model: '', effort: '', viaUpTo: false };
+  }
+  const pm = mine.find((m) => m.model === slot.model);
+  return {
+    ...base,
+    empty: false,
+    text: modelName(slot.model, slot.effort || ''),
+    model: slot.model,
+    effort: slot.effort || '',
+    viaUpTo: !!pm && !!pm.default_rank && pm.default_rank !== rank && rank > pm.default_rank,
+  };
 }
 
 /**
  * @param {SubscriptionAccount[]|null|undefined} accounts
  * @param {PanelModel[]|null|undefined} models
  * @param {LevelChoice[]|null|undefined} [choices]
+ * @param {LevelSlotLike[]|null|undefined} [slots]
  */
-export function levelMatrix(accounts, models, choices = []) {
+export function levelMatrix(accounts, models, choices = [], slots = null) {
   /** @type {SubscriptionAccount[]} */
   const all = Array.isArray(accounts) ? accounts.filter(Boolean) : [];
   if (!all.length) return { columns: [], rows: [] };
-  const columns = all.map((c) => {
+  const columns = all.flatMap((c) => {
     const label = subscriptionShortName(c, all);
     const tool = c.preferred_tool || '';
     const suspended = c.suspended === true;
     const manualOnly = c.manual_only === true;
-    return {
-      id: c.id,
-      provider: c.provider,
-      tool,
-      label,
-      displayLabel: subscriptionToolPair(label, tool),
-      cardId: subscriptionCardId(String(c.id)),
-      suspended,
-      manualOnly,
-      inactive: suspended || manualOnly,
-    };
+    const multi = isMultiQuota(c);
+    return quotaKeysOf(c).map((quotaKey) => {
+      const colLabel = multi ? `${label} · ${quotaName(quotaKey)}` : label;
+      return {
+        id: c.id,
+        provider: c.provider,
+        tool,
+        quotaKey,
+        label: colLabel,
+        displayLabel: subscriptionToolPair(colLabel, tool),
+        cardId: subscriptionCardId(String(c.id)),
+        suspended,
+        manualOnly,
+        inactive: suspended || manualOnly,
+      };
+    });
   });
   /** @type {Map<string, NamedModel[]>} */
   const byScope = new Map();
@@ -424,8 +485,10 @@ export function levelMatrix(accounts, models, choices = []) {
     label,
     cells: columns.map((col) => {
       const mine = byScope.get(`${col.provider}|${col.tool}`) || [];
+      const slot = slots && col.id != null ? levelSlotOf(slots, col.id, col.quotaKey, rank) : null;
+      if (slot) return slotCell(col, slot, mine, rank);
       const at = mine.filter((m) => servesLevel(m, rank));
-      const ch = choiceAt(choices, col.provider, col.tool, rank);
+      const ch = choiceAt(choices, col.provider, col.tool, rank, col.quotaKey);
       const chosen = ch && ch.model_id ? at.find((m) => m.model === ch.model_id) : null;
       const shown = chosen || at.find((m) => m.rank === rank && m.current) || at.find((m) => m.rank === rank) || at[0];
       const own = !!ch;

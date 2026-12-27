@@ -286,6 +286,9 @@
 #view-abonnements .sp-filling-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; font-size: 13px; }
 #view-abonnements .sp-filling-h b { margin-left: auto; color: var(--text-strong); }
 #view-abonnements .sp-filling-h i { font-style: normal; color: var(--muted); }
+#view-abonnements .sp-levels-quotas { display: flex; flex-direction: column; gap: 14px; }
+#view-abonnements .sp-levels-quota { display: flex; flex-direction: column; gap: 6px; }
+#view-abonnements .sp-levels-quota-h { font: 600 13px var(--sans); color: var(--text-strong); }
 #view-abonnements .sp-levels { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
 #view-abonnements .sp-l { display: grid; grid-template-columns: 84px minmax(0, 220px) 1fr; align-items: center; gap: 4px 10px; width: 100%; }
 #view-abonnements .sp-l .sp-own { grid-column: 1 / -1; }

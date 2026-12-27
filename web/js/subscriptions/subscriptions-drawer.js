@@ -73,6 +73,8 @@ import {
   reliability,
 } from '../machines/machines-pure.js';
 import { refreshPlans } from '../plans/plans.js';
+import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.js';
+import { levelBoxes } from './subscriptions-levels-box.js';
 import {
   accountLiveUsage,
   compactTokens,
@@ -83,10 +85,7 @@ import {
 import { accountFilling, trendPaths } from '../plans/levels-panel-pure.js';
 import {
   accountToolOptions,
-  chooseModel,
-  levelRows,
   localAccountStatus,
-  restoreLevel,
   subscriptionShortName,
 } from '../plans/subscription-models-pure.js';
 import { toolIcon } from '../machines/tool-icons.js';
@@ -110,8 +109,6 @@ const BILLING_TIER_OPTIONS = [
 ];
 const SPARK_W = 380;
 const SPARK_H = 38;
-/** @type {Set<string>} */
-const adding = new Set();
 
 /**
  * Casts accountPrimaryQuota()'s generic object pools to PoolView.
@@ -349,60 +346,6 @@ function accountMarks(c, msg, onReload) {
     marks.supervised.on ? h('span', { class: 'cp-mark-name', text: tp('abonnements.supervised_note') }) : null);
 }
 
-/** @param {SubAccount} c @param {PanelView | null} view @param {HTMLElement} msg @param {() => Promise<void>} onReload @returns {HTMLElement | null} */
-function levelModels(c, view, msg, onReload) {
-  if (!view) return h('div', { class: 'sp-levels faint', text: tp('abonnements.models_failed') });
-  const tool = c.preferred_tool || '';
-  const scopeKey = `${c.provider}|${tool}`;
-  const { rows, missing, options, more, others } = levelRows(view.models, c.provider, tool, view.choices || []);
-  if (!options.length && !more.length) return null;
-  /** @param {HTMLElement} control @param {ReturnType<typeof chooseModel> | ReturnType<typeof restoreLevel>} choices */
-  // cast: `control` is a select or a button, and `action` only sets their `disabled`
-  const send = (control, choices) => action([/** @type {HTMLButtonElement} */ (control)], msg, async () => {
-    await /** @type {Promise<Reply<'PUT /api/v3/ui/model-selection/levels'>>} */ (api('PUT', '/api/v3/ui/model-selection/levels', { choices }));
-    refreshPlans();
-  }, onReload);
-  /** @param {{key: string, name: string}} o */
-  const option = (o) => h('option', { value: o.key, text: o.name });
-  /** @param {{rank: number, label: string, own: boolean}} r @param {string} current */
-  const line = (r, current) => {
-    const id = `sp-${c.id}-${r.rank}`;
-    const sel = h('select', { id, class: `sp-model${current ? '' : ' none'}`, 'aria-label': tp('abonnements.level_model', { niveau: r.label }) },
-      h('option', { value: '', text: tp('abonnements.no_model') }), options.map(option),
-      more.length ? h('optgroup', { label: tp('abonnements.other_models') }, more.map(option)) : null);
-    sel.value = current;
-    sel.addEventListener('change', () => {
-      adding.delete(scopeKey);
-      sel.blur();
-      send(sel, chooseModel(view.models, c.provider, r.rank, sel.value, tool));
-    });
-    const restore = r.own ? h('button', { class: 'sp-link', type: 'button', text: tp('abonnements.restore') }) : null;
-    if (restore) restore.addEventListener('click', () => send(restore, restoreLevel(view.models, c.provider, r.rank, tool)));
-    return h('div', { class: 'sp-l' }, h('label', { for: id, class: 'sp-lv', text: r.label }), sel,
-      restore ? h('span', { class: 'sp-own' }, `${tp('abonnements.own')} · `, restore) : null);
-  };
-  const shown = [...rows.map((r) => ({ ...r, value: r.current })),
-    ...missing.filter((r) => r.own || adding.has(scopeKey)).map((r) => ({ ...r, value: '' }))]
-    .sort((a, b) => a.rank - b.rank);
-  const addable = adding.has(scopeKey) ? [] : missing.filter((r) => !r.own);
-  const add = addable.length ? h('button', { class: 'sp-link', type: 'button',
-    text: tp('abonnements.add_model', { niveaux: addable.map((r) => r.label.toLocaleLowerCase()).join(', ') }) }) : null;
-  const box = h('div', { class: 'sp-levels' },
-    h('span', { class: 'sp-h', text: tp('abonnements.levels_title') }),
-    shown.map((r) => line(r, r.value)),
-    add,
-    others ? h('span', { class: 'sp-o', text: tn('abonnements.others', others) }) : null);
-  if (add) add.addEventListener('click', () => {
-    adding.add(scopeKey);
-    // Non-null invariant: same view always redraws the box.
-    const next = /** @type {HTMLElement} */ (levelModels(c, view, msg, onReload));
-    box.replaceWith(next);
-    const first = /** @type {HTMLElement | null} */ (next.querySelector('.sp-model.none'));
-    if (first) first.focus();
-  });
-  return box;
-}
-
 /** @param {SubAccount} c @param {PanelView | null} view @param {ReturnType<typeof accountLiveUsage>} live */
 function fillingHistoryBlock(c, view, live) {
   const p = accountFilling(asLevelsView(view), c.id, c.provider);
@@ -452,7 +395,8 @@ function windowsSection(c, live) {
   /** @type {HTMLElement[]} */
   const blocks = [];
 
-  if (info.primaryGroup) {
+  if (isMultiQuota(c)) blocks.push(...quotaGaugeBlocks(c));
+  else if (info.primaryGroup) {
     const primaryLabel = info.primaryGroup.scope ? scopeLabel(info.primaryGroup.scope) : '';
     blocks.push(h('div', { class: 'sp-dr-pool-block' },
       info.secondaryCount > 0 ? h('div', { class: 'sp-dr-pool-h' },
@@ -579,7 +523,7 @@ export function renderAccountDrawer({ account: c, all, view, onClose, onReload }
   fillingHistoryBlock(c, view, live),
   h('div', { class: 'sp-dr-sec' },
     preferredToolSelector(c, all, manualMsg, onReload),
-    all.find((x) => x.id === c.id) === c ? levelModels(c, view, manualMsg, onReload) : null),
+    all.find((x) => x.id === c.id) === c ? levelBoxes(c, view, manualMsg, onReload) : null),
   h('div', { class: 'sp-dr-sec' },
     h('div', { class: 'sp-dr-sec-h' }, h('span', { text: tp('abonnements.drawer_governance') })),
     accountMarks(c, manualMsg, onReload),

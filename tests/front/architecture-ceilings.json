@@ -233,7 +233,7 @@
     "js/shell/screens.js": 4,
     "js/shell/state.js": 1,
     "js/shell/theme.js": 2,
-    "js/subscriptions/subscriptions-drawer.js": 9,
+    "js/subscriptions/subscriptions-drawer.js": 7,
     "js/subscriptions/subscriptions-view-pure.js": 2,
     "js/subscriptions/subscriptions.js": 6,
     "js/threads/neighborhood-pure.js": 2,

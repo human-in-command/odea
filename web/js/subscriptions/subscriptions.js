@@ -46,6 +46,7 @@ import {
   writeBoolPref,
 } from './subscriptions-view-pure.js';
 import { accountPools, asLevelsView, localStatusBlock, renderAccountDrawer } from './subscriptions-drawer.js';
+import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.js';
 import { refreshPlans } from '../plans/plans.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -131,6 +132,7 @@ function restingGaugeBlock(c, primaryInfo, live) {
   if (noMeter) {
     return h('div', { class: 'cp-unmeasured sp-card-unm', text: noMeter.text });
   }
+  if (isMultiQuota(c)) return h('div', { class: 'sp-card-quotas' }, quotaGaugeBlocks(c));
   if (primaryInfo.primary) {
     const q = primaryInfo.primary;
     const d = quotaDisplay(q, { style: 'full' });
@@ -224,7 +226,7 @@ function restingCard(c, all, view, { isLocalRow = false, onSelect } = {}) {
  */
 function levelSummaryTable(accounts, view, onPickAccount) {
   if (!view || !Array.isArray(view.models)) return null;
-  const matrix = levelMatrix(accounts, view.models, view.choices || []);
+  const matrix = levelMatrix(accounts, view.models, view.choices || [], view.level_slots);
   if (!matrix.columns.length) return null;
   const activeCount = matrix.columns.filter((c) => !c.suspended && !c.manualOnly).length;
   /** @param {Matrix['columns'][number]} col */
