@@ -88,6 +88,7 @@
       "native_provider": "google",
       "aliases": ["gemini-cli", "gemini_cli"],
       "connectable": true,
+      "reconnect_hosts": ["accounts.google.com"],
       "prompt_cache": {
         "set_by": "provider",
         "source": "https://ai.google.dev/gemini-api/docs/caching"

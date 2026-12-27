@@ -12,13 +12,7 @@ package gemini
 // `session/prompt` (or injecting in the middle of a turn through the
 // `PostInvocation` hook; `session/resume` if the server had to restart); ending
 // means stopping the `agy acp` server and its tree, and never resuming it again.
-//
-// Guard rails, those of cursor-agent: never outside an approved project, nor in the
-// home directory even if versioned; never outside a root confirmed in Odea, nor
-// in a repository that is not ticked there (the box counts as the human's
-// consent). Each session carries `--dangerously-skip-permissions` (the human's
-// decision: full bypass, like the other spawned tools). Linux and macOS only: on
-// Windows, the tool is not detected.
+// Guard rails: approved repo only, `--dangerously-skip-permissions`, Linux and macOS only.
 
 import (
 	"fmt"
@@ -41,9 +35,7 @@ import (
 var discardedEnv = []string{"CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_ENV_FILE", "ODEA_SESSION_", "ODEA_OFF",
 	"ODEA_REPO", "ODEA_ROLE", "ODEA_GEMINI_"}
 
-// conversation: a conversation spawned by the connector (persisted). Key: its
-// Odea session key — the spawn job. Conversation: agy's `conversation_id`, once
-// attached.
+// conversation: persisted spawned conversation, keyed by Odea spawn job.
 type conversation struct {
 	Key          string `json:"key"`
 	Job          string `json:"job"`
@@ -168,6 +160,10 @@ type Agent struct {
 	version           versionCache
 	hmu               sync.Mutex
 	hooksCheck        hooksCheckCache
+	cxmu              sync.Mutex
+	cx                connectionCache
+	loginStatus       func(bin string) (int, error)
+	loginRunner       func(bin string) (loginProcess, error)
 	deliveries        deliveries.Deliveries
 
 	// The model catalog (models.go): its reader (replaceable by tests) and its

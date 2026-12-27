@@ -540,7 +540,7 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 		// Non-reconnectable tool -> 409 reconnect_unavailable.
 		code, body := client.DoJSON(http.MethodPost, "/api/v3/ui/reconnect", opAHeaders, map[string]any{
 			"machine_id": machAID,
-			"tool":       "gemini",
+			"tool":       "unknown-tool",
 		})
 		if code != http.StatusConflict || body["error"] != "reconnect_unavailable" {
 			t.Fatalf("non-reconnectable tool: status=%d body=%v, want 409 reconnect_unavailable", code, body)
