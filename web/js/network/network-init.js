@@ -17,6 +17,7 @@ import { graph as sharedGraph } from './network-graph.js';
 import { hideTip, placeTip } from './network-tips.js';
 import { installForces } from './network-force-fields.js';
 import { noWebglMessage } from './network-bundle.js';
+import { reportWebglContext } from './network-open-telemetry.js';
 import { releaseArrival, verifyNew } from './network-arrival.js';
 import { renderedName } from './network-renders.js';
 import { startSceneLoop } from './network-loop.js';
@@ -72,6 +73,11 @@ function createGraph(V, host) {
   const size = () => [host.clientWidth || 800, host.clientHeight || 500];
   const [w0, h0] = size();
   G.width(w0).height(h0);
+  const canvas = G.renderer?.()?.domElement;
+  if (canvas) {
+    canvas.addEventListener('webglcontextlost', () => reportWebglContext('webgl_context_lost'));
+    canvas.addEventListener('webglcontextrestored', () => reportWebglContext('webgl_context_restored'));
+  }
   const compose = G.postProcessingComposer();
   // MSAA on offscreen targets prevents 1 px solid lines from breaking into dashes.
   compose.renderTarget1.samples = compose.renderTarget2.samples = 4;

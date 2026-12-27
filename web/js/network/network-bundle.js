@@ -3,6 +3,7 @@ import { $, h } from '../core/core.js';
 import { current } from '../shell/state.js';
 import { graph as sharedGraph } from './network-graph.js';
 import { rendered } from './network-renders.js';
+import { beginNetworkOpen, leaveNetworkOpen } from './network-open-telemetry.js';
 import { tp } from '../i18n/i18n-pure.js';
 
 /**
@@ -64,11 +65,13 @@ export function resumeScene() {
     restScene();
     return;
   }
+  if (!sceneHidden()) beginNetworkOpen();
   if (graph.G) graph.G.resumeAnimation();
   if (graph.boucle) graph.boucle.reveiller();
 }
 
 export function pauseScene() {
+  if (current !== 'reseau' || rendered().partition) leaveNetworkOpen();
   restScene();
 }
 

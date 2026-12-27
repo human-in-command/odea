@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 const (
@@ -65,7 +67,7 @@ func round2(v float64) float64 {
 }
 
 type frontKindViewKey struct {
-	kind string
+	kind domain.FrontTelemetryKind
 	view string
 }
 
@@ -101,10 +103,9 @@ type uiTelemetryBack struct {
 // uiTelemetryKindViewCount is one (kind, view) counter in GET /api/v3/ui/telemetry.
 // All fields are always present.
 type uiTelemetryKindViewCount struct {
-	Count int64 `json:"count"`
-	// exception: kind is a free-form front-end beacon label (client-owned), not a closed list.
-	Kind string `json:"kind"`
-	View string `json:"view"`
+	Count int64                     `json:"count"`
+	Kind  domain.FrontTelemetryKind `json:"kind"`
+	View  string                    `json:"view"`
 }
 
 // uiTelemetryFrontServer is the front-end beacon section of GET /api/v3/ui/telemetry.
@@ -194,8 +195,9 @@ func (c *UiTelemetryCollector) RecordFront(events []map[string]json.RawMessage, 
 			continue
 		}
 		kind := FirstStringField(ev, "kind", "genre", "type")
-		if kind == "" {
-			kind = "unknown"
+		step := FirstStringField(ev, "step", "etape")
+		if !domain.ValidateFrontTelemetryEvent(kind, step) {
+			continue
 		}
 		view := FirstStringField(ev, "view", "vue")
 		if view == "" {
@@ -212,7 +214,7 @@ func (c *UiTelemetryCollector) RecordFront(events []map[string]json.RawMessage, 
 		}
 
 		c.FrontTotal++
-		c.frontByKindView[frontKindViewKey{kind: kind, view: view}]++
+		c.frontByKindView[frontKindViewKey{kind: domain.FrontTelemetryKind(kind), view: view}]++
 		if len(c.FrontRecent) >= telemetryMaxFrontRecent {
 			copy(c.FrontRecent, c.FrontRecent[1:])
 			c.FrontRecent[len(c.FrontRecent)-1] = entry

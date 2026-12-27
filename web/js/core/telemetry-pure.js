@@ -28,14 +28,19 @@ const SAMPLE_WINDOW = 120;
 
 /**
  * @typedef {object} TelemetryEvent
- * @property {string} genre
+ * @property {string} [genre]
  * @property {number} [duree_ms]
- * @property {string} vue
- * @property {string} cible
- * @property {string} detail
+ * @property {string} [vue]
+ * @property {string} [cible]
+ * @property {string} [detail]
  * @property {string} ts
  * @property {number} [status]
  * @property {string} [kind]
+ * @property {string} [step]
+ * @property {string} [view]
+ * @property {string} [path]
+ * @property {number} [duration_ms]
+ * @property {string} [details]
  * @property {string} [filename]
  * @property {number} [lineno]
  * @property {number} [colno]
@@ -431,6 +436,39 @@ function recordJSError(st, {
 }
 
 /**
+ * @typedef {object} NetworkTelemetrySample
+ * @property {string} kind
+ * @property {string} [step]
+ * @property {number} [durationMs]
+ * @property {string} [detail]
+ * @property {string} [ts]
+ * @property {number} [nowMs]
+ */
+
+/**
+ * @param {FrontState} st
+ * @param {NetworkTelemetrySample} sample
+ * @returns {TelemetryEvent}
+ */
+function recordNetworkEvent(st, { kind, step = '', durationMs, detail = '', ts = '', nowMs: nowOverride }) {
+  const now = typeof nowOverride === 'number' && Number.isFinite(nowOverride) ? nowOverride : st.nowMs();
+  /** @type {TelemetryEvent} */
+  const ev = {
+    kind,
+    view: 'reseau',
+    path: kind.startsWith('webgl_') ? 'webgl' : 'network-3d',
+    details: String(detail || step || kind),
+    ts: ts || new Date(now).toISOString(),
+  };
+  if (step) ev.step = step;
+  if (typeof durationMs === 'number' && Number.isFinite(durationMs)) {
+    ev.duration_ms = Math.max(0, Math.round(durationMs * 10) / 10);
+  }
+  addNotable(st, ev);
+  return ev;
+}
+
+/**
  * @param {FrontState} st
  * @param {number} [max]
  * @returns {TelemetryEvent[]}
@@ -531,6 +569,7 @@ export function createFrontCollector({ nowMs = () => Date.now() } = {}) {
       /** @type {string|undefined} */ detail,
     ) => recordRender(st, view, durationMs, ts, detail),
     recordJSError: (/** @type {JsErrorEvent|undefined} */ event) => recordJSError(st, event),
+    recordNetworkEvent: (/** @type {NetworkTelemetrySample} */ sample) => recordNetworkEvent(st, sample),
     takeBatch: (/** @type {number|undefined} */ max) => takeBatchToSend(st, max),
     reinitialiserLocal: () => resetLocal(st),
     bilanLocal: () => localSummary(st),

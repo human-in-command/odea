@@ -64,6 +64,17 @@ export function recordCallFront(record) {
 }
 
 /**
+ * @param {{ kind: string, step?: string, durationMs?: number, detail?: string }} sample
+ */
+export function recordNetworkTelemetry(sample) {
+  const ev = collector.recordNetworkEvent(sample);
+  if (sample.kind === 'network_open_stalled' || sample.kind === 'webgl_context_lost') {
+    void pushBatchServer();
+  }
+  return ev;
+}
+
+/**
  * @template T
  * @param {string} view
  * @param {string} detail

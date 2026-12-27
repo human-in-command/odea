@@ -13,6 +13,7 @@ import {
 import { recentMin, relayedText } from './network-facts.js';
 import { humLabel } from './network-names.js';
 import { noteRead, resumeScene, sceneHidden } from './network-bundle.js';
+import { beginNetworkOpen, leaveNetworkOpen, markNetworkOpenStep } from './network-open-telemetry.js';
 import { hoverHighlight, onNodeHover } from './network-pointer.js';
 import { keepHead } from './network-city-heads.js';
 import { oneProposeForOne } from './network-one-to-one.js';
@@ -62,21 +63,14 @@ import {
 
 const graph = /** @type {ViewGraph} */ (/** @type {unknown} */ (sharedGraph));
 
-/**
- * @returns {OverviewWindow|null|undefined}
- */
+/** @returns {OverviewWindow|null|undefined} */
 function shownWindow() { return /** @type {OverviewWindow|null|undefined} */ (filteredWindow()); }
 
 let seqClean = 0;
-
-/** @type {number|null} */
-let ovThreadSel = null;
-/** @type {number|null} */
-let ovSessSel = null;
-/** @type {UiSession|null} */
-let ovSessUi = null;
-/** @type {StripSheet|null} */
-let stripSheet = null;
+/** @type {number|null} */ let ovThreadSel = null;
+/** @type {number|null} */ let ovSessSel = null;
+/** @type {UiSession|null} */ let ovSessUi = null;
+/** @type {StripSheet|null} */ let stripSheet = null;
 
 const TERMINATED_STORE = 'odea.reseau_terminees';
 let showTerminated = false;
@@ -234,6 +228,7 @@ document.addEventListener('visibilitychange', () => {
 /** @param {import('../core/core-pure.js').ReadOptions} [opts] */
 export async function loadNetwork(opts) {
   if (planNetworkLoad(hiddenState, networkBackground(), Date.now()) === 'defer') return;
+  if (current === 'reseau' && !sceneHidden()) beginNetworkOpen();
   const seq = ++seqClean;
   initOvPeriods();
   const mode = contextMode(currentContextFilter());
@@ -255,7 +250,7 @@ export async function loadNetwork(opts) {
   setOverviewData(ov);
   noteOverviewMode(ov, mode);
   noteOvFresh(null);
-  if (current === 'reseau') { noteRead(); renderNetwork(); }
+  if (current === 'reseau') { if (!sceneHidden()) markNetworkOpenStep('data_received'); noteRead(); renderNetwork(); }
   readTokens(ov, opts);
 }
 
@@ -313,6 +308,7 @@ export function renderNetwork() {
     renderMonitor(w, monitorCtx);
   }
   $('#ov-grid').classList.toggle('phone-scene', !sceneHidden());
+  if (sceneHidden()) leaveNetworkOpen();
   if (!sceneHidden()) updateGraph(ov);
   if (!$('#ov-drawer').hidden) loadSessionsPane(notePulseClock);
 }

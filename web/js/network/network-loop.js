@@ -22,6 +22,7 @@ import { presenceHaloOpacity } from '../participants/human-presence-pure.js';
 import { shownOf } from './network-sieve.js';
 import { rendered } from './network-renders.js';
 import { setColumn, setG5 } from './network-g5.js';
+import { markNetworkOpenStep } from './network-open-telemetry.js';
 import { updateEnvelopes } from './network-envelopes.js';
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
@@ -33,6 +34,7 @@ import { updateEnvelopes } from './network-envelopes.js';
 /**
  * @typedef {Omit<import('./network-facts.js').SceneGraph, 'aviz' | 'hviz' | 'tviz'> & {
  *   boucle: ReturnType<typeof import('./network-scene-state-pure.js').createSceneLoop> | null,
+ *   cityLines?: unknown[],
  *   aviz: Map<string, LoopViz>,
  *   hviz: Map<string, LoopViz>,
  *   tviz: Map<string, LoopViz>,
@@ -230,6 +232,7 @@ export function startSceneLoop() {
 
     drawElectrons();
     drawCityThreads();
+    markNetworkOpenStep(Array.isArray(sg.cityLines) && sg.cityLines.length > 0 ? 'first_tracks' : 'first_image');
     },
   });
   sg.boucle.reveiller();

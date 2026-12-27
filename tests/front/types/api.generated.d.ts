@@ -5933,6 +5933,9 @@ export interface DomainEventTally {
 /** Go: odea/server/internal/domain.ForYouItemState */
 export type DomainForYouItemState = 'filed' | 'modified' | 'new' | 'open';
 
+/** Go: odea/server/internal/domain.FrontTelemetryKind */
+export type DomainFrontTelemetryKind = 'appel_lent' | 'delai_poll' | 'freeze_boucle' | 'freeze_longtask' | 'js_error' | 'js_unhandled_rejection' | 'longtask' | 'network_open' | 'network_open_stalled' | 'rendu_lent' | 'webgl_context_lost' | 'webgl_context_restored';
+
 /** Go: odea/server/internal/domain.GatewayAllowedAction */
 export type DomainGatewayAllowedAction = 'ask' | 'deposit a document' | 'read' | 'wait' | 'write';
 
@@ -10764,7 +10767,7 @@ export interface UiTelemetryFrontServer {
 /** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetryKindViewCount */
 export interface UiTelemetryKindViewCount {
   count: number;
-  kind: string;
+  kind: DomainFrontTelemetryKind;
   view: string;
 }
 

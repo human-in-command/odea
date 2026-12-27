@@ -51547,6 +51547,19 @@ components:
           type: integer
         kind:
           type: string
+          enum:
+            - appel_lent
+            - delai_poll
+            - freeze_boucle
+            - freeze_longtask
+            - js_error
+            - js_unhandled_rejection
+            - longtask
+            - network_open
+            - network_open_stalled
+            - rendu_lent
+            - webgl_context_lost
+            - webgl_context_restored
         view:
           type: string
     UiTelemetryRouteStat:

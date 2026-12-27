@@ -358,6 +358,8 @@ const MODULES = [
   'network/network-names.js',
   'network/network-one-to-one-pure.js',
   'network/network-one-to-one.js',
+  'network/network-open-telemetry-pure.js',
+  'network/network-open-telemetry.js',
   'network/network-palette-pure.js',
   'network/network-palette.js',
   'network/network-panel-diff-pure.js',

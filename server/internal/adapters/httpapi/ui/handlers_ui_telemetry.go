@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -26,41 +27,62 @@ func (h *Handler) HandleUITelemetry(w http.ResponseWriter, r *http.Request) {
 	now := h.deps.Clock.Now().UTC()
 	accepted := h.deps.Telemetry.RecordFront(payload.Events, now)
 	if accepted > 0 {
-		for i, ev := range payload.Events {
-			if i >= accepted || ev == nil {
-				break
-			}
-			kind := httpx.FirstStringField(ev, "kind", "genre", "type")
-			isJSError := kind == "js_error" || kind == "js_unhandled_rejection"
-			if isJSError {
-				h.deps.Metrics.IncUIJSError(kind)
-			}
-			if h.deps.Logger != nil {
-				details := httpx.FirstStringField(ev, "details", "detail", "message")
-				if isJSError {
-					details = httpx.TruncateRunes(details, httpx.TelemetryMaxJSErrorLen)
-				}
-				attrs := []any{
-					"kind", kind,
-					"view", httpx.FirstStringField(ev, "view", "vue"),
-					"path", httpx.FirstStringField(ev, "path", "chemin", "route", "cible"),
-					httpx.FirstRawSlogAttr("duration_ms", ev, "duration_ms", "duree_ms", "dureeMs", "ms"),
-					"details", details,
-					httpx.FirstRawSlogAttr("status", ev, "status", "statut"),
-					"batch_size", accepted,
-				}
-				if isJSError {
-					attrs = append(attrs,
-						"filename", httpx.FirstStringField(ev, "filename"),
-						httpx.FirstRawSlogAttr("lineno", ev, "lineno"),
-						httpx.FirstRawSlogAttr("colno", ev, "colno"),
-					)
-				}
-				h.deps.Logger.Info("ui telemetry", attrs...)
-			}
-		}
+		h.recordAcceptedFrontLogs(payload.Events, accepted)
 	}
 	httpx.WriteJSON(w, http.StatusAccepted, telemetryAcceptedResponse{Accepted: accepted})
+}
+
+func (h *Handler) recordAcceptedFrontLogs(events []map[string]json.RawMessage, accepted int) {
+	logged := 0
+	for _, ev := range events {
+		if logged >= accepted {
+			break
+		}
+		if ev == nil {
+			continue
+		}
+		kind := httpx.FirstStringField(ev, "kind", "genre", "type")
+		step := httpx.FirstStringField(ev, "step", "etape")
+		if !domain.ValidateFrontTelemetryEvent(kind, step) {
+			continue
+		}
+		logged++
+		h.logSingleFrontEvent(ev, kind, step, accepted)
+	}
+}
+
+func (h *Handler) logSingleFrontEvent(event map[string]json.RawMessage, kind, step string, accepted int) {
+	isJSError := kind == "js_error" || kind == "js_unhandled_rejection"
+	if isJSError {
+		h.deps.Metrics.IncUIJSError(kind)
+	}
+	if h.deps.Logger == nil {
+		return
+	}
+	details := httpx.FirstStringField(event, "details", "detail", "message")
+	if isJSError {
+		details = httpx.TruncateRunes(details, httpx.TelemetryMaxJSErrorLen)
+	}
+	attrs := []any{
+		"kind", kind,
+		"view", httpx.FirstStringField(event, "view", "vue"),
+		"path", httpx.FirstStringField(event, "path", "chemin", "route", "cible"),
+		httpx.FirstRawSlogAttr("duration_ms", event, "duration_ms", "duree_ms", "dureeMs", "ms"),
+		"details", details,
+		httpx.FirstRawSlogAttr("status", event, "status", "statut"),
+		"batch_size", accepted,
+	}
+	if step != "" {
+		attrs = append(attrs, "step", step)
+	}
+	if isJSError {
+		attrs = append(attrs,
+			"filename", httpx.FirstStringField(event, "filename"),
+			httpx.FirstRawSlogAttr("lineno", event, "lineno"),
+			httpx.FirstRawSlogAttr("colno", event, "colno"),
+		)
+	}
+	h.deps.Logger.Info("ui telemetry", attrs...)
 }
 
 func (h *Handler) handleUIResetTelemetry(w http.ResponseWriter, r *http.Request) {

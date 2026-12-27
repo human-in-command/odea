@@ -339,3 +339,34 @@ func TestUIReconnectsWireUnchanged(t *testing.T) {
 		reconnectsResponse{Items: make([]reconnectItem, 0), Count: 0},
 	)
 }
+
+func TestRecordFrontAcceptsNetworkKindsAndRefusesUnknownValues(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 27, 18, 0, 0, 0, time.UTC)
+	collector := httpx.NewUITelemetryCollector(now)
+
+	raw := `[
+		{"kind":"network_open","view":"reseau","step":"first_image","duree_ms":142.5},
+		{"kind":"network_open_stalled","view":"reseau","step":"data_received","duree_ms":5000},
+		{"kind":"webgl_context_lost","view":"reseau","cible":"webgl"},
+		{"kind":"webgl_context_restored","view":"reseau","cible":"webgl"},
+		{"kind":"unknown_kind","view":"reseau"},
+		{"kind":"network_open","view":"reseau"},
+		{"kind":"network_open","view":"reseau","step":"unknown_step"},
+		{"kind":"network_open_stalled","view":"reseau","step":"bad_step"},
+		{"kind":"js_error","view":"reseau","step":"bad_step"}
+	]`
+	var events []map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &events); err != nil {
+		t.Fatalf("unmarshal events: %v", err)
+	}
+
+	got := collector.RecordFront(events, now)
+	if got != 4 {
+		t.Fatalf("RecordFront = %d, want 4", got)
+	}
+	snap := collector.Snapshot(now)
+	if snap.FrontServer.TotalEvents != 4 {
+		t.Fatalf("TotalEvents = %d, want 4", snap.FrontServer.TotalEvents)
+	}
+}
