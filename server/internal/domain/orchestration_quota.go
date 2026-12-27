@@ -154,9 +154,6 @@ func WindowEnabled(w QuotaWindow, now time.Time) bool {
 }
 
 func filterWindowsByScopes(windows []QuotaWindow, scopes []string) []QuotaWindow {
-	if len(scopes) == 0 {
-		return windows
-	}
 	allowed := make(map[string]bool, len(scopes))
 	for _, s := range scopes {
 		allowed[strings.ToLower(strings.TrimSpace(s))] = true
@@ -179,9 +176,8 @@ func filterWindowsByScopes(windows []QuotaWindow, scopes []string) []QuotaWindow
 	if len(general) > 0 {
 		return general
 	}
-	// Every window carries a scope, and none is applicable: applying them
-	// would let one scope's quota block models of another scope. Unscoped
-	// accounts never reach this point (their windows are general above).
+	// Every window carries a scope, and none is applicable (including empty
+	// scopes): never let one scope's quota block models of another scope.
 	return nil
 }
 

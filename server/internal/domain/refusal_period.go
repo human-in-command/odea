@@ -1,9 +1,36 @@
 package domain
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // A plan that reports the start of its running period says which refusals are
 // over: those received before it. A refusal of the running period still holds.
+
+func RefusalLiftedByReading(w QuotaWindow, reading []QuotaWindow, readAt time.Time) bool {
+	if w.Source != QuotaSourceOutOfCredit || w.Utilization == nil {
+		return false
+	}
+	if !readAt.After(w.MeasuredAt) {
+		return false
+	}
+	wantScope := strings.ToLower(strings.TrimSpace(w.Scope))
+	hasMeasured := false
+	for _, r := range reading {
+		if strings.ToLower(strings.TrimSpace(r.Scope)) != wantScope {
+			continue
+		}
+		if r.Utilization == nil {
+			continue
+		}
+		hasMeasured = true
+		if *r.Utilization >= WallThreshold {
+			return false
+		}
+	}
+	return hasMeasured
+}
 
 // PeriodStart returns the latest of the period starts a reading reports that
 // has begun by now, nil when none has: a period still to come is not the

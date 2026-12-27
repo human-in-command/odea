@@ -25,9 +25,8 @@ func readingPeriodStart(quotas []ConnectorToolAccountQuotaInput, now time.Time) 
 	return domain.PeriodStart(starts, now)
 }
 
-// settleRefusals clears the refusal windows of acc that predate the period and
-// that the reading does not overwrite. held are the refusals of the running
-// period a reading without a share must leave in place; lifted says one is over.
+// settleRefusals clears refusal windows of acc that predate the period or are
+// lifted by a newer reading of their scope, and that the reading does not overwrite.
 func (s *Service) settleRefusals(
 	ctx context.Context,
 	actor domain.Actor,
@@ -36,13 +35,21 @@ func (s *Service) settleRefusals(
 	reliability string,
 	now time.Time,
 ) (held map[quotaWindowKey]domain.QuotaWindow, lifted bool, err error) {
-	start := readingPeriodStart(quotas, now)
-	if start == nil {
+	if len(quotas) == 0 {
 		return nil, false, nil
 	}
+	start := readingPeriodStart(quotas, now)
 	read := make(map[quotaWindowKey]bool, len(quotas))
+	reading := make([]domain.QuotaWindow, 0, len(quotas))
 	for _, q := range quotas {
 		read[windowKey(q.Scope, q.Window)] = true
+		reading = append(reading, domain.QuotaWindow{
+			Scope:       strings.ToLower(strings.TrimSpace(q.Scope)),
+			WindowName:  q.Window,
+			Utilization: q.Utilization,
+			ResetsAt:    q.ResetsAt,
+			MeasuredAt:  now,
+		})
 	}
 	existing, err := s.stores.Quotas.ListQuotasByOwner(ctx, actor.UserID)
 	if err != nil {
@@ -55,9 +62,17 @@ func (s *Service) settleRefusals(
 		}
 		key := windowKey(w.Scope, w.WindowName)
 		switch {
-		case domain.RefusalHoldsInPeriod(w, *start, now):
+		case domain.RefusalLiftedByReading(w, reading, now):
+			lifted = true
+			if read[key] {
+				continue
+			}
+			if _, err := s.stores.Quotas.UpsertQuota(ctx, actor.UserID, clearedWindow(w, reliability, actor.MachineName, now)); err != nil {
+				return nil, false, err
+			}
+		case start != nil && domain.RefusalHoldsInPeriod(w, *start, now):
 			held[key] = w
-		case domain.RefusalPredatesPeriod(w, *start):
+		case start != nil && domain.RefusalPredatesPeriod(w, *start):
 			lifted = true
 			if read[key] {
 				continue

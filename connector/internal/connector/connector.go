@@ -268,7 +268,9 @@ func New(conf *config.MachineConfig, token string, m contract.Machine, journal f
 	c.states = map[string]string{}
 	for _, o := range c.Tools {
 		c.states[o.Name()] = ChosenState(c.choices, "tools", o.Name())
-		if s, ok := o.(contract.ReportsExhaustedPlan); ok {
+		if s, ok := o.(contract.ReportsScopedExhaustedPlan); ok {
+			s.OnScopedPlanExhausted(c.ReportOutOfCreditEvent)
+		} else if s, ok := o.(contract.ReportsExhaustedPlan); ok {
 			s.OnPlanExhausted(c.ReportOutOfCredit)
 		}
 		if t, ok := o.(contract.ReportsTurns); ok {

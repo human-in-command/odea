@@ -497,43 +497,68 @@ func decodeOutOfCreditResponse(raw []byte) (apiv3.OutOfCreditResponse, bool) {
 
 type outOfCreditBody struct {
 	Provider  string `json:"provider"`
+	Tool      string `json:"tool,omitempty"`
+	Scope     string `json:"scope,omitempty"`
 	Window    string `json:"window"`
+	SessionID *int64 `json:"session_id,omitempty"`
 	ResumesAt string `json:"resumes_at,omitempty"`
 	Detail    string `json:"detail,omitempty"`
 }
 
 // ReportOutOfCredit: called by an adapter (zcode, claude, gemini) as soon
-// as a 429 / exhausted plan is observed directly. Deduplicates by provider
+// as a 429 / exhausted plan is observed directly. Deduplicates by provider+scope
 // (at most one call every 2 min) and warns the server (`POST
 // /api/v3/connector/out-of-credit`) in a non-blocking goroutine.
 func (c *Connector) ReportOutOfCredit(provider, window string, resumed time.Time, detail string) {
+	c.ReportOutOfCreditEvent(contract.OutOfCreditEvent{
+		Provider:  provider,
+		Window:    window,
+		ResumesAt: resumed,
+		Detail:    detail,
+	})
+}
+
+func (c *Connector) ReportOutOfCreditEvent(ev contract.OutOfCreditEvent) {
+	provider := strings.ToLower(strings.TrimSpace(ev.Provider))
 	c.tokenMu.RLock()
 	j := c.token
 	c.tokenMu.RUnlock()
 	if provider == "" || j == "" {
 		return
 	}
+	window := ev.Window
 	if window == "" {
 		window = "5h"
 	}
+	scope := strings.ToLower(strings.TrimSpace(ev.Scope))
+	dedupeKey := provider + "|" + scope
 	now := time.Now()
 	c.mu.Lock()
 	if c.reportedPlans == nil {
 		c.reportedPlans = map[string]time.Time{}
 	}
-	if before, ok := c.reportedPlans[provider]; ok && now.Sub(before) < 2*time.Minute {
+	if before, ok := c.reportedPlans[dedupeKey]; ok && now.Sub(before) < 2*time.Minute {
 		c.mu.Unlock()
 		return
 	}
-	c.reportedPlans[provider] = now
+	c.reportedPlans[dedupeKey] = now
 	c.mu.Unlock()
 
-	body := outOfCreditBody{Provider: provider, Window: window}
-	if !resumed.IsZero() {
-		body.ResumesAt = resumed.UTC().Format(time.RFC3339)
+	body := outOfCreditBody{
+		Provider: provider,
+		Tool:     strings.TrimSpace(ev.Tool),
+		Scope:    scope,
+		Window:   window,
 	}
-	if detail != "" {
-		body.Detail = contract.Prefix(detail, 200)
+	if ev.SessionID > 0 {
+		sid := ev.SessionID
+		body.SessionID = &sid
+	}
+	if !ev.ResumesAt.IsZero() {
+		body.ResumesAt = ev.ResumesAt.UTC().Format(time.RFC3339)
+	}
+	if ev.Detail != "" {
+		body.Detail = contract.Prefix(ev.Detail, 200)
 	}
 	go func() {
 		raw, _, err := c.callRaw("POST", "/api/v3/connector/out-of-credit", body)
