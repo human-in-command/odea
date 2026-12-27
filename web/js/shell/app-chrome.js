@@ -4,6 +4,7 @@ import { displayGroup } from '../attachments/attachments.js';
 import { applyLanguageDom, languageGroup } from '../i18n/i18n.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { bindMenu } from '../core/menu.js';
+import { bindPopoverClamp } from './popover-clamp.js';
 import { SCREENS, moreViewIds } from './screens-pure.js';
 import { themeGroup } from './theme.js';
 
@@ -151,6 +152,7 @@ export function initChrome({ lock, onGuestArrival }) {
     return theme ? [theme, ...menuEntries()] : menuEntries();
   };
 
+  const menuClamp = menuPop ? bindPopoverClamp(menuPop) : null;
   const mainMenuCtrl = (menuBtn && menuPop) ? bindMenu({
     triggers: [menuBtn, menuBtnBottom],
     panel: menuPop,
@@ -160,9 +162,11 @@ export function initChrome({ lock, onGuestArrival }) {
     getItems: menuItemsForNav,
     onOpen: ({ trigger }) => {
       menuPop.classList.toggle('from-bottom', Boolean(trigger && trigger === menuBtnBottom));
+      if (menuClamp) menuClamp.clamp();
     },
     onClose: () => {
       menuPop.classList.remove('from-bottom');
+      if (menuClamp) menuClamp.reset();
     },
   }) : null;
 
@@ -190,11 +194,18 @@ export function initChrome({ lock, onGuestArrival }) {
     if (pt) { pt.textContent = total ? String(total) : ''; pt.hidden = !total; }
   }
 
+  const moreClamp = popMore ? bindPopoverClamp(popMore) : null;
   const moreMenuCtrl = (moreBtn && popMore) ? bindMenu({
     trigger: moreBtn,
     panel: popMore,
     outsideIgnore: '#plus-pop, #plus-btn',
-    onOpen: () => { relayPillsMore(); },
+    onOpen: () => {
+      relayPillsMore();
+      if (moreClamp) moreClamp.clamp();
+    },
+    onClose: () => {
+      if (moreClamp) moreClamp.reset();
+    },
   }) : null;
 
   function closeMore() {
