@@ -69,7 +69,7 @@ func TestGeminiHooksMergeMixedGroupAndFlatAndCleanup(t *testing.T) {
 	}
 	odeaNode, _ := root.Get("odea")
 	odeaObj := odeaNode.AsObject()
-	if !reflect.DeepEqual(odeaObj.Keys(), []string{"PostInvocation", "PreToolUse"}) {
+	if !reflect.DeepEqual(odeaObj.Keys(), []string{"PostInvocation", "PreToolUse", "PreInvocation"}) {
 		t.Fatalf("odea event keys unexpected: %v", odeaObj.Keys())
 	}
 
@@ -277,5 +277,39 @@ func TestGeminiLegacyAgoraBatchCleanupPreservesForeignHooks(t *testing.T) {
 	root2 := parseHooksDoc(t, raw2)
 	if !reflect.DeepEqual(root2.Keys(), []string{"other", "odea"}) {
 		t.Fatalf("expected empty agora batch deleted while keeping other before odea: %v", root2.Keys())
+	}
+}
+
+func TestGeminiHooksUpgradeAddsPreInvocationAndUninstallsCleanly(t *testing.T) {
+	a := trialAgent(t)
+	bin := filepath.Join(a.home, ".odea", "bin", "odea")
+	path := filepath.Join(a.configFolder, "hooks.json")
+	if err := os.MkdirAll(a.configFolder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacyTwoHooks := `{
+  "odea": {
+    "PreToolUse": [{"matcher": "run_command", "hooks": [{"type": "command", "command": "` + bin + ` shim gemini pre-tool", "timeout": 10}]}],
+    "PostInvocation": [{"type": "command", "command": "` + bin + ` shim gemini after-invocation", "timeout": 10}]
+  }
+}
+`
+	if err := os.WriteFile(path, []byte(legacyTwoHooks), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := a.Verify(); err != nil || !strings.HasPrefix(st, "incomplete") {
+		t.Fatalf("expected incomplete when PreInvocation missing, got %q, %v", st, err)
+	}
+	if _, err := a.Install(bin); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := a.Verify(); err != nil || st != "in place" {
+		t.Fatalf("expected in place after upgrade install, got %q, %v", st, err)
+	}
+	if _, err := a.Remove(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("expected hooks.json deleted on clean uninstall, stat=%v", err)
 	}
 }

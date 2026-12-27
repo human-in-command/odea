@@ -170,6 +170,7 @@ type claudeDelivery struct {
 	// those waiting on the machine (file name → identifier).
 	directs     []string
 	expectedSet map[string]string
+	onEntry     func()
 }
 
 func (l *claudeDelivery) startOf(pid int) string {
@@ -367,6 +368,7 @@ func (l *claudeDelivery) SessionID() int64 {
 
 func (l *claudeDelivery) Close() error {
 	l.mu.Lock()
+	l.onEntry = nil
 	if !l.stopped {
 		l.stopped = true
 		close(l.stop) // the wake-up watch stops

@@ -2399,3 +2399,28 @@ func TestFollowFirstACPTurnPreemptedQuotaAndSuccess(t *testing.T) {
 		}
 	})
 }
+
+func TestACPSetupUpdatesDoNotConfirmBeforeModelOutput(t *testing.T) {
+	calls := 0
+	client := &acpClient{
+		prompts: map[int64]*acpPromptWait{
+			1: {onInput: func() { calls++ }},
+		},
+	}
+	for _, upd := range []string{
+		`{"update":{"sessionUpdate":"config_option_update"}}`,
+		`{"update":{"sessionUpdate":"available_commands_update"}}`,
+		`{"update":{"sessionUpdate":"session_info_update"}}`,
+		`{"update":{"sessionUpdate":"usage_update","used":0}}`,
+		`{"update":{"sessionUpdate":"usage_update","used":16440}}`,
+	} {
+		client.handleUpdate([]byte(upd))
+	}
+	if calls != 0 {
+		t.Fatalf("setup/usage updates must not confirm prompt entry before model/tool output, got %d", calls)
+	}
+	client.handleUpdate([]byte(`{"update":{"sessionUpdate":"tool_call"}}`))
+	if calls != 1 {
+		t.Fatalf("expected tool_call to confirm prompt entry once, got %d", calls)
+	}
+}

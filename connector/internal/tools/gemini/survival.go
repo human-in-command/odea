@@ -131,7 +131,7 @@ func (l *agentDelivery) resumeAcks() {
 		taken[id] = true
 		newList = append(newList, id)
 	}
-	l.addEnteredLocked(newList)
+	added := l.addEnteredLocked(newList)
 	if len(taken) > 0 {
 		rest := l.file[:0]
 		for _, e := range l.file {
@@ -143,6 +143,9 @@ func (l *agentDelivery) resumeAcks() {
 		l.file = rest
 	}
 	l.mu.Unlock()
+	if added {
+		l.notifyEntry()
+	}
 }
 
 // removeAck: the identifier was handed to the deliverer, it leaves the state.
