@@ -18,3 +18,18 @@ test('ended sessions and those of closed threads stay only when the rendering ke
   keepPlaces(true, true);
   assert.deepEqual(codes(), ['done', 'live', 'shut']);
 });
+
+test('sceneWindow falls back to s.in_turn when activity is not loaded yet', () => {
+  const w = {
+    since: new Date(Date.now() - 36e5).toISOString(),
+    bucket_min: 30,
+    buckets: 2,
+    sessions: [
+      { session_id: 101, code: 'busy', state: 'active', in_turn: true },
+      { session_id: 102, code: 'idle', state: 'active', in_turn: false },
+    ],
+    threads: [{ id: 2, state: 'closed', sessions: [{ code: 'busy' }, { code: 'idle' }] }],
+  };
+  keepPlaces(true, false);
+  assert.deepEqual(sceneWindow(w).sessions.map((s) => s.code), ['busy']);
+});

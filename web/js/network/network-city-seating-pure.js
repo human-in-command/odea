@@ -1,12 +1,17 @@
 // @ts-check
 
+import { drawn } from './network-places-pure.js';
+
 /**
  * @typedef {{x: number, z: number}} At
  * @typedef {{id: string, ends: string[]}} Net
  */
 
 const CROSSING = 60, WARM = 60;
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, GOLDEN = Math.PI * (3 - Math.sqrt(5));
+export const KIN_WEIGHT = 6;
+const KIN_STRETCH = 2.4;
+const PERIMETER = 12, ORPHAN_TRIES = 2400;
 
 // Deterministic PRNG so identical inputs yield identical seating.
 function draws(seed = 7) {
@@ -14,14 +19,21 @@ function draws(seed = 7) {
   return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
 }
 
+/** @param {Net[]} nets @returns {Net[]} */
+export function canonicalNets(nets) {
+  return nets.map((n) => ({ ...n, ends: [...new Set(n.ends)].sort() }))
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : a.ends.join('\0') < b.ends.join('\0') ? -1 : a.ends.join('\0') > b.ends.join('\0') ? 1 : 0));
+}
+
 /**
  * @param {Map<string, At>} at @param {Net[]} nets
  */
 function linesOf(at, nets, crossing = CROSSING) {
+  const ordered = canonicalNets(nets);
   const ids = [...at.keys()], index = new Map(ids.map((id, i) => [id, i]));
   const px = Float64Array.from(ids, (id) => /** @type {At} */ (at.get(id)).x), pz = Float64Array.from(ids, (id) => /** @type {At} */ (at.get(id)).z);
   /** @type {number[][]} */ const members = [];
-  for (const n of nets) {
+  for (const n of ordered) {
     const who = [...new Set(n.ends)].flatMap((e) => { const i = index.get(e); return i === undefined ? [] : [i]; });
     if (who.length > 1) members.push(who);
   }
@@ -88,14 +100,14 @@ export function linesCost(at, nets, crossing = CROSSING) {
 
 const TRIED = 600, MOST = 30000;
 
-/** @param {Map<string, At>} at @param {[string, string][]} kin */
-export const kinLength = (at, kin) => kin.reduce((sum, [a, b]) => {
+/** @param {Map<string, At>} at @param {[string, string][]} kin @param {number} [weight] */
+export const kinLength = (at, kin, weight = 1) => kin.reduce((sum, [a, b]) => {
   const p = at.get(a), q = at.get(b);
-  return p && q ? sum + Math.hypot(p.x - q.x, p.z - q.z) : sum;
+  return p && q ? sum + weight * Math.hypot(p.x - q.x, p.z - q.z) : sum;
 }, 0);
 
-/** @param {Map<string, At>} from @param {Net[]} nets @param {{R: number, least: number, travel: number, crossing?: number, kin?: [string, string][], radii?: Map<string, number>, gap?: number}} rule @returns {Map<string, At>} */
-export function settle(from, nets, { R, least, travel, crossing, kin = [], radii, gap = 0 }) {
+/** @param {Map<string, At>} from @param {Net[]} nets @param {{R: number, least: number, travel: number, crossing?: number, kin?: [string, string][], kinWeight?: number, radii?: Map<string, number>, gap?: number}} rule @returns {Map<string, At>} */
+export function settle(from, nets, { R, least, travel, crossing, kin = [], kinWeight = KIN_WEIGHT, radii, gap = 0 }) {
   const next = draws(), lines = linesOf(from, nets, crossing), { ids, px, pz, netsOf } = lines;
   const home = ids.map((id) => /** @type {At} */ (from.get(id)));
   const rad = radii ? Float64Array.from(ids, (id) => radii.get(id) ?? 0) : null;
@@ -109,6 +121,16 @@ export function settle(from, nets, { R, least, travel, crossing, kin = [], radii
   const talkers = ids.flatMap((_, i) => (netsOf[i].length || kinOf[i].length ? [i] : []));
   const rounds = talkers.length ? Math.min(MOST, TRIED * ids.length) : 0;
   const strayed = (/** @type {number} */ i) => travel * Math.hypot(px[i] - home[i].x, pz[i] - home[i].z);
+  const kinSafe = (/** @type {number} */ moving, /** @type {number} */ to, /** @type {number} */ swapped) => {
+    for (const [u, v] of kinOf[moving]) {
+      const other = u === moving ? v : u;
+      if (other === swapped) continue;
+      const was = Math.hypot(px[moving] - px[other], pz[moving] - pz[other]);
+      const now = Math.hypot(px[to] - px[other], pz[to] - pz[other]);
+      if (now > Math.max(was, need(moving, other) * KIN_STRETCH)) return false;
+    }
+    return true;
+  };
   const canSwap = (/** @type {number} */ i, /** @type {number} */ j) => {
     if (Math.hypot(px[i] - px[j], pz[i] - pz[j]) < need(i, j)) return false;
     for (let q = 0; q < ids.length; q++) {
@@ -116,14 +138,14 @@ export function settle(from, nets, { R, least, travel, crossing, kin = [], radii
       if (Math.hypot(px[j] - px[q], pz[j] - pz[q]) < need(i, q)) return false;
       if (Math.hypot(px[i] - px[q], pz[i] - pz[q]) < need(j, q)) return false;
     }
-    return true;
+    return kinSafe(i, j, j) && kinSafe(j, i, i);
   };
   const attempt = (/** @type {number[]} */ who, /** @type {() => void} */ change, /** @type {number} */ heat) => {
     const list = [...new Set(who.flatMap((i) => netsOf[i]))];
     const was = who.map((i) => [px[i], pz[i]]);
     const tied = [...new Set(who.flatMap((i) => kinOf[i]))];
     const cost = () => lines.costOf(list) + who.reduce((s, i) => s + strayed(i), 0)
-      + tied.reduce((s, [i, j]) => s + Math.hypot(px[i] - px[j], pz[i] - pz[j]), 0);
+      + tied.reduce((s, [i, j]) => s + kinWeight * Math.hypot(px[i] - px[j], pz[i] - pz[j]), 0);
     const before = cost();
     change(); list.forEach(lines.trace);
     const more = cost() - before;
@@ -254,9 +276,10 @@ function seat(/** @type {Branch} */ b, /** @type {number} */ x, /** @type {numbe
   }
 }
 
-function pack(/** @type {{r: number, x: number, z: number}[]} */ discs) {
+function pack(/** @type {Disc[]} */ discs) {
   const set = /** @type {typeof discs} */ ([]);
-  for (const d of [...discs].sort((a, b) => b.r - a.r)) {
+  const cmpId = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
+  for (const d of [...discs].sort((a, b) => b.r - a.r || cmpId(a.b.id, b.b.id))) {
     let least = Infinity, best = { x: 0, z: 0 };
     const free = (/** @type {number} */ x, /** @type {number} */ z) => set.every((o) => Math.hypot(o.x - x, o.z - z) >= o.r + d.r - 1e-6);
     // Pack tangent around already-placed discs.
@@ -269,6 +292,123 @@ function pack(/** @type {{r: number, x: number, z: number}[]} */ discs) {
   }
 }
 
+function hull(/** @type {At[]} */ pts) {
+  const sorted = [...pts].sort((a, b) => a.x - b.x || a.z - b.z);
+  if (sorted.length <= 2) return sorted;
+  const cross = (/** @type {At} */ o, /** @type {At} */ a, /** @type {At} */ b) => (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
+  /** @type {At[]} */ const lower = [];
+  for (const p of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  /** @type {At[]} */ const upper = [];
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const p = sorted[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  lower.pop(); upper.pop();
+  return [...lower, ...upper];
+}
+
+/** @param {At} a @param {At} b */
+const circle2 = (a, b) => ({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, r: Math.hypot(a.x - b.x, a.z - b.z) / 2 });
+
+/** @param {At} a @param {At} b @param {At} c */
+function circle3(a, b, c) {
+  const d = 2 * (a.x * (b.z - c.z) + b.x * (c.z - a.z) + c.x * (a.z - b.z));
+  if (Math.abs(d) < 1e-12) {
+    return [circle2(a, b), circle2(a, c), circle2(b, c)].reduce((best, cur) => (cur.r > best.r ? cur : best));
+  }
+  const a2 = a.x * a.x + a.z * a.z, b2 = b.x * b.x + b.z * b.z, c2 = c.x * c.x + c.z * c.z;
+  const x = (a2 * (b.z - c.z) + b2 * (c.z - a.z) + c2 * (a.z - b.z)) / d;
+  const z = (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / d;
+  return { x, z, r: Math.hypot(a.x - x, a.z - z) };
+}
+
+/** @param {At[]} pts */
+function enclosingCircle(pts) {
+  const h = hull(pts);
+  if (!h.length) return { x: 0, z: 0, r: 0 };
+  const next = draws();
+  for (let i = h.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [h[i], h[j]] = [h[j], h[i]];
+  }
+  let c = { x: h[0].x, z: h[0].z, r: 0 };
+  const inside = (/** @type {{x: number, z: number, r: number}} */ k, /** @type {At} */ p) => Math.hypot(p.x - k.x, p.z - k.z) <= k.r + 1e-9;
+  for (let i = 1; i < h.length; i++) {
+    if (inside(c, h[i])) continue;
+    c = { x: h[i].x, z: h[i].z, r: 0 };
+    for (let j = 0; j < i; j++) {
+      if (inside(c, h[j])) continue;
+      c = circle2(h[i], h[j]);
+      for (let k = 0; k < j; k++) if (!inside(c, h[k])) c = circle3(h[i], h[j], h[k]);
+    }
+  }
+  return c;
+}
+
+/**
+ * @param {Map<string, At>} at @param {(id: string) => number} radiusOf
+ * @returns {{at: Map<string, At>, center: At, R: number}}
+ */
+export function centerCloud(at, radiusOf) {
+  if (!at.size) return { at: new Map(), center: { x: 0, z: 0 }, R: 0 };
+  /** @type {At[]} */ const pts = [];
+  for (const [id, p] of at) {
+    const rad = radiusOf(id);
+    for (let k = 0; k < PERIMETER; k++) {
+      const a = k / PERIMETER * TAU;
+      pts.push({ x: p.x + Math.cos(a) * rad, z: p.z + Math.sin(a) * rad });
+    }
+  }
+  const c = enclosingCircle(pts);
+  const snap = Math.hypot(c.x, c.z) < 1e-6;
+  const cx = snap ? 0 : c.x, cz = snap ? 0 : c.z;
+  /** @type {Map<string, At>} */ const shifted = new Map();
+  let R = 0;
+  for (const [id, p] of at) {
+    const q = { x: p.x - cx + 0, z: p.z - cz + 0 };
+    shifted.set(id, q);
+    R = Math.max(R, Math.hypot(q.x, q.z) + radiusOf(id));
+  }
+  return { at: shifted, center: { x: cx, z: cz }, R };
+}
+
+function seatOrphans(/** @type {Branch[]} */ orphans, /** @type {Map<string, At>} */ at, /** @type {Net[]} */ nets,
+  /** @type {number} */ room, /** @type {(id: string) => number} */ spanOf, /** @type {(id: string) => number} */ radiusOf) {
+  /** @type {Map<string, Set<string>>} */ const peers = new Map();
+  for (const n of nets) for (const a of n.ends) {
+    let set = peers.get(a);
+    if (!set) peers.set(a, set = new Set());
+    for (const b of n.ends) if (b !== a) set.add(b);
+  }
+  const pending = [...orphans], step = room * 0.45, limit = Math.max(ORPHAN_TRIES, (at.size + orphans.length) * 16);
+  while (pending.length) {
+    let bestIdx = 0, bestCount = -1;
+    pending.forEach((o, i) => {
+      const count = [...(peers.get(o.id) || [])].filter((id) => at.has(id)).length;
+      if (count > bestCount) { bestCount = count; bestIdx = i; }
+    });
+    const [orphan] = pending.splice(bestIdx, 1);
+    const mates = [...(peers.get(orphan.id) || [])].filter((id) => at.has(id));
+    const wish = mates.length
+      ? mates.reduce((acc, id) => { const p = /** @type {At} */ (at.get(id)); return { x: acc.x + p.x / mates.length, z: acc.z + p.z / mates.length }; }, { x: 0, z: 0 })
+      : centerCloud(at, radiusOf).center;
+    const from = drawn(orphan.id) * TAU, own = spanOf(orphan.id);
+    let chosen = wish;
+    for (let k = 0; k < limit; k++) {
+      const rho = k === 0 ? 0 : step * Math.sqrt(k), a = from + k * GOLDEN;
+      const x = wish.x + Math.cos(a) * rho, z = wish.z + Math.sin(a) * rho;
+      let ok = true;
+      for (const [id, p] of at) if (Math.hypot(p.x - x, p.z - z) < own + spanOf(id) - 1e-6) { ok = false; break; }
+      if (ok) { chosen = { x, z }; break; }
+    }
+    at.set(orphan.id, chosen);
+  }
+}
+
 /**
  * @param {string[]} who @param {Map<string, string>} parent
  * @param {Net[]} nets @param {number} room
@@ -278,6 +418,7 @@ function pack(/** @type {{r: number, x: number, z: number}[]} */ discs) {
 export function crownPlan(who, parent, nets, room, search = {}) {
   const { radii, gap = 0 } = search;
   const spanOf = (/** @type {string} */ id) => Math.max(room / 2, (radii?.get(id) ?? 0) + gap / 2);
+  const radiusOf = (/** @type {string} */ id) => Math.max(room * 0.45, spanOf(id));
   const branch = new Map(who.map((id) => [id, /** @type {Branch} */ ({
     id, kids: [], R: 0, subR: 0, rows: [], subHalf: [], spanOf: spanOf(id), wide: 0,
   })]));
@@ -292,17 +433,21 @@ export function crownPlan(who, parent, nets, room, search = {}) {
     seat(b, 0, 0, 0, own);
     return Math.max(...[...own].map(([id, p]) => Math.hypot(p.x, p.z) + spanOf(id)));
   };
-  const discs = roots.map((b) => ({ b, r: reach(b), x: 0, z: 0, turn: Math.PI / 2 }));
+  const crowns = roots.filter((b) => b.kids.length > 0), orphans = roots.filter((b) => b.kids.length === 0);
+  const seeded = crowns.length ? crowns : roots;
+  const discs = seeded.map((b) => ({ b, r: reach(b), x: 0, z: 0, turn: Math.PI / 2 }));
   pack(discs);
   const place = () => {
     /** @type {Map<string, At>} */ const at = new Map();
     for (const d of discs) seat(d.b, d.x, d.z, d.turn, at);
     return at;
   };
-  const inside = nets.map((n) => ({ ...n, ends: n.ends.filter((e) => branch.has(e)) })).filter((n) => n.ends.length > 1);
+  const inside = canonicalNets(nets).map((n) => ({ ...n, ends: n.ends.filter((e) => branch.has(e)) })).filter((n) => n.ends.length > 1);
   if (inside.length && who.length > 3) order(discs, [...branch.values()], place(), inside, search);
-  const at = place(), R = Math.max(room * 0.6, ...[...at].map(([id, p]) => Math.hypot(p.x, p.z) + Math.max(room * 0.45, spanOf(id))));
-  return { at, R };
+  const at = place();
+  if (crowns.length && orphans.length) seatOrphans(orphans, at, inside, room, spanOf, radiusOf);
+  const centered = centerCloud(at, radiusOf);
+  return { at: centered.at, R: Math.max(room * 0.6, centered.R) };
 }
 
 function order(/** @type {Disc[]} */ discs, /** @type {Branch[]} */ all, /** @type {Map<string, At>} */ at, /** @type {Net[]} */ nets,
@@ -331,12 +476,24 @@ function order(/** @type {Disc[]} */ discs, /** @type {Branch[]} */ all, /** @ty
     for (const d of of) seat(d.b, d.x, d.z, d.turn, now);
     for (const [id, p] of now) { const i = indexOf(id); lines.px[i] = p.x; lines.pz[i] = p.z; }
   };
+  const spread = () => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < lines.px.length; i++) {
+      const x = lines.px[i], z = lines.pz[i];
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (z < z0) z0 = z; if (z > z1) z1 = z;
+    }
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    let r = 0;
+    for (let i = 0; i < lines.px.length; i++) r = Math.max(r, Math.hypot(lines.px[i] - cx, lines.pz[i] - cz));
+    return r * 1.5 + 0.5 * Math.abs((x1 - x0) - (z1 - z0));
+  };
   const attempt = (/** @type {Disc[]} */ of, /** @type {() => void} */ change, /** @type {() => void} */ undo, /** @type {number} */ heat) => {
     const list = of.length > 1 ? touched(of) : threads.get(of[0]) || [];
     if (!list.length) return;
-    const before = lines.costOf(list);
+    const before = lines.costOf(list) + spread();
     change(); put(of); list.forEach(lines.trace);
-    const more = lines.costOf(list) - before;
+    const more = lines.costOf(list) + spread() - before;
     if (more <= 0 || next() < Math.exp(-more / heat)) return;
     undo(); put(of); list.forEach(lines.trace);
   };

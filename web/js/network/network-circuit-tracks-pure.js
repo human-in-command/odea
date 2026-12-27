@@ -5,7 +5,7 @@ export const CIRCUIT_ROUTING = { trunk: 0.35, rounds: 4 };
 export const circuitSeating = (launched) => ({ crossing: 150, orders: launched <= 20 ? 200 : Math.round(Math.max(24, 80000 / (launched * launched))) });
 export const CIRCUIT_GROUNDS = { clear: 210, behind: 130, plate: 105 };
 export const CIRCUIT_HUMAN = 19;
-export const CIRCUIT_SPREAD = 1.14;
+export const CIRCUIT_SPREAD = 1.0;
 export const CIRCUIT_VIA = { out: 4.8, in: 2.9, hole: 3.1 };
 
 /** @param {number} way the pointer's forward on the thread (-1 back, 0 at rest, 1 set forward by a hover) @param {number} heat the activity of the last hour */

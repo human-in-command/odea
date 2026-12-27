@@ -108,8 +108,8 @@ function towerShare(/** @type {SceneSession} */ s) {
 function entryOf(/** @type {{id: string, sess: SceneSession}} */ n) {
   const s = n.sess;
   return { id: n.id, started: Date.parse(s.started_at) || null, chain: s.chain || null, repo: repoG5(n),
-    code: s.code, launcher: s.live_launcher_code, isMine: s.is_mine !== false,
-    liaisonTeams: (s.liaisons || []).map((/** @type {{id: number}} */ t) => t.id) };
+    code: s.code, handoffCodes: s.handoff_codes || null, launcher: s.live_launcher_code || s.launcher_code || null,
+    isMine: s.is_mine !== false, liaisonTeams: (s.liaisons || []).map((/** @type {{id: number}} */ t) => t.id) };
 }
 
 // Replay reads pastSeats so ended sessions keep their seat during scrub.
