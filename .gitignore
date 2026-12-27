@@ -30,3 +30,4 @@ docker-compose.override.yml
 .worktrees/
 go.work.sum
 /poste/
+*.tsbuildinfo

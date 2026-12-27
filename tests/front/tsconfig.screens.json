@@ -6,6 +6,7 @@
     "allowJs": true,
     "checkJs": true,
     "noEmit": true,
+    "incremental": true,
     "strict": false,
     "noImplicitAny": false,
     "strictNullChecks": false,
