@@ -205,6 +205,8 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 	defer rows.Close()
 
 	out := make([]domain.ToolAccount, 0)
+	autoPickByID := make(map[int64]string)
+	ids := make([]int64, 0)
 	for rows.Next() {
 		var (
 			ta                  domain.ToolAccount
@@ -221,11 +223,20 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 		}
 		ta.BillingTier = domain.NormalizeBillingTier(billingTier, ta.Type)
 		ta.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(string(billingTierOverride))))
-		ta.AutoPick = domain.EffectiveAutoPick(autoPickState, domain.EffectiveAccountBillingTier(ta))
+		autoPickByID[ta.ID] = autoPickState
+		ids = append(ids, ta.ID)
 		out = append(out, ta)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate tool accounts: %w", err)
+	}
+	allowancesByID, err := loadAllowancesByAccountIDs(ctx, q, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Allowances = allowancesByID[out[i].ID]
+		out[i].AutoPick = domain.EffectiveAutoPick(autoPickByID[out[i].ID], domain.EffectiveAccountBillingTier(out[i]))
 	}
 	return out, nil
 }

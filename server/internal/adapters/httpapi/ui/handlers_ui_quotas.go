@@ -22,10 +22,12 @@ type quotaDedupEntry struct {
 
 // quotaAccount bundles one scanned account row with its derived data.
 type quotaAccount struct {
-	entry    *quotaAccountItem
-	caps     apiv3.Capabilities
-	capsRaw  []byte
-	provider string
+	entry               *quotaAccountItem
+	caps                apiv3.Capabilities
+	capsRaw             []byte
+	provider            string
+	billingTierOverride domain.BillingTier
+	allowances          []domain.SubscriptionAllowance
 }
 
 // newQuotaAccountEntry builds the response entry of one scanned account row.
@@ -38,7 +40,13 @@ func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps apiv3.Capabilities) 
 	if p := caps.Plan; strings.TrimSpace(p) != "" {
 		planVal = &p
 	}
-	detectedTier := domain.NormalizeBillingTier(s.BillingTier, string(s.Type))
+	detectedTier := domain.DerivedBillingTierFromAllowances(domain.ToolAccount{
+		ID:          s.ID,
+		Provider:    s.Provider,
+		Type:        string(s.Type),
+		BillingTier: s.BillingTier,
+		Allowances:  s.Allowances,
+	})
 	effectiveTier := domain.EffectiveBillingTier(detectedTier, s.BillingTierOverride)
 	return &quotaAccountItem{
 		ID:                    s.ID,
@@ -60,6 +68,7 @@ func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps apiv3.Capabilities) 
 		Machines:              httpx.ExtractAccountMachinesJSON(caps),
 		Quotas:                make([]quotaWindowItem, 0),
 		Windows:               make([]quotaWindowItem, 0),
+		Allowances:            make([]apiv3.SubscriptionAllowance, 0),
 	}
 }
 
@@ -76,10 +85,12 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 		}
 		caps := domain.ReadCapabilities(s.CapabilitiesRaw)
 		accounts = append(accounts, quotaAccount{
-			entry:    newQuotaAccountEntry(s, caps),
-			caps:     caps,
-			capsRaw:  s.CapabilitiesRaw,
-			provider: s.Provider,
+			entry:               newQuotaAccountEntry(s, caps),
+			caps:                caps,
+			capsRaw:             s.CapabilitiesRaw,
+			provider:            s.Provider,
+			billingTierOverride: s.BillingTierOverride,
+			allowances:          s.Allowances,
 		})
 	}
 	return accounts, nil
@@ -175,10 +186,25 @@ func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 		id := acc.entry.ID
 		entry := acc.entry
 		wins := make([]quotaWindowItem, 0, len(dedupOrder[id]))
+		domainWins := make([]domain.QuotaWindow, 0, len(dedupOrder[id]))
 		var latestMeasured *time.Time
 		for _, k := range dedupOrder[id] {
 			item := dedupByAcc[id][k]
 			wins = append(wins, item.payload)
+			var resetsAt *time.Time
+			if item.payload.ResetsAt != nil {
+				if parsed, err := time.Parse(time.RFC3339Nano, *item.payload.ResetsAt); err == nil {
+					resetsAt = &parsed
+				}
+			}
+			domainWins = append(domainWins, domain.QuotaWindow{
+				ToolAccountID: id,
+				Scope:         item.payload.Scope,
+				WindowName:    item.payload.Window,
+				Utilization:   item.payload.Utilization,
+				ResetsAt:      resetsAt,
+				MeasuredAt:    item.measuredAt,
+			})
 			if latestMeasured == nil || item.measuredAt.After(*latestMeasured) {
 				t := item.measuredAt
 				latestMeasured = &t
@@ -186,6 +212,19 @@ func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 		}
 		entry.Quotas = wins
 		entry.Windows = wins
+		resolved := domain.ResolveAccountAllowances(domain.ToolAccount{
+			ID:                  id,
+			Provider:            acc.provider,
+			Type:                string(entry.Type),
+			BillingTier:         entry.DetectedBillingTier,
+			BillingTierOverride: acc.billingTierOverride,
+			Allowances:          acc.allowances,
+		}, domainWins, nil, now)
+		allowancesOut := make([]apiv3.SubscriptionAllowance, 0, len(resolved))
+		for _, a := range resolved {
+			allowancesOut = append(allowancesOut, a.ToAPIV3())
+		}
+		entry.Allowances = allowancesOut
 		entry.QuotaReadable = httpx.BuildQuotaReadableJSON(acc.caps, latestMeasured, now)
 		marks := accountMarksMap[id]
 		entry.ZDR = domain.ZDRMark(marks.ZDR.Wire())

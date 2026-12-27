@@ -154,6 +154,7 @@ type ProviderSpec struct {
 	PrimaryQuotaWindow     *CatalogQuotaWindow `json:"primary_quota_window,omitempty"`
 	ScopeOrder             []string            `json:"scope_order,omitempty"`
 	DefaultScope           string              `json:"default_scope,omitempty"`
+	IndependentQuotaPools  []string            `json:"independent_quota_pools,omitempty"`
 	MaxGuardPolicy         MaxGuardPolicy      `json:"max_guard_policy,omitempty"`
 	MaxGuardPrefixes       []string            `json:"max_guard_prefixes,omitempty"`
 	MaxGuardVendorTokens   []string            `json:"max_guard_vendor_tokens,omitempty"`

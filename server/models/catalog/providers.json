@@ -38,6 +38,7 @@
       },
       "scope_order": ["", "gemini", "claude-gpt"],
       "default_scope": "gemini",
+      "independent_quota_pools": ["gemini", "claude-gpt"],
       "offer_policy": {
         "mode": "any"
       }

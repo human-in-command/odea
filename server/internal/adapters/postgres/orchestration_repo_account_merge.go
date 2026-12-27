@@ -88,7 +88,7 @@ func foldAccountRows(ctx context.Context, q Querier, ownerUserID, sourceID, targ
 	}
 	steps := []func(context.Context, Querier, orchestrationports.MergeDefaultAccountParams, []domain.AccountChoice) error{
 		mergeAccountMarks, mergeAccountReferences, mergeAccountInstallations,
-		mergeAccountQuotas, mergeAccountSettings,
+		mergeAccountQuotas, mergeAccountAllowances, mergeAccountSettings,
 	}
 	for _, step := range steps {
 		if err := step(ctx, q, p, copied); err != nil {
@@ -191,6 +191,26 @@ func mergeAccountQuotas(ctx context.Context, q Querier, p orchestrationports.Mer
 		if _, err := q.Exec(ctx, stmt, p.GhostID, p.TargetID); err != nil {
 			return fmt.Errorf("move quotas to account %d: %w", p.TargetID, err)
 		}
+	}
+	return nil
+}
+
+func mergeAccountAllowances(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
+	if _, err := q.Exec(ctx, `
+		DELETE FROM tool_account_allowances src
+		USING tool_account_allowances dst
+		WHERE src.tool_account_id = $1
+		  AND dst.tool_account_id = $2
+		  AND dst.quota_key = src.quota_key
+	`, p.GhostID, p.TargetID); err != nil {
+		return fmt.Errorf("dedup allowances of account %d: %w", p.GhostID, err)
+	}
+	if _, err := q.Exec(ctx, `
+		UPDATE tool_account_allowances
+		SET tool_account_id = $2
+		WHERE tool_account_id = $1
+	`, p.GhostID, p.TargetID); err != nil {
+		return fmt.Errorf("move allowances to account %d: %w", p.TargetID, err)
 	}
 	return nil
 }

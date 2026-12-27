@@ -124,10 +124,9 @@ func EffectiveBillingTier(detected, override BillingTier) BillingTier {
 	return det
 }
 
-// EffectiveAccountBillingTier resolves the effective billing tier of a ToolAccount,
-// keeping local accounts protected regardless of any override value.
+// EffectiveAccountBillingTier resolves the effective billing tier of a ToolAccount.
 func EffectiveAccountBillingTier(acc ToolAccount) BillingTier {
-	return EffectiveBillingTier(NormalizeBillingTier(acc.BillingTier, acc.Type), acc.BillingTierOverride)
+	return EffectiveBillingTier(DerivedBillingTierFromAllowances(acc), acc.BillingTierOverride)
 }
 
 // EffectiveAutoPick resolves whether an unmeasured account is eligible for

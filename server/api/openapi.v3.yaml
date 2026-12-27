@@ -31465,6 +31465,62 @@ components:
             - 'null'
           items:
             type: string
+    Apiv3SubscriptionAllowance:
+      type: object
+      required:
+        - kind
+        - measure_known
+        - measure_origin
+        - payer
+        - quota_key
+      properties:
+        available_slots:
+          type: integer
+        currency:
+          type: string
+        expires_at:
+          type: string
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - credit
+            - plan
+            - slots
+        max_slots:
+          type: integer
+        measure_known:
+          type: boolean
+        measure_origin:
+          type: string
+          enum:
+            - computed
+            - declared
+            - read
+        measured_at:
+          type: string
+        payer:
+          type: string
+          enum:
+            - free
+            - paid
+        quota_key:
+          type: string
+        remaining_amount:
+          type: number
+        renews_at:
+          type: string
+        used_share:
+          type: number
+        used_unit:
+          type: string
+          enum:
+            - percent
+            - requests
+            - tokens
+        window:
+          type: string
     Apiv3TakeAnnouncementResponse:
       type: object
       required:
@@ -49771,6 +49827,7 @@ components:
       description: quotaAccountItem is one account entry of GET /api/v3/ui/quotas.
       type: object
       required:
+        - allowances
         - auto_pick
         - billing_tier
         - billing_tier_override
@@ -49799,6 +49856,12 @@ components:
         - windows
         - zdr
       properties:
+        allowances:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3SubscriptionAllowance'
         auto_pick:
           type: boolean
         billing_tier:
