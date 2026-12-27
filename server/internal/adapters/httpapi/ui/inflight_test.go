@@ -407,6 +407,10 @@ func (r *inflightQuotasRepo) ListUIQuotaWindows(context.Context, int64) ([]uipor
 	return nil, nil
 }
 
+func (r *inflightQuotasRepo) ListUIQuotaSlots(context.Context, int64) ([]domain.InstallationAccount, error) {
+	return nil, nil
+}
+
 func (r *inflightQuotasRepo) ListUIQuotaHistory(context.Context, int64, time.Time) ([]uiports.UIQuotaHistoryRow, error) {
 	r.historyGate.hit()
 	return nil, nil

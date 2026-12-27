@@ -23,7 +23,10 @@ type LevelsPanelModel struct {
 	// ServesRanks are the levels it serves under the owner's choices (#838).
 	ServesRanks []int
 	// Current: at its level, the one its subscription gives now.
-	Current bool
+	Current  bool
+	QuotaKey string
+	// offeredKey identifies the offered model this line lists.
+	offeredKey string
 }
 
 func panelSameModel(id string) string {
@@ -43,8 +46,7 @@ func (b *arbitrationBoard) panelCurrentModels(offered []domain.AvailableModel) (
 		bySubscription[m.DecisionKey()] = append(bySubscription[m.DecisionKey()], m)
 		servedByKey[panelModelKey(m.Tool, m.Account, m.ID, m.SettingsID)] = m.LevelsServed
 	}
-	arb := b.arb.ToolNamed()
-	arb.Suspended = nil
+	arb := b.subscriptionArbiter()
 	current := make(map[string]bool)
 	for _, models := range bySubscription {
 		for _, rank := range domain.AllLevelRanks {
@@ -71,7 +73,9 @@ func (b *arbitrationBoard) panelModels(installations []domain.Installation) []Le
 		}
 		seen[k] = true
 		ids[panelModelKey(m.Tool, m.Account, resolvedID, "")] = true
-		out = append(out, b.buildPanelModelEntry(m, levelID, servedByKey, current, k))
+		entry := b.buildPanelModelEntry(m, levelID, servedByKey, current, k)
+		entry.offeredKey = k
+		out = append(out, entry)
 	}
 
 	resolved := shared.ResolveDeclaredModelsForAccounts(installations, b.toolAccounts, nil, nil)
@@ -111,7 +115,8 @@ func (b *arbitrationBoard) buildPanelModelEntry(
 		Provider: m.Account, Tool: m.Tool, Model: levelID, Effort: m.Effort,
 		Rank: rank, DefaultRank: domain.LevelOfRank(m.Rank),
 		UpToRank: domain.LevelOfRank(m.UpToRank), ServesRanks: servesRanks,
-		Current: len(servesRanks) > 0 && current[key],
+		Current:  len(servesRanks) > 0 && current[key],
+		QuotaKey: domain.ResolveModelQuotaPool(m.Account, m.Tool, levelID).QuotaKey,
 	}
 }
 
@@ -167,6 +172,14 @@ func (b *arbitrationBoard) appendExtraDeclaredModels(
 			addDeclared(tool, prov, domain.ExtractDeclaredModelIDsFromArray(ia.Models))
 		}
 	}
+}
+
+// subscriptionArbiter ranks the models of one subscription, whether or not the
+// automatic choice may take it now.
+func (b *arbitrationBoard) subscriptionArbiter() domain.Arbiter {
+	arb := b.arb.ToolNamed()
+	arb.Suspended = nil
+	return arb
 }
 
 // addChosen lists a chosen model the grid holds no line for yet, started like those of

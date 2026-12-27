@@ -3562,26 +3562,6 @@ export interface Apiv3SheetVersion {
   author_machine?: string;
 }
 
-/** Go: odea/shared/apiv3.SubscriptionAllowance */
-export interface Apiv3SubscriptionAllowance {
-  id?: number;
-  quota_key: string;
-  kind: Apiv3AllowanceKind;
-  payer: Apiv3AllowancePayer;
-  measure_origin: Apiv3AllowanceMeasureOrigin;
-  measure_known: boolean;
-  window?: string;
-  used_share?: number;
-  used_unit?: Apiv3AllowancePlanUnit;
-  renews_at?: string;
-  remaining_amount?: number;
-  currency?: string;
-  expires_at?: string;
-  available_slots?: number;
-  max_slots?: number;
-  measured_at?: string;
-}
-
 /** Go: odea/shared/apiv3.TakeAnnouncementResponse */
 export interface Apiv3TakeAnnouncementResponse {
   request_id: number;
@@ -5579,6 +5559,9 @@ export interface DomainAccountQuotaDelta {
 /** Go: odea/server/internal/domain.ActivityState */
 export type DomainActivityState = 'idle' | 'unknown' | 'waiting' | 'working';
 
+/** Go: odea/server/internal/domain.AllowanceState */
+export type DomainAllowanceState = 'exhausted' | 'nearly_full' | 'open' | 'paused' | 'unmeasured';
+
 /** Go: odea/server/internal/domain.AnswerAutomaticEvent */
 export interface DomainAnswerAutomaticEvent {
   request_id: number;
@@ -6248,6 +6231,9 @@ export interface DomainLeftWhoDetail {
   repo?: string;
   role?: string;
 }
+
+/** Go: odea/server/internal/domain.LevelSlotSource */
+export type DomainLevelSlotSource = 'choice' | 'default' | 'none';
 
 /** Go: odea/server/internal/domain.LiveActionCreated */
 export interface DomainLiveActionCreated {
@@ -7525,6 +7511,8 @@ export interface OrchestrationLevelsPanelAccountJSON {
 
 /** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelCandidateJSON */
 export interface OrchestrationLevelsPanelCandidateJSON {
+  quota_key: string;
+  sublimit: string;
   tool: string;
   model: string;
   effort: string;
@@ -7551,6 +7539,7 @@ export interface OrchestrationLevelsPanelChoiceJSON {
   provider: string;
   account_id?: number;
   rank: number;
+  quota_key: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelHandoffJSON */
@@ -7572,6 +7561,7 @@ export interface OrchestrationLevelsPanelJSON {
   choices: OrchestrationModelSelectionChoiceItemJSON[] | null;
   newer_models: OrchestrationLevelsPanelNewerModelJSON[] | null;
   accounts: OrchestrationLevelsPanelAccountJSON[] | null;
+  level_slots: OrchestrationLevelsPanelSlotJSON[] | null;
   next_launch: OrchestrationLevelsPanelNextLaunchJSON | null;
   launches: OrchestrationLevelsPanelLaunchJSON[] | null;
   handoffs: OrchestrationLevelsPanelHandoffJSON[] | null;
@@ -7620,6 +7610,7 @@ export interface OrchestrationLevelsPanelModelJSON {
   up_to_rank: number;
   serves_ranks: number[] | null;
   current: boolean;
+  quota_key: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelNewerModelJSON */
@@ -7643,6 +7634,7 @@ export interface OrchestrationLevelsPanelNextLaunchJSON {
   level: Apiv3CognitiveLevel;
   provider: string;
   account_id?: number;
+  quota_key: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelSessionJSON */
@@ -7654,6 +7646,17 @@ export interface OrchestrationLevelsPanelSessionJSON {
   effort: string;
   level: Apiv3CognitiveLevel | null;
   requested_level: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelSlotJSON */
+export interface OrchestrationLevelsPanelSlotJSON {
+  account_id: number;
+  quota_key: string;
+  rank: number;
+  tool: string | null;
+  model: string | null;
+  effort: string | null;
+  source: DomainLevelSlotSource;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/orchestration.listUIHandoffsResponseJSON */
@@ -10301,7 +10304,7 @@ export interface UiQuotaAccountItem {
   machines: UiQuotaMachineItem[] | null;
   quotas: UiQuotaWindowItem[] | null;
   windows: UiQuotaWindowItem[] | null;
-  allowances: Apiv3SubscriptionAllowance[] | null;
+  allowances: UiQuotaAllowanceItem[] | null;
   zdr: DomainZDRMark;
   supervised: boolean;
   quota_readable: Apiv3QuotaReadable;
@@ -10310,6 +10313,30 @@ export interface UiQuotaAccountItem {
   retry_reason: string | null;
   usage_24h: UiQuotaUsageSummary;
   usage_7d: UiQuotaUsage7d;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaAllowanceItem */
+export interface UiQuotaAllowanceItem {
+  id?: number;
+  quota_key: string;
+  kind: Apiv3AllowanceKind;
+  payer: Apiv3AllowancePayer;
+  measure_origin: Apiv3AllowanceMeasureOrigin;
+  measure_known: boolean;
+  window?: string;
+  used_share?: number;
+  used_unit?: Apiv3AllowancePlanUnit;
+  renews_at?: string;
+  remaining_amount?: number;
+  currency?: string;
+  expires_at?: string;
+  available_slots?: number;
+  max_slots?: number;
+  measured_at?: string;
+  state: DomainAllowanceState;
+  retry_at: string | null;
+  retry_attempt: number;
+  retry_reason: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaForecast */
@@ -10391,6 +10418,8 @@ export interface UiQuotaWindowItem {
   source: string;
   reliability: Apiv3QuotaReliability;
   machine: string;
+  quota_key: string;
+  sublimit: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotasForecastItem */

@@ -16,6 +16,10 @@ func (s *Service) ListUIQuotaWindows(ctx context.Context, userID int64) ([]uipor
 	return s.stores.Quotas.ListUIQuotaWindows(ctx, userID)
 }
 
+func (s *Service) ListUIQuotaSlots(ctx context.Context, userID int64) ([]domain.InstallationAccount, error) {
+	return s.stores.Quotas.ListUIQuotaSlots(ctx, userID)
+}
+
 func (s *Service) ListUIQuotaHistory(ctx context.Context, userID int64, since time.Time) ([]uiports.UIQuotaHistoryRow, error) {
 	return s.stores.Quotas.ListUIQuotaHistory(ctx, userID, since)
 }

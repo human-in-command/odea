@@ -25,6 +25,7 @@ type LevelsPanelChoice struct {
 	Provider  string
 	AccountID int64
 	Rank      int
+	QuotaKey  string
 }
 
 // LevelsPanelCandidate is one model of a level, and why it is or is not picked.
@@ -35,6 +36,8 @@ type LevelsPanelCandidate struct {
 	RetryAt      *time.Time
 	RetryAttempt int
 	RetryReason  string
+	QuotaKey     string
+	Sublimit     string
 }
 
 // LevelsPanelLevel is one cognitive level. Chosen is nil when nothing can serve
@@ -81,9 +84,12 @@ type LevelsPanelNextLaunch struct {
 	Level     string
 	Provider  string
 	AccountID int64
+	QuotaKey  string
 }
 
 type LevelsPanelView struct {
+	// Slots holds one line per subscription, quota and level, sorted.
+	Slots    []LevelsPanelSlot
 	Levels   []LevelsPanelLevel
 	Accounts []LevelsPanelAccount
 	Launches []domain.LevelsPanelLaunch
@@ -154,6 +160,7 @@ func (s *Service) GetLevelsPanel(ctx context.Context, actor domain.Actor, kind d
 			Level:     domain.LevelRoles[domain.StandardRank],
 			Provider:  next.Model.Account,
 			AccountID: next.Model.ToolAccountID,
+			QuotaKey:  board.quotaPoolOf(next.Model.ToolAccountID, next.Model.Account, next.Model.Tool, next.Model.ID).QuotaKey,
 		}
 	}
 
@@ -162,6 +169,7 @@ func (s *Service) GetLevelsPanel(ctx context.Context, actor domain.Actor, kind d
 		return LevelsPanelView{}, err
 	}
 	view.Accounts = board.panelAccounts(history)
+	view.Slots = board.panelSlots(installations, view.Accounts, view.Models)
 	if view.Launches, err = s.stores.LevelsPanel.ListRecentLaunches(ctx, actor.UserID, levelsPanelRows); err != nil {
 		return LevelsPanelView{}, err
 	}
@@ -204,6 +212,8 @@ func (b *arbitrationBoard) panelLevel(rank int) LevelsPanelLevel {
 			Provider:  selected.Model.Account,
 			AccountID: selected.Model.ToolAccountID,
 			Rank:      chosenRank,
+			QuotaKey: b.quotaPoolOf(selected.Model.ToolAccountID, selected.Model.Account,
+				selected.Model.Tool, selected.Model.ID).QuotaKey,
 		}
 		if reason == "fallback" {
 			won = nil
@@ -221,7 +231,10 @@ func (b *arbitrationBoard) panelLevel(rank int) LevelsPanelLevel {
 		if tier == "" {
 			tier = domain.BillingTierPaid
 		}
+		pool := b.quotaPoolOf(c.ToolAccountID, c.Provider, c.Tool, c.ModelID)
 		cand := LevelsPanelCandidate{
+			QuotaKey:       pool.QuotaKey,
+			Sublimit:       pool.Sublimit,
 			LevelCandidate: c,
 			Effort:         b.catalogEffort(c.Tool, c.ModelID),
 			BillingTier:    tier,

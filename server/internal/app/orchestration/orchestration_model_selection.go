@@ -141,7 +141,7 @@ func buildModelSelectionAccountViews(accounts []domain.ToolAccount, quotas []dom
 		state, _ := domain.EvaluateAccountState(quotasByAcc[acc.ID], now, domain.PreventiveThreshold, thresh5h, domain.WallThreshold, nil)
 		accViews = append(accViews, ToolAccountView{
 			Account:        acc,
-			Quotas:         quotasByAcc[acc.ID],
+			Quotas:         domain.QuotaWindowsAsDeclared(quotasByAcc[acc.ID], acc.Type, acc.Provider),
 			Installations:  instByAcc[acc.ID],
 			Filling:        shownFilling(qa.Filling()),
 			Saturated:      qa.IsSaturated(),

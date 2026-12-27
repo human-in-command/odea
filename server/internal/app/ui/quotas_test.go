@@ -24,6 +24,9 @@ func (s *stubUIQuotasRepo) ListUIQuotaAccounts(context.Context, int64) ([]uiport
 func (s *stubUIQuotasRepo) ListUIQuotaWindows(context.Context, int64) ([]uiports.UIQuotaWindowRow, error) {
 	return s.windows, nil
 }
+func (s *stubUIQuotasRepo) ListUIQuotaSlots(context.Context, int64) ([]domain.InstallationAccount, error) {
+	return nil, nil
+}
 func (s *stubUIQuotasRepo) ListUIQuotaHistory(context.Context, int64, time.Time) ([]uiports.UIQuotaHistoryRow, error) {
 	return s.history, nil
 }

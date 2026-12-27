@@ -31496,62 +31496,6 @@ components:
             - 'null'
           items:
             type: string
-    Apiv3SubscriptionAllowance:
-      type: object
-      required:
-        - kind
-        - measure_known
-        - measure_origin
-        - payer
-        - quota_key
-      properties:
-        available_slots:
-          type: integer
-        currency:
-          type: string
-        expires_at:
-          type: string
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - credit
-            - plan
-            - slots
-        max_slots:
-          type: integer
-        measure_known:
-          type: boolean
-        measure_origin:
-          type: string
-          enum:
-            - computed
-            - declared
-            - read
-        measured_at:
-          type: string
-        payer:
-          type: string
-          enum:
-            - free
-            - paid
-        quota_key:
-          type: string
-        remaining_amount:
-          type: number
-        renews_at:
-          type: string
-        used_share:
-          type: number
-        used_unit:
-          type: string
-          enum:
-            - percent
-            - requests
-            - tokens
-        window:
-          type: string
     Apiv3TakeAnnouncementResponse:
       type: object
       required:
@@ -40850,12 +40794,14 @@ components:
         - overridden
         - pace
         - provider
+        - quota_key
         - reason
         - retry_at
         - retry_attempt
         - retry_reason
         - saturated
         - selected
+        - sublimit
         - tool
       properties:
         account_id:
@@ -40884,6 +40830,8 @@ components:
             - 'null'
         provider:
           type: string
+        quota_key:
+          type: string
         reason:
           type: string
         retry_at:
@@ -40900,6 +40848,8 @@ components:
           type: boolean
         selected:
           type: boolean
+        sublimit:
+          type: string
         tool:
           type: string
     OrchestrationLevelsPanelChoiceJSON:
@@ -40908,6 +40858,7 @@ components:
         - effort
         - model
         - provider
+        - quota_key
         - rank
         - tool
       properties:
@@ -40918,6 +40869,8 @@ components:
         model:
           type: string
         provider:
+          type: string
+        quota_key:
           type: string
         rank:
           type: integer
@@ -40967,6 +40920,7 @@ components:
         - evaluated_at
         - handoffs
         - launches
+        - level_slots
         - levels
         - models
         - newer_models
@@ -41001,6 +40955,12 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/OrchestrationLevelsPanelLaunchJSON'
+        level_slots:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationLevelsPanelSlotJSON'
         levels:
           description: The cognitive levels, ascending, as a launch would be arbitrated now.
           type:
@@ -41171,6 +41131,7 @@ components:
         - effort
         - model
         - provider
+        - quota_key
         - rank
         - serves_ranks
         - tool
@@ -41188,6 +41149,8 @@ components:
           description: The identifier of PUT /ui/model-selection/levels.
           type: string
         provider:
+          type: string
+        quota_key:
           type: string
         rank:
           description: '0: it only runs when named.'
@@ -41260,6 +41223,7 @@ components:
       required:
         - level
         - provider
+        - quota_key
       properties:
         account_id:
           type: integer
@@ -41272,6 +41236,8 @@ components:
             - max
             - standard
         provider:
+          type: string
+        quota_key:
           type: string
     OrchestrationLevelsPanelSessionJSON:
       type: object
@@ -41307,6 +41273,41 @@ components:
           type: string
         requested_level:
           description: Cognitive level explicitly requested when this session was spawned.
+          type:
+            - string
+            - 'null'
+    OrchestrationLevelsPanelSlotJSON:
+      type: object
+      required:
+        - account_id
+        - effort
+        - model
+        - quota_key
+        - rank
+        - source
+        - tool
+      properties:
+        account_id:
+          type: integer
+        effort:
+          type:
+            - string
+            - 'null'
+        model:
+          type:
+            - string
+            - 'null'
+        quota_key:
+          type: string
+        rank:
+          type: integer
+        source:
+          type: string
+          enum:
+            - choice
+            - default
+            - none
+        tool:
           type:
             - string
             - 'null'
@@ -49918,7 +49919,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/Apiv3SubscriptionAllowance'
+            $ref: '#/components/schemas/UiQuotaAllowanceItem'
         auto_pick:
           type: boolean
         billing_tier:
@@ -50021,6 +50022,85 @@ components:
           enum:
             - no
             - yes
+    UiQuotaAllowanceItem:
+      description: 'quotaAllowanceItem is one quota of an account: what it has, where it stands and its pause.'
+      type: object
+      required:
+        - kind
+        - measure_known
+        - measure_origin
+        - payer
+        - quota_key
+        - retry_at
+        - retry_attempt
+        - retry_reason
+        - state
+      properties:
+        available_slots:
+          type: integer
+        currency:
+          type: string
+        expires_at:
+          type: string
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - credit
+            - plan
+            - slots
+        max_slots:
+          type: integer
+        measure_known:
+          type: boolean
+        measure_origin:
+          type: string
+          enum:
+            - computed
+            - declared
+            - read
+        measured_at:
+          type: string
+        payer:
+          type: string
+          enum:
+            - free
+            - paid
+        quota_key:
+          type: string
+        remaining_amount:
+          type: number
+        renews_at:
+          type: string
+        retry_at:
+          type:
+            - string
+            - 'null'
+        retry_attempt:
+          type: integer
+        retry_reason:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - exhausted
+            - nearly_full
+            - open
+            - paused
+            - unmeasured
+        used_share:
+          type: number
+        used_unit:
+          type: string
+          enum:
+            - percent
+            - requests
+            - tokens
+        window:
+          type: string
     UiQuotaForecast:
       description: quotaForecast is the typed forecast object (null when history is too short).
       type: object
@@ -50250,10 +50330,12 @@ components:
         - machine
         - measured_at
         - official
+        - quota_key
         - reliability
         - resets_at
         - scope
         - source
+        - sublimit
         - unit
         - utilization
         - window
@@ -50264,6 +50346,9 @@ components:
           type: string
         official:
           type: boolean
+        quota_key:
+          description: The independent quota the window measures, empty when the subscription has one or the window counts in all.
+          type: string
         reliability:
           type: string
           enum:
@@ -50277,6 +50362,9 @@ components:
         scope:
           type: string
         source:
+          type: string
+        sublimit:
+          description: The model limit inside a quota the window measures, empty for the quota itself.
           type: string
         unit:
           type: string

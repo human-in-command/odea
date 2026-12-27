@@ -164,3 +164,32 @@ func (r *UIRepo) ListUIQuotaForecastSeries(ctx context.Context, userID int64, si
 	}
 	return out, nil
 }
+
+func (r *UIRepo) ListUIQuotaSlots(ctx context.Context, userID int64) ([]domain.InstallationAccount, error) {
+	rows, err := r.q(ctx).Query(ctx, `
+		SELECT ia.tool_account_id, ia.max_slots, ia.available_slots, ia.measured_at
+		FROM installation_accounts ia
+		JOIN installations i ON i.id = ia.installation_id
+		JOIN machines m ON m.id = i.machine_id
+		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
+		  AND (ia.max_slots IS NOT NULL OR ia.available_slots IS NOT NULL)
+		ORDER BY ia.measured_at DESC NULLS LAST, ia.installation_id ASC
+	`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list quota slots: %w", err)
+	}
+	defer rows.Close()
+
+	var out []domain.InstallationAccount
+	for rows.Next() {
+		var ia domain.InstallationAccount
+		if err := rows.Scan(&ia.ToolAccountID, &ia.MaxSlots, &ia.AvailableSlots, &ia.MeasuredAt); err != nil {
+			return nil, fmt.Errorf("scan quota slots: %w", err)
+		}
+		out = append(out, ia)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate quota slots: %w", err)
+	}
+	return out, nil
+}

@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -68,7 +69,7 @@ func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps apiv3.Capabilities) 
 		Machines:              httpx.ExtractAccountMachinesJSON(caps),
 		Quotas:                make([]quotaWindowItem, 0),
 		Windows:               make([]quotaWindowItem, 0),
-		Allowances:            make([]apiv3.SubscriptionAllowance, 0),
+		Allowances:            make([]quotaAllowanceItem, 0),
 	}
 }
 
@@ -173,12 +174,44 @@ func (h *Handler) loadQuotaWindows(ctx context.Context, userID int64, now time.T
 	return dedupByAcc, dedupOrder, nil
 }
 
+// sortQuotaWindows orders the windows as the provider declares its quotas, and names
+// the quota and sub-limit of each.
+func sortQuotaWindows(wins []quotaWindowItem, accountType, provider string) {
+	for i := range wins {
+		pool := domain.WindowQuotaPool(accountType, provider, wins[i].Scope)
+		wins[i].QuotaKey, wins[i].Sublimit = pool.QuotaKey, pool.Sublimit
+	}
+	keys := domain.AccountQuotaKeys(accountType, provider)
+	sort.SliceStable(wins, func(i, j int) bool {
+		return domain.QuotaKeyPosition(keys, wins[i].QuotaKey) < domain.QuotaKeyPosition(keys, wins[j].QuotaKey)
+	})
+}
+
+// quotaAllowanceItems adds to each quota its state and the pause of its account.
+func quotaAllowanceItems(resolved []domain.SubscriptionAllowance, backoff *domain.AccountBackoff) []quotaAllowanceItem {
+	out := make([]quotaAllowanceItem, 0, len(resolved))
+	for _, a := range resolved {
+		item := quotaAllowanceItem{
+			SubscriptionAllowance: a.ToAPIV3(),
+			State:                 domain.AllowanceStateOf(a, backoff != nil),
+		}
+		if backoff != nil {
+			retryAt := backoff.Until.UTC().Format(time.RFC3339Nano)
+			item.RetryAt = &retryAt
+			item.RetryAttempt = backoff.N
+			item.RetryReason = httpx.NullableStrPtr(backoff.Reason)
+		}
+		out = append(out, item)
+	}
+	return out
+}
+
 // assembleQuotaAccounts fills windows, readability, marks and usage of each
 // account entry, in the original account order.
 func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now time.Time,
 	accountsIn []quotaAccount,
 	dedupByAcc map[int64]map[string]quotaDedupEntry, dedupOrder map[int64][]string,
-	usageSummary httpx.OwnerAccountUsageSummary,
+	usageSummary httpx.OwnerAccountUsageSummary, installations []domain.Installation,
 ) []quotaAccountItem {
 	accountMarksMap, _ := h.LoadAccountMarks(ctx, userID)
 	accounts := make([]quotaAccountItem, 0, len(accountsIn))
@@ -210,6 +243,7 @@ func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 				latestMeasured = &t
 			}
 		}
+		sortQuotaWindows(wins, string(entry.Type), acc.provider)
 		entry.Quotas = wins
 		entry.Windows = wins
 		resolved := domain.ResolveAccountAllowances(domain.ToolAccount{
@@ -219,12 +253,8 @@ func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 			BillingTier:         entry.DetectedBillingTier,
 			BillingTierOverride: acc.billingTierOverride,
 			Allowances:          acc.allowances,
-		}, domainWins, nil, now)
-		allowancesOut := make([]apiv3.SubscriptionAllowance, 0, len(resolved))
-		for _, a := range resolved {
-			allowancesOut = append(allowancesOut, a.ToAPIV3())
-		}
-		entry.Allowances = allowancesOut
+		}, domainWins, installations, now)
+		entry.Allowances = quotaAllowanceItems(resolved, domain.ActiveAccountBackoff(acc.capsRaw, now))
 		entry.QuotaReadable = httpx.BuildQuotaReadableJSON(acc.caps, latestMeasured, now)
 		marks := accountMarksMap[id]
 		entry.ZDR = domain.ZDRMark(marks.ZDR.Wire())
@@ -256,6 +286,11 @@ func (h *Handler) handleUIQuotas(writer http.ResponseWriter, req *http.Request) 
 			httpx.WriteError(w, r, h.deps.Logger, err)
 			return
 		}
+		slots, err := h.deps.UI.ListUIQuotaSlots(r.Context(), actor.UserID)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
 		var usageSummary httpx.OwnerAccountUsageSummary
 		if h.deps.GetOwnerAccountUsageSummary != nil {
 			usageSummary = h.deps.GetOwnerAccountUsageSummary(r.Context(), actor.UserID, now)
@@ -264,7 +299,8 @@ func (h *Handler) handleUIQuotas(writer http.ResponseWriter, req *http.Request) 
 		if usageSummary.Unreadable {
 			unread = []apiv3.UnreadPart{apiv3.UnreadPartAccountUsage}
 		}
-		accounts := h.assembleQuotaAccounts(r.Context(), actor.UserID, now, accountsIn, dedupByAcc, dedupOrder, usageSummary)
+		accounts := h.assembleQuotaAccounts(r.Context(), actor.UserID, now, accountsIn, dedupByAcc, dedupOrder, usageSummary,
+			[]domain.Installation{{Accounts: slots}})
 		httpx.WriteJSON(w, http.StatusOK, quotasResponse{
 			Now:          now.Format(time.RFC3339Nano),
 			ToolAccounts: accounts,

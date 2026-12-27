@@ -234,21 +234,21 @@ func TestResolveAccountAllowancesMissingQuotaKeyStaysUnknown(t *testing.T) {
 
 func TestResolveAccountAllowancesMultiScopeReserves(t *testing.T) {
 	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
-	usedPoolA, usedPoolB := 25.0, 60.0
-	acc := ToolAccount{ID: 7, Provider: "multi", Type: AccountTypeSubscription, BillingTier: BillingTierPaid}
+	usedGemini, usedOther := 25.0, 60.0
+	acc := ToolAccount{ID: 7, Provider: "google", Type: AccountTypeSubscription, BillingTier: BillingTierPaid}
 	windows := []QuotaWindow{
-		{ToolAccountID: 7, Scope: "pool_b", WindowName: "week", Utilization: &usedPoolB, MeasuredAt: now},
-		{ToolAccountID: 7, Scope: "pool_a", WindowName: "5h", Utilization: &usedPoolA, MeasuredAt: now},
+		{ToolAccountID: 7, Scope: "claude-gpt", WindowName: "week", Utilization: &usedOther, MeasuredAt: now},
+		{ToolAccountID: 7, Scope: "gemini", WindowName: "5h", Utilization: &usedGemini, MeasuredAt: now},
 	}
 	got := ResolveAccountAllowances(acc, windows, nil, now)
 	if len(got) != 2 {
 		t.Fatalf("ResolveAccountAllowances multi-scope len = %d, want 2", len(got))
 	}
-	if got[0].QuotaKey != "pool_a" || *got[0].UsedShare != 25.0 || got[0].WindowName != "5h" {
-		t.Fatalf("got[0] = %+v, want pool_a with 25.0", got[0])
+	if got[0].QuotaKey != "gemini" || *got[0].UsedShare != 25.0 || got[0].WindowName != "5h" {
+		t.Fatalf("got[0] = %+v, want gemini with 25.0", got[0])
 	}
-	if got[1].QuotaKey != "pool_b" || *got[1].UsedShare != 60.0 || got[1].WindowName != "week" {
-		t.Fatalf("got[1] = %+v, want pool_b with 60.0", got[1])
+	if got[1].QuotaKey != "claude-gpt" || *got[1].UsedShare != 60.0 || got[1].WindowName != "week" {
+		t.Fatalf("got[1] = %+v, want claude-gpt with 60.0", got[1])
 	}
 }
 

@@ -115,38 +115,60 @@ func ResolveAccountAllowances(acc ToolAccount, windows []QuotaWindow, installati
 			allowance.QuotaKey = NormalizeAllowanceQuotaKey(allowance.QuotaKey)
 			out = append(out, enrichPersistedAllowance(acc.ID, allowance, windows, installations, now))
 		}
+		keys := AccountQuotaKeys(acc.Type, acc.Provider)
+		sort.SliceStable(out, func(i, j int) bool {
+			return QuotaKeyPosition(keys, out[i].QuotaKey) < QuotaKeyPosition(keys, out[j].QuotaKey)
+		})
 		return out
 	}
 	if strings.EqualFold(strings.TrimSpace(acc.Type), AccountTypeLocal) {
 		return []SubscriptionAllowance{resolveLocalSlotsAllowance(acc.ID, installations)}
 	}
+	return inferAllowances(acc, windows, now)
+}
+
+func inferAllowances(acc ToolAccount, windows []QuotaWindow, now time.Time) []SubscriptionAllowance {
 	payer := AllowancePayerPaid
 	if EffectiveAccountBillingTier(acc) == BillingTierFree {
 		payer = AllowancePayerFree
 	}
-	byScope := selectQuotaWindowsByScope(acc.ID, windows, now)
-	if len(byScope) == 0 {
-		return []SubscriptionAllowance{{
+	unmeasured := func(key string) SubscriptionAllowance {
+		return SubscriptionAllowance{
 			ToolAccountID: acc.ID,
-			QuotaKey:      "",
+			QuotaKey:      key,
 			Kind:          AllowanceKindPlan,
 			Payer:         payer,
 			MeasureOrigin: AllowanceMeasureOriginRead,
-		}}
+		}
 	}
-	if win, ok := byScope[""]; ok {
-		return []SubscriptionAllowance{allowanceFromQuotaWindow(acc.ID, "", payer, win)}
+	general, hasGeneral := matchQuotaWindowForKey(acc.ID, "", windows, now, false)
+	credit, hasCredit := matchQuotaWindowForKey(acc.ID, "", windows, now, true)
+	pools := AccountQuotaPools(acc.Type, acc.Provider)
+	measured := hasGeneral
+	out := make([]SubscriptionAllowance, 0, len(pools)+1)
+	for _, pool := range pools {
+		win, ok := matchQuotaWindowForKey(acc.ID, pool, windows, now, false)
+		if hasGeneral && (!ok || betterAllowanceWindow(general, win)) {
+			win, ok = general, true
+		}
+		if !ok {
+			out = append(out, unmeasured(pool))
+			continue
+		}
+		measured = true
+		out = append(out, allowanceFromQuotaWindow(acc.ID, pool, payer, win))
 	}
-	scopes := make([]string, 0, len(byScope))
-	for scope := range byScope {
-		scopes = append(scopes, scope)
+	switch {
+	case hasCredit && !measured:
+		return []SubscriptionAllowance{allowanceFromQuotaWindow(acc.ID, "", payer, credit)}
+	case len(pools) > 0 && hasCredit:
+		return append(out, allowanceFromQuotaWindow(acc.ID, "", payer, credit))
+	case len(pools) > 0:
+		return out
+	case hasGeneral:
+		return []SubscriptionAllowance{allowanceFromQuotaWindow(acc.ID, "", payer, general)}
 	}
-	sort.Strings(scopes)
-	out := make([]SubscriptionAllowance, 0, len(scopes))
-	for _, scope := range scopes {
-		out = append(out, allowanceFromQuotaWindow(acc.ID, scope, payer, byScope[scope]))
-	}
-	return out
+	return []SubscriptionAllowance{unmeasured("")}
 }
 
 func enrichPersistedAllowance(accountID int64, allowance SubscriptionAllowance, windows []QuotaWindow, installations []Installation, now time.Time) SubscriptionAllowance {
@@ -155,7 +177,7 @@ func enrichPersistedAllowance(accountID int64, allowance SubscriptionAllowance, 
 	}
 	switch allowance.Kind {
 	case AllowanceKindPlan:
-		if win, ok := matchQuotaWindowForKey(accountID, allowance.QuotaKey, windows, now); ok {
+		if win, ok := matchQuotaWindowForKey(accountID, allowance.QuotaKey, windows, now, false); ok {
 			enriched := allowanceFromQuotaWindow(accountID, allowance.QuotaKey, allowance.Payer, win)
 			allowance.WindowName = enriched.WindowName
 			allowance.UsedShare = enriched.UsedShare
@@ -164,7 +186,7 @@ func enrichPersistedAllowance(accountID int64, allowance SubscriptionAllowance, 
 			allowance.MeasuredAt = enriched.MeasuredAt
 		}
 	case AllowanceKindCredit:
-		if win, ok := matchQuotaWindowForKey(accountID, allowance.QuotaKey, windows, now); ok {
+		if win, ok := matchQuotaWindowForKey(accountID, allowance.QuotaKey, windows, now, true); ok {
 			measured := win.MeasuredAt.UTC()
 			allowance.WindowName = win.WindowName
 			allowance.RemainingAmount = win.Utilization
@@ -254,9 +276,14 @@ func betterAllowanceWindow(candidate, prev QuotaWindow) bool {
 	return candidate.WindowName < prev.WindowName
 }
 
-func matchQuotaWindowForKey(accountID int64, quotaKey string, windows []QuotaWindow, now time.Time) (QuotaWindow, bool) {
-	byScope := selectQuotaWindowsByScope(accountID, windows, now)
-	win, ok := byScope[NormalizeAllowanceQuotaKey(quotaKey)]
+func matchQuotaWindowForKey(accountID int64, quotaKey string, windows []QuotaWindow, now time.Time, balance bool) (QuotaWindow, bool) {
+	var kind []QuotaWindow
+	for _, win := range windows {
+		if isCreditBalanceWindow(win) == balance {
+			kind = append(kind, win)
+		}
+	}
+	win, ok := selectQuotaWindowsByScope(accountID, kind, now)[NormalizeAllowanceQuotaKey(quotaKey)]
 	return win, ok
 }
 

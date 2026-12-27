@@ -63,6 +63,7 @@ type UIQuotaSeriesRow struct {
 type UIQuotasRepository interface {
 	ListUIQuotaAccounts(ctx context.Context, userID int64) ([]UIQuotaAccountRow, error)
 	ListUIQuotaWindows(ctx context.Context, userID int64) ([]UIQuotaWindowRow, error)
+	ListUIQuotaSlots(ctx context.Context, userID int64) ([]domain.InstallationAccount, error)
 	ListUIQuotaHistory(ctx context.Context, userID int64, since time.Time) ([]UIQuotaHistoryRow, error)
 	ListUIQuotaForecastSeries(ctx context.Context, userID int64, since time.Time, staleAfter time.Duration) ([]UIQuotaSeriesRow, error)
 }

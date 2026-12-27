@@ -77,7 +77,8 @@ type levelsPanelJSON struct {
 	// Declared models newer than the one a level uses, not turned down.
 	NewerModels []levelsPanelNewerModelJSON `json:"newer_models"`
 	// The subscriptions, in the order they are picked.
-	Accounts []levelsPanelAccountJSON `json:"accounts"`
+	Accounts   []levelsPanelAccountJSON `json:"accounts"`
+	LevelSlots []levelsPanelSlotJSON    `json:"level_slots"`
 	// The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project (or to a project of project_marks, when given); null when nothing can be started.
 	NextLaunch *levelsPanelNextLaunchJSON `json:"next_launch"`
 	Launches   []levelsPanelLaunchJSON    `json:"launches"`
@@ -87,6 +88,28 @@ type levelsPanelJSON struct {
 	EvaluatedAt string                   `json:"evaluated_at"`
 	// Unread names the parts that could not be read. The list of codes can grow.
 	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
+}
+
+type levelsPanelSlotJSON struct {
+	AccountID int64                  `json:"account_id"`
+	QuotaKey  string                 `json:"quota_key"`
+	Rank      int                    `json:"rank"`
+	Tool      *string                `json:"tool"`
+	Model     *string                `json:"model"`
+	Effort    *string                `json:"effort"`
+	Source    domain.LevelSlotSource `json:"source"`
+}
+
+func levelsPanelSlotsJSON(view orchestrationapp.LevelsPanelView) []levelsPanelSlotJSON {
+	out := make([]levelsPanelSlotJSON, 0, len(view.Slots))
+	for _, s := range view.Slots {
+		item := levelsPanelSlotJSON{AccountID: s.AccountID, QuotaKey: s.QuotaKey, Rank: s.Rank, Source: s.Source}
+		if s.Model != "" {
+			item.Tool, item.Model, item.Effort = &s.Tool, &s.Model, &s.Effort
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 type levelsPanelNewerModelJSON struct {
@@ -159,9 +182,12 @@ type levelsPanelChoiceJSON struct {
 	Provider  string `json:"provider"`
 	AccountID int64  `json:"account_id,omitempty"`
 	Rank      int    `json:"rank"`
+	QuotaKey  string `json:"quota_key"`
 }
 
 type levelsPanelCandidateJSON struct {
+	QuotaKey     string             `json:"quota_key"`
+	Sublimit     string             `json:"sublimit"`
 	Tool         string             `json:"tool"`
 	Model        string             `json:"model"`
 	Effort       string             `json:"effort"`
@@ -259,13 +285,15 @@ type levelsPanelModelJSON struct {
 	// The levels the model serves under the owner's per-level choices (#838).
 	ServesRanks []int `json:"serves_ranks"`
 	// At its level, the one its subscription gives now.
-	Current bool `json:"current"`
+	Current  bool   `json:"current"`
+	QuotaKey string `json:"quota_key"`
 }
 
 type levelsPanelNextLaunchJSON struct {
 	Level     domain.CognitiveLevel `json:"level"`
 	Provider  string                `json:"provider"`
 	AccountID int64                 `json:"account_id,omitempty"`
+	QuotaKey  string                `json:"quota_key"`
 }
 
 func levelsPanelLevelsJSON(view orchestrationapp.LevelsPanelView) []levelsPanelLevelJSON {
@@ -280,11 +308,14 @@ func levelsPanelLevelsJSON(view orchestrationapp.LevelsPanelView) []levelsPanelL
 				Provider:  c.Provider,
 				AccountID: c.AccountID,
 				Rank:      c.Rank,
+				QuotaKey:  c.QuotaKey,
 			}
 		}
 		candidates := make([]levelsPanelCandidateJSON, 0, len(lv.Candidates))
 		for _, c := range lv.Candidates {
 			candidates = append(candidates, levelsPanelCandidateJSON{
+				QuotaKey:     c.QuotaKey,
+				Sublimit:     c.Sublimit,
 				Tool:         c.Tool,
 				Model:        c.ModelID,
 				Effort:       c.Effort,
@@ -423,6 +454,7 @@ func levelsPanelModelsJSON(view orchestrationapp.LevelsPanelView) []levelsPanelM
 			UpToRank:    m.UpToRank,
 			ServesRanks: m.ServesRanks,
 			Current:     m.Current,
+			QuotaKey:    m.QuotaKey,
 		})
 	}
 	return models
@@ -435,6 +467,7 @@ func levelsPanelToJSON(view orchestrationapp.LevelsPanelView, visible func(sessi
 			Level:     domain.CognitiveLevel(n.Level),
 			Provider:  n.Provider,
 			AccountID: n.AccountID,
+			QuotaKey:  n.QuotaKey,
 		}
 	}
 
@@ -444,6 +477,7 @@ func levelsPanelToJSON(view orchestrationapp.LevelsPanelView, visible func(sessi
 		Choices:     choiceItemsJSON(view.Choices),
 		NewerModels: levelsPanelNewerModelsJSON(view),
 		Accounts:    levelsPanelAccountsJSON(view),
+		LevelSlots:  levelsPanelSlotsJSON(view),
 		NextLaunch:  nextLaunch,
 		Launches:    levelsPanelLaunchesJSON(view, visible),
 		Handoffs:    levelsPanelHandoffsJSON(view, visible),
