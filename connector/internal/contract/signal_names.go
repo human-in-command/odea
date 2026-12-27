@@ -23,8 +23,9 @@ const (
 
 // Moments carried by the gemini_shim signal.
 const (
-	GeminiBeforeTool      = "before_tool"
-	GeminiAfterInvocation = "after_invocation"
+	GeminiBeforeTool       = "before_tool"
+	GeminiBeforeInvocation = "before_invocation"
+	GeminiAfterInvocation  = "after_invocation"
 )
 
 // The one value of a signal that differs between the code and what is

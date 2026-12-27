@@ -16,7 +16,7 @@ import { armNotification } from './for-you/for-you-alerts.js';
 import { openThread } from './threads/thread-list.js';
 import { followThread, setHuman } from './threads/thread.js';
 import { refFromPath } from './documents/documents-screen-pure.js';
-import { startPlans } from './plans/plans.js';
+import { refreshPlans, startPlans } from './plans/plans.js';
 import { followRevisionActivity, startActivity } from './activity/activity.js';
 import { startSuccessorAuto } from './sessions/auto-handoff.js';
 import { startContextFilter, syncContextFilterView } from './core/context-filter.js';
@@ -27,6 +27,7 @@ import { noMachine } from './shell/first-day-pure.js';
 import { setLanguageServer } from './i18n/i18n.js';
 import { tp } from './i18n/i18n-pure.js';
 import { forbidOpeningFile } from './attachments/attachments.js';
+import { cutLesMedia } from './attachments/attachments-media.js';
 import { initAuth } from './shell/app-auth.js';
 import { initChrome } from './shell/app-chrome.js';
 import { routeOfScreen, viewForPathHead } from './shell/screens-pure.js';
@@ -61,8 +62,8 @@ $$('.tab[data-view], .menu-item[data-view]').forEach((t) => t.addEventListener('
   navigate('/' + routeOfScreen(t.dataset.view));
 }));
 
-addEventListener('odea:navigation', () => { if (!appEl.hidden) route(); });
-addEventListener('popstate', () => { if (!appEl.hidden) route(); });
+addEventListener('odea:navigation', () => { cutLesMedia(appEl); if (!appEl.hidden) route(); });
+addEventListener('popstate', () => { cutLesMedia(appEl); if (!appEl.hidden) route(); });
 
 forbidOpeningFile();
 
@@ -255,6 +256,7 @@ function backFromDowntime() {
   // A closed stream (sleeping tab) or a missed frame is caught up from here (#2544).
   startSse();
   refreshForYou();
+  refreshPlans();
   const view = currentView();
   if (!view) return;
   const { openThread, screen } = resumeTargets(view);

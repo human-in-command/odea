@@ -31,7 +31,7 @@ var legacySignals = map[string]string{
 
 // legacyMoments: older moment of the gemini shim → now.
 var legacyMoments = map[string]string{
-	"avant-outil": contract.GeminiBeforeTool, "apres-invocation": contract.GeminiAfterInvocation,
+	"avant-outil": contract.GeminiBeforeTool, "avant-invocation": contract.GeminiBeforeInvocation, "apres-invocation": contract.GeminiAfterInvocation,
 }
 
 // legacyPayload: keys of the signal payloads, older → now.

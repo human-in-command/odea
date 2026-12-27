@@ -478,8 +478,11 @@ func (c *acpClient) feedLatestPrompt(u *acpUpdate) func() {
 		}
 		att.text.WriteString(txt)
 	}
-	// #2548: usage_update never proves prompt entry; while steering an open
-	// prompt (len > 1), require user_message_chunk before confirming entry.
+	// #2548 + #2650: usage_update never proves prompt entry; while steering an
+	// open prompt (len > 1), require user_message_chunk. Probed on agy 1.6.4:
+	// session/prompt emits no user_message_chunk or early JSON-RPC ack (only
+	// turn-1 setup updates that also fire on error), so the truthful ACP floor
+	// is the first non-usage_update model/tool update.
 	if att.onInput != nil && !att.seenEntry && u.SessionUpdate != "usage_update" &&
 		(len(c.prompts) == 1 || u.SessionUpdate == "user_message_chunk") {
 		att.seenEntry = true

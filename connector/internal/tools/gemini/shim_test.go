@@ -99,6 +99,10 @@ func TestGeminiHooksPlaceVerifyRemove(t *testing.T) {
 				Matcher string            `json:"matcher"`
 				Hooks   []json.RawMessage `json:"hooks"`
 			} `json:"PreToolUse"`
+			PreInvocation []struct {
+				Command string            `json:"command"`
+				Hooks   []json.RawMessage `json:"hooks"`
+			} `json:"PreInvocation"`
 			PostInvocation []struct {
 				Command string            `json:"command"`
 				Hooks   []json.RawMessage `json:"hooks"`
@@ -112,9 +116,14 @@ func TestGeminiHooksPlaceVerifyRemove(t *testing.T) {
 		t.Fatalf("lot agora absent : %s", raw)
 	}
 	pre := doc.Odea.PreToolUse
+	preInv := doc.Odea.PreInvocation
 	post := doc.Odea.PostInvocation
 	if len(pre) != 1 || pre[0].Matcher != "run_command" || len(pre[0].Hooks) != 1 {
 		t.Fatalf("PreToolUse mal formé : %s", raw)
+	}
+	if len(preInv) != 1 || preInv[0].Hooks != nil ||
+		!strings.HasSuffix(preInv[0].Command, "shim gemini before-invocation") {
+		t.Fatalf("PreInvocation malformed: %s", raw)
 	}
 	if len(post) != 1 || post[0].Hooks != nil ||
 		!strings.HasSuffix(post[0].Command, "shim gemini after-invocation") {
@@ -307,5 +316,79 @@ func TestShimDeliveryMidTurnAndSubagent(t *testing.T) {
 	a.mu.Unlock()
 	if _, _, inProgress := tc.CurrentTurn(); inProgress {
 		t.Fatal("TourEnCours encore vrai après la fin du tour")
+	}
+}
+
+func TestShimPreInvocationInterToolAndGuards(t *testing.T) {
+	a := trialAgent(t)
+	a.clock = func() time.Time { return time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC) }
+	const (
+		job      = "gemini-1795265900-1"
+		mainConv = "f25c129d-d6b2-4395-8cc6-a8a90d31c3ed"
+		subConv  = "99999999-1111-2222-3333-444444444444"
+	)
+	c := &conversation{
+		Key:          job,
+		Job:          job,
+		Conversation: mainConv,
+		Folder:       a.home,
+		SID:          3590,
+		Code:         "pre9",
+		inACPTurn:    true,
+		acpMessages:  []string{"88"},
+	}
+	a.retain(c)
+	sid := int64(3590)
+	sl, no := a.LocalSession(contract.SessionRef{SessionKey: job, SessionID: &sid})
+	if no != nil {
+		t.Fatalf("LocalSession: %+v", no)
+	}
+	liv, err := a.OpenDelivery(sl, contract.Signal{Tool: Tool, Key: job, SessionID: sid, WithSessionID: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer liv.Close()
+	if err := liv.Deliver("[msg 201] Mid-tool arrival", &contract.DeliveryMessage{ID: "201", Thread: "10"}); err != nil {
+		t.Fatal(err)
+	}
+	a.jobs.Wait()
+
+	svc := &fakeShimService{agent: a}
+	odeaEnv := []string{"ODEA_GEMINI_JOB=" + job, "ODEA_SESSION_ID=3590", "ODEA_SESSION_CODE=pre9"}
+	var out, errBuf bytes.Buffer
+
+	// invocationNum == 0 (before first model call) returns {} locally with 0 IPC calls.
+	a.Run("before-invocation", []byte(`{"conversationId":"`+mainConv+`","invocationNum":0}`), odeaEnv, svc, &out, &errBuf)
+	if strings.TrimSpace(out.String()) != "{}" || svc.calls != 0 {
+		t.Fatalf("invocationNum=0 must no-op locally: out=%q calls=%d", out.String(), svc.calls)
+	}
+	if ent := liv.(contract.Entered).Entered(); len(ent) != 0 {
+		t.Fatalf("invocationNum=0 must not ack entries: %v", ent)
+	}
+
+	// Subagent at invocationNum > 0 must not consume parent's queue.
+	out.Reset()
+	a.Run("before-invocation", []byte(`{"conversationId":"`+subConv+`","invocationNum":1}`), odeaEnv, svc, &out, &errBuf)
+	if strings.TrimSpace(out.String()) != "{}" {
+		t.Fatalf("subagent PreInvocation injected: %q", out.String())
+	}
+
+	// Main agent at invocationNum == 1 (between tool calls) injects injectSteps without terminationBehavior.
+	out.Reset()
+	a.Run("before-invocation", []byte(`{"conversationId":"`+mainConv+`","invocationNum":1}`), odeaEnv, svc, &out, &errBuf)
+	resp := out.String()
+	if !strings.Contains(resp, "[msg 201] Mid-tool arrival") || !strings.Contains(resp, "injectSteps") || strings.Contains(resp, "terminationBehavior") {
+		t.Fatalf("unexpected PreInvocation output: %q", resp)
+	}
+	ent := liv.(contract.Entered).Entered()
+	if !slices.Equal(ent, []string{"88", "201"}) {
+		t.Fatalf("entered = %v, want [88 201]", ent)
+	}
+
+	// Queue now empty: invocationNum == 2 returns {}.
+	out.Reset()
+	a.Run("before-invocation", []byte(`{"conversationId":"`+mainConv+`","invocationNum":2}`), odeaEnv, svc, &out, &errBuf)
+	if strings.TrimSpace(out.String()) != "{}" {
+		t.Fatalf("second PreInvocation non-empty: %q", out.String())
 	}
 }

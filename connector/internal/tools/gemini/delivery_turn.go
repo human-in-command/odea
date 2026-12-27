@@ -261,6 +261,7 @@ func (l *agentDelivery) SessionID() int64 {
 func (l *agentDelivery) Close() error {
 	l.mu.Lock()
 	l.closed = true
+	l.onEntry = nil
 	l.stopRetryTimerLocked()
 	l.mu.Unlock()
 	l.tool.deliveries.Forget(l.key, l)

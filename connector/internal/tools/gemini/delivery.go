@@ -26,6 +26,7 @@ type agentDelivery struct {
 	file           []entry
 	inFlight       map[string]int
 	entered        []string
+	onEntry        func()
 	acks           map[string]bool
 	acksPrev       map[string]bool
 	inProgress     bool
@@ -37,6 +38,27 @@ type agentDelivery struct {
 	retryAt        time.Time
 }
 
+// SetOnEntry: registers a wake-up callback fired whenever new entered IDs
+// become available for collection.
+func (l *agentDelivery) SetOnEntry(fn func()) {
+	l.mu.Lock()
+	l.onEntry = fn
+	hasEntered := len(l.entered) > 0
+	l.mu.Unlock()
+	if fn != nil && hasEntered {
+		fn()
+	}
+}
+
+func (l *agentDelivery) notifyEntry() {
+	l.mu.Lock()
+	fn := l.onEntry
+	l.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
 // markEntered: records `ids` among the entered messages (without duplicates,
 // even if the entry is observed first on the stream or by PostInvocation then at
 // the end of the turn).
@@ -45,8 +67,11 @@ func (l *agentDelivery) markEntered(ids []string) {
 		return
 	}
 	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.addEnteredLocked(ids)
+	added := l.addEnteredLocked(ids)
+	l.mu.Unlock()
+	if added {
+		l.notifyEntry()
+	}
 }
 
 // confirmACPEntry: marks `ids` as entered and resets the failure counter as
@@ -54,8 +79,11 @@ func (l *agentDelivery) markEntered(ids []string) {
 func (l *agentDelivery) confirmACPEntry(ids []string) {
 	l.mu.Lock()
 	l.failures, l.next = 0, time.Time{}
-	l.addEnteredLocked(ids)
+	added := l.addEnteredLocked(ids)
 	l.mu.Unlock()
+	if added {
+		l.notifyEntry()
+	}
 }
 
 func (l *agentDelivery) addInFlightLocked(batch []entry) {
@@ -95,22 +123,24 @@ func (l *agentDelivery) isAckedLocked(id string) bool {
 	return id != "" && (l.acks[id] || l.acksPrev[id])
 }
 
-func (l *agentDelivery) appendEnteredLocked(id string) {
+func (l *agentDelivery) appendEnteredLocked(id string) bool {
 	if id == "" {
-		return
+		return false
 	}
 	for _, e := range l.entered {
 		if e == id {
-			return
+			return false
 		}
 	}
 	l.entered = append(l.entered, id)
+	return true
 }
 
-func (l *agentDelivery) addEnteredLocked(ids []string) {
+func (l *agentDelivery) addEnteredLocked(ids []string) bool {
 	if l.acks == nil {
 		l.acks = map[string]bool{}
 	}
+	added := false
 	for _, id := range ids {
 		if id == "" || l.isAckedLocked(id) {
 			continue
@@ -121,7 +151,9 @@ func (l *agentDelivery) addEnteredLocked(ids []string) {
 		}
 		l.acks[id] = true
 		l.entered = append(l.entered, id)
+		added = true
 	}
+	return added
 }
 
 // takeInTurn: called by `odea cale gemini apres-invocation` during a turn in
@@ -152,9 +184,12 @@ func (l *agentDelivery) takeInTurn(c *conversation) string {
 		return ""
 	}
 	l.failures, l.next = 0, time.Time{}
-	l.addEnteredLocked(ids)
+	added := l.addEnteredLocked(ids)
 	sid := l.sid
 	l.mu.Unlock()
+	if added {
+		l.notifyEntry()
+	}
 	a.noteACPInjection(c)
 	if note != "" {
 		a.journal("conversation %s : %s", l.key, note)
@@ -194,16 +229,24 @@ func (l *agentDelivery) Deliver(text string, msg *contract.DeliveryMessage) erro
 	}
 	if id != "" && l.tool.alreadyAcked(l.key, id) {
 		l.mu.Lock()
-		l.addEnteredLocked([]string{id})
-		l.appendEnteredLocked(id)
+		added := l.addEnteredLocked([]string{id})
+		if l.appendEnteredLocked(id) {
+			added = true
+		}
 		l.mu.Unlock()
 		l.tool.removeAck(l.key, id)
+		if added {
+			l.notifyEntry()
+		}
 		return nil
 	}
 	l.mu.Lock()
 	if l.isAckedLocked(id) {
-		l.appendEnteredLocked(id)
+		added := l.appendEnteredLocked(id)
 		l.mu.Unlock()
+		if added {
+			l.notifyEntry()
+		}
 		return nil
 	}
 	if id != "" && l.inFlight[id] > 0 {

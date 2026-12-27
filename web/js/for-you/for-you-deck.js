@@ -6,7 +6,7 @@ import { initials } from '../core/formats-pure.js';
 import { thumbnail } from '../attachments/attachments.js';
 import { pendingRemarkCount } from '../decks/decks-round-pure.js';
 import { shownBlocks } from '../decks/decks-version-pure.js';
-import { deckBlockImageIds, deckBoardCount, deckExcerpt, deckImageMarks, deckKindKey, deckPanels, deckPreviewIds, deckRichPanels, thumbWindow } from './for-you-deck-pure.js';
+import { deckBlockImageIds, deckBoardCount, deckExcerpt, deckImageMarks, deckKindKey, deckPanels, deckPreviewIds, deckRichPanels, deckSignature, thumbWindow } from './for-you-deck-pure.js';
 import { readableExcerpt } from './for-you-pure.js';
 import { forYouCorner, threadBut } from './for-you-shared.js';
 
@@ -135,25 +135,59 @@ export function richPanelCards(blocks, tid, path) {
   });
 }
 
-/** @type {Map<string, Promise<DeckDetail>>} */
+/** @typedef {{ sig: string | null, promise: Promise<DeckDetail>, value: DeckDetail | null }} DeckCacheEntry */
+
+/** @type {Map<string, DeckCacheEntry>} */
 const docCache = new Map();
 
 /**
  * @param {number} tid
  * @param {number} docId
- * @param {{ fresh?: boolean }} [opts]
+ * @param {{ fresh?: boolean, signature?: string | null }} [opts]
  * @returns {Promise<DeckDetail>}
  */
-export function loadDeckDetail(tid, docId, { fresh = false } = {}) {
+export function loadDeckDetail(tid, docId, { fresh = false, signature = null } = {}) {
   const key = `${tid}:${docId}`;
-  const hit = !fresh ? docCache.get(key) : null;
-  if (hit) return hit;
+  const hit = docCache.get(key);
+  if (!fresh && hit && (signature == null || hit.sig === signature)) return hit.promise;
+  /** @type {DeckCacheEntry} */
+  const entry = { sig: signature, promise: /** @type {Promise<DeckDetail>} */ (/** @type {unknown} */ (null)), value: null };
   const req = Promise.resolve()
     .then(() => api('GET', `/api/v3/ui/threads/${tid}/decks/${docId}`))
-    .then((doc) => /** @type {DeckDetail} */ (doc || {}))
-    .catch(() => { docCache.delete(key); return /** @type {DeckDetail} */ ({}); });
-  docCache.set(key, req);
+    .then((doc) => {
+      const resolved = /** @type {DeckDetail} */ (doc || {});
+      if (docCache.get(key) === entry) entry.value = resolved;
+      return resolved;
+    })
+    .catch(() => {
+      if (docCache.get(key) === entry) docCache.delete(key);
+      return /** @type {DeckDetail} */ ({});
+    });
+  entry.promise = req;
+  docCache.set(key, entry);
   return req;
+}
+
+/**
+ * @param {number} tid
+ * @param {number} docId
+ * @param {string} signature
+ * @returns {DeckDetail | null}
+ */
+function cachedDeckDetail(tid, docId, signature) {
+  const hit = docCache.get(`${tid}:${docId}`);
+  return hit && hit.sig === signature ? hit.value : null;
+}
+
+/**
+ * @returns {HTMLElement}
+ */
+function deckLoading() {
+  return h('div', { class: 'pt-dk-loading', role: 'status', 'aria-live': 'polite' },
+    h('span', { class: 'pt-dk-loading-label', text: tp('te.loading_panels') }),
+    h('div', { class: 'pt-dk-skeleton', 'aria-hidden': 'true' },
+      h('span', { class: 'pt-dk-skel-row' }),
+      h('span', { class: 'pt-dk-skel-row short' })));
 }
 
 /**
@@ -170,19 +204,16 @@ export function deckCard(entry) {
   const richPanels = h('div', { class: 'p2-dk-panels-rich' });
   const panels = h('ul', { class: 'pt-dk-panels' });
   const unsent = h('p', { class: 'pt-dk-unsent' });
-  loadDeckDetail(tid, deck.id, { fresh: true }).then((doc) => {
-    const all = /** @type {DeckBlock[]} */ (/** @type {unknown} */ (doc.blocks || []));
-    const blocks = shownBlocks(all, doc.version_view, null);
-    facts.setBoards(blocks);
-    panels.replaceChildren(...panelRows(blocks));
-    richPanels.replaceChildren(...richPanelCards(blocks, tid, path));
-    thumbs.setDoc(blocks, deckImageMarks(blocks), blocks.length < all.length);
-    const pending = pendingRemarkCount(/** @type {any} */ (doc));
-    unsent.textContent = pending ? tn('pt.deck_unsent', pending) : '';
-    window.dispatchEvent?.(new Event('pt-boards-read'));
-  });
+  const sig = deckSignature(deck);
+  const cached = cachedDeckDetail(tid, deck.id, sig);
+  const loading = cached ? null : deckLoading();
   const tall = thumbs.count ? ' tall' : '';
-  return h('article', { class: `pt-card above pt-dk${tall}`, dataset: { rid: String(entry.request_id) }, 'aria-label': deck.title },
+  const card = h('article', {
+    class: `pt-card above pt-dk${tall}${loading ? ' is-loading' : ''}`,
+    dataset: { rid: String(entry.request_id) },
+    'aria-label': deck.title,
+    ...(loading ? { 'aria-busy': 'true' } : {}),
+  },
     h('div', { class: 'pt-stamp tard', 'aria-hidden': 'true', text: tp('pt.later') }),
     h('div', { class: 'pt-stamp suiv', 'aria-hidden': 'true', text: tp('pt.next_card') }),
     h('div', { class: 'pt-stamp ok', 'aria-hidden': 'true', text: tp('pt.stamp_sent') }),
@@ -196,9 +227,36 @@ export function deckCard(entry) {
     facts.el,
     h('div', { class: 'pt-cbody' },
       excerpt ? h('p', { class: 'pt-dk-excerpt', text: excerpt }) : null,
+      loading,
       richPanels,
       thumbs.el),
     panels,
     unsent,
     openButton(deck, path));
+
+  /**
+   * @param {DeckDetail} doc
+   * @param {boolean} notify
+   */
+  const applyDoc = (doc, notify) => {
+    const all = /** @type {DeckBlock[]} */ (/** @type {unknown} */ (doc.blocks || []));
+    const blocks = shownBlocks(all, doc.version_view, null);
+    facts.setBoards(blocks);
+    panels.replaceChildren(...panelRows(blocks));
+    richPanels.replaceChildren(...richPanelCards(blocks, tid, path));
+    thumbs.setDoc(blocks, deckImageMarks(blocks), blocks.length < all.length);
+    const pending = pendingRemarkCount(/** @type {any} */ (doc));
+    unsent.textContent = pending ? tn('pt.deck_unsent', pending) : '';
+    if (loading) {
+      loading.remove();
+      card.classList.remove('is-loading');
+      if (typeof card.removeAttribute === 'function') card.removeAttribute('aria-busy');
+      else card.setAttribute('aria-busy', 'false');
+    }
+    if (notify) window.dispatchEvent?.(new Event('pt-boards-read'));
+  };
+
+  if (cached) applyDoc(cached, false);
+  else loadDeckDetail(tid, deck.id, { signature: sig }).then((doc) => applyDoc(doc, true));
+  return card;
 }

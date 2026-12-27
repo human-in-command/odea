@@ -11,7 +11,7 @@ Since v1.1.0:
 - Cards show the agent's confidence in each option and what answering commits.
 - A deck states its question and recommended choices, shows the answer beside its content, groups panels with the same choices into one table on desktop, and keeps your unsent remarks.
 - Documents lists what waits for you first.
-- The Network view has a second rendering, the city, where sessions stand around whoever launched them, and can be replayed.
+- The Network view is now the Circuit, its only rendering: each session is a tower, those a session launched stand around it, and the view can be replayed.
 - `odea spawn` without `--machine` lists what each machine offers, including how busy it is.
 - When Claude Code on a machine waits for your consent to act without asking, launches there are held until you give it from For You or Machines.
 - The global MCP servers of a machine are allowed or excluded from Machines, and the allowlist now applies to every supported tool.

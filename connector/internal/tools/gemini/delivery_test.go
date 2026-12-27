@@ -3,6 +3,7 @@ package gemini
 import (
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -139,4 +140,59 @@ func TestDeliveryTimerAndAcksConcurrentRaceFree(t *testing.T) {
 	wg.Wait()
 	_ = l.Close()
 	a.jobs.Wait()
+}
+
+func TestGeminiDeliverySetOnEntryWakesImmediately(t *testing.T) {
+	a := trialAgent(t)
+	c := &conversation{
+		Key:           "k-onentry",
+		Job:           "k-onentry",
+		Code:          "oe1",
+		awaitsFirst:   true,
+		ToAcknowledge: []string{"pre-1"},
+	}
+	a.retain(c)
+	l := &agentDelivery{tool: a, key: c.Key}
+	a.deliveries.Keep(c.Key, l)
+	defer l.Close()
+
+	// Pre-acked IDs already buffered before SetOnEntry fires immediately once wired.
+	l.resumeAcks()
+	var calls atomic.Int32
+	l.SetOnEntry(func() { calls.Add(1) })
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("expected immediate wake for pre-buffered entry, got %d", got)
+	}
+	_ = l.Entered()
+
+	l.confirmACPEntry([]string{"acp-1"})
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("expected confirmACPEntry to fire onEntry, got %d", got)
+	}
+	// Duplicate ID must not re-fire onEntry.
+	l.confirmACPEntry([]string{"acp-1"})
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("expected duplicate ID not to fire onEntry, got %d", got)
+	}
+	l.markEntered([]string{"hook-1"})
+	if got := calls.Load(); got != 3 {
+		t.Fatalf("expected markEntered to fire onEntry, got %d", got)
+	}
+	if err := l.Deliver("queued", &contract.DeliveryMessage{ID: "mid-1", Thread: "1"}); err != nil {
+		t.Fatal(err)
+	}
+	a.jobs.Wait()
+	if txt := l.takeInTurn(c); txt == "" {
+		t.Fatal("expected takeInTurn to return queued message")
+	}
+	if got := calls.Load(); got != 4 {
+		t.Fatalf("expected takeInTurn to fire onEntry, got %d", got)
+	}
+	_ = l.Close()
+	a.jobs.Wait()
+	callsAfterClose := calls.Load()
+	l.markEntered([]string{"after-close"})
+	if got := calls.Load(); got != callsAfterClose {
+		t.Fatalf("expected no onEntry callback after Close, got %d -> %d", callsAfterClose, got)
+	}
 }

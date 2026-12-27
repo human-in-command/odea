@@ -269,3 +269,29 @@ func TestRunBatchFallsBackToTurnEnteredWithoutEarlyStdoutEvent(t *testing.T) {
 		t.Fatalf("fallback Entered() = %v, want [103]", got)
 	}
 }
+
+func TestSetOnEntryNotifiesWhenAlreadyEntered(t *testing.T) {
+	tr := &stubWatchTurn{done: make(chan struct{})}
+	core, cv, q := newEntryWatchTestCore(t, tr, func(_ *recConv, _, _ string) Facts {
+		return Facts{Tool: "opencode", Settled: true}
+	})
+	cv.SetSpineAcks([]string{"pre-1"})
+	q.ResumeAcks()
+
+	notified := make(chan struct{}, 1)
+	q.SetOnEntry(func() {
+		select {
+		case notified <- struct{}{}:
+		default:
+		}
+	})
+	select {
+	case <-notified:
+	default:
+		t.Fatal("expected SetOnEntry to fire immediately when entered IDs are already buffered")
+	}
+	if got := q.Entered(); !reflect.DeepEqual(got, []string{"pre-1"}) {
+		t.Fatalf("Entered() = %v, want [pre-1]", got)
+	}
+	_ = core
+}

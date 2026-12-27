@@ -40,11 +40,12 @@ const shimTimeout = 3 * time.Second
 
 // Events: contract.Shim.
 func (*Agent) Events() []string {
-	return []string{"pre-tool", "after-invocation", "avant-outil", "apres-invocation"}
+	return []string{"pre-tool", "before-invocation", "after-invocation", "avant-outil", "avant-invocation", "apres-invocation"}
 }
 
 type geminiShimInput struct {
 	ConversationID string `json:"conversationId"`
+	InvocationNum  int    `json:"invocationNum"`
 	ToolCall       *struct {
 		Name string `json:"name"`
 		Args struct {
@@ -65,7 +66,7 @@ type geminiInjectStep struct {
 
 type geminiAfterInvocationResponse struct {
 	InjectSteps         []geminiInjectStep `json:"injectSteps"`
-	TerminationBehavior string             `json:"terminationBehavior"`
+	TerminationBehavior string             `json:"terminationBehavior,omitempty"`
 }
 
 // Run: contract.Shim.
@@ -87,6 +88,8 @@ func (a *Agent) Run(evt string, stdin []byte, environ []string, svc contract.Shi
 	switch evt {
 	case "pre-tool", "avant-outil":
 		return shimBeforeTool(input, env, svc, output)
+	case "before-invocation", "avant-invocation":
+		return shimBeforeInvocation(input, env, svc, output)
 	case "after-invocation", "apres-invocation":
 		return shimAfterInvocation(input, env, svc, output)
 	}
@@ -168,7 +171,19 @@ func shimBeforeTool(input geminiShimInput, env map[string]string, svc contract.S
 	return 0
 }
 
+func shimBeforeInvocation(input geminiShimInput, env map[string]string, svc contract.ShimService, output io.Writer) int {
+	if input.InvocationNum <= 0 {
+		shim.Say(output, "{}")
+		return 0
+	}
+	return shimInjectMessages(input, env, svc, contract.GeminiBeforeInvocation, output, false)
+}
+
 func shimAfterInvocation(input geminiShimInput, env map[string]string, svc contract.ShimService, output io.Writer) int {
+	return shimInjectMessages(input, env, svc, contract.GeminiAfterInvocation, output, true)
+}
+
+func shimInjectMessages(input geminiShimInput, env map[string]string, svc contract.ShimService, signalName string, output io.Writer, forceContinue bool) int {
 	job := strings.TrimSpace(env["ODEA_GEMINI_JOB"])
 	if job == "" || env["ODEA_OFF"] == "1" {
 		shim.Say(output, "{}")
@@ -179,7 +194,7 @@ func shimAfterInvocation(input geminiShimInput, env map[string]string, svc contr
 		shim.Say(output, "{}")
 		return 0
 	}
-	resp := svc.Send(ShimSignal, contract.Signal{Tool: Tool, Key: job, Name: contract.GeminiAfterInvocation, Source: conv}, shimTimeout, false)
+	resp := svc.Send(ShimSignal, contract.Signal{Tool: Tool, Key: job, Name: signalName, Source: conv}, shimTimeout, false)
 	if resp == nil {
 		shim.Say(output, "{}")
 		return 0
@@ -193,10 +208,13 @@ func shimAfterInvocation(input geminiShimInput, env map[string]string, svc contr
 		shim.Say(output, "{}")
 		return 0
 	}
-	b, _ := json.Marshal(geminiAfterInvocationResponse{
-		InjectSteps:         []geminiInjectStep{{UserMessage: msg}},
-		TerminationBehavior: "force_continue",
-	})
+	out := geminiAfterInvocationResponse{
+		InjectSteps: []geminiInjectStep{{UserMessage: msg}},
+	}
+	if forceContinue {
+		out.TerminationBehavior = "force_continue"
+	}
+	b, _ := json.Marshal(out)
 	shim.Say(output, string(b))
 	return 0
 }
@@ -241,7 +259,7 @@ func (a *Agent) shimSignal(req contract.SignalRequest) (contract.SignalReply, er
 	if evt == contract.GeminiBeforeTool {
 		return contract.SignalReply{Code: grammar.OK, Subagent: &subagent}, nil
 	}
-	if evt != contract.GeminiAfterInvocation || subagent {
+	if (evt != contract.GeminiAfterInvocation && evt != contract.GeminiBeforeInvocation) || subagent {
 		return contract.SignalReply{Code: grammar.OK, Subagent: &subagent}, nil
 	}
 

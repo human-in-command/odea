@@ -166,7 +166,11 @@ func (q *Queue[C]) SetAfterFunc(f func(time.Duration, func()) *time.Timer) {
 func (q *Queue[C]) SetOnEntry(fn func()) {
 	q.mu.Lock()
 	q.onEntry = fn
+	hasEntered := len(q.entered) > 0
 	q.mu.Unlock()
+	if fn != nil && hasEntered {
+		fn()
+	}
 }
 
 func (q *Queue[C]) notifyEntry() {
