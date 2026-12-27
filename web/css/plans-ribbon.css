@@ -369,3 +369,41 @@
   overflow-y: auto;
   padding: 15px 18px 16px;
 }
+
+/* Several declared quotas: one line per quota, name left, value right, a thin gauge below. */
+.pl-quotas {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.pl-quota {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pl-quota-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  font: 500 10.5px var(--mono);
+  line-height: 1.15;
+}
+.pl-quota-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 550;
+}
+.pl-quota-value {
+  flex: none;
+  white-space: nowrap;
+}
+.pl-quota-gauge { height: 3px; }

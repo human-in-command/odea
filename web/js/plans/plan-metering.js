@@ -24,7 +24,6 @@ import {
 
 export {
   STALE_S,
-  SCOPE_ORDER,
   DEFAULT_DAILY_REQUEST_LIMIT,
   normalizeScope,
   scopeLabel,

@@ -19,7 +19,6 @@ import {
   parseIsoTime,
   quotaOrderValue,
   quotaRequestCount,
-  scopeRank,
   windowLengthRank,
 } from './plan-metering-core-pure.js';
 

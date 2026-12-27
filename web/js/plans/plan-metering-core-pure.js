@@ -13,7 +13,6 @@ import { QUOTA_LEVEL_THRESHOLDS } from './account-quota-pure.js';
 // Same 60 min staleness threshold as the server.
 export const STALE_S = 60 * 60;
 const FEN_ORDER = ['5h', 'week'];
-export const SCOPE_ORDER = ['', 'gemini', 'claude-gpt', 'fable', 'opus', 'sonnet'];
 export const DEFAULT_DAILY_REQUEST_LIMIT = 1000;
 
 /** @type {Record<string, number>} */
@@ -55,12 +54,6 @@ export function scopeLabel(scope, { short = false } = {}) {
   return sc.charAt(0).toUpperCase() + sc.slice(1);
 }
 
-/** @param {string} scope @returns {number} */
-export function scopeRank(scope) {
-  const i = SCOPE_ORDER.indexOf(scope);
-  return i >= 0 ? i : SCOPE_ORDER.length;
-}
-
 /** @param {string} win @returns {number} */
 function windowRank(win) {
   const i = FEN_ORDER.indexOf(win);
@@ -69,11 +62,6 @@ function windowRank(win) {
 
 /** @param {QuotaWindow|null} a @param {QuotaWindow|null} b @returns {number} */
 export function compareQuotaOrder(a, b) {
-  const sa = normalizeScope(a && a.scope), sb = normalizeScope(b && b.scope);
-  if (sa !== sb) {
-    const r = scopeRank(sa) - scopeRank(sb);
-    return r !== 0 ? r : sa.localeCompare(sb);
-  }
   const wa = String((a && a.window) || ''), wb = String((b && b.window) || '');
   const wr = windowRank(wa) - windowRank(wb);
   return wr !== 0 ? wr : wa.localeCompare(wb);
@@ -219,7 +207,7 @@ export function measureLast(cs) {
     const cur = byKey.get(key);
     if (prevails(q, cur)) byKey.set(key, q);
   }
-  return [...byKey.values()].sort(compareQuotaOrder);
+  return [...byKey.values()];
 }
 
 const GONE_S = 6 * 3600;
@@ -227,12 +215,12 @@ const GONE_S = 6 * 3600;
 /** @param {QuotaWindow[]|null} qs @returns {{scope: string, quotas: QuotaWindow[]}[]} */
 export function groupByScope(qs) {
   const byScope = new Map();
-  for (const q of [...(qs || [])].sort(compareQuotaOrder)) {
+  for (const q of qs || []) {
     const sc = normalizeScope(q.scope);
     if (!byScope.has(sc)) byScope.set(sc, []);
     byScope.get(sc).push(q);
   }
-  return [...byScope.entries()].map(([scope, quotas]) => ({ scope, quotas }));
+  return [...byScope.entries()].map(([scope, quotas]) => ({ scope, quotas: [...quotas].sort(compareQuotaOrder) }));
 }
 
 /** @param {QuotaWindow|null} q @param {number|null} [nowMs] @returns {boolean} */

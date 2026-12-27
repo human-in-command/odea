@@ -3,7 +3,7 @@ import { h, when } from '../core/core.js';
 import { normalizeScope, scopeLabel, quotaDisplay } from './plan-metering.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { chevronHorizSvg, compactDue, dueDate, entryKey, windowName } from './plans-shared.js';
-import { ribbonCardModel } from './ribbon-card-pure.js';
+import { declaredQuotaRows, ribbonCardModel } from './ribbon-card-pure.js';
 
 /**
  * @typedef {import('./account-quota-pure.js').RibbonEntry & {
@@ -31,9 +31,10 @@ import { ribbonCardModel } from './ribbon-card-pure.js';
 /**
  * @param {EntryView} item
  * @param {import('./ribbon-card-pure.js').RibbonCardModel} model
+ * @param {import('./ribbon-card-pure.js').QuotaRow[]} rows
  * @returns {string}
  */
-function cardTitle(item, model) {
+function cardTitle(item, model, rows) {
   const lines = [(item.cs || []).map((c) => `${c.provider_label || c.provider} · ${c.label}`).join(' + ')];
   for (const q of item.qs || []) {
     const d = quotaDisplay(q, { style: 'full' });
@@ -44,6 +45,7 @@ function cardTitle(item, model) {
       + (q.resets_at ? ` — ${tp('forfaits.resets_at', { quand: when(q.resets_at) })} (${dueDate(q.resets_at)})` : ''));
   }
   lines.push(model.stateText);
+  for (const r of rows) lines.push(`${r.label} : ${r.valueText}`);
   if (item.manualOnly) lines.push(tp('forfaits.manual_tip'));
   if (item.unmeasured) {
     lines.push(tp(item.unconnected === true ? 'forfaits.unconnected_tip' : 'forfaits.unmeasured_tip'));
@@ -60,11 +62,12 @@ function cardTitle(item, model) {
  */
 export function renderCard(item, expanded, onToggle, folded) {
   const model = ribbonCardModel(item);
+  const rows = declaredQuotaRows(item);
   const attrs = {
     class: `pl-${folded ? 'chip' : 'card'} is-${model.tone}${item.manualOnly ? ' is-manual' : item.backup ? ' is-backup' : ''}`,
     type: 'button',
     dataset: { provider: entryKey(item) },
-    title: cardTitle(item, model),
+    title: cardTitle(item, model, rows),
     'aria-haspopup': 'dialog',
     'aria-expanded': expanded ? 'true' : 'false',
     onclick: onToggle,
@@ -77,8 +80,10 @@ export function renderCard(item, expanded, onToggle, folded) {
     return h('button', attrs,
       h('span', { class: `pl-dot is-${model.tone}`, 'aria-hidden': 'true' }),
       h('span', { class: 'pl-chip-name', text: item.name }),
-      pct ? h('span', { class: 'pl-chip-pct', text: pct }) : null,
-      model.state !== 'available'
+      rows.length
+        ? h('span', { class: 'pl-chip-pct', text: rows.map((r) => `${r.short} ${r.foldedValue}`).join(' · ') })
+        : pct ? h('span', { class: 'pl-chip-pct', text: pct }) : null,
+      !rows.length && model.state !== 'available'
         ? h('span', { class: `pl-chip-state is-${model.tone}`, text: model.stateText })
         : null);
   }
@@ -95,17 +100,27 @@ export function renderCard(item, expanded, onToggle, folded) {
             text: `+${item.secondaryCount}`,
           })
           : null),
-      pct ? h('span', { class: 'pl-pct', text: pct }) : null),
-    h('div', { class: 'pl-state' },
-      h('span', { class: `pl-state-word is-${model.tone}`, text: model.stateText }),
-      whenTxt ? h('span', { class: 'pl-when', text: whenTxt }) : null),
-    model.volume ? h('div', { class: 'pl-volume', text: model.volume }) : null,
-    model.metered
-      ? h('div', { class: 'pl-bars', 'aria-hidden': 'true' },
-        h('span', { class: 'pl-gauge-bar pl-gauge-long' },
-          h('span', { class: `pl-gauge-fill is-${item.longState}`,
-            style: `width:${Math.max(0, Math.min(100, item.longPct ?? 0))}%` })))
-      : null);
+      !rows.length && pct ? h('span', { class: 'pl-pct', text: pct }) : null),
+    rows.length
+      ? h('div', { class: 'pl-quotas' },
+        ...rows.map((r) => h('div', { class: 'pl-quota', title: [r.label, r.tip].filter(Boolean).join(' — ') },
+          h('div', { class: 'pl-quota-line' },
+            h('span', { class: 'pl-quota-name', text: r.label }),
+            h('span', { class: `pl-state-word pl-quota-value is-${r.tone}`, text: r.valueText })),
+          h('span', { class: 'pl-gauge-bar pl-quota-gauge', 'aria-hidden': 'true' },
+            h('span', { class: `pl-gauge-fill is-${r.tone}`, style: `width:${r.gaugePct}%` })))))
+      : [
+        h('div', { class: 'pl-state' },
+          h('span', { class: `pl-state-word is-${model.tone}`, text: model.stateText }),
+          whenTxt ? h('span', { class: 'pl-when', text: whenTxt }) : null),
+        model.volume ? h('div', { class: 'pl-volume', text: model.volume }) : null,
+        model.metered
+          ? h('div', { class: 'pl-bars', 'aria-hidden': 'true' },
+            h('span', { class: 'pl-gauge-bar pl-gauge-long' },
+              h('span', { class: `pl-gauge-fill is-${item.longState}`,
+                style: `width:${Math.max(0, Math.min(100, item.longPct ?? 0))}%` })))
+          : null,
+      ]);
 }
 
 /** @type {Record<string, string>} */

@@ -284,7 +284,6 @@ export function modelSelectionRoleCards(view, offers = [], machineName = '') {
   });
 }
 
-const BANNER_SCOPE_ORDER = ['', 'gemini', 'claude-gpt', 'fable', 'opus', 'sonnet'];
 /** @type {Record<string, string>} */
 const BANNER_SCOPE_KEYS = {
   '': 'forfaits.scope_general_short',
@@ -304,9 +303,15 @@ export function modelSelectionScopeLabel(scope) {
   return sc;
 }
 
-/** @param {Record<string, { filling?: number | null, saturated?: boolean } | null> | null | undefined} rawScopes */
-function parseAccountScopes(rawScopes) {
+/** @param {Record<string, { filling?: number | null, saturated?: boolean } | null> | null | undefined} rawScopes @param {Array<{ scope?: string | null }> | null | undefined} [serverQuotas] */
+function parseAccountScopes(rawScopes, serverQuotas) {
   if (!rawScopes || typeof rawScopes !== 'object') return [];
+  /** @type {string[]} */
+  const served = [];
+  for (const q of serverQuotas || []) {
+    const sc = String((q && q.scope) || '').trim().toLowerCase();
+    if (!served.includes(sc)) served.push(sc);
+  }
   return Object.entries(rawScopes)
     .map(([key, sv]) => ({
       scope: String(key || '').trim().toLowerCase(),
@@ -315,12 +320,9 @@ function parseAccountScopes(rawScopes) {
     }))
     .sort((a, b) => {
       if (a.sature !== b.sature) return a.sature ? -1 : 1;
-      const ra = BANNER_SCOPE_ORDER.indexOf(a.scope);
-      const rb = BANNER_SCOPE_ORDER.indexOf(b.scope);
-      const oa = ra >= 0 ? ra : BANNER_SCOPE_ORDER.length;
-      const ob = rb >= 0 ? rb : BANNER_SCOPE_ORDER.length;
-      if (oa !== ob) return oa - ob;
-      return a.scope.localeCompare(b.scope);
+      const ra = served.indexOf(a.scope);
+      const rb = served.indexOf(b.scope);
+      return (ra >= 0 ? ra : served.length) - (rb >= 0 ? rb : served.length);
     });
 }
 
@@ -337,7 +339,7 @@ export function modelSelectionAccountSummary(view, nowMs = Date.now()) {
   const accounts = (view && Array.isArray(view.tool_accounts)) ? view.tool_accounts : [];
   return accounts
     .map((c) => {
-      const scopes = parseAccountScopes(c.scopes);
+      const scopes = parseAccountScopes(c.scopes, c.quotas);
       const allSaturated = scopes.length > 0 ? scopes.every((s) => s.sature) : !!c.saturated;
       const anySaturated = scopes.some((s) => s.sature);
       const partiallySaturated = scopes.length > 1 && anySaturated && !allSaturated;

@@ -227,8 +227,8 @@ test('partitionProviderQuotas isolates secondary pools even when saturated at 10
   const cg5h = q('5h', 16, { scope: 'claude-gpt' });
 
   const res = partitionProviderQuotas([
-    { scope: 'claude-gpt', quotas: [cg5h, cgWeek] },
     { scope: 'gemini', quotas: [gem5h, gemWeek] },
+    { scope: 'claude-gpt', quotas: [cg5h, cgWeek] },
   ]);
   assert.equal(res.primaryScope, 'gemini');
   assert.equal(res.longWindow, gemWeek);
@@ -242,8 +242,8 @@ test('partitionProviderQuotas prefers account-wide "" by default and honors expl
   const mainWeek = q('week', 81, { scope: '' });
   const opusWeek = q('week', 100, { scope: 'opus' });
   const groups = [
-    { scope: 'opus', quotas: [opusWeek] },
     { scope: '', quotas: [mainWeek] },
+    { scope: 'opus', quotas: [opusWeek] },
   ];
 
   const def = partitionProviderQuotas(groups);

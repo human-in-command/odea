@@ -280,7 +280,7 @@ egal('lecture trop loin du début : null', windowBurn([glissant[0], glissant[3]]
 egal('aucune lecture dans la période : null', windowBurn(glissant.slice(0, 2), NOW, 30), null);
 
 const qs = (scope, window, utilization, min) => ({ scope, window, utilization, measured_at: il_y_a(min) });
-const anthropic = [{ id: 1, quotas: [qs('fable', 'week', 35, 5), qs('', 'week', 74, 5)] }];
+const anthropic = [{ id: 1, quotas: [qs('', 'week', 74, 5), qs('fable', 'week', 35, 5)] }];
 const anthShown = shownWindows(anthropic);
 egal('Anthropic : deux groupes (tout l’abonnement puis Fable)',
   anthShown.groups.map((g) => g.scope), ['', 'fable']);
@@ -288,14 +288,14 @@ egal('Anthropic : portée principale = portée vide', mainScope(anthropic, NOW),
 egal('Anthropic : fenêtre courte = week', shortWindow(anthropic, NOW), 'week');
 
 const google = [{ id: 5, quotas: [
-  qs('claude-gpt', 'week', 0, 5), qs('claude-gpt', '5h', 0, 5),
   qs('gemini', 'week', 76, 5), qs('gemini', '5h', 1, 5),
+  qs('claude-gpt', 'week', 0, 5), qs('claude-gpt', '5h', 0, 5),
 ] }];
 const googShown = shownWindows(google);
 egal('Google : deux groupes ordonnés (gemini puis claude-gpt)',
   googShown.groups.map((g) => [g.scope, g.quotas.map((x) => x.window)]),
   [['gemini', ['5h', 'week']], ['claude-gpt', ['5h', 'week']]]);
-egal('Google : primary scope follows canonical order (gemini)', mainScope(google, NOW), 'gemini');
+egal('Google : primary scope follows the server order (gemini)', mainScope(google, NOW), 'gemini');
 const googleClaudeHot = [{ id: 5, quotas: [
   qs('gemini', 'week', 10, 5), qs('claude-gpt', 'week', 85, 5),
 ] }];

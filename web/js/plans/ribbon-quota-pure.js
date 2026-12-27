@@ -3,7 +3,7 @@ import { tp } from '../i18n/i18n-pure.js';
 import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.js';
 import { compactTokens } from './plan-metering-ribbon-pure.js';
 import { DEFAULT_DAILY_REQUEST_LIMIT, normalizeScope, parseIsoTime, quotaOrderValue,
-         quotaRequestCount, scopeRank, windowLengthRank } from './plan-metering-core-pure.js';
+         quotaRequestCount, windowLengthRank } from './plan-metering-core-pure.js';
 /** @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow */
 /** @typedef {import('./account-quota-pure.js').RibbonEntry} RibbonEntry */
 
@@ -121,10 +121,7 @@ export function partitionProviderQuotas(groups, primaryScope = null) {
       secondaryPools: [],
     };
   }
-  const ordered = [...normalized].sort((a, b) => {
-    const r = scopeRank(a.scope) - scopeRank(b.scope);
-    return r !== 0 ? r : a.scope.localeCompare(b.scope);
-  });
+  const ordered = normalized;
 
   let primaryGroup = null;
   if (primaryScope != null) {
