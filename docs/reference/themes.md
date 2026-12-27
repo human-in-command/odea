@@ -103,10 +103,10 @@ Where it is registered: the light version needs no list of its own. It is the pa
 
 ## Wire the palette into the `⋯` menu
 
-1. **`js/shell/theme-pure.js`**: add the identifier to `PALETTES`, and a getter for its label to `PALETTE_LABELS` (`get <id>() { return tp('theme.pal_<id>'); }`).
-2. **`js/i18n/i18n-shell-pure.js`**: add `theme.pal_<id>` to the French and the English catalogs.
-3. **`js/theme-boot.js`**: add the identifier to the guard on `localStorage.getItem('odea.palette')` (avoids any flash on load).
-4. **`odea.css`**: add the `--pal-<id>` token in `:root` and the rule `.pal-chip.pal-<id> { background: var(--pal-<id>); }` (the swatch of the menu, `pal-chip pal-<id>`).
+1. **`web/js/shell/theme-pure.js`**: add the identifier to `PALETTES`, and a getter for its label to `PALETTE_LABELS` (`get <id>() { return tp('theme.pal_<id>'); }`).
+2. **`web/js/i18n/i18n-shell-pure.js`**: add `theme.pal_<id>` to the French and the English catalogs.
+3. **`web/js/theme-boot.js`**: add the identifier to the guard on `localStorage.getItem('odea.palette')` (avoids any flash on load).
+4. **`web/odea.css`**: add the `--pal-<id>` token in `:root` and the rule `.pal-chip.pal-<id> { background: var(--pal-<id>); }` (the swatch of the menu, `pal-chip pal-<id>`).
 5. **`tests/front/shell/theme.test.mjs`**: add the dark and the light palette to `TOUTES_PALETTES` (with a `<ID>_CLAIR` constant, as for the existing palettes) to lock their WCAG AA contrast in both versions.
 
 ## Validate your theme
@@ -123,8 +123,6 @@ node tests/front/shell/theme.test.mjs --rapport
 # Consistency of the --scene-* tokens with the Network view fallback:
 node tests/front/network/network-palette.test.mjs
 ```
-
-|---|---|---|
 
 ### The series of the charts
 

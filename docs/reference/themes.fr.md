@@ -103,10 +103,10 @@ Où l'enregistrer : la version claire n'a pas de liste à elle. Elle découle de
 
 ## Brancher la palette dans le menu `⋯`
 
-1. **`js/shell/theme-pure.js`** : ajouter l'identifiant dans `PALETTES`, et un accesseur de libellé dans `PALETTE_LABELS` (`get <id>() { return tp('theme.pal_<id>'); }`).
-2. **`js/i18n/i18n-shell-pure.js`** : ajouter `theme.pal_<id>` dans le catalogue français et dans le catalogue anglais.
-3. **`js/theme-boot.js`** : ajouter l'identifiant à la garde de `localStorage.getItem('odea.palette')` (évite tout flash au chargement).
-4. **`odea.css`** : ajouter le jeton `--pal-<id>` dans `:root` et la règle `.pal-chip.pal-<id> { background: var(--pal-<id>); }` (la pastille du menu, `pal-chip pal-<id>`).
+1. **`web/js/shell/theme-pure.js`** : ajouter l'identifiant dans `PALETTES`, et un accesseur de libellé dans `PALETTE_LABELS` (`get <id>() { return tp('theme.pal_<id>'); }`).
+2. **`web/js/i18n/i18n-shell-pure.js`** : ajouter `theme.pal_<id>` dans le catalogue français et dans le catalogue anglais.
+3. **`web/js/theme-boot.js`** : ajouter l'identifiant à la garde de `localStorage.getItem('odea.palette')` (évite tout flash au chargement).
+4. **`web/odea.css`** : ajouter le jeton `--pal-<id>` dans `:root` et la règle `.pal-chip.pal-<id> { background: var(--pal-<id>); }` (la pastille du menu, `pal-chip pal-<id>`).
 5. **`tests/front/shell/theme.test.mjs`** : ajouter la palette sombre et la palette claire à `TOUTES_PALETTES` (avec une constante `<ID>_CLAIR`, comme pour les palettes existantes) pour verrouiller leur contraste WCAG AA dans les deux versions.
 
 ## Valider son thème
@@ -123,8 +123,6 @@ node tests/front/shell/theme.test.mjs --rapport
 # Cohérence des jetons --scene-* avec le repli de la vue Réseau :
 node tests/front/network/network-palette.test.mjs
 ```
-
-|---|---|---|
 
 ### Les séries des graphiques
 
