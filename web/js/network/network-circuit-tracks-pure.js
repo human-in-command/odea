@@ -174,6 +174,28 @@ const unit3 = (sx, sy, sz) => {
   return [sx / l, sy / l, sz / l];
 };
 
+/** @param {At} p */
+const ptKey = (p) => `${p.x.toFixed(1)},${p.z.toFixed(1)}`;
+
+/** @param {At} a @param {At} b */
+const segKey = (a, b) => `${ptKey(a)}|${ptKey(b)}`;
+
+/** @type {WeakMap<SegmentRef[], Array<[string, string]>>} */
+const trunkKeyCache = new WeakMap();
+
+/** @param {SegmentRef[]} trunks @returns {Array<[string, string]>} */
+function cachedTrunkKeys(trunks) {
+  let keys = trunkKeyCache.get(trunks);
+  if (!keys || keys.length !== trunks.length) {
+    keys = trunks.map((s) => {
+      const ka = ptKey(s.a), kb = ptKey(s.b);
+      return [`${ka}|${kb}`, `${kb}|${ka}`];
+    });
+    trunkKeyCache.set(trunks, keys);
+  }
+  return keys;
+}
+
 /**
  * @param {At[]} way @param {number} width @param {number} y @param {SegmentRef[]} [trunks] @param {At[]} [hubs]
  * @returns {{points: number[], normals: number[]}}
@@ -195,9 +217,14 @@ export function circuitRibbonOf(way, width, y, trunks = [], hubs = []) {
   if (trunks.length) {
     const atHub = (/** @type {At} */ p) => hubs.some((h) => Math.hypot(h.x - p.x, h.z - p.z) < 0.5);
     const own = new Set();
-    for (let i = 1; i < way.length; i++) own.add(`${way[i - 1].x.toFixed(1)},${way[i - 1].z.toFixed(1)}|${way[i].x.toFixed(1)},${way[i].z.toFixed(1)}`);
-    const others = trunks.filter((s) => !own.has(`${s.a.x.toFixed(1)},${s.a.z.toFixed(1)}|${s.b.x.toFixed(1)},${s.b.z.toFixed(1)}`)
-      && !own.has(`${s.b.x.toFixed(1)},${s.b.z.toFixed(1)}|${s.a.x.toFixed(1)},${s.a.z.toFixed(1)}`));
+    for (let i = 1; i < way.length; i++) own.add(segKey(way[i - 1], way[i]));
+    const keys = cachedTrunkKeys(trunks);
+    /** @type {SegmentRef[]} */
+    const others = [];
+    for (let i = 0; i < trunks.length; i++) {
+      const [fwd, rev] = keys[i];
+      if (!own.has(fwd) && !own.has(rev)) others.push(trunks[i]);
+    }
     const hEnd = heading[heading.length - 1], nEnd = { x: -hEnd.z, z: hEnd.x };
     const [sL, sR] = atHub(way[way.length - 1]) ? [0, 0] : junctionOffsets(way[way.length - 1], hEnd, nEnd, rb, hEnd.len, others);
     const hStart = heading[0], uStart = { x: -hStart.x, z: -hStart.z }, nStart = { x: -hStart.z, z: hStart.x };

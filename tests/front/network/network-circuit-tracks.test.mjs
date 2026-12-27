@@ -217,3 +217,49 @@ test('a ring rather bites a tower by a hair than touch another ring', () => {
   const at = pointAt(laidNet.tracks[0].points, clearSpot(laidNet, new Map([['n', laidNet], ['o', other]]), towers, 'me'));
   assert.ok(at.x < 400, `${at.x}`);
 });
+
+test('circuitRibbonOf produces identical geometry with cached trunk keys on 61 and 92 sessions', () => {
+  const makeWays = (nSessions) => {
+    let seed = 42 + nSessions;
+    const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+    const seats = Array.from({ length: nSessions }, (_, i) => {
+      const ring = 1 + (i % 3);
+      const angle = (i / nSessions) * Math.PI * 2;
+      return { x: Math.round(Math.cos(angle) * ring * 90), z: Math.round(Math.sin(angle) * ring * 90) };
+    });
+    const hubs = [];
+    const items = [];
+    for (let k = 0; k < Math.round(nSessions * 1.5); k++) {
+      const a = seats[rnd(nSessions)];
+      const b = seats[rnd(nSessions)];
+      if (a === b) continue;
+      const hub = { x: Math.round((a.x + b.x) * 0.5), z: Math.round((a.z + b.z) * 0.5) };
+      hubs.push(hub);
+      items.push({ way: [a, { x: a.x, z: hub.z }, hub], width: 4 + (k % 3), priority: 100 - (k % 50) });
+      items.push({ way: [b, { x: b.x, z: hub.z }, hub], width: 4 + (k % 3), priority: 100 - (k % 50) });
+    }
+    return { items, hubs };
+  };
+
+  for (const nSessions of [61, 92]) {
+    const { items, hubs } = makeWays(nSessions);
+    const deduped = dedupeTrackWays(items);
+    const claimed = deduped.length ? deduped[0].claimed : [];
+    for (const { item, ways } of deduped) {
+      for (const w of ways) {
+        const cached = circuitRibbonOf(w, item.width, 1.3, claimed, hubs);
+        const uncached = circuitRibbonOf(w, item.width, 1.3, claimed.map((s) => ({ ...s })), hubs);
+        assert.deepEqual(cached, uncached);
+      }
+    }
+  }
+});
+
+test('circuitRibbonOf invalidates cached trunk keys when trunks grows', () => {
+  const trunks = [{ a: { x: -40, z: 0 }, b: { x: 40, z: 0 }, width: 6 }];
+  const branch = [{ x: -20, z: 20 }, { x: 0, z: 0 }];
+  const first = circuitRibbonOf(branch, 4, 1.3, trunks);
+  trunks.push({ a: { x: -20, z: 0 }, b: { x: -20, z: 40 }, width: 6 });
+  const second = circuitRibbonOf(branch, 4, 1.3, trunks);
+  assert.notDeepEqual(second, first);
+});
