@@ -3,7 +3,7 @@ import { tp } from '../i18n/i18n-pure.js';
 import { $, api, clear, errorBox, h, HUMAN_TYPE, navigate, when, timeDateWhen } from '../core/core.js';
 import { layerPath, threadPath, validRef } from './documents-screen-pure.js';
 import {
-  detachPath, isAttachedDocument, attachedThreadsBadge, originThreadInfo, lineState,
+  detachPath, isAttachedDocument, attachedThreadsBadge, originThreadInfo, isFiledLine,
   wordsOf, lineNature, isNew, isNote, whatsNewLabel, dateRange as filedDate, filedWord,
   stateWord, lineAccount, lineHelp as docLineHelp, fileAwayHelp, sign, signClass, recordOf,
 } from './documents-pure.js';
@@ -283,7 +283,7 @@ function docCard(ctx, l, group) {
   const raw = recordOf(l.raw) || l;
   const decide = lineNature(l) === 'decide';
   const pinValue = group === 'epingle' || !!l.pinned_at;
-  const isFiled = lineState(l)?.state === 'filed';
+  const isFiled = isFiledLine(l);
   const fresh = isNew(l) ? '' : whatsNewLabel(l.news);
   const newItem = (group === 'pour' || (group === 'epingle' && !isNote(l) && !isFiled)) && isNew(l);
   const summary = summaries && summaries.get(String(l.key));

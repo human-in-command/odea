@@ -1,7 +1,7 @@
 // @ts-check
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { documentSign, isNew, isNote, lineNature, lineState, listFromDeck, presentLines, readKind, recordOf, sign } from './documents-names-pure.js';
+import { deckStanding, documentSign, isFiledLine, isNew, isNote, lineNature, lineState, listFromDeck, presentLines, readerOf, readKind, recordOf, sign } from './documents-names-pure.js';
 
 /**
  * @typedef {{ byDeck: Map<number, import('./documents-names-pure.js').DocLine>, byDoc: Map<number, import('./documents-names-pure.js').DocLine>,
@@ -70,6 +70,7 @@ export function merge(documents, attachments, decks) {
     if (typeof d.has_files === 'boolean') line.has_files = d.has_files;
     if (d.state) line.deck_state = d.state;
     if (d.answered) line.answered = true;
+    if (d.reader) line.reader = d.reader;
     if (Number.isInteger(d.round)) line.round = d.round;
     lines.push(line);
   }
@@ -164,6 +165,16 @@ export function threadLineSign(m) {
   return tp('msg.to_read');
 }
 
+/**
+ * @param {import('./documents-names-pure.js').DocLine} l
+ * @returns {'pending' | 'sent' | 'filed'}
+ */
+function sectionOf(l) {
+  const standing = deckStanding(l);
+  if (standing) return standing.section;
+  return l.genre === 'travail' && (l.answered || l.deck_state === 'reviewed') ? 'sent' : 'pending';
+}
+
 // Answered decks await nothing until redelivered; pinned stay visible even when filed.
 /**
  * @param {import('./documents-names-pure.js').DocLine[] | null | undefined} lines
@@ -182,10 +193,9 @@ export function classifyCard(lines) {
   for (const l of lines || []) {
     if (!l) continue;
     if (!l.archived_at && l.pinned_at) { pins.push(l); continue; }
-    const e = lineState(l);
-    if (l.archived_at || (e && e.state === 'filed')) filedOnes.push(l);
+    if (l.archived_at || isFiledLine(l)) filedOnes.push(l);
     else if (isNote(l)) notes.push(l);
-    else (l.genre === 'travail' && (l.answered || l.deck_state === 'reviewed') ? sent : forYou).push(l);
+    else (sectionOf(l) === 'sent' ? sent : forYou).push(l);
   }
   pins.sort((a, b) => String(a.pinned_at).localeCompare(String(b.pinned_at)) || (Number(a.id) - Number(b.id)));
   return { epingles: pins, pourToi: forYou, notes, ranges: filedOnes, sent, nouveaux: forYou.filter(isNew).length };
@@ -211,6 +221,8 @@ export function stateWord(l) {
  */
 export function filedWord(l) {
   if (l && l.archived_at) return tp('docs.filed_archived_all');
+  const standing = deckStanding(l);
+  if (standing && standing.section === 'filed') return standing.sign.label;
   const e = lineState(l);
   const c = e && e.comment;
   /** @type {Record<string, string>} */
@@ -264,6 +276,16 @@ export function fileAwayHelp(l) {
 }
 
 /**
+ * @param {import('./documents-names-pure.js').DocLine} l
+ * @returns {string}
+ */
+function readerSignature(l) {
+  const reader = readerOf(l);
+  if (!reader) return '';
+  return `:${reader.state}:${reader.remaining}:${reader.unread ? 1 : 0}:${l.answered ? 1 : 0}:${l.deck_state || ''}`;
+}
+
+/**
  * @param {import('./documents-names-pure.js').DocLine[] | null | undefined} lines
  * @returns {string}
  */
@@ -272,7 +294,8 @@ export function cardSignature(lines) {
     /** @type {{state?: string, comment?: string|null, filed_at?: string|null}} */
     const e = lineState(l) || {};
     return `${l.key}:${l.title}:${l.nature || ''}:${l.audience || ''}:${l.to_review ?? ''}:${e.state || ''}:${e.comment || ''}:`
-      + `${e.filed_at || ''}:${l.seen_at ? 1 : 0}:${l.regard || ''}:${l.archived_at || ''}:${l.pinned_at || ''}`;
+      + `${e.filed_at || ''}:${l.seen_at ? 1 : 0}:${l.regard || ''}:${l.archived_at || ''}:${l.pinned_at || ''}`
+      + readerSignature(l);
   }).join('|');
 }
 
@@ -374,7 +397,11 @@ function documentStatusOf(l) {
   const natureKind = lineNature(l);
   if (l.archived_at) return { settled: true, label: tp('core.palier_archive'), classe: 'archive', nature: natureKind };
   const e = lineState(l);
-  if (e && e.state === 'filed' && !l.answered) {
+  const standing = deckStanding(l);
+  if (standing && readerOf(l)?.state === 'filed') {
+    return { settled: true, label: standing.sign.label, classe: standing.sign.classe, nature: natureKind };
+  }
+  if (!standing && e && e.state === 'filed' && !l.answered) {
     if (e.comment === 'decided') return { settled: true, label: tp('docs.sign_tranche'), classe: 'tranche', nature: natureKind };
     if (e.comment === 'read') return { settled: true, label: tp('docs.state_lu'), classe: 'lu', nature: natureKind };
     return { settled: true, label: tp('docs.state_range'), classe: 'range', nature: natureKind };
@@ -384,6 +411,7 @@ function documentStatusOf(l) {
   if (l.genre === 'travail' && !l.blocks) {
     return { settled: true, empty: true, label: tp('docs.st_empty'), classe: 'range', nature: natureKind };
   }
+  if (standing) return readerStatus(l, standing, natureKind);
   const signResult = documentSign(natureKind, l.to_review, l, readKind(l));
   if (l.answered || (natureKind === 'decide' && Number(l.blocks) > 0 && signResult.classe === 'tranche')) {
     return { settled: true, label: signResult.label, classe: signResult.classe, nature: natureKind };
@@ -392,9 +420,22 @@ function documentStatusOf(l) {
 }
 
 /**
+ * @param {import('./documents-names-pure.js').DocLine} l
+ * @param {import('./documents-names-pure.js').DeckStanding} standing
+ * @param {'read' | 'decide'} natureKind
+ */
+function readerStatus(l, standing, natureKind) {
+  const { label, classe } = standing.sign;
+  if (readerOf(l)?.state === 'to_answer') return { settled: false, label, classe, nature: natureKind };
+  if (natureKind === 'read' && standing.section === 'pending') return { settled: false, nature: natureKind };
+  return { settled: true, label, classe, nature: natureKind };
+}
+
+/**
  * @typedef {{ archived_at?: unknown, state?: unknown, comment?: unknown,
  *   to_review?: unknown, blocks?: unknown, audience?: unknown, genre?: unknown, nature?: unknown,
- *   deck_state?: unknown, human_state?: { state?: unknown, comment?: unknown } | null }} ThreadDocSignatureInput
+ *   deck_state?: unknown, human_state?: { state?: unknown, comment?: unknown } | null,
+ *   reader?: unknown, answered?: unknown }} ThreadDocSignatureInput
  */
 
 /**
@@ -405,5 +446,5 @@ export function threadDocSignature(l) {
   const e = l.state || (l.human_state && l.human_state.state) || '';
   const c = l.comment || (l.human_state && l.human_state.comment) || '';
   return [l.archived_at ? 1 : 0, e, c, l.to_review ?? '', l.blocks ?? '', l.audience || '',
-    l.genre || '', l.nature || '', l.deck_state || ''].join(':');
+    l.genre || '', l.nature || '', l.deck_state || ''].join(':') + readerSignature(l);
 }

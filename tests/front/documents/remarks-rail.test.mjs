@@ -115,7 +115,7 @@ test('loadDocuments fetches documents, attachments, and decks without querying /
 
     assert.ok(calls.some((u) => u.includes('/api/v3/threads/42/documents?')));
     assert.ok(calls.some((u) => u.includes('/api/v3/threads/42/attachments?')));
-    assert.ok(calls.some((u) => u.includes('/api/v3/threads/42/decks?')));
+    assert.ok(calls.some((u) => u.includes('/api/v3/ui/threads/42/decks?limit=200&drafts=true')));
     assert.equal(calls.some((u) => u.includes('/messages')), false);
     assert.equal(calls.some((u) => u.includes('before=')), false);
     assert.ok(rail.children.length > 0);

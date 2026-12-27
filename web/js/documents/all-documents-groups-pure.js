@@ -2,9 +2,9 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { applyFilters, holdsWords } from '../core/filter-bar-pure.js';
-import { readKind, documentSign, whatsNewLabel, attachedThreadsBadge, attachedThreadsCount, attachedThreadsList } from './documents-pure.js';
+import { readKind, documentSign, readerOf, whatsNewLabel, attachedThreadsBadge, attachedThreadsCount, attachedThreadsList } from './documents-pure.js';
 
-import { API_VIEWS, countOf, docExcerpt, docPreviewAttachmentIds, fileable, integer, isAgentNote, isDraftDocument, isReading, modified, presentItems, text, viewState } from './all-documents-basics-pure.js';
+import { API_VIEWS, countOf, docExcerpt, docPreviewAttachmentIds, fileable, integer, isAgentNote, isFiledItem, isDraftDocument, isReading, modified, presentItems, text, viewState } from './all-documents-basics-pure.js';
 import { dayLabel, day, inPeriod, whenAt } from './all-documents-dates-pure.js';
 
 // Re-export split pure modules for existing callers.
@@ -34,17 +34,45 @@ export function lineSign(item, kind) {
   const state = item && item.state;
   if (item && item.archived_at) return { label: tp('core.palier_archive'), classe: 'archive', aide: tp('dt.tip_archived', { nom: name }) };
   if (!item || !state) return before;
-  if (state === 'filed') {
+  if (isFiledItem(item)) {
     if (item.resuming) return { label: tp('dt.with_agents_low'), classe: 'reprise', aide: tp('dt.tip_rework', { nom: name }) };
+    if (readerOf(item)) return before;
     const [k, cssClass] = (typeof item.comment === 'string' && HOW[item.comment]) || ['docs.state_range', 'range'];
     const label = tp(k);
     return { label: label, classe: cssClass, aide: tp('dt.tip_filed', { nom: name, libelle: label }) };
   }
   if (!isReading(item.nature)) return before;
   if (item.audience === 'agents') return { label: tp('docs.state_note'), classe: 'note', aide: tp('dt.tip_note', { nom: name }) };
-  if (state === 'new') return item.answered ? before : { label: tp('docs.state_nouveau'), classe: 'neuf', aide: tp('dt.tip_new', { nom: name }) };
+  if (state === 'new') return isAnswered(item) ? before : { label: tp('docs.state_nouveau'), classe: 'neuf', aide: tp('dt.tip_new', { nom: name }) };
   if (state === 'modified') return { label: tp('docs.state_modifie'), classe: 'modifie', aide: tp('dt.tip_mod', { nom: name }) };
   return { label: tp('docs.state_ouvert'), classe: 'ouvert', aide: tp('dt.tip_open', { nom: name }) };
+}
+
+/**
+ * @param {DocItem} item
+ */
+function isAnswered(item) {
+  const reader = readerOf(item);
+  return reader ? reader.state === 'answered' : !!item.answered;
+}
+
+/**
+ * @param {DocItem} item
+ */
+function isFiledByReader(item) {
+  return readerOf(item)?.state === 'filed';
+}
+
+/**
+ * @param {DocItem} item
+ * @returns {string}
+ */
+function turnOf(item) {
+  const turn = typeof item.turn === 'string' && TURN_ORDER.includes(item.turn) ? item.turn : 'none';
+  const reader = readerOf(item);
+  if (!reader) return turn;
+  if (reader.state === 'to_answer') return 'human';
+  return turn === 'human' ? 'none' : turn;
 }
 
 /**
@@ -88,7 +116,7 @@ export function line(item, now) {
     aide: sg.aide,
     lecture: isReading(item && item.nature),
     // Bold/dot only for unseen human docs (excludes agent notes and answered decks).
-    nouveau: !!item && item.state === 'new' && item.audience !== 'agents' && !item.archived_at && !item.answered,
+    nouveau: !!item && item.state === 'new' && item.audience !== 'agents' && !item.archived_at && !isAnswered(item) && !isFiledByReader(item),
     modifie: modified(n),
     nouveautes: whatsNew,
     quand: whenAt(item && item.activity_at, now),
@@ -225,7 +253,7 @@ export function groupUp(items, group = 'fil', now = new Date()) {
       const a = authorOf(i) || NO_AUTHOR;
       append(`a${a}`, () => ({ cle: `a${a}`, titre: a, sous: '', filId: null }), i);
     } else if (group === 'tour') {
-      const t = typeof i.turn === 'string' && TURN_ORDER.includes(i.turn) ? i.turn : 'none';
+      const t = turnOf(i);
       append(`t${t}`, () => ({ cle: `t${t}`, titre: tp(`docs.tour_${t}`), sous: '', filId: null, rang: TURN_ORDER.indexOf(t) }), i);
     } else {
       const id = integer(i.thread_id) || 0;
@@ -356,7 +384,8 @@ export function docProgress(item) {
   if (!item || isReading(item.nature)) return null;
   const total = countOf(item.decisions) ?? countOf(item.total_blocks) ?? countOf(item.blocks) ?? 0;
   if (!(total > 0)) return null;
-  let decided = countOf(item.decided_blocks) ?? countOf(item.decided);
+  const reader = readerOf(item);
+  let decided = reader?.state === 'to_answer' ? total - reader.remaining : countOf(item.decided_blocks) ?? countOf(item.decided);
   const toReview = countOf(item.to_review);
   if (decided === null && toReview !== null) decided = Math.max(0, total - toReview);
   if (decided === null) return null;

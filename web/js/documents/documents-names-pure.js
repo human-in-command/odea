@@ -4,6 +4,9 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 
 /**
  * @typedef {Record<string, unknown>} DocLine
+ * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3DeckReaderSummary} DeckReader
+ * @typedef {{ label: string, classe: string, aide: string }} DocSign
+ * @typedef {{ section: 'pending' | 'sent' | 'filed', sign: DocSign }} DeckStanding
  */
 
 /**
@@ -82,6 +85,91 @@ export function lineNature(line) {
 }
 
 /**
+ * @param {DocLine | null | undefined} line
+ * @returns {DeckReader | null}
+ */
+export function readerOf(line) {
+  return /** @type {DeckReader | null} */ (/** @type {unknown} */ (recordOf(line && line.reader)));
+}
+
+/**
+ * @param {string} label
+ * @param {string} cssClass
+ * @param {string} tip
+ * @returns {DocSign}
+ */
+function signOf(label, cssClass, tip) {
+  return { label, classe: cssClass, aide: tip };
+}
+
+/**
+ * @param {string} key
+ * @param {string} cssClass
+ * @param {string} tip
+ */
+function said(key, cssClass, tip) {
+  return signOf(tp(key), cssClass, tp(tip, { nom: tp('docs.kind_document') }));
+}
+
+/**
+ * @param {number} left
+ */
+function saidLeft(left) {
+  return signOf(tp('docs.sign_n', { n: left }), 'trancher', tn('docs.sign_n_tip', left, { nom: tp('docs.kind_document') }));
+}
+
+/** @type {Record<string, [string, string]>} */
+const FILED_WORDS = {
+  read: ['docs.state_lu', 'lu'],
+  unopened: ['docs.filed_unread', 'range'],
+  decided: ['docs.sign_tranche', 'tranche'],
+  automatic: ['docs.filed_auto', 'range'],
+};
+
+/**
+ * @param {string} key
+ * @param {string} cssClass
+ * @returns {DeckStanding}
+ */
+function filedStanding(key, cssClass) {
+  const label = tp(key);
+  return { section: 'filed', sign: signOf(label, cssClass, tp('dt.tip_filed', { nom: tp('docs.kind_document'), libelle: label })) };
+}
+
+/**
+ * @param {DocLine | null | undefined} line
+ * @returns {DeckStanding | null}
+ */
+export function deckStanding(line) {
+  const reader = readerOf(line);
+  if (!line || !reader) return null;
+  if (line.answered || reader.state === 'answered') {
+    return { section: reader.state === 'filed' ? 'filed' : 'sent', sign: said('docs.sign_sent', 'tranche', 'docs.sign_sent_tip') };
+  }
+  if (reader.state === 'filed') {
+    const state = lineState(line);
+    return filedStanding(...(FILED_WORDS[String(state && state.comment)] || /** @type {[string, string]} */ (['docs.state_range', 'range'])));
+  }
+  if (reader.state === 'to_answer') {
+    if (!reader.remaining) return { section: 'pending', sign: said('docs.sign_to_send', 'trancher', 'docs.sign_to_send_tip') };
+    return { section: 'pending', sign: saidLeft(reader.remaining) };
+  }
+  if (lineNature(line) === 'decide' && line.deck_state === 'reviewed') return filedStanding('docs.state_range', 'range');
+  return { section: 'pending', sign: said('docs.sign_lire', 'lire', 'docs.sign_lire_tip') };
+}
+
+/**
+ * @param {DocLine | null | undefined} line
+ * @returns {boolean}
+ */
+export function isFiledLine(line) {
+  const standing = deckStanding(line);
+  if (standing) return standing.section === 'filed';
+  const e = lineState(line);
+  return !!e && e.state === 'filed';
+}
+
+/**
  * @param {string | null | undefined} natureKind
  * @param {unknown} toReview
  * @param {DocLine | null | undefined} seen
@@ -89,34 +177,25 @@ export function lineNature(line) {
  * @returns {{ label: string, classe: string, aide: string }}
  */
 export function documentSign(natureKind, toReview, seen, _kind) {
-  const said = tp('docs.kind_document');
+  const standing = deckStanding(seen);
+  if (standing) return standing.sign;
   if (natureKind !== 'decide' && !seen?.answered) {
     // Opening no longer files; "read" requires explicit filing (or seen_at on older servers).
     const humanState = seen && recordOf(seen.human_state);
     const state = seen && (seen.state || (humanState && humanState.state));
     const seenAndFiled = state ? state === 'filed' : !!(seen && seen.seen_at);
-    if (seen && seenAndFiled && !whatsNewLabel(seen.news)) {
-      return { label: tp('docs.sign_lu'), classe: 'lu', aide: tp('docs.sign_lu_tip', { nom: said }) };
-    }
-    return { label: tp('docs.sign_lire'), classe: 'lire', aide: tp('docs.sign_lire_tip', { nom: said }) };
+    if (seen && seenAndFiled && !whatsNewLabel(seen.news)) return said('docs.sign_lu', 'lu', 'docs.sign_lu_tip');
+    return said('docs.sign_lire', 'lire', 'docs.sign_lire_tip');
   }
   // Answered deck awaits nothing until redelivered; filed decks show sent only if answered.
   const human = seen && recordOf(seen.human_state);
   const filed = !!seen && (seen.state || (human && human.state)) === 'filed';
   const sent = !!seen && (!!seen.answered || (seen.deck_state === 'reviewed' && !filed));
   const counted = typeof toReview === 'number' && Number.isInteger(toReview) && toReview >= 0;
-  if (!sent && !counted) {
-    return { label: tp('docs.sign_trancher'), classe: 'trancher', aide: tp('docs.sign_trancher_tip', { nom: said }) };
-  }
-  if (sent || !toReview) {
-    const [word, cssClass, tip] = sent
-      ? ['docs.sign_sent', 'tranche', 'docs.sign_sent_tip']
-      : ['docs.sign_to_send', 'trancher', 'docs.sign_to_send_tip'];
-    return { label: tp(word), classe: cssClass, aide: tp(tip, { nom: said }) };
-  }
-  const left = /** @type {number} */ (toReview);
-  return { label: tp('docs.sign_n', { n: left }), classe: 'trancher',
-    aide: tn('docs.sign_n_tip', left, { nom: said }) };
+  if (sent) return said('docs.sign_sent', 'tranche', 'docs.sign_sent_tip');
+  if (!counted) return said('docs.sign_trancher', 'trancher', 'docs.sign_trancher_tip');
+  if (!toReview) return said('docs.sign_to_send', 'trancher', 'docs.sign_to_send_tip');
+  return saidLeft(/** @type {number} */ (toReview));
 }
 
 const WHATS_NEW = [
@@ -210,6 +289,8 @@ export function isNote(x) { return !!x && x.audience === 'agents' && x.nature !=
  * @returns {boolean}
  */
 export function isNew(l) {
+  const reader = readerOf(l);
+  if (reader && reader.state !== 'to_answer' && reader.state !== 'to_read') return false;
   const e = lineState(l);
   return e ? e.state === 'new' : !(l && l.seen_at);
 }

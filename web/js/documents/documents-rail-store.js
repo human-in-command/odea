@@ -4,8 +4,8 @@ import { $, api, h, navigate, timeDateWhen, when } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
 import {
   attachmentsLabel, cardSignature, classifyCard, countersPath, dateRange as filedDate,
-  documentsCard, fileAwayHelp, filedWord, filingFeedback, isNew, isNote, jumpLabel,
-  lineAccount, lineHelp, lineNature, lineState, linkOldOnes, listFromDeck, listPath,
+  documentsCard, fileAwayHelp, filedWord, filingFeedback, isFiledLine, isNew, isNote, jumpLabel,
+  lineAccount, lineHelp, lineNature, linkOldOnes, listFromDeck, listPath,
   merge, newOnesLabel, othersLabel, pinPath, remarkSummaries, sign, signClass,
   stateWord, whatsNewLabel,
 } from './documents-pure.js';
@@ -59,7 +59,7 @@ function openDocLayer(tid, ref) {
  * @returns {Promise<DocLine[] | null>}
  */
 export function readWorksRail(tid, opts) {
-  return api('GET', `/api/v3/threads/${tid}/decks?limit=200`, undefined, opts)
+  return api('GET', `/api/v3/ui/threads/${tid}/decks?limit=200&drafts=true`, undefined, opts)
     .then((r) => (r && r.items) || [], () => null);
 }
 
@@ -200,6 +200,24 @@ export function recordStateDocument(tid, docId, change) {
     ...('state' in change ? { comment: null, filed_at: le } : {}),
     ...change,
   }));
+  rereadList(tid);
+}
+
+let rereads = 0;
+
+/** @param {number} tid */
+async function rereadList(tid) {
+  const rail = /** @type {RailEl | null} */ ($('.thread-rail'));
+  if (!rail || rail.__tid !== tid) return;
+  const seq = ++rereads;
+  const [decks, counters] = await Promise.all([
+    readWorksRail(tid),
+    readCounters(tid, Date.now()).catch(() => null),
+  ]);
+  if (seq !== rereads || rail.__tid !== tid) return;
+  if (decks) rail.__travaux = decks;
+  if (counters) newOne = { tid, map: counters, le: Date.now(), seq: newOne.seq + 1, fait: true };
+  repose(tid);
 }
 
 /**
@@ -302,10 +320,7 @@ async function fileLines(tid, lines) {
     setBack(tid, { texte: tp('docs.file_failed'), erreur: true });
     return;
   }
-  const before = new Map(ls.map((l) => [/** @type {number} */ (l.id), lineState(l)]));
-  for (const l of ls) {
-    recordStateDocument(tid, /** @type {number} */ (l.id), { state: 'filed', comment: isNew(l) ? 'unopened' : 'read' });
-  }
+  await rereadList(tid);
   setBack(tid, {
     texte: filingFeedback(ls.map((l) => l.title)),
     annuler: async () => {
@@ -316,11 +331,7 @@ async function fileLines(tid, lines) {
         setBack(tid, { texte: tp('docs.undo_failed'), erreur: true });
         return;
       }
-      for (const l of ls) {
-        const lid = /** @type {number} */ (l.id);
-        const e = before.get(lid);
-        recordStateDocument(tid, lid, { state: e && e.state !== 'filed' ? e.state : (l.seen_at ? 'open' : 'new') });
-      }
+      await rereadList(tid);
     },
   });
 }
@@ -337,8 +348,7 @@ async function fileLines(tid, lines) {
 function documentLine(tid, l, summary, group = 'pour', file = null, togglePin = null) {
   const decide = lineNature(l) === 'decide';
   const pinValue = group === 'epingle' || !!l.pinned_at;
-  const st = lineState(l);
-  const isFiled = !!(st && st.state === 'filed');
+  const isFiled = isFiledLine(l);
   const fresh = isNew(l) ? '' : whatsNewLabel(l.news);
   const newItem = (group === 'pour' || (group === 'epingle' && !isNote(l) && !isFiled)) && isNew(l);
   const count = summary ? (summary.total || 0) : 0;

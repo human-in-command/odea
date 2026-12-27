@@ -1,6 +1,6 @@
 // @ts-check
 
-import { whatsNewLabel } from './documents-pure.js';
+import { readerOf, whatsNewLabel } from './documents-pure.js';
 
 /**
  * @typedef {{ preview_attachment_ids?: unknown, preview_attachment_id?: unknown,
@@ -12,7 +12,7 @@ import { whatsNewLabel } from './documents-pure.js';
  *   comment?: unknown, blocks?: unknown, total_blocks?: unknown, decided_blocks?: unknown,
  *   decided?: unknown, decisions?: unknown, to_review?: unknown, has_images?: unknown, has_files?: unknown,
  *   has_text?: unknown, images_count?: unknown, files_count?: unknown, kind?: unknown,
- *   context_projects?: unknown, attached_count?: unknown, answered?: unknown }} DocItem
+ *   context_projects?: unknown, attached_count?: unknown, answered?: unknown, reader?: unknown }} DocItem
  */
 /**
  * @typedef {{ vue?: unknown, periode?: unknown, query?: unknown,
@@ -117,7 +117,15 @@ export function rememberedView(raw) {
  * @param {DocItem | null | undefined} item
  */
 export function fileable(item) {
-  return !!item && !item.archived_at && item.state !== 'filed';
+  return !!item && !item.archived_at && !isFiledItem(item);
+}
+
+/**
+ * @param {DocItem} item
+ */
+export function isFiledItem(item) {
+  const reader = readerOf(item);
+  return reader ? reader.state === 'filed' : item.state === 'filed';
 }
 
 /**

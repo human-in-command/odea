@@ -65,8 +65,7 @@ addEventListener('odea:travail', async (ev) => {
   const ed = message.event_data || {};
   let id = ed.deck_id || ed.document_id;
   if (!id) {
-    const r = await api('GET', `/api/v3/threads/${tid}/decks?limit=200`).catch(() => null);
-    id = lineDocument(message, (r && r.items) || []);
+    id = lineDocument(message, /** @type {Parameters<typeof lineDocument>[1]} */ ((await readWorksRail(tid)) || []));
   }
   if (id) openDocumentsScreen(tid, `t${id}`);
 });

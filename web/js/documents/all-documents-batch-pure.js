@@ -1,7 +1,7 @@
 // @ts-check
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { fileable, integer, isReading, presentItems } from './all-documents-basics-pure.js';
+import { fileable, integer, isFiledItem, isReading, presentItems } from './all-documents-basics-pure.js';
 
 /** @typedef {import('./all-documents-basics-pure.js').DocItem} DocItem */
 /**
@@ -25,7 +25,7 @@ export function batchActions(view, chosenList) {
   if (view === 'archives') return [{ cle: 'restaurer', libelle: tp('dt.restore_all') }];
   const out = [];
   if (xs.some(fileable)) out.push({ cle: 'ranger', libelle: tp('docs.dismiss') });
-  if (xs.some((i) => i.state === 'filed')) out.push({ cle: 'deranger', libelle: tp('dt.put_back') });
+  if (xs.some(isFiledItem)) out.push({ cle: 'deranger', libelle: tp('dt.put_back') });
   out.push({ cle: 'nouveau', libelle: tp('dt.mark_new') });
   const reclassifiable = xs.filter((i) => isReading(i.nature));
   if (reclassifiable.some((i) => i.audience !== 'agents')) out.push({ cle: 'note', libelle: tp('dt.is_note') });
@@ -42,7 +42,7 @@ export function batchActions(view, chosenList) {
 export function actionTargets(key, chosenList) {
   const xs = presentItems(chosenList);
   if (key === 'ranger') return xs.filter(fileable);
-  if (key === 'deranger') return xs.filter((i) => i.state === 'filed');
+  if (key === 'deranger') return xs.filter(isFiledItem);
   if (key === 'note') return xs.filter((i) => isReading(i.nature) && i.audience !== 'agents');
   if (key === 'pour_moi') return xs.filter((i) => isReading(i.nature) && i.audience === 'agents');
   if (key === 'archiver') return xs.filter((i) => !i.archived_at);

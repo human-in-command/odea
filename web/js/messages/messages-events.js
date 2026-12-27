@@ -23,7 +23,8 @@ import { getCurrentUser } from '../shell/state.js';
  * @typedef {{ key?: string | null, archived_at?: string | null, state?: string | null,
  *   comment?: string | null, to_review?: number | string | null, blocks?: number | string | null,
  *   audience?: string | null, question?: string | null,
- *   human_state?: { state?: string | null, comment?: string | null } | null }} ThreadDocLineView
+ *   human_state?: { state?: string | null, comment?: string | null } | null,
+ *   reader?: unknown, answered?: boolean | null }} ThreadDocLineView
  */
 
 /**
@@ -91,7 +92,7 @@ function pillStatusKey(docState) {
   if (!docState) return 'actif';
   if (docState.settled) return `regle:${docState.label}`;
   if (docState.filesFollowed) return 'discret:fichiers';
-  return `actif:${docState.nature || ''}`;
+  return `actif:${docState.nature || ''}:${docState.label || ''}`;
 }
 
 /**
@@ -210,12 +211,13 @@ function pillLink(m, detailButton) {
  */
 function eventSigns(m, level, docState) {
   const eventNature = (level && level.nature) || (payload(m).nature) || (docState && docState.nature) || null;
+  const said = docState && docState.label;
   const signDecide = eventNature
     ? eventNature !== 'read'
     : threadLineSign(m) === tp('msg.to_decide');
-  const textSign = eventNature
+  const textSign = said || (eventNature
     ? (eventNature === 'read' ? tp('msg.to_read') : tp('msg.to_decide'))
-    : threadLineSign(m);
+    : threadLineSign(m));
   const eventRound = (level && level.round) || (Number(payload(m).round) > 1 ? Number(payload(m).round) : null);
   const roundBadge = eventRound
     ? h('span', { class: 'doc-sign round', text: tp('docs.round_n', { n: eventRound }) })
@@ -283,7 +285,7 @@ function levelPillEl(p) {
 function discreetPillEl(p) {
   const { m, r, docState } = p;
   const threadSign = threadLineSign(m);
-  const discreetSign = docState && docState.settled
+  const discreetSign = docState && docState.label
     ? { cls: docState.classe, texte: docState.label }
     : { cls: threadSign === tp('msg.to_decide') ? 'trancher' : 'lire',
       texte: threadSign };
