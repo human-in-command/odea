@@ -62,6 +62,14 @@ test('how full a subscription is', () => {
   assert.equal(accountFilling(VIEW, 'google'), null);
   assert.equal(accountFilling(VIEW, 'cursor'), null);
   assert.equal(accountFilling(null, 'zai'), null);
+
+  const multi = {
+    accounts: [
+      { id: 10, provider: 'anthropic', filling: 20, trend_24h: 2, history: [18, 20] },
+    ],
+  };
+  assert.deepEqual(accountFilling(multi, 10, 'anthropic'), { filling: 20, trend: '↗ +2', history: [18, 20] });
+  assert.equal(accountFilling(multi, 11, 'anthropic'), null);
 });
 
 test('the trend says nothing without a reference point', () => {

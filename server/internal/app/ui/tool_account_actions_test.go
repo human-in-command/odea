@@ -26,7 +26,8 @@ type stubToolAccountUIRepo struct {
 	lastChoiceState    string
 	lastPreferredTool  string
 	lastBillingParams  uiports.SetToolAccountBillingTierParams
-	lastSuspendedParam uiports.SetProviderSuspendedParams
+	lastSuspendedParam uiports.SetToolAccountSuspendedParams
+	suspendedParams    []uiports.SetToolAccountSuspendedParams
 }
 
 func (s *stubToolAccountUIRepo) GetToolAccountKeyAndProvider(_ context.Context, accountID, ownerUserID int64) (string, string, error) {
@@ -97,8 +98,9 @@ func (s *stubToolAccountUIRepo) SetToolAccountBillingTier(_ context.Context, par
 	return s.billingRes, nil
 }
 
-func (s *stubToolAccountUIRepo) SetProviderSuspendedChoice(_ context.Context, params uiports.SetProviderSuspendedParams) error {
+func (s *stubToolAccountUIRepo) SetToolAccountSuspendedChoice(_ context.Context, params uiports.SetToolAccountSuspendedParams) error {
 	s.lastSuspendedParam = params
+	s.suspendedParams = append(s.suspendedParams, params)
 	return nil
 }
 
@@ -245,8 +247,47 @@ func TestUIServiceBillingTierAndSuspended(t *testing.T) {
 		assertRefusalStatus(t, err, http.StatusUnprocessableEntity)
 	}
 	suspRes, err := svc.SetToolAccountSuspended(context.Background(), actor, 10, boolPtr(true))
-	if err != nil || !suspRes.Suspended || suspRes.Provider != "openai" || repo.lastSuspendedParam.State != "confirmed" {
+	if err != nil || !suspRes.Suspended || suspRes.AccountID != 10 || suspRes.Provider != "openai" ||
+		repo.lastSuspendedParam.AccountID != 10 || repo.lastSuspendedParam.State != "confirmed" {
 		t.Fatalf("SetToolAccountSuspended = (%+v, %v), param=%+v", suspRes, err, repo.lastSuspendedParam)
+	}
+}
+
+func TestUIServiceSetToolAccountSuspendedTargetsSingleSubscription(t *testing.T) {
+	now := time.Date(2026, 12, 14, 5, 0, 0, 0, time.UTC)
+	repo := &stubToolAccountUIRepo{
+		accounts: map[int64]domain.ToolAccount{
+			10: {ID: 10, OwnerUserID: 7, Provider: "anthropic", Label: "Claude Max", Key: "k10"},
+			11: {ID: 11, OwnerUserID: 7, Provider: "anthropic", Label: "Anthropic API", Key: "k11"},
+			12: {ID: 12, OwnerUserID: 7, Provider: "anthropic", Label: "Anthropic Alt", Key: "k12"},
+		},
+	}
+	svc := NewService(Stores{ToolAccountActions: repo, ToolAccountPrefs: repo}, ports.NewFakeClock(now), "test")
+	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "alice"}
+
+	resA, err := svc.SetToolAccountSuspended(context.Background(), actor, 10, boolPtr(true))
+	if err != nil || resA.AccountID != 10 || !resA.Suspended || resA.Provider != "anthropic" {
+		t.Fatalf("suspend A = (%+v, %v)", resA, err)
+	}
+	if _, err := svc.SetToolAccountSuspended(context.Background(), actor, 10, boolPtr(false)); err != nil {
+		t.Fatalf("resume A: %v", err)
+	}
+	resB, err := svc.SetToolAccountSuspended(context.Background(), actor, 11, boolPtr(true))
+	if err != nil || resB.AccountID != 11 || !resB.Suspended || resB.Provider != "anthropic" {
+		t.Fatalf("suspend B = (%+v, %v)", resB, err)
+	}
+	if len(repo.suspendedParams) != 3 {
+		t.Fatalf("expected 3 writes, got %d", len(repo.suspendedParams))
+	}
+	want := []struct {
+		id    int64
+		state string
+	}{{10, "confirmed"}, {10, "excluded"}, {11, "confirmed"}}
+	for i, w := range want {
+		got := repo.suspendedParams[i]
+		if got.AccountID != w.id || got.State != w.state || got.OwnerUserID != 7 || got.DecidedBy != "alice" {
+			t.Fatalf("write[%d] = %+v, want id=%d state=%s", i, got, w.id, w.state)
+		}
 	}
 }
 

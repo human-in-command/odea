@@ -97,10 +97,31 @@ func (b *arbitrationBoard) automaticPick(rank int) (*domain.ArbitrationChoice, s
 // candidates evaluates every model of a level; choice is the one it gives, nil
 // when none of them does.
 func (b *arbitrationBoard) candidates(rank int, choice *domain.ArbitrationChoice) []domain.LevelCandidate {
-	return b.arb.EvaluateLevelCandidates(
-		b.catalog, b.choices, b.overrides, b.accounts, rank, choice,
-		func(tool, modelID string) bool { return offersModel(b.models, tool, modelID) },
+	catalog := b.catalog
+	if b.hasSubscriptionBoard() {
+		catalog = domain.ExpandCatalogForAccounts(catalog, b.toolAccounts)
+	}
+	return b.arb.EvaluateLevelCandidatesWithCatalog(
+		catalog, b.choices, b.overrides, b.accounts, rank, choice,
+		func(m domain.AvailableModel) bool { return offersModelForCandidate(b.models, m) },
 	)
+}
+
+func (b *arbitrationBoard) hasSubscriptionBoard() bool {
+	if len(b.quotasByKey) > 0 {
+		return true
+	}
+	for k := range b.accounts {
+		if strings.HasPrefix(k, "account:") {
+			return true
+		}
+	}
+	for _, m := range b.models {
+		if m.ToolAccountID > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) arbitrateForRank(ctx context.Context, ownerUserID int64, rank int, installations []domain.Installation, project domain.ProjectMarks, kind string, exclude []domain.TriedAttempt) (*domain.ArbitrationChoice, error) {
@@ -187,13 +208,22 @@ func (s *Service) recordArbitration(ctx context.Context, ownerUserID int64, rank
 	}
 }
 
-// offersModel reports whether models holds modelID for tool, whatever the
-// effort suffix the machine declares it with.
-func offersModel(models []domain.AvailableModel, tool, modelID string) bool {
-	want := strings.ReplaceAll(domain.BareModelID(modelID), ".", "-")
+// offersModelForCandidate reports whether models holds cand for its tool and
+// subscription, whatever the effort suffix the machine declares it with.
+func offersModelForCandidate(models []domain.AvailableModel, cand domain.AvailableModel) bool {
+	want := strings.ReplaceAll(domain.BareModelID(cand.ID), ".", "-")
 	for _, m := range models {
+		if !strings.EqualFold(m.Tool, cand.Tool) {
+			continue
+		}
+		if cand.ToolAccountID > 0 && m.ToolAccountID > 0 && m.ToolAccountID != cand.ToolAccountID {
+			continue
+		}
+		if cand.ToolAccountID > 0 && m.ToolAccountID == 0 && !strings.EqualFold(m.Account, cand.Account) {
+			continue
+		}
 		have := strings.ReplaceAll(domain.BareModelID(m.ID), ".", "-")
-		if strings.EqualFold(m.Tool, tool) && (have == want || strings.HasPrefix(have, want+"-")) {
+		if have == want || strings.HasPrefix(have, want+"-") {
 			return true
 		}
 	}

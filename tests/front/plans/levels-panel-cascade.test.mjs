@@ -206,6 +206,61 @@ test('buildLevelsCascade degrades gracefully when additive backend fields are ab
   ]);
   assert.equal(grouped.length, 1);
   assert.deepEqual(grouped[0].extraModels, ['B', 'C']);
+
+  const split = groupCandidatesByProvider([
+    { provider: 'anthropic', accountId: 10, reason: 'runner_up', eligible: true, model: 'Sonnet' },
+    { provider: 'anthropic', accountId: 10, reason: 'runner_up', eligible: true, model: 'Haiku' },
+    { provider: 'anthropic', accountId: 11, reason: 'runner_up', eligible: true, model: 'Sonnet' },
+  ]);
+  assert.equal(split.length, 2);
+  assert.equal(split[0].accountId, 10);
+  assert.deepEqual(split[0].extraModels, ['Haiku']);
+  assert.equal(split[1].accountId, 11);
+  assert.deepEqual(split[1].extraModels, []);
+  setAppLanguage('fr');
+});
+
+test('buildLevelsCascade isolates sibling subscriptions of the same provider by account_id', () => {
+  setAppLanguage('en');
+  const view = {
+    levels: [
+      {
+        rank: 20,
+        reason: 'best_quota',
+        chosen: { tool: 'claude-code', model: 'claude-sonnet-5-5', effort: '', provider: 'anthropic', account_id: 11, rank: 20 },
+        candidates: [
+          { tool: 'claude-code', model: 'claude-sonnet-5-5', effort: '', provider: 'anthropic', account_id: 11, billing_tier: 'paid', selected: true, eligible: true, reason: 'best_quota', filling: 25, pace: 0.7 },
+          { tool: 'claude-code', model: 'claude-sonnet-5-5', effort: '', provider: 'anthropic', account_id: 12, billing_tier: 'paid', selected: false, eligible: true, reason: 'runner_up', filling: 60, pace: 0.4 },
+          { tool: 'claude-code', model: 'claude-sonnet-5-5', effort: '', provider: 'anthropic', account_id: 10, billing_tier: 'free', selected: false, eligible: false, reason: 'quota_paused', retry_at: '2026-12-14T12:15:00Z', retry_attempt: 1, filling: null, pace: null },
+        ],
+      },
+    ],
+    accounts: [
+      { id: 10, provider: 'anthropic', label: 'Free Key', billing_tier: 'free', retry_at: '2026-12-14T12:15:00Z', retry_attempt: 1 },
+      { id: 11, provider: 'anthropic', label: 'Claude Max', billing_tier: 'paid', filling: 25, pace: 0.7 },
+      { id: 12, provider: 'anthropic', label: 'Team Plan', billing_tier: 'paid', filling: 60, pace: 0.4 },
+    ],
+  };
+  const names = new Map([[10, 'Claude · Free Key'], [11, 'Claude · Claude Max'], [12, 'Claude · Team Plan']]);
+  const quotaAccounts = [
+    { id: 10, provider: 'anthropic', billing_tier: 'free', retry_at: '2026-12-14T12:15:00Z', usage_24h: { tokens: 5_000_000 } },
+    { id: 11, provider: 'anthropic', billing_tier: 'paid', usage_24h: { tokens: 1_000_000 } },
+    { id: 12, provider: 'anthropic', billing_tier: 'paid' },
+  ];
+
+  const items = buildLevelsCascade(view, names, quotaAccounts, NOW);
+  const std = items.find((i) => i.rank === 20);
+  assert.equal(std.active.length, 2);
+  assert.equal(std.active[0].accountId, 11);
+  assert.equal(std.active[0].accountTitle, 'Claude · Claude Max');
+  assert.equal(std.active[0].retry, null);
+  assert.equal(std.active[1].accountId, 12);
+  assert.equal(std.active[1].accountTitle, 'Claude · Team Plan');
+  assert.equal(std.active[1].retry, null);
+  assert.equal(std.excluded.length, 1);
+  assert.equal(std.excluded[0].accountId, 10);
+  assert.equal(std.excluded[0].accountTitle, 'Claude · Free Key');
+  assert.equal(std.excluded[0].why.badge, '↻ in 15 min');
   setAppLanguage('fr');
 });
 

@@ -142,6 +142,7 @@ type modelSelectionCandidateJSON struct {
 	Tool        string   `json:"tool"`
 	ModelID     string   `json:"model_id"`
 	Provider    string   `json:"provider"`
+	AccountID   int64    `json:"account_id,omitempty"`
 	Rank        int      `json:"rank"`
 	DefaultRank int      `json:"default_rank"`
 	ServesRanks []int    `json:"serves_ranks"`
@@ -154,12 +155,13 @@ type modelSelectionCandidateJSON struct {
 }
 
 type modelSelectionChoiceJSON struct {
-	Model    string   `json:"model"`
-	Effort   string   `json:"effort"`
-	Tool     string   `json:"tool"`
-	Provider string   `json:"provider"`
-	Rank     int      `json:"rank"`
-	Filling  *float64 `json:"filling"`
+	Model     string   `json:"model"`
+	Effort    string   `json:"effort"`
+	Tool      string   `json:"tool"`
+	Provider  string   `json:"provider"`
+	AccountID int64    `json:"account_id,omitempty"`
+	Rank      int      `json:"rank"`
+	Filling   *float64 `json:"filling"`
 }
 
 type modelSelectionFallbackJSON struct {
@@ -168,6 +170,7 @@ type modelSelectionFallbackJSON struct {
 	Tool        string                `json:"tool"`
 	ToolAccount string                `json:"tool_account"`
 	Provider    string                `json:"provider"`
+	AccountID   int64                 `json:"account_id,omitempty"`
 	Rank        int                   `json:"rank"`
 	Slug        string                `json:"slug"`
 	Role        domain.CognitiveLevel `json:"role"`
@@ -199,6 +202,7 @@ func renderModelSelectionLevelEntry(lv orchestrationapp.ModelSelectionLevelView)
 			Tool:        c.Tool,
 			ModelID:     c.ModelID,
 			Provider:    c.Provider,
+			AccountID:   c.ToolAccountID,
 			Rank:        c.Rank,
 			DefaultRank: c.DefaultRank,
 			ServesRanks: c.ServesRanks,
@@ -229,12 +233,13 @@ func renderModelSelectionLevelEntry(lv orchestrationapp.ModelSelectionLevelView)
 		entry.ToolAccount = &account
 		entry.Filling = httpx.OptPtr(lv.Choice.Filling)
 		entry.Choice = &modelSelectionChoiceJSON{
-			Model:    model,
-			Effort:   effort,
-			Tool:     tool,
-			Provider: account,
-			Rank:     lv.Choice.Model.Rank,
-			Filling:  lv.Choice.Filling,
+			Model:     model,
+			Effort:    effort,
+			Tool:      tool,
+			Provider:  account,
+			AccountID: lv.Choice.Model.ToolAccountID,
+			Rank:      lv.Choice.Model.Rank,
+			Filling:   lv.Choice.Filling,
 		}
 	}
 	if lv.Fallback != nil {
@@ -245,6 +250,7 @@ func renderModelSelectionLevelEntry(lv orchestrationapp.ModelSelectionLevelView)
 			Tool:        lv.Fallback.Model.Tool,
 			ToolAccount: lv.Fallback.Model.Account,
 			Provider:    lv.Fallback.Model.Account,
+			AccountID:   lv.Fallback.Model.ToolAccountID,
 			Rank:        lv.Fallback.Model.Rank,
 			Slug:        fbRole,
 			Role:        domain.CognitiveLevel(fbRole),

@@ -120,14 +120,19 @@ export function mergeQuotaTelemetry(accounts, quotaAccounts) {
   if (!Array.isArray(quotaAccounts) || !quotaAccounts.length) return list;
   const byId = new Map();
   const byProvider = new Map();
+  const providersWithIds = new Set();
   for (const q of quotaAccounts) {
     if (!q) continue;
-    if (q.id != null) byId.set(q.id, q);
+    if (q.id != null) {
+      byId.set(q.id, q);
+      if (q.provider) providersWithIds.add(q.provider);
+    }
     if (q.provider && !byProvider.has(q.provider)) byProvider.set(q.provider, q);
   }
   return list.map((acc) => {
     if (!acc) return acc;
-    const src = (acc.id != null && byId.get(acc.id)) || byProvider.get(acc.provider);
+    const src = (acc.id != null && byId.get(acc.id))
+      || (acc.id == null || !providersWithIds.has(acc.provider) ? byProvider.get(acc.provider) : null);
     if (!src) return acc;
     return {
       ...acc,
@@ -138,6 +143,24 @@ export function mergeQuotaTelemetry(accounts, quotaAccounts) {
       usage_7d: acc.usage_7d ?? src.usage_7d ?? null,
     };
   });
+}
+
+/**
+ * @template {SubscriptionAccount} T
+ * @param {T[]|null|undefined} accounts
+ * @param {LevelsPanelView|null|undefined} view
+ * @returns {T|null}
+ */
+export function resolveNextLaunchAccount(accounts, view) {
+  const list = Array.isArray(accounts) ? accounts : [];
+  if (list.length <= 1) return null;
+  const launch = view && view.next_launch;
+  if (!launch) return null;
+  if (launch.account_id != null && launch.account_id > 0) {
+    return list.find((c) => c && c.id === launch.account_id) || null;
+  }
+  if (!launch.provider) return null;
+  return list.find((c) => c && c.provider === launch.provider) || null;
 }
 
 /**

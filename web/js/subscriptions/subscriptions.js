@@ -41,6 +41,7 @@ import {
   mergeQuotaTelemetry,
   noMeterRestLine,
   readBoolPref,
+  resolveNextLaunchAccount,
   usageSparklineModel,
   writeBoolPref,
 } from './subscriptions-view-pure.js';
@@ -175,6 +176,8 @@ function restingGaugeBlock(c, primaryInfo, live) {
 function restingCard(c, all, view, { isLocalRow = false, onSelect } = {}) {
   const nowMs = Date.now();
   const selected = selectedAccountId === c.id;
+  const nextAccount = resolveNextLaunchAccount(all, asLevelsView(view));
+  const isNext = !!(nextAccount && nextAccount.id === c.id);
   const primaryInfo = accountPools(c);
   const live = accountLiveUsage(c, nowMs);
   const badges = accountHealthBadges(c, nowMs, primaryInfo);
@@ -190,6 +193,7 @@ function restingCard(c, all, view, { isLocalRow = false, onSelect } = {}) {
     id: subscriptionCardId(c.id),
     type: 'button',
     class: `card cp sp-card${isLocalRow ? ' is-local-row' : ''}${selected ? ' is-selected' : ''}${c.suspended === true ? ' is-suspended' : ''}${hasErr ? ' has-alert' : ''}`,
+    dataset: isNext ? { nextLaunch: 'true' } : undefined,
     'aria-pressed': selected ? 'true' : 'false',
     'aria-label': `${name} — ${tp('abonnements.drawer_aria', { compte: name })}`,
     onclick: () => onSelect?.(c.id),
@@ -317,9 +321,8 @@ function levelSummaryTable(accounts, view, onPickAccount) {
  * @param {PanelView | null} view
  */
 function nextLaunch(accounts, view) {
-  const launch = view && view.next_launch;
-  const next = launch && accounts.find((c) => c.provider === launch.provider);
-  return next && new Set(accounts.map((c) => c.provider)).size > 1
+  const next = resolveNextLaunchAccount(accounts, asLevelsView(view));
+  return next
     ? h('p', { class: 'sp-next', title: tp('abonnements.next_tip') }, tp('abonnements.next'), h('b', { text: cardName(next, accounts) })) : null;
 }
 

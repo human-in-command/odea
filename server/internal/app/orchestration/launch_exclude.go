@@ -101,7 +101,11 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 		activeByAccount = domain.CountActiveSessionsByAccount(openSessions)
 	}
 	b.arb.LocalUnavailable = domain.LocalUnavailableOf(installations, accounts, activeByAccount)
-	b.catalog = domain.ExpandLocalGridModels(domain.ModelsFor(installations), accounts)
+	b.catalog = domain.ExpandCatalogForInstallations(
+		domain.ExpandLocalGridModels(domain.ModelsFor(installations), accounts),
+		installations,
+		accounts,
+	)
 	// The known installations go in unfiltered: filtering suspended ones here
 	// first would leave an empty list that no longer says whether any
 	// installation was known at all (#732).

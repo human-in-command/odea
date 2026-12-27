@@ -160,11 +160,12 @@ type levelsPanelLevelJSON struct {
 }
 
 type levelsPanelChoiceJSON struct {
-	Tool     string `json:"tool"`
-	Model    string `json:"model"`
-	Effort   string `json:"effort"`
-	Provider string `json:"provider"`
-	Rank     int    `json:"rank"`
+	Tool      string `json:"tool"`
+	Model     string `json:"model"`
+	Effort    string `json:"effort"`
+	Provider  string `json:"provider"`
+	AccountID int64  `json:"account_id,omitempty"`
+	Rank      int    `json:"rank"`
 }
 
 type levelsPanelCandidateJSON struct {
@@ -172,6 +173,7 @@ type levelsPanelCandidateJSON struct {
 	Model        string             `json:"model"`
 	Effort       string             `json:"effort"`
 	Provider     string             `json:"provider"`
+	AccountID    int64              `json:"account_id,omitempty"`
 	BillingTier  domain.BillingTier `json:"billing_tier"`
 	Selected     bool               `json:"selected"`
 	Eligible     bool               `json:"eligible"`
@@ -186,7 +188,7 @@ type levelsPanelCandidateJSON struct {
 }
 
 type levelsPanelAccountJSON struct {
-	// One of the accounts of the provider; what is set on it holds for all.
+	// The subscription's tool account ID.
 	ID          int64                  `json:"id"`
 	Provider    string                 `json:"provider"`
 	Label       string                 `json:"label"`
@@ -268,8 +270,9 @@ type levelsPanelModelJSON struct {
 }
 
 type levelsPanelNextLaunchJSON struct {
-	Level    domain.CognitiveLevel `json:"level"`
-	Provider string                `json:"provider"`
+	Level     domain.CognitiveLevel `json:"level"`
+	Provider  string                `json:"provider"`
+	AccountID int64                 `json:"account_id,omitempty"`
 }
 
 func levelsPanelLevelsJSON(view orchestrationapp.LevelsPanelView) []levelsPanelLevelJSON {
@@ -278,11 +281,12 @@ func levelsPanelLevelsJSON(view orchestrationapp.LevelsPanelView) []levelsPanelL
 		var chosen *levelsPanelChoiceJSON
 		if c := lv.Chosen; c != nil {
 			chosen = &levelsPanelChoiceJSON{
-				Tool:     c.Tool,
-				Model:    c.Model,
-				Effort:   c.Effort,
-				Provider: c.Provider,
-				Rank:     c.Rank,
+				Tool:      c.Tool,
+				Model:     c.Model,
+				Effort:    c.Effort,
+				Provider:  c.Provider,
+				AccountID: c.AccountID,
+				Rank:      c.Rank,
 			}
 		}
 		candidates := make([]levelsPanelCandidateJSON, 0, len(lv.Candidates))
@@ -292,6 +296,7 @@ func levelsPanelLevelsJSON(view orchestrationapp.LevelsPanelView) []levelsPanelL
 				Model:        c.ModelID,
 				Effort:       c.Effort,
 				Provider:     c.Provider,
+				AccountID:    c.ToolAccountID,
 				BillingTier:  c.BillingTier,
 				Selected:     c.Selected,
 				Eligible:     c.Eligible,
@@ -433,7 +438,11 @@ func levelsPanelModelsJSON(view orchestrationapp.LevelsPanelView) []levelsPanelM
 func levelsPanelToJSON(view orchestrationapp.LevelsPanelView, visible func(sessionID *int64) bool, unread []apiv3.UnreadPart) levelsPanelJSON {
 	var nextLaunch *levelsPanelNextLaunchJSON
 	if n := view.NextLaunch; n != nil {
-		nextLaunch = &levelsPanelNextLaunchJSON{Level: domain.CognitiveLevel(n.Level), Provider: n.Provider}
+		nextLaunch = &levelsPanelNextLaunchJSON{
+			Level:     domain.CognitiveLevel(n.Level),
+			Provider:  n.Provider,
+			AccountID: n.AccountID,
+		}
 	}
 
 	choices := make([]levelsPanelChoiceItemJSON, 0, len(view.Choices))

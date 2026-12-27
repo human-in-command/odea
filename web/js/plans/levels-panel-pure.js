@@ -6,6 +6,7 @@
  * @property {Array.<LevelsPanelLevel>} [levels]
  * @property {Array.<LevelsPanelHandoff>} [handoffs]
  * @property {Array.<LevelsPanelLaunch>} [launches]
+ * @property {{level?: string, provider?: string, account_id?: number}|null} [next_launch]
  */
 
 /**
@@ -111,7 +112,10 @@ export function trendText(delta) {
  */
 export function accountFilling(view, id, provider = null) {
   const accounts = (view && view.accounts) || [];
-  const a = accounts.find((x) => x.id === id) || accounts.find((x) => x.provider === (provider || id));
+  const byId = typeof id === 'number' ? accounts.find((x) => x.id === id) : undefined;
+  const prov = provider || (typeof id === 'string' ? id : null);
+  const hasIdsForProv = prov != null && accounts.some((x) => x.provider === prov && x.id != null);
+  const a = byId || (!hasIdsForProv && prov != null ? accounts.find((x) => x.provider === prov) : undefined);
   if (!a) return null;
   const history = a.history || [];
   if (history.filter((v) => v != null).length < 2) return null;

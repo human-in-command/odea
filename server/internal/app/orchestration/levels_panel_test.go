@@ -146,27 +146,28 @@ func TestLevelsPanelAccountBillingTier(t *testing.T) {
 	b.toolAccounts[1].BillingTier = domain.BillingTierLocal
 	b.toolAccounts[2].BillingTier = domain.BillingTierPaid
 	b.toolAccounts[2].BillingTierOverride = domain.BillingTierFree
-	// Two accounts of one provider, an old paid one first: the panel shows the tier
-	// arbitration orders on, the provider's best, not the first account found.
+	// Two accounts of one provider carry their own billing tier independently:
+	// each subscription gets its own line on the panel (#2323).
 	b.toolAccounts = append(b.toolAccounts,
 		domain.ToolAccount{ID: 31, Provider: "duo", Label: "Duo old"},
 		domain.ToolAccount{ID: 32, Provider: "duo", Label: "Duo free", BillingTier: domain.BillingTierFree},
 	)
 	b.models = append(b.models, domain.AvailableModel{ID: "m-duo", Rank: domain.StandardRank, Account: "duo", Tool: "opencode"})
 
-	tiers := map[string]domain.BillingTier{}
+	tiersByID := map[int64]domain.BillingTier{}
 	for _, a := range b.panelAccounts(nil) {
-		tiers[a.Provider] = a.BillingTier
+		tiersByID[a.ID] = a.BillingTier
 	}
-	want := map[string]domain.BillingTier{
-		"anthropic": domain.BillingTierPaid,  // no tier recorded
-		"google":    domain.BillingTierLocal, // local endpoints stay local
-		"zai":       domain.BillingTierFree,  // the override wins over the detected paid tier
-		"duo":       domain.BillingTierFree,  // the provider's best account tier
+	want := map[int64]domain.BillingTier{
+		1:  domain.BillingTierPaid,  // anthropic: no tier recorded
+		2:  domain.BillingTierLocal, // google: local endpoints stay local
+		3:  domain.BillingTierFree,  // zai: override wins over detected paid tier
+		31: domain.BillingTierPaid,  // duo old: keeps its own paid tier
+		32: domain.BillingTierFree,  // duo free: keeps its own free tier
 	}
-	for prov, w := range want {
-		if tiers[prov] != w {
-			t.Fatalf("account %s billing tier = %q, want %q", prov, tiers[prov], w)
+	for id, w := range want {
+		if tiersByID[id] != w {
+			t.Fatalf("account %d billing tier = %q, want %q", id, tiersByID[id], w)
 		}
 	}
 }

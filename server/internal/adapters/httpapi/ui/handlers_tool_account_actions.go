@@ -207,13 +207,11 @@ func (h *Handler) handleUISetToolAccountBillingTier(w http.ResponseWriter, r *ht
 	})
 }
 
-// handleUISetToolAccountSuspended suspends or resumes the subscription of an account's
-// provider: the choice is written on every account of the owner for that provider, and
-// each account is then judged on its own mark (domain.ReadSuspensions). A suspended
-// provider is never chosen, neither by arbitration
-// nor by an explicit tool or model, and its open sessions move elsewhere as messages
-// reach them. Suspending again a provider already suspended changes nothing: a
-// suspension made before sessions were switched keeps leaving them alone. No end date.
+// handleUISetToolAccountSuspended suspends or resumes a single subscription:
+// the choice is written only on that tool account without affecting sibling
+// subscriptions of the same provider, and each account is judged on its own
+// mark (domain.ReadSuspensions). Suspending an already-suspended account
+// leaves an earlier pre-switching mark intact. No end date.
 func (h *Handler) handleUISetToolAccountSuspended(w http.ResponseWriter, r *http.Request) {
 	actor, accountID, ok := h.requireToolAccountUI(w, r)
 	if !ok {

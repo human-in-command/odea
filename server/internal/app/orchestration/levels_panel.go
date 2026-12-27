@@ -19,11 +19,12 @@ const (
 )
 
 type LevelsPanelChoice struct {
-	Tool     string
-	Model    string
-	Effort   string
-	Provider string
-	Rank     int
+	Tool      string
+	Model     string
+	Effort    string
+	Provider  string
+	AccountID int64
+	Rank      int
 }
 
 // LevelsPanelCandidate is one model of a level, and why it is or is not picked.
@@ -49,7 +50,7 @@ type LevelsPanelLevel struct {
 // LevelsPanelAccount is one subscription and how full it is. Order is its place
 // when a model is picked, 0 when it is never picked.
 type LevelsPanelAccount struct {
-	// ID is one of the accounts of the provider: what is set on it holds for all.
+	// ID is the subscription's tool account ID.
 	ID       int64
 	Provider string
 	Label    string
@@ -77,8 +78,9 @@ type LevelsPanelAccount struct {
 // LevelsPanelNextLaunch is the subscription the next launch goes to, at the level of a
 // launch that names none.
 type LevelsPanelNextLaunch struct {
-	Level    string
-	Provider string
+	Level     string
+	Provider  string
+	AccountID int64
 }
 
 type LevelsPanelView struct {
@@ -149,8 +151,9 @@ func (s *Service) GetLevelsPanel(ctx context.Context, actor domain.Actor, kind d
 	}
 	if next, _ := boardFor(domain.StandardRank).automaticPick(domain.StandardRank); next != nil {
 		view.NextLaunch = &LevelsPanelNextLaunch{
-			Level:    domain.LevelRoles[domain.StandardRank],
-			Provider: next.Model.Account,
+			Level:     domain.LevelRoles[domain.StandardRank],
+			Provider:  next.Model.Account,
+			AccountID: next.Model.ToolAccountID,
 		}
 	}
 
@@ -195,22 +198,26 @@ func (b *arbitrationBoard) panelLevel(rank int) LevelsPanelLevel {
 			chosenRank = rank
 		}
 		out.Chosen = &LevelsPanelChoice{
-			Tool:     selected.Model.Tool,
-			Model:    selected.Model.ID,
-			Effort:   selected.Model.Effort,
-			Provider: selected.Model.Account,
-			Rank:     chosenRank,
+			Tool:      selected.Model.Tool,
+			Model:     selected.Model.ID,
+			Effort:    selected.Model.Effort,
+			Provider:  selected.Model.Account,
+			AccountID: selected.Model.ToolAccountID,
+			Rank:      chosenRank,
 		}
 		if reason == "fallback" {
 			won = nil
 		}
 	}
 	tiers := domain.BillingTiersOf(b.toolAccounts)
-	backoffs := activeBackoffsByProvider(b.toolAccounts, b.now)
+	backoffs := activeBackoffsBySubscription(b.toolAccounts, b.now)
 	for _, c := range b.candidates(rank, won) {
 		c.Pace = roundedPace(c.Pace)
-		provKey := strings.ToLower(strings.TrimSpace(c.Provider))
-		tier := tiers[provKey]
+		subKey := domain.SubscriptionKey(c.ToolAccountID, c.Provider)
+		tier := tiers[subKey]
+		if tier == "" && c.ToolAccountID == 0 {
+			tier = tiers[strings.ToLower(strings.TrimSpace(c.Provider))]
+		}
 		if tier == "" {
 			tier = domain.BillingTierPaid
 		}
@@ -219,7 +226,7 @@ func (b *arbitrationBoard) panelLevel(rank int) LevelsPanelLevel {
 			Effort:         b.catalogEffort(c.Tool, c.ModelID),
 			BillingTier:    tier,
 		}
-		if bk, ok := backoffs[provKey]; ok {
+		if bk, ok := backoffs[subKey]; ok {
 			t := bk.Until
 			cand.RetryAt = &t
 			cand.RetryAttempt = bk.N
@@ -230,18 +237,22 @@ func (b *arbitrationBoard) panelLevel(rank int) LevelsPanelLevel {
 	return out
 }
 
-func activeBackoffsByProvider(accounts []domain.ToolAccount, now time.Time) map[string]domain.AccountBackoff {
+func activeBackoffsBySubscription(accounts []domain.ToolAccount, now time.Time) map[string]domain.AccountBackoff {
 	out := make(map[string]domain.AccountBackoff)
+	countByProv := make(map[string]int)
+	for _, acc := range accounts {
+		if prov := strings.ToLower(strings.TrimSpace(acc.Provider)); prov != "" {
+			countByProv[prov]++
+		}
+	}
 	for _, acc := range accounts {
 		bk := domain.ActiveAccountBackoff(acc.Capabilities, now)
 		if bk == nil {
 			continue
 		}
+		out[domain.SubscriptionKey(acc.ID, acc.Provider)] = *bk
 		prov := strings.ToLower(strings.TrimSpace(acc.Provider))
-		if prov == "" {
-			continue
-		}
-		if prev, exists := out[prov]; !exists || bk.Until.After(prev.Until) {
+		if prov != "" && countByProv[prov] == 1 {
 			out[prov] = *bk
 		}
 	}
@@ -259,75 +270,62 @@ func (b *arbitrationBoard) catalogEffort(tool, levelID string) string {
 	return ""
 }
 
+func flagForAccount(flags map[string]bool, acc domain.ToolAccount) bool {
+	if flags[domain.SubscriptionKey(acc.ID, acc.Provider)] {
+		return true
+	}
+	return flags[strings.ToLower(strings.TrimSpace(acc.Provider))] || flags[acc.Provider]
+}
+
+func (b *arbitrationBoard) placeKeyFor(acc domain.ToolAccount) string {
+	subKey := domain.SubscriptionKey(acc.ID, acc.Provider)
+	if _, ok := b.accounts[subKey]; ok {
+		return subKey
+	}
+	if acc.ID == 0 || !b.hasSubscriptionBoard() {
+		return acc.Provider
+	}
+	return subKey
+}
+
+func (b *arbitrationBoard) quotasFor(acc domain.ToolAccount) []domain.QuotaWindow {
+	subKey := domain.SubscriptionKey(acc.ID, acc.Provider)
+	if wins, ok := b.quotasByKey[subKey]; ok {
+		return wins
+	}
+	if len(b.quotasByKey) == 0 {
+		return b.quotasByProv[acc.Provider]
+	}
+	return nil
+}
+
+type rankedPanelAccount struct {
+	LevelsPanelAccount
+	place domain.LaunchPlace
+}
+
 // panelAccounts lists the subscriptions arbitration can pick, the next one
 // first, then those the human took out of it.
 func (b *arbitrationBoard) panelAccounts(history []domain.QuotaWindow) []LevelsPanelAccount {
-	providerOf := make(map[int64]string, len(b.toolAccounts))
-	for _, acc := range b.toolAccounts {
-		providerOf[acc.ID] = acc.Provider
-	}
-	measures := make(map[string][]domain.QuotaWindow)
+	measuresByAcc := make(map[int64][]domain.QuotaWindow)
 	for _, q := range history {
-		if prov := providerOf[q.ToolAccountID]; prov != "" {
-			measures[prov] = append(measures[prov], q)
-		}
+		measuresByAcc[q.ToolAccountID] = append(measuresByAcc[q.ToolAccountID], q)
 	}
-	arbitrable := make(map[string]bool)
-	for _, m := range b.models {
-		arbitrable[m.Account] = true
-	}
-	// The panel shows the tier arbitration orders on: the best tier of a provider,
-	// not that of the first account found for it.
-	tiers := domain.BillingTiersOf(b.toolAccounts)
-	backoffs := activeBackoffsByProvider(b.toolAccounts, b.now)
+	arbitrableSub, arbitrableProv := b.arbitrableSubscriptions()
+	backoffs := activeBackoffsBySubscription(b.toolAccounts, b.now)
 
-	type ranked struct {
-		LevelsPanelAccount
-		place domain.LaunchPlace
-	}
-	var rows []ranked
-	seen := make(map[string]bool)
+	var rows []rankedPanelAccount
+	seenID := make(map[int64]bool, len(b.toolAccounts))
+	seenProv := make(map[string]bool)
 	for _, acc := range b.toolAccounts {
-		prov := acc.Provider
-		if seen[prov] || b.arb.Unknown[prov] {
+		if !markAccountSeen(acc, seenID, seenProv) || flagForAccount(b.arb.Unknown, acc) {
 			continue
 		}
-		state := "active"
-		switch {
-		case b.arb.Suspended[prov]:
-			state = "suspended"
-		case b.arb.ManualOnly[prov]:
-			state = "manual_only"
-		case !arbitrable[prov]:
+		state, ok := b.panelAccountState(acc, arbitrableSub, arbitrableProv)
+		if !ok {
 			continue
 		}
-		seen[prov] = true
-		scopes := b.panelScopes(prov)
-		row := ranked{
-			LevelsPanelAccount: LevelsPanelAccount{
-				ID:          acc.ID,
-				Provider:    prov,
-				Label:       acc.Label,
-				State:       state,
-				BillingTier: panelBillingTier(tiers, acc, prov),
-				Filling:     shownFilling(b.accounts[prov].FillingFor(scopes)),
-				Pace:        shownPace(b.accounts[prov].PaceFor(scopes)),
-				History:     fillingHistory(prov, scopes, measures[prov], b.now),
-			},
-			place: b.arb.PlaceOf(prov, scopes, b.accounts),
-		}
-		row.Used, row.ResetsAt = longestWindow(b.quotasByProv[prov], scopes, b.now)
-		if bk, ok := backoffs[strings.ToLower(strings.TrimSpace(prov))]; ok {
-			t := bk.Until
-			row.RetryAt = &t
-			row.RetryAttempt = bk.N
-			row.RetryReason = bk.Reason
-		}
-		if n := len(row.History) - 1 - int(24*time.Hour/levelsPanelStep); n >= 0 && row.History[n] != nil && row.Filling != nil {
-			d := round1(*row.Filling - *row.History[n])
-			row.Trend24h = &d
-		}
-		rows = append(rows, row)
+		rows = append(rows, b.buildPanelAccountRow(acc, state, measuresByAcc[acc.ID], backoffs))
 	}
 
 	sort.SliceStable(rows, func(i, j int) bool {
@@ -347,28 +345,105 @@ func (b *arbitrationBoard) panelAccounts(history []domain.QuotaWindow) []LevelsP
 	return out
 }
 
-// panelBillingTier is the tier the panel shows for a provider: the best tier of
-// the provider among the owner's accounts — what arbitration orders on — falling
-// back to the effective tier of the shown account.
-func panelBillingTier(tiers map[string]domain.BillingTier, acc domain.ToolAccount, provider string) domain.BillingTier {
-	if tier, ok := tiers[strings.ToLower(strings.TrimSpace(provider))]; ok {
-		return tier
+func (b *arbitrationBoard) arbitrableSubscriptions() (map[string]bool, map[string]bool) {
+	bySub := make(map[string]bool)
+	byProv := make(map[string]bool)
+	for _, m := range b.models {
+		if m.ToolAccountID > 0 {
+			bySub[domain.SubscriptionKey(m.ToolAccountID, m.Account)] = true
+		} else {
+			byProv[strings.ToLower(strings.TrimSpace(m.Account))] = true
+		}
 	}
-	return domain.EffectiveAccountBillingTier(acc)
+	return bySub, byProv
 }
 
-// panelScopes are the quota scopes of the model that places a provider best,
+func markAccountSeen(acc domain.ToolAccount, seenID map[int64]bool, seenProv map[string]bool) bool {
+	if acc.ID > 0 {
+		if seenID[acc.ID] {
+			return false
+		}
+		seenID[acc.ID] = true
+		return true
+	}
+	prov := strings.ToLower(strings.TrimSpace(acc.Provider))
+	if seenProv[prov] {
+		return false
+	}
+	seenProv[prov] = true
+	return true
+}
+
+func (b *arbitrationBoard) panelAccountState(acc domain.ToolAccount, arbitrableSub, arbitrableProv map[string]bool) (string, bool) {
+	if flagForAccount(b.arb.Suspended, acc) {
+		return "suspended", true
+	}
+	if flagForAccount(b.arb.ManualOnly, acc) {
+		return "manual_only", true
+	}
+	subKey := domain.SubscriptionKey(acc.ID, acc.Provider)
+	provKey := strings.ToLower(strings.TrimSpace(acc.Provider))
+	if !arbitrableSub[subKey] && !arbitrableProv[provKey] {
+		return "", false
+	}
+	return "active", true
+}
+
+func (b *arbitrationBoard) buildPanelAccountRow(
+	acc domain.ToolAccount,
+	state string,
+	measures []domain.QuotaWindow,
+	backoffs map[string]domain.AccountBackoff,
+) rankedPanelAccount {
+	placeKey := b.placeKeyFor(acc)
+	scopes := b.panelScopes(acc, placeKey)
+	qa := b.accounts[placeKey]
+	row := rankedPanelAccount{
+		LevelsPanelAccount: LevelsPanelAccount{
+			ID:          acc.ID,
+			Provider:    acc.Provider,
+			Label:       acc.Label,
+			State:       state,
+			BillingTier: domain.EffectiveAccountBillingTier(acc),
+			Filling:     shownFilling(qa.FillingFor(scopes)),
+			Pace:        shownPace(qa.PaceFor(scopes)),
+			History:     fillingHistory(acc.Provider, scopes, measures, b.now),
+		},
+		place: b.arb.PlaceOf(placeKey, scopes, b.accounts),
+	}
+	row.Used, row.ResetsAt = longestWindow(b.quotasFor(acc), scopes, b.now)
+	if bk, ok := backoffs[domain.SubscriptionKey(acc.ID, acc.Provider)]; ok {
+		t := bk.Until
+		row.RetryAt = &t
+		row.RetryAttempt = bk.N
+		row.RetryReason = bk.Reason
+	}
+	if n := len(row.History) - 1 - int(24*time.Hour/levelsPanelStep); n >= 0 && row.History[n] != nil && row.Filling != nil {
+		d := round1(*row.Filling - *row.History[n])
+		row.Trend24h = &d
+	}
+	return row
+}
+
+// panelScopes are the quota scopes of the model that places a subscription best,
 // outside the reserved max level: those its line shows.
-func (b *arbitrationBoard) panelScopes(provider string) []string {
+func (b *arbitrationBoard) panelScopes(acc domain.ToolAccount, placeKey string) []string {
 	var best []string
 	var bestPlace domain.LaunchPlace
 	for _, m := range domain.ApplyLevelChoices(domain.ExpandLocalGridModels(b.catalog, b.toolAccounts), b.choices, b.overrides) {
 		lvl := domain.LevelOfRank(m.Rank)
-		if m.Account != provider || lvl == 0 || lvl == domain.MaxRank {
+		if lvl == 0 || lvl == domain.MaxRank {
+			continue
+		}
+		if acc.ID > 0 && m.ToolAccountID > 0 {
+			if m.ToolAccountID != acc.ID {
+				continue
+			}
+		} else if !strings.EqualFold(m.Account, acc.Provider) {
 			continue
 		}
 		scopes := domain.ScopesForModel(m.Tool, m.ID, m.Account)
-		if p := b.arb.PlaceOf(provider, scopes, b.accounts); best == nil || p.Compare(bestPlace) < 0 {
+		if p := b.arb.PlaceOf(placeKey, scopes, b.accounts); best == nil || p.Compare(bestPlace) < 0 {
 			best, bestPlace = scopes, p
 		}
 	}

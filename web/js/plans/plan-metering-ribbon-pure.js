@@ -378,7 +378,7 @@ export function isManualOnlyProvider(cs, manualOnlyIds = null) {
  */
 export function isSuspendedProvider(cs) {
   if (!Array.isArray(cs) || !cs.length) return false;
-  return cs.some((c) => c && c.suspended === true);
+  return cs.every((c) => c && c.suspended === true);
 }
 
 export const ribbonAccounts = filterOrphanAccounts;

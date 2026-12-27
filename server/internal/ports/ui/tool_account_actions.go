@@ -37,24 +37,24 @@ type SetToolAccountBillingTierResult struct {
 	OverrideAt    *time.Time
 }
 
-// SetProviderSuspendedParams carries the inputs for suspending or resuming all
-// tool accounts of a provider owned by a user.
-type SetProviderSuspendedParams struct {
+// SetToolAccountSuspendedParams carries the inputs for suspending or resuming a
+// single tool account owned by a user.
+type SetToolAccountSuspendedParams struct {
 	OwnerUserID int64
-	Provider    string
+	AccountID   int64
 	State       string
 	DecidedAt   time.Time
 	DecidedBy   string
 }
 
-// ToolAccountActionsRepository persists operator alias and provider suspension
-// mutations on tool accounts triggered from /api/v3/ui/tool-accounts/*.
+// ToolAccountActionsRepository persists operator alias and subscription
+// suspension mutations on tool accounts triggered from /api/v3/ui/tool-accounts/*.
 type ToolAccountActionsRepository interface {
 	GetToolAccountKeyAndProvider(ctx context.Context, accountID, ownerUserID int64) (key string, provider string, err error)
 	GetToolAccountProvider(ctx context.Context, accountID, ownerUserID int64) (string, error)
 	AttachToolAccountAlias(ctx context.Context, params AttachToolAccountParams) (machineName string, err error)
 	DetachToolAccountAlias(ctx context.Context, ownerUserID, accountID int64, machine string) error
-	SetProviderSuspendedChoice(ctx context.Context, params SetProviderSuspendedParams) error
+	SetToolAccountSuspendedChoice(ctx context.Context, params SetToolAccountSuspendedParams) error
 }
 
 // ToolAccountPreferencesRepository persists operator choices, preferred tool,

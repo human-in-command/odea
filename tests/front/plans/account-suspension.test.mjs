@@ -6,11 +6,15 @@ import { isSuspendedProvider, orderProvidersByImportance, ribbonKeepsAccount,
          bareSuspendedEntry } from '../../../web/js/plans/plan-metering.js';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
-test('isSuspendedProvider: suspension holds per provider', () => {
+test('isSuspendedProvider: suspension holds per subscription without bleeding onto siblings', () => {
   assert.equal(isSuspendedProvider([{ provider: 'anthropic', suspended: true }]), true);
   assert.equal(isSuspendedProvider([
     { provider: 'openai', suspended: true },
     { provider: 'openai', suspended: false },
+  ]), false);
+  assert.equal(isSuspendedProvider([
+    { provider: 'openai', suspended: true },
+    { provider: 'openai', suspended: true },
   ]), true);
   assert.equal(isSuspendedProvider([{ provider: 'openai' }]), false);
   assert.equal(isSuspendedProvider([]), false);

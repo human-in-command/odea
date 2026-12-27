@@ -17,19 +17,33 @@ func TestLevelsPanelToJSONExposesCascadeAndBackoffMetadata(t *testing.T) {
 
 	view := orchestrationapp.LevelsPanelView{
 		EvaluatedAt: now,
+		NextLaunch: &orchestrationapp.LevelsPanelNextLaunch{
+			Level:     "standard",
+			Provider:  "google",
+			AccountID: 2,
+		},
 		Levels: []orchestrationapp.LevelsPanelLevel{
 			{
 				Rank:   domain.StandardRank,
 				Reason: "best_quota",
+				Chosen: &orchestrationapp.LevelsPanelChoice{
+					Tool:      "gemini",
+					Model:     "gemini-4-neon-medium",
+					Effort:    "medium",
+					Provider:  "google",
+					AccountID: 2,
+					Rank:      domain.StandardRank,
+				},
 				Candidates: []orchestrationapp.LevelsPanelCandidate{
 					{
 						LevelCandidate: domain.LevelCandidate{
-							Tool:     "opencode",
-							ModelID:  "opencode/free-fast",
-							Provider: "opencode",
-							Selected: false,
-							Eligible: false,
-							Reason:   "quota_paused",
+							Tool:          "opencode",
+							ModelID:       "opencode/free-fast",
+							Provider:      "opencode",
+							ToolAccountID: 1,
+							Selected:      false,
+							Eligible:      false,
+							Reason:        "quota_paused",
 						},
 						BillingTier:  domain.BillingTierFree,
 						RetryAt:      &retryAt,
@@ -38,16 +52,17 @@ func TestLevelsPanelToJSONExposesCascadeAndBackoffMetadata(t *testing.T) {
 					},
 					{
 						LevelCandidate: domain.LevelCandidate{
-							Tool:       "gemini",
-							ModelID:    "gemini-4-neon-medium",
-							Provider:   "google",
-							Selected:   true,
-							Eligible:   true,
-							Saturated:  false,
-							Overridden: true,
-							Reason:     "best_quota",
-							Filling:    &filling,
-							Pace:       &pace,
+							Tool:          "gemini",
+							ModelID:       "gemini-4-neon-medium",
+							Provider:      "google",
+							ToolAccountID: 2,
+							Selected:      true,
+							Eligible:      true,
+							Saturated:     false,
+							Overridden:    true,
+							Reason:        "best_quota",
+							Filling:       &filling,
+							Pace:          &pace,
 						},
 						Effort:      "medium",
 						BillingTier: domain.BillingTierPaid,
@@ -70,14 +85,20 @@ func TestLevelsPanelToJSONExposesCascadeAndBackoffMetadata(t *testing.T) {
 	}
 
 	raw := levelsPanelToJSON(view, func(*int64) bool { return true }, nil)
+	if raw.NextLaunch == nil || raw.NextLaunch.AccountID != 2 || raw.NextLaunch.Provider != "google" {
+		t.Fatalf("unexpected next_launch: %+v", raw.NextLaunch)
+	}
+	if raw.Levels[0].Chosen == nil || raw.Levels[0].Chosen.AccountID != 2 {
+		t.Fatalf("unexpected chosen: %+v", raw.Levels[0].Chosen)
+	}
 	cands := raw.Levels[0].Candidates
 	if len(cands) != 2 {
 		t.Fatalf("expected 2 candidates, got %d", len(cands))
 	}
-	if cands[0].BillingTier != "free" || cands[0].Eligible != false || cands[0].RetryAt == nil || cands[0].RetryAttempt != 2 || cands[0].RetryReason == nil || *cands[0].RetryReason != "HTTP 503" {
+	if cands[0].AccountID != 1 || cands[0].BillingTier != "free" || cands[0].Eligible != false || cands[0].RetryAt == nil || cands[0].RetryAttempt != 2 || cands[0].RetryReason == nil || *cands[0].RetryReason != "HTTP 503" {
 		t.Fatalf("unexpected paused candidate: %+v", cands[0])
 	}
-	if cands[1].BillingTier != "paid" || cands[1].Selected != true || cands[1].Eligible != true || cands[1].Overridden != true {
+	if cands[1].AccountID != 2 || cands[1].BillingTier != "paid" || cands[1].Selected != true || cands[1].Eligible != true || cands[1].Overridden != true {
 		t.Fatalf("unexpected selected candidate: %+v", cands[1])
 	}
 	accs := raw.Accounts

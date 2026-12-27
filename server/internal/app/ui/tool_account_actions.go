@@ -229,8 +229,8 @@ func (s *Service) SetToolAccountBillingTier(ctx context.Context, actor domain.Ac
 	return res, nil
 }
 
-// SetToolAccountSuspended suspends or resumes all accounts of the account's provider
-// owned by the operator.
+// SetToolAccountSuspended suspends or resumes a single tool account owned by
+// the operator without affecting sibling subscriptions of the same provider.
 func (s *Service) SetToolAccountSuspended(ctx context.Context, actor domain.Actor, accountID int64, suspended *bool) (SetToolAccountSuspendedResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -250,9 +250,9 @@ func (s *Service) SetToolAccountSuspended(ctx context.Context, actor domain.Acto
 		}
 		return SetToolAccountSuspendedResult{}, err
 	}
-	err = s.stores.ToolAccountActions.SetProviderSuspendedChoice(ctx, uiports.SetProviderSuspendedParams{
+	err = s.stores.ToolAccountActions.SetToolAccountSuspendedChoice(ctx, uiports.SetToolAccountSuspendedParams{
 		OwnerUserID: userID,
-		Provider:    provider,
+		AccountID:   accountID,
 		State:       choiceState(*suspended),
 		DecidedAt:   s.clock.Now().UTC(),
 		DecidedBy:   actorDecider(actor),

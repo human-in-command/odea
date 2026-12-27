@@ -20,6 +20,7 @@ import {
   accountPrimaryQuota,
   groupSubscriptionSections,
   mergeQuotaTelemetry,
+  resolveNextLaunchAccount,
   sparklinePaths,
   usageSparklineModel,
 } from '../../../web/js/subscriptions/subscriptions-view-pure.js';
@@ -286,6 +287,28 @@ test('groupSubscriptionSections, icons, subtitles, telemetry merge and sparkline
   assert.deepEqual(sections.free.map((a) => a.id), [2]);
   assert.deepEqual(sections.paid.map((a) => a.id), [3]);
   assert.deepEqual(sections.inactive.map((a) => a.id), [4, 5]);
+});
+
+test('resolveNextLaunchAccount and mergeQuotaTelemetry isolate sibling subscriptions of the same provider', () => {
+  const subs = [
+    { id: 10, provider: 'anthropic', label: 'Claude Max', billing_tier: 'paid' },
+    { id: 11, provider: 'anthropic', label: 'Anthropic API', billing_tier: 'paid' },
+    { id: 12, provider: 'anthropic', label: 'Anthropic Team', billing_tier: 'paid' },
+  ];
+  assert.equal(resolveNextLaunchAccount(subs, { next_launch: { level: 'standard', provider: 'anthropic', account_id: 11 } })?.id, 11);
+  assert.equal(resolveNextLaunchAccount(subs, { next_launch: { level: 'standard', provider: 'anthropic', account_id: 10 } })?.id, 10);
+  assert.equal(resolveNextLaunchAccount(subs, { next_launch: { level: 'standard', provider: 'anthropic', account_id: 12 } })?.id, 12);
+  assert.equal(resolveNextLaunchAccount(subs, { next_launch: { level: 'standard', provider: 'anthropic' } })?.id, 10);
+  assert.equal(resolveNextLaunchAccount([subs[0]], { next_launch: { level: 'standard', provider: 'anthropic', account_id: 10 } }), null);
+
+  const merged = mergeQuotaTelemetry(
+    [subs[0], subs[1]],
+    [{ id: 10, provider: 'anthropic', retry_at: '2026-12-26T13:00:00Z', usage_7d: { tokens: 9000, sessions: 3, daily: [1, 2] } }],
+  );
+  assert.equal(merged[0].retry_at, '2026-12-26T13:00:00Z');
+  assert.equal(merged[0].usage_7d.tokens, 9000);
+  assert.equal(merged[1].retry_at, undefined);
+  assert.equal(merged[1].usage_7d, undefined);
 });
 
 test('all Lot 2 FR/EN i18n keys exist', () => {

@@ -99,6 +99,25 @@ func (a Arbiter) EvaluateLevelCandidates(
 	choice *ArbitrationChoice,
 	inCatalog func(tool, modelID string) bool,
 ) []LevelCandidate {
+	var inModel func(AvailableModel) bool
+	if inCatalog != nil {
+		inModel = func(m AvailableModel) bool { return inCatalog(m.Tool, m.ID) }
+	}
+	return a.EvaluateLevelCandidatesWithCatalog(catalog, choices, legacy, accounts, rank, choice, inModel)
+}
+
+// EvaluateLevelCandidatesWithCatalog evaluates level candidates using a
+// candidate-aware catalog check so sibling subscriptions of one provider are
+// judged independently for out_of_catalog.
+func (a Arbiter) EvaluateLevelCandidatesWithCatalog(
+	catalog []AvailableModel,
+	choices []LevelModelChoice,
+	legacy []UserLevelOverride,
+	accounts map[string]QuotaAccount,
+	rank int,
+	choice *ArbitrationChoice,
+	inCatalog func(AvailableModel) bool,
+) []LevelCandidate {
 	effective := ApplyLevelChoices(catalog, choices, legacy)
 
 	type placed struct {
@@ -151,7 +170,7 @@ type levelEvalItem struct {
 	disabled    bool
 }
 
-func (a Arbiter) levelCandidateOf(it levelEvalItem, accounts map[string]QuotaAccount, choice *ArbitrationChoice, inCatalog func(tool, modelID string) bool) LevelCandidate {
+func (a Arbiter) levelCandidateOf(it levelEvalItem, accounts map[string]QuotaAccount, choice *ArbitrationChoice, inCatalog func(AvailableModel) bool) LevelCandidate {
 	m := it.model
 	sat := a.isSaturatedModel(m, accounts)
 	cand := LevelCandidate{
@@ -184,7 +203,7 @@ func (a Arbiter) levelCandidateOf(it levelEvalItem, accounts map[string]QuotaAcc
 		cand.Reason = "supervised"
 	case a.zdrExcluded(m):
 		cand.Reason = "zdr_excluded"
-	case inCatalog != nil && !inCatalog(m.Tool, m.ID):
+	case inCatalog != nil && !inCatalog(m):
 		cand.Reason = "out_of_catalog"
 	default:
 		cand.Eligible = true

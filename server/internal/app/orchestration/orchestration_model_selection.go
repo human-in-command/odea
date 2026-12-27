@@ -40,8 +40,8 @@ func (s *Service) loadUIToolAccountsState(ctx context.Context, ownerUserID int64
 }
 
 func (s *Service) buildUIToolAccountsState(ctx context.Context, ownerUserID int64, data orchestrationports.OwnerToolAccountData, now time.Time) uiToolAccountsState {
-	activeByProv, idleByProv := s.modelSelectionSessionCounts(ctx, ownerUserID, data.Installations, data.Accounts, now)
-	accViews, quotaAccounts, arb := buildModelSelectionAccountViews(data.Accounts, data.Quotas, data.Installations, activeByProv, idleByProv, now)
+	activeBySub, idleBySub := s.modelSelectionSessionCounts(ctx, ownerUserID, data.Installations, data.Accounts, now)
+	accViews, quotaAccounts, arb := buildModelSelectionAccountViews(data.Accounts, data.Quotas, data.Installations, activeBySub, idleBySub, now)
 	return uiToolAccountsState{
 		accViews:      accViews,
 		accounts:      data.Accounts,
@@ -64,7 +64,11 @@ func (s *Service) GetUIModelSelection(ctx context.Context, actor domain.Actor) (
 	autoSwitch := data.AutoSwitchOnUnavailable
 	st.arb.LastLaunch = domain.LastLaunchByProvider(data.LastLaunches)
 	legacy, choices := data.LevelOverrides, data.LevelChoices
-	catalog := domain.ExpandLocalGridModels(domain.ModelsFor(st.installations), st.accounts)
+	catalog := domain.ExpandCatalogForInstallations(
+		domain.ExpandLocalGridModels(domain.ModelsFor(st.installations), st.accounts),
+		st.installations,
+		st.accounts,
+	)
 	inCatalog := declaredModelCatalogFunc(st.installations)
 	levels := buildModelSelectionLevels(st.arb, catalog, choices, legacy, st.quotaAccounts, st.accounts, inCatalog)
 	return ModelSelectionView{
@@ -77,11 +81,11 @@ func (s *Service) GetUIModelSelection(ctx context.Context, actor domain.Actor) (
 }
 
 func (s *Service) modelSelectionSessionCounts(ctx context.Context, ownerUserID int64, installations []domain.Installation, accounts []domain.ToolAccount, now time.Time) (map[string]int, map[string]int) {
-	activeByProv := make(map[string]int)
-	idleByProv := make(map[string]int)
+	activeBySub := make(map[string]int)
+	idleBySub := make(map[string]int)
 	openSessions, sessErr := s.stores.Quotas.ListOpenSessionsForArbitration(ctx, ownerUserID)
 	if sessErr != nil || len(openSessions) == 0 {
-		return activeByProv, idleByProv
+		return activeBySub, idleBySub
 	}
 	ids := make([]int64, 0, len(openSessions))
 	for _, os := range openSessions {
@@ -89,12 +93,8 @@ func (s *Service) modelSelectionSessionCounts(ctx context.Context, ownerUserID i
 	}
 	presences := s.GetSessionPresences(ctx, ids)
 	for _, os := range openSessions {
-		tool := domain.InferSessionTool(os.Adapter, os.AgentType)
-		prov := domain.ToolInstallationsProviderOnMachine(tool, os.MachineID, installations, accounts)
-		if prov == "" {
-			prov = domain.ProviderOfTool(tool)
-		}
-		if prov == "" {
+		subKey := domain.SessionSubscriptionKey(os, installations, accounts)
+		if subKey == "" {
 			continue
 		}
 		p := presences[os.SessionID]
@@ -103,15 +103,15 @@ func (s *Service) modelSelectionSessionCounts(ctx context.Context, ownerUserID i
 		cls := domain.ClassifyInFlightSession(inTurn, p.ActivityState, &startedAt, os.LastOwnMessageAt, now)
 		switch cls {
 		case "active":
-			activeByProv[prov]++
+			activeBySub[subKey]++
 		case "idle":
-			idleByProv[prov]++
+			idleBySub[subKey]++
 		}
 	}
-	return activeByProv, idleByProv
+	return activeBySub, idleBySub
 }
 
-func buildModelSelectionAccountViews(accounts []domain.ToolAccount, quotas []domain.QuotaWindow, installations []domain.Installation, activeByProv, idleByProv map[string]int, now time.Time) ([]ToolAccountView, map[string]domain.QuotaAccount, domain.Arbiter) {
+func buildModelSelectionAccountViews(accounts []domain.ToolAccount, quotas []domain.QuotaWindow, installations []domain.Installation, activeBySub, idleBySub map[string]int, now time.Time) ([]ToolAccountView, map[string]domain.QuotaAccount, domain.Arbiter) {
 	quotasByAcc := make(map[int64][]domain.QuotaWindow)
 	for _, q := range quotas {
 		quotasByAcc[q.ToolAccountID] = append(quotasByAcc[q.ToolAccountID], q)
@@ -127,14 +127,17 @@ func buildModelSelectionAccountViews(accounts []domain.ToolAccount, quotas []dom
 	arb := domain.NewDefaultArbiter()
 	accViews := make([]ToolAccountView, 0, len(accounts))
 	for _, acc := range accounts {
+		subKey := domain.SubscriptionKey(acc.ID, acc.Provider)
 		quotasByProv[acc.Provider] = append(quotasByProv[acc.Provider], quotasByAcc[acc.ID]...)
 		qa := buildSingleQuotaAccount(acc.Provider, quotasByAcc[acc.ID], now)
-		quotaAccounts[domain.SubscriptionKey(acc.ID, acc.Provider)] = qa
+		quotaAccounts[subKey] = qa
 		scopesView := make(map[string]ScopeFillingView, len(qa.Scopes))
 		for sc, sub := range qa.Scopes {
 			scopesView[sc] = ScopeFillingView{Filling: shownFilling(sub.Filling()), Saturated: sub.IsSaturated()}
 		}
-		thresh5h := domain.PreventiveThreshold5h(acc.Provider, activeByProv[acc.Provider], idleByProv[acc.Provider], domain.PreventiveThreshold5hBase, domain.PreventiveThreshold5hFloor)
+		active := activeBySub[subKey]
+		idle := idleBySub[subKey]
+		thresh5h := domain.PreventiveThreshold5h(acc.Provider, active, idle, domain.PreventiveThreshold5hBase, domain.PreventiveThreshold5hFloor)
 		state, _ := domain.EvaluateAccountState(quotasByAcc[acc.ID], now, domain.PreventiveThreshold, thresh5h, domain.WallThreshold, nil)
 		accViews = append(accViews, ToolAccountView{
 			Account:        acc,
@@ -142,8 +145,8 @@ func buildModelSelectionAccountViews(accounts []domain.ToolAccount, quotas []dom
 			Installations:  instByAcc[acc.ID],
 			Filling:        shownFilling(qa.Filling()),
 			Saturated:      qa.IsSaturated(),
-			ActiveSessions: activeByProv[acc.Provider],
-			IdleSessions:   idleByProv[acc.Provider],
+			ActiveSessions: active,
+			IdleSessions:   idle,
 			Scopes:         scopesView,
 			State:          state,
 		})

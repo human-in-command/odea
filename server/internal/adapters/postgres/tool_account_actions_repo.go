@@ -372,27 +372,19 @@ func (r *UIRepo) insertBillingTierAuditLog(
 	return nil
 }
 
-func (r *UIRepo) SetProviderSuspendedChoice(ctx context.Context, params uiports.SetProviderSuspendedParams) error {
+func (r *UIRepo) SetToolAccountSuspendedChoice(ctx context.Context, params uiports.SetToolAccountSuspendedParams) error {
 	_, err := r.q(ctx).Exec(ctx, `
 		INSERT INTO tool_account_choices (tool_account_id, kind, state, decided_at, decided_by, switches_sessions)
-		SELECT ta.id, 'suspended', $3::text, $4, $5,
-		       $3::text = 'confirmed' AND NOT EXISTS (
-		           SELECT 1
-		           FROM tool_account_choices old
-		           JOIN tool_accounts oa ON oa.id = old.tool_account_id
-		           WHERE oa.owner_user_id = $1 AND lower(oa.provider) = lower($2)
-		             AND old.kind = 'suspended' AND old.state = 'confirmed'
-		             AND NOT old.switches_sessions
-		       )
+		SELECT ta.id, 'suspended', $3::text, $4, $5, ($3::text = 'confirmed')
 		FROM tool_accounts ta
-		WHERE ta.owner_user_id = $1 AND lower(ta.provider) = lower($2)
+		WHERE ta.id = $2 AND ta.owner_user_id = $1
 		ON CONFLICT (tool_account_id, kind)
 		DO UPDATE SET state = EXCLUDED.state, decided_at = EXCLUDED.decided_at, decided_by = EXCLUDED.decided_by,
 		              switches_sessions = EXCLUDED.switches_sessions
 		WHERE tool_account_choices.state <> EXCLUDED.state
-	`, params.OwnerUserID, params.Provider, params.State, params.DecidedAt, params.DecidedBy)
+	`, params.OwnerUserID, params.AccountID, params.State, params.DecidedAt, params.DecidedBy)
 	if err != nil {
-		return fmt.Errorf("set provider suspended: %w", err)
+		return fmt.Errorf("set tool account suspended: %w", err)
 	}
 	return nil
 }

@@ -40,7 +40,7 @@ import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
  * @property {number} rank
  * @property {string} [reason]
  * @property {RawCandidate[]} [candidates]
- * @property {{tool?: string, model?: string, effort?: string, provider?: string, rank?: number}} [chosen]
+ * @property {{tool?: string, model?: string, effort?: string, provider?: string, rank?: number, account_id?: number|null, tool_account_id?: number|null}} [chosen]
  */
 
 /**
@@ -55,6 +55,7 @@ import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
  * @typedef {object} Candidate
  * @property {number} index
  * @property {string} provider
+ * @property {number|null} accountId
  * @property {string} tool
  * @property {string} model
  * @property {string} accountTitle
@@ -164,29 +165,56 @@ function paceLabel(v) {
 function buildAccountIndex(view, names, quotaAccounts) {
   const panelAccs = (view && Array.isArray(view.accounts)) ? view.accounts : [];
   const qAccs = Array.isArray(quotaAccounts) ? quotaAccounts : [];
+  /** @type {Map<number, NonNullable<LevelsView['accounts']>[number]>} */
+  const panelById = new Map();
   /** @type {Map<string, NonNullable<LevelsView['accounts']>[number]>} */
   const panelByProv = new Map();
-  /** @type {Map<string, NonNullable<LevelsView['accounts']>[number]>} */
-  const panelByProvTyped = panelByProv;
   for (const a of panelAccs) {
-    if (a && a.provider && !panelByProv.has(a.provider)) panelByProv.set(a.provider, a);
+    if (!a) continue;
+    if (a.id != null) panelById.set(a.id, a);
+    if (a.provider && !panelByProv.has(a.provider)) panelByProv.set(a.provider, a);
   }
+  /** @type {Map<number, import('./account-quota-pure.js').SubscriptionAccount>} */
+  const quotaById = new Map();
   /** @type {Map<string, import('./account-quota-pure.js').SubscriptionAccount[]>} */
   const quotaByProv = new Map();
   for (const a of qAccs) {
-    if (!a || !a.provider) continue;
+    if (!a) continue;
+    if (a.id != null) quotaById.set(a.id, a);
+    if (!a.provider) continue;
     let list = quotaByProv.get(a.provider);
     if (!list) { list = []; quotaByProv.set(a.provider, list); }
     list.push(a);
   }
 
-  /** @param {string} provider @param {number|string|null} [id] @returns {string} */
+  /** @param {string} provider @param {number|null} [id] */
+  const panelAccountFor = (provider, id = null) => {
+    if (id != null) return panelById.get(id) || null;
+    return panelByProv.get(provider) || null;
+  };
+
+  /** @param {string} provider @param {number|null} [id] @returns {import('./account-quota-pure.js').SubscriptionAccount[]} */
+  const quotaAccountsFor = (provider, id = null) => {
+    if (id != null) {
+      const q = quotaById.get(id);
+      return q ? [q] : [];
+    }
+    return quotaByProv.get(provider) || [];
+  };
+
+  /** @param {string} provider @param {number|null} [id] @returns {string} */
   const resolveName = (provider, id = null) => {
     const byId = id != null && names ? names.get(id) : undefined;
     if (byId) return byId;
+    if (id != null) {
+      const pa = panelById.get(id);
+      if (pa) return canonicalAccountName(pa, panelAccs);
+      const q = quotaById.get(id);
+      if (q) return canonicalAccountName(q, qAccs);
+    }
     const byProvider = names ? names.get(provider) : undefined;
     if (byProvider) return byProvider;
-    const pa = (id != null && panelAccs.find((a) => a.id === id)) || panelByProv.get(provider);
+    const pa = panelByProv.get(provider);
     if (pa) return canonicalAccountName(pa, panelAccs);
     const qs = quotaByProv.get(provider);
     if (qs && qs[0]) return canonicalAccountName(qs[0], qAccs);
@@ -198,14 +226,15 @@ function buildAccountIndex(view, names, quotaAccounts) {
     const direct = normTier(candidate && candidate.billing_tier);
     if (direct) return direct;
     const prov = (candidate && candidate.provider) || '';
-    const pa = panelByProv.get(prov);
+    const id = candidate ? (candidate.account_id ?? candidate.tool_account_id ?? null) : null;
+    const pa = panelAccountFor(prov, id);
     if (pa && normTier(pa.billing_tier)) return normTier(pa.billing_tier);
-    const qs = quotaByProv.get(prov);
-    if (qs && qs.length) return providerBillingTier(qs);
+    const qs = quotaAccountsFor(prov, id);
+    if (qs.length) return providerBillingTier(qs);
     return prov === 'local' ? 'local' : 'paid';
   };
 
-  return { panelByProv, quotaByProv, resolveName, resolveTier };
+  return { panelById, panelByProv, quotaById, quotaByProv, panelAccountFor, quotaAccountsFor, resolveName, resolveTier };
 }
 
 /**
@@ -217,9 +246,10 @@ function buildAccountIndex(view, names, quotaAccounts) {
 function normalizeCandidate(raw, idx, accountIndex, nowMs) {
   const provider = String(raw.provider || '').trim();
   const tool = String(raw.tool || '').trim();
+  const accountId = raw.account_id ?? raw.tool_account_id ?? null;
   const billingTier = accountIndex.resolveTier(raw);
-  const pa = accountIndex.panelByProv.get(provider);
-  const qs = accountIndex.quotaByProv.get(provider) || [];
+  const pa = accountIndex.panelAccountFor(provider, accountId);
+  const qs = accountIndex.quotaAccountsFor(provider, accountId);
   const live = qs.length ? accountLiveUsage(qs, nowMs) : { usage24h: null, usage7d: null, retry: null };
   const retryAt = raw.retry_at || (pa && pa.retry_at) || null;
   const retry = retryCountdown(retryAt, nowMs) || (live.retry && live.retry.active ? live.retry : null);
@@ -235,7 +265,7 @@ function normalizeCandidate(raw, idx, accountIndex, nowMs) {
   const pace = raw.pace != null && Number.isFinite(Number(raw.pace)) ? Number(raw.pace) : null;
   const unmeasuredFree = billingTier === 'free' && filling == null && pace == null;
 
-  const accountTitle = accountIndex.resolveName(provider, raw.tool_account_id ?? raw.account_id ?? null);
+  const accountTitle = accountIndex.resolveName(provider, accountId);
   const pairLabel = subscriptionToolPair(accountTitle, tool);
   const iconKey = accountIconKey({ provider, preferred_tool: tool });
   const model = modelName(raw.model, raw.effort) || String(raw.model || '—');
@@ -243,6 +273,7 @@ function normalizeCandidate(raw, idx, accountIndex, nowMs) {
   return {
     index: idx,
     provider,
+    accountId,
     tool,
     model,
     accountTitle,
@@ -269,7 +300,7 @@ function normalizeCandidate(raw, idx, accountIndex, nowMs) {
 }
 
 /**
- * @template {{provider?: string, model?: string, reason?: string, eligible?: boolean, selected?: boolean, extraModels?: string[]}} T
+ * @template {{provider?: string, accountId?: number|null, model?: string, reason?: string, eligible?: boolean, selected?: boolean, extraModels?: string[]}} T
  * @param {T[]|null|undefined} list
  * @returns {T[]}
  */
@@ -277,9 +308,10 @@ export function groupCandidatesByProvider(list) {
   const out = [];
   const seen = new Map();
   for (const item of list || []) {
+    const subKey = item.accountId != null ? `id:${item.accountId}` : item.provider;
     const bucket = item.selected
-      ? `selected:${item.provider}:${item.model}`
-      : `${item.eligible ? 'elig' : 'excl'}:${item.provider}:${item.reason}`;
+      ? `selected:${subKey}:${item.model}`
+      : `${item.eligible ? 'elig' : 'excl'}:${subKey}:${item.reason}`;
     const existing = seen.get(bucket);
     if (existing) {
       if (item.model && item.model !== existing.model && !existing.extraModels.includes(item.model)) {
@@ -409,16 +441,19 @@ export function buildLevelsCascade(view, names = null, quotaAccounts = [], nowMs
       const ch = level.chosen;
       const alreadyFirst = activeRaw[0] && activeRaw[0].selected;
       if (!alreadyFirst) {
+        const chId = ch.account_id ?? ch.tool_account_id ?? null;
+        const pa = accountIndex.panelAccountFor(ch.provider || '', chId);
         const synthesized = normalizeCandidate({
           tool: ch.tool,
           model: ch.model,
           effort: ch.effort,
           provider: ch.provider,
+          account_id: chId,
           reason: level.reason || 'best_quota',
           selected: true,
           eligible: true,
-          filling: accountIndex.panelByProv.get(ch.provider || '')?.filling ?? null,
-          pace: accountIndex.panelByProv.get(ch.provider || '')?.pace ?? null,
+          filling: pa?.filling ?? null,
+          pace: pa?.pace ?? null,
         }, -1, accountIndex, nowMs);
         activeRaw.unshift(synthesized);
       }
