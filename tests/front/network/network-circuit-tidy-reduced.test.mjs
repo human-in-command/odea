@@ -23,7 +23,7 @@ await load('network/network.js');
 const { graph } = await load('network/network-graph.js');
 const { noteTidy, stepTidy } = await load('network/network-circuit-tidy.js');
 
-const frame = () => { clock += 16; stepTidy(); };
+const frame = () => { clock += 16; stepTidy(() => {}); };
 
 test('with reduced motion the towers are simply at their new places', () => {
   const n = { id: 's:0', sess: {}, x: 0, y: 9, z: 0 };
@@ -32,10 +32,10 @@ test('with reduced motion the towers are simply at their new places', () => {
     nodes: new Map([[n.id, n]]), aviz: new Map(), seats: { circuit: new Map() }, g5Memory: null, cityBoard: null,
     cityAsk: { towers: [], plots: [], nets: [], how: {} }, cityArgs: null,
   });
-  noteTidy(sessions, []);
+  noteTidy(sessions, [], null, () => ({ sessions: new Map([[n.id, { x: 100, z: 0 }]]), islands: [] }));
   noteTidy([...sessions, { id: 's:1', repo: 'atlas' }], []);
   clock += 6000;
-  stepTidy();
+  stepTidy(() => {});
   const move = { id: 's:0', repo: 'atlas', name: '0', from: { x: 0, z: 0 }, to: { x: 100, z: 0 } };
   worker.on.message({ data: { tidy: worker.asked.at(-1).tidy, moves: [move], board: new Map() } });
   frame();

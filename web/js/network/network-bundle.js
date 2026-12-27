@@ -6,7 +6,8 @@ import { rendered } from './network-renders.js';
 import { tp } from '../i18n/i18n-pure.js';
 
 /**
- * @typedef {{ G: import('./network-style-3d.js').Lib3d, boucle: ReturnType<typeof import('./network-scene-state-pure.js').createSceneLoop> | null }} BundleGraph
+ * @typedef {{ G: import('./network-style-3d.js').Lib3d, away?: {read: boolean}|null,
+ *   boucle: ReturnType<typeof import('./network-scene-state-pure.js').createSceneLoop> | null }} BundleGraph
  */
 
 /** @type {BundleGraph} */
@@ -48,8 +49,13 @@ export function whenBundle3d(cb) {
 }
 
 export function restScene() {
+  if (graph.G) graph.away = { read: false };
   if (graph.boucle) graph.boucle.arreter();
   if (graph.G) graph.G.pauseAnimation();
+}
+
+export function noteRead() {
+  if (graph.away && !document.hidden && !rendered().partition) graph.away.read = true;
 }
 
 export function resumeScene() {

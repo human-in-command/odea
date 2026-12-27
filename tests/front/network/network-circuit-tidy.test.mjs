@@ -109,12 +109,13 @@ test('one slow frame does not carry the glide to its end', () => {
 
 test('every project is tidied from its own places, and the towers asked follow their sessions', () => {
   const members = day(), kept = filled(members);
+  const target = layoutProjectRadial(day(), NETS);
+  kept.aim = { x: 0, z: 0, R: target.R, seats: new Map(members.map((s) => [s.chain, target.seats.get(s.id)])) };
   const towers = [...members.map((s) => ({ id: s.id, x: 1000 + kept.seats.get(s.chain).x, z: kept.seats.get(s.chain).z })), { id: 'me', x: 0, z: 0 }];
   const { moves, towers: end } = tidyProjects([{ repo: 'atlas', members, kept }], NETS, towers);
-  const target = layoutProjectRadial(day(), NETS).seats;
   assert.ok(moves.length);
   for (const m of moves) {
-    assert.deepEqual(m.to, target.get(m.id));
+    assert.deepEqual(m.to, target.seats.get(m.id));
     assert.ok(Math.abs(end.find((t) => t.id === m.id).x - 1000 - m.to.x) < 1e-9);
   }
   assert.deepEqual(end.at(-1), towers.at(-1));

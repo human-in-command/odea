@@ -12,7 +12,7 @@ import {
 } from './network-scene.js';
 import { recentMin, relayedText } from './network-facts.js';
 import { humLabel } from './network-names.js';
-import { resumeScene, sceneHidden } from './network-bundle.js';
+import { noteRead, resumeScene, sceneHidden } from './network-bundle.js';
 import { hoverHighlight, onNodeHover } from './network-pointer.js';
 import { keepHead } from './network-city-heads.js';
 import { oneProposeForOne } from './network-one-to-one.js';
@@ -255,7 +255,7 @@ export async function loadNetwork(opts) {
   setOverviewData(ov);
   noteOverviewMode(ov, mode);
   noteOvFresh(null);
-  if (current === 'reseau') renderNetwork();
+  if (current === 'reseau') { noteRead(); renderNetwork(); }
   readTokens(ov, opts);
 }
 

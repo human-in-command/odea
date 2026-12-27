@@ -59,7 +59,7 @@ export function applyRendered(/** @type {string} */ name, /** @type {(() => void
   }
   if (round !== !!rendered().circuit) frameLayout(400);
   resumeScene();
-  if (flat) getSceneCtx().renderNetwork();
+  if (flat) void getSceneCtx().loadNetwork();
 }
 
 /**

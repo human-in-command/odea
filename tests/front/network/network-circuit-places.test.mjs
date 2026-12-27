@@ -1,0 +1,205 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
+
+const env = installFakeDom();
+env.mountNetworkDom();
+localStorage.setItem('odea_circuit_new', '1');
+localStorage.setItem('odea-network-rendering', 'circuit');
+
+const EPOCH = 1.79e12;
+let clock = 1000, timerId = 0;
+const timers = new Map(), workers = [];
+performance.now = () => clock;
+Date.now = () => EPOCH + clock;
+globalThis.setTimeout = (run, ms = 0) => { timers.set(++timerId, { run, at: clock + ms }); return timerId; };
+globalThis.clearTimeout = (id) => { timers.delete(id); };
+globalThis.requestAnimationFrame = () => 1;
+globalThis.Worker = class {
+  constructor() { this.on = {}; workers.push(this); }
+  addEventListener(type, fn) { this.on[type] = fn; }
+  postMessage(data) { this.job = { data: structuredClone(data), at: clock + 300 }; }
+  terminate() { this.over = true; }
+};
+
+const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url));
+await load('network/network.js');
+const { graph } = await load('network/network-graph.js');
+const { stepTidy } = await load('network/network-circuit-tidy.js');
+const { answerTidy } = await load('network/network-city-worker.js');
+const { forgetLayout, setG5 } = await load('network/network-g5.js');
+const { restScene } = await load('network/network-bundle.js');
+const { installForces } = await load('network/network-force-fields.js');
+const { setCurrent } = await load('shell/state.js');
+const { loadNetwork } = await load('network/network.js');
+const { applyRendered } = await load('network/network-render-switch.js');
+const { selectRendered } = await load('network/network-renders.js');
+const { paletteScene } = await load('network/network-palette.js');
+setCurrent('reseau');
+
+const V = createFakeVendor3D();
+V.THREE.Color.prototype.getHex = () => 0xffffff;
+V.THREE.LineLoop ??= class extends V.THREE.Line { computeLineDistances() {} };
+const camera = { fov: 18, position: new V.THREE.Vector3(0, 800, 800), matrixWorld: {}, getWorldDirection: (v) => v, lookAt() {}, updateMatrixWorld() {} };
+let force, engineUntil = 0;
+const G = {
+  camera: () => camera, controls: () => ({ target: new V.THREE.Vector3() }), scene: () => ({ add() {}, remove() {} }),
+  d3ReheatSimulation() { engineUntil = clock + 4000; }, graphData: () => ({ nodes: [...graph.nodes.values()], links: [] }),
+  d3Force(name, fn) { if (fn && name === 'g5') force = fn; return { strength() {} }; }, cooldownTime() {}, pauseAnimation() {}, resumeAnimation() {}, refresh() {}, cameraPosition() { return G; },
+  nodeThreeObject() { return G; }, linkVisibility() { return G; }, linkCurvature() { return G; }, renderer: () => ({ setPixelRatio() {} }),
+};
+installForces(G);
+const host = env.doc.querySelector('#scene');
+host.contains = () => true;
+Object.assign(graph, { V, G, host, hviz: new Map(), tviz: new Map(), labels: new Map() });
+
+const team = (repo, n) => Array.from({ length: n }, (_, i) => ({ id: `s:${repo}${i}`, repo, launcher: i ? `${repo}0` : null }));
+const SESSIONS = [...team('atlas', 9), ...team('boreal', 6), ...team('cedar', 4), ...team('delta', 3)];
+const thread = (id, ...ends) => ({ id: `t:${id}`, ends: ends.map((e) => `s:${e}`) });
+const BEFORE = [thread(1, 'atlas1', 'atlas5'), thread(2, 'boreal0', 'cedar0')];
+const AFTER = [...BEFORE, thread(3, 'atlas2', 'delta0'), thread(4, 'atlas3', 'atlas7'), thread(5, 'boreal2', 'delta1'), thread(6, 'atlas4', 'delta2')];
+const ORGANIZATION = { teams: [{ id: 2, name: 'Core', peers: [{ handle: 'peer', name: 'Peer', hasMachine: true }] }], standalonePeers: [], organization: { name: 'Acme' } };
+
+let lent = new Set();
+function read(threads) {
+  const was = graph.nodes, nodes = new Map(), links = new Map();
+  const node = (id, facts) => nodes.set(id, Object.assign(was.get(id) || { id }, facts)).get(id);
+  node('h:me', { humain: { handle: 'me' } });
+  SESSIONS.forEach((s, i) => node(s.id, { sess: { code: s.id.slice(2), chain: s.id.slice(2), repo: s.repo, live_launcher_code: s.launcher,
+    started_at: new Date(EPOCH - 1e7 + i * 1000).toISOString(), is_mine: true, liaisons: lent.has(s.id) ? [{ id: 2 }] : [] } }));
+  for (const t of threads) {
+    node(t.id, { fil: { id: t.id.slice(2), messages: 3 } });
+    for (const end of t.ends) links.set(`${end}>${t.id}`, { source: nodes.get(end), target: nodes.get(t.id) });
+  }
+  Object.assign(graph, { nodes, links, byCode: new Map(SESSIONS.map((s) => [s.id.slice(2), { node: nodes.get(s.id) }])),
+    aviz: new Map(SESSIONS.map((s) => [s.id, { n: nodes.get(s.id), grp: { position: { set() {} } } }])), donneesNeuves: true });
+  if (graph.away) graph.away.read = true;
+  engineUntil = clock + 4000;
+  setG5();
+  force.initialize([...nodes.values()]);
+}
+
+let onScreen = true, glides = 0;
+function run(ms) {
+  for (const end = clock + ms; clock < end;) {
+    clock += 16;
+    for (const w of workers) {
+      if (!w.job?.data.tidy || w.over || clock < w.job.at) continue;
+      const { data } = w.job;
+      w.job = null;
+      w.on.message({ data: answerTidy(data) });
+    }
+    for (const [id, t] of [...timers]) if (clock >= t.at) { timers.delete(id); t.run(); }
+    if (!onScreen) continue;
+    if (clock < engineUntil) {
+      force();
+      for (const n of graph.nodes.values()) if (Number.isFinite(n.fx)) { n.x = n.fx; n.z = n.fz; }
+    }
+    stepTidy(setG5);
+    if (graph.tidy?.glide) glides++;
+  }
+}
+
+function open(organization) {
+  forgetLayout();
+  lent = new Set(organization ? ['s:cedar3'] : []);
+  Object.assign(graph, { nodes: new Map(), b2Model: organization ? ORGANIZATION : null, away: null });
+  read(BEFORE);
+  run(20_000);
+  glides = 0;
+}
+
+const places = () => [
+  ...SESSIONS.map((s) => [s.id, graph.nodes.get(s.id).x, graph.nodes.get(s.id).z]),
+  ...graph.g5.islands.map((i) => [i.repo, i.x, i.z, i.R]),
+];
+function still(was, label) {
+  places().forEach(([id, ...now], k) => now.forEach((v, j) => assert.ok(Math.abs(v - was[k][j + 1]) < 0.5, `${label}: ${id} moved from ${was[k][j + 1]} to ${v}`)));
+}
+const outside = () => graph.g5.islands.flatMap((i) => i.members.filter((id) => !lent.has(id)
+  && Math.hypot(graph.nodes.get(id).x - i.x, graph.nodes.get(id).z - i.z) > i.R + 0.5));
+
+function tidyToTheEnd() {
+  const was = places();
+  read(AFTER);
+  run(5600);
+  assert.ok(graph.tidy.glide, 'a tidying is under way');
+  while (graph.tidy.glide) run(16);
+  run(2000);
+  assert.notDeepEqual(places(), was);
+}
+
+for (const organization of [false, true]) {
+  const where = organization ? 'with an organization' : 'without an organization';
+
+  test(`a same refresh after a tidying moves nothing and every tower is in its circle, ${where}`, () => {
+    open(organization);
+    tidyToTheEnd();
+    const was = places();
+    assert.deepEqual(outside(), []);
+    setG5();
+    run(3000);
+    still(was, 'refresh');
+    assert.deepEqual(outside(), []);
+  });
+
+  test(`back to the view with a change waiting, the first read places everything at once, where the tidying would have, ${where}`, () => {
+    open(organization);
+    tidyToTheEnd();
+    const followed = places();
+
+    open(organization);
+    read(AFTER);
+    run(2000);
+    restScene();
+    onScreen = false;
+    setCurrent('threads');
+    run(60_000);
+    onScreen = true;
+    setCurrent('reseau');
+    const left = places();
+    glides = 0;
+    run(1200);
+    still(left, 'before the read');
+    read(AFTER);
+    run(16);
+    const arrived = places();
+    still(followed, 'same data, same places');
+    run(30_000);
+    still(arrived, 'after the read');
+    assert.equal(glides, 0);
+    assert.deepEqual(outside(), []);
+  });
+}
+
+test('a read made while the Partition is shown is not the read of the return', async () => {
+  open(false);
+  graph.away = { read: false };
+  selectRendered('partition', { keep: false });
+  globalThis.fetch = async () => new Response(JSON.stringify({ window: { h: 24, buckets: 12, bucket_min: 120, counts: {}, sessions: [], threads: [], humans: [], guests: [] }, teams: [], sharing: { active: false } }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } });
+  await loadNetwork();
+  assert.deepEqual(graph.away, { read: false });
+  selectRendered('circuit', { keep: false });
+  await loadNetwork();
+  assert.notDeepEqual(graph.away, { read: false });
+});
+
+test('back from the Partition a new read is asked, and it places everything at once', () => {
+  open(false);
+  graph.pbr = { isLight: !!paletteScene().clair };
+  let asked = 0;
+  globalThis.fetch = (path) => { if (String(path).includes('/ui/overview')) asked++; return new Promise(() => {}); };
+  applyRendered('partition', undefined, { keep: false });
+  assert.deepEqual(graph.away, { read: false });
+  applyRendered('circuit', undefined, { keep: false });
+  assert.equal(asked, 1);
+  glides = 0;
+  read(AFTER);
+  run(16);
+  const arrived = places();
+  run(30_000);
+  still(arrived, 'after the read');
+  assert.equal(glides, 0);
+});

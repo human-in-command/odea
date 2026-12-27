@@ -16,7 +16,7 @@ import { replayCut } from './network-timeline.js';
 import { activeLayers } from './network-links.js';
 import { nodeVisibleUnderLayers } from '../threads/share-pure.js';
 import { current } from '../shell/state.js';
-import { forgetTidy, noteAim, noteGround, noteTidy } from './network-circuit-tidy.js';
+import { cancelTidy, forgetTidy, holdTidy, noteAim, noteTidy, settleTidy } from './network-circuit-tidy.js';
 import { frameView } from './network-frame.js';
 import { graph as sharedGraph } from './network-graph.js';
 import { rendered } from './network-renders.js';
@@ -55,7 +55,7 @@ import { updateIslands } from './network-islands.js';
  * @typedef {{graphData: () => {nodes: GNode[]}, d3ReheatSimulation: () => void}} ForceGraph
  * @typedef {Omit<typeof sharedGraph, 'G'> & {G: ForceGraph|null,
  *   humans?: Array<{threads?: Array<{thread_id?: number|null}>}>, b2Model?: Sharing|null,
- *   circuitTallest?: number, g5Memory?: Layout['memory']|null, seats?: Partial<Record<'city'|'circuit', Layout['seats']>>, g5?: Layout, g5End?: () => Layout, layersChanged?: boolean,
+ *   circuitTallest?: number, g5Memory?: Layout['memory']|null, seats?: Partial<Record<'city'|'circuit', Layout['seats']>>, g5?: Layout, g5End?: () => Layout, layersChanged?: boolean, away?: {read: boolean}|null,
  *   pastSeats?: {from?: Layout['seats'], city?: Layout['seats'], circuit?: Layout['seats']},
  *   donneesNeuves?: boolean, g5T?: ReturnType<typeof setTimeout>, decayT?: ReturnType<typeof setTimeout>,
  *   dragging?: boolean, framed?: boolean, userMoved?: boolean, elevationDue?: boolean,
@@ -172,9 +172,28 @@ function humanThreads(h, invite, teammate) {
   return [...new Set(humThreads)];
 }
 
+function cameBack() {
+  if (!graph.away?.read) return false;
+  graph.away = null;
+  cancelTidy();
+  graph.g5Memory = null;
+  return true;
+}
+
+/** @param {Layout} d @param {() => Layout} again */
+function settled(d, again) {
+  const seats = d.seats || new Map();
+  graph.seats = { ...graph.seats, circuit: seats };
+  if (!settleTidy(seats)) return d;
+  const made = again();
+  noteAim(made.seats || new Map());
+  return made;
+}
+
 export function setG5() {
   const G = graph.G;
   if (!G) return;
+  const back = cameBack();
   const { nodes } = G.graphData();
   const idOf = (/** @type {string} */ code) => { const e = graph.byCode && graph.byCode.get(code); return e ? e.node.id : null; };
   /** @type {Set<number>} */
@@ -233,14 +252,14 @@ export function setG5() {
   const inReplay = replayCut() !== null, view = rendered().circuit ? 'circuit' : 'city';
   const memory = inReplay ? null : graph.g5Memory;
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms, { nets } = threadNets();
-  if (round && !inReplay) noteTidy(entry.sessions, nets, entry.sharing);
-  const lay = (/** @type {Settings['memory']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(layoutG5(entry, { elevation: G5_CAMERA.elevation, memory: from, now: at, glideMs, tighten, city: true, plan: true, circuit: !!rendered().circuit, replay: inReplay, seats: (inReplay ? pastSeats(view) : graph.seats)?.[view], nets, ...cityMeasures(tallest) }));
-  const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
-  if (!inReplay) graph.g5Memory = d.memory;
+  const lay = (/** @type {Settings['memory']} */ from, /** @type {number|undefined} */ at, tighten = false, /** @type {Settings['seats']} */ on = undefined) => onTheGround(layoutG5(entry, { elevation: G5_CAMERA.elevation, memory: from, now: at, glideMs, tighten, city: true, plan: true, circuit: !!rendered().circuit, replay: inReplay, seats: on || (inReplay ? pastSeats(view) : graph.seats)?.[view], nets, ...cityMeasures(tallest) }));
+  if (round && !inReplay) noteTidy(entry.sessions, nets, entry.sharing, (on) => lay(null, now, false, on));
+  let d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (round && !inReplay) {
-    noteGround(d.islands);
     noteAim(d.seats || new Map());
+    if (back) d = settled(d, () => lay(null, now));
   }
+  if (!inReplay) graph.g5Memory = d.memory;
   // Replay writes pastSeats so returning to live restores original seats.
   if (!inReplay) graph.seats = { ...graph.seats, [view]: d.seats };
   else graph.pastSeats = { from: graph.seats?.[view], [view]: d.seats };
@@ -258,7 +277,7 @@ export function setG5() {
     n.__head = !!seat?.head;
     n.__busy = !!seat && (!n.sess ? seat.h >= G5.base + CITY_HEIGHT * BUSY
       : cityWorkShare(n.sess.work_half_hours, Date.now()) >= BUSY * 100);
-    if (!Number.isFinite(n.fx) || !Number.isFinite(n.fy) || !Number.isFinite(n.fz)) {
+    if (back || !Number.isFinite(n.fx) || !Number.isFinite(n.fy) || !Number.isFinite(n.fz)) {
       n.x = n.fx = p.x; n.y = n.fy = p.y; n.z = n.fz = p.z;
       n.vx = n.vy = n.vz = 0;
       moves = true;
@@ -267,6 +286,7 @@ export function setG5() {
   graph.g5 = d;
   graph.g5End = () => (d.gliding ? lay(d.memory, now + GLIDE.ms) : d);
   updateIslands();
+  holdTidy();
   drawGround(entry.sessions, d, graph.g5End, spoken);
   // Fresh data already reheats the engine; otherwise delay so 3D library finishes simulation setup.
   if (moves && !graph.donneesNeuves) {

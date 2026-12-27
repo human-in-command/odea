@@ -21,7 +21,7 @@ import { labelSet, resolveTags, resolveTagsG5, viewTag } from './network-tags.js
 import { presenceHaloOpacity } from '../participants/human-presence-pure.js';
 import { shownOf } from './network-sieve.js';
 import { rendered } from './network-renders.js';
-import { setColumn } from './network-g5.js';
+import { setColumn, setG5 } from './network-g5.js';
 import { updateEnvelopes } from './network-envelopes.js';
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
@@ -210,7 +210,7 @@ export function startSceneLoop() {
     const pending = [];
     applySieve(t);
     stepCircuitCamera(dt);
-    stepTidy();
+    stepTidy(setG5);
     readZoom();
 
     stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
