@@ -11,6 +11,6 @@ Object.assign(globalThis, {
 await import(new URL('../../../web/js/network/network-city-worker.js', import.meta.url));
 
 test('inside the worker, a tidying asked is answered as one', () => {
-  heard.message({ data: { tidy: 3, projects: [], nets: [], towers: [], plots: [], tracks: [], kept: new Map(), how: {} } });
-  assert.deepEqual(posted, [{ tidy: 3, moves: [], board: undefined }]);
+  heard.message({ data: { tidy: 3, projects: [], nets: [] } });
+  assert.deepEqual(posted, [{ tidy: 3, moves: [] }]);
 });

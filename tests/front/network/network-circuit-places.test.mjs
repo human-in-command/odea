@@ -10,7 +10,7 @@ localStorage.setItem('odea-network-rendering', 'circuit');
 
 const EPOCH = 1.79e12;
 let clock = 1000, timerId = 0;
-const timers = new Map(), workers = [];
+const timers = new Map(), workers = [], posts = [];
 performance.now = () => clock;
 Date.now = () => EPOCH + clock;
 globalThis.setTimeout = (run, ms = 0) => { timers.set(++timerId, { run, at: clock + ms }); return timerId; };
@@ -19,7 +19,11 @@ globalThis.requestAnimationFrame = () => 1;
 globalThis.Worker = class {
   constructor() { this.on = {}; workers.push(this); }
   addEventListener(type, fn) { this.on[type] = fn; }
-  postMessage(data) { this.job = { data: structuredClone(data), at: clock + 300 }; }
+  postMessage(data) {
+    this.tidies ||= !!data.tidy;
+    this.job = { data: structuredClone(data), at: clock + (data.tidy ? 300 : 0) };
+    posts.push({ worker: this, data: this.job.data });
+  }
   terminate() { this.over = true; }
 };
 
@@ -28,6 +32,7 @@ await load('network/network.js');
 const { graph } = await load('network/network-graph.js');
 const { stepTidy } = await load('network/network-circuit-tidy.js');
 const { answerTidy } = await load('network/network-city-worker.js');
+const { trackRouter } = await load('network/network-city-tracks-pure.js');
 const { forgetLayout, setG5 } = await load('network/network-g5.js');
 const { restScene } = await load('network/network-bundle.js');
 const { installForces } = await load('network/network-force-fields.js');
@@ -80,15 +85,21 @@ function read(threads) {
   force.initialize([...nodes.values()]);
 }
 
+function laid(data) {
+  const router = trackRouter(data.towers, data.plots, data.nets, data.kept, data.how);
+  router.lay();
+  return { asked: data.asked, board: router.board, draft: false };
+}
+
 let onScreen = true, glides = 0;
 function run(ms) {
   for (const end = clock + ms; clock < end;) {
     clock += 16;
     for (const w of workers) {
-      if (!w.job?.data.tidy || w.over || clock < w.job.at) continue;
+      if (!w.tidies || !w.job || w.over || clock < w.job.at) continue;
       const { data } = w.job;
       w.job = null;
-      w.on.message({ data: answerTidy(data) });
+      w.on.message({ data: data.tidy ? answerTidy(data) : laid(data) });
     }
     for (const [id, t] of [...timers]) if (clock >= t.at) { timers.delete(id); t.run(); }
     if (!onScreen) continue;
@@ -203,3 +214,19 @@ test('back from the Partition a new read is asked, and it places everything at o
   still(arrived, 'after the read');
   assert.equal(glides, 0);
 });
+
+for (const organization of [false, true]) {
+  test(`the tracks of a tidying are laid on the circles of arrival, ${organization ? 'with' : 'without'} an organization`, () => {
+    open(organization);
+    const circles = (list) => list.map(({ repo, x, z, R }) => [repo, Math.round(x), Math.round(z), Math.round(R)]).sort();
+    const former = circles(graph.g5.islands);
+    read(AFTER);
+    run(5600);
+    const route = posts.findLast((p) => p.worker.tidies && !p.data.tidy).data;
+    while (graph.tidy.glide) run(16);
+    run(2000);
+    assert.deepEqual(circles(route.plots), circles(graph.g5.islands));
+    assert.notDeepEqual(circles(route.plots), former);
+    assert.equal(graph.cityBoardAsked, route.asked, 'the redraw after the glide asks for the same tracks');
+  });
+}

@@ -6,7 +6,7 @@ import { CIRCUIT_HUMAN, CIRCUIT_ROUTING, circuitTrackWidth } from './network-cir
 import { groundTint } from './network-city-towers.js';
 import { CIRCUIT_HELD, dropOf, heldOf } from './network-city-drop-pure.js';
 import { MESSAGE_LIFT, THREAD_LIFT, groundRing, thereAt } from './network-city-threads-pure.js';
-import { ROUND, hourMessages, pieceOf, lengthOf, ribbonOf, trackRouter, trackWidth, waysOf } from './network-city-tracks-pure.js';
+import { ROUND, boardSignature, hourMessages, pieceOf, lengthOf, ribbonOf, trackRouter, trackWidth, waysOf } from './network-city-tracks-pure.js';
 import { tracksWorker } from './network-city-worker.js';
 import { graph } from './network-graph.js';
 import { linkShown, shownOf } from './network-sieve.js';
@@ -51,7 +51,6 @@ function flat(V, points, color, opacity, order) {
  */
 export function askBoard(towers, plots) {
   const g = /** @type {any} */ (graph);
-  g.cityArgs = [towers, plots];
   const round = !!rendered().circuit, me = round ? theHuman() : null;
   if (me) towers = [...towers, { id: me.id, repo: '', x: 0, z: 0, r: CIRCUIT_HUMAN }];
   const how = me ? { ...CIRCUIT_ROUTING, human: me.id } : {};
@@ -65,7 +64,7 @@ export function askBoard(towers, plots) {
   askRings(g.cityHung, towers);
   g.cityAsk = { towers, plots, nets, how };
   if (g.tidyGlide) return;
-  const sig = JSON.stringify([towers.map((t) => [t.id, Math.round(t.x), Math.round(t.z), t.r]), nets, how]);
+  const sig = boardSignature(towers, plots, nets, how);
   if (sig === g.cityBoardAsked) return;
   g.cityBoardAsked = sig;
   g.cityRouter = null;

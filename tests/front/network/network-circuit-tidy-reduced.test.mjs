@@ -38,6 +38,7 @@ test('with reduced motion the towers are simply at their new places', () => {
   stepTidy(() => {});
   const move = { id: 's:0', repo: 'atlas', name: '0', from: { x: 0, z: 0 }, to: { x: 100, z: 0 } };
   worker.on.message({ data: { tidy: worker.asked.at(-1).tidy, moves: [move], board: new Map() } });
+  worker.on.message({ data: { asked: worker.asked.at(-1).asked, board: new Map(), draft: false } });
   frame();
   assert.equal(n.x, 100);
 });

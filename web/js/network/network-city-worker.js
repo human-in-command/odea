@@ -21,11 +21,8 @@ export function tracksWorker(laid, failed, tidied) {
 const DRAFT = 30;
 
 export function answerTidy(/** @type {any} */ data) {
-  const at = /** @type {import('./network-city-tracks-pure.js').Tower[]} */ (data.towers);
-  const { moves, towers, sizes, centers } = tidyProjects(data.projects, data.nets, at);
-  const router = moves.length ? trackRouter(towers, data.plots, data.tracks, data.kept, data.how) : null;
-  router?.lay();
-  return { tidy: data.tidy, moves, ...(sizes.size && { sizes, centers }), board: router?.board, ...(moves.length && { towers }) };
+  const { moves, sizes, centers } = tidyProjects(data.projects, data.nets, []);
+  return { tidy: data.tidy, moves, ...(sizes.size && { sizes, centers }) };
 }
 
 const scope = /** @type {any} */ (globalThis);

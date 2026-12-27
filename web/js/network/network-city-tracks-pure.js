@@ -210,6 +210,13 @@ const inPlot = (/** @type {At} */ p, /** @type {Plot} */ plot) => Math.hypot(p.x
 const staysIn = (/** @type {Laid} */ laid, /** @type {Plot} */ plot) =>
   laid.tracks.every((t) => t.points.every((p) => inPlot(p, plot))) && (!laid.pad || inPlot(laid.pad, plot));
 
+/**
+ * @param {Tower[]} towers @param {Plot[]} plots @param {Net[]} nets @param {object} how
+ */
+export const boardSignature = (towers, plots, nets, how) => JSON.stringify([
+  towers.map((t) => [t.id, Math.round(t.x), Math.round(t.z), t.r]),
+  plots.map((p) => [p.repo, Math.round(p.x), Math.round(p.z), Math.round(p.R)]), nets, how]);
+
 /** Track corners. @param {number[]} cells @param {At} a @param {At} b @param {(cell: number) => At} at */
 function cornersOf(cells, a, b, at) {
   const points = [a];

@@ -125,7 +125,15 @@ let replaced = 0;
 const step = () => stepTidy(() => { replaced++; });
 const frames = (ms) => { for (let t = 0; t < ms; t += 16) { clock += 16; step(); } };
 const asked = () => workers.flatMap((w) => (w.over ? [] : w.asked.filter((d) => d.tidy).map((d) => [w, d]))).at(-1);
-const answer = () => { const [w, d] = asked(); w.on.message({ data: answerTidy(d) }); };
+const route = (w) => {
+  const d = w.asked.at(-1);
+  if (d.tidy) return null;
+  const router = trackRouter(d.towers, d.plots, d.nets, d.kept, d.how);
+  router.lay();
+  w.on.message({ data: { asked: d.asked, board: router.board, draft: false } });
+  return router.board;
+};
+const answer = () => { const [w, d] = asked(); w.on.message({ data: answerTidy(d) }); return route(w); };
 const places = (nodes) => [...nodes.values()].filter((n) => n.sess).map((n) => [n.x, n.z]);
 const seat = (id) => graph.seats.circuit.get('atlas').seats.get(id.slice(2));
 const settled = (nodes) => [...nodes.values()].filter((n) => n.sess).every((n) => Math.hypot(n.x - seat(n.id).x, n.z - seat(n.id).z) < 1e-6);
@@ -138,15 +146,14 @@ test('5 seconds after a change the towers glide, once their tracks are laid', ()
   assert.equal(count(), was + 1);
   frames(3000);
   assert.deepEqual(places(nodes), start, 'nothing moves before the answer');
-  const [worker, sent] = asked(), reply = answerTidy(sent);
-  worker.on.message({ data: reply });
+  const board = answer();
   frames(3000);
   assert.notDeepEqual(places(nodes), start);
   assert.equal(settled(nodes), false);
   frames(5000);
   assert.equal(settled(nodes), true);
-  assert.ok(reply.board.size > 0);
-  assert.equal(graph.cityBoard, reply.board);
+  assert.ok(board.size > 0);
+  assert.equal(graph.cityBoard, board);
   const end = places(nodes);
   frames(600_000);
   assert.deepEqual(places(nodes), end);
@@ -323,10 +330,17 @@ test('a layout or a late board during the glide lays nothing; at k=1 cityBoardAs
   assert.equal(posted().length, was, 'unchanged board after glide reuses glide.now via cityBoardAsked');
 
   const at = towers.map((t) => ({ ...t, x: nodes.get(t.id).x, z: nodes.get(t.id).z }));
-  askBoard(at, []);
+  const { islands } = laidFrom(graph.seats.circuit);
+  askBoard(at, islands);
   assert.equal(posted().length, was, 'the layout that follows the glide asks for the same tracks');
-  askBoard(at.map((t, i) => (i === 0 ? { ...t, r: 22 } : t)), []);
+  askBoard(at.map((t, i) => (i === 0 ? { ...t, r: 22 } : t)), islands);
   assert.equal(posted().length, was + 1);
+  graph.cityLaying = false;
+  askBoard(at, islands);
+  const back = posted().length;
+  graph.cityLaying = false;
+  askBoard(at, islands.map((i) => ({ ...i, R: 500 })));
+  assert.equal(posted().length, back + 1, 'the circles are part of the signature');
 });
 
 test('tidy only asks for repos whose topology changed, and writes sizes and seats at the end of the glide only', () => {
@@ -352,6 +366,7 @@ test('tidy only asks for repos whose topology changed, and writes sizes and seat
   const reply = answerTidy(d);
   reply.sizes = new Map([['atlas', initSize * 0.7]]);
   w.on.message({ data: reply });
+  route(w);
   frames(2000);
   assert.equal(graph.seats.circuit.get('atlas').size, initSize, 'kept.size unchanged mid-glide');
   for (const [k, v] of fromSeats) assert.deepEqual([seat(`s:${k}`).x, seat(`s:${k}`).z], [v.x, v.z], `seat ${k} not written mid-glide`);
