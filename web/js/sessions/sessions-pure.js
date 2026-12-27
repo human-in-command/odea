@@ -3,6 +3,7 @@
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { working } from '../activity/activity-pure.js';
 import { isHibernatedSession } from './warm-hibernate-pure.js';
+import { isHandingOverSession } from './handoff-pure.js';
 import { contextPercent as pct } from './sessions-gauges-pure.js';
 import { SESSION_PERIODS, sessionAccountKey, sessionEstimatedCost, sessionPeriods,
   sessionUsageTokens } from './sessions-usage-pure.js';
@@ -284,6 +285,7 @@ export function arrangeSessions(lines, now, workingOnes = null, states = null) {
 export function shownState(s) {
   const e = lineState(s);
   if (e === 'sans_reponse') return e;
+  if (e !== 'injoignable' && isHandingOverSession(s)) return 'passation';
   return e !== 'injoignable' && inTurn(s) ? 'tour' : e;
 }
 

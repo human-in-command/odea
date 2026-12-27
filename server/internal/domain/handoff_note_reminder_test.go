@@ -14,8 +14,8 @@ func TestHandoffNoteReminderTimingConstants(t *testing.T) {
 	if HandoffNoteReminderIdleFallback != 90*time.Second {
 		t.Fatalf("idle fallback = %v, want 90s", HandoffNoteReminderIdleFallback)
 	}
-	if HandoffNoteReminderGraceFloor != 3*time.Minute {
-		t.Fatalf("grace floor = %v, want 3m", HandoffNoteReminderGraceFloor)
+	if HandoffNoteReminderGraceFloor != 2*time.Minute {
+		t.Fatalf("grace floor = %v, want 2m", HandoffNoteReminderGraceFloor)
 	}
 }
 
@@ -125,14 +125,15 @@ func TestShouldRemindHandoffNote(t *testing.T) {
 func TestHandoffNoteReminderDueAt(t *testing.T) {
 	now := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
 	soon := now.Add(time.Minute)
-	later := now.Add(10 * time.Minute)
-	if got, want := HandoffNoteReminderDueAt(soon, now), now.Add(HandoffNoteReminderGraceFloor); !got.Equal(want) {
+	later := now.Add(15 * time.Minute)
+	want := now.Add(HandoffNoteReminderGraceFloor)
+	if got := HandoffNoteReminderDueAt(soon, now); !got.Equal(want) {
 		t.Fatalf("DueAt(soon) = %v, want grace %v", got, want)
 	}
-	if got := HandoffNoteReminderDueAt(later, now); !got.Equal(later) {
-		t.Fatalf("DueAt(later) = %v, want unchanged %v", got, later)
+	if got := HandoffNoteReminderDueAt(later, now); !got.Equal(want) {
+		t.Fatalf("DueAt(later) = %v, want tightened %v", got, want)
 	}
-	if got, want := HandoffNoteReminderDueAt(time.Time{}, now), now.Add(HandoffNoteReminderGraceFloor); !got.Equal(want) {
+	if got := HandoffNoteReminderDueAt(time.Time{}, now); !got.Equal(want) {
 		t.Fatalf("DueAt(zero) = %v, want grace %v", got, want)
 	}
 }

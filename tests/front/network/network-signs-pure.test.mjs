@@ -97,6 +97,9 @@ test('a served session on a provider-managed cache (no lifetime) stays warm at r
 test('a handoff never waits for its note in the served shape yet (#2393)', () => {
   assert.equal(signFactsOf(served(), true).handoffAwaitingNote, false);
   assert.equal(sessionSign(signFactsOf(served({ state: 'handoff_note' }), true), 5, NOW), 'working');
+  assert.equal(signFactsOf(served({ handing_over: true }), true).handoffAwaitingNote, true);
+  assert.equal(sessionSign(signFactsOf(served({ handoff: { state: 'handoff_note' } }), true), 5, NOW), 'note');
+  assert.equal(sessionSign(signFactsOf(served({ handoff: { state: 'launch' } }), true), 5, NOW), 'note');
 });
 
 test('the cache lifetime is read in one place, from the catalog entry of the tool', () => {

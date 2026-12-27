@@ -19,6 +19,7 @@ import { goneFromBar } from './network-filter-counts.js';
 import { filterCounts, isMonitorUnreachable, keptForState, scheduledThreads, seatedCodes } from './network-filter-pure.js';
 import { agentColor, colorsHuman, fmtNum, paletteScene, REDUCED } from './network-palette.js';
 import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
+import { showsHandingOverBadge } from '../sessions/handoff-pure.js';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.js';
 import { momentLabel, replayCut, sliceText } from './network-timeline.js';
 
@@ -216,8 +217,8 @@ function whoMonitor(w, ctx) {
     actors.push({ name: doSessionName(s), color: agentColor(s), series: seriesEntry, occupe: state === 'occupee',
       recents: s.recent || 0, messages: s.messages || 0, derniere: lastSlice(seriesEntry),
       sub: threadOf({ code: s.code }) || textPresence(s) || s.machine || '',
-      state: showsHibernatedBadge(s) ? hibernatedBadge(s)?.text : s.state === 'ended' ? tp('ss.fin_ended') : SESSION_STATE[state],
-      title: `${formatAgentAddress(s, { shortModel: false }) || sessionAddress(s)} — ${showsHibernatedBadge(s) ? hibernatedBadge(s)?.tip : SESSION_STATE[state]}` +
+      state: showsHibernatedBadge(s) ? hibernatedBadge(s)?.text : showsHandingOverBadge(s) ? tp('core.st_passation') : s.state === 'ended' ? tp('ss.fin_ended') : SESSION_STATE[state],
+      title: `${formatAgentAddress(s, { shortModel: false }) || sessionAddress(s)} — ${showsHibernatedBadge(s) ? hibernatedBadge(s)?.tip : showsHandingOverBadge(s) ? tp('core.st_passation') : SESSION_STATE[state]}` +
         (sessionAnswerLine(s.answer) ? `\n${sessionAnswerLine(s.answer)}` : '') + (textPresence(s) ? `\n${textPresence(s)}` : ''),
       open: () => ctx.openOvSessionSheet(s.session_id) });
   }

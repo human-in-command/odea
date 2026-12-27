@@ -13,11 +13,21 @@ import (
 	"time"
 )
 
+const (
+	acpRunawayNoToolBytes = 64 << 10
+	acpRunawayTailBytes   = 512
+)
+
 type acpPromptWait struct {
-	ch        chan acpPromptResponse
-	onInput   func()
-	seenEntry bool
-	text      strings.Builder
+	ch          chan acpPromptResponse
+	sessionID   string
+	onInput     func()
+	seenEntry   bool
+	text        strings.Builder
+	streamBytes int
+	tail        string
+	sawDone     bool
+	cancelSent  bool
 }
 
 // acpClient: the real implementation of acpEngine over a reader/writer pair
@@ -216,7 +226,7 @@ func (c *acpClient) Prompt(id int64, sessionID, text string, onInput func()) (<-
 		c.mu.Unlock()
 		return nil, errors.New("acp server closed")
 	}
-	c.prompts[id] = &acpPromptWait{ch: ch, onInput: onInput}
+	c.prompts[id] = &acpPromptWait{ch: ch, sessionID: sessionID, onInput: onInput}
 	c.mu.Unlock()
 
 	req := acpRPCRequest{
@@ -374,7 +384,8 @@ func (c *acpClient) now() time.Time {
 
 func (c *acpClient) handleUpdate(raw json.RawMessage) {
 	var p struct {
-		Update acpUpdate `json:"update"`
+		SessionID string    `json:"sessionId"`
+		Update    acpUpdate `json:"update"`
 	}
 	if json.Unmarshal(raw, &p) != nil {
 		return
@@ -396,6 +407,9 @@ func (c *acpClient) handleUpdate(raw json.RawMessage) {
 		c.mu.Unlock()
 		if callback := c.feedLatestPrompt(&p.Update); callback != nil {
 			callback()
+		}
+		if cancelSID := c.detectRunaway(&p.Update, p.SessionID); cancelSID != "" {
+			go func() { _ = c.Notify("session/cancel", acpSessionIDParams{SessionID: cancelSID}) }()
 		}
 	}
 }
@@ -435,6 +449,53 @@ func (c *acpClient) feedLatestPrompt(u *acpUpdate) func() {
 		return att.onInput
 	}
 	return nil
+}
+
+func (c *acpClient) detectRunaway(u *acpUpdate, notifSessionID string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var maxID int64
+	var att *acpPromptWait
+	for id, cand := range c.prompts {
+		if att == nil || id > maxID {
+			maxID, att = id, cand
+		}
+	}
+	if att == nil || att.cancelSent {
+		return ""
+	}
+	if u.SessionUpdate == "tool_call" || u.SessionUpdate == "tool_call_update" {
+		att.streamBytes = 0
+		att.sawDone = false
+		att.tail = ""
+		return ""
+	}
+	if (u.SessionUpdate != "agent_message_chunk" && u.SessionUpdate != "agent_thought_chunk") ||
+		u.Content == nil || u.Content.Text == "" {
+		return ""
+	}
+	att.streamBytes += len(u.Content.Text)
+	att.tail += u.Content.Text
+	if len(att.tail) > acpRunawayTailBytes {
+		att.tail = att.tail[len(att.tail)-acpRunawayTailBytes:]
+	}
+	if strings.Contains(att.tail, "Done.") {
+		att.sawDone = true
+	}
+	hallucinatedEOS := att.sawDone &&
+		(strings.Contains(att.tail, "<USER_REQUEST>") || strings.Contains(att.tail, "<SYSTEM_MESSAGE>"))
+	if !hallucinatedEOS && att.streamBytes < acpRunawayNoToolBytes {
+		return ""
+	}
+	sid := att.sessionID
+	if sid == "" {
+		sid = notifSessionID
+	}
+	if sid == "" {
+		return ""
+	}
+	att.cancelSent = true
+	return sid
 }
 
 func (c *acpClient) closeAllPending(baseErr error) {

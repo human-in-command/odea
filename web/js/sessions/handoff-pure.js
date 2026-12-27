@@ -66,6 +66,25 @@ function normalizeAbandonReason(reason) {
 /** @param {HandoffRef|null|undefined} r @returns {HandoffRef|null} */
 function isActive(r) { return r && ACTIVE_ONES.includes(r.state) ? r : null; }
 
+/**
+ * @param {{ended_at?: string|null, state?: string|null, handing_over?: boolean, handoff?: {state?: string}|null}|null|undefined} s
+ * @returns {boolean}
+ */
+export function isHandingOverSession(s) {
+  if (!s || typeof s !== 'object' || s.ended_at || s.state === 'ended') return false;
+  if (s.handing_over === true) return true;
+  const st = s.handoff && s.handoff.state;
+  return st === 'handoff_note' || st === 'launch';
+}
+
+/**
+ * @param {{ended_at?: string|null, state?: string|null, handing_over?: boolean, handoff?: {state?: string}|null}|null|undefined} s
+ * @returns {boolean}
+ */
+export function showsHandingOverBadge(s) {
+  return isHandingOverSession(s) && !(s && s.state === 'will_not_answer');
+}
+
 /** @param {HandoffRef|null|undefined} r @returns {r is HandoffRef} */
 function marked(r) { return !!(r && r.state === 'done'); }
 

@@ -175,7 +175,7 @@ function workState(s) {
   const act = s.last_activity || { at: null, source: null };
   return h('div', { class: 'ss-act-e inconnue', title: tp('ss.state_agora_tip') },
     h('i', { class: 'act-p', 'aria-hidden': 'true' }),
-    e === 'tour' || e === 'occupee' ? V2_STATE[e] : tp('ss.active_ago', { ago: act.at ? ago(act.at) : '—' }));
+    e === 'tour' || e === 'occupee' || e === 'passation' ? V2_STATE[e] : tp('ss.active_ago', { ago: act.at ? ago(act.at) : '—' }));
 }
 
 /**

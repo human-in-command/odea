@@ -5,6 +5,7 @@ import { measuresText } from '../participants/participants.js';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.js';
 import { endEffect, endText, openThreads } from '../sessions/session-actions.js';
 import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
+import { showsHandingOverBadge } from '../sessions/handoff-pure.js';
 import { teamLabel, who } from '../threads/share-pure.js';
 import { wakeupTip } from '../wakeups/wakeups-display-pure.js';
 import { agentColor } from './network-palette.js';
@@ -45,7 +46,7 @@ function sessionRowSig(s, ctx) {
   return [
     s.session_id,
     s.code,
-    hib ? 'hibernated' : sessionState(s),
+    hib ? 'hibernated' : showsHandingOverBadge(s) ? 'passation' : sessionState(s),
     hib ? hibernatedBadge(s)?.tip : null,
     doSessionName(s),
     agentColor(s),

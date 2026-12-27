@@ -137,6 +137,7 @@
 #view-sessions .ss-o-e.ecoute { background: var(--live); animation: ss-radiates 2.4s ease-out infinite; }
 #view-sessions .ss-o-e.tour { background: var(--accent-2); box-shadow: 0 0 8px var(--accent-2); }
 #view-sessions .ss-o-e.occupee { background: var(--warn); }
+#view-sessions .ss-o-e.passation { background: var(--warn); animation: ss-radiates 2.4s ease-out infinite; }
 #view-sessions .ss-o-e.hibernee { background: var(--panel); border-color: var(--accent-2); }
 #view-sessions .st-tour .ss-o { box-shadow: 0 0 16px -5px var(--accent-2); }
 #view-sessions .st-injoignable .ss-o-i, #view-sessions .st-terminee .ss-o-i { color: var(--faint); }
@@ -184,6 +185,7 @@
 #view-sessions .st-ecoute .ss-c-state b, #view-sessions .st-ecoute .ss-mob-l .e { color: var(--live); }
 #view-sessions .st-tour .ss-c-state b, #view-sessions .st-tour .ss-mob-l .e { color: var(--accent-2); }
 #view-sessions .st-occupee .ss-c-state b, #view-sessions .st-occupee .ss-mob-l .e { color: var(--warn); }
+#view-sessions .st-passation .ss-c-state b, #view-sessions .st-passation .ss-mob-l .e { color: var(--warn); }
 #view-sessions :is(.st-injoignable, .st-terminee) .ss-c-state b { color: var(--muted); }
 #view-sessions .ss-c-ctx { font: 600 15px var(--mono); }
 #view-sessions .ss-c-ctx small { display: block; font: 400 11px var(--mono); color: var(--faint); }

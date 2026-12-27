@@ -22,8 +22,18 @@ func TestOverviewSessionEntryCarriesHandoffState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(raw), `"handoff":{"state":"handoff_note"}`) {
-		t.Fatalf("awaited note: wire form lacks handoff: %s", raw)
+	if !strings.Contains(string(raw), `"handoff":{"state":"handoff_note"}`) || !awaited.HandingOver || !strings.Contains(string(raw), `"handing_over":true`) {
+		t.Fatalf("awaited note: wire form lacks handoff/handing_over: %s", raw)
+	}
+
+	launch := b.buildOverviewSessionEntry(overviewSessRow{id: 3, code: "h3", lastSeenAt: now, handoffState: string(domain.HandoffStateLaunch)})
+	if !launch.HandingOver {
+		t.Fatalf("launch: handing_over = false, want true")
+	}
+
+	ended := b.buildOverviewSessionEntry(overviewSessRow{id: 4, code: "h4", lastSeenAt: now, endedAt: &now, handoffState: string(domain.HandoffStateNote)})
+	if ended.HandingOver {
+		t.Fatalf("ended: handing_over = true, want false")
 	}
 
 	none := b.buildOverviewSessionEntry(overviewSessRow{id: 2, code: "h2", lastSeenAt: now})

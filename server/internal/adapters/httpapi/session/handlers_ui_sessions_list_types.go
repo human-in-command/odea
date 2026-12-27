@@ -152,6 +152,7 @@ type uiSessionItem struct {
 	PresenceNote        *string                   `json:"presence_note"`
 	PresenceAt          *string                   `json:"presence_at"`
 	Handoff             *uiSessionHandoff         `json:"handoff"`
+	HandingOver         bool                      `json:"handing_over,omitempty"`
 	TakeoverOf          *uiSessionTakeoverOf      `json:"takeover_of"`
 	// What proves the identity of the session: its own secret, or the machine token alone.
 	IdentityProof apiv3.SessionIdentityProof `json:"identity_proof"`

@@ -21,6 +21,7 @@ import {
 import { agentColor, fmtNum } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
+import { showsHandingOverBadge } from '../sessions/handoff-pure.js';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.js';
 
 const NS_SVG = 'http://www.w3.org/2000/svg';
@@ -289,7 +290,7 @@ export function renderOvSessions(/** @type {OverviewWindow} */ w, /** @type {Pan
     list.appendChild(h('div', {
       class: 'ov-srow clic', dataset: { code: s.code },
       onclick: () => ctx.openOvSessionSheet(s.session_id),
-      title: `${formatAgentAddress(s, { shortModel: false }) || sessionAddress(s)} — ${showsHibernatedBadge(s) ? hibernatedBadge(s)?.tip : SESSION_STATE[sessionState(s)]}` + liaisonText(s) +
+      title: `${formatAgentAddress(s, { shortModel: false }) || sessionAddress(s)} — ${showsHibernatedBadge(s) ? hibernatedBadge(s)?.tip : showsHandingOverBadge(s) ? tp('core.st_passation') : SESSION_STATE[sessionState(s)]}` + liaisonText(s) +
              (sessionAnswerLine(s.answer) ? `\n${sessionAnswerLine(s.answer)}` : '') +
              (blockedText(s) ? `\n${blockedText(s)}` : '') +
              (textPresence(s) ? `\n${textPresence(s)}` : '') +
@@ -300,7 +301,7 @@ export function renderOvSessions(/** @type {OverviewWindow} */ w, /** @type {Pan
              (s.recent ? `\n${ctx.recentsText(s.recent)}` : ''),
       onmouseenter: () => ctx.hlSession(s.code), onmouseleave: () => ctx.hlSession(null),
     },
-      statePoint(showsHibernatedBadge(s) ? 'hibernated' : sessionState(s)),
+      statePoint(showsHibernatedBadge(s) ? 'hibernated' : showsHandingOverBadge(s) ? 'passation' : sessionState(s)),
       h('span', { class: 'nm' },
         h('span', { class: 'cl', style: `background:${agentColor(s)}`, 'aria-hidden': 'true' }),
         h('span', { class: 'rp', text: doSessionName(s) }),
@@ -590,7 +591,7 @@ function presenceRow(/** @type {PulseAgent} */ a, /** @type {PulseSession} */ s)
   ].filter(Boolean).join(' · ');
   return h('tr', { title: `${formatAgentAddress(sess, { shortModel: false }) || `${sessionAddress(sess)} · ${identText(a)}`}\n${tips}` },
     h('td', { class: 'st-td' },
-      hib ? h('span', { class: 'ss-hib-badge', title: hib.tip, text: hib.text }) : statePill(sessionState(s)),
+      hib ? h('span', { class: 'ss-hib-badge', title: hib.tip, text: hib.text }) : showsHandingOverBadge(s) ? h('span', { class: 'etat passation', text: tp('core.st_passation') }) : statePill(sessionState(s)),
       answer ? h('div', { class: 'vu ss-blocked', text: answer }) : null,
       view ? h('div', { class: 'vu', text: view }) : null,
       blockedText(s) ? h('div', { class: 'vu ss-blocked', text: blockedText(s) }) : null),

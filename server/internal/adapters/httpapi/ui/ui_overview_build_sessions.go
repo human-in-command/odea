@@ -311,6 +311,7 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 		handoffSessionIDs: b.fold.Folded[sr.id],
 		PublicNameSource:  vf.pubSrcVal,
 		Handoff:           domain.PulseHandoffOf(domain.HandoffState(sr.handoffState)),
+		HandingOver:       domain.IsSessionHandingOver(sr.endedAt != nil, domain.HandoffState(sr.handoffState)),
 	}
 	sessEntry.ContextHalfHours = make([]*int64, len(sessEntry.WorkHalfHours))
 	if isOwned {

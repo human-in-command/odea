@@ -68,6 +68,9 @@ cas('shownState: "tour" takes precedence over listening, never over unreachable'
   assert.equal(P.shownState(S(1, { metrics: { in_turn: true } })), 'tour');
   assert.equal(P.shownState(S(1, { state: 'injoignable', metrics: { in_turn: true } })), 'injoignable');
   assert.equal(P.shownState(S(1)), 'ecoute');
+  assert.equal(P.shownState(S(1, { handoff: { state: 'handoff_note' } })), 'passation');
+  assert.equal(P.shownState(S(1, { handing_over: true, metrics: { in_turn: true } })), 'passation');
+  assert.equal(P.shownState(S(1, { state: 'will_not_answer', handoff: { state: 'launch' } })), 'sans_reponse');
 });
 
 const T = (id, recents, sessions = [], min = 1) => ({ id, recent: recents, last_activity_at: ilYa(min), sessions });

@@ -117,6 +117,7 @@ type OverviewSession struct {
 	ContextHalfHours  []*int64                 `json:"context_half_hours"`
 	HandoffNoteChars  *int                     `json:"handoff_note_chars"`
 	Handoff           *apiv3.PulseHandoffState `json:"handoff,omitempty"`
+	HandingOver       bool                     `json:"handing_over,omitempty"`
 	DeliveryBlocked   *string                  `json:"delivery_blocked"`
 	Waiting           *bool                    `json:"waiting"`
 	StartedAt         string                   `json:"started_at"`

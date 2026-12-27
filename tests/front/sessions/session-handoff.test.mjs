@@ -277,6 +277,16 @@ cas('For you: meta-line never attributes hibernation or auto handoff to a human'
   }
 });
 
+cas('isHandingOverSession and showsHandingOverBadge cover handoff_note, launch, and handing_over', () => {
+  assert.equal(P.isHandingOverSession({ handoff: { state: 'handoff_note' } }), true);
+  assert.equal(P.isHandingOverSession({ handoff: { state: 'launch' } }), true);
+  assert.equal(P.isHandingOverSession({ handing_over: true }), true);
+  assert.equal(P.isHandingOverSession({ handoff: { state: 'hibernated' } }), false);
+  assert.equal(P.isHandingOverSession({ ended_at: '2026-12-26T00:00:00Z', handoff: { state: 'handoff_note' } }), false);
+  assert.equal(P.showsHandingOverBadge({ state: 'will_not_answer', handoff: { state: 'handoff_note' } }), false);
+  assert.equal(P.showsHandingOverBadge({ state: 'listening', handoff: { state: 'launch' } }), true);
+});
+
 cas('action refreshes Sessions and "For you"', () => {
   for (const ch of ['/api/v3/ui/sessions/10/handoffs', '/api/v3/ui/handoffs/5/seen']) {
     const p = C.actionScope('POST', ch);

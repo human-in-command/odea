@@ -66,6 +66,7 @@ export const V2_STATE = {
   get sans_reponse() { return SESSION_STATE.sans_reponse; },
   get injoignable() { return SESSION_STATE.injoignable; },
   get tour() { return tp('ss.state_turn'); },
+  get passation() { return tp('core.st_passation'); },
 };
 
 /** @type {Record<string, string>} */

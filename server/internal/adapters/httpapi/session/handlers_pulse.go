@@ -454,6 +454,7 @@ func buildPulseSessionJSON(pr sessionports.PulseOpenSessionRow, sctx pulseSessio
 		handoffState = "hibernated"
 	}
 	out.Handoff = domain.PulseHandoffOf(domain.HandoffState(handoffState))
+	out.HandingOver = domain.IsSessionHandingOver(false, domain.HandoffState(handoffState))
 	if pr.Hibernated {
 		hibernated := true
 		out.Hibernated = &hibernated

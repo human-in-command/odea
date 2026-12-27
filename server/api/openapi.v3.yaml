@@ -29515,6 +29515,8 @@ components:
           type:
             - string
             - 'null'
+        handing_over:
+          type: boolean
         handoff:
           $ref: '#/components/schemas/Apiv3PulseHandoffState'
         hibernated:
@@ -42881,6 +42883,8 @@ components:
           type:
             - string
             - 'null'
+        handing_over:
+          type: boolean
         handle:
           type: string
         handoff:
@@ -48359,6 +48363,8 @@ components:
             - 'null'
         handed_off:
           type: integer
+        handing_over:
+          type: boolean
         handoff:
           $ref: '#/components/schemas/Apiv3PulseHandoffState'
         handoff_codes:

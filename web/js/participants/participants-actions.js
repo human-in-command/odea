@@ -24,6 +24,7 @@ import { teamCandidates } from '../core/layouts.js';
 import { strip, orphelinesStrip, handoffNoteStrip, handoffStrip, renameStrip, terminateStrip,
   threadSessionItems, readSessions, forgetSessions } from '../sessions/session-actions.js';
 import { canRemoveParticipant, orphanSessions } from '../sessions/session-actions-pure.js';
+import { showsHandingOverBadge } from '../sessions/handoff-pure.js';
 /** @typedef {import('../sessions/session-actions-core.js').ActionSession} ActionSession */
 import { reasonCounter, validCause, CAUSE_MAX } from './departure-pure.js';
 import { t as tr } from '../i18n/i18n.js';
@@ -222,8 +223,9 @@ function listeningLine(handle, sessionId) {
     : state === 'injoignable' ? [...a.sessions.values()].map(blockedText).find(Boolean) || null : null;
   // one state, its reason: a session that will not answer for now says why (#895).
   const answer = sessionId != null ? sessionAnswerLine(ses && ses.answer) : null;
-  return { etat: state, blocage: blocking,
-    texte: tp('ppl.state_of', { etat: SESSION_STATE[state] }) + (whenAt ? ` · ${whenAt}` : '') +
+  const handingOver = !!(ses && showsHandingOverBadge(ses));
+  return { etat: handingOver ? 'passation' : state, blocage: blocking,
+    texte: tp('ppl.state_of', { etat: handingOver ? tp('core.st_passation') : SESSION_STATE[state] }) + (whenAt ? ` · ${whenAt}` : '') +
       (answer ? `\n${answer}` : '') + (blocking ? `\n${blocking}` : '') };
 }
 

@@ -2860,6 +2860,7 @@ export interface Apiv3PulseSession {
   all_spaces: boolean;
   hibernated?: boolean;
   handoff?: Apiv3PulseHandoffState;
+  handing_over?: boolean;
   machine?: string;
   tool_account_id?: number;
   provider?: string;
@@ -8107,6 +8108,7 @@ export interface SessionUiSessionItem {
   presence_note: string | null;
   presence_at: string | null;
   handoff: SessionUiSessionHandoff | null;
+  handing_over?: boolean;
   takeover_of: SessionUiSessionTakeoverOf | null;
   identity_proof: Apiv3SessionIdentityProof;
 }
@@ -9813,6 +9815,7 @@ export interface UiOverviewSession {
   context_half_hours: (number | null)[] | null;
   handoff_note_chars: number | null;
   handoff?: Apiv3PulseHandoffState;
+  handing_over?: boolean;
   delivery_blocked: string | null;
   waiting: boolean | null;
   started_at: string;

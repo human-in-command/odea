@@ -1,6 +1,7 @@
 // @ts-check
 
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
+import { isHandingOverSession } from '../sessions/handoff-pure.js';
 import { TOOLS } from '../core/tools.js';
 
 /**
@@ -35,6 +36,7 @@ export function sessionSign(session, lifetimeMin, now) {
  * @typedef {object} ServerSession
  * @property {string} state
  * @property {boolean} [hibernated]
+ * @property {boolean} [handing_over]
  * @property {{ state?: string } | null} [handoff]
  * @property {{ measured_at?: string | null, measured_for?: string | null } | null} [metrics]
  */
@@ -50,7 +52,7 @@ export function signFactsOf(session, working) {
   return {
     working,
     hibernated: isHibernatedSession(session) || session.state === 'hibernated',
-    handoffAwaitingNote: session.handoff?.state === 'handoff_note',
+    handoffAwaitingNote: isHandingOverSession(session),
     lastCallAt: m ? (m.measured_for || m.measured_at || null) : null,
   };
 }

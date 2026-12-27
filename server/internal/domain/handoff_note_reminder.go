@@ -20,9 +20,9 @@ const (
 	// still awaiting its note 90s after the signal acknowledgement is
 	// reminded even when no busy observation was recorded.
 	HandoffNoteReminderIdleFallback = 90 * time.Second
-	// HandoffNoteReminderGraceFloor bounds the due_at extension granted
+	// HandoffNoteReminderGraceFloor bounds the due_at window granted
 	// exactly once when the reminder is claimed.
-	HandoffNoteReminderGraceFloor = 3 * time.Minute
+	HandoffNoteReminderGraceFloor = 2 * time.Minute
 )
 
 // Decision triggers returned by ShouldRemindHandoffNote.
@@ -95,15 +95,11 @@ func ShouldRemindHandoffNote(in HandoffNoteReminderInput) HandoffNoteReminderDec
 	return HandoffNoteReminderDecision{}
 }
 
-// HandoffNoteReminderDueAt returns the due_at granted when the reminder is
-// claimed: the current deadline extended to at least now plus the grace
-// floor. It is applied exactly once, at claim time.
-func HandoffNoteReminderDueAt(currentDueAt, now time.Time) time.Time {
-	graceDueAt := now.Add(HandoffNoteReminderGraceFloor)
-	if graceDueAt.After(currentDueAt) {
-		return graceDueAt
-	}
-	return currentDueAt
+// HandoffNoteReminderDueAt returns the due_at set when the reminder is
+// claimed: now plus the grace floor, both extending short deadlines and
+// tightening long ones when the session has already stalled after ack.
+func HandoffNoteReminderDueAt(_, now time.Time) time.Time {
+	return now.Add(HandoffNoteReminderGraceFloor)
 }
 
 // BuildHandoffNoteReminderLine renders the self-contained reminder breadcrumb

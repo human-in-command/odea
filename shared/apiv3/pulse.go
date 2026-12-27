@@ -208,6 +208,7 @@ type PulseSession struct {
 	AllSpaces       bool                  `json:"all_spaces"`
 	Hibernated      *bool                 `json:"hibernated,omitempty"`
 	Handoff         *PulseHandoffState    `json:"handoff,omitempty"`
+	HandingOver     bool                  `json:"handing_over,omitempty"`
 	Machine         *string               `json:"machine,omitempty"`
 	ToolAccountID   *int64                `json:"tool_account_id,omitempty"`
 	Provider        *string               `json:"provider,omitempty"`

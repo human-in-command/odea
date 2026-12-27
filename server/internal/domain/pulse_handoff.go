@@ -8,3 +8,9 @@ func PulseHandoffOf(state HandoffState) *apiv3.PulseHandoffState {
 	}
 	return &apiv3.PulseHandoffState{State: state}
 }
+
+// IsSessionHandingOver reports whether an open session has an active handoff
+// awaiting a note or launching its successor.
+func IsSessionHandingOver(ended bool, state HandoffState) bool {
+	return !ended && (state == HandoffStateNote || state == HandoffStateLaunch)
+}

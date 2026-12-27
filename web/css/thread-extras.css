@@ -30,8 +30,10 @@
 .etat::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
 .etat.ecoute { color: var(--live); } .etat.ecoute::before { background: var(--live); }
 .etat.occupee { color: var(--accent); } .etat.occupee::before { background: var(--accent); }
+.etat.passation { color: var(--warn); } .etat.passation::before { background: var(--warn); }
 .lm.ecoute { background: var(--live); border-color: var(--live); }
 .lm.occupee { background: var(--accent); border-color: var(--accent); }
+.lm.passation { background: var(--warn); border-color: var(--warn); }
 .lm.injoignable { background: var(--faint); border-color: var(--faint); }
 .lm.hibernated { background: transparent; border: 2px solid var(--accent-2); box-sizing: border-box; }
 .ppl .lm { width: 8px; height: 8px; }

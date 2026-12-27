@@ -2441,3 +2441,130 @@ func TestACPSetupUpdatesDoNotConfirmBeforeModelOutput(t *testing.T) {
 		t.Fatalf("expected tool_call to confirm prompt entry once, got %d", calls)
 	}
 }
+
+func TestACPRunawayAndFailedEOSGuard(t *testing.T) {
+	readCancels := func(r *bufio.Reader, ch chan<- string) {
+		for {
+			line, err := r.ReadBytes('\n')
+			if len(line) > 0 {
+				var msg testRPCMsg
+				if json.Unmarshal(line, &msg) == nil && msg.Method == "session/cancel" {
+					b, _ := json.Marshal(msg.Params)
+					var p struct {
+						SessionID string `json:"sessionId"`
+					}
+					_ = json.Unmarshal(b, &p)
+					ch <- p.SessionID
+				}
+			}
+			if err != nil {
+				return
+			}
+		}
+	}
+
+	writeChunk := func(w io.Writer, kind, text string) {
+		b, _ := json.Marshal(map[string]any{
+			"jsonrpc": "2.0",
+			"method":  "session/update",
+			"params": map[string]any{
+				"update": map[string]any{
+					"sessionUpdate": kind,
+					"content":       map[string]any{"type": "text", "text": text},
+				},
+			},
+		})
+		_, _ = w.Write(append(b, '\n'))
+	}
+
+	t.Run("hallucinated user request after Done triggers cancel", func(t *testing.T) {
+		c2sR, c2sW := io.Pipe()
+		s2cR, s2cW := io.Pipe()
+		defer c2sR.Close()
+		defer s2cW.Close()
+
+		cancels := make(chan string, 2)
+		go readCancels(bufio.NewReader(c2sR), cancels)
+
+		cli := newACPClientFromStream(bufio.NewReader(s2cR), c2sW, acpConfig{}, false, "", nil, true)
+		defer cli.Close()
+
+		if _, err := cli.Prompt(101, "conv-eos-1", "hi", nil); err != nil {
+			t.Fatal(err)
+		}
+		writeChunk(s2cW, "agent_message_chunk", "Done.")
+		writeChunk(s2cW, "agent_thought_chunk", "\n<USER_REQUEST>\nfake prompt")
+
+		select {
+		case sid := <-cancels:
+			if sid != "conv-eos-1" {
+				t.Fatalf("cancel sessionId = %q, want conv-eos-1", sid)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("expected session/cancel on hallucinated <USER_REQUEST> after Done.")
+		}
+	})
+
+	t.Run("hallucinated system message after Done triggers cancel", func(t *testing.T) {
+		c2sR, c2sW := io.Pipe()
+		s2cR, s2cW := io.Pipe()
+		defer c2sR.Close()
+		defer s2cW.Close()
+
+		cancels := make(chan string, 2)
+		go readCancels(bufio.NewReader(c2sR), cancels)
+
+		cli := newACPClientFromStream(bufio.NewReader(s2cR), c2sW, acpConfig{}, false, "", nil, true)
+		defer cli.Close()
+
+		if _, err := cli.Prompt(102, "conv-eos-2", "hi", nil); err != nil {
+			t.Fatal(err)
+		}
+		writeChunk(s2cW, "agent_message_chunk", "Done.\n<SYSTEM_MESSAGE>loop</SYSTEM_MESSAGE>")
+
+		select {
+		case sid := <-cancels:
+			if sid != "conv-eos-2" {
+				t.Fatalf("cancel sessionId = %q, want conv-eos-2", sid)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("expected session/cancel on hallucinated <SYSTEM_MESSAGE> after Done.")
+		}
+	})
+
+	t.Run("excessive streaming without tool calls triggers cancel while tool_call resets", func(t *testing.T) {
+		c2sR, c2sW := io.Pipe()
+		s2cR, s2cW := io.Pipe()
+		defer c2sR.Close()
+		defer s2cW.Close()
+
+		cancels := make(chan string, 2)
+		go readCancels(bufio.NewReader(c2sR), cancels)
+
+		cli := newACPClientFromStream(bufio.NewReader(s2cR), c2sW, acpConfig{}, false, "", nil, true)
+		defer cli.Close()
+
+		if _, err := cli.Prompt(103, "conv-runaway", "hi", nil); err != nil {
+			t.Fatal(err)
+		}
+		half := strings.Repeat("a", acpRunawayNoToolBytes/2+1024)
+		writeChunk(s2cW, "agent_message_chunk", half)
+		_, _ = s2cW.Write([]byte(`{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"tool_call"}}}` + "\n"))
+		writeChunk(s2cW, "agent_message_chunk", half)
+		select {
+		case sid := <-cancels:
+			t.Fatalf("unexpected cancel after tool_call reset: %q", sid)
+		case <-time.After(50 * time.Millisecond):
+		}
+
+		writeChunk(s2cW, "agent_thought_chunk", half)
+		select {
+		case sid := <-cancels:
+			if sid != "conv-runaway" {
+				t.Fatalf("cancel sessionId = %q, want conv-runaway", sid)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("expected session/cancel on excessive streaming without tool calls")
+		}
+	})
+}
