@@ -238,6 +238,7 @@ const MODULES = [
   'machines/tool-sheet.js',
   'messages/card-signals-pure.js',
   'messages/markdown-autolink-pure.js',
+  'messages/mermaid-theme-pure.js',
   'messages/message-diff-pure.js',
   'messages/messages-actions.js',
   'messages/messages-card-parts.js',

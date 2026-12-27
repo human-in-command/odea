@@ -5,6 +5,7 @@ import { tp } from '../i18n/i18n-pure.js';
 import { createRefsStore, mergeRefs } from '../core/refs-pure.js';
 import { createSummaryFlipStore } from './summary-flip-pure.js';
 import { MERMAID_TOKENS, mermaidVariables } from '../shell/theme-pure.js';
+import { mermaidKey, mermaidStale } from './mermaid-theme-pure.js';
 import { openImage } from '../viewer/viewer.js';
 import { createMessageActions, eraseWindow, menuPoints } from './messages-actions.js';
 import { createMessageCardRenderer, deliveryEl,
@@ -179,8 +180,9 @@ function contentMath(content, display) {
 
 /** @returns {string} */
 const themeMermaid = () => (document.documentElement.dataset.theme === 'clair' ? 'clair' : 'sombre');
+const keyMermaid = () => mermaidKey(themeMermaid(), document.documentElement.dataset.palette);
 /** @type {string | null} */
-let mermaidTheme = null;
+let mermaidKeyUsed = null;
 /** @type {Promise<MermaidApi> | null} */
 let mermaidScript = null;
 /** @type {Map<string, CSSStyleSheet>} */
@@ -193,8 +195,8 @@ function configMermaid() {
   /** @type {Record<string, string>} */
   const j = {};
   for (const k of MERMAID_TOKENS) j[k] = cs.getPropertyValue('--' + k).trim();
-  mermaidTheme = themeMermaid();
-  return mermaidVariables(j, mermaidTheme === 'clair');
+  mermaidKeyUsed = keyMermaid();
+  return mermaidVariables(j, themeMermaid() === 'clair');
 }
 
 /** @returns {Promise<MermaidApi>} */
@@ -353,7 +355,7 @@ export function renderMermaid() {
 addEventListener('odea:theme', () => { renderMermaid(); });
 
 /** @param {HTMLElement} b */
-const aRender = (b) => !b.dataset.metat || (b.dataset.metat === 'rendu' && b.dataset.mtheme !== themeMermaid());
+const aRender = (b) => mermaidStale(b.dataset, keyMermaid());
 
 async function passMermaid() {
   const blocks = /** @type {HTMLElement[]} */ ($$('.mermaid-block')).filter(aRender);
@@ -362,13 +364,13 @@ async function passMermaid() {
   let mermaid;
   try { mermaid = await mermaidWhen(); }
   catch (e) { return; }
-  if (mermaidTheme !== themeMermaid()) {
+  if (mermaidKeyUsed !== keyMermaid()) {
     try { mermaid.initialize(configMermaid()); } catch (e) { return; }
   }
   for (const block of blocks) {
     if (!aRender(block) || !block.isConnected) continue;
     block.dataset.metat = 'encours';
-    const theme = /** @type {string} */ (mermaidTheme);
+    const theme = /** @type {string} */ (mermaidKeyUsed);
     const code = block.dataset.mcode || '';
     const name = fingerprintMermaid(code);
     const cssClass = 'mmd-' + name + '-' + theme, renderedId = 'mmd-' + name;
