@@ -407,3 +407,64 @@ test('regression #2714: leaveFor flushes stale updates when target vanishes duri
     ptState.current = null;
   }
 });
+
+test('the card room is measured again when the quota ribbon arrives, and the card and its draft stay (#2777)', async () => {
+  const q = (id) => ({ request_id: id, thread_id: 1, thread_subject: `Fil ${id}`, author_handle: 'a@b', content: `Question ${id}?`, created_at: `2026-12-25T10:0${id}:00Z` });
+  const header = dom.makeEl('header');
+  const ribbon = dom.makeEl('div');
+  const observers = [];
+  const savedRO = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class {
+    constructor(cb) { this.cb = cb; this.observed = []; this.disconnected = false; observers.push(this); }
+    observe(el) { this.observed.push(el); }
+    disconnect() { this.disconnected = true; }
+  };
+  const { view, layout, main, zone } = makeMount();
+  const baseQuery = globalThis.document.querySelector;
+  globalThis.document.querySelector = (s) => (s === '#app > header.top' ? header
+    : s === '#forfaits' ? ribbon : s === '#view-pourtoi.on' ? view : baseQuery(s));
+  try {
+    ptState.data = { questions: [q(1)], decks: [] };
+    ptState.order = [1];
+    ptState.current = 1;
+    mountFrieze(layout, true);
+    await new Promise((r) => setTimeout(r, 10));
+    const stage = main.querySelector('.p2-carousel-stage');
+    stage.isConnected = true;
+    assert.equal(observers.length, 1, 'one room observer while the screen is mounted');
+    assert.deepEqual(observers[0].observed, [header, ribbon], 'watches the header and the quota ribbon');
+
+    const vars = {};
+    layout.style = { setProperty: (k, v) => { vars[k] = v; }, removeProperty: (k) => { delete vars[k]; } };
+    let top = 142;
+    stage.getBoundingClientRect = () => ({ top });
+    observers[0].cb();
+    assert.equal(vars['--p2-card-h'], '742px', 'card measured below the header');
+
+    const card = zone.querySelector('.pt-card.above.p2-card');
+    assert.ok(card, 'card drawn');
+    const field = card.querySelector('.pt-text');
+    assert.ok(field, 'card has a reply field');
+    field.value = 'Brouillon en cours';
+
+    top = 179;
+    observers[0].cb();
+    assert.equal(vars['--p2-card-h'], '705px', 'room computed again once the ribbon pushed the stage down');
+    assert.equal(zone.querySelector('.pt-card.above.p2-card'), card, 'same card node, not redrawn');
+    assert.equal(card.querySelector('.pt-text').value, 'Brouillon en cours', 'half-typed answer kept');
+
+    top = 142;
+    observers[0].cb();
+    assert.equal(vars['--p2-card-h'], '742px', 'room comes back when the ribbon folds away');
+
+    forgetFrieze();
+    assert.equal(observers[0].disconnected, true, 'forgetFrieze disconnects the room observer');
+  } finally {
+    globalThis.ResizeObserver = savedRO;
+    globalThis.document.querySelector = baseQuery;
+    forgetFrieze();
+    ptState.data = null;
+    ptState.order = [];
+    ptState.current = null;
+  }
+});

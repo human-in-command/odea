@@ -4,8 +4,8 @@ import {
   ROW_RADIUS, cardHeight, outlinePaths, shapeLayout, slopeAngle, bodySize, titleSize, stackedLayout, STACK_TOP,
   CAROUSEL_END_KEY, CAROUSEL_LARGE_PX, CAROUSEL_PAST_SIDE, CAROUSEL_PEEK_LIMIT, CAROUSEL_WIDE_PX, CAROUSEL_XL_PX,
   carouselBand, carouselBounds, carouselCardHeight, carouselHistoryRows, carouselInitialKey, carouselPeekItems,
-  carouselPeekPose, carouselPendingRows, carouselPosition, carouselSideDepth, carouselStepKey, carouselTrackRows,
-  carouselViewMode, isCarouselPendingKind, textareaAutoHeight,
+  carouselPeekPose, carouselPendingRows, carouselPosition, carouselSideDepth, carouselStageRoom, carouselStepKey,
+  carouselTrackRows, carouselViewMode, isCarouselPendingKind, textareaAutoHeight,
 } from '../../../web/js/for-you/for-you-shape-pure.js';
 import { FRIEZE_QUERY } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
@@ -255,4 +255,24 @@ test('carouselTrackRows builds linear chronological track, bounds, linear edges,
   assert.equal(carouselCardHeight(1080, 142), 922);
   assert.equal(carouselCardHeight(1440, 142), 1200);
   assert.equal(carouselCardHeight(600, 140), 520);
+});
+
+test('the card room follows the stage when the quota ribbon arrives, folds or leaves', () => {
+  const room = (stageTop, extra = {}) => carouselStageRoom({
+    viewportHeight: 900, viewportWidth: 1440, stageTop, stageHidden: false, ...extra,
+  });
+  const measured = room(142);
+  assert.equal(measured, 742);
+  assert.equal(142 + measured + 16, 900);
+  const withRibbon = room(179);
+  assert.equal(withRibbon, 705);
+  assert.equal(179 + withRibbon + 16, 900);
+  assert.equal(room(152), 732);
+  assert.equal(room(142), 742);
+  assert.equal(room(0), undefined);
+  assert.equal(room(Number.NaN), undefined);
+  assert.equal(room(142, { viewportWidth: 760 }), null);
+  assert.equal(room(142, { viewportWidth: 390 }), null);
+  assert.equal(room(142, { stageHidden: true }), null);
+  assert.equal(room(300, { viewportHeight: 600 }), 520);
 });

@@ -15,9 +15,9 @@ import { applyNavEnter, attachAuxNav, bindCarouselGestures, buildHistoryNodes, b
 import { syncSysNav, sysSectionOf, unshowSysSection } from './for-you-sys.js';
 import { halt } from './for-you-motion.js';
 import { drawFilter } from './for-you-filter.js';
-import { CAROUSEL_END_KEY, CAROUSEL_PAST_SIDE, carouselBounds, carouselCardHeight, carouselHistoryRows,
-  carouselInitialKey, carouselPeekItems, carouselPendingRows, carouselPosition, carouselStepKey, carouselTrackRows,
-  carouselViewMode, isCarouselPendingKind } from './for-you-shape-pure.js';
+import { CAROUSEL_END_KEY, CAROUSEL_PAST_SIDE, carouselBounds, carouselHistoryRows,
+  carouselInitialKey, carouselPeekItems, carouselPendingRows, carouselPosition, carouselStageRoom, carouselStepKey,
+  carouselTrackRows, carouselViewMode, isCarouselPendingKind } from './for-you-shape-pure.js';
 import { NO_HISTORY, REQUESTS, filterRows, friezeRows, historyRefTexts, mergePage, openingKey,
   recordSettledQuestion, requestCount, selectedPastPayload, waitingKey, waitingProjects,
   waitingSignatureOf } from './for-you-frieze-pure.js';
@@ -50,9 +50,11 @@ const clearLeaveTimer = () => { if (view.leaveTimer) { clearTimeout(view.leaveTi
 function syncStageHeight() {
   const layout = /** @type {HTMLElement | null} */ (view.stage?.closest?.('.pt-p2') || null);
   if (!layout?.style) return;
-  if (!view.stage || view.stage.hidden || viewportWidth() <= 760) { layout.style.removeProperty?.('--p2-card-h'); return; }
-  const rect = view.stage.getBoundingClientRect?.();
-  if (rect && rect.top > 0) layout.style.setProperty('--p2-card-h', `${carouselCardHeight(window.innerHeight || 900, rect.top)}px`);
+  const rect = view.stage?.getBoundingClientRect?.();
+  const px = carouselStageRoom({ viewportHeight: window.innerHeight || 900, viewportWidth: viewportWidth(),
+    stageTop: rect?.top ?? 0, stageHidden: !view.stage || view.stage.hidden });
+  if (px === null) layout.style.removeProperty?.('--p2-card-h');
+  else if (px !== undefined) layout.style.setProperty('--p2-card-h', `${px}px`);
 }
 
 /** @param {'first' | 'older' | 'newer'} side */
@@ -97,6 +99,7 @@ export function forgetFrieze() {
   halt();
   clearLeaveTimer();
   laterUndo.clear();
+  roomWatch?.disconnect(); roomWatch = null;
   const zone = view.stage && $('.pt-stack', view.stage);
   if (zone && view.stage?.parentElement) { zone.remove(); view.stage.before(zone); }
   const sel = ['.pt-fr-head-bar', '.p2-carousel-stage', '.p2-history-panel', '.pt-fr-past',
@@ -547,6 +550,7 @@ export function mountFrieze(layout, arriving = false) {
     if (!open || view.rows.some((r) => r.urgent && r !== open)) view.selected = null;
   }
   layout.classList.add('pt-p2');
+  watchRoom();
   const head = view.head || (view.head = h('div', { class: 'pt-fr-head-bar' }));
   const stage = view.stage || (view.stage = h('div', { class: 'p2-carousel-stage' }));
   const peeks = view.peeks || (view.peeks = h('div', { class: 'p2-peeks' }));
@@ -573,6 +577,13 @@ window.addEventListener('resize', () => {
   if (!stageConnected() || !$('#view-pourtoi.on')) return;
   drawHead(); syncStageHeight(); renderPeeks(activeMode()); laterUndo.paint();
 });
+
+/** @type {ResizeObserver | null} */ let roomWatch = null;
+function watchRoom() {
+  if (roomWatch || typeof ResizeObserver === 'undefined') return;
+  roomWatch = new ResizeObserver(() => { if (stageConnected() && $('#view-pourtoi.on')) syncStageHeight(); });
+  for (const el of [$('#app > header.top'), $('#forfaits')]) if (el) roomWatch.observe(el);
+}
 
 export function refreshFrieze() {
   if (!stageConnected()) return;

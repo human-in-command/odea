@@ -468,6 +468,16 @@ export function carouselCardHeight(viewportHeight, stageTop) {
 }
 
 /**
+ * @param {{ viewportHeight: number, viewportWidth: number, stageTop: number, stageHidden: boolean }} room
+ * @returns {number | null | undefined}
+ */
+export function carouselStageRoom({ viewportHeight, viewportWidth, stageTop, stageHidden }) {
+  if (stageHidden || Number(viewportWidth) <= 760) return null;
+  if (!(Number(stageTop) > 0)) return undefined;
+  return carouselCardHeight(viewportHeight, stageTop);
+}
+
+/**
  * Computes auto-grow height and scroll state for the Piste 2 reply textarea.
  * @param {{ hasOptions: boolean, hasText: boolean, scrollHeight: number }} opts
  * @returns {{ min: number, max: number, height: number, overflow: boolean }}
