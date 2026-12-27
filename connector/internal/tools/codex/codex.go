@@ -159,6 +159,9 @@ func (*Codex) IdentificationVariables() []string { return []string{ThreadVariabl
 // MultipleSessionsPerProcess: the daemon carries all the sessions.
 func (*Codex) MultipleSessionsPerProcess() bool { return true }
 
+// ShellLink: contract.LinksShells — daemon sets CODEX_THREAD_ID in each shell (#1641).
+func (*Codex) ShellLink() contract.ShellLink { return contract.ShellLinkToolVariable }
+
 // Listening, AckOnInput, ReplyFooter: contract.DeliveryProperties — the drop into
 // the daemon proves listening (a turn starts, or the message waits for the turn in
 // progress); the acknowledgement follows the drop; each message carries the reply

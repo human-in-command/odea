@@ -59,7 +59,7 @@
   },
   "protocol": 2,
   "texts": {
-    "common": "Common: --json (raw response), -s <code> (my session, when the command does not recognize it).",
+    "common": "Common: --json (raw response), -s <code> (my session, when the command does not recognize it; a protected session is recognized only from its own shells, else refusal session_proof_required).",
     "heading": "odea — Odea's gestures, through this machine's connector.",
     "standard_input": "\"+ text\": the text goes on standard input, verbatim (accents, quotes, line breaks) — odea write 35 <<'EOF' … EOF; or --file <path> (a UTF-8 file), --text-file <path> for odea write."
   },

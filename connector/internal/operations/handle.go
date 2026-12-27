@@ -76,6 +76,8 @@ type Service struct {
 	Usage *cmdusage.Collector
 	// Catalog: shared model catalog reader for context window resolution.
 	Catalog contract.CatalogReader
+	// Protection checks whether a session is protected and returns its proof (#1641).
+	Protection local.Protection
 
 	mu         sync.Mutex
 	sessions   []local.SessionEntry
@@ -194,13 +196,23 @@ func (sv *Service) Sessions(freshList time.Duration) ([]local.SessionEntry, erro
 	return readOnes, nil
 }
 
-// Identifier follows `ServeurLocal.identifier`: the list of sessions is read
-// again once before refusing (a session just declared).
+// Identifier resolves the caller and enforces shell proof for protected sessions (#1641).
 func (sv *Service) Identifier(pid int, aPID bool, hints map[string]string, explicit string) (*local.Identification, error) {
 	var asc []int
 	if aPID {
 		asc = local.Ancestry(sv.Machine, pid, local.MaxAncestry)
 	}
+	id, err := sv.pick(asc, hints, explicit)
+	if err != nil {
+		return nil, err
+	}
+	if err := local.CheckCaller(id, asc, hints, sv.Machine, sv.Tools, sv.Protection); err != nil {
+		return nil, err
+	}
+	return id, nil
+}
+
+func (sv *Service) pick(asc []int, hints map[string]string, explicit string) (*local.Identification, error) {
 	proc := local.ToolProcesses(sv.Tools)
 	sessions, err := sv.Sessions(FreshSessionsS)
 	if err != nil {

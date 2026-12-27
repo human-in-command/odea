@@ -248,8 +248,12 @@ func (a *Welcome) startTyped(raw any, peerPID int, aPID bool) startReply {
 	}
 }
 
+// sessionProof omits ODEA_SESSION_PROOF for ShellLinkToolVariable tools (#1641).
 func (a *Welcome) sessionProof(tool, key string, sid int64) string {
 	if a.Secrets == nil {
+		return ""
+	}
+	if s, ok := a.tool(tool).(contract.LinksShells); ok && s.ShellLink() == contract.ShellLinkToolVariable {
 		return ""
 	}
 	proof, ok, err := a.Secrets.Proof(tool, key, sid)
@@ -335,7 +339,7 @@ func (a *Welcome) declareRaw(sig contract.Signal, repo string) ([]byte, any, err
 	}
 	body := DeclarationBody(sig, repo, sy, a.tool(sig.Tool))
 	prepared := false
-	if a.Secrets != nil && !a.onTrial() && sig.Tool != "" && sig.Key != "" {
+	if a.Secrets != nil && !a.onTrial() && sig.Tool != "" && sig.Key != "" && a.canProtectTool(sig.Tool) {
 		pair, err := a.Secrets.Prepare(sig.Tool, sig.Key)
 		if err != nil {
 			a.journal(fmt.Sprintf("session secrets: prepare skipped (%v)", err))
@@ -358,6 +362,13 @@ func (a *Welcome) declareRaw(sig contract.Signal, repo string) ([]byte, any, err
 		}
 	}
 	return raw, r, err
+}
+
+func (a *Welcome) canProtectTool(tool string) bool {
+	if s, ok := a.tool(tool).(contract.LinksShells); ok && s.ShellLink() == contract.ShellLinkNone {
+		return false
+	}
+	return true
 }
 
 func (a *Welcome) settleDeclarationSecret(tool, key string, sid int64, outcome apiv3.SessionSecretOutcome) {
