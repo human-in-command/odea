@@ -510,8 +510,8 @@ export function syncToolsUI({ posEl, presentBtn, histBtn, mode, openedHistory, p
   presentBtn.hidden = !showPresent;
   if (showPresent && bounds.presentKey) {
     presentBtn.dataset.key = bounds.presentKey;
-    presentBtn.textContent = bounds.awayFromPresent > 1
-      ? `${tp('frise.back_present')} (${bounds.awayFromPresent})` : tp('frise.back_present');
+    const label = tp(pendingCount > 0 ? 'frise.back_open' : 'frise.back_end');
+    presentBtn.textContent = bounds.awayFromPresent > 1 ? `${label} (${bounds.awayFromPresent})` : label;
   }
   histBtn.hidden = false;
   histBtn.textContent = mode === 'history' && pendingCount > 0 ? tp('te.back_list') : tp('repos.tab_history');
