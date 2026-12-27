@@ -24,7 +24,7 @@ test('brightness rises with the messages of the last hour, and human rest opacit
 });
 
 test('the room between two sessions of a Circuit gives comfortable island breathing room', () => {
-  assert.equal(CIRCUIT_SPREAD, 1.14);
+  assert.equal(CIRCUIT_SPREAD, 1.0);
 });
 
 test('a human track lightens while a message is carried or the place is busy, in the dark theme', () => {

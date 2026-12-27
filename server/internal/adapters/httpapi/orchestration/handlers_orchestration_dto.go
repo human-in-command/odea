@@ -58,7 +58,6 @@ type ToolAccountViewJSON struct {
 	State                 domain.AccountCreditState       `json:"state"`
 	Windows               []apiv3.QuotaWindow             `json:"windows"`
 	Quotas                []apiv3.QuotaWindow             `json:"quotas"`
-	Allowances            []apiv3.SubscriptionAllowance   `json:"allowances"`
 	Installations         []apiv3.Installation            `json:"installations"`
 }
 
@@ -332,17 +331,12 @@ func ToolAccountViewToJSON(v orchestrationapp.ToolAccountView) ToolAccountViewJS
 			Saturated: sv.Saturated,
 		}
 	}
-	detectedTier := domain.DerivedBillingTierFromAllowances(v.Account)
+	detectedTier := domain.NormalizeBillingTier(v.Account.BillingTier, v.Account.Type)
 	effectiveTier := domain.EffectiveBillingTier(detectedTier, v.Account.BillingTierOverride)
 	var tierOverride *domain.BillingTier
 	if v.Account.BillingTierOverride != "" {
 		t := v.Account.BillingTierOverride
 		tierOverride = &t
-	}
-	resolvedAllowances := domain.ResolveAccountAllowances(v.Account, v.Quotas, v.Installations)
-	allowancesOut := make([]apiv3.SubscriptionAllowance, 0, len(resolvedAllowances))
-	for _, a := range resolvedAllowances {
-		allowancesOut = append(allowancesOut, a.ToAPIV3())
 	}
 	return ToolAccountViewJSON{
 		ID:                    v.Account.ID,
@@ -367,7 +361,6 @@ func ToolAccountViewToJSON(v orchestrationapp.ToolAccountView) ToolAccountViewJS
 		State:                 v.State,
 		Windows:               quotas,
 		Quotas:                quotas,
-		Allowances:            allowancesOut,
 		Installations:         insts,
 	}
 }

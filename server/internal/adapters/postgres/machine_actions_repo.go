@@ -128,7 +128,7 @@ func (r *UIRepo) GetOwnedToolAccountKey(ctx context.Context, accountID, ownerUse
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT key
 		FROM tool_accounts
-		WHERE id = $1 AND owner_user_id = $2
+		WHERE id = $1 AND owner_user_id = $2 AND ended_at IS NULL
 	`, accountID, ownerUserID).Scan(&key)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", domain.ErrNotFound

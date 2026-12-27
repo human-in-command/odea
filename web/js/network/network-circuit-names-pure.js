@@ -50,12 +50,14 @@ export function circuitSignPx(state, radius) {
  * @returns {number} the higher is placed first
  */
 export function circuitNameRank({ kind, picked = false, near = false, level = 0, threads = 0, shown = false, wide = false, armed = false }) {
+  const demotedWide = wide && (kind === 'human' || (armed && kind !== 'working' && kind !== 'lead'));
   const rank = picked ? 2000 : near ? 1500
     : kind === 'human' ? (wide ? (armed ? 520 : 500) : 800)
       : kind === 'working' || kind === 'lead' ? 600 + level * 20 + threads * 6
         : armed && wide ? 520
           : kind === 'rest' ? 420 + level * 5 : kind === 'hibernated' ? 260 : 200;
-  return rank + (shown ? 40 : 0);
+  // Wide view keeps demoted compact markers below working/lead sessions even when already shown (#2654).
+  return rank + (shown ? (demotedWide ? 40 : 220) : 0);
 }
 
 /**

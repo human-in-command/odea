@@ -67,8 +67,11 @@ const listWarmHibernateCandidatesSQL = `
 		           WHERE h.session_id = s.id AND h.state IN ('handoff_note', 'launch', 'hibernated')
 		       ) AS has_active_handoff,
 		       EXISTS (
-		           SELECT 1 FROM handoffs h
-		           WHERE h.session_id = s.id AND h.state = 'done'
+		           SELECT 1 FROM handoffs hd
+		           JOIN sessions succ ON succ.id = hd.successor_session_id
+		           WHERE hd.session_id = s.id
+		             AND hd.state = 'done'
+		             AND succ.ended_at IS NULL
 		       ) AS already_relayed,
 		       EXISTS (
 		           SELECT 1 FROM actions act
@@ -563,10 +566,10 @@ func (r *OrchestrationRepo) AbandonHibernatedHandoff(ctx context.Context, sessio
 		    due_at = NULL,
 		    abandoned_at = COALESCE(abandoned_at, $2),
 		    seen_at = COALESCE(seen_at, $2),
-		    reason = COALESCE(NULLIF($3, ''), NULLIF(reason, ''), 'sleep ended')
+		    reason = COALESCE($3, reason, 'sleep ended')
 		WHERE session_id = $1
 		  AND state = 'hibernated'
-	`, sessionID, now, trimmed)
+	`, sessionID, now, nullableText(trimmed))
 	if err != nil {
 		return false, fmt.Errorf("abandon hibernated handoff of session %d: %w", sessionID, err)
 	}

@@ -64,6 +64,7 @@ const INV_STATE = {
   confirmed: ['machines.inv_confirmed', 'op', 'machines.inv_confirmed_tip'],
   excluded: ['machines.inv_excluded', 'faint', 'machines.inv_excluded_tip'],
   absent: ['machines.inv_gone', 'faint', 'machines.inv_gone_tip'],
+  removed: ['machines.inv_removed', 'faint', 'machines.inv_removed_tip'],
 };
 
 /** @type {Record<string, string[]>} */
@@ -214,9 +215,12 @@ export function machineTools(p) {
   for (const o of (p.inventory && p.inventory.tools) || []) {
     if (!o.tool) continue;
     const cur = out.get(o.tool);
-    if (!cur) out.set(o.tool, { outil: o.tool, version: o.version, etat: o.state, deprecie: !!o.deprecated });
+    const isAbsent = o.installed === false || o.state === 'absent';
+    const nextState = o.state === 'removed' ? 'removed' : isAbsent ? 'absent' : o.state;
+    if (!cur) out.set(o.tool, { outil: o.tool, version: o.version, etat: nextState, deprecie: !!o.deprecated });
     else {
-      if (cur.etat !== 'absent') cur.etat = o.state;
+      const curState = cur.etat;
+      if (curState !== 'absent' && curState !== 'removed') cur.etat = nextState;
       if (!cur.version) cur.version = o.version;
       if (o.deprecated) cur.deprecie = true;
     }
@@ -253,14 +257,14 @@ function lineInv(p, content, state, body, title) {
   const msg = h('div', { class: 'inv-msg', role: 'status' });
   /** @type {HTMLButtonElement[]} */
   const buttons = [];
-  if (p.connector && isMine(p) && body && state !== 'absent') {
+  if (p.connector && isMine(p) && body && state !== 'absent' && state !== 'removed') {
     const [yes, no] = choiceWords(body.kind);
     if (state !== 'confirmed') buttons.push(h('button', { class: 'btn small primary', type: 'button', text: state === 'excluded' ? tp('machines.restore') : yes, dataset: { etat: 'confirmed' } }));
     if (state !== 'excluded') buttons.push(h('button', { class: 'btn small', type: 'button', text: no, dataset: { etat: 'excluded' } }));
     buttons.forEach((b) => b.addEventListener('click', () => action(buttons, msg, () =>
       api('POST', '/api/v3/ui/machines/choices', { machine_id: p.id, state: b.dataset.etat, ...body }))));
   }
-  return h('div', { class: 'inv-line' + (state === 'detected' ? ' a-confirmer' : '') + (state === 'excluded' || state === 'absent' ? ' exclu' : '')
+  return h('div', { class: 'inv-line' + (state === 'detected' ? ' a-confirmer' : '') + (state === 'excluded' || state === 'absent' || state === 'removed' ? ' exclu' : '')
     + (state === 'confirmed' ? ' discret' : ''), title: title || null },
     h('div', { class: 'inv-what' }, content),
     and && state !== 'confirmed' ? tag(tp(and[0]), and[1], tp(and[2])) : null,

@@ -2,9 +2,7 @@ package messaging
 
 import (
 	"net/http"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	messagingapp "odea/server/internal/app/messaging"
@@ -44,14 +42,9 @@ func (h *Handler) HandleCreateDecision(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	text := strings.TrimSpace(body.Text)
-	if text == "" || utf8.RuneCountInString(text) > 500 {
-		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Decision text must be between 1 and 500 characters.",
-			"Provide a concise decision text.",
-			apiv3.FieldProblem{Name: "text", Problem: "must be 1..500 characters"},
-		))
+	text, ref := domain.ValidateDecisionText(body.Text)
+	if ref != nil {
+		httpx.WriteError(w, r, h.deps.Logger, ref)
 		return
 	}
 	th, err := h.deps.LoadThreadForAction(r.Context(), actor, threadID, true)

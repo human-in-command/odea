@@ -29,7 +29,6 @@ import {
 } from '../plans/subscription-models-pure.js';
 import { missedTick } from '../core/core-pure.js';
 import { toolIcon } from '../machines/tool-icons.js';
-import { accountAllowances, formatAllowanceSummary } from '../plans/subscription-allowances-pure.js';
 import {
   SUBS_INACTIVE_OPEN_KEY,
   SUBS_MATRIX_OPEN_KEY,
@@ -118,26 +117,6 @@ function modeBadge(c) {
   return h('span', { class: `sp-mode-pill is-${mode}`, text: tp(key) });
 }
 
-/** @param {import('../plans/subscription-allowances-pure.js').SubscriptionAllowance[]} allowances */
-function allowancesListBlock(allowances) {
-  return h('div', { class: 'sp-allowances-list' },
-    allowances.map((a) => {
-      const s = formatAllowanceSummary(a);
-      const valCls = s.measureKnown ? 'sp-cg-val' : 'sp-cg-val sp-allowance-unknown';
-      return h('div', { class: 'sp-allowance-row' },
-        h('div', { class: 'sp-allowance-head' },
-          h('span', { class: 'sp-allowance-payer', text: `${s.payerLabel} · ${s.kindLabel}` }),
-          h('b', { class: valCls, text: s.valueText })),
-        h('div', { class: 'sp-allowance-meta' },
-          h('span', { text: s.originLabel }),
-          s.dateIso ? h('span', { text: dueDate(s.dateIso) }) : null),
-        s.measureKnown && s.pct != null
-          ? h('div', { class: 'sp-cg-bar', 'aria-hidden': 'true' },
-            h('i', { style: `width:${s.pct}%` }))
-          : null);
-    }));
-}
-
 /**
  * @param {SubAccount} c
  * @param {PoolView} primaryInfo
@@ -147,10 +126,6 @@ function restingGaugeBlock(c, primaryInfo, live) {
   const local = isLocalAccount(c);
   const unmeasured = quotaUnmeasured(c);
   if (local) return localStatusBlock(c);
-  const allowances = accountAllowances(c);
-  if (allowances.length > 1 || (allowances.length === 1 && !primaryInfo.primary && (allowances[0].kind !== 'plan' || !allowances[0].measure_known))) {
-    return allowancesListBlock(allowances);
-  }
   // Refusal-only accounts have no meter (#910): never guess a gauge.
   const noMeter = noMeterRestLine(c);
   if (noMeter) {

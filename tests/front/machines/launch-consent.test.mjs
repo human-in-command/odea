@@ -44,6 +44,7 @@ test('a tool line waits only when required and still launchable', () => {
   assert.equal(awaitsConsent({ etat: 'confirmed', consent }), true);
   assert.equal(awaitsConsent({ etat: 'excluded', consent }), false);
   assert.equal(awaitsConsent({ etat: 'absent', consent }), false);
+  assert.equal(awaitsConsent({ etat: 'removed', consent }), false);
   assert.equal(awaitsConsent({ consent: { ...consent, state: 'given' } }), false);
   assert.equal(awaitsConsent({ etat: 'confirmed' }), false);
 });

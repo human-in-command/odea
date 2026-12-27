@@ -9,17 +9,18 @@ type ChoiceState string
 const (
 	ChoiceStateConfirmed ChoiceState = "confirmed"
 	ChoiceStateExcluded  ChoiceState = "excluded"
+	ChoiceStateRemoved   ChoiceState = "removed"
 )
 
 // AllChoiceStates returns every choice state.
 func AllChoiceStates() []ChoiceState {
-	return []ChoiceState{ChoiceStateConfirmed, ChoiceStateExcluded}
+	return []ChoiceState{ChoiceStateConfirmed, ChoiceStateExcluded, ChoiceStateRemoved}
 }
 
 // Valid reports whether s is one of the closed list.
 func (s ChoiceState) Valid() bool {
 	switch s {
-	case ChoiceStateConfirmed, ChoiceStateExcluded:
+	case ChoiceStateConfirmed, ChoiceStateExcluded, ChoiceStateRemoved:
 		return true
 	default:
 		return false

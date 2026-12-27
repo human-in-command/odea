@@ -216,6 +216,7 @@ type LaunchSessionInput struct {
 	// confirming one never confirms the other.
 	ConfirmRunning bool
 	AvailabilityID *int64
+	ToolAccountID  *int64
 	DocIDs         []int64
 	DocReadOnly    bool
 	// ApprovedBy is the id of the human message approving a max-tier launch

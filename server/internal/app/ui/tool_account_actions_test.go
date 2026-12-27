@@ -28,6 +28,7 @@ type stubToolAccountUIRepo struct {
 	lastBillingParams  uiports.SetToolAccountBillingTierParams
 	lastSuspendedParam uiports.SetToolAccountSuspendedParams
 	suspendedParams    []uiports.SetToolAccountSuspendedParams
+	lastEndedParams    uiports.EndToolAccountParams
 }
 
 func (s *stubToolAccountUIRepo) GetToolAccountKeyAndProvider(_ context.Context, accountID, ownerUserID int64) (string, string, error) {
@@ -102,6 +103,14 @@ func (s *stubToolAccountUIRepo) SetToolAccountSuspendedChoice(_ context.Context,
 	s.lastSuspendedParam = params
 	s.suspendedParams = append(s.suspendedParams, params)
 	return nil
+}
+
+func (s *stubToolAccountUIRepo) EndToolAccount(_ context.Context, params uiports.EndToolAccountParams) (uiports.EndToolAccountResult, error) {
+	s.lastEndedParams = params
+	if _, ok := s.accounts[params.AccountID]; !ok {
+		return uiports.EndToolAccountResult{}, domain.ErrNotFound
+	}
+	return uiports.EndToolAccountResult{AccountID: params.AccountID, EndedAt: params.EndedAt}, nil
 }
 
 func boolPtr(v bool) *bool { return &v }
@@ -250,6 +259,22 @@ func TestUIServiceBillingTierAndSuspended(t *testing.T) {
 	if err != nil || !suspRes.Suspended || suspRes.AccountID != 10 || suspRes.Provider != "openai" ||
 		repo.lastSuspendedParam.AccountID != 10 || repo.lastSuspendedParam.State != "confirmed" {
 		t.Fatalf("SetToolAccountSuspended = (%+v, %v), param=%+v", suspRes, err, repo.lastSuspendedParam)
+	}
+
+	agent := domain.Actor{Kind: domain.ActorSession, UserID: 7}
+	if _, err := svc.EndToolAccount(context.Background(), agent, 10); err == nil {
+		t.Fatal("expected 403 when agent tries to end subscription")
+	} else {
+		assertRefusalStatus(t, err, http.StatusForbidden)
+	}
+	if _, err := svc.EndToolAccount(context.Background(), actor, 99); err == nil {
+		t.Fatal("expected 404 for unknown account end")
+	} else {
+		assertRefusalStatus(t, err, http.StatusNotFound)
+	}
+	endRes, err := svc.EndToolAccount(context.Background(), actor, 10)
+	if err != nil || endRes.AccountID != 10 || endRes.EndedAt != now || repo.lastEndedParams.EndedBy != "alice" {
+		t.Fatalf("EndToolAccount = (%+v, %v), params=%+v", endRes, err, repo.lastEndedParams)
 	}
 }
 

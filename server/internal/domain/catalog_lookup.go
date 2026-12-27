@@ -424,6 +424,19 @@ func (c *ModelCatalog) ScopesForModel(tool, modelID, provider string) []string {
 	return []string{""}
 }
 
+func (c *ModelCatalog) RefusalScopeForModel(tool, modelID, provider string) string {
+	for _, sc := range c.ScopesForModel(tool, modelID, provider) {
+		if sc != "" {
+			return sc
+		}
+	}
+	return ""
+}
+
+func RefusalScopeForModel(tool, modelID, provider string) string {
+	return ActiveModelCatalog().RefusalScopeForModel(tool, modelID, provider)
+}
+
 // GuardModelRank returns the rank the max-tier guardrail assumes for a launch's
 // final model at the requested level, using the active catalog's provider
 // fail-closed policy when the model is not ranked by choices or the grid.

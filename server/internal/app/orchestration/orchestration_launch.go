@@ -168,6 +168,13 @@ func (s *Service) planLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 		snap.available = domain.FilterInstallationsForTried(snap.available, exclude)
 		snap.unsuspended = domain.FilterInstallationsForTried(snap.unsuspended, exclude)
 	}
+	if sel.AccountID != nil && *sel.AccountID > 0 {
+		var err error
+		sel, err = s.launchPrepareExplicitAccount(ctx, rc, mach, snap, sel)
+		if err != nil {
+			return nil, err
+		}
+	}
 	projRes, err := s.launchMatchExplicitToolAndProject(ctx, actor, in, rc, mach, snap, sel, prepared)
 	if err != nil {
 		return nil, err
@@ -255,7 +262,12 @@ func (s *Service) launchPrepareActor(ctx context.Context, actor domain.Actor, in
 		rawTool = ""
 	}
 	normalizedTool := domain.NormalizeToolAlias(rawTool)
-	sel := launchSelection{LaunchTarget: domain.LaunchTarget{Tool: normalizedTool, Model: strings.TrimSpace(in.Model)}}
+	var accountID *int64
+	if in.ToolAccountID != nil && *in.ToolAccountID > 0 {
+		id := *in.ToolAccountID
+		accountID = &id
+	}
+	sel := launchSelection{LaunchTarget: domain.LaunchTarget{Tool: normalizedTool, Model: strings.TrimSpace(in.Model), AccountID: accountID}}
 	return launchPrepared{
 		taskContract:   taskContract,
 		originThreadID: originThreadID,

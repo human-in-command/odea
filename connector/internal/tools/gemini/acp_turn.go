@@ -1,6 +1,7 @@
 package gemini
 
 import (
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -436,23 +437,48 @@ func (r *acpTurnRun) failed(err error, replaces bool) {
 	if !OutOfCreditSign(err.Error()) {
 		a.TurnFailed(l.key, false, err.Error())
 	} else {
-		a.noteOutOfCredit(err.Error())
+		a.noteOutOfCredit(r.c, err.Error())
 	}
 	a.journal("conversation %s: acp turn failed (conversation %s), %d message(s): %v",
 		l.key, r.sessionID, len(r.ids), contract.JournalCause(err.Error()))
 	l.failInFlightACP(r.batch, r.seenEntry.Load())
 }
 
-// noteOutOfCredit: tells the plan listener the Google 5h window is exhausted.
-func (a *Agent) noteOutOfCredit(detail string) {
+func (a *Agent) noteOutOfCredit(conv *conversation, detail string) {
 	a.mu.Lock()
-	cb := a.onPlan
-	a.mu.Unlock()
-	if cb == nil {
-		return
+	scoped := a.onScopedPlan
+	fallback := a.onPlan
+	cat := a.catalog
+	var model string
+	var sid int64
+	if conv != nil {
+		model = strings.TrimSpace(conv.TurnModel)
+		if model == "" {
+			model = strings.TrimSpace(conv.Model)
+		}
+		sid = conv.SID
 	}
+	a.mu.Unlock()
 	if len(detail) > 120 {
 		detail = detail[:120]
 	}
-	cb("google", "5h", time.Time{}, detail)
+	if scoped != nil {
+		scope := ""
+		if cat != nil {
+			scope = cat.QuotaScope(Tool, model, "google")
+		}
+		scoped(contract.OutOfCreditEvent{
+			Provider:  "google",
+			Tool:      Tool,
+			Scope:     scope,
+			Window:    "5h",
+			SessionID: sid,
+			Detail:    detail,
+		})
+		return
+	}
+	if fallback == nil {
+		return
+	}
+	fallback("google", "5h", time.Time{}, detail)
 }

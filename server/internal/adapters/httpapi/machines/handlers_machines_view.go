@@ -148,9 +148,17 @@ func buildMachineInstallationsAndRepos(
 		}
 		instState := idx.chosenState(machineID, "tool", inst.Tool)
 		decl := domain.ReadCapabilitiesObject(inst.Capabilities)
-		if decl != nil && strings.TrimSpace(string(decl.State)) == "absent" {
-			instState = "absent"
+		isAbsent := decl != nil && strings.TrimSpace(string(decl.State)) == "absent"
+		if isAbsent {
 			res.absentTools[inst.Tool] = true
+			if instState != "removed" {
+				instState = "absent"
+			}
+		}
+		var installedPtr *bool
+		if isAbsent {
+			f := false
+			installedPtr = &f
 		}
 		lvl, instCapsOut := collectInstallationDecl(inst.Tool, instState, decl, res.reposByKey)
 		res.instLevelByTool[inst.Tool] = lvl
@@ -170,8 +178,9 @@ func buildMachineInstallationsAndRepos(
 			Tool:              inst.Tool,
 			Version:           inst.Version,
 			State:             domain.ToolAccountState(instState),
+			Installed:         installedPtr,
 			ToolAccountID:     inst.ToolAccountID,
-			CredentialMissing: instState != "absent" && domain.InstallationMissingCredential(domain.Installation{Tool: inst.Tool, ToolAccountID: inst.ToolAccountID, Capabilities: inst.Capabilities}),
+			CredentialMissing: instState != "absent" && instState != "removed" && domain.InstallationMissingCredential(domain.Installation{Tool: inst.Tool, ToolAccountID: inst.ToolAccountID, Capabilities: inst.Capabilities}),
 			Capabilities:      instCapsOut,
 			Declaration:       declMap,
 			AgoraModel:        nil,
@@ -235,7 +244,7 @@ func collectInstallationDecl(
 			instCapsOut[cid] = httpx.DeclaredAbsentEntry(*decl, cid, httpx.CapabilityLevel(cid))
 		}
 	}
-	if instState != "excluded" && instState != "absent" {
+	if instState != "excluded" && instState != "absent" && instState != "removed" {
 		collectInstallationRepos(tool, *decl, reposByKey)
 	}
 	return lvl, instCapsOut
@@ -447,7 +456,7 @@ func buildMachineGlobalMCPs(
 ) ([]apiv3.MachineGlobalMCP, apiv3.MachineGlobalMCPPolicy) {
 	detectedByTool := make(map[string][]string)
 	for _, inst := range insts {
-		if inst.State == "absent" || inst.MCP == nil || inst.MCP.GlobalScope != apiv3.GlobalMCPAuditable {
+		if inst.State == "absent" || inst.State == "removed" || inst.MCP == nil || inst.MCP.GlobalScope != apiv3.GlobalMCPAuditable {
 			continue
 		}
 		if len(inst.MCP.DetectedGlobalMCPs) > 0 {

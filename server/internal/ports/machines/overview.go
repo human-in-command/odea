@@ -76,7 +76,6 @@ type OverviewToolAccountRow struct {
 	PreferredTool         string
 	Key                   string
 	Capabilities          []byte
-	Allowances            []domain.SubscriptionAllowance
 	CreatedAt             time.Time
 }
 

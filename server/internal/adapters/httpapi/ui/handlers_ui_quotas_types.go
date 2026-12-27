@@ -224,6 +224,13 @@ type SetSuspendedResponse struct {
 	Suspended bool   `json:"suspended"`
 }
 
+// endToolAccountResponse is the end-subscription response.
+type endToolAccountResponse struct {
+	AccountID int64  `json:"account_id"`
+	Ended     bool   `json:"ended"`
+	EndedAt   string `json:"ended_at"`
+}
+
 // enrichQuotaAccountEntry attaches active failure->retry_at backoff fields and
 // trailing 24h / 7d real consumption summaries onto a quotas account entry.
 func enrichQuotaAccountEntry(

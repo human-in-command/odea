@@ -477,3 +477,31 @@ func TestWakeHibernatedLineOfSession_RelayedSuccessorOnly(t *testing.T) {
 		t.Fatalf("session 603 outside the line = %q, want still hibernated", got)
 	}
 }
+
+func TestWarmHibernateWake_SameAccountHealthyScopeWhenOldScopeExhausted(t *testing.T) {
+	harness := newWakeTestHarness(t, "claude-opus-5-5", "high")
+	harness.repo.installations = harness.repo.installations[1:]
+	harness.repo.toolAccounts = harness.repo.toolAccounts[1:]
+	full, healthy := 100.0, 10.0
+	resets := harness.now.Add(2 * time.Hour)
+	harness.repo.quotas = []domain.QuotaWindow{
+		{ToolAccountID: harness.googID, WindowName: "5h", Scope: "claude-gpt", Utilization: &full, MeasuredAt: harness.now, ResetsAt: &resets},
+		{ToolAccountID: harness.googID, WindowName: "5h", Scope: "gemini", Utilization: &healthy, MeasuredAt: harness.now, ResetsAt: &resets},
+	}
+	harness.seedHibernated(t, map[string]any{
+		"tool":  "gemini",
+		"model": "claude-opus-5-5",
+		"level": "standard",
+		"depth": 1,
+	})
+
+	woken, err := harness.svc.WakeHibernatedHandoffsForThread(harness.ctx, 77, nil)
+	if err != nil || woken != 1 {
+		t.Fatalf("wake with exhausted claude-gpt scope = (%d, %v), want (1, nil)", woken, err)
+	}
+	spawn := harness.lastSpawnParams(t)
+	if spawn["tool"] != "gemini" || spawn["model"] != "gemini-4-hydrogen-medium" {
+		t.Fatalf("spawned (%v, %v), want (gemini, gemini-4-hydrogen-medium) on healthy scope of same Google account",
+			spawn["tool"], spawn["model"])
+	}
+}

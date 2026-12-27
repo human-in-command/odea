@@ -44,7 +44,7 @@ type lot1aOrchRepo struct {
 	spawnActions     map[int64]domain.Action
 	// aliveChainLaunch, when set, is the alive chain launch FindAliveChainLaunch
 	// returns (#1007 C tests).
-	aliveChainLaunch *domain.Action
+	aliveChainLaunch  *domain.Action
 	handoffs          map[int64]domain.Handoff
 	recentReturns     map[int64]domain.SuccessorRecentReturn
 	sessionMetricsMin map[int64]*int

@@ -271,6 +271,7 @@ const (
 	// machine travel as data; the interface writes the sentence.
 	CodeToolToConfirm RefusalCode = "tool_to_confirm"
 	CodeToolExcluded  RefusalCode = "tool_excluded"
+	CodeToolRemoved   RefusalCode = "tool_removed"
 
 	// A launch on a tool that still waits for the consent of the machine's
 	// owner (LaunchConsent).
@@ -287,6 +288,17 @@ const (
 	// A spawn aimed at a subscription with no credit left (#912): the
 	// interface writes its sentence from the structured details.
 	CodeAccountExhausted RefusalCode = "account_exhausted"
+
+	// An explicit launch or wake aimed at an account whose credential/key is
+	// missing, refused, or unavailable on the target machine (#2324).
+	CodeAccountCredentialUnavailable RefusalCode = "account_credential_unavailable"
+
+	// An explicit tool/model launch whose only matching account is explicit-only
+	// (such as an API-key subscription) and therefore requires tool_account_id (#2324).
+	CodeExplicitAccountRequired RefusalCode = "explicit_account_required"
+
+	// A spawn or action aimed at a subscription the owner has ended (#2328).
+	CodeAccountEnded RefusalCode = "account_ended"
 )
 
 // NormalizeLaunchReasonCode returns the canonical code of a launch refusal the
@@ -297,6 +309,8 @@ func NormalizeLaunchReasonCode(raw string) RefusalCode {
 		return CodeToolToConfirm
 	case CodeToolExcluded:
 		return CodeToolExcluded
+	case CodeToolRemoved:
+		return CodeToolRemoved
 	case CodeToolConsentRequired:
 		return CodeToolConsentRequired
 	case CodeStarterUnavailable:
@@ -309,6 +323,12 @@ func NormalizeLaunchReasonCode(raw string) RefusalCode {
 		return CodeRepositoryNotApproved
 	case CodeAccountExhausted:
 		return CodeAccountExhausted
+	case CodeAccountCredentialUnavailable:
+		return CodeAccountCredentialUnavailable
+	case CodeExplicitAccountRequired:
+		return CodeExplicitAccountRequired
+	case CodeAccountEnded:
+		return CodeAccountEnded
 	}
 	return ""
 }

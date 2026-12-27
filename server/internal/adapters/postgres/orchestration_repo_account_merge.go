@@ -22,7 +22,7 @@ var _ orchestrationports.AccountMergeRepository = (*OrchestrationRepo)(nil)
 func (r *OrchestrationRepo) ListAccountMergeFacts(ctx context.Context, ownerUserID int64, provider string) ([]domain.AccountMergeFacts, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT ta.id, ta.key,
+		SELECT ta.id, ta.key, ta.type,
 		       EXISTS (
 		           SELECT 1
 		           FROM installations i
@@ -33,7 +33,7 @@ func (r *OrchestrationRepo) ListAccountMergeFacts(ctx context.Context, ownerUser
 		                             WHERE ia.installation_id = i.id AND ia.tool_account_id = ta.id))
 		       ) AS carried
 		FROM tool_accounts ta
-		WHERE ta.owner_user_id = $1 AND lower(ta.provider) = lower($2)
+		WHERE ta.owner_user_id = $1 AND lower(ta.provider) = lower($2) AND ta.ended_at IS NULL
 		ORDER BY ta.id ASC
 	`, ownerUserID, provider)
 	if err != nil {
@@ -43,7 +43,7 @@ func (r *OrchestrationRepo) ListAccountMergeFacts(ctx context.Context, ownerUser
 	var out []domain.AccountMergeFacts
 	for rows.Next() {
 		var f domain.AccountMergeFacts
-		if err := rows.Scan(&f.ID, &f.Key, &f.Carried); err != nil {
+		if err := rows.Scan(&f.ID, &f.Key, &f.Type, &f.Carried); err != nil {
 			return nil, fmt.Errorf("scan account merge facts: %w", err)
 		}
 		out = append(out, f)
@@ -88,7 +88,7 @@ func foldAccountRows(ctx context.Context, q Querier, ownerUserID, sourceID, targ
 	}
 	steps := []func(context.Context, Querier, orchestrationports.MergeDefaultAccountParams, []domain.AccountChoice) error{
 		mergeAccountMarks, mergeAccountReferences, mergeAccountInstallations,
-		mergeAccountQuotas, mergeAccountSettings,
+		mergeAccountQuotas, mergeAccountAllowances, mergeAccountSettings,
 	}
 	for _, step := range steps {
 		if err := step(ctx, q, p, copied); err != nil {
@@ -195,6 +195,26 @@ func mergeAccountQuotas(ctx context.Context, q Querier, p orchestrationports.Mer
 	return nil
 }
 
+func mergeAccountAllowances(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
+	if _, err := q.Exec(ctx, `
+		DELETE FROM tool_account_allowances src
+		USING tool_account_allowances dst
+		WHERE src.tool_account_id = $1
+		  AND dst.tool_account_id = $2
+		  AND dst.quota_key = src.quota_key
+	`, p.GhostID, p.TargetID); err != nil {
+		return fmt.Errorf("dedup allowances of account %d: %w", p.GhostID, err)
+	}
+	if _, err := q.Exec(ctx, `
+		UPDATE tool_account_allowances
+		SET tool_account_id = $2
+		WHERE tool_account_id = $1
+	`, p.GhostID, p.TargetID); err != nil {
+		return fmt.Errorf("move allowances to account %d: %w", p.TargetID, err)
+	}
+	return nil
+}
+
 // mergeAccountSettings: the operator settings of the ghost follow when the target has
 // none (a billing tier override and its date go together).
 func mergeAccountSettings(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
@@ -274,7 +294,8 @@ func (r *OrchestrationRepo) aliasedToolAccount(ctx context.Context, ownerUserID 
 		SELECT a.tool_account_id, a.origin, ta.provider,
 		       (SELECT count(*) FROM tool_accounts x
 		        WHERE x.owner_user_id = a.owner_user_id AND lower(x.provider) = lower(ta.provider)
-		          AND lower(x.key) <> lower(ta.provider) || ':default')
+		          AND lower(x.key) <> lower(ta.provider) || ':default'
+		          AND x.ended_at IS NULL)
 		FROM tool_account_aliases a
 		JOIN tool_accounts ta ON ta.id = a.tool_account_id
 		WHERE a.owner_user_id = $1 AND a.key = $2
@@ -305,10 +326,10 @@ func (r *OrchestrationRepo) GetToolAccountByID(ctx context.Context, id int64) (d
 	)
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT id, owner_user_id, provider, label, type, billing_tier, billing_tier_override,
-		       billing_tier_override_at, preferred_tool, capabilities, key, created_at
+		       billing_tier_override_at, preferred_tool, capabilities, key, ended_at, COALESCE(ended_by, ''), created_at
 		FROM tool_accounts WHERE id = $1
 	`, id).Scan(&out.ID, &out.OwnerUserID, &out.Provider, &out.Label, &out.Type, &billingTier,
-		&billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &out.Capabilities, &out.Key, &out.CreatedAt)
+		&billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt)
 	if err != nil {
 		return domain.ToolAccount{}, fmt.Errorf("read tool account %d: %w", id, err)
 	}

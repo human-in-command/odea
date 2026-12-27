@@ -26,6 +26,7 @@
  * @property {string} [tool]
  * @property {string | null} [version]
  * @property {string} [state]
+ * @property {boolean | null} [installed]
  * @property {boolean} [deprecated]
  * @property {string | number | null} [tool_account_id]
  * @property {boolean} [credential_missing]

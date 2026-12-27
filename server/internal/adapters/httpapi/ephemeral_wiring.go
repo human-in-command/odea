@@ -331,6 +331,7 @@ func (rt *Router) wireUIOrchestrationDeps(d *uihttp.Deps) {
 			Brief:            in.Brief,
 			Model:            in.Model,
 			Level:            in.Level,
+			ToolAccountID:    in.ToolAccountID,
 			Reasoning:        in.Reasoning,
 			Isolation:        in.Isolation,
 			AvailabilityID:   in.AvailabilityID,

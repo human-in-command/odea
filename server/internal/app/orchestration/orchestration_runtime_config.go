@@ -92,7 +92,7 @@ func decidedInventoryChoices(choices []domain.InventoryChoice) []domain.Inventor
 	out := make([]domain.InventoryChoice, 0, len(choices))
 	for _, c := range choices {
 		switch normalizeChoiceState(c.State) {
-		case "confirmed", "excluded":
+		case "confirmed", "excluded", "removed":
 			out = append(out, c)
 		}
 	}

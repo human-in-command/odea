@@ -248,6 +248,7 @@ type Session struct {
 	RepoRoot       string
 	InstallationID *int64
 	ToolAccountID  *int64
+	Model          string
 	// NewsThrough is the last announcement a new session is born with (AgentNews).
 	NewsThrough int
 	// TaskContract is the optional JSONB ephemeral task worker contract.

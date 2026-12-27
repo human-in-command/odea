@@ -27,11 +27,11 @@ export const SYSTEM_SECTIONS = /** @type {[string, string, string][]} */ ([
   ['launch_consents', 'frise.sys_consents', '.pt-consents'],
   ['project_alerts', 'frise.sys_project_alerts', '[data-project-alert]'],
   ['compactions', 'frise.sys_compactions', '.pt-compactions [data-aid]'],
-  ['join_requests', 'frise.sys_join', '[data-fid]'],
+  ['join_requests', 'frise.sys_join', '[data-eid]'],
   ['abandoned_handoffs', 'frise.sys_handoffs', '[data-relais]'],
   ['enrollments', 'frise.sys_enrollments', '[data-enr]'],
   ['new_logins', 'frise.sys_logins', '[data-cid]'],
-  ['factor_changes', 'frise.sys_factors', '[data-eid]'],
+  ['factor_changes', 'frise.sys_factors', '[data-fid]'],
 ]);
 const ROW_CHARS = 300;
 

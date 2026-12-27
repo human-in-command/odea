@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   NO_HISTORY, mergePage, recordSettledQuestion, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis,
   arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount, headlineCount, shownThreads, splitQuestion, distance,
-  permissionRows, entryRowKey, entryHeader, entrySettledBy, entryTitle, entryOutcomeText, entryPastRow, historyRefTexts, selectedPastPayload, waitingSignatureOf,
+  permissionRows, entryRowKey, entryHeader, entrySettledBy, entryTitle, entryOutcomeText, entryPastRow, historyRefTexts, selectedPastPayload, waitingSignatureOf, SYSTEM_SECTIONS,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
 
 const item = (id, more = {}) => ({ request_id: id, thread_id: 1, thread_subject: 'S', content: `**Question ${id}?**`,
@@ -384,4 +384,10 @@ test('friezeRows enriches pending and past rows with body excerpts, option previ
   const d = rows.find((r) => r.key === 'e-deck-9');
   assert.equal(d.excerpt, 'Executive summary of panels.');
   assert.equal(d.deckBlocks, 5);
+});
+
+test('SYSTEM_SECTIONS maps join_requests to [data-eid] and factor_changes to [data-fid]', () => {
+  const byKey = new Map(SYSTEM_SECTIONS.map(([k, , sel]) => [k, sel]));
+  assert.equal(byKey.get('join_requests'), '[data-eid]');
+  assert.equal(byKey.get('factor_changes'), '[data-fid]');
 });

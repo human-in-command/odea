@@ -35,7 +35,6 @@
  * @property {Array.<import('../../../tests/front/types/api.js').QuotaMachine & {tools?: string[]|null}>} [machines]
  * @property {Array.<{id?: number|null, tool?: string|null, tool_account_id?: number|null, accounts?: Array<{tool_account_id?: number|null, max_slots?: number|null, available_slots?: number|null, status?: string|null, available?: boolean, warm?: boolean}>}>} [installations]
  * @property {Array.<import('../../../tests/front/types/api.js').QuotaWindow & {source?: string|null}>} [quotas]
- * @property {Array.<import('./subscription-allowances-pure.js').SubscriptionAllowance>} [allowances]
  */
 
 /**
@@ -126,7 +125,7 @@ export function isUnmeasuredConnected(csOrAccount) {
     for (const m of c.machines) {
       if (!m || typeof m !== 'object') continue;
       const st = String(m.state || '').trim().toLowerCase();
-      if (st === 'excluded' || st === 'absent') continue;
+      if (st === 'excluded' || st === 'absent' || st === 'removed') continue;
       const errCode = String(m.error_code || '').trim().toLowerCase();
       if (BLOCKING_CONN_ERROR_CODES.has(errCode)) continue;
       return true;

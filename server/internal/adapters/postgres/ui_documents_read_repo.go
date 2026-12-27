@@ -172,8 +172,7 @@ func (r *ContentRepo) ListDeckToReviewBlocks(ctx context.Context, deckIDs []int6
 	rows, err := q.Query(ctx, `
 		SELECT b.deck_id, b.type, b.status, b.choices, d.nature, d.choice,
 		       CASE
-		         WHEN b.type = 'text' AND octet_length(b.content) <= 4096
-		              AND ltrim(b.content, E' \t\n\v\f\r\u00a0') LIKE '#%'
+		         WHEN b.type = 'text' AND b.choices IS NULL AND d.nature = 'decide'
 		         THEN b.content
 		       END
 		FROM blocks b
@@ -205,12 +204,22 @@ func (r *ContentRepo) ListDeckToReviewBlocks(ctx context.Context, deckIDs []int6
 		if err := rows.Scan(&row.DeckID, &row.BlockType, &row.Status, &row.ChoicesJSON, &row.DeckNature, &row.DeckChoicesJSON, &row.Content); err != nil {
 			return nil, fmt.Errorf("scan block to review: %w", err)
 		}
+		if row.Content != nil && !isShortDeckHeading(*row.Content) {
+			row.Content = nil
+		}
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate blocks to review: %w", err)
 	}
 	return out, nil
+}
+
+func isShortDeckHeading(content string) bool {
+	if len(content) > 4096 {
+		return false
+	}
+	return strings.HasPrefix(strings.TrimLeft(content, " \t\n\v\f\r\u00a0"), "#")
 }
 
 func (r *ContentRepo) ListDeckNewsRefs(ctx context.Context, userID int64, deckIDs []int64) ([]contentports.DeckNewsRef, error) {
@@ -266,7 +275,7 @@ func (r *ContentRepo) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT b.deck_id, b.type,
-		       CASE WHEN b.type = 'text' THEN LEFT(COALESCE(b.content, ''), 2048) ELSE '' END,
+		       CASE WHEN b.type = 'text' THEN COALESCE(b.content, '') ELSE '' END,
 		       b.attachment_id, COALESCE(a.thread_id, 0), COALESCE(a.name, ''), COALESCE(a.content_type, ''), a.content_key_id
 		FROM blocks b
 		LEFT JOIN attachments a ON a.id = b.attachment_id
@@ -284,6 +293,9 @@ func (r *ContentRepo) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64
 		var row contentports.DeckPreviewBlockRow
 		if err := rows.Scan(&row.DeckID, &row.BlockType, &row.Content, &row.AttachmentID, &row.AttachmentThreadID, &row.AttachmentName, &row.AttachmentContentType, &row.AttachmentContentKeyID); err != nil {
 			return nil, fmt.Errorf("scan deck preview block: %w", err)
+		}
+		if row.BlockType == "text" {
+			row.Content = domain.TruncateRunes(row.Content, 2048)
 		}
 		out = append(out, row)
 	}

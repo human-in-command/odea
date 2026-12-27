@@ -39,6 +39,23 @@ func (c *Connector) SessionProof(tool, key string, session int64) string {
 	return proof.Reveal()
 }
 
+// SessionProtection implements local.Protection: true once the server
+// adopted the session secret (#1641).
+func (c *Connector) SessionProtection(session int64) (string, bool) {
+	if session <= 0 || c.Secrets == nil {
+		return "", false
+	}
+	entry, ok, err := c.Secrets.BySession(session)
+	if err != nil {
+		c.Journal(fmt.Sprintf("session secrets: read failed (%v)", err))
+		return "", false
+	}
+	if !ok || entry.Current.Empty() {
+		return "", false
+	}
+	return entry.Proof.Reveal(), true
+}
+
 func (c *Connector) PurgeSessionSecrets() {
 	if c.Secrets == nil {
 		return

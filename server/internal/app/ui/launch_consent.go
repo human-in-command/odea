@@ -101,11 +101,14 @@ func (s *Service) excludedTools(ctx context.Context, ownerUserID int64) (func(do
 		byMachine[c.MachineID] = append(byMachine[c.MachineID], domain.InventoryChoice{Kind: c.Kind, Key: c.Key, State: c.State})
 	}
 	return func(inst domain.Installation) bool {
+		if domain.IsToolAbsent(inst.Capabilities) {
+			return true
+		}
 		state := domain.ToolDecisionsOf(byMachine[inst.MachineID]).StateOf(inst.Tool)
 		if state == "" {
 			state = string(domain.ReadCapabilities(inst.Capabilities).State)
 		}
-		return strings.EqualFold(strings.TrimSpace(state), "excluded")
+		return strings.EqualFold(strings.TrimSpace(state), "excluded") || domain.IsToolRemoved(state)
 	}, nil
 }
 

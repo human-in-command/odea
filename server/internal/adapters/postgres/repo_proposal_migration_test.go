@@ -80,12 +80,12 @@ func TestRepositoryApprovalRequestsMigration000069(t *testing.T) {
 		t.Fatalf("insert 200-char requested_name: %v", err)
 	}
 
-	// Non-repository 'detected' must be rejected.
+	// 'detected' on a root must be rejected.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO inventory_choices (machine_id, kind, key, state, decided_at, decided_by)
-		VALUES ($1, 'tool', 'codex', 'detected', $2, 'dev@devbox')
+		VALUES ($1, 'root', '/srv/work/detected', 'detected', $2, 'dev@devbox')
 	`, machineID, now); err == nil {
-		t.Fatal("expected CHECK violation for tool with state='detected'")
+		t.Fatal("expected CHECK violation for root with state='detected'")
 	}
 
 	// Empty or >200-char requested_name must be rejected.

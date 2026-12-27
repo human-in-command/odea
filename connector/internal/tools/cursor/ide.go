@@ -194,6 +194,9 @@ func (*IDE) IdleWakeup(string) string { return "on the human's next message" }
 // MultipleSessionsPerProcess: a window carries all its conversations.
 func (*IDE) MultipleSessionsPerProcess() bool { return true }
 
+// ShellLink: contract.LinksShells — shared window sets no shell proof or variable (#1641).
+func (*IDE) ShellLink() contract.ShellLink { return contract.ShellLinkNone }
+
 // IsProcess: contract.ChecksProcess — the pid of a signal is a Cursor.
 func (*IDE) IsProcess(argv []string) bool { return IsCursorProcess(argv) }
 

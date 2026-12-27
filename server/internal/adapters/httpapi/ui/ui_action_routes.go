@@ -52,6 +52,7 @@ func (h *Handler) registerActionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/auto-pick", h.handleUISetToolAccountAutoPick)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool", h.handleUISetToolAccountPreferredTool)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/billing-tier", h.handleUISetToolAccountBillingTier)
+	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/end", h.handleUIEndToolAccount)
 
 	// Permissions & reconnects (UI side; POST /ui/permissions/{id}/answer is registered by orchestration)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/permissions", h.handleUIThreadPermissions)

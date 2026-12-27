@@ -121,7 +121,7 @@ func (r *UIRepo) ListOverviewThreadLast3(ctx context.Context, threadIDs []int64)
 		       COALESCE(a.user_id, mc.owner_user_id, 0),
 		       COALESCE(a.agent_type, ''),
 		       m.created_at,
-		       COALESCE(m.summary, ''), LEFT(m.content, 160)
+		       COALESCE(m.summary, ''), m.content
 		FROM unnest($1::bigint[]) AS t(tid)
 		JOIN LATERAL (
 		    SELECT id, author_session, author_agent, created_at, summary, content
@@ -143,12 +143,16 @@ func (r *UIRepo) ListOverviewThreadLast3(ctx context.Context, threadIDs []int64)
 
 	var out []uiports.UIOverviewLast3Row
 	for rows.Next() {
-		var row uiports.UIOverviewLast3Row
+		var (
+			row     uiports.UIOverviewLast3Row
+			content string
+		)
 		if rows.Scan(
 			&row.ThreadID, &row.MessageID, &row.AuthorCode, &row.AgentID,
 			&row.AuthorName, &row.AuthorOwner, &row.AgentType, &row.CreatedAt,
-			&row.Summary, &row.Excerpt,
+			&row.Summary, &content,
 		) == nil {
+			row.Excerpt = domain.TruncateRunes(content, 160)
 			out = append(out, row)
 		}
 	}

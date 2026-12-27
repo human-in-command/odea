@@ -1,9 +1,12 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -19,7 +22,7 @@ func (r *UIRepo) ListUIPresets(ctx context.Context, ownerUserID int64) ([]uiport
 		SELECT id, title, content, place, created_at, updated_at
 		FROM presets
 		WHERE owner_user_id = $1
-		ORDER BY lower(title) ASC, id ASC
+		ORDER BY id ASC
 	`, ownerUserID)
 	if err != nil {
 		return nil, fmt.Errorf("list presets: %w", err)
@@ -40,6 +43,12 @@ func (r *UIRepo) ListUIPresets(ctx context.Context, ownerUserID int64) ([]uiport
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate presets: %w", err)
 	}
+	slices.SortFunc(items, func(a, b uiports.UIPresetRow) int {
+		if c := cmp.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title)); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.ID, b.ID)
+	})
 	return items, nil
 }
 

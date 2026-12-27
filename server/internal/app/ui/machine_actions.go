@@ -184,8 +184,9 @@ func validateMachineChoiceInput(params SetMachineChoiceParams) (kind, state, key
 		"tool": true, "root": true, "tool_account": true,
 		"repository": true, "trusted_root": true, "global_mcp": true,
 	}
-	if !validKinds[kind] || (state != "confirmed" && state != "excluded") || (key == "" && !resolveToolAccountKey) {
-		return "", "", "", false, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid machine choice parameters.", "Provide valid machine_id, kind, key, and state ('confirmed' or 'excluded').")
+	stateValid := state == "confirmed" || state == "excluded" || (kind == "tool" && state == "removed")
+	if !validKinds[kind] || !stateValid || (key == "" && !resolveToolAccountKey) {
+		return "", "", "", false, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid machine choice parameters.", "Provide valid machine_id, kind, key, and state ('confirmed', 'excluded', or 'removed' for tools).")
 	}
 	if kind == "global_mcp" {
 		norm, ref := domain.NormalizeGlobalMCPName(key)

@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -179,4 +180,78 @@ func TestCreditResetWakesTheSessionsOfItsAccount(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCreditFailoverSameAccountCrossScope(t *testing.T) {
+	now := time.Date(2026, 12, 23, 15, 0, 0, 0, time.UTC)
+	googID := int64(20)
+
+	setup := func(switchedLineage bool, left []domain.LeftAccount) (*failoverStubWorkerRepo, *failoverStubEphemeral) {
+		repo, eph := failoverScenario(now)
+		repo.creditSess[1][0].Adapter = "gemini"
+		repo.creditSess[1][0].AgentType = "gemini"
+		repo.creditSess[1][0].Model = "claude-opus-5-5"
+		repo.creditSess[1][0].Reasoning = "high"
+		repo.creditSess[1][0].ToolAccountID = &googID
+		repo.creditSess[1][0].CreditSwitchedLineage = switchedLineage
+		repo.left = left
+		full, healthy := 100.0, 10.0
+		repo.accounts[1] = []domain.ToolAccount{
+			{ID: googID, OwnerUserID: 1, Provider: "google", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierPaid, Key: "g1"},
+		}
+		repo.quotas[1] = []domain.QuotaWindow{
+			{ToolAccountID: googID, WindowName: "5h", Scope: "claude-gpt", Utilization: &full, MeasuredAt: now},
+			{ToolAccountID: googID, WindowName: "5h", Scope: "gemini", Utilization: &healthy, MeasuredAt: now},
+		}
+		repo.installations[1] = []domain.Installation{
+			{
+				ID:            10,
+				MachineID:     5,
+				Tool:          "gemini",
+				ToolAccountID: &googID,
+				Capabilities:  json.RawMessage(`{"state":"confirmed"}`),
+			},
+		}
+		return repo, eph
+	}
+
+	t.Run("same-account single-installation cross-scope failover", func(t *testing.T) {
+		repo, eph := setup(false, nil)
+		runCreditTick(t, repo, eph, nil, now)
+		if len(repo.actions) != 1 {
+			t.Fatalf("switches = %d, want 1", len(repo.actions))
+		}
+		var params map[string]any
+		if err := json.Unmarshal(repo.actions[0].Parameters, &params); err != nil {
+			t.Fatalf("unmarshal params: %v", err)
+		}
+		if params["tool"] != "gemini" || params["model"] != "gemini-4-neon-high" {
+			t.Fatalf("picked %v/%v, want gemini/gemini-4-neon-high", params["tool"], params["model"])
+		}
+		if got := repo.actions[0].TargetToolAccountID; got == nil || *got != googID {
+			t.Fatalf("TargetToolAccountID = %v, want %d", got, googID)
+		}
+	})
+
+	t.Run("lineage that left claude-gpt scope keeps healthy gemini scope on same account", func(t *testing.T) {
+		left := []domain.LeftAccount{{
+			AccountID: googID,
+			LeftAt:    now.Add(-time.Hour),
+			Model:     "claude-opus-5-5",
+			Tool:      "gemini",
+			Provider:  "google",
+		}}
+		repo, eph := setup(true, left)
+		runCreditTick(t, repo, eph, nil, now)
+		if len(repo.actions) != 1 {
+			t.Fatalf("switches = %d, want 1", len(repo.actions))
+		}
+		var params map[string]any
+		if err := json.Unmarshal(repo.actions[0].Parameters, &params); err != nil {
+			t.Fatalf("unmarshal params: %v", err)
+		}
+		if params["tool"] != "gemini" || params["model"] != "gemini-4-neon-high" {
+			t.Fatalf("picked %v/%v, want gemini/gemini-4-neon-high", params["tool"], params["model"])
+		}
+	})
 }

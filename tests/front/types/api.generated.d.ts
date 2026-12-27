@@ -651,7 +651,7 @@ export interface Apiv3CheckSheetResponse {
 }
 
 /** Go: odea/shared/apiv3.ChoiceState */
-export type Apiv3ChoiceState = 'confirmed' | 'excluded';
+export type Apiv3ChoiceState = 'confirmed' | 'excluded' | 'removed';
 
 /** Go: odea/shared/apiv3.ClaimDeliveryResponse */
 export interface Apiv3ClaimDeliveryResponse {
@@ -1946,6 +1946,7 @@ export interface Apiv3MachineInstallation {
   tool: string;
   version: string | null;
   state: Apiv3ToolAccountState;
+  installed?: boolean;
   tool_account_id: number | null;
   credential_missing?: boolean;
   capabilities: Record<string, Apiv3CapabilityEntry> | null;
@@ -2528,7 +2529,6 @@ export interface Apiv3OverviewToolAccount {
   machines: Apiv3ToolAccountMachineEntry[] | null;
   attached: Apiv3OverviewAlias[] | null;
   quotas: Apiv3OverviewQuota[] | null;
-  allowances: Apiv3SubscriptionAllowance[] | null;
   declaration: Record<string, Untyped> | null;
   attach_suggestion?: Apiv3OverviewAttachSuggestion;
 }
@@ -3562,10 +3562,12 @@ export interface Apiv3SheetVersion {
 /** Go: odea/shared/apiv3.SubscriptionAllowance */
 export interface Apiv3SubscriptionAllowance {
   id?: number;
+  quota_key: string;
   kind: Apiv3AllowanceKind;
   payer: Apiv3AllowancePayer;
   measure_origin: Apiv3AllowanceMeasureOrigin;
   measure_known: boolean;
+  window?: string;
   used_share?: number;
   used_unit?: Apiv3AllowancePlanUnit;
   renews_at?: string;
@@ -3961,7 +3963,7 @@ export interface Apiv3ToolAccountSaved {
 }
 
 /** Go: odea/shared/apiv3.ToolAccountState */
-export type Apiv3ToolAccountState = 'absent' | 'confirmed' | 'detected' | 'excluded';
+export type Apiv3ToolAccountState = 'absent' | 'confirmed' | 'detected' | 'excluded' | 'removed';
 
 /** Go: odea/shared/apiv3.ToolAccountType */
 export type Apiv3ToolAccountType = 'api' | 'local' | 'subscription';
@@ -7787,7 +7789,6 @@ export interface OrchestrationToolAccountViewJSON {
   state: DomainAccountCreditState;
   windows: Apiv3QuotaWindow[] | null;
   quotas: Apiv3QuotaWindow[] | null;
-  allowances: Apiv3SubscriptionAllowance[] | null;
   installations: Apiv3Installation[] | null;
 }
 
@@ -8749,6 +8750,13 @@ export interface UiDocumentDetailResponse {
   version: number;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.endToolAccountResponse */
+export interface UiEndToolAccountResponse {
+  account_id: number;
+  ended: boolean;
+  ended_at: string;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.EnrollmentsResponse */
 export interface UiEnrollmentsResponse {
   items: EnrollmentJSON[] | null;
@@ -9212,6 +9220,7 @@ export interface UiHandoffBatchResult {
   ok: boolean;
   status?: number;
   reason?: string;
+  line?: string;
   handoff_id?: number;
   state?: Apiv3HandoffState;
 }
@@ -11305,6 +11314,7 @@ export interface Routes {
   'POST /api/v3/ui/tool-accounts/{account_id}/auto-pick': UiSetAutoPickResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/billing-tier': UiSetBillingTierResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/detach': UiDetachToolAccountResponse;
+  'POST /api/v3/ui/tool-accounts/{account_id}/end': UiEndToolAccountResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/manual-only': UiSetManualOnlyResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/marks': UiToolAccountMarksResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool': UiSetPreferredToolResponse;

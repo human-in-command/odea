@@ -7,6 +7,7 @@ test('toolConnectionStatus reports not connected only when credentialMissing is 
   assert.equal(toolConnectionStatus(null), null);
   assert.equal(toolConnectionStatus({ credentialMissing: false }), null);
   assert.equal(toolConnectionStatus({ credentialMissing: true, etat: 'absent' }), null);
+  assert.equal(toolConnectionStatus({ credentialMissing: true, etat: 'removed' }), null);
 
   const res = toolConnectionStatus({ credentialMissing: true, etat: 'confirmed' });
   assert.deepEqual(res, {

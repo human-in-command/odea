@@ -18,8 +18,8 @@ import { armSwipe } from './for-you-swipe.js';
 import { canSwipeRight } from './for-you-swipe-pure.js';
 import { departureLine, holdButton } from './auto-answers.js';
 import { deckCard } from './for-you-deck.js';
-import { deckEntries, deckSignature } from './for-you-deck-pure.js';
-import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
+import { deckEntries, deckSignature, plainDecks } from './for-you-deck-pure.js';
+import { FRIEZE_QUERY, SYSTEM_SECTIONS } from './for-you-frieze-pure.js';
 
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
@@ -59,8 +59,13 @@ export function drawCard(zone) {
 
   const inP2 = !!zone.closest?.('.pt-p2');
   const inFrieze = !!zone.closest?.('.pt-frise');
-  const showEnd = inP2 ? false : inFrieze ? (laterList.length > 0 && !window.matchMedia(FRIEZE_QUERY).matches)
-    : (facts > 0 || laterList.length > 0);
+  const rec = /** @type {Record<string, unknown>} */ (data);
+  const hasPendingOther = SYSTEM_SECTIONS.some(([k]) => Array.isArray(rec[k]) && rec[k].length > 0)
+    || (Array.isArray(rec.permissions) && rec.permissions.some((p) => !ptState.permSettled.has(`perm-${p.id}`)))
+    || plainDecks(data).length > 0;
+  const showEnd = (inP2 || hasPendingOther) ? false
+    : inFrieze ? (laterList.length > 0 && !window.matchMedia(FRIEZE_QUERY).matches)
+      : (facts > 0 || laterList.length > 0);
   if (here) {
     const card = action === 'garder' ? beforeAbove : 'deck' in here ? deckCard(here) : decisionCard(here, zone);
     if (action !== 'garder' && 'deck' in here) armSwipe(card, { onLeft: () => putLater(zone) });

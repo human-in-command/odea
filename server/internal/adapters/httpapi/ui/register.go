@@ -119,6 +119,7 @@ type LaunchSessionInput struct {
 	Brief            string
 	Model            string
 	Level            string
+	ToolAccountID    *int64
 	Reasoning        string
 	Isolation        string
 	AvailabilityID   *int64
@@ -209,7 +210,8 @@ type Deps struct {
 
 // Handler serves the UI view, ForYou, overview, SSE, and action endpoints.
 type Handler struct {
-	deps Deps
+	deps     Deps
+	inflight inflightGroup
 }
 
 // NewHandler constructs a Handler for testing or direct mounting.

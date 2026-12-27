@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
@@ -235,5 +236,25 @@ func (h *Handler) handleUISetToolAccountSuspended(w http.ResponseWriter, r *http
 		AccountID: res.AccountID,
 		Provider:  res.Provider,
 		Suspended: res.Suspended,
+	})
+}
+
+func (h *Handler) handleUIEndToolAccount(writer http.ResponseWriter, req *http.Request) {
+	actor, accountID, ok := h.requireToolAccountUI(writer, req)
+	if !ok {
+		return
+	}
+	if !h.EnsureUIService(writer, req) {
+		return
+	}
+	res, err := h.deps.UI.EndToolAccount(req.Context(), actor, accountID)
+	if err != nil {
+		httpx.WriteError(writer, req, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(writer, http.StatusOK, endToolAccountResponse{
+		AccountID: res.AccountID,
+		Ended:     true,
+		EndedAt:   res.EndedAt.UTC().Format(time.RFC3339Nano),
 	})
 }

@@ -315,23 +315,16 @@ func blockProposalPayload(op string, in CreateBlockProposalInput) (*string, *str
 			contentPtr = &c
 		}
 		if in.Caption != nil {
-			cap := strings.TrimSpace(*in.Caption)
-			if len(cap) > domain.BlockCaptionMaxLen {
-				return nil, nil, nil, domain.InvalidInput(apiv3.CodeInvalidField, "Caption exceeds 500 characters.", "Shorten the caption.")
+			capPtr, ref := domain.ValidateBlockCaption(*in.Caption)
+			if ref != nil {
+				return nil, nil, nil, ref
 			}
-			if cap != "" {
-				captionPtr = &cap
-			}
+			captionPtr = capPtr
 		}
 	}
-	if in.Reason != nil {
-		r := strings.TrimSpace(*in.Reason)
-		if len(r) > domain.ProposalReasonMax {
-			return nil, nil, nil, domain.InvalidInput(apiv3.CodeInvalidField, "Reason exceeds 500 characters.", "Shorten the reason.")
-		}
-		if r != "" {
-			reasonPtr = &r
-		}
+	reasonPtr, ref := domain.ValidateProposalReason(in.Reason)
+	if ref != nil {
+		return nil, nil, nil, ref
 	}
 	return contentPtr, captionPtr, reasonPtr, nil
 }

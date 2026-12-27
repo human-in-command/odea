@@ -1,5 +1,5 @@
 
-import { h, navigate, tag, toolName } from '../core/core.js';
+import { api, h, navigate, tag, toolName } from '../core/core.js';
 import { toolVersionNote } from './machines-tool-version-pure.js';
 import { machineAdmin } from '../admin/admin.js';
 import { toggleReconnect } from './machine-connect.js';
@@ -16,7 +16,7 @@ import { filterItems, filterVisible, unreadAt } from './machines-view-pure.js';
 import { ignoredRepos } from './machines-board-pure.js';
 import { mcpAllowlist, mcpLine } from './machines-mcp.js';
 import { accountsLines, action, connectorFacts, contextBadge, groupInv, lineSystem, scopeFacts, unreadLine, machineFlow, machineTools, rootBlocks, sectionIgnores, tagConnector } from './machines-inventory.js';
-import { message, pairProvider, projectHref, safeSubRow, tabLabel, toolConnectionNodes, toolTitle, unreadTab } from './machines-cells-parts.js';
+import { CHOICES, changeable, message, pairProvider, projectHref, safeSubRow, tabLabel, toolConnectionNodes, toolTitle, unreadTab } from './machines-cells-parts.js';
 import { createRightCells, createToolCells } from './machines-cells-switches.js';
 /** @typedef {import('./machines-cells-parts.js').BoardColumn} BoardColumn */
 /** @typedef {import('./machines-cells-parts.js').BoardToolRow} BoardToolRow */
@@ -49,24 +49,37 @@ export function createTabCells(ctx) {
    * @returns {HTMLElement}
    */
   function detailTools(c, m) {
-    const list = c.host ? machineTools(c.host).filter((o) => o.etat !== 'absent') : [];
+    const list = c.host ? machineTools(c.host).filter((o) => o.etat !== 'removed') : [];
     const allowlist = mcpAllowlist(c, ctx.reload);
     if (!list.length) return h('div', null, h('p', { class: 'ml-empty', text: tp('machines.no_tool', { tools: connectableTools().join(', ') }) }), allowlist);
     const byTool = new Map(m.tools.map((r) => [r.tool, r]));
     return h('div', null, h('div', { class: 'ml-sub-list' }, list.map((o) => {
-      const fallbackState = o.etat === 'excluded' ? 'off' : o.etat === 'detected' ? 'new' : 'on';
+      const st = o.etat;
+      const fallbackState = st === 'excluded' ? 'off' : st === 'detected' ? 'new' : 'on';
       /** @type {BoardToolRow} */
       const row = byTool.get(o.outil) || {
         tool: o.outil, deprecated: !!o.deprecie,
-        cells: new Map([[c.id, { state: fallbackState, version: o.version, fixed: !o.etat, account: o.account }]]),
+        cells: new Map([[c.id, { state: fallbackState, version: o.version, fixed: !st, account: o.account }]]),
       };
       const msg = message();
       const prov = pairProvider(o.outil, o.account, m.accountsById);
-      const stateKey = o.etat === 'excluded' ? 'machines.ignored' : o.etat === 'detected' ? 'machines.inv_to_confirm' : 'machines.used';
+      const stateKey = st === 'absent' ? 'machines.inv_gone' : st === 'excluded' ? 'machines.ignored' : st === 'detected' ? 'machines.inv_to_confirm' : 'machines.used';
+      /** @type {HTMLElement | null} */
+      let rightControl = null;
+      if (st === 'absent') {
+        if (changeable(c)) {
+          const remBtn = h('button', { class: 'btn small', type: 'button', text: tp('machines.i_removed_it'), title: tp('machines.inv_removed_tip') });
+          remBtn.addEventListener('click', () => action([remBtn], msg,
+            () => api('POST', CHOICES, { machine_id: c.id, kind: 'tool', key: o.outil, state: 'removed' }), ctx.reload));
+          rightControl = remBtn;
+        }
+      } else {
+        rightControl = toolCell(c, row, msg);
+      }
       const line = safeSubRow(h('div', { class: 'ml-sub-main' },
         toolTitle(o.outil, !!o.deprecie), o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
         versionNote(o), prov ? h('span', { class: 'ml-muted', text: `· ${prov}` }) : null, ...toolConnectionNodes(o),
-        h('span', { class: `ml-chip-state ${o.etat || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, toolCell(c, row, msg)), msg, mcpLine(o.mcp));
+        h('span', { class: `ml-chip-state ${st || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, rightControl), msg, mcpLine(o.mcp));
       if (awaitsConsent(o)) {
         line.appendChild(launchConsentBlock({ machineId: c.id, machine: c.name || '', toolId: o.outil,
           tool: toolName(o.outil), kind: o.consent?.kind || '', request: o.consentRequest, mine: c.mine }, ctx.reload));

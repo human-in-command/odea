@@ -4,9 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"odea/server/internal/domain"
 	contentports "odea/server/internal/ports/content"
@@ -221,18 +219,11 @@ func validBlockCaption(blockType, caption string) (*string, error) {
 			"Provide 'content' for text blocks.",
 		)
 	}
-	capStr := strings.TrimSpace(caption)
-	if capStr == "" {
-		return nil, nil
+	capPtr, ref := domain.ValidateBlockCaption(caption)
+	if ref != nil {
+		return nil, ref
 	}
-	if utf8.RuneCountInString(capStr) > domain.BlockCaptionMaxLen {
-		return nil, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Caption exceeds 500 characters.",
-			"Shorten the caption.",
-		)
-	}
-	return &capStr, nil
+	return capPtr, nil
 }
 
 // editedBlockChoices returns the choices after the edit, and stores the new

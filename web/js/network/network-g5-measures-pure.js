@@ -12,7 +12,7 @@
  *
  * @typedef {{id: string, repo?: string|null, working?: boolean, pct?: number|null, started?: number|null,
  *   chain?: string|null, isMine?: boolean, ownerName?: string|null, code?: string|null,
- *   launcher?: string|null, liaisonTeams?: number[]}} EntrySession
+ *   handoffCodes?: string[]|null, launcher?: string|null, liaisonTeams?: number[]}} EntrySession
  * @typedef {{id: string, msgs?: number, members?: string[], human?: boolean, shared?: boolean,
  *   teamId?: number|null}} EntryThread
  * @typedef {{id: string, invite?: boolean, teammate?: boolean, peerName?: string|null,
@@ -22,7 +22,7 @@
  *
  * @typedef {{id: string, started: number|null, chain: string|null, repo: string, working: boolean,
  *   pct: number|null|undefined, isMine: boolean, ownerName: string|null, lentTeam: number|null,
- *   code: string|null, launcher: string|null}} Session
+ *   code: string|null, handoffCodes?: string[]|null, launcher: string|null}} Session
  * @typedef {Session & {lx: number, lz: number, x: number, z: number, rank?: number, head?: boolean}} SeatedSession
  * @typedef {{id: string, msgs: number, human: boolean, shared: boolean, teamId: number|null,
  *   ps: Session[], mine: Session[], extPs: Session[]}} Thread

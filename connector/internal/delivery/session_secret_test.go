@@ -373,3 +373,63 @@ func TestStartEnvIncludesSessionProofWhenPresentAndOmitsWhenAbsent(t *testing.T)
 		})
 	}
 }
+
+type shellLinkTestTool struct {
+	fakeTool
+	link contract.ShellLink
+}
+
+func (o *shellLinkTestTool) ShellLink() contract.ShellLink { return o.link }
+
+func TestShellLinkControlsSessionProofAndSecretPreparation(t *testing.T) {
+	t.Run("tool_variable_omits_start_env_proof", func(t *testing.T) {
+		store, _ := newTestSecretStore(t)
+		welcome := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+			if strings.HasSuffix(path, "/welcome") {
+				return map[string]any{"text": "Welcome"}, nil
+			}
+			return map[string]any{
+				"session_id":             61,
+				"code":                   "dalor",
+				"session_secret_outcome": string(apiv3.SessionSecretAdopted),
+			}, nil
+		}, fakeMachine{parents: map[int]int{999: 4242}}, nil)
+		welcome.Tools = []contract.Tool{&shellLinkTestTool{fakeTool: fakeTool{name: "codex"}, link: contract.ShellLinkToolVariable}}
+		welcome.Root = func(string) string { return "/srv/app" }
+		welcome.Secrets = store
+
+		raw := welcome.Start(map[string]any{
+			"outil": "codex", "cle": "thread-1", "cwd": "/srv/app", "pid": 4242, "source": "startup",
+		}, 999, true)
+		var reply struct {
+			Env map[string]string `json:"env"`
+		}
+		if err := json.Unmarshal(raw, &reply); err != nil {
+			t.Fatal(err)
+		}
+		if _, hasProof := reply.Env["ODEA_SESSION_PROOF"]; hasProof {
+			t.Fatalf("ShellLinkToolVariable tool received ODEA_SESSION_PROOF in start env: %v", reply.Env)
+		}
+	})
+
+	t.Run("none_skips_secret_preparation", func(t *testing.T) {
+		store, _ := newTestSecretStore(t)
+		var sent []DeclarationPayload
+		welcome := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+			sent = append(sent, decodePayload(t, body))
+			return map[string]any{"session_id": 62, "session_secret_outcome": string(apiv3.SessionSecretNone)}, nil
+		}, fakeMachine{}, nil)
+		welcome.Tools = []contract.Tool{&shellLinkTestTool{fakeTool: fakeTool{name: "cursor-ide"}, link: contract.ShellLinkNone}}
+		welcome.Secrets = store
+
+		if _, err := welcome.Declare(contract.Signal{Tool: "cursor-ide", Key: "conv-1", Cwd: "/srv/app"}, "app"); err != nil {
+			t.Fatal(err)
+		}
+		if len(sent) != 1 || sent[0].SessionSecret != "" || sent[0].PreviousSessionSecret != "" {
+			t.Fatalf("ShellLinkNone tool sent session secret: %+v", sent)
+		}
+		if _, ok, _ := store.ByKey("cursor-ide", "conv-1"); ok {
+			t.Fatal("ShellLinkNone tool created a secrets entry")
+		}
+	})
+}

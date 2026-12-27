@@ -74,7 +74,7 @@ const forYouMainRequestSQL = `
 			         WHEN am.owner_user_id = $1 OR am.owner_user_id IS NULL THEN NULLIF(aa.repo, '')
 			         ELSE NULL
 			       END AS repo,
-			       COALESCE(NULLIF(BTRIM(m.content), ''), NULLIF(BTRIM(m.summary), ''), '') AS content,
+			       m.content AS content,
 			       m.summary, m.options, m.recommended, m.created_at,
 			       rs.received_at, rs.started_at, rs.eta_minutes, qr.remind_at, m.confidences, m.stakes,
 			       ps.display_name AS project_name, rc.slot, rc.color
@@ -469,7 +469,7 @@ func forYouOpenThreadCardsQuery() string {
 		       ot.me_participant AS b1,
 		       ot.last_activity_at AS ts1, ot.pinned_at AS ts2,
 		       ot.subject AS s1, ot.state AS s2, ot.goal AS s3, ot.pin_kind AS s4,
-		       ot.pin_note AS s5, ot.scope AS s6, NULL::text AS s7
+		       ot.pin_note AS s5, ot.scope AS s6, NULL::text AS s7, NULL::text AS s8
 		FROM open_threads ot
 		UNION ALL
 		SELECT 'wakeup'::text AS section, w.ord, w.thread_id AS tid, 0::bigint AS msg_id,
@@ -477,7 +477,7 @@ func forYouOpenThreadCardsQuery() string {
 		       (w.interval_seconds IS NOT NULL OR w.days IS NOT NULL) AS b1,
 		       w.next_fire_at AS ts1, NULL::timestamptz AS ts2,
 		       w.body AS s1, NULL::text AS s2, NULL::text AS s3, NULL::text AS s4,
-		       NULL::text AS s5, NULL::text AS s6, NULL::text AS s7
+		       NULL::text AS s5, NULL::text AS s6, NULL::text AS s7, NULL::text AS s8
 		FROM (
 			SELECT DISTINCT ON (w.thread_id) ot.ord, w.thread_id, w.next_fire_at, w.body, w.interval_seconds, w.days
 			FROM wakeups w
@@ -498,7 +498,7 @@ func forYouOpenThreadCardsQuery() string {
 		         ELSE a.name || '@' || mach.name
 		       END AS s2,
 		       COALESCE(a.name, '') AS s3, COALESCE(a.agent_type, '') AS s4,
-		       NULL::text AS s5, NULL::text AS s6, NULL::text AS s7
+		       NULL::text AS s5, NULL::text AS s6, NULL::text AS s7, NULL::text AS s8
 		FROM open_threads ot
 		JOIN LATERAL (
 			SELECT id, kind, author_agent
@@ -527,7 +527,7 @@ func forYouOpenThreadCardsQuery() string {
 		       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || mach.name END AS s1,
 		       a.name AS s2, s.code AS s3, s.role AS s4, a.agent_type AS s5,
 		       ` + uiSessionRepoSQLExpr("'aucun'") + ` AS s6,
-		       COALESCE(NULLIF(m.summary, ''), LEFT(m.content, 160)) AS s7
+		       m.summary AS s7, m.content AS s8
 		FROM open_threads ot
 		JOIN LATERAL (
 			SELECT id, author_agent, author_session, summary, content, created_at, reply_to, reply_to_attachment_id

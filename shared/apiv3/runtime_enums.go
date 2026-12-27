@@ -9,6 +9,7 @@ const (
 	ToolAccountStateConfirmed ToolAccountState = "confirmed"
 	ToolAccountStateExcluded  ToolAccountState = "excluded"
 	ToolAccountStateAbsent    ToolAccountState = "absent"
+	ToolAccountStateRemoved   ToolAccountState = "removed"
 )
 
 // AllToolAccountStates returns every tool account state.
@@ -18,13 +19,14 @@ func AllToolAccountStates() []ToolAccountState {
 		ToolAccountStateConfirmed,
 		ToolAccountStateExcluded,
 		ToolAccountStateAbsent,
+		ToolAccountStateRemoved,
 	}
 }
 
 // Valid reports whether s is one of the closed list.
 func (s ToolAccountState) Valid() bool {
 	switch s {
-	case ToolAccountStateDetected, ToolAccountStateConfirmed, ToolAccountStateExcluded, ToolAccountStateAbsent:
+	case ToolAccountStateDetected, ToolAccountStateConfirmed, ToolAccountStateExcluded, ToolAccountStateAbsent, ToolAccountStateRemoved:
 		return true
 	default:
 		return false

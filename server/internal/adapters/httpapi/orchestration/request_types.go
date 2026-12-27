@@ -46,6 +46,7 @@ type threadLaunchBody struct {
 	Tool           string   `json:"tool" api:"null,max=40"`
 	Model          string   `json:"model" api:"null,max=100"`
 	Level          string   `json:"level" api:"null,max=30"`
+	ToolAccountID  *int64   `json:"tool_account_id" api:"null"`
 	Role           string   `json:"role" api:"required,max=60,min=1"`
 	Brief          string   `json:"brief" api:"null"`
 	Instruction    string   `json:"instruction" api:"hidden"`
@@ -79,6 +80,7 @@ type newThreadLaunchBody struct {
 	Tool           string   `json:"tool" api:"null,max=40"`
 	Model          string   `json:"model" api:"null,max=100"`
 	Level          string   `json:"level" api:"null,max=30"`
+	ToolAccountID  *int64   `json:"tool_account_id" api:"null"`
 	Role           string   `json:"role" api:"required,max=60,min=1"`
 	Brief          string   `json:"brief" api:"null"`
 	Instruction    string   `json:"instruction" api:"hidden"`

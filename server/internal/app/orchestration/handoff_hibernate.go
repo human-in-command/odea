@@ -207,6 +207,9 @@ func (s *Service) wakeSetup(
 	claimed domain.Handoff,
 	handoffParams handoffParameters,
 ) (preparedHandoff, error) {
+	if prep, handled, err := s.wakeExplicitAPIAccountSetup(ctx, sess, handoffParams); handled {
+		return prep, err
+	}
 	storedTool, storedModel := handoffParams.Tool, handoffParams.Model
 	storedReasoning, storedLevel := handoffParams.Reasoning, handoffParams.Level
 	storedFallback := handoffParams.FallbackCredit

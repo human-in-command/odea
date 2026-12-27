@@ -37,6 +37,7 @@ type handoffHTTPStubOrchRepo struct {
 	orchestrationports.AuthzRepository
 	orchestrationports.LaunchApprovalRepository
 	orchestrationports.WarmHibernateHandoffRepository
+	orchestrationports.DeliveryRepository
 	ports.ProjectMarksRepository
 	ports.ThreadZDRRepository
 	handoff       domain.Handoff
@@ -46,6 +47,7 @@ type handoffHTTPStubOrchRepo struct {
 	installations []domain.Installation
 	accounts      []domain.ToolAccount
 	quotas        []domain.QuotaWindow
+	deliveryState *domain.DeliverySessionState
 }
 
 func (r *handoffHTTPStubOrchRepo) CreateHandoff(_ context.Context, h domain.Handoff) (domain.Handoff, error) {
@@ -224,6 +226,13 @@ func (r *handoffHTTPStubOrchRepo) InsertSessionBreadcrumb(_ context.Context, _ i
 	return int64(len(r.breadcrumbs)), nil
 }
 
+func (r *handoffHTTPStubOrchRepo) GetDeliverySessionState(_ context.Context, sessionID int64) (domain.DeliverySessionState, error) {
+	if r.deliveryState != nil {
+		return *r.deliveryState, nil
+	}
+	return domain.DeliverySessionState{SessionID: sessionID}, nil
+}
+
 func TestHandleRequestHandoffWithLevelAndDepositReminder(t *testing.T) {
 	now := time.Date(2026, 12, 7, 19, 0, 0, 0, time.UTC)
 	sessRepo := &stubSessionRepo{
@@ -321,5 +330,63 @@ func TestHandleRequestHandoffWithLevelAndDepositReminder(t *testing.T) {
 	}
 	if _, exists := depResp["reminder"]; exists {
 		t.Fatalf("unexpected post-mortem reminder in response: %+v", depResp)
+	}
+}
+
+func TestHandleRequestHandoff_CreditPausedLaunchesImmediatelyWithoutNote(t *testing.T) {
+	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
+	sessRepo := &stubSessionRepo{
+		sess: domain.SessionDetail{
+			Session: domain.Session{
+				ID: 101, AgentID: 10, Code: "abcde", Adapter: "claude", CWD: "/repo",
+			},
+			AgentName: "dev", AgentType: "claude-code", Repo: "agora",
+			MachineID: 1, MachineName: "box", OwnerUserID: 7,
+		},
+	}
+	u10 := 10.0
+	orchRepo := &handoffHTTPStubOrchRepo{
+		accounts:      []domain.ToolAccount{{ID: 1, OwnerUserID: 7, Provider: "google", Label: "Google", Type: "subscription"}},
+		quotas:        []domain.QuotaWindow{{ToolAccountID: 1, Scope: "", WindowName: "5h", Utilization: &u10, MeasuredAt: now}},
+		installations: []domain.Installation{{ID: 5, MachineID: 1, Tool: "gemini", Version: "1.0.0"}},
+		deliveryState: &domain.DeliverySessionState{SessionID: 101, CreditPaused: true},
+	}
+	orchSvc := orchestrationapp.NewService(stubTxManager{}, orchestrationapp.Stores{
+		HandoffCore: orchRepo, HandoffRelay: orchRepo, HandoffInventory: orchRepo,
+		Handoffs: orchRepo, HandoffReturns: orchRepo, HandoffContext: orchRepo,
+		HandoffReminders: orchRepo, Launches: orchRepo, Actions: orchRepo,
+		Installations: orchRepo, InstallAccounts: orchRepo, ToolAccounts: orchRepo,
+		Quotas: orchRepo, ConnectorConfig: orchRepo, InventoryChoices: orchRepo,
+		ConnectorTelemetry: orchRepo, LevelOverrides: orchRepo, Levels: orchRepo,
+		Authz: orchRepo, LaunchApprovals: orchRepo, WarmHibernate: orchRepo,
+		Delivery: orchRepo, ProjectMarks: orchRepo, ThreadZDR: orchRepo,
+	}, nil, sessRepo, nil, &recordingBus{}, stubClock{now: now})
+	handler := NewHandler(Deps{Orchestration: orchSvc, Clock: stubClock{now: now}})
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v3/ui/sessions/101/handoffs", bytes.NewBufferString(`{"tool":"gemini"}`))
+	req.SetPathValue("session_id", "101")
+	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "owner", PlatformAdmin: true}
+	req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
+	rec := httptest.NewRecorder()
+	handler.handleRequestHandoff(rec, req)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201: %s", rec.Code, rec.Body.String())
+	}
+	var resp handoffRequestResponseJSON
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp.Handoff.State != domain.HandoffStateLaunch {
+		t.Fatalf("state = %q, want launch", resp.Handoff.State)
+	}
+	if resp.Line != "paused on credit — successor launch queued immediately without a handoff note" {
+		t.Fatalf("line = %q", resp.Line)
+	}
+	if len(orchRepo.breadcrumbs) != 0 {
+		t.Fatalf("expected no handoff-note breadcrumbs, got %v", orchRepo.breadcrumbs)
+	}
+	if orchRepo.createdAction.ID == 0 {
+		t.Fatal("expected immediate spawn action")
 	}
 }

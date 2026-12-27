@@ -125,15 +125,17 @@ func TestRefusalCodeFormatting(t *testing.T) {
 func TestNormalizeLaunchReasonCodeTranslatedCodes(t *testing.T) {
 	t.Parallel()
 	translated := map[string]RefusalCode{
-		"tool_to_confirm":             CodeToolToConfirm,
-		"tool_excluded":               CodeToolExcluded,
-		"tool_consent_required":       CodeToolConsentRequired,
-		"no_usable_model":             CodeNoUsableModel,
-		"starter_unavailable":         CodeStarterUnavailable,
-		"repository_needs_approval":   CodeRepositoryNeedsApproval,
-		"repository_not_approved":     CodeRepositoryNotApproved,
-		"account_exhausted":           CodeAccountExhausted,
-		" Repository_Needs_Approval ": CodeRepositoryNeedsApproval,
+		"tool_to_confirm":                CodeToolToConfirm,
+		"tool_excluded":                  CodeToolExcluded,
+		"tool_consent_required":          CodeToolConsentRequired,
+		"no_usable_model":                CodeNoUsableModel,
+		"starter_unavailable":            CodeStarterUnavailable,
+		"repository_needs_approval":      CodeRepositoryNeedsApproval,
+		"repository_not_approved":        CodeRepositoryNotApproved,
+		"account_exhausted":              CodeAccountExhausted,
+		"account_credential_unavailable": CodeAccountCredentialUnavailable,
+		"explicit_account_required":      CodeExplicitAccountRequired,
+		" Repository_Needs_Approval ":    CodeRepositoryNeedsApproval,
 	}
 	for raw, want := range translated {
 		if got := NormalizeLaunchReasonCode(raw); got != want {

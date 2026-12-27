@@ -205,6 +205,7 @@ func creditFactsOf(sess domain.SessionDetail) domain.CreditSession {
 		InstallationID: sess.InstallationID,
 		MachineID:      sess.MachineID,
 		Tool:           domain.InferSessionTool(sess.Adapter, sess.AgentType),
+		Model:          sess.Model,
 	}
 }
 

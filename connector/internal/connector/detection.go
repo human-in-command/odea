@@ -89,7 +89,7 @@ func (c *Connector) servedLocked() []string {
 	var out []string
 	for _, o := range c.Tools {
 		n := o.Name()
-		if c.states[n] != "excluded" && (c.installations[n] != nil || c.states[n] == "confirmed") {
+		if c.states[n] != "excluded" && c.states[n] != "removed" && (c.installations[n] != nil || c.states[n] == "confirmed") {
 			out = append(out, n)
 		}
 	}
@@ -247,7 +247,7 @@ func (c *Connector) InstallationCapabilities(name string) map[string]contract.St
 	if currentState == "" {
 		currentState = "detected"
 	}
-	if currentState == "excluded" {
+	if currentState == "excluded" || currentState == "removed" {
 		for k := range states {
 			states[k] = contract.No{Reason: IsExcluded, Kind: apiv3.CapabilityUnavailable}
 		}

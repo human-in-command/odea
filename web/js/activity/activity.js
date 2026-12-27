@@ -2,8 +2,10 @@
 import { currentContextFilter } from '../core/context-filter.js';
 import { isFiltering, unfilteredPath } from '../core/context-filter-pure.js';
 import { $, $$, api, appendAll, clear, h, HUMAN_TYPE, navigate } from '../core/core.js';
+import { appEl } from '../shell/state.js';
 import { bindDialog } from '../core/dialog.js';
 import { registerPoll } from '../core/poll.js';
+import { bindPopoverClamp, clampPopover } from '../shell/popover-clamp.js';
 import { createRereadGate } from '../core/change-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -205,7 +207,7 @@ function renderTop() {
     r.waiting.length ? h('span', { class: 'act-n attend' }, point('waiting'),
       h('b', { text: String(r.waiting.length) }), h('span', { class: 'act-n-t', text: ' ' + tr('act.waiting') })) : null]);
   btn.setAttribute('aria-label', `${topText(r)} — ${tr('act.see_who')}`);
-  if (!pop.hidden) fillPop(pop, r, now);
+  if (!pop.hidden) { fillPop(pop, r, now); clampPopover(pop); }
 }
 
 function armTop() {
@@ -213,12 +215,14 @@ function armTop() {
   const pop = /** @type {HTMLElement | null} */ ($('#activite-pop'));
   if (!btn || !pop || btn.__arme) return;
   btn.__arme = true;
+  const popClamp = bindPopoverClamp(pop);
   popCtrl = bindDialog({
     trigger: btn,
     panel: pop,
     outsideIgnore: '#activite',
     initialFocus: null,
-    onOpen: () => fillPop(pop, topSummary(lastTop, doNow()), doNow()),
+    onOpen: () => { fillPop(pop, topSummary(lastTop, doNow()), doNow()); popClamp.clamp(); },
+    onClose: () => { popClamp.reset(); },
   });
 }
 
@@ -494,7 +498,10 @@ export function markGraph() {
   dispatchEvent(new Event('odea:activite'));
 }
 
-const activityGate = createRereadGate({ run: async () => { await readActivity(); } });
+const activityGate = createRereadGate({
+  run: async () => { await readActivity(); },
+  deferred: () => document.hidden || /** @type {HTMLElement} */ (appEl).hidden,
+});
 
 export function startActivity() {
   armTop();
@@ -518,5 +525,9 @@ export function startActivity() {
     sse: 'slow',
     respectHidden: true,
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) readActivity(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || /** @type {HTMLElement} */ (appEl).hidden) return;
+    activityGate.noteExternalRun();
+    readActivity();
+  });
 }

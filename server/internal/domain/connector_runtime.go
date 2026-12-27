@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 // InventoryChoice records an owner or installer decision on a machine inventory item.
@@ -181,11 +183,13 @@ type DeliverySessionState struct {
 	// CreditPausedUntil: the reset of the window that exhausts it, when the
 	// reading carries one. The session answers again at that time, whether or
 	// not the sweeper has run.
-	CreditPausedUntil *time.Time
-	EndedAt           *time.Time
-	InboxMsgCursor    int64
-	InboxBCCursor     int64
-	DeliveryBlocked   string
+	CreditPausedUntil     *time.Time
+	EndedAt               *time.Time
+	InboxMsgCursor        int64
+	InboxBCCursor         int64
+	DeliveryBlocked       string
+	DeliveryBlockedAuthor string
+	TurnFailureKind       string
 }
 
 // DeliveryHeld reports whether delivery to the session is stopped on purpose:
@@ -194,6 +198,20 @@ type DeliverySessionState struct {
 // delivery fault (#1039).
 func (s DeliverySessionState) DeliveryHeld() bool {
 	return s.HeldAt != nil || s.Suspended || s.CreditPaused
+}
+
+func (s DeliverySessionState) ManualHandoffNoNoteCause(now time.Time) UnavailableCause {
+	if s.Suspended {
+		return UnavailableCauseSuspended
+	}
+	if s.CreditPaused && (s.CreditPausedUntil == nil || s.CreditPausedUntil.After(now)) {
+		return UnavailableCauseExhausted
+	}
+	if strings.TrimSpace(s.DeliveryBlocked) == "turn" ||
+		(s.DeliveryBlockedAuthor == "turn" && s.TurnFailureKind == string(apiv3.TurnFailureQuota)) {
+		return UnavailableCauseTurnCut
+	}
+	return ""
 }
 
 type DeliveryItem struct {

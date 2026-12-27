@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -29,7 +30,7 @@ var (
 // --- 4. Credit Failover ---
 func (r *WorkerRepo) ListToolAccountOwners(ctx context.Context) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `SELECT DISTINCT owner_user_id FROM tool_accounts ORDER BY owner_user_id ASC`)
+	rows, err := q.Query(ctx, `SELECT DISTINCT owner_user_id FROM tool_accounts WHERE ended_at IS NULL ORDER BY owner_user_id ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("list tool account owners: %w", err)
 	}
@@ -96,7 +97,7 @@ func (r *WorkerRepo) ListOwnerToolAccounts(ctx context.Context, ownerUserID int6
 		       ON tasup.tool_account_id = ta.id AND tasup.kind = 'supervised'
 		LEFT JOIN tool_account_choices taap
 		       ON taap.tool_account_id = ta.id AND taap.kind = 'auto_pick'
-		WHERE ta.owner_user_id = $1
+		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL
 		ORDER BY ta.id ASC
 	`, ownerUserID)
 	if err != nil {
@@ -313,7 +314,10 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 
 	var out []workerports.CreditSession
 	for rows.Next() {
-		var cs workerports.CreditSession
+		var (
+			cs              workerports.CreditSession
+			launchBriefJSON []byte
+		)
 		if err := rows.Scan(
 			&cs.SessionID, &cs.AgentID, &cs.AgentName, &cs.AgentType,
 			&cs.MachineID, &cs.MachineName, &cs.OwnerUserID,
@@ -325,13 +329,21 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 			&cs.AlreadyRelayed, &cs.CreditSwitchedLineage, &cs.HasPendingTerminate,
 			&cs.AbandonedAutoCount, &cs.LastAbandonedAt, &cs.LastOwnerAutoAt,
 			&cs.HasHumanThread,
-			&cs.LaunchedByAgora, &cs.LaunchOriginThreadID, &cs.LaunchBrief,
+			&cs.LaunchedByAgora, &cs.LaunchOriginThreadID, &launchBriefJSON,
 			&cs.NeverWorked,
 			&cs.ChainRunning,
 			&cs.TurnCutAt, &cs.TurnWaitUntil, &cs.WorkThreadIDs,
 			&cs.LaunchParams,
 		); err != nil {
 			return nil, fmt.Errorf("scan credit session: %w", err)
+		}
+		if len(launchBriefJSON) > 0 {
+			var p struct {
+				Brief string `json:"brief"`
+			}
+			if json.Unmarshal(launchBriefJSON, &p) == nil {
+				cs.LaunchBrief = p.Brief
+			}
 		}
 		cs.HasActiveHandoff = cs.ActiveHandoffID != nil
 		out = append(out, cs)

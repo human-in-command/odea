@@ -159,14 +159,8 @@ func (s *Service) rescueNoteExpiredInstruction(
 	if requesterLabel == "" {
 		requesterLabel = "Odea"
 	}
-	return s.loadHandoffContext(ctx, sess, now).Instruction(domain.HandoffInstructionInput{
-		Requester:      requesterLabel,
-		Automatic:      true,
-		OldSession:     sessionDisplayLabel(sess),
-		EmergencyCause: domain.UnavailableCauseNoteExpired,
-		Choice:         prep.Choice,
-		FallbackCredit: true,
-	})
+	loaded := s.loadHandoffContext(ctx, sess, now)
+	return buildEmergencySuccessorInstruction(loaded, sess, requesterLabel, prep.Choice, domain.UnavailableCauseNoteExpired, true)
 }
 
 func (s *Service) launchRescuedSuccessor(

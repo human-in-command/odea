@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
@@ -47,9 +46,9 @@ func (s *Service) CreateJoinRequest(ctx context.Context, actor domain.Actor, thr
 			"Authenticate with X-Odea-Token and X-Odea-Session.",
 		)
 	}
-	reason, err := validateJoinRequestReason(rawReason)
-	if err != nil {
-		return CreateJoinRequestResult{}, err
+	reason, ref := domain.ValidateJoinRequestReason(rawReason)
+	if ref != nil {
+		return CreateJoinRequestResult{}, ref
 	}
 
 	meta, err := s.stores.ThreadEntry.GetThreadEntryMeta(ctx, threadID)
@@ -122,19 +121,6 @@ func (s *Service) CreateJoinRequest(ctx context.Context, actor domain.Actor, thr
 		Reason:    reason,
 		CreatedAt: now,
 	}, nil
-}
-
-func validateJoinRequestReason(rawReason string) (string, error) {
-	reason := strings.TrimSpace(rawReason)
-	if reason == "" || utf8.RuneCountInString(reason) > 200 {
-		return "", domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"A join request reason between 1 and 200 characters is required.",
-			"Provide a concise one-line 'reason' explaining why you want to join.",
-			apiv3.FieldProblem{Name: "reason", Problem: "must be 1..200 characters"},
-		)
-	}
-	return reason, nil
 }
 
 func (s *Service) checkJoinThreadVisibility(ctx context.Context, actor domain.Actor, threadID int64, meta messagingports.ThreadEntryMeta) error {
@@ -421,30 +407,9 @@ func (s *Service) TakeThreadMandate(ctx context.Context, actor domain.Actor, thr
 }
 
 func validateMandateLineAndTime(rawLine, rawHumanSpokeAt string, now time.Time) (string, time.Time, error) {
-	line := strings.TrimSpace(rawLine)
-	if line == "" {
-		return "", time.Time{}, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"A summary line is required to take the mandate.",
-			"Provide a non-empty 'line' describing the human's latest instruction.",
-			apiv3.FieldProblem{Name: "line", Problem: "required"},
-		)
-	}
-	if strings.ContainsAny(line, "\r\n") {
-		return "", time.Time{}, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"The mandate summary line must be a single line.",
-			"Remove line breaks from 'line'.",
-			apiv3.FieldProblem{Name: "line", Problem: "single_line"},
-		)
-	}
-	if utf8.RuneCountInString(line) > 200 {
-		return "", time.Time{}, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"The mandate summary line exceeds 200 characters.",
-			"Shorten 'line' to 200 characters or fewer.",
-			apiv3.FieldProblem{Name: "line", Problem: "too_long"},
-		)
+	line, ref := domain.ValidateMandateLine(rawLine)
+	if ref != nil {
+		return "", time.Time{}, ref
 	}
 
 	spokeAt := now

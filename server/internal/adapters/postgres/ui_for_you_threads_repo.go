@@ -123,11 +123,11 @@ func appendForYouOpenThreadCardRow(rows pgx.Rows, out *uiports.UIForYouOpenThrea
 		b1                 bool
 		ts1, ts2           *time.Time
 		s1, s2, s3, s4, s5 *string
-		s6, s7             *string
+		s6, s7, s8         *string
 	)
 	if err := rows.Scan(
 		&section, &ord, &tid, &msgID, &id1, &id2, &id3, &id4,
-		&b1, &ts1, &ts2, &s1, &s2, &s3, &s4, &s5, &s6, &s7,
+		&b1, &ts1, &ts2, &s1, &s2, &s3, &s4, &s5, &s6, &s7, &s8,
 	); err != nil {
 		return err
 	}
@@ -148,10 +148,14 @@ func appendForYouOpenThreadCardRow(rows pgx.Rows, out *uiports.UIForYouOpenThrea
 			Author: s2, AgentID: id1, AgentName: derefText(s3), AgentType: derefText(s4), OwnerUserID: id2,
 		})
 	case "excerpt":
+		excerpt := derefText(s7)
+		if excerpt == "" {
+			excerpt = domain.TruncateRunes(derefText(s8), 160)
+		}
 		out.Excerpts = append(out.Excerpts, uiports.UIForYouExcerptRow{
 			ThreadID: tid, MessageID: msgID, AutoRequestID: id3, ReplyTo: id4,
 			AgentID: id1, OwnerUserID: id2, Author: derefText(s1), AgentName: derefText(s2),
-			AgentType: derefText(s5), Repo: derefText(s6), Excerpt: derefText(s7),
+			AgentType: derefText(s5), Repo: derefText(s6), Excerpt: excerpt,
 			SessionCode: s3, SessionRole: s4, CreatedAt: derefTime(ts1),
 		})
 		if b1 {

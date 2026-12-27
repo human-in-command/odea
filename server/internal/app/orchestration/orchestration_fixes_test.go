@@ -254,6 +254,13 @@ func TestOwnerKeptOutRefusal(t *testing.T) {
 	if got := ownerKeptOutState(inst, nil); got != "excluded" {
 		t.Fatalf("ownerKeptOutState(excluded) = %q, want excluded", got)
 	}
+	remRef := ownerKeptOutRefusal(agent, "worker-host", inst, "removed")
+	if remRef.Code != apiv3.CodeToolRemoved {
+		t.Fatalf("code = %q, want tool_removed", remRef.Code)
+	}
+	if got := refusalReasonCode(remRef); got != "tool_removed" {
+		t.Fatalf("refusalReasonCode(removed) = %q, want tool_removed", got)
+	}
 }
 
 func TestResolveArbitrableModelsPrefixedGLMAndHydrogenRanks(t *testing.T) {

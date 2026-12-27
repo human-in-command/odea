@@ -26,7 +26,7 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		       ON tas.tool_account_id = ta.id AND tas.kind = 'suspended'
 		LEFT JOIN tool_account_choices taap
 		       ON taap.tool_account_id = ta.id AND taap.kind = 'auto_pick'
-		WHERE ta.owner_user_id = $1
+		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL
 		ORDER BY ta.provider ASC, ta.label ASC, ta.id ASC
 	`, userID)
 	if err != nil {
@@ -73,7 +73,7 @@ func (r *UIRepo) ListUIQuotaWindows(ctx context.Context, userID int64) ([]uiport
 		       q.resets_at, q.measured_at, q.source, q.reliability, q.machine
 		FROM quotas q
 		JOIN tool_accounts ta ON ta.id = q.tool_account_id
-		WHERE ta.owner_user_id = $1
+		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL
 		ORDER BY q.tool_account_id ASC, q.scope ASC, q.window_name ASC
 	`, userID)
 	if err != nil {

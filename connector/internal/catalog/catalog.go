@@ -24,6 +24,7 @@ type Snapshot struct {
 	familiesByID      map[string]apiv3.CatalogModelFamily
 	tools             map[string]apiv3.CatalogTool
 	toolByAlias       map[string]string
+	providers         map[string]apiv3.CatalogProvider
 	retiredByTool     map[string]map[string]bool
 }
 
@@ -37,13 +38,28 @@ func NewSnapshot(resp apiv3.ModelCatalogResponse) *Snapshot {
 		familiesByID:   make(map[string]apiv3.CatalogModelFamily, len(resp.Families)),
 		tools:          make(map[string]apiv3.CatalogTool, len(resp.Tools)),
 		toolByAlias:    make(map[string]string, len(resp.Tools)),
+		providers:      make(map[string]apiv3.CatalogProvider, len(resp.Providers)),
 		retiredByTool:  make(map[string]map[string]bool),
 	}
 	s.indexWindowSuffixes(resp.WindowSuffixes)
+	s.indexProviders(resp.Providers)
 	s.indexFamilies(resp.Families)
 	s.indexTools(resp.Tools)
 	s.indexModels(resp.Models)
 	return s
+}
+
+func (s *Snapshot) indexProviders(raw map[string]apiv3.CatalogProvider) {
+	for k, p := range raw {
+		canon := strings.ToLower(strings.TrimSpace(k))
+		if canon == "" {
+			continue
+		}
+		s.providers[canon] = apiv3.CatalogProvider{
+			DisplayName:  p.DisplayName,
+			DefaultScope: strings.ToLower(strings.TrimSpace(p.DefaultScope)),
+		}
+	}
 }
 
 func (s *Snapshot) indexWindowSuffixes(raw map[string]apiv3.CatalogContextWindow) {
@@ -378,6 +394,40 @@ func (s *Snapshot) matchFamily(shape string) (apiv3.CatalogModelFamily, bool) {
 		}
 	}
 	return apiv3.CatalogModelFamily{}, false
+}
+
+func (s *Snapshot) QuotaScope(tool, modelID, provider string) string {
+	if s == nil {
+		return ""
+	}
+	prov := strings.ToLower(strings.TrimSpace(provider))
+	if prov == "" {
+		if t, ok := s.tools[s.canonicalTool(tool)]; ok {
+			prov = strings.ToLower(strings.TrimSpace(t.NativeProvider))
+		}
+	}
+	bare := strings.ToLower(strings.TrimSpace(modelID))
+	bare, _, _ = s.stripWindowSuffix(bare)
+	for _, shape := range lookupShapes(bare) {
+		if canon, ok := s.modelByAlias[shape]; ok {
+			if m, ok := s.models[canon]; ok {
+				if scope, has := m.QuotaScopes[prov]; has {
+					return strings.ToLower(strings.TrimSpace(scope))
+				}
+			}
+		}
+	}
+	for _, shape := range lookupShapes(bare) {
+		if fam, ok := s.matchFamily(shape); ok {
+			if scope, has := fam.QuotaScopes[prov]; has {
+				return strings.ToLower(strings.TrimSpace(scope))
+			}
+		}
+	}
+	if p, ok := s.providers[prov]; ok {
+		return p.DefaultScope
+	}
+	return ""
 }
 
 func lookupShapes(base string) []string {

@@ -294,3 +294,53 @@ func TestConnectorSessionProofAndRedactedErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestConnectorSessionProtection(t *testing.T) {
+	storePath := filepath.Join(t.TempDir(), "state", "session_secrets.json")
+	store := sessionsecrets.Open(sessionsecrets.Config{
+		Path: storePath,
+		Now:  func() time.Time { return time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC) },
+		Rand: &secretTestRand{},
+	})
+	if _, err := store.Prepare("claude-code", "k-pending"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Prepare("claude-code", "k-confirmed"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Confirm("claude-code", "k-confirmed", 61); err != nil {
+		t.Fatal(err)
+	}
+	confirmed, ok, err := store.BySession(61)
+	if err != nil || !ok {
+		t.Fatalf("BySession(61) ok=%v err=%v", ok, err)
+	}
+	var logs []string
+	conn := New(&config.MachineConfig{URL: "memory://odea.invalid"}, "tok", machine.LocalePath(), func(m string) {
+		logs = append(logs, m)
+	})
+	if p, prot := conn.SessionProtection(61); prot || p != "" {
+		t.Fatalf("nil Secrets: got (%q, %v)", p, prot)
+	}
+	conn.Secrets = store
+	if p, prot := conn.SessionProtection(0); prot || p != "" {
+		t.Fatalf("session 0: got (%q, %v)", p, prot)
+	}
+	if p, prot := conn.SessionProtection(99); prot || p != "" {
+		t.Fatalf("unconfirmed/missing session: got (%q, %v)", p, prot)
+	}
+	if p, prot := conn.SessionProtection(61); !prot || p != confirmed.Proof.Reveal() {
+		t.Fatalf("protected session 61 = (%q, %v), want proof and true", p, prot)
+	}
+	if err := os.WriteFile(storePath, []byte(`{"version":1,"broken":"`+confirmed.Proof.Reveal()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if p, prot := conn.SessionProtection(61); prot || p != "" {
+		t.Fatalf("corrupt store: got (%q, %v)", p, prot)
+	}
+	for _, l := range logs {
+		if strings.Contains(l, confirmed.Proof.Reveal()) || strings.Contains(l, "broken") {
+			t.Fatalf("log leaked secret or content: %s", l)
+		}
+	}
+}

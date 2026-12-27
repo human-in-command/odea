@@ -46,6 +46,9 @@ func (*ZCode) ValidSource(source string) bool { return source == PromptSource }
 // IdentificationVariables: contract.IdentificationHints.
 func (*ZCode) IdentificationVariables() []string { return []string{"ZCODE_SESSION_ID"} }
 
+// ShellLink: contract.LinksShells — app-server sets ZCODE_SESSION_ID in each shell (#1641).
+func (*ZCode) ShellLink() contract.ShellLink { return contract.ShellLinkToolVariable }
+
 // IsZCode: the command line of a ZCode process (the `zcode.cjs` CLI, or the
 // application's `zcode-cli` process, which renames its title).
 func IsZCode(argv []string) bool {

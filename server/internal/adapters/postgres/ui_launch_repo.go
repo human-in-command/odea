@@ -48,7 +48,7 @@ func (r *UIRepo) ListSuspensionMarks(ctx context.Context, userID int64) ([]domai
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'suspended'
-		WHERE ta.owner_user_id = $1
+		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL
 	`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("query suspension marks: %w", err)
@@ -127,11 +127,11 @@ func (r *UIRepo) ListLaunchMachines(ctx context.Context, userID int64) ([]uiport
 // for userID.
 func (r *UIRepo) ListLaunchInstallations(ctx context.Context, userID int64) ([]uiports.LaunchInstallationRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT m.id, m.name, i.id, i.tool, i.version, i.tool_account_id, i.capabilities, i.measured_at,
+		SELECT m.id, m.name, i.id, i.tool, i.version, CASE WHEN ta.id IS NOT NULL THEN i.tool_account_id END, i.capabilities, i.measured_at,
 		       COALESCE(lower(ta.provider), ''), COALESCE(ta.label, '')
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
-		LEFT JOIN tool_accounts ta ON ta.id = i.tool_account_id
+		LEFT JOIN tool_accounts ta ON ta.id = i.tool_account_id AND ta.ended_at IS NULL
 		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
 		ORDER BY m.name ASC, i.tool ASC
 	`, userID)
@@ -171,7 +171,7 @@ func (r *UIRepo) ListLaunchInstallations(ctx context.Context, userID int64) ([]u
 		SELECT ia.installation_id, ia.tool_account_id, ta.provider, COALESCE(ta.label, ''), ia.models
 		FROM installation_accounts ia
 		JOIN tool_accounts ta ON ta.id = ia.tool_account_id
-		WHERE ia.installation_id = ANY($1::bigint[])
+		WHERE ia.installation_id = ANY($1::bigint[]) AND ta.ended_at IS NULL
 		ORDER BY ia.installation_id ASC, ia.tool_account_id ASC
 	`, instIDs)
 	if err != nil {

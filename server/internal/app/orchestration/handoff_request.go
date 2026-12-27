@@ -73,6 +73,16 @@ func (s *Service) RequestHandoff(ctx context.Context, actor domain.Actor, sessio
 		delayMin = domain.HandoffDefaultDelayMinutes
 	}
 	now := s.clock.Now().UTC()
+	var emergencyCause domain.UnavailableCause
+	if trigger == domain.HandoffTriggerManual && strings.TrimSpace(in.HandoffNote) == "" && !in.KeepContinuation {
+		emergencyCause, err = s.manualHandoffNoNoteCause(ctx, sess.ID, now)
+		if err != nil {
+			return domain.Handoff{}, err
+		}
+		if emergencyCause != "" {
+			prep.FallbackCredit = true
+		}
+	}
 	dueAt := now.Add(time.Duration(delayMin) * time.Minute)
 	paramsJSON, err := s.buildRequestHandoffParams(ctx, sess, prep, in, approvedBy)
 	if err != nil {
@@ -82,7 +92,8 @@ func (s *Service) RequestHandoff(ctx context.Context, actor domain.Actor, sessio
 	ownerID := sess.OwnerUserID
 	creation := requestHandoffCreation{
 		sess: sess, prep: prep, in: in, trigger: trigger,
-		paramsJSON: paramsJSON, dueAt: dueAt, now: now,
+		emergencyCause: emergencyCause,
+		paramsJSON:     paramsJSON, dueAt: dueAt, now: now,
 		approvedBy: approvedBy, handle: handle,
 		reqAgentID: reqAgentID, reqSessionID: reqSessionID,
 		delayMin: delayMin, ownerID: ownerID,
@@ -260,36 +271,68 @@ func requestHandoffRequester(actor domain.Actor, sess domain.SessionDetail) (*in
 }
 
 type requestHandoffCreation struct {
-	sess         domain.SessionDetail
-	prep         preparedHandoff
-	in           RequestHandoffInput
-	trigger      string
-	paramsJSON   []byte
-	dueAt        time.Time
-	now          time.Time
-	approvedBy   int64
-	handle       string
-	reqAgentID   *int64
-	reqSessionID *int64
-	delayMin     int
-	ownerID      int64
+	sess           domain.SessionDetail
+	prep           preparedHandoff
+	in             RequestHandoffInput
+	trigger        string
+	emergencyCause domain.UnavailableCause
+	paramsJSON     []byte
+	dueAt          time.Time
+	now            time.Time
+	approvedBy     int64
+	handle         string
+	reqAgentID     *int64
+	reqSessionID   *int64
+	delayMin       int
+	ownerID        int64
 	// loaded is what the successor's brief is built from, for a note given
-	// with the request.
+	// with the request or an immediate no-note credit-pause relaunch.
 	loaded shared.HandoffContext
 	// aidLines remind the outgoing session of its threads when it is asked
 	// for its note.
 	aidLines []string
 }
 
-// createRequestedHandoff creates the handoff and, when a note is supplied,
-// its launch action, all in one transaction.
+func (s *Service) manualHandoffNoNoteCause(ctx context.Context, sessionID int64, now time.Time) (domain.UnavailableCause, error) {
+	var (
+		state domain.DeliverySessionState
+		err   error
+	)
+	if s.stores.Delivery != nil {
+		state, err = s.stores.Delivery.GetDeliverySessionState(ctx, sessionID)
+	} else if s.stores.DeliveryState != nil {
+		var states map[int64]domain.DeliverySessionState
+		states, err = s.stores.DeliveryState.GetDeliverySessionStates(ctx, []int64{sessionID})
+		if err == nil {
+			var ok bool
+			state, ok = states[sessionID]
+			if !ok {
+				err = domain.ErrNotFound
+			}
+		}
+	} else {
+		return "", nil
+	}
+	if errors.Is(err, domain.ErrNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", domain.ReadFailed(fmt.Errorf("read delivery state for session %d: %w", sessionID, err))
+	}
+	return state.ManualHandoffNoNoteCause(now), nil
+}
+
+func emergencyHandoffNote(cause domain.UnavailableCause) string {
+	return fmt.Sprintf("Odea emergency relaunch: the predecessor was unavailable (%s) and could not deposit a handoff note.", cause.Label())
+}
+
 func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor, c requestHandoffCreation) (domain.Handoff, *domain.Action, []domain.HandoffTransferredThread, bool, error) {
 	var created domain.Handoff
 	var launchAction *domain.Action
 	var notifiedNote bool
 	var stageLines []domain.HandoffTransferredThread
 	// Before the transaction: a failed secondary read would abort it.
-	if strings.TrimSpace(c.in.HandoffNote) != "" {
+	if strings.TrimSpace(c.in.HandoffNote) != "" || c.emergencyCause != "" {
 		c.loaded = s.loadHandoffContext(ctx, c.sess, c.now)
 	} else {
 		c.aidLines = s.handoffMemoryAidLines(ctx, c.sess, c.now)
@@ -335,7 +378,20 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 		// If the caller supplied the handoff note immediately (e.g. emergency
 		// credit rescue), build the enriched successor prompt and queue launch now.
 		if note := strings.TrimSpace(c.in.HandoffNote); note != "" {
-			updated, act, lines, err := s.launchRequestedHandoffNote(txCtx, actor, c, h, note)
+			instruction := buildSuccessorInstruction(c.loaded, c.sess, c.handle, note, c.prep.Choice, c.prep.FallbackCredit, false)
+			updated, act, lines, err := s.launchRequestedHandoffNote(txCtx, actor, c, h, note, instruction)
+			if err != nil {
+				return err
+			}
+			created = updated
+			launchAction = act
+			stageLines = lines
+			return nil
+		}
+		if c.emergencyCause != "" {
+			note := emergencyHandoffNote(c.emergencyCause)
+			instruction := buildEmergencySuccessorInstruction(c.loaded, c.sess, c.handle, c.prep.Choice, c.emergencyCause, false)
+			updated, act, lines, err := s.launchRequestedHandoffNote(txCtx, actor, c, h, note, instruction)
 			if err != nil {
 				return err
 			}
@@ -360,10 +416,9 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 	return created, launchAction, stageLines, notifiedNote, nil
 }
 
-// launchRequestedHandoffNote builds the successor prompt, creates the spawn
-// action and marks the handoff launched for an immediate note.
-func (s *Service) launchRequestedHandoffNote(txCtx context.Context, actor domain.Actor, c requestHandoffCreation, h domain.Handoff, note string) (domain.Handoff, *domain.Action, []domain.HandoffTransferredThread, error) {
-	instruction := buildSuccessorInstruction(c.loaded, c.sess, c.handle, note, c.prep.Choice, c.prep.FallbackCredit, false)
+// launchRequestedHandoffNote builds the launch parameters, creates the spawn
+// action and marks the handoff launched for an immediate note or no-note rescue.
+func (s *Service) launchRequestedHandoffNote(txCtx context.Context, actor domain.Actor, c requestHandoffCreation, h domain.Handoff, note, instruction string) (domain.Handoff, *domain.Action, []domain.HandoffTransferredThread, error) {
 	originalRole, originalBrief := c.loaded.OriginalRole, c.loaded.OriginalBrief
 	launch := newSuccessorLaunchParams(c.sess, successorLaunch{
 		handoffID: h.ID, prep: c.prep, brief: note, instruction: instruction,

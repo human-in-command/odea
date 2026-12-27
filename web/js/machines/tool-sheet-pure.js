@@ -153,7 +153,7 @@ function anyCapabilityYes(machines, capIds) {
   for (const p of machines || []) {
     const sources = [
       ...(p.sessions || []),
-      ...((p.installations || []).filter((i) => i && i.state !== 'absent')),
+      ...((p.installations || []).filter((i) => i && i.state !== 'absent' && i.state !== 'removed')),
     ];
     for (const src of sources) {
       const caps = src && src.capabilities;
@@ -175,7 +175,7 @@ export function abilities(machines) {
   /** @type {Set<string>} */
   const extra = new Set();
   for (const p of machines || []) {
-    for (const x of [...(p.sessions || []), ...((p.installations || []).filter((i) => i && i.state !== 'absent'))]) {
+    for (const x of [...(p.sessions || []), ...((p.installations || []).filter((i) => i && i.state !== 'absent' && i.state !== 'removed'))]) {
       for (const id of Object.keys((x && x.capabilities) || {})) if (!knownCaps.has(id)) extra.add(id);
     }
   }
@@ -193,7 +193,7 @@ export function knowHow(tool, machines, list = abilities(machines)) {
   const heard = (machines || []).map((p) => {
     const voices = [
       ...(p.sessions || []).filter((s) => sessionTool(s) === tool).map((s) => s.capabilities || {}),
-      ...(p.installations || []).filter((i) => i.tool === tool && i.state !== 'absent').map((i) => i.capabilities || {}),
+      ...(p.installations || []).filter((i) => i.tool === tool && i.state !== 'absent' && i.state !== 'removed').map((i) => i.capabilities || {}),
     ];
     return { machine: p.machine || '', voices };
   }).filter((x) => x.voices.length);

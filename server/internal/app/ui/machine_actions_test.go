@@ -223,6 +223,27 @@ func TestUIServiceMachineChoiceAndDismissProject(t *testing.T) {
 		t.Fatalf("SetMachineChoice = (%+v, %v)", cRes, err)
 	}
 
+	if _, err := svc.SetMachineChoice(context.Background(), domain.Actor{Kind: domain.ActorSession, UserID: 7}, SetMachineChoiceParams{
+		MachineID: 1, Kind: "tool", State: "removed", Key: "codex",
+	}); err == nil {
+		t.Fatal("expected 403 when agent tries to mark tool removed")
+	} else {
+		assertRefusalStatus(t, err, http.StatusForbidden)
+	}
+	if _, err := svc.SetMachineChoice(context.Background(), actor, SetMachineChoiceParams{
+		MachineID: 1, Kind: "root", State: "removed", Key: "/tmp/work",
+	}); err == nil {
+		t.Fatal("expected 422 when marking non-tool kind removed")
+	} else {
+		assertRefusalStatus(t, err, http.StatusUnprocessableEntity)
+	}
+	remRes, err := svc.SetMachineChoice(context.Background(), actor, SetMachineChoiceParams{
+		MachineID: 1, Kind: "tool", State: "removed", Key: "codex",
+	})
+	if err != nil || remRes.State != "removed" || repo.lastChoiceSt != "removed" {
+		t.Fatalf("SetMachineChoice(removed) = (%+v, %v)", remRes, err)
+	}
+
 	if _, err := svc.DismissMachineProject(context.Background(), actor, 1, "  ", nil); err == nil {
 		t.Fatal("expected 422 for empty key")
 	} else {

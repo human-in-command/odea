@@ -87,10 +87,10 @@ func (a *Agent) adoptACPRelay(c *conversation) {
 }
 
 // dropACPRelay: cuts a relay that cannot be re-adopted and forgets it.
-func (a *Agent) dropACPRelay(c *conversation, rel *persistedACPRelay) {
+func (a *Agent) dropACPRelay(conv *conversation, rel *persistedACPRelay) {
 	a.cutACPRelay(rel)
 	a.mu.Lock()
-	c.ACPRelay = nil
+	conv.ACPRelay = nil
 	a.mu.Unlock()
 	a.persist()
 }
@@ -194,12 +194,12 @@ func (a *Agent) finishAdoptedTurn(c *conversation, cli *acpClient, t adoptedTurn
 	}
 }
 
-func (a *Agent) failAdoptedTurn(c *conversation, cli *acpClient, first bool, err error) {
+func (a *Agent) failAdoptedTurn(conv *conversation, cli *acpClient, first bool, err error) {
 	if !cli.Alive() {
-		a.forgetACPEngineIfDead(c, cli)
+		a.forgetACPEngineIfDead(conv, cli)
 	}
-	a.journal("conversation %s: readopted acp turn failed: %v", c.Key, contract.JournalCause(err.Error()))
-	if !a.modelGone(c.Key, first, err.Error()) && (first || !OutOfCreditSign(err.Error())) {
-		a.TurnFailed(c.Key, first, err.Error())
+	a.journal("conversation %s: readopted acp turn failed: %v", conv.Key, contract.JournalCause(err.Error()))
+	if !a.modelGone(conv.Key, first, err.Error()) && (first || !OutOfCreditSign(err.Error())) {
+		a.TurnFailed(conv.Key, first, err.Error())
 	}
 }

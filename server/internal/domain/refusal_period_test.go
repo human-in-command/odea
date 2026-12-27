@@ -88,3 +88,43 @@ func TestAReadingWithoutShareLeavesTheFillingUnknown(t *testing.T) {
 		t.Error("a measured share makes the filling known")
 	}
 }
+
+func TestRefusalLiftedByReading(t *testing.T) {
+	refusalAt := time.Date(2026, 12, 27, 1, 48, 0, 0, time.UTC)
+	readAt := refusalAt.Add(49 * time.Minute)
+	full, zero, half := 100.0, 0.0, 50.0
+	refusal := func(scope string, measuredAt time.Time) QuotaWindow {
+		return QuotaWindow{Scope: scope, WindowName: "5h", Utilization: &full, MeasuredAt: measuredAt, Source: QuotaSourceOutOfCredit}
+	}
+	reading := []QuotaWindow{
+		{Scope: "gemini", WindowName: "5h", Utilization: &zero},
+		{Scope: "claude-gpt", WindowName: "5h", Utilization: &full},
+	}
+
+	if !RefusalLiftedByReading(refusal("gemini", refusalAt), reading, readAt) {
+		t.Error("newer reading with gemini < 100% must lift gemini refusal even while claude-gpt is 100%")
+	}
+	if RefusalLiftedByReading(refusal("claude-gpt", refusalAt), reading, readAt) {
+		t.Error("claude-gpt refusal must not be lifted while claude-gpt is 100%")
+	}
+	if RefusalLiftedByReading(refusal("gemini", refusalAt), []QuotaWindow{{Scope: "claude-gpt", WindowName: "5h", Utilization: &zero}}, readAt) {
+		t.Error("reading without gemini windows must not lift gemini refusal")
+	}
+	if RefusalLiftedByReading(refusal("gemini", refusalAt), reading, refusalAt) {
+		t.Error("reading not newer than refusal must not lift it")
+	}
+	if RefusalLiftedByReading(refusal("gemini", refusalAt), []QuotaWindow{
+		{Scope: "gemini", WindowName: "5h", Utilization: &half},
+		{Scope: "gemini", WindowName: "week", Utilization: &full},
+	}, readAt) {
+		t.Error("if any window in that scope is >= 100%, refusal must not lift")
+	}
+	if RefusalLiftedByReading(refusal("gemini", refusalAt), []QuotaWindow{{Scope: "gemini", WindowName: "5h"}}, readAt) {
+		t.Error("reading without measured utilization must not lift refusal")
+	}
+	measured := refusal("gemini", refusalAt)
+	measured.Source = "connector"
+	if RefusalLiftedByReading(measured, reading, readAt) {
+		t.Error("non-refusal window must not be lifted")
+	}
+}

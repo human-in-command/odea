@@ -320,3 +320,51 @@ func TestWhoamiJSONAndLogsNeverLeakSessionProof(t *testing.T) {
 		}
 	}
 }
+
+func TestHandleEnforcesSessionProtection(t *testing.T) {
+	const proof = "proof-of-session-61"
+	gram, err := grammar.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessions := apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{v3fake.Session(61, "dalor", "k61")}}
+	svc := &Service{
+		API: v3fake.SessionCall(t, func(meth, path string, body any, session int64) (any, error) {
+			if path == "/api/v3/connector/sessions" {
+				return v3fake.JSON(sessions), nil
+			}
+			return v3fake.Reply(t, sheet, pyjson.O("metrics", nil)), nil
+		}),
+		Machine: fakeMachine{},
+		Grammar: gram,
+		Protection: func(sid int64) (string, bool) {
+			if sid == 61 {
+				return proof, true
+			}
+			return "", false
+		},
+	}
+	type wireReq struct {
+		V       int64             `json:"v"`
+		Command string            `json:"command"`
+		Args    commandArgs       `json:"args"`
+		Session string            `json:"session,omitempty"`
+		Hints   map[string]string `json:"hints,omitempty"`
+	}
+	refused := callHandle(t, svc, wireReq{
+		V: int64(gram.Protocol), Command: "whoami", Args: commandArgs{}, Session: "dalor",
+	}, 0, false)
+	if got, _ := pyjson.Int(refused.Get("code")); int(got) != grammar.REFUSAL {
+		t.Fatalf("without proof: code=%d, want %d (%v)", got, grammar.REFUSAL, refused)
+	}
+	if out := pyjson.Str(refused.Get("output")); !strings.Contains(out, "session_proof_required") {
+		t.Fatalf("without proof: output=%q", out)
+	}
+	admitted := callHandle(t, svc, wireReq{
+		V: int64(gram.Protocol), Command: "whoami", Args: commandArgs{},
+		Hints: map[string]string{"ODEA_SESSION_ID": "61", "ODEA_SESSION_PROOF": proof},
+	}, 0, false)
+	if got, _ := pyjson.Int(admitted.Get("code")); int(got) != grammar.OK {
+		t.Fatalf("with proof: code=%d, want %d (%v)", got, grammar.OK, admitted)
+	}
+}

@@ -4,7 +4,6 @@ import { normalizeScope, scopeLabel, quotaDisplay } from './plan-metering.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { chevronHorizSvg, compactDue, dueDate, entryKey, windowName } from './plans-shared.js';
 import { ribbonCardModel } from './ribbon-card-pure.js';
-import { accountAllowances, formatAllowanceSummary } from './subscription-allowances-pure.js';
 
 /**
  * @typedef {import('./account-quota-pure.js').RibbonEntry & {
@@ -101,15 +100,6 @@ export function renderCard(item, expanded, onToggle, folded) {
       h('span', { class: `pl-state-word is-${model.tone}`, text: model.stateText }),
       whenTxt ? h('span', { class: 'pl-when', text: whenTxt }) : null),
     model.volume ? h('div', { class: 'pl-volume', text: model.volume }) : null,
-    (() => {
-      const list = (item.cs || []).flatMap((c) => accountAllowances(c));
-      if (list.length <= 1) return null;
-      return h('div', { class: 'pl-allowances' },
-        list.map((a) => {
-          const s = formatAllowanceSummary(a);
-          return h('span', { class: 'pl-allowance-pill', title: s.originLabel, text: `${s.payerLabel} · ${s.kindLabel}: ${s.valueText}` });
-        }));
-    })(),
     model.metered
       ? h('div', { class: 'pl-bars', 'aria-hidden': 'true' },
         h('span', { class: 'pl-gauge-bar pl-gauge-long' },

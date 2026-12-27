@@ -114,7 +114,7 @@ type choiceBody struct {
 	_             struct{} `api:"name=ChoiceIn"`
 	MachineID     int64    `json:"machine_id" api:"required,min=1"`
 	Kind          string   `json:"kind" api:"required,enum=tool|root|tool_account|repository|trusted_root|global_mcp"`
-	State         string   `json:"state" api:"required,enum=confirmed|excluded"`
+	State         string   `json:"state" api:"required,enum=confirmed|excluded|removed"`
 	Key           string   `json:"key" api:"null,max=1024,min=1"`
 	ToolAccountID *int64   `json:"tool_account_id"`
 	Confirm       bool     `json:"confirm"`
@@ -212,18 +212,19 @@ type frontBatchBody struct {
 }
 
 type uiLaunchBody struct {
-	_          struct{} `api:"name=UiLaunchBody"`
-	Machine    string   `json:"machine" api:"required,max=63,min=1"`
-	Tool       string   `json:"tool" api:"required,max=40,min=1"`
-	Repository string   `json:"repository" api:"null,max=100"`
-	Folder     string   `json:"folder" api:"null,max=1024"`
-	Role       string   `json:"role" api:"required,max=60,min=1"`
-	Brief      string   `json:"brief" api:"null"`
-	Model      string   `json:"model" api:"null,max=100"`
-	Level      string   `json:"level" api:"null,max=20"`
-	Reasoning  string   `json:"reasoning" api:"null,max=40"`
-	Effort     string   `json:"effort" api:"hidden"`
-	Isolation  string   `json:"isolation" api:"null,max=20"`
+	_             struct{} `api:"name=UiLaunchBody"`
+	Machine       string   `json:"machine" api:"required,max=63,min=1"`
+	Tool          string   `json:"tool" api:"required,max=40,min=1"`
+	Repository    string   `json:"repository" api:"null,max=100"`
+	Folder        string   `json:"folder" api:"null,max=1024"`
+	Role          string   `json:"role" api:"required,max=60,min=1"`
+	Brief         string   `json:"brief" api:"null"`
+	Model         string   `json:"model" api:"null,max=100"`
+	Level         string   `json:"level" api:"null,max=20"`
+	ToolAccountID *int64   `json:"tool_account_id" api:"null"`
+	Reasoning     string   `json:"reasoning" api:"null,max=40"`
+	Effort        string   `json:"effort" api:"hidden"`
+	Isolation     string   `json:"isolation" api:"null,max=20"`
 	// ConfirmExhausted approves the launch on an exhausted or quota-paused
 	// subscription (409 account_exhausted otherwise, #912).
 

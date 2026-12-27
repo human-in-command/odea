@@ -558,7 +558,7 @@ func (s *Service) SaveServedWelcome(ctx context.Context, actor domain.Actor, ses
 	if source == "" {
 		source = "startup"
 	}
-	in.Body = domain.TruncateRunes(in.Body, 64000)
+	in.Body = domain.NormalizeServedWelcomeBody(in.Body)
 	now := s.clock.Now().UTC()
 	var saved domain.ServedWelcome
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {

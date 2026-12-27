@@ -110,6 +110,7 @@ func (r *MachineRepo) ListOverviewToolAccountChoices(ctx context.Context, userID
 		FROM tool_account_choices tac
 		JOIN tool_accounts ta ON ta.id = tac.tool_account_id
 		WHERE tac.kind IN ('manual_only', 'suspended', 'auto_pick')
+		  AND ta.ended_at IS NULL
 		  AND ta.owner_user_id = $1
 	`, userID)
 	if err != nil {
@@ -139,7 +140,7 @@ func (r *MachineRepo) ListOverviewQuotas(ctx context.Context, userID int64) ([]m
 		       q.resets_at, q.measured_at, q.source, q.reliability, q.machine
 		FROM quotas q
 		JOIN tool_accounts ta ON ta.id = q.tool_account_id
-		WHERE ta.owner_user_id = $1
+		WHERE ta.ended_at IS NULL AND ta.owner_user_id = $1
 		ORDER BY q.tool_account_id ASC, q.scope ASC, q.window_name ASC
 	`, userID)
 	if err != nil {
@@ -171,7 +172,7 @@ func (r *MachineRepo) ListOverviewToolAccountAliases(ctx context.Context, userID
 		SELECT taa.tool_account_id, taa.machine, taa.set_at, taa.set_by_user
 		FROM tool_account_aliases taa
 		JOIN tool_accounts ta ON ta.id = taa.tool_account_id
-		WHERE ta.owner_user_id = $1
+		WHERE ta.ended_at IS NULL AND ta.owner_user_id = $1
 		ORDER BY taa.machine ASC
 	`, userID)
 	if err != nil {
@@ -200,7 +201,7 @@ func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, userID int64
 		SELECT id, owner_user_id, provider, label, type, billing_tier, COALESCE(billing_tier_override, ''), billing_tier_override_at,
 		       COALESCE(preferred_tool, ''), key, capabilities, created_at
 		FROM tool_accounts
-		WHERE owner_user_id = $1
+		WHERE ended_at IS NULL AND owner_user_id = $1
 		ORDER BY id ASC
 	`, userID)
 	if err != nil {
@@ -209,7 +210,6 @@ func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, userID int64
 	defer rows.Close()
 
 	var out []machinesports.OverviewToolAccountRow
-	var ids []int64
 	for rows.Next() {
 		var row machinesports.OverviewToolAccountRow
 		if err := rows.Scan(
@@ -219,18 +219,10 @@ func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, userID int64
 		); err != nil {
 			return nil, fmt.Errorf("scan overview tool account: %w", err)
 		}
-		ids = append(ids, row.ID)
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate overview tool accounts: %w", err)
-	}
-	allowancesByID, err := loadAllowancesByAccountIDs(ctx, q, ids)
-	if err != nil {
-		return nil, err
-	}
-	for i := range out {
-		out[i].Allowances = allowancesByID[out[i].ID]
 	}
 	return out, nil
 }
@@ -282,11 +274,12 @@ func (r *MachineRepo) GetMachineTokenActivity(ctx context.Context, machineID int
 func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, machineID int64) ([]machinesports.OverviewInstallationRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT id, tool, version, tool_account_id, capabilities, measured_at,
-		       tested_min_version, tested_max_version, compat_status
-		FROM installations
-		WHERE machine_id = $1
-		ORDER BY tool ASC
+		SELECT i.id, i.tool, i.version, CASE WHEN ta.ended_at IS NULL THEN i.tool_account_id END, i.capabilities, i.measured_at,
+		       i.tested_min_version, i.tested_max_version, i.compat_status
+		FROM installations i
+		LEFT JOIN tool_accounts ta ON ta.id = i.tool_account_id
+		WHERE i.machine_id = $1
+		ORDER BY i.tool ASC
 	`, machineID)
 	if err != nil {
 		return nil, fmt.Errorf("list machine overview installations: %w", err)

@@ -47,14 +47,15 @@ type SetToolAccountSuspendedParams struct {
 	DecidedBy   string
 }
 
-// ToolAccountActionsRepository persists operator alias and subscription
-// suspension mutations on tool accounts triggered from /api/v3/ui/tool-accounts/*.
+// ToolAccountActionsRepository persists operator alias, suspension, and end
+// mutations on tool accounts triggered from /api/v3/ui/tool-accounts/*.
 type ToolAccountActionsRepository interface {
 	GetToolAccountKeyAndProvider(ctx context.Context, accountID, ownerUserID int64) (key string, provider string, err error)
 	GetToolAccountProvider(ctx context.Context, accountID, ownerUserID int64) (string, error)
 	AttachToolAccountAlias(ctx context.Context, params AttachToolAccountParams) (machineName string, err error)
 	DetachToolAccountAlias(ctx context.Context, ownerUserID, accountID int64, machine string) error
 	SetToolAccountSuspendedChoice(ctx context.Context, params SetToolAccountSuspendedParams) error
+	EndToolAccount(ctx context.Context, params EndToolAccountParams) (EndToolAccountResult, error)
 }
 
 // ToolAccountPreferencesRepository persists operator choices, preferred tool,

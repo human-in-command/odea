@@ -54,6 +54,7 @@ var agentNews = []AgentNews{
 	{33, "The handoff note model has a new heading, \"Last actions and their results\": the last things you did with their exact results, and what was under way. See odea help handoff-note."},
 	{34, "A deck's question is no longer shown to the human: give each decision panel a title that asks its question (--title, a heading at the head of its text, or --caption for a file alone). See odea help doc."},
 	{35, "Decks: once the human has a delivered version in hand (opened, answered or remarked), any change opens the next one as a draft they do not see until odea doc ready; the answer of the write says which (newer connector). An answer to an earlier version still arrives, and names its version."},
+	{36, "A protected session now acts only from its own shells (connector 1.3.0 or newer): odea -s <code>, ODEA_SESSION_ID or a tool variable alone gets session_proof_required. Run odea from a shell of your session, background commands included; never from another session's shell or a terminal."},
 }
 
 func AgentNewsCatalog() []AgentNews {

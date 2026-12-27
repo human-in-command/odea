@@ -83,6 +83,8 @@ type ToolAccount struct {
 	// AutoPick enables automatic selection of an unmeasured free-tier account.
 	AutoPick   bool
 	Allowances []SubscriptionAllowance
+	EndedAt    *time.Time
+	EndedBy    string
 	CreatedAt  time.Time
 }
 

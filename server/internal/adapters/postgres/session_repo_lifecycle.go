@@ -167,7 +167,7 @@ func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason 
 		    due_at = NULL,
 		    abandoned_at = COALESCE(abandoned_at, $2),
 		    seen_at = COALESCE(seen_at, $2),
-		    reason = COALESCE(NULLIF(reason, ''), 'session ended')
+		    reason = COALESCE(reason, 'session ended')
 		WHERE session_id = $1
 		  AND state = 'handoff_note'
 		  AND successor_session_id IS NULL

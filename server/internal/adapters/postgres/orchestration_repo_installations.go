@@ -65,11 +65,12 @@ func (r *OrchestrationRepo) UpsertInstallation(ctx context.Context, inst domain.
 func (r *OrchestrationRepo) ListInstallationsByMachine(ctx context.Context, machineID int64) ([]domain.Installation, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT i.id, i.machine_id, m.name, i.tool, i.version, i.tool_account_id,
+		SELECT i.id, i.machine_id, m.name, i.tool, i.version, CASE WHEN ta.ended_at IS NULL THEN i.tool_account_id END,
 		       i.capabilities, i.measured_at, i.tested_min_version,
 		       i.tested_max_version, i.compat_status
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
+		LEFT JOIN tool_accounts ta ON ta.id = i.tool_account_id
 		WHERE m.owner_user_id = (SELECT owner_user_id FROM machines WHERE id = $1)
 		  AND (m.retired_at IS NULL OR m.id = $1)
 		ORDER BY i.tool ASC, i.id ASC
@@ -98,11 +99,12 @@ func (r *OrchestrationRepo) ListInstallationsByMachine(ctx context.Context, mach
 func (r *OrchestrationRepo) ListInstallationsByOwner(ctx context.Context, ownerUserID int64) ([]domain.Installation, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT i.id, i.machine_id, m.name, i.tool, i.version, i.tool_account_id,
+		SELECT i.id, i.machine_id, m.name, i.tool, i.version, CASE WHEN ta.ended_at IS NULL THEN i.tool_account_id END,
 		       i.capabilities, i.measured_at, i.tested_min_version,
 		       i.tested_max_version, i.compat_status
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
+		LEFT JOIN tool_accounts ta ON ta.id = i.tool_account_id
 		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
 		ORDER BY m.name ASC, i.tool ASC
 	`, ownerUserID)
@@ -204,10 +206,12 @@ func (r *OrchestrationRepo) ListInstallationAccountsByInstallationIDs(ctx contex
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT installation_id, tool_account_id, models, max_slots, available_slots, available, status, warm, measured_at
-		FROM installation_accounts
-		WHERE installation_id = ANY($1::bigint[])
-		ORDER BY installation_id ASC, tool_account_id ASC
+		SELECT ia.installation_id, ia.tool_account_id, ia.models, ia.max_slots, ia.available_slots, ia.available, ia.status, ia.warm, ia.measured_at
+		FROM installation_accounts ia
+		JOIN tool_accounts ta ON ta.id = ia.tool_account_id
+		WHERE ia.installation_id = ANY($1::bigint[])
+		  AND ta.ended_at IS NULL
+		ORDER BY ia.installation_id ASC, ia.tool_account_id ASC
 	`, installationIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list installation accounts: %w", err)
@@ -244,11 +248,12 @@ func (r *OrchestrationRepo) FindInstallationByMachineAndTool(ctx context.Context
 		testedMax *string
 	)
 	err := q.QueryRow(ctx, `
-		SELECT i.id, i.machine_id, m.name, i.tool, i.version, i.tool_account_id,
+		SELECT i.id, i.machine_id, m.name, i.tool, i.version, CASE WHEN ta.ended_at IS NULL THEN i.tool_account_id END,
 		       i.capabilities, i.measured_at, i.tested_min_version,
 		       i.tested_max_version, i.compat_status
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
+		LEFT JOIN tool_accounts ta ON ta.id = i.tool_account_id
 		WHERE i.machine_id = $1 AND lower(i.tool) = lower($2)
 		LIMIT 1
 	`, machineID, tool).Scan(

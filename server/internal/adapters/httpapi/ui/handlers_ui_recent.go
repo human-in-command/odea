@@ -13,20 +13,17 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (h *Handler) handleUIRecent(w http.ResponseWriter, r *http.Request) {
-	actor, err := h.requireUIOperator(r)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	contextMode, err := h.reads().ContextModeParam(r)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	payload := h.buildUIRecentJSON(r.Context(), actor, r)
-	h.filterRecentByContext(r.Context(), actor.UserID, &payload, contextMode)
-	httpx.WriteJSON(w, http.StatusOK, payload)
+func (h *Handler) handleUIRecent(writer http.ResponseWriter, req *http.Request) {
+	h.serveCoalesced(writer, req, "/api/v3/ui/recent", func(w http.ResponseWriter, r *http.Request, actor domain.Actor) {
+		contextMode, err := h.reads().ContextModeParam(r)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		payload := h.buildUIRecentJSON(r.Context(), actor, r)
+		h.filterRecentByContext(r.Context(), actor.UserID, &payload, contextMode)
+		httpx.WriteJSON(w, http.StatusOK, payload)
+	})
 }
 
 // silentThreadGroup groups the silent sessions of one thread.

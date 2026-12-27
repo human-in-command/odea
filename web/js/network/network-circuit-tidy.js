@@ -1,6 +1,6 @@
 // @ts-check
 
-import { TIMING, glideAt, glideClock, glidePlan, islandSessionsForTidy, lookingClose, noteSharing, pending, sharingOf, stepClock, tidyDue } from './network-circuit-tidy-pure.js';
+import { TIMING, glideAt, glideClock, glidePlan, islandSessionsForTidy, lookingClose, noteSharing, pending, repoSharingMap, sharingOf, stepClock, tidyDue } from './network-circuit-tidy-pure.js';
 import { stepFade } from './network-circuit-tracks.js';
 import { askRings } from './network-city-rings.js';
 import { tracksWorker } from './network-city-worker.js';
@@ -20,7 +20,7 @@ const STILL = { x: 0, z: 0 }, GROUND_MOVED = 1;
 function stateOf() {
   const g = /** @type {any} */ (graph);
   if (g.tidy) return g.tidy;
-  /** @type {any} */ const t = g.tidy = { pending: pending(), sessions: [], nets: [], members: '', asked: 0, count: 0, worker: null, glide: null, stamp: 0, down: new Set(), at: null };
+  /** @type {any} */ const t = g.tidy = { pending: pending(), sessions: [], nets: [], members: '', asked: 0, count: 0, worker: null, glide: null, stamp: 0, down: new Set(), at: null, repoSigs: new Map(), dirtyRepos: new Set(), askedRepos: [], askedBoard: null };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && t.glide?.k > 0) t.glide.returned = true; });
   addEventListener('pointerdown', (ev) => { t.down.add(ev.pointerId); }, true);
   for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (ev) => { t.down.delete(/** @type {PointerEvent} */ (ev).pointerId); }, true);
@@ -33,12 +33,12 @@ function stateOf() {
 
 const membersOf = (/** @type {Member[]} */ sessions) => sessions.map((s) => `${s.id} ${s.repo}`).sort().join();
 
-function endGlide(/** @type {any} */ t) {
+function endGlide(/** @type {any} */ t, boardSig = '') {
   const g = /** @type {any} */ (graph);
   if (t.glide) g.cityStamp++;
   if (t.glide) g.tidyEnded = performance.now();
   t.glide = g.tidyGlide = g.circuitGlide = null;
-  g.cityBoardAsked = '';
+  g.cityBoardAsked = boardSig;
 }
 
 function giveUp(/** @type {any} */ t) {
@@ -57,6 +57,10 @@ export function noteTidy(sessions, nets, sharing = null) {
   const island = islandSessionsForTidy(sessions, sharing);
   t.sessions = island; t.nets = nets;
   if (!island.length) return;
+  const nextSigs = repoSharingMap(island, nets);
+  const hadSig = t.pending.sig !== null;
+  if (hadSig) for (const [repo, sig] of nextSigs) if (t.repoSigs.get(repo) !== sig) t.dirtyRepos.add(repo);
+  t.repoSigs = nextSigs;
   if (!noteSharing(t.pending, sharingOf(island, nets), performance.now())) return;
   if (t.asked && t.members !== membersOf(island)) giveUp(t);
   if (t.glide && t.glide.clock.speed === 0) abandon(t);
@@ -78,14 +82,40 @@ export function forgetTidy() {
   giveUp(t);
   endGlide(t);
   t.pending = pending();
+  t.repoSigs = new Map();
+  t.dirtyRepos = new Set();
+  t.askedRepos = [];
+  t.askedBoard = null;
+}
+
+function applyGroundUpdates(/** @type {any} */ g, /** @type {Map<string, number>|undefined} */ sizes, /** @type {Map<string, Set<string>>|undefined} */ present) {
+  if (!sizes) return;
+  for (const [repo, newSize] of sizes) {
+    const ground = g.seats?.circuit?.get(repo);
+    if (!ground) continue;
+    ground.size = newSize;
+    const keepSet = present?.get(repo);
+    if (keepSet) for (const name of [...ground.seats.keys()]) if (!keepSet.has(name)) ground.seats.delete(name);
+  }
+}
+
+function commitGlide(/** @type {any} */ t) {
+  const g = /** @type {any} */ (graph), { items, sizes, present } = t.glide;
+  for (const i of /** @type {Item[]} */ (items)) keep(g, i, i.to);
+  applyGroundUpdates(g, sizes, present);
 }
 
 function abandon(/** @type {any} */ t) {
-  const g = /** @type {any} */ (graph), { items, k } = t.glide;
-  for (const i of /** @type {Item[]} */ (items)) {
-    const at = { x: i.from.x + (i.to.x - i.from.x) * k, z: i.from.z + (i.to.z - i.from.z) * k };
-    keep(g, i, at);
+  const g = /** @type {any} */ (graph), { k, now: board, boardSig, repos } = t.glide;
+  if (k >= 0.5) {
+    place(t, 1);
+    commitGlide(t);
+    endGlide(t, boardSig);
+    showBoard(board);
+    return;
   }
+  place(t, 0);
+  for (const repo of repos || []) t.dirtyRepos.add(repo);
   endGlide(t);
 }
 
@@ -96,6 +126,11 @@ function keep(/** @type {any} */ g, /** @type {Item} */ i, /** @type {{x: number
   if (was) { was.lx = at.x; was.lz = at.z; }
 }
 
+function boardSignature(/** @type {{towers: any[], nets: any[], how: any}|null} */ board, /** @type {any[]|undefined} */ towers) {
+  if (!board || !towers) return '';
+  return JSON.stringify([towers.map((tw) => [tw.id, Math.round(tw.x), Math.round(tw.z), tw.r]), board.nets, board.how]);
+}
+
 function ask(/** @type {any} */ t) {
   const g = /** @type {any} */ (graph), seats = g.seats?.circuit, board = g.cityAsk;
   if (!seats || !board) return;
@@ -104,9 +139,13 @@ function ask(/** @type {any} */ t) {
     t.worker = tracksWorker(() => {}, () => { t.worker = null; t.asked = 0; }, (answer) => tidied(t, answer));
   }
   if (!t.worker) return;
-  const repos = [...new Set(/** @type {Member[]} */ (t.sessions).map((s) => s.repo))];
+  const allRepos = [...new Set(/** @type {Member[]} */ (t.sessions).map((s) => s.repo))];
+  const repos = t.dirtyRepos.size ? allRepos.filter((repo) => t.dirtyRepos.has(repo)) : allRepos;
   const projects = repos.flatMap((repo) => (seats.get(repo)
     ? [{ repo, members: t.sessions.filter((/** @type {Member} */ s) => s.repo === repo), kept: seats.get(repo) }] : []));
+  t.dirtyRepos.clear();
+  t.askedRepos = repos;
+  t.askedBoard = board;
   t.asked = ++t.count;
   t.members = membersOf(t.sessions);
   t.worker.postMessage({ tidy: t.asked, projects, ...board, nets: t.nets, tracks: board.nets, kept: g.cityBoard || new Map() });
@@ -119,18 +158,26 @@ function tidied(/** @type {any} */ t, /** @type {any} */ answer) {
   const seats = g.seats?.circuit;
   if (!shown()) {
     t.pending.since = t.pending.last = performance.now();
+    for (const repo of t.askedRepos || []) t.dirtyRepos.add(repo);
     return;
   }
-  if (!seats || !answer.moves.length || t.members !== membersOf(t.sessions)) return;
+  if (!seats || t.members !== membersOf(t.sessions)) {
+    for (const repo of t.askedRepos || []) t.dirtyRepos.add(repo);
+    return;
+  }
+  if (!answer.moves.length) {
+    if (answer.sizes?.size) { applyGroundUpdates(g, answer.sizes, answer.present); g.cityStamp++; }
+    return;
+  }
   /** @type {Item[]} */ const items = answer.moves.flatMap((/** @type {any} */ m) => {
     const n = g.nodes.get(m.id);
     return n && Number.isFinite(n.x) ? [{ ...m, x: n.x, z: n.z }] : [];
   });
-  for (const i of items) keep(g, i, i.to);
   const moves = new Map(items.map((i) => [i.id, { x: i.to.x - i.from.x, z: i.to.z - i.from.z }]));
   const plan = glidePlan(g.cityBoard || new Map(), answer.board, (id) => moves.get(id) || STILL);
   const ground = new Map((g.g5?.islands || []).map((/** @type {any} */ i) => [i.repo, { x: i.x, z: i.z }]));
-  t.glide = { clock: glideClock(), items, now: answer.board, k: 0, returned: false, ground, halt: false };
+  const boardSig = boardSignature(t.askedBoard, answer.towers);
+  t.glide = { clock: glideClock(), items, sizes: answer.sizes, present: answer.present, repos: t.askedRepos, now: answer.board, boardSig, k: 0, returned: false, ground, halt: false };
   g.tidyGlide = true;
   g.circuitGlide = { parts: plan, k: 0 };
   g.cityDraft = g.cityRouter = null;
@@ -195,7 +242,9 @@ export function stepTidy() {
   }
   if (k < 1) return;
   const arrived = moved(g, g.cityArgs?.[0] || []), plots = g.cityArgs?.[1];
-  endGlide(t);
-  showBoard(glide.now);
+  const { now: board, boardSig } = glide;
+  commitGlide(t);
+  endGlide(t, boardSig);
+  showBoard(board);
   if (g.cityArgs) askBoard(arrived, plots);
 }

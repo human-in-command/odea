@@ -431,39 +431,3 @@
 #view-abonnements .sp-dup-btn {
   white-space: nowrap;
 }
-#view-abonnements .sp-allowances-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-#view-abonnements .sp-allowance-row {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--panel-2);
-}
-#view-abonnements .sp-allowance-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 12px;
-}
-#view-abonnements .sp-allowance-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 11px;
-}
-#view-abonnements .sp-allowance-payer {
-  font-weight: 600;
-  color: var(--text);
-}
-#view-abonnements .sp-allowance-unknown {
-  color: var(--muted);
-  font-style: italic;
-}

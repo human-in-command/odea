@@ -165,16 +165,10 @@ func (h *Handler) handleRejectProposal(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	var reasonPtr *string
-	if body.Reason != nil {
-		s := strings.TrimSpace(*body.Reason)
-		if len(s) > 500 {
-			httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Rejection reason cannot exceed 500 characters.", "Shorten the reason."))
-			return
-		}
-		if s != "" {
-			reasonPtr = &s
-		}
+	reasonPtr, ref := domain.ValidateProposalDecisionReason(body.Reason)
+	if ref != nil {
+		httpx.WriteError(w, r, h.deps.Logger, ref)
+		return
 	}
 	if _, err := h.LoadThreadForDeckAction(r.Context(), actor, threadID, true); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)

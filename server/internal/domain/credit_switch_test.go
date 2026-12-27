@@ -68,6 +68,18 @@ func TestCreditExhaustedMatchesOnlyApplicableScopes(t *testing.T) {
 			windows: []QuotaWindow{win("", 100)},
 			scopes:  []string{""}, want: true,
 		},
+		"empty scopes must not be blocked by scoped window": {
+			windows: []QuotaWindow{win("claude-gpt", 100)},
+			scopes:  nil, want: false,
+		},
+		"empty slice scopes must not be blocked by scoped window": {
+			windows: []QuotaWindow{win("claude-gpt", 100)},
+			scopes:  []string{}, want: false,
+		},
+		"empty scopes still blocked by general window": {
+			windows: []QuotaWindow{win("", 100)},
+			scopes:  nil, want: true,
+		},
 	} {
 		if got := CreditExhausted(tc.windows, tc.scopes, now) != nil; got != tc.want {
 			t.Errorf("%s: exhausted = %v, want %v", name, got, tc.want)

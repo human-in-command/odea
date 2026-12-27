@@ -94,7 +94,6 @@ type OverviewToolAccount struct {
 	Machines              []ToolAccountMachineEntry  `json:"machines"`
 	Attached              []OverviewAlias            `json:"attached"`
 	Quotas                []OverviewQuota            `json:"quotas"`
-	Allowances            []SubscriptionAllowance    `json:"allowances"`
 	Declaration           map[string]json.RawMessage `json:"declaration"`
 	AttachSuggestion      *OverviewAttachSuggestion  `json:"attach_suggestion,omitempty"`
 }
@@ -211,6 +210,7 @@ type MachineInstallation struct {
 	Tool              string                      `json:"tool"`
 	Version           *string                     `json:"version"`
 	State             ToolAccountState            `json:"state"`
+	Installed         *bool                       `json:"installed,omitempty"`
 	ToolAccountID     *int64                      `json:"tool_account_id"`
 	CredentialMissing bool                        `json:"credential_missing,omitempty"`
 	Capabilities      map[string]CapabilityEntry  `json:"capabilities"`

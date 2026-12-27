@@ -313,7 +313,7 @@ test('the tracks are built once, moved by the card, the old ones fading into the
   assert.equal(graph.circuitGlide, null);
 });
 
-test('a layout or a late board during the glide lays nothing; after it the places asked are the last', () => {
+test('a layout or a late board during the glide lays nothing; at k=1 cityBoardAsked skips redundant reroute unless inputs changed', () => {
   const { nodes, towers } = scene();
   askBoard(towers, []);
   const [laborer, sent] = workers.flatMap((w) => w.asked.filter((d) => !d.tidy).map((d) => [w, d])).at(-1);
@@ -332,9 +332,55 @@ test('a layout or a late board during the glide lays nothing; after it the place
   drawCityThreads();
   assert.equal(graph.cityBoard, board);
   frames(9000);
+  assert.equal(posted().length, was, 'unchanged board after glide reuses glide.now via cityBoardAsked');
+
+  const second = scene();
+  askBoard(second.towers, []);
+  const beforeSecond = posted().length;
+  frames(5200);
+  answer();
+  frames(1500);
+  askBoard(second.towers.map((t, i) => (i === 0 ? { ...t, r: 22 } : t)), []);
+  frames(9000);
   const last = posted().at(-1);
-  assert.ok(posted().length > was);
-  for (const t of last.towers) assert.deepEqual([t.x, t.z], [nodes.get(t.id).x, nodes.get(t.id).z]);
+  assert.ok(posted().length > beforeSecond);
+  for (const t of last.towers) assert.deepEqual([t.x, t.z], [second.nodes.get(t.id).x, second.nodes.get(t.id).z]);
+});
+
+test('tidy only asks for repos whose topology changed, defers kept.size until endGlide, and abandon never writes mid-glide seats', () => {
+  const { nodes } = scene();
+  const borealKept = planCity([
+    { id: 'b:0', code: 'b0', chain: 'b0', launcher: null, started: 1, repo: 'boreal' },
+    { id: 'b:1', code: 'b1', chain: 'b1', launcher: 'b0', started: 2, repo: 'boreal' },
+  ], { ...G5, nets: [], circuit: true }).kept;
+  graph.seats.circuit.set('boreal', borealKept);
+  const baseSessions = [...members(), { id: 'b:0', repo: 'boreal' }, { id: 'b:1', repo: 'boreal' }];
+  forgetTidy();
+  noteTidy(baseSessions, NETS);
+  noteTidy([...baseSessions, { id: 'b:2', repo: 'boreal' }], NETS);
+  frames(5200);
+  const [, sent] = asked();
+  assert.deepEqual(sent.projects.map((p) => p.repo), ['boreal']);
+
+  const { nodes: n2 } = scene();
+  const initSize = graph.seats.circuit.get('atlas').size;
+  const fromSeats = structuredClone(graph.seats.circuit.get('atlas').seats);
+  frames(5200);
+  const [w, d] = asked();
+  const reply = answerTidy(d);
+  reply.sizes = new Map([['atlas', initSize * 0.7]]);
+  w.on.message({ data: reply });
+  frames(2000);
+  assert.equal(graph.seats.circuit.get('atlas').size, initSize, 'kept.size unchanged mid-glide so noteGround does not trigger');
+  graph.circuitChoice = { sess: {} };
+  frames(1000);
+  noteTidy(members(25), NETS);
+  assert.equal(graph.tidyGlide, null);
+  assert.equal(settled(n2), true);
+  for (const [k, v] of fromSeats) {
+    assert.deepEqual([seat(`s:${k}`).x, seat(`s:${k}`).z], [v.x, v.z], `seat ${k} not frozen mid-glide`);
+  }
+  assert.ok(nodes.size > 0);
 });
 
 test('a ring hung over a tower follows it', () => {
@@ -454,5 +500,61 @@ test('setG5 passes only island sessions to noteTidy when B2 sharing is active', 
   graph.G.d3ReheatSimulation = () => {};
   setG5();
   assert.deepEqual(graph.tidy.sessions.map((s) => s.id), ['s:mine']);
+  clearTimeout(graph.g5T);
   graph.b2Model = null;
+});
+
+test('tidied re-adds askedRepos to dirtyRepos when seats are missing or members changed', () => {
+  scene();
+  graph.G.d3ReheatSimulation = () => {};
+  const borealKept = planCity([
+    { id: 'b:0', code: 'b0', chain: 'b0', launcher: null, started: 1, repo: 'boreal' },
+    { id: 'b:1', code: 'b1', chain: 'b1', launcher: 'b0', started: 2, repo: 'boreal' },
+  ], { ...G5, nets: [], circuit: true }).kept;
+  graph.seats.circuit.set('boreal', borealKept);
+  graph.tidy.dirtyRepos = new Set(['atlas', 'boreal']);
+  graph.tidy.sessions = [...members(), { id: 'b:0', code: 'b0', chain: 'b0', launcher: null, started: 1, repo: 'boreal' }];
+  frames(5200);
+  const [worker, sent] = asked();
+  assert.equal(graph.tidy.dirtyRepos.size, 0);
+  const savedSeats = graph.seats.circuit;
+  graph.seats.circuit = null;
+  worker.on.message({ data: answerTidy(sent) });
+  assert.deepEqual([...graph.tidy.dirtyRepos].sort(), ['atlas', 'boreal']);
+  graph.seats.circuit = savedSeats;
+  graph.tidy.pending.since = graph.tidy.pending.last = clock;
+  frames(5200);
+  const [w2, sent2] = asked();
+  assert.equal(graph.tidy.dirtyRepos.size, 0);
+  graph.tidy.sessions.push({ id: 'b:1', code: 'b1', chain: 'b1', launcher: 'b0', started: 2, repo: 'boreal' });
+  w2.on.message({ data: answerTidy(sent2) });
+  assert.deepEqual([...graph.tidy.dirtyRepos].sort(), ['atlas', 'boreal']);
+});
+
+test('setG5 forwards handoff_codes and launcher_code fallback from entryOf so handed-off families stay welded', () => {
+  V.THREE.LineLoop ??= class extends V.THREE.Line { computeLineDistances() {} };
+  scene();
+  forgetTidy();
+  forgetLayout();
+  const mk = (code, extra = {}) => ({
+    id: `s:${code}`,
+    sess: { code, chain: code, repo: 'atlas', started_at: '2026-12-01T00:00:00Z', is_mine: true, liaisons: [], ...extra },
+    x: 0, y: 0, z: 0,
+  });
+  const list = [
+    mk('lead-2', { handoff_codes: ['lead-1'] }),
+    mk('other', { started_at: '2026-12-01T00:01:00Z' }),
+    ...Array.from({ length: 6 }, (_, i) => mk(`o${i}`, { live_launcher_code: 'other', started_at: `2026-12-01T00:0${i + 2}:00Z` })),
+    mk('child', { live_launcher_code: null, launcher_code: 'lead-1', started_at: '2026-12-01T00:10:00Z' }),
+  ];
+  graph.nodes = new Map(list.map((n) => [n.id, n]));
+  graph.links = new Map();
+  graph.G.graphData = () => ({ nodes: [...graph.nodes.values()], links: [] });
+  graph.G.d3ReheatSimulation = () => {};
+  setG5();
+  clearTimeout(graph.g5T);
+  const leadSeat = graph.seats.circuit.get('atlas').seats.get('lead-2');
+  const otherSeat = graph.seats.circuit.get('atlas').seats.get('other');
+  const childSeat = graph.seats.circuit.get('atlas').seats.get('child');
+  assert.ok(Math.hypot(childSeat.x - leadSeat.x, childSeat.z - leadSeat.z) < Math.hypot(childSeat.x - otherSeat.x, childSeat.z - otherSeat.z));
 });

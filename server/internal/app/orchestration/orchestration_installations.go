@@ -11,127 +11,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UpsertConnectorInstallations persists machine tool installations with SemVer
-// compatibility evaluation and optional tool account binding.
-func (s *Service) UpsertConnectorInstallations(ctx context.Context, actor domain.Actor, items []InstallationItemInput) ([]domain.Installation, error) {
-	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
-		return nil, domain.Forbidden(
-			apiv3.CodeConnectorOnly,
-			"Only enrolled machine connectors may report installations.",
-			"Authenticate with a machine X-Odea-Token.",
-		)
-	}
-	now := s.clock.Now().UTC()
-	return s.upsertConnectorInstallationsTx(ctx, actor, items, now)
-}
-
-func (s *Service) upsertConnectorInstallationsTx(ctx context.Context, actor domain.Actor, items []InstallationItemInput, now time.Time) ([]domain.Installation, error) {
-	out := make([]domain.Installation, 0, len(items))
-	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		saved, txErr := s.upsertConnectorInstallationsInTx(txCtx, actor, items, now)
-		out = saved
-		return txErr
-	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (s *Service) upsertConnectorInstallationsInTx(txCtx context.Context, actor domain.Actor, items []InstallationItemInput, now time.Time) ([]domain.Installation, error) {
-	out := make([]domain.Installation, 0, len(items))
-	for _, item := range items {
-		tool := strings.TrimSpace(item.Tool)
-		if tool == "" {
-			return nil, domain.InvalidInput(
-				apiv3.CodeInvalidField,
-				"Each installation must specify a non-empty tool name.",
-				"Provide 'tool' for every installation entry.",
-				apiv3.FieldProblem{Name: "tool", Problem: "required"},
-			)
-		}
-		accID, instAccounts, err := s.resolveInstallationAccountsInTx(txCtx, actor, item, tool, now)
-		if err != nil {
-			return nil, err
-		}
-		saved, err := s.upsertSingleInstallationInTx(txCtx, actor, item, tool, accID, instAccounts, now)
-		if err != nil {
-			return nil, err
-		}
-		if err := s.reconcileInstallationProviders(txCtx, actor.UserID, item, tool, now); err != nil {
-			return nil, err
-		}
-		out = append(out, saved)
-	}
-	return out, nil
-}
-
 func (s *Service) resolveInstallationAccountsInTx(txCtx context.Context, actor domain.Actor, item InstallationItemInput, tool string, now time.Time) (*int64, []domain.InstallationAccount, error) {
 	if len(item.Accounts) > 0 && actor.UserID > 0 {
 		return s.resolveInstallationMultiAccountsInTx(txCtx, actor, item, tool, now)
 	}
 	accID, err := s.resolveInstallationLegacyAccountInTx(txCtx, actor, item, tool)
 	return accID, nil, err
-}
-
-func validateInstallationAccountInput(ai InstallationAccountInput, idx int, tool string) (string, string, error) {
-	prov := strings.ToLower(strings.TrimSpace(ai.Provider))
-	if prov == "" {
-		prov = domain.ProviderOfTool(tool)
-	}
-	if prov == "" {
-		return "", "", domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			fmt.Sprintf("accounts[%d].provider is required for tool %q.", idx, tool),
-			"Provide a non-empty provider for each entry in accounts[].",
-			apiv3.FieldProblem{Name: "accounts", Problem: "provider is required"},
-		)
-	}
-	accType := strings.ToLower(strings.TrimSpace(ai.AccountType))
-	if accType == "" {
-		accType = domain.AccountTypeSubscription
-	}
-	if !domain.IsValidAccountType(accType) {
-		return "", "", domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			fmt.Sprintf("accounts[%d].account_type %q is invalid.", idx, ai.AccountType),
-			"Use subscription, api, or local.",
-			apiv3.FieldProblem{Name: "accounts", Problem: "invalid account_type"},
-		)
-	}
-	if strings.TrimSpace(string(ai.BillingTier)) != "" && !domain.IsValidBillingTier(string(ai.BillingTier)) {
-		return "", "", domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			fmt.Sprintf("accounts[%d].billing_tier %q is invalid.", idx, ai.BillingTier),
-			"Use local, free, or paid.",
-			apiv3.FieldProblem{Name: "accounts", Problem: "invalid billing_tier"},
-		)
-	}
-	if ai.MaxSlots != nil && *ai.MaxSlots <= 0 {
-		return "", "", domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			fmt.Sprintf("accounts[%d].max_slots must be positive.", idx),
-			"Provide a positive integer for max_slots or omit it.",
-			apiv3.FieldProblem{Name: "accounts", Problem: "max_slots must be positive"},
-		)
-	}
-	if ai.AvailableSlots != nil && *ai.AvailableSlots < 0 {
-		return "", "", domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			fmt.Sprintf("accounts[%d].available_slots must be non-negative.", idx),
-			"Provide a non-negative integer for available_slots or omit it.",
-			apiv3.FieldProblem{Name: "accounts", Problem: "available_slots must be non-negative"},
-		)
-	}
-	if !domain.IsValidInstallationAccountStatus(ai.Status) {
-		return "", "", domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			fmt.Sprintf("accounts[%d].status %q is invalid.", idx, ai.Status),
-			"Use ready, busy, or offline.",
-			apiv3.FieldProblem{Name: "accounts", Problem: "invalid status"},
-		)
-	}
-	return prov, accType, nil
 }
 
 func (s *Service) resolveInstallationAccountInTx(txCtx context.Context, actor domain.Actor, ai InstallationAccountInput, prov, accType string) (domain.ToolAccount, error) {
@@ -191,6 +76,9 @@ func (s *Service) resolveInstallationMultiAccountsInTx(txCtx context.Context, ac
 		acc, err := s.resolveInstallationAccountInTx(txCtx, actor, ai, prov, accType)
 		if err != nil {
 			return nil, nil, err
+		}
+		if acc.ID == 0 || acc.EndedAt != nil {
+			continue
 		}
 		// At declaration only a declared "no" refuses: a connector that does not send
 		// the fact yet keeps its installation. The 409 for an unknown fact is for a
@@ -270,6 +158,9 @@ func (s *Service) resolveInstallationLegacyAccountInTx(txCtx context.Context, ac
 	})
 	if err != nil {
 		return nil, err
+	}
+	if acc.EndedAt != nil {
+		return nil, nil
 	}
 	id := acc.ID
 	return &id, nil
@@ -419,6 +310,9 @@ func (s *Service) UpsertConnectorQuotas(ctx context.Context, actor domain.Actor,
 			if err != nil {
 				return err
 			}
+			if acc.EndedAt != nil {
+				continue
+			}
 			measuredAt := now
 			if item.MeasuredAt != nil && !item.MeasuredAt.IsZero() {
 				measuredAt = item.MeasuredAt.UTC()
@@ -457,143 +351,4 @@ func (s *Service) UpsertConnectorQuotas(ctx context.Context, actor domain.Actor,
 		s.maybeWakeCreditResumed(ctx, actor.UserID, existingQuotas, out, now)
 	}
 	return out, nil
-}
-
-// ReportOutOfCredit handles POST /api/v3/connector/out-of-credit (with optional
-// session_id), records an observed 100% quota reading, and evaluates whether
-// automatic quota failover is enabled (off by default) and eligible.
-func (s *Service) ReportOutOfCredit(ctx context.Context, actor domain.Actor, in OutOfCreditInput) (OutOfCreditResult, error) {
-	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
-		return OutOfCreditResult{}, domain.Forbidden(
-			apiv3.CodeConnectorOnly,
-			"Only enrolled machine connectors may report out-of-credit events.",
-			"Authenticate with a machine X-Odea-Token.",
-		)
-	}
-	in.Window = domain.ConnectorQuotaWindow(in.Window)
-	now := s.clock.Now().UTC()
-	rec, err := s.recordOutOfCredit(ctx, actor, in, now, nil)
-	if err != nil {
-		return OutOfCreditResult{}, s.deferReport(actor, in, now, err)
-	}
-	// Sent again and recorded: the copy waiting for a retry is done with.
-	s.deferred.remove(reportKey(actor, in))
-
-	autoSwitch, err := s.stores.Quotas.GetUserAutoSwitchOnUnavailable(ctx, actor.UserID)
-	if err != nil {
-		return OutOfCreditResult{}, err
-	}
-
-	eligible := s.outOfCreditSessionEligible(ctx, in)
-
-	return OutOfCreditResult{
-		Recorded:          true,
-		Provider:          rec.provider,
-		Scope:             rec.scope,
-		Window:            rec.window,
-		SessionID:         in.SessionID,
-		AutoSwitchEnabled: autoSwitch,
-		FailoverEligible:  autoSwitch && eligible,
-	}, nil
-}
-
-// outOfCreditProvider is the provider the report names, else the one its tool
-// draws on; "" when the report names neither.
-func (s *Service) outOfCreditProvider(ctx context.Context, actor domain.Actor, in OutOfCreditInput) (string, error) {
-	prov := strings.ToLower(strings.TrimSpace(in.Provider))
-	if prov != "" || strings.TrimSpace(in.Tool) == "" {
-		return prov, nil
-	}
-	prov = domain.ProviderOfTool(in.Tool)
-	// A tool served by another provider's account reports against that
-	// account: the machine's installations of the tool say which, when
-	// they all draw on the same provider.
-	insts, err := s.stores.Installations.ListInstallationsByMachine(ctx, actor.MachineID)
-	if err != nil {
-		return "", err
-	}
-	accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, actor.UserID)
-	if err != nil {
-		return "", err
-	}
-	if p := domain.ToolInstallationsProvider(in.Tool, insts, accounts); p != "" {
-		prov = p
-	}
-	return prov, nil
-}
-
-type recordedOutOfCredit struct{ provider, scope, window string }
-
-// reportGuard says, inside the transaction, whether a late report still holds
-// on one of the accounts it may concern; shared when there are several.
-type reportGuard func(txCtx context.Context, acc domain.ToolAccount, shared bool, scope, window string) (bool, error)
-
-// recordOutOfCredit writes the report received at receivedAt on the account it
-// concerns, or on each account it may concern when nothing says which; holds is nil
-// when the report has just arrived.
-func (s *Service) recordOutOfCredit(ctx context.Context, actor domain.Actor, in OutOfCreditInput, receivedAt time.Time, holds reportGuard) (recordedOutOfCredit, error) {
-	var rec recordedOutOfCredit
-	prov, err := s.outOfCreditProvider(ctx, actor, in)
-	if err != nil {
-		return rec, err
-	}
-	if prov == "" {
-		return rec, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Provider or tool is required to report an out-of-credit event.",
-			"Provide 'provider' or 'tool' in the request body.",
-			apiv3.FieldProblem{Name: "provider", Problem: "required"},
-		)
-	}
-	win := in.Window
-	if win == "" {
-		win = "5h"
-	}
-	rec = recordedOutOfCredit{provider: prov, scope: strings.ToLower(strings.TrimSpace(in.Scope)), window: win}
-	resetsAt := domain.OutOfCreditResetsAt(in.ResetsAt, receivedAt)
-	wall := domain.WallThreshold
-	// Only a reset time the tool gave counts as one: the default is Odea's own.
-	stated := domain.StatedReset(in.ResetsAt, receivedAt)
-	reliability := domain.QuotaReliabilityObserved
-	if stated != nil {
-		reliability = domain.QuotaReliabilityOfficial
-	}
-	return rec, s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		concerned, err := s.outOfCreditAccounts(txCtx, actor, prov, in)
-		if err != nil {
-			return err
-		}
-		for _, acc := range concerned.accounts {
-			if holds != nil {
-				if ok, err := holds(txCtx, acc, concerned.shared, rec.scope, rec.window); err != nil {
-					return err
-				} else if !ok {
-					continue
-				}
-			}
-			if err := s.recordRefusalOnAccount(txCtx, actor, acc, concerned.shared, domain.QuotaWindow{
-				ToolAccountID: acc.ID,
-				Scope:         rec.scope,
-				WindowName:    rec.window,
-				Utilization:   &wall,
-				ResetsAt:      &resetsAt,
-				MeasuredAt:    receivedAt,
-				Source:        domain.QuotaSourceOutOfCredit,
-				Reliability:   reliability,
-				Machine:       actor.MachineName,
-				Unattributed:  concerned.shared,
-			}, in.Detail, stated); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
-func (s *Service) outOfCreditSessionEligible(ctx context.Context, in OutOfCreditInput) bool {
-	if in.SessionID == nil || *in.SessionID <= 0 {
-		return false
-	}
-	sess, err := s.sessions.GetSessionByID(ctx, *in.SessionID)
-	return err == nil && sess.EndedAt == nil
 }

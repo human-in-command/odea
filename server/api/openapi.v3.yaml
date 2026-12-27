@@ -16963,6 +16963,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/tool-accounts/{account_id}/end:
+    post:
+      operationId: post_ui_tool_accounts_account_id_end
+      summary: End a tool account subscription in Odea (UI)
+      description: Marks a subscription ended in Odea while keeping its historical sessions, quotas, and usage readable. Odea never cancels anything at the provider.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Account Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiEndToolAccountResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/projects/{repo_id}/client-zdr:
     put:
       operationId: put_ui_projects_repo_id_client_zdr
@@ -17855,6 +17885,7 @@ components:
           enum:
             - confirmed
             - excluded
+            - removed
           title: State
         key:
           anyOf:
@@ -18993,6 +19024,11 @@ components:
           title: Confirm Exhausted
           default: false
           description: Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
+        tool_account_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Tool Account Id
       additionalProperties: false
       type: object
       required:
@@ -19081,6 +19117,11 @@ components:
           description: Lightweight JSON Schema (object with required properties and scalar/array/object types) activating ephemeral task worker mode. Accepted strictly for agent sessions; UI endpoints reject it with 403.
         new_thread:
           $ref: '#/components/schemas/NewThreadIn'
+        tool_account_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Tool Account Id
       additionalProperties: false
       type: object
       required:
@@ -20964,6 +21005,11 @@ components:
           title: Confirm Exhausted
           default: false
           description: Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
+        tool_account_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Tool Account Id
       additionalProperties: false
       type: object
       required:
@@ -23514,6 +23560,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         repositories:
           type:
             - object
@@ -23523,6 +23570,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         roots:
           type:
             - object
@@ -23532,6 +23580,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         tool_accounts:
           type:
             - object
@@ -23541,6 +23590,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         tools:
           type:
             - object
@@ -23550,6 +23600,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         trusted_roots:
           type:
             - object
@@ -23559,6 +23610,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
     Apiv3ConnectorConfigResponse:
       type: object
       required:
@@ -23596,6 +23648,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         installations:
           type:
             - array
@@ -23615,6 +23668,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         roots:
           type:
             - object
@@ -23624,6 +23678,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         served_version:
           type: string
         tool_accounts:
@@ -23635,6 +23690,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         tools:
           type:
             - object
@@ -23644,6 +23700,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         trusted_roots:
           type:
             - object
@@ -23653,6 +23710,7 @@ components:
             enum:
               - confirmed
               - excluded
+              - removed
         version:
           type: string
     Apiv3ConnectorFoldersResponse:
@@ -26337,6 +26395,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
     Apiv3InventoryRoot:
       type: object
       required:
@@ -26353,6 +26412,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
         trust_new:
           type: boolean
     Apiv3InventoryTool:
@@ -26386,6 +26446,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
         tool:
           type: string
         version:
@@ -26823,6 +26884,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
         tools:
           type:
             - array
@@ -26886,6 +26948,8 @@ components:
           type: string
         id:
           type: integer
+        installed:
+          type: boolean
         launch_consent:
           $ref: '#/components/schemas/Apiv3LaunchConsent'
         level:
@@ -26909,6 +26973,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
         tested_max_version:
           type:
             - string
@@ -27200,6 +27265,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
         tools:
           type:
             - array
@@ -28483,7 +28549,6 @@ components:
     Apiv3OverviewToolAccount:
       type: object
       required:
-        - allowances
         - attached
         - auto_pick
         - billing_tier
@@ -28512,12 +28577,6 @@ components:
         - type
         - zdr
       properties:
-        allowances:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3SubscriptionAllowance'
         attach_suggestion:
           $ref: '#/components/schemas/Apiv3OverviewAttachSuggestion'
         attached:
@@ -31413,6 +31472,7 @@ components:
         - measure_known
         - measure_origin
         - payer
+        - quota_key
       properties:
         available_slots:
           type: integer
@@ -31445,6 +31505,8 @@ components:
           enum:
             - free
             - paid
+        quota_key:
+          type: string
         remaining_amount:
           type: number
         renews_at:
@@ -31457,6 +31519,8 @@ components:
             - percent
             - requests
             - tokens
+        window:
+          type: string
     Apiv3TakeAnnouncementResponse:
       type: object
       required:
@@ -32573,6 +32637,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
         tools:
           type:
             - array
@@ -41516,7 +41581,6 @@ components:
       type: object
       required:
         - active_sessions
-        - allowances
         - auto_pick
         - billing_tier
         - billing_tier_override
@@ -41542,12 +41606,6 @@ components:
       properties:
         active_sessions:
           type: integer
-        allowances:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3SubscriptionAllowance'
         auto_pick:
           type: boolean
         billing_tier:
@@ -45169,6 +45227,20 @@ components:
           type: string
         version:
           type: integer
+    UiEndToolAccountResponse:
+      description: endToolAccountResponse is the end-subscription response.
+      type: object
+      required:
+        - account_id
+        - ended
+        - ended_at
+      properties:
+        account_id:
+          type: integer
+        ended:
+          type: boolean
+        ended_at:
+          type: string
     UiEnrollmentsResponse:
       description: EnrollmentsResponse is the enrollments list answer; NextCursor is always null, Items is [] when empty.
       type: object
@@ -46689,6 +46761,8 @@ components:
       properties:
         handoff_id:
           type: integer
+        line:
+          type: string
         ok:
           type: boolean
         reason:
@@ -47401,6 +47475,7 @@ components:
           enum:
             - confirmed
             - excluded
+            - removed
     UiMachineChoiceJSON:
       type: object
       required:
@@ -47431,6 +47506,7 @@ components:
           enum:
             - confirmed
             - excluded
+            - removed
     UiMachineChoiceRemovedJSON:
       type: object
       required:
@@ -50021,6 +50097,7 @@ components:
             - confirmed
             - detected
             - excluded
+            - removed
         tools: {description: Forwarded from the connector declaration.}
     UiQuotaUsage7d:
       description: quotaUsage7d is the "usage_7d" bucket, with its trailing daily totals.

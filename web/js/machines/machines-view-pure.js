@@ -11,6 +11,7 @@ import { formatDateTime } from '../core/formats-pure.js';
  * @property {string} [tool]
  * @property {(string|null)} [version]
  * @property {string} [state]
+ * @property {(boolean|null)} [installed]
  *
  * @typedef {object} TrustRootIn
  * @property {string} [state]
@@ -232,9 +233,11 @@ export function toolStates(p) {
   for (const o of (p && p.inventory && p.inventory.tools) || []) {
     if (!o.tool) continue;
     const cur = out.get(o.tool);
-    if (!cur) out.set(o.tool, { tool: o.tool, version: o.version || null, state: o.state || '' });
+    const isAbsent = o.installed === false || o.state === 'absent';
+    const nextState = o.state === 'removed' ? 'removed' : isAbsent ? 'absent' : (o.state || '');
+    if (!cur) out.set(o.tool, { tool: o.tool, version: o.version || null, state: nextState });
     else {
-      if (cur.state !== 'absent') cur.state = o.state || '';
+      if (cur.state !== 'absent' && cur.state !== 'removed') cur.state = nextState;
       if (!cur.version) cur.version = o.version || null;
     }
   }

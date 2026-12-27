@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -97,6 +98,7 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 		var (
 			sr            uiports.UIOverviewSessionRow
 			wakeMode      string
+			handoffNote   *string
 			extraRepoID   *int64
 			extraRemote   string
 			extraRepoRoot string
@@ -112,13 +114,17 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 			&sr.Deliverer, &sr.DelivererAt, &sr.HeartbeatAt,
 			&sr.ContextUsed, &sr.ContextMax, &sr.MetricNature, &sr.MetricState, &sr.MetricReason, &sr.MeasuredAt, &sr.MeasuredFor,
 			&sr.RelaunchOf, &sr.Machine, &sr.ToolAccountID, &sr.AccountProvider, &sr.AccountLabel,
-			&sr.Hibernated, &sr.HibernatedAt, &sr.SpawnParentCode, &sr.HandoffNoteChars, &sr.HandoffState,
+			&sr.Hibernated, &sr.HibernatedAt, &sr.SpawnParentCode, &handoffNote, &sr.HandoffState,
 		}
 		if withExtras {
 			dest = append(dest, &extraRepoID, &extraRemote, &extraRepoRoot, &extraCWD, &extraAgRepo, &extraParams)
 		}
 		if err := rows.Scan(dest...); err == nil {
 			sr.WakeMode = domain.WakeMode(wakeMode)
+			if handoffNote != nil {
+				n := utf8.RuneCountInString(*handoffNote)
+				sr.HandoffNoteChars = &n
+			}
 			out = append(out, sr)
 			if cache != nil {
 				cache.Put(sr.ID, reqcache.SessionExtra{

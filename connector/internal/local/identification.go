@@ -39,6 +39,7 @@ type Identification struct {
 	AgentType string // "": None
 	Source    string // ascendance | variable | code
 	Detail    string
+	Link      CallerLink
 	Notes     []string
 }
 
@@ -263,8 +264,9 @@ func (s SessionEntry) nameOf() string {
 	return "#" + strconv.FormatInt(s.SessionID, 10)
 }
 
-func (s SessionEntry) ident(source, detail string, notes []string) *Identification {
+func (s SessionEntry) ident(source, detail string, link CallerLink, notes []string) *Identification {
 	return &Identification{
+		Link:      link,
 		SessionID: s.SessionID,
 		Code:      s.Code,
 		Handle:    s.Handle,
@@ -283,7 +285,7 @@ func (s SessionEntry) ident(source, detail string, notes []string) *Identificati
 // between `-s` and ODEA_SESSION_ID/CODE.
 func Pick(asc []int, process map[int][2]string, sessions []SessionEntry,
 	tools []contract.Tool, indices map[string]string, explicit string) (*Identification, error) {
-	found, detail, ok, err := pickByAncestry(asc, process, sessions, tools, indices)
+	found, detail, link, ok, err := pickByAncestry(asc, process, sessions, tools, indices)
 	if err != nil {
 		return nil, err
 	}
@@ -298,7 +300,7 @@ func Pick(asc []int, process map[int][2]string, sessions []SessionEntry,
 				break
 			}
 		}
-		return found.ident("ascendance", detail, notes), nil
+		return found.ident("ascendance", detail, link, notes), nil
 	}
 	return pickByTrials(sessions, tools, indices, explicit)
 }
@@ -314,7 +316,7 @@ func filterSessions(opened []SessionEntry, f func(SessionEntry) bool) []SessionE
 }
 
 func pickByAncestry(asc []int, process map[int][2]string, opened []SessionEntry,
-	tools []contract.Tool, indices map[string]string) (SessionEntry, string, bool, error) {
+	tools []contract.Tool, indices map[string]string) (SessionEntry, string, CallerLink, bool, error) {
 	for _, pid := range asc {
 		if gate, ok := process[pid]; ok {
 			return pickByGateProcess(pid, gate[0], gate[1], opened, tools, indices)
@@ -323,15 +325,20 @@ func pickByAncestry(asc []int, process map[int][2]string, opened []SessionEntry,
 			return s.HasPID && s.PID == int64(pid)
 		})
 		if len(cands) > 0 {
-			return newerEntry(cands), fmt.Sprintf("process %d declared by the session", pid), true, nil
+			found, link := newerEntry(cands), LinkProcess
+			if multiSessionTool(found.AgentType, tools) {
+				link = LinkDesignation
+			}
+			return found, fmt.Sprintf("process %d declared by the session", pid), link, true, nil
 		}
 	}
-	return SessionEntry{}, "", false, nil
+	return SessionEntry{}, "", LinkDesignation, false, nil
 }
 
 func pickByGateProcess(pid int, tool, key string, opened []SessionEntry,
-	tools []contract.Tool, indices map[string]string) (SessionEntry, string, bool, error) {
+	tools []contract.Tool, indices map[string]string) (SessionEntry, string, CallerLink, bool, error) {
 	multi := multiSessionTool(tool, tools)
+	link := LinkProcess
 	// A multi-session process (zcode app-server) sets the exact
 	// session key in the environment of each child shell
 	// (ZCODE_SESSION_ID). When it is present, it prevails over the
@@ -340,7 +347,7 @@ func pickByGateProcess(pid int, tool, key string, opened []SessionEntry,
 	// from borrowing an identity).
 	if multi {
 		if v := toolVariable(tool, tools, indices); v != "" {
-			key = v
+			key, link = v, LinkToolProcessVariable
 		}
 	}
 	cands := filterSessions(opened, func(s SessionEntry) bool {
@@ -356,22 +363,23 @@ func pickByGateProcess(pid int, tool, key string, opened []SessionEntry,
 		if tool == "" {
 			who = " of a tool"
 		}
-		return SessionEntry{}, "", false, &LocalRefusal{"undeclared_session",
+		return SessionEntry{}, "", LinkDesignation, false, &LocalRefusal{"undeclared_session",
 			fmt.Sprintf("this shell belongs to a session%s (process %d) "+
 				"that is not declared on Odea (ODEA_OFF, odea off, startup hook "+
 				"ignored, or declaration failed)", who, pid),
 			UndeclaredRemedy(tool, tools)}
 	}
-	return newerEntry(cands), fmt.Sprintf("process %s %d", tool, pid), true, nil
+	return newerEntry(cands), fmt.Sprintf("process %s %d", tool, pid), link, true, nil
 }
 
 func pickByTrials(opened []SessionEntry, tools []contract.Tool, indices map[string]string, explicit string) (*Identification, error) {
 	type trial struct {
 		source, value string
+		link          CallerLink
 		test          func(SessionEntry) bool
 	}
 	trials := []trial{
-		{"code", explicit, func(s SessionEntry) bool { return s.designates(explicit) }},
+		{"code", explicit, LinkDesignation, func(s SessionEntry) bool { return s.designates(explicit) }},
 	}
 	for _, o := range tools {
 		io, ok := o.(contract.IdentificationHints)
@@ -381,16 +389,16 @@ func pickByTrials(opened []SessionEntry, tools []contract.Tool, indices map[stri
 		toolName := o.Name()
 		for _, v := range io.IdentificationVariables() {
 			v := v
-			trials = append(trials, trial{"variable " + v, indices[v], func(s SessionEntry) bool {
+			trials = append(trials, trial{"variable " + v, indices[v], LinkToolVariable, func(s SessionEntry) bool {
 				return s.AgentType == toolName && s.HasKey && s.SessionKey == indices[v]
 			}})
 		}
 	}
 	trials = append(trials,
-		trial{"variable ODEA_SESSION_ID", indices["ODEA_SESSION_ID"], func(s SessionEntry) bool {
+		trial{"variable ODEA_SESSION_ID", indices["ODEA_SESSION_ID"], LinkDesignation, func(s SessionEntry) bool {
 			return s.designates(indices["ODEA_SESSION_ID"])
 		}},
-		trial{"variable ODEA_SESSION_CODE", indices["ODEA_SESSION_CODE"], func(s SessionEntry) bool {
+		trial{"variable ODEA_SESSION_CODE", indices["ODEA_SESSION_CODE"], LinkDesignation, func(s SessionEntry) bool {
 			return s.designates(indices["ODEA_SESSION_CODE"])
 		}},
 	)
@@ -399,11 +407,15 @@ func pickByTrials(opened []SessionEntry, tools []contract.Tool, indices map[stri
 			continue
 		}
 		if cands := filterSessions(opened, e.test); len(cands) > 0 {
-			s := newerEntry(cands)
-			if e.source == "code" {
-				return s.ident("code", "-s", nil), nil
+			sess := newerEntry(cands)
+			link := e.link
+			if link == LinkDesignation && sess.HasKey && sess.SessionKey != "" && toolVariable(sess.AgentType, tools, indices) == sess.SessionKey {
+				link = LinkToolVariable
 			}
-			return s.ident("variable", e.source[len("variable "):], nil), nil
+			if e.source == "code" {
+				return sess.ident("code", "-s", link, nil), nil
+			}
+			return sess.ident("variable", e.source[len("variable "):], link, nil), nil
 		}
 		if e.source == "code" {
 			return nil, &LocalRefusal{"unknown_session",

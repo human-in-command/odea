@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -188,6 +189,10 @@ func appendForYouMainRequest(
 		return fmt.Errorf("decode confidences of request %d: %w", row.id1, err)
 	}
 	authorType := derefText(row.s2)
+	content := strings.Trim(derefText(row.s8), " ")
+	if content == "" {
+		content = strings.Trim(derefText(row.s9), " ")
+	}
 	item := uiports.UIPendingRequest{
 		MessageID:         row.id1,
 		ThreadID:          row.id2,
@@ -197,7 +202,7 @@ func appendForYouMainRequest(
 		AuthorSessionCode: row.s5,
 		AuthorSessionRole: row.s6,
 		AuthorRepo:        row.s7,
-		Content:           derefText(row.s8),
+		Content:           content,
 		Summary:           derefText(row.s9),
 		Options:           row.j1,
 		Recommended:       row.i2,
@@ -304,7 +309,7 @@ const forYouQuestionColumnsSQL = `
 		         WHEN am.owner_user_id = $1 OR am.owner_user_id IS NULL THEN NULLIF(aa.repo, '')
 		         ELSE NULL
 		       END,
-		       COALESCE(NULLIF(BTRIM(m.content), ''), NULLIF(BTRIM(m.summary), ''), ''),
+		       m.content,
 		       m.summary, m.options, m.recommended, m.created_at,
 		       rs.received_at, rs.started_at, rs.eta_minutes, qr.remind_at, m.confidences, m.stakes,
 		       ps.display_name, rc.slot, rc.color`
@@ -366,6 +371,11 @@ func scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (uiports.UIPen
 	item.ProjectName = derefText(projectName)
 	item.ColorHex = derefText(colorHex)
 	item.Summary = derefText(summary)
+	trimmedContent := strings.Trim(item.Content, " ")
+	if trimmedContent == "" {
+		trimmedContent = strings.Trim(item.Summary, " ")
+	}
+	item.Content = trimmedContent
 	item.AuthorAgentType = authorType
 	if authorID > 0 && authorOwner > 0 && authorOwner != userID && !isGuest && !domain.IsHumanAgentType(authorType) && !domain.IsGuestAgentType(authorType) {
 		return item, &forYouPendingReqMeta{agentID: authorID, teamID: teamID, agentType: authorType, ownerName: ownerName}, nil

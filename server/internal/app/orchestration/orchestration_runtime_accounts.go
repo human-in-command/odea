@@ -180,6 +180,11 @@ func (s *Service) PutConnectorToolAccounts(
 		if !ok {
 			continue
 		}
+		if norm.accType == domain.AccountTypeAPI {
+			if ref := domain.CheckAPIAccountDeclaration(it.Identifier, it.Label); ref != nil {
+				return nil, ref
+			}
+		}
 		up, err := s.upsertConnectorToolAccount(ctx, actor, it, norm, now)
 		if err != nil {
 			return nil, err
@@ -244,6 +249,9 @@ func (s *Service) upsertConnectorToolAccountInTx(txCtx context.Context, actor do
 	})
 	if txErr != nil {
 		return connectorToolAccountUpsert{}, txErr
+	}
+	if acc.EndedAt != nil {
+		return connectorToolAccountUpsert{acc: acc}, nil
 	}
 	declState, confirmed, txErr := s.maybeAutoConfirmToolAccount(txCtx, actor.MachineID, norm.key, acc, it.State, now)
 	if txErr != nil {

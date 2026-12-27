@@ -116,6 +116,7 @@ function ptWithdrawnHere(rid, doneKey = rid, settlement = null) {
   if (next) ptState.callbacks.leaveFor(next, 450);
   else afterCard(rid);
   if (aDay) { drawn.top = ptTopPart(); ptUpdateOnPlace(); }
+  window.dispatchEvent?.(new CustomEvent('odea:pourtoi'));
 }
 
 /**

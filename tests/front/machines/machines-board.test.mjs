@@ -47,7 +47,7 @@ test('anyLaunchRight: only where there is another machine to launch on', () => {
 });
 
 test('toolRows: the most widespread first, the deprecated last, nowhere no row', () => {
-  const tools = { 1: [{ outil: 'codex', etat: 'confirmed', version: '1.2' }, { outil: 'old', etat: 'confirmed', deprecie: true }, { outil: 'gone', etat: 'absent' }],
+  const tools = { 1: [{ outil: 'codex', etat: 'confirmed', version: '1.2' }, { outil: 'old', etat: 'confirmed', deprecie: true }, { outil: 'gone', etat: 'absent' }, { outil: 'removed', etat: 'removed' }],
     2: [{ outil: 'codex', etat: 'excluded' }, { outil: 'gemini', etat: 'detected' }, { outil: 'old', etat: 'confirmed' }],
     3: [{ outil: 'gemini', etat: 'detected' }, { outil: 'seen' }] };
   const cols = [column(host(1, 'a')), column(host(2, 'b')), column(host(3, 'c', { mine: false }))];
