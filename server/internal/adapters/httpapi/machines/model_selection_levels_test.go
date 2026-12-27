@@ -467,7 +467,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	}
 
 	// 8. POST /api/v3/ui/threads/{id}/launch accepts `level`, picks the requested
-	// tier model (expert -> gemini-4-neon-high, never downgraded to standard),
+	// tier model (expert -> gemini-4-neon-xhigh, never downgraded to standard),
 	// persists level in spawn action parameters, and refuses level + explicit model.
 	uiPath := fmt.Sprintf("/api/v3/ui/threads/%d/launch", threadID)
 	uiExpertResp, uiExpertBody := testhttp.RtJSON(t, srv, http.MethodPost, uiPath, map[string]any{
@@ -492,8 +492,8 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	`, uiExpertOut.ActionID).Scan(&actLevel, &actModel); err != nil {
 		t.Fatalf("query UI launch action %d: %v", uiExpertOut.ActionID, err)
 	}
-	if actLevel != "expert" || actModel != "gemini-4-neon-high" {
-		t.Fatalf("UI launch action params: level=%q model=%q, want expert / gemini-4-neon-high", actLevel, actModel)
+	if actLevel != "expert" || actModel != "gemini-4-neon-xhigh" {
+		t.Fatalf("UI launch action params: level=%q model=%q, want expert / gemini-4-neon-xhigh", actLevel, actModel)
 	}
 	uiConflictResp, uiConflictBody := testhttp.RtJSON(t, srv, http.MethodPost, uiPath, map[string]any{
 		"machine": "workstation-levels",
