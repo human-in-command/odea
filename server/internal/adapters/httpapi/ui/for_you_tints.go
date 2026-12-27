@@ -8,8 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// forYouTints is what the screen needs to shade the authors of the questions,
-// nil without one. A failed read only costs the shades.
 func (h *Handler) forYouTints(ctx context.Context, userID int64, questions []ForYouQuestionJSON) *apiv3.ThreadTints {
 	var codes []string
 	for _, q := range questions {
