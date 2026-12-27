@@ -71,8 +71,11 @@ globalThis.window.requestAnimationFrame ??= () => 0;
 
 const app = dom.makeEl('div');
 app.hidden = false;
-globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' ? view : sel === '#app' ? app
+const origDocQS = (sel) => (sel === '#view-pourtoi' ? view
+  : sel === '#view-pourtoi.on' ? (view.classList.contains('on') ? view : null)
+  : sel === '#app' ? app
   : sel.startsWith('#view-pourtoi ') ? view.querySelector(sel.slice('#view-pourtoi '.length)) : null);
+globalThis.document.querySelector = origDocQS;
 
 const { setCurrent } = await import('../../../web/js/shell/state.js');
 const FY = await import('../../../web/js/for-you/for-you.js');
@@ -221,6 +224,140 @@ test('return navigation (renderForYou(true)) followed by refresh keeps a single 
     assert.ok(activeCard.textContent.includes('Decision 2'), 'single stack shows updated Decision 2');
     assert.ok(!activeCard.textContent.includes('Decision 1'), 'stale Decision 1 is gone');
   } finally {
+    FY.forgetForYou();
+  }
+});
+
+test('regression #2714: answering a question keeps the remaining 1/1 request or deck visible after transition and SSE refresh', async () => {
+  isWide = true;
+  setCurrent('pourtoi');
+  store.clear();
+  ptState.done.clear();
+  ptState.current = null;
+  view.className = 'on';
+  const origDocQS = globalThis.document.querySelector;
+  const matchesBareAttr = (el, sel) => {
+    const fixed = sel.replace(/\[([a-zA-Z0-9_-]+)\]/g, (_full, attr) => {
+      const k = attr.startsWith('data-') ? attr.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase()) : null;
+      return k ? (el.dataset[k] !== undefined ? '' : '[data-__missing__="1"]') : (attr in el.attrs ? '' : '[__missing__="1"]');
+    });
+    if (!fixed) return true;
+    const classes = [...fixed.matchAll(/\.([a-zA-Z0-9_-]+)/g)].map((m) => m[1]);
+    return classes.every((c) => el.classList.contains(c)) && !fixed.includes('[data-__missing__="1"]') && !fixed.includes('[__missing__="1"]');
+  };
+  const closestWithSys = (el, sel) => {
+    if (sel.includes('.pt-steps > *')) {
+      for (let n = el; n && n.nodeType === 1; n = n.parentNode) {
+        const p = n.parentNode;
+        if (p && (p.classList.contains('pt-steps') || p.classList.contains('pt-sides'))) return n;
+        if (n.classList.contains('pt-assemblages') || n.classList.contains('pt-pinv-list')) return n;
+      }
+      return null;
+    }
+    return proto.closest.call(el, sel);
+  };
+  globalThis.document.querySelector = (sel) => {
+    if (sel.startsWith('#view-pourtoi ') && sel.includes('[data-')) {
+      const last = sel.split(' ').at(-1);
+      const classPrefix = sel.slice('#view-pourtoi '.length).split(' ').slice(0, -1).join(' ');
+      const scope = classPrefix ? view.querySelector(classPrefix) : view;
+      const stack = scope ? [scope] : [];
+      while (stack.length) {
+        const n = stack.shift();
+        if (n !== view && n !== scope && n.nodeType === 1 && matchesBareAttr(n, last)) {
+          n.closest = (s) => closestWithSys(n, s);
+          return n;
+        }
+        if (n.children) stack.push(...n.children);
+      }
+      return null;
+    }
+    const found = origDocQS(sel);
+    if (found && sel.startsWith('#view-pourtoi ')) found.closest = (s) => closestWithSys(found, s);
+    return found;
+  };
+  try {
+    await FY.refreshForYou(true, undefined, Promise.resolve({
+      questions: [makeQuestion(1)],
+      decks: [],
+      join_requests: [{ id: 19, thread_id: 5, thread_subject: 'Join T', who: 'agent@host', reason: 'Help', requested_on: '2026-12-25T10:00:00Z', ref: 'agent@host' }],
+      badge: 2,
+      threads: [makeThread(1)],
+    }));
+
+    assert.equal(view.querySelector('.p2-queue-pos').textContent, '1 / 2');
+    ptState.callbacks.ptWithdrawnHere(1, 1, { answer_options: [0], answered_at: '2026-12-25T10:02:00Z' });
+    await FY.refreshForYou('geste', undefined, Promise.resolve({
+      questions: [],
+      decks: [],
+      join_requests: [{ id: 19, thread_id: 5, thread_subject: 'Join T', who: 'agent@host', reason: 'Help', requested_on: '2026-12-25T10:00:00Z', ref: 'agent@host' }],
+      badge: 1,
+      threads: [makeThread(1)],
+    }));
+    await new Promise((r) => setTimeout(r, 480));
+
+    assert.equal(view.querySelector('.p2-queue-pos').textContent, '1 / 1');
+    assert.ok(view.querySelector('.pt-fr-head-bar').textContent.includes('1'));
+    const shownJoin = view.querySelector('.pt-fr-shown');
+    assert.ok(shownJoin && shownJoin.children.some((c) => c.dataset?.eid === '19'), 'remaining join request section is shown with .pt-fr-shown');
+
+    await FY.refreshForYou(true, undefined, Promise.resolve({
+      questions: [makeQuestion(1)],
+      decks: [{ id: 8, title: 'Review deck', author: 'dev', thread_id: 9, thread_subject: 'Deck thread', turn: 'human', decisions: 1, created_at: '2026-12-25T09:00:00Z', ready_at: '2026-12-25T09:30:00Z' }],
+      threads: [makeThread(1)],
+    }));
+    ptState.callbacks.ptWithdrawnHere(1, 1, { answer_options: [0], answered_at: '2026-12-25T10:02:00Z' });
+    await FY.refreshForYou('geste', undefined, Promise.resolve({
+      questions: [],
+      decks: [{ id: 8, title: 'Review deck', author: 'dev', thread_id: 9, thread_subject: 'Deck thread', turn: 'human', decisions: 1, created_at: '2026-12-25T09:00:00Z', ready_at: '2026-12-25T09:30:00Z' }],
+      threads: [makeThread(1)],
+    }));
+    await new Promise((r) => setTimeout(r, 480));
+
+    assert.equal(view.querySelector('.p2-queue-pos').textContent, '1 / 1');
+    assert.equal(view.querySelector('.p2-carousel-stage').hidden, false);
+    assert.equal(view.querySelector('.pt-stack').hidden, false);
+    const deckCard = view.querySelector('.pt-stack .pt-card.above.p2-card');
+    assert.ok(deckCard && deckCard.textContent.includes('Review deck'), 'remaining deck card stays visible and dressed');
+
+    const sysFixtures = [
+      ['pending_agent_invites', 'pt-main', [{ id: 1, requester_handle: 'a@b', target_agent_id: 2, target_agent_name: 'Helper', thread_id: 3, thread_subject: 'T', created_at: '2026-12-25T10:00:00Z' }]],
+      ['gateway_proposals', 'pt-main', [{ id: 2, requester_handle: 'a@b', thread_id: 3, thread_subject: 'T', name: 'gw', duration_h: 24, history_scope: 'since', created_at: '2026-12-25T10:00:00Z' }]],
+      ['unapproved_repositories', 'pt-main', [{ machine_id: 1, machine: 'box', key: '/repo', path: '/repo', name: 'repo', tools: ['claude'] }]],
+      ['disconnections', 'pt-steps', [{ id: 'd1', tool_name: 'Claude', machine: 'box', since: '2026-12-25T10:00:00Z' }]],
+      ['launch_consents', 'pt-steps', [{ machine_id: 1, machine: 'box', tool: 'claude', kind: 'first', request: {} }]],
+      ['project_alerts', 'pt-steps', [{ id: 3, repository_id: 4, display_name: 'repo', kind: 'conflict', new_version: 2, created_at: '2026-12-25T10:00:00Z' }]],
+      ['compactions', 'pt-steps', [{ id: 4, handle: 'a@b', session_code: 'x', requester: 'a@b', requested_on: '2026-12-25T10:00:00Z' }]],
+      ['join_requests', 'pt-steps', [{ id: 5, thread_id: 6, thread_subject: 'T', who: 'a@b', reason: 'Help', requested_on: '2026-12-25T10:00:00Z', ref: 'a@b' }]],
+      ['abandoned_handoffs', 'pt-steps', [{ id: 6, handle: 'a@b', session_code: 'x', requester: 'a@b', abandoned_at: '2026-12-25T10:00:00Z' }]],
+      ['enrollments', 'pt-sides', [{ kind: 'machine', machine: 'box', user_code: 'ABCD', requested_at: '2026-12-25T10:00:00Z' }]],
+      ['new_logins', 'pt-sides', [{ id: 7, ip: '203.0.113.1', at: '2026-12-25T10:00:00Z' }]],
+      ['factor_changes', 'pt-sides', [{ id: 8, kind: 'passkey', action: 'added', origin: 'lan', at: '2026-12-25T10:00:00Z' }]],
+    ];
+    for (const [field, hostClass, list] of sysFixtures) {
+      FY.forgetForYou();
+      ptState.done.clear();
+      ptState.done.add(999);
+      await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [], decks: [], [field]: list, badge: 1, threads: [makeThread(1)] }));
+      assert.equal(view.querySelector('.p2-queue-pos').textContent, '1 / 1', `${field}: queue pos is 1 / 1`);
+      assert.equal(view.querySelector('.pt-stack').hidden, true, `${field}: .pt-stack is hidden`);
+      assert.equal(view.querySelector('.pt-stack .pt-end'), null, `${field}: never shows .pt-end when pending > 0`);
+      assert.equal(view.querySelector('.p2-end-card'), null, `${field}: never shows .p2-end-card when pending > 0`);
+      const shown = view.querySelector('.pt-fr-shown');
+      assert.ok(shown && shown.parentNode?.classList.contains(hostClass), `${field}: renders .pt-fr-shown inside .${hostClass}`);
+      const reqChip = view.querySelectorAll('.pt-fr-chip')[1];
+      assert.ok(reqChip, `${field}: requests filter chip is rendered`);
+      reqChip.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+      assert.equal(view.querySelector('.p2-queue-pos').textContent, '1 / 1', `${field} filtered: queue pos is 1 / 1`);
+      assert.equal(view.querySelector('.pt-stack').hidden, true, `${field} filtered: .pt-stack is hidden`);
+      assert.equal(view.querySelector('.pt-stack .pt-end'), null, `${field} filtered: never shows .pt-end`);
+      assert.equal(view.querySelector('.p2-end-card'), null, `${field} filtered: never shows .p2-end-card`);
+      const shownFiltered = view.querySelector('.pt-fr-shown');
+      assert.ok(shownFiltered && shownFiltered.parentNode?.classList.contains(hostClass), `${field} filtered: keeps .pt-fr-shown`);
+    }
+  } finally {
+    globalThis.document.querySelector = origDocQS;
+    view.className = '';
     FY.forgetForYou();
   }
 });

@@ -313,6 +313,7 @@
 
 .pt-p2 .pt-steps > :not(.pt-fr-shown), .pt-p2 .pt-sides > :not(.pt-fr-shown):not(.pt-unlisted),
 .pt-p2 .pt-main > .pt-assemblages:not(.pt-fr-shown), .pt-p2 .pt-main > .pt-pinv-list:not(.pt-fr-shown) { display: none; }
+.pt-p2 .pt-sides:has(> .pt-fr-shown, > .pt-unlisted) { display: flex; flex-direction: column; gap: 14px; }
 :root #app #view-pourtoi .pt-p2 .pt-fr-shown.p2-card { display: block; padding: 22px 28px; overflow-y: auto; }
 .p2-sys-nav { display: flex; justify-content: flex-end; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 
