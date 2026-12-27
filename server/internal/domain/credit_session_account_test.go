@@ -101,7 +101,7 @@ func TestCreditStateIsReadByAccount(t *testing.T) {
 	suspended[1].Resumed = true
 	paused := twoAccountsOfOneProvider()
 	paused[0].BillingTier = BillingTierFree
-	paused[0].Capabilities = WriteAccountBackoff(nil, &AccountBackoff{N: 1, Until: now.Add(30 * time.Minute), Reason: "usage limit"})
+	paused[0].Capabilities = WriteAccountBackoff(nil, "", &AccountBackoff{N: 1, Until: now.Add(30 * time.Minute), Reason: "usage limit"})
 	bSucceeds := append(failedLaunches(LaunchFailureThreshold, "openrouter", accountA, now),
 		ProviderLaunchOutcome{Provider: "openrouter", AccountID: accountB, Succeeded: true, FinishedAt: now})
 

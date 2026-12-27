@@ -76,7 +76,7 @@ func TestFreeAccountBackoffFailureAndClearOnSuccess(t *testing.T) {
 	if len(repo.upserted) != 1 {
 		t.Fatalf("expected 1 upsert after 503, got %d", len(repo.upserted))
 	}
-	st1 := domain.ActiveAccountBackoff(repo.accounts[0].Capabilities, now.Add(time.Minute))
+	st1 := domain.ActiveAccountBackoff(repo.accounts[0].Capabilities, nil, now.Add(time.Minute))
 	if st1 == nil || st1.N != 1 || !st1.Until.Equal(now.Add(10*time.Minute)) {
 		t.Fatalf("unexpected backoff after 1st failure: %+v", st1)
 	}
@@ -91,7 +91,7 @@ func TestFreeAccountBackoffFailureAndClearOnSuccess(t *testing.T) {
 	actDone := act
 	actDone.State = domain.ActionStateDone
 	svc.updateFreeAccountBackoffAfterAction(context.Background(), actor, actDone, ActionResultInput{}, nil, now.Add(12*time.Minute))
-	if domain.ReadAccountBackoff(repo.accounts[0].Capabilities) != nil {
+	if domain.ReadAccountBackoff(repo.accounts[0].Capabilities, "") != nil {
 		t.Fatalf("expected backoff cleared on spawn done, got %s", string(repo.accounts[0].Capabilities))
 	}
 

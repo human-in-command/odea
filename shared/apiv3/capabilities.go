@@ -217,6 +217,10 @@ type Capabilities struct {
 	Backoff       *StoredBackoff             `json:"backoff"`
 	ReadBackoff   *StoredBackoff             `json:"read_backoff"`
 	Trial         *StoredBackoff             `json:"trial"`
+	QuotaBackoffs map[string]struct {
+		Backoff *StoredBackoff `json:"backoff"`
+		Trial   *StoredBackoff `json:"trial"`
+	} `json:"quota_backoffs"`
 	// SharedRefusals never leaves the server.
 	SharedRefusals []StoredSharedRefusal `json:"shared_refusals"`
 

@@ -12,7 +12,7 @@ func TestEnrichQuotaAccountEntryBackoffAndUsageSummaries(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 14, 11, 0, 0, 0, time.UTC)
 	st := domain.AdvanceAccountBackoff(nil, "HTTP 503", now.Add(-2*time.Minute), nil)
-	caps := domain.WriteAccountBackoff([]byte(`{"plan":"free"}`), &st)
+	caps := domain.WriteAccountBackoff([]byte(`{"plan":"free"}`), "", &st)
 
 	summary := httpx.OwnerAccountUsageSummary{
 		ByAccount: map[int64]httpx.AccountUsageSummary{

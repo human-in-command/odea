@@ -5,6 +5,7 @@ package orchestration
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -92,11 +93,21 @@ func clearedWindow(w domain.QuotaWindow, reliability, machine string, now time.T
 	return w
 }
 
-// liftPause removes the account pause of a refusal that predates the period.
+// liftPause removes the pauses of refusals that predate their quota's period.
 func liftPause(caps []byte, quotas []ConnectorToolAccountQuotaInput, now time.Time) ([]byte, bool) {
-	start := readingPeriodStart(quotas, now)
-	if start == nil || !domain.PausePredatesPeriod(domain.ReadAccountBackoff(caps), *start) {
-		return caps, false
+	lifted := false
+	for _, quota := range domain.PauseKeys(caps) {
+		reading := quotas
+		if quota != "" {
+			reading = slices.DeleteFunc(slices.Clone(quotas), func(q ConnectorToolAccountQuotaInput) bool {
+				return windowKey(q.Scope, "").scope != quota
+			})
+		}
+		start := readingPeriodStart(reading, now)
+		if start == nil || !domain.PausePredatesPeriod(domain.ReadAccountBackoff(caps, quota), *start) {
+			continue
+		}
+		caps, lifted = domain.WriteAccountBackoff(caps, quota, nil), true
 	}
-	return domain.WriteAccountBackoff(caps, nil), true
+	return caps, lifted
 }

@@ -18,6 +18,21 @@ type concernedAccounts struct {
 	accounts []domain.ToolAccount
 	// shared: it concerns one of them, and nothing says which.
 	shared bool
+	model  string
+}
+
+func (c concernedAccounts) providerOf(accountID int64) string {
+	for _, acc := range c.accounts {
+		if acc.ID == accountID {
+			return acc.Provider
+		}
+	}
+	return ""
+}
+
+// quotaOf is the quota of acc this concerns, "" for the whole account.
+func (c concernedAccounts) quotaOf(acc domain.ToolAccount) string {
+	return domain.KnownQuotaKey(acc.Provider, c.model)
 }
 
 func oneAccount(acc domain.ToolAccount) concernedAccounts {
@@ -129,10 +144,27 @@ func (s *Service) resolveActionAccounts(
 	if err != nil || len(accounts) == 0 {
 		return none, err
 	}
+	var params struct {
+		Tool     string `json:"tool"`
+		Model    string `json:"model"`
+		Provider string `json:"provider"`
+	}
+	if len(act.Parameters) > 0 {
+		_ = json.Unmarshal(act.Parameters, &params)
+	}
+	// A running session may have changed model since its launch.
+	model := params.Model
+	if sess != nil && !domain.IsToolOwnPick(sess.Model) {
+		model = sess.Model
+	}
+	ran := func(c concernedAccounts) concernedAccounts {
+		c.model = model
+		return c
+	}
 	if id := act.TargetToolAccountID; id != nil {
 		for _, acc := range accounts {
 			if acc.ID == *id {
-				return oneAccount(acc), nil
+				return ran(oneAccount(acc)), nil
 			}
 		}
 	}
@@ -141,14 +173,6 @@ func (s *Service) resolveActionAccounts(
 		if insts, err = s.stores.Installations.ListInstallationsByMachine(ctx, machineID); err != nil {
 			return none, err
 		}
-	}
-	var params struct {
-		Tool     string `json:"tool"`
-		Model    string `json:"model"`
-		Provider string `json:"provider"`
-	}
-	if len(act.Parameters) > 0 {
-		_ = json.Unmarshal(act.Parameters, &params)
 	}
 	facts := domain.CreditSession{MachineID: machineID}
 	if sess != nil {
@@ -166,12 +190,12 @@ func (s *Service) resolveActionAccounts(
 		prov = domain.SessionCreditProvider(facts, insts, accounts)
 	}
 	if acc, ok := knownAccount(facts, prov, insts, accounts); ok {
-		return oneAccount(acc), nil
+		return ran(oneAccount(acc)), nil
 	}
 	if prov == "" {
 		return none, nil
 	}
-	return anyAccountOf(possibleActionAccounts(facts, prov, insts, accounts)), nil
+	return ran(anyAccountOf(possibleActionAccounts(facts, prov, insts, accounts))), nil
 }
 
 // possibleActionAccounts are the accounts of prov on the installation of the action,
@@ -227,7 +251,7 @@ func (s *Service) recordRefusalOnAccount(
 	acc domain.ToolAccount,
 	shared bool,
 	window domain.QuotaWindow,
-	reason string,
+	quota, reason string,
 	stated *time.Time,
 ) error {
 	if _, err := s.stores.Quotas.UpsertQuota(ctx, actor.UserID, window); err != nil {
@@ -239,10 +263,10 @@ func (s *Service) recordRefusalOnAccount(
 		})
 	}
 	// A pause written since the report is newer than it.
-	prev := domain.ReadAccountBackoff(acc.Capabilities)
+	prev := domain.ReadAccountBackoff(acc.Capabilities, quota)
 	paused := prev == nil || !prev.At.After(window.MeasuredAt)
 	if paused && domain.EffectiveAccountBillingTier(acc) == domain.BillingTierFree {
-		return s.recordFreeAccountBackoffInTx(ctx, acc, shared, reason, stated, window.MeasuredAt)
+		return s.recordFreeAccountBackoffInTx(ctx, acc, shared, quota, reason, stated, window.MeasuredAt)
 	}
 	if !shared {
 		return nil

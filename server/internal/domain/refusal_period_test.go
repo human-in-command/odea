@@ -33,7 +33,7 @@ func TestPauseOfAnEarlierPeriodIsOver(t *testing.T) {
 	start := time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)
 	before := start.Add(-time.Hour)
 	st := AdvanceAccountBackoff(nil, "quota exceeded", before, nil)
-	read := ReadAccountBackoff(WriteAccountBackoff(nil, &st))
+	read := ReadAccountBackoff(WriteAccountBackoff(nil, "", &st), "")
 	if read == nil || !read.At.Equal(before) || !PausePredatesPeriod(read, start) {
 		t.Errorf("a quota pause received before the period must be over: %+v", read)
 	}
@@ -43,7 +43,7 @@ func TestPauseOfAnEarlierPeriodIsOver(t *testing.T) {
 	}
 	undated := st
 	undated.At = time.Time{}
-	if PausePredatesPeriod(ReadAccountBackoff(WriteAccountBackoff(nil, &undated)), start) {
+	if PausePredatesPeriod(ReadAccountBackoff(WriteAccountBackoff(nil, "", &undated), ""), start) {
 		t.Error("a pause of unknown date is left to run")
 	}
 	if PausePredatesPeriod(nil, start) {

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -11,7 +12,7 @@ import (
 // tells that the account works again. One launch tries it; the others choose
 // elsewhere until that launch has had a successful turn, and the try expires when it
 // never gives a result. The lock is the "trial" key of the account's capabilities,
-// beside "backoff", and any write of the pause (a new failure, a success) ends it.
+// beside "backoff" (each paused quota has its own), and any write of the pause ends it.
 
 const (
 	// TrialKey is the capabilities key of the single trial.
@@ -29,8 +30,8 @@ const (
 )
 
 // TrialUntil reads the end of the running trial held on an account, nil when none.
-func TrialUntil(caps []byte, now time.Time) *time.Time {
-	trial := ReadCapabilities(caps).Trial
+func TrialUntil(caps []byte, quota string, now time.Time) *time.Time {
+	_, trial := storedPause(caps, quota)
 	if trial == nil {
 		return nil
 	}
@@ -44,12 +45,12 @@ func TrialUntil(caps []byte, now time.Time) *time.Time {
 
 // TrialOutcomeOf decides, from the account's capabilities, whether a launch aimed
 // at it must claim the single trial.
-func TrialOutcomeOf(caps []byte, now time.Time) TrialOutcome {
-	st := ReadAccountBackoff(caps)
+func TrialOutcomeOf(caps []byte, quota string, now time.Time) TrialOutcome {
+	st := ReadAccountBackoff(caps, quota)
 	if st == nil || st.Stated || now.Before(st.Until) {
 		return TrialNotNeeded
 	}
-	if TrialUntil(caps, now) != nil {
+	if TrialUntil(caps, quota, now) != nil {
 		return TrialHeldByOther
 	}
 	return TrialClaimable
@@ -57,8 +58,18 @@ func TrialOutcomeOf(caps []byte, now time.Time) TrialOutcome {
 
 // TrialHeld reports whether another launch is trying the account now: the launch
 // choice treats it as paused until the trial has a result or expires.
-func TrialHeld(caps []byte, now time.Time) bool {
-	return TrialOutcomeOf(caps, now) == TrialHeldByOther
+func TrialHeld(caps []byte, quota string, now time.Time) bool {
+	return TrialOutcomeOf(caps, quota, now) == TrialHeldByOther
+}
+
+func ClaimableTrials(caps []byte, quota string, now time.Time) []string {
+	var out []string
+	for _, q := range slices.Compact(holdingQuotas([]string{quota})) {
+		if TrialOutcomeOf(caps, q, now) == TrialClaimable {
+			out = append(out, q)
+		}
+	}
+	return out
 }
 
 // TrialRefusal is the 409 for a launch that names an account another launch is

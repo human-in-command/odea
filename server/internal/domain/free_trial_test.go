@@ -9,7 +9,7 @@ func TestTrialOutcomeOf(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
 	over := now.Add(-time.Minute)
-	pause := func(b AccountBackoff) []byte { return WriteAccountBackoff(nil, &b) }
+	pause := func(b AccountBackoff) []byte { return WriteAccountBackoff(nil, "", &b) }
 	withTrial := func(caps []byte, until time.Time) []byte {
 		return append(caps[:len(caps)-1], []byte(`,"trial":{"until":"`+until.Format(time.RFC3339Nano)+`"}}`)...)
 	}
@@ -26,7 +26,7 @@ func TestTrialOutcomeOf(t *testing.T) {
 		"the trial expired":           {withTrial(pause(AccountBackoff{N: 1, Until: over, Reason: "usage limit"}), now.Add(-time.Second)), TrialClaimable},
 	}
 	for name, c := range cases {
-		if got := TrialOutcomeOf(c.caps, now); got != c.want {
+		if got := TrialOutcomeOf(c.caps, "", now); got != c.want {
 			t.Errorf("%s: got %q, want %q", name, got, c.want)
 		}
 	}
@@ -36,14 +36,14 @@ func TestWritingThePauseEndsTheTrial(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
 	caps := []byte(`{"backoff":{"n":1,"until":"2026-12-18T09:00:00Z","reason":"usage limit"},"trial":{"until":"2026-12-18T10:05:00Z"}}`)
-	if !TrialHeld(caps, now) {
+	if !TrialHeld(caps, "", now) {
 		t.Fatal("setup: the trial must be held")
 	}
-	next := AdvanceAccountBackoff(ReadAccountBackoff(caps), "usage limit", now, nil)
-	if TrialHeld(WriteAccountBackoff(caps, &next), now) {
+	next := AdvanceAccountBackoff(ReadAccountBackoff(caps, ""), "usage limit", now, nil)
+	if TrialHeld(WriteAccountBackoff(caps, "", &next), "", now) {
 		t.Fatal("a new failure must end the trial")
 	}
-	if TrialHeld(WriteAccountBackoff(caps, nil), now) {
+	if TrialHeld(WriteAccountBackoff(caps, "", nil), "", now) {
 		t.Fatal("a success must end the trial")
 	}
 }

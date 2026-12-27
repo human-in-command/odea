@@ -19,8 +19,8 @@ func TestCheckAccountNotExhausted(t *testing.T) {
 	window := func(scope string, util float64, measured, reset time.Time) QuotaWindow {
 		return QuotaWindow{ToolAccountID: acc.ID, Scope: scope, WindowName: "week", Utilization: &util, MeasuredAt: measured, ResetsAt: &reset}
 	}
-	pausedCaps := WriteAccountBackoff(nil, &AccountBackoff{N: 1, Until: now.Add(30 * time.Minute), Reason: "usage limit reached"})
-	goneCaps := WriteAccountBackoff(nil, &AccountBackoff{N: 1, Until: now.Add(time.Hour), Reason: "model does not exist (HTTP 404)"})
+	pausedCaps := WriteAccountBackoff(nil, "", &AccountBackoff{N: 1, Until: now.Add(30 * time.Minute), Reason: "usage limit reached"})
+	goneCaps := WriteAccountBackoff(nil, "", &AccountBackoff{N: 1, Until: now.Add(time.Hour), Reason: "model does not exist (HTTP 404)"})
 
 	cases := []struct {
 		name    string

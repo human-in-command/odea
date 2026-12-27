@@ -544,7 +544,7 @@ func (s *Service) rearbitrateSetAsideChoice(ctx context.Context, sess domain.Ses
 		id := storedAccountID
 		checkAccountID = &id
 	}
-	if !domain.StoredChoiceNeedsArbitration(prep.LaunchChoice, checkAccountID, provider, accounts, s.clock.Now().UTC()) {
+	if !domain.StoredChoiceNeedsArbitration(prep.LaunchChoice, checkAccountID, provider, prep.Tool, prep.Model, accounts, s.clock.Now().UTC()) {
 		return false, nil
 	}
 	alt, err := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{

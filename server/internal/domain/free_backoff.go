@@ -2,16 +2,17 @@ package domain
 
 import (
 	"encoding/json"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
 	"odea/shared/apiv3"
 )
 
-// Unified failure -> retry_at backoff state persisted in tool_accounts.capabilities
-// for free-tier providers (OpenRouter, OpenCode Zen, etc.). While now < Until,
-// QuotaPausedProviders keeps the provider out of automatic arbitration without
-// background probing; once now >= Until, the next real launch candidate retries it.
+// Failure -> retry_at pause of a free account, kept in tool_accounts.capabilities:
+// under "backoff" for the whole account, under "quota_backoffs" for one independent
+// quota. Once now >= Until, the next real launch retries it, without background probing.
 //
 // An account carries two different pauses, each in its own capabilities key, so
 // that nothing reads one for the other (#942):
@@ -66,6 +67,7 @@ func ResetIsStated(w QuotaWindow) bool {
 const (
 	// AccountBackoffKey is the capabilities key of the account pause.
 	AccountBackoffKey = "backoff"
+	QuotaPauseKey     = "quota_backoffs"
 	// QuotaReadBackoffKey is the capabilities key of the pause between two meter
 	// readings. No account reader looks at it.
 	QuotaReadBackoffKey = "read_backoff"
@@ -122,10 +124,25 @@ func BackoffDelayFor(reason string, n int) (delay, resetWindow time.Duration) {
 	return AccountBackoffDelay(n), AccountBackoffResetWindow
 }
 
-// ReadAccountBackoff reads the persisted backoff object from a tool account's
-// capabilities JSON.
-func ReadAccountBackoff(caps []byte) *AccountBackoff {
-	stored := ReadCapabilities(caps).Backoff
+func storedPause(caps []byte, quota string) (backoff, trial *apiv3.StoredBackoff) {
+	stored := ReadCapabilities(caps)
+	if quota == "" {
+		return stored.Backoff, stored.Trial
+	}
+	return stored.QuotaBackoffs[quota].Backoff, stored.QuotaBackoffs[quota].Trial
+}
+
+// PauseKeys lists the quotas an account may be paused on, the whole account first.
+func PauseKeys(caps []byte) []string {
+	return append([]string{""}, slices.Sorted(maps.Keys(ReadCapabilities(caps).QuotaBackoffs))...)
+}
+
+func holdingQuotas(scopes []string) []string {
+	return append([]string{""}, nonEmptyScopes(scopes)...)
+}
+
+func ReadAccountBackoff(caps []byte, quota string) *AccountBackoff {
+	stored, _ := storedPause(caps, quota)
 	if stored == nil {
 		return nil
 	}
@@ -143,55 +160,95 @@ func ReadAccountBackoff(caps []byte) *AccountBackoff {
 	}
 }
 
-// ActiveAccountBackoff returns the account's backoff state only when its retry_at
-// timestamp is still in the future relative to now.
-func ActiveAccountBackoff(caps []byte, now time.Time) *AccountBackoff {
-	st := ReadAccountBackoff(caps)
-	if st == nil || !now.Before(st.Until) {
-		return nil
+// ActiveAccountBackoff returns, among the running pauses that hold a model of
+// these scopes, the one that ends last.
+func ActiveAccountBackoff(caps []byte, scopes []string, now time.Time) *AccountBackoff {
+	var last *AccountBackoff
+	for _, quota := range holdingQuotas(scopes) {
+		if st := ReadAccountBackoff(caps, quota); st != nil && now.Before(st.Until) &&
+			(last == nil || st.Until.After(last.Until)) {
+			last = st
+		}
 	}
-	return st
+	return last
 }
 
-// WriteAccountBackoff updates or removes the backoff object inside capabilities JSON
-// while preserving all unrelated keys.
-func WriteAccountBackoff(caps []byte, st *AccountBackoff) []byte {
-	root := make(map[string]json.RawMessage)
-	if len(caps) > 0 {
-		_ = json.Unmarshal(caps, &root)
-	}
-	if root == nil {
-		root = make(map[string]json.RawMessage)
-	}
-	// Writing the pause ends the single trial: a new failure starts another
-	// pause, a success clears it. An explicit null, not a missing key, so that a
-	// writer holding an older read cannot be taken for one that kept the trial.
-	if _, ok := root[TrialKey]; ok {
-		root[TrialKey] = json.RawMessage("null")
-	}
-	if st == nil {
-		delete(root, AccountBackoffKey)
+// WriteAccountBackoff sets or removes the pause of a quota ("": the whole account).
+func WriteAccountBackoff(caps []byte, quota string, st *AccountBackoff) []byte {
+	root := rawObject(caps)
+	if quota == "" {
+		writePause(root, st)
 	} else {
-		entry := apiv3.StoredBackoff{
-			N:      st.N,
-			Until:  st.Until.UTC().Format(time.RFC3339Nano),
-			Reason: SanitizeBackoffReason(st.Reason),
-			Stated: st.Stated,
+		quotas := rawObject(root[QuotaPauseKey])
+		if st == nil {
+			delete(quotas, quota)
+		} else {
+			entry := rawObject(quotas[quota])
+			writePause(entry, st)
+			quotas[quota] = storedValue(entry)
+			// A new failure ends the account's trial too: it would hold the other quotas.
+			if _, ok := root[TrialKey]; ok {
+				root[TrialKey] = json.RawMessage("null")
+			}
 		}
-		if !st.At.IsZero() {
-			entry.At = st.At.UTC().Format(time.RFC3339Nano)
+		if len(quotas) == 0 {
+			delete(root, QuotaPauseKey)
+		} else {
+			root[QuotaPauseKey] = storedValue(quotas)
 		}
-		raw, err := json.Marshal(entry)
-		if err != nil {
-			return caps
-		}
-		root[AccountBackoffKey] = raw
 	}
 	b, err := json.Marshal(root)
 	if err != nil {
 		return caps
 	}
 	return b
+}
+
+func rawObject(raw []byte) map[string]json.RawMessage {
+	out := make(map[string]json.RawMessage)
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &out)
+	}
+	if out == nil {
+		out = make(map[string]json.RawMessage)
+	}
+	return out
+}
+
+func writePause(entry map[string]json.RawMessage, st *AccountBackoff) {
+	// Writing the pause ends the single trial. An explicit null, not a missing key, so
+	// that a writer holding an older read cannot be taken for one that kept the trial.
+	if _, ok := entry[TrialKey]; ok {
+		entry[TrialKey] = json.RawMessage("null")
+	}
+	if st == nil {
+		delete(entry, AccountBackoffKey)
+		return
+	}
+	stored := apiv3.StoredBackoff{
+		N:      st.N,
+		Until:  st.Until.UTC().Format(time.RFC3339Nano),
+		Reason: SanitizeBackoffReason(st.Reason),
+		Stated: st.Stated,
+	}
+	if !st.At.IsZero() {
+		stored.At = st.At.UTC().Format(time.RFC3339Nano)
+	}
+	entry[AccountBackoffKey] = storedValue(stored)
+}
+
+// LiftPausesOnSuccess lifts the account's pause and the quota's. A shared success
+// lifts only shared pauses; before its first turn, a trial keeps its pause.
+func LiftPausesOnSuccess(caps []byte, quota string, shared, afterTurn bool, now time.Time) ([]byte, bool) {
+	lifted := false
+	for _, q := range holdingQuotas([]string{quota}) {
+		if ReadAccountBackoff(caps, q) == nil || (shared && !HasSharedPause(caps, q)) ||
+			(!afterTurn && TrialUntil(caps, q, now) != nil) {
+			continue
+		}
+		caps, lifted = WriteAccountBackoff(caps, q, nil), true
+	}
+	return caps, lifted
 }
 
 // StatedReset returns the reset time a tool gave, only when it lies in the future:
@@ -283,37 +340,37 @@ func SanitizeBackoffReason(raw string) string {
 	return s
 }
 
-// BackoffQuotaWindows shows the pause of a free-tier account as a full quota
-// window that resets when the pause ends, so that everything reading quotas (the
-// credit switch, held deliveries, the wake on reset) treats the account as
-// exhausted until then. Only a pause for quota does: a gone model or an
-// unavailable upstream says nothing of the account's other models. A pause just over is still listed: its past reset is
-// what wakes the sessions it held.
+// BackoffQuotaWindows shows the quota pauses of a free account as full windows of
+// the paused quota, so that everything reading quotas treats it as exhausted. A
+// gone model or an unavailable upstream does not. A pause just over is still
+// listed: its past reset is what wakes the sessions it held.
 func BackoffQuotaWindows(accounts []ToolAccount, now time.Time) []QuotaWindow {
 	var out []QuotaWindow
 	for _, acc := range accounts {
 		if EffectiveAccountBillingTier(acc) != BillingTierFree {
 			continue
 		}
-		st := ReadAccountBackoff(acc.Capabilities)
-		if st == nil || !isQuotaPause(st.Reason) || now.Sub(st.Until) >= AccountBackoffResetWindow {
-			continue
+		for _, quota := range PauseKeys(acc.Capabilities) {
+			st := ReadAccountBackoff(acc.Capabilities, quota)
+			if st == nil || !isQuotaPause(st.Reason) || now.Sub(st.Until) >= AccountBackoffResetWindow {
+				continue
+			}
+			full, until := 100.0, st.Until
+			// The measure of a finished pause predates its end: a measure after a
+			// reset would mean the reset is already known, and nothing would wake.
+			measured := now
+			if !now.Before(until) {
+				measured = until.Add(-time.Second)
+			}
+			reliability := QuotaReliabilityObserved
+			if st.Stated {
+				reliability = QuotaReliabilityOfficial
+			}
+			out = append(out, QuotaWindow{
+				ToolAccountID: acc.ID, Scope: quota, WindowName: "5h", Utilization: &full, ResetsAt: &until,
+				MeasuredAt: measured, Source: QuotaSourceBackoff, Reliability: reliability,
+			})
 		}
-		full, until := 100.0, st.Until
-		// The measure of a finished pause predates its end: a measure after a
-		// reset would mean the reset is already known, and nothing would wake.
-		measured := now
-		if !now.Before(until) {
-			measured = until.Add(-time.Second)
-		}
-		reliability := QuotaReliabilityObserved
-		if st.Stated {
-			reliability = QuotaReliabilityOfficial
-		}
-		out = append(out, QuotaWindow{
-			ToolAccountID: acc.ID, WindowName: "5h", Utilization: &full, ResetsAt: &until, MeasuredAt: measured,
-			Source: QuotaSourceBackoff, Reliability: reliability,
-		})
 	}
 	return out
 }

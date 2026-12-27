@@ -401,27 +401,31 @@ func (c *ModelCatalog) ScopesForModel(tool, modelID, provider string) []string {
 	if prov == "" {
 		prov = c.ProviderOfTool(tool)
 	}
-	bare := BareModelID(modelID)
-	if _, spec, ok := c.Model(bare); ok {
-		if scope, has := spec.QuotaScopes[prov]; has {
-			if scope == "" {
-				return []string{""}
-			}
-			return []string{"", scope}
+	if scope, has := c.declaredScope(modelID, prov); has {
+		if scope == "" {
+			return []string{""}
 		}
-	}
-	if fam, ok := c.MatchFamily(bare); ok {
-		if scope, has := fam.QuotaScopes[prov]; has {
-			if scope == "" {
-				return []string{""}
-			}
-			return []string{"", scope}
-		}
+		return []string{"", scope}
 	}
 	if p, ok := c.Provider(prov); ok && p.DefaultScope != "" {
 		return []string{"", p.DefaultScope}
 	}
 	return []string{""}
+}
+
+func (c *ModelCatalog) declaredScope(modelID, prov string) (string, bool) {
+	bare := BareModelID(modelID)
+	if _, spec, ok := c.Model(bare); ok {
+		if scope, has := spec.QuotaScopes[prov]; has {
+			return scope, true
+		}
+	}
+	if fam, ok := c.MatchFamily(bare); ok {
+		if scope, has := fam.QuotaScopes[prov]; has {
+			return scope, true
+		}
+	}
+	return "", false
 }
 
 func (c *ModelCatalog) RefusalScopeForModel(tool, modelID, provider string) string {

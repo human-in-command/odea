@@ -63,8 +63,8 @@ func TestReadingAppliesThePeriodToRefusals(t *testing.T) {
 	}
 
 	pause := domain.AdvanceAccountBackoff(nil, "quota exceeded", start.Add(-time.Hour), nil)
-	caps, unpaused := liftPause(domain.WriteAccountBackoff(nil, &pause), reading.Quotas, now)
-	if !unpaused || domain.ReadAccountBackoff(caps) != nil {
+	caps, unpaused := liftPause(domain.WriteAccountBackoff(nil, "", &pause), reading.Quotas, now)
+	if !unpaused || domain.ReadAccountBackoff(caps, "") != nil {
 		t.Errorf("older pause not lifted: %s", caps)
 	}
 }

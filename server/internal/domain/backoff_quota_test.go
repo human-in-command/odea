@@ -10,12 +10,12 @@ func TestBackoffQuotaWindows(t *testing.T) {
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	account := func(until time.Time, reason ...string) ToolAccount {
 		return ToolAccount{ID: 7, Provider: "opencode", Type: "subscription", BillingTier: BillingTierFree,
-			Capabilities: WriteAccountBackoff(nil, &AccountBackoff{N: 1, Until: until,
+			Capabilities: WriteAccountBackoff(nil, "", &AccountBackoff{N: 1, Until: until,
 				Reason: strings.Join(append(reason, "usage limit reached"), "")})}
 	}
 	scopes := []string{""}
 	gone := account(now.Add(30 * time.Minute))
-	gone.Capabilities = WriteAccountBackoff(nil, &AccountBackoff{N: 1, Until: now.Add(time.Hour), Reason: "model does not exist (HTTP 404)"})
+	gone.Capabilities = WriteAccountBackoff(nil, "", &AccountBackoff{N: 1, Until: now.Add(time.Hour), Reason: "model does not exist (HTTP 404)"})
 	if got := BackoffQuotaWindows([]ToolAccount{gone}, now); len(got) != 0 {
 		t.Fatalf("a gone model does not exhaust its account: %+v", got)
 	}

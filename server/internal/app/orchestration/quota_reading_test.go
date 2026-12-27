@@ -175,7 +175,7 @@ func TestRefusedReadingOnlyDelaysTheNextRead(t *testing.T) {
 	st := advanceQuotaBackoff(readQuotaBackoff(caps), now)
 	caps = writeQuotaBackoff(caps, &st)
 
-	if pause := domain.ActiveAccountBackoff(caps, now); pause != nil {
+	if pause := domain.ActiveAccountBackoff(caps, nil, now); pause != nil {
 		t.Fatalf("a refused reading must not pause the account, got %+v", pause)
 	}
 	read := readQuotaBackoff(caps)

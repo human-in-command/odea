@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -30,20 +31,25 @@ func HandoffLaunchChoice(namesExplicitChoice bool) string {
 // arbitrated again when it is replayed: it came from the arbitration, and its
 // subscription has been set aside since (suspended, or paused after a refusal).
 // When accountID is known, that subscription decides alone; otherwise its
-// provider does. A setup the requester imposed is kept as it is; the launch
+// provider does. A pause counts when it holds the stored model.
+// A setup the requester imposed is kept as it is; the launch
 // checks refuse it.
-func StoredChoiceNeedsArbitration(choice string, accountID *int64, provider string, accounts []ToolAccount, now time.Time) bool {
+func StoredChoiceNeedsArbitration(choice string, accountID *int64, provider, tool, model string, accounts []ToolAccount, now time.Time) bool {
 	if choice != ChoiceOdea {
 		return false
 	}
 	if accountID != nil && *accountID > 0 {
 		if acc, ok := indexToolAccounts(accounts)[*accountID]; ok {
-			return acc.Suspended || accountQuotaPaused(acc, now)
+			return acc.Suspended || accountQuotaPaused(acc, ScopesForModel(tool, model, acc.Provider), now)
 		}
 	}
 	prov := strings.ToLower(strings.TrimSpace(provider))
 	if prov == "" {
 		return false
 	}
-	return SuspendedProviders(accounts)[prov] || QuotaPausedProviders(accounts, now)[prov]
+	if SuspendedProviders(accounts)[prov] {
+		return true
+	}
+	paused := QuotaPausedProviders(accounts, now)
+	return slices.ContainsFunc(holdingQuotas(ScopesForModel(tool, model, prov)), func(q string) bool { return paused[quotaFlagKey(prov, q)] })
 }

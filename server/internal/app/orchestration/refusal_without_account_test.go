@@ -143,7 +143,7 @@ func TestRefusalWithoutAccountCountsForEveryPossibleOne(t *testing.T) {
 					if got[id] != tc.want[id] {
 						t.Errorf("account %d blocked = %v, want %v", id, got[id], tc.want[id])
 					}
-					paused := domain.ActiveAccountBackoff(repo.account(id).Capabilities, now.Add(time.Minute)) != nil
+					paused := domain.ActiveAccountBackoff(repo.account(id).Capabilities, nil, now.Add(time.Minute)) != nil
 					if want := tc.want[id] && tier == domain.BillingTierFree; paused != want {
 						t.Errorf("account %d paused = %v, want %v", id, paused, want)
 					}

@@ -149,7 +149,20 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 		             AND NOT (EXCLUDED.capabilities ? 'trial')
 		            THEN EXCLUDED.capabilities || jsonb_build_object('trial', tool_accounts.capabilities->'trial')
 		        ELSE EXCLUDED.capabilities
-		    END
+		    END || COALESCE((
+		        -- the same rule for the trial of each paused quota
+		        SELECT jsonb_build_object('quota_backoffs', jsonb_object_agg(n.key,
+		            CASE WHEN jsonb_typeof(n.value) = 'object'
+		                      AND jsonb_typeof(tool_accounts.capabilities->'quota_backoffs'->n.key->'trial') = 'object'
+		                      AND NOT (n.value ? 'trial')
+		                 THEN n.value || jsonb_build_object('trial', tool_accounts.capabilities->'quota_backoffs'->n.key->'trial')
+		                 ELSE n.value
+		            END))
+		        FROM jsonb_each(CASE WHEN jsonb_typeof(EXCLUDED.capabilities->'quota_backoffs') = 'object'
+		            THEN EXCLUDED.capabilities->'quota_backoffs' ELSE '{}'::jsonb END) AS n
+		        WHERE tool_accounts.ended_at IS NULL
+		        HAVING count(*) > 0
+		    ), '{}'::jsonb)
 		RETURNING id, owner_user_id, provider, label, type, billing_tier, billing_tier_override, billing_tier_override_at, preferred_tool, capabilities, key, ended_at, COALESCE(ended_by, ''), created_at
 	`, acc.OwnerUserID, acc.Provider, acc.Label, accType, string(tier), nullableText(acc.PreferredTool),
 		nullableJSON(acc.Capabilities), acc.Key, strings.TrimSpace(string(acc.BillingTier)) != "").Scan(

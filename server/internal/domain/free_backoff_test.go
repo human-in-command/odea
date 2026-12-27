@@ -48,7 +48,7 @@ func TestAccountBackoffCapabilitiesRoundTripAndActiveCheck(t *testing.T) {
 	baseCaps := []byte(`{"plan":"free","provider_label":"OpenCode Zen"}`)
 	st := AdvanceAccountBackoff(nil, "HTTP 503", now, nil)
 
-	updated := WriteAccountBackoff(baseCaps, &st)
+	updated := WriteAccountBackoff(baseCaps, "", &st)
 	var m map[string]any
 	if err := json.Unmarshal(updated, &m); err != nil {
 		t.Fatalf("invalid json: %v", err)
@@ -56,10 +56,10 @@ func TestAccountBackoffCapabilitiesRoundTripAndActiveCheck(t *testing.T) {
 	if m["plan"] != "free" || m["provider_label"] != "OpenCode Zen" {
 		t.Fatalf("unrelated keys clobbered: %+v", m)
 	}
-	if active := ActiveAccountBackoff(updated, now.Add(5*time.Minute)); active == nil || active.N != 1 || active.Reason != "HTTP 503" {
+	if active := ActiveAccountBackoff(updated, nil, now.Add(5*time.Minute)); active == nil || active.N != 1 || active.Reason != "HTTP 503" {
 		t.Fatalf("expected active backoff at +5m, got %+v", active)
 	}
-	if active := ActiveAccountBackoff(updated, now.Add(15*time.Minute)); active != nil {
+	if active := ActiveAccountBackoff(updated, nil, now.Add(15*time.Minute)); active != nil {
 		t.Fatalf("expected expired backoff at +15m, got %+v", active)
 	}
 	// Integrates seamlessly with existing QuotaPausedProviders.
@@ -70,8 +70,8 @@ func TestAccountBackoffCapabilitiesRoundTripAndActiveCheck(t *testing.T) {
 		t.Fatalf("expected QuotaPausedProviders to pause opencode during active backoff")
 	}
 
-	cleared := WriteAccountBackoff(updated, nil)
-	if ReadAccountBackoff(cleared) != nil {
+	cleared := WriteAccountBackoff(updated, "", nil)
+	if ReadAccountBackoff(cleared, "") != nil {
 		t.Fatalf("expected backoff cleared, got %s", string(cleared))
 	}
 }
@@ -84,10 +84,10 @@ func TestReadBackoffStaysOutOfTheAccountPause(t *testing.T) {
 	// What the app layer writes after a 429 on the usage endpoint.
 	caps := []byte(`{"plan":"pro","read_backoff":{"n":1,"until":"2026-12-14T10:10:00Z"}}`)
 
-	if st := ReadAccountBackoff(caps); st != nil {
+	if st := ReadAccountBackoff(caps, ""); st != nil {
 		t.Fatalf("a refused reading is not an account refusal, got %+v", st)
 	}
-	if st := ActiveAccountBackoff(caps, now.Add(time.Minute)); st != nil {
+	if st := ActiveAccountBackoff(caps, nil, now.Add(time.Minute)); st != nil {
 		t.Fatalf("a refused reading must not pause the account, got %+v", st)
 	}
 	if paused := QuotaPausedProviders([]ToolAccount{
@@ -103,11 +103,11 @@ func TestReadBackoffStaysOutOfTheAccountPause(t *testing.T) {
 
 	// A refusal to write the account pause leaves the reading pause alone.
 	refused := AdvanceAccountBackoff(nil, "usage limit reached", now, nil)
-	written := WriteAccountBackoff(caps, &refused)
+	written := WriteAccountBackoff(caps, "", &refused)
 	if !bytes.Contains(written, []byte(`"read_backoff"`)) {
 		t.Fatalf("WriteAccountBackoff dropped the reading pause: %s", string(written))
 	}
-	cleared := WriteAccountBackoff(caps, nil)
+	cleared := WriteAccountBackoff(caps, "", nil)
 	if !bytes.Contains(cleared, []byte(`"read_backoff"`)) {
 		t.Fatalf("clearing the account pause dropped the reading pause: %s", string(cleared))
 	}
@@ -188,8 +188,8 @@ func TestStatedResetReplacesTheUsageLimitCurveBothWays(t *testing.T) {
 		t.Fatalf("a reset must not shorten a transient pause: %+v", b)
 	}
 	// It survives the capabilities round trip.
-	caps := WriteAccountBackoff(nil, &AccountBackoff{N: 1, Until: soon, Reason: "usage limit", Stated: true})
-	if got := ReadAccountBackoff(caps); got == nil || !got.Stated {
+	caps := WriteAccountBackoff(nil, "", &AccountBackoff{N: 1, Until: soon, Reason: "usage limit", Stated: true})
+	if got := ReadAccountBackoff(caps, ""); got == nil || !got.Stated {
 		t.Fatalf("stated flag lost: %+v", got)
 	}
 }

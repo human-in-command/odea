@@ -208,7 +208,7 @@ func (a Arbiter) levelCandidateOf(it levelEvalItem, accounts map[string]QuotaAcc
 		cand.Reason = "manual_only"
 	case a.localUnavailableOf(m) != "":
 		cand.Reason = a.localUnavailableOf(m)
-	case a.hasFlag(a.QuotaPaused, m):
+	case a.quotaPaused(m):
 		cand.Reason = "quota_paused"
 	case a.hasFlag(a.Unknown, m):
 		cand.Reason = "unknown_filling"

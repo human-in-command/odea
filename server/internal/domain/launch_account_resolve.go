@@ -465,11 +465,11 @@ func scoreAccountCandidate(
 ) scoredAccountCandidate {
 	s := scoredAccountCandidate{cand: c, availSlots: -1, warmRank: 1}
 	applyLocalCandidateScore(&s, activeByAccount)
-	if hasActiveQuotaBackoff(c.acc.Capabilities, now) {
+	scopes := ScopesForModel(tool, modelID, c.acc.Provider)
+	if ActiveAccountBackoff(c.acc.Capabilities, scopes, now) != nil {
 		s.backoff = 1
 	}
 	qa := buildAccountQuotaView(c.acc.Provider, quotasByAcc[c.acc.ID], now)
-	scopes := ScopesForModel(tool, modelID, c.acc.Provider)
 	filling, hasFilling := qa.FillingFor(scopes)
 	pace, _ := qa.PaceFor(scopes)
 	s.tier = fillingTier(filling, hasFilling)

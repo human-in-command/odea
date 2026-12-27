@@ -77,7 +77,7 @@ type recordedOutOfCredit struct{ provider, scope, window string }
 
 // reportGuard says, inside the transaction, whether a late report still holds
 // on one of the accounts it may concern; shared when there are several.
-type reportGuard func(txCtx context.Context, acc domain.ToolAccount, shared bool, scope, window string) (bool, error)
+type reportGuard func(txCtx context.Context, acc domain.ToolAccount, shared bool, scope, window, quota string) (bool, error)
 
 // recordOutOfCredit writes the report received at receivedAt on the account it
 // concerns, or on each account it may concern when nothing says which; holds is nil
@@ -100,7 +100,7 @@ func (s *Service) recordOutOfCredit(ctx context.Context, actor domain.Actor, in 
 	if win == "" {
 		win = "5h"
 	}
-	scope, err := s.resolveOutOfCreditScope(ctx, in, prov)
+	scope, quota, err := s.resolveOutOfCreditScope(ctx, in, prov)
 	if err != nil {
 		return rec, err
 	}
@@ -120,7 +120,7 @@ func (s *Service) recordOutOfCredit(ctx context.Context, actor domain.Actor, in 
 		}
 		for _, acc := range concerned.accounts {
 			if holds != nil {
-				if ok, err := holds(txCtx, acc, concerned.shared, rec.scope, rec.window); err != nil {
+				if ok, err := holds(txCtx, acc, concerned.shared, rec.scope, rec.window, quota); err != nil {
 					return err
 				} else if !ok {
 					continue
@@ -137,7 +137,7 @@ func (s *Service) recordOutOfCredit(ctx context.Context, actor domain.Actor, in 
 				Reliability:   reliability,
 				Machine:       actor.MachineName,
 				Unattributed:  concerned.shared,
-			}, in.Detail, stated); err != nil {
+			}, quota, in.Detail, stated); err != nil {
 				return err
 			}
 		}
@@ -145,23 +145,23 @@ func (s *Service) recordOutOfCredit(ctx context.Context, actor domain.Actor, in 
 	})
 }
 
-func (s *Service) resolveOutOfCreditScope(ctx context.Context, input OutOfCreditInput, prov string) (string, error) {
-	scope := strings.ToLower(strings.TrimSpace(input.Scope))
+func (s *Service) resolveOutOfCreditScope(ctx context.Context, input OutOfCreditInput, prov string) (scope, quota string, err error) {
+	scope = strings.ToLower(strings.TrimSpace(input.Scope))
 	if scope != "" || input.SessionID == nil || *input.SessionID <= 0 {
-		return scope, nil
+		return scope, domain.QuotaPoolOfScope(prov, scope).QuotaKey, nil
 	}
 	sess, err := s.sessions.GetSessionByID(ctx, *input.SessionID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return "", nil
+			return "", "", nil
 		}
-		return "", err
+		return "", "", err
 	}
 	tool := strings.TrimSpace(input.Tool)
 	if tool == "" {
 		tool = domain.InferSessionTool(sess.Adapter, sess.AgentType)
 	}
-	return domain.RefusalScopeForModel(tool, sess.Model, prov), nil
+	return domain.RefusalScopeForModel(tool, sess.Model, prov), domain.KnownQuotaKey(prov, sess.Model), nil
 }
 
 func (s *Service) outOfCreditSessionEligible(ctx context.Context, input OutOfCreditInput) bool {

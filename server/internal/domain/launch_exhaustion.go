@@ -64,8 +64,10 @@ func CheckAccountNotExhausted(acc ToolAccount, tool, model string, windows []Quo
 	accWindows = append(accWindows, BackoffQuotaWindows([]ToolAccount{acc}, now)...)
 	blocking := CreditExhausted(accWindows, scopes, now)
 	if blocking == nil {
-		if until := TrialUntil(acc.Capabilities, now); until != nil && TrialHeld(acc.Capabilities, now) {
-			return TrialRefusal(acc, *until)
+		for _, quota := range holdingQuotas(scopes) {
+			if until := TrialUntil(acc.Capabilities, quota, now); until != nil && TrialHeld(acc.Capabilities, quota, now) {
+				return TrialRefusal(acc, *until)
+			}
 		}
 		return nil
 	}

@@ -255,7 +255,7 @@ func enrichQuotaAccountEntry(
 	usageSummary httpx.OwnerAccountUsageSummary,
 	now time.Time,
 ) {
-	if active := domain.ActiveAccountBackoff(capsRaw, now); active != nil {
+	if active := domain.ActiveAccountBackoff(capsRaw, domain.PauseKeys(capsRaw), now); active != nil {
 		retryAt := active.Until.UTC().Format(time.RFC3339Nano)
 		entry.RetryAt = &retryAt
 		entry.RetryAttempt = active.N

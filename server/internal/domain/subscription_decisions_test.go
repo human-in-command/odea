@@ -105,7 +105,7 @@ func TestSubscriptionDecisions_Suspension(t *testing.T) {
 			}
 			for i, susp := range tc.suspended {
 				id := int64((i + 1) * 10)
-				got := StoredChoiceNeedsArbitration(ChoiceOdea, &id, "anthropic", accounts, now)
+				got := StoredChoiceNeedsArbitration(ChoiceOdea, &id, "anthropic", "", "", accounts, now)
 				if got != susp {
 					t.Errorf("StoredChoiceNeedsArbitration(account=%d) = %v, want %v", id, got, susp)
 				}
@@ -355,7 +355,7 @@ func TestSubscriptionDecisions_BillingTier(t *testing.T) {
 
 func TestSubscriptionDecisions_QuotaPause(t *testing.T) {
 	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
-	pausedCaps := WriteAccountBackoff(nil, &AccountBackoff{N: 1, Until: now.Add(20 * time.Minute), Reason: "429"})
+	pausedCaps := WriteAccountBackoff(nil, "", &AccountBackoff{N: 1, Until: now.Add(20 * time.Minute), Reason: "429"})
 	cases := []struct {
 		name   string
 		paused []bool
@@ -392,7 +392,7 @@ func TestSubscriptionDecisions_QuotaPause(t *testing.T) {
 			}
 			for i, p := range tc.paused {
 				id := int64((i + 1) * 10)
-				if got := StoredChoiceNeedsArbitration(ChoiceOdea, &id, "openrouter", accounts, now); got != p {
+				if got := StoredChoiceNeedsArbitration(ChoiceOdea, &id, "openrouter", "", "", accounts, now); got != p {
 					t.Errorf("StoredChoiceNeedsArbitration(account=%d) = %v, want %v", id, got, p)
 				}
 			}

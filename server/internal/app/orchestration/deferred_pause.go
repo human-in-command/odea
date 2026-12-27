@@ -117,7 +117,7 @@ func (s *Service) retryPause(ctx context.Context, key string, entry *deferredEnt
 			continue
 		}
 		// Dated from this failure, it was written by an earlier retry.
-		if prev := domain.ReadAccountBackoff(acc.Capabilities); prev != nil && !prev.At.Before(entry.failedAt) {
+		if prev := domain.ReadAccountBackoff(acc.Capabilities, concerned.quotaOf(acc)); prev != nil && !prev.At.Before(entry.failedAt) {
 			continue
 		}
 		successes, overtaken := s.deferred.successesOf(&p.successLog)
@@ -128,9 +128,9 @@ func (s *Service) retryPause(ctx context.Context, key string, entry *deferredEnt
 			)
 			return nil
 		}
-		succeeded, err := s.accountSucceeded(ctx, successes, acc.ID, concerned.shared)
+		succeeded, err := s.accountSucceeded(ctx, successes, acc.ID, concerned.shared, concerned.quotaOf(acc))
 		if err == nil && !succeeded {
-			err = s.recordFreeAccountBackoffInTx(ctx, acc, concerned.shared, p.reason, p.minUntil, entry.failedAt)
+			err = s.recordFreeAccountBackoffInTx(ctx, acc, concerned.shared, concerned.quotaOf(acc), p.reason, p.minUntil, entry.failedAt)
 		}
 		failed = errors.Join(failed, err)
 	}
@@ -146,7 +146,7 @@ func (l *deferredList) newerThan(key string, failedAt time.Time) bool {
 
 // accountSucceeded reports whether one of the successes ran on the account. One that
 // does not say its account only answers a refusal that does not either.
-func (s *Service) accountSucceeded(ctx context.Context, successes []pauseSuccess, accountID int64, shared bool) (bool, error) {
+func (s *Service) accountSucceeded(ctx context.Context, successes []pauseSuccess, accountID int64, shared bool, quota string) (bool, error) {
 	for _, success := range successes {
 		act := success.act
 		if act == nil {
@@ -163,7 +163,7 @@ func (s *Service) accountSucceeded(ctx context.Context, successes []pauseSuccess
 		if err != nil {
 			return false, err
 		}
-		if (shared || !ran.shared) && ran.has(accountID) {
+		if (shared || !ran.shared) && ran.has(accountID) && (quota == "" || domain.KnownQuotaKey(ran.providerOf(accountID), ran.model) == quota) {
 			return true, nil
 		}
 	}

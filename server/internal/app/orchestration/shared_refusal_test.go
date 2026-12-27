@@ -90,7 +90,9 @@ func unnamedLaunch(state string) domain.Action {
 }
 
 func pausedAccounts(repo *refusalRepo, now time.Time) [2]bool {
-	paused := func(id int64) bool { return domain.ActiveAccountBackoff(repo.account(id).Capabilities, now) != nil }
+	paused := func(id int64) bool {
+		return domain.ActiveAccountBackoff(repo.account(id).Capabilities, nil, now) != nil
+	}
 	return [2]bool{paused(refusalAccountA), paused(refusalAccountB)}
 }
 

@@ -9,7 +9,7 @@ func TestStoredChoiceNeedsArbitration(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
 	paused := ToolAccount{ID: 1, Provider: "grok", Type: "api_key", BillingTier: BillingTierFree,
-		Capabilities: WriteAccountBackoff(nil, &AccountBackoff{N: 1, Until: now.Add(time.Hour), Reason: "usage limit reached"})}
+		Capabilities: WriteAccountBackoff(nil, "", &AccountBackoff{N: 1, Until: now.Add(time.Hour), Reason: "usage limit reached"})}
 	suspended := ToolAccount{ID: 2, Provider: "claude", Suspended: true}
 	healthy := ToolAccount{ID: 3, Provider: "codex"}
 	accounts := []ToolAccount{paused, suspended, healthy}
@@ -25,11 +25,11 @@ func TestStoredChoiceNeedsArbitration(t *testing.T) {
 		{"no provider known", ChoiceOdea, "", false},
 	}
 	for _, c := range cases {
-		if got := StoredChoiceNeedsArbitration(c.choice, nil, c.provider, accounts, now); got != c.want {
+		if got := StoredChoiceNeedsArbitration(c.choice, nil, c.provider, "", "", accounts, now); got != c.want {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}
-	if got := StoredChoiceNeedsArbitration(ChoiceOdea, nil, "grok", accounts, now.Add(2*time.Hour)); got {
+	if got := StoredChoiceNeedsArbitration(ChoiceOdea, nil, "grok", "", "", accounts, now.Add(2*time.Hour)); got {
 		t.Error("a pause that ended must not force a new arbitration")
 	}
 }

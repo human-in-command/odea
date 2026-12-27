@@ -32,7 +32,7 @@ func TestCreditFailoverIsJudgedByAccount(t *testing.T) {
 		{"exhausted", exhausted, creditAccountB},
 		{"free account paused", func(r *failoverStubWorkerRepo) {
 			r.quotas[1] = r.quotas[1][1:]
-			r.accounts[1][0].Capabilities = domain.WriteAccountBackoff(nil, &domain.AccountBackoff{N: 1, Until: now.Add(time.Hour), Reason: "usage limit reached"})
+			r.accounts[1][0].Capabilities = domain.WriteAccountBackoff(nil, "", &domain.AccountBackoff{N: 1, Until: now.Add(time.Hour), Reason: "usage limit reached"})
 		}, creditAccountB},
 		{"suspended", func(r *failoverStubWorkerRepo) {
 			r.accounts[1][0].Suspended, r.accounts[1][0].SwitchesSessionsSince = true, &since
@@ -67,7 +67,7 @@ func TestCreditFailoverIsJudgedByAccount(t *testing.T) {
 		}, 0},
 		{"both free accounts paused", func(r *failoverStubWorkerRepo) {
 			for i := range r.accounts[1][:2] {
-				r.accounts[1][i].Capabilities = domain.WriteAccountBackoff(nil, &domain.AccountBackoff{N: 1, Until: now.Add(time.Hour), Reason: "usage limit reached"})
+				r.accounts[1][i].Capabilities = domain.WriteAccountBackoff(nil, "", &domain.AccountBackoff{N: 1, Until: now.Add(time.Hour), Reason: "usage limit reached"})
 			}
 		}, 0},
 		{"A kept for manual use says nothing", func(r *failoverStubWorkerRepo) {

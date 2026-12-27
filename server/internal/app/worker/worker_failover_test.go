@@ -287,7 +287,7 @@ func (r *failoverStubWorkerRepo) FailOrphanAction(context.Context, int64, string
 func pauseSource(repo *failoverStubWorkerRepo, now time.Time, reason string) {
 	acc := &repo.accounts[1][0]
 	acc.BillingTier = domain.BillingTierFree
-	acc.Capabilities = domain.WriteAccountBackoff(nil, &domain.AccountBackoff{N: 1, Until: now.Add(30 * time.Minute), Reason: reason})
+	acc.Capabilities = domain.WriteAccountBackoff(nil, "", &domain.AccountBackoff{N: 1, Until: now.Add(30 * time.Minute), Reason: reason})
 	repo.quotas[1] = repo.quotas[1][1:]
 }
 

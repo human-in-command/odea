@@ -128,21 +128,23 @@ func IsSharedRefusalWindow(w QuotaWindow, refusals []SharedRefusal) bool {
 }
 
 // HasSharedPause reports whether the pause of an account comes from a shared refusal.
-func HasSharedPause(caps []byte) bool {
-	pause := ReadAccountBackoff(caps)
+func HasSharedPause(caps []byte, quota string) bool {
+	pause := ReadAccountBackoff(caps, quota)
 	return pause != nil && isRefusalAt(ReadSharedRefusals(caps), pause.At)
 }
 
 // LiftSharedRefusals removes from an account's capabilities the shared refusals a
-// reading taken at readAt answers, with the pause one of them left.
+// reading taken at readAt answers, with the pauses they left.
 func LiftSharedRefusals(caps []byte, readAt time.Time) []byte {
 	lifted := LiftableSharedRefusals(caps, readAt)
 	if len(lifted) == 0 {
 		return caps
 	}
 	kept := slices.DeleteFunc(ReadSharedRefusals(caps), func(r SharedRefusal) bool { return r.liftedBy(readAt) })
-	if pause := ReadAccountBackoff(caps); pause != nil && isRefusalAt(lifted, pause.At) {
-		caps = WriteAccountBackoff(caps, nil)
+	for _, quota := range PauseKeys(caps) {
+		if pause := ReadAccountBackoff(caps, quota); pause != nil && isRefusalAt(lifted, pause.At) {
+			caps = WriteAccountBackoff(caps, quota, nil)
+		}
 	}
 	return writeSharedRefusals(caps, kept)
 }

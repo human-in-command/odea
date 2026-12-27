@@ -187,10 +187,11 @@ func sortQuotaWindows(wins []quotaWindowItem, accountType, provider string) {
 	})
 }
 
-// quotaAllowanceItems adds to each quota its state and the pause of its account.
-func quotaAllowanceItems(resolved []domain.SubscriptionAllowance, backoff *domain.AccountBackoff) []quotaAllowanceItem {
+// quotaAllowanceItems adds to each quota its state and the pause that holds it.
+func quotaAllowanceItems(resolved []domain.SubscriptionAllowance, capsRaw []byte, now time.Time) []quotaAllowanceItem {
 	out := make([]quotaAllowanceItem, 0, len(resolved))
 	for _, a := range resolved {
+		backoff := domain.ActiveAccountBackoff(capsRaw, []string{a.QuotaKey}, now)
 		item := quotaAllowanceItem{
 			SubscriptionAllowance: a.ToAPIV3(),
 			State:                 domain.AllowanceStateOf(a, backoff != nil),
@@ -254,7 +255,7 @@ func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 			BillingTierOverride: acc.billingTierOverride,
 			Allowances:          acc.allowances,
 		}, domainWins, installations, now)
-		entry.Allowances = quotaAllowanceItems(resolved, domain.ActiveAccountBackoff(acc.capsRaw, now))
+		entry.Allowances = quotaAllowanceItems(resolved, acc.capsRaw, now)
 		entry.QuotaReadable = httpx.BuildQuotaReadableJSON(acc.caps, latestMeasured, now)
 		marks := accountMarksMap[id]
 		entry.ZDR = domain.ZDRMark(marks.ZDR.Wire())

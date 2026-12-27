@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -80,13 +81,23 @@ func hasAllCapabilities(have, req map[string]bool) bool {
 }
 
 func (a Arbiter) hasFlag(flags map[string]bool, m AvailableModel) bool {
-	if flags[m.DecisionKey()] {
+	return hasQuotaFlag(flags, m, "")
+}
+
+func hasQuotaFlag(flags map[string]bool, m AvailableModel, quota string) bool {
+	if flags[quotaFlagKey(m.DecisionKey(), quota)] {
 		return true
 	}
-	if m.ToolAccountID > 0 {
-		return flags[canonicalProvider(m.Account)] || flags[m.Account]
+	if m.ToolAccountID > 0 && flags[quotaFlagKey(canonicalProvider(m.Account), quota)] {
+		return true
 	}
-	return flags[m.Account]
+	return flags[quotaFlagKey(m.Account, quota)]
+}
+
+func (a Arbiter) quotaPaused(m AvailableModel) bool {
+	return len(a.QuotaPaused) > 0 && slices.ContainsFunc(holdingQuotas(a.scopesOf(m)), func(q string) bool {
+		return hasQuotaFlag(a.QuotaPaused, m, q)
+	})
 }
 
 func (a Arbiter) localUnavailableOf(m AvailableModel) string {
@@ -109,7 +120,7 @@ func (a Arbiter) zdrExcluded(m AvailableModel) bool {
 func (a Arbiter) keepsOut(m AvailableModel) bool {
 	return a.hasFlag(a.Suspended, m) || a.hasFlag(a.ManualOnly, m) || a.hasFlag(a.Unknown, m) ||
 		a.hasFlag(a.Supervised, m) || a.zdrExcluded(m) || a.localUnavailableOf(m) != "" ||
-		a.hasFlag(a.QuotaPaused, m)
+		a.quotaPaused(m)
 }
 
 func (a Arbiter) tierOf(m AvailableModel) BillingTier {

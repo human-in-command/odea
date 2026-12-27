@@ -47,8 +47,8 @@ func (s *Service) deferReport(actor domain.Actor, in OutOfCreditInput, receivedA
 // means the entry is settled: recorded, or no longer wanted.
 func (s *Service) retryReport(ctx context.Context, key string, entry *deferredEntry) error {
 	r := entry.report
-	_, err := s.recordOutOfCredit(ctx, r.actor, r.in, entry.failedAt, func(txCtx context.Context, acc domain.ToolAccount, shared bool, scope, win string) (bool, error) {
-		return s.reportStillHolds(txCtx, key, r, entry.failedAt, acc, shared, scope, win)
+	_, err := s.recordOutOfCredit(ctx, r.actor, r.in, entry.failedAt, func(txCtx context.Context, acc domain.ToolAccount, shared bool, scope, win, quota string) (bool, error) {
+		return s.reportStillHolds(txCtx, key, r, entry.failedAt, acc, shared, scope, win, quota)
 	})
 	if retriableWake(err) {
 		return err
@@ -69,7 +69,7 @@ func (s *Service) reportStillHolds(
 	receivedAt time.Time,
 	acc domain.ToolAccount,
 	shared bool,
-	scope, win string,
+	scope, win, quota string,
 ) (bool, error) {
 	quotas, err := s.stores.Quotas.ListQuotasByOwner(ctx, r.actor.UserID)
 	if err != nil {
@@ -89,6 +89,6 @@ func (s *Service) reportStillHolds(
 		s.deferredLogger().Warn("retry given up", slog.String("retry", key), slog.String("error", tooManySuccesses))
 		return false, nil
 	}
-	succeeded, err := s.accountSucceeded(ctx, successes, acc.ID, shared)
+	succeeded, err := s.accountSucceeded(ctx, successes, acc.ID, shared, quota)
 	return !succeeded, err
 }

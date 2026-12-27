@@ -35,7 +35,7 @@ func TestAccountBackoffWriteGolden(t *testing.T) {
 			continue
 		}
 		for _, st := range states {
-			got = append(got, testgolden.Stored(t, domain.WriteAccountBackoff([]byte(doc), st)))
+			got = append(got, testgolden.Stored(t, domain.WriteAccountBackoff([]byte(doc), "", st)))
 		}
 	}
 	testgolden.Assert(t, "account_backoff_written", got)

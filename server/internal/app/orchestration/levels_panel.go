@@ -220,7 +220,7 @@ func (b *arbitrationBoard) panelLevel(rank int) LevelsPanelLevel {
 		}
 	}
 	tiers := domain.BillingTiersOf(b.toolAccounts)
-	backoffs := activeBackoffsBySubscription(b.toolAccounts, b.now)
+	caps := capabilitiesBySubscription(b.toolAccounts)
 	for _, c := range b.candidates(rank, won) {
 		c.Pace = roundedPace(c.Pace)
 		subKey := domain.SubscriptionKey(c.ToolAccountID, c.Provider)
@@ -239,7 +239,8 @@ func (b *arbitrationBoard) panelLevel(rank int) LevelsPanelLevel {
 			Effort:         b.catalogEffort(c.Tool, c.ModelID),
 			BillingTier:    tier,
 		}
-		if bk, ok := backoffs[subKey]; ok {
+		scopes := domain.ScopesForModel(c.Tool, c.ModelID, c.Provider)
+		if bk := domain.ActiveAccountBackoff(caps[subKey], scopes, b.now); bk != nil {
 			t := bk.Until
 			cand.RetryAt = &t
 			cand.RetryAttempt = bk.N
@@ -250,8 +251,8 @@ func (b *arbitrationBoard) panelLevel(rank int) LevelsPanelLevel {
 	return out
 }
 
-func activeBackoffsBySubscription(accounts []domain.ToolAccount, now time.Time) map[string]domain.AccountBackoff {
-	out := make(map[string]domain.AccountBackoff)
+func capabilitiesBySubscription(accounts []domain.ToolAccount) map[string][]byte {
+	out := make(map[string][]byte)
 	countByProv := make(map[string]int)
 	for _, acc := range accounts {
 		if prov := strings.ToLower(strings.TrimSpace(acc.Provider)); prov != "" {
@@ -259,14 +260,10 @@ func activeBackoffsBySubscription(accounts []domain.ToolAccount, now time.Time) 
 		}
 	}
 	for _, acc := range accounts {
-		bk := domain.ActiveAccountBackoff(acc.Capabilities, now)
-		if bk == nil {
-			continue
-		}
-		out[domain.SubscriptionKey(acc.ID, acc.Provider)] = *bk
+		out[domain.SubscriptionKey(acc.ID, acc.Provider)] = acc.Capabilities
 		prov := strings.ToLower(strings.TrimSpace(acc.Provider))
 		if prov != "" && countByProv[prov] == 1 {
-			out[prov] = *bk
+			out[prov] = acc.Capabilities
 		}
 	}
 	return out
@@ -325,7 +322,6 @@ func (b *arbitrationBoard) panelAccounts(history []domain.QuotaWindow) []LevelsP
 		measuresByAcc[q.ToolAccountID] = append(measuresByAcc[q.ToolAccountID], q)
 	}
 	arbitrableSub, arbitrableProv := b.arbitrableSubscriptions()
-	backoffs := activeBackoffsBySubscription(b.toolAccounts, b.now)
 
 	var rows []rankedPanelAccount
 	seenID := make(map[int64]bool, len(b.toolAccounts))
@@ -338,7 +334,7 @@ func (b *arbitrationBoard) panelAccounts(history []domain.QuotaWindow) []LevelsP
 		if !ok {
 			continue
 		}
-		rows = append(rows, b.buildPanelAccountRow(acc, state, measuresByAcc[acc.ID], backoffs))
+		rows = append(rows, b.buildPanelAccountRow(acc, state, measuresByAcc[acc.ID]))
 	}
 
 	sort.SliceStable(rows, func(i, j int) bool {
@@ -406,7 +402,6 @@ func (b *arbitrationBoard) buildPanelAccountRow(
 	acc domain.ToolAccount,
 	state string,
 	measures []domain.QuotaWindow,
-	backoffs map[string]domain.AccountBackoff,
 ) rankedPanelAccount {
 	placeKey := b.placeKeyFor(acc)
 	scopes := b.panelScopes(acc, placeKey)
@@ -425,7 +420,7 @@ func (b *arbitrationBoard) buildPanelAccountRow(
 		place: b.arb.PlaceOf(placeKey, scopes, b.accounts),
 	}
 	row.Used, row.ResetsAt = longestWindow(b.quotasFor(acc), scopes, b.now)
-	if bk, ok := backoffs[domain.SubscriptionKey(acc.ID, acc.Provider)]; ok {
+	if bk := domain.ActiveAccountBackoff(acc.Capabilities, scopes, b.now); bk != nil {
 		t := bk.Until
 		row.RetryAt = &t
 		row.RetryAttempt = bk.N

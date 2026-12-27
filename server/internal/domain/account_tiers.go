@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -508,15 +509,28 @@ func LocalUnavailableOf(installations []Installation, accounts []ToolAccount, ac
 	return out
 }
 
-// QuotaPausedProviders reports free-tier subscriptions paused after a refusal.
+// QuotaPausedProviders reports free-tier subscriptions paused after a refusal, by quotaFlagKey.
 func QuotaPausedProviders(accounts []ToolAccount, now time.Time) map[string]bool {
 	out := make(map[string]bool)
+	quotas := make(map[string]bool)
+	for _, acc := range accounts {
+		for _, quota := range PauseKeys(acc.Capabilities) {
+			quotas[quota] = true
+		}
+	}
+	for quota := range quotas {
+		markQuotaPaused(out, accounts, quota, now)
+	}
+	return out
+}
+
+func markQuotaPaused(out map[string]bool, accounts []ToolAccount, quota string, now time.Time) {
 	pausedByProv := make(map[string]bool)
 	unpausedByProv := make(map[string]bool)
 	for _, acc := range accounts {
 		prov := canonicalProvider(acc.Provider)
-		if accountQuotaPaused(acc, now) {
-			out[SubscriptionKey(acc.ID, acc.Provider)] = true
+		if accountQuotaPaused(acc, []string{quota}, now) {
+			out[quotaFlagKey(SubscriptionKey(acc.ID, acc.Provider), quota)] = true
 			if prov != "" {
 				pausedByProv[prov] = true
 			}
@@ -526,24 +540,23 @@ func QuotaPausedProviders(accounts []ToolAccount, now time.Time) map[string]bool
 	}
 	for prov := range pausedByProv {
 		if !unpausedByProv[prov] {
-			out[prov] = true
+			out[quotaFlagKey(prov, quota)] = true
 		}
 	}
-	return out
 }
 
-// accountQuotaPaused reports whether a free-tier account is paused after a quota
-// refusal, or held by the launch that tries it.
-func accountQuotaPaused(acc ToolAccount, now time.Time) bool {
-	return EffectiveAccountBillingTier(acc) == BillingTierFree &&
-		(hasActiveQuotaBackoff(acc.Capabilities, now) || TrialHeld(acc.Capabilities, now))
+func quotaFlagKey(subscription, quota string) string {
+	if quota == "" {
+		return subscription
+	}
+	return subscription + "/" + quota
 }
 
-func hasActiveQuotaBackoff(capabilities []byte, now time.Time) bool {
-	st := ReadCapabilities(capabilities).Backoff
-	if st == nil {
+// accountQuotaPaused: paused after a refusal, or held by the launch that tries it.
+func accountQuotaPaused(acc ToolAccount, scopes []string, now time.Time) bool {
+	if EffectiveAccountBillingTier(acc) != BillingTierFree {
 		return false
 	}
-	until, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(st.Until))
-	return err == nil && now.Before(until)
+	return ActiveAccountBackoff(acc.Capabilities, scopes, now) != nil ||
+		slices.ContainsFunc(holdingQuotas(scopes), func(q string) bool { return TrialHeld(acc.Capabilities, q, now) })
 }

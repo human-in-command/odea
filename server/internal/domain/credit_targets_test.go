@@ -132,7 +132,7 @@ func TestCreditTargetsScopedExclusion(t *testing.T) {
 			{name: "account manual only", cause: UnavailableCauseExhausted, scopes: claudeScopes, mutate: func(a []ToolAccount) { a[0].ManualOnly = true }},
 			{name: "account quota paused", cause: UnavailableCauseExhausted, scopes: claudeScopes, mutate: func(a []ToolAccount) {
 				a[0].BillingTier = BillingTierFree
-				a[0].Capabilities = WriteAccountBackoff(nil, &AccountBackoff{N: 1, Until: now.Add(time.Hour)})
+				a[0].Capabilities = WriteAccountBackoff(nil, "", &AccountBackoff{N: 1, Until: now.Add(time.Hour)})
 			}},
 			{name: "account failing", cause: UnavailableCauseExhausted, scopes: claudeScopes, outcomes: failedLaunches(LaunchFailureThreshold, "google", googID, now)},
 			{name: "tried without model", cause: UnavailableCauseExhausted, scopes: claudeScopes, tried: []TriedAttempt{{Account: googID}}},

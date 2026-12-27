@@ -9,9 +9,8 @@ import (
 )
 
 // Unified failure -> retry_at cooldown management for free-tier accounts
-// (OpenRouter, OpenCode Zen, etc.). Failures advance capabilities.backoff;
-// once backoff.until passes, the next real launch candidate tries again and
-// a successful launch clears the backoff counter back to zero.
+// (OpenRouter, OpenCode Zen, etc.). A failure pauses the quota it spent, the whole
+// account when the model does not say; a successful launch clears the pause.
 
 func (s *Service) updateFreeAccountBackoffAfterAction(
 	ctx context.Context,
@@ -66,7 +65,7 @@ func (s *Service) recordFreeAccountFailureBackoff(
 	for _, acc := range concerned.free() {
 		own := pause
 		own.accountID = acc.ID
-		if err := s.recordFreeAccountBackoffInTx(ctx, acc, concerned.shared, reason, minUntil, now); err != nil {
+		if err := s.recordFreeAccountBackoffInTx(ctx, acc, concerned.shared, concerned.quotaOf(acc), reason, minUntil, now); err != nil {
 			s.deferPause(accountPauseKey(acc.ID), own, now, err)
 			continue
 		}
@@ -94,35 +93,31 @@ func (s *Service) clearFreeAccountBackoffOnSuccess(
 		return
 	}
 	for _, acc := range ran.free() {
-		if domain.ReadAccountBackoff(acc.Capabilities) == nil || (ran.shared && !domain.HasSharedPause(acc.Capabilities)) {
+		caps, lifted := domain.LiftPausesOnSuccess(acc.Capabilities, ran.quotaOf(acc), ran.shared, afterTurn, now.UTC())
+		if !lifted {
 			continue
 		}
-		if !afterTurn && domain.TrialUntil(acc.Capabilities, now.UTC()) != nil {
-			continue
-		}
-		if err := s.saveAccountCapabilities(ctx, acc, domain.WriteAccountBackoff(acc.Capabilities, nil)); err != nil {
+		if err := s.saveAccountCapabilities(ctx, acc, caps); err != nil {
 			s.deferredLogger().Warn("free account pause not lifted", "account_id", acc.ID, "provider", acc.Provider, "error", err)
 		}
 	}
 }
 
-// recordFreeAccountBackoffInTx persists an advanced retry_at backoff on a
-// BillingTierFree account. Non-free accounts are left untouched. shared: the failure
-// may be another account's.
+// shared: the failure may be another account's.
 func (s *Service) recordFreeAccountBackoffInTx(
 	ctx context.Context,
 	acc domain.ToolAccount,
 	shared bool,
-	reason string,
+	quota, reason string,
 	minUntil *time.Time,
 	now time.Time,
 ) error {
 	if domain.EffectiveAccountBillingTier(acc) != domain.BillingTierFree {
 		return nil
 	}
-	prev := domain.ReadAccountBackoff(acc.Capabilities)
+	prev := domain.ReadAccountBackoff(acc.Capabilities, quota)
 	next := domain.AdvanceAccountBackoff(prev, reason, now, minUntil)
-	updatedCaps := domain.WriteAccountBackoff(acc.Capabilities, &next)
+	updatedCaps := domain.WriteAccountBackoff(acc.Capabilities, quota, &next)
 	if shared {
 		updatedCaps = domain.MarkSharedRefusal(updatedCaps, domain.SharedRefusalOfPause(next))
 	}
@@ -130,7 +125,7 @@ func (s *Service) recordFreeAccountBackoffInTx(
 }
 
 // claimLaunchTrialInTx takes the single trial of a free account for a launch aimed at
-// it once its pause ended without a time the tool gave (domain/free_trial.go), in
+// it once a pause ended without a time the tool gave (domain/free_trial.go), in
 // the launch's own transaction. A launch that lost it to another is refused; one
 // that confirmed the exhausted account does not take it.
 func (s *Service) claimLaunchTrialInTx(txCtx context.Context, input launchCreationInput) error {
@@ -141,17 +136,19 @@ func (s *Service) claimLaunchTrialInTx(txCtx context.Context, input launchCreati
 		if acc.ID != *input.sel.AccountID {
 			continue
 		}
-		if domain.EffectiveAccountBillingTier(acc) != domain.BillingTierFree ||
-			domain.TrialOutcomeOf(acc.Capabilities, input.now) != domain.TrialClaimable {
+		if domain.EffectiveAccountBillingTier(acc) != domain.BillingTierFree {
 			return nil
 		}
 		until := input.now.Add(domain.TrialWindow)
-		claimed, err := s.stores.ToolAccounts.ClaimAccountTrial(txCtx, acc.ID, input.now, until)
-		if err != nil {
-			return err
-		}
-		if !claimed {
-			return domain.TrialRefusal(acc, until)
+		quota := domain.KnownQuotaKey(acc.Provider, input.sel.Model)
+		for _, paused := range domain.ClaimableTrials(acc.Capabilities, quota, input.now) {
+			claimed, err := s.stores.ToolAccounts.ClaimAccountTrial(txCtx, acc.ID, paused, input.now, until)
+			if err != nil {
+				return err
+			}
+			if !claimed {
+				return domain.TrialRefusal(acc, until)
+			}
 		}
 		return nil
 	}
