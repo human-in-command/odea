@@ -251,6 +251,8 @@ func appendForYouMainHandoff(row forYouMainScanRow, now time.Time, out *uiports.
 		SuccessorSessionID:    row.opt1,
 		SuccessorEnded:        row.b3,
 		SuccessorWorked:       row.b4,
+		ActionID:              row.id3,
+		AbandonCause:          derefText(row.s5),
 	}
 	dec := domain.EvaluateForYouHandoffCard(domain.ForYouHandoffFacts{
 		State:                 item.State,
@@ -474,6 +476,7 @@ const (
 const forYouUnseenHandoffsQuery = `
 		SELECT h.id, h.session_id, s.code, h.state, h.trigger_kind,
 		       h.reason, h.requested_at, h.abandoned_at, h.done_at, h.seen_at,
+		       COALESCE(h.action_id, 0) AS action_id, COALESCE(h.abandon_cause, '') AS abandon_cause,
 		       (s.ended_at IS NOT NULL) AS session_ended,
 		       CASE
 		           WHEN h.state = 'abandoned' AND s.ended_at IS NULL THEN EXISTS (

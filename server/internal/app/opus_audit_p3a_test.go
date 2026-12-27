@@ -537,7 +537,7 @@ func TestAutoHandoffAbandonedCountManualVsAutoPostgres(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateHandoff manual #%d: %v", i, err)
 		}
-		if ok, err := workerRepo.AbandonHandoff(ctx, hm.ID, "manual expired", clk.Now()); err != nil || !ok {
+		if ok, err := workerRepo.AbandonHandoff(ctx, hm.ID, domain.HandoffAbandonOther, "manual expired", clk.Now()); err != nil || !ok {
 			t.Fatalf("AbandonHandoff manual #%d: ok=%v err=%v", i, ok, err)
 		}
 	}
@@ -565,7 +565,7 @@ func TestAutoHandoffAbandonedCountManualVsAutoPostgres(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateHandoff auto #%d: %v", i, err)
 		}
-		if ok, err := workerRepo.AbandonHandoff(ctx, ha.ID, "auto expired", clk.Now()); err != nil || !ok {
+		if ok, err := workerRepo.AbandonHandoff(ctx, ha.ID, domain.HandoffAbandonOther, "auto expired", clk.Now()); err != nil || !ok {
 			t.Fatalf("AbandonHandoff auto #%d: ok=%v err=%v", i, ok, err)
 		}
 	}

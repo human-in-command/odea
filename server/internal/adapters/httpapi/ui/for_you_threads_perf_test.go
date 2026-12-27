@@ -32,6 +32,10 @@ func (s *stubForYouThreadsRepo) ListForYouSections(context.Context, int64, time.
 	return uiports.UIForYouSectionsData{}, nil
 }
 
+func (s *stubForYouThreadsRepo) ListForYouItemThreads(context.Context, int64, []int64, []int64) (map[int64]int64, map[int64]int64, map[int64]string, error) {
+	return nil, nil, nil, nil
+}
+
 func (s *stubForYouThreadsRepo) ListForYouHandoffMeta(context.Context, []int64) (map[int64]uiports.UIForYouHandoffMetaRow, error) {
 	return map[int64]uiports.UIForYouHandoffMetaRow{}, nil
 }

@@ -73,7 +73,7 @@ func (r *WorkerRepo) FailOrphanAction(ctx context.Context, actionID int64, expec
 	return tag.RowsAffected() > 0, nil
 }
 
-func (r *WorkerRepo) AbandonHandoffByLaunchAction(ctx context.Context, actionID int64, reason string, now time.Time) (int64, bool, error) {
+func (r *WorkerRepo) AbandonHandoffByLaunchAction(ctx context.Context, actionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (int64, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
 		handoffID   int64
@@ -85,10 +85,11 @@ func (r *WorkerRepo) AbandonHandoffByLaunchAction(ctx context.Context, actionID 
 		SET state = 'abandoned',
 		    abandoned_at = $1,
 		    due_at = NULL,
-		    reason = $2
+		    reason = $2,
+		    abandon_cause = $4
 		WHERE action_id = $3 AND state = 'launch'
 		RETURNING id, session_id, COALESCE(trigger_kind, 'manual')
-	`, now, reason, actionID).Scan(&handoffID, &sessionID, &triggerKind)
+	`, now, reason, actionID, string(cause)).Scan(&handoffID, &sessionID, &triggerKind)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return 0, false, nil
@@ -151,7 +152,7 @@ func (r *WorkerRepo) ListActiveHandoffs(ctx context.Context) ([]workerports.Acti
 	return out, rows.Err()
 }
 
-func (r *WorkerRepo) AbandonHandoff(ctx context.Context, handoffID int64, reason string, now time.Time) (bool, error) {
+func (r *WorkerRepo) AbandonHandoff(ctx context.Context, handoffID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
 		sessionID   int64
@@ -162,10 +163,11 @@ func (r *WorkerRepo) AbandonHandoff(ctx context.Context, handoffID int64, reason
 		SET state = 'abandoned',
 		    abandoned_at = $1,
 		    due_at = NULL,
-		    reason = $2
+		    reason = $2,
+		    abandon_cause = $4
 		WHERE id = $3 AND state IN ('handoff_note', 'launch')
 		RETURNING session_id, COALESCE(trigger_kind, 'manual')
-	`, now, reason, handoffID).Scan(&sessionID, &triggerKind)
+	`, now, reason, handoffID, string(cause)).Scan(&sessionID, &triggerKind)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, nil
@@ -183,7 +185,7 @@ func (r *WorkerRepo) AbandonHandoff(ctx context.Context, handoffID int64, reason
 // SilentlyCancelHandoff transitions a pending handoff_note handoff on an
 // already-ended session to abandoned with seen_at set, without running the
 // automatic handoff circuit breaker or alerting the operator.
-func (r *WorkerRepo) SilentlyCancelHandoff(ctx context.Context, handoffID int64, reason string, now time.Time) (bool, error) {
+func (r *WorkerRepo) SilentlyCancelHandoff(ctx context.Context, handoffID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	tag, err := q.Exec(ctx, `
 		UPDATE handoffs
@@ -191,11 +193,12 @@ func (r *WorkerRepo) SilentlyCancelHandoff(ctx context.Context, handoffID int64,
 		    abandoned_at = COALESCE(abandoned_at, $1),
 		    seen_at = COALESCE(seen_at, $1),
 		    due_at = NULL,
-		    reason = COALESCE(reason, $2)
+		    reason = COALESCE(reason, $2),
+		    abandon_cause = COALESCE(abandon_cause, $4)
 		WHERE id = $3
 		  AND state = 'handoff_note'
 		  AND successor_session_id IS NULL
-	`, now, reason, handoffID)
+	`, now, reason, handoffID, string(cause))
 	if err != nil {
 		return false, fmt.Errorf("silently cancel handoff %d: %w", handoffID, err)
 	}

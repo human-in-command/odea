@@ -39,11 +39,11 @@ func (w *endWritersWorkerRepoStub) ListActiveHandoffs(_ context.Context) ([]work
 	return nil, nil
 }
 
-func (w *endWritersWorkerRepoStub) AbandonHandoff(_ context.Context, _ int64, _ string, _ time.Time) (bool, error) {
+func (w *endWritersWorkerRepoStub) AbandonHandoff(_ context.Context, _ int64, _ domain.HandoffAbandonCause, _ string, _ time.Time) (bool, error) {
 	return false, nil
 }
 
-func (w *endWritersWorkerRepoStub) SilentlyCancelHandoff(_ context.Context, _ int64, _ string, _ time.Time) (bool, error) {
+func (w *endWritersWorkerRepoStub) SilentlyCancelHandoff(_ context.Context, _ int64, _ domain.HandoffAbandonCause, _ string, _ time.Time) (bool, error) {
 	return false, nil
 }
 

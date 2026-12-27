@@ -239,7 +239,7 @@ func TestAutoHandoffBreakerCreatesVisibleIncidentPostgres(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateHandoff auto #%d: %v", i, err)
 		}
-		if ok, err := workerRepo.AbandonHandoff(ctx, ha.ID, "auto expired", clk.Now()); err != nil || !ok {
+		if ok, err := workerRepo.AbandonHandoff(ctx, ha.ID, domain.HandoffAbandonOther, "auto expired", clk.Now()); err != nil || !ok {
 			t.Fatalf("AbandonHandoff auto #%d: ok=%v err=%v", i, ok, err)
 		}
 	}
@@ -295,7 +295,7 @@ func TestAutoHandoffBreakerCreatesVisibleIncidentPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateHandoff extra: %v", err)
 	}
-	if ok, err := workerRepo.AbandonHandoff(ctx, haExtra.ID, "auto expired again", clk.Now()); err != nil || !ok {
+	if ok, err := workerRepo.AbandonHandoff(ctx, haExtra.ID, domain.HandoffAbandonOther, "auto expired again", clk.Now()); err != nil || !ok {
 		t.Fatalf("AbandonHandoff extra: ok=%v err=%v", ok, err)
 	}
 	incidentsAfter, err := incRepo.ListIncidents(ctx, domain.IncidentFilter{

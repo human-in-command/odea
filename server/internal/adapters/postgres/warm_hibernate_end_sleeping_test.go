@@ -7,6 +7,7 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/domain"
 )
 
 // Ending a sleeping session cancels its sleep before the session is closed: the
@@ -61,7 +62,7 @@ func TestAbandonHibernatedHandoffCancelsTheSleep(t *testing.T) {
 	}
 
 	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
-	moved, err := repo.AbandonHibernatedHandoff(ctx, sessID, "sleep cancelled by operator", now)
+	moved, err := repo.AbandonHibernatedHandoff(ctx, sessID, domain.HandoffAbandonSleepCancelled, "sleep cancelled by operator", now)
 	if err != nil {
 		t.Fatalf("AbandonHibernatedHandoff: %v", err)
 	}
@@ -112,7 +113,7 @@ func TestAbandonHibernatedHandoffCancelsTheSleep(t *testing.T) {
 
 	// A wake-up that claimed the row, or a second end, moves nothing: the gesture
 	// must not claim a success it did not get.
-	moved, err = repo.AbandonHibernatedHandoff(ctx, sessID, "again", now)
+	moved, err = repo.AbandonHibernatedHandoff(ctx, sessID, domain.HandoffAbandonOther, "again", now)
 	if err != nil {
 		t.Fatalf("AbandonHibernatedHandoff (second time): %v", err)
 	}

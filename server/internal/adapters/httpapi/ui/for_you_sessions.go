@@ -21,6 +21,7 @@ const (
 // used.
 type ForYouCompactionJSON struct {
 	httpx.ForYouSpaces
+	httpx.ForYouItemContext
 	Handle      string                   `json:"handle"`
 	HumanLine   *string                  `json:"human_line"`
 	ID          int64                    `json:"id"`

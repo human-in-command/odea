@@ -29,5 +29,5 @@ type WarmHibernateCancellationRepository interface {
 	// AbandonHibernatedHandoff cancels a sleep: the handoff becomes abandoned with
 	// the reason it was given, its note stays readable, and no later message wakes
 	// the session. It reports false when there was no sleep to cancel.
-	AbandonHibernatedHandoff(ctx context.Context, sessionID int64, reason string, now time.Time) (bool, error)
+	AbandonHibernatedHandoff(ctx context.Context, sessionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error)
 }

@@ -274,11 +274,11 @@ func (r *lot1aOrchRepo) GetSessionHandoffMetadata(context.Context, int64) (strin
 	return "", "", nil, nil
 }
 
-func (r *lot1aOrchRepo) AbandonHandoff(context.Context, int64, string, time.Time) (bool, error) {
+func (r *lot1aOrchRepo) AbandonHandoff(context.Context, int64, domain.HandoffAbandonCause, string, time.Time) (bool, error) {
 	return false, nil
 }
 
-func (r *lot1aOrchRepo) SilentlyCancelPendingHandoffNotes(context.Context, int64, string, time.Time) (int64, error) {
+func (r *lot1aOrchRepo) SilentlyCancelPendingHandoffNotes(context.Context, int64, domain.HandoffAbandonCause, string, time.Time) (int64, error) {
 	return 0, nil
 }
 
@@ -343,7 +343,7 @@ func (r *lot1aOrchRepo) HibernatedHandoffExists(_ context.Context, sessionID int
 	return ok && h.State == domain.HandoffStateHibernated, nil
 }
 
-func (r *lot1aOrchRepo) AbandonHibernatedHandoff(_ context.Context, sessionID int64, reason string, now time.Time) (bool, error) {
+func (r *lot1aOrchRepo) AbandonHibernatedHandoff(_ context.Context, sessionID int64, _ domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
 	h, ok := r.handoffs[sessionID]
 	if !ok || h.State != domain.HandoffStateHibernated {
 		return false, nil

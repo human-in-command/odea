@@ -99,6 +99,7 @@ func (h *Handler) BuildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 		h.loadForYouDatabaseSections(ctx, actor, now, &s, timer)
 	}
 	h.applyForYouSpaces(ctx, actor.UserID, &s)
+	h.applyForYouItemContext(ctx, actor.UserID, &s)
 	timer.Mark("spaces")
 	return h.forYouPayload(ctx, actor, data, &s)
 }
@@ -204,10 +205,10 @@ func (h *Handler) applyForYouThreadSpaces(ctx context.Context, userID int64, s *
 		add(q.ThreadID)
 	}
 	for _, i := range s.pendingInvites {
-		add(i.ThreadID)
+		add(i.ThreadOrZero())
 	}
 	for _, p := range s.gatewayProposals {
-		add(p.ThreadID)
+		add(p.ThreadOrZero())
 	}
 	for _, i := range s.documents {
 		add(i.ThreadID)
@@ -216,7 +217,7 @@ func (h *Handler) applyForYouThreadSpaces(ctx context.Context, userID int64, s *
 		add(i.ThreadID)
 	}
 	for _, jr := range s.joinRequests {
-		add(jr.ThreadID)
+		add(jr.ThreadOrZero())
 	}
 	contexts := map[int64]httpx.ThreadContext{}
 	if len(ids) > 0 {
@@ -254,24 +255,30 @@ func applyDeckThreadProjectsAndColors(
 		}
 		pCopy := append([]string(nil), projects...)
 		items[i].ContextProjects = &pCopy
-		islandKey := domain.ProjectIslandKey(domain.ProjectIndexRepo{DisplayName: projects[0]})
-		slotKey := islandKey
-		if slotKey == "" {
-			slotKey = projects[0]
-		}
-		slot := domain.RepoColorSlotFromKey(slotKey)
-		if s, ok := repoSlots[islandKey]; ok {
-			slot = s
-		} else if s, ok := repoSlots[projects[0]]; ok {
-			slot = s
-		}
+		slot, hex := projectSlotAndHex(projects[0], repoSlots, repoColors)
 		items[i].ColorSlot = &slot
-		if hex, ok := repoColors[islandKey]; ok && hex != "" {
-			items[i].ColorHex = hex
-		} else if hex, ok := repoColors[projects[0]]; ok && hex != "" {
+		if hex != "" {
 			items[i].ColorHex = hex
 		}
 	}
+}
+
+func projectSlotAndHex(name string, repoSlots map[string]int, repoColors map[string]string) (int, string) {
+	key := domain.ProjectIslandKey(domain.ProjectIndexRepo{DisplayName: name})
+	slotKey := key
+	if slotKey == "" {
+		slotKey = name
+	}
+	slot := domain.RepoColorSlotFromKey(slotKey)
+	if s, ok := repoSlots[key]; ok {
+		slot = s
+	} else if s, ok := repoSlots[name]; ok {
+		slot = s
+	}
+	if hex := repoColors[key]; hex != "" {
+		return slot, hex
+	}
+	return slot, repoColors[name]
 }
 
 func (h *Handler) applyForYouSessionSpaces(ctx context.Context, userID int64, s *forYouSections) {

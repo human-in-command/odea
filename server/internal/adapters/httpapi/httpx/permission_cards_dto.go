@@ -15,6 +15,7 @@ import (
 // PermissionRequestCard is an open permission request of a session.
 type PermissionRequestCard struct {
 	*ForYouSpaces
+	ForYouItemContext
 	AgentType        *string  `json:"agent_type"`
 	Command          string   `json:"command"`
 	CommandTruncated bool     `json:"command_truncated"`
@@ -44,6 +45,7 @@ type PermissionRequestCard struct {
 // action (source "action") or read from live activity (source "activity").
 type PermissionWaitCard struct {
 	*ForYouSpaces
+	ForYouItemContext
 	AgentType   *string          `json:"agent_type"`
 	Description *string          `json:"description"`
 	Handle      string           `json:"handle"`

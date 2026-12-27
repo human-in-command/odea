@@ -14,6 +14,7 @@ import (
 // repository, session_code, and session_role serialize as null when unset.
 type ForYouJoinRequestJSON struct {
 	httpx.ForYouSpaces
+	httpx.ForYouItemContext
 	Agent            string  `json:"agent"`
 	AgentType        string  `json:"agent_type"`
 	External         bool    `json:"external,omitempty"`
@@ -26,12 +27,10 @@ type ForYouJoinRequestJSON struct {
 	RequestedOn      string  `json:"requested_on"`
 	SessionCode      *string `json:"session_code"`
 	SessionRole      *string `json:"session_role"`
-	ThreadID         int64   `json:"thread_id"`
-	ThreadSubject    string  `json:"thread_subject"`
 	Who              string  `json:"who"`
 }
 
-func (j *ForYouJoinRequestJSON) SpacedThreadID() int64 { return j.ThreadID }
+func (j *ForYouJoinRequestJSON) SpacedThreadID() int64 { return j.ThreadOrZero() }
 
 // LoadForYouJoinRequests reads unresolved join requests surfaced in For You.
 func (h *Handler) LoadForYouJoinRequests(ctx context.Context, userID int64, now time.Time) []ForYouJoinRequestJSON {
@@ -120,20 +119,19 @@ func buildForYouJoinRequest(
 		repoOut = &repo
 	}
 	return ForYouJoinRequestJSON{
-		Agent:            agentOut,
-		AgentType:        httpx.FormatAgentTypeV3(r.AgentType),
-		External:         !own,
-		ID:               r.ID,
-		OwnerDisplayName: ownerDisp,
-		PublicNameSource: pubSrc,
-		Reason:           r.Reason,
-		Ref:              ref,
-		Repository:       repoOut,
-		RequestedOn:      r.CreatedAt.UTC().Format(time.RFC3339Nano),
-		SessionCode:      sCodeOut,
-		SessionRole:      r.SessionRole,
-		ThreadID:         r.ThreadID,
-		ThreadSubject:    r.Subject,
-		Who:              who,
+		Agent:             agentOut,
+		AgentType:         httpx.FormatAgentTypeV3(r.AgentType),
+		External:          !own,
+		ID:                r.ID,
+		OwnerDisplayName:  ownerDisp,
+		PublicNameSource:  pubSrc,
+		Reason:            r.Reason,
+		Ref:               ref,
+		Repository:        repoOut,
+		RequestedOn:       r.CreatedAt.UTC().Format(time.RFC3339Nano),
+		SessionCode:       sCodeOut,
+		SessionRole:       r.SessionRole,
+		ForYouItemContext: httpx.ThreadItemContext(r.ThreadID, r.Subject),
+		Who:               who,
 	}
 }

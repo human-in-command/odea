@@ -15,19 +15,23 @@ import (
 // the former map encoder used.
 type forYouHandoffJSON struct {
 	httpx.ForYouSpaces
-	AbandonedAt *string               `json:"abandoned_at"`
-	DoneAt      *string               `json:"done_at"`
-	Feedback    string                `json:"feedback"`
-	ID          int64                 `json:"id"`
-	Previous    forYouSessionRef      `json:"previous"`
-	Reason      string                `json:"reason"`
-	RequestedAt string                `json:"requested_at"`
-	Requester   string                `json:"requester"`
-	SessionCode string                `json:"session_code"`
-	SessionID   int64                 `json:"session_id"`
-	State       domain.HandoffState   `json:"state"`
-	Successor   *forYouSessionRef     `json:"successor"`
-	TriggerKind domain.HandoffTrigger `json:"trigger_kind"`
+	httpx.ForYouItemContext
+	AbandonCause *domain.HandoffAbandonCause `json:"abandon_cause"`
+	AbandonedAt  *string                     `json:"abandoned_at"`
+	DoneAt       *string                     `json:"done_at"`
+	Feedback     string                      `json:"feedback"`
+	ID           int64                       `json:"id"`
+	Previous     forYouSessionRef            `json:"previous"`
+	Reason       string                      `json:"reason"`
+	RequestedAt  string                      `json:"requested_at"`
+	Requester    string                      `json:"requester"`
+	SessionCode  string                      `json:"session_code"`
+	SessionID    int64                       `json:"session_id"`
+	State        domain.HandoffState         `json:"state"`
+	Successor    *forYouSessionRef           `json:"successor"`
+	TriggerKind  domain.HandoffTrigger       `json:"trigger_kind"`
+
+	actionID int64
 }
 
 // forYouSessionRef names a session in a handoff card.
@@ -76,6 +80,11 @@ func handoffCardOf(h uiports.UIUnseenHandoff, hm uiports.UIForYouHandoffMetaRow)
 	if h.State == "done" {
 		card.Feedback = "silent"
 	}
+	if h.State == domain.HandoffStateAbandoned {
+		cause := domain.HandoffAbandonCauseOf(h.AbandonCause)
+		card.AbandonCause = &cause
+	}
+	card.actionID = h.ActionID
 	if hm.SuccID != nil {
 		card.Successor = &forYouSessionRef{Code: hm.SuccCode, ID: *hm.SuccID, Name: hm.SuccName}
 	}

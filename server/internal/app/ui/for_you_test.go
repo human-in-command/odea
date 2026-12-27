@@ -20,6 +20,10 @@ type stubUIForYouSectionsRepo struct {
 func (s *stubUIForYouSectionsRepo) ListForYouSections(context.Context, int64, time.Time, time.Time) (uiports.UIForYouSectionsData, error) {
 	return s.sections, nil
 }
+func (s *stubUIForYouSectionsRepo) ListForYouItemThreads(context.Context, int64, []int64, []int64) (map[int64]int64, map[int64]int64, map[int64]string, error) {
+	return nil, nil, nil, nil
+}
+
 func (s *stubUIForYouSectionsRepo) ListForYouHandoffMeta(context.Context, []int64) (map[int64]uiports.UIForYouHandoffMetaRow, error) {
 	return s.handoffMeta, nil
 }

@@ -119,7 +119,7 @@ const forYouMainEnrollmentSQL = `
 const forYouMainHandoffSQL = `
 		SELECT 'handoff'::text AS section,
 		       row_number() OVER (ORDER BY ho_src.requested_at DESC) AS ord,
-		       ho_src.id AS id1, ho_src.session_id AS id2, 0::bigint AS id3, 0::bigint AS id4,
+		       ho_src.id AS id1, ho_src.session_id AS id2, ho_src.action_id AS id3, 0::bigint AS id4,
 		       ho_src.successor_session_id AS opt1,
 		       NULL::integer AS i1, NULL::integer AS i2, NULL::integer AS i3,
 		       ho_src.session_ended AS b1, ho_src.later_handoff_succeeded AS b2,
@@ -127,7 +127,7 @@ const forYouMainHandoffSQL = `
 		       ho_src.requested_at AS ts1, ho_src.abandoned_at AS ts2, ho_src.done_at AS ts3,
 		       ho_src.seen_at AS ts4, NULL::timestamptz AS ts5,
 		       ho_src.code AS s1, ho_src.state AS s2, ho_src.trigger_kind AS s3, ho_src.reason AS s4,
-		       NULL::text AS s5, NULL::text AS s6, NULL::text AS s7, NULL::text AS s8,
+		       ho_src.abandon_cause AS s5, NULL::text AS s6, NULL::text AS s7, NULL::text AS s8,
 		       NULL::text AS s9, NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13,
 		       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1
 		FROM (

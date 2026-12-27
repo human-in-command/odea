@@ -29,6 +29,7 @@ type forYouDisconnectionJSON struct {
 // agent it targets.
 type forYouAgentInviteJSON struct {
 	httpx.ForYouSpaces
+	httpx.ForYouItemContext
 	CreatedAt         string `json:"created_at"`
 	ID                int64  `json:"id"`
 	Reason            string `json:"reason"`
@@ -39,16 +40,15 @@ type forYouAgentInviteJSON struct {
 	TargetSessionID   *int64 `json:"target_session_id"`
 	TeamID            int64  `json:"team_id"`
 	TeamName          string `json:"team_name"`
-	ThreadID          int64  `json:"thread_id"`
-	ThreadSubject     string `json:"thread_subject"`
 }
 
-func (i *forYouAgentInviteJSON) SpacedThreadID() int64 { return i.ThreadID }
+func (i *forYouAgentInviteJSON) SpacedThreadID() int64 { return i.ThreadOrZero() }
 
 // forYouGatewayProposalJSON is a guest gateway proposal waiting for an
 // operator's decision.
 type forYouGatewayProposalJSON struct {
 	httpx.ForYouSpaces
+	httpx.ForYouItemContext
 	Action          string `json:"action"`
 	CreatedAt       string `json:"created_at"`
 	DurationH       int    `json:"duration_h"`
@@ -59,11 +59,9 @@ type forYouGatewayProposalJSON struct {
 	ReadUpTo        *int64 `json:"read_up_to"`
 	RequesterHandle string `json:"requester_handle"`
 	TargetGatewayID *int64 `json:"target_gateway_id"`
-	ThreadID        int64  `json:"thread_id"`
-	ThreadSubject   string `json:"thread_subject"`
 }
 
-func (p *forYouGatewayProposalJSON) SpacedThreadID() int64 { return p.ThreadID }
+func (p *forYouGatewayProposalJSON) SpacedThreadID() int64 { return p.ThreadOrZero() }
 
 // mapForYouDisconnections maps the disconnected tools of the viewer's machines.
 func mapForYouDisconnections(rows []uiports.UIForYouDisconnectionRow) []forYouDisconnectionJSON {
@@ -99,8 +97,7 @@ func mapForYouAgentInvites(rows []uiports.UIForYouAgentInviteRow) []forYouAgentI
 			TargetSessionID:   row.TargetSessionID,
 			TeamID:            row.TeamID,
 			TeamName:          row.TeamName,
-			ThreadID:          row.ThreadID,
-			ThreadSubject:     row.ThreadSubject,
+			ForYouItemContext: httpx.ThreadItemContext(row.ThreadID, row.ThreadSubject),
 		})
 	}
 	return out
@@ -111,18 +108,17 @@ func mapForYouGatewayProposals(rows []uiports.UIForYouGatewayProposalRow) []forY
 	out := make([]forYouGatewayProposalJSON, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, forYouGatewayProposalJSON{
-			Action:          domain.GatewayProposal{Action: row.Action}.NormalizedAction(),
-			CreatedAt:       row.CreatedAt.UTC().Format(time.RFC3339Nano),
-			DurationH:       row.DurationH,
-			HistoryScope:    domain.GatewayProposal{IncludeHistory: row.IncludeHistory}.HistoryScope(),
-			ID:              row.ID,
-			Name:            row.Name,
-			Permissions:     domain.GatewayProposal{Permissions: row.Permissions}.NormalizedPermissions(),
-			ReadUpTo:        row.ReadUpTo,
-			RequesterHandle: row.RequesterHandle,
-			TargetGatewayID: row.TargetGatewayID,
-			ThreadID:        row.ThreadID,
-			ThreadSubject:   row.ThreadSubject,
+			Action:            domain.GatewayProposal{Action: row.Action}.NormalizedAction(),
+			CreatedAt:         row.CreatedAt.UTC().Format(time.RFC3339Nano),
+			DurationH:         row.DurationH,
+			HistoryScope:      domain.GatewayProposal{IncludeHistory: row.IncludeHistory}.HistoryScope(),
+			ID:                row.ID,
+			Name:              row.Name,
+			Permissions:       domain.GatewayProposal{Permissions: row.Permissions}.NormalizedPermissions(),
+			ReadUpTo:          row.ReadUpTo,
+			RequesterHandle:   row.RequesterHandle,
+			TargetGatewayID:   row.TargetGatewayID,
+			ForYouItemContext: httpx.ThreadItemContext(row.ThreadID, row.ThreadSubject),
 		})
 	}
 	return out

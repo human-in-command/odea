@@ -42,7 +42,7 @@ func formerPermissionRequestCard(row PermissionRow) map[string]any {
 	if row.Since != nil && !row.Since.IsZero() {
 		sinceVal = *row.Since
 	}
-	return map[string]any{
+	return withItemContextNulls(map[string]any{
 		"id": row.ID, "request_id": row.RequestID, "type": "permission_request", "kind": row.Kind,
 		"session_id": row.SessionID, "handle": row.Handle, "agent_type": nullableString(row.AgentType),
 		"repo": nullableString(row.Repo), "machine": row.Machine, "session_code": row.SessionCode,
@@ -52,17 +52,17 @@ func formerPermissionRequestCard(row PermissionRow) map[string]any {
 		"options": normalizePermissionOptions(row.OptionsRaw), "state": row.State,
 		"since":      sinceVal.UTC().Format(time.RFC3339Nano),
 		"expires_on": nullableTime(row.ExpiresOn), "requested_on": row.CreatedAt.UTC().Format(time.RFC3339Nano),
-	}
+	})
 }
 
 func formerPermissionWaitCard(c uiports.PermissionWaitCard, source string) map[string]any {
-	card := map[string]any{
+	card := withItemContextNulls(map[string]any{
 		"type": domain.ActionTypePermissionWait, "source": source, "session_id": c.SessionID,
 		"handle": c.Handle, "agent_type": nullableString(c.AgentType), "repo": nullableString(c.Repo),
 		"machine": c.Machine, "session_code": c.SessionCode, "session_role": nullableString(c.SessionRole),
 		"since": c.Key, "tool": nullableString(c.Tool), "description": nullableString(c.Description),
 		"instruction": permissionWaitInstruction, "seen": c.Seen,
-	}
+	})
 	if source == "action" {
 		card["id"] = c.ID
 		card["requested_on"] = c.RequestedAt.UTC().Format(time.RFC3339Nano)

@@ -374,7 +374,7 @@ func (s *Service) endSleepingSession(ctx context.Context, in sleepingEndInput, n
 	var moved bool
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var aErr error
-		moved, aErr = s.stores.WarmHibernateCancel.AbandonHibernatedHandoff(txCtx, in.SessionID, in.CancelReason, now)
+		moved, aErr = s.stores.WarmHibernateCancel.AbandonHibernatedHandoff(txCtx, in.SessionID, domain.HandoffAbandonSleepCancelled, in.CancelReason, now)
 		if aErr != nil {
 			return aErr
 		}
@@ -504,7 +504,7 @@ func (s *Service) queueTerminateActionInTx(txCtx context.Context, actor domain.A
 	// the sweeper never emits a "remains in place" alert while the host
 	// connector is terminating the session. Hibernated handoffs are left
 	// untouched.
-	if _, txErr = s.stores.Handoffs.SilentlyCancelPendingHandoffNotes(txCtx, sess.ID, "session terminated", now); txErr != nil {
+	if _, txErr = s.stores.Handoffs.SilentlyCancelPendingHandoffNotes(txCtx, sess.ID, domain.HandoffAbandonSessionEnded, "session terminated", now); txErr != nil {
 		return domain.Action{}, txErr
 	}
 	if s.stores.AutoHandoffNotices != nil {

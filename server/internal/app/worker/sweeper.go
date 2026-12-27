@@ -412,7 +412,7 @@ func (s *Service) settleOrphanLaunch(ctx context.Context, act workerports.Orphan
 			return err
 		}
 	}
-	_, _, err := s.stores.HandoffActionSweep.AbandonHandoffByLaunchAction(ctx, act.ID, "Successor launch expired: "+reason, now)
+	_, _, err := s.stores.HandoffActionSweep.AbandonHandoffByLaunchAction(ctx, act.ID, domain.HandoffAbandonLaunchFailed, "Successor launch expired: "+reason, now)
 	return err
 }
 

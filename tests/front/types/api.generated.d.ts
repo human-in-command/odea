@@ -6026,6 +6026,9 @@ export interface DomainGuideTool {
   doc_url: string;
 }
 
+/** Go: odea/server/internal/domain.HandoffAbandonCause */
+export type DomainHandoffAbandonCause = 'launch_failed' | 'launch_refused' | 'note_expired' | 'other' | 'session_ended' | 'sleep_cancelled' | 'successor_not_declared';
+
 /** Go: odea/server/internal/domain.HandoffDetail */
 export interface DomainHandoffDetail {
   account_switch?: boolean;
@@ -7095,6 +7098,11 @@ export interface ExternalServiceJSON {
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ForYouProjectAlertJSON */
 export interface ForYouProjectAlertJSON {
+  color_hex: string | null;
+  color_slot: number | null;
+  project_name: string | null;
+  thread_id: number | null;
+  thread_subject: string | null;
   id: number;
   repository_id: number;
   repository_key: string;
@@ -7116,6 +7124,11 @@ export interface ForYouProjectAlertJSON {
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ForYouUnapprovedRepoJSON */
 export interface ForYouUnapprovedRepoJSON {
+  color_hex: string | null;
+  color_slot: number | null;
+  project_name: string | null;
+  thread_id: number | null;
+  thread_subject: string | null;
   all_spaces: boolean;
   key: string;
   machine: string;
@@ -8816,6 +8829,11 @@ export interface UiFileDocumentsResponseJSON {
 export interface UiForYouAgentInviteJSON {
   all_spaces: boolean;
   spaces: string[] | null;
+  color_hex: string | null;
+  color_slot: number | null;
+  project_name: string | null;
+  thread_id: number | null;
+  thread_subject: string | null;
   created_at: string;
   id: number;
   reason: string;
@@ -8826,14 +8844,17 @@ export interface UiForYouAgentInviteJSON {
   target_session_id: number | null;
   team_id: number;
   team_name: string;
-  thread_id: number;
-  thread_subject: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouCompactionJSON */
 export interface UiForYouCompactionJSON {
   all_spaces: boolean;
   spaces: string[] | null;
+  color_hex: string | null;
+  color_slot: number | null;
+  project_name: string | null;
+  thread_id: number | null;
+  thread_subject: string | null;
   handle: string;
   human_line: string | null;
   id: number;
@@ -8908,6 +8929,11 @@ export interface UiForYouFactorChangeJSON {
 export interface UiForYouGatewayProposalJSON {
   all_spaces: boolean;
   spaces: string[] | null;
+  color_hex: string | null;
+  color_slot: number | null;
+  project_name: string | null;
+  thread_id: number | null;
+  thread_subject: string | null;
   action: string;
   created_at: string;
   duration_h: number;
@@ -8918,14 +8944,18 @@ export interface UiForYouGatewayProposalJSON {
   read_up_to: number | null;
   requester_handle: string;
   target_gateway_id: number | null;
-  thread_id: number;
-  thread_subject: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.forYouHandoffJSON */
 export interface UiForYouHandoffJSON {
   all_spaces: boolean;
   spaces: string[] | null;
+  color_hex: string | null;
+  color_slot: number | null;
+  project_name: string | null;
+  thread_id: number | null;
+  thread_subject: string | null;
+  abandon_cause: DomainHandoffAbandonCause | null;
   abandoned_at: string | null;
   done_at: string | null;
   feedback: string;
@@ -9048,6 +9078,11 @@ export interface UiForYouHistoryPayloadJSON {
 export interface UiForYouJoinRequestJSON {
   all_spaces: boolean;
   spaces: string[] | null;
+  color_hex: string | null;
+  color_slot: number | null;
+  project_name: string | null;
+  thread_id: number | null;
+  thread_subject: string | null;
   agent: string;
   agent_type: string;
   external?: boolean;
@@ -9060,8 +9095,6 @@ export interface UiForYouJoinRequestJSON {
   requested_on: string;
   session_code: string | null;
   session_role: string | null;
-  thread_id: number;
-  thread_subject: string;
   who: string;
 }
 

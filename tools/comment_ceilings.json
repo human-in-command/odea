@@ -63,7 +63,7 @@
   "server/internal/adapters/httpapi/orchestration": 549,
   "server/internal/adapters/httpapi/projects": 64,
   "server/internal/adapters/httpapi/session": 549,
-  "server/internal/adapters/httpapi/ui": 1094,
+  "server/internal/adapters/httpapi/ui": 1093,
   "server/internal/adapters/httpapi/ui/uiapitest": 390,
   "server/internal/adapters/machinereturn": 13,
   "server/internal/adapters/postgres": 2567,

@@ -95,7 +95,7 @@ func (s *Service) checkHandoffAttachmentGuard(txCtx context.Context, handoff dom
 	if reason == "" {
 		return false, nil
 	}
-	abandoned, abErr := s.stores.Handoffs.AbandonHandoff(txCtx, handoff.ID, reason, now)
+	abandoned, abErr := s.stores.Handoffs.AbandonHandoff(txCtx, handoff.ID, domain.HandoffAbandonLaunchFailed, reason, now)
 	if abErr != nil {
 		return false, abErr
 	}

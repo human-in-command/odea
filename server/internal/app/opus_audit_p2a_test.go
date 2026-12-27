@@ -544,7 +544,7 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 	`, sessLaunched1ID).Scan(&firstHandoffID); err != nil {
 		t.Fatalf("lookup first handoff: %v", err)
 	}
-	if ok, err := workerRepo.AbandonHandoff(ctx, firstHandoffID, "expired 1", clk.Now()); err != nil || !ok {
+	if ok, err := workerRepo.AbandonHandoff(ctx, firstHandoffID, domain.HandoffAbandonOther, "expired 1", clk.Now()); err != nil || !ok {
 		t.Fatalf("AbandonHandoff #1: ok=%v err=%v", ok, err)
 	}
 	due2 := clk.Now().Add(5 * time.Minute)
@@ -562,7 +562,7 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateHandoff #2: %v", err)
 	}
-	if ok, err := workerRepo.AbandonHandoff(ctx, h2.ID, "expired 2", clk.Now()); err != nil || !ok {
+	if ok, err := workerRepo.AbandonHandoff(ctx, h2.ID, domain.HandoffAbandonOther, "expired 2", clk.Now()); err != nil || !ok {
 		t.Fatalf("AbandonHandoff #2: ok=%v err=%v", ok, err)
 	}
 	guard, err := orchRepo.GetSessionAutoHandoffGuard(ctx, sessLaunched1ID)

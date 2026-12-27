@@ -136,15 +136,15 @@ type SessionExpiryRepository interface {
 // HandoffSweepRepository sweeps overdue active handoffs and pending gentle ends.
 type HandoffSweepRepository interface {
 	ListActiveHandoffs(ctx context.Context) ([]ActiveHandoff, error)
-	AbandonHandoff(ctx context.Context, handoffID int64, reason string, now time.Time) (bool, error)
-	SilentlyCancelHandoff(ctx context.Context, handoffID int64, reason string, now time.Time) (bool, error)
+	AbandonHandoff(ctx context.Context, handoffID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error)
+	SilentlyCancelHandoff(ctx context.Context, handoffID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error)
 	ListPendingHandoffEnds(ctx context.Context) ([]PendingHandoffEnd, error)
 	CompletePendingHandoffEnd(ctx context.Context, handoffID int64, endMode string, endActionID *int64) (bool, error)
 }
 
 // HandoffActionSweepRepository updates handoffs when orphan launch or end actions expire.
 type HandoffActionSweepRepository interface {
-	AbandonHandoffByLaunchAction(ctx context.Context, actionID int64, reason string, now time.Time) (int64, bool, error)
+	AbandonHandoffByLaunchAction(ctx context.Context, actionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (int64, bool, error)
 	MarkHandoffEndFailedByAction(ctx context.Context, actionID int64) error
 }
 

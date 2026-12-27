@@ -33,7 +33,7 @@ func (r *OrchestrationRepo) SetAbandonedHandoffSuccessor(ctx context.Context, ha
 // abandoned. An abandoned automatic relay then runs the auto handoff breaker:
 // repeated failures suspend the session's automatic handoffs and tell its
 // threads.
-func (r *OrchestrationRepo) AbandonHandoff(ctx context.Context, handoffID int64, reason string, now time.Time) (bool, error) {
+func (r *OrchestrationRepo) AbandonHandoff(ctx context.Context, handoffID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	trimmed := strings.TrimSpace(reason)
 	trimmed = domain.TruncateRunes(trimmed, 500)
@@ -46,11 +46,12 @@ func (r *OrchestrationRepo) AbandonHandoff(ctx context.Context, handoffID int64,
 		SET state = 'abandoned',
 		    reason = $2,
 		    abandoned_at = $3,
-		    due_at = NULL
+		    due_at = NULL,
+		    abandon_cause = $4
 		WHERE id = $1
 		  AND state IN ('handoff_note', 'launch')
 		RETURNING session_id, COALESCE(trigger_kind, 'manual')
-	`, handoffID, nullableText(trimmed), now).Scan(&sessionID, &triggerKind)
+	`, handoffID, nullableText(trimmed), now, string(cause)).Scan(&sessionID, &triggerKind)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, nil
@@ -68,7 +69,7 @@ func (r *OrchestrationRepo) AbandonHandoff(ctx context.Context, handoffID int64,
 // SilentlyCancelPendingHandoffNotes cancels any pending non-hibernated
 // handoff_note handoffs for a session being terminated, setting seen_at so no
 // "remains in place" operator alert is emitted.
-func (r *OrchestrationRepo) SilentlyCancelPendingHandoffNotes(ctx context.Context, sessionID int64, reason string, now time.Time) (int64, error) {
+func (r *OrchestrationRepo) SilentlyCancelPendingHandoffNotes(ctx context.Context, sessionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	trimmed := strings.TrimSpace(reason)
 	if trimmed == "" {
@@ -81,11 +82,12 @@ func (r *OrchestrationRepo) SilentlyCancelPendingHandoffNotes(ctx context.Contex
 		    due_at = NULL,
 		    abandoned_at = COALESCE(abandoned_at, $2),
 		    seen_at = COALESCE(seen_at, $2),
-		    reason = COALESCE(reason, $3)
+		    reason = COALESCE(reason, $3),
+		    abandon_cause = COALESCE(abandon_cause, $4)
 		WHERE session_id = $1
 		  AND state = 'handoff_note'
 		  AND successor_session_id IS NULL
-	`, sessionID, now, trimmed)
+	`, sessionID, now, trimmed, string(cause))
 	if err != nil {
 		return 0, fmt.Errorf("silently cancel handoff_note handoffs for session %d: %w", sessionID, err)
 	}

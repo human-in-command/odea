@@ -113,7 +113,7 @@ func (*stubOrchRepo) HibernatedHandoffExists(context.Context, int64) (bool, erro
 	return false, nil
 }
 
-func (*stubOrchRepo) SilentlyCancelPendingHandoffNotes(context.Context, int64, string, time.Time) (int64, error) {
+func (*stubOrchRepo) SilentlyCancelPendingHandoffNotes(context.Context, int64, domain.HandoffAbandonCause, string, time.Time) (int64, error) {
 	return 0, nil
 }
 

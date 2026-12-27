@@ -75,11 +75,11 @@ func (o *endWritersOrchStub) HibernatedHandoffExists(_ context.Context, _ int64)
 	return o.hibernated, nil
 }
 
-func (o *endWritersOrchStub) AbandonHibernatedHandoff(_ context.Context, _ int64, _ string, _ time.Time) (bool, error) {
+func (o *endWritersOrchStub) AbandonHibernatedHandoff(_ context.Context, _ int64, _ domain.HandoffAbandonCause, _ string, _ time.Time) (bool, error) {
 	return o.abandonMoved, nil
 }
 
-func (o *endWritersOrchStub) SilentlyCancelPendingHandoffNotes(_ context.Context, _ int64, _ string, _ time.Time) (int64, error) {
+func (o *endWritersOrchStub) SilentlyCancelPendingHandoffNotes(_ context.Context, _ int64, _ domain.HandoffAbandonCause, _ string, _ time.Time) (int64, error) {
 	return 0, nil
 }
 

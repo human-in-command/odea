@@ -159,6 +159,9 @@ func TestForYouJoinRequestMatchesFormerMap(t *testing.T) {
 			repoOut = *tc.repo
 		}
 		before := map[string]any{
+			"color_hex":      nil,
+			"color_slot":     nil,
+			"project_name":   nil,
 			"id":             tc.id,
 			"thread_id":      tc.threadID,
 			"thread_subject": tc.threadSubj,
@@ -184,21 +187,20 @@ func TestForYouJoinRequestMatchesFormerMap(t *testing.T) {
 		setItemSpaces(before, tc.spaces)
 
 		after := ForYouJoinRequestJSON{
-			Agent:            tc.agent,
-			AgentType:        tc.agentType,
-			External:         !tc.own,
-			ID:               tc.id,
-			OwnerDisplayName: tc.ownerDisp,
-			PublicNameSource: tc.pubSrc,
-			Reason:           tc.reason,
-			Ref:              tc.ref,
-			Repository:       tc.repo,
-			RequestedOn:      tc.reqOn,
-			SessionCode:      tc.sCode,
-			SessionRole:      tc.sRole,
-			ThreadID:         tc.threadID,
-			ThreadSubject:    tc.threadSubj,
-			Who:              tc.who,
+			Agent:             tc.agent,
+			AgentType:         tc.agentType,
+			External:          !tc.own,
+			ID:                tc.id,
+			OwnerDisplayName:  tc.ownerDisp,
+			PublicNameSource:  tc.pubSrc,
+			Reason:            tc.reason,
+			Ref:               tc.ref,
+			Repository:        tc.repo,
+			RequestedOn:       tc.reqOn,
+			SessionCode:       tc.sCode,
+			SessionRole:       tc.sRole,
+			ForYouItemContext: httpx.ThreadItemContext(tc.threadID, tc.threadSubj),
+			Who:               tc.who,
 		}
 		after.SetSpaces(tc.spaces)
 
@@ -267,7 +269,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 	refs := &httpx.TextRefsResponse{Threads: map[string]httpx.TextRefThread{"10": {Title: "S & T"}}}
 	guide := &domain.NewcomerGuide{Machine: "box", Agents: []domain.GuideAgent{}, Others: []domain.GuideTool{}}
 	unapprovedBefore := []map[string]any{
-		{
+		withItemContextNulls(map[string]any{
 			"all_spaces":   false,
 			"key":          "/srv/work/repo",
 			"machine":      "box",
@@ -277,7 +279,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 			"requested_at": nil,
 			"spaces":       []string{"work"},
 			"tools":        []string{"claude"},
-		},
+		}),
 	}
 	unapprovedAfter := []httpx.ForYouUnapprovedRepoJSON{
 		{
@@ -323,7 +325,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 	afterFull.Badge = 2
 	afterFull.UnapprovedRepositories = unapprovedAfter
 
-	assertSameWire(t, "full_for_you", beforeFull, afterFull)
+	assertSameJSONValue(t, "full_for_you", beforeFull, afterFull)
 }
 
 func TestCompactionNotesEdgeCases(t *testing.T) {

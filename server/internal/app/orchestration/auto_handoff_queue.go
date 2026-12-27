@@ -473,7 +473,7 @@ func (s *Service) tryLaunchQueuedDepositedHandoff(
 	}
 	if sess.EndedAt != nil {
 		if s.stores.Handoffs != nil {
-			_, _ = s.stores.Handoffs.SilentlyCancelPendingHandoffNotes(ctx, sess.ID, "session ended before queued launch", now)
+			_, _ = s.stores.Handoffs.SilentlyCancelPendingHandoffNotes(ctx, sess.ID, domain.HandoffAbandonSessionEnded, "session ended before queued launch", now)
 		}
 		return false, true, nil
 	}
@@ -535,7 +535,7 @@ func (s *Service) prepareQueuedDepositedLaunch(
 		}
 		s.logAutoHandoffFailure(sess, ctxUsed, thresh, nil, prepErr)
 		if s.stores.Handoffs != nil {
-			_, _ = s.stores.Handoffs.AbandonHandoff(ctx, h.ID, prepErr.Error(), now)
+			_, _ = s.stores.Handoffs.AbandonHandoff(ctx, h.ID, domain.HandoffAbandonLaunchFailed, prepErr.Error(), now)
 		}
 		return preparedHandoff{}, handoffDepositLaunchParams{}, true, prepErr
 	}

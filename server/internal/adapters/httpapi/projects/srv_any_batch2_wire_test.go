@@ -80,7 +80,7 @@ func TestSrvAnyBatch2ProjectsWireParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := `{"id":3,"repository_id":4,"repository_key":"k","repository_name":"R","display_name":"R","spaces":[],"all_spaces":false,"kind":"drift","base_version":null,"new_version":null,"actor_label":"sys","reason":"changed","diff":[],"created_at":"2026-12-19T10:00:00Z"}`
+		want := `{"color_hex":null,"color_slot":null,"project_name":null,"thread_id":null,"thread_subject":null,"id":3,"repository_id":4,"repository_key":"k","repository_name":"R","display_name":"R","spaces":[],"all_spaces":false,"kind":"drift","base_version":null,"new_version":null,"actor_label":"sys","reason":"changed","diff":[],"created_at":"2026-12-19T10:00:00Z"}`
 		if string(got) != want {
 			t.Fatalf("got %s, want %s", got, want)
 		}

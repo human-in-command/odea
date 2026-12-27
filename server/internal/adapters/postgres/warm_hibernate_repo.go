@@ -557,7 +557,7 @@ func (r *OrchestrationRepo) HibernatedHandoffExists(ctx context.Context, session
 // AbandonHibernatedHandoff cancels a sleep. Only a row still hibernated moves, so
 // a wake-up that claimed it first is never undone: the caller learns it from the
 // false answer and refuses the gesture.
-func (r *OrchestrationRepo) AbandonHibernatedHandoff(ctx context.Context, sessionID int64, reason string, now time.Time) (bool, error) {
+func (r *OrchestrationRepo) AbandonHibernatedHandoff(ctx context.Context, sessionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	trimmed := domain.TruncateRunes(strings.TrimSpace(reason), 500)
 	tag, err := q.Exec(ctx, `
@@ -566,10 +566,11 @@ func (r *OrchestrationRepo) AbandonHibernatedHandoff(ctx context.Context, sessio
 		    due_at = NULL,
 		    abandoned_at = COALESCE(abandoned_at, $2),
 		    seen_at = COALESCE(seen_at, $2),
-		    reason = COALESCE($3, reason, 'sleep ended')
+		    reason = COALESCE($3, reason, 'sleep ended'),
+		    abandon_cause = $4
 		WHERE session_id = $1
 		  AND state = 'hibernated'
-	`, sessionID, now, nullableText(trimmed))
+	`, sessionID, now, nullableText(trimmed), string(cause))
 	if err != nil {
 		return false, fmt.Errorf("abandon hibernated handoff of session %d: %w", sessionID, err)
 	}

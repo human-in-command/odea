@@ -256,6 +256,7 @@ type UIForYouOpenThreadCardsData struct {
 type UIForYouSectionsRepository interface {
 	ListForYouSections(ctx context.Context, userID int64, joinSince, now time.Time) (UIForYouSectionsData, error)
 	ListForYouHandoffMeta(ctx context.Context, handoffIDs []int64) (map[int64]UIForYouHandoffMetaRow, error)
+	ListForYouItemThreads(ctx context.Context, userID int64, actionIDs, sessionIDs []int64) (actionThreads, sessionThreads map[int64]int64, threadSubjects map[int64]string, err error)
 }
 
 // UIForYouThreadsRepository reads thread, compaction, and context-session rows for /api/v3/ui/for-you.

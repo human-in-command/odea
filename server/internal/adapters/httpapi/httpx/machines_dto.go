@@ -50,6 +50,7 @@ func EnrollmentToJSON(e domain.Enrollment, now time.Time) EnrollmentJSON {
 // requested_at is null when no spawn refusal has been recorded; tools and
 // spaces are always [], never null.
 type ForYouUnapprovedRepoJSON struct {
+	ForYouItemContext
 	AllSpaces   bool     `json:"all_spaces"`
 	Key         string   `json:"key"`
 	Machine     string   `json:"machine"`

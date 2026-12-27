@@ -39185,16 +39185,21 @@ components:
       required:
         - actor_label
         - base_version
+        - color_hex
+        - color_slot
         - created_at
         - diff
         - display_name
         - id
         - kind
         - new_version
+        - project_name
         - reason
         - repository_id
         - repository_key
         - repository_name
+        - thread_id
+        - thread_subject
       properties:
         actor_label:
           type: string
@@ -39203,6 +39208,14 @@ components:
         base_author:
           type: string
         base_version:
+          type:
+            - integer
+            - 'null'
+        color_hex:
+          type:
+            - string
+            - 'null'
+        color_slot:
           type:
             - integer
             - 'null'
@@ -39232,6 +39245,10 @@ components:
           type:
             - integer
             - 'null'
+        project_name:
+          type:
+            - string
+            - 'null'
         reason:
           type: string
         repository_id:
@@ -39244,22 +39261,43 @@ components:
           type: array
           items:
             type: string
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        thread_subject:
+          type:
+            - string
+            - 'null'
     ForYouUnapprovedRepoJSON:
       description: ForYouUnapprovedRepoJSON is one unapproved repository card in For You. requested_at is null when no spawn refusal has been recorded; tools and spaces are always [], never null.
       type: object
       required:
         - all_spaces
+        - color_hex
+        - color_slot
         - key
         - machine
         - machine_id
         - name
         - path
+        - project_name
         - requested_at
         - spaces
+        - thread_id
+        - thread_subject
         - tools
       properties:
         all_spaces:
           type: boolean
+        color_hex:
+          type:
+            - string
+            - 'null'
+        color_slot:
+          type:
+            - integer
+            - 'null'
         key:
           type: string
         machine:
@@ -39270,6 +39308,10 @@ components:
           type: string
         path:
           type: string
+        project_name:
+          type:
+            - string
+            - 'null'
         requested_at:
           type:
             - string
@@ -39280,6 +39322,14 @@ components:
             - 'null'
           items:
             type: string
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        thread_subject:
+          type:
+            - string
+            - 'null'
         tools:
           type:
             - array
@@ -41837,6 +41887,8 @@ components:
       type: object
       required:
         - agent_type
+        - color_hex
+        - color_slot
         - command
         - command_truncated
         - description
@@ -41849,6 +41901,7 @@ components:
         - kind
         - machine
         - options
+        - project_name
         - repo
         - request_id
         - requested_on
@@ -41857,6 +41910,8 @@ components:
         - session_role
         - since
         - state
+        - thread_id
+        - thread_subject
         - tool
         - type
       properties:
@@ -41866,6 +41921,14 @@ components:
             - 'null'
         all_spaces:
           type: boolean
+        color_hex:
+          type:
+            - string
+            - 'null'
+        color_slot:
+          type:
+            - integer
+            - 'null'
         command:
           type: string
         command_truncated:
@@ -41900,6 +41963,10 @@ components:
             - 'null'
           items:
             type: string
+        project_name:
+          type:
+            - string
+            - 'null'
         repo:
           type:
             - string
@@ -41926,6 +41993,14 @@ components:
             type: string
         state:
           type: string
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        thread_subject:
+          type:
+            - string
+            - 'null'
         tool:
           type:
             - string
@@ -41937,11 +42012,14 @@ components:
       type: object
       required:
         - agent_type
+        - color_hex
+        - color_slot
         - description
         - handle
         - id
         - instruction
         - machine
+        - project_name
         - repo
         - seen
         - session_code
@@ -41949,6 +42027,8 @@ components:
         - session_role
         - since
         - source
+        - thread_id
+        - thread_subject
         - tool
         - type
       properties:
@@ -41958,6 +42038,14 @@ components:
             - 'null'
         all_spaces:
           type: boolean
+        color_hex:
+          type:
+            - string
+            - 'null'
+        color_slot:
+          type:
+            - integer
+            - 'null'
         description:
           type:
             - string
@@ -41972,6 +42060,10 @@ components:
           type: string
         machine:
           type: string
+        project_name:
+          type:
+            - string
+            - 'null'
         repo:
           type:
             - string
@@ -41998,6 +42090,14 @@ components:
             - 'null'
           items:
             type: string
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        thread_subject:
+          type:
+            - string
+            - 'null'
         tool:
           type:
             - string
@@ -45421,8 +45521,11 @@ components:
       type: object
       required:
         - all_spaces
+        - color_hex
+        - color_slot
         - created_at
         - id
+        - project_name
         - reason
         - requester_handle
         - spaces
@@ -45437,10 +45540,22 @@ components:
       properties:
         all_spaces:
           type: boolean
+        color_hex:
+          type:
+            - string
+            - 'null'
+        color_slot:
+          type:
+            - integer
+            - 'null'
         created_at:
           type: string
         id:
           type: integer
+        project_name:
+          type:
+            - string
+            - 'null'
         reason:
           type: string
         requester_handle:
@@ -45466,29 +45581,46 @@ components:
         team_name:
           type: string
         thread_id:
-          type: integer
+          type:
+            - integer
+            - 'null'
         thread_subject:
-          type: string
+          type:
+            - string
+            - 'null'
     UiForYouCompactionJSON:
       description: ForYouCompactionJSON is an open compaction request of a session of the viewer. Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
       required:
         - all_spaces
+        - color_hex
+        - color_slot
         - handle
         - human_line
         - id
         - metrics
+        - project_name
         - requested_on
         - requester
         - session_code
         - session_role
         - spaces
         - state
+        - thread_id
+        - thread_subject
         - type
         - why
       properties:
         all_spaces:
           type: boolean
+        color_hex:
+          type:
+            - string
+            - 'null'
+        color_slot:
+          type:
+            - integer
+            - 'null'
         handle:
           type: string
         human_line:
@@ -45501,6 +45633,10 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Apiv3SessionMetricsFailed'
             - $ref: '#/components/schemas/Apiv3SessionMetricsMeasured'
+        project_name:
+          type:
+            - string
+            - 'null'
         requested_on:
           type: string
         requester:
@@ -45528,6 +45664,14 @@ components:
             - in_progress
             - rejected
             - requested
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        thread_subject:
+          type:
+            - string
+            - 'null'
         type:
           type: string
         why:
@@ -45716,12 +45860,15 @@ components:
       required:
         - action
         - all_spaces
+        - color_hex
+        - color_slot
         - created_at
         - duration_h
         - history_scope
         - id
         - name
         - permissions
+        - project_name
         - read_up_to
         - requester_handle
         - spaces
@@ -45733,6 +45880,14 @@ components:
           type: string
         all_spaces:
           type: boolean
+        color_hex:
+          type:
+            - string
+            - 'null'
+        color_slot:
+          type:
+            - integer
+            - 'null'
         created_at:
           type: string
         duration_h:
@@ -45745,6 +45900,10 @@ components:
           type: string
         permissions:
           type: string
+        project_name:
+          type:
+            - string
+            - 'null'
         read_up_to:
           type:
             - integer
@@ -45762,19 +45921,27 @@ components:
             - integer
             - 'null'
         thread_id:
-          type: integer
+          type:
+            - integer
+            - 'null'
         thread_subject:
-          type: string
+          type:
+            - string
+            - 'null'
     UiForYouHandoffJSON:
       description: forYouHandoffJSON is a session change that ended without a successor, or a silent one, shown in For You. Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
       required:
+        - abandon_cause
         - abandoned_at
         - all_spaces
+        - color_hex
+        - color_slot
         - done_at
         - feedback
         - id
         - previous
+        - project_name
         - reason
         - requested_at
         - requester
@@ -45783,14 +45950,37 @@ components:
         - spaces
         - state
         - successor
+        - thread_id
+        - thread_subject
         - trigger_kind
       properties:
+        abandon_cause:
+          type:
+            - string
+            - 'null'
+          enum:
+            - launch_failed
+            - launch_refused
+            - note_expired
+            - other
+            - session_ended
+            - sleep_cancelled
+            - successor_not_declared
+            - null
         abandoned_at:
           type:
             - string
             - 'null'
         all_spaces:
           type: boolean
+        color_hex:
+          type:
+            - string
+            - 'null'
+        color_slot:
+          type:
+            - integer
+            - 'null'
         done_at:
           type:
             - string
@@ -45801,6 +45991,10 @@ components:
           type: integer
         previous:
           $ref: '#/components/schemas/UiForYouSessionRef'
+        project_name:
+          type:
+            - string
+            - 'null'
         reason:
           type: string
         requested_at:
@@ -45829,6 +46023,14 @@ components:
           anyOf:
             - $ref: '#/components/schemas/UiForYouSessionRef'
             - type: 'null'
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        thread_subject:
+          type:
+            - string
+            - 'null'
         trigger_kind:
           type: string
           enum:
@@ -46140,7 +46342,10 @@ components:
         - agent
         - agent_type
         - all_spaces
+        - color_hex
+        - color_slot
         - id
+        - project_name
         - reason
         - ref
         - repository
@@ -46158,12 +46363,24 @@ components:
           type: string
         all_spaces:
           type: boolean
+        color_hex:
+          type:
+            - string
+            - 'null'
+        color_slot:
+          type:
+            - integer
+            - 'null'
         external:
           type: boolean
         id:
           type: integer
         owner_display_name:
           type: string
+        project_name:
+          type:
+            - string
+            - 'null'
         public_name_source:
           type: string
         reason:
@@ -46191,9 +46408,13 @@ components:
           items:
             type: string
         thread_id:
-          type: integer
+          type:
+            - integer
+            - 'null'
         thread_subject:
-          type: string
+          type:
+            - string
+            - 'null'
         who:
           type: string
     UiForYouLoginJSON:

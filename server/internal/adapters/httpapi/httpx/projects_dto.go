@@ -86,6 +86,7 @@ func SheetDiffEntriesJSON(diffs []domain.SheetDiffEntry) []SheetDiffEntryJSON {
 
 // ForYouProjectAlertJSON is the wire DTO for a For You project alert.
 type ForYouProjectAlertJSON struct {
+	ForYouItemContext
 	ID             int64                      `json:"id"`
 	RepositoryID   int64                      `json:"repository_id"`
 	RepositoryKey  string                     `json:"repository_key"`

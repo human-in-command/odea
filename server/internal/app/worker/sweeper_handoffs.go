@@ -65,7 +65,7 @@ func (s *Service) abandonOverdueActiveHandoffs(ctx context.Context, now time.Tim
 	}
 	count := 0
 	for _, h := range activeHandoffs {
-		reason, silent, skip, rescued := s.activeHandoffAbandonDecision(ctx, h, now)
+		reason, cause, silent, skip, rescued := s.activeHandoffAbandonDecision(ctx, h, now)
 		if skip {
 			if rescued {
 				count++
@@ -75,7 +75,7 @@ func (s *Service) abandonOverdueActiveHandoffs(ctx context.Context, now time.Tim
 		if reason == "" {
 			continue
 		}
-		abandoned, err := s.abandonActiveHandoff(ctx, h, reason, silent, now)
+		abandoned, err := s.abandonActiveHandoff(ctx, h, cause, reason, silent, now)
 		if err != nil {
 			return count, err
 		}
@@ -88,16 +88,16 @@ func (s *Service) abandonOverdueActiveHandoffs(ctx context.Context, now time.Tim
 
 // activeHandoffAbandonDecision decides why an active handoff is abandoned,
 // or that the sweep must skip it after a successful rescue attempt.
-func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerports.ActiveHandoff, now time.Time) (reason string, silent, skip, rescued bool) {
+func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerports.ActiveHandoff, now time.Time) (reason string, cause domain.HandoffAbandonCause, silent, skip, rescued bool) {
 	if h.State == domain.HandoffStateNote && h.SessionEnded {
 		// The session is already closed: silently cancel the pending
 		// handoff_note handoff without notifying the operator that it
 		// "remains in place".
-		return "Session ended before depositing its handoff note.", true, false, false
+		return "Session ended before depositing its handoff note.", domain.HandoffAbandonSessionEnded, true, false, false
 	}
 	if h.State == domain.HandoffStateNote && h.NoteDeposited {
 		// Pre-compaction deposit queued for owner pace already has its note (#2412).
-		return "", false, false, false
+		return "", "", false, false, false
 	}
 	if h.DueAt != nil && !h.DueAt.After(now) {
 		if h.State == domain.HandoffStateNote {
@@ -106,21 +106,21 @@ func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerport
 			// instead of being abandoned; only hibernate or a refused rescue
 			// falls through to abandonment.
 			if handled, rescued := s.tryRescueExpiredHandoff(ctx, h, now); handled {
-				return "", false, true, rescued
+				return "", "", false, true, rescued
 			}
-			return "Handoff note deadline expired.", false, false, false
+			return "Handoff note deadline expired.", domain.HandoffAbandonNoteExpired, false, false, false
 		}
-		return "Successor session declaration deadline expired.", false, false, false
+		return "Successor session declaration deadline expired.", domain.HandoffAbandonSuccessorNotDeclared, false, false, false
 	}
 	if h.State == domain.HandoffStateLaunch && (h.ActionState == domain.ActionStateFailed || h.ActionState == domain.ActionStateRejected || h.ActionState == domain.ActionStateCancelled) {
-		return launchActionAbandonReason(h), false, false, false
+		return launchActionAbandonReason(h), domain.LaunchAbandonCause(h.ActionState), false, false, false
 	}
 	if domain.LaunchCompletedWithoutSession(h.ActionState, h.ActionResult) {
 		// A finished launch that declared no successor session left the
 		// relay with nothing to wait for: fail it now, not on its deadline.
-		return "Successor launch action completed without declaring a session.", false, false, false
+		return "Successor launch action completed without declaring a session.", domain.HandoffAbandonSuccessorNotDeclared, false, false, false
 	}
-	return "", false, false, false
+	return "", "", false, false, false
 }
 
 // launchDetailMaxBytes bounds the connector detail carried into a thread
@@ -171,18 +171,18 @@ func boundLaunchDetail(s string) string {
 	return s[:cut] + mark
 }
 
-func (s *Service) abandonActiveHandoff(ctx context.Context, h workerports.ActiveHandoff, reason string, silent bool, now time.Time) (bool, error) {
+func (s *Service) abandonActiveHandoff(ctx context.Context, h workerports.ActiveHandoff, cause domain.HandoffAbandonCause, reason string, silent bool, now time.Time) (bool, error) {
 	var abandoned bool
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		if silent {
-			ok, err := s.stores.HandoffSweep.SilentlyCancelHandoff(txCtx, h.ID, reason, now)
+			ok, err := s.stores.HandoffSweep.SilentlyCancelHandoff(txCtx, h.ID, cause, reason, now)
 			if err != nil || !ok {
 				return err
 			}
 			abandoned = true
 			return nil
 		}
-		ok, err := s.stores.HandoffSweep.AbandonHandoff(txCtx, h.ID, reason, now)
+		ok, err := s.stores.HandoffSweep.AbandonHandoff(txCtx, h.ID, cause, reason, now)
 		if err != nil || !ok {
 			return err
 		}

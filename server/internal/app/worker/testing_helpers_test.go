@@ -338,11 +338,11 @@ func (r *stubWorkerRepo) ListActiveHandoffs(_ context.Context) ([]workerports.Ac
 	return nil, nil
 }
 
-func (r *stubWorkerRepo) AbandonHandoff(context.Context, int64, string, time.Time) (bool, error) {
+func (r *stubWorkerRepo) AbandonHandoff(context.Context, int64, domain.HandoffAbandonCause, string, time.Time) (bool, error) {
 	return false, nil
 }
 
-func (r *stubWorkerRepo) SilentlyCancelHandoff(context.Context, int64, string, time.Time) (bool, error) {
+func (r *stubWorkerRepo) SilentlyCancelHandoff(context.Context, int64, domain.HandoffAbandonCause, string, time.Time) (bool, error) {
 	return false, nil
 }
 

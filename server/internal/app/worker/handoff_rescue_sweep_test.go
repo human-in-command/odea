@@ -34,7 +34,7 @@ func (r *rescueSweepRepo) ListActiveHandoffs(context.Context) ([]workerports.Act
 	return r.active, nil
 }
 
-func (r *rescueSweepRepo) AbandonHandoff(_ context.Context, handoffID int64, _ string, _ time.Time) (bool, error) {
+func (r *rescueSweepRepo) AbandonHandoff(_ context.Context, handoffID int64, _ domain.HandoffAbandonCause, _ string, _ time.Time) (bool, error) {
 	r.abandon = append(r.abandon, handoffID)
 	return true, nil
 }

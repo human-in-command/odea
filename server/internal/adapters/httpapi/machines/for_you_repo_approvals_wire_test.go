@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 
@@ -119,7 +120,29 @@ func TestForYouUnapprovedRepoWireUnchanged(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		assertSameWire(t, tc.name, formerRepoMap(tc.cand, tc.spaceSet), unapprovedRepoToJSON(tc.cand, tc.spaceSet))
+		want := formerRepoMap(tc.cand, tc.spaceSet)
+		for _, k := range []string{"color_hex", "color_slot", "project_name", "thread_id", "thread_subject"} {
+			want[k] = nil
+		}
+		assertSameDecodedWire(t, tc.name, want, unapprovedRepoToJSON(tc.cand, tc.spaceSet))
+	}
+}
+
+func assertSameDecodedWire(t *testing.T, name string, before, after any) {
+	t.Helper()
+	decode := func(v any) any {
+		var out any
+		raw, err := json.Marshal(v)
+		if err != nil {
+			t.Fatalf("%s: marshal: %v", name, err)
+		}
+		if err := json.Unmarshal(raw, &out); err != nil {
+			t.Fatalf("%s: decode: %v", name, err)
+		}
+		return out
+	}
+	if !reflect.DeepEqual(decode(before), decode(after)) {
+		t.Fatalf("%s: decoded wire differs\nbefore: %v\nafter:  %v", name, before, after)
 	}
 }
 

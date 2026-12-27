@@ -13,7 +13,7 @@ import (
 
 func TestActiveHandoffAbandonDecision_LaunchRejected(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
-	reason, silent, skip, rescued := (&Service{}).activeHandoffAbandonDecision(
+	reason, _, silent, skip, rescued := (&Service{}).activeHandoffAbandonDecision(
 		context.Background(),
 		workerports.ActiveHandoff{
 			State:        domain.HandoffStateLaunch,
@@ -37,7 +37,7 @@ func TestActiveHandoffAbandonDecision_LaunchRejected(t *testing.T) {
 
 func TestActiveHandoffAbandonDecision_LaunchFailed(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
-	reason, silent, skip, rescued := (&Service{}).activeHandoffAbandonDecision(
+	reason, _, silent, skip, rescued := (&Service{}).activeHandoffAbandonDecision(
 		context.Background(),
 		workerports.ActiveHandoff{
 			State:        domain.HandoffStateLaunch,
@@ -61,7 +61,7 @@ func TestActiveHandoffAbandonDecision_LaunchFailed(t *testing.T) {
 
 func TestActiveHandoffAbandonDecision_LaunchCancelledNoDetail(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
-	reason, silent, skip, rescued := (&Service{}).activeHandoffAbandonDecision(
+	reason, _, silent, skip, rescued := (&Service{}).activeHandoffAbandonDecision(
 		context.Background(),
 		workerports.ActiveHandoff{
 			State:        domain.HandoffStateLaunch,
@@ -85,7 +85,7 @@ func TestActiveHandoffAbandonDecision_LaunchCancelledNoDetail(t *testing.T) {
 
 func TestActiveHandoffAbandonDecision_LaunchNonTerminalState(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
-	reason, silent, skip, rescued := (&Service{}).activeHandoffAbandonDecision(
+	reason, _, silent, skip, rescued := (&Service{}).activeHandoffAbandonDecision(
 		context.Background(),
 		workerports.ActiveHandoff{
 			State:        domain.HandoffStateLaunch,
@@ -164,7 +164,7 @@ func TestBoundLaunchDetail(t *testing.T) {
 func TestActiveHandoffAbandonDecision_DepositedNoteWaitsForPace(t *testing.T) {
 	now := time.Date(2026, 12, 27, 1, 0, 0, 0, time.UTC)
 	past := now.Add(-10 * time.Minute)
-	reason, silent, skip, rescued := (&Service{}).activeHandoffAbandonDecision(
+	reason, _, silent, skip, rescued := (&Service{}).activeHandoffAbandonDecision(
 		context.Background(),
 		workerports.ActiveHandoff{
 			State:         domain.HandoffStateNote,
@@ -179,7 +179,7 @@ func TestActiveHandoffAbandonDecision_DepositedNoteWaitsForPace(t *testing.T) {
 			reason, silent, skip, rescued)
 	}
 
-	reason, silent, skip, rescued = (&Service{}).activeHandoffAbandonDecision(
+	reason, _, silent, skip, rescued = (&Service{}).activeHandoffAbandonDecision(
 		context.Background(),
 		workerports.ActiveHandoff{
 			State:         domain.HandoffStateNote,

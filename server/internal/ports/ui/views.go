@@ -91,6 +91,8 @@ type UIUnseenHandoff struct {
 	State                 string
 	TriggerKind           string
 	Reason                string
+	ActionID              int64
+	AbandonCause          string
 	RequestedAt           time.Time
 	AbandonedAt           *time.Time
 	DoneAt                *time.Time
