@@ -76,8 +76,8 @@ func TestHandoffAbandonCauseMigration000106(t *testing.T) {
 	}
 
 	if err := pool.QueryRow(ctx, `
-		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, requested_at, due_at)
-		VALUES ($1, $2, 'launch', 'agent', 'hac-requester', $3, $3)
+		INSERT INTO handoffs (session_id, agent_id, state, handoff_note, requester_kind, requester_handle, requested_at, due_at)
+		VALUES ($1, $2, 'launch', 'relay note', 'agent', 'hac-requester', $3, $3)
 		RETURNING id
 	`, sessionID, agentID, now).Scan(&activeID); err != nil {
 		t.Fatalf("seed active handoff: %v", err)

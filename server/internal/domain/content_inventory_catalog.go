@@ -185,6 +185,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("gateways", "revoked_by_user", "actor handle that revoked the gateway"),
 	clearText("gateways", "salt", "random salt for gateway code hashing"),
 	clearText("gateways", "token_hash", "SHA-256 hash of gateway token"),
+	clearText("handoffs", "abandon_cause", "closed handoff abandon cause enum"),
 	clearText("handoffs", "end_mode", "closed handoff termination mode enum"),
 	contentText("handoffs", "handoff_note"),
 	contentJSONB("handoffs", "parameters", "brief_message_id", "choice", "credit_switch", "depuis", "handoff_id", "level", "machine_id", "model", "rank", "reasoning", "role", "session_id", "session_key", "thread_id", "tool", "unavailable_cause"),
