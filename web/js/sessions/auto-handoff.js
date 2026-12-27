@@ -10,6 +10,7 @@ import { $, api, appendAll, clear, h } from '../core/core.js';
 import { bindDialog } from '../core/dialog.js';
 import { unreadSentence } from '../core/unread-pure.js';
 import { registerPoll } from '../core/poll.js';
+import { bindPopoverClamp, clampPopover } from '../shell/popover-clamp.js';
 import { t as tr } from '../i18n/i18n.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { button, counter, explanation, k, thresholds, wakeupsPauseIndicator, wakeupsPauseSwitch } from './auto-handoff-pure.js';
@@ -320,7 +321,7 @@ function render(forcePop = false) {
   const active = document.activeElement;
   // Skip popover redraw while editing an input so focus and unsaved values survive polling.
   const editingInside = !forcePop && active !== null && pop.contains(active) && active.tagName === 'INPUT';
-  if (!pop.hidden && !editingInside) fillPop(pop, setting);
+  if (!pop.hidden && !editingInside) { fillPop(pop, setting); clampPopover(pop); }
   renderEntryMenu();
 }
 
@@ -383,12 +384,15 @@ function arm() {
   btn.__arme = true;
   if (PHONE && PHONE.addEventListener) PHONE.addEventListener('change', renderEntryMenu);
   window.addEventListener('odea:lang', () => { if (setting) render(true); });
+  const popClamp = bindPopoverClamp(pop);
   popCtrl = bindDialog({
     trigger: btn,
     panel: pop,
     outsideIgnore: '#releve-auto, #wakeups-paused-ind',
     bindTriggerClick: false,
     initialFocus: null,
+    onOpen: () => { popClamp.clamp(); },
+    onClose: () => { popClamp.reset(); },
   });
   btn.addEventListener('click', (ev) => {
     ev.stopPropagation();

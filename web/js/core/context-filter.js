@@ -16,6 +16,7 @@ import {
   spacesCatalogSig,
 } from './context-filter-pure.js';
 import { current } from '../shell/state.js';
+import { bindPopoverClamp, clampPopover } from '../shell/popover-clamp.js';
 
 /** @typedef {import('./context-filter-pure.js').ContextSpace} ContextSpace */
 /** @typedef {{mode: string}} ContextFilter */
@@ -80,13 +81,14 @@ function render() {
   appendAll(clear(btn), [
     h('i', { class: 'ra-p' + (mode === SPACE_ALL ? '' : ' marche'), 'aria-hidden': 'true' }),
     h('b', { text: label })]);
-  if (!pop.hidden) fillPop(pop);
+  if (!pop.hidden) { fillPop(pop); clampPopover(pop); }
 }
 
 function arm() {
   const btn = $('#context-filter-btn'); const pop = $('#context-filter-pop');
   if (!btn || !pop || btn.__armed) return;
   btn.__armed = true;
+  const popClamp = bindPopoverClamp(pop);
   menuCtrl = bindMenu({
     trigger: btn,
     panel: pop,
@@ -94,7 +96,8 @@ function arm() {
     focusSelector: '.cf-opt.on, .cf-opt',
     outsideIgnore: '#context-filter',
     closeOnTab: true,
-    onOpen: () => fillPop(pop),
+    onOpen: () => { fillPop(pop); popClamp.clamp(); },
+    onClose: () => { popClamp.reset(); },
   });
 }
 
