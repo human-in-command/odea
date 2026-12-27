@@ -256,43 +256,40 @@ func forYouHistoryParams(r *http.Request) (uiapp.ForYouHistoryPageInput, error) 
 	return in, nil
 }
 
-func (h *Handler) handleUIForYouHistory(w http.ResponseWriter, r *http.Request) {
-	r = r.WithContext(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context())))
-	actor, err := h.requireUIOperator(r)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	if h.deps.UI == nil {
-		httpx.WriteError(w, r, h.deps.Logger, errors.New("ui service not configured"))
-		return
-	}
-	mode, err := h.reads().ContextModeParam(r)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	in, err := forYouHistoryParams(r)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	in.UserID = actor.UserID
-	in.PlatformAdmin = actor.PlatformAdmin
-	if mode != "" && mode != domain.SpaceKeyAll {
-		in.Visible = h.threadsInSpace(actor.UserID, mode)
-	}
-	page, err := h.deps.UI.ForYouHistory(r.Context(), in)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	payload, err := h.forYouHistoryPayload(r.Context(), actor, page, mode)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, payload)
+func (h *Handler) handleUIForYouHistory(writer http.ResponseWriter, req *http.Request) {
+	h.serveCoalesced(writer, req, "/api/v3/ui/for-you/history", func(w http.ResponseWriter, r *http.Request, actor domain.Actor) {
+		r = r.WithContext(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context())))
+		if h.deps.UI == nil {
+			httpx.WriteError(w, r, h.deps.Logger, errors.New("ui service not configured"))
+			return
+		}
+		mode, err := h.reads().ContextModeParam(r)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		in, err := forYouHistoryParams(r)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		in.UserID = actor.UserID
+		in.PlatformAdmin = actor.PlatformAdmin
+		if mode != "" && mode != domain.SpaceKeyAll {
+			in.Visible = h.threadsInSpace(actor.UserID, mode)
+		}
+		page, err := h.deps.UI.ForYouHistory(r.Context(), in)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		payload, err := h.forYouHistoryPayload(r.Context(), actor, page, mode)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, payload)
+	})
 }
 
 // threadsInSpace is the space filter of For You over a batch of threads.

@@ -209,7 +209,8 @@ type Deps struct {
 
 // Handler serves the UI view, ForYou, overview, SSE, and action endpoints.
 type Handler struct {
-	deps Deps
+	deps     Deps
+	inflight inflightGroup
 }
 
 // NewHandler constructs a Handler for testing or direct mounting.

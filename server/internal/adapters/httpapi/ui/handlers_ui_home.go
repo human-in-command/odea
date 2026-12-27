@@ -98,227 +98,227 @@ func (h *Handler) handleUIMe(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) handleUIForYou(w http.ResponseWriter, r *http.Request) {
-	ctx, timer := httpx.NewStageTimer(reqcache.WithSessionExtras(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context()))))
-	r = r.WithContext(ctx)
-	actor, _ := httpx.ActorFromContext(r.Context())
-	contextMode, err := h.reads().ContextModeParam(r)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	var data uiports.UIForYouData
-	if h.deps.HasProjects && actor.UserID > 0 {
-		data, err = h.deps.UI.GetForYouWithoutAlerts(r.Context(), actor)
-	} else {
-		data, err = h.deps.UI.GetForYou(r.Context(), actor)
-	}
-	timer.Mark("get_for_you")
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	payload := h.BuildUIForYouJSON(r.Context(), actor, data)
-	timer.Mark("build_json")
-	unapprovedRepos := make([]httpx.ForYouUnapprovedRepoJSON, 0)
-	unread := uiapp.NewUnreadParts(h.deps.Logger)
-	unread.Add(payload.Unread...)
-	if h.deps.LoadForYouUnapprovedRepositories != nil {
-		repos, reposUnread := h.deps.LoadForYouUnapprovedRepositories(r.Context(), actor.UserID)
-		unapprovedRepos = repos
-		unread.Add(reposUnread...)
-	}
-	payload.Unread = unread.List()
-	timer.Mark("unapproved_repos")
-	payload.UnapprovedRepositories = unapprovedRepos
-	payload.Badge += len(payload.UnapprovedRepositories)
-	// The work/personal context filter: the other context's items leave the lists and the badge.
-	filterForYouByContext(&payload, contextMode)
-	httpx.WriteJSON(w, http.StatusOK, payload)
-	timer.Mark("write_json")
-}
-
-func (h *Handler) handleUIOverview(w http.ResponseWriter, r *http.Request) {
-	ctx, timer := httpx.NewStageTimer(reqcache.WithSessionExtras(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context()))))
-	r = r.WithContext(ctx)
-	actor, err := h.requireUIOperator(r)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	windowH, err := parseOptionalWindowHours(r.URL.Query().Get("window_h"), 3)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	contextMode, err := h.reads().ContextModeParam(r)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	if windowH < 0 || windowH > 720 {
-		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"window_h must be between 0 and 720.",
-			"Pass a valid window_h query parameter (e.g. 3, 24, 168, 720, or 0).",
-			apiv3.FieldProblem{Name: "window_h", Problem: "must be between 0 and 720"},
-		))
-		return
-	}
-	windowHours := windowH
-	timer.Describe("window_h", windowHours)
-	payload := h.buildUIOverviewJSON(r.Context(), actor, windowH)
-	unread := uiapp.NewUnreadParts(h.deps.Logger)
-	unread.Add(payload.Unread...)
-	var teamVisible map[int64]bool
-	if contextMode != domain.SpaceKeyAll {
-		var teamsUnread []apiv3.UnreadPart
-		teamVisible, teamsUnread = h.teamsVisibleUnder(r.Context(), actor.UserID, overviewTeamIDs(&payload), contextMode)
-		unread.Add(teamsUnread...)
-	}
-	payload.Unread = unread.List()
-	filterOverviewByContext(&payload, contextMode, teamVisible)
-	timer.Mark("assemble")
-	httpx.WriteJSON(w, http.StatusOK, payload)
-	timer.Mark("write_json")
-}
-
-func (h *Handler) handleUINetwork(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	windowH, err := parseOptionalWindowHours(r.URL.Query().Get("window_h"), 24)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	res, err := h.deps.UI.GetNetwork(r.Context(), actor, windowH)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-
-	machines := make([]NetworkMachine, 0, len(res.Graph.Machines))
-	for _, m := range res.Graph.Machines {
-		machines = append(machines, NetworkMachine{
-			ID:             m.ID,
-			Name:           m.Name,
-			Kind:           domain.MachineKind(m.Kind),
-			Online:         m.Online,
-			ActiveSessions: m.ActiveSessions,
-		})
-	}
-	sessions := make([]networkSession, 0, len(res.Graph.Sessions))
-	for _, s := range res.Graph.Sessions {
-		sessions = append(sessions, networkSession{
-			ID:          s.ID,
-			Code:        s.Code,
-			Handle:      s.Handle,
-			AgentName:   s.AgentName,
-			AgentType:   s.AgentType,
-			MachineID:   s.MachineID,
-			MachineName: s.MachineName,
-			Repo:        s.Repo,
-			Role:        s.Role,
-			LastSeenAt:  s.LastSeenAt.UTC().Format(time.RFC3339Nano),
-		})
-	}
-	threads := make([]networkThread, 0, len(res.Graph.Threads))
-	for _, th := range res.Graph.Threads {
-		threads = append(threads, networkThread{
-			ID:             th.ID,
-			Subject:        th.Subject,
-			State:          domain.ThreadState(th.State),
-			MessageCount:   th.MessageCount,
-			LastActivityAt: th.LastActivityAt.UTC().Format(time.RFC3339Nano),
-		})
-	}
-	links := make([]networkLink, 0, len(res.Graph.Links))
-	for _, l := range res.Graph.Links {
-		links = append(links, networkLink{
-			SourceType: l.SourceType,
-			SourceID:   l.SourceID,
-			TargetType: l.TargetType,
-			TargetID:   l.TargetID,
-			Kind:       domain.NetworkLinkKind(l.Kind),
-			Weight:     l.Weight,
-		})
-	}
-
-	httpx.WriteJSON(w, http.StatusOK, networkResponse{
-		Machines:   machines,
-		Sessions:   sessions,
-		Threads:    threads,
-		Links:      links,
-		WindowH:    res.WindowHours,
-		ServerTime: res.ServerTime.UTC().Format(time.RFC3339Nano),
+func (h *Handler) handleUIForYou(writer http.ResponseWriter, req *http.Request) {
+	h.serveCoalesced(writer, req, "/api/v3/ui/for-you", func(w http.ResponseWriter, r *http.Request, actor domain.Actor) {
+		ctx, timer := httpx.NewStageTimer(reqcache.WithSessionExtras(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context()))))
+		r = r.WithContext(ctx)
+		contextMode, err := h.reads().ContextModeParam(r)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		var data uiports.UIForYouData
+		if h.deps.HasProjects && actor.UserID > 0 {
+			data, err = h.deps.UI.GetForYouWithoutAlerts(r.Context(), actor)
+		} else {
+			data, err = h.deps.UI.GetForYou(r.Context(), actor)
+		}
+		timer.Mark("get_for_you")
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		payload := h.BuildUIForYouJSON(r.Context(), actor, data)
+		timer.Mark("build_json")
+		unapprovedRepos := make([]httpx.ForYouUnapprovedRepoJSON, 0)
+		unread := uiapp.NewUnreadParts(h.deps.Logger)
+		unread.Add(payload.Unread...)
+		if h.deps.LoadForYouUnapprovedRepositories != nil {
+			repos, reposUnread := h.deps.LoadForYouUnapprovedRepositories(r.Context(), actor.UserID)
+			unapprovedRepos = repos
+			unread.Add(reposUnread...)
+		}
+		payload.Unread = unread.List()
+		timer.Mark("unapproved_repos")
+		payload.UnapprovedRepositories = unapprovedRepos
+		payload.Badge += len(payload.UnapprovedRepositories)
+		// The work/personal context filter: the other context's items leave the lists and the badge.
+		filterForYouByContext(&payload, contextMode)
+		httpx.WriteJSON(w, http.StatusOK, payload)
+		timer.Mark("write_json")
 	})
 }
 
-func (h *Handler) handleUIActivity(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	q := r.URL.Query()
-
-	filter := uiports.UIActivityFilter{
-		Action:     strings.TrimSpace(q.Get("action")),
-		ObjectType: strings.TrimSpace(q.Get("object_type")),
-	}
-	if rawLimit := strings.TrimSpace(q.Get("limit")); rawLimit != "" {
-		n, err := strconv.Atoi(rawLimit)
-		if err != nil || n <= 0 {
-			httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
-				apiv3.CodeInvalidField,
-				"limit must be a positive integer.",
-				"Pass a positive integer limit between 1 and 200.",
-				apiv3.FieldProblem{Name: "limit", Problem: "must be a positive integer"},
-			))
-			return
-		}
-		filter.Limit = n
-	}
-	if rawSince := strings.TrimSpace(q.Get("since")); rawSince != "" {
-		ts, err := time.Parse(time.RFC3339, rawSince)
+func (h *Handler) handleUIOverview(writer http.ResponseWriter, req *http.Request) {
+	h.serveCoalesced(writer, req, "/api/v3/ui/overview", func(w http.ResponseWriter, r *http.Request, actor domain.Actor) {
+		ctx, timer := httpx.NewStageTimer(reqcache.WithSessionExtras(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context()))))
+		r = r.WithContext(ctx)
+		windowH, err := parseOptionalWindowHours(r.URL.Query().Get("window_h"), 3)
 		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		contextMode, err := h.reads().ContextModeParam(r)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		if windowH < 0 || windowH > 720 {
 			httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
 				apiv3.CodeInvalidField,
-				fmt.Sprintf("since %q is not a valid RFC3339 timestamp.", rawSince),
-				"Pass an ISO-8601 / RFC3339 timestamp such as 2026-12-01T12:00:00Z.",
-				apiv3.FieldProblem{Name: "since", Problem: "must be a valid RFC3339 timestamp"},
+				"window_h must be between 0 and 720.",
+				"Pass a valid window_h query parameter (e.g. 3, 24, 168, 720, or 0).",
+				apiv3.FieldProblem{Name: "window_h", Problem: "must be between 0 and 720"},
 			))
 			return
 		}
-		filter.Since = &ts
-	}
-
-	entries, err := h.deps.UI.ListActivity(r.Context(), actor, filter)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-
-	items := make([]activityEntry, 0, len(entries))
-	for _, e := range entries {
-		var details any
-		if len(e.Details) > 0 {
-			_ = json.Unmarshal(e.Details, &details)
+		windowHours := windowH
+		timer.Describe("window_h", windowHours)
+		payload := h.buildUIOverviewJSON(r.Context(), actor, windowH)
+		unread := uiapp.NewUnreadParts(h.deps.Logger)
+		unread.Add(payload.Unread...)
+		var teamVisible map[int64]bool
+		if contextMode != domain.SpaceKeyAll {
+			var teamsUnread []apiv3.UnreadPart
+			teamVisible, teamsUnread = h.teamsVisibleUnder(r.Context(), actor.UserID, overviewTeamIDs(&payload), contextMode)
+			unread.Add(teamsUnread...)
 		}
-		items = append(items, activityEntry{
-			ID:             e.ID,
-			At:             e.At.UTC().Format(time.RFC3339Nano),
-			ActorKind:      domain.AuditActorKind(e.ActorKind),
-			ActorUserID:    e.ActorUserID,
-			ActorAgentID:   e.ActorAgentID,
-			ActorSessionID: e.ActorSessionID,
-			Action:         e.Action,
-			ObjectType:     e.ObjectType,
-			ObjectID:       e.ObjectID,
-			Details:        details,
-		})
-	}
+		payload.Unread = unread.List()
+		filterOverviewByContext(&payload, contextMode, teamVisible)
+		timer.Mark("assemble")
+		httpx.WriteJSON(w, http.StatusOK, payload)
+		timer.Mark("write_json")
+	})
+}
 
-	httpx.WriteJSON(w, http.StatusOK, activityListResponse{
-		Entries:    items,
-		Items:      items,
-		Count:      len(items),
-		ServerTime: h.deps.Clock.Now().UTC().Format(time.RFC3339Nano),
+func (h *Handler) handleUINetwork(writer http.ResponseWriter, req *http.Request) {
+	h.serveCoalesced(writer, req, "/api/v3/ui/network", func(w http.ResponseWriter, r *http.Request, actor domain.Actor) {
+		windowH, err := parseOptionalWindowHours(r.URL.Query().Get("window_h"), 24)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		res, err := h.deps.UI.GetNetwork(r.Context(), actor, windowH)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+
+		machines := make([]NetworkMachine, 0, len(res.Graph.Machines))
+		for _, m := range res.Graph.Machines {
+			machines = append(machines, NetworkMachine{
+				ID:             m.ID,
+				Name:           m.Name,
+				Kind:           domain.MachineKind(m.Kind),
+				Online:         m.Online,
+				ActiveSessions: m.ActiveSessions,
+			})
+		}
+		sessions := make([]networkSession, 0, len(res.Graph.Sessions))
+		for _, s := range res.Graph.Sessions {
+			sessions = append(sessions, networkSession{
+				ID:          s.ID,
+				Code:        s.Code,
+				Handle:      s.Handle,
+				AgentName:   s.AgentName,
+				AgentType:   s.AgentType,
+				MachineID:   s.MachineID,
+				MachineName: s.MachineName,
+				Repo:        s.Repo,
+				Role:        s.Role,
+				LastSeenAt:  s.LastSeenAt.UTC().Format(time.RFC3339Nano),
+			})
+		}
+		threads := make([]networkThread, 0, len(res.Graph.Threads))
+		for _, th := range res.Graph.Threads {
+			threads = append(threads, networkThread{
+				ID:             th.ID,
+				Subject:        th.Subject,
+				State:          domain.ThreadState(th.State),
+				MessageCount:   th.MessageCount,
+				LastActivityAt: th.LastActivityAt.UTC().Format(time.RFC3339Nano),
+			})
+		}
+		links := make([]networkLink, 0, len(res.Graph.Links))
+		for _, l := range res.Graph.Links {
+			links = append(links, networkLink{
+				SourceType: l.SourceType,
+				SourceID:   l.SourceID,
+				TargetType: l.TargetType,
+				TargetID:   l.TargetID,
+				Kind:       domain.NetworkLinkKind(l.Kind),
+				Weight:     l.Weight,
+			})
+		}
+
+		httpx.WriteJSON(w, http.StatusOK, networkResponse{
+			Machines:   machines,
+			Sessions:   sessions,
+			Threads:    threads,
+			Links:      links,
+			WindowH:    res.WindowHours,
+			ServerTime: res.ServerTime.UTC().Format(time.RFC3339Nano),
+		})
+	})
+}
+
+func (h *Handler) handleUIActivity(writer http.ResponseWriter, req *http.Request) {
+	h.serveCoalesced(writer, req, "/api/v3/ui/activity", func(w http.ResponseWriter, r *http.Request, actor domain.Actor) {
+		q := r.URL.Query()
+
+		filter := uiports.UIActivityFilter{
+			Action:     strings.TrimSpace(q.Get("action")),
+			ObjectType: strings.TrimSpace(q.Get("object_type")),
+		}
+		if rawLimit := strings.TrimSpace(q.Get("limit")); rawLimit != "" {
+			n, err := strconv.Atoi(rawLimit)
+			if err != nil || n <= 0 {
+				httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
+					apiv3.CodeInvalidField,
+					"limit must be a positive integer.",
+					"Pass a positive integer limit between 1 and 200.",
+					apiv3.FieldProblem{Name: "limit", Problem: "must be a positive integer"},
+				))
+				return
+			}
+			filter.Limit = n
+		}
+		if rawSince := strings.TrimSpace(q.Get("since")); rawSince != "" {
+			ts, err := time.Parse(time.RFC3339, rawSince)
+			if err != nil {
+				httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
+					apiv3.CodeInvalidField,
+					fmt.Sprintf("since %q is not a valid RFC3339 timestamp.", rawSince),
+					"Pass an ISO-8601 / RFC3339 timestamp such as 2026-12-01T12:00:00Z.",
+					apiv3.FieldProblem{Name: "since", Problem: "must be a valid RFC3339 timestamp"},
+				))
+				return
+			}
+			filter.Since = &ts
+		}
+
+		entries, err := h.deps.UI.ListActivity(r.Context(), actor, filter)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+
+		items := make([]activityEntry, 0, len(entries))
+		for _, e := range entries {
+			var details any
+			if len(e.Details) > 0 {
+				_ = json.Unmarshal(e.Details, &details)
+			}
+			items = append(items, activityEntry{
+				ID:             e.ID,
+				At:             e.At.UTC().Format(time.RFC3339Nano),
+				ActorKind:      domain.AuditActorKind(e.ActorKind),
+				ActorUserID:    e.ActorUserID,
+				ActorAgentID:   e.ActorAgentID,
+				ActorSessionID: e.ActorSessionID,
+				Action:         e.Action,
+				ObjectType:     e.ObjectType,
+				ObjectID:       e.ObjectID,
+				Details:        details,
+			})
+		}
+
+		httpx.WriteJSON(w, http.StatusOK, activityListResponse{
+			Entries:    items,
+			Items:      items,
+			Count:      len(items),
+			ServerTime: h.deps.Clock.Now().UTC().Format(time.RFC3339Nano),
+		})
 	})
 }
 
