@@ -35,59 +35,56 @@ type quotaSeries struct {
 // the caller, its recent readings and where it is heading before its reset. `forecast` is
 // null when the history is too short to say; `starts_at` is the start of the running period
 // of a window longer than a week, null for the others.
-func (h *Handler) handleUIQuotasForecast(w http.ResponseWriter, r *http.Request) {
-	actor, err := h.requireUIOperator(r)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	now := h.deps.Clock.Now().UTC()
-	out := make([]quotasForecastItem, 0)
-	if h.deps.UI != nil {
-		series, err := h.loadQuotaSeries(r.Context(), actor.UserID, now.Add(-quotaMonthHistory))
-		if err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, err)
-			return
-		}
-		keys := make([]quotaSeriesKey, 0, len(series))
-		for k := range series {
-			keys = append(keys, k)
-		}
-		sort.Slice(keys, func(i, j int) bool {
-			a, b := keys[i], keys[j]
-			if a.accountID != b.accountID {
-				return a.accountID < b.accountID
+func (h *Handler) handleUIQuotasForecast(writer http.ResponseWriter, req *http.Request) {
+	h.serveCoalesced(writer, req, "/api/v3/ui/quotas/forecast", func(w http.ResponseWriter, r *http.Request, actor domain.Actor) {
+		now := h.deps.Clock.Now().UTC()
+		out := make([]quotasForecastItem, 0)
+		if h.deps.UI != nil {
+			series, err := h.loadQuotaSeries(r.Context(), actor.UserID, now.Add(-quotaMonthHistory))
+			if err != nil {
+				httpx.WriteError(w, r, h.deps.Logger, err)
+				return
 			}
-			if a.scope != b.scope {
-				return a.scope < b.scope
+			keys := make([]quotaSeriesKey, 0, len(series))
+			for k := range series {
+				keys = append(keys, k)
 			}
-			return a.window < b.window
-		})
-		for _, k := range keys {
-			readings, gaps := series[k].readings, series[k].gaps
-			drawn := now.Add(-quotaForecastDrawn)
-			var forecast *domain.QuotaForecast
-			start := domain.QuotaMonthStart(k.window, readings)
-			if start != nil {
-				drawn = *start
-				forecast = domain.ForecastMonth(readings, now)
-				readings = domain.QuotaPeriodReadings(readings)
-			} else {
-				readings = quotaReadingsSince(readings, now.Add(-quotaForecastHistory))
-				forecast = domain.ForecastQuota(readings, now)
-			}
-			out = append(out, quotasForecastItem{
-				ToolAccountID: k.accountID,
-				Scope:         k.scope,
-				Window:        k.window,
-				StartsAt:      httpx.NullableTimeStr(start),
-				Readings:      quotaReadingsJSON(quotaReadingsSince(readings, drawn)),
-				Gaps:          quotaGapsJSON(gaps, drawn),
-				Forecast:      quotaForecastJSON(forecast),
+			sort.Slice(keys, func(i, j int) bool {
+				a, b := keys[i], keys[j]
+				if a.accountID != b.accountID {
+					return a.accountID < b.accountID
+				}
+				if a.scope != b.scope {
+					return a.scope < b.scope
+				}
+				return a.window < b.window
 			})
+			for _, k := range keys {
+				readings, gaps := series[k].readings, series[k].gaps
+				drawn := now.Add(-quotaForecastDrawn)
+				var forecast *domain.QuotaForecast
+				start := domain.QuotaMonthStart(k.window, readings)
+				if start != nil {
+					drawn = *start
+					forecast = domain.ForecastMonth(readings, now)
+					readings = domain.QuotaPeriodReadings(readings)
+				} else {
+					readings = quotaReadingsSince(readings, now.Add(-quotaForecastHistory))
+					forecast = domain.ForecastQuota(readings, now)
+				}
+				out = append(out, quotasForecastItem{
+					ToolAccountID: k.accountID,
+					Scope:         k.scope,
+					Window:        k.window,
+					StartsAt:      httpx.NullableTimeStr(start),
+					Readings:      quotaReadingsJSON(quotaReadingsSince(readings, drawn)),
+					Gaps:          quotaGapsJSON(gaps, drawn),
+					Forecast:      quotaForecastJSON(forecast),
+				})
+			}
 		}
-	}
-	httpx.WriteJSON(w, http.StatusOK, quotasForecastResponse{Now: now.Format(time.RFC3339Nano), Quotas: out})
+		httpx.WriteJSON(w, http.StatusOK, quotasForecastResponse{Now: now.Format(time.RFC3339Nano), Quotas: out})
+	})
 }
 
 // loadQuotaSeries reads the history of every quota window, only where it moves: the middle

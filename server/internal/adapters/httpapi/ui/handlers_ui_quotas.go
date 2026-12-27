@@ -196,44 +196,41 @@ func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 	return accounts
 }
 
-func (h *Handler) handleUIQuotas(w http.ResponseWriter, r *http.Request) {
-	actor, err := h.requireUIOperator(r)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	if !h.EnsureUIService(w, r) {
-		return
-	}
-	now := h.deps.Clock.Now().UTC()
+func (h *Handler) handleUIQuotas(writer http.ResponseWriter, req *http.Request) {
+	h.serveCoalesced(writer, req, "/api/v3/ui/quotas", func(w http.ResponseWriter, r *http.Request, actor domain.Actor) {
+		if !h.EnsureUIService(w, r) {
+			return
+		}
+		now := h.deps.Clock.Now().UTC()
 
-	accountsIn, err := h.loadQuotaAccounts(r.Context(), actor.UserID)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	known := make(map[int64]struct{}, len(accountsIn))
-	for _, acc := range accountsIn {
-		known[acc.entry.ID] = struct{}{}
-	}
-	dedupByAcc, dedupOrder, err := h.loadQuotaWindows(r.Context(), actor.UserID, now, known)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	var usageSummary httpx.OwnerAccountUsageSummary
-	if h.deps.GetOwnerAccountUsageSummary != nil {
-		usageSummary = h.deps.GetOwnerAccountUsageSummary(r.Context(), actor.UserID, now)
-	}
-	var unread []apiv3.UnreadPart
-	if usageSummary.Unreadable {
-		unread = []apiv3.UnreadPart{apiv3.UnreadPartAccountUsage}
-	}
-	accounts := h.assembleQuotaAccounts(r.Context(), actor.UserID, now, accountsIn, dedupByAcc, dedupOrder, usageSummary)
-	httpx.WriteJSON(w, http.StatusOK, quotasResponse{
-		Now:          now.Format(time.RFC3339Nano),
-		ToolAccounts: accounts,
-		Unread:       unread,
+		accountsIn, err := h.loadQuotaAccounts(r.Context(), actor.UserID)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		known := make(map[int64]struct{}, len(accountsIn))
+		for _, acc := range accountsIn {
+			known[acc.entry.ID] = struct{}{}
+		}
+		dedupByAcc, dedupOrder, err := h.loadQuotaWindows(r.Context(), actor.UserID, now, known)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		var usageSummary httpx.OwnerAccountUsageSummary
+		if h.deps.GetOwnerAccountUsageSummary != nil {
+			usageSummary = h.deps.GetOwnerAccountUsageSummary(r.Context(), actor.UserID, now)
+		}
+		var unread []apiv3.UnreadPart
+		if usageSummary.Unreadable {
+			unread = []apiv3.UnreadPart{apiv3.UnreadPartAccountUsage}
+		}
+		accounts := h.assembleQuotaAccounts(r.Context(), actor.UserID, now, accountsIn, dedupByAcc, dedupOrder, usageSummary)
+		httpx.WriteJSON(w, http.StatusOK, quotasResponse{
+			Now:          now.Format(time.RFC3339Nano),
+			ToolAccounts: accounts,
+			Unread:       unread,
+		})
 	})
 }
 
@@ -278,45 +275,42 @@ func (h *Handler) handleUIQuotasTokenHistory(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-func (h *Handler) handleUIQuotasHistory(w http.ResponseWriter, r *http.Request) {
-	actor, err := h.requireUIOperator(r)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	if !h.EnsureUIService(w, r) {
-		return
-	}
-	sinceMin := httpx.QueryInt(r, "since", 120)
-	if sinceMin < 1 {
-		sinceMin = 120
-	}
-	if sinceMin > 7*24*60 {
-		sinceMin = 7 * 24 * 60
-	}
-	now := h.deps.Clock.Now().UTC()
-	since := now.Add(-time.Duration(sinceMin) * time.Minute)
-	rows, err := h.deps.UI.ListUIQuotaHistory(r.Context(), actor.UserID, since)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	points := make([]QuotaHistoryPoint, 0, len(rows))
-	for _, row := range rows {
-		points = append(points, QuotaHistoryPoint{
-			AccountID:     row.ToolAccountID,
-			ToolAccountID: row.ToolAccountID,
-			Scope:         row.Scope,
-			Window:        row.WindowName,
-			Utilization:   row.Utilization,
-			ResetsAt:      httpx.NullableTimeStr(row.ResetsAt),
-			MeasuredAt:    row.MeasuredAt.UTC().Format(time.RFC3339Nano),
-		})
-	}
+func (h *Handler) handleUIQuotasHistory(writer http.ResponseWriter, req *http.Request) {
+	h.serveCoalesced(writer, req, "/api/v3/ui/quotas/history", func(w http.ResponseWriter, r *http.Request, actor domain.Actor) {
+		if !h.EnsureUIService(w, r) {
+			return
+		}
+		sinceMin := httpx.QueryInt(r, "since", 120)
+		if sinceMin < 1 {
+			sinceMin = 120
+		}
+		if sinceMin > 7*24*60 {
+			sinceMin = 7 * 24 * 60
+		}
+		now := h.deps.Clock.Now().UTC()
+		since := now.Add(-time.Duration(sinceMin) * time.Minute)
+		rows, err := h.deps.UI.ListUIQuotaHistory(r.Context(), actor.UserID, since)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		points := make([]QuotaHistoryPoint, 0, len(rows))
+		for _, row := range rows {
+			points = append(points, QuotaHistoryPoint{
+				AccountID:     row.ToolAccountID,
+				ToolAccountID: row.ToolAccountID,
+				Scope:         row.Scope,
+				Window:        row.WindowName,
+				Utilization:   row.Utilization,
+				ResetsAt:      httpx.NullableTimeStr(row.ResetsAt),
+				MeasuredAt:    row.MeasuredAt.UTC().Format(time.RFC3339Nano),
+			})
+		}
 
-	httpx.WriteJSON(w, http.StatusOK, quotaHistoryResponse{
-		Now:          now.Format(time.RFC3339Nano),
-		SinceMin:     sinceMin,
-		Measurements: points,
+		httpx.WriteJSON(w, http.StatusOK, quotaHistoryResponse{
+			Now:          now.Format(time.RFC3339Nano),
+			SinceMin:     sinceMin,
+			Measurements: points,
+		})
 	})
 }
