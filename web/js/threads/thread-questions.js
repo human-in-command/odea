@@ -22,11 +22,15 @@ function setQuestionsThread(f) {
   const qs = all.filter((q) => q.thread_id === f.id && !ptDone.has(q.request_id));
   const ids = new Set(qs.map((q) => q.request_id));
   for (const zone of $$('.pt-q-thread', f.box)) {
-    if (ids.has(Number(zone.dataset.rid))) continue;
-    if (zone.contains(document.activeElement) || zone.classList.contains('envoi')) continue;
+    if (ids.has(Number(zone.dataset.rid)) || zone.classList.contains('envoi')) continue;
     const card = zone.closest('.msg');
-    zone.remove();
     if (card) card.classList.remove('attend');
+    if (zone.contains(document.activeElement)) continue;
+    zone.remove();
+  }
+  for (const card of $$('.msg.attend', f.box)) {
+    if (ids.has(Number(card.dataset.mid)) || $('.pt-q-thread.envoi', card)) continue;
+    card.classList.remove('attend');
   }
   for (const q of qs) {
     const card = $(`.msg.request[data-mid="${q.request_id}"]`, f.box);
