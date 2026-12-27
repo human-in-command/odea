@@ -407,3 +407,63 @@ test('regression #2714: leaveFor flushes stale updates when target vanishes duri
     ptState.current = null;
   }
 });
+
+test('system cards mount inside .p2-carousel-stage so side peeks stay visible and restore on leave', async () => {
+  const pastItem = (id) => ({
+    request_id: id, thread_id: 2, thread_subject: `Past ${id}`, author_handle: 'a@b',
+    content: `Past question ${id}?`, options: ['Yes', 'No'], answer_options: [0],
+    answered_at: `2026-12-25T09:0${id}:00Z`, answered_by_name: 'Louis',
+    created_at: `2026-12-25T08:0${id}:00Z`, waiting: false, all_spaces: false, spaces: null,
+  });
+  const savedFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ items: [pastItem(1), pastItem(2)], entries: [] }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } });
+  try {
+    const { layout, main, zone } = makeMount();
+    const steps = dom.makeEl('div');
+    steps.className = 'pt-steps';
+    const decoCard = dom.makeEl('section');
+    decoCard.className = 'pt-deconnexions';
+    steps.appendChild(decoCard);
+    main.appendChild(steps);
+
+    ptState.data = { questions: [], decks: [], disconnections: [{ id: 1 }] };
+    ptState.order = [];
+    mountFrieze(layout, true);
+    await new Promise((r) => setTimeout(r, 10));
+
+    const stage = main.querySelector('.p2-carousel-stage');
+    stage.isConnected = true;
+    assert.equal(stage.hidden, false, 'stage stays visible for a system card');
+    assert.equal(zone.hidden, true, 'decision stack is hidden while system card is shown');
+    assert.equal(decoCard.parentElement, stage, 'system section moves inside .p2-carousel-stage');
+    assert.ok(decoCard.classList.contains('pt-fr-shown') && decoCard.classList.contains('p2-card'),
+      'system section carries .pt-fr-shown and .p2-card');
+    assert.equal(stage.querySelectorAll('.p2-peek-left.p2-peek-past').length, 2, 'side peeks remain present next to system card');
+
+    const peek = stage.querySelector('.p2-peek-left.p2-peek-d1');
+    peek.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    assert.ok(stage.querySelector('.pt-fr-past'), 'clicking side peek opens past card');
+    assert.equal(decoCard.parentElement, steps, 'system section returns to .pt-steps when leaving');
+    assert.equal(decoCard.classList.contains('pt-fr-shown'), false, 'restored system section drops .pt-fr-shown');
+
+    openRow('sys-disconnections');
+    assert.equal(decoCard.parentElement, stage, 'returning to system card moves it back into stage');
+
+    const nextSteps = dom.makeEl('div');
+    nextSteps.className = 'pt-steps';
+    const freshDecoCard = dom.makeEl('section');
+    freshDecoCard.className = 'pt-deconnexions';
+    nextSteps.appendChild(freshDecoCard);
+    steps.replaceWith(nextSteps);
+    refreshFrieze();
+
+    assert.equal(freshDecoCard.parentElement, stage, 'rebuilt system section replaces stale one in stage');
+    assert.equal(decoCard.parentElement, null, 'stale detached system section is removed');
+  } finally {
+    globalThis.fetch = savedFetch;
+    forgetFrieze();
+    ptState.data = null;
+    ptState.order = [];
+  }
+});

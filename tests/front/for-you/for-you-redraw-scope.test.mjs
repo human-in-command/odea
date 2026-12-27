@@ -344,7 +344,7 @@ test('regression #2714: answering a question keeps the remaining 1/1 request or 
       assert.equal(view.querySelector('.pt-stack .pt-end'), null, `${field}: never shows .pt-end when pending > 0`);
       assert.equal(view.querySelector('.p2-end-card'), null, `${field}: never shows .p2-end-card when pending > 0`);
       const shown = view.querySelector('.pt-fr-shown');
-      assert.ok(shown && shown.parentNode?.classList.contains(hostClass), `${field}: renders .pt-fr-shown inside .${hostClass}`);
+      assert.ok(shown && shown.parentNode?.classList.contains('p2-carousel-stage'), `${field}: renders .pt-fr-shown inside .p2-carousel-stage`);
       const reqChip = view.querySelectorAll('.pt-fr-chip')[1];
       assert.ok(reqChip, `${field}: requests filter chip is rendered`);
       reqChip.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
@@ -353,7 +353,7 @@ test('regression #2714: answering a question keeps the remaining 1/1 request or 
       assert.equal(view.querySelector('.pt-stack .pt-end'), null, `${field} filtered: never shows .pt-end`);
       assert.equal(view.querySelector('.p2-end-card'), null, `${field} filtered: never shows .p2-end-card`);
       const shownFiltered = view.querySelector('.pt-fr-shown');
-      assert.ok(shownFiltered && shownFiltered.parentNode?.classList.contains(hostClass), `${field} filtered: keeps .pt-fr-shown`);
+      assert.ok(shownFiltered && shownFiltered.parentNode?.classList.contains('p2-carousel-stage'), `${field} filtered: keeps .pt-fr-shown inside .p2-carousel-stage`);
     }
   } finally {
     globalThis.document.querySelector = origDocQS;

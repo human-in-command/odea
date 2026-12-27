@@ -168,6 +168,7 @@ const MODULES = [
   'for-you/for-you-shared.js',
   'for-you/for-you-swipe-pure.js',
   'for-you/for-you-swipe.js',
+  'for-you/for-you-sys.js',
   'for-you/for-you-threads.js',
   'for-you/for-you.js',
   'i18n/i18n-admin-pure.js',

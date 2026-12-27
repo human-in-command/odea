@@ -434,18 +434,6 @@ export function hasCardDraft() {
   return fields.some((f) => (f.type === 'checkbox' ? f.checked : !!(f.value && f.value.trim())) || f === document.activeElement);
 }
 
-/** @param {Row} row */
-export function sysSectionOf(row) {
-  const target = row.target ? $(`#view-pourtoi ${row.target}`) : null;
-  return target && target.closest('.pt-steps > *, .pt-sides > *, .pt-main > .pt-assemblages, .pt-main > .pt-pinv-list');
-}
-
-/** @param {HTMLElement} node */
-export function unshowSysSection(node) {
-  node.classList.remove('pt-fr-shown', 'pt-oc', 'p2-card');
-  for (const nav of node.querySelectorAll(':scope > .p2-sys-nav')) nav.remove();
-}
-
 /**
  * @param {HTMLElement} stage
  * @param {HTMLElement} zone
@@ -460,23 +448,6 @@ export function syncEndCardSlot(stage, zone, { laterIds, doneCount, hasPrev, has
   if (existing) existing.remove();
   zone.before(buildEndCard({ laterIds, doneCount, hasPrev, hasNext, onMove, onResumeLater }));
   return sig;
-}
-
-/**
- * @param {HTMLElement} section
- * @param {{ hasPrev: boolean, hasNext: boolean }} bounds
- * @param {number} trackLen
- * @param {(step: number) => void} onMove
- */
-export function syncSysNav(section, bounds, trackLen, onMove) {
-  section.classList.add('pt-fr-shown', 'pt-oc', 'p2-card');
-  for (const old of section.querySelectorAll(':scope > .p2-sys-nav')) old.remove();
-  if (trackLen < 2) return;
-  section.appendChild(h('div', { class: 'pt-actions p2-sys-nav' },
-    h('button', { class: 'pt-g prec', type: 'button', disabled: !bounds.hasPrev || null, onclick: () => onMove(-1) },
-      h('span', { text: tp('visio.prev_img') })),
-    h('button', { class: 'pt-g suiv', type: 'button', disabled: !bounds.hasNext || null, onclick: () => onMove(1) },
-      h('span', { text: t('pt.next_card') }))));
 }
 
 /**

@@ -11,8 +11,9 @@ import { permissionKey, permissionPane, permissionTitle } from './for-you-permis
 import { drawCard } from './for-you-card.js';
 import { dressCard, warmImages } from './for-you-card-dress.js';
 import { applyNavEnter, attachAuxNav, bindCarouselGestures, buildHistoryNodes, buildSystemRows, createLaterUndo,
-  hasCardDraft, reconcilePeeks, syncEndCardSlot, syncFailureBanner, syncOutsideFilter, syncPastSlot, syncSysNav,
-  syncToolsUI, sysSectionOf, unshowSysSection } from './for-you-rows.js';
+  hasCardDraft, reconcilePeeks, syncEndCardSlot, syncFailureBanner, syncOutsideFilter, syncPastSlot,
+  syncToolsUI } from './for-you-rows.js';
+import { syncSysNav, sysSectionOf, unshowSysSection } from './for-you-sys.js';
 import { halt } from './for-you-motion.js';
 import { drawFilter } from './for-you-filter.js';
 import { CAROUSEL_END_KEY, CAROUSEL_PAST_SIDE, carouselBounds, carouselCardHeight, carouselHistoryRows,
@@ -396,7 +397,7 @@ function showSelected(mode) {
     view.moving = true;
     try { drawCard(zone); } finally { view.moving = wasMoving; }
   }
-  if (section) syncSysNav(section, carouselBounds(view.track, row.key), view.track.length, move);
+  if (section) syncSysNav(section, carouselBounds(view.track, row.key), view.track.length, move, stage, zone);
   const payload = selectedPastPayload(row, view.history, ptState.data?.questions || []);
   syncPastSlot(stage, zone, row, payload);
   const permission = permissions.show(stage, zone, row);
