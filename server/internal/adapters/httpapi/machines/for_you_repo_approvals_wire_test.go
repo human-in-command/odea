@@ -3,8 +3,6 @@ package machines
 import (
 	"bytes"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"testing"
 	"time"
@@ -13,20 +11,6 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 )
-
-func assertSameWire(t *testing.T, name string, before, after any) {
-	t.Helper()
-	encode := func(v any) []byte {
-		rec := httptest.NewRecorder()
-		httpx.WriteJSON(rec, http.StatusOK, v)
-		return rec.Body.Bytes()
-	}
-	b := encode(before)
-	a := encode(after)
-	if !bytes.Equal(b, a) {
-		t.Fatalf("%s: wire bytes differ\nbefore: %s\nafter:  %s", name, b, a)
-	}
-}
 
 func assertSameMarshalBytes(t *testing.T, name string, before, after any) {
 	t.Helper()
