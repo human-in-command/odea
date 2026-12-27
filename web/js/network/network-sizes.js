@@ -2,6 +2,7 @@
 import { G5 } from './network-g5-pure.js';
 import { graph } from './network-graph.js';
 import { relativeSize } from './network-pure.js';
+import { humanRadius } from './network-sizes-pure.js';
 
 const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));
 
@@ -58,7 +59,7 @@ export function volume(o, period) {
  * @param {SizedNode} n
  */
 export function radiusHuman(n) {
-  return (n.invite ? 10 : 5) + 12 * part(volume(n, n.msgs));
+  return humanRadius(part(volume(n, n.msgs)), Boolean(n.invite));
 }
 
 /** @param {SizedNode} n */
