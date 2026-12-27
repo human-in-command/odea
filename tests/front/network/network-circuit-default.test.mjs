@@ -12,6 +12,7 @@ const { setCurrent } = await load('shell/state.js');
 const { setOverviewData } = await load('network/network-view-state.js');
 const { setAppLanguage } = await load('i18n/i18n-pure.js');
 const { OFFERED_RENDERS, RENDERS, rendered, selectRendered } = await load('network/network-renders.js');
+const { keptRendering } = await load('network/network-rendering-choice.js');
 const { loadBundle3d } = await load('network/network-bundle.js');
 const { graph } = await load('network/network-graph.js');
 const { followIslands } = await load('network/network-follow.js');
@@ -21,8 +22,10 @@ const phone = () => env.setMedia((q) => q === '(max-width: 899px)');
 const bundles = () => env.doc.head.childNodes.filter((n) => String(n.src).includes('agora-3d'));
 
 test('the Circuit is offered first to everyone, and the former City keeps its own name', () => {
-  assert.deepEqual(OFFERED_RENDERS, ['circuit', 'forest']);
+  assert.deepEqual(OFFERED_RENDERS, ['circuit']);
   assert.ok(rendered().circuit);
+  localStorage.setItem('odea-network-rendering', 'forest');
+  assert.equal(keptRendering(OFFERED_RENDERS), 'circuit');
   for (const [language, city] of [['fr', 'Ville'], ['en', 'City']]) {
     setAppLanguage(language);
     assert.deepEqual([RENDERS.city.nom, RENDERS.circuit.nom], [city, 'Circuit'], language);

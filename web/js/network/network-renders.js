@@ -22,7 +22,7 @@ export const RENDERS = {
   circuit: CIRCUIT,
   forest: FOREST,
 };
-export const OFFERED_RENDERS = circuitOffered() ? ['circuit', 'forest'] : ['city', 'forest'];
+export const OFFERED_RENDERS = circuitOffered() ? ['circuit'] : ['city'];
 let nameRendered = keptRendering(OFFERED_RENDERS);
 export function rendered() { return RENDERS[nameRendered] || RENDERS.city; }
 
