@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"strings"
+	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	sessionapp "odea/server/internal/app/session"
@@ -15,6 +16,7 @@ type pulseBuiltState struct {
 	callerProject domain.ProjectIndexRepo
 	liveStates    map[int64]domain.SessionState
 	keptSessions  map[int64]bool
+	activities    map[int64]*apiv3.PulseSessionActivity
 }
 
 type pulseVisibleLauncher struct {
@@ -150,6 +152,7 @@ func (h *Handler) assemblePulseTrees(
 				HasLaunchThreadID:     pr.LaunchThreadID != nil && *pr.LaunchThreadID > 0,
 				LaunchThread:          lookupPulseLaunchThread(pr.LaunchThreadID, threadsByID),
 				InCallerOpenThread:    inCallerOpenThread[pr.SessionID],
+				Activity:              built.activities[pr.SessionID],
 			})
 		}
 	}
@@ -402,4 +405,43 @@ func lookupPulseLaunchThread(tid *int64, byID map[int64]*apiv3.PulseLaunchThread
 		return nil
 	}
 	return byID[*tid]
+}
+
+func (h *Handler) loadPulseSessionActivities(
+	ctx context.Context,
+	userID int64,
+	now time.Time,
+	snap sessionapp.PulseSnapshot,
+	unread *sessionapp.UnreadParts,
+) map[int64]*apiv3.PulseSessionActivity {
+	out := make(map[int64]*apiv3.PulseSessionActivity)
+	if h.deps.Sessions == nil || len(snap.AllOpenSessionIDs) == 0 || userID <= 0 {
+		return out
+	}
+	startedByID := make(map[int64]time.Time, len(snap.AllOpenSessionIDs))
+	for _, rows := range snap.OpenSessionsByAgent {
+		for _, pr := range rows {
+			startedByID[pr.SessionID] = pr.StartedAt
+		}
+	}
+	window := domain.DefaultPulseActivityWindow
+	rows, err := h.deps.Sessions.ListPulseSessionActivity(ctx, userID, snap.AllOpenSessionIDs, now.Add(-window))
+	if !unread.Read(ctx, apiv3.UnreadPartSessionActivity, err) {
+		return out
+	}
+	for _, r := range rows {
+		act := domain.ComputePulseSessionActivity(now, window, domain.PulseSessionActivityInput{
+			SessionID:              r.SessionID,
+			StartedAt:              startedByID[r.SessionID],
+			OpenThreads:            r.OpenThreads,
+			ActiveOpenThreads:      r.ActiveOpenThreads,
+			Interlocutors:          r.Interlocutors,
+			MessagesSent:           r.MessagesSent,
+			MessagesReceived:       r.MessagesReceived,
+			WindowMessagesSent:     r.WindowMessagesSent,
+			WindowMessagesReceived: r.WindowMessagesReceived,
+		})
+		out[r.SessionID] = &act
+	}
+	return out
 }

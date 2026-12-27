@@ -241,6 +241,9 @@ func formatPulseSessionLine(ag *apiv3.PulseAgentItem, se *apiv3.PulseSession, ra
 		}
 		bits = append(bits, p)
 	}
+	if actBit := formatPulseActivity(se.Activity); actBit != "" {
+		bits = append(bits, actBit)
+	}
 	// legacy end object on older servers (canonical v3 carries *string).
 	if rawEnd, ok := rawObjectField(rawSess, "end"); ok {
 		if endBit := formatPulseLegacyEnd(rawEnd); endBit != "" {
@@ -305,7 +308,29 @@ func formatPulseTreeNodeLine(node apiv3.PulseTreeNode, depth int) string {
 	if thBit := formatPulseLaunchThread(node.LaunchThread); thBit != "" {
 		bits = append(bits, thBit)
 	}
+	if actBit := formatPulseActivity(node.Activity); actBit != "" {
+		bits = append(bits, actBit)
+	}
 	return strings.Join(bits, " · ")
+}
+
+func formatPulseActivity(act *apiv3.PulseSessionActivity) string {
+	if act == nil {
+		return ""
+	}
+	threadUnit := "threads"
+	if act.OpenThreads == 1 {
+		threadUnit = "thread"
+	}
+	peerUnit := "peers"
+	if act.Interlocutors == 1 {
+		peerUnit = "peer"
+	}
+	msgPart := fmt.Sprintf("%d sent/%d recv", act.MessagesSent, act.MessagesReceived)
+	if act.MessagesPerHour > 0 {
+		msgPart += fmt.Sprintf(" (%.1f/h)", act.MessagesPerHour)
+	}
+	return fmt.Sprintf("%d %s, %d %s, %s", act.OpenThreads, threadUnit, act.Interlocutors, peerUnit, msgPart)
 }
 
 func formatPulseLaunchThread(lt *apiv3.PulseLaunchThread) string {

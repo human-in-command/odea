@@ -459,4 +459,5 @@ const (
 	UnreadPartThreadLinks     UnreadPart = "thread_links"
 	UnreadPartEndedSessions   UnreadPart = "ended_sessions"
 	UnreadPartLaunchThreads   UnreadPart = "launch_threads"
+	UnreadPartSessionActivity UnreadPart = "session_activity"
 )

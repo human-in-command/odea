@@ -30,6 +30,7 @@ type PulseTreeSessionInput struct {
 	HasLaunchThreadID     bool
 	LaunchThread          *apiv3.PulseLaunchThread
 	InCallerOpenThread    bool
+	Activity              *apiv3.PulseSessionActivity
 }
 
 // PulseTreeAncestorInput describes a visible relaunch_of ancestor or ended
@@ -48,6 +49,7 @@ type PulseTreeAncestorInput struct {
 	HasLaunchThreadID     bool
 	LaunchThread          *apiv3.PulseLaunchThread
 	InCallerOpenThread    bool
+	Activity              *apiv3.PulseSessionActivity
 }
 
 type PulseTreeInput struct {
@@ -503,6 +505,7 @@ func buildPulseTreeNode(
 		Launcher:      r.launcherLabel,
 		LauncherHuman: r.launcherHuman,
 		LaunchThread:  r.launchThread,
+		Activity:      s.Activity,
 	}
 	cids := childrenOf[sid]
 	if len(cids) > 0 {

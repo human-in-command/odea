@@ -97,19 +97,32 @@ type PulseLaunchThread struct {
 	Goal     *string `json:"goal,omitempty"`
 }
 
+type PulseSessionActivity struct {
+	OpenThreads            int     `json:"open_threads"`
+	ActiveOpenThreads      int     `json:"active_open_threads"`
+	Interlocutors          int     `json:"interlocutors"`
+	MessagesSent           int     `json:"messages_sent"`
+	MessagesReceived       int     `json:"messages_received"`
+	WindowS                int     `json:"window_s"`
+	WindowMessagesSent     int     `json:"window_messages_sent"`
+	WindowMessagesReceived int     `json:"window_messages_received"`
+	MessagesPerHour        float64 `json:"messages_per_hour"`
+}
+
 // PulseTreeNode represents a live or standby session in a person's launch tree.
 type PulseTreeNode struct {
-	SessionID     int64              `json:"session_id"`
-	Code          string             `json:"code"`
-	Handle        string             `json:"handle"`
-	Role          *string            `json:"role,omitempty"`
-	State         SessionState       `json:"state"`
-	Hibernated    bool               `json:"hibernated,omitempty"`
-	Project       *string            `json:"project,omitempty"`
-	Launcher      *string            `json:"launcher,omitempty"`
-	LauncherHuman bool               `json:"launcher_human,omitempty"`
-	LaunchThread  *PulseLaunchThread `json:"launch_thread,omitempty"`
-	Children      []PulseTreeNode    `json:"children,omitempty"`
+	SessionID     int64                 `json:"session_id"`
+	Code          string                `json:"code"`
+	Handle        string                `json:"handle"`
+	Role          *string               `json:"role,omitempty"`
+	State         SessionState          `json:"state"`
+	Hibernated    bool                  `json:"hibernated,omitempty"`
+	Project       *string               `json:"project,omitempty"`
+	Launcher      *string               `json:"launcher,omitempty"`
+	LauncherHuman bool                  `json:"launcher_human,omitempty"`
+	LaunchThread  *PulseLaunchThread    `json:"launch_thread,omitempty"`
+	Activity      *PulseSessionActivity `json:"activity,omitempty"`
+	Children      []PulseTreeNode       `json:"children,omitempty"`
 }
 
 // PulsePersonTree holds the launch tree of sessions belonging to one person.
@@ -214,6 +227,7 @@ type PulseSession struct {
 	Provider        *string               `json:"provider,omitempty"`
 	AccountLabel    *string               `json:"account_label,omitempty"`
 	Model           *string               `json:"model,omitempty"`
+	Activity        *PulseSessionActivity `json:"activity,omitempty"`
 }
 
 // UnmarshalJSON decodes PulseSession including its optional polymorphic Metrics view.

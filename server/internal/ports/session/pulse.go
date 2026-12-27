@@ -116,3 +116,18 @@ type SessionPulseRepository interface {
 type SessionPulseOpenThreadRepository interface {
 	ListPulseCallerOpenThreadSessionIDs(ctx context.Context, userID, agentID, sessionID int64, openSessionIDs []int64) ([]int64, error)
 }
+
+type PulseSessionActivityRow struct {
+	SessionID              int64
+	OpenThreads            int
+	ActiveOpenThreads      int
+	Interlocutors          int
+	MessagesSent           int
+	MessagesReceived       int
+	WindowMessagesSent     int
+	WindowMessagesReceived int
+}
+
+type SessionPulseActivityRepository interface {
+	ListPulseSessionActivity(ctx context.Context, userID int64, openSessionIDs []int64, windowStart time.Time) ([]PulseSessionActivityRow, error)
+}

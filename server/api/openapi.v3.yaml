@@ -27151,6 +27151,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -27444,6 +27445,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -29437,6 +29439,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -29491,6 +29494,8 @@ components:
       properties:
         account_label:
           type: string
+        activity:
+          $ref: '#/components/schemas/Apiv3PulseSessionActivity'
         adapter:
           type: string
         all_spaces:
@@ -29645,6 +29650,37 @@ components:
             - push
         wakeup:
           $ref: '#/components/schemas/Apiv3PulseWakeup'
+    Apiv3PulseSessionActivity:
+      type: object
+      required:
+        - active_open_threads
+        - interlocutors
+        - messages_per_hour
+        - messages_received
+        - messages_sent
+        - open_threads
+        - window_messages_received
+        - window_messages_sent
+        - window_s
+      properties:
+        active_open_threads:
+          type: integer
+        interlocutors:
+          type: integer
+        messages_per_hour:
+          type: number
+        messages_received:
+          type: integer
+        messages_sent:
+          type: integer
+        open_threads:
+          type: integer
+        window_messages_received:
+          type: integer
+        window_messages_sent:
+          type: integer
+        window_s:
+          type: integer
     Apiv3PulseSessionsByType:
       type: object
       required:
@@ -29660,6 +29696,8 @@ components:
         - session_id
         - state
       properties:
+        activity:
+          $ref: '#/components/schemas/Apiv3PulseSessionActivity'
         children:
           type: array
           items:
@@ -32149,6 +32187,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -33511,6 +33550,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -33768,6 +33808,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -34138,6 +34179,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -35815,6 +35857,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -39389,6 +39432,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -40246,6 +40290,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -40885,6 +40930,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -42029,6 +42075,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -42214,6 +42261,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -42546,6 +42594,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -43258,6 +43307,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -43464,6 +43514,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -43947,6 +43998,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -44043,6 +44095,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -44895,6 +44948,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -46224,6 +46278,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -47628,6 +47683,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -48285,6 +48341,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -49365,6 +49422,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -50135,6 +50193,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -50281,6 +50340,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -50754,6 +50814,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects
@@ -51258,6 +51319,7 @@ components:
               - quotas
               - repo_colors
               - session_actions
+              - session_activity
               - session_launches
               - session_lineage
               - session_projects

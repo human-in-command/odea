@@ -30,6 +30,7 @@ type pulseSessionContext struct {
 	// One grouped read for the whole pulse (#895): the subscription each session
 	// draws on.
 	deliveryStates map[int64]domain.DeliverySessionState
+	activities     map[int64]*apiv3.PulseSessionActivity
 }
 
 func rankPulseAgentState(states []domain.SessionState) domain.SessionState {
@@ -166,6 +167,7 @@ func (h *Handler) assemblePulseItems(ctx context.Context, actor domain.Actor, co
 	toolOutages := h.reads().LoadActiveToolOutages(ctx, snap.MachineIDs, now)
 	sessSpaces, sessProjects, callerProject := h.loadPulseSessionProjects(ctx, actor, snap.AllOpenSessionIDs, unread)
 	deliveryStates := h.reads().LoadAnswerReadings(ctx, snap.AllOpenSessionIDs)
+	activities := h.loadPulseSessionActivities(ctx, actor.UserID, now, snap, unread)
 	// Space filter. An own session: its project's spaces. Another user's
 	// session: like the Network view, it stays while it takes part in no thread or in
 	// one thread of the visible space.
@@ -179,6 +181,7 @@ func (h *Handler) assemblePulseItems(ctx context.Context, actor domain.Actor, co
 		callerProject: callerProject,
 		liveStates:    make(map[int64]domain.SessionState, len(snap.AllOpenSessionIDs)),
 		keptSessions:  make(map[int64]bool, len(snap.AllOpenSessionIDs)),
+		activities:    activities,
 	}
 
 	for _, ar := range snap.Agents {
@@ -216,6 +219,7 @@ func (h *Handler) assemblePulseItems(ctx context.Context, actor domain.Actor, co
 			sessSpaces:     sessSpaces,
 			declaredModels: declaredModels,
 			deliveryStates: deliveryStates,
+			activities:     activities,
 		}
 		sessList := make([]pulseSessionJSON, 0, len(psList))
 		sessStates := make([]domain.SessionState, 0, len(psList))
@@ -448,6 +452,7 @@ func buildPulseSessionJSON(pr sessionports.PulseOpenSessionRow, sctx pulseSessio
 		Answer:          pulseAnswerFrom(answer),
 		Spaces:          httpx.NonNilStrings(sctx.sessSpaces[pr.SessionID].Keys),
 		AllSpaces:       sctx.sessSpaces[pr.SessionID].AllSpaces,
+		Activity:        sctx.activities[pr.SessionID],
 	}
 	handoffState := pr.HandoffState
 	if pr.Hibernated && handoffState == "" {

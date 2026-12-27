@@ -2869,6 +2869,20 @@ export interface Apiv3PulseSession {
   provider?: string;
   account_label?: string;
   model?: string;
+  activity?: Apiv3PulseSessionActivity;
+}
+
+/** Go: odea/shared/apiv3.PulseSessionActivity */
+export interface Apiv3PulseSessionActivity {
+  open_threads: number;
+  active_open_threads: number;
+  interlocutors: number;
+  messages_sent: number;
+  messages_received: number;
+  window_s: number;
+  window_messages_sent: number;
+  window_messages_received: number;
+  messages_per_hour: number;
 }
 
 /** Go: odea/shared/apiv3.PulseSessionsByType */
@@ -2891,6 +2905,7 @@ export interface Apiv3PulseTreeNode {
   launcher?: string;
   launcher_human?: boolean;
   launch_thread?: Apiv3PulseLaunchThread;
+  activity?: Apiv3PulseSessionActivity;
   children?: Apiv3PulseTreeNode[];
 }
 
@@ -3990,7 +4005,7 @@ export interface Apiv3UnmergeResponse {
 }
 
 /** Go: odea/shared/apiv3.UnreadPart */
-export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'account_usage' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'cycle_volumes' | 'ended_sessions' | 'handoffs' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'last_messages' | 'launch_threads' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'measured_since' | 'merge_targets' | 'message_counts' | 'open_sessions' | 'project_index' | 'quota_history' | 'quotas' | 'repo_colors' | 'session_actions' | 'session_launches' | 'session_lineage' | 'session_projects' | 'session_threads' | 'subscriptions' | 'successor_presence' | 'takeovers' | 'thread_links' | 'thread_projects' | 'thread_sheet' | 'thread_subjects' | 'token_activity' | 'tool_accounts';
+export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'account_usage' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'cycle_volumes' | 'ended_sessions' | 'handoffs' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'last_messages' | 'launch_threads' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'measured_since' | 'merge_targets' | 'message_counts' | 'open_sessions' | 'project_index' | 'quota_history' | 'quotas' | 'repo_colors' | 'session_actions' | 'session_activity' | 'session_launches' | 'session_lineage' | 'session_projects' | 'session_threads' | 'subscriptions' | 'successor_presence' | 'takeovers' | 'thread_links' | 'thread_projects' | 'thread_sheet' | 'thread_subjects' | 'token_activity' | 'tool_accounts';
 
 /** Go: odea/shared/apiv3.UpdateRequestStatusInner */
 export interface Apiv3UpdateRequestStatusInner {

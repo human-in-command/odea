@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"odea/server/internal/app/shared"
 	sessionports "odea/server/internal/ports/session"
@@ -99,6 +100,17 @@ func (s *Service) ListPulseCallerOpenThreadSessionIDs(ctx context.Context, userI
 		return nil, nil
 	}
 	return reader.ListPulseCallerOpenThreadSessionIDs(ctx, userID, agentID, sessionID, openSessionIDs)
+}
+
+func (s *Service) ListPulseSessionActivity(ctx context.Context, userID int64, openSessionIDs []int64, windowStart time.Time) ([]sessionports.PulseSessionActivityRow, error) {
+	if len(openSessionIDs) == 0 || userID <= 0 {
+		return nil, nil
+	}
+	reader, ok := s.stores.Pulse.(sessionports.SessionPulseActivityRepository)
+	if !ok {
+		return nil, nil
+	}
+	return reader.ListPulseSessionActivity(ctx, userID, openSessionIDs, windowStart)
 }
 
 func (s *Service) loadPulseSessionLineage(
