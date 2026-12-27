@@ -127,6 +127,7 @@
   width: 100%;
   min-width: 0;
 }
+#thread-main .thread-people .ppl.agent .ppl-l1 > * { flex: none; }
 #thread-main .thread-people .ppl.agent .ppl-l1 .ppl-name {
   flex: 1 1 0;
   min-width: 0;
@@ -137,7 +138,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#thread-main .thread-people .ppl.agent .ppl-l1 .ppl-act { flex: none; font-size: 11px; }
+#thread-main .thread-people .ppl.agent .ppl-l2 .ppl-act { flex: 0 1 auto; min-width: 0; font-size: 11px; white-space: normal; overflow-wrap: anywhere; }
 #thread-main .thread-people .ppl.agent .ppl-l1 .gs-more { margin-left: auto; flex: none; }
 #thread-main .thread-people .ppl-blocked {
   padding-left: 19px;
@@ -172,6 +173,8 @@
   padding: 6px 10px;
   border-radius: 10px;
 }
+#thread-main .thread-people .ppl.humain { flex-wrap: wrap; row-gap: 2px; }
+#thread-main .thread-people .ppl.humain .ppl-name { flex: 0 1 auto; min-width: 8ch; max-width: 100%; }
 #thread-main .thread-people .ppl.humain .gs-more { margin-left: auto; flex: none; }
 
 #thread-main .thread-wakeups .wakeups-list {
@@ -270,7 +273,11 @@
 
 #thread-main .thread-people .ppl.humain .ppl-presence {
   margin-left: auto;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-size: 10.5px;
   color: var(--muted);
 }
