@@ -3,7 +3,7 @@
 import { families, setRanks } from './network-city-places-pure.js';
 import { circuitRadius } from './network-circuit-size-pure.js';
 import { TIDY, worthTidying } from './network-circuit-tidy-pure.js';
-import { crownPlan, kinLength, linesCost, settle } from './network-city-seating-pure.js';
+import { KIN_WEIGHT, canonicalNets, centerCloud, crownPlan, kinLength, linesCost, settle } from './network-city-seating-pure.js';
 import { CIRCUIT_GROUNDS, CIRCUIT_SPREAD, circuitSeating } from './network-circuit-tracks-pure.js';
 import { G5 } from './network-g5-measures-pure.js';
 import { drawn, placeOrder, sessionSpacing } from './network-places-pure.js';
@@ -13,7 +13,7 @@ const WIDE = 0.87, WITHIN = 0.93;
 const APART = 0.74;
 const GROWTH = 1.12, TRIES = 240;
 const ROOM = 0.86;
-export const CIRCUIT_TOWER_GAP = 52;
+export const CIRCUIT_TOWER_GAP = 36;
 
 /**
  * @typedef {import('./network-city-places-pure.js').Citizen} Citizen
@@ -29,7 +29,7 @@ const nameOf = (n) => n.chain || n.id;
 function towerRadii(members, nets, circuit) {
   if (!circuit) return null;
   /** @type {Map<string, number>} */ const counts = new Map();
-  for (const n of nets) for (const id of new Set(n.ends)) counts.set(id, (counts.get(id) || 0) + 1);
+  for (const n of canonicalNets(nets)) for (const id of new Set(n.ends)) counts.set(id, (counts.get(id) || 0) + 1);
   return new Map(members.map((m) => [m.id, Number.isFinite(m.r) ? /** @type {number} */ (m.r) : circuitRadius(counts.get(m.id) || 0)]));
 }
 
@@ -64,7 +64,7 @@ function freeSpot(/** @type {(At & {r?: number})[]} */ taken, /** @type {At} */ 
  */
 export function planCity(members, r = G5, kept) {
   const m = placeOrder(members), spacing = sessionSpacing(r), apart = r.circuit ? CIRCUIT_SPREAD : ROOM;
-  const { turns, parent } = families(m), nets = r.nets || [];
+  const { turns, parent } = families(m), nets = canonicalNets(r.nets || []);
   setRanks(m, parent);
   const radii = towerRadii(m, nets, !!r.circuit), gap = radii ? CIRCUIT_TOWER_GAP : 0;
   let size = kept?.size || 0;
@@ -76,7 +76,7 @@ export function planCity(members, r = G5, kept) {
     size = first.size;
     for (const [n, at] of first.seats) put(n, at);
   }
-  const present = new Set(m.map(nameOf)), least = spacing * APART * apart / ROOM;
+  const present = new Set(m.map(nameOf)), least = r.circuit ? spacing * apart * 0.94 : spacing * APART * apart / ROOM;
   const byName = new Map(m.map((n) => [nameOf(n), n])), baseR = radii ? circuitRadius(0) : 0;
   const takenWithRadii = () => [...seats].map(([name, s]) => {
     const who = byName.get(name);
@@ -91,7 +91,12 @@ export function planCity(members, r = G5, kept) {
       for (const name of [...seats.keys()]) if (!present.has(name)) seats.delete(name);
       spot = freeSpot(takenWithRadii(), at, from, size * WITHIN, least, ownR, gap, leadR);
     }
-    while (!spot) { size *= GROWTH; spot = freeSpot(takenWithRadii(), { x: 0, z: 0 }, from, size * WITHIN, least, ownR, gap, leadR); }
+    let center = at;
+    while (!spot) {
+      size *= GROWTH;
+      spot = freeSpot(takenWithRadii(), center, from, size * WITHIN, least, ownR, gap, leadR);
+      if (!spot && center === at && !freeSpot(takenWithRadii(), at, from, Infinity, least, ownR, gap, leadR)) center = { x: 0, z: 0 };
+    }
     put(n, spot);
   }
   for (const n of m) {
@@ -105,6 +110,26 @@ export function planCity(members, r = G5, kept) {
   return { m, R: size, usual: Math.max(size * ROOM / apart, spacing * WIDE * Math.sqrt(m.length)), kept: /** @type {Ground} */ ({ size, seats }) };
 }
 
+const ROTATIONS = 36;
+
+/** @param {Map<string, At>} target @param {Map<string, At>} from */
+function alignRotation(target, from) {
+  let bestAngle = 0, bestTravel = Infinity;
+  for (let k = 0; k < ROTATIONS; k++) {
+    const a = k / ROTATIONS * TAU, cos = Math.cos(a), sin = Math.sin(a);
+    let travel = 0;
+    for (const [id, p] of target) {
+      const was = from.get(id);
+      if (was) travel += Math.hypot(p.x * cos - p.z * sin - was.x, p.x * sin + p.z * cos - was.z);
+    }
+    if (travel < bestTravel - 1e-6) { bestTravel = travel; bestAngle = a; }
+  }
+  const cos = Math.cos(bestAngle), sin = Math.sin(bestAngle);
+  /** @type {Map<string, At>} */ const rotated = new Map();
+  for (const [id, p] of target) rotated.set(id, { x: p.x * cos - p.z * sin, z: p.x * sin + p.z * cos });
+  return { at: rotated, travelled: bestTravel };
+}
+
 /**
  * @template {Citizen} T
  * @param {T[]} members @param {typeof G5 & {nets?: Net[], circuit?: boolean}} r
@@ -112,28 +137,55 @@ export function planCity(members, r = G5, kept) {
  * @returns {Ground|null}
  */
 export function tidyCity(members, r, kept) {
-  const { m, R: size, kept: now } = planCity(members, r, kept), nets = r.nets || [];
-  const apart = r.circuit ? CIRCUIT_SPREAD : ROOM, { parent } = families(m);
+  const { m, R: size, kept: now } = planCity(members, r, kept), nets = canonicalNets(r.nets || []);
+  const spacing = sessionSpacing(r), apart = r.circuit ? CIRCUIT_SPREAD : ROOM, { parent } = families(m);
   const crossing = r.circuit ? circuitSeating(parent.size).crossing : undefined;
-  const radii = towerRadii(m, nets, !!r.circuit);
+  const radii = towerRadii(m, nets, !!r.circuit), gap = radii ? CIRCUIT_TOWER_GAP : 0;
+  const present = new Set(m.map(nameOf));
+  const hadAbsent = [...now.seats.keys()].some((name) => !present.has(name));
   const from = new Map(m.map((n) => [n.id, /** @type {At} */ ({ x: n.lx, z: n.lz })]));
-  const paired = new Set(nets.filter((n) => n.ends.length === 2).map((n) => String([...n.ends].sort())));
-  const kin = [...parent].flatMap(([n, lead]) => (paired.has(String([n.id, lead.id].sort())) ? [] : [/** @type {[string, string]} */ ([n.id, lead.id])]));
-  const to = settle(from, nets, { R: size, least: sessionSpacing(r) * apart * 0.94, travel: TIDY.TRAVEL, crossing, kin,
-    ...(radii && { radii, gap: CIRCUIT_TOWER_GAP }) });
-  let travelled = 0;
-  for (const [id, at] of to) {
-    const was = /** @type {At} */ (from.get(id));
-    travelled += Math.hypot(at.x - was.x, at.z - was.z);
+  const kin = [...parent].map(([n, lead]) => /** @type {[string, string]} */ ([n.id, lead.id]));
+  const base = r.circuit ? circuitSeating(parent.size) : {};
+  const canonical = firstSeats(m, parent, nets, spacing, apart, { ...base, ...(radii && { radii, gap }) });
+  const canonicalAt = new Map([...canonical.seats].map(([n, p]) => [n.id, p]));
+  const settledCan = settle(canonicalAt, nets, { R: canonical.size, least: spacing * apart * 0.94, travel: 0, crossing, kin,
+    ...(radii && { radii, gap }) });
+  const radiusOf = (/** @type {string} */ id) => Math.max(spacing * apart * 0.45, Math.max(spacing * apart / 2, (radii?.get(id) ?? 0) + gap / 2));
+  const cost = (/** @type {Map<string, At>} */ at) => linesCost(at, nets, crossing) + kinLength(at, kin, KIN_WEIGHT);
+  const target = cost(settledCan) < cost(canonicalAt) ? centerCloud(settledCan, radiusOf) : { at: canonicalAt, R: canonical.size };
+  const targetSize = Math.max(spacing * apart * 0.6, target.R, spacing * WIDE * Math.sqrt(m.length));
+  const aligned = alignRotation(target.at, from);
+  const fromCentered = centerCloud(from, radiusOf);
+  const offCenter = Math.hypot(fromCentered.center.x, fromCentered.center.z) > spacing * 0.5;
+  const sizeMismatch = Math.abs(now.size - targetSize) > Math.max(spacing * 0.5, targetSize * 0.1);
+  let chosen = aligned.at, nextSize = targetSize, travelled = aligned.travelled;
+  const forceCanonical = m.length > 3 && (hadAbsent || offCenter || sizeMismatch);
+  if (!forceCanonical) {
+    const settledFrom = settle(from, nets, { R: size, least: spacing * apart * 0.94, travel: TIDY.TRAVEL, crossing, kin,
+      ...(radii && { radii, gap }) });
+    let swapTravel = 0;
+    for (const [id, at] of settledFrom) {
+      const was = /** @type {At} */ (from.get(id));
+      swapTravel += Math.hypot(at.x - was.x, at.z - was.z);
+    }
+    const centeredFrom = centerCloud(settledFrom, radiusOf);
+    const swapSize = Math.min(now.size, Math.max(spacing * apart * 0.6, centeredFrom.R, spacing * WIDE * Math.sqrt(m.length)));
+    if (cost(centeredFrom.at) + swapTravel * TIDY.TRAVEL <= cost(aligned.at) + aligned.travelled * TIDY.TRAVEL) {
+      chosen = centeredFrom.at; nextSize = swapSize; travelled = swapTravel;
+    }
   }
-  const cost = (/** @type {Map<string, At>} */ at) => linesCost(at, nets, crossing) + kinLength(at, kin);
-  if (!worthTidying(cost(from), cost(to), travelled)) return null;
-  const seats = new Map(now.seats);
+  const drift = m.reduce((sum, n) => {
+    const a = /** @type {At} */ (from.get(n.id)), b = /** @type {At} */ (chosen.get(n.id));
+    return sum + Math.hypot(a.x - b.x, a.z - b.z);
+  }, 0);
+  if (drift < 1e-3 && !hadAbsent && Math.abs(now.size - nextSize) < 1e-3) return null;
+  if (!forceCanonical && !worthTidying(cost(from), cost(chosen), travelled)) return null;
+  /** @type {Ground['seats']} */ const seats = new Map();
   for (const n of m) {
-    const at = /** @type {At} */ (to.get(n.id));
+    const at = /** @type {At} */ (chosen.get(n.id));
     seats.set(nameOf(n), { x: at.x, z: at.z, team: nameOf(n), tree: nameOf(n) });
   }
-  return { size: now.size, seats };
+  return { size: nextSize, seats };
 }
 
 /**
@@ -143,9 +195,13 @@ export function tidyCity(members, r, kept) {
  */
 export function tidyProjects(projects, nets, towers) {
   const rule = { ...G5, nets, circuit: true };
+  /** @type {Map<string, number>} */ const sizes = new Map();
+  /** @type {Map<string, Set<string>>} */ const present = new Map();
   const moves = projects.flatMap(({ repo, members, kept }) => {
     const tidy = tidyCity(members, rule, kept);
     if (!tidy) return [];
+    sizes.set(repo, tidy.size);
+    present.set(repo, new Set(tidy.seats.keys()));
     const was = planCity(members, rule, kept).kept.seats;
     return members.flatMap((n) => {
       const name = nameOf(n), from = was.get(name), to = tidy.seats.get(name);
@@ -153,7 +209,7 @@ export function tidyProjects(projects, nets, towers) {
     });
   });
   const by = new Map(moves.map((m) => [m.id, { x: m.to.x - m.from.x, z: m.to.z - m.from.z }]));
-  return { moves, towers: towers.map((t) => { const d = by.get(t.id); return d ? { ...t, x: t.x + d.x, z: t.z + d.z } : t; }) };
+  return { moves, sizes, present, towers: towers.map((t) => { const d = by.get(t.id); return d ? { ...t, x: t.x + d.x, z: t.z + d.z } : t; }) };
 }
 
 // Spread wider than deep to fill a widescreen; FREE reserves human and front-sightline clearance.
@@ -165,9 +221,10 @@ const FREE = [{ x: 0, z: 0, R: 45 }, { x: 0, z: -150, R: 60 }, { x: 0, z: -290, 
  * @param {Map<string, At>} held
  * @param {typeof FREE} [free]
  */
-export function placeGrounds(grounds, air, held, free = FREE) {
+export function placeGrounds(grounds, air, held, free = FREE, quantize = false) {
   /** @type {{x: number, z: number, R: number}[]} */ const placed = free.map((f) => ({ ...f, R: f.R - air / 2 }));
-  const order = [...grounds].sort((a, b) => b.R - a.R || (a.repo < b.repo ? -1 : 1));
+  const keyR = (/** @type {number} */ r) => (quantize ? Math.round(r / 40) : r);
+  const order = [...grounds].sort((a, b) => keyR(b.R) - keyR(a.R) || (a.repo < b.repo ? -1 : a.repo > b.repo ? 1 : 0));
   for (const g of order) {
     const at = held.get(g.repo);
     if (at) { g.x = at.x; g.z = at.z; placed.push(g); }
@@ -202,13 +259,13 @@ export function placeGrounds(grounds, air, held, free = FREE) {
 export function placeCircuitGrounds(grounds, air, held) {
   const { clear, behind, plate } = CIRCUIT_GROUNDS;
   const usual = grounds.map((g) => ({ repo: g.repo, R: g.usual || g.R, x: 0, z: 0 }));
-  placeGrounds(usual, air, new Map());
+  placeGrounds(usual, air, new Map(), FREE, true);
   const before = new Map(usual.map((g) => [g.repo, g]));
   /** @type {{x: number, z: number, R: number}[]} */
   const placed = [{ x: 0, z: -40, R: clear - air / 2 }, { x: 0, z: -280, R: behind }, { x: 0, z: -480, R: behind }];
   /** @type {{x: number, z: number, R: number}[]} */
   const real = [];
-  for (const g of [...grounds].sort((a, b) => b.R - a.R || (a.repo < b.repo ? -1 : 1))) {
+  for (const g of [...grounds].sort((a, b) => Math.round(b.R / 40) - Math.round(a.R / 40) || (a.repo < b.repo ? -1 : a.repo > b.repo ? 1 : 0))) {
     const kept = held.get(g.repo), side = /** @type {At} */ (before.get(g.repo)), wide = Math.max(g.R, plate);
     if (kept) {
       g.x = kept.x; g.z = kept.z;

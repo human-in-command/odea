@@ -17,7 +17,7 @@ export function g5Model(entry, settings) {
     repo: s.repo || NO_REPOSITORY, working: !!s.working, pct: s.pct,
     isMine: s.isMine !== false, ownerName: s.ownerName || null,
     lentTeam: lentTeamOf(s, entry.sharing, b2Active),
-    code: s.code || null, launcher: s.launcher || null,
+    code: s.code || null, handoffCodes: s.handoffCodes || null, launcher: s.launcher || null,
   }));
   // Lent agents sit in their team quarter rather than on a repository island.
   const sessions = b2Active ? allSessions.filter((s) => s.isMine && s.lentTeam == null) : allSessions;

@@ -136,11 +136,12 @@ export function sceneWindow(w) {
   const activeOnes = workingOnes();
   const inWork = new Set(
     ((w && w.sessions) || [])
-      .filter((s) => (
-        s.session_id != null && (activeOnes
-          ? activeOnes.has(s.session_id)
-          : knownState(((/** @type {{ activity?: import('../../../tests/front/types/api.generated.js').SessionActivityView | null }} */ (activitySession(s.session_id) || {})).activity)) === 'working')
-      ))
+      .filter((s) => {
+        if (s.session_id == null) return false;
+        if (activeOnes) return activeOnes.has(s.session_id);
+        const act = /** @type {{ activity?: import('../../../tests/front/types/api.generated.js').SessionActivityView | null } | null} */ (activitySession(s.session_id))?.activity;
+        return act ? knownState(act) === 'working' : Boolean(s.in_turn);
+      })
       .map((s) => s.code),
   );
   const key = [placesKept, endedKept, ...[...inWork].sort()].join(',');

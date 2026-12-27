@@ -40,7 +40,7 @@ const OUT = 0.45, FURTHER = 0.47, WITHIN = 0.95;
 const GROVE_LEAST = 3;
 
 /**
- * @typedef {{id: string, code?: string|null, launcher?: string|null, started?: number|null,
+ * @typedef {{id: string, code?: string|null, handoffCodes?: string[]|null, launcher?: string|null, started?: number|null,
  *   chain?: string|null, lx?: number, lz?: number, rank?: number, head?: boolean}} Citizen
  * @typedef {{x: number, z: number, team: string|null|undefined, taken: boolean}} Cell
  * @typedef {{x: number, z: number, team: string, tree: string}} Seat
@@ -165,7 +165,10 @@ const nameOf = (n) => n.chain || n.id;
  * @param {Citizen[]} ordered
  */
 export function families(ordered) {
-  const byCode = new Map(ordered.filter((n) => n.code).map((n) => [n.code, n]));
+  /** @type {Map<string, Citizen>} */ const byCode = new Map();
+  for (const n of ordered) {
+    for (const code of [n.code, ...(n.handoffCodes || [])]) if (code) byCode.set(code, n);
+  }
   /** @type {Map<Citizen, Citizen>} */ const parent = new Map();
   for (const n of ordered) {
     const lead = n.launcher ? byCode.get(n.launcher) : undefined;
