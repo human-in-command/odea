@@ -31,7 +31,7 @@ func (s *Service) CreateThread(ctx context.Context, actor domain.Actor, in Creat
 		return domain.ThreadDetail{}, err
 	}
 	now := s.clock.Now().UTC()
-	created, participants, notifyMach, notifyUsers, creatorAgentID, creatorSessionID, err := s.createThreadInTx(ctx, actor, in, subject, goal, access, now)
+	created, participants, notifyMach, notifyUsers, creatorAgentID, creatorSessionID, redirects, err := s.createThreadInTx(ctx, actor, in, subject, goal, access, now)
 	if err != nil {
 		return domain.ThreadDetail{}, err
 	}
@@ -52,7 +52,12 @@ func (s *Service) CreateThread(ctx context.Context, actor domain.Actor, in Creat
 		shared.ResolveOwnerID(created.OwnerUserID, actor.UserID),
 		now,
 	)
-	return s.buildThreadDetail(ctx, created, participants)
+	detail, err := s.buildThreadDetail(ctx, created, participants)
+	if err != nil {
+		return domain.ThreadDetail{}, err
+	}
+	detail.SessionRedirects = redirects
+	return detail, nil
 }
 
 func validateCreateThreadInput(in CreateThreadInput) (string, string, string, error) {
@@ -83,10 +88,11 @@ type createThreadCreated struct {
 	notifyUsers      []int64
 	creatorAgentID   int64
 	creatorSessionID *int64
+	redirects        []domain.SessionRedirect
 }
 
 // createThreadInTx creates the thread and its initial participants in one transaction.
-func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in CreateThreadInput, subject, goal, access string, now time.Time) (domain.Thread, []domain.ThreadParticipant, []int64, []int64, int64, *int64, error) {
+func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in CreateThreadInput, subject, goal, access string, now time.Time) (domain.Thread, []domain.ThreadParticipant, []int64, []int64, int64, *int64, []domain.SessionRedirect, error) {
 	var createdOut createThreadCreated
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		creator, err := s.resolveActorIdentity(txCtx, actor, now)
@@ -104,10 +110,11 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 				return err
 			}
 		}
-		targets, err := s.resolveCreateThreadTargets(txCtx, actor, in, creator, scope, ownerUserID, teamID)
+		targets, redirects, err := s.resolveCreateThreadTargets(txCtx, actor, in, creator, scope, ownerUserID, teamID)
 		if err != nil {
 			return err
 		}
+		createdOut.redirects = redirects
 		var goalReviewedAt *time.Time
 		var goalReviewedBy string
 		if goal != "" {
@@ -161,9 +168,9 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 		return nil
 	})
 	if err != nil {
-		return domain.Thread{}, nil, nil, nil, 0, nil, err
+		return domain.Thread{}, nil, nil, nil, 0, nil, nil, err
 	}
-	return createdOut.thread, createdOut.participants, createdOut.notifyMach, createdOut.notifyUsers, createdOut.creatorAgentID, createdOut.creatorSessionID, nil
+	return createdOut.thread, createdOut.participants, createdOut.notifyMach, createdOut.notifyUsers, createdOut.creatorAgentID, createdOut.creatorSessionID, createdOut.redirects, nil
 }
 
 func (s *Service) finishCreateThreadInTx(txCtx context.Context, actor domain.Actor, thread domain.Thread, creator resolvedActorIdentity, sysMsg domain.Message, in CreateThreadInput, now time.Time) (domain.Thread, error) {
@@ -226,7 +233,7 @@ func (s *Service) resolveCreatedThreadScope(txCtx context.Context, actor domain.
 
 // resolveCreateThreadTargets resolves invited participants, enforcing scope
 // admission and deduplicating them.
-func (s *Service) resolveCreateThreadTargets(txCtx context.Context, actor domain.Actor, in CreateThreadInput, creator resolvedActorIdentity, scope string, ownerUserID, teamID *int64) ([]resolvedTarget, error) {
+func (s *Service) resolveCreateThreadTargets(txCtx context.Context, actor domain.Actor, in CreateThreadInput, creator resolvedActorIdentity, scope string, ownerUserID, teamID *int64) ([]resolvedTarget, []domain.SessionRedirect, error) {
 	targets := make([]resolvedTarget, 0, len(in.Participants))
 	seenKey := map[string]struct{}{
 		participantKey(creator.agentID, creator.sessionID): {},
@@ -234,10 +241,10 @@ func (s *Service) resolveCreateThreadTargets(txCtx context.Context, actor domain
 	for _, raw := range in.Participants {
 		target, err := s.resolveTargetInScope(txCtx, actor, raw, 0, teamID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if err := s.verifyParticipantAdmission(txCtx, 0, scope, ownerUserID, teamID, target); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		k := participantKey(target.agentID, target.sessionID)
 		if _, dup := seenKey[k]; dup {
@@ -248,17 +255,17 @@ func (s *Service) resolveCreateThreadTargets(txCtx context.Context, actor domain
 	}
 	if in.WithoutMe {
 		if ref := domain.ValidateOpenWithoutMe(true, len(targets)); ref != nil {
-			return nil, ref
+			return nil, nil, ref
 		}
 	} else if actor.Kind != domain.ActorOperator && len(targets)+1 < 2 {
-		return nil, domain.InvalidInput(
+		return nil, nil, domain.InvalidInput(
 			apiv3.CodeNotEnoughParticipants,
 			"A thread requires at least two participants.",
 			"Specify at least one other participant in the 'participants' list.",
 			apiv3.FieldProblem{Name: "participants", Problem: "must include at least one other participant"},
 		)
 	}
-	return targets, nil
+	return targets, collectSessionRedirects(targets), nil
 }
 
 // addCreateThreadParticipants adds the creator (as creator, unless it opens the

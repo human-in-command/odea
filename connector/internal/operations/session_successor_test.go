@@ -1,0 +1,70 @@
+package operations
+
+import (
+	"strings"
+	"testing"
+
+	"odea/connector/internal/grammar"
+	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
+)
+
+func TestRequestOpenInvitePrintSessionRedirect(t *testing.T) {
+	redirects := []apiv3.SessionRedirect{{FromCode: "old1", ToCode: "new2"}}
+
+	t.Run("request", func(t *testing.T) {
+		msg := apiv3.Message{ID: 10, ThreadID: 88, Kind: "request", Content: "hello"}
+		g, _ := fakeOperations(v3fake.JSON(apiv3.PostMessageResponse{
+			Message:          msg,
+			SessionRedirects: redirects,
+		}), nil)
+		body := "please check"
+		out, err := g.commonRequest(A{"thread": grammar.Str("88")}, &body, []string{"worker@box#old1"}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out.Text, "#old1 -> #new2") {
+			t.Errorf("request output missing redirect: %q", out.Text)
+		}
+	})
+
+	t.Run("open", func(t *testing.T) {
+		g, _ := fakeOperations(v3fake.JSON(apiv3.Thread{
+			ID:               88,
+			Subject:          "Topic",
+			SessionRedirects: redirects,
+		}), nil)
+		out, err := g.open(A{
+			"subject": grammar.Str("Topic"),
+			"with":    grammar.StrList("worker@box#old1"),
+		}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out.Text, "#old1 -> #new2") {
+			t.Errorf("open output missing redirect: %q", out.Text)
+		}
+	})
+
+	t.Run("invite", func(t *testing.T) {
+		g, _ := fakeOperations(v3fake.JSON(apiv3.InviteAddedResponse{
+			Added:            true,
+			ThreadID:         88,
+			Participant:      apiv3.Participant{Name: "worker", Machine: ptrStr("box"), SessionCode: ptrStr("new2")},
+			SessionRedirects: redirects,
+		}), nil)
+		out, err := g.invite(A{
+			"thread":    grammar.Str("88"),
+			"addresses": grammar.StrList("worker@box#old1"),
+			"because":   grammar.Str("follow up"),
+		}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out.Text, "#old1 -> #new2") {
+			t.Errorf("invite output missing redirect: %q", out.Text)
+		}
+	})
+}
+
+func ptrStr(s string) *string { return &s }

@@ -189,6 +189,9 @@ func (r *stubEntryReceiptRepo) ResolveAgentByHandle(_ context.Context, _ int64, 
 func (r *stubEntryReceiptRepo) ListLiveSessionsByAgent(_ context.Context, _, agentID int64) ([]domain.SessionDetail, error) {
 	return r.liveSessions[agentID], nil
 }
+func (r *stubEntryReceiptRepo) ResolveHandoffSuccessor(context.Context, int64, int64) (domain.SessionDetail, bool, error) {
+	return domain.SessionDetail{}, false, nil
+}
 func (r *stubEntryReceiptRepo) AgentHasLiveSession(_ context.Context, agentID int64) (bool, error) {
 	return len(r.liveSessions[agentID]) > 0, nil
 }

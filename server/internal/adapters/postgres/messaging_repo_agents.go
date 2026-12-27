@@ -156,6 +156,46 @@ func (r *MessagingRepo) ResolveSessionByCode(ctx context.Context, ownerUserID in
 	`, code, ownerUserID))
 }
 
+// ResolveHandoffSuccessor returns the latest completed handoff successor for
+// sessionID visible to ownerUserID, or (zero, false, nil) when none exists.
+func (r *MessagingRepo) ResolveHandoffSuccessor(ctx context.Context, ownerUserID, sessionID int64) (domain.SessionDetail, bool, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	detail, err := scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+`
+		JOIN handoffs ho ON ho.successor_session_id = s.id
+		WHERE ho.session_id = $1
+		  AND ho.state = 'done'
+		  AND ho.successor_session_id IS NOT NULL
+		  AND (
+			m.owner_user_id = $2
+			OR EXISTS (
+				SELECT 1
+				FROM availabilities av
+				JOIN team_members tm ON tm.team_id = av.team_id
+				JOIN team_members owner_tm ON owner_tm.team_id = av.team_id AND owner_tm.user_id = m.owner_user_id
+				JOIN teams team ON team.id = tm.team_id
+				LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
+				LEFT JOIN memberships owner_mb ON owner_mb.organization_id = team.organization_id AND owner_mb.user_id = owner_tm.user_id
+				WHERE av.agent_id = s.agent_id
+				  AND av.liaison_session_id = s.id
+				  AND av.revoked_at IS NULL
+				  AND (av.expires_at IS NULL OR av.expires_at > now())
+				  AND tm.user_id = $2
+				  AND COALESCE(mb.role, 'member') <> 'guest'
+				  AND COALESCE(owner_mb.role, 'member') <> 'guest'
+			)
+		  )
+		ORDER BY ho.id DESC
+		LIMIT 1
+	`, sessionID, ownerUserID))
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.SessionDetail{}, false, nil
+		}
+		return domain.SessionDetail{}, false, err
+	}
+	return detail, true, nil
+}
+
 // ListLiveSessionsByAgent returns the sessions of an agent that have not ended,
 // most recently started first.
 func (r *MessagingRepo) ListLiveSessionsByAgent(ctx context.Context, ownerUserID, agentID int64) ([]domain.SessionDetail, error) {

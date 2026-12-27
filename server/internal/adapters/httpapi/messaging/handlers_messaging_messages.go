@@ -160,6 +160,7 @@ func (h *Handler) handlePostMessage(w http.ResponseWriter, r *http.Request) {
 		Reminders:        conductRemindersToJSON(h.withAgentNews(r, actor, msg.Reminders)),
 		PendingDelivery:  pendingDelivery,
 		UnwokenNote:      msg.UnwokenNote,
+		SessionRedirects: domainRedirectsToV3(msg.SessionRedirects),
 	}
 	if msg.PendingDeliveryTotal > 0 {
 		resp.PendingDeliveryNote = fmt.Sprintf(

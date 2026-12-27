@@ -65,7 +65,22 @@ func (h *Handler) threadToJSONForViewer(ctx context.Context, d domain.ThreadDeta
 		ArchivedAt:        httpx.NullableTimeStr(d.ArchivedAt),
 		RefersTo:          d.RefersTo,
 		Participants:      parts,
+		SessionRedirects:  domainRedirectsToV3(d.SessionRedirects),
 	}
+}
+
+func domainRedirectsToV3(list []domain.SessionRedirect) []apiv3.SessionRedirect {
+	if len(list) == 0 {
+		return nil
+	}
+	out := make([]apiv3.SessionRedirect, len(list))
+	for i, r := range list {
+		out[i] = apiv3.SessionRedirect{
+			FromCode: r.FromCode,
+			ToCode:   r.ToCode,
+		}
+	}
+	return out
 }
 
 func foreignHandleName(agentsMap map[int64]httpx.AgentIdentityRow, viewerUserID, agentID int64, handle string) string {

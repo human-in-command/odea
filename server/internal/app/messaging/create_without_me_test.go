@@ -47,6 +47,10 @@ func (r *createWithoutMeRepo) ResolveSessionByCode(context.Context, int64, strin
 	return domain.SessionDetail{}, domain.ErrNotFound
 }
 
+func (r *createWithoutMeRepo) ResolveHandoffSuccessor(context.Context, int64, int64) (domain.SessionDetail, bool, error) {
+	return domain.SessionDetail{}, false, nil
+}
+
 func (r *createWithoutMeRepo) ListLiveSessionsByAgent(_ context.Context, _, agentID int64) ([]domain.SessionDetail, error) {
 	for name, agent := range createWithoutMeAgents {
 		if agent.ID != agentID {

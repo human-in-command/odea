@@ -36,6 +36,10 @@ func (r *stubSelfRequestRepo) ResolveSessionByCode(_ context.Context, _ int64, c
 	return domain.SessionDetail{}, domain.ErrNotFound
 }
 
+func (r *stubSelfRequestRepo) ResolveHandoffSuccessor(_ context.Context, _, _ int64) (domain.SessionDetail, bool, error) {
+	return domain.SessionDetail{}, false, nil
+}
+
 func (r *stubSelfRequestRepo) ListLiveSessionsByAgent(_ context.Context, _ int64, agentID int64) ([]domain.SessionDetail, error) {
 	var out []domain.SessionDetail
 	for _, s := range r.sessions {
@@ -168,7 +172,7 @@ func TestResolveNamedPostRecipientsSelfRefusal(t *testing.T) {
 
 	t.Run("self session by code is refused", func(t *testing.T) {
 		loader := &lazyPostParts{service: svc, threadID: th.ID}
-		_, err := svc.resolveNamedPostRecipients(ctx, actor, th, author, PostMessageInput{
+		_, _, err := svc.resolveNamedPostRecipients(ctx, actor, th, author, PostMessageInput{
 			RequestRecipients: []string{"dev-gemini@workstation#abc12"},
 		}, now, loader)
 		assertSelfRefusal(t, err)
@@ -176,7 +180,7 @@ func TestResolveNamedPostRecipientsSelfRefusal(t *testing.T) {
 
 	t.Run("self agent without session code when no other session participates is refused", func(t *testing.T) {
 		loader := &lazyPostParts{service: svc, threadID: th.ID}
-		_, err := svc.resolveNamedPostRecipients(ctx, actor, th, author, PostMessageInput{
+		_, _, err := svc.resolveNamedPostRecipients(ctx, actor, th, author, PostMessageInput{
 			RequestRecipients: []string{"dev-gemini@workstation"},
 		}, now, loader)
 		assertSelfRefusal(t, err)
@@ -184,7 +188,7 @@ func TestResolveNamedPostRecipientsSelfRefusal(t *testing.T) {
 
 	t.Run("multi-recipient including self and another agent is allowed", func(t *testing.T) {
 		loader := &lazyPostParts{service: svc, threadID: th.ID}
-		got, err := svc.resolveNamedPostRecipients(ctx, actor, th, author, PostMessageInput{
+		got, _, err := svc.resolveNamedPostRecipients(ctx, actor, th, author, PostMessageInput{
 			RequestRecipients: []string{"dev-gemini@workstation#abc12", "dev-codex@workstation#cdx11"},
 		}, now, loader)
 		if err != nil {
@@ -217,7 +221,7 @@ func TestResolveNamedPostRecipientsSelfRefusal(t *testing.T) {
 			ParticipantReads: &repoWithParent,
 		}, nil, nil, nil)
 		loader := &lazyPostParts{service: svcParent, threadID: th.ID}
-		got, err := svcParent.resolveNamedPostRecipients(ctx, actor, th, author, PostMessageInput{
+		got, _, err := svcParent.resolveNamedPostRecipients(ctx, actor, th, author, PostMessageInput{
 			RequestRecipients: []string{"dev-gemini@workstation#prnt1"},
 		}, now, loader)
 		if err != nil {

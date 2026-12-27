@@ -267,9 +267,10 @@ func participantBefore(a, b ThreadParticipant) bool {
 
 type ThreadDetail struct {
 	Thread
-	Participants    []ThreadParticipant
-	CreatedByHandle string
-	ClosedByHandle  string
+	Participants     []ThreadParticipant
+	CreatedByHandle  string
+	ClosedByHandle   string
+	SessionRedirects []SessionRedirect
 }
 
 type ThreadFilter struct {
@@ -338,6 +339,7 @@ type Message struct {
 	Reminders            []ConductReminder
 	RecipientsStatus     []RecipientStatus
 	PendingDelivery      []string
+	SessionRedirects     []SessionRedirect
 	PendingDeliveryTotal int
 	// UnwokenNote: whom an agent message left asleep (see UnwokenNotice).
 	UnwokenNote string

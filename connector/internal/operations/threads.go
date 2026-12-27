@@ -73,7 +73,7 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 		return Output{}, err
 	}
 	idStr := strconv.FormatInt(t.ID, 10)
-	lines := []string{"ok thread " + threadRef(idStr, t.Subject)}
+	lines := []string{"ok thread " + threadRef(idStr, t.Subject) + formatSessionRedirectSuffix(t.SessionRedirects)}
 	if a.Bool("without_me") {
 		lines = append(lines, "  opened for others: you are not in it; you keep the right to close it (odea close "+idStr+" <conclusion>)")
 	}
@@ -108,11 +108,28 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 }
 
 type inviteOutcome struct {
-	name     string
-	added    bool
-	addedSet bool
-	pending  bool
-	warning  string
+	name      string
+	added     bool
+	addedSet  bool
+	pending   bool
+	warning   string
+	redirects []apiv3.SessionRedirect
+}
+
+func formatSessionRedirectSuffix(redirects []apiv3.SessionRedirect) string {
+	if len(redirects) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(redirects))
+	for _, r := range redirects {
+		if r.FromCode != "" && r.ToCode != "" {
+			parts = append(parts, "#"+r.FromCode+" -> #"+r.ToCode)
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(parts, ", ") + ")"
 }
 
 func decodeInviteOutcome(rawResp any, address string) (inviteOutcome, any, error) {
@@ -121,9 +138,10 @@ func decodeInviteOutcome(rawResp any, address string) (inviteOutcome, any, error
 		return inviteOutcome{}, nil, err
 	}
 	out := inviteOutcome{
-		name:    address,
-		added:   addedResp.Added,
-		warning: addedResp.Warning,
+		name:      address,
+		added:     addedResp.Added,
+		warning:   addedResp.Warning,
+		redirects: addedResp.SessionRedirects,
 	}
 	_, out.addedSet = msgRawBool(rawBytesOf(raw), "added")
 	hasParticipant := false
@@ -183,12 +201,13 @@ func (g *Operations) invite(a A, _ *string) (Output, error) {
 		raws = append(raws, raw)
 		// The answer names who was brought in — its role, or the address that was
 		// typed when the response carries no name (a pending invitation does not).
-		line := "ok " + r.name + " joins thread " + a.String("thread")
+		redirectSuffix := formatSessionRedirectSuffix(r.redirects)
+		line := "ok " + r.name + " joins thread " + a.String("thread") + redirectSuffix
 		// The server answers added=false (HTTP 200, not 201) when the
 		// participant is already in the thread. A pending offline invitation
 		// also carries added=false, so it keeps the waiting wording below.
 		if r.addedSet && !r.added && !r.pending {
-			line = "ok " + r.name + " is already in thread " + a.String("thread")
+			line = "ok " + r.name + " is already in thread " + a.String("thread") + redirectSuffix
 		} else {
 			if a.Bool("no_history") {
 				line += " (without the history)"

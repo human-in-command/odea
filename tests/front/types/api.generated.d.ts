@@ -1714,6 +1714,7 @@ export interface Apiv3InviteAddedResponse {
   participant: Apiv3Participant;
   thread: Apiv3Thread;
   warning?: string;
+  session_redirects?: Apiv3SessionRedirect[];
 }
 
 /** Go: odea/shared/apiv3.InviteOfflineResponse */
@@ -1737,6 +1738,7 @@ export interface Apiv3InvitePendingResponse {
   thread_id: number;
   participant: Apiv3PendingParticipant;
   message: string;
+  session_redirects?: Apiv3SessionRedirect[];
 }
 
 /** Go: odea/shared/apiv3.InvitePendingState */
@@ -2609,6 +2611,7 @@ export interface Apiv3PostMessageResponse {
   pending_delivery: string[] | null;
   pending_delivery_note?: string;
   unwoken_note?: string;
+  session_redirects?: Apiv3SessionRedirect[];
 }
 
 /** Go: odea/shared/apiv3.PreflightIssue */
@@ -3400,6 +3403,12 @@ export interface Apiv3SessionQuotaWindow {
   window: string;
 }
 
+/** Go: odea/shared/apiv3.SessionRedirect */
+export interface Apiv3SessionRedirect {
+  from_code: string;
+  to_code: string;
+}
+
 /** Go: odea/shared/apiv3.SessionSecretOutcome */
 export type Apiv3SessionSecretOutcome = 'adopted' | 'kept' | 'none';
 
@@ -3612,6 +3621,7 @@ export interface Apiv3Thread {
   refers_to: number | null;
   participants: Apiv3Participant[] | null;
   hint?: string;
+  session_redirects?: Apiv3SessionRedirect[];
 }
 
 /** Go: odea/shared/apiv3.ThreadAccess */

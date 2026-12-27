@@ -132,6 +132,11 @@ type MessageHiddenResponse struct {
 	ThreadID   int64          `json:"thread_id"`
 }
 
+type SessionRedirect struct {
+	FromCode string `json:"from_code"`
+	ToCode   string `json:"to_code"`
+}
+
 // PostMessageResponse is returned by POST /api/v3/threads/{thread_id}/messages.
 type PostMessageResponse struct {
 	Message             Message           `json:"message"`
@@ -140,6 +145,7 @@ type PostMessageResponse struct {
 	PendingDelivery     []string          `json:"pending_delivery"`
 	PendingDeliveryNote string            `json:"pending_delivery_note,omitempty"`
 	UnwokenNote         string            `json:"unwoken_note,omitempty"`
+	SessionRedirects    []SessionRedirect `json:"session_redirects,omitempty"`
 }
 
 // MessageEvidence is a command evidence block attached to a message.

@@ -386,10 +386,11 @@ func (h *Handler) handleInviteParticipant(w http.ResponseWriter, r *http.Request
 		teamID = *res.Thread.TeamID
 	}
 	out := inviteAddedPayload{
-		Added:       res.Added,
-		ThreadID:    threadID,
-		Participant: h.participantToJSONForViewer(r.Context(), res.Participant, actor.UserID, teamID),
-		Thread:      h.threadToJSONForViewer(r.Context(), res.Thread, actor.UserID),
+		Added:            res.Added,
+		ThreadID:         threadID,
+		Participant:      h.participantToJSONForViewer(r.Context(), res.Participant, actor.UserID, teamID),
+		Thread:           h.threadToJSONForViewer(r.Context(), res.Thread, actor.UserID),
+		SessionRedirects: domainRedirectsToV3(res.Thread.SessionRedirects),
 	}
 	if res.Warning != "" {
 		out.Warning = res.Warning

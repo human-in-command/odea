@@ -29,6 +29,7 @@ type resolvedTarget struct {
 	agentType   string
 	handle      string
 	sessionRole string
+	redirect    *domain.SessionRedirect
 }
 
 func (t resolvedTarget) displayRef() string {

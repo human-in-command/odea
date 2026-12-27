@@ -113,7 +113,7 @@ func (g *Operations) commonRequest(a A, text *string, recipients []string, quest
 		return Output{}, err
 	}
 	m := r.Message
-	lines := []string{"ok request #" + strconv.FormatInt(m.ID, 10) + " · thread " + a.String("thread")}
+	lines := []string{"ok request #" + strconv.FormatInt(m.ID, 10) + " · thread " + a.String("thread") + formatSessionRedirectSuffix(r.SessionRedirects)}
 	if m.Request != nil {
 		var dest []string
 		for _, xo := range m.Request.Recipients {

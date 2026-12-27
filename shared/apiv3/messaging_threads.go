@@ -67,6 +67,7 @@ type Thread struct {
 	RefersTo          *int64              `json:"refers_to"`
 	Participants      []Participant       `json:"participants"`
 	Hint              *string             `json:"hint,omitempty"`
+	SessionRedirects  []SessionRedirect   `json:"session_redirects,omitempty"`
 }
 
 // ThreadTeam is the team of a team-scoped thread. When the team could not be
@@ -234,6 +235,7 @@ type InvitePendingResponse struct {
 	ThreadID          int64              `json:"thread_id"`
 	Participant       PendingParticipant `json:"participant"`
 	Message           string             `json:"message"`
+	SessionRedirects  []SessionRedirect  `json:"session_redirects,omitempty"`
 }
 
 // InviteOfflineResponse is returned when an offline invite is created.
@@ -250,11 +252,12 @@ type InviteOfflineResponse struct {
 
 // InviteAddedResponse is returned when a participant is added or already in the thread.
 type InviteAddedResponse struct {
-	Added       bool        `json:"added"`
-	ThreadID    int64       `json:"thread_id"`
-	Participant Participant `json:"participant"`
-	Thread      Thread      `json:"thread"`
-	Warning     string      `json:"warning,omitempty"`
+	Added            bool              `json:"added"`
+	ThreadID         int64             `json:"thread_id"`
+	Participant      Participant       `json:"participant"`
+	Thread           Thread            `json:"thread"`
+	Warning          string            `json:"warning,omitempty"`
+	SessionRedirects []SessionRedirect `json:"session_redirects,omitempty"`
 }
 
 // DecisionSaidBy names who said a decision; machine and handle are absent when

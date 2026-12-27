@@ -26404,6 +26404,10 @@ components:
           type: boolean
         participant:
           $ref: '#/components/schemas/Apiv3Participant'
+        session_redirects:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3SessionRedirect'
         thread:
           $ref: '#/components/schemas/Apiv3Thread'
         thread_id:
@@ -26462,6 +26466,10 @@ components:
           type: boolean
         pending_invitation:
           type: boolean
+        session_redirects:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3SessionRedirect'
         status:
           type: string
           enum:
@@ -28832,6 +28840,10 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3ConductReminder'
+        session_redirects:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3SessionRedirect'
         unwoken_note:
           type: string
     Apiv3PreflightIssue:
@@ -30979,6 +30991,16 @@ components:
             - 'null'
         window:
           type: string
+    Apiv3SessionRedirect:
+      type: object
+      required:
+        - from_code
+        - to_code
+      properties:
+        from_code:
+          type: string
+        to_code:
+          type: string
     Apiv3SessionServedWelcomeResponse:
       type: object
       required:
@@ -31561,6 +31583,10 @@ components:
             - 'null'
         scope:
           type: string
+        session_redirects:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3SessionRedirect'
         state:
           type: string
           enum:

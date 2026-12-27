@@ -46,6 +46,7 @@ type inviteTxResult struct {
 	offlineHandle        string
 	offlineTargetAgentID int64
 	inviterSessionID     *int64
+	redirects            []domain.SessionRedirect
 }
 
 // inviteParticipantInTx resolves the target and adds, queues or defers the
@@ -72,6 +73,9 @@ func (s *Service) inviteParticipantInTx(ctx context.Context, actor domain.Actor,
 		target, err := s.resolveInviteTarget(txCtx, actor, in, th)
 		if err != nil {
 			return err
+		}
+		if target.redirect != nil {
+			result.redirects = []domain.SessionRedirect{*target.redirect}
 		}
 		handled, err := s.resolveInviteAdmission(txCtx, th, actor, inviter, target, in, now, &result)
 		if err != nil {
@@ -501,6 +505,7 @@ func (s *Service) inviteParticipantResult(ctx context.Context, actor domain.Acto
 	if err != nil {
 		return InviteParticipantResult{}, err
 	}
+	detail.SessionRedirects = result.redirects
 	return InviteParticipantResult{
 		Participant: result.participant,
 		Added:       result.added,

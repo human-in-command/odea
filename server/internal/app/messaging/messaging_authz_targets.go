@@ -214,18 +214,39 @@ func (s *Service) resolveTargetBySessionCode(ctx context.Context, actor domain.A
 		)
 	}
 	if sess.EndedAt != nil && !sess.Hibernated {
-		hint := "Pick a live session of this agent with `odea pulse`."
-		if actor.Kind == domain.ActorOperator {
-			hint = "Pick an active session of this agent."
+		succ, redirect, ok, rErr := domain.ResolveLiveHandoffSuccessor(sess, func(sessionID int64) (domain.SessionDetail, bool, error) {
+			return s.stores.AgentResolution.ResolveHandoffSuccessor(ctx, actor.UserID, sessionID)
+		})
+		if rErr != nil {
+			return resolvedTarget{}, rErr
 		}
-		if live, lErr := s.stores.AgentResolution.ListLiveSessionsByAgent(ctx, actor.UserID, sess.AgentID); lErr == nil && len(live) > 0 {
-			hint = "Live sessions of this agent: " + formatSessionList(live) + "."
+		if !ok {
+			hint := "Pick a live session of this agent with `odea pulse`."
+			if actor.Kind == domain.ActorOperator {
+				hint = "Pick an active session of this agent."
+			}
+			if live, lErr := s.stores.AgentResolution.ListLiveSessionsByAgent(ctx, actor.UserID, sess.AgentID); lErr == nil && len(live) > 0 {
+				hint = "Live sessions of this agent: " + formatSessionList(live) + "."
+			}
+			return resolvedTarget{}, domain.Conflict(
+				apiv3.CodeSessionEnded,
+				fmt.Sprintf("Session %s#%s has ended.", sess.Handle(), sess.Code),
+				hint,
+			)
 		}
-		return resolvedTarget{}, domain.Conflict(
-			apiv3.CodeSessionEnded,
-			fmt.Sprintf("Session %s#%s has ended.", sess.Handle(), sess.Code),
-			hint,
-		)
+		sess = succ
+		sid := sess.ID
+		return resolvedTarget{
+			agentID:     sess.AgentID,
+			sessionID:   &sid,
+			machineID:   sess.MachineID,
+			ownerUserID: sess.OwnerUserID,
+			agentName:   sess.AgentName,
+			agentType:   sess.AgentType,
+			handle:      sess.Handle() + "#" + sess.Code,
+			sessionRole: sess.Role,
+			redirect:    redirect,
+		}, nil
 	}
 	sid := sess.ID
 	return resolvedTarget{
@@ -238,6 +259,26 @@ func (s *Service) resolveTargetBySessionCode(ctx context.Context, actor domain.A
 		handle:      sess.Handle() + "#" + sess.Code,
 		sessionRole: sess.Role,
 	}, nil
+}
+
+func collectSessionRedirects(targets []resolvedTarget) []domain.SessionRedirect {
+	var out []domain.SessionRedirect
+	var seen map[string]struct{}
+	for _, t := range targets {
+		if t.redirect == nil {
+			continue
+		}
+		key := t.redirect.FromCode + "->" + t.redirect.ToCode
+		if seen == nil {
+			seen = make(map[string]struct{}, len(targets))
+		}
+		if _, dup := seen[key]; dup {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, *t.redirect)
+	}
+	return out
 }
 
 // resolveHumanAgentTarget resolves an @odea human login as a fallback when

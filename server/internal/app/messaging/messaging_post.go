@@ -130,7 +130,7 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err := s.validatePostReplyFile(txCtx, replyTo, replyToDefaulted, readsFrom, in.ReplyToFile); err != nil {
 			return err
 		}
-		kind, recipients, err := s.resolvePostRecipients(txCtx, actor, th, author, in, now)
+		kind, recipients, redirects, err := s.resolvePostRecipients(txCtx, actor, th, author, in, now)
 		if err != nil {
 			return err
 		}
@@ -163,6 +163,7 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err != nil {
 			return err
 		}
+		msg.SessionRedirects = redirects
 		thread = th
 		created = msg
 		return nil
@@ -311,28 +312,28 @@ func (s *Service) validatePostReplyTo(txCtx context.Context, th domain.Thread, r
 	return nil
 }
 
-func (s *Service) resolvePostRecipients(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, in PostMessageInput, now time.Time) (string, []resolvedTarget, error) {
+func (s *Service) resolvePostRecipients(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, in PostMessageInput, now time.Time) (string, []resolvedTarget, []domain.SessionRedirect, error) {
 	isReq := in.IsRequest || len(in.RequestRecipients) > 0 || in.Question || in.Announcement || len(in.Options) > 0 || in.Recommended != nil
 	if in.Announcement {
 		if err := s.validatePostAnnouncement(txCtx, th, author, in); err != nil {
-			return "", nil, err
+			return "", nil, nil, err
 		}
-		return domain.MessageKindRequest, nil, nil
+		return domain.MessageKindRequest, nil, nil, nil
 	}
 	if !isReq {
-		return domain.MessageKindMessage, nil, nil
+		return domain.MessageKindMessage, nil, nil, nil
 	}
 	loader := &lazyPostParts{service: s, threadID: th.ID}
 	if len(in.RequestRecipients) > 0 {
-		recipients, err := s.resolveNamedPostRecipients(txCtx, actor, th, author, in, now, loader)
-		return domain.MessageKindRequest, recipients, err
+		recipients, redirects, err := s.resolveNamedPostRecipients(txCtx, actor, th, author, in, now, loader)
+		return domain.MessageKindRequest, recipients, redirects, err
 	}
 	if in.Question {
 		recipients, err := s.resolveQuestionPostRecipient(txCtx, th, in, now, loader)
-		return domain.MessageKindRequest, recipients, err
+		return domain.MessageKindRequest, recipients, nil, err
 	}
 	recipients, err := s.resolveAllPostRecipients(txCtx, th, author, loader)
-	return domain.MessageKindRequest, recipients, err
+	return domain.MessageKindRequest, recipients, nil, err
 }
 
 // lazyPostParts lazily loads thread participants at most once per post.
@@ -356,16 +357,16 @@ func (l *lazyPostParts) load(txCtx context.Context) ([]domain.ThreadParticipant,
 	return parts, nil
 }
 
-func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, in PostMessageInput, now time.Time, loader *lazyPostParts) ([]resolvedTarget, error) {
+func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, in PostMessageInput, now time.Time, loader *lazyPostParts) ([]resolvedTarget, []domain.SessionRedirect, error) {
 	recipients := make([]resolvedTarget, 0, len(in.RequestRecipients))
 	seen := make(map[string]struct{}, len(in.RequestRecipients))
 	for _, raw := range in.RequestRecipients {
 		t, err := s.resolveTargetInScope(txCtx, actor, raw, th.ID, th.TeamID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if in.Question && !isHumanAgentType(t.agentType) {
-			return nil, domain.InvalidInput(
+			return nil, nil, domain.InvalidInput(
 				apiv3.CodeInvalidField,
 				fmt.Sprintf("Recipient %q is not a human participant.", raw),
 				"Name a human participant or omit 'question' for an agent request.",
@@ -374,18 +375,18 @@ func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain
 		}
 		_, isPart, err := s.stores.ParticipantReads.FindParticipant(txCtx, th.ID, t.agentID, t.sessionID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if !isPart && t.sessionID == nil && isHumanAgentType(t.agentType) {
 			matched, err := s.matchHumanPostParticipant(txCtx, th, t, loader, now)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			t = matched.target
 			isPart = matched.isPart
 		}
 		if !isPart {
-			return nil, s.nonParticipantRecipientError(txCtx, actor, th, author, in, raw, t, loader)
+			return nil, nil, s.nonParticipantRecipientError(txCtx, actor, th, author, in, raw, t, loader)
 		}
 		k := participantKey(t.agentID, t.sessionID)
 		if _, dup := seen[k]; dup {
@@ -395,9 +396,9 @@ func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain
 		recipients = append(recipients, t)
 	}
 	if allSelfTargets(author, recipients) {
-		return nil, selfTargetRefusal(actor)
+		return nil, nil, selfTargetRefusal(actor)
 	}
-	return recipients, nil
+	return recipients, collectSessionRedirects(recipients), nil
 }
 
 // humanMatchResult is the outcome of matching a human target to a participant.
