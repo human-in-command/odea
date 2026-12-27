@@ -22,7 +22,7 @@ var _ orchestrationports.AccountMergeRepository = (*OrchestrationRepo)(nil)
 func (r *OrchestrationRepo) ListAccountMergeFacts(ctx context.Context, ownerUserID int64, provider string) ([]domain.AccountMergeFacts, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT ta.id, ta.key,
+		SELECT ta.id, ta.key, ta.type,
 		       EXISTS (
 		           SELECT 1
 		           FROM installations i
@@ -43,7 +43,7 @@ func (r *OrchestrationRepo) ListAccountMergeFacts(ctx context.Context, ownerUser
 	var out []domain.AccountMergeFacts
 	for rows.Next() {
 		var f domain.AccountMergeFacts
-		if err := rows.Scan(&f.ID, &f.Key, &f.Carried); err != nil {
+		if err := rows.Scan(&f.ID, &f.Key, &f.Type, &f.Carried); err != nil {
 			return nil, fmt.Errorf("scan account merge facts: %w", err)
 		}
 		out = append(out, f)

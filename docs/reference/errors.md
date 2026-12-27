@@ -333,3 +333,15 @@ Source: `shared/apiv3/refusals.go`.
 | Wire code | Go constant |
 |---|---|
 | `account_exhausted` | `CodeAccountExhausted` |
+
+## missing, refused, or unavailable on the target machine (#2324)
+
+| Wire code | Go constant |
+|---|---|
+| `account_credential_unavailable` | `CodeAccountCredentialUnavailable` |
+
+## (such as an API-key subscription) and therefore requires tool_account_id (#2324)
+
+| Wire code | Go constant |
+|---|---|
+| `explicit_account_required` | `CodeExplicitAccountRequired` |

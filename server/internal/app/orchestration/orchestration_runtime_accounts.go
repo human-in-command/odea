@@ -180,6 +180,11 @@ func (s *Service) PutConnectorToolAccounts(
 		if !ok {
 			continue
 		}
+		if norm.accType == domain.AccountTypeAPI {
+			if ref := domain.CheckAPIAccountDeclaration(it.Identifier, it.Label); ref != nil {
+				return nil, ref
+			}
+		}
 		up, err := s.upsertConnectorToolAccount(ctx, actor, it, norm, now)
 		if err != nil {
 			return nil, err

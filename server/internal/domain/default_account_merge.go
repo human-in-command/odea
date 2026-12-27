@@ -25,8 +25,9 @@ func IsDefaultAccountKey(provider, key string) bool {
 
 // AccountMergeFacts: what the merge rule reads of one account of a provider.
 type AccountMergeFacts struct {
-	ID  int64
-	Key string
+	ID   int64
+	Key  string
+	Type string
 	// Carried: a live machine's installation still lists the account.
 	Carried bool
 }
@@ -49,6 +50,9 @@ func PlanDefaultAccountMerge(provider string, accounts []AccountMergeFacts) (Acc
 			ghost = a
 			continue
 		}
+		if strings.EqualFold(strings.TrimSpace(a.Type), AccountTypeAPI) {
+			continue
+		}
 		identified++
 		target = a
 	}
@@ -61,7 +65,7 @@ func PlanDefaultAccountMerge(provider string, accounts []AccountMergeFacts) (Acc
 // SoleAccountID: the only account of the provider, when there is exactly one;
 // a keyless report may be bound to it. With two or more, nothing is guessed.
 func SoleAccountID(accounts []AccountMergeFacts) (int64, bool) {
-	if len(accounts) != 1 {
+	if len(accounts) != 1 || strings.EqualFold(strings.TrimSpace(accounts[0].Type), AccountTypeAPI) {
 		return 0, false
 	}
 	return accounts[0].ID, true

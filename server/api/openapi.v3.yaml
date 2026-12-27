@@ -18993,6 +18993,11 @@ components:
           title: Confirm Exhausted
           default: false
           description: Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
+        tool_account_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Tool Account Id
       additionalProperties: false
       type: object
       required:
@@ -19081,6 +19086,11 @@ components:
           description: Lightweight JSON Schema (object with required properties and scalar/array/object types) activating ephemeral task worker mode. Accepted strictly for agent sessions; UI endpoints reject it with 403.
         new_thread:
           $ref: '#/components/schemas/NewThreadIn'
+        tool_account_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Tool Account Id
       additionalProperties: false
       type: object
       required:
@@ -20964,6 +20974,11 @@ components:
           title: Confirm Exhausted
           default: false
           description: Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
+        tool_account_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Tool Account Id
       additionalProperties: false
       type: object
       required:

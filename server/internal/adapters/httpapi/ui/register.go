@@ -119,6 +119,7 @@ type LaunchSessionInput struct {
 	Brief            string
 	Model            string
 	Level            string
+	ToolAccountID    *int64
 	Reasoning        string
 	Isolation        string
 	AvailabilityID   *int64

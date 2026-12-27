@@ -185,6 +185,7 @@ POST /api/v3/threads/{thread_id}/launch | repo | hidden
 POST /api/v3/threads/{thread_id}/launch | repository | hidden
 POST /api/v3/threads/{thread_id}/launch | role | hidden
 POST /api/v3/threads/{thread_id}/launch | tool | hidden
+POST /api/v3/threads/{thread_id}/launch | tool_account_id | hidden
 POST /api/v3/threads/{thread_id}/messages | content | hidden
 POST /api/v3/threads/{thread_id}/messages | files | hidden
 POST /api/v3/threads/{thread_id}/messages | recipients | hidden
@@ -286,6 +287,7 @@ POST /api/v3/ui/sessions/launch | role | hidden
 POST /api/v3/ui/sessions/launch | starter | hidden
 POST /api/v3/ui/sessions/launch | thread_id | hidden
 POST /api/v3/ui/sessions/launch | tool | hidden
+POST /api/v3/ui/sessions/launch | tool_account_id | hidden
 POST /api/v3/ui/sessions/spawn | approved_by | hidden
 POST /api/v3/ui/sessions/spawn | because | hidden
 POST /api/v3/ui/sessions/spawn | brief | hidden
@@ -315,6 +317,7 @@ POST /api/v3/ui/sessions/spawn | role | hidden
 POST /api/v3/ui/sessions/spawn | starter | hidden
 POST /api/v3/ui/sessions/spawn | thread_id | hidden
 POST /api/v3/ui/sessions/spawn | tool | hidden
+POST /api/v3/ui/sessions/spawn | tool_account_id | hidden
 POST /api/v3/ui/sessions/{session_id}/compact | reason | hidden
 POST /api/v3/ui/sessions/{session_id}/compact | thread_id | hidden
 POST /api/v3/ui/sessions/{session_id}/handoffs | approved_by | hidden
@@ -457,6 +460,7 @@ POST /api/v3/ui/threads/{thread_id}/sessions | repo | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | repository | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | role | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | tool | hidden
+POST /api/v3/ui/threads/{thread_id}/sessions | tool_account_id | hidden
 POST /api/v3/ui/threads/{thread_id}/wakeups/preview | days | hidden
 POST /api/v3/ui/threads/{thread_id}/wakeups/preview | ends_at | hidden
 POST /api/v3/ui/threads/{thread_id}/wakeups/preview | first_fire_at | hidden

@@ -21,6 +21,9 @@ func launchNamesExplicitChoice(in LaunchSessionInput) bool {
 	if in.AvailabilityID != nil && *in.AvailabilityID > 0 {
 		return false
 	}
+	if in.ToolAccountID != nil && *in.ToolAccountID > 0 {
+		return true
+	}
 	tool := strings.TrimSpace(in.Tool)
 	if tool != "" && !strings.EqualFold(tool, "auto") {
 		return true

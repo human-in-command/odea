@@ -124,6 +124,14 @@ func (s *Service) resolveLaunchQuadruplet(
 	if resolved.ResolvedModelID != "" {
 		res.Model = resolved.ResolvedModelID
 	}
+	if preferredAccountID != nil && *preferredAccountID > 0 && resolved.AccountID == nil {
+		if acc, ok := findOwnerAccountByID(ownerAccounts, *preferredAccountID); ok {
+			res.Refusal = domain.ExplicitAccountNotBoundRefusal(acc, inst.MachineName, chosenTool)
+		} else {
+			res.Refusal = domain.ExplicitAccountNotFoundRefusal(*preferredAccountID)
+		}
+		return res, nil
+	}
 	res.AccountID = resolved.AccountID
 	if resolved.Provider != "" {
 		res.Provider = resolved.Provider

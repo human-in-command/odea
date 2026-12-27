@@ -287,6 +287,14 @@ const (
 	// A spawn aimed at a subscription with no credit left (#912): the
 	// interface writes its sentence from the structured details.
 	CodeAccountExhausted RefusalCode = "account_exhausted"
+
+	// An explicit launch or wake aimed at an account whose credential/key is
+	// missing, refused, or unavailable on the target machine (#2324).
+	CodeAccountCredentialUnavailable RefusalCode = "account_credential_unavailable"
+
+	// An explicit tool/model launch whose only matching account is explicit-only
+	// (such as an API-key subscription) and therefore requires tool_account_id (#2324).
+	CodeExplicitAccountRequired RefusalCode = "explicit_account_required"
 )
 
 // NormalizeLaunchReasonCode returns the canonical code of a launch refusal the
@@ -309,6 +317,10 @@ func NormalizeLaunchReasonCode(raw string) RefusalCode {
 		return CodeRepositoryNotApproved
 	case CodeAccountExhausted:
 		return CodeAccountExhausted
+	case CodeAccountCredentialUnavailable:
+		return CodeAccountCredentialUnavailable
+	case CodeExplicitAccountRequired:
+		return CodeExplicitAccountRequired
 	}
 	return ""
 }
