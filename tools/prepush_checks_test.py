@@ -192,7 +192,13 @@ class EnvironmentTest(unittest.TestCase):
         done = mock.Mock(returncode=0, stdout="")
         with mock.patch.object(pc.subprocess, "run", return_value=done) as run:
             pc.execute_in("root", {"GIT_DIR": "x", "PATH": "p"})(["t"], ".")
-        self.assertEqual(run.call_args.kwargs["env"], {"PATH": "p"})
+        self.assertEqual(run.call_args.kwargs["env"], {"PATH": "p", "GOMAXPROCS": "2"})
+
+    def test_gomaxprocs_is_overridable(self):
+        done = mock.Mock(returncode=0, stdout="")
+        with mock.patch.object(pc.subprocess, "run", return_value=done) as run:
+            pc.execute_in("root", {"PATH": "p", "GOMAXPROCS": "4"})(["t"], ".")
+        self.assertEqual(run.call_args.kwargs["env"], {"PATH": "p", "GOMAXPROCS": "4"})
 
 
 class HookTest(unittest.TestCase):

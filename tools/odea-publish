@@ -290,6 +290,7 @@ def build_binaries(version: str, key: Path, source: Path, out: Path,
     out.mkdir(parents=True, exist_ok=True)
     drapeaux = f"-s -w -X odea/connector/internal/version.Version={version} {ldflags_for_key(brute)}"
     env = dict(os.environ, CGO_ENABLED="0")
+    env.setdefault("GOMAXPROCS", "2")
     for target in names:
         os_name, arch = target.split("-", 1)
         binary = out / file_of(target)

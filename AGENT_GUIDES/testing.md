@@ -30,6 +30,11 @@ CI runs these on the pull request ([development-workflow](development-workflow.m
 
 The end-to-end scenario (`tests/contract/run-e2e-recette.sh`) does not run on pull requests: the nightly workflow runs it, and the release workflow requires it before publishing a candidate tag.
 
+## Local Execution & Guardrails
+
+- **Go parallelism cap**: on shared multi-agent machines, cap Go build/test parallelism (`GOMAXPROCS=2`, `go test -p 2`, `go build -p 2`) to avoid CPU thrashing, and offload heavy PostgreSQL 17 or full suites to CI.
+- **Native `node --test` TypeScript guardrail**: keep native `node --test` with Node 22 type stripping (`erasableSyntaxOnly: true` in `tests/front/tsconfig*.json`). Do not introduce Vitest or Jest.
+
 ## Testing Rules
 
 - **No mocks of SQL**: test `adapters/postgres` against PostgreSQL 17 through `testpg`, which clones a template database for isolated test data.

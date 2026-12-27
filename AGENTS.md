@@ -33,6 +33,7 @@ The principles behind the code are the 14 [axioms](AGENT_GUIDES/axioms.md): read
 
 - GitHub CI is the gate: `server/`, `connector/` (Linux/macOS/Windows), `tests/front/*.test.mjs`, `tools/leak_gate.py`.
 - Before every push: `python3 tools/leak_gate.py check`.
+- On shared multi-agent machines, cap Go parallelism (`GOMAXPROCS=2` / `go test -p 2` / `go build -p 2`) and offload heavy PostgreSQL 17 or full suites to CI.
 - Per-area test commands live in [CONTRIBUTING.md](.github/CONTRIBUTING.md#running-the-test-suites) and [AGENT_GUIDES/testing.md](AGENT_GUIDES/testing.md#what-ci-runs-by-area-touched); follow `AGENT.local.md` when a host defers test runs to CI.
 
 ## Guides: Read Before Working

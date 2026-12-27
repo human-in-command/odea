@@ -41,7 +41,7 @@ Every error is handled **exactly once**: either logged or recorded at the bounda
 
 ## Definition of Done for Any Server Change
 
-Before opening a review or merging a batch:
+Before opening a review or merging a batch (on shared multi-agent machines, cap Go parallelism with `GOMAXPROCS=2` / `go test -p 2` and offload heavy PostgreSQL 17 or full suites to CI):
 1. `go vet ./...` passes with zero warnings.
 2. `go test -race ./...` passes, goleak checks included.
 3. `golangci-lint` passes on the diff.

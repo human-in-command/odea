@@ -164,6 +164,7 @@ def execute_in(root: str, environ: dict[str, str]):
     # A hook receives GIT_DIR and its kin, which would send the tools' own git calls elsewhere.
     env = {k: v for k, v in environ.items()
            if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX")}
+    env.setdefault("GOMAXPROCS", "2")
 
     def execute(argv: list[str], cwd: str) -> tuple[int, str]:
         run = subprocess.run(argv, cwd=Path(root) / cwd, env=env, stdout=subprocess.PIPE,
