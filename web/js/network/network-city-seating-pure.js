@@ -9,8 +9,6 @@ import { drawn } from './network-places-pure.js';
 
 const CROSSING = 60, WARM = 60;
 const TAU = Math.PI * 2, GOLDEN = Math.PI * (3 - Math.sqrt(5));
-export const KIN_WEIGHT = 6;
-const KIN_STRETCH = 2.4;
 const PERIMETER = 12, ORPHAN_TRIES = 2400;
 
 // Deterministic PRNG so identical inputs yield identical seating.
@@ -28,7 +26,7 @@ export function canonicalNets(nets) {
 /**
  * @param {Map<string, At>} at @param {Net[]} nets
  */
-function linesOf(at, nets, crossing = CROSSING) {
+export function linesOf(at, nets, crossing = CROSSING) {
   const ordered = canonicalNets(nets);
   const ids = [...at.keys()], index = new Map(ids.map((id, i) => [id, i]));
   const px = Float64Array.from(ids, (id) => /** @type {At} */ (at.get(id)).x), pz = Float64Array.from(ids, (id) => /** @type {At} */ (at.get(id)).z);
@@ -88,85 +86,6 @@ function linesOf(at, nets, crossing = CROSSING) {
     return sum;
   };
   return { ids, index, px, pz, members, netsOf, trace, costOf };
-}
-
-/**
- * @param {Map<string, At>} at @param {Net[]} nets @param {number} [crossing]
- */
-export function linesCost(at, nets, crossing = CROSSING) {
-  const lines = linesOf(at, nets, crossing);
-  return lines.costOf(lines.members.map((_, k) => k));
-}
-
-const TRIED = 600, MOST = 30000;
-
-/** @param {Map<string, At>} at @param {[string, string][]} kin @param {number} [weight] */
-export const kinLength = (at, kin, weight = 1) => kin.reduce((sum, [a, b]) => {
-  const p = at.get(a), q = at.get(b);
-  return p && q ? sum + weight * Math.hypot(p.x - q.x, p.z - q.z) : sum;
-}, 0);
-
-/** @param {Map<string, At>} from @param {Net[]} nets @param {{R: number, least: number, travel: number, crossing?: number, kin?: [string, string][], kinWeight?: number, radii?: Map<string, number>, gap?: number}} rule @returns {Map<string, At>} */
-export function settle(from, nets, { R, least, travel, crossing, kin = [], kinWeight = KIN_WEIGHT, radii, gap = 0 }) {
-  const next = draws(), lines = linesOf(from, nets, crossing), { ids, px, pz, netsOf } = lines;
-  const home = ids.map((id) => /** @type {At} */ (from.get(id)));
-  const rad = radii ? Float64Array.from(ids, (id) => radii.get(id) ?? 0) : null;
-  const need = (/** @type {number} */ i, /** @type {number} */ j) => (rad ? Math.max(least, rad[i] + rad[j] + gap) : least);
-  const pairs = kin.flatMap(([a, b]) => {
-    const i = lines.index.get(a), j = lines.index.get(b);
-    return i === undefined || j === undefined ? [] : [[i, j]];
-  });
-  /** @type {number[][][]} */ const kinOf = ids.map(() => []);
-  for (const pair of pairs) for (const i of pair) kinOf[i].push(pair);
-  const talkers = ids.flatMap((_, i) => (netsOf[i].length || kinOf[i].length ? [i] : []));
-  const rounds = talkers.length ? Math.min(MOST, TRIED * ids.length) : 0;
-  const strayed = (/** @type {number} */ i) => travel * Math.hypot(px[i] - home[i].x, pz[i] - home[i].z);
-  const kinSafe = (/** @type {number} */ moving, /** @type {number} */ to, /** @type {number} */ swapped) => {
-    for (const [u, v] of kinOf[moving]) {
-      const other = u === moving ? v : u;
-      if (other === swapped) continue;
-      const was = Math.hypot(px[moving] - px[other], pz[moving] - pz[other]);
-      const now = Math.hypot(px[to] - px[other], pz[to] - pz[other]);
-      if (now > Math.max(was, need(moving, other) * KIN_STRETCH)) return false;
-    }
-    return true;
-  };
-  const canSwap = (/** @type {number} */ i, /** @type {number} */ j) => {
-    if (Math.hypot(px[i] - px[j], pz[i] - pz[j]) < need(i, j)) return false;
-    for (let q = 0; q < ids.length; q++) {
-      if (q === i || q === j) continue;
-      if (Math.hypot(px[j] - px[q], pz[j] - pz[q]) < need(i, q)) return false;
-      if (Math.hypot(px[i] - px[q], pz[i] - pz[q]) < need(j, q)) return false;
-    }
-    return kinSafe(i, j, j) && kinSafe(j, i, i);
-  };
-  const attempt = (/** @type {number[]} */ who, /** @type {() => void} */ change, /** @type {number} */ heat) => {
-    const list = [...new Set(who.flatMap((i) => netsOf[i]))];
-    const was = who.map((i) => [px[i], pz[i]]);
-    const tied = [...new Set(who.flatMap((i) => kinOf[i]))];
-    const cost = () => lines.costOf(list) + who.reduce((s, i) => s + strayed(i), 0)
-      + tied.reduce((s, [i, j]) => s + kinWeight * Math.hypot(px[i] - px[j], pz[i] - pz[j]), 0);
-    const before = cost();
-    change(); list.forEach(lines.trace);
-    const more = cost() - before;
-    if (more <= 0 || next() < Math.exp(-more / heat)) return;
-    who.forEach((i, k) => { [px[i], pz[i]] = was[k]; });
-    list.forEach(lines.trace);
-  };
-  for (let k = 0; k < rounds; k++) {
-    const heat = WARM * (1 - k / rounds) ** 2 + 0.01, i = talkers[Math.floor(next() * talkers.length)];
-    const ties = netsOf[i].length + kinOf[i].length, tie = Math.floor(next() * ties);
-    const net = tie < netsOf[i].length ? lines.members[netsOf[i][tie]] : kinOf[i][tie - netsOf[i].length];
-    const mate = net[Math.floor(next() * net.length)], a = next() * TAU, r = need(i, mate) * (1 + next());
-    const x = px[mate] + Math.cos(a) * r, z = pz[mate] + Math.sin(a) * r;
-    let j = -1, close = Infinity;
-    for (let q = 0; q < ids.length; q++) {
-      const d = Math.hypot(px[q] - x, pz[q] - z);
-      if (q !== i && q !== mate && d < close) { close = d; j = q; }
-    }
-    if (j >= 0 && canSwap(i, j)) attempt([i, j], () => { [px[i], px[j]] = [px[j], px[i]]; [pz[i], pz[j]] = [pz[j], pz[i]]; }, heat);
-  }
-  return new Map(ids.map((id, i) => [id, { x: px[i], z: pz[i] }]));
 }
 
 // Outer fan angle for nested crowns; multi-ring concentric filling starts from 9 leaf children.
@@ -412,12 +331,10 @@ function seatOrphans(/** @type {Branch[]} */ orphans, /** @type {Map<string, At>
 /**
  * @param {string[]} who @param {Map<string, string>} parent
  * @param {Net[]} nets @param {number} room
- * @param {{crossing?: number, orders?: number, radii?: Map<string, number>, gap?: number}} [search]
  * @returns {{at: Map<string, At>, R: number}}
  */
-export function crownPlan(who, parent, nets, room, search = {}) {
-  const { radii, gap = 0 } = search;
-  const spanOf = (/** @type {string} */ id) => Math.max(room / 2, (radii?.get(id) ?? 0) + gap / 2);
+export function crownPlan(who, parent, nets, room) {
+  const spanOf = (/** @type {string} */ _id) => room / 2;
   const radiusOf = (/** @type {string} */ id) => Math.max(room * 0.45, spanOf(id));
   const branch = new Map(who.map((id) => [id, /** @type {Branch} */ ({
     id, kids: [], R: 0, subR: 0, rows: [], subHalf: [], spanOf: spanOf(id), wide: 0,
@@ -443,33 +360,20 @@ export function crownPlan(who, parent, nets, room, search = {}) {
     return at;
   };
   const inside = canonicalNets(nets).map((n) => ({ ...n, ends: n.ends.filter((e) => branch.has(e)) })).filter((n) => n.ends.length > 1);
-  if (inside.length && who.length > 3) order(discs, [...branch.values()], place(), inside, search);
+  if (inside.length && who.length > 3) order(discs, [...branch.values()], place(), inside);
   const at = place();
   if (crowns.length && orphans.length) seatOrphans(orphans, at, inside, room, spanOf, radiusOf);
   const centered = centerCloud(at, radiusOf);
   return { at: centered.at, R: Math.max(room * 0.6, centered.R) };
 }
 
-function order(/** @type {Disc[]} */ discs, /** @type {Branch[]} */ all, /** @type {Map<string, At>} */ at, /** @type {Net[]} */ nets,
-  /** @type {{crossing?: number, orders?: number, radii?: Map<string, number>, gap?: number}} */ { crossing, orders = ORDERS, radii, gap = 0 }) {
-  const next = draws(), lines = linesOf(at, nets, crossing), rounds = orders * all.length;
+function order(/** @type {Disc[]} */ discs, /** @type {Branch[]} */ all, /** @type {Map<string, At>} */ at, /** @type {Net[]} */ nets) {
+  const next = draws(), lines = linesOf(at, nets), rounds = ORDERS * all.length;
   const indexOf = (/** @type {string} */ id) => /** @type {number} */ (lines.index.get(id));
   /** @type {(b: Branch) => string[]} */ const below = (b) => [b.id, ...b.kids.flatMap(below)];
   const touched = (/** @type {Disc[]} */ of) => [...new Set(of.flatMap((d) => below(d.b)).flatMap((id) => lines.netsOf[indexOf(id)]))];
   const threads = new Map(discs.map((d) => [d, touched([d])]));
   const crowns = discs.flatMap((d) => below(d.b).flatMap((id) => { const b = all.find((k) => k.id === id); return b && b.kids.length > 1 ? [{ d, b }] : []; }));
-  const membersOf = new Map(discs.map((d) => [d, below(d.b).map(indexOf)]));
-  const needIdx = (/** @type {number} */ p, /** @type {number} */ q) => (radii ? (radii.get(lines.ids[p]) ?? 0) + (radii.get(lines.ids[q]) ?? 0) + gap : 0);
-  const canTrade = (/** @type {Disc} */ d, /** @type {number} */ p, /** @type {number} */ q) => {
-    if (!radii) return true;
-    const { px, pz } = lines, group = membersOf.get(d) || [];
-    for (const k of group) {
-      if (k === p || k === q) continue;
-      if (Math.hypot(px[q] - px[k], pz[q] - pz[k]) < needIdx(p, k)) return false;
-      if (Math.hypot(px[p] - px[k], pz[p] - pz[k]) < needIdx(q, k)) return false;
-    }
-    return true;
-  };
   /** @type {Map<string, At>} */ const now = new Map();
   const put = (/** @type {Disc[]} */ of) => {
     now.clear();
@@ -514,8 +418,7 @@ function order(/** @type {Disc[]} */ discs, /** @type {Branch[]} */ all, /** @ty
       if (i === j) continue;
       if (b.kids[i].kids.length || b.kids[j].kids.length) attempt([of], flip, flip, heat);
       else {
-        const p = indexOf(b.kids[i].id), q = indexOf(b.kids[j].id);
-        if (canTrade(of, p, q)) trade(p, q, flip, heat);
+        trade(indexOf(b.kids[i].id), indexOf(b.kids[j].id), flip, heat);
       }
     } else if (what < 0.87) {
       const was = d.turn, turn = next() * TAU;

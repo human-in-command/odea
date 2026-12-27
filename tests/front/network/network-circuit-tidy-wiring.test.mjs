@@ -29,7 +29,7 @@ const fire = (type, ev) => { for (const [t, fn] of hears) if (t === type) fn(ev)
 const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url));
 await load('network/network.js');
 const { graph } = await load('network/network-graph.js');
-const { forgetTidy, noteGround, noteTidy, stepTidy } = await load('network/network-circuit-tidy.js');
+const { forgetTidy, noteAim, noteGround, noteTidy, stepTidy } = await load('network/network-circuit-tidy.js');
 const { answerTidy } = await load('network/network-city-worker.js');
 const { askBoard, drawCityThreads, standOf } = await load('network/network-city-threads.js');
 const { trackRouter } = await load('network/network-city-tracks-pure.js');
@@ -557,4 +557,53 @@ test('setG5 forwards handoff_codes and launcher_code fallback from entryOf so ha
   const otherSeat = graph.seats.circuit.get('atlas').seats.get('other');
   const childSeat = graph.seats.circuit.get('atlas').seats.get('child');
   assert.ok(Math.hypot(childSeat.x - leadSeat.x, childSeat.z - leadSeat.z) < Math.hypot(childSeat.x - otherSeat.x, childSeat.z - otherSeat.z));
+});
+
+const drifting = () => {
+  const { nodes } = scene();
+  forgetTidy();
+  const ground = graph.seats.circuit.get('atlas');
+  ground.at = { x: 0, z: 0 };
+  ground.aim = { x: 300, z: 0, R: ground.size, seats: new Map([...ground.seats].map(([name, p]) => [name, { x: p.x, z: p.z }])) };
+  graph.g5 = { rule: { x: 0, z: 0 }, floor: 0, islands: [{ repo: 'atlas', x: 0, z: 0, R: ground.size, members: [], n: 0, working: 0 }] };
+  graph.g5Memory = { islands: new Map([['atlas', { x: 0, z: 0, R: ground.size }]]), sessions: new Map() };
+  const before = places(nodes);
+  noteTidy(members(), NETS);
+  noteAim(graph.seats.circuit);
+  noteAim(graph.seats.circuit);
+  frames(5200);
+  answer();
+  frames(3500);
+  return { nodes, ground, before };
+};
+const asks = () => workers.flatMap((w) => w.asked.filter((d) => d.tidy)).length;
+
+test('a screen standing away from its aim is tidied after the quiet, its ground gliding with its towers', () => {
+  const { nodes, ground, before } = drifting();
+  assert.ok(graph.g5.islands[0].x > 0 && graph.g5.islands[0].x < 300);
+  frames(9000);
+  assert.deepEqual([ground.at.x, graph.g5Memory.islands.get('atlas').x, graph.g5.islands[0].x], [300, 300, 300]);
+  places(nodes).forEach(([x], i) => assert.ok(Math.abs(x - before[i][0] - 300) < 1e-6));
+});
+
+test('under a paused glide a data refresh leaves the ground with its towers', () => {
+  drifting();
+  graph.hoverNode = { sess: {} };
+  frames(1000);
+  const paused = graph.g5.islands[0].x;
+  graph.g5 = { ...graph.g5, gliding: false, islands: graph.g5.islands.map((i) => ({ ...i, x: 0 })) };
+  frames(1000);
+  graph.hoverNode = null;
+  assert.equal(graph.g5.islands[0].x, paused);
+});
+
+test('a glide cut by leaving the view is taken up again', () => {
+  drifting();
+  selectRendered('city');
+  frames(100);
+  selectRendered('circuit');
+  assert.equal(graph.tidyGlide, null);
+  const was = asks();
+  frames(6000);
+  assert.ok(asks() > was);
 });

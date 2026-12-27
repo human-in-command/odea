@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crownPlan, settle } from '../../../web/js/network/network-city-seating-pure.js';
+import { crownPlan } from '../../../web/js/network/network-city-seating-pure.js';
 
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const closest = (at) => {
@@ -64,34 +64,10 @@ test('crownPlan recenters asymmetric trees and places orphan roots in real free 
   assert.ok(closest(at) >= 49.9);
 });
 
-test('settle keeps a lead and its devs welded together even when a jump avoids crossings', () => {
-  const from = new Map([
-    ['lead', { x: -120, z: 0 }], ['d1', { x: -150, z: 60 }], ['d2', { x: -150, z: -60 }],
-    ['other1', { x: 120, z: 60 }], ['other2', { x: 120, z: -60 }], ['far', { x: 220, z: 0 }],
-  ]);
-  const nets = [
-    { id: 'n1', ends: ['lead', 'other1'] }, { id: 'n2', ends: ['d1', 'other2'] }, { id: 'n3', ends: ['d2', 'other1'] },
-    { id: 'n4', ends: ['lead', 'far'] },
-  ];
-  const kin = [['d1', 'lead'], ['d2', 'lead']];
-  const to = settle(from, nets, { R: 300, least: 50, travel: 0.2, crossing: 150, kin });
-  assert.ok(far(to.get('lead'), to.get('d1')) < 140);
-  assert.ok(far(to.get('lead'), to.get('d2')) < 140);
-});
-
-test('crownPlan and settle are strictly invariant to nets and ends order', () => {
-  const nets = [
-    { id: 't1', ends: ['k4', 'k0', 'g1'] },
-    { id: 't2', ends: ['alone', 'k2'] },
-    { id: 't3', ends: ['g3', 'k5'] },
-  ];
+test('crownPlan is strictly invariant to nets and ends order', () => {
+  const nets = [{ id: 't1', ends: ['k4', 'k0', 'g1'] }, { id: 't2', ends: ['alone', 'k2'] }, { id: 't3', ends: ['g3', 'k5'] }];
   const reversed = [...nets].reverse().map((n) => ({ id: n.id, ends: [...n.ends].reverse() }));
   assert.deepEqual(crownPlan(ALL, FAMILY, reversed, 50), crownPlan(ALL, FAMILY, nets, 50));
-  const base = crownPlan(ALL, FAMILY, nets, 50).at;
-  assert.deepEqual(
-    settle(base, reversed, { R: 300, least: 45, travel: 0.2, crossing: 150 }),
-    settle(base, nets, { R: 300, least: 45, travel: 0.2, crossing: 150 }),
-  );
 });
 
 test('order penalizes spread so multi-crown discs stay compact instead of stretching into a bar', () => {

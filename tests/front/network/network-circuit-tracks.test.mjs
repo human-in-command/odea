@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
 import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIT } from '../../../web/js/network/network-palette-pure.js';
-import { chamferRing, circuitRibbonOf, circuitSeating, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, ringAcrossProfile, ringPerpProfile, trackHeat, trackOpacity, CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING, CIRCUIT_SPREAD, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.js';
+import { chamferRing, circuitRibbonOf, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, ringAcrossProfile, ringPerpProfile, trackHeat, trackOpacity, CIRCUIT_HUMAN, CIRCUIT_ROUTING, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.js';
 import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
-import { placeCircuitGrounds, planCity } from '../../../web/js/network/network-city-plan-pure.js';
+import { planCity } from '../../../web/js/network/network-city-plan-pure.js';
+import { layoutProjectRadial } from '../../../web/js/network/network-circuit-layout-pure.js';
 
 test('a track is as wide as those who take part, capped below diagonal step', () => {
   assert.deepEqual([2, 3, 5, 20].map((n) => Math.round(circuitTrackWidth(n) * 10) / 10), [4, 5.8, 7.5, 7.5]);
@@ -21,10 +22,6 @@ test('brightness rises with the messages of the last hour, and human rest opacit
   const lightRest = trackOpacity(0, true, true);
   assert.ok(darkRest >= 0.67 && darkRest <= 0.72, `dark rest ${darkRest}`);
   assert.ok(lightRest >= 0.68 && lightRest <= 0.73, `light rest ${lightRest}`);
-});
-
-test('the room between two sessions of a Circuit gives comfortable island breathing room', () => {
-  assert.equal(CIRCUIT_SPREAD, 1.0);
 });
 
 test('a human track lightens while a message is carried or the place is busy, in the dark theme', () => {
@@ -151,25 +148,11 @@ test('no two rings overlap, none is under a tower, and a ring of the human stand
   }
 });
 
-test('the grounds leave the human an empty circle, do not overlap, and a held one stays', () => {
-  const grounds = [['a', 180], ['b', 120], ['c', 60], ['d', 40]].map(([repo, R]) => ({ repo, R, usual: R * 0.6, x: 0, z: 0 }));
-  placeCircuitGrounds(grounds, 45, new Map([['d', { x: 900, z: 900 }]]));
-  assert.deepEqual([grounds[3].x, grounds[3].z], [900, 900]);
-  for (const [i, g] of grounds.entries()) {
-    assert.ok(Math.hypot(g.x, g.z + 40) >= CIRCUIT_GROUNDS.clear + g.R, g.repo);
-    for (const o of grounds.slice(i + 1)) assert.ok(Math.hypot(g.x - o.x, g.z - o.z) >= g.R + o.R, `${g.repo} ${o.repo}`);
-  }
-});
-
 test('a hidden participant leaves the others their whole way, not a branch off a trunk no one draws', () => {
   const tracks = [{ end: 'a', drawn: undefined }, { end: 'b', drawn: 'to the trunk' }, { end: 'c', drawn: 'to the trunk' }];
   const shown = (hidden) => circuitShownTracks(tracks, ['a', 'b', 'c'], (e) => e !== hidden).map((s) => [s.track.end, s.trunk]);
   assert.deepEqual(shown(null), [['a', undefined], ['b', 'to the trunk'], ['c', 'to the trunk']]);
   assert.deepEqual(shown('a'), [['b', undefined], ['c', undefined]]);
-});
-
-test('the more sessions stand in crowns, the fewer orders are tried around them', () => {
-  assert.deepEqual([4, 20, 28, 40, 62, 200].map((n) => circuitSeating(n).orders), [200, 200, 102, 50, 24, 24]);
 });
 
 test('the ring of a track of two reaches the one free stretch, beyond where the city looks', () => {
@@ -184,7 +167,8 @@ test('a project of sixty where nobody launched anybody crosses no more than in t
   const members = Array.from({ length: 60 }, (_, i) => ({ id: `s${i}`, started: 1000 + i, repo: 'p', code: `c${i}`, launcher: null, isMine: true }));
   const threads = Array.from({ length: 30 }, (_, k) => { const who = new Set(); while (who.size < (k % 4 ? 2 : 4)) who.add(`s${rnd(60)}`); return { id: `t${k}`, ends: [...who] }; });
   const crossings = (circuit) => {
-    const at = new Map(planCity(members.map((m) => ({ ...m })), { ...G5, nets: threads, circuit }).m.map((n) => [n.id, { x: n.lx, z: n.lz }]));
+    const at = circuit ? layoutProjectRadial(members, threads).seats
+      : new Map(planCity(members.map((m) => ({ ...m })), { ...G5, nets: threads }).m.map((n) => [n.id, { x: n.lx, z: n.lz }]));
     const lines = threads.flatMap(({ ends }, k) => {
       const p = ends.map((e) => at.get(e)), mid = { x: p.reduce((s, q) => s + q.x, 0) / p.length, z: p.reduce((s, q) => s + q.z, 0) / p.length };
       return p.length === 2 ? [[p[0], p[1], k]] : p.map((q) => [q, mid, k]);
@@ -232,19 +216,4 @@ test('a ring rather bites a tower by a hair than touch another ring', () => {
   const other = { ...laidNet, pad: { x: 437, z: 0 } };
   const at = pointAt(laidNet.tracks[0].points, clearSpot(laidNet, new Map([['n', laidNet], ['o', other]]), towers, 'me'));
   assert.ok(at.x < 400, `${at.x}`);
-});
-
-test('on 3 to 6 projects, Circuit keeps every disc clear of front-disc tower sightlines from the default camera', () => {
-  for (const n of [3, 4, 5, 6]) {
-    const grounds = Array.from({ length: n }, (_, i) => ({ repo: `r${i}`, R: 70 + (n - i) * 15, usual: 100 + (n - i) * 15, x: 0, z: 0 }));
-    placeCircuitGrounds(grounds, 56, new Map());
-    for (let i = 0; i < grounds.length; i++) {
-      for (let j = i + 1; j < grounds.length; j++) {
-        const a = grounds[i], b = grounds[j];
-        if (Math.abs(a.z - b.z) <= 20) continue;
-        assert.ok(Math.abs(a.x - b.x) >= (a.R + b.R) * 0.95,
-          `N=${n}: ${a.repo} (${a.x.toFixed(1)}, ${a.z.toFixed(1)}) occluded by ${b.repo} (${b.x.toFixed(1)}, ${b.z.toFixed(1)})`);
-      }
-    }
-  }
 });

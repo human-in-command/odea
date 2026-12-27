@@ -44,7 +44,8 @@ const GROVE_LEAST = 3;
  *   chain?: string|null, lx?: number, lz?: number, rank?: number, head?: boolean}} Citizen
  * @typedef {{x: number, z: number, team: string|null|undefined, taken: boolean}} Cell
  * @typedef {{x: number, z: number, team: string, tree: string}} Seat
- * @typedef {{size: number, seats: Map<string, Seat>, at?: {x: number, z: number}}} Ground
+ * @typedef {{size: number, seats: Map<string, Seat>, at?: {x: number, z: number},
+ *   aim?: {x: number, z: number, R: number, seats: Map<string, {x: number, z: number}>}}} Ground
  */
 
 // Current + previous half-hour plus unelapsed fraction of the third prevents drops at boundaries.

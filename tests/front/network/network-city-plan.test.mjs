@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeCircuitGrounds, placeGrounds, planCity } from '../../../web/js/network/network-city-plan-pure.js';
+import { placeGrounds, planCity } from '../../../web/js/network/network-city-plan-pure.js';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
 
 const session = (code, launcher, started, extra = {}) => ({ id: `s:${code}`, code, launcher, started, chain: code, repo: 'atlas', ...extra });
@@ -58,7 +58,7 @@ test('the two largest grounds stand on each side, none under the human or on ano
 test('planCity keeps freeSpot centered on the lead when growing size for a crowded team', () => {
   const base = [session('po', null, 1), session('lead', 'po', 2)];
   for (let i = 0; i < 6; i++) base.push(session(`d${i}`, 'lead', 10 + i));
-  const rule = { ...G5, circuit: true };
+  const rule = { ...G5 };
   const first = planCity(base, rule);
   const leadAt = { x: first.kept.seats.get('lead').x, z: first.kept.seats.get('lead').z };
   const tightKept = { size: Math.max(first.R * 0.8, Math.hypot(leadAt.x, leadAt.z) + 10), seats: first.kept.seats };
@@ -69,20 +69,14 @@ test('planCity keeps freeSpot centered on the lead when growing size for a crowd
   assert.ok(meanDistToLead < meanDistToOrigin + 15, `lead ${meanDistToLead} vs origin ${meanDistToOrigin}`);
 });
 
-test('planCity is invariant to nets and ends ordering, and placeCircuitGrounds stays left/right stable within 40-unit R buckets', () => {
+test('planCity is invariant to nets and ends ordering', () => {
   const members = project();
   const nets = [
     { id: 'n1', ends: ['s:dev12', 's:dev00', 's:lead2'] },
     { id: 'n2', ends: ['s:dev25', 's:dev10'] },
   ];
   const rev = [...nets].reverse().map((n) => ({ id: n.id, ends: [...n.ends].reverse() }));
-  assert.deepEqual(planCity(members.map((s) => ({ ...s })), { ...G5, nets: rev, circuit: true }),
-    planCity(members.map((s) => ({ ...s })), { ...G5, nets, circuit: true }));
+  assert.deepEqual(planCity(members.map((s) => ({ ...s })), { ...G5, nets: rev }),
+    planCity(members.map((s) => ({ ...s })), { ...G5, nets }));
 
-  const tabA = [{ repo: 'alpha', R: 198, usual: 170, x: 0, z: 0 }, { repo: 'beta', R: 204, usual: 175, x: 0, z: 0 }];
-  const tabB = [{ repo: 'alpha', R: 204, usual: 175, x: 0, z: 0 }, { repo: 'beta', R: 198, usual: 170, x: 0, z: 0 }];
-  placeCircuitGrounds(tabA, 56, new Map());
-  placeCircuitGrounds(tabB, 56, new Map());
-  assert.equal(Math.sign(tabA[0].x), Math.sign(tabB[0].x));
-  assert.equal(Math.sign(tabA[1].x), Math.sign(tabB[1].x));
 });

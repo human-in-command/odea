@@ -3,8 +3,6 @@
 import { waysOf } from './network-city-tracks-pure.js';
 import { lentTeamOf } from './network-g5-perimeter-pure.js';
 
-export const TIDY = { GAIN: 0.1, TRAVEL: 0.2 };
-
 /** @template {import('./network-g5-measures-pure.js').EntrySession & {repo: string, lentTeam?: number|null}} T @param {T[]} sessions @param {import('./network-g5-measures-pure.js').Sharing|null|undefined} sharing @returns {T[]} */
 export function islandSessionsForTidy(sessions, sharing) {
   if (!sharing) return sessions;
@@ -13,11 +11,6 @@ export function islandSessionsForTidy(sessions, sharing) {
     const lentTeam = 'lentTeam' in s ? s.lentTeam : lentTeamOf(s, sharing, true);
     return lentTeam == null;
   });
-}
-
-/** @param {number} now @param {number} then @param {number} travelled */
-export function worthTidying(now, then, travelled) {
-  return now > 0 && then + travelled * TIDY.TRAVEL <= now * (1 - TIDY.GAIN);
 }
 
 export const TIMING = { QUIET: 5000, MOST: 30_000, GLIDE: 7000, STOP: 300, RESUME: 1000, SOFT: 600, FRAME: 100 };
@@ -72,6 +65,25 @@ export function noteSharing(p, sig, now) {
   p.since ??= now;
   p.last = now;
   return true;
+}
+
+/**
+ * @param {Map<string, import('./network-city-places-pure.js').Ground>} grounds
+ */
+export function driftOf(grounds) {
+  const repos = [], told = [];
+  for (const [repo, { aim, at, seats }] of grounds) {
+    if (!aim) continue;
+    const dx = aim.x - (at?.x ?? aim.x), dz = aim.z - (at?.z ?? aim.z);
+    const off = [...aim.seats].some(([name, to]) => {
+      const from = seats.get(name);
+      return !!from && Math.hypot(to.x - from.x + dx, to.z - from.z + dz) > 1;
+    });
+    if (!off) continue;
+    repos.push(repo);
+    told.push([repo, Math.round(aim.x), Math.round(aim.z), [...aim.seats].map(([n, p]) => [n, Math.round(p.x), Math.round(p.z)])]);
+  }
+  return { repos, sig: told.length ? JSON.stringify(told) : '' };
 }
 
 /** @param {number|undefined} framed the distance of the overview @param {number} distance now */

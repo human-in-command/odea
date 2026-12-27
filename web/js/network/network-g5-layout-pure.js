@@ -1,16 +1,18 @@
 // @ts-check
 
-import { placeCircuitGrounds, placeGrounds, planCity } from './network-city-plan-pure.js';
+import { placeGrounds, planCity } from './network-city-plan-pure.js';
+import { estimateProjectRadius, externalAnchorsOf, holdSeats, layoutProjectRadial } from './network-circuit-layout-pure.js';
+import { placeCircuitMacro } from './network-circuit-macro-pure.js';
 import { CIRCUIT_HUMAN } from './network-circuit-tracks-pure.js';
 import { seatCity } from './network-city-places-pure.js';
 import { circularMeanAngle, g5PointAngle, g5ThreadAngle, resolveCompassSlots } from './network-g5-angles-pure.js';
 import { GLIDE, applyGlide, membership, placesOf, planGlide } from './network-g5-glide-pure.js';
 import { g5CircleOf, g5SessionPositions, setGuests } from './network-g5-islands-pure.js';
-import { G5, cmp, floorHeights, threadFloor } from './network-g5-measures-pure.js';
+import { G5, cmp, extentOf, floorHeights, straddle, threadFloor } from './network-g5-measures-pure.js';
 import { normKey, lentTeamOf } from './network-g5-perimeter-pure.js';
 import { g5Perimeter } from './network-g5-sharing-pure.js';
 import { g5Model } from './network-g5-window-pure.js';
-import { apart, placeProjects, seatProject } from './network-places-pure.js';
+import { apart, placeProjects, projectAngle, seatProject } from './network-places-pure.js';
 
 /**
  * @typedef {import('./network-g5-measures-pure.js').Measures} Measures
@@ -34,12 +36,135 @@ function seatIn(r, repo, members) {
   return /** @type {ReturnType<typeof seatIn>} */ (r.plan ? planCity(members, r, kept) : r.city ? seatCity(members, r, kept) : seatProject(members, r));
 }
 
+/** @param {Model} m @returns {{repoOf: Map<string, string>, humans: Set<string>, nets: {id: string, ends: string[]}[]}} */
+function circuitTies(m) {
+  const humans = (m.entry.humans || []).filter((h) => !h.invite && !h.teammate).map((h) => h.id);
+  return { repoOf: new Map(m.sessions.map((n) => [n.id, n.repo])), humans: new Set(humans), nets: m.r.nets || [] };
+}
+
+/** @param {ReturnType<typeof circuitTies>} ties */
+function projectTies({ repoOf, humans, nets }) {
+  /** @type {Map<string, {a: string, b: string, w: number}>} */ const edges = new Map();
+  /** @type {Map<string, number>} */ const close = new Map();
+  for (const net of nets) {
+    const repos = [...new Set(net.ends.flatMap((e) => repoOf.get(e) ?? []))].sort();
+    for (const [i, a] of repos.entries()) {
+      if (net.ends.some((e) => humans.has(e))) close.set(a, (close.get(a) || 0) + 1);
+      for (const b of repos.slice(i + 1)) {
+        const edge = edges.get(`${a} ${b}`) || { a, b, w: 0 };
+        edge.w++;
+        edges.set(`${a} ${b}`, edge);
+      }
+    }
+  }
+  return { edges: [...edges.values()], close };
+}
+
+/**
+ * @param {Model} m
+ * @param {Map<string, number>} radii @param {ReturnType<typeof projectTies>} ties
+ */
+function circuitCenters(m, radii, { edges, close }) {
+  const { r, lentShares } = m, projects = [...radii].map(([repo, R]) => ({ repo, R }));
+  const home = placeCircuitMacro(projects.filter((p) => !lentShares.has(p.repo)), edges, close, { air: PLAN_AIR });
+  const crown = extentOf([...home.values()]);
+  return new Map(projects.map(({ repo, R }) => {
+    const at = home.get(repo);
+    if (at) return [repo, { x: at.x, z: at.z }];
+    const far = Math.max(0, straddle(crown, R, lentShares.get(repo) ?? 0, r)), angle = projectAngle(repo);
+    return [repo, { x: Math.cos(angle) * far, z: Math.sin(angle) * far }];
+  }));
+}
+
+/** @param {Model} m @param {Map<string, {x: number, z: number}>} centers @param {ReturnType<typeof circuitTies>} ties */
+function circuitLayouts(m, centers, { repoOf, humans, nets }) {
+  return new Map([...m.byRepository].map(([repo, members]) => {
+    const center = /** @type {{x: number, z: number}} */ (centers.get(repo));
+    const own = new Set(members.map((n) => n.id));
+    const anchors = externalAnchorsOf(center, own, nets, (end) => (humans.has(end) ? { x: 0, z: 0 } : centers.get(repoOf.get(end) || '')));
+    const search = !recorded(m, repo);
+    return [repo, layoutProjectRadial(members, nets, anchors, { portal: { x: -center.x, z: -center.z }, search })];
+  }));
+}
+
+/** @param {Model} m @param {string} repo whether a replay reads this project off its record */
+const recorded = (m, repo) => !!(m.r.replay && m.r.seats?.get(repo)?.seats.size);
+
+/** @param {Model} m */
+function circuitPlan(m) {
+  const ties = circuitTies(m);
+  const key = JSON.stringify([m.sessions.map((n) => [n.id, n.repo, n.chain, n.code, n.handoffCodes, n.launcher]),
+    ties.nets.map((n) => [n.id, n.ends]), [...ties.humans], [...m.lentShares], [...m.byRepository.keys()].filter((repo) => recorded(m, repo))]);
+  const known = plans.get(key);
+  if (known) return known;
+  const between = projectTies(ties);
+  const sizes = new Map([...m.byRepository].map(([repo, members]) => [repo,
+    recorded(m, repo) ? /** @type {Ground} */ (m.r.seats?.get(repo)).size : estimateProjectRadius(members, ties.nets)]));
+  const laid = circuitLayouts(m, circuitCenters(m, sizes, between), ties);
+  // #2717: the grounds are placed from the radii laid out, so no two discs overlap.
+  const radii = new Map([...laid].map(([repo, l]) => [repo, l.R || /** @type {number} */ (sizes.get(repo))]));
+  const made = { laid, centers: circuitCenters(m, radii, between) };
+  if (plans.size >= PLANS_KEPT) plans.delete(/** @type {string} */ (plans.keys().next().value));
+  plans.set(key, made);
+  return made;
+}
+
+// #2717: the layout is pure, so the same structure is not searched twice.
+/** @type {Map<string, {laid: ReturnType<typeof circuitLayouts>, centers: ReturnType<typeof circuitCenters>}>} */
+const plans = new Map();
+
+/**
+ * @param {Settings} r @param {string} repo @param {Session[]} members
+ * @param {ReturnType<typeof circuitLayouts> extends Map<string, infer L> ? L : never} laid @param {{x: number, z: number}} center
+ * @param {boolean} lent
+ */
+function circuitGround(r, repo, members, laid, center, lent) {
+  const kept = r.seats?.get(repo), at = (!lent && kept?.at) || center;
+  const radius = (/** @type {string} */ id) => /** @type {number} */ (laid.radii.get(id));
+  const held = kept?.seats.size ? holdSeats(members, kept.seats, laid.seats, radius, !!r.replay) : null;
+  /** @type {Ground['seats']} */ const seats = new Map();
+  const put = (/** @type {string} */ name, /** @type {{x: number, z: number}} */ p) => seats.set(name, { x: p.x, z: p.z, team: name, tree: name });
+  for (const [name, p] of held?.others || []) put(name, p);
+  /** @type {Map<string, {x: number, z: number}>} */ const aim = new Map();
+  const off = held?.center || { x: 0, z: 0 };
+  const seated = members.map((n) => {
+    const name = n.chain || n.id, target = /** @type {{x: number, z: number}} */ (laid.seats.get(n.id));
+    const spot = held?.spots.get(n.id) || target;
+    put(name, spot);
+    aim.set(name, target);
+    // #2717: the glide memory reads the places off the sessions of the model.
+    return Object.assign(n, { lx: spot.x - off.x, lz: spot.z - off.z, x: 0, z: 0, rank: (held || laid).ranks.get(n.id), head: (held || laid).headId === n.id });
+  });
+  const R = held ? held.R : laid.R;
+  /** @type {Island} */
+  const island = { repo, m: seated, R, x: at.x + off.x, z: at.z + off.z, working: seated.filter((n) => n.working).length };
+  return { island, off, ground: /** @type {Ground} */ ({ size: R, seats, at: { x: at.x, z: at.z },
+    ...(!r.replay && { aim: { x: center.x, z: center.z, R: laid.R, seats: aim } }) }) };
+}
+
+/** @param {Model} m */
+function circuitTargets(m) {
+  const { r, byRepository, lentShares } = m, { laid, centers } = circuitPlan(m);
+  /** @type {Map<string, Ground>} */ const seats = new Map(r.seats);
+  /** @type {Map<string, {x: number, z: number}>} */ const offs = new Map();
+  const O = [...byRepository].sort((a, b) => cmp(a[0], b[0])).map(([repo, members]) => {
+    const made = circuitGround(r, repo, members, /** @type {Parameters<typeof circuitGround>[3]} */ (laid.get(repo)),
+      /** @type {{x: number, z: number}} */ (centers.get(repo)), lentShares.has(repo));
+    seats.set(repo, made.ground);
+    offs.set(repo, made.off);
+    return made.island;
+  });
+  holdSpots(O, seats, lentShares, offs);
+  return { O, seats };
+}
+
 /**
  * Unseen sessions still take seats so every view assigns identical repository placements.
  * @param {Model} m @param {EntrySession[]} unseen
  */
 function g5Targets(m, unseen) {
   const { r, byRepository, lentShares } = m;
+  if (r.circuit && r.plan) return circuitTargets(m);
   /** @type {Island[]} */
   const O = [];
   /** @type {Map<string, Ground>} */
@@ -60,7 +185,7 @@ function g5Targets(m, unseen) {
   // City plan places every ground itself except those lent to a team.
   if (!r.plan || lentShares.size) placeProjects(O, r.city ? { ...r, islandGap: r.plan ? PLAN_AIR : CITY_AIR } : r, lentShares);
   if (r.city) {
-    if (r.plan) (r.circuit ? placeCircuitGrounds : placeGrounds)(O.filter((i) => !lentShares.has(i.repo)), PLAN_AIR, groundsHeld(seats));
+    if (r.plan) placeGrounds(O.filter((i) => !lentShares.has(i.repo)), PLAN_AIR, groundsHeld(seats));
     else frontRow(O, sizes, lentShares);
     holdSpots(O, seats, lentShares);
   }
@@ -69,17 +194,17 @@ function g5Targets(m, unseen) {
 
 // Keep grounds anchored while the page is open; push apart only if clearance is lost.
 function holdSpots(/** @type {Island[]} */ O, /** @type {Map<string, Ground>} */ seats,
-  /** @type {Map<string, number>} */ lentShares) {
+  /** @type {Map<string, number>} */ lentShares, /** @type {Map<string, {x: number, z: number}>} */ offs = new Map()) {
   const home = O.filter((i) => !lentShares.has(i.repo));
   let held = false;
   for (const i of home) {
     const at = seats.get(i.repo)?.at;
-    if (at) { i.x = at.x; i.z = at.z; held = true; }
+    if (at) { i.x = at.x + (offs.get(i.repo)?.x || 0); i.z = at.z + (offs.get(i.repo)?.z || 0); held = true; }
   }
   if (held) apart(/** @type {{repo: string, R: number, x: number, z: number}[]} */ (home), HELD_AIR, HELD_ROUNDS);
   for (const i of home) {
     const ground = seats.get(i.repo);
-    if (ground) seats.set(i.repo, { ...ground, at: { x: i.x, z: i.z } });
+    if (ground) seats.set(i.repo, { ...ground, at: { x: i.x - (offs.get(i.repo)?.x || 0), z: i.z - (offs.get(i.repo)?.z || 0) } });
   }
 }
 
@@ -101,6 +226,7 @@ function frontRow(/** @type {Island[]} */ O, /** @type {Map<string, number>} */ 
 const CITY_AIR = 260;
 const PLAN_AIR = 56;
 const HELD_AIR = 40, HELD_ROUNDS = 400;
+const PLANS_KEPT = 4;
 const ROW_MOST = 3, ROW_AHEAD = 180, ROW_STEP = 330;
 
 const sameRecords = (/** @type {Map<string, object>} */ a, /** @type {Map<string, object>} */ b) =>
