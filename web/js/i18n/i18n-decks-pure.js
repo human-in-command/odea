@@ -281,6 +281,7 @@ export const TEXTS = {
     'te.tray_title': 'Ajouter au document',
     'te.status_failed': 'Le statut n’a pas été posé.',
     'te.archived_suffix': ' · archivé',
+    'te.loading_panels': 'Chargement des panneaux…',
   },
   en: {
     'te.cols_1_tip': '1 full-width column',
@@ -562,5 +563,6 @@ export const TEXTS = {
     'te.tray_title': 'Add to document',
     'te.status_failed': 'The status was not saved.',
     'te.archived_suffix': ' · archived',
+    'te.loading_panels': 'Loading panels…',
   },
 };

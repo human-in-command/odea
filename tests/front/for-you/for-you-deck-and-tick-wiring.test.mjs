@@ -72,23 +72,23 @@ test('the card of a next version counts and pictures only what that version show
   const panel = (id, content) => ({ id, type: 'card', content, status: 'open', choices: [{ key: 'a', label: 'A' }] });
   const image = (id, attachmentId, of) => ({ id, type: 'attachment', caption: `c${attachmentId}`, panel: of,
     attachment: { id: attachmentId, type: 'image/png', name: `${attachmentId}.png` } });
-  const read = async (blocks, hidden) => {
+  const read = async (blocks, hidden, round = 1) => {
     const told = [];
     const doc = { blocks, version_view: { since: 1, hidden, removed: [] } };
     globalThis.fetch = async () => ({ ok: true, status: 200, headers: { get: () => 'application/json' },
       json: async () => doc, text: async () => JSON.stringify(doc) });
     globalThis.window.dispatchEvent = (ev) => told.push(ev.type);
     const card = deckCard({ request_id: -9, thread_id: 3, created_at: '2026-12-20T10:00:00Z',
-      deck: { id: 9, thread_id: 3, title: 'A deck', decisions: 1, nature: 'decide', preview_attachment_ids: [11] } });
+      deck: { id: 9, thread_id: 3, title: 'A deck', round, decisions: 1, nature: 'decide', preview_attachment_ids: [11] } });
     for (let i = 0; i < 20 && !told.length; i++) await new Promise((r) => setTimeout(r, 0));
     return { titles: card.querySelectorAll('.pt-dk-ptitle').map((n) => n.textContent),
       images: card.querySelectorAll('.pt-dk-thumb-cap').map((n) => n.textContent) };
   };
   try {
     const old = [panel(1, 'Scope'), image(2, 11, 1)];
-    assert.deepEqual(await read([...old, panel(3, 'Budget'), image(4, 12, 3)], [1, 2]),
+    assert.deepEqual(await read([...old, panel(3, 'Budget'), image(4, 12, 3)], [1, 2], 1),
       { titles: ['Budget'], images: ['1 · c12'] });
-    assert.deepEqual(await read([...old, panel(3, 'Budget')], [1, 2]), { titles: ['Budget'], images: [] });
+    assert.deepEqual(await read([...old, panel(3, 'Budget')], [1, 2], 2), { titles: ['Budget'], images: [] });
   } finally {
     globalThis.fetch = realFetch;
     restore();

@@ -24,3 +24,10 @@
 .pt-dk-pchoices { flex: none; color: var(--text); white-space: nowrap; }
 .pt-dk-panels .pt-dk-pchoices.faint { color: var(--muted); }
 .pt-dk-panel.faint { color: var(--faint); }
+.pt-dk-loading { display: grid; gap: 8px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); }
+.pt-dk-loading-label { font-size: 12.5px; color: var(--muted); }
+.pt-dk-skeleton { display: grid; gap: 6px; }
+.pt-dk-skel-row { display: block; height: 12px; border-radius: 6px; background: var(--line); animation: pt-dk-pulse 1.4s ease-in-out infinite; }
+.pt-dk-skel-row.short { width: 62%; }
+@keyframes pt-dk-pulse { 0%, 100% { opacity: .45; } 50% { opacity: .85; } }
+@media (prefers-reduced-motion: reduce) { .pt-dk-skel-row { animation: none; opacity: .6; } }
