@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"bytes"
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -93,5 +94,34 @@ func TestMergeMemoryMatchesAndDecisionRecords(t *testing.T) {
 	mergedDec := mergeDecisionRecords(plainDec, encDec, 2)
 	if len(mergedDec) != 2 || mergedDec[0].Card == nil || mergedDec[0].Card.MessageID != 3 || mergedDec[1].Register == nil || mergedDec[1].Register.ID != 2 {
 		t.Fatalf("mergeDecisionRecords = %+v", mergedDec)
+	}
+}
+
+func TestAppendVerifiedDecisionsFiltersFalsePositivesAndUnchosenOptions(t *testing.T) {
+	t.Parallel()
+
+	base := time.Date(2026, 12, 26, 15, 0, 0, 0, time.UTC)
+	t1, t2, t3 := base.Add(time.Minute), base.Add(2*time.Minute), base.Add(3*time.Minute)
+	batch := []memoryports.DecisionRecord{
+		{Card: &domain.MemoryCard{MessageID: 3, Question: "Store?", Options: []string{"postgres", "sqlite"}, AnswerOptions: []int{0}, AnsweredAt: &t3}},
+		{Register: &domain.MemoryRegisterEntry{ID: 2, Text: "Keep postgres encrypted", At: t2}},
+		{Register: &domain.MemoryRegisterEntry{ID: 1, Text: "elephant collision", At: t1}},
+	}
+	qPg, ref := domain.BuildMemorySearchQuery(domain.MemorySearchInput{Text: "postgres"})
+	if ref != nil {
+		t.Fatalf("BuildMemorySearchQuery(postgres): %s", ref.Why)
+	}
+	got, reached, err := appendVerifiedDecisions(context.Background(), batch, qPg.Terms, nil, 10)
+	if err != nil || reached || len(got) != 2 || got[0].Card == nil || got[0].Card.MessageID != 3 || got[1].Register == nil || got[1].Register.ID != 2 {
+		t.Fatalf("appendVerifiedDecisions(postgres) = (%+v, %v, %v)", got, reached, err)
+	}
+
+	qSqlite, ref := domain.BuildMemorySearchQuery(domain.MemorySearchInput{Text: "sqlite"})
+	if ref != nil {
+		t.Fatalf("BuildMemorySearchQuery(sqlite): %s", ref.Why)
+	}
+	gotSqlite, reachedSqlite, err := appendVerifiedDecisions(context.Background(), batch, qSqlite.Terms, nil, 10)
+	if err != nil || reachedSqlite || len(gotSqlite) != 0 {
+		t.Fatalf("appendVerifiedDecisions(sqlite) = (%+v, %v, %v), want empty", gotSqlite, reachedSqlite, err)
 	}
 }

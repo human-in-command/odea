@@ -75,8 +75,11 @@ func TestMemorySearchEncryptedMixedRotationAndCollision(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create bob: %v", err)
 	}
-	var teamID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO teams (name) VALUES ('Crypto Team') RETURNING id`).Scan(&teamID); err != nil {
+	var orgID, teamID int64
+	if err := pool.QueryRow(ctx, `INSERT INTO organizations (name) VALUES ('Crypto Org') RETURNING id`).Scan(&orgID); err != nil {
+		t.Fatalf("create org: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO teams (organization_id, name) VALUES ($1, 'Crypto Team') RETURNING id`, orgID).Scan(&teamID); err != nil {
 		t.Fatalf("create team: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO team_members (team_id, user_id) VALUES ($1, $2)`, teamID, alice.ID); err != nil {

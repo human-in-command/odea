@@ -202,3 +202,41 @@ func TestDecisionSourceFailsClosed(t *testing.T) {
 	}
 	sameIDs(t, got)
 }
+
+func TestDecisionSourceReadsFromHidesUnlinkedRegisterEntries(t *testing.T) {
+	reg := func(id, msgID int64, text string) memoryports.DecisionRecord {
+		return memoryports.DecisionRecord{
+			RegisterMessageID: msgID,
+			Register: &domain.MemoryRegisterEntry{
+				ID: id, ThreadID: joinedThread, Kind: domain.DecisionKindDecision,
+				Text: text, At: t0.Add(time.Duration(id) * time.Second),
+			},
+			ThreadScope:       domain.ThreadScopePersonal,
+			ThreadOwnerUserID: viewerUser,
+		}
+	}
+	records := fakeRecords{records: []memoryports.DecisionRecord{
+		reg(3, 20, "after read point"),
+		reg(2, 5, "before read point"),
+		reg(1, 0, "unlinked register line"),
+	}}
+	actor := domain.Actor{Kind: domain.ActorSession, UserID: viewerUser, SessionID: viewerSession}
+
+	withReadPoint := NewDecisions(accessMap{
+		joinedThread: {Level: domain.ThreadReadParticipant, ReadsFrom: 10},
+	}, records)
+	got, err := withReadPoint.SearchDecisions(context.Background(), actor, domain.MemorySearchQuery{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameIDs(t, got, 3)
+
+	fullRead := NewDecisions(accessMap{
+		joinedThread: {Level: domain.ThreadReadParticipant, ReadsFrom: 0},
+	}, records)
+	got, err = fullRead.SearchDecisions(context.Background(), actor, domain.MemorySearchQuery{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameIDs(t, got, 3, 2, 1)
+}

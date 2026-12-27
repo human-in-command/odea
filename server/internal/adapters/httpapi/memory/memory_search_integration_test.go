@@ -462,7 +462,12 @@ func TestMemorySearchEncryptedAndMixedIntegration(t *testing.T) {
 	s.at = s.at.Add(time.Minute)
 	decFormer := s.encDecision(t, s.mine, "w3-former", "Keep encrypted zebra v1")
 	decActive := s.encDecision(t, s.mine, "w3-test", "Keep encrypted zebra v2")
-	s.encDecision(t, s.invitation, "w3-test", "zebra secret decision")
+	decSecret := s.encDecision(t, s.invitation, "w3-test", "zebra secret decision")
+	out, _ = s.search(t, s.session, url.Values{"q": {"zebra"}, "in": {"decisions"}})
+	wantFound(t, "decisions hidden while reads_from > 0", out, apiv3.MemoryResultKindDecision)
+	out, _ = s.search(t, s.OpHeaders, url.Values{"q": {"zebra"}, "in": {"decisions"}})
+	wantFound(t, "human decisions mixed", out, apiv3.MemoryResultKindDecision, decSecret, decActive, decFormer, decPlain)
+	s.exec(t, `UPDATE thread_participants SET reads_from = 0 WHERE thread_id = $1 AND agent_id = $2`, s.mine, s.agentID)
 	out, raw = s.search(t, s.session, url.Values{"q": {"zebra"}, "in": {"decisions"}})
 	wantFound(t, "decisions mixed", out, apiv3.MemoryResultKindDecision, decActive, decFormer, decPlain)
 	if strings.Contains(raw, "secret decision") {
