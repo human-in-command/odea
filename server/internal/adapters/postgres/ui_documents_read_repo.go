@@ -49,7 +49,7 @@ const handedDeckSQL = `NOT (COALESCE(NULLIF(d.state, ''), 'published') = 'draft'
 // deckInboxScopeWhereParts returns the filters a scope adds to the deck inbox
 // query. Each one only skips rows the For you judge always drops, so the
 // judge's result does not change; filed decks are not filtered out, since
-// they can come back after a change.
+// they can come back, nor is an unanswered deck the person took out of them.
 func deckInboxScopeWhereParts(scope domain.DeckInboxScope) ([]string, error) {
 	switch scope {
 	case domain.DeckInboxScopeAll:
@@ -59,10 +59,23 @@ func deckInboxScopeWhereParts(scope domain.DeckInboxScope) ([]string, error) {
 			"d.archived_at IS NULL",
 			// the audience is normalized to human unless it is agents: same rule as the judge
 			"d.audience <> 'agents'",
-			"COALESCE(NULLIF(d.state, ''), 'published') <> 'reviewed'",
+			"(COALESCE(NULLIF(d.state, ''), 'published') <> 'reviewed'" +
+				" OR (dr.filed_at IS NULL AND dr.dismissed_at IS NOT NULL" +
+				" AND d.answered_round IS DISTINCT FROM COALESCE(d.round, 1)))",
 		}, nil
 	}
 	return nil, fmt.Errorf("unknown deck inbox scope %q", scope)
+}
+
+func deckThreadsStateSQL(oneThread bool) (columns, window string) {
+	if !oneThread {
+		return `bool_or(t.state = 'open') OVER deck_rows AS any_thread_open,
+		       MAX(t.closed_at) FILTER (WHERE t.state = 'closed') OVER deck_rows AS last_thread_closed_at`,
+			"WINDOW deck_rows AS (PARTITION BY d.id)"
+	}
+	seen := "FROM deck_threads dt JOIN threads t ON t.id = dt.thread_id WHERE dt.deck_id = d.id AND " + visibleDeckThreadSQL
+	return "EXISTS (SELECT 1 " + seen + " AND t.state = 'open') AS any_thread_open,\n" +
+		"(SELECT MAX(t.closed_at) " + seen + " AND t.state = 'closed') AS last_thread_closed_at", ""
 }
 
 func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threadID *int64, onlyIDs []int64, scope domain.DeckInboxScope) ([]contentports.DeckInboxQueryRow, error) {
@@ -91,6 +104,8 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 		whereParts = append(whereParts, fmt.Sprintf("d.id = ANY($%d::bigint[])", len(args)))
 	}
 
+	threadColumns, threadWindow := deckThreadsStateSQL(threadID != nil)
+
 	query := fmt.Sprintf(`
 		%s d.id, dt.thread_id, t.subject, d.thread_id, ot.subject, dt.is_origin, dt.access_mode,
 		       d.title, d.nature, d.audience,
@@ -116,7 +131,9 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 		         )
 		       ) AS waiting_agent,
 		       (SELECT MAX(b.updated_at) FROM blocks b WHERE b.deck_id = d.id) AS block_updated_at,
-		       (SELECT MAX(r.at) FROM block_remarks r WHERE r.deck_id = d.id) AS remark_at
+		       (SELECT MAX(r.at) FROM block_remarks r WHERE r.deck_id = d.id) AS remark_at,
+		       d.reviewed_at,
+		       %s
 		FROM deck_threads dt
 		JOIN decks d ON d.id = dt.deck_id
 		JOIN threads t ON t.id = dt.thread_id
@@ -128,7 +145,8 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 		LEFT JOIN deck_reads dr ON dr.deck_id = d.id AND dr.user_id = $1
 		WHERE %s
 		%s
-	`, selectPrefix, strings.Join(whereParts, " AND "), orderSuffix)
+		%s
+	`, selectPrefix, threadColumns, strings.Join(whereParts, " AND "), threadWindow, orderSuffix)
 
 	rows, err := q.Query(ctx, query, args...)
 	if err != nil {
@@ -150,6 +168,7 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 			&row.OpenedAt, &row.FiledAt, &row.FiledComment, &row.DismissedAt,
 			&row.LiveBlocks, &row.VersionMax, &row.WaitingAgent,
 			&row.BlockUpdatedAt, &row.RemarkAt,
+			&row.ReviewedAt, &row.AnyThreadOpen, &row.LastThreadClosedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan deck inbox row: %w", err)
 		}

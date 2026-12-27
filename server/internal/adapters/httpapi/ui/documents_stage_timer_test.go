@@ -81,8 +81,8 @@ func (s *docPerfStubContent) GetDeckBlocks(context.Context, domain.Actor, int64,
 	return nil, false
 }
 
-func (s *docPerfStubContent) DeckWaits(context.Context, []domain.Deck, map[int64]bool, map[int64]domain.Deck) (map[int64]domain.DeckWait, error) {
-	return map[int64]domain.DeckWait{}, nil
+func (s *docPerfStubContent) DeckReadings(context.Context, []domain.DeckReadingInput, map[int64]domain.Deck, time.Time) (map[int64]domain.DeckReading, error) {
+	return map[int64]domain.DeckReading{}, nil
 }
 
 func (s *docPerfStubContent) VersionsReadUnderADraft(context.Context, []domain.Deck) (map[int64]domain.Deck, error) {

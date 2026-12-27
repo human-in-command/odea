@@ -39,8 +39,5 @@ func (it DeckInboxItem) unreadVersion() bool {
 	if r.DeckState == "draft" {
 		version--
 	}
-	if version <= 1 || r.DeckState == "reviewed" || it.state == "filed" || r.Audience == "agents" || domain.DeckAnswered(r.DeckState, r.Round, r.AnsweredRound) {
-		return false
-	}
-	return r.OpenedAt == nil || (r.ReadyAt != nil && r.OpenedAt.Before(*r.ReadyAt))
+	return version > 1 && r.DeckState != "reviewed" && r.Audience != "agents" && it.reader.Unread
 }

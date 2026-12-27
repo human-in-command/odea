@@ -1036,6 +1036,9 @@ export interface Apiv3DeckListResponse {
 /** Go: odea/shared/apiv3.DeckNature */
 export type Apiv3DeckNature = 'decide' | 'read';
 
+/** Go: odea/shared/apiv3.DeckReaderState */
+export type Apiv3DeckReaderState = 'answered' | 'filed' | 'to_answer' | 'to_read';
+
 /** Go: odea/shared/apiv3.DeckReadyResponse */
 export interface Apiv3DeckReadyResponse {
   deck: Apiv3DeckResponse;
@@ -8707,6 +8710,7 @@ export interface UiDeckInboxItemJSON {
   context_projects?: string[];
   color_hex?: string;
   color_slot?: number;
+  reader?: UiDeckReaderJSON;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.DeckInboxPageJSON */
@@ -8717,6 +8721,13 @@ export interface UiDeckInboxPageJSON {
   next_cursor: string | null;
   unread?: Apiv3UnreadPart[];
   counts: UiDeckViewCountsJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.DeckReaderJSON */
+export interface UiDeckReaderJSON {
+  state: Apiv3DeckReaderState;
+  remaining: number;
+  unread: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.DeckThreadResponse */

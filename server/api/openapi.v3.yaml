@@ -45095,6 +45095,8 @@ components:
           type:
             - string
             - 'null'
+        reader:
+          $ref: '#/components/schemas/UiDeckReaderJSON'
         ready_at:
           type:
             - string
@@ -45212,6 +45214,24 @@ components:
               - thread_subjects
               - token_activity
               - tool_accounts
+    UiDeckReaderJSON:
+      type: object
+      required:
+        - remaining
+        - state
+        - unread
+      properties:
+        remaining:
+          type: integer
+        state:
+          type: string
+          enum:
+            - answered
+            - filed
+            - to_answer
+            - to_read
+        unread:
+          type: boolean
     UiDeckThreadResponse:
       description: DeckThreadResponse is the visible thread chosen for a unified document.
       type: object

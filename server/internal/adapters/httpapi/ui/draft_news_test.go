@@ -28,6 +28,7 @@ func TestAnUnreadNextVersionReachesBothListsWithoutAQuestion(t *testing.T) {
 	}{{nil, true}, {&before, true}, {&after, false}} {
 		row := DeckInboxRow{ID: 5, DeckState: "ready", Round: 2, Nature: "decide", Audience: "human", ThreadState: "open", ReadyAt: &ready, OpenedAt: c.opened}
 		item := DeckInboxItem{row: row, state: "open"}
+		item.reader = domain.DeckReaderOf(item.readerInput(), after)
 		_, pile := selectForYouDeckItems([]DeckInboxItem{item})
 		if (len(pile) == 1) != c.listed || keepDeckView(item, "for_me") != c.listed {
 			t.Errorf("opened %v: in For you %v, in for_me %v, want %v", c.opened, len(pile) == 1, keepDeckView(item, "for_me"), c.listed)
@@ -53,6 +54,7 @@ func TestForYouReworkDraftExclusion(t *testing.T) {
 				state:    "open",
 				toReview: 2,
 				turn:     domain.DeckTurnAgent,
+				reader:   domain.DeckReader{State: domain.DeckReaderAnswered},
 			},
 			want: false,
 		},
@@ -63,6 +65,7 @@ func TestForYouReworkDraftExclusion(t *testing.T) {
 				state:    "open",
 				toReview: 1,
 				turn:     domain.DeckTurnHuman,
+				reader:   domain.DeckReader{State: domain.DeckReaderToAnswer},
 			},
 			want: true,
 		},
@@ -73,15 +76,17 @@ func TestForYouReworkDraftExclusion(t *testing.T) {
 				state:    "open",
 				toReview: 1,
 				turn:     domain.DeckTurnHuman,
+				reader:   domain.DeckReader{State: domain.DeckReaderToAnswer},
 			},
 			want: true,
 		},
 		{
 			name: "ready without choices and with unread version",
 			item: DeckInboxItem{
-				row:   DeckInboxRow{ID: 4, DeckState: "ready", Round: 2, Nature: "decide", Audience: "human", ThreadState: "open", ReadyAt: &readyAt, OpenedAt: &before},
-				state: "open",
-				turn:  domain.DeckTurnNone,
+				row:    DeckInboxRow{ID: 4, DeckState: "ready", Round: 2, Nature: "decide", Audience: "human", ThreadState: "open", ReadyAt: &readyAt, OpenedAt: &before},
+				state:  "open",
+				turn:   domain.DeckTurnNone,
+				reader: domain.DeckReader{State: domain.DeckReaderToRead, Unread: true},
 			},
 			want: true,
 		},

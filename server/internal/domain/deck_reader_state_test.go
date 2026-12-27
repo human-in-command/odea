@@ -1,0 +1,75 @@
+package domain
+
+import (
+	"testing"
+	"time"
+)
+
+func TestDeckReaderOf(t *testing.T) {
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	before := func(ago time.Duration) *time.Time {
+		v := now.Add(-ago)
+		return &v
+	}
+	ask := []DeckChoice{{Key: "a", Label: "A"}}
+	taken := "a"
+	panels := []Block{{ID: 1, Choices: ask}, {ID: 2, Choices: ask, Status: &taken}}
+	remarked := []Block{{ID: 1, Choices: ask, Remarks: []BlockRemark{{Author: ActorIdentity{AgentType: "human"}}}}}
+	one, two := 1, 2
+	ready := DeckReaderInput{State: DeckStateReady, Round: 1, Audience: "human", ReadyAt: before(5 * time.Hour), Panels: panels}
+	with := func(change func(*DeckReaderInput)) DeckReaderInput {
+		in := ready
+		change(&in)
+		return in
+	}
+	closed := func(change func(*DeckReaderInput)) DeckReaderInput {
+		return with(func(in *DeckReaderInput) {
+			in.State, in.ReviewedAt = DeckStateReviewed, before(3*time.Hour)
+			change(in)
+		})
+	}
+	longClosed := before(4 * 24 * time.Hour)
+
+	cases := []struct {
+		name string
+		in   DeckReaderInput
+		want DeckReader
+	}{
+		{"delivered with choices", ready, DeckReader{State: DeckReaderToAnswer, Remaining: 1, Unread: true}},
+		{"opened since delivery", with(func(in *DeckReaderInput) { in.OpenedAt = before(time.Hour) }), DeckReader{State: DeckReaderToAnswer, Remaining: 1}},
+		{"all chosen, not sent", with(func(in *DeckReaderInput) { in.Panels = panels[1:] }), DeckReader{State: DeckReaderToAnswer, Unread: true}},
+		{"a remark alone is not a choice", with(func(in *DeckReaderInput) { in.Panels = remarked }), DeckReader{State: DeckReaderToAnswer, Remaining: 1, Unread: true}},
+		{"no choice asked", with(func(in *DeckReaderInput) { in.Panels = nil }), DeckReader{State: DeckReaderToRead, Unread: true}},
+		{"for agents", with(func(in *DeckReaderInput) { in.Audience = "agents" }), DeckReader{State: DeckReaderToRead, Unread: true}},
+		{"archived", with(func(in *DeckReaderInput) { in.Archived = true }), DeckReader{State: DeckReaderToRead, Unread: true}},
+		{"next version being written", with(func(in *DeckReaderInput) { in.State, in.Round = DeckStateDraft, 2 }), DeckReader{State: DeckReaderToAnswer, Remaining: 1, Unread: true}},
+		{"first draft", with(func(in *DeckReaderInput) { in.State = DeckStateDraft }), DeckReader{State: DeckReaderToRead, Unread: true}},
+
+		{"filed by this person", closed(func(in *DeckReaderInput) { in.FiledAt = before(2 * time.Hour) }), DeckReader{State: DeckReaderFiled}},
+		{"filed comes before answered", closed(func(in *DeckReaderInput) { in.FiledAt, in.AnsweredRound = before(2*time.Hour), &one }), DeckReader{State: DeckReaderFiled}},
+		{"news does not bring back a deck that asks", closed(func(in *DeckReaderInput) { in.FiledAt, in.News = before(2*time.Hour), true }), DeckReader{State: DeckReaderFiled}},
+		{"news brings back a document", closed(func(in *DeckReaderInput) { in.FiledAt, in.News, in.Panels = before(2*time.Hour), true, nil }), DeckReader{State: DeckReaderToRead, Unread: true}},
+		{"a new delivery brings back any deck", with(func(in *DeckReaderInput) { in.FiledAt = before(6 * time.Hour) }), DeckReader{State: DeckReaderToAnswer, Remaining: 1, Unread: true}},
+		{"delivered before it was filed", with(func(in *DeckReaderInput) { in.FiledAt = before(time.Hour) }), DeckReader{State: DeckReaderFiled}},
+		{"filed automatically", with(func(in *DeckReaderInput) { in.ThreadsClosedAt = longClosed }), DeckReader{State: DeckReaderFiled}},
+		{"threads closed recently", with(func(in *DeckReaderInput) { in.ThreadsClosedAt = before(time.Hour) }), DeckReader{State: DeckReaderToAnswer, Remaining: 1, Unread: true}},
+		{"taken out since the threads closed", with(func(in *DeckReaderInput) { in.ThreadsClosedAt, in.DismissedAt = longClosed, before(time.Hour) }), DeckReader{State: DeckReaderToAnswer, Remaining: 1, Unread: true}},
+
+		{"answered, choices left empty", closed(func(in *DeckReaderInput) { in.AnsweredRound = &one }), DeckReader{State: DeckReaderAnswered}},
+		{"answered while the next version is written", with(func(in *DeckReaderInput) { in.State, in.Round, in.AnsweredRound = DeckStateDraft, 2, &one }), DeckReader{State: DeckReaderAnswered}},
+		{"new delivery after an answer", with(func(in *DeckReaderInput) { in.Round, in.AnsweredRound = 2, &one }), DeckReader{State: DeckReaderToAnswer, Remaining: 1, Unread: true}},
+		{"new delivery asking nothing", with(func(in *DeckReaderInput) { in.Round, in.AnsweredRound, in.Panels = 2, &one, nil }), DeckReader{State: DeckReaderToRead, Unread: true}},
+		{"answered comes before to answer", closed(func(in *DeckReaderInput) {
+			in.Round, in.AnsweredRound, in.DismissedAt = 2, &two, before(time.Hour)
+		}), DeckReader{State: DeckReaderAnswered}},
+
+		{"closed without an answer", closed(func(*DeckReaderInput) {}), DeckReader{State: DeckReaderToRead, Unread: true}},
+		{"taken out of the filed list", closed(func(in *DeckReaderInput) { in.DismissedAt = before(time.Hour) }), DeckReader{State: DeckReaderToAnswer, Remaining: 1, Unread: true}},
+		{"taken out before it was closed again", closed(func(in *DeckReaderInput) { in.DismissedAt = before(4 * time.Hour) }), DeckReader{State: DeckReaderToRead, Unread: true}},
+	}
+	for _, c := range cases {
+		if got := DeckReaderOf(c.in, now); got != c.want {
+			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}

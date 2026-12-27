@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	deckAutoFileDays = 3
 	// DeckBatchIDsMax is the maximum number of document IDs accepted per batch request.
 	DeckBatchIDsMax = 200
 )
@@ -74,6 +73,19 @@ type DeckInboxRow struct {
 	WaitingAgent        bool
 	BlockUpdatedAt      *time.Time
 	RemarkAt            *time.Time
+	ReviewedAt          *time.Time
+	AnyThreadOpen       bool
+	LastThreadClosedAt  *time.Time
+}
+
+func (r DeckInboxRow) threadsClosedAt() *time.Time {
+	if r.ThreadState != string(domain.ThreadStateClosed) || r.AnyThreadOpen {
+		return nil
+	}
+	if r.LastThreadClosedAt != nil {
+		return r.LastThreadClosedAt
+	}
+	return r.ThreadClosedAt
 }
 
 func deckInboxRowFromPort(r httpx.DeckInboxQueryRow) DeckInboxRow {
@@ -115,6 +127,9 @@ func deckInboxRowFromPort(r httpx.DeckInboxQueryRow) DeckInboxRow {
 		WaitingAgent:        r.WaitingAgent,
 		BlockUpdatedAt:      r.BlockUpdatedAt,
 		RemarkAt:            r.RemarkAt,
+		ReviewedAt:          r.ReviewedAt,
+		AnyThreadOpen:       r.AnyThreadOpen,
+		LastThreadClosedAt:  r.LastThreadClosedAt,
 	}
 }
 
@@ -129,6 +144,7 @@ type DeckInboxItem struct {
 	activityAt      time.Time
 	resuming        bool
 	turn            domain.DeckTurn
+	reader          domain.DeckReader
 	decisions       int
 	attachedThreads []domain.DeckThreadLink
 }
@@ -136,8 +152,19 @@ type DeckInboxItem struct {
 // DeckTurnValue returns whose move this inbox item waits for (human, agent or none).
 func (it DeckInboxItem) DeckTurnValue() domain.DeckTurn { return it.turn }
 
-// asksHuman tells a deck that waits for the human's answer to its choices.
-func (it DeckInboxItem) asksHuman() bool { return it.turn == domain.DeckTurnHuman }
+func (it DeckInboxItem) readerInput() domain.DeckReaderInput {
+	row := it.row
+	return domain.DeckReaderInput{
+		State: domain.DeckState(row.DeckState), Round: row.Round, Audience: row.Audience,
+		Archived: row.ArchivedAt != nil, AnsweredRound: row.AnsweredRound,
+		ReadyAt: row.ReadyAt, ReviewedAt: row.ReviewedAt,
+		OpenedAt: row.OpenedAt, FiledAt: row.FiledAt, DismissedAt: row.DismissedAt,
+		ThreadsClosedAt: row.threadsClosedAt(), News: it.news.HasAny(),
+	}
+}
+
+// asksHuman tells a deck that waits for the answer of this person to its choices.
+func (it DeckInboxItem) asksHuman() bool { return it.reader.State == domain.DeckReaderToAnswer }
 
 // allThreadsClosed tells a deck nobody can follow up: every thread the human sees it in
 // is closed. The store picks an open thread for the row whenever the deck has one.
@@ -153,10 +180,10 @@ func turnOrNone(t domain.DeckTurn) domain.DeckTurn {
 	return t
 }
 
-// humanTurnFirst moves the items that wait for the human to the top, keeping their order.
-func humanTurnFirst(items []DeckInboxItem) {
+// toAnswerFirst moves the items that wait for an answer to the top, keeping their order.
+func toAnswerFirst(items []DeckInboxItem) {
 	sort.SliceStable(items, func(i, j int) bool {
-		return items[i].turn == domain.DeckTurnHuman && items[j].turn != domain.DeckTurnHuman
+		return items[i].asksHuman() && !items[j].asksHuman()
 	})
 }
 
@@ -247,23 +274,6 @@ func computeDeckActivityAt(createdAt time.Time, blockUpdatedAt, remarkAt *time.T
 	return best
 }
 
-func isDeckFiledAutomatically(audience, threadState string, threadClosedAt, dismissedAt *time.Time, now time.Time) bool {
-	if audience != "human" || threadState != "closed" {
-		return false
-	}
-	if threadClosedAt == nil {
-		return false
-	}
-	cutoff := now.Add(-deckAutoFileDays * 24 * time.Hour)
-	if threadClosedAt.After(cutoff) {
-		return false
-	}
-	if dismissedAt != nil && !dismissedAt.Before(*threadClosedAt) {
-		return false
-	}
-	return true
-}
-
 func computeDeckState(row DeckInboxRow, news DeckNews, now time.Time) (string, *string) {
 	hasNews := news.HasAny()
 	if row.FiledAt != nil {
@@ -272,7 +282,7 @@ func computeDeckState(row DeckInboxRow, news DeckNews, now time.Time) (string, *
 		}
 		return "filed", row.FiledComment
 	}
-	if isDeckFiledAutomatically(row.Audience, row.ThreadState, row.ThreadClosedAt, row.DismissedAt, now) {
+	if domain.IsDeckFiledAutomatically(row.Audience, row.threadsClosedAt(), row.DismissedAt, now) {
 		auto := "automatic"
 		return "filed", &auto
 	}
@@ -292,8 +302,8 @@ func keepDeckView(item DeckInboxItem, view string) bool {
 	if item.row.ArchivedAt != nil {
 		return false
 	}
-	isFiled := item.state == "filed"
-	answered := domain.DeckAnswered(item.row.DeckState, item.row.Round, item.row.AnsweredRound)
+	isFiled := item.reader.State == domain.DeckReaderFiled
+	answered := item.reader.State == domain.DeckReaderAnswered
 	switch view {
 	case "all":
 		return true
@@ -309,9 +319,9 @@ func keepDeckView(item DeckInboxItem, view string) bool {
 	case "notes":
 		return item.row.Audience == "agents"
 	case "to_decide":
-		return item.turn == domain.DeckTurnHuman
+		return item.asksHuman()
 	default:
-		return item.turn == domain.DeckTurnHuman || item.unreadVersion() || (item.row.Audience != "agents" && item.row.Nature != "decide" && !answered)
+		return item.asksHuman() || item.unreadVersion() || (item.row.Audience != "agents" && item.row.Nature != "decide" && !answered)
 	}
 }
 
@@ -323,7 +333,7 @@ func isYesterday(instant, now time.Time, loc *time.Location) bool {
 }
 
 func keepDeckFilters(item DeckInboxItem, now time.Time, toDecide, modified, yesterday bool, loc *time.Location) bool {
-	if toDecide && item.turn != domain.DeckTurnHuman {
+	if toDecide && !item.asksHuman() {
 		return false
 	}
 	if modified && !item.news.HasAny() {
@@ -367,6 +377,12 @@ func sortDeckInboxItems(items []DeckInboxItem) {
 		}
 		return items[i].row.ID > items[j].row.ID
 	})
+}
+
+func (it DeckInboxItem) listedJSON() DeckInboxItemJSON {
+	out := it.ToJSON()
+	out.Reader = &DeckReaderJSON{State: it.reader.State, Remaining: it.reader.Remaining, Unread: it.reader.Unread}
+	return out
 }
 
 // ToJSON serializes the deck inbox item for HTTP responses.

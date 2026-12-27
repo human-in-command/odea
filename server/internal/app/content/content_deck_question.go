@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"time"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -85,33 +86,93 @@ func (s *Service) deckWaits(ctx context.Context, decks []domain.Deck, filed map[
 	if len(reads) == 0 {
 		return out, nil
 	}
+	seen, read, err := s.seenDecks(ctx, reads, read)
+	if err != nil {
+		return nil, err
+	}
+	if answered, err = s.answeredUnderDraft(ctx, read, answered); err != nil {
+		return nil, err
+	}
+	for id, view := range seen {
+		out[id] = waitOfDeck(view, answered[id])
+	}
+	return out, nil
+}
+
+func (s *Service) DeckReadings(ctx context.Context, inputs []domain.DeckReadingInput, read map[int64]domain.Deck, now time.Time) (map[int64]domain.DeckReading, error) {
+	var reads []domain.Deck
+	for _, in := range inputs {
+		if dk := in.Deck; domain.DeckTurnNeedsBlocks(domain.DeckState(dk.State), dk.Round, dk.Audience, dk.ArchivedAt != nil) {
+			reads = append(reads, dk)
+		}
+	}
+	var seen map[int64]seenDeck
+	answered := map[int64]bool{}
+	if len(reads) > 0 {
+		var err error
+		if seen, read, err = s.seenDecks(ctx, reads, read); err != nil {
+			return nil, err
+		}
+		if answered, err = s.answeredUnderDraft(ctx, read, nil); err != nil {
+			return nil, err
+		}
+	}
+	out := make(map[int64]domain.DeckReading, len(inputs))
+	for _, in := range inputs {
+		reading := domain.DeckReading{Wait: domain.DeckWait{Turn: domain.DeckTurnNone}}
+		facts := in.Reader
+		if view, ok := seen[in.Deck.ID]; ok {
+			facts.Panels = view.panels()
+			if !in.TurnFiled {
+				reading.Wait = waitOfDeck(view, answered[in.Deck.ID])
+			}
+		}
+		reading.Reader = domain.DeckReaderOf(facts, now)
+		out[in.Deck.ID] = reading
+	}
+	return out, nil
+}
+
+type seenDeck struct {
+	full       domain.Deck
+	newBlocks  []domain.Block
+	narrowed   bool
+	underDraft bool
+}
+
+func (v seenDeck) panels() []domain.Block {
+	if v.narrowed {
+		return v.newBlocks
+	}
+	return v.full.Blocks
+}
+
+func (s *Service) seenDecks(ctx context.Context, reads []domain.Deck, read map[int64]domain.Deck) (map[int64]seenDeck, map[int64]domain.Deck, error) {
 	ids := make([]int64, 0, len(reads))
 	for _, dk := range reads {
 		ids = append(ids, dk.ID)
 	}
 	facts, err := s.stores.DeckBulk.ListDeckTurnFacts(ctx, ids)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if read == nil {
 		if read, err = s.VersionsReadUnderADraft(ctx, reads); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-	}
-	if answered, err = s.answeredUnderDraft(ctx, read, answered); err != nil {
-		return nil, err
 	}
 	shown, versions := shownDecks(reads, facts, read)
 	narrowed, err := s.narrowToNewVersions(ctx, shown, versions)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	out := make(map[int64]seenDeck, len(shown))
 	for id, dk := range shown {
-		seen, hasSeen := narrowed[id]
+		blocks, isNarrowed := narrowed[id]
 		_, underDraft := read[id]
-		out[id] = waitOfDeck(dk, seen, hasSeen, underDraft, answered[id])
+		out[id] = seenDeck{full: dk, newBlocks: blocks, narrowed: isNarrowed, underDraft: underDraft}
 	}
-	return out, nil
+	return out, read, nil
 }
 
 func (s *Service) answeredUnderDraft(ctx context.Context, read map[int64]domain.Deck, answered map[int64]bool) (map[int64]bool, error) {
@@ -145,16 +206,14 @@ func shownDecks(reads []domain.Deck, facts, read map[int64]domain.Deck) (map[int
 	return shown, versions
 }
 
-func waitOfDeck(dk domain.Deck, seen []domain.Block, narrowed, underDraft, answered bool) domain.DeckWait {
-	full := dk
-	if narrowed {
-		dk.Blocks = seen
-	}
+func waitOfDeck(view seenDeck, answered bool) domain.DeckWait {
+	dk := view.full
+	dk.Blocks = view.panels()
 	turn := domain.DeckTurnInputOf(dk, false)
-	turn.FollowUp = domain.DeckAsksFollowUp(full)
-	turn.Unanswered = underDraft && !answered
+	turn.FollowUp = domain.DeckAsksFollowUp(view.full)
+	turn.Unanswered = view.underDraft && !answered
 	wait := domain.DeckWait{Turn: domain.DeckTurnOf(turn), Decisions: domain.DeckDecisions(dk.Blocks)}
-	if narrowed {
+	if view.narrowed {
 		open := domain.OpenChoices(dk.Blocks)
 		wait.ToReview = &open
 	}

@@ -107,6 +107,9 @@ type DeckInboxQueryRow struct {
 	OwnerAgentType      string
 	OwnerUserID         int64
 	OwnerDisplayName    string
+	ReviewedAt          *time.Time
+	AnyThreadOpen       bool
+	LastThreadClosedAt  *time.Time
 }
 
 // DeckNewsCounts holds unread deck news counters across content and ui HTTP adapters.

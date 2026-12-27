@@ -150,12 +150,13 @@ func (h *Handler) LoadDeckInboxItems(
 	}
 	items := assembleDeckInboxItems(deckRows, toReviewByDeck, newsByDeck, attachedByDeck, now)
 	// One bulk read for all the decks, never one per deck.
-	waits, err := h.loadDeckWaitsBulk(ctx, items, read)
+	readings, err := h.loadDeckReadingsBulk(ctx, items, read, now)
 	if err != nil {
 		return nil, err
 	}
 	for i := range items {
-		wait := waits[items[i].row.ID]
+		wait := readings[items[i].row.ID].Wait
+		items[i].reader = readings[items[i].row.ID].Reader
 		items[i].turn, items[i].decisions = wait.Turn, wait.Decisions
 		if wait.ToReview != nil {
 			items[i].toReview = *wait.ToReview
@@ -167,17 +168,19 @@ func (h *Handler) LoadDeckInboxItems(
 	return items, nil
 }
 
-// loadDeckWaitsBulk says what each deck waits for, in one read of all of them. The
-// filed flag is the computed state: a deck re-delivered after filing is no longer filed.
-func (h *Handler) loadDeckWaitsBulk(ctx context.Context, items []DeckInboxItem, read map[int64]domain.Deck) (map[int64]domain.DeckWait, error) {
-	decks := make([]domain.Deck, 0, len(items))
-	filed := make(map[int64]bool, len(items))
+// loadDeckReadingsBulk reads all the decks at once. The turn's filed flag is the computed
+// state: a deck re-delivered after filing is no longer filed.
+func (h *Handler) loadDeckReadingsBulk(ctx context.Context, items []DeckInboxItem, read map[int64]domain.Deck, now time.Time) (map[int64]domain.DeckReading, error) {
+	inputs := make([]domain.DeckReadingInput, 0, len(items))
 	for _, it := range items {
-		r := it.row
-		decks = append(decks, domain.Deck{ID: r.ID, ThreadID: r.ThreadID, State: r.DeckState, Round: r.Round, Audience: r.Audience, ArchivedAt: r.ArchivedAt})
-		filed[r.ID] = it.state == "filed"
+		row := it.row
+		inputs = append(inputs, domain.DeckReadingInput{
+			Deck:      domain.Deck{ID: row.ID, ThreadID: row.ThreadID, State: row.DeckState, Round: row.Round, Audience: row.Audience, ArchivedAt: row.ArchivedAt},
+			TurnFiled: it.state == "filed",
+			Reader:    it.readerInput(),
+		})
 	}
-	return h.deps.Content.DeckWaits(ctx, decks, filed, read)
+	return h.deps.Content.DeckReadings(ctx, inputs, read, now)
 }
 
 func (h *Handler) loadDeckAttachedThreadsBulk(ctx context.Context, userID int64, deckIDs []int64) (map[int64][]domain.DeckThreadLink, error) {
@@ -338,7 +341,7 @@ func (h *Handler) renderDeckInboxPage(
 	}
 	sortDeckInboxItems(filtered)
 	if params.view == "for_me" {
-		humanTurnFirst(filtered)
+		toAnswerFirst(filtered)
 	}
 
 	total := len(filtered)
@@ -386,7 +389,7 @@ func (h *Handler) renderDeckInboxPage(
 
 	outItems := make([]DeckInboxItemJSON, 0, len(pageSlice))
 	for _, it := range pageSlice {
-		m := it.ToJSON()
+		m := it.listedJSON()
 		applyDeckPreviewToItemJSON(&m, it.previewOr(previewsByDeck[it.row.ID]))
 		projects := contexts[it.row.ThreadID].Projects
 		if projects == nil {
@@ -475,16 +478,19 @@ func selectForYouDeckItems(items []DeckInboxItem) ([]DeckInboxItem, []DeckInboxI
 		if it.row.ArchivedAt != nil || it.row.Audience != "human" {
 			continue
 		}
-		if it.state == "filed" || it.row.DeckState == "reviewed" {
+		if it.reader.State == domain.DeckReaderFiled {
 			continue
 		}
 		// A deck that waits for the human stays until the answer is sent, even with every
 		// choice already set. It leaves the pile while all its threads are closed.
 		if it.asksHuman() || it.row.Nature == "decide" {
-			waits := domain.DeckShownInForYou(domain.DeckState(it.row.DeckState), it.turn, it.toReview > 0, it.unreadVersion())
+			waits := domain.DeckShownInForYou(it.reader.State, domain.DeckState(it.row.DeckState), it.unreadVersion())
 			if waits && !it.allThreadsClosed() && len(deckItems) < forYouDecksMax {
 				deckItems = append(deckItems, it)
 			}
+			continue
+		}
+		if it.row.DeckState == "reviewed" {
 			continue
 		}
 		if (it.state == "new" || it.state == "modified") && len(docItems) < forYouDocumentsMax {
@@ -497,7 +503,7 @@ func selectForYouDeckItems(items []DeckInboxItem) ([]DeckInboxItem, []DeckInboxI
 func marshalForYouDeckItems(items []DeckInboxItem, previews map[int64]httpx.DeckPreview) []DeckInboxItemJSON {
 	out := make([]DeckInboxItemJSON, 0, len(items))
 	for _, it := range items {
-		m := it.ToJSON()
+		m := it.listedJSON()
 		applyDeckPreviewToItemJSON(&m, it.previewOr(previews[it.row.ID]))
 		out = append(out, m)
 	}

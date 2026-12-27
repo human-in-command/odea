@@ -49,6 +49,9 @@ type DeckInboxQueryRow struct {
 	OwnerAgentType      string
 	OwnerUserID         int64
 	OwnerDisplayName    string
+	ReviewedAt          *time.Time
+	AnyThreadOpen       bool
+	LastThreadClosedAt  *time.Time
 }
 
 // DeckToReviewBlockRow holds the minimal block and deck fields to evaluate pending human decisions.

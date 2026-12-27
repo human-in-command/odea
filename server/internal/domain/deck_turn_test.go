@@ -33,24 +33,22 @@ func TestDeckTurnOf(t *testing.T) {
 
 func TestDeckShownInForYou(t *testing.T) {
 	cases := []struct {
-		name           string
-		state          DeckState
-		turn           DeckTurn
-		hasOpenChoices bool
-		unreadVersion  bool
-		want           bool
+		name          string
+		reader        DeckReaderState
+		state         DeckState
+		unreadVersion bool
+		want          bool
 	}{
-		{"draft round 2 already answered with open choices", DeckStateDraft, DeckTurnAgent, true, false, false},
-		{"draft round 2 already answered without follow-up", DeckStateDraft, DeckTurnNone, true, true, false},
-		{"draft round 2 never answered", DeckStateDraft, DeckTurnHuman, true, false, true},
-		{"ready round 2 waiting for human", DeckStateReady, DeckTurnHuman, false, false, true},
-		{"ready round 2 with open choices", DeckStateReady, DeckTurnNone, true, false, true},
-		{"ready without choices and with unread version", DeckStateReady, DeckTurnNone, false, true, true},
-		{"ready without turn, choices, or unread version", DeckStateReady, DeckTurnNone, false, false, false},
-		{"reviewed with open choices", DeckStateReviewed, DeckTurnAgent, true, true, false},
+		{"waits for an answer", DeckReaderToAnswer, DeckStateReady, false, true},
+		{"waits while the next version is written", DeckReaderToAnswer, DeckStateDraft, false, true},
+		{"taken out of the filed list", DeckReaderToAnswer, DeckStateReviewed, false, true},
+		{"delivery without choices not opened yet", DeckReaderToRead, DeckStateReady, true, true},
+		{"delivery without choices already opened", DeckReaderToRead, DeckStateReady, false, false},
+		{"unread while the next version is written", DeckReaderToRead, DeckStateDraft, true, false},
+		{"answered", DeckReaderAnswered, DeckStateReviewed, false, false},
 	}
 	for _, c := range cases {
-		if got := DeckShownInForYou(c.state, c.turn, c.hasOpenChoices, c.unreadVersion); got != c.want {
+		if got := DeckShownInForYou(c.reader, c.state, c.unreadVersion); got != c.want {
 			t.Errorf("%s: DeckShownInForYou = %v, want %v", c.name, got, c.want)
 		}
 	}

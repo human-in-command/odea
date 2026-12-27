@@ -199,6 +199,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllAccountCreditStates()),
 			valuesOf(domain.AllAllowanceStates()),
 			valuesOf(domain.AllDeckStates()),
+			valuesOf(apiv3.AllDeckReaderStates()),
 			valuesOf(domain.AllGatewayPresenceStates()),
 			valuesOf(domain.AllGatewayProposalWireStates()),
 			valuesOf(domain.AllGuideAgentStates()),

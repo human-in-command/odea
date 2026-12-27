@@ -147,10 +147,10 @@ func TestKeepDeckViewAndCountViews(t *testing.T) {
 	items := []DeckInboxItem{
 		{row: DeckInboxRow{ID: 1, Nature: "read", Audience: "human"}, state: "new"},
 		{row: DeckInboxRow{ID: 2, Nature: "read", Audience: "human"}, state: "open"},
-		{row: DeckInboxRow{ID: 3, Nature: "decide", Audience: "human"}, state: "new", turn: domain.DeckTurnHuman},
+		{row: DeckInboxRow{ID: 3, Nature: "decide", Audience: "human"}, state: "new", turn: domain.DeckTurnHuman, reader: domain.DeckReader{State: domain.DeckReaderToAnswer}},
 		{row: DeckInboxRow{ID: 4, Nature: "read", Audience: "agents"}, state: "new"},
-		{row: DeckInboxRow{ID: 5, Nature: "read", Audience: "human"}, state: "filed", comment: strPtr("read")},
-		{row: DeckInboxRow{ID: 6, Nature: "decide", Audience: "human"}, state: "filed", comment: strPtr("decided")},
+		{row: DeckInboxRow{ID: 5, Nature: "read", Audience: "human"}, state: "filed", reader: domain.DeckReader{State: domain.DeckReaderFiled}, comment: strPtr("read")},
+		{row: DeckInboxRow{ID: 6, Nature: "decide", Audience: "human"}, state: "filed", reader: domain.DeckReader{State: domain.DeckReaderFiled}, comment: strPtr("decided")},
 		{row: DeckInboxRow{ID: 7, Nature: "read", Audience: "human", ArchivedAt: timePtr(now)}, state: "new"},
 	}
 
@@ -210,6 +210,7 @@ func TestKeepDeckFiltersAndSorting(t *testing.T) {
 		news:       DeckNews{Added: 1},
 		activityAt: yesterday,
 		turn:       domain.DeckTurnHuman,
+		reader:     domain.DeckReader{State: domain.DeckReaderToAnswer},
 	}
 	b := DeckInboxItem{
 		row:        DeckInboxRow{ID: 20, Nature: "decide"},

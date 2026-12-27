@@ -117,9 +117,19 @@ func scopeTestSelect(rows []httpx.DeckInboxQueryRow, toReview map[int64]int, new
 		deckRows = append(deckRows, deckInboxRowFromPort(r))
 	}
 	items := assembleDeckInboxItems(deckRows, toReview, news, map[int64][]domain.DeckThreadLink{}, scopeTestNow)
+	for i := range items {
+		items[i].reader = scopeTestReader(items[i].readerInput(), toReview[items[i].row.ID])
+	}
 	sortDeckInboxItems(items)
 	docItems, deckItems := selectForYouDeckItems(items)
 	return scopeTestItemIDs(docItems), scopeTestItemIDs(deckItems)
+}
+
+func scopeTestReader(in domain.DeckReaderInput, panels int) domain.DeckReader {
+	for range panels {
+		in.Panels = append(in.Panels, domain.Block{Choices: []domain.DeckChoice{{Key: "a", Label: "A"}}})
+	}
+	return domain.DeckReaderOf(in, scopeTestNow)
 }
 
 func scopeTestItemIDs(items []DeckInboxItem) []int64 {
@@ -388,12 +398,19 @@ func (b *scopeTestBridge) GetDeckBlocks(_ context.Context, _ domain.Actor, _, _ 
 	return nil, false
 }
 
-func (b *scopeTestBridge) DeckWaits(_ context.Context, decks []domain.Deck, _ map[int64]bool, _ map[int64]domain.Deck) (map[int64]domain.DeckWait, error) {
+func (b *scopeTestBridge) DeckReadings(_ context.Context, inputs []domain.DeckReadingInput, _ map[int64]domain.Deck, _ time.Time) (map[int64]domain.DeckReading, error) {
 	b.waitReads++
-	for _, d := range decks {
-		b.waitIDs = append(b.waitIDs, d.ID)
+	out := map[int64]domain.DeckReading{}
+	for _, in := range inputs {
+		id := in.Deck.ID
+		b.waitIDs = append(b.waitIDs, id)
+		panels := b.fx.toReview[id]
+		if b.waits != nil {
+			panels = b.waits[id].Decisions
+		}
+		out[id] = domain.DeckReading{Wait: b.waits[id], Reader: scopeTestReader(in.Reader, panels)}
 	}
-	return b.waits, nil
+	return out, nil
 }
 
 func (*scopeTestBridge) VersionsReadUnderADraft(context.Context, []domain.Deck) (map[int64]domain.Deck, error) {

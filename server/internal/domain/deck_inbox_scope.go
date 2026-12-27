@@ -9,6 +9,6 @@ const (
 	// DeckInboxScopeAll is every visible deck inbox row: the Documents screen.
 	DeckInboxScopeAll DeckInboxScope = "all"
 	// DeckInboxScopeForYou leaves out the rows For you never shows: archived,
-	// agent audience and reviewed. A filed deck stays, since it can come back.
+	// agent audience, and reviewed unless taken out unanswered. A filed deck stays.
 	DeckInboxScopeForYou DeckInboxScope = "for_you"
 )

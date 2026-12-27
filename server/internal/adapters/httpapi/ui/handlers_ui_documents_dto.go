@@ -64,4 +64,5 @@ type DeckInboxItemJSON struct {
 	ContextProjects      *[]string                      `json:"context_projects,omitempty"`
 	ColorHex             string                         `json:"color_hex,omitempty"`
 	ColorSlot            *int                           `json:"color_slot,omitempty"`
+	Reader               *DeckReaderJSON                `json:"reader,omitempty"`
 }

@@ -49,8 +49,8 @@ func (b *documentsUnreadBridge) GetDeckBlocks(context.Context, domain.Actor, int
 	return nil, false
 }
 
-func (b *documentsUnreadBridge) DeckWaits(context.Context, []domain.Deck, map[int64]bool, map[int64]domain.Deck) (map[int64]domain.DeckWait, error) {
-	return map[int64]domain.DeckWait{}, nil
+func (b *documentsUnreadBridge) DeckReadings(context.Context, []domain.DeckReadingInput, map[int64]domain.Deck, time.Time) (map[int64]domain.DeckReading, error) {
+	return map[int64]domain.DeckReading{}, nil
 }
 
 // unreadableDocumentContexts marks the document's thread unreadable and names the failed read.
