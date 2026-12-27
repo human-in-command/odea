@@ -2344,6 +2344,33 @@ func TestFollowFirstACPTurnPreemptedQuotaAndSuccess(t *testing.T) {
 		}
 	})
 
+	t.Run("429 reports scoped event with model scope from catalog", func(t *testing.T) {
+		a, repo, _, _, mu, _ := setup(t)
+		var got []contract.OutOfCreditEvent
+		a.OnScopedPlanExhausted(func(ev contract.OutOfCreditEvent) {
+			mu.Lock()
+			got = append(got, ev)
+			mu.Unlock()
+		})
+		a.WireCatalog(stubScopeCatalog{scope: "claude-gpt"})
+		srv := &memoryACPServer{
+			createdSession: "dddddddd-1111-2222-3333-000000000099",
+			promptError: func(n int, _ string) *acpRPCError {
+				return &acpRPCError{Code: -32603, Message: "HTTP 429 RESOURCE_EXHAUSTED"}
+			},
+		}
+		a.buildACP = srv.plug
+		if _, err := a.Launch(contract.Launch{Folder: repo, Role: "W", Model: "claude-opus-4-6", Instruction: "hi"}); err != nil {
+			t.Fatal(err)
+		}
+		a.jobs.Wait()
+		mu.Lock()
+		defer mu.Unlock()
+		if len(got) != 1 || got[0].Provider != "google" || got[0].Scope != "claude-gpt" || got[0].Tool != Tool {
+			t.Fatalf("scoped out-of-credit = %+v, want provider=google scope=claude-gpt tool=gemini", got)
+		}
+	})
+
 	t.Run("preempted by steering ignores yield error", func(t *testing.T) {
 		a, repo, _, turns, mu, plans := setup(t)
 		const convID = "dddddddd-1111-2222-3333-000000000003"
@@ -2424,3 +2451,10 @@ func TestACPSetupUpdatesDoNotConfirmBeforeModelOutput(t *testing.T) {
 		t.Fatalf("expected tool_call to confirm prompt entry once, got %d", calls)
 	}
 }
+
+type stubScopeCatalog struct{ scope string }
+
+func (s stubScopeCatalog) ContextWindow(string) int                      { return 0 }
+func (s stubScopeCatalog) IsRetired(string, string) bool                 { return false }
+func (s stubScopeCatalog) FallbackModels(string) []contract.CatalogModel { return nil }
+func (s stubScopeCatalog) QuotaScope(string, string, string) string      { return s.scope }

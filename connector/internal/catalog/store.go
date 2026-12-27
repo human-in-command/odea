@@ -234,3 +234,7 @@ func (s *Store) IsRetired(tool, model string) bool {
 func (s *Store) FallbackModels(tool string) []contract.CatalogModel {
 	return s.Snapshot().FallbackModels(tool)
 }
+
+func (s *Store) QuotaScope(tool, model, provider string) string {
+	return s.Snapshot().QuotaScope(tool, model, provider)
+}

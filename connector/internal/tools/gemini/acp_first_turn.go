@@ -13,7 +13,7 @@ func (a *Agent) firstACPTurnFailed(c *conversation, cause error) {
 		return
 	}
 	if OutOfCreditSign(cause.Error()) {
-		a.noteOutOfCredit(cause.Error())
+		a.noteOutOfCredit(c, cause.Error())
 		return
 	}
 	a.TurnFailed(c.Key, true, cause.Error())

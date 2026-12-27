@@ -400,7 +400,7 @@ const sessionDetailSelect = `
 	SELECT s.id, s.agent_id, s.code, s.role, s.session_key, s.adapter, s.wake_mode,
 	       s.started_at, s.last_seen_at, s.ended_at, s.end_reason, s.relaunch_state,
 	       s.pid, s.cwd, s.repo_remote, s.repo_root, s.task_contract,
-	       s.installation_id, s.tool_account_id,
+	       s.installation_id, s.tool_account_id, COALESCE(s.model, ''),
 	       a.name, a.agent_type, a.repo,
 	       m.id, m.name, m.owner_user_id, EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state IN ('hibernated', 'launch')),
 	       s.secret_hash
@@ -424,7 +424,7 @@ func scanSessionDetail(row rowScanner) (domain.SessionDetail, error) {
 		&out.ID, &out.AgentID, &out.Code, &role, &sessKey, &out.Adapter, &out.WakeMode,
 		&out.StartedAt, &out.LastSeenAt, &out.EndedAt, &endRsn, &out.RelaunchState,
 		&out.PID, &cwd, &remote, &repoRoot, &out.TaskContract,
-		&out.InstallationID, &out.ToolAccountID,
+		&out.InstallationID, &out.ToolAccountID, &out.Model,
 		&out.AgentName, &out.AgentType, &out.Repo,
 		&out.MachineID, &out.MachineName, &out.OwnerUserID, &out.Hibernated,
 		&secretHash,

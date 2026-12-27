@@ -68,3 +68,45 @@ func TestReadingAppliesThePeriodToRefusals(t *testing.T) {
 		t.Errorf("older pause not lifted: %s", caps)
 	}
 }
+
+func TestScopedRefusalLiftedByCleanReadingOfSameScope(t *testing.T) {
+	t0 := time.Date(2026, 12, 27, 1, 48, 0, 0, time.UTC)
+	now := t0.Add(49 * time.Minute)
+	later := now.Add(time.Hour)
+	full, zero := 100.0, 0.0
+	refusal := func(scope, window string, at time.Time) domain.QuotaWindow {
+		return domain.QuotaWindow{ToolAccountID: 7, Scope: scope, WindowName: window,
+			Utilization: &full, ResetsAt: &later, MeasuredAt: at, Source: domain.QuotaSourceOutOfCredit}
+	}
+	repo := &periodQuotaRepo{
+		existing: []domain.QuotaWindow{
+			refusal("gemini", "week", t0),
+			refusal("claude-gpt", "5h", t0),
+		},
+	}
+	s := &Service{stores: Stores{Quotas: repo}}
+	reading := ConnectorToolAccountInput{Quotas: []ConnectorToolAccountQuotaInput{
+		{Scope: "gemini", Window: "5h", Utilization: &zero, ResetsAt: &later},
+		{Scope: "claude-gpt", Window: "5h", Utilization: &full, ResetsAt: &later},
+	}}
+	_, lifted, err := s.persistToolAccountQuotas(context.Background(), domain.Actor{UserID: 1},
+		reading, domain.ToolAccount{ID: 7}, "", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !lifted {
+		t.Fatal("expected gemini refusal to be lifted by clean gemini reading")
+	}
+	clearedGemini := false
+	for _, w := range repo.written {
+		if w.Scope == "gemini" && w.WindowName == "week" && w.Utilization == nil {
+			clearedGemini = true
+		}
+		if w.Scope == "claude-gpt" && w.Source == "connector" && w.Utilization == nil {
+			t.Errorf("claude-gpt refusal should not be cleared while claude-gpt is 100%%")
+		}
+	}
+	if !clearedGemini {
+		t.Fatalf("expected gemini/week refusal to be cleared, written=%+v", repo.written)
+	}
+}

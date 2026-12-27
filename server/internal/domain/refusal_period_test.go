@@ -88,3 +88,43 @@ func TestAReadingWithoutShareLeavesTheFillingUnknown(t *testing.T) {
 		t.Error("a measured share makes the filling known")
 	}
 }
+
+func TestRefusalLiftedByReading(t *testing.T) {
+	t0 := time.Date(2026, 12, 27, 1, 48, 0, 0, time.UTC)
+	t1 := t0.Add(49 * time.Minute)
+	full, zero, half := 100.0, 0.0, 50.0
+	refusal := func(scope string, at time.Time) QuotaWindow {
+		return QuotaWindow{Scope: scope, WindowName: "5h", Utilization: &full, MeasuredAt: at, Source: QuotaSourceOutOfCredit}
+	}
+	reading := []QuotaWindow{
+		{Scope: "gemini", WindowName: "5h", Utilization: &zero},
+		{Scope: "claude-gpt", WindowName: "5h", Utilization: &full},
+	}
+
+	if !RefusalLiftedByReading(refusal("gemini", t0), reading, t1) {
+		t.Error("newer reading with gemini < 100% must lift gemini refusal even while claude-gpt is 100%")
+	}
+	if RefusalLiftedByReading(refusal("claude-gpt", t0), reading, t1) {
+		t.Error("claude-gpt refusal must not be lifted while claude-gpt is 100%")
+	}
+	if RefusalLiftedByReading(refusal("gemini", t0), []QuotaWindow{{Scope: "claude-gpt", WindowName: "5h", Utilization: &zero}}, t1) {
+		t.Error("reading without gemini windows must not lift gemini refusal")
+	}
+	if RefusalLiftedByReading(refusal("gemini", t0), reading, t0) {
+		t.Error("reading not newer than refusal must not lift it")
+	}
+	if RefusalLiftedByReading(refusal("gemini", t0), []QuotaWindow{
+		{Scope: "gemini", WindowName: "5h", Utilization: &half},
+		{Scope: "gemini", WindowName: "week", Utilization: &full},
+	}, t1) {
+		t.Error("if any window in that scope is >= 100%, refusal must not lift")
+	}
+	if RefusalLiftedByReading(refusal("gemini", t0), []QuotaWindow{{Scope: "gemini", WindowName: "5h"}}, t1) {
+		t.Error("reading without measured utilization must not lift refusal")
+	}
+	measured := refusal("gemini", t0)
+	measured.Source = "connector"
+	if RefusalLiftedByReading(measured, reading, t1) {
+		t.Error("non-refusal window must not be lifted")
+	}
+}

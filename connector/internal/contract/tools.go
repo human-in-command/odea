@@ -106,6 +106,20 @@ type ReportsExhaustedPlan interface {
 	OnPlanExhausted(fn func(provider, window string, resume time.Time, detail string))
 }
 
+type OutOfCreditEvent struct {
+	Provider  string
+	Tool      string
+	Scope     string
+	Window    string
+	SessionID int64
+	ResumesAt time.Time
+	Detail    string
+}
+
+type ReportsScopedExhaustedPlan interface {
+	OnScopedPlanExhausted(fn func(OutOfCreditEvent))
+}
+
 // Tokens: the tokens consumed by the session since its start, cumulated —
 // input outside cache, output (always including reasoning/thinking tokens),
 // cache read, cache written (WithCacheWrite false: the tool's provider does

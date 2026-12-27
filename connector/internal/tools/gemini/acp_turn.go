@@ -1,6 +1,7 @@
 package gemini
 
 import (
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -429,23 +430,50 @@ func (r *acpTurnRun) failed(err error, replaces bool) {
 	if !OutOfCreditSign(err.Error()) {
 		a.TurnFailed(l.key, false, err.Error())
 	} else {
-		a.noteOutOfCredit(err.Error())
+		a.noteOutOfCredit(r.c, err.Error())
 	}
 	a.journal("conversation %s: acp turn failed (conversation %s), %d message(s): %v",
 		l.key, r.sessionID, len(r.ids), contract.JournalCause(err.Error()))
 	l.failInFlightACP(r.batch, r.seenEntry.Load())
 }
 
-// noteOutOfCredit: tells the plan listener the Google 5h window is exhausted.
-func (a *Agent) noteOutOfCredit(detail string) {
+// noteOutOfCredit: tells the plan listener the Google 5h window is exhausted,
+// scoped to the refused conversation's model when the catalog knows it.
+func (a *Agent) noteOutOfCredit(c *conversation, detail string) {
 	a.mu.Lock()
+	scoped := a.onScopedPlan
 	cb := a.onPlan
-	a.mu.Unlock()
-	if cb == nil {
-		return
+	cat := a.catalog
+	var model string
+	var sid int64
+	if c != nil {
+		model = strings.TrimSpace(c.TurnModel)
+		if model == "" {
+			model = strings.TrimSpace(c.Model)
+		}
+		sid = c.SID
 	}
+	a.mu.Unlock()
 	if len(detail) > 120 {
 		detail = detail[:120]
+	}
+	if scoped != nil {
+		scope := ""
+		if cat != nil {
+			scope = cat.QuotaScope(Tool, model, "google")
+		}
+		scoped(contract.OutOfCreditEvent{
+			Provider:  "google",
+			Tool:      Tool,
+			Scope:     scope,
+			Window:    "5h",
+			SessionID: sid,
+			Detail:    detail,
+		})
+		return
+	}
+	if cb == nil {
+		return
 	}
 	cb("google", "5h", time.Time{}, detail)
 }
