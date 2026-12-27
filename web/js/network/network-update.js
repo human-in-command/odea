@@ -8,6 +8,9 @@ import { getSceneCtx, graph } from './network-graph.js';
 import { highlight } from './network-pointer.js';
 import { sessKey } from './network-facts.js';
 import { initGraph } from './network-init.js';
+import { applyRendered } from './network-render-switch.js';
+import { ensureToolbar } from './network-toolbar.js';
+import { showPartition } from './network-partition.js';
 import { rendered } from './network-renders.js';
 import { resumeElectrons } from './network-electrons.js';
 import { sessionTag } from './network-tags.js';
@@ -68,6 +71,8 @@ export { noteOverviewMode } from './network-update-read.js';
  * @param {NetworkOverview} rawOv
  */
 export function updateGraph(rawOv) {
+  ensureToolbar((/** @type {string} */ name) => applyRendered(name, replayDeferred));
+  if (rendered().partition) { showPartition(rawOv.window); return; }
   // Delay scene init cleanly while lazy 3D bundle loads; panels remain usable.
   if (g.ok === null) {
     if (!webglOk() || bundle3d === 'echec') g.ok = false;
@@ -130,7 +135,7 @@ export function updateGraph(rawOv) {
  * @returns {boolean}
  */
 function steppable(rawOv) {
-  return !!g.G && !g.differe && canStep({ built: g.stepFrom, ov: rawOv, cut: replayCut(),
+  return !!g.G && !g.differe && !rendered().partition && canStep({ built: g.stepFrom, ov: rawOv, cut: replayCut(),
     city: !!rendered().city, dragging: !!g.dragging });
 }
 

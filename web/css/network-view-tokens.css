@@ -26,6 +26,10 @@
   --view-icon-socle-bg: #06080c;
   --view-icon-socle-border: #e6eaf5;
   --view-icon-sign: #ffffff;
+  --partition-gold: #ffcc5c;
+  --partition-bridge: #8fe6cb;
+  --partition-grid: rgba(255, 255, 255, 0.09);
+  --partition-alone: rgba(130, 150, 215, 0.11);
 }
 
 [data-theme="clair"] {
@@ -52,4 +56,8 @@
   --view-icon-socle-bg: #ffffff;
   --view-icon-socle-border: #3c4454;
   --view-icon-sign: #101418;
+  --partition-gold: #8f5f00;
+  --partition-bridge: #2f7d6c;
+  --partition-grid: rgba(16, 20, 24, 0.1);
+  --partition-alone: rgba(60, 80, 130, 0.07);
 }

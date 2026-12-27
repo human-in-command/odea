@@ -37,7 +37,11 @@ export function showRenderedInMenu() {
 
 const graph = /** @type {ToolbarGraph} */ (/** @type {unknown} */ (sharedGraph));
 
-export function buildToolbar(/** @type {(name: string) => void} */ applyRendered) {
+export function ensureToolbar(/** @type {(name: string) => void} */ applyRendered) {
+  if (!graph.labelLayer || !$('#graph-wrap').contains(graph.labelLayer)) buildToolbar(applyRendered);
+}
+
+function buildToolbar(/** @type {(name: string) => void} */ applyRendered) {
   // Overlay layer stays pointer-transparent so hover and clicks reach the canvas.
   graph.labels = new Map();
   graph.labelLayer = h('div', { class: 'glabels', 'aria-hidden': 'true' });
@@ -63,7 +67,7 @@ export function buildToolbar(/** @type {(name: string) => void} */ applyRendered
     title: reframeTitle() });
   graph.bCadrer = frameViewB;
   frameViewB.addEventListener('click', () => reframeClick(!!rendered().forest, reframeForest, () => frameView(true)));
-  const renderedSel = h('select', { class: 'gtool', title: tp('net.render_tip'),
+  const renderedSel = h('select', { class: 'gtool gtool-view', title: tp('net.render_tip'),
     'aria-label': tp('net.render_aria') },
     OFFERED_RENDERS.map((k) => h('option', { value: k, text: tp('net.render_opt', { nom: RENDERS[/** @type {keyof typeof RENDERS} */ (k)].nom }) })));
   renderedSel.value = renderedName();

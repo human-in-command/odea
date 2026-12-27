@@ -8,7 +8,7 @@ import { activateNode, cityHover, screenTarget } from './network-pointer.js';
 import { adjustGleam, applyRendered, setScene, threeOf } from './network-render-switch.js';
 import { backgroundTexture } from './network-textures.js';
 import { buildGeometries } from './network-geometries.js';
-import { buildToolbar, showRenderedInMenu } from './network-toolbar.js';
+import { ensureToolbar, showRenderedInMenu } from './network-toolbar.js';
 import { createSwipe, nextHostResize } from './network-pure.js';
 import { disposeEditorialPbr, forgetMetalConfig } from './network-metal.js';
 import { finishG5 } from './network-g5.js';
@@ -293,7 +293,7 @@ export function initGraph(replay) {
   graph.G = G;
 
   setupControls(G);
-  buildToolbar((/** @type {string} */ name) => applyRendered(name, replay));
+  ensureToolbar((/** @type {string} */ name) => applyRendered(name, replay));
   setForestLostFallback(() => { applyRendered(OFFERED_RENDERS[0], replay, { keep: false }); showRenderedInMenu(); });
   installThemeFollow();
   window.addEventListener('beforeunload', () => disposeEditorialPbr(graph.G));

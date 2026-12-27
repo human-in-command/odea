@@ -22,7 +22,7 @@ const phone = () => env.setMedia((q) => q === '(max-width: 899px)');
 const bundles = () => env.doc.head.childNodes.filter((n) => String(n.src).includes('agora-3d'));
 
 test('the Circuit is offered first to everyone, and the former City keeps its own name', () => {
-  assert.deepEqual(OFFERED_RENDERS, ['circuit']);
+  assert.deepEqual(OFFERED_RENDERS, ['circuit', 'partition']);
   assert.ok(rendered().circuit);
   localStorage.setItem('odea-network-rendering', 'forest');
   assert.equal(keptRendering(OFFERED_RENDERS), 'circuit');

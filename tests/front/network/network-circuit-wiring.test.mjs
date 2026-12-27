@@ -27,13 +27,14 @@ const V = createFakeVendor3D();
 const T = V.THREE || V;
 
 function scene() {
+  env.mountNetworkDom();
   const flights = [];
   const controls = { enabled: true, enableRotate: true, enableZoom: true, enablePan: true, target: new T.Vector3(0, 0, 0) };
   const camera = { fov: 18, position: new T.Vector3(0, 800, 800), matrixWorldInverse: {}, projectionMatrix: {}, lookAt() {}, updateMatrixWorld() {} };
   const host = env.doc.querySelector('#scene');
   host.getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 500, width: 800, height: 500 });
   Object.assign(graph, {
-    V: { THREE: T }, host, hlNode: null, circuitChoice: null, hoverNode: null, links: new Map(), hviz: new Map(), tviz: new Map(), labels: new Map(), circuitCamera: null, nbrs: new Set(), aviz: new Map(), netEnds: new Map(), nodes: new Map(),
+    V: { THREE: T }, host, zone: undefined, hlNode: null, circuitChoice: null, hoverNode: null, links: new Map(), hviz: new Map(), tviz: new Map(), labels: new Map(), circuitCamera: null, nbrs: new Set(), aviz: new Map(), netEnds: new Map(), nodes: new Map(),
     G: { camera: () => camera, controls: () => controls, cameraPosition: (at, to, ms) => flights.push({ at, to, ms }) },
   });
   return { flights, controls, host };

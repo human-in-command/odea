@@ -1,5 +1,5 @@
 
-import { CIRCUIT, CITY, FOREST } from './network-render-views.js';
+import { CIRCUIT, CITY, FOREST, PARTITION } from './network-render-views.js';
 import { circuitOffered, keepRendering, keptRendering } from './network-rendering-choice.js';
 import { tp } from '../i18n/i18n-pure.js';
 
@@ -13,6 +13,7 @@ import { tp } from '../i18n/i18n-pure.js';
  *   agent: (n: unknown, r: number, col: string) => ReturnType<(typeof import('./network-render-views.js').CITY)['agent']> & {socle?: unknown},
  *   forest?: boolean,
  *   circuit?: boolean,
+ *   partition?: boolean,
  * }} RenderDef
  */
 
@@ -21,8 +22,9 @@ export const RENDERS = {
   city: CITY,
   circuit: CIRCUIT,
   forest: FOREST,
+  partition: PARTITION,
 };
-export const OFFERED_RENDERS = circuitOffered() ? ['circuit'] : ['city'];
+export const OFFERED_RENDERS = [circuitOffered() ? 'circuit' : 'city', 'partition'];
 let nameRendered = keptRendering(OFFERED_RENDERS);
 export function rendered() { return RENDERS[nameRendered] || RENDERS.city; }
 

@@ -18,12 +18,12 @@ export let bundle3d = 'absent'; // absent -> chargement -> pret | echec
 /** @type {Array<() => void>} */
 const bundle3dWaits = [];
 
-export const sceneHidden = () => window.matchMedia('(max-width: 899px)').matches && !rendered().circuit && !rendered().forest;
+export const sceneHidden = () => window.matchMedia('(max-width: 899px)').matches && !rendered().circuit && !rendered().forest && !rendered().partition;
 
 export function loadBundle3d() {
   if (bundle3d !== 'absent') return;
   // On narrow viewports in City mode the activity monitor replaces 3D; defer load until desktop width.
-  if (sceneHidden()) return;
+  if (sceneHidden() || rendered().partition) return;
   bundle3d = 'chargement';
   const s = document.createElement('script');
   s.src = '/static/vendor/agora-3d.js';
@@ -63,6 +63,7 @@ export function restScene() {
 }
 
 export function resumeScene() {
+  if (rendered().partition) { pauseScene(); return; }
   const onForest = forestNew.wanted();
   if (sceneRests({ onNetwork: current === 'reseau', hidden: document.hidden, forestNew: onForest })) {
     restScene();

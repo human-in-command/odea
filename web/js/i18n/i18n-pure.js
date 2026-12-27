@@ -15,6 +15,7 @@ import { TEXTS as MESSAGES_TEXTS } from './i18n-messages-pure.js';
 import { TEXTS as NETWORK_PANELS_TEXTS } from './i18n-network-panels-pure.js';
 import { TEXTS as NETWORK_TEXTS } from './i18n-network-pure.js';
 import { TEXTS as PARTICIPANTS_TEXTS } from './i18n-participants-pure.js';
+import { TEXTS as PARTITION_TEXTS } from './i18n-partition-pure.js';
 import { TEXTS as PEOPLE_TEXTS } from './i18n-people-pure.js';
 import { TEXTS as REACTIONS_TEXTS } from './i18n-reactions-pure.js';
 import { TEXTS as READERS_TEXTS } from './i18n-readers-pure.js';
@@ -101,6 +102,7 @@ export const DICT = {
     ...NETWORK_PANELS_TEXTS.fr,
     ...NETWORK_TEXTS.fr,
     ...PARTICIPANTS_TEXTS.fr,
+    ...PARTITION_TEXTS.fr,
     ...PEOPLE_TEXTS.fr,
     ...REACTIONS_TEXTS.fr,
     ...READERS_TEXTS.fr,
@@ -129,6 +131,7 @@ export const DICT = {
     ...NETWORK_PANELS_TEXTS.en,
     ...NETWORK_TEXTS.en,
     ...PARTICIPANTS_TEXTS.en,
+    ...PARTITION_TEXTS.en,
     ...PEOPLE_TEXTS.en,
     ...REACTIONS_TEXTS.en,
     ...READERS_TEXTS.en,

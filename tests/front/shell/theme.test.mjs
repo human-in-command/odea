@@ -572,12 +572,26 @@ const VUE_PAIRES = [
   ['view-name-rest-text', 'view-hour-bg'],
   ['text', 'view-hour-bg'],
   ['forest-instant-text', 'view-hour-bg'],
+  ['view-name-text', 'view-ground'],
+  ['view-name-text', 'partition-alone'],
+  ['view-name-rest-text', 'partition-alone'],
+  ['view-message-human-text', 'partition-alone'],
 ];
 for (const [nom, j] of [['sombre', SOMBRE], ['clair', CLAIR]]) {
   cas(`view tokens (forest) ${nom}: text >= 4.5:1 on its own box and on the ground`, () => {
     const bas = VUE_PAIRES.map(([t, f]) => [t, f, T.contrast(hex6(j[t]), compose(j['view-ground'], j[f]))])
       .filter(([, , r]) => r < 4.5).map(([t, f, r]) => `--${t} sur --${f} : ${r.toFixed(2)}`);
     assert.deepEqual(bas, []);
+  });
+}
+
+for (const [nom, j] of [['sombre', SOMBRE], ['clair', CLAIR]]) {
+  cas(`Partition marks ${nom}: gold and bridges >= 3:1 on the ground, with or without a human around`, () => {
+    for (const mark of ['partition-gold', 'partition-bridge']) {
+      for (const ground of [j['view-ground'], compose(j['view-ground'], j['partition-alone'])]) {
+        assert.ok(T.contrast(hex6(j[mark]), hex6(ground)) >= 3, `--${mark}`);
+      }
+    }
   });
 }
 

@@ -33,6 +33,9 @@ let reading = null;
 /** @type {TimelineParts} */
 const timeline = /** @type {TimelineParts} */ (/** @type {unknown} */ ({}));
 
+/** @type {TimelineCtx|null} */
+let shownCtx = null;
+
 let cityTexts = false;
 
 export function setCityTexts(/** @type {boolean} */ city) { cityTexts = city; }
@@ -102,6 +105,7 @@ export function sliceText(w) {
  * @returns {HTMLElement}
  */
 export function createTimeline(ctx) {
+  shownCtx = ctx;
   timeline.btn = h('button', { class: 'ov-reading', type: 'button', 'aria-label': tp('net.replay_period'),
     onclick: () => toggleReading(ctx) }, h('span', { class: 'icon', 'aria-hidden': 'true' }));
   timeline.start = h('span', { class: 'ov-f-start' });
@@ -259,6 +263,12 @@ export function stopReading(ctx) {
   clearInterval(reading);
   reading = null;
   updateTimeline(ctx.filteredWindow());
+}
+
+export function backToNow() {
+  if (!shownCtx || replayRun === null) return;
+  stopReading(shownCtx);
+  setReplay(null, shownCtx);
 }
 
 /**

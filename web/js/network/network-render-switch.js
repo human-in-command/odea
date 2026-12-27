@@ -1,11 +1,13 @@
 
 import { agentViz, threadViz, vizHuman } from './network-viz.js';
-import { graph } from './network-graph.js';
+import { getSceneCtx, graph } from './network-graph.js';
 import { rendered, selectRendered } from './network-renders.js';
 import { resumeScene } from './network-bundle.js';
 import { sessionSceneState } from './network-session-state.js';
 import { frameLayout, setColumn, setG5 } from './network-g5.js';
-import { setCityTexts } from './network-timeline.js';
+import { backToNow, setCityTexts } from './network-timeline.js';
+import { closePartition } from './network-partition.js';
+import { hideTip } from './network-tips.js';
 import { syncEditorialPbr } from './network-metal.js';
 
 /**
@@ -25,11 +27,23 @@ const view = /** @type {SwitchGraph} */ (/** @type {unknown} */ (graph));
  */
 
 export function applyRendered(/** @type {string} */ name, /** @type {(() => void)=} */ reread, { keep = true } = {}) {
-  const tall = !!rendered().forest, round = !!rendered().circuit;
+  const tall = !!rendered().forest, round = !!rendered().circuit, flat = !!rendered().partition;
   if (!selectRendered(name, { keep })) return;
   if (keep) document.querySelectorAll('.forest-new-note-host').forEach((el) => el.remove());
+  if (rendered().partition) {
+    if (flat) return;
+    hideTip();
+    resumeScene();
+    backToNow();
+    getSceneCtx().renderNetwork();
+    return;
+  }
+  if (flat) closePartition();
   setCityTexts(true);
-  if (!graph.G) return;
+  if (!graph.G) {
+    if (flat) getSceneCtx().renderNetwork();
+    return;
+  }
   adjustGleam(setScene(view.G, view.V));
   graph.aviz.clear(); graph.hviz.clear(); graph.tviz.clear();
   // Wrap threeOf freshly because Kapsule ignores nodeThreeObject when the function ref is unchanged.
@@ -50,6 +64,7 @@ export function applyRendered(/** @type {string} */ name, /** @type {(() => void
     frameLayout(400);
   } else if (round !== !!rendered().circuit) frameLayout(400);
   resumeScene();
+  if (flat) getSceneCtx().renderNetwork();
 }
 
 /**

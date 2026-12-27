@@ -243,6 +243,13 @@ export const CIRCUIT = {
   },
 };
 
+export const PARTITION = {
+  ...CITY,
+  get nom() { return tp('partition.name'); },
+  g5: false,
+  partition: true,
+};
+
 export const FOREST = {
   ...CITY,
   get nom() { return tp('net.rend_forest'); },
