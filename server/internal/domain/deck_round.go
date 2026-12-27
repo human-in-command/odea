@@ -42,3 +42,9 @@ func DeckExit(deck Deck, open []BlockRemark, humanAgentIDs []int64, sends []Deck
 	})
 	return remarks, changed
 }
+
+// DeckSendPosts: a send posts news, and also while the version has no recorded answer
+// that this send can give (#2815).
+func DeckSendPosts(news, canRecord, answered bool) bool {
+	return news || (canRecord && !answered)
+}

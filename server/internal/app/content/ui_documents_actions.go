@@ -125,7 +125,7 @@ func (s *Service) markUIDocumentFiled(ctx context.Context, userID int64, item UI
 		return err
 	}
 	answered := item.SystemMessage != nil && !item.SystemMessage.EarlierOnly
-	return s.stores.UIDocActions.MarkHumanDeckReviewed(ctx, item.DeckID, answered, now)
+	return s.stores.UIDocActions.MarkHumanDeckReviewed(ctx, userID, item.DeckID, answered, now)
 }
 
 func (s *Service) fileSingleUIDocument(

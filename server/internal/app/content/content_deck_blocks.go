@@ -253,7 +253,6 @@ func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, thread
 		)
 	}
 
-	now := s.clock.Now().UTC()
 	var created domain.BlockRemark
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		blk, err := s.stores.Blocks.GetBlock(txCtx, threadID, blockID)
@@ -264,6 +263,10 @@ func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, thread
 			return err
 		}
 		if err := s.checkRemarkReplyTo(txCtx, actor, threadID, in.ReplyTo, blk.DeckID); err != nil {
+			return err
+		}
+		_, now, err := s.lockDeckThenClock(txCtx, blk.DeckID)
+		if err != nil {
 			return err
 		}
 		remarkRound, err := s.remarkRound(txCtx, threadID, blk, in.Round)

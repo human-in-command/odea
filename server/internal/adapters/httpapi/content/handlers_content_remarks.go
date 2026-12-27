@@ -267,15 +267,6 @@ func (h *Handler) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusCreated, resp)
 }
 
-// LoadOpenHumanDeckRemarks loads unresolved human remarks on a deck.
-func LoadOpenHumanDeckRemarks(ctx context.Context, svc *contentapp.Service, deckID, threadID int64, humanIDs []int64, sinceRemID *int64) ([]domain.BlockRemark, error) {
-	return svc.LoadOpenHumanDeckRemarks(ctx, deckID, threadID, humanIDs, sinceRemID)
-}
-
-func (h *Handler) LoadOpenHumanDeckRemarks(ctx context.Context, deckID, threadID int64, humanIDs []int64, sinceRemID *int64) ([]domain.BlockRemark, error) {
-	return LoadOpenHumanDeckRemarks(ctx, h.deps.Content, deckID, threadID, humanIDs, sinceRemID)
-}
-
 func (h *Handler) HandleResolveRemark(w http.ResponseWriter, r *http.Request) {
 	h.handleRemarkResolution(w, r, true)
 }

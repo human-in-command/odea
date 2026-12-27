@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -93,45 +94,26 @@ func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	deck, err = h.deps.Content.DeckOnScreen(r.Context(), actor, threadID, deck, round)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	humanIDs := h.LoadOperatorHumanAgentIDs(r.Context(), actor.UserID, humanAgentID)
-	myRemarks, rErr := h.feedbackRemarks(r.Context(), actor, deck, threadID, humanIDs, sinceRemID)
-	if rErr != nil {
-		httpx.WriteError(w, r, h.deps.Logger, rErr)
-		return
-	}
-	effectiveMode := domain.EffectiveDeckAccessMode(deck.IsOrigin, deck.AccessMode, deck.OriginHasActiveGateway)
 
-	comment := string(domain.DeckFeedbackCommentOf(deck))
-
-	content, eventData := buildDeckFeedbackMessage(threadID, deck, whoName, myRemarks, effectiveMode == domain.DeckAccessModeRead)
-	msgIDPtr, err := h.deps.Content.SendDeckFeedback(
-		r.Context(), actor.UserID, th, threadID, deck, humanAgentID, content, eventData, effectiveMode,
-	)
+	read, messageID, err := h.deps.Content.SendDeckFeedback(r.Context(), actor.UserID, contentapp.DeckFeedbackSend{
+		Actor: actor, Thread: th, DeckID: deckID, HumanAgentID: humanAgentID, Round: round, SinceRemarkID: sinceRemID,
+		Compose: func(deck domain.Deck, remarks []domain.BlockRemark, accessMode string) (string, domain.DocumentEvent) {
+			return buildDeckFeedbackMessage(threadID, deck, whoName, remarks, accessMode == domain.DeckAccessModeRead)
+		},
+	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
 
-	if msgIDPtr != nil {
-		h.deps.PublishThreadMessageWakeup(r.Context(), threadID, *msgIDPtr, domain.MessageKindSystem)
+	woken := []string{}
+	if messageID != nil {
+		h.deps.PublishThreadMessageWakeup(r.Context(), threadID, *messageID, domain.MessageKindSystem)
+		woken = h.warnDeckFeedbackReaders(r.Context(), actor, threadID, read)
+		h.deps.WakeHibernatedThread(r.Context(), threadID)
 	}
-	woken := h.warnDeckFeedbackReaders(r.Context(), actor, threadID, deck)
-	h.deps.WakeHibernatedThread(r.Context(), threadID)
-	httpx.WriteJSON(w, http.StatusOK, deckFeedbackActionToJSON(action, deckID, threadID, msgIDPtr, comment, woken))
-}
-
-// feedbackRemarks returns the remarks a feedback carries: the server round when the
-// request names no starting remark, the remarks after it for a request that still does.
-func (h *Handler) feedbackRemarks(ctx context.Context, actor domain.Actor, deck domain.Deck, threadID int64, humanIDs []int64, sinceRemID *int64) ([]domain.BlockRemark, error) {
-	if sinceRemID == nil {
-		return h.deps.Content.DeckRoundRemarks(ctx, actor, deck.ID, threadID, humanIDs, closedRound(deck))
-	}
-	return h.LoadOpenHumanDeckRemarks(ctx, deck.ID, threadID, humanIDs, sinceRemID)
+	comment := string(domain.DeckFeedbackCommentOf(read))
+	httpx.WriteJSON(w, http.StatusOK, deckFeedbackActionToJSON(action, deckID, threadID, messageID, comment, woken))
 }
 
 // closedRound returns the round a feedback or a review exit on the deck closes.
@@ -186,16 +168,18 @@ func (h *Handler) warnDeckFeedbackReaders(ctx context.Context, actor domain.Acto
 
 // deckFeedbackActionResponse is the answer of a feedback send or validate. Fields
 // follow the sorted JSON names, the order the former map encoder used.
-// message_id is null when the action posted no thread message.
+// message_id is null when the action posted no thread message: already_sent then says
+// there was nothing new to tell.
 type deckFeedbackActionResponse struct {
-	Action     domain.DeckFeedbackAction  `json:"action"`
-	Comment    domain.DeckFeedbackComment `json:"comment"`
-	DocumentID int64                      `json:"document_id"`
-	MessageID  *int64                     `json:"message_id"`
-	Resuming   bool                       `json:"resuming"`
-	State      domain.DeckFeedbackState   `json:"state"`
-	ThreadID   int64                      `json:"thread_id"`
-	Woken      []string                   `json:"woken"`
+	Action      domain.DeckFeedbackAction  `json:"action"`
+	AlreadySent bool                       `json:"already_sent"`
+	Comment     domain.DeckFeedbackComment `json:"comment"`
+	DocumentID  int64                      `json:"document_id"`
+	MessageID   *int64                     `json:"message_id"`
+	Resuming    bool                       `json:"resuming"`
+	State       domain.DeckFeedbackState   `json:"state"`
+	ThreadID    int64                      `json:"thread_id"`
+	Woken       []string                   `json:"woken"`
 }
 
 func deckFeedbackActionToJSON(action string, deckID, threadID int64, messageID *int64, comment string, woken []string) deckFeedbackActionResponse {
@@ -204,13 +188,14 @@ func deckFeedbackActionToJSON(action string, deckID, threadID int64, messageID *
 		state = domain.DeckFeedbackStateOpen
 	}
 	return deckFeedbackActionResponse{
-		Action:     domain.DeckFeedbackAction(action),
-		Comment:    domain.DeckFeedbackComment(comment),
-		DocumentID: deckID,
-		MessageID:  messageID,
-		Resuming:   domain.DeckFeedbackAction(action) == domain.DeckFeedbackActionSend,
-		State:      state,
-		ThreadID:   threadID,
-		Woken:      woken,
+		Action:      domain.DeckFeedbackAction(action),
+		AlreadySent: messageID == nil,
+		Comment:     domain.DeckFeedbackComment(comment),
+		DocumentID:  deckID,
+		MessageID:   messageID,
+		Resuming:    domain.DeckFeedbackAction(action) == domain.DeckFeedbackActionSend,
+		State:       state,
+		ThreadID:    threadID,
+		Woken:       woken,
 	}
 }

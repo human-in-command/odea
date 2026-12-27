@@ -120,7 +120,11 @@ func (r *contentRemarksStubRepo) ListGateways(_ context.Context, _ int64) ([]dom
 }
 
 func newRemarksTestService(tx ports.TxManager, repo *contentRemarksStubRepo, clk ports.Clock) *Service {
+	if tx == nil {
+		tx = remarksStubTx{}
+	}
 	return NewService(tx, Stores{
+		DeckLifecycle:      reviewVersionStub{},
 		Threads:            repo,
 		ThreadAgents:       repo,
 		Decks:              repo,

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"odea/server/internal/domain"
+	contentports "odea/server/internal/ports/content"
 )
 
 // LoadOperatorHumanAgentIDs returns primaryAgentID followed by any other human
@@ -96,54 +97,6 @@ func (s *Service) DeckVersionView(ctx context.Context, actor domain.Actor, threa
 	}), nil
 }
 
-// SendDeckFeedback marks the deck seen, closes the version answered on a deck
-// editable there and posts the feedback message, in one transaction. A version
-// delivered since keeps its state, its filing and its read counters.
-func (s *Service) SendDeckFeedback(
-	ctx context.Context,
-	userID int64,
-	th domain.ThreadSummary,
-	threadID int64,
-	deck domain.Deck,
-	humanAgentID int64,
-	content string,
-	eventData domain.DocumentEvent,
-	effectiveMode string,
-) (*int64, error) {
-	event, rawEventData, err := domain.EncodeEventFields(eventData)
-	if err != nil {
-		return nil, fmt.Errorf("encode event_data: %w", err)
-	}
-	now := s.clock.Now().UTC()
-	var mid int64
-	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		at, err := s.answerStands(txCtx, threadID, deck)
-		if err != nil {
-			return err
-		}
-		if at.moves {
-			if err := s.stores.DeckReviews.UpsertDeckReadSeen(txCtx, userID, deck.ID, now); err != nil {
-				return fmt.Errorf("mark deck read on send: %w", err)
-			}
-			if effectiveMode != domain.DeckAccessModeRead {
-				if err := s.stores.DeckReviews.SetDeckStateOnFeedbackSend(txCtx, deck.ID, at.next, now); err != nil {
-					return fmt.Errorf("close deck round on send: %w", err)
-				}
-			}
-		}
-		id, err := s.stores.DeckReviews.InsertDeckSystemMessage(txCtx, th, humanAgentID, at.noted(content), event, rawEventData, now)
-		if err != nil {
-			return err
-		}
-		mid = id
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &mid, nil
-}
-
 // FinalizeDeckReviewExit files the deck read state, closes the version the human
 // reads and posts the exit message if there is one, in one transaction.
 func (s *Service) FinalizeDeckReviewExit(
@@ -181,7 +134,7 @@ func (s *Service) FinalizeDeckReviewExit(
 				return fmt.Errorf("file deck read on review exit: %w", err)
 			}
 			if effectiveMode != domain.DeckAccessModeRead {
-				if err := s.stores.DeckReviews.SetDeckStateOnReviewExit(txCtx, deck.ID, at.next, emit && !eventData.EarlierOnly, now); err != nil {
+				if err := s.stores.DeckReviews.SetDeckStateOnReviewExit(txCtx, userID, deck.ID, at.next, emit && !eventData.EarlierOnly, now); err != nil {
 					return fmt.Errorf("close deck round on review exit: %w", err)
 				}
 			}
@@ -221,11 +174,15 @@ func (s *Service) answerStands(ctx context.Context, threadID int64, deck domain.
 	if err != nil {
 		return answeredVersion{}, err
 	}
+	return answerAt(v, threadID, deck), nil
+}
+
+func answerAt(v contentports.DeckVersion, threadID int64, deck domain.Deck) answeredVersion {
 	sent, _ := domain.DeckReviewClose(deck.State, deck.Round)
 	_, next := domain.DeckReviewClose(string(v.State), v.Round)
 	return answeredVersion{
 		moves: domain.GestureMovesDeck(string(v.State), v.Round, sent),
 		next:  next,
 		note:  domain.DeckSendNote(threadID, deck.ID, sent, v.Round, v.State == domain.DeckStateDraft),
-	}, nil
+	}
 }

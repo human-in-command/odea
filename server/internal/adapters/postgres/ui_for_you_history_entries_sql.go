@@ -27,14 +27,18 @@ func forYouHistoryEntriesQuery() string {
 	}, "\n")
 }
 
+const forYouDeckAnsweredSQL = `(d.answered_round IS NOT NULL
+	            AND d.answered_round = CASE WHEN d.state = 'draft' AND d.round > 1 THEN d.round - 1 ELSE d.round END)`
+
+const forYouDeckDecidedByMeSQL = `(dr.filed_at IS NOT NULL
+	        OR COALESCE(` + forYouDeckAnsweredSQL + ` AND dr.answered_round = d.answered_round, FALSE))`
+
 var forYouHistoryDecksBranchSQL = `
 	SELECT 'deck'::text AS kind,
 	       d.id,
 	       d.nature AS sub_state,
 	       CASE
-	           WHEN d.answered_round IS NOT NULL
-	            AND d.answered_round = CASE WHEN d.state = 'draft' AND d.round > 1 THEN d.round - 1 ELSE d.round END
-	           THEN 'answered'
+	           WHEN ` + forYouDeckAnsweredSQL + ` THEN 'answered'
 	           WHEN t.state IN ('closed', 'ferme') AND dr.filed_at IS NULL AND d.state <> 'reviewed' THEN 'expired'
 	           ELSE 'seen'
 	       END AS raw_outcome,
@@ -56,8 +60,8 @@ var forYouHistoryDecksBranchSQL = `
 	       CASE WHEN om.owner_user_id = $1 OR om.owner_user_id IS NULL THEN cs.code ELSE NULL END AS actor_session_code,
 	       cs.role AS actor_session_role,
 	       CASE WHEN om.owner_user_id = $1 OR om.owner_user_id IS NULL THEN NULLIF(oa.repo, '') ELSE NULL END AS actor_repo,
-	       CASE WHEN dr.filed_at IS NOT NULL THEN COALESCE(NULLIF(u1.display_name, ''), u1.login, '') ELSE '' END AS decided_by,
-	       (dr.filed_at IS NOT NULL) AS decided_by_me,
+	       CASE WHEN ` + forYouDeckDecidedByMeSQL + ` THEN COALESCE(NULLIF(u1.display_name, ''), u1.login, '') ELSE '' END AS decided_by,
+	       ` + forYouDeckDecidedByMeSQL + ` AS decided_by_me,
 	       NULL::bigint AS machine_id,
 	       ''::text AS machine_name,
 	       ''::text AS tool,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -42,6 +43,7 @@ type uiDocsTestRepo struct {
 	seededIDs    []int64
 	filedCalls   []*time.Time
 	reviewedIDs  []int64
+	reviewedBy   []int64
 	takenOutArgs []bool
 	openedClear  []bool
 	appendedEvs  []string
@@ -71,7 +73,8 @@ func (r *uiDocsTestRepo) UpdateDeckReadFiled(_ context.Context, _, _ int64, _ ti
 	return r.updateFiled
 }
 
-func (r *uiDocsTestRepo) MarkHumanDeckReviewed(_ context.Context, deckID int64, _ bool, _ time.Time) error {
+func (r *uiDocsTestRepo) MarkHumanDeckReviewed(_ context.Context, userID, deckID int64, _ bool, _ time.Time) error {
+	r.reviewedBy = append(r.reviewedBy, userID)
 	r.reviewedIDs = append(r.reviewedIDs, deckID)
 	return r.markRevErr
 }
@@ -140,6 +143,9 @@ func TestFileUIDocuments(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("FileUIDocuments error: %v", err)
+	}
+	if !slices.Equal(repo.reviewedBy, []int64{7, 7, 7}) {
+		t.Fatalf("reviewed by %v, want the filing reader alone", repo.reviewedBy)
 	}
 	if len(res.Already) != 1 || res.Already[0] != 1 {
 		t.Fatalf("Already = %v, want [1]", res.Already)

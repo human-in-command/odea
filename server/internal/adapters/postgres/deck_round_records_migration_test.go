@@ -110,7 +110,7 @@ func TestDeckRoundRecordsMigration000092(t *testing.T) {
 	if _, err := repo.UpdateBlockStatus(ctx, threadID, second.ID, &green, 0, humanID, nil, time.Now()); err != nil {
 		t.Fatalf("answer: %v", err)
 	}
-	if err := repo.SetDeckStateOnFeedbackSend(ctx, deck.ID, "reviewed", time.Now()); err != nil {
+	if err := repo.SetDeckStateOnFeedbackSend(ctx, userID, deck.ID, "reviewed", time.Now()); err != nil {
 		t.Fatalf("send: %v", err)
 	}
 	type panel struct {

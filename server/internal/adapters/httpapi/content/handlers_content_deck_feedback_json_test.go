@@ -19,15 +19,15 @@ func TestDeckFeedbackActionJSONWireShape(t *testing.T) {
 	}{
 		"send": {
 			deckFeedbackActionToJSON("send", 11, 20, &msg, "read", []string{}),
-			`{"action":"send","comment":"read","document_id":11,"message_id":77,"resuming":true,"state":"open","thread_id":20,"woken":[]}`,
+			`{"action":"send","already_sent":false,"comment":"read","document_id":11,"message_id":77,"resuming":true,"state":"open","thread_id":20,"woken":[]}`,
 		},
 		"validate_without_message": {
 			deckFeedbackActionToJSON("validate", 11, 20, nil, "decided", []string{"agent-a", "agent-b"}),
-			`{"action":"validate","comment":"decided","document_id":11,"message_id":null,"resuming":false,"state":"filed","thread_id":20,"woken":["agent-a","agent-b"]}`,
+			`{"action":"validate","already_sent":true,"comment":"decided","document_id":11,"message_id":null,"resuming":false,"state":"filed","thread_id":20,"woken":["agent-a","agent-b"]}`,
 		},
 		"validate_with_message": {
 			deckFeedbackActionToJSON("validate", 11, 20, &msg, "read", []string{}),
-			`{"action":"validate","comment":"read","document_id":11,"message_id":77,"resuming":false,"state":"filed","thread_id":20,"woken":[]}`,
+			`{"action":"validate","already_sent":false,"comment":"read","document_id":11,"message_id":77,"resuming":false,"state":"filed","thread_id":20,"woken":[]}`,
 		},
 	}
 	for name, c := range cases {

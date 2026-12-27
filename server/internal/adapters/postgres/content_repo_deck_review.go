@@ -130,20 +130,26 @@ func (r *ContentRepo) AnsweredDecks(ctx context.Context, deckIDs []int64) (map[i
 	return out, rows.Err()
 }
 
-func (r *ContentRepo) SetDeckStateOnFeedbackSend(ctx context.Context, deckID int64, state string, now time.Time) error {
-	return r.closeDeckRound(ctx, deckID, state, true, now)
+func (r *ContentRepo) SetDeckStateOnFeedbackSend(ctx context.Context, userID, deckID int64, state string, now time.Time) error {
+	return r.closeDeckRound(ctx, userID, deckID, state, true, now)
 }
 
-func (r *ContentRepo) SetDeckStateOnReviewExit(ctx context.Context, deckID int64, state string, answered bool, now time.Time) error {
-	return r.closeDeckRound(ctx, deckID, state, answered, now)
+func (r *ContentRepo) SetDeckStateOnReviewExit(ctx context.Context, userID, deckID int64, state string, answered bool, now time.Time) error {
+	return r.closeDeckRound(ctx, userID, deckID, state, answered, now)
 }
 
-func (r *ContentRepo) closeDeckRound(ctx context.Context, deckID int64, state string, answered bool, now time.Time) error {
+func (r *ContentRepo) closeDeckRound(ctx context.Context, userID, deckID int64, state string, answered bool, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
-		UPDATE decks SET state = $1, reviewed_at = $2,
-			answered_round = CASE WHEN NOT $3 THEN answered_round WHEN $1 = 'draft' THEN round - 1 ELSE round END
-		WHERE id = $4
-	`, state, now, answered, deckID)
+		WITH closed AS (
+			UPDATE decks SET state = $1, reviewed_at = $2,
+				answered_round = CASE WHEN NOT $3 THEN answered_round WHEN $1 = 'draft' THEN round - 1 ELSE round END
+			WHERE id = $4
+			RETURNING id, answered_round
+		)
+		UPDATE deck_reads dr SET answered_round = closed.answered_round, answered_at = $2
+		FROM closed
+		WHERE dr.deck_id = closed.id AND dr.user_id = $5 AND $3
+	`, state, now, answered, deckID, userID)
 	return err
 }

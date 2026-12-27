@@ -148,16 +148,22 @@ func (r *ContentRepo) UpdateDeckReadFiled(ctx context.Context, userID, deckID in
 	return nil
 }
 
-func (r *ContentRepo) MarkHumanDeckReviewed(ctx context.Context, deckID int64, answered bool, reviewedAt time.Time) error {
+func (r *ContentRepo) MarkHumanDeckReviewed(ctx context.Context, userID, deckID int64, answered bool, reviewedAt time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
-		UPDATE decks
-		SET state = CASE WHEN state = 'draft' AND round > 1 THEN state ELSE 'reviewed' END,
-			reviewed_at = $1,
-			answered_round = CASE WHEN NOT $3 THEN answered_round
-				WHEN state = 'draft' AND round > 1 THEN round - 1 ELSE round END
-		WHERE id = $2 AND audience = 'human'
-	`, reviewedAt, deckID, answered); err != nil {
+		WITH reviewed AS (
+			UPDATE decks
+			SET state = CASE WHEN state = 'draft' AND round > 1 THEN state ELSE 'reviewed' END,
+				reviewed_at = $1,
+				answered_round = CASE WHEN NOT $3 THEN answered_round
+					WHEN state = 'draft' AND round > 1 THEN round - 1 ELSE round END
+			WHERE id = $2 AND audience = 'human'
+			RETURNING id, answered_round
+		)
+		UPDATE deck_reads dr SET answered_round = reviewed.answered_round, answered_at = $1
+		FROM reviewed
+		WHERE dr.deck_id = reviewed.id AND dr.user_id = $4 AND $3
+	`, reviewedAt, deckID, answered, userID); err != nil {
 		return fmt.Errorf("mark deck reviewed on file: %w", err)
 	}
 	return nil

@@ -36363,10 +36363,11 @@ components:
         secret:
           type: string
     ContentDeckFeedbackActionResponse:
-      description: deckFeedbackActionResponse is the answer of a feedback send or validate. Fields follow the sorted JSON names, the order the former map encoder used. message_id is null when the action posted no thread message.
+      description: 'deckFeedbackActionResponse is the answer of a feedback send or validate. Fields follow the sorted JSON names, the order the former map encoder used. message_id is null when the action posted no thread message: already_sent then says there was nothing new to tell.'
       type: object
       required:
         - action
+        - already_sent
         - comment
         - document_id
         - message_id
@@ -36380,6 +36381,8 @@ components:
           enum:
             - send
             - validate
+        already_sent:
+          type: boolean
         comment:
           type: string
           enum:

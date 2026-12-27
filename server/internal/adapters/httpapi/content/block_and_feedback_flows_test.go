@@ -531,8 +531,19 @@ func TestWave4AFeedbackSendKeepsDeckOpenOnlyFilingFiles(t *testing.T) {
 		e.userID, deckID, e.now); err != nil {
 		t.Fatal(err)
 	}
-	if code, body = e.do(t, http.MethodPost, path, map[string]any{"action": "send"}); code != http.StatusOK {
-		t.Fatalf("second send status = %d body=%v", code, body)
+	code, body = e.do(t, http.MethodPost, path, map[string]any{"action": "send"})
+	if code != http.StatusOK || body["already_sent"] != true || body["message_id"] != nil || !e.deckFiledFor(t, deckID) {
+		t.Fatalf("a send with nothing new must post nothing and leave the deck filed: %d %v", code, body)
+	}
+	if woken, _ := body["woken"].([]any); woken == nil || len(woken) != 0 {
+		t.Fatalf("a send with nothing new wakes nobody: %v", body["woken"])
+	}
+	e.clock.Set(e.now.Add(time.Minute))
+	if code, body = e.do(t, http.MethodPost, "/api/v3/ui/threads/"+tid+"/decks/"+did+"/remarks", map[string]any{"body": "One more"}); code != http.StatusCreated {
+		t.Fatalf("add remark: %d %v", code, body)
+	}
+	if code, body = e.do(t, http.MethodPost, path, map[string]any{"action": "send"}); code != http.StatusOK || body["already_sent"] != false || body["message_id"] == nil {
+		t.Fatalf("send with a new remark: %d %v", code, body)
 	}
 	if e.deckFiledFor(t, deckID) {
 		t.Fatal("send left a previously filed deck filed")

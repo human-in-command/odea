@@ -5237,6 +5237,7 @@ export interface ContentClaimSecretResponse {
 /** Go: odea/server/internal/adapters/httpapi/content.deckFeedbackActionResponse */
 export interface ContentDeckFeedbackActionResponse {
   action: DomainDeckFeedbackAction;
+  already_sent: boolean;
   comment: DomainDeckFeedbackComment;
   document_id: number;
   message_id: number | null;

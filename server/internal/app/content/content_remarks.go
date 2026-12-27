@@ -54,13 +54,24 @@ func (s *Service) AddDeckGlobalRemark(ctx context.Context, deckID, threadID int6
 	if text == "" || utf8.RuneCountInString(text) > domain.RemarkBodyMaxLen {
 		return AddDeckGlobalRemarkResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Remark body must be 1..200,000 characters.", "Provide a non-empty remark body.")
 	}
-	now := s.clock.Now().UTC()
-	dk, err := s.stores.Decks.GetDeck(ctx, threadID, deckID, true)
-	if err != nil {
-		return AddDeckGlobalRemarkResult{}, err
-	}
-	readRound := domain.ReaderRound(dk.State, dk.Round, round)
-	remarkID, remarkRound, err := s.stores.RemarkWrites.InsertDeckGlobalRemark(ctx, deckID, threadID, readRound, text, byAgent, bySession, now)
+	var (
+		now         time.Time
+		remarkID    int64
+		remarkRound int
+	)
+	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		var err error
+		if _, now, err = s.lockDeckThenClock(txCtx, deckID); err != nil {
+			return err
+		}
+		dk, err := s.stores.Decks.GetDeck(txCtx, threadID, deckID, true)
+		if err != nil {
+			return err
+		}
+		readRound := domain.ReaderRound(dk.State, dk.Round, round)
+		remarkID, remarkRound, err = s.stores.RemarkWrites.InsertDeckGlobalRemark(txCtx, deckID, threadID, readRound, text, byAgent, bySession, now)
+		return err
+	})
 	if err != nil {
 		return AddDeckGlobalRemarkResult{}, err
 	}

@@ -31,6 +31,7 @@ type deckReviewStubRepo struct {
 	filedSignalled    bool
 	markedSend        bool
 	markedExit        bool
+	answeredBy        []int64
 	sendState         string
 	exitState         string
 	insertedMessageID int64
@@ -53,14 +54,18 @@ func (r *deckReviewStubRepo) UpsertDeckReadFiled(_ context.Context, _, _ int64, 
 	return nil
 }
 
-func (r *deckReviewStubRepo) SetDeckStateOnFeedbackSend(_ context.Context, _ int64, state string, _ time.Time) error {
+func (r *deckReviewStubRepo) SetDeckStateOnFeedbackSend(_ context.Context, userID, _ int64, state string, _ time.Time) error {
 	r.markedSend = true
+	r.answeredBy = append(r.answeredBy, userID)
 	r.sendState = state
 	return nil
 }
 
-func (r *deckReviewStubRepo) SetDeckStateOnReviewExit(_ context.Context, _ int64, state string, _ bool, _ time.Time) error {
+func (r *deckReviewStubRepo) SetDeckStateOnReviewExit(_ context.Context, userID, _ int64, state string, answered bool, _ time.Time) error {
 	r.markedExit = true
+	if answered {
+		r.answeredBy = append(r.answeredBy, userID)
+	}
 	r.exitState = state
 	return nil
 }
@@ -99,11 +104,11 @@ func TestDeckFeedbackAndReviewExitStateAfterClose(t *testing.T) {
 		now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 		clk := ports.NewFakeClock(now)
 		repo := &deckReviewStubRepo{insertedMessageID: 405}
-		svc := NewService(&deckReviewStubTx{}, Stores{DeckReviews: repo, DeckLifecycle: reviewVersionStub{state: domain.DeckState(c.state), round: c.round}}, nil, clk, domain.SecretKeyRing{})
-		ev := domain.DocumentEvent{Actor: domain.HumanEventActor("Louis"), Deck: true, DocumentID: 5, ThreadID: 10, Title: "Plan"}
 		deck := domain.Deck{ID: 5, IsOrigin: true, Nature: string(domain.DeckNatureDecide), State: c.state, Round: c.round}
+		svc, _ := newSendService(&deckReviewStubTx{}, repo, deck, clk)
+		ev := domain.DocumentEvent{Actor: domain.HumanEventActor("Louis"), Deck: true, DocumentID: 5, ThreadID: 10, Title: "Plan"}
 
-		if _, err := svc.SendDeckFeedback(context.Background(), 2, domain.ThreadSummary{ID: 10}, 10, deck, 7, "feedback", ev, domain.DeckAccessModeEdit); err != nil {
+		if _, _, err := svc.SendDeckFeedback(context.Background(), 2, stubSend(10, ev, nil)); err != nil {
 			t.Fatalf("%s: unexpected SendDeckFeedback error: %v", c.name, err)
 		}
 		if repo.sendState != c.want {
@@ -124,20 +129,10 @@ func TestSendDeckFeedbackAndFinalizeReviewExit(t *testing.T) {
 	clk := ports.NewFakeClock(now)
 	repo := &deckReviewStubRepo{insertedMessageID: 404}
 	tx := &deckReviewStubTx{}
-	svc := NewService(tx, Stores{DeckReviews: repo, DeckLifecycle: reviewVersionStub{}}, nil, clk, domain.SecretKeyRing{})
+	svc, _ := newSendService(tx, repo, domain.Deck{ID: 5, IsOrigin: true, Nature: string(domain.DeckNatureDecide)}, clk)
 	ev := domain.DocumentEvent{Actor: domain.HumanEventActor("Louis"), Deck: true, DocumentID: 5, ThreadID: 10, Title: "Plan"}
 
-	msgID, err := svc.SendDeckFeedback(
-		context.Background(),
-		2,
-		domain.ThreadSummary{ID: 10},
-		10,
-		domain.Deck{ID: 5, IsOrigin: true, Nature: string(domain.DeckNatureDecide)},
-		7,
-		"feedback",
-		ev,
-		domain.DeckAccessModeEdit,
-	)
+	_, msgID, err := svc.SendDeckFeedback(context.Background(), 2, stubSend(10, ev, nil))
 	if err != nil || msgID == nil || *msgID != 404 {
 		t.Fatalf("unexpected SendDeckFeedback result: msgID=%v err=%v", msgID, err)
 	}
@@ -179,11 +174,11 @@ func TestDeckFeedbackClosesTheRoundFromAnAttachedThread(t *testing.T) {
 		now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 		clk := ports.NewFakeClock(now)
 		repo := &deckReviewStubRepo{insertedMessageID: 405}
-		svc := NewService(&deckReviewStubTx{}, Stores{DeckReviews: repo, DeckLifecycle: reviewVersionStub{state: "ready", round: 2}}, nil, clk, domain.SecretKeyRing{})
+		deck := domain.Deck{ID: 5, ThreadID: 10, IsOrigin: c.isOrigin, AccessMode: c.effectiveMode, Nature: string(domain.DeckNatureDecide), State: "ready", Round: 2}
+		svc, _ := newSendService(&deckReviewStubTx{}, repo, deck, clk)
 		ev := domain.DocumentEvent{Actor: domain.HumanEventActor("Louis"), Deck: true, DocumentID: 5, ThreadID: 11, Title: "Plan"}
-		deck := domain.Deck{ID: 5, ThreadID: 10, IsOrigin: c.isOrigin, Nature: string(domain.DeckNatureDecide), State: "ready", Round: 2}
 
-		if _, err := svc.SendDeckFeedback(context.Background(), 2, domain.ThreadSummary{ID: 11}, 11, deck, 7, "feedback", ev, c.effectiveMode); err != nil {
+		if _, _, err := svc.SendDeckFeedback(context.Background(), 2, stubSend(11, ev, nil)); err != nil {
 			t.Fatalf("%s: unexpected SendDeckFeedback error: %v", c.name, err)
 		}
 		if repo.markedSend != c.wantClosed {
@@ -194,6 +189,10 @@ func TestDeckFeedbackClosesTheRoundFromAnAttachedThread(t *testing.T) {
 		}
 		if repo.insertedCalls != 1 {
 			t.Fatalf("%s: the answer is posted %d times, want once", c.name, repo.insertedCalls)
+		}
+
+		if got := len(repo.answeredBy) == 1 && repo.answeredBy[0] == 2; got != c.wantClosed {
+			t.Fatalf("%s: answer recorded for %v", c.name, repo.answeredBy)
 		}
 
 		exitRepo := &deckReviewStubRepo{}
@@ -236,9 +235,11 @@ func TestAnswerToAReplacedVersionLeavesTheNextOneAlone(t *testing.T) {
 		{domain.DeckStateReady, 2, false, "Version 2 has been delivered since"},
 	} {
 		repo := &deckReviewStubRepo{insertedMessageID: 1}
-		svc := NewService(&deckReviewStubTx{}, Stores{DeckReviews: repo, DeckLifecycle: reviewVersionStub{state: c.state, round: c.round}},
-			nil, ports.NewFakeClock(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)), domain.SecretKeyRing{})
-		if _, err := svc.SendDeckFeedback(context.Background(), 2, domain.ThreadSummary{ID: 10}, 10, sent, 7, "feedback", ev, domain.DeckAccessModeEdit); err != nil {
+		now := sent
+		now.State, now.Round = string(c.state), c.round
+		svc, _ := newSendService(&deckReviewStubTx{}, repo, now, ports.NewFakeClock(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)))
+		version := 1
+		if _, _, err := svc.SendDeckFeedback(context.Background(), 2, stubSend(10, ev, &version)); err != nil {
 			t.Fatalf("send: %v", err)
 		}
 		if _, _, err := svc.FinalizeDeckReviewExit(context.Background(), 2, domain.ThreadSummary{ID: 10}, sent, 7, "", ev, false, domain.DeckAccessModeEdit); err != nil {

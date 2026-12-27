@@ -47,7 +47,7 @@ func (s *Service) SetBlockStatus(ctx context.Context, actor domain.Actor, thread
 		if err != nil {
 			return mapBlockNotFound(err)
 		}
-		b, err := s.writeDeckVerdict(txCtx, threadID, blk.DeckID, BlockVerdictInput{BlockID: blockID, Status: statusPtr, Version: in.Version, Round: in.Round}, humanAgentID, now)
+		b, err := s.writeDeckVerdict(txCtx, threadID, blk.DeckID, BlockVerdictInput{BlockID: blockID, Status: statusPtr, Version: in.Version, Round: in.Round}, humanAgentID)
 		if err != nil {
 			return err
 		}
@@ -115,7 +115,7 @@ func (s *Service) SetBlockVerdicts(ctx context.Context, actor domain.Actor, thre
 			return err
 		}
 		for _, i := range order {
-			updated[i], err = s.writeDeckVerdict(txCtx, threadID, deck.ID, in[i], humanAgentID, now)
+			updated[i], err = s.writeDeckVerdict(txCtx, threadID, deck.ID, in[i], humanAgentID)
 			if err != nil {
 				return err
 			}
@@ -135,8 +135,8 @@ func (s *Service) SetBlockVerdicts(ctx context.Context, actor domain.Actor, thre
 
 // writeDeckVerdict checks one verdict and writes it on the version it names, within
 // the caller's transaction.
-func (s *Service) writeDeckVerdict(ctx context.Context, threadID, deckID int64, in BlockVerdictInput, humanAgentID int64, now time.Time) (domain.Block, error) {
-	v, err := s.stores.DeckLifecycle.LockDeckVersion(ctx, deckID)
+func (s *Service) writeDeckVerdict(ctx context.Context, threadID, deckID int64, in BlockVerdictInput, humanAgentID int64) (domain.Block, error) {
+	v, now, err := s.lockDeckThenClock(ctx, deckID)
 	if err != nil {
 		return domain.Block{}, err
 	}

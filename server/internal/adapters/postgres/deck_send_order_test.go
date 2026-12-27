@@ -58,10 +58,6 @@ func TestAnAnswerAndAnEditAtTheSameMomentLoseNothing(t *testing.T) {
 		if _, err := svc.RecordUIDeckVisit(ctx, userID, deck.ID, false, nil, now.Add(time.Second)); err != nil {
 			t.Fatalf("open: %v", err)
 		}
-		shown, err := repo.GetDeck(ctx, threadID, deck.ID, false)
-		if err != nil {
-			t.Fatalf("read the deck: %v", err)
-		}
 		round := 1
 		answer := func(ctx context.Context) error {
 			if _, err := svc.SetBlockStatus(ctx, reader, threadID, panel.ID, contentapp.SetBlockStatusInput{Status: &blue, Version: panel.Version, Round: &round}); err != nil {
@@ -71,8 +67,7 @@ func TestAnAnswerAndAnEditAtTheSameMomentLoseNothing(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			event := domain.DocumentEvent{Actor: domain.HumanEventActor("owner"), Deck: true, Feedback: true, DocumentID: deck.ID, ThreadID: threadID, Title: deck.Title, Round: round}
-			_, err = svc.SendDeckFeedback(ctx, userID, thread, threadID, shown, humans[0], "Sent", event, domain.DeckAccessModeEdit)
+			_, _, err = svc.SendDeckFeedback(ctx, userID, sendOf(reader, thread, deck.ID, humans[0], &round))
 			return err
 		}
 		edit := func(ctx context.Context) error {
