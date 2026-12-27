@@ -67,7 +67,7 @@
   padding-top: 6px; border-top: 1px dashed var(--line); font-size: 12.5px; color: var(--bad); }
 
 /* Hidden when interactive question form (.msg.attend) is mounted. */
-.msg.attend .msg-options-ro { display: none; }
+.msg.attend .msg-options-ro, .msg.attend .msg-stakes { display: none; }
 .msg-options-ro { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
 .msg-opt-ro {
   display: flex; align-items: baseline; gap: 7px;

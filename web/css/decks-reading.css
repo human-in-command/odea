@@ -300,8 +300,8 @@
 .fich-card .pfc-text { max-height: clamp(240px, 50dvh, 640px); overflow: auto; }
 .fich-card .pfc-text-pre { max-height: none; }
 .trv-file { position: relative; }
-.trv-file > .trv-st { position: absolute; top: 12px; right: 12px; }
-.trv-card .trv-file:has(> .trv-st) .pfc-t { padding-right: 92px; }
+.trv-file:has(> .trv-st) { display: flex; flex-direction: column; gap: 8px; }
+.trv-file > .trv-st { order: -1; align-self: flex-end; max-width: 100%; }
 .trv-card .pfc { border: 0; padding: 4px; background: none; }
 .trv-mos { display: grid; gap: 10px; margin: 6px 0 18px; }
 .trv-mos.n2 { grid-template-columns: 1fr 1fr; grid-auto-rows: 250px; }
