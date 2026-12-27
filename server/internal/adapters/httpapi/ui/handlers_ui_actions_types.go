@@ -34,6 +34,7 @@ type HandoffBatchResult struct {
 	OK        bool                `json:"ok"`
 	Status    int                 `json:"status,omitempty"`
 	Reason    string              `json:"reason,omitempty"`
+	Line      string              `json:"line,omitempty"`
 	HandoffID *int64              `json:"handoff_id,omitempty"`
 	State     domain.HandoffState `json:"state,omitempty"`
 }

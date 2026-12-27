@@ -47,3 +47,21 @@ func buildSuccessorInstruction(
 		FallbackCredit: fallbackCredit,
 	})
 }
+
+func buildEmergencySuccessorInstruction(
+	loaded shared.HandoffContext,
+	sess domain.SessionDetail,
+	requesterLabel string,
+	choice *domain.HandoffChoice,
+	cause domain.UnavailableCause,
+	automatic bool,
+) string {
+	return loaded.Instruction(domain.HandoffInstructionInput{
+		Requester:      requesterLabel,
+		Automatic:      automatic,
+		OldSession:     sessionDisplayLabel(sess),
+		EmergencyCause: cause,
+		Choice:         choice,
+		FallbackCredit: true,
+	})
+}

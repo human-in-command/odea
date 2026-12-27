@@ -67,8 +67,11 @@ const listWarmHibernateCandidatesSQL = `
 		           WHERE h.session_id = s.id AND h.state IN ('handoff_note', 'launch', 'hibernated')
 		       ) AS has_active_handoff,
 		       EXISTS (
-		           SELECT 1 FROM handoffs h
-		           WHERE h.session_id = s.id AND h.state = 'done'
+		           SELECT 1 FROM handoffs hd
+		           JOIN sessions succ ON succ.id = hd.successor_session_id
+		           WHERE hd.session_id = s.id
+		             AND hd.state = 'done'
+		             AND succ.ended_at IS NULL
 		       ) AS already_relayed,
 		       EXISTS (
 		           SELECT 1 FROM actions act

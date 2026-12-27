@@ -164,3 +164,22 @@ func HandoffNoteDepositedContent(predecessor string, hibernated bool) string {
 func HandoffLaunchRequestedContent(predecessor string) string {
 	return fmt.Sprintf("handoff: successor launched for %s", predecessor)
 }
+
+func HandoffRequestLine(handoff Handoff) string {
+	if handoff.State == HandoffStateLaunch {
+		var params struct {
+			FallbackCredit bool `json:"fallback_credit"`
+		}
+		if len(handoff.Parameters) > 0 {
+			_ = json.Unmarshal(handoff.Parameters, &params)
+		}
+		if params.FallbackCredit {
+			return "paused on credit — successor launch queued immediately without a handoff note"
+		}
+		return "successor launch queued"
+	}
+	if handoff.DueAt != nil {
+		return "writing its handoff note (before " + handoff.DueAt.UTC().Format("15:04 UTC") + ")"
+	}
+	return "handoff requested"
+}

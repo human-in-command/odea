@@ -9180,6 +9180,7 @@ export interface UiHandoffBatchResult {
   ok: boolean;
   status?: number;
   reason?: string;
+  line?: string;
   handoff_id?: number;
   state?: Apiv3HandoffState;
 }

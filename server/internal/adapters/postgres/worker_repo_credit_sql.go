@@ -32,7 +32,10 @@ const listOpenCreditSessionsSQL = `
 		       h.id, COALESCE(h.state, ''),
 		       EXISTS (
 		           SELECT 1 FROM handoffs hd
-		           WHERE hd.session_id = s.id AND hd.state = 'done'
+		           JOIN sessions succ ON succ.id = hd.successor_session_id
+		           WHERE hd.session_id = s.id
+		             AND hd.state = 'done'
+		             AND succ.ended_at IS NULL
 		       ),
 		       s.id IN (SELECT id FROM switched),
 		       EXISTS (

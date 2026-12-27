@@ -11,7 +11,7 @@
 
 /**
  * @typedef {import('../../../tests/front/types/api.generated.js').SessionUiSessionHandoff & {
- *   successor?: {name?: string}|null, triggered_context?: number|null, triggered_threshold?: number|null}} SessionHandoff
+ *   successor?: {name?: string, ended_at?: string|null}|null, triggered_context?: number|null, triggered_threshold?: number|null}} SessionHandoff
  */
 
 /**

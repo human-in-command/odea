@@ -81,12 +81,7 @@ func (h *Handler) handleRequestHandoff(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	line := "handoff requested"
-	if handoff.DueAt != nil {
-		line = "writing its handoff note (before " + handoff.DueAt.UTC().Format("15:04 UTC") + ")"
-	} else if handoff.State == domain.HandoffStateLaunch {
-		line = "successor launch queued"
-	}
+	line := domain.HandoffRequestLine(handoff)
 	fallback := orchestrationapp.HandoffLevelFallback(handoff)
 	if fallback != nil {
 		line += "\n" + fallback.Line()

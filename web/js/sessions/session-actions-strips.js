@@ -17,7 +17,7 @@ import { EFFORT_MAX, sortThreadsByRepo, modelCatalog, effortField } from '../mac
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { renderText } from '../messages/messages.js';
 import { handoffBodyUI, handoffEffect, shortHandoffEffect, batchHandoffEffect, sessionHandoffOffers,
-  handoffBatch, handoffResult, handoffNoteThreadsText } from './handoff-pure.js';
+  handoffBatch, handoffResult, handoffNoteThreadsText, isCreditPausedSession } from './handoff-pure.js';
 import { addableThreads, oneToOneThread, refSession } from './session-actions-pure.js';
 import { forgetSessions, strip } from './session-actions-core.js';
 import { exhaustedRefusal } from '../participants/participant-picker-pure.js';
@@ -215,13 +215,15 @@ export function handoffStrip(s, o) {
  */
 export function batchHandoffStrip(sessions, o) {
   const batch = handoffBatch(sessions);
+  const pausedCount = batch.parties.filter(isCreditPausedSession).length;
+  const noteWait = pausedCount === batch.parties.length ? '' : tp('gs.no_change_for_it');
   const lines = [
     ...batch.parties.map((s) => ({ name: doSessionName(s), effect: shortHandoffEffect(s), mode: 'process' })),
     ...batch.exclues.map((x) => ({ name: doSessionName(x.s), effect: tp('gs.excluded', { raison: x.raison }), mode: 'none' })),
   ];
   return strip({
     titre: tp('gs.handoff_n_title', { n: batch.parties.length, sessions: tn('rev.n_sessions', batch.parties.length) }),
-    texte: batchHandoffEffect(batch.parties.length) + tp('gs.no_change_for_it'),
+    texte: batchHandoffEffect(batch.parties.length, pausedCount) + noteWait,
     lines, sober: true, disabled: batch.desactive,
     bouton: tp('gs.handoff_n_btn', { n: batch.parties.length }),
     envoyer: async () => {

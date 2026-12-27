@@ -9,7 +9,7 @@
  * @property {number} id
  * @property {string} state
  * @property {boolean} [has_note]
- * @property {{name?: string}|null} [successor]
+ * @property {{name?: string, ended_at?: string|null}|null} [successor]
  * @property {{name?: string}|null} [previous]
  * @property {{state?: string}|null} [feedback]
  * @property {string} [end_mode]
@@ -27,7 +27,7 @@
  * @typedef {object} AbandonedHandoff
  * @property {string} state
  * @property {string|null} [reason]
- * @property {{name?: string}|null} [successor]
+ * @property {{name?: string, ended_at?: string|null}|null} [successor]
  * @property {{name?: string}|null} [previous]
  * @property {string|null} [done_at]
  * @property {string|null} [abandoned_at]
@@ -86,7 +86,18 @@ export function showsHandingOverBadge(s) {
 }
 
 /** @param {HandoffRef|null|undefined} r @returns {r is HandoffRef} */
-function marked(r) { return !!(r && r.state === 'done'); }
+function marked(r) { return !!(r && r.state === 'done' && !(r.successor && r.successor.ended_at)); }
+
+/**
+ * @param {SessionLine|null|undefined} s
+ * @returns {boolean}
+ */
+export function isCreditPausedSession(s) {
+  if (!s || typeof s !== 'object') return false;
+  if (s.delivery_blocked === 'turn') return true;
+  const reason = s.answer && s.answer.reason;
+  return s.state === 'will_not_answer' && (reason === 'subscription_paused' || reason === 'subscription_suspended');
+}
 
 /**
  * @param {SessionLine|null|undefined} s
@@ -182,7 +193,8 @@ export function handoffEffect(s, choice = null) {
   const details = [toolName];
   if (choice && choice.modele) details.push(tp('ev.model_of', { modele: choice.modele === '__outil__' ? tp('ev.tool_default_short') : choice.modele }));
   if (choice && choice.effort) details.push(tp('ev.effort_of', { effort: choice.effort }));
-  return tp('rl.effect', { machine: s.machine || '?', details: details.join(', '), apres: after });
+  const key = isCreditPausedSession(s) ? 'rl.effect_paused' : 'rl.effect';
+  return tp(key, { machine: s.machine || '?', details: details.join(', '), apres: after });
 }
 
 /** @param {string|null|undefined} p @returns {string} */
@@ -316,8 +328,18 @@ export function handoffBatch(chosenOnes, max = HANDOFF_BATCH_MAX) {
   };
 }
 
-/** @param {number} n @returns {string} */
-export function batchHandoffEffect(n) {
+/**
+ * @param {number} n
+ * @param {number} [pausedCount]
+ * @returns {string}
+ */
+export function batchHandoffEffect(n, pausedCount = 0) {
+  if (pausedCount > 0 && pausedCount >= n) {
+    return n > 1 ? tp('rl.lot_effect_paused_many', { n }) : tp('rl.lot_effect_paused_one');
+  }
+  if (pausedCount > 0) {
+    return tp('rl.lot_effect_mixed', { n, paused: pausedCount });
+  }
   return n > 1 ? tp('rl.lot_effect_many', { n }) : tp('rl.lot_effect_one', { n });
 }
 
@@ -327,9 +349,10 @@ export function batchHandoffEffect(n) {
  */
 export function shortHandoffEffect(s) {
   const f = /** @type {{mode?: string, via?: string, reason?: string}} */ ((s && s.end) || {});
-  if (f.mode === 'process' && f.via === 'launch') return tp('rl.court_ended');
-  if (f.mode === 'odea_only') return tp('rl.court_closed');
-  return tp('rl.court_marked');
+  const paused = isCreditPausedSession(s);
+  if (f.mode === 'process' && f.via === 'launch') return tp(paused ? 'rl.court_paused_ended' : 'rl.court_ended');
+  if (f.mode === 'odea_only') return tp(paused ? 'rl.court_paused_closed' : 'rl.court_closed');
+  return tp(paused ? 'rl.court_paused_marked' : 'rl.court_marked');
 }
 
 /**
