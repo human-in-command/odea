@@ -38,6 +38,8 @@ function dismissResolved(qEl) {
   ptState.callbacks.ptWithdrawnHere(rid);
   ptEraseDraft(rid);
   updateForYouBadge(ptRemaining());
+  const card = qEl.closest('.msg');
+  if (card) card.classList.remove('attend');
   qEl.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.resolved_q') }));
 }
 
@@ -48,6 +50,9 @@ function dismissResolved(qEl) {
 function veilResolved(qEl) {
   if (!qEl || qEl.classList.contains('pt-resolved')) return;
   qEl.classList.add('pt-resolved');
+  const card = qEl.closest('.msg');
+  if (card) card.classList.remove('attend');
+  window.dispatchEvent?.(new CustomEvent('odea:pourtoi'));
   for (const sel of ['.pt-qopts', '.pt-reply', '.pt-close-note', '.pt-qhead .pt-relance',
     '.pt-qhead .pt-close', '.pt-qstat']) {
     const el = $(sel, qEl);
@@ -230,6 +235,8 @@ export function ptQuestion(q, settings = {}) {
         ptState.callbacks.ptWithdrawnHere(rid);
         ptEraseDraft(rid);
         updateForYouBadge(ptRemaining());
+        const card = block.closest('.msg');
+        if (card) card.classList.remove('attend');
         block.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.resolved_q') }));
         return;
       }
@@ -243,6 +250,8 @@ export function ptQuestion(q, settings = {}) {
     });
     ptEraseDraft(rid);
     updateForYouBadge(ptRemaining());
+    const card = block.closest('.msg');
+    if (card) card.classList.remove('attend');
     block.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.closed_q') }));
   }
 
