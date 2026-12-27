@@ -1,5 +1,5 @@
 
-import { $, $$, api, call, h, inResumption, navigate, reopenApi } from './core/core.js';
+import { $, $$, api, call, h, inResumption, navigate, reopenApi, replayUncoveredStreamChanges } from './core/core.js';
 import { loadCatalog } from './core/catalog.js';
 import { appEl, busy, current, isPlatformAdmin, POLL_MS, setBadge,
   setCurrent, setCurrentUser, setDocRef, setPlatformAdmin, setThreadId, threadId } from './shell/state.js';
@@ -252,19 +252,25 @@ function stopPolling() {
   unregisterPoll('for-you');
 }
 
+const RESUME_COVERED_KEYS = ['pourtoi', 'fil', 'liste', 'sessions', 'consommation', 'reseau'];
+
 function backFromDowntime() {
-  // A closed stream (sleeping tab) or a missed frame is caught up from here (#2544).
+  // A closed stream (sleeping tab) or a missed frame is caught up from here (#2544, #2708).
   startSse();
   refreshForYou();
   refreshPlans();
   const view = currentView();
-  if (!view) return;
+  if (!view) {
+    replayUncoveredStreamChanges(RESUME_COVERED_KEYS);
+    return;
+  }
   const { openThread, screen } = resumeTargets(view);
   if (openThread) followThread();
   if (screen && !busy($('#view-' + view))) {
     refreshBadge();
     loadScreen(view, false);
   }
+  replayUncoveredStreamChanges(RESUME_COVERED_KEYS);
 }
 
 window.addEventListener('odea:reprise', () => {

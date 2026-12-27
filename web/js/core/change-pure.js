@@ -52,6 +52,7 @@
  * @property {number} [minGapMs]
  * @property {() => number} [now]
  * @property {(fn: () => void, ms: number) => unknown} [setTimer]
+ * @property {(id: unknown) => void} [clearTimer]
  * @property {(scope: ChangeScope|null|undefined) => boolean} [isUrgent]
  * @property {() => boolean} [deferred]
  */
@@ -225,14 +226,63 @@ export function rereadDecision({ last, now, inFlight, minGapMs = REREAD_MIN_GAP_
   return { run: true, delayMs: 0 };
 }
 
-/** @param {RereadGateOptions} input @returns {{request: (s: ChangeScope|null|undefined) => Promise<void>|undefined}} */
+/** @param {ChangeScope|null|undefined} scope @param {boolean} hidden @returns {boolean} */
+export function shouldDeferStreamChange(scope, hidden) {
+  return Boolean(hidden && scope && scope.stream);
+}
+
+/** @returns {{ recordIfDeferred: (key: string, scope: ChangeScope|null|undefined, hidden: boolean) => boolean, consumeDeferred: (coveredKeys?: Iterable<string>) => string[], hasDeferred: () => boolean, clear: () => void }} */
+export function createHiddenStreamTracker() {
+  /** @type {Set<string>} */
+  const deferredKeys = new Set();
+
+  /** @param {string} key @param {ChangeScope|null|undefined} scope @param {boolean} hidden @returns {boolean} */
+  function recordIfDeferred(key, scope, hidden) {
+    if (!shouldDeferStreamChange(scope, hidden)) return false;
+    deferredKeys.add(key);
+    return true;
+  }
+
+  /** @param {Iterable<string>} [coveredKeys] @returns {string[]} */
+  function consumeDeferred(coveredKeys = []) {
+    const covered = new Set(coveredKeys);
+    const uncovered = [...deferredKeys].filter((k) => !covered.has(k));
+    deferredKeys.clear();
+    return uncovered;
+  }
+
+  function hasDeferred() {
+    return deferredKeys.size > 0;
+  }
+
+  function clear() {
+    deferredKeys.clear();
+  }
+
+  return { recordIfDeferred, consumeDeferred, hasDeferred, clear };
+}
+
+/** @param {RereadGateOptions} input @returns {{ request: (s: ChangeScope|null|undefined) => Promise<void>|undefined, noteExternalRun: () => void, hasDeferred: () => boolean }} */
 export function createRereadGate({ run, minGapMs = REREAD_MIN_GAP_MS, now = () => Date.now(),
-  setTimer = (fn, ms) => setTimeout(fn, ms), isUrgent = () => false, deferred = () => false }) {
+  setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = (id) => clearTimeout(/** @type {any} */ (id)),
+  isUrgent = () => false, deferred = () => false }) {
   /** @type {number|null} */
   let last = null;
   let inFlight = false;
   let waiting = false;
+  /** @type {unknown} */
+  let timerId = null;
+  let deferredPending = false;
+  function cancelTimer() {
+    if (timerId !== null) {
+      clearTimer(timerId);
+      timerId = null;
+    }
+    waiting = false;
+  }
   async function start() {
+    cancelTimer();
+    deferredPending = false;
     last = now();
     inFlight = true;
     try { await run(); } finally { inFlight = false; }
@@ -240,16 +290,28 @@ export function createRereadGate({ run, minGapMs = REREAD_MIN_GAP_MS, now = () =
   /** @param {ChangeScope|null|undefined} scope */
   function request(scope) {
     if (!(scope && scope.stream)) return start();
-    // A deferred gate (hidden tab) reads nothing and keeps the scope pending (#2544).
-    if (deferred()) return undefined;
+    // A deferred gate (hidden tab) reads nothing and keeps the pending flag (#2544, #2708).
+    if (deferred()) {
+      cancelTimer();
+      deferredPending = true;
+      return undefined;
+    }
     // An urgent scope (a new message on the open thread) skips the storm gap (#2544);
     // a read in flight still blocks so requests never run concurrently.
     const d = rereadDecision({ last, now: now(), inFlight, minGapMs: isUrgent(scope) ? 0 : minGapMs });
     if (d.run) return start();
     if (waiting) return undefined;
     waiting = true;
-    setTimer(() => { waiting = false; request(scope); }, d.delayMs);
+    timerId = setTimer(() => { timerId = null; waiting = false; request(scope); }, d.delayMs);
     return undefined;
   }
-  return { request };
+  function noteExternalRun() {
+    cancelTimer();
+    deferredPending = false;
+    last = now();
+  }
+  function hasDeferred() {
+    return deferredPending;
+  }
+  return { request, noteExternalRun, hasDeferred };
 }

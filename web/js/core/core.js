@@ -3,7 +3,7 @@ import { h } from './core-dom.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { shouldRenavigateSamePath } from './anchor-pure.js';
 import { appEl, current, docRef, showLock, threadId } from '../shell/state.js';
-import { mergeScopes, actionScope, affectedViews } from './change-pure.js';
+import { mergeScopes, actionScope, affectedViews, createHiddenStreamTracker } from './change-pure.js';
 import { probeDelay, actionFailure, unavailable, bannerText } from './reconnect-pure.js';
 import { createReader, formatApiError, recordServerClock } from './core-pure.js';
 import { briefLabel, modelPill } from '../participants/model-pure.js';
@@ -268,19 +268,36 @@ export function signal(p) {
   }, SIGNAL_MS);
 }
 
+const hiddenStream = createHiddenStreamTracker();
+/** @type {Map<string, (scope: import('./change-pure.js').ChangeScope) => unknown>} */
+const actionListeners = new Map();
+
 /**
  * @param {string} key
  * @param {(scope: import('./change-pure.js').ChangeScope) => unknown} reread
  */
 export function afterAction(key, reread) {
+  actionListeners.set(key, reread);
   window.addEventListener('odea:change', (ev) => {
     if (appEl.hidden) return;
+    const detail = /** @type {import('./change-pure.js').ChangeScope | null | undefined} */ (
+      /** @type {CustomEvent} */ (ev).detail);
     // state.js keeps current/threadId/docRef untyped in shell.
     const ref = /** @type {{ fil?: number | null } | null} */ (docRef);
     const ctx = { vue: /** @type {string | null} */ (current),
       filOuvert: /** @type {number | null} */ (threadId), docFil: ref ? ref.fil ?? null : null };
-    if (affectedViews(/** @type {CustomEvent} */ (ev).detail, ctx).has(key)) reread(/** @type {CustomEvent} */ (ev).detail);
+    if (!affectedViews(detail, ctx).has(key)) return;
+    if (hiddenStream.recordIfDeferred(key, detail, document.hidden)) return;
+    reread(/** @type {import('./change-pure.js').ChangeScope} */ (detail));
   });
+}
+
+/** @param {Iterable<string>} coveredKeys */
+export function replayUncoveredStreamChanges(coveredKeys) {
+  for (const key of hiddenStream.consumeDeferred(coveredKeys)) {
+    const reread = actionListeners.get(key);
+    if (reread) reread({ threads: false, pourtoi: false, sessions: false, network: false, thread: null, stream: true });
+  }
 }
 
 /**
