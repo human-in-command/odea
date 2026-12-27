@@ -36,7 +36,7 @@ const view = {
   stage: /** @type {HTMLElement | null} */ (null), peeks: /** @type {HTMLElement | null} */ (null),
   head: /** @type {HTMLElement | null} */ (null), historyBox: /** @type {HTMLElement | null} */ (null),
   histBtn: /** @type {HTMLButtonElement | null} */ (null), presentBtn: /** @type {HTMLButtonElement | null} */ (null),
-  reading: false, again: false, epoch: 0, leaving: false, moving: false, navDir: /** @type {-1 | 0 | 1} */ (0),
+  reading: false, again: false, epoch: 0, leaving: false, stale: false, moving: false, navDir: /** @type {-1 | 0 | 1} */ (0),
   leaveTimer: /** @type {ReturnType<typeof setTimeout> | null} */ (null),
   peeksSig: '', historySig: '', endSig: '', waitingSig: '',
   failed: /** @type {Parameters<typeof import('../core/core.js').errorBox>[0] | null} */ (null),
@@ -115,7 +115,7 @@ export function forgetFrieze() {
   Object.assign(view, {
     epoch: view.epoch + 1, history: NO_HISTORY, rows: [], pending: [], track: [], selected: null, openedHistory: null,
     mode: 'decisions', project: null, stage: null, peeks: null, head: null, historyBox: null, histBtn: null,
-    presentBtn: null, peeksSig: '', historySig: '', endSig: '', waitingSig: '', failed: null, leaving: false, navDir: 0,
+    presentBtn: null, peeksSig: '', historySig: '', endSig: '', waitingSig: '', failed: null, leaving: false, stale: false, moving: false, navDir: 0,
   });
   permissions.reset();
 }
@@ -181,7 +181,7 @@ function ensureSelected() {
 export const deferLeave = (wait, after) => {
   clearLeaveTimer();
   view.leaving = true;
-  view.leaveTimer = setTimeout(() => { view.leaving = false; view.leaveTimer = null; after(); }, wait);
+  view.leaveTimer = setTimeout(() => { clearLeaveTimer(); after(); if (view.stale && stageConnected()) update(); }, wait);
 };
 
 /** @param {import('./for-you-sections-pure.js').Question | null} q @param {import('./for-you-shared.js').QuestionSettlement | null} [settlement] */
@@ -232,11 +232,9 @@ function ensureTools() {
 function syncHeroTools(mode) {
   const { presentBtn, histBtn } = ensureTools();
   syncToolsUI({
-    posEl: $('#view-pourtoi .p2-queue-pos'), presentBtn, histBtn, mode,
-    openedHistory: view.openedHistory,
-    pos: carouselPosition(view.pending, view.selected),
+    posEl: $('#view-pourtoi .p2-queue-pos'), presentBtn, histBtn, mode, openedHistory: view.openedHistory,
+    pos: carouselPosition(view.pending, view.selected), pendingCount: view.pending.length,
     inPending: mode === 'decisions' && !view.openedHistory && view.pending.some((r) => r.key === view.selected),
-    pendingCount: view.pending.length,
     bounds: carouselBounds(view.track, view.selected),
   });
 }
@@ -279,8 +277,7 @@ function renderHistory(mode) {
     pendingCount: view.pending.length, laterIds, doneCount: ptState.done.size, histRows,
     hasMore: !!view.history.next, reading: view.reading,
     onResumeLater: () => {
-      view.mode = 'decisions';
-      view.openedHistory = null;
+      view.mode = 'decisions'; view.openedHistory = null;
       const zone = $('#view-pourtoi .pt-stack');
       if (zone) drawCard(zone);
       update();
@@ -392,27 +389,32 @@ function showSelected(mode) {
   for (const old of stage.querySelectorAll(':scope > .p2-end-card')) old.remove();
   view.endSig = '';
   const shown = /** @type {HTMLElement | null} */ ($('.pt-card.above', zone));
-  if ((row.kind === 'waiting' || row.kind === 'later') && row.rid != null
-    && (ptState.current !== row.rid || Number(shown?.dataset.rid) !== row.rid)
-    && ptState.order.includes(row.rid)) {
+  if (row.rid != null && (row.kind === 'waiting' || (row.kind === 'later' && ptState.order.includes(row.rid)))
+    && (ptState.current !== row.rid || Number(shown?.dataset.rid) !== row.rid)) {
     ptState.current = row.rid;
-    drawCard(zone);
-    if (/** @type {unknown} */ (ptState.callbacks.stackDrawn) && !view.moving && !view.leaving) return;
+    const wasMoving = view.moving;
+    view.moving = true;
+    try { drawCard(zone); } finally { view.moving = wasMoving; }
   }
   if (section) syncSysNav(section, carouselBounds(view.track, row.key), view.track.length, move);
   const payload = selectedPastPayload(row, view.history, ptState.data?.questions || []);
   syncPastSlot(stage, zone, row, payload);
   const permission = permissions.show(stage, zone, row);
-  zone.hidden = !!payload || permission || !!section;
+  zone.hidden = !!payload || permission || !!section || row.kind === 'system';
   drawOpen(row);
 }
 
-function update() {
-  if (view.leaving) return;
-  permissions.watch(view.pending.find((r) => r.key === view.selected), buildRows);
+function syncTrack() {
   view.rows = shownRows();
   view.pending = carouselPendingRows(view.rows);
   view.track = carouselTrackRows(view.rows);
+}
+
+function update() {
+  if (view.leaving) { view.stale = true; return; }
+  view.stale = false;
+  permissions.watch(view.pending.find((r) => r.key === view.selected), buildRows);
+  syncTrack();
   ensureSelected();
   const mode = activeMode();
   view.stage?.parentElement?.parentElement?.classList.toggle('pt-bare', !view.pending.length);
@@ -451,9 +453,14 @@ export function followingRow(rid) {
 export function leaveFor(key, wait = 0) {
   clearLeaveTimer();
   view.leaving = true;
-  const go = () => { view.leaving = false; view.leaveTimer = null; openRow(key); ptState.callbacks.ptUpdateOnPlace?.(); };
-  if (wait) view.leaveTimer = setTimeout(go, wait);
-  else go();
+  const go = () => {
+    clearLeaveTimer(); syncTrack();
+    const hasKey = view.track.some((r) => r.key === key) || view.rows.some((r) => r.key === key);
+    if (hasKey) openRow(key);
+    if (view.stale || !view.track.some((r) => r.key === view.selected)) update();
+    ptState.callbacks.ptUpdateOnPlace?.();
+  };
+  if (wait) view.leaveTimer = setTimeout(go, wait); else go();
 }
 
 /** @param {string} key @param {-1 | 0 | 1} [dir] */
@@ -475,21 +482,14 @@ export function openRow(key, dir = 0) {
   }
   const fromIdx = view.track.findIndex((r) => r.key === view.selected);
   const toIdx = view.track.findIndex((r) => r.key === row.key);
-  view.navDir = dir || (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx ? (toIdx < fromIdx ? -1 : 1) : 0);
+  view.navDir = dir || (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx ? (toIdx < fromIdx ? -1 : 1) : view.navDir);
   view.moving = true;
   try {
-    view.mode = 'decisions';
-    view.openedHistory = null;
-    view.selected = row.key;
+    view.mode = 'decisions'; view.openedHistory = null; view.selected = row.key;
     const zone = $('#view-pourtoi .pt-stack');
-    if (row.rid != null && zone && row.kind === 'waiting') {
-      ptState.current = row.rid;
-      drawCard(zone);
-    }
+    if (row.rid != null && zone && row.kind === 'waiting') { ptState.current = row.rid; drawCard(zone); }
     update();
-  } finally {
-    view.moving = false;
-  }
+  } finally { view.moving = false; }
 }
 
 function followTop() {
@@ -546,9 +546,10 @@ export function mountFrieze(layout, arriving = false) {
   const main = $('.pt-main', layout);
   const zone = main && $('.pt-stack', main);
   if (!main || !zone) return;
+  clearLeaveTimer();
+  view.stale = false;
   if (arriving && !hasCardDraft()) {
-    view.mode = 'decisions';
-    view.openedHistory = null;
+    view.mode = 'decisions'; view.openedHistory = null;
     const open = view.pending.find((r) => r.key === view.selected);
     if (!open || view.rows.some((r) => r.urgent && r !== open)) view.selected = null;
   }
@@ -561,14 +562,10 @@ export function mountFrieze(layout, arriving = false) {
     if (stage.parentElement !== main) zone.before(head, stage, historyBox);
     stage.replaceChildren(peeks, zone);
     bindCarouselGestures(stage, move);
-    peeks.replaceChildren();
-    historyBox.replaceChildren();
-    historyBox.hidden = true;
+    peeks.replaceChildren(); historyBox.replaceChildren(); historyBox.hidden = true;
   }
   if (arriving) view.selected = waitingKey(view.rows, view.selected);
-  view.peeksSig = '';
-  view.historySig = '';
-  view.endSig = '';
+  view.peeksSig = view.historySig = view.endSig = '';
   showFailure();
   update();
   view.waitingSig = waitingSignature();

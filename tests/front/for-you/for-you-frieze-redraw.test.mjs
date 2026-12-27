@@ -16,11 +16,15 @@ globalThis.fetch = async () => new Response('{"items":[],"entries":[]}', { statu
 
 const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
 const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
-const { mountFrieze, refreshFrieze, forgetFrieze, openRow, move } = await import('../../../web/js/for-you/for-you-frieze.js');
+const { mountFrieze, refreshFrieze, forgetFrieze, openRow, move, leaveFor, settleQuestion } = await import('../../../web/js/for-you/for-you-frieze.js');
 ptState.callbacks.ptQuestion = ptQuestion;
 
 function makeMount() {
   const view = dom.makeEl('div');
+  const proto = Object.getPrototypeOf(view);
+  if (!Object.getOwnPropertyDescriptor(proto, 'firstChild')) {
+    Object.defineProperty(proto, 'firstChild', { get() { return this.children[0] || null; }, configurable: true });
+  }
   view.id = 'view-pourtoi';
   view.className = 'on';
   const layout = dom.makeEl('div');
@@ -323,5 +327,83 @@ test('attachAuxNav preserves .pt-fr-open on pastCard and pastEntryCard (deck) in
     for (const [k, v] of Object.entries(saved)) {
       if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
     }
+  }
+});
+
+test('regression #2714: showSelected unhides zone after permission/past even when stackDrawn is guarded and ptState.order was stale', () => {
+  const q = (id) => ({ request_id: id, thread_id: 1, thread_subject: `Fil ${id}`, author_handle: 'a@b', content: `Question ${id}?`, created_at: `2026-12-25T10:${String(id).padStart(2, '0')}:00Z` });
+  const permission = { id: 7, type: 'permission_request', tool: 'Bash', command: 'ls', options: ['allow', 'deny'] };
+  const savedStackDrawn = ptState.callbacks.stackDrawn;
+  try {
+    const { layout, main, zone, pos } = makeMount();
+    ptState.data = { questions: [], decks: [], permissions: [permission] };
+    ptState.order = [];
+    ptState.current = null;
+    mountFrieze(layout, true);
+    main.querySelector('.p2-carousel-stage').isConnected = true;
+    assert.equal(zone.hidden, true, 'permission card hides question stack');
+    assert.ok(main.querySelector('.pt-fr-perm'));
+
+    ptState.permSettled.add('perm-7');
+    ptState.callbacks.stackDrawn = () => {};
+    ptState.data = { questions: [q(42)], decks: [], permissions: [] };
+    ptState.order = [];
+    ptState.current = null;
+    refreshFrieze();
+
+    assert.equal(zone.hidden, false, 'waiting question unhides .pt-stack');
+    assert.equal(main.querySelector('.pt-fr-perm'), null, 'stale permission card is cleared');
+    assert.equal(pos.textContent, '1 / 1');
+    const card = zone.querySelector('.pt-card.above.p2-card');
+    assert.ok(card && card.dataset.rid === '42', 'renders and dresses waiting question');
+  } finally {
+    ptState.permSettled.clear();
+    ptState.callbacks.stackDrawn = savedStackDrawn;
+    forgetFrieze();
+    ptState.data = null;
+    ptState.order = [];
+    ptState.current = null;
+  }
+});
+
+test('regression #2714: leaveFor flushes stale updates when target vanishes during 450ms and mountFrieze clears leaving', async () => {
+  const q = (id) => ({ request_id: id, thread_id: 1, thread_subject: `Fil ${id}`, author_handle: 'a@b', content: `Question ${id}?`, created_at: `2026-12-25T10:0${id}:00Z` });
+  try {
+    const { layout, main, zone, pos } = makeMount();
+    ptState.data = { questions: [q(1), q(2)], decks: [] };
+    ptState.order = [2, 1];
+    ptState.current = 1;
+    mountFrieze(layout, true);
+    const stage = main.querySelector('.p2-carousel-stage');
+    stage.isConnected = true;
+
+    ptState.data = { questions: [q(2)], decks: [] };
+    settleQuestion(q(1), { answer_options: [0], answered_at: '2026-12-25T10:05:00Z' });
+    leaveFor('q2', 20);
+
+    ptState.data = { questions: [q(3)], decks: [] };
+    refreshFrieze();
+    await new Promise((r) => setTimeout(r, 35));
+
+    assert.equal(stage.hidden, false);
+    assert.equal(zone.hidden, false);
+    assert.equal(pos.textContent, '1 / 1');
+    const card = zone.querySelector('.pt-card.above.p2-card');
+    assert.ok(card, 'expected .pt-card.above.p2-card');
+    assert.equal(card.dataset.rid, '3', 'falls back to remaining question when leave target disappeared');
+
+    leaveFor('q3', 60);
+    ptState.data = { questions: [q(4)], decks: [] };
+    ptState.order = [4];
+    ptState.current = 4;
+    mountFrieze(layout, true);
+    assert.equal(pos.textContent, '1 / 1');
+    const remounted = zone.querySelector('.pt-card.above.p2-card');
+    assert.ok(remounted && remounted.dataset.rid === '4', 'mountFrieze clears pending leaving timer');
+  } finally {
+    forgetFrieze();
+    ptState.data = null;
+    ptState.order = [];
+    ptState.current = null;
   }
 });
