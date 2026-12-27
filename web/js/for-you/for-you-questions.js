@@ -11,7 +11,7 @@ import { t } from '../i18n/i18n.js';
 import { stickAfterThreadResponse, pendingQuestionBelow } from '../threads/question-bubble-pure.js';
 import {
   ptState, ptReadDraft, ptEraseDraft, ptSave, ptKey, ptRemaining, updateForYouBadge,
-  ageQuestion, authorHeader, authorSmall, doQuestionAuthor, questionAuthor,
+  ageQuestion, authorHeader, authorSmall, doQuestionAuthor, questionAuthor, closeNoteOf,
 } from './for-you-shared.js';
 
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
@@ -53,7 +53,7 @@ function veilResolved(qEl) {
   const card = qEl.closest('.msg');
   if (card) card.classList.remove('attend');
   window.dispatchEvent?.(new CustomEvent('odea:pourtoi'));
-  for (const sel of ['.pt-qopts', '.pt-reply', '.pt-close-note', '.pt-qhead .pt-relance',
+  for (const sel of ['.pt-qopts', '.pt-reply', '.pt-close-row', '.pt-qhead .pt-relance',
     '.pt-qhead .pt-close', '.pt-qstat']) {
     const el = $(sel, qEl);
     if (el) el.remove();
@@ -172,6 +172,96 @@ function ptStakes(q, inThread = false) {
 }
 
 /**
+ * @param {number} rid
+ * @param {() => HTMLElement} cardOf
+ * @param {HTMLElement} qstat
+ * @returns {{row: HTMLElement, close: () => Promise<void>}}
+ */
+function closingRow(rid, cardOf, qstat) {
+  const note = closeNoteOf(rid);
+  const closeNote = h('input', { type: 'text', class: 'pt-close-note', autocomplete: 'off',
+    placeholder: tp('pt.close_note_ph'), 'aria-label': tp('pt.close_note_ph'),
+    maxlength: '200' });
+  closeNote.value = note.text;
+  const closeGo = h('button', { class: 'btn small primary pt-close-go', type: 'button', text: tp('pt.close_confirm'),
+    onclick: () => close() });
+  const closeBack = h('button', { class: 'btn small pt-close-cancel', type: 'button', text: tp('pt.close_cancel'),
+    onclick: () => fold() });
+  const closeRow = h('div', { class: 'pt-close-row' }, closeNote, closeGo, closeBack);
+
+  closeNote.addEventListener('input', () => { note.text = closeNote.value; });
+  closeNote.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
+    if (ev.isComposing) return;
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      if (!ev.repeat) close();
+    } else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      fold();
+    }
+  });
+
+  function fold() {
+    if (note.sending) return;
+    note.open = false;
+    const card = cardOf().closest('.pt-card');
+    if (card) card.classList.remove('pt-fr-closing');
+    window.dispatchEvent?.(new Event('pt-card-grew'));
+    const top = /** @type {HTMLElement | null} */ ((card || cardOf()).querySelector('.pt-close'));
+    if (top) top.focus();
+  }
+
+  async function close() {
+    if (note.sending) return;
+    const comment = closeNote.value.trim();
+    note.text = closeNote.value;
+    note.sending = true;
+    closeGo.disabled = true;
+    closeBack.disabled = true;
+    closeNote.disabled = true;
+    clear(qstat);
+    const button = /** @type {HTMLButtonElement | null} */ ((cardOf().closest('.pt-card') || cardOf()).querySelector('.pt-close'));
+    if (button) button.disabled = true;
+    try {
+      await api('POST', `/api/v3/ui/question/${encodeURIComponent(rid)}/close`,
+        comment ? { comment } : null);
+    } catch (e) {
+      note.sending = false;
+      if (isAlreadyResolved(e)) {
+        // Already settled elsewhere: dismiss card instead of failing (#709).
+        ptState.closeNotes.delete(rid);
+        ptState.callbacks.ptWithdrawnHere(rid);
+        ptEraseDraft(rid);
+        updateForYouBadge(ptRemaining());
+        const card = cardOf().closest('.msg');
+        if (card) card.classList.remove('attend');
+        cardOf().replaceWith(h('div', { class: 'pt-gone', text: tp('pt.resolved_q') }));
+        return;
+      }
+      if (button) button.disabled = false;
+      closeGo.disabled = false;
+      closeBack.disabled = false;
+      closeNote.disabled = false;
+      if (e.status !== 401) clear(qstat).appendChild(errorBox(e));
+      return;
+    }
+    note.sending = false;
+    ptState.closeNotes.delete(rid);
+    ptState.callbacks.ptWithdrawnHere(rid, rid, {
+      withdrawn_at: new Date().toISOString(),
+      withdrawn_by: 'reader',
+    });
+    ptEraseDraft(rid);
+    updateForYouBadge(ptRemaining());
+    const card = cardOf().closest('.msg');
+    if (card) card.classList.remove('attend');
+    cardOf().replaceWith(h('div', { class: 'pt-gone', text: tp('pt.closed_q') }));
+  }
+  return { row: closeRow, close };
+}
+
+/**
  * @param {Question} q
  * @param {QuestionSettings} [settings]
  * @returns {HTMLElement}
@@ -218,42 +308,7 @@ export function ptQuestion(q, settings = {}) {
       text: tp('pt.pick_or_write') }));
   });
 
-  const closeNote = h('input', { type: 'text', class: 'pt-close-note', autocomplete: 'off',
-    placeholder: tp('pt.close_note_ph'), 'aria-label': tp('pt.close_note_ph'),
-    maxlength: '200' });
-
-  async function close() {
-    const comment = closeNote.value.trim();
-    const button = /** @type {HTMLButtonElement | null} */ ((block.closest('.pt-card') || block).querySelector('.pt-close'));
-    if (button) button.disabled = true;
-    try {
-      await api('POST', `/api/v3/ui/question/${encodeURIComponent(rid)}/close`,
-        comment ? { comment } : null);
-    } catch (e) {
-      if (isAlreadyResolved(e)) {
-        // Already settled elsewhere: dismiss card instead of failing (#709).
-        ptState.callbacks.ptWithdrawnHere(rid);
-        ptEraseDraft(rid);
-        updateForYouBadge(ptRemaining());
-        const card = block.closest('.msg');
-        if (card) card.classList.remove('attend');
-        block.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.resolved_q') }));
-        return;
-      }
-      if (button) button.disabled = false;
-      if (e.status !== 401) clear(qstat).appendChild(errorBox(e));
-      return;
-    }
-    ptState.callbacks.ptWithdrawnHere(rid, rid, {
-      withdrawn_at: new Date().toISOString(),
-      withdrawn_by: 'reader',
-    });
-    ptEraseDraft(rid);
-    updateForYouBadge(ptRemaining());
-    const card = block.closest('.msg');
-    if (card) card.classList.remove('attend');
-    block.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.closed_q') }));
-  }
+  const closing = closingRow(rid, () => block, qstat);
 
   // inThread omits author/content because the thread message already renders them.
   const thread = !!settings.inThread;
@@ -276,13 +331,13 @@ export function ptQuestion(q, settings = {}) {
         } })),
       h('button', { class: 'pt-close', type: 'button', text: t('pt.close_q'),
         title: tp('pt.close_q_tip'),
-        onclick: close })),
+        onclick: closing.close })),
     thread ? null : authorSmall(questionCardAuthor(q)),
     body,
     ptStakes(q, thread),
     h('div', { class: 'pt-reply' }, text, send),
     textWarning,
-    thread ? null : closeNote,
+    thread ? null : closing.row,
     qstat);
   if (q.thread_id != null) block.dataset.tid = String(q.thread_id);
   return paintFailure(block);

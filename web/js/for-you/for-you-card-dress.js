@@ -7,7 +7,7 @@ import { t } from '../i18n/i18n.js';
 import { optionConfidenceText } from '../messages/card-signals-pure.js';
 import { sceneTint } from '../core/tints-pure.js';
 import { formatHourMinute } from '../core/formats-pure.js';
-import { ptState } from './for-you-shared.js';
+import { closeNoteOf, ptState } from './for-you-shared.js';
 import { isQuestionParagraph } from './for-you-pure.js';
 import { splitQuestion } from './for-you-frieze-pure.js';
 import { bodySize, cardHeight, textareaAutoHeight, titleSize } from './for-you-shape-pure.js';
@@ -78,21 +78,27 @@ function syncSend(card) {
 }
 
 /**
- * Capture phase: first click on .pt-close reveals the note; second click closes.
  * @param {HTMLElement} card
  */
 export function armCard(card) {
+  const rid = Number(card.dataset.rid);
+  if (closeNoteOf(rid).open) card.classList.add('pt-fr-closing');
   syncSend(card);
   if (card.dataset.armed) return;
   card.dataset.armed = '1';
   for (const type of ['input', 'change', 'reset']) card.addEventListener(type, () => syncSend(card));
   card.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
     const close = /** @type {Element} */ (ev.target).closest('.pt-close');
-    if (!close || card.classList.contains('pt-fr-closing') || !card.closest('.pt-frise, .pt-p2')) return;
+    if (!close || !card.closest('.pt-frise, .pt-p2')) return;
     ev.stopPropagation();
+    const note = $('.pt-close-note', card);
+    if (card.classList.contains('pt-fr-closing')) {
+      if (note) note.focus();
+      return;
+    }
+    closeNoteOf(rid).open = true;
     card.classList.add('pt-fr-closing');
     window.dispatchEvent?.(new Event('pt-card-grew'));
-    const note = $('.pt-close-note', card);
     if (note) note.focus();
   }, true);
 }

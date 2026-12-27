@@ -47,8 +47,13 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  * @property {(rid: number) => void} [offerLaterUndo]
  */
 
+/**
+ * @typedef {{open: boolean, text: string, sending: boolean}} CloseNote
+ */
+
 export const ptState = {
   current: /** @type {number | null} */ (null),
+  closeNotes: /** @type {Map<number, CloseNote>} */ (new Map()),
   order: /** @type {number[]} */ ([]),
   seq: 0,
   data: /** @type {ForYouData | null} */ (null),
@@ -101,6 +106,19 @@ export function forYouCorner(item, trailing) {
   const badge = forYouSpaceBadge(item);
   if (!badge) return trailing;
   return h('span', { class: 'pt-corner' }, badge, trailing);
+}
+
+/**
+ * @param {number} rid
+ * @returns {CloseNote}
+ */
+export function closeNoteOf(rid) {
+  let note = ptState.closeNotes.get(rid);
+  if (!note) {
+    note = { open: false, text: '', sending: false };
+    ptState.closeNotes.set(rid, note);
+  }
+  return note;
 }
 
 /** @param {number} id */
