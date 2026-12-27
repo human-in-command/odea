@@ -112,3 +112,76 @@ test('a round stands on the clearest part of its track, away from towers and oth
   assert.ok(Math.abs(at - 200) > 2 * ROUND && Math.abs(at - 130) > 12 + ROUND, `stands at ${at}`);
   assert.ok(Math.abs(400 * clearSpot(board.get('t'), new Map([['t', board.get('t')]]), []) - 200) < 20, 'alone: the middle');
 });
+
+function scene(seed) {
+  let s = seed;
+  const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648, pick = (n) => Math.floor(rnd() * n);
+  const plots = [], towers = [];
+  for (let p = 0; p < 2 + pick(4); p++) {
+    const R = 70 + pick(130), around = p * 2.4, far = p ? 260 + 190 * p : 0;
+    const plot = { repo: `p${p}`, x: Math.cos(around) * far, z: Math.sin(around) * far, R };
+    plots.push(plot);
+    for (let i = 0; i < 3 + pick(12); i++) {
+      const angle = rnd() * 2 * Math.PI, out = (rnd() < 0.5 ? 0.97 : rnd()) * R;
+      towers.push({ id: `${plot.repo}-${i}`, repo: plot.repo, x: plot.x + Math.cos(angle) * out, z: plot.z + Math.sin(angle) * out, r: 6 + pick(8) });
+    }
+  }
+  const nets = Array.from({ length: towers.length * 2 }, (_, i) => {
+    const local = rnd() < 0.8, repo = towers[pick(towers.length)].repo;
+    const from = local ? towers.filter((t) => t.repo === repo) : towers;
+    return { id: `n${i}`, ends: [...new Set([pick(from.length), pick(from.length), ...(rnd() < 0.3 ? [pick(from.length)] : [])].map((j) => from[j].id))] };
+  }).filter((n) => n.ends.length > 1);
+  return { towers, plots, nets };
+}
+
+function leaving({ towers, plots, nets }, board) {
+  const repoOf = new Map(towers.map((t) => [t.id, t.repo])), out = [];
+  let inner = 0;
+  for (const n of nets) {
+    const repos = new Set(n.ends.map((e) => repoOf.get(e)));
+    if (repos.size > 1) continue;
+    inner++;
+    const plot = plots.find((p) => repos.has(p.repo)), laid = board.get(n.id);
+    const points = [...laid.tracks.flatMap((t) => [...t.points, ...(t.drawn || [])]), ...(laid.pad ? [laid.pad] : [])];
+    if (points.some((p) => Math.hypot(p.x - plot.x, p.z - plot.z) > plot.R + 1e-9)) out.push(n.id);
+  }
+  return { inner, out };
+}
+
+for (const [name, how] of [['direct', {}], ['with trunks and rounds', { trunk: 0.35, rounds: 4 }]]) {
+  test(`a track inside one project never leaves its circle, ${name}`, () => {
+    let inner = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const made = scene(seed), router = trackRouter(made.towers, made.plots, made.nets, new Map(), how);
+      router.lay();
+      const read = leaving(made, router.board);
+      assert.deepEqual(read.out, [], `scene ${seed}`);
+      inner += read.inner;
+    }
+    assert.ok(inner > 100);
+  });
+}
+
+test('a kept track that its circle no longer holds is routed again', () => {
+  const towers = [{ id: 'a', repo: 'p', x: -80, z: 0, r: 8 }, { id: 'b', repo: 'p', x: 80, z: 0, r: 8 }, { id: 'c', repo: 'p', x: 0, z: 0, r: 30 }];
+  const nets = [{ id: 'ab', ends: ['a', 'b'] }], wide = { repo: 'p', x: 0, z: 0, R: 160 };
+  const first = trackRouter(towers, [wide], nets);
+  first.lay();
+  const bent = first.board.get('ab').tracks[0].points;
+  const off = Math.max(...bent.map((p) => Math.abs(p.z)));
+  assert.ok(off > 0, 'the track goes round the tower in the middle');
+  const moved = { repo: 'p', x: 0, z: bent.some((p) => p.z > 0) ? -90 : 90, R: 125 };
+  const next = trackRouter(towers, [moved], nets, first.board);
+  next.lay();
+  assert.equal(next.fresh, 1);
+  assert.deepEqual(leaving({ towers, plots: [moved], nets }, next.board).out, []);
+  assert.equal(trackRouter(towers, [wide], nets, first.board).fresh, 0);
+});
+
+test('a track between two projects still crosses the open ground', () => {
+  const towers = [{ id: 'a', repo: 'p', x: 0, z: 0, r: 8 }, { id: 'b', repo: 'q', x: 400, z: 0, r: 8 }];
+  const router = trackRouter(towers, [{ repo: 'p', x: 0, z: 0, R: 60 }, { repo: 'q', x: 400, z: 0, R: 60 }], [{ id: 'ab', ends: ['a', 'b'] }]);
+  router.lay();
+  assert.equal(router.board.get('ab').tracks[0].points.at(-1).x, 400);
+  assert.equal(router.board.get('ab').tracks[0].points.length, 2);
+});

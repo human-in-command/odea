@@ -118,9 +118,9 @@ function wayFinder({ W, H, tower, plot, used, near }, trunk = 0) {
 
   /** Shortest path. @param {number} a @param {number} b
    * @param {number} net @param {Set<number>} under
-   * @param {Set<number>} on
+   * @param {Set<number>} on @param {number} within
    */
-  return function way(a, b, net, under, on) {
+  return function way(a, b, net, under, on, within) {
     turn++;
     const bx = b % W, bz = Math.floor(b / W), [t1 = -1, t2 = -1] = under, [g1 = -1, g2 = -1] = on;
     const many = under.size > 2;
@@ -143,6 +143,7 @@ function wayFinder({ W, H, tower, plot, used, near }, trunk = 0) {
         const n = nj * W + ni, m = n * 8 + e;
         if (closed[m] === turn && cost[m] <= so) continue;
         const t = tower[n], g = plot[n], slant = dx !== 0 && dz !== 0;
+        if (within && g !== within && n !== b) continue;
         const own = t !== 0 && (t === t1 || t === t2 || (many && under.has(t)));
         const length = (slant ? 1.414 : 1) + (k === 0 ? 0 : k === 1 || k === -1 ? COST.turn : COST.sharp);
         let step = stepOver(n, net, length, own, slant ? j * W + ni : -1, nj * W + i);
@@ -204,6 +205,11 @@ function queueOf(towers, nets) {
     .sort((a, b) => long(a.ends) - long(b.ends) || (a.id < b.id ? -1 : 1));
 }
 
+const inPlot = (/** @type {At} */ p, /** @type {Plot} */ plot) => Math.hypot(p.x - plot.x, p.z - plot.z) <= plot.R;
+
+const staysIn = (/** @type {Laid} */ laid, /** @type {Plot} */ plot) =>
+  laid.tracks.every((t) => t.points.every((p) => inPlot(p, plot))) && (!laid.pad || inPlot(laid.pad, plot));
+
 /** Track corners. @param {number[]} cells @param {At} a @param {At} b @param {(cell: number) => At} at */
 function cornersOf(cells, a, b, at) {
   const points = [a];
@@ -230,16 +236,22 @@ export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, 
   const queue = queueOf(towers, nets), netOf = new Map(queue.map((n, i) => [n.id, i + 1]));
   const underOf = (/** @type {Tower} */ t) => towerOf.get(t.id) || -1;
 
+  function homeOf(/** @type {Tower[]} */ ends) {
+    const i = plotOf.get(ends[0].repo) || 0;
+    return i && ends.every((t) => t.repo === ends[0].repo && inPlot(t, plots[i - 1])) ? i : 0;
+  }
+
   function padsOf(/** @type {Tower[]} */ ends, /** @type {number} */ most) {
+    const home = homeOf(ends);
     const x = ends.reduce((sum, p) => sum + p.x, 0) / ends.length, z = ends.reduce((sum, p) => sum + p.z, 0) / ends.length;
     /** @type {At[]} */ const out = [];
     for (let k = 0; k < PAD_TRIES && out.length < most; k++) {
       const r = STEP * Math.sqrt(k), c = cellOf({ x: x + Math.cos(k * GOLDEN) * r, z: z + Math.sin(k * GOLDEN) * r }), p = at(c);
-      if (used[c] || near[c] || towers.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.r + ROOM.pad)) continue;
+      if (used[c] || near[c] || (home && plot[c] !== home) || towers.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.r + ROOM.pad)) continue;
       if (human !== undefined && Math.hypot(p.x, p.z) < ROOM.human) continue;
       if (out.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > PADS.apart)) out.push(p);
     }
-    return out.length ? out : [at(cellOf({ x, z }))];
+    return out.length ? out : [home ? { x, z } : at(cellOf({ x, z }))];
   }
 
   function hold(/** @type {Laid} */ laid, /** @type {number} */ net, back = false) {
@@ -251,16 +263,17 @@ export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, 
   function connect(/** @type {number} */ net, /** @type {At|null} */ pad) {
     const n = queue[net - 1], far = (/** @type {Tower} */ t) => (pad ? Math.hypot(t.x - pad.x, t.z - pad.z) : 0);
     const legs = pad ? [...n.ends].sort((a, b) => far(a) - far(b)) : [n.ends[0]], ends = new Set(n.ends.map(underOf));
+    const home = homeOf(n.ends);
     /** @type {Laid} */ const laid = { sig: n.sig, tracks: [], cells: [], pad };
     for (const a of legs) {
       const b = pad || n.ends[1];
       // Pad routes only cross sender and pad plots.
       const on = new Set([plotOf.get(a.repo) || 0, pad ? plot[cellOf(pad)] : plotOf.get(n.ends[1].repo) || 0]);
-      const cells = way(cellOf(a), cellOf(b), net, pad ? new Set([underOf(a)]) : ends, on);
+      const cells = way(cellOf(a), cellOf(b), net, pad ? new Set([underOf(a)]) : ends, on, home);
       claim.track(cells, net, ends);
       const joins = trunk && pad ? trunkFrom(cells, new Set(laid.cells.flat().map(cellOf))) : cells.length - 1;
       laid.tracks.push({ net: n.id, end: a.id, points: cornersOf(cells, a, b, at),
-        ...(joins < cells.length - 1 && { drawn: cornersOf(cells.slice(0, joins + 1), a, at(cells[joins]), at) }) });
+        ...(joins < cells.length - 1 && { drawn: cornersOf(cells.slice(0, joins + 1), a, joins ? at(cells[joins]) : a, at) }) });
       laid.cells.push(cells.map(at));
     }
     return laid;
@@ -269,7 +282,8 @@ export function trackRouter(towers, plots, nets, kept = new Map(), { trunk = 0, 
   // Seed kept nets first, then place pads as fixed anchors.
   for (const [i, n] of queue.entries()) {
     const was = kept.get(n.id);
-    if (was?.sig === n.sig) { board.set(n.id, was); hold(was, i + 1); }
+    const home = homeOf(n.ends);
+    if (was?.sig === n.sig && (!home || staysIn(was, plots[home - 1]))) { board.set(n.id, was); hold(was, i + 1); }
   }
   /** @type {Map<string, At>} */ const pads = new Map();
   for (const [i, n] of queue.entries()) {
