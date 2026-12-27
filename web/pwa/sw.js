@@ -410,6 +410,7 @@ const MODULES = [
   'network/network-session-state.js',
   'network/network-sieve.js',
   'network/network-signs-pure.js',
+  'network/network-sizes-pure.js',
   'network/network-sizes.js',
   'network/network-stability-pure.js',
   'network/network-step-pure.js',
