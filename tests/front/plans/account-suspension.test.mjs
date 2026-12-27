@@ -2,8 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { isSuspendedProvider, orderProvidersByImportance, ribbonKeepsAccount,
-         bareSuspendedEntry } from '../../../web/js/plans/plan-metering.js';
+import { isSuspendedProvider, orderProvidersByImportance, ribbonKeepsAccount } from '../../../web/js/plans/plan-metering.js';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 test('isSuspendedProvider: suspension holds per subscription without bleeding onto siblings', () => {
@@ -21,21 +20,15 @@ test('isSuspendedProvider: suspension holds per subscription without bleeding on
   assert.equal(isSuspendedProvider(null), false);
 });
 
-test('ribbonKeepsAccount: a suspended provider stays visible without quota window', () => {
+test('ribbonKeepsAccount: a suspended subscription leaves the ribbon, whatever it still holds', () => {
   assert.equal(ribbonKeepsAccount({ quotas: [{ window: '5h' }] }), true);
-  assert.equal(ribbonKeepsAccount({ quotas: [], suspended: true }), true);
+  assert.equal(ribbonKeepsAccount({ quotas: [], suspended: true }), false);
+  assert.equal(ribbonKeepsAccount({ quotas: [{ window: '5h' }], suspended: true }), false);
+  assert.equal(ribbonKeepsAccount({ quotas: [], machines: [{ machine: 'desk' }], suspended: true }), false);
+  assert.equal(ribbonKeepsAccount({ quotas: [], installations: [{ tool: 'codex' }], suspended: true }), false);
+  assert.equal(ribbonKeepsAccount({ quotas: [], suspended: false }), false);
   assert.equal(ribbonKeepsAccount({ quotas: [] }), false);
   assert.equal(ribbonKeepsAccount(null), false);
-});
-
-test('bareSuspendedEntry: name only, suspended, for a suspended provider', () => {
-  const cs = [{ provider: 'anthropic', suspended: true, quotas: [] }];
-  const e = bareSuspendedEntry(cs, 'Claude');
-  assert.equal(e.provider, 'anthropic');
-  assert.equal(e.name, 'Claude');
-  assert.equal(e.suspended, true);
-  assert.equal(e.bare, true);
-  assert.equal(bareSuspendedEntry([{ provider: 'openai', quotas: [] }], 'Codex'), null);
 });
 
 test('orderProvidersByImportance places suspended providers last, after manual-only', () => {

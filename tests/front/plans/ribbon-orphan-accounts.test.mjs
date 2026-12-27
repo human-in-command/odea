@@ -244,3 +244,98 @@ test('refreshPlans drops unbound orphan duplicates before rendering ribbon cards
     dom.restore();
   }
 });
+
+const suspendedRibbonFetch = (accounts) => async (url) => {
+  if (url.startsWith('/api/v3/ui/quotas/history')) {
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ measurements: [] }) };
+  }
+  if (url.startsWith('/api/v3/ui/quotas/forecast')) {
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ forecasts: [] }) };
+  }
+  if (url.startsWith('/api/v3/ui/quotas') || url.startsWith('/api/v3/ui/tool-accounts')) {
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ tool_accounts: accounts }) };
+  }
+  if (url.startsWith('/api/v3/ui/model-selection')) {
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ tool_accounts: [], levels: {} }) };
+  }
+  return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ sessions: [] }) };
+};
+
+test('the ribbon drops suspended subscriptions even when they still hold quotas or machines', async () => {
+  const freshIso = new Date().toISOString();
+  const accounts = [
+    { id: 911, provider: 'xai', label: 'Grok old', suspended: true, machines: [{ machine: 'desk', tools: ['grok'], state: 'confirmed' }], quotas: [{ window: 'week', utilization: 40, measured_at: freshIso }] },
+    { id: 912, provider: 'xai', label: 'Grok', machines: [{ machine: 'desk', tools: ['grok'], state: 'confirmed' }], quotas: [] },
+    { id: 913, provider: 'zai', label: 'GLM', suspended: true, machines: [], quotas: [{ window: '5h', utilization: 15, measured_at: freshIso }] },
+  ];
+  const dom = installFakeDom(suspendedRibbonFetch(accounts));
+  try {
+    const host = new dom.FakeNode('div');
+    host.id = 'forfaits';
+    dom.body.appendChild(host);
+
+    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    setAppLanguage('en');
+    await refreshPlans();
+
+    assert.deepEqual(host.querySelectorAll('.pl-card').map((c) => c.dataset.provider), ['xai:912']);
+    assert.equal(host.querySelector('[data-provider="xai:911"]'), null);
+    assert.equal(host.querySelector('[data-provider="zai:913"]'), null);
+    assert.equal(host.hidden, false, 'the ribbon stays visible for the sibling');
+  } finally {
+    setAppLanguage('fr');
+    dom.restore();
+  }
+});
+
+test('the ribbon hides itself when every subscription is suspended and nothing is unread', async () => {
+  const freshIso = new Date().toISOString();
+  const accounts = [
+    { id: 921, provider: 'anthropic', label: 'Claude', suspended: true, machines: [{ machine: 'desk', tools: ['claude-code'], state: 'confirmed' }], quotas: [] },
+    { id: 922, provider: 'openai', label: 'Codex', suspended: true, machines: [{ machine: 'desk', tools: ['codex'], state: 'confirmed' }], quotas: [{ window: 'week', utilization: 20, measured_at: freshIso }] },
+  ];
+  const dom = installFakeDom(suspendedRibbonFetch(accounts));
+  try {
+    const host = new dom.FakeNode('div');
+    host.id = 'forfaits';
+    dom.body.appendChild(host);
+
+    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    setAppLanguage('en');
+    await refreshPlans();
+
+    assert.equal(host.querySelectorAll('.pl-card').length, 0);
+    assert.equal(host.hidden, true);
+  } finally {
+    setAppLanguage('fr');
+    dom.restore();
+  }
+});
+
+test('the ribbon keeps the unmeasured and measured siblings of a provider whose other account is suspended', async () => {
+  const freshIso = new Date().toISOString();
+  const accounts = [
+    { id: 941, provider: 'openai', label: 'Codex old', suspended: true, machines: [{ machine: 'desk', tools: ['codex'], state: 'confirmed' }], quotas: [] },
+    { id: 942, provider: 'openai', label: 'Codex', machines: [{ machine: 'desk', tools: ['codex'], state: 'confirmed' }], quotas: [{ window: 'week', utilization: 30, measured_at: freshIso }] },
+    { id: 943, provider: 'google', label: 'Gemini', machines: [{ machine: 'desk', tools: ['gemini'], state: 'confirmed' }], quotas: [] },
+  ];
+  const dom = installFakeDom(suspendedRibbonFetch(accounts));
+  try {
+    const host = new dom.FakeNode('div');
+    host.id = 'forfaits';
+    dom.body.appendChild(host);
+
+    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    setAppLanguage('en');
+    await refreshPlans();
+
+    const cardIds = host.querySelectorAll('.pl-card').map((c) => c.dataset.provider);
+    assert.ok(cardIds.includes('openai:942'), 'the measured sibling stays on the ribbon');
+    assert.ok(cardIds.includes('google:943'), 'an unrelated provider stays on the ribbon');
+    assert.equal(host.querySelector('[data-provider="openai:941"]'), null);
+    assert.equal(host.hidden, false);
+  } finally {
+    setAppLanguage('fr');
+    dom.restore();
+  }
+});

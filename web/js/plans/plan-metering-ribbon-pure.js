@@ -388,9 +388,8 @@ export const ribbonAccounts = filterOrphanAccounts;
  * @returns {boolean}
  */
 export function ribbonKeepsAccount(c) {
-  if (!c) return false;
+  if (!c || c.suspended === true) return false;
   return (c.quotas || []).length > 0
-    || c.suspended === true
     || (c.machines || []).length > 0
     || (c.installations || []).length > 0;
 }
@@ -438,16 +437,6 @@ export function bareLocalEntry(cs, name, manualOnlyIds = null) {
     tokens7d: 0,
     cs,
   };
-}
-
-/**
- * @param {SubscriptionAccount[]|null|undefined} cs
- * @param {string} name
- * @returns {RibbonEntry|null}
- */
-export function bareSuspendedEntry(cs, name) {
-  if (!Array.isArray(cs) || !cs.length || !isSuspendedProvider(cs)) return null;
-  return { provider: cs[0].provider, name, suspended: true, bare: true, tokens7d: 0, cs };
 }
 
 /**

@@ -79,7 +79,6 @@ export {
   ribbonAccounts,
   ribbonKeepsAccount,
   bareLocalEntry,
-  bareSuspendedEntry,
   bareUnmeasuredEntry,
 } from './plan-metering-ribbon-pure.js';
 export {

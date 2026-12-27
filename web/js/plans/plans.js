@@ -3,7 +3,7 @@ import { $, api, clear, h } from '../core/core.js';
 import { unreadSentence } from '../core/unread-pure.js';
 import { bindDialog } from '../core/dialog.js';
 import { registerPoll } from '../core/poll.js';
-import { WEEK_MIN, SLICES_WEEK, tokensByProviderFromTotals, readPlansFolded, writePlansFolded, readFoldedGroups, writeFoldedGroups, accountLiveUsage, ribbonGroupSummary, providerHasMeter, ribbonDisplayName, ribbonTierLabel, ribbonAccounts, ribbonKeepsAccount, bareLocalEntry, bareSuspendedEntry, bareUnmeasuredEntry, orderProvidersByImportance } from './plan-metering.js';
+import { WEEK_MIN, SLICES_WEEK, tokensByProviderFromTotals, readPlansFolded, writePlansFolded, readFoldedGroups, writeFoldedGroups, accountLiveUsage, ribbonGroupSummary, providerHasMeter, ribbonDisplayName, ribbonTierLabel, ribbonAccounts, ribbonKeepsAccount, bareLocalEntry, bareUnmeasuredEntry, orderProvidersByImportance } from './plan-metering.js';
 import { mergeAccountDetails } from './subscription-models-pure.js';
 import { renderLevelsPanel } from './levels-panel.js';
 import { collapseLevelsExpansion, resetLevelsExpansion } from './levels-panel.js';
@@ -136,15 +136,21 @@ function syncRibbonOverflow(wrap, track, btnL, btnR) {
 
 /**
  * @param {PopoverEntry[]} ordered
+ * @param {SubscriptionAccount[]} accounts
  * @returns {Map<string | number, string>}
  */
-function buildAccountNameMap(ordered) {
+function buildAccountNameMap(ordered, accounts) {
   // Keyed by provider and account id so a later same-provider entry never overwrites the first.
   const names = new Map();
   for (const i of ordered) {
     if (!names.has(i.provider)) names.set(i.provider, i.name);
     const id = i.cs && i.cs[0] && i.cs[0].id;
     if (id != null && !names.has(id)) names.set(id, i.name);
+  }
+  for (const c of accounts) {
+    if (!c) continue;
+    if (!names.has(c.provider)) names.set(c.provider, displayName(c));
+    if (c.id != null && !names.has(c.id)) names.set(c.id, displayName(c));
   }
   return names;
 }
@@ -326,7 +332,7 @@ function renderRibbon(el, ordered, nowMs) {
     requestAnimationFrame(() => positionPopover(popNode, el, active.anchor));
   } else if (levelsOpen && levelsBtn) {
     const kindRead = panelKind === levelsKind; // A view of another kind is never shown here.
-    popNode = renderLevelsPanel(kindRead ? panelLast : null, buildAccountNameMap(ordered), () => {
+    popNode = renderLevelsPanel(kindRead ? panelLast : null, buildAccountNameMap(ordered, accountsLast || []), () => {
       levelsOpen = false;
       if (lastDraw) lastDraw();
     }, kindRead && panelFailed, accountsLast || [], levelsKind, pickLevelsKind, readLevelsPanel);
@@ -434,7 +440,6 @@ function drawRibbon() {
         })
         : null)
       || bareLocalEntry(cs, displayName(cs[0]), manualOnlyIds)
-      || bareSuspendedEntry(cs, displayName(cs[0]))
       || bareUnmeasuredEntry(cs, displayName(cs[0]), manualOnlyIds);
     if (item) {
       const live = accountLiveUsage(cs, nowMs);

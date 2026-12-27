@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { quotaUnmeasured, shownAccounts } from '../../../web/js/machines/machines-pure.js';
-import { bareSuspendedEntry, bareUnmeasuredEntry, orderProvidersByImportance,
+import { bareUnmeasuredEntry, orderProvidersByImportance,
   ribbonKeepsAccount } from '../../../web/js/plans/plan-metering.js';
 import { DICT, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.js';
 
@@ -388,7 +388,7 @@ test('Subscriptions renders "Quota not measured" for unmeasured accounts, and wa
 test('ribbonKeepsAccount: a machine declaring the account is enough, with no quota window', () => {
   assert.equal(ribbonKeepsAccount(onMachine('xai')), true);
   assert.equal(ribbonKeepsAccount(measured('anthropic')), true);
-  assert.equal(ribbonKeepsAccount(account('xai', { suspended: true })), true);
+  assert.equal(ribbonKeepsAccount(onMachine('xai', { suspended: true })), false);
   assert.equal(ribbonKeepsAccount(account('xai')), false);
   assert.equal(ribbonKeepsAccount(null), false);
 });
@@ -407,7 +407,6 @@ test('bareUnmeasuredEntry: null when the measured entry or the suspended one say
   assert.equal(bareUnmeasuredEntry([measured('zai')], 'GLM'), null);
   assert.equal(bareUnmeasuredEntry([onMachine('xai', { suspended: true })], 'Grok'), null);
   assert.equal(bareUnmeasuredEntry([onMachine('xai'), account('xai', { quotas: [{ window: 'week', utilization: 3 }] })], 'Grok'), null);
-  assert.equal(bareSuspendedEntry([onMachine('xai', { suspended: true })], 'Grok').suspended, true);
   assert.equal(bareUnmeasuredEntry([], 'Grok'), null);
   assert.equal(bareUnmeasuredEntry(null, 'Grok'), null);
 });
@@ -439,7 +438,7 @@ test('orderProvidersByImportance: unmeasured accounts sit in their Free/Paid tie
   assert.deepEqual(orderedManual.map((x) => x.name), ['Grok', 'Codex']);
 });
 
-test('ribbon renders unmeasured, backup, manual-only, and suspended accounts as unified cards opening the Subscriptions popover', async () => {
+test('ribbon renders unmeasured, backup, and manual-only accounts as unified cards opening the Subscriptions popover, never a suspended one', async () => {
   const freshIso = new Date().toISOString();
   const accounts = [
     { id: 301, provider: 'zai', label: 'GLM', billing_tier: 'paid', machines: [{ machine: 'desk', tools: ['zcode'], state: 'confirmed' }], quotas: [{ window: '5h', utilization: 15, measured_at: freshIso }] },
@@ -475,7 +474,8 @@ test('ribbon renders unmeasured, backup, manual-only, and suspended accounts as 
     await refreshPlans();
 
     const cardIds = host.querySelectorAll('.pl-card').map((c) => c.dataset.provider);
-    assert.deepEqual(cardIds, ['zai:301', 'xai:302', 'openrouter:303', 'openai:304', 'anthropic:305']);
+    assert.deepEqual(cardIds, ['zai:301', 'xai:302', 'openrouter:303', 'openai:304']);
+    assert.equal(host.querySelector('[data-provider="anthropic:305"]'), null, 'suspended account has no ribbon card');
     const tags = host.querySelectorAll('.pl-group-tag').map((t) => t.textContent);
     assert.deepEqual(tags, ['Backup', 'Manual']);
 
@@ -483,7 +483,7 @@ test('ribbon renders unmeasured, backup, manual-only, and suspended accounts as 
     assert.equal(unmCard.querySelector('.pl-gauge-long'), null);
     assert.equal(unmCard.querySelector('a[href="/subscriptions"]'), null);
 
-    for (const key of ['zai:301', 'xai:302', 'anthropic:305']) {
+    for (const key of ['zai:301', 'xai:302']) {
       host.querySelector(`[data-provider="${key}"]`).click();
       await new Promise((r) => setTimeout(r, 10));
       const pop = host.querySelector('.pl-pop');
