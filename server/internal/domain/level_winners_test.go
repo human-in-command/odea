@@ -62,10 +62,10 @@ func TestLevelWinnersKeepsEveryToolOfTheWinner(t *testing.T) {
 }
 
 func TestLevelWinnersKeepsOneModelPerSubscription(t *testing.T) {
-	a := AvailableModel{ID: "m-1", Rank: ExpertRank, Account: "openai", ToolAccountID: 1, Tool: "codex"}
-	b := a
-	b.ToolAccountID = 2
-	got := NewDefaultArbiter().LevelWinners([]AvailableModel{a, b})
+	first := AvailableModel{ID: "m-1", Rank: ExpertRank, Account: "openai", ToolAccountID: 1, Tool: "codex"}
+	second := first
+	second.ToolAccountID = 2
+	got := NewDefaultArbiter().LevelWinners([]AvailableModel{first, second})
 	if !got[0].ServesRank(ExpertRank) || !got[1].ServesRank(ExpertRank) {
 		t.Fatalf("two subscriptions each keep their model: %+v", got)
 	}
