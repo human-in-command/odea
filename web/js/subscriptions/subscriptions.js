@@ -45,6 +45,7 @@ import {
   writeBoolPref,
 } from './subscriptions-view-pure.js';
 import { accountPools, asLevelsView, localStatusBlock, renderAccountDrawer } from './subscriptions-drawer.js';
+import { refreshPlans } from '../plans/plans.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** @type {Record<string, string>} */
@@ -543,6 +544,7 @@ export async function loadSubscriptions(opts) {
   const snap = stableSnapshot({ accounts, view, unread, selectedAccountId, matrixOpen, inactiveOpen, lang: currentAppLanguage() });
   if (opts && subsMounted && snap === lastSubsSnap) return;
   drawSubscriptions(el, accounts, view, unread);
+  await refreshPlans();
   lastSubsSnap = snap;
   subsMounted = true;
 }

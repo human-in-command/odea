@@ -16,7 +16,7 @@ import { armNotification } from './for-you/for-you-alerts.js';
 import { openThread } from './threads/thread-list.js';
 import { followThread, setHuman } from './threads/thread.js';
 import { refFromPath } from './documents/documents-screen-pure.js';
-import { startPlans } from './plans/plans.js';
+import { refreshPlans, startPlans } from './plans/plans.js';
 import { followRevisionActivity, startActivity } from './activity/activity.js';
 import { startSuccessorAuto } from './sessions/auto-handoff.js';
 import { startContextFilter, syncContextFilterView } from './core/context-filter.js';
@@ -255,6 +255,7 @@ function backFromDowntime() {
   // A closed stream (sleeping tab) or a missed frame is caught up from here (#2544).
   startSse();
   refreshForYou();
+  refreshPlans();
   const view = currentView();
   if (!view) return;
   const { openThread, screen } = resumeTargets(view);
