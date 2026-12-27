@@ -117,6 +117,21 @@ class NpxResolutionTest(unittest.TestCase):
             st.count_errors()
         return run.call_args.args[0]
 
+    def test_strict_uses_dedicated_tsbuildinfo_and_accepts_rc1(self):
+        done = mock.Mock(
+            returncode=1,
+            stdout="web/js/app.js(1,1): error TS2345: Argument of type\n",
+            stderr="",
+        )
+        with mock.patch.object(st.shutil, "which", return_value="/usr/bin/npx"), \
+                mock.patch.object(st.subprocess, "run", return_value=done) as run:
+            counts = st.count_errors("tests/front/tsconfig.screens.json", strict=True)
+        argv = run.call_args.args[0]
+        self.assertIn("--tsBuildInfoFile", argv)
+        idx = argv.index("--tsBuildInfoFile")
+        self.assertEqual(argv[idx + 1], "tests/front/tsconfig.screens.strict.tsbuildinfo")
+        self.assertEqual(counts, {"app.js": 1})
+
     def test_npx_runs_from_its_resolved_path(self):
         self.assertEqual(self.argv_of_tsc("C:/node/npx.CMD")[0], "C:/node/npx.CMD")
 

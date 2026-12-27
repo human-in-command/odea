@@ -34,7 +34,12 @@ def count_errors(tsconfig="tests/front/tsconfig.screens.json", strict=False, pur
     npx = shutil.which("npx") or "npx"  # Windows: npx is npx.cmd, which CreateProcess does not guess
     cmd = [npx, "--yes", "-p", "typescript@5.8.3", "tsc", "-p", tsconfig, "--noEmit"]
     if strict:
-        cmd.extend(["--noImplicitAny", "--strictNullChecks"])
+        cmd.extend([
+            "--noImplicitAny",
+            "--strictNullChecks",
+            "--tsBuildInfoFile",
+            tsconfig.removesuffix(".json") + ".strict.tsbuildinfo",
+        ])
     run = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)
     counts = collections.Counter()
     for line in run.stdout.splitlines():
@@ -44,7 +49,7 @@ def count_errors(tsconfig="tests/front/tsconfig.screens.json", strict=False, pur
         is_pure = m.group(1).endswith("-pure.js")
         if is_pure == pure_only:
             counts[m.group(1)[len("web/js/"):]] += 1
-    if run.returncode not in (0, 2):
+    if run.returncode not in (0, 1, 2):
         sys.exit(f"tsc failed to run:\n{run.stdout}\n{run.stderr}")
     return counts
 
