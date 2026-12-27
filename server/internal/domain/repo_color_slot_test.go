@@ -11,7 +11,7 @@ func TestLeastUsedRepoColorSlot(t *testing.T) {
 		{name: "no slots yet gives the first tint", usedSlots: nil, want: 0},
 		{name: "ties go to the lowest slot", usedSlots: []int{0, 1, 13}, want: 2},
 		{name: "least used wins", usedSlots: []int{0, 1, 0, 2, 1}, want: 3},
-		{name: "slots wrap modulo the palette", usedSlots: []int{14, 28}, want: 1},
+		{name: "slots wrap modulo the palette", usedSlots: []int{20, 40}, want: 1},
 		{name: "negative slots are ignored", usedSlots: []int{-1, 0}, want: 1},
 	}
 	for _, tt := range tests {

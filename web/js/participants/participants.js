@@ -7,7 +7,7 @@
 /** @typedef {(p: Participant) => ReturnType<import('../sessions/session-actions.js').MenuFill>} ActionsMenu */
 
 import { $, $$, sessionAddress, api, modelBadge, h, HUMAN_TYPE, identText, doSessionName,
-  textPresence, when } from '../core/core.js';
+  sessionStyle, textPresence, when } from '../core/core.js';
 import { formatAgentAddress } from './agent-address-pure.js';
 import { noticeText, tp } from '../i18n/i18n-pure.js';
 import { presenceLine, guestsSig, isGatewayParticipant } from './guest-presence-pure.js';
@@ -211,7 +211,8 @@ export function pplChip(p, codes, actionsList, team, me, ownersMap) {
     h('div', { class: 'ppl-l1' },
       h('span', { class: hibernated ? 'lm hibernated' : 'lm', 'aria-hidden': 'true' }),
       toolIcon(p.agent_type),
-      h('span', { class: 'ppl-name' + (p.session_role ? ' role' : ''), text: doSessionName(p) }),
+      h('span', { class: 'ppl-name' + (p.session_role ? ' role' : ''), text: doSessionName(p),
+        style: p.session_code && p.repo ? sessionStyle(p.session_code, p.repo) : null }),
       actionsList ? menuButton(doSessionName(p), () => actionsList(p)) : null),
     meta.length ? h('div', { class: 'ppl-l2' }, ...meta) : null);
 }

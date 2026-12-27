@@ -707,7 +707,11 @@ cas('3D scene tokens: dark, light, Editorial dark and light share the same --sce
     assert.equal(v.toLowerCase(), SCENE_DARK[k].toLowerCase(), `--scene-${k}`);
   }
   assert.deepEqual(T.SLOT_COLORS.map((_, i) => SCENE_DARK[`depot-${i}`].toLowerCase()), T.SLOT_COLORS);
-  assert.deepEqual(T.SLOT_COLORS.map((_, i) => SCENE_ED_DARK[`depot-${i}`].toLowerCase()), NP.EDITORIAL_DARK_SLOTS);
+  const EDITORIAL_DARK_GROUNDS = ['#0d0e10', '#15171b', '#20242a'];
+  assert.deepEqual(T.SLOT_COLORS.map((_, i) => SCENE_ED_DARK[`depot-${i}`].toLowerCase()),
+    T.SLOT_COLORS.map((c) => T.shades(c, 1, EDITORIAL_DARK_GROUNDS)[0]));
+  assert.deepEqual(T.SLOT_COLORS_LIGHT.map((_, i) => SCENE_LIGHT[`depot-${i}`].toLowerCase()), T.SLOT_COLORS_LIGHT);
+  assert.deepEqual(T.SLOT_COLORS_LIGHT.map((_, i) => SCENE_ED_LIGHT[`depot-${i}`].toLowerCase()), T.SLOT_COLORS_LIGHT);
 });
 
 cas('3D scene glow and blend: additive bloom in dark, normal with 0 glow in light', () => {
@@ -723,7 +727,7 @@ cas('3D scene glow and blend: additive bloom in dark, normal with 0 glow in ligh
   assert.equal(SCENE_ED_LIGHT['fil-actif'].toLowerCase(), '#4a45c4');
 });
 
-cas('3D scene Editorial repository palette: 14 distinct tones, >= 4.5:1 contrast, never human gold/bronze', () => {
+cas('3D scene Editorial repository palette: 20 distinct tones, >= 4.5:1 contrast, never human gold/bronze', () => {
   const darkGrounds = ['#0d0e10', '#15171b', '#20242a'];
   const lightGrounds = ['#f4f1ea', '#fbf9f4'];
   for (const [name, tokens, grounds, human1, human2] of [
@@ -734,8 +738,8 @@ cas('3D scene Editorial repository palette: 14 distinct tones, >= 4.5:1 contrast
     assert.equal(tokens['humain-2'].toLowerCase(), human2, `${name} human links`);
     assert.equal(tokens['invite-1'].toLowerCase(), human1, `${name} guest human ring`);
     assert.equal(tokens['invite-2'].toLowerCase(), human2, `${name} guest human links`);
-    const repos = T.SLOT_COLORS.map((_, i) => tokens[`depot-${i}`].toLowerCase());
-    assert.equal(new Set(repos).size, 14, `${name} distinct repo colors: ${new Set(repos).size}`);
+    const repos = (name.endsWith('light') ? T.SLOT_COLORS_LIGHT : T.SLOT_COLORS).map((_, i) => tokens[`depot-${i}`].toLowerCase());
+    assert.equal(new Set(repos).size, 20, `${name} distinct repo colors: ${new Set(repos).size}`);
     for (const [i, col] of repos.entries()) {
       assert.notEqual(col, human1, `${name} depot-${i} must not collide with human gold/bronze`);
       assert.notEqual(col, human2, `${name} depot-${i} must not collide with human gold/bronze`);

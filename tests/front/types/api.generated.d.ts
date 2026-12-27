@@ -7851,20 +7851,6 @@ export interface ProjectSummaryJSON {
   presences: Apiv3Presence[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/projects.projectColorJSON */
-export interface ProjectsProjectColorJSON {
-  color_key: string;
-  display_name: string;
-  color_slot: number;
-  color_hex: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/projects.projectColorsPayload */
-export interface ProjectsProjectColorsPayload {
-  items: ProjectsProjectColorJSON[] | null;
-  count: number;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/httpx.ProjectsSummaryPayload */
 export interface ProjectsSummaryPayload {
   items: ProjectSummaryJSON[] | null;
@@ -11025,7 +11011,6 @@ export interface Routes {
   'GET /api/v3/ui/overview': UiOverviewResponse;
   'GET /api/v3/ui/people': UiPeopleResponse;
   'GET /api/v3/ui/projects': Apiv3ProjectListResponse;
-  'GET /api/v3/ui/projects/colors': ProjectsProjectColorsPayload;
   'GET /api/v3/ui/projects/{repo_id}': Apiv3ProjectView;
   'GET /api/v3/ui/projects/{repo_id}/auto-answers': Apiv3AutoAnswerProjectSettingsResponse;
   'GET /api/v3/ui/question/{request_id}/correction': Apiv3AutoAnswerCorrectionFacts;

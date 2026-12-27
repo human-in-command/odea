@@ -2,8 +2,8 @@
 import { CITY_HEIGHT } from './network-city-places-pure.js';
 import { CIRCUIT_LEVELS, circuitTowers, moveCircuitTowers } from './network-circuit-towers.js';
 import { lightSessionColor } from './network-view-colors-pure.js';
-import { CIRCUIT_GOLD_HOT, EDITORIAL_DARK_SLOTS } from './network-palette-pure.js';
-import { SLOT_COLORS } from '../core/tints-pure.js';
+import { CIRCUIT_GOLD_HOT } from './network-palette-pure.js';
+import { SLOT_COLORS_LIGHT } from '../core/tints-pure.js';
 import { pastWarmth } from './network-city-past.js';
 import { liveCircuit } from './network-circuit-life.js';
 import { cacheWarmth, outputRate, rise, risesForView } from './network-city-rise-pure.js';
@@ -95,7 +95,7 @@ function drawCircuit(/** @type {any} */ g, /** @type {any} */ V, /** @type {any}
 function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} */ scene, /** @type {any[]} */ columns) {
   const P = paletteScene(), light = P.clair, rest = new V.THREE.Color(P.repos);
   const round = !!rendered().circuit;
-  const slots = !(round && light) ? null : P.editorial ? EDITORIAL_DARK_SLOTS : SLOT_COLORS;
+  const slots = !(round && light) ? null : SLOT_COLORS_LIGHT;
   const visible = columns.filter((c) => c.shaft);
   const switched = visible.length > 0 && visible.every((c) => !c.shaft.wasLotted);
   const view = risesForView(g.towerRises, { round, wasRound: g.roundTowers, switched, snap: !!g.towerSnap, gliding: true });

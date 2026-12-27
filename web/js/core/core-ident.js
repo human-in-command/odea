@@ -1,7 +1,7 @@
 
 import { h } from './core-dom.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { createTints, LIGHT_BACKGROUNDS, DARK_BACKGROUNDS, sessionFold } from './tints-pure.js';
+import { createTints, LIGHT_BACKGROUNDS, DARK_BACKGROUNDS, SLOT_COLORS_LIGHT, sessionFold } from './tints-pure.js';
 import { displayName } from '../sessions/sessions-pure.js';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from '../participants/agent-name-pure.js';
 import { TOOLS } from './tools.js';
@@ -55,22 +55,8 @@ export function toolName(t) { return t ? ((Object.hasOwn(TOOLS, t) && TOOLS[t] &
  */
 export function hasRepo(repo) { return !!repo && repo !== NO_REPO; }
 
-export function editorialSlotColors() {
-  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return null;
-  const root = document.documentElement;
-  if (!root || root.dataset.palette !== 'editorial') return null;
-  const cs = getComputedStyle(root);
-  /** @type {string[]} */
-  const out = [];
-  for (let i = 0; i < 14; i += 1) {
-    const v = cs.getPropertyValue(`--scene-depot-${i}`).trim();
-    if (/^#[0-9a-f]{6}$/i.test(v)) out.push(v.toLowerCase());
-  }
-  return out.length ? out : null;
-}
-
-const tints = createTints((i, pal) => sessionFold(i, DARK_BACKGROUNDS, pal), DARK_BACKGROUNDS, editorialSlotColors);
-const lightTints = createTints((i, pal) => sessionFold(i, LIGHT_BACKGROUNDS, pal), LIGHT_BACKGROUNDS, editorialSlotColors);
+const tints = createTints((i, pal) => sessionFold(i, DARK_BACKGROUNDS, pal), DARK_BACKGROUNDS);
+const lightTints = createTints((i, pal) => sessionFold(i, LIGHT_BACKGROUNDS, pal), LIGHT_BACKGROUNDS, SLOT_COLORS_LIGHT);
 
 /**
  * @param {{ slots?: Record<string, number>, colors?: Record<string, string>, takeovers?: Record<string, { de?: string, repo?: string }> } | null | undefined} t

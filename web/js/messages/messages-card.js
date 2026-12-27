@@ -132,8 +132,9 @@ function replyLine(m, byId) {
   const t = byId.get(parentId);
   if (!t) return h('div', { class: 'msg-reply' }, tp('msg.reply_to_n', { n: m.reply_to }), file);
   const ex = readableExcerpt(t.content);
+  const who = t.author && t.author.session_code ? sessionStyle(t.author.session_code, t.author.repo) : null;
   return h('div', { class: 'msg-reply', title: `#${m.reply_to}` }, tp('msg.reply_to'),
-    h('strong', { text: authorName(t.author) }), tp('msg.colon'),
+    h('strong', { class: 'msg-reply-who', text: authorName(t.author), style: who }), tp('msg.colon'),
     h('span', { class: 'msg-reply-x', text: ex.length > 140 ? ex.slice(0, 139) + '…' : ex }), file);
 }
 

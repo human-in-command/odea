@@ -4,7 +4,7 @@ import "hash/fnv"
 
 // RepoColorPaletteSize is the number of tints a repository (project) color is
 // chosen from on the Network view.
-const RepoColorPaletteSize = 14
+const RepoColorPaletteSize = 20
 
 // LeastUsedRepoColorSlot returns the palette slot used by the fewest
 // repositories, counting every entry of usedSlots modulo the palette size;

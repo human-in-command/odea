@@ -1,7 +1,12 @@
 // @ts-check
 
-export const SLOT_COLORS = ['#79afff', '#a3ec7f', '#1acaa4', '#c194ff', '#18c1e8', '#fa7fb3',
-  '#90c045', '#ff8482', '#e586de', '#8174fc', '#18c6c6', '#97a7fd', '#5bc971', '#fd55a0'];
+export const SLOT_COLORS = ['#78a6fd', '#b88dfe', '#ff6ea7', '#189d0a', '#09bae1', '#aed5ff', '#55c44b',
+  '#2d84ff', '#8273ff', '#e875e0', '#fe7a6c', '#03997e', '#79eac2', '#ecbcff', '#ffbdc0', '#0b90c5',
+  '#b958fe', '#de44d0', '#fa308b', '#fe3831'];
+export const SLOT_COLORS_LIGHT = ['#064cce', '#702abc', '#a40b5a', '#065001', '#05657b', '#0268b4', '#0f6f05',
+  '#023d87', '#3d229a', '#950891', '#ad010a', '#034d3e', '#027357', '#9c30c0', '#cb0240', '#034763',
+  '#5c0e88', '#6f0067', '#79033e', '#7e0407'];
+export const SLOT_DISPLAY_ORDER = [6, 3, 12, 11, 4, 15, 5, 7, 0, 8, 1, 16, 13, 9, 17, 2, 18, 14, 10, 19];
 export const DARK_BACKGROUNDS = ['#05070f', '#0a1024', '#111a38'];
 export const LIGHT_BACKGROUNDS = ['#f4f5fb', '#ffffff', '#eef0f9'];
 export const BACKGROUNDS = DARK_BACKGROUNDS;

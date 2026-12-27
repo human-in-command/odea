@@ -82,6 +82,8 @@ button.ppl.plus { cursor: pointer; color: var(--muted); background: none;
 button.ppl.plus:hover { color: var(--text); }
 .ppl.humain { border-color: rgba(var(--human-rgb),.35); }
 .ppl.humain .ppl-name { font-family: var(--sans); color: var(--accent); }
+.ppl.agent .ppl-name { color: var(--sess, var(--text)); }
+[data-theme="clair"] .ppl.agent .ppl-name { color: var(--sess-light, var(--sess, var(--text))); }
 .ppl-you { color: var(--faint); }
 .ppl-manage, .ppl-quitter { margin-left: auto; font-size: 12px; }
 .ppl-x { border: 0; background: none; color: var(--muted); cursor: pointer;

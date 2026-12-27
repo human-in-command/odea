@@ -1,6 +1,6 @@
 
 import { tp } from '../i18n/i18n-pure.js';
-import { editorialSlotColors, SESSION_STATE, h, hasRepo, doSessionName, textPresence, tag,
+import { SESSION_STATE, h, hasRepo, doSessionName, textPresence, tag,
   toolName } from '../core/core.js';
 import { formatAgentAddress } from '../participants/agent-address-pure.js';
 import { endEffect, endText } from './session-actions.js';
@@ -9,7 +9,7 @@ import { tags as autoTags } from './auto-handoff-pure.js';
 import { hibernatedContextView, isHibernatedSession } from './warm-hibernate-pure.js';
 import { sessionInitials } from '../machines/machines-pure.js';
 import { blockedText } from '../core/core-pure.js';
-import { repoBase, createTints, LIGHT_BACKGROUNDS, DARK_BACKGROUNDS, sessionFold } from '../core/tints-pure.js';
+import { repoBase, createTints, LIGHT_BACKGROUNDS, DARK_BACKGROUNDS, SLOT_COLORS_LIGHT, sessionFold } from '../core/tints-pure.js';
 import { activitySession } from '../activity/activity.js';
 import { duration, timePart } from '../activity/activity-pure.js';
 import { toggleSelection, shownState, selectionState, endException, shortenedThreads,
@@ -80,8 +80,8 @@ let slots = new Map();
 /** @type {Map<string, string>} */
 let colors = new Map();
 // Registers reset when palette/sessions change; shades assigned by session id stay stable.
-const tints = createTints((i, pal) => sessionFold(i, DARK_BACKGROUNDS, pal), DARK_BACKGROUNDS, editorialSlotColors);
-const lightTints = createTints((i, pal) => sessionFold(i, LIGHT_BACKGROUNDS, pal), LIGHT_BACKGROUNDS, editorialSlotColors);
+const tints = createTints((i, pal) => sessionFold(i, DARK_BACKGROUNDS, pal), DARK_BACKGROUNDS);
+const lightTints = createTints((i, pal) => sessionFold(i, LIGHT_BACKGROUNDS, pal), LIGHT_BACKGROUNDS, SLOT_COLORS_LIGHT);
 /** @type {string | null} */
 let tintsKey = null;
 

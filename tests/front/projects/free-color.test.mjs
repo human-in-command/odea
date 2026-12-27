@@ -34,7 +34,7 @@ cas('without free color, or with an invalid color: preset slot', () => {
   assert.equal(T.repoBase({ slot: 3, hex: null }), T.SLOT_COLORS[3]);
   assert.equal(T.repoBase({ slot: 3 }), T.SLOT_COLORS[3]);
   assert.equal(T.repoBase({ slot: 3, hex: 'rouge' }), T.SLOT_COLORS[3]);
-  assert.equal(T.repoBase({ slot: 17 }), T.SLOT_COLORS[3]);
+  assert.equal(T.repoBase({ slot: 23 }), T.SLOT_COLORS[3]);
 });
 
 cas('neither slot nor color: null', () => {

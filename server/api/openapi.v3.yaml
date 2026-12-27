@@ -11225,22 +11225,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/projects/colors:
-    get:
-      operationId: get_ui_projects_colors
-      summary: Get project colors (UI)
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ProjectsProjectColorsPayload'
   /api/v3/ui/projects/alerts/{alert_id}/resolve:
     post:
       operationId: post_ui_projects_alerts_alert_id_resolve
@@ -42099,38 +42083,6 @@ components:
           type:
             - string
             - 'null'
-    ProjectsProjectColorJSON:
-      type: object
-      required:
-        - color_hex
-        - color_key
-        - color_slot
-        - display_name
-      properties:
-        color_hex:
-          type:
-            - string
-            - 'null'
-        color_key:
-          type: string
-        color_slot:
-          type: integer
-        display_name:
-          type: string
-    ProjectsProjectColorsPayload:
-      type: object
-      required:
-        - count
-        - items
-      properties:
-        count:
-          type: integer
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ProjectsProjectColorJSON'
     ProjectsSummaryPayload:
       description: ProjectsSummaryPayload is the wire DTO for GET /api/v3/projects/summary.
       type: object

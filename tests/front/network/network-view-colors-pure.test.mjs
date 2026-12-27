@@ -13,20 +13,21 @@ test('an invalid color gives null, black stays black', () => {
   assert.equal(lightProjectColor('#000000'), '#000000');
 });
 
-test('a session is darkened once, from the color of the dark theme', () => {
+test('a custom color is darkened once; a slot takes its color of the light column', () => {
   const drawn = (hex) => lightSessionColor({ color_hex: hex, color_slot: 0 }, ['#000000']);
   assert.equal(drawn('#5bc971'), '#228131');
   assert.equal(drawn('#C194FF'), '#6c45ad');
   assert.equal(drawn('#fd55a0'), '#cf205f');
-  assert.equal(lightSessionColor({ color_slot: 1 }, ['#000000', '#5bc971']), '#228131');
-  assert.equal(lightSessionColor({ color_hex: '#ffcc33', color_slot: 2 }, ['#c194ff', '#5bc971']), '#6c45ad');
+  assert.equal(lightSessionColor({ color_slot: 1 }, ['#000000', '#228131']), '#228131');
+  assert.equal(lightSessionColor({ color_hex: '#c194ff', color_slot: 2 }, ['#000000', '#228131']), '#6c45ad');
   assert.equal(lightSessionColor({}, ['#5bc971']), null);
 });
 
-test('the scene dark colour converts to the light colour once', () => {
+test('the forest gives the scene the slot color of its theme; a gold custom color falls back to the slot', () => {
   const session = { color_hex: '#ffcc33', color_slot: 2 };
   const slots = ['#c194ff', '#5bc971', '#6fb6ff'];
   const dark = darkSessionColor(session, slots);
-  assert.equal(lightSessionColor(session, slots), lightProjectColor(dark));
+  assert.equal(dark, '#6fb6ff');
+  assert.equal(lightSessionColor(session, slots), '#6fb6ff');
   assert.equal(darkSessionColor({}, slots), null);
 });

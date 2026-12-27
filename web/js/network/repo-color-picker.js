@@ -1,4 +1,5 @@
 import { api, h } from '../core/core.js';
+import { SLOT_DISPLAY_ORDER } from '../core/tints-pure.js';
 import { COLOR_EVENT, projectPalette } from '../projects/project-catalog.js';
 
 /**
@@ -13,7 +14,7 @@ export function colorSwatches({ worn, label, onChoose }) {
   const palette = projectPalette();
   const n = palette.slotCount;
   const current = worn == null || n === 0 ? -1 : ((worn % n) + n) % n;
-  return Array.from({ length: n }, (_, i) => {
+  return SLOT_DISPLAY_ORDER.filter((i) => i < n).map((i) => {
     const text = label(i + 1);
     const b = /** @type {HTMLButtonElement} */ (h('button', {
       class: 'repo-color',

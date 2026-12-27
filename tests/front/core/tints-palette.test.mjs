@@ -21,14 +21,16 @@ const teintes = (cases, releves) => {
   return t;
 };
 
-cas('palette: fourteen slots like Network view, first six unchanged', () => {
-  assert.equal(T.SLOT_COLORS.length, 14);
-  assert.deepEqual(T.SLOT_COLORS.slice(0, 6), ['#79afff', '#a3ec7f', '#1acaa4', '#c194ff', '#18c1e8', '#fa7fb3']);
+cas('palette: twenty slots, one dark column and one light column, display order a permutation', () => {
+  assert.equal(T.SLOT_COLORS.length, 20);
+  assert.equal(T.SLOT_COLORS_LIGHT.length, 20);
+  assert.deepEqual(T.SLOT_COLORS.slice(0, 6), ['#78a6fd', '#b88dfe', '#ff6ea7', '#189d0a', '#09bae1', '#aed5ff']);
+  assert.deepEqual([...T.SLOT_DISPLAY_ORDER].sort((a, b) => a - b), T.SLOT_COLORS.map((_, i) => i));
 });
 
 cas('first session of a repository gets its slot tint (contrast already met)', () => {
   const t = teintes({ lien: 1 });
-  assert.equal(t.color('aaa', 'lien'), '#a3ec7f');
+  assert.equal(t.color('aaa', 'lien'), '#b88dfe');
 });
 
 cas('same repository, same session: same tint on every call', () => {
@@ -38,15 +40,15 @@ cas('same repository, same session: same tint on every call', () => {
 
 cas('two repositories: their two slots', () => {
   const t = teintes({ lien: 1, forge: 4 });
-  assert.equal(t.color('a', 'lien'), '#a3ec7f');
-  assert.equal(t.color('b', 'forge'), '#18c1e8');
+  assert.equal(t.color('a', 'lien'), '#b88dfe');
+  assert.equal(t.color('b', 'forge'), '#09bae1');
 });
 
 cas('multiple sessions of one repository: all distinct shades, same hue family', () => {
   const t = teintes({ lien: 4 });
   const cols = ['a', 'b', 'c', 'd', 'e'].map((c) => t.color(c, 'lien'));
   assert.equal(new Set(cols).size, 5);
-  assert.equal(cols[0], '#18c1e8');
+  assert.equal(cols[0], '#09bae1');
   const teinte0 = T.tintOk(cols[0]);
   for (const c of cols) assert.ok(Math.abs(T.tintOk(c) - teinte0) < 6, `${c} sort de la famille`);
 });
@@ -127,7 +129,7 @@ cas('without repository, "none" repository, or repository without slot: fallback
 cas('fallback does not consume a repository shade, nor vice versa', () => {
   const t = teintes({ lien: 1 });
   t.color('p', null);
-  assert.equal(t.color('a', 'lien'), '#a3ec7f');
+  assert.equal(t.color('a', 'lien'), '#b88dfe');
   assert.equal(t.color('q', null), 'repli1');
 });
 
@@ -141,13 +143,14 @@ cas('seed resets state (thread switch)', () => {
   const t = teintes({ lien: 1 });
   t.color('a', 'lien'); t.color('b', 'lien');
   t.poser({ slots: { lien: 1 }, takeovers: {} });
-  assert.equal(t.color('b', 'lien'), '#a3ec7f');
+  assert.equal(t.color('b', 'lien'), '#b88dfe');
 });
 
 cas('slot beyond palette size: modulo, like Network view', () => {
   const t = teintes({ r: 15 });
   assert.equal(t.color('a', 'r'), t.color('a', 'r'));
-  assert.equal(T.slotBase(15), T.SLOT_COLORS[1]);
+  assert.equal(T.slotBase(20), T.SLOT_COLORS[0]);
+  assert.equal(T.slotBase(15), T.SLOT_COLORS[15]);
 });
 
 console.log(`${n - echecs}/${n} cas verts`);

@@ -1,7 +1,7 @@
 
 import { $, $$, api, call, h, inResumption, navigate, reopenApi, replayUncoveredStreamChanges } from './core/core.js';
 import { loadCatalog } from './core/catalog.js';
-import { listenProjectCatalogRefresh, listenProjectColor, loadProjectCatalog, setProjectPalette } from './projects/project-catalog.js';
+import { listenProjectColor, setProjectPalette } from './projects/project-catalog.js';
 import { repoColor, repoSlot, SLOT_COLORS } from './network/network-palette.js';
 import { appEl, busy, current, isPlatformAdmin, POLL_MS, setBadge,
   setCurrent, setCurrentUser, setDocRef, setPlatformAdmin, setThreadId, threadId } from './shell/state.js';
@@ -317,8 +317,6 @@ function showApp(user, ready) {
   reopenApi();
   void loadCatalog();
   listenProjectColor();
-  listenProjectCatalogRefresh();
-  void loadProjectCatalog();
   if (user) applyRole(user);
   else call('GET', '/api/v3/ui/session').then((s) => { applyRole(s.user); refreshBadge(); }, () => {});
   verifyVersion();

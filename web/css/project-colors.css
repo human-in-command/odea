@@ -23,10 +23,3 @@
   gap: 0.4em;
   padding: 0.5em 0;
 }
-
-.proj-mention {
-  text-decoration-line: underline;
-  text-decoration-color: var(--proj-color, currentColor);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.18em;
-}

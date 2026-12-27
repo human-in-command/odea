@@ -104,20 +104,26 @@ Source: `web/odea.css` (see [themes.md](themes.md) for how to create and validat
 | `--scene-compte-google` | `#4fd1a5` | `#1f8a66` |
 | `--scene-compte-groupe` | `#c9d36a` | `#6b7410` |
 | `--scene-compte-openai` | `#e07ad8` | `#a03a9a` |
-| `--scene-depot-0` | `#79afff` | `#1d60bc` |
-| `--scene-depot-1` | `#a3ec7f` | `#30632a` |
-| `--scene-depot-10` | `#18c6c6` | `#017272` |
-| `--scene-depot-11` | `#97a7fd` | `#4c55bc` |
-| `--scene-depot-12` | `#5bc971` | `#0c7830` |
-| `--scene-depot-13` | `#fd55a0` | `#c31354` |
-| `--scene-depot-2` | `#1acaa4` | `#06745d` |
-| `--scene-depot-3` | `#c194ff` | `#7546ad` |
-| `--scene-depot-4` | `#18c1e8` | `#066f86` |
-| `--scene-depot-5` | `#fa7fb3` | `#a43068` |
-| `--scene-depot-6` | `#90c045` | `#4d7002` |
-| `--scene-depot-7` | `#ff8482` | `#ac3037` |
-| `--scene-depot-8` | `#e586de` | `#93398e` |
-| `--scene-depot-9` | `#8174fc` | `#4831cf` |
+| `--scene-depot-0` | `#78a6fd` | `#064cce` |
+| `--scene-depot-1` | `#b88dfe` | `#702abc` |
+| `--scene-depot-10` | `#fe7a6c` | `#ad010a` |
+| `--scene-depot-11` | `#03997e` | `#034d3e` |
+| `--scene-depot-12` | `#79eac2` | `#027357` |
+| `--scene-depot-13` | `#ecbcff` | `#9c30c0` |
+| `--scene-depot-14` | `#ffbdc0` | `#cb0240` |
+| `--scene-depot-15` | `#0b90c5` | `#034763` |
+| `--scene-depot-16` | `#b958fe` | `#5c0e88` |
+| `--scene-depot-17` | `#de44d0` | `#6f0067` |
+| `--scene-depot-18` | `#fa308b` | `#79033e` |
+| `--scene-depot-19` | `#fe3831` | `#7e0407` |
+| `--scene-depot-2` | `#ff6ea7` | `#a40b5a` |
+| `--scene-depot-3` | `#189d0a` | `#065001` |
+| `--scene-depot-4` | `#09bae1` | `#05657b` |
+| `--scene-depot-5` | `#aed5ff` | `#0268b4` |
+| `--scene-depot-6` | `#55c44b` | `#0f6f05` |
+| `--scene-depot-7` | `#2d84ff` | `#023d87` |
+| `--scene-depot-8` | `#8273ff` | `#3d229a` |
+| `--scene-depot-9` | `#e875e0` | `#950891` |
 | `--scene-electron-lueur` | `#3fd9ff` | `#5a45e0` |
 | `--scene-electron-tete` | `#e8fbff` | `#4b32d8` |
 | `--scene-electron-trainee` | `#8f9bff` | `#0a86b8` |
@@ -259,20 +265,26 @@ Source: `web/odea.css` (see [themes.md](themes.md) for how to create and validat
 | `--scene-compte-google` | `#2f6f80` |
 | `--scene-compte-groupe` | `#6b4a7a` |
 | `--scene-compte-openai` | `#96486b` |
-| `--scene-depot-0` | `#3f6791` |
-| `--scene-depot-1` | `#5e48a8` |
-| `--scene-depot-10` | `#9e2939` |
-| `--scene-depot-11` | `#015d5a` |
-| `--scene-depot-12` | `#114839` |
-| `--scene-depot-13` | `#7e428a` |
-| `--scene-depot-2` | `#96486b` |
-| `--scene-depot-3` | `#067347` |
-| `--scene-depot-4` | `#2f6f80` |
-| `--scene-depot-5` | `#56616f` |
-| `--scene-depot-6` | `#445d06` |
-| `--scene-depot-7` | `#06489e` |
-| `--scene-depot-8` | `#4728a3` |
-| `--scene-depot-9` | `#93177b` |
+| `--scene-depot-0` | `#064cce` |
+| `--scene-depot-1` | `#702abc` |
+| `--scene-depot-10` | `#ad010a` |
+| `--scene-depot-11` | `#034d3e` |
+| `--scene-depot-12` | `#027357` |
+| `--scene-depot-13` | `#9c30c0` |
+| `--scene-depot-14` | `#cb0240` |
+| `--scene-depot-15` | `#034763` |
+| `--scene-depot-16` | `#5c0e88` |
+| `--scene-depot-17` | `#6f0067` |
+| `--scene-depot-18` | `#79033e` |
+| `--scene-depot-19` | `#7e0407` |
+| `--scene-depot-2` | `#a40b5a` |
+| `--scene-depot-3` | `#065001` |
+| `--scene-depot-4` | `#05657b` |
+| `--scene-depot-5` | `#0268b4` |
+| `--scene-depot-6` | `#0f6f05` |
+| `--scene-depot-7` | `#023d87` |
+| `--scene-depot-8` | `#3d229a` |
+| `--scene-depot-9` | `#950891` |
 | `--scene-electron-lueur` | `#4a45c4` |
 | `--scene-electron-tete` | `#2e2a8f` |
 | `--scene-electron-trainee` | `#4a45c4` |
@@ -807,20 +819,26 @@ Source: `web/odea.css` (see [themes.md](themes.md) for how to create and validat
 | `--scene-compte-google` | `#4fd3e6` |
 | `--scene-compte-groupe` | `#d48bf0` |
 | `--scene-compte-openai` | `#ff8fbf` |
-| `--scene-depot-0` | `#6fb6ff` |
-| `--scene-depot-1` | `#b79bff` |
-| `--scene-depot-10` | `#fd7f84` |
-| `--scene-depot-11` | `#3cb2a7` |
-| `--scene-depot-12` | `#a4e7d1` |
-| `--scene-depot-13` | `#d48bf0` |
-| `--scene-depot-2` | `#ff8fbf` |
-| `--scene-depot-3` | `#70d08f` |
-| `--scene-depot-4` | `#4fd3e6` |
-| `--scene-depot-5` | `#a9b9d6` |
-| `--scene-depot-6` | `#add76a` |
-| `--scene-depot-7` | `#548fee` |
-| `--scene-depot-8` | `#8f7bfc` |
-| `--scene-depot-9` | `#ee70cc` |
+| `--scene-depot-0` | `#78a6fd` |
+| `--scene-depot-1` | `#b88dfe` |
+| `--scene-depot-10` | `#fe7a6c` |
+| `--scene-depot-11` | `#109d81` |
+| `--scene-depot-12` | `#79eac2` |
+| `--scene-depot-13` | `#ecbcff` |
+| `--scene-depot-14` | `#ffbdc0` |
+| `--scene-depot-15` | `#1795ca` |
+| `--scene-depot-16` | `#ba60fc` |
+| `--scene-depot-17` | `#e349d4` |
+| `--scene-depot-18` | `#ff368f` |
+| `--scene-depot-19` | `#fe463c` |
+| `--scene-depot-2` | `#ff6ea7` |
+| `--scene-depot-3` | `#1fa113` |
+| `--scene-depot-4` | `#09bae1` |
+| `--scene-depot-5` | `#aed5ff` |
+| `--scene-depot-6` | `#55c44b` |
+| `--scene-depot-7` | `#3889fd` |
+| `--scene-depot-8` | `#8579fd` |
+| `--scene-depot-9` | `#e875e0` |
 | `--scene-electron-lueur` | `#a5a1ff` |
 | `--scene-electron-tete` | `#ffffff` |
 | `--scene-electron-trainee` | `#7d78ff` |

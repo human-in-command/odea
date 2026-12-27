@@ -5,10 +5,10 @@ import { SLOT_COLORS } from '../core/tints-pure.js';
 export const SCENE_FOLD = Object.freeze({
   fond: '#03050b', brume: '0.0011',
   'aurore-1': 'rgba(96,110,255,.17)', 'aurore-2': 'rgba(40,190,255,.10)', 'aurore-3': 'rgba(60,70,220,.11)',
-  'depot-0': '#79afff', 'depot-1': '#a3ec7f', 'depot-2': '#1acaa4',
-  'depot-3': '#c194ff', 'depot-4': '#18c1e8', 'depot-5': '#fa7fb3',
-  'depot-6': '#90c045', 'depot-7': '#ff8482', 'depot-8': '#e586de', 'depot-9': '#8174fc',
-  'depot-10': '#18c6c6', 'depot-11': '#97a7fd', 'depot-12': '#5bc971', 'depot-13': '#fd55a0',
+  'depot-0': '#78a6fd', 'depot-1': '#b88dfe', 'depot-2': '#ff6ea7', 'depot-3': '#189d0a', 'depot-4': '#09bae1',
+  'depot-5': '#aed5ff', 'depot-6': '#55c44b', 'depot-7': '#2d84ff', 'depot-8': '#8273ff', 'depot-9': '#e875e0',
+  'depot-10': '#fe7a6c', 'depot-11': '#03997e', 'depot-12': '#79eac2', 'depot-13': '#ecbcff', 'depot-14': '#ffbdc0',
+  'depot-15': '#0b90c5', 'depot-16': '#b958fe', 'depot-17': '#de44d0', 'depot-18': '#fa308b', 'depot-19': '#fe3831',
   gris: '#5a6592', 'session-eteinte': '#3d4874', vif: '#ffffff', 'vif-part': '0.3',
   'chaleur-0': '#232b4e', 'chaleur-1': '#4257c8', 'chaleur-2': '#8f9bff',
   'chaleur-3': '#3fd9ff', 'chaleur-4': '#9af3ff',
@@ -35,9 +35,6 @@ export const CIRCUIT_SILVER_LIT = { dark: '#f1f5f9', light: '#e2e8f0' };
 export const CIRCUIT_SILVER_SPEC = { dark: '#f2f7ff', light: '#f4f8ff' };
 export const CIRCUIT_SILVER_EDGE = { dark: '#293548', light: '#1e293b' };
 export const CIRCUIT_PROJECT_EDGE = { dark: '#080b12', light: '#1a1f28' };
-
-export const EDITORIAL_DARK_SLOTS = ['#6fb6ff', '#b79bff', '#ff8fbf', '#70d08f', '#4fd3e6', '#a9b9d6', '#add76a',
-  '#548fee', '#8f7bfc', '#ee70cc', '#fd7f84', '#3cb2a7', '#a4e7d1', '#d48bf0'];
 
 /**
  * @param {(key: string) => string} readSceneVar

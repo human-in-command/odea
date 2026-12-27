@@ -251,6 +251,12 @@
 :root[data-theme="clair"][data-palette="editorial"] .msg-name {
   color: color-mix(in oklab, var(--sess-light, var(--sess, var(--text-strong))) 88%, var(--text-strong));
 }
+:root[data-palette="editorial"] :is(.msg-reply .msg-reply-who, .ppl.agent .ppl-name) {
+  color: color-mix(in oklab, var(--sess, var(--text-strong)) 88%, var(--text-strong));
+}
+:root[data-theme="clair"][data-palette="editorial"] :is(.msg-reply .msg-reply-who, .ppl.agent .ppl-name) {
+  color: color-mix(in oklab, var(--sess-light, var(--sess, var(--text-strong))) 88%, var(--text-strong));
+}
 :root[data-palette="editorial"] .sess-dot { width: 8px; height: 8px; background: color-mix(in oklab, var(--sess, var(--muted)) 58%, var(--muted)); }
 :root[data-theme="clair"][data-palette="editorial"] .sess-dot { background: color-mix(in oklab, var(--sess-light, var(--sess, var(--muted))) 58%, var(--muted)); }
 :root[data-palette="editorial"] #thread-main .thread-stream .msg-av, :root[data-palette="editorial"] .pt-av, :root[data-palette="editorial"] .trv-av, :root[data-palette="editorial"] #view-sessions .ss-o-i, :root[data-palette="editorial"] .msg-departure-ic { color: color-mix(in oklab, var(--sess, var(--muted)) 58%, var(--muted)); }

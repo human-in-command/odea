@@ -2,8 +2,8 @@
 
 import { fadeAt } from './network-circuit-tidy-pure.js';
 import { CIRCUIT_HUMAN, CIRCUIT_VIA, chamferRing, circuitRibbonOf, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, trackHeat, trackLift, trackOpacity } from './network-circuit-tracks-pure.js';
-import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIGHT, CIRCUIT_GOLD_LIT, CIRCUIT_SILVER_EDGE, EDITORIAL_DARK_SLOTS } from './network-palette-pure.js';
-import { SLOT_COLORS } from '../core/tints-pure.js';
+import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIGHT, CIRCUIT_GOLD_LIT, CIRCUIT_SILVER_EDGE } from './network-palette-pure.js';
+import { SLOT_COLORS_LIGHT } from '../core/tints-pure.js';
 import { lightSessionColor } from './network-view-colors-pure.js';
 import { repoG5 } from './network-g5-facts.js';
 import { THREAD_LIFT, groundRing } from './network-city-threads-pure.js';
@@ -118,7 +118,7 @@ export const circuitGround = (V, island, color, light) => [
 
 /** @param {any} g @param {any} V @returns {(repo: string) => any} the color the towers of a project have */
 function projectTints(g, V) {
-  const P = paletteScene(), slots = !P.clair ? null : P.editorial ? EDITORIAL_DARK_SLOTS : SLOT_COLORS;
+  const P = paletteScene(), slots = !P.clair ? null : SLOT_COLORS_LIGHT;
   const sessions = new Map(slots ? [...g.aviz.values()].map((v) => [repoG5(v.n), v.n.sess]) : []);
   return (repo) => {
     const sess = sessions.get(repo);

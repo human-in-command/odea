@@ -19,7 +19,7 @@
   },
   "connector/internal/connector": {
     "extra_exported_types": 38,
-    "short_names": 498
+    "short_names": 497
   },
   "connector/internal/contract": {
     "extra_exported_types": 139,
@@ -225,7 +225,7 @@
   },
   "server/internal/adapters/postgres": {
     "extra_exported_types": 2,
-    "short_names": 1458
+    "short_names": 1450
   },
   "server/internal/adapters/s3": {
     "extra_exported_types": 1,
@@ -244,7 +244,7 @@
   },
   "server/internal/app/content": {
     "extra_exported_types": 28,
-    "short_names": 198
+    "short_names": 196
   },
   "server/internal/app/incidents": {
     "short_names": 3
@@ -279,7 +279,7 @@
   },
   "server/internal/app/ui": {
     "extra_exported_types": 48,
-    "short_names": 77
+    "short_names": 76
   },
   "server/internal/app/worker": {
     "extra_exported_types": 5,
@@ -290,7 +290,7 @@
   },
   "server/internal/domain": {
     "extra_exported_types": 620,
-    "short_names": 1220
+    "short_names": 1218
   },
   "server/internal/domain/eventlegacy": {
     "short_names": 154
