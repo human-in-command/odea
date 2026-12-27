@@ -21,7 +21,6 @@ const { readZoom } = await load('network/network-city-heads.js');
 const { PLATE_MIN_PX } = await load('network/network-g5-facts.js');
 const { plateUnder } = await load('network/network-repo-colors.js');
 const { threadTag } = await load('network/network-names.js');
-const { createFilterBar } = await load('network/network-filter.js');
 
 const V = createFakeVendor3D();
 const T = V.THREE || V;
@@ -448,13 +447,13 @@ test('liveCircuit completes opening after 2.7s on slow frames and measures reach
   }
 });
 
-test('wide Circuit view prioritizes working sessions over wakeups, compacts wakeup icons, and expands on hover, zoom, or Scheduled filter', async () => {
+test('wide Circuit view keeps the full banner of armed wakeups, with their date or time and subject, whatever the number of projects', async () => {
   scene();
   const makeLabel = (key, text) => {
     const el = env.doc.createElement('div');
     el.className = 'glabel entree';
     el.textContent = text;
-    Object.defineProperty(el, 'offsetWidth', { get: () => (el.classList.contains('compact') ? 20 : 140) });
+    Object.defineProperty(el, 'offsetWidth', { get: () => 140 });
     Object.defineProperty(el, 'offsetHeight', { get: () => 20 });
     return el;
   };
@@ -463,7 +462,7 @@ test('wide Circuit view prioritizes working sessions over wakeups, compacts wake
   graph.framedDistance = Math.hypot(1600, 1600);
   readZoom();
 
-  const worker = { id: 's:work', x: 0, y: 80, z: 0, __lit: true, __width: 0.4, sess: { session_id: 1, code: 'w1', agent_type: 'claude', state: 'working' } };
+  const worker = { id: 's:work', x: -100, y: 80, z: 0, __lit: true, __width: 0.4, sess: { session_id: 1, code: 'w1', agent_type: 'claude', state: 'working' } };
   const wake = { id: 't:wake', x: 0, y: 0, z: 0, fil: { id: 10, subject: 'Daily check', state: 'open', next_wakeup: { at: '2026-12-27T09:00:00Z' } } };
   const wakeAway = { id: 't:wake2', x: 100, y: 0, z: 0, fil: { id: 11, subject: 'Nightly', state: 'open', next_wakeup: { at: '2026-12-27T21:00:00Z' } } };
   graph.nodes.set(worker.id, worker);
@@ -480,7 +479,6 @@ test('wide Circuit view prioritizes working sessions over wakeups, compacts wake
   threadTag(kEl, wake.fil);
   const k2El = makeLabel(wakeAway.id, '');
   threadTag(k2El, wakeAway.fil);
-  graph.visibleProjects = 10;
   const pending = [
     { key: worker.id, el: wEl, nx: 400, ny: 250 },
     { key: wake.id, el: kEl, nx: 400, ny: 230 },
@@ -488,45 +486,23 @@ test('wide Circuit view prioritizes working sessions over wakeups, compacts wake
   ];
   const origProject = T.Vector3.prototype.project;
   T.Vector3.prototype.project = function () {
-    this.x = (this.x === 100 ? 0.5 : 0);
+    this.x = (this.x === 100 ? 0.5 : this.x === -100 ? -0.5 : 0);
     this.y = 0.05;
     this.z = 0.5;
     return this;
   };
   try {
-    graph.circuitAsked = null;
-    resolveCircuitNames(pending, 800, 500, null, []);
-    assert.equal(wEl.style.opacity, '', 'working session keeps its label in wide view');
-    assert.equal(kEl.style.opacity, '0', 'overlapping wakeup icon yields to working session');
-    assert.equal(k2El.style.opacity, '', 'non-overlapping wakeup renders');
-    assert.equal(k2El.classList.contains('compact'), true, 'non-overlapping wakeup renders compact in wide view');
-
-    resolveCircuitNames(pending, 800, 500, wakeAway.id, []);
-    assert.equal(k2El.classList.contains('compact'), false, 'hovered wakeup expands to full banner');
-
-    graph.visibleProjects = 4;
-    graph.circuitAsked = null;
-    resolveCircuitNames(pending, 800, 500, null, []);
-    assert.equal(k2El.classList.contains('compact'), false, 'small account keeps human thread expanded');
-
-    graph.visibleProjects = 10;
-    cam.position.set(0, 600, 600);
-    readZoom();
-    resolveCircuitNames(pending, 800, 500, null, []);
-    assert.equal(k2El.classList.contains('compact'), false, 'zooming in expands wakeup banner');
-
-    cam.position.set(0, 1600, 1600);
-    readZoom();
-    resolveCircuitNames(pending, 800, 500, null, []);
-    assert.equal(k2El.classList.contains('compact'), true);
-
-    const bar = createFilterBar('graph-filter');
-    const filterBtn = bar.el.querySelectorAll('.gtool')[4];
-    assert.ok(filterBtn, 'Scheduled filter button exists');
-    filterBtn.click();
-    resolveCircuitNames(pending, 800, 500, null, []);
-    assert.equal(k2El.classList.contains('compact'), false, 'Scheduled filter expands wakeup banner');
-    filterBtn.click();
+    for (const visibleProjects of [10, 4]) {
+      graph.visibleProjects = visibleProjects;
+      graph.circuitAsked = null;
+      resolveCircuitNames(pending, 800, 500, null, []);
+      assert.equal(wEl.style.opacity, '', 'working session keeps its label');
+      assert.equal(kEl.style.opacity, '', `wakeup banner renders with ${visibleProjects} projects`);
+      assert.equal(k2El.style.opacity, '', `wakeup banner renders with ${visibleProjects} projects`);
+      assert.equal(k2El.classList.contains('compact'), false, 'no compact marker');
+      assert.ok(k2El.querySelector('.gl-wakeup'), 'the wake-up date or time is shown');
+      assert.match(k2El.textContent, /Nightly/, 'the subject is shown after the wake-up');
+    }
   } finally {
     T.Vector3.prototype.project = origProject;
     graph.framedDistance = undefined;

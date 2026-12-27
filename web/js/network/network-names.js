@@ -1,5 +1,5 @@
 
-import { $, appendAll, clear, h } from '../core/core.js';
+import { $, h } from '../core/core.js';
 import { armedWakeup } from './network-pure.js';
 import { clockIcon } from '../wakeups/wakeups-display.js';
 import { dateOrTime, wakeupTip } from '../wakeups/wakeups-display-pure.js';
@@ -35,18 +35,6 @@ function labelThread(/** @type {{subject: string}} */ t) {
   return t.subject.length > 34 ? t.subject.slice(0, 33) + '…' : t.subject;
 }
 
-function diamondIcon() {
-  const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
-  for (const [k, v] of [['viewBox', '0 0 12 12'], ['width', '10'], ['height', '10'],
-    ['aria-hidden', 'true'], ['class', 'ic ic-diamond']]) svg.setAttribute(k, v);
-  const p = document.createElementNS(NS, 'path');
-  p.setAttribute('d', 'M6 1.5 10.5 6 6 10.5 1.5 6Z');
-  p.setAttribute('fill', 'currentColor');
-  svg.appendChild(p);
-  return svg;
-}
-
 /**
  * @param {HTMLElement} el
  * @param {{subject: string, next_wakeup?: import('../../../tests/front/types/api.generated.js').UiOverviewWakeup|null}} t
@@ -58,15 +46,10 @@ export function threadTag(el, t) {
   const sig = `${whenAt}|${subject}`;
   if (el.dataset.sig === sig) return;
   el.dataset.sig = sig;
-  if (whenAt) el.dataset.wake = '1'; else delete el.dataset.wake;
-  const kids = [];
+  el.textContent = subject;
   // Prepend wake-up badge before subject so ellipsis truncation never hides it.
   if (whenAt) {
-    kids.push(h('span', { class: 'gl-wakeup', title: wakeupTip(pr) },
-      clockIcon(), h('span', { class: 'gl-wakeup-when', text: whenAt })));
-  } else {
-    kids.push(diamondIcon());
+    el.prepend(h('span', { class: 'gl-wakeup', title: wakeupTip(pr) },
+      clockIcon(), whenAt));
   }
-  kids.push(h('span', { class: 'gl-name', text: subject }));
-  appendAll(clear(el), kids);
 }
