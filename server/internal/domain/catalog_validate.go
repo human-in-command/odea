@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -46,6 +47,26 @@ func validateProviderEntry(key string, p ProviderSpec) error {
 	}
 	if p.OfferPolicy != nil && !p.OfferPolicy.Mode.Valid() {
 		return fmt.Errorf("provider %q: invalid offer_policy mode %q", key, p.OfferPolicy.Mode)
+	}
+	return validateIndependentQuotaPools(key, p)
+}
+
+func validateIndependentQuotaPools(key string, p ProviderSpec) error {
+	seen := make(map[string]bool, len(p.IndependentQuotaPools))
+	for _, pool := range p.IndependentQuotaPools {
+		if pool == "" || strings.TrimSpace(pool) != pool || strings.ToLower(pool) != pool {
+			return fmt.Errorf("provider %q: independent_quota_pools entry %q is not a lowercase scope name", key, pool)
+		}
+		if len(pool) > MaxIndependentQuotaPoolKeyLen {
+			return fmt.Errorf("provider %q: independent_quota_pools entry %q exceeds %d characters", key, pool, MaxIndependentQuotaPoolKeyLen)
+		}
+		if seen[pool] {
+			return fmt.Errorf("provider %q: duplicate independent_quota_pools entry %q", key, pool)
+		}
+		seen[pool] = true
+		if len(p.ScopeOrder) > 0 && !slices.Contains(p.ScopeOrder, pool) {
+			return fmt.Errorf("provider %q: independent_quota_pools entry %q missing from scope_order", key, pool)
+		}
 	}
 	return nil
 }
