@@ -41,18 +41,20 @@ func (r *OrchestrationRepo) ListQuotaHistorySince(ctx context.Context, ownerUser
 	})
 }
 
-// providerLastLaunchesSQL reads, per (provider, account), the date of the last
-// real launch of an owner ($1) over done spawn actions ($2). A handoff is told
-// by its row in handoffs (indexed on action_id), not by the handoff_id parameter
-// of the action (#1435). Shared with loadOwnerModelSelectionDataSQL.
+// providerLastLaunchesSQL reads, per (provider, account, model), the date of
+// the last real launch of an owner ($1) over done spawn actions ($2). A handoff
+// is told by its row in handoffs (indexed on action_id), not by actions.parameters (#1435, #2740).
+// Shared with loadOwnerModelSelectionDataSQL.
 const providerLastLaunchesSQL = `
 	SELECT COALESCE(NULLIF(lower(ta.provider), ''), ''),
 	       COALESCE(ta.id, 0),
+	       COALESCE(s.model, ''),
 	       MAX(COALESCE(a.finished_at, a.requested_at))
 	FROM actions a
 	JOIN installations i ON i.id = a.target_installation_id
 	LEFT JOIN machines m ON m.id = i.machine_id
 	LEFT JOIN tool_accounts ta ON ta.id = COALESCE(a.target_tool_account_id, i.tool_account_id)
+	LEFT JOIN sessions s ON s.spawn_action_id = a.id
 	WHERE a.type = $2
 	  AND a.state = 'done'
 	  AND NOT EXISTS (SELECT 1 FROM handoffs h WHERE h.action_id = a.id)
@@ -60,13 +62,12 @@ const providerLastLaunchesSQL = `
 	      (m.owner_user_id = $1 AND m.retired_at IS NULL)
 	      OR ta.owner_user_id = $1
 	  )
-	GROUP BY 1, 2
-	ORDER BY 1, 2
+	GROUP BY 1, 2, 3
+	ORDER BY 1, 2, 3
 `
 
-// ListProviderLastLaunches returns, per subscription, the date of the last real
-// launch on the owner's machines and tool accounts: done spawn actions,
-// handoffs excluded, one query over the launches already recorded (#970).
+// ListProviderLastLaunches returns, per subscription and model, the date of the
+// last real launch on the owner's machines and tool accounts (#2740).
 func (r *OrchestrationRepo) ListProviderLastLaunches(ctx context.Context, ownerUserID int64) ([]domain.ProviderLastLaunch, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, providerLastLaunchesSQL, ownerUserID, domain.ActionTypeSessionSpawn)
@@ -77,7 +78,7 @@ func (r *OrchestrationRepo) ListProviderLastLaunches(ctx context.Context, ownerU
 	var out []domain.ProviderLastLaunch
 	for rows.Next() {
 		var l domain.ProviderLastLaunch
-		if err := rows.Scan(&l.Provider, &l.AccountID, &l.At); err != nil {
+		if err := rows.Scan(&l.Provider, &l.AccountID, &l.Model, &l.At); err != nil {
 			return nil, fmt.Errorf("scan provider last launch for owner %d: %w", ownerUserID, err)
 		}
 		out = append(out, l)

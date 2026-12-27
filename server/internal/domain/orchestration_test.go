@@ -436,7 +436,7 @@ func TestUpToRangeArbitrationAndOverrides(t *testing.T) {
 	}
 	arb := NewDefaultArbiter()
 
-	if cat := arb.Category(catalog, StandardRank, nil); len(cat) != 1 || cat[0].ID != "model-range" {
+	if cat := arb.Category(catalog, accounts, StandardRank, nil); len(cat) != 1 || cat[0].ID != "model-range" {
 		t.Fatalf("Category(standard) = %+v, want model-range alone", cat)
 	}
 	if choice := arb.Choose(catalog, accounts, StandardRank, nil); choice == nil || choice.Model.ID != "model-range" {
@@ -476,7 +476,7 @@ func TestUpToRangeArbitrationAndOverrides(t *testing.T) {
 	if !moved[0].ServesRank(BasicRank) || !moved[0].ServesRank(AdvancedRank) {
 		t.Fatalf("model chosen for basic keeps its default range, got %v", moved[0].ServedRanks())
 	}
-	if cat := arb.Category(moved, BasicRank, nil); len(cat) != 1 || cat[0].ID != "model-range" {
+	if cat := arb.Category(moved, accounts, BasicRank, nil); len(cat) != 1 || cat[0].ID != "model-range" {
 		t.Fatalf("Category(basic) after the choice = %+v, want only model-range", cat)
 	}
 

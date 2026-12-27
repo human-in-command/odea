@@ -675,7 +675,7 @@ func TestLevelsPanelListsOneModelPerSlotInLaunchOrder(t *testing.T) {
 
 	for rank, want := range map[int][]string{
 		domain.AdvancedRank: {"gemini-4-neon-high", "claude-sonnet-5-5"},
-		domain.ExpertRank:   {"claude-opus-5-5", "gemini-4-neon-xhigh"},
+		domain.ExpertRank:   {"gemini-4-neon-xhigh", "claude-opus-5-5"},
 	} {
 		level := b.panelLevel(rank)
 		var got []string
@@ -687,6 +687,23 @@ func TestLevelsPanelListsOneModelPerSlotInLaunchOrder(t *testing.T) {
 		}
 		if selected, _ := b.pick(rank); selected == nil || selected.Model.LevelID() != got[0] {
 			t.Errorf("rank %d: launch picks %+v, panel lists %v first", rank, selected, got)
+		}
+	}
+
+	// Launching on the gemini quota puts claude-gpt first in both launch and panel.
+	b.arb.LastLaunch = domain.LastLaunchByProvider([]domain.ProviderLastLaunch{
+		{Provider: "google", Model: "gemini-4-neon-high", At: now.Add(-time.Minute)},
+	})
+	for rank, wantFirst := range map[int]string{
+		domain.AdvancedRank: "claude-sonnet-5-5",
+		domain.ExpertRank:   "claude-opus-5-5",
+	} {
+		level := b.panelLevel(rank)
+		if len(level.Candidates) == 0 || level.Candidates[0].ModelID != wantFirst {
+			t.Errorf("rank %d after gemini launch: panel = %+v, want %s first", rank, level.Candidates, wantFirst)
+		}
+		if selected, _ := b.pick(rank); selected == nil || selected.Model.LevelID() != wantFirst {
+			t.Errorf("rank %d after gemini launch: launch = %+v, want %s", rank, selected, wantFirst)
 		}
 	}
 }

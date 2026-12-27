@@ -145,7 +145,7 @@ func (a Arbiter) EvaluateLevelCandidatesWithCatalog(
 			eligible = append(eligible, c.model)
 		}
 	}
-	winners := a.LevelWinners(eligible)
+	winners := a.LevelWinners(eligible, accounts)
 	kept, next := out[:0], 0
 	for _, candidate := range out {
 		if candidate.Eligible {

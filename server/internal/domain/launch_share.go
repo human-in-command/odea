@@ -18,16 +18,16 @@ const NearlyFull = 90.0
 const minPaceTimeLeft = time.Hour
 
 // ProviderLastLaunch is the date of the last launch on one subscription (or
-// provider when AccountID is 0), read from the launches already recorded.
+// provider when AccountID is 0) and model, read from the launches already recorded.
 type ProviderLastLaunch struct {
 	Provider  string
 	AccountID int64
+	Model     string
 	At        time.Time
 }
 
-// LastLaunchByProvider maps each subscription (and each provider for launches
-// without an AccountID) to the date of its last launch, so free subscriptions
-// without a reading take turns between launches (#970).
+// LastLaunchByProvider maps each subscription and independent quota to the date
+// of its last launch, breaking ties between equal candidates (#2740).
 func LastLaunchByProvider(launches []ProviderLastLaunch) map[string]time.Time {
 	out := make(map[string]time.Time, len(launches))
 	record := func(key string, at time.Time) {
@@ -38,13 +38,17 @@ func LastLaunchByProvider(launches []ProviderLastLaunch) map[string]time.Time {
 			out[key] = at
 		}
 	}
-	for _, l := range launches {
-		prov := strings.ToLower(strings.TrimSpace(l.Provider))
-		if l.AccountID > 0 {
-			record(SubscriptionKey(l.AccountID, prov), l.At)
+	for _, launch := range launches {
+		prov := strings.ToLower(strings.TrimSpace(launch.Provider))
+		quota := ""
+		if strings.TrimSpace(launch.Model) != "" && !IsToolOwnPick(launch.Model) {
+			quota = ResolveModelQuotaPool(prov, "", launch.Model).QuotaKey
+		}
+		if launch.AccountID > 0 {
+			record(quotaFlagKey(SubscriptionKey(launch.AccountID, prov), quota), launch.At)
 		}
 		if prov != "" {
-			record(prov, l.At)
+			record(quotaFlagKey(prov, quota), launch.At)
 		}
 	}
 	return out

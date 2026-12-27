@@ -143,7 +143,7 @@ func TestArbiterNeverPicksSuspendedProvider(t *testing.T) {
 	}
 	a := NewDefaultArbiter()
 	a.Suspended = map[string]bool{"anthropic": true}
-	for _, m := range a.Category(models, StandardRank, nil) {
+	for _, m := range a.Category(models, nil, StandardRank, nil) {
 		if m.Account == "anthropic" {
 			t.Fatalf("suspended provider must not be a candidate: %+v", m)
 		}

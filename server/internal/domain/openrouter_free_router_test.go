@@ -133,14 +133,14 @@ func TestFreeRouterIsOfStandardAndOnlyAFallbackAtBasic(t *testing.T) {
 		t.Fatalf("standard with OpenRouter saturated = %+v, want the Anthropic model", c)
 	}
 	// At basic, both haiku and the router are candidates; the router wins when less full.
-	if c := arb.Category(models, BasicRank, nil); len(c) != 2 {
+	if c := arb.Category(models, nil, BasicRank, nil); len(c) != 2 {
 		t.Fatalf("basic candidates = %+v, want basic model and router", c)
 	}
 	if c := arb.Choose(models, accounts(20, 10), BasicRank, nil); c == nil || c.Model.ID != OpenRouterFreeRouter {
 		t.Fatalf("basic = %+v, want the router", c)
 	}
 	// Never a candidate at advanced.
-	if c := arb.Category(models, AdvancedRank, nil); len(c) != 0 {
+	if c := arb.Category(models, nil, AdvancedRank, nil); len(c) != 0 {
 		t.Fatalf("advanced candidates = %+v, want none (openrouter free never serves advanced)", c)
 	}
 }

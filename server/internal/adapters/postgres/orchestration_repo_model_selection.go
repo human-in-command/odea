@@ -47,8 +47,8 @@ SELECT` + ownerToolAccountColumnsSQL + `,
 		WHERE c.owner_user_id = $1
 	), '[]'::json),
 	COALESCE((
-		SELECT json_agg(json_build_object('provider', ll.provider, 'account_id', ll.account_id, 'at', ll.at))
-		FROM (` + providerLastLaunchesSQL + `) ll(provider, account_id, at)
+		SELECT json_agg(json_build_object('provider', ll.provider, 'account_id', ll.account_id, 'model', ll.model, 'at', ll.at))
+		FROM (` + providerLastLaunchesSQL + `) ll(provider, account_id, model, at)
 	), '[]'::json)
 `
 
@@ -72,6 +72,7 @@ type ownerLevelChoiceRow struct {
 type ownerLastLaunchRow struct {
 	Provider  string    `json:"provider"`
 	AccountID int64     `json:"account_id"`
+	Model     string    `json:"model"`
 	At        time.Time `json:"at"`
 }
 
@@ -137,7 +138,7 @@ func decodeOwnerLevelData(overridesJSON, choicesJSON, launchesJSON []byte) ([]do
 	}
 	launches := make([]domain.ProviderLastLaunch, 0, len(llRows))
 	for _, row := range llRows {
-		launches = append(launches, domain.ProviderLastLaunch{Provider: row.Provider, AccountID: row.AccountID, At: row.At})
+		launches = append(launches, domain.ProviderLastLaunch{Provider: row.Provider, AccountID: row.AccountID, Model: row.Model, At: row.At})
 	}
 	return overrides, choices, launches, nil
 }

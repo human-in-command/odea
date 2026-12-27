@@ -2,9 +2,6 @@ package domain
 
 import "strings"
 
-// Which tool carries a launch, once the subscription and the model are chosen: several
-// tools can use the same subscription with the same model.
-
 // PreferredToolsOf is the tool the owner set on each subscription.
 func PreferredToolsOf(accounts []ToolAccount) map[string]string {
 	out := make(map[string]string)
@@ -52,26 +49,4 @@ func (a Arbiter) toolPlace(m AvailableModel) int {
 		}
 	}
 	return 2 + len(order)
-}
-
-// withBestTool returns the chosen model under the tool that should carry it, among the
-// candidates of the same subscription and model. The order of the candidates settles a tie.
-func (a Arbiter) withBestTool(chosen AvailableModel, candidates []AvailableModel, accounts map[string]QuotaAccount) AvailableModel {
-	best, place := chosen, a.toolPlace(chosen)
-	for _, m := range candidates {
-		if !sameOffer(m, chosen) || a.isSaturatedModel(m, accounts) != a.isSaturatedModel(chosen, accounts) {
-			continue
-		}
-		if p := a.toolPlace(m); p < place {
-			best, place = m, p
-		}
-	}
-	return best
-}
-
-// sameOffer reports whether two entries are the same model of the same subscription, with
-// the same effort and level, whatever the tool.
-func sameOffer(x, y AvailableModel) bool {
-	return x.DecisionKey() == y.DecisionKey() && x.Rank == y.Rank && x.Effort == y.Effort &&
-		strings.EqualFold(BareModelID(x.ID), BareModelID(y.ID))
 }

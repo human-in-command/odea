@@ -419,9 +419,9 @@ func TestWarmHibernateWake_OldStoredHandoff(t *testing.T) {
 		t.Fatalf("old stored handoff (known model): woken=%d err=%v", woken, err)
 	}
 	spawnKnown := hKnown.lastSpawnParams(t)
-	// Gemini's Claude Opus is the first expert line of Gemini now.
-	if spawnKnown["tool"] != "gemini" || spawnKnown["model"] != "claude-opus-5-5" || spawnKnown["level"] != "expert" {
-		t.Fatalf("old stored handoff (known model) spawned = (%v, %v, %v), want (gemini, claude-opus-5-5, expert)",
+	// Equal quotas on Google break ties by declared quota order ("gemini" before "claude-gpt", #2740).
+	if spawnKnown["tool"] != "gemini" || spawnKnown["model"] != "gemini-4-neon-xhigh" || spawnKnown["level"] != "expert" {
+		t.Fatalf("old stored handoff (known model) spawned = (%v, %v, %v), want (gemini, gemini-4-neon-xhigh, expert)",
 			spawnKnown["tool"], spawnKnown["model"], spawnKnown["level"])
 	}
 

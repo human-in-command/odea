@@ -167,9 +167,9 @@ func TestChooseCreditSwitchTargetKeepsTheLevel(t *testing.T) {
 		}
 		return c.Model.ID
 	}
-	// Opus is the expert line of Gemini's Claude models, listed first.
-	if got := pick(ExpertRank, 20, 20, nil, nil); got != "claude-opus-5-5" {
-		t.Errorf("expert target = %q, want claude-opus-5-5", got)
+	// Equal quotas on Google break ties by declared quota order ("gemini" before "claude-gpt", #2740).
+	if got := pick(ExpertRank, 20, 20, nil, nil); got != "gemini-4-neon-xhigh" {
+		t.Errorf("expert target = %q, want gemini-4-neon-xhigh", got)
 	}
 	// Only a weaker model has room: the session stays where it is.
 	if got := pick(ExpertRank, 95, 5, nil, nil); got != "" {

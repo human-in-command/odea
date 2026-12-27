@@ -463,6 +463,44 @@ func bestGridLineForAccount(tool, account, name, effort string) (AvailableModel,
 	return out, true
 }
 
+func gridOrder(model AvailableModel) int {
+	tool := strings.ToLower(NormalizeToolAlias(model.Tool))
+	account := canonicalProvider(model.Account)
+	id := normalizeModelID(model.ID)
+	if id == "" {
+		return len(modelGrid)
+	}
+	effort := strings.ToLower(strings.TrimSpace(model.Effort))
+	bestIdx, bestExactAcc, bestVer, bestLen, bestEff := len(modelGrid), false, true, -1, false
+	for idx := range modelGrid {
+		line := &modelGrid[idx]
+		if tool != "" && !strings.EqualFold(line.model.Tool, tool) {
+			continue
+		}
+		exactAcc := account == "" || strings.EqualFold(line.model.Account, account)
+		if !exactAcc && !strings.EqualFold(line.model.Account, LocalAccountProvider) {
+			continue
+		}
+		if effort != "" && line.model.Effort != "" && !strings.EqualFold(line.model.Effort, effort) {
+			continue
+		}
+		match := line.prefix.FindStringSubmatch(id)
+		if match == nil {
+			continue
+		}
+		effMatch := strings.EqualFold(line.model.Effort, effort)
+		better := bestIdx == len(modelGrid) ||
+			(exactAcc && !bestExactAcc) ||
+			(exactAcc == bestExactAcc && bestVer && !line.versioned) ||
+			(exactAcc == bestExactAcc && bestVer == line.versioned && len(match[1]) > bestLen) ||
+			(exactAcc == bestExactAcc && bestVer == line.versioned && len(match[1]) == bestLen && effMatch && !bestEff)
+		if better {
+			bestIdx, bestExactAcc, bestVer, bestLen, bestEff = idx, exactAcc, line.versioned, len(match[1]), effMatch
+		}
+	}
+	return bestIdx
+}
+
 // ExpandLocalGridModels duplicates every grid line whose Account is "local" onto
 // each distinct provider in accounts whose effective billing tier is BillingTierLocal.
 // When accounts is empty, catalog is returned unchanged; when accounts is non-empty

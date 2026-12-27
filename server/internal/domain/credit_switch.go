@@ -476,7 +476,7 @@ func (a Arbiter) ChooseCreditSwitchTarget(
 				lastSwitch = provSwitch
 			}
 		}
-		ready := unmeasured || CreditTargetReady(windows, scopes, lastSwitch, now)
+		ready := CreditTargetReady(windows, scopes, lastSwitch, now)
 		if tier == BillingTierPaid && !ready {
 			continue // the paid tier keeps today's cooldown
 		}

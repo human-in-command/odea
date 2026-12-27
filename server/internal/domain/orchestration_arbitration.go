@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"slices"
 	"sort"
 	"strings"
@@ -133,11 +134,10 @@ func (a Arbiter) tierOf(m AvailableModel) BillingTier {
 	return BillingTierPaid
 }
 
-// compareCandidates orders two eligible candidates according to the automatic
-// choice policy: non-saturated before saturated, billing tier order (local ->
-// free -> paid), free subscriptions without a reading first (each in turn, the
-// least recently launched first #970), then room before nearly-full, native
-// provider first within a family, and then tie-breakers (notch/pace/rank).
+// compareCandidates orders two eligible candidates: non-saturated first, billing
+// tier (local -> free -> paid), unread free by turn (#970), room before nearly
+// full, native provider within a family, notch/pace/rank, then last launch per
+// quota, subscription ID, declared quota order, and model identity.
 func (a Arbiter) compareCandidates(mi, mj AvailableModel, pi, pj LaunchPlace, rank int, checkNotch bool) int {
 	satI, satJ := boolToInt(pi.tier == tierFull), boolToInt(pj.tier == tierFull)
 	if satI != satJ {
@@ -183,7 +183,27 @@ func (a Arbiter) compareCandidates(mi, mj AvailableModel, pi, pj LaunchPlace, ra
 	if c := pi.Compare(pj); c != 0 {
 		return c
 	}
-	return rankDistance(mi, rank) - rankDistance(mj, rank)
+	if diff := rankDistance(mi, rank) - rankDistance(mj, rank); diff != 0 {
+		return diff
+	}
+	if diff := turnsBefore(a.lastLaunchOf(mi), a.lastLaunchOf(mj)); diff != 0 {
+		return diff
+	}
+	if diff := cmp.Compare(mi.ToolAccountID, mj.ToolAccountID); diff != 0 {
+		return diff
+	}
+	if diff := cmp.Compare(canonicalProvider(mi.Account), canonicalProvider(mj.Account)); diff != 0 {
+		return diff
+	}
+	if diff := compareQuotaKeys(mi.Account, a.quotaKeyOf(mi), a.quotaKeyOf(mj)); diff != 0 {
+		return diff
+	}
+	return cmp.Or(
+		cmp.Compare(mi.Rank, mj.Rank),
+		cmp.Compare(mi.LevelID(), mj.LevelID()),
+		cmp.Compare(mi.ID, mj.ID),
+		cmp.Compare(mi.Effort, mj.Effort),
+	)
 }
 
 // turnsBefore orders two free candidates without a reading by their turn: the one
@@ -203,8 +223,15 @@ func turnsBefore(i, j time.Time) int {
 	}
 }
 
-func (a Arbiter) lastLaunchOf(m AvailableModel) time.Time {
-	return a.LastLaunch[m.DecisionKey()]
+func (a Arbiter) lastLaunchOf(model AvailableModel) time.Time {
+	key := model.DecisionKey()
+	latest := a.LastLaunch[key]
+	if quota := a.quotaKeyOf(model); quota != "" {
+		if scoped := a.LastLaunch[quotaFlagKey(key, quota)]; scoped.After(latest) {
+			latest = scoped
+		}
+	}
+	return latest
 }
 
 func rankDistance(m AvailableModel, rank int) int {
@@ -226,11 +253,11 @@ func (a Arbiter) eligible(models []AvailableModel, requiredCaps map[string]bool)
 
 // Category returns the candidate models serving the requested rank, but those of the
 // providers kept out.
-func (a Arbiter) Category(models []AvailableModel, rank int, requiredCaps map[string]bool) []AvailableModel {
+func (a Arbiter) Category(models []AvailableModel, accounts map[string]QuotaAccount, rank int, requiredCaps map[string]bool) []AvailableModel {
 	bottom := rank - a.RankTolerance
 	top := rank + a.RankTolerance
 	var out []AvailableModel
-	for _, m := range a.LevelWinners(a.eligible(models, requiredCaps)) {
+	for _, m := range a.LevelWinners(a.eligible(models, requiredCaps), accounts) {
 		if m.Rank <= 0 {
 			continue
 		}
@@ -256,7 +283,7 @@ func (a Arbiter) Choose(
 	rank int,
 	requiredCaps map[string]bool,
 ) *ArbitrationChoice {
-	cat := a.Category(models, rank, requiredCaps)
+	cat := a.Category(models, accounts, rank, requiredCaps)
 	if len(cat) == 0 {
 		return nil
 	}
@@ -265,7 +292,7 @@ func (a Arbiter) Choose(
 		pi, pj := a.placeOfModel(mi, accounts), a.placeOfModel(mj, accounts)
 		return a.compareCandidates(mi, mj, pi, pj, rank, true) < 0
 	})
-	best := a.withBestTool(cat[0], cat, accounts)
+	best := cat[0]
 	return &ArbitrationChoice{
 		Model:   best,
 		Filling: a.fillingOfModel(best, accounts),
@@ -286,7 +313,7 @@ func (a Arbiter) Fallback(
 		return nil
 	}
 	var neighbors []AvailableModel
-	for _, m := range a.LevelWinners(a.eligible(models, requiredCaps)) {
+	for _, m := range a.LevelWinners(a.eligible(models, requiredCaps), accounts) {
 		if m.LevelsServed.Computed() && !m.ServesAny() {
 			continue
 		}
@@ -304,7 +331,7 @@ func (a Arbiter) Fallback(
 		pi, pj := a.placeOfModel(mi, accounts), a.placeOfModel(mj, accounts)
 		return a.compareCandidates(mi, mj, pi, pj, rank, false) < 0
 	})
-	best := a.withBestTool(neighbors[0], neighbors, accounts)
+	best := neighbors[0]
 	return &ArbitrationChoice{
 		Model:   best,
 		Filling: a.fillingOfModel(best, accounts),

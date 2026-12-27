@@ -149,3 +149,138 @@ func TestLevelCandidatesShowTheOrderOfTheChoice(t *testing.T) {
 		t.Fatalf("the view leads with %s, the choice took %s", first, choice.Model.Account)
 	}
 }
+
+func TestLastLaunchBreaksTiesPerQuotaThenSubscriptionThenQuotaKey(t *testing.T) {
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	tOlder, tNewer := now.Add(-2*time.Hour), now.Add(-30*time.Minute)
+
+	// Per-quota aggregation from session model names: only the latest per (account, quota) is kept.
+	byQuota := LastLaunchByProvider([]ProviderLastLaunch{
+		{Provider: "google", AccountID: 10, Model: "gemini-4-neon-high", At: tOlder},
+		{Provider: "google", AccountID: 10, Model: "gemini-4-hydrogen-high", At: tNewer},
+		{Provider: "google", AccountID: 10, Model: "claude-opus-5-5", At: tOlder},
+	})
+	if got := byQuota[quotaFlagKey(SubscriptionKey(10, "google"), "gemini")]; !got.Equal(tNewer) {
+		t.Fatalf("google/gemini last launch = %v, want %v", got, tNewer)
+	}
+	if got := byQuota[quotaFlagKey(SubscriptionKey(10, "google"), "claude-gpt")]; !got.Equal(tOlder) {
+		t.Fatalf("google/claude-gpt last launch = %v, want %v", got, tOlder)
+	}
+	if _, leaked := byQuota[SubscriptionKey(10, "google")]; leaked {
+		t.Fatalf("scoped Google launches must not write the account-wide key: %+v", byQuota)
+	}
+
+	// Same paid Google subscription, equal quota on both pools: never-launched wins,
+	// then oldest launch per quota, then declared quota order ("gemini" before "claude-gpt").
+	googleModels := []AvailableModel{
+		{ID: "claude-opus-5-5", Rank: ExpertRank, Account: "google", ToolAccountID: 10, Tool: "gemini"},
+		{ID: "gemini-4-neon-xhigh", Rank: ExpertRank, Account: "google", ToolAccountID: 10, Tool: "gemini"},
+	}
+	u30 := 30.0
+	googleAccounts := map[string]QuotaAccount{
+		SubscriptionKey(10, "google"): {
+			Provider: "google",
+			Now:      now,
+			Scopes: map[string]QuotaAccount{
+				"gemini":     {Quotas: map[string]float64{"week": u30}, Now: now},
+				"claude-gpt": {Quotas: map[string]float64{"week": u30}, Now: now},
+			},
+		},
+	}
+	arb := NewDefaultArbiter()
+	if c := arb.Choose(googleModels, googleAccounts, ExpertRank, nil); c == nil || c.Model.ID != "gemini-4-neon-xhigh" {
+		t.Fatalf("equal never-launched Google quotas = %+v, want gemini-4-neon-xhigh", c)
+	}
+	arb.LastLaunch = LastLaunchByProvider([]ProviderLastLaunch{
+		{Provider: "google", AccountID: 10, Model: "gemini-4-neon-high", At: tNewer},
+	})
+	if c := arb.Choose(googleModels, googleAccounts, ExpertRank, nil); c == nil || c.Model.ID != "claude-opus-5-5" {
+		t.Fatalf("gemini launched recently = %+v, want claude-opus-5-5", c)
+	}
+	arb.LastLaunch = LastLaunchByProvider([]ProviderLastLaunch{
+		{Provider: "google", AccountID: 10, Model: "gemini-4-neon-high", At: tOlder},
+		{Provider: "google", AccountID: 10, Model: "claude-opus-5-5", At: tNewer},
+	})
+	if c := arb.Choose(googleModels, googleAccounts, ExpertRank, nil); c == nil || c.Model.ID != "gemini-4-neon-xhigh" {
+		t.Fatalf("claude-gpt launched more recently = %+v, want gemini-4-neon-xhigh", c)
+	}
+
+	// Equal paid subscriptions break ties by last launch, then numeric subscription ID (2 < 10).
+	openaiModels := []AvailableModel{
+		{ID: "gpt-6.3-astra", Rank: ExpertRank, Account: "openai", ToolAccountID: 10, Tool: "codex"},
+		{ID: "gpt-6.3-astra", Rank: ExpertRank, Account: "openai", ToolAccountID: 2, Tool: "codex"},
+	}
+	openaiAccounts := map[string]QuotaAccount{
+		SubscriptionKey(2, "openai"):  {Provider: "openai", Quotas: map[string]float64{"week": u30}, Now: now},
+		SubscriptionKey(10, "openai"): {Provider: "openai", Quotas: map[string]float64{"week": u30}, Now: now},
+	}
+	arb2 := NewDefaultArbiter()
+	if c := arb2.Choose(openaiModels, openaiAccounts, ExpertRank, nil); c == nil || c.Model.ToolAccountID != 2 {
+		t.Fatalf("equal never-launched accounts = %+v, want account 2 before 10", c)
+	}
+	arb2.LastLaunch = LastLaunchByProvider([]ProviderLastLaunch{
+		{Provider: "openai", AccountID: 2, Model: "gpt-6.3-astra", At: tOlder},
+	})
+	if c := arb2.Choose(openaiModels, openaiAccounts, ExpertRank, nil); c == nil || c.Model.ToolAccountID != 10 {
+		t.Fatalf("account 2 launched = %+v, want never-launched account 10", c)
+	}
+}
+
+func TestLastLaunchOfTakesMostRecentBetweenQuotaAndUnknownModel(t *testing.T) {
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	ago48h := now.Add(-48 * time.Hour)
+	ago24h := now.Add(-24 * time.Hour)
+	ago72h := now.Add(-72 * time.Hour)
+	ago1h := now.Add(-time.Hour)
+
+	googleSub10Gemini := AvailableModel{ID: "gemini-4-neon-xhigh", Rank: ExpertRank, Account: "google", ToolAccountID: 10, Tool: "gemini"}
+	googleSub10Claude := AvailableModel{ID: "claude-opus-5-5", Rank: ExpertRank, Account: "google", ToolAccountID: 10, Tool: "gemini"}
+	googleSub20Gemini := AvailableModel{ID: "gemini-4-neon-xhigh", Rank: ExpertRank, Account: "google", ToolAccountID: 20, Tool: "gemini"}
+	used30 := 30.0
+	accounts := map[string]QuotaAccount{
+		SubscriptionKey(10, "google"): {
+			Provider: "google",
+			Now:      now,
+			Scopes: map[string]QuotaAccount{
+				"gemini":     {Quotas: map[string]float64{"week": used30}, Now: now},
+				"claude-gpt": {Quotas: map[string]float64{"week": used30}, Now: now},
+			},
+		},
+		SubscriptionKey(20, "google"): {
+			Provider: "google",
+			Now:      now,
+			Scopes: map[string]QuotaAccount{
+				"gemini": {Quotas: map[string]float64{"week": used30}, Now: now},
+			},
+		},
+	}
+
+	arb := NewDefaultArbiter()
+	arb.LastLaunch = LastLaunchByProvider([]ProviderLastLaunch{
+		{Provider: "google", AccountID: 10, Model: "gemini-4-neon-high", At: ago48h},
+		{Provider: "google", AccountID: 10, Model: "", At: now},
+		{Provider: "google", AccountID: 20, Model: "gemini-4-neon-high", At: ago24h},
+	})
+	if got := arb.lastLaunchOf(googleSub10Gemini); !got.Equal(now) {
+		t.Fatalf("lastLaunchOf(sub 10 gemini) = %v, want %v (newer unknown-model launch)", got, now)
+	}
+	choice := arb.Choose([]AvailableModel{googleSub10Gemini, googleSub20Gemini}, accounts, ExpertRank, nil)
+	if choice == nil || choice.Model.ToolAccountID != 20 {
+		t.Fatalf("Choose = %+v, want account 20 (24h ago) over account 10 (unknown-model launch now)", choice)
+	}
+
+	arb.LastLaunch = LastLaunchByProvider([]ProviderLastLaunch{
+		{Provider: "google", AccountID: 10, Model: "", At: ago72h},
+		{Provider: "google", AccountID: 10, Model: "gemini-4-neon-high", At: ago1h},
+	})
+	if got := arb.lastLaunchOf(googleSub10Gemini); !got.Equal(ago1h) {
+		t.Fatalf("lastLaunchOf(sub 10 gemini) = %v, want %v", got, ago1h)
+	}
+	if got := arb.lastLaunchOf(googleSub10Claude); !got.Equal(ago72h) {
+		t.Fatalf("lastLaunchOf(sub 10 claude-gpt) = %v, want %v", got, ago72h)
+	}
+	choice = arb.Choose([]AvailableModel{googleSub10Gemini, googleSub10Claude}, accounts, ExpertRank, nil)
+	if choice == nil || choice.Model.ID != "claude-opus-5-5" {
+		t.Fatalf("Choose = %+v, want claude-opus-5-5 (72h ago) over gemini (1h ago)", choice)
+	}
+}

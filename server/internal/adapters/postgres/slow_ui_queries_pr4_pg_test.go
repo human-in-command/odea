@@ -83,7 +83,10 @@ func TestBatchedUIReadsMatchPerItemReads(t *testing.T) {
 		return id
 	}
 	freshAt := now.Add(-3 * time.Hour)
-	seedSpawn(`{"tool":"claude-code"}`, freshAt)
+	freshID := seedSpawn(`{"tool":"claude-code"}`, freshAt)
+	if _, err := pool.Exec(ctx, `UPDATE sessions SET spawn_action_id = $1, model = 'claude-opus-5-6' WHERE id = $2`, freshID, oldSess.ID); err != nil {
+		t.Fatalf("link fresh session to spawn action: %v", err)
+	}
 	seedHandoff := func(actionID int64, doneAt time.Time) int64 {
 		t.Helper()
 		var id int64
@@ -104,8 +107,8 @@ func TestBatchedUIReadsMatchPerItemReads(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListProviderLastLaunches: %v", err)
 	}
-	if len(launches) != 1 || launches[0].Provider != "anthropic" || !launches[0].At.Equal(freshAt) {
-		t.Fatalf("last launches = %+v, want only the fresh launch at %v (handoff launches excluded by their handoffs row)", launches, freshAt)
+	if len(launches) != 1 || launches[0].Provider != "anthropic" || launches[0].Model != "claude-opus-5-6" || !launches[0].At.Equal(freshAt) {
+		t.Fatalf("last launches = %+v, want only the fresh launch of claude-opus-5-6 at %v (handoff launches excluded by their handoffs row)", launches, freshAt)
 	}
 
 	// Consolidated model-selection read: one query, same data as the separate reads.
@@ -149,7 +152,10 @@ func TestBatchedUIReadsMatchPerItemReads(t *testing.T) {
 		t.Fatalf("LastLaunches = %+v, want %+v", data.LastLaunches, launches)
 	}
 	for i := range launches {
-		if data.LastLaunches[i].Provider != launches[i].Provider || !data.LastLaunches[i].At.Equal(launches[i].At) {
+		if data.LastLaunches[i].Provider != launches[i].Provider ||
+			data.LastLaunches[i].AccountID != launches[i].AccountID ||
+			data.LastLaunches[i].Model != launches[i].Model ||
+			!data.LastLaunches[i].At.Equal(launches[i].At) {
 			t.Fatalf("LastLaunches[%d] = %+v, want %+v", i, data.LastLaunches[i], launches[i])
 		}
 	}
