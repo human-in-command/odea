@@ -416,7 +416,7 @@ export function restoreLevel(models, provider, rank, tool = '', quotaKey = '') {
  * @returns {T & {quota_key?: string}}
  */
 function withQuota(item, quota) {
-  return quota ? { ...item, quota_key: quota } : item;
+  return quota ? Object.assign({}, item, { quota_key: quota }) : item;
 }
 
 /**
