@@ -539,6 +539,8 @@ const MODULES = [
   'shell/app-auth.js',
   'shell/app-chrome.js',
   'shell/first-day-pure.js',
+  'shell/popover-clamp-pure.js',
+  'shell/popover-clamp.js',
   'shell/screens-pure.js',
   'shell/screens.js',
   'shell/startup-pure.js',
