@@ -36,9 +36,9 @@ func (r *OrchestrationRepo) CreateHandoff(ctx context.Context, h domain.Handoff)
 			session_id, agent_id, state, requester_kind, requester_agent_id,
 			requester_session_id, requester_handle, requester_name, owner_user_id,
 			parameters, handoff_note, action_id, reason, requested_at, due_at,
-			trigger_kind, trigger_context, trigger_threshold
+			deposited_at, trigger_kind, trigger_context, trigger_threshold
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 		RETURNING id, session_id, agent_id, state, requester_kind, requester_agent_id,
 		          requester_session_id, requester_handle, requester_name, owner_user_id,
 		          parameters, handoff_note, action_id, successor_session_id, end_mode,
@@ -48,7 +48,7 @@ func (r *OrchestrationRepo) CreateHandoff(ctx context.Context, h domain.Handoff)
 	`, h.SessionID, h.AgentID, state, h.RequesterKind, h.RequesterAgentID,
 		h.RequesterSessionID, h.RequesterHandle, nullableText(h.RequesterName), h.OwnerUserID,
 		nullableJSON(h.Parameters), nullableText(h.HandoffNote), h.ActionID, nullableText(h.Reason),
-		h.RequestedAt, h.DueAt, triggerKind, h.TriggerContext, h.TriggerThreshold).Scan(
+		h.RequestedAt, h.DueAt, h.DepositedAt, triggerKind, h.TriggerContext, h.TriggerThreshold).Scan(
 		&out.ID, &out.SessionID, &out.AgentID, &out.State, &out.RequesterKind, &out.RequesterAgentID,
 		&out.RequesterSessionID, &out.RequesterHandle, &reqName, &out.OwnerUserID,
 		&out.Parameters, &note, &out.ActionID, &out.SuccessorSessionID, &endMode,
@@ -249,7 +249,8 @@ func (r *OrchestrationRepo) UpdateHandoffNoteAndLaunch(ctx context.Context, hand
 		SET state = 'launch',
 		    handoff_note = $2,
 		    action_id = $3,
-		    deposited_at = $4,
+		    requested_at = CASE WHEN trigger_kind = 'auto' AND deposited_at IS NOT NULL THEN $4 ELSE requested_at END,
+		    deposited_at = COALESCE(deposited_at, $4),
 		    due_at = $5
 		WHERE id = $1 AND state = 'handoff_note'
 		RETURNING id, session_id, agent_id, state, requester_kind, requester_agent_id,
@@ -377,6 +378,7 @@ func (r *OrchestrationRepo) GetSessionAutoHandoffGuard(ctx context.Context, sess
 		           FROM handoffs h
 		           WHERE h.trigger_kind = 'auto'
 		             AND h.owner_user_id = m.owner_user_id
+		             AND NOT (h.state = 'handoff_note' AND h.deposited_at IS NOT NULL)
 		       ) AS last_owner_auto_at,
 		       m.owner_user_id
 		FROM sessions s

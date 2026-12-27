@@ -505,6 +505,11 @@ func (s *Service) queueTerminateActionInTx(txCtx context.Context, actor domain.A
 	if _, txErr = s.stores.Handoffs.SilentlyCancelPendingHandoffNotes(txCtx, sess.ID, "session terminated", now); txErr != nil {
 		return domain.Action{}, txErr
 	}
+	if s.stores.AutoHandoffNotices != nil {
+		if txErr = s.stores.AutoHandoffNotices.ClearAutoHandoffNotice(txCtx, sess.ID); txErr != nil {
+			return domain.Action{}, txErr
+		}
+	}
 	return created, nil
 }
 

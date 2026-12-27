@@ -34,6 +34,8 @@ func (h *Handler) handleDepositHandoffNote(w http.ResponseWriter, r *http.Reques
 	line := "Handoff note deposited; successor launch queued."
 	if handoff.State == domain.HandoffStateHibernated {
 		line = "Handoff note deposited; session hibernated until the next message or wake-up."
+	} else if handoff.State == domain.HandoffStateNote && act.ID == 0 {
+		line = "Handoff note deposited; successor launch queued for owner pace."
 	}
 	resp := handoffDepositResponseJSON{
 		Handoff: HandoffToJSON(handoff),

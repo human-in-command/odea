@@ -35,6 +35,7 @@ type Stores struct {
 	HandoffContext      orchestrationports.HandoffContextRepository
 	HandoffReminders    orchestrationports.HandoffReminderRepository
 	AutoHandoffQueue    orchestrationports.AutoHandoffQueueRepository
+	AutoHandoffNotices  orchestrationports.AutoHandoffNoticeRepository
 	WarmHibernate       orchestrationports.WarmHibernateHandoffRepository
 	WarmHibernateCancel orchestrationports.WarmHibernateCancellationRepository
 	ConnectorConfig     orchestrationports.ConnectorConfigRepository

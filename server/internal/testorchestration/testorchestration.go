@@ -29,6 +29,7 @@ func Stores(repo *postgres.OrchestrationRepo) orchestrationapp.Stores {
 		HandoffRelay:        repo,
 		HandoffContext:      repo,
 		HandoffReminders:    repo,
+		AutoHandoffNotices:  repo,
 		WarmHibernate:       repo,
 		WarmHibernateCancel: repo,
 		ConnectorConfig:     repo,

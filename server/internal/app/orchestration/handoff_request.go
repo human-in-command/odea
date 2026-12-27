@@ -321,6 +321,11 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 			return txErr
 		}
 		created = h
+		if s.stores.AutoHandoffNotices != nil {
+			if cErr := s.stores.AutoHandoffNotices.ClearAutoHandoffNotice(txCtx, c.sess.ID); cErr != nil {
+				return cErr
+			}
+		}
 		hid := h.ID
 		if txErr = s.consumeMaxLevelApproval(txCtx, actor, c.approvedBy, "handoff", nil, &hid); txErr != nil {
 			return txErr

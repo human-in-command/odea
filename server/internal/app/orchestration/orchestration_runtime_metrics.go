@@ -336,6 +336,7 @@ func (s *Service) maybeTriggerAutoHandoff(ctx context.Context, actor domain.Acto
 					slog.Int64("session_id", it.SessionID), slog.String("reason", eval.SkipReason), slog.String("error", err.Error()))
 			}
 		}
+		s.handleInTurnAutoHandoffNotice(ctx, it, eval, now)
 		return false
 	}
 	guard, gErr := s.stores.HandoffRelay.GetSessionAutoHandoffGuard(ctx, it.SessionID)
@@ -367,7 +368,7 @@ func (s *Service) autoHandoffBlocked(ctx context.Context, it ConnectorSessionMet
 	return false
 }
 
-func (s *Service) autoHandoffSessionBlocked(ctx context.Context, sessionID int64, guard domain.AutoHandoffGuard, now time.Time) bool {
+func (s *Service) autoHandoffSessionCooldowns(ctx context.Context, sessionID int64, now time.Time) (bool, bool) {
 	onCooldown := false
 	if s.ephemeral != nil {
 		cooldownKey := fmt.Sprintf("auto_handoff_cooldown:%d", sessionID)
@@ -376,6 +377,11 @@ func (s *Service) autoHandoffSessionBlocked(ctx context.Context, sessionID int64
 		}
 	}
 	onRefusalCooldown := s.isAutoHandoffRefusalOnCooldown(ctx, sessionID, now)
+	return onCooldown, onRefusalCooldown
+}
+
+func (s *Service) autoHandoffSessionBlocked(ctx context.Context, sessionID int64, guard domain.AutoHandoffGuard, now time.Time) bool {
+	onCooldown, onRefusalCooldown := s.autoHandoffSessionCooldowns(ctx, sessionID, now)
 	return domain.AutoHandoffSessionBlocked(guard, onCooldown, onRefusalCooldown, now)
 }
 

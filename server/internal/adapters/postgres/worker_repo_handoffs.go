@@ -123,7 +123,8 @@ func (r *WorkerRepo) ListActiveHandoffs(ctx context.Context) ([]workerports.Acti
 		SELECT h.id, h.session_id, h.agent_id, h.state,
 		       h.action_id, COALESCE(a.state, ''), a.result,
 		       (s.ended_at IS NOT NULL) AS session_ended,
-		       h.due_at, COALESCE(h.trigger_kind, 'manual')
+		       h.due_at, COALESCE(h.trigger_kind, 'manual'),
+		       (h.deposited_at IS NOT NULL) AS note_deposited
 		FROM handoffs h
 		JOIN sessions s ON s.id = h.session_id
 		LEFT JOIN actions a ON a.id = h.action_id
@@ -141,7 +142,7 @@ func (r *WorkerRepo) ListActiveHandoffs(ctx context.Context) ([]workerports.Acti
 		if err := rows.Scan(
 			&h.ID, &h.SessionID, &h.AgentID, &h.State,
 			&h.ActionID, &h.ActionState, &h.ActionResult,
-			&h.SessionEnded, &h.DueAt, &h.TriggerKind,
+			&h.SessionEnded, &h.DueAt, &h.TriggerKind, &h.NoteDeposited,
 		); err != nil {
 			return nil, fmt.Errorf("scan active handoff: %w", err)
 		}

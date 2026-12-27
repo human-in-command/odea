@@ -95,6 +95,10 @@ func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerport
 		// "remains in place".
 		return "Session ended before depositing its handoff note.", true, false, false
 	}
+	if h.State == domain.HandoffStateNote && h.NoteDeposited {
+		// Pre-compaction deposit queued for owner pace already has its note (#2412).
+		return "", false, false, false
+	}
 	if h.DueAt != nil && !h.DueAt.After(now) {
 		if h.State == domain.HandoffStateNote {
 			// Any relay handoff (manual or auto) still waiting for its note on

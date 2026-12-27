@@ -315,6 +315,31 @@ func (s *Service) processQueuedAutoHandoffEntry(
 	entry domain.AutoHandoffQueueEntry,
 	now time.Time,
 ) (launchedID int64, advance bool, err error) {
+	if s.stores.HandoffCore != nil {
+		h, hErr := s.stores.HandoffCore.GetActiveHandoffBySession(ctx, entry.SessionID)
+		if hErr == nil && h.State == domain.HandoffStateNote && h.DepositedAt != nil {
+			launched, drop, lErr := s.tryLaunchQueuedDepositedHandoff(ctx, ownerID, h, now)
+			if lErr != nil {
+				return 0, false, lErr
+			}
+			if launched {
+				if dErr := s.stores.AutoHandoffQueue.DequeueAutoHandoff(ctx, entry.SessionID); dErr != nil {
+					return entry.SessionID, false, dErr
+				}
+				return entry.SessionID, false, nil
+			}
+			if drop {
+				if dErr := s.stores.AutoHandoffQueue.DequeueAutoHandoff(ctx, entry.SessionID); dErr != nil {
+					return 0, false, dErr
+				}
+				return 0, true, nil
+			}
+			return 0, false, nil
+		}
+		if hErr != nil && !errors.Is(hErr, domain.ErrNotFound) {
+			return 0, false, hErr
+		}
+	}
 	eval, ctxMax, ok := evaluateQueuedSessionMetric(autoCfg, measuresBySession, presences, entry.SessionID)
 	if !ok {
 		if dErr := s.stores.AutoHandoffQueue.DequeueAutoHandoff(ctx, entry.SessionID); dErr != nil {
@@ -431,4 +456,138 @@ func (s *Service) tryLaunchQueuedAutoHandoff(
 	}
 	ok, dropFromQueue := s.launchAutoHandoff(ctx, actor, sessionID, *m.ContextUsed, effectiveThreshold, ctxMax, ownerID, now)
 	return ok, dropFromQueue, nil
+}
+
+func (s *Service) tryLaunchQueuedDepositedHandoff(
+	ctx context.Context,
+	ownerID int64,
+	h domain.Handoff,
+	now time.Time,
+) (launched, drop bool, err error) {
+	sess, sErr := s.sessions.GetSessionByID(ctx, h.SessionID)
+	if errors.Is(sErr, domain.ErrNotFound) {
+		return false, true, nil
+	}
+	if sErr != nil {
+		return false, false, sErr
+	}
+	if sess.EndedAt != nil {
+		if s.stores.Handoffs != nil {
+			_, _ = s.stores.Handoffs.SilentlyCancelPendingHandoffNotes(ctx, sess.ID, "session ended before queued launch", now)
+		}
+		return false, true, nil
+	}
+	actor := domain.Actor{
+		Kind:        domain.ActorSession,
+		UserID:      sess.OwnerUserID,
+		AgentID:     sess.AgentID,
+		SessionID:   sess.ID,
+		MachineID:   sess.MachineID,
+		MachineName: sess.MachineName,
+	}
+	if h.RequesterKind == domain.RequesterKindHuman {
+		actor.Kind = domain.ActorOperator
+	}
+	prep, launchParams, dropPrep, prepErr := s.prepareQueuedDepositedLaunch(ctx, actor, sess, h, now)
+	if prepErr != nil {
+		return false, dropPrep, nil
+	}
+	updatedHandoff, launchAction, stageLines, txErr := s.launchQueuedDepositedHandoffTx(ctx, actor, sess, h, prep, launchParams, now)
+	if txErr != nil {
+		if errors.Is(txErr, domain.ErrUnavailable) {
+			return false, false, nil
+		}
+		return false, false, txErr
+	}
+	if s.ephemeral != nil {
+		cooldownKey := fmt.Sprintf("auto_handoff_cooldown:%d", sess.ID)
+		_ = s.ephemeral.SetKV(ctx, cooldownKey, []byte(now.Format(time.RFC3339)), time.Hour)
+	}
+	s.recordAutoHandoffOwnerTrigger(ctx, ownerID, now)
+	s.publishHandoffStageLines(ctx, updatedHandoff.ID, stageLines, now)
+	s.publishMachineWake(ctx, sess.MachineID, domain.LiveActionRequested{
+		ActionID:  launchAction.ID,
+		HandoffID: updatedHandoff.ID,
+		Type:      launchAction.Type,
+	})
+	return true, false, nil
+}
+
+func (s *Service) prepareQueuedDepositedLaunch(
+	ctx context.Context,
+	actor domain.Actor,
+	sess domain.SessionDetail,
+	h domain.Handoff,
+	now time.Time,
+) (preparedHandoff, handoffDepositLaunchParams, bool, error) {
+	handoffParams := readHandoffParameters(h.Parameters)
+	prep, prepErr := s.prepareHandoffDepositLaunch(ctx, actor, sess, h, handoffParams)
+	if prepErr != nil {
+		if errors.Is(prepErr, domain.ErrUnavailable) {
+			return preparedHandoff{}, handoffDepositLaunchParams{}, false, domain.ErrUnavailable
+		}
+		ctxUsed, thresh := 0, 0
+		if h.TriggerContext != nil {
+			ctxUsed = *h.TriggerContext
+		}
+		if h.TriggerThreshold != nil {
+			thresh = *h.TriggerThreshold
+		}
+		s.logAutoHandoffFailure(sess, ctxUsed, thresh, nil, prepErr)
+		if s.stores.Handoffs != nil {
+			_, _ = s.stores.Handoffs.AbandonHandoff(ctx, h.ID, prepErr.Error(), now)
+		}
+		return preparedHandoff{}, handoffDepositLaunchParams{}, true, prepErr
+	}
+	launchParams, bErr := s.buildHandoffDepositParams(ctx, actor, sess, h, prep, handoffParams, h.HandoffNote, now)
+	if bErr != nil {
+		if errors.Is(bErr, domain.ErrUnavailable) {
+			return preparedHandoff{}, handoffDepositLaunchParams{}, false, domain.ErrUnavailable
+		}
+		return preparedHandoff{}, handoffDepositLaunchParams{}, true, bErr
+	}
+	return prep, launchParams, false, nil
+}
+
+func (s *Service) launchQueuedDepositedHandoffTx(
+	ctx context.Context,
+	actor domain.Actor,
+	sess domain.SessionDetail,
+	h domain.Handoff,
+	prep preparedHandoff,
+	launchParams handoffDepositLaunchParams,
+	now time.Time,
+) (domain.Handoff, domain.Action, []domain.HandoffTransferredThread, error) {
+	var (
+		updatedHandoff domain.Handoff
+		launchAction   domain.Action
+		stageLines     []domain.HandoffTransferredThread
+	)
+	txErr := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		var err error
+		launchAction, err = s.stores.Launches.CreateAction(txCtx, domain.Action{
+			Type:                 domain.ActionTypeSessionSpawn,
+			TargetInstallationID: launchParams.targetInstID,
+			TargetToolAccountID:  launchParams.targetAccountID,
+			RequesterKind:        requesterKindOf(actor),
+			RequesterAgentID:     launchParams.reqAgentID,
+			RequesterSessionID:   launchParams.reqSessionID,
+			RequesterHandle:      launchParams.handle,
+			OriginThreadID:       launchParams.originThreadID,
+			Depth:                prep.Depth,
+			State:                domain.ActionStateRequested,
+			Parameters:           launchParams.paramsJSON,
+			RequestedAt:          now,
+		})
+		if err != nil {
+			return err
+		}
+		updatedHandoff, err = s.stores.HandoffRelay.UpdateHandoffNoteAndLaunch(txCtx, h.ID, h.HandoffNote, launchAction.ID, now)
+		if err != nil {
+			return err
+		}
+		stageLines, err = s.postHandoffLaunchRequestedLinesTx(txCtx, updatedHandoff, sess, launchAction.ID, now)
+		return err
+	})
+	return updatedHandoff, launchAction, stageLines, txErr
 }

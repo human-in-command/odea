@@ -180,16 +180,42 @@ func (s *Service) afterHandoffAttached(ctx context.Context, handoffID int64, suc
 	s.finishOldSession(ctx, handoff, oldSess, succLabel, gentle, now)
 }
 
-// DepositHandoffNote deposits a handoff note for an active handoff and launches the successor action.
+// DepositHandoffNote deposits a handoff note for an active handoff (or an
+// active pre-compaction in-turn notice, #2412) and launches the successor.
 // Missing continuity headings never block or return 422.
 func (s *Service) DepositHandoffNote(ctx context.Context, actor domain.Actor, sessionID int64, note string) (domain.Handoff, domain.Action, error) {
-	sess, handoff, trimmed, err := s.loadHandoffDepositContext(ctx, actor, sessionID, note)
+	sess, trimmed, err := s.validateHandoffDepositSession(ctx, actor, sessionID, note)
 	if err != nil {
 		return domain.Handoff{}, domain.Action{}, err
 	}
+	handoff, err := s.stores.HandoffCore.GetActiveHandoffBySession(ctx, sessionID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			if sess.EndedAt == nil && s.stores.AutoHandoffNotices != nil {
+				notice, nErr := s.stores.AutoHandoffNotices.GetAutoHandoffNotice(ctx, sessionID)
+				if nErr == nil {
+					return s.depositInTurnNoticeHandoffNote(ctx, actor, sess, notice, trimmed)
+				}
+				if !errors.Is(nErr, domain.ErrNotFound) {
+					return domain.Handoff{}, domain.Action{}, domain.ReadFailed(nErr)
+				}
+			}
+			return domain.Handoff{}, domain.Action{}, domain.NotFound(
+				apiv3.CodeNoHandoff,
+				fmt.Sprintf("No active handoff was found for session %d.", sessionID),
+				"Request a handoff before depositing a handoff note.",
+			)
+		}
+		return domain.Handoff{}, domain.Action{}, err
+	}
+	if handoff.State != domain.HandoffStateNote || handoff.DepositedAt != nil {
+		return domain.Handoff{}, domain.Action{}, domain.Conflict(
+			apiv3.CodeHandoffInProgress,
+			fmt.Sprintf("Handoff %d is already in state %q.", handoff.ID, handoff.State),
+			"A handoff note has already been deposited.",
+		)
+	}
 	now := s.clock.Now().UTC()
-	// Warm hibernation: deposit the note, transition to 'hibernated', and
-	// immediately terminate the source session without launching a successor.
 	if handoff.TriggerKind == domain.HandoffTriggerHibernate {
 		return s.depositHibernateHandoffNote(ctx, actor, sess, handoff, trimmed, now)
 	}
@@ -217,18 +243,16 @@ func (s *Service) DepositHandoffNote(ctx context.Context, actor domain.Actor, se
 	return updatedHandoff, launchAction, nil
 }
 
-// loadHandoffDepositContext validates the actor and note and loads the
-// session and its active handoff note.
-func (s *Service) loadHandoffDepositContext(ctx context.Context, actor domain.Actor, sessionID int64, note string) (domain.SessionDetail, domain.Handoff, string, error) {
+func (s *Service) validateHandoffDepositSession(ctx context.Context, actor domain.Actor, sessionID int64, note string) (domain.SessionDetail, string, error) {
 	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
-		return domain.SessionDetail{}, domain.Handoff{}, "", domain.Forbidden(
+		return domain.SessionDetail{}, "", domain.Forbidden(
 			apiv3.CodeAccessDenied,
 			"Authentication is required to deposit a handoff note.",
 			"Authenticate as the owning session or operator.",
 		)
 	}
 	if actor.Kind == domain.ActorSession && actor.SessionID != sessionID {
-		return domain.SessionDetail{}, domain.Handoff{}, "", domain.Forbidden(
+		return domain.SessionDetail{}, "", domain.Forbidden(
 			apiv3.CodeForeignSession,
 			"A session may only deposit its own handoff note.",
 			"Target your own session identifier.",
@@ -236,7 +260,7 @@ func (s *Service) loadHandoffDepositContext(ctx context.Context, actor domain.Ac
 	}
 	trimmed := strings.TrimSpace(note)
 	if trimmed == "" || len(trimmed) > domain.HandoffNoteMaxBase {
-		return domain.SessionDetail{}, domain.Handoff{}, "", domain.InvalidInput(
+		return domain.SessionDetail{}, "", domain.InvalidInput(
 			apiv3.CodeEmptyHandoffNote,
 			"Handoff note must be between 1 and 200000 characters.",
 			"Provide a non-empty handoff note.",
@@ -246,43 +270,25 @@ func (s *Service) loadHandoffDepositContext(ctx context.Context, actor domain.Ac
 	sess, err := s.sessions.GetSessionByID(ctx, sessionID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return domain.SessionDetail{}, domain.Handoff{}, "", domain.NotFound(
+			return domain.SessionDetail{}, "", domain.NotFound(
 				apiv3.CodeUnknownSession,
 				fmt.Sprintf("Session %d was not found.", sessionID),
 				"Verify the session identifier.",
 			)
 		}
-		return domain.SessionDetail{}, domain.Handoff{}, "", err
+		return domain.SessionDetail{}, "", err
 	}
 	if sess.OwnerUserID != actor.UserID {
-		return domain.SessionDetail{}, domain.Handoff{}, "", domain.Forbidden(
+		return domain.SessionDetail{}, "", domain.Forbidden(
 			apiv3.CodeForeignSession,
 			"Session belongs to another owner.",
 			"Target a session within your own workspace.",
 		)
 	}
 	if ref := domain.CheckSessionScope(actor, sess.MachineID); ref != nil {
-		return domain.SessionDetail{}, domain.Handoff{}, "", ref
+		return domain.SessionDetail{}, "", ref
 	}
-	handoff, err := s.stores.HandoffCore.GetActiveHandoffBySession(ctx, sessionID)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.SessionDetail{}, domain.Handoff{}, "", domain.NotFound(
-				apiv3.CodeNoHandoff,
-				fmt.Sprintf("No active handoff was found for session %d.", sessionID),
-				"Request a handoff before depositing a handoff note.",
-			)
-		}
-		return domain.SessionDetail{}, domain.Handoff{}, "", err
-	}
-	if handoff.State != domain.HandoffStateNote {
-		return domain.SessionDetail{}, domain.Handoff{}, "", domain.Conflict(
-			apiv3.CodeHandoffInProgress,
-			fmt.Sprintf("Handoff %d is already in state %q.", handoff.ID, handoff.State),
-			"A handoff note has already been deposited.",
-		)
-	}
-	return sess, handoff, trimmed, nil
+	return sess, trimmed, nil
 }
 
 // depositHibernateHandoffNote deposits a warm-hibernation note and terminates

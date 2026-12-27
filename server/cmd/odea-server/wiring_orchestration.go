@@ -35,6 +35,7 @@ func newOrchestrationService(
 		HandoffContext:      repos.orchestration,
 		HandoffReminders:    repos.orchestration,
 		AutoHandoffQueue:    repos.orchestration,
+		AutoHandoffNotices:  repos.orchestration,
 		WarmHibernate:       repos.orchestration,
 		WarmHibernateCancel: repos.orchestration,
 		ConnectorConfig:     repos.orchestration,

@@ -68,3 +68,11 @@ type AutoHandoffQueueRepository interface {
 	ListAutoHandoffQueueByOwner(ctx context.Context, ownerUserID int64) ([]domain.AutoHandoffQueueEntry, error)
 	GetOwnerLastAutoHandoffAt(ctx context.Context, ownerUserID int64) (*time.Time, error)
 }
+
+// AutoHandoffNoticeRepository persists active pre-compaction in-turn notices (#2412).
+type AutoHandoffNoticeRepository interface {
+	ClaimAutoHandoffNotice(ctx context.Context, notice domain.AutoHandoffNotice) (bool, error)
+	GetAutoHandoffNotice(ctx context.Context, sessionID int64) (domain.AutoHandoffNotice, error)
+	ConsumeAutoHandoffNotice(ctx context.Context, sessionID int64) (bool, error)
+	ClearAutoHandoffNotice(ctx context.Context, sessionID int64) error
+}

@@ -30,6 +30,16 @@ func HandoffAutoLineRequest(contextUsed, threshold int, delayMin float64) string
 	)
 }
 
+func HandoffAutoInTurnNotice(contextUsed, threshold int) string {
+	return fmt.Sprintf(
+		"Pre-compaction notice: your context %s reached the %s auto-handoff threshold while you are working. "+
+			"No deadline yet; finish your current step if quick, or hand over before compaction "+
+			"(odea help handoff-note, then odea handoff-note).",
+		formatTokensK(contextUsed),
+		formatTokensK(threshold),
+	)
+}
+
 func HandoffHibernateLineRequest(delayMin float64) string {
 	return fmt.Sprintf(
 		"Automatic warm hibernation: idle session above context floor, put to sleep by Odea, not by a request from anyone. "+

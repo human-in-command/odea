@@ -26,7 +26,16 @@ func (r *OrchestrationRepo) EnqueueAutoHandoff(ctx context.Context, sessionID, o
 
 func (r *OrchestrationRepo) DequeueAutoHandoff(ctx context.Context, sessionID int64) error {
 	q := QuerierFromContext(ctx, r.pool)
-	if _, err := q.Exec(ctx, `DELETE FROM auto_handoff_queue WHERE session_id = $1`, sessionID); err != nil {
+	if _, err := q.Exec(ctx, `
+		DELETE FROM auto_handoff_queue q
+		WHERE q.session_id = $1
+		  AND NOT EXISTS (
+		      SELECT 1 FROM handoffs h
+		      WHERE h.session_id = q.session_id
+		        AND h.state = 'handoff_note'
+		        AND h.deposited_at IS NOT NULL
+		  )
+	`, sessionID); err != nil {
 		return fmt.Errorf("dequeue auto handoff for session %d: %w", sessionID, err)
 	}
 	return nil
@@ -69,6 +78,7 @@ func (r *OrchestrationRepo) GetOwnerLastAutoHandoffAt(ctx context.Context, owner
 		FROM handoffs
 		WHERE trigger_kind = 'auto'
 		  AND owner_user_id = $1
+		  AND NOT (state = 'handoff_note' AND deposited_at IS NOT NULL)
 	`, ownerUserID).Scan(&lastAt); err != nil {
 		return nil, fmt.Errorf("get last auto handoff for owner %d: %w", ownerUserID, err)
 	}

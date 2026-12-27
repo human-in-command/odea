@@ -160,3 +160,38 @@ func TestBoundLaunchDetail(t *testing.T) {
 		t.Errorf("bounded multi-byte detail misses the cut mark")
 	}
 }
+
+func TestActiveHandoffAbandonDecision_DepositedNoteWaitsForPace(t *testing.T) {
+	now := time.Date(2026, 12, 27, 1, 0, 0, 0, time.UTC)
+	past := now.Add(-10 * time.Minute)
+	reason, silent, skip, rescued := (&Service{}).activeHandoffAbandonDecision(
+		context.Background(),
+		workerports.ActiveHandoff{
+			State:         domain.HandoffStateNote,
+			DueAt:         &past,
+			TriggerKind:   domain.HandoffTriggerAuto,
+			NoteDeposited: true,
+		},
+		now,
+	)
+	if reason != "" || silent || skip || rescued {
+		t.Fatalf("deposited note waiting for pace must not be rescued or abandoned, got reason=%q silent=%v skip=%v rescued=%v",
+			reason, silent, skip, rescued)
+	}
+
+	reason, silent, skip, rescued = (&Service{}).activeHandoffAbandonDecision(
+		context.Background(),
+		workerports.ActiveHandoff{
+			State:         domain.HandoffStateNote,
+			SessionEnded:  true,
+			DueAt:         &past,
+			TriggerKind:   domain.HandoffTriggerAuto,
+			NoteDeposited: true,
+		},
+		now,
+	)
+	if reason == "" || !silent || skip || rescued {
+		t.Fatalf("ended session with deposited note must still silently cancel, got reason=%q silent=%v skip=%v rescued=%v",
+			reason, silent, skip, rescued)
+	}
+}
