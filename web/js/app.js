@@ -27,6 +27,7 @@ import { noMachine } from './shell/first-day-pure.js';
 import { setLanguageServer } from './i18n/i18n.js';
 import { tp } from './i18n/i18n-pure.js';
 import { forbidOpeningFile } from './attachments/attachments.js';
+import { cutLesMedia } from './attachments/attachments-media.js';
 import { initAuth } from './shell/app-auth.js';
 import { initChrome } from './shell/app-chrome.js';
 import { routeOfScreen, viewForPathHead } from './shell/screens-pure.js';
@@ -61,8 +62,8 @@ $$('.tab[data-view], .menu-item[data-view]').forEach((t) => t.addEventListener('
   navigate('/' + routeOfScreen(t.dataset.view));
 }));
 
-addEventListener('odea:navigation', () => { if (!appEl.hidden) route(); });
-addEventListener('popstate', () => { if (!appEl.hidden) route(); });
+addEventListener('odea:navigation', () => { cutLesMedia(appEl); if (!appEl.hidden) route(); });
+addEventListener('popstate', () => { cutLesMedia(appEl); if (!appEl.hidden) route(); });
 
 forbidOpeningFile();
 

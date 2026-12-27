@@ -2,6 +2,7 @@
 import { clear, h } from '../core/core.js';
 import { registerPoll } from '../core/poll.js';
 import { ACCEPT, readableSize, SIZE_MAX } from '../attachments/attachments-pure.js';
+import { cutLesMedia } from '../attachments/attachments-media.js';
 import { blockChoices, isHeader, fileable, proposable, readOnlyCause, readOnlyReason } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { REREAD_MS, BUREAU_WIDTH, ic, localStorage } from './decks-screen-shared.js';
@@ -261,6 +262,7 @@ export function startWorkSession(hostName, state, bar, deps) {
       closeBlockModal(false);
       closeLeave(false);
       stopCardPassages();
+      cutLesMedia(hostName);
       if (bar) { bar.replaceChildren(); delete bar.dataset.mode; }
       hostName.remove();
     },

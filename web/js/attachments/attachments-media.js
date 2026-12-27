@@ -218,8 +218,7 @@ export function videoReader(tid, p, { play = false } = {}) {
 // Pause detached media so playback does not continue after DOM removal.
 /** @param {Element} hostName */
 function cutLeVideo(hostName) {
-  const v = hostName.querySelector('video');
-  if (v) v.pause();
+  hostName.querySelectorAll('video').forEach((v) => v.pause());
 }
 
 // Signed URL token because <audio> cannot send X-Odea-Interface; browser uses Range requests.
@@ -248,8 +247,7 @@ export function audioReader(tid, p) {
 
 /** Stop audio. @param {Element} hostName */
 function cutLeAudio(hostName) {
-  const a = hostName.querySelector('audio');
-  if (a) a.pause();
+  hostName.querySelectorAll('audio').forEach((a) => a.pause());
 }
 
 /** @param {Element} hostName */
