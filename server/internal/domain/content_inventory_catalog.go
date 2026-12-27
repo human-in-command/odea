@@ -245,6 +245,7 @@ var storedTextInventory = []StoredTextColumn{
 	contentJSONB("messages", "event_data", "action", "by", "cause", "client", "confirmed", "credit", "deadline", "deck", "document", "document_id", "done", "feedback", "fini", "gateway", "handoff", "number", "outside", "provider", "reason", "reconfirme", "reset_cycle", "retours", "round", "session_id", "stage", "subscription", "travail", "wake_fail", "zdr"),
 	contentJSONB("messages", "evidence"),
 	clearText("messages", "kind", "closed message kind enum"),
+	clearText("messages", "launch_brief_fingerprint", "HMAC-SHA256 fingerprint of launch brief for duplicate check, no plaintext"),
 	contentJSONB("messages", "options"),
 	clearJSONB("messages", "secret_like", "secret-like detector flags without raw content"),
 	clearText("messages", "stakes", "closed decision stakes enum"),

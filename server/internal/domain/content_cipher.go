@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -305,4 +306,54 @@ func ContentFingerprintWithKey(ring SecretKeyRing, keyID string, scope ContentSc
 	_, _ = mac.Write([]byte{0})
 	_, _ = mac.Write([]byte(plaintext))
 	return hex.EncodeToString(mac.Sum(nil)), nil
+}
+
+func unkeyedContentFingerprint(scope ContentScope, plaintext string) (string, error) {
+	aad, err := ContentAAD(scope)
+	if err != nil {
+		return "", err
+	}
+	h := sha256.New()
+	_, _ = h.Write(aad)
+	_, _ = h.Write([]byte{0})
+	_, _ = h.Write([]byte(plaintext))
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func LaunchBriefFingerprint(ring SecretKeyRing, threadID int64, brief string) (string, error) {
+	scope := ThreadContentScope("messages", "content", threadID)
+	if len(ring.Keys) == 0 {
+		return unkeyedContentFingerprint(scope, brief)
+	}
+	return ContentFingerprint(ring, scope, brief)
+}
+
+func LaunchBriefFingerprints(ring SecretKeyRing, threadID int64, brief string) ([]string, error) {
+	scope := ThreadContentScope("messages", "content", threadID)
+	if len(ring.Keys) == 0 {
+		fp, err := unkeyedContentFingerprint(scope, brief)
+		if err != nil {
+			return nil, err
+		}
+		return []string{fp}, nil
+	}
+	keyIDs := make([]string, 0, len(ring.Keys))
+	for k := range ring.Keys {
+		keyIDs = append(keyIDs, k)
+	}
+	sort.Strings(keyIDs)
+	out := make([]string, 0, len(keyIDs))
+	seen := make(map[string]struct{}, len(keyIDs))
+	for _, keyID := range keyIDs {
+		fingerprint, err := ContentFingerprintWithKey(ring, keyID, scope, brief)
+		if err != nil {
+			return nil, err
+		}
+		if _, dup := seen[fingerprint]; dup {
+			continue
+		}
+		seen[fingerprint] = struct{}{}
+		out = append(out, fingerprint)
+	}
+	return out, nil
 }

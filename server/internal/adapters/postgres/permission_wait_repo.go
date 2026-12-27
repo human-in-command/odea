@@ -27,8 +27,7 @@ func (r *OrchestrationRepo) LockSessionRow(ctx context.Context, sessionID int64)
 func (r *OrchestrationRepo) ListOpenPermissionWaits(ctx context.Context, sessionID int64) ([]domain.OpenPermissionWait, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT id, COALESCE(parameters->>'depuis', ''),
-		       COALESCE(parameters->>'description', '') <> ''
+		SELECT id, COALESCE(parameters->>'depuis', ''), parameters
 		FROM actions
 		WHERE type = $1 AND target_session_id = $2 AND state = 'requested'
 		ORDER BY id
@@ -39,9 +38,18 @@ func (r *OrchestrationRepo) ListOpenPermissionWaits(ctx context.Context, session
 	defer rows.Close()
 	var out []domain.OpenPermissionWait
 	for rows.Next() {
-		var o domain.OpenPermissionWait
-		if err := rows.Scan(&o.ID, &o.Key, &o.HasDescription); err != nil {
+		var (
+			o      domain.OpenPermissionWait
+			rawPar []byte
+		)
+		if err := rows.Scan(&o.ID, &o.Key, &rawPar); err != nil {
 			return nil, err
+		}
+		if len(rawPar) > 0 {
+			var rec permissionWaitRecord
+			if json.Unmarshal(rawPar, &rec) == nil {
+				o.HasDescription = rec.Description != ""
+			}
 		}
 		out = append(out, o)
 	}

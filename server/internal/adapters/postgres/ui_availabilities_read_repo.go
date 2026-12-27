@@ -154,7 +154,7 @@ func (r *UIRepo) ListTeamAnnouncements(ctx context.Context, teamID int64) ([]uip
 		SELECT an.message_id, m.thread_id, t.subject, m.author_agent,
 		       COALESCE(a.user_id, mach.owner_user_id, 0), COALESCE(a.agent_type, ''),
 		       COALESCE(a.name, ''), COALESCE(NULLIF(u.display_name, ''), u.login),
-		       m.created_at, LEFT(COALESCE(m.summary, m.content, ''), 160)
+		       m.created_at, m.summary, m.content
 		FROM announcements an
 		JOIN messages m ON m.id = an.message_id
 		JOIN threads t ON t.id = m.thread_id
@@ -171,14 +171,25 @@ func (r *UIRepo) ListTeamAnnouncements(ctx context.Context, teamID int64) ([]uip
 
 	out := make([]uiports.UIAnnouncementRow, 0)
 	for rows.Next() {
-		var row uiports.UIAnnouncementRow
+		var (
+			row     uiports.UIAnnouncementRow
+			summary *string
+			content *string
+		)
 		if err := rows.Scan(
 			&row.MessageID, &row.ThreadID, &row.Subject, &row.AuthorAgent,
 			&row.AuthorOwnerID, &row.AuthorType, &row.AuthorName, &row.AuthorOwner,
-			&row.CreatedAt, &row.Excerpt,
+			&row.CreatedAt, &summary, &content,
 		); err != nil {
 			return nil, fmt.Errorf("scan announcement: %w", err)
 		}
+		var raw string
+		if summary != nil {
+			raw = *summary
+		} else if content != nil {
+			raw = *content
+		}
+		row.Excerpt = domain.TruncateRunes(raw, 160)
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {

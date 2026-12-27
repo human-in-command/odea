@@ -563,10 +563,10 @@ func (r *OrchestrationRepo) AbandonHibernatedHandoff(ctx context.Context, sessio
 		    due_at = NULL,
 		    abandoned_at = COALESCE(abandoned_at, $2),
 		    seen_at = COALESCE(seen_at, $2),
-		    reason = COALESCE(NULLIF($3, ''), NULLIF(reason, ''), 'sleep ended')
+		    reason = COALESCE($3, reason, 'sleep ended')
 		WHERE session_id = $1
 		  AND state = 'hibernated'
-	`, sessionID, now, trimmed)
+	`, sessionID, now, nullableText(trimmed))
 	if err != nil {
 		return false, fmt.Errorf("abandon hibernated handoff of session %d: %w", sessionID, err)
 	}

@@ -96,7 +96,7 @@ func (r *MessagingRepo) ListThreadGuestsRaw(ctx context.Context, threadID int64)
 func (r *MessagingRepo) ListHibernatedHandoffs(ctx context.Context, sessionIDs []int64) ([]messagingports.HibernatedHandoffRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT DISTINCT ON (session_id) session_id, id, state,
-			       (handoff_note IS NOT NULL AND handoff_note <> '') AS has_note,
+			       handoff_note,
 			       trigger_kind
 			FROM handoffs
 			WHERE session_id = ANY($1::bigint[]) AND state = 'hibernated'
@@ -109,8 +109,12 @@ func (r *MessagingRepo) ListHibernatedHandoffs(ctx context.Context, sessionIDs [
 
 	var out []messagingports.HibernatedHandoffRaw
 	for rows.Next() {
-		var row messagingports.HibernatedHandoffRaw
-		if rows.Scan(&row.SessionID, &row.ID, &row.State, &row.HasNote, &row.Trigger) == nil {
+		var (
+			row         messagingports.HibernatedHandoffRaw
+			handoffNote *string
+		)
+		if rows.Scan(&row.SessionID, &row.ID, &row.State, &handoffNote, &row.Trigger) == nil {
+			row.HasNote = handoffNote != nil && *handoffNote != ""
 			out = append(out, row)
 		}
 	}

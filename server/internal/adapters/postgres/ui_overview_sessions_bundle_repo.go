@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
@@ -48,7 +49,7 @@ type bundleSessionJSONRow struct {
 	Hibernated       bool             `json:"hibernated"`
 	HibernatedAt     *time.Time       `json:"hibernated_at"`
 	SpawnParentCode  *string          `json:"spawn_parent_code"`
-	HandoffNoteChars *int             `json:"handoff_note_chars"`
+	HandoffNote      *string          `json:"handoff_note"`
 	HandoffState     string           `json:"handoff_state"`
 	RepositoryID     *int64           `json:"repository_id"`
 	RepoRemote       string           `json:"repo_remote"`
@@ -173,6 +174,11 @@ func decodeBundleSessions(raw []byte, cache *reqcache.SessionExtras) ([]uiports.
 	var liveStates []domain.DeliverySessionState
 	var liveMetas []deliverySessionMeta
 	for _, r := range parsed {
+		var handoffNoteChars *int
+		if r.HandoffNote != nil {
+			n := utf8.RuneCountInString(*r.HandoffNote)
+			handoffNoteChars = &n
+		}
 		sr := uiports.UIOverviewSessionRow{
 			ID: r.ID, AgentID: r.AgentID, MachineID: r.MachineID, OwnerUserID: r.OwnerUserID,
 			OwnerDisplayName: r.OwnerDisplayName, Code: r.Code, Role: r.Role, Handle: r.Handle,
@@ -185,7 +191,7 @@ func decodeBundleSessions(raw []byte, cache *reqcache.SessionExtras) ([]uiports.
 			MeasuredAt: r.MeasuredAt, MeasuredFor: r.MeasuredFor, RelaunchOf: r.RelaunchOf,
 			Machine: r.Machine, ToolAccountID: r.ToolAccountID, AccountProvider: r.AccountProvider,
 			AccountLabel: r.AccountLabel, Hibernated: r.Hibernated, HibernatedAt: r.HibernatedAt,
-			SpawnParentCode: r.SpawnParentCode, HandoffNoteChars: r.HandoffNoteChars,
+			SpawnParentCode: r.SpawnParentCode, HandoffNoteChars: handoffNoteChars,
 			HandoffState: r.HandoffState,
 		}
 		var params []byte

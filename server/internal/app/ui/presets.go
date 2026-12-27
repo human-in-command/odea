@@ -10,10 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-func isValidPresetTitle(title string) bool {
-	return title != "" && len(title) <= 100 && !strings.ContainsAny(title, "\r\n")
-}
-
 func (s *Service) ListPresets(ctx context.Context, actor domain.Actor) ([]uiports.UIPresetRow, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -27,23 +23,13 @@ func (s *Service) CreatePreset(ctx context.Context, actor domain.Actor, rawTitle
 	if err != nil {
 		return uiports.UIPresetRow{}, err
 	}
-	title := strings.TrimSpace(rawTitle)
-	if !isValidPresetTitle(title) {
-		return uiports.UIPresetRow{}, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Preset title must be a single line between 1 and 100 characters.",
-			"Provide a valid preset title.",
-			apiv3.FieldProblem{Name: "title", Problem: "must be 1..100 single-line characters"},
-		)
+	title, ref := domain.ValidatePresetTitle(rawTitle)
+	if ref != nil {
+		return uiports.UIPresetRow{}, ref
 	}
-	content := strings.TrimSpace(rawContent)
-	if content == "" {
-		return uiports.UIPresetRow{}, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Preset content cannot be empty.",
-			"Provide non-empty preset content.",
-			apiv3.FieldProblem{Name: "content", Problem: "required"},
-		)
+	content, ref := domain.ValidatePresetContent(rawContent)
+	if ref != nil {
+		return uiports.UIPresetRow{}, ref
 	}
 	place := domain.PresetPlace(strings.TrimSpace(strings.ToLower(rawPlace)))
 	if place == "" {
@@ -76,17 +62,17 @@ func (s *Service) PatchPreset(ctx context.Context, actor domain.Actor, presetID 
 
 	changed := false
 	if rawTitle != nil {
-		t := strings.TrimSpace(*rawTitle)
-		if !isValidPresetTitle(t) {
-			return uiports.UIPresetRow{}, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid preset title.", "Title must be 1..100 single-line characters.")
+		t, ref := domain.ValidatePresetTitle(*rawTitle)
+		if ref != nil {
+			return uiports.UIPresetRow{}, ref
 		}
 		row.Title = t
 		changed = true
 	}
 	if rawContent != nil {
-		c := strings.TrimSpace(*rawContent)
-		if c == "" {
-			return uiports.UIPresetRow{}, domain.InvalidInput(apiv3.CodeInvalidField, "Preset content cannot be empty.", "Provide non-empty content.")
+		c, ref := domain.ValidatePresetContent(*rawContent)
+		if ref != nil {
+			return uiports.UIPresetRow{}, ref
 		}
 		row.Content = c
 		changed = true

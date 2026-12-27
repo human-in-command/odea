@@ -18,8 +18,9 @@ import (
 
 // OrchestrationRepo implements the orchestration domain port interfaces backed by PostgreSQL.
 type OrchestrationRepo struct {
-	pool  *pgxpool.Pool
-	clock ports.Clock
+	pool       *pgxpool.Pool
+	clock      ports.Clock
+	secretKeys domain.SecretKeyRing
 }
 
 var (
@@ -61,6 +62,14 @@ func NewOrchestrationRepo(pool *pgxpool.Pool) *OrchestrationRepo {
 // CreditPaused freshness and reset boundaries) in deterministic tests.
 func (r *OrchestrationRepo) WithClock(c ports.Clock) *OrchestrationRepo {
 	r.clock = c
+	return r
+}
+
+func (r *OrchestrationRepo) WithSecretKeys(ring domain.SecretKeyRing) *OrchestrationRepo {
+	if r == nil {
+		return nil
+	}
+	r.secretKeys = ring
 	return r
 }
 

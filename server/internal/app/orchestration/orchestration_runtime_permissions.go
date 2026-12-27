@@ -235,7 +235,7 @@ func (s *Service) DecidePermission(ctx context.Context, actor domain.Actor, requ
 	now := s.clock.Now().UTC()
 	dec := strings.ToLower(strings.TrimSpace(decision))
 	sha := strings.TrimSpace(inputSHA256)
-	trimmedReason := domain.TruncateRunes(strings.TrimSpace(reason), 300)
+	trimmedReason := domain.NormalizePermissionReason(reason)
 	state, err := s.checkPermissionAnswerable(ctx, actor, pr, dec, sha, now)
 	if err != nil {
 		return domain.PermissionRequest{}, err

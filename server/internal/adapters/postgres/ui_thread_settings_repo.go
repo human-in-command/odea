@@ -147,13 +147,13 @@ func (r *UIRepo) RejectJoinRequest(ctx context.Context, requestID, viewerUserID 
 		SET state = 'rejected',
 		    resolved_at = now(),
 		    decided_by = $1,
-		    decision_note = NULLIF($3, '')
+		    decision_note = $3
 		FROM threads t
 		WHERE er.id = $2 AND er.thread_id = t.id
 		  AND er.resolved_at IS NULL
 		  AND `+uiUserSeesThreadSQL+`
 		RETURNING er.thread_id, er.agent_id, er.session_id
-	`, viewerUserID, requestID, strings.TrimSpace(line)).Scan(&out.ThreadID, &out.AgentID, &out.SessionID)
+	`, viewerUserID, requestID, domain.NormalizeEntryRequestDecisionNote(line)).Scan(&out.ThreadID, &out.AgentID, &out.SessionID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return uiports.RejectedJoinRequest{}, domain.ErrNotFound

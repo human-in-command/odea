@@ -3,7 +3,6 @@ package content
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -43,7 +42,7 @@ func blockPayloadFromInput(blockType string, in AddBlockInput) (*string, *string
 				)
 			}
 			attIDPtr = in.AttachmentID
-			capPtr, ref := blockCaptionFromInput(in.Caption)
+			capPtr, ref := domain.ValidateBlockCaption(in.Caption)
 			if ref != nil {
 				return nil, nil, nil, ref
 			}
@@ -59,23 +58,13 @@ func blockPayloadFromInput(blockType string, in AddBlockInput) (*string, *string
 			)
 		}
 		attIDPtr = in.AttachmentID
-		capPtr, ref := blockCaptionFromInput(in.Caption)
+		capPtr, ref := domain.ValidateBlockCaption(in.Caption)
 		if ref != nil {
 			return nil, nil, nil, ref
 		}
 		captionPtr = capPtr
 	}
 	return contentPtr, captionPtr, attIDPtr, nil
-}
-
-func blockCaptionFromInput(raw string) (*string, *domain.Refusal) {
-	if cap := strings.TrimSpace(raw); cap != "" {
-		if len(cap) > domain.BlockCaptionMaxLen {
-			return nil, domain.InvalidInput(apiv3.CodeInvalidField, "Caption exceeds 500 characters.", "Shorten the caption.")
-		}
-		return &cap, nil
-	}
-	return nil, nil
 }
 
 func (s *Service) addBlockDeck(ctx context.Context, actor domain.Actor, threadID int64, deckID *int64, in AddBlockInput, choices []domain.DeckChoice) (domain.Deck, error) {

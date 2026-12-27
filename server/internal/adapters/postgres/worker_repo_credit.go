@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -313,7 +314,10 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 
 	var out []workerports.CreditSession
 	for rows.Next() {
-		var cs workerports.CreditSession
+		var (
+			cs              workerports.CreditSession
+			launchBriefJSON []byte
+		)
 		if err := rows.Scan(
 			&cs.SessionID, &cs.AgentID, &cs.AgentName, &cs.AgentType,
 			&cs.MachineID, &cs.MachineName, &cs.OwnerUserID,
@@ -325,13 +329,21 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 			&cs.AlreadyRelayed, &cs.CreditSwitchedLineage, &cs.HasPendingTerminate,
 			&cs.AbandonedAutoCount, &cs.LastAbandonedAt, &cs.LastOwnerAutoAt,
 			&cs.HasHumanThread,
-			&cs.LaunchedByAgora, &cs.LaunchOriginThreadID, &cs.LaunchBrief,
+			&cs.LaunchedByAgora, &cs.LaunchOriginThreadID, &launchBriefJSON,
 			&cs.NeverWorked,
 			&cs.ChainRunning,
 			&cs.TurnCutAt, &cs.TurnWaitUntil, &cs.WorkThreadIDs,
 			&cs.LaunchParams,
 		); err != nil {
 			return nil, fmt.Errorf("scan credit session: %w", err)
+		}
+		if len(launchBriefJSON) > 0 {
+			var p struct {
+				Brief string `json:"brief"`
+			}
+			if json.Unmarshal(launchBriefJSON, &p) == nil {
+				cs.LaunchBrief = p.Brief
+			}
 		}
 		cs.HasActiveHandoff = cs.ActiveHandoffID != nil
 		out = append(out, cs)

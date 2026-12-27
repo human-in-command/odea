@@ -74,23 +74,6 @@ func normalizePinMarkKind(raw string) (string, error) {
 	}
 }
 
-func validatePinMarkNote(kind string, rawNote *string) (*string, error) {
-	if rawNote == nil {
-		return nil, nil
-	}
-	n := strings.Join(strings.Fields(*rawNote), " ")
-	if n == "" {
-		return nil, nil
-	}
-	if kind != "waiting" {
-		return nil, domain.InvalidInput(apiv3.CodeInvalidField, "note is only allowed when kind is 'waiting'.", "Omit note for pin/background marks.")
-	}
-	if utf8.RuneCountInString(n) > 120 {
-		return nil, domain.InvalidInput(apiv3.CodeInvalidField, "note exceeds 120 characters.", "Shorten the note.")
-	}
-	return &n, nil
-}
-
 func (s *Service) PinThread(ctx context.Context, actor domain.Actor, threadID int64) (PinThreadResult, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -113,9 +96,9 @@ func (s *Service) SetThreadPinMark(ctx context.Context, actor domain.Actor, thre
 	if err != nil {
 		return SetThreadPinMarkResult{}, err
 	}
-	notePtr, err := validatePinMarkNote(kind, rawNote)
-	if err != nil {
-		return SetThreadPinMarkResult{}, err
+	notePtr, ref := domain.ValidateThreadPinNote(kind, rawNote)
+	if ref != nil {
+		return SetThreadPinMarkResult{}, ref
 	}
 	now := s.clock.Now().UTC()
 	pinnedAt, err := s.stores.ThreadSettings.SetThreadPinMark(ctx, userID, threadID, kind, notePtr, now)

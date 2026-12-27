@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -88,9 +89,9 @@ func (r *MemoryRecallRepo) PinnedDocuments(ctx context.Context, actor domain.Act
 	}
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT COALESCE(doc.id, d.id), d.title, GREATEST(d.round, 1),
-		       COALESCE((SELECT SUM(char_length(b.content)) FROM blocks b
-		                 WHERE b.deck_id = d.id AND b.archived_at IS NULL),
-		                char_length(doc.content), 0)
+		       ARRAY(SELECT b.content FROM blocks b
+		             WHERE b.deck_id = d.id AND b.archived_at IS NULL AND b.content IS NOT NULL),
+		       doc.content
 		FROM deck_threads dt
 		JOIN decks d ON d.id = dt.deck_id
 		LEFT JOIN LATERAL (
@@ -106,9 +107,23 @@ func (r *MemoryRecallRepo) PinnedDocuments(ctx context.Context, actor domain.Act
 		return nil, fmt.Errorf("list pinned documents: %w", err)
 	}
 	docs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.MemoryPinnedDocument, error) {
-		var d domain.MemoryPinnedDocument
-		err := row.Scan(&d.ID, &d.Title, &d.Version, &d.Runes)
-		return d, err
+		var (
+			d             domain.MemoryPinnedDocument
+			blockContents []string
+			docContent    *string
+		)
+		err := row.Scan(&d.ID, &d.Title, &d.Version, &blockContents, &docContent)
+		if err != nil {
+			return d, err
+		}
+		if len(blockContents) > 0 {
+			for _, c := range blockContents {
+				d.Runes += utf8.RuneCountInString(c)
+			}
+		} else if docContent != nil {
+			d.Runes = utf8.RuneCountInString(*docContent)
+		}
+		return d, nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read pinned documents: %w", err)

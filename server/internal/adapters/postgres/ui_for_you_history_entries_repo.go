@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -31,6 +32,7 @@ func (r *UIRepo) ListForYouHistoryEntries(ctx context.Context, userID int64, pla
 			int1, int2              *int
 			int3, int4              int
 			colorHex                *string
+			resultJSON              []byte
 		)
 		if err := rows.Scan(
 			&kindStr, &row.ID, &row.SubState, &rawOutcome,
@@ -42,11 +44,24 @@ func (r *UIRepo) ListForYouHistoryEntries(ctx context.Context, userID int64, pla
 			&row.RepositoryID, &row.RepositoryKey, &row.Spaces, &row.AllSpaces,
 			&int1, &int2, &int3, &int4,
 			&row.UserCode, &row.RequestedIP,
-			&row.ColorSlot, &colorHex, &row.CreatedAt, &row.DecidedAt,
+			&row.ColorSlot, &colorHex, &row.CreatedAt, &row.DecidedAt, &resultJSON,
 		); err != nil {
 			return nil, fmt.Errorf("scan for-you history entry: %w", err)
 		}
 		row.Kind = apiv3.ForYouHistoryKind(kindStr)
+		if row.Kind == apiv3.ForYouHistoryKindLaunchConsent && len(resultJSON) > 0 {
+			var res struct {
+				Error   string `json:"error"`
+				Message string `json:"message"`
+			}
+			if json.Unmarshal(resultJSON, &res) == nil {
+				if res.Error != "" {
+					row.Summary = res.Error
+				} else {
+					row.Summary = res.Message
+				}
+			}
+		}
 		row.ActorAgentType = actorType
 		row.ColorHex = derefText(colorHex)
 		row.Outcome = mapHistoryEntryOutcome(row.Kind, rawOutcome)

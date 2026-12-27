@@ -71,10 +71,10 @@ const listOpenCreditSessionsSQL = `
 		        WHERE la.target_session_id = s.id
 		          AND la.type = $3
 		        ORDER BY la.id DESC LIMIT 1),
-		       COALESCE((SELECT la.parameters->>'` + apiv3.ParamBrief + `' FROM actions la
+		       (SELECT la.parameters FROM actions la
 		        WHERE la.target_session_id = s.id
 		          AND la.type = $3
-		        ORDER BY la.id DESC LIMIT 1), ''),
+		        ORDER BY la.id DESC LIMIT 1),
 		       NOT ` +
 	firstTurnOverSQL +
 	`,

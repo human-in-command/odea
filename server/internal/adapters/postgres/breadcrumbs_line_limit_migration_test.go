@@ -30,7 +30,7 @@ func TestBreadcrumbsLineLimitMigration000053(t *testing.T) {
 	if _, err := pool.Exec(ctx, `INSERT INTO breadcrumbs (to_agent, kind, line) VALUES ($1, 'signal', $2)`, agentID, strings.Repeat("x", 201)); err == nil {
 		t.Fatal("expected pre-upgrade breadcrumb constraint to reject a 201-character line")
 	}
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000054_")); err != nil {
 		t.Fatalf("migrate 000053: %v", err)
 	}
 	line := strings.Repeat("x", 2000)

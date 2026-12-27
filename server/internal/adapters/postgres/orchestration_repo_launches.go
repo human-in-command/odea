@@ -15,7 +15,7 @@ import (
 )
 
 func (r *OrchestrationRepo) CreateLaunchThread(ctx context.Context, ownerUserID int64, actor domain.Actor, subject, goal, access string, now time.Time) (int64, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	query := QuerierFromContext(ctx, r.pool)
 	var creatorAgentID int64
 	var creatorSessionID *int64
 
@@ -29,12 +29,12 @@ func (r *OrchestrationRepo) CreateLaunchThread(ctx context.Context, ownerUserID 
 		return 0, domain.ErrUnauthorized
 	} else {
 		// Ensure a virtual human agent exists on an interface machine for this user.
-		err := q.QueryRow(ctx, `
+		err := query.QueryRow(ctx, `
 			SELECT id FROM agents WHERE user_id = $1 AND agent_type = 'human' ORDER BY id ASC LIMIT 1
 		`, ownerUserID).Scan(&creatorAgentID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			var machID int64
-			mErr := q.QueryRow(ctx, `
+			mErr := query.QueryRow(ctx, `
 				INSERT INTO machines (owner_user_id, name, kind, is_interface, created_at)
 				VALUES ($1, 'odea', 'application', TRUE, $2)
 				ON CONFLICT (owner_user_id, name) DO UPDATE SET is_interface = TRUE
@@ -47,7 +47,7 @@ func (r *OrchestrationRepo) CreateLaunchThread(ctx context.Context, ownerUserID 
 			if len(login) < 2 {
 				login = fmt.Sprintf("user-%d", ownerUserID)
 			}
-			aErr := q.QueryRow(ctx, `
+			aErr := query.QueryRow(ctx, `
 				INSERT INTO agents (machine_id, agent_type, name, repo, user_id, created_at, last_seen_at)
 				VALUES ($1, 'human', $2, 'odea', $3, $4, $4)
 				ON CONFLICT (machine_id, name) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at
@@ -76,7 +76,7 @@ func (r *OrchestrationRepo) CreateLaunchThread(ctx context.Context, ownerUserID 
 		}
 	}
 	var threadID int64
-	err := q.QueryRow(ctx, `
+	err := query.QueryRow(ctx, `
 		INSERT INTO threads (
 			subject, created_by, created_session, created_at, last_activity_at,
 			goal, goal_reviewed_at, goal_reviewed_by, scope, owner_user_id, access
@@ -88,7 +88,7 @@ func (r *OrchestrationRepo) CreateLaunchThread(ctx context.Context, ownerUserID 
 		return 0, fmt.Errorf("insert launch thread: %w", err)
 	}
 
-	if _, err := q.Exec(ctx, `
+	if _, err := query.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
 		VALUES ($1, $2, $3, 'creator', $4)
 	`, threadID, creatorAgentID, creatorSessionID, now); err != nil {
@@ -99,7 +99,7 @@ func (r *OrchestrationRepo) CreateLaunchThread(ctx context.Context, ownerUserID 
 
 // resolveLaunchBriefAuthor resolves the brief's author agent (and session), bootstrapping
 // the operator's human agent when missing.
-func resolveLaunchBriefAuthor(ctx context.Context, q Querier, actor domain.Actor, ownerUserID int64, thOwner *int64, now time.Time) (int64, *int64, error) {
+func resolveLaunchBriefAuthor(ctx context.Context, query Querier, actor domain.Actor, ownerUserID int64, thOwner *int64, now time.Time) (int64, *int64, error) {
 	var authorAgentID int64
 	var authorSessionID *int64
 	if actor.AgentID > 0 {
@@ -117,11 +117,11 @@ func resolveLaunchBriefAuthor(ctx context.Context, q Querier, actor domain.Actor
 	if uid <= 0 && thOwner != nil {
 		uid = *thOwner
 	}
-	err := q.QueryRow(ctx, `
+	err := query.QueryRow(ctx, `
 		SELECT id FROM agents WHERE user_id = $1 AND agent_type = 'human' ORDER BY id ASC LIMIT 1
 	`, uid).Scan(&authorAgentID)
 	if errors.Is(err, pgx.ErrNoRows) && uid > 0 {
-		return ensureLaunchBriefHumanAgent(ctx, q, actor, uid, now)
+		return ensureLaunchBriefHumanAgent(ctx, query, actor, uid, now)
 	} else if err != nil {
 		return 0, nil, fmt.Errorf("lookup human agent for launch brief: %w", err)
 	}
@@ -130,9 +130,9 @@ func resolveLaunchBriefAuthor(ctx context.Context, q Querier, actor domain.Actor
 
 // ensureLaunchBriefHumanAgent creates the interface machine and human agent of an
 // operator posting a launch brief without an agent yet.
-func ensureLaunchBriefHumanAgent(ctx context.Context, q Querier, actor domain.Actor, uid int64, now time.Time) (int64, *int64, error) {
+func ensureLaunchBriefHumanAgent(ctx context.Context, query Querier, actor domain.Actor, uid int64, now time.Time) (int64, *int64, error) {
 	var machID int64
-	mErr := q.QueryRow(ctx, `
+	mErr := query.QueryRow(ctx, `
 		INSERT INTO machines (owner_user_id, name, kind, is_interface, created_at)
 		VALUES ($1, 'odea', 'application', TRUE, $2)
 		ON CONFLICT (owner_user_id, name) DO UPDATE SET is_interface = TRUE
@@ -146,7 +146,7 @@ func ensureLaunchBriefHumanAgent(ctx context.Context, q Querier, actor domain.Ac
 		login = fmt.Sprintf("user-%d", uid)
 	}
 	var authorAgentID int64
-	aErr := q.QueryRow(ctx, `
+	aErr := query.QueryRow(ctx, `
 		INSERT INTO agents (machine_id, agent_type, name, repo, user_id, created_at, last_seen_at)
 		VALUES ($1, 'human', $2, 'odea', $3, $4, $4)
 		ON CONFLICT (machine_id, name) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at
@@ -165,13 +165,13 @@ func (r *OrchestrationRepo) PostLaunchBriefMessage(
 	brief, summary string,
 	now time.Time,
 ) (int64, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	query := QuerierFromContext(ctx, r.pool)
 
 	var (
 		thOwner *int64
 		thTeam  *int64
 	)
-	if err := q.QueryRow(ctx, `
+	if err := query.QueryRow(ctx, `
 		SELECT owner_user_id, team_id
 		FROM threads
 		WHERE id = $1
@@ -182,7 +182,7 @@ func (r *OrchestrationRepo) PostLaunchBriefMessage(
 		return 0, fmt.Errorf("lookup thread %d for launch brief: %w", threadID, err)
 	}
 
-	authorAgentID, authorSessionID, err := resolveLaunchBriefAuthor(ctx, q, actor, ownerUserID, thOwner, now)
+	authorAgentID, authorSessionID, err := resolveLaunchBriefAuthor(ctx, query, actor, ownerUserID, thOwner, now)
 	if err != nil {
 		return 0, err
 	}
@@ -190,9 +190,18 @@ func (r *OrchestrationRepo) PostLaunchBriefMessage(
 		return 0, nil
 	}
 
+	fingerprint, err := domain.LaunchBriefFingerprint(r.secretKeys, threadID, brief)
+	if err != nil {
+		return 0, fmt.Errorf("fingerprint launch brief for thread %d: %w", threadID, err)
+	}
+	fps, err := domain.LaunchBriefFingerprints(r.secretKeys, threadID, brief)
+	if err != nil {
+		return 0, fmt.Errorf("fingerprints launch brief for thread %d: %w", threadID, err)
+	}
+
 	// Reuse an identical brief already posted in this thread by the same requester.
 	var existingMsgID int64
-	dupErr := q.QueryRow(ctx, `
+	dupErr := query.QueryRow(ctx, `
 		SELECT (a.parameters->>'`+apiv3.ParamBriefMessageID+`')::bigint
 		FROM actions a
 		JOIN messages m ON m.id = (a.parameters->>'`+apiv3.ParamBriefMessageID+`')::bigint
@@ -201,27 +210,27 @@ func (r *OrchestrationRepo) PostLaunchBriefMessage(
 		  AND a.parameters ? '`+apiv3.ParamBriefMessageID+`'
 		  AND m.author_agent = $2
 		  AND COALESCE(m.author_session, 0) = COALESCE($3::bigint, 0)
-		  AND m.content = $4
+		  AND m.launch_brief_fingerprint = ANY($4::text[])
 		  AND m.deleted_at IS NULL
 		ORDER BY a.id ASC
 		LIMIT 1
-	`, threadID, authorAgentID, authorSessionID, brief, domain.ActionTypeSessionSpawn).Scan(&existingMsgID)
+	`, threadID, authorAgentID, authorSessionID, fps, domain.ActionTypeSessionSpawn).Scan(&existingMsgID)
 	if dupErr == nil && existingMsgID > 0 {
 		return existingMsgID, nil
 	}
 
 	var msgID int64
-	if err := q.QueryRow(ctx, `
+	if err := query.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
-			author_agent, author_session, content, summary, created_at
+			author_agent, author_session, content, summary, launch_brief_fingerprint, created_at
 		)
-		VALUES ($1, $2, $3, 'message', $4, $5, $6, $7, $8)
+		VALUES ($1, $2, $3, 'message', $4, $5, $6, $7, $8, $9)
 		RETURNING id
-	`, threadID, thOwner, thTeam, authorAgentID, authorSessionID, brief, nullableText(summary), now).Scan(&msgID); err != nil {
+	`, threadID, thOwner, thTeam, authorAgentID, authorSessionID, brief, nullableText(summary), fingerprint, now).Scan(&msgID); err != nil {
 		return 0, fmt.Errorf("insert launch brief message: %w", err)
 	}
-	_, _ = q.Exec(ctx, `
+	_, _ = query.Exec(ctx, `
 		UPDATE threads
 		SET last_activity_at = GREATEST(last_activity_at, $2)
 		WHERE id = $1
@@ -236,14 +245,14 @@ func (r *OrchestrationRepo) PostThreadSystemMessage(
 	eventData []byte,
 	now time.Time,
 ) (int64, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	query := QuerierFromContext(ctx, r.pool)
 
 	var (
 		thOwner    *int64
 		thTeam     *int64
 		archivedAt *time.Time
 	)
-	if err := q.QueryRow(ctx, `
+	if err := query.QueryRow(ctx, `
 		SELECT owner_user_id, team_id, archived_at
 		FROM threads
 		WHERE id = $1
@@ -268,7 +277,7 @@ func (r *OrchestrationRepo) PostThreadSystemMessage(
 		evPtr = &trimmed
 	}
 	var msgID int64
-	if err := q.QueryRow(ctx, `
+	if err := query.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			content, event, event_data, created_at
@@ -278,7 +287,7 @@ func (r *OrchestrationRepo) PostThreadSystemMessage(
 	`, threadID, thOwner, thTeam, content, evPtr, nullableJSON(eventData), now).Scan(&msgID); err != nil {
 		return 0, fmt.Errorf("insert system message for thread %d: %w", threadID, err)
 	}
-	_, _ = q.Exec(ctx, `
+	_, _ = query.Exec(ctx, `
 		UPDATE threads
 		SET last_activity_at = GREATEST(last_activity_at, $2)
 		WHERE id = $1
@@ -287,8 +296,8 @@ func (r *OrchestrationRepo) PostThreadSystemMessage(
 }
 
 func (r *OrchestrationRepo) LinkAvailabilityLiaison(ctx context.Context, availabilityID, sessionID int64) error {
-	q := QuerierFromContext(ctx, r.pool)
-	if _, err := q.Exec(ctx, `
+	query := QuerierFromContext(ctx, r.pool)
+	if _, err := query.Exec(ctx, `
 		UPDATE availabilities
 		SET liaison_session_id = $2
 		WHERE id = $1
@@ -316,14 +325,14 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 	eventData []byte,
 	now time.Time,
 ) (bool, int64, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	query := QuerierFromContext(ctx, r.pool)
 
 	var (
 		thOwner    *int64
 		thTeam     *int64
 		archivedAt *time.Time
 	)
-	if err := q.QueryRow(ctx, `
+	if err := query.QueryRow(ctx, `
 		SELECT owner_user_id, team_id, archived_at
 		FROM threads
 		WHERE id = $1
@@ -340,7 +349,7 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 	// Keep reads_from = 0 so the spawned session can read prior thread history.
 	// Seed thread_receipts instead to prevent historical push replay while still
 	// delivering the launch brief.
-	tag, err := q.Exec(ctx, `
+	tag, err := query.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, added_by, reads_from)
 		VALUES ($1, $2, $3, 'member', $4, $5, 0)
 		ON CONFLICT (thread_id, agent_id, COALESCE(session_id, 0)) DO NOTHING
@@ -356,13 +365,13 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 	if briefMessageID > 0 {
 		receiptUpto = briefMessageID - 1
 	} else {
-		if err := q.QueryRow(ctx, `
+		if err := query.QueryRow(ctx, `
 			SELECT COALESCE(MAX(id), 0) FROM messages WHERE thread_id = $1
 		`, threadID).Scan(&receiptUpto); err != nil {
 			return false, 0, fmt.Errorf("lookup max message id for thread %d: %w", threadID, err)
 		}
 	}
-	if _, err := q.Exec(ctx, `
+	if _, err := query.Exec(ctx, `
 		INSERT INTO thread_receipts (session_id, thread_id, received_upto, received_at, mode)
 		VALUES ($1, $2, $3, $4, 'push')
 		ON CONFLICT (session_id, thread_id) DO NOTHING
@@ -373,7 +382,7 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 	// Rewind the new session's inbox message cursor just before the brief so
 	// the brief itself is delivered while older messages remain skipped.
 	if briefMessageID > 0 {
-		if _, err := q.Exec(ctx, `
+		if _, err := query.Exec(ctx, `
 			UPDATE sessions
 			SET inbox_msg_cursor = LEAST(inbox_msg_cursor, $2)
 			WHERE id = $1
@@ -383,7 +392,7 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 	}
 
 	var msgID int64
-	if err := q.QueryRow(ctx, `
+	if err := query.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			content, event, event_data, created_at
@@ -393,7 +402,7 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 	`, threadID, thOwner, thTeam, systemContent, nullableJSON(eventData), now).Scan(&msgID); err != nil {
 		return false, 0, fmt.Errorf("insert auto-join system message for thread %d: %w", threadID, err)
 	}
-	_, _ = q.Exec(ctx, `
+	_, _ = query.Exec(ctx, `
 		UPDATE threads
 		SET last_activity_at = GREATEST(last_activity_at, $2)
 		WHERE id = $1
@@ -409,12 +418,12 @@ func (r *OrchestrationRepo) GetLaunchApproval(ctx context.Context, messageID, la
 	if messageID <= 0 {
 		return out, nil
 	}
-	q := QuerierFromContext(ctx, r.pool)
+	query := QuerierFromContext(ctx, r.pool)
 	var (
 		agentType    *string
 		authorUserID *int64
 	)
-	err := q.QueryRow(ctx, `
+	err := query.QueryRow(ctx, `
 		WITH launcher AS (
 			SELECT tp.joined_at
 			FROM thread_participants tp
@@ -458,8 +467,8 @@ func (r *OrchestrationRepo) GetLaunchApproval(ctx context.Context, messageID, la
 // ConsumeLaunchApproval implements ports.LaunchApprovalRepository: the
 // primary key on max_level_approvals.message_id makes the spend single-use.
 func (r *OrchestrationRepo) ConsumeLaunchApproval(ctx context.Context, messageID int64, purpose string, actionID, handoffID, agentID, sessionID *int64, now time.Time) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	tag, err := q.Exec(ctx, `
+	query := QuerierFromContext(ctx, r.pool)
+	tag, err := query.Exec(ctx, `
 		INSERT INTO max_level_approvals (
 			message_id, purpose, action_id, handoff_id,
 			consumed_by_agent, consumed_by_session, consumed_at
@@ -477,12 +486,12 @@ func (r *OrchestrationRepo) RecordArbitrationDecision(ctx context.Context, entry
 	if entry.OwnerUserID <= 0 || r.pool == nil {
 		return nil
 	}
-	q := QuerierFromContext(ctx, r.pool)
+	query := QuerierFromContext(ctx, r.pool)
 	snap := entry.QuotaSnapshot
 	if len(snap) == 0 {
 		snap = []byte("{}")
 	}
-	_, err := q.Exec(ctx, `
+	_, err := query.Exec(ctx, `
 		INSERT INTO arbitration_audit_log (
 			owner_user_id, kind, requested_level, chosen_tool, chosen_model,
 			account_provider, reason, quota_snapshot
@@ -507,8 +516,8 @@ func (r *OrchestrationRepo) RecordArbitrationDecision(ctx context.Context, entry
 // FailSpawnAction marks a spawn failed even after it was reported done: its
 // first turn failed. False when it had already failed.
 func (r *OrchestrationRepo) FailSpawnAction(ctx context.Context, actionID int64, result []byte, now time.Time) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	tag, err := q.Exec(ctx, `
+	query := QuerierFromContext(ctx, r.pool)
+	tag, err := query.Exec(ctx, `
 		UPDATE actions
 		SET state = 'failed',
 		    result = COALESCE(result, '{}'::jsonb) || $2::jsonb,
@@ -525,9 +534,9 @@ func (r *OrchestrationRepo) FailSpawnAction(ctx context.Context, actionID int64,
 
 // SessionHasWritten reports whether a session has written a message.
 func (r *OrchestrationRepo) SessionHasWritten(ctx context.Context, sessionID int64) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	query := QuerierFromContext(ctx, r.pool)
 	var written bool
-	if err := q.QueryRow(ctx, `
+	if err := query.QueryRow(ctx, `
 		SELECT EXISTS (SELECT 1 FROM messages WHERE author_session = $1 AND kind <> 'system')
 	`, sessionID).Scan(&written); err != nil {
 		return false, fmt.Errorf("messages of session %d: %w", sessionID, err)
@@ -539,9 +548,9 @@ func (r *OrchestrationRepo) SessionHasWritten(ctx context.Context, sessionID int
 // a session, or 0 when it has none or when one of them already says that the
 // session cannot be woken and it has not written anywhere since.
 func (r *OrchestrationRepo) ThreadForWakeFailure(ctx context.Context, sessionID int64) (int64, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	query := QuerierFromContext(ctx, r.pool)
 	var threadID int64
-	err := q.QueryRow(ctx, `
+	err := query.QueryRow(ctx, `
 		SELECT t.id
 		FROM threads t
 		JOIN thread_participants tp ON tp.thread_id = t.id AND tp.session_id = $1

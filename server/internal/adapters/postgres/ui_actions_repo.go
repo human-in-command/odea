@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -73,8 +74,7 @@ func (r *UIRepo) CloseUIAction(ctx context.Context, actionID int64, state domain
 func (r *UIRepo) ListOpenPermissionWaitCards(ctx context.Context, ownerUserID int64) ([]uiports.PermissionWaitCard, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT x.id, s.id, COALESCE(x.parameters->>'depuis', ''),
-		       COALESCE(x.parameters->>'tool', ''), COALESCE(x.parameters->>'description', ''),
-		       x.parameters ? 'vue', x.requested_at,
+		       COALESCE(x.parameters->>'tool', ''), x.parameters, x.requested_at,
 		       a.name || '@' || m.name, COALESCE(a.agent_type, ''), COALESCE(a.repo, ''), m.name,
 		       s.code, COALESCE(s.role, '')
 		FROM actions x
@@ -91,10 +91,23 @@ func (r *UIRepo) ListOpenPermissionWaitCards(ctx context.Context, ownerUserID in
 	defer rows.Close()
 	var out []uiports.PermissionWaitCard
 	for rows.Next() {
-		var c uiports.PermissionWaitCard
-		if err := rows.Scan(&c.ID, &c.SessionID, &c.Key, &c.Tool, &c.Description, &c.Seen, &c.RequestedAt,
+		var (
+			c      uiports.PermissionWaitCard
+			rawPar []byte
+		)
+		if err := rows.Scan(&c.ID, &c.SessionID, &c.Key, &c.Tool, &rawPar, &c.RequestedAt,
 			&c.Handle, &c.AgentType, &c.Repo, &c.Machine, &c.SessionCode, &c.SessionRole); err != nil {
 			return out, fmt.Errorf("scan permission wait card: %w", err)
+		}
+		if len(rawPar) > 0 {
+			var rec struct {
+				Description string          `json:"description"`
+				Seen        json.RawMessage `json:"vue"`
+			}
+			if json.Unmarshal(rawPar, &rec) == nil {
+				c.Description = rec.Description
+				c.Seen = len(rec.Seen) > 0
+			}
 		}
 		out = append(out, c)
 	}

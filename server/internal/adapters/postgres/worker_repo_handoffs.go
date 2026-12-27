@@ -191,7 +191,7 @@ func (r *WorkerRepo) SilentlyCancelHandoff(ctx context.Context, handoffID int64,
 		    abandoned_at = COALESCE(abandoned_at, $1),
 		    seen_at = COALESCE(seen_at, $1),
 		    due_at = NULL,
-		    reason = COALESCE(NULLIF(reason, ''), $2)
+		    reason = COALESCE(reason, $2)
 		WHERE id = $3
 		  AND state = 'handoff_note'
 		  AND successor_session_id IS NULL

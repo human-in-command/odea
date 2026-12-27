@@ -374,3 +374,55 @@ func TestDeriveSubkeyAndContentFingerprint(t *testing.T) {
 		t.Fatalf("different keys must produce different fingerprints")
 	}
 }
+
+func TestLaunchBriefFingerprints(t *testing.T) {
+	t.Parallel()
+
+	fpEmpty1, err := LaunchBriefFingerprint(SecretKeyRing{}, 10, "ship #1840")
+	if err != nil || len(fpEmpty1) != 64 {
+		t.Fatalf("LaunchBriefFingerprint(empty) = (%q, %v)", fpEmpty1, err)
+	}
+	fpEmpty2, err := LaunchBriefFingerprint(SecretKeyRing{}, 10, "ship #1840")
+	if err != nil || fpEmpty1 != fpEmpty2 {
+		t.Fatalf("LaunchBriefFingerprint(empty) not deterministic: %q != %q", fpEmpty1, fpEmpty2)
+	}
+	fpEmptyOtherThread, err := LaunchBriefFingerprint(SecretKeyRing{}, 11, "ship #1840")
+	if err != nil || fpEmptyOtherThread == fpEmpty1 {
+		t.Fatal("different thread IDs must yield different unkeyed fingerprints")
+	}
+	fpsEmpty, err := LaunchBriefFingerprints(SecretKeyRing{}, 10, "ship #1840")
+	if err != nil || len(fpsEmpty) != 1 || fpsEmpty[0] != fpEmpty1 {
+		t.Fatalf("LaunchBriefFingerprints(empty) = (%v, %v), want [%q]", fpsEmpty, err, fpEmpty1)
+	}
+
+	ringV1 := testKeyRing(t, "v1", testKeyA, "")
+	fpV1, err := LaunchBriefFingerprint(ringV1, 10, "ship #1840")
+	if err != nil || len(fpV1) != 64 || fpV1 == fpEmpty1 {
+		t.Fatalf("LaunchBriefFingerprint(v1) = (%q, %v)", fpV1, err)
+	}
+	ringV2 := testKeyRing(t, "v2", testKeyB, "v1:"+testKeyA)
+	fpV2, err := LaunchBriefFingerprint(ringV2, 10, "ship #1840")
+	if err != nil || len(fpV2) != 64 || fpV2 == fpV1 {
+		t.Fatalf("LaunchBriefFingerprint(v2) = (%q, %v)", fpV2, err)
+	}
+	fpsV2, err := LaunchBriefFingerprints(ringV2, 10, "ship #1840")
+	if err != nil || len(fpsV2) != 2 {
+		t.Fatalf("LaunchBriefFingerprints(v2) = (%v, %v), want 2 entries", fpsV2, err)
+	}
+	hasV1, hasV2 := false, false
+	for _, fp := range fpsV2 {
+		if fp == fpV1 {
+			hasV1 = true
+		}
+		if fp == fpV2 {
+			hasV2 = true
+		}
+	}
+	if !hasV1 || !hasV2 {
+		t.Fatalf("LaunchBriefFingerprints(v2) = %v missing v1 (%q) or v2 (%q)", fpsV2, fpV1, fpV2)
+	}
+
+	if _, err := LaunchBriefFingerprint(ringV2, 0, "brief"); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput for invalid threadID, got %v", err)
+	}
+}

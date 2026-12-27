@@ -81,7 +81,7 @@ func (r *OrchestrationRepo) SilentlyCancelPendingHandoffNotes(ctx context.Contex
 		    due_at = NULL,
 		    abandoned_at = COALESCE(abandoned_at, $2),
 		    seen_at = COALESCE(seen_at, $2),
-		    reason = COALESCE(NULLIF(reason, ''), $3)
+		    reason = COALESCE(reason, $3)
 		WHERE session_id = $1
 		  AND state = 'handoff_note'
 		  AND successor_session_id IS NULL

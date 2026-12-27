@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"odea/server/internal/domain"
@@ -78,7 +77,7 @@ func (s *Service) EntrustSecret(ctx context.Context, actor domain.Actor, threadI
 			apiv3.FieldProblem{Name: "secret", Problem: "must not be empty"},
 		)
 	}
-	notePtr, ref := secretNotePtr(in.Note)
+	notePtr, ref := domain.ValidateSecretNote(in.Note)
 	if ref != nil {
 		return EntrustSecretResult{}, ref
 	}
@@ -107,22 +106,6 @@ func (s *Service) EntrustSecret(ctx context.Context, actor domain.Actor, threadI
 		return EntrustSecretResult{}, err
 	}
 	return res, nil
-}
-
-// secretNotePtr trims and length-checks an optional secret note.
-func secretNotePtr(raw string) (*string, *domain.Refusal) {
-	if n := strings.TrimSpace(raw); n != "" {
-		if len(n) > domain.SecretNoteMaxLen {
-			return nil, domain.InvalidInput(
-				apiv3.CodeInvalidField,
-				"Secret note exceeds 200 characters.",
-				"Shorten the note to at most 200 characters.",
-				apiv3.FieldProblem{Name: "note", Problem: "must be at most 200 characters"},
-			)
-		}
-		return &n, nil
-	}
-	return nil, nil
 }
 
 // secretRecipients resolves the recipient sessions of a secret: the thread's
