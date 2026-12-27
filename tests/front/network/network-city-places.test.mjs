@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { markThen, cityWorkAt, CITY_WIDTHS, cityWorkShare, seatCity, cityContextAt, cityContextShare, citySleepShare, cityWidth, writtenCounts } from '../../../web/js/network/network-city-places-pure.js';
+import { markThen, cityWorkAt, CITY_WIDTHS, cityWorkShare, families, seatCity, cityContextAt, cityContextShare, citySleepShare, cityWidth, writtenCounts } from '../../../web/js/network/network-city-places-pure.js';
 import { G5, projectRadius } from '../../../web/js/network/network-g5-pure.js';
 
 let born = 0;
@@ -198,4 +198,12 @@ test('a tower widens with the open threads its session wrote in', () => {
   assert.deepEqual([...counts], [['a', 1], ['b', 1]]);
   assert.ok(Math.abs(cityWidth(3) / cityWidth(0) - 1.4) < 1e-9);
   assert.equal(cityWidth(1e9) / cityWidth(0), 2.5);
+});
+
+test('families indexes handoffCodes so children stay attached after a lead handoff', () => {
+  const lead = { id: 's:lead-2', code: 'lead-2', handoffCodes: ['lead-1'], launcher: null, started: 1 };
+  const dev = { id: 's:dev', code: 'dev-1', launcher: 'lead-1', started: 2 };
+  const { turns, parent } = families([lead, dev]);
+  assert.equal(parent.get(dev), lead);
+  assert.deepEqual(turns, [lead, dev]);
 });

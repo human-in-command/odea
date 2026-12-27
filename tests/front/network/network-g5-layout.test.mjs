@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { G5, withSomeoneElse, layoutG5, columnHeight, columnHead } from '../../../web/js/network/network-g5-pure.js';
+import { g5Model } from '../../../web/js/network/network-g5-window-pure.js';
 import { CIRCUIT_HUMAN } from '../../../web/js/network/network-circuit-tracks-pure.js';
 
 function donnees() {
@@ -161,4 +162,26 @@ test('in Circuit mode, teammates and external guests stand on the ground at y = 
       assert.equal(d.humans.get(id).y, CIRCUIT_HUMAN, id);
     }
   }
+});
+
+test('g5Model forwards handoffCodes so layoutG5 keeps handed-off families together', () => {
+  const entry = {
+    sessions: [
+      { id: 's:lead', code: 'lead-2', handoffCodes: ['lead-1'], chain: 'lead-2', launcher: null, started: 1, repo: 'alpha' },
+      { id: 's:other', code: 'other', chain: 'other', launcher: null, started: 2, repo: 'alpha' },
+      ...Array.from({ length: 6 }, (_, i) => ({
+        id: `s:o${i}`, code: `o${i}`, chain: `o${i}`, launcher: 'other', started: 10 + i, repo: 'alpha',
+      })),
+      { id: 's:child', code: 'child', chain: 'child', launcher: 'lead-1', started: 20, repo: 'alpha' },
+    ],
+    threads: [],
+    humans: [],
+  };
+  const model = g5Model(entry, { ...G5, city: true, plan: true, circuit: true });
+  assert.deepEqual(model.sessions.find((s) => s.id === 's:lead').handoffCodes, ['lead-1']);
+  const laid = layoutG5(entry, { ...G5, city: true, plan: true, circuit: true });
+  const leadAt = laid.sessions.get('s:lead');
+  const otherAt = laid.sessions.get('s:other');
+  const childAt = laid.sessions.get('s:child');
+  assert.ok(Math.hypot(childAt.x - leadAt.x, childAt.z - leadAt.z) < Math.hypot(childAt.x - otherAt.x, childAt.z - otherAt.z));
 });

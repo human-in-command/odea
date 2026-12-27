@@ -43,6 +43,26 @@ export function sharingOf(sessions, nets) {
   return JSON.stringify([sessions.map((s) => `${s.id} ${s.repo}`).sort(), [...new Set(shared.map(String))].sort()]);
 }
 
+/**
+ * @param {{id: string, repo: string}[]} sessions @param {{ends: string[]}[]} nets
+ * @returns {Map<string, string>}
+ */
+export function repoSharingMap(sessions, nets) {
+  /** @type {Map<string, {id: string, repo: string}[]>} */ const byRepo = new Map();
+  for (const s of sessions) {
+    let list = byRepo.get(s.repo);
+    if (!list) byRepo.set(s.repo, list = []);
+    list.push(s);
+  }
+  /** @type {Map<string, string>} */ const out = new Map();
+  for (const [repo, list] of byRepo) {
+    const here = new Set(list.map((s) => s.id));
+    const touched = nets.map((n) => [...new Set(n.ends)].sort()).filter((e) => e.length > 1 && e.some((id) => here.has(id)));
+    out.set(repo, JSON.stringify([list.map((s) => s.id).sort(), [...new Set(touched.map(String))].sort()]));
+  }
+  return out;
+}
+
 /** @param {Pending} p @param {string} sig @param {number} now @returns {boolean} whether it changed */
 export function noteSharing(p, sig, now) {
   if (p.sig === sig) return false;

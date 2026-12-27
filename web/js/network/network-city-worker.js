@@ -22,10 +22,10 @@ const DRAFT = 30;
 
 export function answerTidy(/** @type {any} */ data) {
   const at = /** @type {import('./network-city-tracks-pure.js').Tower[]} */ (data.towers);
-  const { moves, towers } = tidyProjects(data.projects, data.nets, at);
+  const { moves, towers, sizes, present } = tidyProjects(data.projects, data.nets, at);
   const router = moves.length ? trackRouter(towers, data.plots, data.tracks, data.kept, data.how) : null;
   router?.lay();
-  return { tidy: data.tidy, moves, board: router?.board };
+  return { tidy: data.tidy, moves, ...(sizes.size && { sizes, present }), board: router?.board, ...(moves.length && { towers }) };
 }
 
 const scope = /** @type {any} */ (globalThis);
