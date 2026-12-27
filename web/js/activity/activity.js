@@ -2,6 +2,7 @@
 import { currentContextFilter } from '../core/context-filter.js';
 import { isFiltering, unfilteredPath } from '../core/context-filter-pure.js';
 import { $, $$, api, appendAll, clear, h, HUMAN_TYPE, navigate } from '../core/core.js';
+import { appEl } from '../shell/state.js';
 import { bindDialog } from '../core/dialog.js';
 import { registerPoll } from '../core/poll.js';
 import { createRereadGate } from '../core/change-pure.js';
@@ -494,7 +495,10 @@ export function markGraph() {
   dispatchEvent(new Event('odea:activite'));
 }
 
-const activityGate = createRereadGate({ run: async () => { await readActivity(); } });
+const activityGate = createRereadGate({
+  run: async () => { await readActivity(); },
+  deferred: () => document.hidden || /** @type {HTMLElement} */ (appEl).hidden,
+});
 
 export function startActivity() {
   armTop();
@@ -518,5 +522,9 @@ export function startActivity() {
     sse: 'slow',
     respectHidden: true,
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) readActivity(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || /** @type {HTMLElement} */ (appEl).hidden) return;
+    activityGate.noteExternalRun();
+    readActivity();
+  });
 }
