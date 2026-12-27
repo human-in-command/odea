@@ -81,10 +81,11 @@ type ToolAccount struct {
 	// PreferredTool is the optional tool assigned to this account by the operator.
 	PreferredTool string
 	// AutoPick enables automatic selection of an unmeasured free-tier account.
-	AutoPick  bool
-	EndedAt   *time.Time
-	EndedBy   string
-	CreatedAt time.Time
+	AutoPick   bool
+	Allowances []SubscriptionAllowance
+	EndedAt    *time.Time
+	EndedBy    string
+	CreatedAt  time.Time
 }
 
 type Installation struct {
