@@ -41,11 +41,18 @@ cas('one handoff at a time: action is disabled during handoff', () => {
   }
 });
 
-cas('an already handed-off (marked) session cannot be handed off again', () => {
+cas('an already handed-off (marked) session cannot be handed off again while successor is open', () => {
   const it = P.handoffItem(session({ handoff: relais({ state: 'done', end_mode: 'marked',
     successor: { id: 11, name: 'a#devops' } }) }));
   assert.equal(it.desactive, true);
   assert.equal(it.label, 'Relayée');
+});
+
+cas('a done handoff whose successor has ended allows a new handoff', () => {
+  const it = P.handoffItem(session({ handoff: relais({ state: 'done', end_mode: 'marked',
+    successor: { id: 11, name: 'a#devops', ended_at: '2026-10-09T12:05:00Z' } }) }));
+  assert.equal(it.desactive, false);
+  assert.equal(it.label, 'Passer le relais…');
 });
 
 cas('after abandonment, a new handoff can be started', () => {
@@ -191,6 +198,39 @@ cas('handoffEffect reads s.tool when no choice is given', () => {
   assert.match(e, /host-a/);
   const missing = P.handoffEffect(session({ machine: 'host-a', tool: '', end: lancee }));
   assert.match(missing, /\?/);
+});
+
+cas('isCreditPausedSession and handoffEffect explain immediate no-note relay in FR and EN', () => {
+  assert.equal(P.isCreditPausedSession(null), false);
+  assert.equal(P.isCreditPausedSession(session({ state: 'listening' })), false);
+  assert.equal(P.isCreditPausedSession(session({ state: 'will_not_answer', answer: { reason: 'no_progress' } })), false);
+  assert.equal(P.isCreditPausedSession(session({ state: 'will_not_answer', answer: { reason: 'subscription_paused' } })), true);
+  assert.equal(P.isCreditPausedSession(session({ state: 'will_not_answer', answer: { reason: 'subscription_suspended' } })), true);
+  assert.equal(P.isCreditPausedSession(session({ state: 'unreachable', delivery_blocked: 'turn' })), true);
+
+  const prev = I.currentAppLanguage();
+  const paused = session({
+    machine: 'host-a',
+    tool: 'Claude Code',
+    end: lancee,
+    state: 'will_not_answer',
+    answer: { reason: 'subscription_paused' },
+  });
+  try {
+    I.setAppLanguage('fr');
+    const fr = P.handoffEffect(paused);
+    assert.match(fr, /pause crédit/);
+    assert.match(fr, /immédiatement sans passation/);
+    assert.ok(!fr.includes('Sans passation dans le délai'), fr);
+
+    I.setAppLanguage('en');
+    const en = P.handoffEffect(paused);
+    assert.match(en, /paused on credit/);
+    assert.match(en, /immediately without a handoff note/);
+    assert.ok(!en.includes('Without a handoff note in time'), en);
+  } finally {
+    I.setAppLanguage(prev);
+  }
 });
 
 cas('For you: title and line of an abandoned handoff', () => {

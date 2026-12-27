@@ -81,7 +81,13 @@ func (h *Handler) handleUIHandoffsBatch(w http.ResponseWriter, r *http.Request) 
 			continue
 		}
 		doneCount++
-		results = append(results, HandoffBatchResult{SessionID: sid, OK: true, HandoffID: &handoff.ID, State: domain.HandoffState(handoff.State)})
+		results = append(results, HandoffBatchResult{
+			SessionID: sid,
+			OK:        true,
+			Line:      domain.HandoffRequestLine(handoff),
+			HandoffID: &handoff.ID,
+			State:     domain.HandoffState(handoff.State),
+		})
 	}
 	httpx.WriteJSON(w, http.StatusOK, HandoffBatchResponse{Results: results, Done: doneCount, Refused: refusedCount})
 }

@@ -1,10 +1,17 @@
 package ui
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
 )
 
 // The typed UI action DTOs must reproduce the exact JSON contract of the
@@ -81,5 +88,42 @@ func TestUIActionDTOsJSONContract(t *testing.T) {
 	rawE, _ := json.Marshal(SetSessionEffortResponse{ID: 11, ActionID: 11, State: "requested", SessionID: 9, Reasoning: "high"})
 	if !strings.Contains(string(rawE), `"action_id":11`) || !strings.Contains(string(rawE), `"reasoning":"high"`) {
 		t.Fatalf("effort response: %s", rawE)
+	}
+}
+
+func TestHandleUIHandoffsBatchReturnsServerLine(t *testing.T) {
+	due := time.Date(2026, 12, 27, 10, 15, 0, 0, time.UTC)
+	pausedParams, _ := json.Marshal(map[string]any{"fallback_credit": true})
+	handler := NewHandler(Deps{
+		RequestHandoff: func(_ context.Context, _ domain.Actor, sessionID int64) (domain.Handoff, error) {
+			if sessionID == 1 {
+				return domain.Handoff{ID: 11, SessionID: 1, State: domain.HandoffStateLaunch, DueAt: &due, Parameters: pausedParams}, nil
+			}
+			return domain.Handoff{ID: 12, SessionID: 2, State: domain.HandoffStateNote, DueAt: &due}, nil
+		},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v3/ui/sessions/handoffs", bytes.NewBufferString(`{"sessions":[1,2]}`))
+	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "owner", PlatformAdmin: true}
+	req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
+	rec := httptest.NewRecorder()
+	handler.handleUIHandoffsBatch(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	var resp HandoffBatchResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if resp.Done != 2 || resp.Refused != 0 || len(resp.Results) != 2 {
+		t.Fatalf("unexpected batch summary: %+v", resp)
+	}
+	if resp.Results[0].State != domain.HandoffStateLaunch ||
+		resp.Results[0].Line != "paused on credit — successor launch queued immediately without a handoff note" {
+		t.Fatalf("result[0] = %+v", resp.Results[0])
+	}
+	if resp.Results[1].State != domain.HandoffStateNote ||
+		resp.Results[1].Line != "writing its handoff note (before 10:15 UTC)" {
+		t.Fatalf("result[1] = %+v", resp.Results[1])
 	}
 }

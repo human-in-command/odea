@@ -46523,6 +46523,8 @@ components:
       properties:
         handoff_id:
           type: integer
+        line:
+          type: string
         ok:
           type: boolean
         reason:
