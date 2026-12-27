@@ -110,8 +110,8 @@ function anchored(projects) {
   return anchor ? [anchor, ...named.filter((p) => p !== anchor)] : named;
 }
 
-/** @param {Project[]} projects @param {InterEdge[]} interEdges @param {number} air @returns {Map<string, number>} */
-function wantedAngles(projects, interEdges, air) {
+/** @param {Project[]} projects @param {InterEdge[]} interEdges @param {number} air @param {boolean} even @returns {Map<string, number>} */
+function wantedAngles(projects, interEdges, air, even) {
   const named = anchored(projects), index = new Map(named.map((p, i) => [p.repo, i]));
   const edges = interEdges.flatMap((edge) => {
     const a = index.get(edge.a), b = index.get(edge.b);
@@ -136,8 +136,13 @@ function wantedAngles(projects, interEdges, air) {
   if (named.length) angles.set(named[0].repo, Math.PI);
   if (big === undefined) return angles;
   angles.set(named[big].repo, TAU);
-  arc(turned.slice(1, cut), Math.PI);
-  arc(turned.slice(cut + 1), 0);
+  const upper = turned.slice(1, cut), lower = turned.slice(cut + 1);
+  if (even) {
+    while (upper.length > lower.length + 1) lower.unshift(/** @type {number} */ (upper.pop()));
+    while (lower.length > upper.length + 1) upper.push(/** @type {number} */ (lower.shift()));
+  }
+  arc(upper, Math.PI);
+  arc(lower, 0);
   return angles;
 }
 
@@ -181,8 +186,24 @@ function nearestSpot(wanted, wide, placed, grounds, air, tilts, sight, near) {
  * @returns {Map<string, Ground>}
  */
 export function placeCircuitMacro(projects, interEdges, humanWeights, { air = PLAN_AIR } = {}) {
+  const first = placeFrom(projects, wantedAngles(projects, interEdges, air, false), humanWeights, air);
+  if (!oneSided(first)) return first;
+  const even = placeFrom(projects, wantedAngles(projects, interEdges, air, true), humanWeights, air);
+  return oneSided(even) ? first : even;
+}
+
+/** @param {Map<string, Ground>} grounds */
+function oneSided(grounds) {
+  const turns = [...grounds.values()].map((g) => Math.atan2(g.z, g.x)).sort((a, b) => a - b);
+  return turns.some((turn, i) => (turns[i + 1] ?? turns[0] + TAU) - turn >= Math.PI - 1e-9);
+}
+
+/**
+ * @param {Project[]} projects @param {Map<string, number>} angles @param {Map<string, number>} humanWeights
+ * @param {number} air @returns {Map<string, Ground>}
+ */
+function placeFrom(projects, angles, humanWeights, air) {
   const { clear, behind, plate } = CIRCUIT_GROUNDS;
-  const angles = wantedAngles(projects, interEdges, air);
   const placed = [{ x: 0, z: -40, R: clear - air / 2 }, { x: 0, z: -280, R: behind }, { x: 0, z: -480, R: behind }];
   /** @type {Ground[]} */ const grounds = [];
   const close = (/** @type {Project} */ p) => humanWeights.get(p.repo) || 0;

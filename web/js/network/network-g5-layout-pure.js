@@ -12,7 +12,7 @@ import { G5, cmp, extentOf, floorHeights, straddle, threadFloor } from './networ
 import { normKey, lentTeamOf } from './network-g5-perimeter-pure.js';
 import { g5Perimeter } from './network-g5-sharing-pure.js';
 import { g5Model } from './network-g5-window-pure.js';
-import { apart, placeProjects, projectAngle, seatProject } from './network-places-pure.js';
+import { apart, placeProjects, seatProject } from './network-places-pure.js';
 
 /**
  * @typedef {import('./network-g5-measures-pure.js').Measures} Measures
@@ -65,16 +65,39 @@ function projectTies({ repoOf, humans, nets }) {
  * @param {Map<string, number>} radii @param {ReturnType<typeof projectTies>} ties
  */
 function circuitCenters(m, radii, { edges, close }) {
-  const { r, lentShares } = m, projects = [...radii].map(([repo, R]) => ({ repo, R }));
-  const home = placeCircuitMacro(projects.filter((p) => !lentShares.has(p.repo)), edges, close, { air: PLAN_AIR });
-  const crown = extentOf([...home.values()]);
+  const { r, lentShares } = m, projects = [...radii].map(([repo, R]) => ({ repo, R: R * lentGrowth(m, repo) }));
+  const placed = placeByTeam(m, projects, { edges, close });
+  const crown = extentOf(projects.filter((p) => !lentShares.has(p.repo))
+    .map((p) => ({ .../** @type {{x: number, z: number}} */ (placed.get(p.repo)), R: p.R })));
   return new Map(projects.map(({ repo, R }) => {
-    const at = home.get(repo);
-    if (at) return [repo, { x: at.x, z: at.z }];
-    const far = Math.max(0, straddle(crown, R, lentShares.get(repo) ?? 0, r)), angle = projectAngle(repo);
+    const at = /** @type {{x: number, z: number}} */ (placed.get(repo)), share = lentShares.get(repo);
+    if (share === undefined) return [repo, { x: at.x, z: at.z }];
+    const far = Math.max(0, straddle(crown, R, share, r)), angle = Math.atan2(at.z, at.x);
     return [repo, { x: Math.cos(angle) * far, z: Math.sin(angle) * far }];
   }));
 }
+
+/** @param {Model} m @param {{repo: string, R: number}[]} projects @param {ReturnType<typeof projectTies>} ties */
+function placeByTeam(m, projects, { edges, close }) {
+  /** @type {Map<number|null, string>} */ const leads = new Map();
+  /** @type {Map<string, string>} */ const leadOf = new Map();
+  /** @type {Map<string, number>} */ const radii = new Map();
+  /** @type {Map<string, number>} */ const weights = new Map();
+  for (const { repo, R } of [...projects].sort((a, b) => cmp(a.repo, b.repo))) {
+    const team = m.lentShares.has(repo) ? /** @type {Array<number|null>} */ (m.lentTeams.get(repo))[0] : undefined;
+    const lead = team === undefined ? repo : leads.get(team) ?? repo;
+    if (team !== undefined) leads.set(team, lead);
+    leadOf.set(repo, lead);
+    radii.set(lead, (radii.get(lead) ?? 0) + R);
+    weights.set(lead, (weights.get(lead) ?? 0) + (close.get(repo) ?? 0));
+  }
+  const tied = edges.map((e) => ({ ...e, a: leadOf.get(e.a) ?? e.a, b: leadOf.get(e.b) ?? e.b }));
+  const placed = placeCircuitMacro([...radii].map(([repo, R]) => ({ repo, R })), tied, weights, { air: PLAN_AIR });
+  return new Map([...leadOf].map(([repo, lead]) => [repo, /** @type {{x: number, z: number}} */ (placed.get(lead))]));
+}
+
+/** @param {Model} m @param {string} repo */
+const lentGrowth = (m, repo) => 1 / (1 - (m.lentShares.get(repo) ?? 0));
 
 /** @param {Model} m @param {Map<string, {x: number, z: number}>} centers @param {ReturnType<typeof circuitTies>} ties */
 function circuitLayouts(m, centers, { repoOf, humans, nets }) {
@@ -99,7 +122,7 @@ function circuitPlan(m) {
   if (known) return known;
   const between = projectTies(ties);
   const sizes = new Map([...m.byRepository].map(([repo, members]) => [repo,
-    recorded(m, repo) ? /** @type {Ground} */ (m.r.seats?.get(repo)).size : estimateProjectRadius(members, ties.nets)]));
+    recorded(m, repo) ? /** @type {Ground} */ (m.r.seats?.get(repo)).size / lentGrowth(m, repo) : estimateProjectRadius(members, ties.nets)]));
   const laid = circuitLayouts(m, circuitCenters(m, sizes, between), ties);
   // #2717: the grounds are placed from the radii laid out, so no two discs overlap.
   const radii = new Map([...laid].map(([repo, l]) => [repo, l.R || /** @type {number} */ (sizes.get(repo))]));
@@ -116,9 +139,9 @@ const plans = new Map();
 /**
  * @param {Settings} r @param {string} repo @param {Session[]} members
  * @param {ReturnType<typeof circuitLayouts> extends Map<string, infer L> ? L : never} laid @param {{x: number, z: number}} center
- * @param {boolean} lent
+ * @param {boolean} lent @param {number} growth
  */
-function circuitGround(r, repo, members, laid, center, lent) {
+function circuitGround(r, repo, members, laid, center, lent, growth) {
   const kept = r.seats?.get(repo), at = (!lent && kept?.at) || center;
   const radius = (/** @type {string} */ id) => /** @type {number} */ (laid.radii.get(id));
   const held = kept?.seats.size ? holdSeats(members, kept.seats, laid.seats, radius, !!r.replay) : null;
@@ -135,11 +158,11 @@ function circuitGround(r, repo, members, laid, center, lent) {
     // #2717: the glide memory reads the places off the sessions of the model.
     return Object.assign(n, { lx: spot.x - off.x, lz: spot.z - off.z, x: 0, z: 0, rank: (held || laid).ranks.get(n.id), head: (held || laid).headId === n.id });
   });
-  const R = held ? held.R : laid.R;
+  const R = (held ? held.R : laid.R) * growth;
   /** @type {Island} */
   const island = { repo, m: seated, R, x: at.x + off.x, z: at.z + off.z, working: seated.filter((n) => n.working).length };
   return { island, off, ground: /** @type {Ground} */ ({ size: R, seats, at: { x: at.x, z: at.z },
-    ...(!r.replay && { aim: { x: center.x, z: center.z, R: laid.R, seats: aim } }) }) };
+    ...(!r.replay && { aim: { x: center.x, z: center.z, R: laid.R * growth, seats: aim } }) }) };
 }
 
 /** @param {Model} m */
@@ -149,7 +172,7 @@ function circuitTargets(m) {
   /** @type {Map<string, {x: number, z: number}>} */ const offs = new Map();
   const O = [...byRepository].sort((a, b) => cmp(a[0], b[0])).map(([repo, members]) => {
     const made = circuitGround(r, repo, members, /** @type {Parameters<typeof circuitGround>[3]} */ (laid.get(repo)),
-      /** @type {{x: number, z: number}} */ (centers.get(repo)), lentShares.has(repo));
+      /** @type {{x: number, z: number}} */ (centers.get(repo)), lentShares.has(repo), lentGrowth(m, repo));
     seats.set(repo, made.ground);
     offs.set(repo, made.off);
     return made.island;

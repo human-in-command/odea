@@ -1,8 +1,9 @@
 // @ts-check
 
-import { circularMeanAngle, g5PointAngle, g5ThreadAngle } from './network-g5-angles-pure.js';
+import { angularDiff, circularMeanAngle, g5PointAngle, g5ThreadAngle } from './network-g5-angles-pure.js';
 import { makeRoomForBite } from './network-g5-glide-pure.js';
 import { G5, cmp, columnHead } from './network-g5-measures-pure.js';
+import { apart } from './network-places-pure.js';
 import { layoutB2Perimeter, lentByTeam, lentPlaces, lentPlan, normKey } from './network-g5-perimeter-pure.js';
 
 /**
@@ -104,12 +105,17 @@ function g5PerimeterTargets(m, islandByRepo) {
   /** @type {Map<number|null, number>} */
   const teamAngles = new Map();
   // Straddling islands override team quarter orientation to face their own island.
-  for (const [repo] of lentShares) {
+  /** @type {Map<number|null, number[]>} */
+  const straddling = new Map();
+  for (const repo of [...lentShares.keys()].sort()) {
     const il = islandByRepo.get(repo);
     const ang = il ? g5PointAngle({ x: il.x, z: il.z, repo }, islandByRepo) : null;
     const team = lentTeams.get(repo);
-    if (team && typeof ang === 'number' && Number.isFinite(ang)) teamRawAngles.set(team[0], [ang]);
+    if (!team || typeof ang !== 'number' || !Number.isFinite(ang)) continue;
+    const list = straddling.get(team[0]);
+    if (list) list.push(ang); else straddling.set(team[0], [ang]);
   }
+  for (const [tid, list] of straddling) teamRawAngles.set(tid, list);
   for (const [tid, list] of teamRawAngles) {
     const mean = circularMeanAngle(list);
     if (typeof mean === 'number' && Number.isFinite(mean)) teamAngles.set(tid, mean);
@@ -191,13 +197,46 @@ function g5PlaceColumn(posS, r, n, x, z) {
   posS.set(n.id, { x, y: t.y, z, h: t.h });
 }
 
+const LENT_ROUNDS = 400, LENT_PASSES = 8;
+
+/**
+ * @param {Map<string, PlacedSession[]>} lentByRepo
+ * @param {Map<string, DisplayIsland>} displayByRepo
+ * @param {Map<number|null, Quarter>} quarterById
+ * @param {import('./network-g5-measures-pure.js').Settings} r
+ */
+function lentBites(lentByRepo, displayByRepo, quarterById, r) {
+  /** @type {Map<Quarter, {target: DisplayIsland, list: PlacedSession[], off: number}[]>} */
+  const byQuarter = new Map();
+  for (const [repo, list] of [...lentByRepo].sort((a, b) => cmp(a[0], b[0]))) {
+    const target = displayByRepo.get(repo);
+    const teamIds = new Set(list.map((s) => s.lentTeam));
+    const q = teamIds.size === 1 ? quarterById.get([...teamIds][0]) : null;
+    if (!target || target.ghost || !q || !target.island.m.length) continue;
+    const off = angularDiff(Math.atan2(target.z, target.x), q.aMid);
+    const there = byQuarter.get(q);
+    if (there) there.push({ target, list, off }); else byQuarter.set(q, [{ target, list, off }]);
+  }
+  return [...byQuarter].flatMap(([q, there]) => {
+    there.sort((a, b) => a.off - b.off || cmp(a.target.island.repo, b.target.island.repo));
+    const plans = there.map(({ target, list }) => lentPlan(target.island, q, target.island.m.length, list.length));
+    const halves = plans.map((p) => Math.asin(Math.min(1, (p.R + r.islandGap / 2) / Math.hypot(p.center.x, p.center.z))));
+    let at = q.aMid - (r.circuit ? halves.reduce((sum, h) => sum + h, 0) : 0);
+    return there.map(({ target, list }, i) => {
+      if (!r.circuit) return { target, list, plan: plans[i] };
+      at += 2 * halves[i];
+      return { target, list, plan: lentPlan(target.island, { rIn: q.rIn, aMid: at - halves[i] }, target.island.m.length, list.length) };
+    });
+  });
+}
+
 /**
  * Straddling island bites into its single lent team's quarter and pushes neighbors aside.
  * @param {PlacedSession[]} lentSessions
  * @param {DisplayIsland[]} displayIslands
  * @param {Map<string, DisplayIsland>} displayByRepo
  * @param {Map<number|null, Quarter>} quarterById
- * @param {Measures} r
+ * @param {import('./network-g5-measures-pure.js').Settings} r
  * @param {PosMap} posS
  * @returns {Map<string, PlacedSession[]>}
  */
@@ -209,23 +248,26 @@ function g5BiteLentIslands(lentSessions, displayIslands, displayByRepo, quarterB
     if (!lentByRepo.has(s.repo)) lentByRepo.set(s.repo, []);
     /** @type {PlacedSession[]} */ (lentByRepo.get(s.repo)).push(s);
   }
-  for (const [repo, list] of lentByRepo) {
-    const target = displayByRepo.get(repo);
-    const island = target && target.island;
-    const teamIds = new Set(list.map((s) => s.lentTeam));
-    const q = teamIds.size === 1 ? quarterById.get([...teamIds][0]) : null;
-    if (!island || island.ghost || !q || !island.m.length) continue;
-    const plan = lentPlan(island, q, island.m.length, list.length);
-    target.x = plan.center.x; target.z = plan.center.z;
-    for (const n of island.m) g5PlaceColumn(posS, r, n, plan.home.x + n.lx * plan.home.scale, plan.home.z + n.lz * plan.home.scale);
+  const bites = lentBites(lentByRepo, displayByRepo, quarterById, r);
+  const biting = new Set(bites.map((b) => b.target));
+  for (const { target, plan } of bites) { target.x = plan.center.x; target.z = plan.center.z; }
+  if (r.circuit) apart(/** @type {Parameters<typeof apart>[0]} */ (/** @type {unknown} */ (bites.map((b) => b.target))), r.islandGap, LENT_ROUNDS);
+  for (const { target, list, plan } of bites) {
+    const island = target.island, scale = r.circuit ? 1 : plan.home.scale;
+    const dx = target.x - plan.center.x, dz = target.z - plan.center.z;
+    for (const n of island.m) g5PlaceColumn(posS, r, n, dx + plan.home.x + n.lx * scale, dz + plan.home.z + n.lz * scale);
     const step = Math.min(18, (plan.R * 1.2) / Math.max(1, list.length));
     list.forEach((n, i) => {
       const off = (i - (list.length - 1) / 2) * step;
-      g5PlaceColumn(posS, r, n, plan.lent.x + plan.t.x * off, plan.lent.z + plan.t.z * off);
+      g5PlaceColumn(posS, r, n, dx + plan.lent.x + plan.t.x * off, dz + plan.lent.z + plan.t.z * off);
     });
-    const others = displayIslands.filter((d) => d !== target && !d.ghost);
-    for (const d of makeRoomForBite(target, others, r.islandGap)) {
-      for (const n of d.island.m) g5PlaceColumn(posS, r, n, d.x + n.lx, d.z + n.lz);
+  }
+  for (let pass = 0; pass < (r.circuit ? LENT_PASSES : 1); pass++) {
+    for (const { target } of bites) {
+      const others = displayIslands.filter((d) => d !== target && !d.ghost && !(r.circuit && biting.has(d)));
+      for (const d of makeRoomForBite(target, others, r.islandGap)) {
+        for (const n of d.island.m) g5PlaceColumn(posS, r, n, d.x + n.lx, d.z + n.lz);
+      }
     }
   }
   return lentByRepo;
