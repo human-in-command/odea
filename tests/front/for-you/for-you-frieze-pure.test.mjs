@@ -130,9 +130,9 @@ test('a question without a title fills its row with what follows', () => {
 const row = (key, kind, project = '') => ({ key, kind, rid: kind === 'head' || kind === 'system' ? null : Number(key.slice(1)), project, color: null });
 
 test('a project keeps its color, and none is gold', () => {
-  assert.equal(projectColor(1, null), '#a3ec7f');
+  assert.equal(projectColor(1, null), '#b88dfe');
   assert.equal(projectColor(1, '#336699'), '#336699');
-  assert.equal(projectColor(1, '#ffa500'), '#a3ec7f');
+  assert.equal(projectColor(1, '#ffa500'), '#b88dfe');
   assert.equal(projectColor(undefined, undefined), null);
 });
 
