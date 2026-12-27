@@ -3,6 +3,7 @@ import { api, clear, errorBox, h } from '../core/core.js';
 import { archivedDocumentMessage } from '../documents/documents-pure.js';
 import { remarkPath, remarkBody, remarkList, replaceBlock, mergeBlockRemark, segmentsText } from './decks-pure.js';
 import { roundAfterRemark } from './decks-round-pure.js';
+import { readerGesture } from './decks-answer-pure.js';
 import { onVersion } from './decks-version-pure.js';
 
 const TEXT_BLOCKS = 'p, li, td, th, h1, h2, h3, h4, h5, h6, pre, blockquote, dt, dd, tr, div, figcaption, summary';
@@ -51,7 +52,8 @@ export function createRemarkSend({ state, tid, docId, block, read, words }) {
    */
   async function sendRemark(blockId, anchor, text, opts = null) {
     const body = remarkBody(text, anchor, /** @type {any} */ ({ silent: true, ...(opts || {}) }));
-    const r = await api('POST', onVersion(remarkPath(tid, docId, blockId), state.doc?.round), body);
+    const r = await readerGesture(/** @type {import('./decks-answer-pure.js').ReaderSync} */ (state), read,
+      () => api('POST', onVersion(remarkPath(tid, docId, blockId), state.doc?.round), body));
     if (state.unmounted || !r || !r.remark) return r;
     const x = blockId ? block(blockId) : null;
     const updated = mergeBlockRemark(x, r.block || null, r.remark);

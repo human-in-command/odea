@@ -141,15 +141,16 @@ export function documentFeedbackPath(tid, docId) {
  * @param {DeckBlock[] | null | undefined} blocks
  * @param {Set<number>} later
  * @param {readonly DeckChoice[]} [choice]
+ * @param {number} [remaining] the server's count of choices still asked
  * @returns {{ title: string, subtitle: string, later: DeckBlock[] }}
  */
-export function stackBottom(blocks, later, choice = DEFAULT_CHOICE) {
+export function stackBottom(blocks, later, choice = DEFAULT_CHOICE, remaining = 0) {
   const b = summary(blocks, choice);
   const remainder = b.counts.to_review;
   if (!b.total) return { title: tp('trv.deck_end'), subtitle: '', later: [] };
   const slice = tn('trv.blocks_decided_of', b.decided, { total: b.total });
   return {
-    title: !remainder && b.decided > 0 ? tp('trv.all_decided') : tp('trv.deck_end'),
+    title: !remainder && !remaining && b.decided > 0 ? tp('trv.all_decided') : tp('trv.deck_end'),
     subtitle: remainder ? tp('trv.deck_end_sub_rest', { tranche: slice, reste: remainder }) : `${slice}.`,
     later: (blocks || []).filter((x) => isToReview(x) && later.has(x.id)),
   };

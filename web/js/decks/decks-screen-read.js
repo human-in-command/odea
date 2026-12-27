@@ -3,6 +3,7 @@ import { api, clear, errorBox, h, when } from '../core/core.js';
 import { rememberRefs } from '../messages/messages.js';
 import { originThreadInfo, attachedThreadsList, lineState as listState, archiveBannerLabel, filedBannerLabel, wordsOf } from '../documents/documents-pure.js';
 import { remarkListPath, documentChoices, blockChoices, accounts, isContent, withPanels, remarkList, onlyNew, filteredView, phoneView } from './decks-pure.js';
+import { adoptReadReader, answeredAt } from './decks-answer-pure.js';
 import { onScreen, shownBlocks, versionAsked, versionToHold } from './decks-version-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { isReadOnlyKind, threadBannerState } from './decks-pure.js';
@@ -136,6 +137,7 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
 
   async function read() {
     const gone = Date.now();
+    const mark = state.gestureMark;
     try {
       const qs = new URLSearchParams();
       if (state.archives) qs.set('archived', 'true');
@@ -157,6 +159,7 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
         state.heldRound = held;
         return read();
       }
+      adoptReadReader(state, mark, d.reader);
       state.latestRound = Math.max(state.latestRound, d.round || 1);
       // Preserve seenAt locally since GET deck detail omits seen_at.
       state.doc = onScreen(state.seenAt ? { ...d, seen_at: state.seenAt } : d, asked);
@@ -231,6 +234,10 @@ function createBanners({ state, docBanner, local, reopenThread, archiveAction, l
           : filedBannerLabel(state.human, state.human && state.human.filed_at ? when(state.human.filed_at) : '') }),
         h('span', { class: 'doc-archive-sep', 'aria-hidden': 'true', text: '—' }),
         b));
+    } else if (d && state.reader?.state === 'answered' && state.selectedRound === null) {
+      const at = answeredAt(d);
+      banners.push(h('div', { class: 'doc-archive doc-filed', role: 'status' },
+        h('span', { text: at ? tp('te.banner_answered_on', { when: when(at) }) : tp('te.banner_answered') })));
     }
     return banners;
   }

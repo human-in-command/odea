@@ -1,16 +1,15 @@
 
-import { api, clear, errorBox, h, navigate } from '../core/core.js';
+import { api, clear, errorBox, h, navigate, textNotice } from '../core/core.js';
 import { formatApiError } from '../core/core-pure.js';
 import { openDialog } from '../core/dialog.js';
 import { pageCategory, archivePath, audiencePath, pinPath, detachPath, listPath, archivedDocumentMessage, nextInList } from '../documents/documents-pure.js';
 import { recordPinDocument, recordStateDocument } from '../documents/documents-rail-store.js';
 import { layerPath } from '../documents/documents-screen-pure.js';
-import { doneForm } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { documentFeedbackPath, pastLabel } from './decks-pure.js';
-import { pendingRemarkCount, roundAfterGesture } from './decks-round-pure.js';
-import { anchorToSend, choicesElsewhere, passageLeft, sendDeckAnswer } from './decks-answer-pure.js';
-import { IDENTITY_HUMAN, ic, shortName } from './decks-screen-shared.js';
+import { documentFeedbackPath } from './decks-pure.js';
+import { roundAfterGesture } from './decks-round-pure.js';
+import { anchorToSend, choicesElsewhere, passageLeft, readerGesture, sendDeckAnswer } from './decks-answer-pure.js';
+import { ic, shortName } from './decks-screen-shared.js';
 import { onVersion } from './decks-version-pure.js';
 
 /** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
@@ -23,6 +22,7 @@ import { onVersion } from './decks-version-pure.js';
 /** @typedef {import('./decks-screen-work.js').ListedDocument} ListedDocument */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3DeckLifecycleResponse} DeckLifecycle */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3DeckResponse} DeckWrite */
+/** @typedef {import('../../../tests/front/types/api.generated.js').ContentDeckFeedbackActionResponse} SendReply */
 /**
  * @template {keyof import('../../../tests/front/types/api.generated').Routes} R
  * @typedef {import('../../../tests/front/types/api.generated').Routes[R]} Reply
@@ -97,7 +97,7 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
   async function archiveAction(/** @type {'archive' | 'restore'} */ action) {
     try {
       /** @type {DeckLifecycle | DeckWrite} */
-      const update = await api('POST', onVersion(archivePath(tid, 'travail', docId, action), state.doc?.round));
+      const update = await readerGesture(state, read, () => api('POST', onVersion(archivePath(tid, 'travail', docId, action), state.doc?.round)));
       if (state.unmounted) return;
       // Preserve screen blocks when lifecycle/restore reply omits or empties blocks.
       if (update && update.id) state.doc = /** @type {DeckDoc} */ ({ ...state.doc, ...update, blocks: (update.blocks && update.blocks.length) ? update.blocks : /** @type {unknown} */ (state.blocks) });
@@ -160,7 +160,7 @@ function createListActions({
     state.busy = true;
     try {
       /** @type {{ newer?: number[] } | undefined} */
-      const done = await api('POST', onVersion(listPath(action), state.doc?.round), { ids: [docId] });
+      const done = await readerGesture(state, read, () => api('POST', onVersion(listPath(action), state.doc?.round), { ids: [docId] }));
       if (done?.newer?.length) {
         state.busy = false;
         state.selectedRound = null;
@@ -188,7 +188,7 @@ function createListActions({
     if (state.busy) return;
     state.busy = true;
     try {
-      await api('POST', audiencePath(tid, docId), { audience });
+      await readerGesture(state, read, () => api('POST', audiencePath(tid, docId), { audience }));
     } catch (e) {
       state.busy = false;
       if (!state.unmounted) actionError(/** @type {Failure} */ (e));
@@ -236,7 +236,7 @@ function createListActions({
 }
 
 /** @param {LinkedContext} ctx */
-function createExitActions({ tid, docId, state, back, draw, signalDoc, brs, sendRemark, actionError }) {
+function createExitActions({ tid, docId, state, back, read, draw, brs, sendRemark, actionError }) {
   // Send never files the deck; read-only decks stay open since choices live elsewhere.
   async function sendPanelRemark(/** @type {number} */ id, /** @type {string} */ text, /** @type {any} */ anchor = null) {
     try {
@@ -254,6 +254,7 @@ function createExitActions({ tid, docId, state, back, draw, signalDoc, brs, send
   async function exitPast() {
     if (state.busy || state.sending.size) return;
     state.busy = true;
+    let reply = /** @type {SendReply | null} */ (null);
     try {
       await sendDeckAnswer({
         drafts: brs,
@@ -262,7 +263,9 @@ function createExitActions({ tid, docId, state, back, draw, signalDoc, brs, send
         postPanelRemark: sendPanelRemark,
         anchorOf: (/** @type {number} */ id) => anchorToSend(state.cardPassage, id, state.typedAnchors.get(id)),
         postRemark: (text) => sendRemark(null, null, text),
-        postFeedback: () => api('POST', onVersion(documentFeedbackPath(tid, docId), state.doc?.round), { action: 'send' }),
+        postFeedback: async () => {
+          reply = await readerGesture(state, read, () => api('POST', onVersion(documentFeedbackPath(tid, docId), state.doc?.round), { action: 'send' }));
+        },
       });
     } catch (e) {
       state.busy = false;
@@ -271,17 +274,11 @@ function createExitActions({ tid, docId, state, back, draw, signalDoc, brs, send
     }
     state.busy = false;
     if (state.unmounted) return;
-    if (state.doc && choicesElsewhere(state.doc)) {
-      state.doc = /** @type {DeckDoc} */ (roundAfterGesture(/** @type {import('./decks-round-pure.js').RoundDoc} */ (roundDoc(state.doc))));
-    } else if (state.doc) {
-      // Cast needed: roundAfterGesture narrows the return type to RoundDoc.
-      state.doc = { .../** @type {DeckDoc} */ (roundAfterGesture(/** @type {import('./decks-round-pure.js').RoundDoc} */ (roundDoc(state.doc)))), state: 'reviewed', answered: true, reviewed_at: new Date().toISOString() };
-      signalDoc();
-    }
-    state.silentChoices = 0;
-    state.feedbackSent = true;
-    if (choicesElsewhere(state.doc)) draw(true);
-    else back();
+    state.sendReply = reply;
+    if (state.doc) state.doc = /** @type {DeckDoc} */ (roundAfterGesture(/** @type {import('./decks-round-pure.js').RoundDoc} */ (roundDoc(state.doc))));
+    if (choicesElsewhere(state.doc)) { draw(true); return; }
+    back();
+    textNotice(tp(/** @type {SendReply | null} */ (reply)?.already_sent ? 'te.notice_already_sent' : 'te.notice_sent'));
   }
 
   return exitPast;
@@ -299,13 +296,9 @@ function createActionBar({ state, local, pinB, docActions, drawMenu, canWrite, r
     const cat = pageCategory(d);
     const filed = !!(state.human && state.human.state === 'filed');
     const tel = state.mode === 'mobile';
-    const f = d && cat === 'trancher' ? doneForm(d, state.blocks) : null;
     const s = state.next;
-    const past = pastLabel(state.silentChoices, pendingRemarkCount(roundDoc(d)));
-    const aFeedback = (state.silentChoices + pendingRemarkCount(roundDoc(d))) > 0
-      || (state.blocks || []).some((b) => !b.archived && (b.status === 'to_redo' || ((b.remarks || []).some((r) => !r.resolved_at && r.by && /** @type {import('./decks-blocks-pure.js').RemarkAuthor} */ (r.by).agent_type === IDENTITY_HUMAN))));
-    const sig = [d ? 1 : 0, d && d.archived_at ? 1 : 0, d && d.pinned_at ? 1 : 0, cat, filed ? 1 : 0, tel ? 1 : 0, f ? `${f.shape}${f.remaining}` : '',
-      s ? `${s.thread_id}:${s.id}` : '', canWrite() ? 1 : 0, past, aFeedback ? 1 : 0].join('|');
+    const sig = [d ? 1 : 0, d && d.archived_at ? 1 : 0, d && d.pinned_at ? 1 : 0, cat, filed ? 1 : 0, tel ? 1 : 0,
+      s ? `${s.thread_id}:${s.id}` : '', canWrite() ? 1 : 0].join('|');
     if (sig === local.actionsSig) return;
     local.actionsSig = sig;
     const out = /** @type {HTMLElement[]} */ ([]);

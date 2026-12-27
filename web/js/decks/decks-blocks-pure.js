@@ -337,17 +337,6 @@ export function accounts(blocks, choice = DEFAULT_CHOICE) {
 
 
 /**
- * @param {{ to_review?: unknown } | null | undefined} doc
- * @param {DeckBlock[]} blocks
- * @returns {number | null}
- */
-export function leftToReview(doc, blocks) {
-  if (!doc || !Number.isInteger(doc.to_review)) return null;
-  return accounts(blocks).to_review;
-}
-
-
-/**
  * @param {Parameters<typeof isReading>[0]} doc
  * @param {DeckBlock[]} blocks
  * @returns {{ shape: string, remaining: number }}

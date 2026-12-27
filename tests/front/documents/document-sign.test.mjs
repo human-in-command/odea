@@ -97,21 +97,6 @@ cas('Documents view: item line follows to_review', () => {
   assert.equal(T.line({ ...it, nature: 'read', to_review: 1 }).signe, 'à lire');
 });
 
-cas('document screen: remaining count recomputed from blocks, including headings and human remarks', () => {
-  const humain = { author: { agent_type: 'human' } };
-  const blocs = [
-    { id: 1, type: 'text', content: '## Section\ncourt', heading_only: true, status: null },
-    { id: 2, type: 'text', content: 'à voir', status: 'to_review' },
-    { id: 3, type: 'text', content: 'commenté', status: 'to_review', remarks: [humain] },
-    { id: 4, type: 'text', content: 'kept', status: 'kept' },
-    { id: 5, type: 'text', content: 'archivé', status: 'to_review', archived: true },
-  ];
-  assert.equal(P.leftToReview({ nature: 'decide', to_review: 9 }, blocs), 1);
-  assert.equal(P.leftToReview({ nature: 'decide', to_review: 1 }, blocs.filter((b) => b.id !== 2)), 0);
-  assert.equal(P.leftToReview({ nature: 'decide' }, blocs), null, 'serveur d’avant : on ne devine pas');
-  assert.equal(P.leftToReview(null, blocs), null);
-});
-
 cas('a sent answer reads "envoyé", whatever remains to see: nothing is awaited from the human', () => {
   for (const x of [2, 0, undefined]) {
     assert.deepEqual(D.documentSign('decide', x, { deck_state: 'reviewed' }),

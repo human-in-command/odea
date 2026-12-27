@@ -329,7 +329,7 @@ function createPage(ctx) {
   const endRow = () => arrowRow({ turnCard, openAnswers, answersLabel, atEnd: true }).row;
 
   function drawEnd() {
-    const f = stackBottom(aShow(), state.later, choice());
+    const f = stackBottom(aShow(), state.later, choice(), state.reader?.remaining);
     mSec.hidden = true;
     const review = (/** @type {number} */ id) => { state.atEnd = false; state.filter = 'tout'; choose(id, false); };
     const takeBack = h('button', { class: 'btn trv-end-b', type: 'button', text: tp('te.review_start'), dataset: { f: 'fin' } });

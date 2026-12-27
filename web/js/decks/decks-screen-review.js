@@ -2,6 +2,7 @@
 import { api, clear, h } from '../core/core.js';
 import { threadReopenPath } from './decks-pure.js';
 import { versionLine } from './decks-version-pure.js';
+import { readerGesture } from './decks-answer-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
 /** @typedef {import('./decks-screen-shared.js').DeckDeps} DeckDeps */
@@ -58,13 +59,13 @@ function drawRoundTabsOf(ctx) {
  * @param {HTMLButtonElement | null} [triggerBtn]
  */
 async function reopenThreadOf(ctx, triggerBtn = null) {
-  const { state, local, tid, thread, onThread, lineState, setBanner, drawActions, draw, actionError } = ctx;
+  const { state, local, tid, thread, onThread, read, lineState, setBanner, drawActions, draw, actionError } = ctx;
   if (ctx.reopeningThread || local.threadState !== 'closed') return;
   ctx.reopeningThread = true;
   if (triggerBtn) triggerBtn.disabled = true;
   try {
     /** @type {Routes['POST /api/v3/admin/threads/{thread_id}/reopen']} */
-    const updated = await api('POST', threadReopenPath(tid), { reason: tp('te.reopen_from_doc_reason') });
+    const updated = await readerGesture(state, read, () => api('POST', threadReopenPath(tid), { reason: tp('te.reopen_from_doc_reason') }));
     if (state.unmounted) return;
     local.threadState = (updated && updated.state) || 'open';
     if (thread) thread.state = local.threadState;

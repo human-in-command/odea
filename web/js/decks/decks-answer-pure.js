@@ -3,8 +3,9 @@
 import { isCard } from './decks-blocks-pure.js';
 import { blockChoices, STATUS_API_NAMES } from './decks-choices-pure.js';
 import { isReadOnlyKind } from './decks-readonly-pure.js';
+import { pendingRemarkCount } from './decks-round-pure.js';
 import { isEffectiveReadOnly } from '../documents/documents-paths-pure.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 
 /** @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock */
 
@@ -108,12 +109,78 @@ export function typedBlockIds(blocks, draftOf) {
   return typedAnswers(blocks, draftOf).map((t) => t.id);
 }
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3DeckReaderDetail} ReaderDetail */
+
 /**
- * @param {{ state?: string } | null | undefined} doc
- * @param {number} [verdicts]
+ * @typedef {{ reader: ReaderDetail | null, gestures: number, gestureMark: number, mustReread: boolean }} ReaderSync
+ */
+
+/**
+ * @template {{ reader?: ReaderDetail } | null | undefined} T
+ * @param {ReaderSync} sync
+ * @param {() => unknown} read
+ * @param {() => Promise<T>} request
+ * @returns {Promise<T>}
+ */
+export async function readerGesture(sync, read, request) {
+  if (sync.gestures > 0) sync.mustReread = true;
+  sync.gestures += 1;
+  sync.gestureMark += 1;
+  try {
+    const reply = await request();
+    const reader = reply?.reader;
+    if (!reader || reader.state !== sync.reader?.state) sync.mustReread = true;
+    if (reader) sync.reader = reader;
+    return reply;
+  } finally {
+    sync.gestures -= 1;
+    sync.gestureMark += 1;
+    if (!sync.gestures && sync.mustReread) {
+      sync.mustReread = false;
+      // A timer, so the caller has applied the reply before the read builds its request.
+      setTimeout(read, 0);
+    }
+  }
+}
+
+/** @param {ReaderSync} sync @param {number} mark `gestureMark` when the read started @param {ReaderDetail | undefined} reader */
+export function adoptReadReader(sync, mark, reader) {
+  if (mark === sync.gestureMark && !sync.gestures) sync.reader = reader ?? null;
+}
+
+/**
+ * @param {{ doc: (import('./decks-round-pure.js').RoundDoc & import('../documents/documents-names-pure.js').DocLine) | null | undefined,
+ *   reader: ReaderDetail | null, sendReply?: unknown, threadState: string | null }} screen
  * @returns {boolean}
  */
-export function unsentAnswer(doc, verdicts = 0) { return !!doc && (doc.state !== 'reviewed' || verdicts > 0); }
+export function answerIsSent({ doc, reader, sendReply, threadState }) {
+  if (answerElsewhere(doc)) return !!sendReply && !pendingRemarkCount(doc);
+  if (!reader || reader.unsent) return false;
+  // Nothing is unsent on a closed or archived deck either: filed, only an open one proves a send.
+  return reader.state === 'answered' || (reader.state === 'filed' && threadState === 'open' && !doc?.archived_at);
+}
+
+/**
+ * @param {readonly DeckBlock[] | null | undefined} blocks
+ * @returns {string}
+ */
+export function leftEmptyNote(blocks) {
+  const empty = choicePanels(blocks).filter((b) => !chosen(b));
+  const n = empty.length;
+  if (!n) return '';
+  const open = empty.filter((b) => !recommendedKey(b)).length;
+  if (!open) return tn('te.left_recommended', n);
+  if (open === n) return tn('te.left_asked', n);
+  return tn('te.left_mixed', open, { n, m: open });
+}
+
+/**
+ * @param {{ round?: number, rounds?: readonly { n: number, reviewed_at: string | null }[] } | null | undefined} doc
+ * @returns {string | null}
+ */
+export function answeredAt(doc) {
+  return doc?.rounds?.find((r) => r.n === doc.round)?.reviewed_at || null;
+}
 
 /**
  * @param {DeckBlock | null | undefined} b
@@ -151,9 +218,9 @@ export function answerElsewhere(doc) {
     : { href: null, text: tp('te.answer_ro_here') };
 }
 
-/** @param {readonly DeckBlock[] | null | undefined} blocks */
-export function sentElsewhere(blocks) {
-  return emptyChoices(blocks) > 0 ? `${tp('te.answer_remark_sent')} ${tp('te.answer_still_waits')}` : tp('te.answer_remark_sent');
+/** @param {number | undefined} remaining */
+export function sentElsewhere(remaining) {
+  return (remaining || 0) > 0 ? `${tp('te.answer_remark_sent')} ${tp('te.answer_still_waits')}` : tp('te.answer_remark_sent');
 }
 
 // Clear each draft immediately after recording so a retry never posts it twice.

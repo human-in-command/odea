@@ -112,11 +112,15 @@ export function copyButton(text, tagLabel) {
  * @param {boolean} ok
  */
 export function copyNotice(ok) {
+  textNotice(ok ? tp('common.text_copied') : tp('common.copy_denied_full'), !ok);
+}
+
+/** @param {string} text @param {boolean} [refused] */
+export function textNotice(text, refused = false) {
   for (const x of document.querySelectorAll('.copy-notice')) x.remove();
-  const a = h('div', { class: 'copy-notice' + (ok ? '' : ' refus'), role: 'status',
-    text: ok ? tp('common.text_copied') : tp('common.copy_denied_full') });
+  const a = h('div', { class: 'copy-notice' + (refused ? ' refus' : ''), role: 'status', text });
   document.body.appendChild(a);
-  setTimeout(() => a.remove(), ok ? 1600 : 3500);
+  setTimeout(() => a.remove(), refused ? 3500 : 1600);
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

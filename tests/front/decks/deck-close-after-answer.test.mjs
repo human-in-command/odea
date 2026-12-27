@@ -141,7 +141,10 @@ async function withDeck(refuse, use, doc = {}) {
       blocks: [panel(1, 'kept'), panel(2, 'to_review')],
       busy: false,
       sending: new Set(),
-      silentChoices: 0,
+      gestures: 0,
+      gestureMark: 0,
+      reader: null,
+      sendReply: null,
       unmounted: false,
       menu: false,
       mode: 'wide',
@@ -198,7 +201,7 @@ test('a remark sent with the answer closes the deck too', async () => {
     setDraft('one remark');
     await actions.exitPast();
     assert.equal(counts.back, 1);
-    assert.equal(state.feedbackSent, true);
+    assert.equal(state.sendReply.id, 5);
   });
 });
 
@@ -207,7 +210,7 @@ test('a remark sent from a deck attached read-only keeps it open: its choices ar
     setDraft('one remark');
     await actions.exitPast();
     assert.equal(counts.back, 0);
-    assert.equal(state.feedbackSent, true);
+    assert.equal(state.sendReply.id, 5);
   }, { is_origin: false, origin_thread_id: 7, access_mode: 'read' });
 });
 

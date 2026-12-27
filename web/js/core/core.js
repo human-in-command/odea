@@ -12,7 +12,7 @@ import { loadFilter, withContextParam } from './context-filter-pure.js';
 import { keepWindowFrame, linkOpensIn } from './paths-pure.js';
 
 export {
-  $, $$, ageS, ago, agoView, appendAll, clear, copyButton, copyNotice, copyText,
+  $, $$, ageS, ago, agoView, appendAll, clear, copyButton, copyNotice, copyText, textNotice,
   fmtHM, fmtHMS, h, ifText, lifeAgeS, now, parse, plural, recordServerClock, span,
   svgIcon, timeDateWhen, viewText, when,
 } from './core-dom.js';

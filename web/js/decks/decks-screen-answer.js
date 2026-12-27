@@ -1,9 +1,9 @@
 
 import { appendAll, clear, h, when } from '../core/core.js';
 import { threadBannerState } from './decks-pure.js';
-import { answerCount, answerElsewhere, answerLabels, answerLines, choicePanels, sentElsewhere, typedAnswers, typedBlockIds, unsentAnswer } from './decks-answer-pure.js';
+import { answerCount, answerElsewhere, answerIsSent, answerLabels, answerLines, choicePanels, leftEmptyNote, sentElsewhere, typedAnswers, typedBlockIds } from './decks-answer-pure.js';
 import { pendingRemarkCount } from './decks-round-pure.js';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 import { shortName } from './decks-screen-shared.js';
 
 /** @typedef {import('./decks-screen-shared.js').DeckDeps} DeckDeps */
@@ -63,11 +63,9 @@ export function answerList(lines, pick) {
     }));
 }
 
-// Filing without answering also sets state='reviewed'; rely on answered/feedbackSent.
-/** @param {AnswerContext['state']} state */
-export function answerSent(state) {
-  if (answerElsewhere(state.doc)) return !!state.feedbackSent && !pendingRemarkCount(state.doc);
-  return !unsentAnswer(state.doc, state.silentChoices) && !!(state.feedbackSent || state.doc?.answered);
+/** @param {Pick<AnswerContext, 'state' | 'local'>} o */
+function sentOf({ state: { doc, reader, sendReply }, local: { threadState } }) {
+  return answerIsSent({ doc, reader, sendReply, threadState });
 }
 
 /** @param {NonNullable<ReturnType<typeof answerElsewhere>>} where */
@@ -111,17 +109,17 @@ function drawSend(ctx, { field, send, outcome }) {
   const d = state.doc;
   if (!d) return;
   const answer = answerOf(ctx);
-  const sent = answerSent(state);
+  const sent = sentOf(ctx);
   const elsewhere = !!answerElsewhere(d);
   const asks = !elsewhere && choicePanels(state.blocks).length > 0;
   const n = sent ? 0 : answerCount(answer);
   const label = tp(sent ? 'te.answer_add' : elsewhere ? 'te.answer_remark' : asks ? 'te.answer_mine' : 'te.answer_send');
   send.textContent = n ? `${label} · ${n}` : label;
-  const nothing = sent || elsewhere ? !answer.draft.trim() && !answer.remarks && !answer.typed : asks && !n;
-  send.disabled = state.busy || state.sending.size > 0 || nothing;
-  const typedIds = typedBlockIds(state.blocks, (id) => brs.read(id));
-  const empty = elsewhere ? 0 : answerLines(state.blocks, d.pending_remark_ids, typedIds).filter((l) => l.kind === 'empty').length;
-  const line = sent || nothing ? '' : empty ? tn('te.answer_empty_note', empty) : tp('te.answer_back');
+  const typing = !!answer.draft.trim() || answer.typed > 0;
+  const unsent = !state.reader || state.reader.unsent;
+  const nothing = elsewhere ? !typing && !answer.remarks : !typing && !unsent;
+  send.disabled = state.busy || state.sending.size > 0 || state.gestures > 0 || nothing;
+  const line = sent || nothing ? '' : (!elsewhere && leftEmptyNote(state.blocks)) || tp('te.answer_back');
   send.title = line;
   outcome.textContent = line;
   field.classList.toggle('mine', !!answer.draft.trim());
@@ -149,7 +147,7 @@ function drawAnswerOf(ctx, nodes) {
     return;
   }
   if (field.parentNode !== answerEl) clear(answerEl).append(close, sentHead, field, list, send, outcome, file, discuss);
-  const sent = answerSent(state);
+  const sent = sentOf(ctx);
   const elsewhere = answerElsewhere(d);
   answerEl.classList.toggle('is-sent', sent);
   sentHead.hidden = !sent;
@@ -157,7 +155,7 @@ function drawAnswerOf(ctx, nodes) {
   if (sent) {
     appendAll(sentHead, [
       h('h3', { text: d.reviewed_at ? tp('te.answer_sent_at', { when: when(d.reviewed_at) }) : tp('te.answer_sent') }),
-      h('p', { class: 'faint', text: elsewhere ? sentElsewhere(state.blocks)
+      h('p', { class: 'faint', text: elsewhere ? sentElsewhere(state.reader?.remaining)
         : tp(isNatureReading() ? 'te.answer_sent_doc' : 'te.answer_sent_deck') })]);
   }
   // Sync with document draft edited from the discussion composer.
@@ -171,16 +169,17 @@ function drawAnswerOf(ctx, nodes) {
   if (lines.length) list.append(answerList(lines, showBlock));
   list.classList.toggle('has-origin', !!elsewhere);
   if (elsewhere) list.append(whereToAnswer(elsewhere));
-  file.hidden = sent || !!d.archived_at || !!(state.human && state.human.state === 'filed');
+  const settled = state.reader?.state === 'answered' || state.reader?.state === 'filed';
+  file.hidden = settled || !!d.archived_at || !!(state.human && state.human.state === 'filed');
   drawSend(ctx, nodes);
 }
 
 /**
- * @param {Pick<AnswerContext, 'state' | 'brs' | 'docId'>} o
+ * @param {Pick<AnswerContext, 'state' | 'local' | 'brs' | 'docId'>} o
  * @returns {string}
  */
 export function answersLabelOf(o) {
-  return answerSent(o.state) ? tp('te.answer_sent') : `${tp('te.answer_yours')} · ${answerCount(answerOf(o))}`;
+  return sentOf(o) ? tp('te.answer_sent') : `${tp('te.answer_yours')} · ${answerCount(answerOf(o))}`;
 }
 
 /** @param {AnswerContext} deps */
@@ -201,7 +200,7 @@ export function createDeckAnswer({
     drawAnswer();
   }
   nodes.send.addEventListener('click', sendAnswer);
-  nodes.file.addEventListener('click', () => fileUnanswered(!answerSent(state)
+  nodes.file.addEventListener('click', () => fileUnanswered(!sentOf(ctx)
     && answerCount(answerOf(ctx)) > 0));
   nodes.field.addEventListener('input', () => { brs.keepDocument(docId, nodes.field.value); drawSend(ctx, nodes); });
   nodes.field.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {

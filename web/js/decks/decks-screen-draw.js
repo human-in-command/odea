@@ -4,7 +4,7 @@ import { authorName, renderText } from '../messages/messages.js';
 import { readableSize, SIZE_MAX } from '../attachments/attachments-pure.js';
 import { pageCategory, isAttachedDocument } from '../documents/documents-pure.js';
 import { attachedThreadsList } from '../documents/documents-paths-pure.js';
-import { filterBanner, currentBlock, hiddenDrafts, statusClass, textKey, accounts, panelContents, filtersOf, usefulFilters, keptBeforeFilter, keptRenders, leftToReview } from './decks-pure.js';
+import { filterBanner, currentBlock, hiddenDrafts, statusClass, textKey, accounts, panelContents, filtersOf, usefulFilters, keptBeforeFilter, keptRenders } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { openOnesOf } from './decks-pure.js';
 import { maxDocumentVersion } from './decks-pure.js';
@@ -14,13 +14,12 @@ import { maxDocumentVersion } from './decks-pure.js';
 /** @typedef {import('./decks-screen-shared.js').FocusWanted} FocusWanted */
 
 /**
- * @typedef {Pick<DeckDeps, 'local' | 'isPastRound' | 'state' | 'modeDoc' | 'boardCols' | 'laidOut' | 'choice' | 'brs' | 'left' | 'center' | 'stack' | 'actionsM' | 'mSom' | 'bModal' | 'hostName' | 'composition' | 'docId' | 'signalDoc' | 'drawActions' | 'drawAnswer' | 'visible' | 'drawBack' | 'updateHelp' | 'drawLeft' | 'drawCenter' | 'drawMobile' | 'paintCardPassages' | 'drawRemarks' | 'title' | 'onTitle' | 'words' | 'thread' | 'colsBar' | 'sizeBar' | 'bDiff' | 'isNatureReading' | 'seg' | 'aShow' | 'segG' | 'choose' | 'openSheet' | 'focusInput' | 'bMenu' | 'menu' | 'menuCtrl' | 'read' | 'canWrite' | 'chooseFiles' | 'detachAction' | 'confirmArchiver' | 'canFile' | 'sectionDialog' | 'openThread' | 'togglePin' | 'listAction' | 'goNext' | 'reclassify'>} DeckDrawArgs
+ * @typedef {Pick<DeckDeps, 'local' | 'isPastRound' | 'state' | 'modeDoc' | 'boardCols' | 'laidOut' | 'choice' | 'brs' | 'left' | 'center' | 'stack' | 'actionsM' | 'mSom' | 'bModal' | 'hostName' | 'composition' | 'docId' | 'drawActions' | 'drawAnswer' | 'visible' | 'drawBack' | 'updateHelp' | 'drawLeft' | 'drawCenter' | 'drawMobile' | 'paintCardPassages' | 'drawRemarks' | 'title' | 'onTitle' | 'words' | 'thread' | 'colsBar' | 'sizeBar' | 'bDiff' | 'isNatureReading' | 'seg' | 'aShow' | 'segG' | 'choose' | 'openSheet' | 'focusInput' | 'bMenu' | 'menu' | 'menuCtrl' | 'read' | 'canWrite' | 'chooseFiles' | 'detachAction' | 'confirmArchiver' | 'canFile' | 'sectionDialog' | 'openThread' | 'togglePin' | 'listAction' | 'goNext' | 'reclassify'>} DeckDrawArgs
  * @typedef {DeckDrawArgs & Pick<DeckDeps, 'renderedText' | 'draw' | 'banner' | 'draftBanner'> & { renderedZones: HTMLElement[], renders: DeckDeps['renders'],
  *   fingerprint: (...args: Parameters<(() => void)>) => ReturnType<typeof fingerprintOf>,
  *   focusKey: (...args: Parameters<(() => void)>) => ReturnType<typeof focusKeyOf>,
  *   setFocus: (...args: Parameters<((a0: FocusWanted | null, a1: boolean) => void)>) => ReturnType<typeof setFocusOf>,
  *   syncLiveDrafts: (...args: Parameters<(() => void)>) => ReturnType<typeof syncLiveDraftsOf>,
- *   updateRest: (...args: Parameters<(() => void)>) => ReturnType<typeof updateRestOf>,
  *   drawTop: (...args: Parameters<(() => void)>) => ReturnType<typeof drawTopOf>,
  *   filters: (...args: Parameters<((a0: Record<string, number>, a1: () => void) => void)>) => ReturnType<typeof filterButtonsOf>,
  *   returnValue: (...args: Parameters<((a0: number) => void)>) => ReturnType<typeof returnValueOf>,
@@ -54,6 +53,7 @@ function pill(status) {
 function fingerprintOf(ctx) {
   const { local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs } = ctx;
   return [local.threadState || '', isPastRound() ? 1 : 0, state.filter, state.sinceFeedback ? 1 : 0, modeDoc(), boardCols(), laidOut() ? 1 : 0, state.hideDiff ? 1 : 0, [...state.openInputs].join('.'), choice().map((c) => c.key).join(','), state.archives, state.doc && state.doc.archived_at ? 1 : 0, state.current, state.lastChosen, state.sectionHeader, state.target, state.mode, state.atEnd, state.later.size, [...state.openRemarks].join('.'),
+    state.reader ? `${state.reader.state}:${state.reader.remaining}:${state.reader.unsent ? 1 : 0}` : '',
     (state.remarks || []).map((r) => `${r.id}${r.resolved_at ? 'r' : ''}`).join(','), state.remarksError ? 1 : 0, ...state.blocks.map((b) =>
     `${b.id}:${b.version}:${b.beside ? 1 : 0}:${b.status}:${b.previous_verdict ? b.previous_verdict.version : ''}:${b.archived ? 1 : 0}:${(b.remarks || []).length}:${state.notes.get(b.id) || ''}:${state.sending.has(b.id) ? 1 : 0}:${brs.has(b.id) ? 1 : 0}:${openOnesOf(b).join('.')}`)].join('|');
 }
@@ -127,23 +127,13 @@ function renderedTextOf(ctx, id, text, cssClass) {
   () => h('div', { class: cssClass }, renderText(text))));
 }
 
-/** @param {DeckDrawCtx} ctx */
-function updateRestOf(ctx) {
-  const { state, signalDoc } = ctx;
-  const n = leftToReview(state.doc, state.blocks);
-  if (n === null || !state.doc || n === state.doc.to_review) return;
-  state.doc = { ...state.doc, to_review: n };
-  signalDoc();
-}
-
 /**
  * @param {DeckDrawCtx} ctx
  * @param {boolean} [force]
  */
 function drawOf(ctx, force) {
-  const { state, boardCols, center, stack, hostName, drawActions, drawAnswer, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, fingerprint, focusKey, setFocus, syncLiveDrafts, updateRest, drawTop, renders } = ctx;
+  const { state, boardCols, center, stack, hostName, drawActions, drawAnswer, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, fingerprint, focusKey, setFocus, syncLiveDrafts, drawTop, renders } = ctx;
   syncLiveDrafts();
-  updateRest();
   drawActions();
   hostName.classList.toggle('board-multi', state.mode === 'bureau' && boardCols() > 1);
   const v = visible();
@@ -355,11 +345,11 @@ function setFilterOf(ctx, key) {
 
 /** @param {DeckDrawArgs} deps */
 export function createDeckDraw({
-  local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left, center, stack, actionsM, mSom, bModal, hostName, composition, docId, signalDoc, drawActions, drawAnswer, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, title, onTitle, words, thread, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose, openSheet, focusInput, bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
+  local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left, center, stack, actionsM, mSom, bModal, hostName, composition, docId, drawActions, drawAnswer, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, title, onTitle, words, thread, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose, openSheet, focusInput, bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
 }) {
   // Cache heavy media/markdown nodes across redraws so scroll anchoring never jumps.
   const renders = keptRenders();
-  const ctx = /** @type {DeckDrawCtx} */ ({ local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left, center, stack, actionsM, mSom, bModal, hostName, composition, docId, signalDoc, drawActions, drawAnswer, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, title, onTitle, words, thread, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose, openSheet, focusInput, bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
+  const ctx = /** @type {DeckDrawCtx} */ ({ local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left, center, stack, actionsM, mSom, bModal, hostName, composition, docId, drawActions, drawAnswer, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, title, onTitle, words, thread, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose, openSheet, focusInput, bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
     // Key focusable elements with data-f so focus survives redraws.
     renderedZones: [left, center, stack, actionsM, mSom, bModal],
     renders,
@@ -374,8 +364,6 @@ export function createDeckDraw({
   const syncLiveDrafts = () => syncLiveDraftsOf(ctx);
   /** @type {DeckDeps['renderedText']} */
   const renderedText = (id, text, cssClass) => renderedTextOf(ctx, id, text, cssClass);
-  /** @type {DeckDrawCtx['updateRest']} */
-  const updateRest = () => updateRestOf(ctx);
   /** @type {DeckDeps['draw']} */
   const draw = (force) => drawOf(ctx, force);
   /** @type {DeckDrawCtx['drawTop']} */
@@ -394,6 +382,6 @@ export function createDeckDraw({
   const menuActions = () => menuActionsOf(ctx);
   /** @type {DeckDrawCtx['setFilter']} */
   const setFilter = (key) => setFilterOf(ctx, key);
-  Object.assign(ctx, { fingerprint, focusKey, setFocus, syncLiveDrafts, renderedText, updateRest, draw, drawTop, filters, banner, draftBanner, returnValue, drawMenu, menuActions, setFilter });
+  Object.assign(ctx, { fingerprint, focusKey, setFocus, syncLiveDrafts, renderedText, draw, drawTop, filters, banner, draftBanner, returnValue, drawMenu, menuActions, setFilter });
   return { syncLiveDrafts, renders, renderedText, draw, banner, draftBanner, drawMenu, pill };
 }

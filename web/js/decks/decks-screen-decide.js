@@ -1,5 +1,5 @@
 
-import { choicesElsewhere } from './decks-answer-pure.js';
+import { choicesElsewhere, readerGesture } from './decks-answer-pure.js';
 import { api } from '../core/core.js';
 import { authorName } from '../messages/messages.js';
 import { archivedDocumentMessage } from '../documents/documents-pure.js';
@@ -136,11 +136,10 @@ export function createDeckDecide({
     draw();
     try {
       /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status'>} */
-      const r = await api('POST', onVersion(`/api/v3/ui/threads/${tid}/blocks/${id}/status`, state.doc?.round), { status, version: b.version, silent: true });
+      const r = await readerGesture(state, read, () => api('POST', onVersion(`/api/v3/ui/threads/${tid}/blocks/${id}/status`, state.doc?.round), { status, version: b.version, silent: true }));
       if (r && r.block) {
         state.blocks = replaceBlock(state.blocks, mergeBlockUpdate(block(id), screenBlock(r.block), { preserveProposals: true }));
       }
-      state.silentChoices = (state.silentChoices || 0) + 1;
       state.later.delete(id);
       state.sending.delete(id);
       // Keep card visible when reset to to_review.
@@ -188,13 +187,12 @@ export function createDeckDecide({
     const settle = () => { for (const v of verdicts) state.sending.delete(v.block_id); };
     try {
       /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/verdicts'>} */
-      const r = await api('POST', onVersion(`/api/v3/ui/threads/${tid}/decks/${docId}/verdicts`, state.doc?.round), { verdicts });
+      const r = await readerGesture(state, read, () => api('POST', onVersion(`/api/v3/ui/threads/${tid}/decks/${docId}/verdicts`, state.doc?.round), { verdicts }));
       settle();
       for (const x of (r && r.blocks) || []) {
         state.blocks = replaceBlock(state.blocks, mergeBlockUpdate(block(x.id), screenBlock(x), { preserveProposals: true }));
         state.later.delete(x.id);
       }
-      state.silentChoices = (state.silentChoices || 0) + verdicts.length;
       draw();
     } catch (err) {
       const e = /** @type {Failure} */ (err);

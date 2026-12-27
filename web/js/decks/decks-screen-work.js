@@ -55,7 +55,8 @@ import { REREAD_MS, BUREAU_WIDTH, ic, localStorage } from './decks-screen-shared
  *   human: HumanLine | null, humanAt: number, list: ListedDocument[] | null,
  *   next: ListedDocument | null, busy: boolean, archiveAsked: boolean, forcedMode: string | null,
  *   boardColumnCount: number | null, imgSize: 's' | 'm' | 'l', hideDiff: boolean,
- *   silentChoices: number, feedbackSent: boolean, openInputs: Set<number>, modalBlock: number | null,
+ *   reader: import('./decks-answer-pure.js').ReaderDetail | null, gestures: number, gestureMark: number, mustReread: boolean,
+ *   sendReply: unknown, openInputs: Set<number>, modalBlock: number | null,
  *   typedAnchors: Map<number, unknown>,
  *   selectedRound: number | null, heldRound: number | null, latestRound: number,
  *   seenAt?: string, visitedRound: number,
@@ -95,7 +96,7 @@ export function createWorkState() {
     marginThreads: [], passage: null, newPassage: null, selection: null, sheetView: 'tout',
     cardPassage: null, reply: null, replyTexts: new Map(), titles: [], readTitle: null, unfolded: new Set(),
     human: null, humanAt: 0, list: null, next: null, busy: false, archiveAsked: false,
-    forcedMode: null, boardColumnCount: null, imgSize: keptImageSize(), hideDiff: true, silentChoices: 0, feedbackSent: false, openInputs: new Set(), modalBlock: null,
+    forcedMode: null, boardColumnCount: null, imgSize: keptImageSize(), hideDiff: true, reader: null, gestures: 0, gestureMark: 0, mustReread: false, sendReply: null, openInputs: new Set(), modalBlock: null,
     selectedRound: null, heldRound: null, latestRound: 1, visitedRound: 0,
   };
 }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 import {
-  answerElsewhere, sentElsewhere, choicesElsewhere, answerCount, answerLines, emptyChoices, recommendedKey, unsentAnswer,
+  answerElsewhere, sentElsewhere, choicesElsewhere, answerCount, answerLines, emptyChoices, recommendedKey,
 } from '../../../web/js/decks/decks-answer-pure.js';
 import { isUntitledDiagram, outlineShown } from '../../../web/js/decks/decks-blocks-pure.js';
 
@@ -317,15 +317,12 @@ test('"Your answers": a choice with a remark on the panel or on an image says "c
   setAppLanguage('en');
 });
 
-test('count, recommended choice and what is still unsent', () => {
+test('count and recommended choice', () => {
   assert.equal(answerCount({ blocks: [panel(1, 'kept'), panel(2, 'to_redo'), panel(3, 'to_review')], remarks: 1, draft: 'x' }), 4);
   assert.equal(answerCount(), 0);
   assert.equal(recommendedKey(panel(1, 'to_review', { recommended: 2 })), 'to_redo');
   assert.equal(recommendedKey(panel(1, 'to_review', { recommended: null })), null);
   assert.equal(recommendedKey(panel(1, 'to_review', { recommended: 3 })), null);
-  assert.equal(unsentAnswer({ state: 'ready' }, 0), true);
-  assert.equal(unsentAnswer({ state: 'reviewed' }, 0), false);
-  assert.equal(unsentAnswer({ state: 'reviewed' }, 1), true);
 });
 
 test('no outline up to 5 panels, and an untitled diagram is named', () => {
@@ -346,7 +343,7 @@ test('"Your answers" of a read-only deck does not count the choices made in its 
       doc: { id: 5, is_origin: false, origin_thread_id: 7, access_mode: 'read' },
       blocks: [panel(1, 'kept')],
     };
-    assert.match(answersLabelOf({ state, brs: { read: () => '', readDocument: () => '' }, docId: 5 }), /· 0$/);
+    assert.match(answersLabelOf({ state, local: { threadState: 'open' }, brs: { read: () => '', readDocument: () => '' }, docId: 5 }), /· 0$/);
   } finally {
     restore();
   }
@@ -365,7 +362,8 @@ test('the column lists the answers, keeps the field across rereads, sends, then 
     globalThis.document.body.appendChild(answerEl);
     const state = {
       doc: { id: 5, nature: 'decide', title: 'Deck', question: 'Which one?', state: 'ready', pending_remarks: 0 },
-      blocks: [panel(1, 'to_review'), panel(2, 'to_review')], sending: new Set(), busy: false, silentChoices: 0,
+      blocks: [panel(1, 'to_review'), panel(2, 'to_review')], sending: new Set(), busy: false, gestures: 0,
+      reader: { state: 'to_answer', remaining: 2, unread: false, unsent: true },
     };
     const answer = createDeckAnswer({
       state, local: { threadState: 'open' }, answerEl, closeAnswers: () => {}, tid: 42, docId: 5,
@@ -373,7 +371,7 @@ test('the column lists the answers, keeps the field across rereads, sends, then 
       isPastRound: () => false, canWrite: () => true, readOnlyReasonFor: () => '', openThread: () => true,
       reopenThread: () => {}, read: () => {}, archiveAction: () => {}, listAction: () => {},
       isNatureReading: () => false, showBlock: (id) => { shown = id; }, fileUnanswered: (unsent) => filing.push(unsent),
-      exitPast: async () => { sent += 1; state.doc = { ...state.doc, state: 'reviewed', pending_remarks: 0 }; state.feedbackSent = true; },
+      exitPast: async () => { sent += 1; state.doc = { ...state.doc, pending_remarks: 0 }; state.reader = { state: 'answered', remaining: 0, unread: false, unsent: false }; },
     });
     const one = (sel) => answerEl.querySelector(sel);
 
@@ -384,14 +382,15 @@ test('the column lists the answers, keeps the field across rereads, sends, then 
     const send = one('.trv-ans-send');
     const outcome = one('.trv-ans-outcome');
     assert.equal(send.textContent, 'Send my answers');
-    assert.equal(send.disabled, true, 'nothing chosen, nothing written');
+    assert.equal(send.disabled, false, 'nothing chosen, nothing written: still unsent');
+    assert.equal(outcome.textContent, '2 choices left empty: the agent will ask you again');
     one('.trv-ans-file').click();
 
     state.blocks = [panel(1, 'kept'), panel(2, 'to_review')];
     answer.drawAnswer();
     assert.equal(send.textContent, 'Send my answers · 1');
     assert.equal(send.disabled, false);
-    assert.equal(outcome.textContent, '1 choice left empty: the agent will know');
+    assert.equal(outcome.textContent, '1 choice left empty: the agent will ask you again');
     assert.deepEqual(answerEl.querySelectorAll('.trv-ans-value').map((x) => x.textContent), ['Keep it', 'empty']);
     answerEl.querySelectorAll('.trv-ans-line')[1].click();
     assert.equal(shown, 2);
@@ -400,7 +399,7 @@ test('the column lists the answers, keeps the field across rereads, sends, then 
     state.blocks = [panel(1, 'kept'), panel(2, 'to_review', { remarks: [{ id: 9, body: 'x', author: { handle: 'h@o', agent_type: 'human' } }] })];
     state.doc = { ...state.doc, pending_remarks: 1, pending_remark_ids: [9] };
     answer.drawAnswer();
-    assert.equal(outcome.textContent, 'Goes back to the agent', 'a remarked panel is not told as empty');
+    assert.equal(outcome.textContent, '1 choice left empty: the agent will ask you again', 'a remark is not a choice');
     state.blocks = [panel(1, 'kept'), panel(2, 'to_review')];
     state.doc = { ...state.doc, pending_remarks: 0, pending_remark_ids: [] };
     answer.drawAnswer();
@@ -427,19 +426,17 @@ test('the column lists the answers, keeps the field across rereads, sends, then 
     assert.equal(send.disabled, false);
     field.value = '';
     field.dispatchEvent({ type: 'input' });
-    state.doc = { ...state.doc, pending_remarks: 1, pending_remark_ids: [11] };
+    state.reader = { ...state.reader, unsent: true };
     answer.drawAnswer();
-    assert.equal(send.disabled, false, 'a remark written on a panel after the send can leave');
+    assert.equal(send.disabled, false, 'what the server holds unsent can leave');
+    assert.equal(send.textContent, 'Send my answers · 1');
 
-    // after a reload, only what the server records says the answer left
-    state.doc = { ...state.doc, pending_remarks: 0, pending_remark_ids: [], answered: true };
-    state.feedbackSent = false;
-    state.human = { state: 'filed', comment: 'read' };
+    // filed without answering, then taken out: nothing claims it was sent
+    state.reader = { state: 'to_answer', remaining: 1, unread: false, unsent: true };
     answer.drawAnswer();
-    assert.equal(answerEl.classList.contains('is-sent'), true);
-    state.doc = { ...state.doc, answered: false };
-    answer.drawAnswer();
-    assert.equal(answerEl.classList.contains('is-sent'), false, 'filed without answering claims nothing');
+    assert.equal(answerEl.classList.contains('is-sent'), false);
+    assert.equal(one('.trv-ans-file').hidden, false);
+    assert.equal(send.disabled, false);
   } finally {
     restore();
   }
@@ -455,7 +452,7 @@ test('a deck attached read-only: where to answer it, and what is said once the r
   assert.equal(choicesElsewhere({ ...attached, access_mode: 'edit', origin_has_active_gateway: true }), true);
   assert.equal(answerElsewhere({ ...attached, access_mode: 'edit' }), null);
   assert.equal(answerElsewhere({ id: 4, is_origin: true, access_mode: 'read' }), null);
-  assert.equal(sentElsewhere([panel(1, 'to_review')]),
+  assert.equal(sentElsewhere(1),
     'The agent has your remark. The document still waits for your choices in the original thread.');
-  assert.equal(sentElsewhere([]), 'The agent has your remark.');
+  assert.equal(sentElsewhere(0), 'The agent has your remark.');
 });

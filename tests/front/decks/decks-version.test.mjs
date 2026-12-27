@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 
 import { onScreen, onVersion, shownBlocks, versionAsked, versionLine, versionToHold } from '../../../web/js/decks/decks-version-pure.js';
 
-const free = { selectedRound: null, heldRound: null, feedbackSent: false };
+const free = { selectedRound: null, heldRound: null, latestRound: 1, reader: { state: 'to_answer' } };
 
 test('an unanswered version stays on an open screen when the next one arrives', () => {
   assert.equal(versionToHold({ round: 1, state: 'ready' }, { round: 2 }, free), 1);
-  assert.equal(versionToHold({ round: 1, state: 'reviewed' }, { round: 2 }, free), null);
-  assert.equal(versionToHold({ round: 1, state: 'ready' }, { round: 2 }, { ...free, feedbackSent: true }), null);
+  assert.equal(versionToHold({ round: 1 }, { round: 2 }, { ...free, reader: { state: 'answered' } }), null);
+  assert.equal(versionToHold({ round: 1 }, { round: 2 }, { ...free, reader: { state: 'filed' } }), null);
   assert.equal(versionToHold(null, { round: 2 }, free), null);
   assert.equal(versionAsked({ selectedRound: null, heldRound: 1 }), 1);
   assert.deepEqual(onScreen({ round: 3, state: 'draft' }, 1), { round: 1, state: 'ready' });

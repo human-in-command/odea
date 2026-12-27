@@ -10,7 +10,7 @@ export {
   HEADER_MAX, HEADING, accounts, asksDecision, blockMenuActions, cardTitle, commentedByHuman,
   doneForm, fileable, filteredView, guard, headerBody, headerTitle,
   isCard, isContent, isHeader, isLiveSection, isSection, isToReview, isUntitledDiagram, outlineShown,
-  leftToReview, lines, onlyNew, panelContents, phoneView, remarkAuthor,
+  lines, onlyNew, panelContents, phoneView, remarkAuthor,
   sections, withPanels
 } from './decks-blocks-pure.js';
 
