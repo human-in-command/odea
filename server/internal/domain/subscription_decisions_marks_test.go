@@ -280,7 +280,7 @@ func TestSubscriptionDecisions_CreditFailoverAndCooldown(t *testing.T) {
 		},
 	}
 	source := SessionCreditAccount{Basis: CreditBasisAccount, AccountID: 10, Provider: "anthropic"}
-	targets := NewCreditTargets(accounts, []Installation{inst}, source, nil, CreditBoard{}, now)
+	targets := NewCreditTargets(accounts, []Installation{inst}, source, nil, UnavailableCauseSuspended, nil, CreditBoard{}, now)
 	if !targets.Serves(targets.Installations[0], subTestModel("opencode", "anthropic", "claude-sonnet-5-5", AdvancedRank, 20)) {
 		t.Fatal("targets must serve active sibling 20")
 	}

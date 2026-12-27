@@ -98,7 +98,11 @@ func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlocke
 		machChoices, choicesRead = choices, true
 	}
 	rank := domain.SuccessorRank(0, creditSwitchLevel(c), c.tool, c.sess.Model, c.sess.Reasoning, inputs.choices, inputs.overrides)
-	targets := domain.NewCreditTargets(inputs.accounts, installationsOfMachine(arbiterCtx.targetInstallations, c.sess.MachineID), c.account, c.tried, inputs.board, now)
+	var sourceScopes []string
+	if m := strings.TrimSpace(c.sess.Model); m != "" && !domain.IsToolOwnPick(m) {
+		sourceScopes = domain.ScopesForModel(c.tool, m, c.provider)
+	}
+	targets := domain.NewCreditTargets(inputs.accounts, installationsOfMachine(arbiterCtx.targetInstallations, c.sess.MachineID), c.account, sourceScopes, c.cause, c.tried, inputs.board, now)
 	targets.Installations = domain.FilterInstallationsForTried(
 		domain.InstallationsForProject(targets.Installations, targets.Accounts, c.project), c.tried)
 	// As for a launch, a model of the grid takes the exact ID its tool declares:
@@ -121,7 +125,7 @@ func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlocke
 		domain.RepositoryToApprove(inst.Tool, knownOnMachine, c.sess.Repo, c.sess.CWD, machChoices) != nil) {
 		return nil, nil
 	}
-	return &creditSwitchTarget{installation: inst, model: model, accounts: targets.AccountsFor(*inst, model.Account)}, nil
+	return &creditSwitchTarget{installation: inst, model: model, accounts: targets.AccountsForModel(*inst, model)}, nil
 }
 
 func installationsOfMachine(insts []domain.Installation, machineID int64) []domain.Installation {
@@ -160,7 +164,7 @@ func pickFailoverTarget(
 		if inst == nil || !targets.Serves(*inst, m) {
 			continue
 		}
-		if strings.EqualFold(m.Tool, currentTool) && (!installationRunsParallel(inst) || strings.TrimSpace(m.Account) == "") {
+		if strings.EqualFold(m.Tool, currentTool) && strings.TrimSpace(m.Account) == "" {
 			continue
 		}
 		available = append(available, m)
@@ -188,8 +192,4 @@ func pickFailoverTarget(
 		return nil, domain.AvailableModel{}
 	}
 	return instByTool[choice.Model.Tool], choice.Model
-}
-
-func installationRunsParallel(inst *domain.Installation) bool {
-	return domain.ParallelAccountsOfInstallation(*inst) == domain.ParallelAccountsYes
 }
