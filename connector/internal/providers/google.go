@@ -17,6 +17,8 @@ package providers
 // the CLI is initialized.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"path/filepath"
@@ -44,16 +46,22 @@ type Google struct {
 	conf *config.AccountConfig
 	home string
 	// fetchUsage: the output of `agy -p /usage` (replaceable by trials).
-	fetchUsage func(bin string) (string, error)
+	fetchUsage  func(bin string) (string, error)
+	fetchStatus func(bin string) (string, error)
 
 	mu     sync.Mutex
 	cached time.Time
 	quota  *contract.Quotas
 	err    error
+
+	statusMu        sync.Mutex
+	statusCached    time.Time
+	statusKey       string
+	statusSignedOut bool
 }
 
 func newGoogle(conf *config.AccountConfig) *Google {
-	return &Google{conf: conf, home: machine.PersonalFolder(), fetchUsage: agyUsage}
+	return &Google{conf: conf, home: machine.PersonalFolder(), fetchUsage: agyUsage, fetchStatus: agyLoginStatus}
 }
 
 func (*Google) Name() string              { return "google" }
@@ -108,24 +116,92 @@ func (g *Google) hasLocalState() bool {
 	return false
 }
 
+func AgyLoginEmail(output string) string {
+	const prefix = "signed in as "
+	for _, line := range strings.Split(output, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if len(trimmed) <= len(prefix) || !strings.EqualFold(trimmed[:len(prefix)], prefix) {
+			continue
+		}
+		rest := strings.TrimSpace(trimmed[len(prefix):])
+		if fields := strings.Fields(rest); len(fields) > 0 {
+			email := strings.ToLower(strings.TrimRight(fields[0], ".,;:"))
+			if strings.Contains(email, "@") && !strings.ContainsAny(email, " \t\r\n()") {
+				return email
+			}
+		}
+	}
+	return ""
+}
+
+func AgyUserKey(email string) string {
+	norm := strings.ToLower(strings.TrimSpace(email))
+	if norm == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(norm))
+	return "google:antigravity:user:" + hex.EncodeToString(sum[:8])
+}
+
+func agyLoginStatus(bin string) (string, error) {
+	cmd, end := machine.CommandWithTimeout(15*time.Second, bin, "login", "--status")
+	defer end()
+	cmd.Dir = os.TempDir()
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+func (g *Google) accountIdentity(bin string) (key string, signedOut bool) {
+	g.statusMu.Lock()
+	defer g.statusMu.Unlock()
+	if !g.statusCached.IsZero() && time.Since(g.statusCached) < googleCacheTTL {
+		return g.statusKey, g.statusSignedOut
+	}
+	fetch := g.fetchStatus
+	if fetch == nil {
+		fetch = agyLoginStatus
+	}
+	out, err := fetch(bin)
+	if email := AgyLoginEmail(out); email != "" {
+		g.statusKey = AgyUserKey(email)
+		g.statusSignedOut = false
+		g.statusCached = time.Now()
+		return g.statusKey, false
+	}
+	if err != nil && strings.Contains(strings.ToLower(out), "not signed in") {
+		g.statusKey = ""
+		g.statusSignedOut = true
+		g.statusCached = time.Now()
+		return "", true
+	}
+	if inst := g.installation(); inst != "" {
+		g.statusKey = "google:antigravity:" + inst
+		g.statusSignedOut = false
+		g.statusCached = time.Now()
+		return g.statusKey, false
+	}
+	return "", false
+}
+
 // MachineAccounts: one account if agy is installed and initialized.
 func (g *Google) MachineAccounts() ([]contract.LocalAccount, error) {
-	if g.binary() == "" || !g.hasLocalState() {
+	bin := g.binary()
+	if bin == "" || !g.hasLocalState() {
 		return nil, nil
 	}
-	inst := g.installation()
-	if inst == "" {
+	key, signedOut := g.accountIdentity(bin)
+	if signedOut || key == "" {
 		return nil, nil
 	}
 	return []contract.LocalAccount{{
 		Provider: "google", Label: "Google (Antigravity)", Type: "subscription",
 		Tools: []string{"gemini"},
-		Conf:  contract.AccountConf{IdentityKey: "google:antigravity:" + inst},
+		Conf:  contract.AccountConf{IdentityKey: key},
 	}}, nil
 }
 
-// Identifier: `google:antigravity:<installation>` — neither token nor
-// address.
+// Identifier: `google:antigravity:user:<digest>` or per-installation fallback
+// — neither token nor email address.
 func (*Google) Identifier(c contract.LocalAccount) string {
 	s := c.Conf.IdentityKey
 	return s

@@ -66,6 +66,7 @@ type OverviewAccountAliasRow struct {
 // OverviewToolAccountRow is one tool_accounts row for GET /api/v3/machines.
 type OverviewToolAccountRow struct {
 	ID                    int64
+	OwnerUserID           int64
 	Provider              string
 	Label                 string
 	Type                  string

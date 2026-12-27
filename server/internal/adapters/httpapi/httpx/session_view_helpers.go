@@ -418,18 +418,6 @@ func RepoBaseName(key string) string {
 	return key
 }
 
-func LocalMachineFromAccountKey(key string) *string {
-	idx := strings.Index(key, ":machine:")
-	if idx < 0 {
-		return nil
-	}
-	rest := strings.TrimSpace(key[idx+len(":machine:"):])
-	if rest == "" {
-		return nil
-	}
-	return &rest
-}
-
 // SessionBillingTierPtr exposes a typed billing tier, nil when unset.
 func SessionBillingTierPtr(t domain.BillingTier) *domain.BillingTier {
 	if t == "" {

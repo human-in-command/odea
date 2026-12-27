@@ -1,7 +1,7 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { formatInteger } from '../core/formats-pure.js';
-import { accountArbitrationMode, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.js';
+import { accountArbitrationMode, canonicalAccountName, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.js';
 import { machineReadFailed, quotaUnmeasured } from '../machines/machines-pure.js';
 import { groupByScope, isNoRecentRateLimit, localizeCause, quotaPercent, scopeLabel, shortCause } from '../plans/plan-metering-core-pure.js';
 import {
@@ -15,6 +15,15 @@ import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '
 
 /**
  * @typedef {import('../plans/account-quota-pure.js').SubscriptionAccount} SubscriptionAccount
+ */
+
+/**
+ * @typedef {object} DuplicateMergeSuggestion
+ * @property {SubscriptionAccount} source
+ * @property {SubscriptionAccount} target
+ * @property {string} sourceLabel
+ * @property {string} targetLabel
+ * @property {string} windowLabel
  */
 
 /**
@@ -370,4 +379,86 @@ export function usageSparklineModel(c, view) {
     idle: true,
     paths: { flat: true, dLine: 'M2,19 L98,19', dArea: '' },
   };
+}
+
+/** @type {Record<string, string>} */
+const MATCH_WINDOW_KEYS = {
+  '5h': 'machines.window_5h',
+  day: 'machines.window_day',
+  week: 'machines.week',
+  cycle: 'machines.month',
+  month: 'machines.month',
+};
+
+/**
+ * @param {string|null|undefined} scope
+ * @param {string|null|undefined} win
+ * @returns {string}
+ */
+export function formatMatchedWindow(scope, win) {
+  const sc = scope ? scopeLabel(scope) : '';
+  const wKey = win ? MATCH_WINDOW_KEYS[String(win).toLowerCase()] : '';
+  const wLabel = wKey ? tp(wKey) : String(win || '');
+  return [sc, wLabel].filter(Boolean).join(' · ');
+}
+
+/**
+ * @param {SubscriptionAccount} c
+ * @param {SubscriptionAccount[]} all
+ * @returns {string}
+ */
+function suggestionAccountLabel(c, all) {
+  const base = canonicalAccountName(c, all);
+  const machines = c.local_to
+    ? [c.local_to]
+    : (c.machines || []).map((m) => m && m.machine).filter(Boolean);
+  return machines.length ? `${base} (${machines.join(', ')})` : base;
+}
+
+/**
+ * @param {SubscriptionAccount[]|null|undefined} accounts
+ * @returns {DuplicateMergeSuggestion[]}
+ */
+export function duplicateMergeSuggestions(accounts) {
+  const list = Array.isArray(accounts) ? accounts : [];
+  /** @type {Map<number, SubscriptionAccount>} */
+  const byId = new Map();
+  for (const acc of list) {
+    if (acc && acc.id != null && acc.suspended !== true) byId.set(acc.id, acc);
+  }
+  /** @type {DuplicateMergeSuggestion[]} */
+  const out = [];
+  for (const acc of list) {
+    if (!acc || acc.id == null || acc.suspended === true || !acc.attach_suggestion) continue;
+    const targetId = acc.attach_suggestion.target_id;
+    const target = byId.get(targetId);
+    if (!target || target.id === acc.id || target.provider !== acc.provider) continue;
+    out.push({
+      source: acc,
+      target,
+      sourceLabel: suggestionAccountLabel(acc, list),
+      targetLabel: suggestionAccountLabel(target, list),
+      windowLabel: formatMatchedWindow(acc.attach_suggestion.matched_scope, acc.attach_suggestion.matched_window),
+    });
+  }
+  return out;
+}
+
+/**
+ * @param {SubscriptionAccount|null|undefined} c
+ * @param {SubscriptionAccount[]|null|undefined} all
+ * @returns {{source: SubscriptionAccount, target: SubscriptionAccount, otherLabel: string, windowLabel: string, isSource: boolean}|null}
+ */
+export function drawerMergeSuggestion(c, all) {
+  if (!c || c.id == null) return null;
+  const suggestions = duplicateMergeSuggestions(all);
+  for (const s of suggestions) {
+    if (s.source.id === c.id) {
+      return { source: s.source, target: s.target, otherLabel: s.targetLabel, windowLabel: s.windowLabel, isSource: true };
+    }
+    if (s.target.id === c.id) {
+      return { source: s.source, target: s.target, otherLabel: s.sourceLabel, windowLabel: s.windowLabel, isSource: false };
+    }
+  }
+  return null;
 }

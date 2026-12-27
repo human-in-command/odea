@@ -60,6 +60,12 @@ type ToolAccountMachineEntry struct {
 	Attached  bool             `json:"attached"`
 }
 
+type OverviewAttachSuggestion struct {
+	TargetID      int64  `json:"target_id"`
+	MatchedScope  string `json:"matched_scope"`
+	MatchedWindow string `json:"matched_window"`
+}
+
 // OverviewToolAccount is one tool account entry in GET /api/v3/machines.
 type OverviewToolAccount struct {
 	ID                    int64                      `json:"id"`
@@ -89,6 +95,7 @@ type OverviewToolAccount struct {
 	Attached              []OverviewAlias            `json:"attached"`
 	Quotas                []OverviewQuota            `json:"quotas"`
 	Declaration           map[string]json.RawMessage `json:"declaration"`
+	AttachSuggestion      *OverviewAttachSuggestion  `json:"attach_suggestion,omitempty"`
 }
 
 // MachineWakeup describes the wakeup status of a session in GET /api/v3/machines.

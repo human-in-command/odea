@@ -94,6 +94,7 @@ import {
   accountIconKey,
   accountPlanSubtitle,
   accountPrimaryQuota,
+  drawerMergeSuggestion,
 } from './subscriptions-view-pure.js';
 
 /** @type {Record<string, string>} */
@@ -201,6 +202,21 @@ function attachment(c, all, onReload) {
   const msg = h('div', { class: 'inv-msg', role: 'status' });
   /** @type {HTMLElement[]} */
   const blocks = [];
+  const dup = drawerMergeSuggestion(c, all);
+  if (dup && dup.source.id != null && dup.target.id != null) {
+    const sourceId = dup.source.id;
+    const targetId = dup.target.id;
+    const b = h('button', {
+      class: 'btn small sp-dup-btn',
+      type: 'button',
+      text: tp(dup.isSource ? 'abonnements.dup_drawer_merge_into' : 'abonnements.dup_drawer_absorb', { other: dup.otherLabel }),
+    });
+    b.addEventListener('click', () => action([b], msg, () =>
+      /** @type {Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/attach'>>} */ (api('POST', `/api/v3/ui/tool-accounts/${sourceId}/attach`, { to: targetId })), onReload));
+    blocks.push(h('div', { class: 'sp-dup-inline' },
+      h('span', { text: tp('abonnements.dup_drawer_note', { other: dup.otherLabel, window: dup.windowLabel }) }),
+      b));
+  }
   for (const r of c.attached || []) {
     const b = h('button', { class: 'btn small', type: 'button', text: tp('machines.detach') });
     b.addEventListener('click', () => action([b], msg, () =>
@@ -208,14 +224,16 @@ function attachment(c, all, onReload) {
     blocks.push(h('div', { class: 'agent-meta cpt-attach' },
       h('span', { text: tp('machines.account_linked_here', { machine: r.machine, par: r.set_by, quand: when(r.set_at) }) }), b));
   }
-  const others = c.local_to ? all.filter((x) => x.id !== c.id && x.provider === c.provider) : [];
+  const others = all
+    .filter((x) => x.id !== c.id && x.provider === c.provider)
+    .sort((a, b) => Number(!!b.stable_identifier) - Number(!!a.stable_identifier));
   if (others.length) {
     const id = `ratt-${c.id}`;
     const sel = h('select', { id, class: 'cpt-sel' },
       others.map((x) => h('option', { value: String(x.id), text: accountName(x) })));
     const b = h('button', { class: 'btn small', type: 'button', text: tp('machines.link') });
     b.addEventListener('click', () => action([b, sel], msg, () =>
-      api('POST', `/api/v3/ui/tool-accounts/${c.id}/attach`, { to: Number(sel.value) }), onReload));
+      /** @type {Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/attach'>>} */ (api('POST', `/api/v3/ui/tool-accounts/${c.id}/attach`, { to: Number(sel.value) })), onReload));
     blocks.push(h('div', { class: 'cpt-attach' },
       h('label', { for: id, class: 'agent-meta', text: tp('machines.same_account_as') }), sel, b));
   }

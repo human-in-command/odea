@@ -8,6 +8,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	orchestrationports "odea/server/internal/ports/orchestration"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // TestMergeDefaultAccount folds a default account into the identified one:
@@ -90,5 +91,64 @@ func TestMergeDefaultAccount(t *testing.T) {
 	got, err = repo.UpsertToolAccount(ctx, domain.ToolAccount{OwnerUserID: userID, Provider: "xai", Label: "xai", Type: "subscription", Key: "xai:default"})
 	if err != nil || got.ID == target || got.ID == other {
 		t.Fatalf("with two identified accounts a keyless report must not go to either: (%+v, %v)", got, err)
+	}
+}
+
+func TestAttachAndDetachToolAccountAliasFoldsAndRestores(t *testing.T) {
+	pool, _ := startTestPostgres(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	var userID, srcID, dstID int64
+	if err := pool.QueryRow(ctx, `INSERT INTO users (login, display_name, email) VALUES ('attach-owner', 'Attach Owner', 'attach@example.test') RETURNING id`).Scan(&userID); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	now := time.Now().UTC()
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO tool_accounts (owner_user_id, provider, label, type, key, capabilities)
+		VALUES ($1, 'google', 'Google (Antigravity)', 'subscription', 'google:antigravity:11111111-1111-1111-1111-111111111111', '{"machines":{"machine-a":{"tools":["gemini"],"state":"detected"}}}')
+		RETURNING id
+	`, userID).Scan(&srcID); err != nil {
+		t.Fatalf("seed src: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO tool_accounts (owner_user_id, provider, label, type, key, capabilities)
+		VALUES ($1, 'google', 'Google (Antigravity)', 'subscription', 'google:antigravity:22222222-2222-2222-2222-222222222222', '{"machines":{"machine-b":{"tools":["gemini"],"state":"confirmed"}}}')
+		RETURNING id
+	`, userID).Scan(&dstID); err != nil {
+		t.Fatalf("seed dst: %v", err)
+	}
+	const chainedKey = "google:antigravity:00000000-0000-0000-0000-000000000000"
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO tool_account_aliases (owner_user_id, key, tool_account_id, machine, set_at, set_by_user, origin)
+		VALUES ($1, $2, $3, 'machine-c', $4, 'operator', 'user')
+	`, userID, chainedKey, srcID, now); err != nil {
+		t.Fatalf("seed chained alias: %v", err)
+	}
+	uiRepo := postgres.NewUIRepo(pool)
+	mach, err := uiRepo.AttachToolAccountAlias(ctx, uiports.AttachToolAccountParams{
+		OwnerUserID:     userID,
+		SourceAccountID: srcID,
+		SourceKey:       "google:antigravity:11111111-1111-1111-1111-111111111111",
+		TargetAccountID: dstID,
+		SetAt:           now,
+		SetByUser:       "operator",
+	})
+	if err != nil || mach != "machine-a" {
+		t.Fatalf("AttachToolAccountAlias = (%q, %v), want machine-a", mach, err)
+	}
+	var srcCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM tool_accounts WHERE id = $1`, srcID).Scan(&srcCount); err != nil || srcCount != 0 {
+		t.Fatalf("source account must be folded away, count=%d err=%v", srcCount, err)
+	}
+	var chainedTarget int64
+	if err := pool.QueryRow(ctx, `SELECT tool_account_id FROM tool_account_aliases WHERE owner_user_id = $1 AND key = $2`,
+		userID, chainedKey).Scan(&chainedTarget); err != nil || chainedTarget != dstID {
+		t.Fatalf("chained alias must repoint to dstID (%d), got (%d, %v)", dstID, chainedTarget, err)
+	}
+	if err := uiRepo.DetachToolAccountAlias(ctx, userID, dstID, "machine-a"); err != nil {
+		t.Fatalf("DetachToolAccountAlias: %v", err)
 	}
 }
