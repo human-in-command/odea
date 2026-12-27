@@ -3,6 +3,7 @@ package ui
 import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 type deckViewCountsJSON struct {
@@ -64,5 +65,5 @@ type DeckInboxItemJSON struct {
 	ContextProjects      *[]string                      `json:"context_projects,omitempty"`
 	ColorHex             string                         `json:"color_hex,omitempty"`
 	ColorSlot            *int                           `json:"color_slot,omitempty"`
-	Reader               *DeckReaderJSON                `json:"reader,omitempty"`
+	Reader               *apiv3.DeckReaderSummary       `json:"reader,omitempty"`
 }

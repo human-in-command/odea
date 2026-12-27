@@ -122,31 +122,38 @@ func (h *Handler) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleSetBlockStatus(w http.ResponseWriter, r *http.Request) {
+	if changed, _, ok := h.setBlockStatus(w, r); ok {
+		httpx.WriteJSON(w, http.StatusOK, changed)
+	}
+}
+
+func (h *Handler) setBlockStatus(w http.ResponseWriter, r *http.Request) (blockChangedResponse, deckGesture, bool) {
+	var none blockChangedResponse
 	actor, _ := httpx.ActorFromContext(r.Context())
 	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	blockID, err := httpx.ParsePositiveID(r.PathValue("block_id"), "block_id")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	var body blockStatusBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	// Read before the write: a failed read refuses it, with nothing done.
 	reviewing, err := h.isHumanReviewingHumanDeck(r.Context(), actor, threadID, blockID)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	round, ok := h.readerRound(w, r)
 	if !ok {
-		return
+		return none, deckGesture{}, false
 	}
 	blk, err := h.deps.Content.SetBlockStatus(r.Context(), actor, threadID, blockID, contentapp.SetBlockStatusInput{
 		Status:  body.Status,
@@ -155,7 +162,7 @@ func (h *Handler) handleSetBlockStatus(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	statusLabel := ""
 	if blk.Status != nil {
@@ -167,7 +174,8 @@ func (h *Handler) handleSetBlockStatus(w http.ResponseWriter, r *http.Request) {
 			return domain.LineBlockStatus(who, bid, statusLabel, threadID, subject)
 		})
 	}
-	httpx.WriteJSON(w, http.StatusOK, blockChangedResponse{Block: BlockToJSON(blk), Woken: woken})
+	gesture := deckGesture{threadID: threadID, deckID: blk.DeckID, round: round}
+	return blockChangedResponse{Block: BlockToJSON(blk), Woken: woken}, gesture, true
 }
 
 func (h *Handler) loadBlockJSON(ctx context.Context, actor domain.Actor, threadID, blockID int64) (BlockResponse, error) {

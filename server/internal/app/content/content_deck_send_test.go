@@ -132,3 +132,36 @@ func TestSendDeckFeedbackPostsOnlyNews(t *testing.T) {
 		}
 	}
 }
+
+func TestDeckUnsentIsFalseWhereASendCannotPost(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	for name, tc := range map[string]struct {
+		state      string
+		unanswered bool
+		archived   bool
+		want       bool
+	}{
+		"never answered":            {state: "open", unanswered: true, want: true},
+		"answered, nothing changed": {state: "open"},
+		"closed thread":             {state: "closed", unanswered: true},
+		"archived deck":             {state: "open", unanswered: true, archived: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			deck := domain.Deck{ID: 5, ThreadID: 1, IsOrigin: true, State: "ready", Round: 1, Audience: "human"}
+			if tc.archived {
+				deck.ArchivedAt = &now
+			}
+			clk := ports.NewFakeClock(now)
+			svc, reads := newSendService(&deckReviewStubTx{}, &deckReviewStubRepo{}, deck, clk)
+			reads.unanswered = tc.unanswered
+			reads.sends = []domain.DeckSend{{Round: 1, At: now}}
+			send := stubSend(1, domain.DocumentEvent{}, nil)
+			send.Thread.State = tc.state
+			unsent, earlier, err := svc.DeckUnsent(context.Background(), send)
+			if err != nil || unsent != tc.want || earlier != nil {
+				t.Fatalf("unsent %t, earlier %v, err %v, want %t", unsent, earlier, err, tc.want)
+			}
+		})
+	}
+}

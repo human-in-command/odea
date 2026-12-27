@@ -19,6 +19,7 @@ func completeCallbacks() Deps {
 		PublishThreadMessageWakeup: func(context.Context, int64, int64, string) {},
 		WakeHibernatedThread:       func(context.Context, int64) {},
 		ListGuestMessageMeta:       func(context.Context, []int64) ([]GuestMessageMetaRow, error) { return nil, nil },
+		LoadDeckReaders:            func(context.Context, int64, []int64) (map[int64]domain.DeckReader, error) { return nil, nil },
 	}
 }
 

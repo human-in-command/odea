@@ -1036,8 +1036,23 @@ export interface Apiv3DeckListResponse {
 /** Go: odea/shared/apiv3.DeckNature */
 export type Apiv3DeckNature = 'decide' | 'read';
 
+/** Go: odea/shared/apiv3.DeckReaderDetail */
+export interface Apiv3DeckReaderDetail {
+  state: Apiv3DeckReaderState;
+  remaining: number;
+  unread: boolean;
+  unsent: boolean;
+}
+
 /** Go: odea/shared/apiv3.DeckReaderState */
 export type Apiv3DeckReaderState = 'answered' | 'filed' | 'to_answer' | 'to_read';
+
+/** Go: odea/shared/apiv3.DeckReaderSummary */
+export interface Apiv3DeckReaderSummary {
+  state: Apiv3DeckReaderState;
+  remaining: number;
+  unread: boolean;
+}
 
 /** Go: odea/shared/apiv3.DeckReadyResponse */
 export interface Apiv3DeckReadyResponse {
@@ -4018,6 +4033,7 @@ export interface Apiv3UIDeckDetailResponse {
   pending_remarks: number;
   origin_answerable?: boolean;
   version_view?: Apiv3DeckVersionView;
+  reader?: Apiv3DeckReaderDetail;
 }
 
 /** Go: odea/shared/apiv3.UnmergeResponse */
@@ -5244,6 +5260,7 @@ export interface ContentDeckFeedbackActionResponse {
   comment: DomainDeckFeedbackComment;
   document_id: number;
   message_id: number | null;
+  reader?: Apiv3DeckReaderDetail;
   resuming: boolean;
   state: DomainDeckFeedbackState;
   thread_id: number;
@@ -5278,6 +5295,7 @@ export interface ContentDeckRemarkListResponse {
 /** Go: odea/server/internal/adapters/httpapi/content.deckVerdictsResponse */
 export interface ContentDeckVerdictsResponse {
   blocks: Apiv3BlockResponse[] | null;
+  reader?: Apiv3DeckReaderDetail;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.destroyHumanSecretResponse */
@@ -5542,6 +5560,89 @@ export interface ContentRevealHumanSecretResponse {
   revealed_at: string;
   thread_id: number;
   value: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.uiBlockChangedResponse */
+export interface ContentUiBlockChangedResponse {
+  block: Apiv3BlockResponse;
+  woken: string[] | null;
+  reader?: Apiv3DeckReaderDetail;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.uiBlockRemarkCreatedResponse */
+export interface ContentUiBlockRemarkCreatedResponse {
+  anchor_resumed?: boolean;
+  block_id: number;
+  remark: Apiv3RemarkResponse;
+  replies_to?: number;
+  woken: string[] | null;
+  reader?: Apiv3DeckReaderDetail;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.uiDeckListItemResponse */
+export interface ContentUiDeckListItemResponse {
+  answered?: boolean;
+  id: number;
+  thread_id: number;
+  origin_thread_id: number;
+  origin_thread_subject: string;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  origin_has_active_gateway: boolean;
+  attached_threads: Apiv3DeckThreadLinkResponse[] | null;
+  attached_count: number;
+  title: string;
+  nature: Apiv3DeckNature;
+  choices: Apiv3DeckChoice[] | null;
+  laid_out: boolean;
+  audience: Apiv3DocumentAudience;
+  question: string | null;
+  turn: Apiv3DeckTurn;
+  state: Apiv3DeckState;
+  round: number;
+  ready_at: string | null;
+  reviewed_at: string | null;
+  legacy_document_id: number | null;
+  owner: Apiv3ActorIdentity;
+  created_at: string;
+  archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  block_count: number;
+  blocks?: Apiv3BlockResponse[];
+  rounds?: Apiv3DeckRoundResponse[];
+  audience_human: string | null;
+  modified_at: string;
+  remarks: number;
+  to_review: number;
+  version_max: number;
+  human_state: Apiv3DocumentHumanState;
+  preview_attachment_ids: number[] | null;
+  excerpt: string;
+  has_images: boolean;
+  has_text: boolean;
+  has_files: boolean;
+  reader?: Apiv3DeckReaderSummary;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.uiDeckListResponse */
+export interface ContentUiDeckListResponse {
+  items: ContentUiDeckListItemResponse[] | null;
+  total: number;
+  has_more: boolean;
+  next_cursor: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.uiGlobalRemarkCreatedResponse */
+export interface ContentUiGlobalRemarkCreatedResponse {
+  document_id: number;
+  remark: ContentGlobalRemarkResponse;
+  woken: string[] | null;
+  reader?: Apiv3DeckReaderDetail;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.DeckNewsJSON */
@@ -8711,7 +8812,7 @@ export interface UiDeckInboxItemJSON {
   context_projects?: string[];
   color_hex?: string;
   color_slot?: number;
-  reader?: UiDeckReaderJSON;
+  reader?: Apiv3DeckReaderSummary;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.DeckInboxPageJSON */
@@ -8722,13 +8823,6 @@ export interface UiDeckInboxPageJSON {
   next_cursor: string | null;
   unread?: Apiv3UnreadPart[];
   counts: UiDeckViewCountsJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/ui.DeckReaderJSON */
-export interface UiDeckReaderJSON {
-  state: Apiv3DeckReaderState;
-  remaining: number;
-  unread: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.DeckThreadResponse */
@@ -11097,7 +11191,7 @@ export interface Routes {
   'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions': Apiv3BlockVersionsResponse;
   'GET /api/v3/ui/threads/{thread_id}/candidates': SessionCandidatesResponse;
   'GET /api/v3/ui/threads/{thread_id}/decisions': Apiv3ThreadDecisionListResponse;
-  'GET /api/v3/ui/threads/{thread_id}/decks': Apiv3DeckListResponse;
+  'GET /api/v3/ui/threads/{thread_id}/decks': ContentUiDeckListResponse;
   'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}': Apiv3UIDeckDetailResponse;
   'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks': ContentDeckRemarkListResponse;
   'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads': Apiv3DeckThreadsResponse;
@@ -11335,10 +11429,10 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockEditedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockEditedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks': Apiv3BlockRemarkCreatedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks': ContentUiBlockRemarkCreatedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockEditedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status': Apiv3BlockChangedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict': Apiv3BlockChangedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status': ContentUiBlockChangedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict': ContentUiBlockChangedResponse;
   'POST /api/v3/ui/threads/{thread_id}/close': Apiv3Thread;
   'POST /api/v3/ui/threads/{thread_id}/decisions': Apiv3DecisionCreatedResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive': Apiv3DeckLifecycleResponse;
@@ -11349,7 +11443,7 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files': Apiv3DeckFileResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin': Apiv3DeckResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready': Apiv3DeckReadyResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks': ContentGlobalRemarkCreatedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks': ContentUiGlobalRemarkCreatedResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore': Apiv3DeckResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections': Apiv3BlockResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin': Apiv3DeckResponse;

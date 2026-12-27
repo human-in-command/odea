@@ -13648,7 +13648,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3BlockRemarkCreatedResponse'
+                $ref: '#/components/schemas/ContentUiBlockRemarkCreatedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -13723,7 +13723,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3BlockChangedResponse'
+                $ref: '#/components/schemas/ContentUiBlockChangedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -13755,7 +13755,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3BlockChangedResponse'
+                $ref: '#/components/schemas/ContentUiBlockChangedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -13922,7 +13922,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3DeckListResponse'
+                $ref: '#/components/schemas/ContentUiDeckListResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14421,7 +14421,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ContentGlobalRemarkCreatedResponse'
+                $ref: '#/components/schemas/ContentUiGlobalRemarkCreatedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -24623,6 +24623,45 @@ components:
             - 'null'
         total:
           type: integer
+    Apiv3DeckReaderDetail:
+      type: object
+      required:
+        - remaining
+        - state
+        - unread
+        - unsent
+      properties:
+        remaining:
+          type: integer
+        state:
+          type: string
+          enum:
+            - answered
+            - filed
+            - to_answer
+            - to_read
+        unread:
+          type: boolean
+        unsent:
+          type: boolean
+    Apiv3DeckReaderSummary:
+      type: object
+      required:
+        - remaining
+        - state
+        - unread
+      properties:
+        remaining:
+          type: integer
+        state:
+          type: string
+          enum:
+            - answered
+            - filed
+            - to_answer
+            - to_read
+        unread:
+          type: boolean
     Apiv3DeckReadyResponse:
       type: object
       required:
@@ -32812,6 +32851,8 @@ components:
           type:
             - string
             - 'null'
+        reader:
+          $ref: '#/components/schemas/Apiv3DeckReaderDetail'
         ready_at:
           type:
             - string
@@ -36396,6 +36437,8 @@ components:
           type:
             - integer
             - 'null'
+        reader:
+          $ref: '#/components/schemas/Apiv3DeckReaderDetail'
         resuming:
           type: boolean
         state:
@@ -36504,6 +36547,8 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3BlockResponse'
+        reader:
+          $ref: '#/components/schemas/Apiv3DeckReaderDetail'
     ContentDestroyHumanSecretResponse:
       description: destroyHumanSecretResponse is returned when destroying a human secret. All fields are always present.
       type: object
@@ -37248,6 +37293,278 @@ components:
           type: integer
         value:
           type: string
+    ContentUiBlockChangedResponse:
+      type: object
+      required:
+        - block
+        - woken
+      properties:
+        block:
+          $ref: '#/components/schemas/Apiv3BlockResponse'
+        reader:
+          $ref: '#/components/schemas/Apiv3DeckReaderDetail'
+        woken:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+    ContentUiBlockRemarkCreatedResponse:
+      type: object
+      required:
+        - block_id
+        - remark
+        - woken
+      properties:
+        anchor_resumed:
+          type: boolean
+        block_id:
+          type: integer
+        reader:
+          $ref: '#/components/schemas/Apiv3DeckReaderDetail'
+        remark:
+          $ref: '#/components/schemas/Apiv3RemarkResponse'
+        replies_to:
+          type: integer
+        woken:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+    ContentUiDeckListItemResponse:
+      type: object
+      required:
+        - access_mode
+        - archived
+        - archived_at
+        - archived_by
+        - attached_count
+        - attached_threads
+        - audience
+        - audience_human
+        - block_count
+        - choices
+        - created_at
+        - effective_access_mode
+        - excerpt
+        - has_files
+        - has_images
+        - has_text
+        - human_state
+        - id
+        - is_origin
+        - laid_out
+        - legacy_document_id
+        - modified_at
+        - nature
+        - origin_has_active_gateway
+        - origin_thread_id
+        - origin_thread_subject
+        - owner
+        - pinned
+        - pinned_at
+        - pinned_by
+        - preview_attachment_ids
+        - question
+        - ready_at
+        - remarks
+        - reviewed_at
+        - round
+        - state
+        - thread_id
+        - title
+        - to_review
+        - turn
+        - version_max
+      properties:
+        access_mode:
+          type: string
+          enum:
+            - edit
+            - read
+        answered:
+          type: boolean
+        archived:
+          type: boolean
+        archived_at:
+          type:
+            - string
+            - 'null'
+        archived_by:
+          type:
+            - string
+            - 'null'
+        attached_count:
+          type: integer
+        attached_threads:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3DeckThreadLinkResponse'
+        audience:
+          type: string
+          enum:
+            - agents
+            - human
+        audience_human:
+          type:
+            - string
+            - 'null'
+        block_count:
+          type: integer
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3BlockResponse'
+        choices:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3DeckChoice'
+        created_at:
+          type: string
+        effective_access_mode:
+          type: string
+          enum:
+            - edit
+            - read
+        excerpt:
+          type: string
+        has_files:
+          type: boolean
+        has_images:
+          type: boolean
+        has_text:
+          type: boolean
+        human_state:
+          $ref: '#/components/schemas/Apiv3DocumentHumanState'
+        id:
+          type: integer
+        is_origin:
+          type: boolean
+        laid_out:
+          type: boolean
+        legacy_document_id:
+          type:
+            - integer
+            - 'null'
+        modified_at:
+          type: string
+        nature:
+          type: string
+          enum:
+            - decide
+            - read
+        origin_has_active_gateway:
+          type: boolean
+        origin_thread_id:
+          type: integer
+        origin_thread_subject:
+          type: string
+        owner:
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
+        pinned:
+          type: boolean
+        pinned_at:
+          type:
+            - string
+            - 'null'
+        pinned_by:
+          type:
+            - string
+            - 'null'
+        preview_attachment_ids:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        question:
+          type:
+            - string
+            - 'null'
+        reader:
+          $ref: '#/components/schemas/Apiv3DeckReaderSummary'
+        ready_at:
+          type:
+            - string
+            - 'null'
+        remarks:
+          type: integer
+        reviewed_at:
+          type:
+            - string
+            - 'null'
+        round:
+          type: integer
+        rounds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3DeckRoundResponse'
+        state:
+          type: string
+          enum:
+            - draft
+            - ready
+            - reviewed
+        thread_id:
+          type: integer
+        title:
+          type: string
+        to_review:
+          type: integer
+        turn:
+          type: string
+          enum:
+            - agent
+            - human
+            - none
+        version_max:
+          type: integer
+    ContentUiDeckListResponse:
+      type: object
+      required:
+        - has_more
+        - items
+        - next_cursor
+        - total
+      properties:
+        has_more:
+          type: boolean
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ContentUiDeckListItemResponse'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+        total:
+          type: integer
+    ContentUiGlobalRemarkCreatedResponse:
+      type: object
+      required:
+        - document_id
+        - remark
+        - woken
+      properties:
+        document_id:
+          type: integer
+        reader:
+          $ref: '#/components/schemas/Apiv3DeckReaderDetail'
+        remark:
+          $ref: '#/components/schemas/ContentGlobalRemarkResponse'
+        woken:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
     DeckNewsJSON:
       description: DeckNewsJSON summarizes unread deck changes for the documents inbox.
       type: object
@@ -45099,7 +45416,7 @@ components:
             - string
             - 'null'
         reader:
-          $ref: '#/components/schemas/UiDeckReaderJSON'
+          $ref: '#/components/schemas/Apiv3DeckReaderSummary'
         ready_at:
           type:
             - string
@@ -45217,24 +45534,6 @@ components:
               - thread_subjects
               - token_activity
               - tool_accounts
-    UiDeckReaderJSON:
-      type: object
-      required:
-        - remaining
-        - state
-        - unread
-      properties:
-        remaining:
-          type: integer
-        state:
-          type: string
-          enum:
-            - answered
-            - filed
-            - to_answer
-            - to_read
-        unread:
-          type: boolean
     UiDeckThreadResponse:
       description: DeckThreadResponse is the visible thread chosen for a unified document.
       type: object

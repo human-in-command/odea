@@ -349,8 +349,9 @@ type DeckDetailResponse struct {
 
 type UIDeckDetailResponse struct {
 	DeckDetailResponse
-	OriginAnswerable bool             `json:"origin_answerable,omitempty"`
-	VersionView      *DeckVersionView `json:"version_view,omitempty"`
+	OriginAnswerable bool              `json:"origin_answerable,omitempty"`
+	VersionView      *DeckVersionView  `json:"version_view,omitempty"`
+	Reader           *DeckReaderDetail `json:"reader,omitempty"`
 }
 
 type DeckVersionView struct {

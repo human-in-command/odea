@@ -113,7 +113,9 @@ func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 		h.deps.WakeHibernatedThread(r.Context(), threadID)
 	}
 	comment := string(domain.DeckFeedbackCommentOf(read))
-	httpx.WriteJSON(w, http.StatusOK, deckFeedbackActionToJSON(action, deckID, threadID, messageID, comment, woken))
+	out := deckFeedbackActionToJSON(action, deckID, threadID, messageID, comment, woken)
+	out.Reader = h.deckReader(r.Context(), actor, deckGesture{threadID: threadID, deckID: deckID})
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 // closedRound returns the round a feedback or a review exit on the deck closes.
@@ -176,6 +178,7 @@ type deckFeedbackActionResponse struct {
 	Comment     domain.DeckFeedbackComment `json:"comment"`
 	DocumentID  int64                      `json:"document_id"`
 	MessageID   *int64                     `json:"message_id"`
+	Reader      *apiv3.DeckReaderDetail    `json:"reader,omitempty"`
 	Resuming    bool                       `json:"resuming"`
 	State       domain.DeckFeedbackState   `json:"state"`
 	ThreadID    int64                      `json:"thread_id"`

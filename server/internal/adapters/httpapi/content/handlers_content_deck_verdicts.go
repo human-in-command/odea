@@ -11,7 +11,8 @@ import (
 
 // deckVerdictsResponse lists the blocks a grouped call decided, in the order sent.
 type deckVerdictsResponse struct {
-	Blocks []BlockResponse `json:"blocks"`
+	Blocks []BlockResponse         `json:"blocks"`
+	Reader *apiv3.DeckReaderDetail `json:"reader,omitempty"`
 }
 
 // handleUIDeckVerdicts sets the human's verdicts on several panels of a deck, all or
@@ -58,5 +59,6 @@ func (h *Handler) handleUIDeckVerdicts(w http.ResponseWriter, r *http.Request) {
 	for i, b := range blocks {
 		out.Blocks[i] = BlockToJSON(b)
 	}
+	out.Reader = h.deckReader(r.Context(), actor, deckGesture{threadID: threadID, deckID: deckID, round: round})
 	httpx.WriteJSON(w, http.StatusOK, out)
 }

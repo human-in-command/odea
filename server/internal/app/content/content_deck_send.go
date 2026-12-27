@@ -33,19 +33,16 @@ func (s *Service) SendDeckFeedback(ctx context.Context, userID int64, send DeckF
 			return err
 		}
 		now := s.clock.Now().UTC()
-		read, remarks, news, err := s.unsentDeckAnswer(txCtx, send)
+		reading, err := s.readDeckSend(txCtx, send, &version)
 		if err != nil {
 			return err
 		}
-		deck = read
-		mode := domain.EffectiveDeckAccessMode(deck.IsOrigin, deck.AccessMode, deck.OriginHasActiveGateway)
-		standing := answerAt(version, send.Thread.ID, deck)
-		posts, err := s.deckSendPosts(txCtx, deck.ID, news, standing.moves && mode != domain.DeckAccessModeRead)
-		if err != nil || !posts {
-			return err
+		deck = reading.deck
+		if !reading.posts {
+			return nil
 		}
-		content, eventData := send.Compose(deck, remarks, mode)
-		id, err := s.postDeckFeedback(txCtx, userID, send, deck.ID, mode, standing, content, eventData, now)
+		content, eventData := send.Compose(deck, reading.remarks, reading.mode)
+		id, err := s.postDeckFeedback(txCtx, userID, send, deck.ID, reading.mode, reading.standing, content, eventData, now)
 		messageID = &id
 		return err
 	})
@@ -53,6 +50,47 @@ func (s *Service) SendDeckFeedback(ctx context.Context, userID int64, send DeckF
 		return domain.Deck{}, nil, err
 	}
 	return deck, messageID, nil
+}
+
+type deckSendReading struct {
+	deck     domain.Deck
+	latest   domain.Deck
+	remarks  []domain.BlockRemark
+	posts    bool
+	mode     string
+	standing answeredVersion
+}
+
+func (s *Service) readDeckSend(ctx context.Context, send DeckFeedbackSend, locked *contentports.DeckVersion) (deckSendReading, error) {
+	latest, deck, remarks, news, err := s.unsentDeckAnswer(ctx, send)
+	if err != nil {
+		return deckSendReading{}, err
+	}
+	version := contentports.DeckVersion{State: domain.DeckState(latest.State), Round: latest.Round}
+	if locked != nil {
+		version = *locked
+	}
+	mode := domain.EffectiveDeckAccessMode(deck.IsOrigin, deck.AccessMode, deck.OriginHasActiveGateway)
+	standing := answerAt(version, send.Thread.ID, deck)
+	posts, err := s.deckSendPosts(ctx, deck.ID, news, standing.moves && mode != domain.DeckAccessModeRead)
+	if err != nil {
+		return deckSendReading{}, err
+	}
+	return deckSendReading{deck: deck, latest: latest, remarks: remarks, posts: posts, mode: mode, standing: standing}, nil
+}
+
+// DeckUnsent says whether a send of the version named would post, by the check the send
+// itself makes, and returns that version when it is earlier than the last delivered one.
+func (s *Service) DeckUnsent(ctx context.Context, send DeckFeedbackSend) (bool, *domain.Deck, error) {
+	reading, err := s.readDeckSend(ctx, send, nil)
+	if err != nil {
+		return false, nil, err
+	}
+	unsent := reading.posts && send.Thread.State == string(domain.ThreadStateOpen) && reading.latest.ArchivedAt == nil
+	if reading.deck.Round >= domain.ReaderRound(reading.latest.State, reading.latest.Round, nil) {
+		return unsent, nil, nil
+	}
+	return unsent, &reading.deck, nil
 }
 
 func (s *Service) deckSendPosts(ctx context.Context, deckID int64, news, canRecord bool) (bool, error) {
@@ -91,27 +129,27 @@ func (s *Service) postDeckFeedback(
 	return s.stores.DeckReviews.InsertDeckSystemMessage(ctx, send.Thread, send.HumanAgentID, standing.noted(content), event, rawEventData, now)
 }
 
-func (s *Service) unsentDeckAnswer(ctx context.Context, send DeckFeedbackSend) (domain.Deck, []domain.BlockRemark, bool, error) {
-	deck, err := s.GetDeck(ctx, send.Actor, send.Thread.ID, send.DeckID, false)
+func (s *Service) unsentDeckAnswer(ctx context.Context, send DeckFeedbackSend) (domain.Deck, domain.Deck, []domain.BlockRemark, bool, error) {
+	latest, err := s.GetDeck(ctx, send.Actor, send.Thread.ID, send.DeckID, false)
 	if err != nil {
-		return domain.Deck{}, nil, false, err
+		return domain.Deck{}, domain.Deck{}, nil, false, err
 	}
-	deck, err = s.DeckOnScreen(ctx, send.Actor, send.Thread.ID, deck, send.Round)
+	deck, err := s.DeckOnScreen(ctx, send.Actor, send.Thread.ID, latest, send.Round)
 	if err != nil {
-		return domain.Deck{}, nil, false, err
+		return domain.Deck{}, domain.Deck{}, nil, false, err
 	}
 	humanIDs := s.LoadOperatorHumanAgentIDs(ctx, send.Actor.UserID, send.HumanAgentID)
 	remarks, news, err := s.DeckExit(ctx, send.Actor, deck, send.Thread.ID, humanIDs)
 	if err != nil {
-		return domain.Deck{}, nil, false, err
+		return domain.Deck{}, domain.Deck{}, nil, false, err
 	}
 	if send.SinceRemarkID != nil {
 		remarks, err = s.LoadOpenHumanDeckRemarks(ctx, deck.ID, send.Thread.ID, humanIDs, send.SinceRemarkID)
 		if err != nil {
-			return domain.Deck{}, nil, false, err
+			return domain.Deck{}, domain.Deck{}, nil, false, err
 		}
 	}
-	return deck, remarks, news, nil
+	return latest, deck, remarks, news, nil
 }
 
 // lockDeckThenClock: a send holding the lock must not count a gesture it never read.

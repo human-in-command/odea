@@ -96,21 +96,28 @@ func (h *Handler) loadDeckRemarkPage(ctx context.Context, actor domain.Actor, th
 }
 
 func (h *Handler) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
+	if created, _, ok := h.addDeckRemark(w, r); ok {
+		httpx.WriteJSON(w, http.StatusCreated, created)
+	}
+}
+
+func (h *Handler) addDeckRemark(w http.ResponseWriter, r *http.Request) (globalRemarkCreatedResponse, deckGesture, bool) {
+	var none globalRemarkCreatedResponse
 	actor, _ := httpx.ActorFromContext(r.Context())
 	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	var body deckRemarkBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	text := strings.TrimSpace(body.Body)
 	if text == "" {
@@ -118,17 +125,17 @@ func (h *Handler) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
 	}
 	if text == "" || utf8.RuneCountInString(text) > domain.RemarkBodyMaxLen {
 		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Remark body must be 1..200,000 characters.", "Provide a non-empty remark body."))
-		return
+		return none, deckGesture{}, false
 	}
 	deck, err := h.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	deckID = deck.ID
 	if deck.ArchivedAt != nil {
 		httpx.WriteError(w, r, h.deps.Logger, domain.Conflict(apiv3.CodeDocumentArchived, "Cannot remark on an archived document.", "Restore the document first."))
-		return
+		return none, deckGesture{}, false
 	}
 	var (
 		byAgent   int64
@@ -139,7 +146,7 @@ func (h *Handler) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
 		agentID, _, err := h.deps.EnsureHumanAgent(r.Context(), actor)
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
-			return
+			return none, deckGesture{}, false
 		}
 		byAgent = agentID
 	case domain.ActorSession:
@@ -148,20 +155,20 @@ func (h *Handler) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
 		bySession = &sid
 	default:
 		httpx.WriteError(w, r, h.deps.Logger, domain.Forbidden(apiv3.CodeAccessDenied, "Only a session or human operator can post a deck remark.", "Authenticate with a session or UI cookie."))
-		return
+		return none, deckGesture{}, false
 	}
 
 	round, ok := h.readerRound(w, r)
 	if !ok {
-		return
+		return none, deckGesture{}, false
 	}
 	res, err := h.deps.Content.AddDeckGlobalRemark(r.Context(), deckID, threadID, text, byAgent, bySession, round)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	at := res.At.Format(time.RFC3339Nano)
-	httpx.WriteJSON(w, http.StatusCreated, globalRemarkCreatedResponse{
+	return globalRemarkCreatedResponse{
 		DocumentID: deckID,
 		Remark: globalRemarkResponse{
 			ID:        res.RemarkID,
@@ -173,7 +180,7 @@ func (h *Handler) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
 			CreatedAt: at,
 		},
 		Woken: h.warnDeckOwnerOfRemark(r.Context(), actor, threadID, deck),
-	})
+	}, deckGesture{threadID: threadID, deckID: deckID, round: round}, true
 }
 
 // warnDeckOwnerOfRemark wakes the deck's owner about a global remark and returns
@@ -194,21 +201,28 @@ func (h *Handler) warnDeckOwnerOfRemark(ctx context.Context, actor domain.Actor,
 }
 
 func (h *Handler) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
+	if created, _, ok := h.addBlockRemark(w, r); ok {
+		httpx.WriteJSON(w, http.StatusCreated, created)
+	}
+}
+
+func (h *Handler) addBlockRemark(w http.ResponseWriter, r *http.Request) (blockRemarkCreatedResponse, deckGesture, bool) {
+	var none blockRemarkCreatedResponse
 	actor, _ := httpx.ActorFromContext(r.Context())
 	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	blockID, err := httpx.ParsePositiveID(r.PathValue("block_id"), "block_id")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	var body blockRemarkBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	var anchorBytes []byte
 	if trimmed := bytes.TrimSpace(body.Anchor); len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
@@ -225,7 +239,7 @@ func (h *Handler) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 			"Omit 'anchor' when replying to an existing remark.",
 			apiv3.FieldProblem{Name: "reply_ref", Problem: "mutually exclusive with anchor"},
 		))
-		return
+		return none, deckGesture{}, false
 	}
 	anchorVersion := body.AnchorVersion
 	anchorResumed := false
@@ -236,11 +250,11 @@ func (h *Handler) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 	reviewing, err := h.isHumanReviewingHumanDeck(r.Context(), actor, threadID, blockID)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	round, ok := h.readerRound(w, r)
 	if !ok {
-		return
+		return none, deckGesture{}, false
 	}
 	rm, err := h.deps.Content.AddBlockRemark(r.Context(), actor, threadID, blockID, contentapp.AddBlockRemarkInput{
 		Body:          body.Body,
@@ -251,7 +265,7 @@ func (h *Handler) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		return none, deckGesture{}, false
 	}
 	woken := []string{}
 	if !reviewing {
@@ -264,7 +278,7 @@ func (h *Handler) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 		resp.RepliesTo = replyTo
 		resp.AnchorResumed = &anchorResumed
 	}
-	httpx.WriteJSON(w, http.StatusCreated, resp)
+	return resp, deckGesture{threadID: threadID, deckID: rm.DeckID, round: round}, true
 }
 
 func (h *Handler) HandleResolveRemark(w http.ResponseWriter, r *http.Request) {

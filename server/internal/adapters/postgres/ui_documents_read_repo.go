@@ -52,7 +52,7 @@ const handedDeckSQL = `NOT (COALESCE(NULLIF(d.state, ''), 'published') = 'draft'
 // they can come back, nor is an unanswered deck the person took out of them.
 func deckInboxScopeWhereParts(scope domain.DeckInboxScope) ([]string, error) {
 	switch scope {
-	case domain.DeckInboxScopeAll:
+	case domain.DeckInboxScopeAll, domain.DeckInboxScopeReader:
 		return nil, nil
 	case domain.DeckInboxScopeForYou:
 		return []string{
@@ -81,10 +81,9 @@ func deckThreadsStateSQL(oneThread bool) (columns, window string) {
 func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threadID *int64, onlyIDs []int64, scope domain.DeckInboxScope) ([]contentports.DeckInboxQueryRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	args := []any{userID}
-	whereParts := []string{
-		"t.state <> 'archived'",
-		handedDeckSQL,
-		visibleDeckThreadSQL,
+	whereParts := []string{visibleDeckThreadSQL}
+	if scope != domain.DeckInboxScopeReader {
+		whereParts = append(whereParts, "t.state <> 'archived'", handedDeckSQL)
 	}
 	scopeParts, err := deckInboxScopeWhereParts(scope)
 	if err != nil {

@@ -320,7 +320,7 @@ func (h *Handler) handleUITakeOutDocuments(w http.ResponseWriter, r *http.Reques
 	for _, it := range orderedKnown {
 		takeOutItems = append(takeOutItems, TakeOutDocumentItem{
 			DeckID: it.DeckRowID(),
-			State:  it.DeckStateValue(),
+			State:  it.takeOutState(resetToNew),
 		})
 	}
 	res, err := h.deps.ContentActions.TakeOutUIDocuments(r.Context(), actor.UserID, now, resetToNew, takeOutItems)

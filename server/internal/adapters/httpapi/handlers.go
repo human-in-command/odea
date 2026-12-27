@@ -439,6 +439,10 @@ func (rt *Router) ui() *uihttp.Handler {
 	return uihttp.NewHandler(rt.uiDeps())
 }
 
+func (rt *Router) loadDeckReaders(ctx context.Context, userID int64, deckIDs []int64) (map[int64]domain.DeckReader, error) {
+	return rt.ui().LoadDeckReaders(ctx, userID, deckIDs)
+}
+
 func (rt *Router) registerUIRoutes() {
 	rt.uiHandler = uihttp.Register(rt.mux, rt.uiDeps())
 	rt.mux.HandleFunc("POST /api/v3/ui/message", rt.messagingHandler.HandleUIPostMessage)

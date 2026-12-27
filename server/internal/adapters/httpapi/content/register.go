@@ -44,6 +44,7 @@ type Deps struct {
 	PublishThreadMessageWakeup func(ctx context.Context, threadID, messageID int64, kind string)
 	WakeHibernatedThread       func(ctx context.Context, threadID int64)
 	ListGuestMessageMeta       func(ctx context.Context, messageIDs []int64) ([]GuestMessageMetaRow, error)
+	LoadDeckReaders            func(ctx context.Context, userID int64, deckIDs []int64) (map[int64]domain.DeckReader, error)
 }
 
 type Handler struct {
@@ -85,6 +86,7 @@ func requireCallbacks(deps Deps) {
 		{"PublishThreadMessageWakeup", deps.PublishThreadMessageWakeup == nil},
 		{"WakeHibernatedThread", deps.WakeHibernatedThread == nil},
 		{"ListGuestMessageMeta", deps.ListGuestMessageMeta == nil},
+		{"LoadDeckReaders", deps.LoadDeckReaders == nil},
 	} {
 		if callback.missing {
 			panic("contenthttp.Register: " + callback.name + " is required")
@@ -179,11 +181,11 @@ func (h *Handler) registerDeckAndBlockRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject", h.handleRejectProposal)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw", h.handleWithdrawProposal)
 
-	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/decks", h.handleListDecks)
+	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/decks", h.handleUIListDecks)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/decks/{document_id}", h.handleUIGetDeck)
 	mux.HandleFunc("PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}", h.handleEditDeck)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks", h.handleListDeckRemarks)
-	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks", h.handleAddDeckRemark)
+	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks", h.handleUIAddDeckRemark)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/feedback", h.handleUIDeckFeedback)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections", h.handleAddDeckSection)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/verdicts", h.handleUIDeckVerdicts)
@@ -199,9 +201,9 @@ func (h *Handler) registerDeckAndBlockRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}", h.handleSetDeckAttachmentAccessMode)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience", h.handleSetDeckAudience)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions", h.handleListBlockVersions)
-	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status", h.handleSetBlockStatus)
-	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict", h.handleSetBlockStatus)
-	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks", h.handleAddBlockRemark)
+	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status", h.handleUISetBlockStatus)
+	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict", h.handleUISetBlockStatus)
+	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks", h.handleUIAddBlockRemark)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals", h.handleCreateBlockProposal)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move", h.handleMoveBlock)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive", h.handleArchiveBlock)

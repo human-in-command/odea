@@ -11,4 +11,5 @@ const (
 	// DeckInboxScopeForYou leaves out the rows For you never shows: archived,
 	// agent audience, and reviewed unless taken out unanswered. A filed deck stays.
 	DeckInboxScopeForYou DeckInboxScope = "for_you"
+	DeckInboxScopeReader DeckInboxScope = "reader"
 )

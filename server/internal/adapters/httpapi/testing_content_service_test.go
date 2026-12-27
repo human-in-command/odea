@@ -25,6 +25,7 @@ func (rt *Router) registerTestContentRoutes() *contenthttp.Handler {
 		PublishThreadMessageWakeup: rt.publishThreadMessageWakeup,
 		WakeHibernatedThread:       rt.wakeHibernatedThread,
 		ListGuestMessageMeta:       rt.listGuestMessageMeta,
+		LoadDeckReaders:            rt.loadDeckReaders,
 	})
 	return rt.contentHandler
 }

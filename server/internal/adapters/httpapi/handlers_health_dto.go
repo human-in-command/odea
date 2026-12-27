@@ -278,6 +278,7 @@ func (rt *Router) registerRoutes() {
 		PublishThreadMessageWakeup: rt.publishThreadMessageWakeup,
 		WakeHibernatedThread:       rt.wakeHibernatedThread,
 		ListGuestMessageMeta:       rt.listGuestMessageMeta,
+		LoadDeckReaders:            rt.loadDeckReaders,
 	})
 	projectshttp.Register(rt.mux, rt.deps.Projects, rt.reads(), rt.deps.Logger)
 	rt.registerUIRoutes()

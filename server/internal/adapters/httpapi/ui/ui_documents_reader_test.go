@@ -58,3 +58,16 @@ func TestADeckWithAnOpenThreadIsNotFiledAutomatically(t *testing.T) {
 		}
 	}
 }
+
+func TestThreadsClosedAtDoesNotDependOnTheRowPickedAmongClosedAndArchivedThreads(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	closed := now.Add(-5 * 24 * time.Hour)
+	for _, thread := range []string{"closed", "archived"} {
+		row := DeckInboxRow{ID: 5, DeckState: "ready", Audience: "human", ThreadState: thread, LastThreadClosedAt: &closed}
+		reader := domain.DeckReaderOf((DeckInboxItem{row: row}).readerInput(), now)
+		if reader.State != domain.DeckReaderFiled {
+			t.Errorf("row of the %s thread: reader %q, want filed", thread, reader.State)
+		}
+	}
+}

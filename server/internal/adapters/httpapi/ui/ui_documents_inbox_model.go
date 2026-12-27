@@ -79,13 +79,13 @@ type DeckInboxRow struct {
 }
 
 func (r DeckInboxRow) threadsClosedAt() *time.Time {
-	if r.ThreadState != string(domain.ThreadStateClosed) || r.AnyThreadOpen {
+	if r.AnyThreadOpen || r.ThreadState == string(domain.ThreadStateOpen) {
 		return nil
 	}
-	if r.LastThreadClosedAt != nil {
-		return r.LastThreadClosedAt
+	if r.LastThreadClosedAt == nil && r.ThreadState == string(domain.ThreadStateClosed) {
+		return r.ThreadClosedAt
 	}
-	return r.ThreadClosedAt
+	return r.LastThreadClosedAt
 }
 
 func deckInboxRowFromPort(r httpx.DeckInboxQueryRow) DeckInboxRow {
@@ -161,6 +161,13 @@ func (it DeckInboxItem) readerInput() domain.DeckReaderInput {
 		OpenedAt: row.OpenedAt, FiledAt: row.FiledAt, DismissedAt: row.DismissedAt,
 		ThreadsClosedAt: row.threadsClosedAt(), News: it.news.HasAny(),
 	}
+}
+
+func (it DeckInboxItem) takeOutState(resetToNew bool) string {
+	if !resetToNew && it.reader.State == domain.DeckReaderFiled {
+		return "filed"
+	}
+	return it.DeckStateValue()
 }
 
 // asksHuman tells a deck that waits for the answer of this person to its choices.
@@ -381,7 +388,7 @@ func sortDeckInboxItems(items []DeckInboxItem) {
 
 func (it DeckInboxItem) listedJSON() DeckInboxItemJSON {
 	out := it.ToJSON()
-	out.Reader = &DeckReaderJSON{State: it.reader.State, Remaining: it.reader.Remaining, Unread: it.reader.Unread}
+	out.Reader = &apiv3.DeckReaderSummary{State: it.reader.State, Remaining: it.reader.Remaining, Unread: it.reader.Unread}
 	return out
 }
 
