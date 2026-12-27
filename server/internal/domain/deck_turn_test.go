@@ -31,6 +31,31 @@ func TestDeckTurnOf(t *testing.T) {
 	}
 }
 
+func TestDeckShownInForYou(t *testing.T) {
+	cases := []struct {
+		name           string
+		state          DeckState
+		turn           DeckTurn
+		hasOpenChoices bool
+		unreadVersion  bool
+		want           bool
+	}{
+		{"draft round 2 already answered with open choices", DeckStateDraft, DeckTurnAgent, true, false, false},
+		{"draft round 2 already answered without follow-up", DeckStateDraft, DeckTurnNone, true, true, false},
+		{"draft round 2 never answered", DeckStateDraft, DeckTurnHuman, true, false, true},
+		{"ready round 2 waiting for human", DeckStateReady, DeckTurnHuman, false, false, true},
+		{"ready round 2 with open choices", DeckStateReady, DeckTurnNone, true, false, true},
+		{"ready without choices and with unread version", DeckStateReady, DeckTurnNone, false, true, true},
+		{"ready without turn, choices, or unread version", DeckStateReady, DeckTurnNone, false, false, false},
+		{"reviewed with open choices", DeckStateReviewed, DeckTurnAgent, true, true, false},
+	}
+	for _, c := range cases {
+		if got := DeckShownInForYou(c.state, c.turn, c.hasOpenChoices, c.unreadVersion); got != c.want {
+			t.Errorf("%s: DeckShownInForYou = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 func TestDeckTurnNeedsBlocks(t *testing.T) {
 	if DeckTurnNeedsBlocks(DeckStateDraft, 1, "human", false) {
 		t.Error("a first draft never needs its blocks")

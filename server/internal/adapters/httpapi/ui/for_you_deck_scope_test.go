@@ -29,7 +29,7 @@ func scopeTestRow(id int64, nature string, mutate func(*httpx.DeckInboxQueryRow)
 		Title:               "deck",
 		Nature:              nature,
 		Audience:            "human",
-		DeckState:           "published",
+		DeckState:           "ready",
 		Round:               1,
 		CreatedAt:           scopeTestNow.Add(-time.Hour),
 		ThreadState:         "open",

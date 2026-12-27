@@ -46,6 +46,17 @@ func DeckTurnOf(in DeckTurnInput) DeckTurn {
 	return DeckTurnNone
 }
 
+// DeckShownInForYou reports whether a decision deck belongs in For You (#2753).
+func DeckShownInForYou(state DeckState, turn DeckTurn, hasOpenChoices, unreadVersion bool) bool {
+	if turn == DeckTurnHuman {
+		return true
+	}
+	if state != DeckStateReady {
+		return false
+	}
+	return hasOpenChoices || unreadVersion
+}
+
 type DeckWait struct {
 	Turn      DeckTurn
 	Decisions int
