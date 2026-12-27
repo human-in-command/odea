@@ -8,6 +8,7 @@ import { TEXTS as DOCUMENTS_TEXTS } from './i18n-documents-pure.js';
 import { TEXTS as EVENTS_TEXTS } from './i18n-events-pure.js';
 import { TEXTS as FOR_YOU_OPS_TEXTS } from './i18n-for-you-ops-pure.js';
 import { TEXTS as FOR_YOU_TEXTS } from './i18n-for-you-pure.js';
+import { TEXTS as FOR_YOU_SYSTEM_TEXTS } from './i18n-for-you-system-pure.js';
 import { TEXTS as GATEWAY_TEXTS } from './i18n-gateway-pure.js';
 import { TEXTS as MACHINES_OPS_TEXTS } from './i18n-machines-ops-pure.js';
 import { TEXTS as MACHINES_TEXTS } from './i18n-machines-pure.js';
@@ -95,6 +96,7 @@ export const DICT = {
     ...EVENTS_TEXTS.fr,
     ...FOR_YOU_OPS_TEXTS.fr,
     ...FOR_YOU_TEXTS.fr,
+    ...FOR_YOU_SYSTEM_TEXTS.fr,
     ...GATEWAY_TEXTS.fr,
     ...MACHINES_OPS_TEXTS.fr,
     ...MACHINES_TEXTS.fr,
@@ -124,6 +126,7 @@ export const DICT = {
     ...EVENTS_TEXTS.en,
     ...FOR_YOU_OPS_TEXTS.en,
     ...FOR_YOU_TEXTS.en,
+    ...FOR_YOU_SYSTEM_TEXTS.en,
     ...GATEWAY_TEXTS.en,
     ...MACHINES_OPS_TEXTS.en,
     ...MACHINES_TEXTS.en,

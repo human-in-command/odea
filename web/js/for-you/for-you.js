@@ -1,5 +1,5 @@
 
-import { $, $$, ago, all, api, afterAction, clear, errorBox, fmtHM, h, doSessionName } from '../core/core.js';
+import { $, $$, all, api, afterAction, clear, errorBox, fmtHM, h } from '../core/core.js';
 import { unreadSentence } from '../core/unread-pure.js';
 import { appEl, current, getCurrentUser } from '../shell/state.js';
 import { welcomeName } from '../threads/newcomer-guide-pure.js';
@@ -8,18 +8,11 @@ import { tracked } from '../threads/thread-cards.js';
 import { contextAlerts } from '../sessions/sessions-pure.js';
 import { rememberRefs } from '../messages/messages.js';
 import { tp } from '../i18n/i18n-pure.js';
-import {
-  forYouBadgeCount, newQuestionsToNotify, referenceTexts, followedThread,
-  screenData, waitingCounts,
-} from './for-you-pure.js';
+import { forYouBadgeCount, newQuestionsToNotify, referenceTexts, followedThread, screenData, waitingCounts } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
 import { currentSpaces } from '../core/context-filter.js';
 import { spaceBadgeView } from '../core/context-filter-pure.js';
-import {
-  PT_STORE, ptState, ptDone, ptRemaining, ptParts, ptTopPart, updateForYouBadge,
-  ageQuestion, shortAge, excerptAge, excerptAuthor,
-  forYouTitle, heroSentence,
-} from './for-you-shared.js';
+import { PT_STORE, ptState, ptDone, ptRemaining, ptParts, ptTopPart, updateForYouBadge, ageQuestion, shortAge, forYouTitle, heroSentence } from './for-you-shared.js';
 import { awaitingClickCount } from '../machines/launch-consent-pure.js';
 import { ptPost } from './for-you-post.js';
 import { alertsPills, notifyQuestions } from './for-you-alerts.js';
@@ -30,18 +23,14 @@ import { place } from './for-you-threads.js';
 import { createHeldPaint } from './for-you-paint-pure.js';
 import { createForYouRefreshCoalescer } from './for-you-refresh-pure.js';
 import { afterCard, drawCard } from './for-you-card.js';
-import { followPile, travelPile, followingRow, leaveFor, deferLeave, settleQuestion, offerLaterUndo, forgetFrieze, mountFrieze, refreshFrieze, wholeTitle, move } from './for-you-frieze.js';
+import { followPile, travelPile, followingRow, leaveFor, deferLeave, settleQuestion, offerLaterUndo, forgetFrieze, mountFrieze, refreshFrieze, move } from './for-you-frieze.js';
+import { wholeTitle, writeTitle } from './for-you-system-card.js';
 import { restoreSysSections } from './for-you-sys.js';
+import { systemKeys } from './for-you-system-pure.js';
 import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
 import { deckEntries, plainDecks } from './for-you-deck-pure.js';
-import {
-  ptAlertsContext, updateForYouGauges, ptAssemblages, ptCompactions, ptDisconnections, ptHandoff,
-  sessionsSilent, ptLaunchConsents,
-} from './for-you-ops.js';
-import {
-  ptCodeShort, ptEnrollments, ptEntries, ptFactors, ptGatewayProposals,
-  ptLogins, ptPendingInvites, ptProjectAlerts, ptUnapprovedRepositories,
-} from './for-you-governance.js';
+import { ptAlertsContext, updateForYouGauges, ptAssemblages, sessionsSilent } from './for-you-ops.js';
+import { ptCodeShort } from './for-you-governance.js';
 
 /** @typedef {import('./for-you-sections-pure.js').ForYouData} ForYouData */
 /** @typedef {import('./for-you-sections-pure.js').Payload} Payload */
@@ -141,19 +130,9 @@ function ptUpdateOnPlace(syncFrieze = true) {
   const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur } = waitingCounts(ptData,
     ptRemaining() + deckEntries(ptData).length);
   const nlc = awaitingClickCount(ptData.launch_consents || []);
-  if (title) write(title, wholeTitle(forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc), nq));
+  if (title) writeTitle(title, forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc), nq);
   const ctx = $('.pt-ctx', el);
   if (ctx) write(ctx, heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc));
-  for (const inv of ptData.pending_agent_invites || []) {
-    const a = $(`.pt-pinv-card[data-inv-id="${inv.id}"] .pt-pinv-age`, el);
-    if (a) a.textContent = ago(inv.created_at);
-  }
-  for (const r of ptData.unapproved_repositories || []) {
-    if (!r.requested_at) continue;
-    const rid = `${r.machine || ''}:${r.key || r.path || ''}`;
-    const a = $(`.pt-repo-card[data-repo-id="${CSS.escape(rid)}"] .pt-pinv-age`, el);
-    if (a) a.textContent = ago(r.requested_at);
-  }
   for (const q of ptData.questions) {
     const m = $(`.pt-q[data-rid="${q.request_id}"] .pt-qmeta`, el);
     if (m) write(m, ageQuestion(q));
@@ -295,8 +274,8 @@ addEventListener('odea:values', (ev) => {
  */
 function ptCollect(questions) {
   const aliveOnes = new Set(questions.map((q) => String(q.request_id)));
-  const waits = new Set((ptData?.permissions || []).map((p) => `perm-${p.id}`));
-  for (const key of ptState.permSettled) if (!waits.has(key)) ptState.permSettled.delete(key);
+  const waits = new Set(systemKeys(ptData));
+  for (const key of ptState.sysSettled) if (!waits.has(key)) ptState.sysSettled.delete(key);
   for (const rid of ptState.multi) if (!aliveOnes.has(String(rid))) ptState.multi.delete(rid);
   for (const rid of ptState.failed.keys()) if (!aliveOnes.has(String(rid))) ptState.failed.delete(rid);
   try {
@@ -309,11 +288,11 @@ function ptCollect(questions) {
   } catch (e) { /* storage refused: drafts live in memory */ }
 }
 
-/** @param {HTMLElement} hero @param {string} heroTitle @param {string} heroLine @param {boolean} hasWaiters */
-function updateHeroInPlace(hero, heroTitle, heroLine, hasWaiters) {
+/** @param {HTMLElement} hero @param {string} heroTitle @param {number} decisions @param {string} heroLine @param {boolean} hasWaiters */
+function updateHeroInPlace(hero, heroTitle, decisions, heroLine, hasWaiters) {
   hero.classList.toggle('vide', !hasWaiters);
   const h1 = $('.pt-h1', hero);
-  if (h1) write(h1, heroTitle);
+  if (h1) writeTitle(h1, heroTitle, decisions);
   const ctx = $('.pt-ctx', hero);
   if (ctx) write(ctx, heroLine);
   const fr = $('.pt-fresh', hero);
@@ -338,9 +317,9 @@ function buildMainSections(data, existingMain = null) {
   const unreadNote = unreadSentence(data.unread);
   const hasWaiters = !!(nq || nc || not || notAvailable || np || nd || npa || npi || ngp || nur || nlcCards);
 
-  let heroTitle = wholeTitle(forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc), nq);
+  let heroTitle = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
   let heroLine = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
-  if (data.guide && heroTitle === t('pt.nothing')) {
+  if (data.guide && wholeTitle(heroTitle, nq) === t('pt.nothing')) {
     heroTitle = tp('guide.title', { nom: welcomeName(getCurrentUser()) });
     heroLine = tp('guide.sub');
   }
@@ -364,7 +343,7 @@ function buildMainSections(data, existingMain = null) {
     const frNode = $('.pt-fresh', hero);
     if (tools && frNode) frNode.before(oldBar);
   }
-  updateHeroInPlace(hero, heroTitle, heroLine, hasWaiters);
+  updateHeroInPlace(hero, heroTitle, nq, heroLine, hasWaiters);
 
   // Generated type allows null lists on guide, but server always sends arrays.
   const guide = data.guide ? newcomerGuide(/** @type {Parameters<typeof newcomerGuide>[0]} */ (data.guide), { redraw: () => {}, reload: () => refreshForYou('geste') }) : null;
@@ -384,39 +363,18 @@ function buildMainSections(data, existingMain = null) {
   const beforeZone = /** @type {(Node | null)[]} */ ([
     unreadNote ? h('div', { class: 'error-line', role: 'status', text: unreadNote }) : null,
     hero, guide, errBox, then,
-    npi ? ptPendingInvites(data.pending_agent_invites) : null,
-    ngp ? ptGatewayProposals(data.gateway_proposals) : null,
-    nur ? ptUnapprovedRepositories(data.unapproved_repositories) : null,
   ]);
 
-  const hasSteps = !!(nd || nlcCards || npa || nc || not || (data.abandoned_handoffs || []).length);
-  const oldSteps = byClass('pt-steps');
-  const steps = !hasSteps && oldSteps && !oldSteps.firstChild ? oldSteps : h('div', { class: 'pt-steps' });
-  if (hasSteps) {
-    if (nd) steps.appendChild(ptDisconnections(deco));
-    if (nlcCards) steps.appendChild(ptLaunchConsents(data.launch_consents || []));
-    if (npa) steps.appendChild(ptProjectAlerts(data.project_alerts));
-    if (nc) steps.appendChild(ptCompactions(data.compactions));
-    if (not) steps.appendChild(ptEntries(data.join_requests));
-    if ((data.abandoned_handoffs || []).length) steps.appendChild(ptHandoff(data.abandoned_handoffs));
-  }
-
   const unlisted = [data.short_code ? ptCodeShort(data.code_to_set) : null, alerts.length ? ptAlertsContext(alerts) : null];
-  const hasSides = !!((data.enrollments || []).length || (data.new_logins || []).length
-    || (data.factor_changes || []).length || unlisted.some(Boolean));
+  const hasSides = unlisted.some(Boolean);
   const oldSides = byClass('pt-sides');
   const sides = !hasSides && oldSides && !oldSides.firstChild ? oldSides : h('div', { class: 'pt-sides' });
-  if (hasSides) {
-    if ((data.enrollments || []).length) sides.appendChild(ptEnrollments(data.enrollments));
-    if ((data.new_logins || []).length) sides.appendChild(ptLogins(data.new_logins));
-    if ((data.factor_changes || []).length) sides.appendChild(ptFactors(data.factor_changes));
-    for (const box of unlisted) {
-      if (!box) continue;
-      box.classList.add('pt-unlisted');
-      sides.appendChild(box);
-    }
+  for (const box of unlisted) {
+    if (!box) continue;
+    box.classList.add('pt-unlisted');
+    sides.appendChild(box);
   }
-  return { nq, beforeZone, afterZone: /** @type {(Node | null)[]} */ ([notAvailable ? ptAssemblages(plainDecks(data)) : null, steps, sides]) };
+  return { nq, beforeZone, afterZone: /** @type {(Node | null)[]} */ ([notAvailable ? ptAssemblages(plainDecks(data)) : null, sides]) };
 }
 
 /** @param {HTMLElement} zone */

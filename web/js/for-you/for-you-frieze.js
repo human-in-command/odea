@@ -1,13 +1,12 @@
 // @ts-check
 
-import { $, api, doSessionName, h } from '../core/core.js';
+import { $, api, h } from '../core/core.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { rememberRefs } from '../messages/messages.js';
-import { t } from '../i18n/i18n.js';
 import { bringBackLate } from './for-you-pure.js';
 import { deckEntries } from './for-you-deck-pure.js';
 import { ptState, readLater, writeLater } from './for-you-shared.js';
-import { permissionKey, permissionPane, permissionTitle } from './for-you-permission.js';
+import { followTitle, isSystemCard, systemPane, views } from './for-you-system-card.js';
 import { drawCard } from './for-you-card.js';
 import { dressCard, warmImages } from './for-you-card-dress.js';
 import { applyNavEnter, attachAuxNav, bindCarouselGestures, buildHistoryNodes, buildSystemRows, createLaterUndo,
@@ -19,7 +18,7 @@ import { drawFilter } from './for-you-filter.js';
 import { CAROUSEL_END_KEY, CAROUSEL_PAST_SIDE, carouselBounds, carouselCardHeight, carouselHistoryRows,
   carouselInitialKey, carouselPeekItems, carouselPendingRows, carouselPosition, carouselStepKey, carouselTrackRows,
   carouselViewMode, isCarouselPendingKind } from './for-you-shape-pure.js';
-import { NO_HISTORY, REQUESTS, filterRows, friezeRows, headlineCount, historyRefTexts, mergePage, openingKey,
+import { NO_HISTORY, REQUESTS, filterRows, friezeRows, historyRefTexts, mergePage, openingKey,
   recordSettledQuestion, requestCount, selectedPastPayload, waitingKey, waitingProjects,
   waitingSignatureOf } from './for-you-frieze-pure.js';
 
@@ -94,15 +93,6 @@ async function read(side) {
 
 const showFailure = () => syncFailureBanner(view.stage, view.failed, () => read('first'));
 
-/** @param {string} usual @param {number} decisions */
-export function wholeTitle(usual, decisions) {
-  const data = ptState.data;
-  if (!data) return usual;
-  const n = headlineCount(decisions, data.badge, data.questions.length + deckEntries(data).length);
-  if (!n) return usual;
-  return n === 1 ? t('pt.one_decision') : t('pt.n_decisions', { n });
-}
-
 export function forgetFrieze() {
   halt();
   clearLeaveTimer();
@@ -110,7 +100,7 @@ export function forgetFrieze() {
   const zone = view.stage && $('.pt-stack', view.stage);
   if (zone && view.stage?.parentElement) { zone.remove(); view.stage.before(zone); }
   const sel = ['.pt-fr-head-bar', '.p2-carousel-stage', '.p2-history-panel', '.pt-fr-past',
-    '.pt-fr-perm', '.p2-end-card', '.pt-fr-failed', '.pt-fr-undo-bar', '.p2-hist-btn', '.p2-present-btn']
+    '.pt-fr-sys', '.p2-end-card', '.pt-fr-failed', '.pt-fr-undo-bar', '.p2-hist-btn', '.p2-present-btn']
     .map((s) => `#view-pourtoi ${s}`).join(',');
   for (const node of document.querySelectorAll(sel)) node.remove();
   Object.assign(view, {
@@ -118,7 +108,8 @@ export function forgetFrieze() {
     mode: 'decisions', project: null, stage: null, peeks: null, head: null, historyBox: null, histBtn: null,
     presentBtn: null, peeksSig: '', historySig: '', endSig: '', waitingSig: '', failed: null, leaving: false, stale: false, moving: false, navDir: 0,
   });
-  permissions.reset();
+  cards.reset();
+  ptState.openInfo = false;
 }
 
 const laterUndo = createLaterUndo({
@@ -141,7 +132,7 @@ const laterUndo = createLaterUndo({
 
 export const offerLaterUndo = (/** @type {number} */ rid) => laterUndo.offer(rid);
 
-const systemRows = () => buildSystemRows(ptState.data, permissionKey, doSessionName, permissionTitle);
+const systemRows = () => buildSystemRows(ptState.data, views());
 
 function buildRows() {
   const data = ptState.data;
@@ -159,18 +150,18 @@ function buildRows() {
 function shownRows() {
   const all = buildRows();
   const gone = view.project === REQUESTS ? !requestCount(all)
-    : !all.some((r) => r.kind === 'waiting' && (r.project === view.project || r.projects?.includes(view.project || '')));
+    : !waitingProjects(all).some((p) => p.name === view.project);
   if (view.project && gone) view.project = null;
   const rows = filterRows(all, view.project);
   if (rows.some((r) => r.key === view.selected)) return rows;
-  const kept = permissions.kept(view.selected) || (hasCardDraft() && all.find((r) => r.key === view.selected));
+  const kept = cards.kept(view.selected) || (hasCardDraft() && all.find((r) => r.key === view.selected));
   return kept ? [kept, ...rows] : rows;
 }
 
 function ensureSelected() {
   if (view.openedHistory && view.rows.some((r) => r.key === view.openedHistory)) return;
   view.openedHistory = null;
-  if (view.track.some((r) => r.key === view.selected) || permissions.kept(view.selected)) return;
+  if (view.track.some((r) => r.key === view.selected) || cards.kept(view.selected)) return;
   if (view.selected === CAROUSEL_END_KEY && view.pending.length > 0) {
     view.navDir = /** @type {-1 | 1} */ (-CAROUSEL_PAST_SIDE);
   }
@@ -305,7 +296,7 @@ function openHistoryRow(key) {
 
 function openCard() {
   return $('#view-pourtoi .p2-carousel-stage .pt-fr-past')
-    || $('#view-pourtoi .p2-carousel-stage .pt-fr-perm')
+    || $('#view-pourtoi .p2-carousel-stage .pt-fr-sys')
     || $('#view-pourtoi .p2-carousel-stage .p2-end-card')
     || $('#view-pourtoi .pt-fr-shown')
     || $('#view-pourtoi .pt-stack:not([hidden]) .pt-card.above');
@@ -318,7 +309,7 @@ function drawOpen(row) {
   const bounds = carouselBounds(view.track, row.key);
   if (card.classList.contains('pt-card')) {
     card.classList.add('p2-card');
-    if (row.kind === 'past' || row.kind === 'permission') {
+    if (row.kind === 'past' || isSystemCard(row)) {
       attachAuxNav(card, row, {
         inCarousel: !view.openedHistory,
         hasPrev: bounds.hasPrev,
@@ -361,14 +352,14 @@ function showSelected(mode) {
   if (!main || !stage || !zone) return;
   const row = view.openedHistory ? view.rows.find((r) => r.key === view.openedHistory)
     : mode === 'decisions'
-      ? (view.track.find((r) => r.key === view.selected) || permissions.kept(view.selected) || view.track[0])
+      ? (view.track.find((r) => r.key === view.selected) || cards.kept(view.selected) || view.track[0])
       : undefined;
-  const section = row && row.kind === 'system' ? sysSectionOf(row) : null;
+  const section = row && row.kind === 'system' && !row.card ? sysSectionOf(row) : null;
   for (const old of main.querySelectorAll('.pt-fr-shown')) if (old !== section) unshowSysSection(/** @type {HTMLElement} */ (old));
   if (!row) {
     for (const old of stage.querySelectorAll(':scope > .pt-fr-past, :scope > .p2-end-card')) old.remove();
     view.endSig = '';
-    permissions.show(stage, zone, undefined);
+    cards.show(stage, zone, undefined);
     zone.hidden = true;
     stage.hidden = true;
     return;
@@ -376,7 +367,7 @@ function showSelected(mode) {
   stage.hidden = false;
   if (row.kind === 'end') {
     for (const old of stage.querySelectorAll(':scope > .pt-fr-past')) old.remove();
-    permissions.show(stage, zone, undefined);
+    cards.show(stage, zone, undefined);
     zone.hidden = true;
     const bounds = carouselBounds(view.track, CAROUSEL_END_KEY);
     view.endSig = syncEndCardSlot(stage, zone, {
@@ -400,8 +391,8 @@ function showSelected(mode) {
   if (section) syncSysNav(section, carouselBounds(view.track, row.key), view.track.length, move, stage, zone);
   const payload = selectedPastPayload(row, view.history, ptState.data?.questions || []);
   syncPastSlot(stage, zone, row, payload);
-  const permission = permissions.show(stage, zone, row);
-  zone.hidden = !!payload || permission || !!section || row.kind === 'system';
+  const card = cards.show(stage, zone, row);
+  zone.hidden = !!payload || card || !!section || row.kind === 'system';
   drawOpen(row);
 }
 
@@ -414,7 +405,7 @@ function syncTrack() {
 function update() {
   if (view.leaving) { view.stale = true; return; }
   view.stale = false;
-  permissions.watch(view.pending.find((r) => r.key === view.selected), buildRows);
+  cards.watch(view.pending.find((r) => r.key === view.selected), buildRows);
   syncTrack();
   ensureSelected();
   const mode = activeMode();
@@ -424,6 +415,7 @@ function update() {
   renderPeeks(mode);
   renderHistory(mode);
   showSelected(mode);
+  followTitle(mode === 'decisions' && !view.openedHistory ? currentRow() : undefined);
   syncStageHeight();
   requestAnimationFrame?.(syncStageHeight);
   laterUndo.paint();
@@ -433,9 +425,9 @@ function update() {
   }
 }
 
-const currentRow = () => view.track.find((r) => r.key === view.selected) || permissions.kept(view.selected) || undefined;
+const currentRow = () => view.track.find((r) => r.key === view.selected) || cards.kept(view.selected) || undefined;
 
-const permissions = permissionPane({
+const cards = systemPane({
   open: currentRow,
   nextFrom: (key) => (view.selected === key ? carouselStepKey(view.track, key, 1) : null),
   leave: leaveFor, update,
@@ -471,8 +463,8 @@ export function openRow(key, dir = 0) {
   if (!row || row.kind === 'head') return;
   if (key !== view.selected) laterUndo.consumeOpening(true);
   if (row.kind === 'later') { openHistoryRow(key); return; }
-  const section = row.kind === 'system' ? sysSectionOf(row) : null;
-  if (row.kind === 'system' && !section) {
+  const section = row.kind === 'system' && !row.card ? sysSectionOf(row) : null;
+  if (row.kind === 'system' && !row.card && !section) {
     const target = row.target ? $(`#view-pourtoi ${row.target}`) : null;
     if (target) {
       target.scrollIntoView?.({ block: 'center' });
@@ -497,9 +489,9 @@ function followTop() {
   laterUndo.consumeOpening(false);
   const rid = ptState.current;
   const row = view.rows.find((r) => r.rid === rid);
-  const chosen = view.track.find((r) => r.key === view.selected) || permissions.kept(view.selected);
+  const chosen = view.track.find((r) => r.key === view.selected) || cards.kept(view.selected);
   const held = !!view.openedHistory || (!!chosen && (chosen.kind === 'past'
-    || chosen.kind === 'permission' || (chosen.kind === 'system' && !!chosen.urgent)));
+    || isSystemCard(chosen) || (chosen.kind === 'system' && !!chosen.urgent)));
   if (row && isCarouselPendingKind(row.kind) && !held) view.selected = row.key;
   update();
 }

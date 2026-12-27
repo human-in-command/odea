@@ -8,11 +8,11 @@
   #view-pourtoi:has(> .pt-p2) { padding-inline: 16px; }
   .pt-p2 { --p2-card-max: 900px; }
   .pt-p2 > .pt-main { max-width: 1408px; }
-  .pt-p2 > .pt-main > :is(.pt-hero, .pt-fr-head-bar, .p2-history-panel, .pt-fr-failed, .pt-steps, .pt-sides, .pt-assemblages, .pt-pinv-list, .pt-erreur, .pt-then),
+  .pt-p2 > .pt-main > :is(.pt-hero, .pt-fr-head-bar, .p2-history-panel, .pt-fr-failed, .pt-sides, .pt-assemblages, .pt-erreur, .pt-then),
   .pt-p2 > .pt-bottom { max-width: 1080px; }
 }
 .pt-p2 > .pt-main { width: 100%; max-width: 1380px; margin-inline: auto; display: flex; flex-direction: column; gap: 8px; }
-.pt-p2 > .pt-main > :is(.pt-hero, .pt-fr-head-bar, .p2-history-panel, .pt-fr-failed, .pt-steps, .pt-sides, .pt-assemblages, .pt-pinv-list, .pt-erreur, .pt-then) {
+.pt-p2 > .pt-main > :is(.pt-hero, .pt-fr-head-bar, .p2-history-panel, .pt-fr-failed, .pt-sides, .pt-assemblages, .pt-erreur, .pt-then) {
   width: 100%; max-width: 960px; margin-inline: auto; }
 .pt-p2 > .pt-bottom { width: 100%; max-width: 960px; margin: 0 auto; }
 
@@ -75,7 +75,7 @@
   .p2-carousel-stage[data-depth="1"] { --p2-stage-pad: 12px; }
   .p2-carousel-stage[data-depth="2"] { --p2-stage-pad: 20px; }
 }
-.p2-carousel-stage > :is(.pt-stack, .pt-fr-perm, .pt-fr-past, .p2-end-card, .pt-fr-shown) { position: relative; z-index: 10; isolation: isolate; }
+.p2-carousel-stage > :is(.pt-stack, .pt-fr-sys, .pt-fr-past, .p2-end-card, .pt-fr-shown) { position: relative; z-index: 10; isolation: isolate; }
 .pt-p2 .pt-stack, .pt-p2 .pt-scene { position: relative; pointer-events: none; }
 .pt-p2 .pt-stack .pt-card, .pt-p2 .p2-card { pointer-events: auto; }
 .pt-p2 .pt-stack[hidden] { display: none; }
@@ -317,8 +317,8 @@
 .pt-fr-deck-cta { margin-top: 10px; }
 .pt-fr-deck-cta .btn { min-height: 38px; }
 
-.pt-p2 .pt-steps > :not(.pt-fr-shown), .pt-p2 .pt-sides > :not(.pt-fr-shown):not(.pt-unlisted),
-.pt-p2 .pt-main > .pt-assemblages:not(.pt-fr-shown), .pt-p2 .pt-main > .pt-pinv-list:not(.pt-fr-shown) { display: none; }
+.pt-p2 .pt-sides > :not(.pt-fr-shown):not(.pt-unlisted),
+.pt-p2 .pt-main > .pt-assemblages:not(.pt-fr-shown) { display: none; }
 .pt-p2 .pt-sides:has(> .pt-fr-shown, > .pt-unlisted) { display: flex; flex-direction: column; gap: 14px; }
 :root #app #view-pourtoi .pt-p2 .pt-fr-shown.p2-card { display: block; box-sizing: border-box; padding: 22px 28px; overflow-y: auto; }
 .p2-sys-nav { display: flex; justify-content: flex-end; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }

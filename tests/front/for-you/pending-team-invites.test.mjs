@@ -280,7 +280,9 @@ test('UI modules decide pending-invites via API and render /for-you links in par
   try {
     const { setCurrentUser } = await import(STATIC + 'js/shell/state.js');
     const { ptState } = await import(STATIC + 'js/for-you/for-you-shared.js');
-    const { ptPendingInvites } = await import(STATIC + 'js/for-you/for-you-governance.js');
+    const { inviteView } = await import(STATIC + 'js/for-you/for-you-system-kinds-pure.js');
+    const { choiceBlock } = await import(STATIC + 'js/for-you/for-you-system-choices.js');
+    const { api } = await import(STATIC + 'js/core/core.js');
     const { peopleCard } = await import(STATIC + 'js/participants/participants.js');
     const { createEventPills } = await import(STATIC + 'js/messages/messages-events.js');
 
@@ -299,14 +301,14 @@ test('UI modules decide pending-invites via API and render /for-you links in par
       reason: 'Better suited for Go review',
       created_at: '2026-12-04T05:00:00Z',
     });
-    const wrap1 = ptPendingInvites([makeInv(42)]);
-    const btns1 = findAll(wrap1, (n) => n.classList.contains('pt-pinv-btn'));
-    assert.equal(btns1.length, 3);
-    await btns1[0].click();
-    const wrap2 = ptPendingInvites([makeInv(43)]);
-    await findAll(wrap2, (n) => n.classList.contains('pt-pinv-btn'))[1].click();
-    const wrap3 = ptPendingInvites([makeInv(44)]);
-    await findAll(wrap3, (n) => n.classList.contains('pt-pinv-btn'))[2].click();
+    for (const [index, id] of [42, 43, 44].entries()) {
+      const view = inviteView(makeInv(id));
+      const block = choiceBlock(view.choices, { held: { id: null, reason: '' }, send: (c) => api('POST', c.path, c.body) });
+      const options = findAll(block.answers, (n) => n.classList.contains('pt-copt'));
+      assert.equal(options.length, 3);
+      await options[index].click();
+      await findAll(block.side, (n) => n.tagName === 'BUTTON')[0].click();
+    }
 
     assert.deepEqual(posts, [
       { url: '/api/v3/ui/pending-invites/42/decide', method: 'POST', body: { action: 'thread_only' } },

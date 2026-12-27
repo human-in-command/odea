@@ -7,7 +7,7 @@ import { t } from '../i18n/i18n.js';
 import { plainDecks } from './for-you-deck-pure.js';
 import { pastCard } from './for-you-past-card.js';
 import { PHONE, doIcon, ptReadDraft, ptState, readLater, writeLater } from './for-you-shared.js';
-import { SYSTEM_SECTIONS, URGENT, dayMark, distance, emphasis, isToday, permissionRows, projectColor } from './for-you-frieze-pure.js';
+import { dayMark, distance, emphasis, isToday, projectColor, systemCardRows } from './for-you-frieze-pure.js';
 import { carouselPeekPose } from './for-you-shape-pure.js';
 import { tint } from './for-you-shape.js';
 
@@ -174,6 +174,7 @@ export function buildPeekNode(row, slot, width, onOpen) {
 
 /** @param {Row} row */
 function peekTag(row) {
+  if (row.card && !row.asks) return tp('sys.info_title');
   if (row.kind !== 'past') return row.deck ? tp('frise.deck_mark') : tp('frise.group_waiting');
   if (row.by === 'withdrawn') return tp('frise.withdrawn_tag');
   if (row.by === 'closed' || row.by === 'closed_by_you') return tp('frise.closed_tag');
@@ -193,6 +194,7 @@ function peekFooter(row) {
     return h('span', { class: 'p2-peek-foot' }, h('span', { class: `p2-peek-pill by-${row.by || 'other'}`, text }));
   }
   const opts = row.optionsPreview || [];
+  if (row.card && !row.asks) return h('span', { class: 'p2-peek-foot' }, h('span', { class: 'p2-peek-pill', text: tp('pt.seen') }));
   if (!opts.length) return h('span', { class: 'p2-peek-foot' }, h('span', { class: 'p2-peek-pill', text: tp('pt.your_opinion') }));
   const more = (row.optionCount || opts.length) - opts.length;
   return h('span', { class: 'p2-peek-foot' },
@@ -536,24 +538,17 @@ export function syncFailureBanner(stage, failed, onRetry) {
 
 /**
  * @param {Record<string, any> | null} rawData
- * @param {(p: any) => string} permKey
- * @param {(p: any) => string} sessionName
- * @param {(p: any) => string} permTitle
+ * @param {import('./for-you-system-pure.js').SystemView[]} views one per item
  * @returns {Row[]}
  */
-export function buildSystemRows(rawData, permKey, sessionName, permTitle) {
+export function buildSystemRows(rawData, views) {
   const data = /** @type {Record<string, any>} */ (rawData || {});
-  const row = (/** @type {string} */ key, /** @type {string} */ title, /** @type {string} */ subject, /** @type {string} */ target) => (
-    /** @type {Row} */ ({ key, kind: 'system', rid: null, title, author: subject, subject: '', at: '', target }));
   /** @type {Row[]} */
-  const out = SYSTEM_SECTIONS.filter(([k]) => (data[k] || []).length)
-    .map(([k, title, target]) => ({ ...row(`sys-${k}`, tp(title), String(data[k].length), target), urgent: URGENT.has(k) }));
-  const perms = (data.permissions || []).filter((/** @type {any} */ p) => !ptState.permSettled.has(permKey(p)));
-  out.push(...permissionRows(perms, sessionName, permTitle));
+  const out = systemCardRows(views.filter((v) => !ptState.sysSettled.has(v.key)));
   for (const d of plainDecks(data)) {
     const projects = Array.isArray(d.context_projects) ? d.context_projects.filter(Boolean) : [];
-    out.push({ ...row(`doc-${d.id}`, d.title, d.thread_subject, `[data-doc="${d.id}"]`),
-      deck: true, project: d.project_name || projects[0] || '', projects, color: projectColor(d.color_slot, d.color_hex) });
+    out.push({ key: `doc-${d.id}`, kind: 'system', rid: null, title: d.title, author: d.thread_subject, subject: '', at: '',
+      target: `[data-doc="${d.id}"]`, deck: true, project: d.project_name || projects[0] || '', projects, color: projectColor(d.color_slot, d.color_hex) });
   }
   return out;
 }

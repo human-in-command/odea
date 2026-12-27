@@ -97,7 +97,7 @@ export function armCard(card) {
   }, true);
 }
 
-const SIDE = '.pt-copts, .pt-free, .pt-fr-reply, .pt-fr-no-choice, .pt-fr-open, .pt-dk-panels, .pt-dk-unsent, .pt-dk-open, .pt-fr-open-doc, .pt-qstat';
+const SIDE = '.pt-copts, .pt-sys-seen, .pt-reconnect, .pt-free, .pt-fr-reply, .pt-fr-no-choice, .pt-fr-open, .pt-dk-panels, .pt-dk-unsent, .pt-dk-open, .pt-fr-open-doc, .pt-qstat';
 
 /**
  * @param {HTMLElement} card
@@ -244,7 +244,7 @@ export function dressCard(card, row) {
     img.addEventListener('error', missing, { once: true });
     if (img.complete && img.naturalWidth === 0) missing();
   }
-  if (!card.matches('.pt-fr-past, .pt-fr-perm')) { showConfidences(card); armCard(card); }
+  if (!card.matches('.pt-fr-past, .pt-fr-sys')) { showConfidences(card); armCard(card); }
   gestures(card);
   columns(card);
   holdImages(card);
@@ -293,7 +293,7 @@ function fadeText(/** @type {HTMLElement} */ card, /** @type {boolean} */ stacke
 export function fitCard(card, layout) {
   const holds = `${card.textContent}|${card.childElementCount}|${card.classList.contains('pt-fr-closing')}|${layout.cardWidth}|${layout.zone}|${layout.stacked}|`
     + `${card.querySelectorAll('.pt-copt.chosen, .pt-copt.checked').length}|${document.fonts?.status}`;
-  if (card.dataset.holds !== holds) {
+  if (card.dataset.holds !== holds && !card.dataset.frozen) {
     card.dataset.holds = holds;
     // Clearing height during measurement resets scrollTop; save and restore it.
     const read = [...card.querySelectorAll('.pt-oc-text, .pt-cbody, .pt-copts')].map((box) => ({ box, top: box.scrollTop }));

@@ -1,0 +1,135 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from './for-you-fake-dom.mjs';
+
+globalThis.addEventListener ??= () => {};
+
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+const settle = async () => { for (let i = 0; i < 10; i++) await tick(); };
+const press = (el) => el.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+
+async function show(dom, list, item, answers = []) {
+  const posted = [];
+  globalThis.fetch = async (path, init) => {
+    posted.push({ path: String(path), body: init.body ? JSON.parse(init.body) : null });
+    const [status, body] = answers.shift() || [200, { ok: true }];
+    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  };
+  const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
+  const { systemPane, views } = await import('../../../web/js/for-you/for-you-system-card.js');
+  ptState.sysSettled.clear();
+  ptState.data = { questions: [], [list]: [item] };
+  const moves = [];
+  const refreshed = [];
+  ptState.callbacks.refreshForYou = () => refreshed.push(1);
+  const key = views()[0].key;
+  const row = { key, kind: 'system', card: true, rid: null };
+  const pane = systemPane({
+    open: () => row, nextFrom: () => 'next', leave: (from, wait) => moves.push([from, wait]),
+    update: () => {}, show: () => {}, resized: () => {},
+  });
+  const main = dom.makeEl('div');
+  const zone = dom.makeEl('section');
+  main.appendChild(zone);
+  pane.show(main, zone, row);
+  const card = () => main.querySelector('.pt-fr-sys');
+  const send = () => card().querySelector('.pt-reply .btn.primary');
+  return { main, zone, row, pane, card, send, posted, moves, refreshed, ptState, key,
+    options: () => card().querySelectorAll('.pt-copt') };
+}
+
+function environment() {
+  const env = installDom();
+  window.dispatchEvent = () => true;
+  document.body ??= env.dom.makeEl('body');
+  const restore = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    env.restore();
+  };
+  return { dom: env.dom, restore };
+}
+
+const invite = { id: 1, requester_handle: 'a@b', target_agent_name: 'helper', thread_id: 3, thread_subject: 'T', created_at: '2026-01-01T10:00:00Z' };
+
+test('choosing sends nothing; "Send" answers and the next card opens', async () => {
+  const { dom, restore } = environment();
+  try {
+    const card = await show(dom, 'pending_agent_invites', invite);
+    assert.equal(card.send().disabled, true);
+    press(card.options()[0]);
+    await settle();
+    assert.equal(card.posted.length, 0);
+    press(card.send());
+    await settle();
+    assert.deepEqual(card.posted, [{ path: '/api/v3/ui/pending-invites/1/decide', body: { action: 'thread_only' } }]);
+    assert.ok(card.ptState.sysSettled.has(card.key));
+    assert.deepEqual(card.moves, [['next', 450]]);
+  } finally { await restore(); }
+});
+
+test('a refused answer stays on the card and can be sent again', async () => {
+  const { dom, restore } = environment();
+  try {
+    const card = await show(dom, 'pending_agent_invites', { ...invite, id: 2 }, [[500, { error: 'boom' }]]);
+    press(card.options()[2]);
+    press(card.send());
+    await settle();
+    assert.equal(card.moves.length, 0);
+    assert.equal(card.send().disabled, false);
+    press(card.send());
+    await settle();
+    assert.equal(card.posted.length, 2);
+    assert.equal(card.moves.length, 1);
+  } finally { await restore(); }
+});
+
+test('a typed refusal reason survives a redraw and leaves with the refusal', async () => {
+  const { dom, restore } = environment();
+  try {
+    const item = { id: 3, thread_id: 3, thread_subject: 'T', ref: 'a@b', who: 'a@b' };
+    const first = await show(dom, 'join_requests', item);
+    press(first.options()[1]);
+    const field = first.card().querySelector('.pt-permission-reason');
+    assert.equal(field.hidden, false);
+    field.value = 'later';
+    field.dispatchEvent({ type: 'input' });
+    const again = await show(dom, 'join_requests', item);
+    assert.equal(again.options()[1].getAttribute('aria-pressed'), 'true');
+    assert.equal(again.card().querySelector('.pt-permission-reason').value, 'later');
+    press(again.send());
+    await settle();
+    assert.deepEqual(again.posted, [{ path: '/api/v3/ui/join-requests/3/reject', body: { reason: 'later' } }]);
+  } finally { await restore(); }
+});
+
+test('"Seen" on an information card records it and moves on', async () => {
+  const { dom, restore } = environment();
+  try {
+    const card = await show(dom, 'new_logins', { id: 4, ip: '203.0.113.1', at: '2026-01-01T10:00:00Z' });
+    press(card.card().querySelector('.pt-sys-seen button'));
+    await settle();
+    assert.equal(card.posted[0].path, '/api/v3/ui/logins/4/seen');
+    assert.ok(card.ptState.sysSettled.has(card.key));
+    assert.equal(card.refreshed.length, 1);
+  } finally { await restore(); }
+});
+
+test('an approved gateway keeps its link and code on the card until "Done"', async () => {
+  const { dom, restore } = environment();
+  try {
+    const item = { id: 5, requester_handle: 'a@b', thread_id: 3, thread_subject: 'T', name: 'auditor', duration_h: 24, created_at: '2026-01-01T10:00:00Z' };
+    const gateway = { link: 'https://example.test/join', code: '123456', name: 'auditor' };
+    const card = await show(dom, 'gateway_proposals', item, [[200, { gateway }]]);
+    press(card.options()[0]);
+    press(card.send());
+    await settle();
+    card.ptState.data = { questions: [], gateway_proposals: [] };
+    card.pane.show(card.main, card.zone, card.pane.kept(card.key));
+    assert.match(card.card().textContent, /123456/);
+    assert.equal(card.moves.length, 0, 'the next card waits for the code to be read');
+    const done = card.card().querySelectorAll('.pt-free button').at(-1);
+    press(done);
+    await settle();
+    assert.equal(card.moves.length, 1);
+  } finally { await restore(); }
+});

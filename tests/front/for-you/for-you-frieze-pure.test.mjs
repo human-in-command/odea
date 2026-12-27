@@ -3,9 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NO_HISTORY, mergePage, recordSettledQuestion, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis,
-  arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount, headlineCount, shownThreads, splitQuestion, distance,
-  permissionRows, entryRowKey, entryHeader, entrySettledBy, entryTitle, entryOutcomeText, entryPastRow, historyRefTexts, selectedPastPayload, waitingSignatureOf, SYSTEM_SECTIONS,
+  arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount, shownThreads, splitQuestion, distance,
+  systemCardRows, entryRowKey, entryHeader, entrySettledBy, entryTitle, entryOutcomeText, entryPastRow, historyRefTexts, selectedPastPayload, waitingSignatureOf,
 } from '../../../web/js/for-you/for-you-frieze-pure.js';
+
+const permissionRows = (list, name, title) => systemCardRows(list.map((p) => ({ choices: [], key: `sys-permission-${p.id}`, kind: 'permission',
+  urgent: true, at: p.since || '', project: p.repo || '', who: name(p), title: title(p), colorSlot: null, colorHex: null })));
 
 const item = (id, more = {}) => ({ request_id: id, thread_id: 1, thread_subject: 'S', content: `**Question ${id}?**`,
   created_at: '2026-01-01T00:00:00Z', options: ['Yes', 'No'], waiting: false, ...more });
@@ -71,19 +74,13 @@ test('a day is named only where it changes, and never today', () => {
   assert.equal(dayMark(at(1), at(2), now), 'date');
 });
 
-test('the headline counts what the tab counts', () => {
-  assert.equal(headlineCount(9, 10, 9), 10);
-  assert.equal(headlineCount(8, 10, 9), 9);
-  assert.equal(headlineCount(9, undefined, 9), 9);
-});
-
 test('what stops an agent comes before the questions', () => {
   const system = (/** @type {string} */ key, /** @type {boolean} */ urgent) => ({ key, kind: 'system', rid: null, title: key, author: '1', subject: '', at: '', urgent });
   const rows = friezeRows({ items: [] }, {
     waiting: [{ request_id: 1, subject: 'q', created_at: '2026-01-01T10:00:00Z' }],
     later: [], done: new Set(), system: [system('sys-compactions', false), ...permissionRows([{ id: 4 }], String, String)],
   }, (g) => g);
-  assert.deepEqual(rows.map((r) => r.kind === 'head' ? r.key : r.rid ?? r.key), ['h-waiting', 'perm-4', 1, 'h-requests', 'sys-compactions']);
+  assert.deepEqual(rows.map((r) => r.kind === 'head' ? r.key : r.rid ?? r.key), ['h-waiting', 'sys-permission-4', 1, 'h-requests', 'sys-compactions']);
 });
 
 test('the arrows step over headings', () => {
@@ -114,9 +111,9 @@ test('what expires with an agent waiting comes before the approvals', () => {
   const system = (/** @type {string} */ key) => ({ key, kind: 'system', rid: null, title: key, author: '1', subject: '', at: '', urgent: true });
   const rows = friezeRows({ items: [] }, {
     waiting: [], later: [], done: new Set(),
-    system: [system('sys-unapproved_repositories'), system('sys-disconnections'), ...permissionRows([{ id: 4 }], String, String)],
+    system: [system('sys-unapproved_repositories'), system('sys-disconnection-1'), ...permissionRows([{ id: 4 }], String, String)],
   }, (g) => g);
-  assert.deepEqual(rows.slice(1).map((r) => r.key), ['perm-4', 'sys-disconnections', 'sys-unapproved_repositories']);
+  assert.deepEqual(rows.slice(1).map((r) => r.key), ['sys-permission-4', 'sys-disconnection-1', 'sys-unapproved_repositories']);
 });
 
 test('a question without a title fills its row with what follows', () => {
@@ -139,7 +136,7 @@ test('a project keeps its color, and none is gold', () => {
 test('on arrival: a waiting permission, else the oldest waiting question, never a past or deferred row', () => {
   const rows = [row('h-waiting', 'head'), row('q9', 'waiting'), row('q4', 'waiting'), row('h-past', 'head'), row('q2', 'past')];
   assert.equal(openingKey(rows), 'q4');
-  assert.equal(openingKey([{ key: 'perm-4', kind: 'permission', rid: null }, ...rows]), 'perm-4');
+  assert.equal(openingKey([{ key: 'sys-permission-4', kind: 'permission', rid: null }, ...rows]), 'sys-permission-4');
   assert.equal(openingKey([{ key: 'sys-1', kind: 'system', rid: null }, row('h-past', 'head'), row('q2', 'past')]), 'sys-1');
   assert.equal(openingKey([row('h-past', 'head'), row('q2', 'past')]), null);
   assert.equal(openingKey([row('h-later', 'head'), row('q3', 'later')]), null);
@@ -198,23 +195,23 @@ test('coming back keeps a waiting question open and forgets a settled one', () =
 test('one row per permission, named by its session and repository', () => {
   const rows = permissionRows([{ id: 4, since: 's', repo: 'r' }, { id: 'activity-2' }], () => 'Analyst', () => 'Allow?');
   assert.deepEqual(rows.map((r) => [r.key, r.kind, r.subject, r.author, r.title, r.urgent]), [
-    ['perm-4', 'permission', 'Analyst', 'r', 'Allow?', true], ['perm-activity-2', 'permission', 'Analyst', '', 'Allow?', true]]);
+    ['sys-permission-4', 'permission', 'Analyst', 'r', 'Allow?', true], ['sys-permission-activity-2', 'permission', 'Analyst', '', 'Allow?', true]]);
 });
 
 test('permissions take their turn in "Next": above the newest question, then the oldest again', () => {
   const perm = (/** @type {string} */ key) => ({ key, kind: 'permission', rid: null });
-  const rows = /** @type {any[]} */ ([perm('perm-1'), perm('perm-2'), row('q9', 'waiting'), row('q4', 'waiting')]);
-  assert.equal(nextKey(rows, 'q9'), 'perm-2');
-  assert.equal(nextKey(rows, 'perm-2'), 'perm-1');
-  assert.equal(nextKey(rows, 'perm-1'), 'q4');
+  const rows = /** @type {any[]} */ ([perm('sys-permission-1'), perm('sys-permission-2'), row('q9', 'waiting'), row('q4', 'waiting')]);
+  assert.equal(nextKey(rows, 'q9'), 'sys-permission-2');
+  assert.equal(nextKey(rows, 'sys-permission-2'), 'sys-permission-1');
+  assert.equal(nextKey(rows, 'sys-permission-1'), 'q4');
 });
 
 test('each permission counts among the requests and stays under every project', () => {
-  const rows = /** @type {any[]} */ ([{ key: 'perm-1', kind: 'permission', author: 'repo' },
+  const rows = /** @type {any[]} */ ([{ key: 'sys-permission-1', kind: 'permission', author: 'repo' },
     { key: 'sys-join_requests', kind: 'system', author: '3' }, row('q9', 'waiting', 'one'), row('q4', 'waiting', 'two')]);
   assert.equal(requestCount(rows), 4);
-  assert.deepEqual(filterRows(rows, 'two').map((r) => r.key), ['perm-1', 'sys-join_requests', 'q4']);
-  assert.deepEqual(filterRows(rows, REQUESTS).map((r) => r.key), ['perm-1', 'sys-join_requests']);
+  assert.deepEqual(filterRows(rows, 'two').map((r) => r.key), ['sys-permission-1', 'sys-join_requests', 'q4']);
+  assert.deepEqual(filterRows(rows, REQUESTS).map((r) => r.key), ['sys-permission-1', 'sys-join_requests']);
 });
 
 const histEntry = (kind, id, more = {}) => ({
@@ -295,9 +292,9 @@ test('historyRefTexts, selectedPastPayload, and waitingSignatureOf cover entries
   assert.equal(selectedPastPayload({ key: 'q5', kind: 'later', rid: 5 }, history, []), history.items[0]);
   assert.equal(selectedPastPayload({ key: 'q5', kind: 'later', rid: 5 }, history, [{ request_id: 5 }]), null);
 
-  const baseSig = waitingSignatureOf([item(1)], [], [{ key: 'perm-1', kind: 'permission', author: '1', title: 'Bash' }], new Set());
+  const baseSig = waitingSignatureOf([item(1)], [], [{ key: 'sys-permission-1', kind: 'permission', author: '1', title: 'Bash' }], new Set());
   const permSettledSig = waitingSignatureOf([item(1)], [], [], new Set());
-  const docChangedSig = waitingSignatureOf([item(1)], [], [{ key: 'perm-1', kind: 'permission', author: '1', title: 'Bash' }, { key: 'doc-9', kind: 'system', author: 'T', title: 'Deck' }], new Set());
+  const docChangedSig = waitingSignatureOf([item(1)], [], [{ key: 'sys-permission-1', kind: 'permission', author: '1', title: 'Bash' }, { key: 'doc-9', kind: 'system', author: 'T', title: 'Deck' }], new Set());
   assert.notEqual(permSettledSig, baseSig, 'settling a permission changes waitingSignatureOf');
   assert.notEqual(docChangedSig, baseSig, 'adding/settling a plain deck or system card changes waitingSignatureOf');
 });
@@ -386,8 +383,9 @@ test('friezeRows enriches pending and past rows with body excerpts, option previ
   assert.equal(d.deckBlocks, 5);
 });
 
-test('SYSTEM_SECTIONS maps join_requests to [data-eid] and factor_changes to [data-fid]', () => {
-  const byKey = new Map(SYSTEM_SECTIONS.map(([k, , sel]) => [k, sel]));
-  assert.equal(byKey.get('join_requests'), '[data-eid]');
-  assert.equal(byKey.get('factor_changes'), '[data-fid]');
+test('every card of a project is counted in its chip and filtered with it', () => {
+  const card = (key, project, kind = 'system') => ({ key, kind, card: true, rid: null, project });
+  const rows = [card('sys-handoff-1', 'ledger'), card('sys-invite-2', 'ledger'), card('sys-join-3', 'shop'), card('sys-login-4', '')];
+  assert.deepEqual(waitingProjects(rows).map((p) => [p.name, p.count]), [['ledger', 2], ['shop', 1]]);
+  assert.deepEqual(filterRows(rows, 'shop').map((r) => r.key), ['sys-join-3', 'sys-login-4']);
 });

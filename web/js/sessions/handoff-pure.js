@@ -24,17 +24,6 @@
  */
 
 /**
- * @typedef {object} AbandonedHandoff
- * @property {string} state
- * @property {string|null} [reason]
- * @property {{name?: string, ended_at?: string|null}|null} [successor]
- * @property {{name?: string}|null} [previous]
- * @property {string|null} [done_at]
- * @property {string|null} [abandoned_at]
- * @property {string} [trigger_kind]
- */
-
-/**
  * @typedef {object} SpawnOffer
  * @property {string} machine
  * @property {string} tool
@@ -260,38 +249,6 @@ export function handoffBodyUI({ outilInitial: initialTool, outil: tool, modele: 
   return body;
 }
 
-/** @param {number} n @returns {string} */
-export function abandonsTitle(n) { return n > 1 ? tp('rl.abandoned_many') : tp('rl.abandoned_one'); }
-
-/**
- * @param {AbandonedHandoff[]} list
- * @returns {string}
- */
-export function handoffTitle(list) {
-  const silentOnes = list.filter((r) => r.state === 'done').length;
-  if (!silentOnes) return abandonsTitle(list.length);
-  if (silentOnes === list.length) return silentOnes > 1 ? tp('rl.silent_many') : tp('rl.silent_one');
-  return tp('rl.to_check');
-}
-
-/**
- * @param {AbandonedHandoff} r
- * @returns {string}
- */
-export function abandonLine(r) {
-  const name = (r.previous && r.previous.name) || tp('rl.the_session');
-  if (r.state === 'done') {
-    return tp('rl.silent_line', { releve: (r.successor && r.successor.name) || '?', nom: name });
-  }
-  return tp('rl.abandoned_line', { nom: name, raison: normalizeAbandonReason(r.reason) });
-}
-
-/**
- * @param {AbandonedHandoff} r
- * @returns {string|null|undefined}
- */
-export function handoffDate(r) { return r.state === 'done' ? r.done_at : r.abandoned_at; }
-
 // Server rejects handoff batches larger than 10.
 export const HANDOFF_BATCH_MAX = 10;
 
@@ -366,14 +323,3 @@ export function handoffResult(r) {
 }
 
 // Automatic hibernation or handoff must never be labeled as requested by a human.
-/**
- * @param {HandoffRef|AbandonedHandoff|null|undefined} r
- * @param {string} who
- * @param {string} agoText
- * @returns {string}
- */
-export function handoffMetaLine(r, who, agoText) {
-  if (r && r.trigger_kind === 'hibernate') return tp('pt.auto_hibernate_meta', { ago: agoText });
-  if (r && r.trigger_kind === 'auto') return tp('pt.auto_handoff_meta', { ago: agoText });
-  return tp('pt.requested_by', { qui: who, ago: agoText });
-}

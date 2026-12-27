@@ -18,7 +18,6 @@
 :root[data-palette="editorial"] .thread-title,
 :root[data-palette="editorial"] .pt-fsubj,
 :root[data-palette="editorial"] .pt-card h3,
-:root[data-palette="editorial"] .pt-pinv-title,
 :root[data-palette="editorial"] .lock-title {
   font-family: var(--serif); font-variation-settings: "opsz" 72, "SOFT" 0, "WONK" 0;
   font-weight: 420; letter-spacing: -.015em;
@@ -47,8 +46,7 @@
 :root[data-theme="clair"][data-palette="editorial"] .gstyle-pop {
   box-shadow: 0 14px 36px -24px rgba(var(--shadow-rgb),.18);
 }
-:root[data-theme="clair"][data-palette="editorial"] .pt-card,
-:root[data-theme="clair"][data-palette="editorial"] .pt-pinv-card {
+:root[data-theme="clair"][data-palette="editorial"] .pt-card {
   box-shadow: 0 20px 48px -28px rgba(var(--shadow-rgb),.22);
 }
 :root[data-palette="editorial"] .top .nav,
@@ -61,9 +59,6 @@
 :root[data-palette="editorial"] .cmp-text,
 :root[data-palette="editorial"] .pt-q,
 :root[data-palette="editorial"] .pt-card .pt-copt,
-:root[data-palette="editorial"] .pt-pinv-opt,
-:root[data-palette="editorial"] .pt-pinv-chip,
-:root[data-palette="editorial"] .pt-pinv-team-pill,
 :root[data-palette="editorial"] .pt-pill,
 :root[data-palette="editorial"] .pt-frev,
 :root[data-palette="editorial"] .tag,
@@ -99,8 +94,7 @@
 :root[data-palette="editorial"] .docs-ct-btn.on {
   background: var(--panel-2); border-color: var(--ligne-forte); color: var(--text-strong);
 }
-:root[data-palette="editorial"] .doc-sign.round,
-:root[data-palette="editorial"] .pt-pinv-team-pill {
+:root[data-palette="editorial"] .doc-sign.round {
   color: var(--text); background: var(--panel-2); border-color: var(--line);
 }
 :root[data-palette="editorial"] .doc-sign.tranche {
@@ -212,16 +206,14 @@
   background: var(--metal-filet) bottom / 100% 2px no-repeat, var(--panel-2);
   border-color: var(--ligne-forte);
 }
-:root[data-palette="editorial"] .pt-card,
-:root[data-palette="editorial"] .pt-pinv-card {
+:root[data-palette="editorial"] .pt-card {
   border: 1px solid transparent; outline: 0;
   background: linear-gradient(180deg, rgba(var(--or-rgb),.045), transparent 34%) padding-box,
               linear-gradient(var(--panel), var(--panel)) padding-box,
               var(--or-metal) border-box;
   box-shadow: 0 30px 80px -46px rgba(var(--or-rgb),.3);
 }
-:root[data-palette="editorial"] .pt-card::before,
-:root[data-palette="editorial"] .pt-pinv-card::before {
+:root[data-palette="editorial"] .pt-card::before {
   content: ""; position: absolute; left: 24%; right: 24%; top: -1px; height: 1px; pointer-events: none;
   background: linear-gradient(90deg, transparent, var(--or-1) 40%, var(--or-eclat) 50%, var(--or-1) 60%, transparent);
 }
@@ -240,7 +232,7 @@
 :root[data-palette="editorial"] .top .nav .tab .badge:not(.plus-badge),
 :root[data-palette="editorial"] .pl-dot.is-open,
 :root[data-palette="editorial"] .pl-dot.is-warm { background: var(--or-jonc); border-color: transparent; color: var(--on-accent); box-shadow: none; }
-:root[data-palette="editorial"] #app :is(.menu-btn, .pt-card, .pt-pinv-card, .pt-k, .pt-text, .pt-close-note, .card, .panel, .rx-add,
+:root[data-palette="editorial"] #app :is(.menu-btn, .pt-card, .pt-k, .pt-text, .pt-close-note, .card, .panel, .rx-add,
   .msg-menu-b, .msg-reply-b, .msg-av, .pt-opt, .pt-copt, .cmp-box, .cmp-send, .doc-l-r, .doc-l-ic, .doc-footer-btn, .ppl, .gs-more,
   .goal-edit-btn, .ss-col, .ss-ic, .ss-s, .ss-action-link, .rp-toolbar, .rp-search, .team-agent-row,
   .cp-logo, .cp-fen, .btn, .chip, .thread-goal, .thread-docs, .thread-people, .thread-tracking, code, select, textarea,
@@ -285,11 +277,11 @@
   background: var(--ed-ivory-grad); -webkit-background-clip: text; background-clip: text;
   color: transparent; -webkit-text-fill-color: transparent; filter: none;
 }
-:root[data-theme="sombre"][data-palette="editorial"] #app :is(.pt-card, .pt-pinv-card) {
+:root[data-theme="sombre"][data-palette="editorial"] #app .pt-card {
   background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--or-card-anneau) border-box;
   box-shadow: 0 30px 80px -55px rgba(var(--or-rgb),.25);
 }
-:root[data-theme="sombre"][data-palette="editorial"] #app :is(.pt-card, .pt-pinv-card)::before { display: none; }
+:root[data-theme="sombre"][data-palette="editorial"] #app .pt-card::before { display: none; }
 :root[data-theme="sombre"][data-palette="editorial"] #app :is(.top .nav .tab .badge:not(.plus-badge), .pt-copt.reco .pt-k, .tag.qtag, .doc-sign.trancher, .doc-sign.pourtoi, .ppl-you-pill, .tag.humain) {
   border: 1.5px solid transparent;
   background: linear-gradient(var(--ed-ring-bg), var(--ed-ring-bg)) padding-box, var(--or-anneau) border-box;

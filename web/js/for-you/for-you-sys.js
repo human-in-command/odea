@@ -12,8 +12,7 @@ const sysOrigins = new WeakMap();
 /** @param {HTMLElement | null} el */
 const isSysHome = (el) => {
   const p = el?.parentElement;
-  return !!p && (p.classList.contains('pt-steps') || p.classList.contains('pt-sides')
-    || (p.classList.contains('pt-main') && (el.classList.contains('pt-assemblages') || el.classList.contains('pt-pinv-list'))));
+  return !!p && p.classList.contains('pt-main') && !!el?.classList.contains('pt-assemblages');
 };
 
 /** @param {Row} row */

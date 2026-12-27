@@ -77,7 +77,7 @@ export function enterSends(keyStroke, maj, phone, repeat = false) {
  * @param {NonNullable<Payload['disconnections']>} deco
  */
 export function disconnectionsTitle(deco) {
-  if (deco.length === 1) return tp('pt.deco_one', { outil: deco[0].tool_name, machine: deco[0].machine });
+  if (deco.length === 1) return tp('pt.deco_one', { tool: deco[0].tool_name, machine: deco[0].machine });
   return tp('pt.deco_many', { n: deco.length });
 }
 

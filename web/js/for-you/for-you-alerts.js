@@ -1,13 +1,10 @@
 
-import { $, api, clear, errorBox, h, navigate, now } from '../core/core.js';
+import { h, navigate } from '../core/core.js';
 import { current } from '../shell/state.js';
 import { ALERT_THRESHOLD } from '../sessions/sessions-pure.js';
-import { alertText } from '../admin/logins-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { enrollmentReminder, enrollmentText, factorLine } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
 import { doIcon, doQuestionAuthor, measuredSessionName, ptState } from './for-you-shared.js';
-import { factorReminder, factorText } from './for-you-governance.js';
 
 /** @typedef {import('./for-you-sections-pure.js').ForYouData} ForYouData */
 
@@ -53,50 +50,8 @@ export function notifyQuestions(newEntries) {
  * @param {ForYouData['context_sessions']} alertsCtx
  */
 export function alertsPills(data, alertsCtx) {
-  /** @param {Parameters<typeof errorBox>[0] & {status?: number}} e */
-  const error = (e) => {
-    if (e.status === 401) return;
-    const zone = $('#view-pourtoi .pt-erreur');
-    if (zone) clear(zone).appendChild(errorBox(e));
-  };
   /** @type {HTMLElement[]} */
   const out = [];
-  for (const l of data.new_logins || []) {
-    const b = h('button', { class: 'pt-pill warn', type: 'button',
-      // LoginRow omits nullable wire fields that alertText handles.
-      title: `${alertText(/** @type {import('../admin/logins-pure.js').LoginRow} */ (l))} — ${t('pt.new_login_tip')}` },
-      doIcon('alerte'), t('pt.new_login'), h('span', { class: 'pt-pill-m', text: t('pt.thats_me') }));
-    b.onclick = async () => {
-      b.disabled = true;
-      try {
-        await api('POST', `/api/v3/ui/logins/${l.id}/seen`, {});
-        refreshForYou('geste');
-      } catch (e) { b.disabled = false; error(e); }
-    };
-    out.push(b);
-  }
-  for (const a of data.factor_changes || []) {
-    const b = h('button', { class: 'pt-pill warn', type: 'button',
-      title: `${factorText(a)} — ${factorReminder(a)}` },
-      doIcon('alerte'), factorLine(a), h('span', { class: 'pt-pill-m', text: t('pt.thats_me') }));
-    b.onclick = async () => {
-      b.disabled = true;
-      try {
-        await api('POST', `/api/v3/ui/auth-factors/alerts/${a.id}/seen`, {});
-        refreshForYou('geste');
-      } catch (e) { b.disabled = false; error(e); }
-    };
-    out.push(b);
-  }
-  if ((data.enrollments || []).length) {
-    const e = data.enrollments[0];
-    out.push(h('button', { class: 'pt-pill warn', type: 'button',
-      title: `${enrollmentText(e, now())} ${enrollmentReminder()}`,
-      onclick: () => navigate('/enrollments') },
-      doIcon('alerte'),
-      data.enrollments.length > 1 ? t('pt.enroll_many') : t('pt.enroll_one'),
-      h('span', { class: 'pt-pill-m', text: t('pt.decide') })));
-  }
   if (data.short_code) {
     out.push(h('button', { class: 'pt-pill warn', type: 'button',
       title: t('pt.short_code_tip')

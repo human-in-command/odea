@@ -298,8 +298,11 @@ test('regression #2714: answering a question keeps the remaining 1/1 request or 
 
     assert.equal(view.querySelector('.p2-queue-pos').textContent, '1 / 1');
     assert.ok(view.querySelector('.pt-fr-head-bar').textContent.includes('1'));
-    const shownJoin = view.querySelector('.pt-fr-shown');
-    assert.ok(shownJoin && shownJoin.children.some((c) => c.dataset?.eid === '19'), 'remaining join request section is shown with .pt-fr-shown');
+    const shownJoin = view.querySelector('.pt-fr-sys');
+    assert.equal(shownJoin?.dataset.key, 'sys-join-19', 'the remaining join request has its card');
+
+    FY.forgetForYou();
+    ptState.done.clear();
 
     await FY.refreshForYou(true, undefined, Promise.resolve({
       questions: [makeQuestion(1)],
@@ -321,20 +324,20 @@ test('regression #2714: answering a question keeps the remaining 1/1 request or 
     assert.ok(deckCard && deckCard.textContent.includes('Review deck'), 'remaining deck card stays visible and dressed');
 
     const sysFixtures = [
-      ['pending_agent_invites', 'pt-main', [{ id: 1, requester_handle: 'a@b', target_agent_id: 2, target_agent_name: 'Helper', thread_id: 3, thread_subject: 'T', created_at: '2026-12-25T10:00:00Z' }]],
-      ['gateway_proposals', 'pt-main', [{ id: 2, requester_handle: 'a@b', thread_id: 3, thread_subject: 'T', name: 'gw', duration_h: 24, history_scope: 'since', created_at: '2026-12-25T10:00:00Z' }]],
-      ['unapproved_repositories', 'pt-main', [{ machine_id: 1, machine: 'box', key: '/repo', path: '/repo', name: 'repo', tools: ['claude'] }]],
-      ['disconnections', 'pt-steps', [{ id: 'd1', tool_name: 'Claude', machine: 'box', since: '2026-12-25T10:00:00Z' }]],
-      ['launch_consents', 'pt-steps', [{ machine_id: 1, machine: 'box', tool: 'claude', kind: 'first', request: {} }]],
-      ['project_alerts', 'pt-steps', [{ id: 3, repository_id: 4, display_name: 'repo', kind: 'conflict', new_version: 2, created_at: '2026-12-25T10:00:00Z' }]],
-      ['compactions', 'pt-steps', [{ id: 4, handle: 'a@b', session_code: 'x', requester: 'a@b', requested_on: '2026-12-25T10:00:00Z' }]],
-      ['join_requests', 'pt-steps', [{ id: 5, thread_id: 6, thread_subject: 'T', who: 'a@b', reason: 'Help', requested_on: '2026-12-25T10:00:00Z', ref: 'a@b' }]],
-      ['abandoned_handoffs', 'pt-steps', [{ id: 6, handle: 'a@b', session_code: 'x', requester: 'a@b', abandoned_at: '2026-12-25T10:00:00Z' }]],
-      ['enrollments', 'pt-sides', [{ kind: 'machine', machine: 'box', user_code: 'ABCD', requested_at: '2026-12-25T10:00:00Z' }]],
-      ['new_logins', 'pt-sides', [{ id: 7, ip: '203.0.113.1', at: '2026-12-25T10:00:00Z' }]],
-      ['factor_changes', 'pt-sides', [{ id: 8, kind: 'passkey', action: 'added', origin: 'lan', at: '2026-12-25T10:00:00Z' }]],
+      ['pending_agent_invites', [{ id: 1, requester_handle: 'a@b', target_agent_id: 2, target_agent_name: 'Helper', thread_id: 3, thread_subject: 'T', created_at: '2026-12-25T10:00:00Z' }]],
+      ['gateway_proposals', [{ id: 2, requester_handle: 'a@b', thread_id: 3, thread_subject: 'T', name: 'gw', duration_h: 24, history_scope: 'since', created_at: '2026-12-25T10:00:00Z' }]],
+      ['unapproved_repositories', [{ machine_id: 1, machine: 'box', key: '/repo', path: '/repo', name: 'repo', tools: ['claude'] }]],
+      ['disconnections', [{ id: 'd1', tool_name: 'Claude', machine: 'box', since: '2026-12-25T10:00:00Z' }]],
+      ['launch_consents', [{ machine_id: 1, machine: 'box', tool: 'claude', kind: 'first', request: {} }]],
+      ['project_alerts', [{ id: 3, repository_id: 4, display_name: 'repo', kind: 'conflict', new_version: 2, created_at: '2026-12-25T10:00:00Z' }]],
+      ['compactions', [{ id: 4, handle: 'a@b', session_code: 'x', requester: 'a@b', requested_on: '2026-12-25T10:00:00Z' }]],
+      ['join_requests', [{ id: 5, thread_id: 6, thread_subject: 'T', who: 'a@b', reason: 'Help', requested_on: '2026-12-25T10:00:00Z', ref: 'a@b' }]],
+      ['abandoned_handoffs', [{ id: 6, handle: 'a@b', session_code: 'x', requester: 'a@b', abandoned_at: '2026-12-25T10:00:00Z' }]],
+      ['enrollments', [{ kind: 'machine', machine: 'box', user_code: 'ABCD', requested_at: '2026-12-25T10:00:00Z' }]],
+      ['new_logins', [{ id: 7, ip: '203.0.113.1', at: '2026-12-25T10:00:00Z' }]],
+      ['factor_changes', [{ id: 8, kind: 'passkey', action: 'added', origin: 'lan', at: '2026-12-25T10:00:00Z' }]],
     ];
-    for (const [field, hostClass, list] of sysFixtures) {
+    for (const [field, list] of sysFixtures) {
       FY.forgetForYou();
       ptState.done.clear();
       ptState.done.add(999);
@@ -343,8 +346,8 @@ test('regression #2714: answering a question keeps the remaining 1/1 request or 
       assert.equal(view.querySelector('.pt-stack').hidden, true, `${field}: .pt-stack is hidden`);
       assert.equal(view.querySelector('.pt-stack .pt-end'), null, `${field}: never shows .pt-end when pending > 0`);
       assert.equal(view.querySelector('.p2-end-card'), null, `${field}: never shows .p2-end-card when pending > 0`);
-      const shown = view.querySelector('.pt-fr-shown');
-      assert.ok(shown && shown.parentNode?.classList.contains('p2-carousel-stage'), `${field}: renders .pt-fr-shown inside .p2-carousel-stage`);
+      const shown = view.querySelector('.pt-fr-sys');
+      assert.ok(shown && shown.parentNode?.classList.contains('p2-carousel-stage'), `${field}: renders its card inside .p2-carousel-stage`);
       const reqChip = view.querySelectorAll('.pt-fr-chip')[1];
       assert.ok(reqChip, `${field}: requests filter chip is rendered`);
       reqChip.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
@@ -352,8 +355,8 @@ test('regression #2714: answering a question keeps the remaining 1/1 request or 
       assert.equal(view.querySelector('.pt-stack').hidden, true, `${field} filtered: .pt-stack is hidden`);
       assert.equal(view.querySelector('.pt-stack .pt-end'), null, `${field} filtered: never shows .pt-end`);
       assert.equal(view.querySelector('.p2-end-card'), null, `${field} filtered: never shows .p2-end-card`);
-      const shownFiltered = view.querySelector('.pt-fr-shown');
-      assert.ok(shownFiltered && shownFiltered.parentNode?.classList.contains('p2-carousel-stage'), `${field} filtered: keeps .pt-fr-shown inside .p2-carousel-stage`);
+      const shownFiltered = view.querySelector('.pt-fr-sys');
+      assert.ok(shownFiltered && shownFiltered.parentNode?.classList.contains('p2-carousel-stage'), `${field} filtered: keeps its card inside .p2-carousel-stage`);
     }
   } finally {
     globalThis.document.querySelector = origDocQS;
@@ -362,46 +365,66 @@ test('regression #2714: answering a question keeps the remaining 1/1 request or 
   }
 });
 
-test('regression #2754: patching For You restores displaced system sections before buildMainSections so no ghost remains', async () => {
+test('a resolved system card leaves no ghost behind, and the next item takes its place', async () => {
   isWide = true;
   setCurrent('pourtoi');
   store.clear();
   ptState.done.clear();
   ptState.current = null;
   view.className = 'on';
+  const invite = (id) => ({ id, requester_handle: 'a@b', target_agent_id: 2, target_agent_name: `Helper ${id}`, thread_id: 3, thread_subject: 'T', created_at: '2026-12-25T10:00:00Z' });
+  const read = (extra) => Promise.resolve({ questions: [], decks: [], threads: [makeThread(1)], ...extra });
   try {
-    await FY.refreshForYou(true, undefined, Promise.resolve({
-      questions: [], decks: [],
-      pending_agent_invites: [{ id: 1, requester_handle: 'a@b', target_agent_id: 2, target_agent_name: 'Helper', thread_id: 3, thread_subject: 'T', created_at: '2026-12-25T10:00:00Z' }],
-      badge: 1, threads: [makeThread(1)],
-    }));
-    assert.equal(view.querySelectorAll('.pt-pinv-list').length, 1);
+    await FY.refreshForYou(true, undefined, read({ pending_agent_invites: [invite(1)], badge: 1 }));
+    assert.equal(view.querySelectorAll('.pt-fr-sys').length, 1);
 
-    await FY.refreshForYou('geste', undefined, Promise.resolve({
-      questions: [], decks: [],
-      pending_agent_invites: [{ id: 2, requester_handle: 'a@b', target_agent_id: 3, target_agent_name: 'Helper 2', thread_id: 4, thread_subject: 'T2', created_at: '2026-12-25T10:05:00Z' }],
-      badge: 1, threads: [makeThread(1)],
-    }));
-    assert.equal(view.querySelectorAll('.pt-pinv-list').length, 1, '(a) updated direct .pt-main section does not duplicate');
+    await FY.refreshForYou('geste', undefined, read({ pending_agent_invites: [invite(2)], badge: 1 }));
+    assert.equal(view.querySelectorAll('.pt-fr-sys').length, 1, 'the card is replaced, never doubled');
 
-    await FY.refreshForYou('geste', undefined, Promise.resolve({
-      questions: [], decks: [], pending_agent_invites: [], badge: 0, threads: [makeThread(1)],
-    }));
-    assert.equal(view.querySelectorAll('.pt-pinv-list').length, 0, '(a) cleared direct .pt-main section leaves no ghost');
+    await FY.refreshForYou('geste', undefined, read({ pending_agent_invites: [], badge: 0 }));
+    assert.equal(view.querySelectorAll('.pt-fr-sys').length, 1, 'the settled card stays to be read, alone');
+    assert.ok(view.querySelector('.pt-fr-sys').textContent.includes('Settled elsewhere.'));
+    await new Promise((r) => setTimeout(r, 3100));
+    assert.equal(view.querySelectorAll('.pt-fr-sys').length, 0, 'then it leaves no ghost');
+    assert.ok(view.querySelector('.p2-end-card'), 'the calm end card is shown');
+  } finally {
+    view.className = '';
+    FY.forgetForYou();
+  }
+});
 
-    await FY.refreshForYou(true, undefined, Promise.resolve({
-      questions: [], decks: [],
-      disconnections: [{ id: 'd1', tool_name: 'Claude', machine: 'box', since: '2026-12-25T10:00:00Z' }],
-      badge: 1, threads: [makeThread(1)],
-    }));
-    assert.ok(view.querySelector('.p2-carousel-stage .pt-deconnexions.pt-fr-shown'));
+test('the screen title follows the cards: one fewer decision, then a settled card read as information', async () => {
+  isWide = true;
+  setCurrent('pourtoi');
+  store.clear();
+  ptState.done.clear();
+  ptState.sysSettled.clear();
+  ptState.current = null;
+  view.className = 'on';
+  const invite = (id) => ({ id, requester_handle: 'a@b', target_agent_id: 2, target_agent_name: `Helper ${id}`, thread_id: 3, thread_subject: 'T', created_at: `2026-12-25T10:0${id}:00Z` });
+  const read = (list) => Promise.resolve({ questions: [], decks: [], threads: [makeThread(1)], pending_agent_invites: list, badge: list.length });
+  const title = () => view.querySelector('.pt-h1').textContent;
+  try {
+    await FY.refreshForYou(true, undefined, read([invite(1), invite(2), invite(3)]));
+    assert.match(title(), /\b3\b/);
 
-    await FY.refreshForYou('geste', undefined, Promise.resolve({
-      questions: [], decks: [], disconnections: [], badge: 0, threads: [makeThread(1)],
-    }));
-    assert.equal(view.querySelectorAll('.pt-deconnexions').length, 0, '(b) resolved .pt-steps card does not reappear');
-    assert.equal(view.querySelector('.pt-steps').children.length, 0, '(b) .pt-steps is empty after last card resolves');
-    assert.ok(view.querySelector('.p2-end-card'), '(b) calm end card is shown');
+    const shown = view.querySelector('.pt-fr-sys').dataset.key;
+    const savedFetch = globalThis.fetch;
+    const rest = () => [invite(1), invite(2), invite(3)].filter((i) => `sys-invite-${i.id}` !== shown);
+    globalThis.fetch = async (path, init) => new Response(JSON.stringify(init?.method === 'POST' ? { ok: true }
+      : { questions: [], decks: [], threads: [makeThread(1)], pending_agent_invites: rest(), badge: 2, items: [] }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } });
+    const press = (el) => el.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+    globalThis.document.body ??= globalThis.document.createElement('body');
+    press(view.querySelector('.pt-fr-sys').querySelectorAll('.pt-copt')[2]);
+    press(view.querySelector('.pt-fr-sys').querySelector('.pt-reply .btn.primary'));
+    await new Promise((r) => setTimeout(r, 700));
+    globalThis.fetch = savedFetch;
+    assert.match(title(), /\b2\b/, 'the refused one no longer counts');
+
+    await FY.refreshForYou('geste', undefined, read([]));
+    assert.ok(view.querySelector('.pt-fr-sys').textContent.includes('Settled elsewhere.'));
+    assert.equal(title(), 'For your information', 'never "nothing waits" above a card');
   } finally {
     view.className = '';
     FY.forgetForYou();

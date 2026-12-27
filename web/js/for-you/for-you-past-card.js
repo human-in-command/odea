@@ -10,7 +10,7 @@ import { shownBlocks } from '../decks/decks-version-pure.js';
 import { loadDeckDetail, richPanelCards } from './for-you-deck.js';
 import { splitOption } from './for-you-pure.js';
 import {
-  answerWords, chosenOptions, entryActor, entryHeader, entryOutcomeText, entrySettledBy, entryTitle,
+  answerWords, chosenOptions, entryActor, entryHeader, entryOutcomeText, entrySettledBy, entryText, entryTitle,
   isToday, settledBy, settledByThread, splitQuestion, threadNote,
 } from './for-you-frieze-pure.js';
 import { t } from '../i18n/i18n.js';
@@ -215,7 +215,7 @@ function pastEntryCard(entry) {
     h('h2', { class: 'pt-ctitle' + (title.length > 140 ? ' pt-fr-long' : ''), text: title }),
     h('div', { class: 'pt-cbody pt-qtext deplie' },
       isRichDeck ? deckMetaLine(entry) : null,
-      entry.summary ? h('div', { class: 'pt-fr-entry-summary' }, renderText(entry.summary)) : null,
+      entry.summary && entryText(entry) ? h('div', { class: 'pt-fr-entry-summary' }, renderText(entry.summary)) : null,
       richPanels,
       facts.length ? h('dl', { class: 'pt-fr-facts' + (isYou ? ' by-you' : '') }, facts.map(([label, val]) =>
         h('div', { class: 'pt-fr-fact' }, h('dt', { text: label }), h('dd', { text: val })))) : null),

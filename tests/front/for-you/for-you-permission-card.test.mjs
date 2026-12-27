@@ -12,7 +12,7 @@ const press = (el) => el.dispatchEvent({ type: 'click', preventDefault() {}, sto
 const request = (more = {}) => ({ id: 7, type: 'permission_request', session_id: 3, session_role: 'Analyst', repo: 'ledger',
   machine: 'desk', tool: 'Bash', command: 'rm -r drafts', input: '{"command":"rm -r drafts"}', input_sha256: 'a'.repeat(64),
   options: ['allow', 'deny'], since: '2026-01-01T10:00:00Z', ...more });
-const row = (p) => ({ key: `perm-${p.id}`, kind: 'permission', rid: null });
+const row = (p) => ({ key: `sys-permission-${p.id}`, kind: 'permission', rid: null });
 
 async function show(dom, p, routes = {}) {
   const posted = [];
@@ -22,12 +22,12 @@ async function show(dom, p, routes = {}) {
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   };
   const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
-  const { permissionPane } = await import('../../../web/js/for-you/for-you-permission.js');
-  ptState.permSettled.clear();
+  const { systemPane } = await import('../../../web/js/for-you/for-you-system-card.js');
+  ptState.sysSettled.clear();
   ptState.data = { questions: [], permissions: [p] };
   const moves = [];
   let open = row(p);
-  const pane = permissionPane({
+  const pane = systemPane({
     open: () => open, nextFrom: () => 'q4', leave: (key, wait) => moves.push([key, wait]),
     update: () => moves.push(['update']), show: () => {}, resized: () => {},
   });
@@ -59,10 +59,10 @@ test('a press chooses, "Send" answers, then the next one opens', async () => {
     assert.equal(allow.getAttribute('aria-pressed'), 'true');
     assert.equal(send.disabled, false);
     press(send);
-    assert.ok(ptState.sends.has('perm-7'), 'in flight');
+    assert.ok(ptState.sends.has('sys-permission-7'), 'in flight');
     await settle();
     assert.deepEqual(posted.map((c) => c.body), [{ decision: 'allow', input_sha256: 'a'.repeat(64) }]);
-    assert.ok(ptState.permSettled.has('perm-7'));
+    assert.ok(ptState.sysSettled.has('sys-permission-7'));
     assert.deepEqual(moves, [['q4', 450]]);
     await signalled();
   } finally { restore(); }
@@ -130,10 +130,10 @@ test('over while open: said, nothing can be pressed, then the next one opens', a
     const p = request({ id: 11 });
     const { card, allow, deny, send, pane, moves } = await show(dom, p);
     pane.watch(row(p), () => [row(p)]);
-    assert.equal(pane.kept('perm-11'), null, 'still read: nothing happens');
+    assert.equal(pane.kept('sys-permission-11'), null, 'still read: nothing happens');
     pane.watch(row(p), () => []);
     const main = card.parentNode;
-    pane.show(main, main.querySelector('section'), pane.kept('perm-11'));
+    pane.show(main, main.querySelector('section'), pane.kept('sys-permission-11'));
     assert.match(card.textContent, /no longer waiting/);
     const details = card.querySelector('.pt-permission-entry');
     details.open = true;
@@ -152,9 +152,9 @@ test('over with nothing to move to: said once, never again', async () => {
   try {
     const p = request({ id: 14 });
     const { card, ptState } = await show(dom, p);
-    const { permissionPane } = await import('../../../web/js/for-you/for-you-permission.js');
+    const { systemPane } = await import('../../../web/js/for-you/for-you-system-card.js');
     const updates = [];
-    const pane = permissionPane({ open: () => row(p), nextFrom: () => null, leave: () => {},
+    const pane = systemPane({ open: () => row(p), nextFrom: () => null, leave: () => {},
       update: () => updates.push(1), show: () => {}, resized: () => {} });
     pane.watch(row(p), () => []);
     pane.watch(row(p), () => []);
@@ -162,7 +162,7 @@ test('over with nothing to move to: said once, never again', async () => {
     pane.watch(row(p), () => []);
     mock.timers.tick(3000);
     assert.equal(updates.length, 1);
-    assert.ok(ptState.permSettled.has('perm-14') && card);
+    assert.ok(ptState.sysSettled.has('sys-permission-14') && card);
   } finally { mock.timers.reset(); restore(); }
 });
 
@@ -175,8 +175,8 @@ test('an expired request refused by the server is over too', async () => {
     press(deny);
     press(send);
     await settle();
-    assert.ok(pane.kept('perm-12'));
-    pane.show(card.parentNode, card.parentNode.querySelector('section'), pane.kept('perm-12'));
+    assert.ok(pane.kept('sys-permission-12'));
+    pane.show(card.parentNode, card.parentNode.querySelector('section'), pane.kept('sys-permission-12'));
     for (const el of [deny, send, card.querySelector('.pt-permission-reason')]) assert.equal(el.disabled, true);
     assert.equal(posted.length, 1);
     mock.timers.tick(3000);
@@ -192,17 +192,17 @@ test('a wait this screen cannot answer keeps its instruction and "Seen"', async 
     const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
     const posted = [];
     globalThis.fetch = async (path) => { posted.push(String(path)); return new Response('{}', { status: 200 }); };
-    const { permissionPane } = await import('../../../web/js/for-you/for-you-permission.js');
+    const { systemPane } = await import('../../../web/js/for-you/for-you-system-card.js');
     ptState.data = { questions: [], permissions: [p] };
     const moves = [];
-    const pane = permissionPane({ open: () => row(p), nextFrom: () => null, leave: () => {},
+    const pane = systemPane({ open: () => row(p), nextFrom: () => null, leave: () => {},
       update: () => moves.push('update'), show: () => {}, resized: () => {} });
     const main = dom.makeEl('div');
     const zone = dom.makeEl('section');
     main.appendChild(zone);
     pane.show(main, zone, row(p));
     assert.match(main.textContent, /Reply in the terminal\./);
-    press(main.querySelector('.pt-free button'));
+    press(main.querySelector('.pt-sys-seen button'));
     await settle();
     assert.deepEqual(posted, ['/api/v3/ui/actions/13/close']);
     assert.deepEqual(moves, ['update']);

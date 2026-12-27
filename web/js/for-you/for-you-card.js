@@ -19,7 +19,8 @@ import { canSwipeRight } from './for-you-swipe-pure.js';
 import { departureLine, holdButton } from './auto-answers.js';
 import { deckCard } from './for-you-deck.js';
 import { deckEntries, deckSignature, plainDecks } from './for-you-deck-pure.js';
-import { FRIEZE_QUERY, SYSTEM_SECTIONS } from './for-you-frieze-pure.js';
+import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
+import { systemKeys } from './for-you-system-pure.js';
 
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
@@ -60,8 +61,7 @@ export function drawCard(zone) {
   const inP2 = !!zone.closest?.('.pt-p2');
   const inFrieze = !!zone.closest?.('.pt-frise');
   const rec = /** @type {Record<string, unknown>} */ (data);
-  const hasPendingOther = SYSTEM_SECTIONS.some(([k]) => Array.isArray(rec[k]) && rec[k].length > 0)
-    || (Array.isArray(rec.permissions) && rec.permissions.some((p) => !ptState.permSettled.has(`perm-${p.id}`)))
+  const hasPendingOther = systemKeys(rec).some((key) => !ptState.sysSettled.has(key))
     || plainDecks(data).length > 0;
   const showEnd = (inP2 || hasPendingOther) ? false
     : inFrieze ? (laterList.length > 0 && !window.matchMedia(FRIEZE_QUERY).matches)
@@ -120,8 +120,7 @@ function travel(/** @type {() => void} */ change) {
 const nextOrder = () => [...ptState.order].reverse();
 
 function nothingElse() {
-  const permissions = /** @type {{permissions?: unknown[] | null}} */ (ptState.data || {}).permissions;
-  return ptState.order.length < 2 && !(permissions && permissions.length);
+  return ptState.order.length < 2 && !systemKeys(ptState.data).length;
 }
 
 /**

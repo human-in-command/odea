@@ -17,22 +17,7 @@ export const FRIEZE_QUERY = '(min-width: 1024px)';
  * @typedef {{ items: HistoryItem[], entries: HistoryEntry[], next: string | null, previous: string | null }} History
  */
 
-const clock = (/** @type {Row} */ r) => (r.kind === 'permission' ? 2 : r.key === 'sys-disconnections' ? 1 : 0);
-export const URGENT = new Set(['pending_agent_invites', 'gateway_proposals', 'unapproved_repositories', 'disconnections']);
-export const SYSTEM_SECTIONS = /** @type {[string, string, string][]} */ ([
-  ['pending_agent_invites', 'frise.sys_invites', '.pt-pinv-card[data-inv-id]'],
-  ['gateway_proposals', 'frise.sys_gateway', '.pt-gwp-card'],
-  ['unapproved_repositories', 'frise.sys_repositories', '.pt-repo-card'],
-  ['disconnections', 'frise.sys_disconnections', '.pt-deconnexions'],
-  ['launch_consents', 'frise.sys_consents', '.pt-consents'],
-  ['project_alerts', 'frise.sys_project_alerts', '[data-project-alert]'],
-  ['compactions', 'frise.sys_compactions', '.pt-compactions [data-aid]'],
-  ['join_requests', 'frise.sys_join', '[data-eid]'],
-  ['abandoned_handoffs', 'frise.sys_handoffs', '[data-relais]'],
-  ['enrollments', 'frise.sys_enrollments', '[data-enr]'],
-  ['new_logins', 'frise.sys_logins', '[data-cid]'],
-  ['factor_changes', 'frise.sys_factors', '[data-fid]'],
-]);
+const clock = (/** @type {Row} */ r) => (r.kind === 'permission' ? 2 : r.key.startsWith('sys-disconnection-') ? 1 : 0);
 const ROW_CHARS = 300;
 
 /** @type {History} */
@@ -181,6 +166,8 @@ export function chosenOptions(item) {
  * @property {ReturnType<typeof settledBy>} [by]
  * @property {boolean} [deck]
  * @property {boolean} [urgent]
+ * @property {boolean} [card]
+ * @property {boolean} [asks]
  * @property {string} [target]
  * @property {string} [project]
  * @property {string[]} [projects]
@@ -295,6 +282,12 @@ export function entryHeader(entry, translate = tp) {
   return header[entry.kind] || [threadOrKind, actor || kindLabel];
 }
 
+/** @param {HistoryEntry} entry @returns {string} the text of an entry, never the raw decision of a permission */
+export function entryText(entry) {
+  const text = entry.summary || entry.detail || '';
+  return entry.kind === 'permission' && /^(allow|deny)$/.test(text) ? '' : text;
+}
+
 /** @param {HistoryEntry} entry @param {(key: string, values?: Record<string, unknown>) => string} [translate] @returns {Row} */
 export function entryPastRow(entry, translate = tp) {
   const [subject, author] = entryHeader(entry, translate);
@@ -303,8 +296,7 @@ export function entryPastRow(entry, translate = tp) {
     kind: 'past',
     rid: null,
     title: entryTitle(entry, translate),
-    excerpt: entry.summary ? readableExcerpt(entry.summary).slice(0, ROW_CHARS)
-      : (entry.detail ? readableExcerpt(entry.detail).slice(0, ROW_CHARS) : ''),
+    excerpt: readableExcerpt(entryText(entry)).slice(0, ROW_CHARS),
     deckBlocks: entry.deck_blocks_total || 0,
     author,
     subject,
@@ -335,15 +327,20 @@ function deckRow(entry, kind) {
   };
 }
 
+/** @param {import('./for-you-system-pure.js').SystemView} v */
+function previews(v) {
+  const labels = v.kind === 'permission' && v.asks ? [tp('perm.allow'), tp('perm.deny')] : v.choices.map((c) => c.label);
+  return labels.slice(0, 2).map((label, i) => `${String.fromCharCode(65 + i)} · ${label}`);
+}
+
 /**
- * @param {{ id?: number | string, since?: string, repo?: string | null }[]} list
- * @param {(p: any) => string} name of the session
- * @param {(p: any) => string} title
+ * @param {import('./for-you-system-pure.js').SystemView[]} views
  * @returns {Row[]}
  */
-export function permissionRows(list, name, title) {
-  return list.map((p) => ({ key: `perm-${p.id}`, kind: 'permission', rid: null, title: title(p), author: p.repo || '',
-    subject: name(p), at: p.since || '', urgent: true }));
+export function systemCardRows(views) {
+  return views.map((v) => ({ key: v.key, kind: v.kind === 'permission' ? 'permission' : 'system', card: true,
+    rid: null, title: v.title, author: v.project, subject: v.who, at: v.at, urgent: v.urgent, asks: v.asks,
+    optionsPreview: previews(v), project: v.project, color: projectColor(v.colorSlot, v.colorHex) }));
 }
 
 /**
@@ -371,7 +368,7 @@ export function friezeRows(history, live, heading) {
   const pastItems = history.items.filter((i) => !i.waiting && (!liveIds.has(i.request_id) || live.done.has(i.request_id))).map(pastRow);
   const pastEntries = (history.entries || [])
     .filter((e) => !(e.kind === 'deck' && (liveDeckIds.has(e.id) || liveSystemKeys.has(`doc-${e.id}`)))
-      && !(e.kind === 'permission' && liveSystemKeys.has(`perm-${e.id}`)))
+      && !(e.kind === 'permission' && liveSystemKeys.has(`sys-permission-${e.id}`)))
     .map((e) => entryPastRow(e));
   const past = [...pastItems, ...pastEntries].sort(newerFirst);
   const rowOf = (/** @type {Question | DeckEntry} */ q) => {
@@ -469,15 +466,6 @@ export function splitQuestion(content) {
 }
 
 /**
- * @param {number} decisions the questions still waiting here
- * @param {number | null | undefined} badge what the server counts for the tab
- * @param {number} read the decisions of that same read
- */
-export function headlineCount(decisions, badge, read) {
-  return decisions + Math.max(0, (Number(badge) || 0) - read);
-}
-
-/**
  * @param {Row[]} rows
  * @param {number} from
  * @param {1 | -1} step
@@ -543,7 +531,7 @@ export function nextKey(rows, selected) {
 export function waitingProjects(rows) {
   /** @type {Map<string, { name: string, color: string | null, count: number }>} */
   const found = new Map();
-  for (const r of rows.filter(asks)) {
+  for (const r of rows.filter((x) => asks(x) || x.card)) {
     const names = Array.isArray(r.projects) && r.projects.length ? r.projects : (r.project ? [r.project] : []);
     for (const name of names) {
       const entry = found.get(name) || { name, color: r.color || null, count: 0 };
@@ -560,7 +548,7 @@ const isRequest = (/** @type {Row} */ r) => r.kind === 'permission' || (r.kind =
 
 /** @param {Row[]} rows */
 export const requestCount = (rows) => rows.filter(isRequest)
-  .reduce((sum, r) => sum + (r.kind === 'permission' ? 1 : Number(r.author)), 0);
+  .reduce((sum, r) => sum + (r.kind === 'permission' || r.card ? 1 : Number(r.author)), 0);
 
 /**
  * @param {Row} r
@@ -576,6 +564,6 @@ const matchesProject = (r, project) => r.project === project
 export function filterRows(rows, project) {
   if (!project) return rows;
   const kept = rows.filter((r) => r.kind === 'head' || (project === REQUESTS ? isRequest(r)
-    : (r.kind === 'system' && !r.deck) || r.kind === 'permission' || matchesProject(r, project)));
+    : (r.kind === 'system' && !r.deck && !(r.card && r.project)) || r.kind === 'permission' || matchesProject(r, project)));
   return kept.filter((r, i) => r.kind !== 'head' || (kept[i + 1] && kept[i + 1].kind !== 'head'));
 }

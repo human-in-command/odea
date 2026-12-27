@@ -33,8 +33,6 @@
   background: rgba(var(--warn-rgb),.06); }
 .pt-pill.warn .pt-pill-m { color: inherit; opacity: .85; }
 .pt-pill .pt-icon { width: 14px; height: 14px; flex: none; }
-.pt-steps { display: flex; flex-direction: column; gap: 14px; margin-top: 2px; }
-.pt-steps:empty { display: none; }
 .pt-sides { display: none; }
 
 .pt-stack { display: flex; flex-direction: column; gap: 14px; }

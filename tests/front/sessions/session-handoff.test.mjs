@@ -233,88 +233,31 @@ cas('isCreditPausedSession and handoffEffect explain immediate no-note relay in 
   }
 });
 
-cas('For you: title and line of an abandoned handoff', () => {
-  assert.equal(P.abandonsTitle(1), 'Relais abandonné');
-  assert.equal(P.abandonsTitle(3), 'Relais abandonnés');
-  assert.equal(P.abandonLine({ previous: { name: 'a#devops' }, reason: 'pas de passation au bout de 15 min' }),
-    'Le relais de a#devops est abandonné : pas de passation au bout de 15 min. Elle reste en place.');
-});
-
 cas('abandonment formatting strips trailing periods in FR and EN (no double period)', () => {
   const prev = I.currentAppLanguage();
   const sample = relais({
     state: 'abandoned',
     reason: 'Automatic handoff: context reached 85%.',
   });
-  const emptyPunct = relais({ state: 'abandoned', reason: ' ... ' });
   try {
     I.setAppLanguage('fr');
-    const lineFr = P.abandonLine(sample);
     const tipFr = P.handoffTag(sample).titre;
-    assert.equal(lineFr, 'Le relais de a#devops est abandonné : Automatic handoff: context reached 85%. Elle reste en place.');
     assert.equal(tipFr, 'Relais abandonné : Automatic handoff: context reached 85%. Elle reste en place.');
-    assert.ok(!lineFr.includes('..'), lineFr);
     assert.ok(!tipFr.includes('..'), tipFr);
-    assert.equal(P.abandonLine(emptyPunct), 'Le relais de a#devops est abandonné : ?. Elle reste en place.');
 
     I.setAppLanguage('en');
-    const lineEn = P.abandonLine(sample);
     const tipEn = P.handoffTag(sample).titre;
-    assert.equal(lineEn, 'The handoff of a#devops is abandoned: Automatic handoff: context reached 85%. It stays in place.');
     assert.equal(tipEn, 'Handoff abandoned: Automatic handoff: context reached 85%. It stays in place.');
-    assert.ok(!lineEn.includes('..'), lineEn);
     assert.ok(!tipEn.includes('..'), tipEn);
-    assert.equal(P.abandonLine(emptyPunct), 'The handoff of a#devops is abandoned: ?. It stays in place.');
   } finally {
     I.setAppLanguage(prev);
   }
-});
-
-cas('For you: silent takeover is flagged alongside abandonments', () => {
-  const muette = relais({ state: 'done', successor: { id: 11, name: 'a#kabu' }, done_at: '2026-10-09T12:00:00Z',
-    feedback: { state: 'silent', due_at: '2026-10-09T12:15:00Z' } });
-  assert.match(P.abandonLine(muette), /a#kabu/);
-  assert.match(P.abandonLine(muette), /n’a encore rien écrit/);
-  assert.equal(P.handoffTitle([muette]), 'Relève muette');
-  assert.equal(P.handoffTitle([relais({ state: 'abandoned' })]), 'Relais abandonné');
-  assert.equal(P.handoffTitle([muette, relais({ state: 'abandoned' })]), 'Relais à vérifier');
-  assert.equal(P.handoffDate(muette), '2026-10-09T12:00:00Z');
-  assert.equal(P.handoffDate(relais({ state: 'abandoned', abandoned_at: '2026-10-09T13:00:00Z' })),
-    '2026-10-09T13:00:00Z');
 });
 
 cas('old session tag states a silent takeover', () => {
   const f = P.handoffTag(relais({ state: 'done', successor: { id: 11, name: 'a#kabu' },
     feedback: { state: 'silent' } }));
   assert.equal(f.texte, 'relayée par a#kabu · relève muette');
-});
-
-cas('For you: meta-line never attributes hibernation or auto handoff to a human', () => {
-  const prev = I.currentAppLanguage();
-  const agoText = 'il y a 2 h';
-  try {
-    I.setAppLanguage('fr');
-    const hibFr = P.handoffMetaLine(relais({ trigger_kind: 'hibernate' }), 'alice', agoText);
-    const autoFr = P.handoffMetaLine(relais({ trigger_kind: 'auto' }), 'alice', agoText);
-    assert.equal(hibFr, 'hibernation automatique · il y a 2 h');
-    assert.equal(autoFr, 'passation automatique · il y a 2 h');
-    assert.ok(!hibFr.includes('demandé par'), hibFr);
-    assert.ok(!autoFr.includes('demandé par'), autoFr);
-    assert.equal(P.handoffMetaLine(relais({ trigger_kind: 'manual' }), 'alice', agoText), 'demandé par alice · il y a 2 h');
-    assert.equal(P.handoffMetaLine(relais({}), 'alice', agoText), 'demandé par alice · il y a 2 h');
-
-    I.setAppLanguage('en');
-    const hibEn = P.handoffMetaLine(relais({ trigger_kind: 'hibernate' }), 'alice', agoText);
-    const autoEn = P.handoffMetaLine(relais({ trigger_kind: 'auto' }), 'alice', agoText);
-    assert.equal(hibEn, 'automatic hibernation · il y a 2 h');
-    assert.equal(autoEn, 'automatic handoff · il y a 2 h');
-    assert.ok(!hibEn.includes('requested by'), hibEn);
-    assert.ok(!autoEn.includes('requested by'), autoEn);
-    assert.equal(P.handoffMetaLine(relais({ trigger_kind: 'manual' }), 'alice', agoText), 'requested by alice · il y a 2 h');
-    assert.equal(P.handoffMetaLine(relais({}), 'alice', agoText), 'requested by alice · il y a 2 h');
-  } finally {
-    I.setAppLanguage(prev);
-  }
 });
 
 cas('isHandingOverSession and showsHandingOverBadge cover handoff_note, launch, and handing_over', () => {

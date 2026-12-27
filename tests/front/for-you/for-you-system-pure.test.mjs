@@ -1,0 +1,83 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { handoffView, permissionView, systemViews, viewSignature } from '../../../web/js/for-you/for-you-system-pure.js';
+import { requestCount, systemCardRows } from '../../../web/js/for-you/for-you-frieze-pure.js';
+import { carouselPosition } from '../../../web/js/for-you/for-you-shape-pure.js';
+
+const names = { session: (p) => p.session_role, agent: (a) => a };
+const abandoned = (more = {}) => ({ id: 6, state: 'abandoned', previous: { name: 'Analyst' }, successor: null,
+  requester: 'lee', reason: 'Handoff note deadline expired.', abandoned_at: '2026-01-01T10:00:00Z', trigger_kind: 'manual', ...more });
+const request = (more = {}) => ({ id: 7, type: 'permission_request', session_role: 'Analyst', repo: 'ledger', machine: 'desk',
+  tool: 'Bash', command: 'rm -r drafts', options: ['allow', 'deny'], since: '2026-01-01T10:00:00Z', ...more });
+
+const inLanguages = (run) => {
+  try {
+    for (const lang of ['fr', 'en']) { setAppLanguage(lang); run(lang); }
+  } finally { setAppLanguage('fr'); }
+};
+
+test('an abandoned handoff names the session, its cause, and keeps the raw reason under details', () => {
+  inLanguages((lang) => {
+    const view = handoffView(abandoned({ abandon_cause: 'note_expired' }), names);
+    assert.equal(view.key, 'sys-handoff-6');
+    assert.equal(view.title, lang === 'fr' ? 'Analyst n’a pas pu passer le relais' : 'Analyst could not hand off');
+    assert.equal(view.lines[0], lang === 'fr' ? 'La passation n’a pas été rédigée à temps.' : 'The handoff note was not written in time.');
+    assert.ok(!view.lines.join(' ').includes('deadline expired'), 'the server sentence stays out of the body');
+    assert.equal(view.details[0].text, 'Handoff note deadline expired.');
+    assert.equal(view.asks, false);
+    assert.deepEqual(view.seen, { path: '/api/v3/ui/handoffs/6/seen', body: {} });
+  });
+});
+
+test('every closed cause has a sentence, and an absent or unknown one reads as other', () => {
+  inLanguages(() => {
+    const other = handoffView(abandoned({ abandon_cause: 'other' }), names).lines[0];
+    const seen = new Set([other]);
+    for (const cause of ['note_expired', 'launch_refused', 'launch_failed', 'successor_not_declared', 'session_ended', 'sleep_cancelled']) {
+      const line = handoffView(abandoned({ abandon_cause: cause }), names).lines[0];
+      assert.ok(!line.startsWith('sys.'), cause);
+      seen.add(line);
+    }
+    assert.equal(seen.size, 7);
+    assert.equal(handoffView(abandoned(), names).lines[0], other);
+    assert.equal(handoffView(abandoned({ abandon_cause: 'brand_new' }), names).lines[0], other);
+  });
+});
+
+test('a silent successor is its own title, and the shared context is used when the server sends it', () => {
+  const silent = abandoned({ state: 'done', successor: { name: 'Relay' }, done_at: '2026-01-01T11:00:00Z' });
+  inLanguages((lang) => {
+    assert.equal(handoffView(silent, names).title, lang === 'fr'
+      ? 'Relay n’a pas encore pris le relais de Analyst' : 'Relay has not yet taken over from Analyst');
+  });
+  assert.equal(handoffView(silent, names).at, '2026-01-01T11:00:00Z');
+  const bare = handoffView(silent, names);
+  assert.deepEqual([bare.project, bare.colorSlot, bare.threadId], ['', null, null]);
+  const full = handoffView({ ...silent, project_name: 'ledger', color_slot: 3, thread_id: 40, thread_subject: 'Books' }, names);
+  assert.deepEqual([full.project, full.colorSlot, full.threadId, full.threadSubject], ['ledger', 3, 40, 'Books']);
+  assert.notEqual(viewSignature(full), viewSignature(bare));
+});
+
+test('a permission asks a decision only when the request offers allow or deny', () => {
+  inLanguages((lang) => {
+    const view = permissionView(request(), names);
+    assert.equal(view.key, 'sys-permission-7');
+    assert.equal(view.title, lang === 'fr' ? 'Autoriser cette action ?' : 'Allow this action?');
+    assert.equal(view.asks, true);
+    assert.equal(view.seen, null);
+    assert.equal(view.project, 'ledger');
+  });
+  assert.equal(permissionView(request({ options: ['yes', 'no'] }), names).asks, false);
+  const wait = permissionView({ id: 4, type: 'action', session_role: 'Analyst', instruction: 'Answer in the terminal.' }, names);
+  assert.equal(wait.asks, false);
+  assert.ok(wait.lines.includes('Answer in the terminal.'));
+  assert.equal(wait.seen.path, '/api/v3/ui/actions/4/close');
+});
+
+test('two abandoned handoffs are two cards: "1 / 2" and 2 in the filter', () => {
+  const rows = systemCardRows(systemViews({ abandoned_handoffs: [abandoned(), abandoned({ id: 9 })] }, names));
+  assert.deepEqual(rows.map((r) => r.key), ['sys-handoff-6', 'sys-handoff-9']);
+  assert.deepEqual(carouselPosition(rows, 'sys-handoff-6'), { index: 1, total: 2 });
+  assert.equal(requestCount(rows), 2);
+});
