@@ -140,7 +140,7 @@ const participantGauge = (/** @type {import('../core/session-values-pure.js').He
  * @param {ActionsMenu | null} actionsList @param {boolean} team @param {boolean} me
  * @param {OwnersByName | null} ownersMap
  */
-function pplChip(p, codes, actionsList, team, me, ownersMap) {
+export function pplChip(p, codes, actionsList, team, me, ownersMap) {
   const human = p.agent_type === HUMAN_TYPE;
   const fullAddr = human ? null : formatAgentAddress(p, { shortModel: false });
   const title = [human ? (p.handle || authorName(p)) : (fullAddr || sessionAddress(p)),
