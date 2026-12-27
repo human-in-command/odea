@@ -58,7 +58,7 @@ func threadNotOperableErr(threadID int64) error {
 	).WithDetails(map[string]any{"thread_id": threadID})
 }
 
-func (s *Service) loadOperableUIThread(ctx context.Context, actor domain.Actor, threadID int64) (uiports.UIAdminThreadMeta, error) {
+func (s *Service) loadOperableUIThread(ctx context.Context, actor domain.Actor, threadID int64, action domain.ThreadActionKind) (uiports.UIAdminThreadMeta, error) {
 	t, err := s.stores.ThreadAdmin.GetUIThreadForAdmin(ctx, actor.UserID, threadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -66,25 +66,24 @@ func (s *Service) loadOperableUIThread(ctx context.Context, actor domain.Actor, 
 		}
 		return uiports.UIAdminThreadMeta{}, fmt.Errorf("load thread %d: %w", threadID, err)
 	}
-	if actor.PlatformAdmin {
-		return t, nil
-	}
-	if t.Scope == "personal" {
-		if t.OwnerUserID != nil && *t.OwnerUserID == actor.UserID {
-			return t, nil
-		}
-		return uiports.UIAdminThreadMeta{}, threadNotOperableErr(t.ID)
-	}
-	if t.Scope == "team" && t.TeamID != nil && *t.TeamID > 0 {
-		isMember, err := s.stores.ThreadAdmin.IsUIThreadTeamOperable(ctx, *t.TeamID, actor.UserID)
+	isMember := false
+	if t.Scope == domain.ThreadScopeTeam && t.TeamID != nil && *t.TeamID > 0 {
+		isMember, err = s.stores.ThreadAdmin.IsUIThreadTeamOperable(ctx, *t.TeamID, actor.UserID)
 		if err != nil {
 			return uiports.UIAdminThreadMeta{}, fmt.Errorf("check team operability for thread %d: %w", t.ID, err)
 		}
-		if isMember {
-			return t, nil
-		}
 	}
-	return uiports.UIAdminThreadMeta{}, threadNotOperableErr(t.ID)
+	participantsOnly := t.Scope == domain.ThreadScopeTeam && t.TeamVisibility == "participants"
+	if !domain.CanPerformThreadAction(action, domain.ThreadActionRelation{
+		TeamThread:           t.Scope == domain.ThreadScopeTeam,
+		Owner:                t.OwnerUserID != nil && *t.OwnerUserID == actor.UserID,
+		TeamMember:           isMember,
+		Participant:          participantsOnly,
+		TeamParticipantsOnly: participantsOnly,
+	}) {
+		return uiports.UIAdminThreadMeta{}, threadNotOperableErr(t.ID)
+	}
+	return t, nil
 }
 
 func lostTransitionError(threadID int64, currentState string, notFound bool, target string) error {
@@ -127,7 +126,7 @@ func groupPendingUIThreadRequests(rows []uiports.UIThreadPendingRecipientRow) []
 // AdminCloseThread closes an open thread on behalf of a UI operator, enforcing
 // operability and the pending-requests confirmation guardrail.
 func (s *Service) AdminCloseThread(ctx context.Context, actor domain.Actor, threadID int64, conclusion string, confirm bool, resolveHumanAgent func(context.Context) (int64, error)) (AdminCloseThreadResult, error) {
-	t, err := s.loadOperableUIThread(ctx, actor, threadID)
+	t, err := s.loadOperableUIThread(ctx, actor, threadID, domain.ThreadActionClose)
 	if err != nil {
 		return AdminCloseThreadResult{}, err
 	}
@@ -191,7 +190,7 @@ func (s *Service) AdminCloseThread(ctx context.Context, actor domain.Actor, thre
 }
 
 func (s *Service) AdminReopenThread(ctx context.Context, actor domain.Actor, threadID int64, rawReason string) (AdminReopenThreadResult, error) {
-	t, err := s.loadOperableUIThread(ctx, actor, threadID)
+	t, err := s.loadOperableUIThread(ctx, actor, threadID, domain.ThreadActionReopen)
 	if err != nil {
 		return AdminReopenThreadResult{}, err
 	}
@@ -240,7 +239,7 @@ func (s *Service) AdminRenameThread(ctx context.Context, actor domain.Actor, thr
 			apiv3.FieldProblem{Name: "subject", Problem: "must be 3..200 single-line characters"},
 		)
 	}
-	t, err := s.loadOperableUIThread(ctx, actor, threadID)
+	t, err := s.loadOperableUIThread(ctx, actor, threadID, domain.ThreadActionRename)
 	if err != nil {
 		return AdminRenameThreadResult{}, err
 	}

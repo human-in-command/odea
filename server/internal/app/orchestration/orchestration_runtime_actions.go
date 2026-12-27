@@ -69,7 +69,9 @@ func (s *Service) loadTerminableLaunchAction(ctx context.Context, actor domain.A
 	if ownErr != nil {
 		return domain.Action{}, 0, ownErr
 	}
-	if !actor.CanAdmin() && ownerUserID != actor.UserID {
+	if !domain.CanPerformSessionAction(domain.SessionActionCancelLaunch, domain.SessionActionRelation{
+		Owner: ownerUserID == actor.UserID,
+	}) {
 		return domain.Action{}, 0, domain.Forbidden(
 			apiv3.CodeForeignSession,
 			"You cannot terminate a launch action belonging to another owner.",
@@ -288,7 +290,9 @@ func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sess
 		}
 		return domain.Action{}, err
 	}
-	if !actor.CanAdmin() && sess.OwnerUserID != actor.UserID {
+	if !domain.CanPerformSessionAction(domain.SessionActionChangeEffort, domain.SessionActionRelation{
+		Owner: sess.OwnerUserID == actor.UserID,
+	}) {
 		return domain.Action{}, domain.Forbidden(
 			apiv3.CodeForeignSession,
 			"Session belongs to another owner.",

@@ -138,14 +138,14 @@ func validateJoinRequestReason(rawReason string) (string, error) {
 }
 
 func (s *Service) checkJoinThreadVisibility(ctx context.Context, actor domain.Actor, threadID int64, meta messagingports.ThreadEntryMeta) error {
-	if meta.Scope == "personal" && meta.OwnerUserID != nil && *meta.OwnerUserID != actor.UserID && !actor.CanAdmin() {
+	if meta.Scope == "personal" && meta.OwnerUserID != nil && *meta.OwnerUserID != actor.UserID {
 		return domain.NotFound(
 			apiv3.CodeNotFound,
 			fmt.Sprintf("Thread %d was not found.", threadID),
 			"Verify the thread ID.",
 		)
 	}
-	if meta.Scope == "team" && !actor.CanAdmin() {
+	if meta.Scope == "team" {
 		var isMember bool
 		if meta.TeamID != nil {
 			var err error

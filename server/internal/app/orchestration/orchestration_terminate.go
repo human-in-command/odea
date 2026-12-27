@@ -97,7 +97,9 @@ func (s *Service) loadTerminableSession(ctx context.Context, actor domain.Actor,
 		}
 		return domain.SessionDetail{}, false, err
 	}
-	if !actor.CanAdmin() && sess.OwnerUserID != actor.UserID {
+	if !domain.CanPerformSessionAction(domain.SessionActionStop, domain.SessionActionRelation{
+		Owner: sess.OwnerUserID == actor.UserID,
+	}) {
 		return domain.SessionDetail{}, false, domain.Forbidden(
 			apiv3.CodeForeignSession,
 			"You cannot terminate a session belonging to another owner.",
@@ -514,7 +516,7 @@ func (s *Service) queueTerminateActionInTx(txCtx context.Context, actor domain.A
 }
 
 func (s *Service) ListUIHandoffs(ctx context.Context, actor domain.Actor, includeSeen bool, limit int) ([]domain.Handoff, error) {
-	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
+	if actor.Kind != domain.ActorOperator {
 		return nil, domain.Forbidden(
 			apiv3.CodeUIOnly,
 			"Handoff overview is reserved for human operators.",
@@ -525,7 +527,7 @@ func (s *Service) ListUIHandoffs(ctx context.Context, actor domain.Actor, includ
 }
 
 func (s *Service) MarkHandoffSeen(ctx context.Context, actor domain.Actor, handoffID int64) (domain.Handoff, error) {
-	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
+	if actor.Kind != domain.ActorOperator {
 		return domain.Handoff{}, domain.Forbidden(
 			apiv3.CodeUIOnly,
 			"Marking handoffs seen is reserved for human operators.",

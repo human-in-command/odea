@@ -78,7 +78,7 @@ func (s *Service) applyThreadGoal(
 		goalOwnerID   *int64
 	)
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		loaded, err := s.lockAuthorizedThreadForGoal(txCtx, actor, threadID, requireOperable)
+		loaded, err := s.lockAuthorizedThreadForGoalAction(txCtx, actor, threadID, requireOperable, confirmOnly)
 		if err != nil {
 			return err
 		}
@@ -153,6 +153,10 @@ func (s *Service) applyThreadGoal(
 // lockAuthorizedThreadForGoal locks and loads a thread for a goal update,
 // enforcing operability and rejecting archived threads.
 func (s *Service) lockAuthorizedThreadForGoal(txCtx context.Context, actor domain.Actor, threadID int64, requireOperable bool) (domain.Thread, error) {
+	return s.lockAuthorizedThreadForGoalAction(txCtx, actor, threadID, requireOperable, false)
+}
+
+func (s *Service) lockAuthorizedThreadForGoalAction(txCtx context.Context, actor domain.Actor, threadID int64, requireOperable, confirmOnly bool) (domain.Thread, error) {
 	if err := s.stores.ThreadWrites.LockThread(txCtx, threadID); err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Thread{}, domain.NotFound(
@@ -167,21 +171,27 @@ func (s *Service) lockAuthorizedThreadForGoal(txCtx context.Context, actor domai
 	if err != nil {
 		return domain.Thread{}, err
 	}
-	if requireOperable && actor.Kind == domain.ActorOperator && !actor.PlatformAdmin {
-		operable := false
-		switch loaded.Scope {
-		case domain.ThreadScopePersonal:
-			operable = loaded.OwnerUserID != nil && *loaded.OwnerUserID == actor.UserID
-		case domain.ThreadScopeTeam:
-			if loaded.TeamID != nil && *loaded.TeamID > 0 {
-				isMember, mErr := s.stores.TeamMembership.IsTeamMember(txCtx, *loaded.TeamID, actor.UserID)
-				if mErr != nil {
-					return domain.Thread{}, mErr
-				}
-				operable = isMember
+	if requireOperable && actor.Kind == domain.ActorOperator {
+		isMember := false
+		if loaded.Scope == domain.ThreadScopeTeam && loaded.TeamID != nil && *loaded.TeamID > 0 {
+			var mErr error
+			isMember, mErr = s.stores.TeamMembership.IsTeamMember(txCtx, *loaded.TeamID, actor.UserID)
+			if mErr != nil {
+				return domain.Thread{}, mErr
 			}
 		}
-		if !operable {
+		action := domain.ThreadActionChangeGoal
+		if confirmOnly {
+			action = domain.ThreadActionConfirmGoal
+		}
+		participantsOnly := loaded.Scope == domain.ThreadScopeTeam && loaded.TeamVisibility == "participants"
+		if !domain.CanPerformThreadAction(action, domain.ThreadActionRelation{
+			TeamThread:           loaded.Scope == domain.ThreadScopeTeam,
+			Owner:                loaded.OwnerUserID != nil && *loaded.OwnerUserID == actor.UserID,
+			TeamMember:           isMember,
+			Participant:          participantsOnly,
+			TeamParticipantsOnly: participantsOnly,
+		}) {
 			return domain.Thread{}, domain.Forbidden(
 				apiv3.CodeThreadNotOperable,
 				fmt.Sprintf("Thread %d is not yours: closing, renaming, setting the goal or reopening is reserved to its owner (personal thread) or to the members of its team (team thread).", loaded.ID),

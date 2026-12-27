@@ -452,7 +452,7 @@ func (s *Service) applyPostMessageReplaces(txCtx context.Context, actor domain.A
 				apiv3.FieldProblem{Name: "request.replaces", Problem: "unknown request in thread"},
 			)
 		}
-		if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
+		if actor.Kind != domain.ActorOperator {
 			if oldMsg.AuthorAgent == nil || *oldMsg.AuthorAgent != author.agentID {
 				return domain.Forbidden(
 					apiv3.CodeNotAuthor,

@@ -161,7 +161,7 @@ func (s *Service) resolveDecisionSpeaker(
 	if err != nil {
 		return nil, err
 	}
-	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
+	if actor.Kind != domain.ActorOperator {
 		isHolder := info.MandateHolder != nil && *info.MandateHolder == actorAgentID &&
 			(info.MandateSession == nil || (actorSessionID != nil && *info.MandateSession == *actorSessionID))
 		if !isHolder {

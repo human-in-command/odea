@@ -204,7 +204,10 @@ func (s *Service) resolveCreatedThreadScope(txCtx context.Context, actor domain.
 		if err != nil {
 			return "", nil, nil, err
 		}
-		if !isMember && !actor.PlatformAdmin {
+		if !domain.CanPerformThreadAction(domain.ThreadActionOpenTeamThread, domain.ThreadActionRelation{
+			TeamThread: true,
+			TeamMember: isMember,
+		}) {
 			return "", nil, nil, domain.Forbidden(
 				apiv3.CodeTeamAccess,
 				"You are not a member of the requested team.",

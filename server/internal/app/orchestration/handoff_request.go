@@ -119,7 +119,9 @@ func (s *Service) loadHandoffRequestSession(ctx context.Context, actor domain.Ac
 		}
 		return domain.SessionDetail{}, "", err
 	}
-	if sess.OwnerUserID != actor.UserID {
+	if !domain.CanPerformSessionAction(domain.SessionActionHandoff, domain.SessionActionRelation{
+		Owner: sess.OwnerUserID == actor.UserID,
+	}) {
 		return domain.SessionDetail{}, "", domain.Forbidden(
 			apiv3.CodeForeignSession,
 			"You cannot initiate a handoff for a session belonging to another owner.",

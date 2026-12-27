@@ -50,9 +50,28 @@ func (s *Service) PatchSession(ctx context.Context, actor domain.Actor, sessionI
 	return updated, nil
 }
 
+func checkOperatorSessionOwner(actor domain.Actor, action domain.SessionActionKind, detail domain.SessionDetail) error {
+	if actor.Kind != domain.ActorOperator {
+		return nil
+	}
+	if !domain.CanPerformSessionAction(action, domain.SessionActionRelation{
+		Owner: detail.OwnerUserID > 0 && detail.OwnerUserID == actor.UserID,
+	}) {
+		return domain.Forbidden(
+			apiv3.CodeForeignSession,
+			"You cannot access a session belonging to another machine.",
+			"Use a credential for the owning machine or an operator account.",
+		)
+	}
+	return nil
+}
+
 func (s *Service) loadPatchableSession(ctx context.Context, actor domain.Actor, sessionID int64, in PatchSessionInput) (domain.SessionDetail, error) {
 	detail, err := s.GetSession(ctx, actor, sessionID)
 	if err != nil {
+		return domain.SessionDetail{}, err
+	}
+	if err := checkOperatorSessionOwner(actor, domain.SessionActionChangeRole, detail); err != nil {
 		return domain.SessionDetail{}, err
 	}
 	if actor.Kind == domain.ActorSession && actor.SessionID != sessionID {
@@ -211,6 +230,9 @@ func (s *Service) applyPatchPresence(ctx context.Context, sessionID int64, in Pa
 func (s *Service) CloseSession(ctx context.Context, actor domain.Actor, sessionID int64, reason string) (domain.SessionDetail, error) {
 	detail, err := s.GetSession(ctx, actor, sessionID)
 	if err != nil {
+		return domain.SessionDetail{}, err
+	}
+	if err := checkOperatorSessionOwner(actor, domain.SessionActionStop, detail); err != nil {
 		return domain.SessionDetail{}, err
 	}
 	if actor.Kind == domain.ActorSession && actor.SessionID != sessionID {

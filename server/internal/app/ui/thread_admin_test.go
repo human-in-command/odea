@@ -98,9 +98,31 @@ func TestUIThreadAdminOperability(t *testing.T) {
 		_, err := newUIThreadAdminTestService(repo, now).AdminReopenThread(context.Background(), actor, 501, "")
 		assertUIThreadAdminRefusal(t, err, 403, apiv3.CodeThreadNotOperable)
 	})
-	t.Run("platform admin bypasses operability", func(t *testing.T) {
+	t.Run("non-member platform admin gets same refusal as outsider on personal thread", func(t *testing.T) {
+		repo := &stubUIThreadAdminRepo{thread: uiports.UIAdminThreadMeta{ID: 501, Subject: "Sub", Scope: "personal", OwnerUserID: &ownerID, State: "closed"}}
+		svc := newUIThreadAdminTestService(repo, now)
+		_, errOutsider := svc.AdminReopenThread(context.Background(), actor, 501, "")
+		_, errAdmin := svc.AdminReopenThread(context.Background(), domain.Actor{UserID: 99, PlatformAdmin: true}, 501, "")
+		assertUIThreadAdminRefusal(t, errOutsider, 403, apiv3.CodeThreadNotOperable)
+		assertUIThreadAdminRefusal(t, errAdmin, 403, apiv3.CodeThreadNotOperable)
+	})
+	t.Run("non-member platform admin gets same refusal as outsider on team thread", func(t *testing.T) {
+		repo := &stubUIThreadAdminRepo{thread: uiports.UIAdminThreadMeta{ID: 501, Subject: "Sub", Scope: "team", TeamID: &teamID, State: "open"}}
+		svc := newUIThreadAdminTestService(repo, now)
+		_, errOutsider := svc.AdminCloseThread(context.Background(), actor, 501, "", true, func(context.Context) (int64, error) { return 42, nil })
+		_, errAdmin := svc.AdminCloseThread(context.Background(), domain.Actor{UserID: 99, PlatformAdmin: true}, 501, "", true, func(context.Context) (int64, error) { return 42, nil })
+		assertUIThreadAdminRefusal(t, errOutsider, 403, apiv3.CodeThreadNotOperable)
+		assertUIThreadAdminRefusal(t, errAdmin, 403, apiv3.CodeThreadNotOperable)
+
+		_, errRenameOutsider := svc.AdminRenameThread(context.Background(), actor, 501, "Renamed")
+		_, errRenameAdmin := svc.AdminRenameThread(context.Background(), domain.Actor{UserID: 99, PlatformAdmin: true}, 501, "Renamed")
+		assertUIThreadAdminRefusal(t, errRenameOutsider, 403, apiv3.CodeThreadNotOperable)
+		assertUIThreadAdminRefusal(t, errRenameAdmin, 403, apiv3.CodeThreadNotOperable)
+	})
+	t.Run("team member platform admin operates team thread like any member", func(t *testing.T) {
 		repo := &stubUIThreadAdminRepo{
-			thread:         uiports.UIAdminThreadMeta{ID: 501, Subject: "Sub", Scope: "personal", OwnerUserID: &ownerID, State: "closed"},
+			thread:         uiports.UIAdminThreadMeta{ID: 501, Subject: "Sub", Scope: "team", TeamID: &teamID, State: "closed"},
+			teamOperable:   true,
 			reopenSysMsgID: 77,
 		}
 		res, err := newUIThreadAdminTestService(repo, now).AdminReopenThread(context.Background(), domain.Actor{UserID: 99, PlatformAdmin: true}, 501, "")

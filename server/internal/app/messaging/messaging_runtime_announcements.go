@@ -230,6 +230,24 @@ func (s *Service) takeAnnouncementInTx(txCtx context.Context, actor domain.Actor
 	return taken, liaison, parts, nil
 }
 
+func (s *Service) requireAnnouncementTeamMember(txCtx context.Context, userID, teamID int64, whatToDo string) error {
+	isMember, mErr := s.stores.TeamMembership.IsTeamMember(txCtx, teamID, userID)
+	if mErr != nil {
+		return mErr
+	}
+	if !domain.CanPerformThreadAction(domain.ThreadActionTakeAnnouncement, domain.ThreadActionRelation{
+		TeamThread: true,
+		TeamMember: isMember,
+	}) {
+		return domain.Forbidden(
+			apiv3.CodeTeamAccess,
+			"You are not a member of the announcement's team.",
+			whatToDo,
+		)
+	}
+	return nil
+}
+
 func (s *Service) loadTakeableAnnouncementInTx(txCtx context.Context, actor domain.Actor, messageID int64) (domain.Message, domain.Thread, int64, error) {
 	teamID, txErr := s.stores.Announcements.GetAnnouncementTeamID(txCtx, messageID)
 	if errors.Is(txErr, domain.ErrNotFound) {
@@ -238,18 +256,8 @@ func (s *Service) loadTakeableAnnouncementInTx(txCtx context.Context, actor doma
 	if txErr != nil {
 		return domain.Message{}, domain.Thread{}, 0, txErr
 	}
-	if !actor.PlatformAdmin {
-		isMember, mErr := s.stores.TeamMembership.IsTeamMember(txCtx, teamID, actor.UserID)
-		if mErr != nil {
-			return domain.Message{}, domain.Thread{}, 0, mErr
-		}
-		if !isMember {
-			return domain.Message{}, domain.Thread{}, 0, domain.Forbidden(
-				apiv3.CodeTeamAccess,
-				"You are not a member of the announcement's team.",
-				"Join the team before claiming its announcements.",
-			)
-		}
+	if err := s.requireAnnouncementTeamMember(txCtx, actor.UserID, teamID, "Join the team before claiming its announcements."); err != nil {
+		return domain.Message{}, domain.Thread{}, 0, err
 	}
 	msg, txErr := s.stores.MessageReads.GetMessage(txCtx, messageID)
 	if txErr != nil {
@@ -413,18 +421,8 @@ func (s *Service) ReleaseAnnouncement(ctx context.Context, actor domain.Actor, m
 		if txErr != nil {
 			return txErr
 		}
-		if !actor.PlatformAdmin {
-			isMember, mErr := s.stores.TeamMembership.IsTeamMember(txCtx, teamID, actor.UserID)
-			if mErr != nil {
-				return mErr
-			}
-			if !isMember {
-				return domain.Forbidden(
-					apiv3.CodeTeamAccess,
-					"You are not a member of the announcement's team.",
-					"Join the team before releasing its announcements.",
-				)
-			}
+		if err := s.requireAnnouncementTeamMember(txCtx, actor.UserID, teamID, "Join the team before releasing its announcements."); err != nil {
+			return err
 		}
 		released, txErr = s.stores.Announcements.ReleaseAnnouncement(txCtx, messageID, actor.AgentID, now)
 		if errors.Is(txErr, domain.ErrNotFound) {

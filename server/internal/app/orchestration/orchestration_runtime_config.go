@@ -328,7 +328,9 @@ func (s *Service) RepositoryEndCheck(
 		}
 		return RepositoryEndCheckResult{}, err
 	}
-	if !actor.CanAdmin() && info.MachineID != actor.MachineID && info.OwnerUserID != actor.UserID {
+	if info.MachineID != actor.MachineID && !domain.CanPerformSessionAction(domain.SessionActionChangeRuntimeSettings, domain.SessionActionRelation{
+		Owner: info.OwnerUserID == actor.UserID,
+	}) {
 		return RepositoryEndCheckResult{}, domain.Forbidden(
 			apiv3.CodeForeignSession,
 			"You cannot check a session belonging to another machine.",

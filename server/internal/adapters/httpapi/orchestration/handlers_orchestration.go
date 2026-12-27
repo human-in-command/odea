@@ -68,7 +68,7 @@ func ambiguousSessionRoleError(code string, byRole []sessionPathCandidate) error
 }
 
 func (h *Handler) loadSessionPathCandidates(ctx context.Context, actor domain.Actor, ref, handle, code string) (byCode, byRole []sessionPathCandidate, err error) {
-	rows, err := h.deps.Orchestration.ListSessionPathCandidates(ctx, actor.CanAdmin(), actor.UserID, code, handle)
+	rows, err := h.deps.Orchestration.ListSessionPathCandidates(ctx, actor.UserID, code, handle)
 	if err != nil {
 		return nil, nil, err
 	}

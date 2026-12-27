@@ -177,7 +177,9 @@ func (s *Service) RequestSessionCompact(ctx context.Context, actor domain.Actor,
 		return CompactActionResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid session_id.", "Pass a numeric session ID.")
 	}
 	sess, err := s.stores.SessionCompact.GetSessionForCompact(ctx, sessionID)
-	if errors.Is(err, domain.ErrNotFound) || (err == nil && !actor.CanAdmin() && sess.OwnerUserID > 0 && sess.OwnerUserID != userID) {
+	if errors.Is(err, domain.ErrNotFound) || (err == nil && !domain.CanPerformSessionAction(domain.SessionActionChangeRuntimeSettings, domain.SessionActionRelation{
+		Owner: sess.OwnerUserID <= 0 || sess.OwnerUserID == userID,
+	})) {
 		return CompactActionResult{}, domain.NotFound(apiv3.CodeUnknownSession, fmt.Sprintf("Unknown session %d.", sessionID), "Verify the session identifier.")
 	}
 	if err != nil {

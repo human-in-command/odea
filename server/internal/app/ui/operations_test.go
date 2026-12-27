@@ -152,10 +152,13 @@ func TestRequestSessionCompact(t *testing.T) {
 	alice := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "alice"}
 	bob := domain.Actor{Kind: domain.ActorOperator, UserID: 2, UserLogin: "bob"}
 
-	// Missing or cross-user session -> 404.
+	// Missing or cross-user session (including platform admin) -> 404.
 	_, err := svc.RequestSessionCompact(context.Background(), alice, 999, nil, "")
 	assertRefusalStatus(t, err, http.StatusNotFound)
 	_, err = svc.RequestSessionCompact(context.Background(), bob, 1, nil, "")
+	assertRefusalStatus(t, err, http.StatusNotFound)
+	bobAdmin := domain.Actor{Kind: domain.ActorOperator, UserID: 2, UserLogin: "bob-admin", PlatformAdmin: true}
+	_, err = svc.RequestSessionCompact(context.Background(), bobAdmin, 1, nil, "")
 	assertRefusalStatus(t, err, http.StatusNotFound)
 
 	// Ended session -> 409.

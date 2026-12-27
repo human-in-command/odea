@@ -48,7 +48,7 @@ func (s *Service) RenameThreadParity(
 	if err != nil {
 		return RenameThreadParityResult{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
 	}
-	canRename := actor.Kind == domain.ActorOperator || actor.CanAdmin() ||
+	canRename := actor.Kind == domain.ActorOperator ||
 		(actor.AgentID > 0 && actor.AgentID == info.CreatedBy) ||
 		(actor.AgentID > 0 && info.MandateHolder != nil && actor.AgentID == *info.MandateHolder)
 	if !canRename {
@@ -122,7 +122,7 @@ func (s *Service) SetThreadAccessParity(
 			"Choose an active thread.",
 		)
 	}
-	canChange := actor.Kind == domain.ActorOperator || actor.CanAdmin() ||
+	canChange := actor.Kind == domain.ActorOperator ||
 		(actor.AgentID > 0 && actor.AgentID == info.CreatedBy)
 	if !canChange {
 		return ThreadAccessParityResult{}, domain.Forbidden(
@@ -209,8 +209,7 @@ func checkHidePermission(actor domain.Actor, th domain.ThreadSummary, t messagin
 	case domain.ActorOperator:
 		isThreadOwner := th.OwnerUserID != nil && *th.OwnerUserID == actor.UserID
 		isMsgAuthor := t.AuthorUserID != nil && *t.AuthorUserID == actor.UserID
-		isTeamAdmin := actor.PlatformAdmin && th.TeamID != nil
-		allowed = isThreadOwner || isMsgAuthor || isTeamAdmin
+		allowed = isThreadOwner || isMsgAuthor
 	case domain.ActorSession:
 		allowed = actor.AgentID > 0 && *t.AuthorAgent == actor.AgentID
 	}

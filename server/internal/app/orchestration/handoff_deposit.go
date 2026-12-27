@@ -278,7 +278,9 @@ func (s *Service) validateHandoffDepositSession(ctx context.Context, actor domai
 		}
 		return domain.SessionDetail{}, "", err
 	}
-	if sess.OwnerUserID != actor.UserID {
+	if !domain.CanPerformSessionAction(domain.SessionActionHandoff, domain.SessionActionRelation{
+		Owner: sess.OwnerUserID == actor.UserID,
+	}) {
 		return domain.SessionDetail{}, "", domain.Forbidden(
 			apiv3.CodeForeignSession,
 			"Session belongs to another owner.",

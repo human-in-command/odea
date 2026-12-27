@@ -13,8 +13,8 @@ func (s *Service) FindActiveOwnedMachineIDByName(ctx context.Context, ownerUserI
 	return id, err == nil
 }
 
-func (s *Service) ListSessionPathCandidates(ctx context.Context, canAdmin bool, ownerUserID int64, code, handle string) ([]orchestrationports.SessionPathCandidateRow, error) {
-	return s.stores.Routing.ListSessionPathCandidates(ctx, canAdmin, ownerUserID, code, handle)
+func (s *Service) ListSessionPathCandidates(ctx context.Context, ownerUserID int64, code, handle string) ([]orchestrationports.SessionPathCandidateRow, error) {
+	return s.stores.Routing.ListSessionPathCandidates(ctx, ownerUserID, code, handle)
 }
 
 func (s *Service) UpdateMachineDeclaration(ctx context.Context, machineID int64, capabilities, system []byte) error {

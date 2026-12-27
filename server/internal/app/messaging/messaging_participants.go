@@ -180,7 +180,10 @@ func (s *Service) tryGrantTeamOperatorInviteAdmission(txCtx context.Context, th 
 	if memErr != nil {
 		return false, memErr
 	}
-	if !isMember && !actor.PlatformAdmin {
+	if !domain.CanPerformThreadAction(domain.ThreadActionManageParticipants, domain.ThreadActionRelation{
+		TeamThread: true,
+		TeamMember: isMember,
+	}) {
 		return false, nil
 	}
 	if err := s.stores.ThreadGrants.GrantThreadAgent(txCtx, th.ID, target.agentID, actor.UserID, now); err != nil {
