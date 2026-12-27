@@ -310,8 +310,6 @@ func (t *CreditTargets) hasExcludedQuota(provider string) bool {
 	return false
 }
 
-// quotaAllowed refuses, on an account with an excluded quota, a model whose quota
-// cannot be told.
 func (t *CreditTargets) quotaAllowed(accountID int64, model AvailableModel) bool {
 	restricted := false
 	for key := range t.excludedQuotas {
@@ -332,7 +330,6 @@ func (t *CreditTargets) quotaAllowed(accountID int64, model AvailableModel) bool
 	return len(pools) > 0
 }
 
-// modelQuotaPools reads the scopes the model carries, else those of the catalog.
 func modelQuotaPools(model AvailableModel) []ModelQuotaPool {
 	var out []ModelQuotaPool
 	for _, scope := range nonEmptyScopes(model.Scopes) {
