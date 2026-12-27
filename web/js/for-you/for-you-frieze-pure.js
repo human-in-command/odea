@@ -166,6 +166,7 @@ export function chosenOptions(item) {
  * @property {ReturnType<typeof settledBy>} [by]
  * @property {boolean} [deck]
  * @property {boolean} [urgent]
+ * @property {boolean} [back]
  * @property {boolean} [card]
  * @property {boolean} [asks]
  * @property {string} [target]
@@ -198,7 +199,8 @@ function questionRow(q, kind) {
     author: q.author_session_role || q.author_repo || q.author_handle || '',
     subject: q.thread_subject || `#${q.thread_id}`, at: q.created_at,
     code: q.author_session_code, repo: q.author_repo,
-    project: q.project_name || q.author_repo || '', color: projectColor(q.color_slot, q.color_hex) };
+    project: q.project_name || q.author_repo || '', color: projectColor(q.color_slot, q.color_hex),
+    ...(q.remind_back ? { back: true } : {}) };
 }
 
 /** @param {HistoryItem} item @returns {Row} */
@@ -492,6 +494,7 @@ const asks = (r) => (r.kind === 'waiting' && r.rid != null) || r.kind === 'permi
  */
 export function openingKey(rows) {
   const row = rows.find((r) => r.kind === 'permission')
+    || rows.filter((r) => r.back && asks(r)).at(-1)
     || rows.filter(asks).at(-1)
     || rows.find((r) => r.kind === 'system');
   return row ? row.key : null;

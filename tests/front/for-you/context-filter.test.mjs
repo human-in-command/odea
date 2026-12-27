@@ -213,7 +213,7 @@ test('forYouParts tracks spaces and all_spaces changes across scoped For You car
   const base = {
     questions: [{ request_id: 1, thread_id: 10, spaces: ['work'], all_spaces: false }],
     threads: [{ thread_id: 10, spaces: ['work'], all_spaces: false }],
-    decks: [{ id: 2, to_review: 1, spaces: ['work'], all_spaces: false }],
+    decks: [{ id: 2, reader: { state: 'to_read', remaining: 0, unread: true }, spaces: ['work'], all_spaces: false }],
     permissions: [{ id: 3, kind: 'permission_request', spaces: ['work'], all_spaces: false }],
     project_alerts: [{ id: 4, kind: 'changed', new_version: 2, spaces: ['work'], all_spaces: false }],
     pending_agent_invites: [{ id: 5, thread_id: 10, target_agent_id: 6, team_id: 7, reason: 'r', spaces: ['work'], all_spaces: false }],

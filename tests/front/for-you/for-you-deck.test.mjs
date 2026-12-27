@@ -11,16 +11,15 @@ import { classifyEvent } from '../../../web/js/events/events-pure.js';
 import { indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents/documents-pure.js';
 
 const deck = (id, over = {}) => ({ id, thread_id: 1, thread_subject: 'subject', title: `deck ${id}`,
-  question: 'Which layout?', turn: 'human', nature: 'decide', decisions: 1, round: 1, author: 'writer',
-  created_at: '2026-01-01T00:00:00Z', ready_at: '2026-01-02T00:00:00Z', to_review: 1, ...over });
+  question: 'Which layout?', reader: { state: 'to_answer', remaining: 1, unread: false }, nature: 'decide', decisions: 1, round: 1, author: 'writer',
+  created_at: '2026-01-01T00:00:00Z', ready_at: '2026-01-02T00:00:00Z', ...over });
+const toRead = { reader: { state: 'to_read', remaining: 0, unread: false } };
 
 test('a deck is a decision when it waits for the human, with or without a question', () => {
   assert.equal(asksHuman(deck(1)), true);
   assert.equal(asksHuman(deck(1, { question: null })), true);
-  for (const over of [{ turn: 'agent' }, { turn: 'none' }]) {
-    assert.equal(asksHuman(deck(1, over)), false, JSON.stringify(over));
-  }
-  const list = [deck(1), deck(2, { turn: 'agent' })];
+  assert.equal(asksHuman(deck(1, toRead)), false);
+  const list = [deck(1), deck(2, toRead)];
   assert.deepEqual(deckEntries({ decks: list }).map((e) => e.deck.id), [1]);
   assert.deepEqual(plainDecks({ decks: list }).map((d) => d.id), [2]);
 });
@@ -33,8 +32,7 @@ test('questions and decks share one pile, the longest wait first', () => {
 });
 
 test('a deck answered in its document leaves the pile when the server says so', () => {
-  assert.deepEqual(deckEntries({ decks: [deck(1, { turn: 'agent' })] }), []);
-  assert.deepEqual(deckEntries({ decks: [deck(1, { turn: 'agent' })] }), []);
+  assert.deepEqual(deckEntries({ decks: [deck(1, toRead)] }), []);
   assert.equal(deckEntries({ decks: [deck(1, { ready_at: '2026-02-01T00:00:00Z' })] }).length, 1);
 });
 
@@ -61,11 +59,16 @@ test('the boards are the panels the cards open, not the headings of the document
 });
 
 test('a deck answering again does not rebuild the pile for nothing', () => {
-  assert.equal(deckSignature(deck(1)), deckSignature(deck(1, { to_review: 0, activity_at: 'later' })));
+  assert.equal(deckSignature(deck(1)), deckSignature(deck(1, { activity_at: 'later' })));
   assert.notEqual(deckSignature(deck(1)), deckSignature(deck(1, { title: 'Another' })));
   assert.notEqual(deckSignature(deck(1)), deckSignature(deck(1, { context_projects: ['Odea'], color_slot: 2 })));
   const parts = (d) => forYouParts({ decks: [d] }).top;
-  assert.equal(parts(deck(1)), parts(deck(1, { to_review: 0 })));
+  assert.equal(parts(deck(1)), parts(deck(1, { activity_at: 'later' })));
+  for (const over of [{ state: 'to_read' }, { remaining: 2 }, { unread: true }]) {
+    const changed = deck(1, { reader: { ...deck(1).reader, ...over } });
+    assert.notEqual(deckSignature(deck(1)), deckSignature(changed), JSON.stringify(over));
+    assert.notEqual(parts(deck(1)), parts(changed), JSON.stringify(over));
+  }
   assert.notEqual(parts(deck(1)), parts(deck(1, { title: 'Another' })));
 });
 

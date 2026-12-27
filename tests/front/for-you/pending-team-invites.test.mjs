@@ -45,14 +45,6 @@ test('pendingInviteView formats requester, agent, context strip, and localized t
   setAppLanguage('fr');
 });
 
-test('forYouBadgeCount includes pending_agent_invites when badge is absent or behind', () => {
-  const inv = { id: 1, thread_id: 10, target_agent_id: 5, team_id: 2, reason: '' };
-  assert.equal(FY.forYouBadgeCount({ pending_agent_invites: [inv] }, 2), 3);
-  assert.equal(FY.forYouBadgeCount({ badge: 0, pending_agent_invites: [inv] }, 0), 1);
-  assert.equal(FY.forYouBadgeCount({ badge: 4, pending_agent_invites: [inv] }, 1), 4);
-  assert.equal(FY.forYouBadgeCount({ badge: 0, pending_agent_invites: [] }, 0), 0);
-});
-
 test('forYouParts detects the newcomer guide changing and leaving', () => {
   const g = (state) => ({ guide: { steps: [{ id: 'connect', state }] } });
   assert.notEqual(FY.forYouParts(g('current'), new Set()).top, FY.forYouParts(g('done'), new Set()).top);

@@ -156,7 +156,7 @@ test('a finger sliding on the tab goes through the questions and swallows the cl
 test('the filter is one button on a narrow screen, naming the chosen project', () => {
   const bar = dom.makeEl('div');
   const chosen = [];
-  drawFilter(bar, 0, [{ name: 'Demo', color: null, count: 2 }], 'Demo', { width: 374, menu: true }, (n) => chosen.push(n));
+  drawFilter(bar, 2, 0, [{ name: 'Demo', color: null, count: 2 }], 'Demo', { width: 374, menu: true }, (n) => chosen.push(n));
   assert.equal(bar.querySelector('summary').textContent, 'Demo');
   const chips = bar.querySelectorAll('.pt-fr-chip');
   assert.equal(chips.length, 2);
@@ -335,7 +335,7 @@ test('the mobile filter renders all project chips in a scrollable bar without co
   try {
     const bar = dom.makeEl('div');
     const chosen = [];
-    drawFilter(bar, 1, [
+    drawFilter(bar, 3, 1, [
       { name: 'Alpha', color: null, count: 2 },
       { name: 'Beta', color: null, count: 1 },
       { name: 'Gamma', color: null, count: 3 },
@@ -343,7 +343,7 @@ test('the mobile filter renders all project chips in a scrollable bar without co
     assert.equal(bar.querySelector('details.pt-fr-more'), null);
     const chips = bar.querySelectorAll('.pt-fr-chip');
     assert.equal(chips.length, 5);
-    assert.equal(chips[0].textContent, 'All');
+    assert.equal(chips[0].textContent, 'All3');
     press(chips[2]);
     assert.deepEqual(chosen, ['Alpha']);
   } finally {

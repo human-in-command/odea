@@ -8,7 +8,7 @@ import { tracked } from '../threads/thread-cards.js';
 import { contextAlerts } from '../sessions/sessions-pure.js';
 import { rememberRefs } from '../messages/messages.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { forYouBadgeCount, newQuestionsToNotify, referenceTexts, followedThread, screenData, waitingCounts } from './for-you-pure.js';
+import { newQuestionsToNotify, referenceTexts, followedThread, screenData, waitingCounts, withoutGone } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
 import { currentSpaces } from '../core/context-filter.js';
 import { spaceBadgeView } from '../core/context-filter-pure.js';
@@ -81,6 +81,21 @@ function ptBusy(navigation, root) {
 
 /**
  * @param {number} rid
+ */
+function forgetCard(rid) {
+  ptState.gone.set(rid, ptState.seq);
+  if (!ptData) return;
+  const left = withoutGone(ptData, (id) => id === rid);
+  ptData.questions = left.questions;
+  ptData.decks = /** @type {ForYouData['decks']} */ (left.decks);
+  if (Array.isArray(ptData.all_questions)) ptData.all_questions = ptData.all_questions.filter((x) => x.request_id !== rid);
+  if (left.badge == null) return;
+  ptData.badge = left.badge;
+  updateForYouBadge(left.badge);
+}
+
+/**
+ * @param {number} rid
  * @param {number | string} [doneKey]
  * @param {import('./for-you-shared.js').QuestionSettlement | null} [settlement]
  */
@@ -90,15 +105,7 @@ function ptWithdrawnHere(rid, doneKey = rid, settlement = null) {
   const q = ptData?.questions?.find((x) => x.request_id === rid) || null;
   const next = ptState.callbacks.followingRow(rid);
   ptState.done.add(doneKey);
-  if (ptData && Array.isArray(ptData.questions)) {
-    ptData.questions = ptData.questions.filter((x) => x.request_id !== rid);
-    if (Array.isArray(ptData.all_questions)) {
-      ptData.all_questions = ptData.all_questions.filter((x) => x.request_id !== rid);
-    }
-    if (q && !q.auto_departs_at && ptData.badge != null) {
-      ptData.badge = Math.max(0, Number(ptData.badge) - 1);
-    }
-  }
+  forgetCard(rid);
   const settled = settlement && settlement.answered_at && !settlement.answered_by_name
     ? { ...settlement, answered_by_name: getCurrentUser()?.display_name || getCurrentUser()?.login || tp('frise.you') }
     : settlement;
@@ -180,7 +187,7 @@ async function executeRefreshForYou(navigation, options, ready) {
   if (seq !== ptState.seq) return;
   rememberRefs(data && data.refs, referenceTexts((data && data.questions) || []));
   ptState.err = null;
-  const questions = (data.questions || []).filter((q) => !ptState.done.has(q.request_id));
+  for (const [rid, last] of ptState.gone) if (last < seq) ptState.gone.delete(rid);
   /** @type {import('./for-you-sections-pure.js').ForYouThread[]} */
   let threads = data.threads || [];
   const aFollow = tracked().filter((/** @type {number} */ tid) => !threads.some((f) => f.thread_id === tid));
@@ -193,13 +200,15 @@ async function executeRefreshForYou(navigation, options, ready) {
     } catch (e) { /* followed threads will wait for the next read */ }
   }
   if (seq !== ptState.seq) return;
+  const left = withoutGone(data, (id) => ptState.done.has(id) || ptState.gone.has(id));
+  const questions = /** @type {Question[]} */ (left.questions);
   const newEntries = newQuestionsToNotify(questions, ptState.seen, ptState.first);
   ptState.first = false;
-  ptData = screenData(data, questions, threads);
+  ptData = screenData({ ...data, decks: /** @type {Payload['decks']} */ (left.decks), badge: /** @type {number} */ (left.badge) }, questions, threads);
   ptState.data = ptData;
   ptState.readAt = new Date();
   ptState.stale = false;
-  updateForYouBadge(forYouBadgeCount(ptData, ptData.questions.length));
+  updateForYouBadge(ptData.badge);
   if (newEntries.length) notifyQuestions(newEntries);
   ptCollect(questions);
   window.dispatchEvent(new CustomEvent('odea:pourtoi'));
@@ -238,6 +247,7 @@ export async function refreshForYou(navigation, options, ready) {
 // A read still in flight is dropped too.
 export function forgetForYou() {
   ptState.seq++;
+  ptState.gone.clear();
   refreshCoalescer.reset();
   ptData = null;
   ptState.data = null;
@@ -260,6 +270,21 @@ afterAction('pourtoi', (/** @type {import('../core/change-pure.js').ChangeScope}
 });
 
 const askedSessions = new Set();
+
+addEventListener('odea:decks-gone', (ev) => {
+  const sent = /** @type {import('../core/change-pure.js').GoneDeck[]} */ (/** @type {CustomEvent} */ (ev).detail);
+  let dropped = false;
+  for (const { id, thread } of sent) {
+    const deck = ptData?.decks?.find((d) => d.id === id);
+    if (deck && thread != null && thread !== deck.thread_id && thread !== deck.origin_thread_id) continue;
+    forgetCard(-id);
+    dropped = true;
+  }
+  if (!dropped) return;
+  if (ptState.sigRendered) ptState.sigRendered.top = '';
+  ptUpdateOnPlace();
+  window.dispatchEvent?.(new CustomEvent('odea:pourtoi'));
+});
 
 addEventListener('odea:values', (ev) => {
   if (appEl.hidden || !ptData) return;
@@ -449,6 +474,7 @@ function anchorScroll(/** @type {HTMLElement} */ el, /** @type {HTMLElement | nu
 Object.assign(ptState.callbacks, {
   refreshForYou,
   ptWithdrawnHere,
+  forgetCard,
   ptUpdateOnPlace,
   redrawThreads: () => {},
   ptQuestion,

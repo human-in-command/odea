@@ -10,7 +10,7 @@ import { RESTARTS, questionAuthor as questionCardAuthor } from './for-you-pure.j
 import { t } from '../i18n/i18n.js';
 import { stickAfterThreadResponse, pendingQuestionBelow } from '../threads/question-bubble-pure.js';
 import {
-  ptState, ptReadDraft, ptEraseDraft, ptSave, ptKey, ptRemaining, updateForYouBadge,
+  ptState, ptReadDraft, ptEraseDraft, ptSave, ptKey,
   ageQuestion, authorHeader, authorSmall, doQuestionAuthor, questionAuthor, closeNoteOf,
 } from './for-you-shared.js';
 
@@ -37,7 +37,6 @@ function dismissResolved(qEl) {
   const rid = Number(qEl.dataset.rid);
   ptState.callbacks.ptWithdrawnHere(rid);
   ptEraseDraft(rid);
-  updateForYouBadge(ptRemaining());
   const card = qEl.closest('.msg');
   if (card) card.classList.remove('attend');
   qEl.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.resolved_q') }));
@@ -50,6 +49,7 @@ function dismissResolved(qEl) {
 function veilResolved(qEl) {
   if (!qEl || qEl.classList.contains('pt-resolved')) return;
   qEl.classList.add('pt-resolved');
+  ptState.callbacks.forgetCard?.(Number(qEl.dataset.rid));
   const card = qEl.closest('.msg');
   if (card) card.classList.remove('attend');
   window.dispatchEvent?.(new CustomEvent('odea:pourtoi'));
@@ -148,7 +148,6 @@ async function ptSend(qEl, fixed = null) {
   });
   ptEraseDraft(rid);
   qEl.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.reply_sent') }));
-  updateForYouBadge(ptRemaining());
   return 'ok';
 }
 
@@ -233,7 +232,6 @@ function closingRow(rid, cardOf, qstat) {
         ptState.closeNotes.delete(rid);
         ptState.callbacks.ptWithdrawnHere(rid);
         ptEraseDraft(rid);
-        updateForYouBadge(ptRemaining());
         const card = cardOf().closest('.msg');
         if (card) card.classList.remove('attend');
         cardOf().replaceWith(h('div', { class: 'pt-gone', text: tp('pt.resolved_q') }));
@@ -253,7 +251,6 @@ function closingRow(rid, cardOf, qstat) {
       withdrawn_by: 'reader',
     });
     ptEraseDraft(rid);
-    updateForYouBadge(ptRemaining());
     const card = cardOf().closest('.msg');
     if (card) card.classList.remove('attend');
     cardOf().replaceWith(h('div', { class: 'pt-gone', text: tp('pt.closed_q') }));

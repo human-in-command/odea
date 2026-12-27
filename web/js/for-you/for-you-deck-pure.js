@@ -20,7 +20,7 @@ export const DECK_THUMBS_SHOWN = 9;
  * @param {Deck} d
  * @returns {boolean}
  */
-export function asksHuman(d) { return d.turn === 'human'; }
+export function asksHuman(d) { return d.reader?.state === 'to_answer'; }
 
 /** @param {object | null | undefined} read */
 const decksOf = (read) => /** @type {{ decks?: Deck[] | null }} */ (read || {}).decks || [];
@@ -39,7 +39,7 @@ export function deckEntries(read) {
  * @param {object | null | undefined} read
  * @returns {Deck[]}
  */
-export function plainDecks(read) { return decksOf(read).filter((d) => !asksHuman(d)); }
+export function plainDecks(read) { return decksOf(read).filter((d) => d.reader?.state === 'to_read'); }
 
 /**
  * @param {Deck} d
@@ -197,5 +197,6 @@ export function deckRichPanels(blocks) {
  */
 export function deckSignature(d) {
   return JSON.stringify([d.id, d.thread_id, d.title, d.round, d.ready_at, d.decisions, d.author, d.thread_subject,
-    d.context_projects || null, d.color_slot ?? null, d.color_hex || null]);
+    d.context_projects || null, d.color_slot ?? null, d.color_hex || null,
+    d.reader?.state, d.reader?.remaining, d.reader?.unread]);
 }

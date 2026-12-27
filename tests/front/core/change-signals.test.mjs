@@ -355,6 +355,23 @@ await casAsync('merge: receiptUpdated still respects deferred and inFlight while
   await p;
 });
 
+cas('a reminder, a filing, a take-out and a deck answer read For You', () => {
+  for (const path of ['/api/v3/ui/remind', '/api/v3/ui/documents/file', '/api/v3/ui/documents/unfile',
+    '/api/v3/ui/documents/file?version=2', '/api/v3/ui/threads/3/decks/8/feedback']) {
+    assert.equal(p('POST', path).pourtoi, true, path);
+  }
+});
+
+cas('a confirmed answer or filing names the decks that leave the pile', () => {
+  assert.deepEqual(P.goneDecks('POST', '/api/v3/ui/threads/3/decks/8/feedback?version=2', { action: 'send' }, {}),
+    [{ id: 8, thread: 3 }]);
+  assert.deepEqual(P.goneDecks('POST', '/api/v3/ui/documents/file', { ids: [1, 2, 4] },
+    { filed: 1, newer: [2], unknown: [4] }), [{ id: 1 }]);
+  for (const path of ['/api/v3/ui/documents/unfile', '/api/v3/ui/threads/3/decks/8/verdicts']) {
+    assert.deepEqual(P.goneDecks('POST', path, { ids: [1] }, {}), [], path);
+  }
+});
+
 console.log(`${n - echecs}/${n} cas`);
 process.exit(echecs ? 1 : 0);
 

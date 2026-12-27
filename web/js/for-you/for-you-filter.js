@@ -9,24 +9,25 @@ import { REQUESTS } from './for-you-frieze-pure.js';
 
 /**
  * @param {HTMLElement} bar
+ * @param {number} total
  * @param {number} requests
  * @param {Project[]} projects
  * @param {string | null} chosen
  * @param {{ width: number, menu: boolean, scroll?: boolean }} room
  * @param {(name: string | null) => void} choose
  */
-export function drawFilter(bar, requests, projects, chosen, { width, menu, scroll = false }, choose) {
+export function drawFilter(bar, total, requests, projects, chosen, { width, menu, scroll = false }, choose) {
   const fit = menu ? 0 : scroll ? projects.length : (width < 360 ? 2 : width < 450 ? 3 : 4) - (requests ? 1 : 0);
-  const sig = JSON.stringify([requests, projects, chosen, fit, menu, scroll, currentAppLanguage()]);
+  const sig = JSON.stringify([total, requests, projects, chosen, fit, menu, scroll, currentAppLanguage()]);
   if (bar.dataset.sig === sig) return;
   bar.dataset.sig = sig;
   const chip = (/** @type {string | null} */ name, /** @type {string} */ label, /** @type {string | null} */ color, /** @type {number} */ count) => h('button', {
     class: 'pt-fr-chip', type: 'button', 'aria-pressed': String(chosen === name), style: tint(color),
     onclick: () => choose(name) },
-  name ? h('i', { 'aria-hidden': 'true' }) : null, label, name ? h('em', { text: String(count) }) : null);
+  name ? h('i', { 'aria-hidden': 'true' }) : null, label, h('em', { text: String(count) }));
   const chips = projects.map((p) => chip(p.name, p.name, p.color, p.count));
   const asked = requests ? [chip(REQUESTS, tp('frise.filter_requests'), null, requests)] : [];
-  const all = chip(null, tp('frise.filter_all'), null, 0);
+  const all = chip(null, tp('frise.filter_all'), null, total);
   if (menu) {
     const named = chosen === REQUESTS ? tp('frise.filter_requests') : chosen || tp('frise.filter_all');
     clear(bar).append(...projects.length || requests ? [h('details', { class: 'pt-fr-more' },

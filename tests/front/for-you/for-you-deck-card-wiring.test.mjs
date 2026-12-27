@@ -21,8 +21,8 @@ test('the card shows the excerpt, its images with panel number and caption, and 
   try {
     const entry = { request_id: -9, thread_id: 3, created_at: '2026-12-20T10:00:00Z',
       deck: { id: 9, thread_id: 3, thread_subject: 'Plan', title: 'A deck', author: 'writer', excerpt: 'Start of the text.',
-        preview_attachment_ids: [11, 12], question: null, decisions: 2, round: 1, turn: 'human', nature: 'decide',
-        to_review: 1, created_at: '2026-12-20T10:00:00Z' } };
+        preview_attachment_ids: [11, 12], question: null, decisions: 2, round: 1, reader: { state: 'to_answer', remaining: 1, unread: false }, nature: 'decide',
+        created_at: '2026-12-20T10:00:00Z' } };
     const card = deckCard(entry);
     for (let i = 0; i < 20 && !card.querySelector('.pt-dk-unsent').textContent; i++) await new Promise((r) => setTimeout(r, 0));
     assert.equal(card.querySelector('.pt-dk-excerpt').textContent, 'Start of the text.');
@@ -47,8 +47,8 @@ test('the deck excerpt strips raw markdown formatting', () => {
     const entry = { request_id: -13, thread_id: 3, created_at: '2026-12-20T10:00:00Z',
       deck: { id: 13, thread_id: 3, thread_subject: 'Plan', title: 'Md deck', author: 'writer',
         excerpt: '## Heading\n**Bold** and `code`',
-        preview_attachment_ids: [], question: null, decisions: 0, round: 1, turn: 'human', nature: 'read',
-        to_review: 0, created_at: '2026-12-20T10:00:00Z' } };
+        preview_attachment_ids: [], question: null, decisions: 0, round: 1, reader: { state: 'to_answer', remaining: 1, unread: false }, nature: 'read',
+        created_at: '2026-12-20T10:00:00Z' } };
     const card = deckCard(entry);
     const text = card.querySelector('.pt-dk-excerpt').textContent;
     assert.ok(!text.includes('##') && !text.includes('**'), `raw markdown leaked: ${text}`);
@@ -69,8 +69,8 @@ test('ten images in the document: eight thumbnails and a "+2" tile, drawn once t
   try {
     const entry = { request_id: -10, thread_id: 3, created_at: '2026-12-20T10:00:00Z',
       deck: { id: 10, thread_id: 3, thread_subject: 'Plan', title: 'A deck', author: 'writer', excerpt: '',
-        preview_attachment_ids: [], question: null, decisions: 0, round: 1, turn: 'human', nature: 'decide',
-        to_review: 1, created_at: '2026-12-20T10:00:00Z' } };
+        preview_attachment_ids: [], question: null, decisions: 0, round: 1, reader: { state: 'to_answer', remaining: 1, unread: false }, nature: 'decide',
+        created_at: '2026-12-20T10:00:00Z' } };
     const card = deckCard(entry);
     for (let i = 0; i < 20 && card.querySelectorAll('.pt-dk-thumb').length < 9; i++) await new Promise((r) => setTimeout(r, 0));
     const cells = card.querySelectorAll('.pt-dk-thumb');
@@ -99,8 +99,8 @@ test('the card is tall with images, and a failing image keeps its place with its
   try {
     const entry = { request_id: -11, thread_id: 3, created_at: '2026-12-20T10:00:00Z',
       deck: { id: 11, thread_id: 3, thread_subject: 'Plan', title: 'A deck', author: 'writer', excerpt: '',
-        preview_attachment_ids: [11, 12], question: null, decisions: 0, round: 1, turn: 'human', nature: 'decide',
-        to_review: 1, created_at: '2026-12-20T10:00:00Z' } };
+        preview_attachment_ids: [11, 12], question: null, decisions: 0, round: 1, reader: { state: 'to_answer', remaining: 1, unread: false }, nature: 'decide',
+        created_at: '2026-12-20T10:00:00Z' } };
     const card = deckCard(entry);
     assert.equal(card.classList.contains('tall'), true);
     for (let i = 0; i < 20 && card.querySelectorAll('.pt-dk-thumb-missing').length < 2; i++) await new Promise((r) => setTimeout(r, 0));
@@ -127,8 +127,8 @@ test('a thumbnail already drawn stays the same element when the document brings 
   try {
     const entry = { request_id: -12, thread_id: 3, created_at: '2026-12-20T10:00:00Z',
       deck: { id: 12, thread_id: 3, thread_subject: 'Plan', title: 'A deck', author: 'writer', excerpt: '',
-        preview_attachment_ids: [100, 101], question: null, decisions: 0, round: 1, turn: 'human', nature: 'decide',
-        to_review: 1, created_at: '2026-12-20T10:00:00Z' } };
+        preview_attachment_ids: [100, 101], question: null, decisions: 0, round: 1, reader: { state: 'to_answer', remaining: 1, unread: false }, nature: 'decide',
+        created_at: '2026-12-20T10:00:00Z' } };
     const card = deckCard(entry);
     const first = card.querySelectorAll('.pt-dk-thumb')[0];
     for (let i = 0; i < 20 && card.querySelectorAll('.pt-dk-thumb').length < 9; i++) await new Promise((r) => setTimeout(r, 0));
@@ -152,8 +152,8 @@ test('an image-less deck paints an explicit loading placeholder before hydration
   try {
     const entry = { request_id: -14, thread_id: 3, created_at: '2026-12-20T10:00:00Z',
       deck: { id: 14, thread_id: 3, thread_subject: 'Audio', title: 'Voiceover', author: 'writer', excerpt: '',
-        preview_attachment_ids: [], question: null, decisions: 2, round: 1, turn: 'human', nature: 'decide',
-        to_review: 1, created_at: '2026-12-20T10:00:00Z' } };
+        preview_attachment_ids: [], question: null, decisions: 2, round: 1, reader: { state: 'to_answer', remaining: 1, unread: false }, nature: 'decide',
+        created_at: '2026-12-20T10:00:00Z' } };
     const cardEl = deckCard(entry);
     assert.equal(cardEl.classList.contains('is-loading'), true);
     assert.equal(cardEl.getAttribute('aria-busy'), 'true');
@@ -188,14 +188,14 @@ test('re-rendering a deck with the same deckSignature reuses cached detail synch
   };
   try {
     const baseDeck = { id: 15, thread_id: 3, thread_subject: 'Plan', title: 'Cached deck', author: 'writer', excerpt: '',
-      preview_attachment_ids: [], question: null, decisions: 1, round: 1, turn: 'human', nature: 'decide',
-      to_review: 1, created_at: '2026-12-20T10:00:00Z', ready_at: '2026-12-20T10:00:00Z' };
+      preview_attachment_ids: [], question: null, decisions: 1, round: 1, reader: { state: 'to_answer', remaining: 1, unread: false }, nature: 'decide',
+      created_at: '2026-12-20T10:00:00Z', ready_at: '2026-12-20T10:00:00Z' };
     const first = deckCard({ request_id: -15, thread_id: 3, created_at: '2026-12-20T10:00:00Z', deck: baseDeck });
     for (let i = 0; i < 20 && first.querySelector('.pt-dk-loading'); i++) await new Promise((r) => setTimeout(r, 0));
     assert.equal(fetches, 1);
 
     const sameSig = deckCard({ request_id: -15, thread_id: 3, created_at: '2026-12-20T10:00:00Z',
-      deck: { ...baseDeck, to_review: 0 } });
+      deck: { ...baseDeck } });
     assert.equal(fetches, 1, 'unchanged deckSignature does not re-fetch');
     assert.equal(sameSig.querySelector('.pt-dk-loading'), null, 'hydrated synchronously from cache without loading flash');
     assert.equal(sameSig.querySelector('.pt-dk-ptitle').textContent, 'Round 1 panel');
@@ -221,8 +221,8 @@ test('a failing deck detail fetch still clears the loading placeholder', async (
   try {
     const cardEl = deckCard({ request_id: -16, thread_id: 3, created_at: '2026-12-20T10:00:00Z',
       deck: { id: 16, thread_id: 3, thread_subject: 'Plan', title: 'Broken fetch', author: 'writer', excerpt: '',
-        preview_attachment_ids: [], question: null, decisions: 1, round: 1, turn: 'human', nature: 'decide',
-        to_review: 1, created_at: '2026-12-20T10:00:00Z' } });
+        preview_attachment_ids: [], question: null, decisions: 1, round: 1, reader: { state: 'to_answer', remaining: 1, unread: false }, nature: 'decide',
+        created_at: '2026-12-20T10:00:00Z' } });
     assert.ok(cardEl.querySelector('.pt-dk-loading'));
     for (let i = 0; i < 20 && cardEl.querySelector('.pt-dk-loading'); i++) await new Promise((r) => setTimeout(r, 0));
     assert.equal(cardEl.querySelector('.pt-dk-loading'), null);

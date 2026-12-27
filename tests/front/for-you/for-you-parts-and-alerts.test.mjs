@@ -38,8 +38,9 @@ cas('passing ages change nothing', () => {
   assert.deepEqual(P.forYouParts(d, new Set()), a);
 });
 
-cas('a resolved deck block changes the top part', () => {
-  const avec = (n) => ({ ...base(), decks: [{ id: 5, thread_id: 7, to_review: n, activity_at: '2026-10-20T08:00:00Z' }] });
+cas('a deck whose reader state changes changes the top part', () => {
+  const avec = (n) => ({ ...base(), decks: [{ id: 5, thread_id: 7, activity_at: '2026-10-20T08:00:00Z',
+    reader: { state: 'to_read', remaining: 0, unread: n === 3 } }] });
   const a = P.forYouParts(avec(3), new Set());
   assert.notEqual(P.forYouParts(avec(2), new Set()).top, a.top);
   assert.equal(P.forYouParts(avec(3), new Set()).top, a.top);

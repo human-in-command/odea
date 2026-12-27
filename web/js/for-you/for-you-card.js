@@ -429,9 +429,7 @@ function remindAction(q, zone) {
         const rid = q.request_id;
         const next = ptState.callbacks.followingRow?.(rid);
         if (!next) ptState.current = afterWithdrawal(nextOrder(), rid);
-        if (ptState.data && ptState.data.questions) {
-          ptState.data.questions = ptState.data.questions.filter((x) => x.request_id !== rid);
-        }
+        ptState.callbacks.forgetCard?.(rid);
         if (next) ptState.callbacks.leaveFor(next);
         else travel(() => drawCard(zone));
       } })));

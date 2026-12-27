@@ -2,7 +2,6 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  forYouBadgeCount,
   forYouParts,
   unapprovedRepositoryView,
   unapprovedRepositoriesTitle,
@@ -10,19 +9,6 @@ import {
 } from '../../../web/js/for-you/for-you-pure.js';
 
 describe('For You unapproved repository approval cards', () => {
-  it('includes unapproved_repositories in badge count when server badge is missing or behind', () => {
-    const data = {
-      unapproved_repositories: [
-        { machine: 'workstation-1', key: '/srv/work/alpha', path: '/srv/work/alpha', name: 'alpha', tools: ['claude-code'] },
-        { machine: 'workstation-1', key: '/srv/work/beta', path: '/srv/work/beta', name: 'beta', tools: ['gemini'] },
-      ],
-    };
-    assert.equal(forYouBadgeCount(data, 0), 2);
-    assert.equal(forYouBadgeCount(data, 1), 3);
-    assert.equal(forYouBadgeCount({ ...data, badge: 1 }, 0), 2);
-    assert.equal(forYouBadgeCount({ ...data, badge: 5 }, 0), 5);
-  });
-
   it('tracks unapproved_repositories in forYouParts().top so additions and removals trigger redraw', () => {
     const empty = forYouParts({ unapproved_repositories: [] }, new Set());
     const withOne = forYouParts({

@@ -306,13 +306,13 @@ test('regression #2714: answering a question keeps the remaining 1/1 request or 
 
     await FY.refreshForYou(true, undefined, Promise.resolve({
       questions: [makeQuestion(1)],
-      decks: [{ id: 8, title: 'Review deck', author: 'dev', thread_id: 9, thread_subject: 'Deck thread', turn: 'human', decisions: 1, created_at: '2026-12-25T09:00:00Z', ready_at: '2026-12-25T09:30:00Z' }],
+      decks: [{ id: 8, title: 'Review deck', author: 'dev', thread_id: 9, thread_subject: 'Deck thread', reader: { state: 'to_answer', remaining: 1, unread: false }, decisions: 1, created_at: '2026-12-25T09:00:00Z', ready_at: '2026-12-25T09:30:00Z' }],
       threads: [makeThread(1)],
     }));
     ptState.callbacks.ptWithdrawnHere(1, 1, { answer_options: [0], answered_at: '2026-12-25T10:02:00Z' });
     await FY.refreshForYou('geste', undefined, Promise.resolve({
       questions: [],
-      decks: [{ id: 8, title: 'Review deck', author: 'dev', thread_id: 9, thread_subject: 'Deck thread', turn: 'human', decisions: 1, created_at: '2026-12-25T09:00:00Z', ready_at: '2026-12-25T09:30:00Z' }],
+      decks: [{ id: 8, title: 'Review deck', author: 'dev', thread_id: 9, thread_subject: 'Deck thread', reader: { state: 'to_answer', remaining: 1, unread: false }, decisions: 1, created_at: '2026-12-25T09:00:00Z', ready_at: '2026-12-25T09:30:00Z' }],
       threads: [makeThread(1)],
     }));
     await new Promise((r) => setTimeout(r, 480));

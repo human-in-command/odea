@@ -150,6 +150,21 @@ export function waitingQuestionCount(questions, done) {
   return (questions || []).filter((q) => !(done && done.has(q.request_id)) && !q.auto_departs_at).length;
 }
 
+/**
+ * @param {{ questions?: Question[] | null, decks?: {id: number}[] | null, badge?: number | null }} read
+ * @param {(requestId: number) => boolean} gone
+ */
+export function withoutGone(read, gone) {
+  const questions = read.questions || [];
+  const decks = read.decks || [];
+  const keptQuestions = questions.filter((q) => !gone(q.request_id));
+  const keptDecks = decks.filter((d) => !gone(-d.id));
+  const counted = questions.filter((q) => gone(q.request_id) && !q.auto_departs_at).length
+    + decks.length - keptDecks.length;
+  return { questions: keptQuestions, decks: keptDecks,
+    badge: read.badge == null ? read.badge : Math.max(0, read.badge - counted) };
+}
+
 const noAge = (/** @type {string} */ k, /** @type {unknown} */ v) => (
   k === 'age_min' || k === 'measured_at' ? undefined : v);
 
@@ -182,7 +197,7 @@ export function forYouTopSignature(d, done) {
   return stringifyNoAge([openOnes, x.compactions || [], alerts, x.join_requests || [],
     x.new_logins || [], !!x.short_code, x.enrollments || [], x.abandoned_handoffs || [],
     x.factor_changes || [], x.guide || null,
-    plainDecks(x).map((d) => [d.id, d.to_review, d.spaces || [], !!d.all_spaces]),
+    plainDecks(x).map((d) => [d.id, d.reader?.state, d.reader?.remaining, d.reader?.unread, d.spaces || [], !!d.all_spaces]),
     deckEntries(x).map(({ deck: d }) => [deckSignature(d), d.spaces || [], !!d.all_spaces]),
     (x.permissions || []).map((p) => [permissionSignature(p), p.spaces || [], !!p.all_spaces]),
     x.launch_consents || [],
@@ -280,20 +295,6 @@ export const RESTARTS = [
   { get label() { return tp('pt.relance_context'); },
     get text() { return tp('pt.relance_context_text'); } },
 ];
-
-/**
- * @param {Partial<ForYouData> | null | undefined} data
- * @param {number} [openQuestionsCount]
- */
-export function forYouBadgeCount(data, openQuestionsCount = 0) {
-  const pending = ((data && data.pending_agent_invites) || []).length +
-    ((data && data.gateway_proposals) || []).length +
-    ((data && data.unapproved_repositories) || []).length;
-  if (data && data.badge != null) {
-    return Math.max(Number(data.badge) || 0, pending);
-  }
-  return (Number(openQuestionsCount) || 0) + pending;
-}
 
 /**
  * @param {Partial<AgentInvite> | null | undefined} inv

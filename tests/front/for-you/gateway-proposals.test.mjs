@@ -59,11 +59,6 @@ test('gatewayProposalView formats create, rearm, extend and read cursor', () => 
   setAppLanguage('en');
 });
 
-test('badge counts gateway proposals, with or without a server badge', () => {
-  assert.equal(FY.forYouBadgeCount({ gateway_proposals: [sample], badge: 1 }, 0), 1);
-  assert.equal(FY.forYouBadgeCount({ gateway_proposals: [sample] }, 2), 3);
-});
-
 test('every gateway proposal key exists in French and English', () => {
   const keys = [
     'pt.gw_prop_approve', 'pt.gw_prop_refuse', 'pt.gw_prop_copy', 'pt.gw_prop_title',

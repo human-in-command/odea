@@ -554,3 +554,38 @@ test('shortcuts, 3-section overview, reminded opening, and followingRow at track
     ptState.current = null;
   }
 });
+
+test('returning to For You opens a remind_back card that arrived in background while away (#2821)', () => {
+  const q = (id, over = {}) => ({
+    request_id: id, thread_id: 1, thread_subject: `Fil ${id}`, author_handle: 'a@b',
+    content: `Question ${id}?`, created_at: `2026-12-27T10:0${id}:00Z`, ...over,
+  });
+  try {
+    const { layout, zone } = makeMount();
+    ptState.data = { questions: [q(1), q(2)], decks: [] };
+    ptState.order = [2, 1];
+    ptState.current = 1;
+    mountFrieze(layout, true);
+    openRow('q2');
+    assert.equal(zone.querySelector('.pt-card.above.p2-card')?.dataset.rid, '2');
+
+    ptState.data = { questions: [q(1), q(2), q(3, { remind_back: true })], decks: [] };
+    ptState.order = [3, 2, 1];
+    const next = makeMount();
+    mountFrieze(next.layout, true);
+    assert.equal(ptState.current, 3);
+    assert.equal(next.zone.querySelector('.pt-card.above.p2-card')?.dataset.rid, '3');
+
+    ptState.data = { questions: [q(1), q(2)], decks: [] };
+    ptState.order = [2, 1];
+    const away = makeMount();
+    mountFrieze(away.layout, true);
+    assert.equal(ptState.current, 1);
+    assert.equal(away.zone.querySelector('.pt-card.above.p2-card')?.dataset.rid, '1');
+  } finally {
+    forgetFrieze();
+    ptState.data = null;
+    ptState.order = [];
+    ptState.current = null;
+  }
+});

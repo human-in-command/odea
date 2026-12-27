@@ -3,7 +3,7 @@ import { h } from './core-dom.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { shouldRenavigateSamePath } from './anchor-pure.js';
 import { appEl, current, docRef, showLock, threadId } from '../shell/state.js';
-import { mergeScopes, actionScope, affectedViews, createHiddenStreamTracker } from './change-pure.js';
+import { mergeScopes, actionScope, goneDecks, affectedViews, createHiddenStreamTracker } from './change-pure.js';
 import { probeDelay, actionFailure, unavailable, bannerText } from './reconnect-pure.js';
 import { createReader, formatApiError, recordServerClock } from './core-pure.js';
 import { briefLabel, modelPill } from '../participants/model-pure.js';
@@ -191,6 +191,8 @@ export async function api(method, path, body, opts) {
     if (e.status === 401) cutoff();
     throw e;
   }
+  const decks = goneDecks(method, sent, body, r);
+  if (decks.length) globalThis.window?.dispatchEvent?.(new CustomEvent('odea:decks-gone', { detail: decks }));
   signal(actionScope(method, sent, body));
   return r;
 }
@@ -264,7 +266,7 @@ export function signal(p) {
   signalTimer = setTimeout(() => {
     const detail = waitingInScope;
     waitingInScope = null;
-    window.dispatchEvent(new CustomEvent('odea:change', { detail }));
+    globalThis.window?.dispatchEvent?.(new CustomEvent('odea:change', { detail }));
   }, SIGNAL_MS);
 }
 

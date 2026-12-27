@@ -189,9 +189,8 @@ test('a version without a question is offered to read, with no count and nothing
     const { ptAssemblages } = await import('../../../web/js/for-you/for-you-ops.js');
     setAppLanguage('en');
     const text = (node) => `${node._textContent || ''} ${node.children.map(text).join(' ')}`;
-    const read = text(ptAssemblages([{ id: 5, thread_id: 42, title: 'Notes', to_review: 0, blocks: 3 }]));
+    const read = text(ptAssemblages([{ id: 5, thread_id: 42, title: 'Notes', blocks: 3 }]));
     assert.match(read, /to read/);
     assert.doesNotMatch(read, /to decide|0 panels|\bReview\b(?! deck)/);
-    assert.match(text(ptAssemblages([{ id: 6, thread_id: 42, title: 'Budget', to_review: 2, blocks: 3 }])), /2 panels to decide/);
   } finally { restore(); }
 });

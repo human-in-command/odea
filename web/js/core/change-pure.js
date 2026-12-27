@@ -80,6 +80,8 @@ const ACTIONS = [
   ['POST', /^\/api\/v3\/ui\/join-requests\/\d+\/(?:dismiss|reject)$/, { pourtoi: true }],
   ['POST', /^\/api\/v3\/ui\/actions\/\d+\/close$/, { pourtoi: true }],
   ['POST', /^\/api\/v3\/ui\/(?:answer|question\/[^/]+\/close)$/, { pourtoi: true, thread: '*' }],
+  ['POST', /^\/api\/v3\/ui\/(?:remind|documents\/(?:file|unfile))$/, { pourtoi: true }],
+  ['POST', /^\/api\/v3\/ui\/threads\/\d+\/decks\/\d+\/feedback$/, { pourtoi: true }],
   ['POST', /^\/api\/v3\/admin\/enrollments\/[^/]+\/(?:approve|deny)$/, { pourtoi: true }],
   ['DELETE', /^\/api\/v3\/ui\/threads\/(\d+)\/documents\/\d+$/,
     { threads: true, pourtoi: true, thread: 1 }],
@@ -118,6 +120,24 @@ export function actionScope(methodName, filePath, body) {
     return scope({ ...x, thread });
   }
   return null;
+}
+
+/** @typedef {{id: number, thread?: number}} GoneDeck */
+
+/**
+ * @param {string} method @param {string} filePath @param {unknown} body @param {unknown} reply
+ * @returns {GoneDeck[]}
+ */
+export function goneDecks(method, filePath, body, reply) {
+  if (method !== 'POST') return [];
+  const route = String(filePath).split('?')[0];
+  const sent = /^\/api\/v3\/ui\/threads\/(\d+)\/decks\/(\d+)\/feedback$/.exec(route);
+  if (sent) return [{ id: Number(sent[2]), thread: Number(sent[1]) }];
+  if (route !== '/api/v3/ui/documents/file') return [];
+  const { ids = [] } = /** @type {{ids?: number[]}} */ (body || {});
+  const { newer, unknown } = /** @type {{newer?: number[]|null, unknown?: number[]|null}} */ (reply || {});
+  const stayed = new Set([...(newer || []), ...(unknown || [])]);
+  return ids.filter((id) => !stayed.has(id)).map((id) => ({ id }));
 }
 
 export const THREAD_ROUTES = Object.freeze(['messages', 'thread', 'documents', 'attachments',

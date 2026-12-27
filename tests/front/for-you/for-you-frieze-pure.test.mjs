@@ -133,6 +133,12 @@ test('a project keeps its color, and none is gold', () => {
   assert.equal(projectColor(undefined, undefined), null);
 });
 
+test('on arrival, a reminded card opens before older questions, after a permission', () => {
+  const rows = [{ ...row('q9', 'waiting'), back: true }, row('q4', 'waiting')];
+  assert.equal(openingKey(rows), 'q9');
+  assert.equal(openingKey([{ key: 'sys-permission-4', kind: 'permission', rid: null }, ...rows]), 'sys-permission-4');
+});
+
 test('on arrival: a waiting permission, else the oldest waiting question, never a past or deferred row', () => {
   const rows = [row('h-waiting', 'head'), row('q9', 'waiting'), row('q4', 'waiting'), row('h-past', 'head'), row('q2', 'past')];
   assert.equal(openingKey(rows), 'q4');

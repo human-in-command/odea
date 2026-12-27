@@ -51,7 +51,7 @@ test('the panels are listed once the document is read, and the screen is told so
   try {
     const entry = { request_id: -9, thread_id: 3, created_at: '2026-12-20T10:00:00Z',
       deck: { id: 9, thread_id: 3, thread_subject: 'Plan', title: 'A deck', author: 'writer',
-        question: null, decisions: 2, round: 1, turn: 'human', nature: 'decide', to_review: 1,
+        question: null, decisions: 2, round: 1, reader: { state: 'to_answer', remaining: 1, unread: false }, nature: 'decide',
         created_at: '2026-12-20T10:00:00Z' } };
     const card = deckCard(entry);
     for (let i = 0; i < 20 && !told.length; i++) await new Promise((r) => setTimeout(r, 0));

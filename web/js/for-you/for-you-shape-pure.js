@@ -237,7 +237,7 @@ export function isCarouselPendingKind(kind) {
 /**
  * Orders navigable pending rows in carousel traversal order: urgent permissions, waiting
  * questions/decks (oldest first to match openingKey/nextKey), then other system cards.
- * @template {{ key: string, kind: string }} R
+ * @template {{ key: string, kind: string, back?: boolean }} R
  * @param {R[]} rows
  * @returns {R[]}
  */
@@ -246,7 +246,7 @@ export function carouselPendingRows(rows) {
   const permissions = list.filter((r) => r.kind === 'permission');
   const waiting = list.filter((r) => r.kind === 'waiting').reverse();
   const system = list.filter((r) => r.kind === 'system');
-  return [...permissions, ...waiting, ...system];
+  return [...permissions, ...waiting.filter((r) => r.back), ...waiting.filter((r) => !r.back), ...system];
 }
 
 /**

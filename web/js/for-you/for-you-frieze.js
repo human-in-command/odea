@@ -171,7 +171,7 @@ function drawHead() {
   if (!view.head) return;
   const rows = buildRows();
   const w = viewportWidth();
-  drawFilter(view.head, requestCount(rows), waitingProjects(rows), view.project,
+  drawFilter(view.head, carouselPendingRows(rows).length, requestCount(rows), waitingProjects(rows), view.project,
     { width: Math.min(w, 720), menu: false, scroll: w <= 760 }, (name) => { view.project = name; view.openedHistory = null; update(); });
   view.head.hidden = !view.head.firstChild;
 }
@@ -506,10 +506,11 @@ export function mountFrieze(layout, arriving = false) {
   if (!main || !zone) return;
   clearLeaveTimer();
   view.stale = false;
-  if (arriving && !hasCardDraft()) {
+  const fresh = arriving ? buildRows() : null;
+  if (fresh && !hasCardDraft()) {
     view.mode = 'decisions'; view.openedHistory = null;
-    const open = view.pending.find((r) => r.key === view.selected);
-    if (!open || view.rows.some((r) => r.urgent && r !== open)) view.selected = null;
+    const open = carouselPendingRows(fresh).find((r) => r.key === view.selected);
+    if (!open || fresh.some((r) => (r.urgent || r.back) && r !== open)) view.selected = null;
   }
   layout.classList.add('pt-p2');
   watchRoom();
@@ -523,7 +524,7 @@ export function mountFrieze(layout, arriving = false) {
     bindCarouselGestures(stage, move);
     peeks.replaceChildren(); historyBox.replaceChildren(); historyBox.hidden = true;
   }
-  if (arriving) view.selected = waitingKey(view.rows, view.selected);
+  if (fresh) view.selected = waitingKey(fresh, view.selected);
   view.peeksSig = view.historySig = view.endSig = '';
   showFailure();
   update();

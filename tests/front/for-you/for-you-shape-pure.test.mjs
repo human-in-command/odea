@@ -142,6 +142,16 @@ test('carouselPendingRows orders permissions, waiting (oldest first), and system
   assert.deepEqual(carouselHistoryRows(rows).map((r) => r.key), ['l1', 'a1']);
 });
 
+test('a card whose reminder time has passed heads the questions, after the permissions', () => {
+  const rows = [
+    { key: 'p1', kind: 'permission' },
+    { key: 'q3', kind: 'waiting', back: true },
+    { key: 'q2', kind: 'waiting' },
+    { key: 'q1', kind: 'waiting' },
+  ];
+  assert.deepEqual(carouselPendingRows(rows).map((r) => r.key), ['p1', 'q3', 'q1', 'q2']);
+});
+
 test('carouselTrackRows builds linear chronological track, bounds, linear edges, and symmetric peeks without duplicates', () => {
   const rows = [
     { key: 'h-w', kind: 'head' },

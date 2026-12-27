@@ -30,6 +30,7 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  * @typedef {object} ForYouCallbacks
  * @property {typeof import('./for-you.js').refreshForYou} refreshForYou
  * @property {(rid: number, doneKey?: number | string, settlement?: QuestionSettlement | null) => void} ptWithdrawnHere
+ * @property {(rid: number) => void} forgetCard
  * @property {() => void} ptUpdateOnPlace
  * @property {(force: boolean) => void} redrawThreads
  * @property {typeof import('./for-you-questions.js').ptQuestion} ptQuestion
@@ -60,6 +61,7 @@ export const ptState = {
   seen: /** @type {Set<number>} */ (new Set()),
   first: true,
   done: /** @type {Set<number | string>} */ (new Set()),
+  gone: /** @type {Map<number, number>} */ (new Map()),
   sends: /** @type {Set<string>} */ (new Set()),
   inFlight: /** @type {Set<number>} */ (new Set()),
   failed: /** @type {Map<number, import('./for-you-send-pure.js').Failed>} */ (new Map()),
