@@ -32,7 +32,10 @@ The end-to-end scenario (`tests/contract/run-e2e-recette.sh`) does not run on pu
 
 ## Local Execution & Guardrails
 
-- **Go parallelism cap**: on shared multi-agent machines, cap Go build/test parallelism (`GOMAXPROCS=2`, `go test -p 2`, `go build -p 2`) to avoid CPU thrashing, and offload heavy PostgreSQL 17 or full suites to CI.
+- **Go parallelism cap**: on shared multi-agent machines, always `export GOMAXPROCS=2` before any Go command. It caps the Go compiler's own worker threads, which `go test -p 2` alone does not. Keep one shared `GOCACHE` across worktrees so that builds are reused, and offload heavy PostgreSQL 17 or full suites to CI.
+- **Targeted local loops**: iterate on the packages you changed, never on every package of the whole repository. For example, `cd server && GOMAXPROCS=2 go vet ./internal/app/... && GOMAXPROCS=2 go test -count=1 ./internal/app/...`. Run `go vet` only on modified packages locally.
+- **Repo-wide checks stay in CI**: `deadcode -test ./...` and a repo-wide `go vet ./...` are reserved for CI, or for a single pre-pull-request check. Do not run them inside a local edit-test loop.
+- **No `-race` while iterating**: run `go test -race` only for the final targeted verification of the packages you changed, or leave it to CI.
 - **Native `node --test` TypeScript guardrail**: keep native `node --test` with Node 22 type stripping (`erasableSyntaxOnly: true` in `tests/front/tsconfig*.json`). Do not introduce Vitest or Jest.
 
 ## Testing Rules

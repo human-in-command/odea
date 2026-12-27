@@ -41,9 +41,9 @@ Every error is handled **exactly once**: either logged or recorded at the bounda
 
 ## Definition of Done for Any Server Change
 
-Before opening a review or merging a batch (on shared multi-agent machines, cap Go parallelism with `GOMAXPROCS=2` / `go test -p 2` and offload heavy PostgreSQL 17 or full suites to CI):
-1. `go vet ./...` passes with zero warnings.
-2. `go test -race ./...` passes, goleak checks included.
+While iterating, run `go vet` and `go test` only on the changed packages, with `GOMAXPROCS=2` exported and without `-race` ([testing](testing.md#local-execution--guardrails)). Before opening a review or merging a batch (on shared multi-agent machines, offload heavy PostgreSQL 17 or full suites to CI):
+1. `go vet ./...` passes with zero warnings (repo-wide: CI, or a single pre-pull-request check).
+2. `go test -race` passes on the changed packages, goleak checks included; the full `go test -race ./...` runs in CI.
 3. `golangci-lint` passes on the diff.
 4. The Go architecture gate passes: `cd server && go test -count=1 ./internal` (`server/internal/architecture_test.go`).
 5. `python3 tools/leak_gate.py check` passes.

@@ -30,6 +30,11 @@ Copy this file to `AGENT.local.md` at the root of your main checkout (it is giti
 - Throwaway instance: `docker compose -p odea-test ...` on port `<port>`; remove it afterwards.
 - Never query the production database except read-only, and never paste its content into public text.
 
+## Remote Go Runner (optional)
+
+- If heavy Go checks run on another machine, name its address and the access method here, not in the repository. Example: `<runner address>`, reached through `<access method>`.
+- Keep the same local loop there: `GOMAXPROCS=2`, a shared `GOCACHE`, changed packages only ([testing](testing.md#local-execution--guardrails)).
+
 ## Local Tooling
 
 - Extra test or capture tools available on this machine, and where they live.

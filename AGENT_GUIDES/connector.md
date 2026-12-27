@@ -18,6 +18,7 @@ Conventions for `connector/`: one Go binary, `odea`, that is both the command ag
 ## Rules
 
 - **No CGO, few dependencies**: the binary is cross-compiled for Linux, macOS and Windows, on `amd64` and `arm64`.
+- **Targeted local loop**: export `GOMAXPROCS=2`, then vet and test only the packages you changed, for example `cd connector && GOMAXPROCS=2 go vet ./internal/operations/... && GOMAXPROCS=2 go test -count=1 ./internal/operations/...`. The cross-OS `go vet` and the full run over every package stays in CI ([testing](testing.md#local-execution--guardrails)).
 - **Code for one system goes in its own file** with a build tag (`_unix.go`, `_windows.go`), and all three systems are vetted by CI.
 - **Clock and files are injected**, so that a helper is tested without waiting or touching the machine.
 - **Declare only what is confirmed**: a session is active when the tool really runs, never because it was asked to ([axiom 7](axioms.md#the-architecture)).
