@@ -181,7 +181,7 @@ func TestConductEventsEndToEndAndAdminTelemetry(t *testing.T) {
 	}
 
 	// 6. Seed an older event at now - 12 days to verify 7d vs 30d window split,
-	// plus a foreign-owned agent event to verify #16 public name resolution in by_agent.
+	// plus a foreign-owned agent event to verify installation totals include it while by_agent omits foreign agents (#2579).
 	if _, err := h.Pool.Exec(ctx, `
 		INSERT INTO conduct_events (at, rule, outcome, agent_id, session_id, owner_user_id)
 		VALUES ($1, 'burst', 'reminded', $2, $3, $4)
@@ -223,9 +223,9 @@ func TestConductEventsEndToEndAndAdminTelemetry(t *testing.T) {
 		t.Fatalf("GET /api/v3/admin/telemetry/functional: status=%d body=%s", telResp.StatusCode, string(telRaw))
 	}
 
-	// Zero private content or foreign raw folder/hostname leak check.
+	// Zero private content or foreign agent/hostname leak check.
 	rawStr := string(telRaw)
-	for _, secret := range []string{secretSubject, secretBody, secretGoal, "secret-folder-claude", "secret-other-host"} {
+	for _, secret := range []string{secretSubject, secretBody, secretGoal, "secret-folder-claude", "secret-other-host", "Partner Forty"} {
 		if strings.Contains(rawStr, secret) {
 			t.Fatalf("functional telemetry leaked private text %q", secret)
 		}
@@ -300,10 +300,10 @@ func TestConductEventsEndToEndAndAdminTelemetry(t *testing.T) {
 	if st := byRule7["self_contained_confirmation_required"]; st.Blocked != 1 || st.Reminded != 0 || st.FollowRate != nil {
 		t.Fatalf("self_contained_confirmation_required in 7d = %+v, want blocked=1 reminded=0 follow_rate=nil", st)
 	}
-	if len(w7.ByAgent) != 2 || w7.ByAgent[0].AgentHandle != "conduct-worker@workstation" || w7.ByAgent[0].Blocked != 1 {
+	if len(w7.ByAgent) != 1 || w7.ByAgent[0].AgentHandle != "conduct-worker@workstation" || w7.ByAgent[0].Reminded != 3 || w7.ByAgent[0].Followed != 3 || w7.ByAgent[0].Ignored != 0 || w7.ByAgent[0].Blocked != 1 {
 		t.Fatalf("unexpected 7d by_agent: %+v", w7.ByAgent)
 	}
-	if !strings.Contains(w7.ByAgent[1].AgentHandle, "Partner Forty") || !strings.Contains(w7.ByAgent[1].AgentHandle, "Claude") {
-		t.Fatalf("expected #16 public name for foreign agent in by_agent, got %+v", w7.ByAgent[1])
+	if len(w30.ByAgent) != 1 || w30.ByAgent[0].AgentHandle != "conduct-worker@workstation" || w30.ByAgent[0].Reminded != 4 || w30.ByAgent[0].Ignored != 1 {
+		t.Fatalf("unexpected 30d by_agent: %+v", w30.ByAgent)
 	}
 }

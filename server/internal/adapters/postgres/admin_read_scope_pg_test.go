@@ -61,8 +61,8 @@ func TestAdminReadScopeQueriesPG17(t *testing.T) {
 	bobAgent := insert(`INSERT INTO agents (machine_id, agent_type, name, repo, created_at, last_seen_at)
 		VALUES ($1, 'codex', 'bob-dev', 'repo-b', $2, $2) RETURNING id`, bobMach, now)
 
-	aliceAncSess := insert(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at, ended_at)
-		VALUES ($1, 'aanc1', 'codex', 'push', $2, $2, $2) RETURNING id`, aliceAgent, now.Add(-time.Hour))
+	aliceAncSess := insert(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at, ended_at, end_reason)
+		VALUES ($1, 'aanc1', 'codex', 'push', $2, $2, $2, 'restarted') RETURNING id`, aliceAgent, now.Add(-time.Hour))
 	aliceSess := insert(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at, relaunch_of)
 		VALUES ($1, 'aliv1', 'codex', 'push', $2, $2, $3) RETURNING id`, aliceAgent, now, aliceAncSess)
 	bobSess := insert(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at)
