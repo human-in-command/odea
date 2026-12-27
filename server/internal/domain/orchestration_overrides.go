@@ -139,6 +139,25 @@ func (a Arbiter) EvaluateLevelCandidatesWithCatalog(
 		cand := a.levelCandidateOf(it, accounts, choice, inCatalog)
 		out = append(out, placed{cand, a.placeOfModel(it.model, accounts), it.model})
 	}
+	var eligible []AvailableModel
+	for _, c := range out {
+		if c.Eligible {
+			eligible = append(eligible, c.model)
+		}
+	}
+	winners := a.LevelWinners(eligible)
+	kept, next := out[:0], 0
+	for _, c := range out {
+		if c.Eligible {
+			won := servesLevel(winners[next], LevelOfRank(rank))
+			next++
+			if !won {
+				continue
+			}
+		}
+		kept = append(kept, c)
+	}
+	out = kept
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Selected != out[j].Selected {
 			return out[i].Selected
@@ -146,13 +165,8 @@ func (a Arbiter) EvaluateLevelCandidatesWithCatalog(
 		if out[i].Eligible != out[j].Eligible {
 			return out[i].Eligible
 		}
-		if out[i].Eligible && out[j].Eligible {
-			// the same order as the choice itself (compareCandidates, #970)
-			if c := a.compareCandidates(out[i].model, out[j].model, out[i].place, out[j].place, rank, true); c != 0 {
-				return c < 0
-			}
-		}
-		return out[i].ModelID < out[j].ModelID
+		// the same order as the choice itself (compareCandidates, #970)
+		return out[i].Eligible && a.compareCandidates(out[i].model, out[j].model, out[i].place, out[j].place, rank, true) < 0
 	})
 	list := make([]LevelCandidate, 0, len(out))
 	for _, c := range out {

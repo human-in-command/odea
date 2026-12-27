@@ -281,14 +281,14 @@ func TestChooseCreditSwitchTargetSuspendedUsesTargetUpToWall(t *testing.T) {
 		}, nil, AdvancedRank, cause, now)
 	}
 
-	if c := pickGoogle(&uWeek85, UnavailableCauseSuspended); c == nil || c.Model.Account != "google" || c.Model.ID != "gemini-4-hydrogen-high" {
-		t.Fatalf("suspended with Google 3%% 5h / 85%% week = %+v, want google/gemini-4-hydrogen-high", c)
+	if c := pickGoogle(&uWeek85, UnavailableCauseSuspended); c == nil || c.Model.Account != "google" || c.Model.ID != "gemini-4-neon-high" {
+		t.Fatalf("suspended with Google 3%% 5h / 85%% week = %+v, want google/gemini-4-neon-high", c)
 	}
-	if c := pickGoogle(&uWeek95, UnavailableCauseSuspended); c == nil || c.Model.Account != "google" || c.Model.ID != "gemini-4-hydrogen-high" {
-		t.Fatalf("suspended with Google 3%% 5h / 95%% week = %+v, want google/gemini-4-hydrogen-high", c)
+	if c := pickGoogle(&uWeek95, UnavailableCauseSuspended); c == nil || c.Model.Account != "google" || c.Model.ID != "gemini-4-neon-high" {
+		t.Fatalf("suspended with Google 3%% 5h / 95%% week = %+v, want google/gemini-4-neon-high", c)
 	}
-	if c := pickGoogle(&uWeek85, UnavailableCauseLaunchFailures); c == nil || c.Model.Account != "google" || c.Model.ID != "gemini-4-hydrogen-high" {
-		t.Fatalf("launch failures with Google 3%% 5h / 85%% week = %+v, want google/gemini-4-hydrogen-high", c)
+	if c := pickGoogle(&uWeek85, UnavailableCauseLaunchFailures); c == nil || c.Model.Account != "google" || c.Model.ID != "gemini-4-neon-high" {
+		t.Fatalf("launch failures with Google 3%% 5h / 85%% week = %+v, want google/gemini-4-neon-high", c)
 	}
 	if c := pickGoogle(&uWeek95, UnavailableCauseLaunchFailures); c != nil {
 		t.Fatalf("launch failures with Google 3%% 5h / 95%% week = %+v, want nil (85%% margin applies)", c)

@@ -388,8 +388,8 @@
         "source": "agy acp usage_update.size"
       },
       "pricing": {
-        "input_per_m": 2.0,
-        "output_per_m": 10.0,
+        "input_per_m": 4.0,
+        "output_per_m": 20.0,
         "cache_write_5m_ratio": 1.0,
         "cache_write_1h_ratio": 1.0,
         "cache_read_ratio": 0.05,

@@ -252,7 +252,7 @@ func (h *wakeTestHarness) lastSpawnParams(t *testing.T) map[string]any {
 func TestWarmHibernateWake_ModelRemovedFromAutomaticPicks(t *testing.T) {
 	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
 	// While asleep, the stored expert model (Opus, one line per tool now) is removed
-	// from automatic picks on Claude Code and on Gemini, while gemini-4-neon-high
+	// from automatic picks on Claude Code and on Gemini, while gemini-4-neon-xhigh
 	// still serves expert.
 	h.repo.overrides = []domain.UserLevelOverride{
 		{Tool: "claude-code", ModelID: "claude-opus-5-6", Rank: 0},
@@ -275,8 +275,8 @@ func TestWarmHibernateWake_ModelRemovedFromAutomaticPicks(t *testing.T) {
 		t.Fatalf("woken = %d, want 1", woken)
 	}
 	spawn := h.lastSpawnParams(t)
-	if spawn["tool"] != "gemini" || spawn["model"] != "gemini-4-neon-high" {
-		t.Fatalf("spawned tool=%v model=%v, want gemini / gemini-4-neon-high (not removed model)", spawn["tool"], spawn["model"])
+	if spawn["tool"] != "gemini" || spawn["model"] != "gemini-4-neon-xhigh" {
+		t.Fatalf("spawned tool=%v model=%v, want gemini / gemini-4-neon-xhigh (not removed model)", spawn["tool"], spawn["model"])
 	}
 	if spawn["level"] != "expert" {
 		t.Fatalf("spawned level = %v, want expert", spawn["level"])
@@ -313,8 +313,8 @@ func TestWarmHibernateWake_AnotherSubscriptionAheadAtSameLevel(t *testing.T) {
 		t.Fatalf("woken = %d, want 1", woken)
 	}
 	spawn := h.lastSpawnParams(t)
-	if spawn["tool"] != "gemini" || spawn["model"] != "gemini-4-hydrogen-high" {
-		t.Fatalf("spawned tool=%v model=%v, want gemini / gemini-4-hydrogen-high", spawn["tool"], spawn["model"])
+	if spawn["tool"] != "gemini" || spawn["model"] != "gemini-4-neon-high" {
+		t.Fatalf("spawned tool=%v model=%v, want gemini / gemini-4-neon-high", spawn["tool"], spawn["model"])
 	}
 	if spawn["level"] != "advanced" {
 		t.Fatalf("spawned level = %v, want advanced", spawn["level"])

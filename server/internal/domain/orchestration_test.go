@@ -333,8 +333,8 @@ func TestResolveSessionLevel(t *testing.T) {
 	if got := ResolveSessionLevel("gemini", "gemini-4-neon", "medium", nil, nil); got != "expert" {
 		t.Fatalf("gemini-4-neon + medium = %q, want expert", got)
 	}
-	if got := ResolveSessionLevel("gemini", "gemini-4-neon", "high", nil, nil); got != "expert" {
-		t.Fatalf("gemini-4-neon + high = %q, want expert", got)
+	if got := ResolveSessionLevel("gemini", "gemini-4-neon", "high", nil, nil); got != "advanced" {
+		t.Fatalf("gemini-4-neon + high = %q, want advanced", got)
 	}
 	if got := ResolveSessionLevel("gemini", "gemini-4-neon", "xhigh", nil, nil); got != "expert" {
 		t.Fatalf("gemini-4-neon + xhigh = %q, want expert", got)
@@ -436,8 +436,9 @@ func TestUpToRangeArbitrationAndOverrides(t *testing.T) {
 	}
 	arb := NewDefaultArbiter()
 
-	if cat := arb.Category(catalog, StandardRank, nil); len(cat) != 2 {
-		t.Fatalf("Category(standard) = %+v, want 2 models", cat)
+	// One model per subscription: model-range comes first of the two on anthropic.
+	if cat := arb.Category(catalog, StandardRank, nil); len(cat) != 1 || cat[0].ID != "model-range" {
+		t.Fatalf("Category(standard) = %+v, want model-range alone", cat)
 	}
 	if choice := arb.Choose(catalog, accounts, StandardRank, nil); choice == nil || choice.Model.ID != "model-range" {
 		t.Fatalf("Choose(standard) = %+v, want model-range (declaration order)", choice)

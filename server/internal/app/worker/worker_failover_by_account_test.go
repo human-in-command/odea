@@ -225,8 +225,8 @@ func TestCreditFailoverSameAccountCrossScope(t *testing.T) {
 		if err := json.Unmarshal(repo.actions[0].Parameters, &params); err != nil {
 			t.Fatalf("unmarshal params: %v", err)
 		}
-		if params["tool"] != "gemini" || params["model"] != "gemini-4-neon-high" {
-			t.Fatalf("picked %v/%v, want gemini/gemini-4-neon-high", params["tool"], params["model"])
+		if params["tool"] != "gemini" || params["model"] != "gemini-4-neon-xhigh" {
+			t.Fatalf("picked %v/%v, want gemini/gemini-4-neon-xhigh", params["tool"], params["model"])
 		}
 		if got := repo.actions[0].TargetToolAccountID; got == nil || *got != googID {
 			t.Fatalf("TargetToolAccountID = %v, want %d", got, googID)
@@ -250,8 +250,8 @@ func TestCreditFailoverSameAccountCrossScope(t *testing.T) {
 		if err := json.Unmarshal(repo.actions[0].Parameters, &params); err != nil {
 			t.Fatalf("unmarshal params: %v", err)
 		}
-		if params["tool"] != "gemini" || params["model"] != "gemini-4-neon-high" {
-			t.Fatalf("picked %v/%v, want gemini/gemini-4-neon-high", params["tool"], params["model"])
+		if params["tool"] != "gemini" || params["model"] != "gemini-4-neon-xhigh" {
+			t.Fatalf("picked %v/%v, want gemini/gemini-4-neon-xhigh", params["tool"], params["model"])
 		}
 	})
 }

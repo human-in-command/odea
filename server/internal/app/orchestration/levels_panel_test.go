@@ -661,3 +661,32 @@ func TestLevelsPanelLocalProviderEndpointPrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestLevelsPanelListsOneModelPerSlotInLaunchOrder(t *testing.T) {
+	now := time.Date(2026, 1, 8, 12, 0, 0, 0, time.UTC)
+	b := levelsPanelBoard(now, map[string]float64{"anthropic": 10, "google": 10, "zai": 10})
+	var google []domain.AvailableModel
+	for _, m := range domain.ShippedModels() {
+		if m.Tool == "gemini" {
+			google = append(google, m)
+		}
+	}
+	b.catalog, b.models = google, google
+
+	for rank, want := range map[int][]string{
+		domain.AdvancedRank: {"gemini-4-neon-high", "claude-sonnet-5-5"},
+		domain.ExpertRank:   {"claude-opus-5-5", "gemini-4-neon-xhigh"},
+	} {
+		level := b.panelLevel(rank)
+		var got []string
+		for _, c := range level.Candidates {
+			got = append(got, c.ModelID)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("rank %d: candidates = %v, want %v", rank, got, want)
+		}
+		if selected, _ := b.pick(rank); selected == nil || selected.Model.LevelID() != got[0] {
+			t.Errorf("rank %d: launch picks %+v, panel lists %v first", rank, selected, got)
+		}
+	}
+}

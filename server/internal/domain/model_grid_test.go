@@ -627,18 +627,18 @@ func TestRecalibratedProviderGrids(t *testing.T) {
 	shipped := ShippedModels()
 
 	// gemini.json: basic -> hydrogen-low; standard -> hydrogen-medium;
-	// advanced -> hydrogen-high, then opus and sonnet served by Google;
-	// expert -> neon-high first, then neon-medium, hydrogen-xhigh, carbon-high, neon-xhigh.
+	// advanced -> neon-high first, then hydrogen-high, and sonnet served by Google;
+	// expert -> opus served by Google, then neon-xhigh, carbon-high, neon-medium, hydrogen-xhigh.
 	if got := modelsAt(shipped, "gemini", BasicRank); got != "gemini-4-hydrogen-low" {
 		t.Errorf("gemini basic = %q", got)
 	}
 	if got := modelsAt(shipped, "gemini", StandardRank); got != "gemini-4-hydrogen-medium" {
 		t.Errorf("gemini standard = %q", got)
 	}
-	if got := modelsAt(shipped, "gemini", AdvancedRank); got != "gemini-4-hydrogen-high claude-sonnet-5-5" {
+	if got := modelsAt(shipped, "gemini", AdvancedRank); got != "gemini-4-neon-high gemini-4-hydrogen-high claude-sonnet-5-5" {
 		t.Errorf("gemini advanced = %q", got)
 	}
-	if got := modelsAt(shipped, "gemini", ExpertRank); got != "claude-opus-5-5 gemini-4-neon-high gemini-4-neon-medium gemini-4-hydrogen-xhigh gemini-4-carbon-high gemini-4-neon-xhigh" {
+	if got := modelsAt(shipped, "gemini", ExpertRank); got != "claude-opus-5-5 gemini-4-neon-xhigh gemini-4-carbon-high gemini-4-neon-medium gemini-4-hydrogen-xhigh" {
 		t.Errorf("gemini expert = %q", got)
 	}
 

@@ -203,16 +203,23 @@ func rankDistance(m AvailableModel, rank int) int {
 	return absInt(m.Rank - rank)
 }
 
+func (a Arbiter) eligible(models []AvailableModel, requiredCaps map[string]bool) []AvailableModel {
+	var out []AvailableModel
+	for _, m := range models {
+		if !a.keepsOut(m) && hasAllCapabilities(m.Capabilities, requiredCaps) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 // Category returns the candidate models serving the requested rank, but those of the
 // providers kept out.
 func (a Arbiter) Category(models []AvailableModel, rank int, requiredCaps map[string]bool) []AvailableModel {
 	bottom := rank - a.RankTolerance
 	top := rank + a.RankTolerance
 	var out []AvailableModel
-	for _, m := range models {
-		if a.keepsOut(m) {
-			continue
-		}
+	for _, m := range a.LevelWinners(a.eligible(models, requiredCaps)) {
 		if m.Rank <= 0 {
 			continue
 		}
@@ -223,9 +230,6 @@ func (a Arbiter) Category(models []AvailableModel, rank int, requiredCaps map[st
 			inRange = inRange || (m.Rank >= bottom && m.Rank <= top)
 		}
 		if !inRange {
-			continue
-		}
-		if !hasAllCapabilities(m.Capabilities, requiredCaps) {
 			continue
 		}
 		out = append(out, m)
@@ -271,18 +275,12 @@ func (a Arbiter) Fallback(
 		return nil
 	}
 	var neighbors []AvailableModel
-	for _, m := range models {
-		if a.keepsOut(m) {
-			continue
-		}
+	for _, m := range a.LevelWinners(a.eligible(models, requiredCaps)) {
 		if m.LevelsServed.Computed() && !m.ServesAny() {
 			continue
 		}
 		lvl := LevelOfRank(m.Rank)
 		if lvl == 0 || lvl == MaxRank || m.ServesRank(rank) {
-			continue
-		}
-		if !hasAllCapabilities(m.Capabilities, requiredCaps) {
 			continue
 		}
 		neighbors = append(neighbors, m)
