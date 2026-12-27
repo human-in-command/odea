@@ -30,9 +30,10 @@ func choicesForModel(choices []LevelModelChoice, model AvailableModel) []LevelMo
 		if !sameTool(c) || !sameProvider(c) {
 			continue
 		}
-		if c.QuotaKey == "" {
+		switch c.QuotaKey {
+		case "":
 			providerLevels[c.LevelRank] = true
-		} else if c.QuotaKey == quota {
+		case quota:
 			quotaLevels[c.LevelRank] = true
 		}
 	}
