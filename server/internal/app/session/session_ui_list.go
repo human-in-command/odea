@@ -35,6 +35,7 @@ type UISessionsSnapshot struct {
 	RequestedEndBySess    map[int64]UISessionsActionRef
 	RequestedEffortBySess map[int64]UISessionsActionRef
 	TakeoverOfBySess      map[int64]UISessionsTakeoverRef
+	Takeovers             []domain.SessionTakeover
 	SpawnedByAgora        map[int64]bool
 	RequestedLevels       map[int64]string
 	Unread                []apiv3.UnreadPart
@@ -79,7 +80,7 @@ func (s *Service) GetUISessionsSnapshot(ctx context.Context, ownerUserID int64) 
 	if actions, err := s.stores.UIList.ListUISessionActions(ctx, sessionIDs, legacySpawnIDs); unread.Read(ctx, apiv3.UnreadPartSessionActions, err) {
 		applyUISessionActions(&snap, actions, legacySpawnIDs)
 	}
-	if takeovers, err := s.stores.UIList.ListSessionTakeoverSources(ctx, sessionIDs); unread.Read(ctx, apiv3.UnreadPartTakeovers, err) {
+	if takeovers, err := s.stores.UIList.ListSessionTakeoverSources(ctx, ownerUserID, sessionIDs); unread.Read(ctx, apiv3.UnreadPartTakeovers, err) {
 		applySessionTakeovers(&snap, takeovers)
 	}
 	if installs, err := s.stores.UIList.ListUIInstallations(ctx, machineIDs); unread.Read(ctx, apiv3.UnreadPartInstallations, err) {
@@ -216,14 +217,15 @@ func extractActionEffortLevel(raw []byte) string {
 	return ""
 }
 
-func applySessionTakeovers(snap *UISessionsSnapshot, takeovers []sessionports.SessionTakeoverRow) {
+func applySessionTakeovers(snap *UISessionsSnapshot, takeovers []domain.SessionTakeover) {
+	snap.Takeovers = takeovers
 	for _, tr := range takeovers {
-		snap.SpawnedByAgora[tr.SuccessorSessionID] = true
-		if _, exists := snap.TakeoverOfBySess[tr.SuccessorSessionID]; !exists {
-			snap.TakeoverOfBySess[tr.SuccessorSessionID] = UISessionsTakeoverRef{
-				ID:   tr.PrevID,
-				Code: tr.PrevCode,
-				Name: tr.PrevName,
+		snap.SpawnedByAgora[tr.SuccessorID] = true
+		if _, exists := snap.TakeoverOfBySess[tr.SuccessorID]; !exists {
+			snap.TakeoverOfBySess[tr.SuccessorID] = UISessionsTakeoverRef{
+				ID:   tr.PreviousID,
+				Code: tr.PreviousCode,
+				Name: tr.PreviousName,
 			}
 		}
 	}
@@ -233,4 +235,8 @@ func applySessionTakeovers(snap *UISessionsSnapshot, takeovers []sessionports.Se
 // session a launcher and an origin thread.
 func isUsageSpawnActionType(actionType string) bool {
 	return actionType == domain.ActionTypeSessionSpawn
+}
+
+func (s *Service) ListSessionTakeoversByCode(ctx context.Context, userID int64, codes []string) ([]domain.SessionTakeover, error) {
+	return s.stores.UIList.ListSessionTakeoversByCode(ctx, userID, codes)
 }

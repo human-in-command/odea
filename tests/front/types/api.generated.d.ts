@@ -3464,6 +3464,12 @@ export type Apiv3SessionStartOutcome = 'attached' | 'created' | 'resumed';
 /** Go: odea/shared/apiv3.SessionState */
 export type Apiv3SessionState = 'busy' | 'ended' | 'hibernated' | 'inactive' | 'interface' | 'listening' | 'no_session' | 'unreachable' | 'will_not_answer';
 
+/** Go: odea/shared/apiv3.SessionTakeover */
+export interface Apiv3SessionTakeover {
+  from: string;
+  repo: string;
+}
+
 /** Go: odea/shared/apiv3.SessionUsageSummary */
 export interface Apiv3SessionUsageSummary {
   at: string | null;
@@ -3889,7 +3895,7 @@ export type Apiv3ThreadTier = 'archived' | 'cold' | 'fresh' | 'warm';
 export interface Apiv3ThreadTints {
   colors: Record<string, string> | null;
   slots: Record<string, number> | null;
-  takeovers: Record<string, {}> | null;
+  takeovers: Record<string, Apiv3SessionTakeover> | null;
 }
 
 /** Go: odea/shared/apiv3.ThreadType */
@@ -8239,6 +8245,7 @@ export interface SessionUiSessionsListResponse {
   active: boolean;
   auto_handoff: AutoHandoffSettingsResponse | null;
   unread?: Apiv3UnreadPart[];
+  takeovers: Record<string, Apiv3SessionTakeover> | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/session.uiUsageModelGroup */
@@ -9107,6 +9114,7 @@ export interface UiForYouPayloadJSON {
   refs?: Apiv3TextRefsResponse;
   short_code: boolean;
   threads: UiForYouThreadJSON[] | null;
+  tints?: Apiv3ThreadTints;
   unapproved_repositories: ForYouUnapprovedRepoJSON[] | null;
   unread?: Apiv3UnreadPart[];
 }

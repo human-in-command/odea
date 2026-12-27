@@ -6,6 +6,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	messagingports "odea/server/internal/ports/messaging"
+	"odea/shared/apiv3"
 	"testing"
 	"time"
 )
@@ -78,7 +79,7 @@ func TestThreadDetailJSONWireShape(t *testing.T) {
 
 	got["invite_agent"] = pendingInviteResponse{Agent: "x", CanDecide: b(true), CreatedAt: "2026-12-01T12:00:00Z", ID: 1, OwnerName: s("Zed"), OwnerUserID: i64(2), PublicNameSource: s("agent"), RequesterHandle: s("a@m1"), TargetAgentID: 12, TargetAgentName: "x"}
 	got["invite_pending"] = pendingInviteResponse{Agent: "x@m9", CreatedAt: "2026-12-01T12:00:00Z", ExpiresAt: s("2026-12-02T12:00:00Z"), ID: 2, State: "pending", TargetAgentID: 12, TargetAgentName: "x"}
-	got["tints"] = threadTintsResponse{Colors: map[string]string{"odea": "#fff"}, Slots: map[string]int{"odea": 0}, Takeovers: map[string]struct{}{}}
+	got["tints"] = threadTintsResponse{Colors: map[string]string{"odea": "#fff"}, Slots: map[string]int{"odea": 0}, Takeovers: map[string]apiv3.SessionTakeover{}}
 	got["me"] = threadCallerResponse{Participant: true, ReadsFrom: i64(3), Role: httpx.PtrOf(domain.ParticipantRoleMember)}
 	got["me_default"] = threadCallerResponse{}
 	got["guest"] = threadGuestResponse{Name: "g", State: "active", ExpiresOn: "2026-12-02T12:00:00Z", History: "tout", Permissions: "read_write"}

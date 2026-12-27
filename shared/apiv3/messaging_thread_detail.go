@@ -63,9 +63,9 @@ type ThreadDetailMandate struct {
 
 // ThreadTints holds the colour slots of the repos of a thread.
 type ThreadTints struct {
-	Colors    map[string]string   `json:"colors"`
-	Slots     map[string]int      `json:"slots"`
-	Takeovers map[string]struct{} `json:"takeovers"`
+	Colors    map[string]string          `json:"colors"`
+	Slots     map[string]int             `json:"slots"`
+	Takeovers map[string]SessionTakeover `json:"takeovers"`
 }
 
 // ThreadDetailParticipant holds the shared participant fields of GET /api/v3/threads/{thread_id}.

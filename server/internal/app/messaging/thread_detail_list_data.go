@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
 )
 
@@ -119,4 +120,8 @@ func (s *Service) LoadThreadListBundle(ctx context.Context, in messagingports.Th
 		out.LastMessages, _ = s.ListThreadLastMessagesRaw(ctx, in.ThreadIDs, in.ViewerUserID)
 	}
 	return out, nil
+}
+
+func (s *Service) ListThreadTakeovers(ctx context.Context, userID, threadID int64, sessionIDs []int64) ([]domain.SessionTakeover, error) {
+	return s.stores.ThreadDetailData.ListThreadTakeovers(ctx, userID, threadID, sessionIDs)
 }

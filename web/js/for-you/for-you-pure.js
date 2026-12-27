@@ -376,7 +376,8 @@ export function screenData(data, questions, threads) {
     gateway_proposals: data.gateway_proposals || [],
     unapproved_repositories: data.unapproved_repositories || [],
     guide: data.guide || null,
-    code_to_set: data.code_to_set || '' };
+    code_to_set: data.code_to_set || '',
+    tints: data.tints || null };
 }
 
 /**

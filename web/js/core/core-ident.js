@@ -59,7 +59,7 @@ const tints = createTints((i, pal) => sessionFold(i, DARK_BACKGROUNDS, pal), DAR
 const lightTints = createTints((i, pal) => sessionFold(i, LIGHT_BACKGROUNDS, pal), LIGHT_BACKGROUNDS, SLOT_COLORS_LIGHT);
 
 /**
- * @param {{ slots?: Record<string, number>, colors?: Record<string, string>, takeovers?: Record<string, { de?: string, repo?: string }> } | null | undefined} t
+ * @param {{ slots?: Record<string, number> | null, colors?: Record<string, string> | null, takeovers?: import('./tints-pure.js').Takeovers | null } | null | undefined} t
  */
 export function clearTints(t) { tints.poser(t); lightTints.poser(t); }
 

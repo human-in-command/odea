@@ -165,36 +165,21 @@ func (r *SessionRepo) ListUISessionActions(ctx context.Context, sessionIDs, lega
 	return out, nil
 }
 
-// ListSessionTakeoverSources returns handoff predecessor metadata for successor sessionIDs.
-func (r *SessionRepo) ListSessionTakeoverSources(ctx context.Context, sessionIDs []int64) ([]sessionports.SessionTakeoverRow, error) {
+// ListSessionTakeoverSources returns the whole handoff chain behind sessionIDs.
+func (r *SessionRepo) ListSessionTakeoverSources(ctx context.Context, userID int64, sessionIDs []int64) ([]domain.SessionTakeover, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT h.successor_session_id, ps.id, ps.code, COALESCE(NULLIF(ps.role, ''), ps.code)
-		FROM handoffs h
-		JOIN sessions ps ON ps.id = h.session_id
-		WHERE h.successor_session_id = ANY($1::bigint[])
-		ORDER BY h.id DESC
-	`, sessionIDs)
-	if err != nil {
-		return nil, fmt.Errorf("list session takeover sources: %w", err)
-	}
-	defer rows.Close()
+	return listTakeoverChains(ctx, QuerierFromContext(ctx, r.pool), userID,
+		`SELECT unnest($2::bigint[])`, sessionIDs)
+}
 
-	var out []sessionports.SessionTakeoverRow
-	for rows.Next() {
-		var row sessionports.SessionTakeoverRow
-		if err := rows.Scan(&row.SuccessorSessionID, &row.PrevID, &row.PrevCode, &row.PrevName); err != nil {
-			return nil, fmt.Errorf("scan session takeover source: %w", err)
-		}
-		out = append(out, row)
+func (r *SessionRepo) ListSessionTakeoversByCode(ctx context.Context, userID int64, codes []string) ([]domain.SessionTakeover, error) {
+	if len(codes) == 0 {
+		return nil, nil
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate session takeover sources: %w", err)
-	}
-	return out, nil
+	return listTakeoverChains(ctx, QuerierFromContext(ctx, r.pool), userID,
+		`SELECT id FROM sessions WHERE code = ANY($2::text[])`, codes)
 }
 
 // ListUIInstallations returns installation capabilities and linked accounts

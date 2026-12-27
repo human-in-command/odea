@@ -108,13 +108,14 @@ export const repoBaseValue = (repoName) => (slots.has(repoName) ? repoBase({ slo
 
 /**
  * @param {SessionRow[]} sessions
+ * @param {import('../core/tints-pure.js').Takeovers | null} [takeovers]
  */
-export function setTints(sessions) {
+export function setTints(sessions, takeovers) {
   const withSlot = sessions.filter((s) => s.code && slots.has(s.repo)).sort((a, b) => a.id - b.id);
-  const key = JSON.stringify([[...slots], [...colors], withSlot.map((s) => s.id)]);
+  const key = JSON.stringify([[...slots], [...colors], withSlot.map((s) => s.id), takeovers]);
   if (key === tintsKey) return;
   tintsKey = key;
-  const t = { slots: Object.fromEntries(slots), colors: Object.fromEntries(colors), takeovers: {} };
+  const t = { slots: Object.fromEntries(slots), colors: Object.fromEntries(colors), takeovers: takeovers || {} };
   tints.poser(t); lightTints.poser(t);
   for (const s of withSlot) { tints.color(s.code, s.repo); lightTints.color(s.code, s.repo); }
 }

@@ -85,7 +85,8 @@ export function parisParts(d) {
 /** @param {string|null|undefined} name @param {InitialsOptions|null|undefined} [opts] @returns {string} */
 export function initials(name, opts) {
   const stopWords = opts && opts.stopWords;
-  const words = (String(name || '').normalize('NFC').match(/[\p{L}\p{N}]+/gu) || [])
+  const found = /** @type {string[]} */ (String(name || '').normalize('NFC').match(/[\p{L}\p{N}]+/gu) || []);
+  const words = found
     .filter((w) => !stopWords || !stopWords.has(w.toLowerCase()));
   if (!words.length) return '?';
   const letters = words.length > 1

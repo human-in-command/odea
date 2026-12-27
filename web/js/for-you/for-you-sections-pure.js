@@ -34,7 +34,8 @@ import { threadWorkingInfo, threadBackgroundJobInfo } from '../activity/activity
  *   | 'join_requests' | 'launch_consents' | 'new_logins' | 'pending_agent_invites' | 'permissions' | 'project_alerts'
  *   | 'questions' | 'unapproved_repositories'} ListKey
  * @typedef {{[K in ListKey]: NonNullable<Payload[K]>} & Pick<Payload, 'badge' | 'short_code' | 'guide' | 'unread'>
- *   & {all_questions: Question[], threads: ForYouThread[], code_to_set: string}} ForYouData
+ *   & {all_questions: Question[], threads: ForYouThread[], code_to_set: string,
+ *     tints?: Payload['tints'] | null}} ForYouData
  */
 
 /**

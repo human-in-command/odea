@@ -19,7 +19,7 @@ type sessionUIListStubRepo struct {
 	lastMsgsErr     error
 	openActions     []sessionports.SessionOpenActionRow
 	openActionsErr  error
-	takeovers       []sessionports.SessionTakeoverRow
+	takeovers       []domain.SessionTakeover
 	takeoversErr    error
 	installations   []sessionports.UIInstallationRow
 	installationsEr error
@@ -61,7 +61,11 @@ func (r *sessionUIListStubRepo) ListUISessionActions(_ context.Context, _ []int6
 	return r.openActions, nil
 }
 
-func (r *sessionUIListStubRepo) ListSessionTakeoverSources(context.Context, []int64) ([]sessionports.SessionTakeoverRow, error) {
+func (r *sessionUIListStubRepo) ListSessionTakeoversByCode(context.Context, int64, []string) ([]domain.SessionTakeover, error) {
+	return nil, nil
+}
+
+func (r *sessionUIListStubRepo) ListSessionTakeoverSources(context.Context, int64, []int64) ([]domain.SessionTakeover, error) {
 	r.secondaryCalled = true
 	if r.takeoversErr != nil {
 		return nil, r.takeoversErr
@@ -126,9 +130,9 @@ func TestGetUISessionsSnapshotFullAggregation(t *testing.T) {
 			{TargetSessionID: 11, ID: 103, Type: domain.ActionTypeSessionEffortSet, State: "queued", Parameters: []byte(`{"reasoning":"high"}`), RequestedAt: now},
 			{TargetSessionID: 12, ID: 104, Type: domain.ActionTypeSessionEffortSet, State: "queued", Parameters: []byte(`{"effort":"medium"}`), RequestedAt: now},
 		},
-		takeovers: []sessionports.SessionTakeoverRow{
-			{SuccessorSessionID: 12, PrevID: 11, PrevCode: "s11", PrevName: "Lead"},
-			{SuccessorSessionID: 12, PrevID: 9, PrevCode: "s9", PrevName: "Older"},
+		takeovers: []domain.SessionTakeover{
+			{SuccessorID: 12, PreviousID: 11, PreviousCode: "s11", PreviousName: "Lead"},
+			{SuccessorID: 12, PreviousID: 9, PreviousCode: "s9", PreviousName: "Older"},
 		},
 		installations: []sessionports.UIInstallationRow{
 			{ID: 1, MachineID: 10, Tool: "claude-code", Capabilities: []byte(`{"present":{"odea/session.effort.set":{"via":"cli"}}}`)},

@@ -474,7 +474,7 @@ func TestThreadDetailAndMessagesPageSharedParity(t *testing.T) {
 		PendingInvites:     []pendingInviteResponse{},
 		Me:                 threadCallerResponse{Participant: true, ReadsFrom: i64(3), Role: httpx.PtrOf(domain.ParticipantRoleCreator)},
 		Mandate:            threadDetailMandateResponse{Mode: apiv3.ThreadMandateModeFloating},
-		Tints:              threadTintsResponse{Colors: map[string]string{}, Slots: map[string]int{}, Takeovers: map[string]struct{}{}},
+		Tints:              threadTintsResponse{Colors: map[string]string{}, Slots: map[string]int{}, Takeovers: map[string]apiv3.SessionTakeover{}},
 	}
 	rawDetail, err := json.Marshal(detail)
 	if err != nil {

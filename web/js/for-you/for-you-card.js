@@ -1,6 +1,6 @@
 // @ts-check
 
-import { $, $$, api, sessionAddress, clear, h, navigate, sessionStyle } from '../core/core.js';
+import { $, $$, api, sessionAddress, clear, clearTints, h, navigate, sessionStyle } from '../core/core.js';
 import { refNodes, refPlainText, renderText } from '../messages/messages.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
@@ -34,6 +34,15 @@ function authorPill(q) {
 }
 
 /**
+ * @param {{questions: Question[], all_questions?: Question[], tints?: Parameters<typeof clearTints>[0]}} data
+ */
+function shadeAuthors(data) {
+  clearTints(data.tints);
+  const all = [...(data.all_questions || data.questions)].sort((a, b) => a.request_id - b.request_id);
+  for (const q of all) if (q.author_session_code) sessionStyle(q.author_session_code, q.author_repo);
+}
+
+/**
  * @param {HTMLElement} zone
  */
 export function drawCard(zone) {
@@ -43,6 +52,7 @@ export function drawCard(zone) {
   const beforeActions = $('.pt-actions', zone);
   /** @type {{questions: Question[], all_questions?: Question[]}} */
   const data = ptState.data || { questions: [] };
+  shadeAuthors(data);
   const decks = deckEntries(data);
   const aliveOnes = [...data.questions.filter((q) => !ptState.done.has(q.request_id)), ...decks];
   const allAlive = [...(data.all_questions || data.questions).filter((q) => !ptState.done.has(q.request_id)), ...decks];

@@ -69,6 +69,10 @@ func (s *stubPR5DataRepo) GetHumanAgentIDForUser(context.Context, int64) (int64,
 	s.repoCalledCount++
 	return s.humanAgentID, nil
 }
+func (s *stubPR5DataRepo) ListThreadTakeovers(context.Context, int64, int64, []int64) ([]domain.SessionTakeover, error) {
+	return nil, nil
+}
+
 func (s *stubPR5DataRepo) ListRepoColors(context.Context, int64) ([]messagingports.RepoColorRow, error) {
 	s.repoCalledCount++
 	return s.repoColors, nil

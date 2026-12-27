@@ -24,8 +24,6 @@ const L_MAX = 0.84;
 const L_FLOOR = 0.36;
 const STEP = 0.005;
 const NO_REPO = 'aucun';
-// Cycle guard for handoff chains.
-const DEPTH = 16;
 
 /** @param {number} c @returns {number} */
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -257,6 +255,8 @@ export function sessionFold(i, backgrounds = BACKGROUNDS, palette = null) {
   return shades(base, 1, backgrounds)[0];
 }
 
+/** @typedef {Record<string, {from?: string, repo?: string}>} Takeovers */
+
 /**
  * @param {(i: number, palette: string[] | null) => string} fallbackFold
  * @param {typeof BACKGROUNDS} [backgrounds]
@@ -267,7 +267,7 @@ export function createTints(fallbackFold, backgrounds = BACKGROUNDS, slotPalette
   let slots = new Map();
   /** @type {Map<string, string>} */
   let colors = new Map();
-  /** @type {Map<string, {de?: string, repo?: string}>} */
+  /** @type {Map<string, {from?: string, repo?: string}>} */
   let readingsTaken = new Map();
   /** @type {Map<string, string>} */
   let delivered = new Map();
@@ -284,7 +284,7 @@ export function createTints(fallbackFold, backgrounds = BACKGROUNDS, slotPalette
   }
 
   /**
-   * @param {{slots?: Record<string, number>, colors?: Record<string, string>, takeovers?: Record<string, {de?: string, repo?: string}>}|null|undefined} tints
+   * @param {{slots?: Record<string, number>|null, colors?: Record<string, string>|null, takeovers?: Takeovers|null}|null|undefined} tints
    */
   function putDown(tints) {
     const t = tints || {};
@@ -295,8 +295,8 @@ export function createTints(fallbackFold, backgrounds = BACKGROUNDS, slotPalette
     lastPaletteKey = null;
   }
 
-  /** @param {string} code @param {string|null|undefined} repo @param {number} [depth] @returns {string} */
-  function color(code, repo, depth = 0) {
+  /** @param {string} code @param {string|null|undefined} repo @returns {string} */
+  function color(code, repo) {
     const pal = resolvePalette();
     const pKey = pal ? pal.join(',') : '';
     if (lastPaletteKey !== null && lastPaletteKey !== pKey) {
@@ -305,20 +305,31 @@ export function createTints(fallbackFold, backgrounds = BACKGROUNDS, slotPalette
     lastPaletteKey = pKey;
     const done = delivered.get(code);
     if (done !== undefined) return done;
-    const link = readingsTaken.get(code);
-    let col;
+    // Walk back to the first session of the chain; the visited set ends a cycle.
+    const chain = new Set([code]);
+    let at = code; let atRepo = repo; let col;
+    while (col === undefined) {
+      const link = readingsTaken.get(at);
+      if (!link || !link.from || chain.has(link.from)) break;
+      at = link.from; atRepo = link.repo;
+      chain.add(at);
+      col = delivered.get(at);
+    }
+    if (col === undefined) col = allot(atRepo, pal);
+    for (const c of chain) delivered.set(c, col);
+    return col;
+  }
+
+  /** @param {string|null|undefined} repo @param {string[]|null} pal @returns {string} */
+  function allot(repo, pal) {
     const base = repo && hasRepo(repo) ? repoBase({ slot: slots.get(repo), hex: colors.get(repo) }, pal || SLOT_COLORS) : null;
-    if (link && link.de && link.de !== code && depth < DEPTH) {
-      col = color(link.de, link.repo, depth + 1);
-    } else if (base && repo) {
+    if (base && repo) {
       const taken = byRepo.get(repo) || 0;
       byRepo.set(repo, taken + 1);
-      col = shadeSequence(base, taken + 1, backgrounds)[taken];
-    } else {
-      col = fallbackFold(nFold, pal); nFold += 1;
+      return shadeSequence(base, taken + 1, backgrounds)[taken];
     }
-    delivered.set(code, col);
-    return col;
+    nFold += 1;
+    return fallbackFold(nFold - 1, pal);
   }
 
   return { poser: putDown, color };

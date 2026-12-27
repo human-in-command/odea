@@ -174,7 +174,8 @@ type uiSessionsListResponse struct {
 	AutoHandoff    *httpx.AutoHandoffSettingsResponse `json:"auto_handoff"`
 	// Unread names the parts that could not be read. The list of codes can grow:
 	// ignore one you do not know.
-	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
+	Unread    []apiv3.UnreadPart               `json:"unread,omitempty"`
+	Takeovers map[string]apiv3.SessionTakeover `json:"takeovers"`
 }
 
 // sessionPresenceFields extracts the presence-related fields of a session row.

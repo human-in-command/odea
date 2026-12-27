@@ -84,7 +84,7 @@ cas('a base below 4.5:1 is lightened minimally, its hue remains', () => {
 });
 
 cas('handoff: exact tint of the handed-off session, without a new shade', () => {
-  const t = teintes({ lien: 3 }, { rel: { de: 'ancienne', repo: 'lien' } });
+  const t = teintes({ lien: 3 }, { rel: { from: 'ancienne', repo: 'lien' } });
   const a = t.color('ancienne', 'lien');
   const autre = t.color('voisine', 'lien');
   const r = t.color('rel', 'lien');
@@ -97,25 +97,46 @@ cas('handoff: exact tint of the handed-off session, without a new shade', () => 
 });
 
 cas('handoff seen before the handed-off session: handed-off keeps the same shade', () => {
-  const t = teintes({ lien: 3 }, { rel: { de: 'ancienne', repo: 'lien' } });
+  const t = teintes({ lien: 3 }, { rel: { from: 'ancienne', repo: 'lien' } });
   const r = t.color('rel', 'lien');
   assert.equal(t.color('ancienne', 'lien'), r);
 });
 
 cas('handoff chain A <- B <- C: C gets the tint of A', () => {
-  const t = teintes({ lien: 0 }, { b: { de: 'a', repo: 'lien' }, c: { de: 'b', repo: 'lien' } });
+  const t = teintes({ lien: 0 }, { b: { from: 'a', repo: 'lien' }, c: { from: 'b', repo: 'lien' } });
   t.color('x', 'lien');
   assert.equal(t.color('c', 'lien'), t.color('a', 'lien'));
 });
 
 cas('handoff whose handed-off session is in another repository: takes the handed-off tint', () => {
-  const t = teintes({ a: 0, b: 2 }, { rel: { de: 'vieille', repo: 'a' } });
+  const t = teintes({ a: 0, b: 2 }, { rel: { from: 'vieille', repo: 'a' } });
   assert.equal(t.color('rel', 'b'), t.color('vieille', 'a'));
 });
 
-cas('link cycle: neither infinite loop nor exception', () => {
-  const t = teintes({ lien: 0 }, { a: { de: 'b', repo: 'lien' }, b: { de: 'a', repo: 'lien' } });
-  assert.equal(typeof t.color('a', 'lien'), 'string');
+cas('handoff chain of three: one shade, whatever the order on the page', () => {
+  const links = { b: { from: 'a', repo: 'lien' }, c: { from: 'b', repo: 'lien' } };
+  for (const order of [['a', 'b', 'c'], ['c', 'b', 'a'], ['b', 'c', 'a']]) {
+    const t = teintes({ lien: 0 }, links);
+    assert.equal(new Set(order.map((code) => t.color(code, 'lien'))).size, 1, order.join());
+  }
+});
+
+cas('chain whose first sessions are not on the page: successors still share its shade', () => {
+  const links = {};
+  for (let i = 1; i <= 40; i += 1) links[`s${i}`] = { from: `s${i - 1}`, repo: 'lien' };
+  const t = teintes({ lien: 0 }, links);
+  assert.equal(t.color('s40', 'lien'), t.color('s20', 'lien'));
+  assert.equal(t.color('s40', 'lien'), teintes({ lien: 0 }).color('s0', 'lien'));
+});
+
+cas('two sessions of one repository with no handoff keep distinct shades', () => {
+  const t = teintes({ lien: 0 }, { b: { from: 'a', repo: 'lien' } });
+  assert.notEqual(t.color('b', 'lien'), t.color('z', 'lien'));
+});
+
+cas('link cycle: one shade for the sessions of the cycle', () => {
+  const t = teintes({ lien: 0 }, { a: { from: 'b', repo: 'lien' }, b: { from: 'a', repo: 'lien' } });
+  assert.equal(t.color('a', 'lien'), t.color('b', 'lien'));
 });
 
 cas('without repository, "none" repository, or repository without slot: fallback by order', () => {

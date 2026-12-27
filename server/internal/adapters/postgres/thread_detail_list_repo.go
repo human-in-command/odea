@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
 )
 
@@ -493,4 +494,11 @@ func scanThreadListBundleRow(rows pgx.Rows, out *messagingports.ThreadListBundle
 			})
 		}
 	}
+}
+
+func (r *MessagingRepo) ListThreadTakeovers(ctx context.Context, userID, threadID int64, sessionIDs []int64) ([]domain.SessionTakeover, error) {
+	return listTakeoverChains(ctx, QuerierFromContext(ctx, r.pool), userID, `
+		SELECT unnest($2::bigint[])
+		UNION
+		SELECT author_session FROM messages WHERE thread_id = $3`, sessionIDs, threadID)
 }

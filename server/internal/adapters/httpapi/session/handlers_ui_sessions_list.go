@@ -67,6 +67,7 @@ func (h *Handler) handleUIListSessionsParity(w http.ResponseWriter, r *http.Requ
 	endedCount := 0
 	anyOpen := false
 	var unread []apiv3.UnreadPart
+	var takeovers []domain.SessionTakeover
 
 	if h.deps.DBReady && h.deps.Sessions != nil {
 		snap, err := h.deps.Sessions.GetUISessionsSnapshot(r.Context(), actor.UserID)
@@ -78,6 +79,7 @@ func (h *Handler) handleUIListSessionsParity(w http.ResponseWriter, r *http.Requ
 		readUnread := sessionapp.NewUnreadParts(h.deps.Logger)
 		sessionsOut, openCount, endedCount, anyOpen = h.assembleUISessions(r.Context(), actor.UserID, contextMode, now, snap, readUnread)
 		unread = append(snap.Unread, readUnread.List()...)
+		takeovers = snap.Takeovers
 		timer.Mark("assemble")
 	}
 
@@ -94,6 +96,7 @@ func (h *Handler) handleUIListSessionsParity(w http.ResponseWriter, r *http.Requ
 		Active:         anyOpen, // any open session, whatever the filter
 		AutoHandoff:    autoHandoff,
 		Unread:         unread,
+		Takeovers:      httpx.TakeoversByCode(takeovers),
 	})
 	timer.Mark("write_json")
 }

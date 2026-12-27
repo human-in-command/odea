@@ -186,6 +186,7 @@ type Deps struct {
 	ListStaticStylesheets            func() []string
 	ListStaticModules                func() []string
 	LoadForYouUnapprovedRepositories func(ctx context.Context, ownerUserID int64) ([]httpx.ForYouUnapprovedRepoJSON, []apiv3.UnreadPart)
+	ListSessionTakeovers             func(ctx context.Context, userID int64, codes []string) ([]domain.SessionTakeover, error)
 	LoadForYouProjectAlerts          func(ctx context.Context, actor domain.Actor, fallback []uiports.UIProjectAlert) []httpx.ForYouProjectAlertJSON
 	ComputeThreadsWorkingState       func(ctx context.Context, userID int64, threadIDs []int64, includeAllOpen bool) map[int64]httpx.ThreadWorkingState
 	GetOwnerAccountUsageSummary      func(ctx context.Context, ownerUserID int64, now time.Time) httpx.OwnerAccountUsageSummary

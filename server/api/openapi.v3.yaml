@@ -31156,6 +31156,16 @@ components:
           type: string
         tool:
           type: string
+    Apiv3SessionTakeover:
+      type: object
+      required:
+        - from
+        - repo
+      properties:
+        from:
+          type: string
+        repo:
+          type: string
     Apiv3SessionUsageSummary:
       type: object
       required:
@@ -32444,7 +32454,7 @@ components:
             - object
             - 'null'
           additionalProperties:
-            type: object
+            $ref: '#/components/schemas/Apiv3SessionTakeover'
     Apiv3ThreadWakeup:
       type: object
       required:
@@ -43388,6 +43398,7 @@ components:
         - ended_since_days
         - open
         - sessions
+        - takeovers
       properties:
         active:
           type: boolean
@@ -43407,6 +43418,12 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/SessionUiSessionItem'
+        takeovers:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/Apiv3SessionTakeover'
         unread:
           description: 'Unread names the parts that could not be read. The list of codes can grow: ignore one you do not know.'
           type: array
@@ -46387,6 +46404,8 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiForYouThreadJSON'
+        tints:
+          $ref: '#/components/schemas/Apiv3ThreadTints'
         unapproved_repositories:
           type:
             - array

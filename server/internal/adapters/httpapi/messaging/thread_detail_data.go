@@ -6,6 +6,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // loadDetailHuman loads the name and the human agent of the viewer.
@@ -36,6 +37,19 @@ func (h *Handler) loadRepoTints(ctx context.Context, userID int64) (slots map[st
 		}
 	}
 	return slots, colors
+}
+
+// loadThreadTakeovers loads the handoffs behind a thread's sessions. A failed
+// read only costs the shades, so it is logged and the thread is still served.
+func (h *Handler) loadThreadTakeovers(ctx context.Context, userID int64, thread domain.ThreadDetail, sessionIDs []int64) map[string]apiv3.SessionTakeover {
+	if h.deps.Messaging == nil {
+		return httpx.TakeoversByCode(nil)
+	}
+	list, err := h.deps.Messaging.ListThreadTakeovers(ctx, userID, thread.ID, sessionIDs)
+	if err != nil {
+		h.deps.Logger.WarnContext(ctx, "thread takeovers unread", "thread_id", thread.ID, "error", err)
+	}
+	return httpx.TakeoversByCode(list)
 }
 
 // loadThreadGuests loads the guests (gateways) of a thread.

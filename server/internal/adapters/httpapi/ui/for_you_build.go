@@ -38,6 +38,7 @@ type ForYouPayloadJSON struct {
 	Refs                   *httpx.TextRefsResponse          `json:"refs,omitempty"`
 	ShortCode              bool                             `json:"short_code"`
 	Threads                []forYouThreadJSON               `json:"threads"`
+	Tints                  *apiv3.ThreadTints               `json:"tints,omitempty"`
 	UnapprovedRepositories []httpx.ForYouUnapprovedRepoJSON `json:"unapproved_repositories"`
 	Unread                 []apiv3.UnreadPart               `json:"unread,omitempty"`
 }
@@ -164,6 +165,7 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 		Questions:              s.questions,
 		ShortCode:              false,
 		Threads:                s.threads,
+		Tints:                  h.forYouTints(ctx, actor.UserID, s.questions),
 		UnapprovedRepositories: make([]httpx.ForYouUnapprovedRepoJSON, 0),
 	}
 	if s.presenceErr != nil && h.deps.Logger != nil {
