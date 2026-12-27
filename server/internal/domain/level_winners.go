@@ -33,18 +33,24 @@ func (a Arbiter) winnersOfLevel(models []AvailableModel, level int) map[string]A
 		slot := a.levelSlot(m)
 		winner, taken := winners[slot]
 		if taken {
-			notch, winnerNotch := isNotchOf(m, level), isNotchOf(winner, level)
-			better := winnerNotch && !notch
-			if notch == winnerNotch {
-				better = IsNativeProvider(m.Tool, m.Account) && !IsNativeProvider(winner.Tool, winner.Account)
-			}
-			if !better {
+			if !takesSlot(m, winner, level) {
 				continue
 			}
 		}
 		winners[slot] = m
 	}
 	return winners
+}
+
+// takesSlot puts the owner's choice before any default, whatever its tool.
+func takesSlot(model, winner AvailableModel, level int) bool {
+	if chosen := model.ChosenLevels.Has(level); chosen != winner.ChosenLevels.Has(level) {
+		return chosen
+	}
+	if notch := isNotchOf(model, level); notch != isNotchOf(winner, level) {
+		return !notch
+	}
+	return IsNativeProvider(model.Tool, model.Account) && !IsNativeProvider(winner.Tool, winner.Account)
 }
 
 func (a Arbiter) levelSlot(m AvailableModel) string {

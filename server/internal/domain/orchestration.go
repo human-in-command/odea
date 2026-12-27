@@ -260,6 +260,8 @@ type AvailableModel struct {
 	// Rank/UpToRank; computed-but-empty — the model serves nothing, and Rank
 	// still carries the catalog rank (the max guardrail reads it).
 	LevelsServed LevelsServed
+	// ChosenLevels are those of LevelsServed the owner named this model for.
+	ChosenLevels LevelsServed
 }
 
 func SubscriptionKey(accountID int64, provider string) string {

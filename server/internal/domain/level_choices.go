@@ -298,8 +298,17 @@ func applyChoicesToModel(models []AvailableModel, choices []LevelModelChoice, le
 		applyLevelChoice(&served, choices, m, rank, modelID)
 	}
 	served.MarkComputed()
-	m.LevelsServed = served
+	m.LevelsServed, m.ChosenLevels = served, chosenAmong(served, choices, m)
 	return m
+}
+
+func chosenAmong(served LevelsServed, choices []LevelModelChoice, model AvailableModel) (chosen LevelsServed) {
+	for _, choice := range choices {
+		if choice.ModelID != "" && choiceMatchesModel(choice, model) {
+			chosen.SetLevel(choice.LevelRank)
+		}
+	}
+	return chosen & served
 }
 
 // materializeUnmatchedChoices keeps a chosen model missing from the catalog as a
@@ -329,7 +338,7 @@ func materializeUnmatchedChoices(choices []LevelModelChoice, matched []bool) []A
 		if !ok {
 			m = AvailableModel{ID: strings.TrimSpace(c.ModelID), Account: prov, Tool: normTool}
 		}
-		m.Rank, m.LevelsServed = base, served
+		m.Rank, m.LevelsServed, m.ChosenLevels = base, served, served
 		out = append(out, m)
 	}
 	return out

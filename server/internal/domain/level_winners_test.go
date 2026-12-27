@@ -88,3 +88,38 @@ func TestChooseTakesTheNextLineAfterARemovedModel(t *testing.T) {
 		t.Fatalf("choice = %+v, want gemini-4-carbon-high", choice)
 	}
 }
+
+func TestLevelWinnersPutsTheOwnersChoiceBeforeAnotherToolsDefault(t *testing.T) {
+	arb := NewDefaultArbiter()
+	choice := []LevelModelChoice{{Tool: "pi", Provider: "zai", LevelRank: StandardRank, ModelID: "glm-b"}}
+	// zcode is the native tool of zai: its default comes before pi's, not before a choice.
+	for _, defaultTool := range []string{"opencode", "zcode"} {
+		catalog := []AvailableModel{
+			offerOf(defaultTool, "zai", "glm-a", StandardRank),
+			offerOf("pi", "zai", "glm-b", BasicRank),
+		}
+		got := servingIDs(arb.LevelWinners(ApplyLevelChoices(catalog, choice, nil)), StandardRank)
+		if !slices.Equal(got, []string{"glm-b"}) {
+			t.Errorf("%s: launch candidates = %v, want the chosen glm-b", defaultTool, got)
+		}
+		panel := arb.EvaluateLevelCandidates(catalog, choice, nil, nil, StandardRank, nil, nil)
+		if len(panel) != 1 || panel[0].ModelID != "glm-b" {
+			t.Errorf("%s: panel candidates = %+v, want the chosen glm-b", defaultTool, panel)
+		}
+	}
+}
+
+func TestLevelWinnersKeepsTheUsualOrderBetweenTwoChoices(t *testing.T) {
+	choices := []LevelModelChoice{
+		{Tool: "opencode", Provider: "zai", LevelRank: StandardRank, ModelID: "glm-a"},
+		{Tool: "zcode", Provider: "zai", LevelRank: StandardRank, ModelID: "glm-b"},
+	}
+	catalog := []AvailableModel{
+		offerOf("opencode", "zai", "glm-a", StandardRank),
+		offerOf("zcode", "zai", "glm-b", StandardRank),
+	}
+	got := servingIDs(NewDefaultArbiter().LevelWinners(ApplyLevelChoices(catalog, choices, nil)), StandardRank)
+	if !slices.Equal(got, []string{"glm-b"}) {
+		t.Fatalf("winners = %v, want the native tool's choice", got)
+	}
+}
