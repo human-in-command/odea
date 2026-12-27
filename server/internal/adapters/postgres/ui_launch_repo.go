@@ -94,13 +94,10 @@ func (r *UIRepo) UserHasAnyThread(ctx context.Context, userID int64) (bool, erro
 func (r *UIRepo) ListLaunchMachines(ctx context.Context, userID int64) ([]uiports.LaunchMachineRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT m.id, m.name, m.kind,
-		       GREATEST(MAX(i.measured_at), MAX(mt.last_used_at)),
-		       COUNT(DISTINCT i.id)
+		       `+connectorLastSeenSQL+`,
+		       (SELECT COUNT(*) FROM installations i WHERE i.machine_id = m.id)
 		FROM machines m
-		LEFT JOIN installations i ON i.machine_id = m.id
-		LEFT JOIN machine_tokens mt ON mt.machine_id = m.id AND mt.revoked_at IS NULL
 		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
-		GROUP BY m.id, m.name, m.kind
 		ORDER BY m.name ASC
 	`, userID)
 	if err != nil {

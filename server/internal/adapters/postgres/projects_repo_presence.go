@@ -292,10 +292,14 @@ func (r *ProjectsRepo) GetRepositoryByPresencePath(ctx context.Context, ownerUse
 	return repo, true, nil
 }
 
+const connectorLastSeenSQL = `GREATEST(
+		       (SELECT MAX(i.measured_at) FROM installations i WHERE i.machine_id = m.id),
+		       (SELECT MAX(mt.last_used_at) FROM machine_tokens mt WHERE mt.machine_id = m.id AND mt.revoked_at IS NULL))`
+
 func (r *ProjectsRepo) ListOwnerMachineLiveness(ctx context.Context, ownerUserID int64) (map[int64]domain.MachineLiveness, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT m.id,
-		       (SELECT MAX(i.measured_at) FROM installations i WHERE i.machine_id = m.id),
+		       `+connectorLastSeenSQL+`,
 		       (SELECT MAX(s.last_seen_at) FROM sessions s JOIN agents a ON a.id = s.agent_id
 		        WHERE a.machine_id = m.id AND s.ended_at IS NULL)
 		FROM machines m WHERE m.owner_user_id = $1 AND m.kind = 'machine'`, ownerUserID)
