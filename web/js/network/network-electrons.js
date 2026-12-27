@@ -1,5 +1,4 @@
 
-import { noteForestMessages } from './network-forest-time.js';
 import { $ } from '../core/core.js';
 import { ELECTRONS, advance, awaitDeliveries, createDeliveries, humanDeliveries, humanParticipations, landDeliveries, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack, waitingPulse, waitingThreads } from './network-pure.js';
 import { REDUCED } from './network-palette.js';
@@ -80,7 +79,6 @@ export function networkActivity(rawR, resumption) {
   getSceneCtx().noteRecentUnread(r.unread);
   const items = r.items || [];
   if (resumption || !tracking.deliveries) tracking.deliveries = createDeliveries(startBase({ items, last_id: r.last_id }));
-  noteForestMessages(items);
   /** @type {PendingElectronEvent[]} */
   const events = [];
   /** @type {ElectronEvent[]} */

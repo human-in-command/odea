@@ -6,7 +6,7 @@ import { TOOLS } from '../core/tools.js';
 import { blockOf, callsOf, lastCall, pastRead } from './network-city-past-pure.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { cacheWarmth } from './network-city-rise-pure.js';
-import { retryDelay } from './network-forest-history-pure.js';
+import { retryDelay } from './network-temporal-history-pure.js';
 
 /** @type {Map<number, import('./network-city-past-pure.js').Block>} */
 const blocks = new Map();

@@ -6,8 +6,6 @@ import { graph } from './network-graph.js';
 import { h } from '../core/core.js';
 import { radiusOf } from './network-sizes.js';
 import { rendered } from './network-renders.js';
-import { FOREST_ELEVATION, FOREST_HEIGHT } from './network-forest-pure.js';
-import { framePoints } from './network-forest-marks.js';
 import { G5_CAMERA } from './network-g5-facts.js';
 import { G5 } from './network-g5-measures-pure.js';
 import { ruleFooter } from './network-follow.js';
@@ -35,17 +33,6 @@ function screenContent(wL, earlyH) {
   const camDir = cam.getWorldDirection(new V.THREE.Vector3());
   const p = new V.THREE.Vector3();
   const els = [];
-  if (rendered().forest) {
-    for (const q of framePoints(graph, cam, FOREST_HEIGHT)) {
-      p.set(q.x, q.y, q.z);
-      if (p.clone().sub(cam.position).dot(camDir) <= 0) continue;
-      const dN = p.distanceTo(cam.position);
-      p.project(cam);
-      els.push({ x: ((p.x + 1) / 2) * wL, y: ((1 - p.y) / 2) * earlyH, r: 2, d: dN, etiquette: false,
-        prioritaire: false, w: 0, h: 0 });
-    }
-    return { els, noms: [] };
-  }
   // City frames on projects and human; guests/teammates/rings fill remaining space.
   const city = !!rendered().city;
   const g5 = /** @type {any} */ (graph).g5;
@@ -129,7 +116,7 @@ export function frameView(force, duration) {
     cam.updateProjectionMatrix();
   }
   const tanH = Math.tan((cam.fov * Math.PI / 180) / 2), aspect = cam.aspect || (wL / earlyH);
-  const forest = !!rendered().forest, city = !!rendered().city && !forest;
+  const city = !!rendered().city;
   const g = /** @type {any} */ (graph);
   const homeIds = new Set();
   if (g.g5 && g.g5.islands) for (const il of g.g5.islands) for (const id of il.members || []) homeIds.add(id);
@@ -149,9 +136,9 @@ export function frameView(force, duration) {
   if (!Number.isFinite(dir.x) || !Number.isFinite(dir.y) || !Number.isFinite(dir.z)) {
     dir.set(0, 0.28, 1).normalize(); // recover from poisoned NaN direction
   }
-  if (g.elevationDue || ((forest || city) && (force || !g.framed))) {
+  if (g.elevationDue || (city && (force || !g.framed))) {
     g.elevationDue = false;
-    const e = (forest ? FOREST_ELEVATION : city ? CITY_ELEVATION : G5_CAMERA.elevation) * Math.PI / 180, flat = Math.hypot(dir.x, dir.z) || 1;
+    const e = (city ? CITY_ELEVATION : G5_CAMERA.elevation) * Math.PI / 180, flat = Math.hypot(dir.x, dir.z) || 1;
     dir.set(dir.x / flat * Math.cos(e), Math.sin(e), dir.z / flat * Math.cos(e));
   }
   // Frame within open canvas left of B2 sharing dock when visible.
@@ -166,7 +153,7 @@ export function frameView(force, duration) {
     }
   }
   const effW = Math.max(320, wL - dockW);
-  const targetFill = rendered().city && !forest ? FRAMING.city : isB2 ? 0.90 : FRAMING.vise;
+  const targetFill = rendered().city ? FRAMING.city : isB2 ? 0.90 : FRAMING.vise;
   let dist = Math.max((maxY - minY) / 2 / tanH * 1.15, (maxX - minX) / 2 / tanH / aspect * 1.15,
                       (maxZ - minZ) * 1.5, 40);
   const right = new V.THREE.Vector3(), top = new V.THREE.Vector3();
@@ -178,15 +165,15 @@ export function frameView(force, duration) {
     cam.updateMatrixWorld(true);
     const { els, noms: names } = screenContent(wL, earlyH);
     const box = framingBox(els, wL, earlyH, names);
-    // Keep human centered horizontally unless dock or forest hour scale shifts framing.
-    if (box && !dockW && !forest) { const m = Math.max(wL / 2 - box.x0, box.x1 - wL / 2); box.x0 = wL / 2 - m; box.x1 = wL / 2 + m; }
+    // Keep human centered horizontally unless dock shifts framing.
+    if (box && !dockW) { const m = Math.max(wL / 2 - box.x0, box.x1 - wL / 2); box.x0 = wL / 2 - m; box.x1 = wL / 2 + m; }
     const { echelle: scale, dx, dy } = framingCorrection(box, effW, earlyH, targetFill, margins);
     const pxByUnite = (earlyH / 2) / (dist * tanH);
     right.setFromMatrixColumn(cam.matrixWorld, 0);
     top.setFromMatrixColumn(cam.matrixWorld, 1);
     center.y -= dy / pxByUnite / Math.max(0.2, top.y);
-    if (dockW || forest) center.addScaledVector(right, dx / pxByUnite);
-    if (Math.abs(scale - 1) < 0.01 && ((!dockW && !forest) || Math.abs(dx) < 2) && Math.abs(dy) < 2) break;
+    if (dockW) center.addScaledVector(right, dx / pxByUnite);
+    if (Math.abs(scale - 1) < 0.01 && (!dockW || Math.abs(dx) < 2) && Math.abs(dy) < 2) break;
     // Dampen scale step because labels keep fixed pixel size across zoom.
     dist *= 0.35 + 0.65 * scale;
   }

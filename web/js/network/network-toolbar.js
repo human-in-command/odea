@@ -3,7 +3,6 @@ import { $, appendAll, h } from '../core/core.js';
 import { OFFERED_RENDERS, RENDERS, rendered, renderedName } from './network-renders.js';
 import { createFilterBar } from './network-filter.js';
 import { frameView, reframeTitle } from './network-frame.js';
-import { reframeForest } from './network-forest-scene.js';
 import { graph as sharedGraph } from './network-graph.js';
 import { themeGroup } from '../shell/theme.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -14,15 +13,6 @@ import { columnLegendKey, threadsLegendKey } from './network-legend-pure.js';
 /** @type {HTMLSelectElement | null} */
 let renderedSelEl = null;
 
-/**
- * @param {boolean} forestShown
- * @param {() => boolean} reframeForest
- * @param {() => void} reframeGraph
- */
-export function reframeClick(forestShown, reframeForest, reframeGraph) {
-  if (!forestShown || !reframeForest()) reframeGraph();
-}
-
 export function showRenderedInMenu() {
   if (renderedSelEl) renderedSelEl.value = renderedName();
 }
@@ -31,8 +21,7 @@ export function showRenderedInMenu() {
  * @typedef {{labels: Map<string, import('./network-tags.js').TagElement>, labelLayer: HTMLElement,
  *   bCadrer: HTMLButtonElement, styleEl: HTMLElement, filterBar: ReturnType<typeof createFilterBar>,
  *   legendAct: HTMLElement, legendPause: HTMLElement, legendRepos: HTMLElement,
- *   legendEl: HTMLElement, legendTeam: HTMLElement,
- *   legendForest: HTMLElement}} ToolbarGraph
+ *   legendEl: HTMLElement, legendTeam: HTMLElement}} ToolbarGraph
  */
 
 const graph = /** @type {ToolbarGraph} */ (/** @type {unknown} */ (sharedGraph));
@@ -66,7 +55,7 @@ function buildToolbar(/** @type {(name: string) => void} */ applyRendered) {
   const frameViewB = h('button', { class: 'gtool', type: 'button', text: tr('net.reframe'),
     title: reframeTitle() });
   graph.bCadrer = frameViewB;
-  frameViewB.addEventListener('click', () => reframeClick(!!rendered().forest, reframeForest, () => frameView(true)));
+  frameViewB.addEventListener('click', () => frameView(true));
   const renderedSel = h('select', { class: 'gtool gtool-view', title: tp('net.render_tip'),
     'aria-label': tp('net.render_aria') },
     OFFERED_RENDERS.map((k) => h('option', { value: k, text: tp('net.render_opt', { nom: RENDERS[/** @type {keyof typeof RENDERS} */ (k)].nom }) })));
@@ -128,13 +117,10 @@ function buildLegend(explained, columnCaption, threadsLine) {
   graph.legendAct = h('span');
   graph.legendPause = h('span');
   graph.legendRepos = h('span', { class: 'lg-repos' });
-  graph.legendForest = h('div', { class: 'lg-l lg-forest', hidden: true },
-    h('span', { text: tp('net.lg_forest_signs') }));
   graph.legendEl = h('div', { class: 'glegend', role: 'group', 'aria-label': tp('net.legend_group_aria') },
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_repo') }), ' ', graph.legendRepos),
-    explained,
-    graph.legendForest);
+    explained);
   appendAll(explained, [
     h('div', { class: 'lg-l' },
       h('span', { text: tp('net.lg_icon') })),

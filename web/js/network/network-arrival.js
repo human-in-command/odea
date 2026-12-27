@@ -69,7 +69,7 @@ export function followNew(/** @type {import('./network-facts.js').SceneNode[]} *
   }
 }
 
-// Check new nodes after settle; never auto-reframe in city/forest, only light the Reframe pill.
+// Check new nodes after settle; never auto-reframe in city, only light the Reframe pill.
 export function verifyNew() {
   if (!sceneGraph().G || !sceneGraph().nouveaux.size) { signalOutsideFrame(false); return; }
   const cam = sceneGraph().G.camera(), V = sceneGraph().V;
@@ -83,6 +83,6 @@ export function verifyNew() {
   }
   if (!pts.length) { if (!sceneGraph().nouveaux.size) signalOutsideFrame(false); return; }
   if (!outOfFrame(pts, 0.03)) { sceneGraph().nouveaux.clear(); signalOutsideFrame(false); return; }
-  // Never move the camera on its own in city/forest; the pill signals off-screen arrivals.
+  // Never move the camera on its own in city; the pill signals off-screen arrivals.
   signalOutsideFrame(true);
 }

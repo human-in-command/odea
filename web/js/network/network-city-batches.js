@@ -1,5 +1,4 @@
 
-import { lotsOf, lotsSignature } from './network-city-batches-pure.js';
 import { CITY_HEIGHT } from './network-city-places-pure.js';
 import { CIRCUIT_LEVELS, circuitTowers, moveCircuitTowers } from './network-circuit-towers.js';
 import { lightSessionColor } from './network-view-colors-pure.js';
@@ -12,15 +11,12 @@ import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { births, clearLineage, drawLine, drawSparks } from './network-city-lineage.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 import { readCurves } from './network-curves.js';
-import { closeFace } from './network-face.js';
-import { closeForestNew } from './network-forest-scene.js';
-import { faceFrame, faceOn, forestCopies } from './network-forest.js';
 import { repoG5 } from './network-g5-facts.js';
 import { NO_REPOSITORY } from './network-g5-measures-pure.js';
 import { glows, towers } from './network-city-towers.js';
 import { REDUCED, colorsHuman, paletteScene } from './network-palette.js';
 import { G5 } from './network-g5-measures-pure.js';
-import { drawForestMarks, forgetTexts, free, turnScale } from './network-forest-marks.js';
+import { releaseLater } from './network-release.js';
 import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 import { replaySlice } from './network-pure.js';
@@ -41,40 +37,13 @@ function copyOf(v, mesh) {
 
 /** @param {any} scene @param {any} lot */
 function discard(scene, lot) {
-  for (const o of lot.objects) free(scene, o);
-}
-
-function shapeOf(/** @type {any} */ geometry) {
-  if (!geometry.userData.flat) {
-    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-    geometry.userData.flat = { position: flat.attributes.position.array, uv: flat.attributes.uv?.array || null };
+  for (const o of lot.objects) {
+    scene.remove(o);
+    for (const part of o.children?.length ? o.children : [o]) {
+      part.geometry?.dispose();
+      releaseLater(part.material);
+    }
   }
-  return geometry.userData.flat;
-}
-
-/**
- * @param {any} g @param {any} V @param {any} scene @param {string} kind @param {any} geometry
- * @param {import('./network-city-batches-pure.js').Copy[]} copies
- * @param {{object: (buffer: any, look: any) => any}} make
- */
-function draw(g, V, scene, kind, geometry, copies, make) {
-  const sig = lotsSignature(copies);
-  const had = g.columnLots.get(kind);
-  if (had?.sig === sig) return;
-  if (had) discard(scene, had);
-  const shape = shapeOf(geometry);
-  const objects = lotsOf(shape.position, null, copies).map((lot) => {
-    const buffer = new V.THREE.BufferGeometry();
-    buffer.setAttribute('position', new V.THREE.BufferAttribute(lot.position, 3));
-    buffer.setAttribute('color', new V.THREE.BufferAttribute(lot.color, 3));
-    if (lot.uv) buffer.setAttribute('uv', new V.THREE.BufferAttribute(lot.uv, 2));
-    const object = make.object(buffer, { vertexColors: true, transparent: true, depthWrite: false,
-      opacity: lot.opacity });
-    object.raycast = () => {};
-    scene.add(object);
-    return object;
-  });
-  g.columnLots.set(kind, { sig, objects });
 }
 
 const TOWERS = ['solid', 'fading', 'outline', 'glow'], WIDER = 1.1;
@@ -128,9 +97,8 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
   const round = !!rendered().circuit;
   const slots = !(round && light) ? null : P.editorial ? EDITORIAL_DARK_SLOTS : SLOT_COLORS;
   const visible = columns.filter((c) => c.shaft);
-  const switched = !!g.wasForest || (visible.length > 0 && visible.every((c) => !c.shaft.wasLotted));
-  g.wasForest = false;
-  const view = risesForView(g.towerRises, { forest: false, round, wasRound: g.roundTowers, switched, snap: !!g.towerSnap, gliding: true });
+  const switched = visible.length > 0 && visible.every((c) => !c.shaft.wasLotted);
+  const view = risesForView(g.towerRises, { round, wasRound: g.roundTowers, switched, snap: !!g.towerSnap, gliding: true });
   g.towerRises = view.rises;
   g.towerSnap = view.snap;
   if (g.roundTowers !== round) { clearTowers(g, scene); g.roundTowers = round; }
@@ -199,7 +167,7 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
     }
   }
   g.towerRises = rises;
-  g.towerSnap = risesForView(rises, { forest: false, round, wasRound: round, snap: !!g.towerSnap, gliding: anyGliding }).snap;
+  g.towerSnap = risesForView(rises, { round, wasRound: round, snap: !!g.towerSnap, gliding: anyGliding }).snap;
   if (round) drawCircuit(g, V, scene, circuit);
   drawLine(V, scene, round ? new Map() : heads);
   drawSparks(V, scene, now);
@@ -226,47 +194,10 @@ export function drawColumnLots() {
   const g = /** @type {any} */ (graph), V = g.V, scene = g.G && g.G.scene();
   if (!scene) return;
   if (!g.columnLots) g.columnLots = new Map();
-  const forest = !!rendered().forest;
-  if (!forest) forgetTexts();
   /** @type {any[]} */ const columns = [];
   for (const v of g.aviz.values()) {
     if (!v.colonne) continue;
     columns.push({ v, shaft: copyOf(v, v.colonne), edge: copyOf(v, v.aretes) });
   }
-  // Face view covers the scene; skip forest rendering while it is open.
-  const face = forest && faceOn();
-  if (face) faceFrame(columns.map((c) => c.v));
-  else {
-    closeFace();
-    closeForestNew();
-  }
-  const grown = forest && !face ? forestCopies(columns.map((c) => c.v), !g.columnLots.has('stems')) : null;
-  const stems = grown ? grown.copies : forest && !face ? null : [];
-  if (grown || !forest || face) drawForestMarks(g, V, scene, grown);
-  // Closed caps unlike stems so flat heads read as discs from above.
-  if (!g.geo.head) {
-    g.geo.head = new V.THREE.CylinderGeometry(G5.columnRadius, G5.columnRadius, 1, 8, 1).translate(0, -0.5, 0);
-  }
-  const heads = grown ? grown.heads : forest && !face ? null : [];
-  if (heads) {
-    draw(g, V, scene, 'heads', g.geo.head, heads, {
-      object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial(look)) });
-  }
-  if (stems) {
-    // Open untextured cylinder; column gradient would ring every segment.
-    if (!g.geo.stem) {
-      g.geo.stem = new V.THREE.CylinderGeometry(G5.columnRadius, G5.columnRadius, 1, 6, 1, true).translate(0, -0.5, 0);
-    }
-    draw(g, V, scene, 'stems', g.geo.stem, stems, {
-      object: (/** @type {any} */ buffer, /** @type {any} */ look) => new V.THREE.Mesh(buffer, new V.THREE.MeshBasicMaterial(look)) });
-  }
-  if (forest && !face) turnScale(g);
-  if (forest) {
-    const view = risesForView(g.towerRises, { forest: true, round: !!rendered().circuit, wasRound: g.roundTowers });
-    g.towerRises = view.rises;
-    g.towerSnap = view.snap;
-    g.wasForest = true;
-    clearTowers(g, scene);
-    clearLineage(scene);
-  } else drawTowers(g, V, scene, columns);
+  drawTowers(g, V, scene, columns);
 }

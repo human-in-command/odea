@@ -27,9 +27,8 @@ const view = /** @type {SwitchGraph} */ (/** @type {unknown} */ (graph));
  */
 
 export function applyRendered(/** @type {string} */ name, /** @type {(() => void)=} */ reread, { keep = true } = {}) {
-  const tall = !!rendered().forest, round = !!rendered().circuit, flat = !!rendered().partition;
+  const round = !!rendered().circuit, flat = !!rendered().partition;
   if (!selectRendered(name, { keep })) return;
-  if (keep) document.querySelectorAll('.forest-new-note-host').forEach((el) => el.remove());
   if (rendered().partition) {
     if (flat) return;
     hideTip();
@@ -58,11 +57,7 @@ export function applyRendered(/** @type {string} */ name, /** @type {(() => void
     if (v.n && v.n.sess) R.peindreSession(v, sessionSceneState(v.n), now);
     setColumn(v);
   }
-  // Forest columns are far taller than other views, so reframe on entry and exit.
-  if (tall !== !!rendered().forest) {
-    if (reread) { graph.differe = true; reread(); }
-    frameLayout(400);
-  } else if (round !== !!rendered().circuit) frameLayout(400);
+  if (round !== !!rendered().circuit) frameLayout(400);
   resumeScene();
   if (flat) getSceneCtx().renderNetwork();
 }

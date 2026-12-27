@@ -43,10 +43,9 @@ export function rise(had, { read, rate, now, start = 0, still }) {
 
 /**
  * @param {Map<string, Rise>|undefined} had
- * @param {{forest: boolean, round: boolean, wasRound: boolean|undefined, switched?: boolean, snap?: boolean, gliding?: boolean}} view
+ * @param {{round: boolean, wasRound: boolean|undefined, switched?: boolean, snap?: boolean, gliding?: boolean}} view
  */
-export function risesForView(had, { forest, round, wasRound, switched = false, snap = false, gliding = false }) {
-  if (forest) return { rises: undefined, snap: false };
+export function risesForView(had, { round, wasRound, switched = false, snap = false, gliding = false }) {
   const reset = !!switched || wasRound !== round;
   return { rises: reset ? undefined : had, snap: reset ? true : snap && gliding };
 }

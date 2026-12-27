@@ -6,10 +6,8 @@ import { sunHeight, theHuman } from './network-city-rings.js';
 import { askBoard, standOf, threadNets } from './network-city-threads.js';
 import { CIRCUIT_HUMAN } from './network-circuit-tracks-pure.js';
 import { stepHeights } from './network-step-pure.js';
-import { FOREST_HEIGHT } from './network-forest-pure.js';
-import { stemEnd } from './network-forest.js';
 import { G5_CAMERA, GLIDE_STEP_MS, repoG5 } from './network-g5-facts.js';
-import { CITY_HEIGHT, CITY_WIDTHS, cityContextShare, citySleepShare, cityWidth, cityWorkShare, writtenCounts } from './network-city-places-pure.js';
+import { CITY_HEIGHT, cityContextShare, citySleepShare, cityWidth, cityWorkShare, writtenCounts } from './network-city-places-pure.js';
 import { circuitHeight, circuitRadius, tallestHeight } from './network-circuit-size-pure.js';
 import { isHibernatedSession, liveContextMetrics } from '../sessions/warm-hibernate-pure.js';
 import { G5, GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
@@ -57,8 +55,8 @@ import { updateIslands } from './network-islands.js';
  * @typedef {{graphData: () => {nodes: GNode[]}, d3ReheatSimulation: () => void}} ForceGraph
  * @typedef {Omit<typeof sharedGraph, 'G'> & {G: ForceGraph|null,
  *   humans?: Array<{threads?: Array<{thread_id?: number|null}>}>, b2Model?: Sharing|null,
- *   circuitTallest?: number, g5Memory?: Layout['memory']|null, seats?: Partial<Record<'city'|'circuit'|'forest', Layout['seats']>>, g5?: Layout, g5End?: () => Layout, layersChanged?: boolean,
- *   pastSeats?: {from?: Layout['seats'], city?: Layout['seats'], circuit?: Layout['seats'], forest?: Layout['seats']},
+ *   circuitTallest?: number, g5Memory?: Layout['memory']|null, seats?: Partial<Record<'city'|'circuit', Layout['seats']>>, g5?: Layout, g5End?: () => Layout, layersChanged?: boolean,
+ *   pastSeats?: {from?: Layout['seats'], city?: Layout['seats'], circuit?: Layout['seats']},
  *   donneesNeuves?: boolean, g5T?: ReturnType<typeof setTimeout>, decayT?: ReturnType<typeof setTimeout>,
  *   dragging?: boolean, framed?: boolean, userMoved?: boolean, elevationDue?: boolean,
  *   rawOv?: import('./network-view-state.js').NetworkOverview|null}} SceneGraph
@@ -71,20 +69,20 @@ const graph = /** @type {SceneGraph} */ (sharedGraph);
  * @param {T} layout
  */
 function onTheGround(layout) {
-  const { threads, humans } = layout, city = !rendered().forest, round = !!rendered().circuit;
-  for (const [id, p] of threads) Object.assign(p, (city && standOf(id)) || { y: THREAD_LIFT });
+  const { threads, humans } = layout, round = !!rendered().circuit;
+  for (const [id, p] of threads) Object.assign(p, standOf(id) || { y: THREAD_LIFT });
   const meId = theHuman()?.id;
   if (round) {
     for (const [id, p] of humans) Object.assign(p, id === meId ? { x: 0, y: CIRCUIT_HUMAN, z: 0 } : { y: CIRCUIT_HUMAN });
   } else {
-    const sun = city && humans.get(meId);
+    const sun = humans.get(meId);
     if (sun) Object.assign(sun, { y: sunHeight() });
   }
   return layout;
 }
 
 const cityMeasures = (/** @type {number} */ tallest) => rendered().circuit ? { maxHeight: tallest, base: 0 }
-  : { maxHeight: rendered().forest ? FOREST_HEIGHT : CITY_HEIGHT };
+  : { maxHeight: CITY_HEIGHT };
 
 function circuitTower(/** @type {NonNullable<GNode['sess']>} */ s) {
   if (replayCut() !== null && s.__then) return circuitHeight(s.__then.tokens, false);
@@ -94,9 +92,9 @@ function circuitTower(/** @type {NonNullable<GNode['sess']>} */ s) {
 const widthOf = (/** @type {number} */ threads) => rendered().circuit ? circuitRadius(threads) / G5.columnRadius : cityWidth(threads);
 
 export function liftSessions() {
-  const forest = !!rendered().forest, round = !!rendered().circuit;
+  const round = !!rendered().circuit;
   const tallest = round ? tallestHeight([...graph.aviz.values()].flatMap(({ n }) => n.sess ? circuitTower(n.sess) : [])) : 0;
-  stepHeights(graph.aviz.values(), (s) => (round ? circuitTower(s) / tallest * 100 : forest ? stemEnd(s) * 100 : s.__then?.context ?? s.__then?.pct ?? 0),
+  stepHeights(graph.aviz.values(), (s) => (round ? circuitTower(s) / tallest * 100 : s.__then?.context ?? s.__then?.pct ?? 0),
     { ...G5, ...cityMeasures(tallest) });
 }
 
@@ -113,7 +111,7 @@ function entryOf(/** @type {{id: string, sess: SceneSession}} */ n) {
 }
 
 // Replay reads pastSeats so ended sessions keep their seat during scrub.
-function pastSeats(/** @type {'city'|'circuit'|'forest'} */ view) {
+function pastSeats(/** @type {'city'|'circuit'} */ view) {
   const past = graph.pastSeats;
   return past?.[view] && past.from === graph.seats?.[view] ? past : graph.seats;
 }
@@ -144,8 +142,6 @@ const BUSY = 0.48;
 
 function drawGround(/** @type {SceneEntry['sessions']} */ sessions, /** @type {Layout} */ now, /** @type {() => Layout} */ later,
   /** @type {Map<string, number>} */ threadsOf) {
-  const city = !rendered().forest;
-  if (!city) return;
   const end = later();
   askBoard(sessions.flatMap((s) => {
     const at = end.sessions.get(s.id);
@@ -228,17 +224,17 @@ export function setG5() {
       if (past?.works) n.__absent = false;
       entry.sessions.push({
         ...entryOf({ id: n.id, sess: s }), working: past ? past.works : sessionWorks(s),
-      pct: round ? circuitTower(s) / tallest * 100 : rendered().forest ? stemEnd(s) * 100 : past ? past.context ?? past.pct : towerShare(s),
+      pct: round ? circuitTower(s) / tallest * 100 : past ? past.context ?? past.pct : towerShare(s),
         ownerName: s.owner_display_name || null,
       });
     }
   }
   entry.unseen = unseenSessions(new Set(entry.sessions.map((s) => s.id)));
-  const inReplay = replayCut() !== null, view = rendered().forest ? 'forest' : rendered().circuit ? 'circuit' : 'city';
+  const inReplay = replayCut() !== null, view = rendered().circuit ? 'circuit' : 'city';
   const memory = inReplay ? null : graph.g5Memory;
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms, { nets } = threadNets();
   if (round && !inReplay) noteTidy(entry.sessions, nets, entry.sharing);
-  const lay = (/** @type {Settings['memory']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(layoutG5(entry, { elevation: G5_CAMERA.elevation, memory: from, now: at, glideMs, tighten, city: true, plan: !rendered().forest, circuit: !!rendered().circuit, replay: inReplay, seats: (inReplay ? pastSeats(view) : graph.seats)?.[view], nets, ...cityMeasures(tallest) }));
+  const lay = (/** @type {Settings['memory']} */ from, /** @type {number|undefined} */ at, tighten = false) => onTheGround(layoutG5(entry, { elevation: G5_CAMERA.elevation, memory: from, now: at, glideMs, tighten, city: true, plan: true, circuit: !!rendered().circuit, replay: inReplay, seats: (inReplay ? pastSeats(view) : graph.seats)?.[view], nets, ...cityMeasures(tallest) }));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memory;
   if (round && !inReplay) {
@@ -260,7 +256,7 @@ export function setG5() {
     n.__rank = seat?.rank;
     n.__width = widthOf(spoken.get(n.id) || 0);
     n.__head = !!seat?.head;
-    n.__busy = !!seat && (rendered().forest || !n.sess ? seat.h >= G5.base + CITY_HEIGHT * BUSY
+    n.__busy = !!seat && (!n.sess ? seat.h >= G5.base + CITY_HEIGHT * BUSY
       : cityWorkShare(n.sess.work_half_hours, Date.now()) >= BUSY * 100);
     if (!Number.isFinite(n.fx) || !Number.isFinite(n.fy) || !Number.isFinite(n.fz)) {
       n.x = n.fx = p.x; n.y = n.fy = p.y; n.z = n.fz = p.z;
@@ -359,7 +355,7 @@ export function setColumn(v) {
   if (v.colArmature) { v.colArmature.base.visible = true; v.colArmature.cap.visible = true; }
   const head = columnHead(0).ts * 0.42;
   const hc = Math.max(0.5, (Number.isFinite(v.n.y) ? v.n.y : 0) - head);
-  const w = rendered().forest ? CITY_WIDTHS[v.n.__rank || 0] : v.n.__width || cityWidth(0);
+  const w = v.n.__width || cityWidth(0);
   v.colonne.position.y = -head; v.colonne.scale.set(w, hc, w);
   v.aretes.position.y = -head; v.aretes.scale.set(w, hc, w);
   if (v.socle) { v.socle.position.y = 0.3 - (Number.isFinite(v.n.y) ? v.n.y : 0); }

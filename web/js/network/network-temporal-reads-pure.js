@@ -8,7 +8,7 @@ export const FRESH_MS = 60000;
 export const WEEK_FRESH_MS = 300000;
 const ACTIVITY_REACH_MIN = 7 * 24 * 60;
 
-/** @typedef {import('./network-forest-history-pure.js').Span} Span */
+/** @typedef {import('./network-temporal-history-pure.js').Span} Span */
 /** @typedef {import('./network-temporal-pure.js').Message} Message */
 
 /**

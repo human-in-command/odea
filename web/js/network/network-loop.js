@@ -17,7 +17,6 @@ import { drawElectrons } from './network-electrons.js';
 import { extrasScale } from './network-viz.js';
 import { followIslands } from './network-follow.js';
 import { graph } from './network-graph.js';
-import { forestNewHolds } from './network-bundle.js';
 import { labelSet, resolveTags, resolveTagsG5, viewTag } from './network-tags.js';
 import { presenceHaloOpacity } from '../participants/human-presence-pure.js';
 import { shownOf } from './network-sieve.js';
@@ -57,7 +56,7 @@ const sg = /** @type {LoopGraph} */ (/** @type {unknown} */ (graph));
  */
 function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
   for (const v of sg.aviz.values()) {
-    if (v.veiled && shownOf(v.n.id) <= 0 && !rendered().forest) {
+    if (v.veiled && shownOf(v.n.id) <= 0) {
       rest(v.grp, 'veiled');
       labelSet(v.n.id, pv, cam, camDir, 0, hPx, wL, false, 1, pending);
       continue;
@@ -67,27 +66,17 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     const pxPerUnit = hPx / (dN * tanH);
     const R = rendered();
     // Clamp screen radius >=5 px (and <=24 px in city) so nodes stay legible at any zoom.
-    const kS = headScale(v.base * pxPerUnit, R.city && !R.forest ? HEAD_PX.max : Infinity);
+    const kS = headScale(v.base * pxPerUnit, R.city ? HEAD_PX.max : Infinity);
     v.sph.scale.setScalar(v.base * kS);
     const headPx = v.base * kS * pxPerUnit;
-    if (R.forest) {
-      // Update stem matrix only when moved or resized so pointer hit-testing stays aligned.
-      rest(v.grp, `${v.n.x.toFixed(1)},${v.n.y.toFixed(1)},${v.n.z.toFixed(1)},${Math.round(Math.log(kS) * 20)}`);
-    } else {
-      rest(v.grp, null);
-      v.halo.scale.setScalar(v.base * kS * HALO_K);
-      extrasScale(v, v.base * kS);
-      if (wearsHead(v, headPx, dt)) dressBands(v, v.base * kS, headPx);
-    }
+    rest(v.grp, null);
+    v.halo.scale.setScalar(v.base * kS * HALO_K);
+    extrasScale(v, v.base * kS);
+    if (wearsHead(v, headPx, dt)) dressBands(v, v.base * kS, headPx);
     v.travaille = v.n.__lit = sessionSceneWorks(v.n, Date.now());
     v.jobDeFond = backgroundJob(v.n.sess) !== null;
     R.peindreSession(v, sessionSceneState(v.n), t);
     setColumn(v);
-    if (R.forest) {
-      v.grp.visible = false;
-      labelSet(v.n.id, pv, cam, camDir, headPx * LABEL_K, hPx, wL, viewTag(v.n.id, hover), dN, pending);
-      continue;
-    }
     const anime = R.anime;
     if (anime && !REDUCED) anime(v, 'agent', t, dt);
     melt(v, t);
@@ -115,7 +104,7 @@ function stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     pv.set(v.n.x, v.n.y, v.n.z);
     const dN = Math.max(1, pv.distanceTo(cam.position));
     const pxPerUnit = hPx / (dN * tanH);
-    const main = rendered().city && !rendered().forest && !v.n.invite && !v.n.teammate;
+    const main = rendered().city && !v.n.invite && !v.n.teammate;
     const kS = Math.max(main ? HUMAN_LARGER : 1, 5 / (v.base * pxPerUnit));
     v.sph.scale.setScalar(v.base * kS);
     v.ring.scale.setScalar(v.base * kS);
@@ -204,7 +193,7 @@ export function startSceneLoop() {
     planifier: requestAnimationFrame,
     cancel: typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : undefined,
     horlogeMs: () => performance.now(),
-    doitTourner: () => current === 'reseau' && !document.hidden && !!sg.G && !forestNewHolds(),
+    doitTourner: () => current === 'reseau' && !document.hidden && !!sg.G,
     pas(t, dt) {
     const cam = sg.G.camera();
     // Reduce fog density on zoom-out so overview framing stays clear.
@@ -230,7 +219,7 @@ export function startSceneLoop() {
 
     stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
-    for (const v of sg.tviz.values()) rest(v.grp, rendered().forest ? 'hidden' : null);
+    for (const v of sg.tviz.values()) rest(v.grp, null);
     stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
     // Resolve label collisions globally only after all labels have been projected.

@@ -252,17 +252,6 @@ function readNets(/** @type {any} */ g) {
 export function drawCityThreads() {
   const g = /** @type {any} */ (graph), V = g.V, scene = g.G && g.G.scene();
   if (!scene) return;
-  if (rendered().forest) {
-    if (!g.cityShown) return;
-    discard(scene, g.cityLines);
-    discard(scene, g.cityMessages);
-    // Clear board on forest switch; cache restores it on return.
-    g.cityLines = g.cityMessages = g.cityShown = g.cityHubs = g.cityWays = g.cityBoard = g.cityRouter = g.cityDraft = null;
-    g.cityLinesSig = g.cityBoardAsked = '';
-    clearRings(scene);
-    for (const v of g.tviz.values()) v.edges.visible = true;
-    return;
-  }
   advanceBoard(g);
   standOnHubs(g);
   reveal.value = g.circuitLife?.reach ?? 1e5;
@@ -299,7 +288,6 @@ export function drawCityMessages(active, waiting = [], pulse = 1) {
   const g = /** @type {any} */ (graph), V = g.V, scene = g.G.scene();
   discard(scene, g.cityMessages);
   g.cityMessages = [];
-  if (rendered().forest) return;
   const { message, invite } = paletteScene();
   for (const { thread, invite: guest } of waiting) {
     const at = standOf(thread);

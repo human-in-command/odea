@@ -59,7 +59,6 @@ function resetGraph() {
   graph.towerRises = undefined;
   graph.roundTowers = undefined;
   graph.towerSnap = false;
-  graph.wasForest = false;
   graph.births = undefined;
 }
 
@@ -69,7 +68,7 @@ beforeEach(() => {
   renders.selectRendered('city');
 });
 
-test('after leaving the forest, a column gliding from tall to low snaps immediately to the low city height', () => {
+test('a column gliding from tall to low snaps immediately when rebuilt, then glides', () => {
   const steady = makeColumn('s1', 30, 30);
   graph.aviz.set('s1', steady);
   drawColumnLots();
@@ -95,33 +94,4 @@ test('after leaving the forest, a column gliding from tall to low snaps immediat
   nowMs = 1400;
   drawColumnLots();
   assert.ok(Math.abs(graph.towerRises.get('s1').h - 29.2) < 1e-9);
-});
-
-test('drawing in forest and returning to city with the same columns snaps immediately', () => {
-  const col = makeColumn('s1', 30, 30);
-  graph.aviz.set('s1', col);
-  drawColumnLots();
-  nowMs = 1100;
-  drawColumnLots();
-  assert.equal(graph.towerRises.get('s1').h, 30);
-
-  graph.towerSnap = true;
-  renders.selectRendered('forest');
-  col.n.y = 200;
-  col.colonne.scale.y = 200;
-  nowMs = 1200;
-  drawColumnLots();
-  assert.equal(graph.towerSnap, false);
-  assert.equal(graph.towerRises, undefined);
-
-  renders.selectRendered('city');
-  nowMs = 1300;
-  drawColumnLots();
-  assert.equal(graph.towerRises.get('s1').h, 200);
-
-  col.n.y = 30;
-  col.colonne.scale.y = 30;
-  nowMs = 1400;
-  drawColumnLots();
-  assert.equal(graph.towerRises.get('s1').h, 30);
 });

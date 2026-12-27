@@ -1,4 +1,4 @@
-import { heldAfter, retryDelay } from './network-forest-history-pure.js';
+import { heldAfter, retryDelay } from './network-temporal-history-pure.js';
 import { FRESH_MS, WEEK_FRESH_MS, activityAsked, messagesRead, nextSlice, sessionsMerged } from './network-temporal-reads-pure.js';
 import { axisOf } from './network-temporal-pure.js';
 
@@ -24,7 +24,7 @@ export function createTemporalReader({ get, clock, onChange }) {
   let ordered = null;
   /** @type {Map<string, HistoryLife>} */
   let lives = new Map();
-  /** @type {import('./network-forest-history-pure.js').Span | null} */
+  /** @type {import('./network-temporal-history-pure.js').Span | null} */
   let held = null;
   let freshAt = -Infinity;
   /** @type {Map<number, ActivityRead>} */

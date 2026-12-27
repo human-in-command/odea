@@ -25,18 +25,9 @@ test('a rendering without the g5 layout shows no thread line', () => {
   assert.equal(threadsLegendKey(SANS_G5), null);
 });
 
-test('the forest, which draws no thread yet, shows no thread line', () => {
-  const FORET = { ...VILLE, forest: true };
-  assert.equal(threadsLegendKey(FORET), null);
-});
-
 test('the column line says what a column means in each rendering', () => {
   assert.equal(columnLegendKey(EPURE), 'net.lg_col_ctx');
   assert.equal(columnLegendKey(SANS_G5), 'net.lg_size_msgs');
-});
-
-test('the forest, like the city, is read without a key', () => {
-  assert.equal(columnLegendKey({ ...VILLE, forest: true }), null);
 });
 
 test('every key the choice can return exists in both languages', () => {

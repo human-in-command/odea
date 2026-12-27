@@ -24,7 +24,7 @@ const bundles = () => env.doc.head.childNodes.filter((n) => String(n.src).includ
 test('the Circuit is offered first to everyone, and the former City keeps its own name', () => {
   assert.deepEqual(OFFERED_RENDERS, ['circuit', 'partition']);
   assert.ok(rendered().circuit);
-  localStorage.setItem('odea-network-rendering', 'forest');
+  localStorage.setItem('odea-network-rendering', 'unknown');
   assert.equal(keptRendering(OFFERED_RENDERS), 'circuit');
   for (const [language, city] of [['fr', 'Ville'], ['en', 'City']]) {
     setAppLanguage(language);

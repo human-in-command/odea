@@ -16,10 +16,9 @@ import { frameView } from './network-frame.js';
 import { graph as sharedGraph } from './network-graph.js';
 import { hideTip, placeTip } from './network-tips.js';
 import { installForces } from './network-force-fields.js';
-import { forestNewHolds, noWebglMessage } from './network-bundle.js';
+import { noWebglMessage } from './network-bundle.js';
 import { releaseArrival, verifyNew } from './network-arrival.js';
-import { OFFERED_RENDERS, renderedName } from './network-renders.js';
-import { setForestLostFallback } from './network-forest.js';
+import { renderedName } from './network-renders.js';
 import { startSceneLoop } from './network-loop.js';
 import { updateCaption } from './network-caption.js';
 import { nextTap, pressTap, releaseIsTap } from './network-tap-pure.js';
@@ -223,7 +222,6 @@ function installTipFollow() {
   const wrap = $('#graph-wrap');
   const tip = $('#gtip');
   wrap.addEventListener('pointermove', (/** @type {PointerEvent} */ ev) => {
-    if (forestNewHolds()) { hideTip(); return; }
     if (ev.pointerType === 'mouse' && !ev.buttons) cityHover(ev.clientX, ev.clientY);
     if (tip.hidden) return;
     placeTip(ev.clientX, ev.clientY);
@@ -247,8 +245,6 @@ function installTapGestures(host) {
   window.addEventListener('pointerup', forget, true);
   window.addEventListener('pointercancel', forget, true);
   host.addEventListener('pointerdown', (/** @type {PointerEvent} */ ev) => {
-    const targetEl = /** @type {Element | null} */ (ev.target);
-    if (targetEl?.closest('.forest-new')) { tape.down = null; return; }
     tape.active.add(ev.pointerId);
     tape.down = pressTap(tape.active.size, ev);
     tape.plate = tape.down ? plateUnder(ev.clientX, ev.clientY) : null;
@@ -294,7 +290,6 @@ export function initGraph(replay) {
 
   setupControls(G);
   ensureToolbar((/** @type {string} */ name) => applyRendered(name, replay));
-  setForestLostFallback(() => { applyRendered(OFFERED_RENDERS[0], replay, { keep: false }); showRenderedInMenu(); });
   installThemeFollow();
   window.addEventListener('beforeunload', () => disposeEditorialPbr(graph.G));
   installResizeFollow(G, host, w0, h0);

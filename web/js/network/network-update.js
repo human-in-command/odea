@@ -37,7 +37,7 @@ let lastG5ActivitySig = '';
 
 function currentG5ActivitySig() {
   if (!g.G) return '';
-  const view = rendered().forest ? 'forest' : rendered().circuit ? 'circuit' : 'city';
+  const view = rendered().circuit ? 'circuit' : 'city';
   const cut = replayCut();
   /** @type {Array<[number | string, boolean]>} */
   const entries = [];

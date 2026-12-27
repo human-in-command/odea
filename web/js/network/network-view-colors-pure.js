@@ -68,11 +68,3 @@ export function lightSessionColor(session, slots) {
   const dark = darkSessionColor(session, slots);
   return dark ? lightProjectColor(dark) : null;
 }
-
-/**
- * @param {string} hex a name color, `#rrggbb`
- * @returns {string | null} its light version, luminance at most 0.33
- */
-export function lightNameColor(hex) {
-  return lighten(hex, false, 0.33);
-}

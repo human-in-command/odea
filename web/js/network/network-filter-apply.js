@@ -10,9 +10,7 @@ import { sceneGraph } from './network-facts.js';
 import { hideTip } from './network-tips.js';
 import { highlight } from './network-pointer.js';
 import { passes, sieve } from './network-sieve.js';
-import { rendered } from './network-renders.js';
 import { repoG5 } from './network-g5-facts.js';
-import { stemEnd } from './network-forest.js';
 import { updateIslands } from './network-islands.js';
 
 /**
@@ -60,12 +58,6 @@ export function applySieve(t) {
     const born = [...sceneGraph().nodes.values()].filter((n) => !n.sess?.__then?.unborn);
     if (born.length < sceneGraph().nodes.size) sieve.kept = new Set(born.map((n) => n.id));
   }
-  // Forest hides threads and non-owner humans (guests/teammates).
-  if (rendered().forest) {
-    sieve.kept = new Set([...sceneGraph().nodes.values()]
-      .filter((n) => !n.fil && !(n.humain && (n.invite || n.teammate)) && (!n.sess || stemEnd(n.sess) > 0) && (!sieve.kept || sieve.kept.has(n.id)))
-      .map((n) => n.id));
-  }
   const decksSig = decks ? [...decks].sort().join('|') : 'all';
   if (decksSig !== sieve.decksSig) { sieve.decksSig = decksSig; sieve.decks = decks; updateIslands(); }
   if (!sieve.kept && !sieve.shown.size && !sieve.veiling) return;
@@ -89,7 +81,7 @@ export function applySieve(t) {
       o.grp.visible = f > 0;
       fadeIsland(o.opacities, (o.il.fade ?? 1) * f);
     } else if (o.perimeter) {
-      o.grp.visible = !rendered().forest;
+      o.grp.visible = true;
       const places = sieve.kept ? [...sieve.kept].flatMap((id) => { const n = sceneGraph().nodes.get(id); return n && n.__g5 ? [n.__g5] : []; }) : null;
       for (const x of o.grp.children) {
         const { quarter, disc } = x.userData;

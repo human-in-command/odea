@@ -261,26 +261,3 @@
 #app .scene-container .clickable { cursor: pointer; }
 #app .scene-container .grabbable { cursor: move; cursor: grab; }
 #app .scene-container .grabbable:active { cursor: grabbing; }
-
-:root {
-  --face-ground: #000;
-  --face-text: #cfeee4;
-  --face-strong: #fff;
-  --face-tie: rgba(255, 255, 255, .18);
-  --face-gold: #f2b53a;
-  --face-sun: #fff6da;
-  --face-link: #9fd8cb;
-  --face-open: #e8fff8;
-  --face-project: #8ab4ff;
-}
-[data-theme="clair"] {
-  --face-ground: #f7f8fa;
-  --face-text: #2b4a42;
-  --face-strong: #101418;
-  --face-tie: rgba(16, 20, 24, .28);
-  --face-gold: #b88600;
-  --face-sun: #ffe38a;
-  --face-link: #2f7d6c;
-  --face-open: #155c4c;
-  --face-project: #2f62c4;
-}

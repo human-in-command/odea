@@ -143,7 +143,7 @@ export function noteContext(rawOv) {
 export function readOverview(rawOv) {
   g.rawOv = rawOv;
   const ov = rawOv;
-  keepPlaces(!!rendered().city, !!rendered().forest);
+  keepPlaces(!!rendered().city);
   const w = sceneWindow(ov.window);
   const slice = replaySlice(ov.window, replayCut(), Date.now());
   markThen((w && w.sessions) || [], rendered().city && slice ? slice.finMs : null, Date.now());

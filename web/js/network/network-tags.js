@@ -59,8 +59,8 @@ function namedInView(key, el, radius) {
   const g = graph, n = g.nodes.get(key);
   if (!n) return true;
   const rank = n.__rank || 0;
-  const lead = rank > 0 && replayCut() === null, afar = !!rendered().circuit || (!viewZoomedIn() && !rendered().forest);
-  const golden = !rendered().forest && !!(g.cityRings?.has(key) || g.cityGoldIds?.has(key)), look = `${lead}|${afar}|${golden}`;
+  const lead = rank > 0 && replayCut() === null, afar = !!rendered().circuit || !viewZoomedIn();
+  const golden = !!(g.cityRings?.has(key) || g.cityGoldIds?.has(key)), look = `${lead}|${afar}|${golden}`;
   // Touch classes only on state change across hundreds of labels per frame.
   if (el.__look !== look) {
     el.__look = look;
@@ -70,7 +70,7 @@ function namedInView(key, el, radius) {
   }
   if (rendered().circuit) return true;
   // Initial framing never counts as zoomed-in so a small day does not label everything.
-  return cityNamed({ radius: viewZoomedIn() ? radius : 0, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: rendered().forest ? rank > 0 : !!n.__head && rank > 0, busy: rank > 0 || !!n.__busy,
+  return cityNamed({ radius: viewZoomedIn() ? radius : 0, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: !!n.__head && rank > 0, busy: rank > 0 || !!n.__busy,
     talking: !!g.cityTalking?.has(key),
     picked: (g.hoverNode && g.hoverNode.id === key) || !!(g.nbrs && g.nbrs.has(key)) });
 }
@@ -247,7 +247,7 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     const n = graph.nodes.get(p.key);
     p.sess = !!(n && n.sess); p.thread = !!(n && n.fil);
     p.level = p.sess ? n?.__rank || 0 : 0;
-    p.leads = p.level > 0 || (!rendered().forest && !!(graph.cityRings?.has(p.key) || graph.cityGoldIds?.has(p.key)));
+    p.leads = p.level > 0 || !!(graph.cityRings?.has(p.key) || graph.cityGoldIds?.has(p.key));
     p.repo = p.sess ? repoG5(n) : null;
     p.guard = p.hum || p.key === hover;
     const works = p.sess && !p.el.classList.contains('repos');
@@ -262,7 +262,7 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     || shown(b) - shown(a) || a.dCam - b.dCam);
   const placed = islands.obstacles.slice();
   for (const p of pending) if (p.sess && p.working) placed.push({ g: p.nx - p.r, d: p.nx + p.r, h2: p.ny - p.r, b: p.ny + p.r, owner: p.key });
-  const towers = rendered().forest ? null : towerBoxes(wL, hTotal);
+  const towers = towerBoxes(wL, hTotal);
   const keyStroke = (/** @type {Box} */ bx, /** @type {string} */ self) => placed.some((q) => q.owner !== self && boxesMeet(bx, q));
   const within = (/** @type {Box} */ bx) => bx.g >= margin && bx.d <= wL - margin && bx.h2 >= zone.haut + margin && bx.b <= hTotal - zone.bas - margin;
   const box = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ hh) => ({ g: x - w / 2, d: x + w / 2, h2: y - hh, b: y });

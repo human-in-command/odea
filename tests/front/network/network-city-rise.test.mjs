@@ -39,20 +39,18 @@ test('a cache is warm, goes out over its last quarter, and nothing is guessed', 
   assert.equal(cacheWarmth(null, 60, now), 0);
 });
 
-test('leaving the forest or switching between city and circuit resets tower rises and snaps while gliding', () => {
+test('switching between city and circuit resets tower rises and snaps while gliding', () => {
   const tall = new Map([['s1', rise(undefined, at(0, { read: 200 }))]]);
-  assert.deepEqual(risesForView(tall, { forest: false, round: false, wasRound: false }), { rises: tall, snap: false });
-  const inForest = risesForView(tall, { forest: true, round: false, wasRound: false });
-  assert.deepEqual(inForest, { rises: undefined, snap: false });
-  const firstCity = risesForView(inForest.rises, { forest: false, round: false, wasRound: false, switched: true });
+  assert.deepEqual(risesForView(tall, { round: false, wasRound: false }), { rises: tall, snap: false });
+  const firstCity = risesForView(tall, { round: false, wasRound: false, switched: true });
   assert.deepEqual(firstCity, { rises: undefined, snap: true });
   const highFrame = rise(firstCity.rises?.get('s1'), at(0, { read: 200, still: firstCity.snap }));
   assert.equal(highFrame.h, 200);
-  const gliding = risesForView(new Map([['s1', highFrame]]), { forest: false, round: false, wasRound: false, snap: firstCity.snap, gliding: true });
+  const gliding = risesForView(new Map([['s1', highFrame]]), { round: false, wasRound: false, snap: firstCity.snap, gliding: true });
   assert.equal(gliding.snap, true);
   assert.equal(rise(gliding.rises?.get('s1'), at(0.1, { read: 30, still: gliding.snap })).h, 30);
-  const settled = risesForView(gliding.rises, { forest: false, round: false, wasRound: false, snap: gliding.snap, gliding: false });
+  const settled = risesForView(gliding.rises, { round: false, wasRound: false, snap: gliding.snap, gliding: false });
   assert.equal(settled.snap, false);
-  assert.equal(risesForView(tall, { forest: false, round: true, wasRound: false }).snap, true);
-  assert.equal(risesForView(tall, { forest: false, round: false, wasRound: true }).snap, true);
+  assert.equal(risesForView(tall, { round: true, wasRound: false }).snap, true);
+  assert.equal(risesForView(tall, { round: false, wasRound: true }).snap, true);
 });

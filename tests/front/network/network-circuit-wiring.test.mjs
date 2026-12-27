@@ -329,8 +329,6 @@ test('a phone keeps the scene, except in the former City', async () => {
   const { selectRendered } = await load('network/network-renders.js');
   env.setMedia((q) => q === '(max-width: 899px)');
   assert.equal(sceneHidden(), false);
-  selectRendered('forest');
-  assert.equal(sceneHidden(), false);
   selectRendered('city');
   assert.equal(sceneHidden(), true);
   selectRendered('circuit');

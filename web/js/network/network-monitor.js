@@ -15,7 +15,6 @@ import {
 } from './network-pure.js';
 import { workingOnes } from '../activity/activity.js';
 import { createFilterBar, filterKinds, networkFilter } from './network-filter.js';
-import { goneFromBar } from './network-filter-counts.js';
 import { filterCounts, isMonitorUnreachable, keptForState, scheduledThreads, seatedCodes } from './network-filter-pure.js';
 import { agentColor, colorsHuman, fmtNum, paletteScene, REDUCED } from './network-palette.js';
 import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
@@ -59,7 +58,7 @@ let allUnreachable = false;
 function monitorKinds(/** @type {OverviewWindow} */ w, /** @type {MonitorCtx} */ ctx) {
   const scene = /** @type {OverviewWindow} */ (ctx.sceneWindow(w));
   const seated = seatedCodes(scheduledThreads(/** @type {FilterThread[]|null} */ (scene.threads)));
-  const drawn = (scene.sessions || []).filter((s) => !goneFromBar(s, replayCut() !== null));
+  const drawn = scene.sessions || [];
   return { drawn, kinds: drawn.map((s) => /** @type {string[]} */ (filterKinds(s, seated))) };
 }
 

@@ -184,7 +184,7 @@ export function followIslands(cam, hPx, wL) {
       rightEdge = r.left - frame.left;
     }
   }
-  placeTeams(out, screen, screenTop, rightEdge, currentZone(wL, hPx * 2), hPx, rendered().forest ? [] : towerBoxes(wL, hPx * 2));
+  placeTeams(out, screen, screenTop, rightEdge, currentZone(wL, hPx * 2), hPx, towerBoxes(wL, hPx * 2));
   /** @type {Array<{ el: HTMLElement, off: boolean, transform: string }>} */
   const domWrites = [];
   // Position B2 organization title at the back/top of the outer org dotted ring.

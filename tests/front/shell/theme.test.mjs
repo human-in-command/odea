@@ -571,14 +571,13 @@ const VUE_PAIRES = [
   ['view-message-human-text', 'view-ground'],
   ['view-name-rest-text', 'view-hour-bg'],
   ['text', 'view-hour-bg'],
-  ['forest-instant-text', 'view-hour-bg'],
   ['view-name-text', 'view-ground'],
   ['view-name-text', 'partition-alone'],
   ['view-name-rest-text', 'partition-alone'],
   ['view-message-human-text', 'partition-alone'],
 ];
 for (const [nom, j] of [['sombre', SOMBRE], ['clair', CLAIR]]) {
-  cas(`view tokens (forest) ${nom}: text >= 4.5:1 on its own box and on the ground`, () => {
+  cas(`view tokens ${nom}: text >= 4.5:1 on its own box and on the ground`, () => {
     const bas = VUE_PAIRES.map(([t, f]) => [t, f, T.contrast(hex6(j[t]), compose(j['view-ground'], j[f]))])
       .filter(([, , r]) => r < 4.5).map(([t, f, r]) => `--${t} sur --${f} : ${r.toFixed(2)}`);
     assert.deepEqual(bas, []);
@@ -935,21 +934,7 @@ if (process.argv.includes('--rapport')) {
 const mediaRules = (width) => [...CSS.matchAll(/@media \(max-width: (\d+)px\) \{((?:[^{}]|\{[^{}]*\})*)\}/g)]
   .filter((m) => width <= Number(m[1])).map((m) => m[2]).join('\n');
 
-cas('the new forest on a phone: the top-view button sits under the reframe button', () => {
-  assert.match(mediaRules(390), /\.forest-new-sky \{ top: 68px; \}/);
-  assert.match(mediaRules(390), /\.forest-neural-bar \{ top: 68px; left: 12px; right: 12px; overflow-x: auto; scrollbar-width: none; \}/);
-  assert.match(mediaRules(390), /\.forest-neural-bar > :first-child \{ margin-left: auto; \}/);
-  assert.doesNotMatch(mediaRules(390), /\.forest-neural-bar \{[^}]*justify-content:\s*flex-end/);
-  assert.match(mediaRules(390), /\.forest-neural-legend \{ top: 106px; \}/);
-  assert.doesNotMatch(mediaRules(900), /\.forest-new-sky/);
-  assert.doesNotMatch(mediaRules(900), /\.forest-neural-bar/);
-});
-
-cas('the new forest on a phone: the time strip of the view shows there, in the Forest only', () => {
-  const shown = /html\.forest-new-on #view-reseau \.ov-grid\.phone-scene \.ov-timeline \{ display: flex;/;
-  assert.match(mediaRules(390), shown);
-  assert.doesNotMatch(mediaRules(900), shown);
-  assert.match(mediaRules(390), /\.ov-rail::before \{ top: -20px; bottom: -20px; \}/, 'the 4 px rail takes a finger on 44 px');
+cas('the time strip rail and buttons keep their styling at every width', () => {
   assert.match(CSS, /\.ov-rail \{ flex: 1; height: 4px;/);
   const wide = [...CSS.matchAll(/@media \(min-width: 900px\) \{((?:[^{}]|\{[^{}]*\})*)\}/g)].map((m) => m[1]).join('\n');
   for (const part of ['.ov-reading {', '.ov-rail {', '.ov-bars {', '.ov-f-cursor {', '.ov-f-end {']) {

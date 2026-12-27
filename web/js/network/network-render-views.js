@@ -249,9 +249,3 @@ export const PARTITION = {
   g5: false,
   partition: true,
 };
-
-export const FOREST = {
-  ...CITY,
-  get nom() { return tp('net.rend_forest'); },
-  forest: true,
-};

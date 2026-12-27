@@ -4,7 +4,6 @@ import { LIVELINESS, tierAge } from './network-pure.js';
 import { repoColor } from './network-palette.js';
 import { chooseRepoColor } from './network-repo-colors.js';
 import { graph as sharedGraph } from './network-graph.js';
-import { rendered } from './network-renders.js';
 import { hasActiveSharing } from '../threads/share-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
@@ -15,7 +14,7 @@ import { tp } from '../i18n/i18n-pure.js';
  *   thr: Partial<import('../../../tests/front/types/api.generated.js').UiOverviewThresholds>|null,
  *   legendAct: HTMLElement, legendPause: HTMLElement, legendRepos?: HTMLElement,
  *   legendDepotsSig?: string,
- *   legendTeam?: HTMLElement, legendForest?: HTMLElement}} CaptionGraph
+ *   legendTeam?: HTMLElement}} CaptionGraph
  */
 
 // Cast through unknown because network-graph.js initializes legend fields lazily.
@@ -38,8 +37,6 @@ export function updateCaption(sessions, ov = graph.dernierOv) {
   graph.legendPause.textContent = fmt(Math.round(tierAge(LIVELINESS.pause, act, idle)));
   updateCaptionRepos(sessions || []);
   if (graph.legendTeam) graph.legendTeam.hidden = !hasActiveSharing(ov);
-  const forestLine = graph.legendForest;
-  if (forestLine) forestLine.hidden = !rendered().forest;
 }
 
 function updateCaptionRepos(/** @type {OverviewSession[]} */ sessions) {

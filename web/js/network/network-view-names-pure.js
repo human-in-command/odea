@@ -55,14 +55,3 @@ export function placeNames(names, leftAt, nowMs, gap = NAME_GAP_PX) {
 export function humLabel(x) {
   return x && x.name ? x.name.charAt(0).toUpperCase() + x.name.slice(1) : '';
 }
-
-/**
- * @param {{ peerName?: string | null, label?: string | null } | null | undefined} node
- * @param {Array<{ name?: string, display_name?: string, invite?: boolean, teammate?: boolean }> | null | undefined} [humans]
- * @returns {string}
- */
-export function humanNodeLabel(node, humans) {
-  if (!node) return '';
-  const me = (humans || []).find((x) => !x.invite && !x.teammate);
-  return humLabel(me) || me?.display_name || humLabel(node.peerName ? { name: node.peerName } : null) || node.label || '';
-}

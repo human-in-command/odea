@@ -9,7 +9,6 @@
 export const CROSSING_COST = 120;
 // Hysteresis threshold prevents settled sessions from shifting for minor layout gains.
 export const IMPROVEMENT_THRESHOLD = 0.25;
-export const GLIDE_MS = 900;
 
 /**
  * @param {number} ax

@@ -3,7 +3,7 @@ package domain
 import "time"
 
 // OverviewWorkBucketMin is the width, in minutes, of one work bucket of the
-// Network overview: the half hour of the forest view.
+// Network overview: thirty-minute intervals.
 const OverviewWorkBucketMin = 30
 
 // OverviewWorkMaxBuckets caps the work series of one chain at the last twenty-four

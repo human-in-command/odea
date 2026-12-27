@@ -1,6 +1,6 @@
 
 import { rendered } from './network-renders.js';
-import { CITY_WIDTHS, cityWidth } from './network-city-places-pure.js';
+import { cityWidth } from './network-city-places-pure.js';
 import { wiresOf } from './network-city-rings.js';
 import { RING } from './network-city-rings-pure.js';
 import { ROUND } from './network-city-tracks-pure.js';
@@ -54,7 +54,7 @@ function nodeHits(g, on, cx, cy, margin, ray) {
       continue;
     }
     const foot = on(n.x, 0, n.z) || head;
-    const half = G5.columnRadius * (rendered().forest ? CITY_WIDTHS[n.__rank || 0] : n.__width || cityWidth(0)) * head.unit;
+    const half = G5.columnRadius * (n.__width || cityWidth(0)) * head.unit;
     const body = distanceToSegment(cx, cy, foot.x, foot.y, head.x, head.y) - half;
     const top = Math.hypot(cx - head.x, cy - head.y) - v.sph.scale.x * head.unit;
     const met = ray ? rayToTower(ray.from, ray.aim, { x: n.x, z: n.z, r: G5.columnRadius * (n.__width || 0), h: n.y - columnHead(0).ts * 0.42 }) : null;

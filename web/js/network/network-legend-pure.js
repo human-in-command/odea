@@ -1,7 +1,7 @@
 // @ts-check
 
 /**
- * @typedef {{ city?: boolean, g5?: boolean, forest?: boolean }} RenderingFlags
+ * @typedef {{ city?: boolean, g5?: boolean }} RenderingFlags
  */
 
 /**
@@ -9,7 +9,7 @@
  * @returns {string | null}
  */
 export function threadsLegendKey(rendering) {
-  return rendering.g5 && !rendering.city && !rendering.forest ? 'net.lg_g5' : null;
+  return rendering.g5 && !rendering.city ? 'net.lg_g5' : null;
 }
 
 /**

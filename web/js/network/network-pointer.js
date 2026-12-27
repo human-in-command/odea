@@ -9,7 +9,6 @@ import { plateUnder } from './network-repo-colors.js';
 import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.js';
 import { hoverNeighborhood } from '../threads/neighborhood-pure.js';
 import { oneProposeForOne } from './network-one-to-one.js';
-import { forestNewHolds } from './network-bundle.js';
 import { rendered } from './network-renders.js';
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
@@ -66,13 +65,6 @@ function cityTarget(cx, cy, finger) {
  * @param {number|null} cx @param {number|null} cy
  */
 export function cityHover(cx, cy) {
-  if (forestNewHolds()) {
-    graph.hoverRepo = null;
-    if (graph.hoverNode) onNodeHover(null);
-    if (graph.hoverLink) onLinkHover(null);
-    hideTip();
-    return;
-  }
   const g = graph;
   if (!g.G || !g.V || !g.host) return;
   if (cx === null || cy === null) { g.nameRead = null; g.hoverRepo = null; }

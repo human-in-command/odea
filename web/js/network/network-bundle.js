@@ -4,7 +4,6 @@ import { current } from '../shell/state.js';
 import { graph as sharedGraph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { sceneRests } from './network-forest-rest-pure.js';
 
 /**
  * @typedef {{ G: import('./network-style-3d.js').Lib3d, boucle: ReturnType<typeof import('./network-scene-state-pure.js').createSceneLoop> | null }} BundleGraph
@@ -18,7 +17,7 @@ export let bundle3d = 'absent'; // absent -> chargement -> pret | echec
 /** @type {Array<() => void>} */
 const bundle3dWaits = [];
 
-export const sceneHidden = () => window.matchMedia('(max-width: 899px)').matches && !rendered().circuit && !rendered().forest && !rendered().partition;
+export const sceneHidden = () => window.matchMedia('(max-width: 899px)').matches && !rendered().circuit && !rendered().partition;
 
 export function loadBundle3d() {
   if (bundle3d !== 'absent') return;
@@ -48,15 +47,6 @@ export function whenBundle3d(cb) {
   loadBundle3d();
 }
 
-/** @typedef {{ wanted: () => boolean, sync: (on: boolean) => void }} ForestNewHook */
-/** @type {ForestNewHook} */
-let forestNew = { wanted: () => false, sync: () => {} };
-
-/** @param {ForestNewHook} hook */
-export function bindForestNew(hook) { forestNew = hook; }
-
-export function forestNewHolds() { return forestNew.wanted(); }
-
 export function restScene() {
   if (graph.boucle) graph.boucle.arreter();
   if (graph.G) graph.G.pauseAnimation();
@@ -64,20 +54,16 @@ export function restScene() {
 
 export function resumeScene() {
   if (rendered().partition) { pauseScene(); return; }
-  const onForest = forestNew.wanted();
-  if (sceneRests({ onNetwork: current === 'reseau', hidden: document.hidden, forestNew: onForest })) {
+  if (current !== 'reseau' || document.hidden) {
     restScene();
-    forestNew.sync(onForest);
     return;
   }
-  forestNew.sync(false);
   if (graph.G) graph.G.resumeAnimation();
   if (graph.boucle) graph.boucle.reveiller();
 }
 
 export function pauseScene() {
   restScene();
-  forestNew.sync(false);
 }
 
 document.addEventListener('visibilitychange', () => {
