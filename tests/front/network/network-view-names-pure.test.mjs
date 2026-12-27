@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NAME_RETURN_WAIT_MS, boxesOverlap, humLabel, humanNodeLabel, nameMayReturn, placeNames } from '../../../web/js/network/network-view-names-pure.js';
+import { NAME_GAP_PX, NAME_RETURN_WAIT_MS, boxesOverlap, humLabel, humanNodeLabel, nameMayReturn, placeNames } from '../../../web/js/network/network-view-names-pure.js';
 
 const box = (x, y, w = 10, h = 4) => ({ x, y, w, h });
 
@@ -13,9 +13,18 @@ test('two names never overlap, the first placed wins', () => {
   assert.deepEqual(placeNames(names, {}, 0), ['a', 'c']);
 });
 
-test('touching boxes do not overlap', () => {
+test('touching boxes do not overlap without gap, and keep 6 px air when gap applies', () => {
+  assert.equal(NAME_GAP_PX, 6);
   assert.equal(boxesOverlap(box(0, 0), box(10, 0)), false);
   assert.equal(boxesOverlap(box(0, 0), box(9, 0)), true);
+  assert.equal(boxesOverlap(box(0, 0), box(10, 0), NAME_GAP_PX), true);
+  assert.equal(boxesOverlap(box(0, 0), box(15, 0), NAME_GAP_PX), true);
+  assert.equal(boxesOverlap(box(0, 0), box(16, 0), NAME_GAP_PX), false);
+  assert.deepEqual(placeNames([
+    { id: 'a', box: box(0, 0) },
+    { id: 'tight', box: box(15, 0) },
+    { id: 'clear', box: box(16, 0) },
+  ], {}, 0), ['a', 'clear']);
 });
 
 test('a name that left waits 0.7 seconds before coming back', () => {

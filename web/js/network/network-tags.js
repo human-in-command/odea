@@ -355,15 +355,24 @@ export function sessionTag(el, s) {
   } else if (!working && !emptyTime) {
     tokens = tokensPerHourText(act);
   }
-  const sig = `${state}|${doSessionName(s)}|${pct}|${em}|${age}|${working}|${tokens}|${model}|${pm ? pm.titre : ''}|${machineName}|${seriesEntry ? seriesEntry.join(',') : ''}|${job}|${detailSig(s)}`;
+  const circuitSig = `${state}|${doSessionName(s)}|${working}|${em}|${model}|${pm ? pm.titre : ''}|${machineName}|${account}`;
+  const sig = `${circuitSig}|${pct}|${age}|${tokens}|${seriesEntry ? seriesEntry.join(',') : ''}|${job}|${detailSig(s)}`;
   if (el.dataset.sig === sig) return;
+  const applyBase = () => {
+    el.classList.add('carte');
+    el.classList.toggle('repos', !working);
+    if (pct != null) el.dataset.pct = String(pct); else delete el.dataset.pct;
+    el.style.setProperty('--compte', paletteScene().comptes[account] || paletteScene().comptes.autre);
+  };
+  if (rendered().circuit && !el.classList.contains('hovered') && el.dataset.sig && el.dataset.circuitSig === circuitSig) {
+    applyBase();
+    return;
+  }
   el.dataset.sig = sig;
+  el.dataset.circuitSig = circuitSig;
   const tier = pct == null ? '' : pct >= GAUGE_THRESHOLD.haut ? ' haut'
     : pct >= GAUGE_THRESHOLD.moyen ? ' moyen' : '';
-  el.classList.add('carte');
-  el.classList.toggle('repos', !working);
-  if (pct != null) el.dataset.pct = String(pct); else delete el.dataset.pct;
-  el.style.setProperty('--compte', paletteScene().comptes[account] || paletteScene().comptes.autre);
+  applyBase();
   appendAll(clear(el), [
     h('span', { class: 'gl-l1' },
       h('span', { class: `gl-st ${state}`, 'aria-hidden': 'true' }),
