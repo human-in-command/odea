@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
 import {
-  LEFT_EDGE_PX, RIGHT_SHIFT_MAX, LATER_REVEAL_PX,
+  LEFT_EDGE_PX, RIGHT_SHIFT_MAX, BLOCKED_SHIFT_MAX,
   isLeftEdgeStart, canSwipeRight, gestureAxis, swipeFeedback, swipeOutcome,
 } from '../../../web/js/for-you/for-you-swipe-pure.js';
 import { GESTURE_THRESHOLD, CLICK_THRESHOLD } from '../../../web/js/for-you/for-you-sections-pure.js';
@@ -33,23 +33,22 @@ test('gestureAxis separates tap, horizontal swipe, and vertical scroll', () => {
   assert.equal(gestureAxis(12, -12, 17), 'vertical');
 });
 
-test('swipeFeedback tracks left displacement, whole Later reveal, and right cap at 8 px', () => {
+test('swipeFeedback tracks left displacement toward the next card, springs back without one, and caps right at 8 px', () => {
   const shortLeft = swipeFeedback({ dx: -30, dy: 0, traveled: 30, canRight: true });
   assert.equal(shortLeft.side, 'left');
-  assert.equal(shortLeft.showLater, false);
   assert.equal(shortLeft.ready, false);
   assert.equal(shortLeft.cardX, -30);
-  assert.equal(shortLeft.vers, 'presque-tard');
+  assert.equal(shortLeft.vers, 'presque-suiv');
 
-  const midLeft = swipeFeedback({ dx: -LATER_REVEAL_PX, dy: 0, traveled: LATER_REVEAL_PX, canRight: true });
-  assert.equal(midLeft.showLater, true);
-  assert.equal(midLeft.ready, false);
-  assert.equal(midLeft.progress, LATER_REVEAL_PX / 104);
+  const blockedLeft = swipeFeedback({ dx: -104, dy: 0, traveled: 104, canRight: true, canLeft: false });
+  assert.equal(blockedLeft.ready, false);
+  assert.equal(blockedLeft.vers, '');
+  assert.equal(blockedLeft.cardX, -BLOCKED_SHIFT_MAX);
 
   const readyLeft = swipeFeedback({ dx: -104, dy: 10, traveled: 104, canRight: true });
   assert.equal(readyLeft.ready, true);
   assert.equal(readyLeft.progress, 1);
-  assert.equal(readyLeft.vers, 'tard');
+  assert.equal(readyLeft.vers, 'suiv');
 
   const midRight = swipeFeedback({ dx: 52, dy: 0, traveled: 52, canRight: true });
   assert.equal(midRight.side, 'right');
@@ -72,7 +71,8 @@ test('swipeFeedback tracks left displacement, whole Later reveal, and right cap 
 });
 
 test('swipeOutcome requires >= 104 px without cancellation or moving back', () => {
-  assert.equal(swipeOutcome({ dx: -104, dy: 0, traveled: 104, canRight: true }), 'later');
+  assert.equal(swipeOutcome({ dx: -104, dy: 0, traveled: 104, canRight: true }), 'next');
+  assert.equal(swipeOutcome({ dx: -104, dy: 0, traveled: 104, canRight: true, canLeft: false }), 'none');
   assert.equal(swipeOutcome({ dx: -50, dy: 0, traveled: 120, canRight: true }), 'none');
   assert.equal(swipeOutcome({ dx: 104, dy: 0, traveled: 104, canRight: true }), 'recommended');
   assert.equal(swipeOutcome({ dx: 40, dy: 0, traveled: 120, canRight: true }), 'none');
@@ -80,7 +80,7 @@ test('swipeOutcome requires >= 104 px without cancellation or moving back', () =
   assert.equal(swipeOutcome({ dx: 120, dy: 0, traveled: 120, canRight: true, cancelled: true }), 'none');
 });
 
-test('armSwipe ticks recommended, moves shape, reveals Later, ignores multi/left-edge, and saves draft on left', async () => {
+test('armSwipe ticks recommended, moves shape, springs back on the last card, ignores multi/left-edge', async () => {
   const { dom, restore } = installDom();
   const prevMatch = globalThis.window.matchMedia;
   const prevFetch = globalThis.fetch;
@@ -98,14 +98,11 @@ test('armSwipe ticks recommended, moves shape, reveals Later, ignores multi/left
   globalThis.window.matchMedia = (q) => ({ get matches() { return q === '(min-width: 1024px)' ? desktop : phone; }, addEventListener() {}, removeEventListener() {} });
   globalThis.matchMedia = globalThis.window.matchMedia;
   try {
-    const { ptState, ptReadDraft, readLater, writeLater } = await import('../../../web/js/for-you/for-you-shared.js');
+    const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
     const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
     const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
-    writeLater([]);
-    let offered = null;
     ptState.callbacks.ptQuestion = ptQuestion;
     ptState.callbacks.refreshForYou = () => {};
-    ptState.callbacks.offerLaterUndo = (rid) => { offered = rid; };
     ptState.done.clear();
     ptState.multi.clear();
     ptState.current = null;
@@ -161,13 +158,12 @@ test('armSwipe ticks recommended, moves shape, reveals Later, ignores multi/left
     card.classList.remove('multi');
 
     drag(200, 300, 140, 300, 170, optB, () => {
-      assert.equal(card.style.transform, 'translate3d(-60px, 0, 0)');
-      assert.equal(shape.style.transform, 'translate3d(-60px, 0, 0)');
-      const ind = zone.querySelector('.pt-swipe-later');
-      assert.equal(ind?.dataset.show, '1');
-      assert.equal(ind?.dataset.vers, 'presque-tard');
+      assert.equal(card.style.transform, 'translate3d(-12px, 0, 0)');
+      assert.equal(shape.style.transform, 'translate3d(-12px, 0, 0)');
     });
-    assert.equal(zone.querySelector('.pt-swipe-later'), null);
+    assert.equal(card.style.transform, '', 'the card is back in place');
+    assert.equal(ptState.current, 910, 'no other card: the same card stays');
+    assert.equal(zone.querySelector('.pt-swipe-later'), null, 'no Later indicator is drawn');
 
     drag(100, 300, 220, 300, 220, optB, () => {
       assert.equal(card.dataset.vers, 'droite');
@@ -180,9 +176,9 @@ test('armSwipe ticks recommended, moves shape, reveals Later, ignores multi/left
     assert.equal(fetchCalls, 0);
 
     drag(220, 300, 100, 300, 100, optA);
-    assert.deepEqual(readLater(), [910]);
-    assert.deepEqual(ptReadDraft(910), { o: [0], t: 'keep these words' });
-    assert.equal(offered, 910);
+    assert.equal(card.style.transform, '', 'a left swipe on the last card springs back');
+    assert.equal(ptState.current, 910);
+    assert.equal(field.value, 'keep these words', 'the draft is kept');
   } finally {
     phone = true; desktop = false;
     globalThis.window.matchMedia = prevMatch;
@@ -196,68 +192,61 @@ test('armSwipe ticks recommended, moves shape, reveals Later, ignores multi/left
   }
 });
 
-test('createLaterUndo honours stacked vs >=1280, timer expiry, and consumeOpening', async (t) => {
+test('a left swipe follows the displayed Next: a disabled Next springs the card back and keeps it open', async () => {
   const { dom, restore } = installDom();
-  const prevAdd = globalThis.addEventListener;
-  globalThis.addEventListener ??= () => {};
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const prevMatch = globalThis.window.matchMedia;
+  const prevStorage = globalThis.localStorage;
+  const store = new Map();
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k), get length() { return store.size; }, key: (i) => [...store.keys()][i] };
+  globalThis.window.matchMedia = (q) => ({ get matches() { return q === '(min-width: 1024px)' ? false : true; }, addEventListener() {}, removeEventListener() {} });
+  globalThis.matchMedia = globalThis.window.matchMedia;
   try {
-    const { createLaterUndo } = await import('../../../web/js/for-you/for-you-rows.js');
-    const layout = dom.makeEl('div');
-    const list = dom.makeEl('div');
-    const older = dom.makeEl('div');
-    older.className = 'pt-fr-row pt-fr-older';
-    list.appendChild(older);
-    layout.appendChild(list);
-    let below = 48, stacked = true, restored = null;
-    const row = { key: 'q5', kind: 'waiting', rid: 5, title: 'Title', author: 'Dev', subject: 'Reader', at: '2026-12-25T09:00:00Z', color: '#4488cc' };
-    const ctrl = createLaterUndo({
-      geometry: () => ({ stacked, below, bottom: 660, stageTop: 56 }),
-      list: () => list,
-      openCard: () => dom.makeEl('article'),
-      findRow: (rid) => (rid === 5 ? row : undefined),
-      restore: (r) => { restored = r.rid; },
-    });
+    const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
+    const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
+    const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
+    ptState.callbacks.ptQuestion = ptQuestion;
+    ptState.callbacks.refreshForYou = () => {};
+    ptState.done.clear();
+    ptState.multi.clear();
+    const mk = (id, day) => ({ request_id: id, thread_id: id, thread_subject: 'T', author_handle: 'a@b',
+      content: `Question ${id}?`, options: ['Yes', 'No'], recommended: 0, created_at: `2026-12-${day}T09:00:00Z` });
+    ptState.data = { questions: [mk(921, '20'), mk(922, '21')] };
+    const frise = dom.makeEl('div');
+    frise.className = 'pt-frise';
+    const shape = dom.makeEl('div');
+    shape.className = 'pt-os';
+    const zone = dom.makeEl('div');
+    frise.append(shape, zone);
+    const swipeLeft = (card) => {
+      card.dispatchEvent({ type: 'pointerdown', pointerType: 'touch', pointerId: 1, clientX: 220, clientY: 300, target: card });
+      card.dispatchEvent({ type: 'pointermove', pointerType: 'touch', pointerId: 1, clientX: 100, clientY: 300, target: card });
+      card.dispatchEvent({ type: 'pointerup', pointerType: 'touch', pointerId: 1, clientX: 100, clientY: 300, target: card });
+    };
+    ptState.current = 921;
+    drawCard(zone);
+    const first = zone.querySelector('.pt-card');
+    assert.equal(first.dataset.rid, '921');
+    assert.equal(zone.querySelector('.pt-actions .pt-g.suiv').getAttribute('disabled'), null, 'Next is enabled with two cards');
+    swipeLeft(first);
+    assert.equal(ptState.current, 922, 'an enabled Next: the left swipe goes to the next card');
 
-    stacked = false;
-    ctrl.offer(5);
-    ctrl.paint();
-    assert.equal(list.querySelector('.pt-fr-undo'), null, 'desktop >= 1280 shows no Undo row');
-    assert.equal(layout.querySelector('.pt-fr-undo-bar'), null, 'desktop >= 1280 shows no Undo bar');
-
-    stacked = true;
-    ctrl.offer(5);
-    ctrl.paint();
-    assert.equal(older.hidden, true);
-    assert.ok(list.querySelector('.pt-fr-undo'));
-    ctrl.consumeOpening(false);
-    assert.ok(list.querySelector('.pt-fr-undo'), 'passive refresh keeps Undo');
-    ctrl.consumeOpening(true);
-    assert.equal(list.querySelector('.pt-fr-undo'), null, 'explicit row switch clears Undo');
-
-    ctrl.offer(5);
-    ctrl.paint();
-    assert.ok(list.querySelector('.pt-fr-undo'));
-    t.mock.timers.tick(6000);
-    assert.equal(list.querySelector('.pt-fr-undo'), null, '6s expiry removes Undo');
-
-    below = 0;
-    ctrl.offer(5);
-    ctrl.paint();
-    const bar = layout.querySelector('.pt-fr-undo-bar');
-    assert.ok(bar, 'small phone / keyboard uses floating undo bar');
-    press(bar.querySelector('.pt-fr-undo-btn'));
-    assert.equal(restored, 5);
-    assert.equal(layout.querySelector('.pt-fr-undo-bar'), null);
+    const zone2 = dom.makeEl('div');
+    drawCard(zone2);
+    const last = zone2.querySelector('.pt-card');
+    assert.equal(last.dataset.rid, '922');
+    zone2.querySelector('.pt-actions .pt-g.suiv').setAttribute('disabled', '');
+    swipeLeft(last);
+    assert.equal(ptState.current, 922, 'a disabled Next: the card stays open');
+    assert.equal(last.style.transform, '', 'and springs back');
   } finally {
-    t.mock.timers.reset();
-    if (prevAdd === undefined) delete globalThis.addEventListener;
-    else globalThis.addEventListener = prevAdd;
+    globalThis.window.matchMedia = prevMatch;
+    globalThis.matchMedia = prevMatch;
+    globalThis.localStorage = prevStorage;
     restore();
   }
 });
 
-test('drawn For You screen keeps Undo across refreshes, restores choice/text, expires at 6s, and hides at >=1280', async (t) => {
+test('drawn For You screen: a left swipe opens the next card and keeps the draft; no Later control', async (t) => {
   const { dom, restore } = installDom();
   const prevMatch = globalThis.window.matchMedia;
   const prevFetch = globalThis.fetch;
@@ -321,48 +310,48 @@ test('drawn For You screen keeps Undo across refreshes, restores choice/text, ex
   try {
     const { setCurrent } = await import('../../../web/js/shell/state.js');
     const FY = await import('../../../web/js/for-you/for-you.js');
-    const { ptState, readLater, writeLater } = await import('../../../web/js/for-you/for-you-shared.js');
+    const { ptState, ptSave } = await import('../../../web/js/for-you/for-you-shared.js');
     setCurrent('pourtoi');
-    writeLater([]);
     ptState.done.clear();
     ptState.current = null;
-    const q1 = mkQ(801, '01'), q2 = mkQ(802, '05'), q3 = mkQ(803, '09');
+    const q1 = mkQ(801, '01'), q2 = mkQ(802, '05');
     await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [q2, q1], decks: [], threads: [] }));
     const card1 = view.querySelector('.pt-card.above');
     assert.equal(card1.dataset.rid, '801');
+    assert.equal(view.querySelector('.pt-g.tard'), null, 'no Later button');
     press(card1.querySelector('.pt-copt[data-i="1"]'));
-    card1.querySelector('.pt-text').value = 'saved words';
+    const text1 = card1.querySelector('.pt-text');
+    text1.value = 'saved words';
+    text1.dispatchEvent({ type: 'input', target: text1, preventDefault() {}, stopPropagation() {} });
     card1.dispatchEvent({ type: 'pointerdown', pointerType: 'touch', pointerId: 1, clientX: 220, clientY: 300, target: card1 });
     card1.dispatchEvent({ type: 'pointermove', pointerType: 'touch', pointerId: 1, clientX: 100, clientY: 300, target: card1 });
     card1.dispatchEvent({ type: 'pointerup', pointerType: 'touch', pointerId: 1, clientX: 100, clientY: 300, target: card1 });
     await Promise.resolve();
     await Promise.resolve();
-    assert.equal(ptState.current, 802);
-    assert.ok(view.querySelector('.pt-fr-undo-bar'), 'Undo bar appears after left swipe');
+    ptSave(801, card1);
+    assert.equal(ptState.current, 802, 'a left swipe opens the next card, as Next does');
+    assert.equal(view.querySelector('.pt-fr-undo-bar'), null, 'no Undo bar any more');
 
-    await FY.refreshForYou(false, undefined, Promise.resolve({ questions: [q3, q2, q1], decks: [], threads: [] }));
-    assert.ok(view.querySelector('.pt-fr-undo-bar'), 'Undo survives refresh bringing new question');
-
-    press(view.querySelector('.pt-fr-undo-btn'));
+    press(view.querySelector('.pt-actions .pt-g.prec'));
     assert.equal(ptState.current, 801);
-    const restored = view.querySelector('.pt-card.above');
-    assert.equal(restored.querySelector('.pt-copt[data-i="1"]').classList.contains('chosen'), true);
-    assert.equal(restored.querySelector('.pt-text').value, 'saved words');
+    const back = view.querySelector('.pt-card.above');
+    assert.equal(back.querySelector('.pt-copt[data-i="1"]').classList.contains('chosen'), true, 'the choice is kept');
+    assert.equal(back.querySelector('.pt-text').value, 'saved words', 'the draft is kept');
 
-    press(view.querySelector('.pt-actions .pt-g.tard'));
-    assert.ok(view.querySelector('.pt-fr-undo-bar'), 'Undo bar appears after Later button');
-    t.mock.timers.tick(6000);
-    assert.equal(view.querySelector('.pt-fr-undo-bar'), null, 'Undo expires after 6s');
-    assert.deepEqual(readLater(), [801]);
+    await FY.refreshForYou(false, undefined, Promise.resolve({ questions: [q1], decks: [], threads: [] }));
+    const last = view.querySelector('.pt-card.above');
+    last.dispatchEvent({ type: 'pointerdown', pointerType: 'touch', pointerId: 1, clientX: 220, clientY: 300, target: last });
+    last.dispatchEvent({ type: 'pointermove', pointerType: 'touch', pointerId: 1, clientX: 100, clientY: 300, target: last });
+    last.dispatchEvent({ type: 'pointerup', pointerType: 'touch', pointerId: 1, clientX: 100, clientY: 300, target: last });
+    await Promise.resolve();
+    assert.equal(ptState.current, 801, 'the last card stays open');
+    assert.equal(last.style.transform, '', 'and springs back');
 
     desktop = true; phone = false;
-    await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [q3, q2], decks: [], threads: [] }));
-    press(view.querySelector('.pt-actions .pt-g.tard'));
-    assert.equal(view.querySelector('.pt-fr-undo'), null);
-    assert.equal(view.querySelector('.pt-fr-undo-bar'), null, 'no Undo at >= 1280 px');
+    await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [q2, q1], decks: [], threads: [] }));
+    assert.equal(view.querySelector('.pt-g.tard'), null, 'no Later button on a computer either');
+    assert.equal(view.querySelector('.pt-fr-undo-bar'), null, 'no Undo bar on a computer');
     FY.forgetForYou();
-    for (let i = 0; i < 6; i++) await Promise.resolve();
-    t.mock.timers.tick(2000);
     for (let i = 0; i < 6; i++) await Promise.resolve();
   } finally {
     t.mock.timers.reset();

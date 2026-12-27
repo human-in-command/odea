@@ -52,11 +52,11 @@ test('a closed thread: its own line, or none when the question was settled by a 
   assert.equal(threadNote(item(5, { withdrawn_at: 't', withdrawn_by: 'author' })), null);
 });
 
-test('the newest at the top: waiting, later, then settled; an answered question waits for the read to move', () => {
+test('the newest at the top: waiting, set aside, then settled; an answered question waits for the read to move', () => {
   const history = { items: [item(5, { waiting: true }), item(4, { waiting: true }), item(3, { waiting: true }), item(2), item(1)], next: null, previous: null };
-  const rows = friezeRows(history, { waiting: [item(5), item(3)], later: [3], done: new Set(), system: [] }, head);
-  assert.deepEqual(rows.map((r) => r.key), ['h-waiting', 'q5', 'h-later', 'q3', 'q4', 'h-past', 'q2', 'q1']);
-  const sent = friezeRows(history, { waiting: [item(5)], later: [], done: new Set([5]), system: [] }, head);
+  const rows = friezeRows(history, { waiting: [item(5), item(3)], done: new Set(), system: [] }, head);
+  assert.deepEqual(rows.map((r) => r.key), ['h-waiting', 'q5', 'q3', 'h-aside', 'q4', 'h-past', 'q2', 'q1']);
+  const sent = friezeRows(history, { waiting: [item(5)], done: new Set([5]), system: [] }, head);
   assert.ok(!sent.some((r) => r.key === 'q5'), 'no optimistic move to the settled group');
 });
 
@@ -119,7 +119,7 @@ test('what expires with an agent waiting comes before the approvals', () => {
 test('a question without a title fills its row with what follows', () => {
   const content = 'You are right, I had cut too much.\nThe **three** buttons are back.';
   const rows = friezeRows({ items: [] }, {
-    waiting: [{ request_id: 1, content, created_at: '2026-01-01T00:00:00Z' }], later: [], done: new Set(), system: [],
+    waiting: [{ request_id: 1, content, created_at: '2026-01-01T00:00:00Z' }], done: new Set(), system: [],
   }, (g) => g);
   assert.equal(rows[1].title, 'You are right, I had cut too much. The three buttons are back.');
 });
@@ -139,7 +139,7 @@ test('on arrival: a waiting permission, else the oldest waiting question, never 
   assert.equal(openingKey([{ key: 'sys-permission-4', kind: 'permission', rid: null }, ...rows]), 'sys-permission-4');
   assert.equal(openingKey([{ key: 'sys-1', kind: 'system', rid: null }, row('h-past', 'head'), row('q2', 'past')]), 'sys-1');
   assert.equal(openingKey([row('h-past', 'head'), row('q2', 'past')]), null);
-  assert.equal(openingKey([row('h-later', 'head'), row('q3', 'later')]), null);
+  assert.equal(openingKey([row('h-aside', 'head'), row('q3', 'reminded')]), null);
   assert.equal(openingKey([]), null);
 });
 
@@ -289,8 +289,8 @@ test('historyRefTexts, selectedPastPayload, and waitingSignatureOf cover entries
   const history = { items: [item(5, { waiting: true }), item(2)], entries: [entry], next: null, previous: null };
   assert.equal(selectedPastPayload(entryPastRow(entry), history, []), entry);
   assert.equal(selectedPastPayload({ key: 'q2', kind: 'past', rid: 2 }, history, []).request_id, 2);
-  assert.equal(selectedPastPayload({ key: 'q5', kind: 'later', rid: 5 }, history, []), history.items[0]);
-  assert.equal(selectedPastPayload({ key: 'q5', kind: 'later', rid: 5 }, history, [{ request_id: 5 }]), null);
+  assert.equal(selectedPastPayload({ key: 'q5', kind: 'reminded', rid: 5 }, history, []), history.items[0]);
+  assert.equal(selectedPastPayload({ key: 'q5', kind: 'reminded', rid: 5 }, history, [{ request_id: 5 }]), null);
 
   const baseSig = waitingSignatureOf([item(1)], [], [{ key: 'sys-permission-1', kind: 'permission', author: '1', title: 'Bash' }], new Set());
   const permSettledSig = waitingSignatureOf([item(1)], [], [], new Set());
@@ -390,18 +390,18 @@ test('every card of a project is counted in its chip and filtered with it', () =
   assert.deepEqual(filterRows(rows, 'shop').map((r) => r.key), ['sys-join-3', 'sys-login-4']);
 });
 
-test('friezeRows tags local later rows and server-reminded rows with closed asideOrigin (#2813)', () => {
+test('friezeRows puts server-reminded rows in the set-aside group, as kind reminded, and no local pile (#2820)', () => {
   const rows = friezeRows({
     items: [item(9, { waiting: true, content: '**Reminded?**' })],
     entries: [], next: null, previous: null,
   }, {
-    waiting: [item(5, { waiting: true, content: '**Local later?**' })],
-    later: [5], done: new Set(), system: [],
+    waiting: [item(5, { waiting: true, content: '**Waiting?**' })],
+    done: new Set(), system: [],
   }, head);
-  const local = rows.find((r) => r.key === 'q5');
+  const waiting = rows.find((r) => r.key === 'q5');
   const reminded = rows.find((r) => r.key === 'q9');
-  assert.equal(local?.kind, 'later');
-  assert.equal(local?.asideOrigin, 'local');
-  assert.equal(reminded?.kind, 'later');
-  assert.equal(reminded?.asideOrigin, 'reminded');
+  assert.equal(waiting?.kind, 'waiting');
+  assert.equal(reminded?.kind, 'reminded');
+  assert.equal('asideOrigin' in (reminded || {}), false);
+  assert.deepEqual(rows.map((r) => r.key).filter((k) => k.startsWith('h-')), ['h-waiting', 'h-aside']);
 });

@@ -14,7 +14,7 @@ globalThis.document.documentElement = { clientWidth: 1440 };
 globalThis.window.innerHeight = 900;
 globalThis.fetch = async () => new Response('{"items":[],"entries":[]}', { status: 200, headers: { 'Content-Type': 'application/json' } });
 
-const { ptState, readLater, writeLater } = await import('../../../web/js/for-you/for-you-shared.js');
+const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
 const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
 const { mountFrieze, refreshFrieze, forgetFrieze, openRow, move, leaveFor, settleQuestion, followingRow } = await import('../../../web/js/for-you/for-you-frieze.js');
 ptState.callbacks.ptQuestion = ptQuestion;
@@ -469,7 +469,7 @@ test('the card room is measured again when the quota ribbon arrives, and the car
   }
 });
 
-test('shortcuts, 3-section overview, non-recursive reminded/later opening, and followingRow at track end (#2813)', async () => {
+test('shortcuts, 3-section overview, reminded opening, and followingRow at track end (#2813, #2820)', async () => {
   const q = (id, subject = `Fil ${id}`) => ({
     request_id: id, thread_id: id, thread_subject: subject, author_handle: 'a@b',
     content: `**Question ${id}?**\nDetail ${id}`, created_at: `2026-12-27T10:0${id}:00Z`,
@@ -497,7 +497,6 @@ test('shortcuts, 3-section overview, non-recursive reminded/later opening, and f
     ptState.data = { questions: [q(1), q(2), q(3)], decks: [] };
     ptState.order = [1, 2, 3];
     ptState.current = 1;
-    writeLater([2]);
     mountFrieze(layout, true);
     await new Promise((r) => setTimeout(r, 50));
 
@@ -505,12 +504,12 @@ test('shortcuts, 3-section overview, non-recursive reminded/later opening, and f
     stage.isConnected = true;
     const asideBtn = slot.querySelector('.p2-aside-btn');
     assert.ok(asideBtn && !asideBtn.hidden, 'Set aside shortcut visible when pendingCount > 0');
-    assert.equal(asideBtn.textContent, 'Set aside (2)');
+    assert.equal(asideBtn.textContent, 'Set aside (1)', 'only the reminded card is set aside');
     assert.equal(pos.hidden, false);
-    assert.equal(pos.textContent, '2 / 2');
+    assert.equal(pos.textContent, '3 / 3');
 
     openRow('q1');
-    assert.equal(followingRow(1), 'q3', 'answering/deferring at end of carousel lands on remaining unanswered card');
+    assert.equal(followingRow(1), 'q2', 'answering/deferring lands on the next unanswered card');
 
     asideBtn.dispatchEvent(click);
     const historyBox = main.querySelector('.p2-history-panel');
@@ -526,7 +525,7 @@ test('shortcuts, 3-section overview, non-recursive reminded/later opening, and f
     refreshFrieze();
     assert.equal(scrollCalls, 1, 'subsequent refreshFrieze does not re-scroll');
 
-    const remindedRow = historyBox.querySelector('.p2-hist-row.is-reminded');
+    const remindedRow = historyBox.querySelector('.p2-hist-row.reminded');
     assert.ok(remindedRow, 'reminded row rendered in Set aside');
     remindedRow.dispatchEvent(click);
     const past = stage.querySelector('.pt-fr-past');
@@ -535,11 +534,7 @@ test('shortcuts, 3-section overview, non-recursive reminded/later opening, and f
     assert.ok(past.querySelector('.p2-back-list'), 'Back to list button attached');
 
     past.querySelector('.p2-back-list').dispatchEvent(click);
-    const localRow = historyBox.querySelector('.p2-hist-row.is-local');
-    assert.ok(localRow, 'local later row rendered in Set aside');
-    localRow.dispatchEvent(click);
-    assert.equal(readLater().includes(2), false, 'local later card restored');
-    assert.equal(historyBox.hidden, true, 'returns to carousel on restored card');
+    assert.equal(historyBox.querySelector('.p2-hist-row.is-later'), null, 'no local later row any more');
 
     ptState.data = {
       questions: [q(1)], decks: [],

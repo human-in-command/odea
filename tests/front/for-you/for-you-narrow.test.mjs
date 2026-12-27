@@ -55,7 +55,7 @@ globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' ? view : s
 
 const { setCurrent } = await import('../../../web/js/shell/state.js');
 const FY = await import('../../../web/js/for-you/for-you.js');
-const { ptState, writeLater, readLater } = await import('../../../web/js/for-you/for-you-shared.js');
+const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
 const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
 const { drawFilter } = await import('../../../web/js/for-you/for-you-filter.js');
 const { paintStack, dragRows, wheelCard } = await import('../../../web/js/for-you/for-you-motion.js');
@@ -85,30 +85,6 @@ test('the screen draws the card, and keeps a card for the alerts that have no ro
   } finally {
     FY.forgetForYou();
   }
-});
-
-test('the screen draws the end tick itself, which no row of the list would draw', async () => {
-  setCurrent('pourtoi');
-  reset([]);
-  writeLater([1]);
-  try {
-    await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [question(1)], decks: [], threads: [] }));
-    assert.ok(view.querySelector('.pt-stack .pt-end'));
-  } finally {
-    FY.forgetForYou();
-  }
-});
-
-test('with everything put later, the end tick says so and takes it all back', () => {
-  reset([question(1), question(2)]);
-  writeLater([1, 2]);
-  const zone = dom.makeEl('section');
-  drawCard(zone);
-  assert.equal(zone.querySelector('.pt-card'), null);
-  assert.match(zone.querySelector('.pt-end').textContent, /2/);
-  press(zone.querySelector('.pt-end-resume'));
-  assert.deepEqual(readLater(), []);
-  assert.ok(zone.querySelector('.pt-card'), 'a card again');
 });
 
 test('with everything decided here, the end tick has nothing to take back', () => {
@@ -239,26 +215,6 @@ test('the closing note says that the card grew, and the card is measured again f
   assert.ok(card.classList.contains('pt-fr-closing'));
   assert.ok(told.includes('pt-card-grew'));
   assert.notEqual(holds(), before);
-});
-
-test('on a phone with all items put later, the calm end card offers the resume button directly', async () => {
-  setCurrent('pourtoi');
-  reset([]);
-  view.children.length = 0;
-  writeLater([1, 2, 3]);
-  try {
-    await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [1, 2, 3].map(question), decks: [], threads: [] }));
-    const endCard = view.querySelector('.p2-end-card');
-    const historyPanel = view.querySelector('.p2-history-panel');
-    assert.ok(endCard, 'calm end card is visible directly when nothing is pending');
-    assert.ok(endCard.querySelector('.pt-end-resume'), 'resume button is offered');
-    assert.equal(historyPanel.hidden, true, 'history list stays hidden until History button is clicked');
-    view.querySelector('.p2-hist-btn').dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
-    assert.equal(historyPanel.hidden, false, 'clicking History opens the list');
-    assert.equal(historyPanel.querySelectorAll('.p2-hist-row').length, 3, 'the three questions put later');
-  } finally {
-    FY.forgetForYou();
-  }
 });
 
 test('empty queue shows calm end card without open past card, and History button opens history list', async () => {

@@ -1,6 +1,4 @@
 // @ts-check
-import { h } from '../core/core.js';
-import { tp } from '../i18n/i18n-pure.js';
 import { PHONE } from './for-you-shared.js';
 import { gestureAxis, isLeftEdgeStart, swipeFeedback, swipeOutcome } from './for-you-swipe-pure.js';
 
@@ -8,31 +6,9 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
 
 /**
  * @param {HTMLElement} card
- * @returns {HTMLElement | null}
+ * @param {{ onLeft: () => void, onRight?: () => void, canRight?: () => boolean, canLeft?: () => boolean }} actions
  */
-function laterIndicator(card) {
-  const scene = card.parentElement;
-  if (!scene) return null;
-  const el = /** @type {HTMLElement | null} */ (scene.querySelector(':scope > .pt-swipe-later'));
-  if (el) return el;
-  const created = /** @type {HTMLElement} */ (h('div', { class: 'pt-swipe-later', 'aria-hidden': 'true' },
-    h('span', { class: 'pt-swipe-later-t', text: tp('pt.later') }),
-    h('span', { class: 'pt-swipe-later-bar' }, h('i', {}))));
-  card.before(created);
-  return created;
-}
-
-/** @param {HTMLElement} card */
-function clearIndicator(card) {
-  const el = card.parentElement?.querySelector(':scope > .pt-swipe-later');
-  if (el) el.remove();
-}
-
-/**
- * @param {HTMLElement} card
- * @param {{ onLeft: () => void, onRight?: () => void, canRight?: () => boolean }} actions
- */
-export function armSwipe(card, { onLeft, onRight, canRight }) {
+export function armSwipe(card, { onLeft, onRight, canRight, canLeft }) {
   /** @type {number | null} */
   let id = null;
   let x0 = 0, y0 = 0, dx = 0, dy = 0, traveled = 0, lastCardX = 0, swallow = false;
@@ -59,7 +35,7 @@ export function armSwipe(card, { onLeft, onRight, canRight }) {
       card.classList.add('swipe');
       shapeOf()?.classList.add('swipe');
     }
-    const fb = swipeFeedback({ dx, dy, traveled, canRight: !!canRight?.() });
+    const fb = swipeFeedback({ dx, dy, traveled, canRight: !!canRight?.(), canLeft: canLeft ? !!canLeft() : true });
     lastCardX = fb.cardX;
     const tx = fb.cardX ? `translate3d(${fb.cardX}px, 0, 0)` : '';
     card.style.transform = tx;
@@ -67,16 +43,6 @@ export function armSwipe(card, { onLeft, onRight, canRight }) {
     if (shape) shape.style.transform = tx;
     card.dataset.vers = fb.vers;
     card.style.setProperty('--swipe-p', String(fb.progress));
-    if (fb.side === 'left') {
-      const ind = laterIndicator(card);
-      if (ind) {
-        ind.style.setProperty('--swipe-x', `${fb.cardX}px`);
-        ind.style.setProperty('--swipe-p', String(fb.progress));
-        ind.style.setProperty('--card-h', `${card.offsetHeight || Number(card.dataset.height) || 300}px`);
-        ind.dataset.vers = fb.vers;
-        ind.dataset.show = fb.showLater ? '1' : '';
-      }
-    } else clearIndicator(card);
   });
   const resetTransform = (/** @type {HTMLElement | null} */ shape, /** @type {number} */ fromX, /** @type {boolean} */ reduced) => {
     card.style.transform = '';
@@ -98,10 +64,9 @@ export function armSwipe(card, { onLeft, onRight, canRight }) {
     shape?.classList.remove('swipe');
     delete card.dataset.vers;
     card.style.removeProperty?.('--swipe-p');
-    clearIndicator(card);
-    const outcome = swipeOutcome({ dx, dy, traveled, canRight: !!canRight?.(), cancelled: ev.type === 'pointercancel' });
+    const outcome = swipeOutcome({ dx, dy, traveled, canRight: !!canRight?.(), canLeft: canLeft ? !!canLeft() : true, cancelled: ev.type === 'pointercancel' });
     const reduced = !!window.matchMedia?.(REDUCED).matches;
-    if (outcome === 'later') {
+    if (outcome === 'next') {
       if (reduced || typeof card.animate !== 'function') {
         resetTransform(shape, 0, true);
         onLeft();

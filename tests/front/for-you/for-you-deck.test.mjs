@@ -28,9 +28,8 @@ test('a deck is a decision when it waits for the human, with or without a questi
 test('questions and decks share one pile, the longest wait first', () => {
   const questions = [{ request_id: 5, created_at: '2026-01-03T00:00:00Z' },
     { request_id: 6, created_at: '2026-01-01T00:00:00Z' }];
-  const pile = stackOrder([...questions, ...deckEntries({ decks: [deck(7)] })], []);
-  assert.deepEqual(pile.toDecide.map((x) => x.request_id), [6, -7, 5]);
-  assert.deepEqual(stackOrder([...questions, ...deckEntries({ decks: [deck(7)] })], [-7]).later.map((x) => x.request_id), [-7]);
+  const pile = stackOrder([...questions, ...deckEntries({ decks: [deck(7)] })]);
+  assert.deepEqual(pile.map((x) => x.request_id), [6, -7, 5]);
 });
 
 test('a deck answered in its document leaves the pile when the server says so', () => {

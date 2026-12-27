@@ -6,11 +6,11 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 import {
   cardAction, questionSignature, questionAuthor as questionCardAuthor, enterSends,
-  afterWithdrawal, currentItem, splitOption, keepAlive, selectionState,
-  initials, stackOrder, later, bringBackLate, following, questionTitle, optionButtonState,
+  afterWithdrawal, currentItem, splitOption, selectionState,
+  initials, stackOrder, following, questionTitle, optionButtonState,
 } from './for-you-pure.js';
 import {
-  PHONE, ptState, ptSave, readLater, writeLater, forYouCorner, doIcon, shortAge, authorSmall,
+  PHONE, ptState, forYouCorner, doIcon, shortAge, authorSmall,
   doQuestionAuthor, questionAuthor, goalOf, threadBut,
 } from './for-you-shared.js';
 import { sendLabel } from './for-you-send-pure.js';
@@ -19,7 +19,6 @@ import { canSwipeRight } from './for-you-swipe-pure.js';
 import { departureLine, holdButton } from './auto-answers.js';
 import { deckCard } from './for-you-deck.js';
 import { deckEntries, deckSignature, plainDecks } from './for-you-deck-pure.js';
-import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
 import { systemKeys } from './for-you-system-pure.js';
 
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
@@ -55,10 +54,7 @@ export function drawCard(zone) {
   shadeAuthors(data);
   const decks = deckEntries(data);
   const aliveOnes = [...data.questions.filter((q) => !ptState.done.has(q.request_id)), ...decks];
-  const allAlive = [...(data.all_questions || data.questions).filter((q) => !ptState.done.has(q.request_id)), ...decks];
-  const laterIds = keepAlive(readLater(), allAlive.map((q) => q.request_id));
-  if (ptState.data && !ptState.err) writeLater(laterIds);
-  const { toDecide, later: laterList } = stackOrder(aliveOnes, laterIds, true);
+  const toDecide = stackOrder(aliveOnes, true);
   ptState.order = toDecide.map((q) => q.request_id);
   ptState.current = currentItem(ptState.order, ptState.current);
   const here = toDecide.find((q) => q.request_id === ptState.current) || null;
@@ -73,12 +69,10 @@ export function drawCard(zone) {
   const rec = /** @type {Record<string, unknown>} */ (data);
   const hasPendingOther = systemKeys(rec).some((key) => !ptState.sysSettled.has(key))
     || plainDecks(data).length > 0;
-  const showEnd = (inP2 || hasPendingOther) ? false
-    : inFrieze ? (laterList.length > 0 && !window.matchMedia(FRIEZE_QUERY).matches)
-      : (facts > 0 || laterList.length > 0);
+  const showEnd = !(inP2 || hasPendingOther || inFrieze) && facts > 0;
   if (here) {
     const card = action === 'garder' ? beforeAbove : 'deck' in here ? deckCard(here) : decisionCard(here, zone);
-    if (action !== 'garder' && 'deck' in here) armSwipe(card, { onLeft: () => putLater(zone) });
+    if (action !== 'garder' && 'deck' in here) armSwipe(card, { onLeft: () => push('suivante', zone), canLeft: () => nextEnabled(card, zone) });
     card.dataset.sig = sig;
     if (action === 'entrer') {
       card.classList.add('entree');
@@ -93,33 +87,19 @@ export function drawCard(zone) {
       zone.appendChild(beforeActions);
     } else zone.appendChild(cardActions(here, zone));
   } else if (showEnd) {
-    zone.appendChild(h('div', { class: 'pt-scene fin' }, stackBottom(facts, laterList.length, zone)));
+    zone.appendChild(h('div', { class: 'pt-scene fin' }, stackBottom(facts)));
   }
   ptState.callbacks.stackDrawn?.();
 }
 
 /**
  * @param {number} facts
- * @param {number} laterN
- * @param {HTMLElement} zone
  */
-function stackBottom(facts, laterN, zone) {
-  const title = tp(laterN ? 'pt.pile_done_now' : 'pt.pile_all_done');
-  const text = laterN ? tn('pt.kept_for_later', laterN) + (facts ? `, ${tn('pt.decided_here', facts)}` : '.')
-    : tn('pt.decided_here', facts);
+function stackBottom(facts) {
   return h('div', { class: 'pt-end' },
     h('div', { class: 'pt-end-halo' }, doIcon('coche')),
-    h('h2', { class: 'pt-end-t', text: title }),
-    h('p', { class: 'pt-end-p', text: text }),
-    laterN ? h('button', { class: 'btn pt-end-resume', type: 'button', onclick: () => resumeLater(zone),
-      text: tp('pt.resume_later', { quoi: tn('pt.later_q_phrase', laterN) }) }) : null);
-}
-
-function resumeLater(/** @type {HTMLElement} */ zone) {
-  const ids = readLater();
-  writeLater([]);
-  if (ptState.current == null || !ptState.order.includes(ptState.current)) ptState.current = ids[0] ?? null;
-  travel(() => drawCard(zone));
+    h('h2', { class: 'pt-end-t', text: tp('pt.pile_all_done') }),
+    h('p', { class: 'pt-end-p', text: tn('pt.decided_here', facts) }));
 }
 
 function travel(/** @type {() => void} */ change) {
@@ -129,23 +109,24 @@ function travel(/** @type {() => void} */ change) {
 
 const nextOrder = () => [...ptState.order].reverse();
 
+/** @param {HTMLElement} card @param {HTMLElement} zone */
+function nextEnabled(card, zone) {
+  const button = card.querySelector('.pt-actions .pt-g.suiv') || zone.querySelector('.pt-actions .pt-g.suiv');
+  return !button || button.getAttribute('disabled') === null;
+}
+
 function nothingElse() {
   return ptState.order.length < 2 && !systemKeys(ptState.data).length;
 }
 
 /**
- * @param {'tard' | 'suivante' | 'precedente'} direction
+ * @param {'suivante' | 'precedente'} direction
  * @param {HTMLElement} zone
  */
 function push(direction, zone) {
   const rid = ptState.current;
   if (rid == null) return;
-  if (direction === 'tard') {
-    const openForm = $('.pt-card.above .pt-free .pt-q', zone);
-    if (openForm) ptSave(rid, openForm);
-    writeLater(later(readLater(), rid));
-    ptState.callbacks.offerLaterUndo?.(rid);
-  } else if (ptState.callbacks.stepPile) {
+  if (ptState.callbacks.stepPile) {
     ptState.callbacks.stepPile(direction === 'precedente' ? -1 : 1);
     return;
   }
@@ -155,13 +136,9 @@ function push(direction, zone) {
     return;
   }
   const ord = nextOrder();
-  ptState.current = direction === 'tard' ? afterWithdrawal(ord, rid)
-    : direction === 'precedente' ? following([...ord].reverse(), rid)
-      : following(ord, rid);
+  ptState.current = direction === 'precedente' ? following([...ord].reverse(), rid) : following(ord, rid);
   travel(() => drawCard(zone));
 }
-
-const putLater = (/** @type {HTMLElement} */ zone) => push('tard', zone);
 
 /**
  * @param {Question | DeckEntry} q
@@ -174,7 +151,6 @@ function cardActions(q, zone) {
   const openThread = () => navigate(`/threads/${q.thread_id}`);
   const off = nothingElse();
   const row = h('div', { class: 'pt-actions' },
-    action('tard', t('pt.later'), 'tard', () => putLater(zone)),
     'deck' in q ? null : remindAction(q, zone),
     action('fil', t('pt.open_thread'), 'fil', openThread),
     moreAction(openThread),
@@ -328,7 +304,7 @@ function armEnter({ field, button }) {
  * @param {Question} q
  */
 function cardTop(q) {
-  return [h('div', { class: 'pt-stamp tard', 'aria-hidden': 'true', text: tp('pt.later') }),
+  return [h('div', { class: 'pt-stamp suiv', 'aria-hidden': 'true', text: tp('pt.next_card') }),
     h('div', { class: 'pt-stamp ok', 'aria-hidden': 'true', text: tp('pt.stamp_sent') }),
     h('div', { class: 'pt-cwho', title: q.author_handle ? sessionAddress(questionAuthor(q)) : '' },
       authorPill(q),
@@ -414,7 +390,8 @@ function decisionCard(q, zone) {
   else redraw();
   const hasRecommended = q.recommended != null && q.recommended >= 0 && q.recommended < options.length;
   armSwipe(card, {
-    onLeft: () => putLater(zone),
+    onLeft: () => push('suivante', zone),
+    canLeft: () => nextEnabled(card, zone),
     onRight: () => {
       if (!hasRecommended || card.classList.contains('multi') || q.recommended == null) return;
       putDown({ o: [q.recommended] }, false);
@@ -451,7 +428,6 @@ function remindAction(q, zone) {
         }
         const rid = q.request_id;
         const next = ptState.callbacks.followingRow?.(rid);
-        writeLater(bringBackLate(readLater(), rid)); // Returning from a reminder puts the card first, not last.
         if (!next) ptState.current = afterWithdrawal(nextOrder(), rid);
         if (ptState.data && ptState.data.questions) {
           ptState.data.questions = ptState.data.questions.filter((x) => x.request_id !== rid);

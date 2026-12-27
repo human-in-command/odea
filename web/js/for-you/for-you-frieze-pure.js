@@ -49,7 +49,7 @@ export function selectedPastPayload(row, history, waitingQuestions) {
   if (row.rid == null) return null;
   const item = history.items.find((i) => i.request_id === row.rid);
   if (!item) return null;
-  const isSettled = row.kind === 'past' || (row.kind === 'later' && !row.deck
+  const isSettled = row.kind === 'past' || (row.kind === 'reminded' && !row.deck
     && !waitingQuestions.some((q) => q.request_id === row.rid));
   return isSettled ? item : null;
 }
@@ -148,14 +148,9 @@ export function chosenOptions(item) {
 }
 
 /**
- * @typedef {'local' | 'reminded'} AsideOrigin
- */
-
-/**
  * @typedef {object} Row
  * @property {string} key
- * @property {'head' | 'past' | 'waiting' | 'later' | 'permission' | 'system' | 'end'} kind
- * @property {AsideOrigin} [asideOrigin]
+ * @property {'head' | 'past' | 'waiting' | 'reminded' | 'permission' | 'system' | 'end'} kind
  * @property {number | null} rid
  * @property {string} title
  * @property {string} author
@@ -351,7 +346,6 @@ export function systemCardRows(views) {
 /**
  * @typedef {object} Live
  * @property {(Question | DeckEntry)[]} waiting
- * @property {number[]} later
  * @property {{ has(rid: number): boolean }} done
  * @property {Row[]} system
  */
@@ -362,35 +356,30 @@ const newerFirst = (a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0);
 /**
  * @param {History} history
  * @param {Live} live
- * @param {(group: 'past' | 'waiting' | 'requests' | 'read' | 'later') => string} heading
+ * @param {(group: 'past' | 'waiting' | 'requests' | 'read' | 'aside') => string} heading
  * @returns {Row[]}
  */
 export function friezeRows(history, live, heading) {
   const liveIds = new Set(live.waiting.map((q) => q.request_id));
   const liveDeckIds = new Set(live.waiting.filter((q) => 'deck' in q).map((q) => q.deck.id));
   const liveSystemKeys = new Set(live.system.map((r) => r.key));
-  const putLater = new Set(live.later);
   const pastItems = history.items.filter((i) => !i.waiting && (!liveIds.has(i.request_id) || live.done.has(i.request_id))).map(pastRow);
   const pastEntries = (history.entries || [])
     .filter((e) => !(e.kind === 'deck' && (liveDeckIds.has(e.id) || liveSystemKeys.has(`doc-${e.id}`)))
       && !(e.kind === 'permission' && liveSystemKeys.has(`sys-permission-${e.id}`)))
     .map((e) => entryPastRow(e));
   const past = [...pastItems, ...pastEntries].sort(newerFirst);
-  const rowOf = (/** @type {Question | DeckEntry} */ q) => {
-    const kind = putLater.has(q.request_id) ? 'later' : 'waiting';
-    const row = 'deck' in q ? deckRow(q, kind) : questionRow(q, kind);
-    return kind === 'later' ? { ...row, asideOrigin: /** @type {AsideOrigin} */ ('local') } : row;
-  };
-  const present = live.waiting.filter((q) => !live.done.has(q.request_id)).map(rowOf);
+  const present = live.waiting.filter((q) => !live.done.has(q.request_id))
+    .map((q) => ('deck' in q ? deckRow(q, 'waiting') : questionRow(q, 'waiting')));
   // Waiting on the server but absent here: set aside by a reminder.
   const reminded = history.items.filter((i) => i.waiting && !liveIds.has(i.request_id) && !live.done.has(i.request_id))
-    .map((i) => ({ ...questionRow(i, 'later'), asideOrigin: /** @type {AsideOrigin} */ ('reminded') }));
+    .map((i) => questionRow(i, 'reminded'));
   const groups = /** @type {const} */ ([
     // Urgent system items (permissions, disconnections) block agents: place before questions.
-    ['waiting', [...live.system.filter((r) => r.urgent).sort((a, b) => clock(b) - clock(a)), ...present.filter((r) => r.kind === 'waiting')]],
+    ['waiting', [...live.system.filter((r) => r.urgent).sort((a, b) => clock(b) - clock(a)), ...present]],
     ['requests', live.system.filter((r) => !r.urgent && !r.deck)],
     ['read', live.system.filter((r) => !r.urgent && !!r.deck)],
-    ['later', [...present.filter((r) => r.kind === 'later'), ...reminded].sort(newerFirst)],
+    ['aside', reminded.sort(newerFirst)],
     ['past', past],
   ]);
   return groups.flatMap(([group, rows]) => (rows.length

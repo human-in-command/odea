@@ -120,31 +120,29 @@ test('syncToolsUI shows unanswered and aside shortcuts when pendingCount > 0 and
   }
 });
 
-test('buildHistoryNodes renders 3 sections with Resume all even when pendingCount > 0, and buildEndCard notes reminded cards (#2813)', () => {
+test('buildHistoryNodes renders 3 sections with no Resume control, and buildEndCard notes reminded cards (#2813, #2820)', () => {
   const { restore } = installDom();
   try {
     setAppLanguage('fr');
     const rows = [
       { key: 'q1', kind: 'waiting', rid: 1, title: 'Open Q', author: 'A', subject: 'S1', at: '2026-12-27T10:00:00Z' },
-      { key: 'q2', kind: 'later', asideOrigin: 'local', rid: 2, title: 'Later Q', author: 'B', subject: 'S2', at: '2026-12-27T10:01:00Z' },
-      { key: 'q3', kind: 'later', asideOrigin: 'reminded', rid: 3, title: 'Reminded Q', author: 'C', subject: 'S3', at: '2026-12-27T10:02:00Z' },
+      { key: 'q3', kind: 'reminded', rid: 3, title: 'Reminded Q', author: 'C', subject: 'S3', at: '2026-12-27T10:02:00Z' },
       { key: 'q4', kind: 'past', rid: 4, title: 'Done Q', author: 'D', subject: 'S4', at: '2026-12-27T10:03:00Z', by: 'you', answer: 'Option A' },
     ];
     const nodes = buildHistoryNodes({
-      pendingCount: 1, laterIds: [2], doneCount: 1, rows, histRows: rows.filter((r) => r.kind !== 'waiting'),
-      hasMore: false, reading: false, onResumeLater: () => {}, onOpenRow: () => {}, onLoadMore: () => {},
+      pendingCount: 1, doneCount: 1, rows, histRows: rows.filter((r) => r.kind !== 'waiting'),
+      hasMore: false, reading: false, onOpenRow: () => {}, onLoadMore: () => {},
     });
     assert.deepEqual(nodes.map((n) => n.dataset?.overviewGroup), ['unanswered', 'aside', 'answered']);
     const asideSec = nodes[1];
-    assert.ok(asideSec.querySelector('.p2-aside-resume'), 'Resume all offered in Set aside even when pendingCount > 0');
-    assert.ok(asideSec.querySelector('.p2-hist-badge.is-later'));
+    assert.equal(asideSec.querySelector('.p2-aside-resume'), null, 'no Resume all in Set aside');
+    assert.equal(asideSec.querySelector('.p2-hist-badge.is-later'), null);
     assert.ok(asideSec.querySelector('.p2-hist-badge.is-reminded'));
 
     const end = buildEndCard({
-      laterIds: [2], remindedCount: 1, doneCount: 1, hasPrev: true, hasNext: false,
-      onMove: () => {}, onResumeLater: () => {},
+      remindedCount: 1, doneCount: 1, hasPrev: true, hasNext: false, onMove: () => {},
     });
-    assert.ok(end.querySelector('.pt-end-resume'), 'end card offers Resume local later');
+    assert.equal(end.querySelector('.pt-end-resume'), null, 'the end card offers no Resume');
     assert.ok(end.querySelector('.pt-end-p')?.textContent.includes('1 carte en rappel'), 'end card notes reminded card');
   } finally {
     setAppLanguage('fr');

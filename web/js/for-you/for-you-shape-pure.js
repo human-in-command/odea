@@ -507,7 +507,7 @@ export function carouselViewMode(requestedMode, _pendingCount = 0) {
  * @returns {R[]}
  */
 export function carouselHistoryRows(rows) {
-  return (rows || []).filter((r) => r.kind === 'past' || r.kind === 'later');
+  return (rows || []).filter((r) => r.kind === 'past' || r.kind === 'reminded');
 }
 
 /** @typedef {'unanswered' | 'aside' | 'answered'} OverviewGroup */
@@ -520,25 +520,23 @@ export const OVERVIEW_GROUPS = /** @type {const} */ (['unanswered', 'aside', 'an
  */
 export function overviewRowGroup(row) {
   if (isCarouselPendingKind(row.kind)) return 'unanswered';
-  if (row.kind === 'later') return 'aside';
+  if (row.kind === 'reminded') return 'aside';
   if (row.kind === 'past') return 'answered';
   return null;
 }
 
 /**
  * Groups rows into the three closed overview sections: unanswered, aside, answered.
- * @template {{ key: string, kind: string, asideOrigin?: 'local' | 'reminded' }} R
+ * @template {{ key: string, kind: string }} R
  * @param {R[]} rows
  * @returns {{ unanswered: R[], aside: R[], answered: R[],
- *   counts: { unanswered: number, aside: number, asideLocal: number, asideReminded: number, answered: number } }}
+ *   counts: { unanswered: number, aside: number, answered: number } }}
  */
 export function carouselOverviewGroups(rows) {
   const list = rows || [];
   const unanswered = carouselPendingRows(list.filter((r) => isCarouselPendingKind(r.kind)));
-  const aside = list.filter((r) => r.kind === 'later');
+  const aside = list.filter((r) => r.kind === 'reminded');
   const answered = list.filter((r) => r.kind === 'past');
-  const asideLocal = aside.filter((r) => r.asideOrigin !== 'reminded').length;
-  const asideReminded = aside.filter((r) => r.asideOrigin === 'reminded').length;
   return {
     unanswered,
     aside,
@@ -546,8 +544,6 @@ export function carouselOverviewGroups(rows) {
     counts: {
       unanswered: unanswered.length,
       aside: aside.length,
-      asideLocal,
-      asideReminded,
       answered: answered.length,
     },
   };

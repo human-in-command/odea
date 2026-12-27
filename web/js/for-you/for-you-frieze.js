@@ -3,13 +3,12 @@
 import { $, api, h } from '../core/core.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { rememberRefs } from '../messages/messages.js';
-import { bringBackLate } from './for-you-pure.js';
 import { deckEntries } from './for-you-deck-pure.js';
-import { ptState, readLater, writeLater } from './for-you-shared.js';
+import { ptState } from './for-you-shared.js';
 import { followTitle, isSystemCard, systemPane, views } from './for-you-system-card.js';
 import { drawCard } from './for-you-card.js';
 import { dressCard, warmImages } from './for-you-card-dress.js';
-import { applyNavEnter, attachAuxNav, bindCarouselGestures, buildSystemRows, createLaterUndo,
+import { applyNavEnter, attachAuxNav, bindCarouselGestures, buildSystemRows,
   hasCardDraft, reconcilePeeks, syncFailureBanner, syncOutsideFilter, syncPastSlot } from './for-you-rows.js';
 import { buildHistoryNodes, ensureOverviewTools, syncEndCardSlot, syncToolsUI } from './for-you-overview.js';
 import { syncSysNav, sysSectionOf, unshowSysSection } from './for-you-sys.js';
@@ -101,12 +100,11 @@ const showFailure = () => syncFailureBanner(view.stage, view.failed, () => read(
 export function forgetFrieze() {
   halt();
   clearLeaveTimer();
-  laterUndo.clear();
   roomWatch?.disconnect(); roomWatch = null;
   const zone = view.stage && $('.pt-stack', view.stage);
   if (zone && view.stage?.parentElement) { zone.remove(); view.stage.before(zone); }
   const sel = ['.pt-fr-head-bar', '.p2-carousel-stage', '.p2-history-panel', '.pt-fr-past',
-    '.pt-fr-sys', '.p2-end-card', '.pt-fr-failed', '.pt-fr-undo-bar', '.p2-hist-btn', '.p2-present-btn', '.p2-aside-btn']
+    '.pt-fr-sys', '.p2-end-card', '.pt-fr-failed', '.p2-hist-btn', '.p2-present-btn', '.p2-aside-btn']
     .map((s) => `#view-pourtoi ${s}`).join(',');
   for (const node of document.querySelectorAll(sel)) node.remove();
   Object.assign(view, { epoch: view.epoch + 1, history: NO_HISTORY, rows: [], pending: [], track: [], selected: null,
@@ -115,26 +113,6 @@ export function forgetFrieze() {
     historySig: '', endSig: '', waitingSig: '', failed: null, leaving: false, stale: false, moving: false, navDir: 0 });
   cards.reset(); ptState.openInfo = false;
 }
-
-const laterUndo = createLaterUndo({
-  geometry: () => ({ stacked: viewportWidth() < 1280, below: 0, bottom: 0, stageTop: 0 }),
-  list: () => view.stage?.parentElement || null,
-  openCard,
-  findRow: (rid) => view.rows.find((r) => r.rid === rid) || buildRows().find((r) => r.rid === rid),
-  restore(row) {
-    if (row.rid == null) return;
-    writeLater(bringBackLate(readLater(), row.rid));
-    view.mode = 'decisions';
-    view.openedHistory = null;
-    view.rows = shownRows();
-    view.pending = carouselPendingRows(view.rows);
-    if (view.rows.some((r) => r.key === row.key)) { openRow(row.key); return; }
-    const zone = $('#view-pourtoi .pt-stack');
-    if (zone) { ptState.current = row.rid; drawCard(zone); update(); }
-  },
-});
-
-export const offerLaterUndo = (/** @type {number} */ rid) => laterUndo.offer(rid);
 
 const systemRows = () => buildSystemRows(ptState.data, views());
 
@@ -147,7 +125,7 @@ function buildRows() {
   const waiting = (data ? [...data.questions, ...deckEntries(data)] : []).sort((a, b) => place(a) - place(b));
   return friezeRows(view.history, {
     waiting: /** @type {Parameters<typeof friezeRows>[1]['waiting']} */ (waiting),
-    later: readLater(), done: ptState.done, system: systemRows(),
+    done: ptState.done, system: systemRows(),
   }, (group) => tp(`frise.group_${group}`));
 }
 
@@ -217,7 +195,7 @@ function syncHeroTools(mode) {
     },
   });
   syncToolsUI({
-    ...tools, asideCount: view.rows.filter((r) => r.kind === 'later').length, overviewGroup: view.overviewTarget,
+    ...tools, asideCount: view.rows.filter((r) => r.kind === 'reminded').length, overviewGroup: view.overviewTarget,
     mode, openedHistory: view.openedHistory, pos: carouselPosition(view.pending, view.selected),
     pendingCount: view.pending.length,
     inPending: mode === 'decisions' && !view.openedHistory && view.pending.some((r) => r.key === view.selected),
@@ -253,21 +231,16 @@ function renderHistory(mode) {
   box.hidden = !showList;
   if (!showList) return;
   const histRows = carouselHistoryRows(view.rows);
-  const laterIds = readLater();
-  const sig = JSON.stringify([view.pending.length, laterIds, ptState.done.size,
-    view.rows.filter((r) => isCarouselPendingKind(r.kind) || r.kind === 'later' || r.kind === 'past')
-      .map((r) => [r.key, r.kind, r.asideOrigin || '', r.title, r.subject, r.author, r.answer, r.by, r.at]),
+  const sig = JSON.stringify([view.pending.length, ptState.done.size,
+    view.rows.filter((r) => isCarouselPendingKind(r.kind) || r.kind === 'reminded' || r.kind === 'past')
+      .map((r) => [r.key, r.kind, r.title, r.subject, r.author, r.answer, r.by, r.at]),
     !!view.history.next, view.reading, currentAppLanguage()]);
   if (sig !== view.historySig) {
     view.historySig = sig;
     box.replaceChildren(...buildHistoryNodes({
-      pendingCount: view.pending.length, laterIds, doneCount: ptState.done.size, rows: view.rows, histRows,
+      pendingCount: view.pending.length, doneCount: ptState.done.size, rows: view.rows, histRows,
       hasMore: !!view.history.next, reading: view.reading,
-    onResumeLater: () => {
-      view.mode = 'decisions'; view.openedHistory = null; view.overviewTarget = null; view.pendingScrollGroup = null;
-      const zone = $('#view-pourtoi .pt-stack'); if (zone) drawCard(zone); update();
-    },
-    onOpenRow: openHistoryRow, onLoadMore: () => read('older'),
+      onOpenRow: openHistoryRow, onLoadMore: () => read('older'),
   }));
   }
   if (view.pendingScrollGroup) {
@@ -281,13 +254,6 @@ function openHistoryRow(key) {
   const row = view.rows.find((r) => r.key === key);
   if (!row) return;
   if (isCarouselPendingKind(row.kind)) { openRow(key); return; }
-  if (row.kind === 'later' && row.asideOrigin !== 'reminded' && row.rid != null) {
-    writeLater(bringBackLate(readLater(), row.rid)); ptState.current = row.rid;
-    const zone = $('#view-pourtoi .pt-stack'); if (zone) drawCard(zone);
-    syncTrack();
-    const refreshed = view.track.find((r) => r.key === key) || view.rows.find((r) => r.key === key);
-    if (refreshed && refreshed.kind !== 'later') { openRow(key); return; }
-  }
   view.mode = 'history'; view.openedHistory = key; view.selected = key; update();
 }
 
@@ -306,12 +272,12 @@ function drawOpen(row) {
   const bounds = carouselBounds(view.track, row.key);
   if (card.classList.contains('pt-card')) {
     card.classList.add('p2-card');
-    if (row.kind === 'past' || isSystemCard(row) || (row.kind === 'later' && !!view.openedHistory)) {
+    if (row.kind === 'past' || isSystemCard(row) || (row.kind === 'reminded' && !!view.openedHistory)) {
       attachAuxNav(card, row, {
         inCarousel: !view.openedHistory,
         hasPrev: bounds.hasPrev,
         hasNext: bounds.hasNext,
-        histPast: [...view.rows.filter((r) => r.kind === 'later' && r.asideOrigin === 'reminded'),
+        histPast: [...view.rows.filter((r) => r.kind === 'reminded'),
           ...carouselHistoryRows(view.rows).filter((r) => r.kind === 'past')],
         onBack: () => { view.openedHistory = null; update(); },
         onOpen: openHistoryRow,
@@ -319,7 +285,7 @@ function drawOpen(row) {
       });
     }
     dressCard(card, row);
-    if (row.kind === 'waiting' || row.kind === 'later') {
+    if (row.kind === 'waiting' || row.kind === 'reminded') {
       const prevBtn = /** @type {HTMLButtonElement | null} */ ($('.pt-actions .pt-g.prec', card));
       const nextBtn = /** @type {HTMLButtonElement | null} */ ($('.pt-actions .pt-g.suiv', card));
       if (prevBtn) prevBtn.disabled = !bounds.hasPrev;
@@ -369,11 +335,9 @@ function showSelected(mode) {
     zone.hidden = true;
     const bounds = carouselBounds(view.track, CAROUSEL_END_KEY);
     view.endSig = syncEndCardSlot(stage, zone, {
-      laterIds: readLater(),
-      remindedCount: view.rows.filter((r) => r.kind === 'later' && r.asideOrigin === 'reminded').length,
+      remindedCount: view.rows.filter((r) => r.kind === 'reminded').length,
       doneCount: ptState.done.size, hasPrev: bounds.hasPrev, hasNext: bounds.hasNext,
       prevSig: view.endSig, onMove: move,
-      onResumeLater: () => { view.mode = 'decisions'; view.openedHistory = null; view.selected = null; drawCard(zone); update(); },
     });
     drawOpen(row);
     return;
@@ -381,7 +345,7 @@ function showSelected(mode) {
   for (const old of stage.querySelectorAll(':scope > .p2-end-card')) old.remove();
   view.endSig = '';
   const shown = /** @type {HTMLElement | null} */ ($('.pt-card.above', zone));
-  if (row.rid != null && (row.kind === 'waiting' || (row.kind === 'later' && ptState.order.includes(row.rid)))
+  if (row.rid != null && (row.kind === 'waiting' || (row.kind === 'reminded' && ptState.order.includes(row.rid)))
     && (ptState.current !== row.rid || Number(shown?.dataset.rid) !== row.rid)) {
     ptState.current = row.rid;
     const wasMoving = view.moving;
@@ -418,7 +382,6 @@ function update() {
   followTitle(mode === 'decisions' && !view.openedHistory ? currentRow() : undefined);
   syncStageHeight();
   requestAnimationFrame?.(syncStageHeight);
-  laterUndo.paint();
   if (mode === 'decisions' && !view.openedHistory && carouselBounds(view.track, view.selected).nearPastEdge
     && view.history.next && !view.reading && stageConnected()) {
     read('older');
@@ -464,8 +427,7 @@ export function openRow(key, dir = 0) {
   clearLeaveTimer();
   const row = view.track.find((r) => r.key === key) || view.rows.find((r) => r.key === key);
   if (!row || row.kind === 'head') return;
-  if (key !== view.selected) laterUndo.consumeOpening(true);
-  if (row.kind === 'later') { openHistoryRow(key); return; }
+  if (row.kind === 'reminded') { openHistoryRow(key); return; }
   const section = row.kind === 'system' && !row.card ? sysSectionOf(row) : null;
   if (row.kind === 'system' && !row.card && !section) {
     const target = row.target ? $(`#view-pourtoi ${row.target}`) : null;
@@ -490,7 +452,6 @@ export function openRow(key, dir = 0) {
 }
 
 function followTop() {
-  laterUndo.consumeOpening(false);
   const rid = ptState.current;
   const row = view.rows.find((r) => r.rid === rid);
   const chosen = view.track.find((r) => r.key === view.selected) || cards.kept(view.selected);
@@ -576,7 +537,7 @@ for (const name of ['pt-boards-read', 'pt-card-grew']) {
 
 window.addEventListener('resize', () => {
   if (!stageConnected() || !$('#view-pourtoi.on')) return;
-  drawHead(); syncStageHeight(); renderPeeks(activeMode()); laterUndo.paint();
+  drawHead(); syncStageHeight(); renderPeeks(activeMode());
 });
 
 /** @type {ResizeObserver | null} */ let roomWatch = null;

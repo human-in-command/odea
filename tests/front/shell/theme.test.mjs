@@ -962,5 +962,18 @@ cas('for-you-frieze.css never places a trailing color token after a comma in bac
   }
 });
 
+cas('for-you-frieze.css lets a phone card take a left swipe: pan-y touch-action under 640px on the card, its scroll body and its panes', () => {
+  const css = CSS_SOURCES['css/for-you-frieze.css'];
+  const regle = [...css.matchAll(/@media \(max-width: 640px\) \{\s*([^{}]*)\{([^{}]*)\}\s*\}/g)].find(([, , corps]) => /touch-action\s*:\s*pan-y/.test(corps));
+  assert.ok(regle, 'a max-width 640px rule sets touch-action: pan-y');
+  for (const sel of ['.p2-card', '.p2-scroll-body', '.pt-oc-text', '.pt-oc-side']) {
+    assert.ok(regle[1].includes(sel), `${sel} is named in the rule`);
+  }
+});
+
+cas('for-you-frieze.css keeps the Remind me menu on screen under 760px', () => {
+  assert.match(CSS_SOURCES['css/for-you-frieze.css'], /@media \(max-width: 760px\) \{ \.pt-p2 \.p2-card \.pt-remind-menu \{ left: 0; transform: none; \} \}/);
+});
+
 console.log(`${n - echecs}/${n} cas verts`);
 process.exit(echecs ? 1 : 0);

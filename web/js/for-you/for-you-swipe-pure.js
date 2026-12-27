@@ -4,7 +4,7 @@ import { CLICK_THRESHOLD, GESTURE_THRESHOLD, classifyGesture } from './for-you-s
 
 export const LEFT_EDGE_PX = 24;
 export const RIGHT_SHIFT_MAX = 8;
-export const LATER_REVEAL_PX = 52;
+export const BLOCKED_SHIFT_MAX = 12;
 
 const clamp01 = (/** @type {number} */ v) => Math.max(0, Math.min(1, v));
 
@@ -36,21 +36,23 @@ export function gestureAxis(dx, dy, traveled) {
 }
 
 /**
- * @param {{ dx: number, dy: number, traveled: number, canRight: boolean }} input
- * @returns {{ side: 'left' | 'right' | 'none', progress: number, ready: boolean, showLater: boolean, cardX: number, vers: '' | 'presque-tard' | 'tard' | 'presque-droite' | 'droite' }}
+ * @param {{ dx: number, dy: number, traveled: number, canRight: boolean, canLeft?: boolean }} input
+ * @returns {{ side: 'left' | 'right' | 'none', progress: number, ready: boolean, cardX: number, vers: '' | 'presque-suiv' | 'suiv' | 'presque-droite' | 'droite' }}
  */
-export function swipeFeedback({ dx, dy, traveled, canRight }) {
+export function swipeFeedback({ dx, dy, traveled, canRight, canLeft = true }) {
   const ax = Math.abs(dx), ay = Math.abs(dy);
+  if (dx < 0 && !canLeft) {
+    return { side: 'left', progress: 0, ready: false, cardX: Math.max(dx / 4, -BLOCKED_SHIFT_MAX), vers: '' };
+  }
   if (dx < 0) {
     const progress = clamp01(-dx / GESTURE_THRESHOLD);
-    const ready = classifyGesture(dx, dy, traveled) === 'tard';
+    const ready = classifyGesture(dx, dy, traveled) === 'suiv';
     return {
       side: 'left',
       progress,
       ready,
-      showLater: -dx >= LATER_REVEAL_PX,
       cardX: dx,
-      vers: ready ? 'tard' : -dx >= CLICK_THRESHOLD && ax > ay ? 'presque-tard' : '',
+      vers: ready ? 'suiv' : -dx >= CLICK_THRESHOLD && ax > ay ? 'presque-suiv' : '',
     };
   }
   if (dx > 0 && canRight) {
@@ -60,22 +62,21 @@ export function swipeFeedback({ dx, dy, traveled, canRight }) {
       side: 'right',
       progress,
       ready,
-      showLater: false,
       cardX: Math.min(RIGHT_SHIFT_MAX, (dx * RIGHT_SHIFT_MAX) / GESTURE_THRESHOLD),
       vers: ready ? 'droite' : dx >= CLICK_THRESHOLD && ax > ay ? 'presque-droite' : '',
     };
   }
-  return { side: 'none', progress: 0, ready: false, showLater: false, cardX: 0, vers: '' };
+  return { side: 'none', progress: 0, ready: false, cardX: 0, vers: '' };
 }
 
 /**
- * @param {{ dx: number, dy: number, traveled: number, canRight: boolean, cancelled?: boolean }} input
- * @returns {'later' | 'recommended' | 'none'}
+ * @param {{ dx: number, dy: number, traveled: number, canRight: boolean, canLeft?: boolean, cancelled?: boolean }} input
+ * @returns {'next' | 'recommended' | 'none'}
  */
-export function swipeOutcome({ dx, dy, traveled, canRight, cancelled = false }) {
+export function swipeOutcome({ dx, dy, traveled, canRight, canLeft = true, cancelled = false }) {
   if (cancelled) return 'none';
   const gesture = classifyGesture(dx, dy, traveled);
-  if (gesture === 'tard') return 'later';
+  if (gesture === 'suiv' && canLeft) return 'next';
   if (gesture === 'reco' && canRight) return 'recommended';
   return 'none';
 }

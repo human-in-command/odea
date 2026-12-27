@@ -129,12 +129,12 @@
 .pt-stamp { display: none; position: absolute; top: 22px; right: 18px; z-index: 3; padding: 5px 12px;
   border-radius: 10px; border: 2px solid currentColor; font: 700 14px var(--mono); letter-spacing: .12em;
   text-transform: uppercase; transform: rotate(9deg); background: rgba(var(--bg-rgb),.88); pointer-events: none; }
-.pt-stamp.tard { color: var(--warn); }
+.pt-stamp.suiv { color: var(--accent-2); }
 .pt-stamp.ok { color: var(--live); }
-.pt-card[data-vers$="tard"] .pt-stamp.tard,
+.pt-card[data-vers$="suiv"] .pt-stamp.suiv,
 .pt-card.sent .pt-stamp.ok { display: block; }
 .pt-card[data-vers^="presque"] .pt-stamp { opacity: .45; }
-.pt-card[data-vers="tard"] { border-color: rgba(var(--warn-rgb),.6); }
+.pt-card[data-vers="suiv"] { border-color: rgba(var(--accent-2-rgb),.6); }
 .pt-card.sent { border-color: rgba(var(--live-rgb),.55); }
 
 .pt-actions { display: flex; justify-content: center; gap: 28px; padding: 2px 0; }
@@ -145,7 +145,6 @@
   transition: border-color .12s, color .12s; }
 .pt-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8;
   stroke-linecap: round; stroke-linejoin: round; }
-.pt-g.tard .pt-circle { color: var(--warn); border-color: rgba(var(--warn-rgb),.45); }
 .pt-g.fil .pt-circle { color: var(--text); }
 .pt-g.rappel .pt-circle { color: var(--accent); border-color: rgba(var(--accent-rgb),.45); }
 .pt-remind { position: relative; display: flex; flex-direction: column; align-items: center; }
@@ -167,12 +166,6 @@
 .pt-end-halo .pt-icon { width: 40px; height: 40px; stroke-width: 2; filter: drop-shadow(0 0 6px rgba(var(--accent-2-rgb),.8)); }
 .pt-end-t { font-size: 24px; font-weight: 650; letter-spacing: -.02em; }
 .pt-end-p { color: var(--muted); font-size: 15px; }
-.pt-end-resume { display: none; }
-@media (max-width: 1023.98px) {
-  .pt-end-resume { display: inline-flex; align-items: center; justify-content: center; min-height: 48px;
-    padding: 0 22px; margin-top: 4px; border-radius: 99px; font-weight: 600;
-    border-color: rgba(var(--accent-2-rgb),.6); color: var(--accent-2); }
-}
 
 .pt-threadshead { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 12px 2px;
   border-top: 1px solid var(--edging); text-align: left; font: 600 11px var(--mono); letter-spacing: .14em;

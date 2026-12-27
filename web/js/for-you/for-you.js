@@ -12,7 +12,7 @@ import { forYouBadgeCount, newQuestionsToNotify, referenceTexts, followedThread,
 import { t } from '../i18n/i18n.js';
 import { currentSpaces } from '../core/context-filter.js';
 import { spaceBadgeView } from '../core/context-filter-pure.js';
-import { PT_STORE, ptState, ptDone, ptRemaining, ptParts, ptTopPart, updateForYouBadge, ageQuestion, shortAge, forYouTitle, heroSentence } from './for-you-shared.js';
+import { PT_STORE, ptState, ptDone, ptRemaining, ptParts, ptTopPart, updateForYouBadge, ageQuestion, shortAge, forYouTitle, heroSentence, dropRetiredLater } from './for-you-shared.js';
 import { awaitingClickCount } from '../machines/launch-consent-pure.js';
 import { ptPost } from './for-you-post.js';
 import { alertsPills, notifyQuestions } from './for-you-alerts.js';
@@ -23,7 +23,7 @@ import { place } from './for-you-threads.js';
 import { createHeldPaint } from './for-you-paint-pure.js';
 import { createForYouRefreshCoalescer } from './for-you-refresh-pure.js';
 import { afterCard, drawCard } from './for-you-card.js';
-import { followPile, travelPile, followingRow, leaveFor, deferLeave, settleQuestion, offerLaterUndo, forgetFrieze, mountFrieze, refreshFrieze, move } from './for-you-frieze.js';
+import { followPile, travelPile, followingRow, leaveFor, deferLeave, settleQuestion, forgetFrieze, mountFrieze, refreshFrieze, move } from './for-you-frieze.js';
 import { wholeTitle, writeTitle } from './for-you-system-card.js';
 import { restoreSysSections } from './for-you-sys.js';
 import { systemKeys } from './for-you-system-pure.js';
@@ -217,6 +217,8 @@ const refreshCoalescer = createForYouRefreshCoalescer({
   run: (navigation, options, ready) => executeRefreshForYou(navigation, options, ready),
   hidden: () => document.hidden || /** @type {HTMLElement} */ (appEl).hidden,
 });
+
+dropRetiredLater();
 
 /**
  * @param {Navigation} [navigation]
@@ -458,7 +460,6 @@ Object.assign(ptState.callbacks, {
   leaveFor,
   deferLeave,
   settleQuestion,
-  offerLaterUndo,
   redraw: () => renderForYou(false),
 });
 

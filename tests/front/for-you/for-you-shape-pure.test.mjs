@@ -133,7 +133,7 @@ test('carouselPendingRows orders permissions, waiting (oldest first), and system
     { key: 'q2', kind: 'waiting' },
     { key: 'q1', kind: 'waiting' },
     { key: 's1', kind: 'system' },
-    { key: 'l1', kind: 'later' },
+    { key: 'l1', kind: 'reminded' },
     { key: 'a1', kind: 'past' },
   ];
   assert.equal(isCarouselPendingKind('waiting'), true);
@@ -283,7 +283,7 @@ test('carouselOverviewGroups separates unanswered, aside (local + reminded) and 
   assert.equal(overviewRowGroup({ kind: 'permission' }), 'unanswered');
   assert.equal(overviewRowGroup({ kind: 'waiting' }), 'unanswered');
   assert.equal(overviewRowGroup({ kind: 'system' }), 'unanswered');
-  assert.equal(overviewRowGroup({ kind: 'later' }), 'aside');
+  assert.equal(overviewRowGroup({ kind: 'reminded' }), 'aside');
   assert.equal(overviewRowGroup({ kind: 'past' }), 'answered');
   assert.equal(overviewRowGroup({ kind: 'head' }), null);
 
@@ -293,13 +293,13 @@ test('carouselOverviewGroups separates unanswered, aside (local + reminded) and 
     { key: 'q1', kind: 'waiting' },
     { key: 'p1', kind: 'permission' },
     { key: 's1', kind: 'system' },
-    { key: 'l1', kind: 'later', asideOrigin: 'local' },
-    { key: 'r1', kind: 'later', asideOrigin: 'reminded' },
+    { key: 'r1', kind: 'reminded' },
+    { key: 'r2', kind: 'reminded' },
     { key: 'a1', kind: 'past' },
   ];
   const groups = carouselOverviewGroups(rows);
   assert.deepEqual(groups.unanswered.map((r) => r.key), ['p1', 'q1', 'q2', 's1']);
-  assert.deepEqual(groups.aside.map((r) => r.key), ['l1', 'r1']);
+  assert.deepEqual(groups.aside.map((r) => r.key), ['r1', 'r2']);
   assert.deepEqual(groups.answered.map((r) => r.key), ['a1']);
-  assert.deepEqual(groups.counts, { unanswered: 4, aside: 2, asideLocal: 1, asideReminded: 1, answered: 1 });
+  assert.deepEqual(groups.counts, { unanswered: 4, aside: 2, answered: 1 });
 });

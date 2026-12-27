@@ -38,14 +38,6 @@ import { threadWorkingInfo, threadBackgroundJobInfo } from '../activity/activity
  *     tints?: Payload['tints'] | null}} ForYouData
  */
 
-/**
- * @param {number[] | null | undefined} tard
- * @param {number} id
- */
-export function later(tard, id) {
-  return (tard || []).filter((x) => x !== id).concat([id]);
-}
-
 export const CLICK_THRESHOLD = 10;
 export const GESTURE_THRESHOLD = 104;
 
@@ -58,7 +50,7 @@ export function classifyGesture(dx, dy, traveled) {
   const ax = Math.abs(dx), ay = Math.abs(dy);
   const far = Math.max(traveled || 0, Math.hypot(dx, dy));
   if (far < CLICK_THRESHOLD) return 'clic';
-  if (dx <= -GESTURE_THRESHOLD && ax > ay) return 'tard';
+  if (dx <= -GESTURE_THRESHOLD && ax > ay) return 'suiv';
   if (dx >= GESTURE_THRESHOLD && ax > ay) return 'reco';
   return 'rien';
 }

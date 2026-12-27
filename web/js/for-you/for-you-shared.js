@@ -12,8 +12,6 @@ import { currentSpaces } from '../core/context-filter.js';
 import { spaceBadgeView } from '../core/context-filter-pure.js';
 
 export const PT_STORE = 'odea.pt.';
-// ptCollect only sweeps PT_STORE; PT_LATER stays outside that prefix.
-const PT_LATER = 'odea.pt-tard';
 export const PHONE = window.matchMedia('(max-width: 640px)');
 
 /** @typedef {import('./for-you-sections-pure.js').ForYouData} ForYouData */
@@ -44,7 +42,6 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
  * @property {typeof import('./for-you-frieze.js').leaveFor} leaveFor
  * @property {(q: Question | null, settlement?: QuestionSettlement | null) => void} [settleQuestion]
  * @property {(wait: number, after: () => void) => void} [deferLeave]
- * @property {(rid: number) => void} [offerLaterUndo]
  */
 
 /**
@@ -149,21 +146,8 @@ export function ptEraseDraft(id) {
   try { localStorage.removeItem(doPtKey(id)); } catch (e) { /* same */ }
 }
 
-export function readLater() {
-  try {
-    const v = JSON.parse(localStorage.getItem(PT_LATER) || '[]');
-    return Array.isArray(v) ? v.filter(Number.isFinite) : [];
-  } catch (e) { return []; }
-}
-
-/**
- * @param {number[]} ids
- */
-export function writeLater(ids) {
-  try {
-    if (ids.length) localStorage.setItem(PT_LATER, JSON.stringify(ids));
-    else localStorage.removeItem(PT_LATER);
-  } catch (e) { /* refused: the pile forgets "later" at reload */ }
+export function dropRetiredLater() {
+  try { localStorage.removeItem('odea.pt-tard'); } catch (e) { /* refused: nothing to drop */ }
 }
 
 /**
@@ -225,7 +209,6 @@ export function updateForYouBadge(n) {
 const NS_SVG = 'http://www.w3.org/2000/svg';
 /** @type {Record<string, [string, Record<string, number | string>][]>} */
 const ICONS = {
-  tard: [['circle', { cx: 12, cy: 13, r: 8 }], ['path', { d: 'M12 9v4l2.5 2M9 2h6' }]],
   fil: [['path', { d: 'M5 5h14v10H9l-4 4z' }]],
   prec: [['path', { d: 'm15 18-6-6 6-6' }]],
   suiv: [['path', { d: 'M12 19V5M6 11l6-6 6 6' }]],

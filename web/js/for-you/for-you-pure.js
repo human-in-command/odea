@@ -209,23 +209,16 @@ export function splitOption(text) {
  * Prioritize remind_back cards; trim sub-ms precision for browsers without >3 fraction digits.
  * @template {{request_id: number, created_at?: string, remind_back?: boolean}} Q
  * @param {Q[] | null | undefined} questions
- * @param {number[] | null | undefined} tard
  * @param {boolean} [newestFirst]
  */
-export function stackOrder(questions, tard, newestFirst = false) {
+export function stackOrder(questions, newestFirst = false) {
   const age = (/** @type {Q} */ q) => {
     const d = Date.parse(String(q.created_at || '').replace(/(\.\d{3})\d+/, '$1'));
     return Number.isFinite(d) ? d : -Infinity;
   };
   const back = (/** @type {Q} */ q) => (q.remind_back ? 0 : 1);
-  const sortBy = (questions || []).slice().sort((a, b) => back(a) - back(b)
+  return (questions || []).slice().sort((a, b) => back(a) - back(b)
     || (newestFirst ? -1 : 1) * (age(a) - age(b) || a.request_id - b.request_id));
-  const rank = new Map((tard || []).map((id, i) => [id, i]));
-  return {
-    toDecide: sortBy.filter((q) => !rank.has(q.request_id)),
-    later: sortBy.filter((q) => rank.has(q.request_id))
-      .sort((a, b) => (rank.get(a.request_id) ?? 0) - (rank.get(b.request_id) ?? 0)),
-  };
 }
 
 /**
@@ -259,23 +252,6 @@ export function afterWithdrawal(ids, id) {
 }
 
 /**
- * @param {number[] | null | undefined} tard
- * @param {number} id
- */
-export function bringBackLate(tard, id) {
-  return (tard || []).filter((x) => x !== id);
-}
-
-/**
- * @param {number[] | null | undefined} tard
- * @param {number[]} aliveList
- */
-export function keepAlive(tard, aliveList) {
-  const v = new Set(aliveList);
-  return (tard || []).filter((x) => v.has(x));
-}
-
-/**
  * @param {{ checked?: boolean, multi?: boolean, index?: number, recommended?: boolean }} [opts]
  * @returns {{ chosen: boolean, checked: boolean, keyText: string, ariaPressed: string, titleKey: string }}
  */
@@ -295,7 +271,7 @@ export function optionButtonState({ checked = false, multi = false, index = 0, r
 import { ageMinute } from './for-you-sections-pure.js';
 
 export {
-  later, CLICK_THRESHOLD, GESTURE_THRESHOLD, classifyGesture, enterSends, disconnectionsTitle, reconnectState, reconnectPaintKey, newQuestionsToNotify, waitingQuestionCount, forYouParts, forYouTopSignature, forYouThreadsSignature, questionSignature, threadSignature, compareKeys, cardAction, ageMinute, RESTARTS, forYouBadgeCount, pendingInviteView, gatewayProposalView, forYouThreadWorking, forYouThreadBackgroundJob, forYouThreadTakesPart, unapprovedRepositoryView, unapprovedRepositoriesTitle, unapprovedRepositoriesHero,
+  CLICK_THRESHOLD, GESTURE_THRESHOLD, classifyGesture, enterSends, disconnectionsTitle, reconnectState, reconnectPaintKey, newQuestionsToNotify, waitingQuestionCount, forYouParts, forYouTopSignature, forYouThreadsSignature, questionSignature, threadSignature, compareKeys, cardAction, ageMinute, RESTARTS, forYouBadgeCount, pendingInviteView, gatewayProposalView, forYouThreadWorking, forYouThreadBackgroundJob, forYouThreadTakesPart, unapprovedRepositoryView, unapprovedRepositoriesTitle, unapprovedRepositoriesHero,
 } from './for-you-sections-pure.js';
 
 /** @typedef {import('./for-you-sections-pure.js').ForYouData} ForYouData */

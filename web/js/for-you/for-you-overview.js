@@ -4,7 +4,7 @@ import { $, h } from '../core/core.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
 import { t } from '../i18n/i18n.js';
-import { doIcon, ptReadDraft, ptState, readLater, writeLater } from './for-you-shared.js';
+import { doIcon, ptReadDraft } from './for-you-shared.js';
 import { dayMark } from './for-you-frieze-pure.js';
 import { OVERVIEW_GROUPS, carouselOverviewGroups, isCarouselPendingKind } from './for-you-shape-pure.js';
 import { tint } from './for-you-shape.js';
@@ -27,8 +27,8 @@ function historyMeta(row) {
     return [row.kind === 'permission' && tp('frise.sys_permissions'), row.deck && tp('frise.deck_mark'),
       row.rid != null && ptReadDraft(row.rid) && tp('frise.draft_mark')].filter(Boolean).join(' · ') || row.excerpt || '';
   }
-  if (row.kind === 'later') {
-    return [tp(row.asideOrigin === 'reminded' ? 'frise.reminded_waiting' : 'frise.later_mark'),
+  if (row.kind === 'reminded') {
+    return [tp('frise.reminded_waiting'),
       row.rid != null && ptReadDraft(row.rid) && tp('frise.draft_mark')].filter(Boolean).join(' · ');
   }
   const who = row.by === 'you' ? tp('frise.you') : row.by === 'auto' ? tp('frise.auto') : null;
@@ -40,10 +40,8 @@ function historyMeta(row) {
 /** @param {Row} row */
 function rowBadge(row) {
   if (isCarouselPendingKind(row.kind)) return h('span', { class: 'p2-hist-badge is-unanswered', text: tp('frise.badge_unanswered') });
-  if (row.kind === 'later') {
-    const rem = row.asideOrigin === 'reminded';
-    return h('span', { class: `p2-hist-badge ${rem ? 'is-reminded' : 'is-later'}`,
-      text: tp(rem ? 'frise.badge_aside_reminded' : 'frise.badge_aside_local') });
+  if (row.kind === 'reminded') {
+    return h('span', { class: 'p2-hist-badge is-reminded', text: tp('frise.badge_aside_reminded') });
   }
   const tag = row.by === 'withdrawn' ? 'frise.withdrawn_tag'
     : (row.by === 'closed' || row.by === 'closed_by_you') ? 'frise.closed_tag' : 'frise.badge_answered';
@@ -51,17 +49,15 @@ function rowBadge(row) {
 }
 
 /**
- * @param {{ laterIds: number[], remindedCount?: number, doneCount: number, hasPrev: boolean, hasNext: boolean,
- *   onMove: (step: number) => void, onResumeLater: () => void }} opts
+ * @param {{ remindedCount?: number, doneCount: number, hasPrev: boolean, hasNext: boolean,
+ *   onMove: (step: number) => void }} opts
  * @returns {HTMLElement}
  */
-export function buildEndCard({ laterIds, remindedCount = 0, doneCount, hasPrev, hasNext, onMove, onResumeLater }) {
-  const laterCount = laterIds.length;
-  const hasAside = laterCount > 0 || remindedCount > 0;
+export function buildEndCard({ remindedCount = 0, doneCount, hasPrev, hasNext, onMove }) {
+  const hasAside = remindedCount > 0;
   const title = hasAside || doneCount ? tp(hasAside ? 'pt.pile_done_now' : 'pt.pile_all_done') : t('pt.nothing');
-  const desc = remindedCount > 0
-    ? tp(remindedCount === 1 ? 'frise.end_reminded_one' : 'frise.end_reminded_many', { n: remindedCount })
-    : (laterCount ? '' : t('pt.hero_empty'));
+  const desc = hasAside ? tp(remindedCount === 1 ? 'frise.end_reminded_one' : 'frise.end_reminded_many', { n: remindedCount })
+    : t('pt.hero_empty');
   return h('article', { class: 'pt-card p2-card p2-end-card', 'aria-label': title },
     (hasPrev || hasNext) ? h('div', { class: 'pt-actions p2-end-nav' },
       h('button', { class: 'pt-g prec', type: 'button', disabled: !hasPrev || null, onclick: () => onMove(-1) },
@@ -71,65 +67,47 @@ export function buildEndCard({ laterIds, remindedCount = 0, doneCount, hasPrev, 
     h('div', { class: 'p2-end-body' },
       h('span', { class: 'pt-end-halo', 'aria-hidden': 'true' }, doIcon('coche')),
       h('h2', { class: 'pt-end-t', text: title }),
-      desc ? h('p', { class: 'pt-end-p', text: desc }) : null,
-      laterCount ? h('button', { class: 'btn pt-end-resume', type: 'button',
-        text: t('pt.resume_later', { quoi: t(laterCount === 1 ? 'pt.later_q_phrase_one' : 'pt.later_q_phrase_many', { n: laterCount }) }),
-        onclick: () => {
-          const ids = readLater();
-          writeLater([]);
-          if (ids[0] != null) ptState.current = ids[0];
-          onResumeLater();
-        } }) : null));
+      desc ? h('p', { class: 'pt-end-p', text: desc }) : null));
 }
 
 /**
  * @param {HTMLElement} stage
  * @param {HTMLElement} zone
- * @param {{ laterIds: number[], remindedCount?: number, doneCount: number, hasPrev: boolean, hasNext: boolean,
- *   prevSig: string, onMove: (step: number) => void, onResumeLater: () => void }} opts
+ * @param {{ remindedCount?: number, doneCount: number, hasPrev: boolean, hasNext: boolean,
+ *   prevSig: string, onMove: (step: number) => void }} opts
  * @returns {string}
  */
-export function syncEndCardSlot(stage, zone, { laterIds, remindedCount = 0, doneCount, hasPrev, hasNext, prevSig, onMove, onResumeLater }) {
-  const sig = JSON.stringify([laterIds, remindedCount, doneCount, hasPrev, hasNext, currentAppLanguage()]);
+export function syncEndCardSlot(stage, zone, { remindedCount = 0, doneCount, hasPrev, hasNext, prevSig, onMove }) {
+  const sig = JSON.stringify([remindedCount, doneCount, hasPrev, hasNext, currentAppLanguage()]);
   const existing = $('.p2-end-card', stage);
   if (existing && sig === prevSig) return sig;
   if (existing) existing.remove();
-  zone.before(buildEndCard({ laterIds, remindedCount, doneCount, hasPrev, hasNext, onMove, onResumeLater }));
+  zone.before(buildEndCard({ remindedCount, doneCount, hasPrev, hasNext, onMove }));
   return sig;
 }
 
 /**
- * @param {{ pendingCount: number, laterIds: number[], doneCount: number, rows?: Row[], histRows: Row[],
- *   hasMore: boolean, reading: boolean, onResumeLater: () => void,
+ * @param {{ pendingCount: number, doneCount: number, rows?: Row[], histRows: Row[],
+ *   hasMore: boolean, reading: boolean,
  *   onOpenRow: (key: string) => void, onLoadMore: () => void }} opts
  * @returns {HTMLElement[]}
  */
-export function buildHistoryNodes({ pendingCount, laterIds, doneCount, rows, histRows, hasMore, reading, onResumeLater, onOpenRow, onLoadMore }) {
+export function buildHistoryNodes({ pendingCount, doneCount, rows, histRows, hasMore, reading, onOpenRow, onLoadMore }) {
   /** @type {HTMLElement[]} */
   const children = [];
-  const laterCount = laterIds.length;
   const groups = carouselOverviewGroups(rows || histRows);
-  const remindedCount = groups.counts.asideReminded;
-  const hasAside = laterCount > 0 || remindedCount > 0;
+  const remindedCount = groups.counts.aside;
+  const hasAside = remindedCount > 0;
   const hasAny = groups.unanswered.length + groups.aside.length + groups.answered.length > 0;
-  const resumeAll = () => {
-    const ids = readLater();
-    writeLater([]);
-    if (ids[0] != null) ptState.current = ids[0];
-    onResumeLater();
-  };
   if (pendingCount === 0 && (hasAside || doneCount > 0 || !hasAny)) {
     const title = hasAside || doneCount ? tp(hasAside ? 'pt.pile_done_now' : 'pt.pile_all_done') : t('pt.nothing');
-    const desc = remindedCount > 0
+    const desc = hasAside
       ? tp(remindedCount === 1 ? 'frise.end_reminded_one' : 'frise.end_reminded_many', { n: remindedCount })
-      : (laterCount || doneCount ? '' : t('pt.hero_empty'));
+      : (doneCount ? '' : t('pt.hero_empty'));
     children.push(h('div', { class: 'p2-empty-banner pt-end' },
       h('div', { class: 'p2-empty-main' }, h('span', { class: 'pt-end-halo', 'aria-hidden': 'true' }, doIcon('coche')),
         h('div', { class: 'p2-empty-copy' }, h('h2', { class: 'pt-end-t', text: title }),
-          desc ? h('p', { class: 'pt-end-p', text: desc }) : null)),
-      laterCount ? h('button', { class: 'btn pt-end-resume', type: 'button',
-        text: t('pt.resume_later', { quoi: t(laterCount === 1 ? 'pt.later_q_phrase_one' : 'pt.later_q_phrase_many', { n: laterCount }) }),
-        onclick: resumeAll }) : null));
+          desc ? h('p', { class: 'pt-end-p', text: desc }) : null))));
   }
   for (const group of OVERVIEW_GROUPS) {
     const list = groups[group];
@@ -139,13 +117,10 @@ export function buildHistoryNodes({ pendingCount, laterIds, doneCount, rows, his
       h('div', { class: 'p2-overview-head' },
         h('h2', { class: 'p2-overview-title', id: headId },
           tp(`frise.group_${group}`),
-          h('span', { class: 'p2-overview-count', text: String(list.length) })),
-        group === 'aside' && groups.counts.asideLocal > 0
-          ? h('button', { class: 'btn small p2-aside-resume', type: 'button', text: tp('frise.resume_all_later'), onclick: resumeAll })
-          : null),
+          h('span', { class: 'p2-overview-count', text: String(list.length) }))),
       h('div', { class: 'p2-hist-list', role: 'list', 'aria-labelledby': headId },
         list.map((row, i) => h('button', {
-          class: `p2-hist-row ${row.kind}` + (row.by ? ` by-${row.by}` : '') + (row.asideOrigin ? ` is-${row.asideOrigin}` : ''),
+          class: `p2-hist-row ${row.kind}` + (row.by ? ` by-${row.by}` : ''),
           type: 'button', role: 'listitem', style: tint(row.color), onclick: () => onOpenRow(row.key) },
         h('span', { class: 'p2-hist-top' }, h('i', { class: 'p2-hist-dot', 'aria-hidden': 'true' }),
           h('span', { class: 'p2-hist-sub', text: row.subject || row.title }),

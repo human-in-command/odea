@@ -84,7 +84,7 @@ test('already answered: "For You" moves on, the thread keeps the question under 
   } finally { restore(); }
 });
 
-test('"Next", "Later" and a failed card go through the frieze and its label', async () => {
+test('"Next" and a failed card go through the frieze and its label; no Later control (#2820)', async () => {
   const { dom, restore } = installDom();
   try {
     const { ptState, drawCard } = await modules();
@@ -96,9 +96,9 @@ test('"Next", "Later" and a failed card go through the frieze and its label', as
     drawCard(zone);
     const card = zone.querySelector('.pt-card.above');
     assert.equal(card.querySelector('.pt-reply .btn.primary span').textContent, 'Retry');
+    assert.equal(zone.querySelector('.pt-g.tard'), null, 'no Later button');
     press(zone.querySelector('.pt-g.suiv'));
-    press(zone.querySelector('.pt-g.tard'));
-    assert.deepEqual(opened, [`q${ptState.current + 1}`, `q${ptState.current + 1}`]);
+    assert.deepEqual(opened, [`q${ptState.current + 1}`]);
   } finally { restore(); }
 });
 

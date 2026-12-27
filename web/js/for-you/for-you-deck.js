@@ -214,7 +214,6 @@ export function deckCard(entry) {
     'aria-label': deck.title,
     ...(loading ? { 'aria-busy': 'true' } : {}),
   },
-    h('div', { class: 'pt-stamp tard', 'aria-hidden': 'true', text: tp('pt.later') }),
     h('div', { class: 'pt-stamp suiv', 'aria-hidden': 'true', text: tp('pt.next_card') }),
     h('div', { class: 'pt-stamp ok', 'aria-hidden': 'true', text: tp('pt.stamp_sent') }),
     h('div', { class: 'pt-cwho' },
