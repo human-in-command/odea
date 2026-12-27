@@ -301,7 +301,7 @@ type launchesElsewhereBody struct {
 type uiColorBody struct {
 	_     struct{} `api:"name=UiColorBody"`
 	Repo  string   `json:"repo" api:"required,max=100,min=1"`
-	Slot  *int     `json:"slot" api:"max=13.0,min=0.0"`
+	Slot  *int     `json:"slot" api:"max=19.0,min=0.0"`
 	Color *string  `json:"color" api:"pattern=^#[0-9a-fA-F]{6}$"`
 }
 

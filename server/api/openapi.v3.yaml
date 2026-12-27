@@ -20850,7 +20850,7 @@ components:
         slot:
           anyOf:
             - type: integer
-              maximum: 13.0
+              maximum: 19.0
               minimum: 0.0
             - type: 'null'
           title: Slot

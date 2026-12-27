@@ -305,9 +305,9 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 			t.Fatalf("expected 4xx when both slot and color are set, got %d", resp.StatusCode)
 		}
 		// Reject out-of-range slot.
-		resp, _ = doReq(http.MethodPut, "/api/v3/ui/network/color", map[string]any{"repo": "alpha", "slot": 14}, opCookie, nil)
+		resp, _ = doReq(http.MethodPut, "/api/v3/ui/network/color", map[string]any{"repo": "alpha", "slot": 20}, opCookie, nil)
 		if resp.StatusCode != http.StatusUnprocessableEntity && resp.StatusCode != http.StatusBadRequest {
-			t.Fatalf("expected 4xx for slot=14, got %d", resp.StatusCode)
+			t.Fatalf("expected 4xx for slot=20, got %d", resp.StatusCode)
 		}
 		// Reject malformed hex color.
 		resp, _ = doReq(http.MethodPut, "/api/v3/ui/network/color", map[string]any{"repo": "alpha", "color": "not-a-color"}, opCookie, nil)
