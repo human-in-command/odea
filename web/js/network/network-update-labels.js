@@ -4,6 +4,7 @@ import { guestTag, humLabel, threadTag } from './network-names.js';
 import { humKey, sceneGraph, sessKey } from './network-facts.js';
 import { humanPresenceLine } from '../participants/human-presence-pure.js';
 import { markGraph } from '../activity/activity.js';
+import { rendered } from './network-renders.js';
 import { sessionTag } from './network-tags.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */
@@ -23,6 +24,7 @@ export function syncLabels(R, M) {
   if (sceneGraph().labelLayer) {
     /** @type {Set<string>} */
     const seenOnes = new Set();
+    const circuit = !!rendered().circuit;
     /**
      * @param {string} key
      * @param {string|null} text
@@ -33,12 +35,19 @@ export function syncLabels(R, M) {
       let el = sceneGraph().labels.get(key);
       if (!el) {
         // Transition and ellipsis live inline because resolveTags sets maxWidth per frame.
-        el = /** @type {HTMLElement} */ (h('span', { class: `glabel ${thread} entree`,
+        const created = /** @type {HTMLElement} */ (h('span', { class: circuit ? `glabel ${thread}` : `glabel ${thread} entree`,
           style: 'transition: opacity .12s; overflow: hidden; text-overflow: ellipsis' }));
-        sceneGraph().labelLayer.appendChild(el);
-        sceneGraph().labels.set(key, el);
+        if (!circuit) created.addEventListener('animationend', () => created.classList.remove('entree'), { once: true });
+        sceneGraph().labelLayer.appendChild(created);
+        sceneGraph().labels.set(key, created);
+        el = created;
+      } else if (circuit && el.classList.contains('entree')) {
+        el.classList.remove('entree');
       }
-      if (text !== null && el.textContent !== text) el.textContent = text;
+      if (text !== null && el.textContent !== text) {
+        delete el.dataset.tmSig;
+        el.textContent = text;
+      }
     };
     for (const s of sessions) {
       const key = sessKey(s);
@@ -48,17 +57,10 @@ export function syncLabels(R, M) {
       sessionTag(el, s);
     }
     sceneGraph().sessionsEtiquetees = sessions;
-    for (const x of humans) {
-      const peerName = teammatePeerNameByHandle.get(x.handle);
-      if (peerName) ensure(humKey(x), peerName, 'humain teammate');
-      else ensure(humKey(x), humLabel(x), 'humain');
-    }
-    for (const x of guests) {
-      ensure(humKey(x), null, 'humain invite');
-      guestTag(sceneGraph().labels.get(humKey(x)), x);
-    }
+    const teammateKeys = new Set();
     for (const x of teammates) {
       const k = humKey(x);
+      teammateKeys.add(k);
       ensure(k, null, 'humain teammate');
       const el = sceneGraph().labels.get(k);
       const presLine = humanPresenceLine(x.presence);
@@ -71,6 +73,16 @@ export function syncLabels(R, M) {
           subText ? h('span', { class: 'gl-tm-sub', text: subText }) : null,
         ]);
       }
+    }
+    for (const x of humans) {
+      if (teammateKeys.has(humKey(x))) continue;
+      const peerName = teammatePeerNameByHandle.get(x.handle);
+      if (peerName) ensure(humKey(x), peerName, 'humain teammate');
+      else ensure(humKey(x), humLabel(x), 'humain');
+    }
+    for (const x of guests) {
+      ensure(humKey(x), null, 'humain invite');
+      guestTag(sceneGraph().labels.get(humKey(x)), x);
     }
     for (const t of threadList) {
       ensure('t:' + t.id, null, 'fil');

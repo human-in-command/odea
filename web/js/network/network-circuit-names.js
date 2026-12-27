@@ -8,20 +8,24 @@ import { toolOf } from './network-identity-pure.js';
 import { icosaSign } from './network-icons.js';
 import { paletteScene } from './network-palette.js';
 import { sessionSceneState } from './network-session-state.js';
+import { sessionTag } from './network-tags.js';
 import { icon } from './network-textures.js';
-import { boxesOverlap, nameMayReturn, placeNames } from './network-view-names-pure.js';
+import { NAME_GAP_PX, boxesOverlap, nameMayReturn, placeNames } from './network-view-names-pure.js';
 import { currentZone } from './network-zone.js';
 import { isHumanOnline } from '../participants/human-presence-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
 const THREAD_HEAD = 12, THREAD_UP = 13, MARGIN = 4, STILL_SIGN = 0.72, FAR_SIGN = 0.25;
-const CHOOSE_MS = 110, MEASURE_MS = 1000;
+const CHOOSE_MS = 350;
 
-/** @param {any} el a label @param {number} now @returns {{w: number, h: number}} its size, read again when what it says changes */
-function sizeOf(el, now) {
-  const sign = el.querySelector('.gl-name')?.dataset.sign;
-  const key = [el.className, el.dataset.circuit, el.textContent, sign].join('|');
-  if (el.__size?.key !== key || now - el.__size.at > MEASURE_MS) el.__size = { key, at: now, w: el.offsetWidth || 60, h: el.offsetHeight || 16 };
+/** @param {any} el a label @returns {{w: number, h: number}} its size, read again when what it shows changes */
+function sizeOf(el) {
+  const hovered = el.classList.contains('hovered');
+  const name = el.querySelector('.gl-name');
+  const text = !hovered && name ? name.textContent : el.textContent;
+  const sign = hovered ? name?.dataset.sign : undefined;
+  const key = [el.className, el.dataset.circuit, text, sign].join('|');
+  if (el.__size?.key !== key) el.__size = { key, w: el.offsetWidth || 60, h: el.offsetHeight || 16 };
   return el.__size;
 }
 
@@ -113,7 +117,16 @@ export function resolveCircuitNames(pending, width, height, hover, plates) {
   const g = /** @type {any} */ (graph), now = performance.now();
   const leftAt = g.circuitLeft || (g.circuitLeft = {});
   const zone = currentZone(width, height), top = zone.haut + MARGIN;
-  const sizes = new Map(pending.map((p) => [p.key, sizeOf(p.el, now)]));
+  for (const p of pending) {
+    const n = g.nodes.get(p.key);
+    const hovered = p.key === hover;
+    const wasHovered = p.el.classList.contains('hovered');
+    p.el.classList.toggle('hovered', hovered);
+    if (hovered && !wasHovered && n?.sess && p.el.dataset.sig) sessionTag(p.el, n.sess);
+    delete p.el.dataset.tie;
+    p.el.style.overflow = 'hidden';
+  }
+  const sizes = new Map(pending.map((p) => [p.key, sizeOf(p.el)]));
   const towers = roofs(g, { width, height, top }, (key) => sizes.get(key)?.h || 16);
   const cam = g.G.camera(), tan = Math.tan(cam.fov * Math.PI / 360), at = new g.V.THREE.Vector3();
   const chosen = g.hlNode?.id, meId = theHuman()?.id;
@@ -124,9 +137,6 @@ export function resolveCircuitNames(pending, width, height, hover, plates) {
     const tower = towers.get(p.key);
     const picked = p.key === hover || p.key === chosen || (g.sheetSession != null && n.sess?.session_id === g.sheetSession);
     const near = !!g.nbrs?.has(p.key);
-    p.el.classList.toggle('hovered', p.key === hover);
-    delete p.el.dataset.tie;
-    p.el.style.overflow = 'hidden';
     let x = p.nx, y = p.ny - THREAD_UP, kind, radius;
     const isMe = !!p.hum && (meId ? p.key === meId : !n.invite && !n.teammate);
     const humanPolicy = p.hum ? circuitHumanPolicy({
@@ -164,7 +174,7 @@ export function resolveCircuitNames(pending, width, height, hover, plates) {
     return [humanGround(p.nx, p.ny, world, Math.max(1, at.set(n.x, n.y, n.z).distanceTo(cam.position)), tan, height)];
   });
   const taken = [...plates.map((q) => ({ x: q.g, y: q.h2, w: q.d - q.g, h: q.b - q.h2 })), ...ground, ...names.filter((n) => n.forced && n.on).map((n) => n.box)];
-  const free = names.filter((n) => n.on && !n.forced && !taken.some((box) => boxesOverlap(box, n.box)));
+  const free = names.filter((n) => n.on && !n.forced && !taken.some((box) => boxesOverlap(box, n.box, NAME_GAP_PX)));
   const asked = `${hover}|${chosen}|${pending.length}`;
   const choose = asked !== g.circuitAsked || now - g.circuitChoseAt >= CHOOSE_MS;
   if (choose) { g.circuitAsked = asked; g.circuitChoseAt = now; }

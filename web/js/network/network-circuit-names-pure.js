@@ -37,7 +37,7 @@ export function circuitNameRank({ kind, picked = false, near = false, level = 0,
   const rank = picked ? 2000 : near ? 1500 : kind === 'human' ? 800
     : kind === 'working' || kind === 'lead' ? 600 + level * 20 + threads * 6
       : kind === 'rest' ? 420 + level * 5 : kind === 'hibernated' ? 260 : 200;
-  return rank + (shown ? 40 : 0);
+  return rank + (shown ? 220 : 0);
 }
 
 /**

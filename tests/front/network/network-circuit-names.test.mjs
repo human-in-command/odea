@@ -37,6 +37,8 @@ test('names are placed by rank: picked, then neighbours, the human, work, rest, 
     { kind: 'rest' }, { kind: 'hibernated' }, { kind: 'thread' }].map(circuitNameRank);
   assert.deepEqual(ranks, [...ranks].sort((a, b) => b - a));
   assert.ok(circuitNameRank({ kind: 'rest', shown: true }) > circuitNameRank({ kind: 'rest' }));
+  assert.ok(circuitNameRank({ kind: 'rest', shown: true }) > circuitNameRank({ kind: 'working', level: 1, threads: 2 }),
+    'shown hysteresis exceeds working-to-rest rank gap');
 });
 
 test('a roof above the image brings the icon down along the tower, and only then', () => {
