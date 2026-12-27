@@ -1,5 +1,6 @@
 
-import { bundle3d, noWebglMessage, webglOk, whenBundle3d } from './network-bundle.js';
+import { bundle3d, webglOk, whenBundle3d } from './network-bundle.js';
+import { drawAgain, onRetry, recovery } from './network-recovery.js';
 import { leaveNetworkOpen, markNetworkOpenStep } from './network-open-telemetry.js';
 import { current } from '../shell/state.js';
 import { replayCut } from './network-timeline.js';
@@ -66,6 +67,10 @@ addEventListener('odea:activite', () => {
   }
 });
 
+function renderAgain() {
+  if (current === 'reseau') getSceneCtx().renderNetwork();
+}
+
 export { noteOverviewMode } from './network-update-read.js';
 
 /**
@@ -76,18 +81,16 @@ export function updateGraph(rawOv) {
   if (rendered().partition) { leaveNetworkOpen(); showPartition(rawOv.window); return; }
   // Delay scene init cleanly while lazy 3D bundle loads; panels remain usable.
   if (g.ok === null) {
-    if (!webglOk() || bundle3d === 'echec') g.ok = false;
-    else if (bundle3d !== 'pret') {
-      whenBundle3d(() => {
-        // `AgoraVendor3D` is populated asynchronously by the 3D bundle at load time.
-        if (g.ok === null) g.ok = !!(/** @type {Window & { AgoraVendor3D?: unknown }} */ (window)).AgoraVendor3D;
-        if (!g.ok) { leaveNetworkOpen(); noWebglMessage(); return; }
-        if (current === 'reseau') getSceneCtx().renderNetwork();
-      });
-      return;
-    } else g.ok = true;
+    if (!webglOk()) g.ok = false;
+    else if (bundle3d !== 'pret') { whenBundle3d(renderAgain); return; }
+    else g.ok = true;
   }
-  if (!g.ok) { leaveNetworkOpen(); noWebglMessage(); return; }
+  if (!g.ok) {
+    leaveNetworkOpen();
+    onRetry('refused', drawAgain);
+    recovery.send('refuse');
+    return;
+  }
   markNetworkOpenStep('library_ready');
   if (!g.G) { initGraph(replayDeferred); if (!g.G) return; }
   markNetworkOpenStep('scene_created');

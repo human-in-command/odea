@@ -17,6 +17,7 @@ import { drawElectrons } from './network-electrons.js';
 import { extrasScale } from './network-viz.js';
 import { followIslands } from './network-follow.js';
 import { graph } from './network-graph.js';
+import { highlight } from './network-pointer.js';
 import { labelSet, resolveTags, resolveTagsG5, viewTag } from './network-tags.js';
 import { presenceHaloOpacity } from '../participants/human-presence-pure.js';
 import { shownOf } from './network-sieve.js';
@@ -35,6 +36,7 @@ import { updateEnvelopes } from './network-envelopes.js';
  * @typedef {Omit<import('./network-facts.js').SceneGraph, 'aviz' | 'hviz' | 'tviz'> & {
  *   boucle: ReturnType<typeof import('./network-scene-state-pure.js').createSceneLoop> | null,
  *   cityLines?: unknown[],
+ *   redim?: boolean,
  *   aviz: Map<string, LoopViz>,
  *   hviz: Map<string, LoopViz>,
  *   tviz: Map<string, LoopViz>,
@@ -210,6 +212,10 @@ export function startSceneLoop() {
     const hover = sg.hoverNode ? sg.hoverNode.id : null;
     /** @type {PendingTag[]} */
     const pending = [];
+    if (sg.redim && sg.aviz.size) {
+      sg.redim = false;
+      highlight(/** @type {Parameters<typeof highlight>[0]} */ (/** @type {unknown} */ (sg.hlNode)));
+    }
     applySieve(t);
     stepCircuitCamera(dt);
     stepTidy(setG5);

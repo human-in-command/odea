@@ -6,17 +6,17 @@ import { G5_CAMERA } from './network-g5-facts.js';
 import { forgetPalette, paletteScene } from './network-palette.js';
 import { activateNode, cityHover, screenTarget } from './network-pointer.js';
 import { adjustGleam, applyRendered, setScene, threeOf } from './network-render-switch.js';
-import { backgroundTexture } from './network-textures.js';
+import { backgroundTexture, forgetGleam } from './network-textures.js';
 import { buildGeometries } from './network-geometries.js';
 import { ensureToolbar, showRenderedInMenu } from './network-toolbar.js';
-import { createSwipe, nextHostResize } from './network-pure.js';
+import { createSwipe, nextHostResize, rebuildState } from './network-pure.js';
 import { disposeEditorialPbr, forgetMetalConfig } from './network-metal.js';
 import { finishG5 } from './network-g5.js';
 import { frameView } from './network-frame.js';
 import { graph as sharedGraph } from './network-graph.js';
 import { hideTip, placeTip } from './network-tips.js';
 import { installForces } from './network-force-fields.js';
-import { noWebglMessage } from './network-bundle.js';
+import { drawAgain, onRetry, recovery } from './network-recovery.js';
 import { reportWebglContext } from './network-open-telemetry.js';
 import { releaseArrival, verifyNew } from './network-arrival.js';
 import { renderedName } from './network-renders.js';
@@ -26,6 +26,9 @@ import { nextTap, pressTap, releaseIsTap } from './network-tap-pure.js';
 import { chooseRepoColor, plateUnder } from './network-repo-colors.js';
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
+/**
+ * @typedef {{ position: {x: number, y: number, z: number}, target: {x: number, y: number, z: number}, userMoved: boolean }} KeptView
+ */
 /**
  * @typedef {{
  *   ok: boolean | null,
@@ -50,6 +53,17 @@ import { chooseRepoColor, plateUnder } from './network-repo-colors.js';
  *   ilesSig?: string | null,
  *   dernieresSessions?: Array<import('../../../tests/front/types/api.generated.js').UiOverviewSession>,
  *   hostSize?: { w: number, h: number } | null,
+ *   sceneEls?: Element[],
+ *   keptView?: KeptView | null,
+ *   boucle?: { arreter: () => void } | null,
+ *   nodes: Map<string, Lib3d>,
+ *   links: Map<string, Lib3d>,
+ *   aviz: Map<string, unknown>,
+ *   hviz: Map<string, unknown>,
+ *   tviz: Map<string, unknown>,
+ *   sig?: unknown,
+ *   decision?: unknown,
+ *   redim?: boolean,
  *   fondT?: ReturnType<typeof setTimeout>,
  *   fitT?: ReturnType<typeof setTimeout>,
  *   host?: HTMLElement | null,
@@ -58,6 +72,31 @@ import { chooseRepoColor, plateUnder } from './network-repo-colors.js';
 
 /** @type {InitGraph} */
 const graph = /** @type {InitGraph} */ (/** @type {unknown} */ (sharedGraph));
+
+/**
+ * A canvas left behind by a rebuild still reports its own forced loss: only the live one counts.
+ *
+ * @param {Lib3d} G
+ * @param {HTMLCanvasElement} canvas
+ */
+function watchContext(G, canvas) {
+  const live = () => graph.G === G;
+  canvas.addEventListener('webglcontextlost', (ev) => {
+    if (!live()) return;
+    ev.preventDefault();
+    reportWebglContext('webgl_context_lost');
+    recovery.send('lose');
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (!live()) return;
+    reportWebglContext('webgl_context_restored');
+    setTimeout(() => {
+      if (!live()) return;
+      recovery.send('restore');
+      rebuildScene();
+    }, 0);
+  });
+}
 
 /**
  * @param {Lib3d} V
@@ -74,10 +113,7 @@ function createGraph(V, host) {
   const [w0, h0] = size();
   G.width(w0).height(h0);
   const canvas = G.renderer?.()?.domElement;
-  if (canvas) {
-    canvas.addEventListener('webglcontextlost', () => reportWebglContext('webgl_context_lost'));
-    canvas.addEventListener('webglcontextrestored', () => reportWebglContext('webgl_context_restored'));
-  }
+  if (canvas) watchContext(G, canvas);
   const compose = G.postProcessingComposer();
   // MSAA on offscreen targets prevents 1 px solid lines from breaking into dashes.
   compose.renderTarget1.samples = compose.renderTarget2.samples = 4;
@@ -111,6 +147,13 @@ function bindSceneCallbacks(G) {
     });
 }
 
+function installSwipeEnd() {
+  const swipingEnd = () => setTimeout(() => graph.glissement?.fin(), 0);
+  window.addEventListener('pointerup', swipingEnd, true);
+  window.addEventListener('pointercancel', swipingEnd, true);
+  window.addEventListener('blur', swipingEnd);
+}
+
 /**
  * @param {Lib3d} G
  * @param {() => void} replay
@@ -125,10 +168,6 @@ function installSwipeGuards(G, replay) {
       setTimeout(replay, 0);
     },
   });
-  const swipingEnd = () => setTimeout(() => graph.glissement?.fin(), 0);
-  window.addEventListener('pointerup', swipingEnd, true);
-  window.addEventListener('pointercancel', swipingEnd, true);
-  window.addEventListener('blur', swipingEnd);
   G.onNodeDrag(() => { graph.userMoved = true; graph.dragging = true; graph.glissement?.debut(); });
   // Re-pin dragged node since ForceGraph releases fixity on drag end.
   G.onNodeDragEnd((/** @type {{ id: string, x?: number, y?: number, z?: number, fx?: number, fy?: number, fz?: number } | null | undefined} */ n) => {
@@ -168,29 +207,68 @@ function setupControls(G) {
   });
 }
 
+export function forgetDrawn() {
+  forgetPalette();
+  forgetMetalConfig();
+  forgetGleam();
+  graph.legendDepotsSig = null;
+  if (graph.icones) { for (const t of graph.icones.values()) t.dispose(); graph.icones.clear(); }
+  if (graph.anneauH) { for (const g of graph.anneauH.values()) g.dispose(); graph.anneauH.clear(); }
+  delete graph.geoCol;
+  if (graph.depots && graph.G) {
+    const sc = graph.G.scene();
+    for (const v of graph.depots.values()) {
+      sc.remove(v.grp);
+      v.rings.forEach((r) => { if (r.geometry) r.geometry.dispose(); if (r.material) r.material.dispose(); });
+      if (v.el) v.el.remove();
+    }
+    graph.depots.clear();
+  }
+  graph.ilesSig = null;
+}
+
+function disposeScene() {
+  const G = graph.G;
+  if (!G) return;
+  const at = G.camera().position, to = G.controls().target;
+  graph.keptView = graph.framed
+    ? { position: { x: at.x, y: at.y, z: at.z }, target: { x: to.x, y: to.y, z: to.z }, userMoved: !!graph.userMoved }
+    : null;
+  graph.boucle?.arreter();
+  graph.boucle = null;
+  clearTimeout(graph.fondT);
+  clearTimeout(graph.fitT);
+  G.pauseAnimation();
+  disposeEditorialPbr(G);
+  forgetDrawn();
+  const renderer = G.renderer?.();
+  G._destructor?.();
+  renderer?.dispose?.();
+  renderer?.forceContextLoss?.();
+  for (const el of graph.sceneEls || []) el.remove();
+  graph.G = null;
+  graph.hostSize = null;
+  for (const n of graph.nodes.values()) delete n.__threeObj;
+  for (const l of graph.links.values()) delete l.__lineObj;
+  graph.aviz.clear(); graph.hviz.clear(); graph.tviz.clear();
+  graph.sig = undefined;
+  graph.decision = rebuildState();
+}
+
+function rebuildScene() {
+  disposeScene();
+  graph.redim = true;
+  drawAgain();
+}
+
 function installThemeFollow() {
   addEventListener('odea:theme', () => {
-    forgetPalette();
-    forgetMetalConfig();
-    graph.legendDepotsSig = null;
-    if (graph.icones) { for (const t of graph.icones.values()) t.dispose(); graph.icones.clear(); }
-    if (graph.anneauH) { for (const g of graph.anneauH.values()) g.dispose(); graph.anneauH.clear(); }
-    delete graph.geoCol;
+    forgetDrawn();
     if (graph.geo && graph.geo.socle && graph.V) {
       graph.geo.socle.dispose();
       const socle = /** @type {{ socle: number }} */ (DA).socle;
       graph.geo.socle = new graph.V.THREE.PlaneGeometry(G5.columnRadius * 2 * socle, G5.columnRadius * 2 * socle).rotateX(-Math.PI / 2);
     }
-    if (graph.depots && graph.G) {
-      const sc = graph.G.scene();
-      for (const v of graph.depots.values()) {
-        sc.remove(v.grp);
-        v.rings.forEach((/** @type {Lib3d} */ r) => { if (r.geometry) r.geometry.dispose(); if (r.material) r.material.dispose(); });
-        if (v.el) v.el.remove();
-      }
-      graph.depots.clear();
-    }
-    graph.ilesSig = null;
     if (graph.G) {
       graph.G.backgroundColor(paletteScene().fond)
         .linkVisibility(false)
@@ -202,18 +280,17 @@ function installThemeFollow() {
 }
 
 /**
- * @param {Lib3d} G
  * @param {HTMLElement} host
  * @param {number} w0
  * @param {number} h0
  */
-function installResizeFollow(G, host, w0, h0) {
+function installResizeFollow(host, w0, h0) {
   // ResizeObserver tracks panel box changes without window.resize (toggle hidden, sidebar growth).
   const adjust = () => {
     const step = nextHostResize(graph.hostSize, host.clientWidth, host.clientHeight, { w: w0, h: h0 });
-    if (!step.apply || !step.size) return;
+    if (!step.apply || !step.size || !graph.G) return;
     graph.hostSize = step.size;
-    G.width(step.size.w).height(step.size.h);
+    graph.G.width(step.size.w).height(step.size.h);
     if (!step.reframe) return;
     clearTimeout(graph.fondT);
     graph.fondT = setTimeout(() => { if (graph.G) graph.G.scene().background = backgroundTexture(graph.V); }, 200);
@@ -273,17 +350,63 @@ function installTapGestures(host) {
   };
 }
 
+let followInstalled = false;
+
+/**
+ * @param {HTMLElement} host
+ * @param {number} w0
+ * @param {number} h0
+ */
+function installFollowers(host, w0, h0) {
+  if (followInstalled) return;
+  followInstalled = true;
+  installSwipeEnd();
+  installThemeFollow();
+  window.addEventListener('beforeunload', () => disposeEditorialPbr(graph.G));
+  installResizeFollow(host, w0, h0);
+  installTipFollow();
+  installTapGestures(host);
+}
+
+/**
+ * @param {Lib3d} G
+ */
+function restoreView(G) {
+  const kept = graph.keptView;
+  if (!kept) return;
+  graph.userMoved = kept.userMoved;
+  G.cameraPosition(kept.position, kept.target, 0);
+  graph.keptView = null;
+}
+
+function refuse() {
+  graph.ok = false;
+  onRetry('refused', drawAgain);
+  recovery.send('refuse');
+}
+
 /**
  * @param {() => void} replay
  */
 export function initGraph(replay) {
   const V = /** @type {Window & { AgoraVendor3D?: Lib3d }} */ (window).AgoraVendor3D;
-  if (!V) { graph.ok = false; noWebglMessage(); return; }
+  if (!V) { refuse(); return; }
   graph.V = V;
   buildGeometries(V);
   const host = $('#scene');
   graph.host = host;
-  const { G, w0, h0 } = createGraph(V, host);
+  const before = new Set(host.children);
+  const added = () => [...host.children].filter((el) => !before.has(el));
+  let made;
+  try {
+    made = createGraph(V, host);
+  } catch (e) {
+    for (const el of added()) el.remove();
+    refuse();
+    return;
+  }
+  const { G, w0, h0 } = made;
+  graph.sceneEls = added();
   bindSceneCallbacks(G);
   installForces(G);
   graph.userMoved = false;
@@ -293,13 +416,11 @@ export function initGraph(replay) {
   // Screen-space hover in cityHover avoids 20 Hz raycasting across thousands of objects.
   G.enablePointerInteraction(false);
   graph.G = G;
+  onRetry('stuck', rebuildScene);
 
   setupControls(G);
+  restoreView(G);
   ensureToolbar((/** @type {string} */ name) => applyRendered(name, replay));
-  installThemeFollow();
-  window.addEventListener('beforeunload', () => disposeEditorialPbr(graph.G));
-  installResizeFollow(G, host, w0, h0);
+  installFollowers(host, w0, h0);
   startSceneLoop();
-  installTipFollow();
-  installTapGestures(host);
 }

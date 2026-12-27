@@ -140,6 +140,14 @@
   flex-direction: column; padding: 24px max(24px, calc(50% - 220px)); text-align: center; color: var(--muted); font-size: 14px; line-height: 1.6;
 }
 .no-webgl b { color: var(--text); font-family: var(--mono); font-size: 13px; display: block; margin-bottom: 6px; }
+.scene-notice {
+  position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center;
+  flex-direction: column; gap: 10px; padding: 24px max(24px, calc(50% - 220px));
+  text-align: center; color: var(--muted); background: var(--bg); font-size: 14px; line-height: 1.6;
+}
+.scene-notice[data-state="waiting"], .scene-notice[data-state="late"], .scene-notice[data-state="failed"] { background: transparent; }
+.ov-scene .scene-notice .gtool { min-height: 44px; padding: 0 20px; color: var(--text); border: 1px solid var(--accent); border-radius: 999px; }
+.graph-wrap:has(.scene-notice) .glabels { visibility: hidden; }
 
 .lm { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
   border: 1.5px solid var(--faint); background: transparent; flex: none; }

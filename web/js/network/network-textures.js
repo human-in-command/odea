@@ -174,6 +174,11 @@ export function ringTexture(arc) {
 
 /** @type {Lib3d} */
 let gleam = null;
+export function forgetGleam() {
+  if (gleam) gleam.dispose();
+  gleam = null;
+}
+
 export function gleamTexture() {
   if (gleam) return gleam;
   const c = document.createElement('canvas');
