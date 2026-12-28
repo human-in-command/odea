@@ -101,14 +101,6 @@ export function daysCsv(days) {
 export const TEXT_MAX = 200000;
 export const TIMES_MAX = 10000;
 
-// Matches server/internal/domain/messaging_wakeups.go::ValidateWakeupBody.
-/** @param {unknown} v @returns {string} */
-function cleanText(v) {
-  const lines = String(v || '').replace(/\r\n?/g, '\n').split('\n')
-    .map((l) => l.replace(/[ \t\f\v]+/g, ' ').trim());
-  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-}
-
 /** @param {unknown} value @param {number} delta @returns {number} */
 export function stepCount(value, delta) {
   const t = String(value == null ? '' : value).trim();
@@ -362,10 +354,11 @@ export function scheduleBodyOptionA(state, now) {
 
 /** @param {unknown} rawText @param {PanelState} state @param {Date|null|undefined} now @returns {ScheduleResult} */
 export function creationBodyOptionA(rawText, state, now) {
-  const text = cleanText(rawText);
-  if (!text) return { error: tp('rev.err_text'), field: 'text' };
-  if (text.length > TEXT_MAX) {
-    return { error: tp('rev.err_text_long', { n: text.length, max: TEXT_MAX }), field: 'text' };
+  const text = String(rawText == null ? '' : rawText);
+  const trimmed = text.trim();
+  if (!trimmed) return { error: tp('rev.err_text'), field: 'text' };
+  if (trimmed.length > TEXT_MAX) {
+    return { error: tp('rev.err_text_long', { n: trimmed.length, max: TEXT_MAX }), field: 'text' };
   }
   const r = scheduleBodyOptionA(state, now);
   if (r.error) return r;

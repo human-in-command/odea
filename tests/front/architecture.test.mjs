@@ -1357,7 +1357,7 @@ const SERVER_COPY_CEILINGS = {
   'web/js/events/events-pure.js': 1,
   'web/js/sessions/warm-hibernate-pure.js': 1,
   'web/js/usage/usage-explore-pure.js': 1,
-  'web/js/wakeups/wakeups-pure.js': 2,
+  'web/js/wakeups/wakeups-pure.js': 1,
 };
 
 function serverCopyDrift(sources) {

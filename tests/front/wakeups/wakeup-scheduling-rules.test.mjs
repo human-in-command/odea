@@ -119,5 +119,18 @@ cas('TEXT_MAX matches OpenAPI SetBody.body.maxLength and caps creationBodyOption
   assert.ok(tooLong.error);
 });
 
+cas('creationBodyOptionA preserves indentation and blank lines and refuses whitespace-only text', () => {
+  const e = P.initialStateOptionA(LUNDI);
+  const typed = 'Checklist:\n\n\n  - item 1\n    - subitem\n  - item 2';
+  const res = P.creationBodyOptionA(typed, e, LUNDI);
+  assert.equal(res.payload && res.payload.body, typed);
+
+  for (const blank of ['', '   ', '\n\t \n']) {
+    const err = P.creationBodyOptionA(blank, e, LUNDI);
+    assert.equal(err.field, 'text');
+    assert.ok(err.error);
+  }
+});
+
 console.log(`${n - failures}/${n} cases`);
 if (failures) process.exit(1);
