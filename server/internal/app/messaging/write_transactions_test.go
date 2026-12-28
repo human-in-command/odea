@@ -109,9 +109,14 @@ func TestRecordListMessagesReceiptRollsBackOnSecondWriteFailure(t *testing.T) {
 
 type rejectBreadcrumbFailRepo struct {
 	entryMandateStubRepo
+	messagingports.ThreadReadRepository
 	rejectedInTx   bool
 	breadcrumbInTx bool
 	breadcrumbErr  error
+}
+
+func (r *rejectBreadcrumbFailRepo) LoadVisibleThread(context.Context, int64, int64) (messagingports.VisibleThreadMeta, error) {
+	return messagingports.VisibleThreadMeta{ID: r.thread.ID, Scope: r.thread.Scope, OwnerUserID: r.thread.OwnerUserID}, nil
 }
 
 func (r *rejectBreadcrumbFailRepo) RejectPendingEntryRequest(ctx context.Context, reqID int64, _ *int64, note *string) (bool, error) {
@@ -151,10 +156,11 @@ func TestRejectJoinRequestRollsBackOnBreadcrumbFailure(t *testing.T) {
 		AgentIdentity:       repo,
 		ThreadEntry:         repo,
 		ThreadEntryRequests: repo,
+		ThreadRead:          repo,
 	}, nil, nil, entryMandateClock{now: now})
 
-	if _, err := svc.RejectJoinRequest(context.Background(), admin, 10, "#c1111", "full"); err == nil {
-		t.Fatal("expected error when InsertSignalBreadcrumb fails")
+	if _, err := svc.RejectJoinRequest(context.Background(), admin, 10, "#c1111", "full"); !errors.Is(err, repo.breadcrumbErr) {
+		t.Fatalf("expected breadcrumb error %v, got %v", repo.breadcrumbErr, err)
 	}
 	if !repo.rejectedInTx || !repo.breadcrumbInTx {
 		t.Fatalf("expected both writes inside WithinTx, got rejectedInTx=%v breadcrumbInTx=%v", repo.rejectedInTx, repo.breadcrumbInTx)
