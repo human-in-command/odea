@@ -40,6 +40,10 @@ func (h *Handler) handleDocumentArchiveToggle(w http.ResponseWriter, r *http.Req
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	if err := h.deps.Content.CanEditDeck(r.Context(), actor, doc.CreatedBy); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	actorAgentID, _, whoName, err := h.LookupDeckActor(r.Context(), actor)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -114,6 +118,10 @@ func (h *Handler) handleDocumentPinToggle(w http.ResponseWriter, r *http.Request
 	}
 	doc, err := h.deps.Content.GetDocument(r.Context(), actor, threadID, docID)
 	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if err := h.deps.Content.CanEditDeck(r.Context(), actor, doc.CreatedBy); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}

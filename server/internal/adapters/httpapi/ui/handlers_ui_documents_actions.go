@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -25,11 +24,10 @@ type fileRemarkPrep struct {
 	unsaid  bool
 }
 
-func parseUniqueDocumentIDs(r *http.Request) ([]int64, error) {
+func parseUniqueDocumentIDs(writer http.ResponseWriter, r *http.Request) ([]int64, error) {
 	var body documentIDsBody
-	dec := json.NewDecoder(r.Body)
-	if err := dec.Decode(&body); err != nil {
-		return nil, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid JSON body.", "Provide {\"ids\": [1, 2, ...]}.")
+	if err := httpx.DecodeJSON(writer, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		return nil, err
 	}
 	if len(body.IDs) == 0 || len(body.IDs) > DeckBatchIDsMax {
 		return nil, domain.InvalidInput(
@@ -233,7 +231,7 @@ func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	wanted, err := parseUniqueDocumentIDs(r)
+	wanted, err := parseUniqueDocumentIDs(w, r)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -298,7 +296,7 @@ func (h *Handler) handleUITakeOutDocuments(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	wanted, err := parseUniqueDocumentIDs(r)
+	wanted, err := parseUniqueDocumentIDs(w, r)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

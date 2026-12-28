@@ -21,7 +21,7 @@ const (
 
 // HandleOnboardingText serves the plain-text getting-started sheet on GET/HEAD /api/v3/onboarding.
 func HandleOnboardingText(w http.ResponseWriter, r *http.Request, publicURL string) {
-	base, err := resolveOnboardingBaseURL(publicURL, r)
+	base, err := httpx.ResolveOnboardingBaseURL(publicURL, r)
 	if err != nil {
 		base = onboardingFallbackBase(r)
 	}

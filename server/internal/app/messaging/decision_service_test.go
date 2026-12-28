@@ -21,6 +21,7 @@ type stubDecisionRepo struct {
 	msgThreadID  int64
 	msgThreadErr error
 	readsFrom    int64
+	readsFromErr error
 	insertedID   int64
 	lastInsert   messagingports.CreateDecisionRecordParams
 }
@@ -33,7 +34,7 @@ func (s *stubDecisionRepo) GetCitedMessage(_ context.Context, id int64) (domain.
 	return domain.CitedMessage{ThreadID: s.msgThreadID, Automatic: id == automaticMessageID}, s.msgThreadErr
 }
 func (s *stubDecisionRepo) GetParticipantReadsFrom(context.Context, int64, int64, *int64) (int64, error) {
-	return s.readsFrom, nil
+	return s.readsFrom, s.readsFromErr
 }
 func (s *stubDecisionRepo) GetThreadMandateSpeakerInfo(context.Context, int64) (messagingports.ThreadMandateSpeakerInfo, error) {
 	return s.mandateInfo, nil
@@ -111,6 +112,26 @@ func TestCreateDecisionParity(t *testing.T) {
 		})
 		if err != nil || res.SaidByHuman || res.Speaker != nil || repo.lastInsert.SaidByHuman || repo.lastInsert.SaidByAgent != nil {
 			t.Fatalf("got %+v, %v (insert %+v)", res, err, repo.lastInsert)
+		}
+	})
+
+	t.Run("returns error when GetParticipantReadsFrom fails", func(t *testing.T) {
+		wantErr := errors.New("reads_from lookup failed")
+		repo := &stubDecisionRepo{
+			msgThreadID:  10,
+			readsFromErr: wantErr,
+			insertedID:   125,
+		}
+		svc := NewService(nil, Stores{Decisions: repo}, nil, nil, clk)
+		msgID := int64(55)
+		_, err := svc.CreateDecisionParity(context.Background(), domain.Actor{Kind: domain.ActorSession, AgentID: 5}, th, CreateDecisionParityInput{
+			ThreadID: 10, Text: "Ship it", MessageID: &msgID, ActorAgentID: 5,
+		})
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("got err=%v, want %v", err, wantErr)
+		}
+		if repo.lastInsert.ThreadID != 0 {
+			t.Fatalf("decision was inserted despite readsFrom error: %+v", repo.lastInsert)
 		}
 	})
 }

@@ -134,7 +134,10 @@ func (s *Service) checkDecisionMessage(ctx context.Context, actor domain.Actor, 
 		return domain.CitedMessage{}, unreadable
 	}
 	if actor.Kind == domain.ActorSession && actor.AgentID > 0 {
-		readsFrom, _ := s.stores.Decisions.GetParticipantReadsFrom(ctx, threadID, actor.AgentID, sessionIDPtr(actor.SessionID))
+		readsFrom, err := s.stores.Decisions.GetParticipantReadsFrom(ctx, threadID, actor.AgentID, sessionIDPtr(actor.SessionID))
+		if err != nil {
+			return domain.CitedMessage{}, err
+		}
 		if messageID < readsFrom {
 			return domain.CitedMessage{}, unreadable
 		}
@@ -251,7 +254,11 @@ func (s *Service) impliedDecisionSpeaker(ctx context.Context, p threadParticipan
 		).WithDetail("thread_id", threadID).WithDetail("humans", handles)
 	}
 	if ownerUserID != nil && *ownerUserID > 0 {
-		if owners, err := s.stores.Decisions.ListOwnerHumanSpeakers(ctx, *ownerUserID); err == nil && len(owners) == 1 {
+		owners, err := s.stores.Decisions.ListOwnerHumanSpeakers(ctx, *ownerUserID)
+		if err != nil {
+			return nil, err
+		}
+		if len(owners) == 1 {
 			return &owners[0], nil
 		}
 	}

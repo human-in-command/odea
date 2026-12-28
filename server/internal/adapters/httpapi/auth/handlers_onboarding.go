@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -33,7 +32,6 @@ var (
 	onboardingVersionRe = regexp.MustCompile(`^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[0-9A-Za-z][0-9A-Za-z.]{0,30})?$`)
 	onboardingSHA256Re  = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	onboardingMachineRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
-	onboardingBaseURLRe = regexp.MustCompile(`^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$`)
 )
 
 // OnboardingManifest is the validated in-memory representation of a published
@@ -78,61 +76,18 @@ func onboardingTargetFilenameWithPrefix(prefix, target string) string {
 	return prefix + target
 }
 
-func firstForwardedValue(raw string) string {
-	v := strings.TrimSpace(raw)
-	if first, _, ok := strings.Cut(v, ","); ok {
-		return strings.TrimSpace(first)
-	}
-	return v
-}
-
 func onboardingFallbackBase(r *http.Request) string {
 	if r != nil && r.TLS != nil {
 		return "https://localhost"
 	}
-	if httpx.IsTrustedProxyPeer(r) && strings.EqualFold(firstForwardedValue(r.Header.Get("X-Forwarded-Proto")), "https") {
+	if httpx.IsTrustedProxyPeer(r) && strings.EqualFold(httpx.FirstForwardedValue(r.Header.Get("X-Forwarded-Proto")), "https") {
 		return "https://localhost"
 	}
 	return "http://localhost"
 }
 
-func resolveOnboardingBaseURL(publicURL string, r *http.Request) (string, error) {
-	if origin, ok := domain.PublicOrigin(publicURL); ok && onboardingBaseURLRe.MatchString(origin) {
-		return html.EscapeString(origin), nil
-	}
-	scheme := "http"
-	if r != nil && r.TLS != nil {
-		scheme = "https"
-	}
-	host := ""
-	if r != nil {
-		host = strings.TrimSpace(r.Host)
-	}
-	if httpx.IsTrustedProxyPeer(r) {
-		xfp := firstForwardedValue(r.Header.Get("X-Forwarded-Proto"))
-		if strings.EqualFold(xfp, "https") {
-			scheme = "https"
-		} else if strings.EqualFold(xfp, "http") {
-			scheme = "http"
-		}
-		if xfh := firstForwardedValue(r.Header.Get("X-Forwarded-Host")); xfh != "" {
-			host = xfh
-		}
-	}
-	base := strings.TrimRight(scheme+"://"+host, "/")
-	if !onboardingBaseURLRe.MatchString(base) {
-		return "", domain.NewRefusal(
-			http.StatusBadRequest,
-			apiv3.CodeUnreadableAddress,
-			"The instance address cannot be used in a script.",
-			"Reach Odea by its hostname or IP address, e.g. https://odea.example.com or http://localhost:7820.",
-		)
-	}
-	return html.EscapeString(base), nil
-}
-
 func (h *handler) onboardingBaseURL(r *http.Request) (string, error) {
-	return resolveOnboardingBaseURL(h.deps.PublicURL, r)
+	return httpx.ResolveOnboardingBaseURL(h.deps.PublicURL, r)
 }
 
 // ReadOnboardingManifestFromDir loads and validates manifest.json or manifeste.json from dir.

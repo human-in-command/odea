@@ -9,7 +9,6 @@
     "server/internal/app/machines/enrollment_approve.go": 1,
     "server/internal/app/machines/installation_enrollment.go": 1,
     "server/internal/app/machines/repo_approvals.go": 3,
-    "server/internal/app/messaging/decision_service.go": 1,
     "server/internal/app/messaging/messaging_authz_targets.go": 2,
     "server/internal/app/messaging/messaging_hibernated.go": 1,
     "server/internal/app/messaging/messaging_participants.go": 1,
@@ -111,7 +110,7 @@
   },
   "ports_oversized_interfaces": {},
   "server_regexp_calls": {
-    "server/internal/adapters/httpapi/auth/handlers_onboarding.go": 4,
+    "server/internal/adapters/httpapi/auth/handlers_onboarding.go": 3,
     "server/internal/adapters/httpapi/content/handlers_content_attachments_media.go": 2,
     "server/internal/adapters/httpapi/content/previews.go": 4,
     "server/internal/app/ui/invitations.go": 2,

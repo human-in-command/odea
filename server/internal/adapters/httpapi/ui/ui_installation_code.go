@@ -28,6 +28,11 @@ func (h *Handler) handleUICreateInstallationCode(w http.ResponseWriter, r *http.
 		httpx.WriteError(w, r, h.deps.Logger, fmt.Errorf("database pool not configured"))
 		return
 	}
+	base, err := httpx.ResolveOnboardingBaseURL(h.deps.PublicURL, r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	now := h.deps.Clock.Now().UTC()
 	machineID, err := h.deps.UI.LookupInstallCodeMachine(r.Context(), actor, body.Machine)
 	if err != nil {
@@ -49,11 +54,6 @@ func (h *Handler) handleUICreateInstallationCode(w http.ResponseWriter, r *http.
 		return
 	}
 
-	scheme := "http"
-	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
-		scheme = "https"
-	}
-	base := fmt.Sprintf("%s://%s", scheme, r.Host)
 	unixCmd := fmt.Sprintf("curl -fsS %s/api/v3/installer | sh -s -- %s", base, displayCode)
 	winCmd := fmt.Sprintf("& ([scriptblock]::Create((irm %s/api/v3/installer?os=windows))) %s", base, displayCode)
 	resp := InstallationCodeResponse{

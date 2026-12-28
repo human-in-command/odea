@@ -166,6 +166,7 @@ type Deps struct {
 	AutoAnswerNotBefore time.Time
 	BinariesDir         string
 	PasskeyRPID         string
+	PublicURL           string
 
 	UI             *uiapp.Service
 	Ephemeral      ports.PresenceStore

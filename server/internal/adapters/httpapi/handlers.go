@@ -381,6 +381,7 @@ func (rt *Router) uiDeps() uihttp.Deps {
 		AutoAnswerNotBefore:   rt.deps.AutoAnswerNotBefore,
 		BinariesDir:           rt.deps.BinariesDir,
 		PasskeyRPID:           rt.deps.PasskeyRPID,
+		PublicURL:             rt.deps.PublicURL,
 		UI:                    rt.deps.UI,
 		Ephemeral:             rt.deps.Ephemeral,
 		EventBus:              rt.deps.EventBus,
