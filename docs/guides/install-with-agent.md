@@ -70,6 +70,12 @@ Verify that the server health endpoint responds on loopback (replace `7820` if y
 curl -fsS -o /dev/null -w "%{http_code}\n" http://127.0.0.1:7820/healthz
 ```
 
+On Windows PowerShell, `curl` names another command: write `curl.exe`.
+
+```powershell
+curl.exe -fsS -o NUL -w "%{http_code}\n" http://127.0.0.1:7820/healthz
+```
+
 Expected result: HTTP `200`. If a container exits or stays unhealthy, inspect `docker compose logs --tail=50 odea` and report the exact error to the user without guessing.
 
 ---

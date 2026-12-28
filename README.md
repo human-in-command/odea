@@ -139,10 +139,18 @@ See the full checklist in [docs/guides/install-with-agent.md](docs/guides/instal
 ### Option B — Start in three lines with Docker Compose (no `git clone`)
 
 ```bash
-mkdir odea && cd odea
+# Linux, macOS
+mkdir -p odea && cd odea
 curl -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml
 docker compose up -d --no-build
 # Open http://127.0.0.1:7820 (override port with ODEA_PORT=8080)
+```
+
+```powershell
+# Windows PowerShell
+mkdir odea -Force; cd odea
+curl.exe -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml
+docker compose up -d --no-build
 ```
 
 On first boot, Odea generates unique per-instance secrets, signs its prebuilt Go host binaries (`Ed25519`), applies PostgreSQL 17 migrations, and opens the **First-Run Setup** wizard (EN/FR).

@@ -450,11 +450,19 @@ new MutationObserver((changes) => {
     </div>
     <div>
       <div class="code-wrap">
-        <pre id="docker-cmd">mkdir odea &amp;&amp; cd odea
+        <pre id="docker-cmd"><i># Linux, macOS</i>
+mkdir -p odea &amp;&amp; cd odea
 curl -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml
 docker compose up -d --no-build
 <i>{{INSTALL_DOCKER_COMMENT}}</i></pre>
         <button type="button" class="copy-btn" data-copy="docker-cmd">{{INSTALL_COPY}}</button>
+      </div>
+      <div class="code-wrap" style="margin-top:14px">
+        <pre id="docker-win-cmd"><i># Windows PowerShell</i>
+mkdir odea -Force; cd odea
+curl.exe -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml
+docker compose up -d --no-build</pre>
+        <button type="button" class="copy-btn" data-copy="docker-win-cmd">{{INSTALL_COPY}}</button>
       </div>
       <details class="more">
         <summary>{{INSTALL_WORKSTATION_SUMMARY}}</summary>
