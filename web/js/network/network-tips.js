@@ -5,7 +5,7 @@ import { clockIcon } from '../wakeups/wakeups-display.ts';
 import { periodLabel, threadLiveliness } from './network-view-state.js';
 import { fmtNum } from './network-palette.js';
 import { formatAgentAddress } from '../participants/agent-address-pure.ts';
-import { graph as sharedGraph } from './network-graph.js';
+import { graph as sharedGraph } from './network-graph.ts';
 import { humLabel } from './network-names.js';
 import { humanDrawnThreads, recentMin, relayedText, sessionDrawnThreads } from './network-facts.js';
 import { humanLastMessageText, humanPresenceLine } from '../participants/human-presence-pure.ts';

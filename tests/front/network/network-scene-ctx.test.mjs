@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const { getSceneCtx, setSceneCtx } = await import(
-  fileURLToPath(new URL('../../../web/js/network/network-graph.js', import.meta.url))
+  fileURLToPath(new URL('../../../web/js/network/network-graph.ts', import.meta.url))
 );
 
 const noop = () => {};

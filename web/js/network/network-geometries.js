@@ -1,7 +1,7 @@
 
 import { G5 } from './network-g5-pure.js';
 import { DA } from './network-style.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 
 const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));
 

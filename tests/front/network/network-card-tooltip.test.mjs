@@ -27,7 +27,7 @@ test('session card carries details, mouse tooltip stays silent, and hovered card
     env.mountNetworkDom();
     const { sessionTag, resolveTags } = await import(STATIC + 'js/network/network-tags.js');
     const { showTipNode } = await import(STATIC + 'js/network/network-tips.js');
-    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.ts');
     I.setAppLanguage('en');
 
     // Prevent background history fetches during sessionTag

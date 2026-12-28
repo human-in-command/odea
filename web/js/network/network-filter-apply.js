@@ -8,10 +8,10 @@ import { networkFilter } from './network-filter.js';
 import { sieveCounts } from './network-filter-counts.js';
 import { sceneGraph } from './network-facts.js';
 import { hideTip } from './network-tips.js';
-import { highlight } from './network-pointer.js';
+import { highlight } from './network-pointer.ts';
 import { passes, sieve } from './network-sieve.js';
 import { repoG5 } from './network-g5-facts.js';
-import { updateIslands } from './network-islands.js';
+import { updateIslands } from './network-islands.ts';
 
 /**
  * @param {number} t

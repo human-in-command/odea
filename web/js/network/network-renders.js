@@ -4,7 +4,7 @@ import { circuitOffered, keepRendering, keptRendering } from './network-renderin
 import { tp } from '../i18n/i18n-pure.ts';
 
 /**
- * Base signatures stay widened until network-render-views.js and network-loop.js are typed (#1758).
+ * Base signatures stay widened until network-render-views.js and network-loop.ts are typed (#1758).
  * @typedef {Omit<typeof import('./network-render-views.js').CITY, 'fil'|'peindreHumain'|'peindreSession'|'agent'> & {
  *   fil: (n: import('./network-facts.js').SceneNode) => ReturnType<(typeof import('./network-render-views.js').CITY)['fil']>,
  *   peindreHumain: (v: unknown, t?: number) => ReturnType<(typeof import('./network-render-views.js').CITY)['peindreHumain']>,

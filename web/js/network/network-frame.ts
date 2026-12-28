@@ -1,8 +1,7 @@
-
 import { FRAMING, MOBILE_FRAME_PX, framingBox, framingCorrection, mobileB2NodeIncluded } from './network-pure.js';
 import { duration } from '../activity/activity-pure.ts';
 import { envelopes } from './network-envelopes.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { h } from '../core/core.ts';
 import { radiusOf } from './network-sizes.js';
 import { rendered } from './network-renders.js';
@@ -12,13 +11,15 @@ import { ruleFooter } from './network-follow.js';
 import { tp } from '../i18n/i18n-pure.ts';
 import { usefulZone } from './network-zone.js';
 import { viewTag } from './network-tags.js';
+import type { SizedNode } from './network-sizes.js';
+import type { SceneNode, SceneTagElement } from '../../../tests/front/types/network-scene.js';
 
 // Low enough for city towers to stand clearly.
 const CITY_ELEVATION = 29;
 
-export const reframeTitle = () => tp('net.reframe_tip');
+export const reframeTitle = (): string => tp('net.reframe_tip');
 
-export function signalOutsideFrame(yes) {
+export function signalOutsideFrame(yes?: unknown): void {
   const b = graph.bCadrer;
   if (!b) return;
   b.classList.toggle('signal', !!yes);
@@ -27,28 +28,28 @@ export function signalOutsideFrame(yes) {
 }
 
 // Skip unplaced (NaN) or behind-camera nodes to keep screen projection finite.
-function screenContent(wL, earlyH) {
-  const V = graph.V, cam = graph.G.camera();
+function screenContent(wL: number, earlyH: number) {
+  const V = graph.V!, cam = graph.G!.camera();
   const tanH = Math.tan((cam.fov * Math.PI / 180) / 2);
   const camDir = cam.getWorldDirection(new V.THREE.Vector3());
   const p = new V.THREE.Vector3();
-  const els = [];
+  const els: Array<{ x: number; y: number; r: number; d: number; etiquette: boolean; prioritaire: boolean; w: number; h: number }> = [];
   // City frames on projects and human; guests/teammates/rings fill remaining space.
   const city = !!rendered().city;
-  const g5 = /** @type {any} */ (graph).g5;
+  const g5 = graph.g5;
   const b2 = g5 && g5.b2;
-  const homeIds = new Set();
+  const homeIds: Set<string> = new Set();
   if (g5 && g5.islands) for (const il of g5.islands) for (const id of il.members || []) homeIds.add(id);
-  const mobileKeep = (/** @type {any} */ n) => mobileB2NodeIncluded({ x: n.x, z: n.z, peer: !!(n.invite || n.teammate), hasSession: !!n.sess,
+  const mobileKeep = (n: SceneNode) => mobileB2NodeIncluded({ x: n.x as number, z: n.z as number, peer: !!(n.invite || n.teammate), hasSession: !!n.sess,
     mineSession: n.sess?.is_mine !== false, isThread: !!n.id?.startsWith('t:'), inHome: homeIds.has(n.id) }, b2, wL, city);
   for (const n of graph.nodes.values()) {
     if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) continue;
     if (city && (n.invite || n.teammate)) continue;
     if (!mobileKeep(n)) continue;
-    p.set(n.x, rendered().circuit && n.__g5 ? n.__g5.y : n.y, n.z);
+    p.set(n.x as number, rendered().circuit && n.__g5 ? n.__g5.y : (n.y as number), n.z as number);
     const dN = Math.max(1, p.distanceTo(cam.position));
     if (p.clone().sub(cam.position).dot(camDir) <= 0) continue;
-    const wide = rendered().circuit && n.sess ? Math.max(radiusOf(n), G5.columnRadius * (n.__width || 0)) : radiusOf(n);
+    const wide = rendered().circuit && n.sess ? Math.max(radiusOf(n as unknown as SizedNode), G5.columnRadius * (n.__width || 0)) : radiusOf(n as unknown as SizedNode);
     const r = Math.max(wide * (earlyH / 2) / (dN * tanH), 5);
     p.project(cam);
     const el = graph.labels && graph.labels.get(n.id);
@@ -57,7 +58,7 @@ function screenContent(wL, earlyH) {
       w: (el && el.__w) || 60, h: (el && el.__h) || 16 });
   }
   if (graph.g5) {
-    const pts = [];
+    const pts: Array<[number, number, number]> = [];
     for (const island of graph.g5.islands) {
       for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; pts.push([island.x + Math.cos(a) * island.R, 0, island.z + Math.sin(a) * island.R]); }
     }
@@ -82,34 +83,31 @@ function screenContent(wL, earlyH) {
       els.push({ x: ((p.x + 1) / 2) * wL, y: ((1 - p.y) / 2) * earlyH, r: 2, d: dN, etiquette: false, prioritaire: false, w: 0, h: 0 });
     }
   }
-  const names = [];
+  const names: Array<{ x: number; y: number; w: number; h: number }> = [];
   for (const x of envelopes()) {
     p.set(0, 1, 0).applyQuaternion(cam.quaternion).multiplyScalar(x.e.r).add(new V.THREE.Vector3(x.e.cx, x.e.cy, x.e.cz));
     if (p.clone().sub(cam.position).dot(camDir) <= 0) continue;
     p.project(cam);
     const v = graph.depots && graph.depots.get(x.cle);
     names.push({ x: ((p.x + 1) / 2) * wL, y: ((1 - p.y) / 2) * earlyH,
-      w: (v && v.el.__w) || 60, h: (v && v.el.__h) || 14 });
+      w: (v && (v.el as SceneTagElement).__w) || 60, h: (v && (v.el as SceneTagElement).__h) || 14 });
   }
   return { els, noms: names };
 }
 
 // Clear cached label slots after camera arrives so reopening the view yields consistent placement.
-/**
- * @param {number} after
- */
-function forgetPlaces(after) {
-  const g = /** @type {any} */ (graph);
+function forgetPlaces(after: number): void {
+  const g = graph;
   clearTimeout(g.placesT);
   g.placesT = setTimeout(() => {
     for (const el of g.labels?.values() || []) { delete el.__on; delete el.__slot; }
   }, after + 100);
 }
 
-export function frameView(force, duration) {
+export function frameView(force?: boolean, duration?: number): void {
   if ((graph.userMoved && !force) || !graph.G || !graph.nodes.size) return;
   if (force) { graph.nouveaux.clear(); signalOutsideFrame(false); }
-  const V = graph.V, G = graph.G, cam = G.camera(), ctl = G.controls();
+  const V = graph.V!, G = graph.G, cam = G.camera(), ctl = G.controls();
   const wL = (graph.host && graph.host.clientWidth) || 800, earlyH = (graph.host && graph.host.clientHeight) || 500;
   if (wL > 0 && earlyH > 0 && typeof cam.updateProjectionMatrix === 'function' && Math.abs(cam.aspect - wL / earlyH) > 1e-3) {
     cam.aspect = wL / earlyH;
@@ -117,17 +115,17 @@ export function frameView(force, duration) {
   }
   const tanH = Math.tan((cam.fov * Math.PI / 180) / 2), aspect = cam.aspect || (wL / earlyH);
   const city = !!rendered().city;
-  const g = /** @type {any} */ (graph);
-  const homeIds = new Set();
+  const g = graph;
+  const homeIds: Set<string> = new Set();
   if (g.g5 && g.g5.islands) for (const il of g.g5.islands) for (const id of il.members || []) homeIds.add(id);
   let minX = 1e9, minY = 1e9, minZ = 1e9, maxX = -1e9, maxY = -1e9, maxZ = -1e9;
   for (const n of graph.nodes.values()) {
     if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) continue;
-    if (!mobileB2NodeIncluded({ x: n.x, z: n.z, peer: !!(n.invite || n.teammate), hasSession: !!n.sess,
+    if (!mobileB2NodeIncluded({ x: n.x as number, z: n.z as number, peer: !!(n.invite || n.teammate), hasSession: !!n.sess,
       mineSession: n.sess?.is_mine !== false, isThread: !!n.id?.startsWith('t:'), inHome: homeIds.has(n.id) }, g.g5 && g.g5.b2, wL, city)) continue;
-    minX = Math.min(minX, n.x); maxX = Math.max(maxX, n.x);
-    minY = Math.min(minY, n.y); maxY = Math.max(maxY, n.y);
-    minZ = Math.min(minZ, n.z); maxZ = Math.max(maxZ, n.z);
+    minX = Math.min(minX, n.x as number); maxX = Math.max(maxX, n.x as number);
+    minY = Math.min(minY, n.y as number); maxY = Math.max(maxY, n.y as number);
+    minZ = Math.min(minZ, n.z as number); maxZ = Math.max(maxZ, n.z as number);
   }
   if (minX > maxX) return;
   // Keep target on human vertical axis (0, y, 0) so camera orbits around them.

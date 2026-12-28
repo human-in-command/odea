@@ -29,7 +29,7 @@ globalThis.Worker = class {
 
 const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url));
 await load('network/network.js');
-const { graph } = await load('network/network-graph.js');
+const { graph } = await load('network/network-graph.ts');
 const { stepTidy } = await load('network/network-circuit-tidy.js');
 const { answerTidy } = await load('network/network-city-worker.js');
 const { trackRouter } = await load('network/network-city-tracks-pure.js');

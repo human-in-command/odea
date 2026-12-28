@@ -1,6 +1,6 @@
 
 import { G5, NO_REPOSITORY } from './network-g5-pure.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { liveContextMetrics } from '../sessions/warm-hibernate-pure.ts';
 import { paletteScene, repoColor } from './network-palette.js';
 

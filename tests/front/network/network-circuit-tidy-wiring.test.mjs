@@ -28,18 +28,18 @@ const fire = (type, ev) => { for (const [t, fn] of hears) if (t === type) fn(ev)
 
 const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url));
 await load('network/network.js');
-const { graph } = await load('network/network-graph.js');
+const { graph } = await load('network/network-graph.ts');
 const { forgetTidy, holdTidy, noteAim, noteTidy, stepTidy } = await load('network/network-circuit-tidy.js');
 const { answerTidy } = await load('network/network-city-worker.js');
 const { askBoard, drawCityThreads, standOf } = await load('network/network-city-threads.js');
 const { trackRouter } = await load('network/network-city-tracks-pure.js');
 const { forgetLayout, setG5 } = await load('network/network-g5.js');
-const { screenTarget, cityHover } = await load('network/network-pointer.js');
+const { screenTarget, cityHover } = await load('network/network-pointer.ts');
 const { setCurrent } = await load('shell/state.ts');
 const { selectRendered } = await load('network/network-renders.js');
 const { createTimeline, resetReplay } = await load('network/network-timeline.js');
 const { restScene } = await load('network/network-bundle.js');
-const { startSceneLoop } = await load('network/network-loop.js');
+const { startSceneLoop } = await load('network/network-loop.ts');
 const { drawColumnLots } = await load('network/network-city-batches.js');
 const { resolveCircuitNames } = await load('network/network-circuit-names.js');
 const { moveCircuitTowers } = await load('network/network-circuit-towers.js');

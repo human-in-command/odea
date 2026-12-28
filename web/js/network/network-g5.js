@@ -13,17 +13,17 @@ import { isHibernatedSession, liveContextMetrics } from '../sessions/warm-hibern
 import { G5, GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
-import { activeLayers } from './network-links.js';
+import { activeLayers } from './network-links.ts';
 import { nodeVisibleUnderLayers } from '../threads/share-pure.ts';
 import { current } from '../shell/state.ts';
 import { cancelTidy, forgetTidy, holdTidy, noteAim, noteTidy, settleTidy } from './network-circuit-tidy.js';
-import { frameView } from './network-frame.js';
-import { graph as sharedGraph } from './network-graph.js';
+import { frameView } from './network-frame.ts';
+import { graph as sharedGraph } from './network-graph.ts';
 import { rendered } from './network-renders.js';
 import { periodSessions } from './network-view-state.js';
 import { sessKey } from './network-facts.js';
 import { sessionWorks } from './network-session-state.js';
-import { updateIslands } from './network-islands.js';
+import { updateIslands } from './network-islands.ts';
 
 /**
  * @typedef {import('./network-g5-measures-pure.js').Settings} Settings
@@ -223,7 +223,7 @@ export function setG5() {
       entry.threads.push({
         id: n.id,
         msgs: n.fil.messages || 0,
-        members: members.filter(Boolean),
+        members: /** @type {string[]} */ (members.filter(Boolean)),
         human,
         shared: Boolean(sh || teamId != null),
         teamId,
@@ -320,7 +320,9 @@ function scheduleGlide(gliding) {
  * @param {Layout} d @param {number} ms
  */
 function frameOn(d, ms) {
-  const was = graph.g5, places = [];
+  const was = graph.g5;
+  /** @type {Array<[import('../../../tests/front/types/network-scene.js').SceneNode, number | undefined, number | undefined, number | undefined, { x: number, y: number, z: number } | undefined]>} */
+  const places = [];
   for (const n of graph.nodes.values()) {
     const p = d.sessions.get(n.id) || d.threads.get(n.id) || d.humans.get(n.id);
     if (!p) continue;
@@ -343,7 +345,7 @@ export function finishG5() {
     if (!c || !Number.isFinite(n.fx)) continue;
     // In Circuit, liveCircuit() animates n.fy continuously; ignore y so stop does not reheat in a 4s loop.
     const dy = circuit ? 0 : Math.abs((n.fy ?? 0) - c.y);
-    if (Math.abs(n.fx - c.x) + dy + Math.abs((n.fz ?? 0) - c.z) > 0.05) {
+    if (Math.abs(/** @type {number} */ (n.fx) - c.x) + dy + Math.abs((n.fz ?? 0) - c.z) > 0.05) {
       n.fx = c.x;
       if (!circuit) n.fy = c.y;
       n.fz = c.z;
@@ -356,11 +358,11 @@ export function finishG5() {
 
 /**
  * @typedef {object} ColumnView
- * @property {{visible: boolean, position: {y: number}, scale: {set: (x: number, y: number, z: number) => void}}} [colonne]
- * @property {{visible: boolean, position: {y: number}, scale: {set: (x: number, y: number, z: number) => void}}} [aretes]
- * @property {{visible: boolean, position: {y: number}}} [socle]
- * @property {{base: {visible: boolean, position: {y: number}}, cap: {visible: boolean, position: {y: number}}}} [colArmature]
- * @property {{poser: (y: number, head: number, hc: number, now: number, worked: boolean) => void}} [unite]
+ * @property {{visible: boolean, position: {y: number}, scale: {set: (x: number, y: number, z: number) => void}} | null} [colonne]
+ * @property {{visible: boolean, position: {y: number}, scale: {set: (x: number, y: number, z: number) => void}} | null} [aretes]
+ * @property {{visible: boolean, position: {y: number}} | null} [socle]
+ * @property {{base: {visible: boolean, position: {y: number}}, cap: {visible: boolean, position: {y: number}}} | null} [colArmature]
+ * @property {{poser: (y: number, head: number, hc: number, now: number, worked: boolean) => void} | null} [unite]
  * @property {import('./network-facts.js').SceneNode & {__rank?: number, __width?: number}} n
  * @property {boolean} [travaille]
  */
@@ -374,17 +376,17 @@ export function setColumn(v) {
   if (v.socle) v.socle.visible = true;
   if (v.colArmature) { v.colArmature.base.visible = true; v.colArmature.cap.visible = true; }
   const head = columnHead(0).ts * 0.42;
-  const hc = Math.max(0.5, (Number.isFinite(v.n.y) ? v.n.y : 0) - head);
+  const hc = Math.max(0.5, (Number.isFinite(v.n.y) ? /** @type {number} */ (v.n.y) : 0) - head);
   const w = v.n.__width || cityWidth(0);
   v.colonne.position.y = -head; v.colonne.scale.set(w, hc, w);
   v.aretes.position.y = -head; v.aretes.scale.set(w, hc, w);
-  if (v.socle) { v.socle.position.y = 0.3 - (Number.isFinite(v.n.y) ? v.n.y : 0); }
+  if (v.socle) { v.socle.position.y = 0.3 - (Number.isFinite(v.n.y) ? /** @type {number} */ (v.n.y) : 0); }
   if (v.colArmature) {
-    v.colArmature.base.position.y = 0.55 - (Number.isFinite(v.n.y) ? v.n.y : 0);
+    v.colArmature.base.position.y = 0.55 - (Number.isFinite(v.n.y) ? /** @type {number} */ (v.n.y) : 0);
     v.colArmature.cap.position.y = -head;
   }
   if (v.unite) {
     const R = graph.g5 && graph.g5.rule;
-    v.unite.poser(Number.isFinite(v.n.y) ? v.n.y : 0, head, R ? R.base + R.hmax : hc, performance.now(), !!v.travaille && !REDUCED);
+    v.unite.poser(Number.isFinite(v.n.y) ? /** @type {number} */ (v.n.y) : 0, head, R ? R.base + R.hmax : hc, performance.now(), !!v.travaille && !REDUCED);
   }
 }

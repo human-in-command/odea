@@ -5,7 +5,7 @@ import { contextMode } from '../core/context-filter-pure.ts';
 import { currentContextFilter } from '../core/context-filter.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { current } from '../shell/state.ts';
-import { getSceneCtx } from './network-graph.js';
+import { getSceneCtx } from './network-graph.ts';
 import { agentColor, forgetPalette } from './network-palette.js';
 import { frameOf, lineAt, timeAt, xOf } from './network-partition-pure.js';
 import { BRIDGES_DRAWN, paintArches, paintLineages, paintRivers, svg } from './network-partition-paint.js';

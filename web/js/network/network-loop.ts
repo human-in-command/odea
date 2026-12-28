@@ -1,4 +1,3 @@
-
 import { stepTidy } from './network-circuit-tidy.js';
 import { melt } from './network-birth.js';
 import { HALO_K, REDUCED, colorsHuman } from './network-palette.js';
@@ -14,10 +13,10 @@ import { resolveCircuitNames } from './network-circuit-names.js';
 import { stepCircuitCamera } from './network-circuit-camera.js';
 import { drawColumnLots } from './network-city-batches.js';
 import { drawElectrons } from './network-electrons.js';
-import { extrasScale } from './network-viz.js';
+import { extrasScale } from './network-viz.ts';
 import { followIslands } from './network-follow.js';
-import { graph } from './network-graph.js';
-import { highlight } from './network-pointer.js';
+import { graph } from './network-graph.ts';
+import { highlight } from './network-pointer.ts';
 import { labelSet, resolveTags, resolveTagsG5, viewTag } from './network-tags.js';
 import { presenceHaloOpacity } from '../participants/human-presence-pure.ts';
 import { shownOf } from './network-sieve.js';
@@ -25,47 +24,33 @@ import { rendered } from './network-renders.js';
 import { setColumn, setG5 } from './network-g5.js';
 import { markNetworkOpenStep } from './network-open-telemetry.js';
 import { updateEnvelopes } from './network-envelopes.js';
+import type { PendingTag } from './network-tags.js';
+import type { VizEntry } from './network-birth.js';
+import type {
+  NetworkGraph, SceneCamera, SceneObject3D, SceneVector3,
+} from '../../../tests/front/types/network-scene.js';
 
-/** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
-/** @typedef {import('./network-tags.js').PendingTag} PendingTag */
-/** @typedef {import('./network-birth.js').VizEntry} VizEntry */
-/**
- * @typedef {VizEntry & Record<string, any> & { extras?: Array<{ obj: any, k?: number }> }} LoopViz
- */
-/**
- * @typedef {Omit<import('./network-facts.js').SceneGraph, 'aviz' | 'hviz' | 'tviz'> & {
- *   boucle: ReturnType<typeof import('./network-scene-state-pure.js').createSceneLoop> | null,
- *   cityLines?: unknown[],
- *   redim?: boolean,
- *   aviz: Map<string, LoopViz>,
- *   hviz: Map<string, LoopViz>,
- *   tviz: Map<string, LoopViz>,
- * }} LoopGraph
- */
+const sg: NetworkGraph = graph;
 
-/** LoopGraph. @type {LoopGraph} */
-const sg = /** @type {LoopGraph} */ (/** @type {unknown} */ (graph));
-
-/**
- * @param {number} t
- * @param {number} dt
- * @param {Lib3d} cam
- * @param {Lib3d} camDir
- * @param {Lib3d} pv
- * @param {string | null} hover
- * @param {PendingTag[]} pending
- * @param {number} hPx
- * @param {number} wL
- * @param {number} tanH
- */
-function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
+function stepAgents(
+  t: number,
+  dt: number,
+  cam: SceneCamera,
+  camDir: SceneVector3,
+  pv: SceneVector3,
+  hover: string | null,
+  pending: PendingTag[],
+  hPx: number,
+  wL: number,
+  tanH: number,
+): void {
   for (const v of sg.aviz.values()) {
     if (v.veiled && shownOf(v.n.id) <= 0) {
       rest(v.grp, 'veiled');
       labelSet(v.n.id, pv, cam, camDir, 0, hPx, wL, false, 1, pending);
       continue;
     }
-    pv.set(v.n.x, v.n.y, v.n.z);
+    pv.set(v.n.x as number, v.n.y as number, v.n.z as number);
     const dN = Math.max(1, pv.distanceTo(cam.position));
     const pxPerUnit = hPx / (dN * tanH);
     const R = rendered();
@@ -83,7 +68,7 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     setColumn(v);
     const anime = R.anime;
     if (anime && !REDUCED) anime(v, 'agent', t, dt);
-    melt(v, t);
+    melt(v as unknown as VizEntry, t);
     dressHead(v);
     labelSet(v.n.id, pv, cam, camDir, headPx * LABEL_K, hPx, wL, viewTag(v.n.id, hover), dN, pending);
   }
@@ -91,21 +76,20 @@ function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
 
 const HUMAN_LARGER = 3.2;
 
-/**
- * @param {number} t
- * @param {number} dt
- * @param {Lib3d} cam
- * @param {Lib3d} camDir
- * @param {Lib3d} pv
- * @param {string | null} hover
- * @param {PendingTag[]} pending
- * @param {number} hPx
- * @param {number} wL
- * @param {number} tanH
- */
-function stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
+function stepHumans(
+  t: number,
+  dt: number,
+  cam: SceneCamera,
+  camDir: SceneVector3,
+  pv: SceneVector3,
+  hover: string | null,
+  pending: PendingTag[],
+  hPx: number,
+  wL: number,
+  tanH: number,
+): void {
   for (const v of sg.hviz.values()) {
-    pv.set(v.n.x, v.n.y, v.n.z);
+    pv.set(v.n.x as number, v.n.y as number, v.n.z as number);
     const dN = Math.max(1, pv.distanceTo(cam.position));
     const pxPerUnit = hPx / (dN * tanH);
     const main = rendered().city && !v.n.invite && !v.n.teammate;
@@ -117,8 +101,8 @@ function stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     rendered().peindreHumain(v, t);
     if (v.n.teammate && v.halo) {
       // Presence is attached dynamically by network-update-nodes.js outside SceneNode typing.
-      const presence = /** @type {{ presence?: Parameters<typeof presenceHaloOpacity>[0] }} */ (v.n).presence;
-      const ho = presenceHaloOpacity(presence, t);
+      const presence = v.n.presence;
+      const ho = presenceHaloOpacity(presence as Parameters<typeof presenceHaloOpacity>[0], t);
       if (ho > 0 && !v.dim) {
         v.halo.visible = true;
         if (v.halo.material) { v.halo.material.opacity = ho; v.halo.material.color.set(colorsHuman(v.n).de); }
@@ -126,27 +110,26 @@ function stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     }
     const anime = rendered().anime;
     if (anime && !REDUCED) anime(v, 'humain', t, dt);
-    melt(v, t);
+    melt(v as unknown as VizEntry, t);
     // Human labels stay permanently prioritized so orientation anchors are never culled.
     labelSet(v.n.id, pv, cam, camDir, v.base * kS * pxPerUnit, hPx, wL, true, dN, pending, true);
   }
 }
 
-/**
- * @param {number} t
- * @param {number} dt
- * @param {Lib3d} cam
- * @param {Lib3d} camDir
- * @param {Lib3d} pv
- * @param {string | null} hover
- * @param {PendingTag[]} pending
- * @param {number} hPx
- * @param {number} wL
- * @param {number} tanH
- */
-function stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
+function stepThreads(
+  t: number,
+  dt: number,
+  cam: SceneCamera,
+  camDir: SceneVector3,
+  pv: SceneVector3,
+  hover: string | null,
+  pending: PendingTag[],
+  hPx: number,
+  wL: number,
+  tanH: number,
+): void {
   for (const v of sg.tviz.values()) {
-    pv.set(v.n.x, v.n.y, v.n.z);
+    pv.set(v.n.x as number, v.n.y as number, v.n.z as number);
     const dN = Math.max(1, pv.distanceTo(cam.position));
     const pxPerUnit = hPx / (dN * tanH);
     const kS = Math.max(1, 5 / (v.base * pxPerUnit));
@@ -155,7 +138,7 @@ function stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
     extrasScale(v, v.base * kS);
     const anime = rendered().anime;
     if (anime && !REDUCED) anime(v, 'fil', t, dt);
-    melt(v, t);
+    melt(v as unknown as VizEntry, t);
     if (v.clos && v.edges.material.dashSize !== undefined) {
       // Scale dash pattern inversely with object scale since lineDistance is in object space.
       const s = v.base * kS;
@@ -169,12 +152,8 @@ function stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
   }
 }
 
-/**
- * Skip matrix updates for hidden nodes because three.js traverses all scene objects per frame.
- * @param {any} grp
- * @param {string|null} key
- */
-function rest(grp, key) {
+// Skip matrix updates for hidden nodes because three.js traverses all scene objects per frame.
+function rest(grp: SceneObject3D | null | undefined, key: string | null): void {
   if (!grp) return;
   if (key === null) {
     if (grp.__rest !== undefined) { delete grp.updateMatrixWorld; delete grp.__rest; }
@@ -182,39 +161,38 @@ function rest(grp, key) {
   }
   if (grp.__rest === undefined) {
     const usual = grp.updateMatrixWorld;
-    grp.updateMatrixWorld = function (/** @type {any} */ force) {
+    grp.updateMatrixWorld = function (force?: boolean) {
       if (grp.__rest === grp.__done) return;
       grp.__done = grp.__rest;
-      usual.call(grp, force || true);
+      usual!.call(grp, force || true);
     };
     grp.__done = null;
   }
   grp.__rest = key;
 }
 
-export function startSceneLoop() {
+export function startSceneLoop(): void {
   sg.boucle = createSceneLoop({
     planifier: requestAnimationFrame,
     cancel: typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : undefined,
     horlogeMs: () => performance.now(),
     doitTourner: () => current === 'reseau' && !document.hidden && !!sg.G,
     pas(t, dt) {
-    const cam = sg.G.camera();
+    const cam = sg.G!.camera();
     // Reduce fog density on zoom-out so overview framing stays clear.
-    const fog = sg.G.scene().fog;
-    if (fog && fog.base) fog.density = fogDensity(fog.base, cam.position.distanceTo(sg.G.controls().target));
+    const fog = sg.G!.scene().fog;
+    if (fog && fog.base) fog.density = fogDensity(fog.base, cam.position.distanceTo(sg.G!.controls().target));
     const tanH = Math.tan((cam.fov * Math.PI / 180) / 2);
     const host = sg.host;
     const hPx = (host ? host.clientHeight : 800) / 2;
     const wL = host ? host.clientWidth : 1200;
-    const camDir = cam.getWorldDirection(new sg.V.THREE.Vector3());
-    const pv = new sg.V.THREE.Vector3();
+    const camDir = cam.getWorldDirection(new sg.V!.THREE.Vector3());
+    const pv = new sg.V!.THREE.Vector3();
     const hover = sg.hoverNode ? sg.hoverNode.id : null;
-    /** @type {PendingTag[]} */
-    const pending = [];
+    const pending: PendingTag[] = [];
     if (sg.redim && sg.aviz.size) {
       sg.redim = false;
-      highlight(/** @type {Parameters<typeof highlight>[0]} */ (/** @type {unknown} */ (sg.hlNode)));
+      highlight(sg.hlNode);
     }
     applySieve(t);
     stepCircuitCamera(dt);

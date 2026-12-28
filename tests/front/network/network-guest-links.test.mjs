@@ -29,8 +29,8 @@ test('initGraph configures composer MSAA', async () => {
     const { vendor, state } = createFakeVendor3D();
     env.win.AgoraVendor3D = vendor;
 
-    const { initGraph } = await import(STATIC + 'js/network/network-init.js');
-    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const { initGraph } = await import(STATIC + 'js/network/network-init.ts');
+    const { graph } = await import(STATIC + 'js/network/network-graph.ts');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     setAppLanguage('en');
 

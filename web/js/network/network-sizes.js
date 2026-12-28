@@ -1,6 +1,6 @@
 
 import { G5 } from './network-g5-pure.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { relativeSize } from './network-pure.js';
 import { humanRadius } from './network-sizes-pure.js';
 

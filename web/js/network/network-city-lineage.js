@@ -1,7 +1,7 @@
 
 import { SPARK_S, inTheAir, launchersOf, lineOf, newborn } from './network-city-lineage-pure.js';
 import { glows } from './network-city-towers.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { REDUCED, paletteScene } from './network-palette.js';
 import { releaseLater } from './network-release.js';
 import { replayCut } from './network-timeline.js';

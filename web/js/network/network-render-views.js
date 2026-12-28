@@ -5,7 +5,7 @@ import { accountOf, toolOf } from './network-pure.js';
 import { backgroundTexture, gleamTexture, burstTexture, crystalTexture, diskTexture, humanRingTexture, icon, ringTexture, stripTexture, textureFut, textureIcosa } from './network-textures.js';
 import { drawCrown, drawHaloSlot, makeUnite } from './network-style.js';
 import { editorialGoldMat, editorialSilverMat } from './network-metal.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { mat, mix, sessionEnded } from './network-render-kit.js';
 import { paintColumn } from './network-column.js';
 import { sessionBands } from './network-bands.js';

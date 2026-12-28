@@ -2,9 +2,9 @@
 import { fadeInPlace } from './network-birth.js';
 import { decide, volumeUpTo } from './network-pure.js';
 import { followNew, setArrival } from './network-arrival.js';
-import { frameView } from './network-frame.js';
-import { graph } from './network-graph.js';
-import { highlight } from './network-pointer.js';
+import { frameView } from './network-frame.ts';
+import { graph } from './network-graph.ts';
+import { highlight } from './network-pointer.ts';
 import { radiusOf } from './network-sizes.js';
 import { rendered } from './network-renders.js';
 

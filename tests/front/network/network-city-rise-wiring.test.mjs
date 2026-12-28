@@ -31,7 +31,7 @@ globalThis.requestAnimationFrame = () => 1;
 globalThis.cancelAnimationFrame = () => {};
 globalThis.devicePixelRatio = 1;
 
-const { graph } = await import('../../../web/js/network/network-graph.js');
+const { graph } = await import('../../../web/js/network/network-graph.ts');
 const renders = await import('../../../web/js/network/network-renders.js');
 const { drawColumnLots } = await import('../../../web/js/network/network-city-batches.js');
 

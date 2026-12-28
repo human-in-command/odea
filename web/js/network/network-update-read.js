@@ -1,11 +1,11 @@
 
-import { activeLayers } from './network-links.js';
+import { activeLayers } from './network-links.ts';
 import { longPeriod, replaySlice, sizeScale } from './network-pure.js';
 import { collectB2SharingModel, nodeVisibleUnderLayers } from '../threads/share-pure.ts';
 import { getWindowHours, keepPlaces, sceneWindow, threadLiveliness } from './network-view-state.js';
 import { replayCut, setCityTexts, temperature } from './network-timeline.js';
 import { markThen } from './network-city-places-pure.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { humKey, sessKey } from './network-facts.js';
 import { humanThreadIdsByUser } from '../participants/human-presence-pure.ts';
 import { rendered } from './network-renders.js';

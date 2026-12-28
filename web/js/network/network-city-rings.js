@@ -6,7 +6,7 @@ import { rendered } from './network-renders.js';
 import { RING, archOf, crossedRibbon, placeRings, riseOf } from './network-city-rings-pure.js';
 import { trackWidth } from './network-city-tracks-pure.js';
 import { G5 } from './network-g5-measures-pure.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { colorsHuman, paletteScene } from './network-palette.js';
 import { releaseLater } from './network-release.js';
 import { shownOf } from './network-sieve.js';

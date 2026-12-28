@@ -8,7 +8,7 @@ import {
   shrinkWindow, withoutClosedThreads, withoutTerminated, replaySlice,
 } from './network-pure.js';
 import { computeThreadLiveliness, replayCut } from './network-timeline.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 
 /**
  * @typedef {import('./network-ended-pure.js').SceneWindow} SceneWindow

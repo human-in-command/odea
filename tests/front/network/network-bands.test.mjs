@@ -130,7 +130,7 @@ test('sessionBands, dressBands, and session builders wire bands in front of the 
     const { sessionBands, dressBands } = await import(STATIC + 'js/network/network-bands.js');
     const { CITY } = await import(STATIC + 'js/network/network-render-views.js');
     const { buildGeometries } = await import(STATIC + 'js/network/network-geometries.js');
-    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.ts');
 
     const keys = [];
     const strip = (key) => { keys.push(key); return { key }; };

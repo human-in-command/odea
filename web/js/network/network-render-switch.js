@@ -1,6 +1,6 @@
 
-import { agentViz, threadViz, vizHuman } from './network-viz.js';
-import { getSceneCtx, graph } from './network-graph.js';
+import { agentViz, threadViz, vizHuman } from './network-viz.ts';
+import { getSceneCtx, graph } from './network-graph.ts';
 import { rendered, selectRendered } from './network-renders.js';
 import { resumeScene } from './network-bundle.js';
 import { sessionSceneState } from './network-session-state.js';

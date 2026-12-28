@@ -1,5 +1,5 @@
 
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { zoneMargins } from './network-pure.js';
 
 const SCENE_BARS = '.graph-tools, #view-reseau .ov-bar, #view-reseau .ov-rampe, #ov-stats, #ov-frise';

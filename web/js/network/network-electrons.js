@@ -4,7 +4,7 @@ import { ELECTRONS, advance, awaitDeliveries, createDeliveries, humanDeliveries,
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { drawCityMessages } from './network-city-threads.js';
-import { getSceneCtx, graph as sharedGraph } from './network-graph.js';
+import { getSceneCtx, graph as sharedGraph } from './network-graph.ts';
 import { nodeWorks } from './network-session-state.js';
 import { readActivity } from '../activity/activity.ts';
 import { threadLinks } from '../threads/share-pure.ts';

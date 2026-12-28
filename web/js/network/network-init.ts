@@ -1,10 +1,9 @@
-
 import { $, h } from '../core/core.ts';
 import { DA } from './network-style.js';
 import { G5 } from './network-g5-pure.js';
 import { G5_CAMERA } from './network-g5-facts.js';
 import { forgetPalette, paletteScene } from './network-palette.js';
-import { activateNode, cityHover, screenTarget } from './network-pointer.js';
+import { activateNode, cityHover, screenTarget } from './network-pointer.ts';
 import { adjustGleam, applyRendered, setScene, threeOf } from './network-render-switch.js';
 import { backgroundTexture, forgetGleam } from './network-textures.js';
 import { buildGeometries } from './network-geometries.js';
@@ -12,74 +11,26 @@ import { ensureToolbar, showRenderedInMenu } from './network-toolbar.js';
 import { createSwipe, nextHostResize, rebuildState } from './network-pure.js';
 import { disposeEditorialPbr, forgetMetalConfig } from './network-metal.js';
 import { finishG5 } from './network-g5.js';
-import { frameView } from './network-frame.js';
-import { graph as sharedGraph } from './network-graph.js';
+import { frameView } from './network-frame.ts';
+import { graph as sharedGraph } from './network-graph.ts';
 import { hideTip, placeTip } from './network-tips.js';
 import { installForces } from './network-force-fields.js';
 import { drawAgain, onRetry, recovery } from './network-recovery.js';
 import { reportWebglContext } from './network-open-telemetry.js';
 import { releaseArrival, verifyNew } from './network-arrival.js';
 import { renderedName } from './network-renders.js';
-import { startSceneLoop } from './network-loop.js';
+import { startSceneLoop } from './network-loop.ts';
 import { updateCaption } from './network-caption.js';
 import { nextTap, pressTap, releaseIsTap } from './network-tap-pure.js';
 import { chooseRepoColor, plateUnder } from './network-repo-colors.js';
+import type {
+  NetworkGraph, SceneForceGraph, SceneNode, SceneObject3D, SceneVendor3D,
+} from '../../../tests/front/types/network-scene.js';
 
-/** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
-/**
- * @typedef {{ position: {x: number, y: number, z: number}, target: {x: number, y: number, z: number}, userMoved: boolean }} KeptView
- */
-/**
- * @typedef {{
- *   ok: boolean | null,
- *   G: Lib3d,
- *   V: Lib3d,
- *   geo: { socle?: Lib3d } | null,
- *   bloom?: Lib3d,
- *   output?: Lib3d,
- *   framed?: boolean,
- *   cadrageProvisoire?: boolean,
- *   glissement?: ReturnType<typeof createSwipe>,
- *   dragging?: boolean,
- *   userMoved?: boolean,
- *   interacting?: boolean,
- *   epingles: Set<string>,
- *   mobiles: Set<string>,
- *   legendDepotsSig?: string | null,
- *   icones?: Map<string, Lib3d>,
- *   anneauH?: Map<string, Lib3d>,
- *   geoCol?: Lib3d,
- *   depots?: Map<string, { grp: Lib3d, rings: Lib3d[], el?: HTMLElement | null }>,
- *   ilesSig?: string | null,
- *   dernieresSessions?: Array<import('../../../tests/front/types/api.generated.js').UiOverviewSession>,
- *   hostSize?: { w: number, h: number } | null,
- *   sceneEls?: Element[],
- *   keptView?: KeptView | null,
- *   boucle?: { arreter: () => void } | null,
- *   nodes: Map<string, Lib3d>,
- *   links: Map<string, Lib3d>,
- *   aviz: Map<string, unknown>,
- *   hviz: Map<string, unknown>,
- *   tviz: Map<string, unknown>,
- *   sig?: unknown,
- *   decision?: unknown,
- *   redim?: boolean,
- *   fondT?: ReturnType<typeof setTimeout>,
- *   fitT?: ReturnType<typeof setTimeout>,
- *   host?: HTMLElement | null,
- * }} InitGraph
- */
+const graph: NetworkGraph = sharedGraph;
 
-/** @type {InitGraph} */
-const graph = /** @type {InitGraph} */ (/** @type {unknown} */ (sharedGraph));
-
-/**
- * A canvas left behind by a rebuild still reports its own forced loss: only the live one counts.
- *
- * @param {Lib3d} G
- * @param {HTMLCanvasElement} canvas
- */
-function watchContext(G, canvas) {
+// A canvas left behind by a rebuild still reports its own forced loss: only the live one counts.
+function watchContext(G: SceneForceGraph, canvas: HTMLCanvasElement): void {
   const live = () => graph.G === G;
   canvas.addEventListener('webglcontextlost', (ev) => {
     if (!live()) return;
@@ -98,11 +49,7 @@ function watchContext(G, canvas) {
   });
 }
 
-/**
- * @param {Lib3d} V
- * @param {HTMLElement} host
- */
-function createGraph(V, host) {
+function createGraph(V: SceneVendor3D, host: HTMLElement): { G: SceneForceGraph; w0: number; h0: number } {
   const G = V.ForceGraph3D({ controlType: 'orbit' })(host)
     .showNavInfo(false)
     // Suppress library HTML tooltip; custom tooltip renders role safely.
@@ -128,11 +75,8 @@ function createGraph(V, host) {
   return { G, w0, h0 };
 }
 
-/**
- * @param {Lib3d} G
- */
-function bindSceneCallbacks(G) {
-  G.nodeThreeObject(threeOf)
+function bindSceneCallbacks(G: SceneForceGraph): void {
+  G.nodeThreeObject(threeOf as unknown as (node: SceneNode) => SceneObject3D)
     .nodeThreeObjectExtend(false)
     .linkVisibility(false)
     .linkCurvature(0)
@@ -147,18 +91,14 @@ function bindSceneCallbacks(G) {
     });
 }
 
-function installSwipeEnd() {
+function installSwipeEnd(): void {
   const swipingEnd = () => setTimeout(() => graph.glissement?.fin(), 0);
   window.addEventListener('pointerup', swipingEnd, true);
   window.addEventListener('pointercancel', swipingEnd, true);
   window.addEventListener('blur', swipingEnd);
 }
 
-/**
- * @param {Lib3d} G
- * @param {() => void} replay
- */
-function installSwipeGuards(G, replay) {
+function installSwipeGuards(G: SceneForceGraph, replay: () => void): void {
   // Force dragging=false via pointerup/blur/timeout fallback so missed drag-ends never stall rebuilds.
   graph.glissement = createSwipe({
     garde: 10000,
@@ -170,26 +110,20 @@ function installSwipeGuards(G, replay) {
   });
   G.onNodeDrag(() => { graph.userMoved = true; graph.dragging = true; graph.glissement?.debut(); });
   // Re-pin dragged node since ForceGraph releases fixity on drag end.
-  G.onNodeDragEnd((/** @type {{ id: string, x?: number, y?: number, z?: number, fx?: number, fy?: number, fz?: number } | null | undefined} */ n) => {
+  G.onNodeDragEnd((n: SceneNode | null | undefined) => {
     if (n && n.x !== undefined) { n.fx = n.x; n.fy = n.y; n.fz = n.z; }
     if (n) { graph.epingles.delete(n.id); graph.mobiles.delete(n.id); }
     graph.glissement?.fin();
   });
 }
 
-/**
- * @param {Lib3d} G
- */
-function placeCamera(G) {
+function placeCamera(G: SceneForceGraph): void {
   G.camera().fov = G5_CAMERA.fov; G.camera().updateProjectionMatrix();
   const el = G5_CAMERA.elevation * Math.PI / 180;
   G.cameraPosition({ x: 0, y: Math.sin(el) * 1600, z: Math.cos(el) * 1600 }, { x: 0, y: 60, z: 0 }, 0);
 }
 
-/**
- * @param {Lib3d} G
- */
-function setupControls(G) {
+function setupControls(G: SceneForceGraph): void {
   const controls = G.controls();
   controls.autoRotate = false;
   // Clamp polar angle so camera never flips overhead or dips below ground.
@@ -207,7 +141,7 @@ function setupControls(G) {
   });
 }
 
-export function forgetDrawn() {
+export function forgetDrawn(): void {
   forgetPalette();
   forgetMetalConfig();
   forgetGleam();
@@ -227,7 +161,7 @@ export function forgetDrawn() {
   graph.ilesSig = null;
 }
 
-function disposeScene() {
+function disposeScene(): void {
   const G = graph.G;
   if (!G) return;
   const at = G.camera().position, to = G.controls().target;
@@ -255,18 +189,18 @@ function disposeScene() {
   graph.decision = rebuildState();
 }
 
-function rebuildScene() {
+function rebuildScene(): void {
   disposeScene();
   graph.redim = true;
   drawAgain();
 }
 
-function installThemeFollow() {
+function installThemeFollow(): void {
   addEventListener('odea:theme', () => {
     forgetDrawn();
     if (graph.geo && graph.geo.socle && graph.V) {
       graph.geo.socle.dispose();
-      const socle = /** @type {{ socle: number }} */ (DA).socle;
+      const socle = (DA as { socle: number }).socle;
       graph.geo.socle = new graph.V.THREE.PlaneGeometry(G5.columnRadius * 2 * socle, G5.columnRadius * 2 * socle).rotateX(-Math.PI / 2);
     }
     if (graph.G) {
@@ -279,12 +213,7 @@ function installThemeFollow() {
   });
 }
 
-/**
- * @param {HTMLElement} host
- * @param {number} w0
- * @param {number} h0
- */
-function installResizeFollow(host, w0, h0) {
+function installResizeFollow(host: HTMLElement, w0: number, h0: number): void {
   // ResizeObserver tracks panel box changes without window.resize (toggle hidden, sidebar growth).
   const adjust = () => {
     const step = nextHostResize(graph.hostSize, host.clientWidth, host.clientHeight, { w: w0, h: h0 });
@@ -301,39 +230,41 @@ function installResizeFollow(host, w0, h0) {
   window.addEventListener('resize', adjust);
 }
 
-function installTipFollow() {
+function installTipFollow(): void {
   const wrap = $('#graph-wrap');
   const tip = $('#gtip');
-  wrap.addEventListener('pointermove', (/** @type {PointerEvent} */ ev) => {
+  wrap.addEventListener('pointermove', (ev: PointerEvent) => {
     if (ev.pointerType === 'mouse' && !ev.buttons) cityHover(ev.clientX, ev.clientY);
     if (tip.hidden) return;
     placeTip(ev.clientX, ev.clientY);
   });
   // Keep tap-opened tooltip visible on touch lift; only mouse leave hides it.
-  wrap.addEventListener('pointerleave', (/** @type {PointerEvent} */ ev) => {
+  wrap.addEventListener('pointerleave', (ev: PointerEvent) => {
     if (ev.pointerType !== 'mouse') return;
     cityHover(null, null);
     hideTip();
   });
 }
 
-/**
- * Custom tap/double-tap avoids native dblclick limits on touch, overlays, and mouse tremor.
- * @param {HTMLElement} host
- */
-function installTapGestures(host) {
-  /** @type {{ down: ReturnType<typeof pressTap>, target: ReturnType<typeof screenTarget>, plate: ReturnType<typeof plateUnder>, last: ReturnType<typeof nextTap>['last'], active: Set<number> }} */
-  const tape = { down: null, target: null, plate: null, last: null, active: new Set() };
-  const forget = (/** @type {PointerEvent} */ ev) => tape.active.delete(ev.pointerId);
+// Custom tap/double-tap avoids native dblclick limits on touch, overlays, and mouse tremor.
+function installTapGestures(host: HTMLElement): void {
+  const tape: {
+    down: ReturnType<typeof pressTap>;
+    target: ReturnType<typeof screenTarget>;
+    plate: ReturnType<typeof plateUnder>;
+    last: ReturnType<typeof nextTap>['last'];
+    active: Set<number>;
+  } = { down: null, target: null, plate: null, last: null, active: new Set() };
+  const forget = (ev: PointerEvent) => tape.active.delete(ev.pointerId);
   window.addEventListener('pointerup', forget, true);
   window.addEventListener('pointercancel', forget, true);
-  host.addEventListener('pointerdown', (/** @type {PointerEvent} */ ev) => {
+  host.addEventListener('pointerdown', (ev: PointerEvent) => {
     tape.active.add(ev.pointerId);
     tape.down = pressTap(tape.active.size, ev);
     tape.plate = tape.down ? plateUnder(ev.clientX, ev.clientY) : null;
     tape.target = tape.down && !tape.plate ? screenTarget(ev.clientX, ev.clientY, ev.pointerType !== 'mouse') : null;
   }, true);
-  const release = (/** @type {PointerEvent} */ ev) => {
+  const release = (ev: PointerEvent) => {
     const isTap = releaseIsTap(tape.down, ev);
     tape.down = null;
     if (!isTap) return;
@@ -343,7 +274,7 @@ function installTapGestures(host) {
   host.addEventListener('pointerup', release, true);
   host.addEventListener('pointercancel', release, true);
   // Measure double-tap delay from event timestamps so slow frames do not split a double-click.
-  const onTape = (/** @type {ReturnType<typeof screenTarget>} */ n, /** @type {PointerEvent} */ ev) => {
+  const onTape = (n: ReturnType<typeof screenTarget>, ev: PointerEvent) => {
     const next = nextTap(tape.last, n, ev);
     tape.last = next.last;
     activateNode(n, next.double, ev);
@@ -352,12 +283,7 @@ function installTapGestures(host) {
 
 let followInstalled = false;
 
-/**
- * @param {HTMLElement} host
- * @param {number} w0
- * @param {number} h0
- */
-function installFollowers(host, w0, h0) {
+function installFollowers(host: HTMLElement, w0: number, h0: number): void {
   if (followInstalled) return;
   followInstalled = true;
   installSwipeEnd();
@@ -368,10 +294,7 @@ function installFollowers(host, w0, h0) {
   installTapGestures(host);
 }
 
-/**
- * @param {Lib3d} G
- */
-function restoreView(G) {
+function restoreView(G: SceneForceGraph): void {
   const kept = graph.keptView;
   if (!kept) return;
   graph.userMoved = kept.userMoved;
@@ -379,17 +302,14 @@ function restoreView(G) {
   graph.keptView = null;
 }
 
-function refuse() {
+function refuse(): void {
   graph.ok = false;
   onRetry('refused', drawAgain);
   recovery.send('refuse');
 }
 
-/**
- * @param {() => void} replay
- */
-export function initGraph(replay) {
-  const V = /** @type {Window & { AgoraVendor3D?: Lib3d }} */ (window).AgoraVendor3D;
+export function initGraph(replay: () => void): void {
+  const V = (window as Window & { AgoraVendor3D?: SceneVendor3D }).AgoraVendor3D;
   if (!V) { refuse(); return; }
   graph.V = V;
   buildGeometries(V);
@@ -397,7 +317,7 @@ export function initGraph(replay) {
   graph.host = host;
   const before = new Set(host.children);
   const added = () => [...host.children].filter((el) => !before.has(el));
-  let made;
+  let made: ReturnType<typeof createGraph>;
   try {
     made = createGraph(V, host);
   } catch (e) {
@@ -420,7 +340,7 @@ export function initGraph(replay) {
 
   setupControls(G);
   restoreView(G);
-  ensureToolbar((/** @type {string} */ name) => applyRendered(name, replay));
+  ensureToolbar((name: string) => applyRendered(name, replay));
   installFollowers(host, w0, h0);
   startSceneLoop();
 }

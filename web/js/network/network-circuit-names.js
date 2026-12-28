@@ -3,7 +3,7 @@ import { circuitHumanPolicy, circuitNameRank, circuitNamed, circuitOnImage, circ
 import { CIRCUIT_HUMAN, CIRCUIT_VIA } from './network-circuit-tracks-pure.js';
 import { theHuman } from './network-city-rings.js';
 import { G5, columnHead } from './network-g5-measures-pure.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { toolOf } from './network-identity-pure.js';
 import { icosaSign } from './network-icons.js';
 import { paletteScene } from './network-palette.js';

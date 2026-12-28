@@ -2,9 +2,9 @@ import { CIRCUIT_EL_MAX, CIRCUIT_EL_MIN, framedOn, heldControls, orbitOf, pinchZ
 import { rayToTower } from './network-circuit-size-pure.js';
 import { G5_CAMERA } from './network-g5-facts.js';
 import { G5, columnHead } from './network-g5-measures-pure.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { REDUCED } from './network-palette.js';
-import { activateNode } from './network-pointer.js';
+import { activateNode } from './network-pointer.ts';
 import { rendered } from './network-renders.js';
 import { verifyNew } from './network-arrival.js';
 import { current } from '../shell/state.ts';

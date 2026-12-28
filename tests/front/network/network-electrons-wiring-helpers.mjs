@@ -4,8 +4,8 @@ export async function mountElectrons({ reducedMotion = false } = {}) {
   installFakeDom({ mediaMatches: () => reducedMotion });
   globalThis.document.hidden = true;
   const js = '../../../web/js/network/';
-  const { graph } = await import(`${js}network-graph.js`);
-  const scene = await import(`${js}network-graph.js`);
+  const { graph } = await import(`${js}network-graph.ts`);
+  const scene = await import(`${js}network-graph.ts`);
   const renders = await import(`${js}network-renders.js`);
   const electrons = await import(`${js}network-electrons.js`);
   const { tracking } = await import(`${js}network-tracking.js`);

@@ -14,7 +14,7 @@ import { recentMin, relayedText } from './network-facts.js';
 import { humLabel } from './network-names.js';
 import { noteRead, resumeScene, sceneHidden } from './network-bundle.js';
 import { beginNetworkOpen, leaveNetworkOpen, markNetworkOpenStep } from './network-open-telemetry.js';
-import { hoverHighlight, onNodeHover } from './network-pointer.js';
+import { hoverHighlight, onNodeHover } from './network-pointer.ts';
 import { keepHead } from './network-city-heads.js';
 import { oneProposeForOne } from './network-one-to-one.js';
 import { t as tr } from '../i18n/i18n.ts';
@@ -515,7 +515,7 @@ document.addEventListener('keydown', (ev) => {
   else if (drawer !== null) { ev.preventDefault(); doCloseDrawer(); }
 });
 
-/** @type {import('./network-graph.js').NetworkSceneCtx} */
+/** @type {import('./network-graph.ts').NetworkSceneCtx} */
 const sceneCtx = {
   loadNetwork: /** @type {(opts?: unknown) => Promise<void>} */ (loadNetwork),
   renderNetwork,

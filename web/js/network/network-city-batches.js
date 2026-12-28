@@ -10,14 +10,14 @@ import { cacheWarmth, outputRate, rise, risesForView } from './network-city-rise
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { births, clearLineage, drawLine, drawSparks } from './network-city-lineage.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
-import { readCurves } from './network-curves.js';
+import { readCurves } from './network-curves.ts';
 import { repoG5 } from './network-g5-facts.js';
 import { NO_REPOSITORY } from './network-g5-measures-pure.js';
 import { glows, towers } from './network-city-towers.js';
 import { REDUCED, colorsHuman, paletteScene } from './network-palette.js';
 import { G5 } from './network-g5-measures-pure.js';
 import { releaseLater } from './network-release.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { rendered } from './network-renders.js';
 import { replaySlice } from './network-pure.js';
 import { replayCut } from './network-timeline.js';

@@ -14,7 +14,7 @@ const { setAppLanguage } = await load('i18n/i18n-pure.ts');
 setAppLanguage('en');
 
 const { sessKey } = await load('network/network-facts.js');
-const { graph } = await load('network/network-graph.js');
+const { graph } = await load('network/network-graph.ts');
 const { buildSessions, buildHumans, newBuild } = await load('network/network-update-nodes.js');
 const { askBoard, drawCityThreads, standOf, threadNets } = await load('network/network-city-threads.js');
 const { finishG5, setG5 } = await load('network/network-g5.js');

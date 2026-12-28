@@ -1,9 +1,9 @@
 
 import { $, appendAll, clear, h } from '../core/core.ts';
-import { activeLayers } from './network-links.js';
+import { activeLayers } from './network-links.ts';
 import { currentZone } from './network-zone.js';
 import { editorialSilverMat } from './network-metal.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { radiusOf } from './network-sizes.js';
 import { nodeVisibleUnderLayers, organizationSummary, teamGroups } from '../threads/share-pure.ts';
 import { paletteScene } from './network-palette.js';
@@ -109,13 +109,13 @@ export function envelopes() {
   const out = [];
   const layers = activeLayers(view.dernierOv);
   if (layers && nodeVisibleUnderLayers({ type: 'team' }, layers)) {
-    for (const [id, g] of teamGroups(graph.nodes.values())) {
+    for (const [id, g] of teamGroups(/** @type {Iterable<PlacedNode>} */ (graph.nodes.values()))) {
       out.push({ cle: `e:${id}`, e: teamEnvelope(g), col: COLOR_TEAM(), nom: g.label, equipe: true });
     }
   }
   if (layers && nodeVisibleUnderLayers({ type: 'organization' }, layers)) {
     const org = organizationSummary(view.dernierOv);
-    const e = org ? orgEnvelope(graph.nodes.values()) : null;
+    const e = org ? orgEnvelope(/** @type {Iterable<PlacedNode>} */ (graph.nodes.values())) : null;
     if (org && e) {
       out.push({
         cle: 'org:active',

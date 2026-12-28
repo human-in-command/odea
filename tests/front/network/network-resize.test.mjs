@@ -67,8 +67,8 @@ test('initGraph observes #scene with ResizeObserver, ignores 0x0, and reframes w
     const { vendor, state } = createFakeVendor3D();
     env.win.AgoraVendor3D = vendor;
 
-    const { initGraph } = await import(STATIC + 'js/network/network-init.js');
-    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const { initGraph } = await import(STATIC + 'js/network/network-init.ts');
+    const { graph } = await import(STATIC + 'js/network/network-graph.ts');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     setAppLanguage('en');
 
@@ -107,7 +107,7 @@ test('initGraph observes #scene with ResizeObserver, ignores 0x0, and reframes w
     state.camera.updateProjectionMatrix = () => { projUpdates += 1; };
     dom.scene.clientWidth = 360;
     dom.scene.clientHeight = 398;
-    const { frameView } = await import(STATIC + 'js/network/network-frame.js');
+    const { frameView } = await import(STATIC + 'js/network/network-frame.ts');
     frameView(true, 0);
     assert.ok(Math.abs(state.camera.aspect - 360 / 398) < 1e-6);
     assert.equal(projUpdates, 1);

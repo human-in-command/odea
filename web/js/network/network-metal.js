@@ -1,5 +1,5 @@
 
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { paletteScene } from './network-palette.js';
 import { resolveEditorialMetalConfig } from './network-palette-pure.js';
 

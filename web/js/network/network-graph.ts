@@ -1,7 +1,9 @@
-
 import { rebuildState } from './network-pure.js';
+import type { NetworkGraph, NetworkSceneCtx } from '../../../tests/front/types/network-scene.js';
 
-export const graph = {
+export type { NetworkGraph, NetworkSceneCtx };
+
+export const graph: NetworkGraph = {
   ok: null,
   G: null, V: null, geo: null, octaEdges: null, boucle: null,
   // Keys: "s:<handle>#<code>" (first code of handoff chain), "t:<id>", "h:<handle>".
@@ -29,19 +31,7 @@ export const graph = {
   mobiles: new Set(),
 };
 
-/**
- * @typedef {object} NetworkSceneCtx
- * @property {(opts?: unknown) => Promise<void>} loadNetwork
- * @property {() => void} renderNetwork
- * @property {(node: unknown) => void} hlRow
- * @property {(id: number) => void} openOvSheet
- * @property {(sid: number | null | undefined) => void} openOvSessionSheet
- * @property {(what: string) => void} doOpenDrawer
- * @property {(parts: readonly string[] | null | undefined) => void} noteRecentUnread
- */
-
-/** @type {readonly (keyof NetworkSceneCtx)[]} */
-const SCENE_CTX_KEYS = [
+const SCENE_CTX_KEYS: readonly (keyof NetworkSceneCtx)[] = [
   'loadNetwork',
   'renderNetwork',
   'hlRow',
@@ -51,13 +41,9 @@ const SCENE_CTX_KEYS = [
   'noteRecentUnread',
 ];
 
-/** @type {NetworkSceneCtx | null} */
-let sceneCtx = null;
+let sceneCtx: NetworkSceneCtx | null = null;
 
-/**
- * @param {NetworkSceneCtx} next
- */
-export function setSceneCtx(next) {
+export function setSceneCtx(next: NetworkSceneCtx): void {
   if (sceneCtx) throw new Error('network scene context already set');
   if (!next || typeof next !== 'object') throw new Error('network scene context required');
   for (const key of SCENE_CTX_KEYS) {
@@ -68,8 +54,7 @@ export function setSceneCtx(next) {
   sceneCtx = next;
 }
 
-/** @returns {NetworkSceneCtx} */
-export function getSceneCtx() {
+export function getSceneCtx(): NetworkSceneCtx {
   if (!sceneCtx) throw new Error('network scene context not initialized');
   return sceneCtx;
 }

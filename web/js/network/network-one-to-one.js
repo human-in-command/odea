@@ -2,7 +2,7 @@
 import { $, HUMAN_TYPE, all, api, clear, doSessionName, errorBox, h, navigate, sessionAddress } from '../core/core.ts';
 import { openDialog } from '../core/dialog.ts';
 import { current } from '../shell/state.ts';
-import { graph as sharedGraph } from './network-graph.js';
+import { graph as sharedGraph } from './network-graph.ts';
 import { hideTip } from './network-tips.js';
 import { humLabel } from './network-names.js';
 import { oneToOneRequest } from './network-one-to-one-pure.js';

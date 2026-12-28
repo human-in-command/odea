@@ -70,8 +70,8 @@ test('syncEditorialPbr is gated on Editorial, builds PMREM + lights, and dispose
 
     const { forgetPalette } = await import(STATIC + 'js/network/network-palette.js');
     const { syncEditorialPbr, disposeEditorialPbr, forgetMetalConfig } = await import(STATIC + 'js/network/network-metal.js');
-    const { initGraph } = await import(STATIC + 'js/network/network-init.js');
-    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const { initGraph } = await import(STATIC + 'js/network/network-init.ts');
+    const { graph } = await import(STATIC + 'js/network/network-graph.ts');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     setAppLanguage('en');
 

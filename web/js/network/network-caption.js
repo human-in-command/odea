@@ -3,7 +3,7 @@ import { appendAll, clear, h } from '../core/core.ts';
 import { LIVELINESS, tierAge } from './network-pure.js';
 import { repoColor } from './network-palette.js';
 import { chooseRepoColor } from './network-repo-colors.js';
-import { graph as sharedGraph } from './network-graph.js';
+import { graph as sharedGraph } from './network-graph.ts';
 import { hasActiveSharing } from '../threads/share-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 
@@ -17,7 +17,7 @@ import { tp } from '../i18n/i18n-pure.ts';
  *   legendTeam?: HTMLElement}} CaptionGraph
  */
 
-// Cast through unknown because network-graph.js initializes legend fields lazily.
+// Cast through unknown because network-graph.ts initializes legend fields lazily.
 const graph = /** @type {CaptionGraph} */ (/** @type {unknown} */ (sharedGraph));
 
 /**

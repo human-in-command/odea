@@ -1,6 +1,6 @@
 
 import { current } from '../shell/state.ts';
-import { graph as sharedGraph } from './network-graph.js';
+import { graph as sharedGraph } from './network-graph.ts';
 import { rendered } from './network-renders.js';
 import { beginNetworkOpen, leaveNetworkOpen } from './network-open-telemetry.js';
 import { drawAgain, onRetry, recovery } from './network-recovery.js';

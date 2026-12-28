@@ -20,7 +20,7 @@ globalThis.Worker = class {
 
 const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url));
 await load('network/network.js');
-const { graph } = await load('network/network-graph.js');
+const { graph } = await load('network/network-graph.ts');
 const { noteTidy, stepTidy } = await load('network/network-circuit-tidy.js');
 
 const frame = () => { clock += 16; stepTidy(() => {}); };

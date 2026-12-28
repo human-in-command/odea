@@ -90,7 +90,7 @@ test('labelSet carries the armed flag, and resolveTags / resolveTagsG5 prioritiz
     env.mountNetworkDom();
     const { THREE } = createFakeVendor3D();
     const { labelSet, resolveTags, resolveTagsG5 } = await import(STATIC + 'js/network/network-tags.js');
-    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.ts');
     I.setAppLanguage('en');
 
     const armedEl = env.doc.createElement('div');

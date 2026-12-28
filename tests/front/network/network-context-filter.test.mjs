@@ -55,7 +55,7 @@ test('noteOverviewMode and noteContext detect context switches without consuming
   try {
     env.mountNetworkDom();
     const { noteOverviewMode, noteContext } = await import(STATIC + 'js/network/network-update-read.js');
-    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.ts');
 
     graph.periodH = undefined;
     graph.contextMode = undefined;
@@ -126,8 +126,8 @@ test('updateGraph resets G5 memory on context switch, network.js reloads on odea
     const stateMod = await import(STATIC + 'js/shell/state.ts');
     const netMod = await import(STATIC + 'js/network/network.js');
     const { updateGraph, noteOverviewMode } = await import(STATIC + 'js/network/network-update.js');
-    const { readCurves, readCurvesDay } = await import(STATIC + 'js/network/network-curves.js');
-    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const { readCurves, readCurvesDay } = await import(STATIC + 'js/network/network-curves.ts');
+    const { graph } = await import(STATIC + 'js/network/network-graph.ts');
     const { buildGeometries } = await import(STATIC + 'js/network/network-geometries.js');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     setAppLanguage('en');
@@ -189,7 +189,7 @@ test('updateGraph resets G5 memory on context switch, network.js reloads on odea
     assert.ok(state.cameraCalls.length > 0, 'scene reframes after context switch');
     void netMod;
   } finally {
-    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.ts');
     clearTimeout(graph.fitT);
     clearTimeout(graph.g5T);
     clearTimeout(graph.decayT);

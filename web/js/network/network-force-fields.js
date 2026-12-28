@@ -1,5 +1,5 @@
 
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 
 /**
  * @typedef {((alpha?: number) => void) & { initialize?: (nodes: any[]) => void, nodes?: any[] }} D3Force

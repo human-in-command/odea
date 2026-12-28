@@ -1,7 +1,7 @@
 
 import { $, h } from '../core/core.ts';
 import { drawnHumanThreadCount, drawnSessionThreadCount, drawnThreadCounts } from './network-pure.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { replayCut } from './network-timeline.js';
 import { tn } from '../i18n/i18n-pure.ts';
 
@@ -27,34 +27,8 @@ import { tn } from '../i18n/i18n-pure.ts';
  * @typedef {UiSession & { __then?: { works: boolean, unborn?: boolean }, __inOpenSharedThread?: boolean }} SceneSession
  */
 
-/**
- * @typedef {object} SceneNode
- * @property {string} id
- * @property {number} x
- * @property {number} y
- * @property {number} z
- * @property {number} [vx]
- * @property {number} [vy]
- * @property {number} [vz]
- * @property {number|null} [fx]
- * @property {number|null} [fy]
- * @property {number|null} [fz]
- * @property {SceneSession | null} [sess]
- * @property {boolean} [fil]
- * @property {boolean} [humain]
- * @property {boolean} [invite]
- * @property {boolean} [teammate]
- * @property {boolean} [__inOpenSharedThread]
- * @property {boolean} [__lit]
- * @property {{ x: number, z: number }} [__g5]
- */
-
-/**
- * @typedef {object} SceneLink
- * @property {SceneNode} source
- * @property {SceneNode} target
- * @property {number} [__tid]
- */
+/** @typedef {import('../../../tests/front/types/network-scene.js').SceneNode} SceneNode */
+/** @typedef {import('../../../tests/front/types/network-scene.js').SceneLink} SceneLink */
 
 /**
  * @typedef {object} SceneGraph
@@ -95,7 +69,7 @@ import { tn } from '../i18n/i18n-pure.ts';
  * @property {any} V
  * @property {HTMLElement|null|undefined} host
  */
-// Cast through unknown because network-graph.js initializes runtime fields lazily.
+// Cast through unknown because network-graph.ts initializes runtime fields lazily.
 /**
  * @returns {SceneGraph}
  */

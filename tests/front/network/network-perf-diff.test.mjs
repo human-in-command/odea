@@ -206,7 +206,7 @@ test('resolveTags, resolveTagsG5, and followIslands batch DOM reads before DOM w
     const { THREE } = createFakeVendor3D();
     const { resolveTags, resolveTagsG5 } = await import(STATIC + 'js/network/network-tags.js');
     const { followIslands } = await import(STATIC + 'js/network/network-follow.js');
-    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.ts');
 
     const log = [];
     const makeTrackedEl = (name, width, height) => {

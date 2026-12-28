@@ -14,7 +14,7 @@ const { setAppLanguage } = await load('i18n/i18n-pure.ts');
 const { OFFERED_RENDERS, RENDERS, rendered, selectRendered } = await load('network/network-renders.js');
 const { keptRendering } = await load('network/network-rendering-choice.js');
 const { loadBundle3d } = await load('network/network-bundle.js');
-const { graph } = await load('network/network-graph.js');
+const { graph } = await load('network/network-graph.ts');
 const { followIslands } = await load('network/network-follow.js');
 const { PLATE_MIN_PX } = await load('network/network-g5-facts.js');
 

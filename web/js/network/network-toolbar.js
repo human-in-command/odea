@@ -2,8 +2,8 @@
 import { $, appendAll, h } from '../core/core.ts';
 import { OFFERED_RENDERS, RENDERS, rendered, renderedName } from './network-renders.js';
 import { createFilterBar } from './network-filter.js';
-import { frameView, reframeTitle } from './network-frame.js';
-import { graph as sharedGraph } from './network-graph.js';
+import { frameView, reframeTitle } from './network-frame.ts';
+import { graph as sharedGraph } from './network-graph.ts';
 import { themeGroup } from '../shell/theme.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { t as tr } from '../i18n/i18n.ts';

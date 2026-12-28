@@ -1,8 +1,8 @@
 
 import { drawnHumanThreads, drawnThreadSessions } from './network-pure.js';
-import { dressThread } from './network-viz.js';
+import { dressThread } from './network-viz.ts';
 import { linkSerie } from './network-arrival.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { humKey, sessKey } from './network-facts.js';
 import { nodeRadius, radiusHuman, threadRadius } from './network-sizes.js';
 import { sessionSceneColor } from './network-session-state.js';
@@ -89,7 +89,7 @@ export function buildThreads(R, B) {
       lkeys.add(lkey);
       sig.push(lkey);
       let o = graph.links.get(lkey);
-      if (!o) { o = {}; graph.links.set(lkey, o); }
+      if (!o) { o = /** @type {SceneLink} */ ({}); graph.links.set(lkey, o); }
       o.source = A;
       o.target = n;
       o.__tid = t.id;
@@ -108,7 +108,7 @@ export function buildThreads(R, B) {
       lkeys.add(lkey);
       sig.push(lkey);
       let o = graph.links.get(lkey);
-      if (!o) { o = {}; graph.links.set(lkey, o); }
+      if (!o) { o = /** @type {SceneLink} */ ({}); graph.links.set(lkey, o); }
       Object.assign(o, { source: A, target: n, __tid: t.id, __code: code, msgs: 0, recents: 0,
         membre: true, series: null });
       links.push(o);
@@ -137,12 +137,12 @@ export function buildHumans(R, B, M, telling) {
     sig.push(key);
     let n = graph.nodes.get(key);
     if (!n) { n = { id: key }; graph.nodes.set(key, n); }
-    n.humain = x;
+    n.humain = /** @type {import('../../../tests/front/types/network-scene.js').NodeHuman} */ (x);
     n.invite = !!x.invite;
     n.teammate = Boolean(x.teammate || teammateTeamsByHandle.has(x.handle));
     n.peerName = teammatePeerNameByHandle.get(x.handle) || x.display_name || x.name || null;
-    n.teams = x.teams || teammateTeamsByHandle.get(x.handle) || null;
-    n.presence = x.presence || teammatePresenceByHandle.get(x.handle) || null;
+    n.teams = /** @type {SceneNode['teams']} */ (x.teams || teammateTeamsByHandle.get(x.handle) || null);
+    n.presence = /** @type {SceneNode['presence']} */ (x.presence || teammatePresenceByHandle.get(x.handle) || null);
     const tmLast = teammateLastMessageByHandle.get(x.handle);
     n.last_message_at = x.last_message_at ?? (tmLast ? tmLast.at : null);
     n.last_message_since_s = x.last_message_since_s ?? (tmLast ? tmLast.sinceS : null);
@@ -152,7 +152,7 @@ export function buildHumans(R, B, M, telling) {
     n.fil = null;
     n.msgs = x.messages || 0;
     nodes.push(n);
-    graph.byHum.set(x.handle, { x, node: n });
+    graph.byHum.set(x.handle, { x: /** @type {import('../../../tests/front/types/network-scene.js').NodeHuman} */ (x), node: n });
     const v = graph.hviz.get(key);
     if (v) {
       v.base = radiusHuman(n);
@@ -165,7 +165,7 @@ export function buildHumans(R, B, M, telling) {
       lkeys.add(lkey);
       sig.push(lkey);
       let o = graph.links.get(lkey);
-      if (!o) { o = {}; graph.links.set(lkey, o); }
+      if (!o) { o = /** @type {SceneLink} */ ({}); graph.links.set(lkey, o); }
       o.source = n;
       o.target = T;
       o.__tid = p.thread_id;
@@ -184,7 +184,7 @@ export function buildHumans(R, B, M, telling) {
       lkeys.add(lkey);
       sig.push(lkey);
       let o = graph.links.get(lkey);
-      if (!o) { o = {}; graph.links.set(lkey, o); }
+      if (!o) { o = /** @type {SceneLink} */ ({}); graph.links.set(lkey, o); }
       Object.assign(o, { source: n, target: T, __tid: tid, __hum: x.handle, msgs: 0, recents: 0,
         membre: true, series: null });
       links.push(o);
@@ -196,7 +196,7 @@ export function buildHumans(R, B, M, telling) {
         lkeys.add(lkey);
         sig.push(lkey);
         let o = graph.links.get(lkey);
-        if (!o) { o = {}; graph.links.set(lkey, o); }
+        if (!o) { o = /** @type {SceneLink} */ ({}); graph.links.set(lkey, o); }
         Object.assign(o, { source: n, target: T, __tid: x.thread_id, __hum: x.handle, msgs: 0, recents: 0,
           membre: true, series: null });
         links.push(o);
@@ -222,7 +222,7 @@ export function buildMuteHumans(R, B) {
       lkeys.add(lkey);
       sig.push(lkey);
       let o = graph.links.get(lkey);
-      if (!o) { o = {}; graph.links.set(lkey, o); }
+      if (!o) { o = /** @type {SceneLink} */ ({}); graph.links.set(lkey, o); }
       Object.assign(o, { source: H, target: T, __tid: t.id, __hum: hm.handle, msgs: 0, recents: 0,
         membre: true, series: null });
       links.push(o);

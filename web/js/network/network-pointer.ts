@@ -1,43 +1,34 @@
-
 import { PICK } from './network-city-threads-pure.js';
 import { keptName } from './network-tap-pure.js';
 import { cityPick } from './network-city-pick.js';
 import { $, navigate } from '../core/core.ts';
 import { NO_REPOSITORY, insideEllipse } from './network-g5-pure.js';
-import { getSceneCtx, graph as sharedGraph } from './network-graph.js';
+import { getSceneCtx, graph as sharedGraph } from './network-graph.ts';
 import { plateUnder } from './network-repo-colors.js';
 import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.js';
 import { hoverNeighborhood } from '../threads/neighborhood-pure.ts';
 import { oneProposeForOne } from './network-one-to-one.js';
 import { rendered } from './network-renders.js';
+import type {
+  AgentViz, HumanViz, NetworkGraph, SceneLink, SceneNode, ThreadViz,
+} from '../../../tests/front/types/network-scene.js';
 
-/** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
-/** @import {SceneLink, SceneNode} from '../../../tests/front/types/network-scene.js' */
-/**
- * @typedef {{dragging?: boolean, hoverNode: SceneNode|null, hoverLink: SceneLink|null,
- *   hlNode?: SceneNode|null, circuitChoice?: SceneNode|null, nbrs?: Set<string>|null,
- *   hoverRepo?: string|null, lastEllipses?: Array<{ repo: string, cx: number, cy: number, rx: number, ry: number }>,
- *   tidyGlide?: boolean|null, tidyEnded?: number, hoverAt?: {x: number, y: number, node: SceneNode}|null,
- *   nameRead?: ReturnType<typeof keptName>['read'], G: Lib3d, V: {THREE: Lib3d},
- *   host?: HTMLElement|null, nodes: Map<string, SceneNode>, links: Map<string, SceneLink>,
- *   aviz: Map<string, Lib3d>, hviz: Map<string, Lib3d>, tviz: Map<string, Lib3d>,
- *   labels?: Map<string, import('./network-tags.js').TagElement>}} PointerGraph
- */
+type CityHit = { kind?: number; node?: SceneNode | null; link?: SceneLink | null };
 
 const RESTED_PX = 2, RESTED_AFTER = 1000;
 
-function restedOn(/** @type {number} */ cx, /** @type {number} */ cy) {
+function restedOn(cx: number, cy: number): SceneNode | null {
   const at = graph.hoverAt, lately = graph.tidyGlide || performance.now() - (graph.tidyEnded ?? -Infinity) < RESTED_AFTER;
   return lately && at && Math.hypot(cx - at.x, cy - at.y) <= RESTED_PX && graph.nodes.get(at.node.id) === at.node ? at.node : null;
 }
 
-const graph = /** @type {PointerGraph} */ (/** @type {unknown} */ (sharedGraph));
+const graph: NetworkGraph = sharedGraph;
 
-export function hoverHighlight(/** @type {SceneNode|null|undefined} */ node) {
+export function hoverHighlight(node: SceneNode | null | undefined): void {
   if (!rendered().circuit || !graph.circuitChoice) highlight(node || null);
 }
 
-export function onNodeHover(/** @type {SceneNode|null|undefined} */ node) {
+export function onNodeHover(node: SceneNode | null | undefined): void {
   // Skip hover updates mid-drag so panel rows and tooltips do not flicker.
   if (graph.dragging) return;
   graph.hoverNode = node || null;
@@ -47,24 +38,20 @@ export function onNodeHover(/** @type {SceneNode|null|undefined} */ node) {
   else if (!graph.hoverLink) hideTip();
 }
 
-/**
- * @param {number} cx @param {number} cy @param {boolean} finger
- */
-function cityTarget(cx, cy, finger) {
-  const g = graph, hit = /** @type {any} */ (cityPick(cx, cy, finger));
+function cityTarget(cx: number, cy: number, finger: boolean): CityHit | null {
+  const g = graph, hit = cityPick(cx, cy, finger) as CityHit | null;
   // Touch has no hover; return press target directly without sticky label lock.
   if (finger) return hit;
-  const kept = keptName(hit, g.nameRead, cx, cy, { named: hit?.kind === PICK.name,
-    box: (/** @type {SceneNode} */ node) => /** @type {HTMLElement} */ (g.labels?.get(node.id)).getBoundingClientRect(),
-    there: (/** @type {SceneNode} */ node) => g.nodes.get(node.id) === node });
+  const kept = keptName(hit, g.nameRead, cx, cy, {
+    named: hit?.kind === PICK.name,
+    box: (node: SceneNode) => (g.labels?.get(node.id) as HTMLElement).getBoundingClientRect(),
+    there: (node: SceneNode) => g.nodes.get(node.id) === node,
+  });
   g.nameRead = kept.read;
-  return kept.hit;
+  return kept.hit as CityHit | null;
 }
 
-/**
- * @param {number|null} cx @param {number|null} cy
- */
-export function cityHover(cx, cy) {
+export function cityHover(cx: number | null, cy: number | null): void {
   const g = graph;
   if (!g.G || !g.V || !g.host) return;
   if (cx === null || cy === null) { g.nameRead = null; g.hoverRepo = null; }
@@ -87,7 +74,7 @@ export function cityHover(cx, cy) {
   if (link !== g.hoverLink) onLinkHover(link);
 }
 
-export function onLinkHover(/** @type {SceneLink|null|undefined} */ link) {
+export function onLinkHover(link: SceneLink | null | undefined): void {
   if (graph.dragging) return;
   graph.hoverLink = link || null;
   if (link) showTipLink(link);
@@ -95,20 +82,20 @@ export function onLinkHover(/** @type {SceneLink|null|undefined} */ link) {
 }
 
 // Mutate material opacities in place instead of G.refresh() to avoid scene flicker.
-export function highlight(/** @type {SceneNode|null|undefined} */ n) {
+export function highlight(n: SceneNode | null | undefined): void {
   graph.hlNode = n || null;
   if (!n) graph.circuitChoice = null;
   const see = n ? hoverNeighborhood(n.id, [...graph.links.values()]) : null;
-  const counts = see ? see.noeuds : new Set();
-  const dim = (/** @type {Lib3d} */ v) => { v.dim = (!!n && !counts.has(v.n.id)) || !!v.n.__absent; return v.dim; };
+  const counts = see ? see.noeuds : new Set<string>();
+  const dim = (v: AgentViz | HumanViz | ThreadViz) => { v.dim = (!!n && !counts.has(v.n.id)) || !!v.n.__absent; return v.dim; };
   for (const v of graph.aviz.values()) dim(v);
   for (const v of graph.hviz.values()) dim(v);
   for (const v of graph.tviz.values()) {
     const d = dim(v);
-    v.faces.material.opacity = d ? v.opF * 0.25 : v.opF;
+    v.faces.material.opacity = d ? (v.opF as number) * 0.25 : (v.opF as number);
     // Keep diamond faces hidden, matching dressThread.
     v.faces.visible = false;
-    v.edges.material.opacity = d ? Math.min(v.opE, 0.18) : v.opE;
+    v.edges.material.opacity = d ? Math.min(v.opE as number, 0.18) : (v.opE as number);
   }
   graph.nbrs = n ? counts : null;
   for (const [key, el] of graph.labels || []) {
@@ -119,11 +106,7 @@ export function highlight(/** @type {SceneNode|null|undefined} */ n) {
   }
 }
 
-/**
- * @param {SceneNode|null|undefined} n @param {boolean} double
- * @param {PointerEvent|null|undefined} ev
- */
-export function activateNode(n, double, ev) {
+export function activateNode(n: SceneNode | null | undefined, double: boolean, ev: PointerEvent | null | undefined): void {
   const finger = !!(ev && ev.pointerType && ev.pointerType !== 'mouse');
   if (!n || !Number.isFinite(n.x)) {
     highlight(null);
@@ -147,11 +130,8 @@ export function activateNode(n, double, ev) {
   if (finger && ev) { showTipNode(n, true); placeTip(ev.clientX, ev.clientY); }
 }
 
-/**
- * Clicking a link resolves to its thread node.
- * @param {number} cx @param {number} cy @param {boolean} finger
- */
-export function screenTarget(cx, cy, finger) {
+// Clicking a link resolves to its thread node.
+export function screenTarget(cx: number, cy: number, finger: boolean): SceneNode | null {
   if (!graph.G || !graph.V || !graph.host) return null;
   const rested = finger ? null : restedOn(cx, cy);
   if (rested) return rested;

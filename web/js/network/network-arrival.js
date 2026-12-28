@@ -1,7 +1,7 @@
 
 import { $ } from '../core/core.ts';
 import { arrivalPlan, newIds, outOfFrame } from './network-pure.js';
-import { signalOutsideFrame } from './network-frame.js';
+import { signalOutsideFrame } from './network-frame.ts';
 import { sceneGraph } from './network-facts.js';
 
 /** @typedef {import('./network-facts.js').ReadWindow} ReadWindow */
@@ -22,7 +22,7 @@ export function linkSerie(o, series) {
  */
 export function setArrival(nodes, links) {
   const { mobiles: movable, positions } = arrivalPlan(
-    nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, z: n.z, isThread: !!n.fil, repo: n.sess ? (n.sess.repo || null) : null,
+    nodes.map((n) => ({ id: n.id, x: /** @type {number} */ (n.x), y: /** @type {number} */ (n.y), z: /** @type {number} */ (n.z), isThread: !!n.fil, repo: n.sess ? (n.sess.repo || null) : null,
       pinned: n.fx !== undefined && n.fx !== null && !sceneGraph().epingles.has(n.id) })),
     // Link key matches graph.links: thread + source (session or human).
     links.map((l) => ({ a: l.source.id, b: l.target.id, key: `t${l.__tid}|${l.source.id}` })),

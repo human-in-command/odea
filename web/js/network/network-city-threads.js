@@ -8,7 +8,7 @@ import { CIRCUIT_HELD, dropOf, heldOf } from './network-city-drop-pure.js';
 import { MESSAGE_LIFT, THREAD_LIFT, groundRing, thereAt } from './network-city-threads-pure.js';
 import { ROUND, boardSignature, hourMessages, pieceOf, lengthOf, ribbonOf, trackRouter, trackWidth, waysOf } from './network-city-tracks-pure.js';
 import { tracksWorker } from './network-city-worker.js';
-import { graph } from './network-graph.js';
+import { graph } from './network-graph.ts';
 import { linkShown, shownOf } from './network-sieve.js';
 import { paletteScene } from './network-palette.js';
 import { rendered } from './network-renders.js';
