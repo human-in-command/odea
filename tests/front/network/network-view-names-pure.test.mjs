@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NAME_GAP_PX, NAME_RETURN_WAIT_MS, boxesOverlap, nameMayReturn, placeNames } from '../../../web/js/network/network-view-names-pure.js';
+import { NAME_GAP_PX, NAME_RETURN_WAIT_MS, boxesOverlap, nameMayReturn, placeNames } from '../../../web/js/network/network-view-names-pure.ts';
 
 const box = (x, y, w = 10, h = 4) => ({ x, y, w, h });
 

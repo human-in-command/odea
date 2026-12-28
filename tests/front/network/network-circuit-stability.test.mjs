@@ -24,7 +24,7 @@ const { sessionTag } = await load('network/network-tags.js');
 const { resolveCircuitNames } = await load('network/network-circuit-names.js');
 const { selectRendered } = await load('network/network-renders.js');
 const { THREAD_LIFT } = await load('network/network-city-threads-pure.ts');
-const { NAME_GAP_PX } = await load('network/network-view-names-pure.js');
+const { NAME_GAP_PX } = await load('network/network-view-names-pure.ts');
 
 const { THREE: T } = createFakeVendor3D();
 

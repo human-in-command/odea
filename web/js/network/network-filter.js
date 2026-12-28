@@ -3,7 +3,7 @@ import { h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { activitySession } from '../activity/activity.ts';
 import { sessionBackgroundJob, sessionWorking } from '../activity/activity-pure.ts';
-import { pressFilter } from './network-filter-pure.js';
+import { pressFilter } from './network-filter-pure.ts';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */

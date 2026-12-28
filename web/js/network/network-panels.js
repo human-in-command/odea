@@ -10,9 +10,9 @@ import { networkWakeupPictogram } from '../wakeups/wakeups-display.ts';
 import { wakeupTip } from '../wakeups/wakeups-display-pure.ts';
 import { blockedText } from '../core/core-pure.ts';
 import { hasActiveSharing, sharedThreadsList, teamLabel, who } from '../threads/share-pure.ts';
-import { cockpitHandleSummary, selectCockpitTab, toggleCockpit, writeCockpitTab } from './network-cockpit-pure.js';
+import { cockpitHandleSummary, selectCockpitTab, toggleCockpit, writeCockpitTab } from './network-cockpit-pure.ts';
 import { dockRenderSig, sessionSheetSig, sessionsListRenderSig, threadSheetSig, threadsListRenderSig } from './network-panel-sig.js';
-import { livelinessState, listedSessions, replaySlice } from './network-pure.js';
+import { livelinessState, listedSessions, replaySlice } from './network-pure.ts';
 import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import {
   threadAAddStrip, handoffNoteStrip, handoffStrip, renameStrip, terminateStrip, menuButton,

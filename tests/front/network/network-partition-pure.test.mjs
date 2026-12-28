@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { HOUR, MINUTE, NOW } from './network-temporal-fixtures.mjs';
-import { axisOf } from '../../../web/js/network/network-temporal-pure.js';
+import { axisOf } from '../../../web/js/network/network-temporal-pure.ts';
 import {
   archPath, frameOf, goldOf, lanesOf, launchPaths, lineAt, lineagePaths, riverPath, rowsOf, smoothed, ticksOf, timeAt, xOf,
-} from '../../../web/js/network/network-partition-pure.js';
+} from '../../../web/js/network/network-partition-pure.ts';
 
 const axis = axisOf(24, NOW), wide = frameOf(1200), phone = frameOf(360);
 const river = (key, level) => ({ key, value: new Float64Array(axis.count).fill(level) });

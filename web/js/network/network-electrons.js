@@ -1,6 +1,6 @@
 
 import { $ } from '../core/core.ts';
-import { ELECTRONS, advance, awaitDeliveries, createDeliveries, humanDeliveries, humanParticipations, landDeliveries, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack, waitingPulse, waitingThreads } from './network-pure.js';
+import { ELECTRONS, advance, awaitDeliveries, createDeliveries, humanDeliveries, humanParticipations, landDeliveries, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack, waitingPulse, waitingThreads } from './network-pure.ts';
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { drawCityMessages } from './network-city-threads.ts';
@@ -12,7 +12,7 @@ import { tracking } from './network-tracking.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiRecentResponse} UiRecentResponse */
-/** @typedef {import('./network-electrons-pure.js').ElectronEvent} ElectronEvent */
+/** @typedef {import('./network-electrons-pure.ts').ElectronEvent} ElectronEvent */
 /** @typedef {import('./network-facts.js').SceneSession} SceneSession */
 /** @typedef {{ id: string, sess?: SceneSession | null, fil?: { id: number } | null, humain?: { active?: boolean } | null, invite?: boolean }} ElectronsNode */
 /** @typedef {{ source: ElectronsNode & { x?: number }, target: ElectronsNode, __tid?: number, __hum?: string | null }} ElectronsLink */
@@ -25,7 +25,7 @@ import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
  *   invites?: Array<{ active?: boolean, thread_id?: number }>,
  * }} ElectronsGraph
  */
-/** @typedef {import('./network-electrons-pure.js').PendingElectronEvent} PendingElectronEvent */
+/** @typedef {import('./network-electrons-pure.ts').PendingElectronEvent} PendingElectronEvent */
 
 /** @type {ElectronsGraph} */
 const graph = /** @type {ElectronsGraph} */ (/** @type {unknown} */ (sharedGraph));

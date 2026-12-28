@@ -7,7 +7,7 @@ import { drawAgain, onRetry, recovery } from './network-recovery.js';
 
 /**
  * @typedef {{ ok?: boolean|null, G: import('./network-style-3d.js').Lib3d, away?: {read: boolean}|null,
- *   boucle: ReturnType<typeof import('./network-scene-state-pure.js').createSceneLoop> | null }} BundleGraph
+ *   boucle: ReturnType<typeof import('./network-scene-state-pure.ts').createSceneLoop> | null }} BundleGraph
  */
 
 /** @type {BundleGraph} */

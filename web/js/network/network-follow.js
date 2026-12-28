@@ -5,8 +5,8 @@ import { currentZone } from './network-zone.js';
 import { sceneGraph } from './network-facts.js';
 import { rendered } from './network-renders.js';
 import { viewZoomedIn } from './network-city-heads.ts';
-import { circuitPlateScale, circuitProjectPolicy } from './network-circuit-names-pure.js';
-import { TEAM_SPOTS, boxesMeet, citySlot, platesLift, shiftInside } from './network-labels-pure.js';
+import { circuitPlateScale, circuitProjectPolicy } from './network-circuit-names-pure.ts';
+import { TEAM_SPOTS, boxesMeet, citySlot, platesLift, shiftInside } from './network-labels-pure.ts';
 import { towerBoxes } from './network-city-pick.ts';
 
 const PHONE_VIEW_PX = 600, PHONE_PLATE = 0.6;

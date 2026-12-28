@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const js = (nom) => fileURLToPath(new URL(`../../../web/js/${nom}`, import.meta.url));
 let R;
-try { R = await import(js('network/network-pure.js')); } catch (e) {
+try { R = await import(js('network/network-pure.ts')); } catch (e) {
   console.error(`ÉCHEC : ${e.message}`); process.exit(1);
 }
 

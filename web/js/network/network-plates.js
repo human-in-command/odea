@@ -4,8 +4,8 @@ import { drawEngraving, drawFramePlate, drawGlass, drawSlice } from './network-s
 import { graph } from './network-graph.ts';
 import { paletteScene } from './network-palette.js';
 import { rendered } from './network-renders.js';
-import { plateLayout } from './network-plate-layout-pure.js';
-import { lightProjectColor } from './network-view-colors-pure.js';
+import { plateLayout } from './network-plate-layout-pure.ts';
+import { lightProjectColor } from './network-view-colors-pure.ts';
 
 const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));
 

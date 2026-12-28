@@ -7,22 +7,22 @@ import { tn, tp } from '../i18n/i18n-pure.ts';
 import { current } from '../shell/state.ts';
 import { getSceneCtx } from './network-graph.ts';
 import { agentColor, forgetPalette } from './network-palette.js';
-import { frameOf, lineAt, timeAt, xOf } from './network-partition-pure.js';
+import { frameOf, lineAt, timeAt, xOf } from './network-partition-pure.ts';
 import { BRIDGES_DRAWN, paintArches, paintLineages, paintRivers, svg } from './network-partition-paint.js';
 import { createTemporalReader } from './network-temporal-data.js';
-import { WINDOW_HOURS, axisOf, exchangesAt, lineageIndex, lineagesOf, scoreOf, stepAt } from './network-temporal-pure.js';
+import { WINDOW_HOURS, axisOf, exchangesAt, lineageIndex, lineagesOf, scoreOf, stepAt } from './network-temporal-pure.ts';
 
-/** @typedef {import('./network-temporal-pure.js').Project} Project */
-/** @typedef {import('./network-temporal-pure.js').Lineage} Lineage */
+/** @typedef {import('./network-temporal-pure.ts').Project} Project */
+/** @typedef {import('./network-temporal-pure.ts').Lineage} Lineage */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewWindow} OverviewWindow */
 /**
  * @typedef {object} Drawn
- * @property {import('./network-temporal-pure.js').Score} score
- * @property {import('./network-partition-pure.js').Frame} frame
- * @property {import('./network-partition-pure.js').Lane[]} lanes
- * @property {import('./network-partition-pure.js').Row[]} rows
+ * @property {import('./network-temporal-pure.ts').Score} score
+ * @property {import('./network-partition-pure.ts').Frame} frame
+ * @property {import('./network-partition-pure.ts').Lane[]} lanes
+ * @property {import('./network-partition-pure.ts').Row[]} rows
  * @property {Lineage[]} lineages
- * @property {import('./network-temporal-pure.js').Message[]} messages
+ * @property {import('./network-temporal-pure.ts').Message[]} messages
  * @property {Map<string, string>} headOf
  * @property {Map<number, string>} subjects
  * @property {number} height
@@ -222,7 +222,7 @@ function drawNames(p, d) {
 }
 
 /**
- * @param {Parts} p @param {import('./network-temporal-pure.js').Score} score @param {'loading' | 'ready' | 'failed'} state
+ * @param {Parts} p @param {import('./network-temporal-pure.ts').Score} score @param {'loading' | 'ready' | 'failed'} state
  */
 function drawControls(p, score, state) {
   p.root.setAttribute('aria-label', tp('partition.aria'));
@@ -249,7 +249,7 @@ function drawControls(p, score, state) {
 }
 
 /**
- * @param {Parts} p @param {import('./network-temporal-pure.js').Score} score @param {Project | undefined} focus @param {number} still
+ * @param {Parts} p @param {import('./network-temporal-pure.ts').Score} score @param {Project | undefined} focus @param {number} still
  */
 function drawFoot(p, score, focus, still) {
   const idle = focus ? [] : score.projects.filter((x) => !x.active);
@@ -308,7 +308,7 @@ function showInstant(t, ev) {
 }
 
 /**
- * @param {import('./network-temporal-pure.js').Exchange[]} exchanges
+ * @param {import('./network-temporal-pure.ts').Exchange[]} exchanges
  * @returns {[number, number][]}
  */
 function threadsOf(exchanges) {

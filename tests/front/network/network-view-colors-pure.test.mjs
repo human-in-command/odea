@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { darkSessionColor, lightProjectColor, lightSessionColor } from '../../../web/js/network/network-view-colors-pure.js';
+import { darkSessionColor, lightProjectColor, lightSessionColor } from '../../../web/js/network/network-view-colors-pure.ts';
 
 test('three project colors give the approved light values', () => {
   assert.equal(lightProjectColor('#c194ff'), '#6c45ad');

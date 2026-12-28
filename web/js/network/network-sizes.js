@@ -1,8 +1,8 @@
 
 import { G5 } from './network-g5-pure.ts';
 import { graph } from './network-graph.ts';
-import { relativeSize } from './network-pure.js';
-import { humanRadius } from './network-sizes-pure.js';
+import { relativeSize } from './network-pure.ts';
+import { humanRadius } from './network-sizes-pure.ts';
 
 const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));
 

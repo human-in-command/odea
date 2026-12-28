@@ -45,7 +45,7 @@ export {
   seatProject,
   sessionSpacing,
   slot
-} from './network-places-pure.js';
+} from './network-places-pure.ts';
 
 export {
   setGuests
@@ -70,6 +70,6 @@ export {
 } from './network-g5-vault-pure.ts';
 
 // Island topology, tiers, and stability (#1458) re-exported under stable namespaces.
-export * as islandStreams from './network-streams-pure.js';
-export * as islandTiers from './network-tiers-pure.js';
-export * as islandStability from './network-stability-pure.js';
+export * as islandStreams from './network-streams-pure.ts';
+export * as islandTiers from './network-tiers-pure.ts';
+export * as islandStability from './network-stability-pure.ts';

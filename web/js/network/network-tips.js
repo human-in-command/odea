@@ -1,6 +1,6 @@
 
 import { $, ago, agoView, appendAll, clear, doSessionName, h, sessionAddress, sessionState, statePill, textPresence, toolLabel } from '../core/core.ts';
-import { armedWakeup, livelinessState, sessionFactsText } from './network-pure.js';
+import { armedWakeup, livelinessState, sessionFactsText } from './network-pure.ts';
 import { clockIcon } from '../wakeups/wakeups-display.ts';
 import { periodLabel, threadLiveliness } from './network-view-state.js';
 import { fmtNum } from './network-palette.js';

@@ -8,7 +8,7 @@ import { adjustGleam, applyRendered, setScene, threeOf } from './network-render-
 import { backgroundTexture, forgetGleam } from './network-textures.js';
 import { buildGeometries } from './network-geometries.js';
 import { ensureToolbar, showRenderedInMenu } from './network-toolbar.js';
-import { createSwipe, nextHostResize, rebuildState } from './network-pure.js';
+import { createSwipe, nextHostResize, rebuildState } from './network-pure.ts';
 import { disposeEditorialPbr, forgetMetalConfig } from './network-metal.js';
 import { finishG5 } from './network-g5.ts';
 import { frameView } from './network-frame.ts';
@@ -21,7 +21,7 @@ import { releaseArrival, verifyNew } from './network-arrival.js';
 import { renderedName } from './network-renders.js';
 import { startSceneLoop } from './network-loop.ts';
 import { updateCaption } from './network-caption.js';
-import { nextTap, pressTap, releaseIsTap } from './network-tap-pure.js';
+import { nextTap, pressTap, releaseIsTap } from './network-tap-pure.ts';
 import { chooseRepoColor, plateUnder } from './network-repo-colors.js';
 import type {
   NetworkGraph, SceneForceGraph, SceneNode, SceneObject3D, SceneVendor3D,

@@ -44,7 +44,7 @@ const { drawColumnLots } = await load('network/network-city-batches.ts');
 const { resolveCircuitNames } = await load('network/network-circuit-names.js');
 const { moveCircuitTowers } = await load('network/network-circuit-towers.js');
 const { planCity } = await load('network/network-city-plan-pure.ts');
-const { layoutProjectRadial } = await load('network/network-circuit-layout-pure.js');
+const { layoutProjectRadial } = await load('network/network-circuit-layout-pure.ts');
 const { G5 } = await load('network/network-g5-measures-pure.ts');
 const V = createFakeVendor3D();
 Object.assign(V.THREE.BufferGeometry.prototype, { toNonIndexed() { return this; }, computeVertexNormals() {}, getAttribute(name) { return this.attributes[name]; } });

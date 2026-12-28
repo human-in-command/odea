@@ -2,7 +2,7 @@ import { angularDiff, circularMeanAngle, g5PointAngle, g5ThreadAngle } from './n
 import { makeRoomForBite } from './network-g5-glide-pure.ts';
 import { G5, cmp, columnHead } from './network-g5-measures-pure.ts';
 import type { Glide, Island, PlacedThread, Session, Settings } from './network-g5-measures-pure.ts';
-import { apart } from './network-places-pure.js';
+import { apart } from './network-places-pure.ts';
 import { layoutB2Perimeter, lentByTeam, lentPlaces, lentPlan, normKey } from './network-g5-perimeter-pure.ts';
 import type { B2, Quarter, Satellite } from './network-g5-perimeter-pure.ts';
 import type { Model } from './network-g5-window-pure.ts';

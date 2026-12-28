@@ -1,6 +1,6 @@
 // @ts-check
 
-import { TIMING, driftOf, glideAt, glideClock, glidePlan, islandSessionsForTidy, lookingClose, noteSharing, pending, repoSharingMap, sharingOf, stepClock, tidyDue } from './network-circuit-tidy-pure.js';
+import { TIMING, driftOf, glideAt, glideClock, glidePlan, islandSessionsForTidy, lookingClose, noteSharing, pending, repoSharingMap, sharingOf, stepClock, tidyDue } from './network-circuit-tidy-pure.ts';
 import { stepFade } from './network-circuit-tracks.js';
 import { askRings } from './network-city-rings.ts';
 import { tracksWorker } from './network-city-worker.ts';

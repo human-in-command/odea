@@ -15,7 +15,7 @@ import type { Reply, Routes } from '../../../tests/front/types/api.generated.js'
 const POLL_DELAY = { delayMs: POLL_DELAY_MS };
 
 type SceneModule = typeof import('../network/network-scene.js');
-type NetPureModule = typeof import('../network/network-pure.js');
+type NetPureModule = typeof import('../network/network-pure.ts');
 type DocsModule = typeof import('../documents/documents-screen.ts');
 type AdminModule = typeof import('../admin/admin-console.ts');
 type DocumentsView = ReturnType<typeof import('../documents/all-documents.ts').mount>;
@@ -37,7 +37,7 @@ export function setProjectsTarget(target: Parameters<typeof import('../projects/
 }
 
 function loadSceneMod(): Promise<SceneModule> {
-  return sceneP || (sceneP = Promise.all([import('../network/network-scene.js'), import('../network/network-pure.js')]).then(
+  return sceneP || (sceneP = Promise.all([import('../network/network-scene.js'), import('../network/network-pure.ts')]).then(
     ([s, p]) => {
       netPureMod = p;
       networkReading = networkReading || p.createReading();

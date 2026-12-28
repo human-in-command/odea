@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { heldAfter, retryDelay } from '../../../web/js/network/network-temporal-history-pure.js';
+import { heldAfter, retryDelay } from '../../../web/js/network/network-temporal-history-pure.ts';
 
 const H = 3600000, now = 100 * H;
 

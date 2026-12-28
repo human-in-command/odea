@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   createNetworkHiddenState, networkIsBackground, planNetworkLoad, takeNetworkCatchUp,
-} from '../../../web/js/network/network-hidden-pure.js';
+} from '../../../web/js/network/network-hidden-pure.ts';
 
 test('background is the document tab hidden or the app container hidden', () => {
   assert.equal(networkIsBackground(false, false), false);

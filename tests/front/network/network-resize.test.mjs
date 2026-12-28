@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const { mobileB2NodeIncluded, nextHostResize } = await import(STATIC + 'js/network/network-framing-pure.js');
+const { mobileB2NodeIncluded, nextHostResize } = await import(STATIC + 'js/network/network-framing-pure.ts');
 
 test('nextHostResize ignores 0x0 hidden host and unchanged sizes', () => {
   assert.deepEqual(nextHostResize(null, 0, 0, { w: 800, h: 500 }), { apply: false, reframe: false, size: null });

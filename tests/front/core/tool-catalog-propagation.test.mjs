@@ -18,7 +18,7 @@ TOOLS.factice = { family: 'fac', name: 'Fac', icon: 'codex', account: 'glm',
 FAMILIES.fac = { effort_tool: 'factice' };
 `);
 const imp = (n) => import(pathToFileURL(join(dossier, n)).href);
-const R = await imp('network/network-pure.js');
+const R = await imp('network/network-pure.ts');
 const A = await imp('activity/activity-pure.ts');
 const G = await imp('sessions/session-actions-pure.ts');
 const F = await imp('plans/plan-metering.ts');

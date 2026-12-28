@@ -6,10 +6,10 @@ import { ROUND } from './network-city-tracks-pure.ts';
 import type { Board } from './network-city-tracks-pure.ts';
 import { PICK, distanceToSegment, firstHit } from './network-city-threads-pure.ts';
 import { G5, columnHead } from './network-g5-measures-pure.ts';
-import { rayToTower } from './network-circuit-size-pure.js';
+import { rayToTower } from './network-circuit-size-pure.ts';
 import { graph } from './network-graph.ts';
-import { towerBox } from './network-labels-pure.js';
-import type { ScreenBox } from './network-labels-pure.js';
+import { towerBox } from './network-labels-pure.ts';
+import type { ScreenBox } from './network-labels-pure.ts';
 import { passes } from './network-sieve.js';
 import type { SceneCamera, SceneNode, SceneVector3, SceneVendor3D } from '../../../tests/front/types/network-scene.js';
 

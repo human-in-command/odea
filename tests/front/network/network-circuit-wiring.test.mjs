@@ -290,7 +290,7 @@ test('3D chamfered PBR meshes use MeshStandardMaterial with normals and opaque h
 });
 
 test('threadClearancePx keeps overview offset and clears zoomed via radius', async () => {
-  const { threadClearancePx } = await load('network/network-circuit-names-pure.js');
+  const { threadClearancePx } = await load('network/network-circuit-names-pure.ts');
   const tan = Math.tan(9 * Math.PI / 180);
   assert.equal(threadClearancePx(4.8, 2400, tan, 900, 13, 6), 13);
   const zoomed = threadClearancePx(4.8, 300, tan, 900, 13, 6);
@@ -404,7 +404,7 @@ test('theHuman finds the human in nodes before hviz populates, and initial Circu
   const { theHuman } = await load('network/network-city-rings.ts');
   const { updateGraph } = await load('network/network-update.js');
   const { buildGeometries } = await load('network/network-geometries.js');
-  const { CIRCUIT_HUMAN } = await load('network/network-circuit-tracks-pure.js');
+  const { CIRCUIT_HUMAN } = await load('network/network-circuit-tracks-pure.ts');
   const { vendor, graphApi, state } = createFakeVendor3D();
   const host = env.doc.querySelector('#scene');
   Object.assign(graph, {

@@ -1,5 +1,5 @@
 import { $, agoView, api, h, sessionAddress, textPresence } from '../core/core.ts';
-import { DAY_CURVE, TOKENS_CURVE, curvePath, tokenSeries } from './network-pure.js';
+import { DAY_CURVE, TOKENS_CURVE, curvePath, tokenSeries } from './network-pure.ts';
 import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import { graph as sharedGraph } from './network-graph.ts';
 import { periodLabel } from './network-view-state.js';

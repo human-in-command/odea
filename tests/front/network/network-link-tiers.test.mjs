@@ -7,7 +7,7 @@ const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const {
   SCOPE_HEIGHTS, HUMAN_CHAIN_TOKEN, collectiveSoftening, scopeHeight, humanParticipating, linkStyle, linkTier,
   placeLabels, specificity, threadScope,
-} = await import(STATIC + 'js/network/network-tiers-pure.js');
+} = await import(STATIC + 'js/network/network-tiers-pure.ts');
 
 const member = (streamIndex, role = 'stream_member', repo = 'odea') => ({ role, streamIndex, repo });
 

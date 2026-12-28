@@ -17,7 +17,7 @@ Each palette block with tokens has a companion block for its 3D scene (`--scene-
 
 Component rules per palette live in the stylesheets under `web/css/`: `palette-variants.css` (emeraude, forge, obsidienne, nocturne, dark rules keyed on `:root[data-palette="<id>"]`) and `palette-editorial.css` (editorial, dark and light). Both are linked from `web/index.html`; some of their rules also key on `[data-theme="clair"]`.
 
-The 3D scene reads its `--scene-*` tokens from these blocks. `web/js/network/network-palette.js` only reads `data-theme` and `data-palette` from `<html>`; `web/js/network/network-palette-pure.js` holds the fallback values, which `tests/front/network/network-palette.test.mjs` keeps consistent with the CSS.
+The 3D scene reads its `--scene-*` tokens from these blocks. `web/js/network/network-palette.js` only reads `data-theme` and `data-palette` from `<html>`; `web/js/network/network-palette-pure.ts` holds the fallback values, which `tests/front/network/network-palette.test.mjs` keeps consistent with the CSS.
 
 ## The essential variables of a dark palette
 

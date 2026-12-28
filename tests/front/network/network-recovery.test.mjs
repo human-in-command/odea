@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 const {
   RECOVERY_STATES, LOADING_GRACE_MS, LOADING_DEADLINE_MS, LOST_DEADLINE_MS, createRecovery, noticeOf,
-} = await import(new URL('../../../web/js/network/network-recovery-pure.js', import.meta.url));
+} = await import(new URL('../../../web/js/network/network-recovery-pure.ts', import.meta.url));
 
 function bench() {
   let now = 0;

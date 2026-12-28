@@ -1,11 +1,11 @@
-import { RIBBON_Y, archPath, diamondPath, goldOf, lanesOf, launchPaths, lineagePaths, riverPath, rowsOf, ticksOf, xOf } from './network-partition-pure.js';
+import { RIBBON_Y, archPath, diamondPath, goldOf, lanesOf, launchPaths, lineagePaths, riverPath, rowsOf, ticksOf, xOf } from './network-partition-pure.ts';
 
-/** @typedef {import('./network-temporal-pure.js').Axis} Axis */
-/** @typedef {import('./network-temporal-pure.js').Score} Score */
-/** @typedef {import('./network-temporal-pure.js').Lineage} Lineage */
-/** @typedef {import('./network-partition-pure.js').Frame} Frame */
-/** @typedef {import('./network-partition-pure.js').Lane} Lane */
-/** @typedef {import('./network-partition-pure.js').Row} Row */
+/** @typedef {import('./network-temporal-pure.ts').Axis} Axis */
+/** @typedef {import('./network-temporal-pure.ts').Score} Score */
+/** @typedef {import('./network-temporal-pure.ts').Lineage} Lineage */
+/** @typedef {import('./network-partition-pure.ts').Frame} Frame */
+/** @typedef {import('./network-partition-pure.ts').Lane} Lane */
+/** @typedef {import('./network-partition-pure.ts').Row} Row */
 /** @typedef {{ tick: (atMs: number, day: boolean) => string, now: string, alone: (messages: number) => string }} PaintTexts */
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -66,7 +66,7 @@ function gold(score, frame, lanes) {
 
 /**
  * @param {Score} score @param {Frame} frame @param {number} room
- * @param {(p: import('./network-temporal-pure.js').Project) => string} tint @param {PaintTexts} texts
+ * @param {(p: import('./network-temporal-pure.ts').Project) => string} tint @param {PaintTexts} texts
  * @returns {{ nodes: SVGElement[], hours: SVGElement[], lanes: Lane[], height: number }}
  */
 export function paintRivers(score, frame, room, tint, texts) {
@@ -112,7 +112,7 @@ export function paintLineages(score, lineages, frame, room, tint, texts) {
 }
 
 /**
- * @param {import('./network-temporal-pure.js').Exchange[]} exchanges @param {Row[]} rows @param {number} x @param {Frame} frame
+ * @param {import('./network-temporal-pure.ts').Exchange[]} exchanges @param {Row[]} rows @param {number} x @param {Frame} frame
  * @returns {SVGElement[]} an arch for each exchange of the instant
  */
 export function paintArches(exchanges, rows, x, frame) {

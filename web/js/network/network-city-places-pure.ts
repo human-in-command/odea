@@ -1,5 +1,5 @@
 import { G5 } from './network-g5-measures-pure.ts';
-import { drawn, placeOrder, sessionSpacing } from './network-places-pure.js';
+import { drawn, placeOrder, sessionSpacing } from './network-places-pure.ts';
 
 // Width multipliers by rank: individual, team lead, lead of leads.
 export const CITY_WIDTHS = [1.4, 2, 2.5];

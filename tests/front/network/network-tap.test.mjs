@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TAP, nextTap, pressTap, releaseIsTap } from '../../../web/js/network/network-tap-pure.js';
+import { TAP, nextTap, pressTap, releaseIsTap } from '../../../web/js/network/network-tap-pure.ts';
 
 const ev = (o) => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 100, clientY: 100, timeStamp: 1000, ...o });
 

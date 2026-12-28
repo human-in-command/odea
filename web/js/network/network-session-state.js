@@ -7,7 +7,7 @@ import { h, sessionState } from '../core/core.ts';
 import { sessionBackgroundJob, sessionWorking } from '../activity/activity-pure.ts';
 import { showsHibernatedBadge } from '../sessions/warm-hibernate-pure.ts';
 import { tracking } from './network-tracking.js';
-import { workingSynced } from './network-pure.js';
+import { workingSynced } from './network-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */
 /** @typedef {import('./network-facts.js').SceneNode} SceneNode */

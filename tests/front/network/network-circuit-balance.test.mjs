@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { placeCircuitMacro } from '../../../web/js/network/network-circuit-macro-pure.js';
+import { placeCircuitMacro } from '../../../web/js/network/network-circuit-macro-pure.ts';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
 import { layoutG5 } from '../../../web/js/network/network-g5-pure.ts';
 

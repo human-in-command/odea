@@ -4,7 +4,7 @@ import test from 'node:test';
 import {
   NETWORK_OPEN_STALL_MS,
   createNetworkOpenTracker,
-} from '../../../web/js/network/network-open-telemetry-pure.js';
+} from '../../../web/js/network/network-open-telemetry-pure.ts';
 
 function createFakeTimers() {
   let clockMs = 1000;

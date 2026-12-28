@@ -2,9 +2,9 @@ import { $, clear, h } from '../core/core.ts';
 import { current } from '../shell/state.ts';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { createRecovery, noticeOf } from './network-recovery-pure.js';
+import { createRecovery, noticeOf } from './network-recovery-pure.ts';
 
-/** @typedef {import('./network-recovery-pure.js').RecoveryState} RecoveryState */
+/** @typedef {import('./network-recovery-pure.ts').RecoveryState} RecoveryState */
 
 const graph = /** @type {{ ok: boolean | null }} */ (/** @type {unknown} */ (sharedGraph));
 

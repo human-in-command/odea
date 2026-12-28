@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import {
   HOLD_MS, fadeStep, filterCounts, heldSessions, inDisc, inWedge, isMonitorUnreachable,
   keptForState, keptNodes, pressFilter, scheduledThreads, seatedCodes,
-} from '../../../web/js/network/network-filter-pure.js';
+} from '../../../web/js/network/network-filter-pure.ts';
 import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));

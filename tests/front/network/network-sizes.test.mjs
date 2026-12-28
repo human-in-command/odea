@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CIRCUIT_HUMAN } from '../../../web/js/network/network-circuit-tracks-pure.js';
+import { CIRCUIT_HUMAN } from '../../../web/js/network/network-circuit-tracks-pure.ts';
 import {
   HUMAN_BASE_RADIUS,
   HUMAN_GUEST_BASE_RADIUS,
   HUMAN_MAX_RADIUS,
   humanRadius,
-} from '../../../web/js/network/network-sizes-pure.js';
+} from '../../../web/js/network/network-sizes-pure.ts';
 
 const RING_OUTER_FACTOR = 1.48 + 0.088;
 

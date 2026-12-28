@@ -1,8 +1,8 @@
 
-import { BANDS, bandsFar, bandsOf, bandTint, farProfile, fitName, lintelProfile, plinthProfile } from './network-bands-pure.js';
+import { BANDS, bandsFar, bandsOf, bandTint, farProfile, fitName, lintelProfile, plinthProfile } from './network-bands-pure.ts';
 import { drawBandBar, drawLintel, drawPlinth } from './network-style.js';
 
-export { LABEL_K } from './network-bands-pure.js'; // scene counts bands in its label budget
+export { LABEL_K } from './network-bands-pure.ts'; // scene counts bands in its label budget
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
 /** @typedef {import('./network-palette.js').ScenePalette} ScenePalette */
@@ -26,7 +26,7 @@ function nameUnits(text) {
 }
 
 /**
- * @param {import('./network-bands-pure.js').BandSession} s
+ * @param {import('./network-bands-pure.ts').BandSession} s
  * @param {string} toolKey
  * @param {ScenePalette} P @param {Strip} strip @param {Sprite} sprite
  * @returns {[Lib3d, Lib3d|null]}

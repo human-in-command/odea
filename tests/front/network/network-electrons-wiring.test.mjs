@@ -1,7 +1,7 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mountElectrons } from './network-electrons-wiring-helpers.mjs';
-import { ELECTRONS } from '../../../web/js/network/network-electrons-pure.js';
+import { ELECTRONS } from '../../../web/js/network/network-electrons-pure.ts';
 
 const S = await mountElectrons();
 const { seat, message, receipt, read, frame } = S;

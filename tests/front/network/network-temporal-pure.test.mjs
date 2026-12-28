@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { HOUR, MINUTE, NOW, ago, factsOf, life, message, session, work } from './network-temporal-fixtures.mjs';
-import { MESSAGE_SECONDS, WINDOW_HOURS, axisOf, exchangesAt, firstFrom, lineageIndex, lineagesOf, scoreOf, stepAt } from '../../../web/js/network/network-temporal-pure.js';
+import { MESSAGE_SECONDS, WINDOW_HOURS, axisOf, exchangesAt, firstFrom, lineageIndex, lineagesOf, scoreOf, stepAt } from '../../../web/js/network/network-temporal-pure.ts';
 
 const axis = axisOf(24, NOW);
 const project = (score, key) => score.projects.find((p) => p.key === key);

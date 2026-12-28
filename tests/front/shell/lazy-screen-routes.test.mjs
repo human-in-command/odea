@@ -106,7 +106,7 @@ test('app.ts and documents.ts reference every lazy entry point via literal dynam
   for (const mod of [
     'network/network.js',
     'network/network-scene.js',
-    'network/network-pure.js',
+    'network/network-pure.ts',
     'documents/documents-screen.ts',
     'documents/all-documents.ts',
     'admin/admin.ts',

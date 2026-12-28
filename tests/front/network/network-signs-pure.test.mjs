@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cacheLifetimeMinutes, sessionSign, signFactsOf } from '../../../web/js/network/network-signs-pure.js';
+import { cacheLifetimeMinutes, sessionSign, signFactsOf } from '../../../web/js/network/network-signs-pure.ts';
 import { TOOLS } from '../../../web/js/core/tools.ts';
 
 const NOW = Date.parse('2026-12-24T12:00:00Z');

@@ -1,4 +1,4 @@
-import { rebuildState } from './network-pure.js';
+import { rebuildState } from './network-pure.ts';
 import type { NetworkGraph, NetworkSceneCtx } from '../../../tests/front/types/network-scene.js';
 
 export type { NetworkGraph, NetworkSceneCtx };

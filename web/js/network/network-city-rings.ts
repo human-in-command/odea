@@ -1,6 +1,6 @@
 import { groundRing } from './network-city-threads-pure.ts';
 import { CITY_HEIGHT } from './network-city-places-pure.ts';
-import { BLOCK_HEIGHT } from './network-circuit-size-pure.js';
+import { BLOCK_HEIGHT } from './network-circuit-size-pure.ts';
 import { rendered } from './network-renders.js';
 import { RING, archOf, crossedRibbon, placeRings, riseOf } from './network-city-rings-pure.ts';
 import type { Point, Ring } from './network-city-rings-pure.ts';

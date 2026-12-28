@@ -5,7 +5,7 @@ import { current } from '../shell/state.ts';
 import { graph as sharedGraph } from './network-graph.ts';
 import { hideTip } from './network-tips.js';
 import { humLabel } from './network-names.js';
-import { oneToOneRequest } from './network-one-to-one-pure.js';
+import { oneToOneRequest } from './network-one-to-one-pure.ts';
 import { noticeText, tp } from '../i18n/i18n-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */

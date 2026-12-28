@@ -1,4 +1,4 @@
-import { headLevel, headNear, zoomedIn } from './network-labels-pure.js';
+import { headLevel, headNear, zoomedIn } from './network-labels-pure.ts';
 import { graph } from './network-graph.ts';
 import { rendered } from './network-renders.js';
 

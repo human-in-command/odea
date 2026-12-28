@@ -1,7 +1,7 @@
 
 import { DA, drawBurst, drawCrystal, drawDisk, drawFut, drawHead, drawRing, drawRingHuman, drawSky } from './network-style.js';
 import { graph } from './network-graph.ts';
-import { LIGHT } from './network-pure.js';
+import { LIGHT } from './network-pure.ts';
 import { iconShape, iconSign } from './network-icons.js';
 import { paletteScene } from './network-palette.js';
 

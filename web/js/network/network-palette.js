@@ -1,7 +1,7 @@
 
 import { formatInteger } from '../core/formats-pure.ts';
 import { freeColor, nearGold, SLOT_COLORS, sceneTint } from '../core/tints-pure.ts';
-import { buildScenePalette } from './network-palette-pure.js';
+import { buildScenePalette } from './network-palette-pure.ts';
 
 export { SLOT_COLORS };
 

@@ -10,7 +10,7 @@ try {
   P = await import(STATIC + 'js/shell/theme-pure.ts');
   T = await import(STATIC + 'js/core/tints-pure.ts');
   R = await import(STATIC + 'js/network/network-style.js');
-  NP = await import(STATIC + 'js/network/network-palette-pure.js');
+  NP = await import(STATIC + 'js/network/network-palette-pure.ts');
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;
@@ -762,7 +762,7 @@ cas('no project wears gold, which is the human\'s, and no two projects look alik
   }
 });
 
-cas('3D scene JS keeps no hardcoded hex literal outside network-palette-pure.js', () => {
+cas('3D scene JS keeps no hardcoded hex literal outside network-palette-pure.ts', () => {
   const dir = path.join(STATIC, 'js', 'network');
   const found = [];
   for (const file of readdirSync(dir).filter((f) => /\.(?:js|ts)$/.test(f) && !/^network-palette-pure\./.test(f)).sort()) {

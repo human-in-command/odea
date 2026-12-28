@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { plateBaseHeight, plateHeadroom, plateLayout } from '../../../web/js/network/network-plate-layout-pure.js';
+import { plateBaseHeight, plateHeadroom, plateLayout } from '../../../web/js/network/network-plate-layout-pure.ts';
 
 const PX = 144;
 const CAP = 62;

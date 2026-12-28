@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
-import { barRests, canStep, stepHeights, stepValues } from '../../../web/js/network/network-step-pure.js';
+import { barRests, canStep, stepHeights, stepValues } from '../../../web/js/network/network-step-pure.ts';
 
 const ov = {}, ready = { built: ov, ov, cut: 3, city: true, dragging: false };
 

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const NP = await import(STATIC + 'js/network/network-palette-pure.js');
+const NP = await import(STATIC + 'js/network/network-palette-pure.ts');
 
 test('resolveEditorialMetalConfig exposes all 5 CSS variable hooks with safe defaults and clamping', () => {
   const dark = NP.resolveEditorialMetalConfig(() => '', { version: 1, clair: false });

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const C = await import(STATIC + 'js/network/network-cockpit-pure.js');
+const C = await import(STATIC + 'js/network/network-cockpit-pure.ts');
 const I = await import(STATIC + 'js/i18n/i18n-pure.ts');
 
 test('createCockpitState always starts collapsed while normalizing stored tab', () => {

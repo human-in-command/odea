@@ -1,7 +1,7 @@
 
 import { graph } from './network-graph.ts';
 import { paletteScene } from './network-palette.js';
-import { resolveEditorialMetalConfig } from './network-palette-pure.js';
+import { resolveEditorialMetalConfig } from './network-palette-pure.ts';
 
 const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));
 

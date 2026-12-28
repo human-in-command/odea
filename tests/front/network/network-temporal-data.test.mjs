@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { HOUR, MINUTE, NOW, session } from './network-temporal-fixtures.mjs';
 import { createTemporalReader } from '../../../web/js/network/network-temporal-data.js';
-import { activityAsked, messagesRead, nextSlice, sessionsMerged } from '../../../web/js/network/network-temporal-reads-pure.js';
+import { activityAsked, messagesRead, nextSlice, sessionsMerged } from '../../../web/js/network/network-temporal-reads-pure.ts';
 
 test('the history is read from now, then what is new, then what is older, a day at most each time', () => {
   const from = NOW - 168 * HOUR;

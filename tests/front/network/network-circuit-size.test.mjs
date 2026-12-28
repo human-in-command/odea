@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BLOCK_HEIGHT, circuitHeight, circuitRadius, circuitWidth, rayToTower, tallestHeight } from '../../../web/js/network/network-circuit-size-pure.js';
+import { BLOCK_HEIGHT, circuitHeight, circuitRadius, circuitWidth, rayToTower, tallestHeight } from '../../../web/js/network/network-circuit-size-pure.ts';
 
 const near = (got, want) => assert.ok(Math.abs(got - want) < 1e-9, `${got} != ${want}`);
 

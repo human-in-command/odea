@@ -7,7 +7,7 @@ const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const {
   CROSSING_COST, IMPROVEMENT_THRESHOLD, anchoredPlaces, decideGlide, displacement, improvement, layoutCost,
   measureLines, segmentsCross,
-} = await import(STATIC + 'js/network/network-stability-pure.js');
+} = await import(STATIC + 'js/network/network-stability-pure.ts');
 
 const line = (x1, y1, x2, y2, ends = []) => ({ x1, y1, x2, y2, ends });
 const shape = (rootCount, streamCount) => ({ rootCount, streamCount });

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DRAG_TURN_DEG_PER_PX, PINCH_ZOOM, WHEEL_ZOOM_PER_PX, ZOOM_EASE_MS,
-} from '../../../web/js/network/network-view-gestures-pure.js';
+} from '../../../web/js/network/network-view-gestures-pure.ts';
 
 test('the gesture constants are the approved ones', () => {
   assert.equal(WHEEL_ZOOM_PER_PX, 0.0018);

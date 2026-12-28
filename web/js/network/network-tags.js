@@ -1,11 +1,11 @@
 
 import { replayCut } from './network-timeline.js';
-import { TIE_PX, airOf, boxesMeet, cityNamed, citySlot, shiftInside, stemBox, stepAside, tieOf } from './network-labels-pure.js';
+import { TIE_PX, airOf, boxesMeet, cityNamed, citySlot, shiftInside, stemBox, stepAside, tieOf } from './network-labels-pure.ts';
 import { viewZoomedIn } from './network-city-heads.ts';
 import { towerBoxes } from './network-city-pick.ts';
 import { rendered } from './network-renders.js';
 import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.ts';
-import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.js';
+import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.ts';
 import { GAUGE_THRESHOLD, measureAge } from '../participants/participants.ts';
 import { activitySession } from '../activity/activity.ts';
 import { sessionWorks, backgroundJob } from './network-session-state.js';

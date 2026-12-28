@@ -5,8 +5,8 @@ import {
   circuitHumanPolicy, circuitNameRank, circuitNamed, circuitOnImage, circuitPlateScale,
   circuitProjectPolicy, circuitSignOpacity, circuitSignPx,
   isSmallDormantProject, pinnedShare,
-} from '../../../web/js/network/network-circuit-names-pure.js';
-import { framedOn, heldControls, orbitOf, pinchZoom, seenFrom, slidBy, turned, wheelZoom, zoomPlayed, zoomedAbout } from '../../../web/js/network/network-circuit-camera-pure.js';
+} from '../../../web/js/network/network-circuit-names-pure.ts';
+import { framedOn, heldControls, orbitOf, pinchZoom, seenFrom, slidBy, turned, wheelZoom, zoomPlayed, zoomedAbout } from '../../../web/js/network/network-circuit-camera-pure.ts';
 
 const named = (kind, radius, more = {}) => circuitNamed({ kind, radius, ...more });
 

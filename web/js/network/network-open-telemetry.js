@@ -1,7 +1,7 @@
 import { recordNetworkTelemetry } from '../core/telemetry.ts';
-import { createNetworkOpenTracker } from './network-open-telemetry-pure.js';
+import { createNetworkOpenTracker } from './network-open-telemetry-pure.ts';
 
-/** @typedef {import('./network-open-telemetry-pure.js').NetworkOpenStep} NetworkOpenStep */
+/** @typedef {import('./network-open-telemetry-pure.ts').NetworkOpenStep} NetworkOpenStep */
 
 const tracker = createNetworkOpenTracker({
   setTimeout: (fn, ms) => setTimeout(fn, ms),

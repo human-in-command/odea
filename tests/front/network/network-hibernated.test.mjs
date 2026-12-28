@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { listedSessions, shrinkWindow, withoutTerminated } from '../../../web/js/network/network-pure.js';
+import { listedSessions, shrinkWindow, withoutTerminated } from '../../../web/js/network/network-pure.ts';
 import { isHibernatedSession } from '../../../web/js/sessions/warm-hibernate-pure.ts';
 
 const sess = (code, state, repo, messages, extra = {}) => ({ session_id: Number(code.replace(/\D/g, '')) || 1,

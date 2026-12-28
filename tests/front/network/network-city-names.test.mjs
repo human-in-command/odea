@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEAM_SPOTS, CITY_CLOSE_PX, HEAD_PX, NAME_AIR, airOf, boxesMeet, stemBox, towerBox, cityNamed, citySlot, headLevel, headNear, headScale, zoomedIn, TIE_PX, shiftInside, stepAside, tieOf, labelRankG5, platesLift } from '../../../web/js/network/network-labels-pure.js';
+import { TEAM_SPOTS, CITY_CLOSE_PX, HEAD_PX, NAME_AIR, airOf, boxesMeet, stemBox, towerBox, cityNamed, citySlot, headLevel, headNear, headScale, zoomedIn, TIE_PX, shiftInside, stepAside, tieOf, labelRankG5, platesLift } from '../../../web/js/network/network-labels-pure.ts';
 
 const far = CITY_CLOSE_PX - 1;
 

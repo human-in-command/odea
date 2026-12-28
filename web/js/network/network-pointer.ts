@@ -1,5 +1,5 @@
 import { PICK } from './network-city-threads-pure.ts';
-import { keptName } from './network-tap-pure.js';
+import { keptName } from './network-tap-pure.ts';
 import { cityPick } from './network-city-pick.ts';
 import { $, navigate } from '../core/core.ts';
 import { NO_REPOSITORY, insideEllipse } from './network-g5-pure.ts';

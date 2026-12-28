@@ -1,6 +1,6 @@
 
 import { fadeInPlace } from './network-birth.js';
-import { decide, volumeUpTo } from './network-pure.js';
+import { decide, volumeUpTo } from './network-pure.ts';
 import { followNew, setArrival } from './network-arrival.js';
 import { frameView } from './network-frame.ts';
 import { graph } from './network-graph.ts';

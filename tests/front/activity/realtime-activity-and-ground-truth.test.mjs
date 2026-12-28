@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { agentState, sessionActivityState, stateLine } from '../../../web/js/activity/activity-pure.ts';
-import { createIgnition, ELECTRONS, IMPACT_LEAD_MS, recordDeliveryImpact, workingSynced } from '../../../web/js/network/network-pure.js';
+import { createIgnition, ELECTRONS, IMPACT_LEAD_MS, recordDeliveryImpact, workingSynced } from '../../../web/js/network/network-pure.ts';
 
 test('sessionActivityState and stateLine align Participants and Network on a working session without measure', () => {
   const sInconnueEnTour = { id: 42, work_state: 'working', activity: { state: 'unknown' } };

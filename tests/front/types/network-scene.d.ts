@@ -3,10 +3,10 @@ import type {
   UiOverviewTeam, UiOverviewTeamRef, UiOverviewThread, UiOverviewThresholds,
 } from './api.generated.js';
 import type { humanPresenceLine } from '../../../web/js/participants/human-presence-pure.ts';
-import type { createSceneLoop, createSwipe, RebuildState } from '../../../web/js/network/network-scene-state-pure.js';
+import type { createSceneLoop, createSwipe, RebuildState } from '../../../web/js/network/network-scene-state-pure.ts';
 import type { layoutG5 } from '../../../web/js/network/network-g5-layout-pure.ts';
 import type { Sharing } from '../../../web/js/network/network-g5-measures-pure.ts';
-import type { keptName } from '../../../web/js/network/network-tap-pure.js';
+import type { keptName } from '../../../web/js/network/network-tap-pure.ts';
 
 // Served session augmented with aggregated "N ended" count and replayed state.
 export type NodeSession = UiOverviewSession & {

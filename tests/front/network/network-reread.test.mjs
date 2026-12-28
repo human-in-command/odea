@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const R = await import(fileURLToPath(new URL('../../../web/js/network/network-pure.js', import.meta.url)));
+const R = await import(fileURLToPath(new URL('../../../web/js/network/network-pure.ts', import.meta.url)));
 
 test('the first signal reads at once', () => {
   assert.deepEqual(R.rereadDecision({ last: null, now: 1000, inFlight: false }), { run: true, delayMs: 0 });

@@ -7,7 +7,7 @@ import { SESSIONS, THREADS } from './network-streams-data.mjs';
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const {
   classifyTopology, islandRadius, pairKey, placeIsland, radialSectors, tieBetween,
-} = await import(STATIC + 'js/network/network-streams-pure.js');
+} = await import(STATIC + 'js/network/network-streams-pure.ts');
 
 test('the launcher is the root, the session linking two streams a bridge, the others stream members', () => {
   const t = classifyTopology(SESSIONS, THREADS);

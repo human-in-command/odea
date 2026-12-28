@@ -12,10 +12,10 @@ import {
   shortAge, pulsePath, classifyThreads, lastSlice, live, mainThread, initials, barLevel,
   heatLevel, actorOrder, axisMarkers, actorSeries, timelineSeries, listedSessions,
   replaySlice,
-} from './network-pure.js';
+} from './network-pure.ts';
 import { workingOnes } from '../activity/activity.ts';
 import { createFilterBar, filterKinds, networkFilter } from './network-filter.js';
-import { filterCounts, isMonitorUnreachable, keptForState, scheduledThreads, seatedCodes } from './network-filter-pure.js';
+import { filterCounts, isMonitorUnreachable, keptForState, scheduledThreads, seatedCodes } from './network-filter-pure.ts';
 import { agentColor, colorsHuman, fmtNum, paletteScene, REDUCED } from './network-palette.js';
 import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.ts';
 import { showsHandingOverBadge } from '../sessions/handoff-pure.ts';
@@ -41,7 +41,7 @@ const NS_SVG = 'http://www.w3.org/2000/svg';
  *   openOvSessionSheet: (sid: number|null|undefined) => void,
  *   doOpenDrawer: (what: string) => void}} MonitorCtx
  */
-/** @typedef {import('./network-filter-pure.js').FilterThread} FilterThread */
+/** @typedef {import('./network-filter-pure.ts').FilterThread} FilterThread */
 /** Kept. @typedef {{s: OverviewSession, on: string[], whole: boolean}} Kept */
 /**
  * @typedef {{name: string, color: string, series: number[]|null, human?: boolean, occupe?: boolean,

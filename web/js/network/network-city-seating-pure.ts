@@ -1,4 +1,4 @@
-import { drawn } from './network-places-pure.js';
+import { drawn } from './network-places-pure.ts';
 
 export interface At { x: number; z: number }
 export interface Net { id: string; ends: string[] }

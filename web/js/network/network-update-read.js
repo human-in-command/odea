@@ -1,6 +1,6 @@
 
 import { activeLayers } from './network-links.ts';
-import { longPeriod, replaySlice, sizeScale } from './network-pure.js';
+import { longPeriod, replaySlice, sizeScale } from './network-pure.ts';
 import { collectB2SharingModel, nodeVisibleUnderLayers } from '../threads/share-pure.ts';
 import { getWindowHours, keepPlaces, sceneWindow, threadLiveliness } from './network-view-state.js';
 import { replayCut, setCityTexts, temperature } from './network-timeline.js';
@@ -17,7 +17,7 @@ import { updateCaption } from './network-caption.js';
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewGuest} UiGuest */
 /** @typedef {import('./network-view-state.js').NetworkOverview} NetworkOverview */
 /** @typedef {import('./network-view-state.js').NetworkLayers} NetworkLayers */
-/** @typedef {import('./network-scene-state-pure.js').RebuildState} RebuildState */
+/** @typedef {import('./network-scene-state-pure.ts').RebuildState} RebuildState */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiUserPresence} UiUserPresence */
 /**
  * Local typedef avoids a strict-check cycle with network-update-nodes.js.

@@ -1,7 +1,7 @@
 import { releaseLater } from './network-release.js';
 import { askRings, clearRings, drawRings, goldWay, hungAt, theHuman } from './network-city-rings.ts';
 import { circuitTracks, reveal } from './network-circuit-tracks.js';
-import { CIRCUIT_HUMAN, CIRCUIT_ROUTING, circuitTrackWidth } from './network-circuit-tracks-pure.js';
+import { CIRCUIT_HUMAN, CIRCUIT_ROUTING, circuitTrackWidth } from './network-circuit-tracks-pure.ts';
 import { groundTint } from './network-city-towers.ts';
 import { CIRCUIT_HELD, dropOf, heldOf } from './network-city-drop-pure.ts';
 import type { Strip } from './network-city-drop-pure.ts';

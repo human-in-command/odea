@@ -1,7 +1,7 @@
 import { releaseLater } from './network-release.js';
 import { born } from './network-birth.js';
 import { STATE_THREAD, colorsHuman, colorsThread, paletteScene } from './network-palette.js';
-import { accountOf, machineOf, threadDressing, toolOf } from './network-pure.js';
+import { accountOf, machineOf, threadDressing, toolOf } from './network-pure.ts';
 import { editorialMetalConfig } from './network-metal.js';
 import { graph as sharedGraph } from './network-graph.ts';
 import { isB2SharedThread, nodeRadius, radiusHuman, threadRadius } from './network-sizes.js';

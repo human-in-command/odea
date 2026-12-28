@@ -1,14 +1,14 @@
 
 import { sessionLevelInfo } from '../participants/model-pure.ts';
 import { liveContextMetrics } from '../sessions/warm-hibernate-pure.ts';
-import { cacheLifetimeMinutes, sessionSign, signFactsOf } from './network-signs-pure.js';
-import { BLOCK_HEIGHT, circuitHeight } from './network-circuit-size-pure.js';
-import { advanceOpening, bandFloor, crowdedSeconds, opened, retarget, settled, step } from './network-circuit-motion-pure.js';
+import { cacheLifetimeMinutes, sessionSign, signFactsOf } from './network-signs-pure.ts';
+import { BLOCK_HEIGHT, circuitHeight } from './network-circuit-size-pure.ts';
+import { advanceOpening, bandFloor, crowdedSeconds, opened, retarget, settled, step } from './network-circuit-motion-pure.ts';
 import { theHuman } from './network-city-rings.ts';
 import { CITY_PAUSE, outputRate } from './network-city-rise-pure.ts';
 import { pastLastCall } from './network-city-past.ts';
 import { G5, columnHead } from './network-g5-measures-pure.ts';
-import { CIRCUIT_FLASH } from './network-palette-pure.js';
+import { CIRCUIT_FLASH } from './network-palette-pure.ts';
 
 const AWAY_S = 1;
 const GESTURES = ['pointerdown', 'wheel', 'keydown'];

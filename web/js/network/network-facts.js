@@ -1,6 +1,6 @@
 
 import { $, h } from '../core/core.ts';
-import { drawnHumanThreadCount, drawnSessionThreadCount, drawnThreadCounts } from './network-pure.js';
+import { drawnHumanThreadCount, drawnSessionThreadCount, drawnThreadCounts } from './network-pure.ts';
 import { graph } from './network-graph.ts';
 import { replayCut } from './network-timeline.js';
 import { tn } from '../i18n/i18n-pure.ts';

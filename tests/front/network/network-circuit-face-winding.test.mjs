@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chamferRing, circuitRibbonOf } from '../../../web/js/network/network-circuit-tracks-pure.js';
+import { chamferRing, circuitRibbonOf } from '../../../web/js/network/network-circuit-tracks-pure.ts';
 
 const cross = (p, q, r) => {
   const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2];

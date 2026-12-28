@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { G5, withSomeoneElse, layoutG5, columnHeight, columnHead } from '../../../web/js/network/network-g5-pure.ts';
 import { g5Model } from '../../../web/js/network/network-g5-window-pure.ts';
-import { CIRCUIT_HUMAN } from '../../../web/js/network/network-circuit-tracks-pure.js';
+import { CIRCUIT_HUMAN } from '../../../web/js/network/network-circuit-tracks-pure.ts';
 
 function donnees() {
   const sessions = [], threads = [];

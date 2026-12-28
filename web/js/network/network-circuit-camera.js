@@ -1,5 +1,5 @@
-import { CIRCUIT_EL_MAX, CIRCUIT_EL_MIN, framedOn, heldControls, orbitOf, pinchZoom, seenFrom, slidBy, turned, wheelZoom, zoomPlayed, zoomedAbout } from './network-circuit-camera-pure.js';
-import { rayToTower } from './network-circuit-size-pure.js';
+import { CIRCUIT_EL_MAX, CIRCUIT_EL_MIN, framedOn, heldControls, orbitOf, pinchZoom, seenFrom, slidBy, turned, wheelZoom, zoomPlayed, zoomedAbout } from './network-circuit-camera-pure.ts';
+import { rayToTower } from './network-circuit-size-pure.ts';
 import { G5_CAMERA } from './network-g5-facts.ts';
 import { G5, columnHead } from './network-g5-measures-pure.ts';
 import { graph } from './network-graph.ts';

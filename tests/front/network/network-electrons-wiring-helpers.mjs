@@ -10,7 +10,7 @@ export async function mountElectrons({ reducedMotion = false } = {}) {
   const electrons = await import(`${js}network-electrons.js`);
   const { tracking } = await import(`${js}network-tracking.js`);
   const timeline = await import(`${js}network-timeline.js`);
-  const { createQueue, createWaiter, createReread } = await import(`${js}network-pure.js`);
+  const { createQueue, createWaiter, createReread } = await import(`${js}network-pure.ts`);
   const noop = () => {};
   scene.setSceneCtx(new Proxy({}, { get: () => () => Promise.resolve() }));
   renders.selectRendered('city');

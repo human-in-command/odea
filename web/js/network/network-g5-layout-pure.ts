@@ -1,7 +1,7 @@
 import { placeGrounds, planCity } from './network-city-plan-pure.ts';
-import { estimateProjectRadius, externalAnchorsOf, holdSeats, layoutProjectRadial } from './network-circuit-layout-pure.js';
-import { placeCircuitMacro } from './network-circuit-macro-pure.js';
-import { CIRCUIT_HUMAN } from './network-circuit-tracks-pure.js';
+import { estimateProjectRadius, externalAnchorsOf, holdSeats, layoutProjectRadial } from './network-circuit-layout-pure.ts';
+import { placeCircuitMacro } from './network-circuit-macro-pure.ts';
+import { CIRCUIT_HUMAN } from './network-circuit-tracks-pure.ts';
 import { seatCity } from './network-city-places-pure.ts';
 import type { Ground } from './network-city-places-pure.ts';
 import { circularMeanAngle, g5PointAngle, g5ThreadAngle, resolveCompassSlots } from './network-g5-angles-pure.ts';
@@ -13,7 +13,7 @@ import { normKey, lentTeamOf } from './network-g5-perimeter-pure.ts';
 import { g5Perimeter } from './network-g5-sharing-pure.ts';
 import { g5Model } from './network-g5-window-pure.ts';
 import type { Model } from './network-g5-window-pure.ts';
-import { apart, placeProjects, seatProject } from './network-places-pure.js';
+import { apart, placeProjects, seatProject } from './network-places-pure.ts';
 
 export type Perimeter = ReturnType<typeof g5Perimeter>;
 export type ThreadPlaces = Map<string, { x: number; y: number; z: number; r?: number }>;

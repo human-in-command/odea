@@ -1,7 +1,7 @@
 
 import assert from 'node:assert/strict';
 
-const R = await import(new URL('../../../web/js/network/network-pure.js', import.meta.url));
+const R = await import(new URL('../../../web/js/network/network-pure.ts', import.meta.url));
 
 let n = 0, echecs = 0;
 function cas(nom, f) {

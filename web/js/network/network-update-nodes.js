@@ -1,5 +1,5 @@
 
-import { drawnHumanThreads, drawnThreadSessions } from './network-pure.js';
+import { drawnHumanThreads, drawnThreadSessions } from './network-pure.ts';
 import { dressThread } from './network-viz.ts';
 import { linkSerie } from './network-arrival.js';
 import { graph } from './network-graph.ts';

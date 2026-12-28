@@ -12,7 +12,7 @@ const {
   sharingDockSig,
   threadsPanelSig,
   timelineRenderSigs,
-} = await import(STATIC + 'js/network/network-panel-diff-pure.js');
+} = await import(STATIC + 'js/network/network-panel-diff-pure.ts');
 
 test('pure diff signatures stay stable on identical inputs and change on visible deltas', () => {
   const dockBase = {

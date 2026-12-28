@@ -1,5 +1,5 @@
 
-import { STYLE_3D_COLORS } from './network-palette-pure.js';
+import { STYLE_3D_COLORS } from './network-palette-pure.ts';
 
 const TAU = Math.PI * 2;
 

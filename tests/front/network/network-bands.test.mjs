@@ -8,7 +8,7 @@ const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const {
   BANDS, LABEL_K, bandsFar, bandsOf, bandTint, farProfile, fitName, lintelProfile, plinthProfile,
   subscriptionOf,
-} = await import(STATIC + 'js/network/network-bands-pure.js');
+} = await import(STATIC + 'js/network/network-bands-pure.ts');
 
 test('a single-vendor tool on its own subscription keeps no lintel', () => {
   for (const tool of ['claude-code', 'codex', 'gemini', 'zcode']) {

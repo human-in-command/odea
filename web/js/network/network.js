@@ -1,6 +1,6 @@
 
 import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
-import { countsBarSig } from './network-panel-diff-pure.js';
+import { countsBarSig } from './network-panel-diff-pure.ts';
 import {
   $, $$, api, afterAction, appendAll, clear, SESSION_STATE, PL_SESSION_STATE,
   fmtHM, fmtHMS, h, now, statePoint,
@@ -19,16 +19,16 @@ import { keepHead } from './network-city-heads.ts';
 import { oneProposeForOne } from './network-one-to-one.js';
 import { t as tr } from '../i18n/i18n.ts';
 import { missedTick } from '../core/core-pure.ts';
-import { collapseCockpit, createCockpitState, readCockpitTab } from './network-cockpit-pure.js';
+import { collapseCockpit, createCockpitState, readCockpitTab } from './network-cockpit-pure.ts';
 import {
   longPeriod, matchingTokensRead, queryTokens, drawnText, tokensCacheKey,
-} from './network-pure.js';
+} from './network-pure.ts';
 import {
   createNetworkUnread, networkUnreadSentence, updateNetworkUnread,
-} from './network-unread-pure.js';
+} from './network-unread-pure.ts';
 import {
   createNetworkHiddenState, networkIsBackground, planNetworkLoad, takeNetworkCatchUp,
-} from './network-hidden-pure.js';
+} from './network-hidden-pure.ts';
 import { createRereadGate } from '../core/change-pure.ts';
 import { contextMode } from '../core/context-filter-pure.ts';
 import { currentContextFilter } from '../core/context-filter.ts';

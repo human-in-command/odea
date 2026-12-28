@@ -17,7 +17,7 @@ Chaque bloc de palette qui porte des jetons a un bloc compagnon pour sa scène 3
 
 Les règles de composants par palette vivent dans les feuilles de `web/css/` : `palette-variants.css` (émeraude, forge, obsidienne, nocturne, règles sombres sur `:root[data-palette="<id>"]`) et `palette-editorial.css` (éditorial, sombre et clair). Les deux sont liées depuis `web/index.html` ; certaines de leurs règles visent aussi `[data-theme="clair"]`.
 
-La scène 3D lit ses jetons `--scene-*` dans ces blocs. `web/js/network/network-palette.js` ne lit que `data-theme` et `data-palette` sur `<html>` ; `web/js/network/network-palette-pure.js` porte les valeurs de repli, que `tests/front/network/network-palette.test.mjs` garde cohérentes avec le CSS.
+La scène 3D lit ses jetons `--scene-*` dans ces blocs. `web/js/network/network-palette.js` ne lit que `data-theme` et `data-palette` sur `<html>` ; `web/js/network/network-palette-pure.ts` porte les valeurs de repli, que `tests/front/network/network-palette.test.mjs` garde cohérentes avec le CSS.
 
 ## Les variables essentielles d'une palette sombre
 

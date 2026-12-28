@@ -8,7 +8,7 @@ import { themeGroup } from '../shell/theme.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { updateCaption } from './network-caption.js';
-import { columnLegendKey, threadsLegendKey } from './network-legend-pure.js';
+import { columnLegendKey, threadsLegendKey } from './network-legend-pure.ts';
 
 /** @type {HTMLSelectElement | null} */
 let renderedSelEl = null;

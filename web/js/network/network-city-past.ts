@@ -4,9 +4,9 @@ import { contextMode } from '../core/context-filter-pure.ts';
 import { TOOLS } from '../core/tools.ts';
 import { blockOf, callsOf, lastCall, pastRead } from './network-city-past-pure.ts';
 import type { Block } from './network-city-past-pure.ts';
-import { cacheLifetimeMinutes } from './network-signs-pure.js';
+import { cacheLifetimeMinutes } from './network-signs-pure.ts';
 import { cacheWarmth } from './network-city-rise-pure.ts';
-import { retryDelay } from './network-temporal-history-pure.js';
+import { retryDelay } from './network-temporal-history-pure.ts';
 import type { Reply } from '../../../tests/front/types/api.generated.js';
 
 const blocks: Map<number, Block> = new Map();

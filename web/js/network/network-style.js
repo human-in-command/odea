@@ -1,6 +1,6 @@
 
 import { icosaSign } from './network-icons.js';
-import { BANDS } from './network-bands-pure.js';
+import { BANDS } from './network-bands-pure.ts';
 import { normalizeFloor, normalizeStyle3d, DEFAULT_FLOOR, DEFAULT_STYLE_3D } from '../shell/theme-pure.ts';
 import { buildIsland, buildUnite, vaultRotation } from './network-style-3d.js';
 

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const R = await import(STATIC + 'js/network/network-pure.js');
+const R = await import(STATIC + 'js/network/network-pure.ts');
 
 const thread = { id: 't:1', fil: { id: 1, __viv: 0.9 } };
 const session = { id: 's:a', sess: { code: 'a' } };

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { levelSection, levelSides } from '../../../web/js/network/network-level-shape-pure.js';
+import { levelSection, levelSides } from '../../../web/js/network/network-level-shape-pure.ts';
 
 const tip = (s) => Math.max(...s.points.map((p) => Math.hypot(p.x, p.y)));
 const nearest = (s) => Math.min(...s.points.map((p) => Math.hypot(p.x, p.y)));

@@ -1,6 +1,6 @@
 
 import { graph } from './network-graph.ts';
-import { zoneMargins } from './network-pure.js';
+import { zoneMargins } from './network-pure.ts';
 
 const SCENE_BARS = '.graph-tools, #view-reseau .ov-bar, #view-reseau .ov-rampe, #ov-stats, #ov-frise';
 

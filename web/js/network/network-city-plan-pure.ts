@@ -3,7 +3,7 @@ import type { Citizen, Ground } from './network-city-places-pure.ts';
 import { canonicalNets, crownPlan } from './network-city-seating-pure.ts';
 import type { At, Net } from './network-city-seating-pure.ts';
 import { G5 } from './network-g5-measures-pure.ts';
-import { drawn, placeOrder, sessionSpacing } from './network-places-pure.js';
+import { drawn, placeOrder, sessionSpacing } from './network-places-pure.ts';
 
 const TAU = Math.PI * 2, GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const WIDE = 0.87, WITHIN = 0.93;

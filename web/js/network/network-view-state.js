@@ -6,13 +6,13 @@ import { sessionWorking } from '../activity/activity-pure.ts';
 import { activitySession, workingOnes } from '../activity/activity.ts';
 import {
   shrinkWindow, withoutClosedThreads, withoutTerminated, replaySlice,
-} from './network-pure.js';
+} from './network-pure.ts';
 import { computeThreadLiveliness, replayCut } from './network-timeline.js';
 import { graph } from './network-graph.ts';
 
 /**
- * @typedef {import('./network-ended-pure.js').SceneWindow} SceneWindow
- * @typedef {import('./network-ended-pure.js').Slice} Slice
+ * @typedef {import('./network-ended-pure.ts').SceneWindow} SceneWindow
+ * @typedef {import('./network-ended-pure.ts').Slice} Slice
  * @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession
  * @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread
  * @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewWindow} UiWindow

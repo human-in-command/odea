@@ -4,7 +4,7 @@
 import type {
   Apiv3PulseAgentItem, Apiv3PulseSession, UiOverviewSession, UiOverviewThread, UiOverviewWindow,
 } from './api.generated.js';
-import type { CockpitState } from '../../../web/js/network/network-cockpit-pure.js';
+import type { CockpitState } from '../../../web/js/network/network-cockpit-pure.ts';
 import type { relayedText } from '../../../web/js/network/network-facts.js';
 import type { humLabel } from '../../../web/js/network/network-names.js';
 import type { oneProposeForOne } from '../../../web/js/network/network-one-to-one.js';

@@ -9,7 +9,7 @@ import { showsHandingOverBadge } from '../sessions/handoff-pure.ts';
 import { teamLabel, who } from '../threads/share-pure.ts';
 import { wakeupTip } from '../wakeups/wakeups-display-pure.ts';
 import { agentColor } from './network-palette.js';
-import { sessionsPanelSig, sharingDockSig, threadsPanelSig } from './network-panel-diff-pure.js';
+import { sessionsPanelSig, sharingDockSig, threadsPanelSig } from './network-panel-diff-pure.ts';
 
 /** @import {OverviewSession, OverviewThread, OverviewWindow, PanelsCtx, StripSheet} from '../../../tests/front/types/network-panels.js' */
 

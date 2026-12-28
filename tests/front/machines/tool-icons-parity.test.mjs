@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const { TOOLS, ICONS } = await import(STATIC + 'js/core/tools.ts');
 const { DRAWN_ICONS } = await import(STATIC + 'js/network/network-icons.js');
-const { toolOf } = await import(STATIC + 'js/network/network-pure.js');
+const { toolOf } = await import(STATIC + 'js/network/network-pure.ts');
 const { TOOL_STROKES } = await import(STATIC + 'js/participants/participants-gauge.ts');
 const { DRAWINGS } = await import(STATIC + 'js/machines/tool-icons.ts');
 

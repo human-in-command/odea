@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { advanceOpening, bandFloor, bandPasses, crowdedSeconds, opened, OPENING_S, retarget, settled, step }
-  from '../../../web/js/network/network-circuit-motion-pure.js';
-import { sessionSign, signFactsOf } from '../../../web/js/network/network-signs-pure.js';
+  from '../../../web/js/network/network-circuit-motion-pure.ts';
+import { sessionSign, signFactsOf } from '../../../web/js/network/network-signs-pure.ts';
 
 const block = 7, pause = 4, o = { block, pause };
 const run = (m, seconds, rate = 1000) => { for (let i = 0; i < Math.round(seconds * 20); i++) step(m, 0.05, { rate, block }); return m; };

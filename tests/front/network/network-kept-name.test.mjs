@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keptName } from '../../../web/js/network/network-tap-pure.js';
+import { keptName } from '../../../web/js/network/network-tap-pure.ts';
 
 const a = { id: 'a' }, b = { id: 'b' };
 const on = { named: false, box: () => ({ left: 10, right: 50, top: 10, bottom: 20 }), there: () => true };

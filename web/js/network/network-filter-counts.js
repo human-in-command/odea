@@ -1,4 +1,4 @@
-import { filterCounts, scheduledThreads, seatedCodes } from './network-filter-pure.js';
+import { filterCounts, scheduledThreads, seatedCodes } from './network-filter-pure.ts';
 import { filterKinds } from './network-filter.js';
 import { sceneGraph } from './network-facts.js';
 

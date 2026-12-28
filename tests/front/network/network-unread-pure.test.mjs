@@ -8,7 +8,7 @@ const {
   networkUnreadSentence,
   updateNetworkUnread,
 } = await import(
-  fileURLToPath(new URL('../../../web/js/network/network-unread-pure.js', import.meta.url))
+  fileURLToPath(new URL('../../../web/js/network/network-unread-pure.ts', import.meta.url))
 );
 
 test('returns null when both overview and recent unread lists are empty or absent', () => {

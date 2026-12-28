@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const R = await import(fileURLToPath(new URL('../../../web/js/network/network-pure.js', import.meta.url)));
+const R = await import(fileURLToPath(new URL('../../../web/js/network/network-pure.ts', import.meta.url)));
 const G = await import(fileURLToPath(new URL('../../../web/js/network/network-g5-pure.ts', import.meta.url)));
 
 test('drawnThreadSessions: live drops member=false, keeps member=true and omitted; replay keeps all', () => {

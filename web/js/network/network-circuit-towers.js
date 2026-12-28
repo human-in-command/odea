@@ -1,7 +1,7 @@
 // @ts-check
 
-import { BLOCK_HEIGHT } from './network-circuit-size-pure.js';
-import { levelSection } from './network-level-shape-pure.js';
+import { BLOCK_HEIGHT } from './network-circuit-size-pure.ts';
+import { levelSection } from './network-level-shape-pure.ts';
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
 

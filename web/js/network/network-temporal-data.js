@@ -1,9 +1,9 @@
-import { heldAfter, retryDelay } from './network-temporal-history-pure.js';
-import { FRESH_MS, WEEK_FRESH_MS, activityAsked, messagesRead, nextSlice, sessionsMerged } from './network-temporal-reads-pure.js';
-import { axisOf } from './network-temporal-pure.js';
+import { heldAfter, retryDelay } from './network-temporal-history-pure.ts';
+import { FRESH_MS, WEEK_FRESH_MS, activityAsked, messagesRead, nextSlice, sessionsMerged } from './network-temporal-reads-pure.ts';
+import { axisOf } from './network-temporal-pure.ts';
 
-/** @typedef {import('./network-temporal-pure.js').Facts} Facts */
-/** @typedef {import('./network-temporal-pure.js').Message} Message */
+/** @typedef {import('./network-temporal-pure.ts').Facts} Facts */
+/** @typedef {import('./network-temporal-pure.ts').Message} Message */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiHistoryLife} HistoryLife */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/message-history'>} HistoryReply */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/activity/history'>} ActivityReply */
@@ -24,7 +24,7 @@ export function createTemporalReader({ get, clock, onChange }) {
   let ordered = null;
   /** @type {Map<string, HistoryLife>} */
   let lives = new Map();
-  /** @type {import('./network-temporal-history-pure.js').Span | null} */
+  /** @type {import('./network-temporal-history-pure.ts').Span | null} */
   let held = null;
   let freshAt = -Infinity;
   /** @type {Map<number, ActivityRead>} */

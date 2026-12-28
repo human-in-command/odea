@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TIMING, eased, fadeAt, glideAt, glideClock, glidePlan, islandSessionsForTidy, lookingClose, noteSharing, pending, sharingOf, stepClock, tidyDue } from '../../../web/js/network/network-circuit-tidy-pure.js';
+import { TIMING, eased, fadeAt, glideAt, glideClock, glidePlan, islandSessionsForTidy, lookingClose, noteSharing, pending, sharingOf, stepClock, tidyDue } from '../../../web/js/network/network-circuit-tidy-pure.ts';
 import { planCity, tidyProjects } from '../../../web/js/network/network-city-plan-pure.ts';
-import { layoutProjectRadial } from '../../../web/js/network/network-circuit-layout-pure.js';
+import { layoutProjectRadial } from '../../../web/js/network/network-circuit-layout-pure.ts';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
 
 const session = (i) => ({ id: `s:${i}`, code: `${i}`, chain: `${i}`, launcher: i ? '0' : null, started: i + 1 });

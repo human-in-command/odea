@@ -1,6 +1,6 @@
 
 import { $ } from '../core/core.ts';
-import { arrivalPlan, newIds, outOfFrame } from './network-pure.js';
+import { arrivalPlan, newIds, outOfFrame } from './network-pure.ts';
 import { signalOutsideFrame } from './network-frame.ts';
 import { sceneGraph } from './network-facts.js';
 
