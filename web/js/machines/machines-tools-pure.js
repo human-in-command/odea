@@ -2,7 +2,7 @@
 
 import { tp } from '../i18n/i18n-pure.js';
 import { prevails } from '../plans/plan-metering.js';
-import { quotaGaugeClass } from '../plans/account-quota-pure.js';
+import { quotaLevelTier, worstLevel } from '../plans/account-quota-pure.js';
 
 /**
  * @typedef {{machines?: {machine?: string, state?: string, tools?: string[] | null}[] | null,
@@ -129,9 +129,7 @@ export function toolQuota(accounts, tool, machineName = '') {
   }
   const retainedOnes = order.flatMap((f) => byWindow.get(f) || []);
   if (!retainedOnes.length) retainedOnes.push(qs[0]);
-  /** @param {QuotaWindow} q */
-  const maxPct = Math.max(...retainedOnes.map((q) => Number(q.utilization)));
-  const tier = quotaGaugeClass(maxPct);
+  const tier = quotaLevelTier(worstLevel(retainedOnes.map((q) => q.level)));
   /** @param {unknown} n */
   const fmt = (n) => Math.round(Number(n) * 10) / 10;
   const text = retainedOnes.map((q) => `${windowName[q.window || ''] || q.window} ${fmt(q.utilization)}\u00a0%`).join(' · ');

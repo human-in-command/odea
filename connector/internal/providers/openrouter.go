@@ -220,5 +220,6 @@ func OpenRouterQuotas(body []byte, now time.Time) (*contract.Quotas, error) {
 	y, m, d := now.UTC().Date()
 	reset := time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC).Format(time.RFC3339)
 	return &contract.Quotas{Reliability: contract.Observed,
-		Windows: []contract.Window{{Window: "day", Utilization: u, ResetAt: reset}}}, nil
+		Windows: []contract.Window{{Window: "day", Utilization: u, ResetAt: reset,
+			Used: &r.Data.Free.Used, Limit: &r.Data.Free.Limit}}}, nil
 }

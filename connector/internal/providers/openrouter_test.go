@@ -29,6 +29,13 @@ func TestOpenRouterQuotas(t *testing.T) {
 	if w.Window != "day" || w.Utilization != 25 || w.ResetAt != "2026-11-29T00:00:00Z" {
 		t.Fatalf("%+v", w)
 	}
+	if w.Used == nil || *w.Used != 250 || w.Limit == nil || *w.Limit != 1000 {
+		t.Fatalf("the provider's counts are lost: %+v", w)
+	}
+	zen, err := OpenCodeZenQuotas([]byte(`{"used": 30, "limit": 200}`), time.Now())
+	if err != nil || zen.Windows[0].Used == nil || *zen.Windows[0].Used != 30 || *zen.Windows[0].Limit != 200 {
+		t.Fatal(zen, err)
+	}
 	if _, err := OpenRouterQuotas([]byte(`{"data": {}}`), time.Now()); err == nil {
 		t.Fatal("no allowance read")
 	}

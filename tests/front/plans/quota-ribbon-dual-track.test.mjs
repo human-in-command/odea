@@ -181,6 +181,7 @@ const NOW = '2026-12-13T20:00:00Z';
 const q = (window, utilization, extra = {}) => ({
   window,
   utilization,
+  level: utilization >= 100 ? 'blocked' : utilization >= 85 ? 'warn' : utilization >= 70 ? 'warm' : 'open',
   measured_at: NOW,
   ...extra,
 });
@@ -305,6 +306,7 @@ test('refreshPlans renders unified card with primary gauge, secondary pill, and 
     provider: 'google',
     label: 'Google AI',
     machines: [{ machine: 'desk', tools: ['gemini'], state: 'confirmed' }],
+    availability: { available: true, excluded: false, reason: 'ready' },
     quotas: [
       { scope: 'gemini', window: 'week', utilization: 25, measured_at: freshIso, resets_at: futureReset },
       { scope: 'gemini', window: '5h', utilization: 42, measured_at: freshIso, resets_at: futureReset },

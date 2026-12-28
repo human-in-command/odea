@@ -221,7 +221,7 @@ function appendRibbonCards(track, ordered, nowMs, groups) {
         track.appendChild(renderGroupHead({
           tier,
           label: ribbonTierLabel(tier),
-          summary: ribbonGroupSummary(tItems, nowMs),
+          summary: ribbonGroupSummary(tItems),
           collapsed: foldedGroups.has(tier),
           folded,
           onToggle: tierToggle(tier, tierItemsMap),

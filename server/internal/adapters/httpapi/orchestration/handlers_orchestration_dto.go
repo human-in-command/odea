@@ -304,6 +304,9 @@ func QuotaWindowToJSON(q domain.QuotaWindow) apiv3.QuotaWindow {
 		Source:        q.Source,
 		Reliability:   apiv3.QuotaReliability(q.Reliability),
 		Machine:       httpx.NullableStrPtr(q.Machine),
+		Level:         domain.QuotaLevelOf(domain.QuotaShare(q.WindowName, q.Utilization)),
+		Used:          q.Used,
+		Limit:         q.Limit,
 	}
 }
 

@@ -193,6 +193,9 @@ type QuotaWindow struct {
 	Source        string           `json:"source"`
 	Reliability   QuotaReliability `json:"reliability"`
 	Machine       *string          `json:"machine"`
+	Level         *QuotaLevel      `json:"level,omitempty"`
+	Used          *float64         `json:"used,omitempty"`
+	Limit         *float64         `json:"limit,omitempty"`
 }
 
 // ToolAccountSaved is one saved tool account entry returned by

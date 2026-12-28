@@ -80,6 +80,14 @@ func (s *Service) GetUIModelSelection(ctx context.Context, actor domain.Actor) (
 	}, nil
 }
 
+func (s *Service) OpenSessionsByAccount(ctx context.Context, ownerUserID int64) (map[int64]int, error) {
+	sessions, err := s.stores.Quotas.ListOpenSessionsForArbitration(ctx, ownerUserID)
+	if err != nil {
+		return nil, err
+	}
+	return domain.CountActiveSessionsByAccount(sessions), nil
+}
+
 func (s *Service) modelSelectionSessionCounts(ctx context.Context, ownerUserID int64, installations []domain.Installation, accounts []domain.ToolAccount, now time.Time) (map[string]int, map[string]int) {
 	activeBySub := make(map[string]int)
 	idleBySub := make(map[string]int)

@@ -2,7 +2,7 @@
 import { tp } from '../i18n/i18n-pure.js';
 import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.js';
 import { compactTokens } from './plan-metering-ribbon-pure.js';
-import { DEFAULT_DAILY_REQUEST_LIMIT, normalizeScope, parseIsoTime, quotaOrderValue,
+import { normalizeScope, parseIsoTime, quotaOrderValue,
          quotaRequestCount, windowLengthRank } from './plan-metering-core-pure.js';
 /** @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow */
 /** @typedef {import('./account-quota-pure.js').RibbonEntry} RibbonEntry */
@@ -41,8 +41,8 @@ export function dayCurveHeading(series) {
  * @param {number} [limit]
  * @returns {{points: Array.<{t: number, used: number}>, limit: number, start: number}|null}
  */
-export function dailyRequestSeries(accountIds, hist, nowMs, limit = DEFAULT_DAILY_REQUEST_LIMIT) {
-  if (!hist || nowMs == null || !(limit > 0)) return null;
+export function dailyRequestSeries(accountIds, hist, nowMs, limit) {
+  if (!hist || nowMs == null || limit == null || !(limit > 0)) return null;
   /** @type {Set<number>} */
   const ids = new Set(accountIds || []);
   const day = new Date(nowMs);
@@ -51,7 +51,7 @@ export function dailyRequestSeries(accountIds, hist, nowMs, limit = DEFAULT_DAIL
   const byTime = new Map();
   for (const m of hist.measurements || []) {
     if (!ids.has(m.tool_account_id) || (m.window !== 'jour' && m.window !== 'day')) continue;
-    const req = quotaRequestCount(m, limit);
+    const req = quotaRequestCount({ ...m, limit });
     if (!req) continue;
     const t = parseIsoTime(m.measured_at);
     if (t == null || t < start || t > nowMs) continue;

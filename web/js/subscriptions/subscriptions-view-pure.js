@@ -3,7 +3,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { formatInteger } from '../core/formats-pure.js';
 import { accountArbitrationMode, canonicalAccountName, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.js';
 import { machineReadFailed, quotaUnmeasured } from '../machines/machines-pure.js';
-import { groupByScope, isNoRecentRateLimit, localizeCause, quotaPercent, scopeLabel, shortCause } from '../plans/plan-metering-core-pure.js';
+import { groupByScope, isNoRecentRateLimit, localizeCause, normalizeScope, quotaPercent, scopeLabel, shortCause } from '../plans/plan-metering-core-pure.js';
 import {
   accountLiveUsage,
   compactTokens,
@@ -37,7 +37,8 @@ import { isMultiQuota } from '../plans/subscription-quotas-pure.js';
  * @property {{tokens?: number, sessions?: number, requests?: number}|null} [usage_24h]
  * @property {{tokens?: number, sessions?: number, requests?: number, daily?: number[], requests_measure?: string}|null} [usage_7d]
  * @property {Array<{quota_key: string, state: string, retry_at?: string|null, retry_attempt?: number, retry_reason?: string|null}>|null} [allowances]
- * @property {Array<{scope?: string, window?: string, machine?: string, quota_key?: string, sublimit?: string}>|null} [quotas]
+ * @property {SubscriptionAccount['availability']} [availability]
+ * @property {Array<{scope?: string, window?: string, machine?: string, quota_key?: string, sublimit?: string, level?: ('open'|'warm'|'warn'|'blocked'|null), outdated?: boolean, used?: number|null, limit?: number|null}>|null} [quotas]
  */
 
 /**
@@ -145,7 +146,8 @@ export function mergeQuotaTelemetry(accounts, quotaAccounts) {
       usage_24h: acc.usage_24h ?? src.usage_24h ?? null,
       usage_7d: acc.usage_7d ?? src.usage_7d ?? null,
       allowances: acc.allowances ?? src.allowances ?? null,
-      quotas: withQuotaKeys(acc.quotas, src.quotas),
+      availability: src.availability ?? null,
+      quotas: withQuotaFacts(acc.quotas, src.quotas),
     };
   });
 }
@@ -155,15 +157,15 @@ export function mergeQuotaTelemetry(accounts, quotaAccounts) {
  * @param {QuotaTelemetryAccount['quotas']} sourceWindows
  * @returns {SubscriptionAccount['quotas']}
  */
-function withQuotaKeys(windows, sourceWindows) {
+function withQuotaFacts(windows, sourceWindows) {
   if (!Array.isArray(windows) || !Array.isArray(sourceWindows) || !sourceWindows.length) return windows;
   return windows.map((w) => {
     if (!w) return w;
-    const win = /** @type {typeof w & {quota_key?: string, sublimit?: string}} */ (w);
-    if (win.quota_key != null) return win;
-    const match = sourceWindows.find((x) => x && x.scope === w.scope && x.window === w.window
-      && (x.machine ?? '') === ((/** @type {{machine?: string}} */ (w)).machine ?? ''));
-    return match ? { ...win, quota_key: match.quota_key, sublimit: match.sublimit } : win;
+    const match = sourceWindows.find((x) => x && x.window === w.window
+      && normalizeScope(x.scope) === normalizeScope(w.scope));
+    if (!match) return w;
+    const { quota_key, sublimit, level, outdated, used, limit } = match;
+    return { ...w, quota_key, sublimit, level, outdated, used, limit };
   });
 }
 
@@ -254,7 +256,7 @@ export function accountPrimaryQuota(c, nowMs = Date.now()) {
   const pct = primary && primary.unit !== 'amount' ? quotaPercent(primary) : null;
   // A window whose reset has passed is not a full account: neutral tone, never red.
   const past = !!(primary && primary.resets_at && Number.isFinite(Date.parse(primary.resets_at)) && Date.parse(primary.resets_at) <= nowMs);
-  const tier = past || pct == null ? 'inconnue' : quotaLevelTier(pct);
+  const tier = past || pct == null || primary.outdated ? 'inconnue' : quotaLevelTier(primary.level);
   return {
     primary,
     primaryGroup: part.primaryGroup,
@@ -275,11 +277,15 @@ export function noMeterRestLine(c, nowMs = Date.now()) {
   if (!c || c.suspended === true || isLocalAccount(c)) return null;
   const quotas = Array.isArray(c.quotas) ? c.quotas : [];
   if (!quotas.length || providerHasMeter([c])) return null;
-  const verdict = subscriptionAvailable({ cs: [c] }, nowMs);
+  const verdict = subscriptionAvailable({ cs: [c] });
+  if (verdict.reason === 'absent') return null;
   if (verdict.reason === 'unconnected') {
     return { kind: 'stale', text: tp('forfaits.unconnected_tag') };
   }
-  if (verdict.reason === 'retry') {
+  if (verdict.reason === 'full') {
+    return { kind: 'retry', text: tp('forfaits.state_full') };
+  }
+  if (verdict.reason === 'paused') {
     const live = accountLiveUsage(c, nowMs);
     return { kind: 'retry', text: tp('forfaits.refusing_retry', { duree: live.retry ? live.retry.duree : '' }) };
   }

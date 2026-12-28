@@ -14,7 +14,6 @@ import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '
  */
 
 import {
-  DEFAULT_DAILY_REQUEST_LIMIT,
   normalizeScope,
   parseIsoTime,
   quotaOrderValue,
@@ -226,14 +225,15 @@ export function accountLiveUsage(csOrAccount, nowMs = Date.now()) {
 /**
  * Secondary pools never inflate the group summary (#910).
  * @param {RibbonEntry[]|null|undefined} items
- * @param {number} [nowMs]
  */
-export function ribbonGroupSummary(items, nowMs = Date.now()) {
+export function ribbonGroupSummary(items) {
   /** @type {RibbonEntry[]} */
   const list = Array.isArray(items) ? items : [];
   let measuredCount = 0;
   let pctSum = 0;
   let saturatedCount = 0;
+  let warnCount = 0;
+  let warmCount = 0;
   let unmeasuredActiveCount = 0;
   let unmeasuredRetryCount = 0;
   let tokens24h = 0;
@@ -244,7 +244,7 @@ export function ribbonGroupSummary(items, nowMs = Date.now()) {
   const excluded = [];
   for (const item of list) {
     if (!item) continue;
-    const verdict = subscriptionAvailable(item, nowMs);
+    const verdict = subscriptionAvailable(item);
     if (verdict.excluded) {
       excluded.push({ name: item.name || item.provider || '', reason: verdict.reason });
       continue;
@@ -270,10 +270,11 @@ export function ribbonGroupSummary(items, nowMs = Date.now()) {
     measuredCount += 1;
     const clamped = Math.max(0, Math.min(100, Number(item.longPct)));
     pctSum += clamped;
-    if (clamped >= 100 || item.longState === 'blocked') saturatedCount += 1;
+    if (item.longState === 'blocked') saturatedCount += 1;
+    if (item.longState === 'blocked' || item.longState === 'warn') warnCount += 1;
+    if (item.longState === 'blocked' || item.longState === 'warn' || item.longState === 'warm') warmCount += 1;
   }
   const avgPct = measuredCount > 0 ? Math.round(pctSum / measuredCount) : null;
-  const avg = avgPct ?? 0;
   let tier = 'open';
   if (measuredCount === 0) {
     if (availableCount > 0 || tokens24h > 0 || requests24h > 0) tier = 'open';
@@ -281,9 +282,9 @@ export function ribbonGroupSummary(items, nowMs = Date.now()) {
     else tier = 'stale';
   } else if (saturatedCount === measuredCount) {
     tier = unmeasuredActiveCount > 0 ? 'warn' : 'blocked';
-  } else if (avg >= 85 || saturatedCount > 0) {
+  } else if (saturatedCount > 0 || warnCount === measuredCount) {
     tier = 'warn';
-  } else if (avg >= 70) {
+  } else if (warmCount === measuredCount) {
     tier = 'warm';
   }
   return {

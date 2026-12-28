@@ -15,6 +15,8 @@ import { quotaPercent, scopeLabel } from './plan-metering-core-pure.js';
  * @property {string|null} [resets_at]
  * @property {string} [quota_key]
  * @property {string} [sublimit]
+ * @property {string|null} [level]
+ * @property {boolean} [outdated]
  */
 
 /**
@@ -22,6 +24,7 @@ import { quotaPercent, scopeLabel } from './plan-metering-core-pure.js';
  * @property {string} quota_key
  * @property {string} state
  * @property {number|null} [used_share]
+ * @property {string|null} [level]
  * @property {string|null} [renews_at]
  * @property {string|null} [retry_at]
  * @property {number} [retry_attempt]
@@ -145,7 +148,8 @@ export function quotaRowsOf(c, nowMs = Date.now()) {
       : (primary && primary.unit !== 'amount' ? quotaPercent(/** @type {QuotaWindow} */ (/** @type {unknown} */ (primary))) : null);
     const resetsAt = allowance ? allowance.renews_at ?? null : primary?.resets_at ?? null;
     const past = !!(resetsAt && Date.parse(resetsAt) <= nowMs);
-    const tier = past || pct == null ? 'inconnue' : quotaLevelTier(pct);
+    const tier = past || pct == null || primary?.outdated ? 'inconnue'
+      : quotaLevelTier(allowance ? allowance.level : primary?.level);
     return {
       key,
       name: quotaName(key),

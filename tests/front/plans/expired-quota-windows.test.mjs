@@ -12,9 +12,9 @@ import {
 
 const NOW = Date.parse('2026-12-15T20:00:00Z');
 
-const activeWeek = { scope: '', window: 'week', utilization: 85, measured_at: '2026-12-15T19:30:00Z', resets_at: '2026-12-20T09:00:00Z' };
+const activeWeek = { scope: '', window: 'week', utilization: 85, level: 'warn', measured_at: '2026-12-15T19:30:00Z', resets_at: '2026-12-20T09:00:00Z' };
 // Distinct scope: same-scope pairs would be deduplicated by measureLast before shownWindows filters.
-const expiredWeek = { scope: 'claude-gpt', window: 'week', utilization: 100, measured_at: '2026-12-15T15:00:00Z', resets_at: '2026-12-14T08:47:00Z' };
+const expiredWeek = { scope: 'claude-gpt', window: 'week', utilization: 100, level: 'blocked', measured_at: '2026-12-15T15:00:00Z', resets_at: '2026-12-14T08:47:00Z' };
 const noResetDay = { scope: '', window: 'day', utilization: 40, measured_at: '2026-12-15T19:30:00Z' };
 
 const account = { provider: 'xai', quotas: [activeWeek, expiredWeek, noResetDay] };
@@ -45,13 +45,14 @@ test('levelTier returns stale for an elapsed-reset window', () => {
 });
 
 test('ribbonGroupSummary never counts a stale item towards saturation', () => {
-  const items = [{ longPct: 100, longState: 'stale' }];
+  const availability = { available: true, excluded: false, reason: 'ready' };
+  const items = [{ longPct: 100, longState: 'stale', availability }];
   const s = ribbonGroupSummary(items);
   assert.equal(s.measuredCount, 0);
   assert.equal(s.saturatedCount, 0);
   assert.notEqual(s.tier, 'blocked');
 
-  const mixed = ribbonGroupSummary([{ longPct: 100, longState: 'stale' }, { longPct: 40, longState: 'warm' }]);
+  const mixed = ribbonGroupSummary([{ longPct: 100, longState: 'stale', availability }, { longPct: 40, longState: 'warm', availability }]);
   assert.equal(mixed.measuredCount, 1);
   assert.equal(mixed.saturatedCount, 0);
   assert.notEqual(mixed.tier, 'blocked');

@@ -79,7 +79,7 @@ test('gauges come from the allowances: an expired common window and windows with
   const expiredCommon = win('', '', 'week', 68, { resets_at: '2026-12-20T00:00:00Z' });
   const withExpired = {
     ...GOOGLE,
-    allowances: [allow('gemini', 'nearly_full', { used_share: 11 }), allow('claude-gpt', 'exhausted', { used_share: 100 })],
+    allowances: [allow('gemini', 'nearly_full', { used_share: 11, level: 'open' }), allow('claude-gpt', 'exhausted', { used_share: 100, level: 'blocked' })],
     quotas: [expiredCommon, win('gemini', 'gemini', 'week', 11), win('claude-gpt', 'claude-gpt', 'week', 100)],
   };
   const rows = quotaRowsOf(withExpired, NOW);

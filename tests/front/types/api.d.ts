@@ -78,6 +78,8 @@ export interface QuotaMachine {
 }
 
 export interface QuotaWindow {
+  level?: 'open' | 'warm' | 'warn' | 'blocked' | null;
+  outdated?: boolean;
   scope: string;
   window: string;
   utilization: number | null;

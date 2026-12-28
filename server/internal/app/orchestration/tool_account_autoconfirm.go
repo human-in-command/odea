@@ -50,6 +50,8 @@ func (s *Service) persistToolAccountQuotas(
 			Source:        "connector",
 			Reliability:   rel,
 			Machine:       actor.MachineName,
+			Used:          q.Used,
+			Limit:         q.Limit,
 		})
 		if err != nil {
 			return nil, false, err

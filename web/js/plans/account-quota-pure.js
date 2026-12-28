@@ -35,6 +35,7 @@
  * @property {Array.<import('../../../tests/front/types/api.js').QuotaMachine & {tools?: string[]|null}>} [machines]
  * @property {Array.<{id?: number|null, tool?: string|null, tool_account_id?: number|null, accounts?: Array<{tool_account_id?: number|null, max_slots?: number|null, available_slots?: number|null, status?: string|null, available?: boolean, warm?: boolean}>}>} [installations]
  * @property {Array.<import('../../../tests/front/types/api.js').QuotaWindow & {source?: string|null}>} [quotas]
+ * @property {{available: boolean, excluded: boolean, reason: string, retry_at?: string|null, resets_at?: string|null}|null} [availability]
  * @property {Array<{quota_key: string, state: string, retry_at?: string|null, retry_attempt?: number, retry_reason?: string|null}>|null} [allowances]
  */
 
@@ -81,8 +82,6 @@
  */
 
 import { providerName } from '../core/tools.js';
-
-export const QUOTA_LEVEL_THRESHOLDS = Object.freeze({ orange: 70, darkOrange: 85 });
 
 /** @param {unknown} value @returns {string} */
 export function stableSnapshot(value) {
@@ -209,17 +208,16 @@ export function canonicalAccountName(account, all = []) {
   return name;
 }
 
-/** @param {number|string|null|undefined} value @returns {string} */
-export function quotaLevelTier(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return 'bas';
-  return n >= QUOTA_LEVEL_THRESHOLDS.darkOrange ? 'haut'
-    : n >= QUOTA_LEVEL_THRESHOLDS.orange ? 'moyen' : 'bas';
+const LEVELS = ['open', 'warm', 'warn', 'blocked'];
+
+/** @param {string|null|undefined} level @returns {string} */
+export function quotaLevelTier(level) {
+  return level === 'warn' || level === 'blocked' ? 'haut' : level === 'warm' ? 'moyen' : 'bas';
 }
 
-/** @param {number|string|null|undefined} value @returns {string} */
-export function quotaGaugeClass(value) {
-  return quotaLevelTier(value);
+/** @param {Array<string|null|undefined>} levels @returns {string} the fullest of them */
+export function worstLevel(levels) {
+  return LEVELS[Math.max(0, ...levels.map((l) => LEVELS.indexOf(l || '')))];
 }
 
 export const QUOTA_WINDOW_KEYS = Object.freeze({

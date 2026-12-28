@@ -2979,6 +2979,9 @@ export type Apiv3QuotaEstimateState = 'insufficient_gauge' | 'measured' | 'no_se
 /** Go: odea/shared/apiv3.QuotaForecastVerdict */
 export type Apiv3QuotaForecastVerdict = 'full' | 'holds' | 'likely_holds' | 'likely_runs_out' | 'runs_out' | 'unknown';
 
+/** Go: odea/shared/apiv3.QuotaLevel */
+export type Apiv3QuotaLevel = 'blocked' | 'open' | 'warm' | 'warn';
+
 /** Go: odea/shared/apiv3.QuotaReadCode */
 export type Apiv3QuotaReadCode = 'auth_failed' | 'no_endpoint' | 'no_machine' | 'no_recent_rate_limit' | 'rate_limited' | 'read_failed' | 'unmeasured';
 
@@ -3008,6 +3011,9 @@ export interface Apiv3QuotaWindow {
   source: string;
   reliability: Apiv3QuotaReliability;
   machine: string | null;
+  level?: Apiv3QuotaLevel;
+  used?: number;
+  limit?: number;
 }
 
 /** Go: odea/shared/apiv3.ReactionGroup */
@@ -5709,6 +5715,9 @@ export type DomainAvailabilityActivityState = 'open' | 'released' | 'revoked' | 
 
 /** Go: odea/server/internal/domain.AvailabilityDirection */
 export type DomainAvailabilityDirection = 'both' | 'listen' | 'open';
+
+/** Go: odea/server/internal/domain.AvailabilityReason */
+export type DomainAvailabilityReason = 'busy' | 'full' | 'nearly_full' | 'offline' | 'paused' | 'ready' | 'suspended' | 'unconnected' | 'unmeasured';
 
 /** Go: odea/server/internal/domain.BlockDecisionStatus */
 export type DomainBlockDecisionStatus = 'discarded' | 'kept' | 'to_redo' | 'to_review';
@@ -10449,6 +10458,7 @@ export interface UiQuotaAccountItem {
   retry_reason: string | null;
   usage_24h: UiQuotaUsageSummary;
   usage_7d: UiQuotaUsage7d;
+  availability: UiQuotaAvailability;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaAllowanceItem */
@@ -10470,9 +10480,19 @@ export interface UiQuotaAllowanceItem {
   max_slots?: number;
   measured_at?: string;
   state: DomainAllowanceState;
+  level: Apiv3QuotaLevel | null;
   retry_at: string | null;
   retry_attempt: number;
   retry_reason: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaAvailability */
+export interface UiQuotaAvailability {
+  available: boolean;
+  excluded: boolean;
+  reason: DomainAvailabilityReason;
+  retry_at: string | null;
+  resets_at: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaForecast */
@@ -10556,6 +10576,10 @@ export interface UiQuotaWindowItem {
   machine: string;
   quota_key: string;
   sublimit: string;
+  level: Apiv3QuotaLevel | null;
+  outdated: boolean;
+  used: number | null;
+  limit: number | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotasForecastItem */

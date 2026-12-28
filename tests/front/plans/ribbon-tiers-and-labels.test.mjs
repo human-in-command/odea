@@ -334,7 +334,7 @@ test('Codex rate-limit unavailability code is localized in FR and EN without raw
   const CODE = 'no_recent_rate_limit';
   const codexAccount = {
     provider: 'openai',
-    quotas: [{ window: '5h', utilization: 15, measured_at: minsAgo(90) }],
+    quotas: [{ window: '5h', utilization: 15, measured_at: minsAgo(90), outdated: true }],
     quota_readable: { state: 'no', code: CODE, reason: 'no recent Codex session rate limit reported' },
     machines: [],
   };

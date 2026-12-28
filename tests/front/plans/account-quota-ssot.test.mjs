@@ -5,9 +5,8 @@ import {
   canonicalAccountName,
   filterOrphanAccounts,
   isLocalAccount,
-  quotaGaugeClass,
   quotaLevelTier,
-  QUOTA_LEVEL_THRESHOLDS,
+  worstLevel,
   QUOTA_RELIABILITY_KEYS,
   QUOTA_WINDOW_KEYS,
 } from '../../../web/js/plans/account-quota-pure.js';
@@ -41,10 +40,10 @@ test('orphan filtering treats machine and installation bindings alike', () => {
   assert.deepEqual(filterOrphanAccounts([orphan]), [orphan]);
 });
 
-test('quota tiers use the single 70 and 85 percent thresholds', () => {
-  assert.deepEqual({ ...QUOTA_LEVEL_THRESHOLDS }, { orange: 70, darkOrange: 85 });
-  assert.deepEqual([69.9, 70, 84.9, 85, 100].map(quotaLevelTier), ['bas', 'moyen', 'moyen', 'haut', 'haut']);
-  assert.deepEqual([69.9, 70, 84.9, 85, 100].map(quotaGaugeClass), ['bas', 'moyen', 'moyen', 'haut', 'haut']);
+test('the screens only map the level the server grades to their tones', () => {
+  assert.deepEqual(['open', 'warm', 'warn', 'blocked', null].map(quotaLevelTier), ['bas', 'moyen', 'haut', 'haut', 'bas']);
+  assert.equal(worstLevel(['warm', 'blocked', 'open', null]), 'blocked');
+  assert.equal(worstLevel([]), 'open');
 });
 
 test('all shared window and reliability keys exist in both catalogs', () => {
@@ -56,14 +55,14 @@ test('all shared window and reliability keys exist in both catalogs', () => {
 
 test('a fresh Codex no-recent reading remains current; a stale one degrades', () => {
   const now = Date.parse('2026-10-07T18:40:00Z');
-  const accountAt = (minutes) => ({
+  const accountAt = (minutes, outdated) => ({
     provider: 'openai',
-    quotas: [{ window: '5h', utilization: 15, measured_at: new Date(now - minutes * 60000).toISOString() }],
+    quotas: [{ window: '5h', utilization: 15, measured_at: new Date(now - minutes * 60000).toISOString(), outdated }],
     quota_readable: { state: 'no', code: 'no_recent_rate_limit', reason: 'no recent Codex session rate limit reported' },
     machines: [],
   });
-  assert.equal(blockState([accountAt(5)], now).degrade, false);
-  assert.equal(blockState([accountAt(90)], now).degrade, true);
+  assert.equal(blockState([accountAt(5, false)], now).degrade, false);
+  assert.equal(blockState([accountAt(200, true)], now).degrade, true);
 });
 
 test('multi-account ribbon and filling lookups use account IDs', () => {

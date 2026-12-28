@@ -21,6 +21,8 @@ type AccountQuotaWindow struct {
 	Utilization *float64 `json:"utilization"`
 	ResetsAt    *string  `json:"resets_at"`
 	StartsAt    *string  `json:"starts_at,omitempty"`
+	Used        *float64 `json:"used,omitempty"`
+	Limit       *float64 `json:"limit,omitempty"`
 }
 
 // AccountMissingCodes says by code why an account capability is missing.
@@ -228,6 +230,8 @@ func accountQuotaWindow(f contract.Window) AccountQuotaWindow {
 		Window:   f.Window,
 		ResetsAt: textOrNonePtr(f.ResetAt),
 		StartsAt: textOrNonePtr(f.StartsAt),
+		Used:     f.Used,
+		Limit:    f.Limit,
 	}
 	if !f.ShareUnknown {
 		out.Utilization = &f.Utilization

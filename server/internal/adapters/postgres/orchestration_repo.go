@@ -337,22 +337,24 @@ func (r *OrchestrationRepo) UpsertQuota(ctx context.Context, ownerUserID int64, 
 	err := q.QueryRow(ctx, `
 		INSERT INTO quotas (
 			tool_account_id, scope, window_name, utilization, resets_at,
-			measured_at, source, reliability, machine
+			measured_at, source, reliability, machine, used_count, limit_count
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		ON CONFLICT (tool_account_id, scope, window_name) DO UPDATE
 		SET utilization = EXCLUDED.utilization,
 		    resets_at = EXCLUDED.resets_at,
 		    measured_at = EXCLUDED.measured_at,
 		    source = EXCLUDED.source,
 		    reliability = EXCLUDED.reliability,
-		    machine = EXCLUDED.machine
+		    machine = EXCLUDED.machine,
+		    used_count = EXCLUDED.used_count,
+		    limit_count = EXCLUDED.limit_count
 		RETURNING id, tool_account_id, scope, window_name, utilization,
-		          resets_at, measured_at, source, reliability, machine
+		          resets_at, measured_at, source, reliability, machine, used_count, limit_count
 	`, qw.ToolAccountID, qw.Scope, qw.WindowName, qw.Utilization, qw.ResetsAt,
-		qw.MeasuredAt, source, reliability, nullableText(qw.Machine)).Scan(
+		qw.MeasuredAt, source, reliability, nullableText(qw.Machine), qw.Used, qw.Limit).Scan(
 		&out.ID, &out.ToolAccountID, &out.Scope, &out.WindowName, &out.Utilization,
-		&out.ResetsAt, &out.MeasuredAt, &out.Source, &out.Reliability, &machine,
+		&out.ResetsAt, &out.MeasuredAt, &out.Source, &out.Reliability, &machine, &out.Used, &out.Limit,
 	)
 	if err != nil {
 		return domain.QuotaWindow{}, fmt.Errorf("upsert quota window %s/%s: %w", qw.Scope, qw.WindowName, err)
@@ -381,7 +383,8 @@ func (r *OrchestrationRepo) ListQuotasByOwner(ctx context.Context, ownerUserID i
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT q.id, q.tool_account_id, q.scope, q.window_name, q.utilization,
-		       q.resets_at, q.measured_at, q.source, q.reliability, q.machine
+		       q.resets_at, q.measured_at, q.source, q.reliability, q.machine,
+		       q.used_count, q.limit_count
 		FROM quotas q
 		JOIN tool_accounts ta ON ta.id = q.tool_account_id
 		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL
@@ -401,6 +404,7 @@ func (r *OrchestrationRepo) ListQuotasByOwner(ctx context.Context, ownerUserID i
 		if err := rows.Scan(
 			&qw.ID, &qw.ToolAccountID, &qw.Scope, &qw.WindowName, &qw.Utilization,
 			&qw.ResetsAt, &qw.MeasuredAt, &qw.Source, &qw.Reliability, &machine,
+			&qw.Used, &qw.Limit,
 		); err != nil {
 			return nil, fmt.Errorf("scan quota window: %w", err)
 		}

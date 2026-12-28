@@ -190,7 +190,7 @@ function installFakeDom(fetchHandler) {
 }
 
 test('isRequestQuota and quotaRequestCount detect request-counted quotas generically', () => {
-  const daily = { window: 'day', utilization: 12.4, unit: 'percent' };
+  const daily = { window: 'day', utilization: 12.4, unit: 'percent', limit: 1000 };
   assert.equal(isRequestQuota(daily), true);
   assert.equal(quotaPercent(daily), 12.4);
   assert.deepEqual(quotaRequestCount(daily), { used: 124, limit: 1000 });
@@ -210,6 +210,8 @@ test('isRequestQuota and quotaRequestCount detect request-counted quotas generic
   assert.equal(quotaPercent(standard), 78);
   assert.equal(quotaRequestCount(standard), null);
 
+  assert.equal(quotaRequestCount({ window: 'day', utilization: 12.4, unit: 'percent' }), null);
+
   const amount = { window: 'balance USD', utilization: 12.5, unit: 'amount' };
   assert.equal(isRequestQuota(amount), false);
   assert.equal(quotaPercent(amount), null);
@@ -217,7 +219,7 @@ test('isRequestQuota and quotaRequestCount detect request-counted quotas generic
 });
 
 test('quotaDisplay shows percentage as main figure and raw count as discreet detail (FR & EN)', () => {
-  const reqDaily = { window: 'day', utilization: 12.4, unit: 'percent' };
+  const reqDaily = { window: 'day', utilization: 12.4, unit: 'percent', limit: 1000 };
   const reqSmall = { window: 'month', unit: 'requests', used: 24, limit: 500 };
   const standard = { window: 'week', utilization: 78, unit: 'percent' };
   const amount = { window: 'solde USD', utilization: 12.5, unit: 'amount' };
@@ -274,10 +276,10 @@ test('quotaDisplay shows percentage as main figure and raw count as discreet det
 });
 
 test('visual tiers and window selection treat request-counted quotas like other subscriptions', () => {
-  const low = { window: 'day', unit: 'requests', used: 120, limit: 1000 };
-  const warm = { window: 'day', unit: 'requests', used: 720, limit: 1000 };
-  const warn = { window: 'day', unit: 'requests', used: 880, limit: 1000 };
-  const blocked = { window: 'day', unit: 'requests', used: 1000, limit: 1000 };
+  const low = { window: 'day', unit: 'requests', used: 120, limit: 1000, level: 'open' };
+  const warm = { window: 'day', unit: 'requests', used: 720, limit: 1000, level: 'warm' };
+  const warn = { window: 'day', unit: 'requests', used: 880, limit: 1000, level: 'warn' };
+  const blocked = { window: 'day', unit: 'requests', used: 1000, limit: 1000, level: 'blocked' };
 
   assert.equal(levelTier(low), 'open');
   assert.equal(levelTier(warm), 'warm');
@@ -294,7 +296,7 @@ test('dayCurveHeading leads with percentage and keeps raw count as detail (FR & 
     measurements: [
       { tool_account_id: 7, window: 'day', utilization: 12.4, measured_at: '2026-10-07T13:00:00Z' },
     ],
-  }, now);
+  }, now, 1000);
   assert.ok(series);
 
   try {
@@ -323,7 +325,8 @@ test('plans ribbon and subscriptions screen format request quotas generically vi
     label: 'Daily Pool',
     billing_tier: 'free',
     machines: [{ machine: 'desk', tools: ['opencode'], state: 'confirmed' }],
-    quotas: [{ window: 'day', utilization: 12.4, unit: 'percent', measured_at: nowIso }],
+    availability: { available: true, excluded: false, reason: 'ready' },
+    quotas: [{ window: 'day', utilization: 12.4, unit: 'percent', limit: 1000, measured_at: nowIso }],
     quota_readable: { state: 'yes' },
   };
   const measurements = [

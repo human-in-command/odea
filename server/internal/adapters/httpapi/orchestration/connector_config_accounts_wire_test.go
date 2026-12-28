@@ -135,7 +135,7 @@ func TestConnectorConfigAccountsWireBytes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := `{"tool_accounts":[{"id":42,"provider":"anthropic","label":"Claude","quotas":[{"id":7,"tool_account_id":42,"scope":"all","window":"5h","window_name":"5h","utilization":37.5,"resets_at":"2026-12-20T15:00:00Z","measured_at":"2026-12-20T10:00:00Z","source":"connector","reliability":"official","machine":"sentinel"}],"next_read_at":"2026-12-20T15:00:00Z","error":null}]}`
+		want := `{"tool_accounts":[{"id":42,"provider":"anthropic","label":"Claude","quotas":[{"id":7,"tool_account_id":42,"scope":"all","window":"5h","window_name":"5h","utilization":37.5,"resets_at":"2026-12-20T15:00:00Z","measured_at":"2026-12-20T10:00:00Z","source":"connector","reliability":"official","machine":"sentinel","level":"open"}],"next_read_at":"2026-12-20T15:00:00Z","error":null}]}`
 		if string(got) != want {
 			t.Fatalf("got %s, want %s", got, want)
 		}

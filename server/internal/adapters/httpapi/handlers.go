@@ -412,6 +412,9 @@ func (rt *Router) uiDeps() uihttp.Deps {
 	if rt.messagingHandler != nil {
 		d.ComputeThreadsWorkingState = rt.messagingHandler.ComputeThreadsWorkingState
 	}
+	if rt.deps.Orchestration != nil {
+		d.OpenSessionsByAccount = rt.deps.Orchestration.OpenSessionsByAccount
+	}
 	if rt.deps.Sessions != nil {
 		d.ListSessionTakeovers = rt.deps.Sessions.ListSessionTakeoversByCode
 		d.GetPlanTokenTotals = func(ctx context.Context, ownerUserID int64, now time.Time) ([]httpx.PlanTokenTotal, time.Time, error) {

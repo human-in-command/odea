@@ -10,8 +10,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Orchestration domain: tool accounts, installations, quota windows, actions,
-// handoffs and the arbiter types, plus spawn naming and instructions.
+// Orchestration domain: accounts, installations, quotas, actions, handoffs, arbiter, spawn naming.
 
 // ActionState enumerates durable connector action lifecycle states.
 const (
@@ -113,6 +112,8 @@ type QuotaWindow struct {
 	MeasuredAt    time.Time
 	Source        string
 	Reliability   string
+	Used          *float64
+	Limit         *float64
 	Machine       string
 	// Unattributed: the write concerns a refusal that may be another account's (see
 	// PossibleRefusalAccounts), so it leaves no line in the account's quota history.

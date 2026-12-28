@@ -21,6 +21,8 @@ type ConnectorToolAccountQuotaInput struct {
 	ResetsAt    *time.Time
 	// StartsAt: the start of the running period, when the source says it.
 	StartsAt *time.Time
+	Used     *float64
+	Limit    *float64
 }
 
 type ConnectorToolAccountInput struct {

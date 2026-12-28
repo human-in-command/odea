@@ -155,6 +155,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(apiv3.AllLaunchConsentKinds()),
 		}},
 		{property: "level", minEnums: 6, closedUniverse: true, lists: []map[string]bool{
+			valuesOf(apiv3.AllQuotaLevels()),
 			valuesOf(domain.AllCapabilityLevels()),
 			valuesOf(domain.AllCognitiveLevels()),
 			valuesOf(append(domain.AllCognitiveLevels(), "")),

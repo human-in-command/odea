@@ -21347,6 +21347,20 @@ components:
               maxLength: 40
             - type: 'null'
           title: Scope
+        used:
+          anyOf:
+            - type: number
+              maximum: 1000000000000.0
+              minimum: 0.0
+            - type: 'null'
+          title: Used
+        limit:
+          anyOf:
+            - type: number
+              maximum: 1000000000000.0
+              minimum: 0.0
+            - type: 'null'
+          title: Limit
       additionalProperties: false
       type: object
       required:
@@ -29963,6 +29977,15 @@ components:
       properties:
         id:
           type: integer
+        level:
+          type: string
+          enum:
+            - blocked
+            - open
+            - warm
+            - warn
+        limit:
+          type: number
         machine:
           type:
             - string
@@ -29985,6 +30008,8 @@ components:
           type: string
         tool_account_id:
           type: integer
+        used:
+          type: number
         utilization:
           type:
             - number
@@ -50401,6 +50426,7 @@ components:
       required:
         - allowances
         - auto_pick
+        - availability
         - billing_tier
         - billing_tier_override
         - billing_tier_override_at
@@ -50436,6 +50462,8 @@ components:
             $ref: '#/components/schemas/UiQuotaAllowanceItem'
         auto_pick:
           type: boolean
+        availability:
+          $ref: '#/components/schemas/UiQuotaAvailability'
         billing_tier:
           type: string
           enum:
@@ -50541,6 +50569,7 @@ components:
       type: object
       required:
         - kind
+        - level
         - measure_known
         - measure_origin
         - payer
@@ -50564,6 +50593,16 @@ components:
             - credit
             - plan
             - slots
+        level:
+          type:
+            - string
+            - 'null'
+          enum:
+            - blocked
+            - open
+            - warm
+            - warn
+            - null
         max_slots:
           type: integer
         measure_known:
@@ -50615,6 +50654,39 @@ components:
             - tokens
         window:
           type: string
+    UiQuotaAvailability:
+      type: object
+      required:
+        - available
+        - excluded
+        - reason
+        - resets_at
+        - retry_at
+      properties:
+        available:
+          type: boolean
+        excluded:
+          type: boolean
+        reason:
+          type: string
+          enum:
+            - busy
+            - full
+            - nearly_full
+            - offline
+            - paused
+            - ready
+            - suspended
+            - unconnected
+            - unmeasured
+        resets_at:
+          type:
+            - string
+            - 'null'
+        retry_at:
+          type:
+            - string
+            - 'null'
     UiQuotaForecast:
       description: quotaForecast is the typed forecast object (null when history is too short).
       type: object
@@ -50841,9 +50913,12 @@ components:
       description: quotaWindowItem is one quota window row of an account.
       type: object
       required:
+        - level
+        - limit
         - machine
         - measured_at
         - official
+        - outdated
         - quota_key
         - reliability
         - resets_at
@@ -50851,14 +50926,31 @@ components:
         - source
         - sublimit
         - unit
+        - used
         - utilization
         - window
       properties:
+        level:
+          type:
+            - string
+            - 'null'
+          enum:
+            - blocked
+            - open
+            - warm
+            - warn
+            - null
+        limit:
+          type:
+            - number
+            - 'null'
         machine:
           type: string
         measured_at:
           type: string
         official:
+          type: boolean
+        outdated:
           type: boolean
         quota_key:
           description: The independent quota the window measures, empty when the subscription has one or the window counts in all.
@@ -50885,6 +50977,10 @@ components:
           enum:
             - amount
             - percent
+        used:
+          type:
+            - number
+            - 'null'
         utilization:
           type:
             - number

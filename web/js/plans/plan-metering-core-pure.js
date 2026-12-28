@@ -8,12 +8,8 @@
 
 import { tp } from '../i18n/i18n-pure.js';
 import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.js';
-import { QUOTA_LEVEL_THRESHOLDS } from './account-quota-pure.js';
 
-// Same 60 min staleness threshold as the server.
-export const STALE_S = 60 * 60;
 const FEN_ORDER = ['5h', 'week'];
-export const DEFAULT_DAILY_REQUEST_LIMIT = 1000;
 
 /** @type {Record<string, number>} */
 const WINDOW_LENGTH_RANK = { '5h': 1, jour: 2, day: 2, week: 3, semaine: 3, cycle: 4, month: 4 };
@@ -142,14 +138,11 @@ export function quotaPercent(q) {
   return null;
 }
 
-/** @param {QuotaWindow|null} q @param {number} [defaultLimit] @returns {{used: number, limit: number}|null} */
-export function quotaRequestCount(q, defaultLimit = DEFAULT_DAILY_REQUEST_LIMIT) {
+/** @param {QuotaWindow|null} q @returns {{used: number, limit: number}|null} */
+export function quotaRequestCount(q) {
   if (!q || !isRequestQuota(q)) return null;
-  const explicitLimit = q.limit != null && Number.isFinite(Number(q.limit)) && Number(q.limit) > 0
-    ? Number(q.limit) : null;
-  const w = String(q.window || '').trim().toLowerCase();
-  const limit = explicitLimit ?? ((w === 'day' || w === 'jour') && defaultLimit > 0 ? defaultLimit : null);
-  if (limit == null) return null;
+  const limit = Number(q.limit);
+  if (q.limit == null || !Number.isFinite(limit) || limit <= 0) return null;
   if (q.used != null && Number.isFinite(Number(q.used))) {
     return { used: Math.max(0, Math.round(Number(q.used))), limit };
   }
@@ -159,15 +152,15 @@ export function quotaRequestCount(q, defaultLimit = DEFAULT_DAILY_REQUEST_LIMIT)
   return { used, limit };
 }
 
-/** @param {QuotaWindow|null} q @param {{style?: string, defaultLimit?: number}} [opts] @returns {{main: string, count: string|null, detail: string|null, pct: number|null}} */
-export function quotaDisplay(q, { style = 'compact', defaultLimit = DEFAULT_DAILY_REQUEST_LIMIT } = {}) {
+/** @param {QuotaWindow|null} q @param {{style?: string}} [opts] @returns {{main: string, count: string|null, detail: string|null, pct: number|null}} */
+export function quotaDisplay(q, { style = 'compact' } = {}) {
   if (!q) return { main: '—', count: null, detail: null, pct: null };
   if (q.unit === 'amount') {
     const v = Number(q.utilization);
     return { main: Number.isFinite(v) ? formatDecimal(v, 1) : '—', count: null, detail: null, pct: null };
   }
   const pct = quotaPercent(q);
-  const req = quotaRequestCount(q, defaultLimit);
+  const req = quotaRequestCount(q);
   const count = req ? `${formatInteger(req.used)} / ${formatInteger(req.limit)}` : null;
   const detail = count ? tp('forfaits.requests_count_detail', { count }) : null;
   if (pct == null) return { main: '—', count, detail, pct: null };
@@ -274,7 +267,7 @@ export function blockState(cs, now) {
   if (!fresh) return { ageS: null, stale: false, causeCode: null, cause: null, causeDetail: null, quotaUnreadable: false, degrade: false, lastObserved: false };
   const t = parseIsoTime(fresh.measured_at);
   const ageS = t == null ? null : (now - t) / 1000;
-  const stale = ageS != null && ageS > STALE_S;
+  const stale = fresh.outdated === true;
   const carrier = cs.find((c) => (c.quotas || []).includes(fresh));
   const causeCode = carrier ? accountCause(carrier, stale) : null;
   const qr = carrier && carrier.quota_readable;
@@ -289,24 +282,12 @@ export function blockState(cs, now) {
     lastObserved: noRecent };
 }
 
-export const LEVEL_THRESHOLDS = QUOTA_LEVEL_THRESHOLDS;
-
-/** @param {number|null} pct @param {boolean} [stale] @param {{darkOrange: number, orange: number}} [threshold] @returns {string} */
-export function quotaTier(pct, stale = false, threshold = LEVEL_THRESHOLDS) {
-  if (stale) return 'stale';
-  if (pct == null || !Number.isFinite(pct)) return 'open';
-  if (pct >= 100) return 'blocked';
-  if (pct >= threshold.darkOrange) return 'warn';
-  if (pct >= threshold.orange) return 'warm';
-  return 'open';
-}
-
 /** @param {QuotaWindow|null} q @param {boolean} [stale] @param {number|null} [nowMs] @returns {string} */
 export function levelTier(q, stale = false, nowMs = null) {
   if (nowMs != null && isQuotaWindowReset(q, nowMs)) return 'stale';
-  if (stale) return 'stale';
+  if (stale || (q && q.outdated)) return 'stale';
   if (!q || q.unit === 'amount') return 'open';
-  return quotaTier(quotaPercent(q), false);
+  return q.level || 'open';
 }
 
 /** @param {QuotaWindow|null} shortWin @param {boolean} [stale] @returns {boolean} */

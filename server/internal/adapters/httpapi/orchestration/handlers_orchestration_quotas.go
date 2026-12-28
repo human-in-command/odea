@@ -387,6 +387,8 @@ type quotaWindowBody struct {
 	Utilization *float64 `json:"utilization" api:"required,nonnull,max=1000000000.0,min=0.0"`
 	ResetsAt    string   `json:"resets_at" api:"null,max=40"`
 	StartsAt    string   `json:"starts_at" api:"hidden"`
+	Used        *float64 `json:"used" api:"null,max=1000000000000.0,min=0.0"`
+	Limit       *float64 `json:"limit" api:"null,max=1000000000000.0,min=0.0"`
 }
 
 type connectorToolAccountBody struct {
@@ -461,6 +463,7 @@ func decodeConnectorToolAccount(ta connectorToolAccountBody) (orchestrationapp.C
 		}
 		qs = append(qs, orchestrationapp.ConnectorToolAccountQuotaInput{
 			Scope: q.Scope, Window: win, Utilization: q.Utilization, ResetsAt: resetsAt, StartsAt: startsAt,
+			Used: q.Used, Limit: q.Limit,
 		})
 	}
 	item.Quotas = qs

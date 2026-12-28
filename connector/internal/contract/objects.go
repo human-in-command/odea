@@ -205,6 +205,8 @@ type Window struct {
 	StartsAt string
 	// ShareUnknown: the source gives no share used; Utilization means nothing.
 	ShareUnknown bool
+	Used         *float64
+	Limit        *float64
 }
 
 // Quotas: figures only.

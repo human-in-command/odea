@@ -26,6 +26,9 @@ import {
 } from '../../../web/js/subscriptions/subscriptions-view-pure.js';
 import { DICT, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.js';
 
+const ready = { available: true, excluded: false, reason: 'ready' };
+const full = { available: false, excluded: false, reason: 'full' };
+
 function memoryStorage() {
   const map = new Map();
   return {
@@ -87,6 +90,7 @@ test('accountLiveUsage and ribbonGroupSummary aggregate telemetry with graceful 
     longState: state,
     cs: [{
       id,
+      availability: state === 'blocked' ? full : ready,
       provider: 'anthropic',
       machines: [{ machine: 'm', tools: [], state: 'confirmed' }],
       quotas: [{ scope: '', window: 'week', utilization: pct,
@@ -97,7 +101,7 @@ test('accountLiveUsage and ribbonGroupSummary aggregate telemetry with graceful 
     measuredItem(1, 0, 'open'),
     measuredItem(2, 59, 'open'),
     measuredItem(3, 100, 'blocked'),
-    { unmeasured: true, usage24h: { tokens: 308000000, requests: 32 } },
+    { unmeasured: true, usage24h: { tokens: 308000000, requests: 32 }, availability: ready },
   ], now);
   assert.equal(summary.total, 4);
   assert.equal(summary.availableCount, 3);
@@ -109,10 +113,10 @@ test('accountLiveUsage and ribbonGroupSummary aggregate telemetry with graceful 
   assert.equal(summary.tier, 'warn');
 
   const allFullWithActive = ribbonGroupSummary([
-    { longPct: 100, longState: 'blocked' },
-    { longPct: 100, longState: 'blocked' },
-    { longPct: 100, longState: 'blocked' },
-    { unmeasured: true, usage24h: { tokens: 203000000, requests: 1695 } },
+    { longPct: 100, longState: 'blocked', availability: full },
+    { longPct: 100, longState: 'blocked', availability: full },
+    { longPct: 100, longState: 'blocked', availability: full },
+    { unmeasured: true, usage24h: { tokens: 203000000, requests: 1695 }, availability: ready },
   ]);
   assert.equal(allFullWithActive.measuredCount, 3);
   assert.equal(allFullWithActive.saturatedCount, 3);
@@ -120,14 +124,14 @@ test('accountLiveUsage and ribbonGroupSummary aggregate telemetry with graceful 
   assert.equal(allFullWithActive.tier, 'warn');
 
   for (const inactiveUnmeasured of [
-    { unmeasured: true, retry: { active: true, minutes: 12 } },
-    { unmeasured: true, manualOnly: true },
-    { unmeasured: true, suspended: true },
+    { unmeasured: true, retry: { active: true, minutes: 12 }, availability: ready },
+    { unmeasured: true, manualOnly: true, availability: ready },
+    { unmeasured: true, suspended: true, availability: { available: false, excluded: true, reason: 'suspended' } },
   ]) {
     const blocked = ribbonGroupSummary([
-      { longPct: 100, longState: 'blocked' },
-      { longPct: 100, longState: 'blocked' },
-      { longPct: 100, longState: 'blocked' },
+      { longPct: 100, longState: 'blocked', availability: full },
+      { longPct: 100, longState: 'blocked', availability: full },
+      { longPct: 100, longState: 'blocked', availability: full },
       inactiveUnmeasured,
     ]);
     assert.equal(blocked.unmeasuredActiveCount, 0);
@@ -165,10 +169,10 @@ test('isUnmeasuredConnected and bareUnmeasuredEntry exclude synthetic unconnecte
   ]), false);
 
   const mixed = ribbonGroupSummary([
-    { longPct: 100, longState: 'blocked' },
-    { longPct: 100, longState: 'blocked' },
-    { longPct: 100, longState: 'blocked' },
-    { unmeasured: true, usage24h: { tokens: 203000000, requests: 1695 } },
+    { longPct: 100, longState: 'blocked', availability: full },
+    { longPct: 100, longState: 'blocked', availability: full },
+    { longPct: 100, longState: 'blocked', availability: full },
+    { unmeasured: true, usage24h: { tokens: 203000000, requests: 1695 }, availability: ready },
     synthEntry,
   ]);
   assert.equal(mixed.saturatedCount, 3);
@@ -176,9 +180,9 @@ test('isUnmeasuredConnected and bareUnmeasuredEntry exclude synthetic unconnecte
   assert.equal(mixed.tier, 'warn');
 
   const allBlocked = ribbonGroupSummary([
-    { longPct: 100, longState: 'blocked' },
-    { longPct: 100, longState: 'blocked' },
-    { longPct: 100, longState: 'blocked' },
+    { longPct: 100, longState: 'blocked', availability: full },
+    { longPct: 100, longState: 'blocked', availability: full },
+    { longPct: 100, longState: 'blocked', availability: full },
     synthEntry,
   ]);
   assert.equal(allBlocked.unmeasuredActiveCount, 0);

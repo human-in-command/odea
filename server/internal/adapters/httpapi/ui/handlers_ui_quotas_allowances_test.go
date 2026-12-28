@@ -27,7 +27,7 @@ func TestUIQuotasAllowancesReflectBillingTierOverride(t *testing.T) {
 		provider:            row.Provider,
 		billingTierOverride: row.BillingTierOverride,
 	}
-	out := handler.assembleQuotaAccounts(t.Context(), 1, now, []quotaAccount{acc}, nil, nil, httpx.OwnerAccountUsageSummary{}, nil)
+	out := handler.assembleQuotaAccounts(t.Context(), 1, now, []quotaAccount{acc}, nil, nil, httpx.OwnerAccountUsageSummary{}, nil, nil)
 	if len(out) != 1 || len(out[0].Allowances) != 1 {
 		t.Fatalf("assembleQuotaAccounts allowances = %+v, want 1", out)
 	}
@@ -45,7 +45,7 @@ func TestUIQuotasLocalAccountShowsItsSlots(t *testing.T) {
 	free, total := 0, 2
 	insts := []domain.Installation{{Accounts: []domain.InstallationAccount{{ToolAccountID: 12, AvailableSlots: &free, MaxSlots: &total}}}}
 
-	out := handler.assembleQuotaAccounts(t.Context(), 1, now, []quotaAccount{acc}, nil, nil, httpx.OwnerAccountUsageSummary{}, insts)
+	out := handler.assembleQuotaAccounts(t.Context(), 1, now, []quotaAccount{acc}, nil, nil, httpx.OwnerAccountUsageSummary{}, insts[0].Accounts, nil)
 
 	got := out[0].Allowances
 	if len(got) != 1 || got[0].MaxSlots == nil || *got[0].MaxSlots != 2 || got[0].State != domain.AllowanceStateExhausted {

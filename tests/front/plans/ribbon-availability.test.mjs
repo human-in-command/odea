@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  fullReset,
   providerHasMeter,
   subscriptionAvailable,
 } from '../../../web/js/plans/subscription-availability-pure.js';
@@ -193,6 +194,11 @@ const STALE = '2026-12-16T10:00:00Z';
 const WEEK_RESET = '2026-12-23T09:00:00Z';
 const PAST_RESET = '2026-12-15T09:00:00Z';
 
+const verdict = (reason, extra = {}) => ({
+  available: ['ready', 'unmeasured', 'nearly_full'].includes(reason),
+  excluded: ['suspended', 'offline', 'unconnected'].includes(reason),
+  reason, retry_at: null, resets_at: null, ...extra,
+});
 const acct = (provider, extra = {}) => ({
   id: 1, provider, label: provider,
   machines: [{ machine: 'desk', tools: [], state: 'confirmed' }],
@@ -220,126 +226,51 @@ test('providerHasMeter: a row read from the meter counts, a row written after a 
   assert.equal(providerHasMeter(null), false);
 });
 
-test('subscriptionAvailable: a full main-scope window still running is not available, an ended one is', () => {
-  const fullRunning = acct('anthropic', { quotas: [quota({ utilization: 100 })] });
-  const v = subscriptionAvailable({ cs: [fullRunning] }, NOW);
-  assert.equal(v.available, false);
-  assert.equal(v.excluded, false);
-  assert.equal(v.reason, 'full');
+test('subscriptionAvailable: the screen reports the server\'s verdict, whatever the windows say', () => {
+  const full = acct('anthropic', { quotas: [quota({ utilization: 10 })], availability: verdict('full') });
+  assert.deepEqual(subscriptionAvailable({ cs: [full] }),
+    { available: false, excluded: false, reason: 'full', noMeter: false });
 
-  const fullEnded = acct('anthropic', { quotas: [quota({ utilization: 100, resets_at: PAST_RESET })] });
-  assert.equal(subscriptionAvailable({ cs: [fullEnded] }, NOW).available, true);
+  const free = acct('anthropic', { quotas: [quota({ utilization: 100 })], availability: verdict('ready') });
+  assert.deepEqual(subscriptionAvailable({ cs: [free] }),
+    { available: true, excluded: false, reason: null, noMeter: false });
 
-  const fullSecondary = acct('anthropic', { quotas: [
-    quota({ utilization: 20 }),
-    { scope: 'opus', window: 'week', utilization: 100, measured_at: FRESH, resets_at: WEEK_RESET },
-  ] });
-  assert.equal(subscriptionAvailable({ cs: [fullSecondary] }, NOW).available, true);
-
-  const fullShort = acct('anthropic', { quotas: [
-    quota({ window: 'week', utilization: 40 }),
-    quota({ window: '5h', utilization: 100 }),
-  ] });
-  assert.equal(subscriptionAvailable({ cs: [fullShort] }, NOW).available, false);
-  const fullShortEnded = acct('anthropic', { quotas: [
-    quota({ window: 'week', utilization: 40 }),
-    quota({ window: '5h', utilization: 100, resets_at: PAST_RESET }),
-  ] });
-  assert.equal(subscriptionAvailable({ cs: [fullShortEnded] }, NOW).available, true);
-
-  const oldFull = acct('anthropic', { quotas: [quota({ utilization: 100, measured_at: STALE })] });
-  assert.equal(subscriptionAvailable({ cs: [oldFull] }, NOW).available, false);
-  assert.equal(subscriptionAvailable({ cs: [oldFull] }, NOW).reason, 'full');
-  const oldFullEnded = acct('anthropic', {
-    quotas: [quota({ utilization: 100, measured_at: STALE, resets_at: PAST_RESET })],
-  });
-  assert.equal(subscriptionAvailable({ cs: [oldFullEnded] }, NOW).available, true);
-  const oldFullNoReset = acct('anthropic', {
-    quotas: [quota({ utilization: 100, measured_at: STALE, resets_at: null })],
-  });
-  assert.equal(subscriptionAvailable({ cs: [oldFullNoReset] }, NOW).available, true);
-  const freshNoReset = acct('anthropic', { quotas: [quota({ utilization: 100, resets_at: null })] });
-  assert.equal(subscriptionAvailable({ cs: [freshNoReset] }, NOW).available, true);
+  assert.equal(subscriptionAvailable({ cs: [acct('opencode', { availability: verdict('unmeasured') })] }).noMeter, true);
+  for (const [reason, available, excluded] of [['nearly_full', true, false], ['paused', false, false],
+    ['busy', false, false], ['offline', false, true], ['suspended', false, true], ['unconnected', false, true]]) {
+    const v = subscriptionAvailable({ cs: [acct('xai', { availability: verdict(reason) })] });
+    assert.deepEqual([v.reason, v.available, v.excluded], [reason, available, excluded]);
+  }
 });
 
-test('subscriptionAvailable: a running retry pause is not available, an ended one is', () => {
-  const running = acct('xai', { retry_at: '2026-12-16T12:40:00Z' });
-  const v = subscriptionAvailable({ cs: [running] }, NOW);
-  assert.equal(v.available, false);
-  assert.equal(v.excluded, false);
-  assert.equal(v.reason, 'retry');
-  assert.equal(v.retryUntil, Date.parse('2026-12-16T12:40:00Z'));
-
-  const ended = acct('xai', { retry_at: '2026-12-16T11:30:00Z' });
-  assert.equal(subscriptionAvailable({ cs: [ended] }, NOW).available, true);
-});
-
-test('subscriptionAvailable: a provider without a meter is available, or in its backoff', () => {
-  const refused = acct('opencode', { quotas: [quota({ utilization: 100, source: 'out_of_credit' })] });
-  const v = subscriptionAvailable({ cs: [refused] }, NOW);
-  assert.equal(v.available, true);
-  assert.equal(v.noMeter, true);
-
-  const pausing = acct('opencode', {
-    quotas: [quota({ utilization: 100, source: 'out_of_credit' })],
-    retry_at: '2026-12-16T12:40:00Z',
-  });
-  const vp = subscriptionAvailable({ cs: [pausing] }, NOW);
-  assert.equal(vp.available, false);
-  assert.equal(vp.excluded, false);
-  assert.equal(vp.reason, 'retry');
-});
-
-test('subscriptionAvailable: suspended and unconnected accounts are out of both numbers', () => {
-  const suspended = acct('anthropic', { suspended: true, quotas: [quota()] });
-  const vs = subscriptionAvailable({ cs: [suspended] }, NOW);
-  assert.equal(vs.available, false);
-  assert.equal(vs.excluded, true);
-  assert.equal(vs.reason, 'suspended');
-
-  const synth = acct('mistral', { machines: [] });
-  const vu = subscriptionAvailable({ cs: [synth] }, NOW);
-  assert.equal(vu.available, false);
-  assert.equal(vu.excluded, true);
-  assert.equal(vu.reason, 'unconnected');
+test('subscriptionAvailable: an account the quota answer does not judge is not claimed available', () => {
+  const v = subscriptionAvailable({ cs: [acct('xai', { quotas: [quota()] })] });
+  assert.deepEqual([v.available, v.excluded, v.reason], [false, true, 'absent']);
 });
 
 test('subscriptionAvailable: one available account is enough for a provider carrying several', () => {
-  const full = acct('xai', { id: 1, quotas: [quota({ utilization: 100 })] });
-  const fresh = acct('xai', { id: 2, quotas: [quota({ utilization: 10 })] });
-  assert.equal(subscriptionAvailable({ cs: [full, fresh] }, NOW).available, true);
+  const full = acct('xai', { id: 1, availability: verdict('full') });
+  const nearly = acct('xai', { id: 2, availability: verdict('nearly_full') });
+  const fresh = acct('xai', { id: 3, availability: verdict('ready') });
+  assert.equal(subscriptionAvailable({ cs: [full, nearly] }).reason, 'nearly_full');
+  assert.equal(subscriptionAvailable({ cs: [full, nearly, fresh] }).reason, null);
 });
 
 test('subscriptionAvailable: one suspended account never hides a full or paused sibling', () => {
-  const suspended = acct('xai', { id: 1, suspended: true });
-  const full = acct('xai', { id: 2, quotas: [quota({ utilization: 100 })] });
-  const v = subscriptionAvailable({ cs: [suspended, full] }, NOW);
-  assert.equal(v.available, false);
-  assert.equal(v.excluded, false);
-  assert.equal(v.reason, 'full');
+  const suspended = acct('xai', { id: 1, availability: verdict('suspended') });
+  const full = acct('xai', { id: 2, availability: verdict('full') });
+  const v = subscriptionAvailable({ cs: [suspended, full] });
+  assert.deepEqual([v.available, v.excluded, v.reason], [false, false, 'full']);
 
-  const offline = mkLocal({ status: 'offline', available: false, available_slots: 0, max_slots: 1 });
-  const allOut = subscriptionAvailable({
-    cs: [acct('xai', { id: 1, suspended: true }), offline],
-  }, NOW);
-  assert.equal(allOut.available, false);
-  assert.equal(allOut.excluded, true);
+  const allOut = subscriptionAvailable({ cs: [suspended, acct('xai', { availability: verdict('offline') })] });
+  assert.deepEqual([allOut.available, allOut.excluded], [false, true]);
 });
 
-test('subscriptionAvailable: a local provider answers by its live state, only offline excluded', () => {
-  const ready = mkLocal({ available: true, status: 'ready', warm: true, max_slots: 4, available_slots: 3 });
-  const cold = mkLocal({ available: true, status: 'ready', warm: false, max_slots: 2, available_slots: 2 });
-  const busy = mkLocal({ available: true, status: 'busy', warm: true, max_slots: 4, available_slots: 0 });
-  for (const c of [ready, cold, busy]) {
-    const v = subscriptionAvailable({ cs: [c] }, NOW);
-    assert.equal(v.available, true);
-    assert.equal(v.excluded, false);
-  }
-  const offline = mkLocal({ status: 'offline', available: false, available_slots: 0, max_slots: 1 });
-  const vo = subscriptionAvailable({ cs: [offline] }, NOW);
-  assert.equal(vo.available, false);
-  assert.equal(vo.excluded, true);
-  assert.equal(vo.reason, 'offline');
+test('fullReset: the first reset among the full accounts, none when the server gives none', () => {
+  const late = acct('xai', { availability: verdict('full', { resets_at: WEEK_RESET }) });
+  const soon = acct('xai', { availability: verdict('full', { resets_at: '2026-12-17T09:00:00Z' }) });
+  assert.equal(fullReset([late, soon]), '2026-12-17T09:00:00Z');
+  assert.equal(fullReset([acct('xai', { availability: verdict('ready') })]), null);
 });
 
 test('bareUnmeasuredEntry: a provider refused out of credit gets the sober entry, not a guessed gauge', () => {
@@ -352,13 +283,13 @@ test('bareUnmeasuredEntry: a provider refused out of credit gets the sober entry
 
 test('ribbonGroupSummary: the group counts available providers and names the excluded ones', () => {
   const items = [
-    { name: 'Claude', cs: [acct('anthropic', { quotas: [quota()] })] },
-    { name: 'Grok', cs: [acct('xai', { quotas: [quota({ utilization: 100 })] })] },
-    { name: 'Zen', cs: [acct('opencode', { quotas: [quota({ utilization: 100, source: 'out_of_credit' })] })] },
-    { name: 'Mistral', cs: [acct('mistral', { machines: [] })] },
-    { name: 'GLM', cs: [acct('zai', { suspended: true })] },
+    { name: 'Claude', cs: [acct('anthropic', { quotas: [quota()], availability: verdict('ready') })] },
+    { name: 'Grok', cs: [acct('xai', { availability: verdict('full') })] },
+    { name: 'Zen', cs: [acct('opencode', { availability: verdict('unmeasured') })] },
+    { name: 'Mistral', cs: [acct('mistral', { availability: verdict('unconnected') })] },
+    { name: 'GLM', cs: [acct('zai', { availability: verdict('suspended') })] },
   ];
-  const s = ribbonGroupSummary(items, NOW);
+  const s = ribbonGroupSummary(items);
   assert.equal(s.total, 3);
   assert.equal(s.availableCount, 2);
   assert.deepEqual(s.excluded, [
@@ -369,9 +300,9 @@ test('ribbonGroupSummary: the group counts available providers and names the exc
 
 test('ribbonGroupSummary: the local group says how many are available, an offline one excluded', () => {
   const s = ribbonGroupSummary([
-    { name: 'Ollama', cs: [mkLocal({ available: true, status: 'ready', warm: true, max_slots: 4, available_slots: 3 })] },
-    { name: 'vLLM', cs: [mkLocal({ status: 'offline', available: false, available_slots: 0, max_slots: 1 })] },
-  ], NOW);
+    { name: 'Ollama', cs: [{ ...mkLocal({ available: true, status: 'ready', warm: true, max_slots: 4, available_slots: 3 }), availability: verdict('ready') }] },
+    { name: 'vLLM', cs: [{ ...mkLocal({ status: 'offline', available: false, available_slots: 0, max_slots: 1 }), availability: verdict('offline') }] },
+  ]);
   assert.equal(s.total, 1);
   assert.equal(s.availableCount, 1);
   assert.deepEqual(s.excluded, [{ name: 'vLLM', reason: 'offline' }]);
@@ -383,12 +314,15 @@ test('noMeterRestLine: the refused card shows its next try, else "Available", ne
   const refused = acct('opencode', {
     quotas: [quota({ utilization: 100, source: 'out_of_credit' })],
     retry_at: '2026-12-16T12:40:00Z',
+    availability: verdict('paused'),
   });
   const line = noMeterRestLine(refused, NOW);
   assert.equal(line.kind, 'retry');
   assert.equal(line.text, 'refuse, nouvel essai dans 40 min');
 
-  const calm = acct('opencode', { quotas: [quota({ utilization: 100, source: 'out_of_credit' })] });
+  const calm = acct('opencode', {
+    quotas: [quota({ utilization: 100, source: 'out_of_credit' })], availability: verdict('unmeasured'),
+  });
   assert.deepEqual(noMeterRestLine(calm, NOW), { kind: 'available', text: 'Disponible' });
 
   assert.equal(noMeterRestLine(acct('anthropic', { quotas: [quota({ source: 'connector' })] }), NOW), null);
@@ -434,9 +368,11 @@ test('ribbon and Subscriptions screen render sober refused entry and N of M avai
     machines: [{ machine: 'desk', tools: ['opencode'], state: 'confirmed' }],
     quotas: [{ scope: '', window: 'week', utilization: 100, source: 'out_of_credit', measured_at: freshIso, resets_at: futureReset }],
     retry_at: retryIso,
+    availability: verdict('paused', { retry_at: retryIso }),
   };
   const freeOk = {
     id: 82,
+    availability: verdict('ready'),
     provider: 'openrouter',
     provider_label: 'OpenRouter',
     label: 'Free Pool',
@@ -446,6 +382,7 @@ test('ribbon and Subscriptions screen render sober refused entry and N of M avai
   };
   const paidOk = {
     id: 83,
+    availability: verdict('ready'),
     provider: 'anthropic',
     provider_label: 'Claude',
     label: 'Claude Pro',

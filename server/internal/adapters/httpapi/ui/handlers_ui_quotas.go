@@ -98,10 +98,11 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 }
 
 // quotaWindowCandidate builds the dedup candidate of one scanned quota row.
-func quotaWindowCandidate(scope, windowName, source, rel string, util *float64, resetsAt *time.Time, measuredAt time.Time, machine *string) (string, quotaDedupEntry) {
-	normScope := strings.ToLower(strings.TrimSpace(scope))
-	normWin := windowName
-	normRel := httpx.NormalizeReliability(rel)
+func quotaWindowCandidate(row uiports.UIQuotaWindowRow, now time.Time) (string, quotaDedupEntry) {
+	util, resetsAt, measuredAt := row.Utilization, row.ResetsAt, row.MeasuredAt
+	normScope := strings.ToLower(strings.TrimSpace(row.Scope))
+	normWin := row.WindowName
+	normRel := httpx.NormalizeReliability(row.Reliability)
 	var uVal float64
 	hasUtil := util != nil
 	if hasUtil {
@@ -119,9 +120,13 @@ func quotaWindowCandidate(scope, windowName, source, rel string, util *float64, 
 			Official:    normRel == "official",
 			ResetsAt:    httpx.NullableTimeStr(resetsAt),
 			MeasuredAt:  measuredAt.UTC().Format(time.RFC3339Nano),
-			Source:      source,
+			Source:      row.Source,
 			Reliability: domain.QuotaReliability(normRel),
-			Machine:     httpx.DerefStrPtr(machine),
+			Machine:     httpx.DerefStrPtr(row.Machine),
+			Level:       domain.QuotaLevelOf(domain.QuotaShare(normWin, util)),
+			Outdated:    domain.QuotaOutdated(measuredAt, now),
+			Used:        row.Used,
+			Limit:       row.Limit,
 		},
 	}
 }
@@ -157,7 +162,7 @@ func (h *Handler) loadQuotaWindows(ctx context.Context, userID int64, now time.T
 		if _, ok := known[q.ToolAccountID]; !ok {
 			continue
 		}
-		dedupKey, candidate := quotaWindowCandidate(q.Scope, q.WindowName, q.Source, q.Reliability, q.Utilization, q.ResetsAt, q.MeasuredAt, q.Machine)
+		dedupKey, candidate := quotaWindowCandidate(q, now)
 		byKey := dedupByAcc[q.ToolAccountID]
 		if byKey == nil {
 			byKey = make(map[string]quotaDedupEntry)
@@ -195,6 +200,7 @@ func quotaAllowanceItems(resolved []domain.SubscriptionAllowance, capsRaw []byte
 		item := quotaAllowanceItem{
 			SubscriptionAllowance: a.ToAPIV3(),
 			State:                 domain.AllowanceStateOf(a, backoff != nil),
+			Level:                 domain.QuotaLevelOf(a.UsedShare),
 		}
 		if backoff != nil {
 			retryAt := backoff.Until.UTC().Format(time.RFC3339Nano)
@@ -207,13 +213,69 @@ func quotaAllowanceItems(resolved []domain.SubscriptionAllowance, capsRaw []byte
 	return out
 }
 
+func accountAvailability(acc quotaAccount, wins []quotaWindowItem, windows []domain.QuotaWindow,
+	slots []domain.InstallationAccount, active int, now time.Time,
+) quotaAvailability {
+	facts := domain.AccountAvailabilityInput{
+		Suspended:   acc.entry.Suspended,
+		Local:       acc.entry.Type == domain.ToolAccountType(domain.AccountTypeLocal) || acc.entry.BillingTier == domain.BillingTierLocal,
+		LocalActive: active,
+		Now:         now,
+	}
+	for _, s := range slots {
+		if s.ToolAccountID == acc.entry.ID {
+			facts.LocalSlots = append(facts.LocalSlots, s)
+		}
+	}
+	for _, machine := range acc.entry.Machines {
+		var code apiv3.QuotaReadCode
+		if machine.ErrorCode != nil {
+			code = *machine.ErrorCode
+		}
+		facts.Connected = facts.Connected || domain.MachineServesAccount(string(machine.State), code)
+	}
+	if pause := domain.ActiveAccountBackoff(acc.capsRaw, domain.PauseKeys(acc.capsRaw), now); pause != nil {
+		facts.PausedUntil = &pause.Until
+	}
+	byWindow := make(map[string]domain.QuotaWindow, len(windows))
+	for _, w := range windows {
+		byWindow[w.Scope+"\x00"+w.WindowName] = w
+	}
+	for _, item := range wins {
+		window := byWindow[item.Scope+"\x00"+item.Window]
+		facts.Windows = append(facts.Windows, domain.AvailabilityWindow{
+			Scope:      item.Scope,
+			Share:      domain.QuotaShare(item.Window, item.Utilization),
+			ResetsAt:   window.ResetsAt,
+			MeasuredAt: window.MeasuredAt,
+			Source:     item.Source,
+		})
+	}
+	reason, until := domain.AccountAvailability(facts)
+	var retryAt, resetsAt *time.Time
+	switch reason {
+	case domain.AvailabilityPaused:
+		retryAt = until
+	case domain.AvailabilityFull:
+		resetsAt = until
+	}
+	return quotaAvailability{
+		Available: reason.Available(),
+		Excluded:  reason.Excluded(),
+		Reason:    reason,
+		RetryAt:   httpx.NullableTimeStr(retryAt),
+		ResetsAt:  httpx.NullableTimeStr(resetsAt),
+	}
+}
+
 // assembleQuotaAccounts fills windows, readability, marks and usage of each
 // account entry, in the original account order.
 func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now time.Time,
 	accountsIn []quotaAccount,
 	dedupByAcc map[int64]map[string]quotaDedupEntry, dedupOrder map[int64][]string,
-	usageSummary httpx.OwnerAccountUsageSummary, installations []domain.Installation,
+	usageSummary httpx.OwnerAccountUsageSummary, slots []domain.InstallationAccount, active map[int64]int,
 ) []quotaAccountItem {
+	installations := []domain.Installation{{Accounts: slots}}
 	accountMarksMap, _ := h.LoadAccountMarks(ctx, userID)
 	accounts := make([]quotaAccountItem, 0, len(accountsIn))
 	for _, acc := range accountsIn {
@@ -261,6 +323,7 @@ func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 		entry.ZDR = domain.ZDRMark(marks.ZDR.Wire())
 		entry.Supervised = marks.Supervised
 		enrichQuotaAccountEntry(entry, id, acc.provider, acc.capsRaw, usageSummary, now)
+		entry.Availability = accountAvailability(acc, wins, domainWins, slots, active[id], now)
 		accounts = append(accounts, *entry)
 	}
 	return accounts
@@ -296,12 +359,19 @@ func (h *Handler) handleUIQuotas(writer http.ResponseWriter, req *http.Request) 
 		if h.deps.GetOwnerAccountUsageSummary != nil {
 			usageSummary = h.deps.GetOwnerAccountUsageSummary(r.Context(), actor.UserID, now)
 		}
+		var active map[int64]int
+		if h.deps.OpenSessionsByAccount != nil {
+			active, err = h.deps.OpenSessionsByAccount(r.Context(), actor.UserID)
+			if err != nil {
+				httpx.WriteError(w, r, h.deps.Logger, err)
+				return
+			}
+		}
 		var unread []apiv3.UnreadPart
 		if usageSummary.Unreadable {
 			unread = []apiv3.UnreadPart{apiv3.UnreadPartAccountUsage}
 		}
-		accounts := h.assembleQuotaAccounts(r.Context(), actor.UserID, now, accountsIn, dedupByAcc, dedupOrder, usageSummary,
-			[]domain.Installation{{Accounts: slots}})
+		accounts := h.assembleQuotaAccounts(r.Context(), actor.UserID, now, accountsIn, dedupByAcc, dedupOrder, usageSummary, slots, active)
 		httpx.WriteJSON(w, http.StatusOK, quotasResponse{
 			Now:          now.Format(time.RFC3339Nano),
 			ToolAccounts: accounts,

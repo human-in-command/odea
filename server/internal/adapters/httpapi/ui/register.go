@@ -190,6 +190,7 @@ type Deps struct {
 	LoadForYouProjectAlerts          func(ctx context.Context, actor domain.Actor, fallback []uiports.UIProjectAlert) []httpx.ForYouProjectAlertJSON
 	ComputeThreadsWorkingState       func(ctx context.Context, userID int64, threadIDs []int64, includeAllOpen bool) map[int64]httpx.ThreadWorkingState
 	GetOwnerAccountUsageSummary      func(ctx context.Context, ownerUserID int64, now time.Time) httpx.OwnerAccountUsageSummary
+	OpenSessionsByAccount            func(ctx context.Context, ownerUserID int64) (map[int64]int, error)
 	GetPlanTokenTotals               func(ctx context.Context, ownerUserID int64, now time.Time) ([]httpx.PlanTokenTotal, time.Time, error)
 
 	NotifyMachineConfigChanged      func(ctx context.Context, machineID int64)

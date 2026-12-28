@@ -4,7 +4,7 @@ import { REQUEST_HIST_MIN, QUOTA_READ_CODES, normalizeQuotaReadCode, shortCause,
          tokensByProviderFromTotals, weekMarkers, windowSerie,
          PLANS_FOLDED_KEY, readPlansFolded, writePlansFolded, weeklyTokenTotal,
          isBackupProvider, isManualOnlyProvider, levelTier,
-         longestQuota, quotaTier,
+         longestQuota,
          weekCreditBurn, creditCurveSummary, scopeCreditCurves, stackedScopeCurves,
          orderProvidersByImportance } from
   '../../../web/js/plans/plan-metering.js';
@@ -95,7 +95,7 @@ egal('un poste sur deux en erreur : l\'autre mesure',
 egal('aucune erreur', accountCause({ quota_readable: { state: 'yes' }, machines: [{ error: null, error_code: null }] }), null);
 egal('compte nu', accountCause({}), null);
 
-const q = (window, utilization, min) => ({ window, utilization, measured_at: il_y_a(min) });
+const q = (window, utilization, min) => ({ window, utilization, measured_at: il_y_a(min), outdated: min > 180 });
 const cs = [
   { id: 1, quotas: [q('5h', 10, 25), q('week', 87, 25)] },
   { id: 2, quotas: [q('5h', 40, 3)] },
@@ -120,16 +120,16 @@ e = blockState([xaiObserved100], NOW);
 egal('xAI observé 100% avec code unmeasured : quotaUnreadable=true et libellé propre',
   [e.degrade, e.quotaUnreadable, e.causeCode, e.cause],
   [true, true, 'unmeasured', 'non mesuré']);
-const vieux = { ...compte429, quotas: [q('5h', 10, 70), q('week', 87, 70)] };
+const vieux = { ...compte429, quotas: [q('5h', 10, 200), q('week', 87, 200)] };
 e = blockState([vieux], NOW);
-egal('429 à 70 min : périmé + cause', [e.degrade, e.stale, e.cause], [true, true, '429']);
+egal('429 à 200 min : périmé + cause', [e.degrade, e.stale, e.cause], [true, true, '429']);
 const sain = { quotas: [q('5h', 10, 4), q('week', 87, 4)], quota_readable: { state: 'yes' }, machines: [{ error: null, error_code: null }] };
 e = blockState([sain], NOW);
 egal('sain : rien à dire', [e.degrade, e.stale, e.cause], [false, false, null]);
-const perimeSansCause = { quotas: [q('5h', 10, 90)], quota_readable: { state: 'yes' }, machines: [] };
+const perimeSansCause = { quotas: [q('5h', 10, 200)], quota_readable: { state: 'yes' }, machines: [] };
 e = blockState([perimeSansCause], NOW);
 egal('périmé sans cause : l\'âge seul', [e.degrade, e.stale, e.cause], [true, true, null]);
-const differeApres429 = { quotas: [q('week', 70, 85)], quota_readable: { state: 'yes' },
+const differeApres429 = { quotas: [q('week', 70, 200)], quota_readable: { state: 'yes' },
   machines: [{ error_code: 'rate_limited', error: '429', seen_at: il_y_a(3) }, { error: null, error_code: null, seen_at: il_y_a(1) },
            { error_code: 'auth_failed', error: '401', seen_at: il_y_a(3000) }] };
 e = blockState([differeApres429], NOW);
@@ -351,11 +351,6 @@ egal('orderProvidersByImportance : départage sans jetons par utilisation puis n
   tied.map((x) => x.provider),
   ['a', 'c', 'b']);
 
-egal('quotaTier: green below 70, orange from 70, dark orange from 85, red only at 100',
-  [quotaTier(99, true), quotaTier(100, false), quotaTier(99.9, false), quotaTier(85, false),
-   quotaTier(84.9, false), quotaTier(70, false), quotaTier(69.9, false), quotaTier(20, false)],
-  ['stale', 'blocked', 'warn', 'warn', 'warm', 'warm', 'open', 'open']);
-
 const storeMap = new Map();
 const fakeStorage = {
   getItem: (k) => (storeMap.has(k) ? storeMap.get(k) : null),
@@ -376,14 +371,14 @@ egal('writePlansFolded/readPlansFolded persiste la préférence',
 const inDays = (days) => new Date(NOW + days * 86400 * 1000).toISOString();
 const inHours = (hours) => new Date(NOW + hours * 3600 * 1000).toISOString();
 
-egal('levelTier: color from the consumed level alone, whatever the time left',
+egal('levelTier: color from the server level alone, whatever the time left',
   [
-    levelTier({ window: 'week', utilization: 80, resets_at: inDays(1) }),
-    levelTier({ window: 'week', utilization: 80, resets_at: inDays(6) }),
-    levelTier({ window: '5h', utilization: 95, resets_at: inHours(4) }),
-    levelTier({ window: 'week', utilization: 50, resets_at: inDays(6) }),
-    levelTier({ window: 'week', utilization: 100, resets_at: inDays(1) }),
-    levelTier({ window: 'week', utilization: 80, resets_at: inDays(5) }, true),
+    levelTier({ window: 'week', utilization: 80, resets_at: inDays(1), level: 'warm' }),
+    levelTier({ window: 'week', utilization: 80, resets_at: inDays(6), level: 'warm' }),
+    levelTier({ window: '5h', utilization: 95, resets_at: inHours(4), level: 'warn' }),
+    levelTier({ window: 'week', utilization: 50, resets_at: inDays(6), level: 'open' }),
+    levelTier({ window: 'week', utilization: 100, resets_at: inDays(1), level: 'blocked' }),
+    levelTier({ window: 'week', utilization: 80, resets_at: inDays(5), level: 'warm' }, true),
     levelTier({ unit: 'amount', utilization: 12 }),
   ],
   ['warm', 'warm', 'warn', 'open', 'blocked', 'stale', 'open']);

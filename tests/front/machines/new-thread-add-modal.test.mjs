@@ -100,9 +100,9 @@ test('splitSessionsByRepository and sortThreadsByRepository: matching repository
 test('toolQuota: reads the gauge of the account associated with the tool', () => {
   const comptes = [
     { provider: 'anthropic', machines: [{ machine: 'host', state: 'confirmed', tools: ['claude-code'] }],
-      quotas: [{ window: 'week', utilization: 97, measured_at: '2026-11-21T23:00:00Z' }] },
+      quotas: [{ window: 'week', utilization: 97, level: 'warn', measured_at: '2026-11-21T23:00:00Z' }] },
     { provider: 'google', machines: [{ machine: 'host', state: 'detected', tools: ['gemini'] }],
-      quotas: [{ window: 'week', utilization: 14, measured_at: '2026-11-21T23:39:00Z' }] },
+      quotas: [{ window: 'week', utilization: 14, level: 'open', measured_at: '2026-11-21T23:39:00Z' }] },
   ];
   assert.deepEqual(P.toolQuota(comptes, 'claude-code', 'host'), { texte: 'sem. 97\u00a0%', niveau: 'haut' });
   assert.deepEqual(P.toolQuota(comptes, 'gemini', 'host'), { texte: 'sem. 14\u00a0%', niveau: 'bas' });

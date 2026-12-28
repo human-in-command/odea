@@ -26,6 +26,7 @@ test('loadSubscriptions refreshes the header plan ribbon (#2678)', async () => {
             provider: 'anthropic',
             label: 'Claude',
             machines: ['devbox'],
+            availability: { available: true, excluded: false, reason: 'ready' },
             quotas: [{ window: 'week', utilization: 42, resets_at: '2099-01-08T21:00:00Z' }],
           }],
         });

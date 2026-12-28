@@ -44,6 +44,8 @@ type ownerQuotaRow struct {
 	Source        string     `json:"source"`
 	Reliability   string     `json:"reliability"`
 	Machine       string     `json:"machine"`
+	Used          *float64   `json:"used"`
+	Limit         *float64   `json:"limit"`
 }
 
 type ownerInstAccountRow struct {
@@ -128,7 +130,9 @@ const ownerToolAccountColumnsSQL = `
 			'measured_at', q.measured_at,
 			'source', q.source,
 			'reliability', q.reliability,
-			'machine', COALESCE(q.machine, '')
+			'machine', COALESCE(q.machine, ''),
+			'used', q.used_count,
+			'limit', q.limit_count
 		) ORDER BY q.tool_account_id ASC, q.scope ASC, q.window_name ASC)
 		FROM quotas q
 		JOIN tool_accounts ta ON ta.id = q.tool_account_id
@@ -256,6 +260,8 @@ func decodeOwnerQuotas(raw []byte) ([]domain.QuotaWindow, error) {
 			Scope:         row.Scope,
 			WindowName:    row.WindowName,
 			Utilization:   row.Utilization,
+			Used:          row.Used,
+			Limit:         row.Limit,
 			ResetsAt:      utcTimePtr(row.ResetsAt),
 			MeasuredAt:    row.MeasuredAt.UTC(),
 			Source:        row.Source,

@@ -56,7 +56,19 @@ type quotaWindowItem struct {
 	// The independent quota the window measures, empty when the subscription has one or the window counts in all.
 	QuotaKey string `json:"quota_key"`
 	// The model limit inside a quota the window measures, empty for the quota itself.
-	Sublimit string `json:"sublimit"`
+	Sublimit string            `json:"sublimit"`
+	Level    *apiv3.QuotaLevel `json:"level"`
+	Outdated bool              `json:"outdated"`
+	Used     *float64          `json:"used"`
+	Limit    *float64          `json:"limit"`
+}
+
+type quotaAvailability struct {
+	Available bool                      `json:"available"`
+	Excluded  bool                      `json:"excluded"`
+	Reason    domain.AvailabilityReason `json:"reason"`
+	RetryAt   *string                   `json:"retry_at"`
+	ResetsAt  *string                   `json:"resets_at"`
 }
 
 // quotaAllowanceItem is one quota of an account: what it has, where it stands and
@@ -64,6 +76,7 @@ type quotaWindowItem struct {
 type quotaAllowanceItem struct {
 	apiv3.SubscriptionAllowance
 	State        domain.AllowanceState `json:"state"`
+	Level        *apiv3.QuotaLevel     `json:"level"`
 	RetryAt      *string               `json:"retry_at"`
 	RetryAttempt int                   `json:"retry_attempt"`
 	RetryReason  *string               `json:"retry_reason"`
@@ -99,6 +112,7 @@ type quotaAccountItem struct {
 	RetryReason           *string                    `json:"retry_reason"`
 	Usage24h              quotaUsageSummary          `json:"usage_24h"`
 	Usage7d               quotaUsage7d               `json:"usage_7d"`
+	Availability          quotaAvailability          `json:"availability"`
 }
 
 // quotasResponse is the top-level GET /api/v3/ui/quotas payload.

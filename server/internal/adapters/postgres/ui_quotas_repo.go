@@ -70,7 +70,8 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 func (r *UIRepo) ListUIQuotaWindows(ctx context.Context, userID int64) ([]uiports.UIQuotaWindowRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT q.tool_account_id, q.scope, q.window_name, q.utilization,
-		       q.resets_at, q.measured_at, q.source, q.reliability, q.machine
+		       q.resets_at, q.measured_at, q.source, q.reliability, q.machine,
+		       q.used_count, q.limit_count
 		FROM quotas q
 		JOIN tool_accounts ta ON ta.id = q.tool_account_id
 		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL
@@ -87,6 +88,7 @@ func (r *UIRepo) ListUIQuotaWindows(ctx context.Context, userID int64) ([]uiport
 		if err := rows.Scan(
 			&row.ToolAccountID, &row.Scope, &row.WindowName, &row.Utilization,
 			&row.ResetsAt, &row.MeasuredAt, &row.Source, &row.Reliability, &row.Machine,
+			&row.Used, &row.Limit,
 		); err != nil {
 			return nil, fmt.Errorf("scan quota: %w", err)
 		}
@@ -167,12 +169,12 @@ func (r *UIRepo) ListUIQuotaForecastSeries(ctx context.Context, userID int64, si
 
 func (r *UIRepo) ListUIQuotaSlots(ctx context.Context, userID int64) ([]domain.InstallationAccount, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT ia.tool_account_id, ia.max_slots, ia.available_slots, ia.measured_at
+		SELECT ia.tool_account_id, ia.max_slots, ia.available_slots, ia.measured_at,
+		       ia.available, COALESCE(ia.status, '')
 		FROM installation_accounts ia
 		JOIN installations i ON i.id = ia.installation_id
 		JOIN machines m ON m.id = i.machine_id
 		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
-		  AND (ia.max_slots IS NOT NULL OR ia.available_slots IS NOT NULL)
 		ORDER BY ia.measured_at DESC NULLS LAST, ia.installation_id ASC
 	`, userID)
 	if err != nil {
@@ -182,11 +184,12 @@ func (r *UIRepo) ListUIQuotaSlots(ctx context.Context, userID int64) ([]domain.I
 
 	var out []domain.InstallationAccount
 	for rows.Next() {
-		var ia domain.InstallationAccount
-		if err := rows.Scan(&ia.ToolAccountID, &ia.MaxSlots, &ia.AvailableSlots, &ia.MeasuredAt); err != nil {
+		var binding domain.InstallationAccount
+		if err := rows.Scan(&binding.ToolAccountID, &binding.MaxSlots, &binding.AvailableSlots, &binding.MeasuredAt,
+			&binding.Available, &binding.Status); err != nil {
 			return nil, fmt.Errorf("scan quota slots: %w", err)
 		}
-		out = append(out, ia)
+		out = append(out, binding)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate quota slots: %w", err)

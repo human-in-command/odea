@@ -36,6 +36,8 @@ type UIQuotaWindowRow struct {
 	Source        string
 	Reliability   string
 	Machine       *string
+	Used          *float64
+	Limit         *float64
 }
 
 // UIQuotaHistoryRow holds a historical quota reading row for /api/v3/ui/quotas/history.

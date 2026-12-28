@@ -11,7 +11,7 @@ import { shortDueDate } from '../participants/model-selection-pure.js';
 import { formatInteger } from '../core/formats-pure.js';
 import { localAccountStatus } from './subscription-models-pure.js';
 import {
-  mainScopeFullReset,
+  fullReset,
   providerHasMeter,
   subscriptionAvailable,
 } from './subscription-availability-pure.js';
@@ -143,7 +143,7 @@ export function volumeLine(usage, { sessions = false } = {}) {
  */
 export function ribbonCardModel(item, nowMs = Date.now()) {
   const cs = entryAccounts(item);
-  const verdict = subscriptionAvailable(item, nowMs);
+  const verdict = subscriptionAvailable(item);
   let state = 'available';
   let tone = 'open';
   let stateText = tp('forfaits.state_available');
@@ -155,14 +155,17 @@ export function ribbonCardModel(item, nowMs = Date.now()) {
     state = 'unconnected'; tone = 'stale'; stateText = tp('forfaits.unconnected_tag');
   } else if (verdict.reason === 'offline') {
     state = 'offline'; tone = 'stale'; stateText = tp('abonnements.local_offline');
-  } else if (verdict.reason === 'retry') {
+  } else if (verdict.reason === 'paused') {
     state = 'refusing'; tone = 'warn'; stateText = tp('forfaits.state_refusing');
     const retry = item && item.retry && item.retry.active ? item.retry : null;
     whenText = retry ? retry.label ?? null : null;
   } else if (verdict.reason === 'full') {
     state = 'full'; tone = 'blocked'; stateText = tp('forfaits.state_full');
-    whenIso = mainScopeFullReset(cs, nowMs);
+    whenIso = fullReset(cs);
+  } else if (verdict.reason === 'nearly_full') {
+    state = 'nearly_full'; tone = 'warm'; stateText = tp('forfaits.state_nearly_full');
   } else if (item && item.local) {
+    if (verdict.reason === 'busy') state = 'busy';
     tone = item.state || 'open';
     stateText = item.localLabel || tp('forfaits.state_available');
     if ((item.slotsMax ?? 0) > 0 && item.slotsCompact) stateText += ` · ${item.slotsCompact}`;

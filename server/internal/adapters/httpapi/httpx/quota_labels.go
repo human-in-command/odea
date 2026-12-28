@@ -20,8 +20,7 @@ func NormalizeReliability(rel string) string {
 }
 
 func QuotaUnit(window string) string {
-	low := strings.ToLower(strings.TrimSpace(window))
-	if strings.HasPrefix(low, "solde") || strings.HasPrefix(low, "balance") {
+	if domain.IsAmountWindow(window) {
 		return "amount"
 	}
 	return "percent"

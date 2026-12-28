@@ -4,7 +4,6 @@ import {
   mainScope,
   normalizeScope,
   parseIsoTime,
-  STALE_S,
 } from './plan-metering-core-pure.js';
 
 /** @typedef {import('./account-quota-pure.js').SubscriptionAccount} SubscriptionAccount */
@@ -23,8 +22,6 @@ import {
  */
 
 export {
-  STALE_S,
-  DEFAULT_DAILY_REQUEST_LIMIT,
   normalizeScope,
   scopeLabel,
   compareQuotaOrder,
@@ -46,8 +43,6 @@ export {
   quotaPercent,
   quotaRequestCount,
   quotaDisplay,
-  LEVEL_THRESHOLDS,
-  quotaTier,
   levelTier,
   isShortWindowTension,
   windowLengthRank,
@@ -116,8 +111,7 @@ export function shortWindow(cs, now, scope = null) {
     for (const c of cs) for (const q of c.quotas || []) {
       if (filterScope && normalizeScope(q.scope) !== target) continue;
       measured.add(q.window);
-      const t = parseIsoTime(q.measured_at);
-      if (now == null || (t != null && (now - t) / 1000 <= STALE_S)) fresh.add(q.window);
+      if (now == null || !q.outdated) fresh.add(q.window);
     }
   };
   collect(true);
