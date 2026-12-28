@@ -88,10 +88,6 @@ func TestBuildUIForYouJSONPendingRequestParity(t *testing.T) {
 
 	out := rt.ui().BuildUIForYouJSON(context.Background(), domain.Actor{UserID: 1, Kind: "interface"}, data)
 
-	if out.Badge != 4 {
-		t.Fatalf("badge = %v, want 4", out.Badge)
-	}
-
 	qs := out.Questions
 	if len(qs) != 2 {
 		t.Fatalf("questions len = %d, want 2", len(qs))

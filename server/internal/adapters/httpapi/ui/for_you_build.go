@@ -136,18 +136,13 @@ func (h *Handler) loadForYouSections(ctx context.Context, userID int64, now time
 	s.permissions = h.buildForYouPermissions(ctx, userID, raw.OpenPermissions)
 }
 
-// forYouPayload assembles the For You payload: the lists, their badge count,
-// and the resolved references of the questions.
+// forYouPayload assembles the For You payload: the lists and the resolved
+// references of the questions. The badge is computed once after space
+// filtering and unapproved repository loading.
 func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data uiports.UIForYouData, s *forYouSections) ForYouPayloadJSON {
-	badge := len(s.questions) + len(s.decks) + len(s.compactions) + len(s.joinRequests) +
-		len(s.handoffs) + len(s.permissions) + len(s.disconnections) + len(s.alerts) +
-		len(s.newLogins) + len(s.enrollments) + len(s.factorChanges) + len(s.pendingInvites) +
-		len(s.gatewayProposals) + len(s.launchConsents) -
-		// A card about to be answered automatically waits for nobody.
-		h.markAutoDepartures(ctx, s.questions)
+	h.markAutoDepartures(ctx, s.questions)
 	out := ForYouPayloadJSON{
 		AbandonedHandoffs:      s.handoffs,
-		Badge:                  badge,
 		Compactions:            s.compactions,
 		ContextSessions:        s.contextSessions,
 		Decks:                  s.decks,

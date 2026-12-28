@@ -132,12 +132,39 @@ func (h *Handler) handleUIForYou(writer http.ResponseWriter, req *http.Request) 
 		payload.Unread = unread.List()
 		timer.Mark("unapproved_repos")
 		payload.UnapprovedRepositories = unapprovedRepos
-		payload.Badge += len(payload.UnapprovedRepositories)
-		// The work/personal context filter: the other context's items leave the lists and the badge.
+		// The work/personal context filter: the other context's items leave the lists.
 		filterForYouByContext(&payload, contextMode)
+		payload.Badge = domain.ForYouBadge(forYouBadgeCounts(&payload))
 		httpx.WriteJSON(w, http.StatusOK, payload)
 		timer.Mark("write_json")
 	})
+}
+
+func forYouBadgeCounts(payload *ForYouPayloadJSON) domain.ForYouBadgeCounts {
+	autoDeparting := 0
+	for _, q := range payload.Questions {
+		if q.AutoDepartsAt != nil {
+			autoDeparting++
+		}
+	}
+	return domain.ForYouBadgeCounts{
+		Questions:              len(payload.Questions),
+		AutoDepartingQuestions: autoDeparting,
+		Decks:                  len(payload.Decks),
+		Compactions:            len(payload.Compactions),
+		JoinRequests:           len(payload.JoinRequests),
+		AbandonedHandoffs:      len(payload.AbandonedHandoffs),
+		Permissions:            len(payload.Permissions),
+		Disconnections:         len(payload.Disconnections),
+		ProjectAlerts:          len(payload.ProjectAlerts),
+		NewLogins:              len(payload.NewLogins),
+		Enrollments:            len(payload.Enrollments),
+		FactorChanges:          len(payload.FactorChanges),
+		PendingAgentInvites:    len(payload.PendingAgentInvites),
+		GatewayProposals:       len(payload.GatewayProposals),
+		LaunchConsents:         len(payload.LaunchConsents),
+		UnapprovedRepositories: len(payload.UnapprovedRepositories),
+	}
 }
 
 func (h *Handler) handleUIOverview(writer http.ResponseWriter, req *http.Request) {

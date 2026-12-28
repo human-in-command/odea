@@ -374,15 +374,14 @@ func TestCompactionNotesEdgeCases(t *testing.T) {
 func TestFilterForYouByContextUnapprovedRepositories(t *testing.T) {
 	t.Parallel()
 	payload := &ForYouPayloadJSON{
-		Badge: 2,
 		UnapprovedRepositories: []httpx.ForYouUnapprovedRepoJSON{
 			{Name: "work-repo", Spaces: []string{"work"}, AllSpaces: false},
 			{Name: "personal-repo", Spaces: []string{"personal"}, AllSpaces: false},
 		},
 	}
 	filterForYouByContext(payload, "work")
-	if len(payload.UnapprovedRepositories) != 1 || payload.Badge != 1 {
-		t.Fatalf("work filter: got %d repos and badge %d, want 1 and 1", len(payload.UnapprovedRepositories), payload.Badge)
+	if len(payload.UnapprovedRepositories) != 1 || payload.UnapprovedRepositories[0].Name != "work-repo" {
+		t.Fatalf("work filter: got %+v, want [work-repo]", payload.UnapprovedRepositories)
 	}
 }
 
@@ -394,14 +393,10 @@ func TestFilterForYouByContextUnapprovedRepos(t *testing.T) {
 			{MachineID: 2, Key: "/p", Spaces: []string{"personal"}},
 			{MachineID: 3, Key: "/u", Spaces: []string{}},
 		},
-		Badge: 3,
 	}
 	filterForYouByContext(payload, "work")
 	kept := payload.UnapprovedRepositories
 	if len(kept) != 2 || kept[0].Key != "/w" || kept[1].Key != "/u" {
 		t.Fatalf("kept = %+v, want /w and /u", kept)
-	}
-	if payload.Badge != 2 {
-		t.Fatalf("badge = %v, want 2", payload.Badge)
 	}
 }

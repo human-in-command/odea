@@ -48,8 +48,8 @@ func TestFilterForYouByContext(t *testing.T) {
 
 	all := build()
 	filterForYouByContext(all, domain.SpaceKeyAll)
-	if len(all.Questions) != 4 || all.Badge != 6 {
-		t.Fatalf("no filter: questions %d badge %d, want 4 questions and badge 6", len(all.Questions), all.Badge)
+	if len(all.Questions) != 4 {
+		t.Fatalf("no filter: questions %d, want 4", len(all.Questions))
 	}
 
 	work := build()
@@ -68,10 +68,6 @@ func TestFilterForYouByContext(t *testing.T) {
 	}
 	if len(work.NewLogins) != 1 {
 		t.Errorf("work: account alerts must stay, got %+v", work.NewLogins)
-	}
-	// One personal question and one personal deck leave the badge; the hidden thread does not count.
-	if work.Badge != 4 {
-		t.Errorf("work: badge %d, want 4", work.Badge)
 	}
 }
 
@@ -116,8 +112,8 @@ func TestFilterForYouByContextProjectAlerts(t *testing.T) {
 
 	all := build()
 	filterForYouByContext(all, domain.SpaceKeyAll)
-	if got := ids(all); !eq(got, 1, 2, 3, 4, 5, 6) || all.Badge != 6 {
-		t.Fatalf("no filter: project_alerts %v badge %d, want all 6 and badge 6", got, all.Badge)
+	if got := ids(all); !eq(got, 1, 2, 3, 4, 5, 6) {
+		t.Fatalf("no filter: project_alerts %v, want all 6", got)
 	}
 
 	workPayload := build()
@@ -125,17 +121,11 @@ func TestFilterForYouByContextProjectAlerts(t *testing.T) {
 	if got := ids(workPayload); !eq(got, 1, 3, 4, 5, 6) {
 		t.Errorf("work: project_alerts %v, want [1 3 4 5 6] (personal-only alert hidden)", got)
 	}
-	if workPayload.Badge != 5 {
-		t.Errorf("work: badge %d, want 5 (one hidden project alert)", workPayload.Badge)
-	}
 
 	personalPayload := build()
 	filterForYouByContext(personalPayload, "personal")
 	if got := ids(personalPayload); !eq(got, 2, 3, 4, 5, 6) {
 		t.Errorf("personal: project_alerts %v, want [2 3 4 5 6] (work-only alert hidden)", got)
-	}
-	if personalPayload.Badge != 5 {
-		t.Errorf("personal: badge %d, want 5 (one hidden project alert)", personalPayload.Badge)
 	}
 }
 

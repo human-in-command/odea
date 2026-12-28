@@ -179,7 +179,4 @@ func TestFrontContractForYouAbandonedHandoffsExcludesDone(t *testing.T) {
 	if items[0].ID != 102 {
 		t.Fatalf("abandoned_handoffs[0].id = %v, want 102", items[0].ID)
 	}
-	if out.Badge != 1 {
-		t.Fatalf("badge = %v, want 1", out.Badge)
-	}
 }

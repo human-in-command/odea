@@ -20,65 +20,36 @@ func projectAlertSpaceSet(a forYouProjectAlertJSON) domain.SpaceSet {
 }
 
 // filterForYouByContext drops from a "For you" payload the items outside the
-// selected space (`domain.SpaceSetVisible`) and takes the dropped badge items
-// off the badge. Account-wide alerts (new logins, short code, factor changes,
-// enrollments, disconnections) carry no space tags and are never filtered.
-// No-op without a filter.
+// selected space (`domain.SpaceSetVisible`). Account-wide alerts (new logins,
+// short code, factor changes, enrollments, disconnections) carry no space tags
+// and are never filtered. No-op without a filter.
 func filterForYouByContext(payload *ForYouPayloadJSON, mode string) {
 	if payload == nil || mode == "" || mode == domain.SpaceKeyAll {
 		return
 	}
-	removed := 0
-	var dropped int
-
-	payload.Questions, dropped = httpx.KeepVisibleCards(payload.Questions, mode)
-	removed += dropped
-
-	payload.Permissions, dropped = httpx.KeepVisibleCards(payload.Permissions, mode)
-	removed += dropped
-
-	payload.JoinRequests, dropped = httpx.KeepVisibleCards(payload.JoinRequests, mode)
-	removed += dropped
-
-	payload.PendingAgentInvites, dropped = httpx.KeepVisibleCards(payload.PendingAgentInvites, mode)
-	removed += dropped
-
-	payload.GatewayProposals, dropped = httpx.KeepVisibleCards(payload.GatewayProposals, mode)
-	removed += dropped
-
-	payload.UnapprovedRepositories, dropped = httpx.KeepVisibleCards(payload.UnapprovedRepositories, mode)
-	removed += dropped
-
-	payload.Decks, dropped = httpx.KeepVisibleCards(payload.Decks, mode)
-	removed += dropped
-
-	payload.Compactions, dropped = httpx.KeepVisibleCards(payload.Compactions, mode)
-	removed += dropped
-
-	payload.AbandonedHandoffs, dropped = httpx.KeepVisibleCards(payload.AbandonedHandoffs, mode)
-	removed += dropped
-
-	payload.ProjectAlerts, dropped = filterProjectAlertsBySpace(payload.ProjectAlerts, mode)
-	removed += dropped
-
+	payload.Questions, _ = httpx.KeepVisibleCards(payload.Questions, mode)
+	payload.Permissions, _ = httpx.KeepVisibleCards(payload.Permissions, mode)
+	payload.JoinRequests, _ = httpx.KeepVisibleCards(payload.JoinRequests, mode)
+	payload.PendingAgentInvites, _ = httpx.KeepVisibleCards(payload.PendingAgentInvites, mode)
+	payload.GatewayProposals, _ = httpx.KeepVisibleCards(payload.GatewayProposals, mode)
+	payload.UnapprovedRepositories, _ = httpx.KeepVisibleCards(payload.UnapprovedRepositories, mode)
+	payload.Decks, _ = httpx.KeepVisibleCards(payload.Decks, mode)
+	payload.Compactions, _ = httpx.KeepVisibleCards(payload.Compactions, mode)
+	payload.AbandonedHandoffs, _ = httpx.KeepVisibleCards(payload.AbandonedHandoffs, mode)
+	payload.ProjectAlerts = filterProjectAlertsBySpace(payload.ProjectAlerts, mode)
 	payload.Documents, _ = httpx.KeepVisibleCards(payload.Documents, mode)
 	payload.ContextSessions, _ = httpx.KeepVisibleCards(payload.ContextSessions, mode)
 	payload.Threads, _ = httpx.KeepVisibleCards(payload.Threads, mode)
-
-	payload.Badge -= removed
-	if payload.Badge < 0 {
-		payload.Badge = 0
-	}
 }
 
-func filterProjectAlertsBySpace(items []forYouProjectAlertJSON, mode string) ([]forYouProjectAlertJSON, int) {
+func filterProjectAlertsBySpace(items []forYouProjectAlertJSON, mode string) []forYouProjectAlertJSON {
 	kept := make([]forYouProjectAlertJSON, 0, len(items))
 	for _, a := range items {
 		if domain.SpaceSetVisible(projectAlertSpaceSet(a), mode) {
 			kept = append(kept, a)
 		}
 	}
-	return kept, len(items) - len(kept)
+	return kept
 }
 
 // filterSilentThreadsByContext keeps the silent-session groups of a thread visible under the
