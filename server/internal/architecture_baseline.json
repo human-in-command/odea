@@ -125,7 +125,7 @@
     "server/internal/domain/model_grid.go": 2,
     "server/internal/domain/orchestration.go": 1,
     "server/internal/domain/permission_wait.go": 1,
-    "server/internal/domain/projects.go": 14,
+    "server/internal/domain/projects.go": 13,
     "server/internal/domain/refs.go": 2,
     "server/internal/domain/session_names.go": 1,
     "server/internal/domain/usage_reasoning.go": 1,
