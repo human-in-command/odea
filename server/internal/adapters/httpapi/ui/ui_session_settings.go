@@ -27,11 +27,11 @@ func (h *Handler) handleUISetSessionRole(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	if h.deps.UI == nil {
+	if h.deps.ChangeSessionRole == nil {
 		httpx.WriteError(w, r, h.deps.Logger, fmt.Errorf("database pool not configured"))
 		return
 	}
-	code, role, err := h.deps.UI.SetUISessionRole(r.Context(), actor, sessionID, body.Role)
+	code, role, err := h.deps.ChangeSessionRole(r.Context(), actor, sessionID, body.Role)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

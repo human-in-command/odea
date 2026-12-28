@@ -416,6 +416,10 @@ func (rt *Router) uiDeps() uihttp.Deps {
 		d.OpenSessionsByAccount = rt.deps.Orchestration.OpenSessionsByAccount
 	}
 	if rt.deps.Sessions != nil {
+		d.ChangeSessionRole = func(ctx context.Context, actor domain.Actor, sessionID int64, role string) (string, string, error) {
+			detail, err := rt.deps.Sessions.ChangeRole(ctx, actor, sessionID, role)
+			return detail.Code, detail.Role, err
+		}
 		d.ListSessionTakeovers = rt.deps.Sessions.ListSessionTakeoversByCode
 		d.ListSessionShades = rt.deps.Sessions.ListSessionShadesByCode
 		d.GetPlanTokenTotals = func(ctx context.Context, ownerUserID int64, now time.Time) ([]httpx.PlanTokenTotal, time.Time, error) {

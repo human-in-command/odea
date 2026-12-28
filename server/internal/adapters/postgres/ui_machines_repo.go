@@ -127,25 +127,6 @@ func (r *UIRepo) GetUIHandoffNote(ctx context.Context, handoffID, viewerUserID i
 	return row, nil
 }
 
-func (r *UIRepo) UpdateUISessionRole(ctx context.Context, sessionID, ownerUserID int64, role string) (string, error) {
-	var code string
-	err := r.q(ctx).QueryRow(ctx, `
-		UPDATE sessions s
-		SET role = $1
-		FROM agents a
-		JOIN machines m ON m.id = a.machine_id
-		WHERE s.id = $2 AND s.agent_id = a.id AND m.owner_user_id = $3
-		RETURNING s.code
-	`, role, sessionID, ownerUserID).Scan(&code)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return "", domain.ErrNotFound
-		}
-		return "", fmt.Errorf("update session role %d: %w", sessionID, err)
-	}
-	return code, nil
-}
-
 func (r *UIRepo) EnsureHumanAgent(ctx context.Context, userID int64, userLogin string) (int64, string, error) {
 	var (
 		agentID   int64

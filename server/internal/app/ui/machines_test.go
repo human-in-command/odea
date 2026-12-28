@@ -18,7 +18,6 @@ type stubUIMachinesRepo struct {
 	lookupErr error
 	createdBy string
 	noteErr   error
-	roleErr   error
 	ownedMach domain.Machine
 	ownedErr  error
 }
@@ -49,12 +48,6 @@ func (s *stubUIMachinesRepo) GetUIHandoffNote(context.Context, int64, int64) (ui
 	}
 	return uiports.UIHandoffNoteRow{SessionID: 3, State: domain.HandoffStateNote}, nil
 }
-func (s *stubUIMachinesRepo) UpdateUISessionRole(context.Context, int64, int64, string) (string, error) {
-	if s.roleErr != nil {
-		return "", s.roleErr
-	}
-	return "abc12", nil
-}
 func (s *stubUIMachinesRepo) EnsureHumanAgent(context.Context, int64, string) (int64, string, error) {
 	return 7, "alice@agora", nil
 }
@@ -65,7 +58,6 @@ func TestUIMachinesAndSessions(t *testing.T) {
 	repo := &stubUIMachinesRepo{
 		lookup:   uiports.UIInstallMachineLookup{ID: 42, IsOperator: true, Return: domain.MachineReturn{Name: "op"}},
 		noteErr:  domain.ErrNotFound,
-		roleErr:  domain.ErrNotFound,
 		ownedErr: domain.ErrNotFound,
 	}
 	svc := NewService(Stores{Machines: repo, SessionMeta: repo, MachineActions: repo}, ports.NewFakeClock(now), "test")
@@ -96,16 +88,6 @@ func TestUIMachinesAndSessions(t *testing.T) {
 
 	if _, err := svc.GetUIHandoffNote(context.Background(), alice, 8); err == nil {
 		t.Fatal("expected not found handoff note")
-	}
-	if _, _, err := svc.SetUISessionRole(context.Background(), alice, 8, "bad\nrole"); err == nil {
-		t.Fatal("expected invalid multiline role")
-	}
-	if _, _, err := svc.SetUISessionRole(context.Background(), alice, 8, "reviewer"); err == nil {
-		t.Fatal("expected not found session role")
-	}
-	repo.roleErr = nil
-	if code, role, err := svc.SetUISessionRole(context.Background(), alice, 8, "  reviewer  "); err != nil || code != "abc12" || role != "reviewer" {
-		t.Fatalf("SetUISessionRole: code=%q role=%q err=%v", code, role, err)
 	}
 	if own, err := svc.ListOwnedHandoffIDs(context.Background(), 0, []int64{9}); err != nil || len(own) != 0 {
 		t.Fatalf("expected empty map for userID=0, got %v err=%v", own, err)

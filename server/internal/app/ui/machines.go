@@ -86,25 +86,6 @@ func (s *Service) GetUIHandoffNote(ctx context.Context, actor domain.Actor, hand
 	return row, nil
 }
 
-func (s *Service) SetUISessionRole(ctx context.Context, actor domain.Actor, sessionID int64, rawRole string) (code string, role string, err error) {
-	userID, _, err := requireUIActor(actor)
-	if err != nil {
-		return "", "", err
-	}
-	role = strings.TrimSpace(rawRole)
-	if role == "" || len(role) > 60 || strings.ContainsAny(role, "\r\n") {
-		return "", "", domain.InvalidInput(apiv3.CodeInvalidField, "Role must be a single line between 1 and 60 characters.", "Provide a valid role.")
-	}
-	code, err = s.stores.SessionMeta.UpdateUISessionRole(ctx, sessionID, userID, role)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return "", "", domain.NotFound(apiv3.CodeUnknownSession, "Session not found.", "Verify session_id.")
-		}
-		return "", "", err
-	}
-	return code, role, nil
-}
-
 // EnsureHumanAgent returns or creates the human agent row for actor.
 func (s *Service) EnsureHumanAgent(ctx context.Context, actor domain.Actor) (int64, string, error) {
 	return s.stores.SessionMeta.EnsureHumanAgent(ctx, actor.UserID, actor.UserLogin)

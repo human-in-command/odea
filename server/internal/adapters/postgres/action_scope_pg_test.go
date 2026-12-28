@@ -111,12 +111,6 @@ func verifySessionActionScopePG(ctx context.Context, t *testing.T, pool *pgxpool
 	if compactRow, err := uiRepo.GetSessionForCompact(ctx, fx.aliceSess); err != nil || compactRow.OwnerUserID != fx.alice {
 		t.Fatalf("GetSessionForCompact owner = (%d, %v), want %d", compactRow.OwnerUserID, err, fx.alice)
 	}
-	if _, err := uiRepo.UpdateUISessionRole(ctx, fx.aliceSess, fx.bobAdmin, "hijacked"); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("UpdateUISessionRole(bobAdmin) = %v, want ErrNotFound", err)
-	}
-	if code, err := uiRepo.UpdateUISessionRole(ctx, fx.aliceSess, fx.alice, "reviewer"); err != nil || code != "as101" {
-		t.Fatalf("UpdateUISessionRole(alice) = (%q, %v), want as101", code, err)
-	}
 }
 
 func verifyThreadActionScopePG(ctx context.Context, t *testing.T, pool *pgxpool.Pool, fx actionScopePGFixture) {

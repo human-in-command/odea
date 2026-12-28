@@ -50,6 +50,18 @@ func (s *Service) PatchSession(ctx context.Context, actor domain.Actor, sessionI
 	return updated, nil
 }
 
+func (s *Service) ChangeRole(ctx context.Context, actor domain.Actor, sessionID int64, role string) (domain.SessionDetail, error) {
+	if strings.TrimSpace(role) == "" {
+		return domain.SessionDetail{}, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			fmt.Sprintf("Role must be a single line of at most %d characters.", apiv3.RoleMaxLen),
+			"Provide a short single-line role.",
+			apiv3.FieldProblem{Name: "role", Problem: "must not be empty"},
+		)
+	}
+	return s.PatchSession(ctx, actor, sessionID, PatchSessionInput{HasRole: true, Role: role})
+}
+
 func checkOperatorSessionOwner(actor domain.Actor, action domain.SessionActionKind, detail domain.SessionDetail) error {
 	if actor.Kind != domain.ActorOperator {
 		return nil
