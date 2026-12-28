@@ -1,0 +1,30 @@
+:root[lang="zh-Hans"]{
+  --font-display:"Noto Serif CJK SC","Source Han Serif SC","Songti SC","STSong",SimSun,serif;
+  --font-sans:"PingFang SC","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --font-mono:"Geist Mono","Noto Sans Mono CJK SC","Microsoft YaHei",ui-monospace,monospace;
+}
+:root[lang="zh-Hant"]{
+  --font-display:"Noto Serif CJK TC","Source Han Serif TC","Songti TC",PMingLiU,serif;
+  --font-sans:"PingFang TC","Noto Sans CJK TC","Source Han Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-mono:"Geist Mono","Noto Sans Mono CJK TC","Microsoft JhengHei",ui-monospace,monospace;
+}
+:root[lang="ja"]{
+  --font-display:"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP","Source Han Serif JP",serif;
+  --font-sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans CJK JP",system-ui,sans-serif;
+  --font-mono:"Geist Mono","Noto Sans Mono CJK JP","Yu Gothic",ui-monospace,monospace;
+}
+:root[lang="ko"]{
+  --font-display:"AppleMyungjo","Noto Serif CJK KR","Source Han Serif KR",Batang,serif;
+  --font-sans:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR","Source Han Sans KR",system-ui,sans-serif;
+  --font-mono:"Geist Mono","Noto Sans Mono CJK KR","Malgun Gothic",ui-monospace,monospace;
+  word-break:keep-all;
+}
+h1,h2,.mot,.g h3,.three b,.syn h3,.build h3,.cr a{font-variation-settings:normal;letter-spacing:0}
+h1,h2{line-height:1.15}
+.mot,.syn h3 em{font-style:normal}
+body{line-height:1.62}
+h1,h2,.mot,.g h3,.three b,.build h3{text-wrap:balance}
+:root[lang="ja"] :is(h1,h2,.mot,.g h3,.three b,.syn h3,.build h3){word-break:auto-phrase}
+:root[lang="ja"]{--copy-space:112px}
+:root:is([lang="zh-Hans"],[lang="zh-Hant"],[lang="ja"]) .net-head h2{word-spacing:-.25em}
+:root:is([lang="zh-Hans"],[lang="zh-Hant"]) h1{word-break:keep-all}

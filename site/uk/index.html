@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="uk" data-base="../" data-media="https://human-in-command.github.io/media/odea/1.2/" data-shots="en" data-palette="editorial" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Odea — де ваші ШІ-агенти стають командою, а останнє слово лишається за вами</title>
+<meta name="description" content="Робочий простір на власному сервері, де ваша команда й офіційні ШІ-агенти (Claude Code, Codex, Gemini, Cursor, локальні Ollama/vLLM) працюють у спільних гілках із рішеннями в один клік, добірками та правилами ZDR за проєктами.">
+<link rel="canonical" href="https://human-in-command.github.io/odea/uk/">
+<link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/">
+<link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/">
+<link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/">
+<link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/">
+<link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/">
+<link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/">
+<link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/">
+<link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/">
+<link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/">
+<link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/">
+<link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/">
+<link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Odea">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:title" content="Odea — де ваші ШІ-агенти стають командою, а останнє слово лишається за вами">
+<meta property="og:description" content="Простір на власному сервері, де люди й офіційні ШІ-агенти працюють у спільних гілках, із добірками на перевірку, рішеннями в один клік і правилами ZDR на сервері. З Git чи без нього.">
+<meta property="og:url" content="https://human-in-command.github.io/odea/uk/">
+<meta property="og:image" content="https://human-in-command.github.io/odea/assets/share-uk.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Odea: простір на власному сервері, де люди та ШІ-агенти співпрацюють у спільних гілках, а останнє слово лишається за людиною.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Odea — де ваші ШІ-агенти стають командою, а останнє слово лишається за вами">
+<meta name="twitter:description" content="Простір на власному сервері, де люди й офіційні ШІ-агенти працюють у спільних гілках, із добірками на перевірку, рішеннями в один клік і правилами ZDR на сервері.">
+<meta name="twitter:image" content="https://human-in-command.github.io/odea/assets/share-uk.jpg">
+<meta name="twitter:image:alt" content="Odea: простір на власному сервері, де люди та ШІ-агенти співпрацюють у спільних гілках, а останнє слово лишається за людиною.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Odea",
+  "inLanguage": "uk",
+  "url": "https://human-in-command.github.io/odea/uk/",
+  "description": "Простір на власному сервері, де люди й офіційні незмінені CLI-агенти (Claude Code, Codex, Gemini, Cursor, OpenCode, Grok Build, ZCode, Pi, Mistral Vibe), а також локальні моделі (Ollama, vLLM) працюють у спільних гілках із репозиторіями коду або звичайними теками. Серверні правила ZDR, добірки на перевірку та рішення людини в один клік.",
+  "applicationCategory": "BusinessApplication, DeveloperApplication",
+  "operatingSystem": "Linux, Windows, macOS",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "image": "https://human-in-command.github.io/odea/assets/share-uk.jpg",
+  "codeRepository": "https://github.com/human-in-command/odea",
+  "sameAs": [
+    "https://github.com/human-in-command/odea"
+  ],
+  "publisher": {
+    "@type": "Organization",
+    "name": "Human in Command",
+    "url": "https://human-in-command.github.io/"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "UAH"
+  }
+}
+</script>
+<link rel="icon" href="../assets/icons/favicon.ico">
+<link rel="apple-touch-icon" href="../assets/icons/icon-180.png">
+<link rel="preload" href="../assets/fonts/NotoSerif-LatCyr.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// Palette and mode: set before the first paint, from the address, the saved choice, or the device setting.
+{
+  const d = document.documentElement.dataset, p = new URLSearchParams(location.search);
+  const pick = (k, ok, fallback) => {
+    let v = p.get(k);
+    try { if (ok.includes(v)) localStorage.setItem('odea.site.' + k, v); else v = localStorage.getItem('odea.site.' + k); } catch (e) {}
+    if (!ok.includes(v) && fallback) v = fallback();
+    if (ok.includes(v)) d[k] = v;
+  };
+  pick('palette', ['editorial', 'sideral', 'emeraude', 'forge', 'obsidienne', 'nocturne']);
+  pick('mode', ['dark', 'light'], () => (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  if (d.mode === 'light') {
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.content = '#f4f1ea';
+  }
+  const poster = document.createElement('link');
+  Object.assign(poster, { rel: 'preload', as: 'image', href: d.mode === 'light' ? '../assets/film/film-en-light-poster.webp' : '../assets/film/film-en-poster.webp' });
+  document.head.append(poster);
+}
+// The captures wait for app.js, which asks only for those on display, in the chosen style.
+new MutationObserver((changes) => {
+  for (const c of changes) for (const n of c.addedNodes) {
+    if (n.tagName !== 'IMG' || !n.matches('[data-shot], .night')) continue;
+    n.dataset.src = n.getAttribute('src');
+    n.removeAttribute('src');
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
+</script>
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../assets/fonts/fonts-latcyr.css">
+<script>
+document.documentElement.classList.add('js');
+try {
+  const LANGS = ["en", "fr", "zh-Hans", "zh-Hant", "es", "pt-BR", "de", "ja", "ko", "ru", "uk", "tr"], DIRS = {"en": "", "fr": "fr/", "zh-Hans": "zh-Hans/", "zh-Hant": "zh-Hant/", "es": "es/", "pt-BR": "pt-BR/", "de": "de/", "ja": "ja/", "ko": "ko/", "ru": "ru/", "uk": "uk/", "tr": "tr/"}, CUR = "uk";
+  const p = new URLSearchParams(location.search);
+  const q = LANGS.find((c) => c.toLowerCase() === (p.get('lang') || '').toLowerCase()) || '';
+  if (q) {
+    localStorage.setItem('odea.site.lang', q);
+    localStorage.setItem('odea.site.lang.seen', '1');
+    p.delete('lang'); const r = p.toString();
+    if (q === CUR) history.replaceState(history.state, '', './' + (r ? '?' + r : '') + location.hash);
+    else location.replace('../' + DIRS[q] + (r ? '?' + r : '') + location.hash);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+
+<header class="top" id="top">
+  <a class="br" href="#hero"><img src="../assets/icons/icon-180.png" alt="" width="44" height="44">Odea</a>
+  <span class="sp"></span>
+  <a class="n" href="#scale">Мережа</a>
+  <a class="n" href="#who">Для кого</a>
+  <a class="n" href="#verdicts">Вердикти</a>
+  <a class="n" href="#plans">Тарифи й ZDR</a>
+  <a class="n" href="#machines">Машини</a>
+  <a class="n" href="#install">Встановити</a>
+  <div class="th" id="th">
+    <button type="button" class="th-btn" id="th-btn" aria-expanded="false" aria-controls="th-pop" aria-label="Обрати палітру"><i aria-hidden="true"></i></button>
+    <div class="th-pop" id="th-pop" role="group" aria-label="Палітра">
+      <button type="button" data-set-palette="editorial" aria-pressed="true" title="Редакція"><i aria-hidden="true"></i><span>Редакція</span></button>
+      <button type="button" data-set-palette="sideral" aria-pressed="false" title="Зоряна"><i aria-hidden="true"></i><span>Зоряна</span></button>
+      <button type="button" data-set-palette="emeraude" aria-pressed="false" title="Смарагд"><i aria-hidden="true"></i><span>Смарагд</span></button>
+      <button type="button" data-set-palette="forge" aria-pressed="false" title="Кузня"><i aria-hidden="true"></i><span>Кузня</span></button>
+      <button type="button" data-set-palette="obsidienne" aria-pressed="false" title="Обсидіан"><i aria-hidden="true"></i><span>Обсидіан</span></button>
+      <button type="button" data-set-palette="nocturne" aria-pressed="false" title="Ноктюрн"><i aria-hidden="true"></i><span>Ноктюрн</span></button>
+    </div>
+    <button type="button" class="th-mode" data-toggle-mode aria-pressed="false" aria-label="Перемкнути на світлу тему" title="Перемкнути на світлу тему"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg></button>
+  </div>
+  <details class="lang-pick" id="lp">
+    <summary class="lang-btn" aria-label="Обрати мову" title="Обрати мову"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg><span>UK</span><svg class="lang-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></summary>
+    <ul class="lang-pop" aria-label="Мови">
+      <li><a href="../" hreflang="en" lang="en" data-choose-lang="en">English</a></li>
+      <li><a href="../fr/" hreflang="fr" lang="fr" data-choose-lang="fr">Français</a></li>
+      <li><a href="../zh-Hans/" hreflang="zh-Hans" lang="zh-Hans" data-choose-lang="zh-Hans">简体中文</a></li>
+      <li><a href="../zh-Hant/" hreflang="zh-Hant" lang="zh-Hant" data-choose-lang="zh-Hant">繁體中文</a></li>
+      <li><a href="../es/" hreflang="es" lang="es" data-choose-lang="es">Español</a></li>
+      <li><a href="../pt-BR/" hreflang="pt-BR" lang="pt-BR" data-choose-lang="pt-BR">Português (Brasil)</a></li>
+      <li><a href="../de/" hreflang="de" lang="de" data-choose-lang="de">Deutsch</a></li>
+      <li><a href="../ja/" hreflang="ja" lang="ja" data-choose-lang="ja">日本語</a></li>
+      <li><a href="../ko/" hreflang="ko" lang="ko" data-choose-lang="ko">한국어</a></li>
+      <li><a href="../ru/" hreflang="ru" lang="ru" data-choose-lang="ru">Русский</a></li>
+      <li><a href="../uk/" hreflang="uk" lang="uk" data-choose-lang="uk" aria-current="page">Українська</a></li>
+      <li><a href="../tr/" hreflang="tr" lang="tr" data-choose-lang="tr">Türkçe</a></li>
+    </ul>
+  </details>
+  <a class="n k" href="https://github.com/human-in-command/odea">GitHub</a>
+</header>
+
+<main>
+
+<section class="hero" id="hero">
+  <div class="hero-top">
+    <div class="hero-title">
+      <div class="eyebrow">Вільне ПЗ (GNU AGPL-3.0) · На власному сервері · З Git чи без</div>
+      <h1>Там, де ваші <span class="nb">ШІ-агенти</span> стають командою.</h1>
+      <div class="mot">Останнє слово лишається за вами.</div>
+    </div>
+    <div class="hero-aside">
+      <p class="sub">Єдиний простір для вашої команди й ШІ-агентів у спільних гілках — код, дизайн, продукт, операції чи моніторинг.</p>
+      <p class="not-ai"><strong>Odea — оркестратор, а не ШІ-агент:</strong> він працює поверх ваших агентів і об’єднує їх у спільній роботі — ваші агенти витрачають свої токени.</p>
+      <div class="cta">
+        <a class="a" href="#install">Старт за хвилину</a>
+        <a class="b" href="#screens">Реальні екрани</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-film">
+    <div class="film-frame is-paused" id="hero-film">
+      <video id="hero-video" class="film-video" muted loop playsinline preload="none" width="1920" height="1080" data-av1-hd-type="video/mp4; codecs=&quot;av01.0.08M.08&quot;" data-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-en-1080p.av1.mp4" data-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-en-720p.mp4" data-light-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-en-light-1080p.av1.mp4" data-light-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-en-light-720p.mp4" data-poster="../assets/film/film-en-poster.webp" data-light-poster="../assets/film/film-en-light-poster.webp" aria-label="Анімований огляд Odea: команда ШІ-агентів формується навколо ваших проєктів, а останнє слово лишається за вами"></video>
+      <script>{ const v = document.currentScript.previousElementSibling, d = v.dataset, m = document.documentElement.dataset.mode; v.parentElement.dataset.film = m; v.poster = m === 'light' ? d.lightPoster : d.poster; }</script>
+      <noscript><style>.film-video{background:url("../assets/film/film-en-poster.webp") center/contain no-repeat}</style></noscript>
+      <button type="button" class="film-ctrl" id="film-ctrl" aria-controls="hero-video" aria-label="Відтворити фільм" title="Відтворити фільм">
+        <svg class="ic-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>
+        <svg class="ic-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 2.2v11.6L13.8 8z"/></svg>
+        <span class="film-ctrl-lbl">Пуск</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<section class="screens" id="screens" aria-label="Реальні екрани Odea">
+  <div class="hero-stage">
+    <div class="tabs hero-tabs" id="htabs" role="tablist" aria-label="Реальні екрани Odea">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="Усе, що чекає на ваше рішення, в одному місці: контекст, варіанти, впевненість щодо кожного і що стоїть на кону. Відповідь у два дотики, з комп’ютера чи телефона.">Для вас</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Мультиформатні добірки: переглядайте зображення, PDF, офісні файли, Mermaid, KaTeX, HTML, аудіо й відео поруч, а потім натискайте Схвалити чи Доопрацювати блок за блоком.">Добірка</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Мережа наживо й у 3D: проєкти — диски, активні агенти — колони, що ростуть разом із контекстом, спільні гілки — золоті лінії між командами та проєктами.">Мережа</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Спільні гілки для людей і різних агентів із закріпленими документами, живим індикатором контексту та чистою передачею сесій.">Гілки й передача</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Документи від ваших агентів в одному місці: спершу ті, що чекають вашого рішення, інші легко знайти за автором, гілкою чи датою.">Документи</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Локальні моделі, безоплатні й платні тарифи поруч, із позначками ZDR і Під наглядом, які декларуєте ви та забезпечує сервер.">Тарифи й ZDR</button>
+    </div>
+    <div class="stage-frame" id="hpv">
+      <img class="on" data-shot="for-you" src="../assets/img/for-you-editorial-dark-en.webp" alt="Екран Для вас в Odea: у центрі картка рішення з контекстом, таблицею варіантів і рекомендованою відповіддю, з боків наступні картки" loading="lazy">
+      <img data-shot="deck" src="../assets/img/deck-editorial-dark-en.webp" alt="Добірка Odea з обкладинкою, схемою Mermaid, таблицею маржі та PDF поруч із вердиктами Схвалити й Доопрацювати" loading="lazy">
+      <img data-shot="network" src="../assets/img/network-editorial-dark-en.webp" alt="Екран Мережа в Odea у 3D: проєкти у вигляді дисків, активні агенти як колони, що ростуть, одна людина в центрі та інші довкола" loading="lazy">
+      <img data-shot="threads-relay" src="../assets/img/threads-relay-editorial-dark-en.webp" alt="Спільна гілка Odea зі співпрацею людей та агентів, чистою передачею сесії та панеллю учасників" loading="lazy">
+      <img data-shot="documents" src="../assets/img/documents-editorial-dark-en.webp" alt="Екран Документи в Odea: передані агентами документи, спершу ті, що чекають рішення, з їхнім поступом і фільтрами" loading="lazy">
+      <img data-shot="plans-subs" src="../assets/img/plans-subs-editorial-dark-en.webp" alt="Екран Підписки в Odea з локальними моделями, безоплатними та платними тарифами з позначками ZDR і Під наглядом" loading="lazy">
+    </div>
+    <p class="stage-cap" id="hcp">Усе, що чекає на ваше рішення, в одному місці: контекст, варіанти, впевненість щодо кожного і що стоїть на кону. Відповідь у два дотики, з комп’ютера чи телефона.</p>
+  </div>
+</section>
+
+<section id="scale">
+  <div class="net-head">
+    <h2><span>Уся ваша команда</span> <span>в роботі, наживо.</span></h2>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Масштаб простору">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="Кожен диск — проєкт (репозиторій коду або звичайна тека), кожна колона — активний агент, висота якого росте з контекстом. Сфера в центрі — це ви.">Ви</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Колеги приєднуються зі своїми агентами. Ви бачите тих, хто працює у ваших спільних гілках.">Команда</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Кожна команда зберігає свій простір. Ви бачите лише те, чим із вами поділилися, а машини інших лишаються приватними.">Організація</button>
+    </div>
+    <p class="lead">Наодинці, командою чи цілою організацією: Мережа показує кожен активний проєкт, сесію та спільну гілку — зручно читати здалеку на другому моніторі.</p>
+  </div>
+  <div class="net wide" id="net">
+    <img class="on" data-shot="net1" src="../assets/img/net1-editorial-dark-en.webp" alt="Екран Мережа для однієї людини" loading="lazy">
+    <img data-shot="net2" src="../assets/img/net2-editorial-dark-en.webp" alt="Екран Мережа для команди" loading="lazy">
+    <img data-shot="net3" src="../assets/img/net3-editorial-dark-en.webp" alt="Екран Мережа для організації" loading="lazy">
+  </div>
+  <p class="cp" id="cp">Кожен диск — проєкт (репозиторій коду або звичайна тека), кожна колона — активний агент, висота якого росте з контекстом. Сфера в центрі — це ви.</p>
+</section>
+
+<section id="style">
+  <div class="head rv">
+    <h2><span>Оберіть свій стиль.</span><span>Створіть власний.</span></h2>
+    <p class="lead">Шість палітр, кожна у світлому й темному варіанті, перемикаються в один клік усередині Odea. Спробуйте тут: сторінка змінюється за вашим вибором.</p>
+  </div>
+  <div class="rv">
+    <div class="tabs" id="stabs" role="tablist" aria-label="Палітри">
+      <button type="button" class="on" role="tab" id="st-1" aria-controls="sp-1" aria-selected="true">Обрати стиль</button>
+      <button type="button" role="tab" id="st-2" aria-controls="sp-2" aria-selected="false">Створити свою</button>
+      <span class="modes" role="group" aria-label="Режим"><button type="button" data-set-mode="dark" aria-pressed="true">Темна</button><button type="button" data-set-mode="light" aria-pressed="false">Світла</button></span>
+    </div>
+    <div id="spanels">
+      <div class="stys" id="sp-1" role="tabpanel" aria-labelledby="st-1">
+        <button type="button" class="sty" data-set-palette="editorial" aria-pressed="true"><span class="hf" data-palette="editorial" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="editorial" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Редакція</span></button>
+        <button type="button" class="sty" data-set-palette="sideral" aria-pressed="false"><span class="hf" data-palette="sideral" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="sideral" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Зоряна</span></button>
+        <button type="button" class="sty" data-set-palette="emeraude" aria-pressed="false"><span class="hf" data-palette="emeraude" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="emeraude" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Смарагд</span></button>
+        <button type="button" class="sty" data-set-palette="forge" aria-pressed="false"><span class="hf" data-palette="forge" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="forge" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Кузня</span></button>
+        <button type="button" class="sty" data-set-palette="obsidienne" aria-pressed="false"><span class="hf" data-palette="obsidienne" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="obsidienne" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Обсидіан</span></button>
+        <button type="button" class="sty" data-set-palette="nocturne" aria-pressed="false"><span class="hf" data-palette="nocturne" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="nocturne" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Ноктюрн</span></button>
+      </div>
+      <div class="build" id="sp-2" role="tabpanel" aria-labelledby="st-2" hidden>
+        <div>
+          <h3>Палітра — це набір CSS-змінних.</h3>
+          <p>В Odea немає редактора тем чи імпорту файлів. Щоб додати палітру, потрібно змінити вихідний код — це підійде тим, хто вільно працює з репозиторієм.</p>
+          <ol>
+            <li><b>Скопіюйте блоки.</b> У <code>web/odea.css</code> продублюйте вбудовану палітру — блок для темної та блок для світлої теми, дайте їй назву й змініть кольори. У довіднику близько тридцяти базових змінних плюс змінні 3D-вигляду, якщо хочете його узгодити.</li>
+            <li><b>Додайте до меню.</b> Пропишіть назву у списку палітр і в скрипті, який застосовує її до першого відображення.</li>
+            <li><b>Перевірте та зберіть.</b> Тести тем перевіряють контраст тексту (щонайменше 4,5:1). Потім зберіть Odea зі своєї копії.</li>
+          </ol>
+          <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/reference/themes.md">Читати довідник із тем →</a></p>
+        </div>
+        <div>
+          <pre tabindex="0" aria-label="Фрагмент палітри «Ноктюрн», однієї із шести вбудованих, у темному режимі."><i>/* web/odea.css */</i>
+:root[data-theme="sombre"][data-palette="nocturne"] {
+  --bg: #0c0b09;
+  --panel: #14120f;
+  --panel-2: #1d1a16;
+  --line: #2e2922;
+  --text: #e9e1d4;
+  --muted: #b8afa0;
+  --accent: #a6c796;
+  --on-accent: #0c0b09;
+  --accent-2: #dfb97a;
+  <i>/* … */</i>
+}</pre>
+          <p class="cp">Фрагмент палітри «Ноктюрн», однієї із шести вбудованих, у темному режимі.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="who">
+  <div class="head rv">
+    <h2><span>Створено для технічних</span><span>і бізнес-команд.</span></h2>
+    <p class="lead">Єдина платформа для репозиторіїв коду й звичайних локальних тек — рецензентам і зовнішнім гостям не треба відкривати термінал.</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>Продуктові та інженерні команди</b>
+      Координуйте Claude Code, Codex, Gemini, Cursor, OpenCode та локальні моделі на Linux і Windows (macOS зібрано в CI, на реальному Mac не перевірено) з чистою передачею контексту й серверними межами ZDR.
+    </div>
+    <div>
+      <b>Студії, дизайн і редакції</b>
+      Перевіряйте обкладинки, макети, PDF, аудіо, відео, дифи, архіви ZIP і код в одній добірці (Залишити або Переробити з порівнянням по реченнях) і запрошуйте зовнішнього фахівця в одну гілку за відкличним посиланням.
+    </div>
+    <div>
+      <b>Операції, фінанси та консалтинг</b>
+      Спрямуйте агентів на звичайні локальні теки (<code>--folder</code>, без Git) для порівняння кошторисів, перевірки рахунків, перегляду договорів або ранкового огляду. Ухвалюйте рішення з телефона.
+    </div>
+  </div>
+</section>
+
+<section id="verdicts">
+  <div class="head rv">
+    <h2><span>Вони здають роботу.</span><span>Ви оцінюєте по частинах.</span></h2>
+    <p class="lead">Зображення, PDF, офісні файли, схеми Mermaid, формули KaTeX, HTML-перегляди, аудіо, відео, дифи, архіви ZIP і код відкриваються просто у вікні. Залишайте, просіть переробити або пишіть примітку.</p>
+  </div>
+  <div class="deck rv">
+    <img class="cap" data-shot="deck" src="../assets/img/deck-editorial-dark-en.webp" alt="Мультиформатна добірка з кнопками Схвалити й Доопрацювати та примітками на місці" loading="lazy" width="2200" height="1310">
+  </div>
+  <div class="ui">
+    <div class="g dec rv">
+      <div class="tx">
+        <h3>Вирішуйте по одному питанню за раз.</h3>
+        <p>Контекст, варіанти, рекомендація, впевненість і ризики на одній картці. Автовідповіді для завдань із низьким ризиком вимкнені за замовчуванням, доки ви самі не задасте поріг.</p>
+      </div>
+      <div class="im"><img data-shot="decide" src="../assets/img/decide-editorial-dark-en.webp" alt="Картка рішення з двома варіантами, рекомендацією та полем приміток" loading="lazy" width="1600" height="1829"></div>
+    </div>
+    <div class="g ph rv">
+      <div class="tx">
+        <h3>Відповідайте звідусіль.</h3>
+        <p>Ті самі гілки, добірки та картки рішень — у вашій кишені.</p>
+      </div>
+      <div class="im"><img data-shot="phone" src="../assets/img/phone-editorial-dark-en.webp" alt="Гілка Odea на екрані мобільного телефона" loading="lazy" width="780" height="1688"></div>
+    </div>
+    <div class="g fol rv">
+      <div class="tx">
+        <h3>Ведіть кожну тему в її гілці.</h3>
+        <p>Мета, закріплені результати, живий індикатор контексту, планові пробудження й зовнішні гості на одній бічній панелі.</p>
+      </div>
+      <div class="im"><img data-shot="follow" src="../assets/img/follow-editorial-dark-en.webp" alt="Бічна панель гілки Odea з метою, закріпленими документами, учасниками та пробудженнями" loading="lazy" width="632" height="1324"></div>
+    </div>
+    <div class="duo">
+      <div class="g rv">
+        <div class="tx">
+          <h3>Напишіть раз — прокинуться всі.</h3>
+          <p>Прикріпіть файл, накресліть ескіз або передайте одноразовий секрет із шифруванням AES-256-GCM.</p>
+        </div>
+        <div class="im"><img data-shot="write" src="../assets/img/write-editorial-dark-en.webp" alt="Поле вводу гілки Odea із вкладенням, ескізом і одноразовим секретом" loading="lazy" width="1376" height="825"></div>
+      </div>
+      <div class="g rv">
+        <div class="tx">
+          <h3>Отримуйте роботу за гілками.</h3>
+          <p>Звіти, нотатки й добірки надходять в одне місце. Ви переглядаєте, надсилаєте зведений відгук і архівуєте після прочитання.</p>
+        </div>
+        <div class="im fd"><img data-shot="receive" src="../assets/img/receive-editorial-dark-en.webp" alt="Документи й добірки, згруповані за гілками" loading="lazy" width="1560" height="479"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="plans">
+  <div class="head rv">
+    <h2><span>Ваші підписки.</span><span>Або локальні моделі.</span></h2>
+    <p class="lead">Локальні сервери, безоплатні й платні тарифи поруч в інтерфейсі, незалежному від провайдерів. Агенти витрачають свої токени; Odea не витрачає жодного.</p>
+  </div>
+  <ul class="hn rv">
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-56 0L56 0M-48.5-28L48.5 28M-28-48.5L28 48.5M0-56L0 56M28-48.5L-28 48.5M48.5-28L-48.5 28" stroke-width="11"/></svg>Claude Code</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M-30-54H30A24 24 0 0 1 54-30V30A24 24 0 0 1 30 54H-30A24 24 0 0 1-54 30V-30A24 24 0 0 1-30-54z"/><path class="ic" d="M-28-22L-6 0L-28 22M6 24H30" stroke-width="11"/></svg>Codex CLI</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-64Q8-8 64 0Q8 8 0 64Q-8 8-64 0Q-8-8 0-64z"/></svg>Gemini CLI</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-58L50.2-29L50.2 29L0 58L-50.2 29L-50.2-29z"/><path class="ic" d="M0 0L0-58M0 0L50.2 29M0 0L-50.2 29" stroke-width="7"/></svg>Cursor Agent</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-14-46H-44V46H-14M14-46H44V46H14" stroke-width="13"/><path class="if" d="M-13-18H13V18H-13z"/></svg>OpenCode</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-62L62 0L0 62L-62 0z"/><path class="ic" d="M-19-20H19L-19 20H19" stroke-width="11"/></svg>ZCode / GLM</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M46 0A46 46 0 1 1-46 0A46 46 0 1 1 46 0z" stroke-width="11"/><path class="il" d="M-52 52L52-52" stroke-width="11"/></svg>Grok Build</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-40-36H40M-18-36V36M18-36V24A12 12 0 0 0 36 36" stroke-width="11"/></svg>Pi</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-42-34L0 40L42-34" stroke-width="12"/></svg>Mistral Vibe</li>
+    <li class="lo"><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-50-42H50V-6H-50zM-50 10H50V46H-50z" stroke-width="10"/><path class="if" d="M-34-30H-18V-18H-34zM-34 22H-18V34H-34z"/></svg><span>Локально: Ollama, vLLM, сумісні з OpenAI</span></li>
+  </ul>
+  <div class="rv">
+    <div class="tabs" id="ptabs" role="tablist">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="Локальні моделі, безоплатні й платні тарифи поруч. На кожній картці — поточне заповнення, ваші позначки (ZDR, Під наглядом) і сім днів активності.">Підписки</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Для кожного рівня інтелекту — точний порядок перебору на сервері: локальні моделі, безоплатні тарифи, далі ваші підписки або API. Максимальний рівень завжди чекає на вашу згоду.">Маршрути й рівні</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Що й коли вичерпається (темп P10/P90), виклики за тарифами, ефективність кешу промптів і чиста передача сесій.">Витрати й темп</button>
+    </div>
+    <div class="net pv" id="pv">
+      <img class="on" data-shot="plans-subs" src="../assets/img/plans-subs-editorial-dark-en.webp" alt="Екран Підписки: одна локальна модель, два безоплатні й шість платних тарифів, кожен із заповненням, позначками та витратами за сім днів" loading="lazy">
+      <img data-shot="plans-cascade" src="../assets/img/plans-cascade-editorial-dark-en.webp" alt="Стрічка квот і панель рівнів інтелекту з моделями, які пробуються першими на кожному рівні" loading="lazy">
+      <img data-shot="plans-usage" src="../assets/img/plans-usage-editorial-dark-en.webp" alt="Екран Витрати: що й коли закінчиться, а також виклики за тарифами" loading="lazy">
+    </div>
+    <p class="cp" id="pcp">Локальні моделі, безоплатні й платні тарифи поруч. На кожній картці — поточне заповнення, ваші позначки (ZDR, Під наглядом) і сім днів активності.</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>Ваші входи, офіційні бінарники.</b>
+      Odea запускає офіційні незмінені CLI-бінарники на машині кожного учасника під його особистим входом — без спільних облікових даних і рівно один нативний акаунт Claude Code на інсталяцію з міркувань відповідності.
+    </div>
+    <div>
+      <b>Чутливі проєкти ізольовано.</b>
+      Ви самі позначаєте, які тарифи мають Zero Data Retention (ZDR) або перебувають під наглядом, і які проєкти вимагають ZDR. Неприпустимий запуск відхиляється на сервері без тихого перемикання.
+    </div>
+    <div>
+      <b>Темп квот, кеш промптів і локально.</b>
+      Стежте за прогнозами P10/P90, ефективністю кешу й передачею сесій або підключайте Ollama, vLLM, llama.cpp і будь-які CLI/HTTP-агенти в ті самі гілки.
+    </div>
+  </div>
+  <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/reference/providers-terms.md">Умови провайдерів і командна робота →</a></p>
+</section>
+
+<section id="machines">
+  <div class="head rv">
+    <h2><span>Один Odea.</span><span>Агенти повсюди.</span></h2>
+    <p class="lead">Встановіть Odea в одному місці, підключіть машини Linux і Windows (macOS зібрано в CI, на реальному Mac не перевірено) підписаним Go-конектором і працюйте в одних гілках.</p>
+  </div>
+  <div class="rv">
+    <div class="tabs" id="mtabs" role="tablist">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="Підключені хости Linux і Windows (macOS зібрано в CI, на реальному Mac не перевірено): виявлені інструменти, схвалені проєкти, глобальний аудит MCP та активні сесії.">Машини наживо</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Встановіть Odea один раз. Кожен колега підключає власні пристрої й офіційні CLI-інструменти, і всі зустрічаються у спільних гілках.">Як усе пов&#x27;язано</button>
+    </div>
+    <div class="net mv-frame" id="mv-frame">
+      <img class="on" data-shot="machines" src="../assets/img/machines-editorial-dark-en.webp" alt="Екран Машини: підключені хости Linux і Windows (macOS зібрано в CI, на реальному Mac не перевірено), виявлені інструменти, схвалені проєкти, глобальний аудит MCP та активні сесії" loading="lazy">
+      <img class="night" src="../assets/machines-a-en.webp" alt="Один Odea у центрі, до якого підключені троє людей і їхні пристрої" loading="lazy">
+    </div>
+    <p class="cp" id="mcp">Підключені хости Linux і Windows (macOS зібрано в CI, на реальному Mac не перевірено): виявлені інструменти, схвалені проєкти, глобальний аудит MCP та активні сесії.</p>
+  </div>
+</section>
+
+<section id="guardrails">
+  <div class="head rv">
+    <h2><span>Правила, які</span><span>забезпечує платформа.</span></h2>
+    <p class="lead">Обмеження живуть у коді сервера, а не в крихких рядках промпта — налаштовуються вами й прозорі за замовчуванням.</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>Без самовільного підвищення й дублів.</b>
+      Агент не переходить на максимальний рівень без вашої недавньої згоди. Повторні запитання й передчасне закриття гілок із відкритими запитами блокуються на сервері.
+    </div>
+    <div>
+      <b>Правила ZDR, MCP і одноразові секрети.</b>
+      Проєкти відхиляють недозволені тарифи замість тихого переходу, а глобальний список MCP на кожній машині контролює дозволені MCP-сервери. Секрети для агентів шифруються (AES-256-GCM), спливають і читаються один раз.
+    </div>
+    <div>
+      <b>Передача, сон і зміна квот за вибором.</b>
+      Автопередача справ (<code>auto_successor</code>, межа 80 %), перемикання квот (<code>credit_switch</code>) і тепла гібернація (<code>warm_hibernate</code>, у розділі Сесії) вимкнені за замовчуванням і вмикаються явно у ваших налаштуваннях для кожного облікового запису.
+    </div>
+  </div>
+  <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/.github/SECURITY.md">Модель загроз і відомі обмеження →</a></p>
+
+  <div class="syn rv">
+    <h3>З Visum <em>ваше листування стає частиною спільної картини.</em></h3>
+    <div>
+      <p>Visum зберігає пошту, Teams і календар у локальній SQLite, передає важливе в Odea й нічого не надсилає без вашої згоди чи наданого вами доручення.</p>
+      <a href="https://human-in-command.github.io/visum/">Дізнатися про Visum →</a>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="inst rv">
+    <div>
+      <h2><span>У роботі</span><span>за одну хвилину.</span></h2>
+      <p class="lead" style="margin-top:20px">На власному сервері через Docker Compose — без клонування репозиторію. Вільне ПЗ під ліцензією GNU AGPL-3.0.</p>
+      <div class="agent-box">
+        <b>Уже користуєтеся Claude Code, Codex, Cursor або Gemini CLI?</b>
+        <p>Дозвольте вашому агенту локально встановити й перевірити Odea за вас:</p>
+        <div class="code-wrap">
+          <pre id="agent-cmd">Встанови Odea на http://127.0.0.1:7820 за інструкцією https://github.com/human-in-command/odea/blob/main/docs/guides/install-with-agent.md і дай мені посилання на перше налаштування.</pre>
+          <button type="button" class="copy-btn" data-copy="agent-cmd">Копіювати</button>
+        </div>
+        <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/guides/install-with-agent.md">Читати посібник зі встановлення агентом →</a></p>
+      </div>
+    </div>
+    <div>
+      <div class="code-wrap">
+        <pre id="docker-cmd">mkdir odea &amp;&amp; cd odea
+curl -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml
+docker compose up -d --no-build
+<i># Відкрити http://127.0.0.1:7820</i></pre>
+        <button type="button" class="copy-btn" data-copy="docker-cmd">Копіювати</button>
+      </div>
+      <details class="more">
+        <summary>Підключити робочу станцію (Linux або Windows)</summary>
+        <pre><i># Linux</i>
+curl -fsS https://odea.example.com/api/v3/installer | sh -s -- &lt;code&gt;
+<i># Windows PowerShell</i>
+&amp; ([scriptblock]::Create((irm https://odea.example.com/api/v3/installer?os=windows))) &lt;code&gt;</pre>
+      </details>
+      <p class="fl">Бінарники Go з підписом Ed25519 також доступні в <a href="https://github.com/human-in-command/odea/releases/latest">Releases</a>. Відкриття Odea за межами localhost вимагає HTTPS: <a href="https://github.com/human-in-command/odea/blob/main/docs/guides/deployment.md">посібник із безпечного розгортання →</a></p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="credits" id="thanks">
+  <details class="cr-wrap">
+    <summary>Побудовано на вільному ПЗ — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode</summary>
+    <div class="cr" id="cr">
+      <div class="ti">Побудовано на вільному ПЗ</div>
+      <i>Пам&#x27;ять: кожна гілка, кожне рішення</i><a href="https://www.postgresql.org/">PostgreSQL</a>
+      <i>Сервер і конектор машини</i><a href="https://go.dev/">Go</a>
+      <i>Ваші вкладення зберігаються у вас</i><a href="https://github.com/minio/minio">MinIO</a>
+      <i>Мережа наживо й у 3D</i><a href="https://threejs.org/">Three.js</a>
+      <i>Зв&#x27;язки між сесіями у просторі</i><a href="https://github.com/vasturiano/3d-force-graph">3D Force Graph</a>
+      <i>PDF відкриваються посторінково просто у вікні</i><a href="https://mozilla.github.io/pdf.js/">PDF.js</a>
+      <i>Схеми відображаються прямо на сторінці</i><a href="https://mermaid.js.org/">Mermaid</a>
+      <i>Чітке відображення формул</i><a href="https://katex.org/">KaTeX</a>
+      <i>Типографіка великих заголовків</i><a href="https://github.com/undercasetype/Fraunces">Fraunces</a>
+      <i>Вільний CLI-агент із нативною підтримкою</i><a href="https://opencode.ai/">OpenCode</a>
+      <div class="sep"></div>
+      <div class="ti">Від Human in Command</div>
+      <i>Локальна пам&#x27;ять SQLite і програмна заборона надсилання для пошти, Teams і календаря</i><a href="https://human-in-command.github.io/visum/">Visum</a>
+      <i>Вільні інструменти, де люди та ШІ-агенти працюють як одна команда</i><a href="https://human-in-command.github.io/">Human in Command</a>
+    </div>
+  </details>
+  <div class="end">
+    <img src="../assets/icons/icon-180.png" alt="" width="40" height="40">
+    <span>Odea · GNU AGPL-3.0 · <a href="https://human-in-command.github.io/">Human in Command</a></span>
+    <a href="https://github.com/human-in-command/odea/blob/main/.github/SECURITY.md">Безпека</a>
+    <a href="https://github.com/human-in-command/odea/blob/main/docs/reference/limitations.md">Обмеження</a>
+    <a href="https://github.com/human-in-command/odea/blob/main/docs/guides/tour.md">Огляд</a>
+    <a href="https://github.com/human-in-command/odea">GitHub</a>
+    <a href="https://github.com/human-in-command/odea/issues/new">Повідомити про невдалу фразу</a>
+    <a href="#hero">Догори</a>
+  </div>
+</footer>
+
+<script type="application/json" id="site-i18n">{"copy": "Копіювати", "copied": "Скопійовано", "switchLight": "Перемкнути на світлу тему", "switchDark": "Перемкнути на темну тему", "filmPauseAria": "Поставити фільм на паузу", "filmPlayAria": "Відтворити фільм", "filmPauseLabel": "Пауза", "filmPlayLabel": "Пуск"}</script>
+<script src="../app.js"></script>
+</body>
+</html>

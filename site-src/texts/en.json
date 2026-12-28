@@ -1,0 +1,251 @@
+{
+  "meta": {
+    "title": "Odea — where your AI agents become a team, and you keep the last word",
+    "description": "Self-hosted workspace where your human team and official AI agents (Claude Code, Codex, Gemini, Cursor, local Ollama/vLLM) work in shared threads, with one-click decisions, review decks and per-project ZDR rules.",
+    "ogDescription": "Self-hosted workspace where your human team and official AI agents work in shared threads, with review decks, one-click decisions and server-enforced ZDR rules. Code or plain folders.",
+    "ogImageAlt": "Odea: self-hosted workspace where humans and AI agents collaborate in shared threads while the human keeps the last word.",
+    "twitterDescription": "Self-hosted workspace where your human team and official AI agents work in shared threads, with review decks, one-click decisions and server-enforced ZDR rules.",
+    "ldDescription": "Self-hosted workspace where humans and official unmodified CLI AI agents (Claude Code, Codex, Gemini, Cursor, OpenCode, Grok Build, ZCode, Pi, Mistral Vibe) plus local models (Ollama, vLLM) work in shared threads on code repositories or plain folders. Server-enforced ZDR rules, review decks and one-click human decisions."
+  },
+  "nav": {
+    "network": "Network",
+    "who": "Who it is for",
+    "verdicts": "Verdicts",
+    "plans": "Plans & ZDR",
+    "machines": "Machines",
+    "install": "Install",
+    "choosePalette": "Choose a palette",
+    "paletteGroup": "Palette",
+    "palettes": {
+      "editorial": "Editorial",
+      "sideral": "Sidereal",
+      "emeraude": "Emerald",
+      "forge": "Forge",
+      "obsidienne": "Obsidian",
+      "nocturne": "Nocturne"
+    },
+    "switchLight": "Switch to light mode",
+    "switchDark": "Switch to dark mode",
+    "chooseLang": "Choose language",
+    "langMenuAria": "Languages"
+  },
+  "hero": {
+    "eyebrow": "Open source (GNU AGPL-3.0) · Self-hosted · Code or plain folders",
+    "h1": "Where your agents become a team.",
+    "motto": "You keep the last word.",
+    "sub": "One workspace for your human team and AI agents in shared threads — engineering, design, operations or research.",
+    "notAiLead": "Odea is an orchestrator, not an AI agent:",
+    "notAiBody": "it sits above yours and gets them working together — your agents spend their own tokens.",
+    "ctaStart": "Start in a minute",
+    "ctaScreens": "See real screens",
+    "filmAria": "Odea animated overview: a team of AI agents forming across projects while you keep the last word",
+    "filmPauseAria": "Pause the film",
+    "filmPlayAria": "Play the film",
+    "filmPauseLabel": "Pause",
+    "filmPlayLabel": "Play"
+  },
+  "screens": {
+    "aria": "Real Odea screens",
+    "tabs": {
+      "forYou": "For you",
+      "deck": "Review Deck",
+      "network": "Network",
+      "threads": "Threads & Relay",
+      "documents": "Documents",
+      "plans": "Plans & ZDR"
+    },
+    "alts": {
+      "forYou": "Odea For you screen: a decision card in the center with its context, a table of options and the recommended answer, and the next cards on each side",
+      "deck": "Odea Review Deck showing an editorial cover, Mermaid flowchart, pricing table and PDF side by side with Approve and Revise verdicts",
+      "network": "Odea Network view in 3D, showing live projects as discs, active agents as rising columns, one person at the center and the others around",
+      "threads": "Odea shared thread showing human and agent collaboration, a clean session relay and the participants panel",
+      "documents": "Odea Documents screen: the documents handed over by agents, those waiting for a decision first, with their progress and filters",
+      "plans": "Odea Subscriptions screen showing local models, free tiers and paid plans with ZDR and Supervised marks"
+    },
+    "captions": {
+      "forYou": "Everything waiting for your decision, in one place: the context, the options, their confidence and the stakes. Answer in two taps, from desk or phone.",
+      "deck": "Multi-format Review Decks: inspect images, PDFs, Office files, Mermaid, KaTeX, HTML, audio and video side by side, then Approve or Revise block by block.",
+      "network": "The Network, live in 3D: projects as discs, active agents as columns rising with their context, shared threads as golden lines linking teams and projects.",
+      "threads": "Shared threads across humans and heterogeneous agents, with pinned documents, live context gauges and clean session relays.",
+      "documents": "The documents your agents hand you, in one place: those waiting for your decision first, the others easy to find by author, thread or date.",
+      "plans": "Local models, free tiers and paid subscriptions side by side, with owner-declared ZDR and Supervised marks enforced on the server."
+    }
+  },
+  "scale": {
+    "h2Line1": "Your whole team",
+    "h2Line2": "at work, live.",
+    "tabsAria": "Size of the workspace",
+    "tabs": {
+      "solo": "You",
+      "team": "A team",
+      "org": "An organization"
+    },
+    "lead": "Alone, with a team or across an organization: the Network shows every active project, session and shared thread, readable from across the room.",
+    "alts": {
+      "solo": "The Network view for one person",
+      "team": "The Network view for a team",
+      "org": "The Network view for an organization"
+    },
+    "captions": {
+      "solo": "Each disc is a project (code repository or plain folder), each column an active agent rising with its context fill. The sphere at the center is you.",
+      "team": "Your teammates join with their own agents. You see the agents brought into threads you share.",
+      "org": "Each team keeps its own workspace. You see what is shared with you while other members’ machines stay private."
+    }
+  },
+  "style": {
+    "h2Line1": "Choose your style.",
+    "h2Line2": "Build your own.",
+    "lead": "Six palettes, each in light and dark, switched in one click inside Odea. Try them here: this page follows your choice.",
+    "tabsAria": "Palettes",
+    "tabChoose": "Choose your style",
+    "tabBuild": "Build your own",
+    "modeGroupAria": "Mode",
+    "modeDark": "Dark",
+    "modeLight": "Light",
+    "buildH3": "A palette is a set of CSS variables.",
+    "buildIntro": "Odea has no theme editor and no file import. Adding a palette means changing the source code, so it suits someone at ease with a repository.",
+    "step1Title": "Copy the blocks.",
+    "step1Body": "In {code}, duplicate a built-in palette, one block for dark and one for light, give it a name and change its colors. The reference lists about thirty essential variables, plus those of the 3D view if you want it to match.",
+    "step2Title": "Add it to the menu.",
+    "step2Body": "Declare the name in the list of palettes and in the script that applies it before the first render.",
+    "step3Title": "Check, then build.",
+    "step3Body": "The theme tests measure text contrast (4.5:1 at least). Then build Odea from your own copy.",
+    "docLink": "Read the theme reference →",
+    "codeCaption": "Excerpt from Nocturne, one of the six built-in palettes, in dark mode."
+  },
+  "who": {
+    "h2Line1": "Built for technical",
+    "h2Line2": "and business teams.",
+    "lead": "One platform across code repositories and plain local folders, with zero terminal required for reviewers or external guests.",
+    "col1Title": "Product & engineering teams",
+    "col1Body": "Coordinate Claude Code, Codex, Gemini, Cursor, OpenCode and local models across Linux and Windows (macOS built in CI, not tested on real hardware), with clean context handoffs and server-enforced ZDR boundaries.",
+    "col2Title": "Creative, editorial & studio teams",
+    "col2Body": "Review covers, mockups, PDFs, audio, video, diffs, ZIP archives and code in one Review Deck (Keep or Redo with sentence diffs), and invite an external specialist to a single thread through a revocable link.",
+    "col3Title": "Operations, finance & advisory",
+    "col3Body": "Point agents at plain local folders ({code}, no Git) for invoice checks, vendor quotes, contract audits or scheduled morning watches. Decide from your phone in two taps."
+  },
+  "verdicts": {
+    "h2Line1": "They deliver. You judge,",
+    "h2Line2": "piece by piece.",
+    "lead": "Images, PDFs, Office files, Mermaid diagrams, KaTeX formulas, HTML previews, audio, video, diffs, ZIP archives and code open inline. Keep, request revisions or leave a remark.",
+    "deckAlt": "A multi-format Review Deck with Approve and Revise controls and inline remarks",
+    "decideTitle": "Decide, one question at a time.",
+    "decideBody": "Context, options, recommendation, confidence and stakes in one card. Optional low-stakes auto-answers stay off unless you configure a threshold.",
+    "decideAlt": "A decision card with two options, a recommendation and optional remarks",
+    "phoneTitle": "Answer from anywhere.",
+    "phoneBody": "The same threads, decks and decision cards in your pocket.",
+    "phoneAlt": "An Odea thread on a mobile phone",
+    "followTitle": "Follow each subject in its thread.",
+    "followBody": "Goal, pinned deliverables, live context fill, scheduled wake-ups and external guests in one side panel.",
+    "followAlt": "The side panel of an Odea thread showing goal, pinned documents, participants and wake-ups",
+    "writeTitle": "Write once, everyone wakes up.",
+    "writeBody": "Attach files, draw a sketch, or pass a one-time secret encrypted with AES-256-GCM that expires after one read.",
+    "writeAlt": "The Odea thread composer with file attachment, sketch and one-time secret controls",
+    "receiveTitle": "Receive their work, filed by thread.",
+    "receiveBody": "Reports, notes and review decks land in one inbox. Review them, send consolidated feedback and file them away.",
+    "receiveAlt": "Documents and review decks grouped by thread"
+  },
+  "plans": {
+    "h2Line1": "Your subscriptions.",
+    "h2Line2": "Or your local models.",
+    "lead": "Local servers, free tiers and paid plans side by side in one provider-independent interface. Your agents spend their own tokens; Odea consumes none.",
+    "localLabel": "Local: Ollama, vLLM, OpenAI-compatible",
+    "tabs": {
+      "subs": "Subscriptions",
+      "cascade": "Routing & levels",
+      "usage": "Usage & pace"
+    },
+    "alts": {
+      "subs": "The Subscriptions screen: a local model, two free tiers and six paid plans, each with its fill, marks and seven days of use",
+      "cascade": "The quota ribbon and the intelligence levels panel, with the first models tried at each level",
+      "usage": "The Usage screen: what will run out and when, and calls by plan"
+    },
+    "captions": {
+      "subs": "Local, free and paid plans side by side. Each card shows current utilization, owner-declared marks (ZDR, Supervised) and seven days of activity.",
+      "cascade": "For each intelligence level, the exact candidate order the server tries: local models, free tiers, then your own subscriptions or API. Max always waits for your approval.",
+      "usage": "What will run out and when (P10/P90 quota pace), calls by plan, prompt-cache efficiency and clean session handoffs."
+    },
+    "col1Title": "Own logins, official binaries.",
+    "col1Body": "Odea runs the official unmodified CLI binaries installed on each member's workstation with their own login — no shared credentials, and one native Claude Code account per installation by design.",
+    "col2Title": "Confidential client work, isolated by project.",
+    "col2Body": "You declare which plans are Zero Data Retention (ZDR) or supervised, and which projects require ZDR. An ineligible launch is refused on the server instead of falling back silently.",
+    "col3Title": "Quota pace, prompt cache and local models.",
+    "col3Body": "Track P10/P90 quota projections, cache-read efficiency and session handoffs, or bring Ollama, vLLM, llama.cpp and any CLI/HTTP agent into the same threads.",
+    "docLink": "Provider terms and team use →"
+  },
+  "machines": {
+    "h2Line1": "One Odea.",
+    "h2Line2": "Agents everywhere.",
+    "lead": "Install Odea in one place, enroll Linux and Windows workstations (macOS built in CI, not tested on real hardware) with the signed Go connector, and meet in the same threads.",
+    "tabs": {
+      "live": "Live machines",
+      "diagram": "How it connects"
+    },
+    "alts": {
+      "live": "The Machines screen showing connected Linux and Windows hosts (macOS built in CI, not tested on real hardware), detected CLI tools, approved projects, global MCP audit and active sessions",
+      "diagram": "One Odea in the centre with three people and their devices wired to it"
+    },
+    "captions": {
+      "live": "Connected Linux and Windows hosts (macOS built in CI, not tested on real hardware) with detected CLI tools, approved projects, global MCP audit and active sessions.",
+      "diagram": "Install Odea once. Each teammate connects their own machines and runs their own official CLI tools, meeting in the same shared threads."
+    }
+  },
+  "guardrails": {
+    "h2Line1": "Rules the platform",
+    "h2Line2": "enforces.",
+    "lead": "Boundaries live in server code, not fragile prompt instructions — configurable by you, transparent by default.",
+    "col1Title": "No self-escalation, no duplicate questions.",
+    "col1Body": "An agent cannot escalate to the top intelligence tier without your recent approval. Duplicate questions and premature closes on open requests are blocked on the server.",
+    "col2Title": "ZDR eligibility, MCP rules and one-time secrets.",
+    "col2Body": "Projects refuse unauthorized plans rather than falling back silently, and a global per-machine MCP allowlist controls which MCP servers are permitted. Secrets passed to an agent are encrypted (AES-256-GCM), expire and can be read once.",
+    "col3Title": "Opt-in relays, hibernation and credit switch.",
+    "col3Body": "Automatic context handoffs ({code1}, capped at 80%), credit switching ({code2}) and warm hibernation ({code3}, in Sessions) are all off by default and enabled explicitly in your settings per user account.",
+    "docLink": "Threat model and known limitations →",
+    "visumTitle": "With Visum, {em}",
+    "visumTitleEm": "your messages join the weave.",
+    "visumBody": "Visum keeps your email, Teams and calendar in local SQLite, relays what matters into Odea, and sends nothing without your approval or a mandate you gave.",
+    "visumLink": "Discover Visum →"
+  },
+  "install": {
+    "h2Line1": "Running",
+    "h2Line2": "in a minute.",
+    "lead": "Self-hosted with Docker Compose — no repository clone required. Free software under GNU AGPL-3.0.",
+    "agentTitle": "Already using Claude Code, Codex, Cursor or Gemini CLI?",
+    "agentIntro": "Let your agent install and verify Odea locally for you:",
+    "agentPrompt": "Follow {guideUrl} to install Odea on {localUrl} and give me the First-Run Setup link.",
+    "agentGuideLink": "Read the agent install guide →",
+    "copy": "Copy",
+    "copied": "Copied",
+    "dockerComment": "# Open {localUrl}",
+    "workstationSummary": "Connect a workstation (Linux or Windows)",
+    "releasesNote": "Ed25519-signed Go binaries are also published on {releases}. Exposing Odea beyond localhost requires HTTPS: {deployment}",
+    "releasesLink": "Releases",
+    "deploymentLink": "safe deployment guide →"
+  },
+  "footer": {
+    "creditsSummary": "Built on free software — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode",
+    "creditsTitle": "Built on free software",
+    "houseTitle": "From Human in Command",
+    "thanks": {
+      "postgresql": "The memory: every thread, every decision",
+      "go": "The server and the host connector",
+      "minio": "Your attachments, kept at home",
+      "threejs": "The Network, live in 3D",
+      "forceGraph": "Links between sessions in space",
+      "pdfjs": "PDFs opened page by page in place",
+      "mermaid": "Diagrams rendered inline",
+      "katex": "Formulas rendered cleanly",
+      "fraunces": "The editorial display typeface",
+      "opencode": "Open-source CLI agent supported natively"
+    },
+    "house": {
+      "visum": "Local SQLite memory and code-enforced send gate for email, Teams and calendar",
+      "hic": "Open-source tools where people and AI agents work as one team"
+    },
+    "security": "Security",
+    "limitations": "Limitations",
+    "tour": "Product Tour",
+    "reportWording": "Report awkward wording",
+    "backToTop": "Back to top"
+  }
+}

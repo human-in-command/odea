@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="{{LANG}}" data-base="{{BASE}}" data-media="{{MEDIA_ROOT}}" data-shots="{{SHOT_LANG}}" data-palette="editorial" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{META_TITLE}}</title>
+<meta name="description" content="{{META_DESCRIPTION}}">
+<link rel="canonical" href="{{CANONICAL_URL}}">
+{{HREFLANG_LINKS}}
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Odea">
+<meta property="og:locale" content="{{OG_LOCALE}}">
+<meta property="og:title" content="{{META_TITLE}}">
+<meta property="og:description" content="{{META_OG_DESCRIPTION}}">
+<meta property="og:url" content="{{CANONICAL_URL}}">
+<meta property="og:image" content="{{SHARE_URL}}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{META_OG_IMAGE_ALT}}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{META_TITLE}}">
+<meta name="twitter:description" content="{{META_TWITTER_DESCRIPTION}}">
+<meta name="twitter:image" content="{{SHARE_URL}}">
+<meta name="twitter:image:alt" content="{{META_OG_IMAGE_ALT}}">
+<script type="application/ld+json">
+{{JSON_LD}}
+</script>
+<link rel="icon" href="{{BASE}}assets/icons/favicon.ico">
+<link rel="apple-touch-icon" href="{{BASE}}assets/icons/icon-180.png">
+{{FONT_PRELOAD}}
+<script>
+// Palette and mode: set before the first paint, from the address, the saved choice, or the device setting.
+{
+  const d = document.documentElement.dataset, p = new URLSearchParams(location.search);
+  const pick = (k, ok, fallback) => {
+    let v = p.get(k);
+    try { if (ok.includes(v)) localStorage.setItem('odea.site.' + k, v); else v = localStorage.getItem('odea.site.' + k); } catch (e) {}
+    if (!ok.includes(v) && fallback) v = fallback();
+    if (ok.includes(v)) d[k] = v;
+  };
+  pick('palette', ['editorial', 'sideral', 'emeraude', 'forge', 'obsidienne', 'nocturne']);
+  pick('mode', ['dark', 'light'], () => (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  if (d.mode === 'light') {
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.content = '#f4f1ea';
+  }
+  const poster = document.createElement('link');
+  Object.assign(poster, { rel: 'preload', as: 'image', href: d.mode === 'light' ? '{{FILM_LIGHT_POSTER}}' : '{{FILM_POSTER}}' });
+  document.head.append(poster);
+}
+// The captures wait for app.js, which asks only for those on display, in the chosen style.
+new MutationObserver((changes) => {
+  for (const c of changes) for (const n of c.addedNodes) {
+    if (n.tagName !== 'IMG' || !n.matches('[data-shot], .night')) continue;
+    n.dataset.src = n.getAttribute('src');
+    n.removeAttribute('src');
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
+</script>
+<link rel="stylesheet" href="{{BASE}}styles.css">
+{{EXTRA_FONT_STYLESHEET}}
+{{LANG_SCRIPT}}
+</head>
+<body>
+
+<header class="top" id="top">
+  <a class="br" href="#hero"><img src="{{BASE}}assets/icons/icon-180.png" alt="" width="44" height="44">Odea</a>
+  <span class="sp"></span>
+  <a class="n" href="#scale">{{NAV_NETWORK}}</a>
+  <a class="n" href="#who">{{NAV_WHO}}</a>
+  <a class="n" href="#verdicts">{{NAV_VERDICTS}}</a>
+  <a class="n" href="#plans">{{NAV_PLANS}}</a>
+  <a class="n" href="#machines">{{NAV_MACHINES}}</a>
+  <a class="n" href="#install">{{NAV_INSTALL}}</a>
+  <div class="th" id="th">
+    <button type="button" class="th-btn" id="th-btn" aria-expanded="false" aria-controls="th-pop" aria-label="{{NAV_CHOOSE_PALETTE}}"><i aria-hidden="true"></i></button>
+    <div class="th-pop" id="th-pop" role="group" aria-label="{{NAV_PALETTE_GROUP}}">
+      <button type="button" data-set-palette="editorial" aria-pressed="true" title="{{PAL_EDITORIAL}}"><i aria-hidden="true"></i><span>{{PAL_EDITORIAL}}</span></button>
+      <button type="button" data-set-palette="sideral" aria-pressed="false" title="{{PAL_SIDERAL}}"><i aria-hidden="true"></i><span>{{PAL_SIDERAL}}</span></button>
+      <button type="button" data-set-palette="emeraude" aria-pressed="false" title="{{PAL_EMERAUDE}}"><i aria-hidden="true"></i><span>{{PAL_EMERAUDE}}</span></button>
+      <button type="button" data-set-palette="forge" aria-pressed="false" title="{{PAL_FORGE}}"><i aria-hidden="true"></i><span>{{PAL_FORGE}}</span></button>
+      <button type="button" data-set-palette="obsidienne" aria-pressed="false" title="{{PAL_OBSIDIENNE}}"><i aria-hidden="true"></i><span>{{PAL_OBSIDIENNE}}</span></button>
+      <button type="button" data-set-palette="nocturne" aria-pressed="false" title="{{PAL_NOCTURNE}}"><i aria-hidden="true"></i><span>{{PAL_NOCTURNE}}</span></button>
+    </div>
+    <button type="button" class="th-mode" data-toggle-mode aria-pressed="false" aria-label="{{NAV_SWITCH_LIGHT}}" title="{{NAV_SWITCH_LIGHT}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg></button>
+  </div>
+  <details class="lang-pick" id="lp">
+    <summary class="lang-btn" aria-label="{{NAV_CHOOSE_LANG}}" title="{{NAV_CHOOSE_LANG}}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg><span>{{LANG_CODE_SHORT}}</span><svg class="lang-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></summary>
+    <ul class="lang-pop{{LANG_POP_MOD}}" aria-label="{{NAV_LANG_MENU_ARIA}}">
+{{LANG_MENU_ITEMS}}
+    </ul>
+  </details>
+  <a class="n k" href="https://github.com/human-in-command/odea">GitHub</a>
+</header>
+
+<main>
+
+<section class="hero" id="hero">
+  <div class="hero-top">
+    <div class="hero-title">
+      <div class="eyebrow">{{HERO_EYEBROW}}</div>
+      <h1>{{HERO_H1}}</h1>
+      <div class="mot">{{HERO_MOTTO}}</div>
+    </div>
+    <div class="hero-aside">
+      <p class="sub">{{HERO_SUB}}</p>
+      <p class="not-ai"><strong>{{HERO_NOT_AI_LEAD}}</strong> {{HERO_NOT_AI_BODY}}</p>
+      <div class="cta">
+        <a class="a" href="#install">{{HERO_CTA_START}}</a>
+        <a class="b" href="#screens">{{HERO_CTA_SCREENS}}</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-film">
+    <div class="film-frame is-paused" id="hero-film">
+      <video id="hero-video" class="film-video" muted loop playsinline preload="none" width="1920" height="1080"{{FILM_DATA_ATTRS}} aria-label="{{HERO_FILM_ARIA}}"></video>
+      <script>{ const v = document.currentScript.previousElementSibling, d = v.dataset, m = document.documentElement.dataset.mode; v.parentElement.dataset.film = m; v.poster = m === 'light' ? d.lightPoster : d.poster; }</script>
+      <noscript><style>.film-video{background:url("{{FILM_POSTER}}") center/contain no-repeat}</style></noscript>
+      <button type="button" class="film-ctrl" id="film-ctrl" aria-controls="hero-video" aria-label="{{HERO_FILM_PLAY_ARIA}}" title="{{HERO_FILM_PLAY_ARIA}}">
+        <svg class="ic-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>
+        <svg class="ic-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 2.2v11.6L13.8 8z"/></svg>
+        <span class="film-ctrl-lbl">{{HERO_FILM_PLAY_LABEL}}</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<section class="screens" id="screens" aria-label="{{SCREENS_ARIA}}">
+  <div class="hero-stage">
+    <div class="tabs hero-tabs" id="htabs" role="tablist" aria-label="{{SCREENS_ARIA}}">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="{{SCREENS_CAP_FOR_YOU}}">{{SCREENS_TAB_FOR_YOU}}</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="{{SCREENS_CAP_DECK}}">{{SCREENS_TAB_DECK}}</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="{{SCREENS_CAP_NETWORK}}">{{SCREENS_TAB_NETWORK}}</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="{{SCREENS_CAP_THREADS}}">{{SCREENS_TAB_THREADS}}</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="{{SCREENS_CAP_DOCUMENTS}}">{{SCREENS_TAB_DOCUMENTS}}</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="{{SCREENS_CAP_PLANS}}">{{SCREENS_TAB_PLANS}}</button>
+    </div>
+    <div class="stage-frame" id="hpv">
+      <img class="on" data-shot="for-you" src="{{IMG_FOR_YOU}}" alt="{{SCREENS_ALT_FOR_YOU}}" loading="lazy">
+      <img data-shot="deck" src="{{IMG_DECK}}" alt="{{SCREENS_ALT_DECK}}" loading="lazy">
+      <img data-shot="network" src="{{IMG_NETWORK}}" alt="{{SCREENS_ALT_NETWORK}}" loading="lazy">
+      <img data-shot="threads-relay" src="{{IMG_THREADS}}" alt="{{SCREENS_ALT_THREADS}}" loading="lazy">
+      <img data-shot="documents" src="{{IMG_DOCUMENTS}}" alt="{{SCREENS_ALT_DOCUMENTS}}" loading="lazy">
+      <img data-shot="plans-subs" src="{{IMG_PLANS_SUBS}}" alt="{{SCREENS_ALT_PLANS}}" loading="lazy">
+    </div>
+    <p class="stage-cap" id="hcp">{{SCREENS_CAP_FOR_YOU}}</p>
+  </div>
+</section>
+
+<section id="scale">
+  <div class="net-head">
+    <h2><span>{{SCALE_H2_1}}</span> <span>{{SCALE_H2_2}}</span></h2>
+    <div class="tabs" id="tabs" role="tablist" aria-label="{{SCALE_TABS_ARIA}}">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="{{SCALE_CAP_SOLO}}">{{SCALE_TAB_SOLO}}</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="{{SCALE_CAP_TEAM}}">{{SCALE_TAB_TEAM}}</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="{{SCALE_CAP_ORG}}">{{SCALE_TAB_ORG}}</button>
+    </div>
+    <p class="lead">{{SCALE_LEAD}}</p>
+  </div>
+  <div class="net wide" id="net">
+    <img class="on" data-shot="net1" src="{{IMG_NET1}}" alt="{{SCALE_ALT_SOLO}}" loading="lazy">
+    <img data-shot="net2" src="{{IMG_NET2}}" alt="{{SCALE_ALT_TEAM}}" loading="lazy">
+    <img data-shot="net3" src="{{IMG_NET3}}" alt="{{SCALE_ALT_ORG}}" loading="lazy">
+  </div>
+  <p class="cp" id="cp">{{SCALE_CAP_SOLO}}</p>
+</section>
+
+<section id="style">
+  <div class="head rv">
+    <h2><span>{{STYLE_H2_1}}</span><span>{{STYLE_H2_2}}</span></h2>
+    <p class="lead">{{STYLE_LEAD}}</p>
+  </div>
+  <div class="rv">
+    <div class="tabs" id="stabs" role="tablist" aria-label="{{STYLE_TABS_ARIA}}">
+      <button type="button" class="on" role="tab" id="st-1" aria-controls="sp-1" aria-selected="true">{{STYLE_TAB_CHOOSE}}</button>
+      <button type="button" role="tab" id="st-2" aria-controls="sp-2" aria-selected="false">{{STYLE_TAB_BUILD}}</button>
+      <span class="modes" role="group" aria-label="{{STYLE_MODE_GROUP_ARIA}}"><button type="button" data-set-mode="dark" aria-pressed="true">{{STYLE_MODE_DARK}}</button><button type="button" data-set-mode="light" aria-pressed="false">{{STYLE_MODE_LIGHT}}</button></span>
+    </div>
+    <div id="spanels">
+      <div class="stys" id="sp-1" role="tabpanel" aria-labelledby="st-1">
+        <button type="button" class="sty" data-set-palette="editorial" aria-pressed="true"><span class="hf" data-palette="editorial" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="editorial" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>{{PAL_EDITORIAL}}</span></button>
+        <button type="button" class="sty" data-set-palette="sideral" aria-pressed="false"><span class="hf" data-palette="sideral" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="sideral" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>{{PAL_SIDERAL}}</span></button>
+        <button type="button" class="sty" data-set-palette="emeraude" aria-pressed="false"><span class="hf" data-palette="emeraude" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="emeraude" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>{{PAL_EMERAUDE}}</span></button>
+        <button type="button" class="sty" data-set-palette="forge" aria-pressed="false"><span class="hf" data-palette="forge" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="forge" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>{{PAL_FORGE}}</span></button>
+        <button type="button" class="sty" data-set-palette="obsidienne" aria-pressed="false"><span class="hf" data-palette="obsidienne" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="obsidienne" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>{{PAL_OBSIDIENNE}}</span></button>
+        <button type="button" class="sty" data-set-palette="nocturne" aria-pressed="false"><span class="hf" data-palette="nocturne" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="nocturne" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>{{PAL_NOCTURNE}}</span></button>
+      </div>
+      <div class="build" id="sp-2" role="tabpanel" aria-labelledby="st-2" hidden>
+        <div>
+          <h3>{{STYLE_BUILD_H3}}</h3>
+          <p>{{STYLE_BUILD_INTRO}}</p>
+          <ol>
+            <li><b>{{STYLE_STEP1_TITLE}}</b> {{STYLE_STEP1_BODY_HTML}}</li>
+            <li><b>{{STYLE_STEP2_TITLE}}</b> {{STYLE_STEP2_BODY}}</li>
+            <li><b>{{STYLE_STEP3_TITLE}}</b> {{STYLE_STEP3_BODY}}</li>
+          </ol>
+          <p class="fl"><a href="{{THEMES_DOC_URL}}">{{STYLE_DOC_LINK}}</a></p>
+        </div>
+        <div>
+          <pre tabindex="0" aria-label="{{STYLE_CODE_CAPTION}}"><i>/* web/odea.css */</i>
+:root[data-theme="sombre"][data-palette="nocturne"] {
+  --bg: #0c0b09;
+  --panel: #14120f;
+  --panel-2: #1d1a16;
+  --line: #2e2922;
+  --text: #e9e1d4;
+  --muted: #b8afa0;
+  --accent: #a6c796;
+  --on-accent: #0c0b09;
+  --accent-2: #dfb97a;
+  <i>/* … */</i>
+}</pre>
+          <p class="cp">{{STYLE_CODE_CAPTION}}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="who">
+  <div class="head rv">
+    <h2><span>{{WHO_H2_1}}</span><span>{{WHO_H2_2}}</span></h2>
+    <p class="lead">{{WHO_LEAD}}</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>{{WHO_COL1_TITLE}}</b>
+      {{WHO_COL1_BODY}}
+    </div>
+    <div>
+      <b>{{WHO_COL2_TITLE}}</b>
+      {{WHO_COL2_BODY}}
+    </div>
+    <div>
+      <b>{{WHO_COL3_TITLE}}</b>
+      {{WHO_COL3_BODY_HTML}}
+    </div>
+  </div>
+</section>
+
+<section id="verdicts">
+  <div class="head rv">
+    <h2><span>{{VERDICTS_H2_1}}</span><span>{{VERDICTS_H2_2}}</span></h2>
+    <p class="lead">{{VERDICTS_LEAD}}</p>
+  </div>
+  <div class="deck rv">
+    <img class="cap" data-shot="deck" src="{{IMG_DECK}}" alt="{{VERDICTS_DECK_ALT}}" loading="lazy" width="2200" height="1310">
+  </div>
+  <div class="ui">
+    <div class="g dec rv">
+      <div class="tx">
+        <h3>{{VERDICTS_DECIDE_TITLE}}</h3>
+        <p>{{VERDICTS_DECIDE_BODY}}</p>
+      </div>
+      <div class="im"><img data-shot="decide" src="{{IMG_DECIDE}}" alt="{{VERDICTS_DECIDE_ALT}}" loading="lazy" width="1600" height="1829"></div>
+    </div>
+    <div class="g ph rv">
+      <div class="tx">
+        <h3>{{VERDICTS_PHONE_TITLE}}</h3>
+        <p>{{VERDICTS_PHONE_BODY}}</p>
+      </div>
+      <div class="im"><img data-shot="phone" src="{{IMG_PHONE}}" alt="{{VERDICTS_PHONE_ALT}}" loading="lazy" width="780" height="1688"></div>
+    </div>
+    <div class="g fol rv">
+      <div class="tx">
+        <h3>{{VERDICTS_FOLLOW_TITLE}}</h3>
+        <p>{{VERDICTS_FOLLOW_BODY}}</p>
+      </div>
+      <div class="im"><img data-shot="follow" src="{{IMG_FOLLOW}}" alt="{{VERDICTS_FOLLOW_ALT}}" loading="lazy" width="632" height="1324"></div>
+    </div>
+    <div class="duo">
+      <div class="g rv">
+        <div class="tx">
+          <h3>{{VERDICTS_WRITE_TITLE}}</h3>
+          <p>{{VERDICTS_WRITE_BODY}}</p>
+        </div>
+        <div class="im"><img data-shot="write" src="{{IMG_WRITE}}" alt="{{VERDICTS_WRITE_ALT}}" loading="lazy" width="1376" height="825"></div>
+      </div>
+      <div class="g rv">
+        <div class="tx">
+          <h3>{{VERDICTS_RECEIVE_TITLE}}</h3>
+          <p>{{VERDICTS_RECEIVE_BODY}}</p>
+        </div>
+        <div class="im fd"><img data-shot="receive" src="{{IMG_RECEIVE}}" alt="{{VERDICTS_RECEIVE_ALT}}" loading="lazy" width="1560" height="479"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="plans">
+  <div class="head rv">
+    <h2><span>{{PLANS_H2_1}}</span><span>{{PLANS_H2_2}}</span></h2>
+    <p class="lead">{{PLANS_LEAD}}</p>
+  </div>
+  <ul class="hn rv">
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-56 0L56 0M-48.5-28L48.5 28M-28-48.5L28 48.5M0-56L0 56M28-48.5L-28 48.5M48.5-28L-48.5 28" stroke-width="11"/></svg>Claude Code</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M-30-54H30A24 24 0 0 1 54-30V30A24 24 0 0 1 30 54H-30A24 24 0 0 1-54 30V-30A24 24 0 0 1-30-54z"/><path class="ic" d="M-28-22L-6 0L-28 22M6 24H30" stroke-width="11"/></svg>Codex CLI</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-64Q8-8 64 0Q8 8 0 64Q-8 8-64 0Q-8-8 0-64z"/></svg>Gemini CLI</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-58L50.2-29L50.2 29L0 58L-50.2 29L-50.2-29z"/><path class="ic" d="M0 0L0-58M0 0L50.2 29M0 0L-50.2 29" stroke-width="7"/></svg>Cursor Agent</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-14-46H-44V46H-14M14-46H44V46H14" stroke-width="13"/><path class="if" d="M-13-18H13V18H-13z"/></svg>OpenCode</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-62L62 0L0 62L-62 0z"/><path class="ic" d="M-19-20H19L-19 20H19" stroke-width="11"/></svg>ZCode / GLM</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M46 0A46 46 0 1 1-46 0A46 46 0 1 1 46 0z" stroke-width="11"/><path class="il" d="M-52 52L52-52" stroke-width="11"/></svg>Grok Build</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-40-36H40M-18-36V36M18-36V24A12 12 0 0 0 36 36" stroke-width="11"/></svg>Pi</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-42-34L0 40L42-34" stroke-width="12"/></svg>Mistral Vibe</li>
+    <li class="lo"><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-50-42H50V-6H-50zM-50 10H50V46H-50z" stroke-width="10"/><path class="if" d="M-34-30H-18V-18H-34zM-34 22H-18V34H-34z"/></svg><span>{{PLANS_LOCAL_LABEL}}</span></li>
+  </ul>
+  <div class="rv">
+    <div class="tabs" id="ptabs" role="tablist">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="{{PLANS_CAP_SUBS}}">{{PLANS_TAB_SUBS}}</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="{{PLANS_CAP_CASCADE}}">{{PLANS_TAB_CASCADE}}</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="{{PLANS_CAP_USAGE}}">{{PLANS_TAB_USAGE}}</button>
+    </div>
+    <div class="net pv" id="pv">
+      <img class="on" data-shot="plans-subs" src="{{IMG_PLANS_SUBS}}" alt="{{PLANS_ALT_SUBS}}" loading="lazy">
+      <img data-shot="plans-cascade" src="{{IMG_PLANS_CASCADE}}" alt="{{PLANS_ALT_CASCADE}}" loading="lazy">
+      <img data-shot="plans-usage" src="{{IMG_PLANS_USAGE}}" alt="{{PLANS_ALT_USAGE}}" loading="lazy">
+    </div>
+    <p class="cp" id="pcp">{{PLANS_CAP_SUBS}}</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>{{PLANS_COL1_TITLE}}</b>
+      {{PLANS_COL1_BODY}}
+    </div>
+    <div>
+      <b>{{PLANS_COL2_TITLE}}</b>
+      {{PLANS_COL2_BODY}}
+    </div>
+    <div>
+      <b>{{PLANS_COL3_TITLE}}</b>
+      {{PLANS_COL3_BODY}}
+    </div>
+  </div>
+  <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/reference/providers-terms.md">{{PLANS_DOC_LINK}}</a></p>
+</section>
+
+<section id="machines">
+  <div class="head rv">
+    <h2><span>{{MACHINES_H2_1}}</span><span>{{MACHINES_H2_2}}</span></h2>
+    <p class="lead">{{MACHINES_LEAD}}</p>
+  </div>
+  <div class="rv">
+    <div class="tabs" id="mtabs" role="tablist">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="{{MACHINES_CAP_LIVE}}">{{MACHINES_TAB_LIVE}}</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="{{MACHINES_CAP_DIAGRAM}}">{{MACHINES_TAB_DIAGRAM}}</button>
+    </div>
+    <div class="net mv-frame" id="mv-frame">
+      <img class="on" data-shot="machines" src="{{IMG_MACHINES}}" alt="{{MACHINES_ALT_LIVE}}" loading="lazy">
+      <img class="night" src="{{IMG_MACHINES_DIAGRAM}}" alt="{{MACHINES_ALT_DIAGRAM}}" loading="lazy">
+    </div>
+    <p class="cp" id="mcp">{{MACHINES_CAP_LIVE}}</p>
+  </div>
+</section>
+
+<section id="guardrails">
+  <div class="head rv">
+    <h2><span>{{GUARDRAILS_H2_1}}</span><span>{{GUARDRAILS_H2_2}}</span></h2>
+    <p class="lead">{{GUARDRAILS_LEAD}}</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>{{GUARDRAILS_COL1_TITLE}}</b>
+      {{GUARDRAILS_COL1_BODY}}
+    </div>
+    <div>
+      <b>{{GUARDRAILS_COL2_TITLE}}</b>
+      {{GUARDRAILS_COL2_BODY}}
+    </div>
+    <div>
+      <b>{{GUARDRAILS_COL3_TITLE}}</b>
+      {{GUARDRAILS_COL3_BODY_HTML}}
+    </div>
+  </div>
+  <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/.github/SECURITY.md">{{GUARDRAILS_DOC_LINK}}</a></p>
+
+  <div class="syn rv">
+    <h3>{{GUARDRAILS_VISUM_TITLE_HTML}}</h3>
+    <div>
+      <p>{{GUARDRAILS_VISUM_BODY}}</p>
+      <a href="{{VISUM_URL}}">{{GUARDRAILS_VISUM_LINK}}</a>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="inst rv">
+    <div>
+      <h2><span>{{INSTALL_H2_1}}</span><span>{{INSTALL_H2_2}}</span></h2>
+      <p class="lead" style="margin-top:20px">{{INSTALL_LEAD}}</p>
+      <div class="agent-box">
+        <b>{{INSTALL_AGENT_TITLE}}</b>
+        <p>{{INSTALL_AGENT_INTRO}}</p>
+        <div class="code-wrap">
+          <pre id="agent-cmd">{{INSTALL_AGENT_PROMPT}}</pre>
+          <button type="button" class="copy-btn" data-copy="agent-cmd">{{INSTALL_COPY}}</button>
+        </div>
+        <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/guides/install-with-agent.md">{{INSTALL_AGENT_GUIDE_LINK}}</a></p>
+      </div>
+    </div>
+    <div>
+      <div class="code-wrap">
+        <pre id="docker-cmd">mkdir odea &amp;&amp; cd odea
+curl -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml
+docker compose up -d --no-build
+<i>{{INSTALL_DOCKER_COMMENT}}</i></pre>
+        <button type="button" class="copy-btn" data-copy="docker-cmd">{{INSTALL_COPY}}</button>
+      </div>
+      <details class="more">
+        <summary>{{INSTALL_WORKSTATION_SUMMARY}}</summary>
+        <pre><i># Linux</i>
+curl -fsS https://odea.example.com/api/v3/installer | sh -s -- &lt;code&gt;
+<i># Windows PowerShell</i>
+&amp; ([scriptblock]::Create((irm https://odea.example.com/api/v3/installer?os=windows))) &lt;code&gt;</pre>
+      </details>
+      <p class="fl">{{INSTALL_RELEASES_NOTE_HTML}}</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="credits" id="thanks">
+  <details class="cr-wrap">
+    <summary>{{FOOTER_CREDITS_SUMMARY}}</summary>
+    <div class="cr" id="cr">
+{{FOOTER_CREDITS_HTML}}
+    </div>
+  </details>
+  <div class="end">
+    <img src="{{BASE}}assets/icons/icon-180.png" alt="" width="40" height="40">
+    <span>Odea · GNU AGPL-3.0 · <a href="{{HIC_URL}}">Human in Command</a></span>
+    <a href="https://github.com/human-in-command/odea/blob/main/.github/SECURITY.md">{{FOOTER_SECURITY}}</a>
+    <a href="https://github.com/human-in-command/odea/blob/main/docs/reference/limitations.md">{{FOOTER_LIMITATIONS}}</a>
+    <a href="https://github.com/human-in-command/odea/blob/main/docs/guides/tour.md">{{FOOTER_TOUR}}</a>
+    <a href="https://github.com/human-in-command/odea">GitHub</a>
+    <a href="https://github.com/human-in-command/odea/issues/new">{{FOOTER_REPORT_WORDING}}</a>
+    <a href="#hero">{{FOOTER_BACK_TO_TOP}}</a>
+  </div>
+</footer>
+
+<script type="application/json" id="site-i18n">{{SITE_I18N_JSON}}</script>
+<script src="{{BASE}}app.js"></script>
+</body>
+</html>

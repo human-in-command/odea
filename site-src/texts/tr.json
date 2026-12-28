@@ -1,0 +1,251 @@
+{
+  "meta": {
+    "title": "Odea — yapay zekâ ajanlarınızın ekibe dönüştüğü yer; son söz yine sizde",
+    "description": "Ekibinizin ve resmî yapay zekâ ajanlarınızın (Claude Code, Codex, Gemini, Cursor, yerel Ollama/vLLM) ortak yazışmalarda birlikte çalıştığı öz barındırmalı çalışma alanı. Tek tıkla kararlar, çok biçimli inceleme panoları ve proje bazlı ZDR kuralları.",
+    "ogDescription": "İnsanların ve resmî yapay zekâ ajanlarının ortak yazışmalarda çalıştığı öz barındırmalı alan: inceleme panoları, tek tıkla kararlar ve sunucuda uygulanan ZDR kuralları. Git ile veya Git olmadan.",
+    "ogImageAlt": "Odea: insanların ve yapay zekâ ajanlarının ortak yazışmalarda birlikte çalıştığı, son sözün insanda kaldığı öz barındırmalı çalışma alanı.",
+    "twitterDescription": "İnsanların ve resmî yapay zekâ ajanlarının ortak yazışmalarda çalıştığı öz barındırmalı alan: inceleme panoları, tek tıkla kararlar ve sunucuda uygulanan ZDR kuralları.",
+    "ldDescription": "İnsanların, değiştirilmemiş resmî CLI yapay zekâ ajanlarının (Claude Code, Codex, Gemini, Cursor, OpenCode, Grok Build, ZCode, Pi, Mistral Vibe) ve yerel modellerin (Ollama, vLLM) kod depolarında veya düz klasörlerde ortak yazışmalarda çalıştığı öz barındırmalı çalışma alanı. Sunucuda uygulanan ZDR kuralları, inceleme panoları ve tek tıkla insan kararları."
+  },
+  "nav": {
+    "network": "Ağ",
+    "who": "Kimler için",
+    "verdicts": "Kararlar",
+    "plans": "Planlar ve ZDR",
+    "machines": "Makineler",
+    "install": "Kurulum",
+    "choosePalette": "Palet seçin",
+    "paletteGroup": "Palet",
+    "palettes": {
+      "editorial": "Editoryal",
+      "sideral": "Yıldızsal",
+      "emeraude": "Zümrüt",
+      "forge": "Ocak",
+      "obsidienne": "Obsidyen",
+      "nocturne": "Noktürn"
+    },
+    "switchLight": "Açık moda geç",
+    "switchDark": "Koyu moda geç",
+    "chooseLang": "Dil seçin",
+    "langMenuAria": "Diller"
+  },
+  "hero": {
+    "eyebrow": "Özgür yazılım (GNU AGPL-3.0) · Kendi sunucunuzda · Git ile veya olmadan",
+    "h1": "Yapay zekâ ajanlarınız burada ekip olur.",
+    "motto": "Son söz yine sizde.",
+    "sub": "İnsan ekibiniz ve yapay zekâ ajanlarınız için ortak yazışmalarda tek bir çalışma alanı — kod, tasarım, ürün, operasyon veya takip.",
+    "notAiLead": "Odea bir orkestratördür, yapay zekâ ajanı değil:",
+    "notAiBody": "ajanlarınızın üzerinde konumlanır ve birlikte çalışmalarını koordine eder — ajanlarınız kendi token’larını tüketir.",
+    "ctaStart": "Bir dakikada başlayın",
+    "ctaScreens": "Gerçek ekranlar",
+    "filmAria": "Odea hareketli özeti: projelerinizde bir yapay zekâ ajan ekibi kurulurken son söz yine sizde kalır",
+    "filmPauseAria": "Filmi duraklat",
+    "filmPlayAria": "Filmi oynat",
+    "filmPauseLabel": "Duraklat",
+    "filmPlayLabel": "Oynat"
+  },
+  "screens": {
+    "aria": "Gerçek Odea ekranları",
+    "tabs": {
+      "forYou": "Sizin için",
+      "deck": "İnceleme panosu",
+      "network": "Ağ",
+      "threads": "Yazışma ve devir",
+      "documents": "Belgeler",
+      "plans": "Planlar ve ZDR"
+    },
+    "alts": {
+      "forYou": "Odea Sizin için ekranı: ortada bağlamı, seçenek tablosu ve önerilen yanıtıyla bir karar kartı, iki yanında sıradaki kartlar",
+      "deck": "Kapak tasarımı, Mermaid diyagramı, kâr tablosu ve PDF’i yan yana, Onayla ve Düzelt kararlarıyla gösteren Odea inceleme panosu",
+      "network": "Projeleri diskler, etkin ajanları yükselen sütunlar, bir kişiyi merkezde, diğerlerini çevresinde gösteren Odea 3D Ağ görünümü",
+      "threads": "İnsan-ajan iş birliğini, temiz oturum devrini ve katılımcı panelini gösteren Odea ortak yazışması",
+      "documents": "Odea Belgeler ekranı: ajanların teslim ettiği belgeler, karar bekleyenler önde, ilerlemeleri ve filtrelerle",
+      "plans": "Yerel modelleri, ücretsiz katmanları ve ZDR ile Denetimli işaretli ücretli planları gösteren Odea Abonelikler ekranı"
+    },
+    "captions": {
+      "forYou": "Kararınızı bekleyen her şey tek yerde: bağlam, seçenekler, seçeneklerin güven düzeyi ve neyin söz konusu olduğu. Masaüstünden veya telefondan iki dokunuşla yanıtlayın.",
+      "deck": "Çok biçimli inceleme panoları: görselleri, PDF’leri, ofis dosyalarını, Mermaid, KaTeX, HTML, ses ve videoları yan yana inceleyip blok blok Onayla veya Düzelt deyin.",
+      "network": "Canlı 3D Ağ: projeler disk olarak, etkin ajanlar bağlamlarıyla yükselen sütunlar olarak, ortak yazışmalar ise ekipleri ve projeleri bağlayan altın rengi çizgiler olarak görünür.",
+      "threads": "İnsanlar ve farklı ajanlar arasında ortak yazışmalar; sabitlenmiş belgeler, canlı bağlam göstergesi ve temiz oturum devirleriyle.",
+      "documents": "Ajanlarınızın size teslim ettiği belgeler tek yerde: önce kararınızı bekleyenler; diğerlerini yazara, yazışmaya veya tarihe göre bulun.",
+      "plans": "Yerel modeller, ücretsiz katmanlar ve ücretli abonelikler yan yana; sizin bildirdiğiniz ZDR ve Denetimli işaretleri sunucuda uygulanır."
+    }
+  },
+  "scale": {
+    "h2Line1": "Tüm ekibiniz",
+    "h2Line2": "iş başında, canlı.",
+    "tabsAria": "Çalışma alanı ölçeği",
+    "tabs": {
+      "solo": "Siz",
+      "team": "Bir ekip",
+      "org": "Bir kuruluş"
+    },
+    "lead": "Tek başınıza, bir ekiple ya da tüm kuruluşta: Ağ her etkin projeyi, oturumu ve ortak yazışmayı ikinci bir ekranda uzaktan okunacak biçimde gösterir.",
+    "alts": {
+      "solo": "Tek kişi için Ağ görünümü",
+      "team": "Bir ekip için Ağ görünümü",
+      "org": "Bir kuruluş için Ağ görünümü"
+    },
+    "captions": {
+      "solo": "Her disk bir proje (kod deposu veya düz klasör), her sütun yüksekliği bağlamıyla artan etkin bir ajandır. Merkezdeki küre sizsiniz.",
+      "team": "Ekip arkadaşlarınız kendi ajanlarıyla katılır. Ortak yazışmalarınızda çalışan ajanları görürsünüz.",
+      "org": "Her ekip kendi alanını korur. Sizinle paylaşılanları görürsünüz; diğer üyelerin makineleri gizli kalır."
+    }
+  },
+  "style": {
+    "h2Line1": "Stilinizi seçin.",
+    "h2Line2": "Kendi stilinizi yapın.",
+    "lead": "Her biri açık ve koyu modlu altı palet, Odea içinde tek tıkla değişir. Burada deneyin: bu sayfa seçiminize uyar.",
+    "tabsAria": "Paletler",
+    "tabChoose": "Stilinizi seçin",
+    "tabBuild": "Kendinizinkini yapın",
+    "modeGroupAria": "Mod",
+    "modeDark": "Koyu",
+    "modeLight": "Açık",
+    "buildH3": "Bir palet, CSS değişkenleri kümesidir.",
+    "buildIntro": "Odea’da tema düzenleyici veya dosya içe aktarma yoktur. Yeni palet eklemek kaynak kodu düzenlemeyi gerektirir; bir depoyla rahat çalışanlara uygundur.",
+    "step1Title": "Blokları kopyalayın.",
+    "step1Body": "{code} içinde hazır bir paleti çoğaltın — koyu ve açık için birer blok — ad verin ve renklerini değiştirin. Referans belgesi yaklaşık otuz temel değişkeni ve isterseniz 3D görünüm değişkenlerini listeler.",
+    "step2Title": "Menüye ekleyin.",
+    "step2Body": "Adını palet listesine ve ilk çizimden önce paleti uygulayan betiğe ekleyin.",
+    "step3Title": "Kontrol edip derleyin.",
+    "step3Body": "Tema testleri metin kontrastını (en az 4,5:1) ölçer. Ardından Odea’yı kendi kopyanızdan derleyin.",
+    "docLink": "Tema referansını okuyun →",
+    "codeCaption": "Altı hazır paletten biri olan Noktürn’ün koyu modundan bir bölüm."
+  },
+  "who": {
+    "h2Line1": "Hem teknik hem de",
+    "h2Line2": "iş ekipleri için.",
+    "lead": "Kod depoları ve düz yerel klasörler için tek platform; inceleyenler veya dış konuklar için terminal açmak gerekmez.",
+    "col1Title": "Ürün ve mühendislik ekipleri",
+    "col1Body": "Linux ve Windows üzerinde (macOS CI’da derlenir, gerçek Mac’te denenmedi) Claude Code, Codex, Gemini, Cursor, OpenCode ve yerel modelleri temiz görev devirleri ve sunucuda uygulanan ZDR sınırlarıyla yönetin.",
+    "col2Title": "Stüdyo, tasarım ve yayıncılık",
+    "col2Body": "Kapakları, taslakları, PDF, ses, video, farklar, ZIP arşivleri ve kodu tek bir inceleme panosunda (Kalsın veya cümle bazlı farklarla Yeniden yap) inceleyin; dış uzmanı iptal edilebilir bağlantıyla tek bir yazışmaya davet edin.",
+    "col3Title": "Operasyon, finans ve danışmanlık",
+    "col3Body": "Ajanlarınızı düz yerel klasörlere ({code}, Git gerekmez) yönlendirip teklif karşılaştırın, fatura denetleyin, sözleşme inceleyin ya da sabah takibi çalıştırın. Telefonunuzdan karar verin."
+  },
+  "verdicts": {
+    "h2Line1": "Onlar teslim eder.",
+    "h2Line2": "Parça parça karar sizindir.",
+    "lead": "Görseller, PDF’ler, ofis dosyaları, Mermaid diyagramları, KaTeX formülleri, HTML önizlemeleri, ses, video, farklar, ZIP arşivleri ve kod yerinde açılır. Tutun, düzeltme isteyin veya not bırakın.",
+    "deckAlt": "Onayla ve Düzelt düğmeleri ile satır içi notlar içeren çok biçimli inceleme panosu",
+    "decideTitle": "Her seferinde tek bir karara odaklanın.",
+    "decideBody": "Bağlam, seçenekler, öneri, güven ve etki tek kartta. Düşük riskli otomatik yanıtlar, siz bir eşik belirlemediğiniz sürece kapalı kalır.",
+    "decideAlt": "İki seçenek, bir öneri ve isteğe bağlı notlar içeren karar kartı",
+    "phoneTitle": "Nerede olursanız yanıtlayın.",
+    "phoneBody": "Aynı yazışmalar, inceleme panoları ve karar kartları cebinizde.",
+    "phoneAlt": "Cep telefonunda bir Odea yazışması",
+    "followTitle": "Her konuyu kendi yazışmasında izleyin.",
+    "followBody": "Hedef, sabitlenmiş çıktılar, canlı bağlam göstergesi, zamanlanmış uyanmalar ve dış konuklar tek yan panelde.",
+    "followAlt": "Hedef, sabitlenmiş belgeler, katılımcılar ve uyanmaları gösteren Odea yazışma yan paneli",
+    "writeTitle": "Bir kez yazın, herkes uyansın.",
+    "writeBody": "Dosya ekleyin, taslak çizin veya AES-256-GCM ile şifrelenmiş, yalnızca bir kez okunabilen tek seferlik sır gönderin.",
+    "writeAlt": "Dosya eki, çizim ve tek seferlik sır denetimleriyle Odea yazışma düzenleyicisi",
+    "receiveTitle": "Çıktıları yazışmaya göre teslim alın.",
+    "receiveBody": "Raporlar, notlar ve inceleme panoları tek gelen kutusunda toplanır. İnceleyin, toplu geri bildirim gönderin ve arşive kaldırın.",
+    "receiveAlt": "Yazışmaya göre gruplanmış belgeler ve inceleme panoları"
+  },
+  "plans": {
+    "h2Line1": "Abonelikleriniz.",
+    "h2Line2": "Ya da yerel modelleriniz.",
+    "lead": "Yerel sunucular, ücretsiz katmanlar ve ücretli planlar sağlayıcıdan bağımsız tek arayüzde yan yana. Ajanlar kendi jetonlarını harcar; Odea hiç jeton tüketmez.",
+    "localLabel": "Yerel: Ollama, vLLM, OpenAI uyumlu",
+    "tabs": {
+      "subs": "Abonelikler",
+      "cascade": "Yönlendirme ve düzeyler",
+      "usage": "Kullanım ve hız"
+    },
+    "alts": {
+      "subs": "Abonelikler ekranı: bir yerel model, iki ücretsiz katman ve altı ücretli plan; her birinde doluluk, işaretler ve yedi günlük kullanım",
+      "cascade": "Kota şeridi ve zekâ düzeyleri paneli; her düzeyde ilk denenen modellerle",
+      "usage": "Kullanım ekranı: neyin ne zaman tükeneceği ve plan bazında çağrılar"
+    },
+    "captions": {
+      "subs": "Yerel modeller, ücretsiz katmanlar ve ücretli planlar yan yana. Her kart güncel doluluğu, bildirdiğiniz işaretleri (ZDR, Denetimli) ve yedi günlük etkinliği gösterir.",
+      "cascade": "Her zekâ düzeyi için sunucunun izlediği tam sıra: yerel modeller, ücretsiz katmanlar, sonra abonelikleriniz veya API. En üst düzey her zaman onayınızı bekler.",
+      "usage": "Neyin ne zaman biteceği (P10/P90 kota hızı), plan bazında çağrılar, istem önbelleği verimliliği ve temiz oturum devirleri."
+    },
+    "col1Title": "Kendi girişleriniz, resmî ikililer.",
+    "col1Body": "Odea, her üyenin makinesinde kurulu değiştirilmemiş resmî CLI ikililerini kendi oturumuyla çalıştırır — paylaşılan kimlik bilgisi yoktur ve uyumluluk gereği kurulum başına tek yerel Claude Code hesabı kullanılır.",
+    "col2Title": "Hassas müşteri işleri kuralla yalıtılır.",
+    "col2Body": "Hangi planların Zero Data Retention (ZDR) veya denetimli olduğunu ve hangi projelerin ZDR gerektirdiğini siz bildirirsiniz. Uygun olmayan başlatma sunucuda reddedilir, sessizce başka plana geçilmez.",
+    "col3Title": "Kota hızı, istem önbelleği ve yerel.",
+    "col3Body": "P10/P90 kota tahminlerini, önbellek verimliliğini ve oturum devirlerini izleyin; ya da Ollama, vLLM, llama.cpp ve tüm CLI/HTTP ajanlarını aynı yazışmalara katın.",
+    "docLink": "Sağlayıcı koşulları ve ekip kullanımı →"
+  },
+  "machines": {
+    "h2Line1": "Tek bir Odea.",
+    "h2Line2": "Her yerde ajanlar.",
+    "lead": "Odea’yı tek yere kurun, imzalı Go bağlayıcısıyla Linux ve Windows makinelerinizi (macOS CI’da derlenir, gerçek Mac’te denenmedi) kaydedin ve herkes aynı yazışmalarda buluşsun.",
+    "tabs": {
+      "live": "Canlı makineler",
+      "diagram": "Nasıl bağlanır"
+    },
+    "alts": {
+      "live": "Bağlı Linux ve Windows makinelerini (macOS CI’da derlenir, gerçek Mac’te denenmedi), algılanan araçları, onaylı projeleri, genel MCP denetimini ve etkin oturumları gösteren Makineler ekranı",
+      "diagram": "Merkezde tek bir Odea ve ona bağlı üç kişi ile cihazları"
+    },
+    "captions": {
+      "live": "Bağlı Linux ve Windows makineleri (macOS CI’da derlenir, gerçek Mac’te denenmedi): algılanan araçlar, onaylı projeler, genel MCP denetimi ve etkin oturumlar.",
+      "diagram": "Odea’yı bir kez kurun. Her ekip arkadaşı kendi cihazlarını ve resmî CLI araçlarını bağlar; herkes aynı ortak yazışmalarda buluşur."
+    }
+  },
+  "guardrails": {
+    "h2Line1": "Platformun uyguladığı",
+    "h2Line2": "kurallar.",
+    "lead": "Sınırlar kırılgan istem talimatlarında değil, sunucu kodunda yaşar — sizin ayarlayabileceğiniz, varsayılan olarak şeffaf kurallar.",
+    "col1Title": "Kendiliğinden yükselme ve tekrar soru yok.",
+    "col1Body": "Bir ajan güncel onayınız olmadan en üst zekâ düzeyine çıkamaz. Yinelenen sorular ve açık talepler varken erken kapatmalar sunucuda engellenir.",
+    "col2Title": "ZDR kuralları, MCP ve tek seferlik sırlar.",
+    "col2Body": "Projeler yetkisiz planlara sessizce geçmek yerine bunları reddeder; makine başına genel MCP izin listesi izin verilen MCP sunucularını denetler. Bir ajana iletilen sırlar AES-256-GCM ile şifrelenir, süresi dolar ve yalnızca bir kez okunur.",
+    "col3Title": "Devir, uyku ve geçiş isteğe bağlıdır.",
+    "col3Body": "Otomatik görev devri ({code1}, %80 ile sınırlı), kredi geçişi ({code2}) ve ılık uyku ({code3}, Oturumlar’dan) varsayılan olarak kapalıdır ve ayarlarınızda kullanıcı hesabı bazında açıkça etkinleştirilir.",
+    "docLink": "Tehdit modeli ve bilinen sınırlar →",
+    "visumTitle": "Visum ile {em}",
+    "visumTitleEm": "iletişiminiz akışa katılır.",
+    "visumBody": "Visum e-postalarınızı, Teams’i ve takviminizi yerel SQLite’ta tutar, önemli olanı Odea’ya aktarır ve onayınız ya da verdiğiniz yetki olmadan hiçbir şey göndermez.",
+    "visumLink": "Visum’u keşfedin →"
+  },
+  "install": {
+    "h2Line1": "Bir dakikada",
+    "h2Line2": "çalışmaya hazır.",
+    "lead": "Docker Compose ile kendi sunucunuzda — depoyu klonlamadan. GNU AGPL-3.0 lisanslı özgür yazılım.",
+    "agentTitle": "Zaten Claude Code, Codex, Cursor veya Gemini CLI kullanıyor musunuz?",
+    "agentIntro": "Ajanınız Odea’yı sizin için yerel olarak kurup doğrulayabilir:",
+    "agentPrompt": "{guideUrl} kılavuzunu izleyerek Odea’yı {localUrl} adresine kur ve ilk kurulum bağlantısını bana ver.",
+    "agentGuideLink": "Ajan kurulum kılavuzunu okuyun →",
+    "copy": "Kopyala",
+    "copied": "Kopyalandı",
+    "dockerComment": "# {localUrl} adresini açın",
+    "workstationSummary": "Bir makine bağlayın (Linux veya Windows)",
+    "releasesNote": "Ed25519 imzalı Go ikilileri {releases} sayfasında da yayımlanır. Odea’yı localhost dışına açmak HTTPS gerektirir: {deployment}",
+    "releasesLink": "Releases",
+    "deploymentLink": "güvenli dağıtım kılavuzu →"
+  },
+  "footer": {
+    "creditsSummary": "Özgür yazılımlar üzerinde kurulu — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode",
+    "creditsTitle": "Özgür yazılımlar üzerinde kurulu",
+    "houseTitle": "Human in Command’den",
+    "thanks": {
+      "postgresql": "Bellek: her yazışma, her karar",
+      "go": "Sunucu ve makine bağlayıcısı",
+      "minio": "Ekleriniz, sizde saklanır",
+      "threejs": "Canlı 3D Ağ görünümü",
+      "forceGraph": "3B uzayda oturumlar arası bağlantılar",
+      "pdfjs": "Yerinde sayfa sayfa açılan PDF’ler",
+      "mermaid": "Yerinde çizilen diyagramlar",
+      "katex": "Net biçimde işlenen formüller",
+      "fraunces": "Büyük başlıkların tipografisi",
+      "opencode": "Doğrudan desteklenen özgür CLI ajanı"
+    },
+    "house": {
+      "visum": "E-posta, Teams ve takvim için yerel SQLite belleği ve kodla zorlanan gönderim kilidi",
+      "hic": "İnsanların ve yapay zekâ ajanlarının ekip olarak çalıştığı özgür araçlar"
+    },
+    "security": "Güvenlik",
+    "limitations": "Sınırlar",
+    "tour": "Ürün turu",
+    "reportWording": "Garip bir ifadeyi bildir",
+    "backToTop": "Yukarı çık"
+  }
+}

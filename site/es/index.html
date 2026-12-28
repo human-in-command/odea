@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="es" data-base="../" data-media="https://human-in-command.github.io/media/odea/1.2/" data-shots="en" data-palette="editorial" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Odea — donde tus agentes de IA se vuelven equipo, y tú tienes la última palabra</title>
+<meta name="description" content="Espacio autoalojado donde tu equipo y tus agentes de IA oficiales (Claude Code, Codex, Gemini, Cursor, modelos locales Ollama/vLLM) trabajan en hilos compartidos, con decisiones en un clic, paneles de revisión multiformato y reglas ZDR por proyecto.">
+<link rel="canonical" href="https://human-in-command.github.io/odea/es/">
+<link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/">
+<link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/">
+<link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/">
+<link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/">
+<link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/">
+<link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/">
+<link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/">
+<link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/">
+<link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/">
+<link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/">
+<link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/">
+<link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Odea">
+<meta property="og:locale" content="es_ES">
+<meta property="og:title" content="Odea — donde tus agentes de IA se vuelven equipo, y tú tienes la última palabra">
+<meta property="og:description" content="Espacio autoalojado donde humanos y agentes de IA oficiales trabajan en hilos compartidos, con paneles de revisión, decisiones en un clic y reglas ZDR en el servidor. Con o sin Git.">
+<meta property="og:url" content="https://human-in-command.github.io/odea/es/">
+<meta property="og:image" content="https://human-in-command.github.io/odea/assets/share-es.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Odea: espacio autoalojado donde humanos y agentes de IA colaboran en hilos compartidos mientras el humano tiene la última palabra.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Odea — donde tus agentes de IA se vuelven equipo, y tú tienes la última palabra">
+<meta name="twitter:description" content="Espacio autoalojado donde humanos y agentes de IA oficiales trabajan en hilos compartidos, con paneles de revisión, decisiones en un clic y reglas ZDR en el servidor.">
+<meta name="twitter:image" content="https://human-in-command.github.io/odea/assets/share-es.jpg">
+<meta name="twitter:image:alt" content="Odea: espacio autoalojado donde humanos y agentes de IA colaboran en hilos compartidos mientras el humano tiene la última palabra.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Odea",
+  "inLanguage": "es",
+  "url": "https://human-in-command.github.io/odea/es/",
+  "description": "Espacio autoalojado donde humanos y agentes de IA CLI oficiales sin modificar (Claude Code, Codex, Gemini, Cursor, OpenCode, Grok Build, ZCode, Pi, Mistral Vibe) junto a tus modelos locales (Ollama, vLLM) trabajan en hilos compartidos sobre repositorios de código o carpetas simples. Reglas ZDR en el servidor, paneles de revisión y decisiones humanas en un clic.",
+  "applicationCategory": "BusinessApplication, DeveloperApplication",
+  "operatingSystem": "Linux, Windows, macOS",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "image": "https://human-in-command.github.io/odea/assets/share-es.jpg",
+  "codeRepository": "https://github.com/human-in-command/odea",
+  "sameAs": [
+    "https://github.com/human-in-command/odea"
+  ],
+  "publisher": {
+    "@type": "Organization",
+    "name": "Human in Command",
+    "url": "https://human-in-command.github.io/"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "EUR"
+  }
+}
+</script>
+<link rel="icon" href="../assets/icons/favicon.ico">
+<link rel="apple-touch-icon" href="../assets/icons/icon-180.png">
+<link rel="preload" href="../assets/fonts/Fraunces.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// Palette and mode: set before the first paint, from the address, the saved choice, or the device setting.
+{
+  const d = document.documentElement.dataset, p = new URLSearchParams(location.search);
+  const pick = (k, ok, fallback) => {
+    let v = p.get(k);
+    try { if (ok.includes(v)) localStorage.setItem('odea.site.' + k, v); else v = localStorage.getItem('odea.site.' + k); } catch (e) {}
+    if (!ok.includes(v) && fallback) v = fallback();
+    if (ok.includes(v)) d[k] = v;
+  };
+  pick('palette', ['editorial', 'sideral', 'emeraude', 'forge', 'obsidienne', 'nocturne']);
+  pick('mode', ['dark', 'light'], () => (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  if (d.mode === 'light') {
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.content = '#f4f1ea';
+  }
+  const poster = document.createElement('link');
+  Object.assign(poster, { rel: 'preload', as: 'image', href: d.mode === 'light' ? '../assets/film/film-en-light-poster.webp' : '../assets/film/film-en-poster.webp' });
+  document.head.append(poster);
+}
+// The captures wait for app.js, which asks only for those on display, in the chosen style.
+new MutationObserver((changes) => {
+  for (const c of changes) for (const n of c.addedNodes) {
+    if (n.tagName !== 'IMG' || !n.matches('[data-shot], .night')) continue;
+    n.dataset.src = n.getAttribute('src');
+    n.removeAttribute('src');
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
+</script>
+<link rel="stylesheet" href="../styles.css">
+<script>
+document.documentElement.classList.add('js');
+try {
+  const LANGS = ["en", "fr", "zh-Hans", "zh-Hant", "es", "pt-BR", "de", "ja", "ko", "ru", "uk", "tr"], DIRS = {"en": "", "fr": "fr/", "zh-Hans": "zh-Hans/", "zh-Hant": "zh-Hant/", "es": "es/", "pt-BR": "pt-BR/", "de": "de/", "ja": "ja/", "ko": "ko/", "ru": "ru/", "uk": "uk/", "tr": "tr/"}, CUR = "es";
+  const p = new URLSearchParams(location.search);
+  const q = LANGS.find((c) => c.toLowerCase() === (p.get('lang') || '').toLowerCase()) || '';
+  if (q) {
+    localStorage.setItem('odea.site.lang', q);
+    localStorage.setItem('odea.site.lang.seen', '1');
+    p.delete('lang'); const r = p.toString();
+    if (q === CUR) history.replaceState(history.state, '', './' + (r ? '?' + r : '') + location.hash);
+    else location.replace('../' + DIRS[q] + (r ? '?' + r : '') + location.hash);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+
+<header class="top" id="top">
+  <a class="br" href="#hero"><img src="../assets/icons/icon-180.png" alt="" width="44" height="44">Odea</a>
+  <span class="sp"></span>
+  <a class="n" href="#scale">Red</a>
+  <a class="n" href="#who">Para quién</a>
+  <a class="n" href="#verdicts">Veredictos</a>
+  <a class="n" href="#plans">Planes y ZDR</a>
+  <a class="n" href="#machines">Máquinas</a>
+  <a class="n" href="#install">Instalar</a>
+  <div class="th" id="th">
+    <button type="button" class="th-btn" id="th-btn" aria-expanded="false" aria-controls="th-pop" aria-label="Elegir una paleta"><i aria-hidden="true"></i></button>
+    <div class="th-pop" id="th-pop" role="group" aria-label="Paleta">
+      <button type="button" data-set-palette="editorial" aria-pressed="true" title="Editorial"><i aria-hidden="true"></i><span>Editorial</span></button>
+      <button type="button" data-set-palette="sideral" aria-pressed="false" title="Sideral"><i aria-hidden="true"></i><span>Sideral</span></button>
+      <button type="button" data-set-palette="emeraude" aria-pressed="false" title="Esmeralda"><i aria-hidden="true"></i><span>Esmeralda</span></button>
+      <button type="button" data-set-palette="forge" aria-pressed="false" title="Forja"><i aria-hidden="true"></i><span>Forja</span></button>
+      <button type="button" data-set-palette="obsidienne" aria-pressed="false" title="Obsidiana"><i aria-hidden="true"></i><span>Obsidiana</span></button>
+      <button type="button" data-set-palette="nocturne" aria-pressed="false" title="Nocturno"><i aria-hidden="true"></i><span>Nocturno</span></button>
+    </div>
+    <button type="button" class="th-mode" data-toggle-mode aria-pressed="false" aria-label="Cambiar a modo claro" title="Cambiar a modo claro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg></button>
+  </div>
+  <details class="lang-pick" id="lp">
+    <summary class="lang-btn" aria-label="Elegir idioma" title="Elegir idioma"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg><span>ES</span><svg class="lang-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></summary>
+    <ul class="lang-pop" aria-label="Idiomas">
+      <li><a href="../" hreflang="en" lang="en" data-choose-lang="en">English</a></li>
+      <li><a href="../fr/" hreflang="fr" lang="fr" data-choose-lang="fr">Français</a></li>
+      <li><a href="../zh-Hans/" hreflang="zh-Hans" lang="zh-Hans" data-choose-lang="zh-Hans">简体中文</a></li>
+      <li><a href="../zh-Hant/" hreflang="zh-Hant" lang="zh-Hant" data-choose-lang="zh-Hant">繁體中文</a></li>
+      <li><a href="../es/" hreflang="es" lang="es" data-choose-lang="es" aria-current="page">Español</a></li>
+      <li><a href="../pt-BR/" hreflang="pt-BR" lang="pt-BR" data-choose-lang="pt-BR">Português (Brasil)</a></li>
+      <li><a href="../de/" hreflang="de" lang="de" data-choose-lang="de">Deutsch</a></li>
+      <li><a href="../ja/" hreflang="ja" lang="ja" data-choose-lang="ja">日本語</a></li>
+      <li><a href="../ko/" hreflang="ko" lang="ko" data-choose-lang="ko">한국어</a></li>
+      <li><a href="../ru/" hreflang="ru" lang="ru" data-choose-lang="ru">Русский</a></li>
+      <li><a href="../uk/" hreflang="uk" lang="uk" data-choose-lang="uk">Українська</a></li>
+      <li><a href="../tr/" hreflang="tr" lang="tr" data-choose-lang="tr">Türkçe</a></li>
+    </ul>
+  </details>
+  <a class="n k" href="https://github.com/human-in-command/odea">GitHub</a>
+</header>
+
+<main>
+
+<section class="hero" id="hero">
+  <div class="hero-top">
+    <div class="hero-title">
+      <div class="eyebrow">Software libre (GNU AGPL-3.0) · Autoalojado · Con o sin Git</div>
+      <h1>Donde tus agentes se vuelven un equipo.</h1>
+      <div class="mot">Tú tienes la última palabra.</div>
+    </div>
+    <div class="hero-aside">
+      <p class="sub">Un solo espacio para tu equipo humano y tus agentes de IA en hilos compartidos — código, diseño, producto, operaciones o seguimiento.</p>
+      <p class="not-ai"><strong>Odea es un orquestador, no un agente de IA:</strong> se sitúa por encima de los tuyos y coordina su trabajo en común — tus agentes consumen sus propios tokens.</p>
+      <div class="cta">
+        <a class="a" href="#install">Arranca en un minuto</a>
+        <a class="b" href="#screens">Ver pantallas reales</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-film">
+    <div class="film-frame is-paused" id="hero-film">
+      <video id="hero-video" class="film-video" muted loop playsinline preload="none" width="1920" height="1080" data-av1-hd-type="video/mp4; codecs=&quot;av01.0.08M.08&quot;" data-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-en-1080p.av1.mp4" data-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-en-720p.mp4" data-light-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-en-light-1080p.av1.mp4" data-light-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-en-light-720p.mp4" data-poster="../assets/film/film-en-poster.webp" data-light-poster="../assets/film/film-en-light-poster.webp" aria-label="Vista animada de Odea: un equipo de agentes de IA se forma en tus proyectos mientras tú tienes la última palabra"></video>
+      <script>{ const v = document.currentScript.previousElementSibling, d = v.dataset, m = document.documentElement.dataset.mode; v.parentElement.dataset.film = m; v.poster = m === 'light' ? d.lightPoster : d.poster; }</script>
+      <noscript><style>.film-video{background:url("../assets/film/film-en-poster.webp") center/contain no-repeat}</style></noscript>
+      <button type="button" class="film-ctrl" id="film-ctrl" aria-controls="hero-video" aria-label="Reproducir el vídeo" title="Reproducir el vídeo">
+        <svg class="ic-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>
+        <svg class="ic-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 2.2v11.6L13.8 8z"/></svg>
+        <span class="film-ctrl-lbl">Ver</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<section class="screens" id="screens" aria-label="Pantallas reales de Odea">
+  <div class="hero-stage">
+    <div class="tabs hero-tabs" id="htabs" role="tablist" aria-label="Pantallas reales de Odea">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="Todo lo que espera tu decisión, en un solo lugar: el contexto, las opciones, su nivel de confianza y lo que está en juego. Respondes en dos toques, desde tu escritorio o tu teléfono.">Para ti</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Paneles de revisión multiformato: inspecciona imágenes, PDF, archivos de oficina, Mermaid, KaTeX, HTML, audio y vídeo lado a lado, y luego Aprueba o manda Corregir bloque a bloque.">Panel de revisión</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="La Red, en directo y en 3D: proyectos como discos, agentes activos como columnas que crecen con su contexto, hilos compartidos como líneas doradas que unen equipos y proyectos.">Red</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Hilos compartidos entre humanos y agentes distintos, con documentos fijados, medidor de contexto en directo y relevos limpios de sesión.">Hilos y relevos</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Los documentos que te entregan tus agentes, en un solo lugar: primero los que esperan tu decisión; los demás, fáciles de encontrar por autor, hilo o fecha.">Documentos</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Modelos locales, ofertas gratuitas y planes de pago lado a lado, con marcas ZDR y Supervisado declaradas por ti y aplicadas en el servidor.">Planes y ZDR</button>
+    </div>
+    <div class="stage-frame" id="hpv">
+      <img class="on" data-shot="for-you" src="../assets/img/for-you-editorial-dark-en.webp" alt="Pantalla Para ti de Odea: una tarjeta de decisión en el centro, con su contexto, una tabla de opciones y la respuesta recomendada, y las tarjetas siguientes a cada lado" loading="lazy">
+      <img data-shot="deck" src="../assets/img/deck-editorial-dark-en.webp" alt="Panel de revisión de Odea con portada editorial, diagrama Mermaid, tabla de márgenes y PDF lado a lado con veredictos Aprobar y Corregir" loading="lazy">
+      <img data-shot="network" src="../assets/img/network-editorial-dark-en.webp" alt="Vista Red de Odea en 3D, mostrando los proyectos como discos, los agentes activos como columnas crecientes, una persona en el centro y las demás alrededor" loading="lazy">
+      <img data-shot="threads-relay" src="../assets/img/threads-relay-editorial-dark-en.webp" alt="Hilo compartido de Odea con colaboración humano-agentes, un relevo limpio de sesión y el panel de participantes" loading="lazy">
+      <img data-shot="documents" src="../assets/img/documents-editorial-dark-en.webp" alt="Pantalla Documentos de Odea: los documentos entregados por los agentes, primero los que esperan una decisión, con su avance y filtros" loading="lazy">
+      <img data-shot="plans-subs" src="../assets/img/plans-subs-editorial-dark-en.webp" alt="Pantalla Suscripciones de Odea con modelos locales, ofertas gratuitas y planes de pago marcados ZDR y Supervisado" loading="lazy">
+    </div>
+    <p class="stage-cap" id="hcp">Todo lo que espera tu decisión, en un solo lugar: el contexto, las opciones, su nivel de confianza y lo que está en juego. Respondes en dos toques, desde tu escritorio o tu teléfono.</p>
+  </div>
+</section>
+
+<section id="scale">
+  <div class="net-head">
+    <h2><span>Todo tu equipo</span> <span>en marcha, en directo.</span></h2>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Tamaño del espacio">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="Cada disco es un proyecto (repositorio de código o carpeta simple), cada columna un agente activo cuya altura sigue su contexto. La esfera del centro eres tú.">Tú</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Tus compañeros se unen con sus propios agentes. Ves los que trabajan en los hilos que compartes con ellos.">Un equipo</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Cada equipo mantiene su espacio. Ves lo compartido contigo mientras las máquinas de los demás siguen siendo privadas.">Una organización</button>
+    </div>
+    <p class="lead">Solo, en equipo o en toda una organización: la Red muestra cada proyecto activo, cada sesión y cada hilo compartido, legible de lejos en una segunda pantalla.</p>
+  </div>
+  <div class="net wide" id="net">
+    <img class="on" data-shot="net1" src="../assets/img/net1-editorial-dark-en.webp" alt="La vista Red de una persona" loading="lazy">
+    <img data-shot="net2" src="../assets/img/net2-editorial-dark-en.webp" alt="La vista Red de un equipo" loading="lazy">
+    <img data-shot="net3" src="../assets/img/net3-editorial-dark-en.webp" alt="La vista Red de una organización" loading="lazy">
+  </div>
+  <p class="cp" id="cp">Cada disco es un proyecto (repositorio de código o carpeta simple), cada columna un agente activo cuya altura sigue su contexto. La esfera del centro eres tú.</p>
+</section>
+
+<section id="style">
+  <div class="head rv">
+    <h2><span>Elige tu estilo.</span><span>Crea el tuyo.</span></h2>
+    <p class="lead">Seis paletas, cada una en claro y oscuro, cambiadas en un clic dentro de Odea. Pruébalas aquí: esta página sigue tu elección.</p>
+  </div>
+  <div class="rv">
+    <div class="tabs" id="stabs" role="tablist" aria-label="Paletas">
+      <button type="button" class="on" role="tab" id="st-1" aria-controls="sp-1" aria-selected="true">Elige tu estilo</button>
+      <button type="button" role="tab" id="st-2" aria-controls="sp-2" aria-selected="false">Crea el tuyo</button>
+      <span class="modes" role="group" aria-label="Modo"><button type="button" data-set-mode="dark" aria-pressed="true">Oscuro</button><button type="button" data-set-mode="light" aria-pressed="false">Claro</button></span>
+    </div>
+    <div id="spanels">
+      <div class="stys" id="sp-1" role="tabpanel" aria-labelledby="st-1">
+        <button type="button" class="sty" data-set-palette="editorial" aria-pressed="true"><span class="hf" data-palette="editorial" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="editorial" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Editorial</span></button>
+        <button type="button" class="sty" data-set-palette="sideral" aria-pressed="false"><span class="hf" data-palette="sideral" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="sideral" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Sideral</span></button>
+        <button type="button" class="sty" data-set-palette="emeraude" aria-pressed="false"><span class="hf" data-palette="emeraude" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="emeraude" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Esmeralda</span></button>
+        <button type="button" class="sty" data-set-palette="forge" aria-pressed="false"><span class="hf" data-palette="forge" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="forge" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Forja</span></button>
+        <button type="button" class="sty" data-set-palette="obsidienne" aria-pressed="false"><span class="hf" data-palette="obsidienne" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="obsidienne" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Obsidiana</span></button>
+        <button type="button" class="sty" data-set-palette="nocturne" aria-pressed="false"><span class="hf" data-palette="nocturne" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="nocturne" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Nocturno</span></button>
+      </div>
+      <div class="build" id="sp-2" role="tabpanel" aria-labelledby="st-2" hidden>
+        <div>
+          <h3>Una paleta es un conjunto de variables CSS.</h3>
+          <p>Odea no tiene editor de temas ni importación de archivos. Añadir una paleta implica editar el código fuente: está al alcance de quien se maneja con un repositorio.</p>
+          <ol>
+            <li><b>Copia los bloques.</b> En <code>web/odea.css</code>, duplica una paleta incluida, un bloque para oscuro y otro para claro, dale un nombre y cambia sus colores. La referencia lista unas treinta variables esenciales, más las de la vista 3D si quieres armonizarla.</li>
+            <li><b>Añádela al menú.</b> Declara su nombre en la lista de paletas y en el script que la aplica antes del primer pintado.</li>
+            <li><b>Comprueba y compila.</b> Las pruebas de tema miden el contraste del texto (al menos 4,5:1). Luego compila Odea desde tu copia.</li>
+          </ol>
+          <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/reference/themes.md">Leer la referencia de temas →</a></p>
+        </div>
+        <div>
+          <pre tabindex="0" aria-label="Extracto de Nocturno, una de las seis paletas incluidas, en modo oscuro."><i>/* web/odea.css */</i>
+:root[data-theme="sombre"][data-palette="nocturne"] {
+  --bg: #0c0b09;
+  --panel: #14120f;
+  --panel-2: #1d1a16;
+  --line: #2e2922;
+  --text: #e9e1d4;
+  --muted: #b8afa0;
+  --accent: #a6c796;
+  --on-accent: #0c0b09;
+  --accent-2: #dfb97a;
+  <i>/* … */</i>
+}</pre>
+          <p class="cp">Extracto de Nocturno, una de las seis paletas incluidas, en modo oscuro.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="who">
+  <div class="head rv">
+    <h2><span>Pensado para equipos</span><span>técnicos y de negocio.</span></h2>
+    <p class="lead">Una misma plataforma sobre repositorios de código o carpetas locales simples, sin abrir ningún terminal para revisores ni invitados externos.</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>Equipos de producto e ingeniería</b>
+      Coordina Claude Code, Codex, Gemini, Cursor, OpenCode y modelos locales en Linux y Windows (macOS compilado en CI, sin probar en Mac real), con relevos limpios de contexto y reglas ZDR en el servidor.
+    </div>
+    <div>
+      <b>Estudios, diseño y edición</b>
+      Revisa portadas, maquetas, PDF, audio, vídeo, diffs, archivos ZIP y código en un solo panel de revisión (Conservar o Rehacer con diferencias frase a frase), e invita a un especialista externo a un único hilo por enlace revocable.
+    </div>
+    <div>
+      <b>Operaciones, finanzas y asesoría</b>
+      Apunta tus agentes a carpetas locales simples (<code>--folder</code>, sin Git) para comparar presupuestos, verificar facturas, revisar contratos o lanzar una vigilancia matinal. Decide desde tu teléfono.
+    </div>
+  </div>
+</section>
+
+<section id="verdicts">
+  <div class="head rv">
+    <h2><span>Ellos entregan. Tú juzgas,</span><span>pieza por pieza.</span></h2>
+    <p class="lead">Imágenes, PDF, archivos de oficina, diagramas Mermaid, fórmulas KaTeX, vistas previas HTML, audio, vídeo, diffs, archivos ZIP y código se abren ahí mismo. Conserva, pide cambios o deja una nota.</p>
+  </div>
+  <div class="deck rv">
+    <img class="cap" data-shot="deck" src="../assets/img/deck-editorial-dark-en.webp" alt="Un panel de revisión multiformato con botones Aprobar y Corregir y comentarios en línea" loading="lazy" width="2200" height="1310">
+  </div>
+  <div class="ui">
+    <div class="g dec rv">
+      <div class="tx">
+        <h3>Decide, una pregunta cada vez.</h3>
+        <p>Contexto, opciones, recomendación, confianza y alcance en una tarjeta. Las respuestas automáticas de bajo impacto siguen desactivadas salvo umbral configurado por ti.</p>
+      </div>
+      <div class="im"><img data-shot="decide" src="../assets/img/decide-editorial-dark-en.webp" alt="Una tarjeta de decisión con dos opciones, una recomendación y comentarios" loading="lazy" width="1600" height="1829"></div>
+    </div>
+    <div class="g ph rv">
+      <div class="tx">
+        <h3>Responde desde cualquier lugar.</h3>
+        <p>Los mismos hilos, paneles de revisión y tarjetas de decisión, en tu bolsillo.</p>
+      </div>
+      <div class="im"><img data-shot="phone" src="../assets/img/phone-editorial-dark-en.webp" alt="Un hilo de Odea en un teléfono móvil" loading="lazy" width="780" height="1688"></div>
+    </div>
+    <div class="g fol rv">
+      <div class="tx">
+        <h3>Sigue cada tema en su hilo.</h3>
+        <p>Objetivo, entregables fijados, medidor de contexto en directo, avisos programados e invitados externos en un mismo panel lateral.</p>
+      </div>
+      <div class="im"><img data-shot="follow" src="../assets/img/follow-editorial-dark-en.webp" alt="El panel lateral de un hilo de Odea con objetivo, documentos fijados, participantes y avisos programados" loading="lazy" width="632" height="1324"></div>
+    </div>
+    <div class="duo">
+      <div class="g rv">
+        <div class="tx">
+          <h3>Escribe una vez y todos despiertan.</h3>
+          <p>Adjunta archivos, traza un boceto o pasa un secreto cifrado en AES-256-GCM que se lee una sola vez.</p>
+        </div>
+        <div class="im"><img data-shot="write" src="../assets/img/write-editorial-dark-en.webp" alt="El editor de un hilo de Odea con adjuntos, boceto y secreto de lectura única" loading="lazy" width="1376" height="825"></div>
+      </div>
+      <div class="g rv">
+        <div class="tx">
+          <h3>Recibe su trabajo, ordenado por hilo.</h3>
+          <p>Informes, notas y paneles de revisión llegan al mismo buzón. Los revisas, envías un retorno agrupado y los archivas al terminar.</p>
+        </div>
+        <div class="im fd"><img data-shot="receive" src="../assets/img/receive-editorial-dark-en.webp" alt="Documentos y paneles de revisión agrupados por hilo" loading="lazy" width="1560" height="479"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="plans">
+  <div class="head rv">
+    <h2><span>Tus suscripciones.</span><span>O tus modelos locales.</span></h2>
+    <p class="lead">Servidores locales, ofertas gratuitas y planes de pago lado a lado en una interfaz independiente de proveedores. Tus agentes consumen sus propios tokens; Odea no consume ninguno.</p>
+  </div>
+  <ul class="hn rv">
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-56 0L56 0M-48.5-28L48.5 28M-28-48.5L28 48.5M0-56L0 56M28-48.5L-28 48.5M48.5-28L-48.5 28" stroke-width="11"/></svg>Claude Code</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M-30-54H30A24 24 0 0 1 54-30V30A24 24 0 0 1 30 54H-30A24 24 0 0 1-54 30V-30A24 24 0 0 1-30-54z"/><path class="ic" d="M-28-22L-6 0L-28 22M6 24H30" stroke-width="11"/></svg>Codex CLI</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-64Q8-8 64 0Q8 8 0 64Q-8 8-64 0Q-8-8 0-64z"/></svg>Gemini CLI</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-58L50.2-29L50.2 29L0 58L-50.2 29L-50.2-29z"/><path class="ic" d="M0 0L0-58M0 0L50.2 29M0 0L-50.2 29" stroke-width="7"/></svg>Cursor Agent</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-14-46H-44V46H-14M14-46H44V46H14" stroke-width="13"/><path class="if" d="M-13-18H13V18H-13z"/></svg>OpenCode</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-62L62 0L0 62L-62 0z"/><path class="ic" d="M-19-20H19L-19 20H19" stroke-width="11"/></svg>ZCode / GLM</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M46 0A46 46 0 1 1-46 0A46 46 0 1 1 46 0z" stroke-width="11"/><path class="il" d="M-52 52L52-52" stroke-width="11"/></svg>Grok Build</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-40-36H40M-18-36V36M18-36V24A12 12 0 0 0 36 36" stroke-width="11"/></svg>Pi</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-42-34L0 40L42-34" stroke-width="12"/></svg>Mistral Vibe</li>
+    <li class="lo"><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-50-42H50V-6H-50zM-50 10H50V46H-50z" stroke-width="10"/><path class="if" d="M-34-30H-18V-18H-34zM-34 22H-18V34H-34z"/></svg><span>Local: Ollama, vLLM, compatible con OpenAI</span></li>
+  </ul>
+  <div class="rv">
+    <div class="tabs" id="ptabs" role="tablist">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="Modelos locales, ofertas gratuitas y planes de pago lado a lado. Cada tarjeta muestra el uso actual, tus marcas declaradas (ZDR, Supervisado) y siete días de actividad.">Suscripciones</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Para cada nivel de inteligencia, el orden exacto que sigue el servidor: modelos locales, ofertas gratuitas y luego tus suscripciones o API. El nivel máximo siempre espera tu aprobación.">Enrutado y niveles</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Qué se agotará y cuándo (ritmo P10/P90), las llamadas por plan, la eficacia de la caché de prompts y los relevos limpios de sesión.">Consumo y ritmo</button>
+    </div>
+    <div class="net pv" id="pv">
+      <img class="on" data-shot="plans-subs" src="../assets/img/plans-subs-editorial-dark-en.webp" alt="La pantalla Suscripciones: un modelo local, dos ofertas gratuitas y seis planes de pago, cada uno con su uso, marcas y siete días de consumo" loading="lazy">
+      <img data-shot="plans-cascade" src="../assets/img/plans-cascade-editorial-dark-en.webp" alt="La cinta de cuotas y el panel de niveles de inteligencia, con los primeros modelos probados en cada nivel" loading="lazy">
+      <img data-shot="plans-usage" src="../assets/img/plans-usage-editorial-dark-en.webp" alt="La pantalla Consumo: qué se agotará y cuándo, y las llamadas por plan" loading="lazy">
+    </div>
+    <p class="cp" id="pcp">Modelos locales, ofertas gratuitas y planes de pago lado a lado. Cada tarjeta muestra el uso actual, tus marcas declaradas (ZDR, Supervisado) y siete días de actividad.</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>Tus cuentas, binarios oficiales.</b>
+      Odea ejecuta los binarios CLI oficiales sin modificar instalados en el equipo de cada miembro con su propia sesión — sin credenciales compartidas, y una sola cuenta nativa de Claude Code por instalación por decisión de cumplimiento normativo.
+    </div>
+    <div>
+      <b>Proyectos sensibles aislados por regla.</b>
+      Tú declaras qué planes son Zero Data Retention (ZDR) o supervisados, y qué proyectos exigen ZDR. Un lanzamiento no autorizado se rechaza en el servidor sin cambio silencioso.
+    </div>
+    <div>
+      <b>Ritmo de cuotas, caché de prompts y local.</b>
+      Sigue las proyecciones P10/P90, la eficacia de la caché y los relevos de sesión, o conecta Ollama, vLLM, llama.cpp y cualquier agente CLI/HTTP en los mismos hilos.
+    </div>
+  </div>
+  <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/reference/providers-terms.md">Condiciones de proveedores y uso en equipo →</a></p>
+</section>
+
+<section id="machines">
+  <div class="head rv">
+    <h2><span>Un solo Odea.</span><span>Agentes en todas partes.</span></h2>
+    <p class="lead">Instala Odea en un sitio, vincula tus equipos Linux y Windows (macOS compilado en CI, sin probar en Mac real) con el conector Go firmado, y reúnete en los mismos hilos.</p>
+  </div>
+  <div class="rv">
+    <div class="tabs" id="mtabs" role="tablist">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="Equipos Linux y Windows conectados (macOS compilado en CI, sin probar en Mac real) con herramientas detectadas, proyectos aprobados, auditoría MCP global y sesiones activas.">Máquinas en directo</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Instala Odea en un sitio. Cada compañero conecta sus propios dispositivos y herramientas CLI oficiales, y todos coinciden en los mismos hilos.">Cómo se conecta todo</button>
+    </div>
+    <div class="net mv-frame" id="mv-frame">
+      <img class="on" data-shot="machines" src="../assets/img/machines-editorial-dark-en.webp" alt="La pantalla Máquinas con equipos Linux y Windows conectados (macOS compilado en CI, sin probar en Mac real), herramientas detectadas, proyectos aprobados, auditoría MCP global y sesiones activas" loading="lazy">
+      <img class="night" src="../assets/machines-a-en.webp" alt="Un solo Odea en el centro con tres personas y sus dispositivos conectados a él" loading="lazy">
+    </div>
+    <p class="cp" id="mcp">Equipos Linux y Windows conectados (macOS compilado en CI, sin probar en Mac real) con herramientas detectadas, proyectos aprobados, auditoría MCP global y sesiones activas.</p>
+  </div>
+</section>
+
+<section id="guardrails">
+  <div class="head rv">
+    <h2><span>Reglas que</span><span>la plataforma impone.</span></h2>
+    <p class="lead">Los límites viven en el código del servidor, no en frágiles instrucciones de prompt — configurables por ti, transparentes por defecto.</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>Sin escalada propia ni preguntas duplicadas.</b>
+      Un agente no sube al nivel máximo sin tu aprobación reciente. Las preguntas repetidas y los cierres prematuros con solicitudes abiertas se bloquean en el servidor.
+    </div>
+    <div>
+      <b>Reglas ZDR, MCP y secretos de lectura única.</b>
+      Los proyectos rechazan los planes no autorizados en vez de cambiar en silencio, y una lista global de permisos MCP por máquina controla los servidores MCP permitidos. Los secretos pasados a un agente van cifrados (AES-256-GCM), caducan y se leen una sola vez.
+    </div>
+    <div>
+      <b>Relevos, hibernación y cambio opcionales.</b>
+      Los relevos automáticos (<code>auto_successor</code>, con tope del 80 %), el cambio de crédito (<code>credit_switch</code>) y la hibernación tibia (<code>warm_hibernate</code>, desde Sesiones) vienen desactivados por defecto y se activan explícitamente en tus ajustes, por cuenta de usuario.
+    </div>
+  </div>
+  <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/.github/SECURITY.md">Modelo de amenazas y límites conocidos →</a></p>
+
+  <div class="syn rv">
+    <h3>Con Visum, <em>tus mensajes entran en la trama.</em></h3>
+    <div>
+      <p>Visum guarda tus correos, Teams y agenda en SQLite local, pasa lo importante a Odea y no envía nada sin tu aprobación o un mandato que tú hayas dado.</p>
+      <a href="https://human-in-command.github.io/visum/">Descubrir Visum →</a>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="inst rv">
+    <div>
+      <h2><span>En marcha</span><span>en un minuto.</span></h2>
+      <p class="lead" style="margin-top:20px">Autoalojado con Docker Compose — sin clonar el repositorio. Software libre bajo licencia GNU AGPL-3.0.</p>
+      <div class="agent-box">
+        <b>¿Ya usas Claude Code, Codex, Cursor o Gemini CLI?</b>
+        <p>Deja que tu agente instale y compruebe Odea localmente por ti:</p>
+        <div class="code-wrap">
+          <pre id="agent-cmd">Sigue https://github.com/human-in-command/odea/blob/main/docs/guides/install-with-agent.md para instalar Odea en http://127.0.0.1:7820 y dame el enlace de configuración inicial.</pre>
+          <button type="button" class="copy-btn" data-copy="agent-cmd">Copiar</button>
+        </div>
+        <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/guides/install-with-agent.md">Leer la guía de instalación por agente →</a></p>
+      </div>
+    </div>
+    <div>
+      <div class="code-wrap">
+        <pre id="docker-cmd">mkdir odea &amp;&amp; cd odea
+curl -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml
+docker compose up -d --no-build
+<i># Abrir http://127.0.0.1:7820</i></pre>
+        <button type="button" class="copy-btn" data-copy="docker-cmd">Copiar</button>
+      </div>
+      <details class="more">
+        <summary>Conectar un equipo (Linux o Windows)</summary>
+        <pre><i># Linux</i>
+curl -fsS https://odea.example.com/api/v3/installer | sh -s -- &lt;code&gt;
+<i># Windows PowerShell</i>
+&amp; ([scriptblock]::Create((irm https://odea.example.com/api/v3/installer?os=windows))) &lt;code&gt;</pre>
+      </details>
+      <p class="fl">Binarios Go firmados con Ed25519 también disponibles en <a href="https://github.com/human-in-command/odea/releases/latest">Releases</a>. Exponer Odea fuera de localhost exige HTTPS: <a href="https://github.com/human-in-command/odea/blob/main/docs/guides/deployment.md">guía de despliegue seguro →</a></p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="credits" id="thanks">
+  <details class="cr-wrap">
+    <summary>Construido sobre software libre — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode</summary>
+    <div class="cr" id="cr">
+      <div class="ti">Construido sobre software libre</div>
+      <i>La memoria: cada hilo, cada decisión</i><a href="https://www.postgresql.org/">PostgreSQL</a>
+      <i>El servidor y el conector de equipo</i><a href="https://go.dev/">Go</a>
+      <i>Tus adjuntos, guardados en casa</i><a href="https://github.com/minio/minio">MinIO</a>
+      <i>La Red, en directo y en 3D</i><a href="https://threejs.org/">Three.js</a>
+      <i>Los vínculos entre sesiones en el espacio</i><a href="https://github.com/vasturiano/3d-force-graph">3D Force Graph</a>
+      <i>Los PDF abiertos página a página ahí mismo</i><a href="https://mozilla.github.io/pdf.js/">PDF.js</a>
+      <i>Los diagramas mostrados ahí mismo</i><a href="https://mermaid.js.org/">Mermaid</a>
+      <i>Las fórmulas con nitidez</i><a href="https://katex.org/">KaTeX</a>
+      <i>La tipografía de los grandes títulos</i><a href="https://github.com/undercasetype/Fraunces">Fraunces</a>
+      <i>Agente CLI libre compatible de forma nativa</i><a href="https://opencode.ai/">OpenCode</a>
+      <div class="sep"></div>
+      <div class="ti">De Human in Command</div>
+      <i>Memoria SQLite local y bloqueo de envío en código para correo, Teams y agenda</i><a href="https://human-in-command.github.io/visum/">Visum</a>
+      <i>Herramientas libres donde humanos y agentes de IA trabajan en equipo</i><a href="https://human-in-command.github.io/">Human in Command</a>
+    </div>
+  </details>
+  <div class="end">
+    <img src="../assets/icons/icon-180.png" alt="" width="40" height="40">
+    <span>Odea · GNU AGPL-3.0 · <a href="https://human-in-command.github.io/">Human in Command</a></span>
+    <a href="https://github.com/human-in-command/odea/blob/main/.github/SECURITY.md">Seguridad</a>
+    <a href="https://github.com/human-in-command/odea/blob/main/docs/reference/limitations.md">Límites</a>
+    <a href="https://github.com/human-in-command/odea/blob/main/docs/guides/tour.md">Visita guiada</a>
+    <a href="https://github.com/human-in-command/odea">GitHub</a>
+    <a href="https://github.com/human-in-command/odea/issues/new">Señalar una frase mejorable</a>
+    <a href="#hero">Subir</a>
+  </div>
+</footer>
+
+<script type="application/json" id="site-i18n">{"copy": "Copiar", "copied": "Copiado", "switchLight": "Cambiar a modo claro", "switchDark": "Cambiar a modo oscuro", "filmPauseAria": "Pausar el vídeo", "filmPlayAria": "Reproducir el vídeo", "filmPauseLabel": "Pausa", "filmPlayLabel": "Ver"}</script>
+<script src="../app.js"></script>
+</body>
+</html>

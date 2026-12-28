@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-Hant" data-base="../" data-media="https://human-in-command.github.io/media/odea/1.2/" data-shots="en" data-palette="editorial" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Odea — 讓你的 AI 代理成為團隊，最終決定權始終在你手上</title>
+<meta name="description" content="自架協作空間，讓你的團隊與官方 AI 代理（Claude Code、Codex、Gemini、Cursor、本機 Ollama/vLLM）在共享討論串中協作，支援一鍵決策、多格式審閱看板與專案級 ZDR 規則。">
+<link rel="canonical" href="https://human-in-command.github.io/odea/zh-Hant/">
+<link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/">
+<link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/">
+<link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/">
+<link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/">
+<link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/">
+<link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/">
+<link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/">
+<link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/">
+<link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/">
+<link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/">
+<link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/">
+<link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Odea">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="Odea — 讓你的 AI 代理成為團隊，最終決定權始終在你手上">
+<meta property="og:description" content="自架協作空間，讓人類與官方 AI 代理在共享討論串中協作，具備多格式審閱看板、一鍵決策與伺服器端 ZDR 規則。有無 Git 皆可。">
+<meta property="og:url" content="https://human-in-command.github.io/odea/zh-Hant/">
+<meta property="og:image" content="https://human-in-command.github.io/odea/assets/share-zh-Hant.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Odea：自架協作空間，人類與 AI 代理在共享討論串中協作，由人類掌握最終決定權。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Odea — 讓你的 AI 代理成為團隊，最終決定權始終在你手上">
+<meta name="twitter:description" content="自架協作空間，讓人類與官方 AI 代理在共享討論串中協作，具備多格式審閱看板、一鍵決策與伺服器端 ZDR 規則。">
+<meta name="twitter:image" content="https://human-in-command.github.io/odea/assets/share-zh-Hant.jpg">
+<meta name="twitter:image:alt" content="Odea：自架協作空間，人類與 AI 代理在共享討論串中協作，由人類掌握最終決定權。">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Odea",
+  "inLanguage": "zh-Hant",
+  "url": "https://human-in-command.github.io/odea/zh-Hant/",
+  "description": "自架協作空間，讓人類與官方未修改的 CLI AI 代理（Claude Code、Codex、Gemini、Cursor、OpenCode、Grok Build、ZCode、Pi、Mistral Vibe）及本機模型（Ollama、vLLM）在程式碼儲存庫或一般資料夾的共享討論串中協作。支援伺服器端強制執行的 ZDR 規則、多格式審閱看板與一鍵人工決策。",
+  "applicationCategory": "BusinessApplication, DeveloperApplication",
+  "operatingSystem": "Linux, Windows, macOS",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "image": "https://human-in-command.github.io/odea/assets/share-zh-Hant.jpg",
+  "codeRepository": "https://github.com/human-in-command/odea",
+  "sameAs": [
+    "https://github.com/human-in-command/odea"
+  ],
+  "publisher": {
+    "@type": "Organization",
+    "name": "Human in Command",
+    "url": "https://human-in-command.github.io/"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "TWD"
+  }
+}
+</script>
+<link rel="icon" href="../assets/icons/favicon.ico">
+<link rel="apple-touch-icon" href="../assets/icons/icon-180.png">
+
+<script>
+// Palette and mode: set before the first paint, from the address, the saved choice, or the device setting.
+{
+  const d = document.documentElement.dataset, p = new URLSearchParams(location.search);
+  const pick = (k, ok, fallback) => {
+    let v = p.get(k);
+    try { if (ok.includes(v)) localStorage.setItem('odea.site.' + k, v); else v = localStorage.getItem('odea.site.' + k); } catch (e) {}
+    if (!ok.includes(v) && fallback) v = fallback();
+    if (ok.includes(v)) d[k] = v;
+  };
+  pick('palette', ['editorial', 'sideral', 'emeraude', 'forge', 'obsidienne', 'nocturne']);
+  pick('mode', ['dark', 'light'], () => (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  if (d.mode === 'light') {
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.content = '#f4f1ea';
+  }
+  const poster = document.createElement('link');
+  Object.assign(poster, { rel: 'preload', as: 'image', href: d.mode === 'light' ? '../assets/film/film-en-light-poster.webp' : '../assets/film/film-en-poster.webp' });
+  document.head.append(poster);
+}
+// The captures wait for app.js, which asks only for those on display, in the chosen style.
+new MutationObserver((changes) => {
+  for (const c of changes) for (const n of c.addedNodes) {
+    if (n.tagName !== 'IMG' || !n.matches('[data-shot], .night')) continue;
+    n.dataset.src = n.getAttribute('src');
+    n.removeAttribute('src');
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
+</script>
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../assets/fonts/fonts-cjk.css">
+<script>
+document.documentElement.classList.add('js');
+try {
+  const LANGS = ["en", "fr", "zh-Hans", "zh-Hant", "es", "pt-BR", "de", "ja", "ko", "ru", "uk", "tr"], DIRS = {"en": "", "fr": "fr/", "zh-Hans": "zh-Hans/", "zh-Hant": "zh-Hant/", "es": "es/", "pt-BR": "pt-BR/", "de": "de/", "ja": "ja/", "ko": "ko/", "ru": "ru/", "uk": "uk/", "tr": "tr/"}, CUR = "zh-Hant";
+  const p = new URLSearchParams(location.search);
+  const q = LANGS.find((c) => c.toLowerCase() === (p.get('lang') || '').toLowerCase()) || '';
+  if (q) {
+    localStorage.setItem('odea.site.lang', q);
+    localStorage.setItem('odea.site.lang.seen', '1');
+    p.delete('lang'); const r = p.toString();
+    if (q === CUR) history.replaceState(history.state, '', './' + (r ? '?' + r : '') + location.hash);
+    else location.replace('../' + DIRS[q] + (r ? '?' + r : '') + location.hash);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+
+<header class="top" id="top">
+  <a class="br" href="#hero"><img src="../assets/icons/icon-180.png" alt="" width="44" height="44">Odea</a>
+  <span class="sp"></span>
+  <a class="n" href="#scale">網路</a>
+  <a class="n" href="#who">適用團隊</a>
+  <a class="n" href="#verdicts">裁決</a>
+  <a class="n" href="#plans">方案與 ZDR</a>
+  <a class="n" href="#machines">機器</a>
+  <a class="n" href="#install">安裝</a>
+  <div class="th" id="th">
+    <button type="button" class="th-btn" id="th-btn" aria-expanded="false" aria-controls="th-pop" aria-label="選擇配色"><i aria-hidden="true"></i></button>
+    <div class="th-pop" id="th-pop" role="group" aria-label="配色">
+      <button type="button" data-set-palette="editorial" aria-pressed="true" title="編輯室"><i aria-hidden="true"></i><span>編輯室</span></button>
+      <button type="button" data-set-palette="sideral" aria-pressed="false" title="星際"><i aria-hidden="true"></i><span>星際</span></button>
+      <button type="button" data-set-palette="emeraude" aria-pressed="false" title="祖母綠"><i aria-hidden="true"></i><span>祖母綠</span></button>
+      <button type="button" data-set-palette="forge" aria-pressed="false" title="熔爐"><i aria-hidden="true"></i><span>熔爐</span></button>
+      <button type="button" data-set-palette="obsidienne" aria-pressed="false" title="黑曜石"><i aria-hidden="true"></i><span>黑曜石</span></button>
+      <button type="button" data-set-palette="nocturne" aria-pressed="false" title="夜曲"><i aria-hidden="true"></i><span>夜曲</span></button>
+    </div>
+    <button type="button" class="th-mode" data-toggle-mode aria-pressed="false" aria-label="切換至淺色模式" title="切換至淺色模式"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg></button>
+  </div>
+  <details class="lang-pick" id="lp">
+    <summary class="lang-btn" aria-label="選擇語言" title="選擇語言"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg><span>繁中</span><svg class="lang-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></summary>
+    <ul class="lang-pop" aria-label="語言">
+      <li><a href="../" hreflang="en" lang="en" data-choose-lang="en">English</a></li>
+      <li><a href="../fr/" hreflang="fr" lang="fr" data-choose-lang="fr">Français</a></li>
+      <li><a href="../zh-Hans/" hreflang="zh-Hans" lang="zh-Hans" data-choose-lang="zh-Hans">简体中文</a></li>
+      <li><a href="../zh-Hant/" hreflang="zh-Hant" lang="zh-Hant" data-choose-lang="zh-Hant" aria-current="page">繁體中文</a></li>
+      <li><a href="../es/" hreflang="es" lang="es" data-choose-lang="es">Español</a></li>
+      <li><a href="../pt-BR/" hreflang="pt-BR" lang="pt-BR" data-choose-lang="pt-BR">Português (Brasil)</a></li>
+      <li><a href="../de/" hreflang="de" lang="de" data-choose-lang="de">Deutsch</a></li>
+      <li><a href="../ja/" hreflang="ja" lang="ja" data-choose-lang="ja">日本語</a></li>
+      <li><a href="../ko/" hreflang="ko" lang="ko" data-choose-lang="ko">한국어</a></li>
+      <li><a href="../ru/" hreflang="ru" lang="ru" data-choose-lang="ru">Русский</a></li>
+      <li><a href="../uk/" hreflang="uk" lang="uk" data-choose-lang="uk">Українська</a></li>
+      <li><a href="../tr/" hreflang="tr" lang="tr" data-choose-lang="tr">Türkçe</a></li>
+    </ul>
+  </details>
+  <a class="n k" href="https://github.com/human-in-command/odea">GitHub</a>
+</header>
+
+<main>
+
+<section class="hero" id="hero">
+  <div class="hero-top">
+    <div class="hero-title">
+      <div class="eyebrow">自由軟體 (GNU AGPL-3.0) · 自架 · 有無 Git 皆可</div>
+      <h1>讓你的 AI 代理<wbr>成為一支團隊。</h1>
+      <div class="mot">最終決定權始終在你手上。</div>
+    </div>
+    <div class="hero-aside">
+      <p class="sub">一個共同空間，讓人類團隊與 AI 代理在共享討論串中協作——程式開發、設計、產品、維運或追蹤。</p>
+      <p class="not-ai"><strong>Odea 是編排器，不是 AI 代理：</strong> 它位於你的代理之上，讓它們協同工作——你的代理消耗各自的 token。</p>
+      <div class="cta">
+        <a class="a" href="#install">一分鐘啟動</a>
+        <a class="b" href="#screens">看真實畫面</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-film">
+    <div class="film-frame is-paused" id="hero-film">
+      <video id="hero-video" class="film-video" muted loop playsinline preload="none" width="1920" height="1080" data-av1-hd-type="video/mp4; codecs=&quot;av01.0.08M.08&quot;" data-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-en-1080p.av1.mp4" data-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-en-720p.mp4" data-light-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-en-light-1080p.av1.mp4" data-light-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-en-light-720p.mp4" data-poster="../assets/film/film-en-poster.webp" data-light-poster="../assets/film/film-en-light-poster.webp" aria-label="Odea 動畫預覽：一支 AI 代理團隊在你的專案上協同成形，最終決定權始終在你手上"></video>
+      <script>{ const v = document.currentScript.previousElementSibling, d = v.dataset, m = document.documentElement.dataset.mode; v.parentElement.dataset.film = m; v.poster = m === 'light' ? d.lightPoster : d.poster; }</script>
+      <noscript><style>.film-video{background:url("../assets/film/film-en-poster.webp") center/contain no-repeat}</style></noscript>
+      <button type="button" class="film-ctrl" id="film-ctrl" aria-controls="hero-video" aria-label="播放影片" title="播放影片">
+        <svg class="ic-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>
+        <svg class="ic-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 2.2v11.6L13.8 8z"/></svg>
+        <span class="film-ctrl-lbl">播放</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<section class="screens" id="screens" aria-label="Odea 真實畫面">
+  <div class="hero-stage">
+    <div class="tabs hero-tabs" id="htabs" role="tablist" aria-label="Odea 真實畫面">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="所有等你決定的事項，集中一處：背景、選項、各選項的信心度和利害關係。在電腦或手機上點兩下即可回覆。">待你決定</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="多格式審閱看板：並列檢視圖片、PDF、辦公檔案、Mermaid、KaTeX、HTML、音訊與影片，逐塊點選核准或要求修訂。">審閱看板</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="即時 3D 網路：專案為圓盤，活躍代理呈立柱狀，隨上下文成長而升高，共享討論串以金色連線連結團隊與專案。">網路</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="人類與不同代理共用的共享討論串，內建釘選文件、即時上下文量表與乾淨的工作階段交接。">討論串與交接</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="代理交給你的文件，集中一處：等你決定的排在前面，其餘可依作者、討論串或日期找到。">文件</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="本機模型、免費層級與付費方案並列呈現，ZDR 與受監管標記由你聲明，並由伺服器強制執行。">方案與 ZDR</button>
+    </div>
+    <div class="stage-frame" id="hpv">
+      <img class="on" data-shot="for-you" src="../assets/img/for-you-editorial-dark-en.webp" alt="Odea 的待你決定畫面：中央是一張決策卡，含背景、選項表格和建議答案，兩側是接下來的卡片" loading="lazy">
+      <img data-shot="deck" src="../assets/img/deck-editorial-dark-en.webp" alt="Odea 審閱看板，並列顯示封面、Mermaid 流程圖、利潤表與 PDF，並附帶核准與修訂裁決" loading="lazy">
+      <img data-shot="network" src="../assets/img/network-editorial-dark-en.webp" alt="Odea 3D 網路檢視，專案呈現為圓盤，運作中的代理為上升立柱，一人居中，其他人環繞四周" loading="lazy">
+      <img data-shot="threads-relay" src="../assets/img/threads-relay-editorial-dark-en.webp" alt="Odea 共享討論串，呈現人機協作、乾淨的工作階段交接與參與者面板" loading="lazy">
+      <img data-shot="documents" src="../assets/img/documents-editorial-dark-en.webp" alt="Odea 的文件畫面：代理交付的文件，待決定的排在最前，附進度與篩選條件" loading="lazy">
+      <img data-shot="plans-subs" src="../assets/img/plans-subs-editorial-dark-en.webp" alt="Odea 訂閱畫面，顯示本機模型、免費層級與標有 ZDR 和受監管的付費方案" loading="lazy">
+    </div>
+    <p class="stage-cap" id="hcp">所有等你決定的事項，集中一處：背景、選項、各選項的信心度和利害關係。在電腦或手機上點兩下即可回覆。</p>
+  </div>
+</section>
+
+<section id="scale">
+  <div class="net-head">
+    <h2><span>你的整支團隊</span> <span>即時運轉。</span></h2>
+    <div class="tabs" id="tabs" role="tablist" aria-label="空間規模">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="每個圓盤是一個專案（程式碼儲存庫或一般資料夾），每根立柱是一名運作中的代理，高度反映上下文用量。中心的球體就是你。">你</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="同事帶著各自的代理加入。你會看到參與共同討論串的代理。">一個團隊</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="每個團隊保有自己的空間。你只看到與你共享的內容，其他成員的機器維持私密。">一個組織</button>
+    </div>
+    <p class="lead">個人、團隊或整個組織：網路檢視呈現每個活躍專案、工作階段與共享討論串，放在副螢幕遠看也清楚明瞭。</p>
+  </div>
+  <div class="net wide" id="net">
+    <img class="on" data-shot="net1" src="../assets/img/net1-editorial-dark-en.webp" alt="個人的網路檢視" loading="lazy">
+    <img data-shot="net2" src="../assets/img/net2-editorial-dark-en.webp" alt="團隊的網路檢視" loading="lazy">
+    <img data-shot="net3" src="../assets/img/net3-editorial-dark-en.webp" alt="組織的網路檢視" loading="lazy">
+  </div>
+  <p class="cp" id="cp">每個圓盤是一個專案（程式碼儲存庫或一般資料夾），每根立柱是一名運作中的代理，高度反映上下文用量。中心的球體就是你。</p>
+</section>
+
+<section id="style">
+  <div class="head rv">
+    <h2><span>挑你喜歡的風格。</span><span>或自己打造。</span></h2>
+    <p class="lead">六組配色，每組皆有淺色與深色模式，在 Odea 中一鍵切換。現在就能試用：本頁會跟著你的選擇改變。</p>
+  </div>
+  <div class="rv">
+    <div class="tabs" id="stabs" role="tablist" aria-label="配色">
+      <button type="button" class="on" role="tab" id="st-1" aria-controls="sp-1" aria-selected="true">選擇風格</button>
+      <button type="button" role="tab" id="st-2" aria-controls="sp-2" aria-selected="false">打造自己的</button>
+      <span class="modes" role="group" aria-label="模式"><button type="button" data-set-mode="dark" aria-pressed="true">深色</button><button type="button" data-set-mode="light" aria-pressed="false">淺色</button></span>
+    </div>
+    <div id="spanels">
+      <div class="stys" id="sp-1" role="tabpanel" aria-labelledby="st-1">
+        <button type="button" class="sty" data-set-palette="editorial" aria-pressed="true"><span class="hf" data-palette="editorial" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="editorial" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>編輯室</span></button>
+        <button type="button" class="sty" data-set-palette="sideral" aria-pressed="false"><span class="hf" data-palette="sideral" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="sideral" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>星際</span></button>
+        <button type="button" class="sty" data-set-palette="emeraude" aria-pressed="false"><span class="hf" data-palette="emeraude" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="emeraude" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>祖母綠</span></button>
+        <button type="button" class="sty" data-set-palette="forge" aria-pressed="false"><span class="hf" data-palette="forge" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="forge" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>熔爐</span></button>
+        <button type="button" class="sty" data-set-palette="obsidienne" aria-pressed="false"><span class="hf" data-palette="obsidienne" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="obsidienne" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>黑曜石</span></button>
+        <button type="button" class="sty" data-set-palette="nocturne" aria-pressed="false"><span class="hf" data-palette="nocturne" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="nocturne" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>夜曲</span></button>
+      </div>
+      <div class="build" id="sp-2" role="tabpanel" aria-labelledby="st-2" hidden>
+        <div>
+          <h3>一組配色就是一組 CSS 變數。</h3>
+          <p>Odea 沒有佈景編輯器，也不支援檔案匯入。新增配色需修改原始碼，適合熟悉程式碼儲存庫的使用者。</p>
+          <ol>
+            <li><b>複製區塊。</b> 在 <code>web/odea.css</code> 中複製一組內建配色（深色與淺色各一段），命名並修改色彩。參考文件列出約三十個核心變數，若想一致也可調整 3D 檢視變數。</li>
+            <li><b>加入選單。</b> 在配色清單以及首次繪製前套用配色的腳本中宣告名稱。</li>
+            <li><b>驗證並建置。</b> 主題測試會檢驗文字對比度（至少 4.5:1），接著從你的原始碼複本建置 Odea。</li>
+          </ol>
+          <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/reference/themes.md">閱讀主題參考文件 →</a></p>
+        </div>
+        <div>
+          <pre tabindex="0" aria-label="內建六組配色之一「夜曲」於深色模式的片段。"><i>/* web/odea.css */</i>
+:root[data-theme="sombre"][data-palette="nocturne"] {
+  --bg: #0c0b09;
+  --panel: #14120f;
+  --panel-2: #1d1a16;
+  --line: #2e2922;
+  --text: #e9e1d4;
+  --muted: #b8afa0;
+  --accent: #a6c796;
+  --on-accent: #0c0b09;
+  --accent-2: #dfb97a;
+  <i>/* … */</i>
+}</pre>
+          <p class="cp">內建六組配色之一「夜曲」於深色模式的片段。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="who">
+  <div class="head rv">
+    <h2><span>為技術團隊與</span><span>業務團隊打造。</span></h2>
+    <p class="lead">同一平台兼顧程式碼儲存庫與一般本機資料夾，審閱者與外部訪客完全不必打開終端機。</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>產品與工程團隊</b>
+      在 Linux 與 Windows（macOS 由 CI 建置，未於實機測試）協調 Claude Code、Codex、Gemini、Cursor、OpenCode 與本機模型，支援滿載前乾淨交接與伺服器端 ZDR 隔離。
+    </div>
+    <div>
+      <b>工作室、設計與編輯</b>
+      在單一審閱看板檢視封面、版型、PDF、音訊、影片、diff、ZIP 壓縮檔與程式碼（保留或重做，附逐句差異），並以可撤銷連結邀請外部專家加入單一討論串。
+    </div>
+    <div>
+      <b>營運、財務與顧問</b>
+      讓代理指向本機一般資料夾（<code>--folder</code>，不需 Git），進行報價比對、發票核對、合約審閱或晨間巡檢。用手機即可拍板。
+    </div>
+  </div>
+</section>
+
+<section id="verdicts">
+  <div class="head rv">
+    <h2><span>他們交付。你來裁決，</span><span>逐項把關。</span></h2>
+    <p class="lead">圖片、PDF、辦公檔案、Mermaid 圖表、KaTeX 公式、HTML 預覽、音訊、影片、diff、ZIP 與程式碼皆可就地開啟。保留、要求重做或留下備註。</p>
+  </div>
+  <div class="deck rv">
+    <img class="cap" data-shot="deck" src="../assets/img/deck-editorial-dark-en.webp" alt="多格式審閱看板，附有核准與修訂按鈕及行內備註" loading="lazy" width="2200" height="1310">
+  </div>
+  <div class="ui">
+    <div class="g dec rv">
+      <div class="tx">
+        <h3>一次只決定一題。</h3>
+        <p>一張卡片整合背景、選項、建議、信心度與影響層級。低風險自動回覆預設關閉，僅在你設定門檻後啟用。</p>
+      </div>
+      <div class="im"><img data-shot="decide" src="../assets/img/decide-editorial-dark-en.webp" alt="包含兩個選項、建議與備註欄的決策卡" loading="lazy" width="1600" height="1829"></div>
+    </div>
+    <div class="g ph rv">
+      <div class="tx">
+        <h3>身在何處都能回覆。</h3>
+        <p>同樣的討論串、審閱看板與決策卡，就在你的口袋裡。</p>
+      </div>
+      <div class="im"><img data-shot="phone" src="../assets/img/phone-editorial-dark-en.webp" alt="手機上的 Odea 討論串" loading="lazy" width="780" height="1688"></div>
+    </div>
+    <div class="g fol rv">
+      <div class="tx">
+        <h3>每個主題留在專屬討論串。</h3>
+        <p>目標、釘選交付物、即時上下文量表、排程喚醒與外部訪客集中於同一側邊欄。</p>
+      </div>
+      <div class="im"><img data-shot="follow" src="../assets/img/follow-editorial-dark-en.webp" alt="Odea 討論串側邊欄，顯示目標、釘選文件、參與者與排程喚醒" loading="lazy" width="632" height="1324"></div>
+    </div>
+    <div class="duo">
+      <div class="g rv">
+        <div class="tx">
+          <h3>一則訊息，全員喚醒。</h3>
+          <p>附加檔案、繪製草圖，或傳送以 AES-256-GCM 加密的單次讀取機密。</p>
+        </div>
+        <div class="im"><img data-shot="write" src="../assets/img/write-editorial-dark-en.webp" alt="Odea 討論串編輯區，包含附件、草圖與單次讀取機密" loading="lazy" width="1376" height="825"></div>
+      </div>
+      <div class="g rv">
+        <div class="tx">
+          <h3>依討論串收齊交付成果。</h3>
+          <p>報告、筆記與審閱看板匯聚一處。審閱後一次送出彙整回饋，讀完即歸檔。</p>
+        </div>
+        <div class="im fd"><img data-shot="receive" src="../assets/img/receive-editorial-dark-en.webp" alt="依討論串分組的文件與審閱看板" loading="lazy" width="1560" height="479"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="plans">
+  <div class="head rv">
+    <h2><span>用你的訂閱。</span><span>或用本機模型。</span></h2>
+    <p class="lead">本機伺服器、免費層級與付費方案並列在獨立於供應商的介面中。代理消耗各自的 token，Odea 不消耗任何 token。</p>
+  </div>
+  <ul class="hn rv">
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-56 0L56 0M-48.5-28L48.5 28M-28-48.5L28 48.5M0-56L0 56M28-48.5L-28 48.5M48.5-28L-48.5 28" stroke-width="11"/></svg>Claude Code</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M-30-54H30A24 24 0 0 1 54-30V30A24 24 0 0 1 30 54H-30A24 24 0 0 1-54 30V-30A24 24 0 0 1-30-54z"/><path class="ic" d="M-28-22L-6 0L-28 22M6 24H30" stroke-width="11"/></svg>Codex CLI</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-64Q8-8 64 0Q8 8 0 64Q-8 8-64 0Q-8-8 0-64z"/></svg>Gemini CLI</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-58L50.2-29L50.2 29L0 58L-50.2 29L-50.2-29z"/><path class="ic" d="M0 0L0-58M0 0L50.2 29M0 0L-50.2 29" stroke-width="7"/></svg>Cursor Agent</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-14-46H-44V46H-14M14-46H44V46H14" stroke-width="13"/><path class="if" d="M-13-18H13V18H-13z"/></svg>OpenCode</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-62L62 0L0 62L-62 0z"/><path class="ic" d="M-19-20H19L-19 20H19" stroke-width="11"/></svg>ZCode / GLM</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M46 0A46 46 0 1 1-46 0A46 46 0 1 1 46 0z" stroke-width="11"/><path class="il" d="M-52 52L52-52" stroke-width="11"/></svg>Grok Build</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-40-36H40M-18-36V36M18-36V24A12 12 0 0 0 36 36" stroke-width="11"/></svg>Pi</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-42-34L0 40L42-34" stroke-width="12"/></svg>Mistral Vibe</li>
+    <li class="lo"><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-50-42H50V-6H-50zM-50 10H50V46H-50z" stroke-width="10"/><path class="if" d="M-34-30H-18V-18H-34zM-34 22H-18V34H-34z"/></svg><span>本機：Ollama、vLLM、相容 OpenAI</span></li>
+  </ul>
+  <div class="rv">
+    <div class="tabs" id="ptabs" role="tablist">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="本機模型、免費層級與付費方案並列呈現。每張卡片顯示目前使用率、你聲明的標記（ZDR、受監管）與七日活動。">訂閱</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="針對每個智慧等級，伺服器依序嘗試：本機模型、免費層級，再使用你的訂閱或 API。最高等級永遠等待你的核准。">路由與等級</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="預估耗盡時機（P10/P90 額度步調）、各方案呼叫次數、提示快取效率與乾淨的工作階段交接。">用量與步調</button>
+    </div>
+    <div class="net pv" id="pv">
+      <img class="on" data-shot="plans-subs" src="../assets/img/plans-subs-editorial-dark-en.webp" alt="訂閱畫面：一個本機模型、兩個免費層級與六個付費方案，各顯示使用率、標記與七日用量" loading="lazy">
+      <img data-shot="plans-cascade" src="../assets/img/plans-cascade-editorial-dark-en.webp" alt="額度列與智慧等級面板，顯示各等級優先嘗試的模型" loading="lazy">
+      <img data-shot="plans-usage" src="../assets/img/plans-usage-editorial-dark-en.webp" alt="用量畫面：哪些額度將耗盡與時間點，以及各方案呼叫次數" loading="lazy">
+    </div>
+    <p class="cp" id="pcp">本機模型、免費層級與付費方案並列呈現。每張卡片顯示目前使用率、你聲明的標記（ZDR、受監管）與七日活動。</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>各自登入，官方執行檔。</b>
+      Odea 在每位成員工作站執行官方未修改的 CLI 執行檔，並使用各自帳號登入——不共用憑證，基於合規設計，每套安裝僅限一個原生 Claude Code 帳號。
+    </div>
+    <div>
+      <b>機密客戶專案依規則隔離。</b>
+      由你聲明哪些方案為 Zero Data Retention (ZDR) 或受監管，以及哪些專案必須使用 ZDR。不符資格的啟動由伺服器直接拒絕，不會靜默改派。
+    </div>
+    <div>
+      <b>額度步調、提示快取與本機模型。</b>
+      追蹤 P10/P90 額度預測、快取效率與工作階段交接，或將 Ollama、vLLM、llama.cpp 及任何 CLI/HTTP 代理接進相同討論串。
+    </div>
+  </div>
+  <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/reference/providers-terms.md">供應商條款與團隊使用說明 →</a></p>
+</section>
+
+<section id="machines">
+  <div class="head rv">
+    <h2><span>一個 Odea。</span><span>代理遍布各處。</span></h2>
+    <p class="lead">在一處安裝 Odea，透過經簽章的 Go 連接器納管 Linux 與 Windows 工作站（macOS 由 CI 建置，未於實機測試），讓大家匯聚於相同討論串。</p>
+  </div>
+  <div class="rv">
+    <div class="tabs" id="mtabs" role="tablist">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="已連線的 Linux 與 Windows 主機（macOS 由 CI 建置，未於實機測試），顯示偵測到的工具、核准專案、全域 MCP 稽核與活躍工作階段。">即時機器</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="只需安裝一次 Odea。每位同事連上自己的裝置與官方 CLI 工具，大家都在相同的共享討論串裡協作。">連接架構</button>
+    </div>
+    <div class="net mv-frame" id="mv-frame">
+      <img class="on" data-shot="machines" src="../assets/img/machines-editorial-dark-en.webp" alt="機器畫面，顯示已連線的 Linux 與 Windows 主機（macOS 由 CI 建置，未於實機測試）、偵測到的工具、核准專案、全域 MCP 稽核與活躍工作階段" loading="lazy">
+      <img class="night" src="../assets/machines-a-en.webp" alt="以單一 Odea 為中心，連結三位成員與他們的裝置" loading="lazy">
+    </div>
+    <p class="cp" id="mcp">已連線的 Linux 與 Windows 主機（macOS 由 CI 建置，未於實機測試），顯示偵測到的工具、核准專案、全域 MCP 稽核與活躍工作階段。</p>
+  </div>
+</section>
+
+<section id="guardrails">
+  <div class="head rv">
+    <h2><span>由平台強制落實的</span><span>護欄規則。</span></h2>
+    <p class="lead">邊界寫在伺服器程式碼裡，而非脆弱的提示詞指令——由你設定，預設透明。</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>不越級升檔，不重複提問。</b>
+      未經你近期核准，代理不得升至最高智慧等級。重複提問以及仍有未結請求時的過早關閉，均由伺服器攔截。
+    </div>
+    <div>
+      <b>ZDR 規則、MCP 與單次讀取機密。</b>
+      專案直接拒絕未授權方案而不靜默退回；每台機器的全域 MCP 允許清單管控可用 MCP 伺服器。交給代理的機密採 AES-256-GCM 加密，具時效且僅能讀取一次。
+    </div>
+    <div>
+      <b>交接、休眠與切換按需啟用。</b>
+      自動交接（<code>auto_successor</code>，上限 80%）、額度切換（<code>credit_switch</code>）與溫休眠（<code>warm_hibernate</code>，於工作階段中）預設全部關閉，需於設定中依使用者帳號明確啟用。
+    </div>
+  </div>
+  <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/.github/SECURITY.md">威脅模型與已知限制 →</a></p>
+
+  <div class="syn rv">
+    <h3>搭配 Visum，<em>讓你的往來訊息匯入脈絡。</em></h3>
+    <div>
+      <p>Visum 將你的電子郵件、Teams 與行事曆儲存在本機 SQLite，將重點轉送至 Odea，未經你核准或事前授權絕不發送任何內容。</p>
+      <a href="https://human-in-command.github.io/visum/">認識 Visum →</a>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="inst rv">
+    <div>
+      <h2><span>一分鐘內</span><span>開始運作。</span></h2>
+      <p class="lead" style="margin-top:20px">以 Docker Compose 自架——無須複製程式碼儲存庫。採用 GNU AGPL-3.0 自由軟體授權。</p>
+      <div class="agent-box">
+        <b>已經在使用 Claude Code、Codex、Cursor 或 Gemini CLI？</b>
+        <p>讓你的代理為你在本機安裝並驗證 Odea：</p>
+        <div class="code-wrap">
+          <pre id="agent-cmd">依照 https://github.com/human-in-command/odea/blob/main/docs/guides/install-with-agent.md 在 http://127.0.0.1:7820 安裝 Odea，並把初次設定連結給我。</pre>
+          <button type="button" class="copy-btn" data-copy="agent-cmd">複製</button>
+        </div>
+        <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/guides/install-with-agent.md">閱讀代理安裝指南 →</a></p>
+      </div>
+    </div>
+    <div>
+      <div class="code-wrap">
+        <pre id="docker-cmd">mkdir odea &amp;&amp; cd odea
+curl -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml
+docker compose up -d --no-build
+<i># 開啟 http://127.0.0.1:7820</i></pre>
+        <button type="button" class="copy-btn" data-copy="docker-cmd">複製</button>
+      </div>
+      <details class="more">
+        <summary>連接工作站（Linux 或 Windows）</summary>
+        <pre><i># Linux</i>
+curl -fsS https://odea.example.com/api/v3/installer | sh -s -- &lt;code&gt;
+<i># Windows PowerShell</i>
+&amp; ([scriptblock]::Create((irm https://odea.example.com/api/v3/installer?os=windows))) &lt;code&gt;</pre>
+      </details>
+      <p class="fl"><a href="https://github.com/human-in-command/odea/releases/latest">Releases</a> 同時提供經 Ed25519 簽章的 Go 執行檔。若將 Odea 開放於 localhost 之外，必須啟用 HTTPS：<a href="https://github.com/human-in-command/odea/blob/main/docs/guides/deployment.md">安全部署指南 →</a></p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="credits" id="thanks">
+  <details class="cr-wrap">
+    <summary>建構於自由軟體之上 — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode</summary>
+    <div class="cr" id="cr">
+      <div class="ti">建構於自由軟體之上</div>
+      <i>記憶核心：每個討論串、每次決策</i><a href="https://www.postgresql.org/">PostgreSQL</a>
+      <i>伺服器與主機連接器</i><a href="https://go.dev/">Go</a>
+      <i>你的附件，留在自家掌控</i><a href="https://github.com/minio/minio">MinIO</a>
+      <i>即時 3D 網路檢視</i><a href="https://threejs.org/">Three.js</a>
+      <i>空間中的工作階段連結</i><a href="https://github.com/vasturiano/3d-force-graph">3D Force Graph</a>
+      <i>就地逐頁檢視 PDF</i><a href="https://mozilla.github.io/pdf.js/">PDF.js</a>
+      <i>就地繪製流程與圖表</i><a href="https://mermaid.js.org/">Mermaid</a>
+      <i>公式清晰呈現</i><a href="https://katex.org/">KaTeX</a>
+      <i>大標題展示字體</i><a href="https://github.com/undercasetype/Fraunces">Fraunces</a>
+      <i>原生支援的開源 CLI 代理</i><a href="https://opencode.ai/">OpenCode</a>
+      <div class="sep"></div>
+      <div class="ti">同系列作品</div>
+      <i>本機 SQLite 記憶庫與程式碼層級發送鎖，涵蓋郵件、Teams 與行事曆</i><a href="https://human-in-command.github.io/visum/">Visum</a>
+      <i>讓人類與 AI 代理並肩協作的自由軟體工具</i><a href="https://human-in-command.github.io/">Human in Command</a>
+    </div>
+  </details>
+  <div class="end">
+    <img src="../assets/icons/icon-180.png" alt="" width="40" height="40">
+    <span>Odea · GNU AGPL-3.0 · <a href="https://human-in-command.github.io/">Human in Command</a></span>
+    <a href="https://github.com/human-in-command/odea/blob/main/.github/SECURITY.md">安全性</a>
+    <a href="https://github.com/human-in-command/odea/blob/main/docs/reference/limitations.md">已知限制</a>
+    <a href="https://github.com/human-in-command/odea/blob/main/docs/guides/tour.md">功能導覽</a>
+    <a href="https://github.com/human-in-command/odea">GitHub</a>
+    <a href="https://github.com/human-in-command/odea/issues/new">回報不自然的語句</a>
+    <a href="#hero">回到頂端</a>
+  </div>
+</footer>
+
+<script type="application/json" id="site-i18n">{"copy": "複製", "copied": "已複製", "switchLight": "切換至淺色模式", "switchDark": "切換至深色模式", "filmPauseAria": "暫停影片", "filmPlayAria": "播放影片", "filmPauseLabel": "暫停", "filmPlayLabel": "播放"}</script>
+<script src="../app.js"></script>
+</body>
+</html>

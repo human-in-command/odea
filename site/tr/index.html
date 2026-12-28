@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="tr" data-base="../" data-media="https://human-in-command.github.io/media/odea/1.2/" data-shots="en" data-palette="editorial" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Odea — yapay zekâ ajanlarınızın ekibe dönüştüğü yer; son söz yine sizde</title>
+<meta name="description" content="Ekibinizin ve resmî yapay zekâ ajanlarınızın (Claude Code, Codex, Gemini, Cursor, yerel Ollama/vLLM) ortak yazışmalarda birlikte çalıştığı öz barındırmalı çalışma alanı. Tek tıkla kararlar, çok biçimli inceleme panoları ve proje bazlı ZDR kuralları.">
+<link rel="canonical" href="https://human-in-command.github.io/odea/tr/">
+<link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/">
+<link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/">
+<link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/">
+<link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/">
+<link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/">
+<link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/">
+<link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/">
+<link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/">
+<link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/">
+<link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/">
+<link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/">
+<link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Odea">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:title" content="Odea — yapay zekâ ajanlarınızın ekibe dönüştüğü yer; son söz yine sizde">
+<meta property="og:description" content="İnsanların ve resmî yapay zekâ ajanlarının ortak yazışmalarda çalıştığı öz barındırmalı alan: inceleme panoları, tek tıkla kararlar ve sunucuda uygulanan ZDR kuralları. Git ile veya Git olmadan.">
+<meta property="og:url" content="https://human-in-command.github.io/odea/tr/">
+<meta property="og:image" content="https://human-in-command.github.io/odea/assets/share-tr.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Odea: insanların ve yapay zekâ ajanlarının ortak yazışmalarda birlikte çalıştığı, son sözün insanda kaldığı öz barındırmalı çalışma alanı.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Odea — yapay zekâ ajanlarınızın ekibe dönüştüğü yer; son söz yine sizde">
+<meta name="twitter:description" content="İnsanların ve resmî yapay zekâ ajanlarının ortak yazışmalarda çalıştığı öz barındırmalı alan: inceleme panoları, tek tıkla kararlar ve sunucuda uygulanan ZDR kuralları.">
+<meta name="twitter:image" content="https://human-in-command.github.io/odea/assets/share-tr.jpg">
+<meta name="twitter:image:alt" content="Odea: insanların ve yapay zekâ ajanlarının ortak yazışmalarda birlikte çalıştığı, son sözün insanda kaldığı öz barındırmalı çalışma alanı.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Odea",
+  "inLanguage": "tr",
+  "url": "https://human-in-command.github.io/odea/tr/",
+  "description": "İnsanların, değiştirilmemiş resmî CLI yapay zekâ ajanlarının (Claude Code, Codex, Gemini, Cursor, OpenCode, Grok Build, ZCode, Pi, Mistral Vibe) ve yerel modellerin (Ollama, vLLM) kod depolarında veya düz klasörlerde ortak yazışmalarda çalıştığı öz barındırmalı çalışma alanı. Sunucuda uygulanan ZDR kuralları, inceleme panoları ve tek tıkla insan kararları.",
+  "applicationCategory": "BusinessApplication, DeveloperApplication",
+  "operatingSystem": "Linux, Windows, macOS",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "image": "https://human-in-command.github.io/odea/assets/share-tr.jpg",
+  "codeRepository": "https://github.com/human-in-command/odea",
+  "sameAs": [
+    "https://github.com/human-in-command/odea"
+  ],
+  "publisher": {
+    "@type": "Organization",
+    "name": "Human in Command",
+    "url": "https://human-in-command.github.io/"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "TRY"
+  }
+}
+</script>
+<link rel="icon" href="../assets/icons/favicon.ico">
+<link rel="apple-touch-icon" href="../assets/icons/icon-180.png">
+<link rel="preload" href="../assets/fonts/NotoSerif-LatCyr.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// Palette and mode: set before the first paint, from the address, the saved choice, or the device setting.
+{
+  const d = document.documentElement.dataset, p = new URLSearchParams(location.search);
+  const pick = (k, ok, fallback) => {
+    let v = p.get(k);
+    try { if (ok.includes(v)) localStorage.setItem('odea.site.' + k, v); else v = localStorage.getItem('odea.site.' + k); } catch (e) {}
+    if (!ok.includes(v) && fallback) v = fallback();
+    if (ok.includes(v)) d[k] = v;
+  };
+  pick('palette', ['editorial', 'sideral', 'emeraude', 'forge', 'obsidienne', 'nocturne']);
+  pick('mode', ['dark', 'light'], () => (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  if (d.mode === 'light') {
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.content = '#f4f1ea';
+  }
+  const poster = document.createElement('link');
+  Object.assign(poster, { rel: 'preload', as: 'image', href: d.mode === 'light' ? '../assets/film/film-en-light-poster.webp' : '../assets/film/film-en-poster.webp' });
+  document.head.append(poster);
+}
+// The captures wait for app.js, which asks only for those on display, in the chosen style.
+new MutationObserver((changes) => {
+  for (const c of changes) for (const n of c.addedNodes) {
+    if (n.tagName !== 'IMG' || !n.matches('[data-shot], .night')) continue;
+    n.dataset.src = n.getAttribute('src');
+    n.removeAttribute('src');
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
+</script>
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../assets/fonts/fonts-latcyr.css">
+<script>
+document.documentElement.classList.add('js');
+try {
+  const LANGS = ["en", "fr", "zh-Hans", "zh-Hant", "es", "pt-BR", "de", "ja", "ko", "ru", "uk", "tr"], DIRS = {"en": "", "fr": "fr/", "zh-Hans": "zh-Hans/", "zh-Hant": "zh-Hant/", "es": "es/", "pt-BR": "pt-BR/", "de": "de/", "ja": "ja/", "ko": "ko/", "ru": "ru/", "uk": "uk/", "tr": "tr/"}, CUR = "tr";
+  const p = new URLSearchParams(location.search);
+  const q = LANGS.find((c) => c.toLowerCase() === (p.get('lang') || '').toLowerCase()) || '';
+  if (q) {
+    localStorage.setItem('odea.site.lang', q);
+    localStorage.setItem('odea.site.lang.seen', '1');
+    p.delete('lang'); const r = p.toString();
+    if (q === CUR) history.replaceState(history.state, '', './' + (r ? '?' + r : '') + location.hash);
+    else location.replace('../' + DIRS[q] + (r ? '?' + r : '') + location.hash);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+
+<header class="top" id="top">
+  <a class="br" href="#hero"><img src="../assets/icons/icon-180.png" alt="" width="44" height="44">Odea</a>
+  <span class="sp"></span>
+  <a class="n" href="#scale">Ağ</a>
+  <a class="n" href="#who">Kimler için</a>
+  <a class="n" href="#verdicts">Kararlar</a>
+  <a class="n" href="#plans">Planlar ve ZDR</a>
+  <a class="n" href="#machines">Makineler</a>
+  <a class="n" href="#install">Kurulum</a>
+  <div class="th" id="th">
+    <button type="button" class="th-btn" id="th-btn" aria-expanded="false" aria-controls="th-pop" aria-label="Palet seçin"><i aria-hidden="true"></i></button>
+    <div class="th-pop" id="th-pop" role="group" aria-label="Palet">
+      <button type="button" data-set-palette="editorial" aria-pressed="true" title="Editoryal"><i aria-hidden="true"></i><span>Editoryal</span></button>
+      <button type="button" data-set-palette="sideral" aria-pressed="false" title="Yıldızsal"><i aria-hidden="true"></i><span>Yıldızsal</span></button>
+      <button type="button" data-set-palette="emeraude" aria-pressed="false" title="Zümrüt"><i aria-hidden="true"></i><span>Zümrüt</span></button>
+      <button type="button" data-set-palette="forge" aria-pressed="false" title="Ocak"><i aria-hidden="true"></i><span>Ocak</span></button>
+      <button type="button" data-set-palette="obsidienne" aria-pressed="false" title="Obsidyen"><i aria-hidden="true"></i><span>Obsidyen</span></button>
+      <button type="button" data-set-palette="nocturne" aria-pressed="false" title="Noktürn"><i aria-hidden="true"></i><span>Noktürn</span></button>
+    </div>
+    <button type="button" class="th-mode" data-toggle-mode aria-pressed="false" aria-label="Açık moda geç" title="Açık moda geç"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg></button>
+  </div>
+  <details class="lang-pick" id="lp">
+    <summary class="lang-btn" aria-label="Dil seçin" title="Dil seçin"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg><span>TR</span><svg class="lang-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></summary>
+    <ul class="lang-pop" aria-label="Diller">
+      <li><a href="../" hreflang="en" lang="en" data-choose-lang="en">English</a></li>
+      <li><a href="../fr/" hreflang="fr" lang="fr" data-choose-lang="fr">Français</a></li>
+      <li><a href="../zh-Hans/" hreflang="zh-Hans" lang="zh-Hans" data-choose-lang="zh-Hans">简体中文</a></li>
+      <li><a href="../zh-Hant/" hreflang="zh-Hant" lang="zh-Hant" data-choose-lang="zh-Hant">繁體中文</a></li>
+      <li><a href="../es/" hreflang="es" lang="es" data-choose-lang="es">Español</a></li>
+      <li><a href="../pt-BR/" hreflang="pt-BR" lang="pt-BR" data-choose-lang="pt-BR">Português (Brasil)</a></li>
+      <li><a href="../de/" hreflang="de" lang="de" data-choose-lang="de">Deutsch</a></li>
+      <li><a href="../ja/" hreflang="ja" lang="ja" data-choose-lang="ja">日本語</a></li>
+      <li><a href="../ko/" hreflang="ko" lang="ko" data-choose-lang="ko">한국어</a></li>
+      <li><a href="../ru/" hreflang="ru" lang="ru" data-choose-lang="ru">Русский</a></li>
+      <li><a href="../uk/" hreflang="uk" lang="uk" data-choose-lang="uk">Українська</a></li>
+      <li><a href="../tr/" hreflang="tr" lang="tr" data-choose-lang="tr" aria-current="page">Türkçe</a></li>
+    </ul>
+  </details>
+  <a class="n k" href="https://github.com/human-in-command/odea">GitHub</a>
+</header>
+
+<main>
+
+<section class="hero" id="hero">
+  <div class="hero-top">
+    <div class="hero-title">
+      <div class="eyebrow">Özgür yazılım (GNU AGPL-3.0) · Kendi sunucunuzda · Git ile veya olmadan</div>
+      <h1>Yapay zekâ ajanlarınız burada ekip olur.</h1>
+      <div class="mot">Son söz yine sizde.</div>
+    </div>
+    <div class="hero-aside">
+      <p class="sub">İnsan ekibiniz ve yapay zekâ ajanlarınız için ortak yazışmalarda tek bir çalışma alanı — kod, tasarım, ürün, operasyon veya takip.</p>
+      <p class="not-ai"><strong>Odea bir orkestratördür, yapay zekâ ajanı değil:</strong> ajanlarınızın üzerinde konumlanır ve birlikte çalışmalarını koordine eder — ajanlarınız kendi token’larını tüketir.</p>
+      <div class="cta">
+        <a class="a" href="#install">Bir dakikada başlayın</a>
+        <a class="b" href="#screens">Gerçek ekranlar</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-film">
+    <div class="film-frame is-paused" id="hero-film">
+      <video id="hero-video" class="film-video" muted loop playsinline preload="none" width="1920" height="1080" data-av1-hd-type="video/mp4; codecs=&quot;av01.0.08M.08&quot;" data-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-en-1080p.av1.mp4" data-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-en-720p.mp4" data-light-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-en-light-1080p.av1.mp4" data-light-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-en-light-720p.mp4" data-poster="../assets/film/film-en-poster.webp" data-light-poster="../assets/film/film-en-light-poster.webp" aria-label="Odea hareketli özeti: projelerinizde bir yapay zekâ ajan ekibi kurulurken son söz yine sizde kalır"></video>
+      <script>{ const v = document.currentScript.previousElementSibling, d = v.dataset, m = document.documentElement.dataset.mode; v.parentElement.dataset.film = m; v.poster = m === 'light' ? d.lightPoster : d.poster; }</script>
+      <noscript><style>.film-video{background:url("../assets/film/film-en-poster.webp") center/contain no-repeat}</style></noscript>
+      <button type="button" class="film-ctrl" id="film-ctrl" aria-controls="hero-video" aria-label="Filmi oynat" title="Filmi oynat">
+        <svg class="ic-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>
+        <svg class="ic-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 2.2v11.6L13.8 8z"/></svg>
+        <span class="film-ctrl-lbl">Oynat</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<section class="screens" id="screens" aria-label="Gerçek Odea ekranları">
+  <div class="hero-stage">
+    <div class="tabs hero-tabs" id="htabs" role="tablist" aria-label="Gerçek Odea ekranları">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="Kararınızı bekleyen her şey tek yerde: bağlam, seçenekler, seçeneklerin güven düzeyi ve neyin söz konusu olduğu. Masaüstünden veya telefondan iki dokunuşla yanıtlayın.">Sizin için</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Çok biçimli inceleme panoları: görselleri, PDF’leri, ofis dosyalarını, Mermaid, KaTeX, HTML, ses ve videoları yan yana inceleyip blok blok Onayla veya Düzelt deyin.">İnceleme panosu</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Canlı 3D Ağ: projeler disk olarak, etkin ajanlar bağlamlarıyla yükselen sütunlar olarak, ortak yazışmalar ise ekipleri ve projeleri bağlayan altın rengi çizgiler olarak görünür.">Ağ</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="İnsanlar ve farklı ajanlar arasında ortak yazışmalar; sabitlenmiş belgeler, canlı bağlam göstergesi ve temiz oturum devirleriyle.">Yazışma ve devir</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Ajanlarınızın size teslim ettiği belgeler tek yerde: önce kararınızı bekleyenler; diğerlerini yazara, yazışmaya veya tarihe göre bulun.">Belgeler</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Yerel modeller, ücretsiz katmanlar ve ücretli abonelikler yan yana; sizin bildirdiğiniz ZDR ve Denetimli işaretleri sunucuda uygulanır.">Planlar ve ZDR</button>
+    </div>
+    <div class="stage-frame" id="hpv">
+      <img class="on" data-shot="for-you" src="../assets/img/for-you-editorial-dark-en.webp" alt="Odea Sizin için ekranı: ortada bağlamı, seçenek tablosu ve önerilen yanıtıyla bir karar kartı, iki yanında sıradaki kartlar" loading="lazy">
+      <img data-shot="deck" src="../assets/img/deck-editorial-dark-en.webp" alt="Kapak tasarımı, Mermaid diyagramı, kâr tablosu ve PDF’i yan yana, Onayla ve Düzelt kararlarıyla gösteren Odea inceleme panosu" loading="lazy">
+      <img data-shot="network" src="../assets/img/network-editorial-dark-en.webp" alt="Projeleri diskler, etkin ajanları yükselen sütunlar, bir kişiyi merkezde, diğerlerini çevresinde gösteren Odea 3D Ağ görünümü" loading="lazy">
+      <img data-shot="threads-relay" src="../assets/img/threads-relay-editorial-dark-en.webp" alt="İnsan-ajan iş birliğini, temiz oturum devrini ve katılımcı panelini gösteren Odea ortak yazışması" loading="lazy">
+      <img data-shot="documents" src="../assets/img/documents-editorial-dark-en.webp" alt="Odea Belgeler ekranı: ajanların teslim ettiği belgeler, karar bekleyenler önde, ilerlemeleri ve filtrelerle" loading="lazy">
+      <img data-shot="plans-subs" src="../assets/img/plans-subs-editorial-dark-en.webp" alt="Yerel modelleri, ücretsiz katmanları ve ZDR ile Denetimli işaretli ücretli planları gösteren Odea Abonelikler ekranı" loading="lazy">
+    </div>
+    <p class="stage-cap" id="hcp">Kararınızı bekleyen her şey tek yerde: bağlam, seçenekler, seçeneklerin güven düzeyi ve neyin söz konusu olduğu. Masaüstünden veya telefondan iki dokunuşla yanıtlayın.</p>
+  </div>
+</section>
+
+<section id="scale">
+  <div class="net-head">
+    <h2><span>Tüm ekibiniz</span> <span>iş başında, canlı.</span></h2>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Çalışma alanı ölçeği">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="Her disk bir proje (kod deposu veya düz klasör), her sütun yüksekliği bağlamıyla artan etkin bir ajandır. Merkezdeki küre sizsiniz.">Siz</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Ekip arkadaşlarınız kendi ajanlarıyla katılır. Ortak yazışmalarınızda çalışan ajanları görürsünüz.">Bir ekip</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Her ekip kendi alanını korur. Sizinle paylaşılanları görürsünüz; diğer üyelerin makineleri gizli kalır.">Bir kuruluş</button>
+    </div>
+    <p class="lead">Tek başınıza, bir ekiple ya da tüm kuruluşta: Ağ her etkin projeyi, oturumu ve ortak yazışmayı ikinci bir ekranda uzaktan okunacak biçimde gösterir.</p>
+  </div>
+  <div class="net wide" id="net">
+    <img class="on" data-shot="net1" src="../assets/img/net1-editorial-dark-en.webp" alt="Tek kişi için Ağ görünümü" loading="lazy">
+    <img data-shot="net2" src="../assets/img/net2-editorial-dark-en.webp" alt="Bir ekip için Ağ görünümü" loading="lazy">
+    <img data-shot="net3" src="../assets/img/net3-editorial-dark-en.webp" alt="Bir kuruluş için Ağ görünümü" loading="lazy">
+  </div>
+  <p class="cp" id="cp">Her disk bir proje (kod deposu veya düz klasör), her sütun yüksekliği bağlamıyla artan etkin bir ajandır. Merkezdeki küre sizsiniz.</p>
+</section>
+
+<section id="style">
+  <div class="head rv">
+    <h2><span>Stilinizi seçin.</span><span>Kendi stilinizi yapın.</span></h2>
+    <p class="lead">Her biri açık ve koyu modlu altı palet, Odea içinde tek tıkla değişir. Burada deneyin: bu sayfa seçiminize uyar.</p>
+  </div>
+  <div class="rv">
+    <div class="tabs" id="stabs" role="tablist" aria-label="Paletler">
+      <button type="button" class="on" role="tab" id="st-1" aria-controls="sp-1" aria-selected="true">Stilinizi seçin</button>
+      <button type="button" role="tab" id="st-2" aria-controls="sp-2" aria-selected="false">Kendinizinkini yapın</button>
+      <span class="modes" role="group" aria-label="Mod"><button type="button" data-set-mode="dark" aria-pressed="true">Koyu</button><button type="button" data-set-mode="light" aria-pressed="false">Açık</button></span>
+    </div>
+    <div id="spanels">
+      <div class="stys" id="sp-1" role="tabpanel" aria-labelledby="st-1">
+        <button type="button" class="sty" data-set-palette="editorial" aria-pressed="true"><span class="hf" data-palette="editorial" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="editorial" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Editoryal</span></button>
+        <button type="button" class="sty" data-set-palette="sideral" aria-pressed="false"><span class="hf" data-palette="sideral" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="sideral" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Yıldızsal</span></button>
+        <button type="button" class="sty" data-set-palette="emeraude" aria-pressed="false"><span class="hf" data-palette="emeraude" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="emeraude" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Zümrüt</span></button>
+        <button type="button" class="sty" data-set-palette="forge" aria-pressed="false"><span class="hf" data-palette="forge" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="forge" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Ocak</span></button>
+        <button type="button" class="sty" data-set-palette="obsidienne" aria-pressed="false"><span class="hf" data-palette="obsidienne" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="obsidienne" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Obsidyen</span></button>
+        <button type="button" class="sty" data-set-palette="nocturne" aria-pressed="false"><span class="hf" data-palette="nocturne" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="nocturne" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>Noktürn</span></button>
+      </div>
+      <div class="build" id="sp-2" role="tabpanel" aria-labelledby="st-2" hidden>
+        <div>
+          <h3>Bir palet, CSS değişkenleri kümesidir.</h3>
+          <p>Odea’da tema düzenleyici veya dosya içe aktarma yoktur. Yeni palet eklemek kaynak kodu düzenlemeyi gerektirir; bir depoyla rahat çalışanlara uygundur.</p>
+          <ol>
+            <li><b>Blokları kopyalayın.</b> <code>web/odea.css</code> içinde hazır bir paleti çoğaltın — koyu ve açık için birer blok — ad verin ve renklerini değiştirin. Referans belgesi yaklaşık otuz temel değişkeni ve isterseniz 3D görünüm değişkenlerini listeler.</li>
+            <li><b>Menüye ekleyin.</b> Adını palet listesine ve ilk çizimden önce paleti uygulayan betiğe ekleyin.</li>
+            <li><b>Kontrol edip derleyin.</b> Tema testleri metin kontrastını (en az 4,5:1) ölçer. Ardından Odea’yı kendi kopyanızdan derleyin.</li>
+          </ol>
+          <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/reference/themes.md">Tema referansını okuyun →</a></p>
+        </div>
+        <div>
+          <pre tabindex="0" aria-label="Altı hazır paletten biri olan Noktürn’ün koyu modundan bir bölüm."><i>/* web/odea.css */</i>
+:root[data-theme="sombre"][data-palette="nocturne"] {
+  --bg: #0c0b09;
+  --panel: #14120f;
+  --panel-2: #1d1a16;
+  --line: #2e2922;
+  --text: #e9e1d4;
+  --muted: #b8afa0;
+  --accent: #a6c796;
+  --on-accent: #0c0b09;
+  --accent-2: #dfb97a;
+  <i>/* … */</i>
+}</pre>
+          <p class="cp">Altı hazır paletten biri olan Noktürn’ün koyu modundan bir bölüm.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="who">
+  <div class="head rv">
+    <h2><span>Hem teknik hem de</span><span>iş ekipleri için.</span></h2>
+    <p class="lead">Kod depoları ve düz yerel klasörler için tek platform; inceleyenler veya dış konuklar için terminal açmak gerekmez.</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>Ürün ve mühendislik ekipleri</b>
+      Linux ve Windows üzerinde (macOS CI’da derlenir, gerçek Mac’te denenmedi) Claude Code, Codex, Gemini, Cursor, OpenCode ve yerel modelleri temiz görev devirleri ve sunucuda uygulanan ZDR sınırlarıyla yönetin.
+    </div>
+    <div>
+      <b>Stüdyo, tasarım ve yayıncılık</b>
+      Kapakları, taslakları, PDF, ses, video, farklar, ZIP arşivleri ve kodu tek bir inceleme panosunda (Kalsın veya cümle bazlı farklarla Yeniden yap) inceleyin; dış uzmanı iptal edilebilir bağlantıyla tek bir yazışmaya davet edin.
+    </div>
+    <div>
+      <b>Operasyon, finans ve danışmanlık</b>
+      Ajanlarınızı düz yerel klasörlere (<code>--folder</code>, Git gerekmez) yönlendirip teklif karşılaştırın, fatura denetleyin, sözleşme inceleyin ya da sabah takibi çalıştırın. Telefonunuzdan karar verin.
+    </div>
+  </div>
+</section>
+
+<section id="verdicts">
+  <div class="head rv">
+    <h2><span>Onlar teslim eder.</span><span>Parça parça karar sizindir.</span></h2>
+    <p class="lead">Görseller, PDF’ler, ofis dosyaları, Mermaid diyagramları, KaTeX formülleri, HTML önizlemeleri, ses, video, farklar, ZIP arşivleri ve kod yerinde açılır. Tutun, düzeltme isteyin veya not bırakın.</p>
+  </div>
+  <div class="deck rv">
+    <img class="cap" data-shot="deck" src="../assets/img/deck-editorial-dark-en.webp" alt="Onayla ve Düzelt düğmeleri ile satır içi notlar içeren çok biçimli inceleme panosu" loading="lazy" width="2200" height="1310">
+  </div>
+  <div class="ui">
+    <div class="g dec rv">
+      <div class="tx">
+        <h3>Her seferinde tek bir karara odaklanın.</h3>
+        <p>Bağlam, seçenekler, öneri, güven ve etki tek kartta. Düşük riskli otomatik yanıtlar, siz bir eşik belirlemediğiniz sürece kapalı kalır.</p>
+      </div>
+      <div class="im"><img data-shot="decide" src="../assets/img/decide-editorial-dark-en.webp" alt="İki seçenek, bir öneri ve isteğe bağlı notlar içeren karar kartı" loading="lazy" width="1600" height="1829"></div>
+    </div>
+    <div class="g ph rv">
+      <div class="tx">
+        <h3>Nerede olursanız yanıtlayın.</h3>
+        <p>Aynı yazışmalar, inceleme panoları ve karar kartları cebinizde.</p>
+      </div>
+      <div class="im"><img data-shot="phone" src="../assets/img/phone-editorial-dark-en.webp" alt="Cep telefonunda bir Odea yazışması" loading="lazy" width="780" height="1688"></div>
+    </div>
+    <div class="g fol rv">
+      <div class="tx">
+        <h3>Her konuyu kendi yazışmasında izleyin.</h3>
+        <p>Hedef, sabitlenmiş çıktılar, canlı bağlam göstergesi, zamanlanmış uyanmalar ve dış konuklar tek yan panelde.</p>
+      </div>
+      <div class="im"><img data-shot="follow" src="../assets/img/follow-editorial-dark-en.webp" alt="Hedef, sabitlenmiş belgeler, katılımcılar ve uyanmaları gösteren Odea yazışma yan paneli" loading="lazy" width="632" height="1324"></div>
+    </div>
+    <div class="duo">
+      <div class="g rv">
+        <div class="tx">
+          <h3>Bir kez yazın, herkes uyansın.</h3>
+          <p>Dosya ekleyin, taslak çizin veya AES-256-GCM ile şifrelenmiş, yalnızca bir kez okunabilen tek seferlik sır gönderin.</p>
+        </div>
+        <div class="im"><img data-shot="write" src="../assets/img/write-editorial-dark-en.webp" alt="Dosya eki, çizim ve tek seferlik sır denetimleriyle Odea yazışma düzenleyicisi" loading="lazy" width="1376" height="825"></div>
+      </div>
+      <div class="g rv">
+        <div class="tx">
+          <h3>Çıktıları yazışmaya göre teslim alın.</h3>
+          <p>Raporlar, notlar ve inceleme panoları tek gelen kutusunda toplanır. İnceleyin, toplu geri bildirim gönderin ve arşive kaldırın.</p>
+        </div>
+        <div class="im fd"><img data-shot="receive" src="../assets/img/receive-editorial-dark-en.webp" alt="Yazışmaya göre gruplanmış belgeler ve inceleme panoları" loading="lazy" width="1560" height="479"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="plans">
+  <div class="head rv">
+    <h2><span>Abonelikleriniz.</span><span>Ya da yerel modelleriniz.</span></h2>
+    <p class="lead">Yerel sunucular, ücretsiz katmanlar ve ücretli planlar sağlayıcıdan bağımsız tek arayüzde yan yana. Ajanlar kendi jetonlarını harcar; Odea hiç jeton tüketmez.</p>
+  </div>
+  <ul class="hn rv">
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-56 0L56 0M-48.5-28L48.5 28M-28-48.5L28 48.5M0-56L0 56M28-48.5L-28 48.5M48.5-28L-48.5 28" stroke-width="11"/></svg>Claude Code</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M-30-54H30A24 24 0 0 1 54-30V30A24 24 0 0 1 30 54H-30A24 24 0 0 1-54 30V-30A24 24 0 0 1-30-54z"/><path class="ic" d="M-28-22L-6 0L-28 22M6 24H30" stroke-width="11"/></svg>Codex CLI</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-64Q8-8 64 0Q8 8 0 64Q-8 8-64 0Q-8-8 0-64z"/></svg>Gemini CLI</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-58L50.2-29L50.2 29L0 58L-50.2 29L-50.2-29z"/><path class="ic" d="M0 0L0-58M0 0L50.2 29M0 0L-50.2 29" stroke-width="7"/></svg>Cursor Agent</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-14-46H-44V46H-14M14-46H44V46H14" stroke-width="13"/><path class="if" d="M-13-18H13V18H-13z"/></svg>OpenCode</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-62L62 0L0 62L-62 0z"/><path class="ic" d="M-19-20H19L-19 20H19" stroke-width="11"/></svg>ZCode / GLM</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M46 0A46 46 0 1 1-46 0A46 46 0 1 1 46 0z" stroke-width="11"/><path class="il" d="M-52 52L52-52" stroke-width="11"/></svg>Grok Build</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-40-36H40M-18-36V36M18-36V24A12 12 0 0 0 36 36" stroke-width="11"/></svg>Pi</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-42-34L0 40L42-34" stroke-width="12"/></svg>Mistral Vibe</li>
+    <li class="lo"><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-50-42H50V-6H-50zM-50 10H50V46H-50z" stroke-width="10"/><path class="if" d="M-34-30H-18V-18H-34zM-34 22H-18V34H-34z"/></svg><span>Yerel: Ollama, vLLM, OpenAI uyumlu</span></li>
+  </ul>
+  <div class="rv">
+    <div class="tabs" id="ptabs" role="tablist">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="Yerel modeller, ücretsiz katmanlar ve ücretli planlar yan yana. Her kart güncel doluluğu, bildirdiğiniz işaretleri (ZDR, Denetimli) ve yedi günlük etkinliği gösterir.">Abonelikler</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Her zekâ düzeyi için sunucunun izlediği tam sıra: yerel modeller, ücretsiz katmanlar, sonra abonelikleriniz veya API. En üst düzey her zaman onayınızı bekler.">Yönlendirme ve düzeyler</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Neyin ne zaman biteceği (P10/P90 kota hızı), plan bazında çağrılar, istem önbelleği verimliliği ve temiz oturum devirleri.">Kullanım ve hız</button>
+    </div>
+    <div class="net pv" id="pv">
+      <img class="on" data-shot="plans-subs" src="../assets/img/plans-subs-editorial-dark-en.webp" alt="Abonelikler ekranı: bir yerel model, iki ücretsiz katman ve altı ücretli plan; her birinde doluluk, işaretler ve yedi günlük kullanım" loading="lazy">
+      <img data-shot="plans-cascade" src="../assets/img/plans-cascade-editorial-dark-en.webp" alt="Kota şeridi ve zekâ düzeyleri paneli; her düzeyde ilk denenen modellerle" loading="lazy">
+      <img data-shot="plans-usage" src="../assets/img/plans-usage-editorial-dark-en.webp" alt="Kullanım ekranı: neyin ne zaman tükeneceği ve plan bazında çağrılar" loading="lazy">
+    </div>
+    <p class="cp" id="pcp">Yerel modeller, ücretsiz katmanlar ve ücretli planlar yan yana. Her kart güncel doluluğu, bildirdiğiniz işaretleri (ZDR, Denetimli) ve yedi günlük etkinliği gösterir.</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>Kendi girişleriniz, resmî ikililer.</b>
+      Odea, her üyenin makinesinde kurulu değiştirilmemiş resmî CLI ikililerini kendi oturumuyla çalıştırır — paylaşılan kimlik bilgisi yoktur ve uyumluluk gereği kurulum başına tek yerel Claude Code hesabı kullanılır.
+    </div>
+    <div>
+      <b>Hassas müşteri işleri kuralla yalıtılır.</b>
+      Hangi planların Zero Data Retention (ZDR) veya denetimli olduğunu ve hangi projelerin ZDR gerektirdiğini siz bildirirsiniz. Uygun olmayan başlatma sunucuda reddedilir, sessizce başka plana geçilmez.
+    </div>
+    <div>
+      <b>Kota hızı, istem önbelleği ve yerel.</b>
+      P10/P90 kota tahminlerini, önbellek verimliliğini ve oturum devirlerini izleyin; ya da Ollama, vLLM, llama.cpp ve tüm CLI/HTTP ajanlarını aynı yazışmalara katın.
+    </div>
+  </div>
+  <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/reference/providers-terms.md">Sağlayıcı koşulları ve ekip kullanımı →</a></p>
+</section>
+
+<section id="machines">
+  <div class="head rv">
+    <h2><span>Tek bir Odea.</span><span>Her yerde ajanlar.</span></h2>
+    <p class="lead">Odea’yı tek yere kurun, imzalı Go bağlayıcısıyla Linux ve Windows makinelerinizi (macOS CI’da derlenir, gerçek Mac’te denenmedi) kaydedin ve herkes aynı yazışmalarda buluşsun.</p>
+  </div>
+  <div class="rv">
+    <div class="tabs" id="mtabs" role="tablist">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="Bağlı Linux ve Windows makineleri (macOS CI’da derlenir, gerçek Mac’te denenmedi): algılanan araçlar, onaylı projeler, genel MCP denetimi ve etkin oturumlar.">Canlı makineler</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Odea’yı bir kez kurun. Her ekip arkadaşı kendi cihazlarını ve resmî CLI araçlarını bağlar; herkes aynı ortak yazışmalarda buluşur.">Nasıl bağlanır</button>
+    </div>
+    <div class="net mv-frame" id="mv-frame">
+      <img class="on" data-shot="machines" src="../assets/img/machines-editorial-dark-en.webp" alt="Bağlı Linux ve Windows makinelerini (macOS CI’da derlenir, gerçek Mac’te denenmedi), algılanan araçları, onaylı projeleri, genel MCP denetimini ve etkin oturumları gösteren Makineler ekranı" loading="lazy">
+      <img class="night" src="../assets/machines-a-en.webp" alt="Merkezde tek bir Odea ve ona bağlı üç kişi ile cihazları" loading="lazy">
+    </div>
+    <p class="cp" id="mcp">Bağlı Linux ve Windows makineleri (macOS CI’da derlenir, gerçek Mac’te denenmedi): algılanan araçlar, onaylı projeler, genel MCP denetimi ve etkin oturumlar.</p>
+  </div>
+</section>
+
+<section id="guardrails">
+  <div class="head rv">
+    <h2><span>Platformun uyguladığı</span><span>kurallar.</span></h2>
+    <p class="lead">Sınırlar kırılgan istem talimatlarında değil, sunucu kodunda yaşar — sizin ayarlayabileceğiniz, varsayılan olarak şeffaf kurallar.</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>Kendiliğinden yükselme ve tekrar soru yok.</b>
+      Bir ajan güncel onayınız olmadan en üst zekâ düzeyine çıkamaz. Yinelenen sorular ve açık talepler varken erken kapatmalar sunucuda engellenir.
+    </div>
+    <div>
+      <b>ZDR kuralları, MCP ve tek seferlik sırlar.</b>
+      Projeler yetkisiz planlara sessizce geçmek yerine bunları reddeder; makine başına genel MCP izin listesi izin verilen MCP sunucularını denetler. Bir ajana iletilen sırlar AES-256-GCM ile şifrelenir, süresi dolar ve yalnızca bir kez okunur.
+    </div>
+    <div>
+      <b>Devir, uyku ve geçiş isteğe bağlıdır.</b>
+      Otomatik görev devri (<code>auto_successor</code>, %80 ile sınırlı), kredi geçişi (<code>credit_switch</code>) ve ılık uyku (<code>warm_hibernate</code>, Oturumlar’dan) varsayılan olarak kapalıdır ve ayarlarınızda kullanıcı hesabı bazında açıkça etkinleştirilir.
+    </div>
+  </div>
+  <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/.github/SECURITY.md">Tehdit modeli ve bilinen sınırlar →</a></p>
+
+  <div class="syn rv">
+    <h3>Visum ile <em>iletişiminiz akışa katılır.</em></h3>
+    <div>
+      <p>Visum e-postalarınızı, Teams’i ve takviminizi yerel SQLite’ta tutar, önemli olanı Odea’ya aktarır ve onayınız ya da verdiğiniz yetki olmadan hiçbir şey göndermez.</p>
+      <a href="https://human-in-command.github.io/visum/">Visum’u keşfedin →</a>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="inst rv">
+    <div>
+      <h2><span>Bir dakikada</span><span>çalışmaya hazır.</span></h2>
+      <p class="lead" style="margin-top:20px">Docker Compose ile kendi sunucunuzda — depoyu klonlamadan. GNU AGPL-3.0 lisanslı özgür yazılım.</p>
+      <div class="agent-box">
+        <b>Zaten Claude Code, Codex, Cursor veya Gemini CLI kullanıyor musunuz?</b>
+        <p>Ajanınız Odea’yı sizin için yerel olarak kurup doğrulayabilir:</p>
+        <div class="code-wrap">
+          <pre id="agent-cmd">https://github.com/human-in-command/odea/blob/main/docs/guides/install-with-agent.md kılavuzunu izleyerek Odea’yı http://127.0.0.1:7820 adresine kur ve ilk kurulum bağlantısını bana ver.</pre>
+          <button type="button" class="copy-btn" data-copy="agent-cmd">Kopyala</button>
+        </div>
+        <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/guides/install-with-agent.md">Ajan kurulum kılavuzunu okuyun →</a></p>
+      </div>
+    </div>
+    <div>
+      <div class="code-wrap">
+        <pre id="docker-cmd">mkdir odea &amp;&amp; cd odea
+curl -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml
+docker compose up -d --no-build
+<i># http://127.0.0.1:7820 adresini açın</i></pre>
+        <button type="button" class="copy-btn" data-copy="docker-cmd">Kopyala</button>
+      </div>
+      <details class="more">
+        <summary>Bir makine bağlayın (Linux veya Windows)</summary>
+        <pre><i># Linux</i>
+curl -fsS https://odea.example.com/api/v3/installer | sh -s -- &lt;code&gt;
+<i># Windows PowerShell</i>
+&amp; ([scriptblock]::Create((irm https://odea.example.com/api/v3/installer?os=windows))) &lt;code&gt;</pre>
+      </details>
+      <p class="fl">Ed25519 imzalı Go ikilileri <a href="https://github.com/human-in-command/odea/releases/latest">Releases</a> sayfasında da yayımlanır. Odea’yı localhost dışına açmak HTTPS gerektirir: <a href="https://github.com/human-in-command/odea/blob/main/docs/guides/deployment.md">güvenli dağıtım kılavuzu →</a></p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="credits" id="thanks">
+  <details class="cr-wrap">
+    <summary>Özgür yazılımlar üzerinde kurulu — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode</summary>
+    <div class="cr" id="cr">
+      <div class="ti">Özgür yazılımlar üzerinde kurulu</div>
+      <i>Bellek: her yazışma, her karar</i><a href="https://www.postgresql.org/">PostgreSQL</a>
+      <i>Sunucu ve makine bağlayıcısı</i><a href="https://go.dev/">Go</a>
+      <i>Ekleriniz, sizde saklanır</i><a href="https://github.com/minio/minio">MinIO</a>
+      <i>Canlı 3D Ağ görünümü</i><a href="https://threejs.org/">Three.js</a>
+      <i>3B uzayda oturumlar arası bağlantılar</i><a href="https://github.com/vasturiano/3d-force-graph">3D Force Graph</a>
+      <i>Yerinde sayfa sayfa açılan PDF’ler</i><a href="https://mozilla.github.io/pdf.js/">PDF.js</a>
+      <i>Yerinde çizilen diyagramlar</i><a href="https://mermaid.js.org/">Mermaid</a>
+      <i>Net biçimde işlenen formüller</i><a href="https://katex.org/">KaTeX</a>
+      <i>Büyük başlıkların tipografisi</i><a href="https://github.com/undercasetype/Fraunces">Fraunces</a>
+      <i>Doğrudan desteklenen özgür CLI ajanı</i><a href="https://opencode.ai/">OpenCode</a>
+      <div class="sep"></div>
+      <div class="ti">Human in Command’den</div>
+      <i>E-posta, Teams ve takvim için yerel SQLite belleği ve kodla zorlanan gönderim kilidi</i><a href="https://human-in-command.github.io/visum/">Visum</a>
+      <i>İnsanların ve yapay zekâ ajanlarının ekip olarak çalıştığı özgür araçlar</i><a href="https://human-in-command.github.io/">Human in Command</a>
+    </div>
+  </details>
+  <div class="end">
+    <img src="../assets/icons/icon-180.png" alt="" width="40" height="40">
+    <span>Odea · GNU AGPL-3.0 · <a href="https://human-in-command.github.io/">Human in Command</a></span>
+    <a href="https://github.com/human-in-command/odea/blob/main/.github/SECURITY.md">Güvenlik</a>
+    <a href="https://github.com/human-in-command/odea/blob/main/docs/reference/limitations.md">Sınırlar</a>
+    <a href="https://github.com/human-in-command/odea/blob/main/docs/guides/tour.md">Ürün turu</a>
+    <a href="https://github.com/human-in-command/odea">GitHub</a>
+    <a href="https://github.com/human-in-command/odea/issues/new">Garip bir ifadeyi bildir</a>
+    <a href="#hero">Yukarı çık</a>
+  </div>
+</footer>
+
+<script type="application/json" id="site-i18n">{"copy": "Kopyala", "copied": "Kopyalandı", "switchLight": "Açık moda geç", "switchDark": "Koyu moda geç", "filmPauseAria": "Filmi duraklat", "filmPlayAria": "Filmi oynat", "filmPauseLabel": "Duraklat", "filmPlayLabel": "Oynat"}</script>
+<script src="../app.js"></script>
+</body>
+</html>

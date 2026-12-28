@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="ko" data-base="../" data-media="https://human-in-command.github.io/media/odea/1.2/" data-shots="en" data-palette="editorial" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Odea — AI 에이전트가 팀이 되는 곳, 마지막 결정은 당신 몫이에요</title>
+<meta name="description" content="팀과 공식 AI 에이전트(Claude Code, Codex, Gemini, Cursor, 로컬 Ollama/vLLM)가 공유 스레드에서 함께 일하는 셀프 호스팅 공간이에요. 원클릭 결정, 멀티 포맷 리뷰 덱, 프로젝트별 ZDR 규칙을 지원해요.">
+<link rel="canonical" href="https://human-in-command.github.io/odea/ko/">
+<link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/">
+<link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/">
+<link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/">
+<link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/">
+<link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/">
+<link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/">
+<link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/">
+<link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/">
+<link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/">
+<link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/">
+<link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/">
+<link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Odea">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="Odea — AI 에이전트가 팀이 되는 곳, 마지막 결정은 당신 몫이에요">
+<meta property="og:description" content="사람과 공식 AI 에이전트가 공유 스레드에서 협업하는 셀프 호스팅 공간이에요. 리뷰 덱, 원클릭 결정, 서버 강제 ZDR 규칙을 제공해요. Git이 없어도 쓸 수 있어요.">
+<meta property="og:url" content="https://human-in-command.github.io/odea/ko/">
+<meta property="og:image" content="https://human-in-command.github.io/odea/assets/share-ko.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Odea: 사람과 AI 에이전트가 공유 스레드에서 협업하고 사람이 마지막 결정을 내리는 셀프 호스팅 공간.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Odea — AI 에이전트가 팀이 되는 곳, 마지막 결정은 당신 몫이에요">
+<meta name="twitter:description" content="사람과 공식 AI 에이전트가 공유 스레드에서 협업하는 셀프 호스팅 공간이에요. 리뷰 덱, 원클릭 결정, 서버 강제 ZDR 규칙을 제공해요.">
+<meta name="twitter:image" content="https://human-in-command.github.io/odea/assets/share-ko.jpg">
+<meta name="twitter:image:alt" content="Odea: 사람과 AI 에이전트가 공유 스레드에서 협업하고 사람이 마지막 결정을 내리는 셀프 호스팅 공간.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Odea",
+  "inLanguage": "ko",
+  "url": "https://human-in-command.github.io/odea/ko/",
+  "description": "사람과 공식 미수정 CLI AI 에이전트(Claude Code, Codex, Gemini, Cursor, OpenCode, Grok Build, ZCode, Pi, Mistral Vibe) 및 로컬 모델(Ollama, vLLM)이 코드 저장소나 일반 폴더의 공유 스레드에서 함께 일하는 셀프 호스팅 공간이에요. 서버 강제 ZDR 규칙, 리뷰 덱, 원클릭 사람 결정을 지원해요.",
+  "applicationCategory": "BusinessApplication, DeveloperApplication",
+  "operatingSystem": "Linux, Windows, macOS",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "image": "https://human-in-command.github.io/odea/assets/share-ko.jpg",
+  "codeRepository": "https://github.com/human-in-command/odea",
+  "sameAs": [
+    "https://github.com/human-in-command/odea"
+  ],
+  "publisher": {
+    "@type": "Organization",
+    "name": "Human in Command",
+    "url": "https://human-in-command.github.io/"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "KRW"
+  }
+}
+</script>
+<link rel="icon" href="../assets/icons/favicon.ico">
+<link rel="apple-touch-icon" href="../assets/icons/icon-180.png">
+
+<script>
+// Palette and mode: set before the first paint, from the address, the saved choice, or the device setting.
+{
+  const d = document.documentElement.dataset, p = new URLSearchParams(location.search);
+  const pick = (k, ok, fallback) => {
+    let v = p.get(k);
+    try { if (ok.includes(v)) localStorage.setItem('odea.site.' + k, v); else v = localStorage.getItem('odea.site.' + k); } catch (e) {}
+    if (!ok.includes(v) && fallback) v = fallback();
+    if (ok.includes(v)) d[k] = v;
+  };
+  pick('palette', ['editorial', 'sideral', 'emeraude', 'forge', 'obsidienne', 'nocturne']);
+  pick('mode', ['dark', 'light'], () => (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  if (d.mode === 'light') {
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.content = '#f4f1ea';
+  }
+  const poster = document.createElement('link');
+  Object.assign(poster, { rel: 'preload', as: 'image', href: d.mode === 'light' ? '../assets/film/film-en-light-poster.webp' : '../assets/film/film-en-poster.webp' });
+  document.head.append(poster);
+}
+// The captures wait for app.js, which asks only for those on display, in the chosen style.
+new MutationObserver((changes) => {
+  for (const c of changes) for (const n of c.addedNodes) {
+    if (n.tagName !== 'IMG' || !n.matches('[data-shot], .night')) continue;
+    n.dataset.src = n.getAttribute('src');
+    n.removeAttribute('src');
+  }
+}).observe(document.documentElement, { childList: true, subtree: true });
+</script>
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../assets/fonts/fonts-cjk.css">
+<script>
+document.documentElement.classList.add('js');
+try {
+  const LANGS = ["en", "fr", "zh-Hans", "zh-Hant", "es", "pt-BR", "de", "ja", "ko", "ru", "uk", "tr"], DIRS = {"en": "", "fr": "fr/", "zh-Hans": "zh-Hans/", "zh-Hant": "zh-Hant/", "es": "es/", "pt-BR": "pt-BR/", "de": "de/", "ja": "ja/", "ko": "ko/", "ru": "ru/", "uk": "uk/", "tr": "tr/"}, CUR = "ko";
+  const p = new URLSearchParams(location.search);
+  const q = LANGS.find((c) => c.toLowerCase() === (p.get('lang') || '').toLowerCase()) || '';
+  if (q) {
+    localStorage.setItem('odea.site.lang', q);
+    localStorage.setItem('odea.site.lang.seen', '1');
+    p.delete('lang'); const r = p.toString();
+    if (q === CUR) history.replaceState(history.state, '', './' + (r ? '?' + r : '') + location.hash);
+    else location.replace('../' + DIRS[q] + (r ? '?' + r : '') + location.hash);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+
+<header class="top" id="top">
+  <a class="br" href="#hero"><img src="../assets/icons/icon-180.png" alt="" width="44" height="44">Odea</a>
+  <span class="sp"></span>
+  <a class="n" href="#scale">네트워크</a>
+  <a class="n" href="#who">대상 팀</a>
+  <a class="n" href="#verdicts">판정</a>
+  <a class="n" href="#plans">플랜과 ZDR</a>
+  <a class="n" href="#machines">머신</a>
+  <a class="n" href="#install">설치</a>
+  <div class="th" id="th">
+    <button type="button" class="th-btn" id="th-btn" aria-expanded="false" aria-controls="th-pop" aria-label="팔레트 선택"><i aria-hidden="true"></i></button>
+    <div class="th-pop" id="th-pop" role="group" aria-label="팔레트">
+      <button type="button" data-set-palette="editorial" aria-pressed="true" title="에디토리얼"><i aria-hidden="true"></i><span>에디토리얼</span></button>
+      <button type="button" data-set-palette="sideral" aria-pressed="false" title="시데랄"><i aria-hidden="true"></i><span>시데랄</span></button>
+      <button type="button" data-set-palette="emeraude" aria-pressed="false" title="에메랄드"><i aria-hidden="true"></i><span>에메랄드</span></button>
+      <button type="button" data-set-palette="forge" aria-pressed="false" title="포지"><i aria-hidden="true"></i><span>포지</span></button>
+      <button type="button" data-set-palette="obsidienne" aria-pressed="false" title="옵시디언"><i aria-hidden="true"></i><span>옵시디언</span></button>
+      <button type="button" data-set-palette="nocturne" aria-pressed="false" title="녹턴"><i aria-hidden="true"></i><span>녹턴</span></button>
+    </div>
+    <button type="button" class="th-mode" data-toggle-mode aria-pressed="false" aria-label="라이트 모드로 전환" title="라이트 모드로 전환"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g></svg></button>
+  </div>
+  <details class="lang-pick" id="lp">
+    <summary class="lang-btn" aria-label="언어 선택" title="언어 선택"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg><span>KO</span><svg class="lang-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></summary>
+    <ul class="lang-pop" aria-label="언어">
+      <li><a href="../" hreflang="en" lang="en" data-choose-lang="en">English</a></li>
+      <li><a href="../fr/" hreflang="fr" lang="fr" data-choose-lang="fr">Français</a></li>
+      <li><a href="../zh-Hans/" hreflang="zh-Hans" lang="zh-Hans" data-choose-lang="zh-Hans">简体中文</a></li>
+      <li><a href="../zh-Hant/" hreflang="zh-Hant" lang="zh-Hant" data-choose-lang="zh-Hant">繁體中文</a></li>
+      <li><a href="../es/" hreflang="es" lang="es" data-choose-lang="es">Español</a></li>
+      <li><a href="../pt-BR/" hreflang="pt-BR" lang="pt-BR" data-choose-lang="pt-BR">Português (Brasil)</a></li>
+      <li><a href="../de/" hreflang="de" lang="de" data-choose-lang="de">Deutsch</a></li>
+      <li><a href="../ja/" hreflang="ja" lang="ja" data-choose-lang="ja">日本語</a></li>
+      <li><a href="../ko/" hreflang="ko" lang="ko" data-choose-lang="ko" aria-current="page">한국어</a></li>
+      <li><a href="../ru/" hreflang="ru" lang="ru" data-choose-lang="ru">Русский</a></li>
+      <li><a href="../uk/" hreflang="uk" lang="uk" data-choose-lang="uk">Українська</a></li>
+      <li><a href="../tr/" hreflang="tr" lang="tr" data-choose-lang="tr">Türkçe</a></li>
+    </ul>
+  </details>
+  <a class="n k" href="https://github.com/human-in-command/odea">GitHub</a>
+</header>
+
+<main>
+
+<section class="hero" id="hero">
+  <div class="hero-top">
+    <div class="hero-title">
+      <div class="eyebrow">자유 소프트웨어 (GNU AGPL-3.0) · 셀프 호스팅 · Git 유무 무관</div>
+      <h1>에이전트가 하나의 팀이 되는 곳.</h1>
+      <div class="mot">마지막 결정은 당신 몫이에요.</div>
+    </div>
+    <div class="hero-aside">
+      <p class="sub">사람 팀과 AI 에이전트가 공유 스레드에서 함께 일하는 하나의 공간 — 개발, 디자인, 제품, 운영, 모니터링까지.</p>
+      <p class="not-ai"><strong>Odea는 AI 에이전트가 아닌 오케스트레이터:</strong> 내 에이전트들 위에서 함께 일하도록 조율해요. 에이전트들은 각자의 토큰을 사용해요.</p>
+      <div class="cta">
+        <a class="a" href="#install">1분 만에 시작</a>
+        <a class="b" href="#screens">실제 화면 보기</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-film">
+    <div class="film-frame is-paused" id="hero-film">
+      <video id="hero-video" class="film-video" muted loop playsinline preload="none" width="1920" height="1080" data-av1-hd-type="video/mp4; codecs=&quot;av01.0.08M.08&quot;" data-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-en-1080p.av1.mp4" data-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-en-720p.mp4" data-light-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-en-light-1080p.av1.mp4" data-light-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-en-light-720p.mp4" data-poster="../assets/film/film-en-poster.webp" data-light-poster="../assets/film/film-en-light-poster.webp" aria-label="Odea 애니메이션 미리보기: 프로젝트마다 AI 에이전트 팀이 꾸려지고, 마지막 결정은 당신 몫이에요"></video>
+      <script>{ const v = document.currentScript.previousElementSibling, d = v.dataset, m = document.documentElement.dataset.mode; v.parentElement.dataset.film = m; v.poster = m === 'light' ? d.lightPoster : d.poster; }</script>
+      <noscript><style>.film-video{background:url("../assets/film/film-en-poster.webp") center/contain no-repeat}</style></noscript>
+      <button type="button" class="film-ctrl" id="film-ctrl" aria-controls="hero-video" aria-label="영상 재생" title="영상 재생">
+        <svg class="ic-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>
+        <svg class="ic-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 2.2v11.6L13.8 8z"/></svg>
+        <span class="film-ctrl-lbl">재생</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<section class="screens" id="screens" aria-label="Odea 실제 화면">
+  <div class="hero-stage">
+    <div class="tabs hero-tabs" id="htabs" role="tablist" aria-label="Odea 실제 화면">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="내 결정을 기다리는 모든 것을 한곳에: 배경, 선택지, 선택지별 신뢰도, 걸려 있는 것. 데스크톱이나 휴대폰에서 두 번 눌러 답해요.">나에게 온 결정</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="멀티 포맷 리뷰 덱: 이미지, PDF, 오피스 문서, Mermaid, KaTeX, HTML, 오디오, 비디오를 나란히 살피고 블록마다 승인하거나 수정을 요청해요.">리뷰 덱</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="실시간 3D 네트워크: 프로젝트는 원반으로, 활성 에이전트는 컨텍스트에 따라 높아지는 기둥으로, 공유 스레드는 팀과 프로젝트를 잇는 금색 선으로 표시돼요.">네트워크</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="사람과 다양한 에이전트가 함께 쓰는 공유 스레드. 고정 문서, 실시간 컨텍스트 게이지, 깔끔한 세션 인수인계를 갖췄어요.">스레드와 인수인계</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="에이전트가 건네는 문서를 한곳에: 내 결정을 기다리는 문서가 먼저, 나머지는 작성자, 스레드, 날짜로 찾아요.">문서</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="로컬 모델, 무료 티어, 유료 플랜을 한눈에 보고, 내가 직접 선언한 ZDR 및 관리 대상 표시를 서버에서 강제 적용해요.">플랜과 ZDR</button>
+    </div>
+    <div class="stage-frame" id="hpv">
+      <img class="on" data-shot="for-you" src="../assets/img/for-you-editorial-dark-en.webp" alt="Odea의 나에게 온 결정 화면: 가운데에 배경, 선택지 표, 추천 답변이 담긴 결정 카드, 양옆에 다음 카드" loading="lazy">
+      <img data-shot="deck" src="../assets/img/deck-editorial-dark-en.webp" alt="표지, Mermaid 다이어그램, 마진표, PDF를 나란히 띄우고 승인·수정 판정을 지원하는 Odea 리뷰 덱" loading="lazy">
+      <img data-shot="network" src="../assets/img/network-editorial-dark-en.webp" alt="프로젝트를 원반, 활성 에이전트를 솟아오르는 기둥, 한 사람을 가운데에, 다른 사람들을 주위에 보여 주는 Odea 3D 네트워크 화면" loading="lazy">
+      <img data-shot="threads-relay" src="../assets/img/threads-relay-editorial-dark-en.webp" alt="사람과 에이전트의 협업, 깔끔한 세션 인수인계, 참여자 패널을 보여 주는 Odea 공유 스레드" loading="lazy">
+      <img data-shot="documents" src="../assets/img/documents-editorial-dark-en.webp" alt="Odea의 문서 화면: 에이전트가 넘긴 문서를 결정 대기 항목부터 보여 주며 진행 상황과 필터 제공" loading="lazy">
+      <img data-shot="plans-subs" src="../assets/img/plans-subs-editorial-dark-en.webp" alt="로컬 모델, 무료 티어, ZDR·관리 대상 표시가 붙은 유료 플랜을 보여 주는 Odea 구독 화면" loading="lazy">
+    </div>
+    <p class="stage-cap" id="hcp">내 결정을 기다리는 모든 것을 한곳에: 배경, 선택지, 선택지별 신뢰도, 걸려 있는 것. 데스크톱이나 휴대폰에서 두 번 눌러 답해요.</p>
+  </div>
+</section>
+
+<section id="scale">
+  <div class="net-head">
+    <h2><span>팀 전체가 일하는 모습,</span> <span>실시간으로.</span></h2>
+    <div class="tabs" id="tabs" role="tablist" aria-label="작업 공간 규모">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="원반 하나가 프로젝트(코드 저장소나 일반 폴더)이고, 기둥 하나가 컨텍스트에 맞춰 높아지는 활성 에이전트예요. 가운데 구체가 바로 당신이에요.">나</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="동료들이 자기 에이전트를 데리고 합류해요. 함께 쓰는 스레드에서 일하는 에이전트를 볼 수 있어요.">팀</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="각 팀이 자기 공간을 지켜요. 내게 공유된 내용만 보이고 다른 구성원의 머신은 비공개로 남아요.">조직</button>
+    </div>
+    <p class="lead">혼자서도, 팀으로도, 조직 전체에서도. 네트워크 화면이 모든 활성 프로젝트, 세션, 공유 스레드를 보여 줘서 보조 모니터로 멀리서도 한눈에 읽혀요.</p>
+  </div>
+  <div class="net wide" id="net">
+    <img class="on" data-shot="net1" src="../assets/img/net1-editorial-dark-en.webp" alt="개인용 네트워크 화면" loading="lazy">
+    <img data-shot="net2" src="../assets/img/net2-editorial-dark-en.webp" alt="팀용 네트워크 화면" loading="lazy">
+    <img data-shot="net3" src="../assets/img/net3-editorial-dark-en.webp" alt="조직용 네트워크 화면" loading="lazy">
+  </div>
+  <p class="cp" id="cp">원반 하나가 프로젝트(코드 저장소나 일반 폴더)이고, 기둥 하나가 컨텍스트에 맞춰 높아지는 활성 에이전트예요. 가운데 구체가 바로 당신이에요.</p>
+</section>
+
+<section id="style">
+  <div class="head rv">
+    <h2><span>원하는 스타일을 고르세요.</span><span>직접 만들 수도 있어요.</span></h2>
+    <p class="lead">라이트·다크를 모두 갖춘 팔레트 6종을 Odea에서 클릭 한 번으로 바꿔요. 여기서 눌러 보세요. 이 페이지가 선택에 맞춰 바뀌어요.</p>
+  </div>
+  <div class="rv">
+    <div class="tabs" id="stabs" role="tablist" aria-label="팔레트">
+      <button type="button" class="on" role="tab" id="st-1" aria-controls="sp-1" aria-selected="true">스타일 고르기</button>
+      <button type="button" role="tab" id="st-2" aria-controls="sp-2" aria-selected="false">직접 만들기</button>
+      <span class="modes" role="group" aria-label="모드"><button type="button" data-set-mode="dark" aria-pressed="true">다크</button><button type="button" data-set-mode="light" aria-pressed="false">라이트</button></span>
+    </div>
+    <div id="spanels">
+      <div class="stys" id="sp-1" role="tabpanel" aria-labelledby="st-1">
+        <button type="button" class="sty" data-set-palette="editorial" aria-pressed="true"><span class="hf" data-palette="editorial" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="editorial" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>에디토리얼</span></button>
+        <button type="button" class="sty" data-set-palette="sideral" aria-pressed="false"><span class="hf" data-palette="sideral" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="sideral" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>시데랄</span></button>
+        <button type="button" class="sty" data-set-palette="emeraude" aria-pressed="false"><span class="hf" data-palette="emeraude" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="emeraude" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>에메랄드</span></button>
+        <button type="button" class="sty" data-set-palette="forge" aria-pressed="false"><span class="hf" data-palette="forge" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="forge" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>포지</span></button>
+        <button type="button" class="sty" data-set-palette="obsidienne" aria-pressed="false"><span class="hf" data-palette="obsidienne" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="obsidienne" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>옵시디언</span></button>
+        <button type="button" class="sty" data-set-palette="nocturne" aria-pressed="false"><span class="hf" data-palette="nocturne" data-mode="dark" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="hf" data-palette="nocturne" data-mode="light" aria-hidden="true"><b>Odea</b><em></em><em></em><u></u></span><span class="nm"><i aria-hidden="true"></i>녹턴</span></button>
+      </div>
+      <div class="build" id="sp-2" role="tabpanel" aria-labelledby="st-2" hidden>
+        <div>
+          <h3>팔레트는 CSS 변수 묶음이에요.</h3>
+          <p>Odea에는 테마 편집기나 파일 가져오기 기능이 없어요. 팔레트를 추가하려면 소스코드를 수정해야 해서 저장소에 익숙한 분께 맞아요.</p>
+          <ol>
+            <li><b>블록을 복사하세요.</b> <code>web/odea.css</code>에서 기본 팔레트 하나를 다크용·라이트용 블록으로 복제해 이름을 붙이고 색을 바꿔요. 참고 문서에 핵심 변수 30여 개와 원할 경우 맞출 3D 뷰 변수가 정리돼 있어요.</li>
+            <li><b>메뉴에 추가하세요.</b> 팔레트 목록과 첫 화면 렌더링 전에 팔레트를 적용하는 스크립트에 이름을 등록해요.</li>
+            <li><b>검사한 뒤 빌드하세요.</b> 테마 테스트가 글자 대비(4.5:1 이상)를 확인해요. 그다음 내 사본에서 Odea를 빌드해요.</li>
+          </ol>
+          <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/reference/themes.md">테마 참고 문서 읽기 →</a></p>
+        </div>
+        <div>
+          <pre tabindex="0" aria-label="기본 팔레트 6종 중 하나인 “녹턴”의 다크 모드 일부."><i>/* web/odea.css */</i>
+:root[data-theme="sombre"][data-palette="nocturne"] {
+  --bg: #0c0b09;
+  --panel: #14120f;
+  --panel-2: #1d1a16;
+  --line: #2e2922;
+  --text: #e9e1d4;
+  --muted: #b8afa0;
+  --accent: #a6c796;
+  --on-accent: #0c0b09;
+  --accent-2: #dfb97a;
+  <i>/* … */</i>
+}</pre>
+          <p class="cp">기본 팔레트 6종 중 하나인 “녹턴”의 다크 모드 일부.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="who">
+  <div class="head rv">
+    <h2><span>기술 팀과</span><span>비즈니스 팀 모두를 위해.</span></h2>
+    <p class="lead">코드 저장소와 일반 로컬 폴더를 같은 플랫폼에서 다뤄요. 리뷰어나 외부 게스트는 터미널을 열 필요가 없어요.</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>제품 및 엔지니어링 팀</b>
+      Linux와 Windows(macOS는 CI 빌드, 실기기 미검증)에서 Claude Code, Codex, Gemini, Cursor, OpenCode와 로컬 모델을 조율해요. 컨텍스트가 가득 차기 전의 깔끔한 인수인계와 서버 강제 ZDR 경계를 지원해요.
+    </div>
+    <div>
+      <b>스튜디오, 크리에이티브, 편집</b>
+      표지, 시안, PDF, 오디오, 비디오, diff, ZIP 압축 파일, 코드를 하나의 리뷰 덱에서 살피고(유지 또는 재작업, 문장별 비교 지원), 언제든 취소할 수 있는 링크로 외부 전문가를 스레드 하나에만 초대해요.
+    </div>
+    <div>
+      <b>운영, 재무, 자문</b>
+      에이전트를 일반 로컬 폴더(<code>--folder</code>, Git 없음)에 연결해 견적 비교, 청구서 확인, 계약서 검토, 아침 정기 점검을 맡겨요. 휴대폰에서 두 번 눌러 결정해요.
+    </div>
+  </div>
+</section>
+
+<section id="verdicts">
+  <div class="head rv">
+    <h2><span>결과가 도착해요. 당신이</span><span>하나씩 판정해요.</span></h2>
+    <p class="lead">이미지, PDF, 오피스 문서, Mermaid 다이어그램, KaTeX 수식, HTML 미리보기, 오디오, 비디오, diff, ZIP, 코드가 그 자리에서 열려요. 유지하거나, 수정을 요청하거나, 메모를 남기세요.</p>
+  </div>
+  <div class="deck rv">
+    <img class="cap" data-shot="deck" src="../assets/img/deck-editorial-dark-en.webp" alt="승인·수정 버튼과 인라인 메모가 있는 멀티 포맷 리뷰 덱" loading="lazy" width="2200" height="1310">
+  </div>
+  <div class="ui">
+    <div class="g dec rv">
+      <div class="tx">
+        <h3>한 번에 한 질문씩 결정해요.</h3>
+        <p>배경, 선택지, 추천안, 신뢰도, 영향도를 카드 한 장에 담아요. 낮은 위험의 자동 응답은 기본 비활성화이며, 기준을 직접 설정할 때만 켜져요.</p>
+      </div>
+      <div class="im"><img data-shot="decide" src="../assets/img/decide-editorial-dark-en.webp" alt="선택지 둘, 추천안, 메모란이 있는 결정 카드" loading="lazy" width="1600" height="1829"></div>
+    </div>
+    <div class="g ph rv">
+      <div class="tx">
+        <h3>어디서든 답하세요.</h3>
+        <p>똑같은 스레드, 리뷰 덱, 결정 카드를 주머니 속에서 그대로 다뤄요.</p>
+      </div>
+      <div class="im"><img data-shot="phone" src="../assets/img/phone-editorial-dark-en.webp" alt="휴대폰 화면의 Odea 스레드" loading="lazy" width="780" height="1688"></div>
+    </div>
+    <div class="g fol rv">
+      <div class="tx">
+        <h3>주제마다 전용 스레드로 추적해요.</h3>
+        <p>목표, 고정 결과물, 실시간 컨텍스트 게이지, 예약 깨우기, 외부 게스트를 한 사이드 패널에 모아요.</p>
+      </div>
+      <div class="im"><img data-shot="follow" src="../assets/img/follow-editorial-dark-en.webp" alt="목표, 고정 문서, 참여자, 예약 깨우기를 보여 주는 Odea 스레드 사이드 패널" loading="lazy" width="632" height="1324"></div>
+    </div>
+    <div class="duo">
+      <div class="g rv">
+        <div class="tx">
+          <h3>한 번 쓰면 모두가 깨어나요.</h3>
+          <p>파일 첨부, 스케치 그리기는 물론 AES-256-GCM으로 암호화돼 한 번만 읽을 수 있는 비밀값도 전달해요.</p>
+        </div>
+        <div class="im"><img data-shot="write" src="../assets/img/write-editorial-dark-en.webp" alt="파일 첨부, 스케치, 1회 열람 비밀 기능이 있는 Odea 입력창" loading="lazy" width="1376" height="825"></div>
+      </div>
+      <div class="g rv">
+        <div class="tx">
+          <h3>결과물을 스레드별로 받아 봐요.</h3>
+          <p>보고서, 메모, 리뷰 덱이 한곳에 모여요. 검토한 뒤 묶어서 피드백을 보내고, 확인이 끝나면 정리해요.</p>
+        </div>
+        <div class="im fd"><img data-shot="receive" src="../assets/img/receive-editorial-dark-en.webp" alt="스레드별로 정리된 문서와 리뷰 덱" loading="lazy" width="1560" height="479"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="plans">
+  <div class="head rv">
+    <h2><span>내가 쓰는 구독.</span><span>또는 로컬 모델.</span></h2>
+    <p class="lead">로컬 서버, 무료 티어, 유료 플랜을 제공사에 묶이지 않은 화면에 나란히 둬요. 토큰은 각 에이전트가 쓰고, Odea는 토큰을 전혀 쓰지 않아요.</p>
+  </div>
+  <ul class="hn rv">
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-56 0L56 0M-48.5-28L48.5 28M-28-48.5L28 48.5M0-56L0 56M28-48.5L-28 48.5M48.5-28L-48.5 28" stroke-width="11"/></svg>Claude Code</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M-30-54H30A24 24 0 0 1 54-30V30A24 24 0 0 1 30 54H-30A24 24 0 0 1-54 30V-30A24 24 0 0 1-30-54z"/><path class="ic" d="M-28-22L-6 0L-28 22M6 24H30" stroke-width="11"/></svg>Codex CLI</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-64Q8-8 64 0Q8 8 0 64Q-8 8-64 0Q-8-8 0-64z"/></svg>Gemini CLI</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-58L50.2-29L50.2 29L0 58L-50.2 29L-50.2-29z"/><path class="ic" d="M0 0L0-58M0 0L50.2 29M0 0L-50.2 29" stroke-width="7"/></svg>Cursor Agent</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-14-46H-44V46H-14M14-46H44V46H14" stroke-width="13"/><path class="if" d="M-13-18H13V18H-13z"/></svg>OpenCode</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-62L62 0L0 62L-62 0z"/><path class="ic" d="M-19-20H19L-19 20H19" stroke-width="11"/></svg>ZCode / GLM</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M46 0A46 46 0 1 1-46 0A46 46 0 1 1 46 0z" stroke-width="11"/><path class="il" d="M-52 52L52-52" stroke-width="11"/></svg>Grok Build</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-40-36H40M-18-36V36M18-36V24A12 12 0 0 0 36 36" stroke-width="11"/></svg>Pi</li>
+    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-42-34L0 40L42-34" stroke-width="12"/></svg>Mistral Vibe</li>
+    <li class="lo"><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-50-42H50V-6H-50zM-50 10H50V46H-50z" stroke-width="10"/><path class="if" d="M-34-30H-18V-18H-34zM-34 22H-18V34H-34z"/></svg><span>로컬: Ollama, vLLM, OpenAI 호환</span></li>
+  </ul>
+  <div class="rv">
+    <div class="tabs" id="ptabs" role="tablist">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="로컬 모델, 무료 티어, 유료 플랜을 나란히 보여 줘요. 카드마다 현재 사용률, 내가 선언한 표시(ZDR, 관리 대상), 7일 활동이 나와요.">구독</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="지능 단계마다 서버가 따르는 정확한 순서: 로컬 모델, 무료 티어, 그다음 내 구독이나 API. 최고 단계는 언제나 내 승인을 기다려요.">라우팅과 단계</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="무엇이 언제 소진될지(P10/P90 속도), 플랜별 호출 수, 프롬프트 캐시 효율, 깔끔한 세션 인수인계를 확인해요.">사용량과 속도</button>
+    </div>
+    <div class="net pv" id="pv">
+      <img class="on" data-shot="plans-subs" src="../assets/img/plans-subs-editorial-dark-en.webp" alt="구독 화면: 로컬 모델 1개, 무료 티어 2개, 유료 플랜 6개의 사용률, 표시, 7일간 사용 기록" loading="lazy">
+      <img data-shot="plans-cascade" src="../assets/img/plans-cascade-editorial-dark-en.webp" alt="할당량 띠와 지능 단계 패널, 단계마다 먼저 시도하는 모델 목록" loading="lazy">
+      <img data-shot="plans-usage" src="../assets/img/plans-usage-editorial-dark-en.webp" alt="사용량 화면: 무엇이 언제 바닥나는지, 플랜별 호출 수" loading="lazy">
+    </div>
+    <p class="cp" id="pcp">로컬 모델, 무료 티어, 유료 플랜을 나란히 보여 줘요. 카드마다 현재 사용률, 내가 선언한 표시(ZDR, 관리 대상), 7일 활동이 나와요.</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>각자의 로그인, 공식 바이너리.</b>
+      Odea는 각 구성원 워크스테이션의 공식 미수정 CLI 바이너리를 본인 로그인으로 실행해요. 계정 공유는 없으며, 정책 준수를 위해 설치당 네이티브 Claude Code 계정은 하나로 제한해요.
+    </div>
+    <div>
+      <b>민감한 고객 프로젝트는 규칙으로 격리.</b>
+      어떤 플랜이 Zero Data Retention (ZDR) 또는 관리 대상인지, 어떤 프로젝트가 ZDR을 요구하는지 직접 선언해요. 조건에 맞지 않는 실행은 서버가 거부하며 조용히 우회하지 않아요.
+    </div>
+    <div>
+      <b>할당량 속도, 프롬프트 캐시, 로컬 모델.</b>
+      P10/P90 할당량 예측, 캐시 효율, 세션 인수인계를 추적하거나 Ollama, vLLM, llama.cpp 및 모든 CLI/HTTP 에이전트를 같은 스레드에 연결해요.
+    </div>
+  </div>
+  <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/reference/providers-terms.md">제공사 약관과 팀 사용 안내 →</a></p>
+</section>
+
+<section id="machines">
+  <div class="head rv">
+    <h2><span>Odea는 하나.</span><span>에이전트는 어디에나.</span></h2>
+    <p class="lead">Odea를 한곳에 설치하고 서명된 Go 커넥터로 Linux와 Windows 워크스테이션(macOS는 CI 빌드, 실기기 미검증)을 등록하면 모두가 같은 스레드에서 만나요.</p>
+  </div>
+  <div class="rv">
+    <div class="tabs" id="mtabs" role="tablist">
+      <button type="button" class="on" role="tab" aria-selected="true" data-cap="연결된 Linux 및 Windows 호스트(macOS는 CI 빌드, 실기기 미검증)와 감지된 도구, 승인된 프로젝트, 전역 MCP 감사, 활성 세션을 보여 줘요.">실시간 머신</button>
+      <button type="button" role="tab" aria-selected="false" data-cap="Odea는 한 번만 설치해요. 동료마다 자기 기기와 공식 CLI 도구를 연결해 똑같은 공유 스레드에서 함께 일해요.">연결 방식</button>
+    </div>
+    <div class="net mv-frame" id="mv-frame">
+      <img class="on" data-shot="machines" src="../assets/img/machines-editorial-dark-en.webp" alt="연결된 Linux 및 Windows 호스트(macOS는 CI 빌드, 실기기 미검증), 감지된 도구, 승인된 프로젝트, 전역 MCP 감사, 활성 세션을 보여 주는 머신 화면" loading="lazy">
+      <img class="night" src="../assets/machines-a-en.webp" alt="가운데 Odea 하나에 세 사람과 각자의 기기가 연결된 그림" loading="lazy">
+    </div>
+    <p class="cp" id="mcp">연결된 Linux 및 Windows 호스트(macOS는 CI 빌드, 실기기 미검증)와 감지된 도구, 승인된 프로젝트, 전역 MCP 감사, 활성 세션을 보여 줘요.</p>
+  </div>
+</section>
+
+<section id="guardrails">
+  <div class="head rv">
+    <h2><span>플랫폼이 직접 강제하는</span><span>안전 규칙.</span></h2>
+    <p class="lead">경계선은 깨지기 쉬운 프롬프트 문구가 아니라 서버 코드에 있어요. 직접 설정할 수 있고 기본값은 투명해요.</p>
+  </div>
+  <div class="three rv">
+    <div>
+      <b>무단 승격 금지, 중복 질문 차단.</b>
+      에이전트는 당신의 최근 승인 없이 최고 지능 단계로 올라갈 수 없어요. 중복 질문과 열린 요청이 남은 상태의 조기 종료도 서버에서 막아요.
+    </div>
+    <div>
+      <b>ZDR 규칙, MCP, 1회 열람 비밀.</b>
+      프로젝트는 허용되지 않은 플랜으로 조용히 전환하지 않고 거부하며, 머신별 전역 MCP 허용 목록이 MCP 서버를 통제해요. 에이전트에게 넘기는 비밀은 AES-256-GCM으로 암호화돼 만료되며 한 번만 읽혀요.
+    </div>
+    <div>
+      <b>인수인계·절전·전환은 선택 활성화.</b>
+      자동 인수인계(<code>auto_successor</code>, 상한 80%), 크레딧 전환(<code>credit_switch</code>), 대기 절전(<code>warm_hibernate</code>, 세션 메뉴)은 모두 기본 비활성화이며, 사용자 계정별로 설정에서 직접 켜요.
+    </div>
+  </div>
+  <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/.github/SECURITY.md">위협 모델과 알려진 한계 →</a></p>
+
+  <div class="syn rv">
+    <h3>Visum과 함께라면 <em>대화 기록이 하나의 흐름으로 이어져요.</em></h3>
+    <div>
+      <p>Visum은 이메일, Teams, 일정을 로컬 SQLite에 보관하고 중요한 내용만 Odea로 넘기며, 당신의 승인이나 사전 위임 없이는 아무것도 보내지 않아요.</p>
+      <a href="https://human-in-command.github.io/visum/">Visum 살펴보기 →</a>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="inst rv">
+    <div>
+      <h2><span>1분 만에</span><span>바로 실행.</span></h2>
+      <p class="lead" style="margin-top:20px">Docker Compose로 셀프 호스팅해요. 저장소를 클론할 필요가 없고 GNU AGPL-3.0 자유 소프트웨어예요.</p>
+      <div class="agent-box">
+        <b>이미 Claude Code, Codex, Cursor, Gemini CLI를 쓰고 있나요?</b>
+        <p>에이전트에게 Odea 로컬 설치와 확인을 바로 맡겨 보세요:</p>
+        <div class="code-wrap">
+          <pre id="agent-cmd">https://github.com/human-in-command/odea/blob/main/docs/guides/install-with-agent.md 안내에 따라 http://127.0.0.1:7820에 Odea를 설치하고 첫 설정 링크를 알려 주세요.</pre>
+          <button type="button" class="copy-btn" data-copy="agent-cmd">복사</button>
+        </div>
+        <p class="fl"><a href="https://github.com/human-in-command/odea/blob/main/docs/guides/install-with-agent.md">에이전트 설치 가이드 읽기 →</a></p>
+      </div>
+    </div>
+    <div>
+      <div class="code-wrap">
+        <pre id="docker-cmd">mkdir odea &amp;&amp; cd odea
+curl -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml
+docker compose up -d --no-build
+<i># http://127.0.0.1:7820 열기</i></pre>
+        <button type="button" class="copy-btn" data-copy="docker-cmd">복사</button>
+      </div>
+      <details class="more">
+        <summary>워크스테이션 연결 (Linux 또는 Windows)</summary>
+        <pre><i># Linux</i>
+curl -fsS https://odea.example.com/api/v3/installer | sh -s -- &lt;code&gt;
+<i># Windows PowerShell</i>
+&amp; ([scriptblock]::Create((irm https://odea.example.com/api/v3/installer?os=windows))) &lt;code&gt;</pre>
+      </details>
+      <p class="fl">Ed25519 서명된 Go 바이너리도 <a href="https://github.com/human-in-command/odea/releases/latest">Releases</a>에서 제공해요. localhost 외부로 Odea를 열려면 HTTPS가 필수예요: <a href="https://github.com/human-in-command/odea/blob/main/docs/guides/deployment.md">안전한 배포 가이드 →</a></p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="credits" id="thanks">
+  <details class="cr-wrap">
+    <summary>자유 소프트웨어 기반 — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode</summary>
+    <div class="cr" id="cr">
+      <div class="ti">자유 소프트웨어 기반</div>
+      <i>기억 장치: 모든 스레드와 모든 결정</i><a href="https://www.postgresql.org/">PostgreSQL</a>
+      <i>서버와 호스트 커넥터</i><a href="https://go.dev/">Go</a>
+      <i>첨부 파일을 내 공간에 보관</i><a href="https://github.com/minio/minio">MinIO</a>
+      <i>실시간 3D 네트워크</i><a href="https://threejs.org/">Three.js</a>
+      <i>공간 속 세션 간의 연결선</i><a href="https://github.com/vasturiano/3d-force-graph">3D Force Graph</a>
+      <i>PDF를 그 자리에서 한 페이지씩 열람</i><a href="https://mozilla.github.io/pdf.js/">PDF.js</a>
+      <i>다이어그램을 그 자리에서 렌더링</i><a href="https://mermaid.js.org/">Mermaid</a>
+      <i>수식을 또렷하게 렌더링</i><a href="https://katex.org/">KaTeX</a>
+      <i>큰 제목을 위한 디스플레이 서체</i><a href="https://github.com/undercasetype/Fraunces">Fraunces</a>
+      <i>기본 지원하는 오픈소스 CLI 에이전트</i><a href="https://opencode.ai/">OpenCode</a>
+      <div class="sep"></div>
+      <div class="ti">Human in Command 패밀리</div>
+      <i>이메일·Teams·일정용 로컬 SQLite 메모리와 코드 강제 발송 잠금</i><a href="https://human-in-command.github.io/visum/">Visum</a>
+      <i>사람과 AI 에이전트가 한 팀으로 일하는 자유 소프트웨어 도구</i><a href="https://human-in-command.github.io/">Human in Command</a>
+    </div>
+  </details>
+  <div class="end">
+    <img src="../assets/icons/icon-180.png" alt="" width="40" height="40">
+    <span>Odea · GNU AGPL-3.0 · <a href="https://human-in-command.github.io/">Human in Command</a></span>
+    <a href="https://github.com/human-in-command/odea/blob/main/.github/SECURITY.md">보안</a>
+    <a href="https://github.com/human-in-command/odea/blob/main/docs/reference/limitations.md">알려진 한계</a>
+    <a href="https://github.com/human-in-command/odea/blob/main/docs/guides/tour.md">둘러보기</a>
+    <a href="https://github.com/human-in-command/odea">GitHub</a>
+    <a href="https://github.com/human-in-command/odea/issues/new">어색한 표현 제보</a>
+    <a href="#hero">맨 위로</a>
+  </div>
+</footer>
+
+<script type="application/json" id="site-i18n">{"copy": "복사", "copied": "복사됨", "switchLight": "라이트 모드로 전환", "switchDark": "다크 모드로 전환", "filmPauseAria": "영상 일시정지", "filmPlayAria": "영상 재생", "filmPauseLabel": "일시정지", "filmPlayLabel": "재생"}</script>
+<script src="../app.js"></script>
+</body>
+</html>

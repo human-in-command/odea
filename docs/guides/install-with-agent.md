@@ -1,0 +1,91 @@
+# Install Odea With Your AI Agent
+
+Give this guide to an existing AI agent on your computer (Claude Code, Codex CLI, Cursor, Gemini CLI, OpenCode, or any assistant with shell access). It installs a local, self-hosted Odea server without cloning the source repository, verifies that the server responds, and leaves security defaults untouched.
+
+**Odea is an orchestrator, not an AI agent**: it sits above yours and gets them working together — it contains no model and buys no tokens (your agents still spend their own provider tokens). It runs the official unmodified CLI binaries already installed on your machine, using your own logins.
+
+---
+
+## Boundaries for the Agent
+
+Follow these rules strictly while running this guide:
+
+1. **Stay on loopback (`127.0.0.1:7820`)** unless the user explicitly asks to expose Odea on a private network or reverse proxy. Never bind `0.0.0.0` on your own initiative.
+2. **Do not modify `docker-compose.yml`** unless port `7820` is already in use, in which case set `ODEA_PORT=<free-port>` in a local `.env` file and tell the user which port you chose.
+3. **Never write or inspect user credentials, API keys, or provider tokens** during server setup. First-Run Setup happens in the user's browser.
+4. **Do not install the host connector (`odea`) automatically** until the user has completed the First-Run Setup wizard in their browser and copied an enrollment code from **Machines**.
+
+---
+
+## Step 1 — Check Prerequisites
+
+Verify that Docker and the Compose plugin are installed and that the Docker daemon is running:
+
+```bash
+docker --version && docker compose version && docker info >/dev/null
+```
+
+If Docker is missing or stopped, stop here and tell the user what needs to be started or installed (Docker Desktop on macOS/Windows, or Docker Engine with the Compose plugin on Linux).
+
+Check whether port `7820` is free. If it is occupied, pick another local port (for example `7821` or `8080`) and write `ODEA_PORT=8080` into `.env` inside the `odea` directory in Step 2.
+
+---
+
+## Step 2 — Download the Compose File and Start Odea
+
+No `git clone` is required. The single `docker-compose.yml` file pulls the public multi-architecture image (`ghcr.io/human-in-command/odea:latest`), PostgreSQL 17, and MinIO, and generates random per-instance secrets automatically into a Docker volume.
+
+### Linux / macOS / WSL
+
+```bash
+mkdir -p odea && cd odea
+curl -fsSLO https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml
+docker compose up -d --no-build
+```
+
+### Windows (PowerShell)
+
+```powershell
+mkdir odea -Force | Out-Null
+cd odea
+irm https://raw.githubusercontent.com/human-in-command/odea/main/docker-compose.yml -OutFile docker-compose.yml
+docker compose up -d --no-build
+```
+
+*(To pin a specific stable release such as `1.2.0`, create a `.env` file next to `docker-compose.yml` containing `ODEA_IMAGE=ghcr.io/human-in-command/odea:1.2.0` before starting.)*
+
+---
+
+## Step 3 — Verify Startup
+
+Wait for `postgres`, `minio`, and `odea` to reach a healthy or running state (typically 15 to 30 seconds on first boot while images pull and migrations apply):
+
+```bash
+docker compose ps
+```
+
+Verify that the server health endpoint responds on loopback (replace `7820` if you configured `ODEA_PORT`):
+
+```bash
+curl -fsS -o /dev/null -w "%{http_code}\n" http://127.0.0.1:7820/healthz
+```
+
+Expected result: HTTP `200`. If a container exits or stays unhealthy, inspect `docker compose logs --tail=50 odea` and report the exact error to the user without guessing.
+
+---
+
+## Step 4 — Hand Back to the Human
+
+Report to the user in three short lines:
+
+1. **Where Odea is installed**: the full path to the `odea/` folder containing `docker-compose.yml`.
+2. **Where to open it**: `http://127.0.0.1:7820` (use Chrome or Firefox on loopback so the `Secure` session cookie works over `http://127.0.0.1`; for access from another machine, phone, LAN or Tailscale, HTTPS is required — see [deployment.md](deployment.md)).
+3. **Next step**: complete the **First-Run Setup** wizard (EN/FR), then open **Machines** in Odea to copy the one-time enrollment command that connects this workstation's CLI agents or local models.
+
+---
+
+## Useful Commands Later
+
+- **Stop Odea** (keeps all data and secrets): `docker compose stop`
+- **Update to the latest stable image** (back up first — see [deployment.md](deployment.md#backup-and-restore)): `docker compose pull && docker compose up -d --no-build`
+- **Remove containers and volumes completely** (destroys all local Odea data): `docker compose down -v`

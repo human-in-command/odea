@@ -13,6 +13,7 @@ Which directory holds what, and where a new piece of logic belongs. The principl
 | `tests/` | Frontend pure-logic and WCAG tests (`front/`), contract tests (`contract/`) | — |
 | `tools/` | `leak_gate.py` (hygiene gate), `no_bypass.py` (refuses a change that weakens a check), `odea-publish` (connector signing), `install-git-hooks` | [release](release.md) |
 | `site/` | Static showcase website (GitHub Pages) | — |
+| `site-src/` | Showcase pages before generation: template, texts in twelve languages, `build.py` and its tests | — |
 | `docs/` | Architecture, ADRs, engineering principles, themes | — |
 
 ## Where Logic Goes

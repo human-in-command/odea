@@ -1,0 +1,251 @@
+{
+  "meta": {
+    "title": "Odea — 讓你的 AI 代理成為團隊，最終決定權始終在你手上",
+    "description": "自架協作空間，讓你的團隊與官方 AI 代理（Claude Code、Codex、Gemini、Cursor、本機 Ollama/vLLM）在共享討論串中協作，支援一鍵決策、多格式審閱看板與專案級 ZDR 規則。",
+    "ogDescription": "自架協作空間，讓人類與官方 AI 代理在共享討論串中協作，具備多格式審閱看板、一鍵決策與伺服器端 ZDR 規則。有無 Git 皆可。",
+    "ogImageAlt": "Odea：自架協作空間，人類與 AI 代理在共享討論串中協作，由人類掌握最終決定權。",
+    "twitterDescription": "自架協作空間，讓人類與官方 AI 代理在共享討論串中協作，具備多格式審閱看板、一鍵決策與伺服器端 ZDR 規則。",
+    "ldDescription": "自架協作空間，讓人類與官方未修改的 CLI AI 代理（Claude Code、Codex、Gemini、Cursor、OpenCode、Grok Build、ZCode、Pi、Mistral Vibe）及本機模型（Ollama、vLLM）在程式碼儲存庫或一般資料夾的共享討論串中協作。支援伺服器端強制執行的 ZDR 規則、多格式審閱看板與一鍵人工決策。"
+  },
+  "nav": {
+    "network": "網路",
+    "who": "適用團隊",
+    "verdicts": "裁決",
+    "plans": "方案與 ZDR",
+    "machines": "機器",
+    "install": "安裝",
+    "choosePalette": "選擇配色",
+    "paletteGroup": "配色",
+    "palettes": {
+      "editorial": "編輯室",
+      "sideral": "星際",
+      "emeraude": "祖母綠",
+      "forge": "熔爐",
+      "obsidienne": "黑曜石",
+      "nocturne": "夜曲"
+    },
+    "switchLight": "切換至淺色模式",
+    "switchDark": "切換至深色模式",
+    "chooseLang": "選擇語言",
+    "langMenuAria": "語言"
+  },
+  "hero": {
+    "eyebrow": "自由軟體 (GNU AGPL-3.0) · 自架 · 有無 Git 皆可",
+    "h1": "讓你的 AI 代理成為一支團隊。",
+    "motto": "最終決定權始終在你手上。",
+    "sub": "一個共同空間，讓人類團隊與 AI 代理在共享討論串中協作——程式開發、設計、產品、維運或追蹤。",
+    "notAiLead": "Odea 是編排器，不是 AI 代理：",
+    "notAiBody": "它位於你的代理之上，讓它們協同工作——你的代理消耗各自的 token。",
+    "ctaStart": "一分鐘啟動",
+    "ctaScreens": "看真實畫面",
+    "filmAria": "Odea 動畫預覽：一支 AI 代理團隊在你的專案上協同成形，最終決定權始終在你手上",
+    "filmPauseAria": "暫停影片",
+    "filmPlayAria": "播放影片",
+    "filmPauseLabel": "暫停",
+    "filmPlayLabel": "播放"
+  },
+  "screens": {
+    "aria": "Odea 真實畫面",
+    "tabs": {
+      "forYou": "待你決定",
+      "deck": "審閱看板",
+      "network": "網路",
+      "threads": "討論串與交接",
+      "documents": "文件",
+      "plans": "方案與 ZDR"
+    },
+    "alts": {
+      "forYou": "Odea 的待你決定畫面：中央是一張決策卡，含背景、選項表格和建議答案，兩側是接下來的卡片",
+      "deck": "Odea 審閱看板，並列顯示封面、Mermaid 流程圖、利潤表與 PDF，並附帶核准與修訂裁決",
+      "network": "Odea 3D 網路檢視，專案呈現為圓盤，運作中的代理為上升立柱，一人居中，其他人環繞四周",
+      "threads": "Odea 共享討論串，呈現人機協作、乾淨的工作階段交接與參與者面板",
+      "documents": "Odea 的文件畫面：代理交付的文件，待決定的排在最前，附進度與篩選條件",
+      "plans": "Odea 訂閱畫面，顯示本機模型、免費層級與標有 ZDR 和受監管的付費方案"
+    },
+    "captions": {
+      "forYou": "所有等你決定的事項，集中一處：背景、選項、各選項的信心度和利害關係。在電腦或手機上點兩下即可回覆。",
+      "deck": "多格式審閱看板：並列檢視圖片、PDF、辦公檔案、Mermaid、KaTeX、HTML、音訊與影片，逐塊點選核准或要求修訂。",
+      "network": "即時 3D 網路：專案為圓盤，活躍代理呈立柱狀，隨上下文成長而升高，共享討論串以金色連線連結團隊與專案。",
+      "threads": "人類與不同代理共用的共享討論串，內建釘選文件、即時上下文量表與乾淨的工作階段交接。",
+      "documents": "代理交給你的文件，集中一處：等你決定的排在前面，其餘可依作者、討論串或日期找到。",
+      "plans": "本機模型、免費層級與付費方案並列呈現，ZDR 與受監管標記由你聲明，並由伺服器強制執行。"
+    }
+  },
+  "scale": {
+    "h2Line1": "你的整支團隊",
+    "h2Line2": "即時運轉。",
+    "tabsAria": "空間規模",
+    "tabs": {
+      "solo": "你",
+      "team": "一個團隊",
+      "org": "一個組織"
+    },
+    "lead": "個人、團隊或整個組織：網路檢視呈現每個活躍專案、工作階段與共享討論串，放在副螢幕遠看也清楚明瞭。",
+    "alts": {
+      "solo": "個人的網路檢視",
+      "team": "團隊的網路檢視",
+      "org": "組織的網路檢視"
+    },
+    "captions": {
+      "solo": "每個圓盤是一個專案（程式碼儲存庫或一般資料夾），每根立柱是一名運作中的代理，高度反映上下文用量。中心的球體就是你。",
+      "team": "同事帶著各自的代理加入。你會看到參與共同討論串的代理。",
+      "org": "每個團隊保有自己的空間。你只看到與你共享的內容，其他成員的機器維持私密。"
+    }
+  },
+  "style": {
+    "h2Line1": "挑你喜歡的風格。",
+    "h2Line2": "或自己打造。",
+    "lead": "六組配色，每組皆有淺色與深色模式，在 Odea 中一鍵切換。現在就能試用：本頁會跟著你的選擇改變。",
+    "tabsAria": "配色",
+    "tabChoose": "選擇風格",
+    "tabBuild": "打造自己的",
+    "modeGroupAria": "模式",
+    "modeDark": "深色",
+    "modeLight": "淺色",
+    "buildH3": "一組配色就是一組 CSS 變數。",
+    "buildIntro": "Odea 沒有佈景編輯器，也不支援檔案匯入。新增配色需修改原始碼，適合熟悉程式碼儲存庫的使用者。",
+    "step1Title": "複製區塊。",
+    "step1Body": "在 {code} 中複製一組內建配色（深色與淺色各一段），命名並修改色彩。參考文件列出約三十個核心變數，若想一致也可調整 3D 檢視變數。",
+    "step2Title": "加入選單。",
+    "step2Body": "在配色清單以及首次繪製前套用配色的腳本中宣告名稱。",
+    "step3Title": "驗證並建置。",
+    "step3Body": "主題測試會檢驗文字對比度（至少 4.5:1），接著從你的原始碼複本建置 Odea。",
+    "docLink": "閱讀主題參考文件 →",
+    "codeCaption": "內建六組配色之一「夜曲」於深色模式的片段。"
+  },
+  "who": {
+    "h2Line1": "為技術團隊與",
+    "h2Line2": "業務團隊打造。",
+    "lead": "同一平台兼顧程式碼儲存庫與一般本機資料夾，審閱者與外部訪客完全不必打開終端機。",
+    "col1Title": "產品與工程團隊",
+    "col1Body": "在 Linux 與 Windows（macOS 由 CI 建置，未於實機測試）協調 Claude Code、Codex、Gemini、Cursor、OpenCode 與本機模型，支援滿載前乾淨交接與伺服器端 ZDR 隔離。",
+    "col2Title": "工作室、設計與編輯",
+    "col2Body": "在單一審閱看板檢視封面、版型、PDF、音訊、影片、diff、ZIP 壓縮檔與程式碼（保留或重做，附逐句差異），並以可撤銷連結邀請外部專家加入單一討論串。",
+    "col3Title": "營運、財務與顧問",
+    "col3Body": "讓代理指向本機一般資料夾（{code}，不需 Git），進行報價比對、發票核對、合約審閱或晨間巡檢。用手機即可拍板。"
+  },
+  "verdicts": {
+    "h2Line1": "他們交付。你來裁決，",
+    "h2Line2": "逐項把關。",
+    "lead": "圖片、PDF、辦公檔案、Mermaid 圖表、KaTeX 公式、HTML 預覽、音訊、影片、diff、ZIP 與程式碼皆可就地開啟。保留、要求重做或留下備註。",
+    "deckAlt": "多格式審閱看板，附有核准與修訂按鈕及行內備註",
+    "decideTitle": "一次只決定一題。",
+    "decideBody": "一張卡片整合背景、選項、建議、信心度與影響層級。低風險自動回覆預設關閉，僅在你設定門檻後啟用。",
+    "decideAlt": "包含兩個選項、建議與備註欄的決策卡",
+    "phoneTitle": "身在何處都能回覆。",
+    "phoneBody": "同樣的討論串、審閱看板與決策卡，就在你的口袋裡。",
+    "phoneAlt": "手機上的 Odea 討論串",
+    "followTitle": "每個主題留在專屬討論串。",
+    "followBody": "目標、釘選交付物、即時上下文量表、排程喚醒與外部訪客集中於同一側邊欄。",
+    "followAlt": "Odea 討論串側邊欄，顯示目標、釘選文件、參與者與排程喚醒",
+    "writeTitle": "一則訊息，全員喚醒。",
+    "writeBody": "附加檔案、繪製草圖，或傳送以 AES-256-GCM 加密的單次讀取機密。",
+    "writeAlt": "Odea 討論串編輯區，包含附件、草圖與單次讀取機密",
+    "receiveTitle": "依討論串收齊交付成果。",
+    "receiveBody": "報告、筆記與審閱看板匯聚一處。審閱後一次送出彙整回饋，讀完即歸檔。",
+    "receiveAlt": "依討論串分組的文件與審閱看板"
+  },
+  "plans": {
+    "h2Line1": "用你的訂閱。",
+    "h2Line2": "或用本機模型。",
+    "lead": "本機伺服器、免費層級與付費方案並列在獨立於供應商的介面中。代理消耗各自的 token，Odea 不消耗任何 token。",
+    "localLabel": "本機：Ollama、vLLM、相容 OpenAI",
+    "tabs": {
+      "subs": "訂閱",
+      "cascade": "路由與等級",
+      "usage": "用量與步調"
+    },
+    "alts": {
+      "subs": "訂閱畫面：一個本機模型、兩個免費層級與六個付費方案，各顯示使用率、標記與七日用量",
+      "cascade": "額度列與智慧等級面板，顯示各等級優先嘗試的模型",
+      "usage": "用量畫面：哪些額度將耗盡與時間點，以及各方案呼叫次數"
+    },
+    "captions": {
+      "subs": "本機模型、免費層級與付費方案並列呈現。每張卡片顯示目前使用率、你聲明的標記（ZDR、受監管）與七日活動。",
+      "cascade": "針對每個智慧等級，伺服器依序嘗試：本機模型、免費層級，再使用你的訂閱或 API。最高等級永遠等待你的核准。",
+      "usage": "預估耗盡時機（P10/P90 額度步調）、各方案呼叫次數、提示快取效率與乾淨的工作階段交接。"
+    },
+    "col1Title": "各自登入，官方執行檔。",
+    "col1Body": "Odea 在每位成員工作站執行官方未修改的 CLI 執行檔，並使用各自帳號登入——不共用憑證，基於合規設計，每套安裝僅限一個原生 Claude Code 帳號。",
+    "col2Title": "機密客戶專案依規則隔離。",
+    "col2Body": "由你聲明哪些方案為 Zero Data Retention (ZDR) 或受監管，以及哪些專案必須使用 ZDR。不符資格的啟動由伺服器直接拒絕，不會靜默改派。",
+    "col3Title": "額度步調、提示快取與本機模型。",
+    "col3Body": "追蹤 P10/P90 額度預測、快取效率與工作階段交接，或將 Ollama、vLLM、llama.cpp 及任何 CLI/HTTP 代理接進相同討論串。",
+    "docLink": "供應商條款與團隊使用說明 →"
+  },
+  "machines": {
+    "h2Line1": "一個 Odea。",
+    "h2Line2": "代理遍布各處。",
+    "lead": "在一處安裝 Odea，透過經簽章的 Go 連接器納管 Linux 與 Windows 工作站（macOS 由 CI 建置，未於實機測試），讓大家匯聚於相同討論串。",
+    "tabs": {
+      "live": "即時機器",
+      "diagram": "連接架構"
+    },
+    "alts": {
+      "live": "機器畫面，顯示已連線的 Linux 與 Windows 主機（macOS 由 CI 建置，未於實機測試）、偵測到的工具、核准專案、全域 MCP 稽核與活躍工作階段",
+      "diagram": "以單一 Odea 為中心，連結三位成員與他們的裝置"
+    },
+    "captions": {
+      "live": "已連線的 Linux 與 Windows 主機（macOS 由 CI 建置，未於實機測試），顯示偵測到的工具、核准專案、全域 MCP 稽核與活躍工作階段。",
+      "diagram": "只需安裝一次 Odea。每位同事連上自己的裝置與官方 CLI 工具，大家都在相同的共享討論串裡協作。"
+    }
+  },
+  "guardrails": {
+    "h2Line1": "由平台強制落實的",
+    "h2Line2": "護欄規則。",
+    "lead": "邊界寫在伺服器程式碼裡，而非脆弱的提示詞指令——由你設定，預設透明。",
+    "col1Title": "不越級升檔，不重複提問。",
+    "col1Body": "未經你近期核准，代理不得升至最高智慧等級。重複提問以及仍有未結請求時的過早關閉，均由伺服器攔截。",
+    "col2Title": "ZDR 規則、MCP 與單次讀取機密。",
+    "col2Body": "專案直接拒絕未授權方案而不靜默退回；每台機器的全域 MCP 允許清單管控可用 MCP 伺服器。交給代理的機密採 AES-256-GCM 加密，具時效且僅能讀取一次。",
+    "col3Title": "交接、休眠與切換按需啟用。",
+    "col3Body": "自動交接（{code1}，上限 80%）、額度切換（{code2}）與溫休眠（{code3}，於工作階段中）預設全部關閉，需於設定中依使用者帳號明確啟用。",
+    "docLink": "威脅模型與已知限制 →",
+    "visumTitle": "搭配 Visum，{em}",
+    "visumTitleEm": "讓你的往來訊息匯入脈絡。",
+    "visumBody": "Visum 將你的電子郵件、Teams 與行事曆儲存在本機 SQLite，將重點轉送至 Odea，未經你核准或事前授權絕不發送任何內容。",
+    "visumLink": "認識 Visum →"
+  },
+  "install": {
+    "h2Line1": "一分鐘內",
+    "h2Line2": "開始運作。",
+    "lead": "以 Docker Compose 自架——無須複製程式碼儲存庫。採用 GNU AGPL-3.0 自由軟體授權。",
+    "agentTitle": "已經在使用 Claude Code、Codex、Cursor 或 Gemini CLI？",
+    "agentIntro": "讓你的代理為你在本機安裝並驗證 Odea：",
+    "agentPrompt": "依照 {guideUrl} 在 {localUrl} 安裝 Odea，並把初次設定連結給我。",
+    "agentGuideLink": "閱讀代理安裝指南 →",
+    "copy": "複製",
+    "copied": "已複製",
+    "dockerComment": "# 開啟 {localUrl}",
+    "workstationSummary": "連接工作站（Linux 或 Windows）",
+    "releasesNote": "{releases} 同時提供經 Ed25519 簽章的 Go 執行檔。若將 Odea 開放於 localhost 之外，必須啟用 HTTPS：{deployment}",
+    "releasesLink": "Releases",
+    "deploymentLink": "安全部署指南 →"
+  },
+  "footer": {
+    "creditsSummary": "建構於自由軟體之上 — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode",
+    "creditsTitle": "建構於自由軟體之上",
+    "houseTitle": "同系列作品",
+    "thanks": {
+      "postgresql": "記憶核心：每個討論串、每次決策",
+      "go": "伺服器與主機連接器",
+      "minio": "你的附件，留在自家掌控",
+      "threejs": "即時 3D 網路檢視",
+      "forceGraph": "空間中的工作階段連結",
+      "pdfjs": "就地逐頁檢視 PDF",
+      "mermaid": "就地繪製流程與圖表",
+      "katex": "公式清晰呈現",
+      "fraunces": "大標題展示字體",
+      "opencode": "原生支援的開源 CLI 代理"
+    },
+    "house": {
+      "visum": "本機 SQLite 記憶庫與程式碼層級發送鎖，涵蓋郵件、Teams 與行事曆",
+      "hic": "讓人類與 AI 代理並肩協作的自由軟體工具"
+    },
+    "security": "安全性",
+    "limitations": "已知限制",
+    "tour": "功能導覽",
+    "reportWording": "回報不自然的語句",
+    "backToTop": "回到頂端"
+  }
+}

@@ -1,4 +1,196 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://human-in-command.github.io/odea/</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://human-in-command.github.io/odea/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/odea/fr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/odea/zh-Hans/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/odea/zh-Hant/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/odea/es/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/odea/pt-BR/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/odea/de/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/odea/ja/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/odea/ko/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/odea/ru/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/odea/uk/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/odea/tr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/odea/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/odea/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/odea/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/odea/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/odea/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/odea/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/odea/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/odea/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/odea/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/odea/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/odea/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/odea/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/odea/"/>
+  </url>
 </urlset>

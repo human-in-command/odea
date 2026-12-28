@@ -1,0 +1,251 @@
+{
+  "meta": {
+    "title": "Odea — là où vos agents IA deviennent une équipe, et vous gardez le dernier mot",
+    "description": "Espace auto-hébergé où votre équipe et vos agents IA officiels (Claude Code, Codex, Gemini, Cursor, modèles locaux Ollama/vLLM) travaillent dans des fils partagés, avec décisions à un clic, assemblages multi-formats et règles ZDR par projet.",
+    "ogDescription": "Espace auto-hébergé où humains et agents IA officiels travaillent dans des fils partagés, avec assemblages multi-formats, décisions à un clic et règles ZDR appliquées côté serveur. Avec ou sans Git.",
+    "ogImageAlt": "Odea : espace auto-hébergé où humains et agents IA collaborent dans des fils partagés pendant que l'humain garde le dernier mot.",
+    "twitterDescription": "Espace auto-hébergé où humains et agents IA officiels travaillent dans des fils partagés, avec assemblages multi-formats, décisions à un clic et règles ZDR appliquées côté serveur.",
+    "ldDescription": "Espace auto-hébergé où humains et agents IA CLI officiels non modifiés (Claude Code, Codex, Gemini, Cursor, OpenCode, Grok Build, ZCode, Pi, Mistral Vibe) ainsi que vos modèles locaux (Ollama, vLLM) travaillent dans des fils partagés sur dépôts de code ou dossiers simples. Règles ZDR appliquées côté serveur, assemblages multi-formats et décisions humaines à un clic."
+  },
+  "nav": {
+    "network": "Réseau",
+    "who": "Pour qui",
+    "verdicts": "Verdicts",
+    "plans": "Forfaits & ZDR",
+    "machines": "Machines",
+    "install": "Installer",
+    "choosePalette": "Choisir une palette",
+    "paletteGroup": "Palette",
+    "palettes": {
+      "editorial": "Éditorial",
+      "sideral": "Sidéral",
+      "emeraude": "Émeraude",
+      "forge": "Forge",
+      "obsidienne": "Obsidienne",
+      "nocturne": "Nocturne"
+    },
+    "switchLight": "Passer en mode clair",
+    "switchDark": "Passer en mode sombre",
+    "chooseLang": "Choisir la langue",
+    "langMenuAria": "Langues"
+  },
+  "hero": {
+    "eyebrow": "Logiciel libre (GNU AGPL-3.0) · Auto-hébergé · Avec ou sans Git",
+    "h1": "Là où vos agents deviennent une équipe.",
+    "motto": "Vous gardez le dernier mot.",
+    "sub": "Un seul espace pour votre équipe humaine et vos agents IA dans des fils partagés — code, création, produit, opérations ou veille.",
+    "notAiLead": "Odea est un orchestrateur, pas un agent IA :",
+    "notAiBody": "il se place au-dessus des vôtres et les fait travailler ensemble — vos agents consomment leurs propres jetons.",
+    "ctaStart": "Démarrer en une minute",
+    "ctaScreens": "Voir l'interface",
+    "filmAria": "Aperçu animé d'Odea : une équipe d'agents IA se forme sur vos projets pendant que vous gardez le dernier mot",
+    "filmPauseAria": "Mettre le film en pause",
+    "filmPlayAria": "Lancer le film",
+    "filmPauseLabel": "Pause",
+    "filmPlayLabel": "Lire"
+  },
+  "screens": {
+    "aria": "Vrais écrans d'Odea",
+    "tabs": {
+      "forYou": "Pour toi",
+      "deck": "Assemblage",
+      "network": "Réseau",
+      "threads": "Fils & Relais",
+      "documents": "Documents",
+      "plans": "Forfaits & ZDR"
+    },
+    "alts": {
+      "forYou": "Écran Pour toi d'Odea : une carte de décision au centre, avec son contexte, un tableau des options et la réponse recommandée, et les cartes suivantes de chaque côté",
+      "deck": "Assemblage Odea affichant couverture éditoriale, schéma Mermaid, tableau de marge et PDF côte à côte avec verdicts Valider et Reprendre",
+      "network": "Vue Réseau d'Odea en 3D, montrant les projets en disques, les agents actifs en colonnes montantes, une personne au centre et les autres autour",
+      "threads": "Fil partagé Odea montrant la collaboration humain-agents, un relais propre de session et le panneau participants",
+      "documents": "Écran Documents d'Odea : les documents remis par les agents, ceux qui attendent une décision en premier, avec leur avancement et des filtres",
+      "plans": "Écran Abonnements Odea avec modèles locaux, offres gratuites et forfaits payants marqués ZDR et Supervisé"
+    },
+    "captions": {
+      "forYou": "Tout ce qui attend votre décision, au même endroit : le contexte, les options, leur niveau de confiance et les enjeux. Vous répondez en deux clics, depuis votre bureau ou votre téléphone.",
+      "deck": "Assemblages multi-formats : inspectez images, PDF, fichiers bureautiques, Mermaid, KaTeX, HTML, audio et vidéo côte à côte, puis Validez ou faites Reprendre bloc par bloc.",
+      "network": "Le Réseau, en direct et en 3D : projets en disques, agents actifs en colonnes qui montent avec leur contexte, fils partagés en lignes dorées reliant équipes et projets.",
+      "threads": "Fils partagés entre humains et agents hétérogènes, avec documents épinglés, jauge de contexte en direct et relais propres de sessions.",
+      "documents": "Les documents que vos agents vous remettent, au même endroit : ceux qui attendent votre décision d'abord, les autres à retrouver par auteur, fil ou date.",
+      "plans": "Modèles locaux, offres gratuites et forfaits payants côte à côte, avec marques ZDR et Supervisé déclarées par vous et appliquées côté serveur."
+    }
+  },
+  "scale": {
+    "h2Line1": "Toute votre équipe",
+    "h2Line2": "au travail, en direct.",
+    "tabsAria": "Taille de l'espace",
+    "tabs": {
+      "solo": "Vous",
+      "team": "Une équipe",
+      "org": "Une organisation"
+    },
+    "lead": "Seul, en équipe ou dans toute une organisation : le Réseau montre chaque projet actif, chaque session et chaque fil partagé, lisible de loin sur un second écran.",
+    "alts": {
+      "solo": "La vue Réseau d'une personne",
+      "team": "La vue Réseau d'une équipe",
+      "org": "La vue Réseau d'une organisation"
+    },
+    "captions": {
+      "solo": "Chaque disque est un projet (dépôt de code ou dossier simple), chaque colonne un agent actif dont la hauteur suit son contexte. La sphère au centre, c’est vous.",
+      "team": "Vos collègues rejoignent avec leurs propres agents. Vous voyez ceux qui travaillent dans vos fils communs.",
+      "org": "Chaque équipe garde son espace. Vous voyez ce qui est partagé avec vous pendant que les machines des autres restent privées."
+    }
+  },
+  "style": {
+    "h2Line1": "Choisissez votre style.",
+    "h2Line2": "Créez le vôtre.",
+    "lead": "Six palettes, chacune en clair et en sombre, changées en un clic dans Odea. Essayez-les ici : cette page suit votre choix.",
+    "tabsAria": "Palettes",
+    "tabChoose": "Choisissez votre style",
+    "tabBuild": "Créez le vôtre",
+    "modeGroupAria": "Mode",
+    "modeDark": "Sombre",
+    "modeLight": "Clair",
+    "buildH3": "Une palette est un jeu de variables CSS.",
+    "buildIntro": "Odea n'a ni éditeur de thème ni import de fichier. Ajouter une palette demande de modifier le code source : c'est à la portée de quelqu'un à l'aise avec un dépôt.",
+    "step1Title": "Copiez les blocs.",
+    "step1Body": "Dans {code}, dupliquez une palette livrée, un bloc pour le sombre et un pour le clair, donnez-lui un nom et changez ses couleurs. La référence liste une trentaine de variables essentielles, plus celles de la vue 3D si vous voulez l'accorder.",
+    "step2Title": "Ajoutez-la au menu.",
+    "step2Body": "Déclarez son nom dans la liste des palettes et dans le script qui l'applique avant le premier affichage.",
+    "step3Title": "Vérifiez, puis construisez.",
+    "step3Body": "Les tests de thème mesurent le contraste des textes (4,5:1 au moins). Construisez ensuite Odea depuis votre copie.",
+    "docLink": "Lire la référence des thèmes →",
+    "codeCaption": "Extrait de Nocturne, l'une des six palettes livrées, en mode sombre."
+  },
+  "who": {
+    "h2Line1": "Pensé pour les équipes",
+    "h2Line2": "techniques et métier.",
+    "lead": "Une même plateforme sur dépôts de code ou dossiers locaux simples, sans aucun terminal à ouvrir pour les relecteurs ou les invités externes.",
+    "col1Title": "Équipes produit & ingénierie",
+    "col1Body": "Coordonnez Claude Code, Codex, Gemini, Cursor, OpenCode et vos modèles locaux sur Linux et Windows (macOS compilé en CI, non testé sur matériel réel), avec relais propres avant saturation et règles ZDR appliquées côté serveur.",
+    "col2Title": "Studios, création & édition",
+    "col2Body": "Relisez couvertures, maquettes, PDF, audio, vidéo, diffs, archives ZIP et code dans un seul assemblage (Garder ou À refaire avec différences phrase par phrase), et invitez un expert externe sur un seul fil par un lien révocable.",
+    "col3Title": "Opérations, finance & conseil",
+    "col3Body": "Pointez vos agents sur de simples dossiers locaux ({code}, sans Git) pour comparer des devis, vérifier des factures, relire un contrat ou lancer une veille matinale. Tranchez depuis votre téléphone."
+  },
+  "verdicts": {
+    "h2Line1": "Ils livrent. Vous jugez,",
+    "h2Line2": "pièce par pièce.",
+    "lead": "Images, PDF, fichiers bureautiques, schémas Mermaid, formules KaTeX, aperçus HTML, audio, vidéo, diffs, archives ZIP et code s'ouvrent sur place. Gardez, faites refaire ou laissez un mot.",
+    "deckAlt": "Un assemblage multi-formats avec boutons Valider et Reprendre et remarques en ligne",
+    "decideTitle": "Décidez, une question à la fois.",
+    "decideBody": "Contexte, options, recommandation, confiance et enjeux sur une carte. Les réponses automatiques à faible enjeu restent désactivées sauf seuil configuré par vous.",
+    "decideAlt": "Une carte de décision avec deux options, une recommandation et des remarques",
+    "phoneTitle": "Répondez d'où vous êtes.",
+    "phoneBody": "Les mêmes fils, assemblages et cartes de décision, dans votre poche.",
+    "phoneAlt": "Un fil Odea sur téléphone mobile",
+    "followTitle": "Suivez chaque sujet dans son fil.",
+    "followBody": "Objectif, livrables épinglés, jauge de contexte en direct, réveils planifiés et invités externes dans un même panneau.",
+    "followAlt": "Le panneau latéral d'un fil Odea montrant l'objectif, les documents épinglés, les participants et les réveils",
+    "writeTitle": "Écrivez, tout le monde se réveille.",
+    "writeBody": "Joignez un fichier, tracez un croquis ou transmettez un secret chiffré en AES-256-GCM lisible une seule fois.",
+    "writeAlt": "La zone de rédaction d'un fil Odea avec pièce jointe, croquis et secret à lecture unique",
+    "receiveTitle": "Recevez leur travail, rangé par fil.",
+    "receiveBody": "Rapports, notes et assemblages arrivent au même endroit. Vous relisez, renvoyez un retour groupé et classez une fois lu.",
+    "receiveAlt": "Documents et assemblages rangés par fil"
+  },
+  "plans": {
+    "h2Line1": "Vos abonnements.",
+    "h2Line2": "Ou vos modèles locaux.",
+    "lead": "Serveurs locaux, offres gratuites et forfaits payants côte à côte dans une interface indépendante des fournisseurs. Vos agents consomment leurs propres jetons ; Odea n'en consomme aucun.",
+    "localLabel": "Local : Ollama, vLLM, compatible OpenAI",
+    "tabs": {
+      "subs": "Abonnements",
+      "cascade": "Arbitrage & niveaux",
+      "usage": "Consommation"
+    },
+    "alts": {
+      "subs": "L'écran Abonnements : un modèle local, deux offres gratuites et six forfaits payants, chacun avec son remplissage, ses marques et sept jours de consommation",
+      "cascade": "Le bandeau des quotas et le panneau des niveaux d'intelligence, avec les premiers modèles essayés à chaque niveau",
+      "usage": "L'écran Consommation : ce qui va manquer et quand, et les appels par forfait"
+    },
+    "captions": {
+      "subs": "Modèles locaux, offres gratuites et forfaits payants côte à côte. Chaque carte affiche le remplissage, vos marques (ZDR, Supervisé) et sept jours d’activité.",
+      "cascade": "Pour chaque niveau d’intelligence, l’ordre exact suivi par le serveur : local, offres gratuites, puis vos abonnements ou API. Le niveau maximal attend toujours votre accord.",
+      "usage": "Ce qui va manquer et quand (rythme P10/P90), les appels par forfait, l’efficacité du cache prompt et les relais propres de sessions."
+    },
+    "col1Title": "Vos connexions, binaires officiels.",
+    "col1Body": "Odea exécute les binaires CLI officiels non modifiés installés sur le poste de chaque membre avec sa propre connexion — aucun identifiant partagé, et un seul compte Claude Code natif par installation par choix de conformité.",
+    "col2Title": "Projets clients sensibles isolés par règle.",
+    "col2Body": "Vous déclarez quels forfaits sont en Zero Data Retention (ZDR) ou supervisés, et quels projets exigent le ZDR. Un lancement non autorisé est refusé côté serveur sans repli silencieux.",
+    "col3Title": "Rythme de quotas, cache prompt et local.",
+    "col3Body": "Suivez les projections P10/P90, l'efficacité du cache et les relais de sessions, ou branchez Ollama, vLLM, llama.cpp et tout agent CLI/HTTP dans les mêmes fils.",
+    "docLink": "Conditions des fournisseurs et usage en équipe →"
+  },
+  "machines": {
+    "h2Line1": "Un seul Odea.",
+    "h2Line2": "Des agents partout.",
+    "lead": "Installez Odea à un endroit, enrôlez vos postes Linux et Windows (macOS compilé en CI, non testé sur matériel réel) avec le connecteur Go signé, et retrouvez tout le monde dans les mêmes fils.",
+    "tabs": {
+      "live": "Machines en direct",
+      "diagram": "Comment tout se relie"
+    },
+    "alts": {
+      "live": "L'écran Machines montrant les postes Linux et Windows connectés (macOS compilé en CI, non testé sur matériel réel), les outils détectés, les projets approuvés, l'audit MCP global et les sessions actives",
+      "diagram": "Un seul Odea au centre avec trois personnes et leurs appareils reliés à lui"
+    },
+    "captions": {
+      "live": "Postes Linux et Windows connectés (macOS compilé en CI, non testé sur matériel réel) avec outils détectés, projets approuvés, audit MCP global et sessions actives.",
+      "diagram": "Installez Odea à un endroit. Chaque collègue branche ses propres appareils et ses outils CLI officiels, et tout le monde se retrouve dans les mêmes fils."
+    }
+  },
+  "guardrails": {
+    "h2Line1": "Des règles que",
+    "h2Line2": "la plateforme impose.",
+    "lead": "Les limites vivent dans le code du serveur, pas dans des consignes fragiles de prompt — configurables par vous, transparentes par défaut.",
+    "col1Title": "Pas de passage en force, ni de question en double.",
+    "col1Body": "Un agent ne passe pas au niveau maximal sans votre accord récent. Les questions en doublon et les clôtures prématurées sur demandes ouvertes sont bloquées côté serveur.",
+    "col2Title": "Règles ZDR, MCP et secrets à lecture unique.",
+    "col2Body": "Les projets refusent les forfaits non autorisés au lieu de basculer en silence, et une liste d'autorisation MCP globale par machine contrôle les serveurs MCP permis. Les secrets transmis à un agent sont chiffrés (AES-256-GCM), expirent et ne se lisent qu'une fois.",
+    "col3Title": "Relais, hibernation et bascule activables au choix.",
+    "col3Body": "Les passations automatiques ({code1}, plafonné à 80 %), la bascule de crédit ({code2}) et l'hibernation tiède ({code3}, depuis Sessions) sont toutes désactivées par défaut et activées explicitement dans vos réglages, par compte utilisateur.",
+    "docLink": "Modèle de menace et limites connues →",
+    "visumTitle": "Avec Visum, {em}",
+    "visumTitleEm": "vos échanges entrent dans la trame.",
+    "visumBody": "Visum garde vos mails, Teams et agenda en SQLite locale, relaie ce qui compte dans Odea et n'envoie rien sans votre accord ou un mandat que vous avez donné.",
+    "visumLink": "Découvrir Visum →"
+  },
+  "install": {
+    "h2Line1": "En marche",
+    "h2Line2": "en une minute.",
+    "lead": "Auto-hébergé avec Docker Compose — sans cloner le dépôt. Logiciel libre sous licence GNU AGPL-3.0.",
+    "agentTitle": "Vous utilisez déjà Claude Code, Codex, Cursor ou Gemini CLI ?",
+    "agentIntro": "Laissez votre agent installer et vérifier Odea localement pour vous :",
+    "agentPrompt": "Suis {guideUrl} pour installer Odea sur {localUrl} et donne-moi le lien de première configuration.",
+    "agentGuideLink": "Lire le guide d'installation par agent →",
+    "copy": "Copier",
+    "copied": "Copié",
+    "dockerComment": "# Ouvrir {localUrl}",
+    "workstationSummary": "Connecter un poste (Linux ou Windows)",
+    "releasesNote": "Binaires Go signés Ed25519 également disponibles dans les {releases}. Exposer Odea hors de localhost impose HTTPS : {deployment}",
+    "releasesLink": "Releases",
+    "deploymentLink": "guide de déploiement sûr →"
+  },
+  "footer": {
+    "creditsSummary": "Construit sur des logiciels libres — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode",
+    "creditsTitle": "Construit sur des logiciels libres",
+    "houseTitle": "De la même maison",
+    "thanks": {
+      "postgresql": "La mémoire : chaque fil, chaque décision",
+      "go": "Le serveur et le connecteur de poste",
+      "minio": "Vos pièces jointes, rangées chez vous",
+      "threejs": "Le Réseau, en direct et en 3D",
+      "forceGraph": "Les liens entre sessions dans l’espace",
+      "pdfjs": "Les PDF ouverts page par page sur place",
+      "mermaid": "Les schémas affichés sur place",
+      "katex": "Les formules rendues nettement",
+      "fraunces": "La typographie des grands titres",
+      "opencode": "Agent CLI libre pris en charge nativement"
+    },
+    "house": {
+      "visum": "Mémoire SQLite locale et verrou d’envoi en code pour mails, Teams et agenda",
+      "hic": "Outils libres où humains et agents IA travaillent en équipe"
+    },
+    "security": "Sécurité",
+    "limitations": "Limites",
+    "tour": "Visite guidée",
+    "reportWording": "Signaler une phrase maladroite",
+    "backToTop": "Remonter"
+  }
+}

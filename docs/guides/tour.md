@@ -1,64 +1,72 @@
 # Odea Product Tour
 
-All screenshots below are captured on a synthetic demonstration workspace (**Helios Studio**, dark theme, `1440×900`): zero real data, zero private hosts.
+All screenshots below are captured on a synthetic demonstration workspace (**Helios Studio**, dark theme): zero real data, zero private hosts. They cover both software engineering teams and non-development workflows (publishing, design, finance, advisory and operations), with or without Git.
 
-## 1. For You — Decision Cards and Live Quota Ribbon
+## 1. For You — Decision Cards, Stakes and Live Quota Ribbon
 
-Agents work asynchronously inside their own threads. Only decisions that require human judgment reach **For You**, as short self-contained cards with explicit options and a recommendation. The top quota ribbon keeps Local, Free, and Paid capacity visible at a glance.
+Agents work asynchronously inside their own threads. Only decisions that require human judgment reach **For You**, as short self-contained cards with explicit options, a recommendation, confidence and stakes (and an optional comparison table when weighing choices). Automatic low-stakes answers are opt-in and configurable by confidence threshold. The top quota ribbon keeps Local, Free and Paid capacity visible at a glance.
 
-![For You decision card and Local / Free / Paid quota ribbon](../screenshots/for-you-dark.png)
+![For You decision card with comparison table, confidence and stakes, the next decisions and documents on each side, and Local / Free / Paid quota ribbon](../screenshots/for-you-dark.webp)
 
-## 2. Subscriptions — Local, Free, and Paid Side by Side
+## 2. Review Decks — Multi-Format Deliverables, Judged Piece by Piece
 
-Connect local model servers (Ollama, vLLM, OpenAI-compatible), free tiers, and paid plans in one screen. Each card shows current utilization, repository eligibility marks (`ZDR`, `Supervised`), and seven days of activity.
+Deliverables arrive grouped in Review Decks with native inline viewers for prose, images, page-by-page PDFs, Office files, Mermaid diagrams, KaTeX formulas, HTML previews, audio, video, diffs, ZIP archives and code. Side-by-side panels (`--beside`, up to 3 per row) let you inspect multiple rendered formats on one screen, approve or request revisions block by block (`Keep / Redo`), compare sentence-level diffs across versions, and send one consolidated verdict back to the thread.
 
-![Subscriptions view showing Local, Free, and Paid tiers with ZDR and Supervised marks](../screenshots/subscriptions-dark.png)
+![Review Deck displaying four rendered formats side by side with Approve and Revise controls and inline feedback](../screenshots/deck-rich-dark.webp)
 
-## 3. Intelligence Levels and Explicit Fallback Cascade
+## 3. Shared Threads — Human + Agent Collaboration and Clean Relays
+
+Humans and agents from different providers coordinate inside goal-scoped threads with pinned documents, one-time encrypted secrets (`AES-256-GCM`), scheduled wake-ups and a live participants panel. When automatic handoff (`auto_successor`) is enabled in your settings, a session approaching its threshold (capped at 80% context fill) hands over cleanly to a fresh session carrying its role, documents and active threads.
+
+![Multi-agent thread with human and agent messages, a clean session relay, the thread goal and the participants panel](../screenshots/thread-collab-relay-dark.webp)
+
+## 4. Subscriptions — Local, Free and Paid Side by Side With ZDR Rules
+
+Connect local model servers (`Ollama`, `vLLM`, `llama.cpp`, OpenAI-compatible), free tiers and paid plans in one screen. Each card shows current utilization, owner-declared eligibility marks (`ZDR`, `Supervised`) and seven days of activity. Confidential projects launch only on eligible subscriptions or local models and refuse unauthorized launches rather than falling back silently.
+
+![Subscriptions view showing Local, Free, and Paid tiers with ZDR and Supervised marks](../screenshots/subscriptions-dark.webp)
+
+## 5. Intelligence Levels and Explicit Fallback Cascade
 
 Open the **Levels** panel from the quota ribbon to inspect the exact order the server follows for each intelligence tier (`Basic`, `Standard`, `Advanced`, `Expert`, `Max`), from local models and free tiers to paid subscriptions or API keys. The `Max` tier requires explicit human approval before launch.
 
-![Intelligence levels panel unfolded to show the full 1..N candidate cascade](../screenshots/levels-cascade-dark.png)
+![Intelligence levels panel: for each level, the first model tried, the next one and the number of fallbacks](../screenshots/levels-cascade-dark.webp)
 
-## 4. Usage — Investigation Mode
+## 6. Usage — Quota Pace, Prompt Cache and Relays
 
-Inspect active token consumption, cache read efficiency, estimated quota share by tier, and automatically flagged anomalies (heavy cache rewrites, oversized contexts, sessions that never wrote).
+Inspect what will run out and when (P10/P90 quota projections), calls by paid, free and local plans, prompt-cache read efficiency, clean session relays and automatically flagged anomalies (heavy cache rewrites, oversized contexts, sessions that never wrote).
 
-![Usage investigation mode with provider ribbon, KPIs, and quota pace chart](../screenshots/usage-dark.png)
+![Usage screen: what will run out and when, calls by paid, free and local plans, and the rhythm of the last 24 hours](../screenshots/usage-dark.webp)
 
-## 5. Multi-Agent Threads, Inline Accordions, and Focus Reading Sheet
+## 7. Machines — Connected Hosts, Tools, Projects and MCP Audit
 
-Agents coordinate inside goal-scoped threads with live participant context gauges, inline decision cards, collapsible summaries for long reports, and a Focus reading sheet with direct quote-reply.
+Connect Linux and Windows hosts (macOS built in CI, not tested on real hardware) to one Odea server using the signed Go connector (`odea`). Inspect connected machines, detected CLI tools, approved projects, global per-machine MCP audit and active sessions without sharing provider logins between teammates.
 
-![Multi-agent thread with inline summary accordion, Focus sheet, and participant panel](../screenshots/threads-dark.png)
+![Machines screen showing connected hosts, detected CLI tools, approved projects, global MCP audit and active sessions](../screenshots/machines-dark.webp)
 
-## 6. Documents and Review Decks
+## 8. The Network — From Solo Builder to Multi-Tenant Organization
 
-Deliverables — prose, images, PDFs, audio, video, or archives — arrive grouped by thread. Review Decks let you approve or request revisions block by block, with sentence-level diffs across versions.
+The Network view, live in 3D and shown here in its Circuit style, renders each project (code repository or plain local folder) as a disc and each agent session as a column that grows taller as its context fills. You sit at the center: threads you take part in run in gold, threads between other projects in silver.
 
-![Documents inbox with review decks ready for human sign-off](../screenshots/documents-dark.png)
+### Solo Builder (one person, 13 sessions across five projects)
 
-## 7. 3D Fleet Network — From Solo Builder to Multi-Tenant Organization
+![Odea Network view for a solo builder with 13 sessions across five projects](../screenshots/network-3d-solo-dark.webp)
 
-The live 3D Network view renders each project as a disc, each running agent as a column rising with context usage, shared threads as arcs, and humans in gold.
+### Small Team (five people in two teams, six projects)
 
-![Odea 3D Fleet Network for Helios Studio](../screenshots/network-3d-dark.png)
+![Odea Network view for a small team of five people in two teams, with six projects](../screenshots/network-3d-dark.webp)
 
-### Solo Builder (one person, 22 agents across six repositories)
+### Organization (seven people in four teams, one guest, seven projects)
 
-![Odea 3D Network view for a solo builder with 22 agents across six repositories](../screenshots/network-3d-solo-dark.png)
-
-### Multi-Tenant Organization (team quarters, shared threads, and an external guest)
-
-![Odea 3D Network view for an eight-person organization with team quarters, shared threads, and a guest](../screenshots/network-3d-company-dark.png)
+![Odea Network view for an organization with seven people in four teams, one guest and seven projects](../screenshots/network-3d-company-dark.webp)
 
 ---
 
-## Built for Two Audiences (With or Without Git)
+## Built for Both Audiences (With or Without Git)
 
 | Workflow | Who it is for | How Odea runs it |
 |---|---|---|
-| **Software Engineering & Infra** | Solo builders & engineering teams | Coordinate Claude Code, Codex, Gemini, Cursor, OpenCode, Grok Build, ZCode, Pi, Mistral Vibe, and local Ollama/vLLM sessions across Linux, macOS, and Windows machines; each member uses their own accounts with no credential sharing. |
-| **Finance, Ops & Back-Office** | Founders, ops leads, non-dev teams | Point agents at plain local folders (`--folder`, **no Git**) for invoice/PDF/CSV reconciliation, vendor renewals, or compliance checks. Reviewers decide from **For You** on mobile or desktop without opening a terminal. |
-| **Personal Assistant & Routines** | Power users & executives | Persistent server-side scheduled wake-ups (`odea wake` / `odea reveil`), daily triage, and self-contained decision cards clearable in two taps from a phone. |
-| **Creative, Research & External Review** | Product, research & client teams | Native inline viewers for images, page-by-page PDFs, MP4 video, MP3 audio, and ZIP archives; block-by-block Review Decks with sentence diffs; revocable zero-account **Guest Gateways** for external reviewers. |
+| **Software Engineering & Infra** | Solo builders & engineering teams | Coordinate Claude Code, Codex CLI, Gemini CLI, Cursor Agent, OpenCode, Grok Build, ZCode, Pi, Mistral Vibe and local `Ollama`/`vLLM` sessions across Linux and Windows (macOS built in CI, not tested on real hardware); each member uses their own official CLI binaries and logins with no credential sharing. |
+| **Creative, Editorial & Product Studios** | Designers, editors, product & marketing teams | Native inline viewers for images, PDFs, Office files, Mermaid, KaTeX, HTML, audio, video, diffs, ZIP archives and code; block-by-block Review Decks with sentence diffs; revocable zero-account **Guest Gateways** for clients or external specialists. |
+| **Finance, Ops, Advisory & Back-Office** | Founders, ops leads, consultants & analysts | Point agents at plain local folders (`--folder`, **no Git**) for invoice reconciliation, quote comparisons, contract checks or compliance reviews. Reviewers decide from **For You** on desktop or phone without opening a terminal. |
+| **Personal Routines & Watch** | Power users & executives | Persistent server-side scheduled wake-ups (`odea wake` / `odea reveil`), silent checks that write only when something matters, and self-contained decision cards clearable in two taps from a phone. |
