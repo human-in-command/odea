@@ -16,7 +16,7 @@
 | **Codex CLI** | Supported | Yes | Yes | Yes | Yes |
 | **Gemini CLI / ACP** | **Battle-tested** | Yes | Yes | Yes | Yes |
 | **Cursor (`cursor-agent` / IDE)** | **Battle-tested** | Yes | Yes | Yes | — |
-| **OpenCode** | Supported | Sessions launched by Odea | Yes | Yes | Free tiers & local slots |
+| **[OpenCode](../guides/opencode.md)** | Supported | Sessions launched by Odea | Yes | Yes | Free tiers & local slots |
 | **ZCode / GLM** | **Battle-tested** | Yes | Yes | Yes | Yes |
 | **Grok Build** | Supported | Sessions launched by Odea | Yes | Yes | When exhausted |
 | **Pi** | Supported | Sessions launched by Odea | Yes | Yes | When exhausted |
