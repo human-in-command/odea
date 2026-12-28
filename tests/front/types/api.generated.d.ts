@@ -743,6 +743,7 @@ export interface Apiv3ConnectorConfigResponse {
   installations: Apiv3Installation[] | null;
   publication_key: string;
   served_version: string;
+  timezone?: string;
   confirmed: boolean;
 }
 
@@ -10743,6 +10744,7 @@ export interface UiSessionResponse {
   login_required: boolean;
   passkeys: boolean;
   setup_required: boolean;
+  timezone?: string;
   user: UiSessionUser | null;
 }
 

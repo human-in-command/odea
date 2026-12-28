@@ -101,3 +101,40 @@ test('dynamic switch via setAppLanguage', () => {
   assert.equal(F.formatUsd(3.456), '3,46 $');
   assert.equal(F.formatDayMonth(INSTANT), '25/11');
 });
+
+test('instance timezone: west of UTC, east of UTC, midnight crossing, DST, and Europe/Paris fallback', async () => {
+  const W = await import(JS + 'wakeups/wakeups-pure.ts');
+  const WD = await import(JS + 'wakeups/wakeups-display-pure.ts');
+
+  const midnightCross = new Date('2026-07-15T02:30:00Z');
+  const nyDstBefore = new Date('2026-03-08T06:30:00Z');
+  const nyDstAfter = new Date('2026-03-08T07:30:00Z');
+  const tokyoNextDay = new Date('2026-07-14T16:30:00Z');
+
+  F.setInstanceTimeZone('America/New_York');
+  assert.equal(F.getInstanceTimeZone(), 'America/New_York');
+  assert.equal(F.parisDayKey(midnightCross), '2026-07-14');
+  assert.equal(F.formatDateTime(midnightCross, 'fr'), '14/07 22:30');
+  assert.equal(F.formatHourMinute(nyDstBefore, 'fr'), '01:30');
+  assert.equal(F.formatHourMinute(nyDstAfter, 'fr'), '03:30');
+  assert.deepEqual(W.parisOf(midnightCross), { date: '2026-07-14', time: '22:30', weekday: 2 });
+  assert.equal(WD.dateOrTime('2026-07-15T02:30:00Z', new Date('2026-07-14T23:00:00Z')), '22:30');
+
+  F.setInstanceTimeZone('Asia/Tokyo');
+  assert.equal(F.getInstanceTimeZone(), 'Asia/Tokyo');
+  assert.equal(F.parisDayKey(tokyoNextDay), '2026-07-15');
+  assert.equal(F.formatDateTime(tokyoNextDay, 'fr'), '15/07 01:30');
+  assert.deepEqual(W.parisOf(tokyoNextDay), { date: '2026-07-15', time: '01:30', weekday: 3 });
+  assert.equal(WD.dateOrTime('2026-07-14T16:30:00Z', new Date('2026-07-15T05:00:00Z')), '01:30');
+
+  F.setInstanceTimeZone('');
+  assert.equal(F.getInstanceTimeZone(), 'Europe/Paris');
+  F.setInstanceTimeZone('Invalid/Zone');
+  assert.equal(F.getInstanceTimeZone(), 'Europe/Paris');
+
+  F.setInstanceTimeZone('Europe/Paris');
+  assert.equal(F.formatHourMinute(INSTANT, 'fr'), '18:05');
+  assert.equal(F.parisDayKey(ETE), '2026-07-15');
+  assert.equal(F.formatHourMinute(new Date('2026-03-29T00:30:00Z'), 'fr'), '01:30');
+  assert.equal(F.formatHourMinute(new Date('2026-03-29T01:30:00Z'), 'fr'), '03:30');
+});

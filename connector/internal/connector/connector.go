@@ -183,6 +183,8 @@ type Connector struct {
 	mu             sync.Mutex
 	choices        Choices
 	machineName    string
+	timezone       string
+	location       *time.Location
 	configVersion  configVersion
 	configToReread bool
 	rawRules       *contract.Rules

@@ -49,7 +49,7 @@ func (g *Operations) documents(a A, _ *string) (Output, error) {
 		archivedAt := derefStr(d.ArchivedAt)
 		pinnedAt := derefStr(d.PinnedAt)
 		line := "#" + strconv.FormatInt(d.ID, 10) + " \"" + OneLine(d.Title, 100) + "\"" + archiveMarkText(archivedAt) + pinMarkText(archivedAt, pinnedAt) + " · " +
-			formatWho(d.Author) + " · " + HM(d.CreatedAt) + versionMarkVal(d.Version, 2) + audienceMark(aud) + humanStateMark(&d.HumanState)
+			formatWho(d.Author) + " · " + g.hm(d.CreatedAt) + versionMarkVal(d.Version, 2) + audienceMark(aud) + humanStateMark(&d.HumanState, g.tzLocation())
 		if archivedAt == "" && pinnedAt != "" {
 			pins = append(pins, line)
 		} else {
@@ -97,7 +97,7 @@ func (g *Operations) document(a A, _ *string) (Output, error) {
 		hs = &d.HumanState
 	}
 	return Output{Text: "# " + d.Title + " (document #" + strconv.FormatInt(d.ID, 10) + versionMarkVal(d.Version, 1) + pinMarkText(archivedAt, pinnedAt) + " · " + formatWho(d.Author) + " · " +
-		HM(d.CreatedAt) + audienceMark(audienceFromDoc(&d.DocumentResponse, rawBytesOf(raw))) + humanStateMark(hs) + ")\n" + derefStr(d.Content), Raw: raw}, nil
+		g.hm(d.CreatedAt) + audienceMark(audienceFromDoc(&d.DocumentResponse, rawBytesOf(raw))) + humanStateMark(hs, g.tzLocation()) + ")\n" + derefStr(d.Content), Raw: raw}, nil
 }
 
 func (g *Operations) deposit(a A, text *string) (Output, error) {

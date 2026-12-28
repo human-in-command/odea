@@ -97,7 +97,7 @@ export function stepCount(value: unknown, delta: number): number {
   return Math.min(TIMES_MAX, Math.max(1, v + delta));
 }
 
-// Uses Intl Europe/Paris so DST transitions resolve accurately regardless of browser TZ.
+// Uses Intl instance time zone so DST transitions resolve accurately regardless of browser TZ.
 export function parisOf(moment?: Date|null|undefined): {date: string, time: string, weekday: number} {
   const p = parisParts(moment || new Date());
   const date = `${p.year}-${p.month}-${p.day}`;

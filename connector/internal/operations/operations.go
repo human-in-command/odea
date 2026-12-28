@@ -9,6 +9,7 @@ package operations
 import (
 	"encoding/json"
 	"strings"
+	"time"
 
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
@@ -49,7 +50,21 @@ type Operations struct {
 	// blockCache: remembers block versions read by `odea doc` so `odea doc edit`
 	// sends `version` automatically.
 	blockCache *BlockVersionCache
+	location   func() *time.Location
 }
+
+func (g *Operations) tzLocation() *time.Location {
+	if g != nil && g.location != nil {
+		if loc := g.location(); loc != nil {
+			return loc
+		}
+	}
+	return Paris
+}
+
+func (g *Operations) hm(iso any) string { return HM(iso, g.tzLocation()) }
+
+func (g *Operations) humanTime(value string) string { return HumanTime(value, g.tzLocation()) }
 
 // NewOnes: the operations on behalf of `ident`.
 func NewOnes(call Call, ident *local.Identification, g *grammar.Grammar) *Operations {

@@ -40,7 +40,7 @@ func (g *Operations) search(a A, _ *string) (Output, error) {
 	}
 	var lines []string
 	for _, res := range r.Results {
-		l := HM(res.At) + " " + string(res.Kind) + " " +
+		l := g.hm(res.At) + " " + string(res.Kind) + " " +
 			threadRef(strconv.FormatInt(res.ThreadID, 10), res.ThreadSubject)
 		if res.Author != "" {
 			l += " · " + res.Author

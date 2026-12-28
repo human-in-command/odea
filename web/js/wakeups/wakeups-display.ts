@@ -1,5 +1,6 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
+import { getInstanceTimeZone } from '../core/formats-pure.js';
 import { h } from '../core/core.js';
 import { dateTime, dateOrTime, shareBanner, wakeupTip } from './wakeups-display-pure.ts';
 
@@ -31,7 +32,7 @@ export function wakeupsBanner(wakeups: import('./wakeups-display-pure.ts').Wakeu
       .join('\n')
     : null;
   const b = h('div', { class: 'wakeup-banner', role: 'note',
-    title: tp('rev.banner_tip') },
+    title: tp('rev.banner_tip', { fuseau: getInstanceTimeZone() }) },
   clockIcon(),
   h('span', { class: 'wakeup-b-body' },
     h('span', { class: 'wakeup-b-tag', text: tp('rev.active') }),
@@ -51,7 +52,7 @@ export function threadPill(wakeups: import('./wakeups-display-pure.ts').WakeupRo
   if (!p) return null;
   const whenAt = dateOrTime(p.proche.next_at, now);
   const full = dateTime(p.proche.next_at, now);
-  const title = tp('rev.wakeups_next', { suite: p.others ? `s (${p.others + 1})` : '', quand: full || '?' });
+  const title = tp('rev.wakeups_next', { suite: p.others ? `s (${p.others + 1})` : '', quand: full || '?', fuseau: getInstanceTimeZone() });
   return h('button', { class: 'th-wakeup', type: 'button', title: title, 'aria-label': title, onclick: onDetail },
     h('span', { class: 'th-wakeup-p' }, clockIcon(), whenAt ? h('span', { text: whenAt }) : null));
 }
@@ -63,7 +64,7 @@ export function listClock(pr: import('./wakeups-display-pure.ts').WakeupTipRow|n
   if (!d) return null;
   const body = pr.body || pr.texte;
   return h('span', { class: 't-wakeup',
-    title: tp('rev.wakeups_next', { suite: body ? ` : ${body}` : '', quand: d }) },
+    title: tp('rev.wakeups_next', { suite: body ? ` : ${body}` : '', quand: d, fuseau: getInstanceTimeZone() }) },
   clockIcon(), d);
 }
 
@@ -79,6 +80,6 @@ export function forYouPill(pr: import('./wakeups-display-pure.ts').WakeupTipRow|
   const d = dateTime(pr.at, now);
   if (!d) return null;
   return h('span', { class: 'pt-frev',
-    title: tp('rev.wakeups_next', { suite: pr.body ? ` : ${pr.body}` : '', quand: d }) },
+    title: tp('rev.wakeups_next', { suite: pr.body ? ` : ${pr.body}` : '', quand: d, fuseau: getInstanceTimeZone() }) },
   clockIcon(), tp('rev.wakeup_lower', { quand: d }));
 }

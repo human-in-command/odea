@@ -78,6 +78,7 @@ type Service struct {
 	Catalog contract.CatalogReader
 	// Protection checks whether a session is protected and returns its proof (#1641).
 	Protection local.Protection
+	Location   func() *time.Location
 
 	mu         sync.Mutex
 	sessions   []local.SessionEntry
@@ -318,6 +319,7 @@ func (sv *Service) buildOperations(ident *local.Identification, aliasName string
 		return sv.API(meth, path, body, ident.SessionID)
 	}, ident, g)
 	gs.blockCache = sv.versionsCache()
+	gs.location = sv.Location
 	if sv.Download != nil || sv.DownloadWithAlias != nil {
 		gs.download = func(path string) (*api.File, error) {
 			if aliasName != "" && sv.DownloadWithAlias != nil {

@@ -453,7 +453,7 @@ func (g *Operations) servedSheet() (Output, error) {
 	if _, hasChars := rawObjectField(rawBytesOf(raw), "characters"); hasChars {
 		chars = strconv.Itoa(r.Characters)
 	}
-	line := fmt.Sprintf("served at %s by %s: %s char. / %s", HM(r.ServedAt), r.Tool,
+	line := fmt.Sprintf("served at %s by %s: %s char. / %s", g.hm(r.ServedAt), r.Tool,
 		chars, ceiling)
 	if r.Short {
 		line += " — short sheet, for lack of room (odea welcome --full)"

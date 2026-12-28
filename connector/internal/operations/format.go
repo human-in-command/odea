@@ -74,18 +74,21 @@ func ISODate(v any) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// HM follows `hm`: HH:MM Paris time; DD/MM HH:MM if it is not today.
-func HM(iso any) string {
+// HM formats iso in loc: HH:MM if today in loc, DD/MM HH:MM otherwise.
+func HM(iso any, loc *time.Location) string {
+	if loc == nil {
+		loc = Paris
+	}
 	t, ok := ISODate(iso)
 	if !ok {
 		return "?"
 	}
-	loc := t.In(Paris)
-	day := Now().In(Paris)
-	if loc.Year() == day.Year() && loc.YearDay() == day.YearDay() {
-		return loc.Format("15:04")
+	inLoc := t.In(loc)
+	day := Now().In(loc)
+	if inLoc.Year() == day.Year() && inLoc.YearDay() == day.YearDay() {
+		return inLoc.Format("15:04")
 	}
-	return loc.Format("02/01 15:04")
+	return inLoc.Format("02/01 15:04")
 }
 
 // OneLine follows `une_ligne`: blanks reduced, `n` characters at most (the
@@ -273,20 +276,20 @@ func AgoraRefusal(e *api.Refusal) string {
 }
 
 // Message follows `message`: `[#2750 10:42] author « role »`, then the text.
-func Message(m apiv3.MessagePageItem) string {
-	return MessageWithForMe(m, false)
+func Message(m apiv3.MessagePageItem, loc *time.Location) string {
+	return MessageWithForMe(m, false, loc)
 }
 
 // MessageWithForMe formats a message page item, honoring the legacy `for.for_me`
 // boolean when talking to an older server.
-func MessageWithForMe(m apiv3.MessagePageItem, forMe bool) string {
-	return MessageWithLegacy(m, forMe, "")
+func MessageWithForMe(m apiv3.MessagePageItem, forMe bool, loc *time.Location) string {
+	return MessageWithLegacy(m, forMe, "", loc)
 }
 
-// MessageWithLegacy formats a message page item while honoring legacy `for.for_me`
-// and `request.text` fields from older servers.
-func MessageWithLegacy(m apiv3.MessagePageItem, forMe bool, legacyRequestText string) string {
-	head := "[#" + strconv.FormatInt(m.ID, 10) + " " + HM(m.CreatedAt) + "]"
+// MessageWithLegacy formats a message page item in loc while honoring legacy
+// `for.for_me` and `request.text` fields from older servers.
+func MessageWithLegacy(m apiv3.MessagePageItem, forMe bool, legacyRequestText string, loc *time.Location) string {
+	head := "[#" + strconv.FormatInt(m.ID, 10) + " " + HM(m.CreatedAt, loc) + "]"
 	if m.Kind == apiv3.MessageKindSystem {
 		return head + " · " + OneLine(m.Content, 300)
 	}
@@ -493,17 +496,19 @@ func Q(params ...Param) string {
 	return "?" + strings.Join(parts, "&")
 }
 
-// HumanTime: the time when the human spoke, HH:MM (today, Paris time) or
-// ISO 8601 as is.
-func HumanTime(value string) string {
+// HumanTime resolves HH:MM (today in loc) or returns ISO 8601 as is.
+func HumanTime(value string, loc *time.Location) string {
+	if loc == nil {
+		loc = Paris
+	}
 	v := strings.TrimFunc(value, pySpace)
 	if (len([]rune(v)) == 4 || len([]rune(v)) == 5) && strings.Contains(v, ":") {
 		h, mn, _ := strings.Cut(v, ":")
 		if digits(h) && digits(mn) {
 			hh, mm := atoi(h), atoi(mn)
 			if hh < 24 && mm < 60 {
-				j := Now().In(Paris)
-				t := time.Date(j.Year(), j.Month(), j.Day(), hh, mm, 0, 0, Paris)
+				j := Now().In(loc)
+				t := time.Date(j.Year(), j.Month(), j.Day(), hh, mm, 0, 0, loc)
 				return t.Format("2006-01-02T15:04:05-07:00")
 			}
 		}

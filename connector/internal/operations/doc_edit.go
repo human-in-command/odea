@@ -58,7 +58,7 @@ func (g *Operations) resolveBlockForEdit(thread, deckID, blockRef string) (block
 		who = b.Owner
 	}
 	by := formatWho(who)
-	at := HM(b.ModifiedAt)
+	at := g.hm(b.ModifiedAt)
 	notice := fmt.Sprintf("replacing v%d (%s, %s)", ver, by, at)
 	return blockID, pos, ver, notice, nil
 }

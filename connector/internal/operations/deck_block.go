@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/grammar"
@@ -467,7 +468,8 @@ func (g *Operations) blockRead(a A) (Output, error) {
 		if err != nil {
 			return Output{}, err
 		}
-		lines := append([]string{blockHead(&b), blockBody(&b)}, blockRemarks(&b)...)
+		loc := g.tzLocation()
+		lines := append([]string{blockHead(&b, loc), blockBody(&b)}, blockRemarks(&b, loc)...)
 		lines = append(lines, blockProposals(&b, a.String("thread"))...)
 		return Output{Text: attached(lines), Raw: raw}, nil
 	}
@@ -483,10 +485,11 @@ func (g *Operations) blockRead(a A) (Output, error) {
 		versions = r.Items
 		rawVersions = rawArrayObjects(rawBytesOf(raw), "items")
 	}
-	lines := []string{blockHead(&b)}
+	loc := g.tzLocation()
+	lines := []string{blockHead(&b, loc)}
 	for i := range versions {
 		v := &versions[i]
-		t := "── v" + strconv.Itoa(v.Version) + " · " + string(v.Operation) + " · " + formatWho(v.By) + " · " + HM(v.At)
+		t := "── v" + strconv.Itoa(v.Version) + " · " + string(v.Operation) + " · " + formatWho(v.By) + " · " + HM(v.At, loc)
 		if i < len(rawVersions) && rawHasNonNullField(rawVersions[i], "position") {
 			t += " · position " + strconv.Itoa(v.Position)
 		} else if v.Position > 0 {
@@ -518,9 +521,9 @@ func (g *Operations) blockRead(a A) (Output, error) {
 
 // blockHead: "block #412 · v3 · text · to review · deck #7 · owner · modified
 // HH:MM by …".
-func blockHead(b *apiv3.BlockResponse) string {
+func blockHead(b *apiv3.BlockResponse, loc *time.Location) string {
 	t := "block #" + strconv.FormatInt(b.ID, 10) + " · v" + strconv.Itoa(b.Version) + " · " + string(b.Type) + blockStatus(derefStr(b.Status), choiceLabels(b)) + choicesMark(b) + " · deck #" +
-		strconv.FormatInt(b.DocumentID, 10) + " · " + formatWho(b.Owner) + " · modified " + HM(b.ModifiedAt) +
+		strconv.FormatInt(b.DocumentID, 10) + " · " + formatWho(b.Owner) + " · modified " + HM(b.ModifiedAt, loc) +
 		" by " + formatWho(b.ModifiedBy)
 	if b.Archived {
 		t += " · archived"
