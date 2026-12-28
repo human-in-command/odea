@@ -10,9 +10,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Failure -> retry_at pause of a free account, read in its capabilities document
-// under "backoff" (whole account) or "quota_backoffs" (one quota, stored apart).
-// Once now >= Until, the next real launch retries it, without background probing.
+// Failure -> retry_at pause of a free account, under "backoff" (whole account) or
+// "quota_backoffs" (one quota, stored apart). Past Until, the next real launch retries it.
 //
 // An account carries two different pauses, each in its own capabilities key, so
 // that nothing reads one for the other (#942):
