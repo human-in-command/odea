@@ -82,21 +82,42 @@ test('every Reply<route> names a JSON route of the generated contract', () => {
   }
 });
 
-test('a Reply<route> on an api() call types the route that call really reads', () => {
+function checkReplyCall(a) {
+  const asserted = a.src.slice(0, a.at).endsWith(' as Promise<');
+  let slice;
+  if (asserted) {
+    const before = a.src.slice(Math.max(0, a.at - 200), a.at);
+    const matches = [...before.matchAll(/\b(?:api|call)\(/g)];
+    if (!matches.length) return false;
+    slice = before.slice(matches[matches.length - 1].index);
+  } else {
+    const after = a.src.slice(a.at);
+    const callAt = after.search(/\b(?:api|call)\(/);
+    if (callAt < 0 || callAt > 200) return false;
+    slice = after.slice(callAt);
+  }
+  const openAt = slice.indexOf('(');
+  const fnName = slice.slice(0, openAt);
+  const [method, path] = args(balanced(slice, openAt));
+  assert.equal(method, `'${a.method}'`, `${a.file}: Reply<'${a.method} ${a.path}'> on ${fnName}(${method}, …) call`);
+  const candidates = /^\w+$/.test(path) ? resolved(path, a.src) : literals(path);
+  assert.ok(candidates.length > 0 && candidates.every((l) => samePath(l, a.path)),
+    `${a.file}: Reply<'${a.method} ${a.path}'> on ${fnName}(${method}, ${path}), which reads ${candidates.join(', ') || 'an unknown path'}`);
+  return true;
+}
+
+test('a Reply<route> on an api() or call() call types the route that call really reads', () => {
   let calls = 0;
   for (const a of ANNOTATIONS) {
-    const asserted = a.src.slice(0, a.at).endsWith(' as Promise<');
-    const rest = asserted ? a.src.slice(a.src.lastIndexOf('api(', a.at), a.at) : a.src.slice(a.at);
-    const callAt = rest.search(/\bapi\(/);
-    if (callAt < 0 || callAt > 200) continue; // a parameter or typedef, not a call site
-    calls++;
-    const [method, path] = args(balanced(rest, callAt + 3));
-    assert.equal(method, `'${a.method}'`, `${a.file}: Reply<'${a.method} ${a.path}'> on an api(${method}, …) call`);
-    const candidates = /^\w+$/.test(path) ? resolved(path, a.src) : literals(path);
-    assert.ok(candidates.length > 0 && candidates.every((l) => samePath(l, a.path)),
-      `${a.file}: Reply<'${a.method} ${a.path}'> on api(${method}, ${path}), which reads ${candidates.join(', ') || 'an unknown path'}`);
+    if (checkReplyCall(a)) calls++;
   }
-  assert.ok(calls >= 3, `only ${calls} annotated api() calls found`);
+  assert.ok(calls >= 3, `only ${calls} annotated api()/call() calls found`);
+});
+
+test('a wrong Reply<route> on a call() assertion is rejected', () => {
+  const src = "const a = (call('POST', '/api/v3/ui/invitations/preview', body) as Promise<Reply<'POST /api/v3/ui/organizations'>>);";
+  const m = /Reply<'([A-Z]+) ([^']+)'>/.exec(src);
+  assert.throws(() => checkReplyCall({ file: 'synthetic.ts', src, at: m.index, method: m[1], path: m[2] }));
 });
 
 test('the count of Untyped in the generated contract stays under its descending ceiling', () => {
