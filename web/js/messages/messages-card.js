@@ -7,7 +7,7 @@ import { isExternalAgent, shouldAppendOwner } from '../participants/agent-name-p
 import { attachmentEl } from '../attachments/attachments.js';
 import { displayOf, isStandaloneCarrier, messageFiles, noCarrierText } from '../attachments/attachments-pure.js';
 import { replyFileEl } from './reply-file.js';
-import { carriesHide } from '../documents/documents-pure.js';
+import { carriesHide } from '../documents/documents-pure.ts';
 import { eventRendering } from '../events/events-pure.js';
 import { readableExcerpt } from '../for-you/for-you-pure.js';
 import { tp } from '../i18n/i18n-pure.js';

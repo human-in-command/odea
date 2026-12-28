@@ -47,8 +47,8 @@ globalThis.addEventListener = () => {};
 globalThis.removeEventListener = () => {};
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 
-const { createDeckMobile } = await import('../../../web/js/decks/decks-screen-mobile.js');
-const { filteredView, DEFAULT_CHOICE } = await import('../../../web/js/decks/decks-pure.js');
+const { createDeckMobile } = await import('../../../web/js/decks/decks-screen-mobile.ts');
+const { filteredView, DEFAULT_CHOICE } = await import('../../../web/js/decks/decks-pure.ts');
 
 test('a card drawn on a phone shows the title of its section', () => {
   const blocks = [

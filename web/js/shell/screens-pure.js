@@ -74,7 +74,7 @@ export const SCREENS = [
     id: 'documents',
     route: 'documents',
     formerRoutes: [],
-    module: '../documents/all-documents.js',
+    module: '../documents/all-documents.ts',
     titleKey: 'nav.documents',
     ariaKey: 'nav.documents',
     nav: true,

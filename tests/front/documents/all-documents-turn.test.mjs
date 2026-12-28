@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/documents/${f}`, import.meta.url));
-const D = await import(js('all-documents-groups-pure.js'));
-const B = await import(js('all-documents-basics-pure.js'));
+const D = await import(js('all-documents-groups-pure.ts'));
+const B = await import(js('all-documents-basics-pure.ts'));
 
 const MAINTENANT = new Date('2026-12-22T10:00:00Z');
 const doc = (id, turn) => ({ id, thread_id: 1, thread_subject: 'Fil', title: `Doc ${id}`, turn, activity_at: '2026-12-22T09:00:00Z' });

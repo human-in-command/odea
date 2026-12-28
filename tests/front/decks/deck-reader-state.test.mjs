@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { adoptReadReader, answeredAt, answerIsSent, leftEmptyNote, readerGesture } from '../../../web/js/decks/decks-answer-pure.js';
-import { stackBottom } from '../../../web/js/decks/decks-review-pure.js';
+import { adoptReadReader, answeredAt, answerIsSent, leftEmptyNote, readerGesture } from '../../../web/js/decks/decks-answer-pure.ts';
+import { stackBottom } from '../../../web/js/decks/decks-review-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const reader = (state, unsent, remaining = 0) => ({ state, unsent, remaining, unread: false });

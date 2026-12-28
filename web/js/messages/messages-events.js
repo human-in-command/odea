@@ -1,9 +1,9 @@
 
 import { $$, api, clear, doSessionName, errorBox, h, timeDateWhen, when } from '../core/core.js';
 import { thumbnail } from '../attachments/attachments.js';
-import { isDeckLine } from '../decks/decks-pure.js';
+import { isDeckLine } from '../decks/decks-pure.ts';
 import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadDocSignature,
-  threadLineDocumentStatus, threadLineSign } from '../documents/documents-pure.js';
+  threadLineDocumentStatus, threadLineSign } from '../documents/documents-pure.ts';
 import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
   isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from '../events/events-pure.js';
 import { payload } from '../events/events-shared-pure.js';
@@ -167,7 +167,7 @@ function detailPanel(group, renderText) {
  */
 function deckView(m) {
   // ThreadLine and deck ThreadMessage disagree on action type (string vs number).
-  return /** @type {import('../decks/decks-merge-pure.js').ThreadMessage} */ (/** @type {unknown} */ (m));
+  return /** @type {import('../decks/decks-merge-pure.ts').ThreadMessage} */ (/** @type {unknown} */ (m));
 }
 
 /**

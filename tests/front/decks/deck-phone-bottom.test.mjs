@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { choiceStep } from '../../../web/js/decks/decks-phone-pure.js';
+import { choiceStep } from '../../../web/js/decks/decks-phone-pure.ts';
 
 test('the choices stay side by side when every name fits on one line', () => {
   assert.equal(choiceStep({ rowFits: true, stackHeight: 500, screenHeight: 844 }), 'row');

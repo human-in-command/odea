@@ -4,7 +4,7 @@ import { openDialog } from '../core/dialog.js';
 import { bindMenu, fillMenuItems } from '../core/menu.js';
 import { noCarrierText } from '../attachments/attachments-pure.js';
 import { CAUSE_MAX, eraseBody, erasePath, eraseRefusal, eraseText, erasureCause, hiddenLabel,
-  hidePath, hiderName } from '../documents/documents-pure.js';
+  hidePath, hiderName } from '../documents/documents-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { textToCopy } from '../composer/markdown-pure.js';
 import { canQuickReply } from '../composer/quote-pure.js';

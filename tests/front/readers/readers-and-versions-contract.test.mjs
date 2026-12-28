@@ -10,7 +10,7 @@ import {
 import {
   responseVersions,
   versionHasAttachment,
-} from '../../../web/js/decks/decks-pure.js';
+} from '../../../web/js/decks/decks-pure.ts';
 import { detectAttachmentReader } from '../../../web/js/readers/readers-pure.ts';
 
 test('detectAttachmentReader accepts canonical v3 name/size fields across all rich formats', () => {

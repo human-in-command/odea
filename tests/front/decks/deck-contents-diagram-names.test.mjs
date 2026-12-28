@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diagramName, diagramRanks } from '../../../web/js/decks/decks-table-pure.js';
+import { diagramName, diagramRanks } from '../../../web/js/decks/decks-table-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 setAppLanguage('fr');

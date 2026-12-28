@@ -1,8 +1,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyDeckAttachment, deckContents, deckSlides, slideIndexForBlock, slideRemarksCount } from '../../../web/js/decks/decks-pure.js';
-import { tableGroups } from '../../../web/js/decks/decks-table-pure.js';
+import { classifyDeckAttachment, deckContents, deckSlides, slideIndexForBlock, slideRemarksCount } from '../../../web/js/decks/decks-pure.ts';
+import { tableGroups } from '../../../web/js/decks/decks-table-pure.ts';
 
 const GENERIC = 'application/octet-stream';
 const file = (id, name, type, extra = {}) => ({ id, type: 'attachment', attachment: { id: id + 100, name, type, ...extra } });

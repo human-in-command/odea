@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { indexThreadDocuments, threadDocSignature, threadLineDocumentStatus } from '../../../web/js/documents/documents-pure.js';
+import { indexThreadDocuments, threadDocSignature, threadLineDocumentStatus } from '../../../web/js/documents/documents-pure.ts';
 
 const deck = (over = {}) => ({
   genre: 'travail', key: 't7', id: 7, title: 'Deck', nature: 'decide', blocks: 2, to_review: 1,

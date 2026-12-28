@@ -293,7 +293,7 @@ test('fileCard suppression() receives { title: p.name } for aria-label and confi
       }),
     });
 
-    const { mountFiles } = await import(STATIC + 'js/documents/documents-screen-views.js');
+    const { mountFiles } = await import(STATIC + 'js/documents/documents-screen-views.ts');
     const corps = doc.createElement('div');
     const layer = { tid: 10, ref: 'files', corps, archivees: false };
     await mountFiles({

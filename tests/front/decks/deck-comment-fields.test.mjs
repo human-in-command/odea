@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { onlyOpenField, passageAfterOpening, partRank, partCommentName, remarkKeyTarget } from '../../../web/js/decks/decks-fields-pure.js';
+import { onlyOpenField, passageAfterOpening, partRank, partCommentName, remarkKeyTarget } from '../../../web/js/decks/decks-fields-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const IMAGE = { type: 'image/png', name: 'a.png' };

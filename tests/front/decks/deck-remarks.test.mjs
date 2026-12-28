@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const T = await import(fileURLToPath(new URL('../../../web/js/decks/decks-pure.js', import.meta.url)));
+const T = await import(fileURLToPath(new URL('../../../web/js/decks/decks-pure.ts', import.meta.url)));
 
 test('rendered text: segments end to end, one space between touching blocks', () => {
   const m = T.segmentsText([{ t: 'Titre', jump: true }, { t: 'Un ', jump: true }, { t: 'mot', jump: false }, { t: 'a', jump: true }, { t: 'b', jump: true }]);

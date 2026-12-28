@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 const js = (nom) => fileURLToPath(new URL(`../../../web/js/${nom}`, import.meta.url));
 const P = await import(js('attachments/attachments-pure.js'));
-const T = await import(js('decks/decks-pure.js'));
-const D = await import(js('documents/documents-pure.js'));
+const T = await import(js('decks/decks-pure.ts'));
+const D = await import(js('documents/documents-pure.ts'));
 
 const MO = 1024 * 1024;
 const GEN = 'application/octet-stream';

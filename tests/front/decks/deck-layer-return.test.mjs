@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { layerKeysLive, returnAfterRead, roundChanged } from '../../../web/js/decks/decks-round-pure.js';
+import { layerKeysLive, returnAfterRead, roundChanged } from '../../../web/js/decks/decks-round-pure.ts';
 
 test('#2458: a deck read on return is mounted again only when its round moved', () => {
   assert.equal(roundChanged(3, 4), true);

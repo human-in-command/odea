@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
-import { documentVersionBadge } from '../../../web/js/decks/decks-pure.js';
+import { documentVersionBadge } from '../../../web/js/decks/decks-pure.ts';
 
 function withLang(lang, fn) {
   setAppLanguage(lang);
@@ -311,7 +311,7 @@ test('documentVersionBadge emits a single badge: Version N suppresses vN', () =>
 test('buildDocumentCard renders a single version badge when a round is present', async () => {
   const restore = installFakeDom();
   try {
-    const { buildDocumentCard } = await import('../../../web/js/documents/document-card.js');
+    const { buildDocumentCard } = await import('../../../web/js/documents/document-card.ts');
     setAppLanguage('en');
 
     const withRound = buildDocumentCard({ title: 'Spec', versionMax: 4, round: 2 });
@@ -337,9 +337,9 @@ test('buildDocumentCard renders a single version badge when a round is present',
 test('diff is hidden by default and the toggle starts off until clicked', async () => {
   const restore = installFakeDom();
   try {
-    const { createWorkState } = await import('../../../web/js/decks/decks-screen-work.js');
-    const { createDeckTop } = await import('../../../web/js/decks/decks-screen-top.js');
-    const { createDeckDraw } = await import('../../../web/js/decks/decks-screen-draw.js');
+    const { createWorkState } = await import('../../../web/js/decks/decks-screen-work.ts');
+    const { createDeckTop } = await import('../../../web/js/decks/decks-screen-top.ts');
+    const { createDeckDraw } = await import('../../../web/js/decks/decks-screen-draw.ts');
     setAppLanguage('en');
 
     const state = createWorkState();

@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 import {
   answerElsewhere, sentElsewhere, choicesElsewhere, answerCount, answerLines, emptyChoices, recommendedKey,
-} from '../../../web/js/decks/decks-answer-pure.js';
-import { isUntitledDiagram, outlineShown } from '../../../web/js/decks/decks-blocks-pure.js';
+} from '../../../web/js/decks/decks-answer-pure.ts';
+import { isUntitledDiagram, outlineShown } from '../../../web/js/decks/decks-blocks-pure.ts';
 
 const CHOICES = [{ key: 'kept', label: 'Keep it' }, { key: 'to_redo', label: 'Redo it', resume: true }];
 const panel = (id, status, extra = {}) => ({ id, type: 'text', content: 'A', status, choices: CHOICES, ...extra });
@@ -338,7 +338,7 @@ test('no outline up to 5 panels, and an untitled diagram is named', () => {
 test('"Your answers" of a read-only deck does not count the choices made in its own thread', async () => {
   const restore = installFakeDom();
   try {
-    const { answersLabelOf } = await import('../../../web/js/decks/decks-screen-answer.js');
+    const { answersLabelOf } = await import('../../../web/js/decks/decks-screen-answer.ts');
     const state = {
       doc: { id: 5, is_origin: false, origin_thread_id: 7, access_mode: 'read' },
       blocks: [panel(1, 'kept')],
@@ -352,7 +352,7 @@ test('"Your answers" of a read-only deck does not count the choices made in its 
 test('the column lists the answers, keeps the field across rereads, sends, then says the answer left', async () => {
   const restore = installFakeDom();
   try {
-    const { createDeckAnswer } = await import('../../../web/js/decks/decks-screen-answer.js');
+    const { createDeckAnswer } = await import('../../../web/js/decks/decks-screen-answer.ts');
     setAppLanguage('en');
     let draft = '';
     let sent = 0;

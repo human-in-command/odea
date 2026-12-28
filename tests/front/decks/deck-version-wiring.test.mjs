@@ -22,8 +22,8 @@ async function screen(server = {}) {
     if (at.pathname.endsWith('/documents/file')) return { body: deck.newer ? { newer: [5] } : {} };
     return { body: {} };
   });
-  const { createWorkState } = await import('../../../web/js/decks/decks-screen-work.js');
-  const { createDeckRead } = await import('../../../web/js/decks/decks-screen-read.js');
+  const { createWorkState } = await import('../../../web/js/decks/decks-screen-work.ts');
+  const { createDeckRead } = await import('../../../web/js/decks/decks-screen-read.ts');
   const state = createWorkState();
   const visits = [];
   const local = { threadState: 'open', actionsSig: '', tracking: 0, upToTargeted: 0 };
@@ -59,7 +59,7 @@ test('the version on screen stays when the next one arrives, and the reader is s
 test('"See it" lets the held version go and visits the one it shows, hiding what did not change', async () => {
   const s = await screen();
   try {
-    const { createDeckReview } = await import('../../../web/js/decks/decks-screen-review.js');
+    const { createDeckReview } = await import('../../../web/js/decks/decks-screen-review.ts');
     const tabs = el();
     const { drawRoundTabs } = createDeckReview({
       state: s.state, roundTabsEl: tabs, read: s.read, local: s.local, tid: 42, thread: null, onThread: null,
@@ -84,7 +84,7 @@ test('"See it" lets the held version go and visits the one it shows, hiding what
 test('back from a previous version returns to the current one, which is not held back', async () => {
   const s = await screen({ round: 2 });
   try {
-    const { createDeckReview } = await import('../../../web/js/decks/decks-screen-review.js');
+    const { createDeckReview } = await import('../../../web/js/decks/decks-screen-review.ts');
     const tabs = el();
     const { drawRoundTabs } = createDeckReview({
       state: s.state, roundTabsEl: tabs, read: s.read, local: s.local, tid: 42, thread: null, onThread: null,
@@ -107,7 +107,7 @@ test('back from a previous version returns to the current one, which is not held
 });
 
 async function actions(s) {
-  const { createDeckActions } = await import('../../../web/js/decks/decks-screen-actions.js');
+  const { createDeckActions } = await import('../../../web/js/decks/decks-screen-actions.ts');
   return createDeckActions({
     tid: 42, docId: 5, state: s.state, back: nothing, read: s.read, words: () => ({}), lineState: el(), setBanner: nothing,
     signalDoc: nothing, draw: nothing, drawMenu: nothing, local: s.local,
@@ -135,8 +135,8 @@ test('filing names the version on screen, and goes to the newer one, from a prev
 test('a verdict, a remark, an archive and the answer name the version on screen', async () => {
   const s = await screen();
   try {
-    const { createDeckDecide } = await import('../../../web/js/decks/decks-screen-decide.js');
-    const { createRemarkSend } = await import('../../../web/js/decks/decks-remark-send.js');
+    const { createDeckDecide } = await import('../../../web/js/decks/decks-screen-decide.ts');
+    const { createRemarkSend } = await import('../../../web/js/decks/decks-remark-send.ts');
     await s.read();
     s.deck.round = 2;
     await s.read();
@@ -158,7 +158,7 @@ test('a verdict, a remark, an archive and the answer name the version on screen'
     await exitPast();
     assert.equal(last(s, '/feedback').round, '1');
 
-    const { createDeckRemarks } = await import('../../../web/js/decks/decks-screen-remarks.js');
+    const { createDeckRemarks } = await import('../../../web/js/decks/decks-screen-remarks.ts');
     const composition = el();
     s.state.target = null;
     const { drawRemarks } = createDeckRemarks({
@@ -175,7 +175,7 @@ test('a verdict, a remark, an archive and the answer name the version on screen'
     await s.settle();
     assert.equal(s.calls.slice(sent).find((c) => c.path.endsWith('/remarks') && c.method === 'POST').round, '1');
 
-    const { createDeckKeys } = await import('../../../web/js/decks/decks-screen-keys.js');
+    const { createDeckKeys } = await import('../../../web/js/decks/decks-screen-keys.ts');
     const { announceVisit } = createDeckKeys({ state: s.state, tid: 42, docId: 5, signalDoc: nothing, drawActions: nothing, visitLine: el() });
     await announceVisit();
     assert.equal(last(s, '/visit').round, '1');

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
-  '../../../web/js/documents/documents-pure.js', import.meta.url));
+  '../../../web/js/documents/documents-pure.ts', import.meta.url));
 const D = await import(chemin);
 
 const n = (added, modified, remarks, replies) => ({ added, modified, remarks, replies });

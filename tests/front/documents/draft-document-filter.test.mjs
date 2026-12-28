@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const T = await import(fileURLToPath(new URL('../../../web/js/documents/all-documents-pure.js', import.meta.url)));
+const T = await import(fileURLToPath(new URL('../../../web/js/documents/all-documents-pure.ts', import.meta.url)));
 
 test('a first draft is a draft', () => {
   assert.equal(T.isDraftDocument({ deck_state: 'draft', round: 1 }), true);

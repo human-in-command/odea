@@ -4,15 +4,15 @@ import { tp, tn } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 import { initials } from '../core/formats-pure.js';
 import { thumbnail } from '../attachments/attachments.js';
-import { pendingRemarkCount } from '../decks/decks-round-pure.js';
-import { shownBlocks } from '../decks/decks-version-pure.js';
+import { pendingRemarkCount } from '../decks/decks-round-pure.ts';
+import { shownBlocks } from '../decks/decks-version-pure.ts';
 import { deckBlockImageIds, deckBoardCount, deckExcerpt, deckImageMarks, deckKindKey, deckPanels, deckPreviewIds, deckRichPanels, deckSignature, thumbWindow } from './for-you-deck-pure.js';
 import { readableExcerpt } from './for-you-pure.js';
 import { forYouCorner, threadBut } from './for-you-shared.js';
 
 /** @typedef {import('./for-you-deck-pure.js').DeckEntry} DeckEntry */
 /** @typedef {import('./for-you-deck-pure.js').Deck} Deck */
-/** @typedef {import('../decks/decks-blocks-pure.js').DeckBlock} DeckBlock */
+/** @typedef {import('../decks/decks-blocks-pure.ts').DeckBlock} DeckBlock */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UIDeckDetailResponse} DeckDetail */
 
 /**

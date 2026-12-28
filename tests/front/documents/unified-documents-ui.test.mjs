@@ -30,10 +30,10 @@ import {
   docExcerpt,
   matchesContentType,
   filterBy,
-} from '../../../web/js/documents/all-documents-pure.js';
+} from '../../../web/js/documents/all-documents-pure.ts';
 import {
   isDeckLine,
-} from '../../../web/js/decks/decks-pure.js';
+} from '../../../web/js/decks/decks-pure.ts';
 
 const HUMAN = { handle: 'operator@odea', agent_type: 'human' };
 const AGENT = { handle: 'worker-claude@host', agent_type: 'agent' };
@@ -304,7 +304,7 @@ test('document preview helpers extract preview_attachment_ids, excerpt, and filt
 });
 
 test('global Documents view renders unified document-card and omits obsolete shape filter', async () => {
-  const allDocsPure = await import('../../../web/js/documents/all-documents-pure.js');
+  const allDocsPure = await import('../../../web/js/documents/all-documents-pure.ts');
   assert.equal('SHAPES' in allDocsPure, false);
   assert.equal('forme' in allDocsPure.viewState({ forme: 'assemblage' }), false);
 
@@ -410,7 +410,7 @@ test('global Documents view renders unified document-card and omits obsolete sha
   globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
   try {
-    const { mount } = await import('../../../web/js/documents/all-documents.js');
+    const { mount } = await import('../../../web/js/documents/all-documents.ts');
     const root = makeEl('div');
     const ctrl = mount(root, {
       read: async () => ({

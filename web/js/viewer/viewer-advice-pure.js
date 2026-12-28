@@ -1,6 +1,6 @@
 // @ts-check
 
-import { cardTitle, headerBody, isContent } from '../decks/decks-blocks-pure.js';
+import { cardTitle, headerBody, isContent } from '../decks/decks-blocks-pure.ts';
 
 /**
  * @typedef {{ id?: string | number, panel?: number | null, type?: string, archived?: boolean,

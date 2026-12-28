@@ -11,8 +11,8 @@ import {
   threadBannerState,
   blockCommentButtonState,
   verdictButtonTitle,
-} from '../../../web/js/decks/decks-pure.js';
-import { answerLabels } from '../../../web/js/decks/decks-answer-pure.js';
+} from '../../../web/js/decks/decks-pure.ts';
+import { answerLabels } from '../../../web/js/decks/decks-answer-pure.ts';
 import { installFakeDom } from './fake-dom.mjs';
 
 function withLang(lang, fn) {
@@ -198,13 +198,13 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
   });
 
   try {
-    const { createWorkGuards } = await import('../../../web/js/decks/decks-screen-work.js');
-    const { createDeckRead } = await import('../../../web/js/decks/decks-screen-read.js');
-    const { createDeckReview } = await import('../../../web/js/decks/decks-screen-review.js');
-    const { createDeckAnswer } = await import('../../../web/js/decks/decks-screen-answer.js');
-    const { createDeckCard } = await import('../../../web/js/decks/decks-screen-card.js');
-    const { createDeckBlockModal } = await import('../../../web/js/decks/decks-screen-block-modal.js');
-    const { updateLayerDocument } = await import('../../../web/js/documents/documents-screen.js');
+    const { createWorkGuards } = await import('../../../web/js/decks/decks-screen-work.ts');
+    const { createDeckRead } = await import('../../../web/js/decks/decks-screen-read.ts');
+    const { createDeckReview } = await import('../../../web/js/decks/decks-screen-review.ts');
+    const { createDeckAnswer } = await import('../../../web/js/decks/decks-screen-answer.ts');
+    const { createDeckCard } = await import('../../../web/js/decks/decks-screen-card.ts');
+    const { createDeckBlockModal } = await import('../../../web/js/decks/decks-screen-block-modal.ts');
+    const { updateLayerDocument } = await import('../../../web/js/documents/documents-screen.ts');
     setAppLanguage('en');
 
     const blockChoicesList = [

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 let T;
-try { T = await import(js('decks/decks-pure.js')); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+try { T = await import(js('decks/decks-pure.ts')); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {

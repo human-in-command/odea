@@ -5,10 +5,10 @@ import { asksHuman, deckBoardCount, deckEntries, deckPreviewIds, deckKindKey, de
   plainDecks } from '../../../web/js/for-you/for-you-deck-pure.js';
 import { stackOrder } from '../../../web/js/for-you/for-you-pure.js';
 import { forYouParts } from '../../../web/js/for-you/for-you-sections-pure.js';
-import { sendDeckAnswer } from '../../../web/js/decks/decks-answer-pure.js';
-import { drafts } from '../../../web/js/decks/decks-review-pure.js';
+import { sendDeckAnswer } from '../../../web/js/decks/decks-answer-pure.ts';
+import { drafts } from '../../../web/js/decks/decks-review-pure.ts';
 import { classifyEvent } from '../../../web/js/events/events-pure.js';
-import { indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents/documents-pure.js';
+import { indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents/documents-pure.ts';
 
 const deck = (id, over = {}) => ({ id, thread_id: 1, thread_subject: 'subject', title: `deck ${id}`,
   question: 'Which layout?', reader: { state: 'to_answer', remaining: 1, unread: false }, nature: 'decide', decisions: 1, round: 1, author: 'writer',

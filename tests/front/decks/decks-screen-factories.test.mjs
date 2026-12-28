@@ -17,14 +17,14 @@ const topLevelCommaSplit = (text) => {
 const keyOf = (part) => part.replace(/\/\/[^\n]*/g, '').trim().match(/^[A-Za-z_$][\w$]*/)?.[0];
 const names = (text) => topLevelCommaSplit(text.replace(/\/\/[^\n]*/g, '')).map(keyOf).filter(Boolean);
 
-const screen = moduleSource('decks-screen.js');
-const factories = DECK_SCREEN_MODULES.filter((m) => m !== 'decks-screen.js')
+const screen = moduleSource('decks-screen.ts');
+const factories = DECK_SCREEN_MODULES.filter((m) => m !== 'decks-screen.ts')
   .map((m) => ({ file: m, src: moduleSource(m) }))
-  .flatMap(({ file, src }) => [...src.matchAll(/export function (create\w+)\(\{([^}]*)\}\)\s*\{/g)]
+  .flatMap(({ file, src }) => [...src.matchAll(/export function (create\w+)\(\{([^}]*)\}(?::\s*[\w.]+)?\)(?::[^\n]*)?\s*\{/g)]
     .map((m) => ({ file, src, name: m[1], params: names(m[2]) })));
 
 test('every cut module of the deck screen exports a factory', () => {
-  for (const m of DECK_SCREEN_MODULES.filter((x) => x !== 'decks-screen.js')) {
+  for (const m of DECK_SCREEN_MODULES.filter((x) => x !== 'decks-screen.ts')) {
     assert.ok(factories.some((f) => f.file === m), `${m} exports a createX factory`);
   }
 });
@@ -32,7 +32,7 @@ test('every cut module of the deck screen exports a factory', () => {
 for (const f of factories) {
   test(`${f.name}: called once with all its dependencies, destructures only what it returns`, () => {
     const at = screen.indexOf(`} = ${f.name}({`);
-    assert.ok(at > 0, `${f.name} is called in decks-screen.js`);
+    assert.ok(at > 0, `${f.name} is called in decks-screen.ts`);
     assert.equal(screen.split(`} = ${f.name}({`).length, 2, `${f.name} is called once`);
     const open = screen.lastIndexOf('const {', at);
     const end = screen.indexOf('\n  });', at);

@@ -54,8 +54,8 @@ globalThis.addEventListener = () => {};
 globalThis.removeEventListener = () => {};
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 
-const { createDeckMobile } = await import('../../../web/js/decks/decks-screen-mobile.js');
-const { filteredView, DEFAULT_CHOICE } = await import('../../../web/js/decks/decks-pure.js');
+const { createDeckMobile } = await import('../../../web/js/decks/decks-screen-mobile.ts');
+const { filteredView, DEFAULT_CHOICE } = await import('../../../web/js/decks/decks-pure.ts');
 
 function findByClass(node, name) {
   if (String(node.className || node.attributes.class || '').split(' ').includes(name)) return node;

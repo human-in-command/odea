@@ -33,7 +33,7 @@ test('startWorkSession demonter() pauses audio and video elements in hostName', 
     },
     remove() {},
   };
-  const { startWorkSession } = await import('../../../web/js/decks/decks-screen-work.js');
+  const { startWorkSession } = await import('../../../web/js/decks/decks-screen-work.ts');
   const session = startWorkSession(
     /** @type {any} */ (hostName),
     /** @type {any} */ ({ unmounted: false, doc: null }),

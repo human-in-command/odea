@@ -17,7 +17,7 @@ import { refreshForYou } from './for-you/for-you.js';
 import { armNotification } from './for-you/for-you-alerts.js';
 import { openThread } from './threads/thread-list.js';
 import { followThread, setHuman } from './threads/thread.js';
-import { refFromPath } from './documents/documents-screen-pure.js';
+import { refFromPath } from './documents/documents-screen-pure.ts';
 import { refreshPlans, startPlans } from './plans/plans.js';
 import { followRevisionActivity, startActivity } from './activity/activity.ts';
 import { startSuccessorAuto } from './sessions/auto-handoff.js';

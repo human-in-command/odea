@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { focusOfChosenPanel } from '../../../web/js/decks/decks-fields-pure.js';
+import { focusOfChosenPanel } from '../../../web/js/decks/decks-fields-pure.ts';
 
 test('on a computer, J or K puts the focus on the card of the chosen panel', () => {
   assert.deepEqual(focusOfChosenPanel('bureau', 12), { f: 'c12' });

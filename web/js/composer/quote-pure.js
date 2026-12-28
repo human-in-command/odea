@@ -1,6 +1,6 @@
 // @ts-check
 
-// Match the 1,000-char cap of document remarks (web/js/decks/decks-pure.js shorten).
+// Match the 1,000-char cap of document remarks (web/js/decks/decks-pure.ts shorten).
 export const CITATION_MAX = 1000;
 export const CUT = ' […] ';
 const BOUT = 450;

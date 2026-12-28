@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { watchedDrafts } from '../../../web/js/decks/decks-review-pure.js';
+import { watchedDrafts } from '../../../web/js/decks/decks-review-pure.ts';
 
 function store() {
   const blocks = new Map();

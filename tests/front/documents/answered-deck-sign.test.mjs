@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { documentSign } from '../../../web/js/documents/documents-names-pure.js';
-import { classifyCard, indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents/documents-thread-pure.js';
+import { documentSign } from '../../../web/js/documents/documents-names-pure.ts';
+import { classifyCard, indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents/documents-thread-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const filed = { state: 'filed', comment: 'read' };
