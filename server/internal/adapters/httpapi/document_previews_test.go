@@ -516,7 +516,7 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 		if _, ok := found["preview_attachment_ids"].([]any); !ok {
 			t.Fatalf("GET %s: preview_attachment_ids is not an array: %#v", path, found["preview_attachment_ids"])
 		}
-		wantExcerpt := "Summary Unified document previews with clean excerpts."
+		wantExcerpt := "Summary · Unified document previews with clean excerpts."
 		if gotExcerpt, _ := found["excerpt"].(string); gotExcerpt != wantExcerpt {
 			t.Fatalf("GET %s: excerpt = %q, want %q", path, gotExcerpt, wantExcerpt)
 		}
