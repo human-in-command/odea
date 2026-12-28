@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"time"
@@ -30,39 +29,43 @@ type ContentBridge interface {
 	DeckReadings(ctx context.Context, inputs []domain.DeckReadingInput, read map[int64]domain.Deck, now time.Time) (map[int64]domain.DeckReading, error)
 }
 
-// FileDeckSystemMessage holds a pre-built review-exit system message payload.
-type FileDeckSystemMessage struct {
-	EarlierOnly   bool
-	Thread        domain.ThreadSummary
-	CausedByAgent int64
-	Content       string
-	EventData     json.RawMessage
+// FilingDeck describes one deck to file inside ContentActionsBridge.FileDocuments.
+type FilingDeck struct {
+	DeckID       int64
+	ThreadID     int64
+	AlreadyFiled bool
+	Audience     string
+	ThreadState  string
+	Archived     bool
+	State        string
+	Round        int
 }
 
-// FileDocumentItem describes one deck to file inside ContentActionsBridge.FileUIDocuments.
-type FileDocumentItem struct {
-	Version            int
-	DeckID             int64
-	ThreadID           int64
-	AlreadyFiled       bool
-	NotifyImmediate    bool
-	RecordNotification bool
-	SystemMessage      *FileDeckSystemMessage
+// FilingHooks is what filing needs from the handler: who files, which thread,
+// and the wakeups to send once the decks are filed.
+type FilingHooks struct {
+	LookupActor    func(ctx context.Context, actor domain.Actor) (int64, *int64, string, error)
+	LoadThread     func(ctx context.Context, actor domain.Actor, threadID int64, requireOpen bool) (domain.ThreadSummary, error)
+	PublishMessage func(ctx context.Context, threadID, messageID int64)
+	WakeHibernated func(ctx context.Context, threadID int64)
 }
 
-// FileDocumentNotification records a post-commit wakeup/end-of-review target.
-type FileDocumentNotification struct {
-	ThreadID int64
-	DeckID   int64
-	MsgID    int64
+// FilingRequest files decks for the operator. Named is the version they had on
+// screen, when one deck is filed.
+type FilingRequest struct {
+	Actor domain.Actor
+	Now   time.Time
+	Decks []FilingDeck
+	Named *int
+	Hooks FilingHooks
 }
 
-// FileDocumentsResult reports which decks were filed, already filed, and notified.
+// FileDocumentsResult reports which decks were filed, already filed, and who was told.
 type FileDocumentsResult struct {
-	Filed         []int64
-	Already       []int64
-	Newer         []int64
-	Notifications []FileDocumentNotification
+	Filed   []int64
+	Already []int64
+	Newer   []int64
+	Woken   []string
 }
 
 // TakeOutDocumentItem describes one deck to unfile or reset to new.
@@ -84,14 +87,8 @@ type ContentActionsBridge interface {
 	CollectThreadWakeupChannels(ctx context.Context, threadID int64) []string
 	IsDeckVisibleInThread(ctx context.Context, userID, documentID, threadID int64) (bool, error)
 	RecordUIDeckVisit(ctx context.Context, userID, documentID int64, hasNews bool, round *int, now time.Time) (bool, error)
-	GetDeck(ctx context.Context, actor domain.Actor, threadID, deckID int64, archived bool) (domain.Deck, error)
-	LoadOperatorHumanAgentIDs(ctx context.Context, userID, primaryAgentID int64) []int64
-	DeckOnScreen(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, named *int) (domain.Deck, error)
-	DeckExit(ctx context.Context, actor domain.Actor, deck domain.Deck, threadID int64, humanIDs []int64) ([]domain.BlockRemark, bool, error)
-	BuildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool)
-	FileUIDocuments(ctx context.Context, userID int64, now time.Time, items []FileDocumentItem) (FileDocumentsResult, error)
+	FileDocuments(ctx context.Context, in FilingRequest) (FileDocumentsResult, error)
 	TakeOutUIDocuments(ctx context.Context, userID int64, now time.Time, resetToNew bool, items []TakeOutDocumentItem) (TakeOutDocumentsResult, error)
-	WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64, filed *domain.Deck) ([]string, error)
 }
 
 // ThreadMeta summarizes thread visibility metadata returned by messaging.

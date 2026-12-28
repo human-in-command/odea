@@ -3,6 +3,7 @@ package orchestration
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 
@@ -10,9 +11,14 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UpsertConnectorInstallations persists machine tool installations with SemVer
-// compatibility evaluation and optional tool account binding.
-func (s *Service) UpsertConnectorInstallations(ctx context.Context, actor domain.Actor, items []InstallationItemInput) ([]domain.Installation, error) {
+// A nil System keeps the stored one.
+type MachineDeclaration struct {
+	Capabilities []byte
+	System       []byte
+}
+
+// DeclareInstallations stores the tools and the machine's own declaration in one transaction.
+func (s *Service) DeclareInstallations(ctx context.Context, actor domain.Actor, items []InstallationItemInput, machine *MachineDeclaration) ([]domain.Installation, error) {
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return nil, domain.Forbidden(
 			apiv3.CodeConnectorOnly,
@@ -21,17 +27,21 @@ func (s *Service) UpsertConnectorInstallations(ctx context.Context, actor domain
 		)
 	}
 	now := s.clock.Now().UTC()
-	return s.upsertConnectorInstallationsTx(ctx, actor, items, now)
-}
-
-func (s *Service) upsertConnectorInstallationsTx(ctx context.Context, actor domain.Actor, items []InstallationItemInput, now time.Time) ([]domain.Installation, error) {
-	out := make([]domain.Installation, 0, len(items))
+	var out []domain.Installation
 	var configChanged bool
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		saved, changed, txErr := s.upsertConnectorInstallationsInTx(txCtx, actor, items, now)
-		out = saved
-		configChanged = changed
-		return txErr
+		saved, changed, err := s.upsertConnectorInstallationsInTx(txCtx, actor, items, now)
+		if err != nil {
+			return err
+		}
+		out, configChanged = saved, changed
+		if machine == nil {
+			return nil
+		}
+		if err := s.stores.Routing.UpdateMachineDeclaration(txCtx, actor.MachineID, machine.Capabilities, machine.System); err != nil {
+			return fmt.Errorf("store declaration of machine %d: %w", actor.MachineID, err)
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err

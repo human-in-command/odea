@@ -140,7 +140,7 @@ func TestDocumentLifecycleRoutesEnforceCanEditDeck(t *testing.T) {
 			ThreadMessages: stubDocLifecycleMsgsRepo{},
 			Documents:      docsRepo,
 			DeckMetadata:   stubDocLifecycleDeckMetaRepo{},
-		}, nil, nil, domain.SecretKeyRing{})
+		}, nil, ports.NewFakeClock(time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)), domain.SecretKeyRing{})
 
 		mux := http.NewServeMux()
 		Register(mux, Deps{

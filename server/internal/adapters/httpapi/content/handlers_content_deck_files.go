@@ -42,6 +42,10 @@ func (h *Handler) loadDeckForFileDeposit(ctx context.Context, actor domain.Actor
 	return th, deck, nil
 }
 
+func (h *Handler) publishSystemLine(ctx context.Context, threadID, messageID int64) {
+	h.deps.PublishThreadMessageWakeup(ctx, threadID, messageID, domain.MessageKindSystem)
+}
+
 func (h *Handler) handleDepositDeckFile(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	if h.deps.Content == nil {
@@ -81,45 +85,35 @@ func (h *Handler) handleDepositDeckFile(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	uploadIn.SkipCarrierMessage = true
 	defer uploadIn.Close()
-	att, err := h.deps.Content.UploadAttachment(r.Context(), actor, threadID, uploadIn)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
 	caption, err := queryDeckFileCaption(r)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
 
-	placed, err := h.deps.Content.DepositDeckFile(r.Context(), contentapp.DepositDeckFileInput{
-		Actor:         actor,
-		Thread:        th,
-		ThreadID:      threadID,
-		Deck:          deck,
-		AgentID:       actorAgentID,
-		SessionID:     actorSessionID,
-		WhoName:       whoName,
-		AttachmentID:  att.ID,
-		Choices:       req.choices,
-		StoredChoices: req.storedChoices,
-		After:         req.after,
-		Beside:        req.beside,
-		PanelID:       req.panelID,
-		Caption:       caption,
+	placed, err := h.deps.Content.AddDeckFile(r.Context(), contentapp.AddDeckFileInput{
+		Upload:  uploadIn,
+		Publish: h.publishSystemLine,
+		Place: contentapp.DepositDeckFileInput{
+			Actor:         actor,
+			Thread:        th,
+			ThreadID:      threadID,
+			Deck:          deck,
+			AgentID:       actorAgentID,
+			SessionID:     actorSessionID,
+			WhoName:       whoName,
+			Choices:       req.choices,
+			StoredChoices: req.storedChoices,
+			After:         req.after,
+			Beside:        req.beside,
+			PanelID:       req.panelID,
+			Caption:       caption,
+		},
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
-	}
-	if err := h.deps.Content.RefreshDeckNature(r.Context(), deck.ID); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	if placed.MsgID > 0 {
-		h.deps.PublishThreadMessageWakeup(r.Context(), threadID, placed.MsgID, domain.MessageKindSystem)
 	}
 
 	blkJSON, err := h.loadBlockJSON(r.Context(), actor, threadID, placed.BlockID)

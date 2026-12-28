@@ -45,33 +45,49 @@ func (in UploadAttachmentInput) Close() {
 // UploadAttachment stores binary content in ObjectStore outside any DB
 // transaction, then persists metadata in PostgreSQL.
 func (s *Service) UploadAttachment(ctx context.Context, actor domain.Actor, threadID int64, in UploadAttachmentInput) (domain.Attachment, error) {
+	thread, draft, err := s.storeUpload(ctx, actor, threadID, in)
+	if err != nil {
+		return domain.Attachment{}, err
+	}
+	att, err := s.recordAttachment(ctx, thread, draft, in.SkipCarrierMessage)
+	if err != nil {
+		// Best-effort cleanup of orphaned S3 object on DB failure.
+		_ = s.objects.Delete(ctx, draft.ObjectKey)
+		return domain.Attachment{}, err
+	}
+	return att, nil
+}
+
+func (s *Service) storeUpload(ctx context.Context, actor domain.Actor, threadID int64, upload UploadAttachmentInput) (domain.ThreadSummary, domain.Attachment, error) {
+	none := func(err error) (domain.ThreadSummary, domain.Attachment, error) {
+		return domain.ThreadSummary{}, domain.Attachment{}, err
+	}
 	if s.objects == nil {
-		return domain.Attachment{}, fmt.Errorf("object store is not configured")
+		return none(fmt.Errorf("object store is not configured"))
 	}
 	thread, agentID, sessionID, err := s.requireThreadWriter(ctx, actor, threadID)
 	if err != nil {
-		return domain.Attachment{}, err
+		return none(err)
 	}
-	payload, err := readUploadPayload(in)
+	payload, err := readUploadPayload(upload)
 	if err != nil {
-		return domain.Attachment{}, err
+		return none(err)
 	}
-	name, ref := domain.ValidateAttachmentName(in.Name)
+	name, ref := domain.ValidateAttachmentName(upload.Name)
 	if ref != nil {
-		return domain.Attachment{}, ref
+		return none(ref)
 	}
 	// Never trust client-supplied Content-Type: detect strictly from magic bytes / UTF-8 text.
 	contentType := domain.DetectAttachmentContentType(payload.header)
 	objectKey, err := newAttachmentObjectKey(threadID, name)
 	if err != nil {
-		return domain.Attachment{}, err
+		return none(err)
 	}
 	meta, err := s.storeAttachmentObject(ctx, threadID, objectKey, contentType, payload)
 	if err != nil {
-		return domain.Attachment{}, err
+		return none(err)
 	}
-
-	att, err := s.recordAttachment(ctx, thread, domain.Attachment{
+	return thread, domain.Attachment{
 		ThreadID:       threadID,
 		Name:           name,
 		ContentType:    contentType,
@@ -80,13 +96,7 @@ func (s *Service) UploadAttachment(ctx context.Context, actor domain.Actor, thre
 		ObjectKey:      meta.Key,
 		CreatedBy:      agentID,
 		CreatedSession: sessionID,
-	}, in.SkipCarrierMessage)
-	if err != nil {
-		// Best-effort cleanup of orphaned S3 object on DB failure.
-		_ = s.objects.Delete(ctx, objectKey)
-		return domain.Attachment{}, err
-	}
-	return att, nil
+	}, nil
 }
 
 // uploadPayload is an upload once its first bytes are known.

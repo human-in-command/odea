@@ -233,6 +233,9 @@ func (r *UIRepo) MarkAttachmentErasedTx(ctx context.Context, p uiports.MarkAttac
 				return fmt.Errorf("erase carrier message %d: %w", *p.MessageID, err)
 			}
 		}
+		if p.BeforeCommit != nil {
+			return p.BeforeCommit(txCtx)
+		}
 		return nil
 	})
 }

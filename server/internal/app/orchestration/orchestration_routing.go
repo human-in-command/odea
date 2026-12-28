@@ -17,10 +17,6 @@ func (s *Service) ListSessionPathCandidates(ctx context.Context, ownerUserID int
 	return s.stores.Routing.ListSessionPathCandidates(ctx, ownerUserID, code, handle)
 }
 
-func (s *Service) UpdateMachineDeclaration(ctx context.Context, machineID int64, capabilities, system []byte) error {
-	return s.stores.Routing.UpdateMachineDeclaration(ctx, machineID, capabilities, system)
-}
-
 // ThreadSubject returns the subject of a thread, empty when it cannot be read.
 func (s *Service) ThreadSubject(ctx context.Context, threadID int64) string {
 	subject, err := s.stores.Routing.GetThreadSubject(ctx, threadID)

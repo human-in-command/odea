@@ -74,7 +74,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	}
 
 	// 1. Upsert installations with SemVer compatibility columns.
-	insts, err := orchSvc.UpsertConnectorInstallations(ctx, machineActor, []orchestrationapp.InstallationItemInput{
+	insts, err := orchSvc.DeclareInstallations(ctx, machineActor, []orchestrationapp.InstallationItemInput{
 		{
 			Tool:             "gemini",
 			Version:          "1.4.2",
@@ -99,9 +99,9 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 			TestedMinVersion: "1.0.0",
 			TestedMaxVersion: "2.0.0",
 		},
-	})
+	}, nil)
 	if err != nil {
-		t.Fatalf("UpsertConnectorInstallations: %v", err)
+		t.Fatalf("DeclareInstallations: %v", err)
 	}
 	if len(insts) != 3 {
 		t.Fatalf("got %d installations, want 3", len(insts))

@@ -251,6 +251,37 @@ type connectorInstallationsBody struct {
 	Tools                  []rawInstallation          `json:"tools" api:"hidden"`
 }
 
+// machineDeclaration is nil when the body says nothing about the machine itself.
+func machineDeclaration(body connectorInstallationsBody, localAllowedGlobalMCPs *[]string, now time.Time) *orchestrationapp.MachineDeclaration {
+	hasContract := len(body.Contract) > 0 && string(body.Contract) != "null"
+	if !hasContract && len(body.Connector) == 0 && len(body.Machine) == 0 && len(body.Roots) == 0 &&
+		len(body.Inventory) == 0 && len(body.System) == 0 && localAllowedGlobalMCPs == nil && body.Scopes == nil {
+		return nil
+	}
+	var contractRaw json.RawMessage
+	if hasContract {
+		contractRaw = body.Contract
+	}
+	machCaps := machineDeclarationCaps{
+		DeclaredAt:             now.UTC().Format(time.RFC3339Nano),
+		Contract:               contractRaw,
+		Connector:              body.Connector,
+		Roots:                  body.Roots,
+		Inventory:              body.Inventory,
+		LocalAllowedGlobalMCPs: localAllowedGlobalMCPs,
+		Scopes:                 domain.NormalizeMachineScopes(body.Scopes),
+	}
+	mergeMachineDeclarationCaps(&machCaps, body.Machine)
+	capsBytes, _ := json.Marshal(machCaps)
+	var sysBytes []byte
+	if len(body.System) > 0 {
+		if b, err := json.Marshal(body.System); err == nil {
+			sysBytes = b
+		}
+	}
+	return &orchestrationapp.MachineDeclaration{Capabilities: capsBytes, System: sysBytes}
+}
+
 func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	var body connectorInstallationsBody
@@ -308,39 +339,14 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 			CompatStatus:     it.CompatStatus,
 		})
 	}
-	saved, err := h.deps.Orchestration.UpsertConnectorInstallations(r.Context(), actor, items)
+	var machine *orchestrationapp.MachineDeclaration
+	if h.deps.DBReady && actor.MachineID > 0 {
+		machine = machineDeclaration(body, localAllowedGlobalMCPs, h.deps.Clock.Now())
+	}
+	saved, err := h.deps.Orchestration.DeclareInstallations(r.Context(), actor, items, machine)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
-	}
-
-	// Persist machine-level declaration metadata (connector, capabilities, roots, inventory, system).
-	hasContract := len(body.Contract) > 0 && string(body.Contract) != "null"
-	if h.deps.DBReady && actor.MachineID > 0 &&
-		(hasContract || len(body.Connector) > 0 || len(body.Machine) > 0 || len(body.Roots) > 0 || len(body.Inventory) > 0 || len(body.System) > 0 || localAllowedGlobalMCPs != nil || body.Scopes != nil) {
-		nowStr := h.deps.Clock.Now().UTC().Format(time.RFC3339Nano)
-		var contractRaw json.RawMessage
-		if hasContract {
-			contractRaw = body.Contract
-		}
-		machCaps := machineDeclarationCaps{
-			DeclaredAt:             nowStr,
-			Contract:               contractRaw,
-			Connector:              body.Connector,
-			Roots:                  body.Roots,
-			Inventory:              body.Inventory,
-			LocalAllowedGlobalMCPs: localAllowedGlobalMCPs,
-			Scopes:                 domain.NormalizeMachineScopes(body.Scopes),
-		}
-		mergeMachineDeclarationCaps(&machCaps, body.Machine)
-		capsBytes, _ := json.Marshal(machCaps)
-		var sysBytes []byte
-		if len(body.System) > 0 {
-			if b, err := json.Marshal(body.System); err == nil {
-				sysBytes = b
-			}
-		}
-		_ = h.deps.Orchestration.UpdateMachineDeclaration(r.Context(), actor.MachineID, capsBytes, sysBytes)
 	}
 	out := make([]apiv3.Installation, 0, len(saved))
 	for _, inst := range saved {

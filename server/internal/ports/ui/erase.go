@@ -46,6 +46,7 @@ type MarkAttachmentErasedParams struct {
 	Signer       string
 	Reason       string
 	Now          time.Time
+	BeforeCommit func(ctx context.Context) error
 }
 
 // EraseMessageParams carries the inputs to permanently erase a thread message.

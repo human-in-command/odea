@@ -110,67 +110,26 @@ func (a uiContentAdapter) RecordUIDeckVisit(ctx context.Context, userID, documen
 	return a.svc.RecordUIDeckVisit(ctx, userID, documentID, hasNews, round, now)
 }
 
-func (a uiContentAdapter) GetDeck(ctx context.Context, actor domain.Actor, threadID, deckID int64, archived bool) (domain.Deck, error) {
-	return a.svc.GetDeck(ctx, actor, threadID, deckID, archived)
-}
-
-func (a uiContentAdapter) LoadOperatorHumanAgentIDs(ctx context.Context, userID, primaryAgentID int64) []int64 {
-	return contenthttp.LoadOperatorHumanAgentIDs(ctx, a.svc, userID, primaryAgentID)
-}
-
-func (a uiContentAdapter) DeckExit(ctx context.Context, actor domain.Actor, deck domain.Deck, threadID int64, humanIDs []int64) ([]domain.BlockRemark, bool, error) {
-	return a.svc.DeckExit(ctx, actor, deck, threadID, humanIDs)
-}
-
-func (a uiContentAdapter) BuildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool) {
-	return contenthttp.BuildDeckReviewExitMessage(threadID, deck, whoName, remarks)
-}
-
-func (a uiContentAdapter) FileUIDocuments(ctx context.Context, userID int64, now time.Time, items []uihttp.FileDocumentItem) (uihttp.FileDocumentsResult, error) {
-	inItems := make([]contentapp.UIFileDocumentItem, len(items))
-	for i, it := range items {
-		var sysMsg *contentapp.UIDeckSystemMessage
-		if it.SystemMessage != nil {
-			sysMsg = &contentapp.UIDeckSystemMessage{
-				Thread:        it.SystemMessage.Thread,
-				CausedByAgent: it.SystemMessage.CausedByAgent,
-				Content:       it.SystemMessage.Content,
-				EventData:     it.SystemMessage.EventData,
-				EarlierOnly:   it.SystemMessage.EarlierOnly,
-			}
-		}
-		inItems[i] = contentapp.UIFileDocumentItem{
-			DeckID:             it.DeckID,
-			ThreadID:           it.ThreadID,
-			AlreadyFiled:       it.AlreadyFiled,
-			Version:            it.Version,
-			NotifyImmediate:    it.NotifyImmediate,
-			RecordNotification: it.RecordNotification,
-			SystemMessage:      sysMsg,
-		}
+func (a uiContentAdapter) FileDocuments(ctx context.Context, request uihttp.FilingRequest) (uihttp.FileDocumentsResult, error) {
+	decks := make([]contentapp.FilingDeck, len(request.Decks))
+	for i, d := range request.Decks {
+		decks[i] = contentapp.FilingDeck(d)
 	}
-	res, err := a.svc.FileUIDocuments(ctx, contentapp.FileUIDocumentsInput{
-		UserID: userID,
-		Now:    now,
-		Items:  inItems,
+	res, woken, err := a.svc.FileDocuments(ctx, contentapp.FileDocumentsInput{
+		Actor:            request.Actor,
+		Now:              request.Now,
+		Decks:            decks,
+		Named:            request.Named,
+		LookupActor:      request.Hooks.LookupActor,
+		LoadThread:       request.Hooks.LoadThread,
+		BuildExitMessage: contenthttp.BuildDeckReviewExitMessage,
+		PublishMessage:   request.Hooks.PublishMessage,
+		WakeHibernated:   request.Hooks.WakeHibernated,
 	})
 	if err != nil {
 		return uihttp.FileDocumentsResult{}, err
 	}
-	notifs := make([]uihttp.FileDocumentNotification, len(res.Notifications))
-	for i, n := range res.Notifications {
-		notifs[i] = uihttp.FileDocumentNotification{
-			ThreadID: n.ThreadID,
-			DeckID:   n.DeckID,
-			MsgID:    n.MsgID,
-		}
-	}
-	return uihttp.FileDocumentsResult{
-		Filed:         res.Filed,
-		Already:       res.Already,
-		Newer:         res.Newer,
-		Notifications: notifs,
-	}, nil
+	return uihttp.FileDocumentsResult{Filed: res.Filed, Already: res.Already, Newer: res.Newer, Woken: woken}, nil
 }
 
 func (a uiContentAdapter) TakeOutUIDocuments(ctx context.Context, userID int64, now time.Time, resetToNew bool, items []uihttp.TakeOutDocumentItem) (uihttp.TakeOutDocumentsResult, error) {
@@ -194,10 +153,6 @@ func (a uiContentAdapter) TakeOutUIDocuments(ctx context.Context, userID int64, 
 		Done:    res.Done,
 		Already: res.Already,
 	}, nil
-}
-
-func (a uiContentAdapter) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64, filed *domain.Deck) ([]string, error) {
-	return a.svc.WarnDeckEnd(ctx, actor, threadID, deckID, filed)
 }
 
 func (rt *Router) wireUIAuthDeps(d *uihttp.Deps) {
@@ -427,10 +382,6 @@ func toHTTPXPlanTokenTotals(raw []sessionports.ToolTokenTotal) []httpx.PlanToken
 		out = append(out, httpx.PlanTokenTotal{Tool: total.Tool, Points: points})
 	}
 	return out
-}
-
-func (a uiContentAdapter) DeckOnScreen(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, named *int) (domain.Deck, error) {
-	return a.svc.DeckOnScreen(ctx, actor, threadID, deck, named)
 }
 
 func (a uiContentAdapter) VersionsReadUnderADraft(ctx context.Context, decks []domain.Deck) (map[int64]domain.Deck, error) {

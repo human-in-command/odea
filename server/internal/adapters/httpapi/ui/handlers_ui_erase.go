@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"fmt"
+	"context"
 	"net/http"
 	"time"
 
@@ -118,37 +118,25 @@ func (h *Handler) handleUIEraseAttachment(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	prep, err := h.deps.UI.PrepareAttachmentErase(r.Context(), actor, th, attID, rawReason)
+	var removeBlob func(context.Context, string) error
+	if h.deps.ContentActions != nil {
+		removeBlob = h.deps.ContentActions.DeleteObject
+	}
+	res, err := h.deps.UI.EraseAttachment(r.Context(), actor, th, attID, rawReason, removeBlob)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-
-	// Remove the stored blob before mutating database state so a storage
-	// failure never leaves an orphan blob behind.
-	fileRemoved := false
-	if prep.ObjectKey != "" && h.deps.ContentActions != nil {
-		if err := h.deps.ContentActions.DeleteObject(r.Context(), prep.ObjectKey); err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, fmt.Errorf("delete attachment %d object %q: %w", attID, prep.ObjectKey, err))
-			return
-		}
-		fileRemoved = true
-	}
-
-	if err := h.deps.UI.CompleteAttachmentErase(r.Context(), prep); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	if prep.SHA256Hex != "" && h.deps.ThumbCache != nil {
-		h.deps.ThumbCache.PurgePrefix(prep.SHA256Hex + ":")
+	if res.SHA256Hex != "" && h.deps.ThumbCache != nil {
+		h.deps.ThumbCache.PurgePrefix(res.SHA256Hex + ":")
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, eraseAttachmentJSON{
 		ID:          attID,
 		ThreadID:    th.ID,
-		Name:        prep.Name,
+		Name:        res.Name,
 		Deleted:     true,
-		FileRemoved: fileRemoved,
+		FileRemoved: res.FileRemoved,
 	})
 }
 

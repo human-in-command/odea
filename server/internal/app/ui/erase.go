@@ -20,16 +20,10 @@ type EraseDocumentOutput struct {
 	AttachedNotices []uiports.ErasedAttachedNotice
 }
 
-// PreparedAttachmentErase carries verified attachment metadata before deleting its stored blob.
-type PreparedAttachmentErase struct {
-	ThreadID     int64
-	AttachmentID int64
-	Name         string
-	ObjectKey    string
-	MessageID    *int64
-	SHA256Hex    string
-	Signer       string
-	Reason       string
+type AttachmentEraseOutput struct {
+	Name        string
+	SHA256Hex   string
+	FileRemoved bool
 }
 
 func (s *Service) ValidateEraseReason(raw string) (string, error) {
@@ -115,52 +109,61 @@ func (s *Service) EraseDocument(ctx context.Context, actor domain.Actor, th doma
 	}, nil
 }
 
-// PrepareAttachmentErase validates the request and loads attachment metadata before blob deletion.
-func (s *Service) PrepareAttachmentErase(ctx context.Context, actor domain.Actor, th domain.ThreadSummary, attachmentID int64, rawReason string) (PreparedAttachmentErase, error) {
+// EraseAttachment removes the blob last inside the rows' transaction: a refused write keeps
+// the file, a failed removal keeps the rows (#2907). Nil removeBlob: no object store.
+func (s *Service) EraseAttachment(
+	ctx context.Context,
+	actor domain.Actor,
+	th domain.ThreadSummary,
+	attachmentID int64,
+	rawReason string,
+	removeBlob func(ctx context.Context, objectKey string) error,
+) (AttachmentEraseOutput, error) {
 	reason, err := s.ValidateEraseReason(rawReason)
 	if err != nil {
-		return PreparedAttachmentErase{}, err
+		return AttachmentEraseOutput{}, err
 	}
 	_, signer, err := s.VerifyParticipatingHumanForErase(ctx, actor, th)
 	if err != nil {
-		return PreparedAttachmentErase{}, err
+		return AttachmentEraseOutput{}, err
 	}
 	row, err := s.stores.Erase.LoadAttachmentForErase(ctx, th.ID, attachmentID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return PreparedAttachmentErase{}, domain.NotFound(
+			return AttachmentEraseOutput{}, domain.NotFound(
 				apiv3.CodeAttachmentMissing,
 				fmt.Sprintf("Attachment %d was not found in thread %d.", attachmentID, th.ID),
 				"Verify the attachment identifier.",
 			)
 		}
-		return PreparedAttachmentErase{}, err
+		return AttachmentEraseOutput{}, err
 	}
 	name, err := domain.DecryptAttachmentName(s.secretKeys, th.ID, row.ContentKeyID, row.Name)
 	if err != nil {
-		return PreparedAttachmentErase{}, fmt.Errorf("decrypt attachment %d name: %w", attachmentID, err)
+		return AttachmentEraseOutput{}, fmt.Errorf("decrypt attachment %d name: %w", attachmentID, err)
 	}
-	return PreparedAttachmentErase{
+	params := uiports.MarkAttachmentErasedParams{
 		ThreadID:     th.ID,
 		AttachmentID: attachmentID,
-		Name:         name,
-		ObjectKey:    row.ObjectKey,
 		MessageID:    row.MessageID,
-		SHA256Hex:    row.SHA256Hex,
 		Signer:       signer,
 		Reason:       reason,
-	}, nil
-}
-
-func (s *Service) CompleteAttachmentErase(ctx context.Context, prep PreparedAttachmentErase) error {
-	return s.stores.Erase.MarkAttachmentErasedTx(ctx, uiports.MarkAttachmentErasedParams{
-		ThreadID:     prep.ThreadID,
-		AttachmentID: prep.AttachmentID,
-		MessageID:    prep.MessageID,
-		Signer:       prep.Signer,
-		Reason:       prep.Reason,
 		Now:          s.clock.Now().UTC(),
-	})
+	}
+	out := AttachmentEraseOutput{Name: name, SHA256Hex: row.SHA256Hex}
+	if row.ObjectKey != "" && removeBlob != nil {
+		params.BeforeCommit = func(txCtx context.Context) error {
+			if err := removeBlob(txCtx, row.ObjectKey); err != nil {
+				return fmt.Errorf("delete attachment %d object %q: %w", attachmentID, row.ObjectKey, err)
+			}
+			out.FileRemoved = true
+			return nil
+		}
+	}
+	if err := s.stores.Erase.MarkAttachmentErasedTx(ctx, params); err != nil {
+		return AttachmentEraseOutput{}, err
+	}
+	return out, nil
 }
 
 // EraseMessage permanently erases an authored message and any associated secret plaintexts.

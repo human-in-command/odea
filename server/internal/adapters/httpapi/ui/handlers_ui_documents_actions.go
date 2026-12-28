@@ -16,14 +16,6 @@ type documentIDsBody struct {
 	IDs []int64  `json:"ids" api:"required,max=500,min=1"`
 }
 
-type fileRemarkPrep struct {
-	thread  domain.ThreadSummary
-	deck    domain.Deck
-	remarks []domain.BlockRemark
-	silent  bool // nothing to tell: no message and no line to the authors
-	unsaid  bool
-}
-
 func parseUniqueDocumentIDs(writer http.ResponseWriter, r *http.Request) ([]int64, error) {
 	var body documentIDsBody
 	if err := httpx.DecodeJSON(writer, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
@@ -68,133 +60,32 @@ func orderKnownDeckItems(wanted []int64, items []DeckInboxItem) ([]DeckInboxItem
 	return orderedKnown, unknown
 }
 
-func hasEligibleOpenHumanDeck(orderedKnown []DeckInboxItem) bool {
+func filingDecks(orderedKnown []DeckInboxItem) []FilingDeck {
+	out := make([]FilingDeck, 0, len(orderedKnown))
 	for _, it := range orderedKnown {
-		if !it.filed() && it.DeckAudience() == "human" && it.DeckArchivedAt() == nil && it.DeckThreadState() == "open" {
-			return true
-		}
+		out = append(out, FilingDeck{
+			DeckID:       it.DeckRowID(),
+			ThreadID:     it.DeckThreadID(),
+			AlreadyFiled: it.filed(),
+			Audience:     it.DeckAudience(),
+			ThreadState:  it.DeckThreadState(),
+			Archived:     it.DeckArchivedAt() != nil,
+			State:        it.row.DeckState,
+			Round:        it.row.Round,
+		})
 	}
-	return false
+	return out
 }
 
-func (h *Handler) loadFileRemarkPreps(
-	ctx context.Context,
-	actor domain.Actor,
-	orderedKnown []DeckInboxItem,
-	named *int,
-) (int64, string, map[int64]fileRemarkPrep, error) {
-	remarkPreps := make(map[int64]fileRemarkPrep)
-	if !hasEligibleOpenHumanDeck(orderedKnown) || h.deps.ContentActions == nil || h.deps.LookupDeckActor == nil || h.deps.LoadThreadForDeckAction == nil {
-		return 0, "", remarkPreps, nil
+func (h *Handler) filingHooks() FilingHooks {
+	return FilingHooks{
+		LookupActor: h.deps.LookupDeckActor,
+		LoadThread:  h.deps.LoadThreadForDeckAction,
+		PublishMessage: func(ctx context.Context, threadID, messageID int64) {
+			h.PublishThreadMessageWakeup(ctx, threadID, messageID, domain.MessageKindSystem)
+		},
+		WakeHibernated: h.WakeHibernatedThread,
 	}
-	humanAgentID, _, whoName, err := h.deps.LookupDeckActor(ctx, actor)
-	if err != nil {
-		return 0, "", remarkPreps, nil
-	}
-	humanIDs := h.deps.ContentActions.LoadOperatorHumanAgentIDs(ctx, actor.UserID, humanAgentID)
-	for _, it := range orderedKnown {
-		if it.filed() || it.DeckAudience() != "human" || it.DeckArchivedAt() != nil || it.DeckThreadState() != "open" {
-			continue
-		}
-		th, thErr := h.deps.LoadThreadForDeckAction(ctx, actor, it.DeckThreadID(), true)
-		if thErr != nil {
-			continue
-		}
-		deck, dErr := h.deps.ContentActions.GetDeck(ctx, actor, it.DeckThreadID(), it.DeckRowID(), false)
-		if dErr != nil {
-			continue
-		}
-		deck, dErr = h.deps.ContentActions.DeckOnScreen(ctx, actor, it.DeckThreadID(), deck, named)
-		if dErr != nil {
-			return 0, "", nil, dErr
-		}
-		remarks, tells, rErr := h.deps.ContentActions.DeckExit(ctx, actor, deck, it.DeckThreadID(), humanIDs)
-		if rErr != nil {
-			return 0, "", nil, rErr
-		}
-		remarkPreps[it.DeckRowID()] = fileRemarkPrep{
-			thread:  th,
-			deck:    deck,
-			remarks: remarks,
-			silent:  !tells,
-			unsaid:  tells && len(remarks) == 0 && (deck.Earlier == nil || len(deck.Earlier.Choices) == 0),
-		}
-	}
-	return humanAgentID, whoName, remarkPreps, nil
-}
-
-func (h *Handler) prepareUIFileDocumentInputs(
-	ctx context.Context,
-	actor domain.Actor,
-	orderedKnown []DeckInboxItem,
-	named *int,
-) ([]FileDocumentItem, map[int64]domain.Deck, error) {
-	humanAgentID, whoName, remarkPreps, err := h.loadFileRemarkPreps(ctx, actor, orderedKnown, named)
-	if err != nil {
-		return nil, nil, err
-	}
-	out := make([]FileDocumentItem, 0, len(orderedKnown))
-	for _, it := range orderedKnown {
-		notifyImmediate := it.DeckAudience() == "human" && it.DeckArchivedAt() == nil && it.DeckThreadState() == "open" && h.deps.ContentActions != nil
-		item := FileDocumentItem{
-			DeckID:          it.DeckRowID(),
-			ThreadID:        it.DeckThreadID(),
-			AlreadyFiled:    it.filed(),
-			NotifyImmediate: notifyImmediate,
-			Version:         domain.ReaderRound(it.row.DeckState, it.row.Round, named),
-		}
-		if !item.AlreadyFiled {
-			if prep, ok := remarkPreps[it.DeckRowID()]; ok && !prep.silent && !prep.unsaid {
-				item.RecordNotification = true
-				content, eventData, emit := h.deps.ContentActions.BuildDeckReviewExitMessage(prep.thread.ID, prep.deck, whoName, prep.remarks)
-				if emit {
-					_, rawEventData, err := domain.EncodeEventFields(eventData)
-					if err != nil {
-						return nil, nil, fmt.Errorf("encode review exit event: %w", err)
-					}
-					item.SystemMessage = &FileDeckSystemMessage{
-						Thread:        prep.thread,
-						CausedByAgent: humanAgentID,
-						Content:       content,
-						EventData:     rawEventData,
-						EarlierOnly:   eventData.EarlierOnly,
-					}
-				}
-			} else if notifyImmediate && !prep.silent {
-				item.RecordNotification = true
-			}
-		}
-		out = append(out, item)
-	}
-	filed := make(map[int64]domain.Deck, len(remarkPreps))
-	for id, prep := range remarkPreps {
-		filed[id] = prep.deck
-	}
-	return out, filed, nil
-}
-
-func (h *Handler) dispatchFiledDeckNotifications(
-	ctx context.Context,
-	actor domain.Actor,
-	notifications []FileDocumentNotification,
-	filed map[int64]domain.Deck,
-) []string {
-	woken := make([]string, 0)
-	for _, n := range notifications {
-		if n.MsgID > 0 {
-			h.PublishThreadMessageWakeup(ctx, n.ThreadID, n.MsgID, domain.MessageKindSystem)
-			// Only a filed deck with actual feedback (a system message posted
-			// in the thread) justifies waking a hibernated session: a silent
-			// "read/filed" classification must let it sleep.
-			h.WakeHibernatedThread(ctx, n.ThreadID)
-		}
-		if h.deps.ContentActions != nil {
-			if names, err := h.deps.ContentActions.WarnDeckEnd(ctx, actor, n.ThreadID, n.DeckID, filedDeck(filed, n.DeckID)); err == nil {
-				woken = append(woken, names...)
-			}
-		}
-	}
-	return woken
 }
 
 type fileDocumentsResponseJSON struct {
@@ -259,18 +150,18 @@ func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) 
 	}
 
 	orderedKnown, unknown := orderKnownDeckItems(wanted, items)
-	fileItems, filed, err := h.prepareUIFileDocumentInputs(r.Context(), actor, orderedKnown, named)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	res, err := h.deps.ContentActions.FileUIDocuments(r.Context(), actor.UserID, now, fileItems)
+	res, err := h.deps.ContentActions.FileDocuments(r.Context(), FilingRequest{
+		Actor: actor,
+		Now:   now,
+		Decks: filingDecks(orderedKnown),
+		Named: named,
+		Hooks: h.filingHooks(),
+	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
 
-	woken := h.dispatchFiledDeckNotifications(r.Context(), actor, res.Notifications, filed)
 	httpx.WriteJSON(w, http.StatusOK, fileDocumentsResponseJSON{
 		Documents: h.writtenDocuments(r.Context(), actor.UserID, wanted),
 		Filed:     res.Filed,
@@ -278,7 +169,7 @@ func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) 
 		Newer:     res.Newer,
 		Unknown:   unknown,
 		At:        now.Format(time.RFC3339Nano),
-		Woken:     woken,
+		Woken:     res.Woken,
 	})
 }
 
@@ -418,13 +309,6 @@ func (h *Handler) handleUIVisitDeck(w http.ResponseWriter, r *http.Request) {
 		OpenedAt:   nowISO,
 		News:       news.ToJSON(),
 	})
-}
-
-func filedDeck(filed map[int64]domain.Deck, id int64) *domain.Deck {
-	if d, ok := filed[id]; ok {
-		return &d
-	}
-	return nil
 }
 
 func versionFiled(r *http.Request, wanted []int64) (*int, error) {

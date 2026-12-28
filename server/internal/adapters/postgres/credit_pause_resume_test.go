@@ -97,12 +97,12 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 	}
 
 	// Register installations so claude-code draws on anthropic and zcode draws on zai.
-	_, err = orchSvc.UpsertConnectorInstallations(ctx, machineActor, []orchestrationapp.InstallationItemInput{
+	_, err = orchSvc.DeclareInstallations(ctx, machineActor, []orchestrationapp.InstallationItemInput{
 		{Tool: "claude-code", Version: "2.5.0", Provider: "anthropic"},
 		{Tool: "gemini", Version: "1.4.2", Provider: "google"},
-	})
+	}, nil)
 	if err != nil {
-		t.Fatalf("UpsertConnectorInstallations: %v", err)
+		t.Fatalf("DeclareInstallations: %v", err)
 	}
 
 	agent1, err := sessionRepo.GetOrCreateAgent(ctx, mach.ID, "claude-code", "worker-claude-1", "agora", now)

@@ -116,39 +116,20 @@ func (h *Handler) handleDocumentPinToggle(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	doc, err := h.deps.Content.GetDocument(r.Context(), actor, threadID, docID)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	if err := h.deps.Content.CanEditDeck(r.Context(), actor, doc.CreatedBy); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
 	_, _, whoName, err := h.LookupDeckActor(r.Context(), actor)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	now := h.deps.Clock.Now().UTC()
-	var pinAt *time.Time
-	var pinBy *string
-	if pin {
-		pinAt = &now
-		pinBy = &whoName
+	res, err := h.deps.Content.SetDocumentPin(r.Context(), actor, threadID, docID, whoName, pin)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
 	}
-	// One transaction for both rows, and a failure is answered with an error: a
-	// document must never come back pinned when the stored pin never moved.
-	if doc.DeckID != nil {
-		if err := h.deps.Content.PinDocument(r.Context(), *doc.DeckID, threadID, pinAt, pinBy); err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, err)
-			return
-		}
-	}
-	h.maskDocumentForViewer(r.Context(), actor.UserID, &doc)
-	out := DocumentToJSON(doc, true)
-	out.PinnedAt = httpx.OptionalTimeString(pinAt)
-	out.PinnedBy = pinBy
+	h.maskDocumentForViewer(r.Context(), actor.UserID, &res.Document)
+	out := DocumentToJSON(res.Document, true)
+	out.PinnedAt = httpx.OptionalTimeString(res.PinnedAt)
+	out.PinnedBy = res.PinnedBy
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
