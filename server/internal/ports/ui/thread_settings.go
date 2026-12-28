@@ -17,8 +17,3 @@ type UIRepoColorsRepository interface {
 	SetRepoColorSlot(ctx context.Context, ownerUserID int64, repo string, slot int, setBy string, now time.Time) error
 	SetRepoCustomColor(ctx context.Context, ownerUserID int64, repo, hexColor, setBy string, now time.Time) error
 }
-
-// UIJoinRequestsWriteRepository persists join-request dismissals.
-type UIJoinRequestsWriteRepository interface {
-	DismissJoinRequest(ctx context.Context, requestID, viewerUserID int64) (deleted bool, err error)
-}

@@ -412,10 +412,10 @@ func (h *Handler) handleUIDismissJoinRequest(w http.ResponseWriter, r *http.Requ
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	if !h.EnsureUIService(w, r) {
+	if !h.ensureThreadState(w, r) {
 		return
 	}
-	if err := h.deps.UI.DismissJoinRequest(r.Context(), actor, reqID); err != nil {
+	if err := h.deps.ThreadState.DismissJoinRequestByID(r.Context(), actor, reqID); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}

@@ -212,7 +212,7 @@ func (s *Service) notifyJoinRequestCreator(
 }
 
 func (s *Service) RejectJoinRequest(ctx context.Context, actor domain.Actor, threadID int64, rawTarget, rawReason string) (RejectJoinRequestResult, error) {
-	if _, err := s.GetThread(ctx, actor, threadID); err != nil {
+	if _, err := s.loadThreadForParticipantChange(ctx, actor, threadID); err != nil {
 		return RejectJoinRequestResult{}, err
 	}
 	pending, err := s.stores.ThreadEntryRequests.ListPendingEntryRequests(ctx, threadID)
@@ -247,18 +247,8 @@ func (s *Service) RejectJoinRequest(ctx context.Context, actor domain.Actor, thr
 }
 
 func (s *Service) RejectJoinRequestByID(ctx context.Context, actor domain.Actor, requestID int64, rawReason string) (domain.RejectedEntryRequest, error) {
-	missing := domain.NotFound(apiv3.CodeNotFound, "Join request not found.", "Verify request_id.")
-	req, err := s.stores.ThreadState.GetPendingEntryRequest(ctx, requestID)
+	req, err := s.loadJoinRequestToAnswer(ctx, actor, requestID)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.RejectedEntryRequest{}, missing
-		}
-		return domain.RejectedEntryRequest{}, err
-	}
-	if _, err := s.LoadVisibleThread(ctx, actor.UserID, req.ThreadID); err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.RejectedEntryRequest{}, missing
-		}
 		return domain.RejectedEntryRequest{}, err
 	}
 	reason := domain.TruncateRunes(strings.TrimSpace(rawReason), domain.JoinRequestReasonMaxLen)
@@ -267,6 +257,42 @@ func (s *Service) RejectJoinRequestByID(ctx context.Context, actor domain.Actor,
 		return domain.RejectedEntryRequest{}, err
 	}
 	return domain.RejectedEntryRequest{ThreadID: req.ThreadID, SessionID: req.SessionID, MachineID: req.MachineID, BreadcrumbID: breadcrumbID}, nil
+}
+
+func (s *Service) DismissJoinRequestByID(ctx context.Context, actor domain.Actor, requestID int64) error {
+	req, err := s.loadJoinRequestToAnswer(ctx, actor, requestID)
+	if err != nil {
+		return err
+	}
+	dismissed, err := s.stores.ThreadEntryRequests.DismissPendingEntryRequest(ctx, req.ID, actor.UserID)
+	if err != nil {
+		return err
+	}
+	if !dismissed {
+		return joinRequestNotFound()
+	}
+	return nil
+}
+
+func (s *Service) loadJoinRequestToAnswer(ctx context.Context, actor domain.Actor, requestID int64) (messagingports.EntryRequestRow, error) {
+	req, err := s.stores.ThreadState.GetPendingEntryRequest(ctx, requestID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return messagingports.EntryRequestRow{}, joinRequestNotFound()
+		}
+		return messagingports.EntryRequestRow{}, err
+	}
+	if _, err := s.loadOperableThread(ctx, actor, req.ThreadID, domain.ThreadActionManageParticipants); err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return messagingports.EntryRequestRow{}, joinRequestNotFound()
+		}
+		return messagingports.EntryRequestRow{}, err
+	}
+	return req, nil
+}
+
+func joinRequestNotFound() *domain.Refusal {
+	return domain.NotFound(apiv3.CodeNotFound, "Join request not found.", "Verify request_id.")
 }
 
 func (s *Service) rejectEntryRequest(ctx context.Context, actor domain.Actor, threadID int64, req messagingports.EntryRequestRow, reason string) (int64, error) {
@@ -284,7 +310,7 @@ func (s *Service) rejectEntryRequest(ctx context.Context, actor domain.Actor, th
 		return 0, err
 	}
 	if !rejected {
-		return 0, domain.NotFound(apiv3.CodeNotFound, "Join request not found.", "Verify request_id.")
+		return 0, joinRequestNotFound()
 	}
 	toSession := req.SessionID
 	breadcrumbID, err := s.stores.ThreadEntryRequests.InsertSignalBreadcrumb(ctx, req.AgentID, threadID, domain.EntryRequestRejectedLine(threadID, reason), fromAgent, s.clock.Now().UTC(), &toSession)

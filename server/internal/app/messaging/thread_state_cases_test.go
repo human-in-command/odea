@@ -37,6 +37,7 @@ type threadStateRepo struct {
 	grantsRevoked bool
 	participates  bool
 	openedToTeam  bool
+	dismissedBy   int64
 	note          *string
 	signal        string
 }
@@ -93,6 +94,10 @@ func (r *threadStateRepo) ListPendingEntryRequests(context.Context, int64) ([]me
 }
 func (r *threadStateRepo) RejectPendingEntryRequest(_ context.Context, _ int64, _ *int64, note *string) (bool, error) {
 	r.note = note
+	return true, nil
+}
+func (r *threadStateRepo) DismissPendingEntryRequest(_ context.Context, _, userID int64) (bool, error) {
+	r.dismissedBy = userID
 	return true, nil
 }
 func (r *threadStateRepo) InsertSignalBreadcrumb(_ context.Context, _, _ int64, line string, _ *int64, _ time.Time, _ *int64) (int64, error) {

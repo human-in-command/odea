@@ -147,6 +147,17 @@ func (s *Service) loadAuthorizedThreadWithJoin(ctx context.Context, actor domain
 	return th, nil, nil
 }
 
+func (s *Service) loadThreadForParticipantChange(ctx context.Context, actor domain.Actor, threadID int64) (domain.Thread, error) {
+	thread, _, err := s.loadAuthorizedThread(ctx, actor, threadID, true)
+	if err != nil {
+		return domain.Thread{}, err
+	}
+	if actor.Kind != domain.ActorSession && actor.Kind != domain.ActorOperator {
+		return domain.Thread{}, refuseActorWithoutIdentity()
+	}
+	return thread, nil
+}
+
 // loadThreadForAuthorization loads a thread, mapping a missing thread to a refusal.
 func (s *Service) loadThreadForAuthorization(ctx context.Context, threadID int64) (domain.Thread, error) {
 	th, err := s.stores.ThreadQueries.GetThread(ctx, threadID)
@@ -329,10 +340,14 @@ func (s *Service) resolveActorIdentity(ctx context.Context, actor domain.Actor, 
 			handle:  domain.FormatHumanHandle(user.Login),
 		}, nil
 	default:
-		return resolvedActorIdentity{}, domain.Forbidden(
-			apiv3.CodeSessionRequired,
-			"An active session or operator account is required for this operation.",
-			"Provide X-Odea-Session or an interface session cookie.",
-		)
+		return resolvedActorIdentity{}, refuseActorWithoutIdentity()
 	}
+}
+
+func refuseActorWithoutIdentity() *domain.Refusal {
+	return domain.Forbidden(
+		apiv3.CodeSessionRequired,
+		"An active session or operator account is required for this operation.",
+		"Provide X-Odea-Session or an interface session cookie.",
+	)
 }

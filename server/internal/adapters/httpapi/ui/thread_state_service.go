@@ -15,7 +15,13 @@ type ThreadStateService interface {
 	RenameThreadFromInterface(ctx context.Context, actor domain.Actor, threadID int64, subject string) (domain.ThreadRenameOutcome, error)
 	SetThreadAccessFromInterface(ctx context.Context, actor domain.Actor, threadID int64, access string) (domain.ThreadAccessOutcome, error)
 	OpenThreadToTeam(ctx context.Context, actor domain.Actor, threadID int64, confirm bool) error
+	joinRequestAnswers
+}
+
+// joinRequestAnswers settles a pending join request from the interface.
+type joinRequestAnswers interface {
 	RejectJoinRequestByID(ctx context.Context, actor domain.Actor, requestID int64, reason string) (domain.RejectedEntryRequest, error)
+	DismissJoinRequestByID(ctx context.Context, actor domain.Actor, requestID int64) error
 }
 
 func (h *Handler) ensureThreadState(w http.ResponseWriter, r *http.Request) bool {

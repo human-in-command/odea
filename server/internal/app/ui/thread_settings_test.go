@@ -13,18 +13,16 @@ import (
 )
 
 type stubUIThreadSettingsRepo struct {
-	pinKind      string
-	pinNote      *string
-	colorSlot    int
-	colorHex     string
-	colorSetBy   string
-	dismissFound bool
+	pinKind    string
+	pinNote    *string
+	colorSlot  int
+	colorHex   string
+	colorSetBy string
 }
 
 var (
-	_ uiports.UIThreadSettingsRepository    = (*stubUIThreadSettingsRepo)(nil)
-	_ uiports.UIRepoColorsRepository        = (*stubUIThreadSettingsRepo)(nil)
-	_ uiports.UIJoinRequestsWriteRepository = (*stubUIThreadSettingsRepo)(nil)
+	_ uiports.UIThreadSettingsRepository = (*stubUIThreadSettingsRepo)(nil)
+	_ uiports.UIRepoColorsRepository     = (*stubUIThreadSettingsRepo)(nil)
 )
 
 func (s *stubUIThreadSettingsRepo) PinThread(context.Context, int64, int64, time.Time) (bool, error) {
@@ -46,14 +44,11 @@ func (s *stubUIThreadSettingsRepo) SetRepoCustomColor(_ context.Context, _ int64
 	s.colorSetBy = setBy
 	return nil
 }
-func (s *stubUIThreadSettingsRepo) DismissJoinRequest(context.Context, int64, int64) (bool, error) {
-	return s.dismissFound, nil
-}
 func TestSetThreadPinMarkValidation(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 14, 6, 0, 0, 0, time.UTC)
 	repo := &stubUIThreadSettingsRepo{}
-	svc := NewService(Stores{ThreadSettings: repo, RepoColors: repo, JoinRequestsWrite: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ThreadSettings: repo, RepoColors: repo}, ports.NewFakeClock(now), "test")
 	alice := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "alice"}
 
 	note := "waiting   for   review"
@@ -76,11 +71,11 @@ func TestSetThreadPinMarkValidation(t *testing.T) {
 	assertRefusalStatus(t, err, http.StatusUnprocessableEntity)
 }
 
-func TestSetNetworkColorAndJoinRequests(t *testing.T) {
+func TestSetNetworkColor(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 14, 6, 0, 0, 0, time.UTC)
 	repo := &stubUIThreadSettingsRepo{}
-	svc := NewService(Stores{ThreadSettings: repo, RepoColors: repo, JoinRequestsWrite: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ThreadSettings: repo, RepoColors: repo}, ports.NewFakeClock(now), "test")
 	alice := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 
 	_, err := svc.SetNetworkColor(context.Background(), alice, " ", intPtr(1), nil)
@@ -97,12 +92,5 @@ func TestSetNetworkColorAndJoinRequests(t *testing.T) {
 	res, err := svc.SetNetworkColor(context.Background(), alice, "agora", nil, &hex)
 	if err != nil || res.Color == nil || *res.Color != "#aabbcc" || repo.colorSetBy != "interface" {
 		t.Fatalf("unexpected SetNetworkColor result: %+v, err=%v", res, err)
-	}
-
-	assertRefusalStatus(t, svc.DismissJoinRequest(context.Background(), alice, 42), http.StatusNotFound)
-
-	repo.dismissFound = true
-	if err := svc.DismissJoinRequest(context.Background(), alice, 42); err != nil {
-		t.Fatalf("DismissJoinRequest unexpected error: %v", err)
 	}
 }

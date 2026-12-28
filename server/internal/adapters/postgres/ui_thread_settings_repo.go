@@ -10,9 +10,8 @@ import (
 )
 
 var (
-	_ uiports.UIThreadSettingsRepository    = (*UIRepo)(nil)
-	_ uiports.UIRepoColorsRepository        = (*UIRepo)(nil)
-	_ uiports.UIJoinRequestsWriteRepository = (*UIRepo)(nil)
+	_ uiports.UIThreadSettingsRepository = (*UIRepo)(nil)
+	_ uiports.UIRepoColorsRepository     = (*UIRepo)(nil)
 )
 
 func (r *UIRepo) PinThread(ctx context.Context, userID, threadID int64, now time.Time) (bool, error) {
@@ -93,21 +92,4 @@ func (r *UIRepo) SetRepoCustomColor(ctx context.Context, ownerUserID int64, repo
 		return fmt.Errorf("persist network color for %q: %w", repo, err)
 	}
 	return nil
-}
-
-func (r *UIRepo) DismissJoinRequest(ctx context.Context, requestID, viewerUserID int64) (bool, error) {
-	tag, err := r.q(ctx).Exec(ctx, `
-		UPDATE entry_requests er
-		SET state = 'dismissed',
-		    resolved_at = now(),
-		    decided_by = $1
-		FROM threads t
-		WHERE er.id = $2 AND er.thread_id = t.id
-		  AND er.resolved_at IS NULL
-		  AND `+uiUserSeesThreadSQL+`
-	`, viewerUserID, requestID)
-	if err != nil {
-		return false, fmt.Errorf("dismiss join request %d: %w", requestID, err)
-	}
-	return tag.RowsAffected() > 0, nil
 }

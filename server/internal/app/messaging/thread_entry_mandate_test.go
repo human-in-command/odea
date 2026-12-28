@@ -72,6 +72,9 @@ func (r *entryMandateStubRepo) RejectPendingEntryRequest(_ context.Context, reqI
 	r.decisionNote = note
 	return true, nil
 }
+func (r *entryMandateStubRepo) DismissPendingEntryRequest(context.Context, int64, int64) (bool, error) {
+	return true, nil
+}
 func (r *entryMandateStubRepo) TakeThreadMandateTx(_ context.Context, _ messagingports.TakeThreadMandateTxParams, checkAllowed func(messagingports.ThreadMandateLockRow) error) (int64, error) {
 	if r.mandateErr != nil {
 		return 0, r.mandateErr

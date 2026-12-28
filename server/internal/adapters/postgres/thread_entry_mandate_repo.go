@@ -210,6 +210,21 @@ func (r *MessagingRepo) RejectPendingEntryRequest(ctx context.Context, requestID
 	return tag.RowsAffected() > 0, nil
 }
 
+// DismissPendingEntryRequest settles a pending join request as dismissed.
+func (r *MessagingRepo) DismissPendingEntryRequest(ctx context.Context, requestID, decidedByUserID int64) (bool, error) {
+	tag, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
+		UPDATE entry_requests
+		SET state = 'dismissed',
+		    resolved_at = now(),
+		    decided_by = $2
+		WHERE id = $1 AND resolved_at IS NULL
+	`, requestID, decidedByUserID)
+	if err != nil {
+		return false, fmt.Errorf("dismiss join request %d: %w", requestID, err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
 // TakeThreadMandateTx locks the thread, verifies eligibility via checkAllowed,
 // transfers the mandate, and records the system message and decision atomically.
 func (r *MessagingRepo) TakeThreadMandateTx(

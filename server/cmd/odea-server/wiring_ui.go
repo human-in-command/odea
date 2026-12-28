@@ -19,7 +19,6 @@ func newUIService(clk ports.Clock, repos repositories) *uiapp.Service {
 		SessionCompact:        repos.ui,
 		ThreadSettings:        repos.ui,
 		RepoColors:            repos.ui,
-		JoinRequestsWrite:     repos.ui,
 		Launch:                repos.ui,
 		LaunchConsent:         repos.ui,
 		Erase:                 repos.ui,

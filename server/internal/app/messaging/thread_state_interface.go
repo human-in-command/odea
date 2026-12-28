@@ -137,7 +137,7 @@ func (s *Service) RenameThreadFromInterface(ctx context.Context, actor domain.Ac
 }
 
 func (s *Service) SetThreadAccessFromInterface(ctx context.Context, actor domain.Actor, threadID int64, rawAccess string) (domain.ThreadAccessOutcome, error) {
-	visible, err := s.LoadVisibleThread(ctx, actor.UserID, threadID)
+	visible, err := s.loadOperableThread(ctx, actor, threadID, domain.ThreadActionManageParticipants)
 	if err != nil {
 		return domain.ThreadAccessOutcome{}, err
 	}

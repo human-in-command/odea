@@ -158,19 +158,3 @@ func (s *Service) SetNetworkColor(ctx context.Context, actor domain.Actor, rawRe
 		Color: normalizedColor,
 	}, nil
 }
-
-// DismissJoinRequest deletes a visible join request without sending a decline breadcrumb.
-func (s *Service) DismissJoinRequest(ctx context.Context, actor domain.Actor, requestID int64) error {
-	userID, _, err := requireUIActor(actor)
-	if err != nil {
-		return err
-	}
-	deleted, err := s.stores.JoinRequestsWrite.DismissJoinRequest(ctx, requestID, userID)
-	if err != nil {
-		return err
-	}
-	if !deleted {
-		return domain.NotFound(apiv3.CodeNotFound, "Join request not found.", "Verify request_id.")
-	}
-	return nil
-}

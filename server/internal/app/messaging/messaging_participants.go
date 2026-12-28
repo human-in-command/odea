@@ -54,7 +54,7 @@ type inviteTxResult struct {
 func (s *Service) inviteParticipantInTx(ctx context.Context, actor domain.Actor, in InviteParticipantInput, now time.Time) (inviteTxResult, error) {
 	var result inviteTxResult
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		th, _, err := s.loadAuthorizedThread(txCtx, actor, in.ThreadID, true)
+		th, err := s.loadThreadForParticipantChange(txCtx, actor, in.ThreadID)
 		if err != nil {
 			return err
 		}
