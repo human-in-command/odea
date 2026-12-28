@@ -7,7 +7,7 @@ import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from '../
 import { tn } from '../i18n/i18n-pure.js';
 import { refreshForYou } from '../for-you/for-you.js';
 import { loadThreads, refreshThreads } from '../threads/thread-list.js';
-import { loadMachineScreen } from '../machines/machines.js';
+import { loadMachineScreen } from '../machines/machines.ts';
 import { loadSubscriptions } from '../subscriptions/subscriptions.ts';
 import { measureRenderedView } from '../core/telemetry.js';
 
@@ -224,7 +224,7 @@ export const SCREEN_LOADERS = {
   postes: ({ opts }) => loadMachineScreen(opts),
   abonnements: ({ opts }) => loadSubscriptions(/** @type {import('../core/core-pure.js').ReadOptions | undefined} */ (opts)),
   depots: ({ opts }) => loadProjects(opts),
-  sessions: ({ full, opts }) => import('../sessions/sessions.js').then((m) => m.loadSessions(full,
+  sessions: ({ full, opts }) => import('../sessions/sessions.ts').then((m) => m.loadSessions(full,
     /** @type {import('../core/core-pure.js').ReadOptions|undefined} */ (opts))),
   consommation: ({ full, opts }) => import('../usage/usage.ts').then((m) => m.loadUsage(full, opts)),
   personnes: ({ opts }) => import('../people/people.ts').then((m) => m.loadPeople(opts)),

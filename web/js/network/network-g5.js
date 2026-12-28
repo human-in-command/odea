@@ -9,7 +9,7 @@ import { stepHeights } from './network-step-pure.js';
 import { G5_CAMERA, GLIDE_STEP_MS, repoG5 } from './network-g5-facts.js';
 import { CITY_HEIGHT, cityContextShare, citySleepShare, cityWidth, cityWorkShare, writtenCounts } from './network-city-places-pure.js';
 import { circuitHeight, circuitRadius, tallestHeight } from './network-circuit-size-pure.js';
-import { isHibernatedSession, liveContextMetrics } from '../sessions/warm-hibernate-pure.js';
+import { isHibernatedSession, liveContextMetrics } from '../sessions/warm-hibernate-pure.ts';
 import { G5, GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';

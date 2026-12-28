@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const web = (rel) => new URL(`../../../web/${rel}`, import.meta.url).href;
-const WH = await import(web('js/sessions/warm-hibernate-pure.js'));
-const S = await import(web('js/sessions/sessions-pure.js'));
-const H = await import(web('js/sessions/handoff-pure.js'));
+const WH = await import(web('js/sessions/warm-hibernate-pure.ts'));
+const S = await import(web('js/sessions/sessions-pure.ts'));
+const H = await import(web('js/sessions/handoff-pure.ts'));
 const I = await import(web('js/i18n/i18n-pure.js'));
 
 class FakeNode {
@@ -442,8 +442,8 @@ test('UI controllers render warm hibernation controls, hibernated sessions tab a
   };
 
   const { unregisterPoll } = await import(web('js/core/poll.js'));
-  const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.js'));
-  const { loadSessions } = await import(web('js/sessions/sessions.js'));
+  const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.ts'));
+  const { loadSessions } = await import(web('js/sessions/sessions.ts'));
   const { peopleCard } = await import(web('js/participants/participants.ts'));
   t.after(() => unregisterPoll('auto-handoff'));
 

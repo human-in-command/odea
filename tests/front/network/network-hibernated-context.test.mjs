@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { liveContextMetrics } from '../../../web/js/sessions/warm-hibernate-pure.js';
+import { liveContextMetrics } from '../../../web/js/sessions/warm-hibernate-pure.ts';
 import { installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));

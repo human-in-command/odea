@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { COMPAT, toolVersionNote } from '../../../web/js/machines/machines-tool-version-pure.js';
+import { COMPAT, toolVersionNote } from '../../../web/js/machines/machines-tool-version-pure.ts';
 
 test('supported: nothing is shown, the normal case stays quiet', () => {
   assert.equal(toolVersionNote({ status: COMPAT.SUPPORTED, version: '1.4.0', min: '1.0.0', max: '1.9.0' }), null);

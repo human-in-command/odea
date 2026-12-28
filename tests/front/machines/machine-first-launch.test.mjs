@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const P = await import(fileURLToPath(new URL(
-  '../../../web/js/machines/machines-pure.js', import.meta.url)));
+  '../../../web/js/machines/machines-pure.ts', import.meta.url)));
 
 const OFFRES = [
   { machine: 'demo', tool: 'claude-code', repositories: ['commun', 'demo-control'] },

@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as S from '../../../web/js/sessions/sessions-pure.js';
+import * as S from '../../../web/js/sessions/sessions-pure.ts';
 
 test('a single threshold rule: 50 / 85', () => {
   assert.deepEqual({ ...S.GAUGE_THRESHOLD }, { haut: 85, moyen: 50 });

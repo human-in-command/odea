@@ -9,7 +9,7 @@ import { api, h } from '../core/core.js';
 import {
   connectedMachines, initialMachine, machineForRepo, machineRepos, offersWithoutModel, repoIndex, threadContext,
   withoutBlockedTools,
-} from '../machines/machines-pure.js';
+} from '../machines/machines-pure.ts';
 import { cachedQuotasUnread, readArbitration, readQuotas } from './participant-picker-models.ts';
 
 export function applyOffersUpdate(ctx: PickerContext, data: OffersData | null) {

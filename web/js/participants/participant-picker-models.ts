@@ -38,7 +38,7 @@ import { createModelSelector } from './participant-picker-model-select.ts';
 import { launchRequest } from './participant-picker-pure.ts';
 import {
   autoLaunchRole, chosenModelLabel, includeAutoDraft, launchSelectionFields, modelCatalog, toolLabel,
-} from '../machines/machines-pure.js';
+} from '../machines/machines-pure.ts';
 
 let lineNumber = 0;
 let cacheQuotas: { lu: number, comptes: QuotaAccounts, unread: readonly string[] } = { lu: 0, comptes: [], unread: [] };

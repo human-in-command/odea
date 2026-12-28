@@ -1,7 +1,7 @@
 
 import { h, navigate } from '../core/core.js';
 import { current } from '../shell/state.js';
-import { ALERT_THRESHOLD } from '../sessions/sessions-pure.js';
+import { ALERT_THRESHOLD } from '../sessions/sessions-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 import { doIcon, doQuestionAuthor, measuredSessionName, ptState } from './for-you-shared.js';

@@ -16,7 +16,7 @@ import { tp } from '../i18n/i18n-pure.js';
 import { clear, h } from '../core/core.js';
 import {
   connectedMachineBlockerLine, footerText, inviteCards as cardsGuest, splitSessionsByRepo,
-} from '../machines/machines-pure.js';
+} from '../machines/machines-pure.ts';
 import { avatar, buildCatalogZones, rawCards, updateCards } from './participant-picker-cards.ts';
 import { paintChipsAndDetailed } from './participant-picker-chips.ts';
 

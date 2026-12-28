@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 const js = (f) => import(new URL(`../../../web/js/${f}`, import.meta.url));
 const T = await js('core/tints-pure.js');
-const S = await js('sessions/sessions-pure.js');
+const S = await js('sessions/sessions-pure.ts');
 
 let n = 0, echecs = 0;
 function cas(nom, f) {

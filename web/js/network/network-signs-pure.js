@@ -1,7 +1,7 @@
 // @ts-check
 
-import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
-import { isHandingOverSession } from '../sessions/handoff-pure.js';
+import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
+import { isHandingOverSession } from '../sessions/handoff-pure.ts';
 import { TOOLS } from '../core/tools.js';
 
 /**

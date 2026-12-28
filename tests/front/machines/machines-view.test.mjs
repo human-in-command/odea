@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const V = await import(STATIC + 'js/machines/machines-view-pure.js');
-const { underRoot } = await import(STATIC + 'js/machines/machines-pure.js');
+const V = await import(STATIC + 'js/machines/machines-view-pure.ts');
+const { underRoot } = await import(STATIC + 'js/machines/machines-pure.ts');
 const { formatDateTime } = await import(STATIC + 'js/core/formats-pure.js');
 
 test('snapshotOf ignores the server clock, not the data', () => {
@@ -298,7 +298,7 @@ test('a list filter is poll-free: busy() ignores it, the Machines view bounds it
 
   try {
     const { busy } = await import(STATIC + 'js/shell/state.js');
-    const { loadMachineScreen } = await import(STATIC + 'js/machines/machines.js');
+    const { loadMachineScreen } = await import(STATIC + 'js/machines/machines.ts');
     await loadMachineScreen();
 
     const filterInput = viewEl.querySelector('.mb-filter');
@@ -337,9 +337,9 @@ test('repository root matching stays case-sensitive on Linux', () => {
   assert.equal(underRoot('/ops/infra', ['/ops']), '/ops');
 });
 
-const B = await import(STATIC + 'js/machines/machines-board-pure.js');
-const S = await import(STATIC + 'js/machines/machines-sheet-pure.js');
-const L = await import(STATIC + 'js/machines/machines-list-pure.js');
+const B = await import(STATIC + 'js/machines/machines-board-pure.ts');
+const S = await import(STATIC + 'js/machines/machines-sheet-pure.ts');
+const L = await import(STATIC + 'js/machines/machines-list-pure.ts');
 const { tp } = await import(STATIC + 'js/i18n/i18n-pure.js');
 
 test('every unread part reaches a place of the screen, with words for it', () => {

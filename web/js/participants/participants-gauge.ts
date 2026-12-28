@@ -4,7 +4,7 @@ export type Metrics = Partial<import('../../../tests/front/types/api.generated.j
 import { ago, h, parse, when } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { decimalMark } from '../core/formats-pure.js';
-import { GAUGE_THRESHOLD } from '../sessions/sessions-pure.js';
+import { GAUGE_THRESHOLD } from '../sessions/sessions-pure.ts';
 import { toolOf } from '../network/network-pure.js';
 
 // Only measured sessions show a gauge; stale measures stay greyed with their age so they never read as fresh.

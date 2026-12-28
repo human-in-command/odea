@@ -392,7 +392,7 @@ test('sessions renders Work, Idle, To end columns, top-bar Sort/View toggles, an
     viewEl.id = 'view-sessions';
     dom.body.appendChild(viewEl);
 
-    const { loadSessions } = await import('../../../web/js/sessions/sessions.js');
+    const { loadSessions } = await import('../../../web/js/sessions/sessions.ts');
     setAppLanguage('en');
     await loadSessions();
 

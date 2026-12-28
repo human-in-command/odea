@@ -136,7 +136,7 @@ installGlobal('setInterval', (fn, ms) => { const id = nextInterval++; intervals.
 installGlobal('clearInterval', (id) => { intervals.delete(id); });
 Date.now = () => clock;
 
-const MC = await import('../../../web/js/machines/machine-connect.js');
+const MC = await import('../../../web/js/machines/machine-connect.ts');
 
 after(() => {
   Date.now = realDateNow;

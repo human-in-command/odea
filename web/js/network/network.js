@@ -32,7 +32,7 @@ import {
 import { createRereadGate } from '../core/change-pure.js';
 import { contextMode } from '../core/context-filter-pure.js';
 import { currentContextFilter } from '../core/context-filter.js';
-import { readSessions } from '../sessions/session-actions.js';
+import { readSessions } from '../sessions/session-actions.ts';
 import { fmtNum } from './network-palette.js';
 import {
   boundReplay, createTimeline, renderTimeline, replayCut, replayPlaying,

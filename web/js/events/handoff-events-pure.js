@@ -30,7 +30,7 @@
  * @property {string} texte
  */
 
-import { mentionText as autoHandoffMention } from '../sessions/auto-handoff-pure.js';
+import { mentionText as autoHandoffMention } from '../sessions/auto-handoff-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 
 /** @param {HandoffEventData} d @param {(name: string) => string} readableName @returns {string} */

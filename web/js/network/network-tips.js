@@ -10,7 +10,7 @@ import { humLabel } from './network-names.js';
 import { humanDrawnThreads, recentMin, relayedText, sessionDrawnThreads } from './network-facts.js';
 import { humanLastMessageText, humanPresenceLine } from '../participants/human-presence-pure.ts';
 import { noticeText, tn, tp } from '../i18n/i18n-pure.js';
-import { sessionAnswerLine } from '../sessions/session-answer-pure.js';
+import { sessionAnswerLine } from '../sessions/session-answer-pure.ts';
 import { teamLabel, who } from '../threads/share-pure.js';
 import { wakeupTip } from '../wakeups/wakeups-display-pure.ts';
 

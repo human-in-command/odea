@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const modulePath = fileURLToPath(new URL(
-  '../../../web/js/machines/machines-pure.js', import.meta.url));
+  '../../../web/js/machines/machines-pure.ts', import.meta.url));
 let P;
 try { P = await import(modulePath); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 

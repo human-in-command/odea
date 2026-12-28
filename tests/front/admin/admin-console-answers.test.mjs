@@ -1,4 +1,4 @@
-// #2219: identities/merge live in machines-withdraw-pure.js (loaded at boot),
+// #2219: identities/merge live in machines-withdraw-pure.ts (loaded at boot),
 // endpoints in admin-console-pure.js (deferred).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const CONSOLE = await import(fileURLToPath(new URL('../../../web/js/admin/admin-console-pure.ts', import.meta.url)));
-const MACHINES = await import(fileURLToPath(new URL('../../../web/js/machines/machines-withdraw-pure.js', import.meta.url)));
+const MACHINES = await import(fileURLToPath(new URL('../../../web/js/machines/machines-withdraw-pure.ts', import.meta.url)));
 const P = { functionalRows: CONSOLE.functionalRows, consoleMachine: MACHINES.consoleMachine, mergeNames: MACHINES.mergeNames };
 
 test('(a) the functional telemetry rows are read from `endpoints`, the name the server sends', () => {

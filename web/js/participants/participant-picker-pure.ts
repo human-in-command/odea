@@ -1,5 +1,5 @@
 import { tp } from '../i18n/i18n-pure.js';
-import { chosenModelLabel, regroupModelsByBase } from '../machines/machines-pure.js';
+import { chosenModelLabel, regroupModelsByBase } from '../machines/machines-pure.ts';
 import { offerModelSubscription } from './agent-address-pure.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';
 
@@ -16,7 +16,7 @@ export type PickedFolder = {
   repository?: boolean;
 };
 
-export type Approval = NonNullable<ReturnType<typeof import('../machines/machines-pure.js').approvalRequested>>;
+export type Approval = NonNullable<ReturnType<typeof import('../machines/machines-pure.ts').approvalRequested>>;
 
 export type Draft = {
   id: number;

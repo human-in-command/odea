@@ -16,7 +16,7 @@ import { unreadSentence } from '../core/unread-pure.js';
 import {
   chosenModelLabel, connectedMachines, effortField, extractModelEffort, initialModel, modelCatalog,
   modelDescriptionSummary, offeredTools, orderedRepos, regroupModelsByBase, toApproveNote, toolOrder, toolQuota,
-} from '../machines/machines-pure.js';
+} from '../machines/machines-pure.ts';
 import { formatLaunchAddress, offerModelSubscription } from './agent-address-pure.ts';
 import {
   compactLaunchAccountSummary, launchAccountChip, modelSelectionRoleCards, modelSelectionRoleName,

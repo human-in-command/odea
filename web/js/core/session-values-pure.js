@@ -1,6 +1,6 @@
 // @ts-check
 
-import { contextAlerts } from '../sessions/sessions-pure.js';
+import { contextAlerts } from '../sessions/sessions-pure.ts';
 
 /**
  * @typedef {import('../../../tests/front/types/api.generated.js').DomainLiveSessionValue} PushedSession

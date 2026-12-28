@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const web = (rel) => new URL(`../../../web/${rel}`, import.meta.url).href;
-const P = await import(web('js/sessions/auto-handoff-pure.js'));
+const P = await import(web('js/sessions/auto-handoff-pure.ts'));
 const I = await import(web('js/i18n/i18n-pure.js'));
 
 class FakeNode {
@@ -241,7 +241,7 @@ test('auto-handoff controller renders the pause indicator and toggles wakeups_pa
   };
 
   const { unregisterPoll } = await import(web('js/core/poll.js'));
-  const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.js'));
+  const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.ts'));
   t.after(() => unregisterPoll('auto-handoff'));
   I.setAppLanguage('en');
 

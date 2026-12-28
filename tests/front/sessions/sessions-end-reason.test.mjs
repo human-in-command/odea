@@ -1,10 +1,10 @@
-// Pure unit tests for session end_reason labels (sessions-pure.js) and the
+// Pure unit tests for session end_reason labels (sessions-pure.ts) and the
 // system thread-removal line (events-lifecycle-pure.js) in FR and EN (GH #1164).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
-import { END_KEYS, endLabel } from '../../../web/js/sessions/sessions-pure.js';
+import { END_KEYS, endLabel } from '../../../web/js/sessions/sessions-pure.ts';
 import { LIFECYCLE_RENDERERS } from '../../../web/js/events/events-lifecycle-pure.js';
 
 function withLang(lang, fn) {

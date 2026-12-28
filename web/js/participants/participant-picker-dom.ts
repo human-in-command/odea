@@ -59,7 +59,7 @@ export type LaunchPanelDom = {
 import { tp } from '../i18n/i18n-pure.js';
 import { h } from '../core/core.js';
 import { lengthWarning } from '../composer/composer.js';
-import { isFirstThread } from '../machines/machines-pure.js';
+import { isFirstThread } from '../machines/machines-pure.ts';
 
 export function buildThreadHeader(created: boolean, opts: PickerOptions): HeaderDom {
   const title = h('h2', { class: 'fp-h2', text: created ? tp('cp.new_thread') : tp('cp.add_here') });

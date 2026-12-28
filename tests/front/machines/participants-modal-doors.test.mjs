@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const P = await import(fileURLToPath(new URL(
-  '../../../web/js/machines/machines-pure.js', import.meta.url)));
+  '../../../web/js/machines/machines-pure.ts', import.meta.url)));
 
 test('agentName: tool is stripped from name, address stays on hover', () => {
   assert.equal(P.agentName({ name: 'demo-ops-zcode', agent_type: 'zcode' }), 'demo-ops');

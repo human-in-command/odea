@@ -1,5 +1,5 @@
 // Every connectable tool must have its own icon across all rendering surfaces, derived from
-// web/js/machines/tool-icons.js (#920).
+// web/js/machines/tool-icons.ts (#920).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +9,7 @@ const { TOOLS, ICONS } = await import(STATIC + 'js/core/tools.js');
 const { DRAWN_ICONS } = await import(STATIC + 'js/network/network-icons.js');
 const { toolOf } = await import(STATIC + 'js/network/network-pure.js');
 const { TOOL_STROKES } = await import(STATIC + 'js/participants/participants-gauge.ts');
-const { DRAWINGS } = await import(STATIC + 'js/machines/tool-icons.js');
+const { DRAWINGS } = await import(STATIC + 'js/machines/tool-icons.ts');
 
 test('every connectable tool has a drawing of its own in the three places', () => {
   const connectable = Object.entries(TOOLS).filter(([, f]) => f.provider);

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const R = await import(STATIC + 'js/machines/machine-connect-pure.js');
+const R = await import(STATIC + 'js/machines/machine-connect-pure.ts');
 
 test('canReconnect: a machine of mine that does not answer', () => {
   const p = (over) => ({ machine: 'box', kind: 'machine', mine: true, sessions: [], connector: { alive: false }, ...over });

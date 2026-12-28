@@ -1,8 +1,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { awaitingClickCount, awaitsConsent, launchConsentView } from '../../../web/js/machines/launch-consent-pure.js';
-import { connectedMachineBlockerLine } from '../../../web/js/machines/machines-participants-pure.js';
+import { awaitingClickCount, awaitsConsent, launchConsentView } from '../../../web/js/machines/launch-consent-pure.ts';
+import { connectedMachineBlockerLine } from '../../../web/js/machines/machines-participants-pure.ts';
 import { forYouParts } from '../../../web/js/for-you/for-you-pure.js';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 

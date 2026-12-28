@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { quotaUnmeasured, shownAccounts } from '../../../web/js/machines/machines-pure.js';
+import { quotaUnmeasured, shownAccounts } from '../../../web/js/machines/machines-pure.ts';
 import { bareUnmeasuredEntry, orderProvidersByImportance,
   ribbonKeepsAccount } from '../../../web/js/plans/plan-metering.ts';
 import { DICT, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.js';

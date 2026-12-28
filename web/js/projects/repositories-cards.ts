@@ -10,8 +10,8 @@ import { api, h } from '../core/core.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { formatMarkReason, formatPreflightIssue } from './repositories-pure.ts';
 import { measuredPresenceRows, projectMachines, sheetlessId } from './repositories-machines-pure.ts';
-import { repoLine, sectionIgnores, tagConnector } from '../machines/machines.js';
-import { trustedRoots } from '../machines/machines-pure.js';
+import { repoLine, sectionIgnores, tagConnector } from '../machines/machines.ts';
+import { trustedRoots } from '../machines/machines-pure.ts';
 import { formatDateShort, pill, renderHostChip } from './repositories-shared.ts';
 
 function renderDriftsCard(ctx: Ctx, repo: ProjectView) {

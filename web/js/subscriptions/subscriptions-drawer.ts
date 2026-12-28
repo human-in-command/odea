@@ -45,7 +45,7 @@ import {
   quotaLevelTier,
   QUOTA_WINDOW_KEYS,
 } from '../plans/account-quota-pure.ts';
-import { action } from '../machines/machines.js';
+import { action } from '../machines/machines.ts';
 import {
   accountMarkToggles,
   isLocalAccount,
@@ -53,7 +53,7 @@ import {
   machineState,
   quotaUnmeasured,
   reliability,
-} from '../machines/machines-pure.js';
+} from '../machines/machines-pure.ts';
 import { refreshPlans } from '../plans/plans.ts';
 import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.ts';
 import { levelBoxes } from './subscriptions-levels-box.ts';
@@ -70,7 +70,7 @@ import {
   localAccountStatus,
   subscriptionShortName,
 } from '../plans/subscription-models-pure.ts';
-import { toolIcon } from '../machines/tool-icons.js';
+import { toolIcon } from '../machines/tool-icons.ts';
 import {
   accountIconKey,
   accountPlanSubtitle,

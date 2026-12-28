@@ -17,12 +17,12 @@ import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import {
   threadAAddStrip, handoffNoteStrip, handoffStrip, renameStrip, terminateStrip, menuButton,
   canEndEffect, endEffect, openThreads, sessionItems, readSessions, forgetSessions, endText,
-} from '../sessions/session-actions.js';
+} from '../sessions/session-actions.ts';
 import { agentColor, fmtNum } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
-import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
-import { showsHandingOverBadge } from '../sessions/handoff-pure.js';
-import { sessionAnswerLine } from '../sessions/session-answer-pure.js';
+import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.ts';
+import { showsHandingOverBadge } from '../sessions/handoff-pure.ts';
+import { sessionAnswerLine } from '../sessions/session-answer-pure.ts';
 
 const NS_SVG = 'http://www.w3.org/2000/svg';
 

@@ -2,7 +2,7 @@
 import { h } from './core-dom.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { createTints, LIGHT_BACKGROUNDS, DARK_BACKGROUNDS, SLOT_COLORS_LIGHT, sessionFold } from './tints-pure.js';
-import { displayName } from '../sessions/sessions-pure.js';
+import { displayName } from '../sessions/sessions-pure.ts';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from '../participants/agent-name-pure.ts';
 import { TOOLS } from './tools.js';
 

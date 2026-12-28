@@ -11,8 +11,8 @@ import type { oneProposeForOne } from '../../../web/js/network/network-one-to-on
 import type {
   filteredOverview, getNetworkLayers, threadLiveliness,
 } from '../../../web/js/network/network-view-state.js';
-import type { readSessions, terminateStrip } from '../../../web/js/sessions/session-actions.js';
-import type { ActionSession } from '../../../web/js/sessions/session-actions-core.js';
+import type { readSessions, terminateStrip } from '../../../web/js/sessions/session-actions.ts';
+import type { ActionSession } from '../../../web/js/sessions/session-actions-core.ts';
 
 export type {
   ActionSession, CockpitState,

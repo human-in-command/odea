@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { isLocalAccount, shownAccounts } from '../../../web/js/machines/machines-pure.js';
+import { isLocalAccount, shownAccounts } from '../../../web/js/machines/machines-pure.ts';
 import { formatAgentAddress } from '../../../web/js/participants/agent-address-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 

@@ -2,7 +2,7 @@
 import { appendAll, clear, h } from '../core/core.js';
 import { unreadSentence } from '../core/unread-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { toolIcon } from '../machines/tool-icons.js';
+import { toolIcon } from '../machines/tool-icons.ts';
 import { buildLevelsCascade } from './levels-cascade-pure.ts';
 import { nextProjectKind, PROJECT_KINDS } from './levels-panel-pure.ts';
 import { renderNewerModels } from './levels-panel-newer.ts';

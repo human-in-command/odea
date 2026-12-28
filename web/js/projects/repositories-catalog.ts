@@ -20,7 +20,7 @@ import {
   repoBadges,
 } from './repositories-pure.ts';
 import { sheetlessId } from './repositories-machines-pure.ts';
-import { repoSlot } from '../machines/machines-pure.js';
+import { repoSlot } from '../machines/machines-pure.ts';
 import {
   badgeLabel,
   pill,

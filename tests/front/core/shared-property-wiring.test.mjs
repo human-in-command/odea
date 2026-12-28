@@ -177,11 +177,11 @@ async function withMockDom(fn) {
 test('all ⋯ menus pass { title, items } so .gs-menu-title renders', async () => {
   await withMockDom(async ({ doc, body }) => {
     const { setCurrentUser } = await import(STATIC + 'js/shell/state.js');
-    const { closeMenu } = await import(STATIC + 'js/sessions/session-actions.js');
+    const { closeMenu } = await import(STATIC + 'js/sessions/session-actions.ts');
     const { peopleCard } = await import(STATIC + 'js/participants/participants.ts');
-    const { createDrawerCells } = await import(STATIC + 'js/machines/machines-cells-drawer.js');
+    const { createDrawerCells } = await import(STATIC + 'js/machines/machines-cells-drawer.ts');
     const { renderOvThreads } = await import(STATIC + 'js/network/network-panels.js');
-    const { loadSessions } = await import(STATIC + 'js/sessions/sessions.js');
+    const { loadSessions } = await import(STATIC + 'js/sessions/sessions.ts');
     const { tp } = await import(STATIC + 'js/i18n/i18n-pure.js');
 
     setCurrentUser({ id: 1, login: 'alex', display_name: 'Alex' });

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const dossier = '../../../web/js/sessions/';
 let R;
 try {
-  R = await import(fileURLToPath(new URL(dossier + 'handoff-pure.js', import.meta.url)));
+  R = await import(fileURLToPath(new URL(dossier + 'handoff-pure.ts', import.meta.url)));
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

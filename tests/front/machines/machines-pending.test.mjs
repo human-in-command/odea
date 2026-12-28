@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const P = await import(fileURLToPath(new URL('../../../web/js/machines/machines-pending-pure.js', import.meta.url)));
-const V = await import(fileURLToPath(new URL('../../../web/js/machines/machines-view-pure.js', import.meta.url)));
+const P = await import(fileURLToPath(new URL('../../../web/js/machines/machines-pending-pure.ts', import.meta.url)));
+const V = await import(fileURLToPath(new URL('../../../web/js/machines/machines-view-pure.ts', import.meta.url)));
 
 function makeFakeDom() {
   class FakeNode {
@@ -284,7 +284,7 @@ test('tool accounts never appear in PENDING_KINDS and accountsLines never offers
   };
 
   await withFakeDom(async () => {
-    const { accountsLines } = await import(fileURLToPath(new URL('../../../web/js/machines/machines-inventory.js', import.meta.url)));
+    const { accountsLines } = await import(fileURLToPath(new URL('../../../web/js/machines/machines-inventory.ts', import.meta.url)));
     const machine = { id: 1, machine: 'alpha', mine: true, connector: { alive: true } };
     const lines = accountsLines(machine, [
       { id: 7, provider_label: 'Anthropic', label: 'pro', stable_identifier: true, machines: [{ machine: 'alpha', state: 'detected' }] },

@@ -17,9 +17,9 @@ import { workingOnes } from '../activity/activity.ts';
 import { createFilterBar, filterKinds, networkFilter } from './network-filter.js';
 import { filterCounts, isMonitorUnreachable, keptForState, scheduledThreads, seatedCodes } from './network-filter-pure.js';
 import { agentColor, colorsHuman, fmtNum, paletteScene, REDUCED } from './network-palette.js';
-import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
-import { showsHandingOverBadge } from '../sessions/handoff-pure.js';
-import { sessionAnswerLine } from '../sessions/session-answer-pure.js';
+import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.ts';
+import { showsHandingOverBadge } from '../sessions/handoff-pure.ts';
+import { sessionAnswerLine } from '../sessions/session-answer-pure.ts';
 import { momentLabel, replayCut, sliceText } from './network-timeline.js';
 
 const LINES_MONITOR = 6;

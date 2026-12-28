@@ -15,17 +15,17 @@ import { $, $$, all, api, SESSION_STATE, sessionState, h, navigate, agoView, HUM
   doSessionName } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { blockedText, POLL_DELAY_MS } from '../core/core-pure.js';
-import { sessionAnswerLine } from '../sessions/session-answer-pure.js';
+import { sessionAnswerLine } from '../sessions/session-answer-pure.ts';
 import { unfilteredPath } from '../core/context-filter-pure.js';
 import { notePulseClock, getCurrentUser, threadId } from '../shell/state.js';
 import { joinedSinceRead, keepListening, listeningFor, participantKey } from './listening-pure.ts';
 import { participantsWindow, openNewThread } from './participant-picker.ts';
 import { teamCandidates } from '../core/layouts.js';
 import { strip, orphelinesStrip, handoffNoteStrip, handoffStrip, renameStrip, terminateStrip,
-  threadSessionItems, readSessions, forgetSessions } from '../sessions/session-actions.js';
-import { canRemoveParticipant, orphanSessions } from '../sessions/session-actions-pure.js';
-import { showsHandingOverBadge } from '../sessions/handoff-pure.js';
-export type ActionSession = import('../sessions/session-actions-core.js').ActionSession;
+  threadSessionItems, readSessions, forgetSessions } from '../sessions/session-actions.ts';
+import { canRemoveParticipant, orphanSessions } from '../sessions/session-actions-pure.ts';
+import { showsHandingOverBadge } from '../sessions/handoff-pure.ts';
+export type ActionSession = import('../sessions/session-actions-core.ts').ActionSession;
 import { reasonCounter, validCause, CAUSE_MAX } from './departure-pure.ts';
 import { t as tr } from '../i18n/i18n.js';
 
@@ -147,7 +147,7 @@ export async function participantActions(t: ThreadView, p: Participant) {
       passation: s && (s.handoff || s.relais) ? () => setStrip(t.id, handoffNoteStrip(s, { fermer: closeStrip })) : null,
       retirer: withdraw,
       // `s` is null when the read failed: threadSessionItems then offers no "end" (#2086).
-      terminer: () => putDown(terminateStrip([(s as import('../sessions/session-actions-core.js').ActionSession)], { fermer: closeStrip, apres: after,
+      terminer: () => putDown(terminateStrip([(s as import('../sessions/session-actions-core.ts').ActionSession)], { fermer: closeStrip, apres: after,
         complement: tp('ppl.end_complement', { geste: tp('gs.remove_from_thread') }) })),
     }),
   };

@@ -240,7 +240,7 @@ test('header widgets redraw on language changes', async (t) => {
 
   const { unregisterPoll } = await import(web('js/core/poll.js'));
   const { chooseLanguage } = await import(web('js/i18n/i18n.js'));
-  const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.js'));
+  const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.ts'));
   const { startActivity, readActivity } = await import(web('js/activity/activity.ts'));
   t.after(() => { unregisterPoll('auto-handoff'); unregisterPoll('activity'); });
 
@@ -314,7 +314,7 @@ test('sessions prune tab filters, preserve action-strip focus and paginate ended
     return { ok: false, status: 500, headers: { get: () => 'application/json' }, json: async () => ({ error: 'unexpected' }), text: async () => path };
   };
 
-  const { loadSessions } = await import(web('js/sessions/sessions.js'));
+  const { loadSessions } = await import(web('js/sessions/sessions.ts'));
   await loadSessions(true);
 
   const viewSessions = elementsById.get('view-sessions');

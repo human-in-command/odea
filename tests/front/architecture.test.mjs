@@ -520,7 +520,7 @@ const FROZEN_AGORA_CSS_LINES = 2452;
 // lower an entry only by refactoring at or below the cap.
 const FROZEN_JS_OVER_CAP = {
   'decks/decks-pure.ts': 2433,
-  'machines/machines-pure.js': 1406,
+  'machines/machines-pure.ts': 1406,
 };
 
 const FROZEN_CSS_OVER_CAP = {};
@@ -1439,7 +1439,7 @@ const SERVER_COPY_CEILINGS = {
   'web/js/decks/decks-anchors-pure.ts': 1,
   'web/js/decks/decks-merge-pure.ts': 1,
   'web/js/events/events-pure.js': 1,
-  'web/js/sessions/warm-hibernate-pure.js': 0,
+  'web/js/sessions/warm-hibernate-pure.ts': 0,
   'web/js/usage/usage-explore-pure.ts': 1,
   'web/js/wakeups/wakeups-pure.ts': 1,
 };
@@ -1451,13 +1451,13 @@ function serverCopyDrift(sources) {
 const RAW_IN_TURN_CEILINGS = {
   'web/js/network/network-view-state.js': 1,
   'web/js/participants/participants-gauge.ts': 1,
-  'web/js/sessions/sessions-pure.js': 1,
+  'web/js/sessions/sessions-pure.ts': 1,
   'web/js/threads/thread-sheet-pure.js': 1,
 };
 
 const RAW_BUSY_CEILINGS = {
   'web/js/core/core-dom.js': 1,
-  'web/js/sessions/sessions-pure.js': 1,
+  'web/js/sessions/sessions-pure.ts': 1,
 };
 
 const RAW_ANSWERED_CEILINGS = {

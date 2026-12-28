@@ -2,7 +2,7 @@
 
 import { tn, tp, currentAppLanguage } from '../i18n/i18n-pure.js';
 import { normalizePermissions, permissionLabel } from '../threads/gateway-pure.js';
-import { contextAlerts } from '../sessions/sessions-pure.js';
+import { contextAlerts } from '../sessions/sessions-pure.ts';
 import { deckEntries, deckSignature, plainDecks } from './for-you-deck-pure.js';
 import { permissionSignature } from '../threads/permission-pure.js';
 import { threadWorkingInfo, threadBackgroundJobInfo } from '../activity/activity-threads-pure.ts';

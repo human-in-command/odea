@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
-import { approvalBody, approvalRequested } from '../../../web/js/machines/machines-repos-pure.js';
+import { approvalBody, approvalRequested } from '../../../web/js/machines/machines-repos-pure.ts';
 import { launchRefusalText } from '../../../web/js/participants/spawn-refusal-pure.ts';
 
 const refusal = (/** @type {string} */ error, /** @type {string} */ details) =>

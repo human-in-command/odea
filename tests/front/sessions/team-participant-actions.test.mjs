@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { canRemoveParticipant, threadSessionItems } from '../../../web/js/sessions/session-actions-pure.js';
+import { canRemoveParticipant, threadSessionItems } from '../../../web/js/sessions/session-actions-pure.ts';
 
 const teamThreadCreator = {
   id: 42,

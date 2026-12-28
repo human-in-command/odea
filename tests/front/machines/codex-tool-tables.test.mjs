@@ -5,7 +5,7 @@ import { test } from 'node:test';
 const base = '../../../web/js/';
 const R = await import(new URL(`${base}network/network-pure.js`, import.meta.url));
 const A = await import(new URL(`${base}activity/activity-pure.ts`, import.meta.url));
-const G = await import(new URL(`${base}sessions/session-actions-pure.js`, import.meta.url));
+const G = await import(new URL(`${base}sessions/session-actions-pure.ts`, import.meta.url));
 const F = await import(new URL(`${base}plans/plan-metering.ts`, import.meta.url));
 
 test('scene: codex has its icon and OpenAI account', () => {

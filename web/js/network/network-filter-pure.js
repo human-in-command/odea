@@ -1,7 +1,7 @@
 // @ts-check
 
 import { armedWakeup, drawnThreadSessions } from './network-pure.js';
-import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
+import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
 
 /**
  * @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} FilterThread

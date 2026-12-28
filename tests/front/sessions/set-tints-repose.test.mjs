@@ -10,7 +10,7 @@ globalThis.document ??= el();
 globalThis.navigator ??= { userAgent: 'node', language: 'fr' };
 globalThis.localStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const { clearTints, sessionStyle } = await import('../../../web/js/core/core-ident.js');
-const { setSessionPalette, setTints } = await import('../../../web/js/sessions/sessions-shared.js');
+const { setSessionPalette, setTints } = await import('../../../web/js/sessions/sessions-shared.ts');
 
 test('Sessions repaints its shades after another screen posted its registers', () => {
   setSessionPalette(new Map([['lien', 1]]), new Map());

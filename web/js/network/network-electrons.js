@@ -9,7 +9,7 @@ import { nodeWorks } from './network-session-state.js';
 import { readActivity } from '../activity/activity.ts';
 import { threadLinks } from '../threads/share-pure.js';
 import { tracking } from './network-tracking.js';
-import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
+import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiRecentResponse} UiRecentResponse */
 /** @typedef {import('./network-electrons-pure.js').ElectronEvent} ElectronEvent */

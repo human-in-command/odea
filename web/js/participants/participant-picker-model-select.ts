@@ -3,7 +3,7 @@ import { tp } from '../i18n/i18n-pure.js';
 import { clear, h } from '../core/core.js';
 import {
   chosenModelLabel, currentIndex, initialModel, listText, modelCatalog, pickerKey,
-} from '../machines/machines-pure.js';
+} from '../machines/machines-pure.ts';
 import { modelOptions } from './participant-picker-pure.ts';
 
 export type LaunchOffer = import('./participant-picker-pure.ts').LaunchOffer;

@@ -7,7 +7,7 @@ import {
   filterOrphanAccounts,
   isUnmeasuredConnected,
 } from '../../../web/js/plans/account-quota-pure.ts';
-import { shownAccounts } from '../../../web/js/machines/machines-pure.js';
+import { shownAccounts } from '../../../web/js/machines/machines-pure.ts';
 
 const machine = [{ machine: 'host-a', tools: ['claude'], state: 'detected' }];
 const installation = [{ id: 7, tool: 'claude', tool_account_id: 2 }];

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { topSummary } from '../../../web/js/activity/activity-pure.ts';
 import { pruneDocumentFilters } from '../../../web/js/documents/all-documents-pure.ts';
 import { pruneFilters } from '../../../web/js/core/filter-bar-pure.js';
-import { repoIndex } from '../../../web/js/machines/machines-pure.js';
+import { repoIndex } from '../../../web/js/machines/machines-pure.ts';
 
 const NOW = Date.parse('2026-12-08T12:00:00Z');
 

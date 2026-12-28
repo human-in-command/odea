@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const { applyForYouValues, applyThreadValues, concerns, forYouSessionIds } = await import(
   new URL('../../../web/js/core/session-values-pure.js', import.meta.url));
 const { ALERT_THRESHOLD } = await import(
-  new URL('../../../web/js/sessions/sessions-pure.js', import.meta.url));
+  new URL('../../../web/js/sessions/sessions-pure.ts', import.meta.url));
 
 const under = { state: 'ok', percent: ALERT_THRESHOLD - 10 };
 const over = { state: 'ok', percent: ALERT_THRESHOLD + 5 };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { offersWithoutModel, withoutBlockedTools } from '../../../web/js/machines/machines-participants-pure.js';
+import { offersWithoutModel, withoutBlockedTools } from '../../../web/js/machines/machines-participants-pure.ts';
 
 test('only a tool that needs a model and declares none is blocked', () => {
   const offers = [

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toolQuota } from '../../../web/js/machines/machines-tools-pure.js';
+import { toolQuota } from '../../../web/js/machines/machines-tools-pure.ts';
 
 test('a window of unknown share is never shown as 0 %', () => {
   const account = (quotas) => [{ machines: [{ machine: 'm', tools: ['t'], state: 'confirmed' }], quotas }];

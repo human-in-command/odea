@@ -1,8 +1,8 @@
 
 import { api, errorBox, h, navigate } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { browserSystem } from '../machines/machine-connect-pure.js';
-import { connectInline, stopConnect } from '../machines/machine-connect.js';
+import { browserSystem } from '../machines/machine-connect-pure.ts';
+import { connectInline, stopConnect } from '../machines/machine-connect.ts';
 import { approvalBody, askBody, installLine, launchFailureText, launchedThread, stepViews, toolLink } from './newcomer-guide-pure.js';
 
 /** @typedef {import('./newcomer-guide-pure.js').Guide} Guide */

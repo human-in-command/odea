@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const T = await import(STATIC + 'js/machines/tool-sheet-pure.js');
-const C = await import(STATIC + 'js/machines/tool-capabilities-pure.js');
+const T = await import(STATIC + 'js/machines/tool-sheet-pure.ts');
+const C = await import(STATIC + 'js/machines/tool-capabilities-pure.ts');
 
 function makeFakeDom() {
   class FakeNode {
@@ -206,7 +206,7 @@ test('toolSheet and toolComparison render zero SVGs, poll-free search, and What-
   };
 
   await withFakeDom(async (dom) => {
-    const { toolSheet, toolComparison } = await import(STATIC + 'js/machines/tool-sheet.js');
+    const { toolSheet, toolComparison } = await import(STATIC + 'js/machines/tool-sheet.ts');
     const columns = [{ id: 1, name: 'alpha', health: 'live', host: alpha }];
     const tools = [
       { tool: 'codex', deprecated: false, cells: new Map([[1, { state: 'on', version: '1.0' }]]) },

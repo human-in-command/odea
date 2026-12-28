@@ -88,7 +88,7 @@ const DEFERRED_SCREENS = [
   'usage/usage-explore-chart-pure.ts',
   'usage/usage-explore-rhythm.ts',
   'usage/usage-explore-sessions.ts',
-  'sessions/sessions.js',
+  'sessions/sessions.ts',
   'documents/all-documents.ts',
   'admin/admin-console.ts',
   'admin/admin-console-pure.ts',
@@ -112,7 +112,7 @@ test('app.js and documents.ts reference every lazy entry point via literal dynam
     'admin/admin.ts',
     'admin/admin-console.ts',
     'projects/repositories.ts',
-    'sessions/sessions.js',
+    'sessions/sessions.ts',
     'usage/usage.ts',
     'people/people.ts',
   ]) {

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const W = await import(new URL(
-  '../../../web/js/sessions/session-welcome-pure.js', import.meta.url).href);
+  '../../../web/js/sessions/session-welcome-pure.ts', import.meta.url).href);
 const P = await import(new URL(
-  '../../../web/js/sessions/session-actions-pure.js', import.meta.url).href);
+  '../../../web/js/sessions/session-actions-pure.ts', import.meta.url).href);
 const I = await import(new URL(
   '../../../web/js/i18n/i18n-pure.js', import.meta.url).href);
 

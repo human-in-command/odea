@@ -2,7 +2,7 @@
 import { $, $$, sessionAddress, ago, api, clear, errorBox, h, navigate, doSessionName, statePill, span } from '../core/core.js';
 import { PROGRESS_CHECK } from '../composer/shortcuts-pure.js';
 import { gauge } from '../participants/participants.ts';
-import { ALERT_THRESHOLD } from '../sessions/sessions-pure.js';
+import { ALERT_THRESHOLD } from '../sessions/sessions-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 import { ptState, forYouCorner, measuredSessionName } from './for-you-shared.js';

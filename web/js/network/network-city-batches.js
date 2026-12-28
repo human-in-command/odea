@@ -9,7 +9,7 @@ import { liveCircuit } from './network-circuit-life.js';
 import { cacheWarmth, outputRate, rise, risesForView } from './network-city-rise-pure.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { births, clearLineage, drawLine, drawSparks } from './network-city-lineage.js';
-import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
+import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
 import { readCurves } from './network-curves.js';
 import { repoG5 } from './network-g5-facts.js';
 import { NO_REPOSITORY } from './network-g5-measures-pure.js';

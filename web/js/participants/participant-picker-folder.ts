@@ -15,7 +15,7 @@ export type FolderApi = {
 
 import { tp } from '../i18n/i18n-pure.js';
 import { api, clear, h } from '../core/core.js';
-import { machineForRepo } from '../machines/machines-pure.js';
+import { machineForRepo } from '../machines/machines-pure.ts';
 
 function buildFolderBrowserDom() {
   const pathNav = h('span', { class: 'lc-nav-path' });

@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanButton } from '../../../web/js/sessions/sessions-pure.js';
+import { cleanButton } from '../../../web/js/sessions/sessions-pure.ts';
 
 test('N counts those whose end can be sent', () => {
   const b = cleanButton(['process', 'process', 'odea_only', 'non', 'demandee']);

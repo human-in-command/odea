@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const L = await import(STATIC + 'js/machines/machines-list-pure.js');
+const L = await import(STATIC + 'js/machines/machines-list-pure.ts');
 
 const col = (id, name, { health = 'live', owner = null, tools = [], repos = [], sessions = [] } = {}) => ({
   id,

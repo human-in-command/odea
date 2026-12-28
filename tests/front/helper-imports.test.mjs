@@ -1,4 +1,4 @@
-// Missing warm-hibernate-pure.js imports only fail at run time with ReferenceError.
+// Missing warm-hibernate-pure.ts imports only fail at run time with ReferenceError.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';

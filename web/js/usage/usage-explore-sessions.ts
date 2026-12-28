@@ -13,7 +13,7 @@ import { ago, h } from '../core/core.js';
 import { unreadSentence } from '../core/unread-pure.js';
 import { modelPill } from '../participants/model-pure.ts';
 import { toolDisplayName } from '../core/tools.js';
-import { toolIcon } from '../machines/tool-icons.js';
+import { toolIcon } from '../machines/tool-icons.ts';
 import {
   MEASURE_META,
   formatMeasureDisplay,

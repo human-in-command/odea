@@ -29,7 +29,7 @@ import { working } from '../activity/activity.ts';
 import {
   agentName, filterCards, inviteCards as cardsGuest, noSessionFold, sessionInitials,
   splitSessionsByRepo,
-} from '../machines/machines-pure.js';
+} from '../machines/machines-pure.ts';
 
 export const isHumanType = (t: string | null | undefined) => t === HUMAN_TYPE;
 

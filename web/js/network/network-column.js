@@ -1,7 +1,7 @@
 
 import { paletteScene } from './network-palette.js';
 import { DA } from './network-style.js';
-import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
+import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
 
 /**
  * @typedef {import('./network-style-3d.js').Lib3d} Lib3d

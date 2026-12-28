@@ -12,7 +12,7 @@ test('a text field typed by the user counts as touched', () => {
 });
 
 test('a checkbox without a value attribute is not spuriously marked touched', () => {
-  // Checkbox without a value attribute (sessions-shared.js): DOM returns
+  // Checkbox without a value attribute (sessions-shared.ts): DOM returns
   // .value === "on" while defaultValue stays "" without any user click.
   assert.equal(N.touchedField({ type: 'checkbox', value: 'on', defaultValue: '',
     checked: false, defaultChecked: false }), false);

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const T = await import(STATIC + 'js/machines/tool-sheet-pure.js');
+const T = await import(STATIC + 'js/machines/tool-sheet-pure.ts');
 
 const host = (id, machine, more = {}) => ({ id, machine, sessions: [], installations: [], ...more });
 const yes = { state: 'yes', kind: 'yes' };

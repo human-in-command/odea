@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-import { measureState, contextText, contextTitle } from '../../../web/js/sessions/sessions-pure.js';
+import { measureState, contextText, contextTitle } from '../../../web/js/sessions/sessions-pure.ts';
 
 test('measureState: the four states, never silent', () => {
   assert.equal(measureState(null), null);

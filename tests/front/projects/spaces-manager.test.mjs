@@ -373,7 +373,7 @@ test('header selector reloads on odea:spaces-changed and Machines screen resolve
   };
 
   const cf = await import('../../../web/js/core/context-filter.js');
-  const mi = await import('../../../web/js/machines/machines-inventory.js');
+  const mi = await import('../../../web/js/machines/machines-inventory.ts');
 
   cf.startContextFilter();
   await cf.refreshSpaces();

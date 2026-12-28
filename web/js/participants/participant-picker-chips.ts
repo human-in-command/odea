@@ -8,7 +8,7 @@ import { tp } from '../i18n/i18n-pure.js';
 import { api, clear, h, doSessionName, toolName } from '../core/core.js';
 import {
   agentName, approvalBody, approvalRequested, launchSentence, missingRefusal,
-} from '../machines/machines-pure.js';
+} from '../machines/machines-pure.ts';
 import { exhaustedRefusal } from './participant-picker-pure.ts';
 import { avatar, isHumanType } from './participant-picker-cards.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';

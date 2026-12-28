@@ -9,13 +9,13 @@ import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf
 import { GAUGE_THRESHOLD, measureAge } from '../participants/participants.ts';
 import { activitySession } from '../activity/activity.ts';
 import { sessionWorks, backgroundJob } from './network-session-state.js';
-import { contextText, measureState } from '../sessions/sessions-pure.js';
+import { contextText, measureState } from '../sessions/sessions-pure.ts';
 import { currentZone } from './network-zone.js';
 import { detailSig, readCurves, readCurvesDay, tokensCurve } from './network-curves.js';
 import { detailsSession } from './network-tips.js';
 import { duration, kTokens, sessionWorking, tokensPerHourText } from '../activity/activity-pure.ts';
 import { graph as sharedGraph } from './network-graph.js';
-import { liveContextMetrics, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
+import { liveContextMetrics, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.ts';
 import { modelPill } from '../participants/model-pure.ts';
 import { paletteScene } from './network-palette.js';
 import { passes } from './network-sieve.js';

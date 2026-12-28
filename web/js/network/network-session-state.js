@@ -5,7 +5,7 @@ import { replayCut } from './network-timeline.js';
 import { sceneGraph } from './network-facts.js';
 import { h, sessionState } from '../core/core.js';
 import { sessionBackgroundJob, sessionWorking } from '../activity/activity-pure.ts';
-import { showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
+import { showsHibernatedBadge } from '../sessions/warm-hibernate-pure.ts';
 import { tracking } from './network-tracking.js';
 import { workingSynced } from './network-pure.js';
 

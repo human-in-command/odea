@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { globalMcpConfirm, globalMcpList, mcpForTool, mcpOf } from '../../../web/js/machines/machines-mcp-pure.js';
+import { globalMcpConfirm, globalMcpList, mcpForTool, mcpOf } from '../../../web/js/machines/machines-mcp-pure.ts';
 
 test('mcpOf: absent or unknown values show nothing', () => {
   assert.equal(mcpOf(null), null);
