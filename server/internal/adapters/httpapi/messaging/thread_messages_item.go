@@ -12,6 +12,14 @@ import (
 // item renders one message of the page.
 func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRefs map[string]string, reactionsMap map[string][]httpx.ReactionGroupJSON) messageItemResponse {
 	ex := d.extras[m.ID]
+	if ex.deletedAt != nil {
+		ex.evidence = nil
+		ex.secretLike = nil
+		ex.options = nil
+		ex.recommended = nil
+		ex.confidences = nil
+		ex.stakes = ""
+	}
 	if ex.evidence == nil {
 		ex.evidence = []messageEvidenceJSON{}
 	}

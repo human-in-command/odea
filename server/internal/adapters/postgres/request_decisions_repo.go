@@ -43,7 +43,7 @@ func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64
 			ORDER BY rs.done_at DESC NULLS LAST, rs.id DESC
 			LIMIT 1
 		) ans ON TRUE
-		WHERE m.id = $1 AND m.kind = 'request'
+		WHERE m.id = $1 AND m.kind = 'request' AND m.deleted_at IS NULL
 	`, messageID).Scan(
 		&q.ThreadID, &q.ThreadSubject, &q.Content, &q.Summary, &q.OptionsRaw, &q.Recommended,
 		&q.AnswerOptsRaw, &q.AnswerText, &q.AnsweredAt, &q.AnsweredByName, &q.AnsweredByMach,

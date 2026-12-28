@@ -112,10 +112,15 @@ func (r *MessagingRepo) ListMessageFilesRaw(ctx context.Context, msgIDs []int64)
 
 func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64) ([]messagingports.MessageExtraRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT id, reply_to_defaulted, evidence, secret_like, options, recommended,
+		SELECT id, reply_to_defaulted,
+		       CASE WHEN deleted_at IS NULL THEN evidence ELSE NULL END,
+		       CASE WHEN deleted_at IS NULL THEN secret_like ELSE NULL END,
+		       CASE WHEN deleted_at IS NULL THEN options ELSE NULL END,
+		       CASE WHEN deleted_at IS NULL THEN recommended ELSE NULL END,
 		       deleted_at, deleted_by, deleted_reason, archived_at, archived_by,
 		       withdrawn_at, for_agent, for_session, event_data, display,
-		       confidences, COALESCE(stakes, ''),
+		       CASE WHEN deleted_at IS NULL THEN confidences ELSE NULL END,
+		       CASE WHEN deleted_at IS NULL THEN COALESCE(stakes, '') ELSE '' END,
 		       `+automaticAnswerSQL("messages.id")+`
 		FROM messages
 		WHERE id = ANY($1::bigint[])
