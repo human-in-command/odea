@@ -175,6 +175,36 @@ try {
     </div>
   </div>
 
+  <svg class="ag-defs" aria-hidden="true">
+    <symbol id="ag-claude" viewBox="-64 -64 128 128"><path class="il" d="M-56 0L56 0M-48.5-28L48.5 28M-28-48.5L28 48.5M0-56L0 56M28-48.5L-28 48.5M48.5-28L-48.5 28" stroke-width="11"/></symbol>
+    <symbol id="ag-codex" viewBox="-64 -64 128 128"><path class="if" d="M-30-54H30A24 24 0 0 1 54-30V30A24 24 0 0 1 30 54H-30A24 24 0 0 1-54 30V-30A24 24 0 0 1-30-54z"/><path class="ic" d="M-28-22L-6 0L-28 22M6 24H30" stroke-width="11"/></symbol>
+    <symbol id="ag-gemini" viewBox="-64 -64 128 128"><path class="if" d="M0-64Q8-8 64 0Q8 8 0 64Q-8 8-64 0Q-8-8 0-64z"/></symbol>
+    <symbol id="ag-cursor" viewBox="-64 -64 128 128"><path class="if" d="M0-58L50.2-29L50.2 29L0 58L-50.2 29L-50.2-29z"/><path class="ic" d="M0 0L0-58M0 0L50.2 29M0 0L-50.2 29" stroke-width="7"/></symbol>
+    <symbol id="ag-opencode" viewBox="-64 -64 128 128"><path class="il" d="M-14-46H-44V46H-14M14-46H44V46H14" stroke-width="13"/><path class="if" d="M-13-18H13V18H-13z"/></symbol>
+    <symbol id="ag-zcode" viewBox="-64 -64 128 128"><path class="if" d="M0-62L62 0L0 62L-62 0z"/><path class="ic" d="M-19-20H19L-19 20H19" stroke-width="11"/></symbol>
+    <symbol id="ag-grok" viewBox="-64 -64 128 128"><path class="il" d="M46 0A46 46 0 1 1-46 0A46 46 0 1 1 46 0z" stroke-width="11"/><path class="il" d="M-52 52L52-52" stroke-width="11"/></symbol>
+    <symbol id="ag-pi" viewBox="-64 -64 128 128"><path class="il" d="M-40-36H40M-18-36V36M18-36V24A12 12 0 0 0 36 36" stroke-width="11"/></symbol>
+    <symbol id="ag-mistral" viewBox="-64 -64 128 128"><path class="il" d="M-42-34L0 40L42-34" stroke-width="12"/></symbol>
+    <symbol id="ag-local" viewBox="-64 -64 128 128"><path class="il" d="M-50-42H50V-6H-50zM-50 10H50V46H-50z" stroke-width="10"/><path class="if" d="M-34-30H-18V-18H-34zM-34 22H-18V34H-34z"/></symbol>
+  </svg>
+  <div class="works">
+    <a class="works-all" href="#plans">
+      <span class="works-lead">지원 도구</span>
+      <span><svg aria-hidden="true"><use href="#ag-claude"/></svg>Claude Code</span>
+      <span><svg aria-hidden="true"><use href="#ag-codex"/></svg>Codex</span>
+      <span><svg aria-hidden="true"><use href="#ag-gemini"/></svg>Gemini</span>
+      <span><svg aria-hidden="true"><use href="#ag-cursor"/></svg>Cursor</span>
+      <span class="works-more"><svg aria-hidden="true"><use href="#ag-opencode"/></svg>OpenCode</span>
+      <span class="works-more"><svg aria-hidden="true"><use href="#ag-grok"/></svg>Grok Build</span>
+      <span class="works-more"><svg aria-hidden="true"><use href="#ag-zcode"/></svg>ZCode</span>
+      <span class="works-more"><svg aria-hidden="true"><use href="#ag-pi"/></svg>Pi</span>
+      <span class="works-more"><svg aria-hidden="true"><use href="#ag-mistral"/></svg>Mistral Vibe</span>
+      <span class="works-more"><svg aria-hidden="true"><use href="#ag-local"/></svg>Ollama, vLLM</span>
+      <span class="rest" aria-hidden="true">+6</span>
+    </a>
+    <a class="works-own" href="https://github.com/human-in-command/odea/blob/main/docs/reference/compatibility.md#ai-agent-harnesses-and-local-models">+ 직접 추가</a>
+  </div>
+
   <div class="hero-film">
     <div class="film-frame is-paused" id="hero-film">
       <video id="hero-video" class="film-video" muted loop playsinline preload="none" width="1920" height="1080" data-av1-hd-type="video/mp4; codecs=&quot;av01.0.08M.08&quot;" data-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-ko-1080p.av1.mp4" data-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-ko-720p.mp4" data-light-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-ko-light-1080p.av1.mp4" data-light-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-ko-light-720p.mp4" data-poster="../assets/film/film-ko-poster.webp" data-light-poster="../assets/film/film-ko-light-poster.webp" aria-label="Odea 애니메이션 미리보기: 프로젝트마다 AI 에이전트 팀이 꾸려지고, 마지막 결정은 당신 몫이에요"></video>
@@ -376,16 +406,16 @@ try {
     <p class="lead">로컬 서버, 무료 티어, 유료 플랜을 제공사에 묶이지 않은 화면에 나란히 둬요. 토큰은 각 에이전트가 쓰고, Odea는 토큰을 전혀 쓰지 않아요.</p>
   </div>
   <ul class="hn rv">
-    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-56 0L56 0M-48.5-28L48.5 28M-28-48.5L28 48.5M0-56L0 56M28-48.5L-28 48.5M48.5-28L-48.5 28" stroke-width="11"/></svg>Claude Code</li>
-    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M-30-54H30A24 24 0 0 1 54-30V30A24 24 0 0 1 30 54H-30A24 24 0 0 1-54 30V-30A24 24 0 0 1-30-54z"/><path class="ic" d="M-28-22L-6 0L-28 22M6 24H30" stroke-width="11"/></svg>Codex CLI</li>
-    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-64Q8-8 64 0Q8 8 0 64Q-8 8-64 0Q-8-8 0-64z"/></svg>Gemini CLI</li>
-    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-58L50.2-29L50.2 29L0 58L-50.2 29L-50.2-29z"/><path class="ic" d="M0 0L0-58M0 0L50.2 29M0 0L-50.2 29" stroke-width="7"/></svg>Cursor Agent</li>
-    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-14-46H-44V46H-14M14-46H44V46H14" stroke-width="13"/><path class="if" d="M-13-18H13V18H-13z"/></svg>OpenCode</li>
-    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="if" d="M0-62L62 0L0 62L-62 0z"/><path class="ic" d="M-19-20H19L-19 20H19" stroke-width="11"/></svg>ZCode / GLM</li>
-    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M46 0A46 46 0 1 1-46 0A46 46 0 1 1 46 0z" stroke-width="11"/><path class="il" d="M-52 52L52-52" stroke-width="11"/></svg>Grok Build</li>
-    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-40-36H40M-18-36V36M18-36V24A12 12 0 0 0 36 36" stroke-width="11"/></svg>Pi</li>
-    <li><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-42-34L0 40L42-34" stroke-width="12"/></svg>Mistral Vibe</li>
-    <li class="lo"><svg viewBox="-64 -64 128 128" aria-hidden="true"><path class="il" d="M-50-42H50V-6H-50zM-50 10H50V46H-50z" stroke-width="10"/><path class="if" d="M-34-30H-18V-18H-34zM-34 22H-18V34H-34z"/></svg><span>로컬: Ollama, vLLM, OpenAI 호환</span></li>
+    <li><svg aria-hidden="true"><use href="#ag-claude"/></svg>Claude Code</li>
+    <li><svg aria-hidden="true"><use href="#ag-codex"/></svg>Codex CLI</li>
+    <li><svg aria-hidden="true"><use href="#ag-gemini"/></svg>Gemini CLI</li>
+    <li><svg aria-hidden="true"><use href="#ag-cursor"/></svg>Cursor Agent</li>
+    <li><svg aria-hidden="true"><use href="#ag-opencode"/></svg>OpenCode</li>
+    <li><svg aria-hidden="true"><use href="#ag-zcode"/></svg>ZCode / GLM</li>
+    <li><svg aria-hidden="true"><use href="#ag-grok"/></svg>Grok Build</li>
+    <li><svg aria-hidden="true"><use href="#ag-pi"/></svg>Pi</li>
+    <li><svg aria-hidden="true"><use href="#ag-mistral"/></svg>Mistral Vibe</li>
+    <li class="lo"><svg aria-hidden="true"><use href="#ag-local"/></svg><span>로컬: Ollama, vLLM, OpenAI 호환</span></li>
   </ul>
   <div class="rv">
     <div class="tabs" id="ptabs" role="tablist">

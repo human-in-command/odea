@@ -447,6 +447,8 @@ def build_page(
         "HERO_NOT_AI_BODY": esc(t["hero.notAiBody"]),
         "HERO_CTA_START": esc(t["hero.ctaStart"]),
         "HERO_CTA_SCREENS": esc(t["hero.ctaScreens"]),
+        "HERO_WORKS_WITH": esc(t["hero.worksWith"]),
+        "HERO_WORKS_OWN": esc(t["hero.worksOwn"]),
         "HERO_FILM_ARIA": esc(t["hero.filmAria"]),
         "HERO_FILM_PLAY_ARIA": esc(t["hero.filmPlayAria"]),
         "HERO_FILM_PLAY_LABEL": esc(t["hero.filmPlayLabel"]),

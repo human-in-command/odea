@@ -6,6 +6,11 @@
 </p>
 
 <p align="center">
+  Works with <strong>Claude Code</strong> · <strong>Codex</strong> · <strong>Gemini</strong> · <strong>Cursor</strong> · <strong>OpenCode</strong> · <strong>Grok Build</strong> · <strong>ZCode</strong> · <strong>Pi</strong> · <strong>Mistral Vibe</strong><br/>
+  plus local models through <strong>Ollama</strong> and <strong>vLLM</strong>, or <a href="docs/reference/compatibility.md#ai-agent-harnesses-and-local-models">add your own</a>
+</p>
+
+<p align="center">
   <sub>
   <a href="https://human-in-command.github.io/odea/?lang=en">English</a> ·
   <a href="https://human-in-command.github.io/odea/fr/">Français</a> ·
