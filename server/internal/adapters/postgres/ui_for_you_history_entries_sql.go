@@ -27,21 +27,11 @@ func forYouHistoryEntriesQuery() string {
 	}, "\n")
 }
 
-const forYouDeckAnsweredSQL = `(d.answered_round IS NOT NULL
-	            AND d.answered_round = CASE WHEN d.state = 'draft' AND d.round > 1 THEN d.round - 1 ELSE d.round END)`
-
-const forYouDeckDecidedByMeSQL = `(dr.filed_at IS NOT NULL
-	        OR COALESCE(` + forYouDeckAnsweredSQL + ` AND dr.answered_round = d.answered_round, FALSE))`
-
 var forYouHistoryDecksBranchSQL = `
 	SELECT 'deck'::text AS kind,
 	       d.id,
 	       d.nature AS sub_state,
-	       CASE
-	           WHEN ` + forYouDeckAnsweredSQL + ` THEN 'answered'
-	           WHEN t.state IN ('closed', 'ferme') AND dr.filed_at IS NULL AND d.state <> 'reviewed' THEN 'expired'
-	           ELSE 'seen'
-	       END AS raw_outcome,
+	       d.state AS raw_outcome,
 	       d.title,
 	       COALESCE(d.question, '') AS summary,
 	       ''::text AS detail,
@@ -60,8 +50,8 @@ var forYouHistoryDecksBranchSQL = `
 	       CASE WHEN om.owner_user_id = $1 OR om.owner_user_id IS NULL THEN cs.code ELSE NULL END AS actor_session_code,
 	       cs.role AS actor_session_role,
 	       CASE WHEN om.owner_user_id = $1 OR om.owner_user_id IS NULL THEN NULLIF(oa.repo, '') ELSE NULL END AS actor_repo,
-	       CASE WHEN ` + forYouDeckDecidedByMeSQL + ` THEN COALESCE(NULLIF(u1.display_name, ''), u1.login, '') ELSE '' END AS decided_by,
-	       ` + forYouDeckDecidedByMeSQL + ` AS decided_by_me,
+	       COALESCE(NULLIF(u1.display_name, ''), u1.login, '') AS decided_by,
+	       FALSE AS decided_by_me,
 	       NULL::bigint AS machine_id,
 	       ''::text AS machine_name,
 	       ''::text AS tool,
@@ -75,11 +65,8 @@ var forYouHistoryDecksBranchSQL = `
 	       FALSE AS all_spaces,
 	       COALESCE(d.answered_round, d.round)::int AS int1,
 	       NULL::int AS int2,
-	       (SELECT COUNT(*)::int FROM blocks b WHERE b.deck_id = d.id AND b.archived_at IS NULL AND b.panel_id IS NULL AND b.type <> 'section'
-	         AND (jsonb_array_length(b.choices) > 0 OR (b.choices IS NULL AND d.nature = 'decide'))) AS int3,
-	       (SELECT COUNT(*)::int FROM blocks b WHERE b.deck_id = d.id AND b.archived_at IS NULL AND b.panel_id IS NULL AND b.type <> 'section'
-	         AND (jsonb_array_length(b.choices) > 0 OR (b.choices IS NULL AND d.nature = 'decide'))
-	         AND b.status IS NOT NULL AND lower(btrim(b.status)) NOT IN ('', 'to_review', 'a_voir')) AS int4,
+	       0::int AS int3,
+	       0::int AS int4,
 	       ''::text AS user_code,
 	       ''::text AS requested_ip,
 	       rc.slot AS color_slot,
@@ -90,7 +77,13 @@ var forYouHistoryDecksBranchSQL = `
 	           THEN COALESCE(d.reviewed_at, dr.filed_at, t.closed_at, d.ready_at, d.created_at)
 	           ELSE COALESCE(dr.filed_at, t.closed_at, d.ready_at, d.created_at)
 	       END AS decided_at,
-	       NULL::jsonb AS result_json
+	       jsonb_build_object(
+	           'round', d.round,
+	           'answered_round', d.answered_round,
+	           'read_answered_round', dr.answered_round,
+	           'thread_state', t.state,
+	           'filed', dr.filed_at IS NOT NULL
+	       ) AS result_json
 	FROM decks d
 	JOIN LATERAL (
 	    SELECT dt.thread_id, t2.subject, t2.team_id, t2.state, t2.closed_at

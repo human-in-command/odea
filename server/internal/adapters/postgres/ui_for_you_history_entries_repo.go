@@ -19,6 +19,7 @@ func (r *UIRepo) ListForYouHistoryEntries(ctx context.Context, userID int64, pla
 	defer rows.Close()
 
 	out := make([]uiports.UIForYouHistoryEntryRow, 0, limit)
+	deckIdx := map[int64]int{}
 	var foreignReqs []forYouPendingReqMeta
 	var foreignAgentIDs []int64
 	for rows.Next() {
@@ -64,7 +65,14 @@ func (r *UIRepo) ListForYouHistoryEntries(ctx context.Context, userID int64, pla
 		}
 		row.ActorAgentType = actorType
 		row.ColorHex = derefText(colorHex)
-		row.Outcome = mapHistoryEntryOutcome(row.Kind, rawOutcome)
+		if row.Kind == apiv3.ForYouHistoryKindDeck {
+			if err := applyDeckHistoryFacts(&row, rawOutcome, resultJSON); err != nil {
+				return nil, err
+			}
+			deckIdx[row.ID] = len(out)
+		} else {
+			row.Outcome = mapHistoryEntryOutcome(row.Kind, rawOutcome)
+		}
 		applyEntryIntFields(&row, int1, int2, int3, int4)
 		if (row.Kind == apiv3.ForYouHistoryKindDeck || row.Kind == apiv3.ForYouHistoryKindJoinRequest) &&
 			actorID > 0 && actorOwnerID > 0 && actorOwnerID != userID && !actorIsGuest &&
@@ -84,14 +92,100 @@ func (r *UIRepo) ListForYouHistoryEntries(ctx context.Context, userID int64, pla
 		return nil, fmt.Errorf("iterate for-you history entries: %w", err)
 	}
 	rows.Close()
+	if err := r.applyDeckHistoryTallies(ctx, out, deckIdx); err != nil {
+		return nil, err
+	}
 	r.applyForYouPublicHistoryEntryNames(ctx, out, foreignReqs, foreignAgentIDs, now)
 	return out, nil
 }
 
+type deckHistoryRawFacts struct {
+	Round             int    `json:"round"`
+	AnsweredRound     *int   `json:"answered_round"`
+	ReadAnsweredRound *int   `json:"read_answered_round"`
+	ThreadState       string `json:"thread_state"`
+	Filed             bool   `json:"filed"`
+}
+
+func applyDeckHistoryFacts(row *uiports.UIForYouHistoryEntryRow, state string, resultJSON []byte) error {
+	var raw deckHistoryRawFacts
+	if len(resultJSON) == 0 || json.Unmarshal(resultJSON, &raw) != nil {
+		return fmt.Errorf("read the facts of for-you history deck %d", row.ID)
+	}
+	facts := domain.DeckHistoryFacts{
+		State:             state,
+		Round:             raw.Round,
+		AnsweredRound:     raw.AnsweredRound,
+		ThreadState:       raw.ThreadState,
+		Filed:             raw.Filed,
+		ReadAnsweredRound: raw.ReadAnsweredRound,
+	}
+	row.Outcome = domain.DeckHistoryOutcomeOf(facts)
+	row.DecidedByMe = domain.DeckHistoryDecidedByMe(facts)
+	if !row.DecidedByMe {
+		row.DecidedBy = ""
+	}
+	return nil
+}
+
+func (r *UIRepo) applyDeckHistoryTallies(ctx context.Context, entries []uiports.UIForYouHistoryEntryRow, deckIdx map[int64]int) error {
+	if len(deckIdx) == 0 {
+		return nil
+	}
+	ids := make([]int64, 0, len(deckIdx))
+	for id := range deckIdx {
+		ids = append(ids, id)
+	}
+	rows, err := r.q(ctx).Query(ctx, `
+		SELECT b.deck_id, b.type, b.status, b.choices,
+		       CASE WHEN b.type = 'text' AND b.choices IS NULL AND d.nature = 'decide' THEN b.content END,
+		       d.nature, d.choice, b.archived_at, b.panel_id
+		FROM blocks b
+		JOIN decks d ON d.id = b.deck_id
+		WHERE b.deck_id = ANY($1::bigint[])
+	`, ids)
+	if err != nil {
+		return fmt.Errorf("query for-you history deck blocks: %w", err)
+	}
+	defer rows.Close()
+	blocksByDeck := make(map[int64][]domain.Block, len(ids))
+	for rows.Next() {
+		var (
+			deckID      int64
+			blockType   string
+			status      *string
+			stored      []byte
+			content     *string
+			nature      string
+			deckChoices []byte
+			archivedAt  *time.Time
+			panelID     *int64
+		)
+		if err := rows.Scan(&deckID, &blockType, &status, &stored, &content, &nature, &deckChoices, &archivedAt, &panelID); err != nil {
+			return fmt.Errorf("scan for-you history deck block: %w", err)
+		}
+		blk := domain.Block{
+			DeckID:     deckID,
+			Type:       blockType,
+			Status:     status,
+			Content:    content,
+			ArchivedAt: archivedAt,
+			PanelID:    panelID,
+			Choices:    domain.BlockChoices(blockType, content, stored, nature, domain.ParseDeckChoices(deckChoices)),
+		}
+		blocksByDeck[deckID] = append(blocksByDeck[deckID], blk)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate for-you history deck blocks: %w", err)
+	}
+	for id, i := range deckIdx {
+		entries[i].DeckBlocksTotal, entries[i].DeckBlocksDecided = domain.DeckHistoryCountsOf(blocksByDeck[id])
+	}
+	return nil
+}
+
 func mapHistoryEntryOutcome(kind apiv3.ForYouHistoryKind, raw string) apiv3.ForYouHistoryOutcome {
 	switch kind {
-	case apiv3.ForYouHistoryKindDeck:
-		return domain.DeckHistoryOutcome(raw == "answered", raw == "expired", raw == "seen")
 	case apiv3.ForYouHistoryKindPermission:
 		return domain.PermissionHistoryOutcome(raw)
 	case apiv3.ForYouHistoryKindLaunchConsent:
@@ -115,8 +209,6 @@ func applyEntryIntFields(row *uiports.UIForYouHistoryEntryRow, int1, int2 *int, 
 	switch row.Kind {
 	case apiv3.ForYouHistoryKindDeck:
 		row.DeckRound = int1
-		row.DeckBlocksTotal = int3
-		row.DeckBlocksDecided = int4
 	case apiv3.ForYouHistoryKindProjectAlert:
 		row.BaseVersion = int1
 		row.NewVersion = int2

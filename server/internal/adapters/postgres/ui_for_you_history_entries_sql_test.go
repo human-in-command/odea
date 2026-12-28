@@ -5,31 +5,27 @@ import (
 	"testing"
 )
 
-func TestForYouHistoryDecksBranchSQLCountsDecisionBlocksOnly(t *testing.T) {
-	totalIdx := strings.Index(forYouHistoryDecksBranchSQL, ") AS int3,")
-	decidedIdx := strings.Index(forYouHistoryDecksBranchSQL, ") AS int4,")
-	if totalIdx < 0 || decidedIdx <= totalIdx {
-		t.Fatalf("missing int3/int4 subqueries in forYouHistoryDecksBranchSQL")
-	}
-	int3SQL := forYouHistoryDecksBranchSQL[:totalIdx]
-	int4SQL := forYouHistoryDecksBranchSQL[totalIdx:decidedIdx]
-
-	required := []string{
-		"b.archived_at IS NULL",
-		"b.panel_id IS NULL",
-		"b.type <> 'section'",
-		"jsonb_array_length(b.choices) > 0",
-		"b.choices IS NULL AND d.nature = 'decide'",
-	}
-	for _, needle := range required {
-		if !strings.Contains(int3SQL, needle) {
-			t.Errorf("int3 (deck_blocks_total) subquery missing %q", needle)
-		}
-		if !strings.Contains(int4SQL, needle) {
-			t.Errorf("int4 (deck_blocks_decided) subquery missing %q", needle)
+func TestForYouHistoryDecksBranchSQLReturnsRawFacts(t *testing.T) {
+	for _, forbidden := range []string{
+		"answered_round = CASE",
+		"'answered'",
+		"'expired'",
+		"jsonb_array_length(b.choices)",
+		"COUNT(*)",
+	} {
+		if strings.Contains(forYouHistoryDecksBranchSQL, forbidden) {
+			t.Errorf("deck branch still decides the history with %q; leave it to domain", forbidden)
 		}
 	}
-	if !strings.Contains(int4SQL, "lower(btrim(b.status)) NOT IN ('', 'to_review', 'a_voir')") {
-		t.Errorf("int4 (deck_blocks_decided) subquery missing decided status predicate")
+	for _, needed := range []string{
+		"d.state AS raw_outcome",
+		"'answered_round', d.answered_round",
+		"'read_answered_round', dr.answered_round",
+		"'thread_state', t.state",
+		"'filed', dr.filed_at IS NOT NULL",
+	} {
+		if !strings.Contains(forYouHistoryDecksBranchSQL, needed) {
+			t.Errorf("deck branch misses raw fact %q", needed)
+		}
 	}
 }
