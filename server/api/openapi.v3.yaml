@@ -17626,6 +17626,11 @@ components:
           anyOf:
             - $ref: '#/components/schemas/PermissionIn'
             - type: 'null'
+        background:
+          anyOf:
+            - type: boolean
+            - type: 'null'
+          title: Background
       additionalProperties: false
       type: object
       required:
@@ -42937,6 +42942,7 @@ components:
         - spaces
         - tokens
         - tool
+        - work_state
       properties:
         activity:
           anyOf:
@@ -42980,6 +42986,14 @@ components:
           type: string
         why_not:
           $ref: '#/components/schemas/SessionActivityWhyNotJSON'
+        work_state:
+          type: string
+          enum:
+            - background
+            - idle
+            - unknown
+            - waiting
+            - working
     SessionActivityTokensJSON:
       type: object
       required:

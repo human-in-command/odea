@@ -31,7 +31,7 @@ func TestBuildDeckExcerpt(t *testing.T) {
 	t.Run("strips leading markdown headings and collapses whitespace", func(t *testing.T) {
 		raw := "  ##   Executive Summary\r\n\r\nFirst   paragraph\twith\nmultiple   lines.\n### Details\n#tag stays"
 		got := contenthttp.BuildDeckExcerpt(raw)
-		want := "Executive Summary First paragraph with multiple lines. Details #tag stays"
+		want := "Executive Summary · First paragraph with multiple lines. Details · #tag stays"
 		if got != want {
 			t.Fatalf("got %q, want %q", got, want)
 		}
@@ -516,7 +516,7 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 		if _, ok := found["preview_attachment_ids"].([]any); !ok {
 			t.Fatalf("GET %s: preview_attachment_ids is not an array: %#v", path, found["preview_attachment_ids"])
 		}
-		wantExcerpt := "Summary Unified document previews with clean excerpts."
+		wantExcerpt := "Summary · Unified document previews with clean excerpts."
 		if gotExcerpt, _ := found["excerpt"].(string); gotExcerpt != wantExcerpt {
 			t.Fatalf("GET %s: excerpt = %q, want %q", path, gotExcerpt, wantExcerpt)
 		}

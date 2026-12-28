@@ -243,7 +243,7 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 		if bgSince == "" {
 			bgSince = since
 		}
-		return contract.Activity{State: contract.ActivityWorking, Detail: "background", Since: bgSince}, true, nil
+		return contract.Activity{State: contract.ActivityWorking, Detail: "background", Background: true, Since: bgSince}, true, nil
 	}
 	return contract.Activity{State: contract.ActivityIdle, Since: turnEnded}, true, nil
 }
@@ -259,7 +259,7 @@ func (a *Agent) readInTurnActivityWith(c *conversation, since, turnEnded string,
 			if bgSince == "" {
 				bgSince = bgEnd
 			}
-			return contract.Activity{State: contract.ActivityWorking, Detail: "background", Since: bgSince}
+			return contract.Activity{State: contract.ActivityWorking, Detail: "background", Background: true, Since: bgSince}
 		}
 		if bgEnd != "" {
 			turnEnded = bgEnd

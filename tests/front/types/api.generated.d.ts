@@ -7021,6 +7021,9 @@ export type DomainSessionEndMode = 'none' | 'odea_only' | 'process';
 /** Go: odea/server/internal/domain.SessionSuccession */
 export type DomainSessionSuccession = 'handoff' | 'hibernation';
 
+/** Go: odea/server/internal/domain.SessionWorkState */
+export type DomainSessionWorkState = 'background' | 'idle' | 'unknown' | 'waiting' | 'working';
+
 /** Go: odea/server/internal/domain.ShowableSheet */
 export interface DomainShowableSheet {
   title: string;
@@ -8113,6 +8116,7 @@ export interface SessionActivitySessionJSON {
   activity: SessionActivityView | null;
   tokens: SessionActivityTokensJSON | null;
   in_turn: boolean;
+  work_state: DomainSessionWorkState;
   last_message_at: string | null;
   last_hour: SessionActivityLastHourJSON | null;
   why_not?: SessionActivityWhyNotJSON;

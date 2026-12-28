@@ -2,7 +2,7 @@
 import { h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { activitySession } from '../activity/activity.js';
-import { isBackgroundJobDetail, knownState, sessionActivityState } from '../activity/activity-pure.js';
+import { sessionBackgroundJob, sessionWorking } from '../activity/activity-pure.js';
 import { pressFilter } from './network-filter-pure.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 
@@ -34,10 +34,8 @@ export function filterKinds(s, seated) {
 function stateKind(s) {
   if (isHibernatedSession(s)) return 'hibernated';
   const a = s && s.session_id != null ? activitySession(s.session_id) : null;
-  if (!a) return null;
-  if (sessionActivityState(a) === 'working') return 'working';
-  const act = a.activity;
-  return act && knownState(act) === 'idle' && isBackgroundJobDetail(act.detail) ? 'job' : null;
+  if (sessionWorking(a)) return 'working';
+  return sessionBackgroundJob(a) ? 'job' : null;
 }
 
 // Buttons disable during replay because filter counts reflect live state only.

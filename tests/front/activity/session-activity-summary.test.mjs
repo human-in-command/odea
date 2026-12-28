@@ -17,21 +17,14 @@ function cas(nom, f) {
 const NOW = Date.parse('2026-10-12T17:30:00Z');
 const ilYa = (s) => new Date(NOW - s * 1000).toISOString();
 const act = (state, o = {}) => ({ state, detail: null, since: null, age_s: 20, stale: false, reliability: 'observed', ...o });
+const shown = (o) => {
+  if (!('activity' in o)) return 'idle';
+  return o.activity && !o.activity.stale ? o.activity.state : 'unknown';
+};
 const heure = (sortie, o = {}) => ({ working_seconds: 600, input: 10, output: sortie, cache_read: 4100000, cache_write: 1200, requests: 9, ...o });
 const S = (id, o = {}) => ({ id, code: `c${id}`, role: `Session ${id}`, agent: 'depot-claude', tool: 'claude-code',
-  repo: 'depot', activity: act('idle'), tokens: null, last_hour: null, ...o });
+  repo: 'depot', activity: act('idle'), work_state: shown(o), tokens: null, last_hour: null, ...o });
 const rep = (...sessions) => ({ now: new Date(NOW).toISOString(), machines: [{ machine: 'host', sessions }] });
-
-cas('known state: working, waiting, idle; unknown, stale or missing: null', () => {
-  assert.equal(A.knownState(act('working')), 'working');
-  assert.equal(A.knownState(act('waiting')), 'waiting');
-  assert.equal(A.knownState(act('idle')), 'idle');
-  assert.equal(A.knownState(act('unknown')), null);
-  assert.equal(A.knownState(act('working', { stale: true })), null);
-  assert.equal(A.knownState(act('unknown', { stale: true })), null);
-  assert.equal(A.knownState(null), null);
-  assert.equal(A.knownState({ state: 'autre' }), null);
-});
 
 cas('idle label is only a display label', () => {
   assert.equal(A.STATE_LABEL.idle, 'au repos');

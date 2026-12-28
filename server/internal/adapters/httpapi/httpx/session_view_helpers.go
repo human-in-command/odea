@@ -157,6 +157,10 @@ func StructuralSessionLiveState(now time.Time, in SessionLiveStateInput) domain.
 		d.PulseState = in.Presence.PulseState
 		d.WaitingUntil = in.Presence.WaitingUntil
 		d.LastPulseAt = in.Presence.LastPulseAt
+		d.ActivityAt = in.Presence.ActivityAt
+		d.PresenceSeenAt = in.Presence.LastSeenAt
+		d.Background = in.Presence.ActivityBackground
+		d.SelfPresence = in.Presence.Presence
 	}
 	return domain.StructuralSessionLiveState(now, d)
 }
@@ -290,18 +294,34 @@ func BuildSessionActivityView(now time.Time, endedAt *time.Time, pres *ports.Ses
 			State:       outState,
 		}
 	}
-	// Occupancy is the screen's rule, decided by domain.SessionBusy.
-	inTurn := false
-	if pres != nil {
-		inTurn = domain.SessionBusy(domain.PresenceFacts{
-			InTurn:        pres.InTurn,
-			ActivityState: pres.ActivityState,
-			ActivityAt:    pres.ActivityAt,
-			LastSeenAt:    pres.LastSeenAt,
-			Ended:         endedAt != nil,
-		}, now)
-	}
+	inTurn := pres != nil && domain.SessionBusy(PresenceFacts(endedAt, pres), now)
 	return actObj, inTurn
+}
+
+// PresenceFacts hands a presence to the domain rules.
+func PresenceFacts(endedAt *time.Time, pres *ports.SessionPresence) domain.PresenceFacts {
+	if pres == nil {
+		return domain.PresenceFacts{Ended: endedAt != nil}
+	}
+	return domain.PresenceFacts{
+		InTurn:        pres.InTurn,
+		ActivityState: pres.ActivityState,
+		ActivityAt:    pres.ActivityAt,
+		LastSeenAt:    pres.LastSeenAt,
+		Background:    pres.ActivityBackground,
+		PulseState:    pres.PulseState,
+		LastPulseAt:   pres.LastPulseAt,
+		Presence:      pres.Presence,
+		Ended:         endedAt != nil,
+	}
+}
+
+// SessionWorkState is what a session is doing, from its live presence.
+func SessionWorkState(now time.Time, endedAt *time.Time, pres *ports.SessionPresence) domain.SessionWorkState {
+	if pres == nil {
+		return domain.SessionWorkStateUnknown
+	}
+	return domain.DecideSessionWorkState(PresenceFacts(endedAt, pres), now)
 }
 
 func (rd *ReadModel) LoadUserLevelOverridesByOwners(ctx context.Context, ownerUserIDs []int64) map[int64][]domain.UserLevelOverride {

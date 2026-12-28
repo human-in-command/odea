@@ -259,10 +259,11 @@ type connectorActivityPermissionRequest struct {
 }
 
 type connectorActivityStateRequest struct {
-	_      struct{} `api:"name=ActivityIn"`
-	State  string   `json:"state" api:"required,max=20"`
-	Detail string   `json:"detail" api:"null,max=40"`
-	Since  string   `json:"since" api:"null,max=40"`
+	_          struct{} `api:"name=ActivityIn"`
+	State      string   `json:"state" api:"required,max=20"`
+	Detail     string   `json:"detail" api:"null,max=40"`
+	Since      string   `json:"since" api:"null,max=40"`
+	Background bool     `json:"background" api:"null"`
 	// Permission names the tool a blocked session waits on. The
 	// English keys are canonical; the legacy `outil` key is accepted.
 
@@ -304,6 +305,7 @@ func connectorActivityItems(sessions []connectorActivitySessionRequest) []orches
 		if s.Activity != nil {
 			it.State = s.Activity.State
 			it.Detail = s.Activity.Detail
+			it.Background = s.Activity.Background
 			if p := s.Activity.Permission; p != nil {
 				tool := p.Tool
 				if strings.TrimSpace(tool) == "" {

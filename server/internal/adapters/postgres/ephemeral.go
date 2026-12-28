@@ -62,12 +62,12 @@ INSERT INTO ephemeral_session_presence (
 	session_id, last_seen_at, last_pulse_at, pulse_state,
 	waiting_until, last_read_at, presence, presence_note,
 	presence_at, in_turn, activity_state, activity_detail,
-	activity_since, activity_at, last_busy_at, expires_at
+	activity_since, activity_at, last_busy_at, expires_at, activity_background
 ) VALUES (
 	$1, $2, $3, $4,
 	$5, $6, $7, $8,
 	$9, $10, $11, $12,
-	$13, $14, $15, $16
+	$13, $14, $15, $16, $17
 )
 ON CONFLICT (session_id) DO UPDATE SET
 	last_seen_at    = EXCLUDED.last_seen_at,
@@ -84,7 +84,8 @@ ON CONFLICT (session_id) DO UPDATE SET
 	activity_since  = EXCLUDED.activity_since,
 	activity_at     = EXCLUDED.activity_at,
 	last_busy_at    = GREATEST(ephemeral_session_presence.last_busy_at, EXCLUDED.last_busy_at),
-	expires_at      = EXCLUDED.expires_at`
+	expires_at      = EXCLUDED.expires_at,
+	activity_background = EXCLUDED.activity_background`
 
 	_, err := s.pool.Exec(ctx, q,
 		p.SessionID,
@@ -103,6 +104,7 @@ ON CONFLICT (session_id) DO UPDATE SET
 		utcTimePtr(p.ActivityAt),
 		utcTimePtr(p.LastBusyAt),
 		expiresAt,
+		p.ActivityBackground,
 	)
 	if err != nil {
 		return fmt.Errorf("postgres ephemeral: upsert presence %d: %w", p.SessionID, err)
@@ -118,7 +120,7 @@ SELECT
 	session_id, last_seen_at, last_pulse_at, pulse_state,
 	waiting_until, last_read_at, presence, presence_note,
 	presence_at, in_turn, activity_state, activity_detail,
-	activity_since, activity_at, last_busy_at
+	activity_since, activity_at, last_busy_at, activity_background
 FROM ephemeral_session_presence
 WHERE session_id = $1 AND expires_at > $2`
 
@@ -145,7 +147,7 @@ SELECT
 	session_id, last_seen_at, last_pulse_at, pulse_state,
 	waiting_until, last_read_at, presence, presence_note,
 	presence_at, in_turn, activity_state, activity_detail,
-	activity_since, activity_at, last_busy_at
+	activity_since, activity_at, last_busy_at, activity_background
 FROM ephemeral_session_presence
 WHERE session_id = ANY($1) AND expires_at > $2`
 
@@ -410,6 +412,7 @@ func scanPresence(row rowScanner) (ports.SessionPresence, error) {
 		&p.ActivitySince,
 		&p.ActivityAt,
 		&p.LastBusyAt,
+		&p.ActivityBackground,
 	)
 	if err != nil {
 		return ports.SessionPresence{}, err

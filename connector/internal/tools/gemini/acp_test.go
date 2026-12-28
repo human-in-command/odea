@@ -864,7 +864,7 @@ func TestACPSteeringDuringBackgroundTaskAfterFinished(t *testing.T) {
 		t.Fatalf("ReadTurnState during background task wait: occ=%v ok=%v err=%v", occ, ok, err)
 	}
 	act, ok, err := a.ReadActivity(loc)
-	if err != nil || !ok || act.State != contract.ActivityWorking || act.Detail != "background" {
+	if err != nil || !ok || act.State != contract.ActivityWorking || act.Detail != "background" || !act.Background {
 		t.Fatalf("ReadActivity during background task wait: %+v ok=%v err=%v", act, ok, err)
 	}
 

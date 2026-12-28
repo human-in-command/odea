@@ -14,11 +14,11 @@ test('activity: topSummary splits working and waiting sessions as served', () =>
     machines: [{
       machine: 'host-a',
       sessions: [
-        { id: 1, code: 'w1', agent: 'a', in_turn: true, activity: { state: 'working' }, context_tags: ['work'] },
-        { id: 2, code: 'p1', agent: 'b', in_turn: true, activity: { state: 'working' }, context_tags: ['personal'] },
-        { id: 3, code: 'd1', agent: 'c', activity: { state: 'waiting' }, context_tags: ['personal', 'work'] },
-        { id: 4, code: 'u1', agent: 'd', activity: { state: 'waiting' }, context_tags: [] },
-        { id: 5, code: 'pw', agent: 'e', activity: { state: 'waiting' }, context_tags: ['personal'] },
+        { id: 1, code: 'w1', agent: 'a', in_turn: true, work_state: 'working', context_tags: ['work'] },
+        { id: 2, code: 'p1', agent: 'b', in_turn: true, work_state: 'working', context_tags: ['personal'] },
+        { id: 3, code: 'd1', agent: 'c', work_state: 'waiting', context_tags: ['personal', 'work'] },
+        { id: 4, code: 'u1', agent: 'd', work_state: 'waiting', context_tags: [] },
+        { id: 5, code: 'pw', agent: 'e', work_state: 'waiting', context_tags: ['personal'] },
       ],
     }],
   };

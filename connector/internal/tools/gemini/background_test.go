@@ -233,7 +233,7 @@ func TestReadActivityBackgroundTaskStates(t *testing.T) {
 			t.Fatalf("ReadTurnState during background task = (%v, %v, %v), want (false, true, nil)", inTurn, ok, err)
 		}
 		act, ok, err := a.ReadActivity(loc)
-		if err != nil || !ok || act.State != contract.ActivityWorking || act.Detail != "background" {
+		if err != nil || !ok || act.State != contract.ActivityWorking || act.Detail != "background" || !act.Background {
 			t.Fatalf("ReadActivity during background task = (%+v, %v, %v), want working/background", act, ok, err)
 		}
 
@@ -272,7 +272,7 @@ func TestReadActivityBackgroundTaskStates(t *testing.T) {
 		})
 
 		act, ok, err := a.ReadActivity(loc)
-		if err != nil || !ok || act.State != contract.ActivityWorking || act.Detail != "background" {
+		if err != nil || !ok || act.State != contract.ActivityWorking || act.Detail != "background" || !act.Background {
 			t.Fatalf("ReadActivity with live child outside inACPTurn = (%+v, %v, %v), want working/background", act, ok, err)
 		}
 

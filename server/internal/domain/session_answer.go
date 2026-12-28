@@ -93,6 +93,10 @@ type StructuralLiveStateInput struct {
 	PulseState       string
 	WaitingUntil     *time.Time
 	LastPulseAt      *time.Time
+	ActivityAt       *time.Time
+	PresenceSeenAt   time.Time
+	Background       bool
+	SelfPresence     string
 	HasDisconnection bool
 	DeliveryBlocked  string
 	InactiveAfterMin int
@@ -122,10 +126,15 @@ func StructuralSessionLiveState(now time.Time, in StructuralLiveStateInput) Sess
 		return SessionStateUnreachable
 	}
 	if in.HasPresence {
-		if (in.InTurn != nil && *in.InTurn) ||
-			strings.EqualFold(in.ActivityState, "working") ||
-			in.PulseState == "alive_busy" {
+		switch DecideSessionWorkState(PresenceFacts{
+			InTurn: in.InTurn, ActivityState: in.ActivityState, ActivityAt: in.ActivityAt,
+			LastSeenAt: in.PresenceSeenAt, Background: in.Background,
+			PulseState: in.PulseState, LastPulseAt: in.LastPulseAt, Presence: in.SelfPresence,
+		}, now) {
+		case SessionWorkStateWorking:
 			return SessionStateBusy
+		case SessionWorkStateWaiting, SessionWorkStateBackground:
+			return SessionStateListening
 		}
 		if (in.WaitingUntil != nil && in.WaitingUntil.After(now)) ||
 			(in.LastPulseAt != nil && now.Sub(*in.LastPulseAt) <= ConnectorPulseWindow) {

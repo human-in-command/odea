@@ -1,7 +1,9 @@
 package content
 
 import (
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"odea/server/internal/domain"
 )
@@ -33,5 +35,34 @@ func TestDeckPreviewTakesTheExcerptAfterADiagram(t *testing.T) {
 	}
 	if got := DeckPreviewOf(blocks[:1]).Excerpt; got != "" {
 		t.Errorf("excerpt of a diagram alone = %q, want none", got)
+	}
+}
+
+func TestBuildDeckExcerptSeparatesAHeadingFromWhatFollows(t *testing.T) {
+	for name, tc := range map[string]struct{ content, want string }{
+		"a heading then a paragraph": {"## Print run\nPaper for the six titles.", "Print run · Paper for the six titles."},
+		"two headings in a row":      {"# Print run\n## Paper\nSix titles.", "Print run · Paper · Six titles."},
+		"a heading ending with ?":    {"## Why?\nBecause.", "Why? Because."},
+		"a heading ending with .":    {"## Done.\nNext step.", "Done. Next step."},
+		"a heading alone":            {"## Print run", "Print run"},
+		"a paragraph on two lines":   {"First line\nsecond line.", "First line second line."},
+		"a heading then a table row": {"## Costs\n| Paper | 4 |", "Costs · Paper · 4"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := BuildDeckExcerpt(tc.content); got != tc.want {
+				t.Errorf("BuildDeckExcerpt(%q) = %q, want %q", tc.content, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestBuildDeckExcerptKeepsTheLengthLimitWithASeparator(t *testing.T) {
+	heading := "## " + strings.Repeat("a", DeckPreviewMaxRunes-3)
+	got := BuildDeckExcerpt(heading + "\nafter")
+	if n := utf8.RuneCountInString(got); n > DeckPreviewMaxRunes {
+		t.Errorf("excerpt has %d runes, want at most %d", n, DeckPreviewMaxRunes)
+	}
+	if !strings.HasSuffix(got, "…") {
+		t.Errorf("excerpt = %q, want it truncated with an ellipsis", got)
 	}
 }

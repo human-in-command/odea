@@ -277,6 +277,7 @@
   #thread-main .ligne > summary { min-height: 44px; }
   #thread-main .th-under .rail-jump { min-height: 36px; }
 }
+#thread-main .th-line .th-team-slot { display: contents; }
 @media (max-width: 640px) {
   #thread-main .thread-head { padding: calc(5px + env(safe-area-inset-top)) 8px 5px; }
   #thread-main .th-line { flex-wrap: wrap; gap: 2px 4px; }
@@ -284,6 +285,9 @@
   #thread-main .thread-act-menu .menu-btn { width: 44px; height: 44px; border: 0; background: none; }
   #thread-main .th-line .thread-title { display: block; flex: 1 1 0; font-size: 17px; line-height: 44px;
     white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: unset; cursor: pointer; }
+  #thread-main .th-line .th-team-slot { display: block; order: 8; flex: 0 0 100%; min-width: 0; box-sizing: border-box; padding-left: 48px; }
+  #thread-main .thread-head .th-line .th-team-slot > .tag { display: block; width: max-content; max-width: 100%; margin: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #thread-main .th-under, #thread-main .thread-head .thread-vis, #thread-main .thread-col > .wakeup-banner { display: none; }
   #thread-main .th-actions { order: 9; flex: 1 1 100%; padding: 0 0 4px 48px; }
   #thread-main .th-wakeup { display: grid; place-items: center; flex: none; min-width: 44px; height: 44px; padding: 0 2px;

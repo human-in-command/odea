@@ -22,6 +22,7 @@ type ActivityDetailView struct {
 	State      string                  `json:"state"`
 	Detail     string                  `json:"detail,omitempty"`
 	Since      string                  `json:"since,omitempty"`
+	Background bool                    `json:"background,omitempty"`
 	Permission *ActivityPermissionView `json:"permission,omitempty"`
 }
 
@@ -76,7 +77,9 @@ func (a *SessionActivity) View() *SessionActivityView {
 		act := &ActivityDetailView{
 			State:  a.Activity.State,
 			Detail: a.Activity.Detail,
-			Since:  a.Activity.Since,
+
+			Background: a.Activity.Background,
+			Since:      a.Activity.Since,
 		}
 		// what the session is asking, when it is waiting for a permission
 		// (the server turns it into the "For You" card).

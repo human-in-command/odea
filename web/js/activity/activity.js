@@ -125,7 +125,7 @@ export function knownStates() {
 /**
  * @returns {Set<number> | null}
  */
-export function workingOnes() { return last ? workingIds(last, doNow()) : null; }
+export function workingOnes() { return last ? workingIds(last) : null; }
 
 /**
  * @param {string} state

@@ -58,24 +58,16 @@ export function shortTool(t) {
   return (Object.hasOwn(tools, t) && tools[t] && tools[t].name) || t;
 }
 
-/**
- * @param {ActivityView | null | undefined} a
- * @returns {KnownState | null}
- */
-export function knownState(a) {
-  if (!a || a.stale) return null;
-  return KNOWN_STATES.includes(a.state) ? /** @type {KnownState} */ (a.state) : null;
-}
+/** @type {Record<ActivitySessionJSON['work_state'], KnownState | null>} */
+const SHOWN_STATE = { working: 'working', waiting: 'waiting', background: 'idle', idle: 'idle', unknown: null };
 
 /**
- * Fall back to 'working' on fresh in_turn so Participants/Network match the top bar.
+ * The server decides what a session is doing; a background task alone is at rest.
  * @param {ActivitySession | null | undefined} s
  * @returns {KnownState | null}
  */
 export function sessionActivityState(s) {
-  if (!s) return null;
-  const e = knownState(s.activity);
-  return e || (s.in_turn === true ? 'working' : null);
+  return (s && SHOWN_STATE[s.work_state]) || null;
 }
 
 /**
@@ -87,23 +79,7 @@ export function detailText(state, detail) {
   if (!detail) return null;
   if (state === 'working') return WORKING_DETAIL[detail] ? tp(WORKING_DETAIL[detail]) : detail;
   if (state === 'waiting') return WAITING_DETAIL[detail] ? tp(WAITING_DETAIL[detail]) : detail;
-  // The turn is over but a job still runs in the background: this is not work.
-  if (state === 'idle' && isBackgroundJobDetail(detail)) return tp('act.bg_job');
   return null;
-}
-
-// Normalized server string for Claude Code shell background jobs.
-export const BACKGROUND_JOB = 'job de fond';
-export const BACKGROUND_JOB_EN = 'background job';
-
-/**
- * @param {unknown} detail
- * @returns {boolean}
- */
-export function isBackgroundJobDetail(detail) {
-  if (typeof detail !== 'string') return false;
-  const d = detail.trim().toLowerCase();
-  return d === BACKGROUND_JOB || d === BACKGROUND_JOB_EN;
 }
 
 /**
@@ -136,16 +112,16 @@ export function duration(s) {
  * @returns {StateLine | null}
  */
 export function stateLine(s, nowMs) {
-  const a = s && s.activity;
-  const state = knownState(a);
-  if (state) {
-    return { state, label: STATE_LABEL[state], detail: detailText(state, a && a.detail),
-      sinceS: secondsSince(a && a.since, nowMs) };
-  }
-  if (s && s.in_turn === true) {
-    return { state: 'working', label: STATE_LABEL.working, detail: tp(WORKING_DETAIL.tour), sinceS: null };
-  }
-  return null;
+  const state = sessionActivityState(s);
+  if (!s || !state) return null;
+  // A measure that says something else than the state does not date or detail it.
+  const background = sessionBackgroundJob(s);
+  const a = s.activity && !s.activity.stale && (background || s.activity.state === state) ? s.activity : null;
+  let detail = null;
+  if (background) detail = tp('act.bg_job');
+  else if (a) detail = detailText(state, a.detail);
+  else if (state === 'working') detail = tp(WORKING_DETAIL.tour);
+  return { state, label: STATE_LABEL[state], detail, sinceS: a ? secondsSince(a.since, nowMs) : null };
 }
 
 /**
@@ -292,21 +268,6 @@ const nameOf = (s) => s.role || (s.repo && s.repo !== 'aucun' ? `${s.repo} · ${
  */
 export function activityName(s) { return nameOf(s); }
 
-// Recent-message activity window (3 min) for sessions without connector telemetry.
-const WORKING_MESSAGE_S = 180;
-
-/**
- * @param {{ in_turn?: boolean, last_message_at?: string | null } | null | undefined} s
- * @param {number} nowMs
- * @returns {boolean}
- */
-export function working(s, nowMs) {
-  if (!s) return false;
-  if (s.in_turn === true) return true;
-  const age = secondsSince(s.last_message_at, nowMs);
-  return age != null && age < WORKING_MESSAGE_S;
-}
-
 /**
  * @param {ActivitySession | null | undefined} s
  * @returns {boolean}
@@ -321,18 +282,15 @@ export function sessionWorking(s) {
  * @returns {boolean}
  */
 export function sessionBackgroundJob(s) {
-  if (!s || sessionWorking(s)) return false;
-  const a = s.activity;
-  return !!(a && !a.stale && isBackgroundJobDetail(a.detail));
+  return !!s && s.work_state === 'background';
 }
 
 /**
  * @param {ActivityResponse | null | undefined} data
- * @param {number} nowMs
  * @returns {Set<number>}
  */
-export function workingIds(data, nowMs) {
-  return new Set(flatten(data).filter((s) => working(s, nowMs)).map((s) => s.id));
+export function workingIds(data) {
+  return new Set(flatten(data).filter(sessionWorking).map((s) => s.id));
 }
 
 /**
@@ -350,11 +308,10 @@ export function topSummary(data, nowMs) {
    */
   const sortBy = (a, b) => (tokensPerHour(b) ?? -1) - (tokensPerHour(a) ?? -1)
     || since(b) - since(a) || nameOf(a).localeCompare(nameOf(b), 'fr');
-  const deck = l.filter((s) => working(s, nowMs));
   return {
-    working: deck.sort(sortBy),
-    waiting: l.filter((s) => !deck.includes(s) && knownState(s.activity) === 'waiting').sort(sortBy),
-    known: l.some((s) => knownState(s.activity) !== null || working(s, nowMs)),
+    working: l.filter(sessionWorking).sort(sortBy),
+    waiting: l.filter((s) => sessionActivityState(s) === 'waiting').sort(sortBy),
+    known: l.some((s) => sessionActivityState(s) !== null),
   };
 }
 

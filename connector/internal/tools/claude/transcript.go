@@ -145,7 +145,7 @@ func RegistryActivity(e *RegistryEntry) (contract.Activity, bool) {
 	case "busy":
 		a = contract.Activity{State: contract.ActivityWorking, Detail: "tour"}
 	case "shell":
-		a = contract.Activity{State: contract.ActivityIdle, Detail: "job de fond"}
+		a = contract.Activity{State: contract.ActivityIdle, Detail: "job de fond", Background: true}
 	case "waiting":
 		a = contract.Activity{State: contract.ActivityWaiting}
 		if w := string(e.WaitingFor); waitingRe.MatchString(w) {

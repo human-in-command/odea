@@ -176,6 +176,9 @@ func (s *EphemeralStore) UpsertPresence(ctx context.Context, p ports.SessionPres
 	if p.ActivityDetail != "" {
 		args = append(args, "activity_detail", p.ActivityDetail)
 	}
+	if p.ActivityBackground {
+		args = append(args, "activity_background", strconv.FormatBool(true))
+	}
 	if p.ActivitySince != nil {
 		args = append(args, "activity_since", p.ActivitySince.UTC().Format(time.RFC3339Nano))
 	}
@@ -405,6 +408,8 @@ func decodePresenceHash(sessionID int64, m map[string]string) (ports.SessionPres
 		PresenceNote:   m["presence_note"],
 		ActivityState:  m["activity_state"],
 		ActivityDetail: m["activity_detail"],
+
+		ActivityBackground: m["activity_background"] == strconv.FormatBool(true),
 	}
 	var err error
 	if v, ok := m["last_seen_at"]; ok && v != "" {

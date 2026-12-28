@@ -3,8 +3,6 @@ import assert from 'node:assert/strict';
 import {
   sessionWorking,
   sessionBackgroundJob,
-  BACKGROUND_JOB,
-  BACKGROUND_JOB_EN,
 } from '../../../web/js/activity/activity-pure.js';
 import {
   transitiveWorkingThreads,
@@ -25,30 +23,10 @@ import { setAppLanguage, currentAppLanguage } from '../../../web/js/i18n/i18n-pu
 
 
 test('sessionWorking and sessionBackgroundJob cleanly separate active LLM work from background jobs', () => {
-  const active = { activity: { state: 'working', stale: false } };
-  const inTurn = { in_turn: true, activity: { state: 'unknown', stale: false } };
-  const bgFr = { in_turn: false, activity: { state: 'idle', detail: BACKGROUND_JOB, stale: false } };
-  const bgEn = { in_turn: false, activity: { state: 'idle', detail: BACKGROUND_JOB_EN, stale: false } };
-  const bgStale = { in_turn: false, activity: { state: 'idle', detail: BACKGROUND_JOB, stale: true } };
-  const workingWithBg = { activity: { state: 'working', detail: BACKGROUND_JOB, stale: false } };
-
-  assert.equal(sessionWorking(active), true);
-  assert.equal(sessionBackgroundJob(active), false);
-
-  assert.equal(sessionWorking(inTurn), true);
-  assert.equal(sessionBackgroundJob(inTurn), false);
-
-  assert.equal(sessionWorking(bgFr), false);
-  assert.equal(sessionBackgroundJob(bgFr), true);
-
-  assert.equal(sessionWorking(bgEn), false);
-  assert.equal(sessionBackgroundJob(bgEn), true);
-
-  assert.equal(sessionWorking(bgStale), false);
-  assert.equal(sessionBackgroundJob(bgStale), false);
-
-  assert.equal(sessionWorking(workingWithBg), true);
-  assert.equal(sessionBackgroundJob(workingWithBg), false);
+  assert.equal(sessionWorking({ work_state: 'working' }), true);
+  assert.equal(sessionBackgroundJob({ work_state: 'working' }), false);
+  assert.equal(sessionWorking({ work_state: 'background' }), false);
+  assert.equal(sessionBackgroundJob({ work_state: 'background' }), true);
 });
 
 test('transitiveWorkingThreads propagates up explicit parent chains (parent_thread_id / refers_to), cycle-safe', () => {

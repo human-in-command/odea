@@ -155,16 +155,23 @@ type PresenceFacts struct {
 	ActivityState string
 	ActivityAt    *time.Time
 	LastSeenAt    time.Time
+	// Background reports that only a background task runs.
+	Background  bool
+	PulseState  string
+	LastPulseAt *time.Time
+	Presence    string
 	// Ended reports whether the session has ended. An ended session's activity
 	// never goes stale.
 	Ended bool
 }
 
-// SessionBusy is the message screen's busy rule: a fresh "working" activity,
-// or an in_turn flag whose LastSeenAt is non-zero and within InTurnBusyWindow.
-// The pulse alive_busy and the explicit busy presence are not part of this
-// rule; the httpapi layer adds them on top when it needs them.
+// SessionBusy is the turn-in-progress rule: a fresh "working" activity, or an
+// in_turn flag whose LastSeenAt is non-zero and within InTurnBusyWindow. A
+// session that only runs a background task is not in turn.
 func SessionBusy(f PresenceFacts, now time.Time) bool {
+	if onlyBackground(f, now) {
+		return false
+	}
 	if NormalizeActivityState(f.ActivityState) == "working" && !activityStale(f, now) {
 		return true
 	}

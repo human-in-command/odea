@@ -75,6 +75,14 @@ export function headActions(t, id, col, rail) {
 }
 
 /**
+ * @param {ThreadDetail} t
+ */
+function teamSlot(t) {
+  const pill = scopePill(t);
+  return pill ? h('span', { class: 'th-team-slot' }, pill) : null;
+}
+
+/**
  * @param {HTMLElement} col
  * @param {ThreadDetail} t
  * @param {RailElement} rail
@@ -87,7 +95,7 @@ export function fillHead(col, t, rail, actions) {
       backButton(),
       h('h1', { class: 'thread-title', text: t.subject,
         onclick: () => { if (onPhone()) { openRail(rail); rail.scrollTop = 0; } } }),
-      scopePill(t),
+      teamSlot(t),
       wakeupPillOf(t, rail),
       join || follow ? h('span', { class: 'th-actions' }, join, follow) : null,
       menu.el),

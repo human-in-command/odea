@@ -53,8 +53,8 @@ func (h *Handler) launchMachineOffline(detail machinesapp.MachineOverviewDetail,
 		!slices.Contains(detail.Unread, apiv3.UnreadPartInstallations)
 }
 
-// sessionsAtWork counts the open sessions of a machine that are busy now, nil
-// when it cannot be read.
+// sessionsAtWork counts the open sessions of a machine that are working now,
+// nil when it cannot be read.
 func (h *Handler) sessionsAtWork(ctx context.Context, detail machinesapp.MachineOverviewDetail) *int {
 	if slices.Contains(detail.Unread, apiv3.UnreadPartOpenSessions) {
 		return nil
@@ -76,12 +76,7 @@ func (h *Handler) sessionsAtWork(ctx context.Context, detail machinesapp.Machine
 	}
 	now := h.deps.Clock.Now().UTC()
 	for _, p := range presences {
-		if domain.SessionBusy(domain.PresenceFacts{
-			InTurn:        p.InTurn,
-			ActivityState: p.ActivityState,
-			ActivityAt:    p.ActivityAt,
-			LastSeenAt:    p.LastSeenAt,
-		}, now) {
+		if httpx.SessionWorkState(now, nil, &p) == domain.SessionWorkStateWorking {
 			n++
 		}
 	}
