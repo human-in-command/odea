@@ -113,6 +113,8 @@ func TestBuildCatalogResponseOmitsInternalAndPricingFields(t *testing.T) {
 
 	got := BuildCatalogResponse(cat)
 	if got.Version != "abc123" ||
+		len(got.CanonicalPrefixes) != 1 ||
+		got.CanonicalPrefixes[0] != "m-" ||
 		got.WindowSuffixes["[1m]"].Tokens != 1_000_000 ||
 		got.Providers["prov"].OfferPolicy.Mode != apiv3.OfferPolicyWhitelist ||
 		got.Tools["tool-a"].DefaultMetricNature != apiv3.MetricNatureFill ||
@@ -137,7 +139,7 @@ func TestBuildCatalogResponseOmitsInternalAndPricingFields(t *testing.T) {
 	}
 	raw := string(rawBytes)
 	for _, forbidden := range []string{
-		"pricing_updated", "canonical_prefixes", "caution_factor",
+		"pricing_updated", "caution_factor",
 		"quota_read_interval_s", "quota_read_fast_interval_s", "primary_quota_window",
 		"max_guard_policy", "max_guard_prefixes", "max_guard_vendor_tokens", "below_max_families",
 		"default_cache_write_ttl", "reconnect_hosts", "default_pricing", "pricing",

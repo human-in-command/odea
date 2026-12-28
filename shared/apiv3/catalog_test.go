@@ -66,7 +66,8 @@ func TestModelCatalogResponseJSONRoundTrip(t *testing.T) {
 	}
 
 	sample := ModelCatalogResponse{
-		Version: "0123456789abcdef",
+		Version:           "0123456789abcdef",
+		CanonicalPrefixes: []string{"m-"},
 		WindowSuffixes: map[string]CatalogContextWindow{
 			"[1m]": {Tokens: 1_000_000, Reliability: CatalogReliabilityOfficial, Source: "suffix"},
 		},
@@ -138,6 +139,8 @@ func TestModelCatalogResponseJSONRoundTrip(t *testing.T) {
 		t.Fatalf("unmarshal sample catalog: %v", err)
 	}
 	if roundTrip.Version != sample.Version ||
+		len(roundTrip.CanonicalPrefixes) != 1 ||
+		roundTrip.CanonicalPrefixes[0] != "m-" ||
 		roundTrip.WindowSuffixes["[1m]"].Tokens != 1_000_000 ||
 		roundTrip.Providers["p1"].OfferPolicy.Mode != OfferPolicyFreeSuffixOrRouter ||
 		roundTrip.Tools["t1"].DefaultMetricNature != MetricNatureFill ||

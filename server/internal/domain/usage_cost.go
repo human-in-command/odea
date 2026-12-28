@@ -241,32 +241,34 @@ func (c *ModelCatalog) ComputeSessionQuotaWeight(in SessionWeightInput) float64 
 	return total
 }
 
-// ResolveModelPricing resolves the pricing specification and effective default
-// cache-write TTL for (model, tool), checking concrete models (with aliases,
-// effort-suffix, and date-suffix stripping) before falling back to family pricing.
 func (c *ModelCatalog) ResolveModelPricing(model, tool string) (ModelPricingSpec, CacheWriteTTL, bool) {
 	if c == nil {
 		return ModelPricingSpec{}, "", false
 	}
-	candidates := pricingLookupCandidates(c, model)
+	idx := c.index()
+	candidates := idx.LookupShapes(model)
 	if len(candidates) == 0 {
 		return ModelPricingSpec{}, "", false
 	}
 	for _, cand := range candidates {
-		if _, spec, ok := c.Model(cand); ok {
-			if spec.Pricing != nil {
-				return *spec.Pricing, effectiveCacheWriteTTL(c, *spec.Pricing, tool), true
-			}
-			if spec.Family != "" {
-				if p, ok := c.familyDefaultPricingByID(spec.Family); ok {
-					return p, effectiveCacheWriteTTL(c, p, tool), true
+		if canon, _, ok := idx.ExactModel(cand); ok {
+			if spec, exists := c.Models[canon]; exists {
+				if spec.Pricing != nil {
+					return *spec.Pricing, effectiveCacheWriteTTL(c, *spec.Pricing, tool), true
+				}
+				if spec.Family != "" {
+					if pricing, ok := c.familyDefaultPricingByID(spec.Family); ok {
+						return pricing, effectiveCacheWriteTTL(c, pricing, tool), true
+					}
 				}
 			}
 		}
 	}
 	for _, cand := range candidates {
-		if fam, ok := c.MatchFamily(cand); ok && fam.DefaultPricing != nil {
-			return *fam.DefaultPricing, effectiveCacheWriteTTL(c, *fam.DefaultPricing, tool), true
+		if famRef, ok := idx.MatchFamilyShape(cand); ok {
+			if fam, exists := c.familySpecByID(famRef.ID); exists && fam.DefaultPricing != nil {
+				return *fam.DefaultPricing, effectiveCacheWriteTTL(c, *fam.DefaultPricing, tool), true
+			}
 		}
 	}
 	return ModelPricingSpec{}, "", false
@@ -302,55 +304,6 @@ func effectiveCacheWriteTTL(c *ModelCatalog, pricing ModelPricingSpec, tool stri
 		ttl = t.DefaultCacheWriteTTL
 	}
 	return ttl
-}
-
-func pricingLookupCandidates(c *ModelCatalog, model string) []string {
-	m := strings.ToLower(strings.TrimSpace(model))
-	m = strings.TrimSuffix(m, "[1m]")
-	m = strings.TrimSpace(m)
-	if m == "" {
-		return nil
-	}
-	bare := BareModelID(m)
-	canon := c.CanonicalModelID(m)
-	rawShapes := []string{
-		m,
-		BaseModelID(m),
-		bare,
-		BaseModelID(bare),
-		canon,
-		BaseModelID(canon),
-	}
-	seen := make(map[string]bool, len(rawShapes)*2)
-	out := make([]string, 0, len(rawShapes)*2)
-	add := func(s string) {
-		if s == "" || seen[s] {
-			return
-		}
-		seen[s] = true
-		out = append(out, s)
-	}
-	for _, s := range rawShapes {
-		add(s)
-		if stripped := stripPricingDateSuffix(s); stripped != s {
-			add(stripped)
-		}
-	}
-	return out
-}
-
-func stripPricingDateSuffix(s string) string {
-	// Strip a trailing "-YYYYMMDD" (8 ASCII digits) without regexes.
-	if len(s) <= 9 || s[len(s)-9] != '-' {
-		return s
-	}
-	tail := s[len(s)-8:]
-	for i := 0; i < len(tail); i++ {
-		if tail[i] < '0' || tail[i] > '9' {
-			return s
-		}
-	}
-	return s[:len(s)-9]
 }
 
 func hasMeasuredSessionUsage(in SessionCostInput) bool {

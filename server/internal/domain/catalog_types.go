@@ -1,5 +1,7 @@
 package domain
 
+import "odea/shared/modellookup"
+
 // Unified model catalog value types and closed lists.
 
 const CatalogSchemaVersion = 1
@@ -250,5 +252,5 @@ type ModelCatalog struct {
 	modelAliases      map[string]string
 	defaultToolOrder  []string
 	offerWhitelistSet map[string]map[string]bool
-	windowSuffixOrder []string
+	lookup            *modellookup.Index
 }

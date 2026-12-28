@@ -2393,6 +2393,7 @@ export type Apiv3MetricNature = 'cumulative' | 'fill';
 /** Go: odea/shared/apiv3.ModelCatalogResponse */
 export interface Apiv3ModelCatalogResponse {
   version: string;
+  canonical_prefixes?: string[];
   window_suffixes: Record<string, Apiv3CatalogContextWindow> | null;
   providers: Record<string, Apiv3CatalogProvider> | null;
   tools: Record<string, Apiv3CatalogTool> | null;

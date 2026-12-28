@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"odea/shared/modellookup"
 )
 
 // effortSuffixes lists trailing reasoning-effort suffixes that some tools
@@ -100,7 +102,7 @@ func splitDriftModelAndEffort(rawModel string) (base string, effort string) {
 		}
 	}
 	// Strip trailing dated snapshot suffix ("-YYYYMMDD", e.g. "-20251001").
-	canon = stripDateSuffix(canon)
+	canon = modellookup.StripDateSuffix(canon)
 	for _, suf := range effortSuffixes {
 		if trimmed, ok := strings.CutSuffix(canon, suf); ok && trimmed != "" {
 			canon = trimmed
@@ -112,19 +114,6 @@ func splitDriftModelAndEffort(rawModel string) (base string, effort string) {
 	// (e.g. "glm-5.4" vs "glm-5-4") match.
 	canon = strings.ReplaceAll(canon, ".", "-")
 	return canon, effort
-}
-
-func stripDateSuffix(s string) string {
-	if len(s) > 9 && s[len(s)-9] == '-' {
-		digits := s[len(s)-8:]
-		for i := 0; i < 8; i++ {
-			if digits[i] < '0' || digits[i] > '9' {
-				return s
-			}
-		}
-		return s[:len(s)-9]
-	}
-	return s
 }
 
 func isConcreteDriftModel(canonicalBase string) bool {

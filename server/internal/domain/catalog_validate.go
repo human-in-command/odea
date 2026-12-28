@@ -9,6 +9,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"odea/shared/modellookup"
 )
 
 func validateProvidersFile(f catalogProvidersFile) error {
@@ -279,7 +281,7 @@ func compileAndValidateCatalog(b catalogRawBundle) (*ModelCatalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &ModelCatalog{
+	cat := &ModelCatalog{
 		Version:           ver,
 		PricingUpdated:    b.pricingUpdated,
 		Providers:         b.providers,
@@ -292,8 +294,9 @@ func compileAndValidateCatalog(b catalogRawBundle) (*ModelCatalog, error) {
 		modelAliases:      modelAliases,
 		defaultToolOrder:  buildDefaultToolOrder(b.tools),
 		offerWhitelistSet: buildOfferWhitelistSet(b.providers),
-		windowSuffixOrder: sortWindowSuffixes(b.windowSuffixes),
-	}, nil
+	}
+	cat.lookup = modellookup.NewIndex(cat.ToAPIV3())
+	return cat, nil
 }
 
 func indexToolAliases(tools map[string]ToolSpec, providers map[string]ProviderSpec) (map[string]string, error) {
@@ -438,14 +441,6 @@ func computeCatalogVersion(b catalogRawBundle) (string, error) {
 	}
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:16]), nil
-}
-
-func sortWindowSuffixes(suffixes map[string]ContextWindowSpec) []string {
-	keys := sortedMapKeys(suffixes)
-	sort.SliceStable(keys, func(i, j int) bool {
-		return len(keys[i]) > len(keys[j])
-	})
-	return keys
 }
 
 func sortedMapKeys[V any](m map[string]V) []string {

@@ -258,10 +258,11 @@ type CatalogModel struct {
 // ModelCatalogResponse is the read-only catalog projection returned by
 // GET /api/v3/ui/catalog and GET /api/v3/connector/catalog.
 type ModelCatalogResponse struct {
-	Version        string                          `json:"version"`
-	WindowSuffixes map[string]CatalogContextWindow `json:"window_suffixes"`
-	Providers      map[string]CatalogProvider      `json:"providers"`
-	Tools          map[string]CatalogTool          `json:"tools"`
-	Families       []CatalogModelFamily            `json:"families"`
-	Models         map[string]CatalogModel         `json:"models"`
+	Version           string                          `json:"version"`
+	CanonicalPrefixes []string                        `json:"canonical_prefixes,omitempty"`
+	WindowSuffixes    map[string]CatalogContextWindow `json:"window_suffixes"`
+	Providers         map[string]CatalogProvider      `json:"providers"`
+	Tools             map[string]CatalogTool          `json:"tools"`
+	Families          []CatalogModelFamily            `json:"families"`
+	Models            map[string]CatalogModel         `json:"models"`
 }

@@ -1,0 +1,550 @@
+{
+  "catalog": {
+    "version": "shared-parity-v1",
+    "canonical_prefixes": [
+      "claude-",
+      "gemini-",
+      "gpt-",
+      "glm-",
+      "grok-",
+      "mistral-",
+      "composer-"
+    ],
+    "window_suffixes": {
+      "[1m]": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "1M context window suffix"
+      }
+    },
+    "providers": {
+      "anthropic": {
+        "display_name": "Claude",
+        "scope_order": ["", "fable", "opus", "sonnet"]
+      },
+      "google": {
+        "display_name": "Google",
+        "scope_order": ["", "gemini", "claude-gpt"],
+        "default_scope": "gemini"
+      },
+      "openai": {
+        "display_name": "OpenAI"
+      },
+      "zai": {
+        "display_name": "Z.AI"
+      },
+      "xai": {
+        "display_name": "xAI"
+      },
+      "mistral": {
+        "display_name": "Mistral"
+      }
+    },
+    "tools": {
+      "claude-code": {
+        "display_name": "Claude Code",
+        "native_provider": "anthropic",
+        "aliases": ["claude"]
+      },
+      "gemini": {
+        "display_name": "Gemini",
+        "native_provider": "google",
+        "aliases": ["gemini-cli"]
+      },
+      "zcode": {
+        "display_name": "ZCode",
+        "native_provider": "zai"
+      },
+      "grok": {
+        "display_name": "Grok",
+        "native_provider": "xai"
+      },
+      "vibe": {
+        "display_name": "Vibe",
+        "native_provider": "mistral"
+      }
+    },
+    "families": [
+      {
+        "id": "claude-opus-5",
+        "prefix": "claude-opus-5",
+        "provider": "anthropic",
+        "quota_scopes": { "anthropic": "opus", "google": "claude-gpt" },
+        "context_window": { "tokens": 1000000, "reliability": "official", "source": "family" }
+      },
+      {
+        "id": "claude-fable-5",
+        "prefix": "claude-fable-5",
+        "provider": "anthropic",
+        "quota_scopes": { "anthropic": "fable" },
+        "context_window": { "tokens": 1000000, "reliability": "official", "source": "family" }
+      },
+      {
+        "id": "claude-haiku-5",
+        "prefix": "claude-haiku-5",
+        "provider": "anthropic",
+        "quota_scopes": { "google": "claude-gpt" },
+        "context_window": { "tokens": 1000000, "reliability": "official", "source": "family" }
+      },
+      {
+        "id": "claude-opus",
+        "prefix": "claude-opus",
+        "provider": "anthropic",
+        "quota_scopes": { "anthropic": "opus", "google": "claude-gpt" }
+      },
+      {
+        "id": "claude-haiku",
+        "prefix": "claude-haiku",
+        "provider": "anthropic",
+        "quota_scopes": { "google": "claude-gpt" }
+      },
+      {
+        "id": "gpt-other",
+        "prefix": "gpt-",
+        "provider": "openai",
+        "quota_scopes": { "google": "claude-gpt" }
+      },
+      {
+        "id": "glm-5",
+        "prefix": "glm-5",
+        "provider": "zai",
+        "context_window": { "tokens": 1000000, "reliability": "observed", "source": "family" }
+      },
+      {
+        "id": "gemini-4",
+        "prefix": "gemini-4-",
+        "provider": "google",
+        "quota_scopes": { "google": "gemini" },
+        "context_window": { "tokens": 1048576, "reliability": "observed", "source": "family" }
+      },
+      {
+        "id": "mistral-large-4",
+        "prefix": "mistral-large-4",
+        "provider": "mistral",
+        "context_window": { "tokens": 1048576, "reliability": "official", "source": "family" }
+      },
+      {
+        "id": "grok-4.7",
+        "prefix": "grok-4.7",
+        "provider": "xai",
+        "context_window": { "tokens": 500000, "reliability": "observed", "source": "family" }
+      }
+    ],
+    "models": {
+      "claude-opus-4-5": {
+        "provider": "anthropic",
+        "family": "claude-opus",
+        "display_name": "Opus 4.5",
+        "aliases": ["claude-opus-4-5-20251101"],
+        "quota_scopes": { "anthropic": "opus", "google": "claude-gpt" },
+        "context_window": { "tokens": 200000, "reliability": "official", "source": "catalog" }
+      },
+      "claude-opus-5-5": {
+        "provider": "anthropic",
+        "family": "claude-opus-5",
+        "display_name": "Opus 5.5",
+        "aliases": ["claude-opus-5.5"],
+        "quota_scopes": { "anthropic": "opus", "google": "claude-gpt" },
+        "context_window": { "tokens": 1000000, "reliability": "official", "source": "catalog" }
+      },
+      "claude-fable-5-2": {
+        "provider": "anthropic",
+        "family": "claude-fable-5",
+        "display_name": "Fable 5.2",
+        "quota_scopes": { "anthropic": "fable" },
+        "context_window": { "tokens": 1000000, "reliability": "official", "source": "catalog" }
+      },
+      "claude-haiku-4-5": {
+        "provider": "anthropic",
+        "family": "claude-haiku",
+        "display_name": "Haiku 4.5",
+        "aliases": ["claude-haiku-4-5-20251001"],
+        "quota_scopes": { "google": "claude-gpt" },
+        "context_window": { "tokens": 200000, "reliability": "official", "source": "catalog" }
+      },
+      "claude-haiku-5-5": {
+        "provider": "anthropic",
+        "family": "claude-haiku-5",
+        "display_name": "Haiku 5.5",
+        "quota_scopes": { "google": "claude-gpt" },
+        "context_window": { "tokens": 1000000, "reliability": "official", "source": "catalog" }
+      },
+      "gemini-4-neon": {
+        "provider": "google",
+        "family": "gemini-4",
+        "display_name": "Neon 4",
+        "quota_scopes": { "google": "gemini" },
+        "context_window": { "tokens": 1048576, "reliability": "observed", "source": "catalog" }
+      },
+      "glm-5.3": {
+        "provider": "zai",
+        "family": "glm-5",
+        "display_name": "GLM 5.3",
+        "context_window": { "tokens": 1000000, "reliability": "observed", "source": "catalog" }
+      },
+      "grok-4.7": {
+        "provider": "xai",
+        "family": "grok-4.7",
+        "display_name": "Grok 4.7",
+        "context_window": { "tokens": 500000, "reliability": "observed", "source": "catalog" }
+      },
+      "mistral-large-4-0": {
+        "provider": "mistral",
+        "family": "mistral-large-4",
+        "display_name": "Mistral Large 4",
+        "context_window": { "tokens": 1048576, "reliability": "official", "source": "catalog" }
+      },
+      "gpt-oss-120b": {
+        "provider": "openai",
+        "family": "gpt-other",
+        "display_name": "GPT OSS 120B",
+        "quota_scopes": { "google": "claude-gpt" },
+        "context_window": { "tokens": 131072, "reliability": "observed", "source": "catalog" }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "exact model",
+      "model": "claude-opus-4-5",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "exact model via tool native provider",
+      "model": "claude-opus-4-5",
+      "tool": "claude",
+      "provider": "",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "date suffix alone (catalogued alias)",
+      "model": "claude-opus-4-5-20251101",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "date suffix alone (uncatalogued date)",
+      "model": "claude-opus-4-5-20260115",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "claude-gpt"
+    },
+    {
+      "name": "effort suffix alone (low)",
+      "model": "claude-opus-4-5-low",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "effort suffix alone (medium)",
+      "model": "gemini-4-neon-medium",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 1048576,
+      "window_source": "catalogue",
+      "scope": "gemini"
+    },
+    {
+      "name": "effort suffix alone (high)",
+      "model": "claude-haiku-4-5-high",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "claude-gpt"
+    },
+    {
+      "name": "effort suffix alone (xhigh)",
+      "model": "gpt-oss-120b-xhigh",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 131072,
+      "window_source": "catalogue",
+      "scope": "claude-gpt"
+    },
+    {
+      "name": "effort suffix alone (max)",
+      "model": "claude-fable-5-2-max",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 1000000,
+      "window_source": "catalogue",
+      "scope": "fable"
+    },
+    {
+      "name": "version suffix alone (colon)",
+      "model": "claude-opus-4-5:0",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "version suffix alone (colon free)",
+      "model": "glm-5.3:free",
+      "tool": "zcode",
+      "provider": "zai",
+      "window": 1000000,
+      "window_source": "catalogue",
+      "scope": ""
+    },
+    {
+      "name": "version suffix alone (revision v1)",
+      "model": "claude-opus-4-5-v1",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "version suffix alone (revision v1:0)",
+      "model": "claude-haiku-4-5-v1:0",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "claude-gpt"
+    },
+    {
+      "name": "path prefix alone",
+      "model": "anthropic/claude-opus-4-5",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "account path prefix with colon",
+      "model": "account:zai-plan/GLM-5.3",
+      "tool": "zcode",
+      "provider": "zai",
+      "window": 1000000,
+      "window_source": "catalogue",
+      "scope": ""
+    },
+    {
+      "name": "dot vendor prefix alone (single segment)",
+      "model": "anthropic.claude-opus-4-5",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "dot vendor prefix alone (regional)",
+      "model": "us.anthropic.claude-opus-4-5",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "claude-gpt"
+    },
+    {
+      "name": "dot vendor prefix on dotted version model",
+      "model": "xai.grok-4.7",
+      "tool": "grok",
+      "provider": "xai",
+      "window": 500000,
+      "window_source": "catalogue",
+      "scope": ""
+    },
+    {
+      "name": "date plus effort",
+      "model": "claude-opus-4-5-20260115-high",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "effort plus date",
+      "model": "claude-opus-4-5-high-20260115",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "claude-gpt"
+    },
+    {
+      "name": "date plus version",
+      "model": "claude-haiku-4-5-20251001-v1:0",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "claude-gpt"
+    },
+    {
+      "name": "effort plus version",
+      "model": "claude-opus-4-5-high-v1:0",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "version plus effort",
+      "model": "claude-opus-4-5-v1:0-high",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "prefix plus date",
+      "model": "us.anthropic.claude-opus-4-5-20260115",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "prefix plus effort",
+      "model": "eu.mistral.mistral-large-4-0-high",
+      "tool": "vibe",
+      "provider": "mistral",
+      "window": 1048576,
+      "window_source": "catalogue",
+      "scope": ""
+    },
+    {
+      "name": "prefix plus version",
+      "model": "us.anthropic.claude-fable-5-2-v1:0",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 1000000,
+      "window_source": "catalogue",
+      "scope": "fable"
+    },
+    {
+      "name": "prefix plus date plus effort",
+      "model": "anthropic/claude-opus-4-5-20260115-xhigh",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "claude-gpt"
+    },
+    {
+      "name": "prefix plus date plus version",
+      "model": "us.anthropic.claude-opus-4-5-20260115-v1:0",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "prefix plus effort plus version",
+      "model": "us.anthropic.claude-opus-4-5-medium-v2:0",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "claude-gpt"
+    },
+    {
+      "name": "date plus effort plus version",
+      "model": "claude-haiku-4-5-20260115-high-v1:0",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "claude-gpt"
+    },
+    {
+      "name": "prefix plus date plus effort plus version",
+      "model": "us.anthropic.claude-opus-4-5-20260115-high-v1:0",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "account path plus vendor prefix plus date plus version plus effort",
+      "model": "account:prod/us.anthropic.claude-opus-4-5-20260115-v1:0-max",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 200000,
+      "window_source": "catalogue",
+      "scope": "claude-gpt"
+    },
+    {
+      "name": "alias plus prefix plus date plus effort plus version",
+      "model": "us.anthropic.claude-opus-5.5-20260115-high-v1:0",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 1000000,
+      "window_source": "catalogue",
+      "scope": "opus"
+    },
+    {
+      "name": "window suffix overrides model window while keeping quota scope",
+      "model": "us.anthropic.claude-opus-4-5-20260115-v1:0-high[1M]",
+      "tool": "claude-code",
+      "provider": "anthropic",
+      "window": 1000000,
+      "window_source": "modele",
+      "scope": "opus"
+    },
+    {
+      "name": "family fallback with prefix, date, effort, and version",
+      "model": "us.anthropic.claude-haiku-5-9-20260115-high-v1:0",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 1000000,
+      "window_source": "family",
+      "scope": "claude-gpt"
+    },
+    {
+      "name": "family fallback for uncatalogued gemini model with effort",
+      "model": "gemini-4-future-medium",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 1048576,
+      "window_source": "family",
+      "scope": "gemini"
+    },
+    {
+      "name": "unknown model gets provider default scope and zero window",
+      "model": "unknown-custom-model-20260115-high-v1:0",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 0,
+      "window_source": "",
+      "scope": "gemini"
+    },
+    {
+      "name": "empty model gets provider default scope and zero window",
+      "model": "",
+      "tool": "gemini",
+      "provider": "google",
+      "window": 0,
+      "window_source": "",
+      "scope": "gemini"
+    }
+  ]
+}

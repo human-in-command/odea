@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"odea/shared/modellookup"
 )
 
 const (
@@ -59,17 +61,17 @@ func ProviderDisplayName(provider string) string {
 // Absent quota_read_fast_interval_s disables acceleration; an unknown provider
 // falls back to 15m (5m at >= 60% 5h usage).
 func (c *ModelCatalog) QuotaReadInterval(provider string, usage5h *float64) time.Duration {
-	p, ok := c.Provider(provider)
-	if !ok || p.QuotaReadIntervalS == 0 {
+	spec, ok := c.Provider(provider)
+	if !ok || spec.QuotaReadIntervalS == 0 {
 		if usage5h != nil && *usage5h >= QuotaReadFastThreshold5h {
 			return DefaultQuotaFastReadInterval
 		}
 		return DefaultQuotaReadInterval
 	}
-	if p.QuotaReadFastIntervalS > 0 && usage5h != nil && *usage5h >= QuotaReadFastThreshold5h {
-		return time.Duration(p.QuotaReadFastIntervalS) * time.Second
+	if spec.QuotaReadFastIntervalS > 0 && usage5h != nil && *usage5h >= QuotaReadFastThreshold5h {
+		return time.Duration(spec.QuotaReadFastIntervalS) * time.Second
 	}
-	return time.Duration(p.QuotaReadIntervalS) * time.Second
+	return time.Duration(spec.QuotaReadIntervalS) * time.Second
 }
 
 func QuotaReadInterval(provider string, usage5h *float64) time.Duration {
@@ -297,63 +299,42 @@ func (c *ModelCatalog) DefaultToolOrder() []string {
 	return append([]string(nil), c.defaultToolOrder...)
 }
 
-// CanonicalModelID strips wrapper paths, vendor prefixes configured in the
-// catalog, and colon-delimited version suffixes, returning lowercase.
 func (c *ModelCatalog) CanonicalModelID(modelID string) string {
-	s := BareModelID(modelID)
-	if i := strings.IndexByte(s, ':'); i >= 0 {
-		s = s[:i]
-	}
 	if c == nil {
-		return s
+		return modellookup.CanonicalID(modelID, nil)
 	}
-	for _, prefix := range c.CanonicalPrefixes {
-		if i := strings.Index(s, prefix); i > 0 {
-			s = s[i:]
-			break
-		}
-	}
-	return s
+	return c.index().CanonicalID(modelID)
 }
 
 func (c *ModelCatalog) Model(modelID string) (string, ModelSpec, bool) {
 	if c == nil {
 		return "", ModelSpec{}, false
 	}
-	key := strings.ToLower(strings.TrimSpace(modelID))
-	if key == "" {
+	canonical, _, ok := c.index().LookupModel(modelID)
+	if !ok {
 		return "", ModelSpec{}, false
 	}
-	if canonical, ok := c.modelAliases[key]; ok {
-		if spec, exists := c.Models[canonical]; exists {
-			return canonical, spec, true
-		}
-	}
-	return "", ModelSpec{}, false
+	spec, exists := c.Models[canonical]
+	return canonical, spec, exists
 }
 
-// MatchFamily returns the first non-disabled ModelFamilySpec whose prefix
-// matches the normalized bare model identifier without hitting any exclusion.
 func (c *ModelCatalog) MatchFamily(modelID string) (ModelFamilySpec, bool) {
 	if c == nil {
 		return ModelFamilySpec{}, false
 	}
-	bare := BareModelID(modelID)
-	if bare == "" {
+	fam, ok := c.index().MatchFamily(modelID)
+	if !ok {
+		return ModelFamilySpec{}, false
+	}
+	return c.familySpecByID(fam.ID)
+}
+
+func (c *ModelCatalog) familySpecByID(id string) (ModelFamilySpec, bool) {
+	if c == nil || id == "" {
 		return ModelFamilySpec{}, false
 	}
 	for _, fam := range c.Families {
-		if !strings.HasPrefix(bare, fam.Prefix) {
-			continue
-		}
-		excluded := false
-		for _, sub := range fam.ExcludeSubstrings {
-			if strings.Contains(bare, sub) {
-				excluded = true
-				break
-			}
-		}
-		if !excluded {
+		if strings.EqualFold(strings.TrimSpace(fam.ID), id) {
 			return fam, true
 		}
 	}
@@ -394,8 +375,6 @@ func (c *ModelCatalog) OfferModelAllowed(provider, modelID string) bool {
 	}
 }
 
-// ScopesForModel returns the quota scopes applicable to (tool, modelID, provider)
-// ordered from account-wide ("") to model/family scope.
 func (c *ModelCatalog) ScopesForModel(tool, modelID, provider string) []string {
 	prov := strings.ToLower(strings.TrimSpace(provider))
 	if prov == "" {
@@ -407,25 +386,17 @@ func (c *ModelCatalog) ScopesForModel(tool, modelID, provider string) []string {
 		}
 		return []string{"", scope}
 	}
-	if p, ok := c.Provider(prov); ok && p.DefaultScope != "" {
-		return []string{"", p.DefaultScope}
+	if scope := c.index().QuotaScope(tool, modelID, prov); scope != "" {
+		return []string{"", scope}
 	}
 	return []string{""}
 }
 
 func (c *ModelCatalog) declaredScope(modelID, prov string) (string, bool) {
-	bare := BareModelID(modelID)
-	if _, spec, ok := c.Model(bare); ok {
-		if scope, has := spec.QuotaScopes[prov]; has {
-			return scope, true
-		}
+	if c == nil {
+		return "", false
 	}
-	if fam, ok := c.MatchFamily(bare); ok {
-		if scope, has := fam.QuotaScopes[prov]; has {
-			return scope, true
-		}
-	}
-	return "", false
+	return c.index().DeclaredQuotaScope(modelID, prov)
 }
 
 func (c *ModelCatalog) RefusalScopeForModel(tool, modelID, provider string) string {

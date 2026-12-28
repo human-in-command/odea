@@ -13,6 +13,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/shared/apiv3"
+	"odea/shared/modellookup"
 )
 
 // Default refresh and retry intervals for GET /api/v3/connector/catalog.
@@ -83,13 +84,8 @@ func (s *Store) Load() error {
 	return nil
 }
 
-func hasCatalogContent(c apiv3.ModelCatalogResponse) bool {
-	return c.Version != "" ||
-		len(c.WindowSuffixes) > 0 ||
-		len(c.Providers) > 0 ||
-		len(c.Tools) > 0 ||
-		len(c.Families) > 0 ||
-		len(c.Models) > 0
+func hasCatalogContent(cat apiv3.ModelCatalogResponse) bool {
+	return modellookup.HasContent(cat)
 }
 
 func normalizeETag(headerETag, version string) string {

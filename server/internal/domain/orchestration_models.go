@@ -3,6 +3,8 @@ package domain
 import (
 	"strings"
 	"time"
+
+	"odea/shared/modellookup"
 )
 
 // Model identity, ranking and provider rules.
@@ -122,15 +124,8 @@ func CautionFactor(provider string) float64 {
 	return ActiveModelCatalog().CautionFactor(provider)
 }
 
-// BareModelID normalizes a model identifier to lowercase and strips any
-// leading provider or account prefix before the last slash (e.g.
-// "account:zai-plan/GLM-5.3" -> "glm-5.3").
 func BareModelID(modelID string) string {
-	s := strings.ToLower(strings.TrimSpace(modelID))
-	if idx := strings.LastIndexByte(s, '/'); idx >= 0 {
-		s = s[idx+1:]
-	}
-	return s
+	return modellookup.BareID(modelID)
 }
 
 // ScopesForModel returns the quota scopes applicable to a (tool, model, provider)

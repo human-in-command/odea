@@ -7,7 +7,7 @@
     "short_names": 50
   },
   "connector/internal/catalog": {
-    "short_names": 23
+    "short_names": 12
   },
   "connector/internal/cmdusage": {
     "extra_exported_types": 2,
@@ -185,7 +185,7 @@
   },
   "server/internal/adapters/httpapi/httpx": {
     "extra_exported_types": 108,
-    "short_names": 247
+    "short_names": 239
   },
   "server/internal/adapters/httpapi/incidents": {
     "short_names": 12
@@ -290,7 +290,7 @@
   },
   "server/internal/domain": {
     "extra_exported_types": 620,
-    "short_names": 1218
+    "short_names": 1201
   },
   "server/internal/domain/eventlegacy": {
     "short_names": 154

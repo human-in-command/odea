@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"testing"
 	"testing/fstest"
 )
@@ -42,8 +43,18 @@ func TestResolveContextWindowCatalogAndPrecedence(t *testing.T) {
 		}
 	})
 
-	t.Run("gemini-4-neon-medium family fallback without host declaration", func(t *testing.T) {
+	t.Run("gemini-4-neon-medium catalog model match without host declaration", func(t *testing.T) {
 		win := ResolveContextWindow("gemini-4-neon-medium", nil, nil)
+		if win.Value == nil || *win.Value != 1_048_576 {
+			t.Fatalf("expected 1048576, got %+v", win)
+		}
+		if win.Source != "catalogue" || win.Reliability != "observed" {
+			t.Fatalf("expected catalogue/observed, got %+v", win)
+		}
+	})
+
+	t.Run("uncatalogued gemini-4 model falls back to family without host declaration", func(t *testing.T) {
+		win := ResolveContextWindow("gemini-4-future-medium", nil, nil)
 		if win.Value == nil || *win.Value != 1_048_576 {
 			t.Fatalf("expected 1048576, got %+v", win)
 		}
@@ -109,7 +120,8 @@ func TestResolveContextWindowCatalogParityAndSuffixes(t *testing.T) {
 		{"glm-5.3", 1_000_000, "catalogue", "observed"},
 		{"glm-5.3-flash", 1_000_000, "catalogue", "observed"},
 		{"claude-haiku-5-1-20261101", 1_000_000, "family", "official"},
-		{"gemini-4-argon-xhigh", 1_048_576, "family", "observed"},
+		{"gemini-4-argon-xhigh", 1_048_576, "catalogue", "observed"},
+		{"gemini-4-future-xhigh", 1_048_576, "family", "observed"},
 		{"glm-5.9-high", 1_000_000, "family", "observed"},
 	}
 	for _, tc := range cases {
@@ -118,19 +130,6 @@ func TestResolveContextWindowCatalogParityAndSuffixes(t *testing.T) {
 			t.Errorf("ResolveContextWindow(%q) = %+v (val=%v), want (%d, %q, %q)",
 				tc.model, win, win.Value, tc.wantWindow, tc.wantSource, tc.wantRel)
 		}
-	}
-
-	if got := stripDateSuffix("-20261201"); got != "-20261201" {
-		t.Errorf("stripDateSuffix(-20261201) = %q, want unchanged", got)
-	}
-	if got := stripDateSuffix("model-2026120"); got != "model-2026120" {
-		t.Errorf("stripDateSuffix(model-2026120) = %q, want unchanged", got)
-	}
-	if got := stripDateSuffix("model-20261201"); got != "model" {
-		t.Errorf("stripDateSuffix(model-20261201) = %q, want model", got)
-	}
-	if got := stripEffortSuffix("model-xhigh"); got != "model" {
-		t.Errorf("stripEffortSuffix(model-xhigh) = %q, want model", got)
 	}
 }
 
@@ -179,5 +178,69 @@ func TestResolveContextWindowInstanceOverrides(t *testing.T) {
 	}
 	if win := cat.ResolveContextWindow("any-model[1m]", nil, nil); win.Value == nil || *win.Value != 1_000_000 || win.Source != "modele" {
 		t.Fatalf("shipped [1m] suffix must remain active = %+v", win)
+	}
+}
+
+func TestResolveContextWindowClosestDeclarationWins(t *testing.T) {
+	cases := []struct {
+		name     string
+		model    string
+		declared []DeclaredModelWindow
+		want     int
+	}{
+		{
+			name:  "exact name beats another provider's free variant",
+			model: "requesty/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+			declared: []DeclaredModelWindow{
+				{ID: "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", Window: 256_000},
+				{ID: "requesty/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", Window: 131_072},
+			},
+			want: 131_072,
+		},
+		{
+			name:  "exact name beats a smaller free variant",
+			model: "requesty/nvidia/nemotron-3-ultra-550b-a55b",
+			declared: []DeclaredModelWindow{
+				{ID: "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free", Window: 1_000_000},
+				{ID: "requesty/nvidia/nemotron-3-ultra-550b-a55b", Window: 1_048_576},
+			},
+			want: 1_048_576,
+		},
+		{
+			name:     "without an exact declaration the effort variant still answers",
+			model:    "gpt-5.6-sol",
+			declared: []DeclaredModelWindow{{ID: "gpt-5.6-sol-high", Window: 123_456}},
+			want:     123_456,
+		},
+		{
+			name:  "the least shortened declaration wins",
+			model: "vendor/gpt-5.6-sol",
+			declared: []DeclaredModelWindow{
+				{ID: "gpt-5.6-sol-high", Window: 100_000},
+				{ID: "gpt-5.6-sol", Window: 200_000},
+			},
+			want: 200_000,
+		},
+		{
+			name:  "equally close declarations give the smallest window",
+			model: "gpt-5.6-sol",
+			declared: []DeclaredModelWindow{
+				{ID: "first/gpt-5.6-sol", Window: 300_000},
+				{ID: "second/gpt-5.6-sol", Window: 200_000},
+			},
+			want: 200_000,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			reversed := slices.Clone(tc.declared)
+			slices.Reverse(reversed)
+			for _, declared := range [][]DeclaredModelWindow{tc.declared, reversed} {
+				win := ResolveContextWindow(tc.model, nil, declared)
+				if win.Value == nil || *win.Value != tc.want || win.Source != "connector" {
+					t.Fatalf("declared %v: got %+v, want %d from connector", declared, win, tc.want)
+				}
+			}
+		})
 	}
 }
