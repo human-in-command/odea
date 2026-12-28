@@ -29,8 +29,12 @@ func (r *UIRepo) GetOrgRights(ctx context.Context, userID, orgID int64) (uiports
 		return out, fmt.Errorf("load organization %d: %w", orgID, err)
 	}
 	out.OrgExists = true
-	_ = r.q(ctx).QueryRow(ctx, `SELECT platform_admin FROM users WHERE id = $1`, userID).Scan(&out.PlatformAdmin)
-	_ = r.q(ctx).QueryRow(ctx, `SELECT role FROM memberships WHERE organization_id = $1 AND user_id = $2`, orgID, userID).Scan(&out.Role)
+	if err := r.q(ctx).QueryRow(ctx, `SELECT platform_admin FROM users WHERE id = $1`, userID).Scan(&out.PlatformAdmin); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return out, fmt.Errorf("load user %d platform_admin: %w", userID, err)
+	}
+	if err := r.q(ctx).QueryRow(ctx, `SELECT role FROM memberships WHERE organization_id = $1 AND user_id = $2`, orgID, userID).Scan(&out.Role); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return out, fmt.Errorf("load membership for org %d user %d: %w", orgID, userID, err)
+	}
 	return out, nil
 }
 

@@ -109,7 +109,7 @@ func assertRefusalStatusCode(t *testing.T, err error, wantStatus int, wantCode a
 }
 
 func newEntryMandateTestService(repo *entryMandateStubRepo, now time.Time) *Service {
-	return NewService(nil, Stores{
+	return NewService(stubInlineTx{}, Stores{
 		ThreadEntry:         repo,
 		ThreadEntryRequests: repo,
 		ThreadMandate:       repo,

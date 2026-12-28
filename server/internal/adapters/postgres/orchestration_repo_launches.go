@@ -230,11 +230,13 @@ func (r *OrchestrationRepo) PostLaunchBriefMessage(
 	`, threadID, thOwner, thTeam, authorAgentID, authorSessionID, brief, nullableText(summary), fingerprint, now).Scan(&msgID); err != nil {
 		return 0, fmt.Errorf("insert launch brief message: %w", err)
 	}
-	_, _ = query.Exec(ctx, `
+	if _, err := query.Exec(ctx, `
 		UPDATE threads
 		SET last_activity_at = GREATEST(last_activity_at, $2)
 		WHERE id = $1
-	`, threadID, now)
+	`, threadID, now); err != nil {
+		return 0, fmt.Errorf("update thread %d last_activity_at: %w", threadID, err)
+	}
 	return msgID, nil
 }
 
@@ -287,11 +289,13 @@ func (r *OrchestrationRepo) PostThreadSystemMessage(
 	`, threadID, thOwner, thTeam, content, evPtr, nullableJSON(eventData), now).Scan(&msgID); err != nil {
 		return 0, fmt.Errorf("insert system message for thread %d: %w", threadID, err)
 	}
-	_, _ = query.Exec(ctx, `
+	if _, err := query.Exec(ctx, `
 		UPDATE threads
 		SET last_activity_at = GREATEST(last_activity_at, $2)
 		WHERE id = $1
-	`, threadID, now)
+	`, threadID, now); err != nil {
+		return 0, fmt.Errorf("update thread %d last_activity_at: %w", threadID, err)
+	}
 	return msgID, nil
 }
 
@@ -402,11 +406,13 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 	`, threadID, thOwner, thTeam, systemContent, nullableJSON(eventData), now).Scan(&msgID); err != nil {
 		return false, 0, fmt.Errorf("insert auto-join system message for thread %d: %w", threadID, err)
 	}
-	_, _ = query.Exec(ctx, `
+	if _, err := query.Exec(ctx, `
 		UPDATE threads
 		SET last_activity_at = GREATEST(last_activity_at, $2)
 		WHERE id = $1
-	`, threadID, now)
+	`, threadID, now); err != nil {
+		return false, 0, fmt.Errorf("update thread %d last_activity_at: %w", threadID, err)
+	}
 	return true, msgID, nil
 }
 

@@ -221,7 +221,6 @@ func buildWelcomeRequestItems(raw []welcomeRequestRaw, now time.Time, effectiveM
 }
 
 func (r *SessionRepo) ListAndMarkWelcomeBreadcrumbs(ctx context.Context, agentID, sessionID int64, limit int, effectiveMode domain.WakeMode, now time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
-	q := QuerierFromContext(ctx, r.pool)
 	if limit <= 0 {
 		limit = domain.WelcomeShownMarks
 	}
@@ -229,71 +228,82 @@ func (r *SessionRepo) ListAndMarkWelcomeBreadcrumbs(ctx context.Context, agentID
 		effectiveMode = "poll"
 	}
 
-	var total int
-	err := q.QueryRow(ctx, `
-		SELECT COUNT(*)::int
-		FROM breadcrumbs b
-		WHERE b.to_agent = $1
-		  AND (b.to_session IS NULL OR b.to_session = $2)
-		  AND b.received_at IS NULL
-	`, agentID, sessionID).Scan(&total)
+	var (
+		out   []domain.WelcomeBreadcrumbItem
+		total int
+	)
+	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		if err := q.QueryRow(txCtx, `
+			SELECT COUNT(*)::int
+			FROM breadcrumbs b
+			WHERE b.to_agent = $1
+			  AND (b.to_session IS NULL OR b.to_session = $2)
+			  AND b.received_at IS NULL
+		`, agentID, sessionID).Scan(&total); err != nil {
+			return fmt.Errorf("count welcome breadcrumbs: %w", err)
+		}
+		if total == 0 {
+			out = []domain.WelcomeBreadcrumbItem{}
+			return nil
+		}
+
+		rows, err := q.Query(txCtx, `
+			SELECT b.id, b.kind, b.thread_id, b.line, b.created_at
+			FROM breadcrumbs b
+			WHERE b.to_agent = $1
+			  AND (b.to_session IS NULL OR b.to_session = $2)
+			  AND b.received_at IS NULL
+			ORDER BY b.id ASC
+			LIMIT $3
+		`, agentID, sessionID, limit)
+		if err != nil {
+			return fmt.Errorf("list welcome breadcrumbs: %w", err)
+		}
+		defer rows.Close()
+
+		out = make([]domain.WelcomeBreadcrumbItem, 0)
+		var ids []int64
+		var maxID int64
+		for rows.Next() {
+			var item domain.WelcomeBreadcrumbItem
+			if err := rows.Scan(&item.ID, &item.Kind, &item.ThreadID, &item.Line, &item.CreatedAt); err != nil {
+				return fmt.Errorf("scan welcome breadcrumb: %w", err)
+			}
+			out = append(out, item)
+			ids = append(ids, item.ID)
+			if item.ID > maxID {
+				maxID = item.ID
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("iterate welcome breadcrumbs: %w", err)
+		}
+		rows.Close()
+
+		if len(ids) > 0 {
+			if _, err := q.Exec(txCtx, `
+				UPDATE breadcrumbs
+				SET received_at = COALESCE(received_at, $2),
+				    received_mode = COALESCE(received_mode, $3)
+				WHERE id = ANY($1)
+				  AND received_at IS NULL
+			`, ids, now, effectiveMode); err != nil {
+				return fmt.Errorf("mark welcome breadcrumbs received: %w", err)
+			}
+			// Advance only inbox_bc_cursor (never backwards); inbox_msg_cursor stays untouched.
+			if _, err := q.Exec(txCtx, `
+				UPDATE sessions
+				SET inbox_bc_cursor = GREATEST(inbox_bc_cursor, $2)
+				WHERE id = $1
+			`, sessionID, maxID); err != nil {
+				return fmt.Errorf("advance session %d breadcrumb cursor: %w", sessionID, err)
+			}
+		}
+		return nil
+	})
 	if err != nil {
-		return nil, 0, fmt.Errorf("count welcome breadcrumbs: %w", err)
-	}
-	if total == 0 {
-		return []domain.WelcomeBreadcrumbItem{}, 0, nil
-	}
-
-	rows, err := q.Query(ctx, `
-		SELECT b.id, b.kind, b.thread_id, b.line, b.created_at
-		FROM breadcrumbs b
-		WHERE b.to_agent = $1
-		  AND (b.to_session IS NULL OR b.to_session = $2)
-		  AND b.received_at IS NULL
-		ORDER BY b.id ASC
-		LIMIT $3
-	`, agentID, sessionID, limit)
-	if err != nil {
-		return nil, 0, fmt.Errorf("list welcome breadcrumbs: %w", err)
-	}
-	defer rows.Close()
-
-	out := make([]domain.WelcomeBreadcrumbItem, 0)
-	var ids []int64
-	var maxID int64
-	for rows.Next() {
-		var item domain.WelcomeBreadcrumbItem
-		if err := rows.Scan(&item.ID, &item.Kind, &item.ThreadID, &item.Line, &item.CreatedAt); err != nil {
-			return nil, 0, fmt.Errorf("scan welcome breadcrumb: %w", err)
-		}
-		out = append(out, item)
-		ids = append(ids, item.ID)
-		if item.ID > maxID {
-			maxID = item.ID
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, 0, fmt.Errorf("iterate welcome breadcrumbs: %w", err)
-	}
-
-	if len(ids) > 0 {
-		if _, err := q.Exec(ctx, `
-			UPDATE breadcrumbs
-			SET received_at = COALESCE(received_at, $2),
-			    received_mode = COALESCE(received_mode, $3)
-			WHERE id = ANY($1)
-			  AND received_at IS NULL
-		`, ids, now, effectiveMode); err != nil {
-			return nil, 0, fmt.Errorf("mark welcome breadcrumbs received: %w", err)
-		}
-		// Advance only inbox_bc_cursor (never backwards); inbox_msg_cursor stays untouched.
-		if _, err := q.Exec(ctx, `
-			UPDATE sessions
-			SET inbox_bc_cursor = GREATEST(inbox_bc_cursor, $2)
-			WHERE id = $1
-		`, sessionID, maxID); err != nil {
-			return nil, 0, fmt.Errorf("advance session %d breadcrumb cursor: %w", sessionID, err)
-		}
+		return nil, 0, err
 	}
 	return out, total, nil
 }
@@ -307,7 +317,10 @@ func (r *SessionRepo) GetWelcomeRepositoryInput(ctx context.Context, ownerUserID
 	if ignored {
 		return nil, nil
 	}
-	repoID, presencePath := resolveWelcomeRepositoryID(ctx, q, ownerUserID, machineID, repositoryID, ignoredKeys, cwd, repoName)
+	repoID, presencePath, err := resolveWelcomeRepositoryID(ctx, q, ownerUserID, machineID, repositoryID, ignoredKeys, cwd, repoName)
+	if err != nil {
+		return nil, err
+	}
 	if repoID == 0 {
 		return nil, nil
 	}
@@ -347,7 +360,7 @@ func loadWelcomeIgnoredKeys(ctx context.Context, q Querier, machineID int64, cwd
 	return ignoredKeys, false
 }
 
-func resolveWelcomeRepositoryID(ctx context.Context, q Querier, ownerUserID, machineID int64, repositoryID *int64, ignoredKeys []string, cwd, repoName string) (int64, string) {
+func resolveWelcomeRepositoryID(ctx context.Context, q Querier, ownerUserID, machineID int64, repositoryID *int64, ignoredKeys []string, cwd, repoName string) (int64, string, error) {
 	var (
 		repoID       int64
 		presencePath string
@@ -355,18 +368,20 @@ func resolveWelcomeRepositoryID(ctx context.Context, q Querier, ownerUserID, mac
 	if repositoryID != nil && *repositoryID > 0 {
 		repoID = *repositoryID
 		if machineID > 0 && len(ignoredKeys) > 0 {
-			_ = q.QueryRow(ctx, `
+			if err := q.QueryRow(ctx, `
 				SELECT path
 				FROM repository_presences
 				WHERE repository_id = $1 AND machine_id = $2 AND archived_at IS NULL
 				ORDER BY length(path) DESC
 				LIMIT 1
-			`, repoID, machineID).Scan(&presencePath)
+			`, repoID, machineID).Scan(&presencePath); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return 0, "", fmt.Errorf("resolve repository %d presence path: %w", repoID, err)
+			}
 		}
 	} else {
 		// Try resolving by presence path (cwd) on this machine, then by display_name.
 		if trimmedCWD := strings.TrimSpace(cwd); trimmedCWD != "" && machineID > 0 {
-			_ = q.QueryRow(ctx, `
+			if err := q.QueryRow(ctx, `
 				SELECT r.id, rp.path
 				FROM repository_presences rp
 				JOIN repositories r ON r.id = rp.repository_id
@@ -377,20 +392,24 @@ func resolveWelcomeRepositoryID(ctx context.Context, q Querier, ownerUserID, mac
 				  AND ($3 = rp.path OR $3 LIKE rp.path || '/%')
 				ORDER BY length(rp.path) DESC
 				LIMIT 1
-			`, ownerUserID, machineID, trimmedCWD).Scan(&repoID, &presencePath)
+			`, ownerUserID, machineID, trimmedCWD).Scan(&repoID, &presencePath); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return 0, "", fmt.Errorf("resolve welcome repository by cwd: %w", err)
+			}
 		}
 		if repoID == 0 && strings.TrimSpace(repoName) != "" && repoName != "none" {
-			_ = q.QueryRow(ctx, `
+			if err := q.QueryRow(ctx, `
 				SELECT id
 				FROM repositories
 				WHERE owner_user_id = $1
 				  AND merged_into_id IS NULL
 				  AND lower(display_name) = lower($2)
 				LIMIT 1
-			`, ownerUserID, strings.TrimSpace(repoName)).Scan(&repoID)
+			`, ownerUserID, strings.TrimSpace(repoName)).Scan(&repoID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return 0, "", fmt.Errorf("resolve welcome repository by name: %w", err)
+			}
 		}
 	}
-	return repoID, presencePath
+	return repoID, presencePath, nil
 }
 
 func loadWelcomeRepositoryRow(ctx context.Context, q Querier, repoID, machineID int64, ignoredKeys []string, presencePath, cwd string) (*domain.WelcomeRepoInput, error) {

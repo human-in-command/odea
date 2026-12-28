@@ -410,11 +410,13 @@ func (r *ProjectsRepo) UnmergeRepository(ctx context.Context, ownerUserID, sourc
 
 	// Remove copied presences from target.
 	for _, mid := range merge.CopiedPresences {
-		_, _ = r.q(ctx).Exec(ctx, `
+		if _, err := r.q(ctx).Exec(ctx, `
 			DELETE FROM repository_presences
 			WHERE repository_id = $1 AND machine_id = $2`,
 			merge.TargetRepositoryID, mid,
-		)
+		); err != nil {
+			return domain.RepositoryMerge{}, fmt.Errorf("remove copied presence for repository %d machine %d: %w", merge.TargetRepositoryID, mid, err)
+		}
 	}
 
 	// Restore source repository (including its original canonical key and display name if released).

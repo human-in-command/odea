@@ -2,6 +2,8 @@ package postgres
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -18,27 +20,45 @@ var (
 
 func (r *MessagingRepo) GetUserDisplayNameOrLogin(ctx context.Context, userID int64) (string, error) {
 	var name string
-	_ = QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 				SELECT COALESCE(display_name, login) FROM users WHERE id = $1
 			`, userID).Scan(&name)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", nil
+		}
+		return "", fmt.Errorf("load user %d display name: %w", userID, err)
+	}
 	return name, nil
 }
 
 func (r *MessagingRepo) GetDetailHumanAgentID(ctx context.Context, userID int64) (int64, error) {
 	var humanAgentID int64
-	_ = QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 				SELECT id FROM agents WHERE user_id = $1 AND agent_type = 'human' ORDER BY id ASC LIMIT 1
 			`, userID).Scan(&humanAgentID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, nil
+		}
+		return 0, fmt.Errorf("load detail human agent for user %d: %w", userID, err)
+	}
 	return humanAgentID, nil
 }
 
 func (r *MessagingRepo) GetHumanAgentIDForUser(ctx context.Context, userID int64) (int64, error) {
 	var humanAgentID int64
-	_ = QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT id FROM agents
 		WHERE user_id = $1 AND agent_type = 'human'
 		ORDER BY id ASC LIMIT 1
 	`, userID).Scan(&humanAgentID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, nil
+		}
+		return 0, fmt.Errorf("load human agent for user %d: %w", userID, err)
+	}
 	return humanAgentID, nil
 }
 

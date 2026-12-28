@@ -2,6 +2,10 @@ package postgres
 
 import (
 	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
@@ -45,12 +49,17 @@ func (r *MessagingRepo) ListThreadInvolvedAgentIDs(ctx context.Context, threadID
 
 func (r *MessagingRepo) GetTeamThreadTeamName(ctx context.Context, threadID int64) (string, error) {
 	var name string
-	_ = QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 			SELECT COALESCE(tm.name, '')
 			FROM threads t
 			LEFT JOIN teams tm ON tm.id = t.team_id
 			WHERE t.id = $1 AND t.scope = 'team'
-		`, threadID).Scan(&name)
+		`, threadID).Scan(&name); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", nil
+		}
+		return "", fmt.Errorf("load team name for thread %d: %w", threadID, err)
+	}
 	return name, nil
 }
 

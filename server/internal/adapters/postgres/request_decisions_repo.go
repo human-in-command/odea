@@ -102,7 +102,9 @@ func (r *MessagingRepo) ListRequestStatusRows(ctx context.Context, messageID int
 
 func (r *MessagingRepo) CountThreadDecisions(ctx context.Context, threadID int64) (int, error) {
 	var total int
-	_ = QuerierFromContext(ctx, r.pool).QueryRow(ctx, `SELECT COUNT(*) FROM decisions WHERE thread_id = $1`, threadID).Scan(&total)
+	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `SELECT COUNT(*) FROM decisions WHERE thread_id = $1`, threadID).Scan(&total); err != nil {
+		return 0, fmt.Errorf("count decisions for thread %d: %w", threadID, err)
+	}
 	return total, nil
 }
 

@@ -25,22 +25,35 @@ func (r *ContentRepo) InsertDeckSystemMessage(ctx context.Context, th domain.Thr
 	return msgID, nil
 }
 
-func (r *ContentRepo) UpsertDeckReadFiled(ctx context.Context, userID, deckID int64, comment string, signalled bool, now time.Time) error {
-	q := QuerierFromContext(ctx, r.pool)
-	var maxBlk, maxRem, maxVer int64
-	_ = q.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM blocks WHERE deck_id = $1`, deckID).Scan(&maxBlk)
-	_ = q.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM block_remarks WHERE deck_id = $1`, deckID).Scan(&maxRem)
-	_ = q.QueryRow(ctx, `
+func loadDeckMaxIDs(ctx context.Context, q Querier, deckID int64) (maxBlk, maxRem, maxVer int64, err error) {
+	if err := q.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM blocks WHERE deck_id = $1`, deckID).Scan(&maxBlk); err != nil {
+		return 0, 0, 0, fmt.Errorf("load max block id for deck %d: %w", deckID, err)
+	}
+	if err := q.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM block_remarks WHERE deck_id = $1`, deckID).Scan(&maxRem); err != nil {
+		return 0, 0, 0, fmt.Errorf("load max remark id for deck %d: %w", deckID, err)
+	}
+	if err := q.QueryRow(ctx, `
 		SELECT COALESCE(MAX(v.id), 0)
 		FROM block_versions v
 		JOIN blocks b ON b.id = v.block_id
 		WHERE b.deck_id = $1
-	`, deckID).Scan(&maxVer)
+	`, deckID).Scan(&maxVer); err != nil {
+		return 0, 0, 0, fmt.Errorf("load max version id for deck %d: %w", deckID, err)
+	}
+	return maxBlk, maxRem, maxVer, nil
+}
+
+func (r *ContentRepo) UpsertDeckReadFiled(ctx context.Context, userID, deckID int64, comment string, signalled bool, now time.Time) error {
+	q := QuerierFromContext(ctx, r.pool)
+	maxBlk, maxRem, maxVer, err := loadDeckMaxIDs(ctx, q, deckID)
+	if err != nil {
+		return err
+	}
 	var sigAt *time.Time
 	if signalled {
 		sigAt = &now
 	}
-	_, err := q.Exec(ctx, `
+	_, err = q.Exec(ctx, `
 		INSERT INTO deck_reads (user_id, deck_id, seen_at, max_block_id, max_remark_id, max_version_id, opened_at, filed_at, filed_comment, signalled_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $3, $3, $7, $8)
 		ON CONFLICT (user_id, deck_id) DO UPDATE
@@ -58,16 +71,11 @@ func (r *ContentRepo) UpsertDeckReadFiled(ctx context.Context, userID, deckID in
 
 func (r *ContentRepo) UpsertDeckReadSeen(ctx context.Context, userID, deckID int64, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
-	var maxBlk, maxRem, maxVer int64
-	_ = q.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM blocks WHERE deck_id = $1`, deckID).Scan(&maxBlk)
-	_ = q.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM block_remarks WHERE deck_id = $1`, deckID).Scan(&maxRem)
-	_ = q.QueryRow(ctx, `
-		SELECT COALESCE(MAX(v.id), 0)
-		FROM block_versions v
-		JOIN blocks b ON b.id = v.block_id
-		WHERE b.deck_id = $1
-	`, deckID).Scan(&maxVer)
-	_, err := q.Exec(ctx, `
+	maxBlk, maxRem, maxVer, err := loadDeckMaxIDs(ctx, q, deckID)
+	if err != nil {
+		return err
+	}
+	_, err = q.Exec(ctx, `
 		INSERT INTO deck_reads (user_id, deck_id, seen_at, max_block_id, max_remark_id, max_version_id, opened_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $3)
 		ON CONFLICT (user_id, deck_id) DO UPDATE

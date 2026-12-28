@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"time"
 
@@ -81,7 +82,9 @@ func (r *WorkerRepo) WithAdvisoryLock(ctx context.Context, lockKey int64, fn fun
 	defer func() {
 		unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		_, _ = conn.Exec(unlockCtx, `SELECT pg_advisory_unlock($1)`, lockKey)
+		if _, unlockErr := conn.Exec(unlockCtx, `SELECT pg_advisory_unlock($1)`, lockKey); unlockErr != nil {
+			slog.WarnContext(unlockCtx, "release advisory lock", slog.Int64("lock_key", lockKey), slog.String("error", unlockErr.Error()))
+		}
 	}()
 
 	if err := fn(ctx); err != nil {

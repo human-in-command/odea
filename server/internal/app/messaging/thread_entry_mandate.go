@@ -305,17 +305,21 @@ func (s *Service) rejectEntryRequest(ctx context.Context, actor domain.Actor, th
 		aid := actor.AgentID
 		fromAgent = &aid
 	}
-	rejected, err := s.stores.ThreadEntryRequests.RejectPendingEntryRequest(ctx, req.ID, decidedBy, domain.NormalizeEntryRequestDecisionNote(reason))
+	var breadcrumbID int64
+	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		rejected, txErr := s.stores.ThreadEntryRequests.RejectPendingEntryRequest(txCtx, req.ID, decidedBy, domain.NormalizeEntryRequestDecisionNote(reason))
+		if txErr != nil {
+			return txErr
+		}
+		if !rejected {
+			return joinRequestNotFound()
+		}
+		toSession := req.SessionID
+		breadcrumbID, txErr = s.stores.ThreadEntryRequests.InsertSignalBreadcrumb(txCtx, req.AgentID, threadID, domain.EntryRequestRejectedLine(threadID, reason), fromAgent, s.clock.Now().UTC(), &toSession)
+		return txErr
+	})
 	if err != nil {
 		return 0, err
-	}
-	if !rejected {
-		return 0, joinRequestNotFound()
-	}
-	toSession := req.SessionID
-	breadcrumbID, err := s.stores.ThreadEntryRequests.InsertSignalBreadcrumb(ctx, req.AgentID, threadID, domain.EntryRequestRejectedLine(threadID, reason), fromAgent, s.clock.Now().UTC(), &toSession)
-	if err != nil && s.logger != nil {
-		s.logger.Warn("insert reject-join signal breadcrumb", "thread_id", threadID, "error", err)
 	}
 	return breadcrumbID, nil
 }

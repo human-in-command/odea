@@ -319,17 +319,26 @@ func (s *Service) closeDuePermissionRequest(ctx context.Context, pr domain.Permi
 	if state == "" {
 		return pr, nil
 	}
-	closed, err := s.stores.Permissions.ClosePermissionRequest(ctx, pr.RequestID, pr.MachineID, state, reason, now)
-	if err != nil {
-		return pr, err
-	}
-	if closed {
+	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		closed, txErr := s.stores.Permissions.ClosePermissionRequest(txCtx, pr.RequestID, pr.MachineID, state, reason, now)
+		if txErr != nil {
+			return txErr
+		}
+		if !closed {
+			return nil
+		}
 		sid, oid := pr.SessionID, pr.ID
-		details, _ := json.Marshal(permissionClosedDetails{By: domain.HumanAddressSuffix, Reason: &reason, RequestID: pr.RequestID, State: state})
-		_ = s.stores.Permissions.RecordAuditLog(ctx, domain.AuditLogEntry{
+		details, txErr := json.Marshal(permissionClosedDetails{By: domain.HumanAddressSuffix, Reason: &reason, RequestID: pr.RequestID, State: state})
+		if txErr != nil {
+			return fmt.Errorf("marshal permission closed details: %w", txErr)
+		}
+		return s.stores.Permissions.RecordAuditLog(txCtx, domain.AuditLogEntry{
 			At: now, ActorKind: "service", ActorSessionID: &sid,
 			Action: "permission.closed", ObjectType: "permission_request", ObjectID: &oid, Details: details,
 		})
+	})
+	if err != nil {
+		return pr, err
 	}
 	return s.stores.Permissions.GetPermissionRequest(ctx, pr.RequestID)
 }

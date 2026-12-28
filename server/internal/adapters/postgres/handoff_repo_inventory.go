@@ -70,7 +70,9 @@ func (r *OrchestrationRepo) BuildSessionThreadInventory(
 		pinnedDeckIDs := loadInventoryPinnedDocs(ctx, q, &inv, s.id)
 		loadInventoryActiveDocs(ctx, q, &inv, s.id, pinnedDeckIDs)
 		loadInventoryAttachments(ctx, q, &inv, s.id)
-		applyInventoryGoalStaleness(ctx, q, &inv, s, now)
+		if err := applyInventoryGoalStaleness(ctx, q, &inv, s, now); err != nil {
+			return nil, err
+		}
 		// A failed card read keeps the thread: the brief names what is missing.
 		var openErr, correctedErr error
 		inv.OpenCards, openErr = loadThreadOpenHumanCards(ctx, q, s.id, s.readsFrom)
@@ -505,14 +507,14 @@ func loadInventoryAttachments(ctx context.Context, q Querier, inv *domain.Handof
 }
 
 // applyInventoryGoalStaleness applies the single-source goal staleness rule.
-func applyInventoryGoalStaleness(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, seed handoffThreadSeed, now time.Time) {
+func applyInventoryGoalStaleness(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, seed handoffThreadSeed, now time.Time) error {
 	// Goal staleness: single source of truth (goal_reviewed_at) and pure domain rule.
 	reviewedAt := domain.GoalReviewedAt(inv.Goal, seed.goalReviewedAt, seed.createdAt)
 	if reviewedAt == nil {
-		return
+		return nil
 	}
 	var msgsSince int
-	_ = q.QueryRow(ctx, `
+	if err := q.QueryRow(ctx, `
 		SELECT COUNT(*)::int
 		FROM messages
 		WHERE thread_id = $1
@@ -520,7 +522,10 @@ func applyInventoryGoalStaleness(ctx context.Context, q Querier, inv *domain.Han
 		  AND kind <> 'system'
 		  AND deleted_at IS NULL
 		  AND archived_at IS NULL
-	`, seed.id, *reviewedAt).Scan(&msgsSince)
+	`, seed.id, *reviewedAt).Scan(&msgsSince); err != nil {
+		return fmt.Errorf("count messages since goal review for thread %d: %w", seed.id, err)
+	}
 	inv.GoalDate = domain.GoalShortDate(reviewedAt)
 	inv.GoalStale = domain.GoalIsStale(inv.Goal, reviewedAt, msgsSince, now)
+	return nil
 }

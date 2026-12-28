@@ -217,7 +217,9 @@ func (r *OrchestrationRepo) UpdateDeliveryHeartbeat(ctx context.Context, session
 			return err
 		}
 	}
-	_, _ = q.Exec(ctx, `UPDATE session_deliverers SET heartbeat_at = $2 WHERE session_id = $1`, sessionID, now)
+	if _, err := q.Exec(ctx, `UPDATE session_deliverers SET heartbeat_at = $2 WHERE session_id = $1`, sessionID, now); err != nil {
+		return fmt.Errorf("update deliverer heartbeat for session %d: %w", sessionID, err)
+	}
 	return nil
 }
 

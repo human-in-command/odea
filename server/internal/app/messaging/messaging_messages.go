@@ -85,25 +85,30 @@ func (s *Service) recordListMessagesReceipt(ctx context.Context, actor domain.Ac
 		return 0, nil
 	}
 	receivedUpto := msgs[len(msgs)-1].ID
-	if err := s.stores.Receipts.UpsertThreadReceipt(ctx, domain.ThreadReceipt{
-		SessionID:    actor.SessionID,
-		ThreadID:     thread.ID,
-		ReceivedUpto: receivedUpto,
-		ReceivedAt:   now,
-		Mode:         "poll",
-	}); err != nil {
-		return 0, err
-	}
 	var reqIDs []int64
 	for _, m := range msgs {
 		if m.Kind == domain.MessageKindRequest {
 			reqIDs = append(reqIDs, m.ID)
 		}
 	}
-	if len(reqIDs) > 0 {
-		if err := s.stores.MessageDelivery.MarkRequestStatusesReceived(ctx, actor.AgentID, actor.SessionID, reqIDs, "poll", now); err != nil {
-			return 0, err
+	if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		if err := s.stores.Receipts.UpsertThreadReceipt(txCtx, domain.ThreadReceipt{
+			SessionID:    actor.SessionID,
+			ThreadID:     thread.ID,
+			ReceivedUpto: receivedUpto,
+			ReceivedAt:   now,
+			Mode:         "poll",
+		}); err != nil {
+			return err
 		}
+		if len(reqIDs) > 0 {
+			if err := s.stores.MessageDelivery.MarkRequestStatusesReceived(txCtx, actor.AgentID, actor.SessionID, reqIDs, "poll", now); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return 0, err
 	}
 	if s.bus != nil {
 		// The payload holds integers only: it cannot fail to encode.

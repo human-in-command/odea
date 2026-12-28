@@ -44,7 +44,9 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 		return false, nil, nil
 	}
 	var predAgentID int64
-	_ = q.QueryRow(ctx, `SELECT agent_id FROM sessions WHERE id = $1`, predecessorSessionID).Scan(&predAgentID)
+	if err := q.QueryRow(ctx, `SELECT agent_id FROM sessions WHERE id = $1`, predecessorSessionID).Scan(&predAgentID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, nil, fmt.Errorf("load predecessor %d agent: %w", predecessorSessionID, err)
+	}
 	interAgent := predAgentID > 0 && successorAgentID > 0 && predAgentID != successorAgentID
 	if err := transferHandoffLineageAndRole(ctx, q, predecessorSessionID, successorSessionID); err != nil {
 		return false, nil, err
@@ -128,8 +130,10 @@ func transferHandoffLineageAndRole(ctx context.Context, q Querier, predecessorSe
 	var predRole *string
 	if err := q.QueryRow(ctx, `SELECT role FROM sessions WHERE id = $1`, predecessorSessionID).Scan(&predRole); err == nil && predRole != nil && strings.TrimSpace(*predRole) != "" {
 		cleanRole := strings.TrimSpace(*predRole)
-		_, _ = q.Exec(ctx, `UPDATE sessions SET role = NULL WHERE id = $1`, predecessorSessionID)
-		_, _ = q.Exec(ctx, `
+		if _, err := q.Exec(ctx, `UPDATE sessions SET role = NULL WHERE id = $1`, predecessorSessionID); err != nil {
+			return fmt.Errorf("clear predecessor %d role: %w", predecessorSessionID, err)
+		}
+		if _, err := q.Exec(ctx, `
 			UPDATE sessions
 			SET role = $1
 			WHERE id = $2
@@ -141,7 +145,9 @@ func transferHandoffLineageAndRole(ctx context.Context, q Querier, predecessorSe
 			        AND other.ended_at IS NULL
 			        AND lower(btrim(COALESCE(other.role, ''))) = lower($1)
 			  )
-		`, cleanRole, successorSessionID, predecessorSessionID)
+		`, cleanRole, successorSessionID, predecessorSessionID); err != nil {
+			return fmt.Errorf("transfer role to successor %d: %w", successorSessionID, err)
+		}
 	}
 	return nil
 }

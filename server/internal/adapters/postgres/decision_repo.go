@@ -41,12 +41,14 @@ func (r *MessagingRepo) GetCitedMessage(ctx context.Context, messageID int64) (d
 
 func (r *MessagingRepo) GetParticipantReadsFrom(ctx context.Context, threadID, agentID int64, sessionID *int64) (int64, error) {
 	var readsFrom int64
-	_ = QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 			SELECT COALESCE(MIN(reads_from), 0)
 			FROM thread_participants
 			WHERE thread_id = $1 AND agent_id = $2
 			  AND (session_id IS NULL OR session_id = $3)
-		`, threadID, agentID, sessionID).Scan(&readsFrom)
+		`, threadID, agentID, sessionID).Scan(&readsFrom); err != nil {
+		return 0, fmt.Errorf("load participant reads_from for thread %d: %w", threadID, err)
+	}
 	return readsFrom, nil
 }
 

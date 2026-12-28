@@ -2,8 +2,11 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
 	orchestrationports "odea/server/internal/ports/orchestration"
@@ -171,7 +174,10 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 	}
 
 	items := domain.WithoutLoneQuietItems(domain.MergeDeliveryStreams(msgItems, bcItems, limit))
-	recipientOwnerID := deliveryRecipientOwner(ctx, q, st, len(items))
+	recipientOwnerID, err := deliveryRecipientOwner(ctx, q, st, len(items))
+	if err != nil {
+		return nil, err
+	}
 	domain.StampDeliveryCursors(items, afterMsgID, afterBCID)
 	nameForeignDeliveryAuthors(ctx, q, items, domain.ForeignDeliveryAuthors(items, recipientOwnerID))
 	sanitizeDeliverySystemMessages(ctx, q, recipientOwnerID, items, sysMeta)
@@ -272,21 +278,25 @@ func fetchUndeliveredBreadcrumbs(
 }
 
 // deliveryRecipientOwner is the user the session works for, 0 when unknown.
-func deliveryRecipientOwner(ctx context.Context, q Querier, st domain.DeliverySessionState, itemCount int) int64 {
+func deliveryRecipientOwner(ctx context.Context, q Querier, st domain.DeliverySessionState, itemCount int) (int64, error) {
 	recipientOwnerID := st.OwnerUserID
 	if recipientOwnerID == 0 && itemCount > 0 {
 		if st.MachineID > 0 {
-			_ = q.QueryRow(ctx, `SELECT COALESCE(owner_user_id, 0) FROM machines WHERE id = $1`, st.MachineID).Scan(&recipientOwnerID)
+			if err := q.QueryRow(ctx, `SELECT COALESCE(owner_user_id, 0) FROM machines WHERE id = $1`, st.MachineID).Scan(&recipientOwnerID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return 0, fmt.Errorf("load machine %d owner: %w", st.MachineID, err)
+			}
 		} else if st.AgentID > 0 {
-			_ = q.QueryRow(ctx, `
+			if err := q.QueryRow(ctx, `
 				SELECT COALESCE(a.user_id, m.owner_user_id, 0)
 				FROM agents a
 				JOIN machines m ON m.id = a.machine_id
 				WHERE a.id = $1
-			`, st.AgentID).Scan(&recipientOwnerID)
+			`, st.AgentID).Scan(&recipientOwnerID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return 0, fmt.Errorf("load agent %d owner: %w", st.AgentID, err)
+			}
 		}
 	}
-	return recipientOwnerID
+	return recipientOwnerID, nil
 }
 
 // nameForeignDeliveryAuthors sets the public names of authors of other accounts.

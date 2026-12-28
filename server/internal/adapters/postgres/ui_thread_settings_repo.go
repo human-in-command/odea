@@ -16,7 +16,9 @@ var (
 
 func (r *UIRepo) PinThread(ctx context.Context, userID, threadID int64, now time.Time) (bool, error) {
 	var existed bool
-	_ = r.q(ctx).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM thread_pins WHERE user_id = $1 AND thread_id = $2 AND kind = 'pin')`, userID, threadID).Scan(&existed)
+	if err := r.q(ctx).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM thread_pins WHERE user_id = $1 AND thread_id = $2 AND kind = 'pin')`, userID, threadID).Scan(&existed); err != nil {
+		return false, fmt.Errorf("check thread %d pin: %w", threadID, err)
+	}
 	_, err := r.q(ctx).Exec(ctx, `
 		INSERT INTO thread_pins (user_id, thread_id, kind, note, pinned_at)
 		VALUES ($1, $2, 'pin', NULL, $3)

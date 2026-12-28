@@ -150,18 +150,11 @@ func creditAlertEphemeralKey(sessionID, threadID int64, provider, resetKey strin
 	return fmt.Sprintf("credit_alert:%d:%d:%s:%s", sessionID, threadID, provider, resetKey)
 }
 
-// The cache reads of the claims are best-effort: when the store fails, the
-// in-memory map below deduplicates. Nothing is launched or switched on them.
-func (s *Service) claimCreditAlertSlot(ctx context.Context, sessionID, threadID int64, provider, resetKey string, now time.Time) bool {
+func (s *Service) hasCreditAlertSlot(ctx context.Context, sessionID, threadID int64, provider, resetKey string, now time.Time) bool {
 	if s.ephemeral != nil {
 		ekey := creditAlertEphemeralKey(sessionID, threadID, provider, resetKey)
-		if _, found, err := s.ephemeral.GetKV(ctx, ekey); err == nil {
-			if found {
-				return false
-			}
-			if err := s.ephemeral.SetKV(ctx, ekey, []byte("1"), creditAlertTTL); err == nil {
-				return true
-			}
+		if _, found, err := s.ephemeral.GetKV(ctx, ekey); err == nil && found {
+			return true
 		}
 	}
 
@@ -175,9 +168,22 @@ func (s *Service) claimCreditAlertSlot(ctx context.Context, sessionID, threadID 
 		}
 	}
 	key := creditAlertKey{SessionID: sessionID, ThreadID: threadID, Provider: provider, ResetKey: resetKey}
-	if _, exists := s.creditAlertsSent[key]; exists {
-		return false
+	_, exists := s.creditAlertsSent[key]
+	return exists
+}
+
+func (s *Service) recordCreditAlertSlot(ctx context.Context, sessionID, threadID int64, provider, resetKey string, now time.Time) {
+	if s.ephemeral != nil {
+		ekey := creditAlertEphemeralKey(sessionID, threadID, provider, resetKey)
+		if err := s.ephemeral.SetKV(ctx, ekey, []byte("1"), creditAlertTTL); err == nil {
+			return
+		}
 	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	key := creditAlertKey{SessionID: sessionID, ThreadID: threadID, Provider: provider, ResetKey: resetKey}
 	if len(s.creditAlertsSent) >= creditAlertCap {
 		for k := range s.creditAlertsSent {
 			delete(s.creditAlertsSent, k)
@@ -187,6 +193,15 @@ func (s *Service) claimCreditAlertSlot(ctx context.Context, sessionID, threadID 
 		}
 	}
 	s.creditAlertsSent[key] = now
+}
+
+// The cache reads of the claims are best-effort: when the store fails, the
+// in-memory map below deduplicates. Nothing is launched or switched on them.
+func (s *Service) claimCreditAlertSlot(ctx context.Context, sessionID, threadID int64, provider, resetKey string, now time.Time) bool {
+	if s.hasCreditAlertSlot(ctx, sessionID, threadID, provider, resetKey, now) {
+		return false
+	}
+	s.recordCreditAlertSlot(ctx, sessionID, threadID, provider, resetKey, now)
 	return true
 }
 

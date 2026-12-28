@@ -73,79 +73,115 @@ func (s *Service) applyTurnCut(ctx context.Context, c creditBlockedSession, inpu
 	case domain.TurnCutHold:
 		return true, 0, nil
 	case domain.TurnCutWait:
-		if err := s.stores.CreditRescue.SetSessionTurnWait(ctx, c.sess.SessionID, at); err != nil {
+		content := fmt.Sprintf("Usage limit reached for %s (%s): waiting until %s, then it resumes.", label, c.provider, at.UTC().Format("15:04 UTC"))
+		targetThreads, msgEvent, evData, prepErr := s.prepareTurnCutLines(ctx, c, "turn_cut_wait", cutKey, content, creditLineThreads(c.sess), "message.created", now)
+		if prepErr != nil {
+			s.logger.Warn("turn cut line not written", slog.Int64("session_id", c.sess.SessionID), slog.String("cause", "turn_cut_wait"), slog.String("error", prepErr.Error()))
+			return true, 0, nil
+		}
+		var events []pendingThreadEvent
+		err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+			if err := s.stores.CreditRescue.SetSessionTurnWait(txCtx, c.sess.SessionID, at); err != nil {
+				return err
+			}
+			var txErr error
+			events, txErr = s.insertTurnCutLinesTx(txCtx, c, targetThreads, content, msgEvent, evData, "message.created", now)
+			return txErr
+		})
+		if err != nil {
 			s.logger.Warn("credit failover: wait not recorded", slog.Int64("session_id", c.sess.SessionID), slog.String("error", err.Error()))
 			return true, 0, nil
 		}
-		content := fmt.Sprintf("Usage limit reached for %s (%s): waiting until %s, then it resumes.", label, c.provider, at.UTC().Format("15:04 UTC"))
-		return true, 1, s.postTurnCutLines(ctx, c, "turn_cut_wait", cutKey, content, creditLineThreads(c.sess), "message.created", now)
+		s.recordTurnCutSlots(ctx, c, "turn_cut_wait", cutKey, targetThreads, now)
+		return true, 1, events
 	case domain.TurnCutResume:
 		threads := creditLineThreads(c.sess)
 		if len(threads) == 0 || len(c.sess.WorkThreadIDs) == 0 {
 			// Nowhere to reach it: the cut ends, the session stays as it is.
-			_ = s.stores.CreditRescue.ClearSessionTurnCut(ctx, c.sess.SessionID)
-			return true, 0, nil
-		}
-		content := fmt.Sprintf("The usage limit of %s (%s) is lifted: resume the work your last turn left unfinished.", label, c.provider)
-		events := s.postTurnCutLines(ctx, c, "turn_cut_resume", cutKey, content, c.sess.WorkThreadIDs[:1], "wake", now)
-		if len(events) > 0 {
 			if err := s.stores.CreditRescue.ClearSessionTurnCut(ctx, c.sess.SessionID); err != nil {
 				s.logger.Warn("credit failover: cut not cleared", slog.Int64("session_id", c.sess.SessionID), slog.String("error", err.Error()))
 			}
+			return true, 0, nil
 		}
+		content := fmt.Sprintf("The usage limit of %s (%s) is lifted: resume the work your last turn left unfinished.", label, c.provider)
+		targetThreads, msgEvent, evData, prepErr := s.prepareTurnCutLines(ctx, c, "turn_cut_resume", cutKey, content, c.sess.WorkThreadIDs[:1], "wake", now)
+		if prepErr != nil {
+			s.logger.Warn("turn cut line not written", slog.Int64("session_id", c.sess.SessionID), slog.String("cause", "turn_cut_resume"), slog.String("error", prepErr.Error()))
+			return true, 0, nil
+		}
+		var events []pendingThreadEvent
+		err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+			var txErr error
+			events, txErr = s.insertTurnCutLinesTx(txCtx, c, targetThreads, content, msgEvent, evData, "wake", now)
+			if txErr != nil {
+				return txErr
+			}
+			if len(events) > 0 {
+				return s.stores.CreditRescue.ClearSessionTurnCut(txCtx, c.sess.SessionID)
+			}
+			return nil
+		})
+		if err != nil {
+			s.logger.Warn("credit failover: resume not recorded", slog.Int64("session_id", c.sess.SessionID), slog.String("error", err.Error()))
+			return true, 0, nil
+		}
+		s.recordTurnCutSlots(ctx, c, "turn_cut_resume", cutKey, targetThreads, now)
 		return true, len(events), events
 	}
 	return false, 0, nil
 }
 
-// postTurnCutLines posts one system line per thread, once per cut and thread. The
-// event "wake" is delivered to the session like a wake-up; any other is information.
-func (s *Service) postTurnCutLines(ctx context.Context, c creditBlockedSession, by, cutKey, content string, threads []int64, event string, now time.Time) []pendingThreadEvent {
-	sessionLabel := fmt.Sprintf("%s@%s#%s", c.sess.AgentName, c.sess.MachineName, c.sess.Code)
+func (s *Service) prepareTurnCutLines(ctx context.Context, blocked creditBlockedSession, by, cutKey, content string, threads []int64, event string, now time.Time) ([]int64, string, []byte, error) {
+	sessionLabel := fmt.Sprintf("%s@%s#%s", blocked.sess.AgentName, blocked.sess.MachineName, blocked.sess.Code)
 	var lineEvent domain.ThreadEvent
 	if event == "wake" {
 		// Delivered to the session like a wake-up: the line is the occurrence.
 		lineEvent = domain.TurnCutResumeEvent(content)
 	} else {
-		lineEvent = domain.TurnCutWaitEvent(c.provider, sessionLabel)
+		lineEvent = domain.TurnCutWaitEvent(blocked.provider, sessionLabel)
 	}
 	msgEvent, evData, encErr := domain.EncodeEventFields(lineEvent)
 	if encErr != nil {
-		s.logger.Warn("turn cut line not written", slog.Int64("session_id", c.sess.SessionID), slog.String("cause", by), slog.String("error", encErr.Error()))
-		return nil
+		return nil, "", nil, encErr
 	}
-	var events []pendingThreadEvent
+	pending := make([]int64, 0, len(threads))
 	for _, tid := range threads {
-		if !s.claimCreditAlertSlot(ctx, c.sess.SessionID, tid, c.provider, by+":"+cutKey, now) {
+		if s.hasCreditAlertSlot(ctx, blocked.sess.SessionID, tid, blocked.provider, by+":"+cutKey, now) {
 			continue
 		}
-		var (
-			msgID    int64
-			inserted bool
-		)
-		err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-			var txErr error
-			msgID, inserted, txErr = s.stores.ThreadOutputs.InsertSystemMessage(txCtx, tid, content, msgEvent, evData, nil, nil, now)
-			return txErr
-		})
+		pending = append(pending, tid)
+	}
+	return pending, msgEvent, evData, nil
+}
+
+func (s *Service) recordTurnCutSlots(ctx context.Context, blocked creditBlockedSession, by, cutKey string, threads []int64, now time.Time) {
+	for _, tid := range threads {
+		s.recordCreditAlertSlot(ctx, blocked.sess.SessionID, tid, blocked.provider, by+":"+cutKey, now)
+	}
+}
+
+// insertTurnCutLinesTx writes one system line per thread inside the caller's tx.
+func (s *Service) insertTurnCutLinesTx(txCtx context.Context, blocked creditBlockedSession, threads []int64, content, msgEvent string, evData []byte, event string, now time.Time) ([]pendingThreadEvent, error) {
+	var events []pendingThreadEvent
+	for _, tid := range threads {
+		msgID, inserted, err := s.stores.ThreadOutputs.InsertSystemMessage(txCtx, tid, content, msgEvent, evData, nil, nil, now)
 		if err != nil {
-			s.logger.Warn("turn cut line not written", slog.Int64("session_id", c.sess.SessionID), slog.Int64("thread_id", tid), slog.String("cause", by), slog.String("error", err.Error()))
-			continue
+			return nil, err
 		}
 		if !inserted {
 			continue
 		}
 		var live domain.LiveEvent = domain.LiveCreditExhausted{
-			ThreadID: tid, MessageID: msgID, SessionID: c.sess.SessionID, Provider: c.provider,
+			ThreadID: tid, MessageID: msgID, SessionID: blocked.sess.SessionID, Provider: blocked.provider,
 		}
 		if event == "wake" {
 			live = domain.LiveMessagePosted{
-				ThreadID: tid, MessageID: msgID, SessionID: c.sess.SessionID, Provider: c.provider, Event: "wake",
+				ThreadID: tid, MessageID: msgID, SessionID: blocked.sess.SessionID, Provider: blocked.provider, Event: "wake",
 			}
 		}
 		events = append(events, pendingThreadEvent{ThreadID: tid, Event: live})
 	}
-	return events
+	return events, nil
 }
 
 // postMovedLinesTx says, in the threads of a session moved by the relay, where it

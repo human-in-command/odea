@@ -78,10 +78,14 @@ func (r *UIRepo) AttachToolAccountAlias(ctx context.Context, params uiports.Atta
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
 		var sourceCaps, targetCaps []byte
-		_ = q.QueryRow(txCtx, `SELECT capabilities FROM tool_accounts WHERE id = $1 AND owner_user_id = $2`,
-			params.SourceAccountID, params.OwnerUserID).Scan(&sourceCaps)
-		_ = q.QueryRow(txCtx, `SELECT capabilities FROM tool_accounts WHERE id = $1 AND owner_user_id = $2`,
-			params.TargetAccountID, params.OwnerUserID).Scan(&targetCaps)
+		if err := q.QueryRow(txCtx, `SELECT capabilities FROM tool_accounts WHERE id = $1 AND owner_user_id = $2`,
+			params.SourceAccountID, params.OwnerUserID).Scan(&sourceCaps); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("load source tool account %d capabilities: %w", params.SourceAccountID, err)
+		}
+		if err := q.QueryRow(txCtx, `SELECT capabilities FROM tool_accounts WHERE id = $1 AND owner_user_id = $2`,
+			params.TargetAccountID, params.OwnerUserID).Scan(&targetCaps); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("load target tool account %d capabilities: %w", params.TargetAccountID, err)
+		}
 
 		machineName = r.resolveAttachMachineName(txCtx, q, params, sourceCaps)
 		if _, err := q.Exec(txCtx, `

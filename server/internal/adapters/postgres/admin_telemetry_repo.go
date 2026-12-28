@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -314,11 +315,13 @@ func (r *AuthRepo) GetTechnicalDBTelemetry(ctx context.Context) (bool, int64) {
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	var incidents24h int64
-	_ = q.QueryRow(ctx, `
+	if err := q.QueryRow(ctx, `
 		SELECT COUNT(*)::bigint
 		FROM connector_incidents
 		WHERE created_at >= NOW() - INTERVAL '24 hours'
-	`).Scan(&incidents24h)
+	`).Scan(&incidents24h); err != nil {
+		slog.WarnContext(ctx, "read connector incidents telemetry", slog.String("error", err.Error()))
+	}
 	return true, incidents24h
 }
 
@@ -331,9 +334,15 @@ func (r *AuthRepo) GetAdminConsoleSystemStats(ctx context.Context, now time.Time
 		stats.DBOK = true
 	}
 	q := QuerierFromContext(ctx, r.pool)
-	_ = q.QueryRow(ctx, `SELECT COUNT(*) FROM sessions WHERE ended_at IS NULL`).Scan(&stats.ActiveSessions)
-	_ = q.QueryRow(ctx, `SELECT COUNT(*) FROM machines WHERE retired_at IS NULL`).Scan(&stats.ActiveMachines)
-	_ = q.QueryRow(ctx, `SELECT COUNT(*) FROM enrollments WHERE state = 'pending' AND expires_at > $1`, now).Scan(&stats.PendingEnrollments)
+	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM sessions WHERE ended_at IS NULL`).Scan(&stats.ActiveSessions); err != nil {
+		slog.WarnContext(ctx, "read active sessions stat", slog.String("error", err.Error()))
+	}
+	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM machines WHERE retired_at IS NULL`).Scan(&stats.ActiveMachines); err != nil {
+		slog.WarnContext(ctx, "read active machines stat", slog.String("error", err.Error()))
+	}
+	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM enrollments WHERE state = 'pending' AND expires_at > $1`, now).Scan(&stats.PendingEnrollments); err != nil {
+		slog.WarnContext(ctx, "read pending enrollments stat", slog.String("error", err.Error()))
+	}
 	return stats
 }
 

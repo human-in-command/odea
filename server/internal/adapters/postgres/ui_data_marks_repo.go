@@ -3,9 +3,8 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"sort"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
@@ -55,25 +54,32 @@ func (r *UIRepo) ToolAccountOwnedExists(ctx context.Context, accountID, ownerUse
 }
 
 func (r *UIRepo) ApplyToolAccountMarks(ctx context.Context, accountID int64, states map[string]string, now time.Time, decidedBy string) error {
-	batch := &pgx.Batch{}
-	for kind, state := range states {
-		if state == "" {
-			batch.Queue(`DELETE FROM tool_account_choices WHERE tool_account_id = $1 AND kind = $2`, accountID, kind)
-			continue
+	kinds := make([]string, 0, len(states))
+	for kind := range states {
+		kinds = append(kinds, kind)
+	}
+	sort.Strings(kinds)
+	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
+		q := r.q(txCtx)
+		for _, kind := range kinds {
+			state := states[kind]
+			if state == "" {
+				if _, err := q.Exec(txCtx, `DELETE FROM tool_account_choices WHERE tool_account_id = $1 AND kind = $2`, accountID, kind); err != nil {
+					return err
+				}
+				continue
+			}
+			if _, err := q.Exec(txCtx, `
+				INSERT INTO tool_account_choices (tool_account_id, kind, state, decided_at, decided_by)
+				VALUES ($1, $2, $3, $4, $5)
+				ON CONFLICT (tool_account_id, kind)
+				DO UPDATE SET state = EXCLUDED.state, decided_at = EXCLUDED.decided_at, decided_by = EXCLUDED.decided_by
+			`, accountID, kind, state, now, decidedBy); err != nil {
+				return err
+			}
 		}
-		batch.Queue(`
-			INSERT INTO tool_account_choices (tool_account_id, kind, state, decided_at, decided_by)
-			VALUES ($1, $2, $3, $4, $5)
-			ON CONFLICT (tool_account_id, kind)
-			DO UPDATE SET state = EXCLUDED.state, decided_at = EXCLUDED.decided_at, decided_by = EXCLUDED.decided_by
-		`, accountID, kind, state, now, decidedBy)
-	}
-	var err error
-	if tx, ok := TxFromContext(ctx); ok {
-		err = tx.SendBatch(ctx, batch).Close()
-	} else {
-		err = r.pool.SendBatch(ctx, batch).Close()
-	}
+		return nil
+	})
 	if err != nil {
 		return fmt.Errorf("set subscription marks: %w", err)
 	}

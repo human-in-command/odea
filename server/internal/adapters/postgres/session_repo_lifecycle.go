@@ -150,8 +150,12 @@ func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason 
 	if tag.RowsAffected() == 0 {
 		return domain.SessionDetail{}, domain.ErrNotFound
 	}
-	_, _ = q.Exec(ctx, `DELETE FROM session_deliverers WHERE session_id = $1`, sessionID)
-	_, _ = q.Exec(ctx, `DELETE FROM turn_waits WHERE session_id = $1`, sessionID)
+	if _, err := q.Exec(ctx, `DELETE FROM session_deliverers WHERE session_id = $1`, sessionID); err != nil {
+		return domain.SessionDetail{}, fmt.Errorf("clear session %d deliverers: %w", sessionID, err)
+	}
+	if _, err := q.Exec(ctx, `DELETE FROM turn_waits WHERE session_id = $1`, sessionID); err != nil {
+		return domain.SessionDetail{}, fmt.Errorf("clear session %d turn waits: %w", sessionID, err)
+	}
 	if err := expirePendingEntryRequestsForSession(ctx, q, sessionID, now); err != nil {
 		return domain.SessionDetail{}, err
 	}
