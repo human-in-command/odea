@@ -20,8 +20,8 @@ globalThis.document.querySelector = (s) => body.querySelector(s.replaceAll('#vie
 globalThis.document.querySelectorAll = (s) => body.querySelectorAll(s.replaceAll('#view-pourtoi', '.vp'));
 
 test('the open permission that leaves the read says so beside the list', async () => {
-  const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
-  const { mountFrieze, refreshFrieze } = await import('../../../web/js/for-you/for-you-frieze.js');
+  const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+  const { mountFrieze, refreshFrieze } = await import('../../../web/js/for-you/for-you-frieze.ts');
   const permission = { id: 7, type: 'permission_request', tool: 'Bash', command: 'ls', options: ['allow', 'deny'] };
   ptState.data = { questions: [], decks: [], permissions: [permission] };
   const view = dom.makeEl('div');

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const sharePath = fileURLToPath(new URL(
-  '../../../web/js/threads/share-pure.js', import.meta.url));
+  '../../../web/js/threads/share-pure.ts', import.meta.url));
 const S = await import(sharePath);
 
 test('DEFAULT_NETWORK_LAYERS exposes expected defaults', () => {

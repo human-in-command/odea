@@ -7,7 +7,7 @@ import {
   insertAtCursor,
   QUICK_SET,
   canReact,
-} from '../../../web/js/messages/reactions-pure.js';
+} from '../../../web/js/messages/reactions-pure.ts';
 import {
   classifyPollMessages,
   createLocalMessage,

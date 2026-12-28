@@ -15,7 +15,7 @@ import { humanPresenceLine, humanLastMessageText } from './human-presence-pure.t
 import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.ts';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.ts';
 import { getCurrentUser } from '../shell/state.js';
-import { authorName } from '../messages/messages.js';
+import { authorName } from '../messages/messages.ts';
 import { cognitiveTierForSession } from './model-selection-pure.ts';
 import { effortLevel } from './model-pure.ts';
 import { updateOffersOpen } from './participant-picker.ts';

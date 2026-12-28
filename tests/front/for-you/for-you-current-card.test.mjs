@@ -53,9 +53,9 @@ globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' || sel ===
 globalThis.document.querySelectorAll = (sel) => (sel.startsWith('#view-pourtoi') ? view.querySelectorAll(inView(sel)) : []);
 
 const { setCurrent } = await import('../../../web/js/shell/state.js');
-const FY = await import('../../../web/js/for-you/for-you.js');
-const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
-const { openRow } = await import('../../../web/js/for-you/for-you-frieze.js');
+const FY = await import('../../../web/js/for-you/for-you.ts');
+const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+const { openRow } = await import('../../../web/js/for-you/for-you-frieze.ts');
 
 const question = (id) => ({ request_id: id, thread_id: id, thread_subject: `S${id}`, author_handle: 'a@host',
   content: `Question ${id}?`, options: ['Yes', 'No'], created_at: `2026-12-25T09:0${id % 10}:00Z` });

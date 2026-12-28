@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const dossier = '../../../web/js/';
 let P; let C; let E; let I;
 try {
-  P = await import(fileURLToPath(new URL(dossier + 'messages/secret-pure.js', import.meta.url)));
+  P = await import(fileURLToPath(new URL(dossier + 'messages/secret-pure.ts', import.meta.url)));
   C = await import(fileURLToPath(new URL(dossier + 'core/change-pure.ts', import.meta.url)));
   E = await import(fileURLToPath(new URL(dossier + 'events/events-pure.ts', import.meta.url)));
   I = await import(fileURLToPath(new URL(dossier + 'i18n/i18n-pure.js', import.meta.url)));

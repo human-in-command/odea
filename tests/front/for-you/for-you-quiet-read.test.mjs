@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newQuestionsToNotify, waitingQuestionCount } from '../../../web/js/for-you/for-you-pure.js';
+import { newQuestionsToNotify, waitingQuestionCount } from '../../../web/js/for-you/for-you-pure.ts';
 
 const q = (id) => ({ request_id: id });
 

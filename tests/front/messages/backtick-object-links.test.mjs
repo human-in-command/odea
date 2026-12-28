@@ -189,7 +189,7 @@ test('fenced code blocks stay literal fence chunks and never enter inline link p
 });
 
 const APP_JS = fileURLToPath(new URL('../../../web/js/app.js', import.meta.url));
-const MESSAGES_JS = fileURLToPath(new URL('../../../web/js/messages/messages.js', import.meta.url));
+const MESSAGES_JS = fileURLToPath(new URL('../../../web/js/messages/messages.ts', import.meta.url));
 
 class FakeNode {
   constructor(doc, tag) {

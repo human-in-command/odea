@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
-  '../../../web/js/threads/thread-sections-pure.js', import.meta.url));
+  '../../../web/js/threads/thread-sections-pure.ts', import.meta.url));
 let P;
 try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   duration, tiltDeg, ease, centres, indexAt, rowPose, cardPose, cardCut, haloShares, passPose, plan, positionAfter, waitBeforeStart, wheelStart,
   wheelSteps,
-} from '../../../web/js/for-you/for-you-motion-pure.js';
+} from '../../../web/js/for-you/for-you-motion-pure.ts';
 
 const rows = (n) => Array.from({ length: n }, () => ({ kind: 'waiting' }));
 const view = { openRow: 92, above: 320, below: 320, kind: 'waiting' };

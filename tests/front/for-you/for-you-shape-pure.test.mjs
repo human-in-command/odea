@@ -7,8 +7,8 @@ import {
   carouselPeekItems, carouselPeekPose, carouselPendingRows, carouselPosition, carouselSideDepth, carouselStageRoom,
   carouselStepKey, carouselTrackRows, carouselViewMode, isCarouselPendingKind, OVERVIEW_GROUPS, overviewRowGroup,
   textareaAutoHeight,
-} from '../../../web/js/for-you/for-you-shape-pure.js';
-import { FRIEZE_QUERY } from '../../../web/js/for-you/for-you-frieze-pure.js';
+} from '../../../web/js/for-you/for-you-shape-pure.ts';
+import { FRIEZE_QUERY } from '../../../web/js/for-you/for-you-frieze-pure.ts';
 
 const degrees = (a) => (a * 180) / Math.PI;
 

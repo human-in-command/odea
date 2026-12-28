@@ -5,8 +5,8 @@ import { threadSessionItems } from '../../../web/js/sessions/session-actions-pur
 import { layerPath, refFromPath, validRef } from '../../../web/js/documents/documents-screen-pure.ts';
 import { eventRendering } from '../../../web/js/events/events-pure.ts';
 import { sortActiveWakeups } from '../../../web/js/wakeups/wakeups-display-pure.ts';
-import { splitThreadDecisions } from '../../../web/js/threads/one-to-one-thread-pure.js';
-import { codesSessions, threadParticipantsLayoutSig, threadParticipantsSig } from '../../../web/js/threads/thread-sheet-pure.js';
+import { splitThreadDecisions } from '../../../web/js/threads/one-to-one-thread-pure.ts';
+import { codesSessions, threadParticipantsLayoutSig, threadParticipantsSig } from '../../../web/js/threads/thread-sheet-pure.ts';
 
 describe('clean right column (2 useful cards, 0 greyed-out line)', () => {
   it('cleanly formats Gemini model identifiers without repeating medium', () => {

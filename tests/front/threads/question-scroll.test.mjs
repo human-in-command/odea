@@ -5,7 +5,7 @@ import {
   stickAfterNewMessages,
   stickAfterThreadResponse,
   pendingQuestionBelow,
-} from '../../../web/js/threads/question-bubble-pure.js';
+} from '../../../web/js/threads/question-bubble-pure.ts';
 
 test('pendingQuestionBelow detects stacked questions below', () => {
   assert.equal(pendingQuestionBelow(120, []), false);

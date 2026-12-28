@@ -17,7 +17,7 @@ import { threadAAddStrip, handoffNoteStrip, handoffStrip, batchHandoffStrip, ren
 import { noHandoffCause, handoffBatch } from './handoff-pure.ts';
 import { counter as autoCounter } from './auto-handoff-pure.ts';
 import { isHibernatedSession, splitSessionTabs } from './warm-hibernate-pure.ts';
-import { sessionsSilent } from '../for-you/for-you.js';
+import { sessionsSilent } from '../for-you/for-you.ts';
 import { openNewThread } from '../participants/participants.ts';
 import { missedTick } from '../core/core-pure.ts';
 import { knownStates, readActivity, workingOnes } from '../activity/activity.ts';

@@ -7,7 +7,7 @@ import { NO_REPOSITORY, insideEllipse } from './network-g5-pure.js';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.js';
 import { plateUnder } from './network-repo-colors.js';
 import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.js';
-import { hoverNeighborhood } from '../threads/neighborhood-pure.js';
+import { hoverNeighborhood } from '../threads/neighborhood-pure.ts';
 import { oneProposeForOne } from './network-one-to-one.js';
 import { rendered } from './network-renders.js';
 

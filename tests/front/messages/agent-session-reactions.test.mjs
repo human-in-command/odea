@@ -7,7 +7,7 @@ const charger = (f) => import(fileURLToPath(new URL(
   `../../../web/js/${f}`, import.meta.url)));
 let R;
 try {
-  R = await charger('messages/reactions-pure.js');
+  R = await charger('messages/reactions-pure.ts');
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

@@ -7,7 +7,7 @@ import { drawCityMessages } from './network-city-threads.js';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.js';
 import { nodeWorks } from './network-session-state.js';
 import { readActivity } from '../activity/activity.ts';
-import { threadLinks } from '../threads/share-pure.js';
+import { threadLinks } from '../threads/share-pure.ts';
 import { tracking } from './network-tracking.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
 

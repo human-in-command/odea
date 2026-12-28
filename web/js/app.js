@@ -14,10 +14,10 @@ import { startUp } from './shell/startup-pure.js';
 import { canonicalPath, innerPath, isWindowFrame, pathFromHash, pathParts } from './core/paths-pure.ts';
 import { isSameThreadPath } from './core/anchor-pure.ts';
 import { parseGoPath, resolvedPath, resolvePath } from './core/refs-pure.ts';
-import { refreshForYou } from './for-you/for-you.js';
-import { armNotification } from './for-you/for-you-alerts.js';
-import { openThread } from './threads/thread-list.js';
-import { followThread, setHuman } from './threads/thread.js';
+import { refreshForYou } from './for-you/for-you.ts';
+import { armNotification } from './for-you/for-you-alerts.ts';
+import { openThread } from './threads/thread-list.ts';
+import { followThread, setHuman } from './threads/thread.ts';
 import { refFromPath } from './documents/documents-screen-pure.ts';
 import { refreshPlans, startPlans } from './plans/plans.ts';
 import { followRevisionActivity, startActivity } from './activity/activity.ts';
@@ -38,7 +38,7 @@ import { followNetworkActivity, hasNetworkGraph, loadScreen, refreshBadgeDocumen
   setProjectsTarget, syncAdminRole, syncNetworkScene, syncThreadsDocsLayer, parkThreadsDocsLayer } from './shell/screens.js';
 import './composer/composer.js';
 import './participants/participants.ts';
-import './messages/messages.js';
+import './messages/messages.ts';
 
 setProjectPalette({ colorOf: repoColor, slotCount: SLOT_COLORS.length, slotColor: repoSlot });
 

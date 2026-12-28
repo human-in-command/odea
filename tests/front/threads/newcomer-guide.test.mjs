@@ -1,7 +1,7 @@
 // Newcomer guide of For You (#1049): the pure logic that draws what the server decided.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stepViews, installLine, toolLink, approvalBody, subjectOf, askBody, launchedThread, welcomeName, launchFailureText } from '../../../web/js/threads/newcomer-guide-pure.js';
+import { stepViews, installLine, toolLink, approvalBody, subjectOf, askBody, launchedThread, welcomeName, launchFailureText } from '../../../web/js/threads/newcomer-guide-pure.ts';
 
 const guide = (over = {}) => ({
   steps: [{ id: 'connect', state: 'done' }, { id: 'agent', state: 'done' }, { id: 'ask', state: 'current' }],

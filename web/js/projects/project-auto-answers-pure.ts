@@ -1,4 +1,4 @@
-import { THRESHOLDS } from '../for-you/auto-answers-pure.js';
+import { THRESHOLDS } from '../for-you/auto-answers-pure.ts';
 
 export const PROJECT_CHOICES = Object.freeze(['same', ...THRESHOLDS]);
 

@@ -25,9 +25,9 @@ const question = { request_id: 41, thread_id: 3, thread_subject: 'S', author_han
   options: ['Yes', 'No'], created_at: '2026-01-01T00:00:00Z' };
 
 async function modules() {
-  const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
-  const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
-  const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
+  const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+  const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts');
+  const { drawCard } = await import('../../../web/js/for-you/for-you-card.ts');
   ptState.done.clear();
   ptState.failed.clear();
   ptState.inFlight.clear();
@@ -104,8 +104,8 @@ test('"Next" and a failed card go through the frieze and its label; no Later con
 test('what follows an answer is asked before the question leaves, and opened by the list', async () => {
   const { restore } = installDom();
   try {
-    const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
-    await import('../../../web/js/for-you/for-you.js');
+    const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+    await import('../../../web/js/for-you/for-you.ts');
     ptState.done.clear();
     ptState.sigRendered = null;
     const asked = [];

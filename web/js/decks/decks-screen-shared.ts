@@ -1,5 +1,5 @@
 
-import { authorName } from '../messages/messages.js';
+import { authorName } from '../messages/messages.ts';
 import { localStorage, pageDrafts } from './decks-page-drafts.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { isSection, isLiveSection, isUntitledDiagram, headerTitle, readingTitle, cardTitle } from './decks-pure.ts';

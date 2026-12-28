@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const { createHeldPaint, HELD_PAINT_RETRY_MS } = await import(fileURLToPath(new URL(
-  '../../../web/js/for-you/for-you-paint-pure.js', import.meta.url)));
+  '../../../web/js/for-you/for-you-paint-pure.ts', import.meta.url)));
 
 function fakeClock() {
   let now = 0;

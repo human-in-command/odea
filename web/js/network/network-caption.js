@@ -4,7 +4,7 @@ import { LIVELINESS, tierAge } from './network-pure.js';
 import { repoColor } from './network-palette.js';
 import { chooseRepoColor } from './network-repo-colors.js';
 import { graph as sharedGraph } from './network-graph.js';
-import { hasActiveSharing } from '../threads/share-pure.js';
+import { hasActiveSharing } from '../threads/share-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} OverviewSession */

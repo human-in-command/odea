@@ -27,7 +27,7 @@ const (
 )
 
 // DeliveryLevel is the delivery level of one message for one session,
-// mirroring deliveryEl in the message card (web/js/messages/messages-card.js:60):
+// mirroring deliveryEl in the message card (web/js/messages/messages-card.ts):
 // read > delivered > busy > waiting.
 type DeliveryLevel string
 

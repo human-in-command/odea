@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const reactions = await import(fileURLToPath(new URL(
-  '../../../web/js/messages/reactions-pure.js', import.meta.url)));
+  '../../../web/js/messages/reactions-pure.ts', import.meta.url)));
 
 const thumbsUp = [{ emoji: '👍', libelle: 'Agree', count: 1, mine: true, who: [{ name: 'Alice', me: true }] }];
 const none = [];

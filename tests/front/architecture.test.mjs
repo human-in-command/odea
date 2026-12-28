@@ -477,7 +477,7 @@ test('guardrail 5a: index.html has no inline on*= handler and no inline style=',
 });
 
 const FROZEN_INNERHTML = {
-  'web/js/messages/messages.js': 2,
+  'web/js/messages/messages.ts': 2,
 };
 
 test('guardrail 5b: .innerHTML/.outerHTML/.insertAdjacentHTML never exceed the frozen counts', () => {
@@ -1452,7 +1452,7 @@ const RAW_IN_TURN_CEILINGS = {
   'web/js/network/network-view-state.js': 1,
   'web/js/participants/participants-gauge.ts': 1,
   'web/js/sessions/sessions-pure.ts': 1,
-  'web/js/threads/thread-sheet-pure.js': 1,
+  'web/js/threads/thread-sheet-pure.ts': 1,
 };
 
 const RAW_BUSY_CEILINGS = {
@@ -1473,8 +1473,8 @@ const RAW_READER_STATE_CEILINGS = {
   'web/js/decks/decks-version-pure.ts': 2,
   'web/js/documents/all-documents-groups-pure.ts': 2,
   'web/js/documents/documents-thread-pure.ts': 1,
-  'web/js/for-you/for-you-deck-pure.js': 3,
-  'web/js/for-you/for-you-sections-pure.js': 1,
+  'web/js/for-you/for-you-deck-pure.ts': 3,
+  'web/js/for-you/for-you-sections-pure.ts': 1,
 };
 
 const RAW_CREATE_TINTS_CEILINGS = {
@@ -1513,7 +1513,7 @@ const SERVER_ANSWER_WRITE = /\.(?:answered|in_turn|badge|deck_state|archived_at|
 
 const SERVER_ANSWER_WRITE_CEILINGS = {
   'web/js/documents/documents-thread-pure.ts': 1,
-  'web/js/for-you/for-you.js': 1,
+  'web/js/for-you/for-you.ts': 1,
 };
 
 function serverAnswerWriteDrift(sources) {
@@ -1646,8 +1646,8 @@ test('unit: guardrail 16 flags a planted copy of a server rule and ignores an un
   assert.deepEqual(driftOf(serverCopyDrift(planted), 'web/js/core/x.js'), ['web/js/core/x.js: 1 > ceiling 0']);
   const matched = [{ rel: 'web/js/admin/planted-pure.js', src: '// Matches server rule (domain.ValidatePersonalCode)\n' }];
   assert.deepEqual(driftOf(serverCopyDrift(matched), 'web/js/admin/planted-pure.js'), ['web/js/admin/planted-pure.js: 1 > ceiling 0']);
-  const unrelated = [{ rel: 'web/js/messages/secret-pure.js', src: '// Never expose or copy the secret; server never returns it.\n' }];
-  assert.deepEqual(driftOf(serverCopyDrift(unrelated), 'web/js/messages/secret-pure.js'), []);
+  const unrelated = [{ rel: 'web/js/messages/secret-pure.ts', src: '// Never expose or copy the secret; server never returns it.\n' }];
+  assert.deepEqual(driftOf(serverCopyDrift(unrelated), 'web/js/messages/secret-pure.ts'), []);
 });
 
 test('unit: guardrail 17 flags a planted read outside its module and accepts the same read in the allowed module', () => {

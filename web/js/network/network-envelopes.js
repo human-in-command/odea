@@ -5,7 +5,7 @@ import { currentZone } from './network-zone.js';
 import { editorialSilverMat } from './network-metal.js';
 import { graph } from './network-graph.js';
 import { radiusOf } from './network-sizes.js';
-import { nodeVisibleUnderLayers, organizationSummary, teamGroups } from '../threads/share-pure.js';
+import { nodeVisibleUnderLayers, organizationSummary, teamGroups } from '../threads/share-pure.ts';
 import { paletteScene } from './network-palette.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 
@@ -58,7 +58,7 @@ const MARGIN_ORG = 42;
 /**
  * @typedef {import('./network-style-3d.js').SceneGraph & {
  *   depots?: Map<string, EnvelopeView>,
- *   dernierOv?: import('../threads/share-pure.js').SharingOverview|null,
+ *   dernierOv?: import('../threads/share-pure.ts').SharingOverview|null,
  *   g5?: import('./network-facts.js').SceneGraph['g5'],
  * }} EnvelopeGraph
  */
@@ -90,7 +90,7 @@ function orgEnvelope(nodes) {
 }
 
 /**
- * @param {import('../threads/share-pure.js').TeamGroup<PlacedNode>} g
+ * @param {import('../threads/share-pure.ts').TeamGroup<PlacedNode>} g
  * @returns {EnvelopeCircle}
  */
 function teamEnvelope(g) {

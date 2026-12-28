@@ -29,7 +29,7 @@ Object.defineProperty(globalThis.Node.prototype, 'isConnected', {
   },
 });
 
-const { postFromComposer } = await import('../../../web/js/threads/thread-send.js');
+const { postFromComposer } = await import('../../../web/js/threads/thread-send.ts');
 const { lengthWarning } = await import('../../../web/js/composer/composer.js');
 
 function openThread(typed) {

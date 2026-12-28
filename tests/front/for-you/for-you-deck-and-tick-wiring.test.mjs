@@ -8,10 +8,10 @@ installDom();
 globalThis.window.addEventListener = (type) => listened.push(type);
 globalThis.addEventListener ??= (type) => listened.push(type);
 globalThis.removeEventListener ??= () => {};
-const { dressCard, fitCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
-const { deckCard } = await import('../../../web/js/for-you/for-you-deck.js');
-const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.js');
-await import('../../../web/js/for-you/for-you-frieze.js');
+const { dressCard, fitCard } = await import('../../../web/js/for-you/for-you-card-dress.ts');
+const { deckCard } = await import('../../../web/js/for-you/for-you-deck.ts');
+const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.ts');
+await import('../../../web/js/for-you/for-you-frieze.ts');
 
 const card = (id, content, options = null) => ({ id, type: 'card', content, status: 'open', choices: (options || ['A']).map((label, key) => ({ key: String(key), label })) });
 const text = (id, content) => ({ id, type: 'text', content });

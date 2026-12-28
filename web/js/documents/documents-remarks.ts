@@ -3,10 +3,10 @@ import { $, $$, afterAction, api, clear, errorBox, h } from '../core/core.ts';
 import { missedTick } from '../core/core-pure.ts';
 import { forPicker, lengthWarning } from '../composer/composer.js';
 import { deletable, deleteLabel, deletionPath, deletionQuestion, deletionRefusal, presentLines } from './documents-pure.ts';
-import { markdownFileName } from '../threads/download-pure.js';
-import { ptPost } from '../for-you/for-you-post.js';
+import { markdownFileName } from '../threads/download-pure.ts';
+import { ptPost } from '../for-you/for-you-post.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { adjustScale, hiddenParam, messageEl, renderMermaid } from '../messages/messages.js';
+import { adjustScale, hiddenParam, messageEl, renderMermaid } from '../messages/messages.ts';
 
 export type RemarkDoc = { id: number, thread_id: number, created_at?: string, title?: string, content?: string | null };
 export type RemarkCard = HTMLElement & { __doc: RemarkDoc, dataset: DOMStringMap };
@@ -204,8 +204,8 @@ export async function loadRemarks(card: RemarkCard, opts?: import('../core/core-
     r.items.length
       ? h('div', { class: 'messages doc-rem-liste' }, r.items.map((m) => messageEl(
         // Remarks are thread messages returned in CardMessage shape.
-        (m as import('../messages/messages-card.js').CardMessage),
-        (r.byId as Map<number, import('../messages/messages-card.js').CardMessage>))))
+        (m as import('../messages/messages-card.ts').CardMessage),
+        (r.byId as Map<number, import('../messages/messages-card.ts').CardMessage>))))
       : h('div', { class: 'faint doc-rem-empty', text: tp('docs.no_remarks_yet') }));
   setAffordanceScroll(card);
   renderMermaid().then(() => setAffordanceScroll(card));

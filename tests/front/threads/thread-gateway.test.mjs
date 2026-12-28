@@ -5,7 +5,7 @@ import {
   DEFAULT_DURATION, DEFAULT_PERMISSION, DURATIONS, PERMISSIONS,
   actionsList, stateLabel, datesLine, validName, normalizePermissions, permissionLabel,
   invitationMessage,
-} from '../../../web/js/threads/gateway-pure.js';
+} from '../../../web/js/threads/gateway-pure.ts';
 import { setAppLanguage, currentAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
 
 const f = (iso) => iso.slice(0, 10);
@@ -160,7 +160,7 @@ test('rearm action forwards the selected duration', async () => {
   };
 
   try {
-    const { panelGateway } = await import('../../../web/js/threads/thread-gateway.js');
+    const { panelGateway } = await import('../../../web/js/threads/thread-gateway.ts');
     setAppLanguage('fr');
     const { button, panel } = panelGateway({ id: 42 });
     button.click();

@@ -48,10 +48,10 @@ function setup() {
 }
 
 async function modules() {
-  const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
-  const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
-  await import('../../../web/js/for-you/for-you.js');
-  const { createThreadQuestions } = await import('../../../web/js/threads/thread-questions.js');
+  const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+  const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts');
+  await import('../../../web/js/for-you/for-you.ts');
+  const { createThreadQuestions } = await import('../../../web/js/threads/thread-questions.ts');
   const withdrawnHere = ptState.callbacks.ptWithdrawnHere;
   ptState.done.clear();
   ptState.failed.clear();

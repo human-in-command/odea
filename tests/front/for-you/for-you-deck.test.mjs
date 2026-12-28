@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { asksHuman, deckBoardCount, deckEntries, deckPreviewIds, deckKindKey, deckSignature,
-  plainDecks } from '../../../web/js/for-you/for-you-deck-pure.js';
-import { stackOrder } from '../../../web/js/for-you/for-you-pure.js';
-import { forYouParts } from '../../../web/js/for-you/for-you-sections-pure.js';
+  plainDecks } from '../../../web/js/for-you/for-you-deck-pure.ts';
+import { stackOrder } from '../../../web/js/for-you/for-you-pure.ts';
+import { forYouParts } from '../../../web/js/for-you/for-you-sections-pure.ts';
 import { sendDeckAnswer } from '../../../web/js/decks/decks-answer-pure.ts';
 import { drafts } from '../../../web/js/decks/decks-review-pure.ts';
 import { classifyEvent } from '../../../web/js/events/events-pure.ts';

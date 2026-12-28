@@ -15,8 +15,8 @@ async function show(dom, list, item, answers = []) {
     const [status, body] = answers.shift() || [200, { ok: true }];
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   };
-  const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
-  const { systemPane, views } = await import('../../../web/js/for-you/for-you-system-card.js');
+  const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+  const { systemPane, views } = await import('../../../web/js/for-you/for-you-system-card.ts');
   ptState.sysSettled.clear();
   ptState.data = { questions: [], [list]: [item] };
   const moves = [];

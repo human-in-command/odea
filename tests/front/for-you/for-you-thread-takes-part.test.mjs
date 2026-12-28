@@ -1,8 +1,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyThreads } from '../../../web/js/threads/thread-sections-pure.js';
-import { forYouThreadTakesPart } from '../../../web/js/for-you/for-you-pure.js';
+import { classifyThreads } from '../../../web/js/threads/thread-sections-pure.ts';
+import { forYouThreadTakesPart } from '../../../web/js/for-you/for-you-pure.ts';
 
 const NOW = Date.parse('2026-12-12T12:00:00Z');
 const ago = (hours) => new Date(NOW - hours * 3600e3).toISOString();

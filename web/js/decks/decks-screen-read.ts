@@ -1,6 +1,6 @@
 
 import { api, clear, errorBox, h, when } from '../core/core.ts';
-import { rememberRefs } from '../messages/messages.js';
+import { rememberRefs } from '../messages/messages.ts';
 import { originThreadInfo, attachedThreadsList, lineState as listState, archiveBannerLabel, filedBannerLabel, wordsOf } from '../documents/documents-pure.ts';
 import { remarkListPath, documentChoices, blockChoices, accounts, isContent, withPanels, remarkList, onlyNew, filteredView, phoneView } from './decks-pure.ts';
 import { adoptReadReader, answeredAt } from './decks-answer-pure.ts';

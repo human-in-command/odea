@@ -1,6 +1,6 @@
 
 import { api, clear, errorBox, h, when } from '../core/core.ts';
-import { authorName, renderText } from '../messages/messages.js';
+import { authorName, renderText } from '../messages/messages.ts';
 import { archivedDocumentMessage } from '../documents/documents-pure.ts';
 import { lengthWarning } from '../composer/composer.js';
 import { ACK_MS, remarkPath, asksDecision, sendClears, followDraft, remarksLabel, remarkList, replaceBlock, mergeBlockRemark } from './decks-pure.ts';

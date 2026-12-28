@@ -5,7 +5,7 @@ import {
   NO_HISTORY, mergePage, recordSettledQuestion, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis,
   arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount, shownThreads, splitQuestion, distance,
   systemCardRows, entryRowKey, entryHeader, entrySettledBy, entryTitle, entryOutcomeText, entryPastRow, historyRefTexts, selectedPastPayload, waitingSignatureOf,
-} from '../../../web/js/for-you/for-you-frieze-pure.js';
+} from '../../../web/js/for-you/for-you-frieze-pure.ts';
 
 const permissionRows = (list, name, title) => systemCardRows(list.map((p) => ({ choices: [], key: `sys-permission-${p.id}`, kind: 'permission',
   urgent: true, at: p.since || '', project: p.repo || '', who: name(p), title: title(p), colorSlot: null, colorHex: null })));

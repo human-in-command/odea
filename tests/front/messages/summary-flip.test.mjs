@@ -16,7 +16,7 @@ import {
   shouldCollapseRestoreScroll,
   shouldFlipOnKey,
   createSummaryFlipStore,
-} from '../../../web/js/messages/summary-flip-pure.js';
+} from '../../../web/js/messages/summary-flip-pure.ts';
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
 
 // The widths of a window the recette of GH #406 replays: a phone, and a desktop screen.
@@ -312,7 +312,7 @@ describe('summary-flip wiring: i18n (Hybrid A + C)', () => {
   });
 });
 
-const MESSAGES_JS = fileURLToPath(new URL('../../../web/js/messages/messages.js', import.meta.url));
+const MESSAGES_JS = fileURLToPath(new URL('../../../web/js/messages/messages.ts', import.meta.url));
 const APP_JS = fileURLToPath(new URL('../../../web/js/app.js', import.meta.url));
 const MERMAID_JS = '/static/vendor/mermaid/mermaid.min.js';
 const KATEX_JS = '/static/vendor/katex/katex.min.js';

@@ -1,6 +1,6 @@
 
 import { getNetworkLayers, threadLiveliness } from './network-view-state.js';
-import { hasActiveSharing } from '../threads/share-pure.js';
+import { hasActiveSharing } from '../threads/share-pure.ts';
 
 /**
  * Null for solo users without active sharing UI.

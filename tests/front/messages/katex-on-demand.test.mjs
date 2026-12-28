@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const CHEMIN_MESSAGES = fileURLToPath(
-  new URL('../../../web/js/messages/messages.js', import.meta.url));
+  new URL('../../../web/js/messages/messages.ts', import.meta.url));
 const KATEX_JS = '/static/vendor/katex/katex.min.js';
 const KATEX_CSS = '/static/vendor/katex/katex.min.css';
 

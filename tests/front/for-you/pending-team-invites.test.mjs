@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const FY = await import(STATIC + 'js/for-you/for-you-pure.js');
+const FY = await import(STATIC + 'js/for-you/for-you-pure.ts');
 const EV = await import(STATIC + 'js/events/events-pure.ts');
 const L = await import(STATIC + 'js/core/layout-pure.ts');
 const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
@@ -271,12 +271,12 @@ test('UI modules decide pending-invites via API and render /for-you links in par
 
   try {
     const { setCurrentUser } = await import(STATIC + 'js/shell/state.js');
-    const { ptState } = await import(STATIC + 'js/for-you/for-you-shared.js');
-    const { inviteView } = await import(STATIC + 'js/for-you/for-you-system-kinds-pure.js');
-    const { choiceBlock } = await import(STATIC + 'js/for-you/for-you-system-choices.js');
+    const { ptState } = await import(STATIC + 'js/for-you/for-you-shared.ts');
+    const { inviteView } = await import(STATIC + 'js/for-you/for-you-system-kinds-pure.ts');
+    const { choiceBlock } = await import(STATIC + 'js/for-you/for-you-system-choices.ts');
     const { api } = await import(STATIC + 'js/core/core.ts');
     const { peopleCard } = await import(STATIC + 'js/participants/participants.ts');
-    const { createEventPills } = await import(STATIC + 'js/messages/messages-events.js');
+    const { createEventPills } = await import(STATIC + 'js/messages/messages-events.ts');
 
     ptState.callbacks.refreshForYou = () => {};
 

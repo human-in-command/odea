@@ -33,7 +33,7 @@ globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' ? view : s
   : sel.startsWith('#view-pourtoi ') ? view.querySelector(sel.slice('#view-pourtoi '.length)) : null);
 
 const { setCurrent } = await import('../../../web/js/shell/state.js');
-const FY = await import('../../../web/js/for-you/for-you.js');
+const FY = await import('../../../web/js/for-you/for-you.ts');
 
 const data = (text) => ({
   questions: [{ request_id: 7, thread_id: 7, thread_subject: 's', author_handle: 'agent@host', content: text,

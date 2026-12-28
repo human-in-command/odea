@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
-const P = await import(js('threads/permission-pure.js'));
-const PT = await import(js('for-you/for-you-pure.js'));
+const P = await import(js('threads/permission-pure.ts'));
+const PT = await import(js('for-you/for-you-pure.ts'));
 
 const ENTREE = JSON.stringify({ command: 'rm -rf /tmp/essai', description: 'Lister (inoffensif)' });
 const demande = (x = {}) => ({
@@ -93,7 +93,7 @@ test('another input redraws the card; age does not', () => {
 });
 
 test('a choice leaves only while it can be chosen; a request over is told by its refusal', async () => {
-  const P = await import(new URL('../../../web/js/threads/permission-pure.js', import.meta.url).href);
+  const P = await import(new URL('../../../web/js/threads/permission-pure.ts', import.meta.url).href);
   const card = { options: ['allow', 'deny'], command_truncated: true };
   assert.equal(P.sendable(P.buttonsState(card), 'allow'), false, 'the command is still folded');
   assert.equal(P.sendable(P.buttonsState(card, { expanded: true }), 'allow'), true);

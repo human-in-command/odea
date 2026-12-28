@@ -2,7 +2,7 @@
 import { choicesElsewhere } from './decks-answer-pure.ts';
 import { api, clear, errorBox, h, when } from '../core/core.ts';
 import { bindMenu, fillMenuItems } from '../core/menu.ts';
-import { authorName, renderInline, renderText, renderMermaid } from '../messages/messages.js';
+import { authorName, renderInline, renderText, renderMermaid } from '../messages/messages.ts';
 import { thumbnail, videoReader, enlargeImage } from '../attachments/attachments.js';
 import { blockChoices, statusClass, headerBody, isHeader, isSection, blockMenuActions, isLiveSection, deckSlides, slideIndexForBlock, slideRemarksCount, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, headerTitle, keyStroke, classifyDeckAttachment } from './decks-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';

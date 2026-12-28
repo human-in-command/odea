@@ -6,7 +6,7 @@ const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url)
 const D = await import(js('documents/documents-pure.ts'));
 const T = await import(js('decks/decks-pure.ts'));
 const V = await import(js('documents/all-documents-pure.ts'));
-const P = await import(js('for-you/for-you-pure.js'));
+const P = await import(js('for-you/for-you-pure.ts'));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {

@@ -6,7 +6,7 @@ import { sessionAnswerLine } from '../sessions/session-answer-pure.ts';
 import { endEffect, endText, openThreads } from '../sessions/session-actions.ts';
 import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.ts';
 import { showsHandingOverBadge } from '../sessions/handoff-pure.ts';
-import { teamLabel, who } from '../threads/share-pure.js';
+import { teamLabel, who } from '../threads/share-pure.ts';
 import { wakeupTip } from '../wakeups/wakeups-display-pure.ts';
 import { agentColor } from './network-palette.js';
 import { sessionsPanelSig, sharingDockSig, threadsPanelSig } from './network-panel-diff-pure.js';

@@ -174,7 +174,7 @@ test('non-image attachment capsule opens via signed attachment token URL', async
   };
   globalThis.window.open = (...args) => { openedUrls.push(args); };
 
-  const { createMessageCardRenderer } = await import('../../../web/js/messages/messages-card.js');
+  const { createMessageCardRenderer } = await import('../../../web/js/messages/messages-card.ts');
   setAppLanguage('en');
   const { messageEl } = createMessageCardRenderer({
     getMsgsById: () => new Map(),

@@ -186,7 +186,7 @@ test('a version without a question is offered to read, with no count and nothing
   const restore = installFakeDom(async () => ({ body: {} }));
   try {
     const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
-    const { ptAssemblages } = await import('../../../web/js/for-you/for-you-ops.js');
+    const { ptAssemblages } = await import('../../../web/js/for-you/for-you-ops.ts');
     setAppLanguage('en');
     const text = (node) => `${node._textContent || ''} ${node.children.map(text).join(' ')}`;
     const read = text(ptAssemblages([{ id: 5, thread_id: 42, title: 'Notes', blocks: 3 }]));

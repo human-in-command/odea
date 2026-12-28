@@ -10,7 +10,7 @@ import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { openNewThread } from '../participants/participant-picker.ts';
 import { EFFORT_MAX, sortThreadsByRepo, modelCatalog, effortField } from '../machines/machines-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { renderText } from '../messages/messages.js';
+import { renderText } from '../messages/messages.ts';
 import { handoffBodyUI, handoffEffect, shortHandoffEffect, batchHandoffEffect, sessionHandoffOffers,
   handoffBatch, handoffResult, handoffNoteThreadsText, isCreditPausedSession } from './handoff-pure.ts';
 import { addableThreads, oneToOneThread, refSession } from './session-actions-pure.ts';

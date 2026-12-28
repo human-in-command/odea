@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { groupHumanCarriers, messageFiles } from '../../../web/js/attachments/attachments-carrier-pure.js';
-import { replyFileView } from '../../../web/js/messages/reply-file-pure.js';
+import { replyFileView } from '../../../web/js/messages/reply-file-pure.ts';
 
 const file = { id: 12084, name: '11-scene.png', content_type: 'image/png', rank: 2, total: 5 };
 

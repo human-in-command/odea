@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createForYouRefreshCoalescer } from '../../../web/js/for-you/for-you-refresh-pure.js';
+import { createForYouRefreshCoalescer } from '../../../web/js/for-you/for-you-refresh-pure.ts';
 
 function harness({ initialHidden = false, minGapMs = 5000 } = {}) {
   let hidden = initialHidden;

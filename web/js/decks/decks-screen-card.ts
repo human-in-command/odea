@@ -1,6 +1,6 @@
 
 import { clear, h, when } from '../core/core.ts';
-import { authorName, renderInline, renderMermaid } from '../messages/messages.js';
+import { authorName, renderInline, renderMermaid } from '../messages/messages.ts';
 import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, sendClears, followDraft, isSection, remarksLabel, choiceShortcut, blockSign, cardTitle, classifyDeckAttachment } from './decks-pure.ts';
 import { choicesElsewhere, recommendedKey } from './decks-answer-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';

@@ -318,7 +318,7 @@ test('fileCard suppression() receives { title: p.name } for aria-label and confi
 
 test('messages-events.js reads l.key (not l.cle) in threadDocsSignature', async () => {
   await withMockDom(async ({ doc, body }) => {
-    const { createEventPills } = await import(STATIC + 'js/messages/messages-events.js');
+    const { createEventPills } = await import(STATIC + 'js/messages/messages-events.ts');
     const messagesBox = doc.createElement('div');
     messagesBox.className = 'messages';
     const pillNode = doc.createElement('div');

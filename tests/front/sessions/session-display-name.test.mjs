@@ -6,7 +6,7 @@ const dossier = '../../../web/js/';
 let S; let P;
 try {
   S = await import(fileURLToPath(new URL(dossier + 'sessions/sessions-pure.ts', import.meta.url)));
-  P = await import(fileURLToPath(new URL(dossier + 'for-you/for-you-pure.js', import.meta.url)));
+  P = await import(fileURLToPath(new URL(dossier + 'for-you/for-you-pure.ts', import.meta.url)));
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

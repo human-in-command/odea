@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
-const P = await import(js('threads/permission-pure.js'));
+const P = await import(js('threads/permission-pure.ts'));
 
 const demande = (x = {}) => ({
   id: 7, type: 'permission_request', session_id: 3, tool: 'Bash', command: 'rm -rf /tmp/essai',

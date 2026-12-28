@@ -11,7 +11,7 @@ import { humanDrawnThreads, recentMin, relayedText, sessionDrawnThreads } from '
 import { humanLastMessageText, humanPresenceLine } from '../participants/human-presence-pure.ts';
 import { noticeText, tn, tp } from '../i18n/i18n-pure.js';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.ts';
-import { teamLabel, who } from '../threads/share-pure.js';
+import { teamLabel, who } from '../threads/share-pure.ts';
 import { wakeupTip } from '../wakeups/wakeups-display-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} OverviewThread */

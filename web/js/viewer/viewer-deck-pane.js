@@ -2,8 +2,8 @@
 import { tp } from '../i18n/i18n-pure.js';
 import { appendAll, clear, h, doSessionName, when } from '../core/core.ts';
 import { createRefsStore } from '../core/refs-pure.ts';
-import { createMarkdownEngine } from '../messages/messages-markdown.js';
-import { readableExcerpt } from '../for-you/for-you-pure.js';
+import { createMarkdownEngine } from '../messages/messages-markdown.ts';
+import { readableExcerpt } from '../for-you/for-you-pure.ts';
 import { recommendedKey } from '../decks/decks-answer-pure.ts';
 import { blockContext, viewerChoiceShortcut } from './viewer-pure.js';
 import { panelOfBlock, panelQuestion, panelSlideAdvice, remarkSubject } from './viewer-advice-pure.js';

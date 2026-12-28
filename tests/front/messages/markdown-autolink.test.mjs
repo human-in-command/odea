@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const A = await import(fileURLToPath(new URL('../../../web/js/messages/markdown-autolink-pure.js', import.meta.url)));
+const A = await import(fileURLToPath(new URL('../../../web/js/messages/markdown-autolink-pure.ts', import.meta.url)));
 const R = await import(fileURLToPath(new URL('../../../web/js/core/refs-pure.ts', import.meta.url)));
 
 test('linkUrl validates http(s) and mailto schemes and rejects unsafe or malformed URLs', () => {
@@ -161,7 +161,7 @@ function collectTags(nodes, tag, out = []) {
 const ORIGIN = 'https://odea.example';
 
 const { createMarkdownEngine } = await import(
-  fileURLToPath(new URL('../../../web/js/messages/messages-markdown.js', import.meta.url))
+  fileURLToPath(new URL('../../../web/js/messages/messages-markdown.ts', import.meta.url))
 );
 
 function makeEngine() {

@@ -14,7 +14,7 @@ import { G5, GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { activeLayers } from './network-links.js';
-import { nodeVisibleUnderLayers } from '../threads/share-pure.js';
+import { nodeVisibleUnderLayers } from '../threads/share-pure.ts';
 import { current } from '../shell/state.js';
 import { cancelTidy, forgetTidy, holdTidy, noteAim, noteTidy, settleTidy } from './network-circuit-tidy.js';
 import { frameView } from './network-frame.js';

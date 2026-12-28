@@ -14,9 +14,9 @@ globalThis.document.documentElement = { clientWidth: 1440 };
 globalThis.window.innerHeight = 900;
 globalThis.fetch = async () => new Response('{"items":[],"entries":[]}', { status: 200, headers: { 'Content-Type': 'application/json' } });
 
-const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
-const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
-const { mountFrieze, refreshFrieze, forgetFrieze, openRow, move, leaveFor, settleQuestion, followingRow } = await import('../../../web/js/for-you/for-you-frieze.js');
+const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts');
+const { mountFrieze, refreshFrieze, forgetFrieze, openRow, move, leaveFor, settleQuestion, followingRow } = await import('../../../web/js/for-you/for-you-frieze.ts');
 ptState.callbacks.ptQuestion = ptQuestion;
 
 function makeMount() {
@@ -119,7 +119,7 @@ test('ptQuestion hides stakes === "none" in For You while preserving it in threa
 });
 
 test('armCard auto-grows .pt-text up to options/open caps and resets cleanly when cleared', async () => {
-  const { armCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
+  const { armCard } = await import('../../../web/js/for-you/for-you-card-dress.ts');
   const buildCard = (withOption) => {
     const card = dom.makeEl('article');
     card.dataset = { rid: '88' };

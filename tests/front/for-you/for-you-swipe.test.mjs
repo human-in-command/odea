@@ -4,8 +4,8 @@ import { installDom } from './for-you-fake-dom.mjs';
 import {
   LEFT_EDGE_PX, RIGHT_SHIFT_MAX, BLOCKED_SHIFT_MAX,
   isLeftEdgeStart, canSwipeRight, gestureAxis, swipeFeedback, swipeOutcome,
-} from '../../../web/js/for-you/for-you-swipe-pure.js';
-import { GESTURE_THRESHOLD, CLICK_THRESHOLD } from '../../../web/js/for-you/for-you-sections-pure.js';
+} from '../../../web/js/for-you/for-you-swipe-pure.ts';
+import { GESTURE_THRESHOLD, CLICK_THRESHOLD } from '../../../web/js/for-you/for-you-sections-pure.ts';
 
 const press = (el) => { el.onclick?.(); el.dispatchEvent({ type: 'click', currentTarget: el, preventDefault() {}, stopPropagation() {} }); };
 
@@ -98,9 +98,9 @@ test('armSwipe ticks recommended, moves shape, springs back on the last card, ig
   globalThis.window.matchMedia = (q) => ({ get matches() { return q === '(min-width: 1024px)' ? desktop : phone; }, addEventListener() {}, removeEventListener() {} });
   globalThis.matchMedia = globalThis.window.matchMedia;
   try {
-    const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
-    const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
-    const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
+    const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+    const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts');
+    const { drawCard } = await import('../../../web/js/for-you/for-you-card.ts');
     ptState.callbacks.ptQuestion = ptQuestion;
     ptState.callbacks.refreshForYou = () => {};
     ptState.done.clear();
@@ -203,9 +203,9 @@ test('a left swipe follows the displayed Next: a disabled Next springs the card 
   globalThis.window.matchMedia = (q) => ({ get matches() { return q === '(min-width: 1024px)' ? false : true; }, addEventListener() {}, removeEventListener() {} });
   globalThis.matchMedia = globalThis.window.matchMedia;
   try {
-    const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
-    const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
-    const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
+    const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+    const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts');
+    const { drawCard } = await import('../../../web/js/for-you/for-you-card.ts');
     ptState.callbacks.ptQuestion = ptQuestion;
     ptState.callbacks.refreshForYou = () => {};
     ptState.done.clear();
@@ -312,8 +312,8 @@ test('drawn For You screen: a left swipe opens the next card and keeps the draft
     content: `Question ${id}?`, options: ['Yes', 'No'], recommended: 0, created_at: `2026-12-25T09:${min}:00Z` });
   try {
     const { setCurrent } = await import('../../../web/js/shell/state.js');
-    const FY = await import('../../../web/js/for-you/for-you.js');
-    const { ptState, ptSave } = await import('../../../web/js/for-you/for-you-shared.js');
+    const FY = await import('../../../web/js/for-you/for-you.ts');
+    const { ptState, ptSave } = await import('../../../web/js/for-you/for-you-shared.ts');
     setCurrent('pourtoi');
     ptState.done.clear();
     const q1 = mkQ(801, '01'), q2 = mkQ(802, '05');

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 let P, C;
 try {
-  P = await import(js('for-you/for-you-pure.js'));
+  P = await import(js('for-you/for-you-pure.ts'));
   C = await import(js('admin/logins-pure.ts'));
 } catch (e) { console.error(`FAILED: ${e.message}`); process.exit(1); }
 

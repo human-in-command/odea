@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { presenceLine, isGatewayParticipant } from '../../web/js/participants/guest-presence-pure.ts';
-import { secretState } from '../../web/js/messages/secret-pure.js';
-import { bubble, whoText } from '../../web/js/messages/reactions-pure.js';
+import { secretState } from '../../web/js/messages/secret-pure.ts';
+import { bubble, whoText } from '../../web/js/messages/reactions-pure.ts';
 import { setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
 
 class FakeNode {
@@ -249,7 +249,7 @@ test('reaction helpers format who and label fields from Go server payload', () =
 test('followReactions stamps delivered tags on both evt-waiting_turn and evt-attente_tour system pills', async (t) => {
   t.after(installFakeDom());
 
-  const { followReactions } = await import('../../web/js/messages/reactions.js');
+  const { followReactions } = await import('../../web/js/messages/reactions.ts');
   setAppLanguage('en');
   const box = new FakeNode('div');
 
@@ -284,7 +284,7 @@ test('followReactions stamps delivered tags on both evt-waiting_turn and evt-att
 test('messageEl excludes author.external from the local human mine styling', async (t) => {
   t.after(installFakeDom());
 
-  const { createMessageCardRenderer } = await import('../../web/js/messages/messages-card.js');
+  const { createMessageCardRenderer } = await import('../../web/js/messages/messages-card.ts');
   setAppLanguage('en');
   const { messageEl } = createMessageCardRenderer({
     getMsgsById: () => new Map(),

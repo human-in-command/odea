@@ -1,6 +1,6 @@
 
 import { clear, h } from '../core/core.ts';
-import { authorName, renderText } from '../messages/messages.js';
+import { authorName, renderText } from '../messages/messages.ts';
 import { readableSize, SIZE_MAX } from '../attachments/attachments-pure.js';
 import { pageCategory, isAttachedDocument } from '../documents/documents-pure.ts';
 import { attachedThreadsList } from '../documents/documents-paths-pure.ts';

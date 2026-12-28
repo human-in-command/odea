@@ -10,7 +10,7 @@ import {
 import { loadViewDocsThread } from './documents-rail-store.ts';
 import { setAffordanceScroll } from './documents-remarks.ts';
 import { pinIcon } from '../attachments/attachments.js';
-import { authorName } from '../messages/messages.js';
+import { authorName } from '../messages/messages.ts';
 import { proposalsLabel, documentProposals, threadBannerState, threadReopenPath } from '../decks/decks-pure.ts';
 import {
   DOC_FILTERS, CONTENT_TYPES, docProgress, docRound, docPreviewAttachmentIds, docExcerpt,

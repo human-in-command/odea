@@ -1,6 +1,6 @@
 // @ts-check
 
-import { DEFAULT_NETWORK_LAYERS } from '../threads/share-pure.js';
+import { DEFAULT_NETWORK_LAYERS } from '../threads/share-pure.ts';
 
 /**
  * @typedef {object} CockpitState

@@ -1,7 +1,7 @@
 
 import { clear, h, when } from '../core/core.ts';
 import { openDialog } from '../core/dialog.ts';
-import { authorName, renderText, renderInline, renderMermaid } from '../messages/messages.js';
+import { authorName, renderText, renderInline, renderMermaid } from '../messages/messages.ts';
 import { asksDecision, attachmentKey, remarkAuthor, sendClears, followDraft, panelContents } from './decks-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { IDENTITY_HUMAN, abbreviate, shortName } from './decks-screen-shared.ts';

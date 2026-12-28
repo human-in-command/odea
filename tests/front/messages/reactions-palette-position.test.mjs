@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const { computePalettePosition } = await import(fileURLToPath(new URL(
-  '../../../web/js/messages/reactions-pure.js', import.meta.url)));
+  '../../../web/js/messages/reactions-pure.ts', import.meta.url)));
 
 test('places palette below trigger when space below is sufficient', () => {
   const pos = computePalettePosition(
@@ -320,7 +320,7 @@ test('reactions.js mounts desktop palette as a body portal and closes on externa
   world = installWorld();
   const { doc } = world;
   await import(fileURLToPath(new URL('../../../web/js/app.js', import.meta.url)));
-  const { openPalette } = await import(fileURLToPath(new URL('../../../web/js/messages/reactions.js', import.meta.url)));
+  const { openPalette } = await import(fileURLToPath(new URL('../../../web/js/messages/reactions.ts', import.meta.url)));
 
   const threadScroller = doc.createElement('div');
   const msgEl = doc.createElement('article');

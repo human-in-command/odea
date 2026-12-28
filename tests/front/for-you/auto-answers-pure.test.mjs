@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const P = await import(fileURLToPath(new URL(
-  '../../../web/js/for-you/auto-answers-pure.js', import.meta.url)));
+  '../../../web/js/for-you/auto-answers-pure.ts', import.meta.url)));
 
 test('thresholds are the closed list, strictest first', () => {
   assert.deepEqual([...P.THRESHOLDS], ['never', 'from_95', 'from_90', 'from_80']);

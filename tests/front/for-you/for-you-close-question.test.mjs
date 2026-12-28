@@ -38,8 +38,8 @@ const question = { request_id: 52, thread_id: 4, thread_subject: 'S', author_han
   options: ['Yes', 'No'], created_at: '2026-01-01T00:00:00Z' };
 
 async function modules() {
-  const { ptState, closeNoteOf } = await import('../../../web/js/for-you/for-you-shared.js');
-  const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
+  const { ptState, closeNoteOf } = await import('../../../web/js/for-you/for-you-shared.ts');
+  const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts');
   ptState.done.clear();
   ptState.failed.clear();
   ptState.inFlight.clear();

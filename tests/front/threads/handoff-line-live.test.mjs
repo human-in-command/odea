@@ -10,7 +10,7 @@ const { pendingLineIds } = await import(
 const { classifyPollMessages } = await import(
   new URL('../../../web/js/composer/shortcuts-pure.js', import.meta.url));
 const { shouldRebuildMessage } = await import(
-  new URL('../../../web/js/messages/message-diff-pure.js', import.meta.url));
+  new URL('../../../web/js/messages/message-diff-pure.ts', import.meta.url));
 
 function makeFakeEventSource() {
   const listeners = new Map();

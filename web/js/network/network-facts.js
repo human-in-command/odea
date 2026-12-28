@@ -81,7 +81,7 @@ import { tn } from '../i18n/i18n-pure.js';
  * @property {HTMLElement} labelLayer
  * @property {UiSession[]|undefined} sessionsEtiquetees
  * @property {boolean|undefined} updating
- * @property {ReturnType<typeof import('../threads/share-pure.js').collectB2SharingModel> | null | undefined} b2Model
+ * @property {ReturnType<typeof import('../threads/share-pure.ts').collectB2SharingModel> | null | undefined} b2Model
  * @property {HTMLElement|null|undefined} b2OrgEl
  * @property {Array<{ sprite: any, w: number, h: number }>} b2Badges
  * @property {{ grp: any, els: any[], x: number, z: number } | null | undefined} regleG5

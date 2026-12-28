@@ -6,7 +6,7 @@ installDom();
 globalThis.window.addEventListener ??= () => {};
 globalThis.addEventListener ??= () => {};
 globalThis.removeEventListener ??= () => {};
-const { deckCard } = await import('../../../web/js/for-you/for-you-deck.js');
+const { deckCard } = await import('../../../web/js/for-you/for-you-deck.ts');
 
 const card = (id, content) => ({ id, type: 'card', content, status: 'open', choices: [{ key: 'a', label: 'A' }] });
 const image = (id, attachmentId, caption, panel = null) => ({ id, type: 'attachment', caption, panel,

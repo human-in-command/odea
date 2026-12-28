@@ -12,7 +12,7 @@ import {
 import { layerPath, validRef } from './documents-screen-pure.ts';
 import { icon, pinIcon } from '../attachments/attachments.js';
 import { recordImages } from '../viewer/viewer.js';
-import { authorName, refreshPillsDocuments } from '../messages/messages.js';
+import { authorName, refreshPillsDocuments } from '../messages/messages.ts';
 
 export type DocLine = { key?: string, id?: number, genre?: string, title?: string,
    created_at?: string, seen_at?: string | null, state?: string | null,

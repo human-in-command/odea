@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DECK_THUMBS_SHOWN, deckBlockImageIds, deckExcerpt, deckImageMarks, deckPreviewIds,
-  thumbWindow } from '../../../web/js/for-you/for-you-deck-pure.js';
+  thumbWindow } from '../../../web/js/for-you/for-you-deck-pure.ts';
 
 const card = (id, content) => ({ id, type: 'card', content, status: 'open', choices: [{ key: 'a', label: 'A' }] });
 const text = (id, content) => ({ id, type: 'text', content });

@@ -274,8 +274,8 @@ test('quick reply button dispatches odea:repondre-message and targets the agent 
   });
 
   try {
-    const { createMessageActions } = await import('../../../web/js/messages/messages-actions.js');
-    const { compose } = await import('../../../web/js/threads/thread-composer.js');
+    const { createMessageActions } = await import('../../../web/js/messages/messages-actions.ts');
+    const { compose } = await import('../../../web/js/threads/thread-composer.ts');
     setAppLanguage('en');
 
     const msg = {

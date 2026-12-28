@@ -1,0 +1,91 @@
+import { PHONE } from './for-you-shared.ts';
+import { gestureAxis, isLeftEdgeStart, swipeFeedback, swipeOutcome } from './for-you-swipe-pure.ts';
+
+const REDUCED = '(prefers-reduced-motion: reduce)';
+
+export function armSwipe(card: HTMLElement, { onLeft, onRight, canRight, canLeft }: { onLeft: () => void, onRight?: () => void, canRight?: () => boolean, canLeft?: () => boolean }) {
+  let id: number | null = null;
+  let x0 = 0, y0 = 0, dx = 0, dy = 0, traveled = 0, lastCardX = 0, swallow = false;
+  let phase: 'idle' | 'pending' | 'horizontal' | 'vertical' = 'idle';
+  const shapeOf = () => ((card.closest('.pt-frise')?.querySelector(':scope > .pt-os') || null) as HTMLElement | null);
+  card.addEventListener('pointerdown', (ev) => {
+    swallow = false;
+    if (ev.pointerType === 'mouse' || !PHONE.matches || id !== null) return;
+    if (isLeftEdgeStart(ev.clientX)) return;
+    if ((ev.target as Element).closest('textarea, input, select, .pt-free, .pt-actions, .pt-more-menu, .pt-cwho')) return;
+    id = ev.pointerId; x0 = ev.clientX; y0 = ev.clientY; dx = 0; dy = 0; traveled = 0; lastCardX = 0; phase = 'pending';
+  });
+  card.addEventListener('pointermove', (ev) => {
+    if (ev.pointerId !== id || phase === 'vertical') return;
+    dx = ev.clientX - x0; dy = ev.clientY - y0;
+    traveled = Math.max(traveled, Math.hypot(dx, dy));
+    if (phase === 'pending') {
+      const axis = gestureAxis(dx, dy, traveled);
+      if (axis === 'tap') return;
+      if (axis === 'vertical') { phase = 'vertical'; id = null; return; }
+      phase = 'horizontal';
+      try { card.setPointerCapture(ev.pointerId); } catch (e) { /* the finger is already gone */ }
+      card.classList.add('swipe');
+      shapeOf()?.classList.add('swipe');
+    }
+    const fb = swipeFeedback({ dx, dy, traveled, canRight: !!canRight?.(), canLeft: canLeft ? !!canLeft() : true });
+    lastCardX = fb.cardX;
+    const tx = fb.cardX ? `translate3d(${fb.cardX}px, 0, 0)` : '';
+    card.style.transform = tx;
+    const shape = shapeOf();
+    if (shape) shape.style.transform = tx;
+    card.dataset.vers = fb.vers;
+    card.style.setProperty('--swipe-p', String(fb.progress));
+  });
+  const resetTransform = (shape: HTMLElement | null, fromX: number, reduced: boolean) => {
+    card.style.transform = '';
+    if (shape) shape.style.transform = '';
+    if (reduced || !fromX || typeof card.animate !== 'function') return;
+    const frames = [{ transform: `translate3d(${fromX}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }];
+    card.animate(frames, { duration: 180, easing: 'ease-out' });
+    shape?.animate(frames, { duration: 180, easing: 'ease-out' });
+  };
+  const end = (ev: PointerEvent) => {
+    if (ev.pointerId !== id) return;
+    id = null;
+    if (phase !== 'horizontal') { phase = 'idle'; return; }
+    phase = 'idle';
+    swallow = true;
+    setTimeout(() => { swallow = false; }, 400);
+    const shape = shapeOf();
+    card.classList.remove('swipe');
+    shape?.classList.remove('swipe');
+    delete card.dataset.vers;
+    card.style.removeProperty?.('--swipe-p');
+    const outcome = swipeOutcome({ dx, dy, traveled, canRight: !!canRight?.(), canLeft: canLeft ? !!canLeft() : true, cancelled: ev.type === 'pointercancel' });
+    const reduced = !!window.matchMedia?.(REDUCED).matches;
+    if (outcome === 'next') {
+      if (reduced || typeof card.animate !== 'function') {
+        resetTransform(shape, 0, true);
+        onLeft();
+        return;
+      }
+      const exitX = -Math.max(card.offsetWidth + 32, 380);
+      const frames = [{ transform: `translate3d(${lastCardX}px, 0, 0)` }, { transform: `translate3d(${exitX}px, 0, 0)` }];
+      const anim = card.animate(frames, { duration: 140, easing: 'ease-in', fill: 'forwards' });
+      const shapeAnim = shape?.animate(frames, { duration: 140, easing: 'ease-in', fill: 'forwards' });
+      anim.finished.then(() => {
+        anim.cancel();
+        shapeAnim?.cancel();
+        resetTransform(shape, 0, true);
+        onLeft();
+      }, () => { resetTransform(shape, 0, true); });
+      return;
+    }
+    if (outcome === 'recommended') onRight?.();
+    resetTransform(shape, lastCardX, reduced);
+  };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
+  card.addEventListener('click', (ev) => {
+    if (!swallow) return;
+    swallow = false;
+    ev.preventDefault();
+    ev.stopPropagation();
+  }, true);
+}

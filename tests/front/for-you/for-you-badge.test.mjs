@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
-import { withoutGone } from '../../../web/js/for-you/for-you-sections-pure.js';
+import { withoutGone } from '../../../web/js/for-you/for-you-sections-pure.ts';
 
 const question = (id, over = {}) => ({ request_id: id, thread_id: 3, thread_subject: 'S', author_handle: 'a@host',
   content: 'Ok?', options: ['Yes'], created_at: '2026-01-01T00:00:00Z', ...over });
@@ -29,8 +29,8 @@ test('the badge and the page title follow each confirmed gesture, and a late rea
     document.querySelectorAll = (sel) => (sel === '[data-qt-badge]' ? [badge] : []);
     document.querySelector = () => dom.makeEl('div');
     window.dispatchEvent = (ev) => { events.push(ev.type); return true; };
-    const FY = await import('../../../web/js/for-you/for-you.js');
-    const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
+    const FY = await import('../../../web/js/for-you/for-you.ts');
+    const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
     const shown = () => [badge.textContent, document.title.match(/\d+/)?.[0]];
     let answer;
     const slow = () => new Promise((resolve) => { answer = resolve; });

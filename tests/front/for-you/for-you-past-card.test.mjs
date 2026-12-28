@@ -30,8 +30,8 @@ test('pastCard renders settled questions and all non-question history entry kind
     setAppLanguage('en');
     globalThis.window.addEventListener ??= () => {};
     globalThis.removeEventListener ??= () => {};
-    const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.js');
-    const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
+    const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.ts');
+    const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.ts');
 
     const questionCard = pastCard({
       request_id: 42,
@@ -189,8 +189,8 @@ test('pastCard clarifies withdrawn and closed-without-choice questions and avoid
   try {
     const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
     setAppLanguage('en');
-    const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.js');
-    const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
+    const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.ts');
+    const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.ts');
 
     const withdrawn = pastCard({
       request_id: 71, thread_id: 19, thread_subject: 'Superseded prompt', author_handle: 'agent@box',
@@ -258,8 +258,8 @@ test('pastCard loads and caches rich panel cards for settled Document entries', 
   try {
     const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
     setAppLanguage('en');
-    const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.js');
-    const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
+    const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.ts');
+    const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.ts');
     const item = {
       kind: 'deck', id: 88, sub_state: 'decide', outcome: 'answered', decided_by_me: true, decided_by: 'Louis',
       title: 'Cambodia 2027 (v3)', thread_id: 33, thread_subject: 'Travel', deck_round: 1,

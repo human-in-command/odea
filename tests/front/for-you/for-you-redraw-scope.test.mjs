@@ -78,8 +78,8 @@ const origDocQS = (sel) => (sel === '#view-pourtoi' ? view
 globalThis.document.querySelector = origDocQS;
 
 const { setCurrent } = await import('../../../web/js/shell/state.js');
-const FY = await import('../../../web/js/for-you/for-you.js');
-const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
+const FY = await import('../../../web/js/for-you/for-you.ts');
+const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
 
 const makeQuestion = (id) => ({
   request_id: id,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { imageSpan } from '../../../web/js/for-you/for-you-images-pure.js';
+import { imageSpan } from '../../../web/js/for-you/for-you-images-pure.ts';
 
 test('one image takes the full width', () => {
   assert.equal(imageSpan(1), 'full');

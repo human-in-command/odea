@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { mermaidKey, mermaidStale } from '../../../web/js/messages/mermaid-theme-pure.js';
+import { mermaidKey, mermaidStale } from '../../../web/js/messages/mermaid-theme-pure.ts';
 
 test('the key changes with the palette alone, and not otherwise', () => {
   assert.notEqual(mermaidKey('sombre', 'editorial'), mermaidKey('sombre', 'emeraude'));

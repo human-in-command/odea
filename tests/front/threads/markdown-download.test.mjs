@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
-  '../../../web/js/threads/download-pure.js', import.meta.url));
+  '../../../web/js/threads/download-pure.ts', import.meta.url));
 const { markdownFileName } = await import(chemin);
 
 test('simple title: spaces become hyphens, .md extension', () => {

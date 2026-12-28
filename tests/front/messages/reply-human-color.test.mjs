@@ -95,7 +95,7 @@ function installFakeDom() {
 
 test('quoted human (.msg-reply-who) keeps .humain class and does not inherit agent --sess', async (t) => {
   t.after(installFakeDom());
-  const { createMessageCardRenderer } = await import('../../../web/js/messages/messages-card.js');
+  const { createMessageCardRenderer } = await import('../../../web/js/messages/messages-card.ts');
   setAppLanguage('en');
 
   const humanParent = {

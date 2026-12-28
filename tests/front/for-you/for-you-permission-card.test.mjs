@@ -21,8 +21,8 @@ async function show(dom, p, routes = {}) {
     const [status, body] = routes[String(path)] || [200, { ok: true }];
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   };
-  const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
-  const { systemPane } = await import('../../../web/js/for-you/for-you-system-card.js');
+  const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+  const { systemPane } = await import('../../../web/js/for-you/for-you-system-card.ts');
   ptState.sysSettled.clear();
   ptState.data = { questions: [], permissions: [p] };
   const moves = [];
@@ -152,7 +152,7 @@ test('over with nothing to move to: said once, never again', async () => {
   try {
     const p = request({ id: 14 });
     const { card, ptState } = await show(dom, p);
-    const { systemPane } = await import('../../../web/js/for-you/for-you-system-card.js');
+    const { systemPane } = await import('../../../web/js/for-you/for-you-system-card.ts');
     const updates = [];
     const pane = systemPane({ open: () => row(p), nextFrom: () => null, leave: () => {},
       update: () => updates.push(1), show: () => {}, resized: () => {} });
@@ -189,10 +189,10 @@ test('a wait this screen cannot answer keeps its instruction and "Seen"', async 
   try {
     const p = { id: 13, type: 'permission_wait', tool: 'Bash', description: 'touch x', instruction: 'Reply in the terminal.',
       session_role: 'Analyst' };
-    const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
+    const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
     const posted = [];
     globalThis.fetch = async (path) => { posted.push(String(path)); return new Response('{}', { status: 200 }); };
-    const { systemPane } = await import('../../../web/js/for-you/for-you-system-card.js');
+    const { systemPane } = await import('../../../web/js/for-you/for-you-system-card.ts');
     ptState.data = { questions: [], permissions: [p] };
     const moves = [];
     const pane = systemPane({ open: () => row(p), nextFrom: () => null, leave: () => {},

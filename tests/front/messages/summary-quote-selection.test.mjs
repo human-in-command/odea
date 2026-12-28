@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { QUOTABLE_SELECTOR } from '../../../web/js/composer/quote-pure.js';
 
 const APP_JS = fileURLToPath(new URL('../../../web/js/app.js', import.meta.url));
-const MESSAGES_JS = fileURLToPath(new URL('../../../web/js/messages/messages.js', import.meta.url));
-const COMPOSER_JS = fileURLToPath(new URL('../../../web/js/threads/thread-composer.js', import.meta.url));
+const MESSAGES_JS = fileURLToPath(new URL('../../../web/js/messages/messages.ts', import.meta.url));
+const COMPOSER_JS = fileURLToPath(new URL('../../../web/js/threads/thread-composer.ts', import.meta.url));
 
 class FakeNode {
   constructor(doc, tag) {

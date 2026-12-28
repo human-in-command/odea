@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { slice, EVERYTHING } from '../../../web/js/messages/mounting-pure.js';
+import { slice, EVERYTHING } from '../../../web/js/messages/mounting-pure.ts';
 
 function monde(cout) {
   let t = 0;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const FY = await import(STATIC + 'js/for-you/for-you-pure.js');
+const FY = await import(STATIC + 'js/for-you/for-you-pure.ts');
 const { setAppLanguage, tp } = await import(STATIC + 'js/i18n/i18n-pure.js');
 
 test('factorLine words each change in the active language', () => {

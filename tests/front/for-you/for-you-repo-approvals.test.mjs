@@ -6,7 +6,7 @@ import {
   unapprovedRepositoryView,
   unapprovedRepositoriesTitle,
   unapprovedRepositoriesHero,
-} from '../../../web/js/for-you/for-you-pure.js';
+} from '../../../web/js/for-you/for-you-pure.ts';
 
 describe('For You unapproved repository approval cards', () => {
   it('tracks unapproved_repositories in forYouParts().top so additions and removals trigger redraw', () => {

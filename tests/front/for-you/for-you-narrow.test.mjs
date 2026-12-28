@@ -54,12 +54,12 @@ globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' ? view : s
   : sel.startsWith('#view-pourtoi ') ? view.querySelector(sel.slice('#view-pourtoi '.length)) : null);
 
 const { setCurrent } = await import('../../../web/js/shell/state.js');
-const FY = await import('../../../web/js/for-you/for-you.js');
-const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
-const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
-const { drawFilter } = await import('../../../web/js/for-you/for-you-filter.js');
-const { paintStack, dragRows, wheelCard } = await import('../../../web/js/for-you/for-you-motion.js');
-const { armCard, dressCard, fitCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
+const FY = await import('../../../web/js/for-you/for-you.ts');
+const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+const { drawCard } = await import('../../../web/js/for-you/for-you-card.ts');
+const { drawFilter } = await import('../../../web/js/for-you/for-you-filter.ts');
+const { paintStack, dragRows, wheelCard } = await import('../../../web/js/for-you/for-you-motion.ts');
+const { armCard, dressCard, fitCard } = await import('../../../web/js/for-you/for-you-card-dress.ts');
 
 const question = (id) => ({ request_id: id, thread_id: 3, thread_subject: 'S', author_handle: 'a@host',
   content: `Question ${id}?`, options: ['Yes', 'No'], created_at: `2026-01-0${id % 9}T00:00:00Z` });

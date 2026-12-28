@@ -1,7 +1,7 @@
 
 import { api, clear, h, when } from '../core/core.ts';
 import { openDialog } from '../core/dialog.ts';
-import { authorName } from '../messages/messages.js';
+import { authorName } from '../messages/messages.ts';
 import { archivedDocumentMessage } from '../documents/documents-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import {

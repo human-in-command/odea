@@ -110,8 +110,8 @@ test('the ⋯ menu renders thread actions without a refresh entry or .th-act pil
   globalThis.MutationObserver = class { observe() {} disconnect() {} };
 
   try {
-    const { actionsMenu, closePanel, panelAccess, renamePanel } = await import('../../../web/js/threads/thread-panels.js');
-    const { panelGateway } = await import('../../../web/js/threads/thread-gateway.js');
+    const { actionsMenu, closePanel, panelAccess, renamePanel } = await import('../../../web/js/threads/thread-panels.ts');
+    const { panelGateway } = await import('../../../web/js/threads/thread-gateway.ts');
     setAppLanguage('en');
 
     const thread = {

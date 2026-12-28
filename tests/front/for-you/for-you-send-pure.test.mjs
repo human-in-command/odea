@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   refusalVerdict, detailVerdict, readErrorVerdict, sendChecked, sendLabel, failureKey,
-} from '../../../web/js/for-you/for-you-send-pure.js';
+} from '../../../web/js/for-you/for-you-send-pure.ts';
 
 const refusal = (status, error) => ({ status, body: { error } });
 const network = { status: 0, body: { error: 'reseau' } };

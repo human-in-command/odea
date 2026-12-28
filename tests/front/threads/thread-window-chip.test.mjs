@@ -107,7 +107,7 @@ test('windowPanel button carries the chip class', async () => {
   globalThis.MutationObserver = class { observe() {} disconnect() {} };
 
   try {
-    const { windowPanel } = await import('../../../web/js/threads/thread-panels.js');
+    const { windowPanel } = await import('../../../web/js/threads/thread-panels.ts');
     const res = windowPanel({ id: 7 });
     assert.ok(res, 'windowPanel rendered on desktop');
     assert.ok(res.button.className.split(/\s+/).includes('chip'), 'windowPanel button has chip class');

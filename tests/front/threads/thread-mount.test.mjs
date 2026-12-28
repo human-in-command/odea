@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { shouldReloadMountedThread } = await import(
-  new URL('../../../web/js/threads/thread-mount-pure.js', import.meta.url));
+  new URL('../../../web/js/threads/thread-mount-pure.ts', import.meta.url));
 
 const live = { mountedTid: '10', prevView: 'threads', prevThreadId: 10, nextThreadId: 10 };
 

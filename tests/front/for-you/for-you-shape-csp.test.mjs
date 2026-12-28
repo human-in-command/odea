@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { drawShape, haloLayers, morphShape } from '../../../web/js/for-you/for-you-shape.js';
-import { shapeLayout, stackedLayout } from '../../../web/js/for-you/for-you-shape-pure.js';
+import { drawShape, haloLayers, morphShape } from '../../../web/js/for-you/for-you-shape.ts';
+import { shapeLayout, stackedLayout } from '../../../web/js/for-you/for-you-shape-pure.ts';
 
 class FakeStyle {
   constructor() { this.props = new Map(); }

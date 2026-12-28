@@ -16,7 +16,7 @@ import { imageFrame, icon, pinIcon, audioReader, textReader, download, zoneVideo
 import { detectAttachmentReader } from '../readers/readers-pure.ts';
 import { inlineReaderCard } from '../readers/readers.ts';
 import { recordImages } from '../viewer/viewer.js';
-import { authorName, eraseWindow, menuPoints, rememberRefs, renderText, renderMermaid } from '../messages/messages.js';
+import { authorName, eraseWindow, menuPoints, rememberRefs, renderText, renderMermaid } from '../messages/messages.ts';
 import { readableSize } from '../attachments/attachments-pure.js';
 
 export type Routes = import('../../../tests/front/types/api.generated.js').Routes;

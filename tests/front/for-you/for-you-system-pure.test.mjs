@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
-import { handoffView, permissionView, systemViews, viewSignature } from '../../../web/js/for-you/for-you-system-pure.js';
-import { requestCount, systemCardRows } from '../../../web/js/for-you/for-you-frieze-pure.js';
-import { carouselPosition } from '../../../web/js/for-you/for-you-shape-pure.js';
+import { handoffView, permissionView, systemViews, viewSignature } from '../../../web/js/for-you/for-you-system-pure.ts';
+import { requestCount, systemCardRows } from '../../../web/js/for-you/for-you-frieze-pure.ts';
+import { carouselPosition } from '../../../web/js/for-you/for-you-shape-pure.ts';
 
 const names = { session: (p) => p.session_role, agent: (a) => a };
 const abandoned = (more = {}) => ({ id: 6, state: 'abandoned', previous: { name: 'Analyst' }, successor: null,

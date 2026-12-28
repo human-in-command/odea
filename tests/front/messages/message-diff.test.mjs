@@ -6,8 +6,8 @@ import {
   messageRenderSig,
   shouldRebuildMessage,
   shouldReplaceDelivery,
-} from '../../../web/js/messages/message-diff-pure.js';
-import { createMessageStream } from '../../../web/js/messages/messages-stream.js';
+} from '../../../web/js/messages/message-diff-pure.ts';
+import { createMessageStream } from '../../../web/js/messages/messages-stream.ts';
 
 const baseMsg = () => ({
   id: 42,

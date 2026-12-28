@@ -1,7 +1,7 @@
 import type { SessionUiSessionItem, Reply } from '../../../tests/front/types/api.generated.js';
 import type { SessionLine } from './session-row-pure.ts';
 import type { SessionOpenThread } from './session-actions-pure.ts';
-import type { sessionsSilent } from '../for-you/for-you.js';
+import type { sessionsSilent } from '../for-you/for-you.ts';
 import type { MenuItemSpec } from '../core/menu-pure.ts';
 import type { Takeovers } from '../core/tints-pure.ts';
 

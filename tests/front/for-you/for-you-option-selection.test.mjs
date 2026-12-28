@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { optionButtonState } from '../../../web/js/for-you/for-you-pure.js';
+import { optionButtonState } from '../../../web/js/for-you/for-you-pure.ts';
 
 function makeFakeDom() {
   class FakeNode {
@@ -209,9 +209,9 @@ test('drawCard option click keeps the letter of a chosen option, and preserves l
   const { dom, restore } = installDom();
 
   try {
-    const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
-    const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
-    const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
+    const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+    const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts');
+    const { drawCard } = await import('../../../web/js/for-you/for-you-card.ts');
 
     ptState.callbacks.ptQuestion = ptQuestion;
     ptState.callbacks.refreshForYou = () => {};
@@ -267,10 +267,10 @@ test('drawCard option click keeps the letter of a chosen option, and preserves l
 test('"Send" follows the ticks of a decision card as they are made and undone', async () => {
   const { dom, restore } = installDom();
   try {
-    const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
-    const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
-    const { drawCard } = await import('../../../web/js/for-you/for-you-card.js');
-    const { armCard } = await import('../../../web/js/for-you/for-you-card-dress.js');
+    const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+    const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts');
+    const { drawCard } = await import('../../../web/js/for-you/for-you-card.ts');
+    const { armCard } = await import('../../../web/js/for-you/for-you-card-dress.ts');
 
     ptState.callbacks.ptQuestion = ptQuestion;
     ptState.callbacks.refreshForYou = () => {};
