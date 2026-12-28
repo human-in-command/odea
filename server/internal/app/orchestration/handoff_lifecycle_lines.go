@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
 
 // handoffEventData gathers what a handoff system line in a thread says: who
@@ -149,18 +148,15 @@ func (s *Service) publishHandoffStageLines(
 	lines []domain.HandoffTransferredThread,
 	now time.Time,
 ) {
-	if s.bus == nil || len(lines) == 0 {
+	if len(lines) == 0 {
 		return
 	}
 	for _, tr := range lines {
 		if tr.ThreadID <= 0 || tr.MessageID <= 0 {
 			continue
 		}
-		thCh := fmt.Sprintf("thread_%d", tr.ThreadID)
 		invited := domain.LiveMessageCreated{ThreadID: tr.ThreadID, MessageID: tr.MessageID, HandoffID: handoffID, Event: "invited"}
-		if ev, err := ports.NewEvent(invited, thCh, now); err == nil {
-			_ = s.bus.Publish(ctx, thCh, ev)
-		}
+		s.messaging.PublishThreadScreensEvent(ctx, tr.ThreadID, invited, now)
 	}
 }
 

@@ -341,10 +341,14 @@ func (s *Service) PublishThreadWakeup(
 	live domain.LiveEvent,
 	at time.Time,
 ) {
-	if s == nil || s.bus == nil || threadID <= 0 {
+	s.publishThreadAudience(ctx, threadID, live, at, true)
+}
+
+func (s *Service) publishThreadAudience(ctx context.Context, threadID int64, live domain.LiveEvent, occurredAt time.Time, wakeMachines bool) {
+	if s == nil || s.bus == nil || threadID <= 0 || s.stores.ThreadQueries == nil || s.stores.ParticipantReads == nil {
 		return
 	}
-	th, err := s.stores.ThreadQueries.GetThread(ctx, threadID)
+	thread, err := s.stores.ThreadQueries.GetThread(ctx, threadID)
 	if err != nil {
 		return
 	}
@@ -352,8 +356,11 @@ func (s *Service) PublishThreadWakeup(
 	if err != nil {
 		parts = nil
 	}
-	notifyMach, notifyUsers := collectAudience(th, parts)
-	s.publishThreadEvent(ctx, th, notifyMach, notifyUsers, live, at)
+	notifyMach, notifyUsers := collectAudience(thread, parts)
+	if !wakeMachines {
+		notifyMach = nil
+	}
+	s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, live, occurredAt)
 }
 
 // ResolvePublicAgentNames delegates batch public-name resolution to the

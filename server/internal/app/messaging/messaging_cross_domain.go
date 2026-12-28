@@ -129,3 +129,7 @@ func (s *Service) PostTaskDeliveryMessageInTx(txCtx context.Context, th domain.T
 func (s *Service) PublishThreadEvent(ctx context.Context, th domain.Thread, machineIDs, userIDs []int64, live domain.LiveEvent, at time.Time) {
 	s.publishThreadEvent(ctx, th, machineIDs, userIDs, live, at)
 }
+
+func (s *Service) PublishThreadScreensEvent(ctx context.Context, threadID int64, live domain.LiveEvent, occurredAt time.Time) {
+	s.publishThreadAudience(ctx, threadID, live, occurredAt, false)
+}

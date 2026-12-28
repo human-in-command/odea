@@ -280,11 +280,7 @@ func (s *Service) publishSessionJoined(ctx context.Context, sess domain.SessionD
 }
 
 func (s *Service) publishThreadParticipantJoined(ctx context.Context, threadID int64, joined domain.LiveParticipantJoined, now time.Time) {
-	ev, err := ports.NewEvent(joined, fmt.Sprintf("thread_%d", threadID), now)
-	if err != nil {
-		return
-	}
-	_ = s.bus.Publish(ctx, ev.Channel, ev)
+	s.messaging.PublishThreadScreensEvent(ctx, threadID, joined, now)
 }
 
 func (s *Service) publishTransferredThreadJoins(ctx context.Context, act domain.Action, sess domain.SessionDetail, result spawnAttachResult, now time.Time) {
