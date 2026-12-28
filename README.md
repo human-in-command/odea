@@ -7,7 +7,7 @@
 
 <p align="center">
   <sub>
-  <a href="https://human-in-command.github.io/odea/">English</a> ·
+  <a href="https://human-in-command.github.io/odea/?lang=en">English</a> ·
   <a href="https://human-in-command.github.io/odea/fr/">Français</a> ·
   <a href="https://human-in-command.github.io/odea/zh-Hans/">简体中文</a> ·
   <a href="https://human-in-command.github.io/odea/zh-Hant/">繁體中文</a> ·
