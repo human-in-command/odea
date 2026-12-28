@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -200,7 +201,14 @@ func (s *Service) applyPatchPresence(ctx context.Context, sessionID int64, in Pa
 	if (!in.HasPresence && !in.HasPresenceNote) || s.ephemeral == nil {
 		return
 	}
-	cur, _ := s.ephemeral.GetPresence(ctx, sessionID)
+	cur, err := s.ephemeral.GetPresence(ctx, sessionID)
+	if err != nil {
+		slog.Warn("session: presence read failed, skipping presence patch",
+			slog.Int64("session_id", sessionID),
+			slog.String("error", err.Error()),
+		)
+		return
+	}
 	var next ports.SessionPresence
 	if cur != nil {
 		next = *cur

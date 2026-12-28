@@ -233,7 +233,18 @@ func (s *Service) finishPendingHandoffEnds(ctx context.Context, now time.Time) (
 func (s *Service) finishPendingHandoffEnd(ctx context.Context, pe workerports.PendingHandoffEnd, now time.Time) (bool, domain.Action, error) {
 	force := now.Sub(pe.WaitEndsAt) >= s.cfg.HandoffGentleEndMaxWait
 	if !pe.SessionEnded && !force && s.ephemeral != nil {
-		if pres, err := s.ephemeral.GetPresence(ctx, pe.SessionID); err == nil && pres != nil && pres.InTurn != nil && *pres.InTurn {
+		pres, err := s.ephemeral.GetPresence(ctx, pe.SessionID)
+		if err != nil {
+			if s.logger != nil {
+				s.logger.Warn("handoff gentle end: presence read failed, skipping pass",
+					slog.Int64("handoff_id", pe.ID),
+					slog.Int64("session_id", pe.SessionID),
+					slog.String("error", err.Error()),
+				)
+			}
+			return false, domain.Action{}, nil
+		}
+		if pres != nil && pres.InTurn != nil && *pres.InTurn {
 			return false, domain.Action{}, nil
 		}
 	}

@@ -39,7 +39,15 @@ func (s *Service) RunEndWithoutThreadTick(ctx context.Context) (int, error) {
 		if err != nil {
 			return err
 		}
-		presences := s.threadlessCandidatePresences(lockCtx, candidates)
+		presences, err := s.threadlessCandidatePresences(lockCtx, candidates)
+		if err != nil {
+			if s.logger != nil {
+				s.logger.Warn("end without thread: presence read failed, skipping pass",
+					slog.String("error", err.Error()),
+				)
+			}
+			return nil
+		}
 		for _, c := range candidates {
 			delta, threadEvent, machineEvent, err := s.processThreadlessCandidate(lockCtx, c, presences[c.SessionID], now)
 			if err != nil {
@@ -64,19 +72,23 @@ func (s *Service) RunEndWithoutThreadTick(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-func (s *Service) threadlessCandidatePresences(ctx context.Context, candidates []workerports.ThreadlessSession) map[int64]ports.SessionPresence {
+func (s *Service) threadlessCandidatePresences(ctx context.Context, candidates []workerports.ThreadlessSession) (map[int64]ports.SessionPresence, error) {
 	presences := make(map[int64]ports.SessionPresence)
 	if s.ephemeral == nil || len(candidates) == 0 {
-		return presences
+		return presences, nil
 	}
 	ids := make([]int64, 0, len(candidates))
 	for _, c := range candidates {
 		ids = append(ids, c.SessionID)
 	}
-	if pm, err := s.ephemeral.GetPresences(ctx, ids); err == nil {
-		presences = pm
+	loaded, err := s.ephemeral.GetPresences(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read threadless session presences: %w", err)
 	}
-	return presences
+	if loaded != nil {
+		presences = loaded
+	}
+	return presences, nil
 }
 
 func (s *Service) processThreadlessCandidate(ctx context.Context, c workerports.ThreadlessSession, presence ports.SessionPresence, now time.Time) (int, *pendingThreadEvent, *pendingMachineEvent, error) {

@@ -303,6 +303,10 @@ func (s *Service) loadCreditFailoverInputs(ctx context.Context, ownerID int64, n
 	if err != nil {
 		return nil, err
 	}
+	presences, err := s.creditSessionPresences(ctx, sessions)
+	if err != nil {
+		return nil, err
+	}
 	return &creditFailoverInputs{
 		accounts:      accounts,
 		quotas:        quotas,
@@ -313,7 +317,7 @@ func (s *Service) loadCreditFailoverInputs(ctx context.Context, ownerID int64, n
 		installations: installations,
 		choices:       choices,
 		overrides:     overrides,
-		presences:     s.creditSessionPresences(ctx, sessions),
+		presences:     presences,
 	}, nil
 }
 
@@ -328,19 +332,23 @@ func (s *Service) loadCreditHeldMessages(ctx context.Context, ownerID int64, boa
 	return s.stores.CreditRead.ListHeldMessages(ctx, ownerID, *since)
 }
 
-func (s *Service) creditSessionPresences(ctx context.Context, sessions []workerports.CreditSession) map[int64]ports.SessionPresence {
+func (s *Service) creditSessionPresences(ctx context.Context, sessions []workerports.CreditSession) (map[int64]ports.SessionPresence, error) {
 	presences := make(map[int64]ports.SessionPresence)
 	if s.ephemeral == nil {
-		return presences
+		return presences, nil
 	}
 	ids := make([]int64, 0, len(sessions))
 	for _, sess := range sessions {
 		ids = append(ids, sess.SessionID)
 	}
-	if pm, err := s.ephemeral.GetPresences(ctx, ids); err == nil {
-		presences = pm
+	loaded, err := s.ephemeral.GetPresences(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read credit session presences: %w", err)
 	}
-	return presences
+	if loaded != nil {
+		presences = loaded
+	}
+	return presences, nil
 }
 
 // wakeCreditResetMachines wakes machines whose credit-paused sessions had an

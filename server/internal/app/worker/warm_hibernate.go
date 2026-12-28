@@ -64,7 +64,17 @@ func (s *Service) RunWarmHibernateTick(ctx context.Context) (int, error) {
 func (s *Service) evaluateAndTriggerWarmHibernate(ctx context.Context, row workerports.WarmHibernateCandidateRow, deliverySkipReason string, now time.Time) bool {
 	inTurn := false
 	if s.ephemeral != nil {
-		if pres, pErr := s.ephemeral.GetPresence(ctx, row.SessionID); pErr == nil && pres != nil {
+		pres, pErr := s.ephemeral.GetPresence(ctx, row.SessionID)
+		if pErr != nil {
+			if s.logger != nil {
+				s.logger.Warn("warm hibernate: presence read failed, skipping pass",
+					slog.Int64("session_id", row.SessionID),
+					slog.String("error", pErr.Error()),
+				)
+			}
+			return false
+		}
+		if pres != nil {
 			if (pres.InTurn != nil && *pres.InTurn) ||
 				pres.PulseState == "alive_busy" ||
 				pres.ActivityState == "working" {

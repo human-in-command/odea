@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -471,7 +472,15 @@ func (s *Service) recordDeclaredSessionPresence(ctx context.Context, res Declare
 	}
 	var p ports.SessionPresence
 	if res.Outcome == "attached" {
-		if cur, err := s.ephemeral.GetPresence(ctx, res.Session.ID); err == nil && cur != nil {
+		cur, err := s.ephemeral.GetPresence(ctx, res.Session.ID)
+		if err != nil {
+			slog.Warn("session: presence read failed, skipping presence update",
+				slog.Int64("session_id", res.Session.ID),
+				slog.String("error", err.Error()),
+			)
+			return
+		}
+		if cur != nil {
 			p = *cur
 		}
 	}

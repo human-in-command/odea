@@ -24,17 +24,15 @@
     "server/internal/app/orchestration/orchestration_runtime_delivery.go": 1,
     "server/internal/app/orchestration/orchestration_runtime_metrics.go": 3,
     "server/internal/app/orchestration/orchestration_runtime_reconnect.go": 1,
-    "server/internal/app/orchestration/orchestration_runtime_service.go": 1,
     "server/internal/app/orchestration/orchestration_terminate.go": 7,
     "server/internal/app/orchestration/task_delivery_service.go": 1,
     "server/internal/app/session/session_activity.go": 2,
     "server/internal/app/session/session_capabilities.go": 2,
-    "server/internal/app/session/session_service.go": 2,
+    "server/internal/app/session/session_service.go": 1,
     "server/internal/app/ui/availabilities_write.go": 1,
-    "server/internal/app/worker/credit_alerts.go": 4,
-    "server/internal/app/worker/sessions_decks.go": 2,
-    "server/internal/app/worker/sweeper_handoffs.go": 2,
-    "server/internal/app/worker/warm_hibernate.go": 1
+    "server/internal/app/worker/credit_alerts.go": 3,
+    "server/internal/app/worker/sessions_decks.go": 1,
+    "server/internal/app/worker/sweeper_handoffs.go": 1
   },
   "connector_pyjson_uses": {
     "connector/internal/api/api.go": 5,

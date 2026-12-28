@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 	"sync"
@@ -195,7 +196,17 @@ func (s *Service) mergeSessionPresence(ctx context.Context, sessionID int64, now
 		return
 	}
 	var p ports.SessionPresence
-	if existing, err := s.ephemeral.GetPresence(ctx, sessionID); err == nil && existing != nil {
+	existing, err := s.ephemeral.GetPresence(ctx, sessionID)
+	if err != nil {
+		if s.logger != nil {
+			s.logger.Warn("orchestration: presence read failed, skipping merge",
+				slog.Int64("session_id", sessionID),
+				slog.String("error", err.Error()),
+			)
+		}
+		return
+	}
+	if existing != nil {
 		p = *existing
 	}
 	p.SessionID = sessionID
