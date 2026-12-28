@@ -40,7 +40,7 @@ func (h *Handler) handleDocumentArchiveToggle(w http.ResponseWriter, r *http.Req
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	if err := h.deps.Content.CanEditDeck(r.Context(), actor, doc.CreatedBy); err != nil {
+	if err := h.deps.Content.CanEditDeck(r.Context(), actor, threadID, doc.CreatedBy); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}

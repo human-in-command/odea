@@ -52,7 +52,7 @@ func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBloc
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		lock, lockErr := s.stores.BlockEditReads.LockBlockDeckForEdit(txCtx, in.ThreadID, in.BlockID)
 		var err error
-		deckID, err = s.lockedBlockDeckEditable(txCtx, actor, lock, lockErr, blockNotFound())
+		deckID, err = s.lockedBlockDeckEditable(txCtx, actor, in.ThreadID, lock, lockErr, blockNotFound())
 		if err != nil {
 			return err
 		}

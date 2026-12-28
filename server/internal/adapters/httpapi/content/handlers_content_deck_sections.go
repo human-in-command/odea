@@ -53,7 +53,7 @@ func (h *Handler) handleAddDeckSection(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first."))
 		return
 	}
-	if err := h.deps.Content.CanEditDeckInThread(r.Context(), actor, deck); err != nil {
+	if err := h.deps.Content.CanEditDeckInThread(r.Context(), actor, threadID, deck); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}

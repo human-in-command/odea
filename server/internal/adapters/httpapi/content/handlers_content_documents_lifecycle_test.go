@@ -49,10 +49,12 @@ func (s *stubDocLifecycleDocsRepo) SetDocumentArchived(_ context.Context, _ int6
 
 type stubDocLifecycleThreadsRepo struct {
 	contentports.ThreadScopeRepository
+	ownerUserID int64
 }
 
-func (stubDocLifecycleThreadsRepo) GetThreadSummary(_ context.Context, threadID int64) (domain.ThreadSummary, error) {
-	return domain.ThreadSummary{ID: threadID, State: domain.ThreadStateOpen}, nil
+func (r stubDocLifecycleThreadsRepo) GetThreadSummary(_ context.Context, threadID int64) (domain.ThreadSummary, error) {
+	owner := r.ownerUserID
+	return domain.ThreadSummary{ID: threadID, State: domain.ThreadStateOpen, OwnerUserID: &owner}, nil
 }
 
 func (stubDocLifecycleThreadsRepo) IsThreadParticipant(context.Context, int64, int64) (bool, error) {
@@ -135,7 +137,7 @@ func TestDocumentLifecycleRoutesEnforceCanEditDeck(t *testing.T) {
 			},
 		}
 		svc := contentapp.NewService(stubDocLifecycleTx{}, contentapp.Stores{
-			Threads:        stubDocLifecycleThreadsRepo{},
+			Threads:        stubDocLifecycleThreadsRepo{ownerUserID: ownerUserID},
 			ThreadAgents:   agentsRepo,
 			ThreadMessages: stubDocLifecycleMsgsRepo{},
 			Documents:      docsRepo,

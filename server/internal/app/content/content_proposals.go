@@ -52,7 +52,12 @@ func (s *Service) RejectBlockProposal(
 	if !readable[target.ThreadID] {
 		return nil, domain.NotFound(apiv3.CodeNotFound, "Proposal not found.", "Verify the proposal ID.")
 	}
-	if err := s.checkLockedDeckEditableInThread(ctx, actor, target.Deck); err != nil {
+	if actor.Kind != domain.ActorOperator {
+		if err := s.CanEditDeck(ctx, actor, threadID, target.Deck.OwnerAgent); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.checkAttachedDeckEditableInThread(ctx, target.Deck); err != nil {
 		return nil, err
 	}
 	if actor.Kind != domain.ActorOperator && actorAgentID != target.OwnerAgent {

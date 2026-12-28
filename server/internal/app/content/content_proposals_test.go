@@ -103,6 +103,7 @@ func TestGetProposalDetailVisibility(t *testing.T) {
 		detail: contentports.ProposalDetailRecord{Proposal: domain.BlockProposal{ID: 9, ThreadID: 20}},
 	}
 	svc := NewService(nil, Stores{
+		Threads:            personalThreads{ownerUserID: 1},
 		ThreadAgents:       repo,
 		DeckThreadPolicies: repo,
 		Proposals:          repo,
@@ -137,6 +138,7 @@ func TestRejectAndWithdrawBlockProposal(t *testing.T) {
 		withdrawTgt: contentports.ProposalDecisionTarget{State: domain.ProposalStateOpen, ByAgent: 7},
 	}
 	svc := NewService(nil, Stores{
+		Threads:            personalThreads{ownerUserID: 1},
 		ThreadAgents:       repo,
 		DeckThreadPolicies: repo,
 		Proposals:          repo,
@@ -178,6 +180,7 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 			},
 		}
 		svc := NewService(proposalsStubTx{}, Stores{
+			Threads:            personalThreads{ownerUserID: 1},
 			ThreadAgents:       repo,
 			DeckThreadPolicies: repo,
 			Proposals:          repo,
@@ -205,6 +208,7 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 			},
 		}
 		svc := NewService(proposalsStubTx{}, Stores{
+			Threads:            personalThreads{ownerUserID: 1},
 			ThreadAgents:       repo,
 			DeckThreadPolicies: repo,
 			Proposals:          repo,
@@ -239,6 +243,7 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 			},
 		}
 		svc := NewService(proposalsStubTx{}, Stores{
+			Threads:            personalThreads{ownerUserID: 1},
 			ThreadAgents:       repo,
 			DeckThreadPolicies: repo,
 			Proposals:          repo,
@@ -273,6 +278,7 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 			},
 		}
 		svc := NewService(proposalsStubTx{}, Stores{
+			Threads:            personalThreads{ownerUserID: 1},
 			ThreadAgents:       repo,
 			DeckThreadPolicies: repo,
 			Proposals:          repo,

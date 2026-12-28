@@ -84,6 +84,7 @@ type TakeOutDocumentsResult struct {
 // invoked by UI action and erase handlers without importing httpapi/content or app/content.
 type ContentActionsBridge interface {
 	DeleteObject(ctx context.Context, objectKey string) error
+	RequireDocumentEditor(ctx context.Context, actor domain.Actor, threadID int64) error
 	CollectThreadWakeupChannels(ctx context.Context, threadID int64) []string
 	IsDeckVisibleInThread(ctx context.Context, userID, documentID, threadID int64) (bool, error)
 	RecordUIDeckVisit(ctx context.Context, userID, documentID int64, hasNews bool, round *int, now time.Time) (bool, error)

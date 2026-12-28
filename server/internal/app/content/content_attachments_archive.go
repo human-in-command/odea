@@ -31,6 +31,9 @@ func (s *Service) ArchiveAttachment(
 	by string,
 	archive bool,
 ) (AttachmentArchiveResult, error) {
+	if err := s.RequireDocumentEditor(ctx, actor, threadID); err != nil {
+		return AttachmentArchiveResult{}, err
+	}
 	target, err := s.stores.AttachmentArchive.GetAttachmentArchiveTarget(ctx, threadID, attID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {

@@ -120,6 +120,9 @@ func (s *Service) SetDeckAttachmentAccessMode(ctx context.Context, actor domain.
 // setDeckAccessModeInTx runs the transactional part of an access-mode change:
 // policy load, permission decision, update and announcement.
 func (s *Service) setDeckAccessModeInTx(ctx context.Context, actor domain.Actor, pathThreadID, rawDocID, targetThreadID int64, accessMode string, now time.Time) (SetDeckAccessModeResult, error) {
+	if err := s.RequireDocumentEditor(ctx, actor, pathThreadID); err != nil {
+		return SetDeckAccessModeResult{}, err
+	}
 	deckID, err := s.resolveDeckIDForThread(ctx, pathThreadID, rawDocID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -205,7 +208,7 @@ func (s *Service) accessModeActorFlags(ctx context.Context, actor domain.Actor, 
 		return false, false, false, err
 	}
 	isOriginCreator := info.OriginThread.CreatedBy == actor.AgentID
-	canEditDeck := s.CanEditDeck(ctx, actor, info.OwnerAgent) == nil
+	canEditDeck := s.CanEditDeck(ctx, actor, info.OriginThread.ID, info.OwnerAgent) == nil
 	return inOrigin, isOriginCreator, canEditDeck, nil
 }
 
@@ -279,7 +282,7 @@ func (s *Service) checkDeckEditableInThreadTx(ctx context.Context, actor domain.
 		}
 		return err
 	}
-	if err := s.CanEditDeck(ctx, actor, info.OwnerAgent); err != nil {
+	if err := s.CanEditDeck(ctx, actor, threadID, info.OwnerAgent); err != nil {
 		return err
 	}
 	if ref := domain.CanEditAttachedDeck(domain.EditAttachedDeckInput{

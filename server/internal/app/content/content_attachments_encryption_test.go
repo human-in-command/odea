@@ -47,7 +47,8 @@ func (r *memAttachmentRepo) WithinTxOptions(ctx context.Context, _ ports.TxOptio
 }
 
 func (r *memAttachmentRepo) GetThreadSummary(_ context.Context, threadID int64) (domain.ThreadSummary, error) {
-	return domain.ThreadSummary{ID: threadID, State: "open", Scope: "personal"}, nil
+	owner := int64(2)
+	return domain.ThreadSummary{ID: threadID, State: "open", Scope: "personal", OwnerUserID: &owner}, nil
 }
 
 func (r *memAttachmentRepo) IsUserThreadMember(context.Context, int64, int64) (bool, error) {

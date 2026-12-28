@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -54,6 +55,19 @@ func (h *Handler) parseUIEraseRequest(w http.ResponseWriter, r *http.Request, id
 	return actor, threadSummaryFromMeta(th), targetID, reason(), true
 }
 
+// requireDocumentEditor answers the refusal itself and reports false.
+func (h *Handler) requireDocumentEditor(w http.ResponseWriter, r *http.Request, actor domain.Actor, threadID int64) bool {
+	if h.deps.ContentActions == nil {
+		httpx.WriteError(w, r, h.deps.Logger, errors.New("content service not configured"))
+		return false
+	}
+	if err := h.deps.ContentActions.RequireDocumentEditor(r.Context(), actor, threadID); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return false
+	}
+	return true
+}
+
 // --- 1. UI Erase handlers (documents, attachments, messages) ---
 
 type eraseDocumentJSON struct {
@@ -96,6 +110,9 @@ func (h *Handler) handleUIEraseDocument(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
+	if !h.requireDocumentEditor(w, r, actor, th.ID) {
+		return
+	}
 	res, err := h.deps.UI.EraseDocument(r.Context(), actor, th, docID, rawReason)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -116,6 +133,9 @@ func (h *Handler) handleUIEraseAttachment(w http.ResponseWriter, r *http.Request
 	var body eraseBody
 	actor, th, attID, rawReason, ok := h.parseUIEraseRequest(w, r, "attachment_id", &body, func() string { return body.Reason })
 	if !ok {
+		return
+	}
+	if !h.requireDocumentEditor(w, r, actor, th.ID) {
 		return
 	}
 	var removeBlob func(context.Context, string) error

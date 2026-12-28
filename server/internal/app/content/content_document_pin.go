@@ -18,7 +18,7 @@ func (s *Service) SetDocumentPin(ctx context.Context, actor domain.Actor, thread
 	if err != nil {
 		return DocumentPin{}, err
 	}
-	if err := s.CanEditDeck(ctx, actor, doc.CreatedBy); err != nil {
+	if err := s.CanEditDeck(ctx, actor, threadID, doc.CreatedBy); err != nil {
 		return DocumentPin{}, err
 	}
 	out := DocumentPin{Document: doc}

@@ -106,6 +106,10 @@ func (a uiContentAdapter) IsDeckVisibleInThread(ctx context.Context, userID, doc
 	return a.svc.IsDeckVisibleInThread(ctx, userID, documentID, threadID)
 }
 
+func (a uiContentAdapter) RequireDocumentEditor(ctx context.Context, actor domain.Actor, threadID int64) error {
+	return a.svc.RequireDocumentEditor(ctx, actor, threadID)
+}
+
 func (a uiContentAdapter) RecordUIDeckVisit(ctx context.Context, userID, documentID int64, hasNews bool, round *int, now time.Time) (bool, error) {
 	return a.svc.RecordUIDeckVisit(ctx, userID, documentID, hasNews, round, now)
 }

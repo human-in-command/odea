@@ -235,7 +235,7 @@ func (s *Service) replaceDocumentCurrent(ctx context.Context, actor domain.Actor
 		if err := s.checkDeckEditableInThreadTx(ctx, actor, threadID, *cur.DeckID, in.Pinned != nil); err != nil {
 			return domain.Document{}, err
 		}
-	} else if err := s.CanEditDeck(ctx, actor, cur.CreatedBy); err != nil {
+	} else if err := s.CanEditDeck(ctx, actor, threadID, cur.CreatedBy); err != nil {
 		return domain.Document{}, err
 	}
 	if cur.ArchivedAt != nil {

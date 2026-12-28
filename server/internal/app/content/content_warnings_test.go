@@ -39,7 +39,8 @@ func (r *warningsStubRepo) EnsureHumanAgent(_ context.Context, _ int64, _ string
 }
 
 func (r *warningsStubRepo) GetThreadSummary(_ context.Context, threadID int64) (domain.ThreadSummary, error) {
-	return domain.ThreadSummary{ID: threadID, Subject: "Test"}, nil
+	owner := int64(1)
+	return domain.ThreadSummary{ID: threadID, Subject: "Test", OwnerUserID: &owner}, nil
 }
 
 func (r *warningsStubRepo) GetAgentName(_ context.Context, _ int64) (string, error) {

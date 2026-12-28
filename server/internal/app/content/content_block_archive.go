@@ -18,7 +18,7 @@ func (s *Service) ToggleBlockArchive(ctx context.Context, actor domain.Actor, th
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		lock, lockErr := s.stores.BlockArchives.LockArchivedBlockDeck(txCtx, threadID, blockID)
 		var err error
-		deckID, err = s.lockedBlockDeckEditable(txCtx, actor, lock, lockErr, blockNotFound())
+		deckID, err = s.lockedBlockDeckEditable(txCtx, actor, threadID, lock, lockErr, blockNotFound())
 		if err != nil {
 			return err
 		}

@@ -35,7 +35,7 @@ func (s *Service) MoveBlock(
 			}
 			return err
 		}
-		if err := s.checkLockedDeckEditableInThread(txCtx, actor, lock); err != nil {
+		if err := s.checkLockedDeckEditableInThread(txCtx, actor, threadID, lock); err != nil {
 			return err
 		}
 		if err := s.openRoundForAuthor(txCtx, actor, lock.DeckID); err != nil {
@@ -63,8 +63,8 @@ func (s *Service) MoveBlock(
 	})
 }
 
-func (s *Service) checkLockedDeckEditableInThread(ctx context.Context, actor domain.Actor, lock contentports.LockedBlockDeck) error {
-	if err := s.CanEditDeck(ctx, actor, lock.OwnerAgent); err != nil {
+func (s *Service) checkLockedDeckEditableInThread(ctx context.Context, actor domain.Actor, threadID int64, lock contentports.LockedBlockDeck) error {
+	if err := s.CanEditDeck(ctx, actor, threadID, lock.OwnerAgent); err != nil {
 		return err
 	}
 	return s.checkAttachedDeckEditableInThread(ctx, lock)

@@ -75,7 +75,7 @@ func (s *Service) deckArchivePrecheck(ctx context.Context, actor domain.Actor, t
 	} else if ref := domain.CanArchiveDeckInThread(deck.IsOrigin, deck.OriginThreadID); ref != nil {
 		return "", nil, false, ref
 	}
-	if err := s.CanEditDeck(ctx, actor, deck.OwnerAgent); err != nil {
+	if err := s.CanEditDeck(ctx, actor, threadID, deck.OwnerAgent); err != nil {
 		return "", nil, false, err
 	}
 	effectiveMode := domain.EffectiveDeckAccessMode(deck.IsOrigin, deck.AccessMode, deck.OriginHasActiveGateway)

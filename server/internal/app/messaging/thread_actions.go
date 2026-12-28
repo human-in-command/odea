@@ -39,10 +39,12 @@ func (s *Service) RenameThreadParity(
 	if err != nil {
 		return RenameThreadParityResult{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
 	}
-	canRename := actor.Kind == domain.ActorOperator ||
-		(actor.AgentID > 0 && actor.AgentID == info.CreatedBy) ||
-		(actor.AgentID > 0 && info.MandateHolder != nil && actor.AgentID == *info.MandateHolder)
-	if !canRename {
+	if actor.Kind == domain.ActorOperator {
+		if _, err := s.loadOperableThread(ctx, actor, threadID, domain.ThreadActionRename); err != nil {
+			return RenameThreadParityResult{}, err
+		}
+	} else if actor.AgentID <= 0 ||
+		(actor.AgentID != info.CreatedBy && (info.MandateHolder == nil || actor.AgentID != *info.MandateHolder)) {
 		return RenameThreadParityResult{}, domain.Forbidden(
 			apiv3.CodeNotOwner,
 			"Only the thread creator, mandate holder, or an operator can rename this thread.",

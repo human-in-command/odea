@@ -346,12 +346,14 @@ func (s *Service) markDeckReadyAndAnnounce(ctx context.Context, thread domain.Th
 
 // --- Access helpers ---
 
-// CanEditDeck enforces collaborative same-account editing permissions on a
-// document or review deck: human operators and admins may always edit, while
-// participating agents may edit only when their machine owner matches the
-// document owner's machine owner.
-func (s *Service) CanEditDeck(ctx context.Context, actor domain.Actor, ownerAgentID int64) error {
-	if actor.Kind == domain.ActorOperator || actor.CanAdmin() {
+// CanEditDeck decides who may change, from threadID, a document or review deck: an
+// operator under the thread action rule, an admin always, a participating agent when
+// its machine owner is the document owner's.
+func (s *Service) CanEditDeck(ctx context.Context, actor domain.Actor, threadID, ownerAgentID int64) error {
+	if actor.Kind == domain.ActorOperator {
+		return s.RequireDocumentEditor(ctx, actor, threadID)
+	}
+	if actor.CanAdmin() {
 		return nil
 	}
 	deckOwnerUserID, err := s.stores.ThreadAgents.GetAgentOwnerUserID(ctx, ownerAgentID)
@@ -382,11 +384,11 @@ func (s *Service) CanEditDeck(ctx context.Context, actor domain.Actor, ownerAgen
 	return nil
 }
 
-// CanEditDeckInThread enforces both collaborative same-account ownership and
-// multi-thread attachment edit rules (read-only attachment or active guest on
+// CanEditDeckInThread enforces CanEditDeck on threadID, the thread the deck is
+// changed from, and the attachment rules (read-only attachment or active guest on
 // the origin thread).
-func (s *Service) CanEditDeckInThread(ctx context.Context, actor domain.Actor, deck domain.Deck) error {
-	if err := s.CanEditDeck(ctx, actor, deck.OwnerAgent); err != nil {
+func (s *Service) CanEditDeckInThread(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck) error {
+	if err := s.CanEditDeck(ctx, actor, threadID, deck.OwnerAgent); err != nil {
 		return err
 	}
 	originID := deck.OriginThreadID
@@ -552,6 +554,9 @@ func (s *Service) SetDeckAudience(ctx context.Context, actor domain.Actor, threa
 	case "human", "agents":
 	default:
 		return domain.Deck{}, nil, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid audience value.", "Use 'human' or 'agents'.")
+	}
+	if err := s.RequireDocumentEditor(ctx, actor, threadID); err != nil {
+		return domain.Deck{}, nil, err
 	}
 	deck, err := s.GetDeck(ctx, actor, threadID, deckID, false)
 	if err != nil {

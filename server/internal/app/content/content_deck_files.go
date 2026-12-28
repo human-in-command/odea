@@ -79,7 +79,7 @@ func (s *Service) lockDeckForFile(ctx context.Context, actor domain.Actor, deckI
 		}
 		return "", 0, err
 	}
-	if err := s.checkLockedDeckEditableInThread(ctx, actor, lock); err != nil {
+	if err := s.checkLockedDeckEditableInThread(ctx, actor, threadID, lock); err != nil {
 		return "", 0, err
 	}
 	deckState, deckRound, err := s.stores.DeckFileInserts.LockDeckForFile(ctx, deckID)

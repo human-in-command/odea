@@ -14,6 +14,7 @@ type ThreadScopeRepository interface {
 	IsThreadParticipant(ctx context.Context, threadID, agentID int64) (bool, error)
 	HasSessionTeamThreadScope(ctx context.Context, threadID, teamID, agentID int64, sessionID *int64) (bool, error)
 	IsUserThreadMember(ctx context.Context, threadID, userID int64) (bool, error)
+	IsNonGuestTeamMember(ctx context.Context, teamID, userID int64) (bool, error)
 	IsAgentParticipantInAnyThread(ctx context.Context, agentID int64, threadIDs []int64) (bool, error)
 }
 

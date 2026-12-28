@@ -97,7 +97,7 @@ func (h *Handler) handleRestoreDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, ref)
 		return
 	}
-	if err := h.deps.Content.CanEditDeck(r.Context(), actor, deck.OwnerAgent); err != nil {
+	if err := h.deps.Content.CanEditDeck(r.Context(), actor, threadID, deck.OwnerAgent); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
@@ -179,7 +179,7 @@ func (h *Handler) handleDeckPinToggle(w http.ResponseWriter, r *http.Request, pi
 		httpx.WriteError(w, r, h.deps.Logger, domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first."))
 		return
 	}
-	if err := h.deps.Content.CanEditDeck(r.Context(), actor, deck.OwnerAgent); err != nil {
+	if err := h.deps.Content.CanEditDeck(r.Context(), actor, threadID, deck.OwnerAgent); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}

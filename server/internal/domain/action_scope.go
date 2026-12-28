@@ -56,6 +56,7 @@ const (
 	ThreadActionManageParticipants ThreadActionKind = "manage_participants"
 	ThreadActionTakeAnnouncement   ThreadActionKind = "take_announcement"
 	ThreadActionOpenTeamThread     ThreadActionKind = "open_team_thread"
+	ThreadActionEditDocuments      ThreadActionKind = "edit_documents"
 )
 
 // AllThreadActionKinds returns the closed list of thread actions.
@@ -69,6 +70,7 @@ func AllThreadActionKinds() []ThreadActionKind {
 		ThreadActionManageParticipants,
 		ThreadActionTakeAnnouncement,
 		ThreadActionOpenTeamThread,
+		ThreadActionEditDocuments,
 	}
 }
 
@@ -114,7 +116,8 @@ func CanPerformThreadAction(action ThreadActionKind, rel ThreadActionRelation) b
 		ThreadActionRename,
 		ThreadActionChangeGoal,
 		ThreadActionConfirmGoal,
-		ThreadActionManageParticipants:
+		ThreadActionManageParticipants,
+		ThreadActionEditDocuments:
 		if !rel.TeamThread {
 			return rel.Owner
 		}

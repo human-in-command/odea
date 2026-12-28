@@ -18,14 +18,14 @@ func blockNotFound() error {
 // lockedBlockDeckEditable turns the result of a deck attachment lock into the
 // refusal for `missing` when nothing was found, and checks the deck is
 // editable from the thread otherwise.
-func (s *Service) lockedBlockDeckEditable(ctx context.Context, actor domain.Actor, lock contentports.LockedBlockDeck, err error, missing error) (int64, error) {
+func (s *Service) lockedBlockDeckEditable(ctx context.Context, actor domain.Actor, threadID int64, lock contentports.LockedBlockDeck, err error, missing error) (int64, error) {
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return 0, missing
 		}
 		return 0, err
 	}
-	if err := s.checkLockedDeckEditableInThread(ctx, actor, lock); err != nil {
+	if err := s.checkLockedDeckEditableInThread(ctx, actor, threadID, lock); err != nil {
 		return 0, err
 	}
 	return lock.DeckID, nil

@@ -34,9 +34,6 @@ func (s *Service) SendDeckFeedback(ctx context.Context, userID int64, send DeckF
 	if initial.ArchivedAt != nil {
 		return domain.Deck{}, nil, nil, domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first.")
 	}
-	if err := s.CanEditDeck(ctx, send.Actor, initial.OwnerAgent); err != nil {
-		return domain.Deck{}, nil, nil, err
-	}
 	var (
 		deck      domain.Deck
 		messageID *int64

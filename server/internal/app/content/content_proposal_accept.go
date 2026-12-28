@@ -66,7 +66,7 @@ func (s *Service) lockProposalTarget(ctx context.Context, actor domain.Actor, th
 	if !readable[t.ThreadID] {
 		return contentports.ProposalAcceptTarget{}, proposalNotFound()
 	}
-	deckID, err := s.lockedBlockDeckEditable(ctx, actor, lock, nil, proposalNotFound())
+	deckID, err := s.lockedBlockDeckEditable(ctx, actor, threadID, lock, nil, proposalNotFound())
 	if err != nil {
 		return contentports.ProposalAcceptTarget{}, err
 	}

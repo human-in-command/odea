@@ -28,7 +28,7 @@ func (s *Service) AddDeckSection(
 			}
 			return err
 		}
-		if err := s.checkLockedDeckEditableInThread(txCtx, actor, lock); err != nil {
+		if err := s.checkLockedDeckEditableInThread(txCtx, actor, threadID, lock); err != nil {
 			return err
 		}
 		pos, err := s.computeDeckInsertPosition(txCtx, deck.ID, after)

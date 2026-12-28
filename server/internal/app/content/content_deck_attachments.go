@@ -148,6 +148,11 @@ func (s *Service) AttachDeckInTx(txCtx context.Context, actor domain.Actor, targ
 	}); ref != nil {
 		return AttachDeckResult{}, ref
 	}
+	for _, threadID := range []int64{info.OriginThread.ID, targetThreadID} {
+		if err := s.RequireDocumentEditor(txCtx, actor, threadID); err != nil {
+			return AttachDeckResult{}, err
+		}
+	}
 
 	effectiveAudience := info.Audience
 	if effectiveAudience == "" {
@@ -457,6 +462,9 @@ func (s *Service) detachDeckInTx(ctx context.Context, actor domain.Actor, target
 		ActorIsOriginCreator: isOriginCreator,
 	}); ref != nil {
 		return DetachDeckResult{}, ref
+	}
+	if err := s.RequireDocumentEditor(ctx, actor, targetThreadID); err != nil {
+		return DetachDeckResult{}, err
 	}
 	removed, err := s.stores.DeckThreadWrites.DetachDeckFromThread(ctx, deckID, targetThreadID)
 	if err != nil {

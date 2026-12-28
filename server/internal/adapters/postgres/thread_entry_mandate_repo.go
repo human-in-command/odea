@@ -46,7 +46,15 @@ func (r *MessagingRepo) GetThreadEntryMeta(ctx context.Context, threadID int64) 
 
 // IsNonGuestTeamMember reports whether userID belongs to teamID with a non-guest role.
 func (r *MessagingRepo) IsNonGuestTeamMember(ctx context.Context, teamID, userID int64) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	return isNonGuestTeamMember(ctx, QuerierFromContext(ctx, r.pool), teamID, userID)
+}
+
+// IsNonGuestTeamMember reports whether userID belongs to teamID with a non-guest role.
+func (r *ContentRepo) IsNonGuestTeamMember(ctx context.Context, teamID, userID int64) (bool, error) {
+	return isNonGuestTeamMember(ctx, QuerierFromContext(ctx, r.pool), teamID, userID)
+}
+
+func isNonGuestTeamMember(ctx context.Context, q Querier, teamID, userID int64) (bool, error) {
 	var isMember bool
 	err := q.QueryRow(ctx, `
 		SELECT EXISTS(

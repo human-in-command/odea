@@ -46,8 +46,8 @@ func TestCanPerformThreadActionMatrix(t *testing.T) {
 	t.Parallel()
 
 	allActions := AllThreadActionKinds()
-	if len(allActions) != 8 {
-		t.Fatalf("AllThreadActionKinds len = %d, want 8", len(allActions))
+	if len(allActions) != 9 {
+		t.Fatalf("AllThreadActionKinds len = %d, want 9", len(allActions))
 	}
 
 	cases := []struct {
@@ -70,6 +70,7 @@ func TestCanPerformThreadActionMatrix(t *testing.T) {
 				ThreadActionChangeGoal:         true,
 				ThreadActionConfirmGoal:        true,
 				ThreadActionManageParticipants: true,
+				ThreadActionEditDocuments:      true,
 				ThreadActionTakeAnnouncement:   false,
 				ThreadActionOpenTeamThread:     false,
 			},
@@ -84,6 +85,7 @@ func TestCanPerformThreadActionMatrix(t *testing.T) {
 				ThreadActionChangeGoal:         true,
 				ThreadActionConfirmGoal:        true,
 				ThreadActionManageParticipants: true,
+				ThreadActionEditDocuments:      true,
 				ThreadActionTakeAnnouncement:   true,
 				ThreadActionOpenTeamThread:     true,
 			},
@@ -106,6 +108,7 @@ func TestCanPerformThreadActionMatrix(t *testing.T) {
 				ThreadActionChangeGoal:         true,
 				ThreadActionConfirmGoal:        true,
 				ThreadActionManageParticipants: true,
+				ThreadActionEditDocuments:      true,
 				ThreadActionTakeAnnouncement:   true,
 				ThreadActionOpenTeamThread:     true,
 			},

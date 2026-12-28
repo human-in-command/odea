@@ -36,7 +36,7 @@ func (h *Handler) loadDeckForFileDeposit(ctx context.Context, actor domain.Actor
 	if deck.ArchivedAt != nil {
 		return domain.ThreadSummary{}, domain.Deck{}, domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first.")
 	}
-	if err := h.deps.Content.CanEditDeckInThread(ctx, actor, deck); err != nil {
+	if err := h.deps.Content.CanEditDeckInThread(ctx, actor, threadID, deck); err != nil {
 		return domain.ThreadSummary{}, domain.Deck{}, err
 	}
 	return th, deck, nil

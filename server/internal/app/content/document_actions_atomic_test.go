@@ -41,7 +41,8 @@ type memberThreads struct {
 }
 
 func (memberThreads) GetThreadSummary(_ context.Context, id int64) (domain.ThreadSummary, error) {
-	return domain.ThreadSummary{ID: id, State: domain.ThreadStateOpen}, nil
+	owner := int64(1)
+	return domain.ThreadSummary{ID: id, State: domain.ThreadStateOpen, OwnerUserID: &owner}, nil
 }
 
 func (memberThreads) IsUserThreadMember(context.Context, int64, int64) (bool, error) {

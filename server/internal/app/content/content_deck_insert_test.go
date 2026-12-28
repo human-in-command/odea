@@ -138,7 +138,7 @@ func TestAddDeckSection(t *testing.T) {
 		insertedSectionID: 88,
 	}
 	tx := &deckInsertStubTx{}
-	svc := NewService(tx, Stores{DeckSectionInserts: repo}, nil, clk, domain.SecretKeyRing{})
+	svc := NewService(tx, Stores{Threads: personalThreads{ownerUserID: 1}, DeckSectionInserts: repo}, nil, clk, domain.SecretKeyRing{})
 
 	after := int64(3)
 	id, err := svc.AddDeckSection(
@@ -180,6 +180,7 @@ func TestDepositDeckFileAdvancesReviewedRoundAndGroupsMessage(t *testing.T) {
 	}
 	tx := &deckInsertStubTx{}
 	svc := NewService(tx, Stores{
+		Threads:            personalThreads{ownerUserID: 1},
 		DeckSectionInserts: repo,
 		DeckFileInserts:    repo,
 		DeckLifecycle:      fileLifecycleStub{repo: repo},
@@ -209,6 +210,7 @@ func TestDepositDeckFileAdvancesReviewedRoundAndGroupsMessage(t *testing.T) {
 	repo.deckState = string(domain.DeckStateReviewed)
 	repo.lastMsgFound = false
 	res2, err := NewService(tx, Stores{
+		Threads:            personalThreads{ownerUserID: 1},
 		DeckSectionInserts: repo,
 		DeckFileInserts:    repo,
 		DeckLifecycle:      fileLifecycleStub{repo: repo},

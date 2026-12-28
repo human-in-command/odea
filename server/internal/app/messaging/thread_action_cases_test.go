@@ -73,6 +73,7 @@ func newStandingCase(who standing) (*Service, *standingRepo) {
 	}
 	if who.notCreator {
 		repo.thread.CreatedBy = 99
+		repo.renameInfo.CreatedBy = 99
 	}
 	repo.participates = who.refusesNothingToParticipant()
 	repo.accessInfo = messagingports.ThreadAccessInfo{Scope: repo.thread.Scope, Access: repo.thread.Access, State: repo.thread.State, CreatedBy: repo.thread.CreatedBy}
@@ -151,7 +152,7 @@ func runThreadGestures(t *testing.T, cases []standing, gestures []threadGesture)
 				if got := refusalCode(gesture.run(svc, who)); got != want {
 					t.Fatalf("refusal = %q, want %q", got, want)
 				}
-				if want != "" && (repo.signal != "" || repo.note != nil || repo.dismissedBy != 0 || repo.openedToTeam) {
+				if want != "" && (repo.signal != "" || repo.note != nil || repo.dismissedBy != 0 || repo.openedToTeam || repo.renamedTo != "") {
 					t.Fatalf("a refused gesture wrote: signal %q, dismissed by %d, opened %t", repo.signal, repo.dismissedBy, repo.openedToTeam)
 				}
 			})
@@ -198,6 +199,11 @@ func TestThreadGesturesFromPublicRoutes(t *testing.T) {
 				return err
 			}
 			_, err := svc.InviteParticipant(ctx, who.actor, InviteParticipantInput{ThreadID: caseThread, AgentRef: "b@m", Reason: "help"})
+			return err
+		}},
+		{name: "rename", want: settingOf, run: func(svc *Service, who standing) error {
+			summary := domain.ThreadSummary{ID: caseThread, Subject: "Work", State: domain.ThreadStateOpen}
+			_, err := svc.RenameThreadParity(ctx, who.actor, summary, caseThread, "Plan")
 			return err
 		}},
 		{name: "access", want: settingOf, run: func(svc *Service, who standing) error {

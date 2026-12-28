@@ -41,7 +41,7 @@ func TestArchiveAttachment(t *testing.T) {
 
 	t.Run("not found maps to code attachment missing", func(t *testing.T) {
 		t.Parallel()
-		svc := NewService(nil, Stores{AttachmentArchive: &attachmentArchiveStubRepo{getErr: domain.ErrNotFound}}, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(nil, Stores{Threads: personalThreads{ownerUserID: 1}, AttachmentArchive: &attachmentArchiveStubRepo{getErr: domain.ErrNotFound}}, nil, clk, domain.SecretKeyRing{})
 		_, err := svc.ArchiveAttachment(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 10, 20, 5, "operator", true)
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Status != 404 {
@@ -52,7 +52,7 @@ func TestArchiveAttachment(t *testing.T) {
 	t.Run("session non-uploader is forbidden", func(t *testing.T) {
 		t.Parallel()
 		repo := &attachmentArchiveStubRepo{target: contentports.AttachmentArchiveTarget{Name: "a.txt", CreatedBy: 99}}
-		svc := NewService(nil, Stores{AttachmentArchive: repo}, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(nil, Stores{Threads: personalThreads{ownerUserID: 1}, AttachmentArchive: repo}, nil, clk, domain.SecretKeyRing{})
 		_, err := svc.ArchiveAttachment(context.Background(), domain.Actor{Kind: domain.ActorSession, AgentID: 5}, 10, 20, 5, "bot", true)
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Status != 403 {
@@ -70,7 +70,7 @@ func TestArchiveAttachment(t *testing.T) {
 		repo := &attachmentArchiveStubRepo{
 			target: contentports.AttachmentArchiveTarget{Name: "a.txt", CreatedBy: 5, ArchivedAt: &prevAt, ArchivedBy: &prevBy},
 		}
-		svc := NewService(nil, Stores{AttachmentArchive: repo}, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(nil, Stores{Threads: personalThreads{ownerUserID: 1}, AttachmentArchive: repo}, nil, clk, domain.SecretKeyRing{})
 		res, err := svc.ArchiveAttachment(context.Background(), domain.Actor{Kind: domain.ActorSession, AgentID: 5}, 10, 20, 5, "alice", true)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -83,7 +83,7 @@ func TestArchiveAttachment(t *testing.T) {
 	t.Run("archive and restore update markers", func(t *testing.T) {
 		t.Parallel()
 		repo := &attachmentArchiveStubRepo{target: contentports.AttachmentArchiveTarget{Name: "a.txt", CreatedBy: 5}}
-		svc := NewService(nil, Stores{AttachmentArchive: repo}, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(nil, Stores{Threads: personalThreads{ownerUserID: 1}, AttachmentArchive: repo}, nil, clk, domain.SecretKeyRing{})
 		res, err := svc.ArchiveAttachment(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 10, 20, 7, "operator", true)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)

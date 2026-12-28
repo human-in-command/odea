@@ -52,7 +52,7 @@ func (s *Service) CorrectBlock(ctx context.Context, actor domain.Actor, in Corre
 	var propID int64
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		lock, lockErr := s.stores.BlockCorrections.LockCorrectionBlockDeck(txCtx, in.ThreadID, in.BlockID)
-		deckID, err := s.lockedBlockDeckEditable(txCtx, actor, lock, lockErr, blockNotFound())
+		deckID, err := s.lockedBlockDeckEditable(txCtx, actor, in.ThreadID, lock, lockErr, blockNotFound())
 		if err != nil {
 			return err
 		}

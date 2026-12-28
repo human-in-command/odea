@@ -28,7 +28,8 @@ type audienceTestRepo struct {
 }
 
 func (r *audienceTestRepo) GetThreadSummary(_ context.Context, id int64) (domain.ThreadSummary, error) {
-	return domain.ThreadSummary{ID: id, State: domain.ThreadStateOpen, Subject: "Review"}, nil
+	owner := int64(1)
+	return domain.ThreadSummary{ID: id, State: domain.ThreadStateOpen, Subject: "Review", OwnerUserID: &owner}, nil
 }
 
 func (r *audienceTestRepo) IsUserThreadMember(context.Context, int64, int64) (bool, error) {
@@ -159,7 +160,8 @@ type archiveOrExitRepo struct {
 }
 
 func (r *archiveOrExitRepo) GetThreadSummary(_ context.Context, id int64) (domain.ThreadSummary, error) {
-	return domain.ThreadSummary{ID: id, State: domain.ThreadStateOpen, Subject: "Review"}, nil
+	owner := int64(1)
+	return domain.ThreadSummary{ID: id, State: domain.ThreadStateOpen, Subject: "Review", OwnerUserID: &owner}, nil
 }
 
 func (r *archiveOrExitRepo) IsUserThreadMember(context.Context, int64, int64) (bool, error) {
@@ -516,7 +518,8 @@ type blockWakeStubRepo struct {
 }
 
 func (r *blockWakeStubRepo) GetThreadSummary(_ context.Context, id int64) (domain.ThreadSummary, error) {
-	return domain.ThreadSummary{ID: id, State: domain.ThreadStateOpen, Subject: "Review"}, nil
+	owner := int64(1)
+	return domain.ThreadSummary{ID: id, State: domain.ThreadStateOpen, Subject: "Review", OwnerUserID: &owner}, nil
 }
 
 func (r *blockWakeStubRepo) IsUserThreadMember(context.Context, int64, int64) (bool, error) {
