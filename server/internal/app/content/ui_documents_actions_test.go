@@ -73,7 +73,7 @@ func (r *uiDocsTestRepo) UpdateDeckReadFiled(_ context.Context, _, _ int64, _ ti
 	return r.updateFiled
 }
 
-func (r *uiDocsTestRepo) MarkHumanDeckReviewed(_ context.Context, userID, deckID int64, _ bool, _ time.Time) error {
+func (r *uiDocsTestRepo) MarkHumanDeckReviewed(_ context.Context, userID, deckID int64, _ string, _ *int, _ time.Time) error {
 	r.reviewedBy = append(r.reviewedBy, userID)
 	r.reviewedIDs = append(r.reviewedIDs, deckID)
 	return r.markRevErr
@@ -112,6 +112,7 @@ func newUIDocsActionsTestService(repo *uiDocsTestRepo) *Service {
 		UIDocActions:   repo,
 		UIDocVisits:    repo,
 		ThreadMessages: repo,
+		DeckLifecycle:  reviewVersionStub{state: domain.DeckStateDraft, round: 1},
 	}, nil, nil, domain.SecretKeyRing{})
 }
 

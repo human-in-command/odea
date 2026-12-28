@@ -53,7 +53,7 @@ const notSilentSystemMessageSQL = `
 var undeliveredMessagesSQL = `
 		SELECT m.id, m.thread_id, th.subject, m.kind, m.content, m.created_at,
 		       COALESCE(aa.id, 0),
-		       COALESCE(CASE WHEN aa.agent_type = 'human' THEN aa.name || '@odea' ELSE aa.name || '@' || am.name END, ''),
+		       COALESCE(am.name, ''),
 		       COALESCE(aa.name, ''),
 		       COALESCE(aa.agent_type, ''),
 		       COALESCE(aa.repo, ''),
@@ -110,7 +110,7 @@ var undeliveredBreadcrumbsSQL = `
 		SELECT b.id, COALESCE(b.thread_id, 0), COALESCE(th.subject, ''),
 		       b.kind, b.line, b.created_at,
 		       COALESCE(fa.id, 0),
-		       COALESCE(CASE WHEN fa.agent_type = 'human' THEN fa.name || '@odea' ELSE fa.name || '@' || fm.name END, ''),
+		       COALESCE(fm.name, ''),
 		       COALESCE(fa.name, ''),
 		       COALESCE(fa.agent_type, ''),
 		       COALESCE(fa.repo, ''),
@@ -213,13 +213,14 @@ func fetchUndeliveredMessages(
 
 func scanUndeliveredMessage(rows interface{ Scan(dest ...any) error }) (domain.DeliveryItem, deliverySystemMeta, error) {
 	var (
-		it   domain.DeliveryItem
-		meta deliverySystemMeta
+		it      domain.DeliveryItem
+		meta    deliverySystemMeta
+		machine string
 	)
 	it.Kind = "message"
 	if err := rows.Scan(
 		&it.MessageID, &it.ThreadID, &it.ThreadSubject, &it.MessageKind,
-		&it.Content, &it.CreatedAt, &it.AuthorAgentID, &it.AuthorHandle, &it.AuthorName,
+		&it.Content, &it.CreatedAt, &it.AuthorAgentID, &machine, &it.AuthorName,
 		&it.AuthorType, &it.AuthorRepo, &it.AuthorRole, &it.AuthorCode,
 		&it.AuthorOwnerUserID, &it.AuthorOwnerName, &it.RequestForMe,
 		&meta.causedByAgent, &meta.event, &meta.eventData,
@@ -227,6 +228,7 @@ func scanUndeliveredMessage(rows interface{ Scan(dest ...any) error }) (domain.D
 	); err != nil {
 		return domain.DeliveryItem{}, deliverySystemMeta{}, err
 	}
+	it.AuthorHandle = domain.FormatAgentHandle(it.AuthorName, machine, it.AuthorType == domain.AgentTypeHuman)
 	it.IsRequest = it.MessageKind == domain.MessageKindRequest
 	return it, meta, nil
 }
@@ -245,17 +247,21 @@ func fetchUndeliveredBreadcrumbs(
 
 	bcItems := make([]domain.DeliveryItem, 0)
 	for bcRows.Next() {
-		var it domain.DeliveryItem
+		var (
+			it      domain.DeliveryItem
+			machine string
+		)
 		it.Kind = "breadcrumb"
 		if err := bcRows.Scan(
 			&it.BreadcrumbID, &it.ThreadID, &it.ThreadSubject,
 			&it.BreadcrumbKind, &it.Content, &it.CreatedAt,
-			&it.AuthorAgentID, &it.AuthorHandle, &it.AuthorName, &it.AuthorType, &it.AuthorRepo,
+			&it.AuthorAgentID, &machine, &it.AuthorName, &it.AuthorType, &it.AuthorRepo,
 			&it.AuthorOwnerUserID, &it.AuthorOwnerName,
 		); err != nil {
 			bcRows.Close()
 			return nil, fmt.Errorf("scan undelivered breadcrumb: %w", err)
 		}
+		it.AuthorHandle = domain.FormatAgentHandle(it.AuthorName, machine, it.AuthorType == domain.AgentTypeHuman)
 		bcItems = append(bcItems, it)
 	}
 	bcRows.Close()
@@ -497,7 +503,7 @@ func (r *OrchestrationRepo) fetchAnnouncementItems(
 	rows, err := q.Query(ctx, `
 		SELECT m.id, m.thread_id, th.subject, m.kind, m.content, m.created_at,
 		       COALESCE(aa.id, 0),
-		       COALESCE(CASE WHEN aa.agent_type = 'human' THEN aa.name || '@odea' ELSE aa.name || '@' || am.name END, ''),
+		       COALESCE(am.name, ''),
 		       COALESCE(aa.name, ''),
 		       COALESCE(aa.agent_type, ''),
 		       COALESCE(aa.repo, ''),
@@ -520,16 +526,20 @@ func (r *OrchestrationRepo) fetchAnnouncementItems(
 	defer rows.Close()
 	var out []domain.DeliveryItem
 	for rows.Next() {
-		var it domain.DeliveryItem
+		var (
+			it      domain.DeliveryItem
+			machine string
+		)
 		it.Kind = "message"
 		if err := rows.Scan(
 			&it.MessageID, &it.ThreadID, &it.ThreadSubject, &it.MessageKind,
-			&it.Content, &it.CreatedAt, &it.AuthorAgentID, &it.AuthorHandle, &it.AuthorName,
+			&it.Content, &it.CreatedAt, &it.AuthorAgentID, &machine, &it.AuthorName,
 			&it.AuthorType, &it.AuthorRepo, &it.AuthorRole, &it.AuthorCode,
 			&it.AuthorOwnerUserID, &it.AuthorOwnerName,
 		); err != nil {
 			return nil, fmt.Errorf("scan announcement: %w", err)
 		}
+		it.AuthorHandle = domain.FormatAgentHandle(it.AuthorName, machine, it.AuthorType == domain.AgentTypeHuman)
 		it.IsRequest = true
 		it.RequestForMe = true
 		out = append(out, it)

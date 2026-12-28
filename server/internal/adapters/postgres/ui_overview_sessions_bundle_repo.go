@@ -20,7 +20,6 @@ type bundleSessionJSONRow struct {
 	OwnerDisplayName string           `json:"owner_display_name"`
 	Code             string           `json:"code"`
 	Role             string           `json:"role"`
-	Handle           string           `json:"handle"`
 	AgentName        string           `json:"agent_name"`
 	Repo             string           `json:"repo"`
 	AgentType        string           `json:"agent_type"`
@@ -181,7 +180,8 @@ func decodeBundleSessions(raw []byte, cache *reqcache.SessionExtras) ([]uiports.
 		}
 		sr := uiports.UIOverviewSessionRow{
 			ID: r.ID, AgentID: r.AgentID, MachineID: r.MachineID, OwnerUserID: r.OwnerUserID,
-			OwnerDisplayName: r.OwnerDisplayName, Code: r.Code, Role: r.Role, Handle: r.Handle,
+			OwnerDisplayName: r.OwnerDisplayName, Code: r.Code, Role: r.Role,
+			Handle:    domain.FormatAgentHandle(r.AgentName, r.Machine, r.AgentType == domain.AgentTypeHuman),
 			AgentName: r.AgentName, Repo: r.Repo, AgentType: r.AgentType,
 			StartedAt: r.StartedAt, EndedAt: r.EndedAt, LastSeenAt: r.LastSeenAt,
 			WakeMode: domain.WakeMode(r.WakeMode), Model: r.Model, Reasoning: r.Reasoning,

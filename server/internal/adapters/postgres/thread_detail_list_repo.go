@@ -64,14 +64,11 @@ func (r *MessagingRepo) ListRepoColors(ctx context.Context, userID int64) ([]mes
 func (r *MessagingRepo) ListThreadGuestsRaw(ctx context.Context, threadID int64) ([]messagingports.ThreadGuestRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT name,
-			       CASE
-			         WHEN revoked_at IS NOT NULL THEN 'revoked'
-			         WHEN expires_at <= now() THEN 'expired'
-			         WHEN activated_at IS NOT NULL THEN 'active'
-			         ELSE 'to_activate'
-			       END,
+			       revoked_at IS NOT NULL,
+			       expires_at <= now(),
+			       activated_at IS NOT NULL,
 			       expires_at, activated_at, last_seen_at, previous_call_at,
-			       CASE WHEN include_history THEN 'tout' ELSE 'depuis' END,
+			       include_history,
 			       COALESCE(read_up_to, 0),
 			       COALESCE(permissions, 'read_write')
 			FROM gateways
@@ -85,10 +82,16 @@ func (r *MessagingRepo) ListThreadGuestsRaw(ctx context.Context, threadID int64)
 
 	var out []messagingports.ThreadGuestRaw
 	for rows.Next() {
-		var row messagingports.ThreadGuestRaw
-		if err := rows.Scan(&row.Name, &row.State, &row.ExpiresAt, &row.ActivatedAt, &row.SeenAt, &row.PrevCallAt, &row.Hist, &row.ReadUpto, &row.Perms); err != nil {
+		var (
+			row                         messagingports.ThreadGuestRaw
+			revoked, expired, activated bool
+			includeHistory              bool
+		)
+		if err := rows.Scan(&row.Name, &revoked, &expired, &activated, &row.ExpiresAt, &row.ActivatedAt, &row.SeenAt, &row.PrevCallAt, &includeHistory, &row.ReadUpto, &row.Perms); err != nil {
 			continue
 		}
+		row.State = string(domain.GatewayStateOf(revoked, expired, activated))
+		row.Hist = domain.GatewayHistoryWord(includeHistory)
 		out = append(out, row)
 	}
 	return out, nil
@@ -245,12 +248,8 @@ func (r *MessagingRepo) ListThreadLastMessagesRaw(ctx context.Context, threadIDs
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT t.tid, m.id, m.kind, m.author_agent,
 		       COALESCE(a.agent_type, ''), COALESCE(a.user_id, mach.owner_user_id, 0),
-		       CASE
-		         WHEN a.id IS NULL THEN NULL
-		         WHEN a.agent_type = 'human' THEN a.name || '@odea'
-		         WHEN $2::bigint > 0 AND COALESCE(a.user_id, mach.owner_user_id) IS NOT NULL AND COALESCE(a.user_id, mach.owner_user_id) <> $2 THEN a.name
-		         ELSE a.name || '@' || mach.name
-		       END
+		       COALESCE(a.name, ''), COALESCE(mach.name, ''),
+		       COALESCE($2::bigint > 0 AND COALESCE(a.user_id, mach.owner_user_id) IS NOT NULL AND COALESCE(a.user_id, mach.owner_user_id) <> $2, FALSE)
 		FROM unnest($1::bigint[]) AS t(tid)
 		JOIN LATERAL (
 		    SELECT id, kind, author_agent
@@ -276,10 +275,15 @@ func (r *MessagingRepo) ListThreadLastMessagesRaw(ctx context.Context, threadIDs
 
 	var out []messagingports.ThreadLastMessageRaw
 	for rows.Next() {
-		var row messagingports.ThreadLastMessageRaw
-		if err := rows.Scan(&row.ThreadID, &row.MessageID, &row.Kind, &row.AgentID, &row.AgentType, &row.OwnerID, &row.Author); err != nil {
+		var (
+			row           messagingports.ThreadLastMessageRaw
+			name, machine string
+			hidden        bool
+		)
+		if err := rows.Scan(&row.ThreadID, &row.MessageID, &row.Kind, &row.AgentID, &row.AgentType, &row.OwnerID, &name, &machine, &hidden); err != nil {
 			continue
 		}
+		row.Author = lastMessageAuthor(row.AgentID, name, row.AgentType, machine, hidden)
 		out = append(out, row)
 	}
 	return out, nil
@@ -346,7 +350,8 @@ const threadListBundleSQL = `
 	       NULL::bigint AS opt_id,
 	       '' AS s1,
 	       '' AS s2,
-	       NULL::text AS opt_s
+	       NULL::text AS opt_s,
+	       NULL::text AS opt_m
 	FROM (
 		SELECT id
 		FROM agents
@@ -356,20 +361,20 @@ const threadListBundleSQL = `
 	) ha
 	UNION ALL
 	SELECT 'pin'::text, thread_id, 0::bigint, 0::bigint, 0, pinned_at, FALSE, NULL::bigint,
-	       kind, '', note
+	       kind, '', note, NULL::text
 	FROM thread_pins
 	WHERE $1::bigint > 0 AND user_id = $1 AND thread_id = ANY($2::bigint[])
 	UNION ALL
 	SELECT 'msg_count'::text, thread_id,
 	       CASE WHEN author_agent IS NOT NULL AND kind != 'system' THEN author_agent ELSE 0 END,
 	       0::bigint, COUNT(*)::int, NULL::timestamptz, FALSE, NULL::bigint,
-	       '', '', NULL::text
+	       '', '', NULL::text, NULL::text
 	FROM messages
 	WHERE thread_id = ANY($2::bigint[]) AND deleted_at IS NULL AND archived_at IS NULL
 	GROUP BY 1, 2, 3
 	UNION ALL
 	SELECT 'open_req'::text, m.thread_id, 0::bigint, 0::bigint, COUNT(DISTINCT m.id)::int,
-	       NULL::timestamptz, FALSE, NULL::bigint, '', '', NULL::text
+	       NULL::timestamptz, FALSE, NULL::bigint, '', '', NULL::text, NULL::text
 	FROM messages m
 	JOIN request_statuses rs ON rs.message_id = m.id
 	WHERE m.thread_id = ANY($2::bigint[])
@@ -381,14 +386,11 @@ const threadListBundleSQL = `
 	GROUP BY m.thread_id
 	UNION ALL
 	SELECT 'last_msg'::text, t.tid, m.id, COALESCE(a.user_id, mach.owner_user_id, 0),
-	       0, NULL::timestamptz, FALSE, m.author_agent,
+	       0, NULL::timestamptz,
+	       COALESCE($1::bigint > 0 AND COALESCE(a.user_id, mach.owner_user_id) IS NOT NULL AND COALESCE(a.user_id, mach.owner_user_id) <> $1, FALSE),
+	       m.author_agent,
 	       m.kind, COALESCE(a.agent_type, ''),
-	       CASE
-	         WHEN a.id IS NULL THEN NULL
-	         WHEN a.agent_type = 'human' THEN a.name || '@odea'
-	         WHEN $1::bigint > 0 AND COALESCE(a.user_id, mach.owner_user_id) IS NOT NULL AND COALESCE(a.user_id, mach.owner_user_id) <> $1 THEN a.name
-	         ELSE a.name || '@' || mach.name
-	       END
+	       COALESCE(a.name, ''), COALESCE(mach.name, '')
 	FROM unnest($2::bigint[]) AS t(tid)
 	JOIN LATERAL (
 		SELECT id, kind, author_agent
@@ -408,7 +410,7 @@ const threadListBundleSQL = `
 	LEFT JOIN machines mach ON mach.id = a.machine_id
 	UNION ALL
 	SELECT 'goal_count'::text, g.tid, 0::bigint, 0::bigint, COUNT(m.id)::int,
-	       NULL::timestamptz, FALSE, NULL::bigint, '', '', NULL::text
+	       NULL::timestamptz, FALSE, NULL::bigint, '', '', NULL::text, NULL::text
 	FROM unnest($3::bigint[], $4::timestamptz[]) AS g(tid, since_at)
 	LEFT JOIN messages m
 	  ON m.thread_id = g.tid
@@ -419,7 +421,7 @@ const threadListBundleSQL = `
 	GROUP BY g.tid
 	UNION ALL
 	SELECT 'next_wakeup'::text, thread_id, 0::bigint, 0::bigint, 0,
-	       next_fire_at, recurring, NULL::bigint, body, '', NULL::text
+	       next_fire_at, recurring, NULL::bigint, body, '', NULL::text, NULL::text
 	FROM (
 		SELECT DISTINCT ON (thread_id) thread_id, next_fire_at, body,
 		       (interval_seconds IS NOT NULL OR days IS NOT NULL) AS recurring
@@ -465,9 +467,9 @@ func scanThreadListBundleRow(rows pgx.Rows, out *messagingports.ThreadListBundle
 		boolVal       bool
 		optID         *int64
 		s1, s2        string
-		optS          *string
+		optS, optM    *string
 	)
-	if err := rows.Scan(&kind, &threadID, &id1, &id2, &intVal, &tsVal, &boolVal, &optID, &s1, &s2, &optS); err != nil {
+	if err := rows.Scan(&kind, &threadID, &id1, &id2, &intVal, &tsVal, &boolVal, &optID, &s1, &s2, &optS, &optM); err != nil {
 		return
 	}
 	switch kind {
@@ -483,7 +485,8 @@ func scanThreadListBundleRow(rows pgx.Rows, out *messagingports.ThreadListBundle
 		out.OpenRequestCounts = append(out.OpenRequestCounts, messagingports.ThreadCountRow{ThreadID: threadID, Count: intVal})
 	case "last_msg":
 		out.LastMessages = append(out.LastMessages, messagingports.ThreadLastMessageRaw{
-			ThreadID: threadID, MessageID: id1, Kind: s1, AgentID: optID, AgentType: s2, OwnerID: id2, Author: optS,
+			ThreadID: threadID, MessageID: id1, Kind: s1, AgentID: optID, AgentType: s2, OwnerID: id2,
+			Author: lastMessageAuthor(optID, derefString(optS), s2, derefString(optM), boolVal),
 		})
 	case "goal_count":
 		out.GoalMessageCounts = append(out.GoalMessageCounts, messagingports.ThreadCountRow{ThreadID: threadID, Count: intVal})
@@ -508,4 +511,19 @@ func (r *MessagingRepo) ListThreadShades(ctx context.Context, userID, threadID i
 		SELECT unnest($2::bigint[])
 		UNION
 		SELECT author_session FROM messages WHERE thread_id = $3`, sessionIDs, threadID)
+}
+
+func lastMessageAuthor(agentID *int64, name, agentType, machine string, hidden bool) *string {
+	if agentID == nil {
+		return nil
+	}
+	handle := domain.FormatViewedAgentHandle(name, machine, agentType == domain.AgentTypeHuman, hidden)
+	return &handle
+}
+
+func derefString(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

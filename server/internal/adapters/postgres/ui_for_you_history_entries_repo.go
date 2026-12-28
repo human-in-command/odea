@@ -12,7 +12,7 @@ import (
 )
 
 func (r *UIRepo) ListForYouHistoryEntries(ctx context.Context, userID int64, platformAdmin bool, limit int, now time.Time) ([]uiports.UIForYouHistoryEntryRow, error) {
-	rows, err := r.q(ctx).Query(ctx, forYouHistoryEntriesQuery(), userID, platformAdmin, limit, apiv3.ActionLaunchConsentGive)
+	rows, err := r.q(ctx).Query(ctx, forYouHistoryEntriesQuery(), userID, platformAdmin, limit, apiv3.ActionLaunchConsentGive, domain.HumanAddressSuffix)
 	if err != nil {
 		return nil, fmt.Errorf("query for-you history entries: %w", err)
 	}
@@ -29,6 +29,9 @@ func (r *UIRepo) ListForYouHistoryEntries(ctx context.Context, userID int64, pla
 			actorID, actorOwnerID   int64
 			actorType, actorOwnName string
 			actorIsGuest            bool
+			rawActor                string
+			actorMachine            *string
+			actorHidden             bool
 			teamID                  *int64
 			int1, int2              *int
 			int3, int4              int
@@ -38,7 +41,7 @@ func (r *UIRepo) ListForYouHistoryEntries(ctx context.Context, userID int64, pla
 		if err := rows.Scan(
 			&kindStr, &row.ID, &row.SubState, &rawOutcome,
 			&row.Title, &row.Summary, &row.Detail,
-			&row.ActorHandle, &actorID, &actorType, &actorOwnerID, &actorOwnName, &actorIsGuest,
+			&rawActor, &actorMachine, &actorHidden, &actorID, &actorType, &actorOwnerID, &actorOwnName, &actorIsGuest,
 			&row.ActorSessionCode, &row.ActorSessionRole, &row.ActorRepo,
 			&row.DecidedBy, &row.DecidedByMe, &row.MachineID, &row.MachineName, &row.Tool,
 			&row.ThreadID, &row.ThreadSubject, &teamID, &row.SessionID,
@@ -49,6 +52,7 @@ func (r *UIRepo) ListForYouHistoryEntries(ctx context.Context, userID int64, pla
 		); err != nil {
 			return nil, fmt.Errorf("scan for-you history entry: %w", err)
 		}
+		row.ActorHandle = historyActorHandle(rawActor, actorMachine, actorType, actorIsGuest, actorHidden)
 		row.Kind = apiv3.ForYouHistoryKind(kindStr)
 		if row.Kind == apiv3.ForYouHistoryKindLaunchConsent && len(resultJSON) > 0 {
 			var res struct {
@@ -256,4 +260,11 @@ func (r *UIRepo) applyForYouPublicHistoryEntryNames(
 		it.ActorOwnerName = pn.Owner
 		it.ActorRef = ref
 	}
+}
+
+func historyActorHandle(name string, machine *string, agentType string, isGuest, hidden bool) string {
+	if machine == nil || isGuest {
+		return name
+	}
+	return domain.FormatViewedAgentHandle(name, *machine, agentType == domain.AgentTypeHuman, hidden)
 }

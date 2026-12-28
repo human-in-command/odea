@@ -29,7 +29,6 @@ func (r *ProjectsRepo) ListProjectActiveAgents(ctx context.Context, repoDisplayN
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT a.id, a.name,
-		       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END,
 		       m.name, a.agent_type,
 		       COUNT(s.id) FILTER (WHERE s.ended_at IS NULL),
 		       a.last_seen_at
@@ -49,11 +48,12 @@ func (r *ProjectsRepo) ListProjectActiveAgents(ctx context.Context, repoDisplayN
 	for rows.Next() {
 		var row projectports.ActiveAgentRow
 		if err := rows.Scan(
-			&row.AgentID, &row.Name, &row.Handle, &row.Machine,
+			&row.AgentID, &row.Name, &row.Machine,
 			&row.AgentType, &row.SessionCount, &row.LastSeenAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan project active agent: %w", err)
 		}
+		row.Handle = domain.FormatAgentHandle(row.Name, row.Machine, row.AgentType == domain.AgentTypeHuman)
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {

@@ -47,6 +47,13 @@ type welcomeRequestRaw struct {
 	startedAt     *time.Time
 }
 
+func welcomeSenderHandle(authorAgentID int64, authorType, name, machine string, hidden bool) string {
+	if authorAgentID == 0 {
+		return "Odea"
+	}
+	return domain.FormatViewedAgentHandle(name, machine, authorType == domain.AgentTypeHuman, hidden)
+}
+
 func countWelcomeRequests(ctx context.Context, q Querier, agentID, sessionID int64) (int, error) {
 	var total int
 	err := q.QueryRow(ctx, `
@@ -77,15 +84,7 @@ func loadWelcomeRequests(ctx context.Context, q Querier, agentID, sessionID int6
 		       COALESCE(a.id, 0),
 		       COALESCE(a.agent_type, ''),
 		       COALESCE(NULLIF(au.display_name, ''), au.login, ''),
-		       CASE
-		         WHEN a.id IS NULL THEN 'Odea'
-		         WHEN a.agent_type = 'human' THEN a.name || '@odea'
-		         WHEN COALESCE(a.user_id, am.owner_user_id) IS NULL
-		           OR COALESCE(va.user_id, vm.owner_user_id) IS NULL
-		           OR COALESCE(a.user_id, am.owner_user_id) = COALESCE(va.user_id, vm.owner_user_id)
-		           THEN COALESCE(a.name || '@' || am.name, a.name)
-		         ELSE a.name
-		       END AS author_handle,
+		       COALESCE(a.name, ''), COALESCE(am.name, ''),
 		       (
 		         COALESCE(a.user_id, am.owner_user_id) IS NOT NULL
 		         AND COALESCE(va.user_id, vm.owner_user_id) IS NOT NULL
@@ -125,7 +124,10 @@ func loadWelcomeRequests(ctx context.Context, q Querier, agentID, sessionID int6
 	var msgIDs []int64
 	var foreignAuthorIDs []int64
 	for rows.Next() {
-		var rr welcomeRequestRaw
+		var (
+			rr            welcomeRequestRaw
+			name, machine string
+		)
 		if err := rows.Scan(
 			&rr.item.ID,
 			&rr.item.Thread.ID,
@@ -133,7 +135,7 @@ func loadWelcomeRequests(ctx context.Context, q Querier, agentID, sessionID int6
 			&rr.authorAgentID,
 			&rr.authorType,
 			&rr.authorOwner,
-			&rr.item.From,
+			&name, &machine,
 			&rr.item.External,
 			&rr.item.CreatedAt,
 			&rr.rsID,
@@ -144,6 +146,7 @@ func loadWelcomeRequests(ctx context.Context, q Querier, agentID, sessionID int6
 		); err != nil {
 			return nil, nil, fmt.Errorf("scan welcome request: %w", err)
 		}
+		rr.item.From = welcomeSenderHandle(rr.authorAgentID, rr.authorType, name, machine, rr.item.External)
 		if rr.item.External && rr.authorAgentID > 0 && !domain.IsHumanAgentType(rr.authorType) && !domain.IsGuestAgentType(rr.authorType) {
 			foreignAuthorIDs = append(foreignAuthorIDs, rr.authorAgentID)
 		}
@@ -478,35 +481,7 @@ func loadWelcomeRepositoryDrifts(ctx context.Context, q Querier, in *domain.Welc
 func (r *SessionRepo) ListSharedExternalThreads(ctx context.Context, agentID, sessionID, ownerUserID int64, now time.Time) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT DISTINCT t.id
-		FROM thread_participants tp
-		JOIN threads t ON t.id = tp.thread_id
-		WHERE tp.agent_id = $1
-		  AND (tp.session_id IS NULL OR tp.session_id = $2)
-		  AND t.state = 'open'
-		  AND t.archived_at IS NULL
-		  AND (
-		      t.scope = 'team'
-		      OR t.team_id IS NOT NULL
-		      OR ($3::bigint > 0 AND t.owner_user_id IS NOT NULL AND t.owner_user_id <> $3)
-		      OR EXISTS (
-		          SELECT 1 FROM gateways gw
-		          WHERE gw.thread_id = t.id
-		            AND gw.revoked_at IS NULL
-		            AND gw.expires_at > $4
-		      )
-		      OR EXISTS (
-		          SELECT 1 FROM thread_participants tp2
-		          JOIN agents a2 ON a2.id = tp2.agent_id
-		          JOIN machines m2 ON m2.id = a2.machine_id
-		          WHERE tp2.thread_id = t.id
-		            AND (
-		                a2.agent_type = 'guest'
-		                OR ($3::bigint > 0 AND COALESCE(a2.user_id, m2.owner_user_id) IS NOT NULL
-		                    AND COALESCE(a2.user_id, m2.owner_user_id) <> $3)
-		            )
-		      )
-		  )
+		SELECT DISTINCT t.id `+sharedThreadRuleFromSQL+`
 		ORDER BY t.id ASC
 	`, agentID, sessionID, ownerUserID, now)
 	if err != nil {

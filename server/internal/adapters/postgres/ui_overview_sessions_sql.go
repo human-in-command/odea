@@ -109,7 +109,6 @@ func uiOverviewSessionsBodySQL(withExtras, withDelivery bool) string {
 		       COALESCE(m.owner_user_id, 0) AS owner_user_id,
 		       COALESCE(NULLIF(ou.display_name, ''), ou.login, '') AS owner_display_name,
 		       s.code AS code, COALESCE(s.role, '') AS role,
-		       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END AS handle,
 		       a.name AS agent_name,
 		       ` + uiSessionRepoSQLExpr("'aucun'") + ` AS repo, a.agent_type AS agent_type,
 		       s.started_at AS started_at, s.ended_at AS ended_at, s.last_seen_at AS last_seen_at,

@@ -371,14 +371,7 @@ func (r *MessagingRepo) ListOpenHumanQuestions(ctx context.Context, threadID int
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT DISTINCT m.id,
-		       COALESCE(
-		           CASE
-		               WHEN aa.agent_type = 'human' THEN aa.name || '@odea'
-		               WHEN am.name IS NOT NULL THEN aa.name || '@' || am.name
-		               ELSE aa.name
-		           END,
-		           'an agent'
-		       ) AS author_handle,
+		       COALESCE(aa.agent_type, ''), COALESCE(aa.name, ''), COALESCE(am.name, ''),
 		       COALESCE(m.summary, ''),
 		       COALESCE(m.content, ''),
 		       m.created_at
@@ -404,11 +397,16 @@ func (r *MessagingRepo) ListOpenHumanQuestions(ctx context.Context, threadID int
 	out := make([]domain.OpenHumanQuestion, 0)
 	for rows.Next() {
 		var (
-			item    domain.OpenHumanQuestion
-			content string
+			item                     domain.OpenHumanQuestion
+			content                  string
+			agentType, name, machine string
 		)
-		if err := rows.Scan(&item.ID, &item.AuthorHandle, &item.Summary, &content, &item.CreatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &agentType, &name, &machine, &item.Summary, &content, &item.CreatedAt); err != nil {
 			return nil, fmt.Errorf("scan open human question: %w", err)
+		}
+		item.AuthorHandle = domain.FormatAgentHandle(name, machine, agentType == domain.AgentTypeHuman)
+		if item.AuthorHandle == "" {
+			item.AuthorHandle = "an agent"
 		}
 		raw := strings.TrimSpace(item.Summary)
 		if raw == "" {
