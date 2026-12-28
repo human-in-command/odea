@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const dir = '../../../web/js/readers/';
-const L = await import(fileURLToPath(new URL(dir + 'readers-pure.js', import.meta.url)));
+const L = await import(fileURLToPath(new URL(dir + 'readers-pure.ts', import.meta.url)));
 
 let n = 0; let failures = 0;
 function cas(name, f) {

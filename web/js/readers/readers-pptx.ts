@@ -1,32 +1,19 @@
-// Never import readers.js (avoids circular imports).
+// Never import readers.ts (avoids circular imports).
 import { tp } from '../i18n/i18n-pure.js';
 import { clear, h } from '../core/core.js';
-import { extractPptxSlideModel, parsePptxPresentation, parseRelsXml } from './readers-pure.js';
-import { buildDomClean, bytesToBase64, imageMimeByName, loadJsZip } from './readers-shared.js';
+import { extractPptxSlideModel, parsePptxPresentation, parseRelsXml } from './readers-pure.ts';
+import { bytesToBase64, imageMimeByName, loadJsZip } from './readers-shared.ts';
 
-/**
- * @typedef {import('./readers-shared.js').ReaderContext} ReaderContext
- * @typedef {import('./readers-shared.js').JsZipArchive} JsZipArchive
- */
+import type { JsZipArchive, ReaderContext } from './readers-shared.ts';
 
-/**
- * @param {JsZipArchive} zip
- * @param {string} filePath
- * @returns {Promise<string>}
- */
-function readZipText(zip, filePath) {
+function readZipText(zip: JsZipArchive, filePath: string): Promise<string> {
   const f = zip.file(filePath);
   return f ? f.async('string') : Promise.resolve('');
 }
 
-/**
- * @param {JsZipArchive} zip
- * @returns {(filePath: string) => Promise<string>}
- */
-function makeMediaReader(zip) {
-  /** @type {Map<string, string>} */
-  const cacheMedia = new Map();
-  return async (filePath) => {
+function makeMediaReader(zip: JsZipArchive): (filePath: string) => Promise<string> {
+  const cacheMedia = new Map<string, string>();
+  return async (filePath: string) => {
     const cached = cacheMedia.get(filePath);
     if (cached !== undefined) return cached;
     const f = zip.file(filePath);
@@ -38,14 +25,8 @@ function makeMediaReader(zip) {
   };
 }
 
-/**
- * @param {JsZipArchive} zip
- * @param {{ slides: string[], cx: number, cy: number }} meta
- * @returns {Promise<ReturnType<typeof extractPptxSlideModel>[]>}
- */
-async function readPptxSlides(zip, meta) {
-  /** @type {ReturnType<typeof extractPptxSlideModel>[]} */
-  const diapos = [];
+async function readPptxSlides(zip: JsZipArchive, meta: { slides: string[]; cx: number; cy: number }): Promise<ReturnType<typeof extractPptxSlideModel>[]> {
+  const diapos: ReturnType<typeof extractPptxSlideModel>[] = [];
   for (const ch of meta.slides) {
     const folder = ch.split('/').slice(0, -1).join('/');
     const fileName = ch.split('/').pop();
@@ -59,14 +40,7 @@ async function readPptxSlides(zip, meta) {
   return diapos;
 }
 
-/**
- * @param {ReturnType<typeof extractPptxSlideModel>} d
- * @param {{ ratio: number }} meta
- * @param {(filePath: string) => Promise<string>} readMediaUrl
- * @param {() => boolean} isCurrent
- * @returns {Promise<HTMLElement | null>}
- */
-async function renderPptxSlideCanvas(d, meta, readMediaUrl, isCurrent) {
+async function renderPptxSlideCanvas(d: ReturnType<typeof extractPptxSlideModel>, meta: { ratio: number }, readMediaUrl: (filePath: string) => Promise<string>, isCurrent: () => boolean): Promise<HTMLElement | null> {
   const positionedAll = d.elements.length > 0 && d.elements.every((e) => !!e.cadre);
   const canvas = h('div', { class: `lct-slide-canvas${positionedAll ? '' : ' flux'}` });
   if (meta.ratio > 0.5 && meta.ratio < 3) canvas.style.aspectRatio = String(meta.ratio);
@@ -108,12 +82,7 @@ async function renderPptxSlideCanvas(d, meta, readMediaUrl, isCurrent) {
   return canvas;
 }
 
-/**
- * @param {ArrayBuffer} buffer
- * @param {ReaderContext} ctx
- * @returns {Promise<(() => void) | null>}
- */
-export async function mountPptx(buffer, ctx) {
+export async function mountPptx(buffer: ArrayBuffer, ctx: ReaderContext): Promise<(() => void) | null> {
   const { tools, body, isOpen, inline: online = false } = ctx;
   const JSZip = await loadJsZip();
   if (!isOpen()) return null;
@@ -157,7 +126,7 @@ export async function mountPptx(buffer, ctx) {
     return b;
   }) : [];
 
-  const go = async (/** @type {number} */ newItem) => {
+  const go = async (newItem: number) => {
     idx = Math.min(diapos.length - 1, Math.max(0, newItem));
     const myTurn = idx;
     lbl.textContent = `Slide ${idx + 1} / ${diapos.length}`;
@@ -178,15 +147,13 @@ export async function mountPptx(buffer, ctx) {
 
   btnPrec.addEventListener('click', () => go(idx - 1));
   nextBtn.addEventListener('click', () => go(idx + 1));
-  /** @param {KeyboardEvent} ev */
-  const onKeyboard = (ev) => {
-    const target = /** @type {Element | null} */ (ev.target);
+  const onKeyboard = (ev: KeyboardEvent) => {
+    const target = ev.target as Element | null;
     if (target && target.matches && target.matches('input, textarea')) return;
     if (ev.key === 'ArrowLeft') { ev.preventDefault(); go(idx - 1); }
     else if (ev.key === 'ArrowRight') { ev.preventDefault(); go(idx + 1); }
   };
-  /** @type {EventTarget} */
-  const keyboardTarget = online ? body : document;
+  const keyboardTarget: EventTarget = online ? body : document;
   if (online && body) body.tabIndex = 0;
   keyboardTarget.addEventListener('keydown', onKeyboard);
   await go(0);

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import * as P from '../../../web/js/people/people-pure.js';
+import * as P from '../../../web/js/people/people-pure.ts';
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
 
 function installFakeDom(fetchHandler) {
@@ -338,7 +338,7 @@ test('loadPeople renders the 2-tab layout, fetches unfiltered people, and opens 
     view.id = 'view-personnes';
     dom.body.appendChild(view);
 
-    const { loadPeople } = await import('../../../web/js/people/people.js');
+    const { loadPeople } = await import('../../../web/js/people/people.ts');
     setAppLanguage('fr');
     await loadPeople();
 
@@ -447,7 +447,7 @@ test('loadPeople displays unreadSentence when GET /api/v3/ui/people returns unre
     view.id = 'view-personnes';
     dom.body.appendChild(view);
 
-    const { loadPeople } = await import('../../../web/js/people/people.js');
+    const { loadPeople } = await import('../../../web/js/people/people.ts');
     const { unreadSentence } = await import('../../../web/js/core/unread-pure.js');
     setAppLanguage('en');
     await loadPeople();

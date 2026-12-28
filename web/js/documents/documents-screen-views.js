@@ -13,8 +13,8 @@ import {
 } from './documents-pure.js';
 import { loadRemarks, setAffordanceScroll, composeRemark, suppression, downloadMarkdown } from './documents-remarks.js';
 import { imageFrame, icon, pinIcon, audioReader, textReader, download, zoneVideo } from '../attachments/attachments.js';
-import { detectAttachmentReader } from '../readers/readers-pure.js';
-import { inlineReaderCard } from '../readers/readers.js';
+import { detectAttachmentReader } from '../readers/readers-pure.ts';
+import { inlineReaderCard } from '../readers/readers.ts';
 import { recordImages } from '../viewer/viewer.js';
 import { authorName, eraseWindow, menuPoints, rememberRefs, renderText, renderMermaid } from '../messages/messages.js';
 import { readableSize } from '../attachments/attachments-pure.js';

@@ -2,8 +2,8 @@
 
 import { tp } from '../i18n/i18n-pure.js';
 import { clear, h } from '../core/core.js';
-import { detectAttachmentReader } from '../readers/readers-pure.js';
-import { inlineReaderCard, openReaderAttachment } from '../readers/readers.js';
+import { detectAttachmentReader } from '../readers/readers-pure.ts';
+import { inlineReaderCard, openReaderAttachment } from '../readers/readers.ts';
 import { hasPreview, showablePreview, zipTree, brief, isMarkdown, SEEN_FILES,
   filesLabel, pagesLabel, entryMarks, fileCount, rendered, zipSummary,
   readableSize } from './attachments-pure.js';

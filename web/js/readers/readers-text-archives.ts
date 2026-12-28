@@ -1,33 +1,21 @@
-// Never import readers.js or readers-office.js (avoids circular imports).
+// Never import readers.ts or readers-office.ts (avoids circular imports).
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { appendAll, clear, h } from '../core/core.js';
 import { readableSize } from '../attachments/attachments-pure.js';
 import {
   parseDiff, nameExtension, extractOdfModel, readXmlPure, resolveZipPath,
-} from './readers-pure.js';
+} from './readers-pure.ts';
 import {
   buildDomClean, bytesToBase64, getRenderMarkdownFn, imageMimeByName, loadHighlight,
   loadJsZip,
-} from './readers-shared.js';
+} from './readers-shared.ts';
 
-/**
- * @typedef {import('./readers-shared.js').ReaderContext} ReaderContext
- * @typedef {import('./readers-shared.js').JsZipArchive} JsZipArchive
- * @typedef {import('./readers-shared.js').JsZipObject} JsZipObject
- * @typedef {import('./readers-pure.js').OdfBlock} OdfBlock
- * @typedef {import('./readers-pure.js').XmlNode} XmlNode
- */
+import type { OdfBlock, XmlNode } from './readers-pure.ts';
+import type { JsZipArchive, JsZipObject, ReaderContext } from './readers-shared.ts';
 
-/**
- * @typedef {{ ext: string, langage?: string | null }} TextInfo
- */
+type TextInfo = { ext: string; langage?: string | null };
 
-/**
- * @param {OdfBlock[]} blocks
- * @param {JsZipArchive | null} zip
- * @returns {Promise<DocumentFragment>}
- */
-async function renderBlocksOdf(blocks, zip) {
+async function renderBlocksOdf(blocks: OdfBlock[], zip: JsZipArchive | null): Promise<DocumentFragment> {
   const frag = document.createDocumentFragment();
   for (const b of blocks) {
     if (b.genre === 'titre') frag.appendChild(h(`h${b.niveau}`, { text: b.texte }));
@@ -48,12 +36,7 @@ async function renderBlocksOdf(blocks, zip) {
   return frag;
 }
 
-/**
- * @param {ArrayBuffer} buffer
- * @param {ReaderContext} ctx
- * @returns {Promise<null>}
- */
-export async function mountOdf(buffer, ctx) {
+export async function mountOdf(buffer: ArrayBuffer, ctx: ReaderContext): Promise<null> {
   const { tools, body, isOpen } = ctx;
   const JSZip = await loadJsZip();
   if (!isOpen()) return null;
@@ -74,7 +57,7 @@ export async function mountOdf(buffer, ctx) {
     clear(tools).append(btnP, lbl, btnS);
     const zone = h('div', { class: 'lct-main' });
     clear(body).appendChild(zone);
-    const go = async (/** @type {number} */ n) => {
+    const go = async (n: number) => {
       idx = Math.min(pages.length - 1, Math.max(0, n));
       lbl.textContent = `Slide ${idx + 1} / ${pages.length}`;
       const pageEl = h('article', { class: 'lct-page-doc' });
@@ -92,11 +75,7 @@ export async function mountOdf(buffer, ctx) {
   return null;
 }
 
-/**
- * @param {XmlNode} n
- * @returns {string}
- */
-function findRootfilePath(n) {
+function findRootfilePath(n: XmlNode): string {
   for (const e of n.enfants || []) {
     if (e.local === 'rootfile' && e.attrs?.['full-path']) return e.attrs['full-path'];
     const r = findRootfilePath(e);
@@ -105,12 +84,7 @@ function findRootfilePath(n) {
   return '';
 }
 
-/**
- * @param {ArrayBuffer} buffer
- * @param {ReaderContext} ctx
- * @returns {Promise<null>}
- */
-export async function mountEpub(buffer, ctx) {
+export async function mountEpub(buffer: ArrayBuffer, ctx: ReaderContext): Promise<null> {
   const { tools, body, isOpen } = ctx;
   const JSZip = await loadJsZip();
   if (!isOpen()) return null;
@@ -119,16 +93,13 @@ export async function mountEpub(buffer, ctx) {
   const contXml = contFile ? await contFile.async('string') : '';
   const rootfile = contXml ? findRootfilePath(readXmlPure(contXml)) : '';
 
-  /** @type {string[]} */
-  let chapters = [];
+  let chapters: string[] = [];
   const rootEntry = rootfile ? zip.file(rootfile) : null;
   if (rootfile && rootEntry) {
     const folder = rootfile.split('/').slice(0, -1).join('/');
     const opf = readXmlPure(await rootEntry.async('string'));
-    /** @type {Record<string, string>} */
-    const manifest = {};
-    /** @param {XmlNode} n @param {(e: XmlNode) => void} fn */
-    const browse = (n, fn) => { for (const e of n.enfants || []) { fn(e); browse(e, fn); } };
+    const manifest: Record<string, string> = {};
+    const browse = (n: XmlNode, fn: (e: XmlNode) => void) => { for (const e of n.enfants || []) { fn(e); browse(e, fn); } };
     browse(opf, (e) => {
       if (e.local === 'item' && e.attrs?.id && e.attrs?.href) {
         manifest[e.attrs.id] = resolveZipPath(folder, e.attrs.href);
@@ -156,7 +127,7 @@ export async function mountEpub(buffer, ctx) {
   const main = h('div', { class: 'lct-main' });
   clear(body).appendChild(main);
 
-  const show = async (/** @type {number} */ n) => {
+  const show = async (n: number) => {
     idx = Math.min(chapters.length - 1, Math.max(0, n));
     lbl.textContent = `${idx + 1} / ${chapters.length}`;
     btnP.disabled = idx === 0;
@@ -174,18 +145,12 @@ export async function mountEpub(buffer, ctx) {
 
 const ZIP_ENTRY_MAX = 15 * 1024 * 1024;
 
-/**
- * @param {ArrayBuffer} buffer
- * @param {ReaderContext} ctx
- * @returns {Promise<null>}
- */
-export async function mountZip(buffer, ctx) {
+export async function mountZip(buffer: ArrayBuffer, ctx: ReaderContext): Promise<null> {
   const { tools, body, isOpen } = ctx;
   const JSZip = await loadJsZip();
   if (!isOpen()) return null;
   const zip = await JSZip.loadAsync(buffer);
-  /** @type {JsZipObject[]} */
-  const entryList = Object.values(zip.files).filter((f) => !f.dir).sort((a, b) => a.name.localeCompare(b.name));
+  const entryList: JsZipObject[] = Object.values(zip.files).filter((f) => !f.dir).sort((a, b) => a.name.localeCompare(b.name));
   clear(tools).appendChild(h('span', { class: 'lct-counter', text: tn('pieces.files', entryList.length) }));
 
   if (!entryList.length) {
@@ -199,13 +164,8 @@ export async function mountZip(buffer, ctx) {
     h('div', { class: 'lct-state', text: tp('lect.zip_pick') }));
   clear(body).appendChild(h('div', { class: 'lct-split' }, nav, main));
 
-  /** @type {HTMLElement[]} */
-  const btns = [];
-  /**
-   * @param {JsZipObject} f
-   * @param {HTMLElement} btn
-   */
-  const openEntry = async (f, btn) => {
+  const btns: HTMLElement[] = [];
+  const openEntry = async (f: JsZipObject, btn: HTMLElement) => {
     btns.forEach((x) => x.classList.toggle('on', x === btn));
     const estimatedSize = f._data && f._data.uncompressedSize ? f._data.uncompressedSize : 0;
     if (estimatedSize > ZIP_ENTRY_MAX) {
@@ -249,14 +209,7 @@ export async function mountZip(buffer, ctx) {
   return null;
 }
 
-/**
- * @param {string} text
- * @param {string} fileName
- * @param {string | null | undefined} [forceLanguage]
- * @param {boolean} [wrap]
- * @returns {Promise<HTMLElement>}
- */
-async function renderBlockCode(text, fileName, forceLanguage = null, wrap = false) {
+async function renderBlockCode(text: string, fileName: string, forceLanguage: string | null | undefined = null, wrap: boolean = false): Promise<HTMLElement> {
   const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
   if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
   const frame = h('div', { class: `lct-code-frame${wrap ? ' wrap' : ''}` });
@@ -294,11 +247,7 @@ async function renderBlockCode(text, fileName, forceLanguage = null, wrap = fals
   return frame;
 }
 
-/**
- * @param {string} text
- * @returns {HTMLElement}
- */
-function textCopyButton(text) {
+function textCopyButton(text: string): HTMLElement {
   const b = h('button', { class: 'btn small', type: 'button', text: tp('lect.copy') });
   b.addEventListener('click', async () => {
     try {
@@ -310,13 +259,7 @@ function textCopyButton(text) {
   return b;
 }
 
-/**
- * @param {string} text
- * @param {TextInfo} info
- * @param {ReaderContext} ctx
- * @returns {Promise<null>}
- */
-export async function mountCode(text, info, ctx) {
+export async function mountCode(text: string, info: TextInfo, ctx: ReaderContext): Promise<null> {
   const { tools, body } = ctx;
   let wrap = false;
   const btnWrap = h('button', { class: 'btn small', type: 'button', text: tp('lect.word_wrap'),
@@ -341,12 +284,7 @@ export async function mountCode(text, info, ctx) {
   return null;
 }
 
-/**
- * @param {string} text
- * @param {ReaderContext} ctx
- * @returns {null}
- */
-export function mountDiff(text, ctx) {
+export function mountDiff(text: string, ctx: ReaderContext): null {
   const { tools, body } = ctx;
   const files = parseDiff(text);
   const moreEarly = files.reduce((s, f) => s + f.ajouts, 0);
@@ -379,23 +317,16 @@ export function mountDiff(text, ctx) {
   return null;
 }
 
-/**
- * @param {string | number | null} key
- * @param {unknown} val
- * @param {number} [depth]
- * @returns {HTMLElement}
- */
-function buildNodeJson(key, val, depth = 0) {
+function buildNodeJson(key: string | number | null, val: unknown, depth: number = 0): HTMLElement {
   const preference = key !== null ? [h('span', { class: 'lct-json-key', text: JSON.stringify(key) }), document.createTextNode(': ')] : [];
   if (val === null) return h('div', null, ...preference, h('span', { class: 'lct-json-null', text: 'null' }));
   if (typeof val === 'boolean') return h('div', null, ...preference, h('span', { class: 'lct-json-bool', text: String(val) }));
   if (typeof val === 'number') return h('div', null, ...preference, h('span', { class: 'lct-json-num', text: String(val) }));
   if (typeof val === 'string') return h('div', null, ...preference, h('span', { class: 'lct-json-str', text: JSON.stringify(val) }));
   const isTab = Array.isArray(val);
-  /** @type {Array<[string | number, unknown]>} */
-  const entryList = Array.isArray(val)
+  const entryList: Array<[string | number, unknown]> = Array.isArray(val)
     ? val.map((x, i) => [i, x])
-    : Object.entries(/** @type {Record<string, unknown>} */ (val));
+    : Object.entries(val as Record<string, unknown>);
   if (!entryList.length) {
     return h('div', null, ...preference, h('span', { class: 'lct-json-null', text: isTab ? '[]' : '{}' }));
   }
@@ -412,16 +343,9 @@ function buildNodeJson(key, val, depth = 0) {
   return det;
 }
 
-/**
- * @param {string} text
- * @param {TextInfo} info
- * @param {ReaderContext} ctx
- * @returns {Promise<null>}
- */
-export async function mountJson(text, info, ctx) {
+export async function mountJson(text: string, info: TextInfo, ctx: ReaderContext): Promise<null> {
   const { tools, body } = ctx;
-  /** @type {unknown} */
-  let payload;
+  let payload: unknown;
   let parseError = null;
   try {
     if (info.ext === 'jsonl') {
@@ -450,7 +374,7 @@ export async function mountJson(text, info, ctx) {
   };
   btnMode.addEventListener('click', () => { rawMode = !rawMode; paint(); });
   expandBtn.addEventListener('click', () => {
-    const dets = /** @type {HTMLDetailsElement[]} */ ([...body.querySelectorAll('.lct-json-node')]);
+    const dets = [...body.querySelectorAll('.lct-json-node')] as HTMLDetailsElement[];
     const open = dets.some((d) => !d.open);
     dets.forEach((d) => { d.open = open; });
     expandBtn.textContent = open ? tp('lect.collapse_all') : tp('lect.expand_all');
@@ -460,13 +384,7 @@ export async function mountJson(text, info, ctx) {
   return null;
 }
 
-/**
- * @param {ArrayBuffer} buffer
- * @param {string} text
- * @param {ReaderContext} ctx
- * @returns {Promise<null>}
- */
-export async function mountSvg(buffer, text, ctx) {
+export async function mountSvg(buffer: ArrayBuffer, text: string, ctx: ReaderContext): Promise<null> {
   const { tools, body } = ctx;
   let viewCode = false;
   let lightBackground = false;
@@ -509,12 +427,7 @@ export async function mountSvg(buffer, text, ctx) {
   return null;
 }
 
-/**
- * @param {string} text
- * @param {ReaderContext} ctx
- * @returns {Promise<null>}
- */
-export async function mountMarkdownRich(text, ctx) {
+export async function mountMarkdownRich(text: string, ctx: ReaderContext): Promise<null> {
   const { tools, body } = ctx;
   let raw = false;
   const rawBtn = h('button', { class: 'btn small', type: 'button', text: tp('lect.md_source') });

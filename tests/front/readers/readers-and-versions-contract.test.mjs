@@ -11,7 +11,7 @@ import {
   responseVersions,
   versionHasAttachment,
 } from '../../../web/js/decks/decks-pure.js';
-import { detectAttachmentReader } from '../../../web/js/readers/readers-pure.js';
+import { detectAttachmentReader } from '../../../web/js/readers/readers-pure.ts';
 
 test('detectAttachmentReader accepts canonical v3 name/size fields across all rich formats', () => {
   const cases = [

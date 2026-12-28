@@ -1,52 +1,48 @@
-
 import { tp } from '../i18n/i18n-pure.js';
 import { clear, errorBox, h, readFile, doSessionName, when } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
 import { attachmentAuthor, attachmentName, attachmentPath, attachmentSize, readableSize } from '../attachments/attachments-pure.js';
-import { detectAttachmentReader } from './readers-pure.js';
-import { wireMarkdownReader } from './readers-shared.js';
-import { mountDocx, mountPdf, mountSpreadsheet } from './readers-office.js';
-import { mountPptx } from './readers-pptx.js';
+import { detectAttachmentReader } from './readers-pure.ts';
+import { wireMarkdownReader } from './readers-shared.ts';
+import { mountDocx, mountPdf, mountSpreadsheet } from './readers-office.ts';
+import { mountPptx } from './readers-pptx.ts';
 import {
   mountCode, mountDiff, mountEpub, mountJson, mountMarkdownRich, mountOdf, mountSvg,
   mountZip,
-} from './readers-text-archives.js';
+} from './readers-text-archives.ts';
 
-/**
- * @typedef {import('./readers-shared.js').ReaderContext} ReaderContext
- * @typedef {import('./readers-pure.js').ReaderInfo} ReaderInfo
- */
+import type { ReaderInfo } from './readers-pure.ts';
+import type { ReaderContext } from './readers-shared.ts';
 
-/**
- * @typedef {{
- *   id?: number | string, name?: string, nom?: string, type?: string, content_type?: string,
- *   size?: number, author?: unknown, auteur?: unknown, created_at?: string | null
- * }} ReaderAttachment
- */
+export type ReaderAttachment = {
+  id?: number | string;
+  name?: string;
+  nom?: string;
+  type?: string;
+  content_type?: string;
+  size?: number;
+  author?: unknown;
+  auteur?: unknown;
+  created_at?: string | null;
+};
 
-/**
- * @typedef {{
- *   num?: number | string, compact?: boolean, legende?: string,
- *   telecharger?: (status: HTMLElement) => void
- * }} InlineOptions
- */
+export type InlineOptions = {
+  num?: number | string;
+  compact?: boolean;
+  legende?: string;
+  telecharger?: (status: HTMLElement) => void;
+};
 
-/**
- * @typedef {{ telecharger?: ((attachment: ReaderAttachment) => void) | null }} OpenOptions
- */
+export type OpenOptions = {
+  telecharger?: ((attachment: ReaderAttachment) => void) | null;
+};
 
 export { wireMarkdownReader };
 
-/** @type {Map<string, Promise<ArrayBuffer>>} */
-const bytesCache = new Map();
+const bytesCache = new Map<string, Promise<ArrayBuffer>>();
 const BYTES_CACHE_MAX = 24;
 
-/**
- * @param {number | string} tid
- * @param {number | string | undefined} id
- * @returns {Promise<ArrayBuffer>}
- */
-function readBytesAttachment(tid, id) {
+function readBytesAttachment(tid: number | string, id: number | string | undefined): Promise<ArrayBuffer> {
   const key = `${tid}/${id}`;
   let p = bytesCache.get(key);
   if (!p) {
@@ -55,21 +51,14 @@ function readBytesAttachment(tid, id) {
       if (keyFirst !== undefined) bytesCache.delete(keyFirst);
     }
     // Both callers pass the attachment's own id, the same id the cache key is built from.
-    p = readFile(attachmentPath(tid, /** @type {number | string} */ (id))).then((b) => b.arrayBuffer());
+    p = readFile(attachmentPath(tid, id as number | string)).then((b) => b.arrayBuffer());
     bytesCache.set(key, p);
     p.catch(() => bytesCache.delete(key));
   }
   return p;
 }
 
-/**
- * @param {ReaderInfo} info
- * @param {string} fileName
- * @param {ArrayBuffer} buffer
- * @param {ReaderContext} ctx
- * @returns {Promise<(() => void) | null | undefined>}
- */
-async function mountModeReader(info, fileName, buffer, ctx) {
+async function mountModeReader(info: ReaderInfo, fileName: string, buffer: ArrayBuffer, ctx: ReaderContext): Promise<(() => void) | null | undefined> {
   if (info.mode === 'pdf') return mountPdf(buffer, ctx);
   if (info.mode === 'docx') return mountDocx(buffer, ctx);
   if (info.mode === 'tableur') return mountSpreadsheet(buffer, fileName, ctx);
@@ -85,13 +74,7 @@ async function mountModeReader(info, fileName, buffer, ctx) {
   return mountCode(text, info, ctx);
 }
 
-/**
- * @param {number | string} tid
- * @param {ReaderAttachment} attachment
- * @param {InlineOptions} [opts]
- * @returns {HTMLElement | null}
- */
-export function inlineReaderCard(tid, attachment, opts = {}) {
+export function inlineReaderCard(tid: number | string, attachment: ReaderAttachment, opts: InlineOptions = {}): HTMLElement | null {
   const info = detectAttachmentReader(attachment);
   if (!info) return null;
 
@@ -116,7 +99,7 @@ export function inlineReaderCard(tid, attachment, opts = {}) {
   const enlargeBtn = h('button', {
     class: 'btn small', type: 'button', text: tp('lect.enlarge'),
     title: tp('lect.open_fullscreen', { nom: fileName }),
-    onclick: (/** @type {Event} */ ev) => {
+    onclick: (ev: Event) => {
       ev.stopPropagation();
       openReaderAttachment(tid, attachment, { telecharger: dl ? () => dl() : null });
     },
@@ -124,7 +107,7 @@ export function inlineReaderCard(tid, attachment, opts = {}) {
   const btnDl = dl ? h('button', {
     class: 'btn small', type: 'button', text: tp('de.download'),
     title: tp('pieces.save_file', { nom: fileName }),
-    onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); dl(); },
+    onclick: (ev: Event) => { ev.stopPropagation(); dl(); },
   }) : null;
 
   const top = h('header', { class: 'lct-inline-top' },
@@ -147,8 +130,7 @@ export function inlineReaderCard(tid, attachment, opts = {}) {
   status);
 
   let gone = false;
-  /** @type {IntersectionObserver | null} */
-  let obsVis = null;
+  let obsVis: IntersectionObserver | null = null;
   const startUp = async () => {
     if (gone) return;
     gone = true;
@@ -186,18 +168,9 @@ export function inlineReaderCard(tid, attachment, opts = {}) {
   return root;
 }
 
-/**
- * @type {{ fermer: () => void } | null}
- */
-let openReader = null;
+let openReader: { fermer: () => void } | null = null;
 
-/**
- * @param {number | string} tid
- * @param {ReaderAttachment} attachment
- * @param {OpenOptions} [opts]
- * @returns {Promise<boolean>}
- */
-export async function openReaderAttachment(tid, attachment, opts = {}) {
+export async function openReaderAttachment(tid: number | string, attachment: ReaderAttachment, opts: OpenOptions = {}): Promise<boolean> {
   const info = detectAttachmentReader(attachment);
   if (!info) return false;
   if (openReader) openReader.fermer();
@@ -206,10 +179,9 @@ export async function openReaderAttachment(tid, attachment, opts = {}) {
   const fileSize = attachmentSize(attachment);
   const fileAuthor = attachmentAuthor(attachment);
 
-  const focusBefore = /** @type {HTMLElement|null} */ (document.activeElement);
+  const focusBefore = document.activeElement as HTMLElement | null;
   let alive = true;
-  /** @type {(() => void) | null | undefined} */
-  let cleanMode = null;
+  let cleanMode: (() => void) | null | undefined = null;
 
   const tools = h('div', { class: 'lct-tools' });
   const body = h('div', { class: 'lct-body' },
@@ -242,8 +214,7 @@ export async function openReaderAttachment(tid, attachment, opts = {}) {
     h('div', { class: 'lct-actions' }, btnDl, closeBtn));
 
   const frame = h('div', { class: 'lct-frame' }, top, body);
-  /** @type {ReturnType<typeof openDialog> | null} */
-  let dlg = null;
+  let dlg: ReturnType<typeof openDialog> | null = null;
   const close = () => {
     if (!alive) return;
     alive = false;

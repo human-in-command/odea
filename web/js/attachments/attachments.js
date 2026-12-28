@@ -2,8 +2,8 @@
 import { tp } from '../i18n/i18n-pure.js';
 import { clear, h } from '../core/core.js';
 import { recordImages } from '../viewer/viewer.js';
-import { detectAttachmentReader } from '../readers/readers-pure.js';
-import { inlineReaderCard, openReaderAttachment } from '../readers/readers.js';
+import { detectAttachmentReader } from '../readers/readers-pure.ts';
+import { inlineReaderCard, openReaderAttachment } from '../readers/readers.ts';
 import { lineKind, label, archivedLabel, lineLabel, rendered, readableSize,
   lineHead } from './attachments-pure.js';
 import { icon, pinIcon, download, videoReader, audioReader, cutLesMedia, TEXT_MAX,

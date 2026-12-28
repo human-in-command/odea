@@ -1,32 +1,39 @@
-// @ts-check
-
 /**
  * Element fields are optional because text runs only carry `texte`.
- * @typedef {{
- *   tag?: string, local?: string, attrs?: Record<string, string>, enfants?: XmlNode[], texte?: string
- * }} XmlNode
  */
+export type XmlNode = {
+  tag?: string;
+  local?: string;
+  attrs?: Record<string, string>;
+  enfants?: XmlNode[];
+  texte?: string;
+};
 
-/**
- * @typedef {{ texte: string, niveau: number, puce: boolean, gras: boolean, taillePt: number | null }} OoxmlParagraph
- */
+export type OoxmlParagraph = {
+  texte: string;
+  niveau: number;
+  puce: boolean;
+  gras: boolean;
+  taillePt: number | null;
+};
 
-/**
- * @typedef {{ xPct: number, yPct: number, wPct: number, hPct: number }} Frame
- */
+export type Frame = {
+  xPct: number;
+  yPct: number;
+  wPct: number;
+  hPct: number;
+};
 
-/**
- * @typedef {{
- *   genre: string, role?: string, cadre: Frame | null, paragraphes?: OoxmlParagraph[],
- *   chemin?: string, rangees?: string[][]
- * }} PptxElement
- */
+export type PptxElement = {
+  genre: string;
+  role?: string;
+  cadre: Frame | null;
+  paragraphes?: OoxmlParagraph[];
+  chemin?: string;
+  rangees?: string[][];
+};
 
-/**
- * @param {unknown} s
- * @returns {string}
- */
-function decodeXmlEntities(s) {
+function decodeXmlEntities(s: unknown): string {
   return String(s || '').replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_, e) => {
     if (e === 'amp') return '&';
     if (e === 'lt') return '<';
@@ -38,25 +45,15 @@ function decodeXmlEntities(s) {
   });
 }
 
-/**
- * @param {string} tag
- * @returns {string}
- */
-export function localName(tag) {
+export function localName(tag: string): string {
   const idx = tag.indexOf(':');
   return idx >= 0 ? tag.slice(idx + 1) : tag;
 }
 
-/**
- * @param {string} raw
- * @returns {Record<string, string>}
- */
-function readXmlAttributes(raw) {
-  /** @type {Record<string, string>} */
-  const attrs = {};
+function readXmlAttributes(raw: string): Record<string, string> {
+  const attrs: Record<string, string> = {};
   const re = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-  /** @type {RegExpExecArray | null} */
-  let m;
+  let m: RegExpExecArray | null;
   while ((m = re.exec(raw))) {
     const key = m[1];
     const val = decodeXmlEntities(m[2] !== undefined ? m[2] : m[3]);
@@ -66,20 +63,13 @@ function readXmlAttributes(raw) {
   return attrs;
 }
 
-/**
- * @param {unknown} xml
- * @returns {XmlNode}
- */
-export function readXmlPure(xml) {
+export function readXmlPure(xml: unknown): XmlNode {
   const src = String(xml || '');
-  /** @type {XmlNode} */
-  const root = { tag: '#racine', local: '#racine', attrs: {}, enfants: [] };
-  /** @type {XmlNode[]} */
-  const stack = [root];
+  const root: XmlNode = { tag: '#racine', local: '#racine', attrs: {}, enfants: [] };
+  const stack: XmlNode[] = [root];
   const re = /<!\[CDATA\[([\s\S]*?)\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<![^>]*>|<\/([\w:-]+)\s*>|<([\w:-]+)([^>]*?)(\/?)>/g;
   let cursor = 0;
-  /** @type {RegExpExecArray | null} */
-  let m;
+  let m: RegExpExecArray | null;
 
   while ((m = re.exec(src))) {
     if (m.index > cursor) {
@@ -98,8 +88,7 @@ export function readXmlPure(xml) {
         }
       }
     } else if (m[3] !== undefined) {
-      /** @type {XmlNode} */
-      const node = {
+      const node: XmlNode = {
         tag: m[3],
         local: localName(m[3]),
         attrs: readXmlAttributes(m[4] || ''),
@@ -116,29 +105,13 @@ export function readXmlPure(xml) {
   return root;
 }
 
-/**
- * @param {XmlNode | null | undefined} node
- * @param {string} local
- * @returns {XmlNode[]}
- */
-export function childrenByName(node, local) {
+export function childrenByName(node: XmlNode | null | undefined, local: string): XmlNode[] {
   return (node && node.enfants ? node.enfants : []).filter((x) => x.local === local);
 }
-/**
- * @param {XmlNode | null | undefined} node
- * @param {string} local
- * @returns {XmlNode | null}
- */
-export function firstByName(node, local) {
+export function firstByName(node: XmlNode | null | undefined, local: string): XmlNode | null {
   return childrenByName(node, local)[0] || null;
 }
-/**
- * @param {XmlNode | null | undefined} node
- * @param {string} local
- * @param {XmlNode[]} [acc]
- * @returns {XmlNode[]}
- */
-export function allByName(node, local, acc = []) {
+export function allByName(node: XmlNode | null | undefined, local: string, acc: XmlNode[] = []): XmlNode[] {
   if (!node || !node.enfants) return acc;
   for (const e of node.enfants) {
     if (e.local === local) acc.push(e);
@@ -146,28 +119,18 @@ export function allByName(node, local, acc = []) {
   }
   return acc;
 }
-/**
- * @param {XmlNode | null | undefined} node
- * @returns {string}
- */
-export function nodeText(node) {
+export function nodeText(node: XmlNode | null | undefined): string {
   if (!node) return '';
   if (node.texte !== undefined) return node.texte;
   return (node.enfants || []).map(nodeText).join('');
 }
 
-/**
- * @param {string | null | undefined} baseFolder
- * @param {string | null | undefined} target
- * @returns {string}
- */
-export function resolveZipPath(baseFolder, target) {
+export function resolveZipPath(baseFolder: string | null | undefined, target: string | null | undefined): string {
   const br = String(target || '').trim().replace(/^\/+/, '');
   if (!br || /^https?:|^mailto:/i.test(br)) return '';
   if (!(target || '').startsWith('.') && br.startsWith('ppt/')) return br;
   const shares = (baseFolder ? `${baseFolder}/${br}` : br).split('/');
-  /** @type {string[]} */
-  const out = [];
+  const out: string[] = [];
   for (const p of shares) {
     if (!p || p === '.') continue;
     if (p === '..') out.pop();
@@ -176,15 +139,9 @@ export function resolveZipPath(baseFolder, target) {
   return out.join('/');
 }
 
-/**
- * @param {unknown} relsXml
- * @param {string} [baseFolder]
- * @returns {Record<string, string>}
- */
-export function parseRelsXml(relsXml, baseFolder = 'ppt/slides') {
+export function parseRelsXml(relsXml: unknown, baseFolder: string = 'ppt/slides'): Record<string, string> {
   const tree = readXmlPure(relsXml);
-  /** @type {Record<string, string>} */
-  const map = {};
+  const map: Record<string, string> = {};
   for (const rel of allByName(tree, 'Relationship')) {
     const id = rel.attrs?.Id;
     const target = rel.attrs?.Target;
@@ -195,21 +152,14 @@ export function parseRelsXml(relsXml, baseFolder = 'ppt/slides') {
   return map;
 }
 
-/**
- * @param {unknown} presentationXml
- * @param {unknown} presentationRelsXml
- * @param {string[]} [allNames]
- * @returns {{ cx: number, cy: number, ratio: number, slides: string[] }}
- */
-export function parsePptxPresentation(presentationXml, presentationRelsXml, allNames = []) {
+export function parsePptxPresentation(presentationXml: unknown, presentationRelsXml: unknown, allNames: string[] = []): { cx: number; cy: number; ratio: number; slides: string[] } {
   const tree = readXmlPure(presentationXml);
   const rels = parseRelsXml(presentationRelsXml, 'ppt');
   const sldSz = allByName(tree, 'sldSz')[0];
   const cx = Number(sldSz?.attrs?.cx) || 9144000;
   const cy = Number(sldSz?.attrs?.cy) || 5143500;
 
-  /** @type {string[]} */
-  const paths = [];
+  const paths: string[] = [];
   for (const sldId of allByName(tree, 'sldId')) {
     const rid = sldId.attrs?.['r:id'] || sldId.attrs?.id;
     if (rid && rels[rid]) paths.push(rels[rid]);
@@ -223,13 +173,7 @@ export function parsePptxPresentation(presentationXml, presentationRelsXml, allN
   return { cx, cy, ratio: cx / cy, slides: paths };
 }
 
-/**
- * @param {XmlNode} node
- * @param {number} cxSum
- * @param {number} cySum
- * @returns {Frame | null}
- */
-function extractEmuFrame(node, cxSum, cySum) {
+function extractEmuFrame(node: XmlNode, cxSum: number, cySum: number): Frame | null {
   const xfrm = allByName(node, 'xfrm')[0];
   if (!xfrm) return null;
   const off = firstByName(xfrm, 'off');
@@ -240,8 +184,7 @@ function extractEmuFrame(node, cxSum, cySum) {
   const w = Number(ext.attrs?.cx);
   const h = Number(ext.attrs?.cy);
   if (!(w > 0 && h > 0) || Number.isNaN(x) || Number.isNaN(y)) return null;
-  /** @param {number} v */
-  const clamp = (v) => Math.max(0, Math.min(100, Math.round(v * 100) / 100));
+  const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v * 100) / 100));
   return {
     xPct: clamp((x / cxSum) * 100),
     yPct: clamp((y / cySum) * 100),
@@ -250,23 +193,16 @@ function extractEmuFrame(node, cxSum, cySum) {
   };
 }
 
-/**
- * @param {XmlNode} container
- * @returns {OoxmlParagraph[]}
- */
-function extractOoxmlParagraphs(container) {
-  /** @type {OoxmlParagraph[]} */
-  const paragraphList = [];
+function extractOoxmlParagraphs(container: XmlNode): OoxmlParagraph[] {
+  const paragraphList: OoxmlParagraph[] = [];
   for (const p of childrenByName(container, 'p')) {
     const pPr = firstByName(p, 'pPr');
     const tier = Number(pPr?.attrs?.lvl) || 0;
     const withoutChip = !!(pPr && firstByName(pPr, 'buNone'));
     const hasExplicitBullet = !!(pPr && (firstByName(pPr, 'buChar') || firstByName(pPr, 'buAutoNum')));
-    /** @type {string[]} */
-    const chunkList = [];
+    const chunkList: string[] = [];
     let bold = false;
-    /** @type {number | null} */
-    let sizePt = null;
+    let sizePt: number | null = null;
     for (const enf of p.enfants || []) {
       if (enf.local === 'r' || enf.local === 'fld') {
         const rPr = firstByName(enf, 'rPr');
@@ -286,18 +222,10 @@ function extractOoxmlParagraphs(container) {
   return paragraphList;
 }
 
-/**
- * @param {unknown} slideXml
- * @param {Record<string, string>} [relsMap]
- * @param {{ cx: number, cy: number }} [dims]
- * @param {unknown} [notesXml]
- * @returns {{ titre: string, elements: PptxElement[], notes: string }}
- */
-export function extractPptxSlideModel(slideXml, relsMap = {}, dims = { cx: 9144000, cy: 5143500 }, notesXml = '') {
+export function extractPptxSlideModel(slideXml: unknown, relsMap: Record<string, string> = {}, dims: { cx: number; cy: number } = { cx: 9144000, cy: 5143500 }, notesXml: unknown = ''): { titre: string; elements: PptxElement[]; notes: string } {
   const tree = readXmlPure(slideXml);
   const spTree = allByName(tree, 'spTree')[0] || tree;
-  /** @type {PptxElement[]} */
-  const elementList = [];
+  const elementList: PptxElement[] = [];
   let title = '';
 
   for (const enf of spTree.enfants || []) {
@@ -331,8 +259,7 @@ export function extractPptxSlideModel(slideXml, relsMap = {}, dims = { cx: 91440
     } else if (enf.local === 'graphicFrame') {
       const tbl = allByName(enf, 'tbl')[0];
       if (!tbl) continue;
-      /** @type {string[][]} */
-      const rows = [];
+      const rows: string[][] = [];
       for (const tr of childrenByName(tbl, 'tr')) {
         const cells = childrenByName(tr, 'tc').map((tc) => {
           const tx = firstByName(tc, 'txBody');
@@ -358,8 +285,7 @@ export function extractPptxSlideModel(slideXml, relsMap = {}, dims = { cx: 91440
   let notes = '';
   if (notesXml) {
     const notesTree = readXmlPure(notesXml);
-    /** @type {string[]} */
-    const noteLines = [];
+    const noteLines: string[] = [];
     for (const sp of allByName(notesTree, 'sp')) {
       const ph = allByName(sp, 'ph')[0];
       if (ph && ph.attrs?.type === 'sldNum') continue;

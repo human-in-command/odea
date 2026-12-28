@@ -104,7 +104,7 @@ export const SCREENS = [
     id: 'personnes',
     route: 'people',
     formerRoutes: ['personnes', 'teams', 'equipes'],
-    module: '../people/people.js',
+    module: '../people/people.ts',
     titleKey: 'nav.personnes',
     ariaKey: 'nav.personnes',
     nav: true,

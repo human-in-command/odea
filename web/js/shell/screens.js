@@ -227,7 +227,7 @@ export const SCREEN_LOADERS = {
   sessions: ({ full, opts }) => import('../sessions/sessions.js').then((m) => m.loadSessions(full,
     /** @type {import('../core/core-pure.js').ReadOptions|undefined} */ (opts))),
   consommation: ({ full, opts }) => import('../usage/usage.ts').then((m) => m.loadUsage(full, opts)),
-  personnes: ({ opts }) => import('../people/people.js').then((m) => m.loadPeople(opts)),
+  personnes: ({ opts }) => import('../people/people.ts').then((m) => m.loadPeople(opts)),
   connexions: ({ opts }) => import('../admin/admin.js').then((m) => m.loadLogins(opts)),
 };
 

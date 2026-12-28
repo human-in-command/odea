@@ -1,31 +1,39 @@
-
 import { $, api, call, clear, errorBox, h, tag, when } from '../core/core.js';
 import { codeMatches } from '../admin/logins-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 
-/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleOrgAdmin} OtherOrg */
-/** @typedef {import('./people.js').PeopleCtx} PeopleCtx */
-/** @typedef {{org: string, code: string, link: string, role: string, label: string | null, email: string | null, expires_at: string, autoCopied: boolean}} ShownCode */
+import type {
+  Reply,
+  Routes,
+  UiPeopleOrgAdmin as OtherOrg,
+} from '../../../tests/front/types/api.generated.js';
+import type { PeopleCtx } from './people.ts';
 
-const roleLabel = (/** @type {string} */ r) => t('people.role_' + r) || r;
-/** @type {Record<string, string>} */
-export const ROLE = new Proxy({}, { get: (_, k) => roleLabel(String(k)) });
-/** @type {Record<string, string>} */
-export const STATE = new Proxy({}, { get: (_, k) => t('people.state_' + String(k)) || String(k) });
-export const isSyntheticEmail = (/** @type {string | null | undefined} */ e) => typeof e === 'string' && e.endsWith('@odea.local');
+export type { OtherOrg };
+
+export type ShownCode = {
+  org: string;
+  code: string;
+  link: string;
+  role: string;
+  label: string | null;
+  email: string | null;
+  expires_at: string;
+  autoCopied: boolean;
+};
+
+const roleLabel = (r: string) => t('people.role_' + r) || r;
+export const ROLE: Record<string, string> = new Proxy({}, { get: (_, k) => roleLabel(String(k)) });
+export const STATE: Record<string, string> = new Proxy({}, { get: (_, k) => t('people.state_' + String(k)) || String(k) });
+export const isSyntheticEmail = (e: string | null | undefined) => typeof e === 'string' && e.endsWith('@odea.local');
 
 export function state() {
   return h('div', { class: 'pp-msg', role: 'status' });
 }
 
 // Email format is validated server-side.
-/**
- * @param {string | null} id
- * @param {string} [label]
- */
-export function emailField(id, label) {
+export function emailField(id: string | null, label?: string) {
   return h('input', {
     ...(id ? { id } : { 'aria-label': label }),
     type: 'email',
@@ -38,21 +46,11 @@ export function emailField(id, label) {
   });
 }
 
-/**
- * @param {HTMLElement} msg
- * @param {any} e
- */
-export function say(msg, e) {
+export function say(msg: HTMLElement, e: any) {
   clear(msg).appendChild(e instanceof Error || (e && e.body) ? errorBox(e) : h('div', { class: 'ok-line', text: e }));
 }
 
-/**
- * @param {string} label
- * @param {string} text
- * @param {() => unknown} action
- * @param {() => unknown} reload
- */
-export function confirm(label, text, action, reload) {
+export function confirm(label: string, text: string, action: () => unknown, reload: () => unknown) {
   const msg = state();
   const strip = h('div', { class: 'confirm', hidden: true },
     h('div', { class: 'faint', text }),
@@ -61,7 +59,7 @@ export function confirm(label, text, action, reload) {
         class: 'btn small danger',
         type: 'button',
         text: tp('people.confirm'),
-        onclick: async (/** @type {{target: HTMLButtonElement}} */ ev) => {
+        onclick: async (ev: { target: HTMLButtonElement }) => {
           ev.target.disabled = true;
           try { await action(); strip.hidden = true; reload(); }
           catch (e) {
@@ -81,21 +79,13 @@ export function confirm(label, text, action, reload) {
   return { button, strip, msg, open };
 }
 
-/**
- * @param {string} text
- * @param {HTMLElement | null} status
- */
-export async function copy(text, status) {
-  const line = /** @type {HTMLElement} */ (status);
+export async function copy(text: string, status: HTMLElement | null) {
+  const line = status as HTMLElement;
   try { await navigator.clipboard.writeText(text); line.textContent = tp('people.copied'); }
   catch (e) { line.textContent = tp('people.copy_manually'); }
 }
 
-/**
- * @param {ShownCode} c
- * @param {() => void} onDismiss
- */
-export function codeCard(c, onDismiss) {
+export function codeCard(c: ShownCode, onDismiss: () => void) {
   const status = h('span', { class: 'faint', role: 'status', text: c.autoCopied ? tp('people.link_copied_auto') : '' });
   return h('div', { class: 'card pp-code', role: 'region', 'aria-label': tp('people.code_aria') },
     h('div', { class: 'pp-title' }, tp('people.invitation_in', { org: c.org }),
@@ -118,11 +108,7 @@ export function codeCard(c, onDismiss) {
       })));
 }
 
-/**
- * @param {OtherOrg[]} others
- * @param {PeopleCtx} ctx
- */
-export function platformView(others, ctx) {
+export function platformView(others: OtherOrg[], ctx: PeopleCtx) {
   const msg = state();
   const name = h('input', {
     type: 'text',
@@ -139,7 +125,7 @@ export function platformView(others, ctx) {
       ctx.loadPeople();
     } catch (e) { if (e.status !== 401) say(msg, e); }
   };
-  name.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } });
+  name.addEventListener('keydown', (ev: KeyboardEvent) => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } });
   const lines = others.map((o) => {
     const m = state();
     const email = emailField(null, tp('people.owner_email_aria', { org: o.name }));
@@ -180,20 +166,12 @@ export function linkCode() {
   return decodeURIComponent(m[1] || '');
 }
 
-/**
- * @param {string} id
- * @param {string} label
- * @param {Record<string, string>} attrs
- */
-function arrivalField(id, label, attrs) {
+function arrivalField(id: string, label: string, attrs: Record<string, string>) {
   const input = h('input', { id, ...attrs });
   return { input, el: h('div', { class: 'field' }, h('label', { for: id, text: label }), input) };
 }
 
-/**
- * @param {string | null | undefined} code
- */
-function arrivalFields(code) {
+function arrivalFields(code: string | null | undefined) {
   const c = arrivalField('inv-code', tp('arrive.code_label'), {
     type: 'text',
     autocomplete: 'off',
@@ -225,27 +203,20 @@ function arrivalFields(code) {
   return { c, address, name, p1, p2, created };
 }
 
-/**
- * @param {ReturnType<typeof arrivalFields>} fields
- * @param {HTMLElement} title
- * @param {HTMLElement} msg
- * @param {(text: string) => void} error
- */
-function previewReader({ c, address, name }, title, msg, error) {
-  /** @type {string | null} */
-  let preview = null;
+function previewReader({ c, address, name }: ReturnType<typeof arrivalFields>, title: HTMLElement, msg: HTMLElement, error: (text: string) => void) {
+  let preview: string | null = null;
   return async function readPreview() {
     const raw = c.input.value.replace(/[\s-]/g, '');
     if (raw.length !== 16 || raw === preview) return;
     preview = raw;
     try {
-      const a = await /** @type {Promise<Reply<'POST /api/v3/ui/invitations/preview'>>} */ (call('POST', '/api/v3/ui/invitations/preview', { code: c.input.value }));
+      const a = await (call('POST', '/api/v3/ui/invitations/preview', { code: c.input.value }) as Promise<Reply<'POST /api/v3/ui/invitations/preview'>>);
       if (preview !== raw) return;
       title.textContent = tp('people.invitation_in', { org: a.organization });
       if (a.email) {
         address.hidden = false;
-        /** @type {HTMLElement} */ (address.querySelector('b')).textContent = a.email;
-        /** @type {HTMLInputElement} */ (address.querySelector('input')).value = a.email;
+        (address.querySelector('b') as HTMLElement).textContent = a.email;
+        (address.querySelector('input') as HTMLInputElement).value = a.email;
       }
       if (a.display_name && !name.input.value.trim()) name.input.value = a.display_name;
       msg.classList.remove('err');
@@ -258,13 +229,7 @@ function previewReader({ c, address, name }, title, msg, error) {
   };
 }
 
-/**
- * @param {string | null | undefined} code
- * @param {{login?: string} | null | undefined} connected
- * @param {(created: Reply<'POST /api/v3/ui/invitations/accept'>) => void} done
- * @param {() => void} cancel
- */
-export function openInvitation(code, connected, done, cancel) {
+export function openInvitation(code: string | null | undefined, connected: { login?: string } | null | undefined, done: (created: Reply<'POST /api/v3/ui/invitations/accept'>) => void, cancel: () => void) {
   const screen = $('#invitation') || document.body.appendChild(h('div', { class: 'lock', id: 'invitation' }));
   screen.hidden = false;
   const msg = h('p', { class: 'lock-msg', role: 'status', 'aria-live': 'polite' });
@@ -276,12 +241,11 @@ export function openInvitation(code, connected, done, cancel) {
   const readPreview = previewReader(fields, title, msg, (text) => error(text));
   c.input.addEventListener('input', readPreview);
 
-  const error = (/** @type {string} */ text) => { msg.textContent = text; msg.classList.add('err'); };
-  async function doSend(/** @type {Event} */ ev) {
+  const error = (text: string) => { msg.textContent = text; msg.classList.add('err'); };
+  async function doSend(ev: Event) {
     ev.preventDefault();
     msg.classList.remove('err');
-    /** @type {{code: string, as_current_user?: boolean, display_name?: string | null, personal_code?: string}} */
-    let body;
+    let body: { code: string; as_current_user?: boolean; display_name?: string | null; personal_code?: string };
     if (withAccount) body = { code: c.input.value, as_current_user: true };
     else {
       if (!codeMatches(p1.input.value)) { error(tp('arrive.p_length')); p1.input.focus(); return; }
@@ -291,8 +255,7 @@ export function openInvitation(code, connected, done, cancel) {
     send.disabled = true;
     msg.textContent = tp('arrive.checking');
     try {
-      const r = await /** @type {Promise<Reply<'POST /api/v3/ui/invitations/accept'>>} */ (
-        call('POST', '/api/v3/ui/invitations/accept', body));
+      const r = await (call('POST', '/api/v3/ui/invitations/accept', body) as Promise<Reply<'POST /api/v3/ui/invitations/accept'>>);
       p1.input.value = '';
       p2.input.value = '';
       if (r.new_user) {

@@ -1,4 +1,3 @@
-
 import { $, api, h, tag, when } from '../core/core.js';
 import { humanPresenceLine } from '../participants/human-presence-pure.js';
 import { bindMenu, fillMenuItems } from '../core/menu.js';
@@ -11,22 +10,21 @@ import {
   needsTeamBeforeInvite,
   resolveInvitationTeamName,
   splitInvitations,
-} from './people-pure.js';
+} from './people-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { ROLE, STATE, isSyntheticEmail, state, emailField, say, confirm, copy } from './people-ui.js';
+import { ROLE, STATE, isSyntheticEmail, state, emailField, say, confirm, copy } from './people-ui.ts';
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleOrg} Org */
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleMember} Member */
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleFormer} Former */
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleInvitation} Invitation */
-/** @typedef {import('./people.js').PeopleCtx} PeopleCtx */
-/** @typedef {{label: string, danger: boolean, onSelect: () => unknown}} MenuItem */
+import type {
+  UiPeopleOrg as Org,
+  UiPeopleMember as Member,
+  UiPeopleFormer as Former,
+  UiPeopleInvitation as Invitation,
+} from '../../../tests/front/types/api.generated.js';
+import type { PeopleCtx } from './people.ts';
 
-/**
- * @param {Org} o
- * @param {PeopleCtx} ctx
- */
-export function newTeamDrawer(o, ctx) {
+type MenuItem = { label: string; danger: boolean; onSelect: () => unknown };
+
+export function newTeamDrawer(o: Org, ctx: PeopleCtx) {
   const msg = state();
   const name = h('input', {
     type: 'text',
@@ -55,7 +53,7 @@ export function newTeamDrawer(o, ctx) {
     }
   };
   submitBtn.addEventListener('click', go);
-  name.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
+  name.addEventListener('keydown', (ev: KeyboardEvent) => {
     if (ev.key === 'Enter') { ev.preventDefault(); go(); }
     if (ev.key === 'Escape') { ev.preventDefault(); ctx.setOpenDrawer(null); ctx.rerenderLocal(); }
   });
@@ -76,13 +74,7 @@ export function newTeamDrawer(o, ctx) {
 }
 
 // Require explicit target team; never silently assign invited members to a default team.
-/**
- * @param {Org} o
- * @param {string[] | null | undefined} roles
- * @param {boolean} isOwner
- * @param {PeopleCtx} ctx
- */
-export function inviteDrawer(o, roles, isOwner, ctx) {
+export function inviteDrawer(o: Org, roles: string[] | null | undefined, isOwner: boolean, ctx: PeopleCtx) {
   const msg = state();
   const drawerHead = h('div', { class: 'pp-drawer-head' },
     h('span', { class: 'pp-title', text: tp('people.invite_title', { org: o.name }) }),
@@ -120,7 +112,7 @@ export function inviteDrawer(o, roles, isOwner, ctx) {
       }
     };
     createBtn.addEventListener('click', createFirstTeam);
-    teamName.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
+    teamName.addEventListener('keydown', (ev: KeyboardEvent) => {
       if (ev.key === 'Enter') { ev.preventDefault(); createFirstTeam(); }
       if (ev.key === 'Escape') { ev.preventDefault(); ctx.setOpenDrawer(null); ctx.rerenderLocal(); }
     });
@@ -198,14 +190,9 @@ export function inviteDrawer(o, roles, isOwner, ctx) {
     msg);
 }
 
-/**
- * @param {Org} o
- * @param {PeopleCtx} ctx
- */
-export function membersTabView(o, ctx) {
+export function membersTabView(o: Org, ctx: PeopleCtx) {
   const { pending, past } = splitInvitations(o.invitations);
-  /** @type {unknown[]} */
-  const blocks = [membersCard(o, ctx)];
+  const blocks: unknown[] = [membersCard(o, ctx)];
   if (o.can_manage && (pending.length > 0 || past.length > 0)) {
     blocks.push(invitationsCard(o, pending, past, ctx));
   }
@@ -218,12 +205,8 @@ export function membersTabView(o, ctx) {
   return h('div', { class: 'pp-members-pane' }, blocks);
 }
 
-/**
- * @param {string} ariaLabel
- * @param {(MenuItem | null)[]} items
- */
-function rowOverflowMenu(ariaLabel, items) {
-  const valid = /** @type {MenuItem[]} */ (items.filter(Boolean));
+function rowOverflowMenu(ariaLabel: string, items: (MenuItem | null)[]) {
+  const valid = items.filter(Boolean) as MenuItem[];
   if (!valid.length) return null;
   const menu = h('div', { class: 'pp-row-menu', role: 'menu', hidden: true });
   const btn = h('button', {
@@ -248,13 +231,8 @@ function rowOverflowMenu(ariaLabel, items) {
   return h('div', { class: 'pp-more-wrap' }, btn, menu);
 }
 
-/**
- * @param {Org} o
- * @param {Member | Former} c
- * @param {PeopleCtx} ctx
- */
-function accountActionSpec(o, c, ctx) {
-  const filePath = (/** @type {string} */ what) => `/api/v3/ui/organizations/${o.id}/accounts/${encodeURIComponent(c.login)}/${what}`;
+function accountActionSpec(o: Org, c: Member | Former, ctx: PeopleCtx) {
+  const filePath = (what: string) => `/api/v3/ui/organizations/${o.id}/accounts/${encodeURIComponent(c.login)}/${what}`;
   if (c.state === 'suspended') {
     const msg = state();
     return {
@@ -283,11 +261,7 @@ function accountActionSpec(o, c, ctx) {
   };
 }
 
-/**
- * @param {Org} o
- * @param {PeopleCtx} ctx
- */
-function membersCard(o, ctx) {
+function membersCard(o: Org, ctx: PeopleCtx) {
   const lines = (o.members || []).map((m) => {
     const manageable = canManageMember(o, m);
     const acc = manageable ? accountActionSpec(o, m, ctx) : null;
@@ -302,7 +276,7 @@ function membersCard(o, ctx) {
     ]) : null;
 
     // Contract omits `presence` on member rows; read optionally if present.
-    const { presence } = /** @type {{presence?: string}} */ (/** @type {object} */ (m));
+    const { presence } = (m as object) as { presence?: string };
     const pres = m.is_me ? null : humanPresenceLine(presence);
     const hasDisplay = m.display_name && m.display_name.toLowerCase() !== m.login;
 
@@ -329,14 +303,8 @@ function membersCard(o, ctx) {
     lines);
 }
 
-/**
- * @param {Org} o
- * @param {Invitation[]} pending
- * @param {Invitation[]} past
- * @param {PeopleCtx} ctx
- */
-function invitationsCard(o, pending, past, ctx) {
-  const line = (/** @type {Invitation} */ i) => {
+function invitationsCard(o: Org, pending: Invitation[], past: Invitation[], ctx: PeopleCtx) {
+  const line = (i: Invitation) => {
     const isPending = !i.state || i.state === 'pending';
     const rev = isPending ? confirm(tp('people.revoke'), tp('people.code_dies'),
       () => api('POST', `/api/v3/ui/organizations/${o.id}/invitations/${i.id}/revoke`),
@@ -352,7 +320,7 @@ function invitationsCard(o, pending, past, ctx) {
     ].filter(Boolean).join(' · ');
 
     // Contract omits `code` on listed invitations; only in-session links carry it.
-    const { code } = /** @type {{code?: string}} */ (/** @type {object} */ (i));
+    const { code } = (i as object) as { code?: string };
     const link = ctx.recentInviteLinks.get(i.id) || (code ? `${location.origin}/#invitation=${code}` : null);
     const copyStatus = link ? h('span', { class: 'faint pp-copy-status', role: 'status' }) : null;
     const copyBtn = isPending && link ? h('button', {
@@ -388,11 +356,7 @@ function invitationsCard(o, pending, past, ctx) {
       past.map(line)) : null);
 }
 
-/**
- * @param {Org} o
- * @param {PeopleCtx} ctx
- */
-function withdrawnCard(o, ctx) {
+function withdrawnCard(o: Org, ctx: PeopleCtx) {
   const lines = (o.former || []).map((c) => {
     const acc = c.elsewhere ? null : accountActionSpec(o, c, ctx);
     const overflow = acc ? rowOverflowMenu(tp('people.member_actions_aria', { login: c.login }), [acc.menuItem]) : null;
@@ -412,11 +376,7 @@ function withdrawnCard(o, ctx) {
     h('div', { class: 'pp-former-body' }, lines));
 }
 
-/**
- * @param {Org} o
- * @param {PeopleCtx} ctx
- */
-function leaveCard(o, ctx) {
+function leaveCard(o: Org, ctx: PeopleCtx) {
   const c = confirm(tp('people.leave'),
     tp('people.leave_text', { org: o.name }),
     () => api('POST', `/api/v3/ui/organizations/${o.id}/leave`),

@@ -78,8 +78,8 @@ const DEFERRED_SCREENS = [
   'decks/decks-screen-mobile.js',
   'decks/decks-screen-work.js',
   'projects/repositories.js',
-  'people/people.js',
-  'people/people-pure.js',
+  'people/people.ts',
+  'people/people-pure.ts',
   'usage/usage.ts',
   'usage/usage-top.ts',
   'usage/usage-top-pure.ts',
@@ -114,7 +114,7 @@ test('app.js and documents.js reference every lazy entry point via literal dynam
     'projects/repositories.js',
     'sessions/sessions.js',
     'usage/usage.ts',
-    'people/people.js',
+    'people/people.ts',
   ]) {
     assert.ok(appDyn.has(mod), `app.js/screens.js must lazy-load ./${mod} with a literal dynamic import()`);
   }

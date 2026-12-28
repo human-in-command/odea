@@ -1,50 +1,59 @@
-// @ts-check
-
 import { tp } from '../i18n/i18n-pure.js';
 import { attachmentName } from '../attachments/attachments-pure.js';
 import {
-  allByName, childrenByName, firstByName, localName, nodeText, readXmlPure,
-} from './readers-ooxml-pure.js';
+  allByName, childrenByName, nodeText, readXmlPure,
+} from './readers-ooxml-pure.ts';
 
-/** @typedef {import('./readers-ooxml-pure.js').XmlNode} XmlNode */
+import type { XmlNode } from './readers-ooxml-pure.ts';
+
+export type { XmlNode };
 
 export {
   extractPptxSlideModel, parsePptxPresentation, parseRelsXml, readXmlPure, resolveZipPath,
-} from './readers-ooxml-pure.js';
+} from './readers-ooxml-pure.ts';
 
-/**
- * @typedef {{
- *   mode: string, etiquette: string, action: string, ext: string, langage?: string | null
- * }} ReaderInfo
- */
+export type ReaderInfo = {
+  mode: string;
+  etiquette: string;
+  action: string;
+  ext: string;
+  langage?: string | null;
+};
 
-/**
- * @typedef {{ num: number, cellules: string[] }} SheetLine
- */
+export type SheetLine = {
+  num: number;
+  cellules: string[];
+};
 
-/**
- * @typedef {{ type: string, ancien: string, nouveau: string, texte: string }} DiffLine
- */
+export type DiffLine = {
+  type: string;
+  ancien: string;
+  nouveau: string;
+  texte: string;
+};
 
-/**
- * @typedef {{ fichier: string, ajouts: number, retraits: number, lignes: DiffLine[] }} DiffFile
- */
+export type DiffFile = {
+  fichier: string;
+  ajouts: number;
+  retraits: number;
+  lignes: DiffLine[];
+};
 
-
-/**
- * @typedef {{
- *   genre: string, niveau?: number, texte?: string, chemin?: string, items?: string[],
- *   rangees?: string[][]
- * }} OdfBlock
- */
+export type OdfBlock = {
+  genre: string;
+  niveau?: number;
+  texte?: string;
+  chemin?: string;
+  items?: string[];
+  rangees?: string[][];
+};
 
 const EXT_DOCX = new Set(['docx', 'docm', 'dotx', 'dotm']);
 const EXT_SPREADSHEET = new Set(['xlsx', 'xlsm', 'xlsb', 'xltx', 'xltm', 'xls', 'ods', 'fods', 'numbers', 'csv', 'tsv']);
 const EXT_PPTX = new Set(['pptx', 'pptm', 'ppsx', 'ppsm', 'potx', 'potm']);
 const EXT_ODF = new Set(['odt', 'odp']);
 
-/** @type {Record<string, { id: string, nom: string }>} */
-const CODE_LANGUAGES = {
+const CODE_LANGUAGES: Record<string, { id: string; nom: string }> = {
   py: { id: 'python', nom: 'Python' },
   pyw: { id: 'python', nom: 'Python' },
   js: { id: 'javascript', nom: 'JavaScript' },
@@ -88,11 +97,7 @@ const CODE_LANGUAGES = {
   r: { id: 'r', nom: 'R' },
 };
 
-/**
- * @param {string | null | undefined} name
- * @returns {string}
- */
-export function nameExtension(name) {
+export function nameExtension(name: string | null | undefined): string {
   const base = (String(name || '').trim().split(/[\\/]/).pop() || '').toLowerCase();
   if (!base) return '';
   if (base === 'dockerfile' || base === 'makefile') return base;
@@ -100,12 +105,8 @@ export function nameExtension(name) {
   return idx > 0 && idx < base.length - 1 ? base.slice(idx + 1) : '';
 }
 
-/**
- * Native media (image/video/audio) returns null for dedicated players.
- * @param {{ name?: string, nom?: string, type?: string, content_type?: string } | null | undefined} attachment
- * @returns {ReaderInfo | null}
- */
-export function detectAttachmentReader(attachment) {
+/** Native media (image/video/audio) returns null for dedicated players. */
+export function detectAttachmentReader(attachment: { name?: string; nom?: string; type?: string; content_type?: string } | null | undefined): ReaderInfo | null {
   if (!attachment) return null;
   const type = String(attachment.type || attachment.content_type || '').toLowerCase();
   const ext = nameExtension(attachmentName(attachment));
@@ -157,11 +158,7 @@ export function detectAttachmentReader(attachment) {
   return null;
 }
 
-/**
- * @param {number} index
- * @returns {string}
- */
-export function spreadsheetColumnName(index) {
+export function spreadsheetColumnName(index: number): string {
   let n = Math.max(0, Math.floor(Number(index) || 0));
   let s = '';
   while (n >= 0) {
@@ -171,12 +168,7 @@ export function spreadsheetColumnName(index) {
   return s;
 }
 
-/**
- * @param {unknown[][] | null | undefined} raw
- * @param {number} [maxColonnes]
- * @returns {{ colonnes: number, entetes: string[], lignes: SheetLine[] }}
- */
-export function normalizeSpreadsheetSheet(raw, maxColonnes = 100) {
+export function normalizeSpreadsheetSheet(raw: unknown[][] | null | undefined, maxColonnes: number = 100): { colonnes: number; entetes: string[]; lignes: SheetLine[] } {
   const rows = Array.isArray(raw) ? raw : [];
   let columnCount = 0;
   for (const r of rows) {
@@ -194,8 +186,7 @@ export function normalizeSpreadsheetSheet(raw, maxColonnes = 100) {
     return name ? `${letter} · ${name}` : letter;
   });
   const departure = hasHeader ? 1 : 0;
-  /** @type {SheetLine[]} */
-  const lines = [];
+  const lines: SheetLine[] = [];
   for (let i = departure; i < rows.length; i += 1) {
     const r = Array.isArray(rows[i]) ? rows[i] : [];
     const cells = Array.from({ length: columnCount }, (_, c) => (r[c] == null ? '' : String(r[c])));
@@ -205,24 +196,13 @@ export function normalizeSpreadsheetSheet(raw, maxColonnes = 100) {
   return { colonnes: columnCount, entetes: headers, lignes: lines };
 }
 
-/**
- * @param {unknown} val
- * @returns {number}
- */
-function cellCount(val) {
+function cellCount(val: unknown): number {
   const s = String(val == null ? '' : val).trim().replace(/\s+/g, '').replace(',', '.');
   if (!s || !/^[-+]?\d+(\.\d+)?$/.test(s)) return NaN;
   return Number(s);
 }
 
-/**
- * @param {SheetLine[] | null | undefined} lines
- * @param {string} [search]
- * @param {number | null} [sortColumn]
- * @param {'asc' | 'desc' | null} [sortDirection]
- * @returns {SheetLine[]}
- */
-export function filterAndSortTable(lines, search = '', sortColumn = null, sortDirection = null) {
+export function filterAndSortTable(lines: SheetLine[] | null | undefined, search: string = '', sortColumn: number | null = null, sortDirection: 'asc' | 'desc' | null = null): SheetLine[] {
   const q = String(search || '').trim().toLowerCase();
   let res = Array.isArray(lines) ? lines : [];
   if (q) {
@@ -247,21 +227,14 @@ export function filterAndSortTable(lines, search = '', sortColumn = null, sortDi
   return res;
 }
 
-/**
- * @param {unknown} text
- * @returns {DiffFile[]}
- */
-export function parseDiff(text) {
+export function parseDiff(text: unknown): DiffFile[] {
   const rawLines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
-  /** @type {DiffFile[]} */
-  const files = [];
-  /** @type {DiffFile | null} */
-  let current = null;
+  const files: DiffFile[] = [];
+  let current: DiffFile | null = null;
   let anchorRef = 0;
   let newOne = 0;
 
-  /** @param {string} [name] @returns {DiffFile} */
-  const ensure = (name = tp('lect.diff_default')) => {
+  const ensure = (name: string = tp('lect.diff_default')): DiffFile => {
     if (!current) {
       current = { fichier: name.trim(), ajouts: 0, retraits: 0, lignes: [] };
       files.push(current);
@@ -313,13 +286,8 @@ export function parseDiff(text) {
   return files;
 }
 
-/**
- * @param {XmlNode} container
- * @returns {OdfBlock[]}
- */
-function extractOdfContainerBlocks(container) {
-  /** @type {OdfBlock[]} */
-  const blocks = [];
+function extractOdfContainerBlocks(container: XmlNode): OdfBlock[] {
+  const blocks: OdfBlock[] = [];
   for (const enf of container.enfants || []) {
     if (enf.local === 'h') {
       const txt = nodeText(enf).trim();
@@ -344,11 +312,7 @@ function extractOdfContainerBlocks(container) {
   return blocks;
 }
 
-/**
- * @param {unknown} contentXmlText
- * @returns {{ type: 'slides', pages: { titre: string, blocs: OdfBlock[] }[] } | { type: 'texte', blocs: OdfBlock[] }}
- */
-export function extractOdfModel(contentXmlText) {
+export function extractOdfModel(contentXmlText: unknown): { type: 'slides'; pages: { titre: string; blocs: OdfBlock[] }[] } | { type: 'texte'; blocs: OdfBlock[] } {
   const tree = readXmlPure(contentXmlText);
   const near = allByName(tree, 'presentation')[0];
   if (near) {

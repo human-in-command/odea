@@ -1,10 +1,3 @@
-/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleOrg} UiPeopleOrg */
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleTeam} UiPeopleTeam */
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleMe} UiPeopleMe */
-/** @typedef {NonNullable<Reply<'GET /api/v3/ui/availabilities'>['items']>} Loans */
-/** @typedef {{role: string, team_id?: number | null, label?: string | null, email?: string | null}} InviteBody */
-/** @typedef {typeof screenCtx} PeopleCtx */
 import { $, api, clear, errorBox, h, navigate, tag } from '../core/core.js';
 import { stamp } from '../shell/state.js';
 import { isFiltering, unfilteredPath } from '../core/context-filter-pure.js';
@@ -20,41 +13,43 @@ import {
   normalizePeopleTab,
   orgSummaryStats,
   teamThreadCount,
-} from './people-pure.js';
+} from './people-pure.ts';
 import { unreadSentence } from '../core/unread-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
-import { ROLE, state, say, confirm, codeCard, platformView, linkCode, openInvitation } from './people-ui.js';
+import { ROLE, state, say, confirm, codeCard, platformView, linkCode, openInvitation } from './people-ui.ts';
 import { readDispositions, lentAgentsBlock } from '../core/layouts.js';
 import { canOpenTeamManage, hasLoansInTeams, lentAgentLines } from '../core/layout-pure.js';
-import { newTeamDrawer, inviteDrawer, membersTabView } from './people-members.js';
+import { newTeamDrawer, inviteDrawer, membersTabView } from './people-members.ts';
+
+import type {
+  Reply,
+  UiPeopleMe,
+  UiPeopleOrg,
+  UiPeopleTeam,
+} from '../../../tests/front/types/api.generated.js';
+import type { ReadOptions } from '../core/core-pure.js';
+import type { OtherOrg, ShownCode } from './people-ui.ts';
+
+export type { UiPeopleOrg, UiPeopleTeam, UiPeopleMe };
+export type Loans = NonNullable<Reply<'GET /api/v3/ui/availabilities'>['items']>;
+export type InviteBody = { role: string; team_id?: number | null; label?: string | null; email?: string | null };
+export type PeopleCtx = typeof screenCtx;
 
 export { linkCode, openInvitation };
 
-/** @type {number | null} */
-let chosen = null;
+let chosen: number | null = null;
 let activeTab = 'teams';
-/** @type {string | null} */
-let openDrawer = null;
-/** @type {number | null} */
-let managingTeamId = null;
-/** @type {import('./people-ui.js').ShownCode | null} */
-let showsCode = null;
-/** @type {Reply<'GET /api/v3/ui/people'> | null} */
-let lastPayload = null;
-/** @type {Map<number, Set<number>> | null} */
-let shownTeamIds = null;
-/** @type {Loans} */
-let lastLoans = [];
-/** @type {string[]} */
-let lastUnread = [];
-/** @type {Map<number, string>} */
-const recentInviteLinks = new Map();
+let openDrawer: string | null = null;
+let managingTeamId: number | null = null;
+let showsCode: ShownCode | null = null;
+let lastPayload: Reply<'GET /api/v3/ui/people'> | null = null;
+let shownTeamIds: Map<number, Set<number>> | null = null;
+let lastLoans: Loans = [];
+let lastUnread: string[] = [];
+const recentInviteLinks = new Map<number, string>();
 
-/**
- * @param {import('../core/core-pure.js').ReadOptions} [opts]
- */
-export async function loadPeople(opts) {
+export async function loadPeople(opts?: ReadOptions) {
   const el = $('#view-personnes');
   let v;
   let scoped = null;
@@ -62,9 +57,9 @@ export async function loadPeople(opts) {
   try {
     // Access management stays unfiltered; refetch under a context filter for team cards.
     [v, scoped, loans] = await Promise.all([
-      /** @type {Promise<Reply<'GET /api/v3/ui/people'>>} */ (api('GET', unfilteredPath('/api/v3/ui/people'), undefined, opts)),
+      api('GET', unfilteredPath('/api/v3/ui/people'), undefined, opts) as Promise<Reply<'GET /api/v3/ui/people'>>,
       isFiltering(currentContextFilter())
-        ? /** @type {Promise<Reply<'GET /api/v3/ui/people'>>} */ (api('GET', '/api/v3/ui/people', undefined, opts))
+        ? (api('GET', '/api/v3/ui/people', undefined, opts) as Promise<Reply<'GET /api/v3/ui/people'>>)
         : null,
       readDispositions(opts),
     ]);
@@ -77,7 +72,7 @@ export async function loadPeople(opts) {
   lastLoans = (loans && loans.items) || [];
   lastUnread = [...new Set([...(v.unread || []), ...(scoped?.unread || [])])];
   shownTeamIds = scoped
-    ? new Map((scoped.organizations || []).map((o) => [o.id, new Set((/** @type {UiPeopleOrg} */ (o).teams || []).map((team) => team.id))]))
+    ? new Map((scoped.organizations || []).map((o) => [o.id, new Set(((o as UiPeopleOrg).teams || []).map((team) => team.id))]))
     : null;
   renderPeople(v, lastLoans);
 }
@@ -86,30 +81,17 @@ function rerenderLocal() {
   if (lastPayload) renderPeople(lastPayload, lastLoans);
 }
 
-/**
- * @param {UiPeopleOrg} o
- * @returns {UiPeopleOrg}
- */
-function withShownTeams(o) {
+function withShownTeams(o: UiPeopleOrg): UiPeopleOrg {
   const kept = shownTeamIds && shownTeamIds.get(o.id);
   if (!kept) return o;
   return { ...o, teams: (o.teams || []).filter((team) => kept.has(team.id)) };
 }
 
-/**
- * @param {{id: number, name: string}} o
- * @param {InviteBody} body
- * @param {HTMLButtonElement} button
- * @param {HTMLElement} msg
- * @param {() => void} clearValue
- * @param {{autoCopy?: boolean}} [opts]
- */
-async function invite(o, body, button, msg, clearValue, opts = {}) {
+async function invite(o: { id: number; name: string }, body: InviteBody, button: HTMLButtonElement, msg: HTMLElement, clearValue: () => void, opts: { autoCopy?: boolean } = {}) {
   button.disabled = true;
   clear(msg);
   try {
-    const r = await /** @type {Promise<Reply<'POST /api/v3/ui/organizations/{org_id}/invitations'>>} */ (
-      api('POST', `/api/v3/ui/organizations/${o.id}/invitations`, body));
+    const r = await (api('POST', `/api/v3/ui/organizations/${o.id}/invitations`, body) as Promise<Reply<'POST /api/v3/ui/organizations/{org_id}/invitations'>>);
     const link = `${location.origin}/#invitation=${r.code}`;
     if (r.id != null) recentInviteLinks.set(r.id, link);
     let autoCopied = false;
@@ -141,21 +123,17 @@ async function invite(o, body, button, msg, clearValue, opts = {}) {
 const screenCtx = {
   loadPeople,
   rerenderLocal,
-  setOpenDrawer: (/** @type {string | null} */ v) => { openDrawer = v; },
-  setActiveTab: (/** @type {string} */ v) => { activeTab = v; },
+  setOpenDrawer: (v: string | null) => { openDrawer = v; },
+  setActiveTab: (v: string) => { activeTab = v; },
   invite,
   recentInviteLinks,
 };
 
-/**
- * @param {Reply<'GET /api/v3/ui/people'>} v
- * @param {Loans} loans
- */
-function renderPeople(v, loans) {
+function renderPeople(v: Reply<'GET /api/v3/ui/people'>, loans: Loans) {
   const el = $('#view-personnes');
   // Context filter narrows team cards server-side; access management stays unfiltered.
-  const mine = /** @type {UiPeopleOrg[]} */ ((v.organizations || []).filter((o) => o.my_role));
-  const others = /** @type {import('./people-ui.js').OtherOrg[]} */ ((v.organizations || []).filter((o) => !o.my_role));
+  const mine = (v.organizations || []).filter((o) => o.my_role) as UiPeopleOrg[];
+  const others = (v.organizations || []).filter((o) => !o.my_role) as OtherOrg[];
   if (!mine.some((o) => o.id === chosen)) {
     chosen = (defaultOrganization(mine) || {}).id ?? null;
     openDrawer = null;
@@ -203,12 +181,7 @@ function renderPeople(v, loans) {
   if (v.platform_admin) el.appendChild(platformView(others, screenCtx));
 }
 
-/**
- * @param {UiPeopleOrg} o
- * @param {Reply<'GET /api/v3/ui/people'>} v
- * @param {Loans} loans
- */
-function organisationView(o, v, loans) {
+function organisationView(o: UiPeopleOrg, v: Reply<'GET /api/v3/ui/people'>, loans: Loans) {
   const shown = withShownTeams(o);
   const stats = orgSummaryStats(shown);
   const drawer = o.can_manage && openDrawer === 'new-team'
@@ -228,11 +201,7 @@ function organisationView(o, v, loans) {
     h('div', { class: 'pp-tab-panel', role: 'tabpanel' }, panel));
 }
 
-/**
- * @param {UiPeopleOrg} o
- * @param {ReturnType<typeof orgSummaryStats>} stats
- */
-function organisationHeader(o, stats) {
+function organisationHeader(o: UiPeopleOrg, stats: ReturnType<typeof orgSummaryStats>) {
   const msg = state();
   const name = h('input', {
     type: 'text',
@@ -240,8 +209,7 @@ function organisationHeader(o, stats) {
     autocomplete: 'off',
     'aria-label': tp('people.new_org_name_aria'),
   });
-  /** @type {HTMLElement | null} */
-  let form = null;
+  let form: HTMLElement | null = null;
 
   const statsText = `${tn('people.teams', stats.teamCount)} · ${tn('people.members', stats.memberCount)}`;
   const titleRow = h('div', { class: 'pp-org-title-row' },
@@ -252,7 +220,7 @@ function organisationHeader(o, stats) {
       type: 'button',
       text: t('people.rename'),
       onclick: () => {
-        const renaming = /** @type {HTMLElement} */ (form);
+        const renaming = form as HTMLElement;
         titleRow.hidden = true;
         renaming.hidden = false;
         name.value = o.name;
@@ -270,7 +238,7 @@ function organisationHeader(o, stats) {
 
   if (o.can_manage) {
     const close = () => {
-      /** @type {HTMLElement} */ (form).hidden = true;
+      (form as HTMLElement).hidden = true;
       titleRow.hidden = false; clear(msg);
     };
     const go = async () => {
@@ -280,7 +248,7 @@ function organisationHeader(o, stats) {
       try { await api('PATCH', `/api/v3/ui/organizations/${o.id}`, { name: n }); loadPeople(); }
       catch (e) { if (e.status !== 401) say(msg, e); }
     };
-    name.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
+    name.addEventListener('keydown', (ev: KeyboardEvent) => {
       if (ev.key === 'Enter') { ev.preventDefault(); go(); }
       if (ev.key === 'Escape') { ev.preventDefault(); close(); }
     });
@@ -321,11 +289,8 @@ function organisationHeader(o, stats) {
   return h('header', { class: 'pp-org-head' }, headerMain, actions);
 }
 
-/**
- * @param {ReturnType<typeof orgSummaryStats>} stats
- */
-function organisationTabs(stats) {
-  const tabBtn = (/** @type {string} */ id, /** @type {string} */ label, /** @type {number} */ count, pendingCount = 0) => h('button', {
+function organisationTabs(stats: ReturnType<typeof orgSummaryStats>) {
+  const tabBtn = (id: string, label: string, count: number, pendingCount = 0) => h('button', {
     class: `pp-tab${activeTab === id ? ' on' : ''}`,
     type: 'button',
     role: 'tab',
@@ -350,12 +315,7 @@ function organisationTabs(stats) {
     tabBtn('members', tp('people.tab_members'), stats.memberCount, stats.pendingInviteCount));
 }
 
-/**
- * @param {UiPeopleOrg} o
- * @param {UiPeopleMe | null} me
- * @param {Loans} loans
- */
-function teamsTabView(o, me, loans) {
+function teamsTabView(o: UiPeopleOrg, me: UiPeopleMe | null, loans: Loans) {
   const guests = new Set((o.members || []).filter((m) => m.role === 'guest').map((m) => m.login));
   const membersMap = memberLookup(o.members);
   const iAmGuest = o.my_role === 'guest';
@@ -367,14 +327,7 @@ function teamsTabView(o, me, loans) {
     body);
 }
 
-/**
- * @param {UiPeopleTeam} team
- * @param {string} name
- * @param {ReturnType<typeof memberLookup>} membersMap
- * @param {boolean} isManaging
- * @param {HTMLElement} msg
- */
-function teamMemberChips(team, name, membersMap, isManaging, msg) {
+function teamMemberChips(team: UiPeopleTeam, name: string, membersMap: ReturnType<typeof memberLookup>, isManaging: boolean, msg: HTMLElement) {
   return (team.members || []).length
     ? (team.members || []).map((login) => {
       const info = formatMemberLabel(login, membersMap);
@@ -398,14 +351,7 @@ function teamMemberChips(team, name, membersMap, isManaging, msg) {
     : [h('span', { class: 'faint', text: tp('people.nobody') })];
 }
 
-/**
- * @param {UiPeopleOrg} o
- * @param {UiPeopleTeam} team
- * @param {string} name
- * @param {ReturnType<typeof lentAgentLines>} mine
- * @param {HTMLElement} msg
- */
-function teamManageDrawer(o, team, name, mine, msg) {
+function teamManageDrawer(o: UiPeopleOrg, team: UiPeopleTeam, name: string, mine: ReturnType<typeof lentAgentLines>, msg: HTMLElement) {
   const canManageOrg = !!o.can_manage;
   const outside = canManageOrg ? (o.members || []).filter((m) => !(team.members || []).includes(m.login)) : [];
   const addControl = canManageOrg && !team.is_default && outside.length ? (() => {
@@ -474,16 +420,7 @@ function teamManageDrawer(o, team, name, mine, msg) {
     canManageOrg && del ? del.msg : null);
 }
 
-/**
- * @param {UiPeopleOrg} o
- * @param {UiPeopleTeam} team
- * @param {UiPeopleMe | null} me
- * @param {ReturnType<typeof memberLookup>} membersMap
- * @param {Set<string>} guests
- * @param {boolean} iAmGuest
- * @param {Loans} loans
- */
-function teamCard(o, team, me, membersMap, guests, iAmGuest, loans) {
+function teamCard(o: UiPeopleOrg, team: UiPeopleTeam, me: UiPeopleMe | null, membersMap: ReturnType<typeof memberLookup>, guests: Set<string>, iAmGuest: boolean, loans: Loans) {
   const msg = state();
   const name = displayTeamName(team, tp('people.team_general'));
   const mine = lentAgentLines(loans, team.id);

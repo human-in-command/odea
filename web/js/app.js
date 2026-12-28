@@ -422,7 +422,7 @@ async function start() {
  * @param {AppUser | null} connected
  */
 function arrival(code, connected) {
-  void import('./people/people.js').then((m) => {
+  void import('./people/people.ts').then((m) => {
     bootDone();
     // Hide lock only after people.js loads so the page is never left blank.
     auth.lock.hidden = true;
