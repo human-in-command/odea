@@ -1,0 +1,23 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const el = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : (k === 'style' || k === 'classList' || k === 'dataset' ? new Proxy({}, { get: () => () => {} }) : () => el())), set: (t, k, v) => { t[k] = v; return true; } });
+globalThis.window ??= globalThis;
+globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+globalThis.window.matchMedia ??= globalThis.matchMedia;
+globalThis.addEventListener ??= () => {};
+globalThis.document ??= el();
+globalThis.navigator ??= { userAgent: 'node', language: 'fr' };
+globalThis.localStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+const { clearTints, sessionStyle } = await import('../../../web/js/core/core-ident.js');
+const { setSessionPalette, setTints } = await import('../../../web/js/sessions/sessions-shared.js');
+
+test('Sessions repaints its shades after another screen posted its registers', () => {
+  setSessionPalette(new Map([['lien', 1]]), new Map());
+  setTints(null, { aaa: 3 });
+  const first = sessionStyle('aaa', 'lien');
+  clearTints({ slots: { lien: 5 }, colors: {}, takeovers: {}, shades: {} });
+  assert.notEqual(sessionStyle('aaa', 'lien'), first);
+  setTints(null, { aaa: 3 });
+  assert.equal(sessionStyle('aaa', 'lien'), first);
+});

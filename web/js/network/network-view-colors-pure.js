@@ -1,5 +1,5 @@
 // @ts-check
-import { freeColor, nearGold, sceneTint } from '../core/tints-pure.js';
+import { freeColor, nearGold, rankedShade, sceneTint, LIGHT_SCENE_BACKGROUNDS } from '../core/tints-pure.js';
 
 /** @typedef {[number, number, number]} RGB */
 
@@ -63,12 +63,17 @@ export function darkSessionColor({ color_hex: hex, color_slot: slot }, slots) {
   return own && !nearGold(own) ? sceneTint(own, false) : slot == null ? null : slots[slot % slots.length];
 }
 
-/** @param {{color_hex?: string|null, color_slot?: number|null}} session @param {string[]} slots light theme column @returns {string | null} */
-export function lightSessionColor(session, slots) {
+/** @param {{color_hex?: string|null, color_slot?: number|null}} session @param {string[]} slots light theme column @returns {string | null} the color of the project, without any shade */
+export function lightProjectOf(session, slots) {
   const own = freeColor(session.color_hex);
   if (own && !nearGold(own)) {
     const dark = sceneTint(own, false);
     return dark ? lightProjectColor(dark) : null;
   }
   return session.color_slot == null ? null : slots[session.color_slot % slots.length];
+}
+
+/** @param {{color_hex?: string|null, color_slot?: number|null, shade?: number|null}} session @param {string[]} slots light theme column @returns {string | null} */
+export function lightSessionColor(session, slots) {
+  return rankedShade(lightProjectOf(session, slots), session.shade, LIGHT_SCENE_BACKGROUNDS);
 }

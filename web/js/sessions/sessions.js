@@ -308,7 +308,7 @@ function render() {
     ? /** @type {HTMLElement} */ (document.activeElement).dataset.fb : null;
   followPath();
   const everyOne = last.data.sessions || [];
-  setTints(everyOne, last.data.takeovers);
+  setTints(last.data.takeovers, last.data.shades);
   const { open: openOnes, hibernated: hibernatedOnes, ended: endedOnes } = splitSessionTabs(everyOne);
   const inTerminated = tab === 'terminees';
   const inHibernated = tab === 'hibernees';

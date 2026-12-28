@@ -335,3 +335,7 @@ button.msg-sys-pill { cursor: pointer; }
 .reply-file-status:empty { display: none; }
 .msg-reply .msg-reply-who { color: var(--sess, var(--text-strong)); }
 [data-theme="clair"] .msg-reply .msg-reply-who { color: var(--sess-light, var(--sess, var(--text-strong))); }
+.msg-reply .msg-reply-who.humain,
+[data-theme="clair"] .msg-reply .msg-reply-who.humain,
+:root[data-palette="editorial"] .msg-reply .msg-reply-who.humain,
+:root[data-theme="clair"][data-palette="editorial"] .msg-reply .msg-reply-who.humain { color: var(--humain); }

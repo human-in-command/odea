@@ -494,28 +494,25 @@ cas('tints-pure: grounds for each theme match odea.css', () => {
 
 cas('light tints: >= 4.5:1 on light grounds, all slots, twelve hues', () => {
   for (let slot = 0; slot < T.SLOT_COLORS.length; slot += 1) {
-    const t = T.createTints((i) => `repli${i}`, T.LIGHT_BACKGROUNDS);
-    t.poser({ slots: { r: slot }, takeovers: {} });
-    const vus = [];
-    for (let k = 0; k < 12; k += 1) {
-      const c = t.color(`s${k}`, 'r');
-      vus.push(c);
-      for (const f of T.LIGHT_BACKGROUNDS) assert.ok(T.contrast(c, f) >= 4.5 - 1e-9, `case ${slot} nuance ${k} ${c} sur ${f}`);
+    const cols = T.shades(T.SLOT_COLORS[slot], 12, T.LIGHT_BACKGROUNDS);
+    assert.equal(new Set(cols).size, 12, `case ${slot} : nuances distinctes`);
+    for (const c of cols) {
+      for (const f of T.LIGHT_BACKGROUNDS) assert.ok(T.contrast(c, f) >= 4.5 - 1e-9, `case ${slot} ${c} sur ${f}`);
       assert.ok(T.contrast(c, hex6(CLAIR.text)) >= 1.5, `${c} se confond avec le texte`);
     }
-    assert.equal(new Set(vus).size, 12, `case ${slot} : nuances distinctes`);
-    assert.ok(Math.abs(T.tintOk(vus[0]) - T.tintOk(T.SLOT_COLORS[slot])) < 8, `case ${slot} : même famille`);
+    const t = T.createTints((i) => `repli${i}`, T.LIGHT_BACKGROUNDS);
+    t.poser({ slots: { r: slot }, takeovers: {} });
+    const c = t.color('s0', 'r');
+    assert.ok(Math.abs(T.tintOk(c) - T.tintOk(T.SLOT_COLORS[slot])) < 8, `case ${slot} : même famille`);
   }
 });
 
 // All slots: in light mode, the lightness range that holds 4.5:1 is narrow; the 3rd
 // and 4th shades of a slot squeeze there around 0.038 (the former palette already fell
 // to 0.039 on green). Perception threshold: ~0.02.
-cas('light tints: first four sessions of a repository remain distinguishable', () => {
+cas('light tints: first four shades of a repository remain distinguishable', () => {
   for (let slot = 0; slot < T.SLOT_COLORS.length; slot += 1) {
-    const t = T.createTints((i) => `r${i}`, T.LIGHT_BACKGROUNDS);
-    t.poser({ slots: { lien: slot }, takeovers: {} });
-    const cols = ['a', 'b', 'c', 'd'].map((c) => t.color(c, 'lien'));
+    const cols = T.shades(T.SLOT_COLORS[slot], 4, T.LIGHT_BACKGROUNDS);
     for (let i = 0; i < cols.length; i += 1) for (let k = i + 1; k < cols.length; k += 1) assert.ok(T.gap(cols[i], cols[k]) >= 0.035, `case ${slot} : ${cols[i]} / ${cols[k]}`);
   }
 });

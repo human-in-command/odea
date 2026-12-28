@@ -1478,7 +1478,6 @@ const RAW_READER_STATE_CEILINGS = {
 
 const RAW_CREATE_TINTS_CEILINGS = {
   'web/js/core/core-ident.js': 2,
-  'web/js/sessions/sessions-shared.js': 2,
 };
 
 const SCREEN_RAW_READS = [
@@ -1487,6 +1486,7 @@ const SCREEN_RAW_READS = [
   { name: 'answered', allowed: 'documents/documents-names-pure.js', text: 'code', pattern: /(?<!\b(?:groups|counts))\.answered\b(?!\s*=[^=])/g, ceilings: RAW_ANSWERED_CEILINGS },
   { name: 'reader.state', allowed: 'documents/documents-names-pure.js', text: 'code', pattern: /\breader\??\.state\b(?!\s*=[^=])/g, ceilings: RAW_READER_STATE_CEILINGS },
   { name: 'createTints', allowed: 'core/tints-pure.js', text: 'code', pattern: /\bcreateTints\s*\(/g, ceilings: RAW_CREATE_TINTS_CEILINGS },
+  { name: 'shades', allowed: 'core/tints-pure.js', text: 'code', pattern: /\bshades\s*\(/g, ceilings: {} },
 ];
 
 
@@ -1543,7 +1543,7 @@ test('guardrail 16: web/js never mentions a copy of a server rule (comments incl
   );
 });
 
-test('guardrail 17: in_turn, busy, answered, reader.state and createTints are used only in their one allowed module', () => {
+test('guardrail 17: in_turn, busy, answered, reader.state, createTints and shades are used only in their one allowed module', () => {
   const owners = SCREEN_RAW_READS.map((rule) => `${rule.name} in web/js/${rule.allowed}`).join('; ');
   const drift = screenRawReadDrift(readScreenSources());
   assert.deepEqual(

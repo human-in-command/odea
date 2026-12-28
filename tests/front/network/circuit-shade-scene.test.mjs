@@ -1,0 +1,67 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const universal = () => new Proxy(function stub() {}, {
+  get: (_target, key) => (key === Symbol.toPrimitive ? () => 0 : key === 'then' ? undefined : universal()),
+  apply: () => universal(),
+  construct: () => universal(),
+  set: () => true,
+});
+
+class FakeColor {
+  constructor(hex) { this.hex = hex; }
+}
+
+const fakeThree = new Proxy({ Color: FakeColor }, {
+  get: (target, key) => (key in target ? target[key] : universal()),
+});
+const V = { THREE: fakeThree };
+
+const theme = { dataset: { theme: 'sombre' } };
+globalThis.addEventListener = () => {};
+globalThis.removeEventListener = () => {};
+globalThis.fetch = () => new Promise(() => {});
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, removeEventListener() {} };
+globalThis.document = { hidden: false, documentElement: theme, addEventListener() {}, querySelector: () => null, createElement: () => universal(), head: { appendChild() {} } };
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+globalThis.performance = { now: () => 1000 };
+globalThis.requestAnimationFrame = () => 1;
+globalThis.cancelAnimationFrame = () => {};
+globalThis.devicePixelRatio = 1;
+
+const { towerColor } = await import('../../../web/js/network/network-city-batches.js');
+const { projectTints } = await import('../../../web/js/network/network-circuit-tracks.js');
+const { forgetPalette } = await import('../../../web/js/network/network-palette.js');
+const { SLOT_COLORS_LIGHT } = await import('../../../web/js/core/tints-pure.js');
+
+const useTheme = (name) => { theme.dataset.theme = name; forgetPalette(); };
+
+test('dark Circuit: a tower takes its agent shade, and its project color without one', () => {
+  useTheme('sombre');
+  const project = towerColor(V, { color_slot: 1, shade: null }, '#123456', true, false).hex;
+  assert.equal(project, '#123456');
+  const shaded = towerColor(V, { color_slot: 1, shade: 3 }, '#123456', true, false).hex;
+  assert.notEqual(shaded, project);
+  assert.equal(towerColor(V, { color_slot: 1, shade: 3 }, '#123456', true, false).hex, shaded);
+});
+
+test('light Circuit: a tower takes its agent shade, and its project color without one', () => {
+  useTheme('clair');
+  const project = towerColor(V, { color_slot: 1, shade: null }, '#123456', true, true).hex;
+  assert.equal(project, SLOT_COLORS_LIGHT[1]);
+  const shaded = towerColor(V, { color_slot: 1, shade: 3 }, '#123456', true, true).hex;
+  assert.notEqual(shaded, project);
+});
+
+test('light Circuit: a project line keeps the project color, whatever shade its last agent has', () => {
+  useTheme('clair');
+  const g = { aviz: new Map([['a', { n: { sess: { repo: 'lien', color_slot: 1, shade: 3 } } }]]), repoTints: new Map([['lien', '#999999']]) };
+  assert.equal(projectTints(g, V)('lien').hex, SLOT_COLORS_LIGHT[1]);
+});
+
+test('dark Circuit: a project line keeps the scene color of its project', () => {
+  useTheme('sombre');
+  const g = { aviz: new Map(), repoTints: new Map([['lien', '#abcdef']]) };
+  assert.equal(projectTints(g, V)('lien').hex, '#abcdef');
+});

@@ -31,3 +31,13 @@ test('the forest gives the scene the slot color of its theme; a gold custom colo
   assert.equal(lightSessionColor(session, slots), '#6fb6ff');
   assert.equal(darkSessionColor({}, slots), null);
 });
+
+test('a server shade rank moves a session off its project color; rank 0 keeps it', () => {
+  const slotsLight = ['#000000', '#228131'];
+  const project = lightSessionColor({ color_slot: 1 }, slotsLight);
+  assert.equal(lightSessionColor({ color_slot: 1, shade: 0 }, slotsLight), project);
+  assert.equal(lightSessionColor({ color_slot: 1, shade: null }, slotsLight), project);
+  const shaded = lightSessionColor({ color_slot: 1, shade: 3 }, slotsLight);
+  assert.notEqual(shaded, project);
+  assert.equal(lightSessionColor({ color_slot: 1, shade: 3 }, slotsLight), shaded);
+});

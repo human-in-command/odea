@@ -36,8 +36,6 @@ function authorPill(q) {
  */
 function shadeAuthors(data) {
   clearTints(data.tints);
-  const all = [...(data.all_questions || data.questions)].sort((a, b) => a.request_id - b.request_id);
-  for (const q of all) if (q.author_session_code) sessionStyle(q.author_session_code, q.author_repo);
 }
 
 /**

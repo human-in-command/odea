@@ -113,7 +113,7 @@ const registre = (t, fonds = T.DARK_BACKGROUNDS) => {
 };
 
 cas('in a thread, repository free color sets its sessions tint', () => {
-  const r = registre({ slots: { lien: 1 }, colors: { lien: '#c0ffee' } });
+  const r = registre({ slots: { lien: 1 }, colors: { lien: '#c0ffee' }, shades: { bbb: 3 } });
   assert.equal(r.color('aaa', 'lien'), '#c0ffee');
   const b = r.color('bbb', 'lien');
   assert.notEqual(b, '#c0ffee');

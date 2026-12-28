@@ -232,6 +232,18 @@ export function shades(base, n, backgrounds = BACKGROUNDS) {
   return shadeSequence(base, n, backgrounds).slice(0, n);
 }
 
+/**
+ * @param {string|null|undefined} base
+ * @param {unknown} rank server shade rank, absent or 0 keeps the base
+ * @param {string[]} backgrounds
+ * @returns {string|null}
+ */
+export function rankedShade(base, rank, backgrounds = BACKGROUNDS) {
+  if (!base || !Number.isInteger(rank) || /** @type {number} */ (rank) <= 0) return base || null;
+  const k = /** @type {number} */ (rank) % SHADE_COUNT;
+  return k ? shades(base, k + 1, backgrounds)[k] : base;
+}
+
 /** @param {string|null|undefined} repo @returns {boolean} */
 const hasRepo = (repo) => !!repo && repo !== NO_REPO;
 
@@ -255,6 +267,8 @@ export function sessionFold(i, backgrounds = BACKGROUNDS, palette = null) {
   return shades(base, 1, backgrounds)[0];
 }
 
+export const SHADE_COUNT = 12;
+
 /** @typedef {Record<string, {from?: string, repo?: string}>} Takeovers */
 
 /**
@@ -271,11 +285,10 @@ export function createTints(fallbackFold, backgrounds = BACKGROUNDS, slotPalette
   let readingsTaken = new Map();
   /** @type {Map<string, string>} */
   let delivered = new Map();
-  /** @type {Map<string, number>} */
-  let byRepo = new Map();
-  let nFold = 0;
   /** @type {string|null} */
   let lastPaletteKey = null;
+  /** @type {Map<string, number>} */
+  let ranks = new Map();
 
   /** @returns {string[]|null} */
   function resolvePalette() {
@@ -284,14 +297,17 @@ export function createTints(fallbackFold, backgrounds = BACKGROUNDS, slotPalette
   }
 
   /**
-   * @param {{slots?: Record<string, number>|null, colors?: Record<string, string>|null, takeovers?: Takeovers|null}|null|undefined} tints
+   * @param {{slots?: Record<string, number>|null, colors?: Record<string, string>|null, takeovers?: Takeovers|null, shades?: Record<string, number>|null}|null|undefined} tints
    */
   function putDown(tints) {
     const t = tints || {};
-    slots = new Map(Object.entries(t.slots || {}));
-    colors = new Map(Object.entries(t.colors || {}));
-    readingsTaken = new Map(Object.entries(t.takeovers || {}));
-    delivered = new Map(); byRepo = new Map(); nFold = 0;
+    for (const repo of new Set([...Object.keys(t.slots || {}), ...Object.keys(t.colors || {})])) {
+      if (t.slots && repo in t.slots) slots.set(repo, t.slots[repo]); else slots.delete(repo);
+      if (t.colors && repo in t.colors) colors.set(repo, t.colors[repo]); else colors.delete(repo);
+    }
+    for (const [code, take] of Object.entries(t.takeovers || {})) readingsTaken.set(code, take);
+    for (const [code, rank] of Object.entries(t.shades || {})) ranks.set(code, rank);
+    delivered = new Map();
     lastPaletteKey = null;
   }
 
@@ -300,36 +316,34 @@ export function createTints(fallbackFold, backgrounds = BACKGROUNDS, slotPalette
     const pal = resolvePalette();
     const pKey = pal ? pal.join(',') : '';
     if (lastPaletteKey !== null && lastPaletteKey !== pKey) {
-      delivered = new Map(); byRepo = new Map(); nFold = 0;
+      delivered = new Map();
     }
     lastPaletteKey = pKey;
     const done = delivered.get(code);
     if (done !== undefined) return done;
-    // Walk back to the first session of the chain; the visited set ends a cycle.
-    const chain = new Set([code]);
-    let at = code; let atRepo = repo; let col;
-    while (col === undefined) {
+    const members = [code];
+    const seen = new Set([code]);
+    let at = code; let atRepo = repo; let loop = null;
+    for (;;) {
       const link = readingsTaken.get(at);
-      if (!link || !link.from || chain.has(link.from)) break;
+      if (!link || !link.from) break;
+      if (seen.has(link.from)) { loop = members.slice(members.indexOf(link.from)); break; }
       at = link.from; atRepo = link.repo;
-      chain.add(at);
-      col = delivered.get(at);
+      seen.add(at); members.push(at);
     }
-    if (col === undefined) col = allot(atRepo, pal);
-    for (const c of chain) delivered.set(c, col);
+    const holder = loop ? loop.reduce((m, c) => (c < m ? c : m)) : members.find((m) => Number.isInteger(ranks.get(m)));
+    const held = holder === undefined ? undefined : ranks.get(holder);
+    const rank = Number.isInteger(held) ? /** @type {number} */ (held) % SHADE_COUNT : 0;
+    const col = allot(rank, atRepo, pal);
+    delivered.set(code, col);
     return col;
   }
 
-  /** @param {string|null|undefined} repo @param {string[]|null} pal @returns {string} */
-  function allot(repo, pal) {
+  /** @param {number} rank @param {string|null|undefined} repo @param {string[]|null} pal @returns {string} */
+  function allot(rank, repo, pal) {
     const base = repo && hasRepo(repo) ? repoBase({ slot: slots.get(repo), hex: colors.get(repo) }, pal || SLOT_COLORS) : null;
-    if (base && repo) {
-      const taken = byRepo.get(repo) || 0;
-      byRepo.set(repo, taken + 1);
-      return shadeSequence(base, taken + 1, backgrounds)[taken];
-    }
-    nFold += 1;
-    return fallbackFold(nFold - 1, pal);
+    if (base && repo) return shades(base, rank + 1, backgrounds)[rank];
+    return fallbackFold(rank, pal);
   }
 
   return { poser: putDown, color };

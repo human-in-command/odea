@@ -1,6 +1,6 @@
 // @ts-check
 
-import { $, api, h } from '../core/core.js';
+import { $, api, clearTints, h } from '../core/core.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { rememberRefs } from '../messages/messages.js';
 import { deckEntries } from './for-you-deck-pure.js';
@@ -72,6 +72,7 @@ async function read(side) {
   try {
     const page = /** @type {HistoryPage} */ (await api('GET', `/api/v3/ui/for-you/history?limit=${PAGE}${at}`));
     if (epoch !== view.epoch) return;
+    if (page.tints) clearTints(/** @type {Parameters<typeof clearTints>[0]} */ (/** @type {unknown} */ (page.tints)));
     rememberRefs(page.refs, historyRefTexts(page));
     view.history = mergePage(view.history, page, side);
     view.failed = null;

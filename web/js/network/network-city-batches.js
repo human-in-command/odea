@@ -3,7 +3,7 @@ import { CITY_HEIGHT } from './network-city-places-pure.js';
 import { CIRCUIT_LEVELS, circuitTowers, moveCircuitTowers } from './network-circuit-towers.js';
 import { lightSessionColor } from './network-view-colors-pure.js';
 import { CIRCUIT_GOLD_HOT } from './network-palette-pure.js';
-import { SLOT_COLORS_LIGHT } from '../core/tints-pure.js';
+import { DARK_SCENE_BACKGROUNDS, SLOT_COLORS_LIGHT, rankedShade } from '../core/tints-pure.js';
 import { pastWarmth } from './network-city-past.js';
 import { liveCircuit } from './network-circuit-life.js';
 import { cacheWarmth, outputRate, rise, risesForView } from './network-city-rise-pure.js';
@@ -70,8 +70,11 @@ function raise(/** @type {any[]} */ objects, /** @type {any[]} */ items, /** @ty
   }
 }
 
-function projectColor(/** @type {any} */ V, /** @type {any} */ sess, /** @type {any} */ themed, /** @type {string[]|null} */ slots) {
-  return new V.THREE.Color((slots && sess && lightSessionColor(sess, slots)) || themed);
+/** @param {any} V @param {any} sess @param {any} themed @param {boolean} round @param {boolean} light @returns {any} */
+export function towerColor(V, sess, themed, round, light) {
+  const color = !round || !sess ? null
+    : light ? lightSessionColor(sess, SLOT_COLORS_LIGHT) : rankedShade(typeof themed === 'string' ? themed : null, sess.shade, DARK_SCENE_BACKGROUNDS);
+  return new V.THREE.Color(color || themed);
 }
 
 function drawCircuit(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} */ scene, /** @type {any[]} */ towers) {
@@ -95,7 +98,6 @@ function drawCircuit(/** @type {any} */ g, /** @type {any} */ V, /** @type {any}
 function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} */ scene, /** @type {any[]} */ columns) {
   const P = paletteScene(), light = P.clair, rest = new V.THREE.Color(P.repos);
   const round = !!rendered().circuit;
-  const slots = !(round && light) ? null : SLOT_COLORS_LIGHT;
   const visible = columns.filter((c) => c.shaft);
   const switched = visible.length > 0 && visible.every((c) => !c.shaft.wasLotted);
   const view = risesForView(g.towerRises, { round, wasRound: g.roundTowers, switched, snap: !!g.towerSnap, gliding: true });
@@ -116,7 +118,7 @@ function drawTowers(/** @type {any} */ g, /** @type {any} */ V, /** @type {any} 
   const unborn = births(g, stand, now);
   /** @type {Map<string, {sess: any, x: number, z: number, h: number}>} */ const heads = new Map();
   const colorOf = (/** @type {any} */ v, /** @type {any} */ shaft) =>
-    projectColor(V, repoG5(v.n) === NO_REPOSITORY ? null : v.n.sess, g.repoTints?.get(repoG5(v.n)) || shaft.color, slots);
+    towerColor(V, repoG5(v.n) === NO_REPOSITORY ? null : v.n.sess, g.repoTints?.get(repoG5(v.n)) || shaft.color, round, light);
   if (round) {
     const lived = liveCircuit(g, columns, { then, still: REDUCED || replayCut() !== null, light, V, unborn, colorOf });
     circuit.push(...lived.towers);

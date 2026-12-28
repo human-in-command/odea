@@ -151,7 +151,9 @@ export function readOverview(rawOv) {
   const layers = activeLayers(ov);
   /** @type {UiSession[]} */
   const sessions = [];
+  const shadeOf = ov.shades || {};
   for (const s of (w && w.sessions) || []) {
+    /** @type {UiSession & {shade?: number}} */ (s).shade = shadeOf[s.code];
     if (!layers || nodeVisibleUnderLayers({ sess: s }, layers)) sessions.push(s);
   }
   /** @type {OverviewRead['threadList']} */

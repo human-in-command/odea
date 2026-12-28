@@ -1,6 +1,6 @@
 
 import { tp } from '../i18n/i18n-pure.js';
-import { SESSION_STATE, h, hasRepo, doSessionName, textPresence, tag,
+import { SESSION_STATE, clearTints, h, hasRepo, doSessionName, sessionStyle, textPresence, tag,
   toolName } from '../core/core.js';
 import { formatAgentAddress } from '../participants/agent-address-pure.js';
 import { endEffect, endText } from './session-actions.js';
@@ -9,7 +9,7 @@ import { tags as autoTags } from './auto-handoff-pure.js';
 import { hibernatedContextView, isHibernatedSession } from './warm-hibernate-pure.js';
 import { sessionInitials } from '../machines/machines-pure.js';
 import { blockedText } from '../core/core-pure.js';
-import { repoBase, createTints, LIGHT_BACKGROUNDS, DARK_BACKGROUNDS, SLOT_COLORS_LIGHT, sessionFold } from '../core/tints-pure.js';
+import { repoBase } from '../core/tints-pure.js';
 import { activitySession } from '../activity/activity.ts';
 import { duration, timePart } from '../activity/activity-pure.ts';
 import { toggleSelection, shownState, selectionState, endException, shortenedThreads,
@@ -79,11 +79,6 @@ export const CAUSE = {
 let slots = new Map();
 /** @type {Map<string, string>} */
 let colors = new Map();
-// Registers reset when palette/sessions change; shades assigned by session id stay stable.
-const tints = createTints((i, pal) => sessionFold(i, DARK_BACKGROUNDS, pal), DARK_BACKGROUNDS);
-const lightTints = createTints((i, pal) => sessionFold(i, LIGHT_BACKGROUNDS, pal), LIGHT_BACKGROUNDS, SLOT_COLORS_LIGHT);
-/** @type {string | null} */
-let tintsKey = null;
 
 /**
  * @param {Map<string, number>} nextSlots
@@ -107,17 +102,11 @@ export const pct = (s) => (s && s.metrics && s.metrics.percent != null ? s.metri
 export const repoBaseValue = (repoName) => (slots.has(repoName) ? repoBase({ slot: slots.get(repoName), hex: colors.get(repoName) }) : null);
 
 /**
- * @param {SessionRow[]} sessions
  * @param {import('../core/tints-pure.js').Takeovers | null} [takeovers]
+ * @param {Record<string, number> | null} [shades]
  */
-export function setTints(sessions, takeovers) {
-  const withSlot = sessions.filter((s) => s.code && slots.has(s.repo)).sort((a, b) => a.id - b.id);
-  const key = JSON.stringify([[...slots], [...colors], withSlot.map((s) => s.id), takeovers]);
-  if (key === tintsKey) return;
-  tintsKey = key;
-  const t = { slots: Object.fromEntries(slots), colors: Object.fromEntries(colors), takeovers: takeovers || {} };
-  tints.poser(t); lightTints.poser(t);
-  for (const s of withSlot) { tints.color(s.code, s.repo); lightTints.color(s.code, s.repo); }
+export function setTints(takeovers, shades) {
+  clearTints({ slots: Object.fromEntries(slots), colors: Object.fromEntries(colors), takeovers: takeovers || {}, shades: shades || {} });
 }
 
 /**
@@ -265,9 +254,7 @@ export function ring(s) {
   const p = (s.ended_at || hib) ? null : pct(s);
   const e = hib ? 'hibernee' : s.ended_at ? 'terminee' : shownState(s);
   const base = repoBaseValue(s.repo);
-  const c = base && s.code
-    ? `--c:${base};--sess:${tints.color(s.code, s.repo)};--sess-light:${lightTints.color(s.code, s.repo)}`
-    : null;
+  const c = base && s.code ? `--c:${base};${sessionStyle(s.code, s.repo)}` : null;
   const state = hib ? tp('wh.badge') : s.ended_at ? tp('ss.fin_ended') : V2_STATE[e];
   return h('span', { class: `ss-o ${ringLevel(p)}${c ? ' teinte' : ''}`, style: `--p:${p ?? 0}${c ? `;${c}` : ''}`,
     role: 'img', 'aria-label': p != null ? `${state}, ${tp('ss.ctx_pct', { p })}` : state,
