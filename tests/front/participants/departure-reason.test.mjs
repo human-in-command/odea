@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const dossier = '../../../web/js/participants/';
 let D;
 try {
-  D = await import(fileURLToPath(new URL(dossier + 'departure-pure.js', import.meta.url)));
+  D = await import(fileURLToPath(new URL(dossier + 'departure-pure.ts', import.meta.url)));
 } catch (e) { console.error(`FAILED: ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

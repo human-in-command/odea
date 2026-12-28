@@ -2,7 +2,7 @@
 
 // Confidentiality: someone else's agent is read by its name and owner, never by its machine
 // (the server does not send it, and the screen never reconstructs it).
-import { externalAgentDisplayName, publicNameSource, shouldAppendOwner } from '../participants/agent-name-pure.js';
+import { externalAgentDisplayName, publicNameSource, shouldAppendOwner } from '../participants/agent-name-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewTeam} OverviewTeam */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewTeamMember & {handle?: string}} OverviewMember */

@@ -8,7 +8,7 @@ globalThis.addEventListener ??= () => {};
 globalThis.removeEventListener ??= () => {};
 globalThis.dispatchEvent ??= () => true;
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-const { pplChip } = await import('../../../web/js/participants/participants.js');
+const { pplChip } = await import('../../../web/js/participants/participants.ts');
 
 const agent = {
   agent_type: 'claude',

@@ -4,7 +4,7 @@ import { TOOLS, providerName } from '../core/tools.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { deprecatedMark } from './machines-pure.js';
 import { toolConnectionStatus } from './machines-tools-pure.js';
-import { projectPath, sheetlessPath } from '../projects/repositories-pure.js';
+import { projectPath, sheetlessPath } from '../projects/repositories-pure.ts';
 import { UNREAD_LABELS, unreadAt } from './machines-view-pure.js';
 import { slicePendingGroups, summarizeBulkResult } from './machines-pending-pure.js';
 import { nonNativeProvider, projectSessions, toolSessions } from './machines-board-pure.js';

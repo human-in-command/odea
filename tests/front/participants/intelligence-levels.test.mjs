@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { COGNITIVE_TIERS, cognitiveTierRank, cognitiveTierOfRank, cognitiveTierForSession } from '../../../web/js/participants/model-selection-pure.js';
+import { COGNITIVE_TIERS, cognitiveTierRank, cognitiveTierOfRank, cognitiveTierForSession } from '../../../web/js/participants/model-selection-pure.ts';
 import { DICT, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.js';
 
 function installFakeDom(fetchHandler) {
@@ -358,7 +358,7 @@ test('the participant card wires the tier badge and its hover tooltip', async ()
     return jsonRes(String(url).includes('/model-selection') ? SELECTION : {});
   });
   try {
-    const { peopleCard } = await import('../../../web/js/participants/participants.js');
+    const { peopleCard } = await import('../../../web/js/participants/participants.ts');
     setAppLanguage('fr');
     const card = peopleCard({
       id: 1,
@@ -429,7 +429,7 @@ test('the plans ribbon opens the levels panel', async () => {
     host.id = 'forfaits';
     dom.body.appendChild(host);
 
-    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     setAppLanguage('fr');
     await refreshPlans();
     await new Promise((r) => setTimeout(r, 10));

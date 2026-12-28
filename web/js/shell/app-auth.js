@@ -4,8 +4,8 @@ import { appEl, registerLockHandler, setCurrent } from './state.js';
 import { forgetForYou } from '../for-you/for-you.js';
 import { applyLanguageDom, t } from '../i18n/i18n.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { codeMatches, isPrefilled, suggestShortLogin } from '../admin/logins-pure.js';
-import { browserMessage, credentialJson, requestOptions } from '../admin/passkeys-pure.js';
+import { codeMatches, isPrefilled, suggestShortLogin } from '../admin/logins-pure.ts';
+import { browserMessage, credentialJson, requestOptions } from '../admin/passkeys-pure.ts';
 
 const LOGIN_KEY = 'odea.login';
 

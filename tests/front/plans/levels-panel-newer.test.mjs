@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
-import { newerModelLines } from '../../../web/js/plans/levels-panel-newer-pure.js';
-import { scopeLabel } from '../../../web/js/plans/plan-metering-core-pure.js';
+import { newerModelLines } from '../../../web/js/plans/levels-panel-newer-pure.ts';
+import { scopeLabel } from '../../../web/js/plans/plan-metering-core-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const OFFER = {

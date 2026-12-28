@@ -275,7 +275,7 @@ test('UI modules decide pending-invites via API and render /for-you links in par
     const { inviteView } = await import(STATIC + 'js/for-you/for-you-system-kinds-pure.js');
     const { choiceBlock } = await import(STATIC + 'js/for-you/for-you-system-choices.js');
     const { api } = await import(STATIC + 'js/core/core.js');
-    const { peopleCard } = await import(STATIC + 'js/participants/participants.js');
+    const { peopleCard } = await import(STATIC + 'js/participants/participants.ts');
     const { createEventPills } = await import(STATIC + 'js/messages/messages-events.js');
 
     ptState.callbacks.refreshForYou = () => {};

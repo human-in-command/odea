@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { presenceLine, guestsSig } from '../../../web/js/participants/guest-presence-pure.js';
+import { presenceLine, guestsSig } from '../../../web/js/participants/guest-presence-pure.ts';
 
 test('guest presence', () => {
   assert.equal(presenceLine({ etat: 'active', presence: { etat: 'ecoute', rythme_s: 50, lu_jusqu: 99 } }).texte,

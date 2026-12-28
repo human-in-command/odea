@@ -6,7 +6,7 @@ import {
   arbitrationModeSteps,
   orderSubscriptionAccounts,
   ribbonOverflowState,
-} from '../../../web/js/plans/account-quota-pure.js';
+} from '../../../web/js/plans/account-quota-pure.ts';
 import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 function installFakeDom(fetchHandler) {
@@ -450,7 +450,7 @@ test('ribbon wraps the strip and updates scroll buttons and overflow dataset on 
     host.id = 'forfaits';
     dom.body.appendChild(host);
 
-    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     setAppLanguage('en');
     await refreshPlans();
 

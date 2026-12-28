@@ -6,13 +6,13 @@
 /** @typedef {import('./session-actions-core.js').CloseOptions} CloseOptions */
 /** @typedef {import('./session-actions-pure.js').ThreadRow} ThreadRow */
 /** @typedef {import('./handoff-pure.js').SpawnOffer} SpawnOffer */
-/** @typedef {import('../participants/agent-address-pure.js').LaunchOffer} LaunchOffer */
+/** @typedef {import('../participants/agent-address-pure.ts').LaunchOffer} LaunchOffer */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiLaunchOfferJSON} ServerLaunchOffer */
 
 import { $, all, api, clear, errorBox, h, navigate, doSessionName, toolName } from '../core/core.js';
-import { formatLaunchAddress, offerModelSubscription } from '../participants/agent-address-pure.js';
+import { formatLaunchAddress, offerModelSubscription } from '../participants/agent-address-pure.ts';
 import { unfilteredPath } from '../core/context-filter-pure.js';
-import { openNewThread } from '../participants/participant-picker.js';
+import { openNewThread } from '../participants/participant-picker.ts';
 import { EFFORT_MAX, sortThreadsByRepo, modelCatalog, effortField } from '../machines/machines-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { renderText } from '../messages/messages.js';
@@ -20,7 +20,7 @@ import { handoffBodyUI, handoffEffect, shortHandoffEffect, batchHandoffEffect, s
   handoffBatch, handoffResult, handoffNoteThreadsText, isCreditPausedSession } from './handoff-pure.js';
 import { addableThreads, oneToOneThread, refSession } from './session-actions-pure.js';
 import { forgetSessions, strip } from './session-actions-core.js';
-import { exhaustedRefusal } from '../participants/participant-picker-pure.js';
+import { exhaustedRefusal } from '../participants/participant-picker-pure.ts';
 
 /** @typedef {{ id: number, subject: string }} ThreadChoice */
 

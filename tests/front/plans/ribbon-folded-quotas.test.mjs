@@ -20,7 +20,7 @@ test('the collapsed card names both quotas with their values', async () => {
   setAppLanguage('fr');
   const restore = installFakeDom(() => Promise.resolve({ ok: true, json: async () => ({}) }));
   try {
-    const { renderCard } = await import('../../../web/js/plans/plans-tiles.js');
+    const { renderCard } = await import('../../../web/js/plans/plans-tiles.ts');
     const chip = renderCard(entryOf(TWO_QUOTAS), false, () => {}, true);
     const text = chip.textContent;
     assert.ok(text.includes('Gemini 11%'), text);
@@ -35,7 +35,7 @@ test('the expanded card lists one line per quota and no single-quota state', asy
   setAppLanguage('fr');
   const restore = installFakeDom(() => Promise.resolve({ ok: true, json: async () => ({}) }));
   try {
-    const { renderCard } = await import('../../../web/js/plans/plans-tiles.js');
+    const { renderCard } = await import('../../../web/js/plans/plans-tiles.ts');
     const card = renderCard(entryOf(TWO_QUOTAS), false, () => {}, false);
     const lines = card.querySelectorAll('.pl-quota');
     assert.equal(lines.length, 2);

@@ -77,7 +77,7 @@ const DEFERRED_SCREENS = [
   'decks/decks-screen-card-passages.ts',
   'decks/decks-screen-mobile.ts',
   'decks/decks-screen-work.ts',
-  'projects/repositories.js',
+  'projects/repositories.ts',
   'people/people.ts',
   'people/people-pure.ts',
   'usage/usage.ts',
@@ -90,8 +90,8 @@ const DEFERRED_SCREENS = [
   'usage/usage-explore-sessions.ts',
   'sessions/sessions.js',
   'documents/all-documents.ts',
-  'admin/admin-console.js',
-  'admin/admin-console-pure.js',
+  'admin/admin-console.ts',
+  'admin/admin-console-pure.ts',
 ];
 
 test('heavy secondary screens are absent from the static boot graph of app.js', () => {
@@ -109,9 +109,9 @@ test('app.js and documents.ts reference every lazy entry point via literal dynam
     'network/network-pure.js',
     'documents/documents-screen.ts',
     'documents/all-documents.ts',
-    'admin/admin.js',
-    'admin/admin-console.js',
-    'projects/repositories.js',
+    'admin/admin.ts',
+    'admin/admin-console.ts',
+    'projects/repositories.ts',
     'sessions/sessions.js',
     'usage/usage.ts',
     'people/people.ts',

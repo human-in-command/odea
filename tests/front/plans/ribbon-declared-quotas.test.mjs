@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { declaredQuotaRows, ribbonCardModel } from '../../../web/js/plans/ribbon-card-pure.js';
+import { declaredQuotaRows, ribbonCardModel } from '../../../web/js/plans/ribbon-card-pure.ts';
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
 
 const NOW = Date.parse('2026-12-27T10:00:00Z');

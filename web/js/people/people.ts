@@ -2,7 +2,7 @@ import { $, api, clear, errorBox, h, navigate, tag } from '../core/core.js';
 import { stamp } from '../shell/state.js';
 import { isFiltering, unfilteredPath } from '../core/context-filter-pure.js';
 import { currentContextFilter } from '../core/context-filter.js';
-import { openNewThread } from '../participants/participant-picker.js';
+import { openNewThread } from '../participants/participant-picker.ts';
 import { defaultOrganization, missedTick } from '../core/core-pure.js';
 import {
   canDeleteTeam,

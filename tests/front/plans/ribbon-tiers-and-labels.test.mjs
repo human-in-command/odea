@@ -13,7 +13,7 @@ import {
   ribbonKeepsAccount,
   ribbonTierLabel,
   shortCause,
-} from '../../../web/js/plans/plan-metering.js';
+} from '../../../web/js/plans/plan-metering.ts';
 import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 function installFakeDom(fetchHandler) {
@@ -431,7 +431,7 @@ test('refreshPlans renders tier headers, OpenCode Zen label, live local entry, n
     host.id = 'forfaits';
     dom.body.appendChild(host);
 
-    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     setAppLanguage('en');
     await refreshPlans();
 

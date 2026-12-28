@@ -8,7 +8,7 @@ const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const { TOOLS, ICONS } = await import(STATIC + 'js/core/tools.js');
 const { DRAWN_ICONS } = await import(STATIC + 'js/network/network-icons.js');
 const { toolOf } = await import(STATIC + 'js/network/network-pure.js');
-const { TOOL_STROKES } = await import(STATIC + 'js/participants/participants-gauge.js');
+const { TOOL_STROKES } = await import(STATIC + 'js/participants/participants-gauge.ts');
 const { DRAWINGS } = await import(STATIC + 'js/machines/tool-icons.js');
 
 test('every connectable tool has a drawing of its own in the three places', () => {

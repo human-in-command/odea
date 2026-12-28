@@ -5,7 +5,7 @@ import {
   fmtHM, h, lifeAgeS, now, doSessionName, parse, textPresence,
 } from '../core/core.js';
 import { t as tr } from '../i18n/i18n.js';
-import { formatAgentAddress } from '../participants/agent-address-pure.js';
+import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import { networkWakeupPictogram } from '../wakeups/wakeups-display.ts';
 import { dateOrTime } from '../wakeups/wakeups-display-pure.ts';
 import {

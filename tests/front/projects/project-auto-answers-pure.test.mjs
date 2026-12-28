@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const P = await import(fileURLToPath(new URL(
-  '../../../web/js/projects/project-auto-answers-pure.js', import.meta.url)));
+  '../../../web/js/projects/project-auto-answers-pure.ts', import.meta.url)));
 
 test('the sheet offers same as global first, then the four thresholds, strictest last', () => {
   assert.deepEqual([...P.PROJECT_CHOICES], ['same', 'never', 'from_95', 'from_90', 'from_80']);

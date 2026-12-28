@@ -4,8 +4,8 @@ export type SubAccount = import('./subscriptions-drawer.ts').SubAccount;
 export type PoolView = import('./subscriptions-drawer.ts').PoolView;
 export type PanelView = import('../../../tests/front/types/api.generated.js').OrchestrationLevelsPanelJSON;
 export type QuotaTelemetryAccount = import('./subscriptions-view-pure.ts').QuotaTelemetryAccount;
-export type Matrix = ReturnType<typeof import('../plans/subscription-models-pure.js').levelMatrix>;
-export type LaunchLine = ReturnType<typeof import('../plans/levels-panel-pure.js').launchLines>[number];
+export type Matrix = ReturnType<typeof import('../plans/subscription-models-pure.ts').levelMatrix>;
+export type LaunchLine = ReturnType<typeof import('../plans/levels-panel-pure.ts').launchLines>[number];
 
 import { $, ago, api, clear, errorBox, h, parse, span, when } from '../core/core.js';
 import { stamp } from '../shell/state.js';
@@ -17,16 +17,16 @@ import {
   orderSubscriptionAccounts,
   QUOTA_WINDOW_KEYS,
   stableSnapshot,
-} from '../plans/account-quota-pure.js';
+} from '../plans/account-quota-pure.ts';
 import { isLocalAccount, quotaUnmeasured, shownAccounts, subscriptionsSubtitle } from '../machines/machines-pure.js';
-import { accountLiveUsage, compactTokens, isUnmeasuredConnected, quotaDisplay, scopeLabel } from '../plans/plan-metering.js';
-import { handoffLines, launchLines } from '../plans/levels-panel-pure.js';
+import { accountLiveUsage, compactTokens, isUnmeasuredConnected, quotaDisplay, scopeLabel } from '../plans/plan-metering.ts';
+import { handoffLines, launchLines } from '../plans/levels-panel-pure.ts';
 import {
   levelMatrix,
   mergeAccountDetails,
   subscriptionCardId,
   subscriptionShortName,
-} from '../plans/subscription-models-pure.js';
+} from '../plans/subscription-models-pure.ts';
 import { missedTick } from '../core/core-pure.js';
 import { toolIcon } from '../machines/tool-icons.js';
 import {
@@ -47,7 +47,7 @@ import {
 } from './subscriptions-view-pure.ts';
 import { accountPools, asLevelsView, localStatusBlock, renderAccountDrawer } from './subscriptions-drawer.ts';
 import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.ts';
-import { refreshPlans } from '../plans/plans.js';
+import { refreshPlans } from '../plans/plans.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const WINDOW: Record<string, string> = QUOTA_WINDOW_KEYS;
@@ -451,8 +451,8 @@ export async function loadSubscriptions(opts?: import('../core/core-pure.js').Re
   const quotaAccounts = (((quotas && quotas.tool_accounts) || []) as QuotaTelemetryAccount[]);
   const mergedAccounts = mergeQuotaTelemetry(
     // Wire tool_accounts lack merged installation fields until mergeAccountDetails runs.
-    mergeAccountDetails(((data.tool_accounts as unknown) as import('../plans/account-quota-pure.js').SubscriptionAccount[]),
-      ((detailAccounts as unknown) as import('../plans/account-quota-pure.js').SubscriptionAccount[])),
+    mergeAccountDetails(((data.tool_accounts as unknown) as import('../plans/account-quota-pure.ts').SubscriptionAccount[]),
+      ((detailAccounts as unknown) as import('../plans/account-quota-pure.ts').SubscriptionAccount[])),
     quotaAccounts,
   );
   const accounts = (orderSubscriptionAccounts(shownAccounts(mergedAccounts)) as SubAccount[]);

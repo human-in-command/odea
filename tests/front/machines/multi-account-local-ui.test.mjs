@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { isLocalAccount, shownAccounts } from '../../../web/js/machines/machines-pure.js';
-import { formatAgentAddress } from '../../../web/js/participants/agent-address-pure.js';
+import { formatAgentAddress } from '../../../web/js/participants/agent-address-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));

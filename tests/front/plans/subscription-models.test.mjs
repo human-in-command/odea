@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { levelRows, levelMatrix, chooseModel, restoreLevel, subscriptionShortName, subscriptionCardId,
-  subscriptionToolPair, accountToolOptions, localAccountStatus, mergeAccountDetails } from '../../../web/js/plans/subscription-models-pure.js';
+  subscriptionToolPair, accountToolOptions, localAccountStatus, mergeAccountDetails } from '../../../web/js/plans/subscription-models-pure.ts';
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
 
 const m = (model, rank, default_rank, current = false, effort = '', serves_ranks = null) =>

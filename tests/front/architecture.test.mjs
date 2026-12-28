@@ -448,8 +448,8 @@ test('guardrail 4b: *-pure.{js,ts} files only import pure modules or the frozen 
   const allowList = new Set([
     'tools.js',
     'core/tools.js',
-    'plan-metering.js',
-    'plans/plan-metering.js',
+    'plan-metering.ts',
+    'plans/plan-metering.ts',
   ]);
   const bad = [];
   for (const f of JS_FILES.filter(isPureModule)) {
@@ -611,7 +611,7 @@ test('unit: freeSuffixParsingHits catches :free/-free parsing but not class name
 });
 
 const FROZEN_FREE_SUFFIX_PARSING = {
-  'web/js/participants/model-pure.js': 2,
+  'web/js/participants/model-pure.ts': 2,
 };
 
 test('guardrail 7: :free/-free suffix parsing never exceeds the frozen counts', () => {
@@ -1434,7 +1434,7 @@ function ceilingDrift(counts, ceilings) {
 const SERVER_COPY_MENTION = /\b(?:cop(?:y|ies|ied)|mirror\w*|duplicat\w*|replicat\w*)\b[^\n;.]*?\bserver\b|\bserver\b[^\n;.]*?\b(?:cop(?:y|ies|ied)|mirror\w*|duplicat\w*|replicat\w*)\b|\bmatch(?:es)?\s+(?:the\s+)?server\b/gi;
 
 const SERVER_COPY_CEILINGS = {
-  'web/js/admin/logins-pure.js': 2,
+  'web/js/admin/logins-pure.ts': 2,
   'web/js/core/paths-pure.js': 1,
   'web/js/decks/decks-anchors-pure.ts': 1,
   'web/js/decks/decks-merge-pure.ts': 1,
@@ -1450,7 +1450,7 @@ function serverCopyDrift(sources) {
 
 const RAW_IN_TURN_CEILINGS = {
   'web/js/network/network-view-state.js': 1,
-  'web/js/participants/participants-gauge.js': 1,
+  'web/js/participants/participants-gauge.ts': 1,
   'web/js/sessions/sessions-pure.js': 1,
   'web/js/threads/thread-sheet-pure.js': 1,
 };

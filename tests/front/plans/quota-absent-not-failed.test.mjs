@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { machineReadFailed } from '../../../web/js/machines/machines-pure.js';
-import { QUOTA_ABSENT_CODES, isNoRecentRateLimit } from '../../../web/js/plans/plan-metering.js';
+import { QUOTA_ABSENT_CODES, isNoRecentRateLimit } from '../../../web/js/plans/plan-metering.ts';
 
 test('an account with no quota to read is not reported as failed', () => {
   for (const code of ['no_endpoint', 'no_recent_rate_limit', 'unmeasured']) {

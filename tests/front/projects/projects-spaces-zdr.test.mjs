@@ -298,7 +298,7 @@ test('the Projects controls render spaces and compliance as two separate aria gr
   };
 
   const cf = await import('../../../web/js/core/context-filter.js');
-  const repos = await import('../../../web/js/projects/repositories.js');
+  const repos = await import('../../../web/js/projects/repositories.ts');
 
   cf.startContextFilter();
   await cf.refreshSpaces();

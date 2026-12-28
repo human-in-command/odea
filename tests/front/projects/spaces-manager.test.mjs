@@ -260,7 +260,7 @@ test('Projects screen wires inline spaces manager, 409 space_in_use confirmation
   };
 
   const cf = await import('../../../web/js/core/context-filter.js');
-  const repos = await import('../../../web/js/projects/repositories.js');
+  const repos = await import('../../../web/js/projects/repositories.ts');
   cf.startContextFilter();
   await cf.refreshSpaces();
   await repos.loadRepositories();
@@ -317,7 +317,7 @@ test('Projects manager awaits the selector refresh before reloading, so a delete
   };
 
   const cf = await import('../../../web/js/core/context-filter.js');
-  const repos = await import('../../../web/js/projects/repositories.js');
+  const repos = await import('../../../web/js/projects/repositories.ts');
   cf.startContextFilter();
   await cf.refreshSpaces();
   click(elementsById.get('context-filter-btn'));
@@ -405,7 +405,7 @@ test('a project whose services cannot be read says so on its card, with no butto
       if (url.includes('/api/v3/machines')) return jsonRes({ machines: [] });
       return jsonRes({ items: [] });
     };
-    const repos = await import('../../../web/js/projects/repositories.js');
+    const repos = await import('../../../web/js/projects/repositories.ts');
     repos.askProject({ id: 7 });
     await repos.loadRepositories();
     const [card] = findAll(elementsById.get('view-depots'), (n) => n.className.includes('rp-services-card'));

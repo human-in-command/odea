@@ -2,16 +2,16 @@
 import { api, h } from '../core/core.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { action } from '../machines/machines.js';
-import { refreshPlans } from '../plans/plans.js';
-import { chooseModel, levelRows, restoreLevel } from '../plans/subscription-models-pure.js';
-import { isMultiQuota, quotaKeysOf, quotaName } from '../plans/subscription-quotas-pure.js';
+import { refreshPlans } from '../plans/plans.ts';
+import { chooseModel, levelRows, restoreLevel } from '../plans/subscription-models-pure.ts';
+import { isMultiQuota, quotaKeysOf, quotaName } from '../plans/subscription-quotas-pure.ts';
 
-export type SubscriptionAccount = import('../plans/account-quota-pure.js').SubscriptionAccount;
+export type SubscriptionAccount = import('../plans/account-quota-pure.ts').SubscriptionAccount;
 export type PanelView = import('../../../tests/front/types/api.generated.js').OrchestrationLevelsPanelJSON;
 
 const adding: Set<string> = new Set();
 
-function levelModels(c: SubscriptionAccount, view: PanelView | null, msg: HTMLElement, onReload: () => Promise<void>, quota: import('../plans/subscription-models-pure.js').QuotaView | null): HTMLElement | null {
+function levelModels(c: SubscriptionAccount, view: PanelView | null, msg: HTMLElement, onReload: () => Promise<void>, quota: import('../plans/subscription-models-pure.ts').QuotaView | null): HTMLElement | null {
   if (!view) return h('div', { class: 'sp-levels faint', text: tp('abonnements.models_failed') });
   const tool = c.preferred_tool || '';
   const provider = c.provider || '';

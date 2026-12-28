@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ribbonAccounts, ribbonKeepsAccount } from '../../../web/js/plans/plan-metering.js';
+import { ribbonAccounts, ribbonKeepsAccount } from '../../../web/js/plans/plan-metering.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 function installFakeDom(fetchHandler) {
@@ -232,7 +232,7 @@ test('refreshPlans drops unbound orphan duplicates before rendering ribbon cards
     host.id = 'forfaits';
     dom.body.appendChild(host);
 
-    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     setAppLanguage('en');
     await refreshPlans();
 
@@ -274,7 +274,7 @@ test('the ribbon drops suspended subscriptions even when they still hold quotas 
     host.id = 'forfaits';
     dom.body.appendChild(host);
 
-    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     setAppLanguage('en');
     await refreshPlans();
 
@@ -300,7 +300,7 @@ test('the ribbon hides itself when every subscription is suspended and nothing i
     host.id = 'forfaits';
     dom.body.appendChild(host);
 
-    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     setAppLanguage('en');
     await refreshPlans();
 
@@ -325,7 +325,7 @@ test('the ribbon keeps the unmeasured and measured siblings of a provider whose 
     host.id = 'forfaits';
     dom.body.appendChild(host);
 
-    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     setAppLanguage('en');
     await refreshPlans();
 

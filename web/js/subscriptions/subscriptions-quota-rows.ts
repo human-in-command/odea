@@ -2,10 +2,10 @@
 import { h } from '../core/core.js';
 import { formatPercent } from '../core/formats-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { dueDate } from '../plans/plans-shared.js';
-import { quotaRowsOf } from '../plans/subscription-quotas-pure.js';
+import { dueDate } from '../plans/plans-shared.ts';
+import { quotaRowsOf } from '../plans/subscription-quotas-pure.ts';
 
-export { isMultiQuota } from '../plans/subscription-quotas-pure.js';
+export { isMultiQuota } from '../plans/subscription-quotas-pure.ts';
 
 export type QuotaHolderArg = Parameters<typeof quotaRowsOf>[0];
 

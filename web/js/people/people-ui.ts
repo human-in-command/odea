@@ -1,5 +1,5 @@
 import { $, api, call, clear, errorBox, h, tag, when } from '../core/core.js';
-import { codeMatches } from '../admin/logins-pure.js';
+import { codeMatches } from '../admin/logins-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 

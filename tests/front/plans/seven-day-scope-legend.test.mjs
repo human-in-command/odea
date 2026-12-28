@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { scopeCurveModels } from '../../../web/js/plans/plan-metering.js';
+import { scopeCurveModels } from '../../../web/js/plans/plan-metering.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 function installFakeDom() {
@@ -147,7 +147,7 @@ test('scopeCurveModels scales each scope to its own peak and computes segments, 
 test('renderDetailPopover draws multi-scope stacked curves without merged peak in header', async () => {
   const restore = installFakeDom();
   try {
-    const { renderDetailPopover } = await import('../../../web/js/plans/plans-popover.js');
+    const { renderDetailPopover } = await import('../../../web/js/plans/plans-popover.ts');
     setAppLanguage('en');
 
     const pop = renderDetailPopover({

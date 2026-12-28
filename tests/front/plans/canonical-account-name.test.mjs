@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { canonicalAccountName } from '../../../web/js/plans/account-quota-pure.js';
+import { canonicalAccountName } from '../../../web/js/plans/account-quota-pure.ts';
 
 test('canonicalAccountName avoids duplicating a provider prefix already in account.label', () => {
   const openaiTwo = [

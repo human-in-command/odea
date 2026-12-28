@@ -2,7 +2,7 @@
 import { tp } from '../i18n/i18n-pure.js';
 import { SESSION_STATE, clearTints, h, hasRepo, doSessionName, sessionStyle, textPresence, tag,
   toolName } from '../core/core.js';
-import { formatAgentAddress } from '../participants/agent-address-pure.js';
+import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import { endEffect, endText } from './session-actions.js';
 import { handoffTag, noHandoffCause, successorOf } from './handoff-pure.js';
 import { tags as autoTags } from './auto-handoff-pure.js';

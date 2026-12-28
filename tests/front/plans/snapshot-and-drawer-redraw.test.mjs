@@ -2,9 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { stableSnapshot } from '../../../web/js/plans/account-quota-pure.js';
-import { briefLabel } from '../../../web/js/participants/model-pure.js';
-import { modelName } from '../../../web/js/plans/levels-panel-pure.js';
+import { stableSnapshot } from '../../../web/js/plans/account-quota-pure.ts';
+import { briefLabel } from '../../../web/js/participants/model-pure.ts';
+import { modelName } from '../../../web/js/plans/levels-panel-pure.ts';
 import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 function installFakeDom(fetchHandler) {
@@ -343,7 +343,7 @@ test('plans reads history/forecasts on demand only, skips unchanged redraws, and
     host.id = 'forfaits';
     dom.body.appendChild(host);
 
-    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     setAppLanguage('en');
 
     await refreshPlans();

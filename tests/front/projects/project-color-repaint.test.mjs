@@ -6,7 +6,7 @@ import {
   COLOR_KEY_ATTR,
   paintProjectColor,
   setProjectPalette,
-} from '../../../web/js/projects/project-catalog.js';
+} from '../../../web/js/projects/project-catalog.ts';
 
 class FakeDot {
   constructor(key) {

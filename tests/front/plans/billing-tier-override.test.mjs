@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { DICT, setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
-import { orderProvidersByImportance, providerBillingTier } from '../../../web/js/plans/plan-metering.js';
+import { orderProvidersByImportance, providerBillingTier } from '../../../web/js/plans/plan-metering.ts';
 
 function installFakeDom(fetchHandler) {
   const origSetTimeout = globalThis.setTimeout;

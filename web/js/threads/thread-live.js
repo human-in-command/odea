@@ -8,7 +8,7 @@ import { readWorksRail, setDocuments } from '../documents/documents-rail-store.t
 import { addMessage, deliveryEl, hiddenParam, messageEl, msgsById,
   rememberMessagePageRefs, renderMermaid } from '../messages/messages.js';
 import { shouldRebuildMessage, shouldReplaceDelivery } from '../messages/message-diff-pure.js';
-import { readListening } from '../participants/participants.js';
+import { readListening } from '../participants/participants.ts';
 import { stickAfterNewMessages } from './question-bubble-pure.js';
 import { followReactions, keepConfirmedReactions, reactionMark } from '../messages/reactions.js';
 import { readHumanSecretsThread, setHumanSecretsThread, stateSecretEl } from '../messages/secret.js';

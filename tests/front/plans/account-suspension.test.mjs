@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { isSuspendedProvider, orderProvidersByImportance, ribbonKeepsAccount } from '../../../web/js/plans/plan-metering.js';
+import { isSuspendedProvider, orderProvidersByImportance, ribbonKeepsAccount } from '../../../web/js/plans/plan-metering.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 test('isSuspendedProvider: suspension holds per subscription without bleeding onto siblings', () => {

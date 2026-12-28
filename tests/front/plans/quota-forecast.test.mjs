@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
-import { byPressure, forecastOf, forecastSentence, moment, periodBurn } from '../../../web/js/plans/quota-forecast-pure.js';
+import { byPressure, forecastOf, forecastSentence, moment, periodBurn } from '../../../web/js/plans/quota-forecast-pure.ts';
 
 setAppLanguage('fr');
 const NOW = Date.parse('2026-12-08T12:00:00Z');            // 13:00 in Paris

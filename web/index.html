@@ -177,7 +177,7 @@
       <!-- Subscriptions: the tool accounts and their plans (js/subscriptions/subscriptions.ts); the credits
            ribbon above leads there. -->
       <button class="tab" type="button" data-view="abonnements">Abonnements</button>
-      <!-- The platform administration console (js/admin/admin-console.js): shown only to the
+      <!-- The platform administration console (js/admin/admin-console.ts): shown only to the
            platform administrator, and hidden again by the "Standard user view" switch
            (js/app.js then applies the session flag and the stored view mode). -->
       <button class="tab" type="button" data-view="admin" hidden>Admin</button>
@@ -199,7 +199,7 @@
     <div class="spacer"></div>
     <!-- The AI plans (Claude, GLM) as a permanent summary: one block per provider, with two
          labelled gauges "5 h" and "sem.", a mini curve of the 5 h window (2 h) and the delta
-         of the last half hour; reset time and detail on hover. Rendered by js/plans/plans.js (GET
+         of the last half hour; reset time and detail on hover. Rendered by js/plans/plans.ts (GET
          /api/v3/ui/quotas, GET /api/v3/ui/quotas/history); nothing as long as nothing has been
          measured. -->
     <!-- "3 au travail · 1 attend": clicking opens the list (who, what it is doing, since when,
@@ -239,7 +239,7 @@
       <div class="menu-pop" id="menu-pop" role="menu" hidden>
         <div class="menu-sep" role="separator"></div>
         <!-- Way back to the /admin console once the "Standard user view" switch has hidden
-             the admin chrome: visible to the platform administrator only (js/admin/admin-console.js
+             the admin chrome: visible to the platform administrator only (js/admin/admin-console.ts
              carries the label in both languages). -->
         <button class="menu-item" type="button" data-view="admin" role="menuitem" hidden>
           <span class="menu-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V7z"/></svg></span>
@@ -340,7 +340,7 @@
          /document/<thread>/<doc> redirects there (app.js). -->
 
     <!-- On a phone, the plan gauges leave the header and are read here, at the top of the
-         Consumption screen (a copy rendered by js/plans/plans.js; odea.css only shows it below
+         Consumption screen (a copy rendered by js/plans/plans.ts; odea.css only shows it below
          640 px, with Conso on screen). On desktop they stay in the header. -->
     <div class="forfaits-conso" id="forfaits-conso" aria-label="Forfaits" hidden></div>
     <!-- "Consumption" (a separate menu entry): rendered by js/usage/usage.ts. -->
@@ -349,13 +349,13 @@
     <!-- "Sessions": rendered by js/sessions/sessions.js. -->
     <section class="view" id="view-sessions" aria-label="Sessions"></section>
 
-    <!-- "Projects": rendered by js/projects/repositories.js. -->
+    <!-- "Projects": rendered by js/projects/repositories.ts. -->
     <section class="view" id="view-depots" aria-label="Projets"></section>
 
     <!-- "Subscriptions": rendered by js/subscriptions/subscriptions.ts. -->
     <section class="view" id="view-abonnements" aria-label="Abonnements"></section>
 
-    <!-- "Administration": the cloisonned platform console (js/admin/admin-console.js) — system
+    <!-- "Administration": the cloisonned platform console (js/admin/admin-console.ts) — system
          health, accounts and organizations, machines and enrollments, telemetry. Strictly
          for the platform administrator; the tab appears only for that account. -->
     <section class="view" id="view-admin" aria-label="Administration"></section>

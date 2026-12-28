@@ -444,7 +444,7 @@ test('UI controllers render warm hibernation controls, hibernated sessions tab a
   const { unregisterPoll } = await import(web('js/core/poll.js'));
   const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.js'));
   const { loadSessions } = await import(web('js/sessions/sessions.js'));
-  const { peopleCard } = await import(web('js/participants/participants.js'));
+  const { peopleCard } = await import(web('js/participants/participants.ts'));
   t.after(() => unregisterPoll('auto-handoff'));
 
   startSuccessorAuto();

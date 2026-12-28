@@ -3,7 +3,7 @@ import { h } from './core-dom.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { createTints, LIGHT_BACKGROUNDS, DARK_BACKGROUNDS, SLOT_COLORS_LIGHT, sessionFold } from './tints-pure.js';
 import { displayName } from '../sessions/sessions-pure.js';
-import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from '../participants/agent-name-pure.js';
+import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from '../participants/agent-name-pure.ts';
 import { TOOLS } from './tools.js';
 
 /**
@@ -12,7 +12,7 @@ import { TOOLS } from './tools.js';
  */
 
 /**
- * @typedef {import('../participants/agent-name-pure.js').AgentNameSource & {
+ * @typedef {import('../participants/agent-name-pure.ts').AgentNameSource & {
  *   handle?: string | null, agent_handle?: string | null, code?: string | null,
  *   role?: string | null, session_code?: string | null, session_role?: string | null,
  *   session_name?: string | null, nom?: string | null, repo?: string | null,

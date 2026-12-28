@@ -10,7 +10,7 @@ import {
   localizedPublicName,
   neutralAgentLabel,
   shouldAppendOwner,
-} from '../../../web/js/participants/agent-name-pure.js';
+} from '../../../web/js/participants/agent-name-pure.ts';
 import { readableName } from '../../../web/js/events/events-pure.js';
 import { who } from '../../../web/js/threads/share-pure.js';
 import { teamAgentOptions } from '../../../web/js/core/layout-pure.js';

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
-const CONSOLE = await import(fileURLToPath(new URL('../../../web/js/admin/admin-console-pure.js', import.meta.url)));
+const CONSOLE = await import(fileURLToPath(new URL('../../../web/js/admin/admin-console-pure.ts', import.meta.url)));
 const MACHINES = await import(fileURLToPath(new URL('../../../web/js/machines/machines-withdraw-pure.js', import.meta.url)));
 const P = { functionalRows: CONSOLE.functionalRows, consoleMachine: MACHINES.consoleMachine, mergeNames: MACHINES.mergeNames };
 

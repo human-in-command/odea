@@ -1,9 +1,9 @@
 
 import { doSessionName, h, HUMAN_TYPE, identText, sessionAddress,
   sessionStyle, tag, when } from '../core/core.js';
-import { formatAgentAddress } from '../participants/agent-address-pure.js';
+import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import { working } from '../activity/activity.ts';
-import { isExternalAgent, shouldAppendOwner } from '../participants/agent-name-pure.js';
+import { isExternalAgent, shouldAppendOwner } from '../participants/agent-name-pure.ts';
 import { attachmentEl } from '../attachments/attachments.js';
 import { displayOf, isStandaloneCarrier, messageFiles, noCarrierText } from '../attachments/attachments-pure.js';
 import { replyFileEl } from './reply-file.js';

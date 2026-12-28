@@ -11,7 +11,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { ago, h } from '../core/core.js';
 import { unreadSentence } from '../core/unread-pure.js';
-import { modelPill } from '../participants/model-pure.js';
+import { modelPill } from '../participants/model-pure.ts';
 import { toolDisplayName } from '../core/tools.js';
 import { toolIcon } from '../machines/tool-icons.js';
 import {

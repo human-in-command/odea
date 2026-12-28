@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { buildLevelsCascade, groupCandidatesByProvider } from '../../../web/js/plans/levels-cascade-pure.js';
-import { scopeLabel } from '../../../web/js/plans/plan-metering-core-pure.js';
+import { buildLevelsCascade, groupCandidatesByProvider } from '../../../web/js/plans/levels-cascade-pure.ts';
+import { scopeLabel } from '../../../web/js/plans/plan-metering-core-pure.ts';
 import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 function installFakeDom() {
@@ -269,7 +269,7 @@ test('Levels panel renders zero emoji and carries full FR/EN i18n keys', async (
   const emojiRe = /[\u{1F300}-\u{1FAFF}\u26A0\u26A1\u2728]/u;
   const restore = installFakeDom();
   try {
-    const { renderLevelsPanel } = await import('../../../web/js/plans/levels-panel.js');
+    const { renderLevelsPanel } = await import('../../../web/js/plans/levels-panel.ts');
     setAppLanguage('fr');
     const pop = renderLevelsPanel({
       levels: [
@@ -305,7 +305,7 @@ test('Levels panel renders zero emoji and carries full FR/EN i18n keys', async (
 test('the kind switch marks its answer, shows no older answer while a kind loads, and moves with the keys', async () => {
   const restore = installFakeDom();
   try {
-    const { renderLevelsPanel, resetLevelsExpansion } = await import('../../../web/js/plans/levels-panel.js');
+    const { renderLevelsPanel, resetLevelsExpansion } = await import('../../../web/js/plans/levels-panel.ts');
     setAppLanguage('fr');
     const names = new Map([['opencode', 'OpenCode Zen']]);
     const view = {

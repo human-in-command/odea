@@ -6,7 +6,7 @@ import { installFakeDom } from './network-test-helpers.mjs';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 const I = await import(js('i18n/i18n-pure.js'));
-const P = await import(js('participants/human-presence-pure.js'));
+const P = await import(js('participants/human-presence-pure.ts'));
 const G = await import(js('network/network-g5-pure.js'));
 const S = await import(js('threads/share-pure.js'));
 
@@ -93,7 +93,7 @@ test('collectTeammates, showTipNode, and peopleCard wire teammate thread links a
     env.mountNetworkDom();
     const { collectTeammates } = await import(js('network/network-update-read.js'));
     const { showTipNode } = await import(js('network/network-tips.js'));
-    const { peopleCard } = await import(js('participants/participants.js'));
+    const { peopleCard } = await import(js('participants/participants.ts'));
     I.setAppLanguage('en');
 
     const existingHuman = { handle: 'alice@box', name: 'Alice' };

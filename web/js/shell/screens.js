@@ -18,7 +18,7 @@ const POLL_DELAY = { delayMs: POLL_DELAY_MS };
 /** @typedef {typeof import('../network/network-scene.js')} SceneModule */
 /** @typedef {typeof import('../network/network-pure.js')} NetPureModule */
 /** @typedef {typeof import('../documents/documents-screen.ts')} DocsModule */
-/** @typedef {typeof import('../admin/admin-console.js')} AdminModule */
+/** @typedef {typeof import('../admin/admin-console.ts')} AdminModule */
 /** @typedef {ReturnType<typeof import('../documents/all-documents.ts').mount>} DocumentsView */
 
 /** @type {SceneModule | null} */
@@ -39,13 +39,13 @@ let adminP = null;
 let documentsView = null;
 /** @type {Promise<void> | null} */
 let documentsP = null;
-/** @type {Parameters<typeof import('../projects/repositories.js').askProject>[0] | undefined} */
+/** @type {Parameters<typeof import('../projects/repositories.ts').askProject>[0] | undefined} */
 let pendingProjectTarget = undefined;
 /** @type {ReturnType<NetPureModule['createReading']> | null} */
 let networkReading = null;
 
 /**
- * @param {Parameters<typeof import('../projects/repositories.js').askProject>[0]} target
+ * @param {Parameters<typeof import('../projects/repositories.ts').askProject>[0]} target
  */
 export function setProjectsTarget(target) {
   pendingProjectTarget = target;
@@ -79,7 +79,7 @@ function loadDocsMod() {
  * @returns {Promise<AdminModule>}
  */
 function loadAdminMod() {
-  return adminP || (adminP = import('../admin/admin-console.js').then(
+  return adminP || (adminP = import('../admin/admin-console.ts').then(
     (m) => (adminMod = m),
     (/** @type {unknown} */ e) => { adminP = null; throw e; },
   ));
@@ -202,7 +202,7 @@ function loadDocuments(full, opts) {
  * @param {ReadOptions} [opts]
  */
 function loadProjects(opts) {
-  return import('../projects/repositories.js').then((m) => {
+  return import('../projects/repositories.ts').then((m) => {
     const target = pendingProjectTarget;
     pendingProjectTarget = undefined;
     if (target !== undefined) m.askProject(target);
@@ -228,7 +228,7 @@ export const SCREEN_LOADERS = {
     /** @type {import('../core/core-pure.js').ReadOptions|undefined} */ (opts))),
   consommation: ({ full, opts }) => import('../usage/usage.ts').then((m) => m.loadUsage(full, opts)),
   personnes: ({ opts }) => import('../people/people.ts').then((m) => m.loadPeople(opts)),
-  connexions: ({ opts }) => import('../admin/admin.js').then((m) => m.loadLogins(opts)),
+  connexions: ({ opts }) => import('../admin/admin.ts').then((m) => m.loadLogins(opts)),
 };
 
 /**

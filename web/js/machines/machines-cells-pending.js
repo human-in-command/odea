@@ -1,6 +1,6 @@
 
 import { ago, api, clear, errorBox, h, toolName } from '../core/core.js';
-import { enrollCard } from '../admin/admin.js';
+import { enrollCard } from '../admin/admin.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { focusAfter } from './machines-view-pure.js';
 import { bulkApprovePayload, focusAfterGroupBulk, PENDING_GROUPS_VISIBLE, pendingKindCounts, slicePendingGroups, summarizeBulkResult } from './machines-pending-pure.js';

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 import { quotaUnmeasured, shownAccounts } from '../../../web/js/machines/machines-pure.js';
 import { bareUnmeasuredEntry, orderProvidersByImportance,
-  ribbonKeepsAccount } from '../../../web/js/plans/plan-metering.js';
+  ribbonKeepsAccount } from '../../../web/js/plans/plan-metering.ts';
 import { DICT, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.js';
 
 function installFakeDom(fetchHandler) {
@@ -469,7 +469,7 @@ test('ribbon renders unmeasured, backup, and manual-only accounts as unified car
     host.id = 'forfaits';
     dom.body.appendChild(host);
 
-    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     setAppLanguage('en');
     await refreshPlans();
 

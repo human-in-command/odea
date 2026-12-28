@@ -24,7 +24,7 @@ document.createElement = (tag) => {
   return el;
 };
 
-const { participantsWindow } = await import('../../../web/js/participants/participant-picker.js');
+const { participantsWindow } = await import('../../../web/js/participants/participant-picker.ts');
 
 const NO_DATA = async () => null;
 const NO_CANDIDATES = async () => ({ sessions: [], agents: [], equipe: [] });
@@ -67,7 +67,7 @@ test('participant picker displays unread from candidates and quotas, and addButt
     return { ok: true, status: 200, headers: new Headers(), json: async () => body, text: async () => JSON.stringify(body) };
   };
   try {
-    const { addButton } = await import('../../../web/js/participants/participants-actions.js');
+    const { addButton } = await import('../../../web/js/participants/participants-actions.ts');
     const { unreadSentence } = await import('../../../web/js/core/unread-pure.js');
     const btn = addButton({ id: 9, subject: 'Team', scope: 'team', team: { id: 4, name: 'Core' }, participants: [] });
     btn.click();

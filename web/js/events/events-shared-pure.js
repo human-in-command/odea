@@ -1,8 +1,8 @@
 // @ts-check
 
-import { localizedPublicName } from '../participants/agent-name-pure.js';
+import { localizedPublicName } from '../participants/agent-name-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
-import { chainRefusalList } from '../participants/spawn-refusal-pure.js';
+import { chainRefusalList } from '../participants/spawn-refusal-pure.ts';
 import { dateTime } from '../wakeups/wakeups-display-pure.ts';
 import { providerName } from '../core/tools.js';
 

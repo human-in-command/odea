@@ -19,7 +19,7 @@ import { followIslands } from './network-follow.js';
 import { graph } from './network-graph.js';
 import { highlight } from './network-pointer.js';
 import { labelSet, resolveTags, resolveTagsG5, viewTag } from './network-tags.js';
-import { presenceHaloOpacity } from '../participants/human-presence-pure.js';
+import { presenceHaloOpacity } from '../participants/human-presence-pure.ts';
 import { shownOf } from './network-sieve.js';
 import { rendered } from './network-renders.js';
 import { setColumn, setG5 } from './network-g5.js';

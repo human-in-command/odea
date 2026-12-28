@@ -1,7 +1,7 @@
 import { currentAppLanguage } from '../i18n/i18n-pure.js';
 import { ago, doSessionName, sessionState, textPresence } from '../core/core.js';
 import { blockedText } from '../core/core-pure.js';
-import { measuresText } from '../participants/participants.js';
+import { measuresText } from '../participants/participants.ts';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.js';
 import { endEffect, endText, openThreads } from '../sessions/session-actions.js';
 import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';

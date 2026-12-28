@@ -9,7 +9,7 @@ import {
   detail,
 } from './events-shared-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { failureReason, formatSpawnRefusalHeadline, isStructuredSpawnRefusal } from '../participants/spawn-refusal-pure.js';
+import { failureReason, formatSpawnRefusalHeadline, isStructuredSpawnRefusal } from '../participants/spawn-refusal-pure.ts';
 
 export { awaitingDelivery, readableName };
 

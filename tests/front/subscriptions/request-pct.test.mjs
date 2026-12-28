@@ -10,7 +10,7 @@ import {
   dailyRequestSeries,
   levelTier,
   longestQuota,
-} from '../../../web/js/plans/plan-metering.js';
+} from '../../../web/js/plans/plan-metering.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const norm = (s) => String(s).replace(/[\u202f\u00a0]/g, ' ');
@@ -357,7 +357,7 @@ test('plans ribbon and subscriptions screen format request quotas generically vi
     dom.body.appendChild(ribbonEl);
     dom.body.appendChild(subsEl);
 
-    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.ts');
     setAppLanguage('en');
 
@@ -433,7 +433,7 @@ test('plans ribbon and subscriptions screen display unreadSentence and keep it a
     dom.body.appendChild(ribbonEl);
     dom.body.appendChild(subsEl);
 
-    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.ts');
     const { unreadSentence } = await import('../../../web/js/core/unread-pure.js');
     setAppLanguage('en');

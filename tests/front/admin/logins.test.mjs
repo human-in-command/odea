@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
-  '../../../web/js/admin/logins-pure.js', import.meta.url));
+  '../../../web/js/admin/logins-pure.ts', import.meta.url));
 let P;
 try { P = await import(chemin); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 

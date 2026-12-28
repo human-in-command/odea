@@ -1,8 +1,8 @@
 // @ts-check
 
 import { tp } from '../i18n/i18n-pure.js';
-import { prevails } from '../plans/plan-metering.js';
-import { quotaLevelTier, worstLevel } from '../plans/account-quota-pure.js';
+import { prevails } from '../plans/plan-metering.ts';
+import { quotaLevelTier, worstLevel } from '../plans/account-quota-pure.ts';
 
 /**
  * @typedef {{machines?: {machine?: string, state?: string, tools?: string[] | null}[] | null,

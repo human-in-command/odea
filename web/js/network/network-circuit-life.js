@@ -1,5 +1,5 @@
 
-import { sessionLevelInfo } from '../participants/model-pure.js';
+import { sessionLevelInfo } from '../participants/model-pure.ts';
 import { liveContextMetrics } from '../sessions/warm-hibernate-pure.js';
 import { cacheLifetimeMinutes, sessionSign, signFactsOf } from './network-signs-pure.js';
 import { BLOCK_HEIGHT, circuitHeight } from './network-circuit-size-pure.js';

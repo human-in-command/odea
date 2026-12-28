@@ -251,7 +251,7 @@ test('renderZdrPill renders the ZDR pill only when client_zdr is strictly true',
     throw new Error(`Unexpected fetch: ${u}`);
   };
 
-  const repos = await import('../../web/js/projects/repositories.js');
+  const repos = await import('../../web/js/projects/repositories.ts');
   setAppLanguage('en');
   await repos.loadRepositories();
 

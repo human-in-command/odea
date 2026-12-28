@@ -2,8 +2,8 @@
 
 import { clear, copyText, h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { gauge } from '../participants/participants.js';
-import { formatDiffValue, formatPreflightField } from '../projects/repositories-pure.js';
+import { gauge } from '../participants/participants.ts';
+import { formatDiffValue, formatPreflightField } from '../projects/repositories-pure.ts';
 import { invitationMessage } from '../threads/gateway-pure.js';
 import { formatShortDateTime } from '../core/formats-pure.js';
 import { gatewayProposalView } from './for-you-sections-pure.js';

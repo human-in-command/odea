@@ -1,19 +1,19 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { formatInteger } from '../core/formats-pure.js';
-import { accountArbitrationMode, canonicalAccountName, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.js';
+import { accountArbitrationMode, canonicalAccountName, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.ts';
 import { machineReadFailed, quotaUnmeasured } from '../machines/machines-pure.js';
-import { groupByScope, isNoRecentRateLimit, localizeCause, normalizeScope, quotaPercent, scopeLabel, shortCause } from '../plans/plan-metering-core-pure.js';
+import { groupByScope, isNoRecentRateLimit, localizeCause, normalizeScope, quotaPercent, scopeLabel, shortCause } from '../plans/plan-metering-core-pure.ts';
 import {
   accountLiveUsage,
   compactTokens,
   providerBillingTier,
-} from '../plans/plan-metering-ribbon-pure.js';
-import { partitionProviderQuotas } from '../plans/ribbon-quota-pure.js';
-import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '../plans/subscription-availability-pure.js';
-import { isMultiQuota } from '../plans/subscription-quotas-pure.js';
+} from '../plans/plan-metering-ribbon-pure.ts';
+import { partitionProviderQuotas } from '../plans/ribbon-quota-pure.ts';
+import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '../plans/subscription-availability-pure.ts';
+import { isMultiQuota } from '../plans/subscription-quotas-pure.ts';
 
-export type SubscriptionAccount = import('../plans/account-quota-pure.js').SubscriptionAccount;
+export type SubscriptionAccount = import('../plans/account-quota-pure.ts').SubscriptionAccount;
 
 type QuotaWindow = import('../../../tests/front/types/api.js').QuotaWindow;
 
@@ -38,7 +38,7 @@ export type QuotaTelemetryAccount = {
   quotas?: Array<{scope?: string, window?: string, machine?: string, quota_key?: string, sublimit?: string, level?: ('open'|'warm'|'warn'|'blocked'|null), outdated?: boolean, used?: number|null, limit?: number|null}>|null;
 };
 
-export type LevelsPanelView = import('../plans/levels-panel-pure.js').LevelsPanelView;
+export type LevelsPanelView = import('../plans/levels-panel-pure.ts').LevelsPanelView;
 
 export type PrimaryQuotaInfo = {
   primary: QuotaWindow|null;
@@ -49,7 +49,7 @@ export type PrimaryQuotaInfo = {
   tier: string;
 };
 
-import { accountFilling } from '../plans/levels-panel-pure.js';
+import { accountFilling } from '../plans/levels-panel-pure.ts';
 
 export const SUBS_MATRIX_OPEN_KEY = 'odea.subs.matrix.open';
 export const SUBS_INACTIVE_OPEN_KEY = 'odea.subs.inactive.open';
@@ -76,7 +76,7 @@ const KNOWN_TOOL_ICONS = new Set([
   'zcode', 'codex', 'gemini', 'opencode', 'pi', 'dsh', 'vibe', 'grok',
 ]);
 
-export function readBoolPref(storage: import('../plans/plan-metering-ribbon-pure.js').KeyValueStore|null|undefined, key: string, fallback: boolean = false): boolean {
+export function readBoolPref(storage: import('../plans/plan-metering-ribbon-pure.ts').KeyValueStore|null|undefined, key: string, fallback: boolean = false): boolean {
   if (!storage || typeof storage.getItem !== 'function') return fallback;
   try {
     const v = storage.getItem(key);
@@ -86,7 +86,7 @@ export function readBoolPref(storage: import('../plans/plan-metering-ribbon-pure
   return fallback;
 }
 
-export function writeBoolPref(storage: import('../plans/plan-metering-ribbon-pure.js').KeyValueStore|null|undefined, key: string, value: boolean): boolean {
+export function writeBoolPref(storage: import('../plans/plan-metering-ribbon-pure.ts').KeyValueStore|null|undefined, key: string, value: boolean): boolean {
   if (!storage || typeof storage.setItem !== 'function') return false;
   try {
     storage.setItem(key, value ? '1' : '0');

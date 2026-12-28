@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { compactLaunchAccountSummary, launchAccountChip } from '../../../web/js/participants/model-selection-pure.js';
+import { compactLaunchAccountSummary, launchAccountChip } from '../../../web/js/participants/model-selection-pure.ts';
 import { DICT, tp } from '../../../web/js/i18n/i18n-pure.js';
 
 const NOW = Date.parse('2026-11-23T21:00:00Z');
@@ -171,11 +171,11 @@ test('launchAccountChip renders a saturated account without a reading', () => {
   assert.equal(chip.valeur.length > 0, true);
 });
 
-test('participant-picker-dom.js folds the manual tool/model picker behind a closed details when levels exist', async () => {
+test('participant-picker-dom.ts folds the manual tool/model picker behind a closed details when levels exist', async () => {
   const dom = installFakeDom();
   try {
-    const { buildLaunchPanel } = await import('../../../web/js/participants/participant-picker-dom.js');
-    const { renderArbitrationUi } = await import('../../../web/js/participants/participant-picker-launch-ui.js');
+    const { buildLaunchPanel } = await import('../../../web/js/participants/participant-picker-dom.ts');
+    const { renderArbitrationUi } = await import('../../../web/js/participants/participant-picker-launch-ui.ts');
     const node = (tag) => new dom.FakeNode(tag);
     const ctx = {
       barPlace: node('div'),
@@ -222,10 +222,10 @@ test('participant-picker-dom.js folds the manual tool/model picker behind a clos
   }
 });
 
-test('participant-picker-launch-ui.js renders compact chips and level card clicks repaint the modal', async () => {
+test('participant-picker-launch-ui.ts renders compact chips and level card clicks repaint the modal', async () => {
   const dom = installFakeDom();
   try {
-    const { renderArbitrationUi } = await import('../../../web/js/participants/participant-picker-launch-ui.js');
+    const { renderArbitrationUi } = await import('../../../web/js/participants/participant-picker-launch-ui.ts');
     let painted = 0;
     let applied = null;
     const ctx = {

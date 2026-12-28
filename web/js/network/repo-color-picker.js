@@ -1,6 +1,6 @@
 import { api, h } from '../core/core.js';
 import { SLOT_DISPLAY_ORDER } from '../core/tints-pure.js';
-import { COLOR_EVENT, projectPalette } from '../projects/project-catalog.js';
+import { COLOR_EVENT, projectPalette } from '../projects/project-catalog.ts';
 
 /**
  * @param {{

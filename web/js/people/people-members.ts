@@ -1,5 +1,5 @@
 import { $, api, h, tag, when } from '../core/core.js';
-import { humanPresenceLine } from '../participants/human-presence-pure.js';
+import { humanPresenceLine } from '../participants/human-presence-pure.ts';
 import { bindMenu, fillMenuItems } from '../core/menu.js';
 import {
   availableInviteRoles,

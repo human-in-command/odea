@@ -1,7 +1,7 @@
 
 import { $, $$, api, call, h, inResumption, navigate, reopenApi, replayUncoveredStreamChanges } from './core/core.js';
 import { loadCatalog } from './core/catalog.js';
-import { listenProjectColor, setProjectPalette } from './projects/project-catalog.js';
+import { listenProjectColor, setProjectPalette } from './projects/project-catalog.ts';
 import { repoColor, repoSlot, SLOT_COLORS } from './network/network-palette.js';
 import { appEl, busy, current, isPlatformAdmin, POLL_MS, setBadge,
   setCurrent, setCurrentUser, setDocRef, setPlatformAdmin, setThreadId, threadId } from './shell/state.js';
@@ -19,13 +19,13 @@ import { armNotification } from './for-you/for-you-alerts.js';
 import { openThread } from './threads/thread-list.js';
 import { followThread, setHuman } from './threads/thread.js';
 import { refFromPath } from './documents/documents-screen-pure.ts';
-import { refreshPlans, startPlans } from './plans/plans.js';
+import { refreshPlans, startPlans } from './plans/plans.ts';
 import { followRevisionActivity, startActivity } from './activity/activity.ts';
 import { startSuccessorAuto } from './sessions/auto-handoff.js';
 import { startContextFilter, syncContextFilterView } from './core/context-filter.js';
 import { startTelemetry } from './core/telemetry.js';
 import { askMachines } from './machines/machines.js';
-import { projectsTarget } from './projects/repositories-pure.js';
+import { projectsTarget } from './projects/repositories-pure.ts';
 import { noMachine } from './shell/first-day-pure.js';
 import { setLanguageServer } from './i18n/i18n.js';
 import { tp } from './i18n/i18n-pure.js';
@@ -37,7 +37,7 @@ import { routeOfScreen, viewForPathHead } from './shell/screens-pure.js';
 import { followNetworkActivity, hasNetworkGraph, loadScreen, refreshBadgeDocuments,
   setProjectsTarget, syncAdminRole, syncNetworkScene, syncThreadsDocsLayer, parkThreadsDocsLayer } from './shell/screens.js';
 import './composer/composer.js';
-import './participants/participants.js';
+import './participants/participants.ts';
 import './messages/messages.js';
 
 setProjectPalette({ colorOf: repoColor, slotCount: SLOT_COLORS.length, slotColor: repoSlot });

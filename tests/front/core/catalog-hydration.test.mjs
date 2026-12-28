@@ -21,9 +21,9 @@ import {
   creditProvider,
   zdrSubscription,
 } from '../../../web/js/events/events-shared-pure.js';
-import { accountToolOptions } from '../../../web/js/plans/subscription-models-pure.js';
+import { accountToolOptions } from '../../../web/js/plans/subscription-models-pure.ts';
 import { shortTool } from '../../../web/js/activity/activity-pure.ts';
-import { tokensByProviderFromTotals } from '../../../web/js/plans/plan-metering.js';
+import { tokensByProviderFromTotals } from '../../../web/js/plans/plan-metering.ts';
 
 afterEach(() => {
   resetCatalog();

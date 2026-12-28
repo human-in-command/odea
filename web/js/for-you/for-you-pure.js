@@ -4,14 +4,14 @@ import { tp } from '../i18n/i18n-pure.js';
 import { plainDecks } from './for-you-deck-pure.js';
 import { initials } from '../core/formats-pure.js';
 import { displayName } from '../sessions/sessions-pure.js';
-import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from '../participants/agent-name-pure.js';
+import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from '../participants/agent-name-pure.ts';
 export { initials };
 import { carrierSummary } from '../attachments/attachments-pure.js';
 
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
 /** @typedef {import('./for-you-sections-pure.js').Payload} Payload */
 /**
- * @typedef {import('../participants/agent-name-pure.js').AgentNameSource & {handle?: string | null,
+ * @typedef {import('../participants/agent-name-pure.ts').AgentNameSource & {handle?: string | null,
  *   session_code?: string | null, session_role?: string | null, repo?: string | null}} CardSource
  */
 /** @typedef {{name: string, address: string, repo: string | null}} CardAuthor */

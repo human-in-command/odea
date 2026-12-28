@@ -3,7 +3,7 @@
 export type Reply<R extends keyof import('../../../tests/front/types/api.generated.js').Routes> = import('../../../tests/front/types/api.generated.js').Reply<R>;
 
 /** Server may send null for machines/quotas; intersected with SubscriptionAccount for shared helpers. */
-export type SubAccount = import('../plans/account-quota-pure.js').SubscriptionAccount & Omit<import('../../../tests/front/types/api.generated.js').Apiv3OverviewToolAccount, 'plan' | 'machines' | 'quotas'> & {
+export type SubAccount = import('../plans/account-quota-pure.ts').SubscriptionAccount & Omit<import('../../../tests/front/types/api.generated.js').Apiv3OverviewToolAccount, 'plan' | 'machines' | 'quotas'> & {
    machines?: MachineEntry[], quotas?: OverviewQuota[]
  };
 
@@ -44,7 +44,7 @@ import {
   arbitrationModeSteps,
   quotaLevelTier,
   QUOTA_WINDOW_KEYS,
-} from '../plans/account-quota-pure.js';
+} from '../plans/account-quota-pure.ts';
 import { action } from '../machines/machines.js';
 import {
   accountMarkToggles,
@@ -54,7 +54,7 @@ import {
   quotaUnmeasured,
   reliability,
 } from '../machines/machines-pure.js';
-import { refreshPlans } from '../plans/plans.js';
+import { refreshPlans } from '../plans/plans.ts';
 import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.ts';
 import { levelBoxes } from './subscriptions-levels-box.ts';
 import {
@@ -63,13 +63,13 @@ import {
   localizeCause,
   quotaDisplay,
   scopeLabel,
-} from '../plans/plan-metering.js';
-import { accountFilling, trendPaths } from '../plans/levels-panel-pure.js';
+} from '../plans/plan-metering.ts';
+import { accountFilling, trendPaths } from '../plans/levels-panel-pure.ts';
 import {
   accountToolOptions,
   localAccountStatus,
   subscriptionShortName,
-} from '../plans/subscription-models-pure.js';
+} from '../plans/subscription-models-pure.ts';
 import { toolIcon } from '../machines/tool-icons.js';
 import {
   accountIconKey,
@@ -95,8 +95,8 @@ export function accountPools(c: SubAccount): PoolView {
   return (accountPrimaryQuota(c) as PoolView);
 }
 
-export function asLevelsView(view: PanelView | null): import('../plans/levels-panel-pure.js').LevelsPanelView | null {
-  return (view as import('../plans/levels-panel-pure.js').LevelsPanelView | null);
+export function asLevelsView(view: PanelView | null): import('../plans/levels-panel-pure.ts').LevelsPanelView | null {
+  return (view as import('../plans/levels-panel-pure.ts').LevelsPanelView | null);
 }
 
 function dueDate(iso: string|null|undefined): string|null {

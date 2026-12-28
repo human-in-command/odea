@@ -6,7 +6,7 @@ import {
   canonicalAccountName,
   filterOrphanAccounts,
   isUnmeasuredConnected,
-} from '../../../web/js/plans/account-quota-pure.js';
+} from '../../../web/js/plans/account-quota-pure.ts';
 import { shownAccounts } from '../../../web/js/machines/machines-pure.js';
 
 const machine = [{ machine: 'host-a', tools: ['claude'], state: 'detected' }];

@@ -7,7 +7,7 @@ import {
   formatAgentAddress,
   formatLaunchAddress,
   offerModelSubscription,
-} from '../../../web/js/participants/agent-address-pure.js';
+} from '../../../web/js/participants/agent-address-pure.ts';
 
 test('formatAgentAddress composes machine · tool · subscription · model · #code', () => {
   const session = {

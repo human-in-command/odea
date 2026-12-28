@@ -12,7 +12,7 @@ import {
   retryCountdown,
   ribbonGroupSummary,
   writeFoldedGroups,
-} from '../../../web/js/plans/plan-metering.js';
+} from '../../../web/js/plans/plan-metering.ts';
 import {
   accountHealthBadges,
   accountIconKey,

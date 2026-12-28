@@ -10,7 +10,7 @@ import {
   resolveModelInCatalog,
   modelSelectionAccountSummary,
   modelSelectionScopeLabel,
-} from '../../../web/js/participants/model-selection-pure.js';
+} from '../../../web/js/participants/model-selection-pure.ts';
 import { currentAppLanguage, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 import { eventRendering } from '../../../web/js/events/events-pure.js';
 

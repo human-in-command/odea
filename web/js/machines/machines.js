@@ -2,7 +2,7 @@
 import { $, api, clear, errorBox, h, toolName } from '../core/core.js';
 import { isPlatformAdmin, setBadge } from '../shell/state.js';
 import { freshAnnouncement, readAdminMachines, readEnrollments,
-  removedBlock } from '../admin/admin.js';
+  removedBlock } from '../admin/admin.ts';
 import { connectButton, connectPanel, reconnectButton, reconnectPanel } from './machine-connect.js';
 import { awaitsConsent } from './launch-consent-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
@@ -10,7 +10,7 @@ import { contextMode } from '../core/context-filter-pure.js';
 import { currentContextFilter } from '../core/context-filter.js';
 import { readDispositions } from '../core/layouts.js';
 import { machinesSheet } from './machines-pure.js';
-import { placeRepositories } from '../projects/repositories-machines-pure.js';
+import { placeRepositories } from '../projects/repositories-machines-pure.ts';
 import { missedTick } from '../core/core-pure.js';
 import { pendingActions, pendingUnread, restorable, sameSkip, sameSnapshot, snapshotOf,
   typingSkip, UNREAD_LABELS, unreadAt, unreadParts, unreadPlaces } from './machines-view-pure.js';
@@ -41,8 +41,8 @@ export { action, repoLine, sectionIgnores, tagConnector };
 /** @typedef {import('./machine-connect-pure.js').MachineRow} MachineRow */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/machines'>} MachinesReply */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/projects'>} ProjectsReply */
-/** @typedef {Awaited<ReturnType<typeof import('../admin/admin.js').readAdminMachines>>} AdminMachinesRead */
-/** @typedef {Awaited<ReturnType<typeof import('../admin/admin.js').readEnrollments>>} EnrollmentsRead */
+/** @typedef {Awaited<ReturnType<typeof import('../admin/admin.ts').readAdminMachines>>} AdminMachinesRead */
+/** @typedef {Awaited<ReturnType<typeof import('../admin/admin.ts').readEnrollments>>} EnrollmentsRead */
 
 /**
  * @typedef {object} LoadedScreen
@@ -61,7 +61,7 @@ export { action, repoLine, sectionIgnores, tagConnector };
  *   enrollments: EnrollmentsRead | null | undefined,
  *   claimed: Map<string, ProjectIn>,
  *   tokensList: Array<import('../../../tests/front/types/api.generated.js').MachinesMachineRecordJSON>,
- *   codes: Map<string, import('../admin/admin.js').AdminEnrollment>,
+ *   codes: Map<string, import('../admin/admin.ts').AdminEnrollment>,
  *   projects: unknown
  * }} ScreenModel
  */

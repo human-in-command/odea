@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { joinedSinceRead, keepListening, listeningFor, participantKey } from '../../../web/js/participants/listening-pure.js';
+import { joinedSinceRead, keepListening, listeningFor, participantKey } from '../../../web/js/participants/listening-pure.ts';
 
 test('a list read for another thread shows nothing', () => {
   const list = { threadId: 7, agents: 'agents of 7' };

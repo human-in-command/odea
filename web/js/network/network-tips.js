@@ -4,11 +4,11 @@ import { armedWakeup, livelinessState, sessionFactsText } from './network-pure.j
 import { clockIcon } from '../wakeups/wakeups-display.ts';
 import { periodLabel, threadLiveliness } from './network-view-state.js';
 import { fmtNum } from './network-palette.js';
-import { formatAgentAddress } from '../participants/agent-address-pure.js';
+import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import { graph as sharedGraph } from './network-graph.js';
 import { humLabel } from './network-names.js';
 import { humanDrawnThreads, recentMin, relayedText, sessionDrawnThreads } from './network-facts.js';
-import { humanLastMessageText, humanPresenceLine } from '../participants/human-presence-pure.js';
+import { humanLastMessageText, humanPresenceLine } from '../participants/human-presence-pure.ts';
 import { noticeText, tn, tp } from '../i18n/i18n-pure.js';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.js';
 import { teamLabel, who } from '../threads/share-pure.js';

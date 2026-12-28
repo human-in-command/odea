@@ -4,7 +4,7 @@ import { goalCardSig } from './goal-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { msgsById } from '../messages/messages.js';
 import { whoLabel } from './one-to-one-thread-pure.js';
-import { peopleCard, updateGuestsOfThread, updateMarksListening, updateParticipantGauge } from '../participants/participants.js';
+import { peopleCard, updateGuestsOfThread, updateMarksListening, updateParticipantGauge } from '../participants/participants.ts';
 import { busy } from '../shell/state.js';
 import { wakeupsSig } from '../wakeups/wakeups-pure.ts';
 import { iTakePart, threadEssence, threadWithoutAgent } from './thread-prefs.js';

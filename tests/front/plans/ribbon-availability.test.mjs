@@ -6,11 +6,11 @@ import {
   fullReset,
   providerHasMeter,
   subscriptionAvailable,
-} from '../../../web/js/plans/subscription-availability-pure.js';
+} from '../../../web/js/plans/subscription-availability-pure.ts';
 import {
   bareUnmeasuredEntry,
   ribbonGroupSummary,
-} from '../../../web/js/plans/plan-metering-ribbon-pure.js';
+} from '../../../web/js/plans/plan-metering-ribbon-pure.ts';
 import { noMeterRestLine } from '../../../web/js/subscriptions/subscriptions-view-pure.ts';
 import { DICT, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.js';
 
@@ -415,7 +415,7 @@ test('ribbon and Subscriptions screen render sober refused entry and N of M avai
     dom.body.appendChild(ribbonEl);
     dom.body.appendChild(subsEl);
 
-    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.ts');
     setAppLanguage('en');
 

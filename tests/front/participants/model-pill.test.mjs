@@ -1,7 +1,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { baseModel, briefLabel, modelPill, sessionLevelInfo } from '../../../web/js/participants/model-pure.js';
+import { baseModel, briefLabel, modelPill, sessionLevelInfo } from '../../../web/js/participants/model-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 function installMinimalDom() {

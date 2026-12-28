@@ -1,6 +1,6 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { modelPill } from '../participants/model-pure.js';
+import { modelPill } from '../participants/model-pure.ts';
 import { ago, modelBadge, h, doSessionName, textPresence, viewText, when } from '../core/core.js';
 import { menuButton, openThreads } from './session-actions.js';
 import { hibernatedBadge } from './warm-hibernate-pure.js';

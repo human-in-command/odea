@@ -1,7 +1,7 @@
 // @ts-check
 
 import { TOOLS, providerName } from '../core/tools.js';
-import { canonicalAccountName } from '../plans/account-quota-pure.js';
+import { canonicalAccountName } from '../plans/account-quota-pure.ts';
 import { machineOf } from './network-pure.js';
 
 /** @type {Record<string, string>} */

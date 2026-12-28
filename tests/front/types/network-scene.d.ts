@@ -2,7 +2,7 @@
 import type {
   UiOverviewGuest, UiOverviewHuman, UiOverviewSession, UiOverviewTeamRef, UiOverviewThread,
 } from './api.generated.js';
-import type { humanPresenceLine } from '../../../web/js/participants/human-presence-pure.js';
+import type { humanPresenceLine } from '../../../web/js/participants/human-presence-pure.ts';
 
 // Served session augmented with aggregated "N ended" count and replayed state.
 export type NodeSession = UiOverviewSession & { agrege?: { n: number }; __then?: { works: boolean } };

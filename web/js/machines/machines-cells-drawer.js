@@ -1,7 +1,7 @@
 
 import { api, h, navigate, tag, toolName } from '../core/core.js';
 import { toolVersionNote } from './machines-tool-version-pure.js';
-import { machineAdmin } from '../admin/admin.js';
+import { machineAdmin } from '../admin/admin.ts';
 import { toggleReconnect } from './machine-connect.js';
 import { canReconnect } from './machine-connect-pure.js';
 import { launchConsentBlock } from './launch-consent.js';

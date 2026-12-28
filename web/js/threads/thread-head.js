@@ -5,7 +5,7 @@ import { loadDocuments } from '../documents/documents.ts';
 import { goalCardSig } from './goal-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { isHidden, visibilityLine, whoLabel } from './one-to-one-thread-pure.js';
-import { peopleCard } from '../participants/participants.js';
+import { peopleCard } from '../participants/participants.ts';
 import { panelGateway } from './thread-gateway.js';
 import { actionsMenu, backButton, closePanel, closingBanner, goalPanel, joinChip,
   openToTeamPanel, panelAccess, renamePanel, reopenPanel, windowPanel } from './thread-panels.js';

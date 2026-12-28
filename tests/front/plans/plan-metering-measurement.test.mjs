@@ -7,7 +7,7 @@ import { REQUEST_HIST_MIN, QUOTA_READ_CODES, normalizeQuotaReadCode, shortCause,
          longestQuota,
          weekCreditBurn, creditCurveSummary, scopeCreditCurves, stackedScopeCurves,
          orderProvidersByImportance } from
-  '../../../web/js/plans/plan-metering.js';
+  '../../../web/js/plans/plan-metering.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 let echecs = 0;

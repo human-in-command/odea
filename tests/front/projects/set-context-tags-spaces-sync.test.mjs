@@ -220,7 +220,7 @@ test('setContextTags refreshes header spaces once and hides an emptied default s
   };
 
   const cf = await import('../../../web/js/core/context-filter.js');
-  const repos = await import('../../../web/js/projects/repositories.js');
+  const repos = await import('../../../web/js/projects/repositories.ts');
 
   cf.startContextFilter();
   await cf.refreshSpaces();

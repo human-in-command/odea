@@ -8,7 +8,7 @@ import { PROGRESS_CHECK, placePresets } from '../composer/shortcuts-pure.js';
 import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, newPill, pin,
   foldedSection } from '../threads/thread-cards.js';
 import { classifyThreads, brandOf } from '../threads/thread-sections-pure.js';
-import { openNewThread } from '../participants/participants.js';
+import { openNewThread } from '../participants/participants.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { compareKeys, threadSignature, readableExcerpt, forYouThreadWorking,
   forYouThreadBackgroundJob, forYouThreadTakesPart } from './for-you-pure.js';

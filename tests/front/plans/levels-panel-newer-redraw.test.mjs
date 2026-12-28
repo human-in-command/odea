@@ -42,7 +42,7 @@ test('a handled offer disappears from the open panel, whichever button was used'
     const host = document.createElement('div');
     host.id = 'forfaits';
     document.body.appendChild(host);
-    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     setAppLanguage('en');
     await refreshPlans();
     await settle();

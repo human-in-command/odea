@@ -66,7 +66,7 @@ export type UsageSessionMinutesPayload = {
 
 import { currentAppLanguage, translate, tp } from '../i18n/i18n-pure.js';
 import { formatHourMinute, formatInteger, formatShortDayTime, formatUsage, parisParts } from '../core/formats-pure.js';
-import { sessionLevelInfo } from '../participants/model-pure.js';
+import { sessionLevelInfo } from '../participants/model-pure.ts';
 import { toolDisplayName } from '../core/tools.js';
 
 export const EXPLORE_WINDOWS: readonly Apiv3UsageWindowName[] = Object.freeze(['15m', '1h', '5h', '24h', '7d', '30d', '90d', 'all']);

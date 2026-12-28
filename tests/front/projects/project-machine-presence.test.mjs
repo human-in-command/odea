@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const R = {
-  ...await import(STATIC + 'js/projects/repositories-pure.js'),
-  ...await import(STATIC + 'js/projects/repositories-machines-pure.js'),
+  ...await import(STATIC + 'js/projects/repositories-pure.ts'),
+  ...await import(STATIC + 'js/projects/repositories-machines-pure.ts'),
 };
 
 const HOST = (machine, keys) => ({
