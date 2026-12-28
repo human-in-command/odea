@@ -1,6 +1,6 @@
 
 import { $, api, clear, errorBox, h, tag, when } from '../core/core.ts';
-import { stamp } from '../shell/state.js';
+import { stamp } from '../shell/state.ts';
 import { codeChangeState, loginLine } from './logins-pure.ts';
 import { credentialJson, factorLine, browserMessage, creationOptions } from './passkeys-pure.ts';
 import { missedTick } from '../core/core-pure.ts';

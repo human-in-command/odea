@@ -1,6 +1,6 @@
 
 import { api } from '../core/core.ts';
-import { threadId } from '../shell/state.js';
+import { threadId } from '../shell/state.ts';
 import { depositDocument, openingRef, presentLines } from './documents-pure.ts';
 import { lineDocument } from '../decks/decks-pure.ts';
 import { readWorksRail, setDocuments } from './documents-rail-store.ts';

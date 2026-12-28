@@ -1,4 +1,4 @@
-import { rendered } from '../attachments/attachments-types-pure.js';
+import { rendered } from '../attachments/attachments-types-pure.ts';
 
 export type ReplyFile = import('../../../tests/front/types/api.generated.js').Apiv3ReplyFile;
 

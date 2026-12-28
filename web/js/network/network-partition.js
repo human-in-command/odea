@@ -4,7 +4,7 @@ import { formatDecimal, formatHourMinute, formatInteger, formatShortDay, formatS
 import { contextMode } from '../core/context-filter-pure.ts';
 import { currentContextFilter } from '../core/context-filter.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
-import { current } from '../shell/state.js';
+import { current } from '../shell/state.ts';
 import { getSceneCtx } from './network-graph.js';
 import { agentColor, forgetPalette } from './network-palette.js';
 import { frameOf, lineAt, timeAt, xOf } from './network-partition-pure.js';

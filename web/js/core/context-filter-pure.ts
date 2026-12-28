@@ -1,5 +1,5 @@
 import { currentAppLanguage, translate } from '../i18n/i18n-pure.ts';
-import { filteredViewIds } from '../shell/screens-pure.js';
+import { filteredViewIds } from '../shell/screens-pure.ts';
 
 export const STORAGE_KEY = 'odea.context_filter';
 export const SPACE_ALL = 'all';

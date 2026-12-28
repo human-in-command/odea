@@ -2,12 +2,12 @@
 import { $$, api, clear, copyNotice, copyText, errorBox, h, when } from '../core/core.ts';
 import { openDialog } from '../core/dialog.ts';
 import { bindMenu, fillMenuItems } from '../core/menu.ts';
-import { noCarrierText } from '../attachments/attachments-pure.js';
+import { noCarrierText } from '../attachments/attachments-pure.ts';
 import { CAUSE_MAX, eraseBody, erasePath, eraseRefusal, eraseText, erasureCause, hiddenLabel,
   hidePath, hiderName } from '../documents/documents-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { textToCopy } from '../composer/markdown-pure.js';
-import { canQuickReply } from '../composer/quote-pure.js';
+import { textToCopy } from '../composer/markdown-pure.ts';
+import { canQuickReply } from '../composer/quote-pure.ts';
 import { openPalette } from './reactions.ts';
 import { canReact } from './reactions-pure.ts';
 

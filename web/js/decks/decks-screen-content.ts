@@ -1,13 +1,13 @@
 
 import { clear, h } from '../core/core.ts';
 import { renderMermaid } from '../messages/messages.ts';
-import { imageFrame, fileCard, videoReader, audioReader, download } from '../attachments/attachments.js';
+import { imageFrame, fileCard, videoReader, audioReader, download } from '../attachments/attachments.ts';
 import { classifyDeckAttachment, fileOf } from './decks-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 
 export type DeckBlock = import('./decks-blocks-pure.ts').DeckBlock;
 export type DeckAttachment = import('./decks-blocks-pure.ts').DeckAttachment;
-export type Attachment = import('../attachments/attachments-pure.js').Attachment;
+export type Attachment = import('../attachments/attachments-pure.ts').Attachment;
 export type ContentKind = import('./decks-attachments-pure.ts').ContentKind;
 export type ContentContext = Pick<import('./decks-screen-shared.ts').DeckDeps, 'tid' | 'renderedText' | 'mediaViewer'>;
 export type Shown = {

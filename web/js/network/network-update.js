@@ -2,7 +2,7 @@
 import { bundle3d, webglOk, whenBundle3d } from './network-bundle.js';
 import { drawAgain, onRetry, recovery } from './network-recovery.js';
 import { leaveNetworkOpen, markNetworkOpenStep } from './network-open-telemetry.js';
-import { current } from '../shell/state.js';
+import { current } from '../shell/state.ts';
 import { replayCut } from './network-timeline.js';
 import { redress } from './network-viz.js';
 import { frameView } from './network-frame.js';

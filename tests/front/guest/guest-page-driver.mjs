@@ -1,6 +1,6 @@
-// Own-process runner for guest.js (#1741): keeps module singletons and retry timers isolated per case.
+// Own-process runner for guest.ts (#1741): keeps module singletons and retry timers isolated per case.
 import { register } from 'node:module';
-import { routeKey } from '../../../web/guest/guest-page-pure.js';
+import { routeKey } from '../../../web/guest/guest-page-pure.ts';
 
 register('./web-static-hooks.mjs', import.meta.url);
 
@@ -109,7 +109,7 @@ async function runPage(c) {
     return reply({});
   };
 
-  await import(`../../../web/guest/guest.js?run=${encodeURIComponent(token)}`);
+  await import(`../../../web/guest/guest.ts?run=${encodeURIComponent(token)}`);
   const wantCompose = [MESSAGE, DEPOSIT, ASK].some((r) => allowedRoutes.includes(r));
   const ready = () => calls.includes(ME)
     && (!allowedRoutes.includes(THREAD) || calls.includes(THREAD))

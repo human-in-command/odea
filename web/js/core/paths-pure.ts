@@ -1,4 +1,4 @@
-import { formerScreenHeads } from '../shell/screens-pure.js';
+import { formerScreenHeads } from '../shell/screens-pure.ts';
 
 const RESERVED = ['/api', '/v2', '/static', '/docs', '/redoc', '/openapi.json', '/sw.js',
   '/favicon.ico', '/guest', '/passerelle', '/gateway', '/healthz', '/readyz', '/metrics'];

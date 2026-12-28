@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 let V;
-try { V = await import(js('viewer/viewer-pure.js')); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
+try { V = await import(js('viewer/viewer-pure.ts')); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
 let n = 0; let failures = 0;
 function cas(name, f) {

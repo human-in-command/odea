@@ -9,7 +9,7 @@ import {
 } from './documents-pure.ts';
 import { loadViewDocsThread } from './documents-rail-store.ts';
 import { setAffordanceScroll } from './documents-remarks.ts';
-import { pinIcon } from '../attachments/attachments.js';
+import { pinIcon } from '../attachments/attachments.ts';
 import { authorName } from '../messages/messages.ts';
 import { proposalsLabel, documentProposals, threadBannerState, threadReopenPath } from '../decks/decks-pure.ts';
 import {

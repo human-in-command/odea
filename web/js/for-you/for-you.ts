@@ -1,7 +1,7 @@
 
 import { $, $$, all, api, afterAction, clear, errorBox, fmtHM, h } from '../core/core.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
-import { appEl, current, getCurrentUser } from '../shell/state.js';
+import { appEl, current, getCurrentUser } from '../shell/state.ts';
 import { welcomeName } from '../threads/newcomer-guide-pure.ts';
 import { applyForYouValues, concerns, forYouSessionIds } from '../core/session-values-pure.ts';
 import { tracked } from '../threads/thread-cards.ts';

@@ -1,7 +1,7 @@
 
 import { $, $$, ago, api, clear, errorBox, h, machineLabel, navigate, tag, when } from '../core/core.ts';
 import { missedTick } from '../core/core-pure.ts';
-import { getCurrentUser, stamp } from '../shell/state.js';
+import { getCurrentUser, stamp } from '../shell/state.ts';
 import { admT, adminViewState, filterMachines, filterUsers, functionalRows, healthCards,
   readViewMode, sanitizeOverview, writeViewMode } from './admin-console-pure.ts';
 import { buildConductCardModel, conductT, sanitizeConductTelemetry } from './admin-conduct-pure.ts';
@@ -64,7 +64,7 @@ function standardViewSwitch() {
     } });
 }
 
-/** state.js holds no platform_admin flag (set by app.js); keep undefined here. */
+/** state.ts holds no platform_admin flag (set by app.ts); keep undefined here. */
 function currentUserSession(): {platform_admin?: boolean}|null {
   const user = getCurrentUser();
   return user ? { platform_admin: undefined } : null;

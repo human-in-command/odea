@@ -2,10 +2,10 @@
 import { currentContextFilter } from '../core/context-filter.ts';
 import { isFiltering, unfilteredPath } from '../core/context-filter-pure.ts';
 import { $, $$, api, appendAll, clear, h, HUMAN_TYPE, navigate } from '../core/core.ts';
-import { appEl } from '../shell/state.js';
+import { appEl } from '../shell/state.ts';
 import { bindDialog } from '../core/dialog.ts';
 import { registerPoll } from '../core/poll.ts';
-import { bindPopoverClamp, clampPopover } from '../shell/popover-clamp.js';
+import { bindPopoverClamp, clampPopover } from '../shell/popover-clamp.ts';
 import { createRereadGate } from '../core/change-pure.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { tp } from '../i18n/i18n-pure.ts';

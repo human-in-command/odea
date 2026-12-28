@@ -53,7 +53,7 @@ app.hidden = false;
 globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' ? view : sel === '#app' ? app
   : sel.startsWith('#view-pourtoi ') ? view.querySelector(sel.slice('#view-pourtoi '.length)) : null);
 
-const { setCurrent } = await import('../../../web/js/shell/state.js');
+const { setCurrent } = await import('../../../web/js/shell/state.ts');
 const FY = await import('../../../web/js/for-you/for-you.ts');
 const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
 const { drawCard } = await import('../../../web/js/for-you/for-you-card.ts');

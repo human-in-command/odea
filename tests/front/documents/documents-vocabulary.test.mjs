@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 const D = await import(js('documents/documents-pure.ts'));
-const P = await import(js('attachments/attachments-pure.js'));
+const P = await import(js('attachments/attachments-pure.ts'));
 const PT = await import(js('for-you/for-you-pure.ts'));
 const T = await import(js('decks/decks-pure.ts'));
-const V = await import(js('viewer/viewer-pure.js'));
+const V = await import(js('viewer/viewer-pure.ts'));
 
 const doc = (id, created_at, title = `doc ${id}`) => ({ id, title, created_at, author: { name: 'a' } });
 const pj = (id, created_at, type = 'image/png', nom = `p${id}.png`) => ({

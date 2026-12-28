@@ -10,7 +10,7 @@ import { $, api, appendAll, clear, h } from '../core/core.ts';
 import { bindDialog } from '../core/dialog.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
 import { registerPoll } from '../core/poll.ts';
-import { bindPopoverClamp, clampPopover } from '../shell/popover-clamp.js';
+import { bindPopoverClamp, clampPopover } from '../shell/popover-clamp.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { button, counter, explanation, k, thresholds, wakeupsPauseIndicator, wakeupsPauseSwitch } from './auto-handoff-pure.ts';

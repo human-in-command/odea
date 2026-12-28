@@ -3,7 +3,7 @@ import { choicesElsewhere } from './decks-answer-pure.ts';
 import { api, clear, errorBox, h, when } from '../core/core.ts';
 import { bindMenu, fillMenuItems } from '../core/menu.ts';
 import { authorName, renderInline, renderText, renderMermaid } from '../messages/messages.ts';
-import { thumbnail, videoReader, enlargeImage } from '../attachments/attachments.js';
+import { thumbnail, videoReader, enlargeImage } from '../attachments/attachments.ts';
 import { blockChoices, statusClass, headerBody, isHeader, isSection, blockMenuActions, isLiveSection, deckSlides, slideIndexForBlock, slideRemarksCount, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, headerTitle, keyStroke, classifyDeckAttachment } from './decks-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions, responseVersions, versionHasAttachment } from './decks-pure.ts';
@@ -11,7 +11,7 @@ import { blockCommentButtonState, readingMarkers, readOffset } from './decks-pur
 import { remarkFromFullScreen } from './decks-remarks-pure.ts';
 import { ic, windowName, nameIt } from './decks-screen-shared.ts';
 import { tableGroups, tableSegments } from './decks-table-pure.ts';
-export type Attachment = import('../attachments/attachments-types-pure.js').Attachment;
+export type Attachment = import('../attachments/attachments-types-pure.ts').Attachment;
 // Casts adapt DeckFile (optional name/type/size) to shared attachment renderers.
 
 export type DeckBlock = import('./decks-screen-shared.ts').DeckBlock;
@@ -305,8 +305,8 @@ function mediaViewerOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
     return el;
   };
   const slides = deckSlides(state.blocks).map((s) => (s.kind === 'image' || s.kind === 'video' ? s : { ...s, render: () => draw(s) }));
-  return { liste: ((slides as unknown) as import('../viewer/viewer-pure.js').ViewerImage[]), index: slideIndexForBlock(slides, b.id, ctx.panelOf(b.id)), answerable: false, assemblage: videoWorkshopOf(ctx, b),
-    player: (v: import('../viewer/viewer-pure.js').ViewerImage) => videoReader(tid, (v as Attachment)),
+  return { liste: ((slides as unknown) as import('../viewer/viewer-pure.ts').ViewerImage[]), index: slideIndexForBlock(slides, b.id, ctx.panelOf(b.id)), answerable: false, assemblage: videoWorkshopOf(ctx, b),
+    player: (v: import('../viewer/viewer-pure.ts').ViewerImage) => videoReader(tid, (v as Attachment)),
     miniature: (id: number | string) => thumbnail(tid, id, 's') };
 }
 

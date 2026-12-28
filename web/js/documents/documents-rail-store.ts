@@ -10,8 +10,8 @@ import {
   stateWord, whatsNewLabel,
 } from './documents-pure.ts';
 import { layerPath, validRef } from './documents-screen-pure.ts';
-import { icon, pinIcon } from '../attachments/attachments.js';
-import { recordImages } from '../viewer/viewer.js';
+import { icon, pinIcon } from '../attachments/attachments.ts';
+import { recordImages } from '../viewer/viewer.ts';
 import { authorName, refreshPillsDocuments } from '../messages/messages.ts';
 
 export type DocLine = { key?: string, id?: number, genre?: string, title?: string,

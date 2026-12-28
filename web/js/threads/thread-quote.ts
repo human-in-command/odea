@@ -3,8 +3,8 @@ import { $$, clear, h } from '../core/core.ts';
 import { ptPost } from '../for-you/for-you-post.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { authorName } from '../messages/messages.ts';
-import { excerpt, passageOf, QUOTABLE_SELECTOR, quickReplyState } from '../composer/quote-pure.js';
-import { onAnswer } from '../viewer/viewer.js';
+import { excerpt, passageOf, QUOTABLE_SELECTOR, quickReplyState } from '../composer/quote-pure.ts';
+import { onAnswer } from '../viewer/viewer.ts';
 
 export type QuotedMessage = Parameters<typeof quickReplyState>[0];
 export type Author = Parameters<typeof authorName>[0];

@@ -9,7 +9,7 @@ globalThis.addEventListener ??= () => {};
 globalThis.removeEventListener ??= () => {};
 globalThis.Element ??= globalThis.Node;
 
-const { createDeckPane } = await import('../../../web/js/viewer/viewer-deck-pane.js');
+const { createDeckPane } = await import('../../../web/js/viewer/viewer-deck-pane.ts');
 
 test('viewer deck pane renders markdown in advice, section text, and remarks, and strips markdown in titles', () => {
   const { restore } = installDom();

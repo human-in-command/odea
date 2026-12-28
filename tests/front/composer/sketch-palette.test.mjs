@@ -5,7 +5,7 @@ import {
   TONES, STROKE_WIDTHS, toneColor, strokeWidthPx,
   normalizeScene, touchObject, containedInBox,
   crc32, injectPngChunk, extractPngChunk,
-} from '../../../web/js/composer/sketch-pure.js';
+} from '../../../web/js/composer/sketch-pure.ts';
 
 function makeFakeDom() {
   class FakeNode {
@@ -154,7 +154,7 @@ describe('sketch theme-independent colors and enriched options', () => {
     assert.equal(toneColor('unknown'), TONES[0].css);
 
     await withFakeDom(async () => {
-      const { sketchZone } = await import('../../../web/js/composer/sketch.js');
+      const { sketchZone } = await import('../../../web/js/composer/sketch.ts');
       const zone = sketchZone({
         attachments: { replaceOrAdd: () => {} },
         focusText: () => {},

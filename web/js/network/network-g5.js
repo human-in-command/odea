@@ -15,7 +15,7 @@ import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { activeLayers } from './network-links.js';
 import { nodeVisibleUnderLayers } from '../threads/share-pure.ts';
-import { current } from '../shell/state.js';
+import { current } from '../shell/state.ts';
 import { cancelTidy, forgetTidy, holdTidy, noteAim, noteTidy, settleTidy } from './network-circuit-tidy.js';
 import { frameView } from './network-frame.js';
 import { graph as sharedGraph } from './network-graph.js';

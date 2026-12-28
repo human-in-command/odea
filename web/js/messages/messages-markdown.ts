@@ -1,12 +1,12 @@
 
 import { copyButton, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { parseBlocks, parseMarkdownChunks } from '../composer/markdown-pure.js';
+import { parseBlocks, parseMarkdownChunks } from '../composer/markdown-pure.ts';
 import { innerPath } from '../core/paths-pure.ts';
 import { renderRefText, resolveInlineCodeRef, splitRefs } from '../core/refs-pure.ts';
 import { linkUrl, splitAutolinks } from './markdown-autolink-pure.ts';
 
-export type MarkdownBlock = import('../composer/markdown-pure.js').MarkdownBlock;
+export type MarkdownBlock = import('../composer/markdown-pure.ts').MarkdownBlock;
 export type RefSegment = import('../core/refs-pure.ts').RefSegment;
 export type RefsStore = ReturnType<typeof import('../core/refs-pure.ts').createRefsStore>;
 

@@ -1,6 +1,6 @@
 
 import { $$, api, clear, doSessionName, errorBox, h, timeDateWhen, when } from '../core/core.ts';
-import { thumbnail } from '../attachments/attachments.js';
+import { thumbnail } from '../attachments/attachments.ts';
 import { isDeckLine } from '../decks/decks-pure.ts';
 import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadDocSignature,
   threadLineDocumentStatus, threadLineSign } from '../documents/documents-pure.ts';
@@ -9,7 +9,7 @@ import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
 import { payload } from '../events/events-shared-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { messageRenderSig } from './message-diff-pure.ts';
-import { getCurrentUser } from '../shell/state.js';
+import { getCurrentUser } from '../shell/state.ts';
 
 export type ThreadLine = import('../events/events-shared-pure.ts').ThreadLine;
 export type UiHandoffNoteResponse = import('../../../tests/front/types/api.generated.js').UiHandoffNoteResponse;

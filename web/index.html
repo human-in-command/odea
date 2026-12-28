@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- theme-color: one per theme (with the values of --panel in odea.css) for the page without
-     script; theme-boot.js and theme.js rewrite them all according to the chosen theme, which
+     script; theme-boot.ts and theme.ts rewrite them all according to the chosen theme, which
      can contradict the system. -->
 <meta name="theme-color" content="#121315" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbf9f4" media="(prefers-color-scheme: light)">
@@ -18,7 +18,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png?v=3">
 <link rel="icon" type="image/png" sizes="64x64" href="/static/icons/icon-64.png?v=3">
 <!-- PWA: install manifest and iOS icon. The theme-color meta follows the header panel of the
-     theme (theme-boot.js and theme.js rewrite it); in a standalone window, the manifest
+     theme (theme-boot.ts and theme.ts rewrite it); in a standalone window, the manifest
      carries the dark background. The service worker is registered by
      /static/pwa/register-sw.js (separate script: the CSP allows no inline). -->
 <link rel="manifest" href="/static/manifest.webmanifest">
@@ -95,7 +95,7 @@
 <!-- The theme (Halo dark or light), set before the first render: a classic, synchronous
      script, after the stylesheet (it reads its tokens for the theme-color meta); the CSP
      allows no inline. -->
-<script src="/static/js/theme-boot.js"></script>
+<script src="/static/js/theme-boot.ts"></script>
 <!-- KaTeX is no longer loaded here: js/messages/messages.ts injects it at the first message that
      carries math, the formula waiting as raw text. It is vendored in static/vendor/katex/ and
      served by the instance, never from a CDN at render time; without it, the math code stays
@@ -104,8 +104,8 @@
 <body>
 
 <!-- Start notice: written here so that the screen is never blank, whatever module or answer is
-     still missing. app.js removes it; theme-boot.js turns it into the failure message. The
-     retry link needs no script (target="_top" keeps app.js from taking the click). -->
+     still missing. app.ts removes it; theme-boot.ts turns it into the failure message. The
+     retry link needs no script (target="_top" keeps app.ts from taking the click). -->
 <div class="boot" id="boot" role="status">
   <p class="boot-loading"><span lang="fr">Chargement…</span><span lang="en">Loading…</span></p>
   <p class="boot-failed"><span lang="fr">Odea n'a pas pu démarrer. Vérifiez la connexion.</span><span lang="en">Odea could not start. Check the connection.</span></p>
@@ -115,7 +115,7 @@
 <!-- Lock screen: a code of at least 8 characters, free text (older codes of 4 to 7 digits
      still work), typed in a password field so the browser's password manager remembers it; the
      identifier only appears from two users on: the account's email address, or its login
-     during the transition. The form is never submitted as is (app.js intercepts it; CSP
+     during the transition. The form is never submitted as is (app.ts intercepts it; CSP
      form-action 'none'). No token here. -->
 <div class="lock" id="lock" hidden>
   <form class="lock-box" id="lock-form" autocomplete="on" novalidate>
@@ -160,7 +160,7 @@
 <div id="app" hidden>
   <header class="top">
     <div class="wordmark"><img class="mark" src="/static/icons/icon-64.png?v=3" alt="" width="40" height="40"><span class="mot">Odea</span></div>
-    <!-- The four everyday tabs (the Machines tab, the directory, is added by app.js: a single
+    <!-- The four everyday tabs (the Machines tab, the directory, is added by app.ts: a single
          name, everywhere) fit with the logo on one row, mobile included. Administration, which
          is rare, goes to the "⋯" menu. -->
     <nav class="nav" aria-label="Écrans">
@@ -179,7 +179,7 @@
       <button class="tab" type="button" data-view="abonnements">Abonnements</button>
       <!-- The platform administration console (js/admin/admin-console.ts): shown only to the
            platform administrator, and hidden again by the "Standard user view" switch
-           (js/app.js then applies the session flag and the stored view mode). -->
+           (js/app.ts then applies the session flag and the stored view mode). -->
       <button class="tab" type="button" data-view="admin" hidden>Admin</button>
       <!-- On a phone, Réseau, Conso., Abonnements and Machines move behind "Plus" (the
            #plus-pop panel); on desktop this button does not exist (odea.css). -->
@@ -231,7 +231,7 @@
     <div class="plans" id="forfaits" hidden></div>
     <!-- Header ⋯ menu: Appearance, then People, Connections, Lock. The
          machines themselves (tokens, identities, revoke, remove, merge) and the enrollment desk
-         live on the Machines screen (js/machines/machines.ts). The Appearance group is set by js/theme.js. -->
+         live on the Machines screen (js/machines/machines.ts). The Appearance group is set by js/theme.ts. -->
     <div class="menu-wrap">
       <button class="menu-btn" id="menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="menu-pop" title="Plus d'options">
         <span class="menu-btn-points" aria-hidden="true">⋯</span><span class="menu-btn-name">Options</span>
@@ -337,7 +337,7 @@
 
     <!-- The page of a document disappeared along with its view: every document now opens in
          the layer of its thread (/fils/<id>/doc/…, js/documents/documents-screen.ts); the old address
-         /document/<thread>/<doc> redirects there (app.js). -->
+         /document/<thread>/<doc> redirects there (app.ts). -->
 
     <!-- On a phone, the plan gauges leave the header and are read here, at the top of the
          Consumption screen (a copy rendered by js/plans/plans.ts; odea.css only shows it below
@@ -368,9 +368,9 @@
 <!-- KaTeX is no longer preloaded here: js/messages/messages.ts injects it at the first message that
      carries math, so the module is no longer delayed by its download, the formula waiting as
      raw text.
-     The interface: native ES modules, js/app.js as the entry point, which imports the others
+     The interface: native ES modules, js/app.ts as the entry point, which imports the others
      (closed list in routes/ui.py). -->
-<script type="module" src="/static/js/app.js"></script>
+<script type="module" src="/static/js/app.ts"></script>
 <script src="/static/pwa/register-sw.js" defer></script>
 </body>
 </html>

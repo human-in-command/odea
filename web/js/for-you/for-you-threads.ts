@@ -1,10 +1,10 @@
 
 import { sessionAddress, ago, clear, errorBox, h, navigate, doSessionName, now } from '../core/core.ts';
-import { lengthWarning, forPicker, presetsBus, loadPresets } from '../composer/composer.js';
+import { lengthWarning, forPicker, presetsBus, loadPresets } from '../composer/composer.ts';
 import { replyFileEl } from '../messages/reply-file.ts';
-import { presetsPanel } from '../composer/presets-ui.js';
+import { presetsPanel } from '../composer/presets-ui.ts';
 import { bindMenu } from '../core/menu.ts';
-import { PROGRESS_CHECK, placePresets } from '../composer/shortcuts-pure.js';
+import { PROGRESS_CHECK, placePresets } from '../composer/shortcuts-pure.ts';
 import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, newPill, pin,
   foldedSection } from '../threads/thread-cards.ts';
 import { classifyThreads, brandOf } from '../threads/thread-sections-pure.ts';

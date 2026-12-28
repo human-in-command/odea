@@ -11,7 +11,7 @@ import { clearMsgsById, loadMessages, msgsById, recordParticipation, renderMerma
 import { atBottom, newOnesLabel } from './one-to-one-thread-pure.ts';
 import { peopleCard, readListening, updateParticipantGauge } from '../participants/participants.ts';
 import { readHumanSecretsThread, setHumanSecretsThread, threadSecretsZone } from '../messages/secret.ts';
-import { threadId } from '../shell/state.js';
+import { threadId } from '../shell/state.ts';
 import { readPermissionsThread, setPermissionsThread, threadPermissionsZone } from './thread-permission.ts';
 import { compose } from './thread-composer.ts';
 import { emptyRail, fillHead, fillRail, headActions } from './thread-head.ts';

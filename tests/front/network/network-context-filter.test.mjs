@@ -123,7 +123,7 @@ test('updateGraph resets G5 memory on context switch, network.js reloads on odea
   try {
     env.mountNetworkDom();
     const { vendor, graphApi, state } = createFakeVendor3D();
-    const stateMod = await import(STATIC + 'js/shell/state.js');
+    const stateMod = await import(STATIC + 'js/shell/state.ts');
     const netMod = await import(STATIC + 'js/network/network.js');
     const { updateGraph, noteOverviewMode } = await import(STATIC + 'js/network/network-update.js');
     const { readCurves, readCurvesDay } = await import(STATIC + 'js/network/network-curves.js');

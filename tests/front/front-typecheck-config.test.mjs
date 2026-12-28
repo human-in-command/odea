@@ -8,8 +8,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const TSCONFIG = join(ROOT, 'tests', 'front', 'tsconfig.check.json');
 const SCREENS_TSCONFIG = join(ROOT, 'tests', 'front', 'tsconfig.screens.json');
+const GUEST_TSCONFIG = join(ROOT, 'tests', 'front', 'tsconfig.guest.json');
 const WEB = join(ROOT, 'web');
 const WEB_JS = join(WEB, 'js');
+const WEB_GUEST = join(WEB, 'guest');
 
 function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'));
@@ -25,12 +27,12 @@ function filesUnder(dir) {
 }
 
 // Fail closed on unknown pattern shapes rather than guessing which modules are covered.
-function modulesSelectedBy(configPath, pattern) {
+function modulesSelectedBy(configPath, pattern, expectedDir = WEB_JS) {
   const shape = pattern.match(/^(.*)\/\*\*\/\*([^*/]+)$/);
   assert.ok(shape, `unsupported typecheck pattern ${pattern}: expected <dir>/**/*<suffix>`);
   const [, dir, suffix] = shape;
-  assert.equal(resolve(dirname(configPath), dir), WEB_JS, `pattern ${pattern} must select under web/js`);
-  return filesUnder(WEB_JS).filter((file) => file.endsWith(suffix));
+  assert.equal(resolve(dirname(configPath), dir), expectedDir, `pattern ${pattern} must select under ${relative(ROOT, expectedDir)}`);
+  return filesUnder(expectedDir).filter((file) => file.endsWith(suffix));
 }
 
 test('tsconfig.check.json is valid JSON with a no-emit, JS-checking setup', () => {
@@ -65,15 +67,17 @@ test('the two typecheck configurations cover every web/js module exactly once', 
 });
 
 test('no .ts file under web/ escapes the typecheck configurations', () => {
-  const covered = new Set([TSCONFIG, SCREENS_TSCONFIG]
-    .flatMap((config) => readJson(config).include.flatMap((pattern) => modulesSelectedBy(config, pattern))));
+  const covered = new Set([
+    ...[TSCONFIG, SCREENS_TSCONFIG].flatMap((config) => readJson(config).include.flatMap((pattern) => modulesSelectedBy(config, pattern))),
+    ...readJson(GUEST_TSCONFIG).include.flatMap((pattern) => modulesSelectedBy(GUEST_TSCONFIG, pattern, WEB_GUEST)),
+  ]);
   const escaped = filesUnder(WEB)
     .filter((file) => file.endsWith('.ts') && !relative(WEB, file).startsWith('vendor') && !covered.has(file));
   assert.deepEqual(escaped.map((f) => relative(ROOT, f)), [], 'add the folder to a tests/front/tsconfig.*.json');
 });
 
 test('both configurations refuse TypeScript that needs more than removing its types', () => {
-  for (const config of [TSCONFIG, SCREENS_TSCONFIG]) {
+  for (const config of [TSCONFIG, SCREENS_TSCONFIG, GUEST_TSCONFIG]) {
     const { allowImportingTsExtensions, erasableSyntaxOnly, verbatimModuleSyntax } = readJson(config).compilerOptions;
     assert.deepEqual({ allowImportingTsExtensions, erasableSyntaxOnly, verbatimModuleSyntax },
       { allowImportingTsExtensions: true, erasableSyntaxOnly: true, verbatimModuleSyntax: true });

@@ -4,8 +4,8 @@ import { doSessionName, h, HUMAN_TYPE, identText, sessionAddress,
 import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import { working } from '../activity/activity.ts';
 import { isExternalAgent, shouldAppendOwner } from '../participants/agent-name-pure.ts';
-import { attachmentEl } from '../attachments/attachments.js';
-import { displayOf, isStandaloneCarrier, messageFiles, noCarrierText } from '../attachments/attachments-pure.js';
+import { attachmentEl } from '../attachments/attachments.ts';
+import { displayOf, isStandaloneCarrier, messageFiles, noCarrierText } from '../attachments/attachments-pure.ts';
 import { replyFileEl } from './reply-file.ts';
 import { carriesHide } from '../documents/documents-pure.ts';
 import { eventRendering } from '../events/events-pure.ts';
@@ -17,7 +17,7 @@ import { longPress, reactButton, reactionsRow } from './reactions.ts';
 import { canReact } from './reactions-pure.ts';
 import { messageRenderSig } from './message-diff-pure.ts';
 import { secretEl } from './secret.ts';
-import { getCurrentUser } from '../shell/state.js';
+import { getCurrentUser } from '../shell/state.ts';
 import { isSummaryFlipEligible, shouldCollapseRestoreScroll, shouldFlipOnKey } from './summary-flip-pure.ts';
 import { chevronDownIcon, chevronUpIcon, focusExpandIcon, openFocusSheet } from './summary-focus-sheet.ts';
 import { questionOptionTexts, matchReplyOptions, isPureChoiceReply, pillDoc, evidenceEl, messageFilesEl, carrierCapsuleEl, requestOptionsEl, stakesEl } from './messages-card-parts.ts';
@@ -29,7 +29,7 @@ export type CardMessage = ThreadLine & {
   viewed_doc?: number, viewed_doc_title?: string, _local?: boolean, _localState?: string
 };
 
-export type CarriedFile = ReturnType<typeof import('../attachments/attachments-carrier-pure.js').messageFiles>[number];
+export type CarriedFile = ReturnType<typeof import('../attachments/attachments-carrier-pure.ts').messageFiles>[number];
 
 export type MessageActions = ReturnType<typeof import('./messages-actions.ts').createMessageActions>;
 export type EventPills = ReturnType<typeof import('./messages-events.ts').createEventPills>;

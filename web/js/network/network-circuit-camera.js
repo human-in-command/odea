@@ -7,7 +7,7 @@ import { REDUCED } from './network-palette.js';
 import { activateNode } from './network-pointer.js';
 import { rendered } from './network-renders.js';
 import { verifyNew } from './network-arrival.js';
-import { current } from '../shell/state.js';
+import { current } from '../shell/state.ts';
 
 const DRAG_PX = 5, SAME_PX = 3, FLIGHT_MS = 700, SHEET_MOST = 0.6, HUMAN_HIGH = 40;
 

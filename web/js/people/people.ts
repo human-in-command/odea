@@ -1,5 +1,5 @@
 import { $, api, clear, errorBox, h, navigate, tag } from '../core/core.ts';
-import { stamp } from '../shell/state.js';
+import { stamp } from '../shell/state.ts';
 import { isFiltering, unfilteredPath } from '../core/context-filter-pure.ts';
 import { currentContextFilter } from '../core/context-filter.ts';
 import { openNewThread } from '../participants/participant-picker.ts';

@@ -17,7 +17,7 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { blockedText, POLL_DELAY_MS } from '../core/core-pure.ts';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.ts';
 import { unfilteredPath } from '../core/context-filter-pure.ts';
-import { notePulseClock, getCurrentUser, threadId } from '../shell/state.js';
+import { notePulseClock, getCurrentUser, threadId } from '../shell/state.ts';
 import { joinedSinceRead, keepListening, listeningFor, participantKey } from './listening-pure.ts';
 import { participantsWindow, openNewThread } from './participant-picker.ts';
 import { teamCandidates } from '../core/layouts.ts';

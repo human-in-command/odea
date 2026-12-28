@@ -6,7 +6,7 @@ How the `web/` interface is built and the checks that keep it lean. Colors and s
 
 - **Native ES modules**: one source file is one served file, with the same imports; no bundler, no framework, no `node_modules`, no build step. A `.js` module is served as it is.
 - **TypeScript modules**: a new module is `.ts`, under `web/js/`, and the `js_modules` counts of `tests/front/architecture-ceilings.json` only go down. The server removes its types as it serves it, under the same `.ts` URL, with a source map at `<file>.ts.map`. An import names the real file, `.ts` extension included. Only syntax that erases is accepted: no `enum`, `namespace` or parameter property; a type-only import is written `import type`; a class field that only declares a type is written `declare name: Type;`, otherwise it exists at run time. `web/pwa/` stays JavaScript.
-- **One classic script**: `web/js/theme-boot.js` runs synchronously in `<head>` to set the theme before first render. Every other module of `web/js/` (`.js` or `.ts`) must be imported by another one, besides the entry point `web/js/app.js`.
+- **One classic script**: `web/js/theme-boot.ts` runs synchronously in `<head>` to set the theme before first render. Every other module of `web/js/` (`.js` or `.ts`) must be imported by another one, besides the entry point `web/js/app.ts`.
 - **New module, one line in `sw.js`**: the service worker caches the static shell from a closed `MODULES` array in `web/pwa/sw.js`. Add the module's path there, one path per line, in sorted order. Its set must equal `web/js/**/*.{js,ts}` exactly: no missing, no ghost, no duplicate.
 - **New style sheet, one `<link>`**: link each `web/css/*.css` from `web/index.html` after `odea.css`; the link order is the cascade order. The set of links must match the sheets exactly.
 - **Imports**: only relative specifiers (`./`, `../`, `/static/`). No bare npm specifier. Every literal specifier resolves to an existing file. Template-literal dynamic imports are for vendored libraries only.
@@ -47,7 +47,7 @@ These rules are guarded by `tests/front/architecture.test.mjs`, which needs no d
 
 ## Size Caps (`tests/front/architecture.test.mjs`)
 
-- **New JS module**: at most **600 lines**. The bilingual catalogue `i18n-pure.js` is exempt.
+- **New JS module**: at most **600 lines**. The bilingual catalogue `i18n-pure.ts` is exempt.
 - **New CSS sheet**: at most **500 lines**. `web/odea.css` is growth-frozen at **2452 lines**: do not append screen rules there.
 - **Pre-existing files over the cap** may count at most their frozen count in the test's tables. Shrinking passes; growing fails. Raising a frozen entry is never the fix: split the file instead.
 - **Lowering a cap**: refactor the file below the new threshold (extract a `*-pure.js`, split the sheet), then lower its entry in the same PR.

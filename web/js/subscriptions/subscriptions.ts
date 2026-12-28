@@ -8,7 +8,7 @@ export type Matrix = ReturnType<typeof import('../plans/subscription-models-pure
 export type LaunchLine = ReturnType<typeof import('../plans/levels-panel-pure.ts').launchLines>[number];
 
 import { $, ago, api, clear, errorBox, h, parse, span, when } from '../core/core.ts';
-import { stamp } from '../shell/state.js';
+import { stamp } from '../shell/state.ts';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
 import { formatInteger } from '../core/formats-pure.ts';

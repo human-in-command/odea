@@ -11,7 +11,7 @@ import {
 import {
   classifyPollMessages,
   createLocalMessage,
-} from '../../../web/js/composer/shortcuts-pure.js';
+} from '../../../web/js/composer/shortcuts-pure.ts';
 
 test('QUICK_SET includes 😘, 😂 and 🔥, searches bisou and accepts any pasted Unicode emoji', () => {
   const rapides = QUICK_SET.map(([e]) => e);

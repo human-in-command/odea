@@ -83,7 +83,7 @@
   --eteint: #5a6478;
   --erreur: #e5484d;
   --agent-neutral: #66708a;
-  /* Read by web/js/shell/theme-pure.js for Mermaid diagrams. */
+  /* Read by web/js/shell/theme-pure.ts for Mermaid diagrams. */
   --accent-fond: #2a2f5e;
   --ligne-forte: #313c6c;
   --bad-fond: #4a2035;

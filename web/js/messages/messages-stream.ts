@@ -2,7 +2,7 @@
 import { api, errorBox, h, HUMAN_TYPE } from '../core/core.ts';
 import { anchorStep } from '../core/anchor-pure.ts';
 import { canMergeCarrierIntoText, continuationOf, groupHumanCarriers, isDeckCarrierBubble,
-  isStandaloneCarrier, messageFiles, filesHeldBy } from '../attachments/attachments-pure.js';
+  isStandaloneCarrier, messageFiles, filesHeldBy } from '../attachments/attachments-pure.ts';
 import { answeredQuestion, isDraftFilePill, mergeEvents, pageWithdrawals } from '../events/events-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { EVERYTHING, slice, SLICE } from './mounting-pure.ts';

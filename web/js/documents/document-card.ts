@@ -1,7 +1,7 @@
 
 import { tp } from '../i18n/i18n-pure.ts';
 import { svgIcon } from '../core/core.ts';
-import { thumbnail } from '../attachments/attachments.js';
+import { thumbnail } from '../attachments/attachments.ts';
 import { documentVersionBadge } from '../decks/decks-pure.ts';
 
 export type CardProgress = { decided: number, total: number, pct: number };

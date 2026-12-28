@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 let P; let T; let R; let NP;
 try {
-  P = await import(STATIC + 'js/shell/theme-pure.js');
+  P = await import(STATIC + 'js/shell/theme-pure.ts');
   T = await import(STATIC + 'js/core/tints-pure.ts');
   R = await import(STATIC + 'js/network/network-style.js');
   NP = await import(STATIC + 'js/network/network-palette-pure.js');
@@ -346,7 +346,7 @@ cas('reduced motion keeps the wait before the retry link of the start', () => {
 });
 
 cas('pre-render boot script reads the same keys and sets the same attributes', () => {
-  const src = readFileSync(STATIC + 'js/theme-boot.js', 'utf8');
+  const src = readFileSync(STATIC + 'js/theme-boot.ts', 'utf8');
   assert.ok(src.includes(`'${P.KEY}'`), 'clé de stockage thème');
   assert.ok(src.includes(`'${P.PALETTE_KEY}'`), 'clé de stockage palette');
   assert.ok(src.includes(`'${P.STYLE_3D_KEY}'`), 'clé de stockage style 3D');
@@ -356,7 +356,7 @@ cas('pre-render boot script reads the same keys and sets the same attributes', (
   assert.ok(src.includes('prefers-color-scheme: light'), 'préférence système');
   assert.ok(!/\bexport\b|\bimport\b/.test(src), 'script classique (exécuté avant le premier rendu)');
   const html = INDEX;
-  const iCss = html.indexOf('/static/odea.css'); const iAvant = html.indexOf('/static/js/theme-boot.js');
+  const iCss = html.indexOf('/static/odea.css'); const iAvant = html.indexOf('/static/js/theme-boot.ts');
   const iBody = html.indexOf('<body');
   assert.ok(iAvant > iCss && iAvant < iBody, 'dans <head>, après la feuille');
   assert.ok(!/theme-avant\.js"[^>]*\b(defer|async|type="module")/.test(html), 'ni defer, ni async, ni module');

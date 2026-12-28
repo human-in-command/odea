@@ -1,7 +1,7 @@
 import { tp } from '../i18n/i18n-pure.ts';
 import { clear, errorBox, h, readFile, doSessionName, when } from '../core/core.ts';
 import { openDialog } from '../core/dialog.ts';
-import { attachmentAuthor, attachmentName, attachmentPath, attachmentSize, readableSize } from '../attachments/attachments-pure.js';
+import { attachmentAuthor, attachmentName, attachmentPath, attachmentSize, readableSize } from '../attachments/attachments-pure.ts';
 import { detectAttachmentReader } from './readers-pure.ts';
 import { wireMarkdownReader } from './readers-shared.ts';
 import { mountDocx, mountPdf, mountSpreadsheet } from './readers-office.ts';

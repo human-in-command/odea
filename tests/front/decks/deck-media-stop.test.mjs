@@ -17,7 +17,7 @@ test('cutLesMedia pauses every audio and video element inside hostName', async (
       return [];
     },
   };
-  const { cutLesMedia } = await import('../../../web/js/attachments/attachments-media.js');
+  const { cutLesMedia } = await import('../../../web/js/attachments/attachments-media.ts');
   cutLesMedia(/** @type {any} */ (hostName));
   assert.deepEqual(paused, ['v1', 'v2', 'a1', 'a2']);
 });

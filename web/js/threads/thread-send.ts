@@ -1,7 +1,7 @@
 
 import { $, clear, h, HUMAN_TYPE } from '../core/core.ts';
-import { messageLimitErrorText, messageTooLong } from '../composer/message-length-pure.js';
-import { createLocalMessage, shortcutFor } from '../composer/shortcuts-pure.js';
+import { messageLimitErrorText, messageTooLong } from '../composer/message-length-pure.ts';
+import { createLocalMessage, shortcutFor } from '../composer/shortcuts-pure.ts';
 import { ptPost } from '../for-you/for-you-post.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { shouldRebuildMessage } from '../messages/message-diff-pure.ts';
@@ -19,7 +19,7 @@ export type SendContext = {
   t: ThreadDetail;
   ta: HTMLTextAreaElement;
   status: HTMLElement;
-  warning: import('../composer/composer.js').LengthWarning;
+  warning: import('../composer/composer.ts').LengthWarning;
   adjust: () => void;
   target: HTMLSelectElement;
   getTrackingThread: () => SendThread|null;

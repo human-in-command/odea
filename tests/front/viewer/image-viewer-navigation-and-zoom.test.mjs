@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const modulePath = fileURLToPath(new URL(
-  '../../../web/js/viewer/viewer-pure.js', import.meta.url));
+  '../../../web/js/viewer/viewer-pure.ts', import.meta.url));
 let V;
 try { V = await import(modulePath); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 

@@ -12,12 +12,12 @@ import {
   carriesAttachmentArchive, openingRef, deletionRefusal, archiveReturn,
 } from './documents-pure.ts';
 import { loadRemarks, setAffordanceScroll, composeRemark, suppression, downloadMarkdown } from './documents-remarks.ts';
-import { imageFrame, icon, pinIcon, audioReader, textReader, download, zoneVideo } from '../attachments/attachments.js';
+import { imageFrame, icon, pinIcon, audioReader, textReader, download, zoneVideo } from '../attachments/attachments.ts';
 import { detectAttachmentReader } from '../readers/readers-pure.ts';
 import { inlineReaderCard } from '../readers/readers.ts';
-import { recordImages } from '../viewer/viewer.js';
+import { recordImages } from '../viewer/viewer.ts';
 import { authorName, eraseWindow, menuPoints, rememberRefs, renderText, renderMermaid } from '../messages/messages.ts';
-import { readableSize } from '../attachments/attachments-pure.js';
+import { readableSize } from '../attachments/attachments-pure.ts';
 
 export type Routes = import('../../../tests/front/types/api.generated.js').Routes;
 export type AttachmentLine = import('../../../tests/front/types/api.generated.js').Apiv3AttachmentResponse;

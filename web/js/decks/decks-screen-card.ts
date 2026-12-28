@@ -8,7 +8,7 @@ import { quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle
 import { STATUS_ICON, IDENTITY_HUMAN, ic, readableChoices } from './decks-screen-shared.ts';
 import { pendingRemarkIds } from './decks-round-pure.ts';
 import { onlyOpenField, passageAfterOpening, partRank, partCommentName } from './decks-fields-pure.ts';
-export type Attachment = import('../attachments/attachments-types-pure.js').Attachment;
+export type Attachment = import('../attachments/attachments-types-pure.ts').Attachment;
 // Casts adapt DeckFile (optional name/type/size) to shared attachment renderers.
 
 export type DeckBlock = import('./decks-screen-shared.ts').DeckBlock;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { isDeckCarrierBubble } from '../../../web/js/attachments/attachments-pure.js';
+import { isDeckCarrierBubble } from '../../../web/js/attachments/attachments-pure.ts';
 import { mergeEvents, classifyEvent } from '../../../web/js/events/events-pure.ts';
 
 function makeCarrier(id, name, inDeck, extra = {}) {

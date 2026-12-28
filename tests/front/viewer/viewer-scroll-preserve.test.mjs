@@ -138,7 +138,7 @@ test('closing the viewer preserves thread and window scroll and removes video-op
   };
 
   try {
-    const { openImage } = await import('../../../web/js/viewer/viewer.js');
+    const { openImage } = await import('../../../web/js/viewer/viewer.ts');
     openImage(1, { id: 1, name: 'img.png', type: 'image/png' }, () => '/img/1');
 
     assert.equal(globalThis.history.scrollRestoration, 'manual');

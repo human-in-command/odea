@@ -850,7 +850,7 @@ test('usage.js aborts in-flight fetch on route departure, defers hidden odea:con
       fetches.push({ url: String(url), signal: sig || undefined, resolve });
     }));
 
-    const stateMod = await import('../../../web/js/shell/state.js');
+    const stateMod = await import('../../../web/js/shell/state.ts');
     const usageMod = await import('../../../web/js/usage/usage.ts');
     const resp = makeRichResponse(2);
     try {

@@ -6,7 +6,7 @@ const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url)
 let T, V;
 try {
   T = await import(js('decks/decks-pure.ts'));
-  V = await import(js('viewer/viewer-pure.js'));
+  V = await import(js('viewer/viewer-pure.ts'));
 } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
 let n = 0; let failures = 0;

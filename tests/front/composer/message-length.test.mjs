@@ -10,7 +10,7 @@ import {
   messageLimitErrorText,
   messageLimitFromError,
   messageTooLong,
-} from '../../../web/js/composer/message-length-pure.js';
+} from '../../../web/js/composer/message-length-pure.ts';
 
 const FR_MAX = formatInteger(MESSAGE_MAX);
 

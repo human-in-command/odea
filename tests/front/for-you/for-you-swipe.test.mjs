@@ -311,7 +311,7 @@ test('drawn For You screen: a left swipe opens the next card and keeps the draft
   const mkQ = (id, min) => ({ request_id: id, thread_id: id, thread_subject: `S${id}`, author_handle: 'a@b',
     content: `Question ${id}?`, options: ['Yes', 'No'], recommended: 0, created_at: `2026-12-25T09:${min}:00Z` });
   try {
-    const { setCurrent } = await import('../../../web/js/shell/state.js');
+    const { setCurrent } = await import('../../../web/js/shell/state.ts');
     const FY = await import('../../../web/js/for-you/for-you.ts');
     const { ptState, ptSave } = await import('../../../web/js/for-you/for-you-shared.ts');
     setCurrent('pourtoi');

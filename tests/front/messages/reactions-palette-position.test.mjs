@@ -319,7 +319,7 @@ after(() => { if (world) world.restore(); });
 test('reactions.js mounts desktop palette as a body portal and closes on external scroll', async () => {
   world = installWorld();
   const { doc } = world;
-  await import(fileURLToPath(new URL('../../../web/js/app.js', import.meta.url)));
+  await import(fileURLToPath(new URL('../../../web/js/app.ts', import.meta.url)));
   const { openPalette } = await import(fileURLToPath(new URL('../../../web/js/messages/reactions.ts', import.meta.url)));
 
   const threadScroller = doc.createElement('div');

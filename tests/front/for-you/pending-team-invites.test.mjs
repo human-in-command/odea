@@ -270,7 +270,7 @@ test('UI modules decide pending-invites via API and render /for-you links in par
   };
 
   try {
-    const { setCurrentUser } = await import(STATIC + 'js/shell/state.js');
+    const { setCurrentUser } = await import(STATIC + 'js/shell/state.ts');
     const { ptState } = await import(STATIC + 'js/for-you/for-you-shared.ts');
     const { inviteView } = await import(STATIC + 'js/for-you/for-you-system-kinds-pure.ts');
     const { choiceBlock } = await import(STATIC + 'js/for-you/for-you-system-choices.ts');

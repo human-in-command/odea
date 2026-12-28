@@ -1,4 +1,4 @@
-import { fastBeatViewIds } from '../shell/screens-pure.js';
+import { fastBeatViewIds } from '../shell/screens-pure.ts';
 
 export interface PollEntry {
   name: string;

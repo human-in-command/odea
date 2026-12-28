@@ -6,7 +6,7 @@ import {
   attachmentAuthor,
   attachmentName,
   attachmentSize,
-} from '../../../web/js/attachments/attachments-pure.js';
+} from '../../../web/js/attachments/attachments-pure.ts';
 import {
   responseVersions,
   versionHasAttachment,

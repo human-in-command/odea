@@ -129,7 +129,7 @@ function mondeNeuf() {
 // Fresh messages.js per world (holds loader/pass state); app.js imported first without query
 // so app <-> core cycle resolves ($ TDZ).
 const CHEMIN_APP = fileURLToPath(
-  new URL('../../../web/js/app.js', import.meta.url));
+  new URL('../../../web/js/app.ts', import.meta.url));
 let mondes = 0;
 async function monterMessages() {
   if (mondes === 0) await import(CHEMIN_APP);

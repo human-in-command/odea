@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (nom) => fileURLToPath(new URL(`../../../web/js/${nom}`, import.meta.url));
-const P = await import(js('attachments/attachments-pure.js'));
+const P = await import(js('attachments/attachments-pure.ts'));
 const T = await import(js('decks/decks-pure.ts'));
 const D = await import(js('documents/documents-pure.ts'));
 

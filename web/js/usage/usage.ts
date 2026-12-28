@@ -4,7 +4,7 @@ export type Reply<R extends keyof import('../../../tests/front/types/api.generat
 import { $, afterAction, api, clear, h } from '../core/core.ts';
 import { createRereadGate } from '../core/change-pure.ts';
 import { isAbortError } from '../core/core-pure.ts';
-import { current } from '../shell/state.js';
+import { current } from '../shell/state.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { renderUsageTop } from './usage-top.ts';
 import { mountUsageExplore } from './usage-explore.ts';

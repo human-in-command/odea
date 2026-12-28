@@ -22,7 +22,7 @@ test('a video is shown without the choice pane, with its first picture', async (
   globalThis.document = { createElement: (t) => new FakeNode(t), createTextNode: () => new FakeNode('#text'), addEventListener() {},
     querySelector: () => null, querySelectorAll: () => [], documentElement: new FakeNode('html') };
   try {
-    const { showMedia } = await import('../../../web/js/viewer/viewer-media.js');
+    const { showMedia } = await import('../../../web/js/viewer/viewer-media.ts');
     const added = [];
     const video = new FakeNode('video');
     const V = {

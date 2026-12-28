@@ -1,6 +1,6 @@
 
 import { $, $$, sessionAddress, ago, api, clear, errorBox, h, navigate, doSessionName, statePill, span } from '../core/core.ts';
-import { PROGRESS_CHECK } from '../composer/shortcuts-pure.js';
+import { PROGRESS_CHECK } from '../composer/shortcuts-pure.ts';
 import { gauge } from '../participants/participants.ts';
 import { ALERT_THRESHOLD } from '../sessions/sessions-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';

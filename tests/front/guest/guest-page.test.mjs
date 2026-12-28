@@ -1,10 +1,10 @@
-// Hardcoded server permission matrix (#1741): kept separate from guest-page-pure.js to avoid circular testing.
+// Hardcoded server permission matrix (#1741): kept separate from guest-page-pure.ts to avoid circular testing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { callAllowed, guestPageView, routeKey } from '../../../web/guest/guest-page-pure.js';
+import { callAllowed, guestPageView, routeKey } from '../../../web/guest/guest-page-pure.ts';
 
 const ME = 'GET /me';
 const ACTIVATE = 'POST /activate';

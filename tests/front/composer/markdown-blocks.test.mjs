@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const dossier = '../../../web/js/composer/';
 let M;
 try {
-  M = await import(fileURLToPath(new URL(dossier + 'markdown-pure.js', import.meta.url)));
+  M = await import(fileURLToPath(new URL(dossier + 'markdown-pure.ts', import.meta.url)));
 } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

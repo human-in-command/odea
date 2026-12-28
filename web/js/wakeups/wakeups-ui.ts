@@ -3,7 +3,7 @@ import { tn, tp } from '../i18n/i18n-pure.ts';
 import { api, clear, errorBox, h } from '../core/core.ts';
 import { getInstanceTimeZone } from '../core/formats-pure.ts';
 import { t as tr } from '../i18n/i18n.ts';
-import { loadPresets } from '../composer/composer.js';
+import { loadPresets } from '../composer/composer.ts';
 import {
   today, creationBodyOptionA, scheduleBodyOptionA, initialStateOptionA, TIMES_MAX,
   chosenDateLabel, presetOptions, stepCount, summaryOptionA, presetText,

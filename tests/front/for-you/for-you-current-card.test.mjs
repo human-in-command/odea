@@ -52,7 +52,7 @@ globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' || sel ===
   : sel.startsWith('#view-pourtoi') ? view.querySelector(inView(sel)) : null);
 globalThis.document.querySelectorAll = (sel) => (sel.startsWith('#view-pourtoi') ? view.querySelectorAll(inView(sel)) : []);
 
-const { setCurrent } = await import('../../../web/js/shell/state.js');
+const { setCurrent } = await import('../../../web/js/shell/state.ts');
 const FY = await import('../../../web/js/for-you/for-you.ts');
 const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
 const { openRow } = await import('../../../web/js/for-you/for-you-frieze.ts');

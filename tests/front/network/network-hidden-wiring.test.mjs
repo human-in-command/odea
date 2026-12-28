@@ -40,7 +40,7 @@ test('hidden tab reloads fetch nothing, and return fires one catch-up (#2528)', 
   });
   try {
     const dom = env.mountNetworkDom();
-    const stateMod = await import(STATIC + 'js/shell/state.js');
+    const stateMod = await import(STATIC + 'js/shell/state.ts');
     const netMod = await import(STATIC + 'js/network/network.js');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     setAppLanguage('en');

@@ -7,7 +7,7 @@ import { providerName } from '../core/tools.ts';
 // Read `event_data` via permissive EventPayload union; `_merged*` fields are screen-only merges.
 export type ThreadLine = Omit<import('../../../tests/front/types/api.generated.js').MessagingMessageItemResponse, 'event_data'> & {
   event_data?: EventPayload;
-  _mergedFiles?: import('../attachments/attachments-carrier-pure.js').FileEntry[];
+  _mergedFiles?: import('../attachments/attachments-carrier-pure.ts').FileEntry[];
   _mergedCarrierIds?: (number | undefined)[];
 };
 

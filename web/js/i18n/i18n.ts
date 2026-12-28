@@ -1,7 +1,7 @@
 
 import { $, $$, h } from '../core/core.ts';
 import { KEY, writeLanguage, LANGUAGES, effectiveLanguage, LABELS, readLanguage, normalizeLanguage, setAppLanguage, translate } from './i18n-pure.ts';
-import { SCREENS } from '../shell/screens-pure.js';
+import { SCREENS } from '../shell/screens-pure.ts';
 
 function storage(): Storage | null {
   try { return window.localStorage; } catch (e) { return null; }

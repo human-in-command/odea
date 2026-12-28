@@ -539,7 +539,7 @@ function sheetSession(/** @type {OverviewSession} */ s, /** @type {PanelsCtx} */
     body);
 }
 
-export async function loadSessionsPane(/** @type {typeof import('../shell/state.js').notePulseClock} */ notePulseClock) {
+export async function loadSessionsPane(/** @type {typeof import('../shell/state.ts').notePulseClock} */ notePulseClock) {
   const body = $('#net-sessions-body');
   let pulse;
   try {

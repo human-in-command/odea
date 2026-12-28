@@ -2,7 +2,7 @@
 import { api, clear, errorBox, h, when } from '../core/core.ts';
 import { authorName, renderText } from '../messages/messages.ts';
 import { archivedDocumentMessage } from '../documents/documents-pure.ts';
-import { lengthWarning } from '../composer/composer.js';
+import { lengthWarning } from '../composer/composer.ts';
 import { ACK_MS, remarkPath, asksDecision, sendClears, followDraft, remarksLabel, remarkList, replaceBlock, mergeBlockRemark } from './decks-pure.ts';
 import { roundAfterRemark } from './decks-round-pure.ts';
 import { readerGesture } from './decks-answer-pure.ts';

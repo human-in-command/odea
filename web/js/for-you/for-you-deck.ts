@@ -3,7 +3,7 @@ import { ago, api, h, navigate } from '../core/core.ts';
 import { tp, tn } from '../i18n/i18n-pure.ts';
 import { t } from '../i18n/i18n.ts';
 import { initials } from '../core/formats-pure.ts';
-import { thumbnail } from '../attachments/attachments.js';
+import { thumbnail } from '../attachments/attachments.ts';
 import { pendingRemarkCount } from '../decks/decks-round-pure.ts';
 import { shownBlocks } from '../decks/decks-version-pure.ts';
 import { deckBlockImageIds, deckBoardCount, deckExcerpt, deckImageMarks, deckKindKey, deckPanels, deckPreviewIds, deckRichPanels, deckSignature, thumbWindow } from './for-you-deck-pure.ts';

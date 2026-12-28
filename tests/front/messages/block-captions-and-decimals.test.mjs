@@ -22,7 +22,7 @@ async function egalAsync(nom, f) {
 const CHEMIN_MESSAGES = fileURLToPath(
   new URL('../../../web/js/messages/messages.ts', import.meta.url));
 const CHEMIN_APP = fileURLToPath(
-  new URL('../../../web/js/app.js', import.meta.url));
+  new URL('../../../web/js/app.ts', import.meta.url));
 
 class NoeudFaux {
   constructor(tag) {

@@ -33,7 +33,7 @@ export type LaunchApi = {
 };
 import { tp } from '../i18n/i18n-pure.ts';
 import { h } from '../core/core.ts';
-import { lengthWarning } from '../composer/composer.js';
+import { lengthWarning } from '../composer/composer.ts';
 import {
   completeDraft, connectedMachines, defaultToolChoice, folderApproval, machineForRepo, machineForTool,
   machineRepos, offeredTools, toolOrder,

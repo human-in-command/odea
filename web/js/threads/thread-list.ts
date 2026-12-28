@@ -2,7 +2,7 @@
 import { $, $$, sessionAddress, ago, all, api, afterAction, clear, errorBox, h, navigate, HUMAN_TYPE, doSessionName, parse, now } from '../core/core.ts';
 import { createRereadGate } from '../core/change-pure.ts';
 import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
-import { threadId } from '../shell/state.js';
+import { threadId } from '../shell/state.ts';
 import { sectionHeader, unreadThread, iTakePart, waitingLine, loadThread, jumpToMessage, scopePill, pin,
   foldedSection } from './thread.ts';
 import { anchorFromHash } from '../core/anchor-pure.ts';
@@ -145,7 +145,7 @@ export function openThread(previous: { prevView: string|null, prevThreadId: numb
 }
 
 export function refreshThreads(opts?: unknown) {
-  // shell/screens.js passes tick options as unknown.
+  // shell/screens.ts passes tick options as unknown.
   loadThreadList((opts as ReadOptions));
 }
 

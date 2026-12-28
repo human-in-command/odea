@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { tokenPath, attachmentPath } from '../../../web/js/attachments/attachments-pure.js';
+import { tokenPath, attachmentPath } from '../../../web/js/attachments/attachments-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const root = new URL('../../../web/', import.meta.url);

@@ -5,7 +5,7 @@ import {
   $, $$, api, afterAction, appendAll, clear, SESSION_STATE, PL_SESSION_STATE,
   fmtHM, fmtHMS, h, now, statePoint,
 } from '../core/core.ts';
-import { appEl, current, lockVisible, notePulseClock, POLL_MS } from '../shell/state.js';
+import { appEl, current, lockVisible, notePulseClock, POLL_MS } from '../shell/state.ts';
 import {
   graph as sharedGraph, setSceneCtx,
   updateGraph, noteOverviewMode, stepReplay,

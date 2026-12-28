@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 const web = (rel) => new URL(`../../../web/${rel}`, import.meta.url).href;
 const I = await import(web('js/i18n/i18n-pure.ts'));
-const { SCREENS } = await import(web('js/shell/screens-pure.js'));
+const { SCREENS } = await import(web('js/shell/screens-pure.ts'));
 
 class FakeNode {
   constructor(tag) {

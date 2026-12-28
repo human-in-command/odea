@@ -649,7 +649,7 @@ test('usage.js exports USAGE_EXPLORE_SLOT_ID and reserves #usage-explore-slot', 
   });
 
   try {
-    const stateMod = await import('../../../web/js/shell/state.js');
+    const stateMod = await import('../../../web/js/shell/state.ts');
     const usageMod = await import('../../../web/js/usage/usage.ts');
     setAppLanguage('en');
     assert.equal(usageMod.USAGE_EXPLORE_SLOT_ID, 'usage-explore-slot');

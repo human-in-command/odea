@@ -297,7 +297,7 @@ test('a list filter is poll-free: busy() ignores it, the Machines view bounds it
   });
 
   try {
-    const { busy } = await import(STATIC + 'js/shell/state.js');
+    const { busy } = await import(STATIC + 'js/shell/state.ts');
     const { loadMachineScreen } = await import(STATIC + 'js/machines/machines.ts');
     await loadMachineScreen();
 

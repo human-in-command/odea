@@ -1,5 +1,5 @@
 
-// theme-boot.js is a classic script: it runs once, on import, against this minimal page.
+// theme-boot.ts is a classic script: it runs once, on import, against this minimal page.
 // A reload keeps the tab's storage and gets a fresh document: `newPage` does the same.
 
 import test from 'node:test';
@@ -27,7 +27,7 @@ globalThis.window = window;
 globalThis.document = { documentElement: root, querySelectorAll: () => [] };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
 
-await import('../../../web/js/theme-boot.js');
+await import('../../../web/js/theme-boot.ts');
 
 function newPage() { classes.clear(); reloads = 0; }
 function newTab() { newPage(); stored.clear(); refused = false; }

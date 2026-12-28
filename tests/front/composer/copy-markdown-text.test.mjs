@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 let M;
 try {
-  M = await import(fileURLToPath(new URL('../../../web/js/composer/markdown-pure.js', import.meta.url)));
+  M = await import(fileURLToPath(new URL('../../../web/js/composer/markdown-pure.ts', import.meta.url)));
 } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

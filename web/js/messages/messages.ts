@@ -1,12 +1,12 @@
 
 import { $$, clear, h } from '../core/core.ts';
-import { wireMarkdown } from '../attachments/attachments.js';
+import { wireMarkdown } from '../attachments/attachments.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { createRefsStore, mergeRefs } from '../core/refs-pure.ts';
 import { createSummaryFlipStore } from './summary-flip-pure.ts';
-import { MERMAID_TOKENS, mermaidVariables } from '../shell/theme-pure.js';
+import { MERMAID_TOKENS, mermaidVariables } from '../shell/theme-pure.ts';
 import { mermaidKey, mermaidStale } from './mermaid-theme-pure.ts';
-import { openImage } from '../viewer/viewer.js';
+import { openImage } from '../viewer/viewer.ts';
 import { createMessageActions, eraseWindow, menuPoints } from './messages-actions.ts';
 import { createMessageCardRenderer, deliveryEl,
   withdrawnOf } from './messages-card.ts';
@@ -466,5 +466,5 @@ export {
   withdrawnOf,
 };
 
-// Inject into attachments.js to keep import one-way (messages -> attachments); falls back to escaped pre.
+// Inject into attachments.ts to keep import one-way (messages -> attachments); falls back to escaped pre.
 wireMarkdown(renderText);

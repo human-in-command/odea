@@ -83,7 +83,7 @@ const CONDUCT_LABELS: Record<string, Record<string, string>> = {
   },
 };
 
-// Fallback to 'fr' before i18n.js initializes.
+// Fallback to 'fr' before i18n.ts initializes.
 function conductLang(): 'en'|'fr' {
   return currentAppLanguage() === 'en' ? 'en' : 'fr';
 }

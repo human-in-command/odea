@@ -142,7 +142,7 @@ export function noticeText(code: string | null | undefined, fallback?: string | 
   return fallback || '';
 }
 
-// Defaults to 'fr' until i18n.js (or guest page) applies settings, including in pure-module tests.
+// Defaults to 'fr' until i18n.ts (or guest page) applies settings, including in pure-module tests.
 let appLanguage = 'fr';
 export function setAppLanguage(languageCode: unknown): void { appLanguage = normalizeLanguage(languageCode) || 'fr'; }
 export function currentAppLanguage() { return appLanguage; }

@@ -4,7 +4,7 @@ import { ptDone, ptState } from '../for-you/for-you-shared.ts';
 import { ptQuestion } from '../for-you/for-you-questions.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { bubbleLabel, questionBubbles } from './question-bubble-pure.ts';
-import { current, threadId } from '../shell/state.js';
+import { current, threadId } from '../shell/state.ts';
 
 export type TrackedThread = import('./thread-prefs.ts').TrackedThread;
 export type Question = Parameters<typeof ptQuestion>[0] & {thread_id: number, request_id: number,

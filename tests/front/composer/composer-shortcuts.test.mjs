@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const dossier = '../../../web/js/composer/';
 let R;
 try {
-  R = await import(fileURLToPath(new URL(dossier + 'shortcuts-pure.js', import.meta.url)));
+  R = await import(fileURLToPath(new URL(dossier + 'shortcuts-pure.ts', import.meta.url)));
 } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

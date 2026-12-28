@@ -1,6 +1,6 @@
 
 import { $, api, clear, errorBox, h, toolName } from '../core/core.ts';
-import { isPlatformAdmin, setBadge } from '../shell/state.js';
+import { isPlatformAdmin, setBadge } from '../shell/state.ts';
 import { freshAnnouncement, readAdminMachines, readEnrollments,
   removedBlock } from '../admin/admin.ts';
 import type { AdminEnrollment } from '../admin/admin.ts';
@@ -427,7 +427,7 @@ globalThis.addEventListener('odea:lang', () => {
 });
 
 export async function loadMachineScreen(rawOpts?: unknown) {
-  // shell/screens.js hands over its loader options untyped.
+  // shell/screens.ts hands over its loader options untyped.
   const opts = (rawOpts as ReadOptions | undefined);
   const el = $('#view-postes');
   const tick = !!(opts && opts.delayMs);

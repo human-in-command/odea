@@ -6,7 +6,7 @@ import { asksDecision, attachmentKey, remarkAuthor, sendClears, followDraft, pan
 import { tp } from '../i18n/i18n-pure.ts';
 import { IDENTITY_HUMAN, abbreviate, shortName } from './decks-screen-shared.ts';
 import { pendingRemarkIds } from './decks-round-pure.ts';
-export type Attachment = import('../attachments/attachments-types-pure.js').Attachment;
+export type Attachment = import('../attachments/attachments-types-pure.ts').Attachment;
 // Casts adapt DeckFile (optional name/type/size) to shared attachment renderers.
 
 export type DeckDeps = import('./decks-screen-shared.ts').DeckDeps;

@@ -4,7 +4,7 @@ import { initials } from '../core/formats-pure.ts';
 import { displayName } from '../sessions/sessions-pure.ts';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from '../participants/agent-name-pure.ts';
 export { initials };
-import { carrierSummary } from '../attachments/attachments-pure.js';
+import { carrierSummary } from '../attachments/attachments-pure.ts';
 
 export type Question = import('./for-you-sections-pure.ts').Question;
 export type Payload = import('./for-you-sections-pure.ts').Payload;

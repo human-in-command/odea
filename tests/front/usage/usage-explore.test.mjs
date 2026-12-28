@@ -739,7 +739,7 @@ test('usage.js mounts mountUsageExplore into #usage-explore-slot alongside #usag
     }));
 
     try {
-      const stateMod = await import('../../../web/js/shell/state.js');
+      const stateMod = await import('../../../web/js/shell/state.ts');
       const usageMod = await import('../../../web/js/usage/usage.ts');
       setAppLanguage('en');
       stateMod.setCurrent('consommation');

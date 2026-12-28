@@ -107,7 +107,7 @@ test('loadDocuments fetches documents, attachments, and decks without querying /
   };
 
   try {
-    const state = await import('../../../web/js/shell/state.js');
+    const state = await import('../../../web/js/shell/state.ts');
     const { loadDocuments } = await import('../../../web/js/documents/documents.ts');
     state.setThreadId(42);
     const rail = dom.makeEl('div');

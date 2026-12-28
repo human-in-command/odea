@@ -10,7 +10,7 @@ import {
   canMergeCarrierIntoText,
   groupHumanCarriers,
   isStandaloneCarrier,
-} from '../../../web/js/attachments/attachments-pure.js';
+} from '../../../web/js/attachments/attachments-pure.ts';
 import {
   classifyEvent,
   eventRendering,
@@ -20,7 +20,7 @@ import {
   isDefaultChoiceSet,
   viewerChoiceShortcut,
   viewerKeyStroke,
-} from '../../../web/js/viewer/viewer-pure.js';
+} from '../../../web/js/viewer/viewer-pure.ts';
 import {
   DOC_FILTERS,
   CONTENT_TYPES,

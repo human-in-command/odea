@@ -4,7 +4,7 @@ import { OFFERED_RENDERS, RENDERS, rendered, renderedName } from './network-rend
 import { createFilterBar } from './network-filter.js';
 import { frameView, reframeTitle } from './network-frame.js';
 import { graph as sharedGraph } from './network-graph.js';
-import { themeGroup } from '../shell/theme.js';
+import { themeGroup } from '../shell/theme.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { updateCaption } from './network-caption.js';

@@ -1,6 +1,6 @@
 import { tp } from '../i18n/i18n-pure.ts';
 import { formatDateTime } from './formats-pure.ts';
-import { pollZoneOf } from '../shell/screens-pure.js';
+import { pollZoneOf } from '../shell/screens-pure.ts';
 
 export const POLL_DELAY_MS = 20000;
 

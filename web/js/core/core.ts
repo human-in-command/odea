@@ -1,7 +1,7 @@
 import { h } from './core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { shouldRenavigateSamePath } from './anchor-pure.ts';
-import { appEl, current, docRef, showLock, threadId } from '../shell/state.js';
+import { appEl, current, docRef, showLock, threadId } from '../shell/state.ts';
 import { mergeScopes, actionScope, goneDecks, affectedViews, createHiddenStreamTracker } from './change-pure.ts';
 import type { ChangeScope, PartialScope } from './change-pure.ts';
 import { probeDelay, actionFailure, unavailable, bannerText } from './reconnect-pure.ts';
@@ -224,7 +224,7 @@ export function afterAction(key: string, reread: (scope: ChangeScope) => unknown
   window.addEventListener('odea:change', (ev) => {
     if (appEl.hidden) return;
     const detail = ((ev as CustomEvent).detail as ChangeScope | null | undefined);
-    // state.js keeps current/threadId/docRef untyped in shell.
+    // state.ts keeps current/threadId/docRef untyped in shell.
     const ref = (docRef as { fil?: number | null } | null);
     const ctx = { vue: (current as string | null),
       filOuvert: (threadId as number | null), docFil: ref ? ref.fil ?? null : null };

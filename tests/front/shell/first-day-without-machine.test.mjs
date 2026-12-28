@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { noMachine } from '../../../web/js/shell/first-day-pure.js';
+import { noMachine } from '../../../web/js/shell/first-day-pure.ts';
 
 test('no machine: returns true when machines array is empty', () => {
   assert.equal(noMachine({ machines: [] }), true);

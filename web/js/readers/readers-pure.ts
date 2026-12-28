@@ -1,5 +1,5 @@
 import { tp } from '../i18n/i18n-pure.ts';
-import { attachmentName } from '../attachments/attachments-pure.js';
+import { attachmentName } from '../attachments/attachments-pure.ts';
 import {
   allByName, childrenByName, nodeText, readXmlPure,
 } from './readers-ooxml-pure.ts';

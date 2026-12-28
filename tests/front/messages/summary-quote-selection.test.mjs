@@ -2,9 +2,9 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { QUOTABLE_SELECTOR } from '../../../web/js/composer/quote-pure.js';
+import { QUOTABLE_SELECTOR } from '../../../web/js/composer/quote-pure.ts';
 
-const APP_JS = fileURLToPath(new URL('../../../web/js/app.js', import.meta.url));
+const APP_JS = fileURLToPath(new URL('../../../web/js/app.ts', import.meta.url));
 const MESSAGES_JS = fileURLToPath(new URL('../../../web/js/messages/messages.ts', import.meta.url));
 const COMPOSER_JS = fileURLToPath(new URL('../../../web/js/threads/thread-composer.ts', import.meta.url));
 

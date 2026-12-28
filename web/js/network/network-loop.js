@@ -6,7 +6,7 @@ import { LABEL_K, dressBands } from './network-bands.js';
 import { applySieve } from './network-filter-apply.js';
 import { backgroundJob, sessionSceneState, sessionSceneWorks } from './network-session-state.js';
 import { createSceneLoop, fogDensity } from './network-pure.js';
-import { current } from '../shell/state.js';
+import { current } from '../shell/state.ts';
 import { drawCityThreads } from './network-city-threads.js';
 import { dressHead, readZoom, wearsHead } from './network-city-heads.js';
 import { HEAD_PX, headScale } from './network-labels-pure.js';

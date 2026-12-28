@@ -1,16 +1,16 @@
 
 import { $, $$, clear, h } from '../core/core.ts';
-import { attachmentsZone, wireRepo } from '../attachments/attachments.js';
-import { pendingAttachments, readableSize, SIZE_MAX } from '../attachments/attachments-pure.js';
+import { attachmentsZone, wireRepo } from '../attachments/attachments.ts';
+import { pendingAttachments, readableSize, SIZE_MAX } from '../attachments/attachments-pure.ts';
 import { forAgents, forPicker, forTargets, forValue, lengthWarning, loadPresets,
-  presetsBus, zoneEmojis } from '../composer/composer.js';
+  presetsBus, zoneEmojis } from '../composer/composer.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { noticeText, tp } from '../i18n/i18n-pure.ts';
-import { presetsPanel } from '../composer/presets-ui.js';
-import { resolveReplyTarget, withQuote } from '../composer/quote-pure.js';
+import { presetsPanel } from '../composer/presets-ui.ts';
+import { resolveReplyTarget, withQuote } from '../composer/quote-pure.ts';
 import { zoneSecret } from '../messages/secret.ts';
-import { clearDraftAfter, rowSignature, shortcutRow } from '../composer/shortcuts-pure.js';
-import { sketchZone } from '../composer/sketch.js';
+import { clearDraftAfter, rowSignature, shortcutRow } from '../composer/shortcuts-pure.ts';
+import { sketchZone } from '../composer/sketch.ts';
 import { ic, keepThread, threadDraft } from './thread-prefs.ts';
 import { replyBanner } from './thread-quote.ts';
 import { postFromComposer } from './thread-send.ts';

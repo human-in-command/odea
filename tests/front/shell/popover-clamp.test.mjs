@@ -6,7 +6,7 @@ import {
   clampPopoverTransform,
   clampPopoverX,
   shouldClampPopover,
-} from '../../../web/js/shell/popover-clamp-pure.js';
+} from '../../../web/js/shell/popover-clamp-pure.ts';
 
 test('clampPopoverX keeps popover within viewport with 8px margin', () => {
   assert.equal(DEFAULT_VIEWPORT_MARGIN, 8);

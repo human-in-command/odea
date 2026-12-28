@@ -313,7 +313,7 @@ describe('summary-flip wiring: i18n (Hybrid A + C)', () => {
 });
 
 const MESSAGES_JS = fileURLToPath(new URL('../../../web/js/messages/messages.ts', import.meta.url));
-const APP_JS = fileURLToPath(new URL('../../../web/js/app.js', import.meta.url));
+const APP_JS = fileURLToPath(new URL('../../../web/js/app.ts', import.meta.url));
 const MERMAID_JS = '/static/vendor/mermaid/mermaid.min.js';
 const KATEX_JS = '/static/vendor/katex/katex.min.js';
 const KATEX_CSS = '/static/vendor/katex/katex.min.css';

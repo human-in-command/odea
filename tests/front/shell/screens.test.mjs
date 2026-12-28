@@ -18,7 +18,7 @@ import {
   isRecentReadingAnswer,
   screenByRoute,
   viewForPathHead,
-} from '../../../web/js/shell/screens-pure.js';
+} from '../../../web/js/shell/screens-pure.ts';
 import { DICT } from '../../../web/js/i18n/i18n-pure.ts';
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -79,17 +79,17 @@ test('derived policy lists match expected screen rules', () => {
   assert.equal(pollZoneOf('unknown'), null);
 });
 
-test('every registered screen module exists, is cached by sw.js, and has a loader in screens.js', () => {
+test('every registered screen module exists, is cached by sw.js, and has a loader in screens.ts', () => {
   const swText = readFileSync(SW_PATH, 'utf8');
   const m = swText.match(/const MODULES\s*=\s*\[(.*?)\];/s);
   assert.ok(m, 'web/pwa/sw.js must declare const MODULES = [...]');
   const swModules = new Set([...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]));
-  assert.ok(swModules.has('shell/screens-pure.js'), 'shell/screens-pure.js must be in sw.js MODULES');
-  assert.ok(swModules.has('shell/screens.js'), 'shell/screens.js must be in sw.js MODULES');
+  assert.ok(swModules.has('shell/screens-pure.ts'), 'shell/screens-pure.ts must be in sw.js MODULES');
+  assert.ok(swModules.has('shell/screens.ts'), 'shell/screens.ts must be in sw.js MODULES');
 
-  const screensJs = readFileSync(path.join(JS_DIR, 'shell', 'screens.js'), 'utf8');
-  const loadersBlock = screensJs.match(/export const SCREEN_LOADERS\s*=\s*\{([\s\S]*?)\n\};/);
-  assert.ok(loadersBlock, 'screens.js must export SCREEN_LOADERS');
+  const screensJs = readFileSync(path.join(JS_DIR, 'shell', 'screens.ts'), 'utf8');
+  const loadersBlock = screensJs.match(/export const SCREEN_LOADERS(?:\s*:[\s\S]*?)?\s*=\s*\{([\s\S]*?)\n\};/);
+  assert.ok(loadersBlock, 'screens.ts must export SCREEN_LOADERS');
 
   for (const s of SCREENS) {
     assert.ok((s.module.startsWith('./') || s.module.startsWith('../')) && /\.(?:js|ts)$/.test(s.module), `invalid module path: ${s.module}`);
@@ -99,7 +99,7 @@ test('every registered screen module exists, is cached by sw.js, and has a loade
     assert.match(
       loadersBlock[1],
       new RegExp(`\\b${s.id}\\s*:`),
-      `SCREEN_LOADERS in screens.js must define loader for ${s.id}`,
+      `SCREEN_LOADERS in screens.ts must define loader for ${s.id}`,
     );
   }
 });

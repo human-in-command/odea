@@ -1,7 +1,7 @@
 
 import { $, $$, sessionAddress, api, clear, errorBox, h, navigate } from '../core/core.ts';
-import { lengthWarning } from '../composer/composer.js';
-import { PROGRESS_CHECK } from '../composer/shortcuts-pure.js';
+import { lengthWarning } from '../composer/composer.ts';
+import { PROGRESS_CHECK } from '../composer/shortcuts-pure.ts';
 import { refNodes, renderText } from '../messages/messages.ts';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { REREAD_MS, failureKey, sendChecked, sendLabel } from './for-you-send-pure.ts';

@@ -15,8 +15,8 @@ import {
   spacesCatalogSig,
 } from './context-filter-pure.ts';
 import type { ContextSpace } from './context-filter-pure.ts';
-import { current } from '../shell/state.js';
-import { bindPopoverClamp, clampPopover } from '../shell/popover-clamp.js';
+import { current } from '../shell/state.ts';
+import { bindPopoverClamp, clampPopover } from '../shell/popover-clamp.ts';
 
 interface ContextFilter {
   mode: string;

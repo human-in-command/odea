@@ -2,7 +2,7 @@ import { $, ago, api, clear, doSessionName, errorBox, h, humanAgent, navigate, s
 import { tp } from '../i18n/i18n-pure.ts';
 import { t } from '../i18n/i18n.ts';
 import { forYouSpaceBadge, ptState, showForYouToast } from './for-you-shared.ts';
-import { getCurrentUser, isPlatformAdmin } from '../shell/state.js';
+import { getCurrentUser, isPlatformAdmin } from '../shell/state.ts';
 import { choiceBlock } from './for-you-system-choices.ts';
 import { extraNodes, gatewayResult } from './for-you-system-parts.ts';
 import { reconnectZone } from './for-you-system-reconnect.ts';

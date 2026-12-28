@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const path = fileURLToPath(new URL(
-  '../../../web/js/attachments/attachments-pure.js', import.meta.url));
+  '../../../web/js/attachments/attachments-pure.ts', import.meta.url));
 let P;
 try { P = await import(path); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 

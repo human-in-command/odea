@@ -5,7 +5,7 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { msgsById } from '../messages/messages.ts';
 import { whoLabel } from './one-to-one-thread-pure.ts';
 import { peopleCard, updateGuestsOfThread, updateMarksListening, updateParticipantGauge } from '../participants/participants.ts';
-import { busy } from '../shell/state.js';
+import { busy } from '../shell/state.ts';
 import { wakeupsSig } from '../wakeups/wakeups-pure.ts';
 import { iTakePart, threadEssence, threadWithoutAgent } from './thread-prefs.ts';
 import { decisionsBlock, goalCard, guestsBadge, threadFacts, updateWakeups,

@@ -1,7 +1,7 @@
 
 import { clear, h } from '../core/core.ts';
 import { authorName, renderText } from '../messages/messages.ts';
-import { readableSize, SIZE_MAX } from '../attachments/attachments-pure.js';
+import { readableSize, SIZE_MAX } from '../attachments/attachments-pure.ts';
 import { pageCategory, isAttachedDocument } from '../documents/documents-pure.ts';
 import { attachedThreadsList } from '../documents/documents-paths-pure.ts';
 import { filterBanner, currentBlock, hiddenDrafts, statusClass, textKey, accounts, panelContents, filtersOf, usefulFilters, keptBeforeFilter, keptRenders } from './decks-pure.ts';

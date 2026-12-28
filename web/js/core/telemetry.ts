@@ -1,4 +1,4 @@
-import { current, threadId } from '../shell/state.js';
+import { current, threadId } from '../shell/state.ts';
 import {
   LOOP_STEP_MS,
   LONGTASK_THRESHOLD_MS,

@@ -94,15 +94,15 @@ const DEFERRED_SCREENS = [
   'admin/admin-console-pure.ts',
 ];
 
-test('heavy secondary screens are absent from the static boot graph of app.js', () => {
-  const boot = staticReachable('app.js');
+test('heavy secondary screens are absent from the static boot graph of app.ts', () => {
+  const boot = staticReachable('app.ts');
   for (const mod of DEFERRED_SCREENS) {
-    assert.equal(boot.has(mod), false, `${mod} must stay deferred off the static boot graph of app.js`);
+    assert.equal(boot.has(mod), false, `${mod} must stay deferred off the static boot graph of app.ts`);
   }
 });
 
-test('app.js and documents.ts reference every lazy entry point via literal dynamic import()', () => {
-  const appDyn = new Set([...dynamicImports('app.js'), ...dynamicImports('shell/screens.js')]);
+test('app.ts and documents.ts reference every lazy entry point via literal dynamic import()', () => {
+  const appDyn = new Set([...dynamicImports('app.ts'), ...dynamicImports('shell/screens.ts')]);
   for (const mod of [
     'network/network.js',
     'network/network-scene.js',
@@ -116,7 +116,7 @@ test('app.js and documents.ts reference every lazy entry point via literal dynam
     'usage/usage.ts',
     'people/people.ts',
   ]) {
-    assert.ok(appDyn.has(mod), `app.js/screens.js must lazy-load ./${mod} with a literal dynamic import()`);
+    assert.ok(appDyn.has(mod), `app.ts/screens.ts must lazy-load ./${mod} with a literal dynamic import()`);
   }
   const docsDyn = new Set(dynamicImports('documents/documents.ts'));
   assert.ok(docsDyn.has('documents/documents-screen.ts'), 'documents.ts must lazy-load ./documents/documents-screen.ts');
@@ -125,7 +125,7 @@ test('app.js and documents.ts reference every lazy entry point via literal dynam
 });
 
 test('modified entry modules respect frozen size caps from architecture.test.mjs', () => {
-  assert.ok(lineCount(readJs('app.js')) <= 1164, `app.js exceeded 1164 lines (${lineCount(readJs('app.js'))})`);
+  assert.ok(lineCount(readJs('app.ts')) <= 1164, `app.ts exceeded 1164 lines (${lineCount(readJs('app.ts'))})`);
   assert.ok(lineCount(readJs('threads/thread-list.ts')) <= 600, `thread-list.js exceeded 600 lines (${lineCount(readJs('threads/thread-list.ts'))})`);
   assert.ok(lineCount(readJs('documents/documents.ts')) <= 839, `documents.ts exceeded 839 lines (${lineCount(readJs('documents/documents.ts'))})`);
 });

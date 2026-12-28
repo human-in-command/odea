@@ -179,7 +179,7 @@ export type AdmMachine = {
   last_seen_at?: string|null;
 };
 
-// Fallback to 'fr' before i18n.js initializes.
+// Fallback to 'fr' before i18n.ts initializes.
 function admLang() {
   return currentAppLanguage() === 'en' ? 'en' : 'fr';
 }

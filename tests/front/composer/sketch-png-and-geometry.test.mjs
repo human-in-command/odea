@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {
   crc32, extractPngChunk, injectPngChunk, smoothPoints,
   sketchName, normalizeScene, touchObject,
-} from '../../../web/js/composer/sketch-pure.js';
-import { singleAttachment, carrierSummary, noCarrierText } from '../../../web/js/attachments/attachments-pure.js';
+} from '../../../web/js/composer/sketch-pure.ts';
+import { singleAttachment, carrierSummary, noCarrierText } from '../../../web/js/attachments/attachments-pure.ts';
 
 function pngMinimal() {
   const sig = [137, 80, 78, 71, 13, 10, 26, 10];

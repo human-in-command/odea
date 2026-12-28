@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 let P;
 try {
-  P = await import(js('attachments/attachments-pure.js'));
+  P = await import(js('attachments/attachments-pure.ts'));
 } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
 let n = 0; let failures = 0;

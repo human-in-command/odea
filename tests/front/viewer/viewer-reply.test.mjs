@@ -27,7 +27,7 @@ async function onFakePage(run) {
     createTextNode: () => new FakeNode('#text'), addEventListener() {}, querySelector: () => null,
     querySelectorAll: () => [], documentElement: new FakeNode('html') };
   try {
-    const { createReply } = await import('../../../web/js/viewer/viewer-reply.js');
+    const { createReply } = await import('../../../web/js/viewer/viewer-reply.ts');
     const images = [{ id: 1, message_id: 41 }, { id: 2, message_id: 42 }, { id: 3 }];
     const mount = (send, tid = 7) => {
       const root = new FakeNode('div');

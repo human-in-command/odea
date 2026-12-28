@@ -1,6 +1,6 @@
 import { h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { download, enlargeImage, thumbnail } from '../attachments/attachments-media.js';
+import { download, enlargeImage, thumbnail } from '../attachments/attachments-media.ts';
 import { replyFileView } from './reply-file-pure.ts';
 
 export function replyFileEl(tid: number, parentId: number, f: import('./reply-file-pure.ts').ReplyFile, viewer?: { answerable?: boolean }) {

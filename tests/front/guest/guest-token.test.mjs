@@ -8,7 +8,7 @@ import {
   forgetToken,
   storeToken,
   takeToken,
-} from '../../../web/guest/guest-token-pure.js';
+} from '../../../web/guest/guest-token-pure.ts';
 
 function memoryStore(initial = {}) {
   const data = new Map(Object.entries(initial));

@@ -30,7 +30,7 @@ const settled = async () => {
 
 const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url));
 const { renderNetwork } = await load('network/network.js');
-const { setCurrent } = await load('shell/state.js');
+const { setCurrent } = await load('shell/state.ts');
 const { setOverviewData } = await load('network/network-view-state.js');
 const { setAppLanguage } = await load('i18n/i18n-pure.ts');
 const { selectRendered } = await load('network/network-renders.js');

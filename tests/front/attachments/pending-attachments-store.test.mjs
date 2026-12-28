@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const P = await import(fileURLToPath(new URL('../../../web/js/attachments/attachments-pure.js', import.meta.url)));
+const P = await import(fileURLToPath(new URL('../../../web/js/attachments/attachments-pure.ts', import.meta.url)));
 
 test('rebuilt composer finds the same list in order', () => {
   const store = P.pendingAttachments();

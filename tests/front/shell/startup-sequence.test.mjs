@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const dossier = '../../../web/js/shell/';
-const D = await import(fileURLToPath(new URL(dossier + 'startup-pure.js', import.meta.url)));
+const D = await import(fileURLToPath(new URL(dossier + 'startup-pure.ts', import.meta.url)));
 
 const AUTHENTIFIEE = { authenticated: true, user: { login: 'emma' } };
 const VISITEUR = { authenticated: false, login_required: false };

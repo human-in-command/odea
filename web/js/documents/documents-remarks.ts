@@ -1,7 +1,7 @@
 
 import { $, $$, afterAction, api, clear, errorBox, h } from '../core/core.ts';
 import { missedTick } from '../core/core-pure.ts';
-import { forPicker, lengthWarning } from '../composer/composer.js';
+import { forPicker, lengthWarning } from '../composer/composer.ts';
 import { deletable, deleteLabel, deletionPath, deletionQuestion, deletionRefusal, presentLines } from './documents-pure.ts';
 import { markdownFileName } from '../threads/download-pure.ts';
 import { ptPost } from '../for-you/for-you-post.ts';

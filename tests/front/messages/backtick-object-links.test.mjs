@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const R = await import(fileURLToPath(new URL('../../../web/js/core/refs-pure.ts', import.meta.url)));
-const M = await import(fileURLToPath(new URL('../../../web/js/composer/markdown-pure.js', import.meta.url)));
+const M = await import(fileURLToPath(new URL('../../../web/js/composer/markdown-pure.ts', import.meta.url)));
 const I = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.ts', import.meta.url)));
 
 const NOW = new Date(2026, 11, 8, 21, 30, 0);
@@ -188,7 +188,7 @@ test('fenced code blocks stay literal fence chunks and never enter inline link p
   ]);
 });
 
-const APP_JS = fileURLToPath(new URL('../../../web/js/app.js', import.meta.url));
+const APP_JS = fileURLToPath(new URL('../../../web/js/app.ts', import.meta.url));
 const MESSAGES_JS = fileURLToPath(new URL('../../../web/js/messages/messages.ts', import.meta.url));
 
 class FakeNode {

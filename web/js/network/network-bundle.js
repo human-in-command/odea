@@ -1,5 +1,5 @@
 
-import { current } from '../shell/state.js';
+import { current } from '../shell/state.ts';
 import { graph as sharedGraph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 import { beginNetworkOpen, leaveNetworkOpen } from './network-open-telemetry.js';

@@ -1,7 +1,7 @@
 // Never import readers.ts or readers-office.ts (avoids circular imports).
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { appendAll, clear, h } from '../core/core.ts';
-import { readableSize } from '../attachments/attachments-pure.js';
+import { readableSize } from '../attachments/attachments-pure.ts';
 import {
   parseDiff, nameExtension, extractOdfModel, readXmlPure, resolveZipPath,
 } from './readers-pure.ts';

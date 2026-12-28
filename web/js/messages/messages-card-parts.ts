@@ -1,11 +1,11 @@
 
 import { api, doSessionName, h, when } from '../core/core.ts';
-import { icon as attachmentIcon, enlargeImage, lineEl, thumbnail } from '../attachments/attachments.js';
+import { icon as attachmentIcon, enlargeImage, lineEl, thumbnail } from '../attachments/attachments.ts';
 import { attachmentPath, lineKind, messageFiles, readableSize, rendered as attachmentRendered,
-  tokenPath } from '../attachments/attachments-pure.js';
+  tokenPath } from '../attachments/attachments-pure.ts';
 import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
 import { optionConfidenceText, stakesKey } from './card-signals-pure.ts';
-import { recordImages } from '../viewer/viewer.js';
+import { recordImages } from '../viewer/viewer.ts';
 
 export type CardMessage = import('./messages-card.ts').CardMessage;
 export type CarriedFile = ReturnType<typeof messageFiles>[number];
@@ -86,7 +86,7 @@ export function evidenceEl(e: import('../../../tests/front/types/api.generated.j
 }
 
 function imageRecord(m: CardMessage, f: CarriedFile) {
-  // Viewer reads the French key `auteur` (viewer-register.js).
+  // Viewer reads the French key `auteur` (viewer-register.ts).
   return { ...f, message_id: f.message_id || m.id, auteur: m.author, created_at: m.created_at };
 }
 

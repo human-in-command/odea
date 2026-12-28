@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { passageOf, asQuote, withQuote, excerpt, CUT } from '../../../web/js/composer/quote-pure.js';
+import { passageOf, asQuote, withQuote, excerpt, CUT } from '../../../web/js/composer/quote-pure.ts';
 
 test('Markdown quote preserves paragraphs', () => {
   assert.equal(asQuote('  un\ndeux  \n\n\n\ntrois '), '> un\n> deux\n>\n> trois');

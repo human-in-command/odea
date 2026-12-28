@@ -134,7 +134,7 @@ jobs:
           # Each list also holds the paths its Go tests read outside their module (a change there must run them):
           # connector: internal/stale TestNoLivePattern scans server/ and web/ (the whole tree: the cost of this list);
           # server: domain/not_participant_test.go reads connector/grammar/, httpapi/typed_row_render_test.go reads
-          # tests/front/fixtures/, domain/launch_scope_test.go reads web/js/i18n/i18n-machines-pure.js;
+          # tests/front/fixtures/, domain/launch_scope_test.go reads web/js/i18n/i18n-machines-pure.ts;
           # go hygiene: internal/repo_layout_test.go (run by go test ./internal) reads docs/, AGENT_GUIDES/ and .github/*.md.
           CONNECTOR=$(match '^(connector/|shared/|server/|web/|go\.work(\.sum)?$|\.github/workflows/ci\.yml$)')
           SERVER=$(match '^(server/|shared/|connector/internal/connector/testdata/|connector/grammar/|tests/front/fixtures/|web/js/i18n/i18n-machines-pure\.(js|ts)$|go\.work(\.sum)?$|^[^/]+$|\.github/workflows/ci\.yml$)')
@@ -255,6 +255,9 @@ jobs:
 
       - name: Run Frontend JSDoc typecheck (zero-bundler)
         run: npx --yes -p typescript@5.8.3 tsc -p tests/front/tsconfig.check.json --noEmit
+
+      - name: Run Frontend guest page typecheck
+        run: npx --yes -p typescript@5.8.3 tsc -p tests/front/tsconfig.guest.json --noEmit
 
       - name: Run Frontend display-module typecheck (per-file error ceilings)
         run: python3 tools/screens_typecheck.py check

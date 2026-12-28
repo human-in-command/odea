@@ -10,7 +10,7 @@ Five things must work after every upgrade, whatever else is broken:
 
 | Step | Code that carries it |
 |---|---|
-| 1. The person opens Odea and signs in | `web/index.html`, `web/pwa/sw.js`, `web/js/shell/app-auth.js`; `server/internal/app/auth/`, `passkeys.go` |
+| 1. The person opens Odea and signs in | `web/index.html`, `web/pwa/sw.js`, `web/js/shell/app-auth.ts`; `server/internal/app/auth/`, `passkeys.go` |
 | 2. They write in a thread, the agent receives it, and its answer is displayed | `server/internal/app/messaging/`, `server/internal/adapters/httpapi/httpx/sse.go`, `handleUIEvents` in `server/internal/adapters/httpapi/ui/ui_event_publish.go`; `connector/internal/delivery/`, `connector/internal/tools/*/delivery.go`; `web/js/threads/thread*.ts` |
 | 3. An agent asks a question, the person answers, the agent receives the choice | the same, plus `server/internal/adapters/httpapi/for_you_*.go` and `web/js/for-you/` |
 | 4. A session starts in a repository at the requested level, reads its brief and answers | `server/internal/app/orchestration/`, `connector/internal/connector/`, `connector/internal/tools/*/launch.go` |

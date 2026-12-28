@@ -2,7 +2,7 @@
 import { fileURLToPath } from 'node:url';
 
 const { isSeparator } = await import(fileURLToPath(new URL(
-  '../../../web/js/composer/markdown-pure.js', import.meta.url)));
+  '../../../web/js/composer/markdown-pure.ts', import.meta.url)));
 
 const oui = ['---', '***', '___', '----------', '- - -', '* * *', '_ _ _', '   ---', '---  '];
 const non = ['--', '**', '-- -x', '    ---', '---x', '-*-', '- texte', '**gras**',
