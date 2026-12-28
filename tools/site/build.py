@@ -619,6 +619,7 @@ def build_page(
         "FOOTER_SECURITY": esc(t["footer.security"]),
         "FOOTER_LIMITATIONS": esc(t["footer.limitations"]),
         "FOOTER_TOUR": esc(t["footer.tour"]),
+        "FOOTER_CONTRIBUTE": esc(t["footer.contribute"]),
         "FOOTER_REPORT_WORDING": esc(t["footer.reportWording"]),
         "FOOTER_BACK_TO_TOP": esc(t["footer.backToTop"]),
     }

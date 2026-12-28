@@ -1,6 +1,21 @@
 # Contributing to Odea
 
-Thank you for your interest in contributing to **Odea**!
+Thank you for your interest in contributing to **Odea**.
+
+## Your First Contribution
+
+1. **Pick an issue.** [`good first issue`](https://github.com/human-in-command/odea/labels/good%20first%20issue) is small and self-contained. [`help wanted`](https://github.com/human-in-command/odea/labels/help%20wanted) takes more time, and some of these need no code, such as trying the connector on a real Mac.
+2. **Say you want it** in a comment. We assign it to you for 14 days.
+3. **Open a pull request**, as a draft if you like. A title that passes the check looks like this: `fix: keep the hint inside the screen on phones (#2902)`.
+4. **Wait for the checks to start.** On a first contribution, GitHub holds them until a maintainer approves the run. Nothing is wrong on your side.
+
+We aim to answer within 24 hours.
+
+**Our own agents wait.** Odea is built with agents that work fast. When we open an issue to contributors, they leave it alone for 14 days. The one exception is a defect that becomes serious: we then take it back and say so on the issue.
+
+**AI is welcome.** Written by hand, with an agent or by an agent, a pull request is judged on its quality, tests and usefulness: see the [AI policy](https://github.com/human-in-command/.github/blob/main/AI_POLICY.md).
+
+Not sure where to start? Tell us what you know in [Discussions](https://github.com/human-in-command/odea/discussions).
 
 For repository layout, architecture boundaries, and coding rules (shared by human and AI contributors alike), read **[../docs/reference/architecture.md](../docs/reference/architecture.md)** and [../docs/adr/0002-frozen-public-contract-between-major-versions.md](../docs/adr/0002-frozen-public-contract-between-major-versions.md). AI coding agents instead read [../AGENTS.md](../AGENTS.md), their entry point holding the rules that always apply and the topic guides routing each task.
 

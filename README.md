@@ -32,7 +32,8 @@
   <a href="https://human-in-command.github.io/odea/"><strong>Showcase</strong></a> &middot;
   <a href="docs/guides/tour.md"><strong>Product Tour</strong></a> &middot;
   <a href="docs/guides/comparison.md"><strong>Compare</strong></a> &middot;
-  <a href="https://github.com/human-in-command/odea/discussions"><strong>Discussions</strong></a>
+  <a href="https://github.com/human-in-command/odea/discussions"><strong>Discussions</strong></a> &middot;
+  <a href=".github/CONTRIBUTING.md#your-first-contribution"><strong>Contribute</strong></a>
 </p>
 
 <p align="center">
