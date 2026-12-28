@@ -318,7 +318,7 @@ func (r *WorkerRepo) ListThreadsDueForColdClose(ctx context.Context, cutoff time
 		        AND q.kind = 'request'
 		        AND q.deleted_at IS NULL
 		        AND q.withdrawn_at IS NULL
-		        AND rs.done_at IS NULL
+		        AND `+openRequestRowSQL("q", "rs")+`
 		        AND g.agent_type = 'human'
 		  )
 		  AND NOT EXISTS (
@@ -369,7 +369,7 @@ func (r *WorkerRepo) ColdCloseThread(ctx context.Context, threadID int64, cutoff
 		        AND q.kind = 'request'
 		        AND q.deleted_at IS NULL
 		        AND q.withdrawn_at IS NULL
-		        AND rs.done_at IS NULL
+		        AND `+openRequestRowSQL("q", "rs")+`
 		        AND g.agent_type = 'human'
 		  )
 		  AND NOT EXISTS (

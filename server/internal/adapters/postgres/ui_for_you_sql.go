@@ -37,7 +37,7 @@ const forYouMainGuideRepliedSQL = `
 			       NULL::text AS s9, NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13,
 			       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1`
 
-const forYouMainRequestSQL = `
+var forYouMainRequestSQL = `
 		SELECT 'request'::text AS section,
 		       row_number() OVER (ORDER BY req_src.mid ASC) AS ord,
 		       req_src.mid AS id1, req_src.tid AS id2, req_src.aa_id AS id3, req_src.author_owner AS id4,
@@ -79,7 +79,7 @@ const forYouMainRequestSQL = `
 			  AND m.deleted_at IS NULL
 			  AND m.withdrawn_at IS NULL
 			  AND t.state = 'open'
-			  AND rs.done_at IS NULL
+			  AND ` + openRequestRowSQL("m", "rs") + `
 			  AND ta.agent_type = 'human'
 			  AND (ta.user_id = $1 OR (t.owner_user_id = $1 AND ta.user_id IS NULL))
 			  AND ` + uiUserSeesThreadSQL + `

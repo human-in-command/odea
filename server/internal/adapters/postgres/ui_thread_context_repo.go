@@ -113,7 +113,7 @@ func (r *UIRepo) LoadThreadContextInputs(ctx context.Context, threadIDs []int64,
 		  AND m.deleted_at IS NULL
 		  AND m.withdrawn_at IS NULL
 		  AND t.state = 'open'
-		  AND rs.done_at IS NULL
+		  AND `+openRequestRowSQL("m", "rs")+`
 		  AND ta.agent_type = 'human'
 		  AND (ta.user_id = $2 OR (t.owner_user_id = $2 AND ta.user_id IS NULL))
 		UNION ALL

@@ -44,7 +44,7 @@ func (r *UIRepo) ListSilentSessionCandidates(ctx context.Context, userID int64) 
 			             AND msg.kind = 'request'
 			             AND msg.deleted_at IS NULL
 			             AND msg.withdrawn_at IS NULL
-			             AND rs.done_at IS NULL
+			             AND `+openRequestRowSQL("msg", "rs")+`
 			       ) AS waiting_human
 			FROM thread_participants tp
 			JOIN threads t ON t.id = tp.thread_id

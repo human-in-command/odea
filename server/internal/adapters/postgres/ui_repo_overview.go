@@ -70,9 +70,8 @@ func (r *UIRepo) GetOverviewCounts(ctx context.Context, userID int64, onlineSinc
 		WHERE m.kind = 'request'
 		  AND m.deleted_at IS NULL
 		  AND m.withdrawn_at IS NULL
-		  AND m.answered_at IS NULL
 		  AND t.state = 'open'
-		  AND rs.done_at IS NULL
+		  AND `+openRequestRowSQL("m", "rs")+`
 		  AND `+uiUserSeesThreadSQL+`
 	`, userID).Scan(&counts.OpenRequests); err != nil {
 		return uiports.UIOverviewCounts{}, fmt.Errorf("count open requests: %w", err)

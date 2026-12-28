@@ -38,11 +38,11 @@ func (r *MemoryRecallRepo) OpenCards(ctx context.Context, threadID, readsFrom in
 	return r.messageIDs(ctx, "list open cards", `
 		SELECT DISTINCT m.id
 		FROM messages m
-		JOIN request_statuses rs ON rs.message_id = m.id AND rs.done_at IS NULL
+		JOIN request_statuses rs ON rs.message_id = m.id
 		JOIN agents ta ON ta.id = rs.agent_id AND ta.agent_type = 'human'
 		WHERE m.thread_id = $1 AND m.id >= $2 AND m.kind = 'request'
 		  AND m.deleted_at IS NULL AND m.archived_at IS NULL
-		  AND m.withdrawn_at IS NULL AND m.answered_at IS NULL
+		  AND m.withdrawn_at IS NULL AND `+openRequestRowSQL("m", "rs")+`
 		ORDER BY m.id DESC
 		LIMIT $3
 	`, threadID, readsFrom, memoryRecallIDLimit)
@@ -60,10 +60,11 @@ func (r *MemoryRecallRepo) WaitingRequests(ctx context.Context, actor domain.Act
 	return r.messageIDs(ctx, "list waiting requests", `
 		SELECT DISTINCT m.id
 		FROM messages m
-		JOIN request_statuses rs ON rs.message_id = m.id AND rs.done_at IS NULL
+		JOIN request_statuses rs ON rs.message_id = m.id
 		WHERE m.thread_id = $1 AND m.id >= $2 AND m.kind = 'request'
 		  AND m.deleted_at IS NULL AND m.archived_at IS NULL AND m.withdrawn_at IS NULL
 		  AND `+target+`
+		  AND `+openRequestRowSQL("m", "rs")+`
 		ORDER BY m.id DESC
 		LIMIT `+fmt.Sprint(memoryRecallIDLimit), args...)
 }

@@ -17,7 +17,7 @@ func loadThreadOpenHumanCards(ctx context.Context, q Querier, threadID, readsFro
 		       m.id, m.content, m.created_at,
 		       ta.name, COALESCE(tm.name, '')
 		FROM messages m
-		JOIN request_statuses rs ON rs.message_id = m.id AND rs.done_at IS NULL
+		JOIN request_statuses rs ON rs.message_id = m.id
 		JOIN agents ta ON ta.id = rs.agent_id AND ta.agent_type = 'human'
 		LEFT JOIN machines tm ON tm.id = ta.machine_id
 		WHERE m.thread_id = $1
@@ -25,7 +25,7 @@ func loadThreadOpenHumanCards(ctx context.Context, q Querier, threadID, readsFro
 		  AND m.kind = 'request'
 		  AND m.deleted_at IS NULL
 		  AND m.withdrawn_at IS NULL
-		  AND m.answered_at IS NULL
+		  AND `+openRequestRowSQL("m", "rs")+`
 		ORDER BY m.id DESC
 		LIMIT 10
 	`, threadID, readsFrom)

@@ -22,16 +22,16 @@ var (
 )
 
 // askedHumansSQL lists, for the card m, the people it still waits for.
-const askedHumansSQL = `
+var askedHumansSQL = `
 	SELECT COALESCE(ha.user_id, hm.owner_user_id) AS user_id, ha.id AS agent_id, ha.name AS name, rs.id AS rank
 	FROM request_statuses rs
 	JOIN agents ha ON ha.id = rs.agent_id AND ha.agent_type = 'human'
 	LEFT JOIN machines hm ON hm.id = ha.machine_id
-	WHERE rs.message_id = m.id AND rs.done_at IS NULL`
+	WHERE rs.message_id = m.id AND ` + openRequestRowSQL("m", "rs") + ``
 
 // autoAnswerFactsSQL reads the facts of the cards $1. The participants are the
 // thread's and the card's recipients.
-const autoAnswerFactsSQL = `
+var autoAnswerFactsSQL = `
 	SELECT m.id, m.thread_id, t.state, t.owner_user_id, t.team_id,
 	       COALESCE(asked.user_id, 0), COALESCE(asked.agent_id, 0), m.created_at,
 	       m.options, m.recommended, m.confidences, COALESCE(m.stakes, ''),

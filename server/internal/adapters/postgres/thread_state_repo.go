@@ -29,7 +29,7 @@ func (r *MessagingRepo) ListPendingRequestRecipients(ctx context.Context, thread
 		  AND m.kind = 'request'
 		  AND m.deleted_at IS NULL
 		  AND m.withdrawn_at IS NULL
-		  AND rs.done_at IS NULL
+		  AND `+openRequestRowSQL("m", "rs")+`
 		ORDER BY m.id ASC, rs.id ASC
 	`, threadID)
 	if err != nil {

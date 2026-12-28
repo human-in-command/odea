@@ -225,7 +225,7 @@ func loadInventoryRequests(ctx context.Context, q Querier, inv *domain.HandoffTh
 		  AND m.id >= $2
 		  AND m.deleted_at IS NULL
 		  AND m.withdrawn_at IS NULL
-		  AND rs.done_at IS NULL
+		  AND `+openRequestRowSQL("m", "rs")+`
 		ORDER BY m.id DESC
 		LIMIT 40
 	`, seed.id, seed.readsFrom)

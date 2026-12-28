@@ -45,7 +45,7 @@ func (r *WorkerRepo) ListThreadPresenceFacts(ctx context.Context, onlyThreadID i
 		    JOIN agents g ON g.id = rs.agent_id
 		    WHERE q.thread_id = t.id AND q.kind = 'request'
 		      AND q.deleted_at IS NULL AND q.withdrawn_at IS NULL
-		      AND rs.done_at IS NULL AND g.agent_type = 'human'
+		      AND `+openRequestRowSQL("q", "rs")+` AND g.agent_type = 'human'
 		  ),
 		  EXISTS (
 		    SELECT 1 FROM messages m JOIN announcements an ON an.message_id = m.id

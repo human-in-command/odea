@@ -245,8 +245,7 @@ func (r *MessagingRepo) ListThreadOpenRequestCounts(ctx context.Context, threadI
 		  AND m.kind = 'request'
 		  AND m.deleted_at IS NULL
 		  AND m.withdrawn_at IS NULL
-		  AND m.answered_at IS NULL
-		  AND rs.done_at IS NULL
+		  AND `+openRequestRowSQL("m", "rs")+`
 		GROUP BY m.thread_id
 	`, threadIDs)
 	if err != nil {
@@ -359,7 +358,7 @@ func (r *MessagingRepo) ListThreadNextWakeupsRaw(ctx context.Context, threadIDs 
 	return out, nil
 }
 
-const threadListBundleSQL = `
+var threadListBundleSQL = `
 	SELECT 'human_agent'::text AS row_kind,
 	       0::bigint AS thread_id,
 	       id AS id_val,
@@ -401,8 +400,7 @@ const threadListBundleSQL = `
 	  AND m.kind = 'request'
 	  AND m.deleted_at IS NULL
 	  AND m.withdrawn_at IS NULL
-	  AND m.answered_at IS NULL
-	  AND rs.done_at IS NULL
+	  AND ` + openRequestRowSQL("m", "rs") + `
 	GROUP BY m.thread_id
 	UNION ALL
 	SELECT 'last_msg'::text, t.tid, m.id, COALESCE(a.user_id, mach.owner_user_id, 0),

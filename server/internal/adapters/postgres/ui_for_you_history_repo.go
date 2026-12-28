@@ -38,9 +38,9 @@ const (
 )
 
 // forYouHistoryRowsSQL adds to the For You columns what became of the question.
-const forYouHistoryRowsSQL = `
+var forYouHistoryRowsSQL = `
 	SELECT DISTINCT ON (m.id) ` + forYouQuestionColumnsSQL + `,
-	       rs.done_at IS NULL AND m.withdrawn_at IS NULL AND t.state = 'open',
+	       ` + openRequestRowSQL("m", "rs") + ` AND m.withdrawn_at IS NULL AND t.state = 'open',
 	       m.answer_options, m.answer_text, m.answered_at,
 	       COALESCE(NULLIF(hu.display_name, ''), hu.login, ''), m.withdrawn_at,
 	       COALESCE(m.withdrawn_by, 0), ta.id, COALESCE(m.author_agent, 0), t.closed_at,

@@ -24,7 +24,7 @@ func (r *MessagingRepo) ListThreadRequests(ctx context.Context, threadID, readsF
 	}
 	onlyOpen := state == "" || state == "open"
 
-	const baseWhere = `
+	baseWhere := `
 		WHERE msg.thread_id = $1
 		  AND msg.id >= $2
 		  AND msg.kind = 'request'
@@ -32,7 +32,7 @@ func (r *MessagingRepo) ListThreadRequests(ctx context.Context, threadID, readsF
 		  AND msg.withdrawn_at IS NULL
 		  AND (NOT $3::boolean OR EXISTS (
 			SELECT 1 FROM request_statuses rs
-			WHERE rs.message_id = msg.id AND rs.done_at IS NULL
+			WHERE rs.message_id = msg.id AND ` + openRequestRowSQL("msg", "rs") + `
 		  ))
 	`
 	var total int
@@ -144,14 +144,14 @@ func (r *MessagingRepo) ListMyRequests(ctx context.Context, filter domain.MyRequ
 		LEFT JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions s ON s.id = msg.author_session
 	`
-	const baseWhere = `
+	baseWhere := `
 		WHERE msg.kind = 'request'
 		  AND EXISTS (
 			SELECT 1 FROM request_statuses rs
 			WHERE rs.message_id = msg.id
 			  AND rs.agent_id = $1
 			  AND (rs.session_id IS NULL OR ($2::bigint IS NOT NULL AND rs.session_id = $2))
-			  AND (NOT $3::boolean OR rs.done_at IS NULL)
+			  AND (NOT $3::boolean OR ` + openRequestRowSQL("msg", "rs") + `)
 		  )
 		  AND (
 			NOT $3::boolean OR (
@@ -356,7 +356,7 @@ func (r *MessagingRepo) CountPendingRequests(ctx context.Context, threadID int64
 		  AND msg.kind = 'request'
 		  AND msg.deleted_at IS NULL
 		  AND msg.withdrawn_at IS NULL
-		  AND rs.done_at IS NULL
+		  AND `+openRequestRowSQL("msg", "rs")+`
 	`, threadID).Scan(&count)
 	if err != nil {
 		return 0, fmt.Errorf("count pending requests in thread %d: %w", threadID, err)
@@ -382,10 +382,9 @@ func (r *MessagingRepo) ListOpenHumanQuestions(ctx context.Context, threadID int
 		WHERE m.thread_id = $1
 		  AND m.kind = 'request'
 		  AND m.withdrawn_at IS NULL
-		  AND m.answered_at IS NULL
 		  AND m.deleted_at IS NULL
 		  AND m.archived_at IS NULL
-		  AND rs.done_at IS NULL
+		  AND `+openRequestRowSQL("m", "rs")+`
 		  AND rs.agent_id = ANY($2::bigint[])
 		ORDER BY m.id ASC
 	`, threadID, humanAgentIDs)
