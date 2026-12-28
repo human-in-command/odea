@@ -24,14 +24,13 @@ func TestQuotaCountsMigration000108(t *testing.T) {
 		t.Fatalf("seed user: %v", err)
 	}
 	orch := postgres.NewOrchestrationRepo(pool)
-	account, err := orch.UpsertToolAccount(ctx, domain.ToolAccount{
-		OwnerUserID: userID, Provider: "opencode", Label: "Zen",
-		Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierFree, Key: "opencode:zen",
-	})
-	if err != nil {
+	var accountID int64
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO tool_accounts (owner_user_id, provider, label, type, billing_tier, key)
+		VALUES ($1, 'opencode', 'Zen', 'subscription', 'free', 'opencode:zen') RETURNING id
+	`, userID).Scan(&accountID); err != nil {
 		t.Fatalf("seed account: %v", err)
 	}
-	accountID := account.ID
 	if _, err := pool.Exec(ctx, `INSERT INTO quotas (tool_account_id, scope, window_name, utilization, measured_at, source, reliability) VALUES ($1, 'zen', 'day', 10, now(), 'connector', 'observed')`, accountID); err != nil {
 		t.Fatalf("seed quota: %v", err)
 	}

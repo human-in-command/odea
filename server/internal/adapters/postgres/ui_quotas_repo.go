@@ -15,7 +15,7 @@ var _ uiports.UIQuotasRepository = (*UIRepo)(nil)
 func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uiports.UIQuotaAccountRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT ta.id, ta.provider, ta.label, ta.type, ta.billing_tier, COALESCE(ta.billing_tier_override, ''), ta.billing_tier_override_at,
-		       COALESCE(ta.preferred_tool, ''), ta.key, ta.capabilities,
+		       COALESCE(ta.preferred_tool, ''), ta.key, tool_account_capabilities(ta.id, ta.capabilities),
 		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
 		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
 		       COALESCE(taap.state, '') AS auto_pick_state

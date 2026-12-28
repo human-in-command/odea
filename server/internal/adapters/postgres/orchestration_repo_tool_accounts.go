@@ -96,7 +96,7 @@ const ownerToolAccountColumnsSQL = `
 			'billing_tier_override', COALESCE(ta.billing_tier_override, ''),
 			'billing_tier_override_at', ta.billing_tier_override_at,
 			'preferred_tool', COALESCE(ta.preferred_tool, ''),
-			'capabilities', ta.capabilities,
+			'capabilities', tool_account_capabilities(ta.id, ta.capabilities),
 			'key', ta.key,
 			'created_at', ta.created_at,
 			'manual_only', COALESCE(tac.state = 'confirmed', FALSE),

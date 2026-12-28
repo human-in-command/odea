@@ -327,7 +327,7 @@ func (r *OrchestrationRepo) GetToolAccountByID(ctx context.Context, id int64) (d
 	)
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT id, owner_user_id, provider, label, type, billing_tier, billing_tier_override,
-		       billing_tier_override_at, preferred_tool, capabilities, key, ended_at, COALESCE(ended_by, ''), created_at
+		       billing_tier_override_at, preferred_tool, tool_account_capabilities(id, capabilities), key, ended_at, COALESCE(ended_by, ''), created_at
 		FROM tool_accounts WHERE id = $1
 	`, id).Scan(&out.ID, &out.OwnerUserID, &out.Provider, &out.Label, &out.Type, &billingTier,
 		&billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt)

@@ -279,7 +279,7 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 		for k, v := range decl {
 			switch k {
 			case "identifier", "machines",
-				domain.AccountBackoffKey, domain.QuotaPauseKey, domain.QuotaReadBackoffKey:
+				domain.AccountBackoffKey, domain.QuotaPauseKey, domain.QuotaReadBackoffKey, domain.TrialKey:
 				continue
 			}
 			cleanDecl[k] = v

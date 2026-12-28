@@ -428,6 +428,8 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("tool_account_choices", "decided_by", "actor handle that decided the account choice"),
 	clearText("tool_account_choices", "kind", "closed account choice kind enum"),
 	clearText("tool_account_choices", "state", "closed account choice state enum"),
+	clearText("tool_account_pauses", "backoff_reason", "sanitized failure reason of an account pause"),
+	clearText("tool_account_pauses", "quota_key", "normalized quota key within a tool account"),
 	clearText("tool_accounts", "billing_tier", "closed subscription billing tier enum"),
 	clearText("tool_accounts", "billing_tier_override", "operator-set billing tier override enum"),
 	clearJSONB("tool_accounts", "capabilities", "declared tool account capability flags"),

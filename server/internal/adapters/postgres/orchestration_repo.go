@@ -109,8 +109,20 @@ func (r *OrchestrationRepo) IsToolAccountEnded(ctx context.Context, accountID in
 	return ended, nil
 }
 
+const upsertToolAccountSQL = `
+		INSERT INTO tool_accounts (owner_user_id, provider, label, type, billing_tier, preferred_tool, capabilities, key)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		ON CONFLICT (owner_user_id, key) DO UPDATE
+		SET provider = CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.provider ELSE tool_accounts.provider END,
+		    label = CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.label ELSE tool_accounts.label END,
+		    type = CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.type ELSE tool_accounts.type END,
+		    billing_tier = CASE WHEN tool_accounts.ended_at IS NULL AND $9 THEN EXCLUDED.billing_tier ELSE tool_accounts.billing_tier END,
+		    preferred_tool = CASE WHEN tool_accounts.ended_at IS NULL THEN COALESCE(EXCLUDED.preferred_tool, tool_accounts.preferred_tool) ELSE tool_accounts.preferred_tool END,
+		    capabilities = COALESCE(CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.capabilities END, tool_accounts.capabilities)
+		RETURNING id, owner_user_id, provider, label, type, billing_tier, billing_tier_override, billing_tier_override_at, preferred_tool, capabilities, key, ended_at, COALESCE(ended_by, ''), created_at
+`
+
 func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.ToolAccount) (domain.ToolAccount, error) {
-	q := QuerierFromContext(ctx, r.pool)
 	// One rule, applied where every account input goes through: a local
 	// account's provider is "local", never the endpoint's id.
 	acc = domain.NormalizeToolAccount(acc)
@@ -125,50 +137,34 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 		accType = domain.AccountTypeSubscription
 	}
 	tier := domain.NormalizeBillingTier(acc.BillingTier, accType)
+	document, pauses := acc.Capabilities, domain.AccountPauses{}
+	if len(document) > 0 {
+		document, pauses = domain.SplitAccountPauses(document)
+	}
 	var (
 		out                 domain.ToolAccount
 		billingTier         domain.BillingTier
 		billingTierOverride *domain.BillingTier
 		preferredTool       *string
 	)
-	err := q.QueryRow(ctx, `
-		INSERT INTO tool_accounts (owner_user_id, provider, label, type, billing_tier, preferred_tool, capabilities, key)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		ON CONFLICT (owner_user_id, key) DO UPDATE
-		SET provider = CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.provider ELSE tool_accounts.provider END,
-		    label = CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.label ELSE tool_accounts.label END,
-		    type = CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.type ELSE tool_accounts.type END,
-		    billing_tier = CASE WHEN tool_accounts.ended_at IS NULL AND $9 THEN EXCLUDED.billing_tier ELSE tool_accounts.billing_tier END,
-		    preferred_tool = CASE WHEN tool_accounts.ended_at IS NULL THEN COALESCE(EXCLUDED.preferred_tool, tool_accounts.preferred_tool) ELSE tool_accounts.preferred_tool END,
-		    -- a writer holding an older read has no "trial" key: it keeps the trial
-		    -- another launch took meanwhile; only an explicit null ends it
-		    capabilities = CASE
-		        WHEN tool_accounts.ended_at IS NOT NULL THEN tool_accounts.capabilities
-		        WHEN EXCLUDED.capabilities IS NULL THEN tool_accounts.capabilities
-		        WHEN jsonb_typeof(tool_accounts.capabilities->'trial') = 'object'
-		             AND NOT (EXCLUDED.capabilities ? 'trial')
-		            THEN EXCLUDED.capabilities || jsonb_build_object('trial', tool_accounts.capabilities->'trial')
-		        ELSE EXCLUDED.capabilities
-		    END || COALESCE((
-		        -- the same rule for the trial of each paused quota
-		        SELECT jsonb_build_object('quota_backoffs', jsonb_object_agg(n.key,
-		            CASE WHEN jsonb_typeof(n.value) = 'object'
-		                      AND jsonb_typeof(tool_accounts.capabilities->'quota_backoffs'->n.key->'trial') = 'object'
-		                      AND NOT (n.value ? 'trial')
-		                 THEN n.value || jsonb_build_object('trial', tool_accounts.capabilities->'quota_backoffs'->n.key->'trial')
-		                 ELSE n.value
-		            END))
-		        FROM jsonb_each(CASE WHEN jsonb_typeof(EXCLUDED.capabilities->'quota_backoffs') = 'object'
-		            THEN EXCLUDED.capabilities->'quota_backoffs' ELSE '{}'::jsonb END) AS n
-		        WHERE tool_accounts.ended_at IS NULL
-		        HAVING count(*) > 0
-		    ), '{}'::jsonb)
-		RETURNING id, owner_user_id, provider, label, type, billing_tier, billing_tier_override, billing_tier_override_at, preferred_tool, capabilities, key, ended_at, COALESCE(ended_by, ''), created_at
-	`, acc.OwnerUserID, acc.Provider, acc.Label, accType, string(tier), nullableText(acc.PreferredTool),
-		nullableJSON(acc.Capabilities), acc.Key, strings.TrimSpace(string(acc.BillingTier)) != "").Scan(
-		&out.ID, &out.OwnerUserID, &out.Provider, &out.Label, &out.Type,
-		&billingTier, &billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt,
-	)
+	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
+		querier := QuerierFromContext(txCtx, r.pool)
+		if err := querier.QueryRow(txCtx, upsertToolAccountSQL, acc.OwnerUserID, acc.Provider, acc.Label, accType, string(tier),
+			nullableText(acc.PreferredTool), nullableJSON(document), acc.Key, strings.TrimSpace(string(acc.BillingTier)) != "").Scan(
+			&out.ID, &out.OwnerUserID, &out.Provider, &out.Label, &out.Type,
+			&billingTier, &billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt,
+		); err != nil {
+			return err
+		}
+		if out.EndedAt == nil && len(document) > 0 {
+			if err := writeAccountPauses(txCtx, querier, out.ID, pauses); err != nil {
+				return err
+			}
+		}
+		capabilities, err := readAccountCapabilities(txCtx, querier, out.ID)
+		out.Capabilities = capabilities
+		return err
+	})
 	if err != nil {
 		return domain.ToolAccount{}, fmt.Errorf("upsert tool account %q: %w", acc.Key, err)
 	}
@@ -191,7 +187,7 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 		SELECT ta.id, ta.owner_user_id, ta.provider, ta.label, ta.type,
 		       ta.billing_tier, COALESCE(ta.billing_tier_override, ''), ta.billing_tier_override_at,
 		       COALESCE(ta.preferred_tool, ''),
-		       ta.capabilities, ta.key, ta.created_at,
+		       tool_account_capabilities(ta.id, ta.capabilities), ta.key, ta.created_at,
 		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
 		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
 		       COALESCE(tas.state = 'excluded', FALSE) AS resumed,
@@ -266,7 +262,7 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 		SELECT ta.id, ta.owner_user_id, ta.provider, ta.label, ta.type,
 		       ta.billing_tier, COALESCE(ta.billing_tier_override, ''), ta.billing_tier_override_at,
 		       COALESCE(ta.preferred_tool, ''),
-		       ta.capabilities, ta.key, ta.created_at,
+		       tool_account_capabilities(ta.id, ta.capabilities), ta.key, ta.created_at,
 		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
 		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
 		       COALESCE(tas.state = 'excluded', FALSE) AS resumed,

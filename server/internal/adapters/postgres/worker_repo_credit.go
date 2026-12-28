@@ -78,7 +78,7 @@ func (r *WorkerRepo) ListOwnerToolAccounts(ctx context.Context, ownerUserID int6
 		SELECT ta.id, ta.owner_user_id, ta.provider, ta.label, ta.type,
 		       ta.billing_tier, COALESCE(ta.billing_tier_override, ''), ta.billing_tier_override_at,
 		       COALESCE(ta.preferred_tool, ''),
-		       ta.capabilities, ta.key, ta.created_at,
+		       tool_account_capabilities(ta.id, ta.capabilities), ta.key, ta.created_at,
 		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
 		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
 		       COALESCE(tas.state = 'excluded', FALSE) AS resumed,

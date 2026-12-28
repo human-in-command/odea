@@ -11,8 +11,8 @@ import (
 // the tool never said when its limit lifts (the pause is Odea's own curve), nothing
 // tells that the account works again. One launch tries it; the others choose
 // elsewhere until that launch has had a successful turn, and the try expires when it
-// never gives a result. The lock is the "trial" key of the account's capabilities,
-// beside "backoff" (each paused quota has its own), and any write of the pause ends it.
+// never gives a result. The lock is the "trial" key of the capabilities
+// document, beside "backoff" (each paused quota has its own); writing a pause ends it.
 
 const (
 	// TrialKey is the capabilities key of the single trial.

@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -27,6 +28,58 @@ func TestAccountTrialClaimAndUpsert(t *testing.T) {
 	repo := postgres.NewOrchestrationRepo(pool)
 	for _, quota := range []string{"", "gemini"} {
 		assertAccountTrial(ctx, t, repo, userID, quota)
+		assertConcurrentAccountTrial(ctx, t, repo, userID, quota)
+	}
+}
+
+func assertConcurrentAccountTrial(ctx context.Context, t *testing.T, repo *postgres.OrchestrationRepo, userID int64, quota string) {
+	t.Helper()
+	now := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+	ended := domain.AccountBackoff{N: 1, Until: now.Add(-time.Minute), Reason: "usage limit reached"}
+	stale := domain.ToolAccount{OwnerUserID: userID, Provider: "grok", Label: "grok", Type: "subscription",
+		BillingTier: domain.BillingTierFree, Key: "grok-race-" + quota,
+		Capabilities: domain.WriteAccountBackoff(nil, quota, &ended)}
+	acc, err := repo.UpsertToolAccount(ctx, stale)
+	if err != nil {
+		t.Fatalf("upsert account: %v", err)
+	}
+	const racers = 8
+	var group sync.WaitGroup
+	claims := make(chan bool, racers)
+	for range racers {
+		group.Add(2)
+		go func() {
+			defer group.Done()
+			claimed, err := repo.ClaimAccountTrial(ctx, acc.ID, quota, now, now.Add(domain.TrialWindow))
+			if err != nil {
+				t.Errorf("claim: %v", err)
+			}
+			claims <- claimed
+		}()
+		go func() {
+			defer group.Done()
+			if _, err := repo.UpsertToolAccount(ctx, stale); err != nil {
+				t.Errorf("stale upsert: %v", err)
+			}
+		}()
+	}
+	group.Wait()
+	close(claims)
+	won := 0
+	for claimed := range claims {
+		if claimed {
+			won++
+		}
+	}
+	if won != 1 {
+		t.Fatalf("claims won = %d, want 1", won)
+	}
+	got, err := repo.UpsertToolAccount(ctx, stale)
+	if err != nil {
+		t.Fatalf("last upsert: %v", err)
+	}
+	if !domain.TrialHeld(got.Capabilities, quota, now.Add(time.Minute)) || domain.ReadAccountBackoff(got.Capabilities, quota) == nil {
+		t.Fatalf("lost update: %s", got.Capabilities)
 	}
 }
 

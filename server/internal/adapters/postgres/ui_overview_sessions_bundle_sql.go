@@ -145,7 +145,7 @@ func uiOverviewBundleSideDataSQL() string {
 				FROM (
 					SELECT ta.owner_user_id, ta.id AS tool_account_id, lower(ta.provider) AS provider,
 					       ta.type, ta.billing_tier, COALESCE(ta.billing_tier_override, '') AS billing_tier_override,
-					       ta.capabilities,
+					       tool_account_capabilities(ta.id, ta.capabilities) AS capabilities,
 					       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
 					       COALESCE(tas.state = 'excluded', FALSE) AS resumed,
 					       CASE WHEN tas.state = 'confirmed' AND tas.switches_sessions THEN tas.decided_at END AS switches_sessions_since,

@@ -98,7 +98,7 @@ func markDeliveryCredit(metas []deliverySessionMeta, credit map[int64]ownerDeliv
 func loadDeliveryCredit(ctx context.Context, q Querier, ownerIDs []int64, now time.Time) (map[int64]ownerDeliveryCredit, error) {
 	rows, err := q.Query(ctx, `
 		SELECT ta.owner_user_id, ta.id, lower(ta.provider), ta.type, ta.billing_tier,
-		       COALESCE(ta.billing_tier_override, ''), ta.capabilities,
+		       COALESCE(ta.billing_tier_override, ''), tool_account_capabilities(ta.id, ta.capabilities),
 		       COALESCE(tas.state = 'confirmed', FALSE),
 		       COALESCE(tas.state = 'excluded', FALSE),
 		       CASE WHEN tas.state = 'confirmed' AND tas.switches_sessions THEN tas.decided_at END,

@@ -117,7 +117,7 @@ func (s *Service) retryPause(ctx context.Context, key string, entry *deferredEnt
 			continue
 		}
 		// Dated from this failure, it was written by an earlier retry.
-		if prev := domain.ReadAccountBackoff(acc.Capabilities, concerned.quotaOf(acc)); prev != nil && !prev.At.Before(entry.failedAt) {
+		if prev := domain.ReadAccountBackoff(acc.Capabilities, concerned.quotaOf(acc)); prev != nil && !prev.At.Before(entry.failedAt.Truncate(time.Microsecond)) {
 			continue
 		}
 		successes, overtaken := s.deferred.successesOf(&p.successLog)
