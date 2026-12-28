@@ -345,16 +345,27 @@ func (g GatewayRecord) AllowedActions() []string {
 }
 
 func (g GatewayRecord) State(now time.Time) GatewayState {
-	if g.RevokedAt != nil {
+	return GatewayStateOf(g.RevokedAt != nil, !g.ExpiresAt.After(now), g.ActivatedAt != nil)
+}
+
+func GatewayStateOf(revoked, expired, activated bool) GatewayState {
+	switch {
+	case revoked:
 		return GatewayStateRevoked
-	}
-	if !g.ExpiresAt.After(now) {
+	case expired:
 		return GatewayStateExpired
-	}
-	if g.ActivatedAt != nil {
+	case activated:
 		return GatewayStateActive
+	default:
+		return GatewayStateToActivate
 	}
-	return GatewayStateToActivate
+}
+
+func GatewayHistoryWord(includeHistory bool) string {
+	if includeHistory {
+		return "tout"
+	}
+	return "depuis"
 }
 
 func (g GatewayRecord) HistoryScope() string {

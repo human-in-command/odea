@@ -108,7 +108,7 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 		)
 		dest := []any{
 			&sr.ID, &sr.AgentID, &sr.MachineID, &sr.OwnerUserID, &sr.OwnerDisplayName,
-			&sr.Code, &sr.Role, &sr.Handle, &sr.AgentName, &sr.Repo, &sr.AgentType,
+			&sr.Code, &sr.Role, &sr.AgentName, &sr.Repo, &sr.AgentType,
 			&sr.StartedAt, &sr.EndedAt, &sr.LastSeenAt,
 			&wakeMode, &sr.Model, &sr.Reasoning, &sr.DeliveryBlocked,
 			&sr.Deliverer, &sr.DelivererAt, &sr.HeartbeatAt,
@@ -120,6 +120,7 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 			dest = append(dest, &extraRepoID, &extraRemote, &extraRepoRoot, &extraCWD, &extraAgRepo, &extraParams)
 		}
 		if err := rows.Scan(dest...); err == nil {
+			sr.Handle = domain.FormatAgentHandle(sr.AgentName, sr.Machine, sr.AgentType == domain.AgentTypeHuman)
 			sr.WakeMode = domain.WakeMode(wakeMode)
 			if handoffNote != nil {
 				n := utf8.RuneCountInString(*handoffNote)
@@ -213,7 +214,7 @@ func (r *UIRepo) ListOverviewSessionThreadCounts(ctx context.Context, userID int
 // ListOverviewHumans returns human agents owned by userID.
 func (r *UIRepo) ListOverviewHumans(ctx context.Context, userID int64) ([]uiports.UIOverviewHumanRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT a.id, CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END, a.name, m.name, COALESCE(NULLIF(a.repo, ''), 'aucun'), a.last_seen_at
+		SELECT a.id, a.agent_type, a.name, m.name, COALESCE(NULLIF(a.repo, ''), 'aucun'), a.last_seen_at
 		FROM agents a
 		JOIN machines m ON m.id = a.machine_id
 		WHERE a.user_id = $1 AND a.agent_type = 'human'
@@ -226,9 +227,13 @@ func (r *UIRepo) ListOverviewHumans(ctx context.Context, userID int64) ([]uiport
 
 	var out []uiports.UIOverviewHumanRow
 	for rows.Next() {
-		var hr uiports.UIOverviewHumanRow
-		if err := rows.Scan(&hr.AgentID, &hr.Handle, &hr.Name, &hr.Machine, &hr.Repo, &hr.LastSeen); err == nil {
-			out = append(out, hr)
+		var (
+			human     uiports.UIOverviewHumanRow
+			agentType string
+		)
+		if err := rows.Scan(&human.AgentID, &agentType, &human.Name, &human.Machine, &human.Repo, &human.LastSeen); err == nil {
+			human.Handle = domain.FormatAgentHandle(human.Name, human.Machine, agentType == domain.AgentTypeHuman)
+			out = append(out, human)
 		}
 	}
 	return out, nil

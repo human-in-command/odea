@@ -16,3 +16,11 @@ func DeckReviewClose(state string, round int) (int, string) {
 	}
 	return closed, next
 }
+
+func DeckHumanReview(state string, round int, answered bool) (string, *int) {
+	closed, next := DeckReviewClose(state, round)
+	if !answered {
+		return next, nil
+	}
+	return next, &closed
+}

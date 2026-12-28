@@ -17,6 +17,28 @@ import (
 // (<login>@odea). It is reserved and cannot be enrolled as a new machine name.
 const HumanAddressSuffix = "odea"
 
+const AgentTypeHuman = "human"
+
+func FormatAgentHandle(name, machine string, humanAddress bool) string {
+	if humanAddress {
+		return FormatHumanHandle(name)
+	}
+	if strings.TrimSpace(name) == "" {
+		return ""
+	}
+	if strings.TrimSpace(machine) == "" {
+		return name
+	}
+	return name + "@" + machine
+}
+
+func FormatViewedAgentHandle(name, machine string, humanAddress, hidden bool) string {
+	if hidden && !humanAddress {
+		return name
+	}
+	return FormatAgentHandle(name, machine, humanAddress)
+}
+
 // FormatHumanHandle returns the canonical human address (<name>@odea) for a
 // user login or human agent name, or "" when name is blank.
 func FormatHumanHandle(name string) string {

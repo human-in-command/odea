@@ -29,3 +29,35 @@ func TestDeckReviewClose(t *testing.T) {
 		}
 	}
 }
+
+func TestDeckHumanReview(t *testing.T) {
+	cases := []struct {
+		name        string
+		state       string
+		round       int
+		answered    bool
+		wantState   string
+		wantAnswers *int
+	}{
+		{"draft at round 3 answered", "draft", 3, true, "draft", intPtr(2)},
+		{"draft at round 2 answered", "draft", 2, true, "draft", intPtr(1)},
+		{"first draft answered", "draft", 1, true, "reviewed", intPtr(1)},
+		{"delivered round answered", "ready", 3, true, "reviewed", intPtr(3)},
+		{"draft at round 3 not answered", "draft", 3, false, "draft", nil},
+		{"delivered round not answered", "ready", 3, false, "reviewed", nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			gotState, gotAnswers := DeckHumanReview(c.state, c.round, c.answered)
+			if gotState != c.wantState {
+				t.Errorf("state = %q, want %q", gotState, c.wantState)
+			}
+			switch {
+			case c.wantAnswers == nil && gotAnswers != nil:
+				t.Errorf("answered round = %d, want none", *gotAnswers)
+			case c.wantAnswers != nil && (gotAnswers == nil || *gotAnswers != *c.wantAnswers):
+				t.Errorf("answered round = %v, want %d", gotAnswers, *c.wantAnswers)
+			}
+		})
+	}
+}

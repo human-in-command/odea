@@ -63,7 +63,7 @@ func (r *UIRepo) IsUIThreadTeamOperable(ctx context.Context, teamID, userID int6
 func (r *UIRepo) ListUIThreadPendingRequests(ctx context.Context, threadID int64) ([]uiports.UIThreadPendingRecipientRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT m.id,
-		       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || mach.name END,
+		       a.agent_type, a.name, mach.name,
 		       COALESCE(s.code, '')
 		FROM messages m
 		JOIN request_statuses rs ON rs.message_id = m.id
@@ -84,10 +84,14 @@ func (r *UIRepo) ListUIThreadPendingRequests(ctx context.Context, threadID int64
 
 	out := make([]uiports.UIThreadPendingRecipientRow, 0)
 	for rows.Next() {
-		var row uiports.UIThreadPendingRecipientRow
-		if err := rows.Scan(&row.RequestID, &row.Handle, &row.SessionCode); err != nil {
+		var (
+			row                      uiports.UIThreadPendingRecipientRow
+			agentType, name, machine string
+		)
+		if err := rows.Scan(&row.RequestID, &agentType, &name, &machine, &row.SessionCode); err != nil {
 			return nil, fmt.Errorf("scan pending request for thread %d: %w", threadID, err)
 		}
+		row.Handle = domain.FormatAgentHandle(name, machine, agentType == domain.AgentTypeHuman)
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {

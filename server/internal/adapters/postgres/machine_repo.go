@@ -9,7 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"odea/server/internal/adapters/machinereturn"
 	"odea/server/internal/domain"
 	authports "odea/server/internal/ports/auth"
 	machinesports "odea/server/internal/ports/machines"
@@ -362,12 +361,12 @@ func (r *MachineRepo) EndMachineSessions(ctx context.Context, machineID int64, r
 
 // LockMachineReturn locks the machine and reads what decides its return.
 func (r *MachineRepo) LockMachineReturn(ctx context.Context, machineID int64) (domain.MachineReturn, error) {
-	return machinereturn.Lock(ctx, QuerierFromContext(ctx, r.pool), machineID)
+	return lockMachineReturn(ctx, QuerierFromContext(ctx, r.pool), machineID)
 }
 
 // BringMachineBack makes a retired machine active again.
 func (r *MachineRepo) BringMachineBack(ctx context.Context, machineID int64, now time.Time) error {
-	return machinereturn.BringBack(ctx, QuerierFromContext(ctx, r.pool), machineID, now)
+	return bringMachineBack(ctx, QuerierFromContext(ctx, r.pool), machineID, now)
 }
 
 func (r *MachineRepo) DenyEnrollment(ctx context.Context, id int64, decidedBy, note string, now time.Time) (domain.Enrollment, error) {

@@ -18,7 +18,7 @@ var _ uiports.UIForYouHistoryRepository = (*UIRepo)(nil)
 // human agent always has a user_id (check on agents), so the branch of For You
 // for an unowned one is left out and ix_agents_user serves the person.
 const forYouHistoryWhereSQL = `
-	m.kind IN ('request', 'demande')
+	m.kind = 'request'
 	AND m.deleted_at IS NULL
 	AND ta.agent_type = 'human'
 	AND ta.user_id = $1
@@ -40,7 +40,7 @@ const (
 // forYouHistoryRowsSQL adds to the For You columns what became of the question.
 const forYouHistoryRowsSQL = `
 	SELECT DISTINCT ON (m.id) ` + forYouQuestionColumnsSQL + `,
-	       rs.done_at IS NULL AND m.withdrawn_at IS NULL AND t.state IN ('open', 'ouvert'),
+	       rs.done_at IS NULL AND m.withdrawn_at IS NULL AND t.state = 'open',
 	       m.answer_options, m.answer_text, m.answered_at,
 	       COALESCE(NULLIF(hu.display_name, ''), hu.login, ''), m.withdrawn_at,
 	       COALESCE(m.withdrawn_by, 0), ta.id, COALESCE(m.author_agent, 0), t.closed_at,

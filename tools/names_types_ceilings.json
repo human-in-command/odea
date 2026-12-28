@@ -220,9 +220,6 @@
   "server/internal/adapters/httpapi/ui/uiapitest": {
     "short_names": 108
   },
-  "server/internal/adapters/machinereturn": {
-    "short_names": 2
-  },
   "server/internal/adapters/postgres": {
     "extra_exported_types": 2,
     "short_names": 1450

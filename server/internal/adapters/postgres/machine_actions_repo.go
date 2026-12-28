@@ -10,7 +10,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"odea/server/internal/adapters/machinereturn"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
 	"odea/shared/apiv3"
@@ -77,10 +76,10 @@ func (r *UIRepo) WithdrawMachine(ctx context.Context, machineID int64, now time.
 	var sessionsEnded int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
-		if _, err := machinereturn.Lock(txCtx, q, machineID); err != nil {
+		if _, err := lockMachineReturn(txCtx, q, machineID); err != nil {
 			return err
 		}
-		if err := machinereturn.ClosePending(txCtx, q, machineID, now); err != nil {
+		if err := closeMachinePending(txCtx, q, machineID, now); err != nil {
 			return err
 		}
 		n, err := revokeMachineTokensAndSessions(txCtx, q, machineID, now, revokedBy, reason)
@@ -100,10 +99,10 @@ func (r *UIRepo) MergeMachine(ctx context.Context, srcMachineID, dstMachineID in
 	var sessionsEnded int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
-		if _, err := machinereturn.Lock(txCtx, q, srcMachineID); err != nil {
+		if _, err := lockMachineReturn(txCtx, q, srcMachineID); err != nil {
 			return err
 		}
-		if err := machinereturn.ClosePending(txCtx, q, srcMachineID, now); err != nil {
+		if err := closeMachinePending(txCtx, q, srcMachineID, now); err != nil {
 			return err
 		}
 		n, err := revokeMachineTokensAndSessions(txCtx, q, srcMachineID, now, revokedBy, reason)

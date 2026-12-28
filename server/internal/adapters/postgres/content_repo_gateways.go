@@ -209,23 +209,24 @@ const listGatewayMessagesSQL = `
 			COALESCE(
 				gw.name,
 				CASE
-					WHEN msg.kind IN ('system', 'systeme') OR a.id IS NULL THEN 'Odea'
+					WHEN msg.kind = 'system' OR a.id IS NULL THEN 'Odea'
 					WHEN a.agent_type = 'human' OR m.is_interface THEN a.name
 					ELSE COALESCE(NULLIF(s.role, ''), a.name)
 				END
 			),
 			CASE
-				WHEN msg.kind IN ('system', 'systeme') OR a.id IS NULL THEN 'system'
+				WHEN msg.kind = 'system' OR a.id IS NULL THEN 'system'
 				WHEN gw.id IS NOT NULL THEN 'guest'
 				WHEN a.agent_type = 'human' OR m.is_interface THEN 'human'
 				ELSE 'agent'
 			END,
 			CASE
-				WHEN msg.kind IN ('system', 'systeme') OR a.id IS NULL THEN ''
+				WHEN msg.kind = 'system' OR a.id IS NULL THEN ''
 				WHEN gw.id IS NOT NULL THEN COALESCE(NULLIF(gw.name, ''), 'guest:' || gw.id::text)
-				WHEN a.agent_type = 'human' OR m.is_interface THEN a.name || '@odea'
+				WHEN a.agent_type = 'human' OR m.is_interface THEN a.name
 				ELSE COALESCE(NULLIF(s.role, ''), a.name)
 			END,
+			COALESCE(msg.kind <> 'system' AND a.id IS NOT NULL AND gw.id IS NULL AND (a.agent_type = 'human' OR m.is_interface), FALSE),
 			COALESCE(msg.event, ''),
 			msg.event_data,
 			COALESCE(msg.caused_by_agent, 0),
@@ -326,6 +327,7 @@ func scanGatewayMessage(rows pgx.Rows) (contentports.GatewayMessageRow, []byte, 
 		row           contentports.GatewayMessageRow
 		agentType     string
 		sessRole      string
+		humanAddress  bool
 		evtRaw        []byte
 		causedByAgent int64
 		replyID       *int64
@@ -343,6 +345,7 @@ func scanGatewayMessage(rows pgx.Rows) (contentports.GatewayMessageRow, []byte, 
 		&row.Message.Author,
 		&row.Message.AuthorKind,
 		&row.Message.AuthorHandle,
+		&humanAddress,
 		&row.Event,
 		&evtRaw,
 		&causedByAgent,
@@ -357,6 +360,9 @@ func scanGatewayMessage(rows pgx.Rows) (contentports.GatewayMessageRow, []byte, 
 		&replyEvtRaw,
 	); err != nil {
 		return contentports.GatewayMessageRow{}, nil, 0, fmt.Errorf("scan gateway message: %w", err)
+	}
+	if humanAddress {
+		row.Message.AuthorHandle = domain.FormatHumanHandle(row.Message.AuthorHandle)
 	}
 	row.EventData = evtRaw
 	if replyID != nil {

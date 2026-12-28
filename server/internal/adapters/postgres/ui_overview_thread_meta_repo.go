@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"odea/server/internal/domain"
 	"time"
 
 	uiports "odea/server/internal/ports/ui"
@@ -36,7 +37,7 @@ SELECT
 		SELECT json_agg(json_build_object(
 			'thread_id', tp.thread_id,
 			'agent_id', a.id,
-			'handle', CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END,
+			'agent_name', a.name,
 			'user_id', COALESCE(a.user_id, 0),
 			'display_name', COALESCE(NULLIF(hu.display_name, ''), hu.login, a.name)
 		) ORDER BY tp.thread_id ASC, a.id ASC)
@@ -105,7 +106,7 @@ func (r *UIRepo) LoadOverviewThreadMeta(ctx context.Context, threadIDs []int64) 
 	var members []struct {
 		ThreadID    int64  `json:"thread_id"`
 		AgentID     int64  `json:"agent_id"`
-		Handle      string `json:"handle"`
+		AgentName   string `json:"agent_name"`
 		UserID      int64  `json:"user_id"`
 		DisplayName string `json:"display_name"`
 	}
@@ -126,7 +127,7 @@ func (r *UIRepo) LoadOverviewThreadMeta(ctx context.Context, threadIDs []int64) 
 	}
 	for _, m := range members {
 		meta.HumanMembers = append(meta.HumanMembers, uiports.UIOverviewHumanMemberRow{
-			ThreadID: m.ThreadID, AgentID: m.AgentID, Handle: m.Handle, UserID: m.UserID, DisplayName: m.DisplayName,
+			ThreadID: m.ThreadID, AgentID: m.AgentID, Handle: domain.FormatHumanHandle(m.AgentName), UserID: m.UserID, DisplayName: m.DisplayName,
 		})
 	}
 	for _, w := range wakeups {

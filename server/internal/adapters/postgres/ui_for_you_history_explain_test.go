@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"odea/server/internal/domain"
 	"strings"
 	"testing"
 	"time"
@@ -39,7 +40,7 @@ func TestForYouHistoryEntriesExplainUsesActionsIndexPG17(t *testing.T) {
 	if _, err := tx.Exec(ctx, `SET LOCAL enable_seqscan = off`); err != nil {
 		t.Fatalf("set enable_seqscan: %v", err)
 	}
-	rows, err := tx.Query(ctx, `EXPLAIN `+postgres.ForYouHistoryEntriesQueryForExplain(), userID, false, 100, apiv3.ActionLaunchConsentGive)
+	rows, err := tx.Query(ctx, `EXPLAIN `+postgres.ForYouHistoryEntriesQueryForExplain(), userID, false, 100, apiv3.ActionLaunchConsentGive, domain.HumanAddressSuffix)
 	if err != nil {
 		t.Fatalf("explain: %v", err)
 	}

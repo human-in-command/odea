@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"odea/server/internal/domain"
 
 	sessionports "odea/server/internal/ports/session"
 	"odea/shared/apiv3"
@@ -31,10 +32,11 @@ func (r *SessionRepo) ListPulseAgents(ctx context.Context, userID, threadID int6
 		var row sessionports.PulseAgentRow
 		if err := rows.Scan(
 			&row.ID, &row.MachineID, &row.OwnerUserID, &row.OwnerName, &row.Name, &row.Machine,
-			&row.MachineKind, &row.AgentType, &row.Repo, &row.CreatedAt, &row.LastSeenAt, &row.Handle,
+			&row.MachineKind, &row.AgentType, &row.Repo, &row.CreatedAt, &row.LastSeenAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan pulse agent: %w", err)
 		}
+		row.Handle = domain.FormatAgentHandle(row.Name, row.Machine, row.AgentType == domain.AgentTypeHuman)
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {
@@ -172,15 +174,19 @@ func (r *SessionRepo) ListPulseSessionAncestors(ctx context.Context, sessionIDs 
 
 	var out []sessionports.PulseSessionAncestorRow
 	for rows.Next() {
-		var row sessionports.PulseSessionAncestorRow
+		var (
+			row     sessionports.PulseSessionAncestorRow
+			machine string
+		)
 		if err := rows.Scan(
-			&row.SessionID, &row.Code, &row.AgentID, &row.AgentName, &row.AgentType, &row.Handle,
+			&row.SessionID, &row.Code, &row.AgentID, &row.AgentName, &row.AgentType, &machine,
 			&row.OwnerUserID, &row.OwnerName, &row.RelaunchOf, &row.Ended,
 			&row.LaunchRequesterKind, &row.LaunchRequesterSessID, &row.LaunchRequesterHandle,
 			&row.LaunchThreadID,
 		); err != nil {
 			return nil, fmt.Errorf("scan pulse session ancestor: %w", err)
 		}
+		row.Handle = domain.FormatAgentHandle(row.AgentName, machine, row.AgentType == domain.AgentTypeHuman)
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {
@@ -358,7 +364,7 @@ func pulseSessionAncestorsQuery() string {
 			WHERE s.relaunch_of IS NOT NULL AND a.depth < 20
 		)
 		SELECT DISTINCT s.id, s.code, s.agent_id, ag.name, ag.agent_type,
-		       CASE WHEN ag.agent_type = 'human' THEN ag.name || '@odea' ELSE ag.name || '@' || m.name END AS handle,
+		       m.name AS machine_name,
 		       COALESCE(m.owner_user_id, 0),
 		       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
 		       s.relaunch_of,
@@ -398,8 +404,7 @@ func pulseAgentsQuery() string {
 		SELECT a.id, m.id, COALESCE(m.owner_user_id, 0),
 		       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
 		       a.name, m.name, m.kind, a.agent_type,
-		       COALESCE(NULLIF(a.repo, ''), 'aucun'), a.created_at, a.last_seen_at,
-		       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END AS handle
+		       COALESCE(NULLIF(a.repo, ''), 'aucun'), a.created_at, a.last_seen_at
 		FROM agents a
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN users ou ON ou.id = m.owner_user_id

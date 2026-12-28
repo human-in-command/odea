@@ -124,8 +124,13 @@ func (s *Service) markUIDocumentFiled(ctx context.Context, userID int64, item UI
 	if err := s.stores.UIDocActions.UpdateDeckReadFiled(ctx, userID, item.DeckID, now, signalledAt); err != nil {
 		return err
 	}
+	version, err := s.stores.DeckLifecycle.LockDeckVersion(ctx, item.DeckID)
+	if err != nil {
+		return err
+	}
 	answered := item.SystemMessage != nil && !item.SystemMessage.EarlierOnly
-	return s.stores.UIDocActions.MarkHumanDeckReviewed(ctx, userID, item.DeckID, answered, now)
+	state, answeredRound := domain.DeckHumanReview(string(version.State), version.Round, answered)
+	return s.stores.UIDocActions.MarkHumanDeckReviewed(ctx, userID, item.DeckID, state, answeredRound, now)
 }
 
 func (s *Service) fileSingleUIDocument(

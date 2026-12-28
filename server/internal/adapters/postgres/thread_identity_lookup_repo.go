@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 
+	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
 )
 
@@ -22,7 +23,7 @@ func (r *MessagingRepo) ListAgentIdentityRows(ctx context.Context, agentIDs []in
 			         ELSE ''
 			       END,
 			       m.name, a.agent_type, COALESCE(NULLIF(a.repo, ''), 'aucun'),
-			       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END,
+			       a.name,
 			       COALESCE(a.user_id, m.owner_user_id, 0),
 			       COALESCE(NULLIF(ou.display_name, ''), ou.login, '')
 			FROM agents a
@@ -45,8 +46,12 @@ func (r *MessagingRepo) ListAgentIdentityRows(ctx context.Context, agentIDs []in
 
 	var out []messagingports.AgentIdentityRaw
 	for rows.Next() {
-		var row messagingports.AgentIdentityRaw
-		if err := rows.Scan(&row.AgentID, &row.Name, &row.DisplayName, &row.Machine, &row.AgentType, &row.Repo, &row.Handle, &row.OwnerUserID, &row.OwnerDisplayName); err == nil {
+		var (
+			row     messagingports.AgentIdentityRaw
+			rawName string
+		)
+		if err := rows.Scan(&row.AgentID, &row.Name, &row.DisplayName, &row.Machine, &row.AgentType, &row.Repo, &rawName, &row.OwnerUserID, &row.OwnerDisplayName); err == nil {
+			row.Handle = domain.FormatAgentHandle(rawName, row.Machine, row.AgentType == domain.AgentTypeHuman)
 			out = append(out, row)
 		}
 	}

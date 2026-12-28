@@ -35,13 +35,9 @@ var forYouHistoryDecksBranchSQL = `
 	       d.title,
 	       COALESCE(d.question, '') AS summary,
 	       ''::text AS detail,
-	       CASE
-	           WHEN oa.id IS NULL THEN ''
-	           WHEN gw.id IS NOT NULL THEN gw.name
-	           WHEN oa.agent_type = 'human' THEN oa.name || '@odea'
-	           WHEN om.owner_user_id = $1 OR om.owner_user_id IS NULL THEN COALESCE(oa.name || '@' || om.name, oa.name)
-	           ELSE oa.name
-	       END AS actor_handle,
+	       CASE WHEN oa.id IS NULL THEN '' WHEN gw.id IS NOT NULL THEN gw.name ELSE oa.name END AS actor_handle,
+	       om.name AS actor_machine,
+	       COALESCE(om.owner_user_id <> $1, FALSE) AS actor_hidden,
 	       COALESCE(oa.id, 0)::bigint AS actor_id,
 	       COALESCE(oa.agent_type, '') AS actor_type,
 	       COALESCE(oa.user_id, om.owner_user_id, 0)::bigint AS actor_owner_id,
@@ -111,7 +107,7 @@ var forYouHistoryDecksBranchSQL = `
 	      d.state = 'reviewed'
 	      OR (d.state = 'draft' AND d.round > 1 AND d.answered_round = d.round - 1)
 	      OR (dr.filed_at IS NOT NULL AND (d.ready_at IS NULL OR d.ready_at <= dr.filed_at))
-	      OR (t.state IN ('closed', 'ferme') AND d.state <> 'draft')
+	      OR (t.state = 'closed' AND d.state <> 'draft')
 	  )
 	ORDER BY decided_at DESC, d.id DESC
 	LIMIT $3
@@ -125,7 +121,9 @@ const forYouHistoryPermissionsBranchSQL = `
 	       COALESCE(NULLIF(pr.tool, ''), pr.kind) AS title,
 	       COALESCE(pr.reason, '') AS summary,
 	       COALESCE(pr.decision, '') AS detail,
-	       a.name || '@' || m.name AS actor_handle,
+	       a.name AS actor_handle,
+	       m.name AS actor_machine,
+	       FALSE AS actor_hidden,
 	       a.id AS actor_id,
 	       COALESCE(a.agent_type, '') AS actor_type,
 	       m.owner_user_id AS actor_owner_id,
@@ -178,6 +176,8 @@ const forYouHistoryConsentsBranchSQL = `
 	       ''::text AS summary,
 	       ''::text AS detail,
 	       ''::text AS actor_handle,
+	       NULL::text AS actor_machine,
+	       FALSE AS actor_hidden,
 	       0::bigint AS actor_id,
 	       ''::text AS actor_type,
 	       m.owner_user_id AS actor_owner_id,
@@ -228,12 +228,9 @@ const forYouHistoryJoinRequestsBranchSQL = `
 	       t.subject AS title,
 	       er.reason AS summary,
 	       COALESCE(er.decision_note, '') AS detail,
-	       CASE
-	           WHEN gw.id IS NOT NULL THEN gw.name
-	           WHEN a.agent_type = 'human' THEN a.name || '@odea'
-	           WHEN m.owner_user_id = $1 THEN a.name || '@' || m.name
-	           ELSE a.name
-	       END AS actor_handle,
+	       CASE WHEN gw.id IS NOT NULL THEN gw.name ELSE a.name END AS actor_handle,
+	       m.name AS actor_machine,
+	       COALESCE(m.owner_user_id <> $1, TRUE) AS actor_hidden,
 	       a.id AS actor_id,
 	       COALESCE(a.agent_type, '') AS actor_type,
 	       COALESCE(a.user_id, m.owner_user_id, 0)::bigint AS actor_owner_id,
@@ -277,7 +274,7 @@ const forYouHistoryJoinRequestsBranchSQL = `
 	LEFT JOIN repo_colors rc ON rc.owner_user_id = $1 AND rc.repo = a.repo
 	  AND m.owner_user_id = $1 AND a.repo NOT IN ('', 'aucun')
 	WHERE er.resolved_at IS NOT NULL
-	  AND t.state NOT IN ('archived', 'archive')
+	  AND t.state <> 'archived'
 	  AND ` + uiUserSeesThreadSQL + `
 	ORDER BY er.resolved_at DESC, er.id DESC
 	LIMIT $3
@@ -292,6 +289,8 @@ const forYouHistoryEnrollmentsBranchSQL = `
 	       ''::text AS summary,
 	       COALESCE(e.decision_note, '') AS detail,
 	       ''::text AS actor_handle,
+	       NULL::text AS actor_machine,
+	       FALSE AS actor_hidden,
 	       0::bigint AS actor_id,
 	       ''::text AS actor_type,
 	       COALESCE(e.owner_user_id, 0)::bigint AS actor_owner_id,
@@ -303,7 +302,7 @@ const forYouHistoryEnrollmentsBranchSQL = `
 	       COALESCE(e.decided_by, '') AS decided_by,
 	       COALESCE((e.state IN ('approved', 'delivered', 'rejected') AND (
 	           (e.owner_user_id = $1 AND COALESCE(e.decided_by, '') = '')
-	           OR LOWER(COALESCE(e.decided_by, '')) IN (LOWER(COALESCE(u1.login, '')), LOWER(COALESCE(u1.login, '') || '@odea'), LOWER(COALESCE(u1.display_name, '')))
+	           OR LOWER(COALESCE(e.decided_by, '')) IN (LOWER(COALESCE(u1.login, '')), LOWER(COALESCE(u1.login, '') || '@' || $5::text), LOWER(COALESCE(u1.display_name, '')))
 	       )), FALSE) AS decided_by_me,
 	       NULL::bigint AS machine_id,
 	       e.machine_name AS machine_name,
@@ -344,6 +343,8 @@ const forYouHistoryAgentInvitesBranchSQL = `
 	       p.reason AS summary,
 	       tm.name AS detail,
 	       p.requester_handle AS actor_handle,
+	       NULL::text AS actor_machine,
+	       FALSE AS actor_hidden,
 	       a.id AS actor_id,
 	       COALESCE(a.agent_type, '') AS actor_type,
 	       p.owner_user_id AS actor_owner_id,
@@ -386,7 +387,7 @@ const forYouHistoryAgentInvitesBranchSQL = `
 	LEFT JOIN repo_colors rc ON rc.owner_user_id = $1 AND rc.repo = a.repo AND a.repo NOT IN ('', 'aucun')
 	WHERE p.owner_user_id = $1
 	  AND p.state <> 'pending'
-	  AND t.state NOT IN ('archived', 'archive')
+	  AND t.state <> 'archived'
 	ORDER BY decided_at DESC, p.id DESC
 	LIMIT $3
 `
@@ -400,6 +401,8 @@ const forYouHistoryGatewaysBranchSQL = `
 	       g.reason AS summary,
 	       g.permissions AS detail,
 	       g.requester_handle AS actor_handle,
+	       NULL::text AS actor_machine,
+	       FALSE AS actor_hidden,
 	       0::bigint AS actor_id,
 	       ''::text AS actor_type,
 	       0::bigint AS actor_owner_id,
@@ -436,7 +439,7 @@ const forYouHistoryGatewaysBranchSQL = `
 	JOIN threads t ON t.id = g.thread_id
 	LEFT JOIN users du ON du.id = g.decided_by
 	WHERE g.state <> 'pending'
-	  AND t.state NOT IN ('archived', 'archive')
+	  AND t.state <> 'archived'
 	  AND ` + uiUserSeesThreadSQL + `
 	ORDER BY decided_at DESC, g.id DESC
 	LIMIT $3
@@ -451,6 +454,8 @@ const forYouHistoryAlertsBranchSQL = `
 	       a.reason AS summary,
 	       ''::text AS detail,
 	       a.actor_label AS actor_handle,
+	       NULL::text AS actor_machine,
+	       FALSE AS actor_hidden,
 	       0::bigint AS actor_id,
 	       ''::text AS actor_type,
 	       a.owner_user_id AS actor_owner_id,

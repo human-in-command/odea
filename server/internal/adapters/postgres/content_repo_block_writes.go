@@ -59,9 +59,9 @@ func (r *ContentRepo) ArchivePanelContents(ctx context.Context, panelID, agentID
 			RETURNING *
 		)
 		INSERT INTO block_versions (block_id, version, round, operation, content, attachment_id, caption, position, archived, status, by_agent, by_session, at)
-		SELECT c.id, c.version, d.round, 'archive', c.content, c.attachment_id, c.caption, c.position, TRUE, c.status, $2, $3, $4
+		SELECT c.id, c.version, d.round, $5::text, c.content, c.attachment_id, c.caption, c.position, TRUE, c.status, $2, $3, $4
 		FROM content c JOIN decks d ON d.id = c.deck_id
-	`, panelID, agentID, sessionID, now); err != nil {
+	`, panelID, agentID, sessionID, now, domain.BlockVersionArchive); err != nil {
 		return fmt.Errorf("archive the contents of panel %d: %w", panelID, err)
 	}
 	return nil

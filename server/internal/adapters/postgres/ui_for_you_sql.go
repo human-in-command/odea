@@ -43,13 +43,13 @@ const forYouMainRequestSQL = `
 		       req_src.mid AS id1, req_src.tid AS id2, req_src.aa_id AS id3, req_src.author_owner AS id4,
 		       req_src.team_id AS opt1,
 		       req_src.eta_minutes AS i1, req_src.recommended AS i2, req_src.slot AS i3,
-		       req_src.is_guest AS b1, FALSE AS b2, FALSE AS b3, FALSE AS b4,
+		       req_src.is_guest AS b1, req_src.machine_hidden AS b2, FALSE AS b3, FALSE AS b4,
 		       req_src.created_at AS ts1, req_src.received_at AS ts2, req_src.started_at AS ts3,
 		       req_src.remind_at AS ts4, NULL::timestamptz AS ts5,
 		       req_src.subject AS s1, req_src.aa_type AS s2, req_src.owner_name AS s3,
-		       req_src.author_handle AS s4, req_src.code AS s5, req_src.role AS s6,
+		       req_src.author_name AS s4, req_src.code AS s5, req_src.role AS s6,
 		       req_src.repo AS s7, req_src.content AS s8, req_src.summary AS s9,
-		       NULL::text AS s10, req_src.stakes AS s11, req_src.project_name AS s12, req_src.color AS s13,
+		       req_src.machine AS s10, req_src.stakes AS s11, req_src.project_name AS s12, req_src.color AS s13,
 		       req_src.options AS j1, req_src.confidences AS j2, NULL::text[] AS arr1
 		FROM (
 			SELECT DISTINCT ON (m.id)
@@ -58,13 +58,9 @@ const forYouMainRequestSQL = `
 			       COALESCE(aa.user_id, am.owner_user_id, 0) AS author_owner,
 			       COALESCE(NULLIF(au.display_name, ''), au.login, '') AS owner_name,
 			       (gw.id IS NOT NULL) AS is_guest,
-			       CASE
-			         WHEN aa.id IS NULL THEN ''
-			         WHEN gw.id IS NOT NULL THEN gw.name
-			         WHEN aa.agent_type = 'human' THEN aa.name || '@odea'
-			         WHEN am.owner_user_id = $1 OR am.owner_user_id IS NULL THEN COALESCE(aa.name || '@' || am.name, aa.name)
-			         ELSE aa.name
-			       END AS author_handle,
+			       CASE WHEN aa.id IS NULL THEN '' WHEN gw.id IS NOT NULL THEN gw.name ELSE aa.name END AS author_name,
+			       COALESCE(am.name, '') AS machine,
+			       COALESCE(am.owner_user_id IS NOT NULL AND am.owner_user_id <> $1, FALSE) AS machine_hidden,
 			       CASE
 			         WHEN am.owner_user_id = $1 OR am.owner_user_id IS NULL THEN s.code
 			         ELSE NULL
@@ -79,10 +75,10 @@ const forYouMainRequestSQL = `
 			       rs.received_at, rs.started_at, rs.eta_minutes, qr.remind_at, m.confidences, m.stakes,
 			       ps.display_name AS project_name, rc.slot, rc.color
 			` + forYouQuestionJoinsSQL + `
-			WHERE m.kind IN ('request', 'demande')
+			WHERE m.kind = 'request'
 			  AND m.deleted_at IS NULL
 			  AND m.withdrawn_at IS NULL
-			  AND t.state IN ('open', 'ouvert')
+			  AND t.state = 'open'
 			  AND rs.done_at IS NULL
 			  AND ta.agent_type = 'human'
 			  AND (ta.user_id = $1 OR (t.owner_user_id = $1 AND ta.user_id IS NULL))
@@ -239,7 +235,7 @@ const forYouSectionsDisconnectInviteSQL = forYouSectionsSelectHead + `
 			JOIN machines m ON m.id = a.machine_id
 			WHERE p.owner_user_id = $1
 			  AND p.state = 'pending'
-			  AND th.state NOT IN ('archived', 'archive')
+			  AND th.state <> 'archived'
 			ORDER BY p.created_at DESC, p.id DESC
 			LIMIT 50
 		) AS invites`
@@ -261,7 +257,7 @@ func forYouSectionsGatewaySQL() string {
 			JOIN threads th ON th.id = g.thread_id
 			LEFT JOIN gateways gw ON gw.id = g.target_gateway_id
 			WHERE g.state = 'pending'
-			  AND th.state NOT IN ('archived', 'archive')
+			  AND th.state <> 'archived'
 			  AND ` + uiUserSeesThreadAliasSQL("th") + `
 			ORDER BY g.created_at DESC, g.id DESC
 			LIMIT 50
@@ -339,7 +335,7 @@ func forYouSectionsJoinRequestSQL() string {
 			      SELECT 1 FROM team_members tm WHERE tm.team_id = t.team_id AND tm.user_id = $1
 			    ))
 			  )
-			  AND t.state NOT IN ('archived', 'archive')
+			  AND t.state <> 'archived'
 			  AND er.created_at >= $2
 			  AND er.resolved_at IS NULL
 			  AND (er.session_id IS NULL OR s.ended_at IS NULL)
@@ -492,11 +488,7 @@ func forYouOpenThreadCardsQuery() string {
 		       FALSE AS b1,
 		       NULL::timestamptz AS ts1, NULL::timestamptz AS ts2,
 		       m.kind AS s1,
-		       CASE
-		         WHEN a.id IS NULL THEN NULL
-		         WHEN a.agent_type = 'human' THEN a.name || '@odea'
-		         ELSE a.name || '@' || mach.name
-		       END AS s2,
+		       COALESCE(mach.name, '') AS s2,
 		       COALESCE(a.name, '') AS s3, COALESCE(a.agent_type, '') AS s4,
 		       NULL::text AS s5, NULL::text AS s6, NULL::text AS s7, NULL::text AS s8
 		FROM open_threads ot
@@ -524,7 +516,7 @@ func forYouOpenThreadCardsQuery() string {
 		       COALESCE(aa.message_id, 0) AS id3, COALESCE(m.reply_to, 0) AS id4,
 		       (m.reply_to IS NOT NULL AND m.reply_to_attachment_id IS NOT NULL) AS b1,
 		       m.created_at AS ts1, NULL::timestamptz AS ts2,
-		       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || mach.name END AS s1,
+		       COALESCE(mach.name, '') AS s1,
 		       a.name AS s2, s.code AS s3, s.role AS s4, a.agent_type AS s5,
 		       ` + uiSessionRepoSQLExpr("'aucun'") + ` AS s6,
 		       m.summary AS s7, m.content AS s8

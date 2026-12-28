@@ -143,9 +143,14 @@ func appendForYouOpenThreadCardRow(rows pgx.Rows, out *uiports.UIForYouOpenThrea
 			At: derefTime(ts1), Body: derefText(s1), Recurring: b1,
 		}
 	case "last_vis":
+		var author *string
+		if id1 != 0 {
+			handle := domain.FormatAgentHandle(derefText(s3), derefText(s2), derefText(s4) == domain.AgentTypeHuman)
+			author = &handle
+		}
 		out.LastVisible = append(out.LastVisible, uiports.UIForYouLastVisibleRow{
 			ThreadID: tid, MessageID: msgID, Kind: domain.MessageKind(derefText(s1)),
-			Author: s2, AgentID: id1, AgentName: derefText(s3), AgentType: derefText(s4), OwnerUserID: id2,
+			Author: author, AgentID: id1, AgentName: derefText(s3), AgentType: derefText(s4), OwnerUserID: id2,
 		})
 	case "excerpt":
 		excerpt := derefText(s7)
@@ -154,7 +159,9 @@ func appendForYouOpenThreadCardRow(rows pgx.Rows, out *uiports.UIForYouOpenThrea
 		}
 		out.Excerpts = append(out.Excerpts, uiports.UIForYouExcerptRow{
 			ThreadID: tid, MessageID: msgID, AutoRequestID: id3, ReplyTo: id4,
-			AgentID: id1, OwnerUserID: id2, Author: derefText(s1), AgentName: derefText(s2),
+			AgentID: id1, OwnerUserID: id2,
+			Author:    domain.FormatAgentHandle(derefText(s2), derefText(s1), derefText(s5) == domain.AgentTypeHuman),
+			AgentName: derefText(s2),
 			AgentType: derefText(s5), Repo: derefText(s6), Excerpt: excerpt,
 			SessionCode: s3, SessionRole: s4, CreatedAt: derefTime(ts1),
 		})

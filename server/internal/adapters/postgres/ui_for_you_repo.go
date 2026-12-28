@@ -197,7 +197,7 @@ func appendForYouMainRequest(
 		MessageID:         row.id1,
 		ThreadID:          row.id2,
 		ThreadSubject:     derefText(row.s1),
-		AuthorHandle:      derefText(row.s4),
+		AuthorHandle:      forYouAuthorHandle(row.id3, row.b1, derefText(row.s4), authorType, derefText(row.s10), row.b2),
 		AuthorAgentType:   authorType,
 		AuthorSessionCode: row.s5,
 		AuthorSessionRole: row.s6,
@@ -295,13 +295,9 @@ const forYouQuestionColumnsSQL = `
 		       COALESCE(aa.user_id, am.owner_user_id, 0),
 		       COALESCE(NULLIF(au.display_name, ''), au.login, ''),
 		       (gw.id IS NOT NULL) AS is_guest,
-		       CASE
-		         WHEN aa.id IS NULL THEN ''
-		         WHEN gw.id IS NOT NULL THEN gw.name
-		         WHEN aa.agent_type = 'human' THEN aa.name || '@odea'
-		         WHEN am.owner_user_id = $1 OR am.owner_user_id IS NULL THEN COALESCE(aa.name || '@' || am.name, aa.name)
-		         ELSE aa.name
-		       END,
+		       CASE WHEN aa.id IS NULL THEN '' WHEN gw.id IS NOT NULL THEN gw.name ELSE aa.name END,
+		       COALESCE(am.name, ''),
+		       COALESCE(am.owner_user_id IS NOT NULL AND am.owner_user_id <> $1, FALSE),
 		       CASE
 		         WHEN am.owner_user_id = $1 OR am.owner_user_id IS NULL THEN s.code
 		         ELSE NULL
@@ -334,28 +330,42 @@ const forYouQuestionJoinsSQL = `
 		  AND aa.repo NOT IN ('', 'aucun')
 `
 
+func forYouAuthorHandle(authorID int64, isGuest bool, name, agentType, machine string, machineHidden bool) string {
+	switch {
+	case authorID == 0:
+		return ""
+	case isGuest:
+		return name
+	default:
+		return domain.FormatViewedAgentHandle(name, machine, agentType == domain.AgentTypeHuman, machineHidden)
+	}
+}
+
 // scanForYouQuestion reads forYouQuestionColumnsSQL, then the columns of extra.
 // The meta is set when the author is another person's agent, whose name the
 // caller replaces with the public one.
 func scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (uiports.UIPendingRequest, *forYouPendingReqMeta, error) {
 	var (
-		item        uiports.UIPendingRequest
-		summary     *string
-		teamID      *int64
-		authorID    int64
-		authorType  string
-		authorOwner int64
-		ownerName   string
-		isGuest     bool
-		confidences []byte
-		stakes      *string
-		projectName *string
-		colorHex    *string
+		item          uiports.UIPendingRequest
+		summary       *string
+		teamID        *int64
+		authorID      int64
+		authorType    string
+		authorOwner   int64
+		ownerName     string
+		isGuest       bool
+		authorName    string
+		machine       string
+		machineHidden bool
+		confidences   []byte
+		stakes        *string
+		projectName   *string
+		colorHex      *string
 	)
 	dest := []any{
 		&item.MessageID, &item.ThreadID, &item.ThreadSubject, &teamID,
 		&authorID, &authorType, &authorOwner, &ownerName, &isGuest,
-		&item.AuthorHandle, &item.AuthorSessionCode, &item.AuthorSessionRole, &item.AuthorRepo,
+		&authorName, &machine, &machineHidden, &item.AuthorSessionCode, &item.AuthorSessionRole, &item.AuthorRepo,
 		&item.Content, &summary, &item.Options,
 		&item.Recommended, &item.CreatedAt,
 		&item.ReceivedAt, &item.StartedAt, &item.ETAMinutes, &item.RemindAt,
@@ -364,6 +374,7 @@ func scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (uiports.UIPen
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return item, nil, fmt.Errorf("scan pending request: %w", err)
 	}
+	item.AuthorHandle = forYouAuthorHandle(authorID, isGuest, authorName, authorType, machine, machineHidden)
 	confs, err := decodeCardInts(confidences)
 	if err != nil {
 		return item, nil, fmt.Errorf("decode confidences of request %d: %w", item.MessageID, err)

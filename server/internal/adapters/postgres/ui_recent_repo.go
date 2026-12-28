@@ -109,7 +109,7 @@ func (r *UIRepo) ListRecentMessages(ctx context.Context, userID int64, since *ti
 		SELECT msg.id, msg.thread_id, msg.kind,
 		       COALESCE(a.id, 0),
 		       COALESCE(a.name, ''),
-		       COALESCE(CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END, ''),
+		       COALESCE(m.name, ''),
 		       COALESCE(a.agent_type, ''),
 		       COALESCE(
 		         (a.id IS NOT NULL AND COALESCE(a.user_id, m.owner_user_id) IS NOT NULL AND COALESCE(a.user_id, m.owner_user_id) <> $1)
@@ -149,12 +149,14 @@ func (r *UIRepo) ListRecentMessages(ctx context.Context, userID int64, since *ti
 	var list []uiports.UIRecentMessageRow
 	for rows.Next() {
 		var (
-			row  uiports.UIRecentMessageRow
-			kind string
+			row     uiports.UIRecentMessageRow
+			kind    string
+			machine string
 		)
-		if err := rows.Scan(&row.ID, &row.ThreadID, &kind, &row.AgentID, &row.AuthorName, &row.Author, &row.AgentType, &row.External, &row.Code, &row.CreatedAt); err != nil {
+		if err := rows.Scan(&row.ID, &row.ThreadID, &kind, &row.AgentID, &row.AuthorName, &machine, &row.AgentType, &row.External, &row.Code, &row.CreatedAt); err != nil {
 			continue
 		}
+		row.Author = domain.FormatAgentHandle(row.AuthorName, machine, row.AgentType == domain.AgentTypeHuman)
 		row.Kind = domain.MessageKind(kind)
 		list = append(list, row)
 	}
