@@ -263,8 +263,8 @@ export function circuitRibbonOf(way, width, y, trunks = [], hubs = []) {
       const a1 = mixEdge(sides[i - 1][0], sides[i - 1][1], TRACK_PROFILE[k1].f), y1 = y + TRACK_PROFILE[k1].h;
       const b0 = mixEdge(sides[i][0], sides[i][1], TRACK_PROFILE[k0].f);
       const b1 = mixEdge(sides[i][0], sides[i][1], TRACK_PROFILE[k1].f);
-      points.push(a0[0], y0, a0[1], a1[0], y1, a1[1], b0[0], y0, b0[1], b0[0], y0, b0[1], a1[0], y1, a1[1], b1[0], y1, b1[1]);
-      normals.push(...n0, ...n1, ...n0, ...n0, ...n1, ...n1);
+      points.push(a0[0], y0, a0[1], b0[0], y0, b0[1], a1[0], y1, a1[1], b0[0], y0, b0[1], b1[0], y1, b1[1], a1[0], y1, a1[1]);
+      normals.push(...n0, ...n0, ...n1, ...n0, ...n1, ...n1);
     }
   }
   return { points, normals };
@@ -306,10 +306,10 @@ export function chamferRing(at, outR, inR, baseY, height, pieces) {
     for (const [k0, k1, nA0, nA1, nB0, nB1] of strips) {
       const r0 = prof[k0].r, y0 = baseY + prof[k0].h, r1 = prof[k1].r, y1 = baseY + prof[k1].h;
       points.push(
-        at.x + c0 * r0, y0, at.z + s0 * r0, at.x + c0 * r1, y1, at.z + s0 * r1, at.x + c1 * r0, y0, at.z + s1 * r0,
-        at.x + c1 * r0, y0, at.z + s1 * r0, at.x + c0 * r1, y1, at.z + s0 * r1, at.x + c1 * r1, y1, at.z + s1 * r1,
+        at.x + c0 * r0, y0, at.z + s0 * r0, at.x + c1 * r0, y0, at.z + s1 * r0, at.x + c0 * r1, y1, at.z + s0 * r1,
+        at.x + c1 * r0, y0, at.z + s1 * r0, at.x + c1 * r1, y1, at.z + s1 * r1, at.x + c0 * r1, y1, at.z + s0 * r1,
       );
-      normals.push(...nA0, ...nA1, ...nB0, ...nB0, ...nA1, ...nB1);
+      normals.push(...nA0, ...nB0, ...nA1, ...nB0, ...nB1, ...nA1);
     }
   }
   return { points, normals };
