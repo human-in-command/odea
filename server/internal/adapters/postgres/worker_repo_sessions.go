@@ -82,9 +82,31 @@ func (r *WorkerRepo) ListThreadlessSessions(ctx context.Context) ([]workerports.
 		      WHERE la.target_session_id = s.id
 		        AND la.type = $1
 		  )
-		  AND EXISTS (
-		      SELECT 1 FROM thread_participants tp
-		      WHERE tp.session_id = s.id
+		  AND (
+		      EXISTS (
+		          SELECT 1 FROM thread_participants tp
+		          WHERE tp.session_id = s.id
+		      )
+		      OR EXISTS (
+		          SELECT 1 FROM thread_receipts tr
+		          WHERE tr.session_id = s.id
+		      )
+		      OR EXISTS (
+		          SELECT 1 FROM messages msg
+		          WHERE msg.author_session = s.id AND msg.deleted_at IS NULL
+		      )
+		      OR EXISTS (
+		          SELECT 1 FROM messages msg
+		          WHERE msg.caused_by_session = s.id
+		      )
+		      OR EXISTS (
+		          SELECT 1 FROM threads t
+		          WHERE t.created_session = s.id
+		      )
+		      OR EXISTS (
+		          SELECT 1 FROM handoffs hs
+		          WHERE hs.session_id = s.id AND hs.state = 'hibernated'
+		      )
 		  )
 		  AND NOT EXISTS (
 		      SELECT 1 FROM thread_participants tp

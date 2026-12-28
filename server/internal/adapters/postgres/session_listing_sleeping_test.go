@@ -72,6 +72,31 @@ func TestSleepingSessionListingPG18(t *testing.T) {
 
 	wakeable := seedSleeping("slp11")
 	forgotten := seedSleeping("slp12")
+	leftAll := seedSleeping("slp13")
+
+	var freshLaunch, openLeftAll int64
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at)
+		VALUES ($1, 'slp14', 'claude-code', 'poll', $2, $2)
+		RETURNING id
+	`, agentID, now).Scan(&freshLaunch); err != nil {
+		t.Fatalf("seed freshLaunch session: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at)
+		VALUES ($1, 'slp15', 'claude-code', 'poll', $2, $2)
+		RETURNING id
+	`, agentID, now).Scan(&openLeftAll); err != nil {
+		t.Fatalf("seed openLeftAll session: %v", err)
+	}
+	for _, sessID := range []int64{freshLaunch, openLeftAll} {
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state)
+			VALUES ('odea/host.session.spawn', $1, 'operator', 'slp@odea', 1, 'done')
+		`, sessID); err != nil {
+			t.Fatalf("seed spawn action for session %d: %v", sessID, err)
+		}
+	}
 
 	// One open thread holds the first session, and nothing holds the second.
 	var openThreadID, closedThreadID int64
@@ -97,6 +122,12 @@ func TestSleepingSessionListingPG18(t *testing.T) {
 		`, p.threadID, agentID, p.sessID, now); err != nil {
 			t.Fatalf("seed participant: %v", err)
 		}
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO thread_receipts (session_id, thread_id, received_upto, received_at, mode)
+		VALUES ($1, $2, 0, $3, 'poll')
+	`, openLeftAll, openThreadID, now); err != nil {
+		t.Fatalf("seed receipt for openLeftAll: %v", err)
 	}
 
 	repo := postgres.NewSessionRepo(pool)
@@ -131,30 +162,50 @@ func TestSleepingSessionListingPG18(t *testing.T) {
 		t.Fatalf("a sleeping session must keep its place in the pulse, got %v", inPulse)
 	}
 
-	// The end-without-thread loop takes the sleeping session with no open thread
-	// as a candidate, asleep, and leaves the one an open thread still holds.
+	// End-without-thread selects sleeping (closed or left) and open-left sessions,
+	// excluding open-thread sessions and fresh launches with no thread history.
 	workerRepo := postgres.NewWorkerRepo(pool)
 	threadless, err := workerRepo.ListThreadlessSessions(ctx)
 	if err != nil {
 		t.Fatalf("ListThreadlessSessions: %v", err)
 	}
-	var forgottenListed, forgottenAsleep, wakeableListed bool
+	var forgottenListed, forgottenAsleep, leftAllListed, leftAllAsleep, openLeftAllListed, openLeftAllAsleep, wakeableListed, freshLaunchListed bool
 	for _, row := range threadless {
 		switch row.SessionID {
 		case forgotten:
 			forgottenListed = true
 			forgottenAsleep = row.Sleeping
+		case leftAll:
+			leftAllListed = true
+			leftAllAsleep = row.Sleeping
+		case openLeftAll:
+			openLeftAllListed = true
+			openLeftAllAsleep = row.Sleeping
 		case wakeable:
 			wakeableListed = true
+		case freshLaunch:
+			freshLaunchListed = true
 		}
 	}
 	if !forgottenListed {
-		t.Fatalf("the sleeping session with no open thread must be a candidate of the end-without-thread loop, got %v", threadless)
+		t.Fatalf("the sleeping session with a closed thread must be a candidate of the end-without-thread loop, got %v", threadless)
 	}
 	if !forgottenAsleep {
-		t.Fatalf("the candidate must carry Sleeping true, got %v", threadless)
+		t.Fatalf("the closed-thread sleeping candidate must carry Sleeping true, got %v", threadless)
+	}
+	if !leftAllListed {
+		t.Fatalf("the sleeping session that left all its threads must be a candidate of the end-without-thread loop, got %v", threadless)
+	}
+	if !leftAllAsleep {
+		t.Fatalf("the left-all sleeping candidate must carry Sleeping true, got %v", threadless)
+	}
+	if !openLeftAllListed || openLeftAllAsleep {
+		t.Fatalf("the open session that left all its threads must be a non-sleeping candidate (listed=%v asleep=%v)", openLeftAllListed, openLeftAllAsleep)
 	}
 	if wakeableListed {
 		t.Fatalf("a sleeping session with an open thread must not be a candidate, got %v", threadless)
+	}
+	if freshLaunchListed {
+		t.Fatalf("a freshly launched session that never joined a thread must not be a candidate, got %v", threadless)
 	}
 }
