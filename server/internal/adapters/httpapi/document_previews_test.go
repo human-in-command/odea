@@ -31,7 +31,7 @@ func TestBuildDeckExcerpt(t *testing.T) {
 	t.Run("strips leading markdown headings and collapses whitespace", func(t *testing.T) {
 		raw := "  ##   Executive Summary\r\n\r\nFirst   paragraph\twith\nmultiple   lines.\n### Details\n#tag stays"
 		got := contenthttp.BuildDeckExcerpt(raw)
-		want := "Executive Summary First paragraph with multiple lines. Details #tag stays"
+		want := "Executive Summary · First paragraph with multiple lines. Details · #tag stays"
 		if got != want {
 			t.Fatalf("got %q, want %q", got, want)
 		}

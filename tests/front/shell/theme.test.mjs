@@ -903,6 +903,18 @@ cas('thread-shell.css lifts max-width on wide Markdown blocks while keeping 76ch
   );
   assert.doesNotMatch(css, /:has\([^{},]*\)[^{},]*>\s*:not\(/,
     'a :has() rule ending on any element restyles the whole page at every insertion');
+  const slots = [...css.matchAll(/#thread-main\s+\.th-line\s+\.th-team-slot\s*\{([^}]*)\}/g)];
+  const slot = slots[slots.length - 1];
+  assert.ok(slot, 'team slot rule missing in thread-shell.css');
+  assert.match(slot[1], /order\s*:\s*8\s*;/);
+  assert.match(slot[1], /padding-left\s*:\s*48px\s*;/);
+  const pill = /#thread-main\s+\.thread-head\s+\.th-line\s+\.th-team-slot\s*>\s*\.tag\s*\{([^}]*)\}/.exec(css);
+  assert.ok(pill, 'team pill rule missing in thread-shell.css');
+  assert.match(pill[1], /text-overflow\s*:\s*ellipsis\s*;/);
+  const phone = css.lastIndexOf('@media (max-width: 640px) {');
+  const nextMedia = css.indexOf('@media', phone + 1);
+  assert.ok(phone >= 0 && pill.index > phone && (nextMedia < 0 || pill.index < nextMedia),
+    'team pill rule must sit inside the max-width: 640px block');
 });
 
 if (process.argv.includes('--rapport')) {

@@ -86,6 +86,15 @@ func cleanDeckExcerptLine(line string) string {
 	return stripInlineMarkdown(s)
 }
 
+func isDeckExcerptHeading(line string) bool {
+	s := strings.TrimSpace(line)
+	return stripLeadingMarkdownHeader(s) != s
+}
+
+func endsDeckExcerptSentence(s string) bool {
+	return strings.ContainsRune(".?!:;…", []rune(s)[len([]rune(s))-1])
+}
+
 func openingFence(line string) string {
 	s := strings.TrimLeft(line, "> \t")
 	rest := strings.TrimLeft(s, "`")
@@ -126,10 +135,17 @@ func BuildDeckExcerpt(content string) string {
 	normalized := strings.ReplaceAll(strings.ReplaceAll(content, "\r\n", "\n"), "\r", "\n")
 	lines := strings.Split(normalized, "\n")
 	parts := make([]string, 0, len(lines))
+	afterHeading := false
 	for _, line := range linesOutsideCode(lines) {
-		if cleaned := cleanDeckExcerptLine(line); cleaned != "" {
-			parts = append(parts, cleaned)
+		cleaned := cleanDeckExcerptLine(line)
+		if cleaned == "" {
+			continue
 		}
+		if afterHeading && !endsDeckExcerptSentence(parts[len(parts)-1]) {
+			parts[len(parts)-1] += " ·"
+		}
+		parts = append(parts, cleaned)
+		afterHeading = isDeckExcerptHeading(line)
 	}
 	if len(parts) == 0 {
 		return ""
