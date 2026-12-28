@@ -83,7 +83,7 @@
     if (tc) tc.content = '#f4f1ea';
   }
   const poster = document.createElement('link');
-  Object.assign(poster, { rel: 'preload', as: 'image', href: d.mode === 'light' ? '../assets/film/film-en-light-poster.webp' : '../assets/film/film-en-poster.webp' });
+  Object.assign(poster, { rel: 'preload', as: 'image', href: d.mode === 'light' ? '../assets/film/film-ru-light-poster.webp' : '../assets/film/film-ru-poster.webp' });
   document.head.append(poster);
 }
 // The captures wait for app.js, which asks only for those on display, in the chosen style.
@@ -177,9 +177,9 @@ try {
 
   <div class="hero-film">
     <div class="film-frame is-paused" id="hero-film">
-      <video id="hero-video" class="film-video" muted loop playsinline preload="none" width="1920" height="1080" data-av1-hd-type="video/mp4; codecs=&quot;av01.0.08M.08&quot;" data-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-en-1080p.av1.mp4" data-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-en-720p.mp4" data-light-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-en-light-1080p.av1.mp4" data-light-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-en-light-720p.mp4" data-poster="../assets/film/film-en-poster.webp" data-light-poster="../assets/film/film-en-light-poster.webp" aria-label="Анимированный обзор Odea: команда ИИ-агентов складывается вокруг ваших проектов, а последнее слово остаётся за вами"></video>
+      <video id="hero-video" class="film-video" muted loop playsinline preload="none" width="1920" height="1080" data-av1-hd-type="video/mp4; codecs=&quot;av01.0.08M.08&quot;" data-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-ru-1080p.av1.mp4" data-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-ru-720p.mp4" data-light-av1-hd="https://human-in-command.github.io/media/odea/1.2/film/film-ru-light-1080p.av1.mp4" data-light-mp4-sd="https://human-in-command.github.io/media/odea/1.2/film/film-ru-light-720p.mp4" data-poster="../assets/film/film-ru-poster.webp" data-light-poster="../assets/film/film-ru-light-poster.webp" aria-label="Анимированный обзор Odea: команда ИИ-агентов складывается вокруг ваших проектов, а последнее слово остаётся за вами"></video>
       <script>{ const v = document.currentScript.previousElementSibling, d = v.dataset, m = document.documentElement.dataset.mode; v.parentElement.dataset.film = m; v.poster = m === 'light' ? d.lightPoster : d.poster; }</script>
-      <noscript><style>.film-video{background:url("../assets/film/film-en-poster.webp") center/contain no-repeat}</style></noscript>
+      <noscript><style>.film-video{background:url("../assets/film/film-ru-poster.webp") center/contain no-repeat}</style></noscript>
       <button type="button" class="film-ctrl" id="film-ctrl" aria-controls="hero-video" aria-label="Воспроизвести ролик" title="Воспроизвести ролик">
         <svg class="ic-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>
         <svg class="ic-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 2.2v11.6L13.8 8z"/></svg>

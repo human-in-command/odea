@@ -3,6 +3,16 @@
   "root": "https://human-in-command.github.io/media/odea/1.2/",
   "films": [
     "en",
-    "fr"
+    "fr",
+    "zh-Hans",
+    "zh-Hant",
+    "es",
+    "pt-BR",
+    "de",
+    "ja",
+    "ko",
+    "ru",
+    "uk",
+    "tr"
   ]
 }

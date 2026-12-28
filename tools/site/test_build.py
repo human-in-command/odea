@@ -209,15 +209,17 @@ class BuildTests(unittest.TestCase):
                 build.generate(self.source_with_films(films), self.tmp / "out", film_dir=self.film_dir)
 
     def test_videos_come_from_the_media_root_and_posters_from_the_site(self) -> None:
-        out = self.tmp / "out"
-        build.generate(HERE, out, film_dir=self.film_dir)
-        page = (out / "de" / "index.html").read_text(encoding="utf-8")
         root = build.load_media_config(HERE / "media.json")["root"]
-        self.assertIn(f'data-media="{root}"', page)
-        for name, file in build.video_files("en").items():
-            self.assertIn(f'data-{name}="{root}film/{file}"', page)
-        for name, file in build.poster_files("en").items():
-            self.assertIn(f'data-{name}="../assets/film/{file}"', page)
+        for films, shown in ((["en", "de"], "de"), (["en"], "en")):
+            with self.subTest(films):
+                out = self.tmp / f"out-{shown}"
+                build.generate(self.source_with_films(films), out, film_dir=self.film_dir)
+                page = (out / "de" / "index.html").read_text(encoding="utf-8")
+                self.assertIn(f'data-media="{root}"', page)
+                for name, file in build.video_files(shown).items():
+                    self.assertIn(f'data-{name}="{root}film/{file}"', page)
+                for name, file in build.poster_files(shown).items():
+                    self.assertIn(f'data-{name}="../assets/film/{file}"', page)
 
     def test_local_media_root_follows_the_page(self) -> None:
         out = self.tmp / "out"
