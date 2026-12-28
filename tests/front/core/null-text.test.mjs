@@ -64,7 +64,7 @@ function walkJs(dir, prefix = '') {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.isDirectory()) out.push(...walkJs(join(dir, entry.name), rel));
-    else if (entry.name.endsWith('.js')) out.push(rel);
+    else if (/\.(?:js|ts)$/.test(entry.name)) out.push(rel);
   }
   return out.sort();
 }

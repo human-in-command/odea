@@ -15,6 +15,8 @@ function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
+const isModule = (file) => /\.(?:js|ts)$/.test(file);
+
 function filesUnder(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -36,7 +38,7 @@ test('tsconfig.check.json is valid JSON with a no-emit, JS-checking setup', () =
   assert.equal(config.compilerOptions.noEmit, true);
   assert.equal(config.compilerOptions.allowJs, true);
   assert.equal(config.compilerOptions.checkJs, false);
-  assert.ok(Array.isArray(config.include) && config.include.length === 1);
+  assert.ok(Array.isArray(config.include) && config.include.length === 2);
 });
 
 test('every file listed in tsconfig.check.json exists on disk', () => {
@@ -49,22 +51,38 @@ test('every file listed in tsconfig.check.json exists on disk', () => {
 test('the two typecheck configurations cover every web/js module exactly once', () => {
   const check = readJson(TSCONFIG);
   const screens = readJson(SCREENS_TSCONFIG);
-  const pure = modulesSelectedBy(TSCONFIG, check.include[0]);
-  const display = modulesSelectedBy(SCREENS_TSCONFIG, screens.include[0]);
-  const excluded = new Set(modulesSelectedBy(SCREENS_TSCONFIG, screens.exclude[0]));
+  const pure = check.include.flatMap((pattern) => modulesSelectedBy(TSCONFIG, pattern));
+  const display = screens.include.flatMap((pattern) => modulesSelectedBy(SCREENS_TSCONFIG, pattern));
+  const excluded = new Set(screens.exclude.flatMap((pattern) => modulesSelectedBy(SCREENS_TSCONFIG, pattern)));
   const screensChecked = display.filter((file) => !excluded.has(file));
   const overlap = pure.filter((file) => screensChecked.includes(file));
   assert.deepEqual(overlap, [], `modules checked by both configurations: ${overlap.map((f) => relative(ROOT, f)).join(', ')}`);
   const covered = new Set([...pure, ...screensChecked]);
-  const everyModule = filesUnder(WEB_JS).filter((file) => file.endsWith('.js'));
+  const everyModule = filesUnder(WEB_JS).filter((file) => isModule(file));
   const uncovered = everyModule.filter((file) => !covered.has(file));
   assert.deepEqual(uncovered, [], `web/js modules no typecheck configuration covers: ${uncovered.map((f) => relative(ROOT, f)).join(', ')}`);
   assert.equal(covered.size, everyModule.length);
 });
 
+test('no .ts file under web/ escapes the typecheck configurations', () => {
+  const covered = new Set([TSCONFIG, SCREENS_TSCONFIG]
+    .flatMap((config) => readJson(config).include.flatMap((pattern) => modulesSelectedBy(config, pattern))));
+  const escaped = filesUnder(WEB)
+    .filter((file) => file.endsWith('.ts') && !relative(WEB, file).startsWith('vendor') && !covered.has(file));
+  assert.deepEqual(escaped.map((f) => relative(ROOT, f)), [], 'add the folder to a tests/front/tsconfig.*.json');
+});
+
+test('both configurations refuse TypeScript that needs more than removing its types', () => {
+  for (const config of [TSCONFIG, SCREENS_TSCONFIG]) {
+    const { allowImportingTsExtensions, erasableSyntaxOnly, verbatimModuleSyntax } = readJson(config).compilerOptions;
+    assert.deepEqual({ allowImportingTsExtensions, erasableSyntaxOnly, verbatimModuleSyntax },
+      { allowImportingTsExtensions: true, erasableSyntaxOnly: true, verbatimModuleSyntax: true });
+  }
+});
+
 test('every JS file matched by tsconfig.check.json opts in with // @ts-check', () => {
   const check = readJson(TSCONFIG);
-  for (const file of modulesSelectedBy(TSCONFIG, check.include[0])) {
+  for (const file of modulesSelectedBy(TSCONFIG, check.include[0]).filter((f) => f.endsWith('.js'))) {
     const head = readFileSync(file, 'utf8').split('\n').slice(0, 25).join('\n');
     assert.ok(head.includes('// @ts-check'), `${relative(ROOT, file)} must carry // @ts-check near its top`);
   }

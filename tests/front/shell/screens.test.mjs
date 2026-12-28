@@ -92,7 +92,7 @@ test('every registered screen module exists, is cached by sw.js, and has a loade
   assert.ok(loadersBlock, 'screens.js must export SCREEN_LOADERS');
 
   for (const s of SCREENS) {
-    assert.ok((s.module.startsWith('./') || s.module.startsWith('../')) && s.module.endsWith('.js'), `invalid module path: ${s.module}`);
+    assert.ok((s.module.startsWith('./') || s.module.startsWith('../')) && /\.(?:js|ts)$/.test(s.module), `invalid module path: ${s.module}`);
     const file = path.posix.normalize(path.posix.join('shell', s.module));
     assert.ok(existsSync(path.join(JS_DIR, file)), `missing module on disk: ${file}`);
     assert.ok(swModules.has(file), `screen module missing from sw.js MODULES: ${file}`);

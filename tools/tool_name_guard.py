@@ -28,8 +28,8 @@ ADAPTER_PREFIXES: tuple[str, ...] = (
     "connector/internal/tools/",
     "connector/internal/providers/",
 )
-CODE_EXTENSIONS: frozenset[str] = frozenset({".go", ".js", ".mjs"})
-TEST_SUFFIXES: tuple[str, ...] = ("_test.go", ".test.mjs", ".test.js")
+CODE_EXTENSIONS: frozenset[str] = frozenset({".go", ".js", ".mjs", ".ts"})
+TEST_SUFFIXES: tuple[str, ...] = ("_test.go", ".test.mjs", ".test.js", ".test.ts")
 
 KNOWN_NAMES: frozenset[str] = frozenset(
     {

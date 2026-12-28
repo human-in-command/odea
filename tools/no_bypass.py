@@ -144,6 +144,23 @@ def _pair(key: tuple[str, ...]) -> tuple[str, str]:
     return key[1].rpartition("/")[0], key[-1]
 
 
+def screen_renames(renamed: dict[str, str]) -> dict[str, str]:
+    """Old name -> new name of each renamed screen file, in the three forms the ceiling files write."""
+    names = {}
+    for new, old in renamed.items():
+        if not (old.startswith("web/") and new.startswith("web/")):
+            continue
+        for root in ("", "web/", "web/js/"):
+            if old.startswith(root) and new.startswith(root):
+                names[old[len(root):]] = new[len(root):]
+    return names
+
+
+def follow_renames(entries: dict[tuple[str, ...], int], renames: dict[str, str]) -> dict[tuple[str, ...], int]:
+    """A ceiling follows its renamed file, so that raising it under the new name is still refused."""
+    return {tuple(renames.get(part, part) for part in key): value for key, value in entries.items()}
+
+
 def compare_ceilings(path: str, base: dict[tuple[str, ...], int], head: dict[tuple[str, ...], int]) -> list[str]:
     """An existing entry never goes up; a new entry is accepted while its category total does not.
 
@@ -170,7 +187,8 @@ def compare_ceilings(path: str, base: dict[tuple[str, ...], int], head: dict[tup
     return errors
 
 
-def check_json_ceiling(path: str, base_text: str | None, head_text: str | None) -> list[str]:
+def check_json_ceiling(path: str, base_text: str | None, head_text: str | None,
+                       renames: dict[str, str] | None = None) -> list[str]:
     """Ceilings of a JSON file; lists count one per item."""
     if head_text is None:
         return []
@@ -179,14 +197,16 @@ def check_json_ceiling(path: str, base_text: str | None, head_text: str | None) 
         head = _flatten(json.loads(head_text))
     except ValueError:
         return [f"{path}: not valid JSON of numbers, lists and objects, the ceilings cannot be compared"]
-    return compare_ceilings(path, base, head)
+    return compare_ceilings(path, follow_renames(base, renames or {}), head)
 
 
-def check_js_constants(path: str, base_text: str | None, head_text: str | None) -> list[str]:
+def check_js_constants(path: str, base_text: str | None, head_text: str | None,
+                       renames: dict[str, str] | None = None) -> list[str]:
     """Frozen constants of the architecture test: same rule as the JSON ceilings, read strictly."""
     if head_text is None:
         return []
     base, head, problems = no_bypass_constants.compare(base_text, head_text)
+    base = follow_renames(base, renames or {})
     return [f"{path}: {problem}" for problem in problems] + compare_ceilings(path, base, head)
 
 
@@ -200,7 +220,7 @@ def check_typecheck_ceiling(change: Change) -> list[str]:
     errors = []
     before = after = 0
     for path, status in sorted(change.statuses.items()):
-        if not (path.startswith("web/js/") and path.endswith(".js")):
+        if not (path.startswith("web/js/") and path.endswith((".js", ".ts"))):
             continue
         old = _line_ceiling(change.base.get(path)) if status != "A" else 0
         new = _line_ceiling(change.head.get(path)) if status != "D" else 0
@@ -397,15 +417,16 @@ def run_checks(change: Change, body: str) -> list[str]:
     errors = check_migrations(change.statuses, change.renamed) + check_protected(change)
     errors += check_deleted_ceilings(change.statuses, change.renamed) + check_typecheck_ceiling(change)
     errors += check_workflows(change)
+    renames = screen_renames(change.renamed)
     for path, status in sorted(change.statuses.items()):
         if status == "D":
             continue
         if status == "A" and path in CEILING_JSONS:
             continue  # a ceiling file created from scratch freezes the current state
         if path in CEILING_JSONS:
-            errors += check_json_ceiling(path, change.base.get(path), change.head.get(path))
+            errors += check_json_ceiling(path, change.base.get(path), change.head.get(path), renames)
         if path == ARCH_TEST:
-            errors += check_js_constants(path, change.base.get(path), change.head.get(path))
+            errors += check_js_constants(path, change.base.get(path), change.head.get(path), renames)
         if path in EXCEPTION_LIST_FILES:
             errors += check_exception_list(path, change.added.get(path, []))
     errors += check_silencers(change, body)

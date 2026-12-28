@@ -9,7 +9,7 @@ Which directory holds what, and where a new piece of logic belongs. The principl
 | `server/` | Go HTTP + SSE API (`/api/v3/*`), embedded SQL migrations (`db/migrations/`), deploy files (`deploy/`) | [architecture §1.1](../docs/reference/architecture.md), [server](server.md) |
 | `connector/` | Zero-CGO `odea` CLI and host daemon, cross-compiled for Linux, macOS, Windows (`amd64`/`arm64`); tool adapters in `internal/tools/` | [architecture §1.3](../docs/reference/architecture.md), [CONTRIBUTING: adapters](../.github/CONTRIBUTING.md#adding-a-coding-agent-adapter) |
 | `shared/` | Go package and `capabilities.yaml` shared by server and connector through `go.work` | — |
-| `web/` | Zero-bundler ES modules (`js/`), CSS tokens (`odea.css`), PWA service worker (`pwa/sw.js`) | [architecture §1.2](../docs/reference/architecture.md), [themes](../docs/reference/themes.md), [screens.md](screens.md) |
+| `web/` | Zero-bundler ES modules (`js/`, JavaScript or TypeScript), CSS tokens (`odea.css`), PWA service worker (`pwa/sw.js`) | [architecture §1.2](../docs/reference/architecture.md), [themes](../docs/reference/themes.md), [screens.md](screens.md) |
 | `tests/` | Frontend pure-logic and WCAG tests (`front/`), contract tests (`contract/`) | — |
 | `tools/` | `leak_gate.py` (hygiene gate), `no_bypass.py` (refuses a change that weakens a check), `odea-publish` (connector signing), `install-git-hooks` | [release](release.md) |
 | `site/` | Static showcase website (GitHub Pages) | — |

@@ -16,6 +16,7 @@ Exact versions are listed in the go.mod files.
 
 MIT:
   github.com/cespare/xxhash, github.com/dustin/go-humanize,
+  github.com/evanw/esbuild,
   github.com/jackc/pgpassfile, github.com/jackc/pgservicefile,
   github.com/jackc/pgx, github.com/jackc/puddle,
   github.com/klauspost/cpuid, github.com/mattn/go-isatty,

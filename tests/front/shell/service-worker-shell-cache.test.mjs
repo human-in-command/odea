@@ -319,6 +319,58 @@ await cas('online precache failure still degrades to stale cache when live fetch
   assert.deepEqual([...env.nomsCaches.keys()], ['odea-racine-v1']);
 });
 
+await cas('a .ts module of the server list is precached, then served from the cache', async () => {
+  const module = '/static/js/core/typed.ts';
+  const env = environnement({
+    version: 'v2', modules: [module], strictAddAll: true,
+    contenus: { ...SHELL_CORE_FILES, [module]: 'typed v2' },
+  });
+  const ecouteurs = charger(env);
+  const first = await requete(ecouteurs, module);
+  assert.equal(first.body, 'typed v2');
+  assert.ok(env.addAllAppels[0].includes(module), 'the .ts module is missing from the precache');
+  env.changerReseau(false);
+  const offline = await requete(ecouteurs, module);
+  assert.equal(offline.body, 'typed v2');
+});
+
+await cas('a cache filled by a worker without .ts modules is completed at install', async () => {
+  const typed = '/static/js/core/typed.ts';
+  const env = environnement({
+    version: 'v2', modules: ['/static/js/app.js', typed], strictAddAll: true,
+    contenus: { [typed]: 'typed v2' },
+  });
+  env.nomsCaches.set('odea-racine-v2', cachePlein('v2'));
+  const ecouteurs = charger(env);
+  let installed = null;
+  ecouteurs.install({ waitUntil: (p) => { installed = p; } });
+  await installed;
+  assert.deepEqual(env.addAllAppels, [[typed]]);
+  await requete(ecouteurs, '/static/js/app.js');
+  assert.equal(env.addAllAppels.length, 1);
+  env.changerReseau(false);
+  const offline = await requete(ecouteurs, typed);
+  assert.equal(offline.body, 'typed v2');
+});
+
+await cas('a failed completion keeps the cache and is tried again at the next navigation', async () => {
+  const typed = '/static/js/core/typed.ts';
+  const contenus = { '/': 'page v2' };
+  const env = environnement({ version: 'v2', modules: [typed], strictAddAll: true, contenus });
+  env.nomsCaches.set('odea-racine-v2', cachePlein('v2'));
+  const ecouteurs = charger(env);
+  const first = await requete(ecouteurs, '/static/js/app.js');
+  await requete(ecouteurs, '/static/js/core/core.js');
+  assert.equal(first.body, '/static/js/app.js v2');
+  assert.equal(env.addAllAppels.length, 1, 'one attempt per navigation');
+  assert.deepEqual([...env.nomsCaches.keys()], ['odea-racine-v2']);
+  contenus[typed] = 'typed v2';
+  await requete(ecouteurs, '/', 'navigate');
+  await requete(ecouteurs, '/static/js/app.js');
+  assert.equal(env.addAllAppels.length, 2);
+  assert.equal(env.nomsCaches.get('odea-racine-v2').get(typed).body, 'typed v2');
+});
+
 await cas('the SSE stream bypasses the service worker entirely', async () => {
   const env = environnement({ version: 'v1', contenus: {} });
   const ecouteurs = charger(env);

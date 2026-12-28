@@ -4,25 +4,26 @@ How the `web/` interface is built and the checks that keep it lean. Colors and s
 
 ## Zero-Bundler Architecture
 
-- **Native ES modules**: `web/js/**/*.js` is served as it is; no bundler, no `node_modules`, no build step.
-- **One classic script**: `web/js/theme-boot.js` runs synchronously in `<head>` to set the theme before first render. Every other `web/js/**/*.js` file must be imported by another module, besides the entry point `web/js/app.js`.
-- **New module, one line in `sw.js`**: the service worker caches the static shell from a closed `MODULES` array in `web/pwa/sw.js`. Add the module's path there, one path per line, in sorted order. Its set must equal `web/js/**/*.js` exactly: no missing, no ghost, no duplicate.
+- **Native ES modules**: one source file is one served file, with the same imports; no bundler, no framework, no `node_modules`, no build step. A `.js` module is served as it is.
+- **TypeScript modules**: a new module is `.ts`, under `web/js/`. The server removes its types as it serves it, under the same `.ts` URL, with a source map at `<file>.ts.map`. An import names the real file, `.ts` extension included. Only syntax that erases is accepted: no `enum`, `namespace` or parameter property; a type-only import is written `import type`; a class field that only declares a type is written `declare name: Type;`, otherwise it exists at run time. `web/pwa/` stays JavaScript.
+- **One classic script**: `web/js/theme-boot.js` runs synchronously in `<head>` to set the theme before first render. Every other module of `web/js/` (`.js` or `.ts`) must be imported by another one, besides the entry point `web/js/app.js`.
+- **New module, one line in `sw.js`**: the service worker caches the static shell from a closed `MODULES` array in `web/pwa/sw.js`. Add the module's path there, one path per line, in sorted order. Its set must equal `web/js/**/*.{js,ts}` exactly: no missing, no ghost, no duplicate.
 - **New style sheet, one `<link>`**: link each `web/css/*.css` from `web/index.html` after `odea.css`; the link order is the cascade order. The set of links must match the sheets exactly.
 - **Imports**: only relative specifiers (`./`, `../`, `/static/`). No bare npm specifier. Every literal specifier resolves to an existing file. Template-literal dynamic imports are for vendored libraries only.
-- **No dead module**: every `web/js/**/*.js` is referenced by `index.html` or imported by another module.
+- **No dead module**: every `web/js/**/*.{js,ts}` is referenced by `index.html` or imported by another module.
 
 These rules are guarded by `tests/front/architecture.test.mjs`, which needs no dependency.
 
-## Pure-Logic vs DOM Boundary (`*-pure.js`)
+## Pure-Logic vs DOM Boundary (`*-pure.js`, `*-pure.ts`)
 
-- **Non-trivial UI calculations** (sorting, filtering, layout, formatting, 3D math, WCAG tokens) go in `web/js/**/*-pure.js`, with **zero DOM and zero browser globals**, so they are unit-testable in milliseconds.
-- **DOM modules** (any other `web/js/**/*.js`) only render and wire events. They import their pure counterpart and hold no calculation worth testing.
+- **Non-trivial UI calculations** (sorting, filtering, layout, formatting, 3D math, WCAG tokens) go in `web/js/**/*-pure.{js,ts}`, with **zero DOM and zero browser globals**, so they are unit-testable in milliseconds.
+- **DOM modules** (any other module of `web/js/`) only render and wire events. They import their pure counterpart and hold no calculation worth testing.
 - **Guardrail**: after stripping comments and string literals, a `*-pure.js` file has no access to `document.`, `window.`, `localStorage.`, `sessionStorage.`, `navigator.`, `HTMLElement`, `MutationObserver`, `ResizeObserver` or `IntersectionObserver`. A data property spelled alike is not the browser global.
 - **Imports from a `*-pure.js`**: only other `*-pure.js` modules and the frozen allow-list of the architecture test, the single place for shared helpers.
 
-## JSDoc Typecheck
+## Typecheck
 
-- `*-pure.js` files: zero errors, `// @ts-check` on line 1, ES2022 library only (no DOM).
+- `*-pure.js` and `*-pure.ts` files: zero errors, `// @ts-check` on line 1 of a `.js` one, ES2022 library only (no DOM).
 - Display modules: errors are driven to zero by ceilings. `python3 tools/screens_typecheck.py check` compares each file with its `// typecheck-ceiling: N` on line 1 (absent means 0). A file over its ceiling fails, and a file under it fails too until its ceiling is lowered in the same change.
 - Strict check (`noImplicitAny`, `strictNullChecks`): the same command also runs it against `tests/front/screens-strict-ceilings.json`. A new module has zero strict errors. `write-strict` only lowers ceilings after errors are fixed.
 - **TypeScript & test runner guardrail**: keep native Node 22 `node --test` (`erasableSyntaxOnly: true`) and `tsc --noEmit --incremental`; never introduce Vitest or Jest.

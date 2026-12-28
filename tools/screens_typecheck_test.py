@@ -98,6 +98,22 @@ class StrictCeilingsTest(unittest.TestCase):
             finally:
                 st.JS_DIR = prev
 
+    def test_typescript_modules_are_listed_and_their_errors_counted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            js_dir = Path(tmp)
+            for name in ("a.ts", "a-pure.ts", "b.js"):
+                (js_dir / name).write_text("", encoding="utf-8")
+            with mock.patch.object(st, "JS_DIR", js_dir):
+                self.assertEqual(st.display_modules(), ["a.ts", "b.js"])
+        done = mock.Mock(returncode=2, stderr="", stdout="web/js/a.ts(1,1): error TS1294: erasable only\n"
+                                                        "web/js/a-pure.ts(1,1): error TS2322: no\n")
+        with mock.patch.object(st.shutil, "which", return_value="/usr/bin/npx"), \
+                mock.patch.object(st.subprocess, "run", return_value=done):
+            self.assertEqual(st.count_errors(), {"a.ts": 1})
+            self.assertEqual(st.count_errors(pure_only=True), {"a-pure.ts": 1})
+        self.assertEqual(st.compare({"a.ts": 1}, {}), ["a.ts: 1 errors, ceiling 0"])
+        self.assertTrue(st.is_valid_module_key("core/a.ts"))
+
     def test_new_module_requires_zero_and_regression_or_unreported_drop_fails(self):
         ceilings = {"existing-pure.js": 4, "improved.js": 5}
         counts = {"existing-pure.js": 6, "improved.js": 2, "new-module.js": 1}

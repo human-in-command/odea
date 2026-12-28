@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -53,6 +54,17 @@ class ToolNameGuardTests(unittest.TestCase):
         errors = tool_name_guard.check_findings([], {"server/internal/domain/old.go": 1})
         self.assertEqual(len(errors), 1)
         self.assertIn("tools/tool_name_guard.py write", errors[0])
+
+
+class TypeScriptTests(unittest.TestCase):
+    def test_a_name_compared_in_a_ts_screen_module_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            module = Path(tmp) / "web" / "js" / "core" / "a.ts"
+            module.parent.mkdir(parents=True)
+            module.write_text('export const isIt = (tool: string): boolean => tool === "codex";\n', encoding="utf-8")
+            findings = tool_name_guard.scan_repo(Path(tmp))
+        self.assertEqual([(f.path, f.name) for f in findings], [("web/js/core/a.ts", "codex")])
+        self.assertFalse(tool_name_guard.is_scanned_path("web/js/core/a.test.ts"))
 
 
 if __name__ == "__main__":

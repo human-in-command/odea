@@ -44,7 +44,7 @@ test('every literal key passed to t, tr, tp, tn exists in both catalogs', async 
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
       if (entry.isDirectory()) out.push(...walkJs(`${dir}/${entry.name}`, rel));
-      else if (entry.name.endsWith('.js')) out.push(rel);
+      else if (/\.(?:js|ts)$/.test(entry.name)) out.push(rel);
     }
     return out.sort();
   };
@@ -442,12 +442,12 @@ test('DICT has no duplicate key in FR or EN catalog', async () => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
       if (entry.isDirectory()) out.push(...walkJs(`${dir}/${entry.name}`, rel));
-      else if (entry.name.endsWith('.js')) out.push(rel);
+      else if (/\.(?:js|ts)$/.test(entry.name)) out.push(rel);
     }
     return out.sort();
   };
   const files = walkJs(STATIC + 'js')
-    .filter((f) => /^i18n-.+-pure\.js$/.test(f.split('/').pop()))
+    .filter((f) => /^i18n-.+-pure\.(?:js|ts)$/.test(f.split('/').pop()))
     .sort();
   assert.ok(files.length > 0, 'no per-screen i18n catalog modules found');
   const dups = [];

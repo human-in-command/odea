@@ -31,8 +31,8 @@ function staticImports(name) {
   const cleaned = stripComments(readJs(name));
   const out = [];
   const patterns = [
-    /\bimport\s+(?:[^'";]*?\s+from\s*)?['"](\.\.?\/[^'"]+\.js)['"]/g,
-    /\bexport\s+[^'";]*?\bfrom\s*['"](\.\.?\/[^'"]+\.js)['"]/g,
+    /\bimport\s+(?!type\s)(?:[^'";]*?\s+from\s*)?['"](\.\.?\/[^'"]+\.(?:js|ts))['"]/g,
+    /\bexport\s+(?!type\s)[^'";]*?\bfrom\s*['"](\.\.?\/[^'"]+\.(?:js|ts))['"]/g,
   ];
   for (const re of patterns) {
     let m;
@@ -44,7 +44,7 @@ function staticImports(name) {
 function dynamicImports(name) {
   const cleaned = stripComments(readJs(name));
   const out = [];
-  const re = /\bimport\s*\(\s*['"](\.\.?\/[^'"]+\.js)['"]\s*\)/g;
+  const re = /\bimport\s*\(\s*['"](\.\.?\/[^'"]+\.(?:js|ts))['"]\s*\)/g;
   let m;
   while ((m = re.exec(cleaned)) !== null) out.push(resolveImport(name, m[1]));
   return [...new Set(out)];

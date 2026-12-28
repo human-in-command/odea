@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Per-file error ceilings for the JSDoc typecheck of web/js modules.
 
-`tests/front/tsconfig.screens.json` typechecks every non-pure `web/js/**/*.js` module with the DOM
+`tests/front/tsconfig.screens.json` typechecks every non-pure `web/js/**/*.{js,ts}` module with the DOM
 lib. Errors are compared against line 1 (`// typecheck-ceiling: N`, absent = 0).
 
-In addition, both `tests/front/tsconfig.check.json` (`*-pure.js`) and
+In addition, both `tests/front/tsconfig.check.json` (`*-pure.js`, `*-pure.ts`) and
 `tests/front/tsconfig.screens.json` (display modules) are checked with `--noImplicitAny` and
 `--strictNullChecks` against `tests/front/screens-strict-ceilings.json` (absent = 0). A file over
 its ceiling fails, and a file under its ceiling fails until its ceiling is lowered (deleted at 0).
@@ -26,8 +26,11 @@ JS_DIR = ROOT / "web/js"
 STRICT_CEILINGS_PATH = ROOT / "tests/front/screens-strict-ceilings.json"
 CEILING_LINE = re.compile(r"^// typecheck-ceiling: (\d+)$")
 CEILING_PREFIX = "// typecheck-ceiling:"
-ERROR_LINE = re.compile(r"^(web/js/(?:[\w.-]+/)*[\w.-]+\.js)\(\d+,\d+\): error TS\d+")
-VALID_MODULE_KEY = re.compile(r"^(?:[\w.-]+/)*[\w.-]+\.js$")
+ERROR_LINE = re.compile(r"^(web/js/(?:[\w.-]+/)*[\w.-]+\.(?:js|ts))\(\d+,\d+\): error TS\d+")
+VALID_MODULE_KEY = re.compile(r"^(?:[\w.-]+/)*[\w.-]+\.(?:js|ts)$")
+
+
+PURE_SUFFIXES = ("-pure.js", "-pure.ts")
 
 
 def count_errors(tsconfig="tests/front/tsconfig.screens.json", strict=False, pure_only=False):
@@ -46,7 +49,7 @@ def count_errors(tsconfig="tests/front/tsconfig.screens.json", strict=False, pur
         m = ERROR_LINE.match(line)
         if not m:
             continue
-        is_pure = m.group(1).endswith("-pure.js")
+        is_pure = m.group(1).endswith(PURE_SUFFIXES)
         if is_pure == pure_only:
             counts[m.group(1)[len("web/js/"):]] += 1
     if run.returncode not in (0, 1, 2):
@@ -74,8 +77,9 @@ def parse_ceiling(first_line):
 def display_modules():
     return sorted(
         p.relative_to(JS_DIR).as_posix()
-        for p in JS_DIR.rglob("*.js")
-        if not p.name.endswith("-pure.js")
+        for pattern in ("*.js", "*.ts")
+        for p in JS_DIR.rglob(pattern)
+        if not p.name.endswith(PURE_SUFFIXES)
     )
 
 

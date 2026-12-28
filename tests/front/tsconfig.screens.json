@@ -6,6 +6,9 @@
     "allowJs": true,
     "checkJs": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
     "incremental": true,
     "strict": false,
     "noImplicitAny": false,
@@ -18,10 +21,12 @@
     ]
   },
   "include": [
-    "../../web/js/**/*.js"
+    "../../web/js/**/*.js",
+    "../../web/js/**/*.ts"
   ],
   "exclude": [
-    "../../web/js/**/*-pure.js"
+    "../../web/js/**/*-pure.js",
+    "../../web/js/**/*-pure.ts"
   ],
   "files": [
     "./types/api.d.ts"
