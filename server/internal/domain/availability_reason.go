@@ -15,14 +15,6 @@ const (
 	AvailabilityReady      AvailabilityReason = "ready"
 )
 
-func AllAvailabilityReasons() []AvailabilityReason {
-	return []AvailabilityReason{
-		AvailabilitySuspended, AvailabilityOffline, AvailabilityBusy, AvailabilityUnconnected,
-		AvailabilityPaused, AvailabilityFull, AvailabilityNearlyFull, AvailabilityUnmeasured,
-		AvailabilityReady,
-	}
-}
-
 func (r AvailabilityReason) Available() bool {
 	return r == AvailabilityReady || r == AvailabilityUnmeasured || r == AvailabilityNearlyFull
 }
