@@ -1,6 +1,6 @@
 
 import { FRAMING, MOBILE_FRAME_PX, framingBox, framingCorrection, mobileB2NodeIncluded } from './network-pure.js';
-import { duration } from '../activity/activity-pure.js';
+import { duration } from '../activity/activity-pure.ts';
 import { envelopes } from './network-envelopes.js';
 import { graph } from './network-graph.js';
 import { h } from '../core/core.js';

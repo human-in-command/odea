@@ -6,8 +6,8 @@ import { menuButton, openThreads } from './session-actions.js';
 import { hibernatedBadge } from './warm-hibernate-pure.js';
 import { blockedText } from '../core/core-pure.js';
 import { sessionAnswerLine, sessionAnswerState } from './session-answer-pure.js';
-import { activitySession } from '../activity/activity.js';
-import { duration, timePart } from '../activity/activity-pure.js';
+import { activitySession } from '../activity/activity.ts';
+import { duration, timePart } from '../activity/activity-pure.ts';
 import { isOpen, shownState, groupOpen, groupByMachine, workGauge,
   regroup, contextText, sessionUsageText, sessionUsageTitle } from './sessions-pure.js';
 import { contextCell } from './sessions-context-pure.js';

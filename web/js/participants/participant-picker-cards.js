@@ -28,7 +28,7 @@ import { noticeText, tp } from '../i18n/i18n-pure.js';
 import { unreadSentence } from '../core/unread-pure.js';
 import { clear, h, hasRepo, HUMAN_TYPE, doSessionName, toolName } from '../core/core.js';
 import { formatAgentAddress } from './agent-address-pure.js';
-import { working } from '../activity/activity.js';
+import { working } from '../activity/activity.ts';
 import {
   agentName, filterCards, inviteCards as cardsGuest, noSessionFold, sessionInitials,
   splitSessionsByRepo,

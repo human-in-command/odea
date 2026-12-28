@@ -3,7 +3,7 @@ import { appendAll, clear, h } from '../core/core.js';
 import { guestTag, humLabel, threadTag } from './network-names.js';
 import { humKey, sceneGraph, sessKey } from './network-facts.js';
 import { humanPresenceLine } from '../participants/human-presence-pure.js';
-import { markGraph } from '../activity/activity.js';
+import { markGraph } from '../activity/activity.ts';
 import { rendered } from './network-renders.js';
 import { sessionTag } from './network-tags.js';
 

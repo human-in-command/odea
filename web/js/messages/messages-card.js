@@ -2,7 +2,7 @@
 import { doSessionName, h, HUMAN_TYPE, identText, sessionAddress,
   sessionStyle, tag, when } from '../core/core.js';
 import { formatAgentAddress } from '../participants/agent-address-pure.js';
-import { working } from '../activity/activity.js';
+import { working } from '../activity/activity.ts';
 import { isExternalAgent, shouldAppendOwner } from '../participants/agent-name-pure.js';
 import { attachmentEl } from '../attachments/attachments.js';
 import { displayOf, isStandaloneCarrier, messageFiles, noCarrierText } from '../attachments/attachments-pure.js';

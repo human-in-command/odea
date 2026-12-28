@@ -19,7 +19,7 @@ FAMILIES.fac = { effort_tool: 'factice' };
 `);
 const imp = (n) => import(pathToFileURL(join(dossier, n)).href);
 const R = await imp('network/network-pure.js');
-const A = await imp('activity/activity-pure.js');
+const A = await imp('activity/activity-pure.ts');
 const G = await imp('sessions/session-actions-pure.js');
 const F = await imp('plans/plan-metering.js');
 const I = await imp('network/network-icons.js');

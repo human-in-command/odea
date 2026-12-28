@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentState, sessionActivityState, stateLine } from '../../../web/js/activity/activity-pure.js';
+import { agentState, sessionActivityState, stateLine } from '../../../web/js/activity/activity-pure.ts';
 import { createIgnition, ELECTRONS, IMPACT_LEAD_MS, recordDeliveryImpact, workingSynced } from '../../../web/js/network/network-pure.js';
 
 test('sessionActivityState and stateLine align Participants and Network on a working session without measure', () => {
@@ -69,7 +69,7 @@ test('activity top-bar popover displays unreadSentence when GET /api/v3/activity
   wrap.appendChild(pop);
   document.body.appendChild(wrap);
 
-  const { readActivity } = await import('../../../web/js/activity/activity.js');
+  const { readActivity } = await import('../../../web/js/activity/activity.ts');
   await readActivity();
   const line = pop.querySelector('.error-line');
   assert.ok(line, 'activity popover unread line rendered');

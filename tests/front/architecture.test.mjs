@@ -401,7 +401,7 @@ test('guardrail 3a: every import in web/js/**/*.{js,ts} is relative and resolves
   const unresolved = [];
   for (const f of JS_FILES) {
     const abs = path.join(JS_DIR, f);
-    for (const spec of extractSpecifiers(readText(abs))) {
+    for (const spec of extractSpecifiers(readModule(abs))) {
       const resolved = resolveSpecifier(abs, spec);
       if (resolved === null) {
         bare.push(`${f} -> ${spec}`);
@@ -420,7 +420,7 @@ test('guardrail 3b: every web/js/**/*.{js,ts} is referenced by index.html or ano
   );
   for (const f of JS_FILES) {
     const abs = path.join(JS_DIR, f);
-    for (const spec of extractSpecifiers(readText(abs))) {
+    for (const spec of extractSpecifiers(readModule(abs))) {
       const resolved = resolveSpecifier(abs, spec);
       if (resolved !== null && resolved.startsWith(JS_DIR + path.sep)) {
         referenced.add(path.relative(JS_DIR, resolved).split(path.sep).join('/'));
@@ -1056,6 +1056,36 @@ test('guardrail 10: JS function length never exceeds 120 lines or the per-file f
   );
 });
 
+function javaScriptModuleCounts(names) {
+  const counts = {};
+  for (const name of names.filter((n) => n.endsWith('.js'))) {
+    const folder = path.posix.dirname(name);
+    counts[folder] = (counts[folder] ?? 0) + 1;
+  }
+  return counts;
+}
+
+test('guardrail: the .js files of web/js/ only decrease: a new module is .ts', () => {
+  const drift = ceilingDrift(javaScriptModuleCounts(JS_FILES), ARCHITECTURE_CEILINGS.js_modules);
+  assert.deepEqual(
+    drift,
+    [],
+    formatArchFailure(
+      drift.join('; '),
+      'the .js files of web/js/ only decrease, folder by folder',
+      'write the new module as .ts; after a conversion or a deletion, lower the count in architecture-ceilings.json',
+      'AGENT_GUIDES/screens.md',
+    ),
+  );
+});
+
+test('unit: a new .js module is refused, a new .ts module is not', () => {
+  const frozen = javaScriptModuleCounts(['app.js', 'core/a.js']);
+  assert.deepEqual(ceilingDrift(javaScriptModuleCounts(['app.js', 'core/a.js', 'core/b.ts']), frozen), []);
+  assert.deepEqual(ceilingDrift(javaScriptModuleCounts(['app.js', 'core/a.js', 'core/b.js']), frozen), ['core: 2 > ceiling 1']);
+  assert.deepEqual(ceilingDrift(javaScriptModuleCounts(['app.js']), frozen), ['core: 0 < ceiling 1, lower the ceiling to 0']);
+});
+
 test('guardrail 11: JS import cycles never exceed the per-file frozen intra-cycle edge ceilings', () => {
   const frozen = ARCHITECTURE_CEILINGS.import_cycle_edges;
   assert.deepEqual(
@@ -1452,7 +1482,7 @@ const RAW_CREATE_TINTS_CEILINGS = {
 };
 
 const SCREEN_RAW_READS = [
-  { name: 'in_turn', allowed: 'activity/activity-pure.js', text: 'code', pattern: /\.in_turn\b(?!\s*=[^=])/g, ceilings: RAW_IN_TURN_CEILINGS },
+  { name: 'in_turn', allowed: 'activity/activity-pure.ts', text: 'code', pattern: /\.in_turn\b(?!\s*=[^=])/g, ceilings: RAW_IN_TURN_CEILINGS },
   { name: 'busy', allowed: 'core/core-ident.js', text: 'literals', pattern: /\.state\s*[!=]==\s*'busy'/g, ceilings: RAW_BUSY_CEILINGS },
   { name: 'answered', allowed: 'documents/documents-names-pure.js', text: 'code', pattern: /(?<!\b(?:groups|counts))\.answered\b(?!\s*=[^=])/g, ceilings: RAW_ANSWERED_CEILINGS },
   { name: 'reader.state', allowed: 'documents/documents-names-pure.js', text: 'code', pattern: /\breader\??\.state\b(?!\s*=[^=])/g, ceilings: RAW_READER_STATE_CEILINGS },
@@ -1579,8 +1609,8 @@ test('unit: guardrail 16 flags a planted copy of a server rule and ignores an un
 test('unit: guardrail 17 flags a planted read outside its module and accepts the same read in the allowed module', () => {
   const outside = [{ rel: 'web/js/sessions/x.js', src: 'if (s.in_turn === true) return 1;\n' }];
   assert.deepEqual(driftOf(screenRawReadDrift(outside), 'web/js/sessions/x.js'), ['in_turn web/js/sessions/x.js: 1 > ceiling 0']);
-  const inside = [{ rel: 'web/js/activity/activity-pure.js', src: 'if (s.in_turn === true) return 1;\n' }];
-  assert.deepEqual(driftOf(screenRawReadDrift(inside), 'web/js/activity/activity-pure.js'), []);
+  const inside = [{ rel: 'web/js/activity/activity-pure.ts', src: 'if (s.in_turn === true) return 1;\n' }];
+  assert.deepEqual(driftOf(screenRawReadDrift(inside), 'web/js/activity/activity-pure.ts'), []);
   const setter = [{ rel: 'web/js/sessions/x.js', src: 's.in_turn = true;\nconst t = { in_turn: 1 };\n' }];
   assert.deepEqual(driftOf(screenRawReadDrift(setter), 'web/js/sessions/x.js'), []);
   const answered = [{ rel: 'web/js/events/y.js', src: "const x = tp('frise.answered');\nif (line.answered) return 1;\n" }];

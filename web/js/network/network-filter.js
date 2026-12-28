@@ -1,8 +1,8 @@
 
 import { h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { activitySession } from '../activity/activity.js';
-import { sessionBackgroundJob, sessionWorking } from '../activity/activity-pure.js';
+import { activitySession } from '../activity/activity.ts';
+import { sessionBackgroundJob, sessionWorking } from '../activity/activity-pure.ts';
 import { pressFilter } from './network-filter-pure.js';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 

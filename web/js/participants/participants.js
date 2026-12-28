@@ -22,7 +22,7 @@ import { updateOffersOpen } from './participant-picker.js';
 import { teamParticipantTitle, participantOwnerLabel, groupTeamParticipants } from '../core/layout-pure.js';
 import { menuButton, closeMenu, humanItems, doOpenMenu } from '../sessions/session-actions.js';
 import { canRemoveParticipant, isMyLine } from '../sessions/session-actions-pure.js';
-import { participantMarkEl } from '../activity/activity.js';
+import { participantMarkEl } from '../activity/activity.ts';
 import { t as tr } from '../i18n/i18n.js';
 import { gauge, measuresText, toolIcon } from './participants-gauge.js';
 import { addButton, attachThreadStrip, leaveStrip, participantActions, readLaunch,

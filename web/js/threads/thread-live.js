@@ -2,7 +2,7 @@
 import { $, $$, api, HUMAN_TYPE } from '../core/core.js';
 import { createRouteReader, messageRoutes, threadRoutes } from '../core/change-pure.js';
 import { POLL_DELAY_MS } from '../core/core-pure.js';
-import { readActivity } from '../activity/activity.js';
+import { readActivity } from '../activity/activity.ts';
 import { linesToReread } from '../decks/decks-pure.js';
 import { readWorksRail, setDocuments } from '../documents/documents-rail-store.js';
 import { addMessage, deliveryEl, hiddenParam, messageEl, msgsById,

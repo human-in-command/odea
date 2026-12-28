@@ -19,7 +19,7 @@ import { openThread } from './threads/thread-list.js';
 import { followThread, setHuman } from './threads/thread.js';
 import { refFromPath } from './documents/documents-screen-pure.js';
 import { refreshPlans, startPlans } from './plans/plans.js';
-import { followRevisionActivity, startActivity } from './activity/activity.js';
+import { followRevisionActivity, startActivity } from './activity/activity.ts';
 import { startSuccessorAuto } from './sessions/auto-handoff.js';
 import { startContextFilter, syncContextFilterView } from './core/context-filter.js';
 import { startTelemetry } from './core/telemetry.js';

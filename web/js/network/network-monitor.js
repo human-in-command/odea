@@ -13,7 +13,7 @@ import {
   heatLevel, actorOrder, axisMarkers, actorSeries, timelineSeries, listedSessions,
   replaySlice,
 } from './network-pure.js';
-import { workingOnes } from '../activity/activity.js';
+import { workingOnes } from '../activity/activity.ts';
 import { createFilterBar, filterKinds, networkFilter } from './network-filter.js';
 import { filterCounts, isMonitorUnreachable, keptForState, scheduledThreads, seatedCodes } from './network-filter-pure.js';
 import { agentColor, colorsHuman, fmtNum, paletteScene, REDUCED } from './network-palette.js';

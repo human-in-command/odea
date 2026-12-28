@@ -22,7 +22,7 @@ import {
   zdrSubscription,
 } from '../../../web/js/events/events-shared-pure.js';
 import { accountToolOptions } from '../../../web/js/plans/subscription-models-pure.js';
-import { shortTool } from '../../../web/js/activity/activity-pure.js';
+import { shortTool } from '../../../web/js/activity/activity-pure.ts';
 import { tokensByProviderFromTotals } from '../../../web/js/plans/plan-metering.js';
 
 afterEach(() => {

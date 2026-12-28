@@ -5,9 +5,9 @@ import { formatAgentAddress } from '../participants/agent-address-pure.js';
 import { threadAAddStrip, terminateStrip, menuButton, endEffect, openThreadWith } from './session-actions.js';
 import { blockedText } from '../core/core-pure.js';
 import { sessionAnswerLine } from './session-answer-pure.js';
-import { activityOf, activitySession } from '../activity/activity.js';
+import { activityOf, activitySession } from '../activity/activity.ts';
 import { duration, kTokens, shortTool, stateText, tokensPerHourText, tokensTitle,
-  totalTokensPerHour } from '../activity/activity-pure.js';
+  totalTokensPerHour } from '../activity/activity-pure.ts';
 import { flattenByThread, cleanButton, shownState, selectionEffect, groupByRepo, groupByThread,
   limitTo, sessionUsageText, sessionUsageTitle } from './sessions-pure.js';
 import { CAUSE, V2_STATE, allSlot, contextMarker, dotted, gauges, nameTitle, repo, ring,

@@ -15,7 +15,7 @@ import { isHibernatedSession, splitSessionTabs } from './warm-hibernate-pure.js'
 import { sessionsSilent } from '../for-you/for-you.js';
 import { openNewThread } from '../participants/participants.js';
 import { missedTick } from '../core/core-pure.js';
-import { knownStates, readActivity, workingOnes } from '../activity/activity.js';
+import { knownStates, readActivity, workingOnes } from '../activity/activity.ts';
 import { withFold, repoSlots, repoColors, searchSessions, filedCounts, countMachines,
   selectionEffect, sessionDims, machineFilter, machineFromPath, writtenFolds, readFolds,
   arrangeSessions, openSummary, sortSessions } from './sessions-pure.js';

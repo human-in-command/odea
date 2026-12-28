@@ -3,9 +3,9 @@ const PREFIX = 'odea-racine';
 const PAGE = '/';
 // Offline fallback matching web/js/**/*.{js,ts} (enforced by tests/front/architecture.test.mjs).
 const MODULES = [
-  'activity/activity-pure.js',
-  'activity/activity-threads-pure.js',
-  'activity/activity.js',
+  'activity/activity-pure.ts',
+  'activity/activity-threads-pure.ts',
+  'activity/activity.ts',
   'admin/admin-commands-pure.js',
   'admin/admin-conduct-pure.js',
   'admin/admin-console-pure.js',

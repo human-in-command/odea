@@ -1,37 +1,19 @@
-// @ts-check
-
 import { tp } from '../i18n/i18n-pure.js';
-import { activityName, sessionBackgroundJob, sessionWorking } from './activity-pure.js';
+import { activityName, sessionBackgroundJob, sessionWorking } from './activity-pure.ts';
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').SessionActivityResponseJSON} ActivityResponse */
-/** @typedef {import('./activity-pure.js').ActivitySession} ActivitySession */
-/** @typedef {import('./activity-pure.js').ThreadItem} ThreadItem */
-/** @typedef {import('./activity-pure.js').ThreadParticipant} ThreadParticipant */
-/** @typedef {import('./activity-pure.js').TransitiveEntry} TransitiveEntry */
+import type { SessionActivityResponseJSON as ActivityResponse } from '../../../tests/front/types/api.generated.js';
+import type { ActivitySession, ThreadItem, ThreadParticipant, TransitiveEntry } from './activity-pure.ts';
 
-/**
- * Walks upward via explicit parent links only; never propagates sideways to peer threads.
- * @param {ThreadItem[] | null | undefined} threads
- * @param {Iterable<number> | null | undefined} busySessionIds
- * @param {Iterable<string>} [busyHandles]
- * @param {Map<number, string>} [sessionNames]
- * @returns {Map<number, TransitiveEntry>}
- */
-export function transitiveWorkingThreads(threads, busySessionIds, busyHandles = new Set(), sessionNames = new Map()) {
+/** Walks upward via explicit parent links only; never propagates sideways to peer threads. */
+export function transitiveWorkingThreads(threads: ThreadItem[] | null | undefined, busySessionIds: Iterable<number> | null | undefined, busyHandles: Iterable<string> = new Set(), sessionNames: Map<number, string> = new Map()): Map<number, TransitiveEntry> {
   const openThreads = (threads || []).filter((t) => t && t.state === 'open');
-  /** @type {Map<string, ThreadItem[]>} */
-  const threadsByAgent = new Map();
-  /** @type {Map<number, ThreadItem>} */
-  const threadById = new Map();
+  const threadsByAgent: Map<string, ThreadItem[]> = new Map();
+  const threadById: Map<number, ThreadItem> = new Map();
 
-  /** @param {ThreadParticipant | null | undefined} p */
-  const isHuman = (p) => !!p && p.agent_type === 'human';
-  /** @param {ThreadParticipant} p */
-  const agentKey = (p) => (p.session_id != null ? `s:${p.session_id}` : null);
-  /** @param {ThreadParticipant | null | undefined} p */
-  const isActiveAgent = (p) => p && !isHuman(p) && p.session_id != null && !p.departed_at && !p.ended_at && !p.session_ended_at;
-  /** @param {ThreadItem} t */
-  const parentOf = (t) => t.parent_thread_id ?? t.parent_id ?? t.refers_to ?? null;
+  const isHuman = (p: ThreadParticipant | null | undefined) => !!p && p.agent_type === 'human';
+  const agentKey = (p: ThreadParticipant) => (p.session_id != null ? `s:${p.session_id}` : null);
+  const isActiveAgent = (p: ThreadParticipant | null | undefined) => p && !isHuman(p) && p.session_id != null && !p.departed_at && !p.ended_at && !p.session_ended_at;
+  const parentOf = (t: ThreadItem) => t.parent_thread_id ?? t.parent_id ?? t.refers_to ?? null;
 
   for (const t of openThreads) {
     threadById.set(t.id, t);
@@ -45,14 +27,8 @@ export function transitiveWorkingThreads(threads, busySessionIds, busyHandles = 
     }
   }
 
-  /** @type {Map<number, TransitiveEntry>} */
-  const result = new Map();
-  /**
-   * @param {number} tid
-   * @param {boolean} direct
-   * @param {string | null} sourceName
-   */
-  const merge = (tid, direct, sourceName) => {
+  const result: Map<number, TransitiveEntry> = new Map();
+  const merge = (tid: number, direct: boolean, sourceName: string | null) => {
     const prev = result.get(tid);
     if (!prev) {
       result.set(tid, { direct, via: direct ? null : sourceName, agents: sourceName ? [sourceName] : [] });
@@ -66,15 +42,9 @@ export function transitiveWorkingThreads(threads, busySessionIds, busyHandles = 
       prev.agents.push(sourceName);
     }
   };
-  /**
-   * @param {ThreadItem} t
-   * @param {boolean} direct
-   * @param {string | null} sourceName
-   */
-  const markWithParents = (t, direct, sourceName) => {
+  const markWithParents = (t: ThreadItem, direct: boolean, sourceName: string | null) => {
     const seen = new Set();
-    /** @type {ThreadItem | null} */
-    let cur = t;
+    let cur: ThreadItem | null = t;
     let curDirect = direct;
     while (cur && !seen.has(cur.id)) {
       seen.add(cur.id);
@@ -86,8 +56,7 @@ export function transitiveWorkingThreads(threads, busySessionIds, busyHandles = 
   };
 
   const visitedAgents = new Set();
-  /** @type {{ key: string, direct: boolean, sourceName: string | null }[]} */
-  const queue = [];
+  const queue: { key: string, direct: boolean, sourceName: string | null }[] = [];
 
   for (const sid of (busySessionIds || [])) {
     const k = `s:${sid}`;
@@ -112,17 +81,12 @@ export function transitiveWorkingThreads(threads, busySessionIds, busyHandles = 
   return result;
 }
 
-/**
- * Returns null when working_threads is absent (legacy backend) for client fallback.
- * @param {ActivityResponse | null | undefined} data
- * @returns {Map<number, { direct: boolean, via: string | null, working_agents: string[] }> | null}
- */
-export function parseServerWorkingThreads(data) {
+/** Returns null when working_threads is absent (legacy backend) for client fallback. */
+export function parseServerWorkingThreads(data: ActivityResponse | null | undefined): Map<number, { direct: boolean, via: string | null, working_agents: string[] }> | null {
   if (!data || typeof data !== 'object' || !data.working_threads || typeof data.working_threads !== 'object') {
     return null;
   }
-  /** @type {Map<number, { direct: boolean, via: string | null, working_agents: string[] }>} */
-  const out = new Map();
+  const out: Map<number, { direct: boolean, via: string | null, working_agents: string[] }> = new Map();
   for (const [rawId, entry] of Object.entries(data.working_threads)) {
     const tid = Number(rawId);
     if (!Number.isInteger(tid) || tid <= 0 || !entry || !entry.has_working_agent) continue;
@@ -138,16 +102,11 @@ export function parseServerWorkingThreads(data) {
   return out;
 }
 
-/**
- * @param {ActivityResponse | null | undefined} data
- * @returns {Map<number, { background_job_agents: string[] }> | null}
- */
-export function parseServerBackgroundJobThreads(data) {
+export function parseServerBackgroundJobThreads(data: ActivityResponse | null | undefined): Map<number, { background_job_agents: string[] }> | null {
   if (!data || typeof data !== 'object' || !data.working_threads || typeof data.working_threads !== 'object') {
     return null;
   }
-  /** @type {Map<number, { background_job_agents: string[] }>} */
-  const out = new Map();
+  const out: Map<number, { background_job_agents: string[] }> = new Map();
   for (const [rawId, entry] of Object.entries(data.working_threads)) {
     const tid = Number(rawId);
     if (!Number.isInteger(tid) || tid <= 0 || !entry || !entry.has_background_job) continue;
@@ -159,11 +118,7 @@ export function parseServerBackgroundJobThreads(data) {
   return out;
 }
 
-/**
- * @param {{ background_job_agents?: string[] | null } | null | undefined} info
- * @returns {string}
- */
-export function backgroundJobLabel(info) {
+export function backgroundJobLabel(info: { background_job_agents?: string[] | null } | null | undefined): string {
   const raw = info ? info.background_job_agents : null;
   const agents = Array.isArray(raw)
     ? raw.filter((x) => typeof x === 'string' && x.trim())
@@ -172,11 +127,7 @@ export function backgroundJobLabel(info) {
   return tp('act.thread_bg_job');
 }
 
-/**
- * @param {Partial<Pick<ThreadItem, 'has_background_job' | 'background_job_agents'>> | null | undefined} thread
- * @returns {{ active: boolean, background_job_agents: string[], label: string }}
- */
-export function threadBackgroundJobInfo(thread) {
+export function threadBackgroundJobInfo(thread: Partial<Pick<ThreadItem, 'has_background_job' | 'background_job_agents'>> | null | undefined): { active: boolean, background_job_agents: string[], label: string } {
   if (!thread || !thread.has_background_job) {
     return { active: false, background_job_agents: [], label: '' };
   }
@@ -187,11 +138,7 @@ export function threadBackgroundJobInfo(thread) {
   return { ...info, label: backgroundJobLabel(info) };
 }
 
-/**
- * @param {{ direct?: boolean, via?: string | null, working_agents?: string[] } | null | undefined} info
- * @returns {string}
- */
-export function workingDiamondLabel(info) {
+export function workingDiamondLabel(info: { direct?: boolean, via?: string | null, working_agents?: string[] } | null | undefined): string {
   if (!info) return tp('act.thread_working');
   if (!info.direct && info.via) return tp('act.thread_working_via', { via: info.via });
   const agents = Array.isArray(info.working_agents)
@@ -202,11 +149,7 @@ export function workingDiamondLabel(info) {
   return tp('act.thread_working');
 }
 
-/**
- * @param {Partial<Pick<ThreadItem, 'has_working_agent' | 'working_via' | 'working_agents'>> | null | undefined} thread
- * @returns {{ active: boolean, direct: boolean, via: string | null, working_agents: string[], label: string }}
- */
-export function threadWorkingInfo(thread) {
+export function threadWorkingInfo(thread: Partial<Pick<ThreadItem, 'has_working_agent' | 'working_via' | 'working_agents'>> | null | undefined): { active: boolean, direct: boolean, via: string | null, working_agents: string[], label: string } {
   if (!thread || !thread.has_working_agent) {
     return { active: false, direct: false, via: null, working_agents: [], label: '' };
   }
@@ -221,19 +164,10 @@ export function threadWorkingInfo(thread) {
   return { ...info, label: workingDiamondLabel(info) };
 }
 
-/**
- * @param {ThreadItem[]} threads
- * @param {Map<number, ActivitySession>} parId
- * @returns {{ working: Map<number, TransitiveEntry>,
- *   backgroundJob: Map<number, { background_job_agents: string[] }> }}
- */
-export function transitiveBusyThreads(threads, parId) {
-  /** @type {Set<number>} */
-  const workingSids = new Set();
-  /** @type {Set<number>} */
-  const bgJobSids = new Set();
-  /** @type {Map<number, string>} */
-  const names = new Map();
+export function transitiveBusyThreads(threads: ThreadItem[], parId: Map<number, ActivitySession>): { working: Map<number, TransitiveEntry>, backgroundJob: Map<number, { background_job_agents: string[] }> } {
+  const workingSids: Set<number> = new Set();
+  const bgJobSids: Set<number> = new Set();
+  const names: Map<number, string> = new Map();
   for (const [id, s] of parId) {
     if (sessionWorking(s)) {
       workingSids.add(id);
@@ -247,8 +181,7 @@ export function transitiveBusyThreads(threads, parId) {
   // so unrelated sessions running the same tool never light up other threads.
   const working = transitiveWorkingThreads(threads, workingSids, new Set(), names);
   const rawBg = transitiveWorkingThreads(threads, bgJobSids, new Set(), names);
-  /** @type {Map<number, { background_job_agents: string[] }>} */
-  const backgroundJob = new Map();
+  const backgroundJob: Map<number, { background_job_agents: string[] }> = new Map();
   for (const [tid, entry] of rawBg) {
     backgroundJob.set(tid, { background_job_agents: entry.agents || (entry.via ? [entry.via] : []) });
   }

@@ -1,10 +1,10 @@
 
-import { activitySession } from '../activity/activity.js';
+import { activitySession } from '../activity/activity.ts';
 import { agentColor, paletteScene, repoSlot } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { sceneGraph } from './network-facts.js';
 import { h, sessionState } from '../core/core.js';
-import { sessionBackgroundJob, sessionWorking } from '../activity/activity-pure.js';
+import { sessionBackgroundJob, sessionWorking } from '../activity/activity-pure.ts';
 import { showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
 import { tracking } from './network-tracking.js';
 import { workingSynced } from './network-pure.js';

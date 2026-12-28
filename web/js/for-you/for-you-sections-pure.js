@@ -5,7 +5,7 @@ import { normalizePermissions, permissionLabel } from '../threads/gateway-pure.j
 import { contextAlerts } from '../sessions/sessions-pure.js';
 import { deckEntries, deckSignature, plainDecks } from './for-you-deck-pure.js';
 import { permissionSignature } from '../threads/permission-pure.js';
-import { threadWorkingInfo, threadBackgroundJobInfo } from '../activity/activity-threads-pure.js';
+import { threadWorkingInfo, threadBackgroundJobInfo } from '../activity/activity-threads-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiForYouPayloadJSON} Payload */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiForYouQuestionJSON} Question */

@@ -7,8 +7,8 @@
   },
   "french_properties": {
     "guest/guest.js": 4,
-    "js/activity/activity-pure.js": 2,
-    "js/activity/activity.js": 0,
+    "js/activity/activity-pure.ts": 2,
+    "js/activity/activity.ts": 0,
     "js/admin/admin-logins.js": 1,
     "js/admin/admin.js": 2,
     "js/app.js": 2,
@@ -261,5 +261,32 @@
     "js/wakeups/wakeups-ui-sections.js": 1
   },
   "import_cycle_edges": {},
+  "js_modules": {
+    ".": 2,
+    "admin": 8,
+    "attachments": 7,
+    "composer": 13,
+    "core": 32,
+    "decks": 42,
+    "documents": 23,
+    "events": 6,
+    "for-you": 40,
+    "i18n": 30,
+    "machines": 36,
+    "messages": 22,
+    "network": 159,
+    "participants": 25,
+    "people": 4,
+    "plans": 21,
+    "projects": 14,
+    "readers": 7,
+    "sessions": 21,
+    "shell": 11,
+    "subscriptions": 5,
+    "threads": 30,
+    "usage": 14,
+    "viewer": 9,
+    "wakeups": 5
+  },
   "max_function_lines": {}
 }

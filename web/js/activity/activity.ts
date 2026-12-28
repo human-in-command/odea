@@ -12,50 +12,40 @@ import { tp } from '../i18n/i18n-pure.js';
 import { unreadSentence } from '../core/unread-pure.js';
 import { duration, agentState, sessionActivityState, sessionWorking, sessionBackgroundJob,
   workingIds, indexItems, kTokens, STATE_LABEL, stateLine,
-  activityName, topSummary, carrierSession, stateText, topText, tokensTitle, tokensPerHour } from './activity-pure.js';
+  activityName, topSummary, carrierSession, stateText, topText, tokensTitle, tokensPerHour } from './activity-pure.ts';
 import { transitiveBusyThreads, parseServerWorkingThreads, parseServerBackgroundJobThreads,
-  workingDiamondLabel, backgroundJobLabel } from './activity-threads-pure.js';
+  workingDiamondLabel, backgroundJobLabel } from './activity-threads-pure.ts';
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').SessionActivityResponseJSON} ActivityResponse */
-/** @typedef {import('./activity-pure.js').ActivitySession} ActivitySession */
-/** @typedef {import('./activity-pure.js').ThreadItem} ThreadItem */
-/** @typedef {import('./activity-pure.js').ThreadParticipant} ThreadParticipant */
-/** @typedef {import('./activity-pure.js').KnownState} KnownState */
-/** @typedef {import('./activity-pure.js').TopSummary} TopSummary */
-/** @typedef {import('./activity-pure.js').StateLine} StateLine */
-/** @typedef {import('./activity-pure.js').TransitiveEntry} TransitiveEntry */
+import type { SessionActivityResponseJSON as ActivityResponse } from '../../../tests/front/types/api.generated.js';
+import type {
+  ActivitySession,
+  ThreadItem,
+  ThreadParticipant,
+  KnownState,
+  TopSummary,
+  StateLine,
+  TransitiveEntry,
+} from './activity-pure.ts';
 
-/** @typedef {{ state: KnownState, text: string, title: string }} ParticipantMark */
+type ParticipantMark = { state: KnownState, text: string, title: string };
 
-/** @typedef {HTMLElement & { __participants?: ThreadParticipant[] | null, __serverWorking?: boolean,
- *   __serverBgJob?: boolean, __bgJobLabel?: string, __workingLabel?: string, __arme?: boolean }} MarkedEl */
+type MarkedEl = HTMLElement & { __participants?: ThreadParticipant[] | null, __serverWorking?: boolean, __serverBgJob?: boolean, __bgJobLabel?: string, __workingLabel?: string, __arme?: boolean };
 
 const POLL_MS = 4000;
 
-/** @type {ReturnType<typeof registerPoll> | null} */
-let timer = null;
+let timer: ReturnType<typeof registerPoll> | null = null;
 let armedAction = false;
-/** @type {string | null} */
-let revLast = null;
-/** @type {ActivityResponse | null} */
-let last = null;
-/** @type {ReturnType<typeof indexItems>} */
-let index = { parId: new Map(), parHandle: new Map() };
-/** @type {ActivityResponse | null} */
-let lastTop = null;
-/** @type {Promise<ActivityResponse | null> | null} */
-let inProgress = null; // shared across Sessions and top bar
+let revLast: string | null = null;
+let last: ActivityResponse | null = null;
+let index: ReturnType<typeof indexItems> = { parId: new Map(), parHandle: new Map() };
+let lastTop: ActivityResponse | null = null;
+let inProgress: Promise<ActivityResponse | null> | null = null; // shared across Sessions and top bar
 // Server clock offset (ms) so durations do not depend on browser clock.
 let offset = 0;
 
-/** @returns {number} */
-function doNow() { return Date.now() + offset; }
+function doNow(): number { return Date.now() + offset; }
 
-/**
- * @param {import('../core/core-pure.js').ReadOptions} [opts]
- * @returns {Promise<ActivityResponse | null>}
- */
-export function readActivity(opts) {
+export function readActivity(opts?: import('../core/core-pure.js').ReadOptions): Promise<ActivityResponse | null> {
   if (inProgress) return inProgress;
   // Session/thread states are never filtered; only the top bar uses the context-filtered read.
   const filtering = isFiltering(currentContextFilter());
@@ -82,25 +72,14 @@ export function readActivity(opts) {
   return inProgress;
 }
 
-/**
- * @param {number} id
- * @returns {StateLine | null}
- */
-export function activityOf(id) {
+export function activityOf(id: number): StateLine | null {
   const s = index.parId.get(id);
   return s ? stateLine(s, doNow()) : null;
 }
 
-/**
- * @param {number} id
- * @returns {ActivitySession | null}
- */
-export function activitySession(id) { return index.parId.get(id) || null; }
+export function activitySession(id: number): ActivitySession | null { return index.parId.get(id) || null; }
 
-/**
- * @param {unknown} rev
- */
-export function followRevisionActivity(rev) {
+export function followRevisionActivity(rev: unknown) {
   if (typeof rev !== 'string') return;
   if (revLast === null) { revLast = rev; return; }
   if (rev !== revLast) {
@@ -109,12 +88,8 @@ export function followRevisionActivity(rev) {
   }
 }
 
-/**
- * @returns {Map<number, KnownState>}
- */
-export function knownStates() {
-  /** @type {Map<number, KnownState>} */
-  const m = new Map();
+export function knownStates(): Map<number, KnownState> {
+  const m: Map<number, KnownState> = new Map();
   for (const [id, s] of index.parId) {
     const e = sessionActivityState(s);
     if (e) m.set(id, e);
@@ -122,24 +97,11 @@ export function knownStates() {
   return m;
 }
 
-/**
- * @returns {Set<number> | null}
- */
-export function workingOnes() { return last ? workingIds(last) : null; }
+export function workingOnes(): Set<number> | null { return last ? workingIds(last) : null; }
 
-/**
- * @param {string} state
- * @returns {HTMLElement}
- */
-function point(state) { return h('i', { class: `act-p ${state}`, 'aria-hidden': 'true' }); }
+function point(state: string): HTMLElement { return h('i', { class: `act-p ${state}`, 'aria-hidden': 'true' }); }
 
-/**
- * @param {ActivitySession} s
- * @param {number} now
- * @param {string} state
- * @returns {HTMLElement}
- */
-function listLine(s, now, state) {
+function listLine(s: ActivitySession, now: number, state: string): HTMLElement {
   const l = stateLine(s, now);
   const what = [s.repo && s.repo !== 'aucun' ? s.repo : null, l ? l.detail : null,
     l && l.sinceS != null ? duration(l.sinceS) : null].filter(Boolean).join(' · ');
@@ -151,33 +113,20 @@ function listLine(s, now, state) {
     h('span', { class: 'act-l-k', title: tokensTitle(s), text: k == null ? '—' : k }));
 }
 
-/**
- * @param {string} title
- * @param {ActivitySession[]} sessions
- * @param {number} now
- * @param {string} state
- * @returns {HTMLElement | null}
- */
-function section(title, sessions, now, state) {
+function section(title: string, sessions: ActivitySession[], now: number, state: string): HTMLElement | null {
   if (!sessions.length) return null;
   return h('div', { class: 'act-sec' },
     h('div', { class: 'act-sec-t', text: `${title} · ${sessions.length}` }),
     h('ul', { class: 'act-ls' }, sessions.map((s) => listLine(s, now, state))));
 }
 
-/** @type {ReturnType<typeof bindDialog> | null} */
-let popCtrl = null;
+let popCtrl: ReturnType<typeof bindDialog> | null = null;
 
 function closePop() {
   if (popCtrl) popCtrl.close({ restoreFocus: false });
 }
 
-/**
- * @param {HTMLElement} pop
- * @param {TopSummary} r
- * @param {number} now
- */
-function fillPop(pop, r, now) {
+function fillPop(pop: HTMLElement, r: TopSummary, now: number) {
   const unreadNote = unreadSentence(lastTop?.unread);
   appendAll(clear(pop), [
     h('div', { class: 'act-pop-h' }, h('b', { text: tr('act.now_title') }),
@@ -198,8 +147,8 @@ function renderTop() {
   // .inconnue via web/css/header-widgets.css.
   wrap.hidden = false;
   wrap.classList.toggle('inconnue', !r.known);
-  const btn = /** @type {HTMLElement} */ ($('#activite-btn'));
-  const pop = /** @type {HTMLElement} */ ($('#activite-pop'));
+  const btn = ($('#activite-btn') as HTMLElement);
+  const pop = ($('#activite-pop') as HTMLElement);
   appendAll(clear(btn), [
     h('span', { class: 'act-n' + (r.working.length ? ' on' : '') }, point(r.working.length ? 'working' : 'idle'),
       h('b', { text: String(r.working.length) }), h('span', { class: 'act-n-t', text: ' ' + tr(r.working.length > 1 ? 'act.working_many' : 'act.working_one') })),
@@ -211,8 +160,8 @@ function renderTop() {
 }
 
 function armTop() {
-  const btn = /** @type {MarkedEl | null} */ ($('#activite-btn'));
-  const pop = /** @type {HTMLElement | null} */ ($('#activite-pop'));
+  const btn = ($('#activite-btn') as MarkedEl | null);
+  const pop = ($('#activite-pop') as HTMLElement | null);
   if (!btn || !pop || btn.__arme) return;
   btn.__arme = true;
   const popClamp = bindPopoverClamp(pop);
@@ -226,12 +175,7 @@ function armTop() {
   });
 }
 
-/**
- * @param {number | null} sessionId
- * @param {string | null} handle
- * @returns {{ state: KnownState, s: ActivitySession | null } | null}
- */
-function participantState(sessionId, handle) {
+function participantState(sessionId: number | null, handle: string | null): { state: KnownState, s: ActivitySession | null } | null {
   if (sessionId != null) {
     const s = index.parId.get(sessionId);
     const state = s ? sessionActivityState(s) : null;
@@ -242,23 +186,14 @@ function participantState(sessionId, handle) {
   return state ? { state, s: carrierSession(l) } : null;
 }
 
-/**
- * @param {string} state
- * @returns {string}
- */
-function i18nStateLabel(state) {
+function i18nStateLabel(state: string): string {
   if (state === 'working') return tr('act.working_one');
   if (state === 'waiting') return tr('act.waiting');
   if (state === 'idle') return tr('act.idle');
-  return /** @type {Record<string, string | undefined>} */ (STATE_LABEL)[state] || '';
+  return (STATE_LABEL as Record<string, string | undefined>)[state] || '';
 }
 
-/**
- * @param {number | null} sessionId
- * @param {string | null} handle
- * @returns {ParticipantMark | null}
- */
-function participantMark(sessionId, handle) {
+function participantMark(sessionId: number | null, handle: string | null): ParticipantMark | null {
   const e = participantState(sessionId, handle);
   if (!e) return null;
   const l = e.s ? stateLine(e.s, doNow()) : null;
@@ -267,22 +202,13 @@ function participantMark(sessionId, handle) {
   return { state: e.state, text, title };
 }
 
-/**
- * @param {number | null} sessionId
- * @param {string | null} handle
- * @returns {HTMLElement}
- */
-export function participantMarkEl(sessionId, handle) {
+export function participantMarkEl(sessionId: number | null, handle: string | null): HTMLElement {
   const el = h('span', { class: 'ppl-act' });
   setMark(el, participantMark(sessionId, handle));
   return el;
 }
 
-/**
- * @param {HTMLElement} el
- * @param {ParticipantMark | null} m
- */
-function setMark(el, m) {
+function setMark(el: HTMLElement, m: ParticipantMark | null) {
   const nextCls = 'ppl-act' + (m ? ` ${m.state}` : '');
   if (el.className !== nextCls) el.className = nextCls;
   if (el.hidden !== !m) el.hidden = !m;
@@ -295,37 +221,23 @@ function setMark(el, m) {
   }
 }
 
-/**
- * @param {number | null | undefined} sessionId
- * @returns {boolean}
- */
-export function working(sessionId) {
+export function working(sessionId: number | null | undefined): boolean {
   const s = sessionId != null ? index.parId.get(sessionId) : null;
   return !!s && sessionActivityState(s) === 'working';
 }
 
-/** @type {ThreadItem[]} */
-let knownThreads = [];
-/** @type {Map<number, TransitiveEntry>} */
-let transitiveMap = new Map();
-/** @type {Map<number, { background_job_agents: string[] }>} */
-let transitiveBgJobMap = new Map();
-/** @type {Map<number, { direct: boolean, via: string | null, working_agents: string[] }>} */
-let serverWorkingMap = new Map();
-/** @type {Map<number, { background_job_agents: string[] }>} */
-let serverBgJobMap = new Map();
+let knownThreads: ThreadItem[] = [];
+let transitiveMap: Map<number, TransitiveEntry> = new Map();
+let transitiveBgJobMap: Map<number, { background_job_agents: string[] }> = new Map();
+let serverWorkingMap: Map<number, { direct: boolean, via: string | null, working_agents: string[] }> = new Map();
+let serverBgJobMap: Map<number, { background_job_agents: string[] }> = new Map();
 let hasAuthoritativeServerWorking = false;
 
-/**
- * @param {ThreadItem[] | null | undefined} threads
- */
-export function setKnownThreads(threads) {
+export function setKnownThreads(threads: ThreadItem[] | null | undefined) {
   knownThreads = Array.isArray(threads) ? threads : [];
   if (!hasAuthoritativeServerWorking) {
-    /** @type {Map<number, { direct: boolean, via: string | null, working_agents: string[] }>} */
-    const nextWorking = new Map();
-    /** @type {Map<number, { background_job_agents: string[] }>} */
-    const nextBgJob = new Map();
+    const nextWorking: Map<number, { direct: boolean, via: string | null, working_agents: string[] }> = new Map();
+    const nextBgJob: Map<number, { background_job_agents: string[] }> = new Map();
     for (const t of knownThreads) {
       if (!t || t.id == null) continue;
       if (t.has_working_agent) {
@@ -350,10 +262,7 @@ function recomputeTransitive() {
   transitiveBgJobMap = busy.backgroundJob;
 }
 
-/**
- * @param {number | null | undefined} threadId
- */
-export function threadWorkingState(threadId) {
+export function threadWorkingState(threadId: number | null | undefined) {
   if (threadId == null) return null;
   if (hasAuthoritativeServerWorking) {
     return serverWorkingMap.get(threadId) || null;
@@ -361,11 +270,7 @@ export function threadWorkingState(threadId) {
   return serverWorkingMap.get(threadId) || transitiveMap.get(threadId) || null;
 }
 
-/**
- * @param {number | null | undefined} threadId
- * @returns {{ background_job_agents: string[] } | null}
- */
-export function threadBackgroundJobState(threadId) {
+export function threadBackgroundJobState(threadId: number | null | undefined): { background_job_agents: string[] } | null {
   if (threadId == null) return null;
   if (hasAuthoritativeServerWorking) {
     return serverBgJobMap.get(threadId) || null;
@@ -373,13 +278,7 @@ export function threadBackgroundJobState(threadId) {
   return serverBgJobMap.get(threadId) || transitiveBgJobMap.get(threadId) || null;
 }
 
-/**
- * @param {ThreadParticipant[] | null | undefined} participants
- * @param {number | null} [threadId]
- * @param {boolean} [serverHint]
- * @returns {boolean}
- */
-export function threadHasWorking(participants, threadId = null, serverHint = false) {
+export function threadHasWorking(participants: ThreadParticipant[] | null | undefined, threadId: number | null = null, serverHint: boolean = false): boolean {
   if (threadId != null) {
     if (hasAuthoritativeServerWorking) {
       if (serverWorkingMap.has(threadId)) return true;
@@ -397,13 +296,7 @@ export function threadHasWorking(participants, threadId = null, serverHint = fal
   });
 }
 
-/**
- * @param {ThreadParticipant[] | null | undefined} participants
- * @param {number | null} [threadId]
- * @param {boolean} [serverHint]
- * @returns {boolean}
- */
-export function threadHasBackgroundJob(participants, threadId = null, serverHint = false) {
+export function threadHasBackgroundJob(participants: ThreadParticipant[] | null | undefined, threadId: number | null = null, serverHint: boolean = false): boolean {
   if (threadId != null) {
     if (hasAuthoritativeServerWorking) {
       return serverBgJobMap.has(threadId);
@@ -419,13 +312,7 @@ export function threadHasBackgroundJob(participants, threadId = null, serverHint
   });
 }
 
-/**
- * @param {HTMLElement | null} bgEl
- * @param {boolean} isBgJob
- * @param {number | null} tid
- * @param {MarkedEl} owner
- */
-function setBgJobDots(bgEl, isBgJob, tid, owner) {
+function setBgJobDots(bgEl: HTMLElement | null, isBgJob: boolean, tid: number | null, owner: MarkedEl) {
   if (!bgEl) return;
   if (bgEl.hidden !== !isBgJob) bgEl.hidden = !isBgJob;
   if (isBgJob) {
@@ -441,37 +328,37 @@ function setBgJobDots(bgEl, isBgJob, tid, owner) {
 function markThread() {
   recomputeTransitive();
   $$('#thread-main .msg-av[data-s]').forEach((el) => {
-    const av = /** @type {HTMLElement} */ (el);
+    const av = (el as HTMLElement);
     av.classList.toggle('act-on', working(Number(av.dataset.s)));
   });
   $$('.thread-people .ppl.agent').forEach((el) => {
-    const chip = /** @type {HTMLElement} */ (el);
+    const chip = (el as HTMLElement);
     const m = participantMark(chip.dataset.s ? Number(chip.dataset.s) : null, chip.dataset.h ?? null);
-    const mark = /** @type {HTMLElement | null} */ ($('.ppl-act', chip));
+    const mark = ($('.ppl-act', chip) as HTMLElement | null);
     if (mark) setMark(mark, m);
     chip.classList.toggle('is-working', !!m && m.state === 'working');
   });
   $$('.thread-item').forEach((el) => {
-    const row = /** @type {MarkedEl} */ (el);
+    const row = (el as MarkedEl);
     const tid = row.dataset && row.dataset.id ? Number(row.dataset.id) : null;
     if (row.__participants || tid != null) {
       const isWorking = threadHasWorking(row.__participants, tid, !!row.__serverWorking);
       const isBgJob = !isWorking && threadHasBackgroundJob(row.__participants, tid, !!row.__serverBgJob);
       row.classList.toggle('is-working', isWorking);
       row.classList.toggle('is-bg-job', isBgJob);
-      const bgEl = /** @type {HTMLElement | null} */ ($('.th-bgjob', row));
+      const bgEl = ($('.th-bgjob', row) as HTMLElement | null);
       setBgJobDots(bgEl, isBgJob, tid, row);
     }
   });
   $$('.pt-thread[data-tid]').forEach((el) => {
-    const card = /** @type {MarkedEl} */ (el);
+    const card = (el as MarkedEl);
     const tid = Number(card.dataset.tid);
     if (!Number.isInteger(tid) || tid <= 0) return;
     const isWorking = threadHasWorking(null, tid, !!card.__serverWorking);
     const isBgJob = !isWorking && threadHasBackgroundJob(null, tid, !!card.__serverBgJob);
     card.classList.toggle('is-working', isWorking);
     card.classList.toggle('is-bg-job', isBgJob);
-    const dz = /** @type {HTMLElement | null} */ ($('.pt-work-dz', card));
+    const dz = ($('.pt-work-dz', card) as HTMLElement | null);
     if (dz) {
       dz.hidden = !isWorking;
       if (isWorking) {
@@ -481,14 +368,14 @@ function markThread() {
         dz.title = label;
       }
     }
-    const bgEl = /** @type {HTMLElement | null} */ ($('.pt-bgjob-dots', card));
+    const bgEl = ($('.pt-bgjob-dots', card) as HTMLElement | null);
     setBgJobDots(bgEl, isBgJob, tid, card);
   });
 }
 
 export function markGraph() {
   $$('.glabels .glabel[data-s]').forEach((el) => {
-    const label = /** @type {HTMLElement} */ (el);
+    const label = (el as HTMLElement);
     const s = index.parId.get(Number(label.dataset.s));
     const e = s ? sessionActivityState(s) : null;
     label.classList.toggle('act-working', e === 'working');
@@ -500,7 +387,7 @@ export function markGraph() {
 
 const activityGate = createRereadGate({
   run: async () => { await readActivity(); },
-  deferred: () => document.hidden || /** @type {HTMLElement} */ (appEl).hidden,
+  deferred: () => document.hidden || (appEl as HTMLElement).hidden,
 });
 
 export function startActivity() {
@@ -508,7 +395,7 @@ export function startActivity() {
   if (!armedAction) {
     armedAction = true;
     window.addEventListener('odea:change', (ev) => {
-      const d = ev && /** @type {CustomEvent} */ (ev).detail;
+      const d = ev && (ev as CustomEvent).detail;
       if (!d || (!d.sessions && !d.thread)) return;
       // The stream's signals are coalesced (agora#94); a user's action still rereads twice
       // (at once, then after the server settled).
@@ -526,7 +413,7 @@ export function startActivity() {
     respectHidden: true,
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden || /** @type {HTMLElement} */ (appEl).hidden) return;
+    if (document.hidden || (appEl as HTMLElement).hidden) return;
     activityGate.noteExternalRun();
     readActivity();
   });

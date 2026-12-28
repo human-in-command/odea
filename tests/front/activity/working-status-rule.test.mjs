@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as A from '../../../web/js/activity/activity-pure.js';
+import * as A from '../../../web/js/activity/activity-pure.ts';
 
 const NOW = Date.parse('2026-11-14T10:00:00Z');
 const ilYaS = (s) => new Date(NOW - s * 1000).toISOString();

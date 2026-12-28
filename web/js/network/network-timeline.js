@@ -9,7 +9,7 @@ import {
   replayByStroke, timelineSeries, tokensTitle, tokensBySlice, heatAt, liveHeat,
   recency, recencyAt, liveliness,
 } from './network-pure.js';
-import { kTokens } from '../activity/activity-pure.js';
+import { kTokens } from '../activity/activity-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewWindow} UiWindow */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread */
