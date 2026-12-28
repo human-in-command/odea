@@ -9,6 +9,7 @@ import { registerPoll, unregisterPoll } from './core/poll.js';
 import { viewNeedsFastBeat } from './core/poll-pure.js';
 import { startSse, stopSse } from './core/sse.js';
 import { createGuard, POLL_DELAY_MS, pollZone, resumeTargets, set } from './core/core-pure.js';
+import { setInstanceTimeZone } from './core/formats-pure.js';
 import { startUp } from './shell/startup-pure.js';
 import { canonicalPath, innerPath, isWindowFrame, pathFromHash, pathParts } from './core/paths-pure.js';
 import { isSameThreadPath } from './core/anchor-pure.js';
@@ -319,7 +320,7 @@ function showApp(user, ready) {
   void loadCatalog();
   listenProjectColor();
   if (user) applyRole(user);
-  else call('GET', '/api/v3/ui/session').then((s) => { applyRole(s.user); refreshBadge(); }, () => {});
+  else call('GET', '/api/v3/ui/session').then((s) => { if (s.timezone) setInstanceTimeZone(s.timezone); applyRole(s.user); refreshBadge(); }, () => {});
   verifyVersion();
   auth.lock.hidden = true;
   appEl.hidden = false;
@@ -372,7 +373,7 @@ function bootDone() {
 
 /**
  * @typedef {import('./shell/startup-pure.js').SessionAnswer & {user?: any, lang?: string,
- *   passkeys?: any, login_required?: boolean, setup_required?: boolean,
+ *   timezone?: string, passkeys?: any, login_required?: boolean, setup_required?: boolean,
  *   code_defined?: boolean, locked_for_s?: number}} StartAnswer
  */
 
@@ -395,6 +396,7 @@ async function start() {
   // Keep #boot until people.js mounts for invitations so the page does not flash blank.
   if (invitationData === null) bootDone();
   if (s.lang) setLanguageServer(s.lang);
+  if (s.timezone) setInstanceTimeZone(s.timezone);
   auth.showPasskey(s.passkeys);
   if (!s.authenticated) auth.showLogin(s.login_required);
   if (invitationData !== null) {

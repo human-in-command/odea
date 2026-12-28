@@ -27,6 +27,7 @@ type SessionResponse struct {
 	LoginRequired bool         `json:"login_required"`
 	Passkeys      bool         `json:"passkeys"`
 	SetupRequired bool         `json:"setup_required"`
+	Timezone      string       `json:"timezone,omitempty"`
 	User          *SessionUser `json:"user"`
 }
 
@@ -49,6 +50,7 @@ func (h *Handler) handleUISession(w http.ResponseWriter, r *http.Request) {
 			LoginRequired: false,
 			LockedForS:    0,
 			Passkeys:      false,
+			Timezone:      domain.LocationOrUTC(h.deps.Location).String(),
 			User:          nil,
 		})
 		return
@@ -90,6 +92,7 @@ func (h *Handler) handleUISession(w http.ResponseWriter, r *http.Request) {
 		LoginRequired: st.LoginRequired,
 		LockedForS:    lockedForS,
 		Passkeys:      hasPasskeys,
+		Timezone:      domain.LocationOrUTC(h.deps.Location).String(),
 		User:          userPayload,
 	})
 }

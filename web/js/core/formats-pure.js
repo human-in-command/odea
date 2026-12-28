@@ -17,7 +17,28 @@
 
 import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.js';
 
-const PARIS_TZ = 'Europe/Paris';
+const DEFAULT_TZ = 'Europe/Paris';
+let instanceTimeZone = DEFAULT_TZ;
+
+/** @returns {string} */
+export function getInstanceTimeZone() {
+  return instanceTimeZone;
+}
+
+/** @param {string|null|undefined} tz */
+export function setInstanceTimeZone(tz) {
+  const candidate = typeof tz === 'string' ? tz.trim() : '';
+  if (!candidate) {
+    instanceTimeZone = DEFAULT_TZ;
+    return;
+  }
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: candidate });
+    instanceTimeZone = candidate;
+  } catch (e) {
+    instanceTimeZone = DEFAULT_TZ;
+  }
+}
 
 /** @param {string|null|undefined} [languageCode] @returns {string} */
 function resolvedLanguage(languageCode) {
@@ -38,10 +59,10 @@ const CACHE_NF = new Map();
 /** @param {string} key @param {Intl.DateTimeFormatOptions} opts @param {string|null|undefined} languageCode @returns {Intl.DateTimeFormat} */
 function dt(key, opts, languageCode) {
   const loc = languageLocale(languageCode);
-  const k = `${loc}|${key}`;
+  const k = `${instanceTimeZone}|${loc}|${key}`;
   let f = CACHE_DT.get(k);
   if (!f) {
-    f = new Intl.DateTimeFormat(loc, { timeZone: PARIS_TZ, ...opts });
+    f = new Intl.DateTimeFormat(loc, { timeZone: instanceTimeZone, ...opts });
     CACHE_DT.set(k, f);
   }
   return f;
@@ -59,26 +80,47 @@ function nf(maxFrac, languageCode) {
   return f;
 }
 
-const FMT_DAY_KEY = new Intl.DateTimeFormat('fr-CA', {
-  timeZone: PARIS_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
-});
+/** @type {Map<string, Intl.DateTimeFormat>} */
+const CACHE_DAY_KEY = new Map();
+/** @type {Map<string, Intl.DateTimeFormat>} */
+const CACHE_PARTS = new Map();
 
-const FMT_PARTS = new Intl.DateTimeFormat('en-GB', {
-  timeZone: PARIS_TZ, hourCycle: 'h23',
-  year: 'numeric', month: '2-digit', day: '2-digit',
-  hour: '2-digit', minute: '2-digit', second: '2-digit',
-});
+/** @returns {Intl.DateTimeFormat} */
+function fmtDayKey() {
+  let f = CACHE_DAY_KEY.get(instanceTimeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('fr-CA', {
+      timeZone: instanceTimeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    });
+    CACHE_DAY_KEY.set(instanceTimeZone, f);
+  }
+  return f;
+}
+
+/** @returns {Intl.DateTimeFormat} */
+function fmtParts() {
+  let f = CACHE_PARTS.get(instanceTimeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-GB', {
+      timeZone: instanceTimeZone, hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+    CACHE_PARTS.set(instanceTimeZone, f);
+  }
+  return f;
+}
 
 /** @param {Date} d @returns {string} */
 export function parisDayKey(d) {
-  return FMT_DAY_KEY.format(d);
+  return fmtDayKey().format(d);
 }
 
 /** @param {Date} d @returns {ParisParts} */
 export function parisParts(d) {
   /** @type {Record<string, string>} */
   const parts = {};
-  for (const p of FMT_PARTS.formatToParts(d)) parts[p.type] = p.value;
+  for (const p of fmtParts().formatToParts(d)) parts[p.type] = p.value;
   return parts;
 }
 

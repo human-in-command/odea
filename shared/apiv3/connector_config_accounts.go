@@ -171,6 +171,7 @@ type ConnectorConfigResponse struct {
 	Installations  []Installation         `json:"installations"`
 	PublicationKey string                 `json:"publication_key"`
 	ServedVersion  string                 `json:"served_version"`
+	Timezone       string                 `json:"timezone,omitempty"`
 	Confirmed      bool                   `json:"confirmed"`
 }
 

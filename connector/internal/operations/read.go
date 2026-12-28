@@ -186,7 +186,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	if t.CreatedBy != nil {
 		createdBy = formatAgentIdentity(t.CreatedBy)
 	}
-	head += ", opened by " + createdBy + " on " + HM(t.CreatedAt)
+	head += ", opened by " + createdBy + " on " + g.hourMinute(t.CreatedAt)
 	if t.Mandate.Holder != nil && identityNonEmpty(t.Mandate.Holder) {
 		head += " ; mandate: " + formatAgentIdentity(t.Mandate.Holder) + " (" + string(t.Mandate.Mode) + ")"
 	}
@@ -255,7 +255,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 				exp = msgRawString(rawInvites[i], "expire_le")
 			}
 			if exp != "" {
-				l = append(l, who+" (until "+HM(exp)+")")
+				l = append(l, who+" (until "+g.hourMinute(exp)+")")
 			} else {
 				l = append(l, who)
 			}
@@ -270,7 +270,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 		start := max(0, len(t.Decisions)-3)
 		var l []string
 		for _, d := range t.Decisions[start:] {
-			l = append(l, HM(d.CreatedAt)+" "+OneLine(d.Text, 100))
+			l = append(l, g.hourMinute(d.CreatedAt)+" "+OneLine(d.Text, 100))
 		}
 		lines = append(lines, "Decisions ("+strconv.FormatInt(total, 10)+", latest): "+strings.Join(l, " · "))
 	}
@@ -313,7 +313,7 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 			forMe = msgRawObjectFieldBool(rawItems[i], "for", "for_me")
 			reqText = msgRawObjectFieldString(rawItems[i], "request", "text")
 		}
-		lines = append(lines, MessageWithLegacy(m, forMe, reqText))
+		lines = append(lines, MessageWithLegacy(m, forMe, reqText, g.tzLocation()))
 	}
 	if len(r.Items) == 0 {
 		note := msgRawString(rawBytesOf(raw), "note")

@@ -116,10 +116,30 @@ type ZCode struct {
 	// onPlan: immediately reports a 429 / exhausted plan to the server.
 	onPlan func(provider, window string, resumed time.Time, detail string)
 
+	location func() *time.Location
+
 	// the vault read for the login state ("": the default one; tests replace it) and the
 	// login in progress (one at a time).
 	vault string
 	guard loginpilot.Guard
+}
+
+func (z *ZCode) WireTimeZone(loc func() *time.Location) {
+	z.lmu.Lock()
+	z.location = loc
+	z.lmu.Unlock()
+}
+
+func (z *ZCode) tzLocation() *time.Location {
+	z.lmu.Lock()
+	fn := z.location
+	z.lmu.Unlock()
+	if fn != nil {
+		if loc := fn(); loc != nil {
+			return loc
+		}
+	}
+	return parisZone
 }
 
 // New: `OutilZCode(machine, conf)`. `journal`: injected (nil: silent).

@@ -243,7 +243,7 @@ func (g *Operations) requests(a A, _ *string) (Output, error) {
 			summaryOrContent = d.Content
 		}
 		lines = append(lines, "#"+strconv.FormatInt(d.ID, 10)+" "+threadLabel+" · from "+formatMessageAuthor(d.Author)+" "+
-			HM(d.CreatedAt)+" · "+e+" — "+OneLine(summaryOrContent, 100))
+			g.hourMinute(d.CreatedAt)+" · "+e+" — "+OneLine(summaryOrContent, 100))
 	}
 	if rest := int64(r.Total) - int64(len(r.Items)); rest > 0 {
 		lines = append(lines, fmt.Sprintf("+%d more", rest))
@@ -280,7 +280,7 @@ func (g *Operations) requested(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	lines := []string{"request #" + strconv.FormatInt(d.ID, 10) + " · thread " + strconv.FormatInt(d.Thread.ID, 10) + " \"" + OneLine(d.Thread.Subject, 60) + "\" " +
-		"· from " + Who(d.Author) + " " + HM(d.CreatedAt),
+		"· from " + Who(d.Author) + " " + g.hourMinute(d.CreatedAt),
 		d.Content}
 	lines = append(lines, CardOptions(d.Options, d.Recommended, d.Confidences, d.Stakes)...)
 	for _, l := range SplitLines(d.Request.Text) {
@@ -295,11 +295,11 @@ func (g *Operations) requested(a A, _ *string) (Output, error) {
 		}
 		body += rep.Body
 		answerText := strings.Join(strings.FieldsFunc(body, pySpace), " ")
-		lines = append(lines, "answer from "+Who(rep.AnsweredBy)+" "+HM(rep.AnsweredAt)+": "+answerText)
+		lines = append(lines, "answer from "+Who(rep.AnsweredBy)+" "+g.hourMinute(rep.AnsweredAt)+": "+answerText)
 	}
 	if d.Removal != nil {
 		ret := d.Removal
-		lines = append(lines, "withdrawn "+HM(ret.RemovedAt)+": "+OneLine(ret.Reason, 120))
+		lines = append(lines, "withdrawn "+g.hourMinute(ret.RemovedAt)+": "+OneLine(ret.Reason, 120))
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
 }

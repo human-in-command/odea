@@ -421,6 +421,7 @@ type rawConnectorConfigResponse struct {
 	TrustedRoots   json.RawMessage `json:"trusted_roots"`
 	GlobalMCPs     json.RawMessage `json:"global_mcps"`
 	PublicationKey json.RawMessage `json:"publication_key"`
+	Timezone       json.RawMessage `json:"timezone"`
 }
 
 func decodeConnectorConfig(raw []byte, cfg any) (choices Choices, name string, version configVersion, pubKey string) {
@@ -483,21 +484,25 @@ func (c *Connector) ApplyConfig(cfg any) bool {
 	switch v := cfg.(type) {
 	case *apiv3.ConnectorConfigResponse:
 		if v == nil {
+			c.setTimezone("")
 			return c.applyConfigValues(choicesFromConfigResponse(apiv3.ConnectorConfigResponse{}), "", configVersion{})
 		}
 		var ver configVersion
 		if v.Version != "" {
 			ver = configVersionFromString(v.Version)
 		}
+		c.setTimezone(v.Timezone)
 		return c.applyConfigValues(choicesFromConfigResponse(*v), v.Machine, ver)
 	case apiv3.ConnectorConfigResponse:
 		var ver configVersion
 		if v.Version != "" {
 			ver = configVersionFromString(v.Version)
 		}
+		c.setTimezone(v.Timezone)
 		return c.applyConfigValues(choicesFromConfigResponse(v), v.Machine, ver)
 	}
 	choices, name, version, _ := decodeConnectorConfig(nil, cfg)
+	c.setTimezone(decodeConnectorTimezone(nil, cfg))
 	return c.applyConfigValues(choices, name, version)
 }
 
@@ -513,6 +518,7 @@ func (c *Connector) ReadConfig() (bool, error) {
 		raw, cfg = nil, nil
 	}
 	choices, name, version, pubKey := decodeConnectorConfig(raw, cfg)
+	c.setTimezone(decodeConnectorTimezone(raw, cfg))
 	change := c.applyConfigValues(choices, name, version)
 	if c.ConfigFile != "" && strings.TrimSpace(pubKey) != "" {
 		if pinnedOne, err := update.PinPublicationKey(c.ConfigFile, pubKey); err != nil {

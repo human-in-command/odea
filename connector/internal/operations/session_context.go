@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"odea/shared/apiv3"
 )
@@ -23,7 +24,8 @@ func (g *Operations) context(_ A, _ *string) (Output, error) {
 	rawPct, hasRawPct := rawFloatField(rawBytesOf(raw), "metrics", "percent")
 	rawUsage, _ := rawObjectField(rawBytesOf(raw), "usage")
 	lines := []string{metricLineWithPercent(r.Metrics, r.Effort, hasEffort, rawPct, hasRawPct)}
-	for _, l := range []string{tokensLineWithRaw(r.Usage, rawUsage), quotaLine(r.Quota)} {
+	loc := g.tzLocation()
+	for _, l := range []string{tokensLineWithRaw(r.Usage, rawUsage, loc), quotaLine(r.Quota, loc)} {
 		if l != "" {
 			lines = append(lines, l)
 		}
@@ -110,11 +112,11 @@ func formatPercentFloat(v float64) string {
 }
 
 // tokensLine: the session's tokens since its start.
-func tokensLine(c *apiv3.SessionUsageSummary) string {
-	return tokensLineWithRaw(c, nil)
+func tokensLine(c *apiv3.SessionUsageSummary, loc *time.Location) string {
+	return tokensLineWithRaw(c, nil, loc)
 }
 
-func tokensLineWithRaw(c *apiv3.SessionUsageSummary, rawUsage json.RawMessage) string {
+func tokensLineWithRaw(c *apiv3.SessionUsageSummary, rawUsage json.RawMessage, loc *time.Location) string {
 	if c == nil {
 		return ""
 	}
@@ -145,11 +147,11 @@ func tokensLineWithRaw(c *apiv3.SessionUsageSummary, rawUsage json.RawMessage) s
 	if len(bits) == 0 {
 		return ""
 	}
-	return "tokens since the start: " + strings.Join(bits, " · ") + " (read at " + HM(derefStr(c.At)) + ")"
+	return "tokens since the start: " + strings.Join(bits, " · ") + " (read at " + HM(derefStr(c.At), loc) + ")"
 }
 
 // quotaLine: the windows of the account that serves the session.
-func quotaLine(q *apiv3.SessionQuotaSummary) string {
+func quotaLine(q *apiv3.SessionQuotaSummary, loc *time.Location) string {
 	if q == nil {
 		return ""
 	}
@@ -165,7 +167,7 @@ func quotaLine(q *apiv3.SessionQuotaSummary) string {
 			b += fmt.Sprintf("%.0f%%", *o.Utilization)
 		}
 		if resets := derefStr(o.ResetsAt); resets != "" {
-			b += " (reset " + HM(resets) + ")"
+			b += " (reset " + HM(resets, loc) + ")"
 		}
 		bits = append(bits, b)
 	}

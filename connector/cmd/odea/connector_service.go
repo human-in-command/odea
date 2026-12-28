@@ -162,6 +162,7 @@ func newOperationsService(c *connector.Connector, g *grammar.Grammar, ch state.P
 		BlockVersionsFile: filepath.Join(ch.State, "doc_versions.json"),
 		Catalog:           c.Catalog,
 		Protection:        c.SessionProtection,
+		Location:          c.Location,
 		Machine:           c.Machine, Tools: c.Tools, Grammar: g, Journal: log, ToolState: c.ToolState,
 		BinaryVersion: version.Version, // read by the takeover
 		// `odea file` / `odea attachment` (300 s: 100 MB at most).
@@ -193,6 +194,9 @@ func wireToolsToConnector(c *connector.Connector, welcome *delivery.Welcome) {
 		}
 		if j, ok := o.(contract.RepositoryApproval); ok {
 			j.WireApproval(c.ApprovedForLaunch)
+		}
+		if tz, ok := o.(interface{ WireTimeZone(func() *time.Location) }); ok {
+			tz.WireTimeZone(c.Location)
 		}
 	}
 	// The sessions no hook declares (cursor-agent -p) are declared by the

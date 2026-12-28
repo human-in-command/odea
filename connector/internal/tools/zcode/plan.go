@@ -129,12 +129,13 @@ func (z *ZCode) observePlan(output string) bool {
 	cb := z.onPlan
 	z.lmu.Unlock()
 	if !already {
-		when := resumed.In(parisZone)
+		loc := z.tzLocation()
+		when := resumed.In(loc)
 		text := when.Format("15:04")
-		if when.Format("2006-01-02") != now.In(parisZone).Format("2006-01-02") {
+		if when.Format("2006-01-02") != now.In(loc).Format("2006-01-02") {
 			text = when.Format("02/01 15:04")
 		}
-		z.journal("GLM plan exhausted, resuming at %s (Paris)", text)
+		z.journal("GLM plan exhausted, resuming at %s (%s)", text, loc.String())
 		if cb != nil {
 			fen := "5h"
 			if strings.Contains(output, "1310") {
@@ -187,6 +188,7 @@ func (z *ZCode) loadPlan() {
 	z.lmu.Lock()
 	z.planUntil = e.Until
 	z.lmu.Unlock()
-	z.journal("GLM plan exhausted (paused before restart), resuming at %s (Paris)",
-		e.Until.In(parisZone).Format("02/01 15:04"))
+	loc := z.tzLocation()
+	z.journal("GLM plan exhausted (paused before restart), resuming at %s (%s)",
+		e.Until.In(loc).Format("02/01 15:04"), loc.String())
 }
