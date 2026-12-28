@@ -3,7 +3,7 @@ import { $, h } from '../core/core.ts';
 import { drawnHumanThreadCount, drawnSessionThreadCount, drawnThreadCounts } from './network-pure.js';
 import { graph } from './network-graph.js';
 import { replayCut } from './network-timeline.js';
-import { tn } from '../i18n/i18n-pure.js';
+import { tn } from '../i18n/i18n-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread */

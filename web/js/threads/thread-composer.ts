@@ -4,8 +4,8 @@ import { attachmentsZone, wireRepo } from '../attachments/attachments.js';
 import { pendingAttachments, readableSize, SIZE_MAX } from '../attachments/attachments-pure.js';
 import { forAgents, forPicker, forTargets, forValue, lengthWarning, loadPresets,
   presetsBus, zoneEmojis } from '../composer/composer.js';
-import { t as tr } from '../i18n/i18n.js';
-import { noticeText, tp } from '../i18n/i18n-pure.js';
+import { t as tr } from '../i18n/i18n.ts';
+import { noticeText, tp } from '../i18n/i18n-pure.ts';
 import { presetsPanel } from '../composer/presets-ui.js';
 import { resolveReplyTarget, withQuote } from '../composer/quote-pure.js';
 import { zoneSecret } from '../messages/secret.ts';

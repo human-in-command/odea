@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { prevails } from '../plans/plan-metering.ts';
 import { quotaLevelTier, worstLevel } from '../plans/account-quota-pure.ts';
 import type { QuotaWindow } from '../../../tests/front/types/api.js';

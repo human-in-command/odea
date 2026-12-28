@@ -3,7 +3,7 @@ import { ago, h, HUMAN_TYPE, tag, THREAD_STATE } from '../core/core.ts';
 import { accessLabel, accessTooltip } from './access-pure.ts';
 import { currentSpaces } from '../core/context-filter.ts';
 import { spaceBadgeView, spacesCatalogSig } from '../core/context-filter-pure.ts';
-import { t as tr } from '../i18n/i18n.js';
+import { t as tr } from '../i18n/i18n.ts';
 
 export type ThreadTeamAliases = {team_id?: number|null, team_name?: string|null, organization_name?: string|null};
 export type ThreadDetail = import('../../../tests/front/types/api.generated.js').MessagingThreadDetailResponse & ThreadTeamAliases;

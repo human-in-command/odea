@@ -6,7 +6,7 @@ import { mergeCandidates, mergeSummary, reasonCounter, refusalLabel,
   withdrawalCause, withdrawalSummary } from '../machines/machines-pure.ts';
 import { UNREAD_LABELS, unreadAt, unreadParts } from '../machines/machines-view-pure.ts';
 import { enrollmentReminder } from '../for-you/for-you-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { consoleMachine, mergeNames } from '../machines/machines-withdraw-pure.ts';
 
 export { loadLogins } from './admin-logins.ts';

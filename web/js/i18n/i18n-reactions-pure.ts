@@ -1,5 +1,3 @@
-// @ts-check
-
 export const TEXTS = {
   fr: {
     'rx.cat_rire': 'Rire, Bisous & Joie',

@@ -1,7 +1,7 @@
 
 import { authorName } from '../messages/messages.ts';
 import { localStorage, pageDrafts } from './decks-page-drafts.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { isSection, isLiveSection, isUntitledDiagram, headerTitle, readingTitle, cardTitle } from './decks-pure.ts';
 import { diagramName } from './decks-table-pure.ts';
 import { h } from '../core/core.ts';

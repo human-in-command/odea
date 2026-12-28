@@ -14,7 +14,7 @@ import {
   ribbonTierLabel,
   shortCause,
 } from '../../../web/js/plans/plan-metering.ts';
-import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 function installFakeDom(fetchHandler) {
   const saved = {

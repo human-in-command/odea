@@ -1,7 +1,7 @@
 
 import { $$, clear, h } from '../core/core.ts';
 import { wireMarkdown } from '../attachments/attachments.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { createRefsStore, mergeRefs } from '../core/refs-pure.ts';
 import { createSummaryFlipStore } from './summary-flip-pure.ts';
 import { MERMAID_TOKENS, mermaidVariables } from '../shell/theme-pure.js';

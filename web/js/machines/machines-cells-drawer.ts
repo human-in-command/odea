@@ -10,7 +10,7 @@ import { connectableTools } from '../core/tools.ts';
 import { doOpenMenu } from '../sessions/session-actions.ts';
 import { machineLentSummaryLine } from '../core/layouts.ts';
 import type { MenuItemSpec } from '../core/menu-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { mergeCandidates } from './machines-pure.ts';
 import { machineSessionsPath } from '../sessions/sessions-pure.ts';
 import { filterItems, filterVisible, unreadAt } from './machines-view-pure.ts';

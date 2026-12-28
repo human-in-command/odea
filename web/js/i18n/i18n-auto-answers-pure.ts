@@ -1,5 +1,3 @@
-// @ts-check
-
 export const TEXTS = {
   fr: {
     'aa.thr_never': 'Jamais',

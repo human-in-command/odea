@@ -1,10 +1,10 @@
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import {
   $, sessionAddress, ageS, ago, agoView, appendAll, clear, SESSION_STATE, sessionState,
   fmtHM, h, lifeAgeS, now, doSessionName, parse, textPresence,
 } from '../core/core.ts';
-import { t as tr } from '../i18n/i18n.js';
+import { t as tr } from '../i18n/i18n.ts';
 import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import { networkWakeupPictogram } from '../wakeups/wakeups-display.ts';
 import { dateOrTime } from '../wakeups/wakeups-display-pure.ts';

@@ -9,7 +9,7 @@ import {
   partitionProviderQuotas,
   windowLengthRank,
 } from '../../../web/js/plans/plan-metering.ts';
-import { DICT, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.js';
+import { DICT, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.ts';
 
 function installFakeDom(fetchHandler) {
   const saved = {

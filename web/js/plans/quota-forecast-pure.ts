@@ -22,7 +22,7 @@ export type ForecastEntry = {
 
 export type ForecastData = {quotas?: ForecastEntry[]};
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { formatDateTime, formatDayMonth, formatDecimal, formatHourMinute, formatPercent, formatShortDayTime,
   instanceDayKey } from '../core/formats-pure.ts';
 import { BUCKETS_WEEK, normalizeScope } from './plan-metering.ts';

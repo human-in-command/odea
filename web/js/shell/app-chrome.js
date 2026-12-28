@@ -1,8 +1,8 @@
 
 import { $, $$, clear, h } from '../core/core.ts';
 import { displayGroup } from '../attachments/attachments.js';
-import { applyLanguageDom, languageGroup } from '../i18n/i18n.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { applyLanguageDom, languageGroup } from '../i18n/i18n.ts';
+import { tp } from '../i18n/i18n-pure.ts';
 import { bindMenu } from '../core/menu.ts';
 import { bindPopoverClamp } from './popover-clamp.js';
 import { SCREENS, moreViewIds } from './screens-pure.js';

@@ -1,5 +1,3 @@
-// @ts-check
-
 export const TEXTS = {
   fr: {
     'people.org_aria': 'Organisation',

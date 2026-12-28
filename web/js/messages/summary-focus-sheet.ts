@@ -2,7 +2,7 @@
 
 import { h, sessionStyle } from '../core/core.ts';
 import { openDialog } from '../core/dialog.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { excerpt, passageOf } from '../composer/quote-pure.js';
 
 export type DialogHandle = ReturnType<typeof openDialog>;

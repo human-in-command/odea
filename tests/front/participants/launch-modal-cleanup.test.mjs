@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { compactLaunchAccountSummary, launchAccountChip } from '../../../web/js/participants/model-selection-pure.ts';
-import { DICT, tp } from '../../../web/js/i18n/i18n-pure.js';
+import { DICT, tp } from '../../../web/js/i18n/i18n-pure.ts';
 
 const NOW = Date.parse('2026-11-23T21:00:00Z');
 

@@ -176,7 +176,7 @@ test('filterVisible: from 8, and it does not vanish under the user\'s hands', ()
 
 
 test('a list filter is poll-free: busy() ignores it, the Machines view bounds its own wait', async () => {
-  const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
+  const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
   setAppLanguage('en');
 
   class FakeNode {
@@ -340,7 +340,7 @@ test('repository root matching stays case-sensitive on Linux', () => {
 const B = await import(STATIC + 'js/machines/machines-board-pure.ts');
 const S = await import(STATIC + 'js/machines/machines-sheet-pure.ts');
 const L = await import(STATIC + 'js/machines/machines-list-pure.ts');
-const { tp } = await import(STATIC + 'js/i18n/i18n-pure.js');
+const { tp } = await import(STATIC + 'js/i18n/i18n-pure.ts');
 
 test('every unread part reaches a place of the screen, with words for it', () => {
   const parts = ['machine_choices', 'ignored_repositories', 'project_index', 'account_choices', 'quotas', 'account_aliases',

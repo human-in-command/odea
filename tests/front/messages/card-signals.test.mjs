@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CARD_STAKES, optionConfidenceText, stakesKey } from '../../../web/js/messages/card-signals-pure.ts';
-import { TEXTS } from '../../../web/js/i18n/i18n-messages-pure.js';
+import { TEXTS } from '../../../web/js/i18n/i18n-messages-pure.ts';
 
 test('each option reads its own confidence, in option order, in the language asked', () => {
   const confidences = [62, 25, 3];

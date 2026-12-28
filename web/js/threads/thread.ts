@@ -6,7 +6,7 @@ import { createRaceTokens } from '../core/core-pure.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
 import { applyThreadValues, concerns } from '../core/session-values-pure.ts';
 import { anchorFromHash, oldestThreadMessageId, sameThreadAnchorAction } from '../core/anchor-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { clearMsgsById, loadMessages, msgsById, recordParticipation, renderMermaid } from '../messages/messages.ts';
 import { atBottom, newOnesLabel } from './one-to-one-thread-pure.ts';
 import { peopleCard, readListening, updateParticipantGauge } from '../participants/participants.ts';

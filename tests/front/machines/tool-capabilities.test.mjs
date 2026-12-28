@@ -195,7 +195,7 @@ test('reconcileCapFilters preserves valid selections across refreshes and resets
 });
 
 test('toolSheet and toolComparison render zero SVGs, poll-free search, and What-it-does before Limits', async () => {
-  const { setAppLanguage, tp } = await import(STATIC + 'js/i18n/i18n-pure.js');
+  const { setAppLanguage, tp } = await import(STATIC + 'js/i18n/i18n-pure.ts');
   setAppLanguage('en');
 
   const walk = (node, pred, out = []) => {

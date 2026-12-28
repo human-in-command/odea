@@ -5,7 +5,7 @@ import type { SessionLine } from './session-row-pure.ts';
 import { $, api, clear, h, doSessionName, all } from '../core/core.ts';
 import { formatApiError } from '../core/core-pure.ts';
 import { unfilteredPath } from '../core/context-filter-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { toTerminate, endEffect, endText } from './session-actions-pure.ts';
 
 export type ActionSession = SessionLine & {

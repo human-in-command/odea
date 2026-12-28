@@ -14,7 +14,7 @@ export type SubmitApi = {
   append: () => Promise<void>;
 };
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { formatApiError } from '../core/core-pure.ts';
 import { api, clear, errorBox, h } from '../core/core.ts';
 import { approvalRequested } from '../machines/machines-pure.ts';

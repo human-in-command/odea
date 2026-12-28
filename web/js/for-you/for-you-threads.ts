@@ -9,13 +9,13 @@ import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, newP
   foldedSection } from '../threads/thread-cards.ts';
 import { classifyThreads, brandOf } from '../threads/thread-sections-pure.ts';
 import { openNewThread } from '../participants/participants.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { compareKeys, threadSignature, readableExcerpt, forYouThreadWorking,
   forYouThreadBackgroundJob, forYouThreadTakesPart } from './for-you-pure.ts';
 import { threadHasWorking, threadWorkingState, threadHasBackgroundJob, threadBackgroundJobState } from '../activity/activity.ts';
 import { workingDiamondLabel, backgroundJobLabel } from '../activity/activity-threads-pure.ts';
 import { forYouPill } from '../wakeups/wakeups-display.ts';
-import { t } from '../i18n/i18n.js';
+import { t } from '../i18n/i18n.ts';
 import { ptState, forYouCorner, excerptAge, excerptAuthor } from './for-you-shared.ts';
 import { ptPost } from './for-you-post.ts';
 import { FRIEZE_QUERY, shownThreads } from './for-you-frieze-pure.ts';

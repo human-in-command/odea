@@ -9,7 +9,7 @@ import { rendered } from './network-renders.js';
 import { G5_CAMERA } from './network-g5-facts.js';
 import { G5 } from './network-g5-measures-pure.js';
 import { ruleFooter } from './network-follow.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { usefulZone } from './network-zone.js';
 import { viewTag } from './network-tags.js';
 

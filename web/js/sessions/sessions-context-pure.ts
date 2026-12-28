@@ -1,5 +1,5 @@
 import type { Apiv3SessionMetricsView } from '../../../tests/front/types/api.generated.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { measureState, ringLevel, contextText, maxText, contextTitle } from './sessions-pure.ts';
 
 export type ContextCell = {

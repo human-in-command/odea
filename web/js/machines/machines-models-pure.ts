@@ -1,4 +1,4 @@
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { bodyEffort } from './machines-effort-pure.ts';
 
 export type CatalogueModel = { id: string; label: string; default: boolean };

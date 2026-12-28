@@ -1,5 +1,5 @@
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { WORDS, isReading } from '../documents/documents-pure.ts';
 import { files } from './decks-attachments-pure.ts';
 

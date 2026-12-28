@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { installFakeDom } from './network-test-helpers.mjs';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
-const I = await import(js('i18n/i18n-pure.js'));
+const I = await import(js('i18n/i18n-pure.ts'));
 const P = await import(js('participants/human-presence-pure.ts'));
 const G = await import(js('network/network-g5-pure.js'));
 const S = await import(js('threads/share-pure.ts'));

@@ -1,5 +1,5 @@
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { WORDS } from '../documents/documents-pure.ts';
 import { DEFAULT_CHOICE, statusLabel } from './decks-choices-pure.ts';
 import { lines } from './decks-blocks-pure.ts';

@@ -1,5 +1,5 @@
 import { h } from './core-dom.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { createTints, LIGHT_BACKGROUNDS, DARK_BACKGROUNDS, SLOT_COLORS_LIGHT, sessionFold } from './tints-pure.ts';
 import type { Takeovers } from './tints-pure.ts';
 import { displayName } from '../sessions/sessions-pure.ts';

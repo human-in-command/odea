@@ -13,7 +13,7 @@ export type FolderApi = {
   navigateFolder: (filePath: string | null | undefined, reread?: boolean) => Promise<void>;
 };
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { api, clear, h } from '../core/core.ts';
 import { machineForRepo } from '../machines/machines-pure.ts';
 

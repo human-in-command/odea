@@ -5,7 +5,7 @@ import { repoColor } from './network-palette.js';
 import { chooseRepoColor } from './network-repo-colors.js';
 import { graph as sharedGraph } from './network-graph.js';
 import { hasActiveSharing } from '../threads/share-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} OverviewSession */
 /**

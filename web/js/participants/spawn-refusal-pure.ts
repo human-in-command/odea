@@ -19,7 +19,7 @@ export type RefusalData = {
   refusals?: { label?: string, provider?: string, cause?: string }[];
 };
 
-import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { formatDateTime } from '../core/formats-pure.ts';
 
 export function formatSpawnRefusalHeadline(d: RefusalData) {

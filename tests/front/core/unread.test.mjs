@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { unreadSentence } from '../../../web/js/core/unread-pure.ts';
-import '../../../web/js/i18n/i18n-pure.js';
+import '../../../web/js/i18n/i18n-pure.ts';
 import { accountLiveUsage } from '../../../web/js/plans/plan-metering-ribbon-pure.ts';
 import { volumeLine } from '../../../web/js/plans/ribbon-card-pure.ts';
 import { buildSubscriptionsModel, hasUsageTopData } from '../../../web/js/usage/usage-top-pure.ts';

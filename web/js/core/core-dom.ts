@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { instanceDayKey, formatDayMonth, formatHourMinute, formatHourMinuteSecond } from './formats-pure.ts';
 import { instanceDateTime, now, recordServerClock } from './core-pure.ts';
 

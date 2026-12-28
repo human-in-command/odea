@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import {
   JS_ERROR_MAX_MESSAGE_LEN, LOOP_FREEZE_THRESHOLD_MS, isTelemetryRoute, normalizeFrontRoute,
   sanitizeErrorFilename, sanitizeErrorText,

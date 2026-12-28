@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { installFakeDom } from '../network/network-test-helpers.mjs';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const OFFER = {
   tool: 'claude-code', provider: 'anthropic', rank: 40, model: 'claude-opus-5-7', used: 'claude-opus-5-6',

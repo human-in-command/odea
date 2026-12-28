@@ -10,7 +10,7 @@ import { replyFileEl } from './reply-file.ts';
 import { carriesHide } from '../documents/documents-pure.ts';
 import { eventRendering } from '../events/events-pure.ts';
 import { readableExcerpt } from '../for-you/for-you-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { participantOwnerLabel } from '../core/layout-pure.ts';
 import { initials } from '../threads/one-to-one-thread-pure.ts';
 import { longPress, reactButton, reactionsRow } from './reactions.ts';

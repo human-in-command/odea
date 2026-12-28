@@ -7,7 +7,7 @@ import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadDo
 import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
   isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from '../events/events-pure.ts';
 import { payload } from '../events/events-shared-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { messageRenderSig } from './message-diff-pure.ts';
 import { getCurrentUser } from '../shell/state.js';
 

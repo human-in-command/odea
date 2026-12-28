@@ -1,6 +1,6 @@
 
 import { api, h } from '../core/core.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { action } from '../machines/machines.ts';
 import { refreshPlans } from '../plans/plans.ts';
 import { chooseModel, levelRows, restoreLevel } from '../plans/subscription-models-pure.ts';

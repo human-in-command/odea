@@ -5,7 +5,7 @@ import type { sessionsSilent } from '../for-you/for-you.ts';
 import type { MenuItemSpec } from '../core/menu-pure.ts';
 import type { Takeovers } from '../core/tints-pure.ts';
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { SESSION_STATE, clearTints, h, hasRepo, doSessionName, sessionStyle, textPresence, tag,
   toolName } from '../core/core.ts';
 import { formatAgentAddress } from '../participants/agent-address-pure.ts';

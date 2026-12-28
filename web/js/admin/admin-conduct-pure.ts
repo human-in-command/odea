@@ -4,7 +4,7 @@ export type ConductTotals = import('../../../tests/front/types/api.js').ConductT
 export type ConductRuleStats = import('../../../tests/front/types/api.js').ConductRuleStats;
 export type ConductAgentStats = import('../../../tests/front/types/api.js').ConductAgentStats;
 
-import { currentAppLanguage } from '../i18n/i18n-pure.js';
+import { currentAppLanguage } from '../i18n/i18n-pure.ts';
 
 const CONDUCT_LABELS: Record<string, Record<string, string>> = {
   en: {

@@ -3,7 +3,7 @@ import { api, clear, h, when } from '../core/core.ts';
 import { openDialog } from '../core/dialog.ts';
 import { authorName } from '../messages/messages.ts';
 import { archivedDocumentMessage } from '../documents/documents-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import {
   afterForSection, movePath, sectionsPath, sectionBlocks, sectionContent, moveBody,
   SECTION_DESCRIPTION_MAX, SECTION_TITLE_MAX, targetsList, isSection, isLiveSection,

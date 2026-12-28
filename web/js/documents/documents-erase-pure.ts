@@ -1,5 +1,5 @@
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { recordOf } from './documents-names-pure.ts';
 
 // Deck files have no carrier message and archive via their block instead of deleting.

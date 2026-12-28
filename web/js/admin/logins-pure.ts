@@ -18,7 +18,7 @@ export type LoginLine = {
   navigateur: string;
 };
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 const CODE_MIN = 8;
 const CODE_MAX = 160;

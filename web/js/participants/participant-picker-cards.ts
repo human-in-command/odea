@@ -21,7 +21,7 @@ export type CardGroups = { vivantes: Card[], sans: Card[], pretes: Card[], humai
 
 export type Avatar = { init?: string, title?: string, human?: boolean, session_id?: number | null };
 
-import { noticeText, tp } from '../i18n/i18n-pure.js';
+import { noticeText, tp } from '../i18n/i18n-pure.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
 import { clear, h, hasRepo, HUMAN_TYPE, doSessionName, toolName } from '../core/core.ts';
 import { formatAgentAddress } from './agent-address-pure.ts';

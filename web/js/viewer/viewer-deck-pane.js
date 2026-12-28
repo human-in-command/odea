@@ -1,5 +1,5 @@
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { appendAll, clear, h, doSessionName, when } from '../core/core.ts';
 import { createRefsStore } from '../core/refs-pure.ts';
 import { createMarkdownEngine } from '../messages/messages-markdown.ts';

@@ -2,7 +2,7 @@
 import { api, errorBox, h } from '../core/core.ts';
 import { answering, browserSystem, canReconnect, canReturn, newcomer, reconnectSystem, windowsFile } from './machine-connect-pure.ts';
 import type { MachineRow, WindowsFile } from './machine-connect-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import type { Apiv3MachinesOverviewResponse, UiInstallationCodeResponse } from '../../../tests/front/types/api.generated.js';
 
 export type ViewLite = {

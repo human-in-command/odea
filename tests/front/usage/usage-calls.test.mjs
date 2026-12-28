@@ -298,7 +298,7 @@ test('planExplorerGesture skips no-op and metric-only clicks and disables subscr
 test('mounted Explorer makes 1 initial call with subscriptions and 1 call without subscriptions per changed gesture', async () => {
   await withMockDom(async () => {
     const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.ts');
-    const { t: tr } = await import('../../../web/js/i18n/i18n.js');
+    const { t: tr } = await import('../../../web/js/i18n/i18n.ts');
     /** @type {string[]} */
     const usageCalls = [];
     /** @type {number[]} */
@@ -376,7 +376,7 @@ test('mounted Explorer makes 1 initial call with subscriptions and 1 call withou
 test('filtered click before open response resolves fetches Explorer without subscriptions plus 24h top', async () => {
   await withMockDom(async () => {
     const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.ts');
-    const { t: tr } = await import('../../../web/js/i18n/i18n.js');
+    const { t: tr } = await import('../../../web/js/i18n/i18n.ts');
     /** @type {string[]} */
     const usageCalls = [];
     /** @type {Array<(val: any) => void>} */
@@ -428,7 +428,7 @@ test('filtered click before open response resolves fetches Explorer without subs
 test('metric click before open response resolves issues 0 extra calls and keeps initial top fill', async () => {
   await withMockDom(async () => {
     const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.ts');
-    const { t: tr } = await import('../../../web/js/i18n/i18n.js');
+    const { t: tr } = await import('../../../web/js/i18n/i18n.ts');
     /** @type {string[]} */
     const usageCalls = [];
     /** @type {Array<(val: any) => void>} */
@@ -474,7 +474,7 @@ test('metric click before open response resolves issues 0 extra calls and keeps 
 test('unfiltered 24h groupBy click before open response resolves makes 1 call with subscriptions and fills top', async () => {
   await withMockDom(async () => {
     const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.ts');
-    const { t: tr } = await import('../../../web/js/i18n/i18n.js');
+    const { t: tr } = await import('../../../web/js/i18n/i18n.ts');
     /** @type {string[]} */
     const usageCalls = [];
     /** @type {Array<(val: any) => void>} */

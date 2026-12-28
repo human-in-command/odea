@@ -3,7 +3,7 @@
 
 import { formatInteger } from '../core/formats-pure.ts';
 import { LIMITS } from '../core/limits-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 export const MESSAGE_MAX = LIMITS.messageMaxLen;
 

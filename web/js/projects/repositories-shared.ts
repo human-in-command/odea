@@ -1,6 +1,6 @@
 export type ProjectView = import('./repositories-pure.ts').ProjectView;
 import { h, when } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { activeMandate } from './repositories-pure.ts';
 
 export function badgeLabel(kind: string) {

@@ -1,7 +1,7 @@
 import { $, h } from '../core/core.ts';
-import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { formatDayMonth, formatHourMinute } from '../core/formats-pure.ts';
-import { t } from '../i18n/i18n.js';
+import { t } from '../i18n/i18n.ts';
 import { doIcon, ptReadDraft } from './for-you-shared.ts';
 import { dayMark } from './for-you-frieze-pure.ts';
 import { OVERVIEW_GROUPS, carouselOverviewGroups, isCarouselPendingKind } from './for-you-shape-pure.ts';

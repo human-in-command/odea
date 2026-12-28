@@ -1,5 +1,3 @@
-// @ts-check
-
 export const TEXTS = {
   fr: {
     'usage_top.eyebrow_24h': 'Constat · 24 dernières heures ({from} – {to})',

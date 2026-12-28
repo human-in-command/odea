@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { chosenModelLabel, regroupModelsByBase } from '../machines/machines-pure.ts';
 import { offerModelSubscription } from './agent-address-pure.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';

@@ -1,7 +1,7 @@
 
 import { appendAll, clear, h } from '../core/core.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { toolIcon } from '../machines/tool-icons.ts';
 import { buildLevelsCascade } from './levels-cascade-pure.ts';
 import { nextProjectKind, PROJECT_KINDS } from './levels-panel-pure.ts';

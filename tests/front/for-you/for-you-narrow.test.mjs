@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { currentAppLanguage, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { currentAppLanguage, setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { installDom } from './for-you-fake-dom.mjs';
 
 const { dom } = installDom();

@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import type { Apiv3LaunchRefusalDetails } from '../../../tests/front/types/api.generated.js';
 
 export type RepoIn = {

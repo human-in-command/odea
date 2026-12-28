@@ -1,7 +1,7 @@
 
 import { api, h, sessionState, toolName, when } from '../core/core.ts';
 import { TOOLS, providerName } from '../core/tools.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { deprecatedMark } from './machines-pure.ts';
 import { toolConnectionStatus } from './machines-tools-pure.ts';
 import { projectPath, sheetlessPath } from '../projects/repositories-pure.ts';

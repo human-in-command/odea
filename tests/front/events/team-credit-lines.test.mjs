@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { eventRendering } from '../../../web/js/events/events-pure.ts';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const sys = (event_data) => ({ id: 1, kind: 'system', event: 'invited', event_data, content: '' });
 

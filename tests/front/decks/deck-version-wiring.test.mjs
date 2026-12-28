@@ -185,7 +185,7 @@ test('a verdict, a remark, an archive and the answer name the version on screen'
 test('a version without a question is offered to read, with no count and nothing to decide', async () => {
   const restore = installFakeDom(async () => ({ body: {} }));
   try {
-    const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
+    const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.ts');
     const { ptAssemblages } = await import('../../../web/js/for-you/for-you-ops.ts');
     setAppLanguage('en');
     const text = (node) => `${node._textContent || ''} ${node.children.map(text).join(' ')}`;

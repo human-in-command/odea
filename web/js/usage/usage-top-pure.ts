@@ -11,7 +11,7 @@ export type Apiv3UsageContextCostSummary = import('../../../tests/front/types/ap
 export type Apiv3UsageContextBucket = import('../../../tests/front/types/api.generated.js').Apiv3UsageContextBucket;
 export type Apiv3BillingTier = import('../../../tests/front/types/api.generated.js').Apiv3BillingTier;
 
-import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.ts';
 import { formatDateTime, formatDecimal, formatInteger, formatPercent, formatShortDayDateTime,
   formatShortDayTime, formatTokensShort, formatUsd } from '../core/formats-pure.ts';
 import { moment } from '../plans/quota-forecast-pure.ts';

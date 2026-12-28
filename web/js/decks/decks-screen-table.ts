@@ -3,7 +3,7 @@ import { h } from '../core/core.ts';
 import { blockCommentButtonState, remarksLabel, statusClass, verdictButtonTitle } from './decks-pure.ts';
 import { choicesElsewhere, recommendedKey } from './decks-answer-pure.ts';
 import { diagramRanks, followVerdicts, recommendedCounts, rowText } from './decks-table-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { ic } from './decks-screen-shared.ts';
 
 export type DeckBlock = import('./decks-screen-shared.ts').DeckBlock;

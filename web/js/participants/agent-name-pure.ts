@@ -21,7 +21,7 @@ export type AgentNameSource = {
   author_ref?: string|null;
 };
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 const TOOL_LABELS: Readonly<Record<string, string>> = Object.freeze({
   'claude-code': 'Claude Code',

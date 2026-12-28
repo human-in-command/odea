@@ -1,5 +1,3 @@
-// @ts-check
-
 export const TEXTS = {
   fr: {
     'ra.label_off': 'Relais auto · arrêt',

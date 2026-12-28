@@ -71,7 +71,7 @@ func checkScope(t *testing.T, name string, ref *Refusal, want apiv3.RefusalCode)
 // The refusal sends its reader to a setting of the interface: it names it with the
 // English labels the screen shows.
 func TestLaunchElsewhereRefusalNamesTheSettingAsTheScreenDoes(t *testing.T) {
-	raw, err := os.ReadFile("../../../web/js/i18n/i18n-machines-pure.js")
+	raw, err := os.ReadFile("../../../web/js/i18n/i18n-machines-pure.ts")
 	if err != nil {
 		t.Fatal(err)
 	}

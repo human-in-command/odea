@@ -6,7 +6,7 @@ import { lengthWarning } from '../composer/composer.js';
 import { ACK_MS, remarkPath, asksDecision, sendClears, followDraft, remarksLabel, remarkList, replaceBlock, mergeBlockRemark } from './decks-pure.ts';
 import { roundAfterRemark } from './decks-round-pure.ts';
 import { readerGesture } from './decks-answer-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { quoteTooLong, messagesLabel, tooLongLabel, squeeze, remarkBody } from './decks-pure.ts';
 import { IDENTITY_HUMAN, abbreviate } from './decks-screen-shared.ts';
 import { onVersion } from './decks-version-pure.ts';

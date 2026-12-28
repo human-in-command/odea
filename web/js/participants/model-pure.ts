@@ -17,7 +17,7 @@ export type ModelPill = {
   titre: string;
 };
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 /** Strips effort suffix: the connector may return `claude-sonnet-5-5-medium` for `claude-sonnet-5-5`. */
 export function baseModel(model: string | null | undefined): string {

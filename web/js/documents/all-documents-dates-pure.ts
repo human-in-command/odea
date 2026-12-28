@@ -1,6 +1,6 @@
 
 import { formatDayMonth, formatHourMinute, formatWeekday, instanceDayKey } from '../core/formats-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 function parseIso(iso: unknown): Date | null {
   if (!iso) return null;

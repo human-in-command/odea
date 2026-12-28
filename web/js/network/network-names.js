@@ -4,7 +4,7 @@ import { armedWakeup } from './network-pure.js';
 import { clockIcon } from '../wakeups/wakeups-display.ts';
 import { dateOrTime, wakeupTip } from '../wakeups/wakeups-display-pure.ts';
 import { presenceLine } from '../participants/guest-presence-pure.ts';
-import { t as tr } from '../i18n/i18n.js';
+import { t as tr } from '../i18n/i18n.ts';
 
 import { humLabel } from './network-view-names-pure.js';
 

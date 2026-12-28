@@ -11,7 +11,7 @@ import {
   modelSelectionAccountSummary,
   modelSelectionScopeLabel,
 } from '../../../web/js/participants/model-selection-pure.ts';
-import { currentAppLanguage, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { currentAppLanguage, setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { eventRendering } from '../../../web/js/events/events-pure.ts';
 
 const NOW = Date.parse('2026-11-23T21:00:00Z');

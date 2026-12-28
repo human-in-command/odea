@@ -1,4 +1,4 @@
-import { tn, tp, currentAppLanguage } from '../i18n/i18n-pure.js';
+import { tn, tp, currentAppLanguage } from '../i18n/i18n-pure.ts';
 import { normalizePermissions, permissionLabel } from '../threads/gateway-pure.ts';
 import { contextAlerts } from '../sessions/sessions-pure.ts';
 import { deckEntries, deckSignature, plainDecks } from './for-you-deck-pure.ts';

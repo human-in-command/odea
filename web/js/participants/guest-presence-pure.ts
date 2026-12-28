@@ -27,7 +27,7 @@ export type GuestParticipant = {
   handle?: string | null;
 };
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 // The Network view serves the guest presence under English keys and values; a thread view
 // serves it as the server stores it. Both read the same way.

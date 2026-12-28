@@ -80,7 +80,7 @@ test('what makes a machine active', () => {
 });
 
 test('the line under the title of the Subscriptions screen counts the accounts and the providers', async () => {
-  const I = await import(STATIC + 'js/i18n/i18n-pure.js');
+  const I = await import(STATIC + 'js/i18n/i18n-pure.ts');
   I.setAppLanguage('fr');
   assert.equal(P.subscriptionsSubtitle({ comptes: 3, fournisseurs: 2 }), '3 comptes · 2 fournisseurs');
   assert.equal(P.subscriptionsSubtitle({ comptes: 1, fournisseurs: 1 }), '1 compte · 1 fournisseur');
@@ -91,7 +91,7 @@ test('the line under the title of the Subscriptions screen counts the accounts a
 });
 
 test('the labels of an account on a machine and of a measure, in words', async () => {
-  const I = await import(STATIC + 'js/i18n/i18n-pure.js');
+  const I = await import(STATIC + 'js/i18n/i18n-pure.ts');
   I.setAppLanguage('fr');
   assert.equal(P.machineState('detected'), I.translate('fr', 'machines.inv_to_confirm'));
   assert.equal(P.machineState('inconnu'), 'inconnu');

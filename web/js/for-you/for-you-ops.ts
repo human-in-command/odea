@@ -3,8 +3,8 @@ import { $, $$, sessionAddress, ago, api, clear, errorBox, h, navigate, doSessio
 import { PROGRESS_CHECK } from '../composer/shortcuts-pure.js';
 import { gauge } from '../participants/participants.ts';
 import { ALERT_THRESHOLD } from '../sessions/sessions-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
-import { t } from '../i18n/i18n.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
+import { t } from '../i18n/i18n.ts';
 import { ptState, forYouCorner, measuredSessionName } from './for-you-shared.ts';
 
 export type Routes = import('../../../tests/front/types/api.generated.js').Routes;

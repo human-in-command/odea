@@ -9,7 +9,7 @@ export type ExploreFilterOptionsCache = import('./usage-explore-view-pure.ts').E
 export type UiUsageResponse = import('./usage-explore-view-pure.ts').UiUsageResponse;
 export type SessionDetailCacheEntry = import('./usage-explore-sessions.ts').SessionDetailCacheEntry;
 
-import { t as tr } from '../i18n/i18n.js';
+import { t as tr } from '../i18n/i18n.ts';
 import { appendAll, clear, errorBox, h } from '../core/core.ts';
 import { isAbortError } from '../core/core-pure.ts';
 import { unreadSentence } from '../core/unread-pure.ts';

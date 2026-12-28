@@ -30,7 +30,7 @@ test('pctOf and sessionTag omit column height and context gauge for hibernated s
     const { pctOf } = await import(STATIC + 'js/network/network-g5-facts.js');
     const { sessionTag } = await import(STATIC + 'js/network/network-tags.js');
     const { graph } = await import(STATIC + 'js/network/network-graph.js');
-    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
+    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     setAppLanguage('en');
 
     graph.curvesRead = { readAt: Date.now(), inFlight: false };

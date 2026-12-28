@@ -7,7 +7,7 @@ const W = await import(new URL(
 const P = await import(new URL(
   '../../../web/js/sessions/session-actions-pure.ts', import.meta.url).href);
 const I = await import(new URL(
-  '../../../web/js/i18n/i18n-pure.js', import.meta.url).href);
+  '../../../web/js/i18n/i18n-pure.ts', import.meta.url).href);
 
 // The labels are asserted in English: the catalogue is read in the language of the reader.
 I.setAppLanguage('en');

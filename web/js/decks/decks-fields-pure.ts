@@ -1,5 +1,5 @@
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { remarksLabel } from './decks-merge-pure.ts';
 import { classifyDeckAttachment } from './decks-attachments-pure.ts';
 

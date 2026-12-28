@@ -7,9 +7,9 @@ import { applyForYouValues, concerns, forYouSessionIds } from '../core/session-v
 import { tracked } from '../threads/thread-cards.ts';
 import { contextAlerts } from '../sessions/sessions-pure.ts';
 import { rememberRefs } from '../messages/messages.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { newQuestionsToNotify, referenceTexts, followedThread, screenData, waitingCounts, withoutGone } from './for-you-pure.ts';
-import { t } from '../i18n/i18n.js';
+import { t } from '../i18n/i18n.ts';
 import { currentSpaces } from '../core/context-filter.ts';
 import { spaceBadgeView } from '../core/context-filter-pure.ts';
 import { PT_STORE, ptState, ptDone, ptRemaining, ptParts, ptTopPart, updateForYouBadge, ageQuestion, shortAge, forYouTitle, heroSentence, dropRetiredLater } from './for-you-shared.ts';

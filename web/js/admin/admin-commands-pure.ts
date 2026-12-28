@@ -6,7 +6,7 @@ export type SanitizedCommandWindow = {
   by_agent: Array<{agent_id: number, handle: string, uses: number, refused: number, errors: number}>;
 };
 
-import { currentAppLanguage } from '../i18n/i18n-pure.js';
+import { currentAppLanguage } from '../i18n/i18n-pure.ts';
 
 const LABELS: Record<string, Record<string, string>> = {
   en: {

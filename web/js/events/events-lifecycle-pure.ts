@@ -1,5 +1,5 @@
 import { renderHandoffEvent } from './handoff-events-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { endLabel } from '../sessions/sessions-pure.ts';
 import { failureReason, isStructuredSpawnRefusal, renderSpawnRefusal } from '../participants/spawn-refusal-pure.ts';
 import { PROVIDER_LABEL, actorName, detail, becauseNote, chainNote, creditProvider, creditResumption, creditWait, creditWindow, entryReason, readableName, sessionName, zdrSessions, zdrSubscription } from './events-shared-pure.ts';

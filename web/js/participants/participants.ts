@@ -9,7 +9,7 @@ export type ActionsMenu = (p: Participant) => ReturnType<import('../sessions/ses
 import { $, $$, sessionAddress, api, modelBadge, h, HUMAN_TYPE, identText, doSessionName,
   sessionStyle, textPresence, when } from '../core/core.ts';
 import { formatAgentAddress } from './agent-address-pure.ts';
-import { noticeText, tp } from '../i18n/i18n-pure.js';
+import { noticeText, tp } from '../i18n/i18n-pure.ts';
 import { presenceLine, guestsSig, isGatewayParticipant } from './guest-presence-pure.ts';
 import { humanPresenceLine, humanLastMessageText } from './human-presence-pure.ts';
 import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.ts';
@@ -23,7 +23,7 @@ import { teamParticipantTitle, participantOwnerLabel, groupTeamParticipants } fr
 import { menuButton, closeMenu, humanItems, doOpenMenu } from '../sessions/session-actions.ts';
 import { canRemoveParticipant, isMyLine } from '../sessions/session-actions-pure.ts';
 import { participantMarkEl } from '../activity/activity.ts';
-import { t as tr } from '../i18n/i18n.js';
+import { t as tr } from '../i18n/i18n.ts';
 import { gauge, measuresText, toolIcon } from './participants-gauge.ts';
 import { addButton, attachThreadStrip, leaveStrip, participantActions, readLaunch,
   setStrip } from './participants-actions.ts';

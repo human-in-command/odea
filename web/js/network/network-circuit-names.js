@@ -13,7 +13,7 @@ import { icon } from './network-textures.js';
 import { NAME_GAP_PX, boxesOverlap, nameMayReturn, placeNames } from './network-view-names-pure.js';
 import { currentZone } from './network-zone.js';
 import { isHumanOnline } from '../participants/human-presence-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 const THREAD_HEAD = 12, THREAD_UP = 13, MARGIN = 4, STILL_SIGN = 0.72, FAR_SIGN = 0.25;
 const CHOOSE_MS = 350;

@@ -20,7 +20,7 @@ import { modelPill } from '../participants/model-pure.ts';
 import { paletteScene } from './network-palette.js';
 import { passes } from './network-sieve.js';
 import { repoG5 } from './network-g5-facts.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { withSomeoneElse } from './network-g5-pure.js';
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */

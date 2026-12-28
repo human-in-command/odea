@@ -4,7 +4,7 @@
 
 import { ago, parse, span } from '../core/core.ts';
 import { shortDueDate } from '../participants/model-selection-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { QUOTA_RELIABILITY_KEYS, QUOTA_WINDOW_KEYS } from './account-quota-pure.ts';
 
 const WINDOW_KEY: Record<string, string> = QUOTA_WINDOW_KEYS;

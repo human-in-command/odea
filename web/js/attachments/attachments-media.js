@@ -1,6 +1,6 @@
 // Leaf module: never imports attachments.js, attachments-cards.js, or attachments-composer.js.
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { api, clear, errorBox, h, readFile, svgIcon } from '../core/core.ts';
 import { openImage } from '../viewer/viewer.js';
 import { wireMarkdownReader, openReaderAttachment } from '../readers/readers.ts';

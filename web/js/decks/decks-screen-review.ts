@@ -3,7 +3,7 @@ import { api, clear, h } from '../core/core.ts';
 import { threadReopenPath } from './decks-pure.ts';
 import { versionLine } from './decks-version-pure.ts';
 import { readerGesture } from './decks-answer-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 export type DeckDeps = import('./decks-screen-shared.ts').DeckDeps;
 

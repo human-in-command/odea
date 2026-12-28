@@ -3,11 +3,11 @@ import { $, $$, sessionAddress, api, clear, errorBox, h, navigate } from '../cor
 import { lengthWarning } from '../composer/composer.js';
 import { PROGRESS_CHECK } from '../composer/shortcuts-pure.js';
 import { refNodes, renderText } from '../messages/messages.ts';
-import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { REREAD_MS, failureKey, sendChecked, sendLabel } from './for-you-send-pure.ts';
 import { optionConfidenceText, stakesKey } from '../messages/card-signals-pure.ts';
 import { RESTARTS, questionAuthor as questionCardAuthor } from './for-you-pure.ts';
-import { t } from '../i18n/i18n.js';
+import { t } from '../i18n/i18n.ts';
 import { stickAfterThreadResponse, pendingQuestionBelow } from '../threads/question-bubble-pure.ts';
 import {
   ptState, ptReadDraft, ptEraseDraft, ptSave, ptKey,

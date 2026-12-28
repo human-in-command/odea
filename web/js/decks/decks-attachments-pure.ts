@@ -1,5 +1,5 @@
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { GENERIC, SIZE_MAX, readableSize, refusalBeforeSend } from '../attachments/attachments-pure.js';
 import { HEADING, headerTitle, isHeader, isSection, isCard, isContent, cardTitle, lines } from './decks-blocks-pure.ts';
 import { isDeckLine } from './decks-merge-pure.ts';

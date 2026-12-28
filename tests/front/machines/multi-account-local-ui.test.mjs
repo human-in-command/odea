@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { isLocalAccount, shownAccounts } from '../../../web/js/machines/machines-pure.ts';
 import { formatAgentAddress } from '../../../web/js/participants/agent-address-pure.ts';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 

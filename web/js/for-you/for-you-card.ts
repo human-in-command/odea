@@ -1,7 +1,7 @@
 import { $, $$, api, sessionAddress, clear, clearTints, h, navigate, sessionStyle } from '../core/core.ts';
 import { refNodes, refPlainText, renderText } from '../messages/messages.ts';
-import { tp } from '../i18n/i18n-pure.js';
-import { t } from '../i18n/i18n.js';
+import { tp } from '../i18n/i18n-pure.ts';
+import { t } from '../i18n/i18n.ts';
 import {
   cardAction, questionSignature, questionAuthor as questionCardAuthor, enterSends,
   splitOption, selectionState,

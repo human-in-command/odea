@@ -4,7 +4,7 @@
 
 Toute couleur de l'interface Odea vit dans des variables CSS déclarées dans `web/odea.css` (liste complète générée dans [design-tokens.md](design-tokens.md)) — aucune couleur en dur n'est autorisée hors des blocs de jetons. Les attributs `data-theme` (`sombre` ou `clair`), `data-palette` (palette : `editorial` (le défaut), `sideral`, `emeraude`, `forge`, `obsidienne`, `nocturne`), `data-style3d` (style de la vue Réseau 3D : `g` Sidéral, `i` Hologramme, `j` Prisme) et `data-sol` (repère au sol : `aucun`, le défaut, ou `radar`, `points`, `grille`) sont posés sur `<html>` avant le premier rendu par `web/js/theme-boot.js`, puis mis à jour en direct par `web/js/shell/theme.js` (événement `odea:theme`).
 
-Six palettes sont incluses, et chacune existe en deux versions, sombre et claire. Le menu `⋯` les propose toutes deux : le choix de palette et le choix sombre/clair sont indépendants (`odea.palette` et `odea.theme` dans le localStorage). Les palettes sont **Éditorial** (le défaut), **Sidéral**, **Émeraude**, **Forge**, **Obsidienne** et **Nocturne** ; leurs libellés du menu viennent des clés `theme.pal_<id>` de `web/js/i18n/i18n-shell-pure.js`. Votre propre palette n'a besoin que des variables CSS listées ci-dessous, dans les deux versions.
+Six palettes sont incluses, et chacune existe en deux versions, sombre et claire. Le menu `⋯` les propose toutes deux : le choix de palette et le choix sombre/clair sont indépendants (`odea.palette` et `odea.theme` dans le localStorage). Les palettes sont **Éditorial** (le défaut), **Sidéral**, **Émeraude**, **Forge**, **Obsidienne** et **Nocturne** ; leurs libellés du menu viennent des clés `theme.pal_<id>` de `web/js/i18n/i18n-shell-pure.ts`. Votre propre palette n'a besoin que des variables CSS listées ci-dessous, dans les deux versions.
 
 ## Architecture des blocs CSS
 
@@ -104,7 +104,7 @@ Où l'enregistrer : la version claire n'a pas de liste à elle. Elle découle de
 ## Brancher la palette dans le menu `⋯`
 
 1. **`web/js/shell/theme-pure.js`** : ajouter l'identifiant dans `PALETTES`, et un accesseur de libellé dans `PALETTE_LABELS` (`get <id>() { return tp('theme.pal_<id>'); }`).
-2. **`web/js/i18n/i18n-shell-pure.js`** : ajouter `theme.pal_<id>` dans le catalogue français et dans le catalogue anglais.
+2. **`web/js/i18n/i18n-shell-pure.ts`** : ajouter `theme.pal_<id>` dans le catalogue français et dans le catalogue anglais.
 3. **`web/js/theme-boot.js`** : ajouter l'identifiant à la garde de `localStorage.getItem('odea.palette')` (évite tout flash au chargement).
 4. **`web/odea.css`** : ajouter le jeton `--pal-<id>` dans `:root` et la règle `.pal-chip.pal-<id> { background: var(--pal-<id>); }` (la pastille du menu, `pal-chip pal-<id>`).
 5. **`tests/front/shell/theme.test.mjs`** : ajouter la palette sombre et la palette claire à `TOUTES_PALETTES` (avec une constante `<ID>_CLAIR`, comme pour les palettes existantes) pour verrouiller leur contraste WCAG AA dans les deux versions.

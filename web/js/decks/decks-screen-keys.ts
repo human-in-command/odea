@@ -3,7 +3,7 @@ import { api } from '../core/core.ts';
 import { whatsNewLabel } from '../documents/documents-pure.ts';
 import { recordVisitDocument } from '../documents/documents-rail-store.ts';
 import { blockChoices, visitOnOpen, keyStroke } from './decks-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { BUREAU_WIDTH } from './decks-screen-shared.ts';
 import { remarkKeyTarget } from './decks-fields-pure.ts';
 import { choiceHolder } from './decks-screen-work.ts';

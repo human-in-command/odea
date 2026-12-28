@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const R = await import(fileURLToPath(new URL('../../../web/js/core/refs-pure.ts', import.meta.url)));
 const M = await import(fileURLToPath(new URL('../../../web/js/composer/markdown-pure.js', import.meta.url)));
-const I = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url)));
+const I = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.ts', import.meta.url)));
 
 const NOW = new Date(2026, 11, 8, 21, 30, 0);
 const SAME_DAY = new Date(2026, 11, 8, 14, 5, 0).toISOString();

@@ -25,7 +25,7 @@ export type ScopeState = { scope: string, remplissage: number | null, sature: bo
 
 export type CognitiveTier = { rank: number, key: string, label: string, help: string, defaut?: boolean };
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { effortLevel } from './model-pure.ts';
 
 export const MODEL_SELECTION_ROLES = [

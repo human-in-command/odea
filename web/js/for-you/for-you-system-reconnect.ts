@@ -1,5 +1,5 @@
 import { api, clear, errorBox, fmtHM, h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { reconnectState, reconnectPaintKey } from './for-you-pure.ts';
 import { choiceBlock } from './for-you-system-choices.ts';
 

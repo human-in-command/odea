@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { stableSnapshot } from '../../../web/js/plans/account-quota-pure.ts';
 import { briefLabel } from '../../../web/js/participants/model-pure.ts';
 import { modelName } from '../../../web/js/plans/levels-panel-pure.ts';
-import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 function installFakeDom(fetchHandler) {
   const origSetTimeout = globalThis.setTimeout;

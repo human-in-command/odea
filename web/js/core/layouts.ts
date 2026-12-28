@@ -2,7 +2,7 @@ type Reply<R extends keyof import('../../../tests/front/types/api.generated.js')
 import type { Availability, AgentOption } from './layout-pure.ts';
 type LentAgentLine = ReturnType<typeof import('./layout-pure.ts').lentAgentLines>[number];
 import { api, clear, errorBox, h } from './core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { getInstanceTimeZone } from './formats-pure.ts';
 import { unfilteredPath } from './context-filter-pure.ts';
 import { stopByDefault, liaisonStop, changeBody, directionLabel, withdrawalText,

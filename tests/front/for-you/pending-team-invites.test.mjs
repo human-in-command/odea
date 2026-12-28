@@ -7,7 +7,7 @@ const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const FY = await import(STATIC + 'js/for-you/for-you-pure.ts');
 const EV = await import(STATIC + 'js/events/events-pure.ts');
 const L = await import(STATIC + 'js/core/layout-pure.ts');
-const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
+const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
 
 test('pendingInviteView formats requester, agent, context strip, and localized title in FR and EN', () => {
   const sample = {

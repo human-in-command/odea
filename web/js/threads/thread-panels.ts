@@ -2,7 +2,7 @@
 import { $, $$, api, clear, errorBox, h, navigate } from '../core/core.ts';
 import { bindMenu, hasOpenMenu } from '../core/menu.ts';
 import { accessAction, accessBody } from './access-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { openLabel } from './one-to-one-thread-pure.ts';
 import { orphelinesEndPropose } from '../participants/participants.ts';
 import { ic, iTakePart } from './thread-prefs.ts';

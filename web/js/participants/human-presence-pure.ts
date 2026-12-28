@@ -19,7 +19,7 @@ export type LastMessageOptions = {
   includeEmpty?: boolean;
 };
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 const compactDuration = (s: number|string|null|undefined): string => {
   const sec = Math.max(0, Number(s) || 0);

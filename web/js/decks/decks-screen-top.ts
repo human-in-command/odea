@@ -3,7 +3,7 @@ import { h } from '../core/core.ts';
 import { bindDialog } from '../core/dialog.ts';
 import { bindMenu } from '../core/menu.ts';
 import { choiceShortcut } from './decks-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { keepBoardColumns } from './decks-pure.ts';
 import { ic, localStorage } from './decks-screen-shared.ts';
 

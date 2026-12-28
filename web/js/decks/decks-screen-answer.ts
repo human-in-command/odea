@@ -3,7 +3,7 @@ import { appendAll, clear, h, when } from '../core/core.ts';
 import { threadBannerState } from './decks-pure.ts';
 import { answerCount, answerElsewhere, answerIsSent, answerLabels, answerLines, choicePanels, leftEmptyNote, sentElsewhere, typedAnswers, typedBlockIds } from './decks-answer-pure.ts';
 import { pendingRemarkCount } from './decks-round-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { shortName } from './decks-screen-shared.ts';
 
 export type DeckDeps = import('./decks-screen-shared.ts').DeckDeps;

@@ -31,7 +31,7 @@ test('initGraph configures composer MSAA', async () => {
 
     const { initGraph } = await import(STATIC + 'js/network/network-init.js');
     const { graph } = await import(STATIC + 'js/network/network-graph.js');
-    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
+    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     setAppLanguage('en');
 
     // initGraph configures 4x MSAA on composer render targets so full thin lines do not break into dashes

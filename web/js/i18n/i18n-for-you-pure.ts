@@ -1,5 +1,3 @@
-// @ts-check
-
 export const TEXTS = {
   fr: {
     'frise.filter_all': 'Tout', 'frise.filter_requests': 'Demandes', 'frise.close': 'Clore',

@@ -10,7 +10,7 @@ localStorage.setItem('odea-network-rendering', 'circuit');
 
 const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url));
 await load('network/network.js');
-const { setAppLanguage } = await load('i18n/i18n-pure.js');
+const { setAppLanguage } = await load('i18n/i18n-pure.ts');
 setAppLanguage('en');
 
 const { sessKey } = await load('network/network-facts.js');

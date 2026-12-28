@@ -1,4 +1,4 @@
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { isHibernatedSession } from './warm-hibernate-pure.ts';
 import { isHandingOverSession } from './handoff-pure.ts';
 import { contextPercent as pct } from './sessions-gauges-pure.ts';

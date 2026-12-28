@@ -26,7 +26,7 @@ test('pastCard renders settled questions and all non-question history entry kind
   };
   globalThis.dispatchEvent = () => true;
   try {
-    const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
+    const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.ts');
     setAppLanguage('en');
     globalThis.window.addEventListener ??= () => {};
     globalThis.removeEventListener ??= () => {};
@@ -187,7 +187,7 @@ test('pastCard clarifies withdrawn and closed-without-choice questions and avoid
   };
   globalThis.dispatchEvent = () => true;
   try {
-    const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
+    const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.ts');
     setAppLanguage('en');
     const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.ts');
     const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.ts');
@@ -256,7 +256,7 @@ test('pastCard loads and caches rich panel cards for settled Document entries', 
     };
   };
   try {
-    const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
+    const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.ts');
     setAppLanguage('en');
     const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.ts');
     const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.ts');

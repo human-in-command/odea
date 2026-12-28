@@ -46,7 +46,7 @@ export type LevelsPanelLaunch = {
 
 export type NameMap = Map<string|number, string>;
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { briefLabel, sessionLevelInfo } from '../participants/model-pure.ts';
 import { canonicalAccountName } from './account-quota-pure.ts';
 

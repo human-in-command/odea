@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { formatDateTime, formatHourMinute, instanceDayKey } from '../core/formats-pure.ts';
 
 // Return null when absent or unreadable; never guess a time.

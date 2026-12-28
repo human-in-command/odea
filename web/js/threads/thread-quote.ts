@@ -1,7 +1,7 @@
 
 import { $$, clear, h } from '../core/core.ts';
 import { ptPost } from '../for-you/for-you-post.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { authorName } from '../messages/messages.ts';
 import { excerpt, passageOf, QUOTABLE_SELECTOR, quickReplyState } from '../composer/quote-pure.js';
 import { onAnswer } from '../viewer/viewer.js';

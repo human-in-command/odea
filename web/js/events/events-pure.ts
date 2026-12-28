@@ -7,7 +7,7 @@ import {
   detail,
 } from './events-shared-pure.ts';
 import type { EventPayload, EventRendering, ThreadLine } from './events-shared-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { failureReason, formatSpawnRefusalHeadline, isStructuredSpawnRefusal } from '../participants/spawn-refusal-pure.ts';
 
 export { awaitingDelivery, readableName };

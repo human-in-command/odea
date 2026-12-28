@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
 import { identityProofKey } from '../../../web/js/sessions/session-identity-pure.ts';
 
 function withLang(lang, fn) {

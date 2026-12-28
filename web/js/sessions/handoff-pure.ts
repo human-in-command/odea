@@ -1,5 +1,5 @@
 import type { SessionLine } from './session-row-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 
 export type { SessionLine };
 

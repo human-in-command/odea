@@ -1,6 +1,6 @@
 
 import { h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { returnAfterRead } from '../decks/decks-round-pure.ts';
 
 const SLOW_MS = 500;

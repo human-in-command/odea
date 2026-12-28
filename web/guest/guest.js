@@ -1,7 +1,7 @@
 // Invite code stays in the URL fragment (#agp-...) until "Enter" is clicked so link previews
 // do not consume the single-use code (#1741).
 
-import { effectiveLanguage, readLanguage, setAppLanguage, tp } from '/static/js/i18n/i18n-pure.js';
+import { effectiveLanguage, readLanguage, setAppLanguage, tp } from '/static/js/i18n/i18n-pure.ts';
 import { forgetToken, storeToken, takeToken } from './guest-token-pure.js';
 import { callAllowed, guestPageView } from './guest-page-pure.js';
 

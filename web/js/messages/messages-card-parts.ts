@@ -3,7 +3,7 @@ import { api, doSessionName, h, when } from '../core/core.ts';
 import { icon as attachmentIcon, enlargeImage, lineEl, thumbnail } from '../attachments/attachments.js';
 import { attachmentPath, lineKind, messageFiles, readableSize, rendered as attachmentRendered,
   tokenPath } from '../attachments/attachments-pure.js';
-import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
 import { optionConfidenceText, stakesKey } from './card-signals-pure.ts';
 import { recordImages } from '../viewer/viewer.js';
 

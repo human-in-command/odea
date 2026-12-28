@@ -1,12 +1,12 @@
 
 import { $, $$, h, doSessionName, span, now } from '../core/core.ts';
-import { tp, tn } from '../i18n/i18n-pure.js';
+import { tp, tn } from '../i18n/i18n-pure.ts';
 import {
   ageMinute, cardHead, smallLine, forYouParts, forYouTopSignature, forYouThreadsSignature,
   disconnectionsTitle, unapprovedRepositoriesTitle, unapprovedRepositoriesHero,
   waitingQuestionCount,
 } from './for-you-pure.ts';
-import { t } from '../i18n/i18n.js';
+import { t } from '../i18n/i18n.ts';
 import { deckEntries } from './for-you-deck-pure.ts';
 import { currentSpaces } from '../core/context-filter.ts';
 import { spaceBadgeView } from '../core/context-filter-pure.ts';

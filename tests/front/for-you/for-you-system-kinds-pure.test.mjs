@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { systemViews } from '../../../web/js/for-you/for-you-system-pure.ts';
 
 const names = { session: (a) => a.session_role || a.handle, agent: (a) => a };

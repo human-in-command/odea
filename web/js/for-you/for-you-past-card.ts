@@ -1,6 +1,6 @@
 import { h, navigate } from '../core/core.ts';
 import { refNodes, renderText } from '../messages/messages.ts';
-import { tp, currentAppLanguage } from '../i18n/i18n-pure.js';
+import { tp, currentAppLanguage } from '../i18n/i18n-pure.ts';
 import { formatDateTime, formatHourMinute } from '../core/formats-pure.ts';
 import { normalizePermissions, permissionLabel } from '../threads/gateway-pure.ts';
 import { isReading } from '../documents/all-documents-basics-pure.ts';
@@ -11,7 +11,7 @@ import {
   answerWords, chosenOptions, entryActor, entryHeader, entryOutcomeText, entrySettledBy, entryText, entryTitle,
   isToday, settledBy, settledByThread, splitQuestion, threadNote,
 } from './for-you-frieze-pure.ts';
-import { t } from '../i18n/i18n.js';
+import { t } from '../i18n/i18n.ts';
 
 export type HistoryItem = import('./for-you-frieze-pure.ts').HistoryItem;
 export type HistoryEntry = import('./for-you-frieze-pure.ts').HistoryEntry;

@@ -1,5 +1,5 @@
 import { $, doSessionName, h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { requestActions } from '../threads/thread-permission.ts';
 import { isRequest, minutesLeft, threadInstruction } from '../threads/permission-pure.ts';
 import { answerable } from './for-you-system-pure.ts';

@@ -1,5 +1,5 @@
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { swiped } from './decks-choices-pure.ts';
 import { HEADER_MAX, isContent, isLiveSection, isSection, sections } from './decks-blocks-pure.ts';
 

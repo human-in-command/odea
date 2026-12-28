@@ -1,5 +1,3 @@
-// @ts-check
-
 export const TEXTS = {
   fr: {
     'te.cols_1_tip': '1 colonne pleine largeur',

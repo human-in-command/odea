@@ -1,8 +1,8 @@
 // Never imports attachments.js or attachments-cards.js (cycle guard).
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { api, clear, sendFile, errorBox, h } from '../core/core.ts';
-import { t as tr } from '../i18n/i18n.js';
+import { t as tr } from '../i18n/i18n.ts';
 import { ACCEPT, addHelp, depositPath, fileKind, readDisplay, pasteName,
   refusalBeforeSend, readableSize } from './attachments-pure.js';
 import { icon, readDataUrl } from './attachments-media.js';

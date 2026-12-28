@@ -11,7 +11,7 @@ export interface InitialsOptions {
   stopWords?: Set<string>;
 }
 
-import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.ts';
 
 const DEFAULT_TZ = 'Europe/Paris';
 let instanceTimeZone = DEFAULT_TZ;

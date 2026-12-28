@@ -1,4 +1,4 @@
-import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { dateTime } from '../wakeups/wakeups-display-pure.ts';
 import { actorName, awaitingDelivery, readableName } from './events-shared-pure.ts';
 import type { EventPayload, EventRendering, ThreadLine } from './events-shared-pure.ts';

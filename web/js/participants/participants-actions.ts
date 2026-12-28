@@ -13,7 +13,7 @@ export type Listening = { state: PulseAgent['state'], last_seen_at: PulseAgent['
 
 import { $, $$, all, api, SESSION_STATE, sessionState, h, navigate, agoView, HUMAN_TYPE,
   doSessionName } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { blockedText, POLL_DELAY_MS } from '../core/core-pure.ts';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.ts';
 import { unfilteredPath } from '../core/context-filter-pure.ts';
@@ -27,7 +27,7 @@ import { canRemoveParticipant, orphanSessions } from '../sessions/session-action
 import { showsHandingOverBadge } from '../sessions/handoff-pure.ts';
 export type ActionSession = import('../sessions/session-actions-core.ts').ActionSession;
 import { reasonCounter, validCause, CAUSE_MAX } from './departure-pure.ts';
-import { t as tr } from '../i18n/i18n.js';
+import { t as tr } from '../i18n/i18n.ts';
 
 export { openNewThread };
 

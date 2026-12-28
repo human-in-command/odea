@@ -24,7 +24,7 @@ export type KnowHowRow = {
   notApplicable: Array<{ machine: string; reason: string | null; code: string | null }>;
 };
 
-import { noticeText, tp } from '../i18n/i18n-pure.js';
+import { noticeText, tp } from '../i18n/i18n-pure.ts';
 import { sessionTool } from './machines-board-pure.ts';
 
 export const TOOLS_PATH = '/machines/tools';

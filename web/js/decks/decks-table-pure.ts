@@ -3,7 +3,7 @@ import { isCard, isContent, isToReview, cardTitle, isUntitledDiagram, lines } fr
 import { blockChoices } from './decks-choices-pure.ts';
 import { textPreview, laidOutRows } from './decks-review-pure.ts';
 import { recommendedKey } from './decks-answer-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 export type DeckBlock = import('./decks-blocks-pure.ts').DeckBlock;
 export type DeckChoice = import('./decks-choices-pure.ts').DeckChoice;

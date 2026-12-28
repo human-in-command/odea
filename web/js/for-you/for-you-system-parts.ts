@@ -1,5 +1,5 @@
 import { clear, copyText, h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { gauge } from '../participants/participants.ts';
 import { formatDiffValue, formatPreflightField } from '../projects/repositories-pure.ts';
 import { invitationMessage } from '../threads/gateway-pure.ts';

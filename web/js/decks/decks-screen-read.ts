@@ -5,7 +5,7 @@ import { originThreadInfo, attachedThreadsList, lineState as listState, archiveB
 import { remarkListPath, documentChoices, blockChoices, accounts, isContent, withPanels, remarkList, onlyNew, filteredView, phoneView } from './decks-pure.ts';
 import { adoptReadReader, answeredAt } from './decks-answer-pure.ts';
 import { onScreen, shownBlocks, versionAsked, versionToHold } from './decks-version-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { isReadOnlyKind, threadBannerState } from './decks-pure.ts';
 import { choiceHolder, screenBlock } from './decks-screen-work.ts';
 

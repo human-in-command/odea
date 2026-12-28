@@ -8,7 +8,7 @@ import { mergeAccountDetails } from './subscription-models-pure.ts';
 import { renderLevelsPanel } from './levels-panel.ts';
 import { collapseLevelsExpansion, resetLevelsExpansion } from './levels-panel.ts';
 import { levelsPanelPath } from './levels-panel-pure.ts';
-import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { ribbonOverflowState, stableSnapshot } from './account-quota-pure.ts';
 import { UI_ENTRY_KEYS, chevronSvg, compactDue, entryKey, tagLabel } from './plans-shared.ts';
 import { buildProviderModel } from './plans-model-pure.ts';

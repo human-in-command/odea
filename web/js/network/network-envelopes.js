@@ -7,7 +7,7 @@ import { graph } from './network-graph.js';
 import { radiusOf } from './network-sizes.js';
 import { nodeVisibleUnderLayers, organizationSummary, teamGroups } from '../threads/share-pure.ts';
 import { paletteScene } from './network-palette.js';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 
 const COLOR_TEAM = () => paletteScene().equipe;
 // Outline opacity only (no fill); tracking and entry fade durations in ms.

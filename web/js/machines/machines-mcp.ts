@@ -1,6 +1,6 @@
 
 import { api, clear, errorBox, h, toolName } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { globalMcpConfirm, globalMcpList } from './machines-mcp-pure.ts';
 import type { GlobalMCPDecision, GlobalMCPRow, MCPFacts, RawAllowlistHost } from './machines-mcp-pure.ts';
 import { isMine } from './machines-view-pure.ts';

@@ -1,5 +1,5 @@
 import { h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { colorSwatches, saveRepoColor } from '../network/repo-color-picker.js';
 import { COLOR_KEY_ATTR, paintProjectColor, projectPalette } from './project-catalog.ts';
 

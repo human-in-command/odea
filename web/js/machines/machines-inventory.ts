@@ -1,6 +1,6 @@
 
 import { ago, api, clear, errorBox, h, svgIcon, tag, toolName, when } from '../core/core.ts';
-import { noticeText, tn, tp } from '../i18n/i18n-pure.js';
+import { noticeText, tn, tp } from '../i18n/i18n-pure.ts';
 import { formatSize } from '../core/formats-pure.ts';
 import { contextLabels, projectSpaceLabel } from '../core/context-filter-pure.ts';
 import { currentSpaces } from '../core/context-filter.ts';

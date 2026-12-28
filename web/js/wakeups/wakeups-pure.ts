@@ -51,7 +51,7 @@ export type DurationNotch = {
   milestone?: string;
 };
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { LIMITS } from '../core/limits-pure.ts';
 import { instanceParts } from '../core/formats-pure.ts';
 

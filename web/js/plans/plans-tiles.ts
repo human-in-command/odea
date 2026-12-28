@@ -1,7 +1,7 @@
 
 import { h, when } from '../core/core.ts';
 import { normalizeScope, scopeLabel, quotaDisplay } from './plan-metering.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { chevronHorizSvg, compactDue, dueDate, entryKey, windowName } from './plans-shared.ts';
 import { declaredQuotaRows, ribbonCardModel } from './ribbon-card-pure.ts';
 

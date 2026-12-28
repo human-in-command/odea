@@ -1,6 +1,6 @@
 import type { Reply } from '../../../tests/front/types/api.generated.js';
 import type { SessionLine } from './session-row-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 
 export type AutoHandoffSettings = Reply<'GET /api/v3/ui/settings/auto-handoff'>;
 export type { SessionLine };

@@ -273,7 +273,7 @@ test('summarizeBulkResult and focusAfterGroupBulk handle full success and partia
 
 test('tool accounts never appear in PENDING_KINDS and accountsLines never offers Confirm', async () => {
   assert.equal(V.PENDING_KINDS.includes('tool_account'), false);
-  const { setAppLanguage } = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url)));
+  const { setAppLanguage } = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.ts', import.meta.url)));
   setAppLanguage('en');
 
   const collectButtons = (node, out = []) => {

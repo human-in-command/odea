@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { CLOSED_LISTS } from '../core/limits-pure.ts';
 
 /** Strictest first: the closed list of apiv3.AllAutoAnswerThresholds. */

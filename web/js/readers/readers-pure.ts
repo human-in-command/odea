@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { attachmentName } from '../attachments/attachments-pure.js';
 import {
   allByName, childrenByName, nodeText, readXmlPure,

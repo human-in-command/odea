@@ -1,7 +1,7 @@
 import { $, clear, h } from '../core/core.ts';
 import { refNodes, renderText } from '../messages/messages.ts';
-import { tp, currentAppLanguage } from '../i18n/i18n-pure.js';
-import { t } from '../i18n/i18n.js';
+import { tp, currentAppLanguage } from '../i18n/i18n-pure.ts';
+import { t } from '../i18n/i18n.ts';
 import { optionConfidenceText } from '../messages/card-signals-pure.ts';
 import { sceneTint } from '../core/tints-pure.ts';
 import { formatHourMinute } from '../core/formats-pure.ts';

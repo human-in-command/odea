@@ -8,8 +8,8 @@ export type ExploreFilterOptionsCache = import('./usage-explore-view-pure.ts').E
 export type UiUsageResponse = import('./usage-explore-view-pure.ts').UiUsageResponse;
 
 import { formatShortDayTime } from '../core/formats-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
-import { t as tr } from '../i18n/i18n.js';
+import { tp } from '../i18n/i18n-pure.ts';
+import { t as tr } from '../i18n/i18n.ts';
 import { appendAll, clear, h } from '../core/core.ts';
 import { toolDisplayName } from '../core/tools.ts';
 import {

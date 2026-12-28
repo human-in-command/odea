@@ -12,7 +12,7 @@ import {
   ribbonGroupSummary,
 } from '../../../web/js/plans/plan-metering-ribbon-pure.ts';
 import { noMeterRestLine } from '../../../web/js/subscriptions/subscriptions-view-pure.ts';
-import { DICT, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.js';
+import { DICT, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.ts';
 
 function installFakeDom(fetchHandler) {
   const saved = {

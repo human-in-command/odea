@@ -3,7 +3,7 @@ import { $, clear, h, HUMAN_TYPE } from '../core/core.ts';
 import { messageLimitErrorText, messageTooLong } from '../composer/message-length-pure.js';
 import { createLocalMessage, shortcutFor } from '../composer/shortcuts-pure.js';
 import { ptPost } from '../for-you/for-you-post.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { shouldRebuildMessage } from '../messages/message-diff-pure.ts';
 import { messageEl, msgsById, renderMermaid } from '../messages/messages.ts';
 import { getHumanHandle, keepThread } from './thread-prefs.ts';

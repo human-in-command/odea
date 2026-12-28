@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { quotaLevelTier } from './account-quota-pure.ts';
 import { quotaPercent, scopeLabel } from './plan-metering-core-pure.ts';
 

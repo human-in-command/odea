@@ -7,8 +7,8 @@ import { bindDialog } from '../core/dialog.ts';
 import { registerPoll } from '../core/poll.ts';
 import { bindPopoverClamp, clampPopover } from '../shell/popover-clamp.js';
 import { createRereadGate } from '../core/change-pure.ts';
-import { t as tr } from '../i18n/i18n.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { t as tr } from '../i18n/i18n.ts';
+import { tp } from '../i18n/i18n-pure.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
 import { duration, agentState, sessionActivityState, sessionWorking, sessionBackgroundJob,
   workingIds, indexItems, kTokens, STATE_LABEL, stateLine,

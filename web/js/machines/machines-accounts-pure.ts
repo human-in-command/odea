@@ -1,4 +1,4 @@
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { QUOTA_ABSENT_CODES } from '../plans/plan-metering.ts';
 import { filterOrphanAccounts, isLocalAccount, QUOTA_RELIABILITY_KEYS } from '../plans/account-quota-pure.ts';
 import type { SubscriptionAccount } from '../plans/account-quota-pure.ts';

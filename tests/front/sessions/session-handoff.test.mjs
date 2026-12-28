@@ -7,7 +7,7 @@ let P; let C; let I;
 try {
   P = await import(fileURLToPath(new URL(dossier + 'sessions/handoff-pure.ts', import.meta.url)));
   C = await import(fileURLToPath(new URL(dossier + 'core/change-pure.ts', import.meta.url)));
-  I = await import(fileURLToPath(new URL(dossier + 'i18n/i18n-pure.js', import.meta.url)));
+  I = await import(fileURLToPath(new URL(dossier + 'i18n/i18n-pure.ts', import.meta.url)));
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

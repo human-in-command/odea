@@ -69,7 +69,7 @@ test('initGraph observes #scene with ResizeObserver, ignores 0x0, and reframes w
 
     const { initGraph } = await import(STATIC + 'js/network/network-init.js');
     const { graph } = await import(STATIC + 'js/network/network-graph.js');
-    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
+    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     setAppLanguage('en');
 
     graph.G = null;

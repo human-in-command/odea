@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const I = await import(STATIC + 'js/i18n/i18n-pure.js');
+const I = await import(STATIC + 'js/i18n/i18n-pure.ts');
 const R = await import(STATIC + 'js/network/network-pure.js');
 
 test('facts: messages, recent, threads and gesture', () => {

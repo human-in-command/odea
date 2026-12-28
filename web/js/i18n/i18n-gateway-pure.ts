@@ -1,5 +1,3 @@
-// @ts-check
-
 export const TEXTS = {
   fr: {
     'presence.code_unused': 'code pas encore utilisé',

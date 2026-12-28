@@ -2,7 +2,7 @@
 import { sessionAddress, ago, api, clear, errorBox, h, doSessionName } from '../core/core.ts';
 import { inputFields, threadKey, threadCommand, threadInstruction, answerBody, isRequest, buttonsState,
   sendable, isOver, minutesLeft, errorText, doneText } from './permission-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 export type PermissionCard = import('./permission-pure.ts').PermissionCard;
 export type InputField = import('./permission-pure.ts').InputField;

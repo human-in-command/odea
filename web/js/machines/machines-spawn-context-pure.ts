@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { RE_EFFORT_LABEL } from './machines-model-variants-pure.ts';
 import { connectedMachines, foldCard, machineRepos, repoIndex } from './machines-participants-pure.ts';
 import type { OfferRepos, RepoEntry } from './machines-participants-pure.ts';

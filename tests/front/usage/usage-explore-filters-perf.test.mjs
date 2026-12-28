@@ -19,7 +19,7 @@ import {
   resolveExploreNavigationFilter,
   validateParisDateTimeRange,
 } from '../../../web/js/usage/usage-explore-view-pure.ts';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 class MockNode {}
 
@@ -546,7 +546,7 @@ test('sessions pagination bounds initial DOM to 50 rows, keeps total & invariant
 test('metric switch is instant (0 fetches) and filter/groupBy click does 0 synchronous full redraw before response', async () => {
   await withMockDom(async () => {
     const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.ts');
-    const { t: tr } = await import('../../../web/js/i18n/i18n.js');
+    const { t: tr } = await import('../../../web/js/i18n/i18n.ts');
     const resp = makeRichResponse(2);
     resp.compare.total.calls = 100;
     resp.compare.total.input = 4000;
@@ -711,7 +711,7 @@ test('resolveExploreNavigationFilter preserves active filters on tab return and 
 test('custom range popover preserves user draft on validation error and submits Paris-parsed UTC ISO', async () => {
   await withMockDom(async () => {
     const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.ts');
-    const { t: tr } = await import('../../../web/js/i18n/i18n.js');
+    const { t: tr } = await import('../../../web/js/i18n/i18n.ts');
     const resp = makeRichResponse(2);
     /** @type {string[]} */
     const urls = [];

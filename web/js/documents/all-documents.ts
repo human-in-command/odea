@@ -10,8 +10,8 @@ import { missedTick } from '../core/core-pure.ts';
 import { resetUnread, unreadLineFor } from './all-documents-unread.ts';
 import { buildDocumentCard, cardIcon } from './document-card.ts';
 import { choiceChips, createFilterBar } from '../core/filter-bar.ts';
-import { t } from '../i18n/i18n.js';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { t } from '../i18n/i18n.ts';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { el, fill, readMemory, writeMemory } from './all-documents-view.ts';
 import { wireEvents } from './all-documents-events.ts';
 

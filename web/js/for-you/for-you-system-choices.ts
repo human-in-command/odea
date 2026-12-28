@@ -1,5 +1,5 @@
 import { clear, errorBox, h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 export type Option = {
   id: string;

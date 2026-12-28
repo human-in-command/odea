@@ -1,6 +1,6 @@
 import { $, h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
-import { t } from '../i18n/i18n.js';
+import { tp } from '../i18n/i18n-pure.ts';
+import { t } from '../i18n/i18n.ts';
 
 export type Row = import('./for-you-frieze-pure.ts').Row;
 

@@ -5,7 +5,7 @@ import { readableSize, SIZE_MAX } from '../attachments/attachments-pure.js';
 import { pageCategory, isAttachedDocument } from '../documents/documents-pure.ts';
 import { attachedThreadsList } from '../documents/documents-paths-pure.ts';
 import { filterBanner, currentBlock, hiddenDrafts, statusClass, textKey, accounts, panelContents, filtersOf, usefulFilters, keptBeforeFilter, keptRenders } from './decks-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { openOnesOf } from './decks-pure.ts';
 import { maxDocumentVersion } from './decks-pure.ts';
 

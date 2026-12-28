@@ -4,7 +4,7 @@ import { api } from '../core/core.ts';
 import { authorName } from '../messages/messages.ts';
 import { archivedDocumentMessage } from '../documents/documents-pure.ts';
 import { blockChoices, conflict, focusAfterDecision, mergeConflict, replaceBlock, mergeBlockUpdate, clickStatus, nextAfter, neighbor } from './decks-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { choiceHolder, screenBlock } from './decks-screen-work.ts';
 import { focusOfChosenPanel } from './decks-fields-pure.ts';
 import { onVersion } from './decks-version-pure.ts';

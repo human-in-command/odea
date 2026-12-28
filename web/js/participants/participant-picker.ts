@@ -1,5 +1,5 @@
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { api, h, navigate } from '../core/core.ts';
 import { openDialog } from '../core/dialog.ts';
 import { cachedArbitration, cachedQuotas, cachedQuotasUnread, createModels } from './participant-picker-models.ts';

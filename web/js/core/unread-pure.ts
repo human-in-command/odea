@@ -1,4 +1,4 @@
-import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.ts';
 
 const LABELS = Object.freeze({
   message_counts: 'unread.message_counts',

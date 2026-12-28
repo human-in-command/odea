@@ -1,7 +1,7 @@
 
 import { api } from '../core/core.ts';
 import { h } from '../core/core-dom.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { newerModelLines } from './levels-panel-newer-pure.ts';
 
 async function send(box: HTMLElement, onChanged: () => unknown, method: string, path: string, body: object) {

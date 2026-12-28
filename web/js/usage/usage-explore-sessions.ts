@@ -7,8 +7,8 @@ export type UsageSessionMinuteItem = import('./usage-explore-pure.ts').UsageSess
 export type UsageSessionMinutesPayload = import('./usage-explore-pure.ts').UsageSessionMinutesPayload;
 
 import { formatHourMinute, formatInteger, formatPercent, formatShortDayTime, formatUsage } from '../core/formats-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
-import { t as tr } from '../i18n/i18n.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
+import { t as tr } from '../i18n/i18n.ts';
 import { ago, h } from '../core/core.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
 import { modelPill } from '../participants/model-pure.ts';

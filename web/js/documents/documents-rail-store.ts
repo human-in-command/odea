@@ -1,7 +1,7 @@
 // Leaf module: never imports documents.js or documents-screen.js.
 
 import { $, api, h, navigate, timeDateWhen, when } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import {
   attachmentsLabel, cardSignature, classifyCard, countersPath, dateRange as filedDate,
   documentsCard, fileAwayHelp, filedWord, filingFeedback, isFiledLine, isNew, isNote, jumpLabel,

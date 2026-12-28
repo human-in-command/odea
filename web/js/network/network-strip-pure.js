@@ -1,6 +1,6 @@
 // @ts-check
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { instanceDayKey } from '../core/formats-pure.ts';
 
 /** @typedef {{series?: number[]|null}} Series */

@@ -5,7 +5,7 @@ import {
   drawerMergeSuggestion,
   duplicateMergeSuggestions,
 } from '../../../web/js/subscriptions/subscriptions-view-pure.ts';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 function createFakeDom(fetchHandler) {
   const saved = {

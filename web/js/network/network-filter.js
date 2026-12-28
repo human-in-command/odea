@@ -1,6 +1,6 @@
 
 import { h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { activitySession } from '../activity/activity.ts';
 import { sessionBackgroundJob, sessionWorking } from '../activity/activity-pure.ts';
 import { pressFilter } from './network-filter-pure.js';

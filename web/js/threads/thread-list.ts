@@ -1,7 +1,7 @@
 
 import { $, $$, sessionAddress, ago, all, api, afterAction, clear, errorBox, h, navigate, HUMAN_TYPE, doSessionName, parse, now } from '../core/core.ts';
 import { createRereadGate } from '../core/change-pure.ts';
-import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
 import { threadId } from '../shell/state.js';
 import { sectionHeader, unreadThread, iTakePart, waitingLine, loadThread, jumpToMessage, scopePill, pin,
   foldedSection } from './thread.ts';
@@ -14,7 +14,7 @@ import { filterThreads, normalizeQuery } from './thread-filter-pure.ts';
 import { shouldReloadMountedThread } from './thread-mount-pure.ts';
 import { missedTick } from '../core/core-pure.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
-import { t as tr } from '../i18n/i18n.js';
+import { t as tr } from '../i18n/i18n.ts';
 import { listClock } from '../wakeups/wakeups-display.ts';
 import { threadHasWorking, threadHasBackgroundJob, threadBackgroundJobState, setKnownThreads } from '../activity/activity.ts';
 import { backgroundJobLabel, threadBackgroundJobInfo } from '../activity/activity-threads-pure.ts';

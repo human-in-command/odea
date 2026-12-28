@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { adoptReadReader, answeredAt, answerIsSent, leftEmptyNote, readerGesture } from '../../../web/js/decks/decks-answer-pure.ts';
 import { stackBottom } from '../../../web/js/decks/decks-review-pure.ts';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const reader = (state, unsent, remaining = 0) => ({ state, unsent, remaining, unread: false });
 const synced = (value) => ({ reader: value, gestures: 0, gestureMark: 0, mustReread: false });

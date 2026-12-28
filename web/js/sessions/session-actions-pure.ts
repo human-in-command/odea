@@ -64,7 +64,7 @@ export type KnownUser = {
   display_name?: string|null
 };
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { handoffNoteItem, handoffItem } from './handoff-pure.ts';
 import { FAMILIES, TOOLS } from '../core/tools.ts';
 

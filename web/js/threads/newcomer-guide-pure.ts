@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { launchRefusalText } from '../participants/spawn-refusal-pure.ts';
 
 export type GuideStep = {id: string, state: string};

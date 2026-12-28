@@ -3,7 +3,7 @@
 // (#2176). Each `details` below is copied from the server's golden bytes.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
 import { approvalBody, approvalRequested } from '../../../web/js/machines/machines-repos-pure.ts';
 import { launchRefusalText } from '../../../web/js/participants/spawn-refusal-pure.ts';
 

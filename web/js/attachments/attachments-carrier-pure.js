@@ -1,6 +1,6 @@
 // @ts-check
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { formatSize, instanceParts } from '../core/formats-pure.ts';
 
 import { GENERIC, rendered } from './attachments-types-pure.js';

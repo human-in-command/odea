@@ -1,7 +1,7 @@
 
 import { $, ifText } from '../core/core.ts';
 import { goalCardSig } from './goal-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { msgsById } from '../messages/messages.ts';
 import { whoLabel } from './one-to-one-thread-pure.ts';
 import { peopleCard, updateGuestsOfThread, updateMarksListening, updateParticipantGauge } from '../participants/participants.ts';

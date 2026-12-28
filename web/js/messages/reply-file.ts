@@ -1,5 +1,5 @@
 import { h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { download, enlargeImage, thumbnail } from '../attachments/attachments-media.js';
 import { replyFileView } from './reply-file-pure.ts';
 

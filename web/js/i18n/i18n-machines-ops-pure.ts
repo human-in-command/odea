@@ -1,5 +1,3 @@
-// @ts-check
-
 export const TEXTS = {
   fr: {
     'consent.unprompted_actions': 'Sur cette machine, {outil} exécutera des commandes et modifiera des fichiers sans te demander. Cela vaut aussi quand tu l’utilises toi-même dans ce mode.',

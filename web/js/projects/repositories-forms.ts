@@ -6,7 +6,7 @@ export type Preflight = {ok: boolean, issues?: import('../../../tests/front/type
 
 
 import { api, clear, h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { spacePills, nextProjectSpaces, contextLabels } from '../core/context-filter-pure.ts';
 import {
   formatPreflightIssue,

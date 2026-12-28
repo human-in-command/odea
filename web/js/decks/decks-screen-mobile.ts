@@ -2,7 +2,7 @@
 import { clear, h } from '../core/core.ts';
 import { bindDialog } from '../core/dialog.ts';
 import { renderText, renderMermaid } from '../messages/messages.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import {
   summary, blockChoices, statusClass, headerBody, isHeader, isSection, isTouch, swiped,
   stackBottom, summaryLabel, positionLabel, chipLabel, remarksLabel, statusLabel,

@@ -3,7 +3,7 @@ import { now } from '../core/core-pure.ts';
 import { formatDecimal, formatHourMinute, formatInteger, formatShortDay, formatShortDayTime } from '../core/formats-pure.ts';
 import { contextMode } from '../core/context-filter-pure.ts';
 import { currentContextFilter } from '../core/context-filter.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { current } from '../shell/state.js';
 import { getSceneCtx } from './network-graph.js';
 import { agentColor, forgetPalette } from './network-palette.js';

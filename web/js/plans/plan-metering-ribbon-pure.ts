@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.ts';
 import { localAccountStatus } from './subscription-models-pure.ts';
 import { canonicalAccountName, filterOrphanAccounts, isLocalAccount } from './account-quota-pure.ts';

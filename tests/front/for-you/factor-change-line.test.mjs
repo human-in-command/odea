@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const FY = await import(STATIC + 'js/for-you/for-you-pure.ts');
-const { setAppLanguage, tp } = await import(STATIC + 'js/i18n/i18n-pure.js');
+const { setAppLanguage, tp } = await import(STATIC + 'js/i18n/i18n-pure.ts');
 
 test('factorLine words each change in the active language', () => {
   const code = { kind: 'code', action: 'changed', label: null };

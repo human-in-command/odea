@@ -5,7 +5,7 @@ import { openDialog } from '../core/dialog.ts';
 import { pageCategory, archivePath, audiencePath, pinPath, detachPath, listPath, archivedDocumentMessage, nextInList } from '../documents/documents-pure.ts';
 import { recordPinDocument, recordStateDocument } from '../documents/documents-rail-store.ts';
 import { layerPath } from '../documents/documents-screen-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { documentFeedbackPath } from './decks-pure.ts';
 import { roundAfterGesture } from './decks-round-pure.ts';
 import { anchorToSend, choicesElsewhere, passageLeft, readerGesture, sendDeckAnswer } from './decks-answer-pure.ts';

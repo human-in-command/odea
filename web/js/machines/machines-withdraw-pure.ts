@@ -1,4 +1,4 @@
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import type { MachinesMachineRecordJSON } from '../../../tests/front/types/api.generated.js';
 
 /** A machine of the administration page, as the server serves it. */

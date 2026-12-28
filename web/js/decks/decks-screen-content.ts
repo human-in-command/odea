@@ -3,7 +3,7 @@ import { clear, h } from '../core/core.ts';
 import { renderMermaid } from '../messages/messages.ts';
 import { imageFrame, fileCard, videoReader, audioReader, download } from '../attachments/attachments.js';
 import { classifyDeckAttachment, fileOf } from './decks-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 export type DeckBlock = import('./decks-blocks-pure.ts').DeckBlock;
 export type DeckAttachment = import('./decks-blocks-pure.ts').DeckAttachment;

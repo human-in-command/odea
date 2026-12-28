@@ -1,5 +1,3 @@
-// @ts-check
-
 export const TEXTS = {
   fr: {
     'presets.confirm_del': 'Supprimer « {titre} » ? Le titre redevient libre.',

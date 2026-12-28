@@ -60,7 +60,7 @@ test('paletteScene caches reads, refreshes after forgetPalette and odea:theme, a
     const palMod = await import(STATIC + 'js/network/network-palette.js');
     const { initGraph } = await import(STATIC + 'js/network/network-init.js');
     const { graph } = await import(STATIC + 'js/network/network-graph.js');
-    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
+    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     setAppLanguage('en');
 
     palMod.forgetPalette();

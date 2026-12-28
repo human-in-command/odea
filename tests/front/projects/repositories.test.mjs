@@ -10,7 +10,7 @@ const R = {
 };
 const S = await import(STATIC + 'js/projects/repositories-services-pure.ts');
 const M = await import(STATIC + 'js/machines/machines-pure.ts');
-const I = await import(STATIC + 'js/i18n/i18n-pure.js');
+const I = await import(STATIC + 'js/i18n/i18n-pure.ts');
 
 const SAMPLE = [
   {

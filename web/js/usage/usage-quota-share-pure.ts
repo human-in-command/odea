@@ -4,7 +4,7 @@ export type Apiv3UsagePaidQuotaEstimate = import('../../../tests/front/types/api
 export type Apiv3QuotaEstimateState = import('../../../tests/front/types/api.generated.js').Apiv3QuotaEstimateState;
 export type Apiv3UsagePaidQuotaWindow = import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaWindow;
 
-import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.ts';
 import { formatInteger, formatPercent, formatShortDayDateTime, formatTokensShort } from '../core/formats-pure.ts';
 
 function langOf(lang?: string|null|undefined): 'fr'|'en' {

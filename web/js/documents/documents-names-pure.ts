@@ -1,5 +1,5 @@
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 
 export type DocLine = Record<string, unknown>;
 export type DeckReader = import('../../../tests/front/types/api.generated.js').Apiv3DeckReaderSummary;

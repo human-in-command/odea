@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const I = await import(STATIC + 'js/i18n/i18n-pure.js');
+const I = await import(STATIC + 'js/i18n/i18n-pure.ts');
 
 test('normalizeLanguage recognizes fr/en and regional variants', () => {
   assert.equal(I.normalizeLanguage('fr'), 'fr');
@@ -477,22 +477,22 @@ test('DICT has no duplicate key in FR or EN catalog', async () => {
 
 test('unified Document/Panel terminology: no assemblage/review deck/block labels in document & deck UI catalogs (#2557)', async () => {
   const targetedCatalogs = [
-    'i18n-documents-pure.js',
-    'i18n-decks-pure.js',
-    'i18n-decks-work-pure.js',
-    'i18n-for-you-pure.js',
-    'i18n-for-you-ops-pure.js',
-    'i18n-events-pure.js',
-    'i18n-threads-pure.js',
-    'i18n-messages-pure.js',
-    'i18n-readers-pure.js',
+    'i18n-documents-pure.ts',
+    'i18n-decks-pure.ts',
+    'i18n-decks-work-pure.ts',
+    'i18n-for-you-pure.ts',
+    'i18n-for-you-ops-pure.ts',
+    'i18n-events-pure.ts',
+    'i18n-threads-pure.ts',
+    'i18n-messages-pure.ts',
+    'i18n-readers-pure.ts',
   ];
   const strictUnitCatalogs = new Set([
-    'i18n-documents-pure.js',
-    'i18n-decks-pure.js',
-    'i18n-decks-work-pure.js',
-    'i18n-for-you-pure.js',
-    'i18n-for-you-ops-pure.js',
+    'i18n-documents-pure.ts',
+    'i18n-decks-pure.ts',
+    'i18n-decks-work-pure.ts',
+    'i18n-for-you-pure.ts',
+    'i18n-for-you-ops-pure.ts',
   ]);
   const retiredObjRe = /\b(?:assemblages?|review\s+decks?|assembl(?:y|ies))\b/i;
   const retiredDeckRe = /\bdecks?\b/i;

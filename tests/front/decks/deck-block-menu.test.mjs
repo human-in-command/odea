@@ -18,7 +18,7 @@ test('blockMenuActions computes 0, 1 (full-screen or history), or 2 actions with
 test('createDeckCardHead renders null for 0 actions, direct button for 1 action, and 2-item menu for v2+', async () => {
   const restore = installFakeDom();
   const openedHistory = [];
-  const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
+  const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.ts');
   setAppLanguage('en');
   const { createDeckCardHead } = await import('../../../web/js/decks/decks-screen-card-head.ts');
   const { createWorkState } = await import('../../../web/js/decks/decks-screen-work.ts');

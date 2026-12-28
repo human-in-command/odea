@@ -13,7 +13,7 @@ import {
   projectSpaceLabel,
   withContextParam,
 } from '../../../web/js/core/context-filter-pure.ts';
-import { tp } from '../../../web/js/i18n/i18n-pure.js';
+import { tp } from '../../../web/js/i18n/i18n-pure.ts';
 
 class FakeNode {
   constructor(tag) {

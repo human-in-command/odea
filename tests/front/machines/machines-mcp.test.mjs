@@ -31,7 +31,7 @@ test('mcpForTool picks the installation of the tool', () => {
 });
 
 test('MCP labels are plain text: no backtick in any language', async () => {
-  const { TEXTS } = await import('../../../web/js/i18n/i18n-machines-ops-pure.js');
+  const { TEXTS } = await import('../../../web/js/i18n/i18n-machines-ops-pure.ts');
   let seen = 0;
   for (const catalog of Object.values(TEXTS)) {
     for (const [key, label] of Object.entries(catalog)) {

@@ -1,4 +1,4 @@
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { decimalMark } from '../core/formats-pure.ts';
 import { TOOLS } from '../core/tools.ts';
 

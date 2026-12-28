@@ -2,7 +2,7 @@
 import { $, $$, clear, h } from '../core/core.ts';
 import { ptDone, ptState } from '../for-you/for-you-shared.ts';
 import { ptQuestion } from '../for-you/for-you-questions.ts';
-import { t as tr } from '../i18n/i18n.js';
+import { t as tr } from '../i18n/i18n.ts';
 import { bubbleLabel, questionBubbles } from './question-bubble-pure.ts';
 import { current, threadId } from '../shell/state.js';
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 import { classifyEvent, eventRendering } from '../../web/js/events/events-pure.ts';
 import { accountMarkToggles } from '../../web/js/machines/machines-pure.ts';
-import { DICT, setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
+import { DICT, setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.ts';
 
 class FakeNode {
   constructor(tag) {

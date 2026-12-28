@@ -1,6 +1,6 @@
 
 import { h, toolName } from '../core/core.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { nonNativeProvider } from './machines-board-pure.ts';
 import type { BoardColumn, BoardToolRow } from './machines-board-pure.ts';
 import { filterItems, unreadAt } from './machines-view-pure.ts';

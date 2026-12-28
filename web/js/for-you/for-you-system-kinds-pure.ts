@@ -1,4 +1,4 @@
-import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { alertText } from '../admin/logins-pure.ts';
 import { formatProjectAlertSummary } from '../projects/repositories-pure.ts';
 import { launchConsentView } from '../machines/launch-consent-pure.ts';

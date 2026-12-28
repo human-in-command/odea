@@ -1,5 +1,5 @@
 import { h } from './core-dom.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { shouldRenavigateSamePath } from './anchor-pure.ts';
 import { appEl, current, docRef, showLock, threadId } from '../shell/state.js';
 import { mergeScopes, actionScope, goneDecks, affectedViews, createHiddenStreamTracker } from './change-pure.ts';

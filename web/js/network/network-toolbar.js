@@ -5,8 +5,8 @@ import { createFilterBar } from './network-filter.js';
 import { frameView, reframeTitle } from './network-frame.js';
 import { graph as sharedGraph } from './network-graph.js';
 import { themeGroup } from '../shell/theme.js';
-import { tp } from '../i18n/i18n-pure.js';
-import { t as tr } from '../i18n/i18n.js';
+import { tp } from '../i18n/i18n-pure.ts';
+import { t as tr } from '../i18n/i18n.ts';
 import { updateCaption } from './network-caption.js';
 import { columnLegendKey, threadsLegendKey } from './network-legend-pure.js';
 

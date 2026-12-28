@@ -1,5 +1,5 @@
 // Never import readers.ts or readers-text-archives.ts (avoids circular imports).
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { clear, h } from '../core/core.ts';
 import {
   nameExtension, filterAndSortTable, normalizeSpreadsheetSheet,

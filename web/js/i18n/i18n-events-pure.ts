@@ -1,5 +1,3 @@
-// @ts-check
-
 export const TEXTS = {
   fr: {
     'ev.guest_code': '{par} a invité {qui}',

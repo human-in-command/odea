@@ -4,7 +4,7 @@ export type ProjectView = import('./repositories-pure.ts').ProjectView;
 
 
 import { api, h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import {
   activeMandate,
   revokedMandates,

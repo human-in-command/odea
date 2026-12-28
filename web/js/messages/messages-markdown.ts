@@ -1,6 +1,6 @@
 
 import { copyButton, h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { parseBlocks, parseMarkdownChunks } from '../composer/markdown-pure.js';
 import { innerPath } from '../core/paths-pure.ts';
 import { renderRefText, resolveInlineCodeRef, splitRefs } from '../core/refs-pure.ts';

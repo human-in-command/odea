@@ -20,7 +20,7 @@ export type ShareBanner = {
 };
 
 import { instanceTimeOf } from './wakeups-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 // Infinity sorts missing/unreadable dates after all valid deadlines.
 const momentOf = (iso: string|null|undefined): number => {

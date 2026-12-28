@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { awaitingClickCount, awaitsConsent, launchConsentView } from '../../../web/js/machines/launch-consent-pure.ts';
 import { connectedMachineBlockerLine } from '../../../web/js/machines/machines-participants-pure.ts';
 import { forYouParts } from '../../../web/js/for-you/for-you-pure.ts';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const card = { kind: 'unprompted_actions', machine: 'workstation', tool: 'Claude Code', mine: true };
 

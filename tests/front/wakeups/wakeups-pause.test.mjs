@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 const web = (rel) => new URL(`../../../web/${rel}`, import.meta.url).href;
 const P = await import(web('js/sessions/auto-handoff-pure.ts'));
-const I = await import(web('js/i18n/i18n-pure.js'));
+const I = await import(web('js/i18n/i18n-pure.ts'));
 
 class FakeNode {
   constructor(tag) {

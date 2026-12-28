@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { clear, errorBox, h, readFile, doSessionName, when } from '../core/core.ts';
 import { openDialog } from '../core/dialog.ts';
 import { attachmentAuthor, attachmentName, attachmentPath, attachmentSize, readableSize } from '../attachments/attachments-pure.js';

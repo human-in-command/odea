@@ -7,7 +7,7 @@ const env = installFakeDom();
 env.mountNetworkDom();
 
 const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url));
-const { setAppLanguage } = await load('i18n/i18n-pure.js');
+const { setAppLanguage } = await load('i18n/i18n-pure.ts');
 const bundle = await load('network/network-bundle.js');
 const { recovery } = await load('network/network-recovery.js');
 const { selectRendered } = await load('network/network-renders.js');

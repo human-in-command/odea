@@ -1,5 +1,5 @@
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { deckStanding, isFiledLine, isNew, isNote, lineNature, lineState, listFromDeck, presentLines, readerOf, recordOf, sign } from './documents-names-pure.ts';
 
 export type ThreadIndex = { byDeck: Map<number, import('./documents-names-pure.ts').DocLine>, byDoc: Map<number, import('./documents-names-pure.ts').DocLine>,

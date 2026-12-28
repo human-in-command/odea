@@ -2,7 +2,7 @@
 import { clear, h } from '../core/core.ts';
 import { openDialog } from '../core/dialog.ts';
 import { leaveQuestion } from './decks-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 export type DeckState = import('./decks-screen-work.ts').DeckState;
 export type DeckDrafts = import('./decks-screen-work.ts').DeckDrafts;

@@ -5,7 +5,7 @@ import { forPicker, lengthWarning } from '../composer/composer.js';
 import { deletable, deleteLabel, deletionPath, deletionQuestion, deletionRefusal, presentLines } from './documents-pure.ts';
 import { markdownFileName } from '../threads/download-pure.ts';
 import { ptPost } from '../for-you/for-you-post.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { adjustScale, hiddenParam, messageEl, renderMermaid } from '../messages/messages.ts';
 
 export type RemarkDoc = { id: number, thread_id: number, created_at?: string, title?: string, content?: string | null };

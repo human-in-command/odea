@@ -6,7 +6,7 @@ import {
   actionsList, stateLabel, datesLine, validName, normalizePermissions, permissionLabel,
   invitationMessage,
 } from '../../../web/js/threads/gateway-pure.ts';
-import { setAppLanguage, currentAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage, currentAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
 
 const f = (iso) => iso.slice(0, 10);
 

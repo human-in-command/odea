@@ -1,5 +1,3 @@
-// @ts-check
-
 export const TEXTS = {
   fr: {
     'trv.depuis_on_one': 'Depuis tes retours ({quand}) : {n} panneau nouveau ou modifié, seul affiché.',

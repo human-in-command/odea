@@ -1,5 +1,5 @@
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { instanceDayKey, instanceParts } from '../core/formats-pure.ts';
 import { CITATION_MAX, squeeze, tighten } from './decks-anchors-pure.ts';
 

@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 
 import { newerModelLines } from '../../../web/js/plans/levels-panel-newer-pure.ts';
 import { scopeLabel } from '../../../web/js/plans/plan-metering-core-pure.ts';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const OFFER = {
   tool: 'claude-code', provider: 'anthropic', rank: 40, model: 'claude-opus-5-7', used: 'claude-opus-5-6',

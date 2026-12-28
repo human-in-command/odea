@@ -11,7 +11,7 @@ import {
   resolveInvitationTeamName,
   splitInvitations,
 } from './people-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { ROLE, STATE, isSyntheticEmail, state, emailField, say, confirm, copy } from './people-ui.ts';
 
 import type {

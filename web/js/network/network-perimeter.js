@@ -4,7 +4,7 @@ import { graph } from './network-graph.js';
 import { h } from '../core/core.ts';
 import { paletteScene } from './network-palette.js';
 import { quarterPlate } from './network-plates.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));
 

@@ -21,7 +21,7 @@ document.createElement = (tag) => {
 };
 
 const { participantsWindow } = await import('../../../web/js/participants/participant-picker.ts');
-const { tp } = await import('../../../web/js/i18n/i18n-pure.js');
+const { tp } = await import('../../../web/js/i18n/i18n-pure.ts');
 
 const all = (node, out = []) => {
   out.push(node);

@@ -1,7 +1,7 @@
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { api, clear, errorBox, h } from '../core/core.ts';
-import { t } from '../i18n/i18n.js';
+import { t } from '../i18n/i18n.ts';
 import { placeOf, PLACES } from './shortcuts-pure.js';
 import { lengthWarning, loadPresets } from './composer.js';
 

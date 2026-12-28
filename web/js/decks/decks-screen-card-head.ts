@@ -5,7 +5,7 @@ import { bindMenu, fillMenuItems } from '../core/menu.ts';
 import { authorName, renderInline, renderText, renderMermaid } from '../messages/messages.ts';
 import { thumbnail, videoReader, enlargeImage } from '../attachments/attachments.js';
 import { blockChoices, statusClass, headerBody, isHeader, isSection, blockMenuActions, isLiveSection, deckSlides, slideIndexForBlock, slideRemarksCount, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, headerTitle, keyStroke, classifyDeckAttachment } from './decks-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions, responseVersions, versionHasAttachment } from './decks-pure.ts';
 import { blockCommentButtonState, readingMarkers, readOffset } from './decks-pure.ts';
 import { remarkFromFullScreen } from './decks-remarks-pure.ts';

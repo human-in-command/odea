@@ -182,7 +182,7 @@ test('all ⋯ menus pass { title, items } so .gs-menu-title renders', async () =
     const { createDrawerCells } = await import(STATIC + 'js/machines/machines-cells-drawer.ts');
     const { renderOvThreads } = await import(STATIC + 'js/network/network-panels.js');
     const { loadSessions } = await import(STATIC + 'js/sessions/sessions.ts');
-    const { tp } = await import(STATIC + 'js/i18n/i18n-pure.js');
+    const { tp } = await import(STATIC + 'js/i18n/i18n-pure.ts');
 
     setCurrentUser({ id: 1, login: 'alex', display_name: 'Alex' });
     const teamCard = peopleCard({

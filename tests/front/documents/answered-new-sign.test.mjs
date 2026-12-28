@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lineSign, line } from '../../../web/js/documents/all-documents-groups-pure.ts';
-import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
 
 const NOW = new Date('2026-12-25T10:00:00Z');
 const base = {

@@ -1,5 +1,5 @@
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { $, api, clear, errorBox, h, navigate, doSessionName, when } from '../core/core.ts';
 import { bindMenu, fillMenuItems } from '../core/menu.ts';
 import { registerPoll } from '../core/poll.ts';

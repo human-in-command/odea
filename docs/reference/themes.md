@@ -4,7 +4,7 @@
 
 Every colour of the Odea interface lives in CSS variables declared in `web/odea.css` (full generated list in [design-tokens.md](design-tokens.md)); no hardcoded colour is allowed outside the token blocks. The attributes `data-theme` (`sombre` = dark, or `clair` = light), `data-palette` (palette: `editorial` (the default), `sideral`, `emeraude`, `forge`, `obsidienne`, `nocturne`), `data-style3d` (style of the 3D Network view: `g` Sidereal, `i` Hologram, `j` Prism) and `data-sol` (floor marker: `aucun`, the default, or `radar`, `points`, `grille`) are set on `<html>` before first render by `web/js/theme-boot.js`, then updated live by `web/js/shell/theme.js` (`odea:theme` event).
 
-Six palettes are built in, and each one exists in two versions, dark and light. The `⋯` menu offers both: the palette choice and the dark/light choice are independent (`odea.palette` and `odea.theme` in localStorage). The palettes are **Editorial** (the default), **Sidereal**, **Emerald**, **Forge**, **Obsidian** and **Nocturne**; their menu labels come from the `theme.pal_<id>` keys of `web/js/i18n/i18n-shell-pure.js`. Your own palette needs only the CSS variables listed below, in both versions.
+Six palettes are built in, and each one exists in two versions, dark and light. The `⋯` menu offers both: the palette choice and the dark/light choice are independent (`odea.palette` and `odea.theme` in localStorage). The palettes are **Editorial** (the default), **Sidereal**, **Emerald**, **Forge**, **Obsidian** and **Nocturne**; their menu labels come from the `theme.pal_<id>` keys of `web/js/i18n/i18n-shell-pure.ts`. Your own palette needs only the CSS variables listed below, in both versions.
 
 ## Structure of the CSS blocks
 
@@ -104,7 +104,7 @@ Where it is registered: the light version needs no list of its own. It is the pa
 ## Wire the palette into the `⋯` menu
 
 1. **`web/js/shell/theme-pure.js`**: add the identifier to `PALETTES`, and a getter for its label to `PALETTE_LABELS` (`get <id>() { return tp('theme.pal_<id>'); }`).
-2. **`web/js/i18n/i18n-shell-pure.js`**: add `theme.pal_<id>` to the French and the English catalogs.
+2. **`web/js/i18n/i18n-shell-pure.ts`**: add `theme.pal_<id>` to the French and the English catalogs.
 3. **`web/js/theme-boot.js`**: add the identifier to the guard on `localStorage.getItem('odea.palette')` (avoids any flash on load).
 4. **`web/odea.css`**: add the `--pal-<id>` token in `:root` and the rule `.pal-chip.pal-<id> { background: var(--pal-<id>); }` (the swatch of the menu, `pal-chip pal-<id>`).
 5. **`tests/front/shell/theme.test.mjs`**: add the dark and the light palette to `TOUTES_PALETTES` (with a `<ID>_CLAIR` constant, as for the existing palettes) to lock their WCAG AA contrast in both versions.

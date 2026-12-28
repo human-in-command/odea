@@ -3,8 +3,8 @@ import { $, ago, all, api, clear, DECISION_KIND, errorBox, h, humanAgent, naviga
   sessionNameEl, tag, when } from '../core/core.ts';
 import { accessLabel } from './access-pure.ts';
 import { canConfirmGoal, goalReminderLine, goalStaleLine } from './goal-pure.ts';
-import { t as tr } from '../i18n/i18n.js';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { t as tr } from '../i18n/i18n.ts';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { guestsLabel, isHidden, splitThreadDecisions, visibilityLine } from './one-to-one-thread-pure.ts';
 import { clockIcon, threadPill, wakeupsBanner } from '../wakeups/wakeups-display.ts';
 import { dateTime, sortActiveWakeups } from '../wakeups/wakeups-display-pure.ts';

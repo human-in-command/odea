@@ -8,7 +8,7 @@ import { missedTick } from '../core/core-pure.ts';
 export type ReadOptions = import('../core/core-pure.ts').ReadOptions;
 export type RequestError = {status?: number};
 import type { Reply } from '../../../tests/front/types/api.generated.js';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 
 export async function loadLogins(opts?: ReadOptions) {
   const view = $('#view-connexions');

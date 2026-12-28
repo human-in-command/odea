@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { documentSign } from '../../../web/js/documents/documents-names-pure.ts';
 import { classifyCard, indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents/documents-thread-pure.ts';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const filed = { state: 'filed', comment: 'read' };
 const delivered = { id: 9, kind: 'system', event: 'document', thread_id: 1,

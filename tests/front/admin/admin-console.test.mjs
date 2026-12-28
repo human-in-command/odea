@@ -1,7 +1,7 @@
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
 
 const chemin = fileURLToPath(new URL('../../../web/js/admin/admin-console-pure.ts', import.meta.url));
 let P;

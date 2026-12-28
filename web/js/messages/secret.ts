@@ -1,6 +1,6 @@
 // Secret values live only in the masked field during send/reveal; never stored in localStorage.
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { api, clear, copyText, errorBox, h, svgIcon } from '../core/core.ts';
 
 export type ContentHumanSecretListResponse = import('../../../tests/front/types/api.generated.js').ContentHumanSecretListResponse;

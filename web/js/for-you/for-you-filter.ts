@@ -1,5 +1,5 @@
 import { clear, h } from '../core/core.ts';
-import { tp, currentAppLanguage } from '../i18n/i18n-pure.js';
+import { tp, currentAppLanguage } from '../i18n/i18n-pure.ts';
 import { tint } from './for-you-shape.ts';
 import { REQUESTS } from './for-you-frieze-pure.ts';
 

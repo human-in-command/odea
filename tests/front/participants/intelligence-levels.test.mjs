@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { COGNITIVE_TIERS, cognitiveTierRank, cognitiveTierOfRank, cognitiveTierForSession } from '../../../web/js/participants/model-selection-pure.ts';
-import { DICT, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.js';
+import { DICT, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.ts';
 
 function installFakeDom(fetchHandler) {
   const saved = {

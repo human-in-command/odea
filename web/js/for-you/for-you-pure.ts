@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { plainDecks } from './for-you-deck-pure.ts';
 import { initials } from '../core/formats-pure.ts';
 import { displayName } from '../sessions/sessions-pure.ts';

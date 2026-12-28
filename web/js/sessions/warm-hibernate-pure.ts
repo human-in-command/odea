@@ -1,6 +1,6 @@
 import type { WarmHibernateSettings } from '../../../tests/front/types/api.js';
 import type { SessionMetrics } from './session-row-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { LIMITS } from '../core/limits-pure.ts';
 
 export type { WarmHibernateSettings, SessionMetrics };

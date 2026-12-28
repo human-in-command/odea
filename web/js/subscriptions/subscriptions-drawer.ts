@@ -37,7 +37,7 @@ export type PoolView = {primary: PoolQuota|null, primaryGroup: QuotaPool|null, s
    secondaryCount: number, pct: number|null, tier: string};
 
 import { ago, api, clear, errorBox, h, parse, span, toolName, when } from '../core/core.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.ts';
 import {
   accountArbitrationMode,

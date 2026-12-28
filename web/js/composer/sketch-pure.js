@@ -1,6 +1,6 @@
 // @ts-check
 
-import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { instanceParts } from '../core/formats-pure.ts';
 const PNG_KEY = 'odea:croquis';
 export const DEFAULT_CANVAS = [1080, 380];

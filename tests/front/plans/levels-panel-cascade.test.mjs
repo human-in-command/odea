@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { buildLevelsCascade, groupCandidatesByProvider } from '../../../web/js/plans/levels-cascade-pure.ts';
 import { scopeLabel } from '../../../web/js/plans/plan-metering-core-pure.ts';
-import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 function installFakeDom() {
   const saved = {

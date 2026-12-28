@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { NOTICE_RENDERERS } from '../../../web/js/events/events-notices-pure.ts';
 
 const line = (data) => NOTICE_RENDERERS.wake(data, /** @type {any} */ ({})).texte;

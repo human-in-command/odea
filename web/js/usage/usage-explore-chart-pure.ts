@@ -44,7 +44,7 @@ export type RhythmViewModel = {
   slice: { startBar: number, endBar: number, from: string, to: string } | null;
 };
 
-import { currentAppLanguage, translate } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, translate } from '../i18n/i18n-pure.ts';
 import { formatHourMinute, formatShortDay, instanceParts } from '../core/formats-pure.ts';
 import { compareRowDisplayLabel, measureFieldValue } from './usage-explore-pure.ts';
 

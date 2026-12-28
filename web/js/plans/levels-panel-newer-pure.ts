@@ -1,5 +1,5 @@
 import { formatTokensShort, formatUsd } from '../core/formats-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { scopeLabel } from './plan-metering-core-pure.ts';
 import { accountName, modelName } from './levels-panel-pure.ts';
 

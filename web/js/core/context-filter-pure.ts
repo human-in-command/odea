@@ -1,4 +1,4 @@
-import { currentAppLanguage, translate } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, translate } from '../i18n/i18n-pure.ts';
 import { filteredViewIds } from '../shell/screens-pure.js';
 
 export const STORAGE_KEY = 'odea.context_filter';

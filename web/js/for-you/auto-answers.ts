@@ -1,7 +1,7 @@
 // The display follows the server only: a click (threshold, "I'll answer", correction)
 // waits for the server response before showing anything new.
 import { $, $$, api, clear, errorBox, fmtHM, h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { ptState } from './for-you-shared.ts';
 import {
   THRESHOLDS, automaticModeNotice, correctionCheck, correctionOffers, correctionStage, departureText,

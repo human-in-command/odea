@@ -4,7 +4,7 @@ import { POLL_DELAY_MS } from '../core/core-pure.ts';
 import { isRecentReadingAnswer } from './screens-pure.js';
 import { current } from './state.js';
 import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from '../documents/all-documents-pure.ts';
-import { tn } from '../i18n/i18n-pure.js';
+import { tn } from '../i18n/i18n-pure.ts';
 import { refreshForYou } from '../for-you/for-you.ts';
 import { loadThreads, refreshThreads } from '../threads/thread-list.ts';
 import { loadMachineScreen } from '../machines/machines.ts';

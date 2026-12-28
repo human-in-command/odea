@@ -24,7 +24,7 @@ import {
   sparklinePaths,
   usageSparklineModel,
 } from '../../../web/js/subscriptions/subscriptions-view-pure.ts';
-import { DICT, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.js';
+import { DICT, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.ts';
 
 const ready = { available: true, excluded: false, reason: 'ready' };
 const full = { available: false, excluded: false, reason: 'full' };

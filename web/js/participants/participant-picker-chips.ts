@@ -4,7 +4,7 @@ export type LaunchBody = import('./participant-picker-pure.ts').LaunchBody;
 export type PickerContext = import('./participant-picker.ts').PickerContext;
 export type ApiFailure = Error & { status?: number, body?: { error?: string, why?: string } | null };
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { api, clear, h, doSessionName, toolName } from '../core/core.ts';
 import {
   agentName, approvalBody, approvalRequested, launchSentence,

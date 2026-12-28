@@ -11,7 +11,7 @@ type InvitationRow = GatewayRow & {link?: string|null, code?: string|null, doc_l
 
 type GatewayDateFmt = (iso: string|null|undefined) => string;
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 export const DURATIONS = [
   { h: 1, get label() { return tp('pass.dur_1h'); } },
   { h: 4, get label() { return tp('pass.dur_4h'); } },

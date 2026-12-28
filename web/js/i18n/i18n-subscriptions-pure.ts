@@ -1,5 +1,3 @@
-// @ts-check
-
 export const TEXTS = {
   fr: {
     'forfaits.curve_aria': 'crédit consommé par tranche de {pas} h sur {n} jours (pic {pic})',

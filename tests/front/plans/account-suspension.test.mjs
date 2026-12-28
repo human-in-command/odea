@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { isSuspendedProvider, orderProvidersByImportance, ribbonKeepsAccount } from '../../../web/js/plans/plan-metering.ts';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 test('isSuspendedProvider: suspension holds per subscription without bleeding onto siblings', () => {
   assert.equal(isSuspendedProvider([{ provider: 'anthropic', suspended: true }]), true);

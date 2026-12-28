@@ -5,7 +5,7 @@ import { bubble, reactionPath, tagLabel, filterEmojis, action, QUICK_SET,
   emojiLabel, canReact, setOnes, fingerprint, computePalettePosition,
   createReactionWrites, pollRedrawIds } from './reactions-pure.ts';
 import { awaitingDelivery } from '../events/events-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 export type Msg = import('./reactions-pure.ts').ReactableMessage & {
   id: number, thread_id: number, reactions?: import('./reactions-pure.ts').ReactionPill[] | null, content?: string

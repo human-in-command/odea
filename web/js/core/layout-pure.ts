@@ -40,7 +40,7 @@ export interface PendingInvite {
   can_decide?: boolean;
 }
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { instanceParts } from './formats-pure.ts';
 import { externalAgentDisplayName, publicNameSource, shouldAppendOwner } from '../participants/agent-name-pure.ts';
 

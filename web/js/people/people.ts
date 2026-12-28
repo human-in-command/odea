@@ -15,8 +15,8 @@ import {
   teamThreadCount,
 } from './people-pure.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
-import { t } from '../i18n/i18n.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
+import { t } from '../i18n/i18n.ts';
 import { ROLE, state, say, confirm, codeCard, platformView, linkCode, openInvitation } from './people-ui.ts';
 import { readDispositions, lentAgentsBlock } from '../core/layouts.ts';
 import { canOpenTeamManage, hasLoansInTeams, lentAgentLines } from '../core/layout-pure.ts';

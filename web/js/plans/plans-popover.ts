@@ -2,7 +2,7 @@
 import { ago, h, parse, when } from '../core/core.ts';
 import { scopeLabel, quotaDisplay, dayCurveHeading, levelTier, windowLengthRank } from './plan-metering.ts';
 import { shortDueDate } from '../participants/model-selection-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { formatTokensShort, formatPercent } from '../core/formats-pure.ts';
 import { compactDue, dueDate, reliabilityLabel, tagLabel } from './plans-shared.ts';
 import { ribbonCardModel, volumeLine } from './ribbon-card-pure.ts';

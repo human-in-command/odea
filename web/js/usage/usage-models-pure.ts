@@ -2,7 +2,7 @@
 export type UsageModelsResponse = import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/usage/models'>;
 export type UsageModelRow = NonNullable<UsageModelsResponse['paid']>[number];
 
-import { translate } from '../i18n/i18n-pure.js';
+import { translate } from '../i18n/i18n-pure.ts';
 import { formatInteger } from '../core/formats-pure.ts';
 import { exploreLevelLabel } from './usage-explore-pure.ts';
 import { formatDurationSeconds } from './usage-top-pure.ts';

@@ -1,5 +1,5 @@
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { svgIcon } from '../core/core.ts';
 import { thumbnail } from '../attachments/attachments.js';
 import { documentVersionBadge } from '../decks/decks-pure.ts';

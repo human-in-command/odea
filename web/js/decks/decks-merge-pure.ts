@@ -1,5 +1,5 @@
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { DEFAULT_CHOICE, statusClass, statusLabel } from './decks-choices-pure.ts';
 import { commentedByHuman, withPanels } from './decks-blocks-pure.ts';
 

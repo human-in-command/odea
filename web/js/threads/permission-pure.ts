@@ -21,7 +21,7 @@ export type PermissionCard = {
 };
 export type InputField = {name: string|null, text: string};
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 const REQUEST_TYPE = 'permission_request';
 
 export function isRequest(p: PermissionCard|null|undefined): boolean {

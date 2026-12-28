@@ -1,4 +1,4 @@
-import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { isRequest, permissionSignature } from '../threads/permission-pure.ts';
 import { SCREENS, compactionView, consentView, disconnectionView, enrollmentView, factorView, filled, gatewayView,
   inviteView, joinView, loginView, makeView, projectAlertView, repositoryView } from './for-you-system-kinds-pure.ts';

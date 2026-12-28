@@ -1,6 +1,6 @@
 
 import { now } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { DEFAULT_NETWORK_LAYERS } from '../threads/share-pure.ts';
 import { sessionWorking } from '../activity/activity-pure.ts';
 import { activitySession, workingOnes } from '../activity/activity.ts';

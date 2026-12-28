@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { DECK_PANELS_SHOWN, deckPanels, deckRichPanels } from '../../../web/js/for-you/for-you-deck-pure.ts';
 
 const card = (id, content, options = null) => ({ id, type: 'card', content, status: options ? 'open' : null,

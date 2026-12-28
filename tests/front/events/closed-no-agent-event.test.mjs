@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { eventRendering } from '../../../web/js/events/events-pure.ts';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const line = (event_data) => ({ kind: 'system', event: 'closed_no_agent', content: 'Thread closed automatically: no active participant left.', event_data });
 

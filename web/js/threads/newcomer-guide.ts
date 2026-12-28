@@ -1,6 +1,6 @@
 
 import { api, errorBox, h, navigate } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { browserSystem } from '../machines/machine-connect-pure.ts';
 import { connectInline, stopConnect } from '../machines/machine-connect.ts';
 import { approvalBody, askBody, installLine, launchFailureText, launchedThread, stepViews, toolLink } from './newcomer-guide-pure.ts';

@@ -1,9 +1,9 @@
 
-import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { timelineRenderSigs } from './network-panel-diff-pure.js';
 import { formatShortDay, formatShortDayTime } from '../core/formats-pure.ts';
 import { ageS, appendAll, clear, fmtHM, h, now, parse } from '../core/core.ts';
-import { t as tr } from '../i18n/i18n.js';
+import { t as tr } from '../i18n/i18n.ts';
 import {
   cutBound, cutOfPoint, sliceStart, sinceWindow, sinceRecent, barLevel, readingStep,
   replayByStroke, timelineSeries, tokensTitle, tokensBySlice, heatAt, liveHeat,

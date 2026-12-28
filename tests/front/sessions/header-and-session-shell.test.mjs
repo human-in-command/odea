@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const web = (rel) => new URL(`../../../web/${rel}`, import.meta.url).href;
-const I = await import(web('js/i18n/i18n-pure.js'));
+const I = await import(web('js/i18n/i18n-pure.ts'));
 const { SCREENS } = await import(web('js/shell/screens-pure.js'));
 
 class FakeNode {
@@ -239,7 +239,7 @@ test('header widgets redraw on language changes', async (t) => {
   };
 
   const { unregisterPoll } = await import(web('js/core/poll.ts'));
-  const { chooseLanguage } = await import(web('js/i18n/i18n.js'));
+  const { chooseLanguage } = await import(web('js/i18n/i18n.ts'));
   const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.ts'));
   const { startActivity, readActivity } = await import(web('js/activity/activity.ts'));
   t.after(() => { unregisterPoll('auto-handoff'); unregisterPoll('activity'); });

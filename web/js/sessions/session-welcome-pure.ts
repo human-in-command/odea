@@ -1,4 +1,4 @@
-import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
 import { formatDateTime, formatInteger, formatSize } from '../core/formats-pure.ts';
 
 export type ServedWelcome = {

@@ -1,5 +1,5 @@
 // Never import readers.ts (avoids circular imports).
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { clear, h } from '../core/core.ts';
 import { extractPptxSlideModel, parsePptxPresentation, parseRelsXml } from './readers-pure.ts';
 import { bytesToBase64, imageMimeByName, loadJsZip } from './readers-shared.ts';

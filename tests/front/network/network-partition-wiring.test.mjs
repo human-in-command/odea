@@ -32,7 +32,7 @@ const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url
 const { renderNetwork } = await load('network/network.js');
 const { setCurrent } = await load('shell/state.js');
 const { setOverviewData } = await load('network/network-view-state.js');
-const { setAppLanguage } = await load('i18n/i18n-pure.js');
+const { setAppLanguage } = await load('i18n/i18n-pure.ts');
 const { selectRendered } = await load('network/network-renders.js');
 const { applyRendered } = await load('network/network-render-switch.js');
 const { bundle3d, sceneHidden } = await load('network/network-bundle.js');

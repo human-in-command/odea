@@ -1,7 +1,7 @@
 import { $, clear, h } from '../core/core.ts';
 import { current } from '../shell/state.js';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { createRecovery, noticeOf } from './network-recovery-pure.js';
 
 /** @typedef {import('./network-recovery-pure.js').RecoveryState} RecoveryState */

@@ -2,7 +2,7 @@ export type RibbonEntry = import('./account-quota-pure.ts').RibbonEntry;
 export type UsageBucket = import('./account-quota-pure.ts').UsageBucket;
 export type SubscriptionAccount = import('./account-quota-pure.ts').SubscriptionAccount;
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { compactTokens } from './plan-metering-ribbon-pure.ts';
 import { normalizeScope, quotaDisplay, scopeLabel } from './plan-metering-core-pure.ts';
 import { shortDueDate } from '../participants/model-selection-pure.ts';

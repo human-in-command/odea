@@ -12,7 +12,7 @@ export type CatalogApi = {
   paintChipsAndDetailed: () => void;
 };
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { clear, h } from '../core/core.ts';
 import {
   connectedMachineBlockerLine, footerText, inviteCards as cardsGuest, splitSessionsByRepo,

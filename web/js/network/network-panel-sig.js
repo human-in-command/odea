@@ -1,4 +1,4 @@
-import { currentAppLanguage } from '../i18n/i18n-pure.js';
+import { currentAppLanguage } from '../i18n/i18n-pure.ts';
 import { ago, doSessionName, sessionState, textPresence } from '../core/core.ts';
 import { blockedText } from '../core/core-pure.ts';
 import { measuresText } from '../participants/participants.ts';

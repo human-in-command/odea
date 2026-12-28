@@ -153,7 +153,7 @@ const S = await import(fileURLToPath(
 const F = await import(fileURLToPath(
   new URL('../../../web/js/core/formats-pure.ts', import.meta.url)));
 const I = await import(fileURLToPath(
-  new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url)));
+  new URL('../../../web/js/i18n/i18n-pure.ts', import.meta.url)));
 
 egal('nombres courts : la virgule décimale suit la langue', () => {
   // Set FR explicitly: app.js boot above may have changed the shared i18n language.

@@ -1,6 +1,6 @@
 // @ts-check
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { h } from '../core/core.ts';
 import { imageTitle, isVideo } from './viewer-pure.js';
 

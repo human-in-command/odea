@@ -1,6 +1,6 @@
 import type { SessionLine } from './session-row-pure.ts';
 import type { BillingTier } from '../../../tests/front/types/api.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 export type { SessionLine, BillingTier };
 

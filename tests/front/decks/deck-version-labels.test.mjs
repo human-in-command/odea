@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { documentVersionBadge } from '../../../web/js/decks/decks-pure.ts';
 
 function withLang(lang, fn) {

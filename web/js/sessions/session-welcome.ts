@@ -1,6 +1,6 @@
 
 import { api, clear, copyButton, doSessionName, errorBox, h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { welcomeFacts, welcomeNoticeText, welcomeOutcome, welcomeText, welcomeView } from './session-welcome-pure.ts';
 import type { ActionSession, Strip } from './session-actions-core.ts';
 

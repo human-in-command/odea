@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 
 import { modelName, accountFilling, trendText, trendPaths, handoffLines, launchLines,
          LIST_MAX, PROJECT_KINDS, levelsPanelPath, nextProjectKind } from '../../../web/js/plans/levels-panel-pure.ts';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 const NAMES = new Map([['anthropic', 'Claude'], ['google', 'Google']]);
 
 const VIEW = {

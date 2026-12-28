@@ -10,7 +10,7 @@ export type IndexedRepo = {
   manquant?: boolean;
   a_approuver?: boolean;
 };
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { appendAll, clear, h } from '../core/core.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
 import {

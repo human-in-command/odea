@@ -1,7 +1,7 @@
 
 import { h } from '../core/core.ts';
 import { formatPercent } from '../core/formats-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { dueDate } from '../plans/plans-shared.ts';
 import { quotaRowsOf } from '../plans/subscription-quotas-pure.ts';
 

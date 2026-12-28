@@ -1,5 +1,5 @@
 import { freeColor, nearGold, slotBase } from '../core/tints-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { deckExcerpt } from './for-you-deck-pure.ts';
 import { questionTitle, readableExcerpt, splitOption } from './for-you-pure.ts';
 

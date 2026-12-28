@@ -6,7 +6,7 @@ import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const R = await import(STATIC + 'js/network/network-pure.js');
-const I = await import(STATIC + 'js/i18n/i18n-pure.js');
+const I = await import(STATIC + 'js/i18n/i18n-pure.ts');
 
 test('armedWakeup: a thread is armed only if its next_wakeup has its time set', () => {
   const at = '2026-12-08T05:30:00Z';

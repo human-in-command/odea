@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { activityName, sessionBackgroundJob, sessionWorking } from './activity-pure.ts';
 
 import type { SessionActivityResponseJSON as ActivityResponse } from '../../../tests/front/types/api.generated.js';

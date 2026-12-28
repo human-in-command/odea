@@ -1,5 +1,5 @@
 import { $, api, clearTints, h } from '../core/core.ts';
-import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { rememberRefs } from '../messages/messages.ts';
 import { deckEntries } from './for-you-deck-pure.ts';
 import { ptState } from './for-you-shared.ts';

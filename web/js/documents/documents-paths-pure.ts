@@ -1,5 +1,5 @@
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { WORDS, lineNature, recordOf, wordsOf } from './documents-names-pure.ts';
 
 export function archiveBannerLabel(par: unknown, whenAt: unknown): string {

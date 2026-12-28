@@ -5,7 +5,7 @@ import type { StripResult, TerminateLine } from './session-actions-core.ts';
 import type { SessionRow, ViewContext, StripElement, SilentOnes } from './sessions-shared.ts';
 
 import { unreadSentence } from '../core/unread-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { $, api, afterAction, appendAll, modelLabel, clear, errorBox, h, navigate, doSessionName,
   toolName } from '../core/core.ts';
 import { choiceChips, createFilterBar } from '../core/filter-bar.ts';

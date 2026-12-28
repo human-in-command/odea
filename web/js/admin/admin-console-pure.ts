@@ -1,4 +1,4 @@
-import { currentAppLanguage, tn } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tn } from '../i18n/i18n-pure.ts';
 
 export type AdmStorage = {
   getItem: ((k: string) => (string|null));

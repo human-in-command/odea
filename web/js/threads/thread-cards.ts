@@ -1,8 +1,8 @@
 
 import { ago, api, h, when } from '../core/core.ts';
 import { bindMenu, positionFloatingMenu } from '../core/menu.ts';
-import { t as tr } from '../i18n/i18n.js';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { t as tr } from '../i18n/i18n.ts';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import {
   brandItems, brandOf, clickGesture, isFolded, isNew, MARKS, NOTE_MAX,
   seenAfterReading, sinceDays,

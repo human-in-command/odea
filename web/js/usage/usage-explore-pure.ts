@@ -64,7 +64,7 @@ export type UsageSessionMinutesPayload = {
   minutes?: UsageSessionMinuteItem[] | null;
 };
 
-import { currentAppLanguage, translate, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, translate, tp } from '../i18n/i18n-pure.ts';
 import { formatHourMinute, formatInteger, formatShortDayTime, formatUsage, instanceParts } from '../core/formats-pure.ts';
 import { sessionLevelInfo } from '../participants/model-pure.ts';
 import { toolDisplayName } from '../core/tools.ts';

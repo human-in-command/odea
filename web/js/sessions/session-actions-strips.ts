@@ -9,7 +9,7 @@ import { formatLaunchAddress, offerModelSubscription } from '../participants/age
 import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { openNewThread } from '../participants/participant-picker.ts';
 import { EFFORT_MAX, sortThreadsByRepo, modelCatalog, effortField } from '../machines/machines-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { renderText } from '../messages/messages.ts';
 import { handoffBodyUI, handoffEffect, shortHandoffEffect, batchHandoffEffect, sessionHandoffOffers,
   handoffBatch, handoffResult, handoffNoteThreadsText, isCreditPausedSession } from './handoff-pure.ts';

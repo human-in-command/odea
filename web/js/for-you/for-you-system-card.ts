@@ -1,6 +1,6 @@
 import { $, ago, api, clear, doSessionName, errorBox, h, humanAgent, navigate, sessionAddress } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
-import { t } from '../i18n/i18n.js';
+import { tp } from '../i18n/i18n-pure.ts';
+import { t } from '../i18n/i18n.ts';
 import { forYouSpaceBadge, ptState, showForYouToast } from './for-you-shared.ts';
 import { getCurrentUser, isPlatformAdmin } from '../shell/state.js';
 import { choiceBlock } from './for-you-system-choices.ts';

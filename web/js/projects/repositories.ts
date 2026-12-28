@@ -1,6 +1,6 @@
 
 import { $, api, clear, errorBox, h } from '../core/core.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { refreshSpaces } from '../core/context-filter.ts';
 import {

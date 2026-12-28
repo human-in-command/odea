@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DICT, currentAppLanguage, setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
+import { DICT, currentAppLanguage, setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
 
 class MockNode {}
 

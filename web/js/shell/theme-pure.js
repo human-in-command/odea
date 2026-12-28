@@ -1,6 +1,6 @@
 // @ts-check
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 /**
  * @typedef {object} ThemeStorage
  * @property {(key: string) => string | null} getItem

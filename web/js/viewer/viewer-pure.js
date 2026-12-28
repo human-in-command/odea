@@ -1,7 +1,7 @@
 // @ts-check
 // Coordinates relative to view center except isInImage (top-left); ImageState is { z, x, y } from view center.
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 /**
  * @typedef {{

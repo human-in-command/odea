@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { handoffView, permissionView, systemViews, viewSignature } from '../../../web/js/for-you/for-you-system-pure.ts';
 import { requestCount, systemCardRows } from '../../../web/js/for-you/for-you-frieze-pure.ts';
 import { carouselPosition } from '../../../web/js/for-you/for-you-shape-pure.ts';

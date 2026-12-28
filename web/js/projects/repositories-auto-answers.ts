@@ -5,7 +5,7 @@ export type AutoAnswers = Reply<'GET /api/v3/ui/projects/{repo_id}/auto-answers'
 
 
 import { api, h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { figuresRows, thresholdLabel } from '../for-you/auto-answers-pure.ts';
 import { PROJECT_CHOICES, projectChoice, projectRequest } from './project-auto-answers-pure.ts';
 

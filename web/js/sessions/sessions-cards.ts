@@ -1,6 +1,6 @@
 import type { SessionRow, ViewContext } from './sessions-shared.ts';
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { ago, modelBadge, h, doSessionName, svgIcon, viewText } from '../core/core.ts';
 import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import { threadAAddStrip, terminateStrip, menuButton, endEffect, openThreadWith } from './session-actions.ts';

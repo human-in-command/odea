@@ -4,7 +4,7 @@ import { installDom } from './for-you-fake-dom.mjs';
 
 installDom();
 globalThis.addEventListener ??= () => {};
-const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
+const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.ts');
 const { rowNode, syncToolsUI, buildHistoryNodes, buildEndCard } = await import('../../../web/js/for-you/for-you-rows.ts');
 
 test('numeric system rows show an inline .pt-fr-sys-count pill next to the title', () => {

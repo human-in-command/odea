@@ -4,7 +4,7 @@ import { blockChoices, STATUS_API_NAMES } from './decks-choices-pure.ts';
 import { isReadOnlyKind } from './decks-readonly-pure.ts';
 import { pendingRemarkCount } from './decks-round-pure.ts';
 import { isEffectiveReadOnly } from '../documents/documents-paths-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 
 export type DeckBlock = import('./decks-blocks-pure.ts').DeckBlock;
 

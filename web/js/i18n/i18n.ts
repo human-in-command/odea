@@ -1,35 +1,23 @@
 
 import { $, $$, h } from '../core/core.ts';
-import { KEY, writeLanguage, LANGUAGES, effectiveLanguage, LABELS, readLanguage, normalizeLanguage, setAppLanguage, translate } from './i18n-pure.js';
+import { KEY, writeLanguage, LANGUAGES, effectiveLanguage, LABELS, readLanguage, normalizeLanguage, setAppLanguage, translate } from './i18n-pure.ts';
 import { SCREENS } from '../shell/screens-pure.js';
 
-/** @returns {Storage | null} */
-function storage() {
+function storage(): Storage | null {
   try { return window.localStorage; } catch (e) { return null; }
 }
 
-/** @type {string | null} */
-let serverLang = null;
+let serverLang: string | null = null;
 let storedChoice = readLanguage(storage());
 let langActive = effectiveLanguage(storedChoice, typeof navigator !== 'undefined' ? navigator.language : null, serverLang);
-/** @type {HTMLElement[]} */
-const groups = [];
+const groups: HTMLElement[] = [];
 setAppLanguage(langActive);
 
-/**
- * @param {string} key
- * @param {object} [vars]
- * @returns {string}
- */
-export function t(key, vars) {
+export function t(key: string, vars?: object): string {
   return translate(langActive, key, vars);
 }
 
-/**
- * @param {Element | null} el
- * @param {string} text
- */
-function setFirstText(el, text) {
+function setFirstText(el: Element | null, text: string): void {
   if (!el) return;
   if (el.childNodes && typeof el.childNodes[Symbol.iterator] === 'function') {
     for (const n of el.childNodes) {
@@ -122,11 +110,10 @@ function applyMenuLanguage() {
   if (menuBtn) menuBtn.title = t('nav.options_title');
   const nameBtnMenu = $('#menu-btn .menu-btn-name');
   if (nameBtnMenu) nameBtnMenu.textContent = t('nav.options');
-  /** @type {[string, string, string][]} */
-  const entryList = [
+  const entryList: [string, string, string][] = [
     ['.menu-item[data-view="personnes"]', 'menu.personnes', 'menu.personnes_aide'],
     ...SCREENS.flatMap((s) => (s.menu && s.titleKey && s.helpKey
-      ? [/** @type {[string, string, string]} */ ([`.menu-item[data-view="${s.id}"]`, s.titleKey, s.helpKey])] : [])),
+      ? [[`.menu-item[data-view="${s.id}"]`, s.titleKey, s.helpKey] as [string, string, string]] : [])),
     ['.menu-item[data-view="telemetrie"]', 'menu.telemetrie', 'menu.telemetrie_aide'],
     ['#lock-btn', 'menu.lock', 'menu.lock_aide'],
   ];
@@ -198,7 +185,7 @@ function applyLanguageGroups() {
     const title = $('.menu-theme-t', g);
     if (title) title.textContent = t('menu.language');
     g.setAttribute('aria-label', t('menu.language'));
-    for (const b of /** @type {NodeListOf<HTMLElement>} */ (g.querySelectorAll('[data-lang-choix]'))) {
+    for (const b of (g.querySelectorAll('[data-lang-choix]') as NodeListOf<HTMLElement>)) {
       const on = b.dataset.langChoix === langActive;
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -218,8 +205,7 @@ export function applyLanguageDom() {
   applyLanguageGroups();
 }
 
-/** @param {boolean} emit */
-function refresh(emit) {
+function refresh(emit: boolean): void {
   const before = langActive;
   langActive = effectiveLanguage(storedChoice, typeof navigator !== 'undefined' ? navigator.language : null, serverLang);
   setAppLanguage(langActive);
@@ -229,20 +215,14 @@ function refresh(emit) {
   }
 }
 
-/**
- * @param {unknown} languageCode
- */
-export function setLanguageServer(languageCode) {
+export function setLanguageServer(languageCode: unknown): void {
   const n = normalizeLanguage(languageCode);
   if (n === serverLang) return;
   serverLang = n;
   refresh(true);
 }
 
-/**
- * @param {unknown} languageCode
- */
-export function chooseLanguage(languageCode) {
+export function chooseLanguage(languageCode: unknown): void {
   const n = normalizeLanguage(languageCode);
   if (!n) return;
   storedChoice = n;
@@ -250,24 +230,21 @@ export function chooseLanguage(languageCode) {
   refresh(true);
 }
 
-/**
- * @returns {HTMLElement}
- */
-export function languageGroup() {
+export function languageGroup(): HTMLElement {
   const g = h('div', { class: 'menu-theme menu-lang', role: 'group', 'aria-label': t('menu.language') },
     h('span', { class: 'menu-theme-t', text: t('menu.language') }),
     h('div', { class: 'seg' }, ...LANGUAGES.map((l) => h('button', {
       type: 'button', role: 'menuitemradio', dataset: { langChoix: l }, text: LABELS[l],
     }))));
-  g.addEventListener('click', (/** @type {Event} */ ev) => {
-    const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (ev.target).closest('[data-lang-choix]'));
+  g.addEventListener('click', (ev: Event) => {
+    const b = (ev.target as Element).closest('[data-lang-choix]') as HTMLElement | null;
     if (!b) return;
     ev.stopPropagation();
     chooseLanguage(b.dataset.langChoix);
   });
-  g.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
+  g.addEventListener('keydown', (ev: KeyboardEvent) => {
     if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
-    const btns = /** @type {HTMLElement[]} */ ([...g.querySelectorAll('[data-lang-choix]')]);
+    const btns = [...g.querySelectorAll('[data-lang-choix]')] as HTMLElement[];
     const i = btns.findIndex((b) => b === document.activeElement);
     if (i < 0) return;
     ev.preventDefault();
@@ -281,7 +258,7 @@ export function languageGroup() {
   return g;
 }
 
-addEventListener('storage', (/** @type {StorageEvent} */ ev) => {
+addEventListener('storage', (ev: StorageEvent) => {
   if (ev.key !== null && ev.key !== KEY) return;
   storedChoice = readLanguage(storage());
   refresh(true);

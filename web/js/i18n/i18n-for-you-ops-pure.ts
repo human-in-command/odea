@@ -1,5 +1,3 @@
-// @ts-check
-
 export const TEXTS = {
   fr: {
     'pt.project_alert_human': '{actor} a modifié ta version de la fiche (v{base} → v{new})',

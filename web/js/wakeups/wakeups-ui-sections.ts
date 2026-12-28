@@ -1,5 +1,5 @@
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { clear, h } from '../core/core.ts';
 import {
   today, notchOfDurationCode, notchOfTime, DURATION_NOTCHES, shiftTime, dueIn,

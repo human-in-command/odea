@@ -7,7 +7,7 @@ export type MachineBlock = Omit<MachineEntry, 'online' | 'measured' | 'rank'> & 
 
 
 import { api, h } from '../core/core.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { formatMarkReason, formatPreflightIssue } from './repositories-pure.ts';
 import { measuredPresenceRows, projectMachines, sheetlessId } from './repositories-machines-pure.ts';
 import { repoLine, sectionIgnores, tagConnector } from '../machines/machines.ts';

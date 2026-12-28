@@ -3,7 +3,7 @@
 // under `details` (#2176). Each `details` below is copied from the server's golden bytes.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { launchRefusalText } from '../../../web/js/participants/spawn-refusal-pure.ts';
 
 const refusal = (/** @type {string} */ error, /** @type {string} */ details) =>

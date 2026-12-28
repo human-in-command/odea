@@ -1,5 +1,5 @@
 import { h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 export function ptCodeShort(command: string): HTMLElement {
   return h('div', { class: 'pt-compactions' },

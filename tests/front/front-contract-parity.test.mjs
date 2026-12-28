@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { presenceLine, isGatewayParticipant } from '../../web/js/participants/guest-presence-pure.ts';
 import { secretState } from '../../web/js/messages/secret-pure.ts';
 import { bubble, whoText } from '../../web/js/messages/reactions-pure.ts';
-import { setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.ts';
 
 class FakeNode {
   constructor(tag) {

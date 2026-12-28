@@ -550,7 +550,7 @@ test('guardrail 6: size caps for new files, frozen tables for pre-existing over-
 
   const jsViolations = [];
   for (const f of JS_FILES) {
-    if (f === 'i18n-pure.js' || f === 'i18n/i18n-pure.js') continue; // bilingual catalogue, explicitly exempt
+    if (f === 'i18n-pure.js' || f === 'i18n/i18n-pure.ts') continue; // bilingual catalogue, explicitly exempt
     const n = lineCount(readText(path.join(JS_DIR, f)));
     const limit = FROZEN_JS_OVER_CAP[f] ?? JS_CAP;
     if (!withinFrozenCap(n, limit)) {

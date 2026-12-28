@@ -4,7 +4,7 @@ import { anchorStep } from '../core/anchor-pure.ts';
 import { canMergeCarrierIntoText, continuationOf, groupHumanCarriers, isDeckCarrierBubble,
   isStandaloneCarrier, messageFiles, filesHeldBy } from '../attachments/attachments-pure.js';
 import { answeredQuestion, isDraftFilePill, mergeEvents, pageWithdrawals } from '../events/events-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { EVERYTHING, slice, SLICE } from './mounting-pure.ts';
 import { shouldRebuildMessage } from './message-diff-pure.ts';
 import { chronological, topAfterAppend } from '../threads/one-to-one-thread-pure.ts';

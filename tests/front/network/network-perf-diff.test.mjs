@@ -77,7 +77,7 @@ test('renderSharingDock, renderOvSessions, renderOvThreads, and renderTimeline p
   const env = installFakeDom();
   try {
     const dom = env.mountNetworkDom();
-    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
+    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     const { renderOvSessions, renderOvThreads, renderSharingDock } = await import(STATIC + 'js/network/network-panels.js');
     const { createTimeline, renderTimeline } = await import(STATIC + 'js/network/network-timeline.js');
     setAppLanguage('en');

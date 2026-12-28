@@ -1,4 +1,4 @@
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { actorName, readableName } from './events-shared-pure.ts';
 import type { EventPayload } from './events-shared-pure.ts';
 

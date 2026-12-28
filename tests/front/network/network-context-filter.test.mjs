@@ -129,7 +129,7 @@ test('updateGraph resets G5 memory on context switch, network.js reloads on odea
     const { readCurves, readCurvesDay } = await import(STATIC + 'js/network/network-curves.js');
     const { graph } = await import(STATIC + 'js/network/network-graph.js');
     const { buildGeometries } = await import(STATIC + 'js/network/network-geometries.js');
-    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
+    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     setAppLanguage('en');
 
     stateMod.setCurrent('fils');

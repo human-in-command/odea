@@ -1,4 +1,4 @@
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { formatDecimal, formatPercent } from '../core/formats-pure.ts';
 import { sessionLevelInfo } from '../participants/model-pure.ts';
 import { COGNITIVE_TIERS } from '../participants/model-selection-pure.ts';

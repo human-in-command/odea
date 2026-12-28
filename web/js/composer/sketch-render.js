@@ -1,5 +1,5 @@
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { toneColor, strokeWidthPx } from './sketch-pure.js';
 
 /** @typedef {import('./sketch-pure.js').SketchObject} SketchObject */

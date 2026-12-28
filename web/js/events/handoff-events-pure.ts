@@ -27,7 +27,7 @@ export interface HandoffEventView {
 }
 
 import { mentionText as autoHandoffMention } from '../sessions/auto-handoff-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 function handoffReasonSuffix(d: HandoffEventData, readableName: (name: string) => string): string {
   const asked = d.requested_by === 'agent' && !d.requester ? tp('ev.asked_by_itself')

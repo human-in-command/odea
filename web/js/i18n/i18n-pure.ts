@@ -1,44 +1,37 @@
-// @ts-check
-
-import { TEXTS as ADMIN_TEXTS } from './i18n-admin-pure.js';
-import { TEXTS as AUTO_ANSWERS_TEXTS } from './i18n-auto-answers-pure.js';
-import { TEXTS as DECKS_TEXTS } from './i18n-decks-pure.js';
-import { TEXTS as DECKS_WORK_TEXTS } from './i18n-decks-work-pure.js';
-import { TEXTS as DOCUMENTS_TEXTS } from './i18n-documents-pure.js';
-import { TEXTS as EVENTS_TEXTS } from './i18n-events-pure.js';
-import { TEXTS as FOR_YOU_OPS_TEXTS } from './i18n-for-you-ops-pure.js';
-import { TEXTS as FOR_YOU_TEXTS } from './i18n-for-you-pure.js';
-import { TEXTS as FOR_YOU_SYSTEM_TEXTS } from './i18n-for-you-system-pure.js';
-import { TEXTS as GATEWAY_TEXTS } from './i18n-gateway-pure.js';
-import { TEXTS as MACHINES_OPS_TEXTS } from './i18n-machines-ops-pure.js';
-import { TEXTS as MACHINES_TEXTS } from './i18n-machines-pure.js';
-import { TEXTS as MESSAGES_TEXTS } from './i18n-messages-pure.js';
-import { TEXTS as NETWORK_PANELS_TEXTS } from './i18n-network-panels-pure.js';
-import { TEXTS as NETWORK_TEXTS } from './i18n-network-pure.js';
-import { TEXTS as PARTICIPANTS_TEXTS } from './i18n-participants-pure.js';
-import { TEXTS as PARTITION_TEXTS } from './i18n-partition-pure.js';
-import { TEXTS as PEOPLE_TEXTS } from './i18n-people-pure.js';
-import { TEXTS as REACTIONS_TEXTS } from './i18n-reactions-pure.js';
-import { TEXTS as READERS_TEXTS } from './i18n-readers-pure.js';
-import { TEXTS as REPOSITORIES_TEXTS } from './i18n-repositories-pure.js';
-import { TEXTS as SESSION_ACTIONS_TEXTS } from './i18n-session-actions-pure.js';
-import { TEXTS as SHELL_TEXTS } from './i18n-shell-pure.js';
-import { TEXTS as SUBSCRIPTIONS_TEXTS } from './i18n-subscriptions-pure.js';
-import { TEXTS as THREADS_TEXTS } from './i18n-threads-pure.js';
-import { TEXTS as USAGE_EXPLORE_TEXTS } from './i18n-usage-explore-pure.js';
-import { TEXTS as USAGE_TEXTS } from './i18n-usage-pure.js';
-import { TEXTS as WAKEUPS_TEXTS } from './i18n-wakeups-pure.js';
+import { TEXTS as ADMIN_TEXTS } from './i18n-admin-pure.ts';
+import { TEXTS as AUTO_ANSWERS_TEXTS } from './i18n-auto-answers-pure.ts';
+import { TEXTS as DECKS_TEXTS } from './i18n-decks-pure.ts';
+import { TEXTS as DECKS_WORK_TEXTS } from './i18n-decks-work-pure.ts';
+import { TEXTS as DOCUMENTS_TEXTS } from './i18n-documents-pure.ts';
+import { TEXTS as EVENTS_TEXTS } from './i18n-events-pure.ts';
+import { TEXTS as FOR_YOU_OPS_TEXTS } from './i18n-for-you-ops-pure.ts';
+import { TEXTS as FOR_YOU_TEXTS } from './i18n-for-you-pure.ts';
+import { TEXTS as FOR_YOU_SYSTEM_TEXTS } from './i18n-for-you-system-pure.ts';
+import { TEXTS as GATEWAY_TEXTS } from './i18n-gateway-pure.ts';
+import { TEXTS as MACHINES_OPS_TEXTS } from './i18n-machines-ops-pure.ts';
+import { TEXTS as MACHINES_TEXTS } from './i18n-machines-pure.ts';
+import { TEXTS as MESSAGES_TEXTS } from './i18n-messages-pure.ts';
+import { TEXTS as NETWORK_PANELS_TEXTS } from './i18n-network-panels-pure.ts';
+import { TEXTS as NETWORK_TEXTS } from './i18n-network-pure.ts';
+import { TEXTS as PARTICIPANTS_TEXTS } from './i18n-participants-pure.ts';
+import { TEXTS as PARTITION_TEXTS } from './i18n-partition-pure.ts';
+import { TEXTS as PEOPLE_TEXTS } from './i18n-people-pure.ts';
+import { TEXTS as REACTIONS_TEXTS } from './i18n-reactions-pure.ts';
+import { TEXTS as READERS_TEXTS } from './i18n-readers-pure.ts';
+import { TEXTS as REPOSITORIES_TEXTS } from './i18n-repositories-pure.ts';
+import { TEXTS as SESSION_ACTIONS_TEXTS } from './i18n-session-actions-pure.ts';
+import { TEXTS as SHELL_TEXTS } from './i18n-shell-pure.ts';
+import { TEXTS as SUBSCRIPTIONS_TEXTS } from './i18n-subscriptions-pure.ts';
+import { TEXTS as THREADS_TEXTS } from './i18n-threads-pure.ts';
+import { TEXTS as USAGE_EXPLORE_TEXTS } from './i18n-usage-explore-pure.ts';
+import { TEXTS as USAGE_TEXTS } from './i18n-usage-pure.ts';
+import { TEXTS as WAKEUPS_TEXTS } from './i18n-wakeups-pure.ts';
 
 export const KEY = 'odea.lang';
 export const LANGUAGES = ['en', 'fr'];
-/** @type {Record<string, string>} */
-export const LABELS = { en: 'EN', fr: 'FR' };
+export const LABELS: Record<string, string> = { en: 'EN', fr: 'FR' };
 
-/**
- * @param {unknown} v
- * @returns {'fr' | 'en' | null}
- */
-export function normalizeLanguage(v) {
+export function normalizeLanguage(v: unknown): 'fr' | 'en' | null {
   if (!v || typeof v !== 'string') return null;
   const s = v.trim().toLowerCase();
   if (s === 'fr' || s.startsWith('fr-') || s.startsWith('fr_')) return 'fr';
@@ -48,12 +41,8 @@ export function normalizeLanguage(v) {
 
 /**
  * Server-imposed 'fr' overrides browser detection; otherwise browser precedes server fallback.
- * @param {unknown} storedChoice
- * @param {unknown} navLang
- * @param {unknown} serverLang
- * @returns {'fr' | 'en'}
  */
-export function effectiveLanguage(storedChoice, navLang, serverLang) {
+export function effectiveLanguage(storedChoice: unknown, navLang: unknown, serverLang: unknown): 'fr' | 'en' {
   const c = normalizeLanguage(storedChoice);
   if (c) return c;
   const srv = normalizeLanguage(serverLang);
@@ -63,20 +52,11 @@ export function effectiveLanguage(storedChoice, navLang, serverLang) {
   return srv || 'en';
 }
 
-/**
- * @param {{getItem(key: string): string | null} | null | undefined} storage
- * @returns {'fr' | 'en' | null}
- */
-export function readLanguage(storage) {
+export function readLanguage(storage: { getItem(key: string): string | null } | null | undefined): 'fr' | 'en' | null {
   try { return normalizeLanguage(storage ? storage.getItem(KEY) : null); } catch (e) { return null; }
 }
 
-/**
- * @param {{setItem(key: string, value: string): void, removeItem(key: string): void} | null} storage
- * @param {unknown} languageCode
- * @returns {boolean}
- */
-export function writeLanguage(storage, languageCode) {
+export function writeLanguage(storage: { setItem(key: string, value: string): void; removeItem(key: string): void } | null, languageCode: unknown): boolean {
   if (!storage) return false;
   try {
     const c = normalizeLanguage(languageCode);
@@ -85,8 +65,7 @@ export function writeLanguage(storage, languageCode) {
   } catch (e) { return false; }
 }
 
-/** @type {Record<string, Record<string, string>>} */
-export const DICT = {
+export const DICT: Record<string, Record<string, string>> = {
   fr: {
     ...ADMIN_TEXTS.fr,
     ...AUTO_ANSWERS_TEXTS.fr,
@@ -157,46 +136,25 @@ export const NOTICE_CODES = Object.freeze([
 
 /**
  * Connector free text fallback when code is absent or unknown.
- * @param {string|null|undefined} code
- * @param {string|null|undefined} [fallback]
- * @returns {string}
  */
-export function noticeText(code, fallback) {
+export function noticeText(code: string | null | undefined, fallback?: string | null | undefined): string {
   if (typeof code === 'string' && NOTICE_CODES.includes(code)) return tp(`srv.${code}`);
   return fallback || '';
 }
 
 // Defaults to 'fr' until i18n.js (or guest page) applies settings, including in pure-module tests.
 let appLanguage = 'fr';
-/** @param {unknown} languageCode */
-export function setAppLanguage(languageCode) { appLanguage = normalizeLanguage(languageCode) || 'fr'; }
+export function setAppLanguage(languageCode: unknown): void { appLanguage = normalizeLanguage(languageCode) || 'fr'; }
 export function currentAppLanguage() { return appLanguage; }
 
-/**
- * @param {string} key
- * @param {object} [vars]
- * @returns {string}
- */
-export function tp(key, vars) { return translate(appLanguage, key, vars); }
+export function tp(key: string, vars?: object): string { return translate(appLanguage, key, vars); }
 
-/**
- * @param {string} base
- * @param {number} n
- * @param {object} [vars]
- * @returns {string}
- */
-export function tn(base, n, vars) {
+export function tn(base: string, n: number, vars?: object): string {
   const one = appLanguage === 'en' ? n === 1 : n <= 1;
   return tp(`${base}_${one ? 'one' : 'many'}`, { n, ...vars });
 }
 
-/**
- * @param {unknown} languageCode
- * @param {string} key
- * @param {object} [vars]
- * @returns {string}
- */
-export function translate(languageCode, key, vars) {
+export function translate(languageCode: unknown, key: string, vars?: object): string {
   const l = normalizeLanguage(languageCode) || 'en';
   let txt = (DICT[l] && DICT[l][key]) ?? (DICT.fr && DICT.fr[key]) ?? key;
   if (vars) {

@@ -1,7 +1,7 @@
 
 import { CIRCUIT, CITY, PARTITION } from './network-render-views.js';
 import { circuitOffered, keepRendering, keptRendering } from './network-rendering-choice.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 
 /**
  * Base signatures stay widened until network-render-views.js and network-loop.js are typed (#1758).

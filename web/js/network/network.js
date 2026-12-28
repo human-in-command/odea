@@ -1,5 +1,5 @@
 
-import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
 import { countsBarSig } from './network-panel-diff-pure.js';
 import {
   $, $$, api, afterAction, appendAll, clear, SESSION_STATE, PL_SESSION_STATE,
@@ -17,7 +17,7 @@ import { beginNetworkOpen, leaveNetworkOpen, markNetworkOpenStep } from './netwo
 import { hoverHighlight, onNodeHover } from './network-pointer.js';
 import { keepHead } from './network-city-heads.js';
 import { oneProposeForOne } from './network-one-to-one.js';
-import { t as tr } from '../i18n/i18n.js';
+import { t as tr } from '../i18n/i18n.ts';
 import { missedTick } from '../core/core-pure.ts';
 import { collapseCockpit, createCockpitState, readCockpitTab } from './network-cockpit-pure.js';
 import {

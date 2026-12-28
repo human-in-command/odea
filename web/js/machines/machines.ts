@@ -7,7 +7,7 @@ import type { AdminEnrollment } from '../admin/admin.ts';
 import { connectButton, connectPanel, reconnectButton, reconnectPanel } from './machine-connect.ts';
 import type { View } from './machine-connect.ts';
 import { awaitsConsent } from './launch-consent-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { contextMode } from '../core/context-filter-pure.ts';
 import { currentContextFilter } from '../core/context-filter.ts';
 import { readDispositions } from '../core/layouts.ts';

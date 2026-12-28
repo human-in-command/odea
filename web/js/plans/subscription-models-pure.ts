@@ -1,4 +1,4 @@
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { modelName } from './levels-panel-pure.ts';
 import { COGNITIVE_TIERS } from '../participants/model-selection-pure.ts';
 import { TOOLS, subscriptionToolPair, toolDisplayName } from '../core/tools.ts';

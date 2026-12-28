@@ -6,7 +6,7 @@ import { graph as sharedGraph } from './network-graph.js';
 import { hideTip } from './network-tips.js';
 import { humLabel } from './network-names.js';
 import { oneToOneRequest } from './network-one-to-one-pure.js';
-import { noticeText, tp } from '../i18n/i18n-pure.js';
+import { noticeText, tp } from '../i18n/i18n-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/threads'>} ThreadListReply */

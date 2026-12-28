@@ -1,6 +1,6 @@
 // @ts-check
 
-import { tn } from '../i18n/i18n-pure.js';
+import { tn } from '../i18n/i18n-pure.ts';
 import { histogram } from './network-strip-pure.js';
 
 /**

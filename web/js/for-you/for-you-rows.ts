@@ -1,7 +1,7 @@
 import { $, errorBox, h } from '../core/core.ts';
-import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { formatDayMonth, formatHourMinute } from '../core/formats-pure.ts';
-import { t } from '../i18n/i18n.js';
+import { t } from '../i18n/i18n.ts';
 import { plainDecks } from './for-you-deck-pure.ts';
 import { pastCard } from './for-you-past-card.ts';
 import { PHONE, doIcon, ptReadDraft, ptState } from './for-you-shared.ts';

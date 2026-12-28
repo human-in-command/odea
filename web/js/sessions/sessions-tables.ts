@@ -1,6 +1,6 @@
 import type { SessionRow, ViewContext } from './sessions-shared.ts';
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { modelPill } from '../participants/model-pure.ts';
 import { ago, modelBadge, h, doSessionName, textPresence, viewText, when } from '../core/core.ts';
 import { menuButton, openThreads } from './session-actions.ts';

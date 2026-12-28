@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const L = await import(new URL('../../../web/js/network/network-legend-pure.js', import.meta.url).href);
-const { TEXTS } = await import(new URL('../../../web/js/i18n/i18n-network-pure.js', import.meta.url).href);
+const { TEXTS } = await import(new URL('../../../web/js/i18n/i18n-network-pure.ts', import.meta.url).href);
 const { threadsLegendKey, columnLegendKey } = L;
 
 const EPURE = { g5: true, city: false };

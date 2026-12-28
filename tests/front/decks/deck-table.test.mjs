@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { diagramRanks, followVerdicts, recommendedCounts, rowText, tableGroups, tableSegments } from '../../../web/js/decks/decks-table-pure.ts';
 import { PREVIEW_MAX, textPreview } from '../../../web/js/decks/decks-pure.ts';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const SORT = [{ key: 'now', label: 'Now' }, { key: 'later', label: 'Later' }];
 const OTHER = [{ key: 'yes', label: 'Yes' }, { key: 'no', label: 'No' }];

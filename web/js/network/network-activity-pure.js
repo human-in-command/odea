@@ -1,6 +1,6 @@
 // @ts-check
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { initials as baseInitials } from '../core/formats-pure.ts';
 import { moment } from './network-strip-pure.js';
 

@@ -1,5 +1,5 @@
 
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 import { fileable, integer, isFiledItem, isReading, presentItems } from './all-documents-basics-pure.ts';
 
 export type DocItem = import('./all-documents-basics-pure.ts').DocItem;

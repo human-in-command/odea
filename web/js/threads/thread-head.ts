@@ -3,7 +3,7 @@ import { h, signal } from '../core/core.ts';
 import { accessLabel } from './access-pure.ts';
 import { loadDocuments } from '../documents/documents.ts';
 import { goalCardSig } from './goal-pure.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { isHidden, visibilityLine, whoLabel } from './one-to-one-thread-pure.ts';
 import { peopleCard } from '../participants/participants.ts';
 import { panelGateway } from './thread-gateway.ts';

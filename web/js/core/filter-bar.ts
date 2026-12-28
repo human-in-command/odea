@@ -1,7 +1,7 @@
 import { appendAll, clear, h } from './core.ts';
 import { bindDialog } from './dialog.ts';
 import type { DialogController } from './dialog.ts';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { canNarrow, facetOptions, hasFilters, holdsWords, pillText, searchOptions, toggleValue,
   withValues } from './filter-bar-pure.ts';
 import type { FilterDimension, FilterState } from './filter-bar-pure.ts';

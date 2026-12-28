@@ -5,7 +5,7 @@ import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import { graph as sharedGraph } from './network-graph.js';
 import { periodLabel } from './network-view-state.js';
 import { recentMin, relayedText, sessionDrawnThreads } from './network-facts.js';
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { unfilteredPath } from '../core/context-filter-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewSession} UiSession */

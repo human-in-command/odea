@@ -1,5 +1,5 @@
 
-import { tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.ts';
 import { formatInteger } from '../core/formats-pure.ts';
 import { MESSAGE_MAX, messageLength } from './message-length-pure.js';
 import { all, api, clear, h, HUMAN_TYPE, humanAgent, doSessionName } from '../core/core.ts';
@@ -7,7 +7,7 @@ import { bindDialog } from '../core/dialog.ts';
 import { presetBus } from './shortcuts-pure.js';
 import { insertAtCursor } from '../messages/reactions-pure.ts';
 import { emojisPickerEl } from '../messages/reactions.ts';
-import { t as tr } from '../i18n/i18n.js';
+import { t as tr } from '../i18n/i18n.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiPreset} Preset */
 /** @typedef {import('../../../tests/front/types/api.generated.js').MessagingThreadDetailParticipantResponse} Participant */
