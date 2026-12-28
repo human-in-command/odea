@@ -23,7 +23,7 @@ export {
 export {
   ACK_MS, CAPTION_MAX, MOSAIC_MAX, addLabel, attachmentKey, attachmentKind,
   classifyDeckAttachment, deckContents, deckSlides, depositRefusal, fileDepositPath, fileOf, files,
-  isFilesLine, isHandoffStageLine, keptRenders, linesToReread, progression, readBlock,
+  isFilesLine, isHandoffStageLine, keptRenders, pendingLineIds, progression, readBlock,
   readOffset, readingGroups, readingLine, readingMarkers, readingMeta, readingTitle,
   refusalBeforeDeposit, slideIndexForBlock, slideRemarksCount, textKey
 } from './decks-attachments-pure.js';

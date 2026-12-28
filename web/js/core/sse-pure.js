@@ -21,6 +21,7 @@
  * @property {boolean} [receiptUpdated]
  * @property {string[]} [families]
  * @property {number[]} [only]
+ * @property {number[]} [messageIds]
  *
  * @typedef {object} SseEventSourceLike
  * @property {(type: string, listener: (ev: {data?: string}) => void) => void} addEventListener
@@ -61,7 +62,7 @@ const BROAD_SCOPE = Object.freeze({
 
 const MESSAGE_EVENTS = new Set(['message_created', 'message.created', 'request_created',
   'request_status_changed', 'request.withdrawn', 'reaction_changed', 'receipt.updated',
-  'thread_state_changed', 'participant_added', 'participant.left', 'participant.removed',
+  'thread_state_changed', 'participant_added', 'participant.joined', 'participant.left', 'participant.removed',
   'wakeup_scheduled', 'wakeup_withdrawn', 'wakeup.stopped']);
 
 const UNSEEN_BY_FOR_YOU = new Set([
@@ -137,12 +138,17 @@ export function parseChangeScope(/** @type {string | undefined | null} */ rawDat
   const payload = frame.payload && typeof frame.payload === 'object' ? frame.payload : {};
   const rawId = 'thread_id' in payload ? payload.thread_id : null;
   const threadId = typeof rawId === 'number' && Number.isInteger(rawId) && rawId > 0 ? rawId : null;
+  const rawMessageId = 'message_id' in payload ? payload.message_id : null;
+  const messageId = typeof rawMessageId === 'number' && Number.isInteger(rawMessageId) && rawMessageId > 0 ? rawMessageId : null;
   const families = eventFamilies(type, payload);
   /** @param {SseScope} scope @returns {SseScope} */
   const withFamilies = (scope) => {
     const seen = UNSEEN_BY_FOR_YOU.has(type) ? { ...scope, pourtoi: false } : scope;
     const withReceipt = type === 'receipt.updated' ? { ...seen, receiptUpdated: true } : seen;
-    return families ? { ...withReceipt, families } : withReceipt;
+    const withMessageIds = (type === 'message_created' || type === 'participant.joined') && messageId !== null
+      ? { ...withReceipt, messageIds: [messageId] }
+      : withReceipt;
+    return families ? { ...withMessageIds, families } : withMessageIds;
   };
 
   // Heartbeat values are applied in-place, so skip For You and thread list/view reloads.

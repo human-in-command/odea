@@ -325,41 +325,19 @@ export function isHandoffStageLine(m) {
   return stage === 'note_deposited' || stage === 'launch_requested';
 }
 
-const HANDOFF_REREAD_MS = 30 * 60 * 1000;
-
-// Stop rereading abandoned handoffs after 30 min; hibernated sessions always reread.
-/**
- * @param {ThreadMessage} m
- * @param {number} now
- * @param {Map<number, { stage: string, since: number }>} seenStages
- * @returns {boolean}
- */
-function awaitsHandoffStage(m, now, seenStages) {
-  const handoff = m.event_data?.handoff;
-  if (handoff?.hibernated) return true;
-  const stage = handoff?.stage || '';
-  let seen = seenStages.get(m.id);
-  if (!seen || seen.stage !== stage) {
-    seen = { stage, since: now };
-    seenStages.set(m.id, seen);
-  }
-  return now - seen.since <= HANDOFF_REREAD_MS;
-}
-
 // Add 60s margin to server grouping window for clock drift.
 /**
  * @param {ThreadMessage[] | null | undefined} messageList
  * @param {number} now
  * @param {number} [windowSeconds]
- * @param {Map<number, { stage: string, since: number }>} [seenStages]
  * @returns {number[]}
  */
-export function linesToReread(messageList, now, windowSeconds = 300, seenStages = new Map()) {
+export function pendingLineIds(messageList, now, windowSeconds = 300) {
   /** @type {number[]} */
   const out = [];
   for (const m of messageList || []) {
     if (isHandoffStageLine(m)) {
-      if (awaitsHandoffStage(m, now, seenStages)) out.push(m.id);
+      out.push(m.id);
       continue;
     }
     if (!isFilesLine(m)) continue;

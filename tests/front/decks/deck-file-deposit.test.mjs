@@ -77,15 +77,15 @@ test('grouped line: recognized, clickable toward the working document', () => {
   assert.equal(D.isDepositLine(ligne({ actor: { name: 'x' }, title: 'Notes' })), true);
 });
 
-test('still-extensible grouped lines are re-read', () => {
+test('still-extensible grouped lines are selected for catch-up', () => {
   const t0 = Date.parse('2026-10-09T21:40:00Z');
   const recente = ligne({ actor: { name: 'x' }, title: 'M', files: 2, document_id: 1, blocks: [1, 2], last_at: '2026-10-09T21:38:00Z' });
   const vieille = ligne({ actor: { name: 'x' }, title: 'M', files: 1, document_id: 1, blocks: [3], last_at: '2026-10-09T21:20:00Z' }, { id: 9000 });
   const autre = ligne({ actor: { name: 'x' }, title: 'M', deck: true, document_id: 1 }, { id: 9001, created_at: '2026-10-09T21:39:00Z' });
-  assert.deepEqual(T.linesToReread([recente, vieille, autre], t0), [9536]);
+  assert.deepEqual(T.pendingLineIds([recente, vieille, autre], t0), [9536]);
 });
 
-test('a handoff line in a transitional stage is re-read when first seen, whatever its age', () => {
+test('a handoff line in a transitional stage is selected for catch-up, whatever its age', () => {
   const t0 = Date.parse('2026-10-09T22:10:00Z');
   const rel = (stage, extra = {}) => ligne(
     { handoff: stage ? { handoff_id: 77, stage } : { handoff_id: 77, successor: 'y@m#2' } },
@@ -94,36 +94,7 @@ test('a handoff line in a transitional stage is re-read when first seen, whateve
   assert.equal(T.isHandoffStageLine(rel('launch_requested')), true);
   assert.equal(T.isHandoffStageLine(rel(null)), false);
   assert.equal(T.isHandoffStageLine(ligne({ handoff: { handoff_id: 77, stage: 'note_deposited' } })), false);
-  assert.deepEqual(T.linesToReread([rel('note_deposited'), rel('launch_requested', { id: 9601 }), rel(null, { id: 9602 })], t0), [9600, 9601]);
-});
-
-test('a handoff line is no longer re-read after thirty minutes at the same stage', () => {
-  const t0 = Date.parse('2026-10-09T22:00:00Z');
-  const minutes = (n) => t0 + n * 60_000;
-  const line = (stage, extra = {}) => ligne(
-    { handoff: stage ? { handoff_id: 77, stage, ...extra } : { handoff_id: 77 } },
-    { id: 9600, event: 'invited' });
-  const reread = (seen, m, at) => T.linesToReread([m], minutes(at), 300, seen).length === 1;
-
-  const abandoned = new Map();
-  assert.equal(reread(abandoned, line('note_deposited'), 0), true);
-  assert.equal(reread(abandoned, line('note_deposited'), 30), true);
-  assert.equal(reread(abandoned, line('note_deposited'), 31), false);
-
-  const sleeping = new Map();
-  const asleep = line('note_deposited', { hibernated: true });
-  assert.equal(reread(sleeping, asleep, 0), true);
-  assert.equal(reread(sleeping, asleep, 180), true);
-  // Woken after three hours: re-read until the final stage, which stops it.
-  assert.equal(reread(sleeping, line('launch_requested', { hibernated: true }), 181), true);
-  assert.equal(reread(sleeping, line(null), 182), false);
-
-  // A new stage starts the thirty minutes again.
-  const late = new Map();
-  assert.equal(reread(late, line('note_deposited'), 0), true);
-  assert.equal(reread(late, line('launch_requested'), 29), true);
-  assert.equal(reread(late, line('launch_requested'), 59), true);
-  assert.equal(reread(late, line('launch_requested'), 60), false);
+  assert.deepEqual(T.pendingLineIds([rel('note_deposited'), rel('launch_requested', { id: 9601 }), rel(null, { id: 9602 })], t0), [9600, 9601]);
 });
 
 test('a file filed in a document cannot be deleted; the 409 is stated plainly', () => {

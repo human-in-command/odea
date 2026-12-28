@@ -355,3 +355,19 @@ test('start() rebuilds a CLOSED stream and leaves a live one alone', () => {
   assert.equal(made, 2);
   assert.equal(client.state().active, true);
 });
+
+test('parseChangeScope carries messageIds for message_created and participant.joined', () => {
+  const modified = parseChangeScope(JSON.stringify({
+    type: 'message_created',
+    payload: { thread_id: 7, message_id: 101, handoff_id: 5, event: 'invited' },
+  }));
+  assert.deepEqual(modified.messageIds, [101]);
+  assert.deepEqual(modified.families, ['message']);
+
+  const joined = parseChangeScope(JSON.stringify({
+    type: 'participant.joined',
+    payload: { thread_id: 7, message_id: 101, handoff_id: 5, session_id: 12, action_id: 3 },
+  }));
+  assert.deepEqual(joined.messageIds, [101]);
+  assert.deepEqual(joined.families, ['message']);
+});

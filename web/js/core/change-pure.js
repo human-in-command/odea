@@ -12,6 +12,8 @@
  * @property {boolean} [receiptUpdated]
  * @property {string[]} [families]
  * @property {number[]} [only]
+ * @property {number[]} [messageIds]
+ * @property {boolean} [catchUp]
  */
 
 /**
@@ -24,6 +26,9 @@
  * @property {boolean} [stream]
  * @property {boolean} [newMessage]
  * @property {boolean} [receiptUpdated]
+ * @property {string[]} [families]
+ * @property {number[]} [messageIds]
+ * @property {boolean} [catchUp]
  */
 
 /**
@@ -210,11 +215,14 @@ export function mergeScopes(first, second) {
   const acting = [a, b].filter((s) => s.pourtoi || s.thread !== null);
   const only = acting.length && acting.every((s) => s.only)
     ? [...new Set(acting.flatMap((s) => s.only || []))] : null;
-  return { ...(families ? { families } : {}), ...(only ? { only } : {}), threads: a.threads || b.threads, pourtoi: a.pourtoi || b.pourtoi,
+  const messageIds = [...new Set([...(a.messageIds || []), ...(b.messageIds || [])])];
+  return { ...(families ? { families } : {}), ...(only ? { only } : {}),
+    ...(messageIds.length ? { messageIds } : {}), threads: a.threads || b.threads, pourtoi: a.pourtoi || b.pourtoi,
     sessions: a.sessions || b.sessions, network: a.network || b.network, thread,
     ...(a.stream && b.stream ? { stream: true } : {}),
     ...(a.newMessage || b.newMessage ? { newMessage: true } : {}),
-    ...(a.receiptUpdated || b.receiptUpdated ? { receiptUpdated: true } : {}) };
+    ...(a.receiptUpdated || b.receiptUpdated ? { receiptUpdated: true } : {}),
+    ...(a.catchUp || b.catchUp ? { catchUp: true } : {}) };
 }
 
 /** @param {ChangeScope|null|undefined} p @param {AffectedContext} [ctx] @returns {Set<string>} */

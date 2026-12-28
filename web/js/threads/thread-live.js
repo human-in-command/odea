@@ -3,7 +3,7 @@ import { $, $$, api, HUMAN_TYPE } from '../core/core.js';
 import { createRouteReader, messageRoutes, threadRoutes } from '../core/change-pure.js';
 import { POLL_DELAY_MS } from '../core/core-pure.js';
 import { readActivity } from '../activity/activity.ts';
-import { linesToReread } from '../decks/decks-pure.js';
+import { pendingLineIds } from '../decks/decks-pure.js';
 import { readWorksRail, setDocuments } from '../documents/documents-rail-store.js';
 import { addMessage, deliveryEl, hiddenParam, messageEl, msgsById,
   rememberMessagePageRefs, renderMermaid } from '../messages/messages.js';
@@ -174,14 +174,12 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
   let listeningTics = 0;
   const { followQuestions } = createThreadQuestions({ getTrackingThread, skipA });
 
-  /** @type {WeakMap<TrackedThread, Map<number, { stage: string, since: number }>>} */
-  const handoffStages = new WeakMap();
+  /** @type {Set<number>} */
+  const pendingMessageIds = new Set();
+  let pendingCatchUp = false;
 
-  /** @param {TrackedThread} f */
-  async function rereadLinesFiles(f) {
-    const seen = handoffStages.get(f) || new Map();
-    handoffStages.set(f, seen);
-    const ids = linesToReread([...msgsById.values()].filter((m) => m.thread_id === f.id), Date.now(), undefined, seen);
+  /** @param {TrackedThread} f @param {number[]} ids */
+  async function rereadMessages(f, ids) {
     for (const id of ids) {
       const mark = reactionMark();
       /** @type {MessagePage|null} */
@@ -190,11 +188,18 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
       const m = p && p.items && p.items[0];
       if (getTrackingThread() !== f || !m || m.id !== id) continue;
       const before = msgsById.get(id);
-      if (before && before.content === m.content) continue;
       keepConfirmedReactions(m, before, mark);
       msgsById.set(id, m);
-      const curEl = f.box.querySelector(`[data-mid="${id}"]`);
-      if (curEl) curEl.replaceWith(messageEl(m, msgsById));
+      const curEl = /** @type {HTMLElement | null} */ (f.box.querySelector(`[data-mid="${id}"]`));
+      const sigChanged = curEl ? shouldRebuildMessage(curEl.dataset?.renderSig, m, true) : false;
+      const eventChanged = Boolean(before && JSON.stringify(before.event_data ?? null) !== JSON.stringify(m.event_data ?? null));
+      if (curEl && (sigChanged || eventChanged)) {
+        const freshEl = messageEl(m, msgsById);
+        curEl.replaceWith(freshEl);
+        if (freshEl.matches('.mermaid-block[data-mcode]') || freshEl.querySelector('.mermaid-block[data-mcode]')) {
+          renderMermaid();
+        }
+      }
     }
   }
 
@@ -210,17 +215,38 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
   async function readAndApply(routes, afterOneAction) {
     const f = followedThread();
     if (!f) return;
+    const requestedIds = [...pendingMessageIds];
+    pendingMessageIds.clear();
+    const catchUp = pendingCatchUp;
+    pendingCatchUp = false;
+    const idsToReread = new Set(
+      requestedIds.filter((id) => {
+        const m = msgsById.get(id);
+        return m && m.thread_id === f.id;
+      }),
+    );
+    if (catchUp) {
+      for (const id of pendingLineIds([...msgsById.values()].filter((m) => m.thread_id === f.id), Date.now())) {
+        idsToReread.add(id);
+      }
+    }
     const mark = reactionMark();
     const [page, t, docList, attachments, decks, perms, secrets] = await readRoutes(f, routes);
     if (getTrackingThread() !== f) return;
     setPermissionsThread(f.perms, perms);
     setHumanSecretsThread(f.secrets, f.id, secrets);
     if (page) {
+      if (page.items) {
+        for (const item of page.items) {
+          if (item && typeof item.id === 'number') idsToReread.delete(item.id);
+        }
+      }
       rememberMessagePageRefs(page);
       const added = applyMessages(f, page, goAtBottom, signalFresh, mark);
       if (added) reader(messageRoutes(added, routes), afterOneAction);
       applyMessageStates(f, page, added ? added.length : 0, mark);
     }
+    if (idsToReread.size) await rereadMessages(f, [...idsToReread]);
     // Rail store defines its own types for document and attachment lists.
     if (docList || attachments || decks) {
       setDocuments(f.rail, f.id, /** @type {Parameters<typeof setDocuments>[2]} */ (/** @type {unknown} */ (docList)),
@@ -228,17 +254,25 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
     }
     if (t) refreshThread(f, t, afterOneAction, { loadThread, syncOpenThreadTags, syncUnread });
     if (++listeningTics % 3 === 0) readListening();
-    if (listeningTics % 2 === 0) rereadLinesFiles(f);
   }
 
   const reader = createRouteReader(readAndApply);
 
   /**
    * @param {boolean} [afterOneAction]
-   * @param {{families?: string[]}|null} [scope]
+   * @param {import('../core/change-pure.js').PartialScope|null} [scope]
    */
   function followThread(afterOneAction, scope) {
-    return followedThread() ? reader(threadRoutes(scope && scope.families), afterOneAction) : null;
+    if (!followedThread()) return null;
+    if (scope && Array.isArray(scope.messageIds)) {
+      for (const id of scope.messageIds) {
+        if (typeof id === 'number' && Number.isInteger(id) && id > 0) pendingMessageIds.add(id);
+      }
+    }
+    if (scope && (scope.catchUp || (scope.thread === '*' && (!scope.families || !scope.families.length)))) {
+      pendingCatchUp = true;
+    }
+    return reader(threadRoutes(scope && scope.families), afterOneAction);
   }
 
   return { followQuestions, followThread };

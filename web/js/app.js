@@ -270,7 +270,7 @@ function backFromDowntime() {
     return;
   }
   const { openThread, screen } = resumeTargets(view);
-  if (openThread) followThread();
+  if (openThread) followThread(false, { catchUp: true });
   if (screen && !busy($('#view-' + view))) {
     refreshBadge();
     loadScreen(view, false);
