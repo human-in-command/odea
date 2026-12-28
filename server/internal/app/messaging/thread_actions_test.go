@@ -92,8 +92,9 @@ func TestSetThreadAccessParity(t *testing.T) {
 	}
 
 	repo := &stubThreadActionsRepo{accessInfo: messagingports.ThreadAccessInfo{Scope: "team", Access: "invitation", State: "open", CreatedBy: 5}}
-	svc := NewService(nil, Stores{ThreadMetadataActions: repo, MessageHide: repo}, nil, nil, clk)
-	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
+	owned, _ := newThreadStateCase(domain.ThreadStateOpen)
+	svc := NewService(nil, Stores{ThreadMetadataActions: repo, MessageHide: repo, ThreadRead: owned.stores.ThreadRead}, nil, nil, clk)
+	op := domain.Actor{Kind: domain.ActorOperator, UserID: caseOwner}
 	th := domain.ThreadSummary{ID: 10, State: domain.ThreadStateOpen}
 
 	if _, err := svc.SetThreadAccessParity(context.Background(), op, th, 10, domain.ThreadAccessFree); !errors.Is(err, domain.ErrConflict) {

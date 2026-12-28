@@ -102,9 +102,11 @@ func (s *Service) SetThreadAccessParity(
 	if err != nil {
 		return domain.ThreadAccessOutcome{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
 	}
-	canChange := actor.Kind == domain.ActorOperator ||
-		(actor.AgentID > 0 && actor.AgentID == info.CreatedBy)
-	if !canChange {
+	if actor.Kind == domain.ActorOperator {
+		if _, err := s.loadOperableThread(ctx, actor, threadID, domain.ThreadActionManageParticipants); err != nil {
+			return domain.ThreadAccessOutcome{}, err
+		}
+	} else if actor.AgentID <= 0 || actor.AgentID != info.CreatedBy {
 		return domain.ThreadAccessOutcome{}, domain.Forbidden(
 			apiv3.CodeNotOwner,
 			"Only the thread creator or an operator can change thread access.",

@@ -148,11 +148,14 @@ func (s *Service) loadAuthorizedThreadWithJoin(ctx context.Context, actor domain
 }
 
 func (s *Service) loadThreadForParticipantChange(ctx context.Context, actor domain.Actor, threadID int64) (domain.Thread, error) {
+	if actor.Kind == domain.ActorOperator {
+		return s.loadThreadForStateChange(ctx, domain.ThreadStateFromInterface, actor, threadID, domain.ThreadActionManageParticipants)
+	}
 	thread, _, err := s.loadAuthorizedThread(ctx, actor, threadID, true)
 	if err != nil {
 		return domain.Thread{}, err
 	}
-	if actor.Kind != domain.ActorSession && actor.Kind != domain.ActorOperator {
+	if actor.Kind != domain.ActorSession {
 		return domain.Thread{}, refuseActorWithoutIdentity()
 	}
 	return thread, nil

@@ -100,6 +100,7 @@ func appendForYouSectionRow(rows pgx.Rows, out *uiports.UIForYouSectionsData) er
 			ID: r.id, ThreadID: r.ref1, Subject: r.s1, TeamID: r.opt1, AgentID: r.ref2,
 			AgentName: r.s2, AgentType: r.s3, MachineName: r.s4, OwnerUserID: r.opt2, OwnerName: r.s5,
 			SessionCode: r.s7, SessionRole: r.s8, Repo: r.s9, Reason: r.s6, CreatedAt: derefTime(r.ts),
+			ThreadScope: r.s10, ThreadOwnerUserID: r.ref3, TeamVisibility: r.s11, ViewerIsTeamMember: r.b1,
 		})
 	case "permission":
 		out.OpenPermissions = append(out.OpenPermissions, uiports.UIForYouPermissionRow{

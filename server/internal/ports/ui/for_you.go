@@ -77,6 +77,11 @@ type UIForYouJoinRequestRow struct {
 	Repo        *string
 	Reason      string
 	CreatedAt   time.Time
+
+	ThreadScope        string
+	ThreadOwnerUserID  int64
+	TeamVisibility     string
+	ViewerIsTeamMember bool
 }
 
 // UIForYouLoginRow holds an unseen new-IP login row for /api/v3/ui/for-you.

@@ -2,15 +2,25 @@ package ui
 
 import (
 	"context"
+	"slices"
 	"time"
 
+	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
 )
 
 // ListForYouSections returns the bounded per-user non-thread sections, join requests,
 // and open permission requests of For You in a single repository call.
 func (s *Service) ListForYouSections(ctx context.Context, userID int64, joinSince, now time.Time) (uiports.UIForYouSectionsData, error) {
-	return s.stores.ForYouSections.ListForYouSections(ctx, userID, joinSince, now)
+	sections, err := s.stores.ForYouSections.ListForYouSections(ctx, userID, joinSince, now)
+	if err != nil {
+		return uiports.UIForYouSectionsData{}, err
+	}
+	sections.JoinRequests = slices.DeleteFunc(sections.JoinRequests, func(row uiports.UIForYouJoinRequestRow) bool {
+		relation := domain.VisibleThreadRelation(row.ThreadScope, row.TeamVisibility, row.ThreadOwnerUserID == userID, row.ViewerIsTeamMember)
+		return !domain.CanPerformThreadAction(domain.ThreadActionManageParticipants, relation)
+	})
+	return sections, nil
 }
 
 // ListForYouItemThreads returns the origin threads of actions and sessions, and the

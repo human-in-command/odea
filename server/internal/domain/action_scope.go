@@ -87,6 +87,17 @@ type ThreadActionRelation struct {
 	TeamParticipantsOnly bool
 }
 
+func VisibleThreadRelation(scope, teamVisibility string, owner, teamMember bool) ThreadActionRelation {
+	participantsOnly := scope == ThreadScopeTeam && teamVisibility == "participants"
+	return ThreadActionRelation{
+		TeamThread:           scope == ThreadScopeTeam,
+		Owner:                owner,
+		TeamMember:           teamMember,
+		Participant:          participantsOnly,
+		TeamParticipantsOnly: participantsOnly,
+	}
+}
+
 // CanPerformThreadAction reports whether a caller with relation rel may
 // perform action on a thread or announcement. Personal threads are reserved to
 // their owner; team threads and announcements follow team membership (excluding

@@ -147,9 +147,9 @@ func TestForYouJoinRequestsBatchesAvailabilityByTeams(t *testing.T) {
 
 	uiRepo := &stubForYouPerfUIRepo{
 		joinRequests: []uiports.UIForYouJoinRequestRow{
-			{ID: 1, ThreadID: 501, Subject: "T1", TeamID: &team1, AgentID: 301, AgentName: "a1", AgentType: "claude-code", MachineName: "m1", OwnerUserID: &otherOwner, OwnerName: "Bob", CreatedAt: now},
-			{ID: 2, ThreadID: 502, Subject: "T2", TeamID: &team2, AgentID: 302, AgentName: "a2", AgentType: "gemini", MachineName: "m2", OwnerUserID: &otherOwner, OwnerName: "Bob", CreatedAt: now},
-			{ID: 3, ThreadID: 503, Subject: "T3", TeamID: &team1, AgentID: 303, AgentName: "a3", AgentType: "codex", MachineName: "m3", OwnerUserID: &otherOwner, OwnerName: "Bob", CreatedAt: now},
+			{ID: 1, ThreadID: 501, Subject: "T1", TeamID: &team1, AgentID: 301, AgentName: "a1", AgentType: "claude-code", MachineName: "m1", OwnerUserID: &otherOwner, OwnerName: "Bob", CreatedAt: now, ThreadScope: "team", ViewerIsTeamMember: true},
+			{ID: 2, ThreadID: 502, Subject: "T2", TeamID: &team2, AgentID: 302, AgentName: "a2", AgentType: "gemini", MachineName: "m2", OwnerUserID: &otherOwner, OwnerName: "Bob", CreatedAt: now, ThreadScope: "team", ViewerIsTeamMember: true},
+			{ID: 3, ThreadID: 503, Subject: "T3", TeamID: &team1, AgentID: 303, AgentName: "a3", AgentType: "codex", MachineName: "m3", OwnerUserID: &otherOwner, OwnerName: "Bob", CreatedAt: now, ThreadScope: "team", ViewerIsTeamMember: true},
 		},
 		availByTeam: map[int64]map[int64]string{
 			team1: {301: "dispo:701"},

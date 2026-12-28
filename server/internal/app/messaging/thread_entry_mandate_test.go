@@ -75,6 +75,9 @@ func (r *entryMandateStubRepo) RejectPendingEntryRequest(_ context.Context, reqI
 func (r *entryMandateStubRepo) DismissPendingEntryRequest(context.Context, int64, int64) (bool, error) {
 	return true, nil
 }
+func (r *entryMandateStubRepo) LoadVisibleThread(context.Context, int64, int64) (messagingports.VisibleThreadMeta, error) {
+	return messagingports.VisibleThreadMeta{ID: r.thread.ID, Scope: r.thread.Scope, OwnerUserID: r.thread.OwnerUserID}, nil
+}
 func (r *entryMandateStubRepo) TakeThreadMandateTx(_ context.Context, _ messagingports.TakeThreadMandateTxParams, checkAllowed func(messagingports.ThreadMandateLockRow) error) (int64, error) {
 	if r.mandateErr != nil {
 		return 0, r.mandateErr
@@ -114,6 +117,7 @@ func newEntryMandateTestService(repo *entryMandateStubRepo, now time.Time) *Serv
 		ThreadEntryRequests: repo,
 		ThreadMandate:       repo,
 		ThreadQueries:       repo,
+		ThreadRead:          repo,
 		ParticipantReads:    repo,
 		AgentIdentity:       repo,
 	}, nil, nil, entryMandateClock{now: now})

@@ -296,6 +296,9 @@ func TestOpenThreadToTeam(t *testing.T) {
 		t.Fatalf("outside session = %q", got)
 	}
 	repo.participates = true
+	team := int64(5)
+	repo.thread.TeamID = &team
+	svc.stores.ThreadEntry = &standingRepo{threadStateRepo: repo, member: true}
 	if err := svc.OpenThreadToTeam(ctx, caseAgent, caseThread, true); err != nil || !repo.openedToTeam {
 		t.Fatalf("participant = %v", err)
 	}

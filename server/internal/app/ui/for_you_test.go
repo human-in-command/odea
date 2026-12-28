@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -46,7 +47,7 @@ func TestUIForYouService(t *testing.T) {
 				NewLogins:       []uiports.UIForYouLoginRow{{ID: 6}},
 				FactorChanges:   []uiports.UIForYouFactorChangeRow{{ID: 7, Kind: domain.AuthFactorKindPasskey}},
 			},
-			JoinRequests:    []uiports.UIForYouJoinRequestRow{{ID: 5}},
+			JoinRequests:    []uiports.UIForYouJoinRequestRow{{ID: 5, ThreadOwnerUserID: 1}},
 			OpenPermissions: []uiports.UIForYouPermissionRow{{ID: 8}},
 		},
 		handoffMeta: map[int64]uiports.UIForYouHandoffMetaRow{4: {Requester: "op"}},
@@ -82,5 +83,31 @@ func TestUIForYouService(t *testing.T) {
 	}
 	if hm, err := svc.ListForYouHandoffMeta(context.Background(), nil); err != nil || len(hm) != 0 {
 		t.Fatalf("empty handoffMeta = (%+v, %v)", hm, err)
+	}
+}
+
+func TestForYouJoinRequestCardsGoToThoseWhoMayAnswer(t *testing.T) {
+	t.Parallel()
+	const viewer = int64(1)
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	repo := &stubUIForYouSectionsRepo{sections: uiports.UIForYouSectionsData{JoinRequests: []uiports.UIForYouJoinRequestRow{
+		{ID: 1, ThreadScope: domain.ThreadScopePersonal, ThreadOwnerUserID: viewer},
+		{ID: 2, ThreadScope: domain.ThreadScopePersonal, ThreadOwnerUserID: viewer + 1},
+		{ID: 3, ThreadScope: domain.ThreadScopeTeam, TeamVisibility: "team", ViewerIsTeamMember: true},
+		{ID: 4, ThreadScope: domain.ThreadScopeTeam, TeamVisibility: "participants", ViewerIsTeamMember: true},
+		{ID: 5, ThreadScope: domain.ThreadScopeTeam, TeamVisibility: "team"},
+	}}}
+	svc := NewService(Stores{ForYouSections: repo}, ports.NewFakeClock(now), "test")
+
+	sections, err := svc.ListForYouSections(context.Background(), viewer, now.Add(-time.Hour), now)
+	if err != nil {
+		t.Fatalf("ListForYouSections: %v", err)
+	}
+	var got []int64
+	for _, row := range sections.JoinRequests {
+		got = append(got, row.ID)
+	}
+	if !slices.Equal(got, []int64{1, 3, 4}) {
+		t.Fatalf("cards = %v, want [1 3 4]", got)
 	}
 }

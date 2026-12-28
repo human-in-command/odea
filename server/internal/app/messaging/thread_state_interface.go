@@ -36,14 +36,8 @@ func (s *Service) loadOperableThread(ctx context.Context, actor domain.Actor, th
 			return messagingports.VisibleThreadMeta{}, err
 		}
 	}
-	participantsOnly := visible.Scope == domain.ThreadScopeTeam && visible.TeamVisibility == "participants"
-	if !domain.CanPerformThreadAction(action, domain.ThreadActionRelation{
-		TeamThread:           visible.Scope == domain.ThreadScopeTeam,
-		Owner:                visible.OwnerUserID != nil && *visible.OwnerUserID == actor.UserID,
-		TeamMember:           isMember,
-		Participant:          participantsOnly,
-		TeamParticipantsOnly: participantsOnly,
-	}) {
+	owner := visible.OwnerUserID != nil && *visible.OwnerUserID == actor.UserID
+	if !domain.CanPerformThreadAction(action, domain.VisibleThreadRelation(visible.Scope, visible.TeamVisibility, owner, isMember)) {
 		return messagingports.VisibleThreadMeta{}, threadNotOperable(visible.ID)
 	}
 	return visible, nil
@@ -170,6 +164,9 @@ func (s *Service) OpenThreadToTeam(ctx context.Context, actor domain.Actor, thre
 	}
 	if visible.Scope != domain.ThreadScopeTeam {
 		return domain.Conflict(apiv3.CodeInvalidField, "Only team-scoped threads can be opened to the team.", "Verify thread scope.")
+	}
+	if _, err := s.loadOperableThread(ctx, actor, threadID, domain.ThreadActionOpenTeamThread); err != nil {
+		return err
 	}
 	return s.stores.ThreadState.OpenThreadToTeam(ctx, threadID)
 }

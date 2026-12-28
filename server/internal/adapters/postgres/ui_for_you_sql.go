@@ -303,13 +303,13 @@ func forYouSectionsJoinRequestSQL() string {
 	return `
 		SELECT 'join_request'::text AS section,
 		       row_number() OVER (ORDER BY jr_src.thread_id, jr_src.sid_key, jr_src.agent_id) AS ord,
-		       jr_src.id, jr_src.thread_id AS ref1, jr_src.agent_id AS ref2, 0::bigint AS ref3,
+		       jr_src.id, jr_src.thread_id AS ref1, jr_src.agent_id AS ref2, jr_src.thread_owner_id AS ref3,
 		       jr_src.team_id AS opt1, jr_src.owner_user_id AS opt2, 0 AS int_val,
 		       jr_src.created_at AS ts, NULL::timestamptz AS ts2, NULL::timestamptz AS ts3,
-		       FALSE AS b1, FALSE AS b2,
+		       jr_src.viewer_is_member AS b1, FALSE AS b2,
 		       jr_src.subject AS s1, jr_src.agent_name AS s2, jr_src.agent_type AS s3,
 		       jr_src.machine_name AS s4, jr_src.owner_name AS s5, jr_src.reason AS s6,
-		       jr_src.code AS s7, jr_src.role AS s8, jr_src.repo AS s9, '' AS s10, '' AS s11,
+		       jr_src.code AS s7, jr_src.role AS s8, jr_src.repo AS s9, jr_src.scope AS s10, jr_src.team_visibility AS s11,
 		       NULL::jsonb AS j1, NULL::jsonb AS j2
 		FROM (
 			SELECT DISTINCT ON (er.thread_id, COALESCE(er.session_id, 0), er.agent_id)
@@ -317,24 +317,23 @@ func forYouSectionsJoinRequestSQL() string {
 			       a.id AS agent_id, a.name AS agent_name, a.agent_type, m.name AS machine_name,
 			       m.owner_user_id, COALESCE(NULLIF(ou.display_name, ''), ou.login, '') AS owner_name,
 			       s.code, s.role, ` + uiSessionRepoSQLExpr("NULL") + ` AS repo,
-			       COALESCE(er.reason, '') AS reason, er.created_at
+			       COALESCE(er.reason, '') AS reason, er.created_at,
+			       t.scope, COALESCE(t.owner_user_id, 0) AS thread_owner_id,
+			       COALESCE(t.team_visibility, 'team') AS team_visibility,
+			       EXISTS (
+			           SELECT 1
+			           FROM team_members tm
+			           JOIN teams team ON team.id = tm.team_id
+			           LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
+			           WHERE tm.team_id = t.team_id AND tm.user_id = $1 AND COALESCE(mb.role, 'member') <> 'guest'
+			       ) AS viewer_is_member
 			FROM entry_requests er
 			JOIN threads t ON t.id = er.thread_id
 			JOIN agents a ON a.id = er.agent_id
 			JOIN machines m ON m.id = a.machine_id
 			LEFT JOIN users ou ON ou.id = m.owner_user_id
 			LEFT JOIN sessions s ON s.id = er.session_id
-			WHERE (
-			    t.owner_user_id = $1
-			    OR EXISTS (
-			      SELECT 1 FROM thread_participants hp
-			      JOIN agents ha ON ha.id = hp.agent_id
-			      WHERE hp.thread_id = t.id AND ha.user_id = $1
-			    )
-			    OR (t.scope = 'team' AND t.team_id IS NOT NULL AND EXISTS (
-			      SELECT 1 FROM team_members tm WHERE tm.team_id = t.team_id AND tm.user_id = $1
-			    ))
-			  )
+			WHERE ` + uiUserSeesThreadSQL + `
 			  AND t.state <> 'archived'
 			  AND er.created_at >= $2
 			  AND er.resolved_at IS NULL
