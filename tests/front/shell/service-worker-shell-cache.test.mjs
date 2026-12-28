@@ -319,13 +319,30 @@ await cas('online precache failure still degrades to stale cache when live fetch
   assert.deepEqual([...env.nomsCaches.keys()], ['odea-racine-v1']);
 });
 
-await cas('the SSE stream bypasses the service worker entirely', async () => {
-  const env = environnement({ version: 'v1', contenus: {} });
+await cas('the fetch listener answers the shell and the screens, and leaves the API and v2 to the browser', async () => {
+  const env = environnement({ version: 'v1', contenus: { '/': 'page v1', ...corpsNeufs('v1') } });
   const ecouteurs = charger(env);
-  const tenue = requete(ecouteurs, '/api/v3/ui/events');
-  assert.equal(tenue, null, 'the SSE stream must get no respondWith');
-  assert.deepEqual(env.fetchAppels, [], 'the SSE stream must not be fetched by the SW');
-  assert.ok(requete(ecouteurs, '/api/v3/threads/1/messages') !== null, 'other API routes stay intercepted');
+  const repond = (chemin, mode = 'same-origin') => {
+    const tenue = requete(ecouteurs, chemin, mode);
+    if (tenue) tenue.catch(() => {});
+    return tenue !== null;
+  };
+  for (const chemin of ['/static/odea.css', '/static/css/threads.css', '/static/js/app.js',
+                        '/static/js/threads/thread.js', '/static/vendor/katex/katex.min.js'])
+    assert.equal(repond(chemin), true, chemin);
+  assert.equal(repond('/', 'navigate'), true);
+  assert.equal(repond('/threads/12/doc/t3', 'navigate'), true);
+  for (const chemin of ['/api', '/api/v3/ui/version', '/api/v3/ui/events', '/api/v3/threads/1/messages',
+                        '/v2/ui/sw.js', '/v2/ui/'])
+    assert.equal(repond(chemin), false, chemin);
+  assert.equal(repond('/api/v3/threads/1/messages', 'navigate'), false);
+  assert.equal(repond('/v2/ui/', 'navigate'), false);
+  for (const chemin of ['/static/unknown.png', '/docs', '/healthz', '/ui/'])
+    assert.equal(repond(chemin, 'navigate'), false, chemin);
+  const horsOrigine = [];
+  ecouteurs.fetch({ request: { url: 'https://autre.test/static/js/app.js', mode: 'same-origin' },
+                    respondWith: (p) => { horsOrigine.push(p); } });
+  assert.deepEqual(horsOrigine, [], 'other origins are left alone');
 });
 
 console.log(`${n - echecs}/${n} cas`);
