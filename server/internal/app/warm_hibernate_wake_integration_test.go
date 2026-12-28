@@ -77,11 +77,17 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 		t.Fatalf("seed claude account: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `
-		INSERT INTO installations (machine_id, tool, version, tool_account_id, compat_status)
-		VALUES ($1, 'claude-code', '1.0.0', $2, 'supported')
+		INSERT INTO installations (machine_id, tool, version, compat_status)
+		VALUES ($1, 'claude-code', '1.0.0', 'supported')
 		RETURNING id
-	`, machineID, claudeAccID).Scan(&claudeInstID); err != nil {
+	`, machineID).Scan(&claudeInstID); err != nil {
 		t.Fatalf("seed claude installation: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO installation_accounts (installation_id, tool_account_id, is_default)
+		VALUES ($1, $2, TRUE)
+	`, claudeInstID, claudeAccID); err != nil {
+		t.Fatalf("seed claude installation account: %v", err)
 	}
 	var codexAccID int64
 	if err := pool.QueryRow(ctx, `
@@ -91,11 +97,19 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 	`, ownerID).Scan(&codexAccID); err != nil {
 		t.Fatalf("seed codex account: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `
-		INSERT INTO installations (machine_id, tool, version, tool_account_id, compat_status)
-		VALUES ($1, 'codex', '1.0.0', $2, 'supported')
-	`, machineID, codexAccID); err != nil {
+	var codexInstID int64
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO installations (machine_id, tool, version, compat_status)
+		VALUES ($1, 'codex', '1.0.0', 'supported')
+		RETURNING id
+	`, machineID).Scan(&codexInstID); err != nil {
 		t.Fatalf("seed codex installation: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO installation_accounts (installation_id, tool_account_id, is_default)
+		VALUES ($1, $2, TRUE)
+	`, codexInstID, codexAccID); err != nil {
+		t.Fatalf("seed codex installation account: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO agents (machine_id, agent_type, name, repo)

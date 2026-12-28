@@ -52,17 +52,17 @@ func (r *UIRepo) GetToolAccountProvider(ctx context.Context, accountID, ownerUse
 }
 
 func (r *UIRepo) resolveAttachMachineName(ctx context.Context, q Querier, params uiports.AttachToolAccountParams, sourceCaps []byte) string {
-	for _, query := range []string{
-		`SELECT m.name FROM installations i JOIN machines m ON m.id = i.machine_id
-		 WHERE i.tool_account_id = $1 AND m.owner_user_id = $2 ORDER BY i.id ASC LIMIT 1`,
-		`SELECT m.name FROM installation_accounts ia JOIN installations i ON i.id = ia.installation_id
-		 JOIN machines m ON m.id = i.machine_id
-		 WHERE ia.tool_account_id = $1 AND m.owner_user_id = $2 ORDER BY i.id ASC LIMIT 1`,
-	} {
-		var instMach string
-		if err := q.QueryRow(ctx, query, params.SourceAccountID, params.OwnerUserID).Scan(&instMach); err == nil && strings.TrimSpace(instMach) != "" {
-			return strings.TrimSpace(instMach)
-		}
+	var instMach string
+	if err := q.QueryRow(ctx, `
+		SELECT m.name
+		FROM installation_accounts ia
+		JOIN installations i ON i.id = ia.installation_id
+		JOIN machines m ON m.id = i.machine_id
+		WHERE ia.tool_account_id = $1 AND m.owner_user_id = $2
+		ORDER BY ia.is_default DESC, i.id ASC
+		LIMIT 1
+	`, params.SourceAccountID, params.OwnerUserID).Scan(&instMach); err == nil && strings.TrimSpace(instMach) != "" {
+		return strings.TrimSpace(instMach)
 	}
 	if m := firstDeclaredMachine(sourceCaps); m != "" {
 		return m
@@ -136,13 +136,11 @@ func (r *UIRepo) DetachToolAccountAlias(ctx context.Context, ownerUserID, accoun
 		var stillBound bool
 		if err := q.QueryRow(txCtx, `
 			SELECT EXISTS (
-				SELECT 1 FROM installations i
+				SELECT 1 FROM installation_accounts ia
+				JOIN installations i ON i.id = ia.installation_id
 				JOIN machines m ON m.id = i.machine_id
 				WHERE m.owner_user_id = $1 AND m.name = $3
-				  AND (i.tool_account_id = $2 OR EXISTS (
-					SELECT 1 FROM installation_accounts ia
-					WHERE ia.installation_id = i.id AND ia.tool_account_id = $2
-				  ))
+				  AND ia.tool_account_id = $2
 			) OR EXISTS (
 				SELECT 1 FROM tool_account_aliases
 				WHERE owner_user_id = $1 AND tool_account_id = $2 AND machine = $3
@@ -225,15 +223,6 @@ func (r *UIRepo) ListParallelToolAccounts(ctx context.Context, ownerUserID, excl
 		      JOIN installations i ON i.id = ia.installation_id
 		      JOIN machines m ON m.id = i.machine_id
 		      WHERE ia.tool_account_id = ta.id
-		        AND m.owner_user_id = $1
-		        AND m.retired_at IS NULL
-		        AND lower(i.tool) = lower($3)
-		    )
-		    OR EXISTS (
-		      SELECT 1
-		      FROM installations i
-		      JOIN machines m ON m.id = i.machine_id
-		      WHERE i.tool_account_id = ta.id
 		        AND m.owner_user_id = $1
 		        AND m.retired_at IS NULL
 		        AND lower(i.tool) = lower($3)

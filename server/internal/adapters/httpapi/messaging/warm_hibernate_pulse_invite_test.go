@@ -157,11 +157,17 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 		t.Fatalf("seed tool account: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `
-		INSERT INTO installations (machine_id, tool, version, tool_account_id, compat_status)
-		VALUES ($1, 'claude-code', '1.0.0', $2, 'supported')
+		INSERT INTO installations (machine_id, tool, version, compat_status)
+		VALUES ($1, 'claude-code', '1.0.0', 'supported')
 		RETURNING id
-	`, machineID, toolAccountID).Scan(&instID); err != nil {
+	`, machineID).Scan(&instID); err != nil {
 		t.Fatalf("seed installation: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO installation_accounts (installation_id, tool_account_id, is_default)
+		VALUES ($1, $2, TRUE)
+	`, instID, toolAccountID); err != nil {
+		t.Fatalf("seed installation account: %v", err)
 	}
 
 	seedAgent := func(name string) int64 {

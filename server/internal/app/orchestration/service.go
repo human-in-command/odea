@@ -284,6 +284,8 @@ type InstallationItemInput struct {
 	AccountType      string
 	Accounts         []InstallationAccountInput
 	Capabilities     map[string]json.RawMessage
+	LaunchConsent    *domain.LaunchConsent
+	ParallelAccounts *bool
 	TestedMinVersion string
 	TestedMaxVersion string
 	CompatStatus     string

@@ -66,8 +66,13 @@ func TestLostDeclarationReplyKeepsRoleAndThreadsPG17(t *testing.T) {
 		VALUES ($1, 'anthropic', 'Claude', 'subscription', 'anthropic:lost-reply') RETURNING id`, ownerID)
 	var installationID int64
 	seed(&installationID, `
-		INSERT INTO installations (machine_id, tool, version, tool_account_id, compat_status)
-		VALUES ($1, 'claude-code', '1.0.0', $2, 'supported') RETURNING id`, machineID, accountID)
+		INSERT INTO installations (machine_id, tool, version, compat_status)
+		VALUES ($1, 'claude-code', '1.0.0', 'supported') RETURNING id`, machineID)
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO installation_accounts (installation_id, tool_account_id, is_default)
+		VALUES ($1, $2, TRUE)`, installationID, accountID); err != nil {
+		t.Fatalf("seed installation_account: %v", err)
+	}
 
 	actor := domain.Actor{Kind: domain.ActorMachine, UserID: ownerID, MachineID: machineID, MachineName: "lost-reply-host"}
 	in := sessionapp.DeclareSessionInput{

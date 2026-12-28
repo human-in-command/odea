@@ -205,6 +205,8 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("installation_codes", "used_machine", "machine name that redeemed the code"),
 	clearJSONB("installations", "capabilities", "declared tool capability matrix"),
 	clearText("installations", "compat_status", "closed connector compatibility status enum"),
+	clearText("installations", "launch_consent_kind", "closed launch consent kind enum"),
+	clearText("installations", "launch_consent_state", "closed launch consent state enum"),
 	clearText("installations", "tested_max_version", "maximum tested tool version string"),
 	clearText("installations", "tested_min_version", "minimum tested tool version string"),
 	clearText("installations", "tool", "coding tool identifier"),

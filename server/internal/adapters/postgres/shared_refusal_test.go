@@ -44,10 +44,10 @@ func TestSharedRefusalStaysOutOfTheQuotaHistory(t *testing.T) {
 			for i, key := range tc.accounts {
 				acc := one(`INSERT INTO tool_accounts (owner_user_id, provider, label, type, key, billing_tier) VALUES ($1, 'anthropic', $2, 'subscription', $2, 'paid') RETURNING id`, userID, key)
 				if i == 0 {
-					instID = one(`INSERT INTO installations (machine_id, tool, version, tool_account_id, capabilities, measured_at)
-						VALUES ($1, 'claude-code', '1.0', $2, '{"parallel_accounts":true}'::jsonb, $3) RETURNING id`, machID, acc, now)
+					instID = one(`INSERT INTO installations (machine_id, tool, version, capabilities, parallel_accounts, measured_at)
+						VALUES ($1, 'claude-code', '1.0', '{"parallel_accounts":true}'::jsonb, TRUE, $2) RETURNING id`, machID, now)
 				}
-				if _, err := pool.Exec(ctx, `INSERT INTO installation_accounts (installation_id, tool_account_id) VALUES ($1, $2)`, instID, acc); err != nil {
+				if _, err := pool.Exec(ctx, `INSERT INTO installation_accounts (installation_id, tool_account_id, is_default) VALUES ($1, $2, $3)`, instID, acc, i == 0); err != nil {
 					t.Fatalf("link account: %v", err)
 				}
 			}

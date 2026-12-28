@@ -51,6 +51,7 @@ type ownerQuotaRow struct {
 type ownerInstAccountRow struct {
 	InstallationID int64           `json:"installation_id"`
 	ToolAccountID  int64           `json:"tool_account_id"`
+	IsDefault      bool            `json:"is_default"`
 	Models         json.RawMessage `json:"models"`
 	MaxSlots       *int            `json:"max_slots"`
 	AvailableSlots *int            `json:"available_slots"`
@@ -61,18 +62,21 @@ type ownerInstAccountRow struct {
 }
 
 type ownerInstallationRow struct {
-	ID               int64                 `json:"id"`
-	MachineID        int64                 `json:"machine_id"`
-	MachineName      string                `json:"machine_name"`
-	Tool             string                `json:"tool"`
-	Version          string                `json:"version"`
-	ToolAccountID    *int64                `json:"tool_account_id"`
-	Capabilities     json.RawMessage       `json:"capabilities"`
-	MeasuredAt       *time.Time            `json:"measured_at"`
-	TestedMinVersion string                `json:"tested_min_version"`
-	TestedMaxVersion string                `json:"tested_max_version"`
-	CompatStatus     string                `json:"compat_status"`
-	Accounts         []ownerInstAccountRow `json:"accounts"`
+	ID                 int64                 `json:"id"`
+	MachineID          int64                 `json:"machine_id"`
+	MachineName        string                `json:"machine_name"`
+	Tool               string                `json:"tool"`
+	Version            string                `json:"version"`
+	ToolAccountID      *int64                `json:"tool_account_id"`
+	Capabilities       json.RawMessage       `json:"capabilities"`
+	LaunchConsentKind  *string               `json:"launch_consent_kind"`
+	LaunchConsentState *string               `json:"launch_consent_state"`
+	ParallelAccounts   *bool                 `json:"parallel_accounts"`
+	MeasuredAt         *time.Time            `json:"measured_at"`
+	TestedMinVersion   string                `json:"tested_min_version"`
+	TestedMaxVersion   string                `json:"tested_max_version"`
+	CompatStatus       string                `json:"compat_status"`
+	Accounts           []ownerInstAccountRow `json:"accounts"`
 }
 
 // ownerToolAccountColumnsSQL (read through loadOwnerToolAccountDataSQL, and
@@ -145,8 +149,11 @@ const ownerToolAccountColumnsSQL = `
 			'machine_name', m.name,
 			'tool', i.tool,
 			'version', COALESCE(i.version, ''),
-			'tool_account_id', CASE WHEN ta_inst.ended_at IS NULL THEN i.tool_account_id END,
+			'tool_account_id', ` + installationPrimaryAccountIDSQL + `,
 			'capabilities', i.capabilities,
+			'launch_consent_kind', i.launch_consent_kind,
+			'launch_consent_state', i.launch_consent_state,
+			'parallel_accounts', i.parallel_accounts,
 			'measured_at', i.measured_at,
 			'tested_min_version', COALESCE(i.tested_min_version, ''),
 			'tested_max_version', COALESCE(i.tested_max_version, ''),
@@ -155,6 +162,7 @@ const ownerToolAccountColumnsSQL = `
 				SELECT json_agg(json_build_object(
 					'installation_id', ia.installation_id,
 					'tool_account_id', ia.tool_account_id,
+					'is_default', ia.is_default,
 					'models', ia.models,
 					'max_slots', ia.max_slots,
 					'available_slots', ia.available_slots,
@@ -162,7 +170,7 @@ const ownerToolAccountColumnsSQL = `
 					'status', COALESCE(ia.status, ''),
 					'warm', ia.warm,
 					'measured_at', ia.measured_at
-				) ORDER BY ia.tool_account_id ASC)
+				) ORDER BY ia.is_default DESC, ia.tool_account_id ASC)
 				FROM installation_accounts ia
 				JOIN tool_accounts ta ON ta.id = ia.tool_account_id
 				WHERE ia.installation_id = i.id AND ta.ended_at IS NULL
@@ -170,7 +178,6 @@ const ownerToolAccountColumnsSQL = `
 		) ORDER BY m.name ASC, i.tool ASC)
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
-		LEFT JOIN tool_accounts ta_inst ON ta_inst.id = i.tool_account_id
 		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
 	), '[]'::json)
 `
@@ -287,6 +294,8 @@ func decodeOwnerInstallations(raw []byte) ([]domain.Installation, error) {
 			Version:          row.Version,
 			ToolAccountID:    row.ToolAccountID,
 			Capabilities:     normalizeJSONBytes(row.Capabilities),
+			LaunchConsent:    launchConsentFromColumns(row.LaunchConsentKind, row.LaunchConsentState),
+			ParallelAccounts: row.ParallelAccounts,
 			MeasuredAt:       utcTimePtr(row.MeasuredAt),
 			TestedMinVersion: row.TestedMinVersion,
 			TestedMaxVersion: row.TestedMaxVersion,
@@ -298,6 +307,7 @@ func decodeOwnerInstallations(raw []byte) ([]domain.Installation, error) {
 				accs = append(accs, domain.InstallationAccount{
 					InstallationID: ia.InstallationID,
 					ToolAccountID:  ia.ToolAccountID,
+					IsDefault:      ia.IsDefault,
 					Models:         normalizeJSONBytes(ia.Models),
 					MaxSlots:       ia.MaxSlots,
 					AvailableSlots: ia.AvailableSlots,

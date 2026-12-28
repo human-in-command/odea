@@ -193,7 +193,7 @@ func buildMachineInstallationsAndRepos(
 			Level:             lvl,
 			Deprecated:        false,
 			MCP:               installationMCPFromDecl(decl),
-			LaunchConsent:     domain.ReadCapabilities(inst.Capabilities).LaunchConsent,
+			LaunchConsent:     domain.InstallationLaunchConsent(domain.Installation{LaunchConsent: inst.LaunchConsent, Capabilities: inst.Capabilities}),
 		})
 	}
 	// Include repositories present in inventory_choices even if not currently declared.

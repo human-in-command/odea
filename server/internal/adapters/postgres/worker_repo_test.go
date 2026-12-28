@@ -60,17 +60,17 @@ func TestWorkerRepoMultiAccountHydrationAndCooldownPG17(t *testing.T) {
 
 	var instID int64
 	if err := pool.QueryRow(ctx, `
-		INSERT INTO installations (machine_id, tool, version, tool_account_id, capabilities, measured_at)
-		VALUES ($1, 'opencode', '1.2.0', $2, '{"state":"confirmed"}'::jsonb, $3)
+		INSERT INTO installations (machine_id, tool, version, capabilities, measured_at)
+		VALUES ($1, 'opencode', '1.2.0', '{"state":"confirmed"}'::jsonb, $2)
 		RETURNING id
-	`, mach.ID, primaryAccountID, now).Scan(&instID); err != nil {
+	`, mach.ID, now).Scan(&instID); err != nil {
 		t.Fatalf("insert installation: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `
-		INSERT INTO installation_accounts (installation_id, tool_account_id, models, measured_at)
+		INSERT INTO installation_accounts (installation_id, tool_account_id, is_default, models, measured_at)
 		VALUES
-			($1, $2, '["opencode/big-pickle"]'::jsonb, $4),
-			($1, $3, '["openrouter/openrouter/free"]'::jsonb, $4)
+			($1, $2, TRUE, '["opencode/big-pickle"]'::jsonb, $4),
+			($1, $3, FALSE, '["openrouter/openrouter/free"]'::jsonb, $4)
 	`, instID, primaryAccountID, secondaryAccountID, now); err != nil {
 		t.Fatalf("insert installation_accounts: %v", err)
 	}

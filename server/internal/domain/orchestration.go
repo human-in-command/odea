@@ -96,6 +96,8 @@ type Installation struct {
 	ToolAccountID    *int64
 	Accounts         []InstallationAccount
 	Capabilities     []byte
+	LaunchConsent    *apiv3.LaunchConsent
+	ParallelAccounts *bool
 	MeasuredAt       *time.Time
 	TestedMinVersion string
 	TestedMaxVersion string

@@ -120,12 +120,13 @@ func uiOverviewBundleSideDataSQL() string {
 	return `COALESCE((
 				SELECT json_agg(row_to_json(dm))
 				FROM (
-					SELECT i.machine_id, LOWER(i.tool) AS tool, i.capabilities->'models' AS models_raw
+					SELECT i.machine_id, LOWER(i.tool) AS tool,
+					       ` + installationDeclaredModelsSQL + ` AS models_raw,
+					       i.capabilities AS capabilities
 					FROM installations i
 					WHERE i.machine_id = ANY(ARRAY(
 						SELECT DISTINCT machine_id FROM visible_sessions WHERE owner_user_id = $1 AND machine_id > 0
 					))
-					  AND i.capabilities->'models' IS NOT NULL
 				) dm
 			), '[]'::json),
 			COALESCE((
@@ -167,8 +168,9 @@ func uiOverviewBundleSideDataSQL() string {
 			COALESCE((
 				SELECT json_agg(row_to_json(di) ORDER BY di.id ASC)
 				FROM (
-					SELECT i.id, i.machine_id, i.tool, i.tool_account_id,
-					       jsonb_build_object('parallel_accounts', i.capabilities->'parallel_accounts') AS capabilities,
+					SELECT i.id, i.machine_id, i.tool,
+					       ` + installationPrimaryAccountIDSQL + ` AS tool_account_id,
+					       i.parallel_accounts AS parallel_accounts,
 					       ` + installationAccountLinksSQL + ` AS accounts
 					FROM installations i
 					WHERE i.machine_id = ANY(ARRAY(

@@ -287,6 +287,12 @@ func InstallationParallelAccountsFact(capabilities []byte) ParallelAccountsFact 
 // installation that already binds several accounts runs them as it always did,
 // so an unknown fact counts as yes for it; otherwise the declared fact decides.
 func ParallelAccountsOfInstallation(inst Installation) ParallelAccountsFact {
+	if inst.ParallelAccounts != nil {
+		if *inst.ParallelAccounts {
+			return ParallelAccountsYes
+		}
+		return ParallelAccountsNo
+	}
 	fact := InstallationParallelAccountsFact(inst.Capabilities)
 	if fact == ParallelAccountsUnknown && len(inst.Accounts) > 1 {
 		return ParallelAccountsYes

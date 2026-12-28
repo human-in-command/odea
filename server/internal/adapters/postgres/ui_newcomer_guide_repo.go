@@ -2,7 +2,9 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 
 	"odea/server/internal/domain"
 )
@@ -59,15 +61,11 @@ func (r *UIRepo) loadNewcomerGuide(ctx context.Context, userID int64) (*domain.N
 		return domain.BuildNewcomerGuide(facts, domain.DefaultToolCatalog()), nil
 	}
 
-	// Tools of those machines, with the owner's decision (none: ''), the "absent" mark the
-	// connector puts in a tool's declaration.
+	// Tools of those machines, with the owner's decision (none: ''), and their
+	// capabilities decoded through domain.ReadCapabilities.
 	tools, err := r.q(ctx).Query(ctx, `
 		SELECT i.machine_id, i.tool, COALESCE(i.version, ''),
-		       COALESCE(c.state, ''),
-		       COALESCE(i.capabilities->>'state', '') = 'absent',
-		       COALESCE(jsonb_exists(i.capabilities->'missing', $2), false),
-		       COALESCE(i.capabilities->'missing'->>$2, ''),
-		       COALESCE(i.capabilities->'missing_kinds'->>$2, '')
+		       COALESCE(c.state, ''), i.capabilities
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
 		LEFT JOIN inventory_choices c
@@ -75,7 +73,7 @@ func (r *UIRepo) loadNewcomerGuide(ctx context.Context, userID int64) (*domain.N
 		WHERE m.owner_user_id = $1 AND m.kind = 'machine' AND m.retired_at IS NULL
 		  AND NOT m.is_operator AND NOT m.is_interface
 		ORDER BY i.machine_id, i.tool
-	`, userID, domain.SpawnCapabilityKey)
+	`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("query newcomer tools: %w", err)
 	}
@@ -84,10 +82,23 @@ func (r *UIRepo) loadNewcomerGuide(ctx context.Context, userID int64) (*domain.N
 		var (
 			machineID int64
 			t         domain.NewcomerTool
+			rawCaps   []byte
 		)
-		if err := tools.Scan(&machineID, &t.Tool, &t.Version, &t.Decision, &t.Absent, &t.SpawnMissing, &t.SpawnReason, &t.SpawnKind); err != nil {
+		if err := tools.Scan(&machineID, &t.Tool, &t.Version, &t.Decision, &rawCaps); err != nil {
 			return nil, fmt.Errorf("scan newcomer tool: %w", err)
 		}
+		caps := domain.ReadCapabilities(rawCaps)
+		t.Absent = strings.TrimSpace(string(caps.State)) == "absent"
+		if rawReason, ok := caps.Missing[domain.SpawnCapabilityKey]; ok {
+			t.SpawnMissing = true
+			var reason string
+			if json.Unmarshal(rawReason, &reason) == nil {
+				t.SpawnReason = reason
+			} else if s := strings.TrimSpace(string(rawReason)); s != "" && s != "null" {
+				t.SpawnReason = s
+			}
+		}
+		t.SpawnKind = string(caps.MissingKinds[domain.SpawnCapabilityKey])
 		if i, ok := index[machineID]; ok {
 			facts.Machines[i].Tools = append(facts.Machines[i].Tools, t)
 		}

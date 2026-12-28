@@ -124,11 +124,19 @@ func (r *UIRepo) ListLaunchMachines(ctx context.Context, userID int64) ([]uiport
 // for userID.
 func (r *UIRepo) ListLaunchInstallations(ctx context.Context, userID int64) ([]uiports.LaunchInstallationRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT m.id, m.name, i.id, i.tool, i.version, CASE WHEN ta.id IS NOT NULL THEN i.tool_account_id END, i.capabilities, i.measured_at,
-		       COALESCE(lower(ta.provider), ''), COALESCE(ta.label, '')
+		SELECT m.id, m.name, i.id, i.tool, i.version, prim.tool_account_id,
+		       i.capabilities, i.launch_consent_kind, i.launch_consent_state, i.parallel_accounts, i.measured_at,
+		       COALESCE(lower(prim.provider), ''), COALESCE(prim.label, '')
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
-		LEFT JOIN tool_accounts ta ON ta.id = i.tool_account_id AND ta.ended_at IS NULL
+		LEFT JOIN LATERAL (
+			SELECT ia.tool_account_id, ta.provider, ta.label
+			FROM installation_accounts ia
+			JOIN tool_accounts ta ON ta.id = ia.tool_account_id
+			WHERE ia.installation_id = i.id AND ta.ended_at IS NULL
+			ORDER BY ia.is_default DESC, ia.tool_account_id ASC
+			LIMIT 1
+		) prim ON TRUE
 		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
 		ORDER BY m.name ASC, i.tool ASC
 	`, userID)
@@ -140,7 +148,11 @@ func (r *UIRepo) ListLaunchInstallations(ctx context.Context, userID int64) ([]u
 	out := make([]uiports.LaunchInstallationRow, 0)
 	instIDs := make([]int64, 0)
 	for rows.Next() {
-		var row uiports.LaunchInstallationRow
+		var (
+			row          uiports.LaunchInstallationRow
+			consentKind  *string
+			consentState *string
+		)
 		if err := rows.Scan(
 			&row.Installation.MachineID,
 			&row.Installation.MachineName,
@@ -149,12 +161,16 @@ func (r *UIRepo) ListLaunchInstallations(ctx context.Context, userID int64) ([]u
 			&row.Version,
 			&row.Installation.ToolAccountID,
 			&row.Installation.Capabilities,
+			&consentKind,
+			&consentState,
+			&row.Installation.ParallelAccounts,
 			&row.Installation.MeasuredAt,
 			&row.AccountProvider,
 			&row.AccountLabel,
 		); err != nil {
 			return nil, fmt.Errorf("scan launch offer: %w", err)
 		}
+		row.Installation.LaunchConsent = launchConsentFromColumns(consentKind, consentState)
 		instIDs = append(instIDs, row.Installation.ID)
 		out = append(out, row)
 	}
@@ -165,11 +181,11 @@ func (r *UIRepo) ListLaunchInstallations(ctx context.Context, userID int64) ([]u
 		return out, nil
 	}
 	accRows, err := r.q(ctx).Query(ctx, `
-		SELECT ia.installation_id, ia.tool_account_id, ta.provider, COALESCE(ta.label, ''), ia.models
+		SELECT ia.installation_id, ia.tool_account_id, ia.is_default, ta.provider, COALESCE(ta.label, ''), ia.models
 		FROM installation_accounts ia
 		JOIN tool_accounts ta ON ta.id = ia.tool_account_id
 		WHERE ia.installation_id = ANY($1::bigint[]) AND ta.ended_at IS NULL
-		ORDER BY ia.installation_id ASC, ia.tool_account_id ASC
+		ORDER BY ia.installation_id ASC, ia.is_default DESC, ia.tool_account_id ASC
 	`, instIDs)
 	if err != nil {
 		return nil, fmt.Errorf("query launch installation accounts: %w", err)
@@ -178,7 +194,7 @@ func (r *UIRepo) ListLaunchInstallations(ctx context.Context, userID int64) ([]u
 	byInst := make(map[int64][]domain.InstallationAccount, len(instIDs))
 	for accRows.Next() {
 		var ia domain.InstallationAccount
-		if err := accRows.Scan(&ia.InstallationID, &ia.ToolAccountID, &ia.Provider, &ia.Label, &ia.Models); err != nil {
+		if err := accRows.Scan(&ia.InstallationID, &ia.ToolAccountID, &ia.IsDefault, &ia.Provider, &ia.Label, &ia.Models); err != nil {
 			return nil, fmt.Errorf("scan launch installation account: %w", err)
 		}
 		byInst[ia.InstallationID] = append(byInst[ia.InstallationID], ia)
@@ -191,20 +207,17 @@ func (r *UIRepo) ListLaunchInstallations(ctx context.Context, userID int64) ([]u
 		if len(accs) == 0 {
 			continue
 		}
-		defID := int64(0)
-		if out[i].Installation.ToolAccountID != nil {
-			defID = *out[i].Installation.ToolAccountID
-		}
-		ordered := make([]domain.InstallationAccount, 0, len(accs))
+		hasDefault := false
 		for _, ia := range accs {
-			if defID > 0 && ia.ToolAccountID == defID {
-				ia.IsDefault = true
-				ordered = append([]domain.InstallationAccount{ia}, ordered...)
-			} else {
-				ordered = append(ordered, ia)
+			if ia.IsDefault {
+				hasDefault = true
+				break
 			}
 		}
-		out[i].Installation.Accounts = ordered
+		if !hasDefault {
+			accs[0].IsDefault = true
+		}
+		out[i].Installation.Accounts = accs
 	}
 	return out, nil
 }

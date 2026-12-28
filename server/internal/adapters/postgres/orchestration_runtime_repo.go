@@ -5,6 +5,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
@@ -433,10 +434,13 @@ func (r *OrchestrationRepo) ListSessionMeasures(ctx context.Context, sessionIDs 
 		           AND act.type = $2
 		           AND act.finished_at IS NULL
 		         ORDER BY act.requested_at DESC, act.id DESC LIMIT 1),
-		       (SELECT jsonb_object_agg(LOWER(i.tool), i.capabilities->'models')
+		       (SELECT json_agg(json_build_object(
+		                   'tool', LOWER(i.tool),
+		                   'account_models', `+installationDeclaredModelsSQL+`,
+		                   'capabilities', i.capabilities
+		               ))
 		          FROM installations i
-		         WHERE i.machine_id = a.machine_id
-		           AND i.capabilities->'models' IS NOT NULL)
+		         WHERE i.machine_id = a.machine_id)
 		  FROM sessions s
 		  JOIN agents a ON a.id = s.agent_id
 		  LEFT JOIN session_metrics sm ON sm.session_id = s.id
@@ -449,13 +453,45 @@ func (r *OrchestrationRepo) ListSessionMeasures(ctx context.Context, sessionIDs 
 	defer rows.Close()
 	out := make([]domain.SessionMeasure, 0, len(sessionIDs))
 	for rows.Next() {
-		var m domain.SessionMeasure
+		var (
+			m        domain.SessionMeasure
+			rawTools []byte
+		)
 		if err := rows.Scan(&m.SessionID, &m.AgentType, &m.Model, &m.LastSeenAt,
 			&m.ContextUsed, &m.ContextMax, &m.Nature, &m.State, &m.Reason, &m.MeasuredAt, &m.MeasuredFor,
-			&m.CompactionRequested, &m.DeclaredByTool); err != nil {
+			&m.CompactionRequested, &rawTools); err != nil {
 			return nil, fmt.Errorf("scan session measure: %w", err)
 		}
+		m.DeclaredByTool = buildDeclaredModelsByTool(rawTools)
 		out = append(out, m)
 	}
 	return out, rows.Err()
+}
+
+func buildDeclaredModelsByTool(raw []byte) []byte {
+	if len(raw) == 0 {
+		return nil
+	}
+	var entries []struct {
+		Tool          string          `json:"tool"`
+		AccountModels json.RawMessage `json:"account_models"`
+		Capabilities  json.RawMessage `json:"capabilities"`
+	}
+	if json.Unmarshal(raw, &entries) != nil || len(entries) == 0 {
+		return nil
+	}
+	byTool := make(map[string]json.RawMessage, len(entries))
+	for _, entry := range entries {
+		if models := installationDeclaredModelsRaw(entry.AccountModels, entry.Capabilities); len(models) > 0 {
+			byTool[entry.Tool] = models
+		}
+	}
+	if len(byTool) == 0 {
+		return nil
+	}
+	encoded, err := json.Marshal(byTool)
+	if err != nil {
+		return nil
+	}
+	return encoded
 }

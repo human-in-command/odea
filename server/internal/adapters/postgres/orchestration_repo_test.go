@@ -627,10 +627,16 @@ func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("upsert xaiActive: %v", err)
 	}
-	if _, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
-		MachineID: m1.ID, Tool: "grok", ToolAccountID: &xaiActive.ID, MeasuredAt: &now,
-	}); err != nil {
+	xaiInst, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
+		MachineID: m1.ID, Tool: "grok", MeasuredAt: &now,
+	})
+	if err != nil {
 		t.Fatalf("upsert m1 grok installation: %v", err)
+	}
+	if err := orchRepo.UpsertInstallationAccount(ctx, domain.InstallationAccount{
+		InstallationID: xaiInst.ID, ToolAccountID: xaiActive.ID, IsDefault: true, MeasuredAt: &now,
+	}); err != nil {
+		t.Fatalf("upsert m1 grok installation_account: %v", err)
 	}
 
 	gotXAI, err := orchRepo.GetToolAccountByOwnerAndProvider(ctx, user.ID, "xai")
@@ -703,10 +709,16 @@ func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("upsert anth2: %v", err)
 	}
-	if _, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
-		MachineID: m1.ID, Tool: "claude-code", ToolAccountID: &anth1.ID, MeasuredAt: &now,
-	}); err != nil {
+	m1Inst, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
+		MachineID: m1.ID, Tool: "claude-code", MeasuredAt: &now,
+	})
+	if err != nil {
 		t.Fatalf("upsert m1 claude installation: %v", err)
+	}
+	if err := orchRepo.UpsertInstallationAccount(ctx, domain.InstallationAccount{
+		InstallationID: m1Inst.ID, ToolAccountID: anth1.ID, IsDefault: true, MeasuredAt: &now,
+	}); err != nil {
+		t.Fatalf("upsert m1 installation_account: %v", err)
 	}
 	m2Inst, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
 		MachineID: m2.ID, Tool: "claude-code", MeasuredAt: &now,
@@ -756,15 +768,27 @@ func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("upsert oaiActive: %v", err)
 	}
-	if _, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
-		MachineID: mRetired.ID, Tool: "codex", ToolAccountID: &oaiRetired.ID, MeasuredAt: &now,
-	}); err != nil {
+	retiredInst, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
+		MachineID: mRetired.ID, Tool: "codex", MeasuredAt: &now,
+	})
+	if err != nil {
 		t.Fatalf("upsert retired installation: %v", err)
 	}
-	if _, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
-		MachineID: m1.ID, Tool: "codex", ToolAccountID: &oaiActive.ID, MeasuredAt: &now,
+	if err := orchRepo.UpsertInstallationAccount(ctx, domain.InstallationAccount{
+		InstallationID: retiredInst.ID, ToolAccountID: oaiRetired.ID, IsDefault: true, MeasuredAt: &now,
 	}); err != nil {
+		t.Fatalf("upsert retired installation_account: %v", err)
+	}
+	activeCodexInst, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
+		MachineID: m1.ID, Tool: "codex", MeasuredAt: &now,
+	})
+	if err != nil {
 		t.Fatalf("upsert active codex installation: %v", err)
+	}
+	if err := orchRepo.UpsertInstallationAccount(ctx, domain.InstallationAccount{
+		InstallationID: activeCodexInst.ID, ToolAccountID: oaiActive.ID, IsDefault: true, MeasuredAt: &now,
+	}); err != nil {
+		t.Fatalf("upsert active codex installation_account: %v", err)
 	}
 	gotOAI, err := orchRepo.GetToolAccountByOwnerAndProvider(ctx, user.ID, "openai")
 	if err != nil {

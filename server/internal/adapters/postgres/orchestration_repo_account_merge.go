@@ -25,12 +25,11 @@ func (r *OrchestrationRepo) ListAccountMergeFacts(ctx context.Context, ownerUser
 		SELECT ta.id, ta.key, ta.type,
 		       EXISTS (
 		           SELECT 1
-		           FROM installations i
+		           FROM installation_accounts ia
+		           JOIN installations i ON i.id = ia.installation_id
 		           JOIN machines m ON m.id = i.machine_id
 		           WHERE m.retired_at IS NULL
-		             AND (i.tool_account_id = ta.id
-		                  OR EXISTS (SELECT 1 FROM installation_accounts ia
-		                             WHERE ia.installation_id = i.id AND ia.tool_account_id = ta.id))
+		             AND ia.tool_account_id = ta.id
 		       ) AS carried
 		FROM tool_accounts ta
 		WHERE ta.owner_user_id = $1 AND lower(ta.provider) = lower($2) AND ta.ended_at IS NULL
@@ -143,7 +142,6 @@ func mergeAccountReferences(ctx context.Context, q Querier, p orchestrationports
 	for _, stmt := range []string{
 		`UPDATE sessions SET tool_account_id = $2 WHERE tool_account_id = $1`,
 		`UPDATE actions SET target_tool_account_id = $2 WHERE target_tool_account_id = $1`,
-		`UPDATE installations SET tool_account_id = $2 WHERE tool_account_id = $1`,
 		`UPDATE quota_history SET tool_account_id = $2 WHERE tool_account_id = $1`,
 		`UPDATE tool_account_aliases SET tool_account_id = $2 WHERE tool_account_id = $1`,
 	} {
@@ -157,16 +155,53 @@ func mergeAccountReferences(ctx context.Context, q Querier, p orchestrationports
 func mergeAccountInstallations(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	if _, err := q.Exec(ctx, `
 		INSERT INTO installation_accounts (
-			installation_id, tool_account_id, models, max_slots, available_slots, available, status, warm, measured_at
+			installation_id, tool_account_id, is_default, models, max_slots, available_slots, available, status, warm, measured_at
 		)
-		SELECT installation_id, $2, models, max_slots, available_slots, available, status, warm, measured_at
+		SELECT installation_id, $2, FALSE, models, max_slots, available_slots, available, status, warm, measured_at
 		FROM installation_accounts WHERE tool_account_id = $1
 		ON CONFLICT (installation_id, tool_account_id) DO NOTHING
 	`, p.GhostID, p.TargetID); err != nil {
 		return fmt.Errorf("move installation accounts to account %d: %w", p.TargetID, err)
 	}
-	if _, err := q.Exec(ctx, `DELETE FROM installation_accounts WHERE tool_account_id = $1`, p.GhostID); err != nil {
+	rows, err := q.Query(ctx, `
+		DELETE FROM installation_accounts
+		WHERE tool_account_id = $1
+		RETURNING installation_id, is_default
+	`, p.GhostID)
+	if err != nil {
 		return fmt.Errorf("drop merged installation accounts: %w", err)
+	}
+	defer rows.Close()
+	var defaultInstIDs []int64
+	for rows.Next() {
+		var (
+			instID    int64
+			isDefault bool
+		)
+		if err := rows.Scan(&instID, &isDefault); err != nil {
+			return fmt.Errorf("scan dropped installation account: %w", err)
+		}
+		if isDefault {
+			defaultInstIDs = append(defaultInstIDs, instID)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate dropped installation accounts: %w", err)
+	}
+	rows.Close()
+	if len(defaultInstIDs) > 0 {
+		if _, err := q.Exec(ctx, `
+			UPDATE installation_accounts ia
+			SET is_default = TRUE
+			WHERE ia.tool_account_id = $1
+			  AND ia.installation_id = ANY($2::bigint[])
+			  AND NOT EXISTS (
+			      SELECT 1 FROM installation_accounts d
+			      WHERE d.installation_id = ia.installation_id AND d.is_default
+			  )
+		`, p.TargetID, defaultInstIDs); err != nil {
+			return fmt.Errorf("preserve default installation accounts for account %d: %w", p.TargetID, err)
+		}
 	}
 	return nil
 }
@@ -266,8 +301,12 @@ func (r *OrchestrationRepo) mergeAliases(ctx context.Context, p orchestrationpor
 	_, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		INSERT INTO tool_account_aliases (owner_user_id, key, tool_account_id, machine, set_at, set_by_user, origin)
 		VALUES ($1, $2, $3,
-		        COALESCE((SELECT m.name FROM installations i JOIN machines m ON m.id = i.machine_id
-		                  WHERE i.tool_account_id = $3 ORDER BY i.id LIMIT 1), 'odea'),
+		        COALESCE((SELECT m.name
+		                  FROM installation_accounts ia
+		                  JOIN installations i ON i.id = ia.installation_id
+		                  JOIN machines m ON m.id = i.machine_id
+		                  WHERE ia.tool_account_id = $3
+		                  ORDER BY ia.is_default DESC, i.id ASC LIMIT 1), 'odea'),
 		        $4, 'odea', $5)
 		ON CONFLICT (owner_user_id, key) DO UPDATE
 		SET tool_account_id = EXCLUDED.tool_account_id, machine = EXCLUDED.machine, set_at = EXCLUDED.set_at

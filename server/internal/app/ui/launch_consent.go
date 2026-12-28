@@ -78,11 +78,15 @@ func (s *Service) LaunchConsentCards(ctx context.Context, ownerUserID int64) ([]
 		if !alive || excluded(inst) {
 			continue
 		}
+		consent := domain.InstallationLaunchConsent(inst)
+		if consent == nil {
+			continue
+		}
 		out = append(out, apiv3.LaunchConsentCard{
 			MachineID: inst.MachineID,
 			Machine:   inst.MachineName,
 			Tool:      inst.Tool,
-			Kind:      domain.ReadCapabilities(inst.Capabilities).LaunchConsent.Kind,
+			Kind:      consent.Kind,
 			Request:   st.request,
 		})
 	}

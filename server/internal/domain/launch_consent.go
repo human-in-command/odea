@@ -8,11 +8,20 @@ import (
 	"odea/shared/apiv3"
 )
 
+type LaunchConsent = apiv3.LaunchConsent
+
+func InstallationLaunchConsent(inst Installation) *apiv3.LaunchConsent {
+	if inst.LaunchConsent != nil {
+		return inst.LaunchConsent.Normalized()
+	}
+	return ReadCapabilities(inst.Capabilities).LaunchConsent.Normalized()
+}
+
 // InstallationAwaitsConsent reports whether the tool would refuse to be launched
 // until the owner of the machine consents (apiv3.LaunchConsent). An absent or
 // unreadable declaration does not wait.
 func InstallationAwaitsConsent(inst Installation) bool {
-	consent := ReadCapabilities(inst.Capabilities).LaunchConsent
+	consent := InstallationLaunchConsent(inst)
 	return consent != nil && consent.State == apiv3.LaunchConsentRequired
 }
 

@@ -92,6 +92,7 @@ type OverviewInstallationRow struct {
 	Version          *string
 	ToolAccountID    *int64
 	Capabilities     []byte
+	LaunchConsent    *domain.LaunchConsent
 	MeasuredAt       *time.Time
 	TestedMinVersion *string
 	TestedMaxVersion *string

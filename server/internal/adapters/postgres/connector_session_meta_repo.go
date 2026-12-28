@@ -33,10 +33,9 @@ func (r *SessionRepo) ListConnectorSessionMeta(ctx context.Context, sessionIDs [
 
 func (r *SessionRepo) ListInstallationsDeclaredModels(ctx context.Context, machineIDs []int64) ([]sessionports.MachineDeclaredModelsRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT machine_id, LOWER(tool), capabilities->'models'
-		FROM installations
-		WHERE machine_id = ANY($1::bigint[])
-		  AND capabilities->'models' IS NOT NULL
+		SELECT i.machine_id, LOWER(i.tool), `+installationDeclaredModelsSQL+`, i.capabilities
+		FROM installations i
+		WHERE i.machine_id = ANY($1::bigint[])
 	`, machineIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list installations declared models: %w", err)
@@ -44,9 +43,15 @@ func (r *SessionRepo) ListInstallationsDeclaredModels(ctx context.Context, machi
 	defer rows.Close()
 	var out []sessionports.MachineDeclaredModelsRow
 	for rows.Next() {
-		var row sessionports.MachineDeclaredModelsRow
-		if rows.Scan(&row.MachineID, &row.Tool, &row.ModelsRaw) == nil {
-			out = append(out, row)
+		var (
+			row       sessionports.MachineDeclaredModelsRow
+			accModels []byte
+			caps      []byte
+		)
+		if rows.Scan(&row.MachineID, &row.Tool, &accModels, &caps) == nil {
+			if row.ModelsRaw = installationDeclaredModelsRaw(accModels, caps); len(row.ModelsRaw) > 0 {
+				out = append(out, row)
+			}
 		}
 	}
 	return out, nil

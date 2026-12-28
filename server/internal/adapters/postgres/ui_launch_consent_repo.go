@@ -13,7 +13,8 @@ import (
 // active machines that declare they wait for a consent.
 func (r *UIRepo) ListConsentAwaitingInstallations(ctx context.Context, ownerUserID int64) ([]uiports.ConsentInstallationRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT m.id, m.name, i.id, i.tool, i.tool_account_id, i.capabilities, i.measured_at,
+		SELECT m.id, m.name, i.id, i.tool, `+installationPrimaryAccountIDSQL+`,
+		       i.capabilities, i.launch_consent_kind, i.launch_consent_state, i.measured_at,
 		       GREATEST(
 		           (SELECT MAX(o.measured_at) FROM installations o WHERE o.machine_id = m.id),
 		           (SELECT MAX(mt.last_used_at) FROM machine_tokens mt
@@ -21,7 +22,7 @@ func (r *UIRepo) ListConsentAwaitingInstallations(ctx context.Context, ownerUser
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
 		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
-		  AND i.capabilities->'launch_consent'->>'state' = $2
+		  AND i.launch_consent_state = $2
 		ORDER BY m.name ASC, i.tool ASC
 	`, ownerUserID, string(apiv3.LaunchConsentRequired))
 	if err != nil {
@@ -31,14 +32,20 @@ func (r *UIRepo) ListConsentAwaitingInstallations(ctx context.Context, ownerUser
 
 	out := make([]uiports.ConsentInstallationRow, 0)
 	for rows.Next() {
-		var row uiports.ConsentInstallationRow
+		var (
+			row          uiports.ConsentInstallationRow
+			consentKind  *string
+			consentState *string
+		)
 		if err := rows.Scan(
 			&row.Installation.MachineID, &row.Installation.MachineName, &row.Installation.ID,
 			&row.Installation.Tool, &row.Installation.ToolAccountID, &row.Installation.Capabilities,
+			&consentKind, &consentState,
 			&row.Installation.MeasuredAt, &row.LastActivityAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan installation awaiting consent: %w", err)
 		}
+		row.Installation.LaunchConsent = launchConsentFromColumns(consentKind, consentState)
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {

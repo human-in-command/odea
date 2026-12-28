@@ -274,10 +274,10 @@ func (r *MachineRepo) GetMachineTokenActivity(ctx context.Context, machineID int
 func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, machineID int64) ([]machinesports.OverviewInstallationRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT i.id, i.tool, i.version, CASE WHEN ta.ended_at IS NULL THEN i.tool_account_id END, i.capabilities, i.measured_at,
+		SELECT i.id, i.tool, i.version, `+installationPrimaryAccountIDSQL+`, i.capabilities,
+		       i.launch_consent_kind, i.launch_consent_state, i.measured_at,
 		       i.tested_min_version, i.tested_max_version, i.compat_status
 		FROM installations i
-		LEFT JOIN tool_accounts ta ON ta.id = i.tool_account_id
 		WHERE i.machine_id = $1
 		ORDER BY i.tool ASC
 	`, machineID)
@@ -288,13 +288,19 @@ func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, mach
 
 	var out []machinesports.OverviewInstallationRow
 	for rows.Next() {
-		var row machinesports.OverviewInstallationRow
+		var (
+			row          machinesports.OverviewInstallationRow
+			consentKind  *string
+			consentState *string
+		)
 		if err := rows.Scan(
 			&row.ID, &row.Tool, &row.Version, &row.ToolAccountID, &row.Capabilities,
+			&consentKind, &consentState,
 			&row.MeasuredAt, &row.TestedMinVersion, &row.TestedMaxVersion, &row.CompatStatus,
 		); err != nil {
 			return nil, fmt.Errorf("scan machine overview installation: %w", err)
 		}
+		row.LaunchConsent = launchConsentFromColumns(consentKind, consentState)
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {

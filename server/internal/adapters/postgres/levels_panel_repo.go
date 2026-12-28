@@ -53,7 +53,7 @@ const providerLastLaunchesSQL = `
 	FROM actions a
 	JOIN installations i ON i.id = a.target_installation_id
 	LEFT JOIN machines m ON m.id = i.machine_id
-	LEFT JOIN tool_accounts ta ON ta.id = COALESCE(a.target_tool_account_id, i.tool_account_id)
+	LEFT JOIN tool_accounts ta ON ta.id = COALESCE(a.target_tool_account_id, ` + installationPrimaryAccountIDSQL + `)
 	LEFT JOIN sessions s ON s.spawn_action_id = a.id
 	WHERE a.type = $2
 	  AND a.state = 'done'

@@ -41,10 +41,10 @@ func TestCreditIsReadByAccount(t *testing.T) {
 		return one(`INSERT INTO tool_accounts (owner_user_id, provider, label, type, key, billing_tier) VALUES ($1, 'anthropic', $2, 'subscription', $2, 'paid') RETURNING id`, userID, key)
 	}
 	accA, accB := account("ca-a"), account("ca-b")
-	instID := one(`INSERT INTO installations (machine_id, tool, version, tool_account_id, capabilities, measured_at)
-		VALUES ($1, 'claude-code', '1.0', $2, '{"parallel_accounts":true}'::jsonb, $3) RETURNING id`, machID, accA, now)
-	for _, acc := range []int64{accA, accB} {
-		exec(`INSERT INTO installation_accounts (installation_id, tool_account_id, models) VALUES ($1, $2, '["claude-sonnet-5-5"]'::jsonb)`, instID, acc)
+	instID := one(`INSERT INTO installations (machine_id, tool, version, capabilities, parallel_accounts, measured_at)
+		VALUES ($1, 'claude-code', '1.0', '{"parallel_accounts":true}'::jsonb, TRUE, $2) RETURNING id`, machID, now)
+	for i, acc := range []int64{accA, accB} {
+		exec(`INSERT INTO installation_accounts (installation_id, tool_account_id, is_default, models) VALUES ($1, $2, $3, '["claude-sonnet-5-5"]'::jsonb)`, instID, acc, i == 0)
 	}
 	session := func(code string, acc *int64) int64 {
 		agentID := one(`INSERT INTO agents (machine_id, name, agent_type, repo, created_at, last_seen_at) VALUES ($1, $2, 'claude-code', 'repo', $3, $3) RETURNING id`, machID, code, now)
@@ -135,7 +135,7 @@ func TestCreditIsReadByAccount(t *testing.T) {
 
 	// The tool is connected to B alone: the account recorded on the session of A is stale.
 	exec(`DELETE FROM installation_accounts WHERE tool_account_id = $1`, accA)
-	exec(`UPDATE installations SET tool_account_id = $1 WHERE id = $2`, accB, instID)
+	exec(`UPDATE installation_accounts SET is_default = TRUE WHERE installation_id = $1 AND tool_account_id = $2`, instID, accB)
 	check("the tool left A", map[int64]held{onA: {}, onB: {}})
 
 	// A launch names its account; one that names none keeps saying so.

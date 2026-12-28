@@ -203,7 +203,12 @@ func TestToolAccountsAndModelSelectionQueriesAndParity(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("sync instA accounts: %v", err)
 	}
-	_ = instB
+	if err := orchRepo.UpsertInstallationAccount(ctx, domain.InstallationAccount{
+		InstallationID: instB.ID, ToolAccountID: acc1.ID, IsDefault: true,
+		Models: []byte(`[{"id":"claude-opus-4-5","rank":40}]`), MeasuredAt: &now,
+	}); err != nil {
+		t.Fatalf("upsert instB account: %v", err)
+	}
 
 	// Seed open, ended, and retired-machine sessions plus messages to verify
 	// batched GROUP BY LastOwnMessageAt semantics.

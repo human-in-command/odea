@@ -97,10 +97,9 @@ func (r *SessionRepo) ResolveSessionToolAccount(
 func (r *SessionRepo) ListInstallationDeclaredModelsRaw(ctx context.Context, machineID int64) ([]sessionports.InstallationDeclaredModelsRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT LOWER(tool), capabilities->'models'
-		FROM installations
-		WHERE machine_id = $1
-		  AND capabilities->'models' IS NOT NULL
+		SELECT LOWER(i.tool), `+installationDeclaredModelsSQL+`, i.capabilities
+		FROM installations i
+		WHERE i.machine_id = $1
 	`, machineID)
 	if err != nil {
 		return nil, fmt.Errorf("list installation declared models for machine %d: %w", machineID, err)
@@ -109,11 +108,17 @@ func (r *SessionRepo) ListInstallationDeclaredModelsRaw(ctx context.Context, mac
 
 	var out []sessionports.InstallationDeclaredModelsRow
 	for rows.Next() {
-		var item sessionports.InstallationDeclaredModelsRow
-		if err := rows.Scan(&item.Tool, &item.ModelsRaw); err != nil {
+		var (
+			item      sessionports.InstallationDeclaredModelsRow
+			accModels []byte
+			caps      []byte
+		)
+		if err := rows.Scan(&item.Tool, &accModels, &caps); err != nil {
 			return nil, fmt.Errorf("scan installation declared models for machine %d: %w", machineID, err)
 		}
-		out = append(out, item)
+		if item.ModelsRaw = installationDeclaredModelsRaw(accModels, caps); len(item.ModelsRaw) > 0 {
+			out = append(out, item)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate installation declared models for machine %d: %w", machineID, err)

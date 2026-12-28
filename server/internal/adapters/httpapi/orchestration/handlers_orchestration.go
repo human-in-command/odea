@@ -314,9 +314,6 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		if err == nil {
 			caps, err = withParallelAccounts(caps, it.ParallelAccounts)
 		}
-		if err == nil {
-			caps, err = withLaunchConsent(caps, it.LaunchConsent)
-		}
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
 				apiv3.CodeInvalidField,
@@ -334,6 +331,8 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 			AccountType:      it.AccountType,
 			Accounts:         installationAccountInputs(it.Accounts),
 			Capabilities:     caps,
+			LaunchConsent:    it.LaunchConsent.Normalized(),
+			ParallelAccounts: it.ParallelAccounts,
 			TestedMinVersion: it.TestedMinVersion,
 			TestedMaxVersion: it.TestedMaxVersion,
 			CompatStatus:     it.CompatStatus,

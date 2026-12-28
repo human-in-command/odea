@@ -171,11 +171,10 @@ func loadDeliveryInstallations(ctx context.Context, q Querier, machineIDs []int6
 		return nil, nil
 	}
 	rows, err := q.Query(ctx, `
-		SELECT i.id, i.machine_id, i.tool, CASE WHEN ta.ended_at IS NULL THEN i.tool_account_id END,
-		       jsonb_build_object('parallel_accounts', i.capabilities->'parallel_accounts'),
+		SELECT i.id, i.machine_id, i.tool, `+installationPrimaryAccountIDSQL+`,
+		       i.parallel_accounts,
 		       `+installationAccountLinksSQL+`
 		FROM installations i
-		LEFT JOIN tool_accounts ta ON ta.id = i.tool_account_id
 		WHERE i.machine_id = ANY($1::bigint[])
 		ORDER BY i.id ASC
 	`, machineIDs)
@@ -189,7 +188,7 @@ func loadDeliveryInstallations(ctx context.Context, q Querier, machineIDs []int6
 			inst  domain.Installation
 			links []byte
 		)
-		if err := rows.Scan(&inst.ID, &inst.MachineID, &inst.Tool, &inst.ToolAccountID, &inst.Capabilities, &links); err != nil {
+		if err := rows.Scan(&inst.ID, &inst.MachineID, &inst.Tool, &inst.ToolAccountID, &inst.ParallelAccounts, &links); err != nil {
 			return nil, fmt.Errorf("scan delivery installation: %w", err)
 		}
 		if inst.Accounts, err = decodeInstallationAccountLinks(links); err != nil {
@@ -206,8 +205,8 @@ func loadDeliveryInstallations(ctx context.Context, q Querier, machineIDs []int6
 // installationAccountLinksSQL lists the accounts linked to installation i, with the
 // models each declares.
 const installationAccountLinksSQL = `COALESCE((
-		           SELECT json_agg(json_build_object('tool_account_id', ia.tool_account_id, 'models', ia.models)
-		                           ORDER BY ia.tool_account_id)
+		           SELECT json_agg(json_build_object('tool_account_id', ia.tool_account_id, 'is_default', ia.is_default, 'models', ia.models)
+		                           ORDER BY ia.is_default DESC, ia.tool_account_id ASC)
 		           FROM installation_accounts ia
 		           JOIN tool_accounts ta ON ta.id = ia.tool_account_id
 		           WHERE ia.installation_id = i.id AND ta.ended_at IS NULL
@@ -220,7 +219,11 @@ func decodeInstallationAccountLinks(raw []byte) ([]domain.InstallationAccount, e
 	}
 	var out []domain.InstallationAccount
 	for _, l := range links {
-		out = append(out, domain.InstallationAccount{ToolAccountID: l.ToolAccountID, Models: normalizeJSONBytes(l.Models)})
+		out = append(out, domain.InstallationAccount{
+			ToolAccountID: l.ToolAccountID,
+			IsDefault:     l.IsDefault,
+			Models:        normalizeJSONBytes(l.Models),
+		})
 	}
 	return out, nil
 }

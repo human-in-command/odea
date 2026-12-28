@@ -66,8 +66,10 @@ func TestInstallationAccountsMigration000047(t *testing.T) {
 		t.Fatalf("seed user_level_overrides: %v", err)
 	}
 
-	// Apply 000047 and re-run it to verify idempotency.
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+	// Apply up to 000115 first to verify 000047 itself populated
+	// installation_accounts while keeping installations.tool_account_id, then
+	// complete the remaining migrations (including 000116) for the repo checks.
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000116_")); err != nil {
 		t.Fatalf("migrate 000047: %v", err)
 	}
 	body, err := fs.ReadFile(migrations.FS, "000047_installation_accounts_and_tiers.sql")
@@ -91,6 +93,9 @@ func TestInstallationAccountsMigration000047(t *testing.T) {
 	var legacyAccID *int64
 	if err := pool.QueryRow(ctx, `SELECT tool_account_id FROM installations WHERE id = $1`, instID).Scan(&legacyAccID); err != nil || legacyAccID == nil || *legacyAccID != accountID {
 		t.Fatalf("legacy installations.tool_account_id = %v (err=%v), want %d", legacyAccID, err, accountID)
+	}
+	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+		t.Fatalf("migrate post-000114: %v", err)
 	}
 
 	// 2. tool_accounts defaults and CHECK constraints ('local' type, billing_tier).

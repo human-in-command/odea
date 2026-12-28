@@ -56,7 +56,7 @@ func (wireAccountsRepo) SyncInstallationAccounts(context.Context, int64, []domai
 
 // putConnectorInstallations sends body through the route of the handler, as a
 // machine connector, and returns what the repository stored for it.
-func putConnectorInstallations(t *testing.T, body []byte) map[string]apiv3.Capabilities {
+func putConnectorInstallations(t *testing.T, body []byte) map[string]domain.Installation {
 	t.Helper()
 	repo := &wireInstallationRepo{}
 	svc := orchestrationapp.NewService(stubTxManager{}, orchestrationapp.Stores{
@@ -80,26 +80,30 @@ func putConnectorInstallations(t *testing.T, body []byte) map[string]apiv3.Capab
 		t.Fatalf("PUT installations = %d, want 200: %s", rec.Code, rec.Body.String())
 	}
 
-	out := make(map[string]apiv3.Capabilities, len(repo.saved))
+	out := make(map[string]domain.Installation, len(repo.saved))
 	for _, inst := range repo.saved {
-		out[inst.Tool] = domain.ReadCapabilities(inst.Capabilities)
+		out[inst.Tool] = inst
 	}
 	return out
 }
 
 // The connector's own payload goes through the route: its launch consent is
-// stored on its installation, and an installation that declares none has none.
+// stored on its installation as a typed field (not duplicated in capabilities),
+// and an installation that declares none has none.
 func TestConnectorWireLaunchConsentReachesTheInstallation(t *testing.T) {
 	t.Parallel()
-	caps := putConnectorInstallations(t, readDeclarationWire(t))
+	insts := putConnectorInstallations(t, readDeclarationWire(t))
 
 	want := &apiv3.LaunchConsent{Kind: apiv3.LaunchConsentUnpromptedActions, State: apiv3.LaunchConsentRequired}
-	got := caps["t"].LaunchConsent
+	got := insts["t"].LaunchConsent
 	if got == nil || *got != *want {
 		t.Fatalf("installation t: launch_consent = %+v, want %+v", got, want)
 	}
-	if caps["bare"].LaunchConsent != nil {
-		t.Fatalf("installation bare declares no consent, stored %+v", caps["bare"].LaunchConsent)
+	if dup := domain.ReadCapabilities(insts["t"].Capabilities).LaunchConsent; dup != nil {
+		t.Fatalf("installation t: launch_consent must not be duplicated in capabilities, got %+v", dup)
+	}
+	if insts["bare"].LaunchConsent != nil {
+		t.Fatalf("installation bare declares no consent, stored %+v", insts["bare"].LaunchConsent)
 	}
 }
 
@@ -110,34 +114,34 @@ func TestLaunchConsentIgnoresValuesOutsideTheClosedLists(t *testing.T) {
 		{"tool":"u","version":"1.0","launch_consent":{"kind":"prompted_everything","state":"required"}},
 		{"tool":"v","version":"1.0","launch_consent":{"kind":"unprompted_actions","state":"given"}}
 	]}`)
-	caps := putConnectorInstallations(t, body)
+	insts := putConnectorInstallations(t, body)
 
-	if got := caps["t"].LaunchConsent; got != nil {
+	if got := insts["t"].LaunchConsent; got != nil {
 		t.Fatalf("unknown state stored as %+v", got)
 	}
-	if got := caps["u"].LaunchConsent; got != nil {
+	if got := insts["u"].LaunchConsent; got != nil {
 		t.Fatalf("unknown kind stored as %+v", got)
 	}
-	if got := caps["v"].LaunchConsent; got == nil || got.State != apiv3.LaunchConsentGiven {
+	if got := insts["v"].LaunchConsent; got == nil || got.State != apiv3.LaunchConsentGiven {
 		t.Fatalf("a known consent next to unknown ones = %+v, want given", got)
 	}
-	if got := caps["t"].Permission; got != "bypassPermissions" {
+	if got := domain.ReadCapabilities(insts["t"].Capabilities).Permission; got != "bypassPermissions" {
 		t.Fatalf("the declaration of t lost its other fields: permission = %q", got)
 	}
 }
 
-// A declaration replaces the installation's capabilities: a consent that is no
+// A declaration replaces the installation's consent state: a consent that is no
 // longer declared is no longer stored.
 func TestLaunchConsentIsGoneWhenNoLongerDeclared(t *testing.T) {
 	t.Parallel()
-	caps := putConnectorInstallations(t, []byte(`{"installations":[
+	insts := putConnectorInstallations(t, []byte(`{"installations":[
 		{"tool":"t","version":"1.0","launch_consent":{"kind":"unprompted_actions","state":"required"}}]}`))
-	if caps["t"].LaunchConsent == nil {
+	if insts["t"].LaunchConsent == nil {
 		t.Fatal("the first declaration must store the consent")
 	}
 
-	caps = putConnectorInstallations(t, []byte(`{"installations":[{"tool":"t","version":"1.0"}]}`))
-	if got := caps["t"].LaunchConsent; got != nil {
+	insts = putConnectorInstallations(t, []byte(`{"installations":[{"tool":"t","version":"1.0"}]}`))
+	if got := insts["t"].LaunchConsent; got != nil {
 		t.Fatalf("a declaration without consent still stores %+v", got)
 	}
 }

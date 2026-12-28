@@ -173,7 +173,7 @@ func (r *WorkerRepo) ListRecentProviderLaunchOutcomes(
 		FROM actions a
 		LEFT JOIN installations i ON i.id = a.target_installation_id
 		LEFT JOIN machines m ON m.id = i.machine_id
-		LEFT JOIN tool_accounts ta ON ta.id = COALESCE(a.target_tool_account_id, i.tool_account_id)
+		LEFT JOIN tool_accounts ta ON ta.id = COALESCE(a.target_tool_account_id, `+installationPrimaryAccountIDSQL+`)
 		WHERE a.type = $3
 		  AND a.state IN ('done', 'failed')
 		  AND COALESCE(a.finished_at, a.requested_at) >= $2
@@ -236,7 +236,7 @@ func (r *WorkerRepo) ListRecentCreditSwitches(ctx context.Context, ownerUserID i
 		FROM handoffs h
 		LEFT JOIN actions act ON act.id = h.action_id
 		LEFT JOIN installations inst ON inst.id = act.target_installation_id
-		LEFT JOIN tool_accounts ta ON ta.id = COALESCE(act.target_tool_account_id, inst.tool_account_id)
+		LEFT JOIN tool_accounts ta ON ta.id = COALESCE(act.target_tool_account_id, `+installationPrimaryAccountIDSQLFor("inst")+`)
 		WHERE h.owner_user_id = $1
 		  AND h.trigger_kind = 'auto'
 		  AND h.state <> 'abandoned'

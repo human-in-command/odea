@@ -284,18 +284,11 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 		ORDER BY
 			CASE WHEN EXISTS (
 				SELECT 1
-				FROM installations i
+				FROM installation_accounts ia
+				JOIN installations i ON i.id = ia.installation_id
 				JOIN machines m ON m.id = i.machine_id
 				WHERE m.retired_at IS NULL
-				  AND (
-					  i.tool_account_id = ta.id
-					  OR EXISTS (
-						  SELECT 1
-						  FROM installation_accounts ia
-						  WHERE ia.installation_id = i.id
-						    AND ia.tool_account_id = ta.id
-					  )
-				  )
+				  AND ia.tool_account_id = ta.id
 			) THEN 0 ELSE 1 END ASC,
 			ta.id ASC
 		LIMIT 1

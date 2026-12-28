@@ -24,6 +24,14 @@ func TestInstallationAwaitsConsent(t *testing.T) {
 			t.Errorf("InstallationAwaitsConsent(%s) = %v, want %v", caps, got, want)
 		}
 	}
+	typedRequired := &apiv3.LaunchConsent{Kind: apiv3.LaunchConsentUnpromptedActions, State: apiv3.LaunchConsentRequired}
+	typedGiven := &apiv3.LaunchConsent{Kind: apiv3.LaunchConsentUnpromptedActions, State: apiv3.LaunchConsentGiven}
+	if !InstallationAwaitsConsent(Installation{Tool: "t", LaunchConsent: typedRequired}) {
+		t.Error("typed required launch consent must await consent")
+	}
+	if InstallationAwaitsConsent(Installation{Tool: "t", LaunchConsent: typedGiven, Capabilities: []byte(awaitingConsentCaps)}) {
+		t.Error("typed given launch consent must override stale capabilities JSON")
+	}
 }
 
 func TestConsentRequiredRefusalTellsEachActorWhoCanGiveIt(t *testing.T) {

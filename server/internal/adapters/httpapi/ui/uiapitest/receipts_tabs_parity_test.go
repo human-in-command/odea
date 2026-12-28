@@ -440,14 +440,22 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 	`, taID); err != nil {
 		t.Fatalf("insert quota: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `
-		INSERT INTO installations (machine_id, tool, version, tool_account_id, capabilities, measured_at)
-		VALUES ($1, 'claude-code', '2.1.0', $2, $3::jsonb, now())
-	`, machID, taID, `{
+	var parityInstID int64
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO installations (machine_id, tool, version, capabilities, measured_at)
+		VALUES ($1, 'claude-code', '2.1.0', $2::jsonb, now())
+		RETURNING id
+	`, machID, `{
 		"present": {"odea/host.session.spawn": {"via": "cli"}, "odea/session.terminate": {"via": "cli"}},
 		"repositories_detail": [{"path": "/srv/work/demo-repo", "name": "demo-repo", "source": "root"}]
-	}`); err != nil {
+	}`).Scan(&parityInstID); err != nil {
 		t.Fatalf("insert installation: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO installation_accounts (installation_id, tool_account_id, is_default)
+		VALUES ($1, $2, TRUE)
+	`, parityInstID, taID); err != nil {
+		t.Fatalf("insert installation_account: %v", err)
 	}
 	for _, ch := range []struct {
 		kind string

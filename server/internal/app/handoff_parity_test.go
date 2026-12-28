@@ -310,8 +310,10 @@ func TestHandoffLevelArbitrationAndCrossToolPurgePostgres(t *testing.T) {
 	_, _ = orchRepo.UpsertQuota(ctx, userID, domain.QuotaWindow{ToolAccountID: accAnth.ID, Scope: "", WindowName: "5h", Utilization: &u95, MeasuredAt: now})
 	_, _ = orchRepo.UpsertQuota(ctx, userID, domain.QuotaWindow{ToolAccountID: accGoog.ID, Scope: "", WindowName: "5h", Utilization: &u10, MeasuredAt: now})
 
-	_, _ = orchRepo.UpsertInstallation(ctx, domain.Installation{MachineID: machineID, Tool: "claude-code", Version: "2.0.0", ToolAccountID: &accAnth.ID})
-	_, _ = orchRepo.UpsertInstallation(ctx, domain.Installation{MachineID: machineID, Tool: "gemini", Version: "1.0.0", ToolAccountID: &accGoog.ID})
+	claudeInst, _ := orchRepo.UpsertInstallation(ctx, domain.Installation{MachineID: machineID, Tool: "claude-code", Version: "2.0.0"})
+	_ = orchRepo.UpsertInstallationAccount(ctx, domain.InstallationAccount{InstallationID: claudeInst.ID, ToolAccountID: accAnth.ID, IsDefault: true})
+	geminiInst, _ := orchRepo.UpsertInstallation(ctx, domain.Installation{MachineID: machineID, Tool: "gemini", Version: "1.0.0"})
+	_ = orchRepo.UpsertInstallationAccount(ctx, domain.InstallationAccount{InstallationID: geminiInst.ID, ToolAccountID: accGoog.ID, IsDefault: true})
 
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner", PlatformAdmin: true}
 
@@ -701,7 +703,11 @@ func TestHandoffLevelEffortAndStatedFallbackPostgres(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := orchRepo.UpsertInstallation(ctx, domain.Installation{MachineID: machineID, Tool: "claude-code", Version: "2.0.0", ToolAccountID: &acc.ID, Capabilities: []byte(tc.models)}); err != nil {
+			inst, err := orchRepo.UpsertInstallation(ctx, domain.Installation{MachineID: machineID, Tool: "claude-code", Version: "2.0.0", Capabilities: []byte(tc.models)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := orchRepo.UpsertInstallationAccount(ctx, domain.InstallationAccount{InstallationID: inst.ID, ToolAccountID: acc.ID, IsDefault: true}); err != nil {
 				t.Fatal(err)
 			}
 			actor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner", PlatformAdmin: true}

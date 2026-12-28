@@ -145,7 +145,7 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 	_ = json.Unmarshal(tokBody, &tokOut)
 	machHeaders := map[string]string{"X-Odea-Token": tokOut.Token}
 
-	// 1. Legacy single-account payload keeps working and populates installation_accounts + legacy column.
+	// 1. Legacy single-account payload keeps working and populates installation_accounts (not the retired installations.tool_account_id column).
 	legResp, legBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
@@ -168,9 +168,9 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 		SELECT COUNT(*)
 		FROM installation_accounts ia
 		JOIN installations i ON i.id = ia.installation_id
-		WHERE i.tool = 'claude-code' AND i.tool_account_id = ia.tool_account_id
+		WHERE i.tool = 'claude-code' AND ia.is_default AND i.tool_account_id IS NULL
 	`).Scan(&legIA); err != nil || legIA != 1 {
-		t.Fatalf("legacy PUT must populate installation_accounts (count=%d, err=%v)", legIA, err)
+		t.Fatalf("legacy PUT must populate installation_accounts as default without retired column (count=%d, err=%v)", legIA, err)
 	}
 
 	// 2. Multi-account payload on parallel-capable tool (opencode) succeeds and stores both accounts.

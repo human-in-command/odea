@@ -18,33 +18,45 @@ func (r *OrchestrationRepo) UpsertInstallation(ctx context.Context, inst domain.
 	if compat == "" {
 		compat = domain.CompatStatusUnknown
 	}
+	consentKindIn, consentStateIn := launchConsentColumns(domain.InstallationLaunchConsent(inst))
+	parallelIn := inst.ParallelAccounts
+	if parallelIn == nil {
+		parallelIn = domain.ReadCapabilities(inst.Capabilities).ParallelAccounts
+	}
 	var (
-		out       domain.Installation
-		ver       *string
-		testedMin *string
-		testedMax *string
+		out          domain.Installation
+		ver          *string
+		testedMin    *string
+		testedMax    *string
+		consentKind  *string
+		consentState *string
 	)
 	err := q.QueryRow(ctx, `
 		INSERT INTO installations (
-			machine_id, tool, version, tool_account_id, capabilities,
+			machine_id, tool, version, capabilities,
+			launch_consent_kind, launch_consent_state, parallel_accounts,
 			measured_at, tested_min_version, tested_max_version, compat_status
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		ON CONFLICT (machine_id, tool) DO UPDATE
 		SET version = EXCLUDED.version,
-		    tool_account_id = EXCLUDED.tool_account_id,
 		    capabilities = COALESCE(EXCLUDED.capabilities, installations.capabilities),
+		    launch_consent_kind = EXCLUDED.launch_consent_kind,
+		    launch_consent_state = EXCLUDED.launch_consent_state,
+		    parallel_accounts = EXCLUDED.parallel_accounts,
 		    measured_at = EXCLUDED.measured_at,
 		    tested_min_version = EXCLUDED.tested_min_version,
 		    tested_max_version = EXCLUDED.tested_max_version,
 		    compat_status = EXCLUDED.compat_status
-		RETURNING id, machine_id, tool, version, tool_account_id, capabilities,
+		RETURNING id, machine_id, tool, version, capabilities,
+		          launch_consent_kind, launch_consent_state, parallel_accounts,
 		          measured_at, tested_min_version, tested_max_version, compat_status
-	`, inst.MachineID, inst.Tool, nullableText(inst.Version), inst.ToolAccountID,
-		nullableJSON(inst.Capabilities), inst.MeasuredAt,
-		nullableText(inst.TestedMinVersion), nullableText(inst.TestedMaxVersion), compat).Scan(
-		&out.ID, &out.MachineID, &out.Tool, &ver, &out.ToolAccountID,
-		&out.Capabilities, &out.MeasuredAt, &testedMin, &testedMax, &out.CompatStatus,
+	`, inst.MachineID, inst.Tool, nullableText(inst.Version),
+		nullableJSON(inst.Capabilities), consentKindIn, consentStateIn, parallelIn,
+		inst.MeasuredAt, nullableText(inst.TestedMinVersion), nullableText(inst.TestedMaxVersion), compat).Scan(
+		&out.ID, &out.MachineID, &out.Tool, &ver,
+		&out.Capabilities, &consentKind, &consentState, &out.ParallelAccounts,
+		&out.MeasuredAt, &testedMin, &testedMax, &out.CompatStatus,
 	)
 	if err != nil {
 		return domain.Installation{}, fmt.Errorf("upsert installation %q on machine %d: %w", inst.Tool, inst.MachineID, err)
@@ -58,6 +70,7 @@ func (r *OrchestrationRepo) UpsertInstallation(ctx context.Context, inst domain.
 	if testedMax != nil {
 		out.TestedMaxVersion = *testedMax
 	}
+	out.LaunchConsent = launchConsentFromColumns(consentKind, consentState)
 	out.MachineName = inst.MachineName
 	return out, nil
 }
@@ -65,12 +78,11 @@ func (r *OrchestrationRepo) UpsertInstallation(ctx context.Context, inst domain.
 func (r *OrchestrationRepo) ListInstallationsByMachine(ctx context.Context, machineID int64) ([]domain.Installation, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT i.id, i.machine_id, m.name, i.tool, i.version, CASE WHEN ta.ended_at IS NULL THEN i.tool_account_id END,
-		       i.capabilities, i.measured_at, i.tested_min_version,
-		       i.tested_max_version, i.compat_status
+		SELECT i.id, i.machine_id, m.name, i.tool, i.version, `+installationPrimaryAccountIDSQL+`,
+		       i.capabilities, i.launch_consent_kind, i.launch_consent_state, i.parallel_accounts,
+		       i.measured_at, i.tested_min_version, i.tested_max_version, i.compat_status
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
-		LEFT JOIN tool_accounts ta ON ta.id = i.tool_account_id
 		WHERE m.owner_user_id = (SELECT owner_user_id FROM machines WHERE id = $1)
 		  AND (m.retired_at IS NULL OR m.id = $1)
 		ORDER BY i.tool ASC, i.id ASC
@@ -99,12 +111,11 @@ func (r *OrchestrationRepo) ListInstallationsByMachine(ctx context.Context, mach
 func (r *OrchestrationRepo) ListInstallationsByOwner(ctx context.Context, ownerUserID int64) ([]domain.Installation, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT i.id, i.machine_id, m.name, i.tool, i.version, CASE WHEN ta.ended_at IS NULL THEN i.tool_account_id END,
-		       i.capabilities, i.measured_at, i.tested_min_version,
-		       i.tested_max_version, i.compat_status
+		SELECT i.id, i.machine_id, m.name, i.tool, i.version, `+installationPrimaryAccountIDSQL+`,
+		       i.capabilities, i.launch_consent_kind, i.launch_consent_state, i.parallel_accounts,
+		       i.measured_at, i.tested_min_version, i.tested_max_version, i.compat_status
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
-		LEFT JOIN tool_accounts ta ON ta.id = i.tool_account_id
 		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
 		ORDER BY m.name ASC, i.tool ASC
 	`, ownerUserID)
@@ -145,20 +156,30 @@ func (r *OrchestrationRepo) hydrateInstallationAccounts(ctx context.Context, ins
 
 func (r *OrchestrationRepo) UpsertInstallationAccount(ctx context.Context, ia domain.InstallationAccount) error {
 	q := QuerierFromContext(ctx, r.pool)
+	if ia.IsDefault {
+		if _, err := q.Exec(ctx, `
+			UPDATE installation_accounts
+			SET is_default = FALSE
+			WHERE installation_id = $1 AND tool_account_id <> $2 AND is_default
+		`, ia.InstallationID, ia.ToolAccountID); err != nil {
+			return fmt.Errorf("clear default installation account for installation %d: %w", ia.InstallationID, err)
+		}
+	}
 	_, err := q.Exec(ctx, `
 		INSERT INTO installation_accounts (
-			installation_id, tool_account_id, models, max_slots, available_slots, available, status, warm, measured_at
+			installation_id, tool_account_id, is_default, models, max_slots, available_slots, available, status, warm, measured_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		ON CONFLICT (installation_id, tool_account_id) DO UPDATE
-		SET models = COALESCE(EXCLUDED.models, installation_accounts.models),
+		SET is_default = installation_accounts.is_default OR EXCLUDED.is_default,
+		    models = COALESCE(EXCLUDED.models, installation_accounts.models),
 		    max_slots = COALESCE(EXCLUDED.max_slots, installation_accounts.max_slots),
 		    available_slots = COALESCE(EXCLUDED.available_slots, installation_accounts.available_slots),
 		    available = COALESCE(EXCLUDED.available, installation_accounts.available),
 		    status = COALESCE(EXCLUDED.status, installation_accounts.status),
 		    warm = COALESCE(EXCLUDED.warm, installation_accounts.warm),
 		    measured_at = COALESCE(EXCLUDED.measured_at, installation_accounts.measured_at)
-	`, ia.InstallationID, ia.ToolAccountID, nullableJSON(ia.Models), ia.MaxSlots, ia.AvailableSlots, ia.Available, nullableText(ia.Status), ia.Warm, ia.MeasuredAt)
+	`, ia.InstallationID, ia.ToolAccountID, ia.IsDefault, nullableJSON(ia.Models), ia.MaxSlots, ia.AvailableSlots, ia.Available, nullableText(ia.Status), ia.Warm, ia.MeasuredAt)
 	if err != nil {
 		return fmt.Errorf("upsert installation account (%d, %d): %w", ia.InstallationID, ia.ToolAccountID, err)
 	}
@@ -167,34 +188,64 @@ func (r *OrchestrationRepo) UpsertInstallationAccount(ctx context.Context, ia do
 
 func (r *OrchestrationRepo) SyncInstallationAccounts(ctx context.Context, installationID int64, accounts []domain.InstallationAccount) error {
 	q := QuerierFromContext(ctx, r.pool)
-	keepIDs := make([]int64, 0, len(accounts))
+	if len(accounts) == 0 {
+		if _, err := q.Exec(ctx, `DELETE FROM installation_accounts WHERE installation_id = $1`, installationID); err != nil {
+			return fmt.Errorf("clear installation accounts for installation %d: %w", installationID, err)
+		}
+		return nil
+	}
+	if _, err := q.Exec(ctx, `
+		UPDATE installation_accounts
+		SET is_default = FALSE
+		WHERE installation_id = $1 AND is_default
+	`, installationID); err != nil {
+		return fmt.Errorf("reset default installation account for installation %d: %w", installationID, err)
+	}
+	hasDefault := false
 	for _, ia := range accounts {
+		if ia.IsDefault {
+			hasDefault = true
+			break
+		}
+	}
+	keepIDs := make([]int64, 0, len(accounts))
+	defaultAssigned := false
+	for idx, ia := range accounts {
 		ia.InstallationID = installationID
+		isDefault := ia.IsDefault
+		if !hasDefault && idx == 0 {
+			isDefault = true
+		}
+		if isDefault && defaultAssigned {
+			isDefault = false
+		}
+		if isDefault {
+			defaultAssigned = true
+		}
 		if _, err := q.Exec(ctx, `
 			INSERT INTO installation_accounts (
-				installation_id, tool_account_id, models, max_slots, available_slots, available, status, warm, measured_at
+				installation_id, tool_account_id, is_default, models, max_slots, available_slots, available, status, warm, measured_at
 			)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 			ON CONFLICT (installation_id, tool_account_id) DO UPDATE
-			SET models = COALESCE(EXCLUDED.models, installation_accounts.models),
+			SET is_default = EXCLUDED.is_default,
+			    models = COALESCE(EXCLUDED.models, installation_accounts.models),
 			    max_slots = EXCLUDED.max_slots,
 			    available_slots = EXCLUDED.available_slots,
 			    available = EXCLUDED.available,
 			    status = EXCLUDED.status,
 			    warm = EXCLUDED.warm,
 			    measured_at = EXCLUDED.measured_at
-		`, ia.InstallationID, ia.ToolAccountID, nullableJSON(ia.Models), ia.MaxSlots, ia.AvailableSlots, ia.Available, nullableText(ia.Status), ia.Warm, ia.MeasuredAt); err != nil {
+		`, ia.InstallationID, ia.ToolAccountID, isDefault, nullableJSON(ia.Models), ia.MaxSlots, ia.AvailableSlots, ia.Available, nullableText(ia.Status), ia.Warm, ia.MeasuredAt); err != nil {
 			return fmt.Errorf("sync installation account (%d, %d): %w", ia.InstallationID, ia.ToolAccountID, err)
 		}
 		keepIDs = append(keepIDs, ia.ToolAccountID)
 	}
-	if len(keepIDs) > 0 {
-		if _, err := q.Exec(ctx, `
-			DELETE FROM installation_accounts
-			WHERE installation_id = $1 AND NOT (tool_account_id = ANY($2::bigint[]))
-		`, installationID, keepIDs); err != nil {
-			return fmt.Errorf("prune installation accounts for installation %d: %w", installationID, err)
-		}
+	if _, err := q.Exec(ctx, `
+		DELETE FROM installation_accounts
+		WHERE installation_id = $1 AND NOT (tool_account_id = ANY($2::bigint[]))
+	`, installationID, keepIDs); err != nil {
+		return fmt.Errorf("prune installation accounts for installation %d: %w", installationID, err)
 	}
 	return nil
 }
@@ -206,12 +257,12 @@ func (r *OrchestrationRepo) ListInstallationAccountsByInstallationIDs(ctx contex
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT ia.installation_id, ia.tool_account_id, ia.models, ia.max_slots, ia.available_slots, ia.available, ia.status, ia.warm, ia.measured_at
+		SELECT ia.installation_id, ia.tool_account_id, ia.is_default, ia.models, ia.max_slots, ia.available_slots, ia.available, ia.status, ia.warm, ia.measured_at
 		FROM installation_accounts ia
 		JOIN tool_accounts ta ON ta.id = ia.tool_account_id
 		WHERE ia.installation_id = ANY($1::bigint[])
 		  AND ta.ended_at IS NULL
-		ORDER BY ia.installation_id ASC, ia.tool_account_id ASC
+		ORDER BY ia.installation_id ASC, ia.is_default DESC, ia.tool_account_id ASC
 	`, installationIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list installation accounts: %w", err)
@@ -223,7 +274,7 @@ func (r *OrchestrationRepo) ListInstallationAccountsByInstallationIDs(ctx contex
 			status *string
 		)
 		if err := rows.Scan(
-			&ia.InstallationID, &ia.ToolAccountID, &ia.Models,
+			&ia.InstallationID, &ia.ToolAccountID, &ia.IsDefault, &ia.Models,
 			&ia.MaxSlots, &ia.AvailableSlots, &ia.Available, &status, &ia.Warm, &ia.MeasuredAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan installation account: %w", err)
@@ -242,23 +293,25 @@ func (r *OrchestrationRepo) ListInstallationAccountsByInstallationIDs(ctx contex
 func (r *OrchestrationRepo) FindInstallationByMachineAndTool(ctx context.Context, machineID int64, tool string) (domain.Installation, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
-		out       domain.Installation
-		ver       *string
-		testedMin *string
-		testedMax *string
+		out          domain.Installation
+		ver          *string
+		testedMin    *string
+		testedMax    *string
+		consentKind  *string
+		consentState *string
 	)
 	err := q.QueryRow(ctx, `
-		SELECT i.id, i.machine_id, m.name, i.tool, i.version, CASE WHEN ta.ended_at IS NULL THEN i.tool_account_id END,
-		       i.capabilities, i.measured_at, i.tested_min_version,
-		       i.tested_max_version, i.compat_status
+		SELECT i.id, i.machine_id, m.name, i.tool, i.version, `+installationPrimaryAccountIDSQL+`,
+		       i.capabilities, i.launch_consent_kind, i.launch_consent_state, i.parallel_accounts,
+		       i.measured_at, i.tested_min_version, i.tested_max_version, i.compat_status
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
-		LEFT JOIN tool_accounts ta ON ta.id = i.tool_account_id
 		WHERE i.machine_id = $1 AND lower(i.tool) = lower($2)
 		LIMIT 1
 	`, machineID, tool).Scan(
 		&out.ID, &out.MachineID, &out.MachineName, &out.Tool, &ver, &out.ToolAccountID,
-		&out.Capabilities, &out.MeasuredAt, &testedMin, &testedMax, &out.CompatStatus,
+		&out.Capabilities, &consentKind, &consentState, &out.ParallelAccounts,
+		&out.MeasuredAt, &testedMin, &testedMax, &out.CompatStatus,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -275,6 +328,7 @@ func (r *OrchestrationRepo) FindInstallationByMachineAndTool(ctx context.Context
 	if testedMax != nil {
 		out.TestedMaxVersion = *testedMax
 	}
+	out.LaunchConsent = launchConsentFromColumns(consentKind, consentState)
 	if accs, iaErr := r.ListInstallationAccountsByInstallationIDs(ctx, []int64{out.ID}); iaErr == nil && len(accs[out.ID]) > 0 {
 		out.Accounts = accs[out.ID]
 	}
@@ -285,14 +339,17 @@ func scanInstallations(rows pgx.Rows) ([]domain.Installation, error) {
 	out := make([]domain.Installation, 0)
 	for rows.Next() {
 		var (
-			inst      domain.Installation
-			ver       *string
-			testedMin *string
-			testedMax *string
+			inst         domain.Installation
+			ver          *string
+			testedMin    *string
+			testedMax    *string
+			consentKind  *string
+			consentState *string
 		)
 		if err := rows.Scan(
 			&inst.ID, &inst.MachineID, &inst.MachineName, &inst.Tool, &ver, &inst.ToolAccountID,
-			&inst.Capabilities, &inst.MeasuredAt, &testedMin, &testedMax, &inst.CompatStatus,
+			&inst.Capabilities, &consentKind, &consentState, &inst.ParallelAccounts,
+			&inst.MeasuredAt, &testedMin, &testedMax, &inst.CompatStatus,
 		); err != nil {
 			return nil, fmt.Errorf("scan installation: %w", err)
 		}
@@ -305,6 +362,7 @@ func scanInstallations(rows pgx.Rows) ([]domain.Installation, error) {
 		if testedMax != nil {
 			inst.TestedMaxVersion = *testedMax
 		}
+		inst.LaunchConsent = launchConsentFromColumns(consentKind, consentState)
 		out = append(out, inst)
 	}
 	if err := rows.Err(); err != nil {

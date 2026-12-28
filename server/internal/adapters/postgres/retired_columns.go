@@ -10,21 +10,26 @@ import (
 	"odea/server/db/migrations"
 )
 
-const singleSourcesMigration = "000114_single_sources.sql"
+var singleSourcesMigrations = []string{
+	"000114_single_sources.sql",
+	"000116_single_source_installation_accounts_and_consent.sql",
+}
 
 type execer interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 }
 
-// ConsolidateRetiredColumns runs 000114 again for the writers that still fill a
-// retired column: the legacy importer and test seeds.
+// ConsolidateRetiredColumns runs the single-source migrations again for the
+// writers that still fill a retired column: the legacy importer and test seeds.
 func ConsolidateRetiredColumns(ctx context.Context, q execer) error {
-	sql, err := fs.ReadFile(migrations.FS, singleSourcesMigration)
-	if err != nil {
-		return fmt.Errorf("read %s: %w", singleSourcesMigration, err)
-	}
-	if _, err := q.Exec(ctx, string(sql)); err != nil {
-		return fmt.Errorf("consolidate retired columns: %w", err)
+	for _, name := range singleSourcesMigrations {
+		sql, err := fs.ReadFile(migrations.FS, name)
+		if err != nil {
+			return fmt.Errorf("read %s: %w", name, err)
+		}
+		if _, err := q.Exec(ctx, string(sql)); err != nil {
+			return fmt.Errorf("consolidate retired columns (%s): %w", name, err)
+		}
 	}
 	return nil
 }

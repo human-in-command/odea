@@ -54,14 +54,40 @@ func (s *Service) resolveInstallationAccountInTx(txCtx context.Context, actor do
 // parallelAccountsOfItem is the fact the connector declared on an installation
 // item; an item that carries none is unknown.
 func parallelAccountsOfItem(item InstallationItemInput) domain.ParallelAccountsFact {
-	if item.Capabilities == nil {
-		return domain.ParallelAccountsUnknown
+	if p := parallelAccountsBoolOfItem(item); p != nil {
+		if *p {
+			return domain.ParallelAccountsYes
+		}
+		return domain.ParallelAccountsNo
 	}
-	raw, err := json.Marshal(item.Capabilities)
-	if err != nil {
-		return domain.ParallelAccountsUnknown
+	return domain.ParallelAccountsUnknown
+}
+
+func parallelAccountsBoolOfItem(item InstallationItemInput) *bool {
+	if item.ParallelAccounts != nil {
+		v := *item.ParallelAccounts
+		return &v
 	}
-	return domain.InstallationParallelAccountsFact(raw)
+	if raw, ok := item.Capabilities["parallel_accounts"]; ok {
+		var b bool
+		if json.Unmarshal(raw, &b) == nil {
+			return &b
+		}
+	}
+	return nil
+}
+
+func launchConsentOfItem(item InstallationItemInput) *apiv3.LaunchConsent {
+	if clean := item.LaunchConsent.Normalized(); clean != nil {
+		return clean
+	}
+	if raw, ok := item.Capabilities["launch_consent"]; ok {
+		var parsed apiv3.LaunchConsent
+		if json.Unmarshal(raw, &parsed) == nil {
+			return parsed.Normalized()
+		}
+	}
+	return nil
 }
 
 func (s *Service) resolveInstallationMultiAccountsInTx(txCtx context.Context, actor domain.Actor, item InstallationItemInput, tool string, now time.Time) (*int64, []domain.InstallationAccount, error) {
@@ -193,7 +219,7 @@ func marshalInstallationCapsWithCredentialState(raw map[string]json.RawMessage, 
 	}
 	copied := make(map[string]json.RawMessage, len(raw)+1)
 	for k, v := range raw {
-		if k == "credential_missing" {
+		if k == "credential_missing" || k == "launch_consent" {
 			continue
 		}
 		copied[k] = v
@@ -222,8 +248,9 @@ func (s *Service) upsertSingleInstallationInTx(txCtx context.Context, actor doma
 		MachineName:      actor.MachineName,
 		Tool:             tool,
 		Version:          strings.TrimSpace(item.Version),
-		ToolAccountID:    accID,
 		Capabilities:     capsJSON,
+		LaunchConsent:    launchConsentOfItem(item),
+		ParallelAccounts: parallelAccountsBoolOfItem(item),
 		MeasuredAt:       &now,
 		TestedMinVersion: strings.TrimSpace(item.TestedMinVersion),
 		TestedMaxVersion: strings.TrimSpace(item.TestedMaxVersion),
@@ -239,10 +266,13 @@ func (s *Service) attachInstallationAccountsInTx(txCtx context.Context, saved do
 	if len(instAccounts) > 0 {
 		for i := range instAccounts {
 			instAccounts[i].InstallationID = saved.ID
+			instAccounts[i].IsDefault = i == 0
 		}
 		if err := s.stores.InstallAccounts.SyncInstallationAccounts(txCtx, saved.ID, instAccounts); err != nil {
 			return domain.Installation{}, err
 		}
+		defID := instAccounts[0].ToolAccountID
+		saved.ToolAccountID = &defID
 		saved.Accounts = instAccounts
 		return saved, nil
 	}
@@ -250,6 +280,7 @@ func (s *Service) attachInstallationAccountsInTx(txCtx context.Context, saved do
 		if err := s.stores.InstallAccounts.SyncInstallationAccounts(txCtx, saved.ID, nil); err != nil {
 			return domain.Installation{}, err
 		}
+		saved.ToolAccountID = nil
 		saved.Accounts = nil
 		return saved, nil
 	}
@@ -257,12 +288,14 @@ func (s *Service) attachInstallationAccountsInTx(txCtx context.Context, saved do
 	ia := domain.InstallationAccount{
 		InstallationID: saved.ID,
 		ToolAccountID:  *accID,
+		IsDefault:      true,
 		Models:         legacyModels,
 		MeasuredAt:     &now,
 	}
 	if err := s.stores.InstallAccounts.UpsertInstallationAccount(txCtx, ia); err != nil {
 		return domain.Installation{}, err
 	}
+	saved.ToolAccountID = accID
 	saved.Accounts = []domain.InstallationAccount{ia}
 	return saved, nil
 }

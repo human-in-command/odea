@@ -179,7 +179,7 @@ func (h *Handler) loadUISessionsDeliveryStates(ctx context.Context, userID int64
 	for _, inst := range snap.Installations {
 		installations = append(installations, domain.Installation{
 			ID: inst.ID, MachineID: inst.MachineID, Tool: inst.Tool, Capabilities: inst.Capabilities,
-			ToolAccountID: inst.ToolAccountID, Accounts: inst.Accounts,
+			ParallelAccounts: inst.ParallelAccounts, ToolAccountID: inst.ToolAccountID, Accounts: inst.Accounts,
 		})
 	}
 	inputs := make([]DeliverySessionCreditInput, 0, len(snap.Sessions))
@@ -516,7 +516,14 @@ func buildUISessionOptionalRefs(snap sessionapp.UISessionsSnapshot, sessionID in
 func declaredModelsFromInstallations(rows []sessionports.UIInstallationRow) map[httpx.MachineToolKey][]httpx.DeclaredModelWindow {
 	out := make(map[httpx.MachineToolKey][]httpx.DeclaredModelWindow)
 	for _, row := range rows {
-		if parsed := httpx.ParseInstallationModelsFromCaps(row.Capabilities); len(parsed) > 0 {
+		var parsed []httpx.DeclaredModelWindow
+		for _, ia := range row.Accounts {
+			parsed = append(parsed, httpx.ParseDeclaredModelsJSON(ia.Models)...)
+		}
+		if len(parsed) == 0 {
+			parsed = httpx.ParseInstallationModelsFromCaps(row.Capabilities)
+		}
+		if len(parsed) > 0 {
 			out[httpx.MachineToolKey{MachineID: row.MachineID, Tool: row.Tool}] = parsed
 		}
 	}

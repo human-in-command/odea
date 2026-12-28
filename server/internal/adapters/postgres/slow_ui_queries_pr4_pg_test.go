@@ -49,11 +49,16 @@ func TestBatchedUIReadsMatchPerItemReads(t *testing.T) {
 		t.Fatalf("upsert tool account: %v", err)
 	}
 	inst, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
-		MachineID: machA.ID, Tool: "claude-code", Version: "1.0.0", ToolAccountID: &acc.ID,
+		MachineID: machA.ID, Tool: "claude-code", Version: "1.0.0",
 		MeasuredAt: &now, CompatStatus: domain.CompatStatusSupported,
 	})
 	if err != nil {
 		t.Fatalf("upsert installation: %v", err)
+	}
+	if err := orchRepo.UpsertInstallationAccount(ctx, domain.InstallationAccount{
+		InstallationID: inst.ID, ToolAccountID: acc.ID, IsDefault: true, MeasuredAt: &now,
+	}); err != nil {
+		t.Fatalf("upsert installation account: %v", err)
 	}
 	agent, err := sessionRepo.GetOrCreateAgent(ctx, machA.ID, "claude-code", "batch-agent", "odea", now)
 	if err != nil {

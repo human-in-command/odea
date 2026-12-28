@@ -25,12 +25,14 @@ func TestLaunchConsentIsGivenByTheOwnerAlone(t *testing.T) {
 	}
 	declare := func(state apiv3.LaunchConsentState) {
 		t.Helper()
-		caps := fmt.Sprintf(`{"launch_consent":{"kind":"unprompted_actions","state":%q}}`, state)
 		if _, err := h.Pool.Exec(ctx, `
-			INSERT INTO installations (machine_id, tool, capabilities, measured_at)
-			VALUES ($1, 'claude-code', $2::jsonb, now())
-			ON CONFLICT (machine_id, tool) DO UPDATE SET capabilities = EXCLUDED.capabilities, measured_at = EXCLUDED.measured_at
-		`, machineID, caps); err != nil {
+			INSERT INTO installations (machine_id, tool, launch_consent_kind, launch_consent_state, measured_at)
+			VALUES ($1, 'claude-code', $2, $3, now())
+			ON CONFLICT (machine_id, tool) DO UPDATE
+			SET launch_consent_kind = EXCLUDED.launch_consent_kind,
+			    launch_consent_state = EXCLUDED.launch_consent_state,
+			    measured_at = EXCLUDED.measured_at
+		`, machineID, string(apiv3.LaunchConsentUnpromptedActions), string(state)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -64,8 +66,8 @@ func TestLaunchConsentIsGivenByTheOwnerAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := h.Pool.Exec(ctx, `
-		INSERT INTO installations (machine_id, tool, capabilities, measured_at)
-		VALUES ($1, 'claude-code', '{"launch_consent":{"kind":"unprompted_actions","state":"required"}}', now())
+		INSERT INTO installations (machine_id, tool, launch_consent_kind, launch_consent_state, measured_at)
+		VALUES ($1, 'claude-code', 'unprompted_actions', 'required', now())
 	`, theirs); err != nil {
 		t.Fatal(err)
 	}

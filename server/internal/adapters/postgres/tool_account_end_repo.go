@@ -53,9 +53,6 @@ func (r *UIRepo) EndToolAccount(ctx context.Context, params uiports.EndToolAccou
 		if _, err := querier.Exec(txCtx, `DELETE FROM installation_accounts WHERE tool_account_id = $1`, params.AccountID); err != nil {
 			return fmt.Errorf("unlink installation accounts for ended account %d: %w", params.AccountID, err)
 		}
-		if _, err := querier.Exec(txCtx, `UPDATE installations SET tool_account_id = NULL WHERE tool_account_id = $1`, params.AccountID); err != nil {
-			return fmt.Errorf("unlink installations for ended account %d: %w", params.AccountID, err)
-		}
 		rawDetails, err := json.Marshal(struct {
 			Provider string `json:"provider"`
 			Label    string `json:"label"`

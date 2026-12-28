@@ -245,7 +245,8 @@ func TestUIOverviewSessionsBundleParityAndQueryCount(t *testing.T) {
 
 	taID := one(`INSERT INTO tool_accounts (owner_user_id, provider, label, type, key, billing_tier) VALUES ($1, 'anthropic', 'Claude Sub', 'subscription', 'bundle-ta-1', 'paid') RETURNING id`, me)
 	exec(`INSERT INTO tool_account_choices (tool_account_id, kind, state, switches_sessions, decided_at, decided_by) VALUES ($1, 'suspended', 'confirmed', TRUE, $2, 'bundle-test')`, taID, now)
-	instID := one(`INSERT INTO installations (machine_id, tool, tool_account_id, capabilities) VALUES ($1, 'claude-code', $2, '{"models":[{"id":"claude-opus-4-6","context_window":200000}]}'::jsonb) RETURNING id`, myMach, taID)
+	instID := one(`INSERT INTO installations (machine_id, tool, capabilities) VALUES ($1, 'claude-code', '{"models":[{"id":"claude-opus-4-6","context_window":200000}]}'::jsonb) RETURNING id`, myMach)
+	exec(`INSERT INTO installation_accounts (installation_id, tool_account_id, is_default, models) VALUES ($1, $2, TRUE, '[{"id":"claude-opus-4-6","context_window":200000}]'::jsonb)`, instID, taID)
 	exec(`INSERT INTO tool_connections (machine_id, tool, state, reason, since, updated_at) VALUES ($1, 'claude-code', 'disconnected', 'auth', $2, $2)`, myMach, now)
 	exec(`INSERT INTO user_level_overrides (owner_user_id, tool, provider, model_id, rank, updated_at) VALUES ($1, 'claude-code', 'anthropic', 'claude-retired-model', 0, $2)`, me, now)
 	exec(`INSERT INTO user_level_model_choices (owner_user_id, tool, provider, level_rank, model_id, updated_at) VALUES ($1, 'claude-code', 'anthropic', 40, 'claude-opus-4-6', $2)`, me, now)

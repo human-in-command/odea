@@ -79,12 +79,12 @@ type bundleCreditJSONRow struct {
 }
 
 type bundleInstallationJSONRow struct {
-	ID            int64           `json:"id"`
-	MachineID     int64           `json:"machine_id"`
-	Tool          string          `json:"tool"`
-	ToolAccountID *int64          `json:"tool_account_id"`
-	Capabilities  json.RawMessage `json:"capabilities"`
-	Accounts      json.RawMessage `json:"accounts"`
+	ID               int64           `json:"id"`
+	MachineID        int64           `json:"machine_id"`
+	Tool             string          `json:"tool"`
+	ToolAccountID    *int64          `json:"tool_account_id"`
+	ParallelAccounts *bool           `json:"parallel_accounts"`
+	Accounts         json.RawMessage `json:"accounts"`
 }
 
 type bundleProjectRepoJSONRow struct {
@@ -296,18 +296,21 @@ func decodeBundleGraphAndCounts(raw bundleOverviewRawPayloads) ([]uiports.UIOver
 
 func decodeBundleMachineSideData(raw bundleOverviewRawPayloads) ([]uiports.UIOverviewDeclaredModelsRow, []uiports.UIOverviewToolOutageRow, error) {
 	var rawModels []struct {
-		MachineID int64           `json:"machine_id"`
-		Tool      string          `json:"tool"`
-		ModelsRaw json.RawMessage `json:"models_raw"`
+		MachineID    int64           `json:"machine_id"`
+		Tool         string          `json:"tool"`
+		ModelsRaw    json.RawMessage `json:"models_raw"`
+		Capabilities json.RawMessage `json:"capabilities"`
 	}
 	if err := json.Unmarshal(raw.declaredModels, &rawModels); err != nil {
 		return nil, nil, fmt.Errorf("decode bundle declared models: %w", err)
 	}
 	models := make([]uiports.UIOverviewDeclaredModelsRow, 0, len(rawModels))
 	for _, m := range rawModels {
-		models = append(models, uiports.UIOverviewDeclaredModelsRow{
-			MachineID: m.MachineID, Tool: m.Tool, ModelsRaw: []byte(m.ModelsRaw),
-		})
+		if resolved := installationDeclaredModelsRaw(m.ModelsRaw, m.Capabilities); len(resolved) > 0 {
+			models = append(models, uiports.UIOverviewDeclaredModelsRow{
+				MachineID: m.MachineID, Tool: m.Tool, ModelsRaw: resolved,
+			})
+		}
 	}
 	var rawOutages []struct {
 		MachineID int64  `json:"machine_id"`
@@ -413,7 +416,7 @@ func buildBundleDeliveryStates(rawCredit, rawInst []byte, metas []deliverySessio
 			}
 			installations = append(installations, domain.Installation{
 				ID: r.ID, MachineID: r.MachineID, Tool: r.Tool, ToolAccountID: r.ToolAccountID,
-				Capabilities: []byte(r.Capabilities), Accounts: accs,
+				ParallelAccounts: r.ParallelAccounts, Accounts: accs,
 			})
 		}
 		markDeliveryCredit(metas, credit, installations, now)

@@ -190,7 +190,8 @@ func (r *SessionRepo) ListUIInstallations(ctx context.Context, machineIDs []int6
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT i.id, i.machine_id, LOWER(i.tool), i.capabilities, i.tool_account_id,
+		SELECT i.id, i.machine_id, LOWER(i.tool), i.capabilities, i.parallel_accounts,
+		       `+installationPrimaryAccountIDSQL+`,
 		       `+installationAccountLinksSQL+`
 		FROM installations i
 		WHERE i.machine_id = ANY($1::bigint[])
@@ -207,7 +208,7 @@ func (r *SessionRepo) ListUIInstallations(ctx context.Context, machineIDs []int6
 			row   sessionports.UIInstallationRow
 			links []byte
 		)
-		if err := rows.Scan(&row.ID, &row.MachineID, &row.Tool, &row.Capabilities, &row.ToolAccountID, &links); err != nil {
+		if err := rows.Scan(&row.ID, &row.MachineID, &row.Tool, &row.Capabilities, &row.ParallelAccounts, &row.ToolAccountID, &links); err != nil {
 			return nil, fmt.Errorf("scan ui installation: %w", err)
 		}
 		if row.Accounts, err = decodeInstallationAccountLinks(links); err != nil {
