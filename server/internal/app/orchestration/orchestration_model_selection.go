@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	orchestrationports "odea/server/internal/ports/orchestration"
 	"odea/shared/apiv3"
@@ -184,20 +183,20 @@ func declaredModelCatalogFunc(installations []domain.Installation) func(tool, mo
 		if len(declared) == 0 {
 			return false
 		}
-		_, ok := shared.MatchDeclaredModel(declared, modelID)
+		_, ok := declared.Match(modelID, "", nil)
 		return ok
 	}
 }
 
-func declaredModelsByTool(installations []domain.Installation) map[string]map[string]string {
-	declaredByTool := make(map[string]map[string]string)
+func declaredModelsByTool(installations []domain.Installation) map[string]domain.DeclaredNames {
+	declaredByTool := make(map[string]domain.DeclaredNames)
 	for _, inst := range installations {
 		tl := strings.ToLower(strings.TrimSpace(inst.Tool))
 		if tl == "" {
 			continue
 		}
-		declared := buildDeclaredModelMap(inst.Capabilities)
-		if len(declared) == 0 {
+		ids := domain.ExtractDeclaredModelIDs(inst.Capabilities)
+		if len(ids) == 0 {
 			continue
 		}
 		for _, key := range []string{tl, strings.ToLower(domain.NormalizeToolAlias(inst.Tool))} {
@@ -205,12 +204,10 @@ func declaredModelsByTool(installations []domain.Installation) map[string]map[st
 				continue
 			}
 			if declaredByTool[key] == nil {
-				declaredByTool[key] = make(map[string]string, len(declared))
+				declaredByTool[key] = make(domain.DeclaredNames, len(ids))
 			}
-			for k, v := range declared {
-				if _, exists := declaredByTool[key][k]; !exists {
-					declaredByTool[key][k] = v
-				}
+			for _, id := range ids {
+				declaredByTool[key].Add(id)
 			}
 		}
 	}

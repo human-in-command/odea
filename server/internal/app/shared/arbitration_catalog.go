@@ -9,10 +9,10 @@ import (
 
 type declaredModelIndex struct {
 	installedTools    map[string]bool
-	byTool            map[string]map[string]string
-	capByTool         map[string]map[string]string
-	byToolProv        map[string]map[string]string
-	byToolAcc         map[string]map[string]string
+	byTool            map[string]domain.DeclaredNames
+	capByTool         map[string]domain.DeclaredNames
+	byToolProv        map[string]domain.DeclaredNames
+	byToolAcc         map[string]domain.DeclaredNames
 	boundByToolProv   map[string][]int64
 	boundSeen         map[string]bool
 	hasExplicitLinks  map[string]bool
@@ -31,10 +31,10 @@ func indexDeclaredModels(installations []domain.Installation, accounts []domain.
 	}
 	idx := declaredModelIndex{
 		installedTools:    make(map[string]bool, len(installations)),
-		byTool:            make(map[string]map[string]string, len(installations)),
-		capByTool:         make(map[string]map[string]string, len(installations)),
-		byToolProv:        make(map[string]map[string]string),
-		byToolAcc:         make(map[string]map[string]string),
+		byTool:            make(map[string]domain.DeclaredNames, len(installations)),
+		capByTool:         make(map[string]domain.DeclaredNames, len(installations)),
+		byToolProv:        make(map[string]domain.DeclaredNames),
+		byToolAcc:         make(map[string]domain.DeclaredNames),
 		boundByToolProv:   make(map[string][]int64),
 		boundSeen:         make(map[string]bool),
 		hasExplicitLinks:  make(map[string]bool),
@@ -123,121 +123,78 @@ func (idx *declaredModelIndex) addInstallation(inst domain.Installation, accProv
 	idx.markToolFlag(idx.hasUnbound, tl, norm)
 }
 
-func addDeclaredIDsForToolAcc(dst map[string]map[string]string, tl, norm string, accountID int64, ids []string) {
+func addDeclaredIDsForToolAcc(dst map[string]domain.DeclaredNames, tl, norm string, accountID int64, ids []string) {
 	addDeclaredIDs(dst, toolAccKey(tl, accountID), ids)
 	if norm != "" && norm != tl {
 		addDeclaredIDs(dst, toolAccKey(norm, accountID), ids)
 	}
 }
 
-func addDeclaredIDsForTool(dst map[string]map[string]string, tl, norm string, ids []string) {
+func addDeclaredIDsForTool(dst map[string]domain.DeclaredNames, tl, norm string, ids []string) {
 	addDeclaredIDs(dst, tl, ids)
 	if norm != "" && norm != tl {
 		addDeclaredIDs(dst, norm, ids)
 	}
 }
 
-func addDeclaredIDsForToolProv(dst map[string]map[string]string, tl, norm, prov string, ids []string) {
+func addDeclaredIDsForToolProv(dst map[string]domain.DeclaredNames, tl, norm, prov string, ids []string) {
 	addDeclaredIDs(dst, tl+"|"+prov, ids)
 	if norm != "" && norm != tl {
 		addDeclaredIDs(dst, norm+"|"+prov, ids)
 	}
 }
 
-func addDeclaredIDs(dst map[string]map[string]string, key string, ids []string) {
+func addDeclaredIDs(dst map[string]domain.DeclaredNames, key string, ids []string) {
 	if len(ids) == 0 {
 		return
 	}
 	if dst[key] == nil {
-		dst[key] = make(map[string]string, len(ids))
+		dst[key] = make(domain.DeclaredNames, len(ids))
 	}
 	for _, id := range ids {
-		low := strings.ToLower(id)
-		if _, exists := dst[key][low]; !exists {
-			dst[key][low] = id
-		}
-		if bare := domain.BareModelID(id); bare != "" && bare != low {
-			if _, exists := dst[key][bare]; !exists {
-				dst[key][bare] = id
-			}
-		}
-		// The canonical family name keys a `:free` declared id by the bare
-		// grid name that ranks it (e.g. grid "glm-5.3" for the declared
-		// "kilo/z-ai/glm-5.3:free"): CanonicalModelID drops the variant
-		// suffix the grid line cannot carry.
-		if canon := domain.CanonicalModelID(id); canon != "" && canon != low && canon != domain.BareModelID(id) {
-			if _, exists := dst[key][canon]; !exists {
-				dst[key][canon] = id
-			}
-		}
+		dst[key].Add(id)
 	}
 }
 
-// MatchDeclaredModel checks whether modelID is present in declared (built by
-// BuildDeclaredModelMap), checking exact match, BareModelID, and
-// -medium/-high/-low suffix resolution.
-func MatchDeclaredModel(declared map[string]string, modelID string) (string, bool) {
-	if len(declared) == 0 {
-		return "", false
-	}
-	low := strings.ToLower(strings.TrimSpace(modelID))
-	if low == "" {
-		return "", false
-	}
-	if exact, ok := declared[low]; ok {
-		return exact, true
-	}
-	bare := domain.BareModelID(modelID)
-	if bare != "" && bare != low {
-		if exact, ok := declared[bare]; ok {
-			return exact, true
-		}
-	}
-	for _, suffix := range []string{"-medium", "-high", "-low"} {
-		if exact, ok := declared[low+suffix]; ok {
-			return exact, true
-		}
-		if bare != "" && bare != low {
-			if exact, ok := declared[bare+suffix]; ok {
-				return exact, true
-			}
-		}
-	}
-	return "", false
+// offeredLine is a grid model looked up among the declared ones: a declaration
+// the provider refuses does not stop the search.
+type offeredLine struct {
+	modelID, provider string
+	allowed           func(string) bool
+}
+
+func (l offeredLine) matchIn(declared domain.DeclaredNames) (string, bool) {
+	return declared.Match(l.modelID, l.provider, l.allowed)
 }
 
 // resolveLocalAccount: resolution for one LOCAL subscription — only the models
 // that specific account declares on the installation (byToolAcc), never another
 // local or remote account's declarations.
-func (idx declaredModelIndex) resolveLocalAccount(toolLower string, accountID int64, modelID string) (string, bool) {
-	declared := idx.byToolAcc[toolAccKey(toolLower, accountID)]
-	if len(declared) == 0 {
-		return "", false
-	}
-	return MatchDeclaredModel(declared, modelID)
+func (idx declaredModelIndex) resolveLocalAccount(toolLower string, accountID int64, line offeredLine) (string, bool) {
+	return line.matchIn(idx.byToolAcc[toolAccKey(toolLower, accountID)])
 }
 
-func (idx declaredModelIndex) resolveAccount(toolLower string, accountID int64, modelID string) (string, bool) {
+func (idx declaredModelIndex) resolveAccount(toolLower string, accountID int64, line offeredLine) (string, bool) {
 	if declared := idx.byToolAcc[toolAccKey(toolLower, accountID)]; len(declared) > 0 {
-		return MatchDeclaredModel(declared, modelID)
+		return line.matchIn(declared)
 	}
 	if declared := idx.capByTool[toolLower]; len(declared) > 0 {
-		return MatchDeclaredModel(declared, modelID)
+		return line.matchIn(declared)
 	}
 	declared := idx.byTool[toolLower]
 	if len(declared) == 0 {
 		if len(idx.byTool) > 0 {
 			return "", false
 		}
-		return modelID, true
+		return line.modelID, true
 	}
-	return MatchDeclaredModel(declared, modelID)
+	return line.matchIn(declared)
 }
 
-func (idx declaredModelIndex) resolve(toolLower, provLower, modelID string) (string, bool) {
-	if provLower != "" {
-		if declared := idx.byToolProv[toolLower+"|"+provLower]; len(declared) > 0 {
-			return MatchDeclaredModel(declared, modelID)
+func (idx declaredModelIndex) resolve(toolLower string, line offeredLine) (string, bool) {
+	if line.provider != "" {
+		if declared := idx.byToolProv[toolLower+"|"+line.provider]; len(declared) > 0 {
+			return line.matchIn(declared)
 		}
 	}
 	declared := idx.byTool[toolLower]
@@ -248,9 +205,9 @@ func (idx declaredModelIndex) resolve(toolLower, provLower, modelID string) (str
 		if len(idx.byTool) > 0 {
 			return "", false
 		}
-		return modelID, true
+		return line.modelID, true
 	}
-	return MatchDeclaredModel(declared, modelID)
+	return line.matchIn(declared)
 }
 
 func localAccountSets(accounts []domain.ToolAccount) (map[string]bool, map[int64]bool) {
@@ -355,18 +312,21 @@ func resolveCatalogEntry(
 	if localProvs[prov] {
 		return nil
 	}
+	line := offeredLine{modelID: m.ID, provider: prov, allowed: func(id string) bool {
+		return offerAllowedForAccounts(localProvs, m.Account, id)
+	}}
 	if idx.hasExplicitLinks[tl] && !idx.hasUnbound[tl] {
 		if !idx.hasParallelLegacy[tl] {
 			return nil
 		}
-		resolvedID, ok := MatchDeclaredModel(idx.capByTool[tl], m.ID)
-		if !ok || !offerAllowedForAccounts(localProvs, m.Account, resolvedID) {
+		resolvedID, ok := line.matchIn(idx.capByTool[tl])
+		if !ok {
 			return nil
 		}
 		return expandUnboundCandidates(m, resolvedID, ownerAccsByProv[prov])
 	}
-	resolvedID, ok := idx.resolve(tl, prov, m.ID)
-	if !ok || !offerAllowedForAccounts(localProvs, m.Account, resolvedID) {
+	resolvedID, ok := idx.resolve(tl, line)
+	if !ok || !line.allowed(resolvedID) {
 		return nil
 	}
 	return expandUnboundCandidates(m, resolvedID, ownerAccsByProv[prov])
@@ -386,12 +346,15 @@ func resolveBoundCandidates(
 			resolvedID string
 			ok         bool
 		)
+		line := offeredLine{modelID: m.ID, provider: strings.ToLower(strings.TrimSpace(m.Account)), allowed: func(id string) bool {
+			return offerAllowedForAccount(localAccs[accID], localProvs, m.Account, id)
+		}}
 		if localAccs[accID] {
-			resolvedID, ok = idx.resolveLocalAccount(tl, accID, m.ID)
+			resolvedID, ok = idx.resolveLocalAccount(tl, accID, line)
 		} else {
-			resolvedID, ok = idx.resolveAccount(tl, accID, m.ID)
+			resolvedID, ok = idx.resolveAccount(tl, accID, line)
 		}
-		if !ok || !offerAllowedForAccount(localAccs[accID], localProvs, m.Account, resolvedID) {
+		if !ok || !line.allowed(resolvedID) {
 			continue
 		}
 		cand := m

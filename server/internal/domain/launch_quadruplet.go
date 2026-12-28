@@ -188,15 +188,18 @@ func matchModelIDInList(ids []string, modelID string) (string, bool) {
 	if exact, ok := matchModelIDExact(ids, modelID); ok {
 		return exact, true
 	}
-	// If the caller explicitly qualified a namespace prefix (e.g. "localbox/..."),
-	// only consider entries with the same prefix so one provider's model never
-	// silently resolves to another provider's catalog entry.
+	// A qualified prefix is binding: never resolve to another provider's entry.
 	reqPrefix := ""
 	if reqSlash := strings.IndexByte(low, '/'); reqSlash > 0 {
 		reqPrefix = low[:reqSlash]
 	}
-	declared := buildDeclaredModelIndex(ids, reqPrefix)
-	return lookupDeclaredModel(declared, low, BareModelID(modelID))
+	declared := make(DeclaredNames, len(ids))
+	for _, id := range ids {
+		if hasRequiredModelPrefix(strings.ToLower(strings.TrimSpace(id)), reqPrefix) {
+			declared.Add(id)
+		}
+	}
+	return declared.Match(modelID, "", nil)
 }
 
 func hasRequiredModelPrefix(idLow, reqPrefix string) bool {
@@ -205,51 +208,6 @@ func hasRequiredModelPrefix(idLow, reqPrefix string) bool {
 	}
 	idSlash := strings.IndexByte(idLow, '/')
 	return idSlash > 0 && idLow[:idSlash] == reqPrefix
-}
-
-func indexModelKey(declared map[string]string, key, rawID string) {
-	if key == "" {
-		return
-	}
-	if _, exists := declared[key]; !exists {
-		declared[key] = rawID
-	}
-}
-
-func buildDeclaredModelIndex(ids []string, reqPrefix string) map[string]string {
-	declared := make(map[string]string, len(ids))
-	for _, id := range ids {
-		idLow := strings.ToLower(strings.TrimSpace(id))
-		if idLow == "" || !hasRequiredModelPrefix(idLow, reqPrefix) {
-			continue
-		}
-		indexModelKey(declared, idLow, id)
-		indexModelKey(declared, BareModelID(id), id)
-		indexModelKey(declared, CanonicalModelID(id), id)
-	}
-	return declared
-}
-
-func lookupDeclaredModel(declared map[string]string, low, bare string) (string, bool) {
-	if exact, ok := declared[low]; ok {
-		return exact, true
-	}
-	if bare != "" && bare != low {
-		if exact, ok := declared[bare]; ok {
-			return exact, true
-		}
-	}
-	for _, suffix := range []string{"-medium", "-high", "-low"} {
-		if exact, ok := declared[low+suffix]; ok {
-			return exact, true
-		}
-		if bare != "" && bare != low {
-			if exact, ok := declared[bare+suffix]; ok {
-				return exact, true
-			}
-		}
-	}
-	return "", false
 }
 
 // ModelNotInToolCatalogRefusal builds a deterministic 422 refusal when modelID

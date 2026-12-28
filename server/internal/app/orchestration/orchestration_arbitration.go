@@ -245,35 +245,6 @@ func toolDeclaresModels(insts []domain.Installation) bool {
 	return false
 }
 
-// buildDeclaredModelMap indexes an installation's declared model IDs by
-// lowercase full ID, BareModelID and canonical family name -> declared ID.
-// The canonical key lets a bare grid name resolve a `:free` declared id
-// (e.g. "glm-5.3" for "kilo/z-ai/glm-5.3:free"), as in arbitration_catalog.
-func buildDeclaredModelMap(rawCaps []byte) map[string]string {
-	ids := domain.ExtractDeclaredModelIDs(rawCaps)
-	if len(ids) == 0 {
-		return nil
-	}
-	declared := make(map[string]string, len(ids))
-	for _, id := range ids {
-		low := strings.ToLower(id)
-		if _, exists := declared[low]; !exists {
-			declared[low] = id
-		}
-		if bare := domain.BareModelID(id); bare != "" && bare != low {
-			if _, exists := declared[bare]; !exists {
-				declared[bare] = id
-			}
-		}
-		if canon := domain.CanonicalModelID(id); canon != "" && canon != low && canon != domain.BareModelID(id) {
-			if _, exists := declared[canon]; !exists {
-				declared[canon] = id
-			}
-		}
-	}
-	return declared
-}
-
 func findInstallationByIDOrTool(installations []domain.Installation, targetInstID *int64, tool string) *domain.Installation {
 	if targetInstID != nil {
 		for i := range installations {
