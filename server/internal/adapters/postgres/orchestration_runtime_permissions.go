@@ -323,14 +323,15 @@ func (r *OrchestrationRepo) UpdateReconnectStreamStep(
 
 func scanReconnectStream(row rowScanner) (domain.ReconnectStream, error) {
 	var (
-		rs       domain.ReconnectStream
-		url      *string
-		userCode *string
-		code     *string
-		message  *string
+		rs        domain.ReconnectStream
+		machineID *int64
+		url       *string
+		userCode  *string
+		code      *string
+		message   *string
 	)
 	err := row.Scan(
-		&rs.ID, &rs.MachineID, &rs.OwnerUserID, &rs.Tool, &rs.Step,
+		&rs.ID, &machineID, &rs.OwnerUserID, &rs.Tool, &rs.Step,
 		&url, &userCode, &rs.AwaitingCode, &code, &message,
 		&rs.CreatedAt, &rs.UpdatedAt, &rs.FinishedAt,
 	)
@@ -339,6 +340,9 @@ func scanReconnectStream(row rowScanner) (domain.ReconnectStream, error) {
 			return domain.ReconnectStream{}, domain.ErrNotFound
 		}
 		return domain.ReconnectStream{}, fmt.Errorf("scan reconnect stream: %w", err)
+	}
+	if machineID != nil {
+		rs.MachineID = *machineID
 	}
 	if url != nil {
 		rs.URL = *url

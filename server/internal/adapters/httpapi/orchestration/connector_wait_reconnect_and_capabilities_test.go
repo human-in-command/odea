@@ -110,13 +110,13 @@ func TestWave3Lot3C_OAuthReconnectAndToolOutages(t *testing.T) {
 		t.Fatalf("UI paste response must never echo the OAuth code: %s", string(pasteRaw))
 	}
 
-	// Verify code is NEVER persisted in DB (neither code nor pasted_code).
-	var dbCode, dbPasted *string
-	if err := h.Pool.QueryRow(ctx, `SELECT code, pasted_code FROM reconnect_streams WHERE id = $1`, started.ID).Scan(&dbCode, &dbPasted); err != nil {
+	// Verify code is NEVER persisted in DB.
+	var dbCode *string
+	if err := h.Pool.QueryRow(ctx, `SELECT code FROM reconnect_streams WHERE id = $1`, started.ID).Scan(&dbCode); err != nil {
 		t.Fatalf("query reconnect_streams: %v", err)
 	}
-	if dbCode != nil || dbPasted != nil {
-		t.Fatalf("OAuth code must never be stored in DB: code=%v pasted_code=%v", dbCode, dbPasted)
+	if dbCode != nil {
+		t.Fatalf("OAuth code must never be stored in DB: code=%v", dbCode)
 	}
 
 	// Connector wakes immediately with step="code" and the ephemeral code.

@@ -96,31 +96,6 @@ func (r *UIRepo) ListOpenThreadSessionIDs(ctx context.Context, threadID int64) (
 	return out, nil
 }
 
-func (r *UIRepo) EnsureReconnectTable(ctx context.Context) error {
-	_, err := r.q(ctx).Exec(ctx, `
-		CREATE TABLE IF NOT EXISTS reconnect_streams (
-			id            TEXT PRIMARY KEY,
-			owner_user_id BIGINT NOT NULL REFERENCES users(id),
-			machine_id    BIGINT REFERENCES machines(id),
-			card_id       BIGINT,
-			tool          TEXT NOT NULL DEFAULT '',
-			step          TEXT NOT NULL DEFAULT 'request',
-			url           TEXT,
-			user_code     TEXT,
-			awaiting_code BOOLEAN NOT NULL DEFAULT FALSE,
-			pasted_code   TEXT,
-			message       TEXT,
-			created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-			updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-			expires_at    TIMESTAMPTZ NOT NULL DEFAULT (now() + interval '15 minutes')
-		);
-		ALTER TABLE reconnect_streams ADD COLUMN IF NOT EXISTS card_id BIGINT;
-		ALTER TABLE reconnect_streams ADD COLUMN IF NOT EXISTS pasted_code TEXT;
-		ALTER TABLE reconnect_streams ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ DEFAULT (now() + interval '15 minutes');
-	`)
-	return err
-}
-
 func (r *UIRepo) OwnedActiveMachineExists(ctx context.Context, machineID, ownerUserID int64) (bool, error) {
 	var owned bool
 	if err := r.q(ctx).QueryRow(ctx, `

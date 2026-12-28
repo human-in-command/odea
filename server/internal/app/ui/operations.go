@@ -52,10 +52,6 @@ func (s *Service) ListThreadPermissionsSnapshot(ctx context.Context, actor domai
 	return rows, inThread, nil
 }
 
-func (s *Service) EnsureReconnectTable(ctx context.Context) error {
-	return s.stores.ReconnectStreams.EnsureReconnectTable(ctx)
-}
-
 // StartReconnect validates machine ownership (when provided) and opens a reconnect stream.
 func (s *Service) StartReconnect(ctx context.Context, actor domain.Actor, machineID *int64, cardID int64, tool string) (StartReconnectResult, error) {
 	userID, _, err := requireUIActor(actor)
@@ -63,9 +59,6 @@ func (s *Service) StartReconnect(ctx context.Context, actor domain.Actor, machin
 		return StartReconnectResult{}, err
 	}
 	tool = strings.TrimSpace(tool)
-	if err := s.stores.ReconnectStreams.EnsureReconnectTable(ctx); err != nil {
-		return StartReconnectResult{}, err
-	}
 	if machineID != nil {
 		owned, err := s.stores.ReconnectStreams.OwnedActiveMachineExists(ctx, *machineID, userID)
 		if err != nil {
@@ -107,9 +100,6 @@ func (s *Service) GetReconnect(ctx context.Context, actor domain.Actor, streamID
 		return uiports.ReconnectStreamView{}, err
 	}
 	streamID = strings.TrimSpace(streamID)
-	if err := s.stores.ReconnectStreams.EnsureReconnectTable(ctx); err != nil {
-		return uiports.ReconnectStreamView{}, err
-	}
 	view, err := s.stores.ReconnectStreams.GetReconnectStream(ctx, streamID, userID)
 	if errors.Is(err, domain.ErrNotFound) {
 		return uiports.ReconnectStreamView{}, domain.NotFound(apiv3.CodeNotFound, "Reconnect stream not found.", "Verify stream_id.")

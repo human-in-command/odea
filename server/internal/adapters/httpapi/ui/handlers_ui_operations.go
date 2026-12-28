@@ -274,10 +274,6 @@ func (h *Handler) handleUIPasteReconnectCode(w http.ResponseWriter, r *http.Requ
 	if !h.EnsureUIService(w, r) {
 		return
 	}
-	if err := h.deps.UI.EnsureReconnectTable(r.Context()); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
 	if h.deps.PasteReconnectCode == nil {
 		httpx.WriteError(w, r, h.deps.Logger, errors.New("orchestration service is unavailable"))
 		return
@@ -306,10 +302,6 @@ func (h *Handler) handleUICancelReconnect(w http.ResponseWriter, r *http.Request
 	}
 	streamID := strings.TrimSpace(r.PathValue("stream_id"))
 	if !h.EnsureUIService(w, r) {
-		return
-	}
-	if err := h.deps.UI.EnsureReconnectTable(r.Context()); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
 	if h.deps.CancelReconnectStream == nil {

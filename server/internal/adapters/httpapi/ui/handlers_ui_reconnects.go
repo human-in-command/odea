@@ -36,8 +36,7 @@ func (h *Handler) handleUIReconnects(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	if err := h.ensureReconnectTable(r.Context()); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+	if !h.EnsureUIService(w, r) {
 		return
 	}
 	rows, err := h.deps.UI.ListUIReconnects(r.Context(), actor)

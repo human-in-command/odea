@@ -90,7 +90,6 @@ type UIThreadPermissionsRepository interface {
 
 // UIReconnectStreamsRepository persists reconnect stream setup and reads for /api/v3/ui/*.
 type UIReconnectStreamsRepository interface {
-	EnsureReconnectTable(ctx context.Context) error
 	OwnedActiveMachineExists(ctx context.Context, machineID, ownerUserID int64) (bool, error)
 	CreateReconnectStream(ctx context.Context, params CreateReconnectStreamParams) error
 	GetReconnectStream(ctx context.Context, streamID string, ownerUserID int64) (ReconnectStreamView, error)

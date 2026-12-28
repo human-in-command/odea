@@ -37,10 +37,6 @@ func (s *stubUIOperationsRepo) ListOpenThreadSessionIDs(context.Context, int64) 
 	return map[int64]struct{}{}, nil
 }
 
-func (s *stubUIOperationsRepo) EnsureReconnectTable(context.Context) error {
-	return nil
-}
-
 func (s *stubUIOperationsRepo) OwnedActiveMachineExists(_ context.Context, machineID, ownerUserID int64) (bool, error) {
 	owner, ok := s.ownedMachines[machineID]
 	return ok && owner == ownerUserID, nil
@@ -124,6 +120,14 @@ func TestStartAndGetReconnect(t *testing.T) {
 	bob := domain.Actor{Kind: domain.ActorOperator, UserID: 2, UserLogin: "bob"}
 	_, err = svc.GetReconnect(context.Background(), bob, res.ID)
 	assertRefusalStatus(t, err, http.StatusNotFound)
+
+	noMachine, err := svc.StartReconnect(context.Background(), alice, nil, 9, "claude")
+	if err != nil {
+		t.Fatalf("StartReconnect without machine unexpected error: %v", err)
+	}
+	if repo.lastCreated.MachineID != nil || repo.lastCreated.CardID != 9 || noMachine.Tool != "claude" {
+		t.Fatalf("unexpected machine-less reconnect params=%+v result=%+v", repo.lastCreated, noMachine)
+	}
 }
 
 func TestRequestSessionCompact(t *testing.T) {

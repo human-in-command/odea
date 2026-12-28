@@ -36,7 +36,6 @@ func (s *stubUIMachinesRepo) GetOwnedMachine(context.Context, int64, int64) (dom
 func (s *stubUIMachinesRepo) ListActiveOwnedMachineIDs(context.Context, int64) ([]int64, error) {
 	return []int64{1, 2}, nil
 }
-func (s *stubUIMachinesRepo) EnsureReconnectTable(context.Context) error { return nil }
 func (s *stubUIMachinesRepo) ListUIReconnects(context.Context, int64) ([]uiports.UIReconnectRow, error) {
 	return []uiports.UIReconnectRow{{ID: "r1", Tool: "codex"}}, nil
 }
