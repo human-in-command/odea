@@ -12,7 +12,7 @@ import { duration, kTokens, shortTool, stateText, tokensPerHourText, tokensTitle
 import { flattenByThread, cleanButton, shownState, selectionEffect, groupByRepo, groupByThread,
   limitTo, sessionUsageText, sessionUsageTitle } from './sessions-pure.ts';
 import { CAUSE, V2_STATE, allSlot, contextMarker, dotted, gauges, nameTitle, repo, ring,
-  sessionSlot, tags, waitingLine } from './sessions-shared.ts';
+  sessionSlot, tags } from './sessions-shared.ts';
 
 export type Filed = { s: SessionRow, raison: string };
 
@@ -149,7 +149,6 @@ function card(ctx: ViewContext, s: SessionRow, { under, figure = null, state = n
   h('div', { class: 'ss-s-b' },
     state,
     sessionAnswerLine(s.answer) ? h('div', { class: 'ss-blocked', text: sessionAnswerLine(s.answer) }) : null,
-    waitingLine(s),
     tags(s, true, ctx.endRequested),
     h('div', { class: 'ss-meta' }, gauges(s)),
     h('div', { class: 'ss-foot' }, quickActions(ctx, s), modelBadge(s.model, s.effort, s), end)));

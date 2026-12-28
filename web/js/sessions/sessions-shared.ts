@@ -124,17 +124,6 @@ export function nameTitle(s: SessionRow): string {
     originTitle(s), identity ? tp(identity) : null].filter(Boolean).join('\n');
 }
 
-// Hide default "wakes automatically" norm; show only non-ordinary waiting states.
-const ORDINARY_WAITINGS = new Set([
-  'wakes automatically on every message',
-  'se réveille seul à chaque message',
-]);
-
-export function waitingLine(s: SessionRow): HTMLElement | null {
-  return s.waiting && !ORDINARY_WAITINGS.has(String(s.waiting))
-    ? h('small', { class: 'ss-waiting', text: String(s.waiting) }) : null;
-}
-
 export function contextMarker(s: SessionRow): HTMLElement | null {
   return contextTooLarge(s)
     ? h('i', { class: 'ss-alert', role: 'img', 'aria-label': tp('ss.ctx_over_alert', { seuil: ALERT_THRESHOLD }),

@@ -17,7 +17,7 @@ export type SubmitApi = {
 import { tp } from '../i18n/i18n-pure.js';
 import { formatApiError } from '../core/core-pure.ts';
 import { api, clear, errorBox, h } from '../core/core.ts';
-import { approvalRequested, missingRefusal } from '../machines/machines-pure.ts';
+import { approvalRequested } from '../machines/machines-pure.ts';
 import { exhaustedRefusal, launchRequest } from './participant-picker-pure.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';
 
@@ -46,7 +46,7 @@ function materializeDraftIfNeed(ctx: PickerContext) {
 }
 
 function refusalText(err: ApiFailure, body: LaunchBody, approveHere: boolean): string {
-  return missingRefusal(err, body) || launchRefusalText(err, body, approveHere) || (err.body && err.body.why) || '';
+  return launchRefusalText(err, body, approveHere) || (err.body && err.body.why) || '';
 }
 
 function threadRequest(ctx: PickerContext, subject: string, team: number | null) {

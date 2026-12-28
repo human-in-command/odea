@@ -41,30 +41,3 @@ test('group: a missing repository keeps its place by name, undeclared stays at t
   assert.equal(g.length, 1);
   assert.deepEqual(g[0].depots.map((d) => d.name), ['alpha', 'beta', 'zeta', 'gamma']);
 });
-
-const err = (body, status = 409) => ({ status, body });
-const WHY = 'Lancement refusé : le dépôt c:\\sources\\trading est coché sur demo mais absent de la dernière '
-  + 'découverte du poste (effacé ou déplacé ?) : il n\'est plus offert au lancement. Sa case est gardée : '
-  + 'il revient s\'il réapparaît.';
-
-test('409 depot_manquant: by chosen repository, in plain language, without question mark', () => {
-  const t = P.missingRefusal(err({ error: 'depot_manquant', why: WHY }), { machine: 'demo', repository: 'trading' });
-  assert.equal(t, 'Le projet « trading » n’est plus sur le disque de demo : choisir un autre projet. '
-    + 'Sa case reste cochée dans Projets ; il reviendra s’il réapparaît.');
-  assert.doesNotMatch(t, /\?/);
-});
-
-test('409 depot_manquant: by folder, else message key, else "Ce dépôt"', () => {
-  assert.match(P.missingRefusal(err({ error: 'depot_manquant', why: WHY }), { machine: 'demo', folder: 'C:\\Sources\\trading\\src' }),
-    /^Le projet du dossier C:\\Sources\\trading\\src n’est plus sur le disque de demo : /);
-  assert.match(P.missingRefusal(err({ error: 'depot_manquant', why: WHY }), null),
-    /^Le projet c:\\sources\\trading n’est plus sur le disque : /);
-  assert.match(P.missingRefusal(err({ error: 'depot_manquant' }), {}), /^Ce projet n’est plus sur le disque : /);
-});
-
-test('409 depot_manquant: any other refusal returns null', () => {
-  assert.equal(P.missingRefusal(err({ error: 'repository_needs_approval', machine: 'demo', key: 'x' }), {}), null);
-  assert.equal(P.missingRefusal(err({ error: 'depot_manquant' }, 400), {}), null);
-  assert.equal(P.missingRefusal(null, {}), null);
-  assert.equal(P.missingRefusal({ status: 409 }, {}), null);
-});

@@ -151,7 +151,7 @@ function resultLine(r: ResultLine): HTMLLIElement {
 
 function resultText(r: TerminateResult): string {
   if (!r.ok) {
-    const why = String(r.reason || r.code || tp('rl.refused_short')).replace(/^Fin refusée\s*:\s*/, '').replace(/\.$/, '');
+    const why = String(r.reason || r.code || tp('rl.refused_short')).replace(/\.$/, '');
     return tp('gs.refused_session', { why });
   }
   if (r.mode === 'odea_only') return tp('gs.closed_in_agora');
@@ -256,7 +256,7 @@ export function orphelinesStrip(orphans: ActionSession[], o: CloseOptions): Stri
       ? tp('gs.n_no_thread', { n: orphans.length, sessions: tn('rev.n_sessions', orphans.length) })
       : tp('gs.no_thread', { nom: doSessionName(orphans[0]) }),
     texte: single
-      ? 'Plus personne ne la réveille. La terminer ou la laisser ouverte (écran Sessions) ?'
+      ? tp('gs.no_thread_one_text')
       : tp('gs.no_thread_text'),
     champ: single
       ? h('div', { class: 'gs-cause' }, slots)
@@ -274,6 +274,6 @@ export function orphelinesStrip(orphans: ActionSession[], o: CloseOptions): Stri
   });
   go = ($('.gs-strip-act .btn:last-child', el) as HTMLButtonElement);
   const cancel: HTMLElement | null = ($('.gs-strip-act .btn:nth-last-child(2)', el) as HTMLElement | null);
-  if (cancel) cancel.textContent = single ? 'Garder ouverte' : tp('gs.end_nothing');
+  if (cancel) cancel.textContent = single ? tp('gs.keep_open') : tp('gs.end_nothing');
   return el;
 }

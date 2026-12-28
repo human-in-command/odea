@@ -96,18 +96,6 @@ export function repoSlot(d: RepoIn, trust: string[] | null | undefined) {
   return { coche: checked, vers: checked ? 'excluded' : 'confirmed', classe: cssClass, etiquette: tagLabel, note, aide: help };
 }
 
-export function missingRefusal(err: RefusalError | null | undefined, body: { machine?: string | null; repository?: string | null; folder?: string | null } | null | undefined): string | null {
-  const b = err && err.body;
-  if (!err || err.status !== 409 || !b || b.error !== 'depot_manquant') return null;
-  const c = body || {};
-  const key = typeof b.why === 'string' ? (/le dépôt (.+?) est coché sur/.exec(b.why) || [])[1] : null;
-  const what = c.repository ? tp('machines.missing_repo_named', { depot: c.repository })
-    : c.folder ? tp('machines.missing_repo_folder', { dossier: c.folder })
-      : key ? tp('machines.missing_repo_key', { depot: key }) : tp('machines.missing_repo_this');
-  return tp('machines.missing_repo_msg', { quoi: what,
-    machine: c.machine ? tp('machines.missing_on_machine', { machine: c.machine }) : '' });
-}
-
 export function rootOption(r: RootIn | null | undefined) {
   if (!r || r.state !== 'confirmed') return null;
   const checked = !!r.trust_new;

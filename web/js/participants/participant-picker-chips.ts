@@ -7,7 +7,7 @@ export type ApiFailure = Error & { status?: number, body?: { error?: string, why
 import { tp } from '../i18n/i18n-pure.js';
 import { api, clear, h, doSessionName, toolName } from '../core/core.ts';
 import {
-  agentName, approvalBody, approvalRequested, launchSentence, missingRefusal,
+  agentName, approvalBody, approvalRequested, launchSentence,
 } from '../machines/machines-pure.ts';
 import { exhaustedRefusal } from './participant-picker-pure.ts';
 import { avatar, isHumanType } from './participant-picker-cards.ts';
@@ -76,7 +76,7 @@ async function approveAndLaunch(ctx: PickerContext, l: Line, { yes, no, state }:
     const ex = exhaustedRefusal(err);
     if (ex) { ctx.markExhausted(l.id, ex.why); return; }
     l.approval = approvalRequested(err);
-    l.error = missingRefusal(err, reqBody) || launchRefusalText(err, reqBody, !!l.approval) || (err.body && err.body.why) || tp('cp.launch_refused');
+    l.error = launchRefusalText(err, reqBody, !!l.approval) || (err.body && err.body.why) || tp('cp.launch_refused');
     ctx.paintAll();
     return;
   }
@@ -126,7 +126,7 @@ async function launchExhausted(ctx: PickerContext, l: Line, { yes, no, state }: 
     if (ex) ctx.markExhausted(l.id, ex.why);
     else {
       l.exhausted = null;
-      l.error = missingRefusal(err, reqBody) || launchRefusalText(err, reqBody) || (err.body && err.body.why) || tp('cp.launch_refused');
+      l.error = launchRefusalText(err, reqBody) || (err.body && err.body.why) || tp('cp.launch_refused');
       ctx.paintAll();
     }
     return;
