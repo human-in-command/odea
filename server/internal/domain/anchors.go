@@ -80,15 +80,18 @@ func ExtractAnchorQuote(raw []byte) string {
 	if len(raw) == 0 {
 		return ""
 	}
-	var obj map[string]any
+	var obj struct {
+		Quote    string `json:"quote"`
+		Citation string `json:"citation"`
+	}
 	if err := json.Unmarshal(raw, &obj); err != nil {
 		return ""
 	}
-	if s, ok := obj["quote"].(string); ok && strings.TrimSpace(s) != "" {
-		return s
+	if strings.TrimSpace(obj.Quote) != "" {
+		return obj.Quote
 	}
-	if s, ok := obj["citation"].(string); ok && strings.TrimSpace(s) != "" {
-		return s
+	if strings.TrimSpace(obj.Citation) != "" {
+		return obj.Citation
 	}
 	return ""
 }

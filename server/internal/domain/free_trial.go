@@ -85,11 +85,10 @@ func TrialRefusal(acc ToolAccount, until time.Time) *Refusal {
 		fmt.Sprintf("The %s subscription (%s) is being tried by another launch after a pause: its limit may still hold. The try ends at the first successful turn, or at %s.",
 			label, prov, until.UTC().Format("15:04 UTC")),
 		"Let Odea choose with --level, wait for that launch, or confirm with --confirm-exhausted.",
-	).WithDetails(map[string]any{
-		"provider":   prov,
-		"account_id": acc.ID,
-		"label":      label,
-		"trial":      true,
-		"until":      until.UTC().Format(time.RFC3339),
-	})
+	).
+		WithDetail("provider", prov).
+		WithDetail("account_id", acc.ID).
+		WithDetail("label", label).
+		WithDetail("trial", true).
+		WithDetail("until", until.UTC().Format(time.RFC3339))
 }

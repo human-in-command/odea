@@ -349,61 +349,16 @@ func TestBaselineTotalsAreComputedAndHaveNoZeroEntry(t *testing.T) {
 func TestBaselineFinalizeSumsEntries(t *testing.T) {
 	t.Parallel()
 	base := baseline{
-		CoreUntypedMaps:    map[string]int{"a.go": 2, "b.go": 3},
 		FrenchIdentifiers:  map[string]int{"a.go": 4},
+		ServerRegexpCalls:  map[string]int{"a.go": 2, "b.go": 3},
 		AppPortsAssertions: map[string]int{},
 	}
 	base.finalize()
-	if base.CoreUntypedMapsTotal != 5 || base.FrenchIdentifiersTotal != 4 || base.AppPortsAssertionsTotal != 0 {
-		t.Fatalf("totals = %d, %d, %d; want 5, 4, 0", base.CoreUntypedMapsTotal, base.FrenchIdentifiersTotal, base.AppPortsAssertionsTotal)
+	if base.ServerRegexpTotal != 5 || base.FrenchIdentifiersTotal != 4 || base.AppPortsAssertionsTotal != 0 {
+		t.Fatalf("totals = %d, %d, %d; want 5, 4, 0", base.ServerRegexpTotal, base.FrenchIdentifiersTotal, base.AppPortsAssertionsTotal)
 	}
-	base.CoreUntypedMaps["c.go"] = 0
-	if zero := base.zeroEntries(); len(zero) != 1 || zero[0] != "core_untyped_maps/c.go" {
+	base.ServerRegexpCalls["c.go"] = 0
+	if zero := base.zeroEntries(); len(zero) != 1 || zero[0] != "server_regexp_calls/c.go" {
 		t.Fatalf("zeroEntries = %v", zero)
 	}
-}
-
-func TestCoreUntypedMapRatchet(t *testing.T) {
-	t.Parallel()
-	const withMap = "package domain\n\nvar m = map[string]any{}\n"
-	const withTwo = "package domain\n\nvar m = map[string]any{}\nvar n = map[string]interface{}{}\n"
-	const typed = "package domain\n\nvar m = map[string]int{}\n"
-	const file = "server/internal/domain/maps.go"
-	t.Run("equal count passes", func(t *testing.T) {
-		t.Parallel()
-		root := t.TempDir()
-		writeSource(t, root, file, withMap)
-		expectPass(t, checkArchitecture(root, snapshotBaseline(t, root)))
-	})
-	t.Run("growth fails", func(t *testing.T) {
-		t.Parallel()
-		root := t.TempDir()
-		writeSource(t, root, file, withMap)
-		base := snapshotBaseline(t, root)
-		writeSource(t, root, file, withTwo)
-		expectFailure(t, checkArchitecture(root, base), "exceeds baseline 1")
-	})
-	t.Run("shrink demands a lower ceiling", func(t *testing.T) {
-		t.Parallel()
-		root := t.TempDir()
-		writeSource(t, root, file, withMap)
-		base := snapshotBaseline(t, root)
-		writeSource(t, root, file, typed)
-		expectFailure(t, checkArchitecture(root, base), "lower the ceiling")
-	})
-	t.Run("new postgres and app files are capped too", func(t *testing.T) {
-		t.Parallel()
-		root, base := seedTree(t)
-		writeSource(t, root, "server/internal/adapters/postgres/new.go", withMap)
-		expectFailure(t, checkArchitecture(root, base), "new app, domain or postgres file")
-		root, base = seedTree(t)
-		writeSource(t, root, "server/internal/app/new/new.go", withMap)
-		expectFailure(t, checkArchitecture(root, base), "new app, domain or postgres file")
-	})
-	t.Run("other layers are not capped here", func(t *testing.T) {
-		t.Parallel()
-		root, base := seedTree(t)
-		writeSource(t, root, "server/internal/ports/loose.go", withMap)
-		expectPass(t, checkArchitecture(root, base))
-	})
 }

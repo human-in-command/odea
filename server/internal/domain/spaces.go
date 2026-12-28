@@ -426,10 +426,9 @@ func CheckDeleteSpace(space Space, affected []ProjectSpaceRef, confirm bool) *Re
 		apiv3.CodeSpaceInUse,
 		fmt.Sprintf("Space %q still carries %d project(s): %s.", spaceName, len(names), preview),
 		"Move them to other spaces, or retry with confirm=true: they will fall back to the default space.",
-	).WithDetails(map[string]any{
-		"space_key":     space.Key,
-		"project_count": len(names),
-		"projects":      previewNames,
-		"more":          more,
-	})
+	).
+		WithDetail("space_key", space.Key).
+		WithDetail("project_count", len(names)).
+		WithDetail("projects", previewNames).
+		WithDetail("more", more)
 }

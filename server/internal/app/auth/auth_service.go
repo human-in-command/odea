@@ -212,7 +212,7 @@ func (s *Service) resolveInterfaceActor(ctx context.Context, creds authports.Aut
 			apiv3.CodeInterfaceHeaderMiss,
 			"This page is older than the server and can no longer talk to it.",
 			"Reload the page.",
-		).WithDetails(map[string]any{"required_header": "X-Odea-Interface: 1"})
+		).WithDetail("required_header", "X-Odea-Interface: 1")
 	}
 	tokenHash := shared.SHA256Hex(rawInterfaceToken)
 	uiSess, user, err := s.stores.Sessions.GetUISessionByTokenHash(ctx, tokenHash)

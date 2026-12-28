@@ -144,8 +144,15 @@ type connectorFailure struct {
 
 func readConnectorFailure(payload actionResultPayload) connectorFailure {
 	text := func(key string) string {
-		v, _ := payload[key].(string)
-		return v
+		raw, ok := payload[key]
+		if !ok {
+			return ""
+		}
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return ""
+		}
+		return s
 	}
 	return connectorFailure{
 		Detail: text("detail"), Error: text("error"), Message: text("message"),

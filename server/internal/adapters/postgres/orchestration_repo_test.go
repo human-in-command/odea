@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	messagingapp "odea/server/internal/app/messaging"
@@ -275,7 +276,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	// Report action result and verify idempotency refusal on second completion.
 	doneAct, err := orchSvc.ReportActionResult(ctx, machineActor, launchRes.Action.ID, orchestrationapp.ActionResultInput{
 		State:  domain.ActionStateDone,
-		Result: map[string]any{"pid": 4242},
+		Result: map[string]json.RawMessage{"pid": json.RawMessage("4242")},
 	})
 	if err != nil {
 		t.Fatalf("ReportActionResult: %v", err)

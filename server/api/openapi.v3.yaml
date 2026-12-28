@@ -52393,7 +52393,8 @@ components:
           type:
             - object
             - 'null'
-          additionalProperties: {}
+          additionalProperties:
+            type: boolean
         routes:
           type:
             - object

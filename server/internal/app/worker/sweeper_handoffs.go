@@ -146,15 +146,19 @@ func launchActionAbandonReason(h workerports.ActiveHandoff) string {
 func launchActionDetail(result []byte) string {
 	// Free by nature: the connector's result, where "detail" or "error" may be
 	// missing or of any JSON type.
-	var ar map[string]any
+	var ar struct {
+		Detail json.RawMessage `json:"detail"`
+		Error  json.RawMessage `json:"error"`
+	}
 	if err := json.Unmarshal(result, &ar); err != nil {
 		return ""
 	}
-	if d, ok := ar["detail"].(string); ok && d != "" {
-		return d
+	var text string
+	if len(ar.Detail) > 0 && json.Unmarshal(ar.Detail, &text) == nil && text != "" {
+		return text
 	}
-	if e, ok := ar["error"].(string); ok && e != "" {
-		return e
+	if len(ar.Error) > 0 && json.Unmarshal(ar.Error, &text) == nil && text != "" {
+		return text
 	}
 	return ""
 }

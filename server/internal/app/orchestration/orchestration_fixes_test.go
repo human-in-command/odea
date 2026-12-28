@@ -146,7 +146,7 @@ func TestNormalizeToolAliasAndSpawnFailureFormatting(t *testing.T) {
 
 	reason := extractActionFailureReason(
 		ActionResultInput{Detail: "tool not installed", Error: "exit 1"},
-		map[string]any{"detail": "tool not installed", "error": "exit 1"},
+		actionResultPayload{"detail": json.RawMessage(`"tool not installed"`), "error": json.RawMessage(`"exit 1"`)},
 	)
 	if reason != "tool not installed (exit 1)" {
 		t.Fatalf("extractActionFailureReason = %q, want %q", reason, "tool not installed (exit 1)")
@@ -179,10 +179,10 @@ func TestNormalizeToolAliasAndSpawnFailureFormatting(t *testing.T) {
 	if got := ev["reason_code"]; got != "tool_excluded" {
 		t.Fatalf("reason_code = %v, want tool_excluded", got)
 	}
-	if got := extractActionReasonCode(map[string]any{"reason_code": "tool_to_confirm"}); got != "tool_to_confirm" {
+	if got := extractActionReasonCode(actionResultPayload{"reason_code": json.RawMessage(`"tool_to_confirm"`)}); got != "tool_to_confirm" {
 		t.Fatalf("extractActionReasonCode = %q, want tool_to_confirm", got)
 	}
-	if got := extractActionReasonCode(map[string]any{"reason_code": "not a code"}); got != "" {
+	if got := extractActionReasonCode(actionResultPayload{"reason_code": json.RawMessage(`"not a code"`)}); got != "" {
 		t.Fatalf("extractActionReasonCode = %q, want empty for an unknown code", got)
 	}
 }

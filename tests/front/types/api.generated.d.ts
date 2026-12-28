@@ -11043,7 +11043,7 @@ export interface UiUISelfDoc {
   version: string;
   api_version: string;
   server_time: string;
-  capabilities: Record<string, Untyped> | null;
+  capabilities: Record<string, boolean> | null;
   routes: Record<string, string> | null;
 }
 

@@ -59,15 +59,26 @@ func (s *Service) reconcileDefaultAccount(txCtx context.Context, ownerUserID int
 	return s.recordDefaultAccountMerge(txCtx, ownerUserID, provider, plan, discarded, now)
 }
 
+type setAsideMark struct {
+	Kind  string `json:"kind"`
+	State string `json:"state"`
+}
+
+type defaultAccountMergeDetails struct {
+	Provider        string         `json:"provider"`
+	MergedAccountID int64          `json:"merged_account_id"`
+	SetAsideMarks   []setAsideMark `json:"set_aside_marks"`
+}
+
 func (s *Service) recordDefaultAccountMerge(txCtx context.Context, ownerUserID int64, provider string, plan domain.AccountMergePlan, discarded []domain.AccountChoice, now time.Time) error {
-	marks := make([]map[string]string, 0, len(discarded))
+	marks := make([]setAsideMark, 0, len(discarded))
 	for _, c := range discarded {
-		marks = append(marks, map[string]string{"kind": c.Kind, "state": c.State})
+		marks = append(marks, setAsideMark{Kind: c.Kind, State: c.State})
 	}
-	details, err := json.Marshal(map[string]any{
-		"provider":          provider,
-		"merged_account_id": plan.GhostID,
-		"set_aside_marks":   marks,
+	details, err := json.Marshal(defaultAccountMergeDetails{
+		Provider:        provider,
+		MergedAccountID: plan.GhostID,
+		SetAsideMarks:   marks,
 	})
 	if err != nil {
 		return err

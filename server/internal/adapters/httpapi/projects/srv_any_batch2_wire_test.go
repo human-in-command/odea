@@ -31,7 +31,7 @@ func TestSrvAnyBatch2ProjectsWireParity(t *testing.T) {
 		d := driftToJSON(domain.RepositoryDrift{
 			ID: 5, RepositoryID: 2, MachineID: 3, MachineName: "m1",
 			Fingerprint: "fp", Kind: "unit", Subject: "s", Summary: "sum",
-			Details: map[string]any{"b": 2, "a": 1}, DetectedAt: ts,
+			Details: map[string]json.RawMessage{"b": json.RawMessage("2"), "a": json.RawMessage("1")}, DetectedAt: ts,
 		})
 		got, err := json.Marshal(httpx.PushDriftsPayload{
 			Machine: "m1", Created: 1,

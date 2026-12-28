@@ -153,6 +153,22 @@ func (d *StuckSessionDetector) Evaluate(ctx context.Context) (int, error) {
 	return emitted, nil
 }
 
+type stuckBusyTimeoutDetails struct {
+	Reason           string `json:"reason"`
+	SessionID        int64  `json:"session_id"`
+	StalledSeconds   int    `json:"stalled_seconds"`
+	ThresholdSeconds int    `json:"threshold_seconds"`
+	ActivityState    string `json:"activity_state"`
+	PulseState       string `json:"pulse_state"`
+}
+
+type stuckRepeatedFailuresDetails struct {
+	Reason           string `json:"reason"`
+	FailureCount     int    `json:"failure_count"`
+	FailureThreshold int    `json:"failure_threshold"`
+	WindowSeconds    int    `json:"window_seconds"`
+}
+
 func (d *StuckSessionDetector) evaluateBusyTimeouts(ctx context.Context, sessions []workerports.ActiveSession, now time.Time) (int, error) {
 	if len(sessions) == 0 {
 		return 0, nil
@@ -181,13 +197,13 @@ func (d *StuckSessionDetector) evaluateBusyTimeouts(ctx context.Context, session
 			code = fmt.Sprintf("session-%d", sess.SessionID)
 		}
 		tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
-		details, _ := json.Marshal(map[string]any{
-			"reason":            domain.StuckReasonBusyTimeout,
-			"session_id":        sess.SessionID,
-			"stalled_seconds":   int(stalledFor.Seconds()),
-			"threshold_seconds": int(d.cfg.Threshold.Seconds()),
-			"activity_state":    p.ActivityState,
-			"pulse_state":       p.PulseState,
+		details, _ := json.Marshal(stuckBusyTimeoutDetails{
+			Reason:           domain.StuckReasonBusyTimeout,
+			SessionID:        sess.SessionID,
+			StalledSeconds:   int(stalledFor.Seconds()),
+			ThresholdSeconds: int(d.cfg.Threshold.Seconds()),
+			ActivityState:    p.ActivityState,
+			PulseState:       p.PulseState,
 		})
 		msg := fmt.Sprintf(
 			"Session %s (%s@%s) appears stuck in busy/working state for %s (threshold %s)",
@@ -220,11 +236,11 @@ func (d *StuckSessionDetector) evaluateRepeatedFailures(ctx context.Context, now
 		if code == "" {
 			continue
 		}
-		details, _ := json.Marshal(map[string]any{
-			"reason":            domain.StuckReasonRepeatedFailures,
-			"failure_count":     row.Count,
-			"failure_threshold": d.cfg.FailureThreshold,
-			"window_seconds":    int(d.cfg.FailureWindow.Seconds()),
+		details, _ := json.Marshal(stuckRepeatedFailuresDetails{
+			Reason:           domain.StuckReasonRepeatedFailures,
+			FailureCount:     row.Count,
+			FailureThreshold: d.cfg.FailureThreshold,
+			WindowSeconds:    int(d.cfg.FailureWindow.Seconds()),
 		})
 		msg := fmt.Sprintf(
 			"Session %s recorded %d connector/hook failures within %s",

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -132,7 +133,7 @@ func NormalizeDriftItem(in DriftInput, defaultDetectedAt time.Time) (RepositoryD
 	}
 	details := in.Details
 	if details == nil {
-		details = map[string]any{}
+		details = map[string]json.RawMessage{}
 	}
 	return RepositoryDrift{
 		Kind:        kind,

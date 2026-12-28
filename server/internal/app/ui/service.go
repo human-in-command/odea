@@ -139,7 +139,7 @@ type UISelfDoc struct {
 	Version      string            `json:"version"`
 	APIVersion   string            `json:"api_version"`
 	ServerTime   string            `json:"server_time"`
-	Capabilities map[string]any    `json:"capabilities"`
+	Capabilities map[string]bool   `json:"capabilities"`
 	Routes       map[string]string `json:"routes"`
 }
 
@@ -373,7 +373,7 @@ func (s *Service) SelfDoc() UISelfDoc {
 		Version:    s.version,
 		APIVersion: "v3",
 		ServerTime: s.clock.Now().UTC().Format(time.RFC3339Nano),
-		Capabilities: map[string]any{
+		Capabilities: map[string]bool{
 			"sse_ui_events":      true,
 			"connector_longpoll": true,
 			"projects_directory": true,

@@ -158,6 +158,12 @@ func TruncateIncidentMessage(msg string) string {
 	return s
 }
 
+type truncatedIncidentDetails struct {
+	Truncated     bool   `json:"truncated"`
+	OriginalBytes int    `json:"original_bytes"`
+	Preview       string `json:"preview"`
+}
+
 // TruncateIncidentDetails ensures details is valid JSON of at most MaxIncidentDetailsBytes bytes.
 // Oversized payloads are replaced with a bounded JSON object preserving a preview snippet.
 func TruncateIncidentDetails(raw json.RawMessage) json.RawMessage {
@@ -180,10 +186,10 @@ func TruncateIncidentDetails(raw json.RawMessage) json.RawMessage {
 		// Walk back to a valid UTF-8 rune boundary.
 		preview = TruncateIncidentMessage(preview)
 	}
-	wrapped, err := json.Marshal(map[string]any{
-		"truncated":      true,
-		"original_bytes": len(trimmed),
-		"preview":        preview,
+	wrapped, err := json.Marshal(truncatedIncidentDetails{
+		Truncated:     true,
+		OriginalBytes: len(trimmed),
+		Preview:       preview,
 	})
 	if err != nil || len(wrapped) > MaxIncidentDetailsBytes {
 		return json.RawMessage(`{"truncated":true}`)

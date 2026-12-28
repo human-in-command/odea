@@ -59,8 +59,6 @@ type baseline struct {
 	LegacyParityFiles             []string                  `json:"legacy_parity_files"`
 	HTTPAPISQLCalls               map[string]int            `json:"httpapi_sql_calls"`
 	HTTPAPISQLTotal               int                       `json:"-"`
-	HTTPAPIUntypedMaps            map[string]int            `json:"httpapi_untyped_maps"`
-	HTTPAPIUntypedMapsTotal       int                       `json:"-"`
 	ConnectorPyjsonUses           map[string]int            `json:"connector_pyjson_uses"`
 	ConnectorPyjsonTotal          int                       `json:"-"`
 	ConnectorUntypedMaps          map[string]int            `json:"connector_untyped_maps"`
@@ -75,8 +73,6 @@ type baseline struct {
 	FlatPortsFiles                int                       `json:"flat_ports_files"`
 	PortsOversizedInterfaces      map[string]int            `json:"ports_oversized_interfaces"`
 	PortsOversizedInterfacesCount int                       `json:"-"`
-	CoreUntypedMaps               map[string]int            `json:"core_untyped_maps"`
-	CoreUntypedMapsTotal          int                       `json:"-"`
 	AppSilentReads                map[string]int            `json:"app_silent_reads"`
 }
 
@@ -92,13 +88,11 @@ func (b *baseline) finalize() {
 	}
 	b.FrenchIdentifiersTotal = sum(b.FrenchIdentifiers)
 	b.HTTPAPISQLTotal = sum(b.HTTPAPISQLCalls)
-	b.HTTPAPIUntypedMapsTotal = sum(b.HTTPAPIUntypedMaps)
 	b.ConnectorPyjsonTotal = sum(b.ConnectorPyjsonUses)
 	b.ConnectorUntypedMapsTotal = sum(b.ConnectorUntypedMaps)
 	b.ServerRegexpTotal = sum(b.ServerRegexpCalls)
 	b.AppPortsAssertionsTotal = sum(b.AppPortsAssertions)
 	b.PortsOversizedInterfacesCount = sum(b.PortsOversizedInterfaces)
-	b.CoreUntypedMapsTotal = sum(b.CoreUntypedMaps)
 }
 
 // zeroEntries lists the per-file entries that are at zero: an absent file
@@ -107,10 +101,9 @@ func (b baseline) zeroEntries() []string {
 	var zero []string
 	for name, entries := range map[string]map[string]int{
 		"french_identifiers": b.FrenchIdentifiers, "httpapi_sql_calls": b.HTTPAPISQLCalls,
-		"httpapi_untyped_maps": b.HTTPAPIUntypedMaps, "connector_pyjson_uses": b.ConnectorPyjsonUses,
-		"connector_untyped_maps": b.ConnectorUntypedMaps, "server_regexp_calls": b.ServerRegexpCalls,
-		"app_ports_assertions": b.AppPortsAssertions, "ports_oversized_interfaces": b.PortsOversizedInterfaces,
-		"core_untyped_maps": b.CoreUntypedMaps, "app_silent_reads": b.AppSilentReads,
+		"connector_pyjson_uses": b.ConnectorPyjsonUses, "connector_untyped_maps": b.ConnectorUntypedMaps,
+		"server_regexp_calls": b.ServerRegexpCalls, "app_ports_assertions": b.AppPortsAssertions,
+		"ports_oversized_interfaces": b.PortsOversizedInterfaces, "app_silent_reads": b.AppSilentReads,
 	} {
 		for file, value := range entries {
 			if value == 0 {
@@ -474,14 +467,6 @@ func countRegexpCompiles(file *ast.File) int {
 	return count
 }
 
-// isCoreMapLayer reports whether a file belongs to the layers whose
-// free-form maps are capped: the application, the domain and the PostgreSQL adapter.
-func isCoreMapLayer(relative string) bool {
-	return strings.HasPrefix(relative, "server/internal/app/") ||
-		strings.HasPrefix(relative, "server/internal/domain/") ||
-		strings.HasPrefix(relative, "server/internal/adapters/postgres/")
-}
-
 func formatArchFailure(location, rule, whatToDo, guide string) string {
 	return fmt.Sprintf("%s\n  Rule: %s\n  What to do: %s\n  Guide: %s", location, rule, whatToDo, guide)
 }
@@ -522,12 +507,10 @@ func checkArchitecture(root string, base baseline) []string {
 		legacy[name] = true
 	}
 	httpapiTotal := 0
-	httpapiUntypedMapsTotal := 0
 	connectorPyjsonTotal := 0
 	connectorUntypedMapsTotal := 0
 	serverRegexpTotal := 0
 	appTotal := 0
-	coreUntypedMapsTotal := 0
 	frenchTotal := 0
 	for _, relative := range sortedFileNames(files) {
 		src, fileSet, file, err := readAndParse(files[relative])
@@ -653,16 +636,7 @@ func checkArchitecture(root string, base baseline) []string {
 				))
 			}
 		}
-		if isCoreMapLayer(relative) {
-			untypedMaps := countUntypedMaps(file)
-			coreUntypedMapsTotal += untypedMaps
-			mapAllowed, mapKnown := base.CoreUntypedMaps[relative]
-			failures = append(failures, checkRatchetCount(relative, untypedMaps, mapAllowed, mapKnown,
-				"new app, domain or postgres file", "untyped map[string]any",
-				"app/, domain/ and adapters/postgres/ must use typed structs instead of map[string]any",
-				"define a typed Go struct or json.RawMessage for genuinely free-form JSON",
-				"AGENT_GUIDES/axioms.md#the-code")...)
-		}
+		failures = append(failures, checkServerUntypedMapFile(relative, fileSet, file, untypedMapAllowlist)...)
 		if strings.HasPrefix(relative, "server/internal/app/") {
 			current := len(countPortsTypeAssertions(file))
 			appTotal += current
@@ -682,14 +656,6 @@ func checkArchitecture(root string, base baseline) []string {
 				"adapters/httpapi/ must not execute SQL or transactions directly",
 				"move the query into adapters/postgres/ and call it through an app/ service",
 				"AGENT_GUIDES/server.md")...)
-			untypedMaps := countUntypedMaps(file)
-			httpapiUntypedMapsTotal += untypedMaps
-			mapAllowed, mapKnown := base.HTTPAPIUntypedMaps[relative]
-			failures = append(failures, checkRatchetCount(relative, untypedMaps, mapAllowed, mapKnown,
-				"new httpapi file", "untyped map[string]any",
-				"adapters/httpapi/ must use typed structs instead of map[string]any",
-				"define a typed Go struct for the JSON payload or response",
-				"AGENT_GUIDES/axioms.md#the-code and AGENT_GUIDES/api-contract.md")...)
 		}
 		if strings.HasPrefix(relative, "connector/") {
 			if !strings.HasPrefix(relative, "connector/internal/pyjson/") {
@@ -730,28 +696,12 @@ func checkArchitecture(root string, base baseline) []string {
 			"AGENT_GUIDES/server.md",
 		))
 	}
-	if coreUntypedMapsTotal > base.CoreUntypedMapsTotal {
-		failures = append(failures, formatArchFailure(
-			fmt.Sprintf("server/internal/: %d untyped map[string]any in app, domain and postgres exceeds baseline total %d", coreUntypedMapsTotal, base.CoreUntypedMapsTotal),
-			"app/, domain/ and adapters/postgres/ untyped maps must not exceed the frozen total",
-			"replace map[string]any with typed Go structs or json.RawMessage",
-			"AGENT_GUIDES/axioms.md#the-code",
-		))
-	}
 	if httpapiTotal > base.HTTPAPISQLTotal {
 		failures = append(failures, formatArchFailure(
 			fmt.Sprintf("server/internal/adapters/httpapi/: %d direct SQL/Tx calls exceeds baseline total %d", httpapiTotal, base.HTTPAPISQLTotal),
 			"adapters/httpapi/ direct SQL/Tx calls must not exceed the frozen total",
 			"move queries into adapters/postgres/ and call them through app/",
 			"AGENT_GUIDES/server.md",
-		))
-	}
-	if httpapiUntypedMapsTotal > base.HTTPAPIUntypedMapsTotal {
-		failures = append(failures, formatArchFailure(
-			fmt.Sprintf("server/internal/adapters/httpapi/: %d untyped map[string]any exceeds baseline total %d", httpapiUntypedMapsTotal, base.HTTPAPIUntypedMapsTotal),
-			"adapters/httpapi/ untyped maps must not exceed the frozen total",
-			"replace map[string]any with typed Go structs",
-			"AGENT_GUIDES/axioms.md#the-code",
 		))
 	}
 	if connectorPyjsonTotal > base.ConnectorPyjsonTotal {
@@ -817,44 +767,6 @@ func TestCountUntypedMaps(t *testing.T) {
 			t.Parallel()
 			if got := countUntypedMaps(parseSnippet(t, test.src)); got != test.want {
 				t.Fatalf("countUntypedMaps() = %d, want %d", got, test.want)
-			}
-		})
-	}
-}
-
-func TestUntypedMapsRatchet(t *testing.T) {
-	t.Parallel()
-	const src = "package p\n\nvar a map[string]any\n"
-	const typed = "package p\n\nvar a map[string]int64\n"
-	relative := "server/internal/adapters/httpapi/handler.go"
-
-	failureCases := []struct {
-		name     string
-		base     baseline
-		src      string
-		wantFail bool
-	}{
-		{"decrease with lowered ceiling passes", baseline{HTTPAPIUntypedMaps: map[string]int{relative: 1}}, src, false},
-		{"decrease without lowering ceiling fails", baseline{HTTPAPIUntypedMaps: map[string]int{relative: 5}}, src, true},
-		{"increase fails", baseline{HTTPAPIUntypedMaps: map[string]int{relative: 0}}, src, true},
-		{"new file with one map fails", baseline{}, src, true},
-		{"new file at zero passes", baseline{}, typed, false},
-	}
-	for _, test := range failureCases {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-			current := countUntypedMaps(parseSnippet(t, test.src))
-			allowed, known := test.base.HTTPAPIUntypedMaps[relative]
-			failures := checkRatchetCount(relative, current, allowed, known,
-				"new httpapi file", "untyped map[string]any",
-				"adapters/httpapi/ must use typed structs instead of map[string]any",
-				"define a typed Go struct for the JSON payload or response",
-				"AGENT_GUIDES/axioms.md#the-code")
-			if test.wantFail && len(failures) == 0 {
-				t.Fatalf("checkRatchetCount() passed, want failure")
-			}
-			if !test.wantFail && len(failures) > 0 {
-				t.Fatalf("checkRatchetCount() = %v, want pass", failures)
 			}
 		})
 	}
@@ -1001,6 +913,7 @@ func TestArchitectureGate(t *testing.T) {
 	}
 	failures := checkArchitecture(root, base)
 	failures = append(failures, checkDomainArchitecture(root, base)...)
+	failures = append(failures, checkServerUntypedMaps(root, untypedMapAllowlist)...)
 	if len(failures) > 0 {
 		t.Fatalf("Go architecture gate failed:\n%s", strings.Join(failures, "\n"))
 	}

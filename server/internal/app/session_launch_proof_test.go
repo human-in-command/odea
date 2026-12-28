@@ -303,7 +303,7 @@ func TestUnprovenLaunchFailsWithItsReason(t *testing.T) {
 			t.Fatalf("launch = %s before its result", e.launch.act.State)
 		}
 		if _, err := e.orch.ReportActionResult(context.Background(), proofActor, 9, orchestrationapp.ActionResultInput{
-			State: domain.ActionStateDone, Result: map[string]any{"session_key": proofKey},
+			State: domain.ActionStateDone, Result: map[string]json.RawMessage{"session_key": json.RawMessage(`"` + proofKey + `"`)},
 		}); err != nil {
 			t.Fatalf("report the result: %v", err)
 		}

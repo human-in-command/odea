@@ -34,7 +34,7 @@ func scanDrift(row pgx.Row) (domain.RepositoryDrift, error) {
 		_ = json.Unmarshal(detailsRaw, &d.Details)
 	}
 	if d.Details == nil {
-		d.Details = map[string]any{} // free JSON sent by the connector, its keys depend on the drift kind
+		d.Details = map[string]json.RawMessage{} // free JSON sent by the connector, its keys depend on the drift kind
 	}
 	return d, nil
 }

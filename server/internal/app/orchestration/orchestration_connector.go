@@ -254,7 +254,7 @@ func (s *Service) loadReportableAction(ctx context.Context, actor domain.Actor, 
 
 // actionResultPayload is free by nature: each action type and connector version
 // reports its own keys, to which the server adds the detail and the error.
-type actionResultPayload = map[string]any
+type actionResultPayload = map[string]json.RawMessage
 
 func buildActionResultPayload(in ActionResultInput) (actionResultPayload, []byte, error) {
 	payload := make(actionResultPayload, len(in.Result)+2)
@@ -262,10 +262,18 @@ func buildActionResultPayload(in ActionResultInput) (actionResultPayload, []byte
 		payload[k] = v
 	}
 	if detail := strings.TrimSpace(in.Detail); detail != "" {
-		payload["detail"] = detail
+		rawDetail, err := json.Marshal(detail)
+		if err != nil {
+			return nil, nil, fmt.Errorf("marshal action detail: %w", err)
+		}
+		payload["detail"] = rawDetail
 	}
 	if errText := strings.TrimSpace(in.Error); errText != "" {
-		payload["error"] = errText
+		rawErr, err := json.Marshal(errText)
+		if err != nil {
+			return nil, nil, fmt.Errorf("marshal action error: %w", err)
+		}
+		payload["error"] = rawErr
 	}
 	rawResult, err := json.Marshal(payload)
 	if err != nil {
@@ -414,7 +422,10 @@ func (s *Service) attachSpawnedSessionByKeyAfterResult(ctx context.Context, targ
 	if !isSpawnActionType(updated.Type) || updated.State != domain.ActionStateDone || updated.TargetSessionID != nil {
 		return updated
 	}
-	sessionKey, _ := payload["session_key"].(string)
+	var sessionKey string
+	if rawKey, ok := payload["session_key"]; ok {
+		_ = json.Unmarshal(rawKey, &sessionKey)
+	}
 	if strings.TrimSpace(sessionKey) == "" {
 		return updated
 	}

@@ -17,7 +17,7 @@ func (s *Service) updateFreeAccountBackoffAfterAction(
 	actor domain.Actor,
 	act domain.Action,
 	in ActionResultInput,
-	payload map[string]any,
+	payload actionResultPayload,
 	now time.Time,
 ) {
 	if !isSpawnActionType(act.Type) || actor.UserID <= 0 {

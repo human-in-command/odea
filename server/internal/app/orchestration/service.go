@@ -248,7 +248,7 @@ type LaunchSessionResult struct {
 type ActionResultInput struct {
 	State string
 	// Result is free by nature: each action type and connector version reports its own keys.
-	Result map[string]any
+	Result map[string]json.RawMessage
 	Detail string
 	Error  string
 }

@@ -200,10 +200,8 @@ func (s *Service) patchSessionRoleInTx(txCtx context.Context, detail domain.Sess
 				apiv3.CodeRoleTaken,
 				fmt.Sprintf("Role %q is already held by open session %q (#%d) of %s.", *rolePtr, holder.Code, holder.ID, detail.Handle()),
 				fmt.Sprintf("Choose another role, or ask session %q to change theirs.", holder.Code),
-			).WithDetails(map[string]any{ // untyped: Refusal.Details is an open JSON object, one shape per refusal code
-				"role":    *rolePtr,
-				"held_by": roleHolder{Code: holder.Code, Role: holder.Role, SessionID: holder.ID},
-			})
+			).WithDetail("role", *rolePtr).
+				WithDetail("held_by", roleHolder{Code: holder.Code, Role: holder.Role, SessionID: holder.ID})
 		}
 	}
 	return s.stores.Lifecycle.PatchSession(txCtx, sessionID, rolePtr, clearRole, now)

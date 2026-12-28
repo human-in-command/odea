@@ -24,7 +24,6 @@ func computeBaseline(root string) (baseline, error) {
 		HTTPAPISQLCalls:    make(map[string]int),
 		AppPortsAssertions: make(map[string]int),
 		AppSilentReads:     make(map[string]int),
-		CoreUntypedMaps:    make(map[string]int),
 		ForbiddenImports:   make(map[string]map[string]int),
 	}
 	for _, relative := range sortedFileNames(files) {
@@ -40,11 +39,6 @@ func computeBaseline(root string) (baseline, error) {
 		}
 		if frenchCount := countFrenchIdentifiers(file); frenchCount > 0 {
 			base.FrenchIdentifiers[relative] = frenchCount
-		}
-		if isCoreMapLayer(relative) {
-			if untypedMaps := countUntypedMaps(file); untypedMaps > 0 {
-				base.CoreUntypedMaps[relative] = untypedMaps
-			}
 		}
 		if legacyParityName.MatchString(path.Base(relative)) {
 			base.LegacyParityFiles = append(base.LegacyParityFiles, relative)

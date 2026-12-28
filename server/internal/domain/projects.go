@@ -234,7 +234,7 @@ type RepositoryDrift struct {
 	Kind         string
 	Subject      string
 	Summary      string
-	Details      map[string]any
+	Details      map[string]json.RawMessage
 	DetectedAt   time.Time
 	CreatedAt    time.Time
 	ResolvedAt   *time.Time
@@ -373,7 +373,7 @@ type DriftInput struct {
 	Subject      string
 	Fingerprint  string
 	Summary      string
-	Details      map[string]any
+	Details      map[string]json.RawMessage
 	DetectedAt   string
 }
 

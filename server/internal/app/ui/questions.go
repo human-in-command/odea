@@ -188,7 +188,7 @@ func (s *Service) resolveHumanRecipient(ctx context.Context, userID, requestID i
 				apiv3.CodeNotRecipient,
 				fmt.Sprintf("Request %d is not addressed to the signed-in user.", requestID),
 				"Agent requests are handled by the targeted agent.",
-			).WithDetails(map[string]any{"request_id": requestID})
+			).WithDetail("request_id", requestID)
 		}
 		return 0, "", fmt.Errorf("lookup human recipient for request %d: %w", requestID, err)
 	}
