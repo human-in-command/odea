@@ -12,13 +12,22 @@ type RepoColor struct {
 }
 
 func ProjectColor(registered map[string]RepoColor, key string) RepoColor {
-	if c, ok := registered[key]; ok {
-		return c
-	}
 	if key == "" {
 		return RepoColor{}
 	}
-	return RepoColor{Slot: domain.RepoColorSlotFromKey(key)}
+	slots, colors := map[string]int{}, map[string]string{}
+	for name, c := range registered {
+		slots[name] = c.Slot
+		if c.Color != nil {
+			colors[name] = *c.Color
+		}
+	}
+	slot, hex := domain.ProjectColor(key, slots, colors)
+	out := RepoColor{Slot: slot}
+	if hex != "" {
+		out.Color = &hex
+	}
+	return out
 }
 
 func ProjectColorKey(displayName, canonicalKey string) string {

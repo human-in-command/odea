@@ -60,7 +60,7 @@ func resolveForYouItemContext(refs forYouItemRefs, itemLookup forYouItemLookup) 
 		out.SetProject("", nil, nil)
 		return out
 	}
-	slot, hex := projectSlotAndHex(name, itemLookup.RepoSlots, itemLookup.RepoColors)
+	slot, hex := domain.ProjectColor(name, itemLookup.RepoSlots, itemLookup.RepoColors)
 	var hexPtr *string
 	if hex != "" {
 		hexPtr = &hex

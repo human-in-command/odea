@@ -52,6 +52,25 @@ func (h *Handler) loadThreadTakeovers(ctx context.Context, userID int64, thread 
 	return httpx.TakeoversByCode(list)
 }
 
+func (h *Handler) loadThreadTints(ctx context.Context, userID int64, thread domain.ThreadDetail, sessionIDs []int64, repos []string) apiv3.ThreadTints {
+	slots, colors := h.loadRepoTints(ctx, userID)
+	takeovers := h.loadThreadTakeovers(ctx, userID, thread, sessionIDs)
+	for _, t := range takeovers {
+		repos = append(repos, t.Repo)
+	}
+	domain.FillProjectColors(slots, colors, repos...)
+	tints := apiv3.ThreadTints{Colors: colors, Slots: slots, Takeovers: takeovers}
+	if h.deps.Messaging == nil {
+		return tints
+	}
+	shades, err := h.deps.Messaging.ListThreadShades(ctx, userID, thread.ID, sessionIDs)
+	if err != nil {
+		h.deps.Logger.WarnContext(ctx, "thread shades unread", "thread_id", thread.ID, "error", err)
+	}
+	tints.Shades = shades
+	return tints
+}
+
 // loadThreadGuests loads the guests (gateways) of a thread.
 func (h *Handler) loadThreadGuests(ctx context.Context, threadID int64, now time.Time) []threadGuestResponse {
 	guests := make([]threadGuestResponse, 0)

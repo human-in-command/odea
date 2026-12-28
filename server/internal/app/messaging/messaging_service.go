@@ -54,6 +54,7 @@ type Stores struct {
 	ThreadActivity        messagingports.ThreadActivityRepository
 	ThreadDetailData      messagingports.ThreadDetailDataRepository
 	ThreadTakeovers       messagingports.ThreadTakeoverRepository
+	ThreadShades          messagingports.ThreadShadeRepository
 	ThreadListViewer      messagingports.ThreadListViewerRepository
 	ThreadListStats       messagingports.ThreadListStatsRepository
 	ThreadListBundle      messagingports.ThreadListBundleRepository

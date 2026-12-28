@@ -66,6 +66,7 @@ type ThreadTints struct {
 	Colors    map[string]string          `json:"colors"`
 	Slots     map[string]int             `json:"slots"`
 	Takeovers map[string]SessionTakeover `json:"takeovers"`
+	Shades    map[string]int             `json:"shades,omitempty"`
 }
 
 // ThreadDetailParticipant holds the shared participant fields of GET /api/v3/threads/{thread_id}.

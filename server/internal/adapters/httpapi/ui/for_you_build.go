@@ -161,9 +161,10 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 		Questions:              s.questions,
 		ShortCode:              false,
 		Threads:                s.threads,
-		Tints:                  h.forYouTints(ctx, actor.UserID, s.questions),
+		Tints:                  h.cardTints(ctx, actor.UserID, questionAuthors(s.questions)),
 		UnapprovedRepositories: make([]httpx.ForYouUnapprovedRepoJSON, 0),
 	}
+	applyQuestionColors(out.Tints, out.Questions)
 	if s.presenceErr != nil && h.deps.Logger != nil {
 		h.deps.Logger.WarnContext(ctx, "successor presence could not be read", "error", s.presenceErr)
 	}
@@ -252,30 +253,12 @@ func applyDeckThreadProjectsAndColors(
 		}
 		pCopy := append([]string(nil), projects...)
 		items[i].ContextProjects = &pCopy
-		slot, hex := projectSlotAndHex(projects[0], repoSlots, repoColors)
+		slot, hex := domain.ProjectColor(projects[0], repoSlots, repoColors)
 		items[i].ColorSlot = &slot
 		if hex != "" {
 			items[i].ColorHex = hex
 		}
 	}
-}
-
-func projectSlotAndHex(name string, repoSlots map[string]int, repoColors map[string]string) (int, string) {
-	key := domain.ProjectIslandKey(domain.ProjectIndexRepo{DisplayName: name})
-	slotKey := key
-	if slotKey == "" {
-		slotKey = name
-	}
-	slot := domain.RepoColorSlotFromKey(slotKey)
-	if s, ok := repoSlots[key]; ok {
-		slot = s
-	} else if s, ok := repoSlots[name]; ok {
-		slot = s
-	}
-	if hex := repoColors[key]; hex != "" {
-		return slot, hex
-	}
-	return slot, repoColors[name]
 }
 
 func (h *Handler) applyForYouSessionSpaces(ctx context.Context, userID int64, s *forYouSections) {

@@ -32557,6 +32557,10 @@ components:
             - 'null'
           additionalProperties:
             type: string
+        shades:
+          type: object
+          additionalProperties:
+            type: integer
         slots:
           type:
             - object
@@ -43925,6 +43929,10 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/SessionUiSessionItem'
+        shades:
+          type: object
+          additionalProperties:
+            type: integer
         takeovers:
           type:
             - object
@@ -46765,6 +46773,8 @@ components:
             - 'null'
         refs:
           $ref: '#/components/schemas/Apiv3TextRefsResponse'
+        tints:
+          $ref: '#/components/schemas/Apiv3ThreadTints'
     UiForYouJoinRequestJSON:
       description: ForYouJoinRequestJSON is an unresolved entry request shown in For You. External, owner_display_name, and public_name_source are absent when unset; repository, session_code, and session_role serialize as null when unset.
       type: object

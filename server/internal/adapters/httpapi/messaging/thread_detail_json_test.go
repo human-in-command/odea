@@ -56,7 +56,7 @@ func TestThreadDetailJSONWireShape(t *testing.T) {
 
 	got := map[string]any{}
 	for name, p := range cases {
-		bld := &detailParticipantsBuilder{actor: actor, now: now, th: th, agentsMap: agents, sessMap: sess, requestedLevels: map[int64]string{sid: "high"}, hibernatedBySession: hibT, teamAvailRefs: refs, tintSlots: map[string]int{"odea": 0}}
+		bld := &detailParticipantsBuilder{actor: actor, now: now, th: th, agentsMap: agents, sessMap: sess, requestedLevels: map[int64]string{sid: "high"}, hibernatedBySession: hibT, teamAvailRefs: refs}
 		resp, ok := bld.participant(p)
 		if !ok {
 			if name != "gateway" {

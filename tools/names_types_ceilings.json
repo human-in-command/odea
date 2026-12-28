@@ -290,7 +290,7 @@
   },
   "server/internal/domain": {
     "extra_exported_types": 620,
-    "short_names": 1218
+    "short_names": 1217
   },
   "server/internal/domain/eventlegacy": {
     "short_names": 154
@@ -325,7 +325,7 @@
     "extra_exported_types": 27
   },
   "server/internal/ports/session": {
-    "extra_exported_types": 64
+    "extra_exported_types": 63
   },
   "server/internal/ports/ui": {
     "extra_exported_types": 200

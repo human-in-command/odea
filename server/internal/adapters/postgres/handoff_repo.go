@@ -49,6 +49,9 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 	if err := transferHandoffLineageAndRole(ctx, q, predecessorSessionID, successorSessionID); err != nil {
 		return false, nil, err
 	}
+	if err := inheritSessionShade(ctx, q, predecessorSessionID, successorSessionID); err != nil {
+		return false, nil, err
+	}
 	threads, err := listPredecessorOpenThreads(ctx, q, handoffID, predecessorSessionID, predAgentID)
 	if err != nil {
 		return false, nil, err

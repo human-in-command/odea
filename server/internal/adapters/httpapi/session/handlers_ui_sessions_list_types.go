@@ -176,6 +176,7 @@ type uiSessionsListResponse struct {
 	// ignore one you do not know.
 	Unread    []apiv3.UnreadPart               `json:"unread,omitempty"`
 	Takeovers map[string]apiv3.SessionTakeover `json:"takeovers"`
+	Shades    map[string]int                   `json:"shades,omitempty"`
 }
 
 // sessionPresenceFields extracts the presence-related fields of a session row.

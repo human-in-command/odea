@@ -84,7 +84,6 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 	}
 
 	humanAgentID, humanName := h.loadDetailHuman(ctx, actor.UserID)
-	tintSlots, tintColors := h.loadRepoTints(ctx, actor.UserID)
 	guests := h.loadThreadGuests(ctx, th.ID, now)
 	activeWakeups, endedWakeups := h.loadThreadWakeups(ctx, actor, th.ID, agentsMap)
 
@@ -102,7 +101,6 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 		requestedLevels:       h.requestedSessionLevels(ctx, sessionIDs),
 		hibernatedBySession:   h.loadHibernatedHandoffs(ctx, sessionIDs),
 		teamAvailRefs:         teamAvailRefs,
-		tintSlots:             tintSlots,
 		humanAgentID:          humanAgentID,
 	}
 	parts, meParticipant, callerMe, humanPartIDs := b.participants(sortedParts)
@@ -161,7 +159,7 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 		Team:               threadTeamJSON(th.Scope, th.TeamID, teamsMap),
 		TeamVisibility:     teamVis,
 		Tier:               domain.ThreadTier(computeThreadTier(th.LastActivityAt, now)),
-		Tints:              threadTintsResponse{Colors: tintColors, Slots: tintSlots, Takeovers: h.loadThreadTakeovers(ctx, actor.UserID, th, sessionIDs)},
+		Tints:              h.loadThreadTints(ctx, actor.UserID, th, sessionIDs, b.tintRepos),
 		Type:               domain.ThreadType(th.Type),
 		VisibleTo:          h.loadThreadVisibleTo(ctx, th),
 		Wakeups:            activeWakeups,

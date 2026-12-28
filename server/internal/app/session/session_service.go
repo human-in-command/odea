@@ -72,6 +72,7 @@ type Stores struct {
 	Candidates     sessionports.SessionCandidatesRepository
 	UIList         sessionports.SessionUIListRepository
 	Takeovers      sessionports.SessionTakeoverRepository
+	Shades         sessionports.SessionShadeRepository
 	Usage          sessionports.SessionUsageRepository
 	LaunchUsage    sessionports.SessionLaunchUsageRepository
 	AccountUsage   sessionports.AccountUsageRepository
@@ -372,6 +373,11 @@ func (s *Service) createDeclaredSessionInTx(txCtx context.Context, actor domain.
 	repoID, err := s.stores.Bindings.ResolveAndLinkRepository(txCtx, actor.UserID, created.ID, actor.MachineName, idn.rawRemote, idn.cleanRoot, idn.cleanCWD, idn.folder)
 	if err != nil {
 		return DeclareSessionResult{}, err
+	}
+	if s.stores.Shades != nil {
+		if err := s.stores.Shades.AssignSessionShade(txCtx, created.ID); err != nil {
+			return DeclareSessionResult{}, err
+		}
 	}
 	return DeclareSessionResult{
 		Session: domain.SessionDetail{

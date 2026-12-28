@@ -33,6 +33,7 @@ type ForYouHistoryPayloadJSON struct {
 	NextCursor     *string                  `json:"next_cursor"`
 	PreviousCursor *string                  `json:"previous_cursor"`
 	Refs           *httpx.TextRefsResponse  `json:"refs,omitempty"`
+	Tints          *apiv3.ThreadTints       `json:"tints,omitempty"`
 }
 
 // ForYouHistoryItemJSON is a question of the history: what For You shows of it,
@@ -199,8 +200,8 @@ func ForYouHistoryEntryOf(row uiports.UIForYouHistoryEntryRow) ForYouHistoryEntr
 		UserCode:          row.UserCode,
 	}
 	out.SetSpaces(domain.SpaceSet{Keys: row.Spaces, AllSpaces: row.AllSpaces})
-	if repo := row.ActorRepo; repo != nil && *repo != "" && *repo != "aucun" {
-		slot := domain.RepoColorSlotFromKey(*repo)
+	if repo := row.ActorRepo; repo != nil && domain.HasProjectName(*repo) {
+		slot, _ := domain.ProjectColor(*repo, nil, nil)
 		if row.ColorSlot != nil {
 			slot = *row.ColorSlot
 		}
@@ -354,9 +355,29 @@ func (h *Handler) forYouHistoryPayload(ctx context.Context, actor domain.Actor, 
 	if mode != "" && mode != domain.SpaceKeyAll {
 		out.Entries = filterHistoryEntriesBySpace(out.Entries, mode)
 	}
+	h.tintHistory(ctx, actor.UserID, &out)
 	h.markHistoryDepartures(ctx, out.Items)
 	out.Refs = h.reads().ResolveTextRefs(ctx, actor, forYouHistoryRefTexts(out.Items, out.Entries)...)
 	return out, nil
+}
+
+func (h *Handler) tintHistory(ctx context.Context, userID int64, page *ForYouHistoryPayloadJSON) {
+	authors := make([]tintedAuthor, 0, len(page.Items)+len(page.Entries))
+	for _, i := range page.Items {
+		authors = append(authors, tintedAuthor{session: i.AuthorSessionCode, repo: i.AuthorRepo})
+	}
+	for _, e := range page.Entries {
+		authors = append(authors, tintedAuthor{session: e.ActorSessionCode, repo: e.ActorRepo})
+	}
+	page.Tints = h.cardTints(ctx, userID, authors)
+	for i := range page.Items {
+		item := &page.Items[i]
+		applyProjectColors(page.Tints, item.AuthorRepo, &item.ColorSlot, &item.ColorHex)
+	}
+	for i := range page.Entries {
+		entry := &page.Entries[i]
+		applyProjectColors(page.Tints, entry.ActorRepo, &entry.ColorSlot, &entry.ColorHex)
+	}
 }
 
 func applyEntryThreadSpaces(entries []ForYouHistoryEntryJSON, contexts map[int64]httpx.ThreadContext) {

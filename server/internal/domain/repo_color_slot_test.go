@@ -44,3 +44,30 @@ func TestRepoColorSlotFromKey(t *testing.T) {
 		t.Fatalf("only %d distinct slots for 14 keys", distinct)
 	}
 }
+
+func TestProjectColorAnswersTheSameForEveryFormOfAName(t *testing.T) {
+	t.Parallel()
+	slots := map[string]int{"odea": 5, "custom/full": 9}
+	colors := map[string]string{"odea": "#112233"}
+
+	if slot, hex := ProjectColor("org/Odea", slots, colors); slot != 5 || hex != "#112233" {
+		t.Fatalf("ProjectColor(org/Odea) = (%d, %q), want (5, #112233)", slot, hex)
+	}
+	if slot, hex := ProjectColor("custom/full", slots, colors); slot != 9 || hex != "" {
+		t.Fatalf("ProjectColor(custom/full) = (%d, %q), want (9, \"\")", slot, hex)
+	}
+	full, _ := ProjectColor("org/Alpha", nil, nil)
+	short, _ := ProjectColor("alpha", nil, nil)
+	if full != short || full != RepoColorSlotFromKey("alpha") {
+		t.Fatalf("unregistered = %d / %d, want %d", full, short, RepoColorSlotFromKey("alpha"))
+	}
+}
+
+func TestFillProjectColorsSkipsNamesThatAreNoProject(t *testing.T) {
+	t.Parallel()
+	slots, colors := map[string]int{"odea": 3}, map[string]string{"odea": "#112233"}
+	FillProjectColors(slots, colors, "org/odea", "", "aucun")
+	if len(slots) != 2 || slots["org/odea"] != 3 || colors["org/odea"] != "#112233" {
+		t.Fatalf("slots = %v, colors = %v", slots, colors)
+	}
+}

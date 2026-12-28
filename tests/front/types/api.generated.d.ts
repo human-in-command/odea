@@ -3936,6 +3936,7 @@ export interface Apiv3ThreadTints {
   colors: Record<string, string> | null;
   slots: Record<string, number> | null;
   takeovers: Record<string, Apiv3SessionTakeover> | null;
+  shades?: Record<string, number>;
 }
 
 /** Go: odea/shared/apiv3.ThreadType */
@@ -8397,6 +8398,7 @@ export interface SessionUiSessionsListResponse {
   auto_handoff: AutoHandoffSettingsResponse | null;
   unread?: Apiv3UnreadPart[];
   takeovers: Record<string, Apiv3SessionTakeover> | null;
+  shades?: Record<string, number>;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/session.uiUsageModelGroup */
@@ -9219,6 +9221,7 @@ export interface UiForYouHistoryPayloadJSON {
   next_cursor: string | null;
   previous_cursor: string | null;
   refs?: Apiv3TextRefsResponse;
+  tints?: Apiv3ThreadTints;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouJoinRequestJSON */

@@ -80,8 +80,8 @@ func ForYouQuestionOf(q uiports.UIPendingRequest, now time.Time) ForYouQuestionJ
 		ThreadID:          q.ThreadID,
 		ThreadSubject:     q.ThreadSubject,
 	}
-	if repo := q.AuthorRepo; repo != nil && *repo != "" && *repo != "aucun" {
-		slot := domain.RepoColorSlotFromKey(*repo)
+	if repo := q.AuthorRepo; repo != nil && domain.HasProjectName(*repo) {
+		slot, _ := domain.ProjectColor(*repo, nil, nil)
 		if q.ColorSlot != nil {
 			slot = *q.ColorSlot
 		}

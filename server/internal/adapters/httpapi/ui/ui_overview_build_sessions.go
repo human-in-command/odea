@@ -333,18 +333,11 @@ func (b *overviewSessionBuild) sessionSlot(sr overviewSessRow, isOwned bool) int
 		return 0
 	}
 	repo := b.effectiveRepo(sr)
-	if slot, ok := b.repoSlots[repo]; ok {
-		return slot
+	if !domain.HasProjectName(repo) {
+		return 0
 	}
-	if repo != "" && repo != "aucun" {
-		// No persisted slot yet (a repository without a project sheet never
-		// gets one): derive the slot from the island key, stable from one
-		// display to the next and mostly distinct between such repositories.
-		// A read never writes; registered projects get their color on the
-		// write paths (first session, project approval).
-		return domain.RepoColorSlotFromKey(repo)
-	}
-	return 0
+	slot, _ := domain.ProjectColor(repo, b.repoSlots, b.repoColors)
+	return slot
 }
 
 // sessionThreadCounts reads the chain head's message counts as a sorted thread list.
@@ -485,10 +478,11 @@ func (b *overviewSessionBuild) sessionViewerFields(sr overviewSessRow, isOwned b
 
 // sessionColorHex returns the custom repo color of an owned session, when set.
 func (b *overviewSessionBuild) sessionColorHex(sr overviewSessRow, isOwned bool) *string {
-	if isOwned {
-		if c, ok := b.repoColors[b.effectiveRepo(sr)]; ok {
-			return &c
-		}
+	if !isOwned {
+		return nil
+	}
+	if _, hex := domain.ProjectColor(b.effectiveRepo(sr), b.repoSlots, b.repoColors); hex != "" {
+		return &hex
 	}
 	return nil
 }

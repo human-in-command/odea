@@ -502,3 +502,10 @@ func (r *MessagingRepo) ListThreadTakeovers(ctx context.Context, userID, threadI
 		UNION
 		SELECT author_session FROM messages WHERE thread_id = $3`, sessionIDs, threadID)
 }
+
+func (r *MessagingRepo) ListThreadShades(ctx context.Context, userID, threadID int64, sessionIDs []int64) (map[string]int, error) {
+	return listShades(ctx, QuerierFromContext(ctx, r.pool), userID, `
+		SELECT unnest($2::bigint[])
+		UNION
+		SELECT author_session FROM messages WHERE thread_id = $3`, sessionIDs, threadID)
+}

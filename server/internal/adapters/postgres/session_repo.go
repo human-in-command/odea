@@ -302,7 +302,7 @@ func (r *SessionRepo) LinkResumedSession(ctx context.Context, closedID, newSessi
 	if tag.RowsAffected() == 0 {
 		return fmt.Errorf("resume closed session %d into %d: %w", closedID, newSessionID, domain.ErrNotFound)
 	}
-	return nil
+	return inheritSessionShade(ctx, q, closedID, newSessionID)
 }
 
 func (r *SessionRepo) TouchSession(ctx context.Context, id int64, now time.Time) error {

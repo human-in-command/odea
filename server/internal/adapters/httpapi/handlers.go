@@ -417,6 +417,7 @@ func (rt *Router) uiDeps() uihttp.Deps {
 	}
 	if rt.deps.Sessions != nil {
 		d.ListSessionTakeovers = rt.deps.Sessions.ListSessionTakeoversByCode
+		d.ListSessionShades = rt.deps.Sessions.ListSessionShadesByCode
 		d.GetPlanTokenTotals = func(ctx context.Context, ownerUserID int64, now time.Time) ([]httpx.PlanTokenTotal, time.Time, error) {
 			totals, start, err := rt.deps.Sessions.GetPlanTokenTotals(ctx, ownerUserID, now)
 			if err != nil {

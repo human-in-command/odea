@@ -24,7 +24,7 @@ type detailParticipantsBuilder struct {
 	requestedLevels       map[int64]string
 	hibernatedBySession   map[int64]threadHandoffResponse
 	teamAvailRefs         map[int64]string
-	tintSlots             map[string]int
+	tintRepos             []string
 	humanAgentID          int64
 }
 
@@ -177,9 +177,7 @@ func (b *detailParticipantsBuilder) participant(p domain.ThreadParticipant) (thr
 	if foreignAgent {
 		b.maskForeign(&resp, ident)
 	} else if repo != "aucun" {
-		if _, exists := b.tintSlots[repo]; !exists {
-			b.tintSlots[repo] = len(b.tintSlots)
-		}
+		b.tintRepos = append(b.tintRepos, repo)
 	}
 	b.applyHandoff(&resp, p, foreignAgent)
 	if !foreignAgent {

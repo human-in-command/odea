@@ -36,6 +36,7 @@ type UISessionsSnapshot struct {
 	RequestedEffortBySess map[int64]UISessionsActionRef
 	TakeoverOfBySess      map[int64]UISessionsTakeoverRef
 	Takeovers             []domain.SessionTakeover
+	Shades                map[string]int
 	SpawnedByAgora        map[int64]bool
 	RequestedLevels       map[int64]string
 	Unread                []apiv3.UnreadPart
@@ -82,6 +83,11 @@ func (s *Service) GetUISessionsSnapshot(ctx context.Context, ownerUserID int64) 
 	}
 	if takeovers, err := s.stores.Takeovers.ListSessionTakeoverSources(ctx, ownerUserID, sessionIDs); unread.Read(ctx, apiv3.UnreadPartTakeovers, err) {
 		applySessionTakeovers(&snap, takeovers)
+	}
+	if s.stores.Shades != nil {
+		if shades, err := s.stores.Shades.ListSessionShades(ctx, ownerUserID, sessionIDs); unread.Read(ctx, apiv3.UnreadPartTakeovers, err) {
+			snap.Shades = shades
+		}
 	}
 	if installs, err := s.stores.UIList.ListUIInstallations(ctx, machineIDs); unread.Read(ctx, apiv3.UnreadPartInstallations, err) {
 		applyUIInstallations(&snap, installs)
@@ -239,4 +245,11 @@ func isUsageSpawnActionType(actionType string) bool {
 
 func (s *Service) ListSessionTakeoversByCode(ctx context.Context, userID int64, codes []string) ([]domain.SessionTakeover, error) {
 	return s.stores.Takeovers.ListSessionTakeoversByCode(ctx, userID, codes)
+}
+
+func (s *Service) ListSessionShadesByCode(ctx context.Context, userID int64, codes []string) (map[string]int, error) {
+	if s.stores.Shades == nil {
+		return nil, nil
+	}
+	return s.stores.Shades.ListSessionShadesByCode(ctx, userID, codes)
 }
