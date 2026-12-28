@@ -34,6 +34,7 @@ type entryMandateStubRepo struct {
 	mandateRow    messagingports.ThreadMandateLockRow
 	mandateErr    error
 	mandateMsgID  int64
+	decisionNote  *string
 	thread        domain.Thread
 }
 
@@ -58,17 +59,18 @@ func (r *entryMandateStubRepo) GetAgentIdentityByID(context.Context, int64) (mes
 func (r *entryMandateStubRepo) IsSessionOpen(context.Context, int64) (bool, error) {
 	return r.sessionOpen, nil
 }
-func (r *entryMandateStubRepo) InsertSignalBreadcrumb(_ context.Context, toAgent, _ int64, line string, _ *int64, _ time.Time, _ *int64) error {
+func (r *entryMandateStubRepo) InsertSignalBreadcrumb(_ context.Context, toAgent, _ int64, line string, _ *int64, _ time.Time, _ *int64) (int64, error) {
 	r.breadcrumbTo = toAgent
 	r.breadcrumbMsg = line
-	return nil
+	return 1, nil
 }
 func (r *entryMandateStubRepo) ListPendingEntryRequests(context.Context, int64) ([]messagingports.PendingEntryRequestRow, error) {
 	return r.pending, nil
 }
-func (r *entryMandateStubRepo) RejectPendingEntryRequest(_ context.Context, reqID int64, _ *int64) error {
+func (r *entryMandateStubRepo) RejectPendingEntryRequest(_ context.Context, reqID int64, _ *int64, note *string) (bool, error) {
 	r.deletedReqID = reqID
-	return nil
+	r.decisionNote = note
+	return true, nil
 }
 func (r *entryMandateStubRepo) TakeThreadMandateTx(_ context.Context, _ messagingports.TakeThreadMandateTxParams, checkAllowed func(messagingports.ThreadMandateLockRow) error) (int64, error) {
 	if r.mandateErr != nil {

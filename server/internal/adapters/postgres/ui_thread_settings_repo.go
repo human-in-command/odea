@@ -2,12 +2,8 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"strings"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
@@ -53,30 +49,6 @@ func (r *UIRepo) SetThreadPinMark(ctx context.Context, userID, threadID int64, k
 func (r *UIRepo) UnpinThread(ctx context.Context, userID, threadID int64) error {
 	if _, err := r.q(ctx).Exec(ctx, `DELETE FROM thread_pins WHERE user_id = $1 AND thread_id = $2`, userID, threadID); err != nil {
 		return fmt.Errorf("unpin thread %d: %w", threadID, err)
-	}
-	return nil
-}
-
-func (r *UIRepo) UpdateThreadAccess(ctx context.Context, threadID int64, access string) error {
-	if _, err := r.q(ctx).Exec(ctx, `UPDATE threads SET access = $1 WHERE id = $2`, access, threadID); err != nil {
-		return fmt.Errorf("update thread access %d: %w", threadID, err)
-	}
-	return nil
-}
-
-func (r *UIRepo) IsAgentThreadParticipant(ctx context.Context, threadID, agentID int64) (bool, error) {
-	var isParticipant bool
-	if err := r.q(ctx).QueryRow(ctx, `
-		SELECT EXISTS(SELECT 1 FROM thread_participants WHERE thread_id = $1 AND agent_id = $2)
-	`, threadID, agentID).Scan(&isParticipant); err != nil {
-		return false, fmt.Errorf("check thread %d participation: %w", threadID, err)
-	}
-	return isParticipant, nil
-}
-
-func (r *UIRepo) OpenThreadToTeam(ctx context.Context, threadID int64) error {
-	if _, err := r.q(ctx).Exec(ctx, `UPDATE threads SET team_visibility = 'team' WHERE id = $1`, threadID); err != nil {
-		return fmt.Errorf("open thread %d to team: %w", threadID, err)
 	}
 	return nil
 }
@@ -138,37 +110,4 @@ func (r *UIRepo) DismissJoinRequest(ctx context.Context, requestID, viewerUserID
 		return false, fmt.Errorf("dismiss join request %d: %w", requestID, err)
 	}
 	return tag.RowsAffected() > 0, nil
-}
-
-func (r *UIRepo) RejectJoinRequest(ctx context.Context, requestID, viewerUserID int64, line string) (uiports.RejectedJoinRequest, error) {
-	var out uiports.RejectedJoinRequest
-	err := r.q(ctx).QueryRow(ctx, `
-		UPDATE entry_requests er
-		SET state = 'rejected',
-		    resolved_at = now(),
-		    decided_by = $1,
-		    decision_note = $3
-		FROM threads t
-		WHERE er.id = $2 AND er.thread_id = t.id
-		  AND er.resolved_at IS NULL
-		  AND `+uiUserSeesThreadSQL+`
-		RETURNING er.thread_id, er.agent_id, er.session_id
-	`, viewerUserID, requestID, domain.NormalizeEntryRequestDecisionNote(line)).Scan(&out.ThreadID, &out.AgentID, &out.SessionID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return uiports.RejectedJoinRequest{}, domain.ErrNotFound
-		}
-		return uiports.RejectedJoinRequest{}, fmt.Errorf("reject join request %d: %w", requestID, err)
-	}
-	fullLine := fmt.Sprintf("Join request for thread #%d was declined.", out.ThreadID)
-	if trimmed := strings.TrimSpace(line); trimmed != "" {
-		fullLine = domain.TruncateRunes(fullLine+" "+trimmed, 200)
-	}
-	_ = r.q(ctx).QueryRow(ctx, `
-		INSERT INTO breadcrumbs (to_agent, thread_id, kind, line, to_session)
-		VALUES ($1, $2, 'signal', $3, $4)
-		RETURNING id
-	`, out.AgentID, out.ThreadID, fullLine, out.SessionID).Scan(&out.BreadcrumbID)
-	_ = r.q(ctx).QueryRow(ctx, `SELECT machine_id FROM agents WHERE id = $1`, out.AgentID).Scan(&out.MachineID)
-	return out, nil
 }

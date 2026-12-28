@@ -41,7 +41,6 @@ func New(repo *postgres.UIRepo, clk ports.Clock, version string) *uiapp.Service 
 		QuestionReminders:     repo,
 		AutoAnswers:           repo,
 		AutoAnswerSettings:    repo,
-		ThreadAdmin:           repo,
 		MessageThread:         repo,
 		ForgeAliases:          repo,
 		DataMarks:             repo,

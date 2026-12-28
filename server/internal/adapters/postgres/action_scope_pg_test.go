@@ -115,28 +115,20 @@ func verifySessionActionScopePG(ctx context.Context, t *testing.T, pool *pgxpool
 
 func verifyThreadActionScopePG(ctx context.Context, t *testing.T, pool *pgxpool.Pool, fx actionScopePGFixture) {
 	t.Helper()
-	uiRepo := postgres.NewUIRepo(pool)
 	msgRepo := postgres.NewMessagingRepo(pool)
 
-	if _, err := uiRepo.GetUIThreadForAdmin(ctx, fx.bobAdmin, fx.thPersonal); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("GetUIThreadForAdmin(bobAdmin, personal) = %v, want ErrNotFound", err)
+	for _, hidden := range []struct{ user, thread int64 }{{fx.bobAdmin, fx.thPersonal}, {fx.bobAdmin, fx.thTeamOpen}, {fx.carolAdmin, fx.thTeamParts}} {
+		if _, err := msgRepo.LoadVisibleThread(ctx, hidden.thread, hidden.user); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("LoadVisibleThread(thread=%d, user=%d) = %v, want ErrNotFound", hidden.thread, hidden.user, err)
+		}
 	}
-	if _, err := uiRepo.GetUIThreadForAdmin(ctx, fx.bobAdmin, fx.thTeamOpen); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("GetUIThreadForAdmin(bobAdmin, teamOpen) = %v, want ErrNotFound", err)
-	}
-	if _, err := uiRepo.GetUIThreadForAdmin(ctx, fx.carolAdmin, fx.thTeamParts); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("GetUIThreadForAdmin(carolAdmin, teamParts) = %v, want ErrNotFound", err)
-	}
-	if meta, err := uiRepo.GetUIThreadForAdmin(ctx, fx.carolAdmin, fx.thTeamOpen); err != nil || meta.ID != fx.thTeamOpen {
-		t.Fatalf("GetUIThreadForAdmin(carolAdmin, teamOpen) = (%+v, %v)", meta, err)
-	}
-	if meta, err := uiRepo.GetUIThreadForAdmin(ctx, fx.alice, fx.thPersonal); err != nil || meta.ID != fx.thPersonal {
-		t.Fatalf("GetUIThreadForAdmin(alice, personal) = (%+v, %v)", meta, err)
+	if meta, err := msgRepo.LoadVisibleThread(ctx, fx.thPersonal, fx.alice); err != nil || meta.ID != fx.thPersonal {
+		t.Fatalf("LoadVisibleThread(alice, personal) = (%+v, %v)", meta, err)
 	}
 
 	for userID, want := range map[int64]bool{fx.alice: true, fx.carolAdmin: true, fx.bobAdmin: false, fx.daveGuest: false} {
-		if gotUI, err := uiRepo.IsUIThreadTeamOperable(ctx, fx.teamID, userID); err != nil || gotUI != want {
-			t.Fatalf("IsUIThreadTeamOperable(user=%d) = (%v, %v), want %v", userID, gotUI, err, want)
+		if got, err := msgRepo.IsNonGuestTeamMember(ctx, fx.teamID, userID); err != nil || got != want {
+			t.Fatalf("IsNonGuestTeamMember(user=%d) = (%v, %v), want %v", userID, got, err, want)
 		}
 		if gotMsg, err := msgRepo.IsTeamMember(ctx, fx.teamID, userID); err != nil || gotMsg != want {
 			t.Fatalf("IsTeamMember(user=%d) = (%v, %v), want %v", userID, gotMsg, err, want)
@@ -145,9 +137,6 @@ func verifyThreadActionScopePG(ctx context.Context, t *testing.T, pool *pgxpool.
 
 	if gotTeam, err := msgRepo.GetAnnouncementTeamID(ctx, fx.annMsg); err != nil || gotTeam != fx.teamID {
 		t.Fatalf("GetAnnouncementTeamID = (%d, %v), want %d", gotTeam, err, fx.teamID)
-	}
-	if _, err := msgRepo.LoadVisibleThread(ctx, fx.thTeamOpen, fx.bobAdmin); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("LoadVisibleThread(bobAdmin, teamOpen) = %v, want ErrNotFound", err)
 	}
 	if _, err := msgRepo.LoadVisibleThread(ctx, fx.thTeamOpen, fx.carolAdmin); err != nil {
 		t.Fatalf("LoadVisibleThread(carolAdmin, teamOpen) = %v, want nil", err)

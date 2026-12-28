@@ -18,11 +18,6 @@ type RenameThreadParityResult struct {
 	SystemMessageID *int64
 }
 
-type ThreadAccessParityResult struct {
-	Access  domain.ThreadAccess
-	Changed bool
-}
-
 type MessageHideResult struct {
 	Changed bool
 	Target  messagingports.MessageHideTarget
@@ -38,11 +33,7 @@ func (s *Service) RenameThreadParity(
 	subj string,
 ) (RenameThreadParityResult, error) {
 	if th.State == domain.ThreadStateArchived {
-		return RenameThreadParityResult{}, domain.Conflict(
-			apiv3.CodeThreadArchived,
-			"Archived threads cannot be renamed.",
-			"Choose an active thread.",
-		)
+		return RenameThreadParityResult{}, refuseArchivedRename()
 	}
 	info, err := s.stores.ThreadMetadataActions.GetThreadRenameInfo(ctx, threadID)
 	if err != nil {
@@ -60,22 +51,17 @@ func (s *Service) RenameThreadParity(
 	}
 	res := RenameThreadParityResult{Goal: info.Goal}
 	if th.Subject != subj {
-		if err := s.stores.ThreadMetadataActions.RenameThreadSubject(ctx, threadID, subj); err != nil {
+		content := "Thread renamed to " + quoted(subj) + "."
+		if th.TeamID == nil && actor.Handle() != "" {
+			content = "Thread renamed to " + quoted(subj) + " by " + actor.Handle() + "."
+		}
+		sysMsgID, err := s.writeThreadRename(ctx, actor, threadRename{
+			threadID: threadID, ownerUserID: th.OwnerUserID, teamID: th.TeamID, old: th.Subject, subject: subj,
+			content: content,
+		})
+		if err != nil {
 			return RenameThreadParityResult{}, err
 		}
-		renameEvent, eventData, evErr := domain.EncodeEventFields(domain.RenamedEvent{
-			Actor: domain.EventActorOf(actor, actor.Handle()), New: subj, Old: th.Subject,
-		})
-		if evErr != nil {
-			return RenameThreadParityResult{}, fmt.Errorf("encode rename event: %w", evErr)
-		}
-		content := fmt.Sprintf("Thread renamed to %q.", subj)
-		if th.TeamID == nil && actor.Handle() != "" {
-			content = fmt.Sprintf("Thread renamed to %q by %s.", subj, actor.Handle())
-		}
-		sysMsgID := s.stores.ThreadMetadataActions.InsertThreadParitySystemMessage(
-			ctx, th, content, renameEvent, eventData, s.clock.Now().UTC(),
-		)
 		res.Renamed = true
 		res.SystemMessageID = &sysMsgID
 	}
@@ -87,6 +73,11 @@ func NormalizeThreadAccessMode(raw string) (string, error) {
 	if acc == "open" || acc == "libre" {
 		acc = domain.ThreadAccessFree
 	}
+	return parseThreadAccess(acc)
+}
+
+func parseThreadAccess(raw string) (string, error) {
+	acc := strings.TrimSpace(strings.ToLower(raw))
 	if !domain.ThreadAccess(acc).Valid() {
 		return "", domain.InvalidInput(
 			apiv3.CodeInvalidField,
@@ -103,48 +94,27 @@ func (s *Service) SetThreadAccessParity(
 	th domain.ThreadSummary,
 	threadID int64,
 	acc string,
-) (ThreadAccessParityResult, error) {
-	if th.State == domain.ThreadStateArchived {
-		return ThreadAccessParityResult{}, domain.Conflict(
-			apiv3.CodeThreadArchived,
-			"Messages in archived threads cannot be hidden or unhidden.",
-			"Choose an active thread.",
-		)
+) (domain.ThreadAccessOutcome, error) {
+	if ref := domain.RefuseArchivedThreadAccess(th.State); ref != nil {
+		return domain.ThreadAccessOutcome{}, ref
 	}
 	info, err := s.stores.ThreadMetadataActions.GetThreadAccessInfo(ctx, threadID)
 	if err != nil {
-		return ThreadAccessParityResult{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
-	}
-	if info.State == domain.ThreadStateArchived {
-		return ThreadAccessParityResult{}, domain.Conflict(
-			apiv3.CodeThreadArchived,
-			"Archived threads cannot have their access mode modified.",
-			"Choose an active thread.",
-		)
+		return domain.ThreadAccessOutcome{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
 	}
 	canChange := actor.Kind == domain.ActorOperator ||
 		(actor.AgentID > 0 && actor.AgentID == info.CreatedBy)
 	if !canChange {
-		return ThreadAccessParityResult{}, domain.Forbidden(
+		return domain.ThreadAccessOutcome{}, domain.Forbidden(
 			apiv3.CodeNotOwner,
 			"Only the thread creator or an operator can change thread access.",
 			"Ask the thread creator or an operator to update thread access.",
 		)
 	}
-	if info.Scope == "team" && acc == domain.ThreadAccessFree {
-		return ThreadAccessParityResult{}, domain.Conflict(
-			apiv3.CodeTeamAccess,
-			"A team thread is never open-access: entry is only via an availability or an invitation.",
-			"Leave the thread on 'invitation'.",
-		)
+	if ref := domain.ValidateThreadAccessChange(info.State, info.Scope, acc); ref != nil {
+		return domain.ThreadAccessOutcome{}, ref
 	}
-	if info.Access == acc {
-		return ThreadAccessParityResult{Access: domain.ThreadAccess(acc)}, nil
-	}
-	if err := s.stores.ThreadMetadataActions.SetThreadAccessMode(ctx, threadID, acc); err != nil {
-		return ThreadAccessParityResult{}, err
-	}
-	return ThreadAccessParityResult{Access: domain.ThreadAccess(acc), Changed: true}, nil
+	return s.writeThreadAccess(ctx, threadID, info.Access, acc)
 }
 
 // SetMessageHiddenParity hides or unhides a participant message after checking permissions.

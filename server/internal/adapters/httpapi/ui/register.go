@@ -199,6 +199,7 @@ type Deps struct {
 
 	NotifyMachineConfigChanged      func(ctx context.Context, machineID int64)
 	DecidePendingInvite             func(ctx context.Context, actor domain.Actor, inviteID int64, action, direction string) (PendingInviteDecideResult, error)
+	ThreadState                     ThreadStateService
 	SetThreadGoal                   func(ctx context.Context, actor domain.Actor, threadID int64, goal string, admin bool) (httpx.ThreadGoalResultResponse, error)
 	ConfirmThreadGoal               func(ctx context.Context, actor domain.Actor, threadID int64, admin bool) (httpx.ThreadGoalResultResponse, error)
 	LoadVisibleThread               func(ctx context.Context, userID, threadID int64) (ThreadMeta, error)

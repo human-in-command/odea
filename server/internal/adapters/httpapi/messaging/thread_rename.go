@@ -2,8 +2,6 @@ package messaging
 
 import (
 	"net/http"
-	"strings"
-	"unicode/utf8"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
@@ -31,14 +29,9 @@ func (h *Handler) HandleRenameThread(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	subj := strings.TrimSpace(body.Subject)
-	if n := utf8.RuneCountInString(subj); n < 3 || n > 200 || strings.ContainsAny(subj, "\r\n") {
-		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Thread subject must be a single line between 3 and 200 characters.",
-			"Provide a valid subject.",
-			apiv3.FieldProblem{Name: "subject", Problem: "must be 3..200 single-line characters"},
-		))
+	subj, ref := domain.ValidateThreadRename(body.Subject)
+	if ref != nil {
+		httpx.WriteError(w, r, h.deps.Logger, ref)
 		return
 	}
 	th, err := h.deps.LoadThreadForAction(r.Context(), actor, threadID, false)

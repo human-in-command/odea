@@ -50,7 +50,6 @@ type Stores struct {
 	QuestionReminders     uiports.QuestionReminderRepository
 	AutoAnswers           uiports.AutoAnswerRepository
 	AutoAnswerSettings    uiports.AutoAnswerSettingsRepository
-	ThreadAdmin           uiports.UIThreadAdminRepository
 	MessageThread         uiports.UIMessageThreadRepository
 	ForgeAliases          uiports.UIForgeAliasesRepository
 	DataMarks             uiports.UIDataMarksRepository

@@ -3,8 +3,6 @@ package messaging
 import (
 	"context"
 	"time"
-
-	"odea/server/internal/domain"
 )
 
 // ThreadRenameInfo holds the fields checked when authorizing a thread rename.
@@ -43,7 +41,6 @@ type MessageHideTarget struct {
 type ThreadMetadataActionsRepository interface {
 	GetThreadRenameInfo(ctx context.Context, threadID int64) (ThreadRenameInfo, error)
 	RenameThreadSubject(ctx context.Context, threadID int64, subject string) error
-	InsertThreadParitySystemMessage(ctx context.Context, th domain.ThreadSummary, content, event string, dataJSON []byte, now time.Time) int64
 	GetThreadAccessInfo(ctx context.Context, threadID int64) (ThreadAccessInfo, error)
 	SetThreadAccessMode(ctx context.Context, threadID int64, access string) error
 }

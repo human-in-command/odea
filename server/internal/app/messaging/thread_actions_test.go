@@ -16,9 +16,6 @@ type stubThreadActionsRepo struct {
 	renameInfo  messagingports.ThreadRenameInfo
 	renameErr   error
 	renamedTo   string
-	sysMsgID    int64
-	sysContent  string
-	sysData     []byte
 	accessInfo  messagingports.ThreadAccessInfo
 	accessErr   error
 	updatedAcc  string
@@ -35,10 +32,6 @@ func (s *stubThreadActionsRepo) GetThreadRenameInfo(context.Context, int64) (mes
 func (s *stubThreadActionsRepo) RenameThreadSubject(_ context.Context, _ int64, subject string) error {
 	s.renamedTo = subject
 	return nil
-}
-func (s *stubThreadActionsRepo) InsertThreadParitySystemMessage(_ context.Context, _ domain.ThreadSummary, content, _ string, data []byte, _ time.Time) int64 {
-	s.sysContent, s.sysData = content, data
-	return s.sysMsgID
 }
 func (s *stubThreadActionsRepo) GetThreadAccessInfo(context.Context, int64) (messagingports.ThreadAccessInfo, error) {
 	return s.accessInfo, s.accessErr
@@ -73,8 +66,9 @@ func TestRenameThreadParity(t *testing.T) {
 	})
 
 	t.Run("renames when creator acts and emits system message", func(t *testing.T) {
-		repo := &stubThreadActionsRepo{renameInfo: messagingports.ThreadRenameInfo{Goal: "Ship", CreatedBy: 5}, sysMsgID: 77}
-		svc := NewService(nil, Stores{ThreadMetadataActions: repo, MessageHide: repo}, nil, nil, clk)
+		repo := &stubThreadActionsRepo{renameInfo: messagingports.ThreadRenameInfo{Goal: "Ship", CreatedBy: 5}}
+		lines := &stubLifecycleLeaveRepo{nextMsgID: 76}
+		svc := NewService(stubInlineTx{}, Stores{ThreadMetadataActions: repo, MessageHide: repo, MessageWrites: lines, ThreadWrites: lines}, nil, nil, clk)
 		sess := domain.Actor{Kind: domain.ActorSession, AgentID: 5, AgentName: "claude", MachineName: "m"}
 		res, err := svc.RenameThreadParity(context.Background(), sess, th, 10, "New Subject")
 		if err != nil {

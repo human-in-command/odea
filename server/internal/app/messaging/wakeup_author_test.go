@@ -160,16 +160,18 @@ func TestRenameThreadLineAuthorByThreadKind(t *testing.T) {
 			want = `Thread renamed to "New".`
 		}
 		repo := &stubThreadActionsRepo{renameInfo: messagingports.ThreadRenameInfo{CreatedBy: 5}}
-		svc := NewService(nil, Stores{ThreadMetadataActions: repo, MessageHide: repo}, nil, nil, clk)
+		lines := &stubLifecycleLeaveRepo{}
+		svc := NewService(stubInlineTx{}, Stores{ThreadMetadataActions: repo, MessageHide: repo, MessageWrites: lines, ThreadWrites: lines}, nil, nil, clk)
 		sess := domain.Actor{Kind: domain.ActorSession, AgentID: 5, AgentName: "a", MachineName: "m"}
 		if _, err := svc.RenameThreadParity(context.Background(), sess, th, 10, "New"); err != nil {
 			t.Fatalf("RenameThreadParity (team=%v): %v", team, err)
 		}
-		if repo.sysContent != want {
-			t.Fatalf("team=%v content = %q, want %q", team, repo.sysContent, want)
+		line := lines.createdMessages[0]
+		if line.Content != want {
+			t.Fatalf("team=%v content = %q, want %q", team, line.Content, want)
 		}
-		if !strings.Contains(string(repo.sysData), "a@m") {
-			t.Fatalf("team=%v data lost its actor: %s", team, repo.sysData)
+		if !strings.Contains(string(line.EventData), "a@m") {
+			t.Fatalf("team=%v data lost its actor: %s", team, line.EventData)
 		}
 	}
 }

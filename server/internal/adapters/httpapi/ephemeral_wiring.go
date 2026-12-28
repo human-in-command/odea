@@ -277,6 +277,9 @@ func (rt *Router) wireUIMessagingDeps(d *uihttp.Deps) {
 		}
 		return out, nil
 	}
+	if rt.deps.Messaging != nil {
+		d.ThreadState = rt.deps.Messaging
+	}
 	d.SetThreadGoal = func(ctx context.Context, actor domain.Actor, threadID int64, goal string, admin bool) (httpx.ThreadGoalResultResponse, error) {
 		res, err := rt.deps.Messaging.SetThreadGoal(ctx, actor, threadID, goal, admin)
 		if err != nil {

@@ -147,15 +147,17 @@ func (r *MessagingRepo) IsSessionOpen(ctx context.Context, sessionID int64) (boo
 }
 
 // InsertSignalBreadcrumb inserts a 'signal' breadcrumb targeting toAgent (and optionally toSession).
-func (r *MessagingRepo) InsertSignalBreadcrumb(ctx context.Context, toAgent, threadID int64, line string, fromAgent *int64, now time.Time, toSession *int64) error {
+func (r *MessagingRepo) InsertSignalBreadcrumb(ctx context.Context, toAgent, threadID int64, line string, fromAgent *int64, now time.Time, toSession *int64) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	if _, err := q.Exec(ctx, `
+	var id int64
+	if err := q.QueryRow(ctx, `
 		INSERT INTO breadcrumbs (to_agent, thread_id, kind, line, from_agent, created_at, to_session)
 		VALUES ($1, $2, 'signal', $3, $4, $5, $6)
-	`, toAgent, threadID, line, fromAgent, now, toSession); err != nil {
-		return fmt.Errorf("insert signal breadcrumb for thread %d: %w", threadID, err)
+		RETURNING id
+	`, toAgent, threadID, line, fromAgent, now, toSession).Scan(&id); err != nil {
+		return 0, fmt.Errorf("insert signal breadcrumb for thread %d: %w", threadID, err)
 	}
-	return nil
+	return id, nil
 }
 
 // ListPendingEntryRequests lists pending entry requests for threadID in FIFO order.
@@ -192,18 +194,20 @@ func (r *MessagingRepo) ListPendingEntryRequests(ctx context.Context, threadID i
 
 // RejectPendingEntryRequest marks a pending entry request as rejected instead
 // of deleting it so For You history retains its outcome (matching DismissJoinRequest).
-func (r *MessagingRepo) RejectPendingEntryRequest(ctx context.Context, requestID int64, decidedByUserID *int64) error {
+func (r *MessagingRepo) RejectPendingEntryRequest(ctx context.Context, requestID int64, decidedByUserID *int64, note *string) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	if _, err := q.Exec(ctx, `
+	tag, err := q.Exec(ctx, `
 		UPDATE entry_requests
 		SET state = 'rejected',
-		    resolved_at = COALESCE(resolved_at, now()),
-		    decided_by = COALESCE($2, decided_by)
+		    resolved_at = now(),
+		    decided_by = COALESCE($2, decided_by),
+		    decision_note = $3
 		WHERE id = $1 AND resolved_at IS NULL
-	`, requestID, decidedByUserID); err != nil {
-		return fmt.Errorf("reject entry_request %d: %w", requestID, err)
+	`, requestID, decidedByUserID, note)
+	if err != nil {
+		return false, fmt.Errorf("reject entry_request %d: %w", requestID, err)
 	}
-	return nil
+	return tag.RowsAffected() > 0, nil
 }
 
 // TakeThreadMandateTx locks the thread, verifies eligibility via checkAllowed,

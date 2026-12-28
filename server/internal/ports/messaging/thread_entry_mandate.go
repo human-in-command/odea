@@ -72,9 +72,9 @@ type ThreadEntryRepository interface {
 type ThreadEntryRequestsRepository interface {
 	GetAgentIdentityByID(ctx context.Context, agentID int64) (ThreadCreatorInfo, error)
 	IsSessionOpen(ctx context.Context, sessionID int64) (bool, error)
-	InsertSignalBreadcrumb(ctx context.Context, toAgent, threadID int64, line string, fromAgent *int64, now time.Time, toSession *int64) error
+	InsertSignalBreadcrumb(ctx context.Context, toAgent, threadID int64, line string, fromAgent *int64, now time.Time, toSession *int64) (int64, error)
 	ListPendingEntryRequests(ctx context.Context, threadID int64) ([]PendingEntryRequestRow, error)
-	RejectPendingEntryRequest(ctx context.Context, requestID int64, decidedByUserID *int64) error
+	RejectPendingEntryRequest(ctx context.Context, requestID int64, decidedByUserID *int64, note *string) (rejected bool, err error)
 }
 
 // ThreadMandateRepository persists atomic thread mandate transfers.

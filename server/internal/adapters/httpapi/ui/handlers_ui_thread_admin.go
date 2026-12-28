@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"time"
@@ -70,20 +69,17 @@ func (h *Handler) handleAdminCloseThread(w http.ResponseWriter, r *http.Request)
 			return
 		}
 	}
-	if !h.EnsureUIService(w, r) {
+	if !h.ensureThreadState(w, r) {
 		return
 	}
-	res, err := h.deps.UI.AdminCloseThread(r.Context(), actor, threadID, body.Conclusion, body.Confirm, func(ctx context.Context) (int64, error) {
-		id, _, err := h.EnsureHumanAgent(ctx, actor)
-		return id, err
-	})
+	res, pending, err := h.deps.ThreadState.CloseThreadFromInterface(r.Context(), actor, threadID, body.Conclusion, body.Confirm)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	if len(res.Pending) > 0 {
-		pendingList := make([]adminThreadPendingItemJSON, 0, len(res.Pending))
-		for _, item := range res.Pending {
+	if len(pending) > 0 {
+		pendingList := make([]adminThreadPendingItemJSON, 0, len(pending))
+		for _, item := range pending {
 			pendingList = append(pendingList, adminThreadPendingItemJSON{
 				RequestID:  item.RequestID,
 				Recipients: item.Recipients,
@@ -100,13 +96,13 @@ func (h *Handler) handleAdminCloseThread(w http.ResponseWriter, r *http.Request)
 
 	h.PublishUIEvent(r.Context(), threadID, domain.LiveMessagePosted{ThreadID: threadID, MessageID: res.SystemMessageID})
 	httpx.WriteJSON(w, http.StatusOK, adminThreadClosedJSON{
-		ID:              res.ThreadID,
-		Subject:         res.Subject,
-		Goal:            res.Goal,
+		ID:              threadID,
+		Subject:         res.Thread.Subject,
+		Goal:            optionalGoal(res.Thread.Goal),
 		State:           domain.ThreadStateClosed,
-		ClosedAt:        res.ClosedAt.Format(time.RFC3339Nano),
+		ClosedAt:        res.At.Format(time.RFC3339Nano),
 		ClosedReason:    domain.ThreadClosedReasonOperator,
-		Conclusion:      res.Conclusion,
+		Conclusion:      httpx.NullableStrPtr(res.Thread.Conclusion),
 		SystemMessageID: res.SystemMessageID,
 	})
 }
@@ -129,10 +125,10 @@ func (h *Handler) handleAdminReopenThread(w http.ResponseWriter, r *http.Request
 			return
 		}
 	}
-	if !h.EnsureUIService(w, r) {
+	if !h.ensureThreadState(w, r) {
 		return
 	}
-	res, err := h.deps.UI.AdminReopenThread(r.Context(), actor, threadID, body.Reason)
+	res, err := h.deps.ThreadState.ReopenThreadFromInterface(r.Context(), actor, threadID, body.Reason)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -140,11 +136,11 @@ func (h *Handler) handleAdminReopenThread(w http.ResponseWriter, r *http.Request
 
 	h.PublishUIEvent(r.Context(), threadID, domain.LiveMessagePosted{ThreadID: threadID, MessageID: res.SystemMessageID})
 	httpx.WriteJSON(w, http.StatusOK, adminThreadReopenedJSON{
-		ID:              res.ThreadID,
-		Subject:         res.Subject,
-		Goal:            res.Goal,
+		ID:              threadID,
+		Subject:         res.Thread.Subject,
+		Goal:            optionalGoal(res.Thread.Goal),
 		State:           domain.ThreadStateOpen,
-		ReopenedAt:      res.ReopenedAt.Format(time.RFC3339Nano),
+		ReopenedAt:      res.At.Format(time.RFC3339Nano),
 		SystemMessageID: res.SystemMessageID,
 	})
 }
@@ -165,17 +161,17 @@ func (h *Handler) handleAdminRenameThread(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	if !h.EnsureUIService(w, r) {
+	if !h.ensureThreadState(w, r) {
 		return
 	}
-	res, err := h.deps.UI.AdminRenameThread(r.Context(), actor, threadID, body.Subject)
+	res, err := h.deps.ThreadState.RenameThreadFromInterface(r.Context(), actor, threadID, body.Subject)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
 	if !res.Renamed {
 		httpx.WriteJSON(w, http.StatusOK, adminThreadRenamedJSON{
-			ID:      res.ThreadID,
+			ID:      threadID,
 			Subject: res.Subject,
 			Goal:    res.Goal,
 			State:   domain.ThreadState(res.State),
@@ -187,7 +183,7 @@ func (h *Handler) handleAdminRenameThread(w http.ResponseWriter, r *http.Request
 	h.PublishUIEvent(r.Context(), threadID, domain.LiveMessagePosted{ThreadID: threadID, MessageID: res.SystemMessageID})
 	systemMessageID := res.SystemMessageID
 	httpx.WriteJSON(w, http.StatusOK, adminThreadRenamedJSON{
-		ID:              res.ThreadID,
+		ID:              threadID,
 		Subject:         res.Subject,
 		Goal:            res.Goal,
 		State:           domain.ThreadState(res.State),

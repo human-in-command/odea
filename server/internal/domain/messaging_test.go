@@ -71,30 +71,30 @@ func TestValidateThreadCloseAndReopen(t *testing.T) {
 	archivedThread := Thread{ID: 1, State: ThreadStateArchived}
 
 	// Pending requests without confirm -> 409 PreFlightRequired.
-	if _, err := ValidateThreadClose(openThread, "Done", false, 2); err == nil || err.Code != apiv3.CodePendingRequests {
+	if _, err := ValidateThreadClose(ThreadStateFromAPI, openThread, "Done", false, 2); err == nil || err.Code != apiv3.CodePendingRequests {
 		t.Fatalf("pending without confirm: err = %v, want CodePendingRequests", err)
 	}
 	// Pending requests with confirm -> allowed.
-	if got, err := ValidateThreadClose(openThread, "Done", true, 2); err != nil || got != "Done" {
+	if got, err := ValidateThreadClose(ThreadStateFromAPI, openThread, "Done", true, 2); err != nil || got != "Done" {
 		t.Fatalf("pending with confirm: got (%q, %v)", got, err)
 	}
 	// Already closed.
-	if _, err := ValidateThreadClose(closedThread, "Done", true, 0); err == nil || err.Code != apiv3.CodeAlreadyClosed {
+	if _, err := ValidateThreadClose(ThreadStateFromAPI, closedThread, "Done", true, 0); err == nil || err.Code != apiv3.CodeAlreadyClosed {
 		t.Fatalf("already closed: err = %v, want CodeAlreadyClosed", err)
 	}
 	// Archived cannot close or reopen.
-	if _, err := ValidateThreadClose(archivedThread, "Done", true, 0); err == nil || err.Code != apiv3.CodeThreadArchived {
+	if _, err := ValidateThreadClose(ThreadStateFromAPI, archivedThread, "Done", true, 0); err == nil || err.Code != apiv3.CodeThreadArchived {
 		t.Fatalf("archived close: err = %v, want CodeThreadArchived", err)
 	}
-	if _, err := ValidateThreadReopen(archivedThread, "Again"); err == nil || err.Code != apiv3.CodeThreadArchived {
+	if _, err := ValidateThreadReopen(ThreadStateFromAPI, archivedThread, "Again"); err == nil || err.Code != apiv3.CodeThreadArchived {
 		t.Fatalf("archived reopen: err = %v, want CodeThreadArchived", err)
 	}
 	// Reopen open thread -> CodeAlreadyOpen.
-	if _, err := ValidateThreadReopen(openThread, "Again"); err == nil || err.Code != apiv3.CodeAlreadyOpen {
+	if _, err := ValidateThreadReopen(ThreadStateFromAPI, openThread, "Again"); err == nil || err.Code != apiv3.CodeAlreadyOpen {
 		t.Fatalf("reopen open: err = %v, want CodeAlreadyOpen", err)
 	}
 	// Reopen closed thread -> ok.
-	if got, err := ValidateThreadReopen(closedThread, "  Follow-up  "); err != nil || got != "Follow-up" {
+	if got, err := ValidateThreadReopen(ThreadStateFromAPI, closedThread, "  Follow-up  "); err != nil || got != "Follow-up" {
 		t.Fatalf("reopen closed: got (%q, %v)", got, err)
 	}
 }

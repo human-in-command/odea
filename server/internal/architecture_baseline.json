@@ -58,7 +58,6 @@
     "server/internal/app/session/session_mutations.go": 1,
     "server/internal/app/ui/questions.go": 1,
     "server/internal/app/ui/service.go": 2,
-    "server/internal/app/ui/thread_admin.go": 1,
     "server/internal/app/worker/stuck_detector.go": 2,
     "server/internal/app/worker/sweeper_handoffs.go": 1,
     "server/internal/domain/agent_public_name.go": 1,

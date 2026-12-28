@@ -192,11 +192,7 @@ func (s *Service) lockAuthorizedThreadForGoalAction(txCtx context.Context, actor
 			Participant:          participantsOnly,
 			TeamParticipantsOnly: participantsOnly,
 		}) {
-			return domain.Thread{}, domain.Forbidden(
-				apiv3.CodeThreadNotOperable,
-				fmt.Sprintf("Thread %d is not yours: closing, renaming, setting the goal or reopening is reserved to its owner (personal thread) or to the members of its team (team thread).", loaded.ID),
-				"Ask its owner or a member of its team.",
-			).WithDetail("thread_id", loaded.ID)
+			return domain.Thread{}, threadNotOperable(loaded.ID)
 		}
 	}
 	if loaded.State == domain.ThreadStateArchived {
@@ -239,7 +235,7 @@ func (s *Service) CloseThread(ctx context.Context, actor domain.Actor, in CloseT
 		return domain.ThreadDetail{}, domain.ErrUnauthorized
 	}
 	now := s.clock.Now().UTC()
-	closed, parts, notifyMach, notifyUsers, threadOwnerID, err := s.closeThreadInTx(ctx, actor, in, now)
+	closed, parts, notifyMach, notifyUsers, threadOwnerID, err := s.closeThreadInTx(ctx, domain.ThreadStateFromAPI, actor, in, now)
 	if err != nil {
 		shared.RecordConductGuardrailBlock(ctx, s.conductRepo, s.logger, actor, in.ThreadID, threadOwnerID, "close_thread", now, err)
 		return domain.ThreadDetail{}, err
@@ -296,7 +292,7 @@ func (s *Service) isAbsentCreator(ctx context.Context, actor domain.Actor, th do
 }
 
 // closeThreadInTx closes a thread and records its conclusion in one transaction.
-func (s *Service) closeThreadInTx(ctx context.Context, actor domain.Actor, in CloseThreadInput, now time.Time) (domain.Thread, []domain.ThreadParticipant, []int64, []int64, *int64, error) {
+func (s *Service) closeThreadInTx(ctx context.Context, entry domain.ThreadStateEntry, actor domain.Actor, in CloseThreadInput, now time.Time) (domain.Thread, []domain.ThreadParticipant, []int64, []int64, *int64, error) {
 	var (
 		closed        domain.Thread
 		parts         []domain.ThreadParticipant
@@ -315,7 +311,7 @@ func (s *Service) closeThreadInTx(ctx context.Context, actor domain.Actor, in Cl
 			}
 			return err
 		}
-		th, err := s.loadThreadForClose(txCtx, actor, in.ThreadID)
+		th, err := s.loadThreadForStateChange(txCtx, entry, actor, in.ThreadID, domain.ThreadActionClose)
 		if err != nil {
 			return err
 		}
@@ -324,7 +320,7 @@ func (s *Service) closeThreadInTx(ctx context.Context, actor domain.Actor, in Cl
 		if err != nil {
 			return err
 		}
-		conclusion, ref := domain.ValidateThreadClose(th, in.Conclusion, in.Confirm, pending)
+		conclusion, ref := domain.ValidateThreadClose(entry, th, in.Conclusion, in.Confirm, pending)
 		if ref != nil {
 			return ref
 		}
@@ -345,7 +341,7 @@ func (s *Service) closeThreadInTx(ctx context.Context, actor domain.Actor, in Cl
 			uid := actor.UserID
 			revokedBy = &uid
 		}
-		updated, err = s.recordThreadClose(txCtx, th, updated, ident, actor, revokedBy, conclusion, now)
+		updated, err = s.recordThreadClose(txCtx, entry, th, updated, ident, actor, revokedBy, conclusion, now)
 		if err != nil {
 			return err
 		}
@@ -366,7 +362,7 @@ func (s *Service) closeThreadInTx(ctx context.Context, actor domain.Actor, in Cl
 
 // recordThreadClose revokes grants, cancels invites, stops wakeups and
 // records the close message and decision.
-func (s *Service) recordThreadClose(txCtx context.Context, th domain.Thread, updated domain.Thread, ident resolvedActorIdentity, actor domain.Actor, revokedBy *int64, conclusion string, now time.Time) (domain.Thread, error) {
+func (s *Service) recordThreadClose(txCtx context.Context, entry domain.ThreadStateEntry, th domain.Thread, updated domain.Thread, ident resolvedActorIdentity, actor domain.Actor, revokedBy *int64, conclusion string, now time.Time) (domain.Thread, error) {
 	if err := s.stores.ThreadGrants.RevokeThreadAgentGrants(txCtx, th.ID, revokedBy, now); err != nil {
 		return updated, err
 	}
@@ -383,6 +379,7 @@ func (s *Service) recordThreadClose(txCtx context.Context, th domain.Thread, upd
 	if err != nil {
 		return updated, err
 	}
+	content, decisionText := domain.ThreadCloseLines(entry, conclusion)
 	sysMsg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 		ThreadID:        th.ID,
 		OwnerUserID:     th.OwnerUserID,
@@ -390,7 +387,7 @@ func (s *Service) recordThreadClose(txCtx context.Context, th domain.Thread, upd
 		Kind:            domain.MessageKindSystem,
 		CausedByAgent:   &ident.agentID,
 		CausedBySession: ident.sessionID,
-		Content:         fmt.Sprintf("Thread closed: %s", conclusion),
+		Content:         content,
 		Event:           closedEvent,
 		EventData:       closedData,
 		CreatedAt:       now,
@@ -405,7 +402,7 @@ func (s *Service) recordThreadClose(txCtx context.Context, th domain.Thread, upd
 	if _, err := s.stores.Conduct.CreateDecision(txCtx, domain.Decision{
 		ThreadID:    th.ID,
 		Kind:        "close",
-		Text:        conclusion,
+		Text:        decisionText,
 		SaidByHuman: actor.Kind == domain.ActorOperator,
 		AuthorAgent: &ident.agentID,
 		SessionID:   ident.sessionID,
@@ -465,7 +462,7 @@ func (s *Service) ReopenThread(ctx context.Context, actor domain.Actor, in Reope
 		return domain.ThreadDetail{}, domain.ErrUnauthorized
 	}
 	now := s.clock.Now().UTC()
-	reopened, parts, notifyMach, notifyUsers, err := s.reopenThreadInTx(ctx, actor, in, now)
+	reopened, parts, notifyMach, notifyUsers, err := s.reopenThreadInTx(ctx, domain.ThreadStateFromAPI, actor, in, now)
 	if err != nil {
 		return domain.ThreadDetail{}, err
 	}
@@ -474,7 +471,7 @@ func (s *Service) ReopenThread(ctx context.Context, actor domain.Actor, in Reope
 }
 
 // reopenThreadInTx reopens a thread and records its decision in one transaction.
-func (s *Service) reopenThreadInTx(ctx context.Context, actor domain.Actor, in ReopenThreadInput, now time.Time) (domain.Thread, []domain.ThreadParticipant, []int64, []int64, error) {
+func (s *Service) reopenThreadInTx(ctx context.Context, entry domain.ThreadStateEntry, actor domain.Actor, in ReopenThreadInput, now time.Time) (domain.Thread, []domain.ThreadParticipant, []int64, []int64, error) {
 	var (
 		reopened    domain.Thread
 		parts       []domain.ThreadParticipant
@@ -492,11 +489,11 @@ func (s *Service) reopenThreadInTx(ctx context.Context, actor domain.Actor, in R
 			}
 			return err
 		}
-		th, _, err := s.loadAuthorizedThread(txCtx, actor, in.ThreadID, true)
+		th, err := s.loadThreadForStateChange(txCtx, entry, actor, in.ThreadID, domain.ThreadActionReopen)
 		if err != nil {
 			return err
 		}
-		reason, ref := domain.ValidateThreadReopen(th, in.Reason)
+		reason, ref := domain.ValidateThreadReopen(entry, th, in.Reason)
 		if ref != nil {
 			return ref
 		}
@@ -508,7 +505,7 @@ func (s *Service) reopenThreadInTx(ctx context.Context, actor domain.Actor, in R
 		if err != nil {
 			return err
 		}
-		updated, err = s.postReopenThreadMessage(txCtx, th, updated, ident, actor, reason, now)
+		updated, err = s.postReopenThreadMessage(txCtx, entry, th, updated, ident, actor, reason, now)
 		if err != nil {
 			return err
 		}
@@ -527,11 +524,8 @@ func (s *Service) reopenThreadInTx(ctx context.Context, actor domain.Actor, in R
 	return reopened, parts, notifyMach, notifyUsers, nil
 }
 
-func (s *Service) postReopenThreadMessage(txCtx context.Context, th domain.Thread, updated domain.Thread, ident resolvedActorIdentity, actor domain.Actor, reason string, now time.Time) (domain.Thread, error) {
-	content := "Thread reopened."
-	if reason != "" {
-		content = fmt.Sprintf("Thread reopened: %s", reason)
-	}
+func (s *Service) postReopenThreadMessage(txCtx context.Context, entry domain.ThreadStateEntry, th domain.Thread, updated domain.Thread, ident resolvedActorIdentity, actor domain.Actor, reason string, now time.Time) (domain.Thread, error) {
+	content, decisionText := domain.ThreadReopenLines(entry, reason)
 	reopenedEvent, reopenedData, err := domain.EncodeEventFields(domain.ReopenedEvent{Actor: domain.EventActorOf(actor, ident.handle), Reason: reason})
 	if err != nil {
 		return updated, err
@@ -555,10 +549,6 @@ func (s *Service) postReopenThreadMessage(txCtx context.Context, th domain.Threa
 		return updated, err
 	}
 	updated.LastMessageID = &sysMsg.ID
-	decisionText := reason
-	if decisionText == "" {
-		decisionText = "Thread reopened"
-	}
 	if _, err := s.stores.Conduct.CreateDecision(txCtx, domain.Decision{
 		ThreadID:    th.ID,
 		Kind:        "reopen",

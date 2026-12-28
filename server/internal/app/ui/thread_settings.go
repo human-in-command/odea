@@ -2,14 +2,12 @@ package ui
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"odea/server/internal/domain"
-	uiports "odea/server/internal/ports/ui"
 	"odea/shared/apiv3"
 )
 
@@ -31,12 +29,6 @@ type SetThreadPinMarkResult struct {
 	Kind     string
 	Note     *string
 	Since    time.Time
-}
-
-type SetThreadAccessResult struct {
-	ID      int64
-	Access  string
-	Changed bool
 }
 
 type SetNetworkColorResult struct {
@@ -116,57 +108,6 @@ func (s *Service) UnpinThread(ctx context.Context, actor domain.Actor, threadID 
 	return s.stores.ThreadSettings.UnpinThread(ctx, userID, threadID)
 }
 
-func (s *Service) SetThreadAccess(ctx context.Context, actor domain.Actor, threadID int64, state, scope, currentAccess, rawAccess string) (SetThreadAccessResult, error) {
-	if _, _, err := requireUIActor(actor); err != nil {
-		return SetThreadAccessResult{}, err
-	}
-	acc := strings.TrimSpace(strings.ToLower(rawAccess))
-	if acc != "free" && acc != "invitation" {
-		return SetThreadAccessResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "access must be 'free' or 'invitation'.", "Provide a valid access mode.")
-	}
-	if state == "archived" {
-		return SetThreadAccessResult{}, domain.Conflict(apiv3.CodeThreadArchived, "Archived threads cannot change access.", "Choose an active thread.")
-	}
-	if scope == "team" && acc == "free" {
-		return SetThreadAccessResult{}, domain.Conflict(apiv3.CodeTeamAccess, "A team thread is never open-access: entry is only via an availability or an invitation.", "Leave the thread on 'invitation'.")
-	}
-	if currentAccess == acc {
-		return SetThreadAccessResult{ID: threadID, Access: acc, Changed: false}, nil
-	}
-	if err := s.stores.ThreadSettings.UpdateThreadAccess(ctx, threadID, acc); err != nil {
-		return SetThreadAccessResult{}, err
-	}
-	return SetThreadAccessResult{ID: threadID, Access: acc, Changed: true}, nil
-}
-
-// OpenThreadToTeam opens a team-scoped thread to the entire team.
-// It accepts both authenticated UI operators and authenticated agent sessions.
-func (s *Service) OpenThreadToTeam(ctx context.Context, actor domain.Actor, threadID int64, scope string, confirm bool) error {
-	if !actor.IsAuthenticated() || (actor.Kind != domain.ActorSession && actor.Kind != domain.ActorOperator) {
-		return domain.Unauthorized(
-			apiv3.CodeSessionRequired,
-			"An authenticated agent session or UI operator is required.",
-			"Provide X-Odea-Session alongside X-Odea-Token.",
-		)
-	}
-	if !confirm {
-		return domain.Conflict(apiv3.CodeInvalidField, "Confirmation is required to open this thread to the entire team.", "Resend with {\"confirm\": true}.")
-	}
-	if actor.Kind == domain.ActorSession && actor.AgentID > 0 {
-		isParticipant, err := s.stores.ThreadSettings.IsAgentThreadParticipant(ctx, threadID, actor.AgentID)
-		if err != nil {
-			return err
-		}
-		if !isParticipant {
-			return domain.NotFound(apiv3.CodeNotFound, "Thread was not found.", "Verify the thread ID.")
-		}
-	}
-	if scope != "team" {
-		return domain.Conflict(apiv3.CodeInvalidField, "Only team-scoped threads can be opened to the team.", "Verify thread scope.")
-	}
-	return s.stores.ThreadSettings.OpenThreadToTeam(ctx, threadID)
-}
-
 func validateNetworkColorInput(rawRepo string, slot *int, color *string) (string, *string, error) {
 	repo := strings.TrimSpace(rawRepo)
 	if repo == "" || utf8.RuneCountInString(repo) > 100 {
@@ -232,20 +173,4 @@ func (s *Service) DismissJoinRequest(ctx context.Context, actor domain.Actor, re
 		return domain.NotFound(apiv3.CodeNotFound, "Join request not found.", "Verify request_id.")
 	}
 	return nil
-}
-
-func (s *Service) RejectJoinRequest(ctx context.Context, actor domain.Actor, requestID int64, reason string) (uiports.RejectedJoinRequest, error) {
-	userID, _, err := requireUIActor(actor)
-	if err != nil {
-		return uiports.RejectedJoinRequest{}, err
-	}
-	trimmed := domain.TruncateRunes(strings.TrimSpace(reason), 200)
-	res, err := s.stores.JoinRequestsWrite.RejectJoinRequest(ctx, requestID, userID, trimmed)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return uiports.RejectedJoinRequest{}, domain.NotFound(apiv3.CodeNotFound, "Join request not found.", "Verify request_id.")
-		}
-		return uiports.RejectedJoinRequest{}, err
-	}
-	return res, nil
 }

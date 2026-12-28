@@ -205,7 +205,7 @@ func (s *Service) notifyJoinRequestCreator(
 		}
 	}
 	fromAgent := actor.AgentID
-	if err := s.stores.ThreadEntryRequests.InsertSignalBreadcrumb(ctx, meta.CreatedBy, threadID, line, &fromAgent, now, toSess); err != nil && s.logger != nil {
+	if _, err := s.stores.ThreadEntryRequests.InsertSignalBreadcrumb(ctx, meta.CreatedBy, threadID, line, &fromAgent, now, toSess); err != nil && s.logger != nil {
 		s.logger.Warn("insert join request signal breadcrumb", "thread_id", threadID, "error", err)
 	}
 	return "breadcrumb", warned
@@ -231,39 +231,67 @@ func (s *Service) RejectJoinRequest(ctx context.Context, actor domain.Actor, thr
 	if err != nil {
 		return RejectJoinRequestResult{}, err
 	}
-	var decidedBy *int64
-	if actor.UserID > 0 {
-		uid := actor.UserID
-		decidedBy = &uid
-	}
-	if err := s.stores.ThreadEntryRequests.RejectPendingEntryRequest(ctx, chosen.ID, decidedBy); err != nil {
-		return RejectJoinRequestResult{}, err
-	}
-
-	now := s.clock.Now().UTC()
 	reason := strings.TrimSpace(rawReason)
-	warnedHandle := chosen.AgentName + "@" + chosen.MachineName + "#" + chosen.SessionCode
-	line := fmt.Sprintf("Join request for thread #%d was rejected", threadID)
-	if reason != "" {
-		line += ": " + reason
-	}
-	line = domain.TruncateRunes(line, 200)
-	var fromAgent *int64
-	if actor.AgentID > 0 {
-		aid := actor.AgentID
-		fromAgent = &aid
-	}
-	toSess := chosen.SessionID
-	if err := s.stores.ThreadEntryRequests.InsertSignalBreadcrumb(ctx, chosen.AgentID, threadID, line, fromAgent, now, &toSess); err != nil && s.logger != nil {
-		s.logger.Warn("insert reject-join signal breadcrumb", "thread_id", threadID, "error", err)
+	if _, err := s.rejectEntryRequest(ctx, actor, threadID, messagingports.EntryRequestRow{
+		ID: chosen.ID, AgentID: chosen.AgentID, SessionID: chosen.SessionID,
+	}, reason); err != nil {
+		return RejectJoinRequestResult{}, err
 	}
 
 	return RejectJoinRequestResult{
 		ThreadID:   threadID,
 		RejectedID: chosen.ID,
-		Warned:     warnedHandle,
+		Warned:     chosen.AgentName + "@" + chosen.MachineName + "#" + chosen.SessionCode,
 		Reason:     reason,
 	}, nil
+}
+
+func (s *Service) RejectJoinRequestByID(ctx context.Context, actor domain.Actor, requestID int64, rawReason string) (domain.RejectedEntryRequest, error) {
+	missing := domain.NotFound(apiv3.CodeNotFound, "Join request not found.", "Verify request_id.")
+	req, err := s.stores.ThreadState.GetPendingEntryRequest(ctx, requestID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.RejectedEntryRequest{}, missing
+		}
+		return domain.RejectedEntryRequest{}, err
+	}
+	if _, err := s.LoadVisibleThread(ctx, actor.UserID, req.ThreadID); err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.RejectedEntryRequest{}, missing
+		}
+		return domain.RejectedEntryRequest{}, err
+	}
+	reason := domain.TruncateRunes(strings.TrimSpace(rawReason), domain.JoinRequestReasonMaxLen)
+	breadcrumbID, err := s.rejectEntryRequest(ctx, actor, req.ThreadID, req, reason)
+	if err != nil {
+		return domain.RejectedEntryRequest{}, err
+	}
+	return domain.RejectedEntryRequest{ThreadID: req.ThreadID, SessionID: req.SessionID, MachineID: req.MachineID, BreadcrumbID: breadcrumbID}, nil
+}
+
+func (s *Service) rejectEntryRequest(ctx context.Context, actor domain.Actor, threadID int64, req messagingports.EntryRequestRow, reason string) (int64, error) {
+	var decidedBy, fromAgent *int64
+	if actor.UserID > 0 {
+		uid := actor.UserID
+		decidedBy = &uid
+	}
+	if actor.AgentID > 0 {
+		aid := actor.AgentID
+		fromAgent = &aid
+	}
+	rejected, err := s.stores.ThreadEntryRequests.RejectPendingEntryRequest(ctx, req.ID, decidedBy, domain.NormalizeEntryRequestDecisionNote(reason))
+	if err != nil {
+		return 0, err
+	}
+	if !rejected {
+		return 0, domain.NotFound(apiv3.CodeNotFound, "Join request not found.", "Verify request_id.")
+	}
+	toSession := req.SessionID
+	breadcrumbID, err := s.stores.ThreadEntryRequests.InsertSignalBreadcrumb(ctx, req.AgentID, threadID, domain.EntryRequestRejectedLine(threadID, reason), fromAgent, s.clock.Now().UTC(), &toSession)
+	if err != nil && s.logger != nil {
+		s.logger.Warn("insert reject-join signal breadcrumb", "thread_id", threadID, "error", err)
+	}
+	return breadcrumbID, nil
 }
 
 func matchPendingEntryRequest(pending []messagingports.PendingEntryRequestRow, target string) (messagingports.PendingEntryRequestRow, error) {

@@ -313,22 +313,17 @@ func (h *Handler) handleUISetThreadAccess(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	t, err := h.LoadVisibleThread(r.Context(), actor.UserID, threadID)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+	if !h.ensureThreadState(w, r) {
 		return
 	}
-	if !h.EnsureUIService(w, r) {
-		return
-	}
-	res, err := h.deps.UI.SetThreadAccess(r.Context(), actor, threadID, t.State, t.Scope, t.Access, body.Access)
+	res, err := h.deps.ThreadState.SetThreadAccessFromInterface(r.Context(), actor, threadID, body.Access)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, threadAccessJSON{
-		ID:      res.ID,
-		Access:  domain.ThreadAccess(res.Access),
+		ID:      threadID,
+		Access:  res.Access,
 		Changed: res.Changed,
 	})
 }
@@ -366,15 +361,10 @@ func (h *Handler) openThreadToTeam(w http.ResponseWriter, r *http.Request, actor
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	t, err := h.LoadVisibleThread(r.Context(), actor.UserID, threadID)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+	if !h.ensureThreadState(w, r) {
 		return
 	}
-	if !h.EnsureUIService(w, r) {
-		return
-	}
-	if err := h.deps.UI.OpenThreadToTeam(r.Context(), actor, threadID, t.Scope, body.Confirm); err != nil {
+	if err := h.deps.ThreadState.OpenThreadToTeam(r.Context(), actor, threadID, body.Confirm); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
@@ -450,10 +440,10 @@ func (h *Handler) handleUIRejectJoinRequest(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	}
-	if !h.EnsureUIService(w, r) {
+	if !h.ensureThreadState(w, r) {
 		return
 	}
-	res, err := h.deps.UI.RejectJoinRequest(r.Context(), actor, reqID, body.Reason)
+	res, err := h.deps.ThreadState.RejectJoinRequestByID(r.Context(), actor, reqID, body.Reason)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

@@ -377,7 +377,7 @@ func (r *MessagingRepo) CloseThread(ctx context.Context, threadID int64, closedB
 		    closed_at = $2,
 		    closed_by = $3,
 		    closed_reason = $4,
-		    conclusion = $5,
+		    conclusion = NULLIF($5, ''),
 		    last_activity_at = GREATEST(last_activity_at, $2)
 		WHERE id = $1 AND state = 'open'
 		RETURNING `+threadColumns,
