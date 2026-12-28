@@ -471,7 +471,7 @@ func (g *Operations) decisions(a A, _ *string) (Output, error) {
 		if d.Author != nil && *d.Author != "" {
 			author = *d.Author
 		}
-		l := "#" + strconv.FormatInt(d.ID, 10) + " " + HM(d.CreatedAt) + " " + author
+		l := "#" + strconv.FormatInt(d.ID, 10) + " " + g.hourMinute(d.CreatedAt) + " " + author
 		if d.SaidByHuman {
 			// The human named when the server knows them.
 			who := "the human"
@@ -517,7 +517,7 @@ func (g *Operations) decide(a A, _ *string) (Output, error) {
 
 func (g *Operations) mandate(a A, _ *string) (Output, error) {
 	_, raw, err := sendingMessagingTyped[apiv3.ThreadDetail](g, "POST", "/api/v3/threads/"+a.String("thread")+"/mandate",
-		mandateRequest{HumanSpokeAt: HumanTime(a.String("human")), Line: a.String("line")})
+		mandateRequest{HumanSpokeAt: g.humanTime(a.String("human")), Line: a.String("line")})
 	if err != nil {
 		return Output{}, err
 	}

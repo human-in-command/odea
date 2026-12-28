@@ -13,7 +13,7 @@ func TestReadShowsTheAnsweredFile(t *testing.T) {
 		ReplyToFile: &apiv3.ReplyFile{ID: 12084, Name: "11-scene.png", ContentType: "image/png", Rank: 2, Total: 5},
 	}
 	want := `reply to #7 · image 2/5 "11-scene.png" (#12084)`
-	if got := Message(m); !strings.Contains(got, want) {
+	if got := Message(m, Paris); !strings.Contains(got, want) {
 		t.Fatalf("Message = %q, want %q", got, want)
 	}
 }

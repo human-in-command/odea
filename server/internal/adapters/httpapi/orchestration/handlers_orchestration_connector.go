@@ -73,6 +73,7 @@ func (h *Handler) handleConnectorConfig(w http.ResponseWriter, r *http.Request) 
 		Installations:  insts,
 		PublicationKey: h.deps.PublishedPublicKey(),
 		ServedVersion:  h.deps.ServedVersionForMachine(actor.MachineName),
+		Timezone:       domain.LocationOrUTC(h.deps.Location).String(),
 		Confirmed:      true,
 	})
 }

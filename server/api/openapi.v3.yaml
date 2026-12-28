@@ -23685,6 +23685,8 @@ components:
               - removed
         served_version:
           type: string
+        timezone:
+          type: string
         tool_accounts:
           type:
             - object
@@ -51364,6 +51366,8 @@ components:
           type: boolean
         setup_required:
           type: boolean
+        timezone:
+          type: string
         user:
           anyOf:
             - $ref: '#/components/schemas/UiSessionUser'

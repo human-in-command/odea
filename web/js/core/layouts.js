@@ -4,6 +4,7 @@
 /** @typedef {ReturnType<typeof import('./layout-pure.js').lentAgentLines>[number]} LentAgentLine */
 import { api, clear, errorBox, h } from './core.js';
 import { tp } from '../i18n/i18n-pure.js';
+import { getInstanceTimeZone } from './formats-pure.js';
 import { unfilteredPath } from './context-filter-pure.js';
 import { stopByDefault, liaisonStop, changeBody, directionLabel, withdrawalText,
   toLocalField, expiryLabel, teamAgentOptions, teamHumanOptions, machineLentSummary } from './layout-pure.js';
@@ -45,7 +46,7 @@ function form(availability, fini, annuler) {
   });
   return h('div', { class: 'availability-form confirm' },
     field(tp('disp.field_direction'), direction, `${id}-sens`),
-    field(tp('disp.field_until'), end, `${id}-fin`),
+    field(tp('disp.field_until', { fuseau: getInstanceTimeZone() }), end, `${id}-fin`),
     h('div', { class: 'actions' }, validate,
       h('button', { class: 'btn small', type: 'button', text: tp('common.cancel'), onclick: annuler })),
     msg);

@@ -473,6 +473,7 @@ func (rt *Router) registerOrchestrationRoutes() {
 		Clock:                          rt.deps.Clock,
 		Logger:                         rt.deps.Logger,
 		DBReady:                        rt.deps.DBReady,
+		Location:                       rt.deps.Location,
 		Orchestration:                  rt.deps.Orchestration,
 		Reads:                          rt.reads(),
 		VerifyThreadLaunchAccess:       rt.verifyThreadLaunchAccess,

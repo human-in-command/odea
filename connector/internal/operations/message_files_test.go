@@ -14,7 +14,7 @@ func TestReadNamesMessageFiles(t *testing.T) {
 	if err := json.Unmarshal(raw, &msg); err != nil {
 		t.Fatal(err)
 	}
-	got := Message(msg)
+	got := Message(msg, Paris)
 	lines := strings.Split(got, "\n")
 	if len(lines) != 2 || lines[1] != `File "plan.txt" (#7) — to read it: odea file 230 7` {
 		t.Errorf("%q", got)

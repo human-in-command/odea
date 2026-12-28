@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"odea/connector/internal/local"
 	"odea/shared/apiv3"
@@ -131,7 +132,7 @@ func (g *Operations) docRead(thread, rawTarget string) (Output, error) {
 				WhatToDo: "read the whole document: odea doc " + thread + " " + deckID,
 			}
 		}
-		lines := formatDocBlock(deckID, pos, b)
+		lines := formatDocBlock(deckID, pos, b, g.tzLocation())
 		return Output{Text: attached(lines), Raw: raw}, nil
 	}
 
@@ -149,17 +150,18 @@ func (g *Operations) docRead(thread, rawTarget string) (Output, error) {
 		if p := derefStr(d.ArchivedBy); p != "" {
 			by = " by " + p
 		}
-		lines = append(lines, "archived"+by+" · "+HM(archivedAt)+
+		lines = append(lines, "archived"+by+" · "+g.hourMinute(archivedAt)+
 			" — read-only; to restore: odea doc restore "+thread+" "+deckIDStr)
 	}
-	if globals := remarkLines(d.GlobalRemarks); len(globals) > 0 {
+	loc := g.tzLocation()
+	if globals := remarkLines(d.GlobalRemarks, loc); len(globals) > 0 {
 		lines = append(append(lines, "", "document remarks:"), globals...)
 	}
 	for i := range blocks {
 		b := &blocks[i]
 		pos := blockNumber(b, i)
 		lines = append(lines, "")
-		lines = append(lines, formatDocBlock(deckID, pos, b)...)
+		lines = append(lines, formatDocBlock(deckID, pos, b, loc)...)
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
@@ -202,7 +204,7 @@ func docOriginLines(d *apiv3.DeckResponse, isOriginSet bool) []string {
 	return []string{"shared in: " + strings.Join(shared, ", ")}
 }
 
-func formatDocBlock(deckID, pos string, b *apiv3.BlockResponse) []string {
+func formatDocBlock(deckID, pos string, b *apiv3.BlockResponse, loc *time.Location) []string {
 	label := deckID + "." + pos
 	if b.Type == apiv3.BlockTypeSection {
 		head := "══ " + label + " section · " + derefStr(b.Heading) + " · v" +
@@ -218,16 +220,16 @@ func formatDocBlock(deckID, pos string, b *apiv3.BlockResponse) []string {
 		if b.Attachment != nil {
 			lines = append(lines, readAttachment(b))
 		}
-		return append(lines, blockRemarks(b)...)
+		return append(lines, blockRemarks(b, loc)...)
 	}
 	head := "── " + label + " · v" + strconv.Itoa(b.Version) + blockStatus(derefStr(b.Status), choiceLabels(b)) + " · " +
-		formatWho(b.Owner) + " · " + HM(b.ModifiedAt) + choicesMark(b) + placeMark(b)
+		formatWho(b.Owner) + " · " + HM(b.ModifiedAt, loc) + choicesMark(b) + placeMark(b)
 	if b.Archived {
 		head += " · archived"
 	}
 	head += nRemarks(b)
 	lines := []string{head, blockBody(b)}
-	return append(lines, blockRemarks(b)...)
+	return append(lines, blockRemarks(b, loc)...)
 }
 
 func matchDeckBlock(blocks []apiv3.BlockResponse, blockRef string) (*apiv3.BlockResponse, string) {

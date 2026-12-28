@@ -34,7 +34,7 @@ func (g *Operations) wakeup(a A, _ *string) (Output, error) {
 		// first due time.
 		if a.String("to") == "" || n != 1 {
 			return Output{}, usage("\"each\" goes with the time: --to 09:00, without --in nor --at",
-				"--each lun,jeu --to 09:00 --times 8 (Paris time)")
+				"--each lun,jeu --to 09:00 --times 8 ("+g.tzLocation().String()+" time)")
 		}
 		if a.String("every") != "" {
 			return Output{}, usage("--every and --each exclude each other",
@@ -43,7 +43,7 @@ func (g *Operations) wakeup(a A, _ *string) (Output, error) {
 		body.Every = a.String("each")
 	} else if n != 1 {
 		return Output{}, usage("a first due time is needed, and only one",
-			"--in 30m, --to 14:00 or --at \"09/10 14:00\" (Paris time)")
+			"--in 30m, --to 14:00 or --at \"09/10 14:00\" ("+g.tzLocation().String()+" time)")
 	}
 	repeated := every || a.String("every") != ""
 	if a.String("every") != "" {

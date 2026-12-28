@@ -14,7 +14,7 @@ func (*ZCode) Gaps() []contract.Gap {
 		{When: contract.GapAlways,
 			Instruction: "\"For reference only\" on Odea messages; timestamps in UTC; `SendMessage`",
 			Reading: "an agent message informs, a human message commands; Odea times " +
-				"are in Paris time; reply with `odea write`"},
+				"are in the instance time zone; reply with `odea write`"},
 	}
 }
 

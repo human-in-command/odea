@@ -33,7 +33,7 @@ var stateLabels = map[string]string{
 
 // answerClause: why a session will not answer for now, in one clause. The
 // server decided and said why; this only puts it in words.
-func answerClause(a *apiv3.PulseAnswer) string {
+func answerClause(a *apiv3.PulseAnswer, loc *time.Location) string {
 	if a == nil {
 		return ""
 	}
@@ -42,22 +42,25 @@ func answerClause(a *apiv3.PulseAnswer) string {
 		return "its subscription is suspended by its owner"
 	case "subscription_paused":
 		if until := derefStr(a.Until); until != "" {
-			return "its subscription is out of credit or paused, until " + clockOf(until)
+			return "its subscription is out of credit or paused, until " + clockOf(until, loc)
 		}
 		return "its subscription is out of credit or paused"
 	}
 	return ""
 }
 
-// clockOf: a moment at a glance, HH:MM (Paris time) the same day, the date and
+// clockOf: a moment at a glance, HH:MM in loc the same day, the date and
 // the time otherwise; the value as is when it cannot be read.
-func clockOf(value string) string {
+func clockOf(value string, loc *time.Location) string {
+	if loc == nil {
+		loc = Paris
+	}
 	t, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(value))
 	if err != nil {
 		return value
 	}
-	local := t.In(Paris)
-	now := Now().In(Paris)
+	local := t.In(loc)
+	now := Now().In(loc)
 	if local.Year() == now.Year() && local.YearDay() == now.YearDay() {
 		return local.Format("15:04")
 	}
@@ -177,7 +180,7 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 			if sIdx < len(rawSessions) {
 				rawSess = rawSessions[sIdx]
 			}
-			lines = append(lines, formatPulseSessionLine(ag, se, rawSess))
+			lines = append(lines, formatPulseSessionLine(ag, se, rawSess, g.tzLocation()))
 		}
 	}
 	if without > 0 {
@@ -190,7 +193,7 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 	return Output{Text: t, Raw: raw}, nil
 }
 
-func formatPulseSessionLine(ag *apiv3.PulseAgentItem, se *apiv3.PulseSession, rawSess json.RawMessage) string {
+func formatPulseSessionLine(ag *apiv3.PulseAgentItem, se *apiv3.PulseSession, rawSess json.RawMessage, loc *time.Location) string {
 	t := ag.Handle
 	hasCode := se.Code != ""
 	if hasCode {
@@ -213,7 +216,7 @@ func formatPulseSessionLine(ag *apiv3.PulseAgentItem, se *apiv3.PulseSession, ra
 		rawState = "?"
 	}
 	state := stateLabel(rawState)
-	if c := answerClause(se.Answer); c != "" {
+	if c := answerClause(se.Answer, loc); c != "" {
 		state += " : " + c
 	}
 	bits := []string{t, state}
@@ -440,7 +443,7 @@ func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
 		if e.ID != 0 {
 			idStr = strconv.FormatInt(e.ID, 10)
 		}
-		lines = append(lines, "#"+idStr+" "+HM(e.CreatedAt)+" "+OneLine(e.Line, 300))
+		lines = append(lines, "#"+idStr+" "+g.hourMinute(e.CreatedAt)+" "+OneLine(e.Line, 300))
 	}
 	if tail != "" {
 		lines = append(lines, "(more: odea breadcrumbs --since "+tail+")")

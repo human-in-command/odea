@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"odea/shared/apiv3"
 )
@@ -110,7 +111,7 @@ func (g *Operations) workList(a A, thread string) (Output, error) {
 		archivedAt := derefStr(d.ArchivedAt)
 		pinnedAt := derefStr(d.PinnedAt)
 		line := "#" + strconv.FormatInt(d.ID, 10) + " \"" + OneLine(d.Title, 100) + "\"" + archiveMarkText(archivedAt) + pinMarkText(archivedAt, pinnedAt) + " · " +
-			formatWho(d.Owner) + " · " + nBlocks(d.BlockCount) + " · " + HM(d.ModifiedAt) + audienceMark(audienceFromDeckListItem(d)) + humanStateMark(&d.HumanState)
+			formatWho(d.Owner) + " · " + nBlocks(d.BlockCount) + " · " + g.hourMinute(d.ModifiedAt) + audienceMark(audienceFromDeckListItem(d)) + humanStateMark(&d.HumanState, g.tzLocation())
 		if archivedAt == "" && pinnedAt != "" {
 			pins = append(pins, line)
 		} else {
@@ -146,17 +147,18 @@ func (g *Operations) workRead(a A, thread string) (Output, error) {
 		hs = &d.HumanState
 	}
 	lines := []string{"# " + d.Title + " (deck #" + deckIDStr + pinMarkText(archivedAt, pinnedAt) + " · " +
-		formatWho(d.Owner) + " · " + nBlocks(d.BlockCount) + audienceMark(audienceFromDeck(&d.DeckResponse, rawBytesOf(raw))) + humanStateMark(hs) + ")"}
+		formatWho(d.Owner) + " · " + nBlocks(d.BlockCount) + audienceMark(audienceFromDeck(&d.DeckResponse, rawBytesOf(raw))) + humanStateMark(hs, g.tzLocation()) + ")"}
 	// archived (the human's "I'm done" included), it says so at the top
 	if archivedAt != "" {
 		by := ""
 		if p := derefStr(d.ArchivedBy); p != "" {
 			by = " by " + p
 		}
-		lines = append(lines, "archived"+by+" · "+HM(archivedAt)+
+		lines = append(lines, "archived"+by+" · "+g.hourMinute(archivedAt)+
 			" — read-only; to reopen: odea restore-file "+thread+" deck "+deckIDStr)
 	}
-	if globals := remarkLines(d.GlobalRemarks); len(globals) > 0 {
+	loc := g.tzLocation()
+	if globals := remarkLines(d.GlobalRemarks, loc); len(globals) > 0 {
 		lines = append(append(lines, "", "deck remarks:"), globals...)
 	}
 	blocks := deckBlocks(&d.DeckResponse)
@@ -171,10 +173,10 @@ func (g *Operations) workRead(a A, thread string) (Output, error) {
 			if b.Attachment != nil {
 				lines = append(lines, readAttachment(b))
 			}
-			lines = append(lines, blockRemarks(b)...)
+			lines = append(lines, blockRemarks(b, loc)...)
 			continue
 		}
-		lines = append(append(lines, "", blockHeader(b), blockBody(b)), blockRemarks(b)...)
+		lines = append(append(lines, "", blockHeader(b, loc), blockBody(b)), blockRemarks(b, loc)...)
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
@@ -207,9 +209,9 @@ func secretOk(a A) string {
 
 // blockHeader: "── block #412 · v3 · to review · owner · HH:MM", marked if it
 // is archived, with the number of its remarks (read by odea block read).
-func blockHeader(b *apiv3.BlockResponse) string {
+func blockHeader(b *apiv3.BlockResponse, loc *time.Location) string {
 	t := "── block #" + strconv.FormatInt(b.ID, 10) + " · v" + strconv.Itoa(b.Version) + blockStatus(derefStr(b.Status), choiceLabels(b)) + " · " +
-		formatWho(b.Owner) + " · " + HM(b.ModifiedAt) + choicesMark(b) + placeMark(b)
+		formatWho(b.Owner) + " · " + HM(b.ModifiedAt, loc) + choicesMark(b) + placeMark(b)
 	if b.Archived {
 		t += " · archived"
 	}
@@ -269,8 +271,8 @@ func blockProposals(b *apiv3.BlockResponse, thread string) []string {
 		" (odea proposal read " + thread + " <n>)"}
 }
 
-func blockRemarks(b *apiv3.BlockResponse) []string {
-	return remarkLines(b.Remarks)
+func blockRemarks(b *apiv3.BlockResponse, loc *time.Location) []string {
+	return remarkLines(b.Remarks, loc)
 }
 
 // remarkLines: each remark, "── remark #5 · who · HH:MM" (followed by
@@ -278,13 +280,13 @@ func blockRemarks(b *apiv3.BlockResponse) []string {
 // of a block or those of the document. A remark on the same passage as an
 // earlier one (same anchor: a reply by --reply-to) says so, "· on the same
 // passage as #403".
-func remarkLines(remarks []apiv3.RemarkResponse) []string {
+func remarkLines(remarks []apiv3.RemarkResponse, loc *time.Location) []string {
 	var lines []string
 	firstOne := map[string]string{}
 	for i := range remarks {
 		r := &remarks[i]
 		rID := strconv.FormatInt(r.ID, 10)
-		head := "── remark #" + rID + " · " + formatWho(r.By) + " · " + HM(r.At)
+		head := "── remark #" + rID + " · " + formatWho(r.By) + " · " + HM(r.At, loc)
 		if derefStr(r.ResolvedAt) != "" {
 			head += " (resolved)"
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	orchestrationapp "odea/server/internal/app/orchestration"
@@ -23,9 +24,10 @@ type LaunchActionInput struct {
 
 // Deps groups the dependencies required by the orchestration HTTP handlers.
 type Deps struct {
-	Clock   ports.Clock
-	Logger  *slog.Logger
-	DBReady bool
+	Clock    ports.Clock
+	Logger   *slog.Logger
+	DBReady  bool
+	Location *time.Location
 
 	Orchestration *orchestrationapp.Service
 	Reads         *httpx.ReadModel
