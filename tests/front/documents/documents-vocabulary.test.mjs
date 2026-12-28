@@ -115,6 +115,29 @@ test('For You excerpt: no ** nor ` nor agents line', () => {
   assert.equal(PT.readableExcerpt(null), '');
 });
 
+test('For You excerpt: Markdown tables strip pipes and separators, keep prose |', () => {
+  assert.equal(PT.readableExcerpt('Which one?\n| Option | Impact |\n|---|---|\n| A | fast |'),
+    'Which one? Option · Impact · A · fast');
+  assert.equal(PT.readableExcerpt('| Option | Impact |\n|---|---|\n| A | fast |'),
+    'Option · Impact · A · fast');
+  assert.equal(PT.readableExcerpt('| Left | Center | Right |\n|:---|:---:|---:|\n| a | b | c |'),
+    'Left · Center · Right · a · b · c');
+  assert.equal(PT.readableExcerpt('| Option | | Impact |\n|---|---|---|\n| A | | fast |'),
+    'Option · Impact · A · fast');
+  assert.equal(PT.readableExcerpt('| Option | Impact |\n|---|---|\n| A | fa'),
+    'Option · Impact · A · fa');
+  assert.equal(PT.readableExcerpt('| Option | Impact |\n|---|:--'),
+    'Option · Impact');
+  assert.equal(PT.readableExcerpt('| Option | Impact |\n|-'),
+    'Option · Impact');
+  assert.equal(PT.readableExcerpt('| Expr | Result |\n|---|---|\n| a \\| b | ok |'),
+    'Expr · Result · a | b · ok');
+  assert.equal(PT.readableExcerpt('| Cmd | Desc |\n|---|---|\n| `a | b` | pipe |'),
+    'Cmd · Desc · a | b · pipe');
+  assert.equal(PT.readableExcerpt('Choose A | B or run `grep foo | wc -l`'),
+    'Choose A | B or run grep foo | wc -l');
+});
+
 const bloc = (id, extra = {}) => ({ id, type: 'attachment', archived: false, caption: `légende ${id}`, created_at: 't', author: { name: 'a' },
   attachment: { id: id + 100, name: `f${id}.png`, type: 'image/png', size: 1, deleted: false }, ...extra });
 

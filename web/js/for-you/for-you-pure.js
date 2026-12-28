@@ -124,6 +124,53 @@ export function enrollmentText(e, nowStampMs) {
 }
 
 /**
+ * @param {string} row
+ * @returns {string[]}
+ */
+function splitTableCells(row) {
+  const cells = [];
+  let cur = '';
+  let inCode = false;
+  for (let i = 0; i < row.length; i += 1) {
+    const ch = row[i];
+    if (ch === '`') {
+      inCode = !inCode;
+      cur += ch;
+    } else if (!inCode && ch === '\\' && (row[i + 1] === '|' || row[i + 1] === '\\')) {
+      cur += row[i + 1];
+      i += 1;
+    } else if (!inCode && ch === '|') {
+      const trimmed = cur.trim();
+      if (trimmed) cells.push(trimmed);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  const trimmed = cur.trim();
+  if (trimmed) cells.push(trimmed);
+  return cells;
+}
+
+/**
+ * @param {string} row
+ * @param {string[]} cells
+ * @param {boolean} isLastLine
+ * @returns {boolean}
+ */
+function isTableSeparator(row, cells, isLastLine) {
+  if (!row.includes('|')) return false;
+  if (cells.length === 0) return row.startsWith('|');
+  if (!row.startsWith('|') && cells.length < 2) return false;
+  if (cells.every((c) => /^:?-{2,}:?$/.test(c))) return true;
+  if (isLastLine && row.startsWith('|')) {
+    return cells.slice(0, -1).every((c) => /^:?-{2,}:?$/.test(c))
+      && /^(?::?-{1,}:?|:)$/.test(cells[cells.length - 1]);
+  }
+  return false;
+}
+
+/**
  * Strip Markdown because 200-char excerpts can cut mid-token (e.g. unclosed **).
  * @param {string | null | undefined} text
  */
@@ -131,12 +178,40 @@ export function readableExcerpt(text) {
   const raw = String(text == null ? '' : text);
   const carrier = carrierSummary(raw);
   if (carrier) return carrier;
-  const lines = raw.replace(/\r\n?/g, '\n').replace(/```[^\n]*/g, '').split('\n').map((l) => {
+  const parsed = raw.replace(/\r\n?/g, '\n').replace(/```[^\n]*/g, '').split('\n').map((l) => {
     const chip = /^\s*(?:[-*+]|\d+[.)])\s+/.test(l);
     const x = l.replace(/^\s*#{1,6}\s+/, '').replace(/^\s*>\s?/, '').replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').trim();
-    return x ? { x, bullet: chip } : null;
-  }).filter((l) => l !== null);
-  const s0 = lines.map((l, i) => (i && l.bullet ? `· ${l.x}` : l.x)).join(' ');
+    return { x, bullet: chip };
+  });
+  /** @type {{x: string, bullet: boolean, table: boolean}[]} */
+  const lines = [];
+  let inTable = false;
+  for (let i = 0; i < parsed.length; i += 1) {
+    const { x, bullet } = parsed[i];
+    if (!x) {
+      inTable = false;
+      continue;
+    }
+    let nextX = '';
+    for (let j = i + 1; j < parsed.length; j += 1) {
+      if (parsed[j].x) { nextX = parsed[j].x; break; }
+    }
+    const isLast = !nextX;
+    const nextIsSep = !!nextX && isTableSeparator(nextX, splitTableCells(nextX), false);
+    if (!bullet && (x.startsWith('|') || (x.includes('|') && (inTable || nextIsSep)))) {
+      const cells = splitTableCells(x);
+      if (isTableSeparator(x, cells, isLast)) {
+        inTable = true;
+        continue;
+      }
+      inTable = true;
+      if (cells.length) lines.push({ x: cells.join(' · '), bullet: false, table: true });
+      continue;
+    }
+    inTable = false;
+    lines.push({ x, bullet, table: false });
+  }
+  const s0 = lines.map((l, i) => (i && (l.bullet || (l.table && lines[i - 1].table)) ? `· ${l.x}` : l.x)).join(' ');
   const s = s0.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/`([^`]*)`/g, '$1')
     .replace(/(\*\*|__)(\S(?:.*?\S)?)\1/g, '$2')
