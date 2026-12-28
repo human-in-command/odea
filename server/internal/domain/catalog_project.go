@@ -113,6 +113,7 @@ func projectTool(tool ToolSpec) apiv3.CatalogTool {
 		Icon:                      tool.Icon,
 		Engine:                    tool.Engine,
 		NativeProvider:            tool.NativeProvider,
+		Account:                   tool.Account,
 		Aliases:                   slices.Clone(tool.Aliases),
 		MultiProvider:             tool.MultiProvider,
 		AutoOrder:                 tool.AutoOrder,

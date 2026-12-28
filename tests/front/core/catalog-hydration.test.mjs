@@ -231,7 +231,28 @@ test('hydrating the shipped tools catalog leaves fallback sheets unchanged', () 
     assert.equal(TOOLS[id].provider, before[id].provider, `${id} provider`);
     assert.equal(TOOLS[id].connectable, before[id].connectable, `${id} connectable`);
     assert.equal(TOOLS[id].name, before[id].name, `${id} name`);
+    assert.equal(TOOLS[id].account, before[id].account, `${id} account`);
+    assert.equal(TOOLS[id].free_name, before[id].free_name, `${id} free_name`);
   }
+  assert.equal(TOOLS.opencode.account, 'openrouter');
+  assert.equal(TOOLS.application.free_name, true);
+});
+
+test('hydrateCatalog reads the account declared by the server', () => {
+  hydrateCatalog({
+    version: 'v-declared',
+    tools: {
+      opencode: { display_name: 'OpenCode', account: 'acme', connectable: true },
+      application: { display_name: 'application', connectable: false },
+      fresh: { display_name: 'Fresh', account: 'acme', connectable: true },
+    },
+  });
+  assert.equal(TOOLS.opencode.account, 'acme', 'declared account wins over the fallback');
+  assert.equal(TOOLS.fresh.account, 'acme');
+  assert.equal(TOOLS.application.free_name, true, 'the sheet keeps free_name: no catalog declares it');
+  resetCatalog();
+  hydrateCatalog({ version: 'v-silent', tools: { opencode: { display_name: 'OpenCode', connectable: true } } });
+  assert.equal(TOOLS.opencode.account, 'openrouter', 'no declared account keeps the fallback');
 });
 
 test('hydrateCatalog keeps the declared prompt cache, and none for a tool without data', () => {

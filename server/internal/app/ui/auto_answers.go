@@ -64,7 +64,7 @@ func (s *Service) SetAutoAnswerThreshold(ctx context.Context, actor domain.Actor
 		return err
 	}
 	if !threshold.Valid() {
-		return domain.InvalidInput(apiv3.CodeInvalidField, "Unknown threshold.", "Use never, from_95, from_90 or from_80.")
+		return domain.InvalidInput(apiv3.CodeInvalidField, "Unknown threshold.", "Use "+domain.AutoAnswerThresholdChoices()+".")
 	}
 	return s.stores.AutoAnswerSettings.SetAutoAnswerThreshold(ctx, actor.UserID, threshold, s.clock.Now().UTC())
 }

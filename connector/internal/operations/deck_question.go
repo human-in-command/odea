@@ -9,9 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// deckQuestionMax is the longest question a document takes, in characters.
-const deckQuestionMax = 120
-
 // questionArg reads --question: one line, nil when the call does not give one.
 func questionArg(a A) (*string, error) {
 	if a.Any("question") == nil {
@@ -22,8 +19,8 @@ func questionArg(a A) (*string, error) {
 		return nil, usage("--question takes one line of text",
 			"odea doc edit <thread> <n> --question \"Which option do you choose?\"")
 	}
-	if utf8.RuneCountInString(q) > deckQuestionMax {
-		return nil, usage(fmt.Sprintf("--question: %d characters at most (got %d)", deckQuestionMax, utf8.RuneCountInString(q)),
+	if utf8.RuneCountInString(q) > apiv3.DeckQuestionMaxLen {
+		return nil, usage(fmt.Sprintf("--question: %d characters at most (got %d)", apiv3.DeckQuestionMaxLen, utf8.RuneCountInString(q)),
 			"shorten the question to one line")
 	}
 	return &q, nil
@@ -131,7 +128,7 @@ func questionLine(d *apiv3.DeckResponse) string {
 	if d.Question == nil || strings.TrimSpace(*d.Question) == "" {
 		return ""
 	}
-	return "Question (kept, not shown to the human): \"" + OneLine(*d.Question, deckQuestionMax) + "\""
+	return "Question (kept, not shown to the human): \"" + OneLine(*d.Question, apiv3.DeckQuestionMaxLen) + "\""
 }
 
 // choiceListFor: the choices of a panel as --choices takes them, the recommended one marked.

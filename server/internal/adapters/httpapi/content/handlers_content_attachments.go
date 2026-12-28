@@ -3,6 +3,7 @@ package content
 import (
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -73,7 +74,7 @@ func extractMultipartAttachment(w http.ResponseWriter, r *http.Request) (content
 			return contentapp.UploadAttachmentInput{}, domain.NewRefusal(
 				http.StatusRequestEntityTooLarge,
 				apiv3.CodeAttachmentTooLarge,
-				"Attachment exceeds the 100 MiB size limit.",
+				fmt.Sprintf("Attachment exceeds the %d MiB size limit.", apiv3.AttachmentMaxBytes>>20),
 				"Upload a smaller file.",
 			)
 		}
@@ -202,7 +203,7 @@ func (m *maxBytesUploadReader) Read(p []byte) (int, error) {
 		return n, domain.NewRefusal(
 			http.StatusRequestEntityTooLarge,
 			apiv3.CodeAttachmentTooLarge,
-			"Attachment exceeds the 100 MiB size limit.",
+			fmt.Sprintf("Attachment exceeds the %d MiB size limit.", apiv3.AttachmentMaxBytes>>20),
 			"Upload a smaller file.",
 		)
 	}

@@ -65,7 +65,7 @@ func (g *Operations) workOpen(a A, thread string) (Output, error) {
 			return Output{}, &OperationError{"DepotIndisponible"}
 		}
 		for _, path := range files {
-			bytesList, err := ReadFile(path, MaxAttachment)
+			bytesList, err := ReadFile(path, apiv3.AttachmentMaxBytes)
 			if err != nil {
 				return Output{}, err
 			}

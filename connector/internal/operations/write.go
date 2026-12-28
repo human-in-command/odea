@@ -48,7 +48,7 @@ func (g *Operations) write(a A, text *string) (Output, error) {
 		}
 		pending := make([]pendingFile, 0, len(files))
 		for _, path := range files {
-			data, err := ReadFile(path, MaxAttachment)
+			data, err := ReadFile(path, apiv3.AttachmentMaxBytes)
 			if err != nil {
 				return Output{}, err
 			}

@@ -13,13 +13,14 @@
  */
 
 import { tp } from '../i18n/i18n-pure.js';
+import { LIMITS } from '../core/limits-pure.ts';
 
-// Server bounds mirror server/internal/domain/warm_hibernate.go.
+// The server's bounds, read from the generated limits module.
 export const WARM_HIBERNATE_BOUNDS = Object.freeze({
-  idleMinutes: Object.freeze({ min: 10, max: 240, default: 45 }),
-  contextMin: Object.freeze({ min: 10000, max: 500000, default: 50000 }),
-  fallbackRequests: Object.freeze({ min: 1, max: 10000, default: 15 }),
-  fallbackTokens: Object.freeze({ min: 1000, max: 100000000, default: 150000 }),
+  idleMinutes: Object.freeze({ min: LIMITS.warmHibernateMinIdleMinutes, max: LIMITS.warmHibernateMaxIdleMinutes, default: LIMITS.warmHibernateDefaultIdleMinutes }),
+  contextMin: Object.freeze({ min: LIMITS.warmHibernateMinContextMin, max: LIMITS.warmHibernateMaxContextMin, default: LIMITS.warmHibernateDefaultContextMin }),
+  fallbackRequests: Object.freeze({ min: LIMITS.warmHibernateMinFallbackRequests, max: LIMITS.warmHibernateMaxFallbackRequests, default: LIMITS.warmHibernateDefaultFallbackRequests }),
+  fallbackTokens: Object.freeze({ min: LIMITS.warmHibernateMinFallbackTokens, max: LIMITS.warmHibernateMaxFallbackTokens, default: LIMITS.warmHibernateDefaultFallbackTokens }),
 });
 
 // Hide hibernated badge when will_not_answer: subscription status takes precedence (#895).

@@ -136,7 +136,7 @@ export function hydrateCatalog(catalog) {
       const displayName = typeof spec.display_name === 'string' ? spec.display_name.trim() : '';
       const icon = typeof spec.icon === 'string' ? spec.icon.trim() : '';
       const provider = typeof spec.native_provider === 'string' ? spec.native_provider.trim() : '';
-      const engine = typeof spec.engine === 'string' ? spec.engine.trim() : '';
+      const account = typeof spec.account === 'string' ? spec.account.trim() : '';
       /** @type {ToolSheet} */
       const entry = {
         name: displayName || prev.name || id,
@@ -144,8 +144,8 @@ export function hydrateCatalog(catalog) {
       };
       if (family || prev.family) entry.family = family || prev.family;
       if (icon || prev.icon) entry.icon = icon || prev.icon;
-      if (prev.account !== undefined) entry.account = prev.account;
-      else if (spec.multi_provider && engine) entry.account = engine;
+      if (account) entry.account = account;
+      else if (prev.account !== undefined) entry.account = prev.account;
       if (provider || prev.provider) entry.provider = provider || prev.provider;
       if (prev.free_name) entry.free_name = true;
       if (typeof spec.auto_read === 'boolean' ? spec.auto_read : Boolean(prev.auto_read)) {

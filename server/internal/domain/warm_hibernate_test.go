@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"odea/shared/apiv3"
 	"testing"
 	"time"
 )
@@ -10,17 +11,17 @@ func TestDefaultWarmHibernateSettings(t *testing.T) {
 	if s.Enabled {
 		t.Fatal("WarmHibernate must be disabled by default")
 	}
-	if s.EffectiveIdleMinutes() != WarmHibernateDefaultIdleMinutes {
-		t.Fatalf("default idle minutes = %d, want %d", s.EffectiveIdleMinutes(), WarmHibernateDefaultIdleMinutes)
+	if s.EffectiveIdleMinutes() != apiv3.WarmHibernateDefaultIdleMinutes {
+		t.Fatalf("default idle minutes = %d, want %d", s.EffectiveIdleMinutes(), apiv3.WarmHibernateDefaultIdleMinutes)
 	}
-	if s.EffectiveContextMin() != WarmHibernateDefaultContextMin {
-		t.Fatalf("default context min = %d, want %d", s.EffectiveContextMin(), WarmHibernateDefaultContextMin)
+	if s.EffectiveContextMin() != apiv3.WarmHibernateDefaultContextMin {
+		t.Fatalf("default context min = %d, want %d", s.EffectiveContextMin(), apiv3.WarmHibernateDefaultContextMin)
 	}
-	if s.EffectiveFallbackRequests() != WarmHibernateDefaultFallbackRequests {
-		t.Fatalf("default fallback requests = %d, want %d", s.EffectiveFallbackRequests(), WarmHibernateDefaultFallbackRequests)
+	if s.EffectiveFallbackRequests() != apiv3.WarmHibernateDefaultFallbackRequests {
+		t.Fatalf("default fallback requests = %d, want %d", s.EffectiveFallbackRequests(), apiv3.WarmHibernateDefaultFallbackRequests)
 	}
-	if s.EffectiveFallbackTokens() != WarmHibernateDefaultFallbackTokens {
-		t.Fatalf("default fallback tokens = %d, want %d", s.EffectiveFallbackTokens(), WarmHibernateDefaultFallbackTokens)
+	if s.EffectiveFallbackTokens() != apiv3.WarmHibernateDefaultFallbackTokens {
+		t.Fatalf("default fallback tokens = %d, want %d", s.EffectiveFallbackTokens(), apiv3.WarmHibernateDefaultFallbackTokens)
 	}
 }
 

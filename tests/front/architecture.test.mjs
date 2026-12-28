@@ -6,6 +6,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { CLOSED_LISTS } from '../../web/js/core/limits-pure.ts';
+
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(TEST_DIR, '..', '..');
 const WEB_DIR = path.join(REPO_ROOT, 'web');
@@ -1437,7 +1439,7 @@ const SERVER_COPY_CEILINGS = {
   'web/js/decks/decks-anchors-pure.js': 1,
   'web/js/decks/decks-merge-pure.js': 1,
   'web/js/events/events-pure.js': 1,
-  'web/js/sessions/warm-hibernate-pure.js': 1,
+  'web/js/sessions/warm-hibernate-pure.js': 0,
   'web/js/usage/usage-explore-pure.ts': 1,
   'web/js/wakeups/wakeups-pure.ts': 1,
 };
@@ -1582,6 +1584,49 @@ test('guardrail 19: a screen never decides on a sentence written in natural lang
       'compare a closed code (or a flag the server sets) instead of the text; the text is only displayed',
       'AGENT_GUIDES/screens.md',
     ),
+  );
+});
+
+const SCREEN_LIMITS_MODULE = 'web/js/core/limits-pure.ts';
+const SCREEN_LIMIT_LITERAL = /\b(MESSAGE_MAX|SIZE_MAX|TIMES_MAX)\s*=\s*[\d_\s*+<-]+;/;
+const SCREEN_BOUNDS_PAIR = /\b(idleMinutes|contextMin|fallbackRequests|fallbackTokens)\s*:\s*\{\s*min:\s*\d/;
+const SCREEN_ARRAY_LITERAL = /\[([^[\]]*)\]/g;
+
+function screenLimitCopies(file, src) {
+  const out = [];
+  if (SCREEN_LIMIT_LITERAL.test(src)) out.push(`${file}: a literal written under a shared limit's name`);
+  if (SCREEN_BOUNDS_PAIR.test(src)) out.push(`${file}: a literal min/max pair of the warm-standby bounds`);
+  const members = Object.values(CLOSED_LISTS).flat();
+  for (const [, list] of src.matchAll(SCREEN_ARRAY_LITERAL)) {
+    const hit = members.filter((m) => list.includes(`'${m}'`) || list.includes(`"${m}"`));
+    if (hit.length >= 2) out.push(`${file}: an array of closed-list values (${hit.join(', ')})`);
+  }
+  return out;
+}
+
+test('guardrail 20: a screen module never writes a copy of a shared limit; it reads web/js/core/limits-pure.ts', () => {
+  const copies = readScreenSources()
+    .filter(({ rel }) => rel !== SCREEN_LIMITS_MODULE)
+    .flatMap(({ rel, src }) => screenLimitCopies(rel, src));
+  assert.deepEqual(
+    copies,
+    [],
+    formatArchFailure(
+      copies.join('; '),
+      'a screen holds no copy of a shared limit: its value comes from the generated limits module',
+      'read LIMITS or CLOSED_LISTS from web/js/core/limits-pure.ts instead of writing the value again',
+      'AGENT_GUIDES/screens.md',
+    ),
+  );
+});
+
+test('unit: guardrail 20 flags a planted copy of a shared limit and ignores a reference', () => {
+  assert.equal(screenLimitCopies('a.js', 'export const MESSAGE_MAX = 32000;\n').length, 1);
+  assert.equal(screenLimitCopies('b.js', 'const B = { idleMinutes: { min: 10, max: 240, default: 45 } };\n').length, 1);
+  assert.equal(screenLimitCopies('c.ts', "const L = ['never', 'from_95', 'from_90'];\n").length, 1);
+  assert.deepEqual(
+    screenLimitCopies('d.ts', "const M = { min: 1, max: 4 };\nexport const MESSAGE_MAX = LIMITS.messageMaxLen;\nif (t === 'never') return 1;\n"),
+    [],
   );
 });
 

@@ -69,12 +69,12 @@ func AgentHandle(name, machine, agentType string) string {
 func ValidateWakeupBody(raw string) (string, *Refusal) {
 	body := strings.TrimSpace(raw)
 	n := utf8.RuneCountInString(body)
-	if n < 1 || n > MaxWakeupBodyLen {
+	if n < 1 || n > apiv3.WakeupBodyMaxLen {
 		return "", InvalidInput(
 			apiv3.CodeInvalidField,
-			fmt.Sprintf("Wakeup body must be between 1 and %d characters.", MaxWakeupBodyLen),
+			fmt.Sprintf("Wakeup body must be between 1 and %d characters.", apiv3.WakeupBodyMaxLen),
 			"Provide a non-empty reminder body.",
-			apiv3.FieldProblem{Name: "body", Problem: fmt.Sprintf("must be between 1 and %d characters", MaxWakeupBodyLen)},
+			apiv3.FieldProblem{Name: "body", Problem: fmt.Sprintf("must be between 1 and %d characters", apiv3.WakeupBodyMaxLen)},
 		)
 	}
 	return body, nil
@@ -305,12 +305,12 @@ func wakeupEndsAndCount(spec WakeupScheduleSpec, untilStr string, firstFire time
 }
 
 func wakeupEndsByTimes(timesVal int, firstFire time.Time, intervalSec *int, allowedDays map[int]bool, loc *time.Location, recurring bool) (time.Time, int, *Refusal) {
-	if timesVal < 1 || timesVal > maxWakeupTimes {
+	if timesVal < 1 || timesVal > apiv3.WakeupTimesMax {
 		return time.Time{}, 0, InvalidInput(
 			apiv3.CodeInvalidField,
-			fmt.Sprintf("Occurrence count 'times' must be between 1 and %d.", maxWakeupTimes),
+			fmt.Sprintf("Occurrence count 'times' must be between 1 and %d.", apiv3.WakeupTimesMax),
 			"Provide a valid positive integer for 'times'.",
-			apiv3.FieldProblem{Name: "times", Problem: fmt.Sprintf("must be between 1 and %d", maxWakeupTimes)},
+			apiv3.FieldProblem{Name: "times", Problem: fmt.Sprintf("must be between 1 and %d", apiv3.WakeupTimesMax)},
 		)
 	}
 	if !recurring && timesVal > 1 {
@@ -363,7 +363,7 @@ func wakeupEndsByUntil(untilStr string, firstFire time.Time, intervalSec *int, a
 	} else if len(allowedDays) > 0 {
 		cur := firstFire.In(loc)
 		c := 0
-		for !cur.UTC().After(endsAt) && c < maxWakeupTimes {
+		for !cur.UTC().After(endsAt) && c < apiv3.WakeupTimesMax {
 			if allowedDays[isoWeekday(cur.Weekday())] {
 				c++
 			}

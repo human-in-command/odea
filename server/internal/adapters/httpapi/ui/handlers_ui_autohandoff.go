@@ -17,8 +17,8 @@ func (h *Handler) BuildAutoHandoffPayload(ctx context.Context, userID int64) (*h
 	onUnavailable := false
 	wakeupsPaused := domain.DefaultWakeupsPaused
 	warmHibernateEnabled := domain.WarmHibernateDefaultEnabled
-	warmHibernateIdleMinutes := domain.WarmHibernateDefaultIdleMinutes
-	warmHibernateContextMin := domain.WarmHibernateDefaultContextMin
+	warmHibernateIdleMinutes := apiv3.WarmHibernateDefaultIdleMinutes
+	warmHibernateContextMin := apiv3.WarmHibernateDefaultContextMin
 	var warmHibernateFallbackRequests *int
 	var warmHibernateFallbackTokens *int64
 	var todayCount int64

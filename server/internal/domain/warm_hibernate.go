@@ -10,21 +10,9 @@ import (
 
 // Warm hibernation defaults and validation bounds.
 const (
-	WarmHibernateDefaultEnabled          = false
-	WarmHibernateDefaultIdleMinutes      = 45
-	WarmHibernateMinIdleMinutes          = 10
-	WarmHibernateMaxIdleMinutes          = 240
-	WarmHibernateDefaultContextMin       = 50000
-	WarmHibernateMinContextMin           = 10000
-	WarmHibernateMaxContextMin           = 500000
-	WarmHibernateDefaultFallbackRequests = 15
-	WarmHibernateMinFallbackRequests     = 1
-	WarmHibernateMaxFallbackRequests     = 10000
-	WarmHibernateDefaultFallbackTokens   = int64(150000)
-	WarmHibernateMinFallbackTokens       = int64(1000)
-	WarmHibernateMaxFallbackTokens       = int64(100000000)
-	WarmHibernateMaxAbandons             = 2
-	WarmHibernateAbandonCooldown         = time.Hour
+	WarmHibernateDefaultEnabled  = false
+	WarmHibernateMaxAbandons     = 2
+	WarmHibernateAbandonCooldown = time.Hour
 )
 
 // WarmHibernateSettings holds the per-owner configuration for warm hibernation
@@ -40,21 +28,21 @@ type WarmHibernateSettings struct {
 func DefaultWarmHibernateSettings() WarmHibernateSettings {
 	return WarmHibernateSettings{
 		Enabled:     WarmHibernateDefaultEnabled,
-		IdleMinutes: WarmHibernateDefaultIdleMinutes,
-		ContextMin:  WarmHibernateDefaultContextMin,
+		IdleMinutes: apiv3.WarmHibernateDefaultIdleMinutes,
+		ContextMin:  apiv3.WarmHibernateDefaultContextMin,
 	}
 }
 
 func (s WarmHibernateSettings) EffectiveIdleMinutes() int {
 	if s.IdleMinutes <= 0 {
-		return WarmHibernateDefaultIdleMinutes
+		return apiv3.WarmHibernateDefaultIdleMinutes
 	}
 	return s.IdleMinutes
 }
 
 func (s WarmHibernateSettings) EffectiveContextMin() int {
 	if s.ContextMin <= 0 {
-		return WarmHibernateDefaultContextMin
+		return apiv3.WarmHibernateDefaultContextMin
 	}
 	return s.ContextMin
 }
@@ -65,7 +53,7 @@ func (s WarmHibernateSettings) EffectiveFallbackRequests() int {
 	if s.FallbackRequests != nil && *s.FallbackRequests > 0 {
 		return *s.FallbackRequests
 	}
-	return WarmHibernateDefaultFallbackRequests
+	return apiv3.WarmHibernateDefaultFallbackRequests
 }
 
 // EffectiveFallbackTokens returns the configured fallback cumulative token
@@ -74,42 +62,42 @@ func (s WarmHibernateSettings) EffectiveFallbackTokens() int64 {
 	if s.FallbackTokens != nil && *s.FallbackTokens > 0 {
 		return *s.FallbackTokens
 	}
-	return WarmHibernateDefaultFallbackTokens
+	return apiv3.WarmHibernateDefaultFallbackTokens
 }
 
 // ValidateWarmHibernateSettingsUpdate validates optional operator setting
 // overrides for warm hibernation, returning a structured 422 error on the first
 // out-of-range value.
 func ValidateWarmHibernateSettingsUpdate(idleMinutes, contextMin, fallbackRequests *int, fallbackTokens *int64) error {
-	if idleMinutes != nil && (*idleMinutes < WarmHibernateMinIdleMinutes || *idleMinutes > WarmHibernateMaxIdleMinutes) {
+	if idleMinutes != nil && (*idleMinutes < apiv3.WarmHibernateMinIdleMinutes || *idleMinutes > apiv3.WarmHibernateMaxIdleMinutes) {
 		return InvalidInput(
 			apiv3.CodeInvalidField,
-			fmt.Sprintf("warm_hibernate_idle_minutes must be between %d and %d.", WarmHibernateMinIdleMinutes, WarmHibernateMaxIdleMinutes),
-			fmt.Sprintf("Choose an idle delay between %d and %d minutes.", WarmHibernateMinIdleMinutes, WarmHibernateMaxIdleMinutes),
+			fmt.Sprintf("warm_hibernate_idle_minutes must be between %d and %d.", apiv3.WarmHibernateMinIdleMinutes, apiv3.WarmHibernateMaxIdleMinutes),
+			fmt.Sprintf("Choose an idle delay between %d and %d minutes.", apiv3.WarmHibernateMinIdleMinutes, apiv3.WarmHibernateMaxIdleMinutes),
 			apiv3.FieldProblem{Name: "warm_hibernate_idle_minutes", Problem: "out of range"},
 		)
 	}
-	if contextMin != nil && (*contextMin < WarmHibernateMinContextMin || *contextMin > WarmHibernateMaxContextMin) {
+	if contextMin != nil && (*contextMin < apiv3.WarmHibernateMinContextMin || *contextMin > apiv3.WarmHibernateMaxContextMin) {
 		return InvalidInput(
 			apiv3.CodeInvalidField,
-			fmt.Sprintf("warm_hibernate_context_min must be between %d and %d.", WarmHibernateMinContextMin, WarmHibernateMaxContextMin),
-			fmt.Sprintf("Choose a context floor between %d and %d tokens.", WarmHibernateMinContextMin, WarmHibernateMaxContextMin),
+			fmt.Sprintf("warm_hibernate_context_min must be between %d and %d.", apiv3.WarmHibernateMinContextMin, apiv3.WarmHibernateMaxContextMin),
+			fmt.Sprintf("Choose a context floor between %d and %d tokens.", apiv3.WarmHibernateMinContextMin, apiv3.WarmHibernateMaxContextMin),
 			apiv3.FieldProblem{Name: "warm_hibernate_context_min", Problem: "out of range"},
 		)
 	}
-	if fallbackRequests != nil && (*fallbackRequests < WarmHibernateMinFallbackRequests || *fallbackRequests > WarmHibernateMaxFallbackRequests) {
+	if fallbackRequests != nil && (*fallbackRequests < apiv3.WarmHibernateMinFallbackRequests || *fallbackRequests > apiv3.WarmHibernateMaxFallbackRequests) {
 		return InvalidInput(
 			apiv3.CodeInvalidField,
-			fmt.Sprintf("warm_hibernate_fallback_requests must be between %d and %d.", WarmHibernateMinFallbackRequests, WarmHibernateMaxFallbackRequests),
-			fmt.Sprintf("Choose a fallback request count between %d and %d.", WarmHibernateMinFallbackRequests, WarmHibernateMaxFallbackRequests),
+			fmt.Sprintf("warm_hibernate_fallback_requests must be between %d and %d.", apiv3.WarmHibernateMinFallbackRequests, apiv3.WarmHibernateMaxFallbackRequests),
+			fmt.Sprintf("Choose a fallback request count between %d and %d.", apiv3.WarmHibernateMinFallbackRequests, apiv3.WarmHibernateMaxFallbackRequests),
 			apiv3.FieldProblem{Name: "warm_hibernate_fallback_requests", Problem: "out of range"},
 		)
 	}
-	if fallbackTokens != nil && (*fallbackTokens < WarmHibernateMinFallbackTokens || *fallbackTokens > WarmHibernateMaxFallbackTokens) {
+	if fallbackTokens != nil && (*fallbackTokens < apiv3.WarmHibernateMinFallbackTokens || *fallbackTokens > apiv3.WarmHibernateMaxFallbackTokens) {
 		return InvalidInput(
 			apiv3.CodeInvalidField,
-			fmt.Sprintf("warm_hibernate_fallback_tokens must be between %d and %d.", WarmHibernateMinFallbackTokens, WarmHibernateMaxFallbackTokens),
-			fmt.Sprintf("Choose a fallback token floor between %d and %d.", WarmHibernateMinFallbackTokens, WarmHibernateMaxFallbackTokens),
+			fmt.Sprintf("warm_hibernate_fallback_tokens must be between %d and %d.", apiv3.WarmHibernateMinFallbackTokens, apiv3.WarmHibernateMaxFallbackTokens),
+			fmt.Sprintf("Choose a fallback token floor between %d and %d.", apiv3.WarmHibernateMinFallbackTokens, apiv3.WarmHibernateMaxFallbackTokens),
 			apiv3.FieldProblem{Name: "warm_hibernate_fallback_tokens", Problem: "out of range"},
 		)
 	}

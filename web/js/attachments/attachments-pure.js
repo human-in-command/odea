@@ -2,6 +2,7 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { formatSize, parisParts } from '../core/formats-pure.js';
+import { LIMITS } from '../core/limits-pure.ts';
 import { GENERIC, TYPES } from './attachments-types-pure.js';
 
 /** @typedef {import('./attachments-types-pure.js').Attachment} Attachment */
@@ -31,7 +32,7 @@ const OFFICE_ADVERTISED = /^application\/vnd\.(openxmlformats-officedocument\.|o
 function advertisedArchive(type) { return ZIP_ADVERTISED.has(type) || OFFICE_ADVERTISED.test(type); }
 export const ACCEPT = '';
 // Server attachment max size (100 MB).
-export const SIZE_MAX = 100 * 1024 * 1024;
+export const SIZE_MAX = LIMITS.attachmentMaxBytes;
 /** @type {Record<string, string | undefined>} */
 const SHORT_KEY = {
   'application/zip': 'pieces.type_zip',

@@ -294,11 +294,8 @@ func (p GatewayProposal) NormalizedAction() string {
 	}
 }
 
-// In characters.
-const DeckQuestionMaxLen = 120
-
 // ValidateDeckQuestion checks the question of a deck: one line of 1 to
-// DeckQuestionMaxLen characters. nil or blank means no question.
+// apiv3.DeckQuestionMaxLen characters. nil or blank means no question.
 func ValidateDeckQuestion(raw *string) (*string, *Refusal) {
 	if raw == nil {
 		return nil, nil
@@ -315,12 +312,12 @@ func ValidateDeckQuestion(raw *string) (*string, *Refusal) {
 			apiv3.FieldProblem{Name: "question", Problem: "must be one line"},
 		)
 	}
-	if utf8.RuneCountInString(q) > DeckQuestionMaxLen {
+	if utf8.RuneCountInString(q) > apiv3.DeckQuestionMaxLen {
 		return nil, InvalidInput(
 			apiv3.CodeInvalidField,
-			fmt.Sprintf("The question of a deck is at most %d characters.", DeckQuestionMaxLen),
-			"Shorten the question to one line of 120 characters or fewer.",
-			apiv3.FieldProblem{Name: "question", Problem: "must be 1 to 120 characters"},
+			fmt.Sprintf("The question of a deck is at most %d characters.", apiv3.DeckQuestionMaxLen),
+			fmt.Sprintf("Shorten the question to one line of %d characters or fewer.", apiv3.DeckQuestionMaxLen),
+			apiv3.FieldProblem{Name: "question", Problem: fmt.Sprintf("must be 1 to %d characters", apiv3.DeckQuestionMaxLen)},
 		)
 	}
 	return &q, nil

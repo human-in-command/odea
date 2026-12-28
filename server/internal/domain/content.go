@@ -17,7 +17,6 @@ const (
 	SectionContentMaxLen     = 600
 
 	AttachmentNameMinLen = 1
-	AttachmentNameMaxLen = 120
 
 	BlockCaptionMaxLen = 500
 	RemarkBodyMinLen   = 1

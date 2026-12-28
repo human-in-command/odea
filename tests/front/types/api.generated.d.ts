@@ -632,6 +632,7 @@ export interface Apiv3CatalogTool {
   icon?: string;
   engine?: string;
   native_provider?: string;
+  account?: string;
   aliases?: string[];
   multi_provider?: boolean;
   auto_order?: number;

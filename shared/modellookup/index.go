@@ -137,6 +137,7 @@ func (idx *Index) indexTools(raw map[string]apiv3.CatalogTool) {
 			Icon:                      tool.Icon,
 			Engine:                    tool.Engine,
 			NativeProvider:            strings.ToLower(strings.TrimSpace(tool.NativeProvider)),
+			Account:                   tool.Account,
 			Aliases:                   slices.Clone(tool.Aliases),
 			MultiProvider:             tool.MultiProvider,
 			AutoOrder:                 tool.AutoOrder,

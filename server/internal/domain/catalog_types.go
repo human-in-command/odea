@@ -172,6 +172,7 @@ type ToolSpec struct {
 	Icon                      string           `json:"icon,omitempty"`
 	Engine                    string           `json:"engine,omitempty"`
 	NativeProvider            string           `json:"native_provider,omitempty"`
+	Account                   string           `json:"account,omitempty"`
 	Aliases                   []string         `json:"aliases,omitempty"`
 	MultiProvider             bool             `json:"multi_provider,omitempty"`
 	AutoOrder                 int              `json:"auto_order,omitempty"`

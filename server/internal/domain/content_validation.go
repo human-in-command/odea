@@ -3,6 +3,7 @@ package domain
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"path"
 	"strings"
 	"unicode"
@@ -222,15 +223,15 @@ func ValidateAttachmentName(raw string) (string, *Refusal) {
 			apiv3.CodeInvalidField,
 			"Attachment filename is required.",
 			"Provide a valid filename via ?name= or multipart form metadata.",
-			apiv3.FieldProblem{Name: "name", Problem: "must be between 1 and 120 characters"},
+			apiv3.FieldProblem{Name: "name", Problem: fmt.Sprintf("must be between 1 and %d characters", apiv3.AttachmentNameMaxLen)},
 		)
 	}
-	if len(name) > AttachmentNameMaxLen {
+	if len(name) > apiv3.AttachmentNameMaxLen {
 		return "", InvalidInput(
 			apiv3.CodeInvalidField,
-			"Attachment filename exceeds 120 characters.",
-			"Shorten the filename to at most 120 characters.",
-			apiv3.FieldProblem{Name: "name", Problem: "must be at most 120 characters"},
+			fmt.Sprintf("Attachment filename exceeds %d characters.", apiv3.AttachmentNameMaxLen),
+			fmt.Sprintf("Shorten the filename to at most %d characters.", apiv3.AttachmentNameMaxLen),
+			apiv3.FieldProblem{Name: "name", Problem: fmt.Sprintf("must be at most %d characters", apiv3.AttachmentNameMaxLen)},
 		)
 	}
 	return name, nil

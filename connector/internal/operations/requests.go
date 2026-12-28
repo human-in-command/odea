@@ -187,7 +187,7 @@ func (g *Operations) requests(a A, _ *string) (Output, error) {
 	if a.Any("thread") != nil {
 		path = "/api/v3/threads/" + a.String("thread") + "/requests"
 	}
-	r, raw, err := getMessagingTyped[apiv3.MyRequestsResponse](g, path+Q(Param{"state", currentState}, Param{"limit", 200}))
+	r, raw, err := getMessagingTyped[apiv3.MyRequestsResponse](g, path+Q(Param{"state", currentState}, Param{"limit", apiv3.PageLimitMax}))
 	if err != nil {
 		return Output{}, err
 	}

@@ -39,7 +39,7 @@ func (s *Service) SetAutoAnswerProjectThreshold(ctx context.Context, actor domai
 	value := domain.AutoAnswerThreshold("")
 	if threshold != nil {
 		if !threshold.Valid() {
-			return apiv3.AutoAnswerProjectSettingsResponse{}, domain.InvalidInput(apiv3.CodeInvalidField, "Unknown threshold.", "Use never, from_95, from_90 or from_80, or null for the global threshold.")
+			return apiv3.AutoAnswerProjectSettingsResponse{}, domain.InvalidInput(apiv3.CodeInvalidField, "Unknown threshold.", "Use "+domain.AutoAnswerThresholdChoices()+", or null for the global threshold.")
 		}
 		value = *threshold
 	}

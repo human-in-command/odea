@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"strings"
 	"time"
 
 	"odea/shared/apiv3"
@@ -8,6 +9,15 @@ import (
 
 // AutoAnswerDelay is how long a card waits before its automatic answer leaves.
 const AutoAnswerDelay = 2 * time.Minute
+
+func AutoAnswerThresholdChoices() string {
+	all := apiv3.AllAutoAnswerThresholds()
+	names := make([]string, len(all))
+	for i, t := range all {
+		names[i] = string(t)
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " or " + names[len(names)-1]
+}
 
 var autoAnswerMinConfidence = map[apiv3.AutoAnswerThreshold]int{
 	apiv3.AutoAnswerThresholdFrom95: 95,

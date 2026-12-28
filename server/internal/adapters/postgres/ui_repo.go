@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"odea/shared/apiv3"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -77,10 +78,10 @@ func (r *UIRepo) GetUserProfile(ctx context.Context, userID int64) (uiports.UIUs
 		profile.AutoSuccessorThreshold = &def
 	}
 	if profile.WarmHibernateIdleMinutes <= 0 {
-		profile.WarmHibernateIdleMinutes = domain.WarmHibernateDefaultIdleMinutes
+		profile.WarmHibernateIdleMinutes = apiv3.WarmHibernateDefaultIdleMinutes
 	}
 	if profile.WarmHibernateContextMin <= 0 {
-		profile.WarmHibernateContextMin = domain.WarmHibernateDefaultContextMin
+		profile.WarmHibernateContextMin = apiv3.WarmHibernateDefaultContextMin
 	}
 
 	rows, err := r.q(ctx).Query(ctx, `

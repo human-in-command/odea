@@ -31,8 +31,8 @@ func (s *Service) GetAutoHandoffSettings(ctx context.Context, userID int64) (UIA
 		Threshold:                domain.DefaultAutoSuccessorThreshold,
 		WakeupsPaused:            domain.DefaultWakeupsPaused,
 		WarmHibernateEnabled:     domain.WarmHibernateDefaultEnabled,
-		WarmHibernateIdleMinutes: domain.WarmHibernateDefaultIdleMinutes,
-		WarmHibernateContextMin:  domain.WarmHibernateDefaultContextMin,
+		WarmHibernateIdleMinutes: apiv3.WarmHibernateDefaultIdleMinutes,
+		WarmHibernateContextMin:  apiv3.WarmHibernateDefaultContextMin,
 	}
 	row, err := s.stores.AutoHandoff.GetAutoHandoffSettingsRow(ctx, userID)
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {

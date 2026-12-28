@@ -51,6 +51,7 @@ const MODULES = [
   'core/formats-pure.js',
   'core/layout-pure.js',
   'core/layouts.js',
+  'core/limits-pure.ts',
   'core/menu-pure.js',
   'core/menu.js',
   'core/paths-pure.js',

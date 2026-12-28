@@ -380,8 +380,8 @@ func TestOpenAPIWakeupBodyMaxLength(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse SetBody.body.maxLength: %v", err)
 	}
-	if got != domain.MaxWakeupBodyLen {
-		t.Fatalf("SetBody.body.maxLength = %d, want %d (domain.MaxWakeupBodyLen)", got, domain.MaxWakeupBodyLen)
+	if got != apiv3.WakeupBodyMaxLen {
+		t.Fatalf("SetBody.body.maxLength = %d, want %d (apiv3.WakeupBodyMaxLen)", got, apiv3.WakeupBodyMaxLen)
 	}
 }
 

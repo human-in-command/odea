@@ -52,6 +52,7 @@ export type DurationNotch = {
 };
 
 import { tn, tp } from '../i18n/i18n-pure.js';
+import { LIMITS } from '../core/limits-pure.ts';
 import { parisParts } from '../core/formats-pure.js';
 
 export function wakeupLine(r: WakeupLine): string {
@@ -86,9 +87,9 @@ export function daysCsv(days: string[]|null|undefined): string {
   return DAYS.filter((j) => wantedList.has(j.id)).map((j) => j.id).join(',');
 }
 
-// Matches MaxWakeupBodyLen in server/internal/domain/messaging.go.
-export const TEXT_MAX = 200000;
-export const TIMES_MAX = 10000;
+// The server's wake-up bounds, read from the generated limits module.
+export const TEXT_MAX = LIMITS.wakeupBodyMaxLen;
+export const TIMES_MAX = LIMITS.wakeupTimesMax;
 
 export function stepCount(value: unknown, delta: number): number {
   const t = String(value == null ? '' : value).trim();

@@ -118,10 +118,10 @@ func mockService(t *testing.T, handler func(rec recordedHTTP, r *http.Request) *
 			return newClient(alias).Deposit(path, fmt.Sprint(session), data, RepositoryType)
 		},
 		Download: func(path string, session int64) (*api.File, error) {
-			return newClient("").Download(path, fmt.Sprint(session), MaxAttachment)
+			return newClient("").Download(path, fmt.Sprint(session), apiv3.AttachmentMaxBytes)
 		},
 		DownloadWithAlias: func(alias, path string, session int64) (*api.File, error) {
-			return newClient(alias).Download(path, fmt.Sprint(session), MaxAttachment)
+			return newClient(alias).Download(path, fmt.Sprint(session), apiv3.AttachmentMaxBytes)
 		},
 	}
 	return sv, &seen

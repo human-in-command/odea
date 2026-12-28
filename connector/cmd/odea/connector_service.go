@@ -166,10 +166,10 @@ func newOperationsService(c *connector.Connector, g *grammar.Grammar, ch state.P
 		BinaryVersion: version.Version, // read by the takeover
 		// `odea file` / `odea attachment` (300 s: 100 MB at most).
 		Download: func(ch string, session int64) (*api.File, error) {
-			return c.Download(ch, 300*time.Second, session, operations.MaxAttachment)
+			return c.Download(ch, 300*time.Second, session, apiv3.AttachmentMaxBytes)
 		},
 		DownloadWithAlias: func(alias, ch string, session int64) (*api.File, error) {
-			return c.DownloadWithAlias(alias, ch, 300*time.Second, session, operations.MaxAttachment)
+			return c.DownloadWithAlias(alias, ch, 300*time.Second, session, apiv3.AttachmentMaxBytes)
 		},
 		// `odea write --file` / `odea doc --file` / `odea attach`, same timeout (300 s: 100 MB at most).
 		Deposit: func(ch string, bytesList []byte, session int64) (any, error) {

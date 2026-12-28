@@ -1,10 +1,11 @@
 // @ts-check
-// Keep MESSAGE_MAX aligned with shared/apiv3/bounds.go; Array.from counts code points like Go runes.
+// Array.from counts code points like Go runes.
 
 import { formatInteger } from '../core/formats-pure.js';
+import { LIMITS } from '../core/limits-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 
-export const MESSAGE_MAX = 32000;
+export const MESSAGE_MAX = LIMITS.messageMaxLen;
 
 const UPPER_BOUND = /(?:between\s+1\s+and\s+|at most\s+|more than\s+|over\s+)(\d[\d ]*)\s+characters?/i;
 

@@ -27,15 +27,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MaxAttachment: the cap of an attachment read by the connector (the CHECK of the
-// `pieces` table on the server side; Odea's config stays below it).
-const MaxAttachment = int64(100 * 1024 * 1024)
-
 // TempKey: the private argument Handle adds to the validated arguments —
 // the command's temporary folder (its TMPDIR, not the connector's).
 const TempKey = "_tmp"
-
-const maxName = 120
 
 var extensions = map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif",
 	"image/webp": ".webp", "application/pdf": ".pdf", "application/zip": ".zip"}
@@ -75,10 +69,10 @@ func SafeName(name, n, typ string) string {
 	if name == "" {
 		name = "piece-" + n + extensions[typ]
 	}
-	if len(name) > maxName {
+	if len(name) > apiv3.AttachmentNameMaxLen {
 		ext := filepath.Ext(name)
 		guard := []rune(strings.TrimSuffix(name, ext))
-		for len(string(guard))+len(ext) > maxName && len(guard) > 0 {
+		for len(string(guard))+len(ext) > apiv3.AttachmentNameMaxLen && len(guard) > 0 {
 			guard = guard[:len(guard)-1]
 		}
 		name = string(guard) + ext
@@ -294,7 +288,7 @@ func (g *Operations) joinPath(a A, text *string) (Output, error) {
 		return Output{}, &OperationError{"DepotIndisponible"}
 	}
 	thread, path := a.String("thread"), a.String("path")
-	bytesList, err := ReadFile(path, MaxAttachment)
+	bytesList, err := ReadFile(path, apiv3.AttachmentMaxBytes)
 	if err != nil {
 		return Output{}, err
 	}

@@ -1,14 +1,18 @@
 package domain
 
-import "odea/shared/apiv3"
+import (
+	"fmt"
+
+	"odea/shared/apiv3"
+)
 
 // AttachmentTooLargeRefusal refuses an upload past the size ceiling.
 func AttachmentTooLargeRefusal() *Refusal {
 	return NewRefusal(
 		413,
 		apiv3.CodeAttachmentTooLarge,
-		"Attachment exceeds the 100 MiB size limit.",
-		"Reduce the file size below 100 MiB and retry.",
+		fmt.Sprintf("Attachment exceeds the %d MiB size limit.", apiv3.AttachmentMaxBytes>>20),
+		fmt.Sprintf("Reduce the file size below %d MiB and retry.", apiv3.AttachmentMaxBytes>>20),
 	)
 }
 

@@ -196,3 +196,32 @@ func TestETagMatches(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildCatalogResponseDeclaresAccount(t *testing.T) {
+	t.Parallel()
+
+	got := BuildCatalogResponse(domain.ShippedModelCatalog())
+	wantAccount := map[string]string{
+		"opencode": "openrouter",
+		"pi":       "openrouter",
+		"dsh":      "openrouter",
+		"vibe":     "mistral",
+		"grok":     "xai",
+	}
+	for tool, account := range wantAccount {
+		if got.Tools[tool].Account != account {
+			t.Fatalf("Tools[%q].Account = %q, want %q", tool, got.Tools[tool].Account, account)
+		}
+	}
+	if got.Tools["claude-code"].Account != "" {
+		t.Fatalf("Tools[claude-code].Account = %q, want none", got.Tools["claude-code"].Account)
+	}
+
+	fixture := &domain.ModelCatalog{Tools: map[string]domain.ToolSpec{
+		"acme-cli": {DisplayName: "Acme CLI", Account: "acme"},
+	}}
+	projected := BuildCatalogResponse(fixture).Tools["acme-cli"]
+	if projected.Account != "acme" {
+		t.Fatalf("projected tool = %+v, want Account acme", projected)
+	}
+}

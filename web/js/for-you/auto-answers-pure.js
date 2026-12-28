@@ -1,12 +1,13 @@
 // @ts-check
 
 import { tp } from '../i18n/i18n-pure.js';
+import { CLOSED_LISTS } from '../core/limits-pure.ts';
 
 /**
- * Strictest first; mirrors apiv3.AllAutoAnswerThresholds.
+ * Strictest first: the closed list of apiv3.AllAutoAnswerThresholds.
  * @type {readonly string[]}
  */
-export const THRESHOLDS = Object.freeze(['never', 'from_95', 'from_90', 'from_80']);
+export const THRESHOLDS = CLOSED_LISTS.autoAnswerThreshold;
 
 /**
  * @typedef {{ threshold: string, option_1: number, other_option: number, text_only: number }} Figure

@@ -216,7 +216,7 @@ func (g *Operations) uploadEditFile(thread, path string) (*int64, error) {
 	if g.depositFile == nil {
 		return nil, &OperationError{"DepotIndisponible"}
 	}
-	data, err := ReadFile(path, MaxAttachment)
+	data, err := ReadFile(path, apiv3.AttachmentMaxBytes)
 	if err != nil {
 		return nil, err
 	}

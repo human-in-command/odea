@@ -58,7 +58,7 @@ func preReadDocFiles(a A) ([]preReadFile, error) {
 	captions := stringSliceArg(a.Any("caption"))
 	out := make([]preReadFile, 0, len(files))
 	for i, path := range files {
-		data, err := ReadFile(path, MaxAttachment)
+		data, err := ReadFile(path, apiv3.AttachmentMaxBytes)
 		if err != nil {
 			return nil, err
 		}

@@ -240,7 +240,7 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 		return Output{}, &OperationError{"DepotIndisponible"}
 	}
 	path := a.String("file")
-	bytesList, err := ReadFile(path, MaxAttachment)
+	bytesList, err := ReadFile(path, apiv3.AttachmentMaxBytes)
 	if err != nil {
 		return Output{}, err
 	}
@@ -327,7 +327,7 @@ func (g *Operations) blockFile(a A, choices []docChoice) (Output, error) {
 		return Output{}, &OperationError{"DepotIndisponible"}
 	}
 	thread, doc, path := a.String("thread"), a.String("n"), a.String("file")
-	bytesList, err := ReadFile(path, MaxAttachment)
+	bytesList, err := ReadFile(path, apiv3.AttachmentMaxBytes)
 	if err != nil {
 		return Output{}, err
 	}
