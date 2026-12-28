@@ -188,6 +188,10 @@ func TestUIOverviewSessionsSQLMatchesLegacy(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := query(postgres.ExportUIOverviewSessionsSQL(), tc.allTime)
+			for idx, row := range got {
+				handle := domain.FormatAgentHandle(row[7].(string), row[28].(string), row[9].(string) == domain.AgentTypeHuman)
+				got[idx] = slices.Insert(row, 7, any(handle))
+			}
 			want := query(legacyUIOverviewSessionsSQL(), tc.allTime)
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("rows differ from the legacy query\n new:    %v\n legacy: %v", got, want)

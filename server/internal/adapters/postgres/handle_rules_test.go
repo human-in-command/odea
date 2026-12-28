@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"odea/server/internal/domain"
+	sessionports "odea/server/internal/ports/session"
 )
 
 func TestAgentHandleRulesInGo(t *testing.T) {
@@ -38,5 +39,23 @@ func TestAgentHandleRulesInGo(t *testing.T) {
 	}
 	if got := historyActorHandle("builder", &machine, "agent", false, true); got != "builder" {
 		t.Errorf("hidden actor = %q, want the bare name", got)
+	}
+}
+
+func TestSortPulseAgentsByHandle(t *testing.T) {
+	rows := []sessionports.PulseAgentRow{
+		{ID: 1, Name: "alice", Machine: "z-box", AgentType: domain.AgentTypeHuman},
+		{ID: 2, Name: "bob", Machine: "b-box", AgentType: "claude-code"},
+		{ID: 3, Name: "alice", Machine: "a-box", AgentType: "claude-code"},
+	}
+	for idx := range rows {
+		rows[idx].Handle = domain.FormatAgentHandle(rows[idx].Name, rows[idx].Machine, rows[idx].AgentType == domain.AgentTypeHuman)
+	}
+	sortPulseAgentsByHandle(rows)
+	want := []string{"alice@a-box", "alice@odea", "bob@b-box"}
+	for idx, expected := range want {
+		if rows[idx].Handle != expected {
+			t.Errorf("rows[%d].Handle = %q, want %q", idx, rows[idx].Handle, expected)
+		}
 	}
 }

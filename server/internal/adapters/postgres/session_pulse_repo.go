@@ -1,9 +1,12 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"odea/server/internal/domain"
+	"slices"
+	"strings"
 
 	sessionports "odea/server/internal/ports/session"
 	"odea/shared/apiv3"
@@ -42,7 +45,17 @@ func (r *SessionRepo) ListPulseAgents(ctx context.Context, userID, threadID int6
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate pulse agents: %w", err)
 	}
+	sortPulseAgentsByHandle(out)
 	return out, nil
+}
+
+func sortPulseAgentsByHandle(rows []sessionports.PulseAgentRow) {
+	slices.SortFunc(rows, func(left, right sessionports.PulseAgentRow) int {
+		if diff := strings.Compare(left.Handle, right.Handle); diff != 0 {
+			return diff
+		}
+		return cmp.Compare(left.ID, right.ID)
+	})
 }
 
 // ListPulseAgentThreadPairs returns distinct (agent_id, thread_id) pairs visible
@@ -427,7 +440,7 @@ func pulseAgentsQuery() string {
 
 const (
 	pulseAgentsOrder = `
-		ORDER BY handle ASC
+		ORDER BY a.name ASC, m.name ASC, a.id ASC
 	`
 	pulseAgentsOfThreadClause = `
 		  AND a.id IN (SELECT agent_id FROM thread_participants WHERE thread_id = $2)
