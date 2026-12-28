@@ -37,31 +37,34 @@ func (s *Service) RejectBlockProposal(
 	threadID, proposalID, actorAgentID int64,
 	actorSessionID *int64,
 	reason *string,
-) error {
+) ([]string, error) {
 	target, err := s.stores.Proposals.GetProposalForReject(ctx, threadID, proposalID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return domain.NotFound(apiv3.CodeNotFound, "Proposal not found.", "Verify the proposal ID.")
+			return nil, domain.NotFound(apiv3.CodeNotFound, "Proposal not found.", "Verify the proposal ID.")
 		}
-		return err
+		return nil, err
 	}
 	readable, err := s.FilterReadableThreadIDs(ctx, actor, threadID, []int64{target.ThreadID})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !readable[target.ThreadID] {
-		return domain.NotFound(apiv3.CodeNotFound, "Proposal not found.", "Verify the proposal ID.")
+		return nil, domain.NotFound(apiv3.CodeNotFound, "Proposal not found.", "Verify the proposal ID.")
 	}
 	if err := s.checkLockedDeckEditableInThread(ctx, actor, target.Deck); err != nil {
-		return err
+		return nil, err
 	}
 	if actor.Kind != domain.ActorOperator && actorAgentID != target.OwnerAgent {
-		return domain.Forbidden(apiv3.RefusalCode("not_owner"), "Only the block owner or a human operator can reject this proposal.", "Ask the block owner.")
+		return nil, domain.Forbidden(apiv3.RefusalCode("not_owner"), "Only the block owner or a human operator can reject this proposal.", "Ask the block owner.")
 	}
 	if target.State != domain.ProposalStateOpen {
-		return domain.Conflict(apiv3.RefusalCode("proposal_closed"), "This proposal is already closed.", "Reload the proposals list.")
+		return nil, domain.Conflict(apiv3.RefusalCode("proposal_closed"), "This proposal is already closed.", "Reload the proposals list.")
 	}
-	return s.stores.Proposals.RejectBlockProposal(ctx, proposalID, actorAgentID, actorSessionID, s.clock.Now().UTC(), reason)
+	if err := s.stores.Proposals.RejectBlockProposal(ctx, proposalID, actorAgentID, actorSessionID, s.clock.Now().UTC(), reason); err != nil {
+		return nil, err
+	}
+	return s.warnProposalAuthorBestEffort(ctx, actor, threadID, proposalID, false), nil
 }
 
 func (s *Service) WithdrawBlockProposal(

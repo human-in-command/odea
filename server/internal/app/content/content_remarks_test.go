@@ -179,7 +179,7 @@ func TestAddDeckGlobalRemarkAndParentAnchor(t *testing.T) {
 	svc := newRemarksTestService(nil, repo, clk)
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 
-	res, err := svc.AddDeckGlobalRemark(context.Background(), 9, 10, "  looks good  ", 77, nil, nil)
+	res, err := svc.AddDeckGlobalRemark(context.Background(), op, 9, 10, "  looks good  ", nil, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -187,7 +187,7 @@ func TestAddDeckGlobalRemarkAndParentAnchor(t *testing.T) {
 		t.Fatalf("unexpected result: %+v", res)
 	}
 
-	_, err = svc.AddDeckGlobalRemark(context.Background(), 9, 10, "   ", 77, nil, nil)
+	_, err = svc.AddDeckGlobalRemark(context.Background(), op, 9, 10, "   ", nil, nil)
 	var ref *domain.Refusal
 	if !errors.As(err, &ref) || ref.Status != 422 {
 		t.Fatalf("expected 422 refusal on empty remark, got %v", err)
@@ -241,7 +241,7 @@ func TestRemarkReplyScopeGuards(t *testing.T) {
 
 	// 2. AddBlockRemark must return uniform 404 for unreadable, cross-deck, and missing reply_to.
 	for _, replyID := range []int64{5, 6, 999} {
-		_, err := svc.AddBlockRemark(context.Background(), op, 10, 11, AddBlockRemarkInput{
+		_, _, err := svc.AddBlockRemark(context.Background(), op, 10, 11, AddBlockRemarkInput{
 			Body:    "reply",
 			ReplyTo: &replyID,
 		})

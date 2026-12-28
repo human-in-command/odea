@@ -29,16 +29,20 @@ type SetBlockStatusInput struct {
 
 // SetBlockStatus records a human operator verdict on a review deck block.
 // Agents are strictly refused with 403 Forbidden.
-func (s *Service) SetBlockStatus(ctx context.Context, actor domain.Actor, threadID, blockID int64, in SetBlockStatusInput) (domain.Block, error) {
+func (s *Service) SetBlockStatus(ctx context.Context, actor domain.Actor, threadID, blockID int64, in SetBlockStatusInput) (domain.Block, []string, error) {
+	reviewing, err := s.isHumanReviewingHumanDeck(ctx, actor, threadID, blockID)
+	if err != nil {
+		return domain.Block{}, nil, err
+	}
 	if err := s.requireVerdictThread(ctx, actor, threadID); err != nil {
-		return domain.Block{}, err
+		return domain.Block{}, nil, err
 	}
 
 	statusPtr := normalizeBlockStatusInput(in.Status)
 
 	now := s.clock.Now().UTC()
 	var updated domain.Block
-	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		humanAgentID, err := s.stores.ThreadAgents.EnsureHumanAgent(txCtx, actor.UserID, actor.UserLogin, now)
 		if err != nil {
 			return err
@@ -47,20 +51,30 @@ func (s *Service) SetBlockStatus(ctx context.Context, actor domain.Actor, thread
 		if err != nil {
 			return mapBlockNotFound(err)
 		}
-		b, err := s.writeDeckVerdict(txCtx, threadID, blk.DeckID, BlockVerdictInput{BlockID: blockID, Status: statusPtr, Version: in.Version, Round: in.Round}, humanAgentID)
+		block, err := s.writeDeckVerdict(txCtx, threadID, blk.DeckID, BlockVerdictInput{BlockID: blockID, Status: statusPtr, Version: in.Version, Round: in.Round}, humanAgentID)
 		if err != nil {
 			return err
 		}
-		updated = b
+		updated = block
 		return nil
 	})
 	if err != nil {
-		return domain.Block{}, err
+		return domain.Block{}, nil, err
 	}
 	if err := s.decryptBlockAttachment(updated.Attachment); err != nil {
-		return domain.Block{}, err
+		return domain.Block{}, nil, err
 	}
-	return updated, nil
+	woken := []string{}
+	if !reviewing {
+		statusLabel := ""
+		if updated.Status != nil {
+			statusLabel = domain.BlockStatusLabel(*updated.Status, updated.Choices)
+		}
+		woken = s.warnBlockAuthor(ctx, actor, threadID, blockID, func(who string, bid int64, subject string) string {
+			return domain.LineBlockStatus(who, bid, statusLabel, threadID, subject)
+		})
+	}
+	return updated, woken, nil
 }
 
 // requireVerdictThread lets only the human operator set verdicts, on an open thread.

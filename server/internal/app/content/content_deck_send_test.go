@@ -120,7 +120,7 @@ func TestSendDeckFeedbackPostsOnlyNews(t *testing.T) {
 		reads.sends = []domain.DeckSend{{Round: 1, At: sentAt}}
 		c.news(reads)
 
-		_, messageID, err := svc.SendDeckFeedback(context.Background(), 2, stubSend(10, domain.DocumentEvent{Actor: domain.HumanEventActor("owner"), Deck: true, DocumentID: 5, ThreadID: 10, Title: "Plan"}, nil))
+		_, messageID, _, err := svc.SendDeckFeedback(context.Background(), 2, stubSend(10, domain.DocumentEvent{Actor: domain.HumanEventActor("owner"), Deck: true, DocumentID: 5, ThreadID: 10, Title: "Plan"}, nil))
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}

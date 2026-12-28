@@ -547,6 +547,35 @@ func (s *Service) PinDeck(
 	return msgID, nil
 }
 
-func (s *Service) SetDeckAudience(ctx context.Context, deckID int64, audience string) (bool, error) {
-	return s.stores.DeckThreadWrites.UpdateDeckAudience(ctx, deckID, audience)
+func (s *Service) SetDeckAudience(ctx context.Context, actor domain.Actor, threadID, deckID int64, audience string) (domain.Deck, []string, error) {
+	switch audience {
+	case "human", "agents":
+	default:
+		return domain.Deck{}, nil, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid audience value.", "Use 'human' or 'agents'.")
+	}
+	deck, err := s.GetDeck(ctx, actor, threadID, deckID, false)
+	if err != nil {
+		return domain.Deck{}, nil, err
+	}
+	if deck.Nature == "decide" && audience == "agents" {
+		return domain.Deck{}, nil, domain.InvalidInput(apiv3.CodeInvalidField, "A review deck to decide always targets the human.", "Keep audience as 'human'.")
+	}
+	if _, err := s.stores.DeckThreadWrites.UpdateDeckAudience(ctx, deck.ID, audience); err != nil {
+		return domain.Deck{}, nil, err
+	}
+	updated, err := s.GetDeck(ctx, actor, threadID, deck.ID, false)
+	if err != nil {
+		return domain.Deck{}, nil, err
+	}
+	woken := []string{}
+	if deck.Audience != audience {
+		toAgents := audience == "agents"
+		title := deck.Title
+		if name, werr := s.WarnAgent(ctx, actor, threadID, deck.OwnerAgent, deck.CreatedSession, func(who, subject string) string {
+			return domain.LineDeckReclassified(who, title, toAgents, deck.ID, threadID, subject)
+		}); werr == nil && name != "" {
+			woken = append(woken, name)
+		}
+	}
+	return updated, woken, nil
 }

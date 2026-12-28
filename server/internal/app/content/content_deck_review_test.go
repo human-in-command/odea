@@ -108,7 +108,7 @@ func TestDeckFeedbackAndReviewExitStateAfterClose(t *testing.T) {
 		svc, _ := newSendService(&deckReviewStubTx{}, repo, deck, clk)
 		ev := domain.DocumentEvent{Actor: domain.HumanEventActor("Louis"), Deck: true, DocumentID: 5, ThreadID: 10, Title: "Plan"}
 
-		if _, _, err := svc.SendDeckFeedback(context.Background(), 2, stubSend(10, ev, nil)); err != nil {
+		if _, _, _, err := svc.SendDeckFeedback(context.Background(), 2, stubSend(10, ev, nil)); err != nil {
 			t.Fatalf("%s: unexpected SendDeckFeedback error: %v", c.name, err)
 		}
 		if repo.sendState != c.want {
@@ -132,7 +132,7 @@ func TestSendDeckFeedbackAndFinalizeReviewExit(t *testing.T) {
 	svc, _ := newSendService(tx, repo, domain.Deck{ID: 5, IsOrigin: true, Nature: string(domain.DeckNatureDecide)}, clk)
 	ev := domain.DocumentEvent{Actor: domain.HumanEventActor("Louis"), Deck: true, DocumentID: 5, ThreadID: 10, Title: "Plan"}
 
-	_, msgID, err := svc.SendDeckFeedback(context.Background(), 2, stubSend(10, ev, nil))
+	_, msgID, _, err := svc.SendDeckFeedback(context.Background(), 2, stubSend(10, ev, nil))
 	if err != nil || msgID == nil || *msgID != 404 {
 		t.Fatalf("unexpected SendDeckFeedback result: msgID=%v err=%v", msgID, err)
 	}
@@ -178,7 +178,7 @@ func TestDeckFeedbackClosesTheRoundFromAnAttachedThread(t *testing.T) {
 		svc, _ := newSendService(&deckReviewStubTx{}, repo, deck, clk)
 		ev := domain.DocumentEvent{Actor: domain.HumanEventActor("Louis"), Deck: true, DocumentID: 5, ThreadID: 11, Title: "Plan"}
 
-		if _, _, err := svc.SendDeckFeedback(context.Background(), 2, stubSend(11, ev, nil)); err != nil {
+		if _, _, _, err := svc.SendDeckFeedback(context.Background(), 2, stubSend(11, ev, nil)); err != nil {
 			t.Fatalf("%s: unexpected SendDeckFeedback error: %v", c.name, err)
 		}
 		if repo.markedSend != c.wantClosed {
@@ -239,7 +239,7 @@ func TestAnswerToAReplacedVersionLeavesTheNextOneAlone(t *testing.T) {
 		now.State, now.Round = string(c.state), c.round
 		svc, _ := newSendService(&deckReviewStubTx{}, repo, now, ports.NewFakeClock(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)))
 		version := 1
-		if _, _, err := svc.SendDeckFeedback(context.Background(), 2, stubSend(10, ev, &version)); err != nil {
+		if _, _, _, err := svc.SendDeckFeedback(context.Background(), 2, stubSend(10, ev, &version)); err != nil {
 			t.Fatalf("send: %v", err)
 		}
 		if _, _, err := svc.FinalizeDeckReviewExit(context.Background(), 2, domain.ThreadSummary{ID: 10}, sent, 7, "", ev, false, domain.DeckAccessModeEdit); err != nil {

@@ -13,7 +13,7 @@ import (
 
 // AcceptProposal applies an open proposal to its block in one transaction and
 // returns the block ID.
-func (s *Service) AcceptProposal(ctx context.Context, actor domain.Actor, threadID, proposalID, agentID int64, sessionID *int64) (int64, error) {
+func (s *Service) AcceptProposal(ctx context.Context, actor domain.Actor, threadID, proposalID, agentID int64, sessionID *int64) (int64, []string, error) {
 	now := s.clock.Now().UTC()
 	var blockID int64
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
@@ -29,9 +29,9 @@ func (s *Service) AcceptProposal(ctx context.Context, actor domain.Actor, thread
 		return s.writeAcceptedProposal(txCtx, proposalID, target, next)
 	})
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
-	return blockID, nil
+	return blockID, s.warnProposalAuthorBestEffort(ctx, actor, threadID, proposalID, true), nil
 }
 
 func proposalNotFound() error {

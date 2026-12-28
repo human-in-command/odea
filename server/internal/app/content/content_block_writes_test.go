@@ -161,7 +161,7 @@ func TestSetBlockStatusAttachedGuards(t *testing.T) {
 			DeckLifecycle:      verdictLifecycleStub{},
 			DeckThreadPolicies: repo,
 		}, nil, clk, domain.SecretKeyRing{})
-		_, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})
+		_, _, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Status != 403 || ref.Code != "deck_readonly" || repo.updated {
 			t.Fatalf("expected 403 deck_readonly without update, got err=%v updated=%v", err, repo.updated)
@@ -184,7 +184,7 @@ func TestSetBlockStatusAttachedGuards(t *testing.T) {
 			DeckLifecycle:      verdictLifecycleStub{},
 			DeckThreadPolicies: repo,
 		}, nil, clk, domain.SecretKeyRing{})
-		_, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})
+		_, _, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Status != 403 || ref.Code != "origin_has_guest" || repo.updated {
 			t.Fatalf("expected 403 origin_has_guest without update, got err=%v updated=%v", err, repo.updated)
@@ -206,7 +206,7 @@ func TestSetBlockStatusAttachedGuards(t *testing.T) {
 			DeckLifecycle:      verdictLifecycleStub{},
 			DeckThreadPolicies: repo,
 		}, nil, clk, domain.SecretKeyRing{})
-		_, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})
+		_, _, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})
 		if err != nil || !repo.updated {
 			t.Fatalf("expected verdict to succeed on origin deck, got err=%v updated=%v", err, repo.updated)
 		}

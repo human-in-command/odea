@@ -29,7 +29,7 @@ func (h *Handler) handleAcceptProposal(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	blockID, err := h.acceptProposal(r.Context(), actor, threadID, proposalID)
+	blockID, woken, err := h.acceptProposal(r.Context(), actor, threadID, proposalID)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -47,16 +47,16 @@ func (h *Handler) handleAcceptProposal(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, proposalAcceptResponse{
 		Proposal: propJSON,
 		Block:    blkJSON,
-		Woken:    h.warnProposer(r.Context(), actor, threadID, proposalID, true),
+		Woken:    woken,
 	})
 }
 
 // acceptProposal applies an open proposal to its block through the content
-// service and returns the block ID.
-func (h *Handler) acceptProposal(ctx context.Context, actor domain.Actor, threadID, proposalID int64) (int64, error) {
+// service and returns the block ID and woken names.
+func (h *Handler) acceptProposal(ctx context.Context, actor domain.Actor, threadID, proposalID int64) (int64, []string, error) {
 	actorAgentID, actorSessionID, _, err := h.LookupDeckActor(ctx, actor)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	return h.deps.Content.AcceptProposal(ctx, actor, threadID, proposalID, actorAgentID, actorSessionID)
 }

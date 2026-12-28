@@ -7,27 +7,41 @@ import (
 
 	"odea/server/internal/domain"
 	contentports "odea/server/internal/ports/content"
+	"odea/shared/apiv3"
 )
 
 type DeckFeedbackSend struct {
-	Actor         domain.Actor
-	Thread        domain.ThreadSummary
-	DeckID        int64
-	HumanAgentID  int64
-	Round         *int
-	SinceRemarkID *int64
-	Compose       func(deck domain.Deck, remarks []domain.BlockRemark, accessMode string) (string, domain.DocumentEvent)
+	Actor          domain.Actor
+	Thread         domain.ThreadSummary
+	DeckID         int64
+	HumanAgentID   int64
+	Round          *int
+	SinceRemarkID  *int64
+	Compose        func(deck domain.Deck, remarks []domain.BlockRemark, accessMode string) (string, domain.DocumentEvent)
+	PublishMessage func(ctx context.Context, threadID, messageID int64)
+	WakeHibernated func(ctx context.Context, threadID int64)
 }
 
 // SendDeckFeedback locks the deck before reading the clock and what the message says:
 // what is saved meanwhile is in the message or dated after it (#2815).
 // It returns the deck read and the message posted, nil when there was nothing to tell.
-func (s *Service) SendDeckFeedback(ctx context.Context, userID int64, send DeckFeedbackSend) (domain.Deck, *int64, error) {
+func (s *Service) SendDeckFeedback(ctx context.Context, userID int64, send DeckFeedbackSend) (domain.Deck, *int64, []string, error) {
+	initial, err := s.GetDeck(ctx, send.Actor, send.Thread.ID, send.DeckID, false)
+	if err != nil {
+		return domain.Deck{}, nil, nil, err
+	}
+	send.DeckID = initial.ID
+	if initial.ArchivedAt != nil {
+		return domain.Deck{}, nil, nil, domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first.")
+	}
+	if err := s.CanEditDeck(ctx, send.Actor, initial.OwnerAgent); err != nil {
+		return domain.Deck{}, nil, nil, err
+	}
 	var (
 		deck      domain.Deck
 		messageID *int64
 	)
-	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		version, err := s.stores.DeckLifecycle.LockDeckVersion(txCtx, send.DeckID)
 		if err != nil {
 			return err
@@ -43,13 +57,28 @@ func (s *Service) SendDeckFeedback(ctx context.Context, userID int64, send DeckF
 		}
 		content, eventData := send.Compose(deck, reading.remarks, reading.mode)
 		id, err := s.postDeckFeedback(txCtx, userID, send, deck.ID, reading.mode, reading.standing, content, eventData, now)
+		if err != nil {
+			return err
+		}
 		messageID = &id
-		return err
+		return nil
 	})
 	if err != nil {
-		return domain.Deck{}, nil, err
+		return domain.Deck{}, nil, nil, err
 	}
-	return deck, messageID, nil
+	woken := []string{}
+	if messageID != nil {
+		if send.PublishMessage != nil {
+			send.PublishMessage(ctx, send.Thread.ID, *messageID)
+		}
+		if names, werr := s.WarnDeckFeedback(ctx, send.Actor, send.Thread.ID, deck.ID); werr == nil {
+			woken = append(woken, names...)
+		}
+		if send.WakeHibernated != nil {
+			send.WakeHibernated(ctx, send.Thread.ID)
+		}
+	}
+	return deck, messageID, woken, nil
 }
 
 type deckSendReading struct {

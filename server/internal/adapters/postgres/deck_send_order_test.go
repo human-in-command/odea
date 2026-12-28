@@ -60,14 +60,14 @@ func TestAnAnswerAndAnEditAtTheSameMomentLoseNothing(t *testing.T) {
 		}
 		round := 1
 		answer := func(ctx context.Context) error {
-			if _, err := svc.SetBlockStatus(ctx, reader, threadID, panel.ID, contentapp.SetBlockStatusInput{Status: &blue, Version: panel.Version, Round: &round}); err != nil {
+			if _, _, err := svc.SetBlockStatus(ctx, reader, threadID, panel.ID, contentapp.SetBlockStatusInput{Status: &blue, Version: panel.Version, Round: &round}); err != nil {
 				return err
 			}
 			humans, err := repo.ListOperatorHumanAgentIDs(ctx, userID)
 			if err != nil {
 				return err
 			}
-			_, _, err = svc.SendDeckFeedback(ctx, userID, sendOf(reader, thread, deck.ID, humans[0], &round))
+			_, _, _, err = svc.SendDeckFeedback(ctx, userID, sendOf(reader, thread, deck.ID, humans[0], &round))
 			return err
 		}
 		edit := func(ctx context.Context) error {
@@ -162,7 +162,7 @@ func TestDeliveringAnOpenVersionAgainKeepsItOpen(t *testing.T) {
 	if _, err := svc.RecordUIDeckVisit(ctx, userID, deck.ID, false, nil, now.Add(time.Second)); err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if _, err := svc.SetBlockStatus(ctx, reader, threadID, panel.ID, contentapp.SetBlockStatusInput{Status: &blue, Version: panel.Version}); err != nil {
+	if _, _, err := svc.SetBlockStatus(ctx, reader, threadID, panel.ID, contentapp.SetBlockStatusInput{Status: &blue, Version: panel.Version}); err != nil {
 		t.Fatalf("choose: %v", err)
 	}
 	if _, _, _, err := repo.MarkDeckReady(ctx, threadID, deck.ID, agentID, nil, now.Add(2*time.Minute)); err != nil {

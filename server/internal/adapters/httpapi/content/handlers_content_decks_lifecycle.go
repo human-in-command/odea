@@ -36,12 +36,6 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	deck, err := h.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, true)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	deckID = deck.ID
 	actorAgentID, _, whoName, err := h.LookupDeckActor(r.Context(), actor)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -51,42 +45,20 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if done && actor.Kind == domain.ActorOperator {
-		deck, err = h.deps.Content.DeckOnScreen(r.Context(), actor, threadID, deck, round)
-		if err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, err)
-			return
-		}
-	}
-	effectiveMode, myRemarks, tells, err := h.deckArchivePrecheck(r.Context(), actor, threadID, deck, actorAgentID, done)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-
-	now := h.deps.Clock.Now().UTC()
-	msgIDPtr, err := h.applyDeckArchive(r.Context(), deckArchiveParams{
-		Actor:         actor,
-		Thread:        th,
-		Deck:          deck,
-		ThreadID:      threadID,
-		DeckID:        deckID,
-		ActorAgentID:  actorAgentID,
-		WhoName:       whoName,
-		MyRemarks:     myRemarks,
-		Silent:        !tells,
-		EffectiveMode: effectiveMode,
-		Done:          done,
-		Now:           now,
+	updated, woken, err := h.deps.Content.ArchiveOrExitDeck(r.Context(), contentapp.DeckArchiveInput{
+		Actor:            actor,
+		Thread:           th,
+		DeckID:           deckID,
+		ActorAgentID:     actorAgentID,
+		WhoName:          whoName,
+		Done:             done,
+		Round:            round,
+		BuildExitMessage: BuildDeckReviewExitMessage,
+		PublishMessage: func(ctx context.Context, tid, mid int64) {
+			h.deps.PublishThreadMessageWakeup(ctx, tid, mid, domain.MessageKindSystem)
+		},
+		WakeHibernated: h.deps.WakeHibernatedThread,
 	})
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	if msgIDPtr != nil {
-		h.deps.PublishThreadMessageWakeup(r.Context(), threadID, *msgIDPtr, domain.MessageKindSystem)
-	}
-	updated, err := h.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -95,15 +67,6 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
-	}
-	woken := []string{}
-	if done && tells && actor.Kind == domain.ActorOperator {
-		if names, werr := h.deps.Content.WarnDeckEnd(r.Context(), actor, threadID, deckID, &deck); werr == nil {
-			woken = append(woken, names...)
-		}
-		if msgIDPtr != nil {
-			h.deps.WakeHibernatedThread(r.Context(), threadID)
-		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, deckLifecycleResponse{DeckResponse: out, Woken: woken})
 }
@@ -312,21 +275,7 @@ func (h *Handler) handleSetDeckAudience(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	deck, err := h.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	deckID = deck.ID
-	if deck.Nature == "decide" && aud == "agents" {
-		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "A review deck to decide always targets the human.", "Keep audience as 'human'."))
-		return
-	}
-	if _, err := h.deps.Content.SetDeckAudience(r.Context(), deck.ID, aud); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	updated, err := h.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
+	updated, woken, err := h.deps.Content.SetDeckAudience(r.Context(), actor, threadID, deckID, aud)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -336,105 +285,5 @@ func (h *Handler) handleSetDeckAudience(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	woken := []string{}
-	if deck.Audience != aud {
-		toAgents := aud == "agents"
-		title := deck.Title
-		if name, werr := h.deps.Content.WarnAgent(r.Context(), actor, threadID, deck.OwnerAgent, deck.CreatedSession, func(who, subject string) string {
-			return domain.LineDeckReclassified(who, title, toAgents, deckID, threadID, subject)
-		}); werr == nil && name != "" {
-			woken = append(woken, name)
-		}
-	}
 	httpx.WriteJSON(w, http.StatusOK, deckLifecycleResponse{DeckResponse: out, Woken: woken})
-}
-
-// deckArchiveParams carries everything the archive gesture records: the actor, the
-// deck, and the remarks a human leaves when closing a review.
-type deckArchiveParams struct {
-	Actor         domain.Actor
-	Thread        domain.ThreadSummary
-	Deck          domain.Deck
-	ThreadID      int64
-	DeckID        int64
-	ActorAgentID  int64
-	WhoName       string
-	MyRemarks     []domain.BlockRemark
-	Silent        bool // filing has nothing to tell: no message
-	EffectiveMode string
-	Done          bool
-	Now           time.Time
-}
-
-// applyDeckArchive records the archive in one transaction: the whole review exit
-// when a human closes the deck, the archive markers and their system message
-// otherwise. It returns the message id to publish, if any.
-func (h *Handler) applyDeckArchive(ctx context.Context, p deckArchiveParams) (*int64, error) {
-	if p.Done && p.Actor.Kind == domain.ActorOperator {
-		content, eventData, emit := BuildDeckReviewExitMessage(p.Thread.ID, p.Deck, p.WhoName, p.MyRemarks)
-		emit = emit && !p.Silent
-		msgID, _, exitErr := h.deps.Content.FinalizeDeckReviewExit(
-			ctx, p.Actor.UserID, p.Thread, p.Deck, p.ActorAgentID, content, eventData, emit, p.EffectiveMode,
-		)
-		if exitErr != nil {
-			return nil, exitErr
-		}
-		return msgID, nil
-	}
-	if err := h.deps.Content.CanEditDeck(ctx, p.Actor, p.Deck.OwnerAgent); err != nil {
-		return nil, err
-	}
-	_, rawEventData, err := domain.EncodeEventFields(domain.DocumentEvent{
-		Actor:         domain.HumanEventActor(p.WhoName),
-		ArchiveAction: domain.DocumentArchiveActionArchive,
-		Deck:          true,
-		DocumentID:    p.DeckID,
-		ThreadID:      p.ThreadID,
-		Title:         p.Deck.Title,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("encode deck archive event: %w", err)
-	}
-	mid, err := h.deps.Content.ArchiveDeck(ctx, p.ThreadID, p.DeckID, &p.Now, &p.WhoName, contentapp.DeckSystemEvent{
-		CausedByAgent: p.ActorAgentID,
-		Content:       fmt.Sprintf("%s archived %q", p.WhoName, p.Deck.Title),
-		EventData:     rawEventData,
-		Now:           p.Now,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &mid, nil
-}
-
-// deckArchivePrecheck applies the domain refusals of the archive gesture and loads
-// the remarks a review exit must carry, and whether it has anything to tell.
-func (h *Handler) deckArchivePrecheck(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, actorAgentID int64, done bool) (string, []domain.BlockRemark, bool, error) {
-	if done && actor.Kind == domain.ActorOperator {
-		if ref := domain.CanEditAttachedDeck(domain.EditAttachedDeckInput{
-			IsOrigin:               deck.IsOrigin,
-			AccessMode:             deck.AccessMode,
-			OriginHasActiveGateway: deck.OriginHasActiveGateway,
-			OriginThreadID:         deck.OriginThreadID,
-		}); ref != nil {
-			return "", nil, false, ref
-		}
-	} else {
-		if ref := domain.CanArchiveDeckInThread(deck.IsOrigin, deck.OriginThreadID); ref != nil {
-			return "", nil, false, ref
-		}
-	}
-	if err := h.deps.Content.CanEditDeck(ctx, actor, deck.OwnerAgent); err != nil {
-		return "", nil, false, err
-	}
-	effectiveMode := domain.EffectiveDeckAccessMode(deck.IsOrigin, deck.AccessMode, deck.OriginHasActiveGateway)
-	if !done || actor.Kind != domain.ActorOperator {
-		return effectiveMode, nil, true, nil
-	}
-	humanIDs := h.LoadOperatorHumanAgentIDs(ctx, actor.UserID, actorAgentID)
-	myRemarks, tells, err := h.deps.Content.DeckExit(ctx, actor, deck, threadID, humanIDs)
-	if err != nil {
-		return "", nil, false, err
-	}
-	return effectiveMode, myRemarks, tells, nil
 }

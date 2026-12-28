@@ -176,7 +176,7 @@ func TestADeckFiledThenCommentedByItsAuthorCanBeTakenOut(t *testing.T) {
 	}
 	written("filing", colours.call(t, http.MethodPost, "/api/v3/ui/documents/file", ids), "filed", "filed")
 	colours.env.clock.Advance(time.Second)
-	if _, err := colours.env.content.AddBlockRemark(context.Background(), colours.author, colours.env.threadID, colours.panel,
+	if _, _, err := colours.env.content.AddBlockRemark(context.Background(), colours.author, colours.env.threadID, colours.panel,
 		contentapp.AddBlockRemarkInput{Body: "Any thought?"}); err != nil {
 		t.Fatalf("author remark: %v", err)
 	}

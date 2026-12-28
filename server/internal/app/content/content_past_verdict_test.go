@@ -86,7 +86,7 @@ func TestAChoiceReachesTheVersionOnScreenWhileTheNextIsADraft(t *testing.T) {
 			Threads: repo, ThreadAgents: repo, Blocks: repo, Decks: repo, DeckThreadPolicies: repo,
 			DeckLifecycle: draftLifecycleStub{}, RoundAnswers: repo,
 		}, nil, ports.NewFakeClock(now), domain.SecretKeyRing{})
-		got, err := svc.SetBlockStatus(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 10, 3,
+		got, _, err := svc.SetBlockStatus(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 10, 3,
 			SetBlockStatusInput{Status: &kept, Version: c.named})
 		if c.refused {
 			if err == nil || len(repo.saved) != 0 || repo.updated {

@@ -95,7 +95,7 @@ func TestADeckAnswerIsPostedOnceAndNamesWhoAnswered(t *testing.T) {
 	}
 	send := func(ctx context.Context, deckID int64) bool {
 		t.Helper()
-		_, messageID, err := svc.SendDeckFeedback(ctx, ownerID, sendOf(owner, thread, deckID, ownerHuman, nil))
+		_, messageID, _, err := svc.SendDeckFeedback(ctx, ownerID, sendOf(owner, thread, deckID, ownerHuman, nil))
 		if err != nil {
 			t.Errorf("send: %v", err)
 		}
@@ -138,7 +138,7 @@ func TestADeckAnswerIsPostedOnceAndNamesWhoAnswered(t *testing.T) {
 	if err := tx.WithinTx(ctx, func(held context.Context) error {
 		send(held, deck.ID)
 		go func() {
-			_, err := svc.SetBlockStatus(ctx, owner, threadID, panel.ID, contentapp.SetBlockStatusInput{Status: &blue, Version: panel.Version})
+			_, _, err := svc.SetBlockStatus(ctx, owner, threadID, panel.ID, contentapp.SetBlockStatusInput{Status: &blue, Version: panel.Version})
 			saved <- err
 		}()
 		time.Sleep(200 * time.Millisecond)
@@ -196,7 +196,7 @@ func TestADeckAnswerIsPostedOnceAndNamesWhoAnswered(t *testing.T) {
 		return false, ""
 	}
 	another, choice := delivered()
-	if _, err := svc.SetBlockStatus(ctx, owner, threadID, choice.ID, contentapp.SetBlockStatusInput{Status: &red, Version: choice.Version}); err != nil {
+	if _, _, err := svc.SetBlockStatus(ctx, owner, threadID, choice.ID, contentapp.SetBlockStatusInput{Status: &red, Version: choice.Version}); err != nil {
 		t.Fatalf("choose: %v", err)
 	}
 	send(ctx, another.ID)
@@ -239,10 +239,10 @@ func TestADeckAnswerIsPostedOnceAndNamesWhoAnswered(t *testing.T) {
 	readOnlyID := newThread("Read only")
 	exec(`INSERT INTO deck_threads (deck_id, thread_id, is_origin, access_mode, attached_at, attached_by_agent)
 		VALUES ($1, $2, FALSE, 'read', now(), $3)`, shared.ID, readOnlyID, agentID)
-	if _, err := svc.AddDeckGlobalRemark(ctx, shared.ID, readOnlyID, "A remark", ownerHuman, nil, nil); err != nil {
+	if _, err := svc.AddDeckGlobalRemark(ctx, owner, shared.ID, readOnlyID, "A remark", nil, nil); err != nil {
 		t.Fatalf("remark from the read-only thread: %v", err)
 	}
-	_, messageID, err := svc.SendDeckFeedback(ctx, ownerID, sendOf(owner, domain.ThreadSummary{ID: readOnlyID, TeamID: &teamID}, shared.ID, ownerHuman, nil))
+	_, messageID, _, err := svc.SendDeckFeedback(ctx, ownerID, sendOf(owner, domain.ThreadSummary{ID: readOnlyID, TeamID: &teamID}, shared.ID, ownerHuman, nil))
 	if err != nil || messageID == nil {
 		t.Fatalf("read-only send: %v, %v", messageID, err)
 	}

@@ -37,7 +37,7 @@ func TestRemarkTakesTheRoundRead(t *testing.T) {
 			t.Fatalf("%s: block remark round = %d (err %v), want %d", c.name, blockRound, err, c.want)
 		}
 
-		if _, err := svc.AddDeckGlobalRemark(context.Background(), 9, 10, "note", 77, nil, nil); err != nil {
+		if _, err := svc.AddDeckGlobalRemark(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 9, 10, "note", nil, nil); err != nil {
 			t.Fatalf("%s: unexpected AddDeckGlobalRemark error: %v", c.name, err)
 		}
 		if repo.insertedReadRound != c.want {

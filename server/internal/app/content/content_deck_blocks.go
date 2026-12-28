@@ -237,15 +237,19 @@ func remarkAuthor(actor domain.Actor, agentID int64, sessionID *int64) domain.Ac
 	return author
 }
 
-func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, threadID, blockID int64, in AddBlockRemarkInput) (domain.BlockRemark, error) {
+func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, threadID, blockID int64, in AddBlockRemarkInput) (domain.BlockRemark, []string, error) {
+	reviewing, err := s.isHumanReviewingHumanDeck(ctx, actor, threadID, blockID)
+	if err != nil {
+		return domain.BlockRemark{}, nil, err
+	}
 	_, agentID, sessionID, err := s.requireThreadWriter(ctx, actor, threadID)
 	if err != nil {
-		return domain.BlockRemark{}, err
+		return domain.BlockRemark{}, nil, err
 	}
 	body := strings.TrimSpace(in.Body)
 	bodyRunes := utf8.RuneCountInString(body)
 	if bodyRunes < domain.RemarkBodyMinLen || bodyRunes > domain.RemarkBodyMaxLen {
-		return domain.BlockRemark{}, domain.InvalidInput(
+		return domain.BlockRemark{}, nil, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Remark body must be between 1 and 200,000 characters.",
 			"Provide a non-empty remark up to 200,000 characters.",
@@ -300,9 +304,15 @@ func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, thread
 		return nil
 	})
 	if err != nil {
-		return domain.BlockRemark{}, err
+		return domain.BlockRemark{}, nil, err
 	}
-	return created, nil
+	woken := []string{}
+	if !reviewing {
+		woken = s.warnBlockAuthor(ctx, actor, threadID, blockID, func(who string, bid int64, subject string) string {
+			return domain.LineBlockRemark(who, bid, threadID, subject)
+		})
+	}
+	return created, woken, nil
 }
 
 // blockProposalPayload normalizes the editable payload of a block proposal:
@@ -332,17 +342,17 @@ func blockProposalPayload(op string, in CreateBlockProposalInput) (*string, *str
 	return contentPtr, captionPtr, reasonPtr, nil
 }
 
-func (s *Service) CreateBlockProposal(ctx context.Context, actor domain.Actor, threadID, blockID int64, in CreateBlockProposalInput) (domain.BlockProposal, error) {
+func (s *Service) CreateBlockProposal(ctx context.Context, actor domain.Actor, threadID, blockID int64, in CreateBlockProposalInput) (domain.BlockProposal, []string, error) {
 	_, agentID, sessionID, err := s.requireThreadWriter(ctx, actor, threadID)
 	if err != nil {
-		return domain.BlockProposal{}, err
+		return domain.BlockProposal{}, nil, err
 	}
 	op := strings.ToLower(strings.TrimSpace(in.Operation))
 	if op == "" {
 		op = "edit"
 	}
 	if op != "edit" && op != "archive" {
-		return domain.BlockProposal{}, domain.InvalidInput(
+		return domain.BlockProposal{}, nil, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Proposal operation must be 'edit' or 'archive'.",
 			"Specify 'edit' or 'archive'.",
@@ -351,7 +361,7 @@ func (s *Service) CreateBlockProposal(ctx context.Context, actor domain.Actor, t
 	}
 	contentPtr, captionPtr, reasonPtr, ref := blockProposalPayload(op, in)
 	if ref != nil {
-		return domain.BlockProposal{}, ref
+		return domain.BlockProposal{}, nil, ref
 	}
 
 	now := s.clock.Now().UTC()
@@ -365,11 +375,11 @@ func (s *Service) CreateBlockProposal(ctx context.Context, actor domain.Actor, t
 			return err
 		}
 		if op == "edit" && blk.Type == "section" && contentPtr != nil {
-			c, ref := domain.ValidateSectionContent(*contentPtr)
+			validated, ref := domain.ValidateSectionContent(*contentPtr)
 			if ref != nil {
 				return ref
 			}
-			contentPtr = &c
+			contentPtr = &validated
 		}
 		verBase := in.VersionBase
 		if verBase <= 0 {
@@ -394,9 +404,12 @@ func (s *Service) CreateBlockProposal(ctx context.Context, actor domain.Actor, t
 		return nil
 	})
 	if err != nil {
-		return domain.BlockProposal{}, err
+		return domain.BlockProposal{}, nil, err
 	}
-	return created, nil
+	woken := s.warnBlockAuthor(ctx, actor, threadID, blockID, func(who string, bid int64, subject string) string {
+		return domain.LineBlockProposal(who, created.ID, bid, threadID, subject)
+	})
+	return created, woken, nil
 }
 
 // ListBlockProposals returns proposals attached to a block, filtered to

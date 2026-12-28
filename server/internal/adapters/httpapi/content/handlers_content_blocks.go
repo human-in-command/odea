@@ -146,17 +146,11 @@ func (h *Handler) setBlockStatus(w http.ResponseWriter, r *http.Request) (blockC
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return none, deckGesture{}, false
 	}
-	// Read before the write: a failed read refuses it, with nothing done.
-	reviewing, err := h.isHumanReviewingHumanDeck(r.Context(), actor, threadID, blockID)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, deckGesture{}, false
-	}
 	round, ok := h.readerRound(w, r)
 	if !ok {
 		return none, deckGesture{}, false
 	}
-	blk, err := h.deps.Content.SetBlockStatus(r.Context(), actor, threadID, blockID, contentapp.SetBlockStatusInput{
+	blk, woken, err := h.deps.Content.SetBlockStatus(r.Context(), actor, threadID, blockID, contentapp.SetBlockStatusInput{
 		Status:  body.Status,
 		Version: body.Version,
 		Round:   round,
@@ -164,16 +158,6 @@ func (h *Handler) setBlockStatus(w http.ResponseWriter, r *http.Request) (blockC
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return none, deckGesture{}, false
-	}
-	statusLabel := ""
-	if blk.Status != nil {
-		statusLabel = domain.BlockStatusLabel(*blk.Status, blk.Choices)
-	}
-	woken := []string{}
-	if !reviewing {
-		woken = h.warnBlockAuthor(r.Context(), actor, threadID, blockID, func(who string, bid int64, subject string) string {
-			return domain.LineBlockStatus(who, bid, statusLabel, threadID, subject)
-		})
 	}
 	gesture := deckGesture{threadID: threadID, deckID: blk.DeckID, round: round}
 	return blockChangedResponse{Block: BlockToJSON(blk), Woken: woken}, gesture, true

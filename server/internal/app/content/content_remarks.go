@@ -14,11 +14,13 @@ import (
 // AddDeckGlobalRemarkResult holds the created global deck remark and its
 // author identity.
 type AddDeckGlobalRemarkResult struct {
+	DeckID   int64
 	RemarkID int64
 	Round    int
 	Body     string
 	Author   domain.ActorIdentity
 	At       time.Time
+	Woken    []string
 }
 
 // LoadDeckRemarkPage reads one page of the remarks of deckID in id order from
@@ -49,26 +51,41 @@ func (s *Service) LoadDeckRemarkPage(ctx context.Context, actor domain.Actor, th
 // AddDeckGlobalRemark appends a deck-wide remark in the round the human reads
 // (see domain.DeckReviewClose): the deck's round, or the last delivered round
 // while a later round is a draft (#1900).
-func (s *Service) AddDeckGlobalRemark(ctx context.Context, deckID, threadID int64, rawBody string, byAgent int64, bySession *int64, round *int) (AddDeckGlobalRemarkResult, error) {
+func (s *Service) AddDeckGlobalRemark(ctx context.Context, actor domain.Actor, deckID, threadID int64, rawBody string, round *int, ensureHuman func(context.Context, domain.Actor) (int64, string, error)) (AddDeckGlobalRemarkResult, error) {
 	text := strings.TrimSpace(rawBody)
 	if text == "" || utf8.RuneCountInString(text) > domain.RemarkBodyMaxLen {
 		return AddDeckGlobalRemarkResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Remark body must be 1..200,000 characters.", "Provide a non-empty remark body.")
+	}
+	deck, err := s.GetDeck(ctx, actor, threadID, deckID, false)
+	if err != nil {
+		return AddDeckGlobalRemarkResult{}, err
+	}
+	deckID = deck.ID
+	if deck.ArchivedAt != nil {
+		return AddDeckGlobalRemarkResult{}, domain.Conflict(apiv3.CodeDocumentArchived, "Cannot remark on an archived document.", "Restore the document first.")
+	}
+	byAgent, bySession, err := s.deckRemarkActor(ctx, actor, ensureHuman)
+	if err != nil {
+		return AddDeckGlobalRemarkResult{}, err
 	}
 	var (
 		now         time.Time
 		remarkID    int64
 		remarkRound int
 	)
-	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
 		if _, now, err = s.lockDeckThenClock(txCtx, deckID); err != nil {
 			return err
 		}
-		dk, err := s.stores.Decks.GetDeck(txCtx, threadID, deckID, true)
+		lockedDeck, err := s.stores.Decks.GetDeck(txCtx, threadID, deckID, true)
 		if err != nil {
 			return err
 		}
-		readRound := domain.ReaderRound(dk.State, dk.Round, round)
+		if lockedDeck.ArchivedAt != nil {
+			return domain.Conflict(apiv3.CodeDocumentArchived, "Cannot remark on an archived document.", "Restore the document first.")
+		}
+		readRound := domain.ReaderRound(lockedDeck.State, lockedDeck.Round, round)
 		remarkID, remarkRound, err = s.stores.RemarkWrites.InsertDeckGlobalRemark(txCtx, deckID, threadID, readRound, text, byAgent, bySession, now)
 		return err
 	})
@@ -77,13 +94,47 @@ func (s *Service) AddDeckGlobalRemark(ctx context.Context, deckID, threadID int6
 	}
 	author, _ := s.stores.RemarkWrites.GetAgentIdentity(ctx, byAgent)
 	author.SessionID = bySession
+	woken := s.warnDeckOwnerOfRemark(ctx, actor, threadID, deck)
 	return AddDeckGlobalRemarkResult{
+		DeckID:   deckID,
 		RemarkID: remarkID,
 		Round:    remarkRound,
 		Body:     text,
 		Author:   author,
 		At:       now,
+		Woken:    woken,
 	}, nil
+}
+
+func (s *Service) deckRemarkActor(ctx context.Context, actor domain.Actor, ensureHuman func(context.Context, domain.Actor) (int64, string, error)) (int64, *int64, error) {
+	switch actor.Kind {
+	case domain.ActorOperator:
+		if ensureHuman != nil {
+			agentID, _, err := ensureHuman(ctx, actor)
+			return agentID, nil, err
+		}
+		agentID, err := s.stores.ThreadAgents.EnsureHumanAgent(ctx, actor.UserID, actor.UserLogin, s.clock.Now().UTC())
+		return agentID, nil, err
+	case domain.ActorSession:
+		sid := actor.SessionID
+		return actor.AgentID, &sid, nil
+	default:
+		return 0, nil, domain.Forbidden(apiv3.CodeAccessDenied, "Only a session or human operator can post a deck remark.", "Authenticate with a session or UI cookie.")
+	}
+}
+
+func (s *Service) warnDeckOwnerOfRemark(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck) []string {
+	woken := []string{}
+	if actor.Kind == domain.ActorOperator && strings.EqualFold(strings.TrimSpace(deck.Audience), "human") {
+		return woken
+	}
+	name, err := s.WarnAgent(ctx, actor, threadID, deck.OwnerAgent, deck.CreatedSession, func(who, subject string) string {
+		return domain.LineDeckRemark(who, deck.ID, threadID, subject)
+	})
+	if err == nil && name != "" {
+		woken = append(woken, name)
+	}
+	return woken
 }
 
 // ResolveParentRemarkAnchor loads the anchor of replyTo on blockID when a

@@ -44,9 +44,9 @@ type correctionWrite struct {
 
 // CorrectBlock applies an edit or an archive to a block as an accepted proposal,
 // in one transaction, and returns the proposal id.
-func (s *Service) CorrectBlock(ctx context.Context, actor domain.Actor, in CorrectBlockInput) (int64, error) {
+func (s *Service) CorrectBlock(ctx context.Context, actor domain.Actor, in CorrectBlockInput) (int64, []string, error) {
 	if in.Operation != "edit" && in.Operation != "archive" {
-		return 0, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid proposal operation.", "Use 'edit' or 'archive'.")
+		return 0, nil, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid proposal operation.", "Use 'edit' or 'archive'.")
 	}
 	now := s.clock.Now().UTC()
 	var propID int64
@@ -79,9 +79,12 @@ func (s *Service) CorrectBlock(ctx context.Context, actor domain.Actor, in Corre
 		return s.writeCorrection(txCtx, run, st, plan, propID)
 	})
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
-	return propID, nil
+	woken := s.warnBlockAuthor(ctx, actor, in.ThreadID, in.BlockID, func(who string, bid int64, subject string) string {
+		return domain.LineBlockCorrection(who, bid, in.ThreadID, subject)
+	})
+	return propID, woken, nil
 }
 
 // writeCorrection writes the new state of the block, keeps it in the block's

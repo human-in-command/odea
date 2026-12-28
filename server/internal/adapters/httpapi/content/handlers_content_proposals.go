@@ -12,58 +12,85 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (h *Handler) handleCreateBlockProposal(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
+type parsedProposalRequest struct {
+	threadID    int64
+	blockID     int64
+	operation   string
+	versionBase int
+	content     *string
+	caption     *string
+	reason      *string
+}
+
+func (h *Handler) decodeProposalRequest(writer http.ResponseWriter, request *http.Request) (parsedProposalRequest, bool) {
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return parsedProposalRequest{}, false
 	}
-	blockID, err := httpx.ParsePositiveID(r.PathValue("block_id"), "block_id")
+	blockID, err := httpx.ParsePositiveID(request.PathValue("block_id"), "block_id")
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return parsedProposalRequest{}, false
 	}
 	var body proposeBody
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return parsedProposalRequest{}, false
 	}
 	versionBase := body.VersionBase
 	if versionBase <= 0 && body.Version > 0 {
 		versionBase = body.Version
 	}
-	op := strings.TrimSpace(body.Operation)
-	if op == "" {
+	operation := strings.TrimSpace(body.Operation)
+	if operation == "" {
 		if body.Archive {
-			op = "archive"
+			operation = "archive"
 		} else {
-			op = "edit"
+			operation = "edit"
 		}
 	}
+	return parsedProposalRequest{
+		threadID:    threadID,
+		blockID:     blockID,
+		operation:   operation,
+		versionBase: versionBase,
+		content:     body.Content,
+		caption:     body.Caption,
+		reason:      body.Reason,
+	}, true
+}
 
-	// Operator UI corrections apply immediately as an accepted proposal.
-	if actor.Kind == domain.ActorOperator && strings.HasPrefix(r.URL.Path, "/api/v3/ui/") && h.deps.DBReady {
-		h.handleUICorrectBlock(w, r, actor, threadID, blockID, op, versionBase, body.Content, body.Caption, body.Reason)
+func (h *Handler) handleCreateBlockProposal(writer http.ResponseWriter, request *http.Request) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	req, ok := h.decodeProposalRequest(writer, request)
+	if !ok {
 		return
 	}
-
-	prop, err := h.deps.Content.CreateBlockProposal(r.Context(), actor, threadID, blockID, contentapp.CreateBlockProposalInput{
-		Operation:   op,
-		Content:     body.Content,
-		Caption:     body.Caption,
-		Reason:      body.Reason,
-		VersionBase: versionBase,
+	applyImmediately := actor.Kind == domain.ActorOperator && strings.HasPrefix(request.URL.Path, "/api/v3/ui/") && h.deps.DBReady
+	prop, propID, woken, err := h.deps.Content.SubmitBlockProposal(request.Context(), actor, contentapp.SubmitBlockProposalInput{
+		ThreadID:         req.threadID,
+		BlockID:          req.blockID,
+		Operation:        req.operation,
+		Content:          req.content,
+		Caption:          req.caption,
+		Reason:           req.reason,
+		VersionBase:      req.versionBase,
+		ApplyImmediately: applyImmediately,
+		LoadThread:       h.LoadThreadForDeckAction,
+		LookupActor:      h.LookupDeckActor,
 	})
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, proposalCreateResponse{
+	if applyImmediately {
+		h.writeBlockCorrectedResponse(writer, request, actor, req.threadID, req.blockID, propID, woken)
+		return
+	}
+	httpx.WriteJSON(writer, http.StatusCreated, proposalCreateResponse{
 		Proposal: ProposalToJSON(prop),
-		Woken: h.warnBlockAuthor(r.Context(), actor, threadID, blockID, func(who string, bid int64, subject string) string {
-			return domain.LineBlockProposal(who, prop.ID, bid, threadID, subject)
-		}),
+		Woken:    woken,
 	})
 }
 
@@ -179,7 +206,8 @@ func (h *Handler) handleRejectProposal(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	if err := h.deps.Content.RejectBlockProposal(r.Context(), actor, threadID, proposalID, actorAgentID, actorSessionID, reasonPtr); err != nil {
+	woken, err := h.deps.Content.RejectBlockProposal(r.Context(), actor, threadID, proposalID, actorAgentID, actorSessionID, reasonPtr)
+	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
@@ -190,7 +218,7 @@ func (h *Handler) handleRejectProposal(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.WriteJSON(w, http.StatusOK, proposalDecisionResponse{
 		Proposal: propJSON,
-		Woken:    h.warnProposer(r.Context(), actor, threadID, proposalID, false),
+		Woken:    woken,
 	})
 }
 

@@ -73,7 +73,7 @@ func TestChoiceOnThePreviousVersion(t *testing.T) {
 		}
 
 		round := 1
-		if _, err := svc.SetBlockStatus(ctx, reader, threadID, panel.ID, contentapp.SetBlockStatusInput{Status: &blue, Version: panel.Version, Round: &round}); err != nil {
+		if _, _, err := svc.SetBlockStatus(ctx, reader, threadID, panel.ID, contentapp.SetBlockStatusInput{Status: &blue, Version: panel.Version, Round: &round}); err != nil {
 			t.Fatalf("choose on version 1: %v", err)
 		}
 		v, err := repo.LockDeckVersion(ctx, deck.ID)

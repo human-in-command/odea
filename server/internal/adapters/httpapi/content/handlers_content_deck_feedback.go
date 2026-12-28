@@ -70,20 +70,6 @@ func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	deck, err := h.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	deckID = deck.ID
-	if deck.ArchivedAt != nil {
-		httpx.WriteError(w, r, h.deps.Logger, domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first."))
-		return
-	}
-	if err := h.deps.Content.CanEditDeck(r.Context(), actor, deck.OwnerAgent); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
 	humanAgentID, _, whoName, err := h.LookupDeckActor(r.Context(), actor)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -95,26 +81,24 @@ func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	read, messageID, err := h.deps.Content.SendDeckFeedback(r.Context(), actor.UserID, contentapp.DeckFeedbackSend{
+	read, messageID, woken, err := h.deps.Content.SendDeckFeedback(r.Context(), actor.UserID, contentapp.DeckFeedbackSend{
 		Actor: actor, Thread: th, DeckID: deckID, HumanAgentID: humanAgentID, Round: round, SinceRemarkID: sinceRemID,
 		Compose: func(deck domain.Deck, remarks []domain.BlockRemark, accessMode string) (string, domain.DocumentEvent) {
 			return buildDeckFeedbackMessage(threadID, deck, whoName, remarks, accessMode == domain.DeckAccessModeRead)
 		},
+		PublishMessage: func(ctx context.Context, tid, mid int64) {
+			h.deps.PublishThreadMessageWakeup(ctx, tid, mid, domain.MessageKindSystem)
+		},
+		WakeHibernated: h.deps.WakeHibernatedThread,
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
 
-	woken := []string{}
-	if messageID != nil {
-		h.deps.PublishThreadMessageWakeup(r.Context(), threadID, *messageID, domain.MessageKindSystem)
-		woken = h.warnDeckFeedbackReaders(r.Context(), actor, threadID, read)
-		h.deps.WakeHibernatedThread(r.Context(), threadID)
-	}
 	comment := string(domain.DeckFeedbackCommentOf(read))
-	out := deckFeedbackActionToJSON(action, deckID, threadID, messageID, comment, woken)
-	out.Reader = h.deckReader(r.Context(), actor, deckGesture{threadID: threadID, deckID: deckID})
+	out := deckFeedbackActionToJSON(action, read.ID, threadID, messageID, comment, woken)
+	out.Reader = h.deckReader(r.Context(), actor, deckGesture{threadID: threadID, deckID: read.ID})
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
@@ -153,19 +137,6 @@ func buildDeckFeedbackMessage(threadID int64, deck domain.Deck, whoName string, 
 		content = head + "\n" + detail
 	}
 	return content, eventData
-}
-
-// warnDeckFeedbackReaders leaves the targeted breadcrumbs of a send for the authors
-// who do not receive the thread message, and returns who they woke.
-func (h *Handler) warnDeckFeedbackReaders(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck) []string {
-	woken := []string{}
-	if h.deps.Content == nil {
-		return woken
-	}
-	if names, err := h.deps.Content.WarnDeckFeedback(ctx, actor, threadID, deck.ID); err == nil {
-		woken = append(woken, names...)
-	}
-	return woken
 }
 
 // deckFeedbackActionResponse is the answer of a feedback send or validate. Fields

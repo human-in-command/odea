@@ -144,12 +144,12 @@ func TestRejectAndWithdrawBlockProposal(t *testing.T) {
 		BlockPanels:        repo,
 	}, nil, clk, domain.SecretKeyRing{})
 
-	err := svc.RejectBlockProposal(context.Background(), domain.Actor{Kind: domain.ActorSession, AgentID: 7, UserID: 1}, 10, 9, 7, nil, nil)
+	_, err := svc.RejectBlockProposal(context.Background(), domain.Actor{Kind: domain.ActorSession, AgentID: 7, UserID: 1}, 10, 9, 7, nil, nil)
 	var ref *domain.Refusal
 	if !errors.As(err, &ref) || ref.Status != 403 {
 		t.Fatalf("expected 403 for non-owner session reject, got %v", err)
 	}
-	if err := svc.RejectBlockProposal(context.Background(), domain.Actor{Kind: domain.ActorSession, AgentID: 42, UserID: 1}, 10, 9, 42, nil, nil); err != nil || !repo.rejected {
+	if _, err := svc.RejectBlockProposal(context.Background(), domain.Actor{Kind: domain.ActorSession, AgentID: 42, UserID: 1}, 10, 9, 42, nil, nil); err != nil || !repo.rejected {
 		t.Fatalf("expected owner reject to succeed, err=%v rejected=%v", err, repo.rejected)
 	}
 
@@ -187,7 +187,7 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 			return tid == 10, nil
 		})
-		err := svc.RejectBlockProposal(context.Background(), op, 10, 9, 1, nil, nil)
+		_, err := svc.RejectBlockProposal(context.Background(), op, 10, 9, 1, nil, nil)
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Status != 404 || repo.rejected {
 			t.Fatalf("expected 404 without mutation, got err=%v rejected=%v", err, repo.rejected)
@@ -214,7 +214,7 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 			return tid == 10, nil
 		})
-		err := svc.RejectBlockProposal(context.Background(), op, 10, 9, 1, nil, nil)
+		_, err := svc.RejectBlockProposal(context.Background(), op, 10, 9, 1, nil, nil)
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Status != 403 || ref.Code != "deck_readonly" || repo.rejected {
 			t.Fatalf("expected 403 deck_readonly without mutation, got err=%v rejected=%v", err, repo.rejected)
@@ -248,7 +248,7 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 			return tid == 10, nil
 		})
-		_, err := svc.AcceptProposal(context.Background(), op, 10, 9, 1, nil)
+		_, _, err := svc.AcceptProposal(context.Background(), op, 10, 9, 1, nil)
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Status != 404 || repo.accepted {
 			t.Fatalf("expected 404 without mutation, got err=%v accepted=%v", err, repo.accepted)
@@ -282,7 +282,7 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 			return tid == 10, nil
 		})
-		_, err := svc.AcceptProposal(context.Background(), op, 10, 9, 1, nil)
+		_, _, err := svc.AcceptProposal(context.Background(), op, 10, 9, 1, nil)
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Status != 403 || ref.Code != "deck_readonly" || repo.accepted {
 			t.Fatalf("expected 403 deck_readonly without mutation, got err=%v accepted=%v", err, repo.accepted)

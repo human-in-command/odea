@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	contentapp "odea/server/internal/app/content"
@@ -123,53 +122,18 @@ func (h *Handler) addDeckRemark(w http.ResponseWriter, r *http.Request) (globalR
 	if text == "" {
 		text = strings.TrimSpace(body.Text)
 	}
-	if text == "" || utf8.RuneCountInString(text) > domain.RemarkBodyMaxLen {
-		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Remark body must be 1..200,000 characters.", "Provide a non-empty remark body."))
-		return none, deckGesture{}, false
-	}
-	deck, err := h.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, deckGesture{}, false
-	}
-	deckID = deck.ID
-	if deck.ArchivedAt != nil {
-		httpx.WriteError(w, r, h.deps.Logger, domain.Conflict(apiv3.CodeDocumentArchived, "Cannot remark on an archived document.", "Restore the document first."))
-		return none, deckGesture{}, false
-	}
-	var (
-		byAgent   int64
-		bySession *int64
-	)
-	switch actor.Kind {
-	case domain.ActorOperator:
-		agentID, _, err := h.deps.EnsureHumanAgent(r.Context(), actor)
-		if err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, err)
-			return none, deckGesture{}, false
-		}
-		byAgent = agentID
-	case domain.ActorSession:
-		byAgent = actor.AgentID
-		sid := actor.SessionID
-		bySession = &sid
-	default:
-		httpx.WriteError(w, r, h.deps.Logger, domain.Forbidden(apiv3.CodeAccessDenied, "Only a session or human operator can post a deck remark.", "Authenticate with a session or UI cookie."))
-		return none, deckGesture{}, false
-	}
-
 	round, ok := h.readerRound(w, r)
 	if !ok {
 		return none, deckGesture{}, false
 	}
-	res, err := h.deps.Content.AddDeckGlobalRemark(r.Context(), deckID, threadID, text, byAgent, bySession, round)
+	res, err := h.deps.Content.AddDeckGlobalRemark(r.Context(), actor, deckID, threadID, text, round, h.deps.EnsureHumanAgent)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return none, deckGesture{}, false
 	}
 	at := res.At.Format(time.RFC3339Nano)
 	return globalRemarkCreatedResponse{
-		DocumentID: deckID,
+		DocumentID: res.DeckID,
 		Remark: globalRemarkResponse{
 			ID:        res.RemarkID,
 			Round:     res.Round,
@@ -179,25 +143,8 @@ func (h *Handler) addDeckRemark(w http.ResponseWriter, r *http.Request) (globalR
 			At:        at,
 			CreatedAt: at,
 		},
-		Woken: h.warnDeckOwnerOfRemark(r.Context(), actor, threadID, deck),
-	}, deckGesture{threadID: threadID, deckID: deckID, round: round}, true
-}
-
-// warnDeckOwnerOfRemark wakes the deck's owner about a global remark and returns
-// the woken names, [] when none. A human annotating a human-targeted deck wakes
-// nobody mid-review: the agent is woken once on final feedback.
-func (h *Handler) warnDeckOwnerOfRemark(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck) []string {
-	woken := []string{}
-	if actor.Kind == domain.ActorOperator && strings.EqualFold(strings.TrimSpace(deck.Audience), "human") {
-		return woken
-	}
-	name, err := h.deps.Content.WarnAgent(ctx, actor, threadID, deck.OwnerAgent, deck.CreatedSession, func(who, subject string) string {
-		return domain.LineDeckRemark(who, deck.ID, threadID, subject)
-	})
-	if err == nil && name != "" {
-		woken = append(woken, name)
-	}
-	return woken
+		Woken: res.Woken,
+	}, deckGesture{threadID: threadID, deckID: res.DeckID, round: round}, true
 }
 
 func (h *Handler) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
@@ -246,17 +193,11 @@ func (h *Handler) addBlockRemark(w http.ResponseWriter, r *http.Request) (blockR
 	if replyTo != nil && len(anchorBytes) == 0 {
 		anchorBytes, anchorVersion, anchorResumed = h.deps.Content.ResolveParentRemarkAnchor(r.Context(), actor, threadID, *replyTo, blockID, anchorVersion)
 	}
-	// Read before the write: a failed read refuses it, with nothing done.
-	reviewing, err := h.isHumanReviewingHumanDeck(r.Context(), actor, threadID, blockID)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, deckGesture{}, false
-	}
 	round, ok := h.readerRound(w, r)
 	if !ok {
 		return none, deckGesture{}, false
 	}
-	rm, err := h.deps.Content.AddBlockRemark(r.Context(), actor, threadID, blockID, contentapp.AddBlockRemarkInput{
+	rm, woken, err := h.deps.Content.AddBlockRemark(r.Context(), actor, threadID, blockID, contentapp.AddBlockRemarkInput{
 		Body:          body.Body,
 		Anchor:        anchorBytes,
 		AnchorVersion: anchorVersion,
@@ -266,12 +207,6 @@ func (h *Handler) addBlockRemark(w http.ResponseWriter, r *http.Request) (blockR
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return none, deckGesture{}, false
-	}
-	woken := []string{}
-	if !reviewing {
-		woken = h.warnBlockAuthor(r.Context(), actor, threadID, blockID, func(who string, bid int64, subject string) string {
-			return domain.LineBlockRemark(who, bid, threadID, subject)
-		})
 	}
 	resp := blockRemarkCreatedResponse{BlockID: blockID, Remark: remarkToJSON(rm), Woken: woken}
 	if replyTo != nil {

@@ -119,7 +119,7 @@ func TestAnsweredDeckRoundNeverMoves(t *testing.T) {
 	propose := func(t *testing.T, a answered) int64 {
 		t.Helper()
 		accepted := "Two, accepted"
-		prop, err := a.e.content.CreateBlockProposal(context.Background(), a.author, a.e.threadID, a.second,
+		prop, _, err := a.e.content.CreateBlockProposal(context.Background(), a.author, a.e.threadID, a.second,
 			contentapp.CreateBlockProposalInput{Content: &accepted})
 		if err != nil {
 			t.Fatalf("propose: %v", err)
@@ -132,7 +132,7 @@ func TestAnsweredDeckRoundNeverMoves(t *testing.T) {
 		if _, err := a.e.pool.Exec(ctx, `UPDATE blocks SET owner_agent = $1 WHERE id = $2`, a.e.authorID, a.second); err != nil {
 			t.Fatalf("owner: %v", err)
 		}
-		if _, err := a.e.content.AcceptProposal(ctx, a.author, a.e.threadID, propose(t, a), a.e.authorID, &a.e.newSess); err != nil {
+		if _, _, err := a.e.content.AcceptProposal(ctx, a.author, a.e.threadID, propose(t, a), a.e.authorID, &a.e.newSess); err != nil {
 			t.Fatalf("accept: %v", err)
 		}
 	}
@@ -266,7 +266,7 @@ func TestAnsweredDeckRoundNeverMoves(t *testing.T) {
 		a := setup(t)
 		ctx := context.Background()
 		fixed := "One, fixed by the reader"
-		if _, err := a.e.content.CorrectBlock(ctx, a.e.operator, contentapp.CorrectBlockInput{
+		if _, _, err := a.e.content.CorrectBlock(ctx, a.e.operator, contentapp.CorrectBlockInput{
 			ThreadID: a.e.threadID, BlockID: a.first, HumanAgentID: a.e.humanID, Operation: "edit", Version: 1, Content: &fixed,
 		}); err != nil {
 			t.Fatalf("correct: %v", err)
@@ -278,7 +278,7 @@ func TestAnsweredDeckRoundNeverMoves(t *testing.T) {
 		if _, err := a.e.content.AddDeckSection(ctx, a.e.operator, deck, a.e.threadID, a.e.humanID, "Notes", nil); err != nil {
 			t.Fatalf("section: %v", err)
 		}
-		if _, err := a.e.content.AcceptProposal(ctx, a.e.operator, a.e.threadID, propose(t, a), a.e.humanID, nil); err != nil {
+		if _, _, err := a.e.content.AcceptProposal(ctx, a.e.operator, a.e.threadID, propose(t, a), a.e.humanID, nil); err != nil {
 			t.Fatalf("accept: %v", err)
 		}
 		post(t, a, fmt.Sprintf("/blocks/%d/move", a.second), map[string]any{"after": 0, "version": 3})
