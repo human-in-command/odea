@@ -11,55 +11,15 @@ import (
 	"odea/server/internal/ports"
 )
 
-func isBackgroundJobDetail(detail string) bool {
-	d := strings.ToLower(strings.TrimSpace(detail))
-	return d == backgroundJobDetailFR || d == backgroundJobDetailEN
-}
-
-// isSessionWorking reports whether an open session's live presence indicates
-// real active LLM work. It first applies the screen rule (domain.SessionBusy),
-// then the httpapi extras: an in_turn flag with no LastSeenAt, a fresh
-// alive_busy pulse, and an explicit busy presence. Idle sessions running only
-// a background job return false.
+// isSessionWorking reports whether an open session does real LLM work.
 func isSessionWorking(now time.Time, pres *ports.SessionPresence) bool {
-	if pres == nil {
-		return false
-	}
-	if domain.SessionBusy(domain.PresenceFacts{
-		InTurn:        pres.InTurn,
-		ActivityState: pres.ActivityState,
-		ActivityAt:    pres.ActivityAt,
-		LastSeenAt:    pres.LastSeenAt,
-	}, now) {
-		return true
-	}
-	if pres.InTurn != nil && *pres.InTurn && pres.LastSeenAt.IsZero() {
-		return true
-	}
-	if strings.EqualFold(strings.TrimSpace(pres.PulseState), "alive_busy") {
-		refAt := pres.LastPulseAt
-		if refAt == nil && !pres.LastSeenAt.IsZero() {
-			t := pres.LastSeenAt
-			refAt = &t
-		}
-		if refAt == nil || now.Sub(*refAt) <= httpx.InTurnBusyWindow {
-			return true
-		}
-	}
-	return strings.EqualFold(strings.TrimSpace(pres.Presence), "busy")
+	return httpx.SessionWorkState(now, nil, pres) == domain.SessionWorkStateWorking
 }
 
-// isSessionBackgroundJob reports whether an open session has a fresh
-// background-job detail ("job de fond" or "background job") while not actively
-// performing LLM work.
+// isSessionBackgroundJob reports whether an open session only runs a
+// background task.
 func isSessionBackgroundJob(now time.Time, pres *ports.SessionPresence) bool {
-	if pres == nil || isSessionWorking(now, pres) {
-		return false
-	}
-	if pres.ActivityDetail == "" || httpx.IsPresenceActivityStale(now, pres) {
-		return false
-	}
-	return isBackgroundJobDetail(pres.ActivityDetail)
+	return httpx.SessionWorkState(now, nil, pres) == domain.SessionWorkStateBackground
 }
 
 func sessionActivityDisplayName(role, repo, code, agentName string) string {

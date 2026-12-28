@@ -19,6 +19,7 @@ type ConnectorActivityInput struct {
 	SessionID           int64
 	State               string
 	Detail              string
+	Background          bool
 	Since               *time.Time
 	Permission          *ConnectorActivityPermission
 	InputTokens         *int64
@@ -207,7 +208,9 @@ func (s *Service) creditConnectorActivityWorkSeconds(ctx context.Context, work [
 			continue
 		}
 		if prev, ok := prevMap[w.it.SessionID]; ok {
-			w.workByMin = distributeWorkingSeconds(prev.ActivityState, prev.ActivityAt, now)
+			if !prev.ActivityBackground {
+				w.workByMin = distributeWorkingSeconds(prev.ActivityState, prev.ActivityAt, now)
+			}
 		}
 	}
 }
@@ -372,14 +375,16 @@ func (s *Service) applyConnectorActivityPresence(ctx context.Context, work []*co
 		if w.normState != "" {
 			normState := w.normState
 			detail := truncateActivityDetail(w.it.Detail)
+			background := w.it.Background || domain.LegacyBackgroundActivity(normState, detail)
 			since := w.it.Since
 			s.mergeSessionPresence(ctx, w.it.SessionID, now, func(p *ports.SessionPresence) {
 				t := now
 				prevState := p.ActivityState
 				p.ActivityState = normState
 				p.ActivityDetail = detail
+				p.ActivityBackground = background
 				p.ActivityAt = &t
-				if normState == "working" {
+				if normState == "working" && !background {
 					markSessionPresenceBusy(p, now)
 				}
 				if since != nil {

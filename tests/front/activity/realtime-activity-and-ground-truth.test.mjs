@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { agentState, sessionActivityState, stateLine } from '../../../web/js/activity/activity-pure.js';
 import { createIgnition, ELECTRONS, IMPACT_LEAD_MS, recordDeliveryImpact, workingSynced } from '../../../web/js/network/network-pure.js';
 
-test('sessionActivityState and stateLine align Participants and Network on in_turn when activity is unknown', () => {
-  const sInconnueEnTour = { id: 42, in_turn: true, activity: { state: 'unknown' } };
+test('sessionActivityState and stateLine align Participants and Network on a working session without measure', () => {
+  const sInconnueEnTour = { id: 42, work_state: 'working', activity: { state: 'unknown' } };
   assert.equal(sessionActivityState(sInconnueEnTour), 'working');
   assert.deepEqual(stateLine(sInconnueEnTour, Date.now()), {
     state: 'working',
@@ -16,7 +16,7 @@ test('sessionActivityState and stateLine align Participants and Network on in_tu
   assert.equal(agentState([sInconnueEnTour]), 'working');
 
   // Explicit idle state (e.g. background job) must never be overwritten.
-  const sInactive = { id: 43, in_turn: false, activity: { state: 'idle', detail: 'job de fond' } };
+  const sInactive = { id: 43, work_state: 'background', activity: { state: 'idle' } };
   assert.equal(sessionActivityState(sInactive), 'idle');
 });
 

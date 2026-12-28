@@ -66,25 +66,29 @@ func TestSessionWorkingVsBackgroundJob(t *testing.T) {
 			wantBgJob:   false,
 		},
 		{
-			name: "idle with french background job detail",
+			name: "background task reported with french detail",
 			pres: &ports.SessionPresence{
 				LastSeenAt:     fresh,
 				InTurn:         &falseVal,
 				ActivityState:  "idle",
 				ActivityDetail: "job de fond",
 				ActivityAt:     &fresh,
+
+				ActivityBackground: true,
 			},
 			wantWorking: false,
 			wantBgJob:   true,
 		},
 		{
-			name: "idle with english background job detail",
+			name: "background task reported with english detail",
 			pres: &ports.SessionPresence{
 				LastSeenAt:     fresh,
 				InTurn:         &falseVal,
 				ActivityState:  "idle",
 				ActivityDetail: "background job",
 				ActivityAt:     &fresh,
+
+				ActivityBackground: true,
 			},
 			wantWorking: false,
 			wantBgJob:   true,
@@ -110,6 +114,17 @@ func TestSessionWorkingVsBackgroundJob(t *testing.T) {
 			},
 			wantWorking: true,
 			wantBgJob:   false,
+		},
+		{
+			name: "background task behind a working process",
+			pres: &ports.SessionPresence{
+				LastSeenAt:         fresh,
+				ActivityState:      "working",
+				ActivityBackground: true,
+				ActivityAt:         &fresh,
+			},
+			wantWorking: false,
+			wantBgJob:   true,
 		},
 		{
 			name: "idle without detail",

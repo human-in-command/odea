@@ -424,6 +424,7 @@ func (d *StuckSessionDetector) evaluateMessageNotReceived(ctx context.Context, n
 			ActivityState: p.ActivityState,
 			ActivityAt:    p.ActivityAt,
 			LastSeenAt:    p.LastSeenAt,
+			Background:    p.ActivityBackground,
 		}, now)
 		level := domain.MessageDeliveryLevel(domain.MessageDeliveryInput{
 			MessageID:      c.LaggingMessageID,

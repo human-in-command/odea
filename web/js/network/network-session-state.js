@@ -4,7 +4,7 @@ import { agentColor, paletteScene, repoSlot } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { sceneGraph } from './network-facts.js';
 import { h, sessionState } from '../core/core.js';
-import { isBackgroundJobDetail, knownState, sessionActivityState } from '../activity/activity-pure.js';
+import { sessionBackgroundJob, sessionWorking } from '../activity/activity-pure.js';
 import { showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
 import { tracking } from './network-tracking.js';
 import { workingSynced } from './network-pure.js';
@@ -28,7 +28,7 @@ function sharedModelOn() {
 export function sessionWorks(s) {
   if (s && s.__then && replayCut() !== null) return s.__then.works;
   const a = s && s.session_id != null ? activitySession(s.session_id) : null;
-  return !!a && sessionActivityState(a) === 'working';
+  return sessionWorking(a);
 }
 
 /**
@@ -48,8 +48,7 @@ export function nodeWorks(n, nowMs) {
  */
 export function backgroundJob(s) {
   const a = s && s.session_id != null ? activitySession(s.session_id) : null;
-  const act = a && a.activity;
-  return act && knownState(act) === 'idle' && isBackgroundJobDetail(act.detail) ? (act.since || '') : null;
+  return sessionBackgroundJob(a) ? (a?.activity?.since || '') : null;
 }
 
 /**

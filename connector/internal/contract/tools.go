@@ -87,6 +87,7 @@ const MaxPermissionDescription = 500
 type Activity struct {
 	State                 string
 	Detail                string
+	Background            bool
 	Since                 string
 	PermissionTool        string
 	PermissionDescription string

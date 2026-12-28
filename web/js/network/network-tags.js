@@ -13,7 +13,7 @@ import { contextText, measureState } from '../sessions/sessions-pure.js';
 import { currentZone } from './network-zone.js';
 import { detailSig, readCurves, readCurvesDay, tokensCurve } from './network-curves.js';
 import { detailsSession } from './network-tips.js';
-import { duration, kTokens, knownState, tokensPerHourText } from '../activity/activity-pure.js';
+import { duration, kTokens, sessionWorking, tokensPerHourText } from '../activity/activity-pure.js';
 import { graph as sharedGraph } from './network-graph.js';
 import { liveContextMetrics, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
 import { modelPill } from '../participants/model-pure.js';
@@ -330,7 +330,7 @@ export function sessionTag(el, s) {
   const age = measureAge(cm);
   const act = s.session_id != null ? activitySession(s.session_id) : null;
   const working = s.__then && replayCut() !== null ? s.__then.works
-    : !!act && knownState(act.activity) === 'working';
+    : sessionWorking(act);
   const sinceJob = working ? null : backgroundJob(s);
   const job = sinceJob === null ? null : sinceJob ? duration(Math.max(0, (Date.now() - Date.parse(sinceJob)) / 1000)) : '';
   const pm = modelPill(s.model || (m && m.model), s.effort, s);

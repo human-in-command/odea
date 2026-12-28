@@ -380,7 +380,7 @@ test('sessions renders Work, Idle, To end columns, top-bar Sort/View toggles, an
         status: 200,
         headers: { get: () => null },
         json: async () => ({
-          machines: [{ machine: 'desk', sessions: [{ id: 1, in_turn: true, last_message_at: nowIso }] }],
+          machines: [{ machine: 'desk', sessions: [{ id: 1, work_state: 'working' }] }],
         }),
       };
     }

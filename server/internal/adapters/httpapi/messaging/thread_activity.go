@@ -9,11 +9,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-const (
-	backgroundJobDetailFR = "job de fond"
-	backgroundJobDetailEN = "background job"
-)
-
 // ThreadWorkingState summarizes whether an open thread currently has at least
 // one directly or transitively active LLM working session and/or background job
 // session (including spawned child/grandchild sessions and agent-only

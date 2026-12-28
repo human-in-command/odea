@@ -217,7 +217,7 @@ func (h *Handler) loadRecentDeliveries(ctx context.Context, actor domain.Actor, 
 	return out
 }
 
-// activityRevision joins "<id>:<state>:<detail>:<in_turn>" of the viewer's open
+// activityRevision joins "<id>:<state>:<detail>:<in_turn>:<work_state>" of the viewer's open
 // sessions with "|": it changes whenever a session's activity does.
 func (h *Handler) activityRevision(ctx context.Context, userID int64, now time.Time) string {
 	if h.deps.UI == nil {
@@ -234,10 +234,12 @@ func (h *Handler) activityRevision(ctx context.Context, userID int64, now time.T
 	parts := make([]string, 0, len(openSIDs))
 	for _, sid := range openSIDs {
 		state, detail, turn := "unknown", "", "0"
+		work := domain.SessionWorkStateUnknown
 		if p, ok := presMap[sid]; ok {
 			state, detail, turn = sessionActivityParts(now, p)
+			work = httpx.SessionWorkState(now, nil, &p)
 		}
-		parts = append(parts, strconv.FormatInt(sid, 10)+":"+state+":"+detail+":"+turn)
+		parts = append(parts, strconv.FormatInt(sid, 10)+":"+state+":"+detail+":"+turn+":"+string(work))
 	}
 	return strings.Join(parts, "|")
 }

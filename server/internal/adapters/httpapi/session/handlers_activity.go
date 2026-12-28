@@ -40,6 +40,7 @@ type activitySessionJSON struct {
 	Activity      *httpx.SessionActivityView `json:"activity"`
 	Tokens        *activityTokensJSON        `json:"tokens"`
 	InTurn        bool                       `json:"in_turn"`
+	WorkState     domain.SessionWorkState    `json:"work_state"`
 	LastMessageAt *string                    `json:"last_message_at"`
 	LastHour      *activityLastHourJSON      `json:"last_hour"`
 	WhyNot        *activityWhyNotJSON        `json:"why_not,omitempty"`
@@ -196,6 +197,7 @@ func buildActivitySessionEntry(
 		Activity:      actObj,
 		Tokens:        buildActivityTokensJSON(ar, isOwned),
 		InTurn:        inTurn,
+		WorkState:     httpx.SessionWorkState(now, nil, presPtr),
 		LastMessageAt: httpx.NullableTimeStr(lastMsgPtr),
 		LastHour:      buildActivityLastHourJSON(ar.SessionID, isOwned, hourMap),
 	}

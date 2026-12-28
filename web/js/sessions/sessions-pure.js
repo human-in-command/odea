@@ -1,7 +1,6 @@
 // @ts-check
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { working } from '../activity/activity-pure.js';
 import { isHibernatedSession } from './warm-hibernate-pure.js';
 import { isHandingOverSession } from './handoff-pure.js';
 import { contextPercent as pct } from './sessions-gauges-pure.js';
@@ -103,7 +102,7 @@ export function openSummary(lines) {
   return {
     open: openOnes.length,
     ecoute: openOnes.filter((s) => lineState(s) === 'ecoute').length,
-    midTurn: openOnes.filter((s) => s.metrics && s.metrics.in_turn).length,
+    midTurn: openOnes.filter((s) => lineState(s) === 'occupee' && inTurn(s)).length,
     injoignables: openOnes.filter((s) => lineState(s) === 'injoignable').length,
     plusHaut: highest,
   };
@@ -250,13 +249,6 @@ function cleanCause(s) {
   return null;
 }
 
-/** Working fallback when activity fetch is missing. @param {SessionLine} s @param {number} now */
-function workingLine(s, now) {
-  /** @type {{source?: string, at?: string|null}} */
-  const da = (s && s.last_activity) || {};
-  return working({ in_turn: inTurn(s) || lineState(s) === 'occupee',
-    last_message_at: da.source === 'message' ? da.at : null }, now);
-}
 
 /** @type {Record<string, number>} */
 const REASON_ORDER = { injoignable: 0, sans_fil: 1 };
@@ -270,7 +262,7 @@ export function arrangeSessions(lines, now, workingOnes = null, states = null) {
   /** @type {SessionLine[]} */ const eve = [];
   for (const s of lines || []) {
     if (s.ended_at || isHibernatedSession(s)) continue;
-    const atWork = workingOnes ? workingOnes.has(s.id) : workingLine(s, now);
+    const atWork = workingOnes ? workingOnes.has(s.id) : lineState(s) === 'occupee';
     const waits = !!states && states.get(s.id) === 'waiting';
     const cause = atWork || waits ? null : cleanCause(s);
     if (atWork) deck.push(s);
@@ -286,7 +278,7 @@ export function shownState(s) {
   const e = lineState(s);
   if (e === 'sans_reponse') return e;
   if (e !== 'injoignable' && isHandingOverSession(s)) return 'passation';
-  return e !== 'injoignable' && inTurn(s) ? 'tour' : e;
+  return e === 'occupee' && inTurn(s) ? 'tour' : e;
 }
 
 /** @param {SessionLine|null|undefined} s */

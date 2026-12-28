@@ -37,24 +37,21 @@ cas('silent for hours in an open thread: idle, not to clean', () => {
 
 cas('at work without open thread: at work, never to clean', () => {
   const r = P.arrangeSessions([
-    S(1, { no_open_thread: true, metrics: { percent: 10, in_turn: true } }),
-    S(2, { no_open_thread: true, last_activity: { at: ilYa(2), source: 'message' } }),
+    S(1, { no_open_thread: true, state: 'busy' }),
+    S(2, { no_open_thread: true, state: 'busy' }),
   ], NOW);
   assert.deepEqual(ids(r.travail), [1, 2]);
   assert.equal(r.nettoyer.length, 0);
 });
 
-cas('working: in turn, busy, or message less than 3 min ago; otherwise idle', () => {
+cas('working: only what the server calls busy, never a recent message', () => {
   const r = P.arrangeSessions([
     S(1, { metrics: { percent: 30, in_turn: true } }),
     S(2, { state: 'busy' }),
-    S(3, { last_activity: { at: ilYa(2.9), source: 'message' } }),
-    S(4, { last_activity: { at: ilYa(3.1), source: 'message' } }),
-    S(5, { last_activity: { at: ilYa(1), source: 'tour' } }),
-    S(6),
+    S(3, { last_activity: { at: ilYa(1), source: 'message' } }),
   ], NOW);
-  assert.deepEqual(ids(r.travail), [1, 2, 3]);
-  assert.deepEqual(ids(r.veille), [4, 5, 6]);
+  assert.deepEqual(ids(r.travail), [2]);
+  assert.deepEqual(ids(r.veille), [1, 3]);
 });
 
 cas('ended ones are arranged nowhere; each open one in a single column', () => {
@@ -64,8 +61,9 @@ cas('ended ones are arranged nowhere; each open one in a single column', () => {
   assert.deepEqual(P.filedCounts(r), { '': 3, nettoyer: 1, travail: 1, veille: 1 });
 });
 
-cas('shownState: "tour" takes precedence over listening, never over unreachable', () => {
-  assert.equal(P.shownState(S(1, { metrics: { in_turn: true } })), 'tour');
+cas('shownState: "tour" only on a session the server calls busy', () => {
+  assert.equal(P.shownState(S(1, { state: 'busy', metrics: { in_turn: true } })), 'tour');
+  assert.equal(P.shownState(S(1, { metrics: { in_turn: true } })), 'ecoute');
   assert.equal(P.shownState(S(1, { state: 'injoignable', metrics: { in_turn: true } })), 'injoignable');
   assert.equal(P.shownState(S(1)), 'ecoute');
   assert.equal(P.shownState(S(1, { handoff: { state: 'handoff_note' } })), 'passation');

@@ -294,6 +294,7 @@ func forYouHandoffFacts(h uiports.UIUnseenHandoff, pres *ports.SessionPresence) 
 			ActivityState: pres.ActivityState,
 			ActivityAt:    pres.ActivityAt,
 			LastSeenAt:    pres.LastSeenAt,
+			Background:    pres.ActivityBackground,
 			Ended:         h.SuccessorEnded,
 		}
 	}

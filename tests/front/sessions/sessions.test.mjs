@@ -80,13 +80,13 @@ cas('grouping: unreachable ones apart, order preserved in each group', () => {
 
 cas('summary: open, listening, in turn, unreachable, highest context', () => {
   const l = [
-    ses(1, { metrics: mes(49, { in_turn: true }) }),
+    ses(1, { state: 'busy', metrics: mes(49, { in_turn: true }) }),
     ses(2, { role: 'Incubator', metrics: mes(54) }),
     ses(3, { state: 'busy', metrics: mes(10, { in_turn: true }) }),
     ses(4, { state: 'injoignable', metrics: mes(99) }),
     ses(5, { ended_at: '2026-10-08T10:00:00Z' }),
   ];
-  assert.deepEqual(P.openSummary(l), { open: 4, ecoute: 2, midTurn: 2, injoignables: 1,
+  assert.deepEqual(P.openSummary(l), { open: 4, ecoute: 1, midTurn: 2, injoignables: 1,
     plusHaut: { nom: 'Incubator', pourcentage: 54 } });
 });
 

@@ -20,8 +20,10 @@ type SessionPresence struct {
 	InTurn         *bool
 	ActivityState  string // "", "working", "waiting", "idle", "unknown"
 	ActivityDetail string
-	ActivitySince  *time.Time
-	ActivityAt     *time.Time
+	// ActivityBackground: only a background task runs behind the session.
+	ActivityBackground bool
+	ActivitySince      *time.Time
+	ActivityAt         *time.Time
 	// LastBusyAt is the last time the session was observed busy (in-turn,
 	// working activity, or alive_busy pulse), updated monotonically. The
 	// handoff-note reminder rule compares it with the signal acknowledgement.

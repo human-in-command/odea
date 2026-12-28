@@ -2,7 +2,7 @@
 import { now } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { DEFAULT_NETWORK_LAYERS } from '../threads/share-pure.js';
-import { knownState } from '../activity/activity-pure.js';
+import { sessionWorking } from '../activity/activity-pure.js';
 import { activitySession, workingOnes } from '../activity/activity.js';
 import {
   shrinkWindow, withoutClosedThreads, withoutTerminated, replaySlice,
@@ -139,8 +139,8 @@ export function sceneWindow(w) {
       .filter((s) => {
         if (s.session_id == null) return false;
         if (activeOnes) return activeOnes.has(s.session_id);
-        const act = /** @type {{ activity?: import('../../../tests/front/types/api.generated.js').SessionActivityView | null } | null} */ (activitySession(s.session_id))?.activity;
-        return act ? knownState(act) === 'working' : Boolean(s.in_turn);
+        const a = activitySession(s.session_id);
+        return a ? sessionWorking(a) : Boolean(s.in_turn);
       })
       .map((s) => s.code),
   );

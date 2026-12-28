@@ -47,7 +47,7 @@ func TestRegistryActivity(t *testing.T) {
 	}{
 		{`{"status":"busy","statusUpdatedAt":1791000000000}`,
 			contract.Activity{State: contract.ActivityWorking, Detail: "tour", Since: "2026-10-03T04:00:00.000000Z"}, true},
-		{`{"status":"shell"}`, contract.Activity{State: contract.ActivityIdle, Detail: "job de fond"}, true},
+		{`{"status":"shell"}`, contract.Activity{State: contract.ActivityIdle, Detail: "job de fond", Background: true}, true},
 		{`{"status":"waiting","waitingFor":"dialog open"}`, contract.Activity{State: contract.ActivityWaiting, Detail: "dialog open"}, true},
 		{`{"status":"idle"}`, contract.Activity{State: contract.ActivityIdle}, true},
 		{`{"status":"inconnu"}`, contract.Activity{}, false},
