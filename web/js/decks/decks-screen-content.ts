@@ -1,5 +1,5 @@
 
-import { clear, h } from '../core/core.js';
+import { clear, h } from '../core/core.ts';
 import { renderMermaid } from '../messages/messages.js';
 import { imageFrame, fileCard, videoReader, audioReader, download } from '../attachments/attachments.js';
 import { classifyDeckAttachment, fileOf } from './decks-pure.ts';

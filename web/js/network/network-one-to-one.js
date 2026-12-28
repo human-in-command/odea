@@ -1,6 +1,6 @@
 
-import { $, HUMAN_TYPE, all, api, clear, doSessionName, errorBox, h, navigate, sessionAddress } from '../core/core.js';
-import { openDialog } from '../core/dialog.js';
+import { $, HUMAN_TYPE, all, api, clear, doSessionName, errorBox, h, navigate, sessionAddress } from '../core/core.ts';
+import { openDialog } from '../core/dialog.ts';
 import { current } from '../shell/state.js';
 import { graph as sharedGraph } from './network-graph.js';
 import { hideTip } from './network-tips.js';

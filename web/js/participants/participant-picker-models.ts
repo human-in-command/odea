@@ -33,7 +33,7 @@ export type ModelsApi = {
 };
 
 import { tp } from '../i18n/i18n-pure.js';
-import { api, toolName } from '../core/core.js';
+import { api, toolName } from '../core/core.ts';
 import { createModelSelector } from './participant-picker-model-select.ts';
 import { launchRequest } from './participant-picker-pure.ts';
 import {

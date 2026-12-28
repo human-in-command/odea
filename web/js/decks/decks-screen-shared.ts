@@ -4,7 +4,7 @@ import { localStorage, pageDrafts } from './decks-page-drafts.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { isSection, isLiveSection, isUntitledDiagram, headerTitle, readingTitle, cardTitle } from './decks-pure.ts';
 import { diagramName } from './decks-table-pure.ts';
-import { h } from '../core/core.js';
+import { h } from '../core/core.ts';
 import { blockChoices } from './decks-choices-pure.ts';
 import { recommendedKey } from './decks-answer-pure.ts';
 
@@ -72,7 +72,7 @@ export type DeckDeps = {
   sizeBar: HTMLElement;
   stack: HTMLElement;
   title: HTMLElement;
-  menuCtrl: ReturnType<typeof import('../core/menu.js').bindMenu>;
+  menuCtrl: ReturnType<typeof import('../core/menu.ts').bindMenu>;
   aShow: () => DeckBlock[];
   actionError: (e: import('./decks-screen-work.ts').Failure) => void;
   archiveAction: (action: 'archive' | 'restore') => void;

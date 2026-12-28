@@ -1,7 +1,7 @@
 
 import { circuitGround } from './network-circuit-tracks.js';
 import { releaseLater } from './network-release.js';
-import { $, h } from '../core/core.js';
+import { $, h } from '../core/core.ts';
 import { DA, makeIsland } from './network-style.js';
 import { G5, NO_REPOSITORY } from './network-g5-pure.js';
 import { activeLayers } from './network-links.js';

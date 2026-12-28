@@ -1,7 +1,7 @@
 // @ts-check
 
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
-import { parisParts } from '../core/formats-pure.js';
+import { instanceParts } from '../core/formats-pure.ts';
 const PNG_KEY = 'odea:croquis';
 export const DEFAULT_CANVAS = [1080, 380];
 
@@ -389,6 +389,6 @@ export function normalizeScene(canvas, objectList, withBackgroundImage = false) 
 function two(n) { return String(n).padStart(2, '0'); }
 
 export function sketchName(date = new Date()) {
-  const shares = parisParts(date);
+  const shares = instanceParts(date);
   return `croquis-${shares.year}-${shares.month}-${shares.day}-${two(shares.hour)}${shares.minute}${shares.second}.png`;
 }

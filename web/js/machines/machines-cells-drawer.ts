@@ -1,15 +1,15 @@
 
-import { api, h, navigate, tag, toolName } from '../core/core.js';
+import { api, h, navigate, tag, toolName } from '../core/core.ts';
 import { toolVersionNote } from './machines-tool-version-pure.ts';
 import { machineAdmin } from '../admin/admin.ts';
 import { toggleReconnect } from './machine-connect.ts';
 import { canReconnect } from './machine-connect-pure.ts';
 import { launchConsentBlock } from './launch-consent.ts';
 import { awaitsConsent } from './launch-consent-pure.ts';
-import { connectableTools } from '../core/tools.js';
+import { connectableTools } from '../core/tools.ts';
 import { doOpenMenu } from '../sessions/session-actions.ts';
-import { machineLentSummaryLine } from '../core/layouts.js';
-import type { MenuItemSpec } from '../core/menu-pure.js';
+import { machineLentSummaryLine } from '../core/layouts.ts';
+import type { MenuItemSpec } from '../core/menu-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { mergeCandidates } from './machines-pure.ts';
 import { machineSessionsPath } from '../sessions/sessions-pure.ts';

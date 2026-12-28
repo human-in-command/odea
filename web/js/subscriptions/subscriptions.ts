@@ -7,11 +7,11 @@ export type QuotaTelemetryAccount = import('./subscriptions-view-pure.ts').Quota
 export type Matrix = ReturnType<typeof import('../plans/subscription-models-pure.ts').levelMatrix>;
 export type LaunchLine = ReturnType<typeof import('../plans/levels-panel-pure.ts').launchLines>[number];
 
-import { $, ago, api, clear, errorBox, h, parse, span, when } from '../core/core.js';
+import { $, ago, api, clear, errorBox, h, parse, span, when } from '../core/core.ts';
 import { stamp } from '../shell/state.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
-import { unreadSentence } from '../core/unread-pure.js';
-import { formatInteger } from '../core/formats-pure.js';
+import { unreadSentence } from '../core/unread-pure.ts';
+import { formatInteger } from '../core/formats-pure.ts';
 import {
   accountArbitrationMode,
   orderSubscriptionAccounts,
@@ -27,7 +27,7 @@ import {
   subscriptionCardId,
   subscriptionShortName,
 } from '../plans/subscription-models-pure.ts';
-import { missedTick } from '../core/core-pure.js';
+import { missedTick } from '../core/core-pure.ts';
 import { toolIcon } from '../machines/tool-icons.ts';
 import {
   SUBS_INACTIVE_OPEN_KEY,
@@ -425,7 +425,7 @@ function drawSubscriptions(el: HTMLElement, accounts: SubAccount[], view: PanelV
   if (wrap && matrixScroll != null) wrap.scrollLeft = matrixScroll;
 }
 
-export async function loadSubscriptions(opts?: import('../core/core-pure.js').ReadOptions) {
+export async function loadSubscriptions(opts?: import('../core/core-pure.ts').ReadOptions) {
   wireEscape();
   const el = ($('#view-abonnements') as HTMLElement);
   let data: import('../../../tests/front/types/api.generated.js').Apiv3MachinesOverviewResponse;

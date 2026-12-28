@@ -3,7 +3,7 @@
 import { fadeAt } from './network-circuit-tidy-pure.js';
 import { CIRCUIT_HUMAN, CIRCUIT_VIA, chamferRing, circuitRibbonOf, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, trackHeat, trackLift, trackOpacity } from './network-circuit-tracks-pure.js';
 import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIGHT, CIRCUIT_GOLD_LIT, CIRCUIT_SILVER_EDGE } from './network-palette-pure.js';
-import { SLOT_COLORS_LIGHT } from '../core/tints-pure.js';
+import { SLOT_COLORS_LIGHT } from '../core/tints-pure.ts';
 import { lightProjectOf } from './network-view-colors-pure.js';
 import { repoG5 } from './network-g5-facts.js';
 import { THREAD_LIFT, groundRing } from './network-city-threads-pure.js';

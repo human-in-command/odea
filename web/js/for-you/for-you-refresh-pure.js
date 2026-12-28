@@ -1,9 +1,9 @@
 // @ts-check
 
-import { REREAD_MIN_GAP_MS, rereadDecision } from '../core/change-pure.js';
+import { REREAD_MIN_GAP_MS, rereadDecision } from '../core/change-pure.ts';
 
 /**
- * @typedef {import('../core/change-pure.js').ChangeScope} ChangeScope
+ * @typedef {import('../core/change-pure.ts').ChangeScope} ChangeScope
  * @typedef {boolean | 'geste' | null | undefined} Navigation
  */
 

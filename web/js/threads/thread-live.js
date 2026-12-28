@@ -1,7 +1,7 @@
 
-import { $, $$, api, HUMAN_TYPE } from '../core/core.js';
-import { createRouteReader, messageRoutes, threadRoutes } from '../core/change-pure.js';
-import { POLL_DELAY_MS } from '../core/core-pure.js';
+import { $, $$, api, HUMAN_TYPE } from '../core/core.ts';
+import { createRouteReader, messageRoutes, threadRoutes } from '../core/change-pure.ts';
+import { POLL_DELAY_MS } from '../core/core-pure.ts';
 import { readActivity } from '../activity/activity.ts';
 import { pendingLineIds } from '../decks/decks-pure.ts';
 import { readWorksRail, setDocuments } from '../documents/documents-rail-store.ts';
@@ -260,7 +260,7 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
 
   /**
    * @param {boolean} [afterOneAction]
-   * @param {import('../core/change-pure.js').PartialScope|null} [scope]
+   * @param {import('../core/change-pure.ts').PartialScope|null} [scope]
    */
   function followThread(afterOneAction, scope) {
     if (!followedThread()) return null;

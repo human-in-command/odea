@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const JS = fileURLToPath(new URL('../../../web/js/', import.meta.url));
 const I = await import(JS + 'i18n/i18n-pure.js');
-const F = await import(JS + 'core/formats-pure.js');
+const F = await import(JS + 'core/formats-pure.ts');
 
 const INSTANT = new Date('2026-11-25T17:05:09Z'); // 18:05:09 Paris time (CET, UTC+1)
 const ETE = new Date('2026-07-14T22:30:00Z');     // 15/07 00:30 Paris time (CEST, UTC+2)
@@ -30,7 +30,7 @@ test('dates and times keep the Europe/Paris timezone in FR and EN', () => {
   assert.match(F.formatHourMinuteSecond(INSTANT, 'en'), /06:05:09\s*PM/);
   assert.equal(F.formatDayMonth(INSTANT, 'en'), '11/25');
   assert.match(F.formatDateTime(ETE, 'en'), /^07\/15 12:30\s*AM$/);
-  assert.equal(F.parisDayKey(ETE), '2026-07-15');
+  assert.equal(F.instanceDayKey(ETE), '2026-07-15');
 });
 
 test('weekdays and short dates follow the active language', () => {
@@ -113,18 +113,18 @@ test('instance timezone: west of UTC, east of UTC, midnight crossing, DST, and E
 
   F.setInstanceTimeZone('America/New_York');
   assert.equal(F.getInstanceTimeZone(), 'America/New_York');
-  assert.equal(F.parisDayKey(midnightCross), '2026-07-14');
+  assert.equal(F.instanceDayKey(midnightCross), '2026-07-14');
   assert.equal(F.formatDateTime(midnightCross, 'fr'), '14/07 22:30');
   assert.equal(F.formatHourMinute(nyDstBefore, 'fr'), '01:30');
   assert.equal(F.formatHourMinute(nyDstAfter, 'fr'), '03:30');
-  assert.deepEqual(W.parisOf(midnightCross), { date: '2026-07-14', time: '22:30', weekday: 2 });
+  assert.deepEqual(W.instanceTimeOf(midnightCross), { date: '2026-07-14', time: '22:30', weekday: 2 });
   assert.equal(WD.dateOrTime('2026-07-15T02:30:00Z', new Date('2026-07-14T23:00:00Z')), '22:30');
 
   F.setInstanceTimeZone('Asia/Tokyo');
   assert.equal(F.getInstanceTimeZone(), 'Asia/Tokyo');
-  assert.equal(F.parisDayKey(tokyoNextDay), '2026-07-15');
+  assert.equal(F.instanceDayKey(tokyoNextDay), '2026-07-15');
   assert.equal(F.formatDateTime(tokyoNextDay, 'fr'), '15/07 01:30');
-  assert.deepEqual(W.parisOf(tokyoNextDay), { date: '2026-07-15', time: '01:30', weekday: 3 });
+  assert.deepEqual(W.instanceTimeOf(tokyoNextDay), { date: '2026-07-15', time: '01:30', weekday: 3 });
   assert.equal(WD.dateOrTime('2026-07-14T16:30:00Z', new Date('2026-07-15T05:00:00Z')), '01:30');
 
   F.setInstanceTimeZone('');
@@ -134,7 +134,7 @@ test('instance timezone: west of UTC, east of UTC, midnight crossing, DST, and E
 
   F.setInstanceTimeZone('Europe/Paris');
   assert.equal(F.formatHourMinute(INSTANT, 'fr'), '18:05');
-  assert.equal(F.parisDayKey(ETE), '2026-07-15');
+  assert.equal(F.instanceDayKey(ETE), '2026-07-15');
   assert.equal(F.formatHourMinute(new Date('2026-03-29T00:30:00Z'), 'fr'), '01:30');
   assert.equal(F.formatHourMinute(new Date('2026-03-29T01:30:00Z'), 'fr'), '03:30');
 });

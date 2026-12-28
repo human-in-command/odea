@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { createSseClient, parseChangeScope, pushedValues, DEFAULT_SSE_URL } = await import(
-  new URL('../../../web/js/core/sse-pure.js', import.meta.url));
+  new URL('../../../web/js/core/sse-pure.ts', import.meta.url));
 
 function makeFakeEventSource() {
   const listeners = new Map();

@@ -1,5 +1,5 @@
 
-import { $, appendAll, h } from '../core/core.js';
+import { $, appendAll, h } from '../core/core.ts';
 import { OFFERED_RENDERS, RENDERS, rendered, renderedName } from './network-renders.js';
 import { createFilterBar } from './network-filter.js';
 import { frameView, reframeTitle } from './network-frame.js';

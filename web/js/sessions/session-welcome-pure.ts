@@ -1,5 +1,5 @@
 import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.js';
-import { formatDateTime, formatInteger, formatSize } from '../core/formats-pure.js';
+import { formatDateTime, formatInteger, formatSize } from '../core/formats-pure.ts';
 
 export type ServedWelcome = {
   session_id: number,

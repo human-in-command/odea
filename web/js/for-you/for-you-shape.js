@@ -1,7 +1,7 @@
 // @ts-check
 
-import { h } from '../core/core.js';
-import { sceneTint } from '../core/tints-pure.js';
+import { h } from '../core/core.ts';
+import { sceneTint } from '../core/tints-pure.ts';
 import { outlinePaths, shapeLayout, stackedLayout } from './for-you-shape-pure.js';
 import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
 /** @typedef {import('./for-you-shape-pure.js').ShapeLayout} ShapeLayout */

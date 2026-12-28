@@ -1,5 +1,5 @@
 
-import { hasFilters, pruneFilters } from '../core/filter-bar-pure.js';
+import { hasFilters, pruneFilters } from '../core/filter-bar-pure.ts';
 import { API_VIEWS, DEFAULT_VIEW, VIEW_KEYS, isAgentNote, isDraftDocument, isReading, viewState } from './all-documents-basics-pure.ts';
 
 import { documentDims } from './all-documents-groups-pure.ts';

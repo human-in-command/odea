@@ -4,7 +4,7 @@ import { countsBarSig } from './network-panel-diff-pure.js';
 import {
   $, $$, api, afterAction, appendAll, clear, SESSION_STATE, PL_SESSION_STATE,
   fmtHM, fmtHMS, h, now, statePoint,
-} from '../core/core.js';
+} from '../core/core.ts';
 import { appEl, current, lockVisible, notePulseClock, POLL_MS } from '../shell/state.js';
 import {
   graph as sharedGraph, setSceneCtx,
@@ -18,7 +18,7 @@ import { hoverHighlight, onNodeHover } from './network-pointer.js';
 import { keepHead } from './network-city-heads.js';
 import { oneProposeForOne } from './network-one-to-one.js';
 import { t as tr } from '../i18n/i18n.js';
-import { missedTick } from '../core/core-pure.js';
+import { missedTick } from '../core/core-pure.ts';
 import { collapseCockpit, createCockpitState, readCockpitTab } from './network-cockpit-pure.js';
 import {
   longPeriod, matchingTokensRead, queryTokens, drawnText, tokensCacheKey,
@@ -29,9 +29,9 @@ import {
 import {
   createNetworkHiddenState, networkIsBackground, planNetworkLoad, takeNetworkCatchUp,
 } from './network-hidden-pure.js';
-import { createRereadGate } from '../core/change-pure.js';
-import { contextMode } from '../core/context-filter-pure.js';
-import { currentContextFilter } from '../core/context-filter.js';
+import { createRereadGate } from '../core/change-pure.ts';
+import { contextMode } from '../core/context-filter-pure.ts';
+import { currentContextFilter } from '../core/context-filter.ts';
 import { readSessions } from '../sessions/session-actions.ts';
 import { fmtNum } from './network-palette.js';
 import {
@@ -225,7 +225,7 @@ document.addEventListener('visibilitychange', () => {
   }, 0);
 });
 
-/** @param {import('../core/core-pure.js').ReadOptions} [opts] */
+/** @param {import('../core/core-pure.ts').ReadOptions} [opts] */
 export async function loadNetwork(opts) {
   if (planNetworkLoad(hiddenState, networkBackground(), Date.now()) === 'defer') return;
   if (current === 'reseau' && !sceneHidden()) beginNetworkOpen();
@@ -266,7 +266,7 @@ function currentTokensRead() {
 }
 
 /** @param {{window?: any}} ov
- * @param {import('../core/core-pure.js').ReadOptions} [opts] */
+ * @param {import('../core/core-pure.ts').ReadOptions} [opts] */
 async function readTokens(ov, opts) {
   const key = tokensKey();
   if (flightInTokens || (readTokensValue && readTokensValue.key === key && Date.now() - readTokensValue.readAt < REREAD_TOKENS_MS)) return;

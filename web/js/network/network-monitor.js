@@ -3,7 +3,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import {
   $, sessionAddress, ageS, ago, agoView, appendAll, clear, SESSION_STATE, sessionState,
   fmtHM, h, lifeAgeS, now, doSessionName, parse, textPresence,
-} from '../core/core.js';
+} from '../core/core.ts';
 import { t as tr } from '../i18n/i18n.js';
 import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import { networkWakeupPictogram } from '../wakeups/wakeups-display.ts';

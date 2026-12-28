@@ -1,9 +1,9 @@
 
 export type Metrics = Partial<import('../../../tests/front/types/api.generated.js').Apiv3SessionMetricsMeasured>;
 
-import { ago, h, parse, when } from '../core/core.js';
+import { ago, h, parse, when } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
-import { decimalMark } from '../core/formats-pure.js';
+import { decimalMark } from '../core/formats-pure.ts';
 import { GAUGE_THRESHOLD } from '../sessions/sessions-pure.ts';
 import { toolOf } from '../network/network-pure.js';
 

@@ -3,7 +3,7 @@ export type QuotaAccount = import('./account-quota-pure.ts').SubscriptionAccount
 export type QuotaReadCode = import('../../../tests/front/types/api.js').QuotaReadCode;
 
 import { tp } from '../i18n/i18n-pure.js';
-import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.js';
+import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.ts';
 
 const FEN_ORDER = ['5h', 'week'];
 

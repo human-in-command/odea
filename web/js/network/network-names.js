@@ -1,5 +1,5 @@
 
-import { $, h } from '../core/core.js';
+import { $, h } from '../core/core.ts';
 import { armedWakeup } from './network-pure.js';
 import { clockIcon } from '../wakeups/wakeups-display.ts';
 import { dateOrTime, wakeupTip } from '../wakeups/wakeups-display-pure.ts';

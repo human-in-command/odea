@@ -1,5 +1,5 @@
 // @ts-check
-import { unreadSentence } from '../core/unread-pure.js';
+import { unreadSentence } from '../core/unread-pure.ts';
 
 /** @typedef {{ overview: string[], recent: string[] }} NetworkUnreadState */
 

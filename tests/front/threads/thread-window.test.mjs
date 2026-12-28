@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const P = await import(fileURLToPath(new URL('../../../web/js/core/paths-pure.js', import.meta.url)));
+const P = await import(fileURLToPath(new URL('../../../web/js/core/paths-pure.ts', import.meta.url)));
 
 test('the frame is read from the query string: only frame=window frames a page', () => {
   assert.equal(P.isWindowFrame('?frame=window'), true);

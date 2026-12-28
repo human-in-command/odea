@@ -6,7 +6,7 @@ import { tp } from '../i18n/i18n-pure.js';
 import { compactTokens } from './plan-metering-ribbon-pure.ts';
 import { normalizeScope, quotaDisplay, scopeLabel } from './plan-metering-core-pure.ts';
 import { shortDueDate } from '../participants/model-selection-pure.ts';
-import { formatInteger } from '../core/formats-pure.js';
+import { formatInteger } from '../core/formats-pure.ts';
 import { type localAccountStatus } from './subscription-models-pure.ts';
 import {
   fullReset,

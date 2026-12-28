@@ -1,5 +1,5 @@
 
-import { h } from '../core/core.js';
+import { h } from '../core/core.ts';
 import { blockCommentButtonState, remarksLabel, statusClass, verdictButtonTitle } from './decks-pure.ts';
 import { choicesElsewhere, recommendedKey } from './decks-answer-pure.ts';
 import { diagramRanks, followVerdicts, recommendedCounts, rowText } from './decks-table-pure.ts';

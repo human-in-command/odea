@@ -1,5 +1,5 @@
 
-import { api, h, toolName, when } from '../core/core.js';
+import { api, h, toolName, when } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { repoSlot, trustedRoots } from './machines-pure.ts';
 import { launchesElsewhere, unreadAt } from './machines-view-pure.ts';

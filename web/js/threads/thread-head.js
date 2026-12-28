@@ -1,5 +1,5 @@
 
-import { h, signal } from '../core/core.js';
+import { h, signal } from '../core/core.ts';
 import { accessLabel } from './access-pure.js';
 import { loadDocuments } from '../documents/documents.ts';
 import { goalCardSig } from './goal-pure.js';

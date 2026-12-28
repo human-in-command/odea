@@ -1,7 +1,7 @@
 // Never import attachments.js or messages.js (callers pass load to avoid cycles).
 import { tp } from '../i18n/i18n-pure.js';
-import { h, when } from '../core/core.js';
-import { openDialog } from '../core/dialog.js';
+import { h, when } from '../core/core.ts';
+import { openDialog } from '../core/dialog.ts';
 import { ZOOM_MAX, toggleZoom, counter, deckCounter, decision, distance, doubleTap, isInImage,
   indexById, caption, limitTo, margins, middle, pinch, sizeWithMargins,
   imageTitle, neighbor, wheelZoom, zoomAround, viewerKeyStroke, pressIsForTheControl,

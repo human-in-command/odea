@@ -1,15 +1,15 @@
 
-import { currentContextFilter } from '../core/context-filter.js';
-import { isFiltering, unfilteredPath } from '../core/context-filter-pure.js';
-import { $, $$, api, appendAll, clear, h, HUMAN_TYPE, navigate } from '../core/core.js';
+import { currentContextFilter } from '../core/context-filter.ts';
+import { isFiltering, unfilteredPath } from '../core/context-filter-pure.ts';
+import { $, $$, api, appendAll, clear, h, HUMAN_TYPE, navigate } from '../core/core.ts';
 import { appEl } from '../shell/state.js';
-import { bindDialog } from '../core/dialog.js';
-import { registerPoll } from '../core/poll.js';
+import { bindDialog } from '../core/dialog.ts';
+import { registerPoll } from '../core/poll.ts';
 import { bindPopoverClamp, clampPopover } from '../shell/popover-clamp.js';
-import { createRereadGate } from '../core/change-pure.js';
+import { createRereadGate } from '../core/change-pure.ts';
 import { t as tr } from '../i18n/i18n.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { unreadSentence } from '../core/unread-pure.js';
+import { unreadSentence } from '../core/unread-pure.ts';
 import { duration, agentState, sessionActivityState, sessionWorking, sessionBackgroundJob,
   workingIds, indexItems, kTokens, STATE_LABEL, stateLine,
   activityName, topSummary, carrierSession, stateText, topText, tokensTitle, tokensPerHour } from './activity-pure.ts';
@@ -45,7 +45,7 @@ let offset = 0;
 
 function doNow(): number { return Date.now() + offset; }
 
-export function readActivity(opts?: import('../core/core-pure.js').ReadOptions): Promise<ActivityResponse | null> {
+export function readActivity(opts?: import('../core/core-pure.ts').ReadOptions): Promise<ActivityResponse | null> {
   if (inProgress) return inProgress;
   // Session/thread states are never filtered; only the top bar uses the context-filtered read.
   const filtering = isFiltering(currentContextFilter());

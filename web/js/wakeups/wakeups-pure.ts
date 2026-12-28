@@ -53,7 +53,7 @@ export type DurationNotch = {
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { LIMITS } from '../core/limits-pure.ts';
-import { parisParts } from '../core/formats-pure.js';
+import { instanceParts } from '../core/formats-pure.ts';
 
 export function wakeupLine(r: WakeupLine): string {
   const chunkList = [];
@@ -98,15 +98,15 @@ export function stepCount(value: unknown, delta: number): number {
 }
 
 // Uses Intl instance time zone so DST transitions resolve accurately regardless of browser TZ.
-export function parisOf(moment?: Date|null|undefined): {date: string, time: string, weekday: number} {
-  const p = parisParts(moment || new Date());
+export function instanceTimeOf(moment?: Date|null|undefined): {date: string, time: string, weekday: number} {
+  const p = instanceParts(moment || new Date());
   const date = `${p.year}-${p.month}-${p.day}`;
   const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
   return { date, time: `${p.hour}:${p.minute}`, weekday: dow === 0 ? 7 : dow };
 }
 
 export function today(moment?: Date|null|undefined): string {
-  return parisOf(moment).date;
+  return instanceTimeOf(moment).date;
 }
 
 // Calendar-day shift in UTC to avoid DST hour-offset drift.
@@ -218,7 +218,7 @@ export function shiftTime(hhmm: unknown, deltaMinutes: unknown): string {
 
 export function chosenDateLabel(dateIso: string|null|undefined, now: Date|null|undefined): string {
   if (!dateOk(dateIso)) return tp('rev.date');
-  const todayKey = parisOf(now).date;
+  const todayKey = instanceTimeOf(now).date;
   if (dateIso === todayKey) return tp('rev.today');
   if (dateIso === addDays(todayKey, 1)) return tp('rev.tomorrow');
   const d = new Date(`${dateIso}T00:00:00Z`);
@@ -229,15 +229,15 @@ export function chosenDateLabel(dateIso: string|null|undefined, now: Date|null|u
 export function dueIn(now: Date|null|undefined, minuteCount: unknown): string {
   const base = now instanceof Date ? now : new Date();
   const target = new Date(base.getTime() + Number(minuteCount || 0) * 60000);
-  const todayKey = parisOf(base).date;
-  const p = parisOf(target);
+  const todayKey = instanceTimeOf(base).date;
+  const p = instanceTimeOf(target);
   if (p.date === todayKey) return tp('rev.due_today', { heure: p.time });
   if (p.date === addDays(todayKey, 1)) return tp('rev.due_tomorrow', { heure: p.time });
   return `→ ${shortDays()[p.weekday - 1]} ${p.date.slice(8, 10)}/${p.date.slice(5, 7)} · ${p.time}`;
 }
 
 export function upcomingDays(now: Date|null|undefined): {date: string, label: string}[] {
-  const todayKey = parisOf(now).date;
+  const todayKey = instanceTimeOf(now).date;
   const out = [
     { date: todayKey, label: tp('rev.today_short') },
     { date: addDays(todayKey, 1), label: tp('rev.tomorrow') },
@@ -252,7 +252,7 @@ export function upcomingDays(now: Date|null|undefined): {date: string, label: st
 }
 
 export function initialStateOptionA(now: Date|null|undefined): Required<Omit<PanelState, 'boundMode' | 'occurrences'>> & {boundMode: string, occurrences: number} {
-  const { date, time } = parisOf(now);
+  const { date, time } = instanceTimeOf(now);
   const nextRound = `${String((Number(time.slice(0, 2)) + 1) % 24).padStart(2, '0')}:00`;
   return {
     tab: 'in',
@@ -302,7 +302,7 @@ export function scheduleBodyOptionA(state: PanelState, now: Date|null|undefined)
     if (!dateOk(d) || !TIME_OK.test(h)) {
       return { error: tp('rev.err_date_time'), field: 'value' };
     }
-    const p = parisOf(now);
+    const p = instanceTimeOf(now);
     // Sending 'to' avoids a 422 past-deadline error if today's time already passed or crossed midnight.
     if (d <= p.date) return { payload: { to: h } };
     return { payload: { at: `${d} ${h}` } };

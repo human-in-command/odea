@@ -3,7 +3,7 @@ import { CITY_HEIGHT } from './network-city-places-pure.js';
 import { CIRCUIT_LEVELS, circuitTowers, moveCircuitTowers } from './network-circuit-towers.js';
 import { lightSessionColor } from './network-view-colors-pure.js';
 import { CIRCUIT_GOLD_HOT } from './network-palette-pure.js';
-import { DARK_SCENE_BACKGROUNDS, SLOT_COLORS_LIGHT, rankedShade } from '../core/tints-pure.js';
+import { DARK_SCENE_BACKGROUNDS, SLOT_COLORS_LIGHT, rankedShade } from '../core/tints-pure.ts';
 import { pastWarmth } from './network-city-past.js';
 import { liveCircuit } from './network-circuit-life.js';
 import { cacheWarmth, outputRate, rise, risesForView } from './network-city-rise-pure.js';

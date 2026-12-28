@@ -240,7 +240,7 @@ test('auto-handoff controller renders the pause indicator and toggles wakeups_pa
     throw new Error(`Unexpected fetch: ${method} ${path}`);
   };
 
-  const { unregisterPoll } = await import(web('js/core/poll.js'));
+  const { unregisterPoll } = await import(web('js/core/poll.ts'));
   const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.ts'));
   t.after(() => unregisterPoll('auto-handoff'));
   I.setAppLanguage('en');

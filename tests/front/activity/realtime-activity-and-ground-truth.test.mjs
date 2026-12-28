@@ -50,7 +50,7 @@ test('if the model is actually working, the column waits for electron flight end
 
 test('activity top-bar popover displays unreadSentence when GET /api/v3/activity returns unread parts', async () => {
   const { installFakeDom } = await import('../network/network-test-helpers.mjs');
-  const { unreadSentence } = await import('../../../web/js/core/unread-pure.js');
+  const { unreadSentence } = await import('../../../web/js/core/unread-pure.ts');
   installFakeDom({
     fetchHandler: async () => {
       const body = { now: new Date().toISOString(), machines: [], unread: ['project_index'] };

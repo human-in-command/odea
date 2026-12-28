@@ -3,7 +3,7 @@ import { activitySession } from '../activity/activity.ts';
 import { agentColor, paletteScene, repoSlot } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { sceneGraph } from './network-facts.js';
-import { h, sessionState } from '../core/core.js';
+import { h, sessionState } from '../core/core.ts';
 import { sessionBackgroundJob, sessionWorking } from '../activity/activity-pure.ts';
 import { showsHibernatedBadge } from '../sessions/warm-hibernate-pure.ts';
 import { tracking } from './network-tracking.js';

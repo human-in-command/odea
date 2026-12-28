@@ -1,6 +1,6 @@
 // @ts-check
 
-import { h } from '../core/core.js';
+import { h } from '../core/core.ts';
 
 const NS = 'http://www.w3.org/2000/svg';
 /**

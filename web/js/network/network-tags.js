@@ -4,7 +4,7 @@ import { TIE_PX, airOf, boxesMeet, cityNamed, citySlot, shiftInside, stemBox, st
 import { viewZoomedIn } from './network-city-heads.js';
 import { towerBoxes } from './network-city-pick.js';
 import { rendered } from './network-renders.js';
-import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.js';
+import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.ts';
 import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.js';
 import { GAUGE_THRESHOLD, measureAge } from '../participants/participants.ts';
 import { activitySession } from '../activity/activity.ts';

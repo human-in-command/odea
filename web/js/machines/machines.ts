@@ -1,5 +1,5 @@
 
-import { $, api, clear, errorBox, h, toolName } from '../core/core.js';
+import { $, api, clear, errorBox, h, toolName } from '../core/core.ts';
 import { isPlatformAdmin, setBadge } from '../shell/state.js';
 import { freshAnnouncement, readAdminMachines, readEnrollments,
   removedBlock } from '../admin/admin.ts';
@@ -8,14 +8,14 @@ import { connectButton, connectPanel, reconnectButton, reconnectPanel } from './
 import type { View } from './machine-connect.ts';
 import { awaitsConsent } from './launch-consent-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { contextMode } from '../core/context-filter-pure.js';
-import { currentContextFilter } from '../core/context-filter.js';
-import { readDispositions } from '../core/layouts.js';
-import type { Availability } from '../core/layout-pure.js';
+import { contextMode } from '../core/context-filter-pure.ts';
+import { currentContextFilter } from '../core/context-filter.ts';
+import { readDispositions } from '../core/layouts.ts';
+import type { Availability } from '../core/layout-pure.ts';
 import { machinesSheet } from './machines-pure.ts';
 import { placeRepositories } from '../projects/repositories-machines-pure.ts';
-import { missedTick } from '../core/core-pure.js';
-import type { ReadOptions } from '../core/core-pure.js';
+import { missedTick } from '../core/core-pure.ts';
+import type { ReadOptions } from '../core/core-pure.ts';
 import { pendingActions, pendingUnread, restorable, sameSkip, sameSnapshot, snapshotOf,
   typingSkip, UNREAD_LABELS, unreadAt, unreadParts, unreadPlaces } from './machines-view-pure.ts';
 import { anyLaunchRight, boardColumns, ignoredRepos, projectRows, toolRows,

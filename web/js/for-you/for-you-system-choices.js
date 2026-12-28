@@ -1,6 +1,6 @@
 // @ts-check
 
-import { clear, errorBox, h } from '../core/core.js';
+import { clear, errorBox, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 
 /**

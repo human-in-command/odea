@@ -36,9 +36,9 @@ export type QuotaPool = {scope?: string, quotas: PoolQuota[]};
 export type PoolView = {primary: PoolQuota|null, primaryGroup: QuotaPool|null, secondaryPools: QuotaPool[],
    secondaryCount: number, pct: number|null, tier: string};
 
-import { ago, api, clear, errorBox, h, parse, span, toolName, when } from '../core/core.js';
+import { ago, api, clear, errorBox, h, parse, span, toolName, when } from '../core/core.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.js';
+import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.ts';
 import {
   accountArbitrationMode,
   arbitrationModeSteps,

@@ -1,7 +1,7 @@
 // @ts-check
 // Plays the motion (#2359): every frame is computed at the start, nothing is measured during it.
 
-import { h } from '../core/core.js';
+import { h } from '../core/core.ts';
 import { FRIEZE_QUERY } from './for-you-frieze-pure.js';
 import { haloLayers, morphShape } from './for-you-shape.js';
 import {

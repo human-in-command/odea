@@ -15,8 +15,8 @@ export type SubmitApi = {
 };
 
 import { tp } from '../i18n/i18n-pure.js';
-import { formatApiError } from '../core/core-pure.js';
-import { api, clear, errorBox, h } from '../core/core.js';
+import { formatApiError } from '../core/core-pure.ts';
+import { api, clear, errorBox, h } from '../core/core.ts';
 import { approvalRequested, missingRefusal } from '../machines/machines-pure.ts';
 import { exhaustedRefusal, launchRequest } from './participant-picker-pure.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';

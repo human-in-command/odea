@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const R = await import(fileURLToPath(new URL('../../../web/js/core/refs-pure.js', import.meta.url)));
+const R = await import(fileURLToPath(new URL('../../../web/js/core/refs-pure.ts', import.meta.url)));
 const I = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url)));
 
 const NOW = new Date(2026, 11, 8, 21, 30, 0);

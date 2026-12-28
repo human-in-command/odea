@@ -1,5 +1,5 @@
 
-import { sessionAddress, ago, api, clear, errorBox, h, doSessionName } from '../core/core.js';
+import { sessionAddress, ago, api, clear, errorBox, h, doSessionName } from '../core/core.ts';
 import { inputFields, threadKey, threadCommand, threadInstruction, answerBody, isRequest, buttonsState,
   sendable, isOver, minutesLeft, errorText, doneText } from './permission-pure.js';
 import { tp } from '../i18n/i18n-pure.js';

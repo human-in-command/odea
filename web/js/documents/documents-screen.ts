@@ -1,6 +1,6 @@
 
 import { tp } from '../i18n/i18n-pure.js';
-import { $, api, clear, errorBox, h, HUMAN_TYPE, navigate, when, timeDateWhen } from '../core/core.js';
+import { $, api, clear, errorBox, h, HUMAN_TYPE, navigate, when, timeDateWhen } from '../core/core.ts';
 import { layerPath, threadPath, validRef } from './documents-screen-pure.ts';
 import {
   detachPath, isAttachedDocument, attachedThreadsBadge, originThreadInfo, isFiledLine,

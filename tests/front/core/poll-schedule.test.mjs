@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { createPollRegistry, effectiveInterval, DEFAULT_SSE_FACTOR } = await import(
-  new URL('../../../web/js/core/poll-pure.js', import.meta.url));
+  new URL('../../../web/js/core/poll-pure.ts', import.meta.url));
 
 function fakeClock() {
   let nextId = 1;
@@ -149,7 +149,7 @@ test('re-registering the same name replaces the previous timer cleanly', () => {
 });
 
 test('viewNeedsFastBeat: only the Machines screen keeps the base beat under SSE', async () => {
-  const { viewNeedsFastBeat } = await import(new URL('../../../web/js/core/poll-pure.js', import.meta.url));
+  const { viewNeedsFastBeat } = await import(new URL('../../../web/js/core/poll-pure.ts', import.meta.url));
   assert.equal(viewNeedsFastBeat('postes'), true);
   assert.equal(viewNeedsFastBeat('threads'), false);
   assert.equal(viewNeedsFastBeat(null), false);

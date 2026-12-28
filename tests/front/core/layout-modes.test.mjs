@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
-  '../../../web/js/core/layout-pure.js', import.meta.url));
+  '../../../web/js/core/layout-pure.ts', import.meta.url));
 let P;
 try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
@@ -19,11 +19,11 @@ cas('directionLabel', () => {
   assert.equal(P.directionLabel('both'), 'écoute et ouverture');
 });
 
-cas('parisToIso: summer (UTC+2) and winter (UTC+1)', () => {
-  assert.equal(P.parisToIso('2026-10-10T12:00'), '2026-10-10T10:00:00Z');
-  assert.equal(P.parisToIso('2026-11-10T12:00'), '2026-11-10T11:00:00Z');
-  assert.equal(P.parisToIso(''), null);
-  assert.equal(P.parisToIso('pas une date'), null);
+cas('instanceToIso: summer (UTC+2) and winter (UTC+1)', () => {
+  assert.equal(P.instanceToIso('2026-10-10T12:00'), '2026-10-10T10:00:00Z');
+  assert.equal(P.instanceToIso('2026-11-10T12:00'), '2026-11-10T11:00:00Z');
+  assert.equal(P.instanceToIso(''), null);
+  assert.equal(P.instanceToIso('pas une date'), null);
 });
 
 cas('editBody: expires_at present (null removes it) only when modified', () => {
@@ -32,9 +32,9 @@ cas('editBody: expires_at present (null removes it) only when modified', () => {
   assert.deepEqual(P.changeBody(d, { direction: 'open', expiration: P.toLocalField(d.expires_at) }), { direction: 'open' });
   assert.deepEqual(P.changeBody(d, { direction: 'listen', expiration: '' }), { expires_at: null });
 });
-cas('toLocalField: round-trip with parisToIso', () => {
+cas('toLocalField: round-trip with instanceToIso', () => {
   assert.equal(P.toLocalField('2026-10-31T22:30:00Z'), '2026-10-31T23:30');
-  assert.equal(P.parisToIso(P.toLocalField('2026-07-01T08:15:00Z')), '2026-07-01T08:15:00Z');
+  assert.equal(P.instanceToIso(P.toLocalField('2026-07-01T08:15:00Z')), '2026-07-01T08:15:00Z');
   assert.equal(P.toLocalField(null), '');
 });
 

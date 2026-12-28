@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const dossier = '../../../web/js/';
-const N = await import(fileURLToPath(new URL(dossier + 'core/core-pure.js', import.meta.url)));
-const R = await import(fileURLToPath(new URL(dossier + 'core/reconnect-pure.js', import.meta.url)));
+const N = await import(fileURLToPath(new URL(dossier + 'core/core-pure.ts', import.meta.url)));
+const R = await import(fileURLToPath(new URL(dossier + 'core/reconnect-pure.ts', import.meta.url)));
 const P = await import(fileURLToPath(new URL(dossier + 'for-you/for-you-pure.js', import.meta.url)));
 const RP = await import(fileURLToPath(new URL(dossier + 'network/network-pure.js', import.meta.url)));
 

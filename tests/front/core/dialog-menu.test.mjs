@@ -13,27 +13,27 @@ import {
   pushDialogEntry,
   removeDialogEntry,
   topDialogEntry,
-} from '../../../web/js/core/dialog-pure.js';
+} from '../../../web/js/core/dialog-pure.ts';
 import {
   MENU_ITEM_SELECTOR,
   computeMenuPosition,
   menuKeyDecision,
   nextMenuIndex,
   normalizeMenuItems,
-} from '../../../web/js/core/menu-pure.js';
+} from '../../../web/js/core/menu-pure.ts';
 import {
   bindDialog,
   closeTopDialog,
   hasOpenDialog,
   openDialog,
-} from '../../../web/js/core/dialog.js';
+} from '../../../web/js/core/dialog.ts';
 import {
   bindMenu,
   closeActiveMenu,
   fillMenuItems,
   hasOpenMenu,
   openFloatingMenu,
-} from '../../../web/js/core/menu.js';
+} from '../../../web/js/core/menu.ts';
 
 test('dialog-pure: normalizeDialogRole and dialogAttributes produce closed-set ARIA attributes', () => {
   assert.deepEqual([...DIALOG_ROLES], ['dialog', 'alertdialog']);

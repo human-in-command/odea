@@ -68,7 +68,7 @@ test('participant picker displays unread from candidates and quotas, and addButt
   };
   try {
     const { addButton } = await import('../../../web/js/participants/participants-actions.ts');
-    const { unreadSentence } = await import('../../../web/js/core/unread-pure.js');
+    const { unreadSentence } = await import('../../../web/js/core/unread-pure.ts');
     const btn = addButton({ id: 9, subject: 'Team', scope: 'team', team: { id: 4, name: 'Core' }, participants: [] });
     btn.click();
     await new Promise((r) => setTimeout(r, 30));

@@ -1,5 +1,5 @@
 
-import { $$, clear, h } from '../core/core.js';
+import { $$, clear, h } from '../core/core.ts';
 import { ptPost } from '../for-you/for-you-post.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { authorName } from '../messages/messages.js';

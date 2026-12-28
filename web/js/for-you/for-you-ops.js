@@ -1,5 +1,5 @@
 
-import { $, $$, sessionAddress, ago, api, clear, errorBox, h, navigate, doSessionName, statePill, span } from '../core/core.js';
+import { $, $$, sessionAddress, ago, api, clear, errorBox, h, navigate, doSessionName, statePill, span } from '../core/core.ts';
 import { PROGRESS_CHECK } from '../composer/shortcuts-pure.js';
 import { gauge } from '../participants/participants.ts';
 import { ALERT_THRESHOLD } from '../sessions/sessions-pure.ts';
@@ -142,7 +142,7 @@ function assemblageCard(d) {
 }
 
 /**
- * @param {{context_sessions?: import('../core/session-values-pure.js').HeldSession[], compactions?: import('../core/session-values-pure.js').HeldSession[]}} data
+ * @param {{context_sessions?: import('../core/session-values-pure.ts').HeldSession[], compactions?: import('../core/session-values-pure.ts').HeldSession[]}} data
  */
 export function updateForYouGauges(data) {
   /** @type {HTMLElement[]} */

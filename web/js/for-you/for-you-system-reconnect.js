@@ -1,6 +1,6 @@
 // @ts-check
 
-import { api, clear, errorBox, fmtHM, h } from '../core/core.js';
+import { api, clear, errorBox, fmtHM, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { reconnectState, reconnectPaintKey } from './for-you-pure.js';
 import { choiceBlock } from './for-you-system-choices.js';

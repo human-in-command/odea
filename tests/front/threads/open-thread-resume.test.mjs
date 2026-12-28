@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const { resumeTargets } = await import(
-  new URL('../../../web/js/core/core-pure.js', import.meta.url));
+  new URL('../../../web/js/core/core-pure.ts', import.meta.url));
 
 test('a return to the tab follows the open thread on the threads view, even when busy', () => {
   assert.deepEqual(resumeTargets('threads'), { openThread: true, screen: true });

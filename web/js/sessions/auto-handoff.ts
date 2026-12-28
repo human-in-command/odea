@@ -1,15 +1,15 @@
 import type { Reply } from '../../../tests/front/types/api.generated.js';
-import type { ReadOptions } from '../core/core-pure.js';
+import type { ReadOptions } from '../core/core-pure.ts';
 
 export type Setting = NonNullable<Reply<'GET /api/v3/ui/settings/auto-handoff'>>;
 export type WarmHibernateView = ReturnType<typeof warmHibernateState>;
 export type WarmHibernateInputs = { idleInput: HTMLInputElement, ctxInput: HTMLInputElement, reqInput: HTMLInputElement, tokInput: HTMLInputElement };
 export type ArmableButton = HTMLElement & { __arme?: boolean };
 
-import { $, api, appendAll, clear, h } from '../core/core.js';
-import { bindDialog } from '../core/dialog.js';
-import { unreadSentence } from '../core/unread-pure.js';
-import { registerPoll } from '../core/poll.js';
+import { $, api, appendAll, clear, h } from '../core/core.ts';
+import { bindDialog } from '../core/dialog.ts';
+import { unreadSentence } from '../core/unread-pure.ts';
+import { registerPoll } from '../core/poll.ts';
 import { bindPopoverClamp, clampPopover } from '../shell/popover-clamp.js';
 import { t as tr } from '../i18n/i18n.js';
 import { tp } from '../i18n/i18n-pure.js';

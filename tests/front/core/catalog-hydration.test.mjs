@@ -12,15 +12,15 @@ import {
   providerName,
   resetCatalog,
   toolDisplayName,
-} from '../../../web/js/core/tools.js';
+} from '../../../web/js/core/tools.ts';
 import shipped from '../../../server/models/catalog/tools.json' with { type: 'json' };
-import { loadCatalog } from '../../../web/js/core/catalog.js';
-import { createReader } from '../../../web/js/core/core-pure.js';
+import { loadCatalog } from '../../../web/js/core/catalog.ts';
+import { createReader } from '../../../web/js/core/core-pure.ts';
 import {
   PROVIDER_LABEL,
   creditProvider,
   zdrSubscription,
-} from '../../../web/js/events/events-shared-pure.js';
+} from '../../../web/js/events/events-shared-pure.ts';
 import { accountToolOptions } from '../../../web/js/plans/subscription-models-pure.ts';
 import { shortTool } from '../../../web/js/activity/activity-pure.ts';
 import { tokensByProviderFromTotals } from '../../../web/js/plans/plan-metering.ts';

@@ -1,5 +1,5 @@
 
-import { $, appendAll, clear, h } from '../core/core.js';
+import { $, appendAll, clear, h } from '../core/core.ts';
 import { activeLayers } from './network-links.js';
 import { currentZone } from './network-zone.js';
 import { editorialSilverMat } from './network-metal.js';

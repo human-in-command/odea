@@ -9,7 +9,7 @@ import {
   extractRejectionMessage,
   sanitizeErrorFilename,
   sanitizeErrorText,
-} from '../../../web/js/core/telemetry-pure.js';
+} from '../../../web/js/core/telemetry-pure.ts';
 
 test('sanitizeErrorText bounds length and redacts tokens and credentials', () => {
   const longMsg = 'x'.repeat(700);

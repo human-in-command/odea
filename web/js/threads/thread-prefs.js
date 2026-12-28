@@ -1,8 +1,8 @@
 
-import { ago, h, HUMAN_TYPE, tag, THREAD_STATE } from '../core/core.js';
+import { ago, h, HUMAN_TYPE, tag, THREAD_STATE } from '../core/core.ts';
 import { accessLabel, accessTooltip } from './access-pure.js';
-import { currentSpaces } from '../core/context-filter.js';
-import { spaceBadgeView, spacesCatalogSig } from '../core/context-filter-pure.js';
+import { currentSpaces } from '../core/context-filter.ts';
+import { spaceBadgeView, spacesCatalogSig } from '../core/context-filter-pure.ts';
 import { t as tr } from '../i18n/i18n.js';
 
 /**

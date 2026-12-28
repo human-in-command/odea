@@ -1,8 +1,8 @@
 // @ts-check
 
-import { $, errorBox, h } from '../core/core.js';
+import { $, errorBox, h } from '../core/core.ts';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
-import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
+import { formatDayMonth, formatHourMinute } from '../core/formats-pure.ts';
 import { t } from '../i18n/i18n.js';
 import { plainDecks } from './for-you-deck-pure.js';
 import { pastCard } from './for-you-past-card.js';

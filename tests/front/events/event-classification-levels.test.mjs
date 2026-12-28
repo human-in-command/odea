@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyEvent, eventRendering } from '../../../web/js/events/events-pure.js';
+import { classifyEvent, eventRendering } from '../../../web/js/events/events-pure.ts';
 import { indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents/documents-pure.ts';
-import { parisDateTime } from '../../../web/js/core/core-pure.js';
+import { instanceDateTime } from '../../../web/js/core/core-pure.ts';
 
 const sys = (event, event_data = {}) => ({ id: 1, kind: 'system', event, event_data, content: '' });
 
@@ -118,16 +118,16 @@ test('document or deck already decided, filed, read, archived, or note drops bac
   assert.equal(classifyEvent(mSupp, sSupp), null);
 });
 
-test('parisDateTime always renders DD/MM HH:MM (Paris time), even on the same day', () => {
+test('instanceDateTime always renders DD/MM HH:MM (Paris time), even on the same day', () => {
   const aujourdhui = new Date();
-  const renduAuj = parisDateTime(aujourdhui.toISOString());
+  const renduAuj = instanceDateTime(aujourdhui.toISOString());
   assert.match(renduAuj, /^\d{2}\/\d{2} \d{2}:\d{2}$/);
 
   // Winter time (CET, UTC+1) with server microseconds
-  assert.equal(parisDateTime('2026-11-25T08:51:29.123456Z'), '25/11 09:51');
+  assert.equal(instanceDateTime('2026-11-25T08:51:29.123456Z'), '25/11 09:51');
   // Summer time (CEST, UTC+2)
-  assert.equal(parisDateTime('2026-07-14T22:30:00Z'), '15/07 00:30');
-  assert.equal(parisDateTime(null), '—');
-  assert.equal(parisDateTime(''), '—');
-  assert.equal(parisDateTime('pas-une-date'), '—');
+  assert.equal(instanceDateTime('2026-07-14T22:30:00Z'), '15/07 00:30');
+  assert.equal(instanceDateTime(null), '—');
+  assert.equal(instanceDateTime(''), '—');
+  assert.equal(instanceDateTime('pas-une-date'), '—');
 });

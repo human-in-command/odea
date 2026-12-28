@@ -435,7 +435,7 @@ test('plans ribbon and subscriptions screen display unreadSentence and keep it a
 
     const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.ts');
-    const { unreadSentence } = await import('../../../web/js/core/unread-pure.js');
+    const { unreadSentence } = await import('../../../web/js/core/unread-pure.ts');
     setAppLanguage('en');
 
     await refreshPlans();

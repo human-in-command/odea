@@ -9,7 +9,7 @@ import {
   normalizeFrontRoute,
   imageSummary,
   formatSelectAction,
-} from '../../../web/js/core/telemetry-pure.js';
+} from '../../../web/js/core/telemetry-pure.ts';
 
 test('readServerTiming and normalizeFrontRoute isolate server, SQLite, and network', () => {
   assert.deepEqual(

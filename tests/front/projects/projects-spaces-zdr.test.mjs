@@ -6,7 +6,7 @@ import {
   spacePills,
   spaceChoices,
   nextProjectSpaces,
-} from '../../../web/js/core/context-filter-pure.js';
+} from '../../../web/js/core/context-filter-pure.ts';
 
 class FakeNode {
   constructor(tag) {
@@ -297,7 +297,7 @@ test('the Projects controls render spaces and compliance as two separate aria gr
     throw new Error(`Unexpected fetch: ${path}`);
   };
 
-  const cf = await import('../../../web/js/core/context-filter.js');
+  const cf = await import('../../../web/js/core/context-filter.ts');
   const repos = await import('../../../web/js/projects/repositories.ts');
 
   cf.startContextFilter();

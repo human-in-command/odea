@@ -1,8 +1,8 @@
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { formatDecimal, formatPercent } from '../core/formats-pure.js';
+import { formatDecimal, formatPercent } from '../core/formats-pure.ts';
 import { sessionLevelInfo } from '../participants/model-pure.ts';
 import { COGNITIVE_TIERS } from '../participants/model-selection-pure.ts';
-import { subscriptionToolPair } from '../core/tools.js';
+import { subscriptionToolPair } from '../core/tools.ts';
 import { canonicalAccountName } from './account-quota-pure.ts';
 import { scopeLabel } from './plan-metering-core-pure.ts';
 import { accountName, modelName } from './levels-panel-pure.ts';

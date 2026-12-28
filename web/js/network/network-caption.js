@@ -1,5 +1,5 @@
 
-import { appendAll, clear, h } from '../core/core.js';
+import { appendAll, clear, h } from '../core/core.ts';
 import { LIVELINESS, tierAge } from './network-pure.js';
 import { repoColor } from './network-palette.js';
 import { chooseRepoColor } from './network-repo-colors.js';

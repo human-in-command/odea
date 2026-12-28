@@ -1,5 +1,5 @@
 
-import { h, toolName } from '../core/core.js';
+import { h, toolName } from '../core/core.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { nonNativeProvider } from './machines-board-pure.ts';
 import type { BoardColumn, BoardToolRow } from './machines-board-pure.ts';
@@ -9,7 +9,7 @@ import { mcpForTool } from './machines-mcp-pure.ts';
 import { formatNaEntries, formatUnavailableEntries } from './tool-sheet-pure.ts';
 import type { SheetMachine, KnowHowRow, StatusEntry } from './tool-sheet-pure.ts';
 import { mcpLine } from './machines-mcp.ts';
-import { TOOLS, providerName } from '../core/tools.js';
+import { TOOLS, providerName } from '../core/tools.ts';
 import { bySubject, compareRows, knowHow, promptCacheLine, shortVersion, TOOLS_PATH, toolPath,
   verdict } from './tool-sheet-pure.ts';
 import type { CapabilityFilters } from './tool-capabilities-pure.ts';

@@ -1,5 +1,5 @@
 
-import { api } from '../core/core.js';
+import { api } from '../core/core.ts';
 import { threadId } from '../shell/state.js';
 import { depositDocument, openingRef, presentLines } from './documents-pure.ts';
 import { lineDocument } from '../decks/decks-pure.ts';

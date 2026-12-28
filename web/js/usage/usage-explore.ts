@@ -10,11 +10,11 @@ export type UiUsageResponse = import('./usage-explore-view-pure.ts').UiUsageResp
 export type SessionDetailCacheEntry = import('./usage-explore-sessions.ts').SessionDetailCacheEntry;
 
 import { t as tr } from '../i18n/i18n.js';
-import { appendAll, clear, errorBox, h } from '../core/core.js';
-import { isAbortError } from '../core/core-pure.js';
-import { unreadSentence } from '../core/unread-pure.js';
-import { bindDialog } from '../core/dialog.js';
-import { measureRenderedInteraction } from '../core/telemetry.js';
+import { appendAll, clear, errorBox, h } from '../core/core.ts';
+import { isAbortError } from '../core/core-pure.ts';
+import { unreadSentence } from '../core/unread-pure.ts';
+import { bindDialog } from '../core/dialog.ts';
+import { measureRenderedInteraction } from '../core/telemetry.ts';
 import {
   hasSessionDetail,
   buildExploreApiUrl,
@@ -83,17 +83,17 @@ export type ExploreState = {
   minuteAborts: Map<number, AbortController>;
   rangeRefs: { pop: HTMLElement | null, btn: HTMLElement | null };
   filterBar: FilterBarHandle | null;
-  rangeCtrl: import('../core/dialog.js').DialogController | null;
+  rangeCtrl: import('../core/dialog.ts').DialogController | null;
 };
 
 function resolveExploreIO(options: MountExploreOptions) {
   const fetchUsage = options.fetchUsage || (async (url, reqOpts) => {
-    const core = await import('../core/core.js');
+    const core = await import('../core/core.ts');
     return ((await core.api('GET', url, undefined, reqOpts)) as UiUsageResponse);
   });
   const minuteFetchSupported = Boolean(options.fetchMinutes || options.enableMinuteFetch);
   const fetchMinutes = options.fetchMinutes || (async (sessionId, curFilter, reqOpts) => {
-    const core = await import('../core/core.js');
+    const core = await import('../core/core.ts');
     return (
       (await core.api('GET', buildExploreMinutesUrl(sessionId, curFilter), undefined, reqOpts)) as UsageSessionMinutesPayload
     );

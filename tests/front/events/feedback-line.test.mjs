@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { documentText } from '../../../web/js/events/events-documents-pure.js';
+import { documentText } from '../../../web/js/events/events-documents-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const sent = { actor: { name: 'Alice' }, title: 'Plan', deck: true, feedback: true };

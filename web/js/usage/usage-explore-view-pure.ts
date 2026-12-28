@@ -24,8 +24,8 @@ export type PaginatedExploreSessions = {
   hasMore: boolean;
 };
 
-import { parisParts } from '../core/formats-pure.js';
-import { toolDisplayName } from '../core/tools.js';
+import { instanceParts } from '../core/formats-pure.ts';
+import { toolDisplayName } from '../core/tools.ts';
 import {
   buildExploreUrlPath,
   measureFieldValue,
@@ -92,8 +92,8 @@ export function parseParisDateTimeInput(raw: string | null | undefined): string 
 
   let guess = targetAsUtc;
   for (let i = 0; i < 3; i += 1) {
-    const p = parisParts(new Date(guess));
-    const parisAsUtc = Date.UTC(
+    const p = instanceParts(new Date(guess));
+    const instanceAsUtc = Date.UTC(
       Number(p.year),
       Number(p.month) - 1,
       Number(p.day),
@@ -101,7 +101,7 @@ export function parseParisDateTimeInput(raw: string | null | undefined): string 
       Number(p.minute),
       Number(p.second),
     );
-    const diff = targetAsUtc - parisAsUtc;
+    const diff = targetAsUtc - instanceAsUtc;
     if (diff === 0) break;
     guess += diff;
   }

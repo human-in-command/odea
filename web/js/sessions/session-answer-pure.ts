@@ -1,12 +1,12 @@
 import { tp } from '../i18n/i18n-pure.js';
-import { formatDateTime, formatHourMinute, parisDayKey } from '../core/formats-pure.js';
+import { formatDateTime, formatHourMinute, instanceDayKey } from '../core/formats-pure.ts';
 
 // Return null when absent or unreadable; never guess a time.
 export function answerMoment(iso: unknown, nowMs: number): string | null {
   const ms = typeof iso === 'string' ? Date.parse(iso) : NaN;
   if (!Number.isFinite(ms)) return null;
   const at = new Date(ms);
-  return parisDayKey(at) === parisDayKey(new Date(nowMs)) ? formatHourMinute(at) : formatDateTime(at);
+  return instanceDayKey(at) === instanceDayKey(new Date(nowMs)) ? formatHourMinute(at) : formatDateTime(at);
 }
 
 export function sessionAnswerState(answer: {reason?: string} | null | undefined): string | null {

@@ -67,7 +67,7 @@ export {
   historyStep,
   matchingTokensRead,
   moment,
-  parisDay,
+  instanceDay,
   queryTokens,
   readingStep,
   replayByStroke,
@@ -176,5 +176,5 @@ export {
 export {
   FINE_HEAT_MIN,
   liveHeat,
-  parisDayStart
+  instanceDayStart
 } from './network-heat-pure.js';

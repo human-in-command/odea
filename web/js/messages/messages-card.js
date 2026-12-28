@@ -1,6 +1,6 @@
 
 import { doSessionName, h, HUMAN_TYPE, identText, sessionAddress,
-  sessionStyle, tag, when } from '../core/core.js';
+  sessionStyle, tag, when } from '../core/core.ts';
 import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import { working } from '../activity/activity.ts';
 import { isExternalAgent, shouldAppendOwner } from '../participants/agent-name-pure.ts';
@@ -8,10 +8,10 @@ import { attachmentEl } from '../attachments/attachments.js';
 import { displayOf, isStandaloneCarrier, messageFiles, noCarrierText } from '../attachments/attachments-pure.js';
 import { replyFileEl } from './reply-file.js';
 import { carriesHide } from '../documents/documents-pure.ts';
-import { eventRendering } from '../events/events-pure.js';
+import { eventRendering } from '../events/events-pure.ts';
 import { readableExcerpt } from '../for-you/for-you-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { participantOwnerLabel } from '../core/layout-pure.js';
+import { participantOwnerLabel } from '../core/layout-pure.ts';
 import { initials } from '../threads/one-to-one-thread-pure.js';
 import { longPress, reactButton, reactionsRow } from './reactions.js';
 import { canReact } from './reactions-pure.js';
@@ -23,7 +23,7 @@ import { chevronDownIcon, chevronUpIcon, focusExpandIcon, openFocusSheet } from 
 import { questionOptionTexts, matchReplyOptions, isPureChoiceReply, pillDoc, evidenceEl, messageFilesEl, carrierCapsuleEl, requestOptionsEl, stakesEl } from './messages-card-parts.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3AgentIdentity} Apiv3AgentIdentity */
-/** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
+/** @typedef {import('../events/events-shared-pure.ts').ThreadLine} ThreadLine */
 
 /**
  * @typedef {ThreadLine & {

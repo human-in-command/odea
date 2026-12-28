@@ -1,7 +1,7 @@
 // @ts-check
 
 import { tp } from '../i18n/i18n-pure.js';
-import { initials as baseInitials } from '../core/formats-pure.js';
+import { initials as baseInitials } from '../core/formats-pure.ts';
 import { moment } from './network-strip-pure.js';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread */

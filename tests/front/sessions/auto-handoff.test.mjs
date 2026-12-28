@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 const P = await import(js('sessions/auto-handoff-pure.ts'));
-const E = await import(js('events/events-pure.js'));
+const E = await import(js('events/events-pure.ts'));
 
 const REGLAGE = { active: true, threshold: 300000, default: 300000, min: 150000, max: 900000,
   proposed: [150000, 200000, 300000, 400000], outils: ['claude-code', 'zcode'], today: 0 };

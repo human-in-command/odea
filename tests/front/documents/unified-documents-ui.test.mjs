@@ -15,7 +15,7 @@ import {
   classifyEvent,
   eventRendering,
   isDraftFilePill,
-} from '../../../web/js/events/events-pure.js';
+} from '../../../web/js/events/events-pure.ts';
 import {
   isDefaultChoiceSet,
   viewerChoiceShortcut,

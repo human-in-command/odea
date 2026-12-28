@@ -1,6 +1,6 @@
-import { $, api, h, tag, when } from '../core/core.js';
+import { $, api, h, tag, when } from '../core/core.ts';
 import { humanPresenceLine } from '../participants/human-presence-pure.ts';
-import { bindMenu, fillMenuItems } from '../core/menu.js';
+import { bindMenu, fillMenuItems } from '../core/menu.ts';
 import {
   availableInviteRoles,
   canLeaveOrganization,

@@ -1,6 +1,6 @@
 // @ts-check
 
-import { doSessionName } from '../core/core.js';
+import { doSessionName } from '../core/core.ts';
 import { mergeImages } from './viewer-pure.js';
 
 /**
@@ -15,7 +15,7 @@ const register = new Map();
  * @returns {string}
  */
 export function imageAuthor(p) {
-  return p.auteur ? doSessionName(/** @type {import('../core/core-ident.js').Identity | string} */ (p.auteur)) : '';
+  return p.auteur ? doSessionName(/** @type {import('../core/core-ident.ts').Identity | string} */ (p.auteur)) : '';
 }
 
 /**

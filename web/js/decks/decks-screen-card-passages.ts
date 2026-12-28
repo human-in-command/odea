@@ -1,5 +1,5 @@
 
-import { h } from '../core/core.js';
+import { h } from '../core/core.ts';
 import {
   isSection, remarksLabel, anchorOf, passageMarks, nodeSlice, selectionOffsets,
 } from './decks-pure.ts';

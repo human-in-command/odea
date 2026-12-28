@@ -11,8 +11,8 @@ export type IndexedRepo = {
   a_approuver?: boolean;
 };
 import { tp } from '../i18n/i18n-pure.js';
-import { appendAll, clear, h } from '../core/core.js';
-import { unreadSentence } from '../core/unread-pure.js';
+import { appendAll, clear, h } from '../core/core.ts';
+import { unreadSentence } from '../core/unread-pure.ts';
 import {
   chosenModelLabel, connectedMachines, effortField, extractModelEffort, initialModel, modelCatalog,
   modelDescriptionSummary, offeredTools, orderedRepos, regroupModelsByBase, toApproveNote, toolOrder, toolQuota,

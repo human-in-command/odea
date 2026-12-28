@@ -1,6 +1,6 @@
 
-import { api, h, sessionState, toolName, when } from '../core/core.js';
-import { TOOLS, providerName } from '../core/tools.js';
+import { api, h, sessionState, toolName, when } from '../core/core.ts';
+import { TOOLS, providerName } from '../core/tools.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { deprecatedMark } from './machines-pure.ts';
 import { toolConnectionStatus } from './machines-tools-pure.ts';

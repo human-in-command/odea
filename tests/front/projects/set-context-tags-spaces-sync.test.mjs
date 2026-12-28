@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spaceChoices } from '../../../web/js/core/context-filter-pure.js';
+import { spaceChoices } from '../../../web/js/core/context-filter-pure.ts';
 
 class FakeNode {
   constructor(tag) {
@@ -219,7 +219,7 @@ test('setContextTags refreshes header spaces once and hides an emptied default s
     throw new Error(`Unexpected fetch: ${method} ${path}`);
   };
 
-  const cf = await import('../../../web/js/core/context-filter.js');
+  const cf = await import('../../../web/js/core/context-filter.ts');
   const repos = await import('../../../web/js/projects/repositories.ts');
 
   cf.startContextFilter();

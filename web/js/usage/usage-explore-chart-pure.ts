@@ -45,7 +45,7 @@ export type RhythmViewModel = {
 };
 
 import { currentAppLanguage, translate } from '../i18n/i18n-pure.js';
-import { formatHourMinute, formatShortDay, parisParts } from '../core/formats-pure.js';
+import { formatHourMinute, formatShortDay, instanceParts } from '../core/formats-pure.ts';
 import { compareRowDisplayLabel, measureFieldValue } from './usage-explore-pure.ts';
 
 const EXPLORE_CHART_SLOTS = 6;
@@ -104,18 +104,18 @@ function buildRhythmAxisTicks(startMs: number, endMs: number, languageCode?: str
     if (span <= limit) { step = s; mode = m; break; }
   }
 
-  const p = parisParts(new Date(startMs));
+  const p = instanceParts(new Date(startMs));
   const offset = Date.UTC(
     Number(p.year), Number(p.month) - 1, Number(p.day),
     Number(p.hour), Number(p.minute), Number(p.second),
   ) - startMs;
-  const parisOff = Number.isFinite(offset) ? offset : 0;
-  const localStart = startMs + parisOff;
+  const tzOffsetMs = Number.isFinite(offset) ? offset : 0;
+  const localStart = startMs + tzOffsetMs;
   let cur = Math.ceil(localStart / step) * step;
 
   const ticks: RhythmAxisTick[] = [];
-  while (cur - parisOff <= endMs && ticks.length < 9) {
-    const ms = cur - parisOff;
+  while (cur - tzOffsetMs <= endMs && ticks.length < 9) {
+    const ms = cur - tzOffsetMs;
     if (ms >= startMs && ms <= endMs) {
       const d = new Date(ms);
       ticks.push({
@@ -135,8 +135,8 @@ export function formatRhythmBarTime(startIso: string, endIso: string, languageCo
   const s = new Date(startIso);
   const e = new Date(endIso);
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return '—';
-  const sp = parisParts(s);
-  const ep = parisParts(e);
+  const sp = instanceParts(s);
+  const ep = instanceParts(e);
   const sameDay = sp.year === ep.year && sp.month === ep.month && sp.day === ep.day;
   const durMs = e.getTime() - s.getTime();
   if (durMs >= 12 * 3600e3) {

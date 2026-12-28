@@ -6,7 +6,7 @@ const charger = (f) => import(fileURLToPath(new URL(
   `../../../web/js/${f}`, import.meta.url)));
 let E;
 try {
-  E = await charger('events/events-pure.js');
+  E = await charger('events/events-pure.ts');
 } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

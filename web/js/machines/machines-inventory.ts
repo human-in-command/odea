@@ -1,9 +1,9 @@
 
-import { ago, api, clear, errorBox, h, svgIcon, tag, toolName, when } from '../core/core.js';
+import { ago, api, clear, errorBox, h, svgIcon, tag, toolName, when } from '../core/core.ts';
 import { noticeText, tn, tp } from '../i18n/i18n-pure.js';
-import { formatSize } from '../core/formats-pure.js';
-import { contextLabels, projectSpaceLabel } from '../core/context-filter-pure.js';
-import { currentSpaces } from '../core/context-filter.js';
+import { formatSize } from '../core/formats-pure.ts';
+import { contextLabels, projectSpaceLabel } from '../core/context-filter-pure.ts';
+import { currentSpaces } from '../core/context-filter.ts';
 import { repoSlot, rootOption, toolsInOrder } from './machines-pure.ts';
 import { isMine, machineHealth, scopesView, UNREAD_LABELS } from './machines-view-pure.ts';
 import { mcpOf } from './machines-mcp-pure.ts';

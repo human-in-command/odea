@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { createSseClient, parseChangeScope } = await import(
-  new URL('../../../web/js/core/sse-pure.js', import.meta.url));
+  new URL('../../../web/js/core/sse-pure.ts', import.meta.url));
 const { createRereadGate, mergeScopes, threadRoutes } = await import(
-  new URL('../../../web/js/core/change-pure.js', import.meta.url));
+  new URL('../../../web/js/core/change-pure.ts', import.meta.url));
 const { pendingLineIds } = await import(
   new URL('../../../web/js/decks/decks-pure.ts', import.meta.url));
 const { classifyPollMessages } = await import(

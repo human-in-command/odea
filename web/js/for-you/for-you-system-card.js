@@ -1,6 +1,6 @@
 // @ts-check
 
-import { $, ago, api, clear, doSessionName, errorBox, h, humanAgent, navigate, sessionAddress } from '../core/core.js';
+import { $, ago, api, clear, doSessionName, errorBox, h, humanAgent, navigate, sessionAddress } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 import { forYouSpaceBadge, ptState, showForYouToast } from './for-you-shared.js';

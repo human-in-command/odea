@@ -1,6 +1,6 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { formatInteger } from '../core/formats-pure.js';
+import { formatInteger } from '../core/formats-pure.ts';
 import { accountArbitrationMode, canonicalAccountName, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.ts';
 import { machineReadFailed, quotaUnmeasured } from '../machines/machines-pure.ts';
 import { groupByScope, isNoRecentRateLimit, localizeCause, normalizeScope, quotaPercent, scopeLabel, shortCause } from '../plans/plan-metering-core-pure.ts';

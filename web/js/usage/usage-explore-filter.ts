@@ -7,11 +7,11 @@ export type ExploreFilterState = import('./usage-explore-pure.ts').ExploreFilter
 export type ExploreFilterOptionsCache = import('./usage-explore-view-pure.ts').ExploreFilterOptionsCache;
 export type UiUsageResponse = import('./usage-explore-view-pure.ts').UiUsageResponse;
 
-import { formatShortDayTime } from '../core/formats-pure.js';
+import { formatShortDayTime } from '../core/formats-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { t as tr } from '../i18n/i18n.js';
-import { appendAll, clear, h } from '../core/core.js';
-import { toolDisplayName } from '../core/tools.js';
+import { appendAll, clear, h } from '../core/core.ts';
+import { toolDisplayName } from '../core/tools.ts';
 import {
   EXPLORE_LEVELS,
   EXPLORE_METRICS,

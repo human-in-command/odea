@@ -1,7 +1,7 @@
 
-import { api, clear, copyText, errorBox, h } from '../core/core.js';
+import { api, clear, copyText, errorBox, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
-import { formatShortDateTime } from '../core/formats-pure.js';
+import { formatShortDateTime } from '../core/formats-pure.ts';
 import {
   DEFAULT_DURATION, DEFAULT_PERMISSION, DURATIONS, PERMISSIONS,
   actionsList, stateLabel, datesLine, validName, normalizePermissions, permissionLabel,

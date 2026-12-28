@@ -4,11 +4,11 @@ import {
   $, sessionAddress, ageS, ago, agoView, all, appendAll, modelBadge, clear, errorBox,
   ORDER_STATE, SESSION_STATE, sessionState, h, lifeAgeS, now, navigate, identText,
   doSessionName, statePill, statePoint, textPresence, THREAD_STATE, toolName, when,
-} from '../core/core.js';
+} from '../core/core.ts';
 import { measuresText } from '../participants/participants.ts';
 import { networkWakeupPictogram } from '../wakeups/wakeups-display.ts';
 import { wakeupTip } from '../wakeups/wakeups-display-pure.ts';
-import { blockedText } from '../core/core-pure.js';
+import { blockedText } from '../core/core-pure.ts';
 import { hasActiveSharing, sharedThreadsList, teamLabel, who } from '../threads/share-pure.js';
 import { cockpitHandleSummary, selectCockpitTab, toggleCockpit, writeCockpitTab } from './network-cockpit-pure.js';
 import { dockRenderSig, sessionSheetSig, sessionsListRenderSig, threadSheetSig, threadsListRenderSig } from './network-panel-sig.js';

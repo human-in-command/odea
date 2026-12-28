@@ -1,9 +1,9 @@
 // @ts-check
 
-import { h, navigate } from '../core/core.js';
+import { h, navigate } from '../core/core.ts';
 import { refNodes, renderText } from '../messages/messages.js';
 import { tp, currentAppLanguage } from '../i18n/i18n-pure.js';
-import { formatDateTime, formatHourMinute } from '../core/formats-pure.js';
+import { formatDateTime, formatHourMinute } from '../core/formats-pure.ts';
 import { normalizePermissions, permissionLabel } from '../threads/gateway-pure.js';
 import { isReading } from '../documents/all-documents-basics-pure.ts';
 import { shownBlocks } from '../decks/decks-version-pure.ts';

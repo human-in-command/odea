@@ -1,5 +1,5 @@
 
-import { $, $$, h } from '../core/core.js';
+import { $, $$, h } from '../core/core.ts';
 import { KEY, writeLanguage, LANGUAGES, effectiveLanguage, LABELS, readLanguage, normalizeLanguage, setAppLanguage, translate } from './i18n-pure.js';
 import { SCREENS } from '../shell/screens-pure.js';
 

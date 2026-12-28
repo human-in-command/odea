@@ -1,5 +1,5 @@
 
-import { $, h } from '../core/core.js';
+import { $, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { NO_REPOSITORY } from './network-g5-pure.js';
 import { graph as sharedGraph } from './network-graph.js';

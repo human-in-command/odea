@@ -1,8 +1,8 @@
 // @ts-check
 
-import { $, h } from '../core/core.js';
+import { $, h } from '../core/core.ts';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
-import { formatDayMonth, formatHourMinute } from '../core/formats-pure.js';
+import { formatDayMonth, formatHourMinute } from '../core/formats-pure.ts';
 import { t } from '../i18n/i18n.js';
 import { doIcon, ptReadDraft } from './for-you-shared.js';
 import { dayMark } from './for-you-frieze-pure.js';

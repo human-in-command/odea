@@ -11,7 +11,7 @@ const source = fileURLToPath(new URL('../../../web/js/', import.meta.url));
 const dossier = mkdtempSync(join(tmpdir(), 'agora-214-'));
 after(() => rmSync(dossier, { recursive: true, force: true }));
 cpSync(source, dossier, { recursive: true });
-const fiche = join(dossier, 'core/tools.js');
+const fiche = join(dossier, 'core/tools.ts');
 writeFileSync(fiche, readFileSync(fiche, 'utf8') + `
 TOOLS.factice = { family: 'fac', name: 'Fac', icon: 'codex', account: 'glm',
   provider: 'acme', auto_read: true };
@@ -23,7 +23,7 @@ const A = await imp('activity/activity-pure.ts');
 const G = await imp('sessions/session-actions-pure.ts');
 const F = await imp('plans/plan-metering.ts');
 const I = await imp('network/network-icons.js');
-const O = await imp('core/tools.js');
+const O = await imp('core/tools.ts');
 
 test('synthetic tool: network scene, activity, effort, plans', () => {
   assert.equal(R.toolOf('factice'), 'codex');

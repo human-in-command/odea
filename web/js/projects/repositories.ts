@@ -1,8 +1,8 @@
 
-import { $, api, clear, errorBox, h } from '../core/core.js';
+import { $, api, clear, errorBox, h } from '../core/core.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { unfilteredPath } from '../core/context-filter-pure.js';
-import { refreshSpaces } from '../core/context-filter.js';
+import { unfilteredPath } from '../core/context-filter-pure.ts';
+import { refreshSpaces } from '../core/context-filter.ts';
 import {
   cardHeading,
   cardMachines,
@@ -55,7 +55,7 @@ let mode = 'view';
 let previewVersion: number | null = null;
 let showAliases = false;
 let showSpaces = false;
-let spacesList: import('../core/context-filter-pure.js').ContextSpace[] = [];
+let spacesList: import('../core/context-filter-pure.ts').ContextSpace[] = [];
 let renamingSpaceKey: string | null = null;
 let pendingDeleteSpace: {key: string, label?: string, why: string} | null = null;
 let preflightResult: {ok: boolean, issues?: import('../../../tests/front/types/api.generated.js').Apiv3PreflightIssue[] | null} | null = null;
@@ -82,7 +82,7 @@ function setFeedback(text: string, tone: string = 'ok') {
   feedbackMsg = text ? { text, tone } : null;
 }
 
-export async function loadRepositories(opts?: import('../core/core-pure.js').ReadOptions) {
+export async function loadRepositories(opts?: import('../core/core-pure.ts').ReadOptions) {
   const root = $('#view-depots');
   if (!root) return;
   let directory;
@@ -137,7 +137,7 @@ export async function loadRepositories(opts?: import('../core/core-pure.js').Rea
   render();
 }
 
-async function refreshDetail(repoId: number, opts?: import('../core/core-pure.js').ReadOptions) {
+async function refreshDetail(repoId: number, opts?: import('../core/core-pure.ts').ReadOptions) {
   try {
     const [repoData, services] = await Promise.all([
       ((

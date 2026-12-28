@@ -1,5 +1,5 @@
 
-import { $, h } from '../core/core.js';
+import { $, h } from '../core/core.ts';
 import { drawnHumanThreadCount, drawnSessionThreadCount, drawnThreadCounts } from './network-pure.js';
 import { graph } from './network-graph.js';
 import { replayCut } from './network-timeline.js';

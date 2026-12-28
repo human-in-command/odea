@@ -1,5 +1,5 @@
 
-import { api, clear, errorBox, h, when } from '../core/core.js';
+import { api, clear, errorBox, h, when } from '../core/core.ts';
 import { authorName, renderText } from '../messages/messages.js';
 import { archivedDocumentMessage } from '../documents/documents-pure.ts';
 import { lengthWarning } from '../composer/composer.js';

@@ -1,12 +1,12 @@
 // @ts-check
 
-import { $, clear, h } from '../core/core.js';
+import { $, clear, h } from '../core/core.ts';
 import { refNodes, renderText } from '../messages/messages.js';
 import { tp, currentAppLanguage } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 import { optionConfidenceText } from '../messages/card-signals-pure.js';
-import { sceneTint } from '../core/tints-pure.js';
-import { formatHourMinute } from '../core/formats-pure.js';
+import { sceneTint } from '../core/tints-pure.ts';
+import { formatHourMinute } from '../core/formats-pure.ts';
 import { closeNoteOf, ptState } from './for-you-shared.js';
 import { isQuestionParagraph } from './for-you-pure.js';
 import { splitQuestion } from './for-you-frieze-pure.js';

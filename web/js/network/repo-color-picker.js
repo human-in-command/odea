@@ -1,5 +1,5 @@
-import { api, h } from '../core/core.js';
-import { SLOT_DISPLAY_ORDER } from '../core/tints-pure.js';
+import { api, h } from '../core/core.ts';
+import { SLOT_DISPLAY_ORDER } from '../core/tints-pure.ts';
 import { COLOR_EVENT, projectPalette } from '../projects/project-catalog.ts';
 
 /**

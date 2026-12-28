@@ -13,7 +13,7 @@ export type Apiv3BillingTier = import('../../../tests/front/types/api.generated.
 
 import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.js';
 import { formatDateTime, formatDecimal, formatInteger, formatPercent, formatShortDayDateTime,
-  formatShortDayTime, formatTokensShort, formatUsd } from '../core/formats-pure.js';
+  formatShortDayTime, formatTokensShort, formatUsd } from '../core/formats-pure.ts';
 import { moment } from '../plans/quota-forecast-pure.ts';
 import { classifyQuotaCardState, formatGaugeDelta } from './usage-quota-share-pure.ts';
 

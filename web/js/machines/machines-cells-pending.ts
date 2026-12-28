@@ -1,5 +1,5 @@
 
-import { ago, api, clear, errorBox, h, toolName } from '../core/core.js';
+import { ago, api, clear, errorBox, h, toolName } from '../core/core.ts';
 import { enrollCard } from '../admin/admin.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { focusAfter } from './machines-view-pure.ts';

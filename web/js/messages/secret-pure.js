@@ -2,8 +2,8 @@
 // Never expose or copy the secret; server never returns it.
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { formatInteger } from '../core/formats-pure.js';
-import { readableName } from '../events/events-pure.js';
+import { formatInteger } from '../core/formats-pure.ts';
+import { readableName } from '../events/events-pure.ts';
 
 /**
  * @typedef {object} SecretBlock

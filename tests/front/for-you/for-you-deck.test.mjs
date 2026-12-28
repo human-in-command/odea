@@ -7,7 +7,7 @@ import { stackOrder } from '../../../web/js/for-you/for-you-pure.js';
 import { forYouParts } from '../../../web/js/for-you/for-you-sections-pure.js';
 import { sendDeckAnswer } from '../../../web/js/decks/decks-answer-pure.ts';
 import { drafts } from '../../../web/js/decks/decks-review-pure.ts';
-import { classifyEvent } from '../../../web/js/events/events-pure.js';
+import { classifyEvent } from '../../../web/js/events/events-pure.ts';
 import { indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents/documents-pure.ts';
 
 const deck = (id, over = {}) => ({ id, thread_id: 1, thread_subject: 'subject', title: `deck ${id}`,

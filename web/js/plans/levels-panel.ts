@@ -1,6 +1,6 @@
 
-import { appendAll, clear, h } from '../core/core.js';
-import { unreadSentence } from '../core/unread-pure.js';
+import { appendAll, clear, h } from '../core/core.ts';
+import { unreadSentence } from '../core/unread-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { toolIcon } from '../machines/tool-icons.ts';
 import { buildLevelsCascade } from './levels-cascade-pure.ts';

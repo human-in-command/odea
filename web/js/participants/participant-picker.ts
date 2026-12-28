@@ -1,7 +1,7 @@
 
 import { tp } from '../i18n/i18n-pure.js';
-import { api, h, navigate } from '../core/core.js';
-import { openDialog } from '../core/dialog.js';
+import { api, h, navigate } from '../core/core.ts';
+import { openDialog } from '../core/dialog.ts';
 import { cachedArbitration, cachedQuotas, cachedQuotasUnread, createModels } from './participant-picker-models.ts';
 import { createCatalog } from './participant-picker-catalog.ts';
 import { buildLaunchPanel, buildModalShell, buildPlaceDom, buildThreadHeader } from './participant-picker-dom.ts';

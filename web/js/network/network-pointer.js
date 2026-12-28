@@ -2,7 +2,7 @@
 import { PICK } from './network-city-threads-pure.js';
 import { keptName } from './network-tap-pure.js';
 import { cityPick } from './network-city-pick.js';
-import { $, navigate } from '../core/core.js';
+import { $, navigate } from '../core/core.ts';
 import { NO_REPOSITORY, insideEllipse } from './network-g5-pure.js';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.js';
 import { plateUnder } from './network-repo-colors.js';

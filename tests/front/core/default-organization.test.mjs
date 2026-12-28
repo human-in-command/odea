@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const { defaultOrganization } = await import(STATIC + 'js/core/core-pure.js');
+const { defaultOrganization } = await import(STATIC + 'js/core/core-pure.ts');
 
 test('picks the organization where the role grants the most permissions, not the first by name', () => {
   const orgs = [{ id: 2, my_role: 'member' }, { id: 1, my_role: 'owner' }, { id: 3, my_role: 'admin' }];

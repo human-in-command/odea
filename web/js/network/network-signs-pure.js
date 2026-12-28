@@ -2,7 +2,7 @@
 
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
 import { isHandingOverSession } from '../sessions/handoff-pure.ts';
-import { TOOLS } from '../core/tools.js';
+import { TOOLS } from '../core/tools.ts';
 
 /**
  * @typedef {'hibernated' | 'note' | 'working' | 'warm' | 'cold'} SessionSign

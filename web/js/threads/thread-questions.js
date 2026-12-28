@@ -1,5 +1,5 @@
 
-import { $, $$, clear, h } from '../core/core.js';
+import { $, $$, clear, h } from '../core/core.ts';
 import { ptDone, ptState } from '../for-you/for-you-shared.js';
 import { ptQuestion } from '../for-you/for-you-questions.js';
 import { t as tr } from '../i18n/i18n.js';

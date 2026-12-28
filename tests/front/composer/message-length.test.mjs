@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
-import { formatInteger } from '../../../web/js/core/formats-pure.js';
+import { formatInteger } from '../../../web/js/core/formats-pure.ts';
 import {
   MESSAGE_MAX,
   messageLength,

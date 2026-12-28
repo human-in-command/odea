@@ -1,6 +1,6 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { parisDayKey, parisParts } from '../core/formats-pure.js';
+import { instanceDayKey, instanceParts } from '../core/formats-pure.ts';
 import { CITATION_MAX, squeeze, tighten } from './decks-anchors-pure.ts';
 
 export type BlockRemark = import('./decks-blocks-pure.ts').BlockRemark;
@@ -138,9 +138,9 @@ export function agentView(r: DeckRemark & { author?: { session_role?: string, se
   const d = r.created_at ? new Date(r.created_at) : null;
   let hm = '?';
   if (d && !Number.isNaN(d.getTime())) {
-    const p = parisParts(d);
+    const p = instanceParts(d);
     hm = `${p.hour}:${p.minute}`;
-    if (parisDayKey(d) !== parisDayKey(now)) hm = `${p.day}/${p.month} ${hm}`;
+    if (instanceDayKey(d) !== instanceDayKey(now)) hm = `${p.day}/${p.month} ${hm}`;
   }
   const lines = [`── remarque #${r.id} · ${who} · ${hm}${r.resolved_at ? ' (résolue)' : ''}`];
   if (r.anchor && r.anchor.quote) lines.push(`sur « ${tighten(r.anchor.quote)} »${r.anchor_state === 'modified' ? ' · passage modifié' : ''}`);

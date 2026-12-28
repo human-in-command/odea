@@ -1,9 +1,9 @@
 
 import { tp } from '../i18n/i18n-pure.js';
-import { formatInteger } from '../core/formats-pure.js';
+import { formatInteger } from '../core/formats-pure.ts';
 import { MESSAGE_MAX, messageLength } from './message-length-pure.js';
-import { all, api, clear, h, HUMAN_TYPE, humanAgent, doSessionName } from '../core/core.js';
-import { bindDialog } from '../core/dialog.js';
+import { all, api, clear, h, HUMAN_TYPE, humanAgent, doSessionName } from '../core/core.ts';
+import { bindDialog } from '../core/dialog.ts';
 import { presetBus } from './shortcuts-pure.js';
 import { insertAtCursor } from '../messages/reactions-pure.js';
 import { emojisPickerEl } from '../messages/reactions.js';
@@ -195,7 +195,7 @@ function smileIcon() {
   return svg;
 }
 
-/** @type {import('../core/dialog.js').DialogController | null} */
+/** @type {import('../core/dialog.ts').DialogController | null} */
 let activeEmojiCtrl = null;
 
 /**

@@ -1,5 +1,5 @@
 
-import { api, errorBox, h } from '../core/core.js';
+import { api, errorBox, h } from '../core/core.ts';
 import { answering, browserSystem, canReconnect, canReturn, newcomer, reconnectSystem, windowsFile } from './machine-connect-pure.ts';
 import type { MachineRow, WindowsFile } from './machine-connect-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';

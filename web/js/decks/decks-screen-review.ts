@@ -1,5 +1,5 @@
 
-import { api, clear, h } from '../core/core.js';
+import { api, clear, h } from '../core/core.ts';
 import { threadReopenPath } from './decks-pure.ts';
 import { versionLine } from './decks-version-pure.ts';
 import { readerGesture } from './decks-answer-pure.ts';

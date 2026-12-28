@@ -106,7 +106,7 @@ async function cas(nom, f) {
   try { await f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
 }
 
-const FICHIERS = ['/static/js/app.js', '/static/js/core/core.js', '/static/js/threads/thread.js',
+const FICHIERS = ['/static/js/app.js', '/static/js/core/core.ts', '/static/js/threads/thread.js',
   '/static/js/for-you/for-you.js', '/static/js/composer/composer.js', '/static/js/network/network.js',
   '/static/js/documents/documents.ts', '/static/js/messages/messages.js', '/static/js/shell/theme.js',
   '/static/js/messages/reactions.js'];
@@ -360,7 +360,7 @@ await cas('a failed completion keeps the cache and is tried again at the next na
   env.nomsCaches.set('odea-racine-v2', cachePlein('v2'));
   const ecouteurs = charger(env);
   const first = await requete(ecouteurs, '/static/js/app.js');
-  await requete(ecouteurs, '/static/js/core/core.js');
+  await requete(ecouteurs, '/static/js/core/core.ts');
   assert.equal(first.body, '/static/js/app.js v2');
   assert.equal(env.addAllAppels.length, 1, 'one attempt per navigation');
   assert.deepEqual([...env.nomsCaches.keys()], ['odea-racine-v2']);

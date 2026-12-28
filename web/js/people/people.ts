@@ -1,9 +1,9 @@
-import { $, api, clear, errorBox, h, navigate, tag } from '../core/core.js';
+import { $, api, clear, errorBox, h, navigate, tag } from '../core/core.ts';
 import { stamp } from '../shell/state.js';
-import { isFiltering, unfilteredPath } from '../core/context-filter-pure.js';
-import { currentContextFilter } from '../core/context-filter.js';
+import { isFiltering, unfilteredPath } from '../core/context-filter-pure.ts';
+import { currentContextFilter } from '../core/context-filter.ts';
 import { openNewThread } from '../participants/participant-picker.ts';
-import { defaultOrganization, missedTick } from '../core/core-pure.js';
+import { defaultOrganization, missedTick } from '../core/core-pure.ts';
 import {
   canDeleteTeam,
   canOpenTeamThread,
@@ -14,12 +14,12 @@ import {
   orgSummaryStats,
   teamThreadCount,
 } from './people-pure.ts';
-import { unreadSentence } from '../core/unread-pure.js';
+import { unreadSentence } from '../core/unread-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
 import { ROLE, state, say, confirm, codeCard, platformView, linkCode, openInvitation } from './people-ui.ts';
-import { readDispositions, lentAgentsBlock } from '../core/layouts.js';
-import { canOpenTeamManage, hasLoansInTeams, lentAgentLines } from '../core/layout-pure.js';
+import { readDispositions, lentAgentsBlock } from '../core/layouts.ts';
+import { canOpenTeamManage, hasLoansInTeams, lentAgentLines } from '../core/layout-pure.ts';
 import { newTeamDrawer, inviteDrawer, membersTabView } from './people-members.ts';
 
 import type {
@@ -28,7 +28,7 @@ import type {
   UiPeopleOrg,
   UiPeopleTeam,
 } from '../../../tests/front/types/api.generated.js';
-import type { ReadOptions } from '../core/core-pure.js';
+import type { ReadOptions } from '../core/core-pure.ts';
 import type { OtherOrg, ShownCode } from './people-ui.ts';
 
 export type { UiPeopleOrg, UiPeopleTeam, UiPeopleMe };

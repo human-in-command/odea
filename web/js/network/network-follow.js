@@ -1,5 +1,5 @@
 
-import { $ } from '../core/core.js';
+import { $ } from '../core/core.ts';
 import { PLATE_MIN_PX, repoG5 } from './network-g5-facts.js';
 import { currentZone } from './network-zone.js';
 import { sceneGraph } from './network-facts.js';

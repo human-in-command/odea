@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const P = await import(fileURLToPath(new URL('../../../web/js/sessions/sessions-usage-pure.ts', import.meta.url)));
 const S = await import(fileURLToPath(new URL('../../../web/js/sessions/sessions-pure.ts', import.meta.url)));
-const FB = await import(fileURLToPath(new URL('../../../web/js/core/filter-bar-pure.js', import.meta.url)));
+const FB = await import(fileURLToPath(new URL('../../../web/js/core/filter-bar-pure.ts', import.meta.url)));
 const I18N = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url)));
 
 const h24 = 3600e3;

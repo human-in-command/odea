@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyFilters, canNarrow, facetOptions, hasFilters, holdsWords, pillText, pruneFilters, searchOptions, toggleValue,
-  withValues } from '../../../web/js/core/filter-bar-pure.js';
+  withValues } from '../../../web/js/core/filter-bar-pure.ts';
 
 const DIMS = [
   { key: 'provider', label: 'Provider', of: (r) => r.p, name: (v) => v.toUpperCase() },

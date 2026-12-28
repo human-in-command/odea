@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import * as T from '../../../web/js/core/tints-pure.js';
+import * as T from '../../../web/js/core/tints-pure.ts';
 
 const DARK_GROUNDS = T.DARK_SCENE_BACKGROUNDS;
 const LIGHT_GROUNDS = T.LIGHT_SCENE_BACKGROUNDS;

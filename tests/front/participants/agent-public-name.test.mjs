@@ -11,9 +11,9 @@ import {
   neutralAgentLabel,
   shouldAppendOwner,
 } from '../../../web/js/participants/agent-name-pure.ts';
-import { readableName } from '../../../web/js/events/events-pure.js';
+import { readableName } from '../../../web/js/events/events-pure.ts';
 import { who } from '../../../web/js/threads/share-pure.js';
-import { teamAgentOptions } from '../../../web/js/core/layout-pure.js';
+import { teamAgentOptions } from '../../../web/js/core/layout-pure.ts';
 import { cardAuthor, questionAuthor, requestAuthor } from '../../../web/js/for-you/for-you-pure.js';
 
 test('neutralAgentLabel localizes in French and English', () => {

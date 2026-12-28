@@ -1,7 +1,7 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { api, clear, errorBox, h } from '../core/core.js';
-import { getInstanceTimeZone } from '../core/formats-pure.js';
+import { api, clear, errorBox, h } from '../core/core.ts';
+import { getInstanceTimeZone } from '../core/formats-pure.ts';
 import { t as tr } from '../i18n/i18n.js';
 import { loadPresets } from '../composer/composer.js';
 import {

@@ -1,5 +1,5 @@
 
-import { $, clear, h, HUMAN_TYPE } from '../core/core.js';
+import { $, clear, h, HUMAN_TYPE } from '../core/core.ts';
 import { messageLimitErrorText, messageTooLong } from '../composer/message-length-pure.js';
 import { createLocalMessage, shortcutFor } from '../composer/shortcuts-pure.js';
 import { ptPost } from '../for-you/for-you-post.js';

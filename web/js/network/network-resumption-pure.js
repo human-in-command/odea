@@ -73,7 +73,7 @@ export function mustReread(state, isMissing, now) {
   return true;
 }
 
-export { REREAD_MIN_GAP_MS, REREAD_BUSY_RETRY_MS, rereadDecision } from '../core/change-pure.js';
+export { REREAD_MIN_GAP_MS, REREAD_BUSY_RETRY_MS, rereadDecision } from '../core/change-pure.ts';
 
 /**
  * @template {Record<string, unknown>} T

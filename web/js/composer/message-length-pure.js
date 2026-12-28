@@ -1,7 +1,7 @@
 // @ts-check
 // Array.from counts code points like Go runes.
 
-import { formatInteger } from '../core/formats-pure.js';
+import { formatInteger } from '../core/formats-pure.ts';
 import { LIMITS } from '../core/limits-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 

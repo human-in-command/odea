@@ -1,5 +1,5 @@
 
-import { api, clear, errorBox, h } from '../core/core.js';
+import { api, clear, errorBox, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { launchConsentView } from './launch-consent-pure.ts';
 

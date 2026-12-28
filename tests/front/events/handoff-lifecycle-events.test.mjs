@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { classifyEvent, eventRendering } from '../../../web/js/events/events-pure.js';
+import { classifyEvent, eventRendering } from '../../../web/js/events/events-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 function handoffMsg(data) {

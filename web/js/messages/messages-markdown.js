@@ -1,14 +1,14 @@
 
-import { copyButton, h } from '../core/core.js';
+import { copyButton, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { parseBlocks, parseMarkdownChunks } from '../composer/markdown-pure.js';
-import { innerPath } from '../core/paths-pure.js';
-import { renderRefText, resolveInlineCodeRef, splitRefs } from '../core/refs-pure.js';
+import { innerPath } from '../core/paths-pure.ts';
+import { renderRefText, resolveInlineCodeRef, splitRefs } from '../core/refs-pure.ts';
 import { linkUrl, splitAutolinks } from './markdown-autolink-pure.js';
 
 /** @typedef {import('../composer/markdown-pure.js').MarkdownBlock} MarkdownBlock */
-/** @typedef {import('../core/refs-pure.js').RefSegment} RefSegment */
-/** @typedef {ReturnType<typeof import('../core/refs-pure.js').createRefsStore>} RefsStore */
+/** @typedef {import('../core/refs-pure.ts').RefSegment} RefSegment */
+/** @typedef {ReturnType<typeof import('../core/refs-pure.ts').createRefsStore>} RefsStore */
 
 /**
  * @typedef {Array<Node | NodeList>} NodeList

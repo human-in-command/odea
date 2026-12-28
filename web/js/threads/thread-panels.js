@@ -1,13 +1,13 @@
 
-import { $, $$, api, clear, errorBox, h, navigate } from '../core/core.js';
-import { bindMenu, hasOpenMenu } from '../core/menu.js';
+import { $, $$, api, clear, errorBox, h, navigate } from '../core/core.ts';
+import { bindMenu, hasOpenMenu } from '../core/menu.ts';
 import { accessAction, accessBody } from './access-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { openLabel } from './one-to-one-thread-pure.js';
 import { orphelinesEndPropose } from '../participants/participants.ts';
 import { ic, iTakePart } from './thread-prefs.js';
 import { agentInline, closeRail, onPhone, openRail, sheetInRail } from './thread-rail.js';
-import { isWindowFrame, windowedPath } from '../core/paths-pure.js';
+import { isWindowFrame, windowedPath } from '../core/paths-pure.ts';
 
 /** @typedef {import('./thread-prefs.js').ThreadDetail} ThreadDetail */
 /** @typedef {import('./thread-prefs.js').RailElement} RailElement */

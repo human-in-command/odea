@@ -1,6 +1,6 @@
 
-import { api } from '../core/core.js';
-import { h } from '../core/core-dom.js';
+import { api } from '../core/core.ts';
+import { h } from '../core/core-dom.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { newerModelLines } from './levels-panel-newer-pure.ts';
 

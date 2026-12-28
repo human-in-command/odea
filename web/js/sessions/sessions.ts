@@ -1,15 +1,15 @@
 import type { Reply } from '../../../tests/front/types/api.generated.js';
-import type { ReadOptions } from '../core/core-pure.js';
-import type { MenuItemSpec } from '../core/menu-pure.js';
+import type { ReadOptions } from '../core/core-pure.ts';
+import type { MenuItemSpec } from '../core/menu-pure.ts';
 import type { StripResult, TerminateLine } from './session-actions-core.ts';
 import type { SessionRow, ViewContext, StripElement, SilentOnes } from './sessions-shared.ts';
 
-import { unreadSentence } from '../core/unread-pure.js';
+import { unreadSentence } from '../core/unread-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { $, api, afterAction, appendAll, modelLabel, clear, errorBox, h, navigate, doSessionName,
-  toolName } from '../core/core.js';
-import { choiceChips, createFilterBar } from '../core/filter-bar.js';
-import { applyFilters, hasFilters, pruneFilters, withValues } from '../core/filter-bar-pure.js';
+  toolName } from '../core/core.ts';
+import { choiceChips, createFilterBar } from '../core/filter-bar.ts';
+import { applyFilters, hasFilters, pruneFilters, withValues } from '../core/filter-bar-pure.ts';
 import { baseModel } from '../participants/model-pure.ts';
 import { threadAAddStrip, handoffNoteStrip, handoffStrip, batchHandoffStrip, renameStrip, terminateStrip,
   endEffect, sessionItems, readSessions, readScreenSessions, menuIsOpen, forgetSessions, openThreadWith,
@@ -19,7 +19,7 @@ import { counter as autoCounter } from './auto-handoff-pure.ts';
 import { isHibernatedSession, splitSessionTabs } from './warm-hibernate-pure.ts';
 import { sessionsSilent } from '../for-you/for-you.js';
 import { openNewThread } from '../participants/participants.ts';
-import { missedTick } from '../core/core-pure.js';
+import { missedTick } from '../core/core-pure.ts';
 import { knownStates, readActivity, workingOnes } from '../activity/activity.ts';
 import { withFold, repoSlots, repoColors, searchSessions, filedCounts, countMachines,
   selectionEffect, sessionDims, machineFilter, machineFromPath, writtenFolds, readFolds,

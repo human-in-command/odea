@@ -32,7 +32,7 @@ export type LaunchApi = {
   updateSteps: () => void;
 };
 import { tp } from '../i18n/i18n-pure.js';
-import { h } from '../core/core.js';
+import { h } from '../core/core.ts';
 import { lengthWarning } from '../composer/composer.js';
 import {
   completeDraft, connectedMachines, defaultToolChoice, folderApproval, machineForRepo, machineForTool,

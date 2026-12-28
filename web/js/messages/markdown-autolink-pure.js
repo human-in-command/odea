@@ -1,6 +1,6 @@
 // @ts-check
 
-import { innerPath } from '../core/paths-pure.js';
+import { innerPath } from '../core/paths-pure.ts';
 
 const LINK_SCHEMA = /^(https?:\/\/|mailto:)/i;
 const BARE_URL_RE = /(?<![A-Za-z0-9])https?:\/\/[^\s<>"`]+/gi;

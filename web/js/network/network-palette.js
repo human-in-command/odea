@@ -1,6 +1,6 @@
 
-import { formatInteger } from '../core/formats-pure.js';
-import { freeColor, nearGold, SLOT_COLORS, sceneTint } from '../core/tints-pure.js';
+import { formatInteger } from '../core/formats-pure.ts';
+import { freeColor, nearGold, SLOT_COLORS, sceneTint } from '../core/tints-pure.ts';
 import { buildScenePalette } from './network-palette-pure.js';
 
 export { SLOT_COLORS };

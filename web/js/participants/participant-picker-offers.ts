@@ -5,7 +5,7 @@ export type OffersData = import('./participant-picker.ts').OffersData;
 export type ApiFailure = Error & { status?: number, body?: { why?: string } | null };
 
 import { tp } from '../i18n/i18n-pure.js';
-import { api, h } from '../core/core.js';
+import { api, h } from '../core/core.ts';
 import {
   connectedMachines, initialMachine, machineForRepo, machineRepos, offersWithoutModel, repoIndex, threadContext,
   withoutBlockedTools,

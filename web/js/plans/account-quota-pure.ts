@@ -75,7 +75,7 @@ export type RibbonEntry = SubscriptionAccount & {
   longWindow?: import('../../../tests/front/types/api.js').QuotaWindow|null,
 };
 
-import { providerName } from '../core/tools.js';
+import { providerName } from '../core/tools.ts';
 
 export function stableSnapshot(value: unknown): string {
   const seen: WeakSet<object> = new WeakSet();

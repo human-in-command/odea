@@ -31,7 +31,7 @@ These rules are guarded by `tests/front/architecture.test.mjs`, which needs no d
 
 ## Shared Helpers
 
-- Never copy a helper into a screen module: import the shared module. All i18n tokens are in `web/js/i18n/i18n-pure.js`, UI and date formatting in `web/js/core/formats-pure.js`.
+- Never copy a helper into a screen module: import the shared module. All i18n tokens are in `web/js/i18n/i18n-pure.js`, UI and date formatting in `web/js/core/formats-pure.ts`.
 - The account and quota rules have one source of truth, `web/js/plans/account-quota-pure.ts` (see #561): never copy them.
 
 ## Refresh Without Losing Focus or Filters

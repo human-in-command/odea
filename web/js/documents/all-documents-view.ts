@@ -36,7 +36,7 @@ export type View = {
   column: HTMLElement;
   head: HTMLElement;
   chips: HTMLElement;
-  bar: ReturnType<typeof import('../core/filter-bar.js').createFilterBar>;
+  bar: ReturnType<typeof import('../core/filter-bar.ts').createFilterBar>;
   sortEl: HTMLElement;
   batch: HTMLElement;
   body: HTMLElement;

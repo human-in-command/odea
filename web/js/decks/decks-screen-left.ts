@@ -1,5 +1,5 @@
 
-import { clear, h } from '../core/core.js';
+import { clear, h } from '../core/core.ts';
 import { summary, blockChoices, statusClass, depositMove, isHeader, isSection, isLiveSection, filterId, accountLabel, remarksLabel, blockSign, outlineShown } from './decks-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { proposalsLabel, openOnesOf } from './decks-pure.ts';

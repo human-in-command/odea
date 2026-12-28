@@ -1,5 +1,5 @@
 
-import { $, $$, h, doSessionName, span, now } from '../core/core.js';
+import { $, $$, h, doSessionName, span, now } from '../core/core.ts';
 import { tp, tn } from '../i18n/i18n-pure.js';
 import {
   ageMinute, cardHead, smallLine, forYouParts, forYouTopSignature, forYouThreadsSignature,
@@ -8,8 +8,8 @@ import {
 } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
 import { deckEntries } from './for-you-deck-pure.js';
-import { currentSpaces } from '../core/context-filter.js';
-import { spaceBadgeView } from '../core/context-filter-pure.js';
+import { currentSpaces } from '../core/context-filter.ts';
+import { spaceBadgeView } from '../core/context-filter-pure.ts';
 
 export const PT_STORE = 'odea.pt.';
 export const PHONE = window.matchMedia('(max-width: 640px)');
@@ -18,7 +18,7 @@ export const PHONE = window.matchMedia('(max-width: 640px)');
 /** @typedef {import('./for-you-sections-pure.js').Question} Question */
 /** @typedef {import('./for-you-sections-pure.js').ForYouThread} ForYouThread */
 /** @typedef {NonNullable<ForYouThread['excerpts']>[number]} Excerpt */
-/** @typedef {Parameters<typeof import('../core/formats-pure.js').formatHourMinute>[0]} Time */
+/** @typedef {Parameters<typeof import('../core/formats-pure.ts').formatHourMinute>[0]} Time */
 /**
  * @typedef {{placeholder?: string, rows?: string, inThread?: boolean}} QuestionSettings
  */
@@ -55,7 +55,7 @@ export const ptState = {
   data: /** @type {ForYouData | null} */ (null),
   readAt: /** @type {Date | null} */ (null),
   stale: false,
-  err: /** @type {Parameters<typeof import('../core/core.js').errorBox>[0] | null} */ (null),
+  err: /** @type {Parameters<typeof import('../core/core.ts').errorBox>[0] | null} */ (null),
   seen: /** @type {Set<number>} */ (new Set()),
   first: true,
   done: /** @type {Set<number | string>} */ (new Set()),

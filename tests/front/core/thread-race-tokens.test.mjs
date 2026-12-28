@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const dossier = '../../../web/js/';
 const { createRaceTokens } = await import(
-  fileURLToPath(new URL(dossier + 'core/core-pure.js', import.meta.url))
+  fileURLToPath(new URL(dossier + 'core/core-pure.ts', import.meta.url))
 );
 
 test('createRaceTokens: switching A -> B immediately invalidates A', () => {

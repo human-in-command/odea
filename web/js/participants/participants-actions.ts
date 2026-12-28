@@ -12,15 +12,15 @@ export type Listening = { state: PulseAgent['state'], last_seen_at: PulseAgent['
   sessions: Map<number, PulseSession> };
 
 import { $, $$, all, api, SESSION_STATE, sessionState, h, navigate, agoView, HUMAN_TYPE,
-  doSessionName } from '../core/core.js';
+  doSessionName } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
-import { blockedText, POLL_DELAY_MS } from '../core/core-pure.js';
+import { blockedText, POLL_DELAY_MS } from '../core/core-pure.ts';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.ts';
-import { unfilteredPath } from '../core/context-filter-pure.js';
+import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { notePulseClock, getCurrentUser, threadId } from '../shell/state.js';
 import { joinedSinceRead, keepListening, listeningFor, participantKey } from './listening-pure.ts';
 import { participantsWindow, openNewThread } from './participant-picker.ts';
-import { teamCandidates } from '../core/layouts.js';
+import { teamCandidates } from '../core/layouts.ts';
 import { strip, orphelinesStrip, handoffNoteStrip, handoffStrip, renameStrip, terminateStrip,
   threadSessionItems, readSessions, forgetSessions } from '../sessions/session-actions.ts';
 import { canRemoveParticipant, orphanSessions } from '../sessions/session-actions-pure.ts';

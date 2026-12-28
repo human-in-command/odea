@@ -1,6 +1,6 @@
 
-import { $, $$, afterAction, api, clear, errorBox, h } from '../core/core.js';
-import { missedTick } from '../core/core-pure.js';
+import { $, $$, afterAction, api, clear, errorBox, h } from '../core/core.ts';
+import { missedTick } from '../core/core-pure.ts';
 import { forPicker, lengthWarning } from '../composer/composer.js';
 import { deletable, deleteLabel, deletionPath, deletionQuestion, deletionRefusal, presentLines } from './documents-pure.ts';
 import { markdownFileName } from '../threads/download-pure.js';
@@ -155,7 +155,7 @@ export function composeRemark(d: RemarkDoc) {
   return card;
 }
 
-async function documentRemarks(d: RemarkDoc, opts?: import('../core/core-pure.js').ReadOptions) {
+async function documentRemarks(d: RemarkDoc, opts?: import('../core/core-pure.ts').ReadOptions) {
   const read: import('./documents-names-pure.ts').DocLine[] = [];
   let before = Number.MAX_SAFE_INTEGER;
   for (let i = 0; i < 10; i++) {
@@ -181,7 +181,7 @@ async function documentRemarks(d: RemarkDoc, opts?: import('../core/core-pure.js
   return { items: out, byId: new Map(read.map((m) => [m.id, m])) };
 }
 
-export async function loadRemarks(card: RemarkCard, opts?: import('../core/core-pure.js').ReadOptions) {
+export async function loadRemarks(card: RemarkCard, opts?: import('../core/core-pure.ts').ReadOptions) {
   const d = card.__doc;
   let r;
   try {

@@ -1,7 +1,7 @@
 
-import { h } from '../core/core.js';
-import { bindDialog } from '../core/dialog.js';
-import { bindMenu } from '../core/menu.js';
+import { h } from '../core/core.ts';
+import { bindDialog } from '../core/dialog.ts';
+import { bindMenu } from '../core/menu.ts';
 import { choiceShortcut } from './decks-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { keepBoardColumns } from './decks-pure.ts';

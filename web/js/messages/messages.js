@@ -1,8 +1,8 @@
 
-import { $$, clear, h } from '../core/core.js';
+import { $$, clear, h } from '../core/core.ts';
 import { wireMarkdown } from '../attachments/attachments.js';
 import { tp } from '../i18n/i18n-pure.js';
-import { createRefsStore, mergeRefs } from '../core/refs-pure.js';
+import { createRefsStore, mergeRefs } from '../core/refs-pure.ts';
 import { createSummaryFlipStore } from './summary-flip-pure.js';
 import { MERMAID_TOKENS, mermaidVariables } from '../shell/theme-pure.js';
 import { mermaidKey, mermaidStale } from './mermaid-theme-pure.js';
@@ -17,8 +17,8 @@ import { adjustScale } from './messages-scale.js';
 
 export { adjustScale };
 
-/** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
-/** @typedef {import('../core/refs-pure.js').RefsResponse} RefsResponse */
+/** @typedef {import('../events/events-shared-pure.ts').ThreadLine} ThreadLine */
+/** @typedef {import('../core/refs-pure.ts').RefsResponse} RefsResponse */
 /** @typedef {import('./messages-card.js').CardMessage} CardMessage */
 /**
  * @typedef {{ items?: ThreadLine[] | null, refs?: RefsResponse | null }} MessagePage

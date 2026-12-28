@@ -1,6 +1,6 @@
 // @ts-check
 
-import { ICONS, TOOLS } from '../core/tools.js';
+import { ICONS, TOOLS } from '../core/tools.ts';
 
 /**
  * @param {string} agentKind

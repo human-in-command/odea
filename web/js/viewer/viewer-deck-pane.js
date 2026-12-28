@@ -1,7 +1,7 @@
 
 import { tp } from '../i18n/i18n-pure.js';
-import { appendAll, clear, h, doSessionName, when } from '../core/core.js';
-import { createRefsStore } from '../core/refs-pure.js';
+import { appendAll, clear, h, doSessionName, when } from '../core/core.ts';
+import { createRefsStore } from '../core/refs-pure.ts';
 import { createMarkdownEngine } from '../messages/messages-markdown.js';
 import { readableExcerpt } from '../for-you/for-you-pure.js';
 import { recommendedKey } from '../decks/decks-answer-pure.ts';

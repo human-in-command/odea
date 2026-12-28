@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { briefLabel, modelPill } from '../../../web/js/participants/model-pure.ts';
 import { threadSessionItems } from '../../../web/js/sessions/session-actions-pure.ts';
 import { layerPath, refFromPath, validRef } from '../../../web/js/documents/documents-screen-pure.ts';
-import { eventRendering } from '../../../web/js/events/events-pure.js';
+import { eventRendering } from '../../../web/js/events/events-pure.ts';
 import { sortActiveWakeups } from '../../../web/js/wakeups/wakeups-display-pure.ts';
 import { splitThreadDecisions } from '../../../web/js/threads/one-to-one-thread-pure.js';
 import { codesSessions, threadParticipantsLayoutSig, threadParticipantsSig } from '../../../web/js/threads/thread-sheet-pure.js';

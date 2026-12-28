@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const A = await import(fileURLToPath(new URL('../../../web/js/messages/markdown-autolink-pure.js', import.meta.url)));
-const R = await import(fileURLToPath(new URL('../../../web/js/core/refs-pure.js', import.meta.url)));
+const R = await import(fileURLToPath(new URL('../../../web/js/core/refs-pure.ts', import.meta.url)));
 
 test('linkUrl validates http(s) and mailto schemes and rejects unsafe or malformed URLs', () => {
   assert.equal(A.linkUrl('https://example.com'), 'https://example.com/');

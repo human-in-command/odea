@@ -1,6 +1,6 @@
 // @ts-check
 
-import { TOOLS, providerName } from '../core/tools.js';
+import { TOOLS, providerName } from '../core/tools.ts';
 import { canonicalAccountName } from '../plans/account-quota-pure.ts';
 import { machineOf } from './network-pure.js';
 
@@ -46,7 +46,7 @@ function sheetOf(toolKey) {
   const f = TOOLS[toolKey] || null;
   if (!f) return {};
   if (f.provider || f.account !== undefined) return f;
-  const same = (/** @type {import('../core/tools.js').ToolSheet} */ o) => (f.family && o.family === f.family) || (f.icon && o.icon === f.icon);
+  const same = (/** @type {import('../core/tools.ts').ToolSheet} */ o) => (f.family && o.family === f.family) || (f.icon && o.icon === f.icon);
   const sibling = Object.values(TOOLS).find((o) => same(o) && (o.provider || o.account !== undefined));
   return sibling ? { provider: sibling.provider, account: sibling.account } : {};
 }

@@ -1,5 +1,5 @@
 // @ts-check
-import { freeColor, nearGold, rankedShade, sceneTint, LIGHT_SCENE_BACKGROUNDS } from '../core/tints-pure.js';
+import { freeColor, nearGold, rankedShade, sceneTint, LIGHT_SCENE_BACKGROUNDS } from '../core/tints-pure.ts';
 
 /** @typedef {[number, number, number]} RGB */
 

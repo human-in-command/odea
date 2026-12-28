@@ -1,7 +1,7 @@
 // @ts-check
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { initials } from '../core/formats-pure.js';
+import { initials } from '../core/formats-pure.ts';
 export { initials };
 
 /**

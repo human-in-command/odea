@@ -7,8 +7,8 @@ import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} UiThread */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThreadSession} UiThreadSession */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewHuman} UiHuman */
-/** @typedef {import('./network-facts.js').ReadWindow} ReadWindow */
-/** @typedef {import('./network-facts.js').ReadSession} ReadSession */
+/** @typedef {SceneWindow & { bucket_min?: number, buckets?: number }} ReadWindow */
+/** @typedef {UiSession} ReadSession */
 
 /**
  * @typedef {{ sessions?: UiSession[] | null, threads?: UiThread[] | null, humans?: UiHuman[] | null, since?: string | null, bucket_min?: number }} SceneWindow
@@ -169,7 +169,7 @@ export function drawnHumanThreadCount(human, threads, isReplay = false) {
  */
 export function replaySlice(w, cut, nowStampMs = NaN) {
   if (!w || cut === null || cut === undefined) return null;
-  const since = w.since ? moment(w.since) : sinceWindow(w, nowStampMs);
+  const since = w.since ? moment(w.since) : sinceWindow(/** @type {ReadWindow & { bucket_min: number, buckets: number }} */ (w), nowStampMs);
   if (!Number.isFinite(since) || !since || !w.bucket_min) return null;
   const startMs = since + cut * w.bucket_min * MIN_MS;
   return { debutMs: startMs, finMs: startMs + w.bucket_min * MIN_MS };

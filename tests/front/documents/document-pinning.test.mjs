@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 const D = await import(js('documents/documents-pure.ts'));
-const E = await import(js('events/events-pure.js'));
+const E = await import(js('events/events-pure.ts'));
 const T = await import(js('decks/decks-pure.ts'));
 
 const l = (id, plus = {}) => ({

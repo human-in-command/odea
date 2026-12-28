@@ -447,7 +447,7 @@ test('guardrail 4a: *-pure.{js,ts} files access no browser global after strippin
 test('guardrail 4b: *-pure.{js,ts} files only import pure modules or the frozen allow-list', () => {
   const allowList = new Set([
     'tools.js',
-    'core/tools.js',
+    'core/tools.ts',
     'plan-metering.ts',
     'plans/plan-metering.ts',
   ]);
@@ -1435,10 +1435,10 @@ const SERVER_COPY_MENTION = /\b(?:cop(?:y|ies|ied)|mirror\w*|duplicat\w*|replica
 
 const SERVER_COPY_CEILINGS = {
   'web/js/admin/logins-pure.ts': 2,
-  'web/js/core/paths-pure.js': 1,
+  'web/js/core/paths-pure.ts': 1,
   'web/js/decks/decks-anchors-pure.ts': 1,
   'web/js/decks/decks-merge-pure.ts': 1,
-  'web/js/events/events-pure.js': 1,
+  'web/js/events/events-pure.ts': 1,
   'web/js/sessions/warm-hibernate-pure.ts': 0,
   'web/js/usage/usage-explore-pure.ts': 1,
   'web/js/wakeups/wakeups-pure.ts': 1,
@@ -1456,7 +1456,7 @@ const RAW_IN_TURN_CEILINGS = {
 };
 
 const RAW_BUSY_CEILINGS = {
-  'web/js/core/core-dom.js': 1,
+  'web/js/core/core-dom.ts': 1,
   'web/js/sessions/sessions-pure.ts': 1,
 };
 
@@ -1478,16 +1478,16 @@ const RAW_READER_STATE_CEILINGS = {
 };
 
 const RAW_CREATE_TINTS_CEILINGS = {
-  'web/js/core/core-ident.js': 2,
+  'web/js/core/core-ident.ts': 2,
 };
 
 const SCREEN_RAW_READS = [
   { name: 'in_turn', allowed: 'activity/activity-pure.ts', text: 'code', pattern: /\.in_turn\b(?!\s*=[^=])/g, ceilings: RAW_IN_TURN_CEILINGS },
-  { name: 'busy', allowed: 'core/core-ident.js', text: 'literals', pattern: /\.state\s*[!=]==\s*'busy'/g, ceilings: RAW_BUSY_CEILINGS },
+  { name: 'busy', allowed: 'core/core-ident.ts', text: 'literals', pattern: /\.state\s*[!=]==\s*'busy'/g, ceilings: RAW_BUSY_CEILINGS },
   { name: 'answered', allowed: 'documents/documents-names-pure.ts', text: 'code', pattern: /(?<!\b(?:groups|counts))\.answered\b(?!\s*=[^=])/g, ceilings: RAW_ANSWERED_CEILINGS },
   { name: 'reader.state', allowed: 'documents/documents-names-pure.ts', text: 'code', pattern: /\breader\??\.state\b(?!\s*=[^=])/g, ceilings: RAW_READER_STATE_CEILINGS },
-  { name: 'createTints', allowed: 'core/tints-pure.js', text: 'code', pattern: /\bcreateTints\s*\(/g, ceilings: RAW_CREATE_TINTS_CEILINGS },
-  { name: 'shades', allowed: 'core/tints-pure.js', text: 'code', pattern: /\bshades\s*\(/g, ceilings: {} },
+  { name: 'createTints', allowed: 'core/tints-pure.ts', text: 'code', pattern: /\bcreateTints\s*\(/g, ceilings: RAW_CREATE_TINTS_CEILINGS },
+  { name: 'shades', allowed: 'core/tints-pure.ts', text: 'code', pattern: /\bshades\s*\(/g, ceilings: {} },
 ];
 
 
@@ -1523,7 +1523,7 @@ function serverAnswerWriteDrift(sources) {
 const SENTENCE_COMPARISON = /(?:===|!==|==|!=|\.(?:includes|startsWith|endsWith|indexOf)\()\s*(['"])[^'"\\\n]*\p{L}[^\S\n]+\p{L}[^'"\\\n]*\1|(['"])[^'"\\\n]*\p{L}[^\S\n]+\p{L}[^'"\\\n]*\2\s*(?:===|!==|==|!=)/gu;
 
 const SENTENCE_COMPARISON_CEILINGS = {
-  'web/js/events/events-documents-pure.js': 2,
+  'web/js/events/events-documents-pure.ts': 2,
 };
 
 function sentenceComparisonDrift(sources) {

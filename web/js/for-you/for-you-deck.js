@@ -1,8 +1,8 @@
 
-import { ago, api, h, navigate } from '../core/core.js';
+import { ago, api, h, navigate } from '../core/core.ts';
 import { tp, tn } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';
-import { initials } from '../core/formats-pure.js';
+import { initials } from '../core/formats-pure.ts';
 import { thumbnail } from '../attachments/attachments.js';
 import { pendingRemarkCount } from '../decks/decks-round-pure.ts';
 import { shownBlocks } from '../decks/decks-version-pure.ts';

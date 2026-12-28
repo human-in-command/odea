@@ -1,5 +1,5 @@
 
-import { clear, h } from '../core/core.js';
+import { clear, h } from '../core/core.ts';
 import { authorName, renderText } from '../messages/messages.js';
 import { readableSize, SIZE_MAX } from '../attachments/attachments-pure.js';
 import { pageCategory, isAttachedDocument } from '../documents/documents-pure.ts';
@@ -26,7 +26,7 @@ export type DeckDrawCtx = DeckDrawArgs & Pick<DeckDeps, 'renderedText' | 'draw' 
    menuActions: (...args: Parameters<(() => void)>) => ReturnType<typeof menuActionsOf>,
    setFilter: (...args: Parameters<((a0: string) => void)>) => ReturnType<typeof setFilterOf> };
 
-function syncMenuOpenState(menuCtrl: ReturnType<typeof import('../core/menu.js').bindMenu>, bMenu: HTMLElement, menu: HTMLElement, isOpen: boolean) {
+function syncMenuOpenState(menuCtrl: ReturnType<typeof import('../core/menu.ts').bindMenu>, bMenu: HTMLElement, menu: HTMLElement, isOpen: boolean) {
   if (!isOpen) {
     if (menuCtrl.isOpen()) menuCtrl.close(false);
     bMenu.setAttribute('aria-expanded', 'false');

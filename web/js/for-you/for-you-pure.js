@@ -2,7 +2,7 @@
 
 import { tp } from '../i18n/i18n-pure.js';
 import { plainDecks } from './for-you-deck-pure.js';
-import { initials } from '../core/formats-pure.js';
+import { initials } from '../core/formats-pure.ts';
 import { displayName } from '../sessions/sessions-pure.ts';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from '../participants/agent-name-pure.ts';
 export { initials };

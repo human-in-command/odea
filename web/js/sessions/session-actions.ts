@@ -1,9 +1,9 @@
 import type { ActionSession } from './session-actions-core.ts';
 import type { SessionActionContext } from './session-actions-pure.ts';
-import { h } from '../core/core.js';
-import { openDialog } from '../core/dialog.js';
+import { h } from '../core/core.ts';
+import { openDialog } from '../core/dialog.ts';
 import { tp } from '../i18n/i18n-pure.js';
-import { openFloatingMenu, positionFloatingMenu } from '../core/menu.js';
+import { openFloatingMenu, positionFloatingMenu } from '../core/menu.ts';
 import { sessionItems as pureSessionItems } from './session-actions-pure.ts';
 import { forgetSessions } from './session-actions-core.ts';
 import { effortStrip } from './session-actions-strips.ts';

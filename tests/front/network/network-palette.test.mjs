@@ -6,7 +6,7 @@ import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const NP = await import(STATIC + 'js/network/network-palette-pure.js');
-const T = await import(STATIC + 'js/core/tints-pure.js');
+const T = await import(STATIC + 'js/core/tints-pure.ts');
 
 test('buildScenePalette falls back to SCENE_FOLD when CSS tokens are absent', () => {
   const pal = NP.buildScenePalette(() => '', () => '', { version: 1, clair: false, editorial: false });

@@ -13,7 +13,7 @@ import {
   originThreadInfo,
 } from '../../../web/js/documents/documents-pure.ts';
 import { line, lineSignature } from '../../../web/js/documents/all-documents-pure.ts';
-import { eventRendering } from '../../../web/js/events/events-pure.js';
+import { eventRendering } from '../../../web/js/events/events-pure.ts';
 
 describe('multi-thread documents pure helpers', () => {
   afterEach(() => setAppLanguage('fr'));

@@ -1,6 +1,6 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { applyFilters, holdsWords } from '../core/filter-bar-pure.js';
+import { applyFilters, holdsWords } from '../core/filter-bar-pure.ts';
 import { readKind, documentSign, readerOf, whatsNewLabel, attachedThreadsBadge, attachedThreadsCount, attachedThreadsList } from './documents-pure.ts';
 
 import { API_VIEWS, countOf, docExcerpt, docPreviewAttachmentIds, fileable, integer, isAgentNote, isFiledItem, isDraftDocument, isReading, modified, presentItems, text, viewState } from './all-documents-basics-pure.ts';
@@ -14,7 +14,7 @@ export { fileable } from './all-documents-basics-pure.ts';
 
 export type DocItem = import('./all-documents-basics-pure.ts').DocItem;
 export type ViewInput = import('./all-documents-basics-pure.ts').ViewInput;
-export type FilterDimension = import('../core/filter-bar-pure.js').FilterDimension;
+export type FilterDimension = import('../core/filter-bar-pure.ts').FilterDimension;
 export type LineView = ReturnType<typeof line>;
 export type GroupView = { cle: string, titre: string, sous: string, filId: number | null, jour?: string,
    rang?: number, items: DocItem[] };

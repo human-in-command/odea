@@ -97,8 +97,8 @@ cas('the title: nothing without tokens, the total, and the 7-day limit', () => {
 });
 
 cas('the Paris day of a timestamp', () => {
-  assert.equal(R.parisDay(Date.parse('2026-10-11T22:00:00Z')) - R.parisDay(Date.parse('2026-10-11T21:59:00Z')), 1);
-  assert.equal(R.parisDay(Date.parse('2026-10-25T22:30:00Z')), R.parisDay(Date.parse('2026-10-25T00:30:00Z')));
+  assert.equal(R.instanceDay(Date.parse('2026-10-11T22:00:00Z')) - R.instanceDay(Date.parse('2026-10-11T21:59:00Z')), 1);
+  assert.equal(R.instanceDay(Date.parse('2026-10-25T22:30:00Z')), R.instanceDay(Date.parse('2026-10-25T00:30:00Z')));
 });
 
 console.log(`${n - echecs}/${n} cas`);

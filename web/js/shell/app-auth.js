@@ -1,5 +1,5 @@
 
-import { $, call, navigate } from '../core/core.js';
+import { $, call, navigate } from '../core/core.ts';
 import { appEl, registerLockHandler, setCurrent } from './state.js';
 import { forgetForYou } from '../for-you/for-you.js';
 import { applyLanguageDom, t } from '../i18n/i18n.js';

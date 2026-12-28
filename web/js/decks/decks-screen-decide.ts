@@ -1,6 +1,6 @@
 
 import { choicesElsewhere, readerGesture } from './decks-answer-pure.ts';
-import { api } from '../core/core.js';
+import { api } from '../core/core.ts';
 import { authorName } from '../messages/messages.js';
 import { archivedDocumentMessage } from '../documents/documents-pure.ts';
 import { blockChoices, conflict, focusAfterDecision, mergeConflict, replaceBlock, mergeBlockUpdate, clickStatus, nextAfter, neighbor } from './decks-pure.ts';

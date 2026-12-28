@@ -20,7 +20,7 @@ export type RefusalData = {
 };
 
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
-import { formatDateTime } from '../core/formats-pure.js';
+import { formatDateTime } from '../core/formats-pure.ts';
 
 export function formatSpawnRefusalHeadline(d: RefusalData) {
   const isEn = currentAppLanguage() === 'en';

@@ -1,4 +1,4 @@
-import { $, api, call, clear, errorBox, h, tag, when } from '../core/core.js';
+import { $, api, call, clear, errorBox, h, tag, when } from '../core/core.ts';
 import { codeMatches } from '../admin/logins-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';

@@ -1,5 +1,5 @@
 
-import { TOOLS as SHEETS } from '../core/tools.js';
+import { TOOLS as SHEETS } from '../core/tools.ts';
 import {
   mainScope,
   normalizeScope,

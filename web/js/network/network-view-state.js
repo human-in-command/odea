@@ -1,5 +1,5 @@
 
-import { now } from '../core/core.js';
+import { now } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { DEFAULT_NETWORK_LAYERS } from '../threads/share-pure.js';
 import { sessionWorking } from '../activity/activity-pure.ts';

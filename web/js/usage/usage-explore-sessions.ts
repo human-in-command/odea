@@ -6,13 +6,13 @@ export type UiUsageSessionItem = NonNullable<Reply<'GET /api/v3/ui/usage'>['sess
 export type UsageSessionMinuteItem = import('./usage-explore-pure.ts').UsageSessionMinuteItem;
 export type UsageSessionMinutesPayload = import('./usage-explore-pure.ts').UsageSessionMinutesPayload;
 
-import { formatHourMinute, formatInteger, formatPercent, formatShortDayTime, formatUsage } from '../core/formats-pure.js';
+import { formatHourMinute, formatInteger, formatPercent, formatShortDayTime, formatUsage } from '../core/formats-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { t as tr } from '../i18n/i18n.js';
-import { ago, h } from '../core/core.js';
-import { unreadSentence } from '../core/unread-pure.js';
+import { ago, h } from '../core/core.ts';
+import { unreadSentence } from '../core/unread-pure.ts';
 import { modelPill } from '../participants/model-pure.ts';
-import { toolDisplayName } from '../core/tools.js';
+import { toolDisplayName } from '../core/tools.ts';
 import { toolIcon } from '../machines/tool-icons.ts';
 import {
   MEASURE_META,

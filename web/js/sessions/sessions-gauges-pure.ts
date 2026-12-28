@@ -1,7 +1,7 @@
 import type { SessionMetrics, SessionLine } from './session-row-pure.ts';
 import type { HibernationProbe } from './warm-hibernate-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
-import { decimalMark } from '../core/formats-pure.js';
+import { decimalMark } from '../core/formats-pure.ts';
 import { isHibernatedSession } from './warm-hibernate-pure.ts';
 
 export type { SessionMetrics, SessionLine, HibernationProbe };

@@ -110,7 +110,7 @@ test('without model: nothing', () => {
 test('modelLabel (chips, "By model" pie charts) matches the pill', async () => {
   const restore = installMinimalDom();
   try {
-    const { modelLabel } = await import('../../../web/js/core/core.js');
+    const { modelLabel } = await import('../../../web/js/core/core.ts');
     assert.equal(modelLabel('claude-sonnet-5-5'), briefLabel('claude-sonnet-5-5'));
     assert.equal(modelLabel('account:zai/GLM-5.3'), 'GLM-5.3');
     assert.equal(baseModel('claude-sonnet-5-5-medium'), 'claude-sonnet-5-5');
@@ -168,7 +168,7 @@ test('resolved Odea level replaces raw model · effort on the pill, keeping deta
 test('modelBadge renders the resolved Odea tier pill or falls back to model · effort', async () => {
   const restore = installMinimalDom();
   try {
-    const { modelBadge } = await import('../../../web/js/core/core.js');
+    const { modelBadge } = await import('../../../web/js/core/core.ts');
     setAppLanguage('fr');
 
     const tiered = modelBadge('claude-opus-5-5', { level: 'medium', source: 'metric' }, 'advanced');

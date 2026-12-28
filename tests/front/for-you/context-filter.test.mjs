@@ -24,7 +24,7 @@ import {
   filterAppliesTo,
   unfilteredPath,
   withContextParam,
-} from '../../../web/js/core/context-filter-pure.js';
+} from '../../../web/js/core/context-filter-pure.ts';
 import { forYouParts } from '../../../web/js/for-you/for-you-pure.js';
 
 const memory = (init = {}) => {
@@ -282,7 +282,7 @@ test('unfilteredPath: a state or action read is never filtered, whatever the sel
 });
 
 test('the pure module filters no list: the server does', async () => {
-  const M = await import('../../../web/js/core/context-filter-pure.js');
+  const M = await import('../../../web/js/core/context-filter-pure.ts');
   for (const gone of ['matchesContextFilter', 'filterByContext', 'threadVisible', 'filterThreads',
     'filterDocuments', 'hiddenContextNote', 'otherContextMode', 'threadAwaitsHuman']) {
     assert.equal(M[gone], undefined, gone);
@@ -290,7 +290,7 @@ test('the pure module filters no list: the server does', async () => {
 });
 
 test('default space seeded as Défaut renders as Default in EN and Défaut in FR, while custom renames are preserved', async () => {
-  const { spaceDisplayLabel } = await import('../../../web/js/core/context-filter-pure.js');
+  const { spaceDisplayLabel } = await import('../../../web/js/core/context-filter-pure.ts');
   const spaces = [
     { key: 'default', label: 'Défaut', is_default: true, project_count: 2 },
     { key: 'custom', label: 'Perso', is_default: true, project_count: 1 },

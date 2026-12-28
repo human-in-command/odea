@@ -1,8 +1,8 @@
 
-import { $, api, clear, h } from '../core/core.js';
-import { unreadSentence } from '../core/unread-pure.js';
-import { bindDialog } from '../core/dialog.js';
-import { registerPoll } from '../core/poll.js';
+import { $, api, clear, h } from '../core/core.ts';
+import { unreadSentence } from '../core/unread-pure.ts';
+import { bindDialog } from '../core/dialog.ts';
+import { registerPoll } from '../core/poll.ts';
 import { WEEK_MIN, SLICES_WEEK, tokensByProviderFromTotals, readPlansFolded, writePlansFolded, readFoldedGroups, writeFoldedGroups, accountLiveUsage, ribbonGroupSummary, providerHasMeter, ribbonDisplayName, ribbonTierLabel, ribbonAccounts, ribbonKeepsAccount, bareLocalEntry, bareUnmeasuredEntry, orderProvidersByImportance } from './plan-metering.ts';
 import { mergeAccountDetails } from './subscription-models-pure.ts';
 import { renderLevelsPanel } from './levels-panel.ts';

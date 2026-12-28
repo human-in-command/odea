@@ -2,10 +2,10 @@ import type { SessionRow, ViewContext } from './sessions-shared.ts';
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { modelPill } from '../participants/model-pure.ts';
-import { ago, modelBadge, h, doSessionName, textPresence, viewText, when } from '../core/core.js';
+import { ago, modelBadge, h, doSessionName, textPresence, viewText, when } from '../core/core.ts';
 import { menuButton, openThreads } from './session-actions.ts';
 import { hibernatedBadge } from './warm-hibernate-pure.ts';
-import { blockedText } from '../core/core-pure.js';
+import { blockedText } from '../core/core-pure.ts';
 import { sessionAnswerLine, sessionAnswerState } from './session-answer-pure.ts';
 import { activitySession } from '../activity/activity.ts';
 import { duration, timePart } from '../activity/activity-pure.ts';

@@ -1,5 +1,5 @@
 
-import { api, h } from '../core/core.js';
+import { api, h } from '../core/core.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { action } from '../machines/machines.ts';
 import { refreshPlans } from '../plans/plans.ts';

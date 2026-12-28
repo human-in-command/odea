@@ -4,8 +4,8 @@ export type UiUsageResponse = Reply<'GET /api/v3/ui/usage'>;
 export type Apiv3UsageSubscriptionsSummary = import('../../../tests/front/types/api.generated.js').Apiv3UsageSubscriptionsSummary;
 export type Apiv3UsagePaidQuotaEstimate = import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaEstimate;
 
-import { clear, h } from '../core/core.js';
-import { unreadSentence } from '../core/unread-pure.js';
+import { clear, h } from '../core/core.ts';
+import { unreadSentence } from '../core/unread-pure.ts';
 import { t as tr } from '../i18n/i18n.js';
 import { buildContextCostModel, buildHandoffsModel, buildHeadlineModel,
   buildSubscriptionsModel, hasUsageTopData } from './usage-top-pure.ts';

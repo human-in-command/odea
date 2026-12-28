@@ -4,9 +4,9 @@ import type { ThreadRow } from './session-actions-pure.ts';
 import type { SpawnOffer } from './handoff-pure.ts';
 import type { LaunchOffer } from '../participants/agent-address-pure.ts';
 
-import { $, all, api, clear, errorBox, h, navigate, doSessionName, toolName } from '../core/core.js';
+import { $, all, api, clear, errorBox, h, navigate, doSessionName, toolName } from '../core/core.ts';
 import { formatLaunchAddress, offerModelSubscription } from '../participants/agent-address-pure.ts';
-import { unfilteredPath } from '../core/context-filter-pure.js';
+import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { openNewThread } from '../participants/participant-picker.ts';
 import { EFFORT_MAX, sortThreadsByRepo, modelCatalog, effortField } from '../machines/machines-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';

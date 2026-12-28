@@ -1,7 +1,7 @@
 
-import { api, clear, h } from '../core/core.js';
-import { isAbortError } from '../core/core-pure.js';
-import { unreadSentence } from '../core/unread-pure.js';
+import { api, clear, h } from '../core/core.ts';
+import { isAbortError } from '../core/core-pure.ts';
+import { unreadSentence } from '../core/unread-pure.ts';
 import { currentAppLanguage, normalizeLanguage } from '../i18n/i18n-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { buildUsageModelsTable, buildUsageModelsUrl } from './usage-models-pure.ts';

@@ -53,8 +53,8 @@ function withMockDom(fn) {
   });
 }
 
-const { appendAll } = await withMockDom(() => import('../../../web/js/core/core-dom.js'));
-const { errorBox } = await withMockDom(() => import('../../../web/js/core/core.js'));
+const { appendAll } = await withMockDom(() => import('../../../web/js/core/core-dom.ts'));
+const { errorBox } = await withMockDom(() => import('../../../web/js/core/core.ts'));
 
 test('appendAll inserts primitives as text nodes and keeps element nodes', async () => {
   await withMockDom(() => {

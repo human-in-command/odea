@@ -24,7 +24,7 @@ export type ForecastData = {quotas?: ForecastEntry[]};
 
 import { tp } from '../i18n/i18n-pure.js';
 import { formatDateTime, formatDayMonth, formatDecimal, formatHourMinute, formatPercent, formatShortDayTime,
-  parisDayKey } from '../core/formats-pure.js';
+  instanceDayKey } from '../core/formats-pure.ts';
 import { BUCKETS_WEEK, normalizeScope } from './plan-metering.ts';
 
 const HOUR = 3600e3;
@@ -50,7 +50,7 @@ export function moment(ms: number, nowMs: number, round: boolean = true): string
   const ahead = Math.abs(ms - nowMs);
   const grain = !round || ahead < HOUR ? 60e3 : ahead < 24 * HOUR ? 300e3 : HOUR;
   const d = new Date(Math.round(ms / grain) * grain);
-  if (parisDayKey(d) === parisDayKey(new Date(nowMs))) return formatHourMinute(d);
+  if (instanceDayKey(d) === instanceDayKey(new Date(nowMs))) return formatHourMinute(d);
   return ahead < 6.5 * 24 * HOUR ? formatShortDayTime(d) : formatDateTime(d);
 }
 
@@ -61,8 +61,8 @@ export function forecastSentence(f: QuotaForecast|null|undefined, resetsAt: stri
   if (reset == null || reset <= nowMs) return null;
   const at = ms(f.full_at), earliest = ms(f.full_earliest), latest = ms(f.full_latest);
   const say = (t: number): string => moment(t, nowMs);
-  const today = parisDayKey(new Date(nowMs));
-  const aside = (t: number): string => (parisDayKey(new Date(t)) === today && parisDayKey(new Date(at ?? reset)) !== today
+  const today = instanceDayKey(new Date(nowMs));
+  const aside = (t: number): string => (instanceDayKey(new Date(t)) === today && instanceDayKey(new Date(at ?? reset)) !== today
     ? tp('quota.today', { heure: say(t) }) : say(t));
   const back = saysReset ? tp('quota.resets', { quand: moment(reset, nowMs, false) }) : null;
   const end = f.points && f.points.length ? f.points[f.points.length - 1] : null;

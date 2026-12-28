@@ -1,4 +1,4 @@
-import { h } from '../core/core.js';
+import { h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { colorSwatches, saveRepoColor } from '../network/repo-color-picker.js';
 import { COLOR_KEY_ATTR, paintProjectColor, projectPalette } from './project-catalog.ts';

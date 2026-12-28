@@ -12,7 +12,7 @@ import {
   nextProjectSpaces,
   projectSpaceLabel,
   withContextParam,
-} from '../../../web/js/core/context-filter-pure.js';
+} from '../../../web/js/core/context-filter-pure.ts';
 import { tp } from '../../../web/js/i18n/i18n-pure.js';
 
 class FakeNode {
@@ -259,7 +259,7 @@ test('Projects screen wires inline spaces manager, 409 space_in_use confirmation
     throw new Error(`Unexpected fetch: ${method} ${path}`);
   };
 
-  const cf = await import('../../../web/js/core/context-filter.js');
+  const cf = await import('../../../web/js/core/context-filter.ts');
   const repos = await import('../../../web/js/projects/repositories.ts');
   cf.startContextFilter();
   await cf.refreshSpaces();
@@ -316,7 +316,7 @@ test('Projects manager awaits the selector refresh before reloading, so a delete
     throw new Error(`Unexpected fetch: ${method} ${path}`);
   };
 
-  const cf = await import('../../../web/js/core/context-filter.js');
+  const cf = await import('../../../web/js/core/context-filter.ts');
   const repos = await import('../../../web/js/projects/repositories.ts');
   cf.startContextFilter();
   await cf.refreshSpaces();
@@ -372,7 +372,7 @@ test('header selector reloads on odea:spaces-changed and Machines screen resolve
     throw new Error(`Unexpected fetch: ${path}`);
   };
 
-  const cf = await import('../../../web/js/core/context-filter.js');
+  const cf = await import('../../../web/js/core/context-filter.ts');
   const mi = await import('../../../web/js/machines/machines-inventory.ts');
 
   cf.startContextFilter();

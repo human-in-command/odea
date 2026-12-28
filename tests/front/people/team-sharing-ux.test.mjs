@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import * as L from '../../../web/js/core/layout-pure.js';
+import * as L from '../../../web/js/core/layout-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 function installMinimalDom() {
@@ -148,7 +148,7 @@ test('expiryLabel localizes FR and EN no-expiry fallback', () => {
 test('machineLentSummaryLine renders a read-only summary line only when the machine has active loans', async () => {
   const restore = installMinimalDom();
   try {
-    const { machineLentSummaryLine } = await import('../../../web/js/core/layouts.js');
+    const { machineLentSummaryLine } = await import('../../../web/js/core/layouts.ts');
     setAppLanguage('en');
     const avs = [
       { id: 1, agent: { name: 'a1', machine: 'alpha' }, team: { id: 10, name: 'Studio' }, active: true },

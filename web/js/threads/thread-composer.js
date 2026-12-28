@@ -1,5 +1,5 @@
 
-import { $, $$, clear, h } from '../core/core.js';
+import { $, $$, clear, h } from '../core/core.ts';
 import { attachmentsZone, wireRepo } from '../attachments/attachments.js';
 import { pendingAttachments, readableSize, SIZE_MAX } from '../attachments/attachments-pure.js';
 import { forAgents, forPicker, forTargets, forValue, lengthWarning, loadPresets,

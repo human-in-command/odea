@@ -1,6 +1,6 @@
 // @ts-check
 
-import { clear, h } from '../core/core.js';
+import { clear, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { button, ICONS } from './viewer-icons.js';
 import { answerPossible } from './viewer-pure.js';

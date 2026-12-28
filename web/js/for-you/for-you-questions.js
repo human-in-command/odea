@@ -1,5 +1,5 @@
 
-import { $, $$, sessionAddress, api, clear, errorBox, h, navigate } from '../core/core.js';
+import { $, $$, sessionAddress, api, clear, errorBox, h, navigate } from '../core/core.ts';
 import { lengthWarning } from '../composer/composer.js';
 import { PROGRESS_CHECK } from '../composer/shortcuts-pure.js';
 import { refNodes, renderText } from '../messages/messages.js';

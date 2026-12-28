@@ -66,7 +66,7 @@ export type KnownUser = {
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { handoffNoteItem, handoffItem } from './handoff-pure.ts';
-import { FAMILIES, TOOLS } from '../core/tools.js';
+import { FAMILIES, TOOLS } from '../core/tools.ts';
 
 const HUMAN = 'human';
 

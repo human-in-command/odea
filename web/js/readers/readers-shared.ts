@@ -1,7 +1,7 @@
 // Leaf module: never import readers.ts, readers-office.ts, or readers-text-archives.ts (avoids cycles).
-import { innerPath } from '../core/paths-pure.js';
+import { innerPath } from '../core/paths-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
-import { h } from '../core/core.js';
+import { h } from '../core/core.ts';
 import { nameExtension } from './readers-pure.ts';
 
 const VENDOR_BASE = '/static/vendor/lecteurs/';

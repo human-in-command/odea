@@ -448,7 +448,7 @@ test('loadPeople displays unreadSentence when GET /api/v3/ui/people returns unre
     dom.body.appendChild(view);
 
     const { loadPeople } = await import('../../../web/js/people/people.ts');
-    const { unreadSentence } = await import('../../../web/js/core/unread-pure.js');
+    const { unreadSentence } = await import('../../../web/js/core/unread-pure.ts');
     setAppLanguage('en');
     await loadPeople();
 

@@ -1,25 +1,25 @@
 
-import { $, $$, sessionAddress, ago, all, api, afterAction, clear, errorBox, h, navigate, HUMAN_TYPE, doSessionName, parse, now } from '../core/core.js';
-import { createRereadGate } from '../core/change-pure.js';
+import { $, $$, sessionAddress, ago, all, api, afterAction, clear, errorBox, h, navigate, HUMAN_TYPE, doSessionName, parse, now } from '../core/core.ts';
+import { createRereadGate } from '../core/change-pure.ts';
 import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.js';
 import { threadId } from '../shell/state.js';
 import { sectionHeader, unreadThread, iTakePart, waitingLine, loadThread, jumpToMessage, scopePill, pin,
   foldedSection } from './thread.js';
-import { anchorFromHash } from '../core/anchor-pure.js';
+import { anchorFromHash } from '../core/anchor-pure.ts';
 import { openNewThread } from '../participants/participants.ts';
 import { accessLabel, accessTooltip } from './access-pure.js';
 import { isHidden, fileUnderAnnouncement } from './one-to-one-thread-pure.js';
 import { classifyThreads, brandOf, sectionHeaderRenderSig, threadItemRenderSig } from './thread-sections-pure.js';
 import { filterThreads, normalizeQuery } from './thread-filter-pure.js';
 import { shouldReloadMountedThread } from './thread-mount-pure.js';
-import { missedTick } from '../core/core-pure.js';
-import { unreadSentence } from '../core/unread-pure.js';
+import { missedTick } from '../core/core-pure.ts';
+import { unreadSentence } from '../core/unread-pure.ts';
 import { t as tr } from '../i18n/i18n.js';
 import { listClock } from '../wakeups/wakeups-display.ts';
 import { threadHasWorking, threadHasBackgroundJob, threadBackgroundJobState, setKnownThreads } from '../activity/activity.ts';
 import { backgroundJobLabel, threadBackgroundJobInfo } from '../activity/activity-threads-pure.ts';
-import { currentSpaces } from '../core/context-filter.js';
-import { spaceBadgeView } from '../core/context-filter-pure.js';
+import { currentSpaces } from '../core/context-filter.ts';
+import { spaceBadgeView } from '../core/context-filter-pure.ts';
 
 /** @typedef {import('./thread-prefs.js').ThreadRow} ThreadRow */
 /** @typedef {ThreadRow & {nested?: boolean}} ListedThread */

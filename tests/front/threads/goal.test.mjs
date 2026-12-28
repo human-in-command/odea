@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { goalStaleLine, goalReminderLine, canConfirmGoal, goalCardSig } from '../../../web/js/threads/goal-pure.js';
-import { eventRendering } from '../../../web/js/events/events-pure.js';
+import { eventRendering } from '../../../web/js/events/events-pure.ts';
 import * as I from '../../../web/js/i18n/i18n-pure.js';
 
 const tpFor = (lang) => (key, params) => {

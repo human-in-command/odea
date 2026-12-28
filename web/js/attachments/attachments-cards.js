@@ -1,7 +1,7 @@
 // Leaf-side card builder: never imports attachments.js or attachments-composer.js.
 
 import { tp } from '../i18n/i18n-pure.js';
-import { clear, h } from '../core/core.js';
+import { clear, h } from '../core/core.ts';
 import { detectAttachmentReader } from '../readers/readers-pure.ts';
 import { inlineReaderCard, openReaderAttachment } from '../readers/readers.ts';
 import { hasPreview, showablePreview, zipTree, brief, isMarkdown, SEEN_FILES,

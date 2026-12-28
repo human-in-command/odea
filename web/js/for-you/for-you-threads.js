@@ -1,9 +1,9 @@
 
-import { sessionAddress, ago, clear, errorBox, h, navigate, doSessionName, now } from '../core/core.js';
+import { sessionAddress, ago, clear, errorBox, h, navigate, doSessionName, now } from '../core/core.ts';
 import { lengthWarning, forPicker, presetsBus, loadPresets } from '../composer/composer.js';
 import { replyFileEl } from '../messages/reply-file.js';
 import { presetsPanel } from '../composer/presets-ui.js';
-import { bindMenu } from '../core/menu.js';
+import { bindMenu } from '../core/menu.ts';
 import { PROGRESS_CHECK, placePresets } from '../composer/shortcuts-pure.js';
 import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, newPill, pin,
   foldedSection } from '../threads/thread-cards.js';

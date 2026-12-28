@@ -1,11 +1,11 @@
 
 import { $, $$, afterAction, api, clear, clearTints, errorBox, h, ifText,
-  navigate } from '../core/core.js';
-import { createRereadGate, mergeScopes } from '../core/change-pure.js';
-import { createRaceTokens } from '../core/core-pure.js';
-import { unreadSentence } from '../core/unread-pure.js';
-import { applyThreadValues, concerns } from '../core/session-values-pure.js';
-import { anchorFromHash, oldestThreadMessageId, sameThreadAnchorAction } from '../core/anchor-pure.js';
+  navigate } from '../core/core.ts';
+import { createRereadGate, mergeScopes } from '../core/change-pure.ts';
+import { createRaceTokens } from '../core/core-pure.ts';
+import { unreadSentence } from '../core/unread-pure.ts';
+import { applyThreadValues, concerns } from '../core/session-values-pure.ts';
+import { anchorFromHash, oldestThreadMessageId, sameThreadAnchorAction } from '../core/anchor-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { clearMsgsById, loadMessages, msgsById, recordParticipation, renderMermaid } from '../messages/messages.js';
 import { atBottom, newOnesLabel } from './one-to-one-thread-pure.js';
@@ -412,7 +412,7 @@ function showUnreadThread(main, parts) {
 }
 
 // Rate-limit stream rereads and merge pending scopes so no route is lost.
-/** @type {import('../core/change-pure.js').ChangeScope|null} */
+/** @type {import('../core/change-pure.ts').ChangeScope|null} */
 let waitingScope = null;
 const threadGate = createRereadGate({
   run: () => {
@@ -426,11 +426,11 @@ const threadGate = createRereadGate({
   isUrgent: (scope) => Boolean(scope && (scope.newMessage || scope.receiptUpdated || (scope.messageIds && scope.messageIds.length))),
 });
 
-/** @returns {import('../core/session-values-pure.js').HeldSession[]} */
-const heldParticipants = (/** @type {{thread: {participants?: import('../core/session-values-pure.js').HeldSession[]|null}}} */ f) => (
+/** @returns {import('../core/session-values-pure.ts').HeldSession[]} */
+const heldParticipants = (/** @type {{thread: {participants?: import('../core/session-values-pure.ts').HeldSession[]|null}}} */ f) => (
   f.thread.participants || []);
 
-afterAction('fil', (/** @type {import('../core/change-pure.js').ChangeScope} */ scope) => {
+afterAction('fil', (/** @type {import('../core/change-pure.ts').ChangeScope} */ scope) => {
   const shown = trackingThread
     ? new Set(heldParticipants(trackingThread).map((p) => Number(p.session_id))) : null;
   if (!concerns(scope, shown)) return;

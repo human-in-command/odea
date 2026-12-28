@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blockedText } from '../../../web/js/core/core-pure.js';
+import { blockedText } from '../../../web/js/core/core-pure.ts';
 
 test('blockedText: plain reason when blocked, null otherwise', () => {
   assert.equal(blockedText({ delivery_blocked: { reason: 'hors dépôt git' } }), 'livraison bloquée : hors dépôt git');

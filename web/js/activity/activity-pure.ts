@@ -1,6 +1,6 @@
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { decimalMark } from '../core/formats-pure.js';
-import { TOOLS } from '../core/tools.js';
+import { decimalMark } from '../core/formats-pure.ts';
+import { TOOLS } from '../core/tools.ts';
 
 import type {
   SessionActivityResponseJSON as ActivityResponse,

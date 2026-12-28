@@ -1,7 +1,7 @@
 
-import { $$, api, clear, copyNotice, copyText, errorBox, h, when } from '../core/core.js';
-import { openDialog } from '../core/dialog.js';
-import { bindMenu, fillMenuItems } from '../core/menu.js';
+import { $$, api, clear, copyNotice, copyText, errorBox, h, when } from '../core/core.ts';
+import { openDialog } from '../core/dialog.ts';
+import { bindMenu, fillMenuItems } from '../core/menu.ts';
 import { noCarrierText } from '../attachments/attachments-pure.js';
 import { CAUSE_MAX, eraseBody, erasePath, eraseRefusal, eraseText, erasureCause, hiddenLabel,
   hidePath, hiderName } from '../documents/documents-pure.ts';
@@ -12,7 +12,7 @@ import { openPalette } from './reactions.js';
 import { canReact } from './reactions-pure.js';
 
 /**
- * @typedef {import('../events/events-shared-pure.js').ThreadLine & {
+ * @typedef {import('../events/events-shared-pure.ts').ThreadLine & {
  *   _local?: boolean, _localState?: string, viewed_doc?: number, removal_reason?: string
  * }} Msg
  */

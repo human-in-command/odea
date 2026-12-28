@@ -2,20 +2,20 @@ import type { SessionUiSessionItem, Reply } from '../../../tests/front/types/api
 import type { SessionLine } from './session-row-pure.ts';
 import type { SessionOpenThread } from './session-actions-pure.ts';
 import type { sessionsSilent } from '../for-you/for-you.js';
-import type { MenuItemSpec } from '../core/menu-pure.js';
-import type { Takeovers } from '../core/tints-pure.js';
+import type { MenuItemSpec } from '../core/menu-pure.ts';
+import type { Takeovers } from '../core/tints-pure.ts';
 
 import { tp } from '../i18n/i18n-pure.js';
 import { SESSION_STATE, clearTints, h, hasRepo, doSessionName, sessionStyle, textPresence, tag,
-  toolName } from '../core/core.js';
+  toolName } from '../core/core.ts';
 import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import { endEffect, endText } from './session-actions.ts';
 import { handoffTag, noHandoffCause, successorOf } from './handoff-pure.ts';
 import { tags as autoTags } from './auto-handoff-pure.ts';
 import { hibernatedContextView, isHibernatedSession } from './warm-hibernate-pure.ts';
 import { sessionInitials } from '../machines/machines-pure.ts';
-import { blockedText } from '../core/core-pure.js';
-import { repoBase } from '../core/tints-pure.js';
+import { blockedText } from '../core/core-pure.ts';
+import { repoBase } from '../core/tints-pure.ts';
 import { activitySession } from '../activity/activity.ts';
 import { duration, timePart } from '../activity/activity-pure.ts';
 import { toggleSelection, shownState, selectionState, endException, shortenedThreads,

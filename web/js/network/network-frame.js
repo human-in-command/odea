@@ -3,7 +3,7 @@ import { FRAMING, MOBILE_FRAME_PX, framingBox, framingCorrection, mobileB2NodeIn
 import { duration } from '../activity/activity-pure.ts';
 import { envelopes } from './network-envelopes.js';
 import { graph } from './network-graph.js';
-import { h } from '../core/core.js';
+import { h } from '../core/core.ts';
 import { radiusOf } from './network-sizes.js';
 import { rendered } from './network-renders.js';
 import { G5_CAMERA } from './network-g5-facts.js';

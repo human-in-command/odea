@@ -56,7 +56,7 @@ export type LaunchOffer = {
   accounts?: OfferAccount[];
 };
 
-import { TOOLS, providerName, toolDisplayName } from '../core/tools.js';
+import { TOOLS, providerName, toolDisplayName } from '../core/tools.ts';
 import { briefLabel } from './model-pure.ts';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from './agent-name-pure.ts';
 

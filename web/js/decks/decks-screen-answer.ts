@@ -1,5 +1,5 @@
 
-import { appendAll, clear, h, when } from '../core/core.js';
+import { appendAll, clear, h, when } from '../core/core.ts';
 import { threadBannerState } from './decks-pure.ts';
 import { answerCount, answerElsewhere, answerIsSent, answerLabels, answerLines, choicePanels, leftEmptyNote, sentElsewhere, typedAnswers, typedBlockIds } from './decks-answer-pure.ts';
 import { pendingRemarkCount } from './decks-round-pure.ts';

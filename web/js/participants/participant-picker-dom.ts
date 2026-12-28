@@ -57,7 +57,7 @@ export type LaunchPanelDom = {
 };
 
 import { tp } from '../i18n/i18n-pure.js';
-import { h } from '../core/core.js';
+import { h } from '../core/core.ts';
 import { lengthWarning } from '../composer/composer.js';
 import { isFirstThread } from '../machines/machines-pure.ts';
 

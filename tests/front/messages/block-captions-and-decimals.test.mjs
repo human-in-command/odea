@@ -151,7 +151,7 @@ const A = await import(fileURLToPath(
 const S = await import(fileURLToPath(
   new URL('../../../web/js/sessions/sessions-pure.ts', import.meta.url)));
 const F = await import(fileURLToPath(
-  new URL('../../../web/js/core/formats-pure.js', import.meta.url)));
+  new URL('../../../web/js/core/formats-pure.ts', import.meta.url)));
 const I = await import(fileURLToPath(
   new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url)));
 

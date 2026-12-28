@@ -6,7 +6,7 @@ const dossier = '../../../web/js/';
 let P; let C; let I;
 try {
   P = await import(fileURLToPath(new URL(dossier + 'sessions/handoff-pure.ts', import.meta.url)));
-  C = await import(fileURLToPath(new URL(dossier + 'core/change-pure.js', import.meta.url)));
+  C = await import(fileURLToPath(new URL(dossier + 'core/change-pure.ts', import.meta.url)));
   I = await import(fileURLToPath(new URL(dossier + 'i18n/i18n-pure.js', import.meta.url)));
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 

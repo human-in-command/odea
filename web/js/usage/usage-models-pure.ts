@@ -3,7 +3,7 @@ export type UsageModelsResponse = import('../../../tests/front/types/api.generat
 export type UsageModelRow = NonNullable<UsageModelsResponse['paid']>[number];
 
 import { translate } from '../i18n/i18n-pure.js';
-import { formatInteger } from '../core/formats-pure.js';
+import { formatInteger } from '../core/formats-pure.ts';
 import { exploreLevelLabel } from './usage-explore-pure.ts';
 import { formatDurationSeconds } from './usage-top-pure.ts';
 import { formatQuotaShareText } from './usage-quota-share-pure.ts';

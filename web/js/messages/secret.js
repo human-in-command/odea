@@ -1,11 +1,11 @@
 // Secret values live only in the masked field during send/reveal; never stored in localStorage.
 
 import { tp } from '../i18n/i18n-pure.js';
-import { api, clear, copyText, errorBox, h, svgIcon } from '../core/core.js';
+import { api, clear, copyText, errorBox, h, svgIcon } from '../core/core.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').ContentHumanSecretListResponse} ContentHumanSecretListResponse */
 /** @typedef {import('../../../tests/front/types/api.generated.js').ContentRevealHumanSecretResponse} ContentRevealHumanSecretResponse */
-import { openDialog } from '../core/dialog.js';
+import { openDialog } from '../core/dialog.ts';
 import {
   activeHumanSecrets,
   fieldAttributes,
@@ -143,7 +143,7 @@ export function secretEl(m) {
 // Null on error (including 404 on older servers) so caller leaves UI untouched.
 /**
  * @param {number | string} tid
- * @param {import('../core/core-pure.js').ReadOptions} [opts]
+ * @param {import('../core/core-pure.ts').ReadOptions} [opts]
  */
 export function readHumanSecretsThread(tid, opts) {
   /** @type {Promise<ContentHumanSecretListResponse>} */

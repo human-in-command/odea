@@ -1,7 +1,7 @@
 
-import { api, clear, errorBox, h, navigate, textNotice } from '../core/core.js';
-import { formatApiError } from '../core/core-pure.js';
-import { openDialog } from '../core/dialog.js';
+import { api, clear, errorBox, h, navigate, textNotice } from '../core/core.ts';
+import { formatApiError } from '../core/core-pure.ts';
+import { openDialog } from '../core/dialog.ts';
 import { pageCategory, archivePath, audiencePath, pinPath, detachPath, listPath, archivedDocumentMessage, nextInList } from '../documents/documents-pure.ts';
 import { recordPinDocument, recordStateDocument } from '../documents/documents-rail-store.ts';
 import { layerPath } from '../documents/documents-screen-pure.ts';

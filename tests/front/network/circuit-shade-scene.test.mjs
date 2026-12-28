@@ -33,7 +33,7 @@ globalThis.devicePixelRatio = 1;
 const { towerColor } = await import('../../../web/js/network/network-city-batches.js');
 const { projectTints } = await import('../../../web/js/network/network-circuit-tracks.js');
 const { forgetPalette } = await import('../../../web/js/network/network-palette.js');
-const { SLOT_COLORS_LIGHT } = await import('../../../web/js/core/tints-pure.js');
+const { SLOT_COLORS_LIGHT } = await import('../../../web/js/core/tints-pure.ts');
 
 const useTheme = (name) => { theme.dataset.theme = name; forgetPalette(); };
 

@@ -6,7 +6,7 @@ export type MachineEntry = ReturnType<typeof projectMachines>[number];
 export type MachineBlock = Omit<MachineEntry, 'online' | 'measured' | 'rank'> & {online?: boolean, measured?: MachineEntry['measured']};
 
 
-import { api, h } from '../core/core.js';
+import { api, h } from '../core/core.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { formatMarkReason, formatPreflightIssue } from './repositories-pure.ts';
 import { measuredPresenceRows, projectMachines, sheetlessId } from './repositories-machines-pure.ts';

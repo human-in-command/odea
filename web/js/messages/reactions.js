@@ -1,10 +1,10 @@
 
-import { api, copyNotice, clear, copyText, errorBox, h } from '../core/core.js';
-import { bindMenu } from '../core/menu.js';
+import { api, copyNotice, clear, copyText, errorBox, h } from '../core/core.ts';
+import { bindMenu } from '../core/menu.ts';
 import { bubble, reactionPath, tagLabel, filterEmojis, action, QUICK_SET,
   emojiLabel, canReact, setOnes, fingerprint, computePalettePosition,
   createReactionWrites, pollRedrawIds } from './reactions-pure.js';
-import { awaitingDelivery } from '../events/events-pure.js';
+import { awaitingDelivery } from '../events/events-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 
 /**

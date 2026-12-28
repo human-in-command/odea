@@ -1,7 +1,7 @@
-import { h } from '../core/core.js';
+import { h } from '../core/core.ts';
 import { AGG_WEEK, DAYS_WEEK, SLICES_WEEK, creditCurveSummary, runsOf, scopeCurveModels, weekMarkers, dayCurveHeading } from './plan-metering.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { formatDecimal, formatPercent } from '../core/formats-pure.js';
+import { formatDecimal, formatPercent } from '../core/formats-pure.ts';
 import { SVG_NS } from './plans-shared.ts';
 
 export type SeriesPoint = import('./plan-metering.ts').SeriesPoint;

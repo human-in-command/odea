@@ -1,6 +1,6 @@
 
 import { $, ago, all, api, clear, DECISION_KIND, errorBox, h, humanAgent, navigate,
-  sessionNameEl, tag, when } from '../core/core.js';
+  sessionNameEl, tag, when } from '../core/core.ts';
 import { accessLabel } from './access-pure.js';
 import { canConfirmGoal, goalReminderLine, goalStaleLine } from './goal-pure.js';
 import { t as tr } from '../i18n/i18n.js';

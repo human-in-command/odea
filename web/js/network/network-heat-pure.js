@@ -1,6 +1,6 @@
 // @ts-check
 
-import { parisParts } from '../core/formats-pure.js';
+import { instanceParts } from '../core/formats-pure.ts';
 import { MIN_MS, sinceWindow } from './network-strip-pure.js';
 
 /**
@@ -17,8 +17,8 @@ export const FINE_HEAT_MIN = 5;
  * @param {number} ms
  * @returns {number}
  */
-export function parisDayStart(ms) {
-  const p = parisParts(new Date(ms));
+export function instanceDayStart(ms) {
+  const p = instanceParts(new Date(ms));
   const h = Number(p.hour), m = Number(p.minute), s = Number(p.second);
   return ms - (((h * 60) + m) * 60 + s) * 1000 - (ms % 1000);
 }
@@ -33,7 +33,7 @@ export function parisDayStart(ms) {
 function sliceBounds(w, i, sinceMilliseconds, nowMs) {
   const b = w.bucket_min * MIN_MS;
   const start = w.bucket_min >= 1440
-    ? parisDayStart(nowMs) - (w.buckets - 1 - i) * 1440 * MIN_MS
+    ? instanceDayStart(nowMs) - (w.buckets - 1 - i) * 1440 * MIN_MS
     : sinceMilliseconds + i * b;
   return [start, Math.min(start + b, nowMs)];
 }

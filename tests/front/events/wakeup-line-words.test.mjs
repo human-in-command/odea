@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
-import { NOTICE_RENDERERS } from '../../../web/js/events/events-notices-pure.js';
+import { NOTICE_RENDERERS } from '../../../web/js/events/events-notices-pure.ts';
 
 const line = (data) => NOTICE_RENDERERS.wake(data, /** @type {any} */ ({})).texte;
 const set = (cadence) => line({ what: 'set', number: 3, text: 'go', cadence, actor: { kind: 'agent', name: 'a' } });

@@ -65,9 +65,9 @@ export type UsageSessionMinutesPayload = {
 };
 
 import { currentAppLanguage, translate, tp } from '../i18n/i18n-pure.js';
-import { formatHourMinute, formatInteger, formatShortDayTime, formatUsage, parisParts } from '../core/formats-pure.js';
+import { formatHourMinute, formatInteger, formatShortDayTime, formatUsage, instanceParts } from '../core/formats-pure.ts';
 import { sessionLevelInfo } from '../participants/model-pure.ts';
-import { toolDisplayName } from '../core/tools.js';
+import { toolDisplayName } from '../core/tools.ts';
 
 export const EXPLORE_WINDOWS: readonly Apiv3UsageWindowName[] = Object.freeze(['15m', '1h', '5h', '24h', '7d', '30d', '90d', 'all']);
 
@@ -311,8 +311,8 @@ export function formatSliceSpan(fromIso: string, toIso: string, languageCode?: s
   const f = new Date(fromIso);
   const t = new Date(toIso);
   if (Number.isNaN(f.getTime()) || Number.isNaN(t.getTime())) return { from: '—', to: '—' };
-  const fp = parisParts(f);
-  const tp = parisParts(t);
+  const fp = instanceParts(f);
+  const tp = instanceParts(t);
   const sameDay = fp.year === tp.year && fp.month === tp.month && fp.day === tp.day;
   return {
     from: formatShortDayTime(f, lang),
@@ -373,7 +373,7 @@ export function toParisDateTimeInput(input: string | number | null | undefined):
   if (input == null) return '';
   const d = new Date(input);
   if (Number.isNaN(d.getTime())) return '';
-  const p = parisParts(d);
+  const p = instanceParts(d);
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 

@@ -7,7 +7,7 @@ export type OwnersByName = Map<string, string>;
 export type ActionsMenu = (p: Participant) => ReturnType<import('../sessions/session-actions.ts').MenuFill>;
 
 import { $, $$, sessionAddress, api, modelBadge, h, HUMAN_TYPE, identText, doSessionName,
-  sessionStyle, textPresence, when } from '../core/core.js';
+  sessionStyle, textPresence, when } from '../core/core.ts';
 import { formatAgentAddress } from './agent-address-pure.ts';
 import { noticeText, tp } from '../i18n/i18n-pure.js';
 import { presenceLine, guestsSig, isGatewayParticipant } from './guest-presence-pure.ts';
@@ -19,7 +19,7 @@ import { authorName } from '../messages/messages.js';
 import { cognitiveTierForSession } from './model-selection-pure.ts';
 import { effortLevel } from './model-pure.ts';
 import { updateOffersOpen } from './participant-picker.ts';
-import { teamParticipantTitle, participantOwnerLabel, groupTeamParticipants } from '../core/layout-pure.js';
+import { teamParticipantTitle, participantOwnerLabel, groupTeamParticipants } from '../core/layout-pure.ts';
 import { menuButton, closeMenu, humanItems, doOpenMenu } from '../sessions/session-actions.ts';
 import { canRemoveParticipant, isMyLine } from '../sessions/session-actions-pure.ts';
 import { participantMarkEl } from '../activity/activity.ts';
@@ -125,7 +125,7 @@ function applyTeamOwnersToDom(owners: OwnersByName) {
   });
 }
 
-const participantGauge = (p: import('../core/session-values-pure.js').HeldSession) => (
+const participantGauge = (p: import('../core/session-values-pure.ts').HeldSession) => (
   p.metrics && (p.metrics.context_used != null || p.metrics.state === 'failed')
     ? gauge(p.metrics, true, { sansAgeFrais: true }) : null);
 
@@ -206,7 +206,7 @@ export function pplChip(p: Participant, codes: SpeakerCodes | null | undefined, 
     meta.length ? h('div', { class: 'ppl-l2' }, ...meta) : null);
 }
 
-export function updateParticipantGauge(card: Element, p: import('../core/session-values-pure.js').HeldSession) {
+export function updateParticipantGauge(card: Element, p: import('../core/session-values-pure.ts').HeldSession) {
   for (const line of ((card.querySelectorAll(`.ppl[data-s="${p.session_id}"]`)) as NodeListOf<HTMLElement>)) {
     if (line.dataset.hibernated) continue;
     const old = line.querySelector('.ppl-l2 .gauge');

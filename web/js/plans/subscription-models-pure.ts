@@ -1,7 +1,7 @@
 import { tp } from '../i18n/i18n-pure.js';
 import { modelName } from './levels-panel-pure.ts';
 import { COGNITIVE_TIERS } from '../participants/model-selection-pure.ts';
-import { TOOLS, subscriptionToolPair, toolDisplayName } from '../core/tools.js';
+import { TOOLS, subscriptionToolPair, toolDisplayName } from '../core/tools.ts';
 import { canonicalAccountName, isLocalAccount } from './account-quota-pure.ts';
 import { isMultiQuota, levelSlotOf, quotaKeysOf, quotaName } from './subscription-quotas-pure.ts';
 

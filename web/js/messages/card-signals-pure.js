@@ -1,6 +1,6 @@
 // @ts-check
 
-import { formatPercent } from '../core/formats-pure.js';
+import { formatPercent } from '../core/formats-pure.ts';
 
 // Closed list matching apiv3.CardStakes order.
 export const CARD_STAKES = Object.freeze(['none', 'access', 'publication', 'spending', 'deletion', 'max_level', 'other']);

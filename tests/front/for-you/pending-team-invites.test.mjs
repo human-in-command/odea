@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const FY = await import(STATIC + 'js/for-you/for-you-pure.js');
-const EV = await import(STATIC + 'js/events/events-pure.js');
-const L = await import(STATIC + 'js/core/layout-pure.js');
+const EV = await import(STATIC + 'js/events/events-pure.ts');
+const L = await import(STATIC + 'js/core/layout-pure.ts');
 const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
 
 test('pendingInviteView formats requester, agent, context strip, and localized title in FR and EN', () => {
@@ -274,7 +274,7 @@ test('UI modules decide pending-invites via API and render /for-you links in par
     const { ptState } = await import(STATIC + 'js/for-you/for-you-shared.js');
     const { inviteView } = await import(STATIC + 'js/for-you/for-you-system-kinds-pure.js');
     const { choiceBlock } = await import(STATIC + 'js/for-you/for-you-system-choices.js');
-    const { api } = await import(STATIC + 'js/core/core.js');
+    const { api } = await import(STATIC + 'js/core/core.ts');
     const { peopleCard } = await import(STATIC + 'js/participants/participants.ts');
     const { createEventPills } = await import(STATIC + 'js/messages/messages-events.js');
 

@@ -1,7 +1,7 @@
 // @ts-check
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { formatSize, parisParts } from '../core/formats-pure.js';
+import { formatSize, instanceParts } from '../core/formats-pure.ts';
 import { LIMITS } from '../core/limits-pure.ts';
 import { GENERIC, TYPES } from './attachments-types-pure.js';
 
@@ -107,7 +107,7 @@ export function pasteName(f, date) {
   const name = (f && f.name) || '';
   if (name && !/^image\.(png|jpe?g|gif|webp)$/i.test(name)) return name;
   const ext = (TYPES[(f && f.type) || ''] || ['png'])[0];
-  const shares = parisParts(date);
+  const shares = instanceParts(date);
   return `capture-${shares.year}-${shares.month}-${shares.day}-` +
     `${two(shares.hour)}${shares.minute}${shares.second}.${ext}`;
 }

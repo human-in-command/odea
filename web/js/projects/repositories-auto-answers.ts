@@ -4,7 +4,7 @@ export type ProjectView = import('./repositories-pure.ts').ProjectView;
 export type AutoAnswers = Reply<'GET /api/v3/ui/projects/{repo_id}/auto-answers'>;
 
 
-import { api, h } from '../core/core.js';
+import { api, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { figuresRows, thresholdLabel } from '../for-you/auto-answers-pure.js';
 import { PROJECT_CHOICES, projectChoice, projectRequest } from './project-auto-answers-pure.ts';

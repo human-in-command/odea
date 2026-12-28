@@ -1,4 +1,4 @@
-import { unreadSentence } from '../core/unread-pure.js';
+import { unreadSentence } from '../core/unread-pure.ts';
 import { el } from './all-documents-view.ts';
 
 export function resetUnread(v: any) {

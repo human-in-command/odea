@@ -1,8 +1,8 @@
-import { $, api, appendAll, clear, h } from '../core/core.js';
-import { now } from '../core/core-pure.js';
-import { formatDecimal, formatHourMinute, formatInteger, formatShortDay, formatShortDayTime } from '../core/formats-pure.js';
-import { contextMode } from '../core/context-filter-pure.js';
-import { currentContextFilter } from '../core/context-filter.js';
+import { $, api, appendAll, clear, h } from '../core/core.ts';
+import { now } from '../core/core-pure.ts';
+import { formatDecimal, formatHourMinute, formatInteger, formatShortDay, formatShortDayTime } from '../core/formats-pure.ts';
+import { contextMode } from '../core/context-filter-pure.ts';
+import { currentContextFilter } from '../core/context-filter.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { current } from '../shell/state.js';
 import { getSceneCtx } from './network-graph.js';

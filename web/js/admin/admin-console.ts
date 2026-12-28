@@ -1,6 +1,6 @@
 
-import { $, $$, ago, api, clear, errorBox, h, machineLabel, navigate, tag, when } from '../core/core.js';
-import { missedTick } from '../core/core-pure.js';
+import { $, $$, ago, api, clear, errorBox, h, machineLabel, navigate, tag, when } from '../core/core.ts';
+import { missedTick } from '../core/core-pure.ts';
 import { getCurrentUser, stamp } from '../shell/state.js';
 import { admT, adminViewState, filterMachines, filterUsers, functionalRows, healthCards,
   readViewMode, sanitizeOverview, writeViewMode } from './admin-console-pure.ts';
@@ -76,7 +76,7 @@ let lastConduct: ConductTelemetry|null = null;
 let lastCommands: CommandsTelemetry|null = null;
 
 // Skeleton mounts once; 20 s ticks refresh data zones only to keep input focus.
-export async function loadAdminConsole(opts?: import('../core/core-pure.js').ReadOptions) {
+export async function loadAdminConsole(opts?: import('../core/core-pure.ts').ReadOptions) {
   const el = (($('#view-admin')) as HTMLElement|null);
   if (!el) return;
   // Direct navigation to /admin exits standard-user view.

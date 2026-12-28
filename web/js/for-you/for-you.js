@@ -1,17 +1,17 @@
 
-import { $, $$, all, api, afterAction, clear, errorBox, fmtHM, h } from '../core/core.js';
-import { unreadSentence } from '../core/unread-pure.js';
+import { $, $$, all, api, afterAction, clear, errorBox, fmtHM, h } from '../core/core.ts';
+import { unreadSentence } from '../core/unread-pure.ts';
 import { appEl, current, getCurrentUser } from '../shell/state.js';
 import { welcomeName } from '../threads/newcomer-guide-pure.js';
-import { applyForYouValues, concerns, forYouSessionIds } from '../core/session-values-pure.js';
+import { applyForYouValues, concerns, forYouSessionIds } from '../core/session-values-pure.ts';
 import { tracked } from '../threads/thread-cards.js';
 import { contextAlerts } from '../sessions/sessions-pure.ts';
 import { rememberRefs } from '../messages/messages.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { newQuestionsToNotify, referenceTexts, followedThread, screenData, waitingCounts, withoutGone } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
-import { currentSpaces } from '../core/context-filter.js';
-import { spaceBadgeView } from '../core/context-filter-pure.js';
+import { currentSpaces } from '../core/context-filter.ts';
+import { spaceBadgeView } from '../core/context-filter-pure.ts';
 import { PT_STORE, ptState, ptDone, ptRemaining, ptParts, ptTopPart, updateForYouBadge, ageQuestion, shortAge, forYouTitle, heroSentence, dropRetiredLater } from './for-you-shared.js';
 import { awaitingClickCount } from '../machines/launch-consent-pure.ts';
 import { ptPost } from './for-you-post.js';
@@ -168,7 +168,7 @@ function write(/** @type {HTMLElement} */ node, /** @type {string} */ text) {
  * @param {unknown} [ready]
  */
 async function executeRefreshForYou(navigation, options, ready) {
-  const opts = /** @type {import('../core/core-pure.js').ReadOptions | undefined} */ (options);
+  const opts = /** @type {import('../core/core-pure.ts').ReadOptions | undefined} */ (options);
   if (document.hidden || /** @type {HTMLElement} */ (appEl).hidden) return;
   const seq = ++ptState.seq;
   /** @type {Payload & {code_to_set?: string}} */
@@ -265,14 +265,14 @@ const topPaint = createHeldPaint({
   paint: () => { if (ptData) renderForYou(false, ptParts()); },
 });
 
-afterAction('pourtoi', (/** @type {import('../core/change-pure.js').ChangeScope} */ scope) => {
+afterAction('pourtoi', (/** @type {import('../core/change-pure.ts').ChangeScope} */ scope) => {
   if (concerns(scope, forYouSessionIds(ptData))) refreshCoalescer.requestFromChange(scope);
 });
 
 const askedSessions = new Set();
 
 addEventListener('odea:decks-gone', (ev) => {
-  const sent = /** @type {import('../core/change-pure.js').GoneDeck[]} */ (/** @type {CustomEvent} */ (ev).detail);
+  const sent = /** @type {import('../core/change-pure.ts').GoneDeck[]} */ (/** @type {CustomEvent} */ (ev).detail);
   let dropped = false;
   for (const { id, thread } of sent) {
     const deck = ptData?.decks?.find((d) => d.id === id);

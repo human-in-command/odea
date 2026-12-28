@@ -1,7 +1,7 @@
 
 import { G5 } from './network-g5-pure.js';
 import { graph } from './network-graph.js';
-import { h } from '../core/core.js';
+import { h } from '../core/core.ts';
 import { paletteScene } from './network-palette.js';
 import { quarterPlate } from './network-plates.js';
 import { tp } from '../i18n/i18n-pure.js';

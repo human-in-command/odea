@@ -1,5 +1,5 @@
 
-import { h } from '../core/core.js';
+import { h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { activitySession } from '../activity/activity.ts';
 import { sessionBackgroundJob, sessionWorking } from '../activity/activity-pure.ts';

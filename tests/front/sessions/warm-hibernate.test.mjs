@@ -441,7 +441,7 @@ test('UI controllers render warm hibernation controls, hibernated sessions tab a
     return { ok: false, status: 500, headers: { get: () => 'application/json' }, json: async () => ({ error: 'unexpected', why: path }), text: async () => path };
   };
 
-  const { unregisterPoll } = await import(web('js/core/poll.js'));
+  const { unregisterPoll } = await import(web('js/core/poll.ts'));
   const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.ts'));
   const { loadSessions } = await import(web('js/sessions/sessions.ts'));
   const { peopleCard } = await import(web('js/participants/participants.ts'));

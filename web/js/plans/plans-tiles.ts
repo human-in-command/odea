@@ -1,5 +1,5 @@
 
-import { h, when } from '../core/core.js';
+import { h, when } from '../core/core.ts';
 import { normalizeScope, scopeLabel, quotaDisplay } from './plan-metering.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { chevronHorizSvg, compactDue, dueDate, entryKey, windowName } from './plans-shared.ts';

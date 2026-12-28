@@ -1,7 +1,7 @@
 // @ts-check
 
 import { tp } from '../i18n/i18n-pure.js';
-import { parisDayKey } from '../core/formats-pure.js';
+import { instanceDayKey } from '../core/formats-pure.ts';
 
 /** @typedef {{series?: number[]|null}} Series */
 /** @typedef {Series & {sessions?: Series[]|null, humans?: Series[]|null}} StripThread */
@@ -125,8 +125,8 @@ export function queryTokens(w, nowMs) {
 }
 
 /** Paris day. @param {number} ms */
-export function parisDay(ms) {
-  const [a, m, j] = parisDayKey(new Date(ms)).split('-').map(Number);
+export function instanceDay(ms) {
+  const [a, m, j] = instanceDayKey(new Date(ms)).split('-').map(Number);
   return Math.round(Date.UTC(a, m - 1, j) / 86400000);
 }
 
@@ -141,15 +141,15 @@ export function tokensBySlice(hist, w, nowMs) {
   const since = w ? sinceWindow(w, nowMs) : NaN;
   if (!w || !n || !hist || !Number.isFinite(since)) return out;
   const halfStep = Math.max(1, hist.step_min | 0) * 30000;
-  const parisTime = w.bucket_min >= 1440;
-  const day0 = parisTime ? parisDay(since) : 0;
+  const dailyMode = w.bucket_min >= 1440;
+  const day0 = dailyMode ? instanceDay(since) : 0;
   for (const s of hist.sessions || []) {
     for (const t of s.slices || []) {
       const v = t.output || 0;
       const start = Date.parse(t.start);
       if (!v || !Number.isFinite(start)) continue;
       const middle = start + halfStep;
-      const i = parisTime ? parisDay(middle) - day0
+      const i = dailyMode ? instanceDay(middle) - day0
         : Math.floor((middle - since) / (w.bucket_min * 60000));
       if (i < 0) continue;
       out[Math.min(n - 1, i)] += v;

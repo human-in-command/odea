@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { eventRendering } from '../../web/js/events/events-pure.js';
+import { eventRendering } from '../../web/js/events/events-pure.ts';
 import { threadLineSign } from '../../web/js/documents/documents-pure.ts';
 import { handoffNoteItem } from '../../web/js/sessions/handoff-pure.ts';
 import { tags as autoHandoffTags } from '../../web/js/sessions/auto-handoff-pure.ts';

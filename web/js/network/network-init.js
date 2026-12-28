@@ -1,5 +1,5 @@
 
-import { $, h } from '../core/core.js';
+import { $, h } from '../core/core.ts';
 import { DA } from './network-style.js';
 import { G5 } from './network-g5-pure.js';
 import { G5_CAMERA } from './network-g5-facts.js';

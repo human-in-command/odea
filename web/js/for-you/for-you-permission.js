@@ -1,6 +1,6 @@
 // @ts-check
 
-import { $, doSessionName, h } from '../core/core.js';
+import { $, doSessionName, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { requestActions } from '../threads/thread-permission.js';
 import { isRequest, minutesLeft, threadInstruction } from '../threads/permission-pure.js';

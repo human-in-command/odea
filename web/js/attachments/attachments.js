@@ -1,6 +1,6 @@
 
 import { tp } from '../i18n/i18n-pure.js';
-import { clear, h } from '../core/core.js';
+import { clear, h } from '../core/core.ts';
 import { recordImages } from '../viewer/viewer.js';
 import { detectAttachmentReader } from '../readers/readers-pure.ts';
 import { inlineReaderCard, openReaderAttachment } from '../readers/readers.ts';

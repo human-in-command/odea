@@ -1,5 +1,5 @@
 
-import { api } from '../core/core.js';
+import { api } from '../core/core.ts';
 import { whatsNewLabel } from '../documents/documents-pure.ts';
 import { recordVisitDocument } from '../documents/documents-rail-store.ts';
 import { blockChoices, visitOnOpen, keyStroke } from './decks-pure.ts';

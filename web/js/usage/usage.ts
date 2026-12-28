@@ -1,9 +1,9 @@
 
 export type Reply<R extends keyof import('../../../tests/front/types/api.generated.js').Routes> = import('../../../tests/front/types/api.generated.js').Reply<R>;
 
-import { $, afterAction, api, clear, h } from '../core/core.js';
-import { createRereadGate } from '../core/change-pure.js';
-import { isAbortError } from '../core/core-pure.js';
+import { $, afterAction, api, clear, h } from '../core/core.ts';
+import { createRereadGate } from '../core/change-pure.ts';
+import { isAbortError } from '../core/core-pure.ts';
 import { current } from '../shell/state.js';
 import { t as tr } from '../i18n/i18n.js';
 import { renderUsageTop } from './usage-top.ts';
@@ -173,7 +173,7 @@ const rereadGate = createRereadGate({
   run: () => loadUsage(false),
 });
 
-afterAction('consommation', (scope: import('../core/change-pure.js').ChangeScope | null | undefined) => {
+afterAction('consommation', (scope: import('../core/change-pure.ts').ChangeScope | null | undefined) => {
   if (!isUsageViewActive()) return;
   void rereadGate.request(scope);
 });

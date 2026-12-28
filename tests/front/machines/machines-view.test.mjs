@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const V = await import(STATIC + 'js/machines/machines-view-pure.ts');
 const { underRoot } = await import(STATIC + 'js/machines/machines-pure.ts');
-const { formatDateTime } = await import(STATIC + 'js/core/formats-pure.js');
+const { formatDateTime } = await import(STATIC + 'js/core/formats-pure.ts');
 
 test('snapshotOf ignores the server clock, not the data', () => {
   const a = V.snapshotOf({ now: '2026-12-08T10:00:00Z', machines: [{ machine: 'box' }] }, { x: 1 });

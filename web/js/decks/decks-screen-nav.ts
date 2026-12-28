@@ -1,6 +1,6 @@
 
-import { clear, h } from '../core/core.js';
-import { openDialog } from '../core/dialog.js';
+import { clear, h } from '../core/core.ts';
+import { openDialog } from '../core/dialog.ts';
 import { leaveQuestion } from './decks-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 

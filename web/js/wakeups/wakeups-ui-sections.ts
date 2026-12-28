@@ -1,10 +1,10 @@
 
 import { tp } from '../i18n/i18n-pure.js';
-import { clear, h } from '../core/core.js';
+import { clear, h } from '../core/core.ts';
 import {
   today, notchOfDurationCode, notchOfTime, DURATION_NOTCHES, shiftTime, dueIn,
   timeOfNotch, DAYS, shortDays, upcomingDays, notchLabel, chosenDateLabel,
-  parisOf, cursorPercent,
+  instanceTimeOf, cursorPercent,
 } from './wakeups-pure.ts';
 
 export type PanelState = import('./wakeups-pure.ts').PanelState;
@@ -99,7 +99,7 @@ export function buildInTab({ getState, onChange, onPickTomorrow9 }: {getState: (
     class: 'chip rev-chip cyan', type: 'button', text: tp('rev.tomorrow_9'),
     onclick: () => {
       const state = getState();
-      const p = parisOf(new Date());
+      const p = instanceTimeOf(new Date());
       state.tab = 'date';
       state.day = upcomingDays(new Date())[1].date;
       state.time = '09:00';
@@ -230,7 +230,7 @@ export function buildDateTab({ getState, onChange, isOpenOtherDate, setOpenOther
     updateFilling(dateTimeSlider);
     txtDayDate.textContent = chosenDateLabel(state.day, now);
     txtTimeDate.textContent = state.time ?? '';
-    const pNow = parisOf(now);
+    const pNow = instanceTimeOf(now);
     dateMeta.textContent = ((state.day ?? '') <= pNow.date && (state.time ?? '') <= pNow.time)
       ? tp('rev.due_tomorrow', { heure: state.time ?? '' }) : '';
   };

@@ -1,6 +1,6 @@
 import { currentAppLanguage } from '../i18n/i18n-pure.js';
-import { ago, doSessionName, sessionState, textPresence } from '../core/core.js';
-import { blockedText } from '../core/core-pure.js';
+import { ago, doSessionName, sessionState, textPresence } from '../core/core.ts';
+import { blockedText } from '../core/core-pure.ts';
 import { measuresText } from '../participants/participants.ts';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.ts';
 import { endEffect, endText, openThreads } from '../sessions/session-actions.ts';

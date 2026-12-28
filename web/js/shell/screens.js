@@ -1,6 +1,6 @@
 
-import { $, api, clear, h } from '../core/core.js';
-import { POLL_DELAY_MS } from '../core/core-pure.js';
+import { $, api, clear, h } from '../core/core.ts';
+import { POLL_DELAY_MS } from '../core/core-pure.ts';
 import { isRecentReadingAnswer } from './screens-pure.js';
 import { current } from './state.js';
 import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from '../documents/all-documents-pure.ts';
@@ -9,7 +9,7 @@ import { refreshForYou } from '../for-you/for-you.js';
 import { loadThreads, refreshThreads } from '../threads/thread-list.js';
 import { loadMachineScreen } from '../machines/machines.ts';
 import { loadSubscriptions } from '../subscriptions/subscriptions.ts';
-import { measureRenderedView } from '../core/telemetry.js';
+import { measureRenderedView } from '../core/telemetry.ts';
 
 const POLL_DELAY = { delayMs: POLL_DELAY_MS };
 
@@ -210,7 +210,7 @@ function loadProjects(opts) {
   });
 }
 
-/** @typedef {import('../core/core-pure.js').ReadOptions} ReadOptions */
+/** @typedef {import('../core/core-pure.ts').ReadOptions} ReadOptions */
 
 /**
  * @type {Record<string, (ctx: {full: boolean, opts?: ReadOptions, ready?: unknown}) => unknown>}
@@ -222,10 +222,10 @@ export const SCREEN_LOADERS = {
   threads: ({ full, opts }) => (full ? loadThreads() : refreshThreads(opts)),
   admin: ({ opts }) => loadAdminMod().then((m) => m.loadAdminConsole(opts)),
   postes: ({ opts }) => loadMachineScreen(opts),
-  abonnements: ({ opts }) => loadSubscriptions(/** @type {import('../core/core-pure.js').ReadOptions | undefined} */ (opts)),
+  abonnements: ({ opts }) => loadSubscriptions(/** @type {import('../core/core-pure.ts').ReadOptions | undefined} */ (opts)),
   depots: ({ opts }) => loadProjects(opts),
   sessions: ({ full, opts }) => import('../sessions/sessions.ts').then((m) => m.loadSessions(full,
-    /** @type {import('../core/core-pure.js').ReadOptions|undefined} */ (opts))),
+    /** @type {import('../core/core-pure.ts').ReadOptions|undefined} */ (opts))),
   consommation: ({ full, opts }) => import('../usage/usage.ts').then((m) => m.loadUsage(full, opts)),
   personnes: ({ opts }) => import('../people/people.ts').then((m) => m.loadPeople(opts)),
   connexions: ({ opts }) => import('../admin/admin.ts').then((m) => m.loadLogins(opts)),

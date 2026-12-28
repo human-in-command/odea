@@ -1,6 +1,6 @@
 
-import { clear, h } from '../core/core.js';
-import { registerPoll } from '../core/poll.js';
+import { clear, h } from '../core/core.ts';
+import { registerPoll } from '../core/poll.ts';
 import { ACCEPT, readableSize, SIZE_MAX } from '../attachments/attachments-pure.js';
 import { cutLesMedia } from '../attachments/attachments-media.js';
 import { blockChoices, isHeader, fileable, proposable, readOnlyCause, readOnlyReason } from './decks-pure.ts';

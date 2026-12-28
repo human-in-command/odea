@@ -1,4 +1,4 @@
-import { $, clear, h } from '../core/core.js';
+import { $, clear, h } from '../core/core.ts';
 import { current } from '../shell/state.js';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.js';
 import { tp } from '../i18n/i18n-pure.js';

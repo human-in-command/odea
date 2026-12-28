@@ -1,11 +1,11 @@
 
-import { api, h } from '../core/core.js';
+import { api, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
-import { spacePills, nextProjectSpaces, contextLabels, projectSpaceLabel } from '../core/context-filter-pure.js';
-import { currentSpaces, refreshSpaces } from '../core/context-filter.js';
+import { spacePills, nextProjectSpaces, contextLabels, projectSpaceLabel } from '../core/context-filter-pure.ts';
+import { currentSpaces, refreshSpaces } from '../core/context-filter.ts';
 
 export type ProjectView = import('./repositories-pure.ts').ProjectView;
-export type ContextSpace = import('../core/context-filter-pure.js').ContextSpace;
+export type ContextSpace = import('../core/context-filter-pure.ts').ContextSpace;
 export type Mark = 'client_zdr' | 'no_supervised';
 export type TagsState = {
   overview: () => import('../../../tests/front/types/api.generated.js').Apiv3ProjectListResponse | null;

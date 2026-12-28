@@ -238,7 +238,7 @@ test('header widgets redraw on language changes', async (t) => {
     return { ok: false, status: 500, headers: { get: () => 'application/json' }, json: async () => ({ error: 'unexpected' }), text: async () => path };
   };
 
-  const { unregisterPoll } = await import(web('js/core/poll.js'));
+  const { unregisterPoll } = await import(web('js/core/poll.ts'));
   const { chooseLanguage } = await import(web('js/i18n/i18n.js'));
   const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.ts'));
   const { startActivity, readActivity } = await import(web('js/activity/activity.ts'));

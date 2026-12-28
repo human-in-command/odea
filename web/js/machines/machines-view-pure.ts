@@ -1,5 +1,5 @@
 import { foldCard, underRoot } from './machines-pure.ts';
-import { formatDateTime } from '../core/formats-pure.js';
+import { formatDateTime } from '../core/formats-pure.ts';
 import type { Apiv3MachineOverview, Apiv3MachineRepository } from '../../../tests/front/types/api.generated.js';
 import type { MachineChoiceBody } from '../../../tests/front/types/api.js';
 

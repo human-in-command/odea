@@ -1,5 +1,5 @@
 
-import { api, errorBox, h, navigate } from '../core/core.js';
+import { api, errorBox, h, navigate } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { browserSystem } from '../machines/machine-connect-pure.ts';
 import { connectInline, stopConnect } from '../machines/machine-connect.ts';

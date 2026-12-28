@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as N from '../../../web/js/core/core-pure.js';
+import * as N from '../../../web/js/core/core-pure.ts';
 
 test('Threads: poll only protects the thread list column', () => {
   assert.equal(N.pollZone('threads'), '.thread-side');

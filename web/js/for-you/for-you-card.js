@@ -1,6 +1,6 @@
 // @ts-check
 
-import { $, $$, api, sessionAddress, clear, clearTints, h, navigate, sessionStyle } from '../core/core.js';
+import { $, $$, api, sessionAddress, clear, clearTints, h, navigate, sessionStyle } from '../core/core.ts';
 import { refNodes, refPlainText, renderText } from '../messages/messages.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { t } from '../i18n/i18n.js';

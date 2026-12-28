@@ -3,7 +3,7 @@ export type Ctx = import('./repositories.ts').RepositoriesCtx;
 export type ProjectView = import('./repositories-pure.ts').ProjectView;
 
 
-import { api, h } from '../core/core.js';
+import { api, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import {
   activeMandate,

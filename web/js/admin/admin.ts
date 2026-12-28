@@ -1,6 +1,6 @@
 
 import { ago, all, api, byRepo, clear, errorBox, h, hasRepo, ident,
-  ageS, machineLabel, repoHead, span, tag, when } from '../core/core.js';
+  ageS, machineLabel, repoHead, span, tag, when } from '../core/core.ts';
 import { returnControl } from '../machines/machine-connect.ts';
 import { mergeCandidates, mergeSummary, reasonCounter, refusalLabel,
   withdrawalCause, withdrawalSummary } from '../machines/machines-pure.ts';
@@ -50,7 +50,7 @@ export type AdminEnrollment = {
 };
 export type Announcement = {text: string, jusqua: number};
 
-export async function readEnrollments(opts?: import('../core/core-pure.js').ReadOptions) {
+export async function readEnrollments(opts?: import('../core/core-pure.ts').ReadOptions) {
   const [pending, recent] = await Promise.all([all('/api/v3/admin/enrollments', opts),
     api('GET', '/api/v3/admin/enrollments?state=all&limit=15', undefined, opts)]);
   return { pending, recent };
@@ -165,7 +165,7 @@ export type MachineRecord = import('../../../tests/front/types/api.generated.js'
 // Cast Reply explicitly for parameterized/query paths and contract gaps.
 import type { Reply } from '../../../tests/front/types/api.generated.js';
 
-export async function readAdminMachines(opts?: import('../core/core-pure.js').ReadOptions): Promise<{actives: MachineRecord[], withRetired: MachineRecord[], unread: string[]}> {
+export async function readAdminMachines(opts?: import('../core/core-pure.ts').ReadOptions): Promise<{actives: MachineRecord[], withRetired: MachineRecord[], unread: string[]}> {
   const [actives, withRetired] = await Promise.all([pageMachines(false, opts), pageMachines(true, opts)]);
   // AdminMachine is the subset of served fields read here.
   return { actives: (((actives.items as unknown)) as MachineRecord[]),
@@ -173,7 +173,7 @@ export async function readAdminMachines(opts?: import('../core/core-pure.js').Re
     unread: unreadParts(actives.unread, withRetired.unread) };
 }
 
-async function pageMachines(retired: boolean, opts?: import('../core/core-pure.js').ReadOptions) {
+async function pageMachines(retired: boolean, opts?: import('../core/core-pure.ts').ReadOptions) {
   const items: AdminMachine[] = [];
   let unread: string[] = [];
   let cursor: string | null = null;

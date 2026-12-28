@@ -1,7 +1,7 @@
 // Dialog at z-index 95 (below viewer lightbox at 100); ignores keys while lightbox is open.
 
-import { h, sessionStyle } from '../core/core.js';
-import { openDialog } from '../core/dialog.js';
+import { h, sessionStyle } from '../core/core.ts';
+import { openDialog } from '../core/dialog.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { excerpt, passageOf } from '../composer/quote-pure.js';
 

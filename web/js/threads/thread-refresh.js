@@ -1,5 +1,5 @@
 
-import { $, ifText } from '../core/core.js';
+import { $, ifText } from '../core/core.ts';
 import { goalCardSig } from './goal-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { msgsById } from '../messages/messages.js';

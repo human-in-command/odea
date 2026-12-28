@@ -1,5 +1,5 @@
 import { tp } from '../i18n/i18n-pure.js';
-import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.js';
+import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.ts';
 import { localAccountStatus } from './subscription-models-pure.ts';
 import { canonicalAccountName, filterOrphanAccounts, isLocalAccount } from './account-quota-pure.ts';
 import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from './subscription-availability-pure.ts';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { TOOLS as SHEETS } from '../../../web/js/core/tools.js';
+import { TOOLS as SHEETS } from '../../../web/js/core/tools.ts';
 import { tokensByProviderFromTotals } from '../../../web/js/plans/plan-metering.ts';
 
 const START = Date.parse('2026-12-14T10:30:00Z');

@@ -1,20 +1,20 @@
 
-import { api, errorBox, h, HUMAN_TYPE } from '../core/core.js';
-import { anchorStep } from '../core/anchor-pure.js';
+import { api, errorBox, h, HUMAN_TYPE } from '../core/core.ts';
+import { anchorStep } from '../core/anchor-pure.ts';
 import { canMergeCarrierIntoText, continuationOf, groupHumanCarriers, isDeckCarrierBubble,
   isStandaloneCarrier, messageFiles, filesHeldBy } from '../attachments/attachments-pure.js';
-import { answeredQuestion, isDraftFilePill, mergeEvents, pageWithdrawals } from '../events/events-pure.js';
+import { answeredQuestion, isDraftFilePill, mergeEvents, pageWithdrawals } from '../events/events-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { EVERYTHING, slice, SLICE } from './mounting-pure.js';
 import { shouldRebuildMessage } from './message-diff-pure.js';
 import { chronological, topAfterAppend } from '../threads/one-to-one-thread-pure.js';
 
-/** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
-/** @typedef {import('../events/events-pure.js').ThreadGroup} ThreadGroup */
+/** @typedef {import('../events/events-shared-pure.ts').ThreadLine} ThreadLine */
+/** @typedef {import('../events/events-pure.ts').ThreadGroup} ThreadGroup */
 /** @typedef {import('./messages-card.js').CardMessage} CardMessage */
 /** @typedef {import('../../../tests/front/types/api.generated.js').MessagingMessagesPageResponse} MessagingMessagesPageResponse */
 /** @typedef {import('./mounting-pure.js').SliceOptions} SliceOptions */
-/** @typedef {import('../events/events-pure.js').DocState} DocState */
+/** @typedef {import('../events/events-pure.ts').DocState} DocState */
 
 /**
  * @typedef {{ qui?: string | null, raison?: string | null } | null | undefined} StreamWithdrawal

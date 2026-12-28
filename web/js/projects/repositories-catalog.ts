@@ -3,12 +3,12 @@ export type Ctx = import('./repositories.ts').RepositoriesCtx;
 export type ProjectView = import('./repositories-pure.ts').ProjectView;
 export type WhoHandlesMatch = import('./repositories-pure.ts').WhoHandlesMatch;
 export type ProjectRow = ProjectView & {_match?: WhoHandlesMatch};
-export type ContextSpace = import('../core/context-filter-pure.js').ContextSpace;
+export type ContextSpace = import('../core/context-filter-pure.ts').ContextSpace;
 
 
-import { $, api, clear, h } from '../core/core.js';
+import { $, api, clear, h } from '../core/core.ts';
 import { projectColorDot } from './repositories-color.ts';
-import { spaceDisplayLabel } from '../core/context-filter-pure.js';
+import { spaceDisplayLabel } from '../core/context-filter-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import {
   FILTERS,

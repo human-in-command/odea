@@ -1,7 +1,7 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { getInstanceTimeZone } from '../core/formats-pure.js';
-import { h } from '../core/core.js';
+import { getInstanceTimeZone } from '../core/formats-pure.ts';
+import { h } from '../core/core.ts';
 import { dateTime, dateOrTime, shareBanner, wakeupTip } from './wakeups-display-pure.ts';
 
 // Same SVG strokes as the Wake-ups card clock (thread.js) so icons stay consistent.

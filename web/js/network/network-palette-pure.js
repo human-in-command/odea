@@ -1,6 +1,6 @@
 // @ts-check
 
-import { SLOT_COLORS } from '../core/tints-pure.js';
+import { SLOT_COLORS } from '../core/tints-pure.ts';
 
 export const SCENE_FOLD = Object.freeze({
   fond: '#03050b', brume: '0.0011',

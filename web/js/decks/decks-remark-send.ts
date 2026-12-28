@@ -1,5 +1,5 @@
 
-import { api, clear, errorBox, h } from '../core/core.js';
+import { api, clear, errorBox, h } from '../core/core.ts';
 import { archivedDocumentMessage } from '../documents/documents-pure.ts';
 import { remarkPath, remarkBody, remarkList, replaceBlock, mergeBlockRemark, segmentsText } from './decks-pure.ts';
 import { roundAfterRemark } from './decks-round-pure.ts';

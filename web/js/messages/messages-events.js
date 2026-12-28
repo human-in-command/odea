@@ -1,22 +1,22 @@
 
-import { $$, api, clear, doSessionName, errorBox, h, timeDateWhen, when } from '../core/core.js';
+import { $$, api, clear, doSessionName, errorBox, h, timeDateWhen, when } from '../core/core.ts';
 import { thumbnail } from '../attachments/attachments.js';
 import { isDeckLine } from '../decks/decks-pure.ts';
 import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadDocSignature,
   threadLineDocumentStatus, threadLineSign } from '../documents/documents-pure.ts';
 import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
-  isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from '../events/events-pure.js';
-import { payload } from '../events/events-shared-pure.js';
+  isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from '../events/events-pure.ts';
+import { payload } from '../events/events-shared-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { messageRenderSig } from './message-diff-pure.js';
 import { getCurrentUser } from '../shell/state.js';
 
-/** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
+/** @typedef {import('../events/events-shared-pure.ts').ThreadLine} ThreadLine */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiHandoffNoteResponse} UiHandoffNoteResponse */
-/** @typedef {import('../events/events-shared-pure.js').EventRendering} EventRendering */
-/** @typedef {import('../events/events-pure.js').ThreadGroup} ThreadGroup */
-/** @typedef {import('../events/events-pure.js').DocState} DocState */
-/** @typedef {import('../events/events-pure.js').EventLevel} EventLevel */
+/** @typedef {import('../events/events-shared-pure.ts').EventRendering} EventRendering */
+/** @typedef {import('../events/events-pure.ts').ThreadGroup} ThreadGroup */
+/** @typedef {import('../events/events-pure.ts').DocState} DocState */
+/** @typedef {import('../events/events-pure.ts').EventLevel} EventLevel */
 /** @typedef {ReturnType<typeof indexThreadDocuments>} ThreadDocsIndex */
 
 /**

@@ -1,5 +1,5 @@
 
-import { clear, sendFile, h } from '../core/core.js';
+import { clear, sendFile, h } from '../core/core.ts';
 import { wireRepo, icon } from '../attachments/attachments.js';
 import { fileKind, pasteName, readableSize } from '../attachments/attachments-pure.js';
 import { tp } from '../i18n/i18n-pure.js';

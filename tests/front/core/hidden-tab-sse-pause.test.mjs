@@ -6,7 +6,7 @@ import {
   createRereadGate,
   REREAD_MIN_GAP_MS,
   shouldDeferStreamChange,
-} from '../../../web/js/core/change-pure.js';
+} from '../../../web/js/core/change-pure.ts';
 
 const streamScope = { threads: true, pourtoi: true, sessions: true, network: true, thread: null, stream: true };
 const userScope = { threads: true, pourtoi: true, sessions: true, network: true, thread: null };

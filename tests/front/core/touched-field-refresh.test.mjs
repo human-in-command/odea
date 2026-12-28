@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const N = await import(fileURLToPath(
-  new URL('../../../web/js/core/core-pure.js', import.meta.url)));
+  new URL('../../../web/js/core/core-pure.ts', import.meta.url)));
 
 test('a text field typed by the user counts as touched', () => {
   assert.equal(N.touchedField({ type: 'text', value: 'bonjour', defaultValue: '' }), true);

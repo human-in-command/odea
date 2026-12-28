@@ -1,6 +1,6 @@
 // @ts-check
 
-import { $, api, clearTints, h } from '../core/core.js';
+import { $, api, clearTints, h } from '../core/core.ts';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { rememberRefs } from '../messages/messages.js';
 import { deckEntries } from './for-you-deck-pure.js';
@@ -42,7 +42,7 @@ const view = {
   reading: false, again: false, epoch: 0, leaving: false, stale: false, navDir: /** @type {-1 | 0 | 1} */ (0),
   leaveTimer: /** @type {ReturnType<typeof setTimeout> | null} */ (null),
   peeksSig: '', historySig: '', endSig: '', waitingSig: '',
-  failed: /** @type {Parameters<typeof import('../core/core.js').errorBox>[0] | null} */ (null),
+  failed: /** @type {Parameters<typeof import('../core/core.ts').errorBox>[0] | null} */ (null),
 };
 
 const viewportWidth = () => document.documentElement?.clientWidth || window.innerWidth || 1280;

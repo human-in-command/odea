@@ -1,5 +1,5 @@
 
-import { api, clear, errorBox, h } from '../core/core.js';
+import { api, clear, errorBox, h } from '../core/core.ts';
 import { MESSAGE_MAX, messageLimitErrorText, messageTooLong } from '../composer/message-length-pure.js';
 import { rememberRefs } from '../messages/messages.js';
 import { markRead } from '../threads/thread-cards.js';

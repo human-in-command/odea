@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 const dossier = '../../../web/js/';
 let A; let C;
 try {
-  A = await import(fileURLToPath(new URL(dossier + 'core/anchor-pure.js', import.meta.url)));
-  C = await import(fileURLToPath(new URL(dossier + 'core/paths-pure.js', import.meta.url)));
+  A = await import(fileURLToPath(new URL(dossier + 'core/anchor-pure.ts', import.meta.url)));
+  C = await import(fileURLToPath(new URL(dossier + 'core/paths-pure.ts', import.meta.url)));
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

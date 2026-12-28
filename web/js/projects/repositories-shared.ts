@@ -1,5 +1,5 @@
 export type ProjectView = import('./repositories-pure.ts').ProjectView;
-import { h, when } from '../core/core.js';
+import { h, when } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { activeMandate } from './repositories-pure.ts';
 

@@ -1,4 +1,4 @@
-import { recordNetworkTelemetry } from '../core/telemetry.js';
+import { recordNetworkTelemetry } from '../core/telemetry.ts';
 import { createNetworkOpenTracker } from './network-open-telemetry-pure.js';
 
 /** @typedef {import('./network-open-telemetry-pure.js').NetworkOpenStep} NetworkOpenStep */

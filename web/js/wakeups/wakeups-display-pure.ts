@@ -19,7 +19,7 @@ export type ShareBanner = {
   others: number;
 };
 
-import { parisOf } from './wakeups-pure.ts';
+import { instanceTimeOf } from './wakeups-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 
 // Infinity sorts missing/unreadable dates after all valid deadlines.
@@ -48,8 +48,8 @@ export function shareBanner(wakeups: WakeupRow[]|null|undefined): ShareBanner|nu
 export function dateOrTime(nextTime: string|null|undefined, now?: Date|null|undefined): string {
   const t = momentOf(nextTime);
   if (t === Infinity) return '';
-  const d = parisOf(new Date(t));
-  const todayKey = parisOf(now || new Date()).date;
+  const d = instanceTimeOf(new Date(t));
+  const todayKey = instanceTimeOf(now || new Date()).date;
   if (d.date === todayKey) return d.time;
   const jm = `${d.date.slice(8, 10)}/${d.date.slice(5, 7)}`;
   return d.date.slice(0, 4) === todayKey.slice(0, 4) ? jm : `${jm}/${d.date.slice(0, 4)}`;
@@ -58,8 +58,8 @@ export function dateOrTime(nextTime: string|null|undefined, now?: Date|null|unde
 export function dateTime(nextTime: string|null|undefined, now?: Date|null|undefined): string {
   const t = momentOf(nextTime);
   if (t === Infinity) return '';
-  const d = parisOf(new Date(t));
-  const todayKey = parisOf(now || new Date()).date;
+  const d = instanceTimeOf(new Date(t));
+  const todayKey = instanceTimeOf(now || new Date()).date;
   const jm = `${d.date.slice(8, 10)}/${d.date.slice(5, 7)}`;
   const day = d.date.slice(0, 4) === todayKey.slice(0, 4) ? jm : `${jm}/${d.date.slice(0, 4)}`;
   return `${day} ${d.time}`;

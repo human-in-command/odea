@@ -1,5 +1,5 @@
 
-import { h, navigate } from '../core/core.js';
+import { h, navigate } from '../core/core.ts';
 import { current } from '../shell/state.js';
 import { ALERT_THRESHOLD } from '../sessions/sessions-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';

@@ -1,6 +1,6 @@
 
 import { tp } from '../i18n/i18n-pure.js';
-import { h } from '../core/core.js';
+import { h } from '../core/core.ts';
 import { loc, toneColor, STROKE_WIDTHS, TONES } from './sketch-pure.js';
 
 export const TOOLS = [

@@ -1,6 +1,6 @@
 // @ts-check
 
-import { freeColor, nearGold, slotBase } from '../core/tints-pure.js';
+import { freeColor, nearGold, slotBase } from '../core/tints-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 import { deckExcerpt } from './for-you-deck-pure.js';
 import { questionTitle, readableExcerpt, splitOption } from './for-you-pure.js';

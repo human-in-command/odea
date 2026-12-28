@@ -6,10 +6,10 @@ import {
   range as filed, archiveQuestion, fileable, regroupCopiedVersions, actionRequests,
   unfiltered, pruneDocumentFilters, lineSignature, batchPath,
 } from './all-documents-pure.ts';
-import { missedTick } from '../core/core-pure.js';
+import { missedTick } from '../core/core-pure.ts';
 import { resetUnread, unreadLineFor } from './all-documents-unread.ts';
 import { buildDocumentCard, cardIcon } from './document-card.ts';
-import { choiceChips, createFilterBar } from '../core/filter-bar.js';
+import { choiceChips, createFilterBar } from '../core/filter-bar.ts';
 import { t } from '../i18n/i18n.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { el, fill, readMemory, writeMemory } from './all-documents-view.ts';

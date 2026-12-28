@@ -1,8 +1,8 @@
 
-import { api } from '../core/core.js';
-import { currentContextFilter } from '../core/context-filter.js';
-import { contextMode } from '../core/context-filter-pure.js';
-import { TOOLS } from '../core/tools.js';
+import { api } from '../core/core.ts';
+import { currentContextFilter } from '../core/context-filter.ts';
+import { contextMode } from '../core/context-filter-pure.ts';
+import { TOOLS } from '../core/tools.ts';
 import { blockOf, callsOf, lastCall, pastRead } from './network-city-past-pure.js';
 import { cacheLifetimeMinutes } from './network-signs-pure.js';
 import { cacheWarmth } from './network-city-rise-pure.js';

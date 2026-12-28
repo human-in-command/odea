@@ -1,11 +1,11 @@
 
-import { $, api, clear, errorBox, h, tag, when } from '../core/core.js';
+import { $, api, clear, errorBox, h, tag, when } from '../core/core.ts';
 import { stamp } from '../shell/state.js';
 import { codeChangeState, loginLine } from './logins-pure.ts';
 import { credentialJson, factorLine, browserMessage, creationOptions } from './passkeys-pure.ts';
-import { missedTick } from '../core/core-pure.js';
+import { missedTick } from '../core/core-pure.ts';
 
-export type ReadOptions = import('../core/core-pure.js').ReadOptions;
+export type ReadOptions = import('../core/core-pure.ts').ReadOptions;
 export type RequestError = {status?: number};
 import type { Reply } from '../../../tests/front/types/api.generated.js';
 import { tn, tp } from '../i18n/i18n-pure.js';

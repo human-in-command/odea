@@ -1,6 +1,6 @@
 
-import { clear, h } from '../core/core.js';
-import { bindDialog } from '../core/dialog.js';
+import { clear, h } from '../core/core.ts';
+import { bindDialog } from '../core/dialog.ts';
 import { renderText, renderMermaid } from '../messages/messages.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import {

@@ -1,10 +1,10 @@
 import type { Reply } from '../../../tests/front/types/api.generated.js';
-import type { ReadOptions } from '../core/core-pure.js';
+import type { ReadOptions } from '../core/core-pure.ts';
 import type { SessionLine } from './session-row-pure.ts';
 
-import { $, api, clear, h, doSessionName, all } from '../core/core.js';
-import { formatApiError } from '../core/core-pure.js';
-import { unfilteredPath } from '../core/context-filter-pure.js';
+import { $, api, clear, h, doSessionName, all } from '../core/core.ts';
+import { formatApiError } from '../core/core-pure.ts';
+import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { toTerminate, endEffect, endText } from './session-actions-pure.ts';
 

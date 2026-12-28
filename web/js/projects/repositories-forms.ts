@@ -5,9 +5,9 @@ export type SheetVersion = import('../../../tests/front/types/api.generated.js')
 export type Preflight = {ok: boolean, issues?: import('../../../tests/front/types/api.generated.js').Apiv3PreflightIssue[] | null};
 
 
-import { api, clear, h } from '../core/core.js';
+import { api, clear, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.js';
-import { spacePills, nextProjectSpaces, contextLabels } from '../core/context-filter-pure.js';
+import { spacePills, nextProjectSpaces, contextLabels } from '../core/context-filter-pure.ts';
 import {
   formatPreflightIssue,
   formatReferenceLines,

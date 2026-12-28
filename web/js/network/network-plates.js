@@ -1,5 +1,5 @@
 
-import { $ } from '../core/core.js';
+import { $ } from '../core/core.ts';
 import { drawEngraving, drawFramePlate, drawGlass, drawSlice } from './network-style.js';
 import { graph } from './network-graph.js';
 import { paletteScene } from './network-palette.js';
