@@ -20,6 +20,12 @@ func TestHiddenNewerModelsMigration000079(t *testing.T) {
 		t.Fatalf("migrate pre-000079: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `
+		INSERT INTO users (id, login, display_name, email)
+		VALUES (7, 'model-chooser', 'Model Chooser', 'model-chooser@example.test')
+	`); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
 		INSERT INTO user_level_model_choices (owner_user_id, tool, provider, level_rank, model_id)
 		VALUES (7, 'claude-code', 'anthropic', 40, 'claude-opus-5-6')
 	`); err != nil {
