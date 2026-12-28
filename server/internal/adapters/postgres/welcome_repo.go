@@ -29,8 +29,8 @@ func (r *SessionRepo) GetWelcomeSessionExtras(ctx context.Context, sessionID int
 		       s.repository_id,
 		       s.inbox_msg_cursor,
 		       s.inbox_bc_cursor,
-		       s.deliverer,
-		       s.deliverer_at,
+		       sd.deliverer,
+		       sd.renewed_at,
 		       m.system,
 		       EXISTS (
 		           SELECT 1 FROM availabilities av
@@ -40,6 +40,7 @@ func (r *SessionRepo) GetWelcomeSessionExtras(ctx context.Context, sessionID int
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions prev ON prev.id = s.relaunch_of
+		LEFT JOIN session_deliverers sd ON sd.session_id = s.id
 		WHERE s.id = $1
 	`, sessionID).Scan(
 		&out.RelaunchOf,

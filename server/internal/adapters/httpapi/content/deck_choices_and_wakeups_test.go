@@ -510,6 +510,9 @@ func TestOpusAuditO2Integration(t *testing.T) {
 		if _, err := pool.Exec(ctx, `UPDATE sessions SET deliverer = 'connector' WHERE ended_at IS NULL`); err != nil {
 			t.Fatalf("mark connector deliverer: %v", err)
 		}
+		if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+			t.Fatalf("consolidate retired columns: %v", err)
+		}
 		bus.Reset()
 		secResp, secBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/secrets", threadID), map[string]any{
 			"secret": "top-secret-token",

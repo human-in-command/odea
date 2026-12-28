@@ -382,7 +382,7 @@ func (r *ContentRepo) ListActiveParticipantSessionIDs(ctx context.Context, threa
 		  AND s.ended_at IS NULL
 		  AND (tp.session_id IS NULL OR tp.session_id = s.id)
 		  AND a.agent_type <> 'human'
-		  AND COALESCE(sd.deliverer, s.deliverer) IN ('connector', 'connecteur')
+		  AND sd.deliverer IN ('connector', 'connecteur')
 		  AND (
 		      (t.scope = 'personal' AND (t.owner_user_id IS NULL OR t.owner_user_id = COALESCE(a.user_id, m.owner_user_id)))
 		      OR (t.scope = 'team' AND t.team_id IS NOT NULL AND (

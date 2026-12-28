@@ -301,6 +301,9 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		t.Fatalf("insert private session: %v", err)
 	}
 
+	if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+		t.Fatalf("consolidate retired columns: %v", err)
+	}
 	// Create shared team thread and private thread
 	sharedThResp, sharedThBody, sharedThRaw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject": "Shared Team Collaboration",

@@ -19,28 +19,21 @@ func (r *ContentRepo) CreateDocument(ctx context.Context, doc domain.Document, p
 	if audience == "" {
 		audience = "human"
 	}
-	var pinnedAt *time.Time
-	var pinnedBy *string
-	if pinned {
-		t := now
-		pinnedAt = &t
-		if actorLabel != "" {
-			lbl := actorLabel
-			pinnedBy = &lbl
-		}
-	}
-
 	var deckID int64
 	err := q.QueryRow(ctx, `
 		INSERT INTO decks (
 			thread_id, title, owner_agent, created_session, created_at,
-			nature, audience, pinned_at, pinned_by,
-			state, round, ready_at, ready_by, ready_session
-		) VALUES ($1, $2, $3, $4, $5, 'read', $6, $7, $8, 'ready', 1, $5, $3, $4)
+			nature, audience, state, round, ready_at, ready_by, ready_session
+		) VALUES ($1, $2, $3, $4, $5, 'read', $6, 'ready', 1, $5, $3, $4)
 		RETURNING id
-	`, doc.ThreadID, doc.Title, doc.CreatedBy, doc.CreatedSession, now, audience, pinnedAt, pinnedBy).Scan(&deckID)
+	`, doc.ThreadID, doc.Title, doc.CreatedBy, doc.CreatedSession, now, audience).Scan(&deckID)
 	if err != nil {
 		return domain.Document{}, fmt.Errorf("create backing deck for document: %w", err)
+	}
+	if pinned {
+		if err := r.pinNewDeck(ctx, deckID, doc.ThreadID, actorLabel, now); err != nil {
+			return domain.Document{}, err
+		}
 	}
 
 	var blockID int64
@@ -94,8 +87,8 @@ func (r *ContentRepo) GetDocument(ctx context.Context, threadID, docID int64) (d
 			COALESCE((SELECT b.content FROM blocks b WHERE b.deck_id = d.deck_id ORDER BY b.position ASC LIMIT 1), d.content),
 			d.created_by, d.created_session, d.created_at, dt.attached_at, d.archived_at, d.archived_by,
 			dk.audience,
-			COALESCE(dt.pinned_at, CASE WHEN dt.is_origin OR dt.thread_id IS NULL THEN dk.pinned_at END),
-			COALESCE(dt.pinned_by, CASE WHEN dt.is_origin OR dt.thread_id IS NULL THEN dk.pinned_by END),
+			dt.pinned_at,
+			dt.pinned_by,
 			COALESCE((SELECT b.version FROM blocks b WHERE b.deck_id = d.deck_id ORDER BY b.position ASC LIMIT 1), 1),
 			a.name, m.name, a.agent_type, a.repo,
 			s.code, s.role
@@ -180,8 +173,8 @@ func (r *ContentRepo) listDocuments(ctx context.Context, threadID int64, include
 			`+contentExpr+`,
 			d.created_by, d.created_session, d.created_at, dt.attached_at, d.archived_at, d.archived_by,
 			dk.audience,
-			COALESCE(dt.pinned_at, CASE WHEN dt.is_origin OR dt.thread_id IS NULL THEN dk.pinned_at END),
-			COALESCE(dt.pinned_by, CASE WHEN dt.is_origin OR dt.thread_id IS NULL THEN dk.pinned_by END),
+			dt.pinned_at,
+			dt.pinned_by,
 			`+versionExpr+`,
 			a.name, m.name, a.agent_type, a.repo,
 			s.code, s.role
@@ -292,24 +285,19 @@ func (r *ContentRepo) UpdateDocumentVersion(
 // syncBackingDeckOnDocumentUpdate mirrors a document edit onto its backing deck
 // (title, pin state) when the document is deck-backed.
 func syncBackingDeckOnDocumentUpdate(ctx context.Context, q Querier, deckID, threadID int64, title string, pinned *bool, actorLabel string, now time.Time) error {
-	var err error
-	if pinned != nil {
-		if *pinned {
-			_, err = q.Exec(ctx, `UPDATE deck_threads SET pinned_at = $1, pinned_by = $2 WHERE deck_id = $3 AND thread_id = $4`, now, actorLabel, deckID, threadID)
-			if err == nil {
-				_, err = q.Exec(ctx, `UPDATE decks SET title = $1, pinned_at = CASE WHEN thread_id = $4 THEN $2 ELSE pinned_at END, pinned_by = CASE WHEN thread_id = $4 THEN $3 ELSE pinned_by END WHERE id = $5`, title, now, actorLabel, threadID, deckID)
-			}
-		} else {
-			_, err = q.Exec(ctx, `UPDATE deck_threads SET pinned_at = NULL, pinned_by = NULL WHERE deck_id = $1 AND thread_id = $2`, deckID, threadID)
-			if err == nil {
-				_, err = q.Exec(ctx, `UPDATE decks SET title = $1, pinned_at = CASE WHEN thread_id = $2 THEN NULL ELSE pinned_at END, pinned_by = CASE WHEN thread_id = $2 THEN NULL ELSE pinned_by END WHERE id = $3`, title, threadID, deckID)
-			}
-		}
-	} else {
-		_, err = q.Exec(ctx, `UPDATE decks SET title = $1 WHERE id = $2`, title, deckID)
-	}
-	if err != nil {
+	if _, err := q.Exec(ctx, `UPDATE decks SET title = $1 WHERE id = $2`, title, deckID); err != nil {
 		return fmt.Errorf("update backing deck %d: %w", deckID, err)
+	}
+	if pinned == nil {
+		return nil
+	}
+	var pinnedAt *time.Time
+	var pinnedBy *string
+	if *pinned {
+		pinnedAt, pinnedBy = &now, &actorLabel
+	}
+	if _, err := q.Exec(ctx, `UPDATE deck_threads SET pinned_at = $1, pinned_by = $2 WHERE deck_id = $3 AND thread_id = $4`, pinnedAt, pinnedBy, deckID, threadID); err != nil {
+		return fmt.Errorf("pin backing deck %d in thread %d: %w", deckID, threadID, err)
 	}
 	return nil
 }
@@ -358,16 +346,18 @@ func (r *ContentRepo) SetDocumentArchived(ctx context.Context, threadID, docID i
 
 // --- Attachments ---
 
+const uploadMessageSQL = `(SELECT mf.message_id FROM message_files mf WHERE mf.attachment_id = att.id AND mf.upload)`
+
 func (r *ContentRepo) CreateAttachment(ctx context.Context, att domain.Attachment, now time.Time) (domain.Attachment, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var id int64
 	err := q.QueryRow(ctx, `
 		INSERT INTO attachments (
-			thread_id, message_id, name, content_type, size_bytes, sha256, object_key,
+			thread_id, name, content_type, size_bytes, sha256, object_key,
 			content_key_id, created_by, created_session, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		RETURNING id
-	`, att.ThreadID, att.MessageID, att.Name, att.ContentType, att.SizeBytes, att.SHA256, att.ObjectKey,
+	`, att.ThreadID, att.Name, att.ContentType, att.SizeBytes, att.SHA256, att.ObjectKey,
 		att.ContentKeyID, att.CreatedBy, att.CreatedSession, now,
 	).Scan(&id)
 	if err != nil {
@@ -378,9 +368,8 @@ func (r *ContentRepo) CreateAttachment(ctx context.Context, att domain.Attachmen
 			return domain.Attachment{}, fmt.Errorf("mark carrier message %d: %w", *att.MessageID, err)
 		}
 		if _, err := q.Exec(ctx, `
-			INSERT INTO message_files (message_id, attachment_id, position)
-			VALUES ($1, $2, 1)
-			ON CONFLICT DO NOTHING
+			INSERT INTO message_files (message_id, attachment_id, position, upload)
+			SELECT $1::bigint, $2::bigint, 1 + COALESCE(max(position), 0), TRUE FROM message_files WHERE message_id = $1::bigint
 		`, *att.MessageID, id); err != nil {
 			return domain.Attachment{}, fmt.Errorf("link carrier message file (%d, %d): %w", *att.MessageID, id, err)
 		}
@@ -398,7 +387,7 @@ func (r *ContentRepo) GetAttachment(ctx context.Context, threadID, attID int64) 
 	)
 	err := q.QueryRow(ctx, `
 		SELECT
-			att.id, att.thread_id, att.message_id, att.name, att.content_type,
+			att.id, att.thread_id, `+uploadMessageSQL+`, att.name, att.content_type,
 			att.size_bytes, att.sha256, att.object_key, att.content_key_id,
 			att.created_by, att.created_session, att.created_at, att.archived_at, att.archived_by,
 			a.name, m.name, a.agent_type, a.repo,
@@ -452,7 +441,7 @@ func (r *ContentRepo) ListAttachments(ctx context.Context, threadID int64, inclu
 	}
 	rows, err := q.Query(ctx, `
 		SELECT
-			att.id, att.thread_id, att.message_id, att.name, att.content_type,
+			att.id, att.thread_id, `+uploadMessageSQL+`, att.name, att.content_type,
 			att.size_bytes, att.sha256, att.object_key, att.content_key_id,
 			att.created_by, att.created_session, att.created_at, att.archived_at, att.archived_by,
 			a.name, m.name, a.agent_type, a.repo,

@@ -315,6 +315,9 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 		t.Fatalf("seed sess2: %v", err)
 	}
 
+	if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+		t.Fatalf("consolidate retired columns: %v", err)
+	}
 	// Populate rich metrics, tokens, activity, and presence on sess1Shared.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO session_metrics (

@@ -26,7 +26,7 @@ func legacyUIOverviewSessionsSQL() string {
 			       a.name,
 			       ` + postgres.ExportUISessionRepoSQLExpr("'aucun'") + `, a.agent_type, s.started_at, s.ended_at, s.last_seen_at,
 			       s.wake_mode, s.model, s.reasoning, s.delivery_blocked,
-			       COALESCE(sd.deliverer, s.deliverer), s.deliverer_at, COALESCE(sd.heartbeat_at, s.deliverer_at),
+			       sd.deliverer, sd.renewed_at, sd.heartbeat_at,
 			       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,
 			       s.relaunch_of, m.name, s.tool_account_id, COALESCE(ta.provider, ''), COALESCE(ta.label, ''),
 			       FALSE, NULL::timestamptz, NULL::text, NULL::text, ''
@@ -40,7 +40,7 @@ func legacyUIOverviewSessionsSQL() string {
 			WHERE (
 			    (s.ended_at IS NULL AND (
 			        s.last_seen_at >= $3
-			        OR COALESCE(sd.heartbeat_at, s.deliverer_at) >= $3
+			        OR sd.heartbeat_at >= $3
 			        OR EXISTS (
 			            SELECT 1 FROM messages msg
 			            WHERE msg.author_session = s.id
@@ -247,7 +247,7 @@ func TestUIOverviewSessionsBundleParityAndQueryCount(t *testing.T) {
 	exec(`INSERT INTO tool_account_choices (tool_account_id, kind, state, switches_sessions, decided_at, decided_by) VALUES ($1, 'suspended', 'confirmed', TRUE, $2, 'bundle-test')`, taID, now)
 	instID := one(`INSERT INTO installations (machine_id, tool, tool_account_id, capabilities) VALUES ($1, 'claude-code', $2, '{"models":[{"id":"claude-opus-4-6","context_window":200000}]}'::jsonb) RETURNING id`, myMach, taID)
 	exec(`INSERT INTO tool_connections (machine_id, tool, state, reason, since, updated_at) VALUES ($1, 'claude-code', 'disconnected', 'auth', $2, $2)`, myMach, now)
-	exec(`INSERT INTO user_level_overrides (owner_user_id, tool, provider, model_id, rank, updated_at) VALUES ($1, 'claude-code', 'anthropic', 'claude-opus-4-6', 40, $2)`, me, now)
+	exec(`INSERT INTO user_level_overrides (owner_user_id, tool, provider, model_id, rank, updated_at) VALUES ($1, 'claude-code', 'anthropic', 'claude-retired-model', 0, $2)`, me, now)
 	exec(`INSERT INTO user_level_model_choices (owner_user_id, tool, provider, level_rank, model_id, updated_at) VALUES ($1, 'claude-code', 'anthropic', 40, 'claude-opus-4-6', $2)`, me, now)
 
 	old := now.Add(-6 * time.Hour)

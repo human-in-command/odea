@@ -194,9 +194,9 @@ func insertEraseDeckSystemMessage(ctx context.Context, q Querier, th domain.Thre
 func (r *UIRepo) LoadAttachmentForErase(ctx context.Context, threadID, attachmentID int64) (uiports.EraseAttachmentRow, error) {
 	var row uiports.EraseAttachmentRow
 	err := r.q(ctx).QueryRow(ctx, `
-		SELECT name, content_key_id, object_key, message_id, COALESCE(sha256, '')
-		FROM attachments
-		WHERE id = $1 AND thread_id = $2
+		SELECT att.name, att.content_key_id, att.object_key, `+uploadMessageSQL+`, COALESCE(att.sha256, '')
+		FROM attachments att
+		WHERE att.id = $1 AND att.thread_id = $2
 	`, attachmentID, threadID).Scan(&row.Name, &row.ContentKeyID, &row.ObjectKey, &row.MessageID, &row.SHA256Hex)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

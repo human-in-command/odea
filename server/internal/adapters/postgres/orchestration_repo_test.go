@@ -425,16 +425,17 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	}
 
 	// 10. Batched ListUserLevelOverridesByOwners via port and service.
-	if err := orchRepo.UpsertUserLevelOverrides(ctx, humanActor.UserID, []domain.UserLevelOverride{
-		{OwnerUserID: humanActor.UserID, Tool: "claude-code", ModelID: "claude-opus-5-5", Rank: domain.ExpertRank},
-	}, nil, now); err != nil {
-		t.Fatalf("UpsertUserLevelOverrides: %v", err)
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO user_level_overrides (owner_user_id, tool, model_id, rank, updated_at)
+		VALUES ($1, 'claude-code', 'claude-opus-5-5', 0, $2)
+	`, humanActor.UserID, now); err != nil {
+		t.Fatalf("seed override: %v", err)
 	}
 	byOwner, err := orchSvc.ListUserLevelOverridesByOwners(ctx, []int64{humanActor.UserID, humanActor.UserID, 999999999, 0})
 	if err != nil {
 		t.Fatalf("ListUserLevelOverridesByOwners: %v", err)
 	}
-	if len(byOwner[humanActor.UserID]) != 1 || byOwner[humanActor.UserID][0].Rank != domain.ExpertRank {
+	if len(byOwner[humanActor.UserID]) != 1 || byOwner[humanActor.UserID][0].Rank != 0 {
 		t.Fatalf("unexpected overrides for owner %d: %+v", humanActor.UserID, byOwner[humanActor.UserID])
 	}
 	if len(byOwner[999999999]) != 0 {

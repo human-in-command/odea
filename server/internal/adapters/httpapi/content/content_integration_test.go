@@ -1346,6 +1346,9 @@ func TestContentAndAccessIntegration(t *testing.T) {
 		if _, err := pool.Exec(ctx, `UPDATE sessions SET deliverer = 'connector' WHERE id IN ($1, $2)`, aliceSessID, bobSessID); err != nil {
 			t.Fatalf("mark connector deliverer: %v", err)
 		}
+		if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+			t.Fatalf("consolidate retired columns: %v", err)
+		}
 		_, bobOtherHdr := declareSession("codex", "bob", "unrelated-worker")
 		respAutoSec, autoSecJSON, rawAutoSec := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/secrets", threadAID), map[string]any{
 			"secret":      "session-isolated-secret",

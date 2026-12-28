@@ -336,8 +336,7 @@ func (r *WorkerRepo) ArchiveUnattachedAttachments(ctx context.Context, olderThan
 	tag, err := q.Exec(ctx, `
 		UPDATE attachments att
 		SET archived_at = $1, archived_by = 'sweeper'
-		WHERE att.message_id IS NULL
-		  AND att.archived_at IS NULL
+		WHERE att.archived_at IS NULL
 		  AND att.created_at <= $2
 		  AND NOT EXISTS (SELECT 1 FROM message_files mf WHERE mf.attachment_id = att.id)
 		  AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.attachment_id = att.id)

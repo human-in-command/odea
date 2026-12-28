@@ -23,11 +23,12 @@ func (r *UIRepo) GetUIDocument(ctx context.Context, docID, viewerUserID int64) (
 		       COALESCE(a.name || '@' || m.name, ''), a.name, m.name, a.agent_type,
 		       COALESCE(a.user_id, m.owner_user_id, 0),
 		       d.created_at, d.archived_at, d.archived_by,
-		       dk.audience, dk.pinned_at, dk.pinned_by,
+		       dk.audience, dt.pinned_at, dt.pinned_by,
 		       COALESCE((SELECT b.version FROM blocks b WHERE b.deck_id = d.deck_id ORDER BY b.position ASC LIMIT 1), 1)
 		FROM documents d
 		JOIN threads t ON t.id = d.thread_id
 		LEFT JOIN decks dk ON dk.id = d.deck_id
+		LEFT JOIN deck_threads dt ON dt.deck_id = d.deck_id AND dt.thread_id = d.thread_id
 		JOIN agents a ON a.id = d.created_by
 		JOIN machines m ON m.id = a.machine_id
 		WHERE d.id = $1

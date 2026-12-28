@@ -17,12 +17,13 @@ func (r *OrchestrationRepo) ClaimSessionDelivery(ctx context.Context, sessionID,
 	q := QuerierFromContext(ctx, r.pool)
 	var out domain.SessionDeliverer
 	err := q.QueryRow(ctx, `
-		INSERT INTO session_deliverers (session_id, machine_id, deliverer, claimed_at, heartbeat_at)
-		VALUES ($1, $2, $3, $4, $4)
+		INSERT INTO session_deliverers (session_id, machine_id, deliverer, claimed_at, heartbeat_at, renewed_at)
+		VALUES ($1, $2, $3, $4, $4, $4)
 		ON CONFLICT (session_id) DO UPDATE
 		SET machine_id = EXCLUDED.machine_id,
 		    deliverer = EXCLUDED.deliverer,
-		    heartbeat_at = EXCLUDED.heartbeat_at
+		    heartbeat_at = EXCLUDED.heartbeat_at,
+		    renewed_at = EXCLUDED.renewed_at
 		RETURNING session_id, machine_id, deliverer, claimed_at, heartbeat_at
 	`, sessionID, machineID, deliverer, now).Scan(
 		&out.SessionID, &out.MachineID, &out.Deliverer, &out.ClaimedAt, &out.HeartbeatAt,
@@ -32,11 +33,11 @@ func (r *OrchestrationRepo) ClaimSessionDelivery(ctx context.Context, sessionID,
 	}
 	_, err = q.Exec(ctx, `
 		UPDATE sessions
-		SET deliverer = $2, deliverer_at = $3, last_seen_at = $3
+		SET last_seen_at = $2
 		WHERE id = $1
-	`, sessionID, deliverer, now)
+	`, sessionID, now)
 	if err != nil {
-		return domain.SessionDeliverer{}, fmt.Errorf("sync session deliverer %d: %w", sessionID, err)
+		return domain.SessionDeliverer{}, fmt.Errorf("mark session %d seen on claim: %w", sessionID, err)
 	}
 	return out, nil
 }
@@ -49,14 +50,6 @@ func (r *OrchestrationRepo) ReleaseSessionDelivery(ctx context.Context, sessionI
 	`, sessionID, machineID)
 	if err != nil {
 		return fmt.Errorf("release delivery for session %d: %w", sessionID, err)
-	}
-	_, err = q.Exec(ctx, `
-		UPDATE sessions
-		SET deliverer = NULL, deliverer_at = NULL
-		WHERE id = $1
-	`, sessionID)
-	if err != nil {
-		return fmt.Errorf("clear session deliverer %d: %w", sessionID, err)
 	}
 	return nil
 }
@@ -86,7 +79,7 @@ func (r *OrchestrationRepo) GetDeliverySessionState(ctx context.Context, session
 	)
 	err := q.QueryRow(ctx, `
 		SELECT s.id, s.agent_id, a.machine_id, m.owner_user_id, s.code, s.wake_mode,
-		       COALESCE(sd.deliverer, s.deliverer),
+		       sd.deliverer,
 		       `+deliveryHeldSQL+`, s.ended_at, s.inbox_msg_cursor, s.inbox_bc_cursor,
 		       s.delivery_blocked, COALESCE(s.delivery_blocked_author, ''), COALESCE(s.turn_failure_kind, ''),
 		       s.adapter, a.agent_type,
@@ -135,7 +128,7 @@ func (r *OrchestrationRepo) GetDeliverySessionStates(ctx context.Context, sessio
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT s.id, s.agent_id, a.machine_id, m.owner_user_id, s.code, s.wake_mode,
-		       COALESCE(sd.deliverer, s.deliverer),
+		       sd.deliverer,
 		       `+deliveryHeldSQL+`, s.ended_at, s.inbox_msg_cursor, s.inbox_bc_cursor,
 		       s.delivery_blocked, COALESCE(s.delivery_blocked_author, ''), COALESCE(s.turn_failure_kind, ''),
 		       s.adapter, a.agent_type,
@@ -224,7 +217,7 @@ func (r *OrchestrationRepo) UpdateDeliveryHeartbeat(ctx context.Context, session
 }
 
 // HasOtherDeliveryClaimSince implements ports.ConnectorDeliveryParityRepository.
-// deliverer_at moves at every claim, including one that renews an older claim.
+// renewed_at moves at every claim, including one that renews an older claim.
 func (r *OrchestrationRepo) HasOtherDeliveryClaimSince(ctx context.Context, machineID int64, since time.Time, known []int64) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var found bool
@@ -234,7 +227,7 @@ func (r *OrchestrationRepo) HasOtherDeliveryClaimSince(ctx context.Context, mach
 			FROM session_deliverers sd
 			JOIN sessions s ON s.id = sd.session_id
 			WHERE sd.machine_id = $1 AND sd.deliverer = 'connector'
-			  AND s.ended_at IS NULL AND s.deliverer_at > $2
+			  AND s.ended_at IS NULL AND sd.renewed_at > $2
 			  AND NOT (s.id = ANY($3::bigint[]))
 		)
 	`, machineID, since, known).Scan(&found)

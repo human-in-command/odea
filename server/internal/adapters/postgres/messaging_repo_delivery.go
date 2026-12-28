@@ -84,10 +84,11 @@ func (r *MessagingRepo) GetSessionLiveness(ctx context.Context, sessionID int64)
 		       s.started_at,
 		       s.ended_at,
 		       s.inbox_msg_cursor,
-		       COALESCE(s.deliverer, ''),
-		       s.deliverer_at,
+		       COALESCE(sd.deliverer, ''),
+		       sd.renewed_at,
 		       COALESCE(s.delivery_blocked, '')
 		FROM sessions s
+		LEFT JOIN session_deliverers sd ON sd.session_id = s.id
 		WHERE s.id = $1
 	`, sessionID).Scan(
 		&out.WakeMode,

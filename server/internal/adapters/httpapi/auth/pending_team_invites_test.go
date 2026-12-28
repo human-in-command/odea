@@ -307,6 +307,9 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 	`, agentOneID, now).Scan(&agentOneSessID); err != nil {
 		t.Fatalf("seed agent-one session: %v", err)
 	}
+	if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+		t.Fatalf("consolidate retired columns: %v", err)
+	}
 	agentOneHeaders := map[string]string{
 		"X-Odea-Token":   "owner-mach-tok",
 		"X-Odea-Session": "ag1x1",

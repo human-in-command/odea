@@ -23,7 +23,7 @@ func (r *SessionRepo) GetSessionCapabilitiesRow(ctx context.Context, sessionID i
 		       m.id, m.name, m.owner_user_id,
 		       s.wake_mode, s.started_at, s.last_seen_at, s.ended_at,
 		       s.tool_account_id, s.model, s.reasoning, s.capabilities,
-		       COALESCE(sd.deliverer, s.deliverer),
+		       sd.deliverer,
 		       sm.context_used, sm.context_max,
 		       sm.tokens_input, sm.tokens_output, sm.tokens_cache_read, sm.tokens_cache_write,
 		       sm.tokens_request_count, sm.tokens_at,

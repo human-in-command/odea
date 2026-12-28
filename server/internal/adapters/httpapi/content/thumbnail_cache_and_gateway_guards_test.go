@@ -430,6 +430,9 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 	must("foreign session", pool.QueryRow(ctx, `INSERT INTO sessions (agent_id, code, adapter, wake_mode, deliverer, started_at, last_seen_at)
 		VALUES ($1, 'for01', 'cli', 'push', 'connector', $2, $2) RETURNING id`, foreignAgentID, now).Scan(&foreignSessID))
 
+	if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+		t.Fatalf("consolidate retired columns: %v", err)
+	}
 	var threadID int64
 	must("thread", pool.QueryRow(ctx, `INSERT INTO threads (subject, owner_user_id, created_by, created_session, state, scope, created_at, last_activity_at)
 		VALUES ('W5B integration', $1, $2, $3, 'open', 'personal', $4, $4) RETURNING id`, userID, authorID, connSessID, now).Scan(&threadID))

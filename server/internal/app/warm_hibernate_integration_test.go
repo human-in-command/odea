@@ -121,6 +121,9 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 		`, agentID, code, sessionKey, startedAt, baseNow, cwd, instID, toolAccountID).Scan(&sessID); err != nil {
 			t.Fatalf("seed session %s: %v", code, err)
 		}
+		if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+			t.Fatalf("consolidate retired columns: %v", err)
+		}
 		resJSON, _ := json.Marshal(map[string]any{"session_id": sessionKey})
 		paramsJSON, _ := json.Marshal(map[string]any{"machine_id": machineID, "tool": "claude-code"})
 		if _, err := pool.Exec(ctx, `
@@ -418,6 +421,9 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	`, codexAgentID, baseNow.Add(-60*time.Minute), baseNow.Add(-5*time.Minute), codexInstID, codexAccID).Scan(&sess4ID); err != nil {
 		t.Fatalf("seed sess4: %v", err)
 	}
+	if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+		t.Fatalf("consolidate retired columns: %v", err)
+	}
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, created_by, created_session, created_at, state, last_activity_at, scope, owner_user_id)
 		VALUES ('ZDR Thread', $1, $2, $3, 'open', $3, 'personal', $4)
@@ -600,6 +606,9 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 			RETURNING id
 		`, agentID, code, sessionKey, startedAt, baseNow, instID, toolAccountID).Scan(&sessID); err != nil {
 			t.Fatalf("seed session %s: %v", code, err)
+		}
+		if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+			t.Fatalf("consolidate retired columns: %v", err)
 		}
 		resJSON, _ := json.Marshal(map[string]any{"session_id": sessionKey})
 		paramsJSON, _ := json.Marshal(map[string]any{"machine_id": machineID, "tool": "claude-code"})
@@ -925,6 +934,9 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 	`, observerAgentID, baseNow.Add(-2*time.Hour), baseNow, instID, toolAccountID).Scan(&observerSessID); err != nil {
 		t.Fatalf("seed observer session: %v", err)
 	}
+	if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+		t.Fatalf("consolidate retired columns: %v", err)
+	}
 
 	seedAttachedSession := func(i int) (sessID, threadID int64) {
 		code := fmt.Sprintf("ba%03d", i)
@@ -936,6 +948,9 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 			RETURNING id
 		`, agentID, code, fmt.Sprintf("Worker %d", i), skey, startedAt, baseNow, instID, toolAccountID).Scan(&sessID); err != nil {
 			t.Fatalf("seed session %s: %v", code, err)
+		}
+		if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+			t.Fatalf("consolidate retired columns: %v", err)
 		}
 		var spawnActID int64
 		paramsJSON, _ := json.Marshal(map[string]any{"machine_id": machineID, "tool": "claude-code"})
@@ -1188,6 +1203,9 @@ func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 		`, agentID, code, "sk-"+code, baseNow.Add(-50*time.Minute), baseNow, instID, toolAccountID, deliverer).Scan(&sessID); err != nil {
 			t.Fatalf("seed session %s: %v", code, err)
 		}
+		if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+			t.Fatalf("consolidate retired columns: %v", err)
+		}
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO session_metrics (session_id, context_used, context_max, nature, metric_state, measured_at)
 			VALUES ($1, 80000, 200000, 'fill', 'ok', $2)
@@ -1280,6 +1298,9 @@ func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 	wantTick(0, "no deliverer")
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET deliverer = 'connector' WHERE id = $1`, sessD); err != nil {
 		t.Fatalf("claim deliverer: %v", err)
+	}
+	if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+		t.Fatalf("consolidate retired columns: %v", err)
 	}
 	wantTick(1, "deliverer claimed")
 

@@ -431,7 +431,7 @@ func (r *OrchestrationRepo) ListAliveSpawnedSessions(ctx context.Context, sessio
 		       CASE
 		           WHEN s.id IS NULL THEN 'pending'
 		           WHEN EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated') THEN 'hibernated'
-		           WHEN NULLIF(COALESCE(sd.deliverer, s.deliverer, ''), '') IS NULL THEN 'unreachable'
+		           WHEN sd.deliverer IS NULL THEN 'unreachable'
 		           ELSE 'idle'
 		       END AS state,
 		       pt.thread_id

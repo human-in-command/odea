@@ -386,7 +386,7 @@ func (r *lot1aOrchRepo) ListUserLevelModelChoicesByOwners(context.Context, []int
 	return nil, nil
 }
 
-func (r *lot1aOrchRepo) UpsertUserLevelOverrides(context.Context, int64, []domain.UserLevelOverride, [][3]string, time.Time) error {
+func (r *lot1aOrchRepo) DeleteUserLevelOverrides(context.Context, int64, [][3]string) error {
 	return nil
 }
 

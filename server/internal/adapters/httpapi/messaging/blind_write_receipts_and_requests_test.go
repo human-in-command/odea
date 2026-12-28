@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"testing"
 
+	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/testhttp"
 	"odea/server/internal/testserver"
 )
@@ -32,6 +33,9 @@ func TestWave3Lot3B_BlindWriteGuardAndReceipts(t *testing.T) {
 		t.Fatalf("set push mode: %v", err)
 	}
 
+	if err := postgres.ConsolidateRetiredColumns(ctx, h.Pool); err != nil {
+		t.Fatalf("consolidate retired columns: %v", err)
+	}
 	tid := h.OpenThread(t, "Blind write thread", 0,
 		"bw-author@workstation#"+aCode,
 		"bw-poll@workstation#"+bCode,

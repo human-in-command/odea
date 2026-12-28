@@ -246,14 +246,10 @@ const listGatewayMessagesSQL = `
 		LEFT JOIN gateways gw ON gw.agent_id = msg.author_agent AND gw.thread_id = msg.thread_id
 		LEFT JOIN LATERAL (
 			SELECT att.thread_id, att.name, att.content_key_id
-			FROM (
-				SELECT mf.attachment_id, mf.position FROM message_files mf WHERE mf.message_id = msg.id
-				UNION ALL
-				SELECT a.id, 1000000 FROM attachments a WHERE a.message_id = msg.id
-			) src
-			JOIN attachments att ON att.id = src.attachment_id
-			WHERE att.thread_id = msg.thread_id AND att.archived_at IS NULL
-			ORDER BY src.position, att.id
+			FROM message_files mf
+			JOIN attachments att ON att.id = mf.attachment_id
+			WHERE mf.message_id = msg.id AND att.thread_id = msg.thread_id AND att.archived_at IS NULL
+			ORDER BY mf.position, att.id
 			LIMIT 1
 		) file ON TRUE
 		LEFT JOIN messages reply ON reply.id = msg.reply_to

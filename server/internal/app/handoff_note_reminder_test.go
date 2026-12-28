@@ -307,6 +307,9 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET deliverer = 'connector' WHERE id = $1`, sessAID); err != nil {
 		t.Fatalf("set session deliverer: %v", err)
 	}
+	if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+		t.Fatalf("consolidate retired columns: %v", err)
+	}
 	_ = agentAID
 
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner", PlatformAdmin: true}

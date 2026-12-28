@@ -63,7 +63,7 @@ func (r *MessagingRepo) ListSessionRuntimeRows(ctx context.Context, sessionIDs [
 			SELECT s.id, COALESCE(s.code, ''), COALESCE(s.role, ''),
 			       a.machine_id, a.agent_type,
 			       s.ended_at, s.last_seen_at, s.model, s.reasoning,
-			       COALESCE(sd.deliverer, s.deliverer), s.deliverer_at, COALESCE(sd.heartbeat_at, s.deliverer_at),
+			       sd.deliverer, sd.renewed_at, sd.heartbeat_at,
 			       s.capabilities,
 			       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,
 			       COALESCE(s.delivery_blocked, ''), s.tool_account_id, COALESCE(ta.provider, ''), COALESCE(ta.label, '')

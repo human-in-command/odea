@@ -128,9 +128,9 @@ func (r *MessagingRepo) ListRecipientBoxes(ctx context.Context, threadID, author
 		       m.retired_at IS NOT NULL,
 		       s.push_paused_at IS NOT NULL,
 		       COALESCE(s.delivery_blocked, ''),
-		       COALESCE(sd.deliverer, s.deliverer, ''),
+		       COALESCE(sd.deliverer, ''),
 		       s.last_seen_at,
-		       COALESCE(sd.heartbeat_at, s.deliverer_at)
+		       sd.heartbeat_at
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id AND a.agent_type <> 'human'
 		JOIN machines m ON m.id = a.machine_id
@@ -140,17 +140,17 @@ func (r *MessagingRepo) ListRecipientBoxes(ctx context.Context, threadID, author
 		WHERE s.ended_at IS NULL
 		  AND s.agent_id <> $2
 		  AND COALESCE(s.delivery_blocked, '') = ''
-		  AND COALESCE(sd.deliverer, s.deliverer) = 'connector'
+		  AND sd.deliverer = 'connector'
 		  AND m.retired_at IS NULL
 		  AND s.push_paused_at IS NULL
 		  AND NOT EXISTS (
 		      SELECT 1 FROM handoffs h
 		      WHERE h.session_id = s.id AND h.state = 'hibernated'
 		  )
-		  AND COALESCE(sd.heartbeat_at, s.deliverer_at, s.last_seen_at) >= now() - ($3 * interval '1 second')
+		  AND COALESCE(sd.heartbeat_at, s.last_seen_at) >= now() - ($3 * interval '1 second')
 		GROUP BY s.id, s.inbox_msg_cursor, s.ended_at, m.retired_at, s.push_paused_at,
-		         s.delivery_blocked, sd.deliverer, s.deliverer, s.last_seen_at,
-		         sd.heartbeat_at, s.deliverer_at
+		         s.delivery_blocked, sd.deliverer, s.last_seen_at,
+		         sd.heartbeat_at
 	`, threadID, authorID, windowSeconds)
 	if err != nil {
 		return nil, err

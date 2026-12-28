@@ -181,7 +181,7 @@ func uiOverviewBundleSideDataSQL() string {
 				FROM (
 					SELECT owner_user_id, tool, provider, model_id, rank, updated_at
 					FROM user_level_overrides
-					WHERE $1 > 0 AND owner_user_id = $1
+					WHERE $1 > 0 AND owner_user_id = $1 AND rank = 0
 					  AND EXISTS (
 					      SELECT 1 FROM visible_sessions v
 					      JOIN sessions s ON s.id = v.id

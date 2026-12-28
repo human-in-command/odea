@@ -33,7 +33,7 @@ SELECT` + ownerToolAccountColumnsSQL + `,
 			'updated_at', o.updated_at
 		) ORDER BY o.tool ASC, o.provider ASC, o.model_id ASC)
 		FROM user_level_overrides o
-		WHERE o.owner_user_id = $1
+		WHERE o.owner_user_id = $1 AND o.rank = 0
 	), '[]'::json),
 	COALESCE((
 		SELECT json_agg(json_build_object(

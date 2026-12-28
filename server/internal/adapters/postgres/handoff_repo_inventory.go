@@ -354,9 +354,9 @@ func loadInventoryPinnedDocs(ctx context.Context, q Querier, inv *domain.Handoff
 			ORDER BY id DESC LIMIT 1
 		) doc ON true
 		WHERE dt.thread_id = $1
-		  AND COALESCE(dt.pinned_at, CASE WHEN dt.is_origin THEN d.pinned_at END) IS NOT NULL
+		  AND dt.pinned_at IS NOT NULL
 		  AND d.archived_at IS NULL
-		ORDER BY COALESCE(dt.pinned_at, CASE WHEN dt.is_origin THEN d.pinned_at END) DESC, d.id DESC
+		ORDER BY dt.pinned_at DESC, d.id DESC
 	`, threadID)
 	if pinErr != nil {
 		return pinnedDeckIDs
@@ -456,7 +456,7 @@ func loadInventoryDecisionDecks(ctx context.Context, q Querier, inv *domain.Hand
 		JOIN decks d ON d.id = dt.deck_id
 		WHERE dt.thread_id = $1
 		  AND d.archived_at IS NULL
-		  AND COALESCE(dt.pinned_at, CASE WHEN dt.is_origin THEN d.pinned_at END) IS NULL
+		  AND dt.pinned_at IS NULL
 		  AND d.nature = 'decide'
 		ORDER BY d.id DESC
 		LIMIT 8
@@ -486,11 +486,11 @@ func loadInventoryDecisionDecks(ctx context.Context, q Querier, inv *domain.Hand
 // loadInventoryAttachments fills the thread's unarchived attachments.
 func loadInventoryAttachments(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64) {
 	attRows, attErr := q.Query(ctx, `
-		SELECT id, name, content_key_id, content_type, size_bytes, message_id
-		FROM attachments
-		WHERE thread_id = $1
-		  AND archived_at IS NULL
-		ORDER BY id DESC
+		SELECT att.id, att.name, att.content_key_id, att.content_type, att.size_bytes, `+uploadMessageSQL+`
+		FROM attachments att
+		WHERE att.thread_id = $1
+		  AND att.archived_at IS NULL
+		ORDER BY att.id DESC
 		LIMIT 20
 	`, threadID)
 	if attErr != nil {

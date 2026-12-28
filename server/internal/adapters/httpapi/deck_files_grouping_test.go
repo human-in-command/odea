@@ -172,11 +172,11 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 	}
 
 	var nullCarrierCount int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM attachments WHERE thread_id = $1 AND message_id IS NOT NULL`, threadID).Scan(&nullCarrierCount); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM message_files mf JOIN attachments a ON a.id = mf.attachment_id WHERE a.thread_id = $1 AND mf.upload`, threadID).Scan(&nullCarrierCount); err != nil {
 		t.Fatalf("count carrier attachments: %v", err)
 	}
 	if nullCarrierCount != 0 {
-		t.Fatalf("expected 0 attachments with message_id after deck deposit, got %d", nullCarrierCount)
+		t.Fatalf("expected 0 upload links after deck deposit, got %d", nullCarrierCount)
 	}
 	var normalMsgCount int
 	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM messages WHERE thread_id = $1 AND kind = 'message'`, threadID).Scan(&normalMsgCount); err != nil {
@@ -235,7 +235,7 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 	if !strings.Contains(content2, "2 files") {
 		t.Fatalf("expected updated content to mention '2 files', got %q", content2)
 	}
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM attachments WHERE thread_id = $1 AND message_id IS NOT NULL`, threadID).Scan(&nullCarrierCount); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM message_files mf JOIN attachments a ON a.id = mf.attachment_id WHERE a.thread_id = $1 AND mf.upload`, threadID).Scan(&nullCarrierCount); err != nil {
 		t.Fatalf("count carrier attachments after 2nd deposit: %v", err)
 	}
 	if nullCarrierCount != 0 {

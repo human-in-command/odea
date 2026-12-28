@@ -140,8 +140,6 @@ func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason 
 		UPDATE sessions
 		SET ended_at = COALESCE(ended_at, $2),
 		    end_reason = COALESCE(end_reason, $3),
-		    deliverer = NULL,
-		    deliverer_at = NULL,
 		    last_seen_at = $2
 		WHERE id = $1
 	`, sessionID, now, string(reason))

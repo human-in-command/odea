@@ -22,7 +22,7 @@ type LevelChoiceKey struct {
 type LevelOverrideRepository interface {
 	ListUserLevelOverrides(ctx context.Context, ownerUserID int64) ([]domain.UserLevelOverride, error)
 	ListUserLevelOverridesByOwners(ctx context.Context, ownerUserIDs []int64) (map[int64][]domain.UserLevelOverride, error)
-	UpsertUserLevelOverrides(ctx context.Context, ownerUserID int64, overrides []domain.UserLevelOverride, resetKeys [][3]string, now time.Time) error
+	DeleteUserLevelOverrides(ctx context.Context, ownerUserID int64, keys [][3]string) error
 }
 
 // OrchestrationLevelRepository provides persistence for per-level model choices

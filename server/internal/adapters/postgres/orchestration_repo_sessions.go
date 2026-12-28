@@ -9,8 +9,6 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"odea/server/internal/domain"
-	"strings"
-	"time"
 )
 
 func (r *OrchestrationRepo) IsLiaisonSession(ctx context.Context, sessionID int64) (bool, error) {
@@ -147,7 +145,7 @@ func (r *OrchestrationRepo) ListUserLevelOverrides(ctx context.Context, ownerUse
 	rows, err := q.Query(ctx, `
 		SELECT owner_user_id, tool, provider, model_id, rank, updated_at
 		FROM user_level_overrides
-		WHERE owner_user_id = $1
+		WHERE owner_user_id = $1 AND rank = 0
 		ORDER BY tool ASC, provider ASC, model_id ASC
 	`, ownerUserID)
 	if err != nil {
@@ -193,7 +191,7 @@ func (r *OrchestrationRepo) ListUserLevelOverridesByOwners(ctx context.Context, 
 	rows, err := q.Query(ctx, `
 		SELECT owner_user_id, tool, provider, model_id, rank, updated_at
 		FROM user_level_overrides
-		WHERE owner_user_id = ANY($1::bigint[])
+		WHERE owner_user_id = ANY($1::bigint[]) AND rank = 0
 		ORDER BY owner_user_id ASC, tool ASC, provider ASC, model_id ASC
 	`, uniq)
 	if err != nil {
@@ -214,29 +212,17 @@ func (r *OrchestrationRepo) ListUserLevelOverridesByOwners(ctx context.Context, 
 	return out, nil
 }
 
-func (r *OrchestrationRepo) UpsertUserLevelOverrides(ctx context.Context, ownerUserID int64, overrides []domain.UserLevelOverride, resetKeys [][3]string, now time.Time) error {
+func (r *OrchestrationRepo) DeleteUserLevelOverrides(ctx context.Context, ownerUserID int64, keys [][3]string) error {
 	if ownerUserID <= 0 {
 		return nil
 	}
 	q := QuerierFromContext(ctx, r.pool)
-	for _, key := range resetKeys {
+	for _, key := range keys {
 		if _, err := q.Exec(ctx, `
 			DELETE FROM user_level_overrides
 			WHERE owner_user_id = $1 AND tool = $2 AND provider = $3 AND model_id = $4
 		`, ownerUserID, key[0], key[1], key[2]); err != nil {
 			return fmt.Errorf("delete user level override (%s, %s, %s): %w", key[0], key[1], key[2], err)
-		}
-	}
-	for _, ov := range overrides {
-		prov := strings.ToLower(strings.TrimSpace(ov.Provider))
-		if _, err := q.Exec(ctx, `
-			INSERT INTO user_level_overrides (owner_user_id, tool, provider, model_id, rank, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6)
-			ON CONFLICT (owner_user_id, tool, provider, model_id) DO UPDATE
-			SET rank = EXCLUDED.rank,
-			    updated_at = EXCLUDED.updated_at
-		`, ownerUserID, ov.Tool, prov, ov.ModelID, ov.Rank, now.UTC()); err != nil {
-			return fmt.Errorf("upsert user level override (%s, %s, %s, %d): %w", ov.Tool, prov, ov.ModelID, ov.Rank, err)
 		}
 	}
 	return nil

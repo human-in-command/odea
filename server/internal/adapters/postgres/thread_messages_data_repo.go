@@ -65,10 +65,11 @@ func (r *MessagingRepo) GetTeamThreadTeamName(ctx context.Context, threadID int6
 
 func (r *MessagingRepo) ListMessageAttachmentsRaw(ctx context.Context, msgIDs []int64) ([]messagingports.MessageAttachmentRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT att.id, att.thread_id, att.message_id, att.name, att.content_type, att.size_bytes, att.content_key_id, att.archived_at,
+		SELECT att.id, att.thread_id, mf.message_id, att.name, att.content_type, att.size_bytes, att.content_key_id, att.archived_at,
 		       (SELECT b.deck_id FROM blocks b WHERE b.thread_id = att.thread_id AND b.attachment_id = att.id ORDER BY b.id ASC LIMIT 1) AS deck_id
-		FROM attachments att
-		WHERE att.message_id = ANY($1::bigint[])
+		FROM message_files mf
+		JOIN attachments att ON att.id = mf.attachment_id
+		WHERE mf.message_id = ANY($1::bigint[]) AND mf.upload
 	`, msgIDs)
 	if err != nil {
 		return nil, err
@@ -87,22 +88,11 @@ func (r *MessagingRepo) ListMessageAttachmentsRaw(ctx context.Context, msgIDs []
 
 func (r *MessagingRepo) ListMessageFilesRaw(ctx context.Context, msgIDs []int64) ([]messagingports.MessageFileRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT src.message_id, att.id, att.thread_id, att.name, att.content_type, att.size_bytes, att.content_key_id, att.archived_at IS NOT NULL
-		FROM (
-			SELECT mf.message_id, mf.attachment_id, mf.position
-			FROM message_files mf
-			WHERE mf.message_id = ANY($1::bigint[])
-			UNION ALL
-			SELECT a.message_id, a.id AS attachment_id, 1000000 AS position
-			FROM attachments a
-			WHERE a.message_id = ANY($1::bigint[])
-			  AND NOT EXISTS (
-				SELECT 1 FROM message_files mf
-				WHERE mf.message_id = a.message_id AND mf.attachment_id = a.id
-			  )
-		) src
-		JOIN attachments att ON att.id = src.attachment_id
-		ORDER BY src.message_id ASC, src.position ASC, att.id ASC
+		SELECT mf.message_id, att.id, att.thread_id, att.name, att.content_type, att.size_bytes, att.content_key_id, att.archived_at IS NOT NULL
+		FROM message_files mf
+		JOIN attachments att ON att.id = mf.attachment_id
+		WHERE mf.message_id = ANY($1::bigint[])
+		ORDER BY mf.message_id ASC, mf.position ASC, att.id ASC
 	`, msgIDs)
 	if err != nil {
 		return nil, err

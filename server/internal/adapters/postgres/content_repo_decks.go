@@ -35,17 +35,6 @@ func (r *ContentRepo) CreateDeck(ctx context.Context, deck domain.Deck, pinned b
 			return domain.Deck{}, fmt.Errorf("marshal deck choices: %w", err)
 		}
 	}
-	var pinnedAt *time.Time
-	var pinnedBy *string
-	if pinned {
-		t := now
-		pinnedAt = &t
-		if actorLabel != "" {
-			lbl := actorLabel
-			pinnedBy = &lbl
-		}
-	}
-
 	state := deck.State
 	if state == "" {
 		state = "ready"
@@ -73,16 +62,21 @@ func (r *ContentRepo) CreateDeck(ctx context.Context, deck domain.Deck, pinned b
 	err := q.QueryRow(ctx, `
 		INSERT INTO decks (
 			thread_id, title, owner_agent, created_session, created_at,
-			nature, choice, audience, pinned_at, pinned_by,
+			nature, choice, audience,
 			state, round, ready_at, ready_by, ready_session, reviewed_at, question
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 		RETURNING id
 	`, deck.ThreadID, deck.Title, deck.OwnerAgent, deck.CreatedSession, now,
-		nature, choiceJSON, audience, pinnedAt, pinnedBy,
+		nature, choiceJSON, audience,
 		state, round, readyAt, readyBy, readySession, deck.ReviewedAt, deck.Question,
 	).Scan(&id)
 	if err != nil {
 		return domain.Deck{}, fmt.Errorf("insert deck: %w", err)
+	}
+	if pinned {
+		if err := r.pinNewDeck(ctx, id, deck.ThreadID, actorLabel, now); err != nil {
+			return domain.Deck{}, err
+		}
 	}
 	return r.GetDeck(ctx, deck.ThreadID, id, false)
 }
@@ -93,8 +87,8 @@ const getDeckSQL = `
 			dk.title, dk.owner_agent, dk.created_session,
 			dk.created_at, dk.archived_at, dk.archived_by,
 			dk.nature, dk.choice, dk.audience,
-			COALESCE(dt.pinned_at, CASE WHEN dt.is_origin THEN dk.pinned_at END),
-			COALESCE(dt.pinned_by, CASE WHEN dt.is_origin THEN dk.pinned_by END),
+			dt.pinned_at,
+			dt.pinned_by,
 			dk.state, dk.round, dk.ready_at, dk.ready_by, dk.ready_session, dk.reviewed_at, dk.question,
 			(SELECT d.id FROM documents d WHERE d.thread_id = dk.thread_id AND d.deck_id = dk.id ORDER BY d.id ASC LIMIT 1) AS legacy_document_id,
 			a.name, m.name, a.agent_type, a.repo,

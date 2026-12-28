@@ -11,7 +11,7 @@ var _ sessionports.ConnectorSessionMetaRepository = (*SessionRepo)(nil)
 
 func (r *SessionRepo) ListConnectorSessionMeta(ctx context.Context, sessionIDs []int64) ([]sessionports.ConnectorSessionMeta, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-			SELECT s.id, COALESCE(sd.deliverer, s.deliverer), sm.measured_at
+			SELECT s.id, sd.deliverer, sm.measured_at
 			FROM sessions s
 			LEFT JOIN session_deliverers sd ON sd.session_id = s.id
 			LEFT JOIN session_metrics sm ON sm.session_id = s.id

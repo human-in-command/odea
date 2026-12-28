@@ -112,9 +112,10 @@ func TestBatchedUIReadsMatchPerItemReads(t *testing.T) {
 	}
 
 	// Consolidated model-selection read: one query, same data as the separate reads.
-	if err := orchRepo.UpsertUserLevelOverrides(ctx, user.ID, []domain.UserLevelOverride{
-		{OwnerUserID: user.ID, Tool: "claude-code", Provider: "anthropic", ModelID: "claude-opus-5-5", Rank: domain.ExpertRank},
-	}, nil, now); err != nil {
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO user_level_overrides (owner_user_id, tool, provider, model_id, rank, updated_at)
+		VALUES ($1, 'claude-code', 'anthropic', 'claude-opus-5-5', 0, $2)
+	`, user.ID, now); err != nil {
 		t.Fatalf("seed overrides: %v", err)
 	}
 	if err := orchRepo.UpsertUserLevelModelChoices(ctx, user.ID, []domain.LevelModelChoice{

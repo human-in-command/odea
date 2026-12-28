@@ -338,6 +338,10 @@ func (m *Migrator) copyAllTables(ctx context.Context, sqTables map[string]bool) 
 		}
 	}
 
+	if err := postgres.ConsolidateRetiredColumns(ctx, tx); err != nil {
+		return nil, 0, nil, err
+	}
+
 	seqReset, err := m.resetAllSequences(ctx, tx)
 	if err != nil {
 		return nil, 0, nil, err

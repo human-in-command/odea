@@ -237,7 +237,7 @@ func uiSessionsListQuery() string {
 		       CASE WHEN LOWER(COALESCE(ta.type, '')) = 'local' THEN 'local'
 		            ELSE COALESCE(NULLIF(ta.billing_tier_override, ''), NULLIF(ta.billing_tier, ''), '') END,
 		       s.delivery_blocked,
-		       COALESCE(sd.deliverer, s.deliverer), COALESCE(sd.heartbeat_at, s.deliverer_at),
+		       sd.deliverer, sd.heartbeat_at,
 		       s.capabilities,
 		       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,
 		       sm.tokens_input, sm.tokens_output, sm.tokens_cache_read, sm.tokens_cache_write, sm.tokens_cache_write_5m, sm.tokens_cache_write_1h, sm.tokens_request_count,

@@ -281,6 +281,9 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 			t.Fatalf("seed system msg: %v", err)
 		}
 
+		if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+			t.Fatalf("consolidate retired columns: %v", err)
+		}
 		// Missing reason -> 422 reason_required.
 		resp, body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/documents/%d/erase", threadID, docID),
 			map[string]any{"reason": "   "}, ownerHeaders)

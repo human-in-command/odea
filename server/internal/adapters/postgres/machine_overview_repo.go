@@ -310,7 +310,7 @@ func (r *MachineRepo) ListMachineOpenSessions(ctx context.Context, machineID int
 		SELECT s.id, s.code, COALESCE(s.role, ''), a.name, a.name || '@' || $2, a.agent_type,
 		       COALESCE(s.adapter, a.agent_type), COALESCE(NULLIF(a.repo, ''), 'aucun'),
 		       s.started_at, s.last_seen_at, s.wake_mode, s.tool_account_id, COALESCE(ta.provider, ''), COALESCE(ta.label, ''), s.shell, s.model,
-		       s.capabilities, COALESCE(sd.deliverer, s.deliverer), sd.heartbeat_at,
+		       s.capabilities, sd.deliverer, sd.heartbeat_at,
 		       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id

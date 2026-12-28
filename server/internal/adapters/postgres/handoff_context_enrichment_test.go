@@ -98,6 +98,9 @@ func TestHandoffContextEnrichmentPG17(t *testing.T) {
 	workingSess, workingAct := seedChild("work1", "connector", false)
 	hibSess, hibAct := seedChild("hibe1", "connector", false)
 
+	if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+		t.Fatalf("consolidate retired columns: %v", err)
+	}
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO session_deliverers (session_id, machine_id, deliverer, claimed_at, heartbeat_at)
 		VALUES ($1, $2, 'connector', $3, $3)

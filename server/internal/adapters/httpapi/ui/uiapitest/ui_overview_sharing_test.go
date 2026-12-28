@@ -354,6 +354,9 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 		t.Fatalf("seed vault session: %v", err)
 	}
 
+	if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
+		t.Fatalf("consolidate retired columns: %v", err)
+	}
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO session_metrics (session_id, context_used, context_max, nature, metric_state, measured_at, measured_for)
 		VALUES ($1, 15000, 200000, 'fill', 'ok', $2, $2)

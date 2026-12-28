@@ -39,7 +39,7 @@ func uiOverviewCandidateVisibleCTEsSQL() string {
 			WHERE s.ended_at IS NULL
 			  AND (
 			      s.last_seen_at >= $3
-			      OR COALESCE(sd.heartbeat_at, s.deliverer_at) >= $3
+			      OR sd.heartbeat_at >= $3
 			  )
 			UNION
 			SELECT hh.session_id AS id
@@ -113,8 +113,8 @@ func uiOverviewSessionsBodySQL(withExtras, withDelivery bool) string {
 		       ` + uiSessionRepoSQLExpr("'aucun'") + ` AS repo, a.agent_type AS agent_type,
 		       s.started_at AS started_at, s.ended_at AS ended_at, s.last_seen_at AS last_seen_at,
 		       s.wake_mode AS wake_mode, s.model AS model, s.reasoning AS reasoning, s.delivery_blocked AS delivery_blocked,
-		       COALESCE(sd.deliverer, s.deliverer) AS deliverer, s.deliverer_at AS deliverer_at,
-		       COALESCE(sd.heartbeat_at, s.deliverer_at) AS heartbeat_at,
+		       sd.deliverer AS deliverer, sd.renewed_at AS deliverer_at,
+		       sd.heartbeat_at AS heartbeat_at,
 		       sm.context_used AS context_used, sm.context_max AS context_max, sm.nature AS metric_nature,
 		       sm.metric_state AS metric_state, sm.metric_reason AS metric_reason,
 		       sm.measured_at AS measured_at, sm.measured_for AS measured_for,

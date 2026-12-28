@@ -121,8 +121,8 @@ func (r *SessionRepo) ListCandidateOpenSessions(ctx context.Context, ownerUserID
 		SELECT s.id, s.code, COALESCE(s.role, ''), a.name, m.name, a.agent_type,
 		       COALESCE(NULLIF(a.repo, ''), 'aucun'),
 		       s.model,
-		       COALESCE(sd.deliverer, s.deliverer),
-		       COALESCE(sd.heartbeat_at, s.deliverer_at),
+		       sd.deliverer,
+		       sd.heartbeat_at,
 		       EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated')
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id

@@ -311,7 +311,7 @@ func pulseOpenSessionsQuery() string {
 	return `
 		SELECT s.agent_id, s.id, s.code, COALESCE(s.role, ''), COALESCE(s.adapter, ''), COALESCE(s.session_key, ''),
 		       s.started_at, s.last_seen_at,
-		       s.wake_mode, COALESCE(sd.deliverer, s.deliverer), COALESCE(sd.heartbeat_at, s.deliverer_at),
+		       s.wake_mode, sd.deliverer, sd.heartbeat_at,
 		       s.pid, s.cwd, s.delivery_blocked, s.delivery_blocked_at, s.model,
 		       s.tool_account_id, COALESCE(ta.provider, ''), COALESCE(ta.label, ''),
 		       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,

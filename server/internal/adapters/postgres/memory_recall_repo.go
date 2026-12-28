@@ -100,7 +100,7 @@ func (r *MemoryRecallRepo) PinnedDocuments(ctx context.Context, actor domain.Act
 			ORDER BY id DESC LIMIT 1
 		) doc ON true
 		WHERE dt.thread_id = $1
-		  AND COALESCE(dt.pinned_at, CASE WHEN dt.is_origin THEN d.pinned_at END) IS NOT NULL
+		  AND dt.pinned_at IS NOT NULL
 		  AND d.archived_at IS NULL
 	`+handed, threadID)
 	if err != nil {
