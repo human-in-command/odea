@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"odea/shared/apiv3"
+	"odea/shared/gitremote"
 )
 
 // Canonical keys, forge hosts, slugs and display names of project repositories.
@@ -71,45 +72,14 @@ func ResolveForgeHost(host string, aliases map[string]string) string {
 	}
 }
 
-// NormalizeRemote normalizes a git remote URL to canonical_host/owner/repo.
-// Returns an empty string when raw cannot be parsed as a git remote.
+// NormalizeRemote normalizes a git remote URL to canonical_host/owner/repo, applying
+// the forge host aliases. Returns an empty string when raw is not a git remote address.
 func NormalizeRemote(remoteURL string, forgeAliases map[string]string) string {
-	raw := strings.TrimSpace(remoteURL)
-	if raw == "" {
+	host, path, ok := gitremote.Parse(remoteURL)
+	if !ok {
 		return ""
 	}
-	var host, path string
-	if strings.Contains(raw, "://") {
-		if u, err := url.Parse(raw); err == nil {
-			host = u.Hostname()
-			path = u.Path
-		}
-	} else if m := scpRemoteRe.FindStringSubmatch(raw); len(m) == 3 {
-		host = m[1]
-		path = m[2]
-	} else if strings.Contains(raw, "/") && !strings.HasPrefix(raw, "/") && !strings.HasPrefix(raw, "~") && !strings.HasPrefix(raw, ".") {
-		first, rest, _ := strings.Cut(raw, "/")
-		if strings.Contains(first, ".") || strings.Contains(first, ":") {
-			host, _, _ = strings.Cut(first, ":")
-			path = rest
-		}
-	}
-
-	host = ResolveForgeHost(host, forgeAliases)
-	parts := strings.Split(strings.Trim(strings.TrimSpace(path), "/"), "/")
-	cleanParts := make([]string, 0, len(parts))
-	for _, p := range parts {
-		if p != "" {
-			cleanParts = append(cleanParts, p)
-		}
-	}
-	cleanPath := strings.Join(cleanParts, "/")
-	cleanPath = strings.TrimSuffix(cleanPath, ".git")
-	cleanPath = strings.Trim(cleanPath, "/")
-	if host == "" || cleanPath == "" {
-		return ""
-	}
-	return host + "/" + strings.ToLower(cleanPath)
+	return gitremote.Key(ResolveForgeHost(host, forgeAliases), path)
 }
 
 // FallbackRepoKey builds the canonical key local:<machine>:<path> when no git remote exists.

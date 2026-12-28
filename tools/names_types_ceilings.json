@@ -64,7 +64,7 @@
   },
   "connector/internal/machine": {
     "extra_exported_types": 8,
-    "short_names": 209
+    "short_names": 204
   },
   "connector/internal/operations": {
     "extra_exported_types": 8,

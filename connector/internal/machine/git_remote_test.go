@@ -5,32 +5,9 @@ import (
 	"strings"
 	"testing"
 	"time"
-)
 
-func TestNormalizeRemote(t *testing.T) {
-	cases := []struct {
-		in, want string
-	}{
-		{"https://user:secret@forge.example.org:8443/Owner/Repo.git", "forge.example.org/owner/repo"},
-		{"http://token@192.0.2.10:3000/org/app.git", "192.0.2.10/org/app"},
-		{"ssh://git@192.0.2.10:7831/Owner/Sub/App.git", "192.0.2.10/owner/sub/app"},
-		{"git@forge.example.org:Owner/Repo.git", "forge.example.org/owner/repo"},
-		{"forge.example.org/owner/repo", "forge.example.org/owner/repo"},
-		{"git://github.com/org/project.git", "github.com/org/project"},
-		// Local paths and invalid URLs must return empty string (never leak credentials or local paths).
-		{"/home/dev/repo", ""},
-		{"file:///home/dev/repo.git", ""},
-		{"../sibling.git", ""},
-		{"~/repo.git", ""},
-		{`C:\Users\dev\repo`, ""},
-		{"", ""},
-	}
-	for _, tc := range cases {
-		if got := NormalizeRemote(tc.in); got != tc.want {
-			t.Errorf("NormalizeRemote(%q) = %q, want %q", tc.in, got, tc.want)
-		}
-	}
-}
+	"odea/shared/gitremote"
+)
 
 func TestSelectPrimaryRemoteWithoutAssumingOrigin(t *testing.T) {
 	// Single remote named `forge` (no `origin` at all).
@@ -51,7 +28,7 @@ func TestSelectPrimaryRemoteWithoutAssumingOrigin(t *testing.T) {
 			"github": "https://user:pass@github.com/owner/alpha.git",
 		},
 	)
-	if name != "forge" || NormalizeRemote(url) != "forge.example.org/owner/alpha" {
+	if name != "forge" || gitremote.Normalize(url) != "forge.example.org/owner/alpha" {
 		t.Fatalf("main tracking forge: got (%q, %q)", name, url)
 	}
 

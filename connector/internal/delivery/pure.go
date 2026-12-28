@@ -9,9 +9,9 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/machine"
 	"odea/connector/internal/sessionsecrets"
 	"odea/shared/apiv3"
+	"odea/shared/gitremote"
 )
 
 func dans(l []string, s string) bool {
@@ -194,7 +194,7 @@ func DeclarationBody(sig contract.Signal, repo string, system contract.System, o
 	if sig.Action > 0 {
 		body.Action = sig.Action
 	}
-	if rem := machine.NormalizeRemote(sig.Remote); rem != "" {
+	if rem := gitremote.Normalize(sig.Remote); rem != "" {
 		body.Remote = rem
 	}
 	if root := strings.TrimSpace(sig.RepoRoot); root != "" && filepath.Clean(root) != filepath.Clean(sig.Cwd) {

@@ -5,110 +5,15 @@ package machine
 // repository prompts. All git commands are strictly local and timeout-bounded.
 
 import (
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"odea/shared/gitremote"
 )
 
 const gitMetaTimeout = 5 * time.Second
-
-// NormalizeRemote turns a git remote URL into `host/owner/repo` (lowercase),
-// stripping scheme, credentials/userinfo, port, and trailing `.git`.
-// Returns "" for empty inputs, local filesystem paths, or unparseable strings.
-func NormalizeRemote(raw string) string {
-	s := strings.TrimSpace(raw)
-	if s == "" {
-		return ""
-	}
-	if strings.HasPrefix(s, "/") || strings.HasPrefix(s, "~") || strings.HasPrefix(s, ".") {
-		return ""
-	}
-	// Reject Windows drive paths such as `C:\repo` or `C:/repo`.
-	if len(s) >= 2 && s[1] == ':' && ((s[0] >= 'a' && s[0] <= 'z') || (s[0] >= 'A' && s[0] <= 'Z')) {
-		if len(s) == 2 || s[2] == '\\' || s[2] == '/' {
-			return ""
-		}
-	}
-
-	var host, path string
-	if strings.Contains(s, "://") {
-		u, err := url.Parse(s)
-		if err != nil || strings.EqualFold(u.Scheme, "file") {
-			return ""
-		}
-		host = u.Hostname()
-		path = u.Path
-	} else if h, p, ok := parseSCP(s); ok {
-		host = h
-		path = p
-	} else if idx := strings.IndexByte(s, '/'); idx > 0 {
-		first, rest := s[:idx], s[idx+1:]
-		if strings.ContainsAny(first, ".:") {
-			if at := strings.LastIndexByte(first, '@'); at >= 0 {
-				first = first[at+1:]
-			}
-			host = stripHostPort(first)
-			path = rest
-		}
-	}
-
-	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
-	cleanPath := cleanRemotePath(path)
-	if host == "" || cleanPath == "" {
-		return ""
-	}
-	return host + "/" + cleanPath
-}
-
-func parseSCP(s string) (host, path string, ok bool) {
-	colon := strings.IndexByte(s, ':')
-	if colon <= 0 || colon >= len(s)-1 {
-		return "", "", false
-	}
-	before := s[:colon]
-	after := s[colon+1:]
-	if strings.ContainsAny(before, "/\\ \t") || strings.ContainsAny(after, " \t") {
-		return "", "", false
-	}
-	if at := strings.LastIndexByte(before, '@'); at >= 0 {
-		before = before[at+1:]
-	}
-	if before == "" {
-		return "", "", false
-	}
-	return before, after, true
-}
-
-func stripHostPort(h string) string {
-	if strings.HasPrefix(h, "[") {
-		if end := strings.IndexByte(h, ']'); end > 1 {
-			return h[1:end]
-		}
-	}
-	if c := strings.IndexByte(h, ':'); c >= 0 {
-		return h[:c]
-	}
-	return h
-}
-
-func cleanRemotePath(p string) string {
-	p = strings.ReplaceAll(strings.TrimSpace(p), "\\", "/")
-	parts := strings.Split(p, "/")
-	var kept []string
-	for _, part := range parts {
-		if part != "" {
-			kept = append(kept, part)
-		}
-	}
-	joined := strings.Join(kept, "/")
-	if strings.HasSuffix(strings.ToLower(joined), ".git") {
-		joined = joined[:len(joined)-4]
-	}
-	joined = strings.Trim(joined, "/")
-	return strings.ToLower(joined)
-}
 
 // SelectPrimaryRemote chooses the primary remote without assuming `origin`.
 // Priority:
@@ -289,7 +194,7 @@ func PrimaryRemote(cwd string) string {
 		return ""
 	}
 	_, rawURL := SelectPrimaryRemote(branchRemotes, currentBranch, remoteHeads, remotes)
-	return NormalizeRemote(rawURL)
+	return gitremote.Normalize(rawURL)
 }
 
 // MainBranchHead returns `(branch, commitSHA)` for the repository's main branch

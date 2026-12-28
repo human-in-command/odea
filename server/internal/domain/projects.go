@@ -392,8 +392,6 @@ type ForgeAliasRow struct {
 
 // Regular expressions of the project domain (key, preflight and search scans).
 
-var scpRemoteRe = regexp.MustCompile(`^(?:[^@/\s]+@)?([A-Za-z0-9._-]+):([^/].*)$`)
-
 var slugSepRe = regexp.MustCompile(`[\s_]+`)
 
 var (
