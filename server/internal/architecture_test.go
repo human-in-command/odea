@@ -555,11 +555,29 @@ func checkArchitecture(root string, base baseline) []string {
 		}
 		if fnName, fnStart, fnLines := longestFunction(fileSet, file); fnLines > 0 {
 			if limit, ok := base.MaxFunctionLines[relative]; ok {
-				if fnLines > limit {
+				if limit <= maxFunctionLines {
+					failures = append(failures, formatArchFailure(
+						fmt.Sprintf("%s:1: max_function_lines baseline %d is at or below %d", relative, limit, maxFunctionLines),
+						"max_function_lines entries at or below 120 lines are unnecessary",
+						"remove this entry from max_function_lines in server/internal/architecture_baseline.json",
+						"AGENT_GUIDES/axioms.md#the-code",
+					))
+				} else if fnLines > limit {
 					failures = append(failures, formatArchFailure(
 						fmt.Sprintf("%s:%d: function %s has %d lines, exceeds frozen baseline %d", relative, fnStart, fnName, fnLines, limit),
 						"functions must not grow past their frozen line baseline",
 						"extract smaller helpers with shallow nesting instead of raising the baseline",
+						"AGENT_GUIDES/axioms.md#the-code",
+					))
+				} else if fnLines < limit {
+					whatToDo := fmt.Sprintf("lower max_function_lines for %s from %d to %d in server/internal/architecture_baseline.json", relative, limit, fnLines)
+					if fnLines <= maxFunctionLines {
+						whatToDo = fmt.Sprintf("remove %s from max_function_lines in server/internal/architecture_baseline.json (longest function %s is %d lines)", relative, fnName, fnLines)
+					}
+					failures = append(failures, formatArchFailure(
+						fmt.Sprintf("%s:%d: function %s has %d lines, below frozen baseline %d", relative, fnStart, fnName, fnLines, limit),
+						"max_function_lines baselines must ratchet down when functions shrink",
+						whatToDo,
 						"AGENT_GUIDES/axioms.md#the-code",
 					))
 				}

@@ -243,7 +243,7 @@ func TestGateFunctionLengthRatchet(t *testing.T) {
 		writeSource(t, root, "connector/too_long.go", makeFunc(119))
 		expectFailure(t, checkArchitecture(root, base), fmt.Sprintf("maximum %d", maxFunctionLines))
 	})
-	t.Run("legacy long function frozen, shrink passes, grow fails", func(t *testing.T) {
+	t.Run("legacy long function frozen, shrink must ratchet, grow fails", func(t *testing.T) {
 		t.Parallel()
 		root := t.TempDir()
 		writeSource(t, root, "connector/legacy.go", makeFunc(130))
@@ -251,10 +251,17 @@ func TestGateFunctionLengthRatchet(t *testing.T) {
 		expectPass(t, checkArchitecture(root, base))
 
 		writeSource(t, root, "connector/legacy.go", makeFunc(125))
-		expectPass(t, checkArchitecture(root, base))
+		expectFailure(t, checkArchitecture(root, base), "below frozen baseline")
 
 		writeSource(t, root, "connector/legacy.go", makeFunc(131))
 		expectFailure(t, checkArchitecture(root, base), "exceeds frozen baseline")
+	})
+	t.Run("baseline at or below 120 lines is refused", func(t *testing.T) {
+		t.Parallel()
+		root, base := seedTree(t)
+		writeSource(t, root, "connector/ok.go", makeFunc(100))
+		base.MaxFunctionLines["connector/ok.go"] = 120
+		expectFailure(t, checkArchitecture(root, base), "at or below 120")
 	})
 }
 
