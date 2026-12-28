@@ -28,12 +28,12 @@ func (s *failingSessionPresenceStore) GetPresence(_ context.Context, sessionID i
 	return nil, nil
 }
 
-func (s *failingSessionPresenceStore) UpsertPresence(_ context.Context, p ports.SessionPresence, _ time.Duration) error {
+func (s *failingSessionPresenceStore) UpsertPresence(_ context.Context, pres ports.SessionPresence, _ time.Duration) error {
 	s.upsertCalls++
 	if s.presences == nil {
 		s.presences = make(map[int64]ports.SessionPresence)
 	}
-	s.presences[p.SessionID] = p
+	s.presences[pres.SessionID] = pres
 	return nil
 }
 

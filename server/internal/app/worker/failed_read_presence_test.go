@@ -38,11 +38,11 @@ func (e *failingPresenceEphemeral) GetPresences(ctx context.Context, ids []int64
 	return e.failoverStubEphemeral.GetPresences(ctx, ids)
 }
 
-func (e *failingPresenceEphemeral) UpsertPresence(_ context.Context, p ports.SessionPresence, _ time.Duration) error {
+func (e *failingPresenceEphemeral) UpsertPresence(_ context.Context, pres ports.SessionPresence, _ time.Duration) error {
 	if e.presences == nil {
 		e.presences = make(map[int64]ports.SessionPresence)
 	}
-	e.presences[p.SessionID] = p
+	e.presences[pres.SessionID] = pres
 	return nil
 }
 
@@ -157,12 +157,12 @@ func TestRunEndWithoutThreadTick_SkipsOnPresenceError(t *testing.T) {
 	}
 	svc := newTestService(stubTxManager{}, repo.stores(), &recordingEventBus{}, eph, &stubClock{now: now}, logger, DefaultConfig())
 
-	n, err := svc.RunEndWithoutThreadTick(ctx)
+	count, err := svc.RunEndWithoutThreadTick(ctx)
 	if err != nil {
 		t.Fatalf("RunEndWithoutThreadTick: %v", err)
 	}
-	if n != 0 || len(repo.actions) != 0 || len(repo.sysMessages) != 0 {
-		t.Fatalf("acted on threadless session despite failed presence read: n=%d actions=%+v msgs=%+v", n, repo.actions, repo.sysMessages)
+	if count != 0 || len(repo.actions) != 0 || len(repo.sysMessages) != 0 {
+		t.Fatalf("acted on threadless session despite failed presence read: count=%d actions=%+v msgs=%+v", count, repo.actions, repo.sysMessages)
 	}
 }
 
