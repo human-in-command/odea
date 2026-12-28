@@ -262,3 +262,32 @@ func TestSessionEntryDecodeTolerance(t *testing.T) {
 		}
 	}
 }
+
+func TestPickProcessMultiSessionLink(t *testing.T) {
+	sibling := decodeTestSessions(t, `[{"session_id": 10, "code": "hagol", "agent_type": "zcode", "session_key": "sess_def", "pid": null}]`)
+	all := append(testSessions(t), sibling...)
+	proc := map[int][2]string{935083: {"zcode", "sess_def"}}
+	single := map[int][2]string{1000: {"claude-code", "cle-70"}}
+	cases := []struct {
+		name string
+		pids []int
+		proc map[int][2]string
+		env  map[string]string
+		want int64
+		link CallerLink
+	}{
+		{"multi-session tool with its variable", []int{99999, 935083}, proc,
+			map[string]string{"ZCODE_SESSION_ID": "sess_abc"}, 9, LinkToolProcessVariable},
+		{"multi-session tool without its variable", []int{99999, 935083}, proc, nil, 10, LinkDesignation},
+		{"single-session tool keeps the process link", []int{4242, 1000}, single, nil, 70, LinkProcess},
+	}
+	for _, tc := range cases {
+		found, err := Pick(tc.pids, tc.proc, all, testTools, tc.env, "")
+		if err != nil || found.SessionID != tc.want {
+			t.Fatalf("%s : session %d expected, got %+v (%v)", tc.name, tc.want, found, err)
+		}
+		if found.Link != tc.link {
+			t.Errorf("%s : link %q expected, got %q", tc.name, tc.link, found.Link)
+		}
+	}
+}

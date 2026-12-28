@@ -346,6 +346,7 @@ func pickByGateProcess(pid int, tool, key string, opened []SessionEntry,
 	// session in an autonomous wake-up, or an internal sub-agent,
 	// from borrowing an identity).
 	if multi {
+		link = LinkDesignation
 		if v := toolVariable(tool, tools, indices); v != "" {
 			key, link = v, LinkToolProcessVariable
 		}

@@ -3,6 +3,7 @@ package claude
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -82,5 +83,51 @@ func TestShimStartWritesSessionProofToClaudeEnvFile(t *testing.T) {
 	}
 	if strings.Contains(string(raw2), "ODEA_SESSION_PROOF") {
 		t.Fatalf("unexpected ODEA_SESSION_PROOF in env file: %s", raw2)
+	}
+}
+
+func TestShimStartWritesSessionProofToOwnerOnlyFile(t *testing.T) {
+	const proof = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE"
+	env := func(file string) map[string]string {
+		return map[string]string{"CLAUDE_PID": "4242", "CLAUDE_ENV_FILE": file, "PATH": "/bin"}
+	}
+	service := &shimStartFakeService{env: map[string]string{
+		"ODEA_SESSION_PROOF": proof,
+		"ODEA_SESSION_CODE":  "dalor",
+		"ODEA_SESSION_ID":    "61",
+	}}
+	mode := func(t *testing.T, path string) os.FileMode {
+		t.Helper()
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.Mode().Perm()
+	}
+
+	created := filepath.Join(t.TempDir(), "created.env")
+	var out strings.Builder
+	shimStart(claudeHookInput{Present: true, SessionID: "sess-3", Cwd: "/srv/app"}, env(created), service, &out, machineWithoutAncestry{})
+	if runtime.GOOS != "windows" && mode(t, created) != 0o600 {
+		t.Fatalf("new env file mode = %o, want 600", mode(t, created))
+	}
+
+	wider := filepath.Join(t.TempDir(), "wider.env")
+	if err := os.WriteFile(wider, []byte("export KEEP=1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(wider, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	shimStart(claudeHookInput{Present: true, SessionID: "sess-4", Cwd: "/srv/app"}, env(wider), service, &out, machineWithoutAncestry{})
+	if runtime.GOOS != "windows" && mode(t, wider) != 0o600 {
+		t.Fatalf("existing wider env file mode = %o, want 600", mode(t, wider))
+	}
+	raw, err := os.ReadFile(wider)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(raw), "export KEEP=1\nexport ODEA_SESSION_ID=61\n") || !strings.Contains(string(raw), "export ODEA_SESSION_PROOF="+proof) {
+		t.Fatalf("env file after append = %q", raw)
 	}
 }

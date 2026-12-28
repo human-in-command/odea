@@ -329,12 +329,38 @@ func shimStart(data claudeHookInput, env map[string]string, svc contract.ShimSer
 	}
 	lines := envLines(resp.Env, env, m.Name())
 	if f := env["CLAUDE_ENV_FILE"]; f != "" && len(lines) > 0 {
-		if fh, err := os.OpenFile(f, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
-			fh.WriteString(strings.Join(lines, "\n") + "\n")
-			fh.Close()
-		}
+		writeClaudeEnvFile(f, lines)
 	}
 	return 0
+}
+
+func writeClaudeEnvFile(path string, lines []string) {
+	envFile, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer func() { _ = envFile.Close() }()
+	if hasSessionProof(lines) {
+		info, err := envFile.Stat()
+		if err != nil {
+			return
+		}
+		if info.Mode().Perm()&^0o600 != 0 {
+			if err := envFile.Chmod(0o600); err != nil {
+				return
+			}
+		}
+	}
+	_, _ = envFile.WriteString(strings.Join(lines, "\n") + "\n")
+}
+
+func hasSessionProof(lines []string) bool {
+	for _, l := range lines {
+		if strings.HasPrefix(l, "export ODEA_SESSION_PROOF=") {
+			return true
+		}
+	}
+	return false
 }
 
 type preToolOutput struct {
