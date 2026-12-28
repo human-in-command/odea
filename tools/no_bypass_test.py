@@ -127,6 +127,37 @@ class CeilingTests(unittest.TestCase):
         self.assertEqual(nb.check_json_ceiling(CEIL, js({"a": 1}), js({"a": 1})), [])
 
 
+class TypeScriptRenameTests(unittest.TestCase):
+    def run_checks(self, path: str, base: str, head: str) -> list[str]:
+        return nb.run_checks(ch(statuses={path: "M", "web/js/a/x.ts": "R"},
+                                renamed={"web/js/a/x.ts": "web/js/a/x.js"},
+                                base={path: base}, head={path: head}), "")
+
+    def test_a_ceiling_follows_its_renamed_file_and_a_raised_one_is_refused(self) -> None:
+        for path, key in (("tests/front/screens-strict-ceilings.json", "a/x.%s"),
+                          ("tests/front/architecture-ceilings.json", "js/a/x.%s")):
+            wrap = (lambda d: js(d)) if "strict" in path else (lambda d: js({"max_function_lines": d}))
+            other = key.replace("x", "y") % "js"
+            base = wrap({key % "js": 3, other: 4})
+            self.assertEqual(self.run_checks(path, base, wrap({key % "ts": 3, other: 4})), [], path)
+            raised = self.run_checks(path, base, wrap({key % "ts": 5, other: 2}))
+            self.assertTrue(any("goes from 3 to 5" in e for e in raised), raised)
+
+    def test_a_frozen_constant_follows_its_renamed_file(self) -> None:
+        table = "const FROZEN_JS_OVER_CAP = {\n  '%s': %d,\n  'b.js': 700,\n};\n"
+        base = table % ("web/js/a/x.js", 3)
+        self.assertEqual(self.run_checks(nb.ARCH_TEST, base, table % ("web/js/a/x.ts", 3)), [])
+        raised = self.run_checks(nb.ARCH_TEST, base, table % ("web/js/a/x.ts", 4))
+        self.assertTrue(any("goes from 3 to 4" in e for e in raised), raised)
+
+    def test_the_typecheck_ceiling_of_a_ts_module_is_held(self) -> None:
+        line = "// typecheck-ceiling: %d\nx"
+        for status, renamed in (("R", {"web/js/x.ts": "web/js/x.js"}), ("M", {})):
+            raised = nb.check_typecheck_ceiling(ch(statuses={"web/js/x.ts": status}, renamed=renamed,
+                                                   base={"web/js/x.ts": line % 2}, head={"web/js/x.ts": line % 3}))
+            self.assertTrue(any("goes from 2 to 3" in e for e in raised), raised)
+
+
 def added(path: str, *lines: str, removed: tuple[str, ...] = ()) -> nb.Change:
     return ch(statuses={path: "M"}, added={path: list(lines)}, removed={path: list(removed)})
 

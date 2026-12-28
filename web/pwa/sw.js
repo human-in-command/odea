@@ -1,7 +1,7 @@
 // Distinct from legacy agora-shell so sw-removal.js never purges this cache.
 const PREFIX = 'odea-racine';
 const PAGE = '/';
-// Offline fallback matching web/js/**/*.js (enforced by tests/front/architecture.test.mjs).
+// Offline fallback matching web/js/**/*.{js,ts} (enforced by tests/front/architecture.test.mjs).
 const MODULES = [
   'activity/activity-pure.js',
   'activity/activity-threads-pure.js',
@@ -617,6 +617,7 @@ const VENDOR = ['/static/vendor/agora-3d.js',
 // Server-owned paths bypassed by navigation fallback to avoid serving the SPA shell instead of server routes.
 const RESERVED = ['/api', '/v2', '/static', '/docs', '/redoc', '/openapi.json', '/sw.js',
                   '/favicon.ico', '/ui', '/guest', '/passerelle', '/gateway', '/healthz', '/readyz', '/metrics'];
+const isScreenModule = (f) => f.startsWith(JS) && (f.endsWith('.js') || f.endsWith('.ts'));
 const under = (filePath, p) => filePath === p || filePath.startsWith(p + '/');
 const STATIC = new Set([...SHELL, ...VENDOR]);
 
@@ -626,6 +627,8 @@ let myCache = null;
 let versionPromise = null;
 // Single-flight precache promise so concurrent requests do not download the shell multiple times.
 let preload = null;
+let completeCache = null;
+let completionTriedFor = null;
 
 async function cacheName() {
   if (myCache) return myCache;
@@ -639,7 +642,7 @@ async function readVersion() {
   if (!r.ok) throw new Error('/api/v3/ui/version returned ' + r.status);
   const v = await r.json();
   readSheets = (v.stylesheets || []).filter((f) => f.startsWith(CSS));
-  readModules = (v.modules || []).filter((f) => f.startsWith(JS) && f.endsWith('.js'));
+  readModules = (v.modules || []).filter(isScreenModule);
   return v.version;
 }
 
@@ -659,10 +662,30 @@ function frontVersion() {
   return versionPromise || setVersion();
 }
 
+// A worker from before .ts precached this version without those modules (#2376).
+async function addMissingModules(cache, name) {
+  const missing = [];
+  for (const m of readModules) if (!(await cache.match(m))) missing.push(m);
+  try {
+    if (missing.length) await cache.addAll(missing);
+    completeCache = name;
+  } catch (_) {}
+}
+
+async function completedCache(name) {
+  const cache = await caches.open(name);
+  if (completeCache !== name && completionTriedFor !== versionPromise && readModules.length) {
+    completionTriedFor = versionPromise;
+    if (!preload) preload = addMissingModules(cache, name).finally(() => { preload = null; });
+    await preload;
+  }
+  return cache;
+}
+
 async function currentCache() {
   for (;;) {
     const name = PREFIX + '-' + (await frontVersion());
-    if (name === (await cacheName())) return caches.open(myCache);
+    if (name === (await cacheName())) return completedCache(name);
     if (!preload) {
       preload = (async () => {
         const cache = await caches.open(name);
@@ -759,7 +782,7 @@ self.addEventListener('fetch', (event) => {
   }
   if (STATIC.has(filePath)
       || (filePath.startsWith(CSS) && filePath.endsWith('.css'))
-      || (filePath.startsWith(JS) && filePath.endsWith('.js'))) {
+      || isScreenModule(filePath)) {
     event.respondWith(serveShell(event.request, filePath));
     return;
   }

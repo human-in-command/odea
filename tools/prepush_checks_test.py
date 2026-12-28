@@ -37,7 +37,7 @@ class SelectionTest(unittest.TestCase):
                              [f"golangci-lint ({m})" for m in pc.GO_MODULES], path)
 
     def test_screens(self):
-        for path in ("web/js/a.js", "tests/front/a.test.mjs"):
+        for path in ("web/js/a.js", "web/js/a.ts", "web/guest/a.ts", "tests/front/a.test.mjs"):
             self.assertEqual(names([path]), [
                 "tool name guard", "comment ceilings", "screen architecture and file length",
                 "pure module typing", "screen typing"], path)

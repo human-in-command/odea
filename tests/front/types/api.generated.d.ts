@@ -10034,6 +10034,7 @@ export interface UiOverviewResponse {
   organizations: UiOverviewOrg[] | null;
   teams: UiOverviewTeam[] | null;
   window_s: number;
+  shades?: Record<string, number>;
   unread?: Apiv3UnreadPart[];
 }
 

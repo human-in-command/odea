@@ -768,7 +768,7 @@ cas('no project wears gold, which is the human\'s, and no two projects look alik
 cas('3D scene JS keeps no hardcoded hex literal outside network-palette-pure.js', () => {
   const dir = path.join(STATIC, 'js', 'network');
   const found = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'network-palette-pure.js').sort()) {
+  for (const file of readdirSync(dir).filter((f) => /\.(?:js|ts)$/.test(f) && !/^network-palette-pure\./.test(f)).sort()) {
     const src = readFileSync(path.join(dir, file), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
     for (const m of src.matchAll(/['"]#[0-9a-fA-F]{6}['"]/g)) {
       if (m[0].slice(1, -1).toLowerCase() !== '#ffffff') found.push(`${file}: ${m[0]}`);

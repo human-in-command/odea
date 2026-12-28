@@ -93,6 +93,27 @@ func webCode(src []byte) string {
 	return b.String()
 }
 
+func codeOf(path string, readFile func(string) ([]byte, error)) (string, bool, error) {
+	var code func([]byte) string
+	switch filepath.Ext(path) {
+	case ".go":
+		code = goCode
+	case ".py":
+		code = pythonCode
+	case ".js", ".ts", ".html", ".css":
+		code = webCode
+	case ".json", ".yaml", ".md":
+		code = func(src []byte) string { return string(src) }
+	default:
+		return "", false, nil
+	}
+	src, err := readFile(path)
+	if err != nil {
+		return "", false, err
+	}
+	return code(src), true, nil
+}
+
 func TestNoLivePattern(t *testing.T) {
 	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
 	if err != nil {
@@ -116,34 +137,9 @@ func TestNoLivePattern(t *testing.T) {
 			if places[rel] || strings.HasSuffix(name, "_test.go") || strings.HasPrefix(name, "test_") {
 				return nil
 			}
-			var code string
-			switch filepath.Ext(name) {
-			case ".go":
-				src, err := os.ReadFile(p)
-				if err != nil {
-					return err
-				}
-				code = goCode(src)
-			case ".py":
-				src, err := os.ReadFile(p)
-				if err != nil {
-					return err
-				}
-				code = pythonCode(src)
-			case ".js", ".html", ".css":
-				src, err := os.ReadFile(p)
-				if err != nil {
-					return err
-				}
-				code = webCode(src)
-			case ".json", ".yaml", ".md":
-				src, err := os.ReadFile(p)
-				if err != nil {
-					return err
-				}
-				code = string(src)
-			default:
-				return nil
+			code, read, err := codeOf(p, os.ReadFile)
+			if err != nil || !read {
+				return err
 			}
 			seenSet++
 			if _, patterns := Find(code); len(patterns) > 0 {
@@ -157,6 +153,18 @@ func TestNoLivePattern(t *testing.T) {
 	}
 	if seenSet < 100 {
 		t.Fatalf("%d fichiers lus : le dépôt n'a pas été trouvé depuis %s", seenSet, root)
+	}
+}
+
+func TestNoLivePatternReadsTypeScript(t *testing.T) {
+	code, read, err := codeOf(filepath.Join(t.TempDir(), "a.ts"), func(string) ([]byte, error) {
+		return []byte("// ex agora-hook\nexport const hook: string = \"agora-hook\";\n"), nil
+	})
+	if err != nil || !read {
+		t.Fatalf("a .ts file is not read: %v", err)
+	}
+	if _, m := Find(code); len(m) != 1 {
+		t.Errorf("TypeScript: the string is code: %v", m)
 	}
 }
 

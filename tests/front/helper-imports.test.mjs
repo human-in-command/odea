@@ -10,13 +10,13 @@ function walkJs(base, prefix = '') {
   for (const entry of readdirSync(base, { withFileTypes: true })) {
     const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.isDirectory()) out.push(...walkJs(new URL(`${entry.name}/`, base), rel));
-    else if (entry.name.endsWith('.js')) out.push(rel);
+    else if (/\.(?:js|ts)$/.test(entry.name)) out.push(rel);
   }
   return out.sort();
 }
 
 const files = walkJs(dir);
-const helperFile = files.find((f) => f === 'warm-hibernate-pure.js' || f.endsWith('/warm-hibernate-pure.js'));
+const helperFile = files.find((f) => /(?:^|\/)warm-hibernate-pure\.(?:js|ts)$/.test(f));
 const helperSrc = readFileSync(new URL(helperFile, dir), 'utf8');
 const names = [...helperSrc.matchAll(/^export (?:async )?(?:function|const) (\w+)/gm)].map((m) => m[1]);
 

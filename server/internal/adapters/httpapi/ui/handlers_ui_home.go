@@ -203,6 +203,7 @@ func (h *Handler) handleUIOverview(writer http.ResponseWriter, req *http.Request
 		}
 		payload.Unread = unread.List()
 		filterOverviewByContext(&payload, contextMode, teamVisible)
+		h.addOverviewShades(r.Context(), actor.UserID, &payload)
 		timer.Mark("assemble")
 		httpx.WriteJSON(w, http.StatusOK, payload)
 		timer.Mark("write_json")

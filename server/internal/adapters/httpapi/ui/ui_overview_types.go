@@ -24,6 +24,7 @@ type OverviewResponse struct {
 	Organizations []overviewOrg     `json:"organizations"`
 	Teams         []overviewTeam    `json:"teams"`
 	WindowS       int               `json:"window_s"`
+	Shades        map[string]int    `json:"shades,omitempty"`
 	// Unread names the parts that could not be read. The list of codes can grow.
 	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }

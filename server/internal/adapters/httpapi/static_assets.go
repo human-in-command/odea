@@ -18,7 +18,7 @@ func (rt *Router) listStaticStylesheets() []string {
 		if err == nil {
 			out := make([]string, 0, len(entries))
 			for _, e := range entries {
-				if !e.IsDir() && strings.HasSuffix(e.Name(), ".css") {
+				if !e.IsDir() && isStylesheet(e.Name()) {
 					out = append(out, "/static/css/"+e.Name())
 				}
 			}
@@ -41,8 +41,12 @@ func (rt *Router) listStaticStylesheets() []string {
 	}
 }
 
+func isStylesheet(name string) bool {
+	return strings.HasSuffix(name, ".css")
+}
+
 // staticAssetVersion computes a deterministic 12-hex fingerprint of the static
-// UI shell (index.html, odea.css, css/*.css, js/**/*.js) so /api/v3/ui/version
+// UI shell (index.html, odea.css, css/*.css, js/**/*.{js,ts}) so /api/v3/ui/version
 // changes immediately whenever front-end assets are updated on disk.
 func (rt *Router) staticAssetVersion() string {
 	dir := strings.TrimSpace(rt.deps.StaticDir)
@@ -57,11 +61,11 @@ func (rt *Router) staticAssetVersion() string {
 	}
 	for _, sub := range []struct {
 		dir       string
-		suffix    string
+		match     func(name string) bool
 		recursive bool
 	}{
-		{dir: "css", suffix: ".css", recursive: false},
-		{dir: "js", suffix: ".js", recursive: true},
+		{dir: "css", match: isStylesheet, recursive: false},
+		{dir: "js", match: isScreenModule, recursive: true},
 	} {
 		subDir := filepath.Join(dir, sub.dir)
 		if !sub.recursive {
@@ -70,7 +74,7 @@ func (rt *Router) staticAssetVersion() string {
 				continue
 			}
 			for _, e := range entries {
-				if !e.IsDir() && strings.HasSuffix(e.Name(), sub.suffix) {
+				if !e.IsDir() && sub.match(e.Name()) {
 					files = append(files, sub.dir+"/"+e.Name())
 				}
 			}
@@ -84,7 +88,7 @@ func (rt *Router) staticAssetVersion() string {
 			if walkErr != nil {
 				return walkErr
 			}
-			if d.IsDir() || !strings.HasSuffix(d.Name(), sub.suffix) {
+			if d.IsDir() || !sub.match(d.Name()) {
 				return nil
 			}
 			rel, relErr := filepath.Rel(dir, p)

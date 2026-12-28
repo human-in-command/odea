@@ -1,6 +1,7 @@
 
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import * as nodeModule from 'node:module';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +31,22 @@ function walkWithExt(dir, ext, prefix = '') {
     }
   }
   return out.sort();
+}
+
+function isScreenModule(name) {
+  return /\.(?:js|ts)$/.test(name);
+}
+
+function isPureModule(name) {
+  return /-pure\.(?:js|ts)$/.test(name);
+}
+
+function codeOfModule(name, source) {
+  return name.endsWith('.ts') ? nodeModule.stripTypeScriptTypes(source) : source;
+}
+
+function readModule(filePath) {
+  return codeOfModule(filePath, readText(filePath));
 }
 
 function lineCount(content) {
@@ -227,10 +244,10 @@ function browserGlobalHits(stripped) {
   return hits;
 }
 
-const JS_FILES = walkWithExt(JS_DIR, '.js');
+const JS_FILES = walkWithExt(JS_DIR, '').filter(isScreenModule);
 // web/vendor is third-party code: not ours to rename.
 const OWN_WEB_FILES = walkWithExt(WEB_DIR, '').filter((f) => !f.startsWith('vendor/'));
-const OWN_JS_FILES = OWN_WEB_FILES.filter((f) => f.endsWith('.js'));
+const OWN_JS_FILES = OWN_WEB_FILES.filter(isScreenModule);
 const CSS_FILES = walkWithExt(CSS_DIR, '.css');
 const INDEX_HTML = readText(INDEX_PATH);
 
@@ -312,7 +329,43 @@ test('unit: withinFrozenCap is one-directional (shrinking passes, growing fails)
   assert.ok(msg.includes('web/js/example.js:12') && msg.includes('Rule:') && msg.includes('What to do:') && msg.includes('Guide:'));
 });
 
-test('guardrail 1: sw.js MODULES is exactly web/js/**/*.js (no missing, ghost or duplicate)', () => {
+test('unit: a .ts file is a screen module, and a .ts pure module is held as pure', () => {
+  assert.deepEqual(['a.js', 'core/a.ts', 'a-pure.ts', 'a.css', 'a.ts.map'].filter(isScreenModule), ['a.js', 'core/a.ts', 'a-pure.ts']);
+  assert.deepEqual(['a-pure.ts', 'a-pure.js', 'a.ts'].filter(isPureModule), ['a-pure.ts', 'a-pure.js']);
+});
+
+test('unit: a .ts module that breaks a rule on code is caught once its types are blanked', () => {
+  const code = (lines) => codeOfModule('planted-pure.ts', lines.join('\n'));
+  const longTyped = code(['export function long(a: number, b?: string): Record<string, number> {', ...Array(130).fill('  a += 1;'), '}']);
+  assert.equal(longestJsFunction(longTyped).lines, 132);
+  const global = code(['export const title = (e: Event): string => document.title as string;']);
+  assert.deepEqual(browserGlobalHits(stripCommentsStrings(global)), { 'document.': 1 });
+  const french = code(['export const titre: string = "x";', 'const t = { raison: 1 as number };']);
+  assert.equal(countJsFrenchIdentifiers(stripCommentsStrings(french)), 1);
+  assert.equal(countJsFrenchProperties(stripCommentsStrings(french)), 1);
+  assert.deepEqual(extractSpecifiers(code(["import type { A } from './types.ts';", "import { b } from './b.ts';"])), ['./b.ts']);
+});
+
+test('TypeScript under web/ only needs its types removed: no enum, namespace or parameter property', () => {
+  for (const source of ['enum A { B }', 'namespace A { export const b = 1; }', 'class A { constructor(private b: number) {} }']) {
+    assert.throws(() => codeOfModule('planted.ts', source), source);
+  }
+  const refused = [];
+  for (const f of OWN_WEB_FILES.filter((name) => name.endsWith('.ts'))) {
+    try {
+      readModule(path.join(WEB_DIR, f));
+    } catch (error) {
+      refused.push(`web/${f}: ${error.message}`);
+    }
+  }
+  assert.deepEqual(refused, [], formatArchFailure(refused.join('; '), 'the server only removes types', 'write the construct in plain JavaScript with type annotations', 'AGENT_GUIDES/screens.md'));
+});
+
+test('web/pwa/ stays JavaScript', () => {
+  assert.deepEqual(OWN_WEB_FILES.filter((f) => f.startsWith('pwa/') && f.endsWith('.ts')), []);
+});
+
+test('guardrail 1: sw.js MODULES is exactly web/js/**/*.{js,ts} (no missing, ghost or duplicate)', () => {
   const swText = readText(SW_PATH);
   const m = swText.match(/const MODULES\s*=\s*\[(.*?)\];/s);
   assert.ok(m, formatArchFailure('web/pwa/sw.js:1', 'sw.js must declare const MODULES = [...]', 'restore const MODULES = [...] in web/pwa/sw.js', 'AGENT_GUIDES/screens.md'));
@@ -343,7 +396,7 @@ test('guardrail 2: index.html /static/css links are exactly web/css/*.css', () =
   assert.deepEqual(orphan, [], formatArchFailure(`web/css/ (${orphan.join(', ')})`, 'every web/css/*.css stylesheet must be linked from index.html', 'add <link rel="stylesheet" href="/static/css/..."> in web/index.html', 'AGENT_GUIDES/screens.md'));
 });
 
-test('guardrail 3a: every import in web/js/**/*.js is relative and resolves to an existing file', () => {
+test('guardrail 3a: every import in web/js/**/*.{js,ts} is relative and resolves to an existing file', () => {
   const bare = [];
   const unresolved = [];
   for (const f of JS_FILES) {
@@ -361,7 +414,7 @@ test('guardrail 3a: every import in web/js/**/*.js is relative and resolves to a
   assert.deepEqual(unresolved, [], formatArchFailure(unresolved.join('; '), 'every ES module import must resolve to an existing file', 'fix the import path or restore the target file', 'AGENT_GUIDES/screens.md'));
 });
 
-test('guardrail 3b: every web/js/**/*.js is referenced by index.html or another web/js/**/*.js', () => {
+test('guardrail 3b: every web/js/**/*.{js,ts} is referenced by index.html or another one', () => {
   const referenced = new Set(
     [...INDEX_HTML.matchAll(/src="\/static\/js\/([^"]+)"/g)].map((x) => x[1]),
   );
@@ -378,10 +431,10 @@ test('guardrail 3b: every web/js/**/*.js is referenced by index.html or another 
   assert.deepEqual(dead, [], formatArchFailure(dead.join(', '), 'every web/js/**/*.js module must be reachable from index.html', 'import the module where it is used or delete the dead file', 'AGENT_GUIDES/screens.md'));
 });
 
-test('guardrail 4a: *-pure.js files access no browser global after stripping comments and strings', () => {
+test('guardrail 4a: *-pure.{js,ts} files access no browser global after stripping comments and strings', () => {
   const violations = [];
-  for (const f of JS_FILES.filter((x) => x.endsWith('-pure.js'))) {
-    const stripped = stripCommentsStrings(readText(path.join(JS_DIR, f)));
+  for (const f of JS_FILES.filter(isPureModule)) {
+    const stripped = stripCommentsStrings(readModule(path.join(JS_DIR, f)));
     for (const [name, count] of Object.entries(browserGlobalHits(stripped))) {
       violations.push(`${f}: ${name} x${count}`);
     }
@@ -389,7 +442,7 @@ test('guardrail 4a: *-pure.js files access no browser global after stripping com
   assert.deepEqual(violations, [], formatArchFailure(violations.join('; '), '*-pure.js modules must stay DOM-free (no browser globals)', 'move DOM/browser access to the display module and pass plain values into *-pure.js', 'AGENT_GUIDES/screens.md'));
 });
 
-test('guardrail 4b: *-pure.js files only import *-pure.js or the frozen allow-list', () => {
+test('guardrail 4b: *-pure.{js,ts} files only import pure modules or the frozen allow-list', () => {
   const allowList = new Set([
     'tools.js',
     'core/tools.js',
@@ -397,14 +450,14 @@ test('guardrail 4b: *-pure.js files only import *-pure.js or the frozen allow-li
     'plans/plan-metering.js',
   ]);
   const bad = [];
-  for (const f of JS_FILES.filter((x) => x.endsWith('-pure.js'))) {
+  for (const f of JS_FILES.filter(isPureModule)) {
     const abs = path.join(JS_DIR, f);
-    for (const spec of extractSpecifiers(readText(abs))) {
+    for (const spec of extractSpecifiers(readModule(abs))) {
       const resolved = resolveSpecifier(abs, spec);
       const rel = resolved !== null && resolved.startsWith(JS_DIR + path.sep)
         ? path.relative(JS_DIR, resolved).split(path.sep).join('/')
         : null;
-      if (rel === null || !(rel.endsWith('-pure.js') || allowList.has(rel))) {
+      if (rel === null || !(isPureModule(rel) || allowList.has(rel))) {
         bad.push(`${f} -> ${spec}`);
       }
     }
@@ -429,7 +482,7 @@ test('guardrail 5b: .innerHTML/.outerHTML/.insertAdjacentHTML never exceed the f
   const violations = [];
   for (const f of JS_FILES) {
     const rel = `web/js/${f}`;
-    const stripped = stripCommentsStrings(readText(path.join(JS_DIR, f)));
+    const stripped = stripCommentsStrings(readModule(path.join(JS_DIR, f)));
     const count = [...stripped.matchAll(/\.(?:innerHTML|outerHTML|insertAdjacentHTML)\b/g)].length;
     const limit = FROZEN_INNERHTML[rel] ?? 0;
     if (!withinFrozenCap(count, limit)) {
@@ -451,7 +504,7 @@ test('guardrail 5b: .innerHTML/.outerHTML/.insertAdjacentHTML never exceed the f
 test('guardrail 5c: no module under web/js/ calls setAttribute(\'style\', ...) (CSP style-src self ignores it)', () => {
   const offenders = [];
   for (const f of JS_FILES) {
-    const code = stripComments(readText(path.join(JS_DIR, f)));
+    const code = stripComments(readModule(path.join(JS_DIR, f)));
     if (/\.setAttribute\(\s*(['"`])style\1/.test(code)) offenders.push(`web/js/${f}`);
   }
   assert.deepEqual(offenders, [], formatArchFailure(offenders.join('; '), 'setAttribute(\'style\', ...) is ignored under the CSP style-src self directive', 'set element.style.setProperty(...) or element.style.cssText instead', 'AGENT_GUIDES/screens.md'));
@@ -568,7 +621,7 @@ test('guardrail 7: :free/-free suffix parsing never exceeds the frozen counts', 
   const violations = [];
   for (const f of JS_FILES) {
     const rel = `web/js/${f}`;
-    const count = freeSuffixParsingHits(stripComments(readText(path.join(JS_DIR, f))));
+    const count = freeSuffixParsingHits(stripComments(readModule(path.join(JS_DIR, f))));
     const limit = FROZEN_FREE_SUFFIX_PARSING[rel] ?? 0;
     if (!withinFrozenCap(count, limit)) {
       violations.push(`${rel}: ${count} > frozen ${limit}`);
@@ -590,12 +643,12 @@ test('guardrail 8: every web/js/**/*-pure.js module is typechecked under tsconfi
   const tsconfig = JSON.parse(readText(path.join(TEST_DIR, 'tsconfig.check.json')));
   assert.deepEqual(
     tsconfig.include,
-    ['../../web/js/**/*-pure.js'],
-    'tsconfig.check.json must check every pure module through the pattern ../../web/js/**/*-pure.js',
+    ['../../web/js/**/*-pure.js', '../../web/js/**/*-pure.ts'],
+    'tsconfig.check.json must check every pure module through the patterns ../../web/js/**/*-pure.js and *-pure.ts',
   );
   assert.deepEqual(tsconfig.files, ['./types/api.d.ts'], 'tsconfig.check.json files must hold only ./types/api.d.ts');
-  const pureFiles = JS_FILES.filter((f) => f.endsWith('-pure.js'));
-  const unchecked = pureFiles.filter((f) => !readText(path.join(JS_DIR, f)).match(/^\/\/ @ts-check/m));
+  const pureFiles = JS_FILES.filter(isPureModule);
+  const unchecked = pureFiles.filter((f) => f.endsWith('.js') && !readText(path.join(JS_DIR, f)).match(/^\/\/ @ts-check/m));
   assert.deepEqual(
     unchecked,
     [],
@@ -604,16 +657,16 @@ test('guardrail 8: every web/js/**/*-pure.js module is typechecked under tsconfi
 });
 
 test('guardrail 9: no import cycle between *-pure.js modules', () => {
-  const pureFiles = JS_FILES.filter((f) => f.endsWith('-pure.js'));
+  const pureFiles = JS_FILES.filter(isPureModule);
   const pureSet = new Set(pureFiles);
   const importsOf = (f) => {
     const abs = path.join(JS_DIR, f);
     const deps = new Set();
-    for (const spec of extractSpecifiers(readText(abs))) {
+    for (const spec of extractSpecifiers(readModule(abs))) {
       const resolved = resolveSpecifier(abs, spec);
       if (resolved !== null && resolved.startsWith(JS_DIR + path.sep)) {
         const rel = path.relative(JS_DIR, resolved).split(path.sep).join('/');
-        if (rel.endsWith('-pure.js') && pureSet.has(rel)) deps.add(rel);
+        if (pureSet.has(rel)) deps.add(rel);
       }
     }
     return [...deps].sort();
@@ -985,7 +1038,7 @@ test('guardrail 10: JS function length never exceeds 120 lines or the per-file f
   );
   const violations = [];
   for (const f of JS_FILES) {
-    const best = longestJsFunction(readText(path.join(JS_DIR, f)));
+    const best = longestJsFunction(readModule(path.join(JS_DIR, f)));
     const limit = frozen[f] ?? JS_FUNCTION_CAP;
     if (!withinFrozenCap(best.lines, limit)) {
       violations.push(`${f}:${best.startLine} ${best.name} (${best.lines} lines > ${limit} allowed)`);
@@ -1015,7 +1068,7 @@ test('guardrail 11: JS import cycles never exceed the per-file frozen intra-cycl
   for (const f of JS_FILES) {
     const abs = path.join(JS_DIR, f);
     const deps = new Set();
-    for (const spec of extractSpecifiers(readText(abs))) {
+    for (const spec of extractSpecifiers(readModule(abs))) {
       const resolved = resolveSpecifier(abs, spec);
       if (resolved !== null && resolved.startsWith(JS_DIR + path.sep)) {
         const rel = path.relative(JS_DIR, resolved).split(path.sep).join('/');
@@ -1054,7 +1107,7 @@ test('guardrail 12: JS French identifier declarations never exceed the per-file 
   );
   const violations = [];
   for (const f of OWN_JS_FILES) {
-    const count = countJsFrenchIdentifiers(stripCommentsStrings(readText(path.join(WEB_DIR, f))));
+    const count = countJsFrenchIdentifiers(stripCommentsStrings(readModule(path.join(WEB_DIR, f))));
     const limit = frozen[f] ?? 0;
     if (!withinFrozenCap(count, limit)) {
       violations.push(`${f}: ${count} French identifier(s) > ${limit} allowed`);
@@ -1093,7 +1146,7 @@ test('guardrail 12b: French property names under web/ match the per-file ceiling
   );
   const violations = [];
   for (const f of OWN_JS_FILES) {
-    const count = countJsFrenchProperties(stripCommentsStrings(readText(path.join(WEB_DIR, f))));
+    const count = countJsFrenchProperties(stripCommentsStrings(readModule(path.join(WEB_DIR, f))));
     const limit = frozen[f] ?? 0;
     if (count > limit) violations.push(`${f}: ${count} French property name(s) > ${limit} allowed`);
     // A ceiling above the count lets a French name in later without a new violation: lower it.
@@ -1319,11 +1372,10 @@ test('guardrail 15: tests/front/ files never read source text beyond the frozen 
   );
 });
 
-const SCREEN_SOURCE_FILES = [...walkWithExt(JS_DIR, '.js'), ...walkWithExt(JS_DIR, '.ts')].sort();
 let screenSourceCache = null;
 
 function readScreenSources() {
-  screenSourceCache ??= SCREEN_SOURCE_FILES.map((f) => ({ rel: `web/js/${f}`, src: readText(path.join(JS_DIR, f)) }));
+  screenSourceCache ??= JS_FILES.map((f) => ({ rel: `web/js/${f}`, src: readText(path.join(JS_DIR, f)) }));
   return screenSourceCache;
 }
 

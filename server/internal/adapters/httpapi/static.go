@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"odea/server/internal/adapters/typescript"
 )
 
 func init() {
@@ -114,6 +116,7 @@ func optionalFile(path string, headers ...string) (http.Handler, bool) {
 
 func (rt *Router) registerAssetRoutes(absDir string) {
 	fileServer := http.StripPrefix("/static/", http.FileServer(http.Dir(absDir)))
+	typeScript := typescript.NewServer(absDir, rt.deps.Logger)
 	staticHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if strings.HasPrefix(r.URL.Path, "/static/vendor/") || strings.HasPrefix(r.URL.Path, "/static/fonts/") {
@@ -123,6 +126,9 @@ func (rt *Router) registerAssetRoutes(absDir string) {
 		}
 		if strings.HasSuffix(r.URL.Path, ".mjs") {
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		}
+		if typeScript.Serve(w, r, strings.TrimPrefix(r.URL.Path, "/static")) {
+			return
 		}
 		fileServer.ServeHTTP(w, r)
 	})
@@ -278,6 +284,10 @@ func (rt *Router) registerSPARoutes(indexHandler http.Handler) {
 	}
 }
 
+func isScreenModule(name string) bool {
+	return strings.HasSuffix(name, ".js") || strings.HasSuffix(name, ".ts")
+}
+
 // listStaticModules returns the sorted /static/js/<relpath> POSIX paths currently
 // present under StaticDir so the service worker precaches the live module set
 // across deployments that add, rename, or remove ES modules.
@@ -296,7 +306,7 @@ func (rt *Router) listStaticModules() []string {
 		if walkErr != nil {
 			return walkErr
 		}
-		if d.IsDir() || !strings.HasSuffix(d.Name(), ".js") {
+		if d.IsDir() || !isScreenModule(d.Name()) {
 			return nil
 		}
 		rel, relErr := filepath.Rel(jsDir, p)

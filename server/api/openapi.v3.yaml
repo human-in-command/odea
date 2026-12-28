@@ -49114,6 +49114,10 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiOverviewOrg'
+        shades:
+          type: object
+          additionalProperties:
+            type: integer
         sharing:
           $ref: '#/components/schemas/UiOverviewSharing'
         teams:
