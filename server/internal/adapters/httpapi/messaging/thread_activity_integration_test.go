@@ -288,11 +288,12 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 		LastPulseAt: &now,
 	})
 	setPres(ports.SessionPresence{
-		SessionID:      sessBgOnly,
-		LastSeenAt:     now,
-		ActivityState:  "idle",
-		ActivityDetail: "job de fond",
-		ActivityAt:     &now,
+		SessionID:          sessBgOnly,
+		LastSeenAt:         now,
+		ActivityState:      "idle",
+		ActivityDetail:     "job de fond",
+		ActivityBackground: true,
+		ActivityAt:         &now,
 	})
 	setPres(ports.SessionPresence{
 		SessionID:     sessBothWork,
@@ -301,11 +302,12 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 		ActivityAt:    &now,
 	})
 	setPres(ports.SessionPresence{
-		SessionID:      sessBothBg,
-		LastSeenAt:     now,
-		ActivityState:  "idle",
-		ActivityDetail: "background job",
-		ActivityAt:     &now,
+		SessionID:          sessBothBg,
+		LastSeenAt:         now,
+		ActivityState:      "idle",
+		ActivityDetail:     "background job",
+		ActivityBackground: true,
+		ActivityAt:         &now,
 	})
 
 	// Helper to index thread maps by ID field.
