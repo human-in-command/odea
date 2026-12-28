@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Draw the sharing image of every language from its generated page, over a moment of the original dark film. Run it after build.py.
 
-  python3 site-src/share.py --films <folder of the original dark videos>         # every language
-  python3 site-src/share.py --films <folder of the original dark videos> fr ja   # only these ones
-  CHROMIUM=/path/to/chrome python3 site-src/share.py --films <folder>
+  python3 tools/site/share.py --films <folder of the original dark videos>         # every language
+  python3 tools/site/share.py --films <folder of the original dark videos> fr ja   # only these ones
+  CHROMIUM=/path/to/chrome python3 tools/site/share.py --films <folder>
 
 Expects `film-<code>-sombre-1080p.mp4` in `--films` for each language listed in `media.json`.
 Needs Chromium, ffmpeg and ImageMagick. The images are committed: neither the build nor the tests draw them.
@@ -80,7 +80,7 @@ def main() -> int:
     parser.add_argument("codes", nargs="*")
     arguments = parser.parse_args()
     source = pathlib.Path(__file__).resolve().parent
-    site = source.parent / "site"
+    site = source.parents[1] / "site"
     own_films = load_media_config(source / "media.json")["films"]
     chosen = [language for language in LANGUAGES if not arguments.codes or language["code"] in arguments.codes]
     films = {language["code"]: language["code"] if language["code"] in own_films else "en" for language in chosen}

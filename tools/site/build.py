@@ -2,8 +2,8 @@
 """Zero-dependency static site generator for the 12-language Odea homepage.
 
 Usage, from the repository root:
-  python3 site-src/build.py                                      # the twelve languages
-  python3 site-src/build.py --out-dir /tmp/site --media-root media/   # local preview, videos in /tmp/site/media/
+  python3 tools/site/build.py                                      # the twelve languages
+  python3 tools/site/build.py --out-dir /tmp/site --media-root media/   # local preview, videos in /tmp/site/media/
 
 Videos are served by the portal, one folder per version (`root` in media.json); their stills live in site/assets/.
 A language joins `films` in media.json only once its six files exist, dark and light. The others show the English film.
@@ -699,7 +699,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Build static Odea homepage HTML files and sitemap.xml.")
     ap.add_argument("--src-dir", type=pathlib.Path, default=here, help="Directory holding template.html and texts/")
     ap.add_argument("--texts-dir", type=pathlib.Path, default=None, help="Override directory holding <lang>.json")
-    ap.add_argument("--out-dir", type=pathlib.Path, default=here.parent / "site", help="Output site/ directory")
+    ap.add_argument("--out-dir", type=pathlib.Path, default=here.parents[1] / "site", help="Output site/ directory")
     ap.add_argument("--film-dir", type=pathlib.Path, default=None, help="Directory holding the film posters")
     ap.add_argument("--media-root", type=str, default=None, help="Address of the videos instead of `root` in media.json")
     ap.add_argument("--available", action="store_true", help="Build only languages whose <lang>.json currently exists")
