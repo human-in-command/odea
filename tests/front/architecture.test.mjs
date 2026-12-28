@@ -64,7 +64,7 @@ const REGEX_KEYWORDS = new Set([
   'instanceof', 'yield', 'await', 'else', 'do', 'new',
 ]);
 
-function stripCode(src, keepLiterals, preserveNewlines = false) {
+function stripCode(src, keepLiterals, preserveNewlines = false, holes = null) {
   let out = '';
   let i = 0;
   const n = src.length;
@@ -83,7 +83,7 @@ function stripCode(src, keepLiterals, preserveNewlines = false) {
     if ('(,=:[!&|?;{}+-*%<>^~'.includes(prevSig)) return true;
     return REGEX_KEYWORDS.has(prevWord);
   }
-  function skipString(q) {
+  function skipString(q, record = true) {
     i += 1;
     while (i < n) {
       const ch = src[i];
@@ -91,9 +91,10 @@ function stripCode(src, keepLiterals, preserveNewlines = false) {
       if (q === '`' && ch === '$' && src[i + 1] === '{') {
         let depth = 1;
         i += 2;
+        const holeStart = i;
         while (i < n && depth > 0) {
           const c2 = src[i];
-          if (c2 === "'" || c2 === '"' || c2 === '`') { skipString(c2); continue; }
+          if (c2 === "'" || c2 === '"' || c2 === '`') { skipString(c2, false); continue; }
           if (c2 === '/' && src[i + 1] === '/') {
             const j = src.indexOf('\n', i);
             i = j === -1 ? n : j;
@@ -108,6 +109,7 @@ function stripCode(src, keepLiterals, preserveNewlines = false) {
           else if (c2 === '}') depth -= 1;
           i += 1;
         }
+        if (record && holes !== null) holes.push(stripCode(src.slice(holeStart, i - 1), false, false, holes));
         continue;
       }
       if (ch === q) { i += 1; break; }
@@ -1315,6 +1317,249 @@ test('guardrail 15: tests/front/ files never read source text beyond the frozen 
       'AGENT_GUIDES/testing.md',
     ),
   );
+});
+
+const SCREEN_SOURCE_FILES = [...walkWithExt(JS_DIR, '.js'), ...walkWithExt(JS_DIR, '.ts')].sort();
+let screenSourceCache = null;
+
+function readScreenSources() {
+  screenSourceCache ??= SCREEN_SOURCE_FILES.map((f) => ({ rel: `web/js/${f}`, src: readText(path.join(JS_DIR, f)) }));
+  return screenSourceCache;
+}
+
+function countPerFile(sources, countFile) {
+  const counts = {};
+  for (const { rel, src } of sources) {
+    const n = countFile(rel, src);
+    if (n > 0) counts[rel] = n;
+  }
+  return counts;
+}
+
+function ceilingDrift(counts, ceilings) {
+  const drift = [];
+  for (const rel of [...new Set([...Object.keys(counts), ...Object.keys(ceilings)])].sort()) {
+    const actual = counts[rel] ?? 0;
+    const ceiling = ceilings[rel] ?? 0;
+    if (actual > ceiling) drift.push(`${rel}: ${actual} > ceiling ${ceiling}`);
+    if (actual < ceiling) drift.push(`${rel}: ${actual} < ceiling ${ceiling}, lower the ceiling to ${actual}`);
+  }
+  return drift;
+}
+
+const SERVER_COPY_MENTION = /\b(?:cop(?:y|ies|ied)|mirror\w*|duplicat\w*|replicat\w*)\b[^\n;.]*?\bserver\b|\bserver\b[^\n;.]*?\b(?:cop(?:y|ies|ied)|mirror\w*|duplicat\w*|replicat\w*)\b|\bmatch(?:es)?\s+(?:the\s+)?server\b/gi;
+
+const SERVER_COPY_CEILINGS = {
+  'web/js/admin/logins-pure.js': 2,
+  'web/js/core/paths-pure.js': 1,
+  'web/js/decks/decks-anchors-pure.js': 1,
+  'web/js/decks/decks-merge-pure.js': 1,
+  'web/js/events/events-pure.js': 1,
+  'web/js/sessions/warm-hibernate-pure.js': 1,
+  'web/js/usage/usage-explore-pure.js': 1,
+  'web/js/wakeups/wakeups-pure.js': 2,
+};
+
+function serverCopyDrift(sources) {
+  return ceilingDrift(countPerFile(sources, (rel, src) => [...src.matchAll(SERVER_COPY_MENTION)].length), SERVER_COPY_CEILINGS);
+}
+
+const RAW_IN_TURN_CEILINGS = {
+  'web/js/for-you/for-you-ops.js': 1,
+  'web/js/network/network-view-state.js': 1,
+  'web/js/participants/participants-gauge.js': 1,
+  'web/js/sessions/sessions-pure.js': 2,
+  'web/js/threads/thread-sheet-pure.js': 1,
+};
+
+const RAW_BUSY_CEILINGS = {
+  'web/js/core/core-dom.js': 1,
+  'web/js/sessions/sessions-pure.js': 1,
+};
+
+const RAW_ANSWERED_CEILINGS = {
+  'web/js/documents/all-documents-groups-pure.js': 1,
+  'web/js/documents/documents-thread-pure.js': 5,
+};
+
+const RAW_READER_STATE_CEILINGS = {
+  'web/js/decks/decks-answer-pure.js': 4,
+  'web/js/decks/decks-screen-answer.js': 2,
+  'web/js/decks/decks-screen-draw.js': 1,
+  'web/js/decks/decks-screen-read.js': 1,
+  'web/js/decks/decks-version-pure.js': 2,
+  'web/js/documents/all-documents-basics-pure.js': 1,
+  'web/js/documents/all-documents-groups-pure.js': 3,
+  'web/js/documents/documents-thread-pure.js': 1,
+  'web/js/for-you/for-you-deck-pure.js': 3,
+  'web/js/for-you/for-you-sections-pure.js': 1,
+};
+
+const RAW_CREATE_TINTS_CEILINGS = {
+  'web/js/core/core-ident.js': 2,
+  'web/js/sessions/sessions-shared.js': 2,
+};
+
+const SCREEN_RAW_READS = [
+  { name: 'in_turn', allowed: 'activity/activity-pure.js', text: 'code', pattern: /\.in_turn\b(?!\s*=[^=])/g, ceilings: RAW_IN_TURN_CEILINGS },
+  { name: 'busy', allowed: 'core/core-ident.js', text: 'literals', pattern: /\.state\s*[!=]==\s*'busy'/g, ceilings: RAW_BUSY_CEILINGS },
+  { name: 'answered', allowed: 'documents/documents-names-pure.js', text: 'code', pattern: /(?<!\b(?:groups|counts))\.answered\b(?!\s*=[^=])/g, ceilings: RAW_ANSWERED_CEILINGS },
+  { name: 'reader.state', allowed: 'documents/documents-names-pure.js', text: 'code', pattern: /\breader\??\.state\b(?!\s*=[^=])/g, ceilings: RAW_READER_STATE_CEILINGS },
+  { name: 'createTints', allowed: 'core/tints-pure.js', text: 'code', pattern: /\bcreateTints\s*\(/g, ceilings: RAW_CREATE_TINTS_CEILINGS },
+];
+
+
+function codeWithHoles(src) {
+  const holes = [];
+  const code = stripCode(src, false, false, holes);
+  return `${code}\n${holes.join('\n')}`;
+}
+
+function rawReadCount(rule, rel, src) {
+  if (rel === `web/js/${rule.allowed}`) return 0;
+  const text = rule.text === 'literals' ? stripComments(src) : codeWithHoles(src);
+  return [...text.matchAll(rule.pattern)].length;
+}
+
+function screenRawReadDrift(sources) {
+  return SCREEN_RAW_READS.flatMap((rule) =>
+    ceilingDrift(countPerFile(sources, (rel, src) => rawReadCount(rule, rel, src)), rule.ceilings)
+      .map((line) => `${rule.name} ${line}`));
+}
+
+const SERVER_ANSWER_WRITE = /\.(?:answered|in_turn|badge|deck_state|archived_at|unread|remaining)\s*(?:=(?!=)|\+\+|--|\+=|-=)/g;
+
+const SERVER_ANSWER_WRITE_CEILINGS = {
+  'web/js/documents/documents-thread-pure.js': 2,
+  'web/js/for-you/for-you.js': 1,
+};
+
+function serverAnswerWriteDrift(sources) {
+  return ceilingDrift(countPerFile(sources, (rel, src) => [...codeWithHoles(src).matchAll(SERVER_ANSWER_WRITE)].length), SERVER_ANSWER_WRITE_CEILINGS);
+}
+
+const SENTENCE_COMPARISON = /(?:===|!==|==|!=|\.(?:includes|startsWith|endsWith|indexOf)\()\s*(['"])[^'"\\\n]*\p{L}[^\S\n]+\p{L}[^'"\\\n]*\1|(['"])[^'"\\\n]*\p{L}[^\S\n]+\p{L}[^'"\\\n]*\2\s*(?:===|!==|==|!=)/gu;
+
+const SENTENCE_COMPARISON_CEILINGS = {
+  'web/js/events/events-documents-pure.js': 2,
+};
+
+function sentenceComparisonDrift(sources) {
+  return ceilingDrift(countPerFile(sources, (rel, src) => [...stripComments(src).matchAll(SENTENCE_COMPARISON)].length), SENTENCE_COMPARISON_CEILINGS);
+}
+
+test('guardrail 16: web/js never mentions a copy of a server rule (comments included)', () => {
+  const drift = serverCopyDrift(readScreenSources());
+  assert.deepEqual(
+    drift,
+    [],
+    formatArchFailure(
+      drift.join('; '),
+      'a screen module must not hold a copy of a server rule',
+      'read the value the server sends, or move the rule to server/internal/domain/ or shared/ and test it there; lower the ceiling when a copy goes',
+      'AGENT_GUIDES/screens.md',
+    ),
+  );
+});
+
+test('guardrail 17: in_turn, busy, answered, reader.state and createTints are used only in their one allowed module', () => {
+  const owners = SCREEN_RAW_READS.map((rule) => `${rule.name} in web/js/${rule.allowed}`).join('; ');
+  const drift = screenRawReadDrift(readScreenSources());
+  assert.deepEqual(
+    drift,
+    [],
+    formatArchFailure(
+      drift.join('; '),
+      `each guarded name is read or called only in its module: ${owners}`,
+      'move the read or the call into the allowed module and export the decision from it',
+      'AGENT_GUIDES/screens.md',
+    ),
+  );
+});
+
+test('guardrail 18: a screen never writes into a server answer kept in memory', () => {
+  const drift = serverAnswerWriteDrift(readScreenSources());
+  assert.deepEqual(
+    drift,
+    [],
+    formatArchFailure(
+      drift.join('; '),
+      'answered, in_turn, badge, deck_state, archived_at, unread and remaining are set by the server only',
+      'keep the server answer read-only: compute the derived value in the module that owns it, or ask the server for it',
+      'AGENT_GUIDES/screens.md',
+    ),
+  );
+});
+
+test('guardrail 19: a screen never decides on a sentence written in natural language', () => {
+  const drift = sentenceComparisonDrift(readScreenSources());
+  assert.deepEqual(
+    drift,
+    [],
+    formatArchFailure(
+      drift.join('; '),
+      'a screen decides on a code the server or a catalog sends, never on a sentence',
+      'compare a closed code (or a flag the server sets) instead of the text; the text is only displayed',
+      'AGENT_GUIDES/screens.md',
+    ),
+  );
+});
+
+test('unit: ceilingDrift fails when a count grows and when it falls below the ceiling', () => {
+  assert.deepEqual(ceilingDrift({ 'a.js': 3 }, { 'a.js': 2 }), ['a.js: 3 > ceiling 2']);
+  assert.deepEqual(ceilingDrift({ 'a.js': 1 }, { 'a.js': 2 }), ['a.js: 1 < ceiling 2, lower the ceiling to 1']);
+  assert.deepEqual(ceilingDrift({}, { 'gone.js': 1 }), ['gone.js: 0 < ceiling 1, lower the ceiling to 0']);
+  assert.deepEqual(ceilingDrift({ 'a.js': 2 }, { 'a.js': 2 }), []);
+});
+
+function driftOf(drift, rel) {
+  return drift.filter((line) => line.includes(rel));
+}
+
+test('unit: guardrail 16 flags a planted copy of a server rule and ignores an unrelated use of copy', () => {
+  const planted = [{ rel: 'web/js/core/x.js', src: '// Mirrors server/internal/adapters/httpapi/static.go redirects\n' }];
+  assert.deepEqual(driftOf(serverCopyDrift(planted), 'web/js/core/x.js'), ['web/js/core/x.js: 1 > ceiling 0']);
+  const matched = [{ rel: 'web/js/admin/planted-pure.js', src: '// Matches server rule (domain.ValidatePersonalCode)\n' }];
+  assert.deepEqual(driftOf(serverCopyDrift(matched), 'web/js/admin/planted-pure.js'), ['web/js/admin/planted-pure.js: 1 > ceiling 0']);
+  const unrelated = [{ rel: 'web/js/messages/secret-pure.js', src: '// Never expose or copy the secret; server never returns it.\n' }];
+  assert.deepEqual(driftOf(serverCopyDrift(unrelated), 'web/js/messages/secret-pure.js'), []);
+});
+
+test('unit: guardrail 17 flags a planted read outside its module and accepts the same read in the allowed module', () => {
+  const outside = [{ rel: 'web/js/sessions/x.js', src: 'if (s.in_turn === true) return 1;\n' }];
+  assert.deepEqual(driftOf(screenRawReadDrift(outside), 'web/js/sessions/x.js'), ['in_turn web/js/sessions/x.js: 1 > ceiling 0']);
+  const inside = [{ rel: 'web/js/activity/activity-pure.js', src: 'if (s.in_turn === true) return 1;\n' }];
+  assert.deepEqual(driftOf(screenRawReadDrift(inside), 'web/js/activity/activity-pure.js'), []);
+  const setter = [{ rel: 'web/js/sessions/x.js', src: 's.in_turn = true;\nconst t = { in_turn: 1 };\n' }];
+  assert.deepEqual(driftOf(screenRawReadDrift(setter), 'web/js/sessions/x.js'), []);
+  const answered = [{ rel: 'web/js/events/y.js', src: "const x = tp('frise.answered');\nif (line.answered) return 1;\n" }];
+  assert.deepEqual(driftOf(screenRawReadDrift(answered), 'web/js/events/y.js'), ['answered web/js/events/y.js: 1 > ceiling 0']);
+  const shade = [{ rel: 'web/js/sessions/z.js', src: 'const t = createTints(fold);\n' }];
+  assert.deepEqual(driftOf(screenRawReadDrift(shade), 'web/js/sessions/z.js'), ['createTints web/js/sessions/z.js: 1 > ceiling 0']);
+  const busy = [{ rel: 'web/js/sessions/w.js', src: "if (s.state === 'busy') return 1;\n" }];
+  assert.deepEqual(driftOf(screenRawReadDrift(busy), 'web/js/sessions/w.js'), ['busy web/js/sessions/w.js: 1 > ceiling 0']);
+  const hole = [{ rel: 'web/js/participants/p.js', src: 'const cls = `gauge${m.in_turn ? \' tour\' : \'\'}`;\n' }];
+  assert.deepEqual(driftOf(screenRawReadDrift(hole), 'web/js/participants/p.js'), ['in_turn web/js/participants/p.js: 1 > ceiling 0']);
+  const nested = [{ rel: 'web/js/participants/q.js', src: 'const t = `${fmt({ a: 1 }) + m.in_turn}`;\n' }];
+  assert.deepEqual(driftOf(screenRawReadDrift(nested), 'web/js/participants/q.js'), ['in_turn web/js/participants/q.js: 1 > ceiling 0']);
+  const quoted = [{ rel: 'web/js/events/r.js', src: "const t = `${tp('x.answered')}`;\n" }];
+  assert.deepEqual(driftOf(screenRawReadDrift(quoted), 'web/js/events/r.js'), []);
+});
+
+test('unit: guardrail 18 flags a planted write into a server answer and ignores a local variable named state', () => {
+  const planted = [{ rel: 'web/js/for-you/x.js', src: 'ptData.badge = left.badge;\n' }];
+  assert.deepEqual(driftOf(serverAnswerWriteDrift(planted), 'web/js/for-you/x.js'), ['web/js/for-you/x.js: 1 > ceiling 0']);
+  const hole = [{ rel: 'web/js/for-you/y.js', src: 'const t = `${ptData.badge += 1}`;\n' }];
+  assert.deepEqual(driftOf(serverAnswerWriteDrift(hole), 'web/js/for-you/y.js'), ['web/js/for-you/y.js: 1 > ceiling 0']);
+  const local = [{ rel: 'web/js/viewer/x.js', src: 'V.state = { z: 1, x: 0, y: 0 };\nif (a.badge == 1) return;\n' }];
+  assert.deepEqual(driftOf(serverAnswerWriteDrift(local), 'web/js/viewer/x.js'), []);
+});
+
+test('unit: guardrail 19 flags a planted sentence comparison and ignores a closed code', () => {
+  const planted = [{ rel: 'web/js/machines/x.js', src: "if (state === 'background job') return 1;\nif ('not done yet' !== folded) return 2;\n" }];
+  assert.deepEqual(driftOf(sentenceComparisonDrift(planted), 'web/js/machines/x.js'), ['web/js/machines/x.js: 2 > ceiling 0']);
+  const closed = [{ rel: 'web/js/machines/y.js', src: "if (state === 'busy') return 1;\nconst t = 'a b';\n" }];
+  assert.deepEqual(driftOf(sentenceComparisonDrift(closed), 'web/js/machines/y.js'), []);
 });
 
 test('regression #2659: header.top z-index stays above .p2-carousel-stage cards on mobile and desktop', () => {
