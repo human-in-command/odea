@@ -621,7 +621,7 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 				Sessions []struct {
 					SessionID int64   `json:"session_id"`
 					SilentMin int     `json:"silent_min"`
-					InTurn    bool    `json:"in_turn"`
+					WorkState string  `json:"work_state"`
 					Presence  *string `json:"presence"`
 				} `json:"sessions"`
 			} `json:"threads"`
@@ -637,8 +637,8 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 			t.Fatalf("expected most silent thread first (%d then %d), got %+v", tOldID, tNewID, silentResp.Threads)
 		}
 		firstSess := silentResp.Threads[0].Sessions[0]
-		if !firstSess.InTurn || firstSess.Presence == nil || *firstSess.Presence != "busy" {
-			t.Fatalf("expected in_turn=true and presence=busy, got %+v", firstSess)
+		if firstSess.WorkState != "working" || firstSess.Presence == nil || *firstSess.Presence != "busy" {
+			t.Fatalf("expected work_state=working and presence=busy, got %+v", firstSess)
 		}
 
 		// Test /api/v3/ui/usage scoped spawn action attribution.
