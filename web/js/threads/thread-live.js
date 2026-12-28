@@ -10,7 +10,7 @@ import { addMessage, deliveryEl, hiddenParam, messageEl, msgsById,
 import { shouldRebuildMessage, shouldReplaceDelivery } from '../messages/message-diff-pure.js';
 import { readListening } from '../participants/participants.js';
 import { stickAfterNewMessages } from './question-bubble-pure.js';
-import { followReactions } from '../messages/reactions.js';
+import { followReactions, keepConfirmedReactions, reactionMark } from '../messages/reactions.js';
 import { readHumanSecretsThread, setHumanSecretsThread, stateSecretEl } from '../messages/secret.js';
 import { classifyPollMessages } from '../composer/shortcuts-pure.js';
 import { current, threadId } from '../shell/state.js';
@@ -62,9 +62,10 @@ function readRoutes(f, routes) {
  * @param {MessagePage} page
  * @param {(stream: TrackedThread['stream']) => void} goAtBottom
  * @param {(fresh: TrackedThread['fresh'], count: number) => void} signalFresh
+ * @param {number} mark
  * @returns {Message[]|null}
  */
-function applyMessages(f, page, goAtBottom, signalFresh) {
+function applyMessages(f, page, goAtBottom, signalFresh, mark) {
   if (!page.items || !page.items.length) return null;
   const empty = $(':scope > .empty', f.box);
   const alreadyShownIds = new Set(
@@ -82,6 +83,7 @@ function applyMessages(f, page, goAtBottom, signalFresh) {
     el && (el.matches('.mermaid-block[data-mcode]') || el.querySelector('.mermaid-block[data-mcode]')),
   );
   for (const m of /** @type {Message[]} */ (toUpdate)) {
+    keepConfirmedReactions(m, msgsById.get(m.id), mark);
     msgsById.set(m.id, m);
     const already = /** @type {HTMLElement | null} */ (f.box.querySelector(`.msg[data-mid="${m.id}"]`));
     if (already && shouldRebuildMessage(already.dataset?.renderSig, m, true)) {
@@ -127,8 +129,9 @@ function applyMessages(f, page, goAtBottom, signalFresh) {
  * @param {TrackedThread} f
  * @param {MessagePage} page
  * @param {number} fresh
+ * @param {number} mark
  */
-function applyMessageStates(f, page, fresh) {
+function applyMessageStates(f, page, fresh, mark) {
   let deliveryChanged = false;
   if (page.delivery) {
     for (const [id, d] of Object.entries(page.delivery)) {
@@ -145,7 +148,7 @@ function applyMessageStates(f, page, fresh) {
   }
   if (fresh || deliveryChanged) readActivity();
   // Server reaction groups may carry null who on the wire.
-  if (page.reactions) followReactions(f.box, /** @type {Record<number, import('../messages/reactions-pure.js').ReactionPill[] | undefined>} */ (/** @type {unknown} */ (page.reactions)), msgsById);
+  if (page.reactions) followReactions(f.box, /** @type {Record<number, import('../messages/reactions-pure.js').ReactionPill[] | undefined>} */ (/** @type {unknown} */ (page.reactions)), msgsById, mark);
   if (page.secrets) {
     for (const [id, s] of Object.entries(page.secrets)) {
       const m = msgsById.get(Number(id));
@@ -180,6 +183,7 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
     handoffStages.set(f, seen);
     const ids = linesToReread([...msgsById.values()].filter((m) => m.thread_id === f.id), Date.now(), undefined, seen);
     for (const id of ids) {
+      const mark = reactionMark();
       /** @type {MessagePage|null} */
       const p = await readThread(f.id, `/messages?after=${id - 1}&limit=1`);
       rememberMessagePageRefs(p);
@@ -187,6 +191,7 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
       if (getTrackingThread() !== f || !m || m.id !== id) continue;
       const before = msgsById.get(id);
       if (before && before.content === m.content) continue;
+      keepConfirmedReactions(m, before, mark);
       msgsById.set(id, m);
       const curEl = f.box.querySelector(`[data-mid="${id}"]`);
       if (curEl) curEl.replaceWith(messageEl(m, msgsById));
@@ -205,15 +210,16 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
   async function readAndApply(routes, afterOneAction) {
     const f = followedThread();
     if (!f) return;
+    const mark = reactionMark();
     const [page, t, docList, attachments, decks, perms, secrets] = await readRoutes(f, routes);
     if (getTrackingThread() !== f) return;
     setPermissionsThread(f.perms, perms);
     setHumanSecretsThread(f.secrets, f.id, secrets);
     if (page) {
       rememberMessagePageRefs(page);
-      const added = applyMessages(f, page, goAtBottom, signalFresh);
+      const added = applyMessages(f, page, goAtBottom, signalFresh, mark);
       if (added) reader(messageRoutes(added, routes), afterOneAction);
-      applyMessageStates(f, page, added ? added.length : 0);
+      applyMessageStates(f, page, added ? added.length : 0, mark);
     }
     // Rail store defines its own types for document and attachment lists.
     if (docList || attachments || decks) {

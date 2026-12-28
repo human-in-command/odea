@@ -223,6 +223,37 @@ export function toRedraw(displayed, card) {
 }
 
 /**
+ * @returns {{ generation: () => number, confirm: (mid: number) => void, confirmedAfter: (mid: number, since: number) => boolean }}
+ */
+export function createReactionWrites() {
+  let last = 0;
+  /** @type {Map<number, number>} */
+  const confirmedAt = new Map();
+  return {
+    generation: () => last,
+    confirm(mid) {
+      last += 1;
+      confirmedAt.set(mid, last);
+    },
+    confirmedAfter(mid, since) {
+      const at = confirmedAt.get(mid);
+      return at !== undefined && at > since;
+    },
+  };
+}
+
+/**
+ * @param {Map<number, string>} displayed
+ * @param {Record<number, ReactionPill[] | undefined> | null | undefined} card
+ * @param {ReturnType<typeof createReactionWrites>} writes
+ * @param {number} since
+ * @returns {number[]}
+ */
+export function pollRedrawIds(displayed, card, writes, since) {
+  return toRedraw(displayed, card).filter((id) => !writes.confirmedAfter(id, since));
+}
+
+/**
  * @param {PaletteRect} anchorRect
  * @param {PaletteSize} paletteSize
  * @param {PaletteSize} viewport

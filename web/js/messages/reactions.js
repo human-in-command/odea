@@ -1,8 +1,9 @@
 
 import { api, copyNotice, clear, copyText, errorBox, h } from '../core/core.js';
 import { bindMenu } from '../core/menu.js';
-import { toRedraw, bubble, reactionPath, tagLabel, filterEmojis, action, QUICK_SET,
-  emojiLabel, canReact, setOnes, fingerprint, computePalettePosition } from './reactions-pure.js';
+import { bubble, reactionPath, tagLabel, filterEmojis, action, QUICK_SET,
+  emojiLabel, canReact, setOnes, fingerprint, computePalettePosition,
+  createReactionWrites, pollRedrawIds } from './reactions-pure.js';
 import { awaitingDelivery } from '../events/events-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
@@ -123,6 +124,24 @@ function redraw(m) {
 /** @type {Set<string>} */
 const inProgress = new Set();
 
+const writes = createReactionWrites();
+
+/**
+ * @returns {number}
+ */
+export function reactionMark() {
+  return writes.generation();
+}
+
+/**
+ * @param {Msg} m
+ * @param {Msg | undefined} known
+ * @param {number} mark
+ */
+export function keepConfirmedReactions(m, known, mark) {
+  if (known && writes.confirmedAfter(m.id, mark)) m.reactions = known.reactions;
+}
+
 /**
  * @param {Msg} m
  * @param {string} emoji
@@ -135,6 +154,7 @@ async function react(m, emoji) {
   try {
     const out = await api(methodName, reactionPath(m.thread_id, m.id, emoji));
     m.reactions = out.reactions || [];
+    writes.confirm(m.id);
     redraw(m);
   } catch (e) {
     const el = elMessage(m.id);
@@ -449,15 +469,16 @@ export function longPress(el, m, text) {
  * @param {HTMLElement} box
  * @param {Record<number, import('./reactions-pure.js').ReactionPill[] | undefined>} card
  * @param {Map<number, Msg>} byId
+ * @param {number} since
  */
-export function followReactions(box, card, byId) {
+export function followReactions(box, card, byId, since) {
   /** @type {Map<number, string>} */
   const displayed = new Map();
   for (const rx of box.querySelectorAll('.msg[data-mid] > .rx')) {
     const row = /** @type {HTMLElement} */ (rx);
     displayed.set(Number(/** @type {HTMLElement} */ (row.parentElement).dataset.mid), row.dataset.sig || '');
   }
-  for (const id of toRedraw(displayed, card)) {
+  for (const id of pollRedrawIds(displayed, card, writes, since)) {
     const m = byId.get(id);
     if (!m) continue;
     m.reactions = card[id] || [];
