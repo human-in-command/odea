@@ -163,6 +163,7 @@ type HandoffCardSummary struct {
 // line only when at least one of them is known (legacy rows render as before).
 type HandoffLaunchedSession struct {
 	ActionID        int64
+	SessionID       int64
 	Role            string
 	Code            string
 	State           string
@@ -337,6 +338,18 @@ func launchedSessionDetail(l HandoffLaunchedSession) string {
 		parts = append(parts, fmt.Sprintf("#%d", *l.PrimaryThreadID))
 	}
 	return strings.Join(parts, ", ")
+}
+
+// ClassifyChildSessionState refines a spawned child's base state with live presence.
+func ClassifyChildSessionState(baseState string, inTurn bool) string {
+	switch baseState {
+	case "", "pending", HandoffStateHibernated:
+		return baseState
+	}
+	if inTurn {
+		return "working"
+	}
+	return baseState
 }
 
 func handoffContainsSection(text, section string) bool {

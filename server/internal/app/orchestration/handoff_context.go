@@ -16,6 +16,7 @@ func (s *Service) loadHandoffContext(ctx context.Context, sess domain.SessionDet
 		Inventory:  s.stores.HandoffInventory,
 		Origin:     s.stores.HandoffContext,
 		Team:       s.stores.Authz,
+		Presence:   s.ephemeral,
 		Logger:     s.logger,
 		SecretKeys: s.secretKeys,
 	}.Load(ctx, shared.HandoffPredecessor{SessionID: sess.ID, AgentID: sess.AgentID, Role: sess.Role}, now)

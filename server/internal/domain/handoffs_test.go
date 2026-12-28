@@ -603,6 +603,29 @@ func TestHandoffLineLaunchedLiveDetails(t *testing.T) {
 	}
 }
 
+func TestClassifyChildSessionState(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name      string
+		baseState string
+		inTurn    bool
+		want      string
+	}{
+		{name: "idle without turn stays idle", baseState: "idle", inTurn: false, want: "idle"},
+		{name: "idle with turn becomes working", baseState: "idle", inTurn: true, want: "working"},
+		{name: "unreachable without turn stays unreachable", baseState: "unreachable", inTurn: false, want: "unreachable"},
+		{name: "unreachable with turn becomes working", baseState: "unreachable", inTurn: true, want: "working"},
+		{name: "hibernated stays hibernated even with turn", baseState: HandoffStateHibernated, inTurn: true, want: HandoffStateHibernated},
+		{name: "pending stays pending even with turn", baseState: "pending", inTurn: true, want: "pending"},
+		{name: "legacy empty state stays empty", baseState: "", inTurn: true, want: ""},
+	}
+	for _, tc := range cases {
+		if got := ClassifyChildSessionState(tc.baseState, tc.inTurn); got != tc.want {
+			t.Errorf("%s: ClassifyChildSessionState(%q, %v) = %q, want %q", tc.name, tc.baseState, tc.inTurn, got, tc.want)
+		}
+	}
+}
+
 func TestBuildSuccessorInstructionOpenDecisionCards(t *testing.T) {
 	now := time.Date(2026, 12, 15, 22, 10, 0, 0, time.UTC)
 	threads := []HandoffThreadInventory{{ID: 42, Subject: "Cards", LastActivityAt: &now, OpenCards: []HandoffCardSummary{

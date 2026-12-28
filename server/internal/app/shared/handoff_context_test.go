@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 // briefStores serves the reads of a brief; failing names the one that fails.
@@ -99,6 +100,112 @@ func TestHandoffBriefNamesWhatCouldNotBeRead(t *testing.T) {
 	} {
 		if got := briefOf(failing, false, &bytes.Buffer{}); !strings.Contains(got, want) {
 			t.Errorf("%s: missing %q in:\n%s", failing, want, got)
+		}
+	}
+}
+
+type fakeLaunchedInventory struct {
+	launched []domain.HandoffLaunchedSession
+}
+
+func (f fakeLaunchedInventory) BuildSessionThreadInventory(context.Context, int64, int64, time.Time) ([]domain.HandoffThreadInventory, error) {
+	return nil, nil
+}
+
+func (f fakeLaunchedInventory) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, error) {
+	out := make([]domain.HandoffLaunchedSession, len(f.launched))
+	copy(out, f.launched)
+	return out, nil
+}
+
+type fakePresenceStore struct {
+	ports.PresenceStore
+	presences map[int64]ports.SessionPresence
+	err       error
+}
+
+func (f fakePresenceStore) GetPresences(_ context.Context, sessionIDs []int64) (map[int64]ports.SessionPresence, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	out := make(map[int64]ports.SessionPresence, len(sessionIDs))
+	for _, id := range sessionIDs {
+		if p, ok := f.presences[id]; ok {
+			out[id] = p
+		}
+	}
+	return out, nil
+}
+
+func TestHandoffLaunchedSessionStatesFromPresence(t *testing.T) {
+	t.Parallel()
+	inTurnTrue := true
+	inTurnFalse := false
+	inv := fakeLaunchedInventory{
+		launched: []domain.HandoffLaunchedSession{
+			{ActionID: 1, SessionID: 101, Role: "w-inturn", Code: "c101", State: "idle"},
+			{ActionID: 2, SessionID: 102, Role: "w-activity", Code: "c102", State: "idle"},
+			{ActionID: 3, SessionID: 103, Role: "w-pulse", Code: "c103", State: "idle"},
+			{ActionID: 4, SessionID: 104, Role: "idle-explicit", Code: "c104", State: "idle"},
+			{ActionID: 5, SessionID: 105, Role: "idle-absent", Code: "c105", State: "idle"},
+			{ActionID: 6, SessionID: 106, Role: "hibernated", Code: "c106", State: domain.HandoffStateHibernated},
+			{ActionID: 7, SessionID: 107, Role: "unreachable", Code: "c107", State: "unreachable"},
+			{ActionID: 8, SessionID: 0, Role: "pending", State: "pending"},
+		},
+	}
+	presence := fakePresenceStore{
+		presences: map[int64]ports.SessionPresence{
+			101: {SessionID: 101, InTurn: &inTurnTrue},
+			102: {SessionID: 102, ActivityState: "working"},
+			103: {SessionID: 103, PulseState: "alive_busy"},
+			104: {SessionID: 104, InTurn: &inTurnFalse, ActivityState: "idle", PulseState: "alive_idle"},
+			106: {SessionID: 106, InTurn: &inTurnTrue},
+			107: {SessionID: 107, InTurn: &inTurnFalse},
+		},
+	}
+
+	var logs bytes.Buffer
+	loaded := HandoffSources{
+		Inventory: inv,
+		Presence:  presence,
+		Logger:    slog.New(slog.NewTextHandler(&logs, nil)),
+	}.Load(context.Background(), HandoffPredecessor{SessionID: 1, AgentID: 2}, time.Time{})
+	if logs.Len() != 0 {
+		t.Fatalf("unexpected logs: %s", logs.String())
+	}
+
+	want := map[int64]string{
+		1: "working",
+		2: "working",
+		3: "working",
+		4: "idle",
+		5: "idle",
+		6: domain.HandoffStateHibernated,
+		7: "unreachable",
+		8: "pending",
+	}
+	for _, l := range loaded.launched {
+		if got := l.State; got != want[l.ActionID] {
+			t.Errorf("action %d (%s): state = %q, want %q", l.ActionID, l.Role, got, want[l.ActionID])
+		}
+	}
+
+	// PresenceStore error must not fail the handoff and must preserve base states.
+	logs.Reset()
+	fallback := HandoffSources{
+		Inventory: inv,
+		Presence:  fakePresenceStore{err: errors.New("valkey down")},
+		Logger:    slog.New(slog.NewTextHandler(&logs, nil)),
+	}.Load(context.Background(), HandoffPredecessor{SessionID: 1, AgentID: 2}, time.Time{})
+	if fallback.unread.Launched {
+		t.Fatal("presence store error must not mark launched as unread")
+	}
+	if !strings.Contains(logs.String(), "child session presence could not be read") {
+		t.Fatalf("expected warning log on presence error, got %q", logs.String())
+	}
+	for _, l := range fallback.launched {
+		if l.ActionID == 1 && l.State != "idle" {
+			t.Errorf("expected base state idle on presence error, got %q", l.State)
 		}
 	}
 }

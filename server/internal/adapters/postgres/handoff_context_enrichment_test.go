@@ -2,10 +2,12 @@ package postgres_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -91,9 +93,17 @@ func TestHandoffContextEnrichmentPG17(t *testing.T) {
 
 	// Child scenarios.
 	idleSess, idleAct := seedChild("idle1", "connector", false)
+	sdSess, sdAct := seedChild("sd001", "", false)
 	_, unreachableAct := seedChild("unrch", "", false)
 	workingSess, workingAct := seedChild("work1", "connector", false)
 	hibSess, hibAct := seedChild("hibe1", "connector", false)
+
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO session_deliverers (session_id, machine_id, deliverer, claimed_at, heartbeat_at)
+		VALUES ($1, $2, 'connector', $3, $3)
+	`, sdSess, machineID, now); err != nil {
+		t.Fatalf("seed session_deliverers: %v", err)
+	}
 
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO ephemeral_session_presence (session_id, last_seen_at, in_turn, expires_at)
@@ -155,11 +165,25 @@ func TestHandoffContextEnrichmentPG17(t *testing.T) {
 	if l := assertChild(idleAct, "idle"); l.Code != "idle1" || l.PrimaryThreadID == nil || *l.PrimaryThreadID != threadID {
 		t.Fatalf("idle child wrong live details: %+v", l)
 	}
+	if l := assertChild(sdAct, "idle"); l.Code != "sd001" {
+		t.Fatalf("session_deliverers child wrong live details: %+v", l)
+	}
 	if l := assertChild(unreachableAct, "unreachable"); l.Code != "unrch" {
 		t.Fatalf("unreachable child wrong code: %+v", l)
 	}
-	assertChild(workingAct, "working")
+	assertChild(workingAct, "idle")
 	assertChild(hibAct, "hibernated")
+
+	loaded := shared.HandoffSources{
+		Inventory: orchRepo,
+		Presence:  postgres.NewEphemeralStore(pool, nil),
+	}.Load(ctx, shared.HandoffPredecessor{SessionID: parentID, AgentID: agentID}, now)
+	instr := loaded.Instruction(domain.HandoffInstructionInput{
+		Requester: "coord@host", OldSession: "par@host#par01", HandoffNote: "note",
+	})
+	if !strings.Contains(instr, `(work1, working`) {
+		t.Fatalf("expected working child state from presence store in brief:\n%s", instr)
+	}
 
 	// Decision cards on the live thread: one open, one answered, one withdrawn.
 	seedCard := func(content string, answered, withdrawn bool) {

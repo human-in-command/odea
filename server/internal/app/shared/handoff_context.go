@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 // The reads a successor's brief is built from. Each one is secondary: a
@@ -29,6 +30,7 @@ type HandoffSources struct {
 	Inventory  handoffInventoryReader
 	Origin     handoffOriginReader
 	Team       handoffTeamReader
+	Presence   ports.PresenceStore
 	Logger     *slog.Logger
 	SecretKeys *domain.SecretKeyRing
 }
@@ -74,6 +76,7 @@ func (src HandoffSources) Load(ctx context.Context, p HandoffPredecessor, now ti
 		}
 		launched, err := src.Inventory.ListAliveSpawnedSessions(ctx, p.SessionID)
 		if c.unread.Launched = failed("spawned_sessions", err); !c.unread.Launched {
+			enrichLaunchedSessionStates(ctx, src.Presence, launched, p.SessionID, logger)
 			c.launched = launched
 		}
 	}
@@ -123,5 +126,40 @@ func DecryptHandoffInventoryAttachments(ring *domain.SecretKeyRing, threads []do
 				att.Name = name
 			}
 		}
+	}
+}
+
+func enrichLaunchedSessionStates(
+	ctx context.Context,
+	presence ports.PresenceStore,
+	launched []domain.HandoffLaunchedSession,
+	parentSessionID int64,
+	logger *slog.Logger,
+) {
+	if presence == nil || len(launched) == 0 {
+		return
+	}
+	var ids []int64
+	for _, l := range launched {
+		if l.SessionID > 0 {
+			ids = append(ids, l.SessionID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	presences, err := presence.GetPresences(ctx, ids)
+	if err != nil {
+		logger.LogAttrs(ctx, slog.LevelWarn, "child session presence could not be read",
+			slog.Int64("session", parentSessionID), slog.String("error", err.Error()))
+		return
+	}
+	for i := range launched {
+		if launched[i].SessionID <= 0 {
+			continue
+		}
+		pres, ok := presences[launched[i].SessionID]
+		inTurn := ok && domain.SessionPresenceIsInTurn(pres.InTurn, pres.ActivityState, pres.PulseState)
+		launched[i].State = domain.ClassifyChildSessionState(launched[i].State, inTurn)
 	}
 }

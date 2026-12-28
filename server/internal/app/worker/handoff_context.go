@@ -19,7 +19,7 @@ func (s *Service) buildRescueHandoffInstruction(
 	targetTool, targetModel, reasoning string,
 	now time.Time,
 ) string {
-	src := shared.HandoffSources{Logger: s.logger}
+	src := shared.HandoffSources{Presence: s.ephemeral, Logger: s.logger}
 	if repo := s.stores.CreditHandoffCtx; repo != nil {
 		src.Inventory, src.Origin, src.Team = repo, repo, repo
 	}
