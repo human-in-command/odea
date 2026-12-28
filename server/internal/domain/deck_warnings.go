@@ -3,6 +3,8 @@ package domain
 import (
 	"fmt"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 // DeckWarningPanelThreshold is the number of decision panels from which a deck is
@@ -20,7 +22,9 @@ const DeckWarningQuestionsThreshold = 4
 func DeckWarnings(d Deck) []DeckWarning {
 	warnings := []DeckWarning{}
 	panels, open, untitled, unrecommended, files := 0, 0, 0, 0, 0
-	for _, b := range d.Blocks {
+	var untitledPanels []apiv3.DeckWarningPanel
+	var unrecommendedPanels []apiv3.DeckWarningPanel
+	for i, b := range d.Blocks {
 		if b.Type == "attachment" && b.ArchivedAt == nil {
 			files++
 		}
@@ -32,11 +36,18 @@ func DeckWarnings(d Deck) []DeckWarning {
 			continue
 		}
 		open++
+		pos := b.Position
+		if pos <= 0 {
+			pos = i + 1
+		}
+		panel := apiv3.DeckWarningPanel{Position: pos, Type: BlockType(b.Type)}
 		if !panelHasTitle(b) {
 			untitled++
+			untitledPanels = append(untitledPanels, panel)
 		}
 		if b.Recommended == nil {
 			unrecommended++
+			unrecommendedPanels = append(unrecommendedPanels, panel)
 		}
 	}
 	if d.Question != nil && *d.Question != "" {
@@ -50,6 +61,7 @@ func DeckWarnings(d Deck) []DeckWarning {
 			Code: DeckWarningNoPanelTitle,
 			Message: fmt.Sprintf("%d of the %d decision panels still to decide have no title. Give each one a title that asks its question.",
 				untitled, open),
+			Panels: untitledPanels,
 		})
 	}
 	if panels >= DeckWarningPanelThreshold && unrecommended > 0 {
@@ -57,6 +69,7 @@ func DeckWarnings(d Deck) []DeckWarning {
 			Code: DeckWarningNoRecommendation,
 			Message: fmt.Sprintf("%d of the %d decision panels still to decide recommend no choice. Recommend one on each panel where you have a view.",
 				unrecommended, open),
+			Panels: unrecommendedPanels,
 		})
 	}
 	if d.Audience != DeckAudienceAgents && d.Nature != string(DeckNatureRead) &&
@@ -88,4 +101,11 @@ func panelHasTitle(b Block) bool {
 	}
 	head, _, _ := strings.Cut(strings.TrimLeft(strings.ReplaceAll(*b.Content, "\r", "\n"), " \t\n"), "\n")
 	return headerHeadingPattern.MatchString(head)
+}
+
+func HumanSeesDeckChangeNow(d Deck, threadState string) bool {
+	return d.State == string(DeckStateReady) &&
+		d.Audience != DeckAudienceAgents &&
+		d.ArchivedAt == nil &&
+		threadState == ThreadStateOpen
 }

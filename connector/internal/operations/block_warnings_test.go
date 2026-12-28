@@ -20,8 +20,8 @@ const nextVersionLine = "  once all your changes are in: odea doc ready 88 10"
 func TestBlockCommandsSayTheNextVersionWarning(t *testing.T) {
 	block := v3fake.Block(412, 4)
 	block.DocumentID = 10
-	edited := func(w []apiv3.DeckWarning) apiv3.BlockEditedResponse {
-		return apiv3.BlockEditedResponse{BlockResponse: block, Warnings: w}
+	edited := func(w []apiv3.DeckWarning, seesNow bool) apiv3.BlockEditedResponse {
+		return apiv3.BlockEditedResponse{BlockResponse: block, HumanSeesChangeNow: seesNow, Warnings: w}
 	}
 	cases := []struct {
 		name string
@@ -35,7 +35,7 @@ func TestBlockCommandsSayTheNextVersionWarning(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name+" with the warning", func(t *testing.T) {
-			g, _ := fakeOperations(edited(nextVersionWarning()), nil)
+			g, _ := fakeOperations(edited(nextVersionWarning(), false), nil)
 			out, err := g.block(c.a, c.text)
 			if err != nil {
 				t.Fatal(err)
@@ -43,9 +43,17 @@ func TestBlockCommandsSayTheNextVersionWarning(t *testing.T) {
 			if !strings.Contains(out.Text, nextVersionLine) {
 				t.Errorf("the warning and its command are missing: %q", out.Text)
 			}
+			if strings.Contains(out.Text, "the human sees this change now") {
+				t.Errorf("draft/hidden deck must not say the human sees the change: %q", out.Text)
+			}
 		})
-		t.Run(c.name+" without it", func(t *testing.T) {
-			g := &Operations{call: deliveredDeck(t, edited(nil), apiv3.DeckStateReady)}
+		t.Run(c.name+" seen now without second read", func(t *testing.T) {
+			g := &Operations{call: v3fake.Call(t, func(method, _ string, _ any) (any, error) {
+				if method == "GET" {
+					t.Fatal("unexpected GET after write")
+				}
+				return edited(nil, true), nil
+			})}
 			out, err := g.block(c.a, c.text)
 			if err != nil {
 				t.Fatal(err)
@@ -57,16 +65,17 @@ func TestBlockCommandsSayTheNextVersionWarning(t *testing.T) {
 				t.Errorf("no warning expected: %q", out.Text)
 			}
 		})
+		t.Run(c.name+" not seen now (archived or closed thread)", func(t *testing.T) {
+			g, _ := fakeOperations(edited(nil, false), nil)
+			out, err := g.block(c.a, c.text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(out.Text, "the human sees this change now") {
+				t.Errorf("archived deck or closed thread must not say the human sees the change: %q", out.Text)
+			}
+		})
 	}
-}
-
-func deliveredDeck(t *testing.T, written any, state apiv3.DeckState) func(string, string, any) (any, error) {
-	return v3fake.Call(t, func(method, _ string, _ any) (any, error) {
-		if method != "GET" {
-			return written, nil
-		}
-		return apiv3.DeckDetailResponse{DeckResponse: apiv3.DeckResponse{ID: 10, State: state, Audience: apiv3.DocumentAudienceHuman}}, nil
-	})
 }
 
 func TestBlockAddSaysTheNextVersionWarning(t *testing.T) {

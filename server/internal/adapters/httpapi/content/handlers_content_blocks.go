@@ -104,20 +104,21 @@ func (h *Handler) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 	}
 	blocks := []BlockResponse{BlockToJSON(blk)}
 	h.EnrichBlocksWithPreviousVerdicts(r.Context(), blocks)
-	warnings, err := h.deckWarnings(r.Context(), actor, threadID, blk.DeckID)
+	warnings, seesNow, err := h.deckWriteFeedback(r.Context(), actor, threadID, blk.DeckID)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, blockCreatedResponse{
-		ID:         blk.ID,
-		DocumentID: blk.DeckID,
-		Type:       domain.BlockType(blk.Type),
-		Position:   blk.Position,
-		Round:      blk.Round,
-		Version:    blk.Version,
-		Block:      blocks[0],
-		Warnings:   warnings,
+		ID:                 blk.ID,
+		DocumentID:         blk.DeckID,
+		Type:               domain.BlockType(blk.Type),
+		Position:           blk.Position,
+		Round:              blk.Round,
+		Version:            blk.Version,
+		Block:              blocks[0],
+		HumanSeesChangeNow: seesNow,
+		Warnings:           warnings,
 	})
 }
 
@@ -191,11 +192,24 @@ func (h *Handler) loadBlockJSON(ctx context.Context, actor domain.Actor, threadI
 	return blocks[0], nil
 }
 
-// deckWarnings lists what the deck, as it now reads, still lacks.
-func (h *Handler) deckWarnings(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]domain.DeckWarning, error) {
+func (h *Handler) deckWriteFeedback(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]domain.DeckWarning, bool, error) {
 	deck, err := h.deps.Content.GetDeck(ctx, actor, threadID, deckID, false)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return domain.DeckWarnings(deck), nil
+	return domain.DeckWarnings(deck), h.humanSeesDeckChangeNow(ctx, actor, threadID, deck), nil
+}
+
+func (h *Handler) humanSeesDeckChangeNow(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck) bool {
+	if !domain.HumanSeesDeckChangeNow(deck, domain.ThreadStateOpen) {
+		return false
+	}
+	thread, err := h.LoadThreadForDeckAction(ctx, actor, threadID, false)
+	if err != nil {
+		if h.deps.Logger != nil {
+			h.deps.Logger.Warn("human visibility thread lookup failed", "thread_id", threadID, "document_id", deck.ID, "err", err)
+		}
+		return false
+	}
+	return domain.HumanSeesDeckChangeNow(deck, thread.State)
 }

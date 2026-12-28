@@ -46,12 +46,12 @@ func (h *Handler) handleBlockArchiveToggle(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	warnings, err := h.deckWarnings(r.Context(), actor, threadID, blk.DeckID)
+	warnings, seesNow, err := h.deckWriteFeedback(r.Context(), actor, threadID, blk.DeckID)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, apiv3.BlockEditedResponse{BlockResponse: blk, Warnings: warnings})
+	httpx.WriteJSON(w, http.StatusOK, apiv3.BlockEditedResponse{BlockResponse: blk, HumanSeesChangeNow: seesNow, Warnings: warnings})
 }
 
 // toggleBlockArchive archives or restores a block through the content service.

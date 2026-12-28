@@ -123,28 +123,31 @@ type BlockVersionsResponse struct {
 // BlockCreatedResponse is POST .../decks/{id}/blocks: the new block, with its
 // identifiers repeated at the top level.
 type BlockCreatedResponse struct {
-	Block      BlockResponse `json:"block"`
-	DocumentID int64         `json:"document_id"`
-	ID         int64         `json:"id"`
-	Position   int           `json:"position"`
-	Round      int           `json:"round"`
-	Type       BlockType     `json:"type"`
-	Version    int           `json:"version"`
-	Warnings   []DeckWarning `json:"warnings"`
+	Block              BlockResponse `json:"block"`
+	DocumentID         int64         `json:"document_id"`
+	HumanSeesChangeNow bool          `json:"human_sees_change_now"`
+	ID                 int64         `json:"id"`
+	Position           int           `json:"position"`
+	Round              int           `json:"round"`
+	Type               BlockType     `json:"type"`
+	Version            int           `json:"version"`
+	Warnings           []DeckWarning `json:"warnings"`
 }
 
 // BlockEditedResponse is PATCH .../blocks/{id}: the block as it now reads, with the
 // warnings its deck now carries, [] when none.
 type BlockEditedResponse struct {
 	BlockResponse
-	Warnings []DeckWarning `json:"warnings"`
+	HumanSeesChangeNow bool          `json:"human_sees_change_now"`
+	Warnings           []DeckWarning `json:"warnings"`
 }
 
 // DeckWrittenResponse is a deck returned by a write (create, edit), with the warnings
 // it now carries, [] when none.
 type DeckWrittenResponse struct {
 	DeckResponse
-	Warnings []DeckWarning `json:"warnings"`
+	HumanSeesChangeNow bool          `json:"human_sees_change_now"`
+	Warnings           []DeckWarning `json:"warnings"`
 }
 
 // BlockChangedResponse is the answer of a change to one block (status): the
@@ -335,13 +338,14 @@ type DeckFeedbackLookup struct {
 // asks for. Feedback and refs stay absent when there is nothing to report.
 type DeckDetailResponse struct {
 	DeckResponse
-	ModifiedAt    string              `json:"modified_at"`
-	GlobalRemarks []RemarkResponse    `json:"global_remarks"`
-	OpenProposals int                 `json:"open_proposals"`
-	ToReview      int                 `json:"to_review"`
-	HumanState    DocumentHumanState  `json:"human_state"`
-	Feedback      *DeckFeedbackLookup `json:"feedback,omitempty"`
-	Refs          *TextRefsResponse   `json:"refs,omitempty"`
+	HumanSeesChangeNow bool                `json:"human_sees_change_now"`
+	ModifiedAt         string              `json:"modified_at"`
+	GlobalRemarks      []RemarkResponse    `json:"global_remarks"`
+	OpenProposals      int                 `json:"open_proposals"`
+	ToReview           int                 `json:"to_review"`
+	HumanState         DocumentHumanState  `json:"human_state"`
+	Feedback           *DeckFeedbackLookup `json:"feedback,omitempty"`
+	Refs               *TextRefsResponse   `json:"refs,omitempty"`
 	// PendingRemarkIDs are the human's open remarks the next feedback carries, the
 	// round the send or the validate will close; empty for an agent, which has no round.
 	PendingRemarkIDs []int64 `json:"pending_remark_ids"`
@@ -368,10 +372,11 @@ type DeckRemovedPanel struct {
 
 // DeckReadyResponse is POST /api/v3/threads/{thread_id}/decks/{document_id}/ready.
 type DeckReadyResponse struct {
-	Deck   DeckResponse `json:"deck"`
-	Round  int          `json:"round"`
-	Blocks int          `json:"blocks"`
-	Files  int          `json:"files"`
+	Deck               DeckResponse `json:"deck"`
+	HumanSeesChangeNow bool         `json:"human_sees_change_now"`
+	Round              int          `json:"round"`
+	Blocks             int          `json:"blocks"`
+	Files              int          `json:"files"`
 	// Warnings never refuse the call: they tell what the delivered deck still lacks, [] when nothing.
 	Warnings []DeckWarning `json:"warnings"`
 }
@@ -440,10 +445,11 @@ type DeckFileLineResponse struct {
 
 // DeckFileResponse is POST /api/v3/threads/{thread_id}/decks/{document_id}/files.
 type DeckFileResponse struct {
-	Block    BlockResponse         `json:"block"`
-	Line     *DeckFileLineResponse `json:"line,omitempty"`
-	Round    int                   `json:"round"`
-	Warnings []DeckWarning         `json:"warnings"`
+	Block              BlockResponse         `json:"block"`
+	HumanSeesChangeNow bool                  `json:"human_sees_change_now"`
+	Line               *DeckFileLineResponse `json:"line,omitempty"`
+	Round              int                   `json:"round"`
+	Warnings           []DeckWarning         `json:"warnings"`
 }
 
 // AttachmentResponse is the wire shape of one attachment, shared by the upload,
@@ -559,6 +565,7 @@ type EntrustHumanSecretResponse struct {
 // DeckWarning is one warning of a deck write response. Message is plain text for
 // the reader; Code is the stable value to branch on.
 type DeckWarning struct {
-	Code    DeckWarningCode `json:"code"`
-	Message string          `json:"message"`
+	Code    DeckWarningCode    `json:"code"`
+	Message string             `json:"message"`
+	Panels  []DeckWarningPanel `json:"panels,omitempty"`
 }

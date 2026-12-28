@@ -91,7 +91,7 @@ func TestQuestionLineSaysTheQuestionIsNotShown(t *testing.T) {
 }
 
 func TestWarningLinesNameTheCommandThatFixesThem(t *testing.T) {
-	lines := warningLines(nil, "42", "12", []apiv3.DeckWarning{
+	lines := warningLines("42", "12", []apiv3.DeckWarning{
 		{Code: apiv3.DeckWarningQuestionNotShown, Message: "The question is not shown."},
 	})
 	if len(lines) != 3 || lines[0] != "warning: The question is not shown." ||
@@ -102,16 +102,11 @@ func TestWarningLinesNameTheCommandThatFixesThem(t *testing.T) {
 }
 
 func TestUntitledPanelsAreFixedByTheKindOfTheirBlock(t *testing.T) {
-	titled := imagePanel(1, 1, "a.png", "Keep it?", keepRedoResp())
-	image := imagePanel(2, 2, "b.png", "", keepRedoResp())
-	body := "Body"
-	text := apiv3.BlockResponse{ID: 3, Position: 3, Type: apiv3.BlockTypeText, Content: &body, Choices: keepRedoResp()}
-	blocks := []apiv3.BlockResponse{titled, image, text}
-	decided := imagePanel(4, 4, "d.png", "", keepRedoResp())
-	verdict := "keep"
-	decided.Status = &verdict
-	blocks = append(blocks, decided)
-	got := untitledFixes(&apiv3.DeckResponse{ID: 12, Blocks: &blocks}, "42", "12")
+	panels := []apiv3.DeckWarningPanel{
+		{Position: 2, Type: apiv3.BlockTypeAttachment},
+		{Position: 3, Type: apiv3.BlockTypeText},
+	}
+	got := untitledFixes(panels, "42", "12")
 	if len(got) != 2 {
 		t.Fatalf("fixes: %q", got)
 	}
@@ -121,21 +116,20 @@ func TestUntitledPanelsAreFixedByTheKindOfTheirBlock(t *testing.T) {
 	if !strings.HasPrefix(got[1], "  fix: odea doc edit 42 12.3, its text starting with") {
 		t.Errorf("text panel: %q", got[1])
 	}
+	fallback := untitledFixes(nil, "42", "12")
+	if len(fallback) != 1 || !strings.Contains(fallback[0], "12.<n>") {
+		t.Errorf("fallback without panels: %q", fallback)
+	}
 }
 
-func TestUnrecommendedPanelsAreTheDecisionPanelsWithoutOne(t *testing.T) {
-	one := 1
-	recommended := imagePanel(1, 1, "a.png", "", keepRedoResp())
-	recommended.Recommended = &one
-	missing := imagePanel(2, 2, "b.png", "", keepRedoResp())
-	decided := imagePanel(3, 3, "c.png", "", keepRedoResp())
-	verdict, open := "keep", "to_review"
-	decided.Status, missing.Status = &verdict, &open
-	blocks := []apiv3.BlockResponse{recommended, missing, decided}
-	d := &apiv3.DeckResponse{ID: 12, Blocks: &blocks}
-	got := unrecommendedPanels(d)
-	if len(got) != 1 || !strings.HasPrefix(got[0], "12.") || got[0] == "12.1" {
+func TestUnrecommendedPanelsAreFixedFromServerPanels(t *testing.T) {
+	got := unrecommendedFixes([]apiv3.DeckWarningPanel{{Position: 2, Type: apiv3.BlockTypeAttachment}}, "42", "12")
+	if len(got) != 1 || got[0] != "  fix: odea doc edit 42 12.2 --recommend <n>" {
 		t.Errorf("unrecommended panels: %q", got)
+	}
+	fallback := unrecommendedFixes(nil, "42", "12")
+	if len(fallback) != 1 || !strings.Contains(fallback[0], "12.<n> --recommend <n>") {
+		t.Errorf("fallback without panels: %q", fallback)
 	}
 }
 

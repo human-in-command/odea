@@ -115,7 +115,7 @@ func TestBlockAddSectionFile(t *testing.T) {
 	if want := "/api/v3/threads/88/attachments?name=avant.png"; (*sends)[0].path != want {
 		t.Errorf("dépôt : %s", (*sends)[0].path)
 	}
-	if len(*calls) != 2 || (*calls)[1].method != "GET" {
+	if len(*calls) != 1 {
 		t.Fatalf("appels : %+v", *calls)
 	}
 	v := (*calls)[0]

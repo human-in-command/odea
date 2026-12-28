@@ -366,6 +366,7 @@ export interface Apiv3BlockChangedResponse {
 export interface Apiv3BlockCreatedResponse {
   block: Apiv3BlockResponse;
   document_id: number;
+  human_sees_change_now: boolean;
   id: number;
   position: number;
   round: number;
@@ -409,6 +410,7 @@ export interface Apiv3BlockEditedResponse {
   title: string | null;
   type: Apiv3BlockType;
   version: number;
+  human_sees_change_now: boolean;
   warnings: Apiv3DeckWarning[] | null;
 }
 
@@ -907,6 +909,7 @@ export interface Apiv3DeckDetailResponse {
   block_count: number;
   blocks?: Apiv3BlockResponse[];
   rounds?: Apiv3DeckRoundResponse[];
+  human_sees_change_now: boolean;
   modified_at: string;
   global_remarks: Apiv3RemarkResponse[] | null;
   open_proposals: number;
@@ -933,6 +936,7 @@ export interface Apiv3DeckFileLineResponse {
 /** Go: odea/shared/apiv3.DeckFileResponse */
 export interface Apiv3DeckFileResponse {
   block: Apiv3BlockResponse;
+  human_sees_change_now: boolean;
   line?: Apiv3DeckFileLineResponse;
   round: number;
   warnings: Apiv3DeckWarning[] | null;
@@ -1060,6 +1064,7 @@ export interface Apiv3DeckReaderSummary {
 /** Go: odea/shared/apiv3.DeckReadyResponse */
 export interface Apiv3DeckReadyResponse {
   deck: Apiv3DeckResponse;
+  human_sees_change_now: boolean;
   round: number;
   blocks: number;
   files: number;
@@ -1156,10 +1161,17 @@ export interface Apiv3DeckVersionView {
 export interface Apiv3DeckWarning {
   code: Apiv3DeckWarningCode;
   message: string;
+  panels?: Apiv3DeckWarningPanel[];
 }
 
 /** Go: odea/shared/apiv3.DeckWarningCode */
 export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'next_version_in_draft' | 'panels_without_recommended' | 'panels_without_title' | 'questions_without_file';
+
+/** Go: odea/shared/apiv3.DeckWarningPanel */
+export interface Apiv3DeckWarningPanel {
+  position: number;
+  type: Apiv3BlockType;
+}
 
 /** Go: odea/shared/apiv3.DeckWrittenResponse */
 export interface Apiv3DeckWrittenResponse {
@@ -1197,6 +1209,7 @@ export interface Apiv3DeckWrittenResponse {
   block_count: number;
   blocks?: Apiv3BlockResponse[];
   rounds?: Apiv3DeckRoundResponse[];
+  human_sees_change_now: boolean;
   warnings: Apiv3DeckWarning[] | null;
 }
 
@@ -4025,6 +4038,7 @@ export interface Apiv3UIDeckDetailResponse {
   block_count: number;
   blocks?: Apiv3BlockResponse[];
   rounds?: Apiv3DeckRoundResponse[];
+  human_sees_change_now: boolean;
   modified_at: string;
   global_remarks: Apiv3RemarkResponse[] | null;
   open_proposals: number;

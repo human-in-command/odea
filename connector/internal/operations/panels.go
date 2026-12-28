@@ -245,18 +245,18 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 // and the warnings the write's answer carried, each with the command that fixes
 // it. The write is already done: a failed reading only says where to look.
 func (g *Operations) seenWith(line, thread, docID string, full bool, warnings []apiv3.DeckWarning) string {
-	var d apiv3.DeckResponse
+	var d apiv3.DeckDetailResponse
 	_, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+docID, &d)
 	if err != nil || d.Blocks == nil {
 		out := line + "\nWhat the human will see: odea doc " + thread + " " + docID
-		return appendWarnings(out, warningLines(nil, thread, docID, warnings))
+		return appendWarnings(out, warningLines(thread, docID, warnings))
 	}
 	limit := panelSummaryMax
 	if full {
 		limit = 0
 	}
-	out := line + "\n" + attached(panelSummary(&d, thread, limit))
-	return appendWarnings(out, append(warningLines(&d, thread, docID, warnings), seenNowLines(&d)...))
+	out := line + "\n" + attached(panelSummary(&d.DeckResponse, thread, limit))
+	return appendWarnings(out, g.shownLines(thread, docID, warnings, d.HumanSeesChangeNow))
 }
 
 // panelSummary: what the human will see of a deck, panel by panel: what each

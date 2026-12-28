@@ -22647,6 +22647,7 @@ components:
       required:
         - block
         - document_id
+        - human_sees_change_now
         - id
         - position
         - round
@@ -22658,6 +22659,8 @@ components:
           $ref: '#/components/schemas/Apiv3BlockResponse'
         document_id:
           type: integer
+        human_sees_change_now:
+          type: boolean
         id:
           type: integer
         position:
@@ -22695,6 +22698,7 @@ components:
         - document_id
         - heading
         - heading_only
+        - human_sees_change_now
         - id
         - modified_at
         - modified_by
@@ -22759,6 +22763,8 @@ components:
             - string
             - 'null'
         heading_only:
+          type: boolean
+        human_sees_change_now:
           type: boolean
         id:
           type: integer
@@ -24044,6 +24050,7 @@ components:
         - created_at
         - effective_access_mode
         - global_remarks
+        - human_sees_change_now
         - human_state
         - id
         - is_origin
@@ -24128,6 +24135,8 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3RemarkResponse'
+        human_sees_change_now:
+          type: boolean
         human_state:
           $ref: '#/components/schemas/Apiv3DocumentHumanState'
         id:
@@ -24241,11 +24250,14 @@ components:
       type: object
       required:
         - block
+        - human_sees_change_now
         - round
         - warnings
       properties:
         block:
           $ref: '#/components/schemas/Apiv3BlockResponse'
+        human_sees_change_now:
+          type: boolean
         line:
           $ref: '#/components/schemas/Apiv3DeckFileLineResponse'
         round:
@@ -24677,6 +24689,7 @@ components:
         - blocks
         - deck
         - files
+        - human_sees_change_now
         - round
         - warnings
       properties:
@@ -24686,6 +24699,8 @@ components:
           $ref: '#/components/schemas/Apiv3DeckResponse'
         files:
           type: integer
+        human_sees_change_now:
+          type: boolean
         round:
           type: integer
         warnings:
@@ -24979,6 +24994,24 @@ components:
             - questions_without_file
         message:
           type: string
+        panels:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3DeckWarningPanel'
+    Apiv3DeckWarningPanel:
+      type: object
+      required:
+        - position
+        - type
+      properties:
+        position:
+          type: integer
+        type:
+          type: string
+          enum:
+            - attachment
+            - section
+            - text
     Apiv3DeckWrittenResponse:
       type: object
       required:
@@ -24993,6 +25026,7 @@ components:
         - choices
         - created_at
         - effective_access_mode
+        - human_sees_change_now
         - id
         - is_origin
         - laid_out
@@ -25064,6 +25098,8 @@ components:
           enum:
             - edit
             - read
+        human_sees_change_now:
+          type: boolean
         id:
           type: integer
         is_origin:
@@ -32723,6 +32759,7 @@ components:
         - created_at
         - effective_access_mode
         - global_remarks
+        - human_sees_change_now
         - human_state
         - id
         - is_origin
@@ -32807,6 +32844,8 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3RemarkResponse'
+        human_sees_change_now:
+          type: boolean
         human_state:
           $ref: '#/components/schemas/Apiv3DocumentHumanState'
         id:

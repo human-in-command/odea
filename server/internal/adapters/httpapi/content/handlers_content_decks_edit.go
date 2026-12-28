@@ -43,7 +43,11 @@ func (h *Handler) handleEditDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, deckWrittenResponse{DeckResponse: out, Warnings: domain.DeckWarnings(deck)})
+	httpx.WriteJSON(w, http.StatusOK, deckWrittenResponse{
+		DeckResponse:       out,
+		HumanSeesChangeNow: h.humanSeesDeckChangeNow(r.Context(), actor, threadID, deck),
+		Warnings:           domain.DeckWarnings(deck),
+	})
 }
 
 // deckQuestionFromPatch reads the body of a deck edit: only "question", a string, or

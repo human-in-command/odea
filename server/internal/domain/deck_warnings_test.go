@@ -131,3 +131,73 @@ func TestDeckWarningNextVersionInDraftCases(t *testing.T) {
 		})
 	}
 }
+
+func TestDeckWarningsCarryPanels(t *testing.T) {
+	choices := []DeckChoice{{Key: "a", Label: "A"}, {Key: "b", Label: "B"}}
+	kept := "a"
+	titled := "## Keep it?"
+	plain := "Body"
+	sub := int64(2)
+	d := Deck{
+		Audience: "human",
+		Blocks: []Block{
+			{ID: 1, Position: 1, Type: "text", Content: &titled, Choices: choices, Recommended: recommendedAt(1)},
+			{ID: 2, Position: 2, Type: "attachment", Choices: choices},
+			{ID: 3, Position: 3, Type: "text", Content: &plain, Choices: choices, Status: &kept},
+			{ID: 4, Position: 4, Type: "text", Content: &plain, Choices: choices},
+			{ID: 5, Position: 5, Type: "text", Content: &titled, Choices: choices},
+			{ID: 6, Position: 6, Type: "text", Content: &titled, Choices: choices, ArchivedAt: &testTime},
+			{ID: 7, Position: 7, Type: "text", PanelID: &sub, Content: &plain},
+			{ID: 8, Position: 8, Type: "text", Content: &titled, Choices: choices, Recommended: recommendedAt(1)},
+		},
+	}
+	untitled := warningsOf(d, DeckWarningNoPanelTitle)
+	if len(untitled) != 1 {
+		t.Fatalf("untitled warnings = %+v", untitled)
+	}
+	wantUntitled := []apiv3.DeckWarningPanel{
+		{Position: 2, Type: "attachment"},
+		{Position: 4, Type: "text"},
+	}
+	if len(untitled[0].Panels) != len(wantUntitled) || untitled[0].Panels[0] != wantUntitled[0] || untitled[0].Panels[1] != wantUntitled[1] {
+		t.Fatalf("untitled panels = %+v, want %+v", untitled[0].Panels, wantUntitled)
+	}
+
+	unrec := warningsOf(d, DeckWarningNoRecommendation)
+	if len(unrec) != 1 {
+		t.Fatalf("unrecommended warnings = %+v", unrec)
+	}
+	wantUnrec := []apiv3.DeckWarningPanel{
+		{Position: 2, Type: "attachment"},
+		{Position: 4, Type: "text"},
+		{Position: 5, Type: "text"},
+	}
+	if len(unrec[0].Panels) != len(wantUnrec) || unrec[0].Panels[0] != wantUnrec[0] || unrec[0].Panels[1] != wantUnrec[1] || unrec[0].Panels[2] != wantUnrec[2] {
+		t.Fatalf("unrecommended panels = %+v, want %+v", unrec[0].Panels, wantUnrec)
+	}
+}
+
+func TestHumanSeesDeckChangeNow(t *testing.T) {
+	cases := []struct {
+		name        string
+		deck        Deck
+		threadState string
+		want        bool
+	}{
+		{"ready human deck in open thread", Deck{State: string(DeckStateReady), Audience: "human"}, ThreadStateOpen, true},
+		{"empty audience defaults to human", Deck{State: string(DeckStateReady)}, ThreadStateOpen, true},
+		{"draft deck", Deck{State: string(DeckStateDraft), Audience: "human"}, ThreadStateOpen, false},
+		{"reviewed deck", Deck{State: string(DeckStateReviewed), Audience: "human"}, ThreadStateOpen, false},
+		{"agents deck", Deck{State: string(DeckStateReady), Audience: DeckAudienceAgents}, ThreadStateOpen, false},
+		{"archived deck", Deck{State: string(DeckStateReady), Audience: "human", ArchivedAt: &testTime}, ThreadStateOpen, false},
+		{"closed thread", Deck{State: string(DeckStateReady), Audience: "human"}, ThreadStateClosed, false},
+		{"archived thread", Deck{State: string(DeckStateReady), Audience: "human"}, ThreadStateArchived, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := HumanSeesDeckChangeNow(c.deck, c.threadState); got != c.want {
+				t.Fatalf("HumanSeesDeckChangeNow = %v, want %v", got, c.want)
+			}
+		})
+	}
+}

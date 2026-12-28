@@ -53,7 +53,7 @@ func (h *Handler) handleCreateDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, deckWrittenResponse{DeckResponse: out, Warnings: domain.DeckWarnings(deck)})
+	httpx.WriteJSON(w, http.StatusCreated, deckWrittenResponse{DeckResponse: out, HumanSeesChangeNow: h.humanSeesDeckChangeNow(r.Context(), actor, threadID, deck), Warnings: domain.DeckWarnings(deck)})
 }
 
 func DecodeDeckChoices(raw []json.RawMessage) ([]domain.DeckChoice, error) {
@@ -426,12 +426,13 @@ func (h *Handler) buildDeckDetail(r *http.Request, actor domain.Actor, threadID 
 	}
 
 	detail := deckDetailResponse{
-		DeckResponse:  out,
-		ModifiedAt:    modAt.UTC().Format(time.RFC3339Nano),
-		GlobalRemarks: globalRemarks,
-		OpenProposals: openPropsTotal,
-		ToReview:      domain.AwaitedDecisions(deck.Blocks),
-		HumanState:    h.lookupDeckHumanState(r.Context(), actor.UserID, deck.ID, humanName),
+		DeckResponse:       out,
+		HumanSeesChangeNow: h.humanSeesDeckChangeNow(r.Context(), actor, threadID, deck),
+		ModifiedAt:         modAt.UTC().Format(time.RFC3339Nano),
+		GlobalRemarks:      globalRemarks,
+		OpenProposals:      openPropsTotal,
+		ToReview:           domain.AwaitedDecisions(deck.Blocks),
+		HumanState:         h.lookupDeckHumanState(r.Context(), actor.UserID, deck.ID, humanName),
 	}
 	if fb := h.lookupDeckFeedback(r.Context(), actor, threadID, deck.ID, deck.Nature); fb != nil {
 		detail.Feedback = fb
@@ -496,11 +497,12 @@ func (h *Handler) handleSetDeckReady(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, deckReadyResponse{
-		Deck:     deckOut,
-		Round:    res.Round,
-		Blocks:   res.Blocks,
-		Files:    res.Files,
-		Warnings: domain.DeckWarnings(res.Deck),
+		Deck:               deckOut,
+		HumanSeesChangeNow: h.humanSeesDeckChangeNow(r.Context(), actor, threadID, res.Deck),
+		Round:              res.Round,
+		Blocks:             res.Blocks,
+		Files:              res.Files,
+		Warnings:           domain.DeckWarnings(res.Deck),
 	})
 }
 

@@ -48,12 +48,12 @@ func (h *Handler) handleMoveBlock(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	warnings, err := h.deckWarnings(r.Context(), actor, threadID, blk.DeckID)
+	warnings, seesNow, err := h.deckWriteFeedback(r.Context(), actor, threadID, blk.DeckID)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, apiv3.BlockEditedResponse{BlockResponse: blk, Warnings: warnings})
+	httpx.WriteJSON(w, http.StatusOK, apiv3.BlockEditedResponse{BlockResponse: blk, HumanSeesChangeNow: seesNow, Warnings: warnings})
 }
 
 func (h *Handler) moveBlock(ctx context.Context, actor domain.Actor, threadID, blockID int64, body moveBlockRequest) error {

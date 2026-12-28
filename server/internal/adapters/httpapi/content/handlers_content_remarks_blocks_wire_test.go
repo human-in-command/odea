@@ -204,7 +204,7 @@ func TestBlockResponsesWireUnchanged(t *testing.T) {
 
 	assertSameWire(t, "block created",
 		map[string]any{"id": blk.ID, "document_id": blk.DeckID, "type": blk.Type, "position": blk.Position,
-			"round": blk.Round, "version": blk.Version, "block": blkJSON, "warnings": []domain.DeckWarning{}},
+			"round": blk.Round, "version": blk.Version, "block": blkJSON, "human_sees_change_now": false, "warnings": []domain.DeckWarning{}},
 		blockCreatedResponse{ID: blk.ID, DocumentID: blk.DeckID, Type: domain.BlockType(blk.Type), Position: blk.Position,
 			Round: blk.Round, Version: blk.Version, Block: blkJSON, Warnings: []domain.DeckWarning{}})
 	for _, woken := range [][]string{{}, {"agent-a"}} {

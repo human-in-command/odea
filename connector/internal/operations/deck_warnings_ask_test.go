@@ -8,7 +8,7 @@ import (
 )
 
 func TestWarningLinesNameOdeaAskForQuestionsWithoutFile(t *testing.T) {
-	lines := warningLines(nil, "42", "12", []apiv3.DeckWarning{
+	lines := warningLines("42", "12", []apiv3.DeckWarning{
 		{Code: apiv3.DeckWarningQuestionsWithoutFile, Message: "4 questions and no file: the human answers questions better one by one."},
 	})
 	if len(lines) != 2 {
@@ -20,7 +20,7 @@ func TestWarningLinesNameOdeaAskForQuestionsWithoutFile(t *testing.T) {
 }
 
 func TestWarningLinesNameOdeaDocReadyForAnsweredDraft(t *testing.T) {
-	lines := warningLines(nil, "42", "12", []apiv3.DeckWarning{
+	lines := warningLines("42", "12", []apiv3.DeckWarning{
 		{Code: apiv3.DeckWarningNextVersionInDraft, Message: "The human has answered this version."},
 	})
 	if len(lines) != 2 {

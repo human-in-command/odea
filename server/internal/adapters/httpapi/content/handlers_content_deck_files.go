@@ -127,12 +127,13 @@ func (h *Handler) handleDepositDeckFile(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	warnings, err := h.deckWarnings(r.Context(), actor, threadID, blkJSON.DeckID)
+	warnings, seesNow, err := h.deckWriteFeedback(r.Context(), actor, threadID, blkJSON.DeckID)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
 	resp := deckFileToJSON(blkJSON, placed.Round, placed.MsgID, placed.Grouped)
+	resp.HumanSeesChangeNow = seesNow
 	resp.Warnings = warnings
 	httpx.WriteJSON(w, http.StatusCreated, resp)
 }
