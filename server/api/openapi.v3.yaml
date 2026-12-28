@@ -51699,13 +51699,13 @@ components:
         - all_spaces
         - code
         - handle
-        - in_turn
         - last_message_at
         - presence
         - role
         - session_id
         - silent_min
         - spaces
+        - work_state
       properties:
         address:
           type: string
@@ -51715,8 +51715,6 @@ components:
           type: string
         handle:
           type: string
-        in_turn:
-          type: boolean
         last_message_at:
           type:
             - string
@@ -51737,6 +51735,15 @@ components:
             - 'null'
           items:
             type: string
+        work_state:
+          description: WorkState is what the session is doing, decided by the server (domain).
+          type: string
+          enum:
+            - background
+            - idle
+            - unknown
+            - waiting
+            - working
     UiSilentSessionsResponse:
       description: silentSessionsResponse is the silent sessions list.
       type: object

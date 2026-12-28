@@ -85,26 +85,24 @@ func groupSilentByThread(candidates []uiapp.UISilentCandidate) []*silentThreadGr
 }
 
 // silentSessionItem builds one session entry of a silent-thread group.
-func silentSessionItem(c uiapp.UISilentCandidate, presMap map[int64]ports.SessionPresence, sessSpaces map[int64]domain.SpaceSet) silentSessionJSON {
+func silentSessionItem(c uiapp.UISilentCandidate, presMap map[int64]ports.SessionPresence, sessSpaces map[int64]domain.SpaceSet, now time.Time) silentSessionJSON {
 	var lastMsg *string
 	if c.LastMessageAt != nil {
 		lastMsg = httpx.PtrOf(c.LastMessageAt.UTC().Format(time.RFC3339Nano))
 	}
 	var presence *string
-	inTurn := false
+	var pres *ports.SessionPresence
 	if p, ok := presMap[c.SessionID]; ok {
+		pres = &p
 		if p.Presence != "" {
 			presence = httpx.PtrOf(p.Presence)
-		}
-		if p.PulseState == "alive_busy" || (p.InTurn != nil && *p.InTurn) {
-			inTurn = true
 		}
 	}
 	item := silentSessionJSON{
 		Address:       c.Handle + "#" + c.Code,
 		Code:          c.Code,
 		Handle:        c.Handle,
-		InTurn:        inTurn,
+		WorkState:     httpx.SessionWorkState(now, nil, pres),
 		LastMessageAt: lastMsg,
 		Presence:      presence,
 		Role:          httpx.DerefStrPtr(c.Role),
@@ -169,7 +167,7 @@ func (h *Handler) handleUISilentSessions(w http.ResponseWriter, r *http.Request)
 	for _, g := range groups {
 		sessItems := make([]silentSessionJSON, 0, len(g.sessions))
 		for _, c := range g.sessions {
-			sessItems = append(sessItems, silentSessionItem(c, presMap, sessSpaces))
+			sessItems = append(sessItems, silentSessionItem(c, presMap, sessSpaces, now))
 			totalSessions++
 		}
 		thread := silentThreadJSON{Sessions: sessItems, Subject: g.subject, ThreadID: g.threadID}
@@ -188,12 +186,13 @@ type silentSessionJSON struct {
 	Address       string  `json:"address"`
 	Code          string  `json:"code"`
 	Handle        string  `json:"handle"`
-	InTurn        bool    `json:"in_turn"`
 	LastMessageAt *string `json:"last_message_at"`
 	Presence      *string `json:"presence"`
 	Role          string  `json:"role"`
 	SessionID     int64   `json:"session_id"`
 	SilentMin     int     `json:"silent_min"`
+	// WorkState is what the session is doing, decided by the server (domain).
+	WorkState domain.SessionWorkState `json:"work_state"`
 }
 
 // silentThreadJSON is a thread and its silent sessions.

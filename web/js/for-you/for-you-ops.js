@@ -31,7 +31,7 @@ export function sessionsSilent() {
       h('div', { class: 'pt-mu-sess' }, (f.sessions || []).map((x) => h('span', { class: 'pt-mu-s',
         title: x.address },
         tp('pt.silent_since', { nom: doSessionName(x), span: span(x.silent_min * 60) }),
-        x.in_turn ? statePill('occupee') : null))));
+        x.work_state === 'working' ? statePill('occupee') : null))));
     el.stateEl = state;
     return el;
   };
