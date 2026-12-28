@@ -352,7 +352,7 @@ func (c *Connector) validateLaunchModel(idStr, name, provider, model string, o c
 }
 
 func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name string, e contract.State, oc *config.ToolConfig, o contract.Tool, p apiv3.SpawnParameters, values map[string]json.RawMessage) (*ActionResult, error) {
-	path, fellBack, refusal, err := c.launchFolder(name, e, p)
+	path, fallback, refusal, err := c.launchFolder(name, e, p)
 	if refusal != nil || err != nil {
 		return refusal, err
 	}
@@ -381,7 +381,7 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 			"session starts as full agent)", idStr, m))
 	}
 	requested := contract.Launch{
-		Folder: path, Name: textOf(p.Name), Instruction: launchInstruction(textOf(p.Instruction), fellBack), Role: textOf(p.Role),
+		Folder: path, Name: textOf(p.Name), Instruction: launchInstruction(textOf(p.Instruction), fallback), Role: textOf(p.Role),
 		Repository: strings.TrimSpace(textOf(p.Repository)),
 		Permission: c.LaunchPermission(name), RemoteControl: rc,
 		Env: env, Args: args, Binary: bin, Model: model,
@@ -429,9 +429,7 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 		return nil, err
 	}
 	detail := "job " + launched.Job
-	if fellBack {
-		detail += " ; launched from the repository root: the requested folder was missing on this machine"
-	}
+	detail += fallback.actionDetail()
 	if launched.SessionKey == "" {
 		detail += " (session key not read: session will not join automatically)"
 	}

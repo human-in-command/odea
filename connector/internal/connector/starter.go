@@ -201,21 +201,52 @@ func (c *Connector) withoutStarter(lines []machine.Row) []machine.Row {
 	return out
 }
 
-// launchFolder resolves where a launch works: the starter folder (on its own, and only if
-// this connector declared it can prepare it), an allowed folder, or a declared repository.
-// A non-nil result is the answer to give instead of launching; path is empty when nothing
-// was found. fellBack says the requested folder had vanished and the declared repository
-// root was used instead.
-func (c *Connector) launchFolder(name string, e contract.State, p apiv3.SpawnParameters) (path string, fellBack bool, refusal *ActionResult, err error) {
+type folderFallbackKind int
+
+const (
+	folderFallbackNone folderFallbackKind = iota
+	folderFallbackVanished
+	folderFallbackExcluded
+)
+
+type folderFallback struct {
+	kind   folderFallbackKind
+	former string
+}
+
+func (fb folderFallback) note() string {
+	switch fb.kind {
+	case folderFallbackVanished:
+		return vanishedFolderNote
+	case folderFallbackExcluded:
+		return excludedFolderNote(fb.former)
+	default:
+		return ""
+	}
+}
+
+func (fb folderFallback) actionDetail() string {
+	switch fb.kind {
+	case folderFallbackVanished:
+		return " ; launched from the repository root: the requested folder was missing on this machine"
+	case folderFallbackExcluded:
+		return " ; launched from the repository root: the requested folder was under a hidden or excluded path"
+	default:
+		return ""
+	}
+}
+
+// launchFolder resolves where a launch works: starter, allowed folder, or declared repository.
+func (c *Connector) launchFolder(name string, e contract.State, p apiv3.SpawnParameters) (path string, fallback folderFallback, refusal *ActionResult, err error) {
 	if p.Starter {
 		path, refusal, err = c.starterLaunch(name, e, p)
-		return path, false, refusal, err
+		return path, folderFallback{}, refusal, err
 	}
 	if textOf(p.Folder) != "" {
 		return c.allowedLaunchFolder(name, p)
 	}
 	path, refusal, err = c.declaredRepoPath(name, p)
-	return path, false, refusal, err
+	return path, folderFallback{}, refusal, err
 }
 
 func (c *Connector) starterLaunch(name string, e contract.State, p apiv3.SpawnParameters) (string, *ActionResult, error) {
@@ -235,31 +266,81 @@ func (c *Connector) starterLaunch(name string, e contract.State, p apiv3.SpawnPa
 	return "", nil, err
 }
 
-// allowedLaunchFolder resolves a launch that names a folder. When the folder has vanished
-// and a repository is declared for the tool, the launch falls back to the repository root
-// when the missing folder lies under it; fellBack then reports the fallback.
-func (c *Connector) allowedLaunchFolder(name string, p apiv3.SpawnParameters) (path string, fellBack bool, refusal *ActionResult, err error) {
-	if d := textOf(p.Folder); d != "" {
-		if ch, ok := c.AllowedFolder(d); ok {
-			return ch, false, nil, nil
-		}
+type folderEnv struct {
+	goos          string
+	isAbs         func(string) bool
+	isDir         func(string) bool
+	realPath      func(string) string
+	underRoot     func(path string, roots []string) (string, bool)
+	allowedFolder func(string) (string, bool)
+	declaredRepo  func(name string, p apiv3.SpawnParameters) (string, *ActionResult, error)
+	approvedRepo  func(string) bool
+}
+
+func (c *Connector) defaultFolderEnv() folderEnv {
+	return folderEnv{
+		goos:          runtime.GOOS,
+		isAbs:         filepath.IsAbs,
+		isDir:         machine.IsDir,
+		realPath:      machine.RealPath,
+		underRoot:     machine.UnderRoot,
+		allowedFolder: c.AllowedFolder,
+		declaredRepo:  c.declaredRepoPath,
+		approvedRepo:  c.ApprovedForLaunch,
+	}
+}
+
+func isSuccessorLaunch(params apiv3.SpawnParameters) bool {
+	return positiveInt(params.HandoffID) > 0 || positiveInt(params.PredecessorID) > 0 || positiveInt(params.PredecessorSessionID) > 0
+}
+
+func sameRealPath(goos, left, right string) bool {
+	if goos == "windows" {
+		keyLeft, keyRight := machine.WindowsKey(left), machine.WindowsKey(right)
+		return keyLeft != "" && keyLeft == keyRight
+	}
+	return turnspine.SamePath(goos, left, right)
+}
+
+// allowedLaunchFolder resolves a launch that names a folder, falling back to the
+// declared repository root when appropriate.
+func (c *Connector) allowedLaunchFolder(name string, params apiv3.SpawnParameters) (path string, fallback folderFallback, refusal *ActionResult, err error) {
+	return resolveLaunchFolder(name, params, c.defaultFolderEnv())
+}
+
+func resolveLaunchFolder(name string, params apiv3.SpawnParameters, env folderEnv) (path string, fallback folderFallback, refusal *ActionResult, err error) {
+	folder := textOf(params.Folder)
+	if folder == "" {
+		return "", folderFallback{}, result("rejected", "folder "+folder+" outside allowed roots on this machine"), nil
+	}
+	if allowed, ok := env.allowedFolder(folder); ok {
+		return allowed, folderFallback{}, nil, nil
+	}
+	if env.isAbs(folder) && !env.isDir(folder) {
 		// a vanished folder (worktree deleted before the successor)
 		// is not "outside the roots": say it as it is.
-		if filepath.IsAbs(d) && !machine.IsDir(d) {
-			// a worktree deleted before the successor still launches: from the
-			// declared repository root, when the missing folder was under it.
-			if textOf(p.Repository) != "" {
-				repoPath, res, repoErr := c.declaredRepoPath(name, p)
-				if repoErr == nil && repoPath != "" && res == nil {
-					if _, under := machine.UnderRoot(d, []string{repoPath}); under {
-						return repoPath, true, nil, nil
-					}
+		if textOf(params.Repository) != "" {
+			repoPath, res, repoErr := env.declaredRepo(name, params)
+			if repoErr == nil && repoPath != "" && res == nil {
+				if _, under := env.underRoot(folder, []string{repoPath}); under {
+					return repoPath, folderFallback{kind: folderFallbackVanished}, nil, nil
 				}
 			}
-			return "", false, result("rejected", "folder "+d+" missing on this machine (deleted?)"), nil
+		}
+		return "", folderFallback{}, result("rejected", "folder "+folder+" missing on this machine (deleted?)"), nil
+	}
+	// Successor only (#2802): existing hidden/excluded subfolder strictly under its approved repo falls back to repo root.
+	if env.isAbs(folder) && env.isDir(folder) && isSuccessorLaunch(params) && textOf(params.Repository) != "" {
+		repoPath, res, repoErr := env.declaredRepo(name, params)
+		if repoErr == nil && repoPath != "" && res == nil && env.approvedRepo(repoPath) {
+			realFolder := env.realPath(folder)
+			realRepo := env.realPath(repoPath)
+			if _, under := env.underRoot(realFolder, []string{realRepo}); under && !sameRealPath(env.goos, realFolder, realRepo) {
+				return repoPath, folderFallback{kind: folderFallbackExcluded, former: folder}, nil, nil
+			}
 		}
 	}
-	return "", false, result("rejected", "folder "+textOf(p.Folder)+" outside allowed roots on this machine"), nil
+	return "", folderFallback{}, result("rejected", "folder "+folder+" outside allowed roots on this machine"), nil
 }
 
 // vanishedFolderNote is prepended to the successor's instruction when its launch fell
@@ -268,16 +349,22 @@ func (c *Connector) allowedLaunchFolder(name string, p apiv3.SpawnParameters) (p
 const vanishedFolderNote = "Your previous folder no longer exists: you start in the repository root. " +
 	"Do not change branch here; to write, create a worktree first."
 
-// launchInstruction prepends the vanished-folder note to an instruction when the launch
+func excludedFolderNote(former string) string {
+	return fmt.Sprintf("Your previous folder (%s) is under a hidden or excluded path, so you start in the repository root instead. "+
+		"Do not change branch here; to write, create a worktree first.", former)
+}
+
+// launchInstruction prepends a fallback note to an instruction when the launch
 // fell back to the repository root.
-func launchInstruction(instruction string, fellBack bool) string {
-	if !fellBack {
+func launchInstruction(instruction string, fallback folderFallback) string {
+	note := fallback.note()
+	if note == "" {
 		return instruction
 	}
 	if instruction == "" {
-		return vanishedFolderNote
+		return note
 	}
-	return vanishedFolderNote + "\n\n" + instruction
+	return note + "\n\n" + instruction
 }
 
 func (c *Connector) declaredRepoPath(name string, p apiv3.SpawnParameters) (string, *ActionResult, error) {

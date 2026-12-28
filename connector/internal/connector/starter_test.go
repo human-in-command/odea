@@ -222,41 +222,171 @@ func TestAllowedLaunchFolderFallsBackUnderRepoRoot(t *testing.T) {
 	c.repos["zcode"] = repos{paths: map[string]string{"x": repoRoot}}
 	gone, repo, elsewhere := filepath.Join(repoRoot, "gone"), "x", "/elsewhere/gone"
 	under := apiv3.SpawnParameters{Folder: &gone, Repository: &repo}
-	path, fellBack, res, err := c.allowedLaunchFolder("zcode", under)
+	path, fallback, res, err := c.allowedLaunchFolder("zcode", under)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res != nil {
 		t.Fatalf("under-root: unexpected rejection %v", res)
 	}
-	if path != repoRoot || !fellBack {
-		t.Fatalf("under-root: path = %q, fellBack = %v, want %q and true", path, fellBack, repoRoot)
+	if path != repoRoot || fallback.kind != folderFallbackVanished {
+		t.Fatalf("under-root: path = %q, fallback = %+v, want %q and vanished", path, fallback, repoRoot)
 	}
 	outside := apiv3.SpawnParameters{Folder: &elsewhere, Repository: &repo}
-	path, fellBack, res, err = c.allowedLaunchFolder("zcode", outside)
+	path, fallback, res, err = c.allowedLaunchFolder("zcode", outside)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res == nil || path != "" || fellBack {
-		t.Fatalf("outside-root: expected rejection without fallback, got path=%q fellBack=%v res=%v", path, fellBack, res)
+	if res == nil || path != "" || fallback.kind != folderFallbackNone {
+		t.Fatalf("outside-root: expected rejection without fallback, got path=%q fallback=%+v res=%v", path, fallback, res)
 	}
 	if res.Status != "rejected" {
 		t.Fatalf("outside-root: status = %q, want rejected", res.Status)
 	}
 }
 
-// launchInstruction: the vanished-folder note appears when the launch fell
-// back to the repository root, and stays out otherwise.
+// launchInstruction: the fallback note appears when the launch fell back
+// to the repository root, and stays out otherwise.
 func TestLaunchInstructionVanishedFolderNote(t *testing.T) {
 	const brief = "Take over the relay."
-	if got := launchInstruction(brief, false); got != brief {
+	if got := launchInstruction(brief, folderFallback{}); got != brief {
 		t.Errorf("without fallback the instruction changed: %q", got)
 	}
-	if got := launchInstruction("", true); got != vanishedFolderNote {
+	vanished := folderFallback{kind: folderFallbackVanished}
+	if got := launchInstruction("", vanished); got != vanishedFolderNote {
 		t.Errorf("fallback without instruction = %q, want the note alone", got)
 	}
-	got := launchInstruction(brief, true)
+	got := launchInstruction(brief, vanished)
 	if !strings.HasPrefix(got, vanishedFolderNote+"\n\n") || !strings.HasSuffix(got, brief) {
 		t.Errorf("fallback instruction = %q, want the note before the brief", got)
 	}
+	exclFB := folderFallback{kind: folderFallbackExcluded, former: "/repo/.local/work"}
+	excl := exclFB.note()
+	if excl == vanishedFolderNote || !strings.Contains(excl, "/repo/.local/work") {
+		t.Errorf("excludedFolderNote = %q, want distinct note naming former folder", excl)
+	}
+	gotExcl := launchInstruction(brief, exclFB)
+	if !strings.HasPrefix(gotExcl, excl+"\n\n") || !strings.HasSuffix(gotExcl, brief) {
+		t.Errorf("excluded fallback instruction = %q, want excluded note before brief", gotExcl)
+	}
+	if vanished.actionDetail() == "" || exclFB.actionDetail() == "" || vanished.actionDetail() == exclFB.actionDetail() {
+		t.Errorf("distinct actionDetail expected: vanished=%q excluded=%q", vanished.actionDetail(), exclFB.actionDetail())
+	}
 }
+
+func TestResolveLaunchFolderHiddenOrExcludedWindows(t *testing.T) {
+	const (
+		repoRoot         = `C:\Work\App`
+		hiddenSub        = `C:\Work\App\.local\work`
+		excludedSub      = `C:\Work\App\node_modules\pkg`
+		outsideDir       = `C:\Elsewhere\Sub`
+		symlinkEscape    = `C:\Work\App\.local\escape`
+		unapprovedRepo   = `C:\Work\Unapproved`
+		unapprovedHidden = `C:\Work\Unapproved\.local\work`
+	)
+	existingDirs := map[string]bool{
+		machine.WindowsKey(repoRoot):         true,
+		machine.WindowsKey(hiddenSub):        true,
+		machine.WindowsKey(excludedSub):      true,
+		machine.WindowsKey(outsideDir):       true,
+		machine.WindowsKey(symlinkEscape):    true,
+		machine.WindowsKey(unapprovedRepo):   true,
+		machine.WindowsKey(unapprovedHidden): true,
+	}
+	realTargets := map[string]string{
+		machine.WindowsKey(symlinkEscape): outsideDir,
+	}
+	declaredRepos := map[string]string{
+		"app":        repoRoot,
+		"unapproved": unapprovedRepo,
+	}
+	approvedRepos := map[string]bool{
+		machine.WindowsKey(repoRoot): true,
+	}
+
+	env := folderEnv{
+		goos:  "windows",
+		isAbs: func(p string) bool { return machine.WindowsKey(p) != "" },
+		isDir: func(p string) bool { return existingDirs[machine.WindowsKey(p)] },
+		realPath: func(p string) string {
+			if target, ok := realTargets[machine.WindowsKey(p)]; ok {
+				return target
+			}
+			return p
+		},
+		underRoot:     machine.UnderWindowsRoot,
+		allowedFolder: func(string) (string, bool) { return "", false },
+		declaredRepo: func(_ string, p apiv3.SpawnParameters) (string, *ActionResult, error) {
+			return declaredRepos[textOf(p.Repository)], nil, nil
+		},
+		approvedRepo: func(p string) bool { return approvedRepos[machine.WindowsKey(p)] },
+	}
+
+	handoffID := int64(99)
+	approvedRepoName := "app"
+	unapprovedRepoName := "unapproved"
+
+	cases := []struct {
+		name         string
+		params       apiv3.SpawnParameters
+		wantPath     string
+		wantFallback folderFallback
+		wantRej      bool
+	}{
+		{
+			name:         "hidden subfolder (successor)",
+			params:       apiv3.SpawnParameters{Folder: strPtr(hiddenSub), Repository: &approvedRepoName, HandoffID: &handoffID},
+			wantPath:     repoRoot,
+			wantFallback: folderFallback{kind: folderFallbackExcluded, former: hiddenSub},
+		},
+		{
+			name:         "excluded subfolder (successor)",
+			params:       apiv3.SpawnParameters{Folder: strPtr(excludedSub), Repository: &approvedRepoName, HandoffID: &handoffID},
+			wantPath:     repoRoot,
+			wantFallback: folderFallback{kind: folderFallbackExcluded, former: excludedSub},
+		},
+		{
+			name:    "folder outside repository (successor)",
+			params:  apiv3.SpawnParameters{Folder: strPtr(outsideDir), Repository: &approvedRepoName, HandoffID: &handoffID},
+			wantRej: true,
+		},
+		{
+			name:    "symlink inside repo pointing outside (successor)",
+			params:  apiv3.SpawnParameters{Folder: strPtr(symlinkEscape), Repository: &approvedRepoName, HandoffID: &handoffID},
+			wantRej: true,
+		},
+		{
+			name:    "repository not approved (successor)",
+			params:  apiv3.SpawnParameters{Folder: strPtr(unapprovedHidden), Repository: &unapprovedRepoName, HandoffID: &handoffID},
+			wantRej: true,
+		},
+		{
+			name:    "ordinary launch in hidden subfolder",
+			params:  apiv3.SpawnParameters{Folder: strPtr(hiddenSub), Repository: &approvedRepoName},
+			wantRej: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path, fallback, res, err := resolveLaunchFolder("zcode", tc.params, env)
+			if err != nil {
+				t.Fatalf("unexpected err: %v", err)
+			}
+			if tc.wantRej {
+				if res == nil || res.Status != "rejected" || path != "" || fallback.kind != folderFallbackNone {
+					t.Fatalf("expected rejection, got path=%q fallback=%+v res=%v", path, fallback, res)
+				}
+				return
+			}
+			if res != nil {
+				t.Fatalf("unexpected rejection: %v", res)
+			}
+			if path != tc.wantPath || fallback != tc.wantFallback {
+				t.Fatalf("got path=%q fallback=%+v, want path=%q fallback=%+v", path, fallback, tc.wantPath, tc.wantFallback)
+			}
+		})
+	}
+}
+
+func strPtr(s string) *string { return &s }
