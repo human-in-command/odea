@@ -89,8 +89,8 @@ func (a *Welcome) ReadWelcome(raw any) (contract.Signal, error) {
 		s.Source = "startup"
 	}
 	role := strings.Join(strings.Fields(s.Role), " ")
-	if r := []rune(role); len(r) > 80 {
-		role = string(r[:80])
+	if r := []rune(role); len(r) > apiv3.RoleMaxLen {
+		role = string(r[:apiv3.RoleMaxLen])
 	}
 	s.Role = role
 	return s, nil
