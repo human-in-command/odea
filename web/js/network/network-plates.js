@@ -4,6 +4,7 @@ import { drawEngraving, drawFramePlate, drawGlass, drawSlice } from './network-s
 import { graph } from './network-graph.js';
 import { paletteScene } from './network-palette.js';
 import { rendered } from './network-renders.js';
+import { plateLayout } from './network-plate-layout-pure.js';
 import { lightProjectColor } from './network-view-colors-pure.js';
 
 const view = /** @type {import('./network-style-3d.js').SceneGraph} */ (/** @type {unknown} */ (graph));
@@ -42,8 +43,9 @@ export function plateTexture(name, col, deck) {
   g.font = `700 ${px}px ${mono}`;
   const wn = g.measureText(text).width, pad = px * 0.32, pr = px * 0.42;
   const wp = deck ? pr * 2 + px * 0.25 : 0;
-  c.width = Math.ceil(wn + pad * 2 + wp); c.height = Math.ceil(px * 1.3);
-  const W = c.width, H = c.height;
+  const { H, baseline, badgeY } = plateLayout(px, g.measureText(text).actualBoundingBoxAscent, g.measureText('H').actualBoundingBoxAscent);
+  c.width = Math.ceil(wn + pad * 2 + wp); c.height = H;
+  const W = c.width;
   if (circuit) {
     const edge = px / 14;
     g.beginPath(); g.roundRect(edge, edge, W - 2 * edge, H - 2 * edge, px * 0.3);
@@ -51,9 +53,9 @@ export function plateTexture(name, col, deck) {
     g.lineWidth = edge * 1.6; g.strokeStyle = col; g.stroke();
   } else drawFramePlate(g, W, H, px, col, background, P.clair);
   g.font = `700 ${px}px ${mono}`; g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'middle';
-  g.fillText(text, pad, H / 2 + px * 0.04);
+  g.fillText(text, pad, baseline);
   if (deck) {
-    const cx = pad + wn + px * 0.25 + pr, cy = H / 2;
+    const cx = pad + wn + px * 0.25 + pr, cy = badgeY;
     g.beginPath(); g.arc(cx, cy, pr, 0, Math.PI * 2);
     if (P.editorial) {
       g.fillStyle = ink('--panel-2') || background;

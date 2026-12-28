@@ -371,6 +371,7 @@ const MODULES = [
   'network/network-partition.js',
   'network/network-perimeter.js',
   'network/network-places-pure.js',
+  'network/network-plate-layout-pure.js',
   'network/network-plates.js',
   'network/network-pointer.js',
   'network/network-pure.js',
