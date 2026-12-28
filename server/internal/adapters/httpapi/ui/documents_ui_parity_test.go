@@ -15,7 +15,19 @@ import (
 func strPtr(s string) *string        { return &s }
 func timePtr(t time.Time) *time.Time { return &t }
 
-func TestComputeDeckState(t *testing.T) {
+func readerOfRow(row DeckInboxRow, news DeckNews, now time.Time) domain.DeckReader {
+	return domain.DeckReaderOf(DeckInboxItem{row: row, news: news}.readerInput(), now)
+}
+
+func readerWithComment(comment *string) domain.DeckReader {
+	reader := domain.DeckReader{Inbox: domain.ForYouItemStateOpen}
+	if comment != nil {
+		reader.Filing = domain.DeckInboxComment(*comment)
+	}
+	return reader
+}
+
+func TestInboxStateOfARow(t *testing.T) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 	opened := now.Add(-2 * time.Hour)
 	filed := now.Add(-1 * time.Hour)
@@ -127,14 +139,12 @@ func TestComputeDeckState(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			gotState, gotComment := computeDeckState(tc.row, tc.news, now)
+			reader := readerOfRow(tc.row, tc.news, now)
+			gotState := string(reader.Inbox)
 			if gotState != tc.wantState {
 				t.Fatalf("state = %q, want %q", gotState, tc.wantState)
 			}
-			gotCommentStr := ""
-			if gotComment != nil {
-				gotCommentStr = *gotComment
-			}
+			gotCommentStr := string(reader.Filing)
 			if gotCommentStr != tc.wantComment {
 				t.Fatalf("comment = %q, want %q", gotCommentStr, tc.wantComment)
 			}
@@ -145,13 +155,13 @@ func TestComputeDeckState(t *testing.T) {
 func TestKeepDeckViewAndCountViews(t *testing.T) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 	items := []DeckInboxItem{
-		{row: DeckInboxRow{ID: 1, Nature: "read", Audience: "human"}, state: "new"},
-		{row: DeckInboxRow{ID: 2, Nature: "read", Audience: "human"}, state: "open"},
-		{row: DeckInboxRow{ID: 3, Nature: "decide", Audience: "human"}, state: "new", turn: domain.DeckTurnHuman, reader: domain.DeckReader{State: domain.DeckReaderToAnswer}},
-		{row: DeckInboxRow{ID: 4, Nature: "read", Audience: "agents"}, state: "new"},
-		{row: DeckInboxRow{ID: 5, Nature: "read", Audience: "human"}, state: "filed", reader: domain.DeckReader{State: domain.DeckReaderFiled}, comment: strPtr("read")},
-		{row: DeckInboxRow{ID: 6, Nature: "decide", Audience: "human"}, state: "filed", reader: domain.DeckReader{State: domain.DeckReaderFiled}, comment: strPtr("decided")},
-		{row: DeckInboxRow{ID: 7, Nature: "read", Audience: "human", ArchivedAt: timePtr(now)}, state: "new"},
+		{row: DeckInboxRow{ID: 1, Nature: "read", Audience: "human"}, reader: domain.DeckReader{Inbox: "new", State: domain.DeckReaderToRead, Unread: true}},
+		{row: DeckInboxRow{ID: 2, Nature: "read", Audience: "human"}, reader: domain.DeckReader{Inbox: "open", State: domain.DeckReaderToRead}},
+		{row: DeckInboxRow{ID: 3, Nature: "decide", Audience: "human"}, turn: domain.DeckTurnHuman, reader: domain.DeckReader{Inbox: "new", State: domain.DeckReaderToAnswer, Unread: true}},
+		{row: DeckInboxRow{ID: 4, Nature: "read", Audience: "agents"}, reader: domain.DeckReader{Inbox: "new", State: domain.DeckReaderToRead, Unread: true}},
+		{row: DeckInboxRow{ID: 5, Nature: "read", Audience: "human"}, reader: domain.DeckReader{Filing: "read", Inbox: "filed", State: domain.DeckReaderFiled}},
+		{row: DeckInboxRow{ID: 6, Nature: "decide", Audience: "human"}, reader: domain.DeckReader{Filing: "decided", Inbox: "filed", State: domain.DeckReaderFiled}},
+		{row: DeckInboxRow{ID: 7, Nature: "read", Audience: "human", ArchivedAt: timePtr(now)}, reader: domain.DeckReader{Inbox: "new", State: domain.DeckReaderToRead, Unread: true}},
 	}
 
 	counts := countDeckViews(items)
@@ -334,8 +344,7 @@ func TestDeckInboxItemToJSONCommentAndPinnedByUnchanged(t *testing.T) {
 				ThreadState:   "open",
 				CreatedAt:     at,
 			},
-			state:      "open",
-			comment:    tc.comment,
+			reader:     readerWithComment(tc.comment),
 			activityAt: at,
 		}
 		after := it.ToJSON()

@@ -38,17 +38,16 @@ cas('articles follow the unified Document noun regardless of mode or panel count
 });
 
 cas('the sign states what is being read in its tooltip', () => {
-  assert.equal(D.documentSign('decide', 2).aide, 'document à trancher, 2 panneaux à voir');
+  const asked = { reader: { state: 'to_answer', remaining: 2 } };
+  assert.equal(D.documentSign('decide', asked).aide, 'document à trancher, 2 panneaux à voir');
   assert.equal(D.documentSign('read').aide, 'document à lire');
-  assert.equal(D.documentSign('read', null, null, 'document').aide, 'document à lire');
-  assert.equal(D.documentSign('read', null, { seen_at: '2026-10-10T10:00:00Z' }, 'document').aide,
-    'document lu, rien de neuf depuis');
+  assert.equal(D.documentSign('read', { reader: { state: 'filed' }, state: 'filed', comment: 'read' }).aide, 'document lu, hors de ta liste');
   assert.equal(D.lineHelp({ genre: 'travail', title: 'Vague 2', nature: 'read', blocks: 6 }), 'Vague 2 — document à lire');
   assert.equal(D.lineHelp({ genre: 'travail', title: 'Plan', nature: 'read', blocks: 1 }), 'Plan — document à lire');
 });
 
 cas('Documents view marks each line uniformly as document, empty state says no documents', () => {
-  const t = V.line({ id: 5, thread_id: 152, title: 'Arbitrage', thread_subject: 'Demo', nature: 'decide', to_review: 5 });
+  const t = V.line({ id: 5, thread_id: 152, title: 'Arbitrage', thread_subject: 'Demo', nature: 'decide', reader: { state: 'to_answer', remaining: 5 } });
   const l = V.line({ id: 141, thread_id: 140, title: 'Plan', thread_subject: 'Refonte', nature: 'read' });
   assert.equal(t.genre, 'document');
   assert.equal(l.genre, 'document');

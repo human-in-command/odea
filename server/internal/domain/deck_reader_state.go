@@ -19,17 +19,36 @@ const deckAutoFileAfter = 3 * 24 * time.Hour
 
 func DeckReaderOf(input DeckReaderInput, now time.Time) DeckReader {
 	asks := input.Audience != "agents" && DeckDecisions(input.Panels) > 0
-	switch {
-	case IsDeckFiledAutomatically(input.Audience, input.ThreadsClosedAt, input.DismissedAt, now) || deckStaysFiled(input, asks):
-		return DeckReader{State: DeckReaderFiled}
-	case DeckAnswered(string(input.State), input.Round, input.AnsweredRound):
-		return DeckReader{State: DeckReaderAnswered}
+	reader := DeckReader{Answered: DeckAnswered(string(input.State), input.Round, input.AnsweredRound)}
+	kept := deckStaysFiled(input, asks)
+	if kept || IsDeckFiledAutomatically(input.Audience, input.ThreadsClosedAt, input.DismissedAt, now) {
+		reader.State, reader.Inbox, reader.Filing = DeckReaderFiled, ForYouItemStateFiled, DeckInboxCommentAutomatic
+		if kept {
+			reader.Filing = input.FiledComment
+		}
+		return reader
 	}
-	unread := input.OpenedAt == nil || (input.ReadyAt != nil && input.OpenedAt.Before(*input.ReadyAt))
+	unseen := input.OpenedAt == nil || (input.ReadyAt != nil && input.OpenedAt.Before(*input.ReadyAt))
+	reader.Inbox = deckInboxStateOf(input, unseen && !reader.Answered)
+	if reader.Answered {
+		reader.State = DeckReaderAnswered
+		return reader
+	}
+	reader.State, reader.Unread = DeckReaderToRead, unseen
 	if asks && !input.Archived && (deckStillOpen(input) || deckTakenOutSinceClosed(input)) {
-		return DeckReader{State: DeckReaderToAnswer, Remaining: OpenChoices(input.Panels), Unread: unread}
+		reader.State, reader.Remaining = DeckReaderToAnswer, OpenChoices(input.Panels)
 	}
-	return DeckReader{State: DeckReaderToRead, Unread: unread}
+	return reader
+}
+
+func deckInboxStateOf(input DeckReaderInput, newVersion bool) ForYouItemState {
+	switch {
+	case input.OpenedAt == nil:
+		return ForYouItemStateNew
+	case input.News || newVersion:
+		return ForYouItemStateModified
+	}
+	return ForYouItemStateOpen
 }
 
 func IsDeckFiledAutomatically(audience string, threadsClosedAt, dismissedAt *time.Time, now time.Time) bool {

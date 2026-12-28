@@ -8,7 +8,7 @@ const I = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.js'
 
 test('a filed deck goes to the filed group of the card, not out of it', () => {
   const lines = [
-    { cle: 't1', id: 1, genre: 'travail', nature: 'decide', audience: 'human', human_state: { state: 'filed', comment: 'decided' } },
+    { cle: 't1', id: 1, genre: 'travail', nature: 'decide', audience: 'human', human_state: { state: 'filed', comment: 'decided' }, reader: { state: 'filed' } },
     { cle: 't2', id: 2, genre: 'travail', nature: 'read', audience: 'human', human_state: { state: 'open' } },
     { cle: 't3', id: 3, genre: 'travail', nature: 'read', audience: 'human', archived_at: '2026-12-09T10:00:00Z' },
   ];

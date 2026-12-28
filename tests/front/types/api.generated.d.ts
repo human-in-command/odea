@@ -1041,6 +1041,7 @@ export interface Apiv3DeckReaderDetail {
   state: Apiv3DeckReaderState;
   remaining: number;
   unread: boolean;
+  answered: boolean;
   unsent: boolean;
 }
 
@@ -1052,6 +1053,7 @@ export interface Apiv3DeckReaderSummary {
   state: Apiv3DeckReaderState;
   remaining: number;
   unread: boolean;
+  answered: boolean;
 }
 
 /** Go: odea/shared/apiv3.DeckReadyResponse */
@@ -8939,6 +8941,7 @@ export interface UiFileDocumentsResponseJSON {
   unknown: number[] | null;
   at: string;
   woken: string[] | null;
+  documents?: UiWrittenDocumentJSON[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.forYouAgentInviteJSON */
@@ -10800,6 +10803,7 @@ export interface UiTakeOutDocumentsResponseJSON {
   already: number[] | null;
   unknown: number[] | null;
   at: string;
+  documents?: UiWrittenDocumentJSON[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.teamAgentItemJSON */
@@ -11014,6 +11018,7 @@ export interface UiVisitDeckResponseJSON {
   seen_at: string;
   opened_at: string;
   news: DeckNewsJSON;
+  document?: UiWrittenDocumentJSON;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.wakeupPreviewJSON */
@@ -11022,6 +11027,17 @@ export interface UiWakeupPreviewJSON {
   first: string;
   end: string;
   count: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.writtenDocumentJSON */
+export interface UiWrittenDocumentJSON {
+  id: number;
+  state: DomainForYouItemState;
+  comment: DomainDeckInboxComment | null;
+  seen_at: string | null;
+  opened_at: string | null;
+  filed_at: string | null;
+  reader: Apiv3DeckReaderSummary;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.WorkingThreadStateJSON */

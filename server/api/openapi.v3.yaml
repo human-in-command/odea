@@ -24626,11 +24626,14 @@ components:
     Apiv3DeckReaderDetail:
       type: object
       required:
+        - answered
         - remaining
         - state
         - unread
         - unsent
       properties:
+        answered:
+          type: boolean
         remaining:
           type: integer
         state:
@@ -24647,10 +24650,13 @@ components:
     Apiv3DeckReaderSummary:
       type: object
       required:
+        - answered
         - remaining
         - state
         - unread
       properties:
+        answered:
+          type: boolean
         remaining:
           type: integer
         state:
@@ -45833,6 +45839,10 @@ components:
             type: integer
         at:
           type: string
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/UiWrittenDocumentJSON'
         filed:
           type:
             - array
@@ -51693,6 +51703,10 @@ components:
             type: integer
         at:
           type: string
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/UiWrittenDocumentJSON'
         done:
           type:
             - array
@@ -52263,6 +52277,8 @@ components:
         - seen_at
         - thread_id
       properties:
+        document:
+          $ref: '#/components/schemas/UiWrittenDocumentJSON'
         document_id:
           type: integer
         news:
@@ -52289,6 +52305,50 @@ components:
           type: string
         summary:
           type: string
+    UiWrittenDocumentJSON:
+      type: object
+      required:
+        - comment
+        - filed_at
+        - id
+        - opened_at
+        - reader
+        - seen_at
+        - state
+      properties:
+        comment:
+          type:
+            - string
+            - 'null'
+          enum:
+            - automatic
+            - decided
+            - read
+            - unopened
+            - null
+        filed_at:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        opened_at:
+          type:
+            - string
+            - 'null'
+        reader:
+          $ref: '#/components/schemas/Apiv3DeckReaderSummary'
+        seen_at:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - filed
+            - modified
+            - new
+            - open
     UnknownEventData:
       type: object
       additionalProperties: true

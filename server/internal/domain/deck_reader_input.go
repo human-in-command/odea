@@ -12,6 +12,7 @@ type DeckReaderInput struct {
 	ReviewedAt      *time.Time
 	OpenedAt        *time.Time
 	FiledAt         *time.Time
+	FiledComment    DeckInboxComment
 	DismissedAt     *time.Time
 	ThreadsClosedAt *time.Time
 	News            bool

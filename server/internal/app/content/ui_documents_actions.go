@@ -205,7 +205,7 @@ func (s *Service) IsDeckVisibleInThread(ctx context.Context, userID, deckID, thr
 
 // RecordUIDeckVisit updates read/opened markers for a deck visit and returns
 // whether a previously filed deck came back because of unread news.
-func (s *Service) RecordUIDeckVisit(ctx context.Context, userID, deckID int64, hasNews bool, round *int, now time.Time) (bool, error) {
+func (s *Service) RecordUIDeckVisit(ctx context.Context, userID, deckID int64, broughtBack bool, round *int, now time.Time) (bool, error) {
 	var cameBack bool
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		if round != nil {
@@ -218,7 +218,7 @@ func (s *Service) RecordUIDeckVisit(ctx context.Context, userID, deckID int64, h
 		if err != nil {
 			return err
 		}
-		cameBack = filedAt != nil && hasNews
+		cameBack = filedAt != nil && broughtBack
 		if err := s.stores.UIDocActions.UpsertDeckReadMarker(txCtx, userID, deckID, now); err != nil {
 			return err
 		}

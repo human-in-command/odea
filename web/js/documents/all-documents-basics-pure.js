@@ -12,7 +12,7 @@ import { readerOf, whatsNewLabel } from './documents-pure.js';
  *   comment?: unknown, blocks?: unknown, total_blocks?: unknown, decided_blocks?: unknown,
  *   decided?: unknown, decisions?: unknown, to_review?: unknown, has_images?: unknown, has_files?: unknown,
  *   has_text?: unknown, images_count?: unknown, files_count?: unknown, kind?: unknown,
- *   context_projects?: unknown, attached_count?: unknown, answered?: unknown, reader?: unknown }} DocItem
+ *   context_projects?: unknown, attached_count?: unknown, reader?: unknown }} DocItem
  */
 /**
  * @typedef {{ vue?: unknown, periode?: unknown, query?: unknown,
@@ -124,8 +124,7 @@ export function fileable(item) {
  * @param {DocItem} item
  */
 export function isFiledItem(item) {
-  const reader = readerOf(item);
-  return reader ? reader.state === 'filed' : item.state === 'filed';
+  return readerOf(item)?.state === 'filed';
 }
 
 /**

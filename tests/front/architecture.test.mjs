@@ -1379,7 +1379,7 @@ const RAW_BUSY_CEILINGS = {
 
 const RAW_ANSWERED_CEILINGS = {
   'web/js/documents/all-documents-groups-pure.js': 1,
-  'web/js/documents/documents-thread-pure.js': 5,
+  'web/js/documents/documents-thread-pure.js': 1,
 };
 
 const RAW_READER_STATE_CEILINGS = {
@@ -1388,8 +1388,7 @@ const RAW_READER_STATE_CEILINGS = {
   'web/js/decks/decks-screen-draw.js': 1,
   'web/js/decks/decks-screen-read.js': 1,
   'web/js/decks/decks-version-pure.js': 2,
-  'web/js/documents/all-documents-basics-pure.js': 1,
-  'web/js/documents/all-documents-groups-pure.js': 3,
+  'web/js/documents/all-documents-groups-pure.js': 2,
   'web/js/documents/documents-thread-pure.js': 1,
   'web/js/for-you/for-you-deck-pure.js': 3,
   'web/js/for-you/for-you-sections-pure.js': 1,
@@ -1430,7 +1429,7 @@ function screenRawReadDrift(sources) {
 const SERVER_ANSWER_WRITE = /\.(?:answered|in_turn|badge|deck_state|archived_at|unread|remaining)\s*(?:=(?!=)|\+\+|--|\+=|-=)/g;
 
 const SERVER_ANSWER_WRITE_CEILINGS = {
-  'web/js/documents/documents-thread-pure.js': 2,
+  'web/js/documents/documents-thread-pure.js': 1,
   'web/js/for-you/for-you.js': 1,
 };
 
@@ -1576,4 +1575,19 @@ test('regression #2659: header.top z-index stays above .p2-carousel-stage cards 
   );
   assert.ok(topMobileZ > 10, `expected mobile .top z-index (${topMobileZ}) > 10`);
   assert.ok(topDesktopZ > 10, `expected desktop .top z-index (${topDesktopZ}) > 10`);
+});
+
+const ANSWERED_OUTSIDE_READER = /(?<!(?:\breader|readerOf\([^()]*\))\??)(?:\.answered\b|\[['"]answered['"]\])/;
+const DOCUMENT_SCREENS = /^(documents|decks|events|threads)\//;
+
+const answeredReads = (source) => source.split('\n').filter((line) => ANSWERED_OUTSIDE_READER.test(line)).map((line) => line.trim());
+
+test('guardrail #2854: no screen reads a document state from line.answered', () => {
+  for (const source of ['if (line.answered) x();', 'const a = !!item?.answered;', "d['answered']"]) {
+    assert.equal(answeredReads(source).length, 1, source);
+  }
+  for (const source of ['reader.answered', 'readerOf(item)?.answered']) assert.deepEqual(answeredReads(source), [], source);
+  const found = JS_FILES.filter((rel) => DOCUMENT_SCREENS.test(rel))
+    .flatMap((rel) => answeredReads(readText(path.join(JS_DIR, rel))).map((hit) => `${rel}: ${hit}`));
+  assert.deepEqual(found, [], 'read reader.answered: the server computes the state of a document');
 });

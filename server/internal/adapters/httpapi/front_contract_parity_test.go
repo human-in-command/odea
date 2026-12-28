@@ -101,7 +101,7 @@ func TestFrontContractDeckInboxIncludesDeckStateAndRound(t *testing.T) {
 		ThreadState:   "open",
 		LiveBlocks:    3,
 		VersionMax:    2,
-	}, "new", now)
+	}, domain.DeckReader{Inbox: domain.ForYouItemStateNew}, now)
 	got := item.ToJSON()
 	if got.DeckState != "draft" {
 		t.Fatalf("deck_state=%v, want draft", got.DeckState)

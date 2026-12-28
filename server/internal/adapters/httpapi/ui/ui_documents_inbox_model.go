@@ -139,8 +139,6 @@ type DeckInboxItem struct {
 	row             DeckInboxRow
 	toReview        int
 	news            DeckNews
-	state           string
-	comment         *string
 	activityAt      time.Time
 	resuming        bool
 	turn            domain.DeckTurn
@@ -158,17 +156,19 @@ func (it DeckInboxItem) readerInput() domain.DeckReaderInput {
 		State: domain.DeckState(row.DeckState), Round: row.Round, Audience: row.Audience,
 		Archived: row.ArchivedAt != nil, AnsweredRound: row.AnsweredRound,
 		ReadyAt: row.ReadyAt, ReviewedAt: row.ReviewedAt,
-		OpenedAt: row.OpenedAt, FiledAt: row.FiledAt, DismissedAt: row.DismissedAt,
+		OpenedAt: row.OpenedAt, FiledAt: row.FiledAt, FiledComment: row.filedComment(), DismissedAt: row.DismissedAt,
 		ThreadsClosedAt: row.threadsClosedAt(), News: it.news.HasAny(),
 	}
 }
 
-func (it DeckInboxItem) takeOutState(resetToNew bool) string {
-	if !resetToNew && it.reader.State == domain.DeckReaderFiled {
-		return "filed"
+func (r DeckInboxRow) filedComment() domain.DeckInboxComment {
+	if r.FiledComment == nil {
+		return ""
 	}
-	return it.DeckStateValue()
+	return domain.DeckInboxComment(*r.FiledComment)
 }
+
+func (it DeckInboxItem) filed() bool { return it.reader.State == domain.DeckReaderFiled }
 
 // asksHuman tells a deck that waits for the answer of this person to its choices.
 func (it DeckInboxItem) asksHuman() bool { return it.reader.State == domain.DeckReaderToAnswer }
@@ -194,11 +194,12 @@ func toAnswerFirst(items []DeckInboxItem) {
 	})
 }
 
-// NewDeckInboxItem constructs a DeckInboxItem from a row, state, and activity timestamp.
-func NewDeckInboxItem(row DeckInboxRow, state string, activityAt time.Time) DeckInboxItem {
+// NewDeckInboxItem constructs a DeckInboxItem from a row, its state for the reader and its
+// activity timestamp.
+func NewDeckInboxItem(row DeckInboxRow, reader domain.DeckReader, activityAt time.Time) DeckInboxItem {
 	return DeckInboxItem{
 		row:        row,
-		state:      state,
+		reader:     reader,
 		activityAt: activityAt,
 	}
 }
@@ -217,9 +218,6 @@ func (it DeckInboxItem) DeckArchivedAt() *time.Time { return it.row.ArchivedAt }
 
 // DeckThreadState returns the state of the deck's thread.
 func (it DeckInboxItem) DeckThreadState() string { return it.row.ThreadState }
-
-// DeckStateValue returns the computed inbox state ("new", "modified", "open", "filed").
-func (it DeckInboxItem) DeckStateValue() string { return it.state }
 
 // DeckNewsValue returns the unread news counters for this inbox item.
 func (it DeckInboxItem) DeckNewsValue() DeckNews { return it.news }
@@ -281,27 +279,6 @@ func computeDeckActivityAt(createdAt time.Time, blockUpdatedAt, remarkAt *time.T
 	return best
 }
 
-func computeDeckState(row DeckInboxRow, news DeckNews, now time.Time) (string, *string) {
-	hasNews := news.HasAny()
-	if row.FiledAt != nil {
-		if hasNews || (row.DeckState == "ready" && row.ReadyAt != nil && row.ReadyAt.After(*row.FiledAt)) {
-			return "modified", nil
-		}
-		return "filed", row.FiledComment
-	}
-	if domain.IsDeckFiledAutomatically(row.Audience, row.threadsClosedAt(), row.DismissedAt, now) {
-		auto := "automatic"
-		return "filed", &auto
-	}
-	if row.OpenedAt == nil {
-		return "new", nil
-	}
-	if hasNews {
-		return "modified", nil
-	}
-	return "open", nil
-}
-
 func keepDeckView(item DeckInboxItem, view string) bool {
 	if view == "archived" {
 		return item.row.ArchivedAt != nil
@@ -309,7 +286,7 @@ func keepDeckView(item DeckInboxItem, view string) bool {
 	if item.row.ArchivedAt != nil {
 		return false
 	}
-	isFiled := item.reader.State == domain.DeckReaderFiled
+	isFiled := item.filed()
 	answered := item.reader.State == domain.DeckReaderAnswered
 	switch view {
 	case "all":
@@ -370,7 +347,7 @@ func countDeckViews(items []DeckInboxItem) deckViewCounts {
 		if keepDeckView(it, "archived") {
 			c.Archived++
 		}
-		if keepDeckView(it, "for_me") && it.row.Audience != "agents" && it.state == "new" {
+		if keepDeckView(it, "for_me") && it.row.Audience != "agents" && it.reader.Unread {
 			c.New++
 		}
 	}
@@ -388,15 +365,16 @@ func sortDeckInboxItems(items []DeckInboxItem) {
 
 func (it DeckInboxItem) listedJSON() DeckInboxItemJSON {
 	out := it.ToJSON()
-	out.Reader = &apiv3.DeckReaderSummary{State: it.reader.State, Remaining: it.reader.Remaining, Unread: it.reader.Unread}
+	summary := domain.DeckReaderSummaryOf(it.reader)
+	out.Reader = &summary
 	return out
 }
 
 // ToJSON serializes the deck inbox item for HTTP responses.
 func (it DeckInboxItem) ToJSON() DeckInboxItemJSON {
 	var commentVal *domain.DeckInboxComment
-	if it.comment != nil && *it.comment != "" {
-		v := domain.DeckInboxComment(*it.comment)
+	if it.reader.Filing != "" {
+		v := it.reader.Filing
 		commentVal = &v
 	}
 	var pinnedByVal *string
@@ -435,14 +413,14 @@ func (it DeckInboxItem) ToJSON() DeckInboxItemJSON {
 		Nature:              domain.DeckNature(it.row.Nature),
 		Audience:            domain.DeckAudience(it.row.Audience),
 		DeckState:           it.row.DeckState,
-		Answered:            domain.DeckAnswered(it.row.DeckState, it.row.Round, it.row.AnsweredRound),
+		Answered:            it.reader.Answered,
 		Round:               it.row.Round,
 		ToReview:            it.toReview,
 		Blocks:              it.row.LiveBlocks,
 		ActivityAt:          it.activityAt.UTC().Format(time.RFC3339Nano),
 		SeenAt:              httpx.NullableTimeStr(it.row.SeenAt),
 		News:                it.news.ToJSON(),
-		State:               domain.ForYouItemState(it.state),
+		State:               it.reader.Inbox,
 		Comment:             commentVal,
 		OpenedAt:            httpx.NullableTimeStr(it.row.OpenedAt),
 		FiledAt:             httpx.NullableTimeStr(it.row.FiledAt),

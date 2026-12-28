@@ -10,7 +10,6 @@ func TestCountDeckViewsNewOnlyCountsWhatIsInForMe(t *testing.T) {
 	two := 2
 	answered := DeckInboxItem{
 		row:    DeckInboxRow{ID: 1, Nature: "decide", Audience: "human", DeckState: "reviewed", Round: 2, AnsweredRound: &two},
-		state:  "new",
 		turn:   domain.DeckTurnAgent,
 		reader: domain.DeckReader{State: domain.DeckReaderAnswered},
 	}
@@ -27,10 +26,10 @@ func TestCountDeckViewsNewOnlyCountsWhatIsInForMe(t *testing.T) {
 func TestCountDeckViewsNewStaysWithinForMe(t *testing.T) {
 	two := 2
 	items := []DeckInboxItem{
-		{row: DeckInboxRow{ID: 1, Nature: "decide", Audience: "human"}, state: "new", turn: domain.DeckTurnHuman, reader: domain.DeckReader{State: domain.DeckReaderToAnswer}},
-		{row: DeckInboxRow{ID: 2, Nature: "decide", Audience: "human", DeckState: "reviewed", Round: 2, AnsweredRound: &two}, state: "new", turn: domain.DeckTurnAgent, reader: domain.DeckReader{State: domain.DeckReaderAnswered}},
-		{row: DeckInboxRow{ID: 3, Nature: "read", Audience: "human"}, state: "new"},
-		{row: DeckInboxRow{ID: 4, Nature: "read", Audience: "agents"}, state: "new"},
+		{row: DeckInboxRow{ID: 1, Nature: "decide", Audience: "human"}, turn: domain.DeckTurnHuman, reader: domain.DeckReader{Inbox: "new", State: domain.DeckReaderToAnswer, Unread: true}},
+		{row: DeckInboxRow{ID: 2, Nature: "decide", Audience: "human", DeckState: "reviewed", Round: 2, AnsweredRound: &two}, turn: domain.DeckTurnAgent, reader: domain.DeckReader{Inbox: "new", State: domain.DeckReaderAnswered}},
+		{row: DeckInboxRow{ID: 3, Nature: "read", Audience: "human"}, reader: domain.DeckReader{Inbox: "new", State: domain.DeckReaderToRead, Unread: true}},
+		{row: DeckInboxRow{ID: 4, Nature: "read", Audience: "agents"}, reader: domain.DeckReader{Inbox: "new", State: domain.DeckReaderToRead, Unread: true}},
 	}
 
 	c := countDeckViews(items)

@@ -121,13 +121,14 @@ func (s *Service) DeckReadings(ctx context.Context, inputs []domain.DeckReadingI
 	for _, in := range inputs {
 		reading := domain.DeckReading{Wait: domain.DeckWait{Turn: domain.DeckTurnNone}}
 		facts := in.Reader
-		if view, ok := seen[in.Deck.ID]; ok {
+		view, shown := seen[in.Deck.ID]
+		if shown {
 			facts.Panels = view.panels()
-			if !in.TurnFiled {
-				reading.Wait = waitOfDeck(view, answered[in.Deck.ID])
-			}
 		}
 		reading.Reader = domain.DeckReaderOf(facts, now)
+		if shown && reading.Reader.State != domain.DeckReaderFiled {
+			reading.Wait = waitOfDeck(view, answered[in.Deck.ID])
+		}
 		out[in.Deck.ID] = reading
 	}
 	return out, nil

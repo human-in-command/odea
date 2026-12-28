@@ -66,14 +66,6 @@ export function readWorksRail(tid, opts) {
 /** @param {number} tid @param {number} id @returns {string} */
 function visitKey(tid, id) { return `${tid}:${id}`; }
 
-/** @param {number} t @param {Partial<CounterEntry> | undefined} before @returns {Partial<CounterEntry>} */
-const aView = (t, before) => ({
-  ...before,
-  news: null,
-  seen_at: new Date(t).toISOString(),
-  state: before && before.state === 'filed' ? 'filed' : 'open',
-});
-
 /** @param {Record<string, unknown>} it @returns {CounterEntry} */
 function entryOf(it) {
   return {
@@ -179,27 +171,23 @@ function recordAction(tid, docId, putDown, t = Date.now()) {
   repose(tid);
 }
 
+// A visit or a filing moves the document: the panel reads its state again and guesses nothing.
 /**
  * @param {number} tid
- * @param {number} docId
+ * @param {number} _docId
  */
-export function recordVisitDocument(tid, docId) {
-  const t = Date.now();
-  recordAction(tid, docId, (before) => aView(t, before), t);
+export function recordVisitDocument(tid, _docId) {
+  newOne.le = 0;
+  rereadList(tid);
 }
 
 /**
  * @param {number} tid
- * @param {number} docId
- * @param {Record<string, unknown>} change
+ * @param {number} _docId
+ * @param {Record<string, unknown>} _change
  */
-export function recordStateDocument(tid, docId, change) {
-  const le = change.state === 'filed' ? new Date().toISOString() : null;
-  recordAction(tid, docId, (before) => ({
-    ...before,
-    ...('state' in change ? { comment: null, filed_at: le } : {}),
-    ...change,
-  }));
+export function recordStateDocument(tid, _docId, _change) {
+  newOne.le = 0;
   rereadList(tid);
 }
 

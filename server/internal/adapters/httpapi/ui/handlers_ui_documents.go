@@ -65,7 +65,6 @@ func assembleDeckInboxItems(
 	toReviewByDeck map[int64]int,
 	newsByDeck map[int64]DeckNews,
 	attachedByDeck map[int64][]domain.DeckThreadLink,
-	now time.Time,
 ) []DeckInboxItem {
 	items := make([]DeckInboxItem, 0, len(deckRows))
 	for _, r := range deckRows {
@@ -74,16 +73,11 @@ func assembleDeckInboxItems(
 			// the round being revised is not news until its author marks it ready (#130)
 			news = DeckNews{}
 		}
-		state, comment := computeDeckState(r, news, now)
-		resuming := state == "filed" && r.WaitingAgent && r.ArchivedAt == nil && r.ThreadState == "open"
 		items = append(items, DeckInboxItem{
 			row:             r,
 			toReview:        toReviewByDeck[r.ID],
 			news:            news,
-			state:           state,
-			comment:         comment,
 			activityAt:      computeDeckActivityAt(r.CreatedAt, r.BlockUpdatedAt, r.RemarkAt),
-			resuming:        resuming,
 			attachedThreads: attachedByDeck[r.ID],
 		})
 	}
@@ -148,7 +142,7 @@ func (h *Handler) LoadDeckInboxItems(
 	if err != nil {
 		return nil, err
 	}
-	items := assembleDeckInboxItems(deckRows, toReviewByDeck, newsByDeck, attachedByDeck, now)
+	items := assembleDeckInboxItems(deckRows, toReviewByDeck, newsByDeck, attachedByDeck)
 	// One bulk read for all the decks, never one per deck.
 	readings, err := h.loadDeckReadingsBulk(ctx, items, read, now)
 	if err != nil {
@@ -157,6 +151,8 @@ func (h *Handler) LoadDeckInboxItems(
 	for i := range items {
 		wait := readings[items[i].row.ID].Wait
 		items[i].reader = readings[items[i].row.ID].Reader
+		row := items[i].row
+		items[i].resuming = items[i].filed() && row.WaitingAgent && row.ArchivedAt == nil && row.ThreadState == "open"
 		items[i].turn, items[i].decisions = wait.Turn, wait.Decisions
 		if wait.ToReview != nil {
 			items[i].toReview = *wait.ToReview
@@ -168,16 +164,14 @@ func (h *Handler) LoadDeckInboxItems(
 	return items, nil
 }
 
-// loadDeckReadingsBulk reads all the decks at once. The turn's filed flag is the computed
-// state: a deck re-delivered after filing is no longer filed.
+// loadDeckReadingsBulk reads all the decks at once.
 func (h *Handler) loadDeckReadingsBulk(ctx context.Context, items []DeckInboxItem, read map[int64]domain.Deck, now time.Time) (map[int64]domain.DeckReading, error) {
 	inputs := make([]domain.DeckReadingInput, 0, len(items))
 	for _, it := range items {
 		row := it.row
 		inputs = append(inputs, domain.DeckReadingInput{
-			Deck:      domain.Deck{ID: row.ID, ThreadID: row.ThreadID, State: row.DeckState, Round: row.Round, Audience: row.Audience, ArchivedAt: row.ArchivedAt},
-			TurnFiled: it.state == "filed",
-			Reader:    it.readerInput(),
+			Deck:   domain.Deck{ID: row.ID, ThreadID: row.ThreadID, State: row.DeckState, Round: row.Round, Audience: row.Audience, ArchivedAt: row.ArchivedAt},
+			Reader: it.readerInput(),
 		})
 	}
 	return h.deps.Content.DeckReadings(ctx, inputs, read, now)
@@ -478,7 +472,7 @@ func selectForYouDeckItems(items []DeckInboxItem) ([]DeckInboxItem, []DeckInboxI
 		if it.row.ArchivedAt != nil || it.row.Audience != "human" {
 			continue
 		}
-		if it.reader.State == domain.DeckReaderFiled {
+		if it.filed() {
 			continue
 		}
 		// A deck that waits for the human stays until the answer is sent, even with every
@@ -493,7 +487,7 @@ func selectForYouDeckItems(items []DeckInboxItem) ([]DeckInboxItem, []DeckInboxI
 		if it.row.DeckState == "reviewed" {
 			continue
 		}
-		if (it.state == "new" || it.state == "modified") && len(docItems) < forYouDocumentsMax {
+		if (it.reader.Inbox == domain.ForYouItemStateNew || it.reader.Inbox == domain.ForYouItemStateModified) && len(docItems) < forYouDocumentsMax {
 			docItems = append(docItems, it)
 		}
 	}

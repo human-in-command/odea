@@ -24,43 +24,23 @@ export { fileable } from './all-documents-basics-pure.js';
 
 /**
  * @param {DocItem | null | undefined} item
- * @param {string | null | undefined} [kind]
  * @returns {{ label: string, classe: string, aide: string }}
  */
-export function lineSign(item, kind) {
-  const g = kind || itemKind(item);
+export function lineSign(item) {
   const name = tp('docs.kind_document');
-  const before = itemSign(item && item.nature, item && item.to_review, item, g);
+  const before = documentSign(isReading(item && item.nature) ? 'read' : 'decide', item);
   const state = item && item.state;
   if (item && item.archived_at) return { label: tp('core.palier_archive'), classe: 'archive', aide: tp('dt.tip_archived', { nom: name }) };
   if (!item || !state) return before;
   if (isFiledItem(item)) {
     if (item.resuming) return { label: tp('dt.with_agents_low'), classe: 'reprise', aide: tp('dt.tip_rework', { nom: name }) };
-    if (readerOf(item)) return before;
-    const [k, cssClass] = (typeof item.comment === 'string' && HOW[item.comment]) || ['docs.state_range', 'range'];
-    const label = tp(k);
-    return { label: label, classe: cssClass, aide: tp('dt.tip_filed', { nom: name, libelle: label }) };
+    return before;
   }
   if (!isReading(item.nature)) return before;
   if (item.audience === 'agents') return { label: tp('docs.state_note'), classe: 'note', aide: tp('dt.tip_note', { nom: name }) };
-  if (state === 'new') return isAnswered(item) ? before : { label: tp('docs.state_nouveau'), classe: 'neuf', aide: tp('dt.tip_new', { nom: name }) };
+  if (state === 'new') return readerOf(item)?.answered ? before : { label: tp('docs.state_nouveau'), classe: 'neuf', aide: tp('dt.tip_new', { nom: name }) };
   if (state === 'modified') return { label: tp('docs.state_modifie'), classe: 'modifie', aide: tp('dt.tip_mod', { nom: name }) };
   return { label: tp('docs.state_ouvert'), classe: 'ouvert', aide: tp('dt.tip_open', { nom: name }) };
-}
-
-/**
- * @param {DocItem} item
- */
-function isAnswered(item) {
-  const reader = readerOf(item);
-  return reader ? reader.state === 'answered' : !!item.answered;
-}
-
-/**
- * @param {DocItem} item
- */
-function isFiledByReader(item) {
-  return readerOf(item)?.state === 'filed';
 }
 
 /**
@@ -101,7 +81,7 @@ export function line(item, now) {
   const state = item && item.state;
   const whatsNew = !state || state === 'modified' ? whatsNewLabel(n) : '';
   const kind = itemKind(item);
-  const sg = lineSign(item, kind);
+  const sg = lineSign(item);
   const roleName = (item && typeof item.author_role === 'string' && item.author_role.trim()) || '';
   return {
     id: integer(item && item.id),
@@ -115,8 +95,8 @@ export function line(item, now) {
     classe: sg.classe,
     aide: sg.aide,
     lecture: isReading(item && item.nature),
-    // Bold/dot only for unseen human docs (excludes agent notes and answered decks).
-    nouveau: !!item && item.state === 'new' && item.audience !== 'agents' && !item.archived_at && !isAnswered(item) && !isFiledByReader(item),
+    // Bold/dot only for unread human documents (excludes agent notes).
+    nouveau: !!item && !!readerOf(item)?.unread && item.audience !== 'agents' && !item.archived_at,
     modifie: modified(n),
     nouveautes: whatsNew,
     quand: whenAt(item && item.activity_at, now),
@@ -315,25 +295,6 @@ function itemKind(item) {
   const natureKind = isReading(item && item.nature) ? 'read' : 'decide';
   return readKind({ nature: natureKind, block_count: item && item.blocks });
 }
-
-/**
- * @param {unknown} natureKind
- * @param {unknown} toReview
- * @param {DocItem | null | undefined} seen
- * @param {string | null | undefined} kind
- */
-function itemSign(natureKind, toReview, seen, kind) {
-  const n = isReading(natureKind) ? 'read' : 'decide';
-  return documentSign(n, toReview, seen, kind || readKind({ nature: n }));
-}
-
-/** @type {Record<string, [string, string]>} */
-const HOW = {
-  read: ['docs.state_lu', 'lu'],
-  unopened: ['docs.filed_unread', 'range'],
-  decided: ['docs.sign_tranche', 'tranche'],
-  automatic: ['docs.filed_auto', 'range'],
-};
 
 /**
  * @param {Record<string, unknown> | null | undefined} accounts

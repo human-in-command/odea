@@ -143,7 +143,7 @@ function filedStanding(key, cssClass) {
 export function deckStanding(line) {
   const reader = readerOf(line);
   if (!line || !reader) return null;
-  if (line.answered || reader.state === 'answered') {
+  if (reader.answered || reader.state === 'answered') {
     return { section: reader.state === 'filed' ? 'filed' : 'sent', sign: said('docs.sign_sent', 'tranche', 'docs.sign_sent_tip') };
   }
   if (reader.state === 'filed') {
@@ -163,39 +163,20 @@ export function deckStanding(line) {
  * @returns {boolean}
  */
 export function isFiledLine(line) {
-  const standing = deckStanding(line);
-  if (standing) return standing.section === 'filed';
-  const e = lineState(line);
-  return !!e && e.state === 'filed';
+  return deckStanding(line)?.section === 'filed';
 }
 
 /**
+ * The sign of the server's state; a line the server could not read says only what its nature asks.
  * @param {string | null | undefined} natureKind
- * @param {unknown} toReview
- * @param {DocLine | null | undefined} seen
- * @param {string | null | undefined} _kind
- * @returns {{ label: string, classe: string, aide: string }}
+ * @param {DocLine | null | undefined} line
+ * @returns {DocSign}
  */
-export function documentSign(natureKind, toReview, seen, _kind) {
-  const standing = deckStanding(seen);
+export function documentSign(natureKind, line) {
+  const standing = deckStanding(line);
   if (standing) return standing.sign;
-  if (natureKind !== 'decide' && !seen?.answered) {
-    // Opening no longer files; "read" requires explicit filing (or seen_at on older servers).
-    const humanState = seen && recordOf(seen.human_state);
-    const state = seen && (seen.state || (humanState && humanState.state));
-    const seenAndFiled = state ? state === 'filed' : !!(seen && seen.seen_at);
-    if (seen && seenAndFiled && !whatsNewLabel(seen.news)) return said('docs.sign_lu', 'lu', 'docs.sign_lu_tip');
-    return said('docs.sign_lire', 'lire', 'docs.sign_lire_tip');
-  }
-  // Answered deck awaits nothing until redelivered; filed decks show sent only if answered.
-  const human = seen && recordOf(seen.human_state);
-  const filed = !!seen && (seen.state || (human && human.state)) === 'filed';
-  const sent = !!seen && (!!seen.answered || (seen.deck_state === 'reviewed' && !filed));
-  const counted = typeof toReview === 'number' && Number.isInteger(toReview) && toReview >= 0;
-  if (sent) return said('docs.sign_sent', 'tranche', 'docs.sign_sent_tip');
-  if (!counted) return said('docs.sign_trancher', 'trancher', 'docs.sign_trancher_tip');
-  if (!toReview) return said('docs.sign_to_send', 'trancher', 'docs.sign_to_send_tip');
-  return saidLeft(/** @type {number} */ (toReview));
+  return natureKind === 'decide' ? said('docs.sign_trancher', 'trancher', 'docs.sign_trancher_tip')
+    : said('docs.sign_lire', 'lire', 'docs.sign_lire_tip');
 }
 
 const WHATS_NEW = [
@@ -225,8 +206,7 @@ export function whatsNewLabel(n) {
  * @param {DocLine | null | undefined} line
  */
 function lineSignOf(line) {
-  const empty = line && line.genre === 'travail' && line.blocks === 0;
-  return documentSign(lineNature(line), empty ? undefined : line && line.to_review, line, readKind(line));
+  return documentSign(lineNature(line), line);
 }
 
 /**
@@ -289,10 +269,7 @@ export function isNote(x) { return !!x && x.audience === 'agents' && x.nature !=
  * @returns {boolean}
  */
 export function isNew(l) {
-  const reader = readerOf(l);
-  if (reader && reader.state !== 'to_answer' && reader.state !== 'to_read') return false;
-  const e = lineState(l);
-  return e ? e.state === 'new' : !(l && l.seen_at);
+  return !!readerOf(l)?.unread;
 }
 
 /**

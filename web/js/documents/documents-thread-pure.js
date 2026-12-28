@@ -1,7 +1,7 @@
 // @ts-check
 
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { deckStanding, documentSign, isFiledLine, isNew, isNote, lineNature, lineState, listFromDeck, presentLines, readerOf, readKind, recordOf, sign } from './documents-names-pure.js';
+import { deckStanding, isFiledLine, isNew, isNote, lineNature, lineState, listFromDeck, presentLines, readerOf, recordOf, sign } from './documents-names-pure.js';
 
 /**
  * @typedef {{ byDeck: Map<number, import('./documents-names-pure.js').DocLine>, byDoc: Map<number, import('./documents-names-pure.js').DocLine>,
@@ -69,7 +69,6 @@ export function merge(documents, attachments, decks) {
     if (typeof d.has_text === 'boolean') line.has_text = d.has_text;
     if (typeof d.has_files === 'boolean') line.has_files = d.has_files;
     if (d.state) line.deck_state = d.state;
-    if (d.answered) line.answered = true;
     if (d.reader) line.reader = d.reader;
     if (Number.isInteger(d.round)) line.round = d.round;
     lines.push(line);
@@ -170,9 +169,7 @@ export function threadLineSign(m) {
  * @returns {'pending' | 'sent' | 'filed'}
  */
 function sectionOf(l) {
-  const standing = deckStanding(l);
-  if (standing) return standing.section;
-  return l.genre === 'travail' && (l.answered || l.deck_state === 'reviewed') ? 'sent' : 'pending';
+  return deckStanding(l)?.section || 'pending';
 }
 
 // Answered decks await nothing until redelivered; pinned stay visible even when filed.
@@ -223,11 +220,7 @@ export function filedWord(l) {
   if (l && l.archived_at) return tp('docs.filed_archived_all');
   const standing = deckStanding(l);
   if (standing && standing.section === 'filed') return standing.sign.label;
-  const e = lineState(l);
-  const c = e && e.comment;
-  /** @type {Record<string, string>} */
-  const m = { read: 'docs.state_lu', unopened: 'docs.filed_unread', decided: 'docs.sign_tranche', automatic: 'docs.filed_auto' };
-  return tp(m[String(c)] || 'docs.state_range');
+  return tp('docs.state_range');
 }
 
 /**
@@ -282,7 +275,7 @@ export function fileAwayHelp(l) {
 function readerSignature(l) {
   const reader = readerOf(l);
   if (!reader) return '';
-  return `:${reader.state}:${reader.remaining}:${reader.unread ? 1 : 0}:${l.answered ? 1 : 0}:${l.deck_state || ''}`;
+  return `:${reader.state}:${reader.remaining}:${reader.unread ? 1 : 0}:${reader.answered ? 1 : 0}:${l.deck_state || ''}`;
 }
 
 /**
@@ -396,27 +389,16 @@ export function threadLineDocumentStatus(m, index) {
 function documentStatusOf(l) {
   const natureKind = lineNature(l);
   if (l.archived_at) return { settled: true, label: tp('core.palier_archive'), classe: 'archive', nature: natureKind };
-  const e = lineState(l);
   const standing = deckStanding(l);
   if (standing && readerOf(l)?.state === 'filed') {
     return { settled: true, label: standing.sign.label, classe: standing.sign.classe, nature: natureKind };
-  }
-  if (!standing && e && e.state === 'filed' && !l.answered) {
-    if (e.comment === 'decided') return { settled: true, label: tp('docs.sign_tranche'), classe: 'tranche', nature: natureKind };
-    if (e.comment === 'read') return { settled: true, label: tp('docs.state_lu'), classe: 'lu', nature: natureKind };
-    return { settled: true, label: tp('docs.state_range'), classe: 'range', nature: natureKind };
   }
   if (isNote(l)) return { settled: true, label: tp('docs.state_note'), classe: 'note', nature: natureKind };
   // Empty decks (0 blocks) stay discreet until blocks are deposited.
   if (l.genre === 'travail' && !l.blocks) {
     return { settled: true, empty: true, label: tp('docs.st_empty'), classe: 'range', nature: natureKind };
   }
-  if (standing) return readerStatus(l, standing, natureKind);
-  const signResult = documentSign(natureKind, l.to_review, l, readKind(l));
-  if (l.answered || (natureKind === 'decide' && Number(l.blocks) > 0 && signResult.classe === 'tranche')) {
-    return { settled: true, label: signResult.label, classe: signResult.classe, nature: natureKind };
-  }
-  return { settled: false, nature: natureKind };
+  return standing ? readerStatus(l, standing, natureKind) : { settled: false, nature: natureKind };
 }
 
 /**
@@ -435,7 +417,7 @@ function readerStatus(l, standing, natureKind) {
  * @typedef {{ archived_at?: unknown, state?: unknown, comment?: unknown,
  *   to_review?: unknown, blocks?: unknown, audience?: unknown, genre?: unknown, nature?: unknown,
  *   deck_state?: unknown, human_state?: { state?: unknown, comment?: unknown } | null,
- *   reader?: unknown, answered?: unknown }} ThreadDocSignatureInput
+ *   reader?: unknown }} ThreadDocSignatureInput
  */
 
 /**

@@ -93,11 +93,18 @@ test('next page: cursor only when more remain', () => {
   assert.equal(D.nextCursor(null), null);
 });
 
-const doc = (sur) => item({
-  nature: 'read', blocks: 1, audience: 'human', state: 'new', comment: null,
-  author: 'web-portal-claude', author_role: 'Conducteur', thread_state: 'open',
-  created_at: '2026-10-09T08:00:00Z', archived_at: null, ...sur,
+const readerFor = (x) => ({
+  state: x.state === 'filed' ? 'filed' : x.nature === 'decide' ? 'to_answer' : 'to_read',
+  remaining: x.to_review ?? 0, unread: x.state === 'new', answered: false,
 });
+const doc = (sur) => {
+  const x = item({
+    nature: 'read', blocks: 1, audience: 'human', state: 'new', comment: null,
+    author: 'web-portal-claude', author_role: 'Conducteur', thread_state: 'open',
+    created_at: '2026-10-09T08:00:00Z', archived_at: null, ...sur,
+  });
+  return { reader: readerFor(x), ...x };
+};
 
 test('view state: known values only', () => {
   // no grouping chosen: the state carries "" and groupOf gives "For me" its turn grouping (#1677)

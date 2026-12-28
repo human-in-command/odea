@@ -14,10 +14,10 @@ const l = (id, plus = {}) => ({
 
 test('classifyCard: live pinned items have their own section, even when filed or as a note, and stay out of For You / File all', () => {
   const c = D.classifyCard([
-    l(10, { state: 'new' }),
+    l(10, { state: 'new', reader: { state: 'to_read', unread: true } }),
     l(953, { pinned_at: '2026-11-26T18:52:00Z', pinned_by: 'web-portal-claude@host', audience: 'agents', state: 'open' }),
-    l(954, { pinned_at: '2026-11-26T18:50:00Z', pinned_by: 'emma@odea', state: 'filed', comment: 'read' }),
-    l(11, { state: 'filed', comment: 'read' }),
+    l(954, { pinned_at: '2026-11-26T18:50:00Z', pinned_by: 'emma@odea', state: 'filed', comment: 'read', reader: { state: 'filed' } }),
+    l(11, { state: 'filed', comment: 'read', reader: { state: 'filed' } }),
     l(12, { archived_at: '2026-11-26T19:00:00Z', pinned_at: '2026-11-26T18:40:00Z' }),
   ]);
   assert.deepEqual(c.epingles.map((x) => x.id), [954, 953]);

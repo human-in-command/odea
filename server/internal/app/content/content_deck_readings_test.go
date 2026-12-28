@@ -27,10 +27,13 @@ func TestDeckReadingsLoadsTheBlocksOnceForAllTheDecks(t *testing.T) {
 	var inputs []domain.DeckReadingInput
 	for id := int64(1); id <= 30; id++ {
 		inputs = append(inputs, domain.DeckReadingInput{
-			Deck:      domain.Deck{ID: id, State: "ready", Round: 1, Audience: "human"},
-			TurnFiled: id == 1,
-			Reader:    domain.DeckReaderInput{State: domain.DeckStateReady, Round: 1, Audience: "human"},
+			Deck:   domain.Deck{ID: id, State: "ready", Round: 1, Audience: "human"},
+			Reader: domain.DeckReaderInput{State: domain.DeckStateReady, Round: 1, Audience: "human"},
 		})
+		if id == 1 {
+			filedAt := time.Time{}.Add(time.Hour)
+			inputs[0].Reader.FiledAt = &filedAt
+		}
 	}
 	reads := 0
 	repo := countedReadingsStub{reads: &reads}

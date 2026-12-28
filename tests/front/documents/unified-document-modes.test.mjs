@@ -49,9 +49,9 @@ test('remarkBody and pastLabel: silent pass and auto_resume', () => {
 
 test('all-documents-pure: lineSign at agents, grouping without losing v1..vN copies', () => {
   const items = [
-    { id: 103, thread_id: 25, title: 'Chapitre 3 — v3', nature: 'read', state: 'filed', resuming: true, version_max: 2 },
-    { id: 102, thread_id: 25, title: 'Chapitre 3 — v2', nature: 'read', state: 'filed', resuming: false, version_max: 1 },
-    { id: 101, thread_id: 25, title: 'Chapitre 3 — v1', nature: 'read', state: 'filed', resuming: false, version_max: 1 },
+    { id: 103, thread_id: 25, title: 'Chapitre 3 — v3', nature: 'read', state: 'filed', reader: { state: 'filed' }, resuming: true, version_max: 2 },
+    { id: 102, thread_id: 25, title: 'Chapitre 3 — v2', nature: 'read', state: 'filed', reader: { state: 'filed' }, resuming: false, version_max: 1 },
+    { id: 101, thread_id: 25, title: 'Chapitre 3 — v1', nature: 'read', state: 'filed', reader: { state: 'filed' }, resuming: false, version_max: 1 },
     { id: 200, thread_id: 25, title: 'Charte graphique', nature: 'decide', state: 'open', to_review: 3, resuming: false, version_max: 1 },
   ];
   assert.deepEqual(D.lineSign(items[0]), {

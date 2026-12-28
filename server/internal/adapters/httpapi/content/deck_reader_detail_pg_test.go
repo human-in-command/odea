@@ -162,7 +162,19 @@ func TestARemarkFromAReadOnlyThreadDoesNotAnswerTheDeck(t *testing.T) {
 func TestADeckFiledThenCommentedByItsAuthorCanBeTakenOut(t *testing.T) {
 	colours := newReaderDeck(t)
 	ids := map[string]any{"ids": []int64{colours.deckID}}
-	colours.call(t, http.MethodPost, "/api/v3/ui/documents/file", ids)
+	written := func(what string, out map[string]any, state, reader string) {
+		t.Helper()
+		documents, _ := out["documents"].([]any)
+		if len(documents) != 1 {
+			t.Fatalf("%s returns the document read after the write: %v", what, out)
+		}
+		document, _ := documents[0].(map[string]any)
+		read, _ := document["reader"].(map[string]any)
+		if document["state"] != state || read["state"] != reader {
+			t.Errorf("%s: state %v, reader %v, want %s and %s", what, document["state"], read, state, reader)
+		}
+	}
+	written("filing", colours.call(t, http.MethodPost, "/api/v3/ui/documents/file", ids), "filed", "filed")
 	colours.env.clock.Advance(time.Second)
 	if _, err := colours.env.content.AddBlockRemark(context.Background(), colours.author, colours.env.threadID, colours.panel,
 		contentapp.AddBlockRemarkInput{Body: "Any thought?"}); err != nil {
@@ -173,6 +185,7 @@ func TestADeckFiledThenCommentedByItsAuthorCanBeTakenOut(t *testing.T) {
 	if done, _ := out["done"].([]any); len(done) != 1 {
 		t.Fatalf("taking out: %v", out)
 	}
+	written("taking out", out, "new", "to_answer")
 	colours.env.expectReader(t, "taken out", "/api/v3/ui/documents?view=to_decide", "items", colours.deckID, "to_answer", 1)
 }
 

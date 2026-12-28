@@ -68,8 +68,35 @@ func TestDeckReaderOf(t *testing.T) {
 		{"taken out before it was closed again", closed(func(in *DeckReaderInput) { in.DismissedAt = before(4 * time.Hour) }), DeckReader{State: DeckReaderToRead, Unread: true}},
 	}
 	for _, c := range cases {
-		if got := DeckReaderOf(c.in, now); got != c.want {
+		got := DeckReaderOf(c.in, now)
+		if got.Answered != DeckAnswered(string(c.in.State), c.in.Round, c.in.AnsweredRound) {
+			t.Errorf("%s: answered %v", c.name, got.Answered)
+		}
+		got.Answered, got.Inbox, got.Filing = false, "", ""
+		if got != c.want {
 			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
 		}
+	}
+}
+
+func TestAnAnsweredDocumentStaysAnsweredOnceItsThreadFilesIt(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	closed := now.Add(-4 * 24 * time.Hour)
+	one := 1
+	got := DeckReaderOf(DeckReaderInput{State: DeckStateReviewed, Round: 1, Audience: "human", AnsweredRound: &one, ThreadsClosedAt: &closed}, now)
+	want := DeckReader{State: DeckReaderFiled, Answered: true, Inbox: ForYouItemStateFiled, Filing: DeckInboxCommentAutomatic}
+	if got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestANewVersionOfAnOpenedDocumentIsModified(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	opened, ready := now.Add(-2*time.Hour), now.Add(-time.Hour)
+	got := DeckReaderOf(DeckReaderInput{State: DeckStateReady, Round: 2, Audience: "human", OpenedAt: &opened, ReadyAt: &ready}, now)
+	if got.Inbox != ForYouItemStateModified || !got.Unread {
+		t.Errorf("got %+v", got)
 	}
 }

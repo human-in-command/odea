@@ -59,10 +59,10 @@ test('Level 3 (discreet -> null) — human feedback, archives, notes, handoffs, 
 
 test('document or deck already decided, filed, read, archived, or note drops back to discreet Level 3', () => {
   const index = indexThreadDocuments([
-    { genre: 'travail', key: 't1148', id: 1148, titre: 'Maquettes', nature: 'decide', blocks: 7, to_review: 0, answered: true, deck_state: 'reviewed' },
+    { genre: 'travail', key: 't1148', id: 1148, titre: 'Maquettes', nature: 'decide', blocks: 7, to_review: 0, deck_state: 'reviewed', reader: { state: 'answered', answered: true } },
     { genre: 'travail', key: 't1149', id: 1149, titre: 'En cours', nature: 'decide', blocks: 4, to_review: 2 },
-    { genre: 'travail', key: 't1150', id: 1150, titre: 'Rapport lu', nature: 'read', state: 'filed', comment: 'read' },
-    { genre: 'travail', key: 't1151', id: 1151, titre: 'Rapport rangé', nature: 'read', state: 'filed', comment: 'unopened' },
+    { genre: 'travail', key: 't1150', id: 1150, titre: 'Rapport lu', nature: 'read', state: 'filed', comment: 'read', reader: { state: 'filed' } },
+    { genre: 'travail', key: 't1151', id: 1151, titre: 'Rapport rangé', nature: 'read', state: 'filed', comment: 'unopened', reader: { state: 'filed' } },
     { genre: 'travail', key: 't1152', id: 1152, titre: 'Archivé', nature: 'read', archived_at: '2026-11-24T18:00:00Z' },
     { genre: 'travail', key: 't1153', id: 1153, titre: 'Note interne', nature: 'read', audience: 'agents' },
     { genre: 'travail', key: 't1154', id: 1154, title: 'Nouveau doc', nature: 'read', state: 'new' },
@@ -89,7 +89,7 @@ test('document or deck already decided, filed, read, archived, or note drops bac
   assert.deepEqual(threadLineDocumentStatus(sys('document', { actor: { name: 'a@m' }, title: 'Rapport lu', document_id: 1150 }), index),
     { settled: true, label: 'lu', classe: 'lu', nature: 'read' });
   assert.deepEqual(threadLineDocumentStatus(sys('document', { actor: { name: 'a@m' }, title: 'Rapport rangé', document_id: 1151 }), index),
-    { settled: true, label: 'rangé', classe: 'range', nature: 'read' });
+    { settled: true, label: 'rangé sans ouvrir', classe: 'range', nature: 'read' });
   assert.deepEqual(threadLineDocumentStatus(sys('document', { actor: { name: 'a@m' }, title: 'Archivé', document_id: 1152 }), index),
     { settled: true, label: 'archivé', classe: 'archive', nature: 'read' });
   assert.deepEqual(threadLineDocumentStatus(sys('document', { actor: { name: 'a@m' }, title: 'Note interne', document_id: 1153 }), index),

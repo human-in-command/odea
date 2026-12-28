@@ -9,9 +9,9 @@ import (
 // A deck is in "To decide" only while its turn is the human's: a deck the human answered
 // (turn agent or none) leaves it, whatever its nature.
 func TestToDecideFollowsTheTurnNotTheNature(t *testing.T) {
-	waitingHuman := DeckInboxItem{row: DeckInboxRow{ID: 1, Nature: "decide", Audience: "human"}, toReview: 1, state: "open", turn: domain.DeckTurnHuman, reader: domain.DeckReader{State: domain.DeckReaderToAnswer}}
-	answered := DeckInboxItem{row: DeckInboxRow{ID: 2, Nature: "decide", Audience: "human"}, toReview: 1, state: "open", turn: domain.DeckTurnAgent}
-	noTurn := DeckInboxItem{row: DeckInboxRow{ID: 3, Nature: "decide", Audience: "human"}, toReview: 1, state: "open", turn: domain.DeckTurnNone}
+	waitingHuman := DeckInboxItem{row: DeckInboxRow{ID: 1, Nature: "decide", Audience: "human"}, toReview: 1, turn: domain.DeckTurnHuman, reader: domain.DeckReader{Inbox: "open", State: domain.DeckReaderToAnswer}}
+	answered := DeckInboxItem{row: DeckInboxRow{ID: 2, Nature: "decide", Audience: "human"}, toReview: 1, reader: domain.DeckReader{Inbox: "open"}, turn: domain.DeckTurnAgent}
+	noTurn := DeckInboxItem{row: DeckInboxRow{ID: 3, Nature: "decide", Audience: "human"}, toReview: 1, reader: domain.DeckReader{Inbox: "open"}, turn: domain.DeckTurnNone}
 
 	if !keepDeckView(waitingHuman, "to_decide") {
 		t.Fatalf("a deck whose turn is the human's must be in To decide")
@@ -29,14 +29,14 @@ func TestToDecideFollowsTheTurnNotTheNature(t *testing.T) {
 
 // For me includes the decks waiting for the human, and those come first.
 func TestForMeListsHumanTurnFirst(t *testing.T) {
-	reading := DeckInboxItem{row: DeckInboxRow{ID: 10, Nature: "read", Audience: "human"}, state: "open", turn: domain.DeckTurnNone}
-	decision := DeckInboxItem{row: DeckInboxRow{ID: 11, Nature: "decide", Audience: "human"}, state: "open", turn: domain.DeckTurnHuman, reader: domain.DeckReader{State: domain.DeckReaderToAnswer}}
-	agentTurn := DeckInboxItem{row: DeckInboxRow{ID: 12, Nature: "read", Audience: "human"}, state: "open", turn: domain.DeckTurnAgent}
+	reading := DeckInboxItem{row: DeckInboxRow{ID: 10, Nature: "read", Audience: "human"}, reader: domain.DeckReader{Inbox: "open"}, turn: domain.DeckTurnNone}
+	decision := DeckInboxItem{row: DeckInboxRow{ID: 11, Nature: "decide", Audience: "human"}, turn: domain.DeckTurnHuman, reader: domain.DeckReader{Inbox: "open", State: domain.DeckReaderToAnswer}}
+	agentTurn := DeckInboxItem{row: DeckInboxRow{ID: 12, Nature: "read", Audience: "human"}, reader: domain.DeckReader{Inbox: "open"}, turn: domain.DeckTurnAgent}
 
 	if !keepDeckView(decision, "for_me") {
 		t.Fatalf("a decision waiting for the human must be in For me")
 	}
-	if keepDeckView(DeckInboxItem{row: DeckInboxRow{ID: 13, Nature: "decide", Audience: "human"}, state: "open", turn: domain.DeckTurnNone}, "for_me") {
+	if keepDeckView(DeckInboxItem{row: DeckInboxRow{ID: 13, Nature: "decide", Audience: "human"}, reader: domain.DeckReader{Inbox: "open"}, turn: domain.DeckTurnNone}, "for_me") {
 		t.Fatalf("a decision the human does not owe must stay out of For me")
 	}
 
@@ -62,7 +62,7 @@ func TestDeckTurnDefaultsToNoneOnTheWire(t *testing.T) {
 func TestAnsweredDeckLeavesTheWaitingListsAndShowsAmongTheFiled(t *testing.T) {
 	two := 2
 	for name, nature := range map[string]string{"deck": "decide", "document": "read"} {
-		sent := DeckInboxItem{row: DeckInboxRow{ID: 1, Nature: nature, Audience: "human", DeckState: "reviewed", Round: 2, AnsweredRound: &two}, state: "open", turn: domain.DeckTurnAgent, reader: domain.DeckReader{State: domain.DeckReaderAnswered}}
+		sent := DeckInboxItem{row: DeckInboxRow{ID: 1, Nature: nature, Audience: "human", DeckState: "reviewed", Round: 2, AnsweredRound: &two}, turn: domain.DeckTurnAgent, reader: domain.DeckReader{Inbox: "open", State: domain.DeckReaderAnswered}}
 		for view, want := range map[string]bool{"for_me": false, "to_decide": false, "filed": true, "all": true} {
 			if got := keepDeckView(sent, view); got != want {
 				t.Errorf("answered %s in %s: %v", name, view, got)

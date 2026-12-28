@@ -72,7 +72,7 @@ func orderKnownDeckItems(wanted []int64, items []DeckInboxItem) ([]DeckInboxItem
 
 func hasEligibleOpenHumanDeck(orderedKnown []DeckInboxItem) bool {
 	for _, it := range orderedKnown {
-		if it.DeckStateValue() != "filed" && it.DeckAudience() == "human" && it.DeckArchivedAt() == nil && it.DeckThreadState() == "open" {
+		if !it.filed() && it.DeckAudience() == "human" && it.DeckArchivedAt() == nil && it.DeckThreadState() == "open" {
 			return true
 		}
 	}
@@ -95,7 +95,7 @@ func (h *Handler) loadFileRemarkPreps(
 	}
 	humanIDs := h.deps.ContentActions.LoadOperatorHumanAgentIDs(ctx, actor.UserID, humanAgentID)
 	for _, it := range orderedKnown {
-		if it.DeckStateValue() == "filed" || it.DeckAudience() != "human" || it.DeckArchivedAt() != nil || it.DeckThreadState() != "open" {
+		if it.filed() || it.DeckAudience() != "human" || it.DeckArchivedAt() != nil || it.DeckThreadState() != "open" {
 			continue
 		}
 		th, thErr := h.deps.LoadThreadForDeckAction(ctx, actor, it.DeckThreadID(), true)
@@ -141,7 +141,7 @@ func (h *Handler) prepareUIFileDocumentInputs(
 		item := FileDocumentItem{
 			DeckID:          it.DeckRowID(),
 			ThreadID:        it.DeckThreadID(),
-			AlreadyFiled:    it.DeckStateValue() == "filed",
+			AlreadyFiled:    it.filed(),
 			NotifyImmediate: notifyImmediate,
 			Version:         domain.ReaderRound(it.row.DeckState, it.row.Round, named),
 		}
@@ -200,27 +200,30 @@ func (h *Handler) dispatchFiledDeckNotifications(
 }
 
 type fileDocumentsResponseJSON struct {
-	Filed   []int64  `json:"filed"`
-	Already []int64  `json:"already"`
-	Newer   []int64  `json:"newer,omitempty"`
-	Unknown []int64  `json:"unknown"`
-	At      string   `json:"at"`
-	Woken   []string `json:"woken"`
+	Filed     []int64               `json:"filed"`
+	Already   []int64               `json:"already"`
+	Newer     []int64               `json:"newer,omitempty"`
+	Unknown   []int64               `json:"unknown"`
+	At        string                `json:"at"`
+	Woken     []string              `json:"woken"`
+	Documents []writtenDocumentJSON `json:"documents,omitempty"`
 }
 
 type takeOutDocumentsResponseJSON struct {
-	Done    []int64 `json:"done"`
-	Already []int64 `json:"already"`
-	Unknown []int64 `json:"unknown"`
-	At      string  `json:"at"`
+	Done      []int64               `json:"done"`
+	Already   []int64               `json:"already"`
+	Unknown   []int64               `json:"unknown"`
+	At        string                `json:"at"`
+	Documents []writtenDocumentJSON `json:"documents,omitempty"`
 }
 
 type visitDeckResponseJSON struct {
-	DocumentID int64              `json:"document_id"`
-	ThreadID   int64              `json:"thread_id"`
-	SeenAt     string             `json:"seen_at"`
-	OpenedAt   string             `json:"opened_at"`
-	News       httpx.DeckNewsJSON `json:"news"`
+	DocumentID int64                `json:"document_id"`
+	ThreadID   int64                `json:"thread_id"`
+	SeenAt     string               `json:"seen_at"`
+	OpenedAt   string               `json:"opened_at"`
+	News       httpx.DeckNewsJSON   `json:"news"`
+	Document   *writtenDocumentJSON `json:"document,omitempty"`
 }
 
 // HandleUIFileDocuments files one or more decks for the signed-in operator.
@@ -271,12 +274,13 @@ func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) 
 
 	woken := h.dispatchFiledDeckNotifications(r.Context(), actor, res.Notifications, filed)
 	httpx.WriteJSON(w, http.StatusOK, fileDocumentsResponseJSON{
-		Filed:   res.Filed,
-		Already: res.Already,
-		Newer:   res.Newer,
-		Unknown: unknown,
-		At:      now.Format(time.RFC3339Nano),
-		Woken:   woken,
+		Documents: h.writtenDocuments(r.Context(), actor.UserID, wanted),
+		Filed:     res.Filed,
+		Already:   res.Already,
+		Newer:     res.Newer,
+		Unknown:   unknown,
+		At:        now.Format(time.RFC3339Nano),
+		Woken:     woken,
 	})
 }
 
@@ -320,7 +324,7 @@ func (h *Handler) handleUITakeOutDocuments(w http.ResponseWriter, r *http.Reques
 	for _, it := range orderedKnown {
 		takeOutItems = append(takeOutItems, TakeOutDocumentItem{
 			DeckID: it.DeckRowID(),
-			State:  it.takeOutState(resetToNew),
+			State:  string(it.reader.Inbox),
 		})
 	}
 	res, err := h.deps.ContentActions.TakeOutUIDocuments(r.Context(), actor.UserID, now, resetToNew, takeOutItems)
@@ -330,10 +334,11 @@ func (h *Handler) handleUITakeOutDocuments(w http.ResponseWriter, r *http.Reques
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, takeOutDocumentsResponseJSON{
-		Done:    res.Done,
-		Already: res.Already,
-		Unknown: unknown,
-		At:      now.Format(time.RFC3339Nano),
+		Documents: h.writtenDocuments(r.Context(), actor.UserID, wanted),
+		Done:      res.Done,
+		Already:   res.Already,
+		Unknown:   unknown,
+		At:        now.Format(time.RFC3339Nano),
 	})
 }
 
@@ -390,13 +395,25 @@ func (h *Handler) handleUIVisitDeck(w http.ResponseWriter, r *http.Request) {
 		round = &n
 	}
 	now := h.deps.Clock.Now().UTC()
-	if _, err := h.deps.ContentActions.RecordUIDeckVisit(r.Context(), actor.UserID, documentID, news.HasAny(), round, now); err != nil {
+	before, err := h.LoadDeckInboxItems(r.Context(), actor.UserID, now, nil, []int64{documentID}, domain.DeckInboxScopeAll)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	// News brings a filed deck back only when its state says so: a deck that asks stays filed.
+	broughtBack := news.HasAny() && (len(before) == 0 || !before[0].filed())
+	if _, err := h.deps.ContentActions.RecordUIDeckVisit(r.Context(), actor.UserID, documentID, broughtBack, round, now); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
 
 	nowISO := now.Format(time.RFC3339Nano)
+	var document *writtenDocumentJSON
+	if after := h.writtenDocuments(r.Context(), actor.UserID, []int64{documentID}); len(after) == 1 {
+		document = &after[0]
+	}
 	httpx.WriteJSON(w, http.StatusOK, visitDeckResponseJSON{
+		Document:   document,
 		DocumentID: documentID,
 		ThreadID:   threadID,
 		SeenAt:     nowISO,

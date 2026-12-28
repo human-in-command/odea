@@ -6,7 +6,7 @@ import {
 } from '../../../web/js/documents/documents-pure.js';
 import { actionTargets, docProgress, groupUp, line, lineSign } from '../../../web/js/documents/all-documents-pure.js';
 
-const reader = (state, remaining = 0, unread = false) => ({ state, remaining, unread });
+const reader = (state, remaining = 0, unread = false, answered = state === 'answered') => ({ state, remaining, unread, answered });
 const deck = (nature, extra) => ({ id: 1, key: 't1', genre: 'travail', title: 'D', nature, blocks: 3, ...extra });
 const sectionOf = (l) => {
   const card = classifyCard([l]);
@@ -20,7 +20,7 @@ const CASES = [
   ['decide', { reader: reader('to_read') }, 'à lire', 'pourToi'],
   ['decide', { reader: reader('to_read'), deck_state: 'reviewed' }, 'rangé', 'ranges'],
   ['decide', { reader: reader('filed'), human_state: { state: 'filed', comment: 'unopened' } }, 'rangé sans ouvrir', 'ranges'],
-  ['decide', { reader: reader('filed'), answered: true }, 'envoyé', 'ranges'],
+  ['decide', { reader: reader('filed', 0, false, true) }, 'envoyé', 'ranges'],
   ['read', { reader: reader('to_read') }, 'à lire', 'pourToi'],
   ['read', { reader: reader('to_read'), deck_state: 'reviewed' }, 'à lire', 'pourToi'],
   ['read', { reader: reader('filed'), human_state: { state: 'filed', comment: 'read' } }, 'lu', 'ranges'],
@@ -59,10 +59,10 @@ test('the reader state overrides the old fields and reaches the panel lines', ()
 });
 
 test('the new mark needs a deck that is still to answer or to read', () => {
-  const unopened = { human_state: { state: 'new' } };
-  assert.equal(isNew(deck('decide', { ...unopened, reader: reader('to_answer', 1) })), true);
-  assert.equal(isNew(deck('read', { ...unopened, reader: reader('to_read') })), true);
-  assert.equal(isNew(deck('decide', { ...unopened, reader: reader('answered') })), false);
+  assert.equal(isNew(deck('decide', { reader: reader('to_answer', 1, true) })), true);
+  assert.equal(isNew(deck('read', { reader: reader('to_read', 0, true) })), true);
+  assert.equal(isNew(deck('read', { human_state: { state: 'open' }, reader: reader('to_read', 0, true) })), true);
+  assert.equal(isNew(deck('decide', { human_state: { state: 'new' }, reader: reader('answered') })), false);
   assert.equal(line({ id: 1, state: 'new', reader: reader('answered') }, new Date()).nouveau, false);
 });
 

@@ -116,7 +116,7 @@ func scopeTestSelect(rows []httpx.DeckInboxQueryRow, toReview map[int64]int, new
 	for _, r := range rows {
 		deckRows = append(deckRows, deckInboxRowFromPort(r))
 	}
-	items := assembleDeckInboxItems(deckRows, toReview, news, map[int64][]domain.DeckThreadLink{}, scopeTestNow)
+	items := assembleDeckInboxItems(deckRows, toReview, news, map[int64][]domain.DeckThreadLink{})
 	for i := range items {
 		items[i].reader = scopeTestReader(items[i].readerInput(), toReview[items[i].row.ID])
 	}

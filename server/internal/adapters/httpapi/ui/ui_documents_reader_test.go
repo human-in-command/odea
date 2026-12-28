@@ -18,7 +18,7 @@ func TestADeckFiledWithoutAnAnswerThenTakenOutReachesTheListsAgain(t *testing.T)
 		listed    bool
 	}{{"the reader who took it out", &out, true}, {"another reader", nil, false}} {
 		row.DismissedAt = c.dismissed
-		item := DeckInboxItem{row: row, state: "open"}
+		item := DeckInboxItem{row: row}
 		item.reader = scopeTestReader(item.readerInput(), 1)
 		_, pile := selectForYouDeckItems([]DeckInboxItem{item})
 		forMe, toDecide := keepDeckView(item, "for_me"), keepDeckView(item, "to_decide")
@@ -33,11 +33,11 @@ func TestAFiledDecisionDeckCommentedByItsAuthorStaysFiled(t *testing.T) {
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	filed := now.Add(-time.Hour)
 	row := DeckInboxRow{ID: 5, DeckState: "reviewed", Round: 1, Nature: "decide", Audience: "human", ThreadState: "open", FiledAt: &filed}
-	items := assembleDeckInboxItems([]DeckInboxRow{row}, nil, map[int64]DeckNews{5: {Replies: 1}}, nil, now)
+	items := assembleDeckInboxItems([]DeckInboxRow{row}, nil, map[int64]DeckNews{5: {Replies: 1}}, nil)
 	item := items[0]
 	item.reader = scopeTestReader(item.readerInput(), 1)
-	if item.state != "modified" || !keepDeckView(item, "filed") || keepDeckView(item, "for_me") {
-		t.Errorf("state %q, filed %v, for_me %v", item.state, keepDeckView(item, "filed"), keepDeckView(item, "for_me"))
+	if item.reader.Inbox != "filed" || !keepDeckView(item, "filed") || keepDeckView(item, "for_me") {
+		t.Errorf("state %q, filed %v, for_me %v", item.reader.Inbox, keepDeckView(item, "filed"), keepDeckView(item, "for_me"))
 	}
 }
 
@@ -51,10 +51,9 @@ func TestADeckWithAnOpenThreadIsNotFiledAutomatically(t *testing.T) {
 		want       string
 	}{{"closed", true, "new"}, {"open", true, "new"}, {"closed", false, "filed"}} {
 		row := DeckInboxRow{ID: 5, DeckState: "ready", Audience: "human", ThreadState: c.thread, ThreadClosedAt: &closed, AnyThreadOpen: c.openBeside}
-		state, _ := computeDeckState(row, DeckNews{}, now)
 		reader := domain.DeckReaderOf((DeckInboxItem{row: row}).readerInput(), now)
-		if state != c.want || (reader.State == domain.DeckReaderFiled) != (c.want == "filed") {
-			t.Errorf("thread %s, another open %v: state %q, reader %q", c.thread, c.openBeside, state, reader.State)
+		if string(reader.Inbox) != c.want || (reader.State == domain.DeckReaderFiled) != (c.want == "filed") {
+			t.Errorf("thread %s, another open %v: state %q, reader %q", c.thread, c.openBeside, reader.Inbox, reader.State)
 		}
 	}
 }

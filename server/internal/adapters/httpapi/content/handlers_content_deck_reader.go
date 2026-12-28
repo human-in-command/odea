@@ -78,7 +78,7 @@ func (h *Handler) deckReader(ctx context.Context, actor domain.Actor, gesture de
 	if earlier != nil {
 		reader = reader.OnEarlierVersion(earlier.Blocks)
 	}
-	return &apiv3.DeckReaderDetail{DeckReaderSummary: readerSummary(reader), Unsent: unsent}
+	return &apiv3.DeckReaderDetail{DeckReaderSummary: domain.DeckReaderSummaryOf(reader), Unsent: unsent}
 }
 
 func (h *Handler) logReaderFailure(ctx context.Context, err error) {
@@ -87,10 +87,6 @@ func (h *Handler) logReaderFailure(ctx context.Context, err error) {
 		logger = slog.Default()
 	}
 	logger.ErrorContext(ctx, "read deck reader state", "error", err)
-}
-
-func readerSummary(reader domain.DeckReader) apiv3.DeckReaderSummary {
-	return apiv3.DeckReaderSummary{State: reader.State, Remaining: reader.Remaining, Unread: reader.Unread}
 }
 
 func (h *Handler) handleUIListDecks(writer http.ResponseWriter, request *http.Request) {
@@ -111,7 +107,7 @@ func (h *Handler) handleUIListDecks(writer http.ResponseWriter, request *http.Re
 	for i, item := range list.Items {
 		out.Items[i].deckListItemResponse = item
 		if reader, found := readers[item.ID]; found {
-			summary := readerSummary(reader)
+			summary := domain.DeckReaderSummaryOf(reader)
 			out.Items[i].Reader = &summary
 		}
 	}
