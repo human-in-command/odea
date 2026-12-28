@@ -2,6 +2,20 @@
 
 A short, hand-written summary of each stable version. Full release notes are generated from merged pull requests when a version is tagged and published on GitHub Releases. A breaking change is flagged with `!` in its pull request title and described in a `## Breaking` section of that pull request, which the release notes then carry.
 
+## v1.2.1 — 2026-12-28
+
+Two fixes since v1.2.0:
+
+- Times on screen and in the `odea` command follow the time zone of the installation (`ODEA_TIMEZONE`) instead of always Paris time, and a wake-up rings at the time you typed.
+- An update of the interface takes over at once in the tabs already open.
+
+### Upgrading from 1.2.0
+
+Nothing to do. Two things may be noticed:
+
+- Without `ODEA_TIMEZONE`, times are now shown in UTC, the zone the server already used. Set it, for example to `Europe/Paris`, to see your local time.
+- The first update to 1.2.1 can still make a deck page hang once when you reload it. Close the tab and open it again. Later updates are not affected.
+
 ## v1.2.0 — 2026-12-28
 
 Since v1.1.0:
