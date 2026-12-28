@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const dossier = '../../../web/js/';
 let P; let C;
 try {
-  P = await import(fileURLToPath(new URL(dossier + 'wakeups/wakeups-pure.js', import.meta.url)));
+  P = await import(fileURLToPath(new URL(dossier + 'wakeups/wakeups-pure.ts', import.meta.url)));
   C = await import(fileURLToPath(new URL(dossier + 'core/change-pure.js', import.meta.url)));
 } catch (e) { console.error(`FAILURE: ${e.message}`); process.exit(1); }
 

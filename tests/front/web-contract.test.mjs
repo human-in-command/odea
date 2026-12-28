@@ -85,7 +85,8 @@ test('every Reply<route> names a JSON route of the generated contract', () => {
 test('a Reply<route> on an api() call types the route that call really reads', () => {
   let calls = 0;
   for (const a of ANNOTATIONS) {
-    const rest = a.src.slice(a.at);
+    const asserted = a.src.slice(0, a.at).endsWith(' as Promise<');
+    const rest = asserted ? a.src.slice(a.src.lastIndexOf('api(', a.at), a.at) : a.src.slice(a.at);
     const callAt = rest.search(/\bapi\(/);
     if (callAt < 0 || callAt > 200) continue; // a parameter or typedef, not a call site
     calls++;

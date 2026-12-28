@@ -12,55 +12,49 @@ import {
 import { partitionProviderQuotas } from '../plans/ribbon-quota-pure.js';
 import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '../plans/subscription-availability-pure.js';
 import { isMultiQuota } from '../plans/subscription-quotas-pure.js';
-// @ts-check
 
-/**
- * @typedef {import('../plans/account-quota-pure.js').SubscriptionAccount} SubscriptionAccount
- */
+export type SubscriptionAccount = import('../plans/account-quota-pure.js').SubscriptionAccount;
 
-/**
- * @typedef {object} DuplicateMergeSuggestion
- * @property {SubscriptionAccount} source
- * @property {SubscriptionAccount} target
- * @property {string} sourceLabel
- * @property {string} targetLabel
- * @property {string} windowLabel
- */
+type QuotaWindow = import('../../../tests/front/types/api.js').QuotaWindow;
 
-/**
- * @typedef {object} QuotaTelemetryAccount
- * @property {number|null} [id]
- * @property {string} [provider]
- * @property {string|null} [retry_at]
- * @property {number|null} [retry_attempt]
- * @property {string|null} [retry_reason]
- * @property {{tokens?: number, sessions?: number, requests?: number}|null} [usage_24h]
- * @property {{tokens?: number, sessions?: number, requests?: number, daily?: number[], requests_measure?: string}|null} [usage_7d]
- * @property {Array<{quota_key: string, state: string, retry_at?: string|null, retry_attempt?: number, retry_reason?: string|null}>|null} [allowances]
- * @property {SubscriptionAccount['availability']} [availability]
- * @property {Array<{scope?: string, window?: string, machine?: string, quota_key?: string, sublimit?: string, level?: ('open'|'warm'|'warn'|'blocked'|null), outdated?: boolean, used?: number|null, limit?: number|null}>|null} [quotas]
- */
+export type DuplicateMergeSuggestion = {
+  source: SubscriptionAccount;
+  target: SubscriptionAccount;
+  sourceLabel: string;
+  targetLabel: string;
+  windowLabel: string;
+};
 
-/**
- * @typedef {import('../plans/levels-panel-pure.js').LevelsPanelView} LevelsPanelView
- */
+export type QuotaTelemetryAccount = {
+  id?: number|null;
+  provider?: string;
+  retry_at?: string|null;
+  retry_attempt?: number|null;
+  retry_reason?: string|null;
+  usage_24h?: {tokens?: number, sessions?: number, requests?: number}|null;
+  usage_7d?: {tokens?: number, sessions?: number, requests?: number, daily?: number[], requests_measure?: string}|null;
+  allowances?: Array<{quota_key: string, state: string, retry_at?: string|null, retry_attempt?: number, retry_reason?: string|null}>|null;
+  availability?: SubscriptionAccount['availability'];
+  quotas?: Array<{scope?: string, window?: string, machine?: string, quota_key?: string, sublimit?: string, level?: ('open'|'warm'|'warn'|'blocked'|null), outdated?: boolean, used?: number|null, limit?: number|null}>|null;
+};
 
-/**
- * @typedef {object} PrimaryQuotaInfo
- * @property {object|null} primary
- * @property {object|null} primaryGroup
- * @property {Array.<{scope?: string, quotas?: object[]}>} secondaryPools
- * @property {number} secondaryCount
- * @property {number|null} pct
- * @property {string} tier
- */
+export type LevelsPanelView = import('../plans/levels-panel-pure.js').LevelsPanelView;
+
+export type PrimaryQuotaInfo = {
+  primary: QuotaWindow|null;
+  primaryGroup: {scope: string, quotas: QuotaWindow[]}|null;
+  secondaryPools: Array<{scope: string, quotas: QuotaWindow[]}>;
+  secondaryCount: number;
+  pct: number|null;
+  tier: string;
+};
 
 import { accountFilling } from '../plans/levels-panel-pure.js';
 
 export const SUBS_MATRIX_OPEN_KEY = 'odea.subs.matrix.open';
 export const SUBS_INACTIVE_OPEN_KEY = 'odea.subs.inactive.open';
 
-const PROVIDER_ICON = {
+const PROVIDER_ICON: Record<string, string> = {
   google: 'gemini',
   gemini: 'gemini',
   openai: 'codex',
@@ -82,13 +76,7 @@ const KNOWN_TOOL_ICONS = new Set([
   'zcode', 'codex', 'gemini', 'opencode', 'pi', 'dsh', 'vibe', 'grok',
 ]);
 
-/**
- * @param {Storage|null|undefined} storage
- * @param {string} key
- * @param {boolean} [fallback]
- * @returns {boolean}
- */
-export function readBoolPref(storage, key, fallback = false) {
+export function readBoolPref(storage: import('../plans/plan-metering-ribbon-pure.js').KeyValueStore|null|undefined, key: string, fallback: boolean = false): boolean {
   if (!storage || typeof storage.getItem !== 'function') return fallback;
   try {
     const v = storage.getItem(key);
@@ -98,13 +86,7 @@ export function readBoolPref(storage, key, fallback = false) {
   return fallback;
 }
 
-/**
- * @param {Storage|null|undefined} storage
- * @param {string} key
- * @param {boolean} value
- * @returns {boolean}
- */
-export function writeBoolPref(storage, key, value) {
+export function writeBoolPref(storage: import('../plans/plan-metering-ribbon-pure.js').KeyValueStore|null|undefined, key: string, value: boolean): boolean {
   if (!storage || typeof storage.setItem !== 'function') return false;
   try {
     storage.setItem(key, value ? '1' : '0');
@@ -114,12 +96,7 @@ export function writeBoolPref(storage, key, value) {
   }
 }
 
-/**
- * @param {SubscriptionAccount[]|null|undefined} accounts
- * @param {QuotaTelemetryAccount[]|null} quotaAccounts
- * @returns {SubscriptionAccount[]}
- */
-export function mergeQuotaTelemetry(accounts, quotaAccounts) {
+export function mergeQuotaTelemetry(accounts: SubscriptionAccount[]|null|undefined, quotaAccounts: QuotaTelemetryAccount[]|null): SubscriptionAccount[] {
   const list = Array.isArray(accounts) ? accounts : [];
   if (!Array.isArray(quotaAccounts) || !quotaAccounts.length) return list;
   const byId = new Map();
@@ -152,12 +129,7 @@ export function mergeQuotaTelemetry(accounts, quotaAccounts) {
   });
 }
 
-/**
- * @param {SubscriptionAccount['quotas']} windows
- * @param {QuotaTelemetryAccount['quotas']} sourceWindows
- * @returns {SubscriptionAccount['quotas']}
- */
-function withQuotaFacts(windows, sourceWindows) {
+function withQuotaFacts(windows: SubscriptionAccount['quotas'], sourceWindows: QuotaTelemetryAccount['quotas']): SubscriptionAccount['quotas'] {
   if (!Array.isArray(windows) || !Array.isArray(sourceWindows) || !sourceWindows.length) return windows;
   return windows.map((w) => {
     if (!w) return w;
@@ -165,17 +137,11 @@ function withQuotaFacts(windows, sourceWindows) {
       && normalizeScope(x.scope) === normalizeScope(w.scope));
     if (!match) return w;
     const { quota_key, sublimit, level, outdated, used, limit } = match;
-    return { ...w, quota_key, sublimit, level, outdated, used, limit };
+    return { ...w, quota_key, sublimit, level, outdated, used, limit } as typeof w;
   });
 }
 
-/**
- * @template {SubscriptionAccount} T
- * @param {T[]|null|undefined} accounts
- * @param {LevelsPanelView|null|undefined} view
- * @returns {T|null}
- */
-export function resolveNextLaunchAccount(accounts, view) {
+export function resolveNextLaunchAccount<T extends SubscriptionAccount>(accounts: T[]|null|undefined, view: LevelsPanelView|null|undefined): T|null {
   const list = Array.isArray(accounts) ? accounts : [];
   if (list.length <= 1) return null;
   const launch = view && view.next_launch;
@@ -187,12 +153,8 @@ export function resolveNextLaunchAccount(accounts, view) {
   return list.find((c) => c && c.provider === launch.provider) || null;
 }
 
-/**
- * @param {SubscriptionAccount[]|null} accounts
- * @returns {{local: SubscriptionAccount[], free: SubscriptionAccount[], paid: SubscriptionAccount[], inactive: SubscriptionAccount[]}}
- */
-export function groupSubscriptionSections(accounts) {
-  const out = { local: [], free: [], paid: [], inactive: [] };
+export function groupSubscriptionSections(accounts: SubscriptionAccount[]|null): {local: SubscriptionAccount[], free: SubscriptionAccount[], paid: SubscriptionAccount[], inactive: SubscriptionAccount[]} {
+  const out: ReturnType<typeof groupSubscriptionSections> = { local: [], free: [], paid: [], inactive: [] };
   for (const c of accounts || []) {
     if (!c) continue;
     const mode = accountArbitrationMode(c);
@@ -208,8 +170,7 @@ export function groupSubscriptionSections(accounts) {
   return out;
 }
 
-/** @param {SubscriptionAccount|null|undefined} c @returns {string} */
-export function accountIconKey(c) {
+export function accountIconKey(c: SubscriptionAccount|null|undefined): string {
   if (!c) return '';
   const pref = String(c.preferred_tool || '').trim().toLowerCase();
   if (KNOWN_TOOL_ICONS.has(pref)) return pref;
@@ -223,8 +184,7 @@ export function accountIconKey(c) {
   return PROVIDER_ICON[prov] || '';
 }
 
-/** @param {SubscriptionAccount|null|undefined} c @returns {string} */
-export function accountPlanSubtitle(c) {
+export function accountPlanSubtitle(c: SubscriptionAccount|null|undefined): string {
   if (!c) return '';
   const local = isLocalAccount(c);
   const unmeasured = quotaUnmeasured(c);
@@ -239,19 +199,14 @@ export function accountPlanSubtitle(c) {
   return c.type === 'api' ? 'API' : tp('abonnements.tier_paid');
 }
 
-/**
- * Secondary pools never tint the card's primary gauge.
- * @param {SubscriptionAccount|null|undefined} c
- * @param {number} [nowMs]
- * @returns {PrimaryQuotaInfo}
- */
-export function accountPrimaryQuota(c, nowMs = Date.now()) {
+/** Secondary pools never tint the card's primary gauge. */
+export function accountPrimaryQuota(c: SubscriptionAccount|null|undefined, nowMs: number = Date.now()): PrimaryQuotaInfo {
   const quotas = (c && Array.isArray(c.quotas)) ? c.quotas : [];
   if (!quotas.length) {
     return { primary: null, primaryGroup: null, secondaryPools: [], secondaryCount: 0, pct: null, tier: 'inconnue' };
   }
   const groups = groupByScope(quotas);
-  const part = partitionProviderQuotas(groups, c.primary_scope ?? null);
+  const part = partitionProviderQuotas(groups, c!.primary_scope ?? null);
   const primary = part.longWindow || quotas[0];
   const pct = primary && primary.unit !== 'amount' ? quotaPercent(primary) : null;
   // A window whose reset has passed is not a full account: neutral tone, never red.
@@ -267,17 +222,12 @@ export function accountPrimaryQuota(c, nowMs = Date.now()) {
   };
 }
 
-/**
- * Refusal-only accounts have no meter (#910): show backoff or availability, never a guessed gauge.
- * @param {SubscriptionAccount|null|undefined} c
- * @param {number} [nowMs]
- * @returns {{kind: string, text: string}|null}
- */
-export function noMeterRestLine(c, nowMs = Date.now()) {
+/** Refusal-only accounts have no meter (#910): show backoff or availability, never a guessed gauge. */
+export function noMeterRestLine(c: SubscriptionAccount|null|undefined, nowMs: number = Date.now()): {kind: string, text: string}|null {
   if (!c || c.suspended === true || isLocalAccount(c)) return null;
   const quotas = Array.isArray(c.quotas) ? c.quotas : [];
   if (!quotas.length || providerHasMeter([c])) return null;
-  const verdict = subscriptionAvailable({ cs: [c] });
+  const verdict = subscriptionAvailable({ cs: [c] } as Parameters<typeof subscriptionAvailable>[0]);
   if (verdict.reason === 'absent') return null;
   if (verdict.reason === 'unconnected') {
     return { kind: 'stale', text: tp('forfaits.unconnected_tag') };
@@ -292,14 +242,8 @@ export function noMeterRestLine(c, nowMs = Date.now()) {
   return { kind: 'available', text: tp('abonnements.no_meter_available') };
 }
 
-/**
- * @param {SubscriptionAccount|null|undefined} c
- * @param {number} [nowMs]
- * @param {PrimaryQuotaInfo|null} [primaryInfo]
- * @returns {Array.<{kind: string, text: string, title?: string}>}
- */
-export function accountHealthBadges(c, nowMs = Date.now(), primaryInfo = null) {
-  const badges = [];
+export function accountHealthBadges(c: (SubscriptionAccount & {zdr?: string, supervised?: boolean})|null|undefined, nowMs: number = Date.now(), primaryInfo: Pick<PrimaryQuotaInfo, 'secondaryCount'|'secondaryPools'>|null = null): Array<{kind: string, text: string, title?: string}> {
+  const badges: ReturnType<typeof accountHealthBadges> = [];
   if (!c) return badges;
   if (c.zdr === 'yes') {
     badges.push({ kind: 'zdr', text: tp('abonnements.badge_zdr') });
@@ -316,7 +260,7 @@ export function accountHealthBadges(c, nowMs = Date.now(), primaryInfo = null) {
   const local = isLocalAccount(c);
   const unmeasured = quotaUnmeasured(c);
   const readable = c.quota_readable && c.quota_readable.state === 'yes';
-  const failedMachine = (c.machines || []).find(machineReadFailed);
+  const failedMachine: (NonNullable<SubscriptionAccount['machines']>[number] & {machine?: string})|undefined = (c.machines || []).find(machineReadFailed);
   if (!local && !unmeasured && !readable) {
     const code = c.quota_readable && (c.quota_readable.code || (c.quota_readable.reason ? 'read_failed' : null));
     const reason = localizeCause(code) || tp('machines.reason_unknown');
@@ -325,7 +269,7 @@ export function accountHealthBadges(c, nowMs = Date.now(), primaryInfo = null) {
       const hasPast = (c.quotas || []).length > 0;
       badges.push({
         kind: 'stale',
-        text: hasPast ? tp('forfaits.cause_codex_no_recent_observed_short') : shortCause(code),
+        text: hasPast ? tp('forfaits.cause_codex_no_recent_observed_short') : shortCause(code) as string,
         title: reason,
       });
     } else {
@@ -357,13 +301,7 @@ export function accountHealthBadges(c, nowMs = Date.now(), primaryInfo = null) {
   return badges;
 }
 
-/**
- * @param {number[]|null|undefined} values
- * @param {number} [width]
- * @param {number} [height]
- * @returns {{flat: boolean, dLine: string, dArea: string}|null}
- */
-export function sparklinePaths(values, width = 100, height = 22) {
+export function sparklinePaths(values: Array<number|null>|null|undefined, width: number = 100, height: number = 22): {flat: boolean, dLine: string, dArea: string}|null {
   const nums = (values || []).map((v) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0));
   if (nums.length < 2) return null;
   const max = Math.max(...nums);
@@ -383,12 +321,7 @@ export function sparklinePaths(values, width = 100, height = 22) {
   return { flat: false, dLine, dArea };
 }
 
-/**
- * @param {SubscriptionAccount|null|undefined} c
- * @param {LevelsPanelView|null|undefined} view
- * @returns {{label: string, summary: string, idle: boolean, paths: {flat: boolean, dLine: string, dArea: string}|null}}
- */
-export function usageSparklineModel(c, view) {
+export function usageSparklineModel(c: SubscriptionAccount|null|undefined, view: LevelsPanelView|null|undefined): {label: string, summary: string, idle: boolean, paths: {flat: boolean, dLine: string, dArea: string}|null} {
   const u7 = c && c.usage_7d;
   if (u7 && typeof u7 === 'object') {
     if (u7.requests_measure === 'unreadable') {
@@ -413,7 +346,7 @@ export function usageSparklineModel(c, view) {
       paths,
     };
   }
-  const fill = view && c ? accountFilling(view, c.id, c.provider) : null;
+  const fill = view && c ? accountFilling(view, c.id as number, c.provider) : null;
   if (fill && Array.isArray(fill.history) && fill.history.length >= 2) {
     const paths = sparklinePaths(fill.history);
     const hasSignal = fill.history.some((v) => Number(v) > 0);
@@ -432,8 +365,7 @@ export function usageSparklineModel(c, view) {
   };
 }
 
-/** @type {Record<string, string>} */
-const MATCH_WINDOW_KEYS = {
+const MATCH_WINDOW_KEYS: Record<string, string> = {
   '5h': 'machines.window_5h',
   day: 'machines.window_day',
   week: 'machines.week',
@@ -441,44 +373,28 @@ const MATCH_WINDOW_KEYS = {
   month: 'machines.month',
 };
 
-/**
- * @param {string|null|undefined} scope
- * @param {string|null|undefined} win
- * @returns {string}
- */
-export function formatMatchedWindow(scope, win) {
+export function formatMatchedWindow(scope: string|null|undefined, win: string|null|undefined): string {
   const sc = scope ? scopeLabel(scope) : '';
   const wKey = win ? MATCH_WINDOW_KEYS[String(win).toLowerCase()] : '';
   const wLabel = wKey ? tp(wKey) : String(win || '');
   return [sc, wLabel].filter(Boolean).join(' · ');
 }
 
-/**
- * @param {SubscriptionAccount} c
- * @param {SubscriptionAccount[]} all
- * @returns {string}
- */
-function suggestionAccountLabel(c, all) {
+function suggestionAccountLabel(c: SubscriptionAccount, all: SubscriptionAccount[]): string {
   const base = canonicalAccountName(c, all);
   const machines = c.local_to
     ? [c.local_to]
-    : (c.machines || []).map((m) => m && m.machine).filter(Boolean);
+    : (c.machines || []).map((m: NonNullable<SubscriptionAccount['machines']>[number] & {machine?: string}) => m && m.machine).filter(Boolean);
   return machines.length ? `${base} (${machines.join(', ')})` : base;
 }
 
-/**
- * @param {SubscriptionAccount[]|null|undefined} accounts
- * @returns {DuplicateMergeSuggestion[]}
- */
-export function duplicateMergeSuggestions(accounts) {
+export function duplicateMergeSuggestions(accounts: SubscriptionAccount[]|null|undefined): DuplicateMergeSuggestion[] {
   const list = Array.isArray(accounts) ? accounts : [];
-  /** @type {Map<number, SubscriptionAccount>} */
-  const byId = new Map();
+  const byId: Map<number, SubscriptionAccount> = new Map();
   for (const acc of list) {
     if (acc && acc.id != null && acc.suspended !== true) byId.set(acc.id, acc);
   }
-  /** @type {DuplicateMergeSuggestion[]} */
-  const out = [];
+  const out: DuplicateMergeSuggestion[] = [];
   for (const acc of list) {
     if (!acc || acc.id == null || acc.suspended === true || !acc.attach_suggestion) continue;
     const targetId = acc.attach_suggestion.target_id;
@@ -495,12 +411,7 @@ export function duplicateMergeSuggestions(accounts) {
   return out;
 }
 
-/**
- * @param {SubscriptionAccount|null|undefined} c
- * @param {SubscriptionAccount[]|null|undefined} all
- * @returns {{source: SubscriptionAccount, target: SubscriptionAccount, otherLabel: string, windowLabel: string, isSource: boolean}|null}
- */
-export function drawerMergeSuggestion(c, all) {
+export function drawerMergeSuggestion(c: SubscriptionAccount|null|undefined, all: SubscriptionAccount[]|null|undefined): {source: SubscriptionAccount, target: SubscriptionAccount, otherLabel: string, windowLabel: string, isSource: boolean}|null {
   if (!c || c.id == null) return null;
   const suggestions = duplicateMergeSuggestions(all);
   for (const s of suggestions) {

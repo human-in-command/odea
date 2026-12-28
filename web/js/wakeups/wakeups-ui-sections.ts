@@ -5,10 +5,10 @@ import {
   today, notchOfDurationCode, notchOfTime, DURATION_NOTCHES, shiftTime, dueIn,
   timeOfNotch, DAYS, shortDays, upcomingDays, notchLabel, chosenDateLabel,
   parisOf, cursorPercent,
-} from './wakeups-pure.js';
+} from './wakeups-pure.ts';
 
-/** @typedef {import('./wakeups-pure.js').PanelState} PanelState */
-/** @typedef {import('./wakeups-pure.js').DurationNotch} DurationNotch */
+export type PanelState = import('./wakeups-pure.ts').PanelState;
+export type DurationNotch = import('./wakeups-pure.ts').DurationNotch;
 
 const NS = 'http://www.w3.org/2000/svg';
 const TIME_MILESTONES = [
@@ -16,12 +16,7 @@ const TIME_MILESTONES = [
   ['15:00', '15h'], ['18:00', '18h'], ['22:00', '22h'],
 ];
 
-/**
- * @param {Array<[string, Record<string, string>]>} paths
- * @param {number} [size]
- * @returns {SVGSVGElement}
- */
-function iconSvg(paths, size = 14) {
+function iconSvg(paths: Array<[string, Record<string, string>]>, size: number = 14): SVGSVGElement {
   const s = document.createElementNS(NS, 'svg');
   s.setAttribute('viewBox', '0 0 16 16');
   s.setAttribute('width', String(size));
@@ -49,13 +44,11 @@ export const icLoop = () => iconSvg([['path', { d: 'M13 5.5H4.5a2.5 2.5 0 0 0 0 
 export const icPresets = () => iconSvg([['rect', { x: '3', y: '2.2', width: '10', height: '11.6', rx: '1.8' }],
   ['path', { d: 'M5.5 5.8h5M5.5 8.5h5M5.5 11.2h3' }]], 12);
 
-/** @param {HTMLInputElement} inp */
-function updateFilling(inp) {
+function updateFilling(inp: HTMLInputElement) {
   inp.style.setProperty('--p', `${cursorPercent(inp.value, inp.min, inp.max)}%`);
 }
 
-/** @param {(v: string) => void} setterTarget @param {() => void} onChange @returns {HTMLElement} */
-function buildTicksTime(setterTarget, onChange) {
+function buildTicksTime(setterTarget: (v: string) => void, onChange: () => void): HTMLElement {
   return h('div', { class: 'rev-ticks' },
     TIME_MILESTONES.map(([hhmm, lbl]) => h('button', {
       type: 'button', class: 'rev-tick', text: lbl,
@@ -63,8 +56,7 @@ function buildTicksTime(setterTarget, onChange) {
     })));
 }
 
-/** @param {number} delta @param {() => string|undefined} getter @param {(v: string) => void} setter @param {() => void} onChange @returns {HTMLElement} */
-function stepTime(delta, getter, setter, onChange) {
+function stepTime(delta: number, getter: () => string|undefined, setter: (v: string) => void, onChange: () => void): HTMLElement {
   return h('button', {
     type: 'button', class: 'chip rev-nudge', text: delta > 0 ? `+${delta}m` : `−${Math.abs(delta)}m`,
     'aria-label': delta > 0 ? tp('rev.plus_minutes', { n: delta }) : tp('rev.minus_minutes', { n: Math.abs(delta) }),
@@ -72,11 +64,7 @@ function stepTime(delta, getter, setter, onChange) {
   });
 }
 
-/**
- * @param {{getState: () => PanelState, onChange: () => void, onPickTomorrow9: () => void}} deps
- * @returns {{block: HTMLElement, sync: (now: Date|null|undefined, state: PanelState) => void}}
- */
-export function buildInTab({ getState, onChange, onPickTomorrow9 }) {
+export function buildInTab({ getState, onChange, onPickTomorrow9 }: {getState: () => PanelState, onChange: () => void, onPickTomorrow9: () => void}): {block: HTMLElement, sync: (now: Date|null|undefined, state: PanelState) => void} {
   const initial = getState();
   const inValTxt = h('span', { class: 'rev-big-accent' });
   const inLarge = h('div', { class: 'rev-big-val' }, h('span', { text: tp('rev.in_label') }), inValTxt);
@@ -139,10 +127,8 @@ export function buildInTab({ getState, onChange, onPickTomorrow9 }) {
     onChange();
   });
 
-  /** @type {(now: Date|null|undefined, state: PanelState) => void} */
-  const sync = (now, state) => {
-    /** @type {DurationNotch|undefined} */
-    const picked = state.notch === undefined ? undefined : DURATION_NOTCHES[state.notch];
+  const sync: (now: Date|null|undefined, state: PanelState) => void = (now, state) => {
+    const picked: DurationNotch|undefined = state.notch === undefined ? undefined : DURATION_NOTCHES[state.notch];
     const notch = picked || DURATION_NOTCHES[4];
     durationSlider.value = String(state.notch);
     updateFilling(durationSlider);
@@ -164,11 +150,7 @@ export function buildInTab({ getState, onChange, onPickTomorrow9 }) {
   return { block, sync };
 }
 
-/**
- * @param {{getState: () => PanelState, onChange: () => void, isOpenOtherDate: () => boolean, setOpenOtherDate: (open: boolean) => void}} deps
- * @returns {{block: HTMLElement, otherDateInput: HTMLInputElement, sync: (now: Date|null|undefined, state: PanelState) => void}}
- */
-export function buildDateTab({ getState, onChange, isOpenOtherDate, setOpenOtherDate }) {
+export function buildDateTab({ getState, onChange, isOpenOtherDate, setOpenOtherDate }: {getState: () => PanelState, onChange: () => void, isOpenOtherDate: () => boolean, setOpenOtherDate: (open: boolean) => void}): {block: HTMLElement, otherDateInput: HTMLInputElement, sync: (now: Date|null|undefined, state: PanelState) => void} {
   const initial = getState();
   const txtDayDate = h('span');
   const txtTimeDate = h('span', { class: 'rev-big-accent' });
@@ -206,8 +188,7 @@ export function buildDateTab({ getState, onChange, isOpenOtherDate, setOpenOther
     }
   });
 
-  /** @param {PanelState} state */
-  const drawDaysNext = (state) => {
+  const drawDaysNext = (state: PanelState) => {
     clear(nextDaysRow);
     const list = upcomingDays(new Date());
     const inList = list.some((j) => j.date === state.day);
@@ -241,8 +222,7 @@ export function buildDateTab({ getState, onChange, isOpenOtherDate, setOpenOther
     nextDaysRow.appendChild(otherBtn);
   };
 
-  /** @type {(now: Date|null|undefined, state: PanelState) => void} */
-  const sync = (now, state) => {
+  const sync: (now: Date|null|undefined, state: PanelState) => void = (now, state) => {
     drawDaysNext(state);
     otherDateInput.value = state.day ?? '';
     otherDateInput.hidden = !isOpenOtherDate();
@@ -258,11 +238,7 @@ export function buildDateTab({ getState, onChange, isOpenOtherDate, setOpenOther
   return { block, otherDateInput, sync };
 }
 
-/**
- * @param {{getState: () => PanelState, onChange: () => void}} deps
- * @returns {{block: HTMLElement, weekButtons: HTMLElement[], sync: (state: PanelState) => void}}
- */
-export function buildRecurringTab({ getState, onChange }) {
+export function buildRecurringTab({ getState, onChange }: {getState: () => PanelState, onChange: () => void}): {block: HTMLElement, weekButtons: HTMLElement[], sync: (state: PanelState) => void} {
   const initial = getState();
   const opensBtn = h('button', {
     class: 'chip rev-chip', type: 'button', text: tp('rev.weekdays_btn'),
@@ -303,8 +279,7 @@ export function buildRecurringTab({ getState, onChange }) {
     onChange();
   });
 
-  /** @type {(state: PanelState) => void} */
-  const sync = (state) => {
+  const sync: (state: PanelState) => void = (state) => {
     const jCsv = (state.recurringDays || []).join(',');
     opensBtn.setAttribute('aria-pressed', String(jCsv === 'lun,mar,mer,jeu,ven'));
     daysAllBtn.setAttribute('aria-pressed', String(jCsv === 'lun,mar,mer,jeu,ven,sam,dim'));

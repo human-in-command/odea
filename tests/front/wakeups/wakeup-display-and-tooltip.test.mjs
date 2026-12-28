@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
-  '../../../web/js/wakeups/wakeups-display-pure.js', import.meta.url));
+  '../../../web/js/wakeups/wakeups-display-pure.ts', import.meta.url));
 let R;
 try { R = await import(chemin); } catch (e) { console.error(`FAILURE: ${e.message}`); process.exit(1); }
 
@@ -95,7 +95,7 @@ if (failures) {
 console.log(`OK — ${n} cases.`);
 
 {
-  const { wakeupTip, shortBody } = await import('../../../web/js/wakeups/wakeups-display-pure.js');
+  const { wakeupTip, shortBody } = await import('../../../web/js/wakeups/wakeups-display-pure.ts');
   const nu = new Date('2026-11-09T08:00:00Z');
   assert.equal(wakeupTip({ at: '2026-11-09T08:59:00Z', body: 'Run +30m telemetry check', recurring: false }, nu),
     'Réveil à 09:59 — Run +30m telemetry check (une fois)');

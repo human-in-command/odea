@@ -1,12 +1,11 @@
-// @ts-check
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel} Apiv3CognitiveLevel */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageWindowName} Apiv3UsageWindowName */
-/** @typedef {import('./usage-explore-pure.js').ExploreFilterState} ExploreFilterState */
-/** @typedef {import('./usage-explore-view-pure.js').ExploreFilterOptionsCache} ExploreFilterOptionsCache */
-/** @typedef {import('./usage-explore-view-pure.js').UiUsageResponse} UiUsageResponse */
+export type Apiv3BillingTier = import('../../../tests/front/types/api.generated.js').Apiv3BillingTier;
+export type Apiv3CognitiveLevel = import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel;
+export type Apiv3UsageMetric = import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric;
+export type Apiv3UsageWindowName = import('../../../tests/front/types/api.generated.js').Apiv3UsageWindowName;
+export type ExploreFilterState = import('./usage-explore-pure.ts').ExploreFilterState;
+export type ExploreFilterOptionsCache = import('./usage-explore-view-pure.ts').ExploreFilterOptionsCache;
+export type UiUsageResponse = import('./usage-explore-view-pure.ts').UiUsageResponse;
 
 import { formatShortDayTime } from '../core/formats-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -24,50 +23,40 @@ import {
   hasActiveExploreFilters,
   originLabel,
   toParisDateTimeInput,
-} from './usage-explore-pure.js';
-import { resolveExploreFilterOptions } from './usage-explore-view-pure.js';
+} from './usage-explore-pure.ts';
+import { resolveExploreFilterOptions } from './usage-explore-view-pure.ts';
 
-/**
- * @typedef {object} FilterBarState
- * @property {ExploreFilterState} filter
- * @property {UiUsageResponse | null} data
- * @property {ExploreFilterOptionsCache | null} optionsCache
- * @property {boolean} rangeOpen
- * @property {string} rangeError
- * @property {{ from: string, to: string }} rangeDraft
- * @property {{ pop: HTMLElement | null, btn: HTMLElement | null }} [rangeRefs]
- */
+export type FilterBarState = {
+  filter: ExploreFilterState;
+  data: UiUsageResponse | null;
+  optionsCache: ExploreFilterOptionsCache | null;
+  rangeOpen: boolean;
+  rangeError: string;
+  rangeDraft: { from: string, to: string };
+  rangeRefs?: { pop: HTMLElement | null, btn: HTMLElement | null };
+};
 
-/**
- * @typedef {object} FilterBarCallbacks
- * @property {(next: ExploreFilterState, opts?: { reload?: boolean }) => void} onUpdate
- * @property {() => void} onToggleRange
- * @property {(fromRaw: string, toRaw: string) => void} onApplyRange
- * @property {(fromRaw: string, toRaw: string) => void} onRangeDraftChange
- * @property {() => void} onClearSlice
- * @property {() => void} onResetAll
- */
+export type FilterBarCallbacks = {
+  onUpdate: (next: ExploreFilterState, opts?: { reload?: boolean }) => void;
+  onToggleRange: () => void;
+  onApplyRange: (fromRaw: string, toRaw: string) => void;
+  onRangeDraftChange: (fromRaw: string, toRaw: string) => void;
+  onClearSlice: () => void;
+  onResetAll: () => void;
+};
 
-/** @typedef {{ sig: string, pending: { options: Array<{ value: string, label: string }>, value: string } | null }} SelectSyncMeta */
+export type SelectSyncMeta = { sig: string, pending: { options: Array<{ value: string, label: string }>, value: string } | null };
 
-/** @param {Array<{ value: string, label: string }>} options @returns {string} */
-function optionsSignature(options) {
+function optionsSignature(options: Array<{ value: string, label: string }>): string {
   return options.map((o) => `${o.value}\u0000${o.label}`).join('\n');
 }
 
-/** @param {HTMLSelectElement} select @returns {boolean} */
-function isSelectFocused(select) {
+function isSelectFocused(select: HTMLSelectElement): boolean {
   return typeof document !== 'undefined' && document.activeElement === select;
 }
 
-/**
- * Skip rewriting <option> nodes while focused so an open dropdown stays open.
- * @param {HTMLSelectElement} select
- * @param {Array<{ value: string, label: string }>} options
- * @param {string} currentValue
- * @param {SelectSyncMeta} meta
- */
-function syncSelectOptions(select, options, currentValue, meta) {
+/** Skip rewriting <option> nodes while focused so an open dropdown stays open. */
+function syncSelectOptions(select: HTMLSelectElement, options: Array<{ value: string, label: string }>, currentValue: string, meta: SelectSyncMeta) {
   const sig = optionsSignature(options);
   if (isSelectFocused(select)) {
     meta.pending = { options, value: currentValue };
@@ -87,44 +76,33 @@ function syncSelectOptions(select, options, currentValue, meta) {
   }
 }
 
-/**
- * @param {string} ariaLabel
- * @param {(val: string) => void} onChange
- * @param {() => void} onBlur
- * @returns {{ wrap: HTMLElement, labelEl: HTMLElement, select: HTMLSelectElement }}
- */
-function createSelectField(ariaLabel, onChange, onBlur) {
+function createSelectField(ariaLabel: string, onChange: (val: string) => void, onBlur: () => void): { wrap: HTMLElement, labelEl: HTMLElement, select: HTMLSelectElement } {
   const labelEl = h('span', { class: 'ue-field-lbl', text: ariaLabel });
-  const select = /** @type {HTMLSelectElement} */ (h('select', {
+  const select = (h('select', {
     class: 'ue-select',
     'aria-label': ariaLabel,
     onchange: () => onChange(select.value),
     onblur: onBlur,
-  }));
+  }) as HTMLSelectElement);
   return { wrap: h('label', { class: 'ue-field' }, labelEl, select), labelEl, select };
 }
 
-/**
- * @param {FilterBarState} state
- * @param {FilterBarCallbacks} cb
- * @returns {{ pop: HTMLElement, errEl: HTMLElement }}
- */
-function buildRangePopover(state, cb) {
+function buildRangePopover(state: FilterBarState, cb: FilterBarCallbacks): { pop: HTMLElement, errEl: HTMLElement } {
   const { filter, data, rangeError, rangeDraft } = state;
   const fromInit = rangeDraft.from || toParisDateTimeInput(filter.from || (data && data.filter && data.filter.from) || (data && data.since));
   const toInit = rangeDraft.to || toParisDateTimeInput(filter.to || (data && data.filter && data.filter.to) || (data && data.until));
-  const fInp = /** @type {HTMLInputElement} */ (h('input', {
+  const fInp = (h('input', {
     type: 'datetime-local',
     class: 'ue-range-inp',
     value: fromInit,
     'aria-label': tr('usage_explore.range_from'),
-  }));
-  const tInp = /** @type {HTMLInputElement} */ (h('input', {
+  }) as HTMLInputElement);
+  const tInp = (h('input', {
     type: 'datetime-local',
     class: 'ue-range-inp',
     value: toInit,
     'aria-label': tr('usage_explore.range_to'),
-  }));
+  }) as HTMLInputElement);
   fInp.addEventListener('input', () => cb.onRangeDraftChange(fInp.value, tInp.value));
   tInp.addEventListener('input', () => cb.onRangeDraftChange(fInp.value, tInp.value));
   const errEl = h('p', { class: 'ue-range-err', hidden: !rangeError, text: rangeError });
@@ -143,8 +121,7 @@ function buildRangePopover(state, cb) {
   return { pop, errEl };
 }
 
-/** @param {ExploreFilterState} filter @param {UiUsageResponse | null} data @returns {string} */
-function customRangeLabel(filter, data) {
+function customRangeLabel(filter: ExploreFilterState, data: UiUsageResponse | null): string {
   if (filter.window !== 'custom') return tr('usage_explore.win_custom');
   const fromIso = filter.from || (data && data.filter && data.filter.from) || (data && data.since) || null;
   const toIso = filter.to || (data && data.filter && data.filter.to) || (data && data.until) || null;
@@ -153,20 +130,14 @@ function customRangeLabel(filter, data) {
   return `${sinceTxt} → ${untilTxt}`;
 }
 
-/**
- * @param {() => ExploreFilterState | null} getFilter
- * @param {FilterBarCallbacks} cb
- */
-function createSelectFields(getFilter, cb) {
-  /** @type {Record<'account' | 'project' | 'tool' | 'level', SelectSyncMeta>} */
-  const selectMeta = {
+function createSelectFields(getFilter: () => ExploreFilterState | null, cb: FilterBarCallbacks) {
+  const selectMeta: Record<'account' | 'project' | 'tool' | 'level', SelectSyncMeta> = {
     account: { sig: '', pending: null },
     project: { sig: '', pending: null },
     tool: { sig: '', pending: null },
     level: { sig: '', pending: null },
   };
-  /** @param {'account' | 'project' | 'tool' | 'level'} key @param {HTMLSelectElement} select */
-  const flush = (key, select) => {
+  const flush = (key: 'account' | 'project' | 'tool' | 'level', select: HTMLSelectElement) => {
     const p = selectMeta[key].pending;
     if (p) syncSelectOptions(select, p.options, p.value, selectMeta[key]);
   };
@@ -187,23 +158,18 @@ function createSelectFields(getFilter, cb) {
   );
   const levelField = createSelectField(
     tr('usage_explore.level_label'),
-    (val) => { const cur = getFilter(); if (cur) cb.onUpdate({ ...cur, level: val ? /** @type {Apiv3CognitiveLevel} */ (val) : null }); },
+    (val) => { const cur = getFilter(); if (cur) cb.onUpdate({ ...cur, level: val ? (val as Apiv3CognitiveLevel) : null }); },
     () => flush('level', levelField.select),
   );
   return { accountField, projectField, toolField, levelField, selectMeta };
 }
 
-/**
- * @param {() => ExploreFilterState | null} getFilter
- * @param {FilterBarCallbacks} cb
- */
-function createFilterBarDom(getFilter, cb) {
+function createFilterBarDom(getFilter: () => ExploreFilterState | null, cb: FilterBarCallbacks) {
   const periodLbl = h('span', { class: 'ue-field-lbl', text: tr('usage_explore.period_label') });
   const periodGroup = h('div', { class: 'ue-chips', role: 'group', 'aria-label': tr('usage_explore.period_label') });
-  /** @type {Map<Apiv3UsageWindowName, HTMLButtonElement>} */
-  const periodBtns = new Map();
+  const periodBtns: Map<Apiv3UsageWindowName, HTMLButtonElement> = new Map();
   for (const w of EXPLORE_WINDOWS) {
-    const btn = /** @type {HTMLButtonElement} */ (h('button', {
+    const btn = (h('button', {
       type: 'button',
       class: 'ue-chip',
       'aria-pressed': 'false',
@@ -212,35 +178,34 @@ function createFilterBarDom(getFilter, cb) {
         if (cur) cb.onUpdate({ ...cur, window: w, from: null, to: null, sliceFrom: null, sliceTo: null });
       },
       text: tr(`usage_explore.win_${w}`),
-    }));
+    }) as HTMLButtonElement);
     periodBtns.set(w, btn);
     periodGroup.appendChild(btn);
   }
 
-  const rangeBtn = /** @type {HTMLButtonElement} */ (h('button', {
+  const rangeBtn = (h('button', {
     type: 'button',
     class: 'ue-chip',
     'aria-haspopup': 'dialog',
     'aria-expanded': 'false',
     onclick: cb.onToggleRange,
     text: tr('usage_explore.win_custom'),
-  }));
+  }) as HTMLButtonElement);
   const rangeWrap = h('div', { class: 'ue-range-wrap' }, rangeBtn);
 
   const originLbl = h('span', { class: 'ue-field-lbl', text: tr('usage_explore.origin_label') });
   const originGroup = h('div', { class: 'ue-chips', role: 'group', 'aria-label': tr('usage_explore.origin_label') });
-  const originAllBtn = /** @type {HTMLButtonElement} */ (h('button', {
+  const originAllBtn = (h('button', {
     type: 'button',
     class: 'ue-chip',
     'aria-pressed': 'false',
     onclick: () => { const cur = getFilter(); if (cur) cb.onUpdate({ ...cur, billingTier: null }); },
     text: tr('usage_explore.origin_all'),
-  }));
+  }) as HTMLButtonElement);
   originGroup.appendChild(originAllBtn);
-  /** @type {Map<Apiv3BillingTier, HTMLButtonElement>} */
-  const originBtns = new Map();
+  const originBtns: Map<Apiv3BillingTier, HTMLButtonElement> = new Map();
   for (const tier of EXPLORE_ORIGINS) {
-    const btn = /** @type {HTMLButtonElement} */ (h('button', {
+    const btn = (h('button', {
       type: 'button',
       class: 'ue-chip',
       'aria-pressed': 'false',
@@ -249,7 +214,7 @@ function createFilterBarDom(getFilter, cb) {
         if (cur) cb.onUpdate({ ...cur, billingTier: cur.billingTier === tier ? null : tier });
       },
       text: originLabel(tier),
-    }));
+    }) as HTMLButtonElement);
     originBtns.set(tier, btn);
     originGroup.appendChild(btn);
   }
@@ -258,17 +223,16 @@ function createFilterBarDom(getFilter, cb) {
 
   const metricLbl = h('span', { class: 'ue-field-lbl', text: tr('usage_explore.metric_label') });
   const metricGroup = h('div', { class: 'ue-chips', role: 'group', 'aria-label': tr('usage_explore.metric_label') });
-  /** @type {Map<Apiv3UsageMetric, HTMLButtonElement>} */
-  const metricBtns = new Map();
+  const metricBtns: Map<Apiv3UsageMetric, HTMLButtonElement> = new Map();
   for (const m of EXPLORE_METRICS) {
-    const btn = /** @type {HTMLButtonElement} */ (h('button', {
+    const btn = (h('button', {
       type: 'button',
       class: 'ue-chip',
       title: tr(MEASURE_META[m].tipKey),
       'aria-pressed': 'false',
       onclick: () => { const cur = getFilter(); if (cur) cb.onUpdate({ ...cur, metric: m }); },
       text: tr(MEASURE_META[m].labelKey),
-    }));
+    }) as HTMLButtonElement);
     metricBtns.set(m, btn);
     metricGroup.appendChild(btn);
   }
@@ -288,15 +252,13 @@ function createFilterBarDom(getFilter, cb) {
     originLbl, originGroup, originAllBtn, originBtns,
     accountField, projectField, toolField, levelField, selectMeta,
     metricLbl, metricGroup, metricBtns, activeWrap,
-    /** @type {{ pop: HTMLElement, errEl: HTMLElement } | null} */
-    popView: null,
+    popView: null as ReturnType<typeof buildRangePopover> | null,
   };
 }
 
-/** @typedef {ReturnType<typeof createFilterBarDom>} FilterBarDom */
+export type FilterBarDom = ReturnType<typeof createFilterBarDom>;
 
-/** @param {FilterBarDom} dom @param {FilterBarState} state @param {FilterBarCallbacks} cb */
-function syncFilterBarDom(dom, state, cb) {
+function syncFilterBarDom(dom: FilterBarDom, state: FilterBarState, cb: FilterBarCallbacks) {
   const { filter, data, optionsCache } = state;
   for (const [w, btn] of dom.periodBtns) {
     const on = filter.window === w;
@@ -382,8 +344,7 @@ function syncFilterBarDom(dom, state, cb) {
   }
 }
 
-/** @param {FilterBarDom} dom @param {FilterBarState} state @param {FilterBarCallbacks} cb */
-function refreshFilterBarLabels(dom, state, cb) {
+function refreshFilterBarLabels(dom: FilterBarDom, state: FilterBarState, cb: FilterBarCallbacks) {
   dom.section.setAttribute('aria-label', tr('usage_explore.filters_aria'));
   dom.periodLbl.textContent = tr('usage_explore.period_label');
   dom.periodGroup.setAttribute('aria-label', tr('usage_explore.period_label'));
@@ -413,24 +374,17 @@ function refreshFilterBarLabels(dom, state, cb) {
   syncFilterBarDom(dom, state, cb);
 }
 
-/**
- * Updates controls in place rather than rebuilding DOM so open dropdowns survive refreshes.
- * @param {HTMLElement} hostEl
- * @param {FilterBarCallbacks} cb
- */
-export function mountFilterBar(hostEl, cb) {
-  /** @type {ExploreFilterState | null} */
-  let currentFilter = null;
+/** Updates controls in place rather than rebuilding DOM so open dropdowns survive refreshes. */
+export function mountFilterBar(hostEl: HTMLElement, cb: FilterBarCallbacks) {
+  let currentFilter: ExploreFilterState | null = null;
   const dom = createFilterBarDom(() => currentFilter, cb);
   appendAll(clear(hostEl), [dom.section]);
   return {
-    /** @param {FilterBarState} state */
-    update(state) {
+    update(state: FilterBarState) {
       currentFilter = state.filter;
       syncFilterBarDom(dom, state, cb);
     },
-    /** @param {FilterBarState} state */
-    updateLabels(state) {
+    updateLabels(state: FilterBarState) {
       currentFilter = state.filter;
       refreshFilterBarLabels(dom, state, cb);
     },

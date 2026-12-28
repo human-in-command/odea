@@ -15,7 +15,7 @@ import { shouldReloadMountedThread } from './thread-mount-pure.js';
 import { missedTick } from '../core/core-pure.js';
 import { unreadSentence } from '../core/unread-pure.js';
 import { t as tr } from '../i18n/i18n.js';
-import { listClock } from '../wakeups/wakeups-display.js';
+import { listClock } from '../wakeups/wakeups-display.ts';
 import { threadHasWorking, threadHasBackgroundJob, threadBackgroundJobState, setKnownThreads } from '../activity/activity.ts';
 import { backgroundJobLabel, threadBackgroundJobInfo } from '../activity/activity-threads-pure.ts';
 import { currentSpaces } from '../core/context-filter.js';

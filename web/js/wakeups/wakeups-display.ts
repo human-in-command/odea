@@ -1,14 +1,13 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { h } from '../core/core.js';
-import { dateTime, dateOrTime, shareBanner, wakeupTip } from './wakeups-display-pure.js';
+import { dateTime, dateOrTime, shareBanner, wakeupTip } from './wakeups-display-pure.ts';
 
 // Same SVG strokes as the Wake-ups card clock (thread.js) so icons stay consistent.
 const CLOCK_STROKES = ['M12 6a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z',
   'M12 9.5V13l2.5 2M5 4 2.5 6.5M19 4l2.5 2.5'];
 
-/** @returns {SVGElement} */
-export function clockIcon() {
+export function clockIcon(): SVGElement {
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', '14'], ['height', '14'],
@@ -22,13 +21,7 @@ export function clockIcon() {
   return svg;
 }
 
-/**
- * @param {import('./wakeups-display-pure.js').WakeupRow[]|null|undefined} wakeups
- * @param {EventListener} onDetail
- * @param {Date|null} [now]
- * @returns {HTMLElement|null}
- */
-export function wakeupsBanner(wakeups, onDetail, now) {
+export function wakeupsBanner(wakeups: import('./wakeups-display-pure.ts').WakeupRow[]|null|undefined, onDetail: EventListener, now?: Date|null): HTMLElement|null {
   const p = shareBanner(wakeups);
   if (!p) return null;
   const whenAt = dateTime(p.proche.next_at, now);
@@ -52,14 +45,8 @@ export function wakeupsBanner(wakeups, onDetail, now) {
   return b;
 }
 
-/**
- * Hidden above mobile via CSS where `wakeupsBanner` is shown.
- * @param {import('./wakeups-display-pure.js').WakeupRow[]|null|undefined} wakeups
- * @param {EventListener} onDetail
- * @param {Date|null} [now]
- * @returns {HTMLElement|null}
- */
-export function threadPill(wakeups, onDetail, now) {
+/** Hidden above mobile via CSS where `wakeupsBanner` is shown. */
+export function threadPill(wakeups: import('./wakeups-display-pure.ts').WakeupRow[]|null|undefined, onDetail: EventListener, now?: Date|null): HTMLElement|null {
   const p = shareBanner(wakeups);
   if (!p) return null;
   const whenAt = dateOrTime(p.proche.next_at, now);
@@ -69,8 +56,7 @@ export function threadPill(wakeups, onDetail, now) {
     h('span', { class: 'th-wakeup-p' }, clockIcon(), whenAt ? h('span', { text: whenAt }) : null));
 }
 
-/** @param {import('./wakeups-display-pure.js').WakeupTipRow|null|undefined} pr @param {Date|null} [now] @returns {HTMLElement|null} */
-export function listClock(pr, now) {
+export function listClock(pr: import('./wakeups-display-pure.ts').WakeupTipRow|null|undefined, now?: Date|null): HTMLElement|null {
   const at = pr && (pr.at || pr.a);
   if (!at) return null;
   const d = dateOrTime(at, now);
@@ -81,16 +67,14 @@ export function listClock(pr, now) {
   clockIcon(), d);
 }
 
-/** @param {import('./wakeups-display-pure.js').WakeupTipRow|null|undefined} pr @param {Date|null} [now] @returns {HTMLElement|null} */
-export function networkWakeupPictogram(pr, now) {
+export function networkWakeupPictogram(pr: import('./wakeups-display-pure.ts').WakeupTipRow|null|undefined, now?: Date|null): HTMLElement|null {
   const title = wakeupTip(pr, now);
   if (!title) return null;
   return h('span', { class: 'ov-wakeup', title: title, role: 'img', 'aria-label': title },
     clockIcon());
 }
 
-/** @param {import('./wakeups-display-pure.js').WakeupTipRow|null|undefined} pr @param {Date|null} [now] @returns {HTMLElement|null} */
-export function forYouPill(pr, now) {
+export function forYouPill(pr: import('./wakeups-display-pure.ts').WakeupTipRow|null|undefined, now?: Date|null): HTMLElement|null {
   if (!pr || !pr.at) return null;
   const d = dateTime(pr.at, now);
   if (!d) return null;

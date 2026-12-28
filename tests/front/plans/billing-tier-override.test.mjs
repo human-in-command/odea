@@ -349,7 +349,7 @@ test('Subscriptions drawer renders billing-tier choice for remote accounts only 
     dom.body.appendChild(viewEl);
     dom.body.appendChild(ribbonEl);
 
-    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.js');
+    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.ts');
     setAppLanguage('en');
     await loadSubscriptions();
 

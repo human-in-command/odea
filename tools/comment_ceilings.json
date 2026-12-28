@@ -167,10 +167,10 @@
   "web/js/readers": 21,
   "web/js/sessions": 105,
   "web/js/shell": 12,
-  "web/js/subscriptions": 13,
+  "web/js/subscriptions": 12,
   "web/js/threads": 45,
-  "web/js/usage": 31,
+  "web/js/usage": 24,
   "web/js/viewer": 22,
-  "web/js/wakeups": 17,
+  "web/js/wakeups": 16,
   "web/pwa": 17
 }

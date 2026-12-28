@@ -11,7 +11,7 @@ import {
   bareUnmeasuredEntry,
   ribbonGroupSummary,
 } from '../../../web/js/plans/plan-metering-ribbon-pure.js';
-import { noMeterRestLine } from '../../../web/js/subscriptions/subscriptions-view-pure.js';
+import { noMeterRestLine } from '../../../web/js/subscriptions/subscriptions-view-pure.ts';
 import { DICT, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.js';
 
 function installFakeDom(fetchHandler) {
@@ -416,7 +416,7 @@ test('ribbon and Subscriptions screen render sober refused entry and N of M avai
     dom.body.appendChild(subsEl);
 
     const { refreshPlans } = await import('../../../web/js/plans/plans.js');
-    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.js');
+    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.ts');
     setAppLanguage('en');
 
     await refreshPlans();

@@ -14,7 +14,7 @@ import {
   providerBillingTier,
   retryCountdown,
 } from './plan-metering-ribbon-pure.js';
-import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
+import { accountIconKey } from '../subscriptions/subscriptions-view-pure.ts';
 
 /**
  * @typedef {object} RawCandidate

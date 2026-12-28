@@ -14,7 +14,7 @@ import { compareKeys, threadSignature, readableExcerpt, forYouThreadWorking,
   forYouThreadBackgroundJob, forYouThreadTakesPart } from './for-you-pure.js';
 import { threadHasWorking, threadWorkingState, threadHasBackgroundJob, threadBackgroundJobState } from '../activity/activity.ts';
 import { workingDiamondLabel, backgroundJobLabel } from '../activity/activity-threads-pure.ts';
-import { forYouPill } from '../wakeups/wakeups-display.js';
+import { forYouPill } from '../wakeups/wakeups-display.ts';
 import { t } from '../i18n/i18n.js';
 import { ptState, forYouCorner, excerptAge, excerptAuthor } from './for-you-shared.js';
 import { ptPost } from './for-you-post.js';

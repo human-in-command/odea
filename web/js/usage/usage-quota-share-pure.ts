@@ -1,57 +1,33 @@
-// @ts-check
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaEstimate} Apiv3UsagePaidQuotaEstimate */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3QuotaEstimateState} Apiv3QuotaEstimateState */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaWindow} Apiv3UsagePaidQuotaWindow */
+export type Apiv3BillingTier = import('../../../tests/front/types/api.generated.js').Apiv3BillingTier;
+export type Apiv3UsagePaidQuotaEstimate = import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaEstimate;
+export type Apiv3QuotaEstimateState = import('../../../tests/front/types/api.generated.js').Apiv3QuotaEstimateState;
+export type Apiv3UsagePaidQuotaWindow = import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaWindow;
 
 import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.js';
 import { formatInteger, formatPercent, formatShortDayDateTime, formatTokensShort } from '../core/formats-pure.js';
 
-/** @param {string|null|undefined} [lang] @returns {'fr'|'en'} */
-function langOf(lang) {
+function langOf(lang?: string|null|undefined): 'fr'|'en' {
   return normalizeLanguage(lang || currentAppLanguage()) || 'en';
 }
 
-/**
- * @param {string} key
- * @param {Record<string, string|number>} vars
- * @param {'fr'|'en'} lang
- * @returns {string}
- */
-function msg(key, vars, lang) {
+function msg(key: string, vars: Record<string, string|number>, lang: 'fr'|'en'): string {
   return translate(lang, key, vars);
 }
 
-/**
- * @param {number} n
- * @param {'fr'|'en'} lang
- * @returns {string}
- */
-function formatOneDecimal(n, lang) {
+function formatOneDecimal(n: number, lang: 'fr'|'en'): string {
   const fixed = n.toFixed(1);
   return lang === 'fr' ? fixed.replace('.', ',') : fixed;
 }
 
-/**
- * @param {number|null|undefined} deltaPct
- * @param {'fr'|'en'} lang
- * @returns {string}
- */
-export function formatGaugeDelta(deltaPct, lang) {
+export function formatGaugeDelta(deltaPct: number|null|undefined, lang: 'fr'|'en'): string {
   const l = lang;
   if (deltaPct == null || !Number.isFinite(deltaPct)) return '';
   const n = formatOneDecimal(deltaPct, l);
   return msg('usage.quota_gauge_delta', { n }, l);
 }
 
-/**
- * @param {Pick<Apiv3UsagePaidQuotaEstimate, 'status'|'measure_count'|'estimated_share_pct'|'error_margin_pct'>|null|undefined} est
- * @param {string|null|undefined} [lang]
- * @param {{ billingTier?: Apiv3BillingTier }} [opts]
- * @returns {string}
- */
-export function formatQuotaShareText(est, lang = undefined, opts = undefined) {
+export function formatQuotaShareText(est: Pick<Apiv3UsagePaidQuotaEstimate, 'status'|'measure_count'|'estimated_share_pct'|'error_margin_pct'>|null|undefined, lang: string|null|undefined = undefined, opts: { billingTier?: Apiv3BillingTier } | undefined = undefined): string {
   const l = langOf(lang);
   if (opts?.billingTier === 'free' || opts?.billingTier === 'local') {
     return msg('usage.quota_share_outside', {}, l);
@@ -79,17 +55,12 @@ export function formatQuotaShareText(est, lang = undefined, opts = undefined) {
   }, l);
 }
 
-/**
- * @param {Apiv3UsagePaidQuotaEstimate|null|undefined} est
- * @param {{ billingTier?: Apiv3BillingTier, exhausted?: boolean, idle?: boolean }|null|undefined} [acct]
- * @param {string|null|undefined} [lang]
- */
-export function classifyQuotaCardState(est, acct = undefined, lang = undefined) {
+export function classifyQuotaCardState(est: Apiv3UsagePaidQuotaEstimate|null|undefined, acct: { billingTier?: Apiv3BillingTier, exhausted?: boolean, idle?: boolean }|null|undefined = undefined, lang: string|null|undefined = undefined) {
   const l = langOf(lang);
   const tier = acct?.billingTier;
   if (tier === 'free' || tier === 'local') {
     return {
-      state: /** @type {const} */ ('outside_quota'),
+      state: ('outside_quota' as const),
       shareText: formatQuotaShareText(null, l, { billingTier: tier }),
       marginExceedsShare: false,
       exhausted: false,
@@ -107,9 +78,9 @@ export function classifyQuotaCardState(est, acct = undefined, lang = undefined) 
   const hasMargin = Boolean(est && est.error_margin_pct != null && Number.isFinite(est.error_margin_pct));
   const marginExceedsShare = Boolean(
     est && est.status === 'measured' && count >= 3 && hasShare && hasMargin
-    && /** @type {number} */ (est.error_margin_pct) > /** @type {number} */ (est.estimated_share_pct)
+    && (est.error_margin_pct as number) > (est.estimated_share_pct as number)
   );
-  let state = /** @type {'measured'|'no_margin'|'no_reading'|'exhausted'|'idle'|'unknown'} */ ('unknown');
+  let state = ('unknown' as 'measured'|'no_margin'|'no_reading'|'exhausted'|'idle'|'unknown');
   if (exhausted) {
     state = 'exhausted';
   } else if (idle) {
@@ -131,18 +102,11 @@ export function classifyQuotaCardState(est, acct = undefined, lang = undefined) 
   };
 }
 
-/**
- * Strict ground truth: null when unmeasured so no number is guessed.
- * @param {Apiv3UsagePaidQuotaEstimate|null|undefined} est
- * @param {Apiv3UsagePaidQuotaWindow|null|undefined} [win]
- * @param {string|null|undefined} [lang]
- * @returns {{ lines: { key: string, label: string, value: string }[] } | null}
- */
-export function buildQuotaDetailModel(est, win = undefined, lang = undefined) {
+/** Strict ground truth: null when unmeasured so no number is guessed. */
+export function buildQuotaDetailModel(est: Apiv3UsagePaidQuotaEstimate|null|undefined, win: Apiv3UsagePaidQuotaWindow|null|undefined = undefined, lang: string|null|undefined = undefined): { lines: { key: string, label: string, value: string }[] } | null {
   const l = langOf(lang);
   if (!est) return null;
-  /** @type {{ key: string, label: string, value: string }[]} */
-  const lines = [];
+  const lines: { key: string, label: string, value: string }[] = [];
   lines.push({
     key: 'state',
     label: msg('usage.quota_detail_state', {}, l),
@@ -194,14 +158,7 @@ export function buildQuotaDetailModel(est, win = undefined, lang = undefined) {
   return { lines };
 }
 
-/**
- * @param {number|null|undefined} sharePct
- * @param {number|null|undefined} marginPct
- * @param {string|null|undefined} billingTier
- * @param {string|null|undefined} [lang]
- * @returns {string}
- */
-export function formatSessionQuotaShare(sharePct, marginPct, billingTier, lang = undefined) {
+export function formatSessionQuotaShare(sharePct: number|null|undefined, marginPct: number|null|undefined, billingTier: string|null|undefined, lang: string|null|undefined = undefined): string {
   const l = langOf(lang);
   if (billingTier === 'free') return msg('usage.quota_share_free', {}, l);
   if (billingTier === 'local') return msg('usage.quota_share_local', {}, l);
@@ -213,15 +170,8 @@ export function formatSessionQuotaShare(sharePct, marginPct, billingTier, lang =
   return msg('usage.quota_share_session_no_margin', { share }, l);
 }
 
-/**
- * Strict ground truth: null when unmeasured so no number is guessed.
- * @param {number|null|undefined} sharePct
- * @param {number|null|undefined} marginPct
- * @param {string|null|undefined} billingTier
- * @param {string|null|undefined} [lang]
- * @returns {{ shareText: string, marginExceedsShare: boolean, note: string } | null}
- */
-export function buildSessionQuotaModel(sharePct, marginPct, billingTier, lang = undefined) {
+/** Strict ground truth: null when unmeasured so no number is guessed. */
+export function buildSessionQuotaModel(sharePct: number|null|undefined, marginPct: number|null|undefined, billingTier: string|null|undefined, lang: string|null|undefined = undefined): { shareText: string, marginExceedsShare: boolean, note: string } | null {
   const l = langOf(lang);
   if (billingTier === 'free' || billingTier === 'local') return null;
   if (sharePct == null || !Number.isFinite(sharePct)) return null;

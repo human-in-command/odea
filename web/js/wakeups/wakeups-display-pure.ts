@@ -1,40 +1,34 @@
-// @ts-check
 
-/**
- * @typedef {object} WakeupRow
- * @property {number} [number]
- * @property {string|null} [next_at]
- * @property {string} [body]
- */
+export type WakeupRow = {
+  number?: number;
+  next_at?: string|null;
+  body?: string;
+};
 
-/**
- * Legacy `{a, texte}` fields kept alongside `{at, body}` for backward compatibility.
- * @typedef {object} WakeupTipRow
- * @property {string|null} [a]
- * @property {string|null} [at]
- * @property {string|null} [body]
- * @property {string|null} [texte]
- * @property {boolean|null} [recurring]
- */
+/** Legacy `{a, texte}` fields kept alongside `{at, body}` for backward compatibility. */
+export type WakeupTipRow = {
+  a?: string|null;
+  at?: string|null;
+  body?: string|null;
+  texte?: string|null;
+  recurring?: boolean|null;
+};
 
-/**
- * @typedef {object} ShareBanner
- * @property {WakeupRow} proche
- * @property {number} others
- */
+export type ShareBanner = {
+  proche: WakeupRow;
+  others: number;
+};
 
-import { parisOf } from './wakeups-pure.js';
+import { parisOf } from './wakeups-pure.ts';
 import { tp } from '../i18n/i18n-pure.js';
 
 // Infinity sorts missing/unreadable dates after all valid deadlines.
-/** @param {string|null|undefined} iso @returns {number} */
-const momentOf = (iso) => {
+const momentOf = (iso: string|null|undefined): number => {
   const n = typeof iso === 'string' ? Date.parse(iso) : NaN;
   return Number.isNaN(n) ? Infinity : n;
 };
 
-/** @param {WakeupRow[]|null|undefined} wakeups @returns {WakeupRow|null} */
-export function theNearest(wakeups) {
+export function theNearest(wakeups: WakeupRow[]|null|undefined): WakeupRow|null {
   let closest = null;
   let tot = Infinity;
   for (const r of wakeups || []) {
@@ -45,15 +39,13 @@ export function theNearest(wakeups) {
   return closest;
 }
 
-/** @param {WakeupRow[]|null|undefined} wakeups @returns {ShareBanner|null} */
-export function shareBanner(wakeups) {
+export function shareBanner(wakeups: WakeupRow[]|null|undefined): ShareBanner|null {
   const activeOnes = (wakeups || []).filter((r) => r && r.next_at);
   const closest = theNearest(activeOnes);
   return closest ? { proche: closest, others: activeOnes.length - 1 } : null;
 }
 
-/** @param {string|null|undefined} nextTime @param {Date|null|undefined} [now] @returns {string} */
-export function dateOrTime(nextTime, now) {
+export function dateOrTime(nextTime: string|null|undefined, now?: Date|null|undefined): string {
   const t = momentOf(nextTime);
   if (t === Infinity) return '';
   const d = parisOf(new Date(t));
@@ -63,8 +55,7 @@ export function dateOrTime(nextTime, now) {
   return d.date.slice(0, 4) === todayKey.slice(0, 4) ? jm : `${jm}/${d.date.slice(0, 4)}`;
 }
 
-/** @param {string|null|undefined} nextTime @param {Date|null|undefined} [now] @returns {string} */
-export function dateTime(nextTime, now) {
+export function dateTime(nextTime: string|null|undefined, now?: Date|null|undefined): string {
   const t = momentOf(nextTime);
   if (t === Infinity) return '';
   const d = parisOf(new Date(t));
@@ -74,8 +65,7 @@ export function dateTime(nextTime, now) {
   return `${day} ${d.time}`;
 }
 
-/** @param {WakeupRow[]|null|undefined} wakeups @returns {WakeupRow[]} */
-export function sortActiveWakeups(wakeups) {
+export function sortActiveWakeups(wakeups: WakeupRow[]|null|undefined): WakeupRow[] {
   return (wakeups || []).slice().sort((a, b) => {
     const ta = momentOf(a && a.next_at);
     const tb = momentOf(b && b.next_at);
@@ -84,8 +74,7 @@ export function sortActiveWakeups(wakeups) {
   });
 }
 
-/** @param {string|null|undefined} body @param {number} [max] @returns {string} */
-export function shortBody(body, max = 60) {
+export function shortBody(body: string|null|undefined, max: number = 60): string {
   const s = String(body || '').replace(/\s+/g, ' ').trim();
   if (s.length <= max) return s;
   const cut = s.slice(0, max - 1);
@@ -93,8 +82,7 @@ export function shortBody(body, max = 60) {
   return (sp >= max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s.,;:!?—-]+$/, '') + '…';
 }
 
-/** @param {WakeupTipRow|null|undefined} pr @param {Date|null|undefined} [now] @param {number} [max] @returns {string} */
-export function wakeupTip(pr, now, max = 48) {
+export function wakeupTip(pr: WakeupTipRow|null|undefined, now?: Date|null|undefined, max: number = 48): string {
   const at = pr && (pr.at || pr.a);
   if (!at) return '';
   const d = dateOrTime(at, now);

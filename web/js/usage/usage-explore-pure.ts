@@ -1,104 +1,89 @@
-// @ts-check
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel} Apiv3CognitiveLevel */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompare} Apiv3UsageCompare */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageGroupBy} Apiv3UsageGroupBy */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMeasureTotals} Apiv3UsageMeasureTotals */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
-/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
-/** @typedef {NonNullable<Reply<'GET /api/v3/ui/usage'>['sessions']>[number]} UiUsageSessionItem */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageWindowName} Apiv3UsageWindowName */
+export type Apiv3BillingTier = import('../../../tests/front/types/api.generated.js').Apiv3BillingTier;
+export type Apiv3CognitiveLevel = import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel;
+export type Apiv3UsageCompare = import('../../../tests/front/types/api.generated.js').Apiv3UsageCompare;
+export type Apiv3UsageCompareRow = import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow;
+export type Apiv3UsageGroupBy = import('../../../tests/front/types/api.generated.js').Apiv3UsageGroupBy;
+export type Apiv3UsageMeasureTotals = import('../../../tests/front/types/api.generated.js').Apiv3UsageMeasureTotals;
+export type Apiv3UsageMetric = import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric;
+export type Reply<R extends keyof import('../../../tests/front/types/api.generated.js').Routes> = import('../../../tests/front/types/api.generated.js').Reply<R>;
+export type UiUsageSessionItem = NonNullable<Reply<'GET /api/v3/ui/usage'>['sessions']>[number];
+export type Apiv3UsageWindowName = import('../../../tests/front/types/api.generated.js').Apiv3UsageWindowName;
 
-/**
- * @typedef {object} ExploreFilterState
- * @property {Apiv3UsageWindowName} window
- * @property {string | null} from
- * @property {string | null} to
- * @property {string | null} sliceFrom
- * @property {string | null} sliceTo
- * @property {Apiv3BillingTier | null} billingTier
- * @property {number | null} toolAccountId
- * @property {string | null} project
- * @property {string | null} tool
- * @property {Apiv3CognitiveLevel | null} level
- * @property {Apiv3UsageMetric} metric
- * @property {Apiv3UsageGroupBy} groupBy
- */
+export type ExploreFilterState = {
+  window: Apiv3UsageWindowName;
+  from: string | null;
+  to: string | null;
+  sliceFrom: string | null;
+  sliceTo: string | null;
+  billingTier: Apiv3BillingTier | null;
+  toolAccountId: number | null;
+  project: string | null;
+  tool: string | null;
+  level: Apiv3CognitiveLevel | null;
+  metric: Apiv3UsageMetric;
+  groupBy: Apiv3UsageGroupBy;
+};
 
-/**
- * @typedef {object} UsageSessionMinuteEvent
- * @property {string} event_kind
- * @property {number | null} [handoff_id]
- * @property {number | null} [target_session_id]
- * @property {number | null} [context_used]
- */
+export type UsageSessionMinuteEvent = {
+  event_kind: string;
+  handoff_id?: number | null;
+  target_session_id?: number | null;
+  context_used?: number | null;
+};
 
-/**
- * @typedef {object} UsageSessionMinuteItem
- * @property {string} minute
- * @property {number} working_seconds
- * @property {string | null} [reasoning]
- * @property {Apiv3UsageMeasureTotals} measures
- * @property {number | null} [hit_rate_pct]
- * @property {number | null} [pause_seconds]
- * @property {UsageSessionMinuteEvent[] | null} [events]
- */
+export type UsageSessionMinuteItem = {
+  minute: string;
+  working_seconds: number;
+  reasoning?: string | null;
+  measures: Apiv3UsageMeasureTotals;
+  hit_rate_pct?: number | null;
+  pause_seconds?: number | null;
+  events?: UsageSessionMinuteEvent[] | null;
+};
 
-/**
- * @param {UsageSessionMinutesPayload | null | undefined} payload
- * @returns {boolean}
- */
-export function hasSessionDetail(payload) {
+export function hasSessionDetail(payload: UsageSessionMinutesPayload | null | undefined): boolean {
   return Boolean(payload && (payload.minutes?.length || payload.lineage?.length || payload.unread?.length));
 }
 
-/**
- * @typedef {object} UsageSessionMinutesPayload
- * @property {string[]} [unread]
- * @property {number} session_id
- * @property {string | null} [code]
- * @property {string | null} [role]
- * @property {number | null} [thread_id]
- * @property {string | null} [thread_subject]
- * @property {string} tool
- * @property {string | null} [model]
- * @property {Apiv3BillingTier | null} [billing_tier]
- * @property {string | null} [account_label]
- * @property {string} from
- * @property {string} to
- * @property {Apiv3UsageMeasureTotals} totals
- * @property {import('../../../tests/front/types/api.generated.js').Apiv3UsageLineageStep[] | null} [lineage]
- * @property {UsageSessionMinuteItem[] | null} [minutes]
- */
+export type UsageSessionMinutesPayload = {
+  unread?: string[];
+  session_id: number;
+  code?: string | null;
+  role?: string | null;
+  thread_id?: number | null;
+  thread_subject?: string | null;
+  tool: string;
+  model?: string | null;
+  billing_tier?: Apiv3BillingTier | null;
+  account_label?: string | null;
+  from: string;
+  to: string;
+  totals: Apiv3UsageMeasureTotals;
+  lineage?: import('../../../tests/front/types/api.generated.js').Apiv3UsageLineageStep[] | null;
+  minutes?: UsageSessionMinuteItem[] | null;
+};
 
 import { currentAppLanguage, translate, tp } from '../i18n/i18n-pure.js';
 import { formatHourMinute, formatInteger, formatShortDayTime, formatUsage, parisParts } from '../core/formats-pure.js';
 import { sessionLevelInfo } from '../participants/model-pure.js';
 import { toolDisplayName } from '../core/tools.js';
 
-/** @type {readonly Apiv3UsageWindowName[]} */
-export const EXPLORE_WINDOWS = Object.freeze(['15m', '1h', '5h', '24h', '7d', '30d', '90d', 'all']);
+export const EXPLORE_WINDOWS: readonly Apiv3UsageWindowName[] = Object.freeze(['15m', '1h', '5h', '24h', '7d', '30d', '90d', 'all']);
 
-/** @type {readonly Apiv3UsageMetric[]} */
-export const EXPLORE_METRICS = Object.freeze(['calls', 'input', 'cache_write', 'cache_read', 'output']);
+export const EXPLORE_METRICS: readonly Apiv3UsageMetric[] = Object.freeze(['calls', 'input', 'cache_write', 'cache_read', 'output']);
 
-/** @type {readonly Apiv3BillingTier[]} */
-export const EXPLORE_ORIGINS = Object.freeze(['paid', 'free', 'local']);
+export const EXPLORE_ORIGINS: readonly Apiv3BillingTier[] = Object.freeze(['paid', 'free', 'local']);
 
-/** @type {readonly Apiv3UsageGroupBy[]} */
-export const EXPLORE_GROUP_BYS = Object.freeze([
+export const EXPLORE_GROUP_BYS: readonly Apiv3UsageGroupBy[] = Object.freeze([
   'level', 'billing_tier', 'tool', 'account', 'model', 'project', 'thread', 'session',
 ]);
 
-/** @type {readonly Apiv3CognitiveLevel[]} */
-export const EXPLORE_LEVELS = Object.freeze(['basic', 'standard', 'advanced', 'expert', 'max']);
+export const EXPLORE_LEVELS: readonly Apiv3CognitiveLevel[] = Object.freeze(['basic', 'standard', 'advanced', 'expert', 'max']);
 
 const LEVEL_RANK_BY_KEY = { basic: 10, standard: 20, advanced: 30, expert: 40, max: 50 };
 
-/** @type {Record<Apiv3UsageMetric, { labelKey: string, tipKey: string }>} */
-export const MEASURE_META = {
+export const MEASURE_META: Record<Apiv3UsageMetric, { labelKey: string, tipKey: string }> = {
   calls: { labelKey: 'usage_explore.metric_calls', tipKey: 'usage_explore.metric_calls_tip' },
   input: { labelKey: 'usage_explore.metric_input', tipKey: 'usage_explore.metric_input_tip' },
   cache_write: { labelKey: 'usage_explore.metric_cache_write', tipKey: 'usage_explore.metric_cache_write_tip' },
@@ -106,8 +91,7 @@ export const MEASURE_META = {
   output: { labelKey: 'usage_explore.metric_output', tipKey: 'usage_explore.metric_output_tip' },
 };
 
-/** @returns {ExploreFilterState} */
-export function defaultExploreFilter() {
+export function defaultExploreFilter(): ExploreFilterState {
   return {
     window: '24h',
     from: null,
@@ -124,32 +108,27 @@ export function defaultExploreFilter() {
   };
 }
 
-/** @param {string | null} raw @returns {string | null} */
-function cleanIsoParam(raw) {
+function cleanIsoParam(raw: string | null): string | null {
   const s = (raw || '').trim();
   if (!s) return null;
   const ms = Date.parse(s);
   return Number.isFinite(ms) ? s : null;
 }
 
-/** @template {string} T @param {string | null} raw @param {readonly T[]} allowed @param {T} fallback @returns {T} */
-function oneOf(raw, allowed, fallback) {
+function oneOf<T extends string>(raw: string | null, allowed: readonly T[], fallback: T): T {
   const s = (raw || '').trim().toLowerCase();
   const hit = allowed.find((v) => v === s);
   return hit || fallback;
 }
 
-/** @template {string} T @param {string | null} raw @param {readonly T[]} allowed @returns {T | null} */
-function nullableOneOf(raw, allowed) {
+function nullableOneOf<T extends string>(raw: string | null, allowed: readonly T[]): T | null {
   const s = (raw || '').trim().toLowerCase();
   if (!s || s === 'all') return null;
   return allowed.find((v) => v === s) || null;
 }
 
-/** @param {string} search @returns {Map<string, string>} */
-function parseQueryMap(search) {
-  /** @type {Map<string, string>} */
-  const map = new Map();
+function parseQueryMap(search: string): Map<string, string> {
+  const map: Map<string, string> = new Map();
   const raw = (search && search.startsWith('?') ? search.slice(1) : (search || '')).trim();
   if (!raw) return map;
   for (const part of raw.split('&')) {
@@ -162,8 +141,7 @@ function parseQueryMap(search) {
   return map;
 }
 
-/** @param {string} search @returns {ExploreFilterState} */
-export function parseExploreUrlSearch(search) {
+export function parseExploreUrlSearch(search: string): ExploreFilterState {
   const base = defaultExploreFilter();
   const q = parseQueryMap(search);
 
@@ -199,8 +177,7 @@ export function parseExploreUrlSearch(search) {
   return base;
 }
 
-/** @param {ExploreFilterState} filter @param {boolean} [includeAll] @returns {URLSearchParams} */
-function serializeExploreParams(filter, includeAll = false) {
+function serializeExploreParams(filter: ExploreFilterState, includeAll: boolean = false): URLSearchParams {
   const p = new URLSearchParams();
   if (filter.window === 'custom' && filter.from && filter.to) {
     p.set('from', filter.from);
@@ -222,8 +199,7 @@ function serializeExploreParams(filter, includeAll = false) {
   return p;
 }
 
-/** @param {ExploreFilterState} filter @param {{ includeSubscriptions?: boolean }} [options] @returns {string} */
-export function buildExploreApiUrl(filter, options) {
+export function buildExploreApiUrl(filter: ExploreFilterState, options?: { includeSubscriptions?: boolean }): string {
   const p = serializeExploreParams(filter, true);
   if (options && options.includeSubscriptions === false) {
     p.set('include_subscriptions', 'false');
@@ -235,13 +211,8 @@ export function buildExploreApiUrl(filter, options) {
 // Matches server usageMinutesMaxSpan (6 h).
 const USAGE_MINUTES_MAX_SPAN_MS = 6 * 60 * 60 * 1000;
 
-/**
- * Leave from/to unset for server default when no slice or custom range; clamp to 6 h max.
- * @param {number} sessionId
- * @param {ExploreFilterState} filter
- * @returns {string}
- */
-export function buildExploreMinutesUrl(sessionId, filter) {
+/** Leave from/to unset for server default when no slice or custom range; clamp to 6 h max. */
+export function buildExploreMinutesUrl(sessionId: number, filter: ExploreFilterState): string {
   const hasSlice = Boolean(filter.sliceFrom && filter.sliceTo);
   const rawFrom = cleanIsoParam(hasSlice ? filter.sliceFrom : filter.from);
   const rawTo = cleanIsoParam(hasSlice ? filter.sliceTo : filter.to);
@@ -265,19 +236,16 @@ export function buildExploreMinutesUrl(sessionId, filter) {
   return `/api/v3/usage/sessions/${sessionId}/minutes${qs ? `?${qs}` : ''}`;
 }
 
-/** @param {string} pathname @param {ExploreFilterState} filter @param {string} [hash] @returns {string} */
-export function buildExploreUrlPath(pathname, filter, hash = '') {
+export function buildExploreUrlPath(pathname: string, filter: ExploreFilterState, hash: string = ''): string {
   const qs = serializeExploreParams(filter, false).toString();
   return `${pathname || '/usage'}${qs ? `?${qs}` : ''}${hash || ''}`;
 }
 
-/** @param {ExploreFilterState} filter @returns {ExploreFilterState} */
-export function clearExploreSlice(filter) {
+export function clearExploreSlice(filter: ExploreFilterState): ExploreFilterState {
   return { ...filter, sliceFrom: null, sliceTo: null };
 }
 
-/** @param {ExploreFilterState} filter @returns {boolean} */
-export function hasActiveExploreFilters(filter) {
+export function hasActiveExploreFilters(filter: ExploreFilterState): boolean {
   return Boolean(
     filter.window !== '24h' ||
     filter.sliceFrom ||
@@ -289,12 +257,7 @@ export function hasActiveExploreFilters(filter) {
   );
 }
 
-/**
- * @param {Apiv3UsageMeasureTotals | null | undefined} measures
- * @param {Apiv3UsageMetric | 'total_input'} metric
- * @returns {{ value: number | null, partial: boolean }}
- */
-export function measureFieldValue(measures, metric) {
+export function measureFieldValue(measures: Apiv3UsageMeasureTotals | null | undefined, metric: Apiv3UsageMetric | 'total_input'): { value: number | null, partial: boolean } {
   if (!measures) return { value: null, partial: false };
   switch (metric) {
     case 'calls':
@@ -314,15 +277,8 @@ export function measureFieldValue(measures, metric) {
   }
 }
 
-/**
- * Strict ground truth: keep null as unknown, never coerce to 0.
- * @param {number | null | undefined} value
- * @param {boolean} partial
- * @param {Apiv3UsageMetric | 'total_input'} metric
- * @param {string} [languageCode]
- * @returns {{ text: string, unknown: boolean, partial: boolean }}
- */
-export function formatMeasureDisplay(value, partial, metric, languageCode) {
+/** Strict ground truth: keep null as unknown, never coerce to 0. */
+export function formatMeasureDisplay(value: number | null | undefined, partial: boolean, metric: Apiv3UsageMetric | 'total_input', languageCode?: string): { text: string, unknown: boolean, partial: boolean } {
   const lang = languageCode || currentAppLanguage();
   if (value == null || !Number.isFinite(value)) {
     return { text: translate(lang, 'usage_explore.unknown'), unknown: true, partial };
@@ -332,8 +288,7 @@ export function formatMeasureDisplay(value, partial, metric, languageCode) {
   return { text, unknown: false, partial };
 }
 
-/** @param {number | null | undefined} value @param {Apiv3UsageMetric} metric @param {string} [languageCode] @returns {string} */
-export function formatMetricScalar(value, metric, languageCode) {
+export function formatMetricScalar(value: number | null | undefined, metric: Apiv3UsageMetric, languageCode?: string): string {
   const lang = languageCode || currentAppLanguage();
   if (value == null || !Number.isFinite(value)) return translate(lang, 'usage_explore.unknown');
   if (metric === 'calls') {
@@ -343,8 +298,7 @@ export function formatMetricScalar(value, metric, languageCode) {
   return formatUsage(value, lang);
 }
 
-/** @param {number} stepS @param {string} [languageCode] @returns {string} */
-export function formatStepDuration(stepS, languageCode) {
+export function formatStepDuration(stepS: number, languageCode?: string): string {
   const lang = languageCode || currentAppLanguage();
   if (!(stepS > 0)) return translate(lang, 'usage_explore.step_m', { n: 1 });
   if (stepS < 60) return translate(lang, 'usage_explore.step_s', { n: Math.round(stepS) });
@@ -352,8 +306,7 @@ export function formatStepDuration(stepS, languageCode) {
   return translate(lang, 'usage_explore.step_h', { n: Math.round(stepS / 3600) });
 }
 
-/** @param {string} fromIso @param {string} toIso @param {string} [languageCode] @returns {{ from: string, to: string }} */
-export function formatSliceSpan(fromIso, toIso, languageCode) {
+export function formatSliceSpan(fromIso: string, toIso: string, languageCode?: string): { from: string, to: string } {
   const lang = languageCode || currentAppLanguage();
   const f = new Date(fromIso);
   const t = new Date(toIso);
@@ -367,8 +320,7 @@ export function formatSliceSpan(fromIso, toIso, languageCode) {
   };
 }
 
-/** @param {Apiv3BillingTier | string | null | undefined} tier @param {string} [languageCode] @returns {string} */
-export function originLabel(tier, languageCode) {
+export function originLabel(tier: Apiv3BillingTier | string | null | undefined, languageCode?: string): string {
   const lang = languageCode || currentAppLanguage();
   if (tier === 'paid' || tier === 'free' || tier === 'local') {
     return translate(lang, `usage_explore.origin_${tier}`);
@@ -376,27 +328,24 @@ export function originLabel(tier, languageCode) {
   return translate(lang, 'usage_explore.compare_unknown');
 }
 
-/** @param {Apiv3UsageGroupBy} groupBy @param {string} [languageCode] @returns {string} */
-export function groupByLabel(groupBy, languageCode) {
+export function groupByLabel(groupBy: Apiv3UsageGroupBy, languageCode?: string): string {
   const lang = languageCode || currentAppLanguage();
   return translate(lang, `usage_explore.group_${groupBy}`);
 }
 
-/** @param {string | null | undefined} level @param {string} [languageCode] @returns {string} */
-export function exploreLevelLabel(level, languageCode) {
+export function exploreLevelLabel(level: string | null | undefined, languageCode?: string): string {
   const lang = languageCode || currentAppLanguage();
   if (!level) return '';
   const clean = String(level).trim().toLowerCase();
   if (Object.hasOwn(LEVEL_RANK_BY_KEY, clean)) {
-    const rank = LEVEL_RANK_BY_KEY[/** @type {keyof typeof LEVEL_RANK_BY_KEY} */ (clean)];
+    const rank = LEVEL_RANK_BY_KEY[(clean as keyof typeof LEVEL_RANK_BY_KEY)];
     return translate(lang, `tier.${rank}.label`);
   }
   const info = sessionLevelInfo(clean);
   return info ? info.label : clean;
 }
 
-/** @param {Apiv3UsageCompareRow} row @param {Apiv3UsageGroupBy} groupBy @param {string} [languageCode] @returns {string} */
-export function compareRowDisplayLabel(row, groupBy, languageCode) {
+export function compareRowDisplayLabel(row: Apiv3UsageCompareRow, groupBy: Apiv3UsageGroupBy, languageCode?: string): string {
   const lang = languageCode || currentAppLanguage();
   if (row.key === 'unknown' || row.key === '?') return translate(lang, 'usage_explore.compare_unknown');
   if (row.key === 'unassigned') return translate(lang, 'usage_explore.compare_unassigned');
@@ -408,8 +357,7 @@ export function compareRowDisplayLabel(row, groupBy, languageCode) {
 }
 
 // Prioritize role and thread over generic tool names.
-/** @param {UiUsageSessionItem} session @param {string} [languageCode] @returns {string} */
-export function sessionPrimaryTitle(session, languageCode) {
+export function sessionPrimaryTitle(session: UiUsageSessionItem, languageCode?: string): string {
   const lang = languageCode || currentAppLanguage();
   const role = (session.role || '').trim();
   if (role) return role;
@@ -421,8 +369,7 @@ export function sessionPrimaryTitle(session, languageCode) {
   return translate(lang, 'ss.session_n', { id: session.id });
 }
 
-/** @param {string | number | null | undefined} input @returns {string} */
-export function toParisDateTimeInput(input) {
+export function toParisDateTimeInput(input: string | number | null | undefined): string {
   if (input == null) return '';
   const d = new Date(input);
   if (Number.isNaN(d.getTime())) return '';
@@ -430,12 +377,7 @@ export function toParisDateTimeInput(input) {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 
-/**
- * @param {UiUsageSessionItem[] | null | undefined} sessions
- * @param {Apiv3UsageMetric | 'total_input'} metric
- * @returns {{ value: number | null, partial: boolean }}
- */
-function sumExploreSessionsMetric(sessions, metric) {
+function sumExploreSessionsMetric(sessions: UiUsageSessionItem[] | null | undefined, metric: Apiv3UsageMetric | 'total_input'): { value: number | null, partial: boolean } {
   const list = Array.isArray(sessions) ? sessions : [];
   if (!list.length) return { value: null, partial: false };
   let sum = 0;
@@ -456,21 +398,14 @@ function sumExploreSessionsMetric(sessions, metric) {
   return { value: sum, partial: anyPartial || unknownCount > 0 };
 }
 
-/**
- * @param {Apiv3UsageCompare | null | undefined} compare
- * @param {UiUsageSessionItem[] | null | undefined} sessions
- * @returns {{ matches: boolean, sessionCount: number, mismatches: string[] }}
- */
-export function verifyCompareSessionsInvariant(compare, sessions) {
+export function verifyCompareSessionsInvariant(compare: Apiv3UsageCompare | null | undefined, sessions: UiUsageSessionItem[] | null | undefined): { matches: boolean, sessionCount: number, mismatches: string[] } {
   const list = Array.isArray(sessions) ? sessions : [];
   if (!compare) return { matches: false, sessionCount: list.length, mismatches: ['missing_compare'] };
-  /** @type {string[]} */
-  const mismatches = [];
+  const mismatches: string[] = [];
   if (compare.sessions !== list.length) {
     mismatches.push(`sessions:${list.length}!=${compare.sessions}`);
   }
-  /** @type {readonly (Apiv3UsageMetric | 'total_input')[]} */
-  const fields = ['calls', 'input', 'cache_write', 'cache_read', 'output', 'total_input'];
+  const fields: readonly (Apiv3UsageMetric | 'total_input')[] = ['calls', 'input', 'cache_write', 'cache_read', 'output', 'total_input'];
   for (const f of fields) {
     const sSum = sumExploreSessionsMetric(list, f);
     const cTot = measureFieldValue(compare.total, f);
@@ -481,12 +416,11 @@ export function verifyCompareSessionsInvariant(compare, sessions) {
   return { matches: mismatches.length === 0, sessionCount: list.length, mismatches };
 }
 
-/** @param {ExploreFilterState} filter @param {Apiv3UsageCompareRow} row @param {Apiv3UsageGroupBy} groupBy @returns {ExploreFilterState} */
-export function nextFilterFromCompareRow(filter, row, groupBy) {
+export function nextFilterFromCompareRow(filter: ExploreFilterState, row: Apiv3UsageCompareRow, groupBy: Apiv3UsageGroupBy): ExploreFilterState {
   if (groupBy === 'billing_tier' && (row.key === 'paid' || row.key === 'free' || row.key === 'local')) {
-    return { ...filter, billingTier: filter.billingTier === row.key ? null : /** @type {Apiv3BillingTier} */ (row.key) };
+    return { ...filter, billingTier: filter.billingTier === row.key ? null : (row.key as Apiv3BillingTier) };
   }
-  if (groupBy === 'level') return { ...filter, level: filter.level === row.key ? null : /** @type {Apiv3CognitiveLevel} */ (row.key) };
+  if (groupBy === 'level') return { ...filter, level: filter.level === row.key ? null : (row.key as Apiv3CognitiveLevel) };
   if (groupBy === 'tool') return { ...filter, tool: filter.tool === row.key ? null : row.key };
   if (groupBy === 'project') return { ...filter, project: filter.project === row.key ? null : row.key };
   if (groupBy === 'account' && row.tool_account_id != null) {
@@ -495,8 +429,7 @@ export function nextFilterFromCompareRow(filter, row, groupBy) {
   return { ...filter };
 }
 
-/** @param {Apiv3UsageCompareRow} row @param {Apiv3UsageGroupBy} groupBy @param {ExploreFilterState} filter @returns {boolean} */
-export function isCompareRowFiltered(row, groupBy, filter) {
+export function isCompareRowFiltered(row: Apiv3UsageCompareRow, groupBy: Apiv3UsageGroupBy, filter: ExploreFilterState): boolean {
   if (groupBy === 'billing_tier') return filter.billingTier === row.key;
   if (groupBy === 'level') return filter.level === row.key;
   if (groupBy === 'tool') return filter.tool === row.key;
@@ -505,18 +438,16 @@ export function isCompareRowFiltered(row, groupBy, filter) {
   return false;
 }
 
-/** @param {Apiv3UsageCompareRow} row @param {Apiv3UsageGroupBy} groupBy @returns {boolean} */
-export function canFilterCompareRow(row, groupBy) {
+export function canFilterCompareRow(row: Apiv3UsageCompareRow, groupBy: Apiv3UsageGroupBy): boolean {
   if (row.key === 'unknown' || row.key === 'unassigned' || row.key === '?' || row.key === 'none') return false;
   if (groupBy === 'billing_tier') return row.key === 'paid' || row.key === 'free' || row.key === 'local';
-  if (groupBy === 'level') return EXPLORE_LEVELS.includes(/** @type {import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel} */ (row.key));
+  if (groupBy === 'level') return EXPLORE_LEVELS.includes((row.key as import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel));
   if (groupBy === 'tool' || groupBy === 'project') return true;
   if (groupBy === 'account') return row.tool_account_id != null && row.tool_account_id > 0;
   return false;
 }
 
-/** @param {number | null | undefined} sec @returns {string} */
-export function formatPauseSeconds(sec) {
+export function formatPauseSeconds(sec: number | null | undefined): string {
   if (sec == null || !(sec > 0)) return '';
   if (sec < 60) return tp('usage_explore.step_s', { n: Math.round(sec) });
   if (sec < 3600) return tp('usage_explore.step_m', { n: Math.round(sec / 60) });

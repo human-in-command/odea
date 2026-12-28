@@ -5,8 +5,8 @@ import { unreadSentence } from '../../../web/js/core/unread-pure.js';
 import '../../../web/js/i18n/i18n-pure.js';
 import { accountLiveUsage } from '../../../web/js/plans/plan-metering-ribbon-pure.js';
 import { volumeLine } from '../../../web/js/plans/ribbon-card-pure.js';
-import { buildSubscriptionsModel, hasUsageTopData } from '../../../web/js/usage/usage-top-pure.js';
-import { hasSessionDetail } from '../../../web/js/usage/usage-explore-pure.js';
+import { buildSubscriptionsModel, hasUsageTopData } from '../../../web/js/usage/usage-top-pure.ts';
+import { hasSessionDetail } from '../../../web/js/usage/usage-explore-pure.ts';
 
 test('the unread sentence names each part once, and nothing when all was read', () => {
   assert.equal(unreadSentence(undefined, 'en'), null);

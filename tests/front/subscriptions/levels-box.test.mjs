@@ -91,7 +91,7 @@ function installMinimalDom() {
 test('multi-quota drawer shows the levels title once and keeps a row and restore button for a level cleared by a choice', async () => {
   const restoreDom = installMinimalDom();
   try {
-    const { levelBoxes } = await import('../../../web/js/subscriptions/subscriptions-levels-box.js');
+    const { levelBoxes } = await import('../../../web/js/subscriptions/subscriptions-levels-box.ts');
     setAppLanguage('en');
     const account = {
       id: 2,

@@ -1,7 +1,7 @@
 
 import { $, ago, agoView, appendAll, clear, doSessionName, h, sessionAddress, sessionState, statePill, textPresence, toolLabel } from '../core/core.js';
 import { armedWakeup, livelinessState, sessionFactsText } from './network-pure.js';
-import { clockIcon } from '../wakeups/wakeups-display.js';
+import { clockIcon } from '../wakeups/wakeups-display.ts';
 import { periodLabel, threadLiveliness } from './network-view-state.js';
 import { fmtNum } from './network-palette.js';
 import { formatAgentAddress } from '../participants/agent-address-pure.js';
@@ -12,7 +12,7 @@ import { humanLastMessageText, humanPresenceLine } from '../participants/human-p
 import { noticeText, tn, tp } from '../i18n/i18n-pure.js';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.js';
 import { teamLabel, who } from '../threads/share-pure.js';
-import { wakeupTip } from '../wakeups/wakeups-display-pure.js';
+import { wakeupTip } from '../wakeups/wakeups-display-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThread} OverviewThread */
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiOverviewThreadHuman & {guest?: boolean}} ThreadHuman */

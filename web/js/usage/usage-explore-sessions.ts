@@ -1,11 +1,10 @@
-// @ts-check
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageLineageStep} Apiv3UsageLineageStep */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
-/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
-/** @typedef {NonNullable<Reply<'GET /api/v3/ui/usage'>['sessions']>[number]} UiUsageSessionItem */
-/** @typedef {import('./usage-explore-pure.js').UsageSessionMinuteItem} UsageSessionMinuteItem */
-/** @typedef {import('./usage-explore-pure.js').UsageSessionMinutesPayload} UsageSessionMinutesPayload */
+export type Apiv3UsageLineageStep = import('../../../tests/front/types/api.generated.js').Apiv3UsageLineageStep;
+export type Apiv3UsageMetric = import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric;
+export type Reply<R extends keyof import('../../../tests/front/types/api.generated.js').Routes> = import('../../../tests/front/types/api.generated.js').Reply<R>;
+export type UiUsageSessionItem = NonNullable<Reply<'GET /api/v3/ui/usage'>['sessions']>[number];
+export type UsageSessionMinuteItem = import('./usage-explore-pure.ts').UsageSessionMinuteItem;
+export type UsageSessionMinutesPayload = import('./usage-explore-pure.ts').UsageSessionMinutesPayload;
 
 import { formatHourMinute, formatInteger, formatPercent, formatShortDayTime, formatUsage } from '../core/formats-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
@@ -23,25 +22,23 @@ import {
   originLabel,
   sessionPrimaryTitle,
   hasSessionDetail,
-} from './usage-explore-pure.js';
+} from './usage-explore-pure.ts';
 import {
   EXPLORE_SESSIONS_PAGE_SIZE,
   paginateExploreSessions,
-} from './usage-explore-view-pure.js';
-import { buildSessionQuotaModel, formatSessionQuotaShare } from './usage-quota-share-pure.js';
+} from './usage-explore-view-pure.ts';
+import { buildSessionQuotaModel, formatSessionQuotaShare } from './usage-quota-share-pure.ts';
 
-/**
- * @typedef {object} SessionDetailCacheEntry
- * @property {'idle' | 'loading' | 'loaded' | 'unavailable'} status
- * @property {UsageSessionMinutesPayload | null} data
- */
+export type SessionDetailCacheEntry = {
+  status: 'idle' | 'loading' | 'loaded' | 'unavailable';
+  data: UsageSessionMinutesPayload | null;
+};
 
-const MEASURE_ORDER = /** @type {readonly (Apiv3UsageMetric | 'total_input')[]} */ ([
+const MEASURE_ORDER = ([
   'calls', 'input', 'cache_write', 'cache_read', 'output', 'total_input',
-]);
+] as readonly (Apiv3UsageMetric | 'total_input')[]);
 
-/** @param {Apiv3UsageMetric | 'total_input'} m @returns {{ label: string, tip: string }} */
-function measureHeadInfo(m) {
+function measureHeadInfo(m: Apiv3UsageMetric | 'total_input'): { label: string, tip: string } {
   if (m === 'total_input') {
     return {
       label: tr('usage_explore.total_input_label'),
@@ -52,8 +49,7 @@ function measureHeadInfo(m) {
   return { label: tr(meta.labelKey), tip: tr(meta.tipKey) };
 }
 
-/** @param {UiUsageSessionItem} s @returns {HTMLElement | null} */
-function renderSessionModelBadge(s) {
+function renderSessionModelBadge(s: UiUsageSessionItem): HTMLElement | null {
   const pill = modelPill(s.model, s.reasoning ? { level: s.reasoning, source: 'metric' } : null, s.level);
   if (!pill) return null;
   if (pill.niveau) {
@@ -68,8 +64,7 @@ function renderSessionModelBadge(s) {
     pill.modele, pill.effort ? h('span', { class: 'eff', text: ` · ${pill.effort}` }) : null);
 }
 
-/** @param {Apiv3UsageLineageStep[]} steps @returns {HTMLElement | null} */
-function renderLineageBlock(steps) {
+function renderLineageBlock(steps: Apiv3UsageLineageStep[]): HTMLElement | null {
   if (!Array.isArray(steps) || steps.length === 0) return null;
   return h('div', { class: 'ue-lineage', dataset: { ueLineage: '1' } },
     h('h3', { class: 'ue-detail-title', text: tr('usage_explore.lineage_title') }),
@@ -95,8 +90,7 @@ function renderLineageBlock(steps) {
       })));
 }
 
-/** @param {UsageSessionMinuteItem[]} minutes @returns {HTMLElement | null} */
-function renderMinutesBlock(minutes) {
+function renderMinutesBlock(minutes: UsageSessionMinuteItem[]): HTMLElement | null {
   if (!Array.isArray(minutes) || minutes.length === 0) return null;
   return h('div', { class: 'ue-minutes', dataset: { ueMinutes: '1' } },
     h('h3', { class: 'ue-detail-title', text: tr('usage_explore.minutes_title') }),
@@ -133,12 +127,8 @@ function renderMinutesBlock(minutes) {
       })));
 }
 
-/**
- * Paid sessions without a share show unknown, never a guessed number.
- * @param {UiUsageSessionItem} s
- * @returns {HTMLElement}
- */
-function renderSessionQuotaCell(s) {
+/** Paid sessions without a share show unknown, never a guessed number. */
+function renderSessionQuotaCell(s: UiUsageSessionItem): HTMLElement {
   const text = formatSessionQuotaShare(s.quota_share_pct, s.quota_error_margin_pct, s.billing_tier);
   const unknown = s.billing_tier !== 'free' && s.billing_tier !== 'local' && s.quota_share_pct == null;
   return h('div', { class: 'ue-mcell ue-mcell-quota', title: tr('usage_explore.quota_cell_tip') },
@@ -146,11 +136,7 @@ function renderSessionQuotaCell(s) {
     h('strong', { class: `ue-mcell-val${unknown ? ' is-unknown' : ''}`, text }));
 }
 
-/**
- * @param {UiUsageSessionItem} s
- * @returns {HTMLElement | null}
- */
-function renderSessionQuotaEncart(s) {
+function renderSessionQuotaEncart(s: UiUsageSessionItem): HTMLElement | null {
   const model = buildSessionQuotaModel(s.quota_share_pct, s.quota_error_margin_pct, s.billing_tier);
   if (!model) return null;
   return h('div', { class: 'ue-quota-encart', dataset: { ueQuotaEncart: '1' } },
@@ -161,13 +147,8 @@ function renderSessionQuotaEncart(s) {
     h('p', { class: 'ue-sub', text: model.note }));
 }
 
-/**
- * Omit drawer unless data exists or is loading to avoid an empty block.
- * @param {UiUsageSessionItem} session
- * @param {SessionDetailCacheEntry | undefined} entry
- * @returns {HTMLElement | null}
- */
-function renderSessionDrawer(session, entry) {
+/** Omit drawer unless data exists or is loading to avoid an empty block. */
+function renderSessionDrawer(session: UiUsageSessionItem, entry: SessionDetailCacheEntry | undefined): HTMLElement | null {
   const lineageSteps = (entry && entry.data && Array.isArray(entry.data.lineage) && entry.data.lineage.length > 0)
     ? entry.data.lineage
     : (Array.isArray(session.lineage) ? session.lineage : []);
@@ -199,16 +180,7 @@ function renderSessionDrawer(session, entry) {
     minutesNode || loadingNode);
 }
 
-/**
- * @param {UiUsageSessionItem} s
- * @param {Apiv3UsageMetric} activeMetric
- * @param {boolean} isExpanded
- * @param {SessionDetailCacheEntry | undefined} detailEntry
- * @param {boolean} minuteFetchSupported
- * @param {(sessionId: number) => void} onToggleExpand
- * @returns {HTMLElement}
- */
-function renderSessionRow(s, activeMetric, isExpanded, detailEntry, minuteFetchSupported, onToggleExpand) {
+function renderSessionRow(s: UiUsageSessionItem, activeMetric: Apiv3UsageMetric, isExpanded: boolean, detailEntry: SessionDetailCacheEntry | undefined, minuteFetchSupported: boolean, onToggleExpand: (sessionId: number) => void): HTMLElement {
   const title = sessionPrimaryTitle(s);
   const hasLineage = Array.isArray(s.lineage) && s.lineage.length > 0;
   const hasLoadedDetail = hasSessionDetail(detailEntry?.data);
@@ -278,21 +250,18 @@ function renderSessionRow(s, activeMetric, isExpanded, detailEntry, minuteFetchS
   drawer);
 }
 
-/**
- * @param {object} opts
- * @param {UiUsageSessionItem[] | null | undefined} opts.sessions
- * @param {Apiv3UsageMetric} opts.metric
- * @param {Set<number>} opts.expandedIds
- * @param {Map<number, SessionDetailCacheEntry>} opts.detailsById
- * @param {boolean} opts.minuteFetchSupported
- * @param {number} [opts.visibleLimit]
- * @param {() => void} [opts.onShowMore]
- * @param {(sessionId: number) => void} opts.onToggleExpand
- * @returns {HTMLElement}
- */
 export function renderSessionsPanel({
   sessions, metric, expandedIds, detailsById, minuteFetchSupported, visibleLimit, onShowMore, onToggleExpand,
-}) {
+}: {
+  sessions: UiUsageSessionItem[] | null | undefined;
+  metric: Apiv3UsageMetric;
+  expandedIds: Set<number>;
+  detailsById: Map<number, SessionDetailCacheEntry>;
+  minuteFetchSupported: boolean;
+  visibleLimit?: number;
+  onShowMore?: () => void;
+  onToggleExpand: (sessionId: number) => void;
+}): HTMLElement {
   const page = paginateExploreSessions(sessions, visibleLimit);
   const nextStep = Math.min(EXPLORE_SESSIONS_PAGE_SIZE, page.remaining);
 

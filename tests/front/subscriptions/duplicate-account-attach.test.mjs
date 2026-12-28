@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import {
   drawerMergeSuggestion,
   duplicateMergeSuggestions,
-} from '../../../web/js/subscriptions/subscriptions-view-pure.js';
+} from '../../../web/js/subscriptions/subscriptions-view-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 function createFakeDom(fetchHandler) {
@@ -228,7 +228,7 @@ test('subscriptions drawer renders manual link for same-provider accounts withou
     viewEl.id = 'view-abonnements';
     dom.body.appendChild(viewEl);
 
-    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.js');
+    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.ts');
     await loadSubscriptions();
 
     const banner = viewEl.querySelector('.sp-dup-banner');

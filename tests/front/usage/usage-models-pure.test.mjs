@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildUsageModelsTable, buildUsageModelsUrl } from '../../../web/js/usage/usage-models-pure.js';
+import { buildUsageModelsTable, buildUsageModelsUrl } from '../../../web/js/usage/usage-models-pure.ts';
 
 const row = {
   level: 'standard', model: 'm-a', billing_tier: 'paid', tool_account_id: 1, account_label: 'Claude',

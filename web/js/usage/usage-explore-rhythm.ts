@@ -1,13 +1,12 @@
-// @ts-check
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompare} Apiv3UsageCompare */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageGroupBy} Apiv3UsageGroupBy */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageRhythm} Apiv3UsageRhythm */
-/** @typedef {import('./usage-explore-pure.js').ExploreFilterState} ExploreFilterState */
-/** @typedef {import('./usage-explore-chart-pure.js').RhythmBarModel} RhythmBarModel */
-/** @typedef {import('./usage-explore-chart-pure.js').RhythmViewModel} RhythmViewModel */
+export type Apiv3UsageCompare = import('../../../tests/front/types/api.generated.js').Apiv3UsageCompare;
+export type Apiv3UsageCompareRow = import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow;
+export type Apiv3UsageGroupBy = import('../../../tests/front/types/api.generated.js').Apiv3UsageGroupBy;
+export type Apiv3UsageMetric = import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric;
+export type Apiv3UsageRhythm = import('../../../tests/front/types/api.generated.js').Apiv3UsageRhythm;
+export type ExploreFilterState = import('./usage-explore-pure.ts').ExploreFilterState;
+export type RhythmBarModel = import('./usage-explore-chart-pure.ts').RhythmBarModel;
+export type RhythmViewModel = import('./usage-explore-chart-pure.ts').RhythmViewModel;
 
 import { formatInteger, formatPercent } from '../core/formats-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -25,7 +24,7 @@ import {
   groupByLabel,
   isCompareRowFiltered,
   measureFieldValue,
-} from './usage-explore-pure.js';
+} from './usage-explore-pure.ts';
 import {
   buildRhythmLegend,
   buildRhythmViewModel,
@@ -33,10 +32,9 @@ import {
   pointerRatioToBarIndex,
   resolveDragSliceBounds,
   sliceRangeFromBars,
-} from './usage-explore-chart-pure.js';
+} from './usage-explore-chart-pure.ts';
 
-/** @param {RhythmBarModel} bar @param {Apiv3UsageMetric} metric @returns {HTMLElement} */
-function buildBarElement(bar, metric) {
+function buildBarElement(bar: RhythmBarModel, metric: Apiv3UsageMetric): HTMLElement {
   const disp = formatMeasureDisplay(bar.value, bar.partial, metric);
   const when = formatRhythmBarTime(bar.start, bar.end);
   const aria = tp('usage_explore.rhythm_bar_aria', {
@@ -69,8 +67,7 @@ function buildBarElement(bar, metric) {
   }, colChildren);
 }
 
-/** @param {RhythmBarModel} bar @param {Apiv3UsageMetric} metric @returns {HTMLElement} */
-function buildBarTooltip(bar, metric) {
+function buildBarTooltip(bar: RhythmBarModel, metric: Apiv3UsageMetric): HTMLElement {
   const disp = formatMeasureDisplay(bar.value, bar.partial, metric);
   const when = formatRhythmBarTime(bar.start, bar.end);
   return h('div', { class: 'ue-tip-inner' },
@@ -81,25 +78,12 @@ function buildBarTooltip(bar, metric) {
     }));
 }
 
-/**
- * @param {HTMLElement} trackEl
- * @param {HTMLElement[]} barEls
- * @param {RhythmViewModel} vm
- * @param {Apiv3UsageMetric} metric
- * @param {HTMLElement} tipEl
- * @param {(sliceFrom: string, sliceTo: string) => void} onSelectSlice
- * @param {() => void} onClearSlice
- */
-function wireRhythmInteractions(trackEl, barEls, vm, metric, tipEl, onSelectSlice, onClearSlice) {
-  /** @type {number | null} */
-  let anchorIdx = null;
-  /** @type {number | null} */
-  let currentIdx = null;
-  /** @type {number | null} */
-  let activePointerId = null;
+function wireRhythmInteractions(trackEl: HTMLElement, barEls: HTMLElement[], vm: RhythmViewModel, metric: Apiv3UsageMetric, tipEl: HTMLElement, onSelectSlice: (sliceFrom: string, sliceTo: string) => void, onClearSlice: () => void) {
+  let anchorIdx: number | null = null;
+  let currentIdx: number | null = null;
+  let activePointerId: number | null = null;
 
-  /** @param {number} idx */
-  const showTip = (idx) => {
+  const showTip = (idx: number) => {
     const bar = vm.bars[idx];
     if (!bar) return;
     tipEl.replaceChildren(buildBarTooltip(bar, metric));
@@ -109,8 +93,7 @@ function wireRhythmInteractions(trackEl, barEls, vm, metric, tipEl, onSelectSlic
     tipEl.classList.toggle('is-right', pct > 65);
   };
 
-  /** @param {number | null} a @param {number | null} b */
-  const paintDrag = (a, b) => {
+  const paintDrag = (a: number | null, b: number | null) => {
     const bounds = a != null && b != null ? resolveDragSliceBounds(a, b, vm.bars.length) : null;
     for (let i = 0; i < barEls.length; i += 1) {
       const inDrag = Boolean(bounds && i >= bounds.startBar && i <= bounds.endBar);
@@ -118,8 +101,7 @@ function wireRhythmInteractions(trackEl, barEls, vm, metric, tipEl, onSelectSlic
     }
   };
 
-  /** @param {PointerEvent} ev @returns {number} */
-  const idxFromEvent = (ev) => {
+  const idxFromEvent = (ev: PointerEvent): number => {
     const rect = trackEl.getBoundingClientRect();
     return pointerRatioToBarIndex(ev.clientX, rect.left, rect.width, vm.bars.length);
   };
@@ -145,8 +127,7 @@ function wireRhythmInteractions(trackEl, barEls, vm, metric, tipEl, onSelectSlic
     }
   });
 
-  /** @param {PointerEvent} ev */
-  const finishDrag = (ev) => {
+  const finishDrag = (ev: PointerEvent) => {
     if (activePointerId === null || ev.pointerId !== activePointerId) return;
     const start = anchorIdx;
     const end = currentIdx != null ? currentIdx : start;
@@ -201,21 +182,17 @@ function wireRhythmInteractions(trackEl, barEls, vm, metric, tipEl, onSelectSlic
   });
 }
 
-/**
- * @param {object} opts
- * @param {Apiv3UsageRhythm | null | undefined} opts.rhythm
- * @param {Apiv3UsageCompare | null | undefined} opts.compare
- * @param {Apiv3UsageMetric} opts.metric
- * @param {(sliceFrom: string, sliceTo: string) => void} opts.onSelectSlice
- * @param {() => void} opts.onClearSlice
- * @returns {HTMLElement}
- */
-export function renderRhythmPanel({ rhythm, compare, metric, onSelectSlice, onClearSlice }) {
+export function renderRhythmPanel({ rhythm, compare, metric, onSelectSlice, onClearSlice }: {
+  rhythm: Apiv3UsageRhythm | null | undefined;
+  compare: Apiv3UsageCompare | null | undefined;
+  metric: Apiv3UsageMetric;
+  onSelectSlice: (sliceFrom: string, sliceTo: string) => void;
+  onClearSlice: () => void;
+}): HTMLElement {
   const vm = buildRhythmViewModel(rhythm, compare, metric);
   const meta = MEASURE_META[metric];
   const legend = buildRhythmLegend(compare, vm.slots);
-  /** @param {number} v @returns {string} */
-  const fmtAxis = (v) => formatMetricScalar(v, metric);
+  const fmtAxis = (v: number): string => formatMetricScalar(v, metric);
 
   const sliceSpan = vm.slice ? formatSliceSpan(vm.slice.from, vm.slice.to) : null;
   const sliceBanner = sliceSpan ? h('div', { class: 'ue-slice-banner' },
@@ -285,17 +262,13 @@ export function renderRhythmPanel({ rhythm, compare, metric, onSelectSlice, onCl
         })))));
 }
 
-/**
- * In-place highlight avoids full redraw while the server request is in flight.
- * @param {HTMLElement | null} host
- * @param {Apiv3UsageGroupBy} selectedGroup
- */
-export function syncCompareGroupByPills(host, selectedGroup) {
+/** In-place highlight avoids full redraw while the server request is in flight. */
+export function syncCompareGroupByPills(host: HTMLElement | null, selectedGroup: Apiv3UsageGroupBy) {
   if (!host || typeof host.querySelectorAll !== 'function') return;
   const subEl = host.querySelector('[data-ue-compare-group-label]');
   if (subEl) subEl.textContent = groupByLabel(selectedGroup);
   for (const btn of host.querySelectorAll('[data-ue-group-by]')) {
-    const htmlBtn = /** @type {HTMLElement} */ (btn);
+    const htmlBtn = (btn as HTMLElement);
     const key = (htmlBtn.dataset && htmlBtn.dataset.ueGroupBy) || btn.getAttribute('data-ue-group-by');
     const on = key === selectedGroup;
     btn.classList.toggle('is-on', on);
@@ -303,17 +276,14 @@ export function syncCompareGroupByPills(host, selectedGroup) {
   }
 }
 
-/**
- * Bind rows to loaded `compare.group_by` even while `filter.groupBy` highlights the pending pill.
- * @param {object} opts
- * @param {Apiv3UsageCompare | null | undefined} opts.compare
- * @param {ExploreFilterState} opts.filter
- * @param {Map<string, number>} opts.slots
- * @param {(groupBy: Apiv3UsageGroupBy) => void} opts.onGroupBy
- * @param {(row: Apiv3UsageCompareRow, groupBy: Apiv3UsageGroupBy) => void} opts.onToggleCompareRow
- * @returns {HTMLElement}
- */
-export function renderComparePanel({ compare, filter, slots, onGroupBy, onToggleCompareRow }) {
+/** Bind rows to loaded `compare.group_by` even while `filter.groupBy` highlights the pending pill. */
+export function renderComparePanel({ compare, filter, slots, onGroupBy, onToggleCompareRow }: {
+  compare: Apiv3UsageCompare | null | undefined;
+  filter: ExploreFilterState;
+  slots: Map<string, number>;
+  onGroupBy: (groupBy: Apiv3UsageGroupBy) => void;
+  onToggleCompareRow: (row: Apiv3UsageCompareRow, groupBy: Apiv3UsageGroupBy) => void;
+}): HTMLElement {
   const selectedGroup = filter.groupBy;
   const dataGroup = (compare && compare.group_by) || filter.groupBy;
   const rows = (compare && Array.isArray(compare.rows)) ? compare.rows : [];
@@ -322,7 +292,7 @@ export function renderComparePanel({ compare, filter, slots, onGroupBy, onToggle
     ? formatMeasureDisplay(measureFieldValue(compare.total, metric).value, measureFieldValue(compare.total, metric).partial, metric)
     : formatMeasureDisplay(null, false, metric);
 
-  const primaryGroups = /** @type {readonly Apiv3UsageGroupBy[]} */ (['level', 'billing_tier', 'tool', 'account', 'model', 'project', 'thread']);
+  const primaryGroups = (['level', 'billing_tier', 'tool', 'account', 'model', 'project', 'thread'] as readonly Apiv3UsageGroupBy[]);
 
   return h('section', { class: 'panel ue-compare', dataset: { ueSection: 'compare' } },
     h('div', { class: 'ue-sec-head' },

@@ -1,53 +1,41 @@
-// @ts-check
 
-/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+export type Reply<R extends keyof import('../../../tests/front/types/api.generated.js').Routes> = import('../../../tests/front/types/api.generated.js').Reply<R>;
 
 import { $, afterAction, api, clear, h } from '../core/core.js';
 import { createRereadGate } from '../core/change-pure.js';
 import { isAbortError } from '../core/core-pure.js';
 import { current } from '../shell/state.js';
 import { t as tr } from '../i18n/i18n.js';
-import { renderUsageTop } from './usage-top.js';
-import { mountUsageExplore } from './usage-explore.js';
-import { mountUsageModels } from './usage-models.js';
+import { renderUsageTop } from './usage-top.ts';
+import { mountUsageExplore } from './usage-explore.ts';
+import { mountUsageModels } from './usage-models.ts';
 import {
   isUnfiltered24hFilter,
   planUsageOpenRequests,
   shouldBackgroundRefreshExplore,
   shouldUpdateUsageTop,
-} from './usage-calls-pure.js';
+} from './usage-calls-pure.ts';
 
 export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot';
 
-/** @type {Reply<'GET /api/v3/ui/usage'> | null} */
-let usage = null;
-/** @type {HTMLElement | null} */
-let titleEl = null;
-/** @type {HTMLElement | null} */
-let topSlotEl = null;
-/** @type {HTMLElement | null} */
-let exploreSlotEl = null;
-/** @type {ReturnType<typeof mountUsageExplore> | null} */
-let exploreCtrl = null;
-/** @type {ReturnType<typeof mountUsageModels> | null} */
-let modelsCtrl = null;
-/** @type {AbortController | null} */
-let topAbort = null;
+let usage: Reply<'GET /api/v3/ui/usage'> | null = null;
+let titleEl: HTMLElement | null = null;
+let topSlotEl: HTMLElement | null = null;
+let exploreSlotEl: HTMLElement | null = null;
+let exploreCtrl: ReturnType<typeof mountUsageExplore> | null = null;
+let modelsCtrl: ReturnType<typeof mountUsageModels> | null = null;
+let topAbort: AbortController | null = null;
 let reqSeq = 0;
 let contextStale = false;
 let langStale = false;
 let pendingPopState = false;
 
-/** @returns {HTMLElement | null} */
-function view() {
+function view(): HTMLElement | null {
   return $('#view-consommation');
 }
 
-/**
- * Guards against hidden-view background fetches and late renders after navigating away.
- * @returns {boolean}
- */
-export function isUsageViewActive() {
+/** Guards against hidden-view background fetches and late renders after navigating away. */
+export function isUsageViewActive(): boolean {
   const el = view();
   if (!el) return false;
   if (current !== null) return current === 'consommation';
@@ -63,25 +51,23 @@ export function abortUsageInFlight() {
   if (modelsCtrl) modelsCtrl.abort();
 }
 
-/** @param {HTMLElement} el @returns {boolean} */
-function hasOpenUsageInteraction(el) {
+function hasOpenUsageInteraction(el: HTMLElement): boolean {
   if (exploreCtrl && exploreCtrl.isInteractionActive()) return true;
   if (typeof el.querySelector === 'function' && el.querySelector('.ue-range-pop, .ue-bars-track:hover')) return true;
   const active = typeof document !== 'undefined' ? document.activeElement : null;
   return Boolean(active && active.tagName === 'SELECT' && typeof el.contains === 'function' && el.contains(active));
 }
 
-/** @param {unknown} [opts] */
-async function fetchUsageTop(opts) {
+async function fetchUsageTop(opts?: unknown) {
   if (!isUsageViewActive()) return;
   if (topAbort) topAbort.abort();
   const ac = new AbortController();
   topAbort = ac;
   const seq = ++reqSeq;
-  const base = opts && typeof opts === 'object' ? /** @type {{ delayMs?: number }} */ (opts) : {};
+  const base = opts && typeof opts === 'object' ? (opts as { delayMs?: number }) : {};
   try {
-    const u = /** @type {Reply<'GET /api/v3/ui/usage'>} */ (
-      await api('GET', '/api/v3/ui/usage?window=24h', undefined, { ...base, signal: ac.signal })
+    const u = (
+      (await api('GET', '/api/v3/ui/usage?window=24h', undefined, { ...base, signal: ac.signal })) as Reply<'GET /api/v3/ui/usage'>
     );
     if (topAbort === ac) topAbort = null;
     if (seq !== reqSeq || ac.signal.aborted || !isUsageViewActive()) return;
@@ -90,13 +76,12 @@ async function fetchUsageTop(opts) {
   } catch (e) {
     if (topAbort === ac) topAbort = null;
     if (ac.signal.aborted || isAbortError(e) || !isUsageViewActive()) return;
-    if (/** @type {{ status?: number } | null} */ (e)?.status === 401) return;
+    if ((e as { status?: number } | null)?.status === 401) return;
     if (!usage) renderUsageTop(topSlotEl, null);
   }
 }
 
-/** @param {HTMLElement} el */
-function ensureMounted(el) {
+function ensureMounted(el: HTMLElement) {
   if (exploreSlotEl && el.contains(exploreSlotEl) && topSlotEl && el.contains(topSlotEl)) return;
   if (exploreCtrl) {
     exploreCtrl.destroy();
@@ -141,12 +126,8 @@ function ensureMounted(el) {
   });
 }
 
-/**
- * Explicit navigations/context changes force reload; background ticks pause while filtered/interacting.
- * @param {boolean} [full]
- * @param {unknown} [opts]
- */
-export async function loadUsage(full, opts) {
+/** Explicit navigations/context changes force reload; background ticks pause while filtered/interacting. */
+export async function loadUsage(full?: boolean, opts?: unknown) {
   const el = view();
   if (!el || !isUsageViewActive()) return;
   const firstMount = !exploreSlotEl || !el.contains(exploreSlotEl);
@@ -178,8 +159,7 @@ export async function loadUsage(full, opts) {
   contextStale = false;
   const plan = planUsageOpenRequests(currentFilter);
 
-  /** @type {Promise<void>[]} */
-  const tasks = [];
+  const tasks: Promise<void>[] = [];
   if (!firstMount && exploreCtrl) {
     tasks.push(exploreCtrl.refresh(opts, { includeSubscriptions: plan.exploreIncludeSubscriptions }));
   }
@@ -193,7 +173,7 @@ const rereadGate = createRereadGate({
   run: () => loadUsage(false),
 });
 
-afterAction('consommation', (/** @type {import('../core/change-pure.js').ChangeScope | null | undefined} */ scope) => {
+afterAction('consommation', (scope: import('../core/change-pure.js').ChangeScope | null | undefined) => {
   if (!isUsageViewActive()) return;
   void rereadGate.request(scope);
 });

@@ -433,7 +433,7 @@ test('subscriptions drawer renders all controls without touching sibling cards, 
     viewEl.id = 'view-abonnements';
     dom.body.appendChild(viewEl);
 
-    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.js');
+    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.ts');
     setAppLanguage('en');
     await loadSubscriptions();
 

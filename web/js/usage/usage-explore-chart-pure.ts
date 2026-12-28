@@ -1,67 +1,59 @@
-// @ts-check
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompare} Apiv3UsageCompare */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageRhythm} Apiv3UsageRhythm */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageRhythmBar} Apiv3UsageRhythmBar */
+export type Apiv3UsageCompare = import('../../../tests/front/types/api.generated.js').Apiv3UsageCompare;
+export type Apiv3UsageCompareRow = import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow;
+export type Apiv3UsageMetric = import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric;
+export type Apiv3UsageRhythm = import('../../../tests/front/types/api.generated.js').Apiv3UsageRhythm;
+export type Apiv3UsageRhythmBar = import('../../../tests/front/types/api.generated.js').Apiv3UsageRhythmBar;
 
-/**
- * @typedef {object} RhythmBarSegment
- * @property {string} key
- * @property {number} slot
- * @property {number} value
- * @property {number} heightPct
- */
+export type RhythmBarSegment = {
+  key: string;
+  slot: number;
+  value: number;
+  heightPct: number;
+};
 
-/**
- * @typedef {object} RhythmBarModel
- * @property {number} index
- * @property {number} bar
- * @property {string} start
- * @property {string} end
- * @property {number | null} value
- * @property {boolean} unknown
- * @property {boolean} partial
- * @property {boolean} empty
- * @property {number} heightPct
- * @property {boolean} selected
- * @property {RhythmBarSegment[]} segments
- */
+export type RhythmBarModel = {
+  index: number;
+  bar: number;
+  start: string;
+  end: string;
+  value: number | null;
+  unknown: boolean;
+  partial: boolean;
+  empty: boolean;
+  heightPct: number;
+  selected: boolean;
+  segments: RhythmBarSegment[];
+};
 
-/**
- * @typedef {object} RhythmAxisTick
- * @property {number} ms
- * @property {number} at
- * @property {'hour' | 'day'} mode
- * @property {string} label
- */
+export type RhythmAxisTick = {
+  ms: number;
+  at: number;
+  mode: 'hour' | 'day';
+  label: string;
+};
 
-/**
- * @typedef {object} RhythmViewModel
- * @property {number} stepS
- * @property {number} axisTop
- * @property {number | null} medianValue
- * @property {number | null} medianPct
- * @property {RhythmBarModel[]} bars
- * @property {RhythmAxisTick[]} ticks
- * @property {Map<string, number>} slots
- * @property {{ startBar: number, endBar: number, from: string, to: string } | null} slice
- */
+export type RhythmViewModel = {
+  stepS: number;
+  axisTop: number;
+  medianValue: number | null;
+  medianPct: number | null;
+  bars: RhythmBarModel[];
+  ticks: RhythmAxisTick[];
+  slots: Map<string, number>;
+  slice: { startBar: number, endBar: number, from: string, to: string } | null;
+};
 
 import { currentAppLanguage, translate } from '../i18n/i18n-pure.js';
 import { formatHourMinute, formatShortDay, parisParts } from '../core/formats-pure.js';
-import { compareRowDisplayLabel, measureFieldValue } from './usage-explore-pure.js';
+import { compareRowDisplayLabel, measureFieldValue } from './usage-explore-pure.ts';
 
 const EXPLORE_CHART_SLOTS = 6;
 
-/** @param {Apiv3UsageCompareRow[] | null | undefined} rows @returns {Map<string, number>} */
-export function assignCompareColorSlots(rows) {
-  /** @type {Map<string, number>} */
-  const slots = new Map();
+export function assignCompareColorSlots(rows: Apiv3UsageCompareRow[] | null | undefined): Map<string, number> {
+  const slots: Map<string, number> = new Map();
   const list = Array.isArray(rows) ? rows : [];
-  /** @type {Set<number>} */
-  const used = new Set();
+  const used: Set<number> = new Set();
 
   for (const r of list) {
     if (r.color != null && r.color >= 1 && r.color <= EXPLORE_CHART_SLOTS && !used.has(r.color)) {
@@ -84,8 +76,7 @@ export function assignCompareColorSlots(rows) {
   return slots;
 }
 
-/** @param {number} maxVal @returns {number} */
-function niceAxisTop(maxVal) {
+function niceAxisTop(maxVal: number): number {
   if (!(maxVal > 0)) return 1;
   const unit = 10 ** Math.floor(Math.log10(maxVal));
   const mults = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
@@ -93,14 +84,12 @@ function niceAxisTop(maxVal) {
   return found ? found * unit : 10 * unit;
 }
 
-/** @param {number} startMs @param {number} endMs @param {string} [languageCode] @returns {RhythmAxisTick[]} */
-function buildRhythmAxisTicks(startMs, endMs, languageCode) {
+function buildRhythmAxisTicks(startMs: number, endMs: number, languageCode?: string): RhythmAxisTick[] {
   const lang = languageCode || currentAppLanguage();
   const span = endMs - startMs;
   if (!(span > 0)) return [];
 
-  /** @type {Array<[number, number, 'hour' | 'day']>} */
-  const table = [
+  const table: Array<[number, number, 'hour' | 'day']> = [
     [2 * 3600e3, 1800e3, 'hour'],
     [8 * 3600e3, 3600e3, 'hour'],
     [16 * 3600e3, 2 * 3600e3, 'hour'],
@@ -110,8 +99,7 @@ function buildRhythmAxisTicks(startMs, endMs, languageCode) {
     [45 * 86400e3, 7 * 86400e3, 'day'],
   ];
   let step = 14 * 86400e3;
-  /** @type {'hour' | 'day'} */
-  let mode = 'day';
+  let mode: 'hour' | 'day' = 'day';
   for (const [limit, s, m] of table) {
     if (span <= limit) { step = s; mode = m; break; }
   }
@@ -125,8 +113,7 @@ function buildRhythmAxisTicks(startMs, endMs, languageCode) {
   const localStart = startMs + parisOff;
   let cur = Math.ceil(localStart / step) * step;
 
-  /** @type {RhythmAxisTick[]} */
-  const ticks = [];
+  const ticks: RhythmAxisTick[] = [];
   while (cur - parisOff <= endMs && ticks.length < 9) {
     const ms = cur - parisOff;
     if (ms >= startMs && ms <= endMs) {
@@ -143,8 +130,7 @@ function buildRhythmAxisTicks(startMs, endMs, languageCode) {
   return ticks;
 }
 
-/** @param {string} startIso @param {string} endIso @param {string} [languageCode] @returns {string} */
-export function formatRhythmBarTime(startIso, endIso, languageCode) {
+export function formatRhythmBarTime(startIso: string, endIso: string, languageCode?: string): string {
   const lang = languageCode || currentAppLanguage();
   const s = new Date(startIso);
   const e = new Date(endIso);
@@ -162,19 +148,11 @@ export function formatRhythmBarTime(startIso, endIso, languageCode) {
   return `${formatHourMinute(s, lang)} – ${formatHourMinute(e, lang)}`;
 }
 
-/**
- * @param {Apiv3UsageRhythmBar} bar
- * @param {Apiv3UsageMetric} metric
- * @param {Map<string, number>} slots
- * @param {number} axisTop
- * @returns {RhythmBarSegment[]}
- */
-function buildBarSegments(bar, metric, slots, axisTop) {
+function buildBarSegments(bar: Apiv3UsageRhythmBar, metric: Apiv3UsageMetric, slots: Map<string, number>, axisTop: number): RhythmBarSegment[] {
   if (!Array.isArray(bar.by_group) || bar.by_group.length === 0 || !(axisTop > 0)) {
     return [];
   }
-  /** @type {RhythmBarSegment[]} */
-  const segments = [];
+  const segments: RhythmBarSegment[] = [];
   let otherSum = 0;
   for (const g of bar.by_group) {
     const f = measureFieldValue(g.measures, metric);
@@ -194,14 +172,7 @@ function buildBarSegments(bar, metric, slots, axisTop) {
   return segments;
 }
 
-/**
- * @param {Apiv3UsageRhythm | null | undefined} rhythm
- * @param {Apiv3UsageCompare | null | undefined} compare
- * @param {Apiv3UsageMetric} metric
- * @param {string} [languageCode]
- * @returns {RhythmViewModel}
- */
-export function buildRhythmViewModel(rhythm, compare, metric, languageCode) {
+export function buildRhythmViewModel(rhythm: Apiv3UsageRhythm | null | undefined, compare: Apiv3UsageCompare | null | undefined, metric: Apiv3UsageMetric, languageCode?: string): RhythmViewModel {
   const lang = languageCode || currentAppLanguage();
   const rawBars = (rhythm && Array.isArray(rhythm.bars)) ? rhythm.bars : [];
   const slots = assignCompareColorSlots(compare && compare.rows);
@@ -218,8 +189,7 @@ export function buildRhythmViewModel(rhythm, compare, metric, languageCode) {
 
   const activeSlice = rhythm && rhythm.slice ? rhythm.slice : null;
 
-  /** @type {RhythmBarModel[]} */
-  const bars = rawBars.map((b, index) => {
+  const bars: RhythmBarModel[] = rawBars.map((b, index) => {
     const f = measureFieldValue(b.measures, metric);
     const val = f.value;
     const unknown = val == null;
@@ -241,7 +211,7 @@ export function buildRhythmViewModel(rhythm, compare, metric, languageCode) {
     };
   });
 
-  let ticks = /** @type {RhythmAxisTick[]} */ ([]);
+  let ticks = ([] as RhythmAxisTick[]);
   if (rawBars.length > 0) {
     const startMs = Date.parse(rawBars[0].start);
     const endMs = Date.parse(rawBars[rawBars.length - 1].end);
@@ -267,30 +237,21 @@ export function buildRhythmViewModel(rhythm, compare, metric, languageCode) {
   };
 }
 
-/** @param {number} startIndex @param {number} endIndex @param {number} barCount @returns {{ startBar: number, endBar: number } | null} */
-export function resolveDragSliceBounds(startIndex, endIndex, barCount) {
+export function resolveDragSliceBounds(startIndex: number, endIndex: number, barCount: number): { startBar: number, endBar: number } | null {
   if (!(barCount > 0)) return null;
-  /** @param {number} i @returns {number} */
-  const clamp = (i) => Math.max(0, Math.min(barCount - 1, Math.trunc(i)));
+  const clamp = (i: number): number => Math.max(0, Math.min(barCount - 1, Math.trunc(i)));
   const a = clamp(startIndex);
   const b = clamp(endIndex);
   return { startBar: Math.min(a, b), endBar: Math.max(a, b) };
 }
 
-/** @param {number} clientX @param {number} rectLeft @param {number} rectWidth @param {number} barCount @returns {number} */
-export function pointerRatioToBarIndex(clientX, rectLeft, rectWidth, barCount) {
+export function pointerRatioToBarIndex(clientX: number, rectLeft: number, rectWidth: number, barCount: number): number {
   if (!(barCount > 0) || !(rectWidth > 0)) return 0;
   const ratio = Math.max(0, Math.min(0.999999, (clientX - rectLeft) / rectWidth));
   return Math.floor(ratio * barCount);
 }
 
-/**
- * @param {RhythmBarModel[]} bars
- * @param {number} startIndex
- * @param {number} endIndex
- * @returns {{ startBar: number, endBar: number, sliceFrom: string, sliceTo: string } | null}
- */
-export function sliceRangeFromBars(bars, startIndex, endIndex) {
+export function sliceRangeFromBars(bars: RhythmBarModel[], startIndex: number, endIndex: number): { startBar: number, endBar: number, sliceFrom: string, sliceTo: string } | null {
   if (!Array.isArray(bars) || bars.length === 0) return null;
   const bounds = resolveDragSliceBounds(startIndex, endIndex, bars.length);
   if (!bounds) return null;
@@ -302,18 +263,11 @@ export function sliceRangeFromBars(bars, startIndex, endIndex) {
   };
 }
 
-/**
- * @param {Apiv3UsageCompare | null | undefined} compare
- * @param {Map<string, number>} slots
- * @param {string} [languageCode]
- * @returns {Array<{ key: string, label: string, slot: number }>}
- */
-export function buildRhythmLegend(compare, slots, languageCode) {
+export function buildRhythmLegend(compare: Apiv3UsageCompare | null | undefined, slots: Map<string, number>, languageCode?: string): Array<{ key: string, label: string, slot: number }> {
   const lang = languageCode || currentAppLanguage();
   const rows = (compare && Array.isArray(compare.rows)) ? compare.rows : [];
   if (!rows.length || !compare) return [];
-  /** @type {Array<{ key: string, label: string, slot: number }>} */
-  const out = [];
+  const out: Array<{ key: string, label: string, slot: number }> = [];
   let hasOverflow = false;
   for (const r of rows) {
     const slot = slots.get(r.key) ?? 0;

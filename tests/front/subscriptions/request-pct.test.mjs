@@ -358,7 +358,7 @@ test('plans ribbon and subscriptions screen format request quotas generically vi
     dom.body.appendChild(subsEl);
 
     const { refreshPlans } = await import('../../../web/js/plans/plans.js');
-    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.js');
+    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.ts');
     setAppLanguage('en');
 
     await refreshPlans();
@@ -434,7 +434,7 @@ test('plans ribbon and subscriptions screen display unreadSentence and keep it a
     dom.body.appendChild(subsEl);
 
     const { refreshPlans } = await import('../../../web/js/plans/plans.js');
-    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.js');
+    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.ts');
     const { unreadSentence } = await import('../../../web/js/core/unread-pure.js');
     setAppLanguage('en');
 

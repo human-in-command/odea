@@ -1,23 +1,19 @@
-// @ts-check
 
 import { api, clear, h } from '../core/core.js';
 import { isAbortError } from '../core/core-pure.js';
 import { unreadSentence } from '../core/unread-pure.js';
 import { currentAppLanguage, normalizeLanguage } from '../i18n/i18n-pure.js';
 import { t as tr } from '../i18n/i18n.js';
-import { buildUsageModelsTable, buildUsageModelsUrl } from './usage-models-pure.js';
+import { buildUsageModelsTable, buildUsageModelsUrl } from './usage-models-pure.ts';
 
-/** @typedef {import('./usage-models-pure.js').UsageModelsResponse} UsageModelsResponse */
+export type UsageModelsResponse = import('./usage-models-pure.ts').UsageModelsResponse;
 
 const COLUMNS = ['level', 'model', 'plan', 'launches', 'share', 'requests', 'duration', 'handoffs', 'ran_out', 'incidents'];
 
-/** @param {HTMLElement} slot */
-export function mountUsageModels(slot) {
-  /** @type {UsageModelsResponse | null} */
-  let data = null;
+export function mountUsageModels(slot: HTMLElement) {
+  let data: UsageModelsResponse | null = null;
   let url = '';
-  /** @type {AbortController | null} */
-  let pending = null;
+  let pending: AbortController | null = null;
 
   function render() {
     const lang = normalizeLanguage(currentAppLanguage()) || 'en';
@@ -45,8 +41,7 @@ export function mountUsageModels(slot) {
     pending = null;
   }
 
-  /** @param {Parameters<typeof buildUsageModelsUrl>[0]} filter */
-  async function load(filter) {
+  async function load(filter: Parameters<typeof buildUsageModelsUrl>[0]) {
     const next = buildUsageModelsUrl(filter);
     if (next !== url) {
       // Another period: the previous figures would be read as its own.
@@ -58,7 +53,7 @@ export function mountUsageModels(slot) {
     const ac = new AbortController();
     pending = ac;
     try {
-      const res = /** @type {UsageModelsResponse} */ (await api('GET', next, undefined, { signal: ac.signal }));
+      const res = ((await api('GET', next, undefined, { signal: ac.signal })) as UsageModelsResponse);
       if (ac.signal.aborted) return;
       data = res;
     } catch (e) {

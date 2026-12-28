@@ -6,43 +6,39 @@ import { loadPresets } from '../composer/composer.js';
 import {
   today, creationBodyOptionA, scheduleBodyOptionA, initialStateOptionA, TIMES_MAX,
   chosenDateLabel, presetOptions, stepCount, summaryOptionA, presetText,
-} from './wakeups-pure.js';
-import { clockIcon } from './wakeups-display.js';
+} from './wakeups-pure.ts';
+import { clockIcon } from './wakeups-display.ts';
 import {
   icIn, icCalendar, icLoop, icPresets,
   buildInTab, buildDateTab, buildRecurringTab,
-} from './wakeups-ui-sections.js';
+} from './wakeups-ui-sections.ts';
 
-/** @typedef {import('./wakeups-pure.js').PanelState} PanelState */
-/** @typedef {import('./wakeups-pure.js').Preset} Preset */
-/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+export type PanelState = import('./wakeups-pure.ts').PanelState;
+export type Preset = import('./wakeups-pure.ts').Preset;
+export type Reply<R extends keyof import('../../../tests/front/types/api.generated.js').Routes> = import('../../../tests/front/types/api.generated.js').Reply<R>;
 
 const PREVIEW_WAITING_MS = 220;
 
-/**
- * @typedef {object} PanelCtx
- * @property {PanelState} state
- * @property {boolean} expandedBound
- * @property {boolean} openOtherDate
- * @property {boolean} openPresets
- * @property {Preset[]} presets
- * @property {boolean} readPresets
- * @property {HTMLElement} status
- * @property {number|null} timer
- * @property {number} rank
- * @property {() => void} syncUI
- * @property {() => void} preview
- */
+export type PanelCtx = {
+  state: PanelState;
+  expandedBound: boolean;
+  openOtherDate: boolean;
+  openPresets: boolean;
+  presets: Preset[];
+  readPresets: boolean;
+  status: HTMLElement;
+  timer: number|null;
+  rank: number;
+  syncUI: () => void;
+  preview: () => void;
+};
 
-/**
- * @param {PanelCtx} ctx
- */
-function tabsSection(ctx) {
-  const TABS = /** @type {Array<[string, string, () => SVGSVGElement]>} */ ([
+function tabsSection(ctx: PanelCtx) {
+  const TABS = ([
     ['in', 'rev.tab_in', icIn],
     ['date', 'rev.tab_at', icCalendar],
     ['recurring', 'rev.tab_recurring', icLoop],
-  ]);
+  ] as Array<[string, string, () => SVGSVGElement]>);
   const tabsBtn = TABS.map(([id, label, icFn]) => h('button', {
     class: 'rev-tab', type: 'button', dataset: { tab: id },
     'aria-pressed': String(id === 'in'),
@@ -87,10 +83,7 @@ function tabsSection(ctx) {
   };
 }
 
-/**
- * @param {PanelCtx} ctx
- */
-function boundSection(ctx) {
+function boundSection(ctx: PanelCtx) {
   const summaryBound = h('span', { class: 'rev-bound-txt' });
   const clampBtn = h('button', {
     class: 'rev-link-btn', type: 'button', text: tp('rev.bound'),
@@ -141,10 +134,7 @@ function boundSection(ctx) {
   return { boundBlock, boundDetail, modesBound, timesInput, timesBoundRow, dateBoundInput, summaryBound, clampBtn };
 }
 
-/**
- * @param {PanelCtx} ctx
- */
-function textSection(ctx) {
+function textSection(ctx: PanelCtx) {
   const btnPresets = h('button', {
     class: 'rev-preset-pill', type: 'button', 'aria-expanded': 'false',
     title: tp('rev.preset_tip'),
@@ -190,10 +180,10 @@ function textSection(ctx) {
     if (ctx.openPresets && !ctx.readPresets) {
       ctx.readPresets = true;
       clear(presetsList).appendChild(h('span', { class: 'faint rev-presets-empty', text: tp('common.loading') }));
-      loadPresets().then((/** @type {Preset[]} */ items) => {
+      loadPresets().then((items: Preset[]) => {
         ctx.presets = items;
         drawPresets();
-      }, (/** @type {Error} */ e) => {
+      }, (e: Error) => {
         ctx.readPresets = false;
         ctx.openPresets = false;
         presetsList.hidden = true;
@@ -206,14 +196,8 @@ function textSection(ctx) {
   return { textBlock, free, btnPresets, presetsList };
 }
 
-/**
- * Debounced server preview; stale out-of-order responses are discarded via rank.
- * @param {PanelCtx} ctx
- * @param {HTMLElement} summary
- * @param {{id: number|string}} t
- * @returns {() => void}
- */
-function previewOf(ctx, summary, t) {
+/** Debounced server preview; stale out-of-order responses are discarded via rank. */
+function previewOf(ctx: PanelCtx, summary: HTMLElement, t: {id: number|string}): () => void {
   return () => {
     clearTimeout(ctx.timer ?? undefined);
     const me = ++ctx.rank;
@@ -228,8 +212,8 @@ function previewOf(ctx, summary, t) {
     ctx.timer = setTimeout(async () => {
       try {
         // The path holds the thread id, so api() has no route key for it: the answer type is named here.
-        const rep = await /** @type {Promise<Reply<'POST /api/v3/ui/threads/{thread_id}/wakeups/preview'>>} */ (
-          api('POST', `/api/v3/ui/threads/${t.id}/wakeups/preview`, r.payload));
+        const rep = await (
+          api('POST', `/api/v3/ui/threads/${t.id}/wakeups/preview`, r.payload) as Promise<Reply<'POST /api/v3/ui/threads/{thread_id}/wakeups/preview'>>);
         if (me !== ctx.rank) return;
         summary.className = 'rev-live';
         summary.replaceChildren(
@@ -245,12 +229,7 @@ function previewOf(ctx, summary, t) {
   };
 }
 
-/**
- * @param {PanelCtx} ctx
- * @param {{tabs: ReturnType<typeof tabsSection>, bound: ReturnType<typeof boundSection>, otherDateInput: HTMLInputElement}} parts
- * @returns {() => void}
- */
-function syncOf(ctx, { tabs, bound, otherDateInput }) {
+function syncOf(ctx: PanelCtx, { tabs, bound, otherDateInput }: {tabs: ReturnType<typeof tabsSection>, bound: ReturnType<typeof boundSection>, otherDateInput: HTMLInputElement}): () => void {
   return () => {
     const now = new Date();
     const todayKey = today(now);
@@ -293,11 +272,7 @@ function syncOf(ctx, { tabs, bound, otherDateInput }) {
   };
 }
 
-/**
- * @param {{ctx: PanelCtx, text: ReturnType<typeof textSection>, show: (on: boolean) => void, putDown: HTMLElement}} parts
- * @returns {(ev: KeyboardEvent) => void}
- */
-function keydownOf({ ctx, text, show, putDown }) {
+function keydownOf({ ctx, text, show, putDown }: {ctx: PanelCtx, text: ReturnType<typeof textSection>, show: (on: boolean) => void, putDown: HTMLElement}): (ev: KeyboardEvent) => void {
   return (ev) => {
     if (ev.key === 'Escape') {
       ev.stopPropagation();
@@ -310,7 +285,7 @@ function keydownOf({ ctx, text, show, putDown }) {
       show(false);
       return;
     }
-    if (ev.key === 'Enter' && /** @type {HTMLElement} */ (ev.target).tagName === 'INPUT') {
+    if (ev.key === 'Enter' && (ev.target as HTMLElement).tagName === 'INPUT') {
       ev.preventDefault();
       putDown.click();
     }
@@ -321,12 +296,7 @@ function keydownOf({ ctx, text, show, putDown }) {
   };
 }
 
-/**
- * @param {{ctx: PanelCtx, text: ReturnType<typeof textSection>, tabs: ReturnType<typeof tabsSection>, bound: ReturnType<typeof boundSection>, show: (on: boolean) => void, putDown: HTMLButtonElement}} parts
- * @param {{id: number|string}} t
- * @returns {() => Promise<void>}
- */
-function submitOf({ ctx, text, tabs, bound, show, putDown }, t) {
+function submitOf({ ctx, text, tabs, bound, show, putDown }: {ctx: PanelCtx, text: ReturnType<typeof textSection>, tabs: ReturnType<typeof tabsSection>, bound: ReturnType<typeof boundSection>, show: (on: boolean) => void, putDown: HTMLButtonElement}, t: {id: number|string}): () => Promise<void> {
   return async () => {
     const r = creationBodyOptionA(text.free.value, ctx.state, new Date());
     if (r.error) {
@@ -341,8 +311,8 @@ function submitOf({ ctx, text, tabs, bound, show, putDown }, t) {
     clear(ctx.status);
     try {
       // The path holds the thread id, so api() has no route key for it: the answer type is named here.
-      await /** @type {Promise<Reply<'POST /api/v3/ui/threads/{thread_id}/wakeups'>>} */ (
-        api('POST', `/api/v3/ui/threads/${t.id}/wakeups`, r.payload));
+      await (
+        api('POST', `/api/v3/ui/threads/${t.id}/wakeups`, r.payload) as Promise<Reply<'POST /api/v3/ui/threads/{thread_id}/wakeups'>>);
       text.free.value = '';
       show(false);
     } catch (e) {
@@ -352,12 +322,8 @@ function submitOf({ ctx, text, tabs, bound, show, putDown }, t) {
   };
 }
 
-/**
- * @param {{id: number|string}} t
- */
-export function formWakeup(t) {
-  /** @type {PanelCtx} */
-  const ctx = {
+export function formWakeup(t: {id: number|string}) {
+  const ctx: PanelCtx = {
     state: initialStateOptionA(new Date()),
     expandedBound: false,
     openOtherDate: false,
@@ -424,7 +390,7 @@ export function formWakeup(t) {
     text: tr('threads.schedule'),
   });
 
-  const show = (/** @type {boolean} */ on) => {
+  const show = (on: boolean) => {
     panel.hidden = !on;
     button.hidden = on;
     button.setAttribute('aria-expanded', String(on));

@@ -1,19 +1,14 @@
-// @ts-check
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/usage/models'>} UsageModelsResponse */
-/** @typedef {NonNullable<UsageModelsResponse['paid']>[number]} UsageModelRow */
+export type UsageModelsResponse = import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/usage/models'>;
+export type UsageModelRow = NonNullable<UsageModelsResponse['paid']>[number];
 
 import { translate } from '../i18n/i18n-pure.js';
 import { formatInteger } from '../core/formats-pure.js';
-import { exploreLevelLabel } from './usage-explore-pure.js';
-import { formatDurationSeconds } from './usage-top-pure.js';
-import { formatQuotaShareText } from './usage-quota-share-pure.js';
+import { exploreLevelLabel } from './usage-explore-pure.ts';
+import { formatDurationSeconds } from './usage-top-pure.ts';
+import { formatQuotaShareText } from './usage-quota-share-pure.ts';
 
-/**
- * @param {{ window: string, from?: string|null, to?: string|null }} filter
- * @returns {string}
- */
-export function buildUsageModelsUrl(filter) {
+export function buildUsageModelsUrl(filter: { window: string, from?: string|null, to?: string|null }): string {
   const p = new URLSearchParams();
   if (filter.window === 'custom' && filter.from && filter.to) {
     p.set('from', filter.from);
@@ -24,13 +19,11 @@ export function buildUsageModelsUrl(filter) {
   return `/api/v3/ui/usage/models?${p.toString()}`;
 }
 
-/** @param {number|null|undefined} n @param {'fr'|'en'} lang @returns {string} */
-function figure(n, lang) {
+function figure(n: number|null|undefined, lang: 'fr'|'en'): string {
   return n == null ? '—' : formatInteger(Math.round(n), lang);
 }
 
-/** @param {UsageModelRow} row @param {'fr'|'en'} lang @returns {string} */
-function shareText(row, lang) {
+function shareText(row: UsageModelRow, lang: 'fr'|'en'): string {
   if (row.billing_tier !== 'paid') return formatQuotaShareText(null, lang, { billingTier: row.billing_tier });
   if (row.median_share_pct == null) return '—';
   return formatQuotaShareText({
@@ -41,8 +34,7 @@ function shareText(row, lang) {
   }, lang);
 }
 
-/** @param {UsageModelRow} row @param {'fr'|'en'} lang */
-function rowModel(row, lang) {
+function rowModel(row: UsageModelRow, lang: 'fr'|'en') {
   const plan = row.billing_tier === 'paid'
     ? [row.account_label || row.provider, row.window].filter(Boolean).join(' · ')
     : translate(lang, `usage.models_tier_${row.billing_tier}`);
@@ -65,16 +57,11 @@ function rowModel(row, lang) {
   };
 }
 
-/**
- * Ground truth: return null without a response so nothing unmeasured is shown (#836).
- * @param {UsageModelsResponse|null|undefined} res
- * @param {'fr'|'en'} lang
- */
-export function buildUsageModelsTable(res, lang) {
+/** Ground truth: return null without a response so nothing unmeasured is shown (#836). */
+export function buildUsageModelsTable(res: UsageModelsResponse|null|undefined, lang: 'fr'|'en') {
   if (!res) return null;
   const rows = [...(res.paid ?? []), ...(res.unshared ?? [])].map((r) => rowModel(r, lang));
-  /** @type {string[]} */
-  const notes = [];
+  const notes: string[] = [];
   if (rows.some((r) => r.tooFew)) notes.push(translate(lang, 'usage.models_too_few', { n: res.min_launches }));
   if (res.unknown_share > 0) notes.push(translate(lang, 'usage.models_unknown_share', { n: res.unknown_share }));
   if (res.mixed_plans > 0) notes.push(translate(lang, 'usage.models_mixed_plans', { n: res.mixed_plans }));

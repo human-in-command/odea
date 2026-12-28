@@ -1,4 +1,3 @@
-// @ts-check
 
 import { h } from '../core/core.js';
 import { formatPercent } from '../core/formats-pure.js';
@@ -8,16 +7,9 @@ import { quotaRowsOf } from '../plans/subscription-quotas-pure.js';
 
 export { isMultiQuota } from '../plans/subscription-quotas-pure.js';
 
-/**
- * @typedef {Parameters<typeof quotaRowsOf>[0]} QuotaHolderArg
- */
+export type QuotaHolderArg = Parameters<typeof quotaRowsOf>[0];
 
-/**
- * @param {QuotaHolderArg} c
- * @param {number} [nowMs]
- * @returns {HTMLElement[]}
- */
-export function quotaGaugeBlocks(c, nowMs = Date.now()) {
+export function quotaGaugeBlocks(c: QuotaHolderArg, nowMs: number = Date.now()): HTMLElement[] {
   return quotaRowsOf(c, nowMs).map((row) => {
     const due = row.resetsAt ? dueDate(row.resetsAt) : null;
     const retry = row.state === 'paused' && row.retryAt ? dueDate(row.retryAt) : null;

@@ -1,4 +1,3 @@
-// @ts-check
 
 import { api, h } from '../core/core.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
@@ -7,21 +6,12 @@ import { refreshPlans } from '../plans/plans.js';
 import { chooseModel, levelRows, restoreLevel } from '../plans/subscription-models-pure.js';
 import { isMultiQuota, quotaKeysOf, quotaName } from '../plans/subscription-quotas-pure.js';
 
-/** @typedef {import('../plans/account-quota-pure.js').SubscriptionAccount} SubscriptionAccount */
-/** @typedef {import('../../../tests/front/types/api.generated.js').OrchestrationLevelsPanelJSON} PanelView */
+export type SubscriptionAccount = import('../plans/account-quota-pure.js').SubscriptionAccount;
+export type PanelView = import('../../../tests/front/types/api.generated.js').OrchestrationLevelsPanelJSON;
 
-/** @type {Set<string>} */
-const adding = new Set();
+const adding: Set<string> = new Set();
 
-/**
- * @param {SubscriptionAccount} c
- * @param {PanelView | null} view
- * @param {HTMLElement} msg
- * @param {() => Promise<void>} onReload
- * @param {import('../plans/subscription-models-pure.js').QuotaView | null} quota
- * @returns {HTMLElement | null}
- */
-function levelModels(c, view, msg, onReload, quota) {
+function levelModels(c: SubscriptionAccount, view: PanelView | null, msg: HTMLElement, onReload: () => Promise<void>, quota: import('../plans/subscription-models-pure.js').QuotaView | null): HTMLElement | null {
   if (!view) return h('div', { class: 'sp-levels faint', text: tp('abonnements.models_failed') });
   const tool = c.preferred_tool || '';
   const provider = c.provider || '';
@@ -29,16 +19,13 @@ function levelModels(c, view, msg, onReload, quota) {
   const scopeKey = `${provider}|${tool}|${quotaKey}`;
   const { rows, missing, options, more, others } = levelRows(view.models, provider, tool, view.choices || [], quota);
   if (!options.length && !more.length) return null;
-  /** @param {HTMLElement} control @param {ReturnType<typeof chooseModel> | ReturnType<typeof restoreLevel>} choices */
   // cast: `control` is a select or a button, and `action` only sets their `disabled`
-  const send = (control, choices) => action([/** @type {HTMLButtonElement} */ (control)], msg, async () => {
-    await /** @type {Promise<import('../../../tests/front/types/api.generated.js').Reply<'PUT /api/v3/ui/model-selection/levels'>>} */ (api('PUT', '/api/v3/ui/model-selection/levels', { choices }));
+  const send = (control: HTMLElement, choices: ReturnType<typeof chooseModel> | ReturnType<typeof restoreLevel>) => action([(control as HTMLButtonElement)], msg, async () => {
+    await (api('PUT', '/api/v3/ui/model-selection/levels', { choices }) as Promise<import('../../../tests/front/types/api.generated.js').Reply<'PUT /api/v3/ui/model-selection/levels'>>);
     refreshPlans();
   }, onReload);
-  /** @param {{key: string, name: string}} o */
-  const option = (o) => h('option', { value: o.key, text: o.name });
-  /** @param {{rank: number, label: string, own: boolean}} r @param {string} current */
-  const line = (r, current) => {
+  const option = (o: {key: string, name: string}) => h('option', { value: o.key, text: o.name });
+  const line = (r: {rank: number, label: string, own: boolean}, current: string) => {
     const id = `sp-${c.id}-${r.rank}${quotaKey ? `-${quotaKey}` : ''}`;
     const sel = h('select', { id, class: `sp-model${current ? '' : ' none'}`, 'aria-label': tp('abonnements.level_model', { level: r.label }) },
       h('option', { value: '', text: tp('abonnements.no_model') }), options.map(option),
@@ -68,22 +55,15 @@ function levelModels(c, view, msg, onReload, quota) {
   if (add) add.addEventListener('click', () => {
     adding.add(scopeKey);
     // Non-null invariant: same view always redraws the box.
-    const next = /** @type {HTMLElement} */ (levelModels(c, view, msg, onReload, quota));
+    const next = (levelModels(c, view, msg, onReload, quota) as HTMLElement);
     box.replaceWith(next);
-    const first = /** @type {HTMLElement | null} */ (next.querySelector('.sp-model.none'));
+    const first = (next.querySelector('.sp-model.none') as HTMLElement | null);
     if (first) first.focus();
   });
   return box;
 }
 
-/**
- * @param {SubscriptionAccount} c
- * @param {PanelView | null} view
- * @param {HTMLElement} msg
- * @param {() => Promise<void>} onReload
- * @returns {HTMLElement | null}
- */
-export function levelBoxes(c, view, msg, onReload) {
+export function levelBoxes(c: SubscriptionAccount, view: PanelView | null, msg: HTMLElement, onReload: () => Promise<void>): HTMLElement | null {
   if (!view || !isMultiQuota(c)) return levelModels(c, view, msg, onReload, null);
   const quotas = quotaKeysOf(c).map((key) => {
     const box = levelModels(c, view, msg, onReload, { key, accountId: c.id ?? null, slots: view?.level_slots ?? null });

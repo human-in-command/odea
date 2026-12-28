@@ -532,7 +532,7 @@ test('subscriptions keeps ribbon order, renders segmented arbitration selector, 
     dom.body.appendChild(viewEl);
     dom.body.appendChild(ribbonEl);
 
-    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.js');
+    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.ts');
     setAppLanguage('en');
     await loadSubscriptions();
 

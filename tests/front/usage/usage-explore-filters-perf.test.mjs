@@ -6,7 +6,7 @@ import {
   defaultExploreFilter,
   toParisDateTimeInput,
   verifyCompareSessionsInvariant,
-} from '../../../web/js/usage/usage-explore-pure.js';
+} from '../../../web/js/usage/usage-explore-pure.ts';
 import {
   EXPLORE_SESSIONS_PAGE_SIZE,
   createExploreFilterOptionsCache,
@@ -18,7 +18,7 @@ import {
   resolveExploreFilterOptions,
   resolveExploreNavigationFilter,
   validateParisDateTimeRange,
-} from '../../../web/js/usage/usage-explore-view-pure.js';
+} from '../../../web/js/usage/usage-explore-view-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 class MockNode {}
@@ -503,7 +503,7 @@ test('sessions pagination bounds initial DOM to 50 rows, keeps total & invariant
 
   await withMockDom(async () => {
     setAppLanguage('en');
-    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
+    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.ts');
     const resp = makeRichResponse(125);
     const inv = verifyCompareSessionsInvariant(resp.compare, resp.sessions);
     assert.equal(inv.matches, true, `invariant mismatch: ${inv.mismatches.join(', ')}`);
@@ -545,7 +545,7 @@ test('sessions pagination bounds initial DOM to 50 rows, keeps total & invariant
 
 test('metric switch is instant (0 fetches) and filter/groupBy click does 0 synchronous full redraw before response', async () => {
   await withMockDom(async () => {
-    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
+    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.ts');
     const { t: tr } = await import('../../../web/js/i18n/i18n.js');
     const resp = makeRichResponse(2);
     resp.compare.total.calls = 100;
@@ -611,7 +611,7 @@ test('metric switch is instant (0 fetches) and filter/groupBy click does 0 synch
 
 test('hidden view guard prevents late render, open <select> survives refresh, and sentinel Compare keys are non-clickable', async () => {
   await withMockDom(async () => {
-    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
+    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.ts');
     const resp = makeRichResponse(2);
     resp.compare = {
       group_by: 'tool',
@@ -710,7 +710,7 @@ test('resolveExploreNavigationFilter preserves active filters on tab return and 
 
 test('custom range popover preserves user draft on validation error and submits Paris-parsed UTC ISO', async () => {
   await withMockDom(async () => {
-    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
+    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.ts');
     const { t: tr } = await import('../../../web/js/i18n/i18n.js');
     const resp = makeRichResponse(2);
     /** @type {string[]} */
@@ -762,7 +762,7 @@ test('custom range popover preserves user draft on validation error and submits 
 
 test('rhythm bar keyboard Enter selects and toggles a time slice', async () => {
   await withMockDom(async () => {
-    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
+    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.ts');
     const resp = makeRichResponse(2);
     const host = makeMockElement('div');
     const ctrl = mountUsageExplore(/** @type {HTMLElement} */ (/** @type {unknown} */ (host)), {
@@ -851,7 +851,7 @@ test('usage.js aborts in-flight fetch on route departure, defers hidden odea:con
     }));
 
     const stateMod = await import('../../../web/js/shell/state.js');
-    const usageMod = await import('../../../web/js/usage/usage.js');
+    const usageMod = await import('../../../web/js/usage/usage.ts');
     const resp = makeRichResponse(2);
     try {
       stateMod.setCurrent('consommation');

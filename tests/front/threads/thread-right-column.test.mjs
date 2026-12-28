@@ -4,7 +4,7 @@ import { briefLabel, modelPill } from '../../../web/js/participants/model-pure.j
 import { threadSessionItems } from '../../../web/js/sessions/session-actions-pure.js';
 import { layerPath, refFromPath, validRef } from '../../../web/js/documents/documents-screen-pure.js';
 import { eventRendering } from '../../../web/js/events/events-pure.js';
-import { sortActiveWakeups } from '../../../web/js/wakeups/wakeups-display-pure.js';
+import { sortActiveWakeups } from '../../../web/js/wakeups/wakeups-display-pure.ts';
 import { splitThreadDecisions } from '../../../web/js/threads/one-to-one-thread-pure.js';
 import { codesSessions, threadParticipantsLayoutSig, threadParticipantsSig } from '../../../web/js/threads/thread-sheet-pure.js';
 

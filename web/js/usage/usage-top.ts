@@ -1,22 +1,20 @@
-// @ts-check
 
-/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
-/** @typedef {Reply<'GET /api/v3/ui/usage'>} UiUsageResponse */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageSubscriptionsSummary} Apiv3UsageSubscriptionsSummary */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaEstimate} Apiv3UsagePaidQuotaEstimate */
+export type Reply<R extends keyof import('../../../tests/front/types/api.generated.js').Routes> = import('../../../tests/front/types/api.generated.js').Reply<R>;
+export type UiUsageResponse = Reply<'GET /api/v3/ui/usage'>;
+export type Apiv3UsageSubscriptionsSummary = import('../../../tests/front/types/api.generated.js').Apiv3UsageSubscriptionsSummary;
+export type Apiv3UsagePaidQuotaEstimate = import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaEstimate;
 
 import { clear, h } from '../core/core.js';
 import { unreadSentence } from '../core/unread-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { buildContextCostModel, buildHandoffsModel, buildHeadlineModel,
-  buildSubscriptionsModel, hasUsageTopData } from './usage-top-pure.js';
-import { buildQuotaDetailModel } from './usage-quota-share-pure.js';
+  buildSubscriptionsModel, hasUsageTopData } from './usage-top-pure.ts';
+import { buildQuotaDetailModel } from './usage-quota-share-pure.ts';
 
 let quotasExpanded = false;
 const expandedQuotaKeys = new Set();
 
-/** @param {ReturnType<typeof buildHeadlineModel>} model @returns {HTMLElement|null} */
-function renderHeadlineCard(model) {
+function renderHeadlineCard(model: ReturnType<typeof buildHeadlineModel>): HTMLElement|null {
   if (!model) return null;
   const facts = model.facts.map((f) => h('div', { class: 'ut-fact' },
     h('span', { class: 'ut-fact-lbl', text: f.label }),
@@ -32,10 +30,9 @@ function renderHeadlineCard(model) {
     h('div', { class: 'ut-facts' }, ...facts));
 }
 
-/** @typedef {NonNullable<ReturnType<typeof buildSubscriptionsModel>>['visiblePaid'][number]} PaidQuotaRow */
+export type PaidQuotaRow = NonNullable<ReturnType<typeof buildSubscriptionsModel>>['visiblePaid'][number];
 
-/** @param {PaidQuotaRow} r @returns {HTMLElement} */
-function renderQuotaBar(r) {
+function renderQuotaBar(r: PaidQuotaRow): HTMLElement {
   const fillStyle = r.utilPct != null ? `width:${r.utilPct}%` : 'width:0%';
   const elapsedEl = r.elapsedPct != null
     ? h('span', { class: 'ut-elapsed', style: `left:${r.elapsedPct}%` })
@@ -47,11 +44,8 @@ function renderQuotaBar(r) {
     h('span', { class: 'ut-q-pct', text: r.utilText }));
 }
 
-/**
- * Ground truth: omit drawer when model is null rather than guessing.
- * @param {ReturnType<typeof buildQuotaDetailModel>} model @returns {HTMLElement|null}
- */
-function renderQuotaDrawer(model) {
+/** Ground truth: omit drawer when model is null rather than guessing. */
+function renderQuotaDrawer(model: ReturnType<typeof buildQuotaDetailModel>): HTMLElement|null {
   if (!model) return null;
   const lines = model.lines.map((ln) => h('div', { class: 'ut-qdetail' },
     h('span', { class: 'ut-qdetail-lbl', text: ln.label }),
@@ -59,8 +53,7 @@ function renderQuotaDrawer(model) {
   return h('div', { class: 'ut-quotas-drawer' }, ...lines);
 }
 
-/** @param {PaidQuotaRow} r @param {HTMLElement|null} [expandBtn] @returns {HTMLElement} */
-function renderCompactPaidRow(r, expandBtn = null) {
+function renderCompactPaidRow(r: PaidQuotaRow, expandBtn: HTMLElement|null = null): HTMLElement {
   return h('div', { class: `ut-qrow-compact is-${r.tone}` },
     h('div', { class: 'ut-qc-id' },
       h('span', { class: 'ut-q-name', text: r.accountLabel }),
@@ -75,8 +68,7 @@ function renderCompactPaidRow(r, expandBtn = null) {
       r.quotaMarginExceedsShare ? h('span', { class: 'ut-qc-est-margin-high', text: tr('usage.quota_share_margin_high') }) : null));
 }
 
-/** @param {PaidQuotaRow} r @param {HTMLElement|null} [expandBtn] @returns {HTMLElement} */
-function renderFullPaidRow(r, expandBtn = null) {
+function renderFullPaidRow(r: PaidQuotaRow, expandBtn: HTMLElement|null = null): HTMLElement {
   return h('div', { class: `ut-qrow is-${r.tone}` },
     h('div', { class: 'ut-q-acct' },
       h('span', { class: 'ut-q-name', text: r.accountLabel }),
@@ -98,36 +90,27 @@ function renderFullPaidRow(r, expandBtn = null) {
     h('div', { class: 'ut-q-cell ut-mono', text: r.cacheText }));
 }
 
-/** @param {ReturnType<typeof buildSubscriptionsModel>} model @param {Apiv3UsageSubscriptionsSummary|null|undefined} sub @param {number} nowMs @param {Apiv3UsagePaidQuotaEstimate[]} [quotaEstimates] @returns {HTMLElement|null} */
-function renderSubscriptionsCard(model, sub, nowMs, quotaEstimates = []) {
+function renderSubscriptionsCard(model: ReturnType<typeof buildSubscriptionsModel>, sub: Apiv3UsageSubscriptionsSummary|null|undefined, nowMs: number, quotaEstimates: Apiv3UsagePaidQuotaEstimate[] = []): HTMLElement|null {
   if (!model) return null;
   const estByAcc = new Map((quotaEstimates || []).map((e) => [e.tool_account_id, e]));
   const winByAcc = new Map(((sub && sub.paid) || []).map((w) => [w.tool_account_id, w]));
 
-  /** @type {HTMLElement | null} */
-  let sectionEl = null;
-  /**
-   * @param {string} [focusSel]
-   */
-  const rerender = (focusSel) => {
+  let sectionEl: HTMLElement | null = null;
+  const rerender = (focusSel?: string) => {
     const nextEl = renderSubscriptionsCard(buildSubscriptionsModel(sub, nowMs, undefined, quotasExpanded, quotaEstimates), sub, nowMs, quotaEstimates);
     if (sectionEl && nextEl) {
       sectionEl.replaceWith(nextEl);
       if (focusSel) {
-        const nextBtn = /** @type {HTMLButtonElement | null} */ (nextEl.querySelector(focusSel));
+        const nextBtn = (nextEl.querySelector(focusSel) as HTMLButtonElement | null);
         if (nextBtn) nextBtn.focus();
       }
     }
   };
-  /**
-   * @param {string} key @param {'paid'|'free'|'local'} tier @param {number} id
-   */
-  const drawerFor = (key, tier, id) => {
+  const drawerFor = (key: string, tier: 'paid'|'free'|'local', id: number) => {
     if (!expandedQuotaKeys.has(key)) return null;
     return renderQuotaDrawer(buildQuotaDetailModel(estByAcc.get(id), tier === 'paid' ? winByAcc.get(id) : undefined));
   };
-  /** @param {string} key */
-  const expandBtnFor = (key) => h('button', {
+  const expandBtnFor = (key: string) => h('button', {
     class: 'ut-expand-btn',
     type: 'button',
     'aria-expanded': String(expandedQuotaKeys.has(key)),
@@ -138,13 +121,9 @@ function renderSubscriptionsCard(model, sub, nowMs, quotaEstimates = []) {
       rerender(`[data-quota-key="${key}"] .ut-expand-btn`);
     },
   });
-  /**
-   * @param {string} key @param {'paid'|'free'|'local'} tier @param {number} id @param {HTMLElement} rowEl
-   */
-  const wrapRow = (key, tier, id, rowEl) => h('div', { class: 'ut-qrow-wrap', 'data-quota-key': key }, rowEl, drawerFor(key, tier, id));
+  const wrapRow = (key: string, tier: 'paid'|'free'|'local', id: number, rowEl: HTMLElement) => h('div', { class: 'ut-qrow-wrap', 'data-quota-key': key }, rowEl, drawerFor(key, tier, id));
 
-  /** @type {(HTMLElement | null)[]} */
-  let bodyEls = [];
+  let bodyEls: (HTMLElement | null)[] = [];
   if (!model.expanded) {
     if (model.visiblePaid.length > 0) {
       bodyEls = [h('div', { class: 'ut-qlist-compact' },
@@ -205,8 +184,7 @@ function renderSubscriptionsCard(model, sub, nowMs, quotaEstimates = []) {
   return sectionEl;
 }
 
-/** @param {ReturnType<typeof buildHandoffsModel>} model @returns {HTMLElement|null} */
-function renderHandoffsCard(model) {
+function renderHandoffsCard(model: ReturnType<typeof buildHandoffsModel>): HTMLElement|null {
   if (!model) return null;
   const causes = model.causes.map((c) => h('div', { class: 'ut-cause' },
     h('span', { class: 'ut-cause-lbl', text: c.label }),
@@ -225,8 +203,7 @@ function renderHandoffsCard(model) {
     sleepRow);
 }
 
-/** @param {ReturnType<typeof buildContextCostModel>} model @returns {HTMLElement|null} */
-function renderContextCostCard(model) {
+function renderContextCostCard(model: ReturnType<typeof buildContextCostModel>): HTMLElement|null {
   if (!model) return null;
   const rows = model.buckets.map((b) => h('div', { class: 'ut-bucket' },
     h('span', { class: 'ut-bucket-lbl', text: b.label }),
@@ -241,19 +218,14 @@ function renderContextCostCard(model) {
     rows.length > 0 ? h('div', { class: 'ut-buckets' }, ...rows) : null);
 }
 
-/**
- * @param {HTMLElement|null} container
- * @param {UiUsageResponse|null|undefined} usage
- * @param {number} [nowMs]
- */
-export function renderUsageTop(container, usage, nowMs = Date.now()) {
+export function renderUsageTop(container: HTMLElement|null, usage: UiUsageResponse|null|undefined, nowMs: number = Date.now()) {
   if (!container) return;
   if (!hasUsageTopData(usage)) {
     container.hidden = true;
     clear(container);
     return;
   }
-  const u = /** @type {UiUsageResponse} */ (usage);
+  const u = (usage as UiUsageResponse);
   container.hidden = false;
   const headlineEl = renderHeadlineCard(buildHeadlineModel(u.headline, nowMs, undefined, u.subscriptions));
   const subsEl = renderSubscriptionsCard(buildSubscriptionsModel(u.subscriptions, nowMs, undefined, quotasExpanded, u.quota_estimates, u.unread), u.subscriptions, nowMs, u.quota_estimates);

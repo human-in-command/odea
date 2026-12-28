@@ -18,15 +18,15 @@ import {
   parseExploreUrlSearch,
   sessionPrimaryTitle,
   verifyCompareSessionsInvariant,
-} from '../../../web/js/usage/usage-explore-pure.js';
-import { resolveExploreFilterOptions } from '../../../web/js/usage/usage-explore-view-pure.js';
+} from '../../../web/js/usage/usage-explore-pure.ts';
+import { resolveExploreFilterOptions } from '../../../web/js/usage/usage-explore-view-pure.ts';
 import {
   assignCompareColorSlots,
   buildRhythmViewModel,
   pointerRatioToBarIndex,
   resolveDragSliceBounds,
   sliceRangeFromBars,
-} from '../../../web/js/usage/usage-explore-chart-pure.js';
+} from '../../../web/js/usage/usage-explore-chart-pure.ts';
 
 class MockNode {}
 
@@ -548,7 +548,7 @@ test('Compare total strictly equals sum of Sessions in the slice and filter opti
 test('mounted exploration UI renders no empty lineage/minute blocks when PR 2c fields are absent and syncs URL/slice', async () => {
   await withMockDom(async () => {
     const { chooseLanguage } = await import('../../../web/js/i18n/i18n.js');
-    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
+    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.ts');
     chooseLanguage('fr');
     const resp = sampleResponse();
     const syncedUrls = [];
@@ -600,7 +600,7 @@ test('mounted exploration UI renders no empty lineage/minute blocks when PR 2c f
 
 test('mounted exploration UI renders lineage & minute detail only when populated', async () => {
   await withMockDom(async () => {
-    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
+    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.ts');
     const resp = sampleResponse();
     resp.sessions[0].lineage = [
       {
@@ -665,7 +665,7 @@ test('mounted exploration UI renders lineage & minute detail only when populated
 });
 
 test('buildExploreMinutesUrl omits empty bounds on default windows and caps span at 6h', async () => {
-  const { buildExploreMinutesUrl, defaultExploreFilter } = await import('../../../web/js/usage/usage-explore-pure.js');
+  const { buildExploreMinutesUrl, defaultExploreFilter } = await import('../../../web/js/usage/usage-explore-pure.ts');
   const def = defaultExploreFilter();
   assert.equal(buildExploreMinutesUrl(701, def), '/api/v3/usage/sessions/701/minutes');
 
@@ -740,7 +740,7 @@ test('usage.js mounts mountUsageExplore into #usage-explore-slot alongside #usag
 
     try {
       const stateMod = await import('../../../web/js/shell/state.js');
-      const usageMod = await import('../../../web/js/usage/usage.js');
+      const usageMod = await import('../../../web/js/usage/usage.ts');
       setAppLanguage('en');
       stateMod.setCurrent('consommation');
       assert.equal(usageMod.USAGE_EXPLORE_SLOT_ID, 'usage-explore-slot');

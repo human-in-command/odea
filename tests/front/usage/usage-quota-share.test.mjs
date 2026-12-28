@@ -8,7 +8,7 @@ import {
   formatGaugeDelta,
   formatQuotaShareText,
   formatSessionQuotaShare,
-} from '../../../web/js/usage/usage-quota-share-pure.js';
+} from '../../../web/js/usage/usage-quota-share-pure.ts';
 
 function makeEstimate(overrides = {}) {
   return {

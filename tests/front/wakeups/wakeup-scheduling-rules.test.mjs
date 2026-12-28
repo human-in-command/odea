@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const dossier = '../../../web/js/';
-const P = await import(fileURLToPath(new URL(dossier + 'wakeups/wakeups-pure.js', import.meta.url)));
+const P = await import(fileURLToPath(new URL(dossier + 'wakeups/wakeups-pure.ts', import.meta.url)));
 
 let n = 0; let failures = 0;
 function cas(name, f) {

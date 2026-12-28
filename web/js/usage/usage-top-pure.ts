@@ -1,57 +1,47 @@
-// @ts-check
 
-/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
-/**
- * @typedef {Reply<'GET /api/v3/ui/usage'>} UiUsageResponse
- * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageHeadline} Apiv3UsageHeadline
- * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageSubscriptionsSummary} Apiv3UsageSubscriptionsSummary
- * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaWindow} Apiv3UsagePaidQuotaWindow
- * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaEstimate} Apiv3UsagePaidQuotaEstimate
- * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageAccountActivity} Apiv3UsageAccountActivity
- * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageHandoffsSummary} Apiv3UsageHandoffsSummary
- * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageContextCostSummary} Apiv3UsageContextCostSummary
- * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageContextBucket} Apiv3UsageContextBucket
- * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier
- */
+export type Reply<R extends keyof import('../../../tests/front/types/api.generated.js').Routes> = import('../../../tests/front/types/api.generated.js').Reply<R>;
+export type UiUsageResponse = Reply<'GET /api/v3/ui/usage'>;
+export type Apiv3UsageHeadline = import('../../../tests/front/types/api.generated.js').Apiv3UsageHeadline;
+export type Apiv3UsageSubscriptionsSummary = import('../../../tests/front/types/api.generated.js').Apiv3UsageSubscriptionsSummary;
+export type Apiv3UsagePaidQuotaWindow = import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaWindow;
+export type Apiv3UsagePaidQuotaEstimate = import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaEstimate;
+export type Apiv3UsageAccountActivity = import('../../../tests/front/types/api.generated.js').Apiv3UsageAccountActivity;
+export type Apiv3UsageHandoffsSummary = import('../../../tests/front/types/api.generated.js').Apiv3UsageHandoffsSummary;
+export type Apiv3UsageContextCostSummary = import('../../../tests/front/types/api.generated.js').Apiv3UsageContextCostSummary;
+export type Apiv3UsageContextBucket = import('../../../tests/front/types/api.generated.js').Apiv3UsageContextBucket;
+export type Apiv3BillingTier = import('../../../tests/front/types/api.generated.js').Apiv3BillingTier;
 
 import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.js';
 import { formatDateTime, formatDecimal, formatInteger, formatPercent, formatShortDayDateTime,
   formatShortDayTime, formatTokensShort, formatUsd } from '../core/formats-pure.js';
 import { moment } from '../plans/quota-forecast-pure.js';
-import { classifyQuotaCardState, formatGaugeDelta } from './usage-quota-share-pure.js';
+import { classifyQuotaCardState, formatGaugeDelta } from './usage-quota-share-pure.ts';
 
 const IMMINENT_MS = 2 * 3600e3;
 
-/** @type {Apiv3UsageContextBucket[]} */
-const CONTEXT_BUCKET_ORDER = ['lt_100k', '100k_200k', '200k_300k', 'gt_300k'];
+const CONTEXT_BUCKET_ORDER: Apiv3UsageContextBucket[] = ['lt_100k', '100k_200k', '200k_300k', 'gt_300k'];
 
-/** @type {ReadonlySet<string>} */
-const PRESSURE_VERDICTS = new Set(['full', 'runs_out', 'likely_runs_out']);
-/** @type {ReadonlySet<string>} */
-const HOLDING_VERDICTS = new Set(['holds', 'likely_holds']);
+const PRESSURE_VERDICTS: ReadonlySet<string> = new Set(['full', 'runs_out', 'likely_runs_out']);
+const HOLDING_VERDICTS: ReadonlySet<string> = new Set(['holds', 'likely_holds']);
 
-/** @param {string|null|undefined} [lang] @returns {'fr'|'en'} */
-function langOf(lang) {
+function langOf(lang?: string|null|undefined): 'fr'|'en' {
   return normalizeLanguage(lang || currentAppLanguage()) || 'en';
 }
 
-/** @param {string} key @param {Record<string, string|number>} [vars] @param {string|null|undefined} [lang] @returns {string} */
-function msg(key, vars, lang) {
+function msg(key: string, vars?: Record<string, string|number>, lang?: string|null|undefined): string {
   const l = langOf(lang);
   const raw = translate(l, key);
   if (!vars) return raw;
-  return raw.replace(/\{(\w+)\}/g, (/** @type {string} */ _, /** @type {string} */ k) => (k in vars ? String(vars[k]) : `{${k}}`));
+  return raw.replace(/\{(\w+)\}/g, (_: string, k: string) => (k in vars ? String(vars[k]) : `{${k}}`));
 }
 
-/** @param {string} base @param {number} n @param {string|null|undefined} [lang] @returns {string} */
-function msgN(base, n, lang) {
+function msgN(base: string, n: number, lang?: string|null|undefined): string {
   const l = langOf(lang);
   const key = (l === 'en' ? n === 1 : Math.abs(n) <= 1) ? `${base}_one` : `${base}_many`;
   return msg(key, { n: formatInteger(n, l) }, l);
 }
 
-/** @param {string|null|undefined} iso @param {number} nowMs @param {string|null|undefined} [lang] @returns {{rel: string, date: string}|null} */
-function formatFutureHorizon(iso, nowMs, lang) {
+function formatFutureHorizon(iso: string|null|undefined, nowMs: number, lang?: string|null|undefined): {rel: string, date: string}|null {
   if (!iso) return null;
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return null;
@@ -69,8 +59,7 @@ function formatFutureHorizon(iso, nowMs, lang) {
   return { rel: msg('usage_top.in_weeks', { n: formatInteger(weeks, l) }, l), date };
 }
 
-/** @param {Apiv3UsagePaidQuotaWindow} w @returns {boolean} */
-function hasWindowActivity(w) {
+function hasWindowActivity(w: Apiv3UsagePaidQuotaWindow): boolean {
   const r = w.reserve;
   if (!r) return false;
   return (r.tokens != null && r.tokens > 0)
@@ -78,8 +67,7 @@ function hasWindowActivity(w) {
     || (r.consumed_pct != null && r.consumed_pct > 0);
 }
 
-/** @param {string|null|undefined} iso @param {number} nowMs @param {string|null|undefined} [lang] @returns {string|null} */
-function formatInstant(iso, nowMs, lang) {
+function formatInstant(iso: string|null|undefined, nowMs: number, lang?: string|null|undefined): string|null {
   if (!iso) return null;
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return null;
@@ -92,8 +80,7 @@ function formatInstant(iso, nowMs, lang) {
   return moment(ms, nowMs);
 }
 
-/** @param {number|null|undefined} seconds @param {string|null|undefined} [lang] @returns {string} */
-export function formatDurationSeconds(seconds, lang) {
+export function formatDurationSeconds(seconds: number|null|undefined, lang?: string|null|undefined): string {
   const l = langOf(lang);
   if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return msg('usage_top.unknown', undefined, l);
   const s = Math.round(seconds);
@@ -105,16 +92,14 @@ export function formatDurationSeconds(seconds, lang) {
   return rem === 0 ? `${formatInteger(h, l)} h` : `${formatInteger(h, l)} h ${formatInteger(rem, l)} min`;
 }
 
-/** @param {number|null|undefined} calls @param {boolean} [partial] @param {string|null|undefined} [lang] @returns {string} */
-function formatCallsCount(calls, partial = false, lang) {
+function formatCallsCount(calls: number|null|undefined, partial: boolean = false, lang?: string|null|undefined): string {
   const l = langOf(lang);
   if (calls == null || !Number.isFinite(calls)) return msg('usage_top.unknown', undefined, l);
   const base = msg('usage_top.calls_n', { n: formatInteger(calls, l) }, l);
   return partial ? `${base} (${msg('usage_top.partial', undefined, l)})` : base;
 }
 
-/** @param {number|null|undefined} usd @param {string|null|undefined} [lang] @returns {string} */
-export function formatAvgCallCost(usd, lang) {
+export function formatAvgCallCost(usd: number|null|undefined, lang?: string|null|undefined): string {
   const l = langOf(lang);
   if (usd == null || !Number.isFinite(usd)) return msg('usage_top.unknown', undefined, l);
   if (usd > 0 && usd < 0.1) {
@@ -125,19 +110,12 @@ export function formatAvgCallCost(usd, lang) {
   return formatUsd(usd, l);
 }
 
-/** @param {UiUsageResponse|null|undefined} usage @returns {boolean} */
-export function hasUsageTopData(usage) {
+export function hasUsageTopData(usage: UiUsageResponse|null|undefined): boolean {
   if (!usage) return false;
   return Boolean(usage.headline || usage.subscriptions || usage.handoffs || usage.context_cost || usage.unread?.length);
 }
 
-/**
- * @param {Apiv3UsageHeadline|null|undefined} h
- * @param {number} [nowMs]
- * @param {string|null|undefined} [lang]
- * @param {Apiv3UsageSubscriptionsSummary|null|undefined} [subscriptions]
- */
-export function buildHeadlineModel(h, nowMs = Date.now(), lang = undefined, subscriptions = undefined) {
+export function buildHeadlineModel(h: Apiv3UsageHeadline|null|undefined, nowMs: number = Date.now(), lang: string|null|undefined = undefined, subscriptions: Apiv3UsageSubscriptionsSummary|null|undefined = undefined) {
   if (!h) return null;
   const l = langOf(lang);
   const from = formatShortDayTime(new Date(Date.parse(h.since)), l);
@@ -148,8 +126,7 @@ export function buildHeadlineModel(h, nowMs = Date.now(), lang = undefined, subs
 
   let title = '';
   let tone = 'calm';
-  /** @type {string|null} */
-  let titleDate = null;
+  let titleDate: string|null = null;
   if (h.case === 'exhausted') {
     tone = 'bad';
     titleDate = resetsH ? resetsH.date : null;
@@ -188,13 +165,10 @@ export function buildHeadlineModel(h, nowMs = Date.now(), lang = undefined, subs
   const callsText = formatCallsCount(h.measures ? h.measures.calls : null, Boolean(h.measures && h.measures.calls_partial), l);
   const sessionsText = msgN('usage_top.sessions', h.sessions, l);
 
-  const shareText = (/** @type {number|null|undefined} */ pct) => (pct != null && Number.isFinite(pct) ? formatPercent(pct, 0, l) : msg('usage_top.unknown', undefined, l));
-  /** @type {number|null|undefined} */
-  const hoSucc = h.handoffs_succeeded;
-  /** @type {number|null|undefined} */
-  const hoTotal = h.handoffs_total;
-  /** @type {number|null|undefined} */
-  const wakesCount = h.wakes_count;
+  const shareText = (pct: number|null|undefined) => (pct != null && Number.isFinite(pct) ? formatPercent(pct, 0, l) : msg('usage_top.unknown', undefined, l));
+  const hoSucc: number|null|undefined = h.handoffs_succeeded;
+  const hoTotal: number|null|undefined = h.handoffs_total;
+  const wakesCount: number|null|undefined = h.wakes_count;
   const handoffsValue = hoSucc != null && Number.isFinite(hoSucc) && hoTotal != null && Number.isFinite(hoTotal)
     ? `${formatInteger(hoSucc, l)} / ${formatInteger(hoTotal, l)}`
     : msg('usage_top.unknown', undefined, l);
@@ -224,14 +198,7 @@ export function buildHeadlineModel(h, nowMs = Date.now(), lang = undefined, subs
   };
 }
 
-/**
- * @param {Apiv3UsagePaidQuotaWindow} w
- * @param {number} nowMs
- * @param {string|null|undefined} [lang]
- * @param {Apiv3UsagePaidQuotaEstimate[]} [quotaEstimates]
- * @param {readonly string[]} [unread]
- */
-function buildPaidQuotaRow(w, nowMs, lang, quotaEstimates = [], unread = undefined) {
+function buildPaidQuotaRow(w: Apiv3UsagePaidQuotaWindow, nowMs: number, lang?: string|null|undefined, quotaEstimates: Apiv3UsagePaidQuotaEstimate[] = [], unread: readonly string[] | undefined = undefined) {
   const l = langOf(lang);
   const utilPct = w.utilization != null && Number.isFinite(w.utilization) ? Math.max(0, Math.min(100, w.utilization)) : null;
   const elapsedPct = w.elapsed_pct != null && Number.isFinite(w.elapsed_pct) ? Math.max(0, Math.min(100, w.elapsed_pct)) : null;
@@ -242,14 +209,12 @@ function buildPaidQuotaRow(w, nowMs, lang, quotaEstimates = [], unread = undefin
 
   const estByAcc = new Map(quotaEstimates.map((e) => [e.tool_account_id, e]));
   const est = estByAcc.get(w.tool_account_id);
-  /** @type {{ billingTier: Apiv3BillingTier, exhausted: boolean, idle: boolean }} */
-  const acct = { billingTier: 'paid', exhausted: w.verdict === 'full' && !hasWindowActivity(w), idle: w.verdict === 'holds' && !hasWindowActivity(w) };
+  const acct: { billingTier: Apiv3BillingTier, exhausted: boolean, idle: boolean } = { billingTier: 'paid', exhausted: w.verdict === 'full' && !hasWindowActivity(w), idle: w.verdict === 'holds' && !hasWindowActivity(w) };
   const card = classifyQuotaCardState(est, acct, l);
   const gaugeDelta = formatGaugeDelta(est && est.gauge_delta_pct, l);
 
   let verdictText = msg('usage_top.verdict_unknown', undefined, l);
-  /** @type {string|null} */
-  let verdictDate = null;
+  let verdictDate: string|null = null;
   let tone = 'neutral';
   let isPressure = PRESSURE_VERDICTS.has(w.verdict);
   if (w.verdict === 'full') {
@@ -326,13 +291,7 @@ function buildPaidQuotaRow(w, nowMs, lang, quotaEstimates = [], unread = undefin
   };
 }
 
-/**
- * @param {Apiv3UsageAccountActivity} a
- * @param {'free'|'local'} tier
- * @param {number} nowMs
- * @param {string|null|undefined} [lang]
- */
-function buildActivityRow(a, tier, nowMs, lang) {
+function buildActivityRow(a: Apiv3UsageAccountActivity, tier: 'free'|'local', nowMs: number, lang?: string|null|undefined) {
   const l = langOf(lang);
   const calls24 = a.calls_measure_24h === 'not_reported' || a.calls_24h == null
     ? msg('usage_top.unknown', undefined, l)
@@ -357,15 +316,7 @@ function buildActivityRow(a, tier, nowMs, lang) {
   };
 }
 
-/**
- * @param {Apiv3UsageSubscriptionsSummary|null|undefined} sub
- * @param {number} [nowMs]
- * @param {string|null|undefined} [lang]
- * @param {boolean} [expanded]
- * @param {Apiv3UsagePaidQuotaEstimate[]} [quotaEstimates]
- * @param {readonly string[]} [unread]
- */
-export function buildSubscriptionsModel(sub, nowMs = Date.now(), lang = undefined, expanded = false, quotaEstimates = [], unread = undefined) {
+export function buildSubscriptionsModel(sub: Apiv3UsageSubscriptionsSummary|null|undefined, nowMs: number = Date.now(), lang: string|null|undefined = undefined, expanded: boolean = false, quotaEstimates: Apiv3UsagePaidQuotaEstimate[] = [], unread: readonly string[] | undefined = undefined) {
   if (!sub) return null;
   const l = langOf(lang);
   const from = formatShortDayTime(new Date(Date.parse(sub.since)), l);
@@ -413,11 +364,7 @@ export function buildSubscriptionsModel(sub, nowMs = Date.now(), lang = undefine
   };
 }
 
-/**
- * @param {Apiv3UsageHandoffsSummary|null|undefined} ho
- * @param {string|null|undefined} [lang]
- */
-export function buildHandoffsModel(ho, lang = undefined) {
+export function buildHandoffsModel(ho: Apiv3UsageHandoffsSummary|null|undefined, lang: string|null|undefined = undefined) {
   if (!ho) return null;
   const l = langOf(lang);
   const from = formatShortDayTime(new Date(Date.parse(ho.since)), l);
@@ -452,11 +399,7 @@ export function buildHandoffsModel(ho, lang = undefined) {
   };
 }
 
-/**
- * @param {Apiv3UsageContextCostSummary|null|undefined} cc
- * @param {string|null|undefined} [lang]
- */
-export function buildContextCostModel(cc, lang = undefined) {
+export function buildContextCostModel(cc: Apiv3UsageContextCostSummary|null|undefined, lang: string|null|undefined = undefined) {
   if (!cc) return null;
   const l = langOf(lang);
   const from = formatShortDayTime(new Date(Date.parse(cc.since)), l);
@@ -465,7 +408,7 @@ export function buildContextCostModel(cc, lang = undefined) {
   const ordered = CONTEXT_BUCKET_ORDER.map((k) => byKey.get(k)).filter(Boolean);
   const maxCost = ordered.reduce((m, b) => (b && b.avg_cost_usd != null && b.avg_cost_usd > m ? b.avg_cost_usd : m), 0);
   const buckets = ordered.map((b) => {
-    const item = /** @type {NonNullable<typeof b>} */ (b);
+    const item = (b as NonNullable<typeof b>);
     const barPct = maxCost > 0 && item.avg_cost_usd != null ? Math.max(4, Math.round((item.avg_cost_usd / maxCost) * 100)) : 0;
     return {
       bucket: item.bucket,
@@ -482,4 +425,4 @@ export function buildContextCostModel(cc, lang = undefined) {
   };
 }
 
-export { classifyQuotaCardState, formatGaugeDelta, formatQuotaShareText, formatSessionQuotaShare } from './usage-quota-share-pure.js';
+export { classifyQuotaCardState, formatGaugeDelta, formatQuotaShareText, formatSessionQuotaShare } from './usage-quota-share-pure.ts';

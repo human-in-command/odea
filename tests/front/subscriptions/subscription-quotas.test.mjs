@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 
 import { isMultiQuota, levelSlotOf, quotaKeysOf, quotaRowsOf, windowsOfQuota } from '../../../web/js/plans/subscription-quotas-pure.js';
 import { levelMatrix, levelRows, chooseModel, restoreLevel } from '../../../web/js/plans/subscription-models-pure.js';
-import { accountHealthBadges, mergeQuotaTelemetry } from '../../../web/js/subscriptions/subscriptions-view-pure.js';
+import { accountHealthBadges, mergeQuotaTelemetry } from '../../../web/js/subscriptions/subscriptions-view-pure.ts';
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
 
 const NOW = Date.parse('2026-12-27T10:00:00Z');

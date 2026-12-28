@@ -1,58 +1,40 @@
 // Leaf module: never import subscriptions.js (avoids circular imports).
 
-/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+export type Reply<R extends keyof import('../../../tests/front/types/api.generated.js').Routes> = import('../../../tests/front/types/api.generated.js').Reply<R>;
 
-/**
- * Server may send null for machines/quotas; intersected with SubscriptionAccount for shared helpers.
- * @typedef {import('../plans/account-quota-pure.js').SubscriptionAccount & Omit<import('../../../tests/front/types/api.generated.js').Apiv3OverviewToolAccount, 'plan' | 'machines' | 'quotas'> & {
- *   machines?: MachineEntry[], quotas?: OverviewQuota[]
- * }} SubAccount
- */
+/** Server may send null for machines/quotas; intersected with SubscriptionAccount for shared helpers. */
+export type SubAccount = import('../plans/account-quota-pure.js').SubscriptionAccount & Omit<import('../../../tests/front/types/api.generated.js').Apiv3OverviewToolAccount, 'plan' | 'machines' | 'quotas'> & {
+   machines?: MachineEntry[], quotas?: OverviewQuota[]
+ };
 
-/** @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3OverviewQuota} OverviewQuota */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3ToolAccountMachineEntry} MachineEntry */
-/** @typedef {import('../../../tests/front/types/api.generated.js').OrchestrationLevelsPanelJSON} PanelView */
+export type QuotaWindow = import('../../../tests/front/types/api.js').QuotaWindow;
+export type OverviewQuota = import('../../../tests/front/types/api.generated.js').Apiv3OverviewQuota;
+export type MachineEntry = import('../../../tests/front/types/api.generated.js').Apiv3ToolAccountMachineEntry;
+export type PanelView = import('../../../tests/front/types/api.generated.js').OrchestrationLevelsPanelJSON;
 
-/**
- * Narrow shared QuotaMachine[] to overview MachineEntry[].
- * @param {SubAccount} c
- * @returns {MachineEntry[]}
- */
-function machinesOf(c) {
-  return /** @type {MachineEntry[]} */ (/** @type {unknown} */ (c.machines || []));
+/** Narrow shared QuotaMachine[] to overview MachineEntry[]. */
+function machinesOf(c: SubAccount): MachineEntry[] {
+  return (((c.machines || []) as unknown) as MachineEntry[]);
 }
 
-/**
- * @param {SubAccount} c
- * @returns {OverviewQuota[]}
- */
-function quotasOf(c) {
-  return /** @type {OverviewQuota[]} */ (/** @type {unknown} */ (c.quotas || []));
+function quotasOf(c: SubAccount): OverviewQuota[] {
+  return (((c.quotas || []) as unknown) as OverviewQuota[]);
 }
 
-/**
- * @param {OverviewQuota} q
- * @param {OverviewQuota} m
- * @returns {boolean}
- */
-function measuredBefore(q, m) {
+function measuredBefore(q: OverviewQuota, m: OverviewQuota): boolean {
   return q.measured_at != null && m.measured_at != null && q.measured_at < m.measured_at;
 }
 
-/** One quota window of an account: its measure (QuotaWindow) and its overview fields. @typedef {QuotaWindow & OverviewQuota} PoolQuota */
+/** One quota window of an account: its measure (QuotaWindow) and its overview fields. */
+export type PoolQuota = QuotaWindow & OverviewQuota;
 
-/**
- * @typedef {{on: boolean, label: string, ariaLabel: string, cssClass: string, body: object,
- *   tip?: string, noopWhenOn?: boolean}} MarkToggle
- */
+export type MarkToggle = {on: boolean, label: string, ariaLabel: string, cssClass: string, body: object,
+   tip?: string, noopWhenOn?: boolean};
 
-/** @typedef {{scope?: string, quotas: PoolQuota[]}} QuotaPool */
+export type QuotaPool = {scope?: string, quotas: PoolQuota[]};
 
-/**
- * @typedef {{primary: PoolQuota|null, primaryGroup: QuotaPool|null, secondaryPools: QuotaPool[],
- *   secondaryCount: number, pct: number|null, tier: string}} PoolView
- */
+export type PoolView = {primary: PoolQuota|null, primaryGroup: QuotaPool|null, secondaryPools: QuotaPool[],
+   secondaryCount: number, pct: number|null, tier: string};
 
 import { ago, api, clear, errorBox, h, parse, span, toolName, when } from '../core/core.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
@@ -73,8 +55,8 @@ import {
   reliability,
 } from '../machines/machines-pure.js';
 import { refreshPlans } from '../plans/plans.js';
-import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.js';
-import { levelBoxes } from './subscriptions-levels-box.js';
+import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.ts';
+import { levelBoxes } from './subscriptions-levels-box.ts';
 import {
   accountLiveUsage,
   compactTokens,
@@ -94,12 +76,10 @@ import {
   accountPlanSubtitle,
   accountPrimaryQuota,
   drawerMergeSuggestion,
-} from './subscriptions-view-pure.js';
+} from './subscriptions-view-pure.ts';
 
-/** @type {Record<string, string>} */
-const WINDOW = QUOTA_WINDOW_KEYS;
-/** @type {Record<string, string>} */
-const TILE_WINDOW = {
+const WINDOW: Record<string, string> = QUOTA_WINDOW_KEYS;
+const TILE_WINDOW: Record<string, string> = {
   '5h': 'machines.window_5h_cap', week: 'machines.week_cap', cycle: 'machines.cycle_cap',
   day: 'machines.window_day_cap', jour: 'machines.window_day_cap',
 };
@@ -110,36 +90,23 @@ const BILLING_TIER_OPTIONS = [
 const SPARK_W = 380;
 const SPARK_H = 38;
 
-/**
- * Casts accountPrimaryQuota()'s generic object pools to PoolView.
- * @param {SubAccount} c
- * @returns {PoolView}
- */
-export function accountPools(c) {
-  return /** @type {PoolView} */ (accountPrimaryQuota(c));
+/** Casts accountPrimaryQuota()'s generic object pools to PoolView. */
+export function accountPools(c: SubAccount): PoolView {
+  return (accountPrimaryQuota(c) as PoolView);
 }
 
-/**
- * @param {PanelView | null} view
- * @returns {import('../plans/levels-panel-pure.js').LevelsPanelView | null}
- */
-export function asLevelsView(view) {
-  return /** @type {import('../plans/levels-panel-pure.js').LevelsPanelView | null} */ (view);
+export function asLevelsView(view: PanelView | null): import('../plans/levels-panel-pure.js').LevelsPanelView | null {
+  return (view as import('../plans/levels-panel-pure.js').LevelsPanelView | null);
 }
 
-/** @param {string|null|undefined} iso @returns {string|null} */
-function dueDate(iso) {
+function dueDate(iso: string|null|undefined): string|null {
   const d = parse(iso);
   if (!d) return null;
   const s = (d.getTime() - Date.now()) / 1000;
   return s > 0 ? tp('machines.due_in', { duree: span(s) }) : tp('machines.past_reset', { ago: ago(iso) });
 }
 
-/**
- * @param {PoolQuota} q
- * @param {{secondary?: boolean, poolName?: string}} [opts]
- */
-function tileQuota(q, { secondary = false, poolName = '' } = {}) {
+function tileQuota(q: PoolQuota, { secondary = false, poolName = '' }: {secondary?: boolean, poolName?: string} = {}) {
   const amount = q.unit === 'amount';
   const d = quotaDisplay(q, { style: 'full' });
   const pct = d.pct;
@@ -174,10 +141,7 @@ function tileQuota(q, { secondary = false, poolName = '' } = {}) {
       h('span', { text: ` · ${dueDate(q.resets_at)}` })) : null);
 }
 
-/**
- * @param {SubAccount} c
- */
-export function localStatusBlock(c) {
+export function localStatusBlock(c: SubAccount) {
   const st = localAccountStatus(c);
   if (!st) return null;
   return h('div', { class: `cp-local is-${st.state}` },
@@ -187,18 +151,15 @@ export function localStatusBlock(c) {
     st.slotsText ? h('span', { class: 'cp-local-slots', 'aria-label': st.slotsAria, text: st.slotsText }) : null);
 }
 
-/** @param {SubAccount} c @returns {string} */
-function accountName(c) {
+function accountName(c: SubAccount): string {
   const who = machinesOf(c).map((p) => p.machine).join(', ');
   return `${c.provider_label} · ${c.label} — ${c.local_to ? tp('machines.account_local_to', { machine: c.local_to })
     : tp('machines.account_identified', { lu: who ? tp('machines.account_read_by_who', { qui: who }) : '' })}`;
 }
 
-/** @param {SubAccount} c @param {SubAccount[]} all @param {() => Promise<void>} onReload */
-function attachment(c, all, onReload) {
+function attachment(c: SubAccount, all: SubAccount[], onReload: () => Promise<void>) {
   const msg = h('div', { class: 'inv-msg', role: 'status' });
-  /** @type {HTMLElement[]} */
-  const blocks = [];
+  const blocks: HTMLElement[] = [];
   const dup = drawerMergeSuggestion(c, all);
   if (dup && dup.source.id != null && dup.target.id != null) {
     const sourceId = dup.source.id;
@@ -209,7 +170,7 @@ function attachment(c, all, onReload) {
       text: tp(dup.isSource ? 'abonnements.dup_drawer_merge_into' : 'abonnements.dup_drawer_absorb', { other: dup.otherLabel }),
     });
     b.addEventListener('click', () => action([b], msg, () =>
-      /** @type {Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/attach'>>} */ (api('POST', `/api/v3/ui/tool-accounts/${sourceId}/attach`, { to: targetId })), onReload));
+      (api('POST', `/api/v3/ui/tool-accounts/${sourceId}/attach`, { to: targetId }) as Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/attach'>>), onReload));
     blocks.push(h('div', { class: 'sp-dup-inline' },
       h('span', { text: tp('abonnements.dup_drawer_note', { other: dup.otherLabel, window: dup.windowLabel }) }),
       b));
@@ -217,7 +178,7 @@ function attachment(c, all, onReload) {
   for (const r of c.attached || []) {
     const b = h('button', { class: 'btn small', type: 'button', text: tp('machines.detach') });
     b.addEventListener('click', () => action([b], msg, () =>
-      /** @type {Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/detach'>>} */ (api('POST', `/api/v3/ui/tool-accounts/${c.id}/detach`, { machine: r.machine })), onReload));
+      (api('POST', `/api/v3/ui/tool-accounts/${c.id}/detach`, { machine: r.machine }) as Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/detach'>>), onReload));
     blocks.push(h('div', { class: 'agent-meta cpt-attach' },
       h('span', { text: tp('machines.account_linked_here', { machine: r.machine, par: r.set_by, quand: when(r.set_at) }) }), b));
   }
@@ -230,26 +191,22 @@ function attachment(c, all, onReload) {
       others.map((x) => h('option', { value: String(x.id), text: accountName(x) })));
     const b = h('button', { class: 'btn small', type: 'button', text: tp('machines.link') });
     b.addEventListener('click', () => action([b, sel], msg, () =>
-      /** @type {Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/attach'>>} */ (api('POST', `/api/v3/ui/tool-accounts/${c.id}/attach`, { to: Number(sel.value) })), onReload));
+      (api('POST', `/api/v3/ui/tool-accounts/${c.id}/attach`, { to: Number(sel.value) }) as Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/attach'>>), onReload));
     blocks.push(h('div', { class: 'cpt-attach' },
       h('label', { for: id, class: 'agent-meta', text: tp('machines.same_account_as') }), sel, b));
   }
   return blocks.length ? h('div', { class: 'cpt-attaches' }, blocks, msg) : null;
 }
 
-/** @param {SubAccount} c @param {HTMLElement} msg @param {() => Promise<void>} onReload */
-function arbitrationSelector(c, msg, onReload) {
+function arbitrationSelector(c: SubAccount, msg: HTMLElement, onReload: () => Promise<void>) {
   const mode = accountArbitrationMode(c);
   const accountLabel = c.label || c.provider_label || c.provider || '';
-  /** @param {string} kind @returns {string} */
-  const pathFor = (kind) => (kind === 'suspended' ? `/api/v3/ui/tool-accounts/${c.id}/suspended`
+  const pathFor = (kind: string): string => (kind === 'suspended' ? `/api/v3/ui/tool-accounts/${c.id}/suspended`
     : kind === 'manual_only' ? `/api/v3/ui/tool-accounts/${c.id}/manual-only`
       : `/api/v3/ui/tool-accounts/${c.id}/auto-pick`);
-  /** @type {string[][]} */
-  const modes = [['auto', 'abonnements.arb_auto'], ['manual', 'abonnements.arb_manual'],
+  const modes: string[][] = [['auto', 'abonnements.arb_auto'], ['manual', 'abonnements.arb_manual'],
     ['suspended', 'abonnements.arb_suspended']];
-  /** @type {HTMLButtonElement[]} */
-  const buttons = modes.map(([value, key]) => {
+  const buttons: HTMLButtonElement[] = modes.map(([value, key]) => {
     const on = mode === value;
     const b = h('button', {
       type: 'button', class: on ? 'on' : null, 'data-mode': value,
@@ -267,8 +224,7 @@ function arbitrationSelector(c, msg, onReload) {
       h('div', { class: 'sp-seg', role: 'group', 'aria-label': tp('abonnements.arb_aria', { account: accountLabel }) }, buttons)));
 }
 
-/** @param {SubAccount} c @param {SubAccount[]} all @param {HTMLElement} msg @param {() => Promise<void>} onReload */
-function preferredToolSelector(c, all, msg, onReload) {
+function preferredToolSelector(c: SubAccount, all: SubAccount[], msg: HTMLElement, onReload: () => Promise<void>) {
   const id = `sp-tool-${c.id}`;
   const opts = accountToolOptions(c);
   const sel = h('select', {
@@ -282,7 +238,7 @@ function preferredToolSelector(c, all, msg, onReload) {
     sel.disabled = true;
     clear(msg);
     try {
-      await /** @type {Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool'>>} */ (api('POST', `/api/v3/ui/tool-accounts/${c.id}/preferred-tool`, { preferred_tool: sel.value }));
+      await (api('POST', `/api/v3/ui/tool-accounts/${c.id}/preferred-tool`, { preferred_tool: sel.value }) as Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool'>>);
       refreshPlans();
       await onReload();
     } catch (e) {
@@ -296,12 +252,10 @@ function preferredToolSelector(c, all, msg, onReload) {
     sel);
 }
 
-/** @param {SubAccount} c @param {SubAccount[]} all @param {HTMLElement} msg @param {() => Promise<void>} onReload */
-function billingTierChoice(c, all, msg, onReload) {
+function billingTierChoice(c: SubAccount, all: SubAccount[], msg: HTMLElement, onReload: () => Promise<void>) {
   if (isLocalAccount(c)) return null;
   const effective = (c.effective_billing_tier || c.billing_tier) === 'free' ? 'free' : 'paid';
-  /** @type {HTMLButtonElement[]} */
-  const buttons = BILLING_TIER_OPTIONS.map((opt) => {
+  const buttons: HTMLButtonElement[] = BILLING_TIER_OPTIONS.map((opt) => {
     const on = effective === opt.value;
     const b = h('button', {
       type: 'button',
@@ -310,7 +264,7 @@ function billingTierChoice(c, all, msg, onReload) {
       text: tp(opt.key),
     });
     b.addEventListener('click', () => on || action(buttons, msg, async () => {
-      await /** @type {Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/billing-tier'>>} */ (api('POST', `/api/v3/ui/tool-accounts/${c.id}/billing-tier`, { billing_tier_override: opt.value }));
+      await (api('POST', `/api/v3/ui/tool-accounts/${c.id}/billing-tier`, { billing_tier_override: opt.value }) as Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/billing-tier'>>);
       refreshPlans();
     }, onReload));
     return b;
@@ -320,11 +274,9 @@ function billingTierChoice(c, all, msg, onReload) {
     h('div', { class: 'sp-seg', role: 'group', 'aria-label': tp('abonnements.billing_tier_aria', { compte: subscriptionShortName(c, all) }) }, buttons));
 }
 
-/** @param {SubAccount} c @param {HTMLElement} msg @param {() => Promise<void>} onReload */
-function accountMarks(c, msg, onReload) {
+function accountMarks(c: SubAccount, msg: HTMLElement, onReload: () => Promise<void>) {
   const marks = accountMarkToggles(c);
-  /** @param {MarkToggle} m */
-  const button = (m) => {
+  const button = (m: MarkToggle) => {
     const b = h('button', {
       class: m.cssClass,
       type: 'button',
@@ -335,7 +287,7 @@ function accountMarks(c, msg, onReload) {
     });
     b.addEventListener('click', () => {
       if (m.on && m.noopWhenOn) return;
-      action([b], msg, () => /** @type {Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/marks'>>} */ (api('POST', `/api/v3/ui/tool-accounts/${c.id}/marks`, m.body)), onReload);
+      action([b], msg, () => (api('POST', `/api/v3/ui/tool-accounts/${c.id}/marks`, m.body) as Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/marks'>>), onReload);
     });
     return b;
   };
@@ -346,8 +298,7 @@ function accountMarks(c, msg, onReload) {
     marks.supervised.on ? h('span', { class: 'cp-mark-name', text: tp('abonnements.supervised_note') }) : null);
 }
 
-/** @param {SubAccount} c @param {PanelView | null} view @param {ReturnType<typeof accountLiveUsage>} live */
-function fillingHistoryBlock(c, view, live) {
+function fillingHistoryBlock(c: SubAccount, view: PanelView | null, live: ReturnType<typeof accountLiveUsage>) {
   const p = accountFilling(asLevelsView(view), c.id, c.provider);
   const u7 = live.usage7d;
   if (!p && !u7) return null;
@@ -356,15 +307,13 @@ function fillingHistoryBlock(c, view, live) {
       : (u7 && Array.isArray(u7.daily) && u7.daily.length >= 2 ? u7.daily : null);
     if (!series) return null;
     const { line, area } = trendPaths(series, SPARK_W, SPARK_H);
-    /** @param {string} name @param {Record<string, string>} attrs */
-    const el = (name, attrs) => {
+    const el = (name: string, attrs: Record<string, string>) => {
       const n = document.createElementNS('http://www.w3.org/2000/svg', name);
       for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
       return n;
     };
     const node = el('svg', { viewBox: `0 0 ${SPARK_W} ${SPARK_H}`, preserveAspectRatio: 'none', class: 'lv-spark', 'aria-hidden': 'true' });
-    /** @param {string} y @param {string} cls */
-    const rule = (y, cls) => el('line', { x1: '0', x2: String(SPARK_W), y1: y, y2: y, class: cls });
+    const rule = (y: string, cls: string) => el('line', { x1: '0', x2: String(SPARK_W), y1: y, y2: y, class: cls });
     node.append(rule('1.5', 'lv-spark-top'), rule(String(SPARK_H - 1), 'lv-spark-base'),
       el('path', { d: area, class: 'lv-spark-area' }), el('path', { d: line, class: 'lv-spark-line' }));
     return node;
@@ -385,15 +334,13 @@ function fillingHistoryBlock(c, view, live) {
       u7?.unreadable ? h('div', { class: 'cp-unmeasured', text: tp('unread.value') }) : null));
 }
 
-/** @param {SubAccount} c @param {ReturnType<typeof accountLiveUsage>} live */
-function windowsSection(c, live) {
+function windowsSection(c: SubAccount, live: ReturnType<typeof accountLiveUsage>) {
   const local = isLocalAccount(c);
   const unmeasured = quotaUnmeasured(c);
   const readable = c.quota_readable && c.quota_readable.state === 'yes';
-  const marker = quotasOf(c).reduce((m, q) => (!m || measuredBefore(q, m) ? q : m), /** @type {OverviewQuota | null} */ (null));
+  const marker = quotasOf(c).reduce((m, q) => (!m || measuredBefore(q, m) ? q : m), (null as OverviewQuota | null));
   const info = accountPools(c);
-  /** @type {HTMLElement[]} */
-  const blocks = [];
+  const blocks: HTMLElement[] = [];
 
   if (isMultiQuota(c)) blocks.push(...quotaGaugeBlocks(c));
   else if (info.primaryGroup) {
@@ -440,13 +387,7 @@ function windowsSection(c, live) {
     ...blocks.filter(Boolean));
 }
 
-/**
- * @param {SubAccount} c
- * @param {HTMLElement} msg
- * @param {() => void} onClose
- * @param {() => Promise<void>} onReload
- */
-function endSubscriptionSection(c, msg, onClose, onReload) {
+function endSubscriptionSection(c: SubAccount, msg: HTMLElement, onClose: () => void, onReload: () => Promise<void>) {
   const row = h('div', { class: 'cp-end-row' });
   const showIdle = () => {
     const startBtn = h('button', { class: 'btn small', type: 'button', text: tp('abonnements.end_btn') });
@@ -457,8 +398,8 @@ function endSubscriptionSection(c, msg, onClose, onReload) {
     const yes = h('button', { class: 'btn small danger', type: 'button', text: tp('abonnements.end_confirm') });
     const no = h('button', { class: 'btn small', type: 'button', text: tp('common.cancel'), onclick: showIdle });
     yes.addEventListener('click', () => action([yes, no], msg, async () => {
-      await /** @type {Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/end'>>} */ (
-        api('POST', `/api/v3/ui/tool-accounts/${c.id}/end`, {}));
+      await (
+        api('POST', `/api/v3/ui/tool-accounts/${c.id}/end`, {}) as Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/end'>>);
       refreshPlans();
     }, async () => {
       onClose();
@@ -473,16 +414,12 @@ function endSubscriptionSection(c, msg, onClose, onReload) {
     row);
 }
 
-/**
- * @param {{account: SubAccount, all: SubAccount[], view: PanelView | null, onClose: () => void, onReload: () => Promise<void>}} opts
- */
-export function renderAccountDrawer({ account: c, all, view, onClose, onReload }) {
+export function renderAccountDrawer({ account: c, all, view, onClose, onReload }: {account: SubAccount, all: SubAccount[], view: PanelView | null, onClose: () => void, onReload: () => Promise<void>}) {
   const manualMsg = h('div', { class: 'inv-msg', role: 'status' });
   const live = accountLiveUsage(c, Date.now());
   const name = subscriptionShortName(c, all);
-  const marker = quotasOf(c).reduce((m, q) => (!m || measuredBefore(q, m) ? q : m), /** @type {OverviewQuota | null} */ (null));
-  /** @param {MachineEntry} p @param {number} i */
-  const machineEntry = (p, i) => [i ? ', ' : '', h('b', { text: p.machine }),
+  const marker = quotasOf(c).reduce((m, q) => (!m || measuredBefore(q, m) ? q : m), (null as OverviewQuota | null));
+  const machineEntry = (p: MachineEntry, i: number) => [i ? ', ' : '', h('b', { text: p.machine }),
     p.tools && p.tools.length ? h('span', { class: 'faint', text: ` (${p.tools.map(toolName).join(', ')})` }) : null,
     p.state !== 'confirmed' ? h('span', { class: 'faint', text: ` — ${machineState(p.state)}` }) : null,
     machineReadFailed(p) ? h('span', { class: 'warn-line', title: localizeCause(p.error_code || 'read_failed') || '', text: tp('machines.poste_failed') }) : null];

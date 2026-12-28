@@ -1,31 +1,28 @@
-// @ts-check
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompare} Apiv3UsageCompare */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageFilterAccountOption} Apiv3UsageFilterAccountOption */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMeasureTotals} Apiv3UsageMeasureTotals */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
-/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
-/** @typedef {Reply<'GET /api/v3/ui/usage'>} UiUsageResponse */
-/** @typedef {NonNullable<UiUsageResponse['sessions']>[number]} UiUsageSessionItem */
-/** @typedef {import('./usage-explore-pure.js').ExploreFilterState} ExploreFilterState */
+export type Apiv3UsageCompare = import('../../../tests/front/types/api.generated.js').Apiv3UsageCompare;
+export type Apiv3UsageCompareRow = import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow;
+export type Apiv3UsageFilterAccountOption = import('../../../tests/front/types/api.generated.js').Apiv3UsageFilterAccountOption;
+export type Apiv3UsageMeasureTotals = import('../../../tests/front/types/api.generated.js').Apiv3UsageMeasureTotals;
+export type Apiv3UsageMetric = import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric;
+export type Reply<R extends keyof import('../../../tests/front/types/api.generated.js').Routes> = import('../../../tests/front/types/api.generated.js').Reply<R>;
+export type UiUsageResponse = Reply<'GET /api/v3/ui/usage'>;
+export type UiUsageSessionItem = NonNullable<UiUsageResponse['sessions']>[number];
+export type ExploreFilterState = import('./usage-explore-pure.ts').ExploreFilterState;
 
-/**
- * @typedef {object} ExploreFilterOptionsCache
- * @property {string} windowKey
- * @property {Map<number, string>} accounts
- * @property {Set<string>} projects
- * @property {Set<string>} tools
- */
+export type ExploreFilterOptionsCache = {
+  windowKey: string;
+  accounts: Map<number, string>;
+  projects: Set<string>;
+  tools: Set<string>;
+};
 
-/**
- * @typedef {object} PaginatedExploreSessions
- * @property {UiUsageSessionItem[]} items
- * @property {number} total
- * @property {number} shown
- * @property {number} remaining
- * @property {boolean} hasMore
- */
+export type PaginatedExploreSessions = {
+  items: UiUsageSessionItem[];
+  total: number;
+  shown: number;
+  remaining: number;
+  hasMore: boolean;
+};
 
 import { parisParts } from '../core/formats-pure.js';
 import { toolDisplayName } from '../core/tools.js';
@@ -33,19 +30,14 @@ import {
   buildExploreUrlPath,
   measureFieldValue,
   parseExploreUrlSearch,
-} from './usage-explore-pure.js';
+} from './usage-explore-pure.ts';
 
 export const EXPLORE_SESSIONS_PAGE_SIZE = 50;
 
 const LOCAL_DT_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
 
-/**
- * Slice display only; keep full list intact for `sum(sessions) == compare.total` (#1550).
- * @param {UiUsageSessionItem[] | null | undefined} sessions
- * @param {number} [visibleLimit]
- * @returns {PaginatedExploreSessions}
- */
-export function paginateExploreSessions(sessions, visibleLimit = EXPLORE_SESSIONS_PAGE_SIZE) {
+/** Slice display only; keep full list intact for `sum(sessions) == compare.total` (#1550). */
+export function paginateExploreSessions(sessions: UiUsageSessionItem[] | null | undefined, visibleLimit: number = EXPLORE_SESSIONS_PAGE_SIZE): PaginatedExploreSessions {
   const list = Array.isArray(sessions) ? sessions : [];
   const total = list.length;
   const bound = Number.isFinite(visibleLimit) && visibleLimit > 0
@@ -62,25 +54,15 @@ export function paginateExploreSessions(sessions, visibleLimit = EXPLORE_SESSION
   };
 }
 
-/**
- * @param {number} currentLimit
- * @param {number} total
- * @param {number} [pageSize]
- * @returns {number}
- */
-export function nextSessionsVisibleLimit(currentLimit, total, pageSize = EXPLORE_SESSIONS_PAGE_SIZE) {
+export function nextSessionsVisibleLimit(currentLimit: number, total: number, pageSize: number = EXPLORE_SESSIONS_PAGE_SIZE): number {
   const step = Number.isFinite(pageSize) && pageSize > 0 ? Math.trunc(pageSize) : EXPLORE_SESSIONS_PAGE_SIZE;
   const cur = Number.isFinite(currentLimit) && currentLimit > 0 ? Math.trunc(currentLimit) : step;
   const max = Number.isFinite(total) && total >= 0 ? Math.trunc(total) : cur + step;
   return Math.min(max, cur + step);
 }
 
-/**
- * Exact inverse of `toParisDateTimeInput`, independent of browser timezone (#1550).
- * @param {string | null | undefined} raw
- * @returns {string | null}
- */
-export function parseParisDateTimeInput(raw) {
+/** Exact inverse of `toParisDateTimeInput`, independent of browser timezone (#1550). */
+export function parseParisDateTimeInput(raw: string | null | undefined): string | null {
   const s = String(raw || '').trim();
   if (!s) return null;
   if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
@@ -126,12 +108,7 @@ export function parseParisDateTimeInput(raw) {
   return Number.isFinite(guess) ? new Date(guess).toISOString() : null;
 }
 
-/**
- * @param {string} fromRaw
- * @param {string} toRaw
- * @returns {{ ok: true, from: string, to: string } | { ok: false, from: null, to: null }}
- */
-export function validateParisDateTimeRange(fromRaw, toRaw) {
+export function validateParisDateTimeRange(fromRaw: string, toRaw: string): { ok: true, from: string, to: string } | { ok: false, from: null, to: null } {
   const from = parseParisDateTimeInput(fromRaw);
   const to = parseParisDateTimeInput(toRaw);
   if (!from || !to) return { ok: false, from: null, to: null };
@@ -143,8 +120,7 @@ export function validateParisDateTimeRange(fromRaw, toRaw) {
   return { ok: true, from, to };
 }
 
-/** @param {Apiv3UsageMeasureTotals | null | undefined} m @returns {number} */
-function measureTotalTokens(m) {
+function measureTotalTokens(m: Apiv3UsageMeasureTotals | null | undefined): number {
   if (!m) return 0;
   let total = 0;
   if (m.input != null && Number.isFinite(m.input)) total += m.input;
@@ -154,18 +130,8 @@ function measureTotalTokens(m) {
   return total;
 }
 
-/**
- * Parity with `server/internal/domain/usage_screen_engine.go::compareMeasureSort`.
- * @param {Apiv3UsageMeasureTotals | null | undefined} a
- * @param {Apiv3UsageMeasureTotals | null | undefined} b
- * @param {Apiv3UsageMetric} metric
- * @param {number} sessA
- * @param {number} sessB
- * @param {string} keyA
- * @param {string} keyB
- * @returns {number}
- */
-export function compareMeasureRowsOrder(a, b, metric, sessA, sessB, keyA, keyB) {
+/** Parity with `server/internal/domain/usage_screen_engine.go::compareMeasureSort`. */
+export function compareMeasureRowsOrder(a: Apiv3UsageMeasureTotals | null | undefined, b: Apiv3UsageMeasureTotals | null | undefined, metric: Apiv3UsageMetric, sessA: number, sessB: number, keyA: string, keyB: string): number {
   const va = measureFieldValue(a, metric).value;
   const vb = measureFieldValue(b, metric).value;
   const aNull = va == null;
@@ -181,24 +147,17 @@ export function compareMeasureRowsOrder(a, b, metric, sessA, sessB, keyA, keyB) 
   return 0;
 }
 
-/**
- * Parity with `buildUsageCompare` in `server/internal/domain/usage_screen_engine.go`; non-mutating.
- * @param {Apiv3UsageCompare | null | undefined} compare
- * @param {Apiv3UsageMetric} metric
- * @returns {Apiv3UsageCompare | null}
- */
-export function recomputeCompareForMetric(compare, metric) {
+/** Parity with `buildUsageCompare` in `server/internal/domain/usage_screen_engine.go`; non-mutating. */
+export function recomputeCompareForMetric(compare: Apiv3UsageCompare | null | undefined, metric: Apiv3UsageMetric): Apiv3UsageCompare | null {
   if (!compare) return null;
   const rawRows = Array.isArray(compare.rows) ? compare.rows : [];
   const totalField = measureFieldValue(compare.total, metric);
   const totalVal = totalField.value;
   const canComputeShare = !totalField.partial && totalVal != null && totalVal > 0;
 
-  /** @type {Apiv3UsageCompareRow[]} */
-  const rows = rawRows.map((r) => {
+  const rows: Apiv3UsageCompareRow[] = rawRows.map((r) => {
     const rowVal = measureFieldValue(r.measures, metric).value;
-    /** @type {number | null} */
-    let sharePct = null;
+    let sharePct: number | null = null;
     if (canComputeShare && rowVal != null && totalVal != null && totalVal > 0) {
       sharePct = Math.round((rowVal * 100 / totalVal) * 10) / 10;
     }
@@ -212,23 +171,15 @@ export function recomputeCompareForMetric(compare, metric) {
   return { ...compare, rows };
 }
 
-/**
- * Cache options per time window only so facet filters never hide sibling options (#1550).
- * @param {ExploreFilterState} filter
- * @returns {string}
- */
-export function exploreWindowCacheKey(filter) {
+/** Cache options per time window only so facet filters never hide sibling options (#1550). */
+export function exploreWindowCacheKey(filter: ExploreFilterState): string {
   if (filter.window === 'custom') {
     return `custom:${filter.from || ''}:${filter.to || ''}`;
   }
   return `win:${filter.window}`;
 }
 
-/**
- * @param {string} [windowKey]
- * @returns {ExploreFilterOptionsCache}
- */
-export function createExploreFilterOptionsCache(windowKey = '') {
+export function createExploreFilterOptionsCache(windowKey: string = ''): ExploreFilterOptionsCache {
   return {
     windowKey,
     accounts: new Map(),
@@ -237,18 +188,12 @@ export function createExploreFilterOptionsCache(windowKey = '') {
   };
 }
 
-/** @param {string} label @param {number} id @returns {boolean} */
-function isFallbackAccountLabel(label, id) {
+function isFallbackAccountLabel(label: string, id: number): boolean {
   return label === `#${id}` || label === `account #${id}`;
 }
 
-/**
- * Never overwrite a real label with a `#id` placeholder.
- * @param {Map<number, string>} map
- * @param {number | null | undefined} id
- * @param {string | null | undefined} rawLabel
- */
-function putAccountLabel(map, id, rawLabel) {
+/** Never overwrite a real label with a `#id` placeholder. */
+function putAccountLabel(map: Map<number, string>, id: number | null | undefined, rawLabel: string | null | undefined) {
   if (!id || id <= 0) return;
   const lbl = String(rawLabel || '').trim();
   const next = lbl || `#${id}`;
@@ -258,17 +203,10 @@ function putAccountLabel(map, id, rawLabel) {
   }
 }
 
-/**
- * @param {ExploreFilterOptionsCache | null | undefined} prevCache
- * @param {UiUsageResponse | null | undefined} response
- * @param {ExploreFilterState} filter
- * @returns {ExploreFilterOptionsCache}
- */
-export function mergeExploreFilterOptionsCache(prevCache, response, filter) {
+export function mergeExploreFilterOptionsCache(prevCache: ExploreFilterOptionsCache | null | undefined, response: UiUsageResponse | null | undefined, filter: ExploreFilterState): ExploreFilterOptionsCache {
   const windowKey = exploreWindowCacheKey(filter);
   const sameWindow = Boolean(prevCache && prevCache.windowKey === windowKey);
-  /** @type {ExploreFilterOptionsCache} */
-  const next = {
+  const next: ExploreFilterOptionsCache = {
     windowKey,
     accounts: sameWindow && prevCache ? new Map(prevCache.accounts) : new Map(),
     projects: sameWindow && prevCache ? new Set(prevCache.projects) : new Set(),
@@ -342,13 +280,7 @@ export function mergeExploreFilterOptionsCache(prevCache, response, filter) {
   return next;
 }
 
-/**
- * @param {UiUsageResponse | null | undefined} response
- * @param {ExploreFilterState} filter
- * @param {ExploreFilterOptionsCache | null | undefined} [cache]
- * @returns {{ accounts: Apiv3UsageFilterAccountOption[], projects: string[], tools: string[] }}
- */
-export function resolveExploreFilterOptions(response, filter, cache) {
+export function resolveExploreFilterOptions(response: UiUsageResponse | null | undefined, filter: ExploreFilterState, cache?: ExploreFilterOptionsCache | null | undefined): { accounts: Apiv3UsageFilterAccountOption[], projects: string[], tools: string[] } {
   const merged = mergeExploreFilterOptionsCache(cache, response, filter);
   if (filter.toolAccountId && !merged.accounts.has(filter.toolAccountId)) {
     merged.accounts.set(filter.toolAccountId, `#${filter.toolAccountId}`);
@@ -368,15 +300,11 @@ export function resolveExploreFilterOptions(response, filter, cache) {
   return { accounts, projects, tools };
 }
 
-/**
- * @param {{
- *   currentFilter: ExploreFilterState,
- *   locationSearch: string,
- *   isPopState: boolean,
- * }} input
- * @returns {{ filter: ExploreFilterState, syncUrlNeeded: boolean }}
- */
-export function resolveExploreNavigationFilter({ currentFilter, locationSearch, isPopState }) {
+export function resolveExploreNavigationFilter({ currentFilter, locationSearch, isPopState }: {
+   currentFilter: ExploreFilterState,
+   locationSearch: string,
+   isPopState: boolean,
+ }): { filter: ExploreFilterState, syncUrlNeeded: boolean } {
   const cleanSearch = String(locationSearch || '').replace(/^\?/, '').trim();
   if (isPopState || cleanSearch !== '') {
     return {

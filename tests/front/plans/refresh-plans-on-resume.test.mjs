@@ -47,7 +47,7 @@ test('loadSubscriptions refreshes the header plan ribbon (#2678)', async () => {
     view.id = 'view-abonnements';
     document.body.appendChild(view);
 
-    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.js');
+    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.ts');
     await loadSubscriptions();
     await settle();
 

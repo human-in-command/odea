@@ -1,7 +1,7 @@
 // @ts-check
 
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
-import { dateTime } from '../wakeups/wakeups-display-pure.js';
+import { dateTime } from '../wakeups/wakeups-display-pure.ts';
 import { actorName, awaitingDelivery, readableName } from './events-shared-pure.js';
 
 /** @typedef {import('./events-shared-pure.js').ThreadLine} ThreadLine */

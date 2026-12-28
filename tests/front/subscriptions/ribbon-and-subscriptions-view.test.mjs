@@ -23,7 +23,7 @@ import {
   resolveNextLaunchAccount,
   sparklinePaths,
   usageSparklineModel,
-} from '../../../web/js/subscriptions/subscriptions-view-pure.js';
+} from '../../../web/js/subscriptions/subscriptions-view-pure.ts';
 import { DICT, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.js';
 
 const ready = { available: true, excluded: false, reason: 'ready' };

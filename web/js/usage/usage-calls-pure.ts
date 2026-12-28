@@ -1,13 +1,8 @@
-// @ts-check
 
-/** @typedef {import('./usage-explore-pure.js').ExploreFilterState} ExploreFilterState */
+export type ExploreFilterState = import('./usage-explore-pure.ts').ExploreFilterState;
 
-/**
- * Metric and groupBy only format Explorer client-side and never affect the 24h top summary (#1530).
- * @param {ExploreFilterState | null | undefined} filter
- * @returns {boolean}
- */
-export function isUnfiltered24hFilter(filter) {
+/** Metric and groupBy only format Explorer client-side and never affect the 24h top summary (#1530). */
+export function isUnfiltered24hFilter(filter: ExploreFilterState | null | undefined): boolean {
   if (!filter) return true;
   if (filter.window !== '24h') return false;
   if (filter.from || filter.to) return false;
@@ -18,12 +13,7 @@ export function isUnfiltered24hFilter(filter) {
   return true;
 }
 
-/**
- * @param {ExploreFilterState | null | undefined} a
- * @param {ExploreFilterState | null | undefined} b
- * @returns {boolean}
- */
-export function exploreFilterEquals(a, b) {
+export function exploreFilterEquals(a: ExploreFilterState | null | undefined, b: ExploreFilterState | null | undefined): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   return a.window === b.window
@@ -40,24 +30,15 @@ export function exploreFilterEquals(a, b) {
     && a.groupBy === b.groupBy;
 }
 
-/**
- * @param {ExploreFilterState | null | undefined} filter
- * @returns {{ fetchTopSeparately: boolean, exploreIncludeSubscriptions: boolean }}
- */
-export function planUsageOpenRequests(filter) {
+export function planUsageOpenRequests(filter: ExploreFilterState | null | undefined): { fetchTopSeparately: boolean, exploreIncludeSubscriptions: boolean } {
   if (isUnfiltered24hFilter(filter)) {
     return { fetchTopSeparately: false, exploreIncludeSubscriptions: true };
   }
   return { fetchTopSeparately: true, exploreIncludeSubscriptions: false };
 }
 
-/**
- * Every response already includes all five metrics, so switching metric needs no fetch (#1530).
- * @param {ExploreFilterState | null | undefined} a
- * @param {ExploreFilterState | null | undefined} b
- * @returns {boolean}
- */
-export function isMetricOnlyChange(a, b) {
+/** Every response already includes all five metrics, so switching metric needs no fetch (#1530). */
+export function isMetricOnlyChange(a: ExploreFilterState | null | undefined, b: ExploreFilterState | null | undefined): boolean {
   if (!a || !b) return false;
   if (a.metric === b.metric) return false;
   return a.window === b.window
@@ -73,13 +54,7 @@ export function isMetricOnlyChange(a, b) {
     && a.groupBy === b.groupBy;
 }
 
-/**
- * @param {ExploreFilterState} currentFilter
- * @param {ExploreFilterState} nextFilter
- * @param {boolean} hasTopData
- * @returns {{ shouldFetch: boolean, metricOnly: boolean, includeSubscriptions: boolean, fetchTopSeparately: boolean }}
- */
-export function planExplorerGesture(currentFilter, nextFilter, hasTopData) {
+export function planExplorerGesture(currentFilter: ExploreFilterState, nextFilter: ExploreFilterState, hasTopData: boolean): { shouldFetch: boolean, metricOnly: boolean, includeSubscriptions: boolean, fetchTopSeparately: boolean } {
   if (exploreFilterEquals(currentFilter, nextFilter)) {
     return { shouldFetch: false, metricOnly: false, includeSubscriptions: false, fetchTopSeparately: false };
   }
@@ -95,23 +70,13 @@ export function planExplorerGesture(currentFilter, nextFilter, hasTopData) {
   return { shouldFetch: true, metricOnly: false, includeSubscriptions: false, fetchTopSeparately: false };
 }
 
-/**
- * Pause background refreshes during active interaction or non-default exploration (#1530).
- * @param {ExploreFilterState | null | undefined} filter
- * @param {boolean} interactionActive
- * @returns {boolean}
- */
-export function shouldBackgroundRefreshExplore(filter, interactionActive) {
+/** Pause background refreshes during active interaction or non-default exploration (#1530). */
+export function shouldBackgroundRefreshExplore(filter: ExploreFilterState | null | undefined, interactionActive: boolean): boolean {
   if (interactionActive) return false;
   return isUnfiltered24hFilter(filter);
 }
 
-/**
- * Filtered responses never overwrite the 24h top summary.
- * @param {ExploreFilterState | null | undefined} filter
- * @param {boolean} includeSubscriptions
- * @returns {boolean}
- */
-export function shouldUpdateUsageTop(filter, includeSubscriptions) {
+/** Filtered responses never overwrite the 24h top summary. */
+export function shouldUpdateUsageTop(filter: ExploreFilterState | null | undefined, includeSubscriptions: boolean): boolean {
   return includeSubscriptions === true && isUnfiltered24hFilter(filter);
 }

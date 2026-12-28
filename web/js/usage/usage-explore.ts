@@ -1,14 +1,13 @@
-// @ts-check
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel} Apiv3CognitiveLevel */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageGroupBy} Apiv3UsageGroupBy */
-/** @typedef {import('./usage-explore-pure.js').ExploreFilterState} ExploreFilterState */
-/** @typedef {import('./usage-explore-pure.js').UsageSessionMinutesPayload} UsageSessionMinutesPayload */
-/** @typedef {import('./usage-explore-view-pure.js').ExploreFilterOptionsCache} ExploreFilterOptionsCache */
-/** @typedef {import('./usage-explore-view-pure.js').UiUsageResponse} UiUsageResponse */
-/** @typedef {import('./usage-explore-sessions.js').SessionDetailCacheEntry} SessionDetailCacheEntry */
+export type Apiv3BillingTier = import('../../../tests/front/types/api.generated.js').Apiv3BillingTier;
+export type Apiv3CognitiveLevel = import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel;
+export type Apiv3UsageCompareRow = import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow;
+export type Apiv3UsageGroupBy = import('../../../tests/front/types/api.generated.js').Apiv3UsageGroupBy;
+export type ExploreFilterState = import('./usage-explore-pure.ts').ExploreFilterState;
+export type UsageSessionMinutesPayload = import('./usage-explore-pure.ts').UsageSessionMinutesPayload;
+export type ExploreFilterOptionsCache = import('./usage-explore-view-pure.ts').ExploreFilterOptionsCache;
+export type UiUsageResponse = import('./usage-explore-view-pure.ts').UiUsageResponse;
+export type SessionDetailCacheEntry = import('./usage-explore-sessions.ts').SessionDetailCacheEntry;
 
 import { t as tr } from '../i18n/i18n.js';
 import { appendAll, clear, errorBox, h } from '../core/core.js';
@@ -25,7 +24,7 @@ import {
   defaultExploreFilter,
   nextFilterFromCompareRow,
   parseExploreUrlSearch,
-} from './usage-explore-pure.js';
+} from './usage-explore-pure.ts';
 import {
   EXPLORE_SESSIONS_PAGE_SIZE,
   createExploreFilterOptionsCache,
@@ -35,71 +34,68 @@ import {
   recomputeCompareForMetric,
   resolveExploreNavigationFilter,
   validateParisDateTimeRange,
-} from './usage-explore-view-pure.js';
-import { assignCompareColorSlots } from './usage-explore-chart-pure.js';
-import { isUnfiltered24hFilter, planExplorerGesture, planUsageOpenRequests } from './usage-calls-pure.js';
-import { mountFilterBar } from './usage-explore-filter.js';
-import { renderComparePanel, renderRhythmPanel, syncCompareGroupByPills } from './usage-explore-rhythm.js';
-import { renderSessionsPanel } from './usage-explore-sessions.js';
+} from './usage-explore-view-pure.ts';
+import { assignCompareColorSlots } from './usage-explore-chart-pure.ts';
+import { isUnfiltered24hFilter, planExplorerGesture, planUsageOpenRequests } from './usage-calls-pure.ts';
+import { mountFilterBar } from './usage-explore-filter.ts';
+import { renderComparePanel, renderRhythmPanel, syncCompareGroupByPills } from './usage-explore-rhythm.ts';
+import { renderSessionsPanel } from './usage-explore-sessions.ts';
 
 export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot';
 
-/**
- * @typedef {object} MountExploreOptions
- * @property {(url: string, opts?: { delayMs?: number, signal?: AbortSignal }) => Promise<UiUsageResponse>} [fetchUsage]
- * @property {(sessionId: number, filter: ExploreFilterState, opts?: { signal?: AbortSignal }) => Promise<UsageSessionMinutesPayload | null>} [fetchMinutes]
- * @property {(url: string) => void} [syncUrl]
- * @property {string} [initialSearch]
- * @property {boolean} [enableMinuteFetch]
- * @property {boolean} [handleContextFilter]
- * @property {boolean} [handlePopState]
- * @property {() => boolean} [isActive]
- * @property {() => boolean} hasTopData
- * @property {() => void} onNeedTop
- * @property {(data: UiUsageResponse, filter: ExploreFilterState, includeSubscriptions: boolean) => void} [onData]
- * @property {(err: unknown, filter: ExploreFilterState) => void} [onError]
- */
+export type MountExploreOptions = {
+  fetchUsage?: (url: string, opts?: { delayMs?: number, signal?: AbortSignal }) => Promise<UiUsageResponse>;
+  fetchMinutes?: (sessionId: number, filter: ExploreFilterState, opts?: { signal?: AbortSignal }) => Promise<UsageSessionMinutesPayload | null>;
+  syncUrl?: (url: string) => void;
+  initialSearch?: string;
+  enableMinuteFetch?: boolean;
+  handleContextFilter?: boolean;
+  handlePopState?: boolean;
+  isActive?: () => boolean;
+  hasTopData: () => boolean;
+  onNeedTop: () => void;
+  onData?: (data: UiUsageResponse, filter: ExploreFilterState, includeSubscriptions: boolean) => void;
+  onError?: (err: unknown, filter: ExploreFilterState) => void;
+};
 
-/** @typedef {ReturnType<typeof resolveExploreIO>} ExploreIO */
-/** @typedef {ReturnType<typeof mountFilterBar>} FilterBarHandle */
+export type ExploreIO = ReturnType<typeof resolveExploreIO>;
+export type FilterBarHandle = ReturnType<typeof mountFilterBar>;
 
-/**
- * @typedef {object} ExploreState
- * @property {HTMLElement} bodyHost
- * @property {HTMLElement} gridSlot
- * @property {HTMLElement} sessionsSlot
- * @property {MountExploreOptions} options
- * @property {ExploreIO} io
- * @property {ExploreFilterState} filter
- * @property {UiUsageResponse | null} data
- * @property {unknown} loadError
- * @property {boolean} rangeOpen
- * @property {string} rangeError
- * @property {{ from: string, to: string }} rangeDraft
- * @property {number} visibleSessionsLimit
- * @property {number} reqSeq
- * @property {boolean} destroyed
- * @property {AbortController | null} activeAbort
- * @property {ExploreFilterOptionsCache} optionsCache
- * @property {Set<number>} expandedIds
- * @property {Map<number, SessionDetailCacheEntry>} detailsById
- * @property {Map<number, AbortController>} minuteAborts
- * @property {{ pop: HTMLElement | null, btn: HTMLElement | null }} rangeRefs
- * @property {FilterBarHandle | null} filterBar
- * @property {import('../core/dialog.js').DialogController | null} rangeCtrl
- */
+export type ExploreState = {
+  bodyHost: HTMLElement;
+  gridSlot: HTMLElement;
+  sessionsSlot: HTMLElement;
+  options: MountExploreOptions;
+  io: ExploreIO;
+  filter: ExploreFilterState;
+  data: UiUsageResponse | null;
+  loadError: unknown;
+  rangeOpen: boolean;
+  rangeError: string;
+  rangeDraft: { from: string, to: string };
+  visibleSessionsLimit: number;
+  reqSeq: number;
+  destroyed: boolean;
+  activeAbort: AbortController | null;
+  optionsCache: ExploreFilterOptionsCache;
+  expandedIds: Set<number>;
+  detailsById: Map<number, SessionDetailCacheEntry>;
+  minuteAborts: Map<number, AbortController>;
+  rangeRefs: { pop: HTMLElement | null, btn: HTMLElement | null };
+  filterBar: FilterBarHandle | null;
+  rangeCtrl: import('../core/dialog.js').DialogController | null;
+};
 
-/** @param {MountExploreOptions} options */
-function resolveExploreIO(options) {
+function resolveExploreIO(options: MountExploreOptions) {
   const fetchUsage = options.fetchUsage || (async (url, reqOpts) => {
     const core = await import('../core/core.js');
-    return /** @type {UiUsageResponse} */ (await core.api('GET', url, undefined, reqOpts));
+    return ((await core.api('GET', url, undefined, reqOpts)) as UiUsageResponse);
   });
   const minuteFetchSupported = Boolean(options.fetchMinutes || options.enableMinuteFetch);
   const fetchMinutes = options.fetchMinutes || (async (sessionId, curFilter, reqOpts) => {
     const core = await import('../core/core.js');
-    return /** @type {UsageSessionMinutesPayload} */ (
-      await core.api('GET', buildExploreMinutesUrl(sessionId, curFilter), undefined, reqOpts)
+    return (
+      (await core.api('GET', buildExploreMinutesUrl(sessionId, curFilter), undefined, reqOpts)) as UsageSessionMinutesPayload
     );
   });
   const syncUrl = options.syncUrl || ((url) => {
@@ -111,14 +107,12 @@ function resolveExploreIO(options) {
   return { fetchUsage, fetchMinutes, minuteFetchSupported, syncUrl, isActive: options.isActive || (() => true) };
 }
 
-/** @param {ExploreState} st @param {boolean} busy */
-function setExploreBusy(st, busy) {
+function setExploreBusy(st: ExploreState, busy: boolean) {
   st.bodyHost.setAttribute('aria-busy', busy ? 'true' : 'false');
   st.bodyHost.classList.toggle('is-loading', busy);
 }
 
-/** @param {ExploreState} st */
-function filterBarStateOf(st) {
+function filterBarStateOf(st: ExploreState) {
   return {
     filter: st.filter,
     data: st.data,
@@ -130,8 +124,7 @@ function filterBarStateOf(st) {
   };
 }
 
-/** @param {ExploreState} st */
-function syncExploreFilterBar(st) {
+function syncExploreFilterBar(st: ExploreState) {
   if (st.destroyed || !st.io.isActive() || !st.filterBar) return;
   st.filterBar.update(filterBarStateOf(st));
   if (!st.rangeCtrl) return;
@@ -147,21 +140,18 @@ function syncExploreFilterBar(st) {
   }
 }
 
-/** @param {ExploreState} st */
-function syncBrowserUrl(st) {
+function syncBrowserUrl(st: ExploreState) {
   const path = typeof location !== 'undefined' ? location.pathname : '/usage';
   const hash = typeof location !== 'undefined' ? location.hash : '';
   st.io.syncUrl(buildExploreUrlPath(path, st.filter, hash));
 }
 
-/** @param {ExploreState} st */
-function abortMinuteFetches(st) {
+function abortMinuteFetches(st: ExploreState) {
   for (const ac of st.minuteAborts.values()) ac.abort();
   st.minuteAborts.clear();
 }
 
-/** @param {ExploreState} st */
-function abortExploreInFlight(st) {
+function abortExploreInFlight(st: ExploreState) {
   if (st.activeAbort) {
     st.activeAbort.abort();
     st.activeAbort = null;
@@ -170,8 +160,7 @@ function abortExploreInFlight(st) {
   if (!st.destroyed) setExploreBusy(st, false);
 }
 
-/** @param {ExploreState} st @param {number} sessionId */
-async function loadSessionMinutes(st, sessionId) {
+async function loadSessionMinutes(st: ExploreState, sessionId: number) {
   const prev = st.minuteAborts.get(sessionId);
   if (prev) prev.abort();
   const ac = new AbortController();
@@ -192,8 +181,7 @@ async function loadSessionMinutes(st, sessionId) {
   renderExploreSessions(st);
 }
 
-/** @param {ExploreState} st @param {number} sessionId */
-function toggleExploreSession(st, sessionId) {
+function toggleExploreSession(st: ExploreState, sessionId: number) {
   if (st.expandedIds.has(sessionId)) {
     st.expandedIds.delete(sessionId);
     renderExploreSessions(st);
@@ -208,8 +196,7 @@ function toggleExploreSession(st, sessionId) {
   }
 }
 
-/** @param {ExploreState} st */
-function renderExploreSessions(st) {
+function renderExploreSessions(st: ExploreState) {
   if (st.destroyed || !st.io.isActive() || !st.data) return;
   const total = Array.isArray(st.data.sessions) ? st.data.sessions.length : 0;
   appendAll(clear(st.sessionsSlot), [renderSessionsPanel({
@@ -227,8 +214,7 @@ function renderExploreSessions(st) {
   })]);
 }
 
-/** @param {ExploreState} st */
-function renderExploreBody(st) {
+function renderExploreBody(st: ExploreState) {
   if (st.destroyed || !st.io.isActive()) return;
   if (st.loadError && !st.data) {
     clear(st.sessionsSlot);
@@ -265,8 +251,7 @@ function renderExploreBody(st) {
   renderExploreSessions(st);
 }
 
-/** @param {ExploreState} st @param {unknown} [reqOpts] @param {{ includeSubscriptions?: boolean }} [reloadOpts] */
-async function reloadExplore(st, reqOpts, reloadOpts) {
+async function reloadExplore(st: ExploreState, reqOpts?: unknown, reloadOpts?: { includeSubscriptions?: boolean }) {
   if (st.destroyed || !st.io.isActive()) return;
   if (st.activeAbort) st.activeAbort.abort();
   const ac = new AbortController();
@@ -276,7 +261,7 @@ async function reloadExplore(st, reqOpts, reloadOpts) {
   const includeSubscriptions = reloadOpts?.includeSubscriptions !== false;
   st.loadError = null;
   setExploreBusy(st, true);
-  const base = reqOpts && typeof reqOpts === 'object' ? /** @type {{ delayMs?: number }} */ (reqOpts) : {};
+  const base = reqOpts && typeof reqOpts === 'object' ? (reqOpts as { delayMs?: number }) : {};
   try {
     const res = await st.io.fetchUsage(
       buildExploreApiUrl(activeFilter, reloadOpts),
@@ -306,8 +291,7 @@ async function reloadExplore(st, reqOpts, reloadOpts) {
   }
 }
 
-/** @param {ExploreState} st @param {ExploreFilterState} next @param {{ reload?: boolean }} [opts] */
-function updateExploreFilter(st, next, opts = {}) {
+function updateExploreFilter(st: ExploreState, next: ExploreFilterState, opts: { reload?: boolean } = {}) {
   const gesture = planExplorerGesture(st.filter, next, st.options.hasTopData());
   st.rangeOpen = false;
   st.rangeError = '';
@@ -336,8 +320,7 @@ function updateExploreFilter(st, next, opts = {}) {
   }
 }
 
-/** @param {ExploreState} st @param {{ isPopState?: boolean }} [navOpts] */
-function syncExploreFromNavigation(st, navOpts = {}) {
+function syncExploreFromNavigation(st: ExploreState, navOpts: { isPopState?: boolean } = {}) {
   if (typeof location === 'undefined') return;
   const resolved = resolveExploreNavigationFilter({
     currentFilter: st.filter,
@@ -354,16 +337,14 @@ function syncExploreFromNavigation(st, navOpts = {}) {
   syncCompareGroupByPills(st.gridSlot, st.filter.groupBy);
 }
 
-/** @param {ExploreState} st */
-function redrawExploreForLang(st) {
+function redrawExploreForLang(st: ExploreState) {
   if (st.destroyed || !st.io.isActive() || !st.filterBar) return;
   st.filterBar.updateLabels(filterBarStateOf(st));
   syncExploreFilterBar(st);
   renderExploreBody(st);
 }
 
-/** @param {ExploreState} st @param {HTMLElement} filterHost */
-function mountExploreFilterControls(st, filterHost) {
+function mountExploreFilterControls(st: ExploreState, filterHost: HTMLElement) {
   st.filterBar = mountFilterBar(filterHost, {
     onUpdate: (next) => updateExploreFilter(st, next),
     onToggleRange: () => {
@@ -412,11 +393,7 @@ function mountExploreFilterControls(st, filterHost) {
   });
 }
 
-/**
- * @param {HTMLElement} rootEl
- * @param {MountExploreOptions} options
- */
-export function mountUsageExplore(rootEl, options) {
+export function mountUsageExplore(rootEl: HTMLElement, options: MountExploreOptions) {
   const io = resolveExploreIO(options);
   const initialSearch = options.initialSearch != null
     ? options.initialSearch
@@ -428,8 +405,7 @@ export function mountUsageExplore(rootEl, options) {
   const bodyHost = h('div', { class: 'ue-body-host' }, gridSlot, sessionsSlot);
   clear(rootEl).appendChild(h('div', { class: 'ue-root' }, filterHost, bodyHost));
 
-  /** @type {ExploreState} */
-  const st = {
+  const st: ExploreState = {
     bodyHost, gridSlot, sessionsSlot, options, io,
     filter: initialFilter,
     data: null,
@@ -472,12 +448,10 @@ export function mountUsageExplore(rootEl, options) {
   void reloadExplore(st, undefined, { includeSubscriptions: planUsageOpenRequests(initialFilter).exploreIncludeSubscriptions });
 
   return {
-    /** @param {unknown} [reqOpts] @param {{ includeSubscriptions?: boolean }} [reloadOpts] */
-    refresh: (reqOpts, reloadOpts) => reloadExplore(st, reqOpts, reloadOpts),
+    refresh: (reqOpts?: unknown, reloadOpts?: { includeSubscriptions?: boolean }) => reloadExplore(st, reqOpts, reloadOpts),
     getFilter: () => ({ ...st.filter }),
     abortInFlight: () => abortExploreInFlight(st),
-    /** @param {{ isPopState?: boolean }} [navOpts] */
-    syncFromNavigation: (navOpts) => syncExploreFromNavigation(st, navOpts),
+    syncFromNavigation: (navOpts?: { isPopState?: boolean }) => syncExploreFromNavigation(st, navOpts),
     resetOptionsCache: () => { st.optionsCache = createExploreFilterOptionsCache(exploreWindowCacheKey(st.filter)); },
     isInteractionActive: () => Boolean(
       st.rangeOpen

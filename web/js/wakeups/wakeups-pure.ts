@@ -1,68 +1,60 @@
-// @ts-check
 
-/**
- * @typedef {object} WakeupLine
- * @property {number} [number]
- * @property {string} [body]
- * @property {string|null} [next_label]
- * @property {string|null} [cadence]
- * @property {number|null} [times]
- * @property {string|null} [set_by]
- * @property {number|string|null} [set_by_session]
- * @property {string|null} [end_label]
- * @property {string|null} [finished_label]
- */
+export type WakeupLine = {
+  number?: number;
+  body?: string;
+  next_label?: string|null;
+  cadence?: string|null;
+  times?: number|null;
+  set_by?: string|null;
+  set_by_session?: number|string|null;
+  end_label?: string|null;
+  finished_label?: string|null;
+};
 
-/**
- * @typedef {object} Preset
- * @property {number|string} id
- * @property {string} title
- * @property {string} content
- */
+export type Preset = {
+  id: number|string;
+  title: string;
+  content: string;
+};
 
-/**
- * @typedef {object} PreviewReply
- * @property {string} [summary]
- * @property {number} [count]
- * @property {string} [first]
- */
+export type PreviewReply = {
+  summary?: string;
+  count?: number;
+  first?: string;
+};
 
-/**
- * @typedef {object} PanelState
- * @property {string} [tab]
- * @property {number} [notch]
- * @property {boolean} [repeat]
- * @property {string} [day]
- * @property {string} [time]
- * @property {string} [nextRound]
- * @property {string[]} [recurringDays]
- * @property {string} [recurringTime]
- * @property {string} [boundMode]
- * @property {number|string|null} [occurrences]
- * @property {string} [untilDate]
- */
+export type PanelState = {
+  tab?: string;
+  notch?: number;
+  repeat?: boolean;
+  day?: string;
+  time?: string;
+  nextRound?: string;
+  recurringDays?: string[];
+  recurringTime?: string;
+  boundMode?: string;
+  occurrences?: number|string|null;
+  untilDate?: string;
+};
 
-/**
- * @typedef {object} ScheduleResult
- * @property {Record<string, unknown>} [payload]
- * @property {string} [error]
- * @property {string} [field]
- */
+export type ScheduleResult = {
+  payload?: Record<string, unknown>;
+  error?: string;
+  field?: string;
+};
 
-/**
- * @typedef {object} DurationNotch
- * @property {string} code
- * @property {number} minutes
- * @property {string} [label]
- * @property {string} [key]
- * @property {string} [milestone]
- */
+export type DurationNotch = {
+  code: string;
+  minutes: number;
+  label?: string;
+  key?: string;
+  milestone?: string;
+};
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { parisParts } from '../core/formats-pure.js';
 
-/** @param {WakeupLine} r @returns {string} */
-export function wakeupLine(r) {
+export function wakeupLine(r: WakeupLine): string {
   const chunkList = [];
   if (r.next_label) chunkList.push(tp('rev.next_x', { quand: r.next_label }));
   if (r.cadence) chunkList.push(r.cadence);
@@ -70,14 +62,12 @@ export function wakeupLine(r) {
   return chunkList.join(' · ');
 }
 
-/** @param {WakeupLine} r @returns {string} */
-export function setBy(r) {
+export function setBy(r: WakeupLine): string {
   if (!r.set_by) return '';
   return tp('rev.set_by', { qui: r.set_by_session ? `${r.set_by} #${r.set_by_session}` : r.set_by });
 }
 
-/** @param {WakeupLine[]|null|undefined} activeOnes @param {WakeupLine[]|null|undefined} terminatedOnes @returns {string} */
-export function cardSummary(activeOnes, terminatedOnes) {
+export function cardSummary(activeOnes: WakeupLine[]|null|undefined, terminatedOnes: WakeupLine[]|null|undefined): string {
   const a = (activeOnes || []).length;
   const t = (terminatedOnes || []).length;
   if (!a && !t) return tp('rev.none');
@@ -91,8 +81,7 @@ export const DAYS = [
   { id: 'dim', key: 'rev.weekday_sun' },
 ];
 
-/** @param {string[]|null|undefined} days @returns {string} */
-export function daysCsv(days) {
+export function daysCsv(days: string[]|null|undefined): string {
   const wantedList = new Set(days || []);
   return DAYS.filter((j) => wantedList.has(j.id)).map((j) => j.id).join(',');
 }
@@ -101,70 +90,59 @@ export function daysCsv(days) {
 export const TEXT_MAX = 200000;
 export const TIMES_MAX = 10000;
 
-/** @param {unknown} value @param {number} delta @returns {number} */
-export function stepCount(value, delta) {
+export function stepCount(value: unknown, delta: number): number {
   const t = String(value == null ? '' : value).trim();
   const v = /^\d+$/.test(t) ? Number(t) : 0;
   return Math.min(TIMES_MAX, Math.max(1, v + delta));
 }
 
 // Uses Intl Europe/Paris so DST transitions resolve accurately regardless of browser TZ.
-/** @param {Date|null|undefined} [moment] @returns {{date: string, time: string, weekday: number}} */
-export function parisOf(moment) {
+export function parisOf(moment?: Date|null|undefined): {date: string, time: string, weekday: number} {
   const p = parisParts(moment || new Date());
   const date = `${p.year}-${p.month}-${p.day}`;
   const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
   return { date, time: `${p.hour}:${p.minute}`, weekday: dow === 0 ? 7 : dow };
 }
 
-/** @param {Date|null|undefined} [moment] @returns {string} */
-export function today(moment) {
+export function today(moment?: Date|null|undefined): string {
   return parisOf(moment).date;
 }
 
 // Calendar-day shift in UTC to avoid DST hour-offset drift.
-/** @param {string} date @param {number} k @returns {string} */
-export function addDays(date, k) {
+export function addDays(date: string, k: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + k);
   return d.toISOString().slice(0, 10);
 }
 
 const TIME_OK = /^([01]\d|2[0-3]):[0-5]\d$/;
-/** @param {unknown} d @returns {d is string} */
-function dateOk(d) {
+function dateOk(d: unknown): d is string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
   return !!m && Number(m[2]) >= 1 && Number(m[2]) <= 12 && addDays(String(d), 0) === d;
 }
 
-/** @param {PreviewReply|null|undefined} rep @returns {string} */
-export function previewSummary(rep) {
+export function previewSummary(rep: PreviewReply|null|undefined): string {
   if (!rep || !rep.summary) return '';
   if (!rep.count || rep.count <= 1 || !rep.first) return rep.summary;
   return tp('rev.first_due', { resume: rep.summary, premier: rep.first });
 }
 
-/** @param {Preset[]|null|undefined} presets @returns {{value: string, label: string}[]} */
-export function presetOptions(presets) {
+export function presetOptions(presets: Preset[]|null|undefined): {value: string, label: string}[] {
   return (presets || []).map((p) => ({ value: String(p.id), label: p.title }));
 }
 
-/** @param {Preset[]|null|undefined} presets @param {unknown} id @returns {string} */
-export function presetText(presets, id) {
+export function presetText(presets: Preset[]|null|undefined, id: unknown): string {
   const p = (presets || []).find((x) => String(x.id) === String(id));
   return p ? p.content : '';
 }
 
-/** @param {WakeupLine} r @returns {string} */
-export function terminatedLine(r) {
+export function terminatedLine(r: WakeupLine): string {
   const head = [r.end_label, r.finished_label].filter(Boolean).join(' ');
   return [head, r.times ? tp('rev.n_times', { n: r.times }) : ''].filter(Boolean).join(' · ');
 }
 
-/** @param {WakeupLine[]|null|undefined} list @param {WakeupLine[]|null|undefined} [terminatedOnes] @returns {string} */
-export function wakeupsSig(list, terminatedOnes) {
-  /** @param {WakeupLine} r */
-  const line = (r) => [r.number, r.body, r.next_label, r.cadence, r.times, r.set_by,
+export function wakeupsSig(list: WakeupLine[]|null|undefined, terminatedOnes?: WakeupLine[]|null|undefined): string {
+  const line = (r: WakeupLine) => [r.number, r.body, r.next_label, r.cadence, r.times, r.set_by,
     r.set_by_session, r.end_label, r.finished_label];
   return JSON.stringify([(list || []).map(line), (terminatedOnes || []).map(line)]);
 }
@@ -173,8 +151,7 @@ export function wakeupsSig(list, terminatedOnes) {
 const DEFAULT_OPEN_END = '1an';
 
 // Each code matches server/internal/domain/messaging_wakeup_parse.go::parseFlexibleDuration.
-/** @type {DurationNotch[]} */
-export const DURATION_NOTCHES = [
+export const DURATION_NOTCHES: DurationNotch[] = [
   { code: '5m', minutes: 5, label: '5 min', milestone: '5m' },
   { code: '10m', minutes: 10, label: '10 min' },
   { code: '15m', minutes: 15, label: '15 min', milestone: '15m' },
@@ -195,59 +172,50 @@ export const DURATION_NOTCHES = [
   { code: '7j', minutes: 10080, key: 'rev.in_1w', milestone: '1sem' },
 ];
 
-/** @param {DurationNotch} notch @returns {string} */
-export const notchLabel = (notch) => (notch.key ? tp(notch.key) : notch.label || '');
+export const notchLabel = (notch: DurationNotch): string => (notch.key ? tp(notch.key) : notch.label || '');
 
 // Function (not constant) so labels track live language switches.
 export const shortDays = () => [tp('rev.day_short_mon'), tp('rev.day_short_tue'), tp('rev.day_short_wed'),
   tp('rev.day_short_thu'), tp('rev.day_short_fri'), tp('rev.day_short_sat'), tp('rev.day_short_sun')];
 
-/** @param {string} code @returns {number} */
-export function notchOfDurationCode(code) {
+export function notchOfDurationCode(code: string): number {
   const idx = DURATION_NOTCHES.findIndex((c) => c.code === code);
   return idx >= 0 ? idx : 4;
 }
 
-/** @param {number|string} val @param {number|string} min @param {number|string} max @returns {number} */
-export function cursorPercent(val, min, max) {
+export function cursorPercent(val: number|string, min: number|string, max: number|string): number {
   const span = Number(max) - Number(min);
   if (!(span > 0)) return 0;
   const p = ((Number(val) - Number(min)) / span) * 100;
   return Math.max(0, Math.min(100, Math.round(p * 10) / 10));
 }
 
-/** @param {unknown} hhmm @returns {number} */
-function minutesOfTime(hhmm) {
+function minutesOfTime(hhmm: unknown): number {
   const s = String(hhmm || '').trim();
   if (!TIME_OK.test(s)) return 9 * 60;
   return Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
 }
 
-/** @param {unknown} total @returns {string} */
-function timeOfMinutes(total) {
+function timeOfMinutes(total: unknown): string {
   const m = ((Math.round(Number(total) || 0) % 1440) + 1440) % 1440;
   const h = Math.floor(m / 60);
   const mi = m % 60;
   return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
 }
 
-/** @param {unknown} hhmm @returns {number} */
-export function notchOfTime(hhmm) {
+export function notchOfTime(hhmm: unknown): number {
   return Math.min(95, Math.max(0, Math.round(minutesOfTime(hhmm) / 15) % 96));
 }
-/** @param {unknown} notch @returns {string} */
-export function timeOfNotch(notch) {
+export function timeOfNotch(notch: unknown): string {
   const c = Math.min(95, Math.max(0, Math.round(Number(notch) || 0)));
   return timeOfMinutes(c * 15);
 }
 
-/** @param {unknown} hhmm @param {unknown} deltaMinutes @returns {string} */
-export function shiftTime(hhmm, deltaMinutes) {
+export function shiftTime(hhmm: unknown, deltaMinutes: unknown): string {
   return timeOfMinutes(minutesOfTime(hhmm) + Number(deltaMinutes || 0));
 }
 
-/** @param {string|null|undefined} dateIso @param {Date|null|undefined} now @returns {string} */
-export function chosenDateLabel(dateIso, now) {
+export function chosenDateLabel(dateIso: string|null|undefined, now: Date|null|undefined): string {
   if (!dateOk(dateIso)) return tp('rev.date');
   const todayKey = parisOf(now).date;
   if (dateIso === todayKey) return tp('rev.today');
@@ -257,8 +225,7 @@ export function chosenDateLabel(dateIso, now) {
   return `${shortDays()[dow - 1]} ${dateIso.slice(8, 10)}/${dateIso.slice(5, 7)}`;
 }
 
-/** @param {Date|null|undefined} now @param {unknown} minuteCount @returns {string} */
-export function dueIn(now, minuteCount) {
+export function dueIn(now: Date|null|undefined, minuteCount: unknown): string {
   const base = now instanceof Date ? now : new Date();
   const target = new Date(base.getTime() + Number(minuteCount || 0) * 60000);
   const todayKey = parisOf(base).date;
@@ -268,8 +235,7 @@ export function dueIn(now, minuteCount) {
   return `→ ${shortDays()[p.weekday - 1]} ${p.date.slice(8, 10)}/${p.date.slice(5, 7)} · ${p.time}`;
 }
 
-/** @param {Date|null|undefined} now @returns {{date: string, label: string}[]} */
-export function upcomingDays(now) {
+export function upcomingDays(now: Date|null|undefined): {date: string, label: string}[] {
   const todayKey = parisOf(now).date;
   const out = [
     { date: todayKey, label: tp('rev.today_short') },
@@ -284,8 +250,7 @@ export function upcomingDays(now) {
   return out;
 }
 
-/** @param {Date|null|undefined} now @returns {Required<Omit<PanelState, 'boundMode' | 'occurrences'>> & {boundMode: string, occurrences: number}} */
-export function initialStateOptionA(now) {
+export function initialStateOptionA(now: Date|null|undefined): Required<Omit<PanelState, 'boundMode' | 'occurrences'>> & {boundMode: string, occurrences: number} {
   const { date, time } = parisOf(now);
   const nextRound = `${String((Number(time.slice(0, 2)) + 1) % 24).padStart(2, '0')}:00`;
   return {
@@ -303,8 +268,7 @@ export function initialStateOptionA(now) {
   };
 }
 
-/** @param {PanelState} state @returns {ScheduleResult} */
-function boundedBody(state) {
+function boundedBody(state: PanelState): ScheduleResult {
   const mode = state.boundMode || 'open';
   if (mode === 'open') return { payload: { until: DEFAULT_OPEN_END } };
   if (mode === 'occurrences') {
@@ -320,8 +284,7 @@ function boundedBody(state) {
   return { payload: { until: d } };
 }
 
-/** @param {PanelState} state @param {Date|null|undefined} now @returns {ScheduleResult} */
-export function scheduleBodyOptionA(state, now) {
+export function scheduleBodyOptionA(state: PanelState, now: Date|null|undefined): ScheduleResult {
   const tab = state && state.tab;
   if (tab === 'recurring') {
     const days = daysCsv(state.recurringDays);
@@ -352,8 +315,7 @@ export function scheduleBodyOptionA(state, now) {
   return { payload: { in: notch.code, every_interval: notch.code, ...b.payload } };
 }
 
-/** @param {unknown} rawText @param {PanelState} state @param {Date|null|undefined} now @returns {ScheduleResult} */
-export function creationBodyOptionA(rawText, state, now) {
+export function creationBodyOptionA(rawText: unknown, state: PanelState, now: Date|null|undefined): ScheduleResult {
   const text = String(rawText == null ? '' : rawText);
   const trimmed = text.trim();
   if (!trimmed) return { error: tp('rev.err_text'), field: 'text' };
@@ -366,8 +328,7 @@ export function creationBodyOptionA(rawText, state, now) {
 }
 
 // Strip technical 1-year cap from preview summary when recurring bound is open-ended.
-/** @param {PreviewReply|null|undefined} rep @param {PanelState|null|undefined} state @returns {string} */
-export function summaryOptionA(rep, state) {
+export function summaryOptionA(rep: PreviewReply|null|undefined, state: PanelState|null|undefined): string {
   if (!rep || !rep.summary) return '';
   if (!rep.count || rep.count <= 1) return rep.summary;
   const unbounded = !state || !state.boundMode || state.boundMode === 'open';

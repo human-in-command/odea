@@ -3,7 +3,7 @@
 import { localizedPublicName } from '../participants/agent-name-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { chainRefusalList } from '../participants/spawn-refusal-pure.js';
-import { dateTime } from '../wakeups/wakeups-display-pure.js';
+import { dateTime } from '../wakeups/wakeups-display-pure.ts';
 import { providerName } from '../core/tools.js';
 
 // Read `event_data` via permissive EventPayload union; `_merged*` fields are screen-only merges.

@@ -10,7 +10,7 @@ import {
   formatAvgCallCost,
   formatDurationSeconds,
   hasUsageTopData,
-} from '../../../web/js/usage/usage-top-pure.js';
+} from '../../../web/js/usage/usage-top-pure.ts';
 
 const NOW_MS = Date.parse('2026-12-20T12:50:00Z');
 const SINCE = '2026-12-19T12:50:00Z';
@@ -650,7 +650,7 @@ test('usage.js exports USAGE_EXPLORE_SLOT_ID and reserves #usage-explore-slot', 
 
   try {
     const stateMod = await import('../../../web/js/shell/state.js');
-    const usageMod = await import('../../../web/js/usage/usage.js');
+    const usageMod = await import('../../../web/js/usage/usage.ts');
     setAppLanguage('en');
     assert.equal(usageMod.USAGE_EXPLORE_SLOT_ID, 'usage-explore-slot');
     stateMod.setCurrent('consommation');
@@ -691,7 +691,7 @@ test('headline card renders status dot with tone class', async () => {
     createTextNode: (t) => Object.assign(new MockNode(), { nodeType: 3, textContent: t, children: [] }),
   };
   try {
-    const { renderUsageTop } = await import('../../../web/js/usage/usage-top.js');
+    const { renderUsageTop } = await import('../../../web/js/usage/usage-top.ts');
     setAppLanguage('en');
     const slot = makeMockEl('div');
     renderUsageTop(slot, {
@@ -1082,7 +1082,7 @@ test('renderUsageTop still renders all existing blocks (headline, quotas, handof
     createTextNode: (t) => Object.assign(new MockNode(), { nodeType: 3, textContent: t, children: [] }),
   };
   try {
-    const { renderUsageTop } = await import('../../../web/js/usage/usage-top.js');
+    const { renderUsageTop } = await import('../../../web/js/usage/usage-top.ts');
     setAppLanguage('en');
     const slot = makeMockEl('div');
     renderUsageTop(slot, {
@@ -1159,7 +1159,7 @@ test('quota row expand button opens, renders and closes the detail drawer', asyn
     createTextNode: (t) => Object.assign(new MockNode(), { nodeType: 3, textContent: t, children: [] }),
   };
   try {
-    const { renderUsageTop } = await import('../../../web/js/usage/usage-top.js');
+    const { renderUsageTop } = await import('../../../web/js/usage/usage-top.ts');
     setAppLanguage('en');
     const slot = makeMockEl('div');
     renderUsageTop(slot, {

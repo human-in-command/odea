@@ -7,7 +7,7 @@ import { endEffect, endText, openThreads } from '../sessions/session-actions.js'
 import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
 import { showsHandingOverBadge } from '../sessions/handoff-pure.js';
 import { teamLabel, who } from '../threads/share-pure.js';
-import { wakeupTip } from '../wakeups/wakeups-display-pure.js';
+import { wakeupTip } from '../wakeups/wakeups-display-pure.ts';
 import { agentColor } from './network-palette.js';
 import { sessionsPanelSig, sharingDockSig, threadsPanelSig } from './network-panel-diff-pure.js';
 
