@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
+import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
 import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIT } from '../../../web/js/network/network-palette-pure.js';
 import { chamferRing, circuitRibbonOf, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, ringAcrossProfile, ringPerpProfile, trackHeat, trackOpacity, CIRCUIT_HUMAN, CIRCUIT_ROUTING, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.js';
-import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
-import { planCity } from '../../../web/js/network/network-city-plan-pure.js';
+import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.ts';
+import { planCity } from '../../../web/js/network/network-city-plan-pure.ts';
 import { layoutProjectRadial } from '../../../web/js/network/network-circuit-layout-pure.js';
 
 test('a track is as wide as those who take part, capped below diagonal step', () => {

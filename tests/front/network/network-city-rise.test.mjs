@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cacheWarmth, climbSpeed, outputRate, rise, risesForView } from '../../../web/js/network/network-city-rise-pure.js';
+import { cacheWarmth, climbSpeed, outputRate, rise, risesForView } from '../../../web/js/network/network-city-rise-pure.ts';
 
 const at = (now, over) => ({ read: 50, rate: 0, now, ...over });
 

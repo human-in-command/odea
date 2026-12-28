@@ -1,7 +1,7 @@
 {
   "french_identifiers": {
     "js/network/network-frame.ts": 1,
-    "js/network/network-g5-layout-pure.js": 2,
+    "js/network/network-g5-layout-pure.ts": 2,
     "js/network/network-style-3d.js": 1,
     "js/network/network-style.js": 1
   },
@@ -118,9 +118,9 @@
     "js/network/network-arrival.js": 1,
     "js/network/network-bands-pure.js": 5,
     "js/network/network-caption.js": 4,
-    "js/network/network-city-batches.js": 2,
-    "js/network/network-city-pick.js": 1,
-    "js/network/network-city-threads.js": 6,
+    "js/network/network-city-batches.ts": 2,
+    "js/network/network-city-pick.ts": 1,
+    "js/network/network-city-threads.ts": 6,
     "js/network/network-column.js": 9,
     "js/network/network-curve-pure.js": 1,
     "js/network/network-curves.ts": 2,
@@ -132,7 +132,7 @@
     "js/network/network-follow.js": 1,
     "js/network/network-frame.ts": 9,
     "js/network/network-framing-pure.js": 1,
-    "js/network/network-g5.js": 26,
+    "js/network/network-g5.ts": 26,
     "js/network/network-geometries.js": 4,
     "js/network/network-graph.ts": 1,
     "js/network/network-init.ts": 7,
@@ -264,7 +264,7 @@
   "js_modules": {
     "core": 0,
     "events": 0,
-    "network": 150,
+    "network": 117,
     "people": 0,
     "readers": 0
   },

@@ -1,5 +1,5 @@
 
-import { G5 } from './network-g5-pure.js';
+import { G5 } from './network-g5-pure.ts';
 import { graph } from './network-graph.ts';
 import { h } from '../core/core.ts';
 import { paletteScene } from './network-palette.js';

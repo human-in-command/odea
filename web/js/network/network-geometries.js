@@ -1,5 +1,5 @@
 
-import { G5 } from './network-g5-pure.js';
+import { G5 } from './network-g5-pure.ts';
 import { DA } from './network-style.js';
 import { graph } from './network-graph.ts';
 

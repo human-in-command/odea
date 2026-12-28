@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { G5, layoutG5, projectRadius, sessionSpacing } from '../../../web/js/network/network-g5-pure.js';
+import { G5, layoutG5, projectRadius, sessionSpacing } from '../../../web/js/network/network-g5-pure.ts';
 
 const T0 = 1_000_000;
 const project = (repo, n, from = 0) => Array.from({ length: n }, (_, i) => {

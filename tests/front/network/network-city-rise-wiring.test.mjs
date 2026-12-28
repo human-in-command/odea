@@ -33,7 +33,7 @@ globalThis.devicePixelRatio = 1;
 
 const { graph } = await import('../../../web/js/network/network-graph.ts');
 const renders = await import('../../../web/js/network/network-renders.js');
-const { drawColumnLots } = await import('../../../web/js/network/network-city-batches.js');
+const { drawColumnLots } = await import('../../../web/js/network/network-city-batches.ts');
 
 function makeColumn(id, y, targetY) {
   const mat = () => ({ visible: true, userData: {}, color: new FakeColor(0x336699), opacity: 1 });

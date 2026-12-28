@@ -5,10 +5,10 @@ import { CIRCUIT_HUMAN, CIRCUIT_VIA, chamferRing, circuitRibbonOf, circuitShownT
 import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIGHT, CIRCUIT_GOLD_LIT, CIRCUIT_SILVER_EDGE } from './network-palette-pure.js';
 import { SLOT_COLORS_LIGHT } from '../core/tints-pure.ts';
 import { lightProjectOf } from './network-view-colors-pure.js';
-import { repoG5 } from './network-g5-facts.js';
-import { THREAD_LIFT, groundRing } from './network-city-threads-pure.js';
-import { pieceOf } from './network-city-tracks-pure.js';
-import { theHuman } from './network-city-rings.js';
+import { repoG5 } from './network-g5-facts.ts';
+import { THREAD_LIFT, groundRing } from './network-city-threads-pure.ts';
+import { pieceOf } from './network-city-tracks-pure.ts';
+import { theHuman } from './network-city-rings.ts';
 import { editorialGoldMat, editorialMetalConfig, editorialSilverMat } from './network-metal.js';
 import { paletteScene } from './network-palette.js';
 import { shownOf } from './network-sieve.js';

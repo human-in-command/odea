@@ -1,0 +1,357 @@
+import { angularDiff, resolveCompassSlots } from './network-g5-angles-pure.ts';
+import { G5, cmp } from './network-g5-measures-pure.ts';
+import type { Measures, Peer, Session, Sharing, Team } from './network-g5-measures-pure.ts';
+
+export interface Quarter { id: number; name?: string; aStart: number; aEnd: number; aMid: number; rIn: number; rOut: number }
+export interface Satellite {
+  id: string;
+  handle?: string;
+  name?: string;
+  teamId: number | null;
+  standalone: boolean;
+  angle: number;
+  orbitR: number;
+  x: number;
+  z: number;
+  r: number;
+  agentCount: number;
+}
+export type B2 = ReturnType<typeof layoutB2Perimeter>;
+
+export function normKey(raw: string | null | undefined) {
+  return String(raw || '').trim().toLowerCase();
+}
+
+export function layoutB2Perimeter(
+  myCircleR: number,
+  sharing: Sharing | null | undefined,
+  extSessions: Array<{ ownerName?: string | null }> = [],
+  targets: { teamAngles?: Map<number | null, number>; peerAngles?: Map<string, number>; r?: Partial<typeof G5> } | null = null,
+) {
+  const teams = Array.isArray(sharing && sharing.teams) ? (sharing as Sharing).teams as Team[] : [];
+  const standalonePeers = Array.isArray(sharing && sharing.standalonePeers) ? (sharing as Sharing).standalonePeers as Peer[] : [];
+  const teamAngles = targets && targets.teamAngles instanceof Map ? targets.teamAngles : null;
+  const peerAngles = targets && targets.peerAngles instanceof Map ? targets.peerAngles : null;
+
+  const extCountByOwner = new Map();
+  for (const s of extSessions || []) {
+    const k = normKey(s && s.ownerName);
+    if (k) extCountByOwner.set(k, (extCountByOwner.get(k) || 0) + 1);
+  }
+  const maxAgents = Math.max(0, ...extCountByOwner.values());
+  const r = { ...G5, ...((targets && targets.r) || {}) };
+  const satR = r.personRadius + Math.min(6, maxAgents) * r.agentRadius;
+  const rIn = myCircleR + r.quarterMargin;
+  const baseOrbitR = rIn + satR + r.personMargin;
+
+  const { teamSpecs, standaloneArc, standaloneSpecs } = perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rIn, baseOrbitR);
+
+  const needsTwoTiers = perimeterNeedsTwoTiers(teamSpecs, satR, baseOrbitR);
+  const rTier1 = baseOrbitR;
+  const rTier2 = needsTwoTiers ? rTier1 + satR * 2 + 20 : baseOrbitR;
+  const alone = !teams.length && !standalonePeers.length && !(extSessions || []).length;
+  const rOut = alone ? myCircleR : (needsTwoTiers ? rTier2 : baseOrbitR) + satR + r.personMargin;
+  const orgR = sharing && sharing.organization ? rOut + r.organizationMargin : rOut;
+
+  const arc = { satR, rTier1, rTier2, needsTwoTiers, extCountByOwner };
+  const quarters = [];
+  const satellites = [];
+  for (const spec of teamSpecs) {
+    const aMid = (spec.aStart + spec.aEnd) / 2;
+    const q = {
+      id: spec.team.id,
+      name: spec.team.name,
+      aStart: spec.aStart,
+      aEnd: spec.aEnd,
+      aMid,
+      rIn,
+      rOut,
+    };
+    quarters.push(q);
+    const rawPeers = spec.team.peers || [];
+    const orderedPeers = peerAngles && rawPeers.some((p) => Number.isFinite(peerTargetAngle(peerAngles, p)))
+      ? rawPeers
+        .map((p: Peer, idx: number) => {
+          const ang = peerTargetAngle(peerAngles, p);
+          return { p, idx, off: Number.isFinite(ang) ? angularDiff(ang as number, aMid) : 0 };
+        })
+        .sort((a: { off: number; idx: number }, b: { off: number; idx: number }) => (a.off - b.off) || (a.idx - b.idx))
+        .map((x: { p: Peer }) => x.p)
+      : rawPeers;
+    satellites.push(...placeArc(arc, orderedPeers, spec.aStart, spec.aEnd, spec.team.id, false));
+  }
+  if (standaloneSpecs.length) {
+    for (const spec of standaloneSpecs) {
+      satellites.push(...placeArc(arc, [spec.peer], spec.aStart, spec.aEnd, null, true));
+    }
+  } else if (standalonePeers.length && standaloneArc) {
+    satellites.push(...placeArc(arc, standalonePeers, standaloneArc.aStart, standaloneArc.aEnd, null, true));
+  }
+
+  return {
+    myCircleR,
+    rIn,
+    rOut,
+    orgR,
+    satR,
+    twoTiers: needsTwoTiers,
+    quarters,
+    satellites,
+    organization: sharing && sharing.organization ? { name: sharing.organization.name } : null,
+  };
+}
+
+const SECTOR_GAP = 0.24;
+const TOP_GAP = 0.30;
+
+function peerTargetAngle(peerAngles: Map<string, number> | null, p: Peer | null | undefined): number | null {
+  if (!peerAngles || !p) return null;
+  const byName = p.name ? peerAngles.get(normKey(p.name)) : undefined;
+  if (Number.isFinite(byName)) return byName as number;
+  const byHandle = p.handle ? peerAngles.get(normKey(p.handle)) : undefined;
+  if (Number.isFinite(byHandle)) return byHandle as number;
+  return null;
+}
+
+function perimeterSpecs(
+  teams: Team[],
+  standalonePeers: Peer[],
+  teamAngles: Map<number | null, number> | null,
+  peerAngles: Map<string, number> | null,
+  satR: number,
+  rIn: number,
+  baseOrbitR: number,
+) {
+  const sectorGap = SECTOR_GAP;
+  const topGap = TOP_GAP;
+  const teamSpecs: Array<{ team: Team; aStart: number; aEnd: number }> = [];
+  let standaloneArc = null;
+  const standaloneSpecs: Array<{ peer: Peer; aStart: number; aEnd: number }> = [];
+
+  const hasAnyTarget = Boolean(
+    (teamAngles && teams.some((t) => Number.isFinite(teamAngles.get(t.id))))
+    || (peerAngles && standalonePeers.some((p) => Number.isFinite(peerTargetAngle(peerAngles, p)))),
+  );
+
+  if (hasAnyTarget) {
+    const minOrbit = Math.min(baseOrbitR, rIn + satR + 26);
+    const singleSatSpan = 2 * Math.asin(Math.min(0.85, (satR + 10) / minOrbit));
+    const slots: Array<{ id: string; kind: string; team?: Team; peer?: Peer; span: number; target: number | null | undefined }> = [];
+    for (const t of teams) {
+      const n = (t.peers || []).length;
+      const rawSpan = teams.length === 1 && !standalonePeers.length
+        ? Math.min(3.2, Math.max(1.05, n * 0.48 + 0.35))
+        : Math.min(2.0, Math.max(0.95, n * 0.42 + 0.28));
+      const target = teamAngles && Number.isFinite(teamAngles.get(t.id)) ? teamAngles.get(t.id) : null;
+      slots.push({ id: `team:${t.id}`, kind: 'team', team: t, span: rawSpan, target });
+    }
+    standalonePeers.forEach((p, idx) => {
+      slots.push({
+        id: `standalone:${p.handle || p.name || idx}`,
+        kind: 'standalone',
+        peer: p,
+        span: singleSatSpan,
+        target: peerTargetAngle(peerAngles, p),
+      });
+    });
+
+    const resolved = resolveCompassSlots(slots, sectorGap, Math.PI);
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
+      const res = resolved[i];
+      if (slot.kind === 'team') {
+        teamSpecs.push({ team: slot.team as Team, aStart: res.aStart, aEnd: res.aEnd });
+      } else {
+        standaloneSpecs.push({ peer: slot.peer as Peer, aStart: res.aStart, aEnd: res.aEnd });
+      }
+    }
+  } else if (teams.length === 1) {
+    const t = teams[0];
+    const n = (t.peers || []).length;
+    const span = Math.min(standalonePeers.length ? 2.1 : 3.2, Math.max(1.05, n * 0.48 + 0.35));
+    teamSpecs.push({ team: t, aStart: Math.PI - span / 2, aEnd: Math.PI + span / 2 });
+    if (standalonePeers.length) {
+      const sSpan = Math.min(1.6, Math.max(0.6, standalonePeers.length * 0.45));
+      standaloneArc = { aStart: -sSpan / 2, aEnd: sSpan / 2 };
+    }
+  } else if (teams.length === 2) {
+    const n0 = (teams[0].peers || []).length;
+    const n1 = (teams[1].peers || []).length;
+    const span0 = Math.min(2.0, Math.max(0.95, n0 * 0.42 + 0.28));
+    const span1 = Math.min(2.0, Math.max(0.95, n1 * 0.42 + 0.28));
+    // Center on PI and 0 so top stays open for org badge and bottom for standalone peers.
+    teamSpecs.push({ team: teams[0], aStart: Math.PI - span0 / 2, aEnd: Math.PI + span0 / 2 });
+    teamSpecs.push({ team: teams[1], aStart: -span1 / 2, aEnd: span1 / 2 });
+    if (standalonePeers.length) {
+      const lo = span1 / 2 + sectorGap;
+      const hi = Math.PI - span0 / 2 - sectorGap;
+      standaloneArc = hi > lo ? { aStart: lo, aEnd: hi } : { aStart: Math.PI / 2 - 0.25, aEnd: Math.PI / 2 + 0.25 };
+    }
+  } else if (teams.length >= 3) {
+    const slots: Array<{ kind: string; team?: Team; w: number }> = teams.map((t) => ({ kind: 'team', team: t, w: Math.max(2, (t.peers || []).length) }));
+    if (standalonePeers.length) {
+      const midIdx = Math.floor(slots.length / 2);
+      slots.splice(midIdx, 0, { kind: 'standalone', w: Math.max(1.5, standalonePeers.length) });
+    }
+    const totalW = slots.reduce((acc, s) => acc + s.w, 0);
+    const totalSpan = Math.max(1, Math.PI * 2 - topGap - (slots.length - 1) * sectorGap);
+    let cursor = -Math.PI / 2 + topGap / 2;
+    for (const slot of slots) {
+      const span = (slot.w / totalW) * totalSpan;
+      if (slot.kind === 'team') {
+        teamSpecs.push({ team: slot.team as Team, aStart: cursor, aEnd: cursor + span });
+      } else {
+        standaloneArc = { aStart: cursor, aEnd: cursor + span };
+      }
+      cursor += span + sectorGap;
+    }
+  } else if (standalonePeers.length) {
+    standaloneArc = { aStart: -Math.PI / 2 + topGap, aEnd: Math.PI * 1.5 - topGap };
+  }
+  return { teamSpecs, standaloneArc, standaloneSpecs };
+}
+
+function perimeterNeedsTwoTiers(
+  teamSpecs: Array<{ team: Team; aStart: number; aEnd: number }>,
+  satR: number,
+  baseOrbitR: number,
+) {
+  const minAngStepBase = 2 * Math.asin(Math.min(0.95, (satR + 12) / baseOrbitR));
+  for (const spec of teamSpecs) {
+    const n = (spec.team.peers || []).length;
+    if (n > 6) return true;
+    if (n > 1) {
+      const span = spec.aEnd - spec.aStart;
+      const pad = Math.min(span * 0.22, Math.asin(Math.min(0.9, (satR + 12) / baseOrbitR)));
+      if ((span - 2 * pad) / (n - 1) < minAngStepBase) return true;
+    }
+  }
+  return false;
+}
+
+export interface ArcPlan { satR: number; rTier1: number; rTier2: number; needsTwoTiers: boolean; extCountByOwner: Map<string, number> }
+
+function satelliteAt(
+  arc: ArcPlan,
+  p: Peer,
+  teamId: number | null,
+  standalone: boolean,
+  angle: number,
+  orbitR: number,
+): Satellite {
+  return {
+    id: p.id || `h:${p.handle}`,
+    handle: p.handle,
+    name: p.name,
+    teamId,
+    standalone,
+    angle,
+    orbitR,
+    x: Math.cos(angle) * orbitR,
+    z: Math.sin(angle) * orbitR,
+    r: arc.satR,
+    agentCount: arc.extCountByOwner.get(normKey(p.name)) || 0,
+  };
+}
+
+function placeArc(
+  arc: ArcPlan,
+  peers: Peer[],
+  aStart: number,
+  aEnd: number,
+  teamId: number | null,
+  standalone: boolean,
+): Array<Satellite> {
+  const { satR, rTier1, rTier2, needsTwoTiers } = arc;
+  const out: Array<ReturnType<typeof satelliteAt>> = [];
+  const n = peers.length;
+  if (!n) return out;
+  const span = aEnd - aStart;
+  const angPad = Math.min(span * 0.24, Math.asin(Math.min(0.9, (satR + 12) / rTier1)));
+  const lo = aStart + angPad;
+  const hi = aEnd - angPad;
+  const usable = Math.max(0, hi - lo);
+  const stepSingle = n > 1 ? usable / (n - 1) : Infinity;
+  const minStep = 2 * Math.asin(Math.min(0.95, (satR + 12) / rTier1));
+  const useTwo = needsTwoTiers && (n > 6 || stepSingle < minStep);
+
+  if (!useTwo) {
+    for (let i = 0; i < n; i++) {
+      const angle = n === 1 ? (aStart + aEnd) / 2 : lo + (i / (n - 1)) * usable;
+      out.push(satelliteAt(arc, peers[i], teamId, standalone, angle, rTier1));
+    }
+    return out;
+  }
+
+  const nOuter = Math.ceil(n / 2);
+  const nInner = n - nOuter;
+  const angPad2 = Math.min(span * 0.20, Math.asin(Math.min(0.9, (satR + 10) / rTier2)));
+  const lo2 = aStart + angPad2;
+  const hi2 = aEnd - angPad2;
+  const usable2 = Math.max(0, hi2 - lo2);
+  for (let i = 0; i < nOuter; i++) {
+    const angle = nOuter === 1 ? (aStart + aEnd) / 2 : lo2 + (i / (nOuter - 1)) * usable2;
+    out.push(satelliteAt(arc, peers[i * 2], teamId, standalone, angle, rTier2));
+  }
+  for (let i = 0; i < nInner; i++) {
+    const frac = nInner === 1 ? 0.5 : (i + 0.5) / nInner;
+    const angle = lo + frac * usable;
+    out.push(satelliteAt(arc, peers[i * 2 + 1], teamId, standalone, angle, rTier1));
+  }
+  return out;
+}
+
+// Agents lent to multiple or unshown teams stay on their repository island.
+export function lentTeamOf(
+  s: { isMine?: boolean; liaisonTeams?: number[] } | null | undefined,
+  sharing: Sharing | null | undefined,
+  b2Active: boolean,
+) {
+  if (!b2Active || !s || s.isMine === false) return null;
+  const ids = Array.isArray(s.liaisonTeams) ? s.liaisonTeams : [];
+  if (ids.length !== 1) return null;
+  const teams = (sharing && sharing.teams) || [];
+  return teams.some((t: Team) => t && t.id === ids[0]) ? ids[0] : null;
+}
+
+export function lentByTeam<S extends Session>(list: S[]): Map<number | null, S[]> {
+  const by: Map<number | null, S[]> = new Map();
+  for (const s of [...list].sort((a, b) => cmp(a.id, b.id))) {
+    let group = by.get(s.lentTeam);
+    if (!group) { group = []; by.set(s.lentTeam, group); }
+    group.push(s);
+  }
+  return by;
+}
+
+export function lentPlaces(q: Quarter, n: number) {
+  const radius = q.rIn + 13;
+  const span = Math.max(0.1, q.aEnd - q.aStart);
+  const step = Math.min(0.16, 18 / radius, (span * 0.8) / Math.max(1, n));
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = q.aMid + (i - (n - 1) / 2) * step;
+    out.push({ i, x: Math.cos(a) * radius, z: Math.sin(a) * radius });
+  }
+  return out;
+}
+
+// Moves island center along quarter midline so its inside fraction equals the lent share (0.25..0.5).
+export function lentPlan(
+  island: { R: number },
+  quarter: { rIn: number; aMid: number },
+  homeCount: number,
+  lentCount: number,
+) {
+  const R = island.R;
+  const share = Math.min(0.5, Math.max(0.25, lentCount / Math.max(1, homeCount + lentCount)));
+  const D = quarter.rIn + (2 * share - 1) * R;
+  const ux = Math.cos(quarter.aMid), uz = Math.sin(quarter.aMid);
+  const center = { x: ux * D, z: uz * D };
+  return {
+    share, center, R,
+    home: { x: center.x - ux * share * R, z: center.z - uz * share * R, scale: (1 - share) * 0.8 },
+    lent: { x: center.x + ux * (1 - share) * R, z: center.z + uz * (1 - share) * R },
+    u: { x: ux, z: uz }, t: { x: -uz, z: ux },
+  };
+}

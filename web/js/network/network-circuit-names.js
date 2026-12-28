@@ -1,8 +1,8 @@
 import { CITY_CLOSE_PX } from './network-labels-pure.js';
 import { circuitHumanPolicy, circuitNameRank, circuitNamed, circuitOnImage, circuitSignOpacity, circuitSignPx, humanGround, pinnedShare, threadClearancePx } from './network-circuit-names-pure.js';
 import { CIRCUIT_HUMAN, CIRCUIT_VIA } from './network-circuit-tracks-pure.js';
-import { theHuman } from './network-city-rings.js';
-import { G5, columnHead } from './network-g5-measures-pure.js';
+import { theHuman } from './network-city-rings.ts';
+import { G5, columnHead } from './network-g5-measures-pure.ts';
 import { graph } from './network-graph.ts';
 import { toolOf } from './network-identity-pure.js';
 import { icosaSign } from './network-icons.js';

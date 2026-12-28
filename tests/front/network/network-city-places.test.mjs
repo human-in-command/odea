@@ -1,8 +1,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { markThen, cityWorkAt, CITY_WIDTHS, cityWorkShare, families, seatCity, cityContextAt, cityContextShare, citySleepShare, cityWidth, writtenCounts } from '../../../web/js/network/network-city-places-pure.js';
-import { G5, projectRadius } from '../../../web/js/network/network-g5-pure.js';
+import { markThen, cityWorkAt, CITY_WIDTHS, cityWorkShare, families, seatCity, cityContextAt, cityContextShare, citySleepShare, cityWidth, writtenCounts } from '../../../web/js/network/network-city-places-pure.ts';
+import { G5, projectRadius } from '../../../web/js/network/network-g5-pure.ts';
 
 let born = 0;
 const session = (code, launcher = null) => ({ id: `s:${code}`, code, chain: code, launcher, started: ++born });

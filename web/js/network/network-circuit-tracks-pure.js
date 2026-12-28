@@ -18,7 +18,7 @@ export const trackHeat = (messages) => Math.round(Math.min(1, Math.sqrt(Math.max
 export const trackOpacity = (heat, human, light) => ((human ? 0.74 : 0.44) + (human ? 0.26 : 0.48) * heat) * (light ? 0.97 : 0.92);
 
 /**
- * @param {import('./network-city-tracks-pure.js').Track[]} tracks @param {Iterable<string>} ends of the thread
+ * @param {import('./network-city-tracks-pure.ts').Track[]} tracks @param {Iterable<string>} ends of the thread
  * @param {(id: string) => boolean} seen
  */
 export function circuitShownTracks(tracks, ends, seen) {

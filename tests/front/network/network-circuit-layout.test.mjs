@@ -5,11 +5,11 @@ import { performance } from 'node:perf_hooks';
 import { CIRCUIT_GAP, DISC_PAD, circuitHierarchy, estimateProjectRadius, externalAnchorsOf, layoutProjectRadial } from '../../../web/js/network/network-circuit-layout-pure.js';
 import { bestCircularOrder, placeCircuitMacro } from '../../../web/js/network/network-circuit-macro-pure.js';
 import { CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING } from '../../../web/js/network/network-circuit-tracks-pure.js';
-import { trackRouter } from '../../../web/js/network/network-city-tracks-pure.js';
+import { trackRouter } from '../../../web/js/network/network-city-tracks-pure.ts';
 import { islandSessionsForTidy } from '../../../web/js/network/network-circuit-tidy-pure.js';
-import { tidyProjects } from '../../../web/js/network/network-city-plan-pure.js';
-import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
-import { layoutG5 } from '../../../web/js/network/network-g5-pure.js';
+import { tidyProjects } from '../../../web/js/network/network-city-plan-pure.ts';
+import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
+import { layoutG5 } from '../../../web/js/network/network-g5-pure.ts';
 
 const EPS = 1e-6;
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);

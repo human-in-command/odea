@@ -16,14 +16,14 @@ setAppLanguage('en');
 const { sessKey } = await load('network/network-facts.js');
 const { graph } = await load('network/network-graph.ts');
 const { buildSessions, buildHumans, newBuild } = await load('network/network-update-nodes.js');
-const { askBoard, drawCityThreads, standOf, threadNets } = await load('network/network-city-threads.js');
-const { finishG5, setG5 } = await load('network/network-g5.js');
-const { layoutG5 } = await load('network/network-g5-pure.js');
+const { askBoard, drawCityThreads, standOf, threadNets } = await load('network/network-city-threads.ts');
+const { finishG5, setG5 } = await load('network/network-g5.ts');
+const { layoutG5 } = await load('network/network-g5-pure.ts');
 const { syncLabels } = await load('network/network-update-labels.js');
 const { sessionTag } = await load('network/network-tags.js');
 const { resolveCircuitNames } = await load('network/network-circuit-names.js');
 const { selectRendered } = await load('network/network-renders.js');
-const { THREAD_LIFT } = await load('network/network-city-threads-pure.js');
+const { THREAD_LIFT } = await load('network/network-city-threads-pure.ts');
 const { NAME_GAP_PX } = await load('network/network-view-names-pure.js');
 
 const { THREE: T } = createFakeVendor3D();

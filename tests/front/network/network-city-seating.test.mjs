@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crownPlan } from '../../../web/js/network/network-city-seating-pure.js';
+import { crownPlan } from '../../../web/js/network/network-city-seating-pure.ts';
 
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const closest = (at) => {

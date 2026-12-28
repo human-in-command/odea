@@ -4,8 +4,8 @@ import type {
 } from './api.generated.js';
 import type { humanPresenceLine } from '../../../web/js/participants/human-presence-pure.ts';
 import type { createSceneLoop, createSwipe, RebuildState } from '../../../web/js/network/network-scene-state-pure.js';
-import type { layoutG5 } from '../../../web/js/network/network-g5-layout-pure.js';
-import type { Sharing } from '../../../web/js/network/network-g5-measures-pure.js';
+import type { layoutG5 } from '../../../web/js/network/network-g5-layout-pure.ts';
+import type { Sharing } from '../../../web/js/network/network-g5-measures-pure.ts';
 import type { keptName } from '../../../web/js/network/network-tap-pure.js';
 
 // Served session augmented with aggregated "N ended" count and replayed state.

@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { G5, layoutG5, columnHeight } from '../../../web/js/network/network-g5-pure.js';
+import { G5, layoutG5, columnHeight } from '../../../web/js/network/network-g5-pure.ts';
 
 function sceneActive() {
   const sessions = [];

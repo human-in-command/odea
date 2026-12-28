@@ -16,7 +16,7 @@ const { keptRendering } = await load('network/network-rendering-choice.js');
 const { loadBundle3d } = await load('network/network-bundle.js');
 const { graph } = await load('network/network-graph.ts');
 const { followIslands } = await load('network/network-follow.js');
-const { PLATE_MIN_PX } = await load('network/network-g5-facts.js');
+const { PLATE_MIN_PX } = await load('network/network-g5-facts.ts');
 
 const phone = () => env.setMedia((q) => q === '(max-width: 899px)');
 const bundles = () => env.doc.head.childNodes.filter((n) => String(n.src).includes('agora-3d'));

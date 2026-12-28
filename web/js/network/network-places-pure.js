@@ -1,6 +1,6 @@
 // @ts-check
 
-import { G5, cmp, extentOf, footprint, straddle } from './network-g5-measures-pure.js';
+import { G5, cmp, extentOf, footprint, straddle } from './network-g5-measures-pure.ts';
 
 // Fixed nominal context prevents seat jitter as live context fluctuates.
 const NOMINAL_PCT = 50;

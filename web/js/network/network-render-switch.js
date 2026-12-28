@@ -4,7 +4,7 @@ import { getSceneCtx, graph } from './network-graph.ts';
 import { rendered, selectRendered } from './network-renders.js';
 import { resumeScene } from './network-bundle.js';
 import { sessionSceneState } from './network-session-state.js';
-import { frameLayout, setColumn, setG5 } from './network-g5.js';
+import { frameLayout, setColumn, setG5 } from './network-g5.ts';
 import { backToNow, setCityTexts } from './network-timeline.js';
 import { closePartition } from './network-partition.js';
 import { hideTip } from './network-tips.js';

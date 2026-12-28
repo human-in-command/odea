@@ -3,7 +3,7 @@ import { $ } from '../core/core.ts';
 import { ELECTRONS, advance, awaitDeliveries, createDeliveries, humanDeliveries, humanParticipations, landDeliveries, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack, waitingPulse, waitingThreads } from './network-pure.js';
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
-import { drawCityMessages } from './network-city-threads.js';
+import { drawCityMessages } from './network-city-threads.ts';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.ts';
 import { nodeWorks } from './network-session-state.js';
 import { readActivity } from '../activity/activity.ts';

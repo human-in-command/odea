@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutG5, threadFloor, floorHeights } from '../../../web/js/network/network-g5-pure.js';
+import { layoutG5, threadFloor, floorHeights } from '../../../web/js/network/network-g5-pure.ts';
 
 test('the rule: human on top, cross-repo in the middle, single repo at the bottom (inverted)', () => {
   assert.equal(threadFloor(true, 2), 'human');

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { archOf, crossedRibbon, placeRings, riseOf, towerOfRing } from '../../../web/js/network/network-city-rings-pure.js';
+import { archOf, crossedRibbon, placeRings, riseOf, towerOfRing } from '../../../web/js/network/network-city-rings-pure.ts';
 
 const towers = [{ id: 'a', x: 0, z: 0 }, { id: 'b', x: 30, z: 0 }, { id: 'c', x: 300, z: 40 }];
 const wrote = (o) => new Map(Object.entries(o));

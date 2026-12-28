@@ -1,5 +1,5 @@
 
-import { G5 } from './network-g5-pure.js';
+import { G5 } from './network-g5-pure.ts';
 import { HALO_K, colorsHuman, openGuest, paletteScene } from './network-palette.js';
 import { accountOf, toolOf } from './network-pure.js';
 import { backgroundTexture, gleamTexture, burstTexture, crystalTexture, diskTexture, humanRingTexture, icon, ringTexture, stripTexture, textureFut, textureIcosa } from './network-textures.js';

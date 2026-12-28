@@ -27,7 +27,7 @@ test('pctOf and sessionTag omit column height and context gauge for hibernated s
   const env = installFakeDom();
   try {
     env.mountNetworkDom();
-    const { pctOf } = await import(STATIC + 'js/network/network-g5-facts.js');
+    const { pctOf } = await import(STATIC + 'js/network/network-g5-facts.ts');
     const { sessionTag } = await import(STATIC + 'js/network/network-tags.js');
     const { graph } = await import(STATIC + 'js/network/network-graph.ts');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');

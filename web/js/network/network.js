@@ -15,7 +15,7 @@ import { humLabel } from './network-names.js';
 import { noteRead, resumeScene, sceneHidden } from './network-bundle.js';
 import { beginNetworkOpen, leaveNetworkOpen, markNetworkOpenStep } from './network-open-telemetry.js';
 import { hoverHighlight, onNodeHover } from './network-pointer.ts';
-import { keepHead } from './network-city-heads.js';
+import { keepHead } from './network-city-heads.ts';
 import { oneProposeForOne } from './network-one-to-one.js';
 import { t as tr } from '../i18n/i18n.ts';
 import { missedTick } from '../core/core-pure.ts';

@@ -1,7 +1,7 @@
 
 import { $, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { NO_REPOSITORY } from './network-g5-pure.js';
+import { NO_REPOSITORY } from './network-g5-pure.ts';
 import { graph as sharedGraph } from './network-graph.ts';
 import { colorSwatches, saveRepoColor } from './repo-color-picker.js';
 

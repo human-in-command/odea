@@ -1,8 +1,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeGrounds, planCity } from '../../../web/js/network/network-city-plan-pure.js';
-import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
+import { placeGrounds, planCity } from '../../../web/js/network/network-city-plan-pure.ts';
+import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
 
 const session = (code, launcher, started, extra = {}) => ({ id: `s:${code}`, code, launcher, started, chain: code, repo: 'atlas', ...extra });
 const project = () => {

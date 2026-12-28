@@ -20,8 +20,8 @@ const { forgetPalette } = await load('network/network-palette.js');
 const { PALETTES } = await load('shell/theme-pure.ts');
 const { activateNode, cityHover, onNodeHover } = await load('network/network-pointer.ts');
 const { followIslands } = await load('network/network-follow.js');
-const { readZoom } = await load('network/network-city-heads.js');
-const { PLATE_MIN_PX } = await load('network/network-g5-facts.js');
+const { readZoom } = await load('network/network-city-heads.ts');
+const { PLATE_MIN_PX } = await load('network/network-g5-facts.ts');
 const { plateUnder } = await load('network/network-repo-colors.js');
 const { threadTag } = await load('network/network-names.js');
 
@@ -401,7 +401,7 @@ test('a tower takes no more corners than its lobes need, so that 189 of them sta
 });
 
 test('theHuman finds the human in nodes before hviz populates, and initial Circuit update places human on ground and frames at once', async () => {
-  const { theHuman } = await load('network/network-city-rings.js');
+  const { theHuman } = await load('network/network-city-rings.ts');
   const { updateGraph } = await load('network/network-update.js');
   const { buildGeometries } = await load('network/network-geometries.js');
   const { CIRCUIT_HUMAN } = await load('network/network-circuit-tracks-pure.js');

@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockOf, callsOf, lastCall, pastRead } from '../../../web/js/network/network-city-past-pure.js';
+import { blockOf, callsOf, lastCall, pastRead } from '../../../web/js/network/network-city-past-pure.ts';
 
 const HOUR = 3_600_000;
 const start = Date.parse('2026-12-23T12:00:00Z'), later = start + 48 * HOUR;

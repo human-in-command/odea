@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lentTeamOf, lentByTeam, lentPlaces, lentPlan, makeRoomForBite, layoutG5 } from '../../../web/js/network/network-g5-pure.js';
+import { lentTeamOf, lentByTeam, lentPlaces, lentPlan, makeRoomForBite, layoutG5 } from '../../../web/js/network/network-g5-pure.ts';
 
 const sharing = { teams: [{ id: 2, name: 'Studio' }, { id: 5, name: 'Ops' }] };
 

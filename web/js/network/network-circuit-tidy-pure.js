@@ -1,9 +1,9 @@
 // @ts-check
 
-import { waysOf } from './network-city-tracks-pure.js';
-import { lentTeamOf } from './network-g5-perimeter-pure.js';
+import { waysOf } from './network-city-tracks-pure.ts';
+import { lentTeamOf } from './network-g5-perimeter-pure.ts';
 
-/** @template {import('./network-g5-measures-pure.js').EntrySession & {repo: string, lentTeam?: number|null}} T @param {T[]} sessions @param {import('./network-g5-measures-pure.js').Sharing|null|undefined} sharing @returns {T[]} */
+/** @template {import('./network-g5-measures-pure.ts').EntrySession & {repo: string, lentTeam?: number|null}} T @param {T[]} sessions @param {import('./network-g5-measures-pure.ts').Sharing|null|undefined} sharing @returns {T[]} */
 export function islandSessionsForTidy(sessions, sharing) {
   if (!sharing) return sessions;
   return sessions.filter((s) => {
@@ -17,8 +17,8 @@ export const TIMING = { QUIET: 5000, MOST: 30_000, GLIDE: 7000, STOP: 300, RESUM
 const FADE = { from: 0.35, span: 0.3 }, SAME = 12, SAMPLES = 16, NEAR = 0.6;
 
 /** @typedef {{x: number, z: number}} At */
-/** @typedef {import('./network-city-tracks-pure.js').Laid} Laid */
-/** @typedef {import('./network-city-tracks-pure.js').Board} Board */
+/** @typedef {import('./network-city-tracks-pure.ts').Laid} Laid */
+/** @typedef {import('./network-city-tracks-pure.ts').Board} Board */
 /** @typedef {'kept'|'old'|'new'} Phase */
 /** @typedef {{id: string, phase: Phase, from: Laid, to: Laid, hubFrom: At, hubTo: At}} Part */
 /** @typedef {{sig: string|null, since: number|null, last: number}} Pending */
@@ -68,7 +68,7 @@ export function noteSharing(p, sig, now) {
 }
 
 /**
- * @param {Map<string, import('./network-city-places-pure.js').Ground>} grounds
+ * @param {Map<string, import('./network-city-places-pure.ts').Ground>} grounds
  */
 export function driftOf(grounds) {
   const repos = [], told = [];

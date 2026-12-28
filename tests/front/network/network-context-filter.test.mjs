@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const G5 = await import(STATIC + 'js/network/network-g5-pure.js');
+const G5 = await import(STATIC + 'js/network/network-g5-pure.ts');
 const P = await import(STATIC + 'js/network/network-pure.js');
 
 test('G5 regression: resetting memory on context filter switch leaves zero ghost islands', () => {

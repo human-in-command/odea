@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rerouter } from '../../../web/js/network/network-city-reroute-pure.js';
+import { rerouter } from '../../../web/js/network/network-city-reroute-pure.ts';
 
 const track = (...points) => ({ sig: '', cells: [], pad: null, tracks: [{ net: '', end: '', points: points.map(([x, z]) => ({ x, z })) }] });
 const across = track([0, 50], [100, 50]), down = track([50, 0], [50, 100]), around = track([50, 0], [120, 0], [120, 100], [50, 100]);

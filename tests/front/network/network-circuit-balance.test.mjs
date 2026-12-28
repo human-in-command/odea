@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { placeCircuitMacro } from '../../../web/js/network/network-circuit-macro-pure.js';
-import { G5 } from '../../../web/js/network/network-g5-measures-pure.js';
-import { layoutG5 } from '../../../web/js/network/network-g5-pure.js';
+import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
+import { layoutG5 } from '../../../web/js/network/network-g5-pure.ts';
 
 const RULE = { ...G5, city: true, plan: true, circuit: true };
 const SIZES = { website: 4, 'client-atlas': 3, 'ops-watch': 3, billing: 5, 'docs-portal': 2, mobile: 4 };

@@ -1,8 +1,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { G5, withSomeoneElse, layoutG5, columnHeight, columnHead } from '../../../web/js/network/network-g5-pure.js';
-import { g5Model } from '../../../web/js/network/network-g5-window-pure.js';
+import { G5, withSomeoneElse, layoutG5, columnHeight, columnHead } from '../../../web/js/network/network-g5-pure.ts';
+import { g5Model } from '../../../web/js/network/network-g5-window-pure.ts';
 import { CIRCUIT_HUMAN } from '../../../web/js/network/network-circuit-tracks-pure.js';
 
 function donnees() {
@@ -96,7 +96,7 @@ test('a thread gaining messages does not rearrange sessions', () => {
 });
 
 test('a guest orbits near their thread, one tier above', async () => {
-  const { setGuests } = await import('../../../web/js/network/network-g5-pure.js');
+  const { setGuests } = await import('../../../web/js/network/network-g5-pure.ts');
   const posF = new Map([['t:1', { x: 100, y: 120, z: 0, r: 6 }]]);
   const posH = new Map();
   setGuests([{ id: 'h:a', invite: true, threads: ['t:1'] }, { id: 'h:b', invite: true, threads: [] }], posF, posH, 1);

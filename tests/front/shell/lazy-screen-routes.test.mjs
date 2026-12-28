@@ -67,7 +67,7 @@ function staticReachable(entry) {
 const DEFERRED_SCREENS = [
   'network/network.js',
   'network/network-scene.js',
-  'network/network-g5-pure.js',
+  'network/network-g5-pure.ts',
   'network/network-style.js',
   'documents/documents-screen.ts',
   'decks/decks-screen.ts',

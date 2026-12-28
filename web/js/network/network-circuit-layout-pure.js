@@ -2,7 +2,7 @@
 
 import { bestCircularOrder } from './network-circuit-macro-pure.js';
 import { circuitRadius } from './network-circuit-size-pure.js';
-import { canonicalNets, linesOf } from './network-city-seating-pure.js';
+import { canonicalNets, linesOf } from './network-city-seating-pure.ts';
 
 /**
  * @typedef {{x: number, z: number}} At

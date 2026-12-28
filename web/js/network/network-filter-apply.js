@@ -10,7 +10,7 @@ import { sceneGraph } from './network-facts.js';
 import { hideTip } from './network-tips.js';
 import { highlight } from './network-pointer.ts';
 import { passes, sieve } from './network-sieve.js';
-import { repoG5 } from './network-g5-facts.js';
+import { repoG5 } from './network-g5-facts.ts';
 import { updateIslands } from './network-islands.ts';
 
 /**

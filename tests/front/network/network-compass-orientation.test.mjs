@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const g5Path = fileURLToPath(new URL('../../../web/js/network/network-g5-pure.js', import.meta.url));
+const g5Path = fileURLToPath(new URL('../../../web/js/network/network-g5-pure.ts', import.meta.url));
 const G = await import(g5Path);
 
 function angularDistance(a, b) {

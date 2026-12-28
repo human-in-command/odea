@@ -1,7 +1,7 @@
 // @ts-check
 
-import { markThen } from './network-city-places-pure.js';
-import { columnHead } from './network-g5-measures-pure.js';
+import { markThen } from './network-city-places-pure.ts';
+import { columnHead } from './network-g5-measures-pure.ts';
 
 const REST_MS = 250, REST_IMAGES = 10;
 

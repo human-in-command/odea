@@ -2,19 +2,19 @@
 
 import { TIMING, driftOf, glideAt, glideClock, glidePlan, islandSessionsForTidy, lookingClose, noteSharing, pending, repoSharingMap, sharingOf, stepClock, tidyDue } from './network-circuit-tidy-pure.js';
 import { stepFade } from './network-circuit-tracks.js';
-import { askRings } from './network-city-rings.js';
-import { tracksWorker } from './network-city-worker.js';
-import { cityPick } from './network-city-pick.js';
-import { showBoard } from './network-city-threads.js';
-import { tidyProjects } from './network-city-plan-pure.js';
-import { boardSignature } from './network-city-tracks-pure.js';
+import { askRings } from './network-city-rings.ts';
+import { tracksWorker } from './network-city-worker.ts';
+import { cityPick } from './network-city-pick.ts';
+import { showBoard } from './network-city-threads.ts';
+import { tidyProjects } from './network-city-plan-pure.ts';
+import { boardSignature } from './network-city-tracks-pure.ts';
 import { graph } from './network-graph.ts';
 import { updateIslands } from './network-islands.ts';
 import { REDUCED } from './network-palette.js';
 import { rendered } from './network-renders.js';
 import { replayCut } from './network-timeline.js';
 
-/** @typedef {import('./network-g5-measures-pure.js').EntrySession & {repo: string}} Member */
+/** @typedef {import('./network-g5-measures-pure.ts').EntrySession & {repo: string}} Member */
 /** @typedef {{id: string, x: number, z: number, dx: number, dz: number}} Item */
 /** @typedef {(seats: Map<string, any>) => {sessions: Map<string, {x: number, z: number}>, islands: {repo: string, x: number, z: number, R: number}[]}} Ahead */
 
@@ -53,7 +53,7 @@ function giveUp(/** @type {any} */ t) {
 
 /**
  * @param {Member[]} sessions @param {{ends: string[]}[]} nets
- * @param {import('./network-g5-measures-pure.js').Sharing|null} [sharing] @param {Ahead} [ahead] the scene as it will be laid from other seats
+ * @param {import('./network-g5-measures-pure.ts').Sharing|null} [sharing] @param {Ahead} [ahead] the scene as it will be laid from other seats
  */
 export function noteTidy(sessions, nets, sharing = null, ahead = undefined) {
   const t = stateOf();
@@ -69,7 +69,7 @@ export function noteTidy(sessions, nets, sharing = null, ahead = undefined) {
   if (t.asked && t.members !== membersOf(island)) giveUp(t);
 }
 
-/** @param {Map<string, import('./network-city-places-pure.js').Ground>} grounds of the layout just made */
+/** @param {Map<string, import('./network-city-places-pure.ts').Ground>} grounds of the layout just made */
 export function noteAim(grounds) {
   const t = stateOf(), { sig, repos } = driftOf(grounds);
   t.drifted = repos;
@@ -158,7 +158,7 @@ function projectsOf(/** @type {any} */ t, /** @type {Map<string, any>} */ seats)
   return { repos, projects };
 }
 
-/** @param {Map<string, import('./network-city-places-pure.js').Ground>} seats @returns {boolean} whether a seat changed */
+/** @param {Map<string, import('./network-city-places-pure.ts').Ground>} seats @returns {boolean} whether a seat changed */
 export function settleTidy(seats) {
   const t = stateOf();
   if (t.pending.since === null) return false;

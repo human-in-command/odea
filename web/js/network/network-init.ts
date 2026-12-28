@@ -1,7 +1,7 @@
 import { $, h } from '../core/core.ts';
 import { DA } from './network-style.js';
-import { G5 } from './network-g5-pure.js';
-import { G5_CAMERA } from './network-g5-facts.js';
+import { G5 } from './network-g5-pure.ts';
+import { G5_CAMERA } from './network-g5-facts.ts';
 import { forgetPalette, paletteScene } from './network-palette.js';
 import { activateNode, cityHover, screenTarget } from './network-pointer.ts';
 import { adjustGleam, applyRendered, setScene, threeOf } from './network-render-switch.js';
@@ -10,7 +10,7 @@ import { buildGeometries } from './network-geometries.js';
 import { ensureToolbar, showRenderedInMenu } from './network-toolbar.js';
 import { createSwipe, nextHostResize, rebuildState } from './network-pure.js';
 import { disposeEditorialPbr, forgetMetalConfig } from './network-metal.js';
-import { finishG5 } from './network-g5.js';
+import { finishG5 } from './network-g5.ts';
 import { frameView } from './network-frame.ts';
 import { graph as sharedGraph } from './network-graph.ts';
 import { hideTip, placeTip } from './network-tips.js';

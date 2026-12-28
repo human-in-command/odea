@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { layoutG5 } from '../../../web/js/network/network-g5-pure.js';
+import { layoutG5 } from '../../../web/js/network/network-g5-pure.ts';
 
 const DIR = fileURLToPath(new URL('../fixtures/', import.meta.url));
 

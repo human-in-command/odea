@@ -9,7 +9,7 @@ const GW = await import(staticPath('js/threads/gateway-pure.ts'));
 const GP = await import(staticPath('js/participants/guest-presence-pure.ts'));
 const HP = await import(staticPath('js/participants/human-presence-pure.ts'));
 const S = await import(staticPath('js/threads/share-pure.ts'));
-const G5 = await import(staticPath('js/network/network-g5-pure.js'));
+const G5 = await import(staticPath('js/network/network-g5-pure.ts'));
 
 test('FR/EN i18n parity for new gateway history and human last-message keys', () => {
   const keys = [

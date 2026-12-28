@@ -1,8 +1,8 @@
-import { PICK } from './network-city-threads-pure.js';
+import { PICK } from './network-city-threads-pure.ts';
 import { keptName } from './network-tap-pure.js';
-import { cityPick } from './network-city-pick.js';
+import { cityPick } from './network-city-pick.ts';
 import { $, navigate } from '../core/core.ts';
-import { NO_REPOSITORY, insideEllipse } from './network-g5-pure.js';
+import { NO_REPOSITORY, insideEllipse } from './network-g5-pure.ts';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.ts';
 import { plateUnder } from './network-repo-colors.js';
 import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.js';

@@ -1,8 +1,8 @@
 
 import { replayCut } from './network-timeline.js';
 import { TIE_PX, airOf, boxesMeet, cityNamed, citySlot, shiftInside, stemBox, stepAside, tieOf } from './network-labels-pure.js';
-import { viewZoomedIn } from './network-city-heads.js';
-import { towerBoxes } from './network-city-pick.js';
+import { viewZoomedIn } from './network-city-heads.ts';
+import { towerBoxes } from './network-city-pick.ts';
 import { rendered } from './network-renders.js';
 import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.ts';
 import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.js';
@@ -19,9 +19,9 @@ import { liveContextMetrics, showsHibernatedBadge } from '../sessions/warm-hiber
 import { modelPill } from '../participants/model-pure.ts';
 import { paletteScene } from './network-palette.js';
 import { passes } from './network-sieve.js';
-import { repoG5 } from './network-g5-facts.js';
+import { repoG5 } from './network-g5-facts.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { withSomeoneElse } from './network-g5-pure.js';
+import { withSomeoneElse } from './network-g5-pure.ts';
 
 /** @typedef {import('./network-style-3d.js').Lib3d} Lib3d */
 /** @import {NodeSession, SceneNode} from '../../../tests/front/types/network-scene.js' */

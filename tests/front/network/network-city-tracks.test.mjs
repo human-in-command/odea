@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ROUND, clearSpot, hourMessages, lengthOf, pieceOf, ribbonOf, trackRouter, trackWidth, waysOf } from '../../../web/js/network/network-city-tracks-pure.js';
+import { ROUND, clearSpot, hourMessages, lengthOf, pieceOf, ribbonOf, trackRouter, trackWidth, waysOf } from '../../../web/js/network/network-city-tracks-pure.ts';
 
 const tower = (id, x, z, repo = 'atlas') => ({ id, x, z, repo, r: 12 });
 const TOWERS = [tower('a', -150, 0), tower('b', 150, 40), tower('c', 0, 160), tower('d', 0, 10), tower('far', 900, 0, 'beta')];
