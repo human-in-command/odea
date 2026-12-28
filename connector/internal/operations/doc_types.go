@@ -343,7 +343,6 @@ func hasRawValue(raw json.RawMessage) bool {
 }
 
 type docChoice struct {
-	Key    string `json:"key"`
 	Label  string `json:"label"`
 	Resume bool   `json:"resume"`
 }
@@ -362,9 +361,7 @@ func marshalChoicesWire(choices []docChoice) string {
 		if i > 0 {
 			b.WriteString(", ")
 		}
-		b.WriteString(`{"key": `)
-		b.WriteString(encodeStr(c.Key))
-		b.WriteString(`, "label": `)
+		b.WriteString(`{"label": `)
 		b.WriteString(encodeStr(c.Label))
 		b.WriteString(`, "resume": `)
 		b.WriteString(strconv.FormatBool(c.Resume))

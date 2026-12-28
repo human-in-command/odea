@@ -337,13 +337,13 @@ func TestParseDocChoices(t *testing.T) {
 		t.Fatalf("expected 3 choices, got %d", len(choices))
 	}
 	c0, c1, c2 := choices[0], choices[1], choices[2]
-	if c0.Key != "keep" || c0.Label != "Keep" || c0.Resume != false {
+	if c0.Label != "Keep" || c0.Resume != false {
 		t.Errorf("c0: %+v", c0)
 	}
-	if c1.Key != "redo" || c1.Label != "Redo" || c1.Resume != true {
+	if c1.Label != "Redo" || c1.Resume != true {
 		t.Errorf("c1: %+v", c1)
 	}
-	if c2.Key != "discard" || c2.Label != "Discard" || c2.Resume != false {
+	if c2.Label != "Discard" || c2.Resume != false {
 		t.Errorf("c2: %+v", c2)
 	}
 	if _, err := parseDocChoices("OnlyOne"); err == nil {
@@ -351,6 +351,17 @@ func TestParseDocChoices(t *testing.T) {
 	}
 	if _, err := parseDocChoices("A|B|C|D|E"); err == nil {
 		t.Error("expected error for >4 choices")
+	}
+}
+
+func TestMarshalChoicesWireCarriesLabelsOnly(t *testing.T) {
+	choices, err := parseDocChoices("À refaire*|Garder")
+	if err != nil {
+		t.Fatalf("parseDocChoices: %v", err)
+	}
+	want := `[{"label": "À refaire", "resume": true}, {"label": "Garder", "resume": false}]`
+	if got := marshalChoicesWire(choices); got != want {
+		t.Fatalf("marshalChoicesWire:\n got %s\nwant %s", got, want)
 	}
 }
 

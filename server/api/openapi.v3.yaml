@@ -23991,10 +23991,13 @@ components:
     Apiv3DeckChoice:
       type: object
       required:
+        - default
         - key
         - label
         - resume
       properties:
+        default:
+          type: boolean
         key:
           type: string
         label:

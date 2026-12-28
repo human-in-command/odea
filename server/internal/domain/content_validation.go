@@ -30,7 +30,7 @@ func (c *DeckChoice) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		c.Label = strings.TrimSpace(label)
-		c.Key = normalizeLegacyChoiceKey(slugifyChoiceKey(c.Label))
+		c.Key = ChoiceKeyOf(c.Label)
 		c.Resume = false
 		return nil
 	}
@@ -54,7 +54,7 @@ func (c *DeckChoice) UnmarshalJSON(data []byte) error {
 		c.Key = normalizeLegacyChoiceKey(raw.LegacyKey)
 	}
 	if c.Key == "" && c.Label != "" {
-		c.Key = normalizeLegacyChoiceKey(slugifyChoiceKey(c.Label))
+		c.Key = ChoiceKeyOf(c.Label)
 	}
 	if raw.Resume != nil {
 		c.Resume = *raw.Resume
@@ -62,21 +62,6 @@ func (c *DeckChoice) UnmarshalJSON(data []byte) error {
 		c.Resume = *raw.LegacyResume
 	}
 	return nil
-}
-
-func slugifyChoiceKey(label string) string {
-	var b strings.Builder
-	prevSep := false
-	for _, r := range strings.ToLower(strings.TrimSpace(label)) {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
-			prevSep = false
-		} else if !prevSep && b.Len() > 0 {
-			b.WriteByte('_')
-			prevSep = true
-		}
-	}
-	return strings.Trim(b.String(), "_")
 }
 
 // NormalizeDeckChoiceKey maps legacy French verdict keys to canonical English keys.
@@ -105,6 +90,15 @@ func DefaultDeckChoices() []DeckChoice {
 		{Key: "to_redo", Label: "Reprendre", Resume: true},
 		{Key: "discarded", Label: "Écarter", Resume: false},
 	}
+}
+
+func IsDefaultDeckChoice(choice DeckChoice) bool {
+	for _, def := range DefaultDeckChoices() {
+		if choice.Key == def.Key && choice.Label == def.Label {
+			return true
+		}
+	}
+	return false
 }
 
 type BlockAttachment struct {

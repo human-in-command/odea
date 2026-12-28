@@ -217,31 +217,30 @@ test('For You multi-select and option placeholder labels match FR and EN wording
 
 test('review deck default choice labels localize in FR and EN while preserving custom labels', async () => {
   const D = await import(STATIC + 'js/decks/decks-pure.js');
-  const enServerChoices = [
-    { key: 'kept', label: 'Retained', resume: false },
-    { key: 'to_redo', label: 'To redo', resume: true },
-    { key: 'discarded', label: 'Discarded', resume: false },
+  const serverDefaults = [
+    { key: 'kept', label: 'Garder', resume: false, default: true },
+    { key: 'to_redo', label: 'Reprendre', resume: true, default: true },
+    { key: 'discarded', label: 'Écarter', resume: false, default: true },
   ];
-  const frServerChoices = [
-    { key: 'retenu', label: 'Retenu', resume: false },
-    { key: 'a_refaire', label: 'À refaire', resume: true },
-    { key: 'ecarte', label: 'Écarté', resume: false },
+  const authorChoices = [
+    { key: 'kept', label: 'Piste A', resume: false, default: false },
+    { key: 'oui', label: 'Oui', resume: false, default: false },
+    { key: 'discarded', label: 'Discarded', resume: false, default: false },
   ];
-  const customChoices = [
-    { key: 'kept', label: 'Piste A', resume: false },
-    { key: 'oui', label: 'Oui', resume: false },
-    { key: 'discarded', label: 'Discarded', resume: false },
+  const authorGarder = [
+    { key: 'garder', label: 'Garder', resume: false, default: false },
+    { key: 'a_refaire', label: 'À refaire', resume: true, default: false },
   ];
   try {
     I.setAppLanguage('fr');
-    assert.deepEqual(D.documentChoices({ choices: enServerChoices }).map((c) => c.label), ['Garder', 'Reprendre', 'Écarter']);
-    assert.deepEqual(D.documentChoices({ choices: frServerChoices }).map((c) => c.label), ['Garder', 'Reprendre', 'Écarter']);
-    assert.deepEqual(D.documentChoices({ choices: customChoices }).map((c) => c.label), ['Piste A', 'Oui', 'Écarter']);
+    assert.deepEqual(D.documentChoices({ choices: serverDefaults }).map((c) => c.label), ['Garder', 'Reprendre', 'Écarter']);
+    assert.deepEqual(D.documentChoices({ choices: authorChoices }).map((c) => c.label), ['Piste A', 'Oui', 'Discarded']);
+    assert.deepEqual(D.documentChoices({ choices: authorGarder }).map((c) => c.label), ['Garder', 'À refaire']);
 
     I.setAppLanguage('en');
-    assert.deepEqual(D.documentChoices({ choices: enServerChoices }).map((c) => c.label), ['Keep', 'Redo', 'Discard']);
-    assert.deepEqual(D.documentChoices({ choices: frServerChoices }).map((c) => c.label), ['Keep', 'Redo', 'Discard']);
-    assert.deepEqual(D.documentChoices({ choices: customChoices }).map((c) => c.label), ['Piste A', 'Oui', 'Discard']);
+    assert.deepEqual(D.documentChoices({ choices: serverDefaults }).map((c) => c.label), ['Keep', 'Redo', 'Discard']);
+    assert.deepEqual(D.documentChoices({ choices: authorChoices }).map((c) => c.label), ['Piste A', 'Oui', 'Discarded']);
+    assert.deepEqual(D.documentChoices({ choices: authorGarder }).map((c) => c.label), ['Garder', 'À refaire']);
   } finally {
     I.setAppLanguage('fr');
   }

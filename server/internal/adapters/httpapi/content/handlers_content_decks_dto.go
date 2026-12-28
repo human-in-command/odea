@@ -56,9 +56,10 @@ func deckChoicesToJSON(choices []domain.DeckChoice) []deckChoiceResponse {
 	out := make([]deckChoiceResponse, 0, len(choices))
 	for _, c := range choices {
 		out = append(out, deckChoiceResponse{
-			Key:    c.Key,
-			Label:  c.Label,
-			Resume: c.Resume || c.Key == "a_refaire" || c.Key == "to_redo",
+			Key:     c.Key,
+			Label:   c.Label,
+			Default: domain.IsDefaultDeckChoice(c),
+			Resume:  c.Resume || c.Key == "a_refaire" || c.Key == "to_redo",
 		})
 	}
 	return out

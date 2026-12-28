@@ -4,7 +4,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 
 /** @typedef {{ key: string, label: string, resumes: boolean }} DeckChoice */
 
-/** @typedef {{ choices?: ReadonlyArray<{ key?: unknown, label?: unknown, resume?: unknown }> | null } | null | undefined} ChoiceHolder */
+/** @typedef {{ choices?: ReadonlyArray<{ key?: unknown, label?: unknown, resume?: unknown, default?: unknown }> | null } | null | undefined} ChoiceHolder */
 
 /** One filter of the view: its identifier and its label. @typedef {[string, string]} FilterEntry */
 
@@ -40,31 +40,16 @@ const RESERVED = new Set(['tout', 'to_review', 'captures']);
 /** The known color classes; a choice set by the agent is neutral. @type {Set<string>} */
 const COLORS = new Set(['kept', 'to_redo', 'discarded', 'to_review', 'commente', 'archive']);
 
-/** @type {Record<string, { key: string, defaults: Set<string> }>} */
-const DEFAULT_CHOICE_I18N = {
-  kept: { key: 'trv.st_kept', defaults: new Set(['kept', 'keep', 'retained', 'retenu', 'garder']) },
-  to_redo: { key: 'trv.st_redo', defaults: new Set(['to_redo', 'to redo', 'redo', 'a_refaire', 'a refaire', 'reprendre']) },
-  discarded: { key: 'trv.st_discarded', defaults: new Set(['discarded', 'discard', 'ecarte', 'ecarter']) },
-};
-
-/**
- * @param {unknown} label
- * @returns {string}
- */
-function foldChoiceLabel(label) {
-  return String(label || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-}
+/** @type {Readonly<Record<string, string>>} */
+const DEFAULT_CHOICE_I18N = Object.freeze({ kept: 'trv.st_kept', to_redo: 'trv.st_redo', discarded: 'trv.st_discarded' });
 
 /**
  * @param {string} canonicalKey
- * @param {unknown} rawLabel
+ * @param {boolean} isDefault
  * @returns {string | null}
  */
-export function defaultChoiceLabelKey(canonicalKey, rawLabel) {
-  const entry = DEFAULT_CHOICE_I18N[canonicalKey];
-  if (!entry) return null;
-  const folded = foldChoiceLabel(rawLabel);
-  return (!folded || entry.defaults.has(folded)) ? entry.key : null;
+export function defaultChoiceLabelKey(canonicalKey, isDefault) {
+  return isDefault ? (DEFAULT_CHOICE_I18N[canonicalKey] || null) : null;
 }
 
 /**
@@ -95,7 +80,7 @@ function readChoices(o) {
     const key = STATUS_API_NAMES[given] || given;
     if (!key || key === 'to_review' || seenOnes.has(key)) continue;
     seenOnes.add(key);
-    const i18nKey = defaultChoiceLabelKey(key, c.label);
+    const i18nKey = defaultChoiceLabelKey(key, c.default === true);
     if (i18nKey) {
       out.push({ key, get label() { return tp(i18nKey); }, resumes: !!c.resume });
     } else {

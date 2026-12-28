@@ -856,6 +856,7 @@ export interface Apiv3DeckAttachResponse {
 export interface Apiv3DeckChoice {
   key: string;
   label: string;
+  default: boolean;
   resume: boolean;
 }
 

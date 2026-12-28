@@ -99,8 +99,9 @@ test('end of stack with agent choices', () => {
 
 test('choice keys that are stored status names take the name blocks carry', () => {
   // the server sends the default choices with their stored keys, and block statuses translated
-  const stored = [{ key: 'retenu', label: 'Retenu', resume: false }, { key: 'a_refaire', label: 'À refaire', resume: true },
-    { key: 'ecarte', label: 'Écarté', resume: false }];
+  const stored = [{ key: 'kept', label: 'Garder', resume: false, default: true },
+    { key: 'to_redo', label: 'Reprendre', resume: true, default: true },
+    { key: 'discarded', label: 'Écarter', resume: false, default: true }];
   const ch = T.documentChoices({ choices: stored });
   assert.deepEqual(ch.map((c) => c.key), ['kept', 'to_redo', 'discarded']);
   assert.deepEqual(ch.map((c) => c.label), ['Garder', 'Reprendre', 'Écarter']);
@@ -112,6 +113,17 @@ test('choice keys that are stored status names take the name blocks carry', () =
   assert.equal(T.statusLabel('kept', ch), 'Garder');
   const mixed = T.documentChoices({ choices: [stored[0], { key: 'pas_assez', label: 'Pas assez', resume: true }, stored[2]] });
   assert.deepEqual(mixed.map((c) => c.key), ['kept', 'pas_assez', 'discarded']);
+});
+
+test('only the choices the server marks as defaults are translated; an author label is shown as written', () => {
+  const authored = T.documentChoices({ choices: [
+    { key: 'garder', label: 'Garder', resume: false, default: false },
+    { key: 'kept', label: 'Keep it', resume: false, default: false },
+    { key: 'a_refaire', label: 'À refaire', resume: true, default: false },
+  ] });
+  assert.deepEqual(authored.map((c) => c.key), ['garder', 'kept', 'to_redo']);
+  assert.deepEqual(authored.map((c) => c.label), ['Garder', 'Keep it', 'À refaire']);
+  assert.equal(T.documentChoices({ choices: [{ key: 'retenu', label: 'Retenu', resume: false }] })[0].label, 'Retenu');
 });
 
 test('a set mixing default and agent choices keeps digit shortcuts', () => {

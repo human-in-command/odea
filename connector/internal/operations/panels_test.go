@@ -202,7 +202,7 @@ func TestDocPanelsCarryTheirChoices(t *testing.T) {
 		q, _ := url.ParseQuery(rec.Query)
 		return q.Get("choices")
 	}
-	const wire = `[{"key": "keep", "label": "Keep", "resume": false}, {"key": "redo", "label": "Redo", "resume": true}]`
+	const wire = `[{"label": "Keep", "resume": false}, {"label": "Redo", "resume": true}]`
 
 	// the first panel comes with the deck, whose own body asks nothing
 	out := run(nil, "doc", "new", "42", "Winter", "--file", a, "--caption", "A", "--choices", "Keep|Redo*")
@@ -306,7 +306,7 @@ func TestBlockAddChoices(t *testing.T) {
 	if _, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "choices": grammar.Str("Yes|No*")}, &text); err != nil {
 		t.Fatal(err)
 	}
-	if got := jsonBody((*seenSet)[0].body); !strings.Contains(got, `{"key": "no", "label": "No", "resume": true}`) {
+	if got := jsonBody((*seenSet)[0].body); !strings.Contains(got, `{"label": "No", "resume": true}`) {
 		t.Errorf("body: %s", got)
 	}
 	if _, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "section": grammar.Str("S"), "choices": grammar.Str("Yes|No")}, nil); err == nil {

@@ -171,7 +171,7 @@ func ValidateDeckChoices(raw []DeckChoice) ([]DeckChoice, *Refusal) {
 		}
 		key := NormalizeDeckChoiceKey(c.Key)
 		if key == "" {
-			key = NormalizeDeckChoiceKey(slugifyChoiceKey(label))
+			key = ChoiceKeyOf(label)
 		}
 		if !choiceKeyPattern.MatchString(key) {
 			return nil, InvalidInput(

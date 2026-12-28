@@ -37,7 +37,7 @@ func TestQuestionAndRecommendGoOnlyWithTheirActions(t *testing.T) {
 }
 
 func TestCheckRecommendRefusesWhatThePanelCannotTake(t *testing.T) {
-	two := []docChoice{{Key: "keep", Label: "Keep"}, {Key: "redo", Label: "Redo"}}
+	two := []docChoice{{Label: "Keep"}, {Label: "Redo"}}
 	n := func(v int64) *int64 { return &v }
 	if err := checkRecommend(nil, nil, "odea doc add 1 2"); err != nil {
 		t.Errorf("no --recommend: %v", err)

@@ -5,69 +5,19 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"odea/shared/apiv3"
 )
 
 // -- choice parsing --
 
-var accentFold = map[rune]rune{
-	'à': 'a', 'á': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'å': 'a',
-	'ç': 'c',
-	'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e',
-	'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i',
-	'ñ': 'n',
-	'ò': 'o', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o',
-	'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u',
-	'ý': 'y', 'ÿ': 'y',
-}
-
-func slugifyChoiceKey(label string) string {
-	var b strings.Builder
-	prevUnderscore := false
-	for _, r := range strings.ToLower(strings.TrimSpace(label)) {
-		if mapped, ok := accentFold[r]; ok {
-			r = mapped
-		}
-		switch {
-		case (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9'):
-			b.WriteRune(r)
-			prevUnderscore = false
-		case r == '_' || r == '-' || unicode.IsSpace(r):
-			if b.Len() > 0 && !prevUnderscore {
-				b.WriteByte('_')
-				prevUnderscore = true
-			}
-		}
-		if b.Len() >= 40 {
-			break
-		}
-	}
-	key := strings.Trim(b.String(), "_")
-	switch key {
-	case "retenu":
-		return "kept"
-	case "a_refaire":
-		return "to_redo"
-	case "ecarte":
-		return "discarded"
-	case "a_voir":
-		return "to_review"
-	default:
-		return key
-	}
-}
-
-// parseDocChoices parses `--choices "A|B*|C"` into canonical choice objects
-// `[{"key","label","resume"}]`, enforcing 2..4 distinct entries.
+// parseDocChoices reads `--choices "A|B*|C"` into labels: the server makes the keys.
 func parseDocChoices(raw string) ([]docChoice, error) {
 	parts := strings.Split(raw, "|")
 	if len(parts) < 2 || len(parts) > 4 {
 		return nil, usage("--choices requires 2 to 4 entries separated by |",
 			"--choices \"Keep|Redo*|Discard\" (the * marks a choice that sends the panel back to you)")
 	}
-	seen := map[string]bool{}
 	out := make([]docChoice, 0, len(parts))
 	for _, p := range parts {
 		label := strings.TrimSpace(p)
@@ -80,15 +30,7 @@ func parseDocChoices(raw string) ([]docChoice, error) {
 			return nil, usage("each choice label must be 1 to 40 characters",
 				"--choices \"Keep|Redo*|Discard\"")
 		}
-		key := slugifyChoiceKey(label)
-		if key == "" || key == "to_review" {
-			return nil, usage("invalid choice key for "+label, "choose another label (to_review is reserved)")
-		}
-		if seen[key] {
-			return nil, usage("duplicate choice key "+key, "every choice must have a distinct key")
-		}
-		seen[key] = true
-		out = append(out, docChoice{Key: key, Label: label, Resume: resume})
+		out = append(out, docChoice{Label: label, Resume: resume})
 	}
 	return out, nil
 }

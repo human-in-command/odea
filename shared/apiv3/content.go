@@ -4,9 +4,10 @@ import "encoding/json"
 
 // DeckChoice is one choice offered by a panel of the deck.
 type DeckChoice struct {
-	Key    string `json:"key"`
-	Label  string `json:"label"`
-	Resume bool   `json:"resume"`
+	Key     string `json:"key"`
+	Label   string `json:"label"`
+	Default bool   `json:"default"`
+	Resume  bool   `json:"resume"`
 }
 
 // BlockAttachment is the attachment object of a block. A block whose
