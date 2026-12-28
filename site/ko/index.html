@@ -284,20 +284,29 @@ try {
 <section id="who">
   <div class="head rv">
     <h2><span>기술 팀과</span><span>비즈니스 팀 모두를 위해.</span></h2>
-    <p class="lead">코드 저장소와 일반 로컬 폴더를 같은 플랫폼에서 다뤄요. 리뷰어나 외부 게스트는 터미널을 열 필요가 없어요.</p>
+    <p class="lead">코드 저장소든 일반 폴더든 괜찮아요. 리뷰할 때 터미널은 필요 없어요.</p>
   </div>
-  <div class="three rv">
-    <div>
-      <b>제품 및 엔지니어링 팀</b>
-      Linux와 Windows(macOS는 CI 빌드, 실기기 미검증)에서 Claude Code, Codex, Gemini, Cursor, OpenCode와 로컬 모델을 조율해요. 컨텍스트가 가득 차기 전의 깔끔한 인수인계와 서버 강제 ZDR 경계를 지원해요.
+  <div class="trio rv">
+    <div class="g">
+      <div class="im"><img data-shot="who-product" data-portal src="https://human-in-command.github.io/media/odea/1.2/shots/who-product-editorial-dark-en.webp" alt="승인·수정 버튼이 있는 Odea 문서 속 기술 결과물" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>제품 및 엔지니어링</h3>
+        <p>코드, 다이어그램, 릴리스를 한곳에서 확인해요.</p>
+      </div>
     </div>
-    <div>
-      <b>스튜디오, 크리에이티브, 편집</b>
-      표지, 시안, PDF, 오디오, 비디오, diff, ZIP 압축 파일, 코드를 하나의 리뷰 덱에서 살피고(유지 또는 재작업, 문장별 비교 지원), 언제든 취소할 수 있는 링크로 외부 전문가를 스레드 하나에만 초대해요.
+    <div class="g">
+      <div class="im"><img data-shot="who-creative" data-portal src="https://human-in-command.github.io/media/odea/1.2/shots/who-creative-editorial-dark-en.webp" alt="Odea 문서에 나란히 놓인 책 표지들, 표지마다 판정 표시" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>크리에이티브, 편집, 스튜디오</h3>
+        <p>표지와 시안을 나란히 놓고 봐요.</p>
+      </div>
     </div>
-    <div>
-      <b>운영, 재무, 자문</b>
-      에이전트를 일반 로컬 폴더(<code>--folder</code>, Git 없음)에 연결해 견적 비교, 청구서 확인, 계약서 검토, 아침 정기 점검을 맡겨요. 휴대폰에서 두 번 눌러 결정해요.
+    <div class="g">
+      <div class="im"><img data-shot="who-finance" data-portal src="https://human-in-command.github.io/media/odea/1.2/shots/who-finance-editorial-dark-en.webp" alt="두 번 출금된 청구서에 관한 Odea의 질문과 두 가지 답변" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>운영, 재무, 자문</h3>
+        <p>견적서, 청구서, 계약서를 일반 폴더에서 바로 다뤄요.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -305,8 +314,18 @@ try {
 <section id="verdicts">
   <div class="head rv">
     <h2><span>결과가 도착해요. 당신이</span><span>하나씩 판정해요.</span></h2>
-    <p class="lead">이미지, PDF, 오피스 문서, Mermaid 다이어그램, KaTeX 수식, HTML 미리보기, 오디오, 비디오, diff, ZIP, 코드가 그 자리에서 열려요. 유지하거나, 수정을 요청하거나, 메모를 남기세요.</p>
+    <p class="lead">유지하거나, 수정을 요청하거나, 메모를 남기세요.</p>
   </div>
+  <ul class="fmt rv">
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>이미지</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/></svg>PDF</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg>오피스 문서</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="5" rx="1"/><rect x="14" y="15" width="7" height="5" rx="1"/><path d="M6.5 9v8.500H14"/></svg>다이어그램</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5H7l6 7-6 7h11"/></svg>수식</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg>오디오</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>비디오</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>코드·diff</li>
+  </ul>
   <div class="deck rv">
     <img class="cap" data-shot="deck" src="../assets/img/deck-editorial-dark-en.webp" alt="승인·수정 버튼과 인라인 메모가 있는 멀티 포맷 리뷰 덱" loading="lazy" width="2200" height="1310">
   </div>
@@ -314,21 +333,21 @@ try {
     <div class="g dec rv">
       <div class="tx">
         <h3>한 번에 한 질문씩 결정해요.</h3>
-        <p>배경, 선택지, 추천안, 신뢰도, 영향도를 카드 한 장에 담아요. 낮은 위험의 자동 응답은 기본 비활성화이며, 기준을 직접 설정할 때만 켜져요.</p>
+        <p>배경, 선택지, 영향도를 카드 한 장에 담아요.</p>
       </div>
       <div class="im"><img data-shot="decide" src="../assets/img/decide-editorial-dark-en.webp" alt="선택지 둘, 추천안, 메모란이 있는 결정 카드" loading="lazy" width="1600" height="1829"></div>
     </div>
     <div class="g ph rv">
       <div class="tx">
         <h3>어디서든 답하세요.</h3>
-        <p>똑같은 스레드, 리뷰 덱, 결정 카드를 주머니 속에서 그대로 다뤄요.</p>
+        <p>똑같은 카드를 주머니 속에서 다뤄요.</p>
       </div>
       <div class="im"><img data-shot="phone" src="../assets/img/phone-editorial-dark-en.webp" alt="휴대폰 화면의 Odea 스레드" loading="lazy" width="780" height="1688"></div>
     </div>
     <div class="g fol rv">
       <div class="tx">
         <h3>주제마다 전용 스레드로 추적해요.</h3>
-        <p>목표, 고정 결과물, 실시간 컨텍스트 게이지, 예약 깨우기, 외부 게스트를 한 사이드 패널에 모아요.</p>
+        <p>목표, 문서, 참여자가 한눈에 보여요.</p>
       </div>
       <div class="im"><img data-shot="follow" src="../assets/img/follow-editorial-dark-en.webp" alt="목표, 고정 문서, 참여자, 예약 깨우기를 보여 주는 Odea 스레드 사이드 패널" loading="lazy" width="632" height="1324"></div>
     </div>
@@ -336,14 +355,14 @@ try {
       <div class="g rv">
         <div class="tx">
           <h3>한 번 쓰면 모두가 깨어나요.</h3>
-          <p>파일 첨부, 스케치 그리기는 물론 AES-256-GCM으로 암호화돼 한 번만 읽을 수 있는 비밀값도 전달해요.</p>
+          <p>파일, 스케치, 1회 열람 비밀값.</p>
         </div>
         <div class="im"><img data-shot="write" src="../assets/img/write-editorial-dark-en.webp" alt="파일 첨부, 스케치, 1회 열람 비밀 기능이 있는 Odea 입력창" loading="lazy" width="1376" height="825"></div>
       </div>
       <div class="g rv">
         <div class="tx">
           <h3>결과물을 스레드별로 받아 봐요.</h3>
-          <p>보고서, 메모, 리뷰 덱이 한곳에 모여요. 검토한 뒤 묶어서 피드백을 보내고, 확인이 끝나면 정리해요.</p>
+          <p>보고서와 리뷰 덱이 한곳에 모여요.</p>
         </div>
         <div class="im fd"><img data-shot="receive" src="../assets/img/receive-editorial-dark-en.webp" alt="스레드별로 정리된 문서와 리뷰 덱" loading="lazy" width="1560" height="479"></div>
       </div>

@@ -82,7 +82,8 @@ const captureFile = (name) => `${name}-${look.palette}-${look.mode}-${shotLang}.
 // Only an image on display has an address: a closed tab costs nothing, and no other style is ever asked for.
 function load(im) {
   if (!im.dataset.src) return;
-  const next = im.dataset.shot ? `${base}assets/img/${captureFile(im.dataset.shot)}` : im.dataset.src;
+  const folder = 'portal' in im.dataset ? `${media}shots/` : `${base}assets/img/`;
+  const next = im.dataset.shot ? `${folder}${captureFile(im.dataset.shot)}` : im.dataset.src;
   im.classList.toggle('own', Boolean(im.dataset.shot));
   const fresh = im.getAttribute('src') === next;
   if (im.closest('.stage-frame, .net') && !im.classList.contains('on')) {

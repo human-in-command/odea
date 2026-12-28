@@ -81,7 +81,7 @@ class BuildTests(unittest.TestCase):
     def test_missing_placeholder_stops_build(self) -> None:
         tdir = self.copy_base_texts()
         fr = json.loads((tdir / "fr.json").read_text(encoding="utf-8"))
-        fr["who"]["col3Body"] = "Sans le jeton code."
+        fr["guardrails"]["col3Body"] = "Sans les jetons de code."
         (tdir / "fr.json").write_text(json.dumps(fr, ensure_ascii=False), encoding="utf-8")
         with self.assertRaises(build.BuildError) as ctx:
             build.generate(HERE, self.tmp / "out", texts_dir=tdir, film_dir=self.film_dir, available_only=True)
@@ -220,6 +220,14 @@ class BuildTests(unittest.TestCase):
                     self.assertIn(f'data-{name}="{root}film/{file}"', page)
                 for name, file in build.poster_files(shown).items():
                     self.assertIn(f'data-{name}="../assets/film/{file}"', page)
+
+    def test_new_captures_come_from_the_media_root(self) -> None:
+        root = build.load_media_config(HERE / "media.json")["root"]
+        out = self.tmp / "out"
+        build.generate(HERE, out, film_dir=self.film_dir)
+        page = (out / "fr" / "index.html").read_text(encoding="utf-8")
+        for name in ("product", "creative", "finance"):
+            self.assertIn(f'data-shot="who-{name}" data-portal src="{root}shots/who-{name}-editorial-dark-fr.webp"', page)
 
     def test_local_media_root_follows_the_page(self) -> None:
         out = self.tmp / "out"

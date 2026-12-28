@@ -284,20 +284,29 @@ try {
 <section id="who">
   <div class="head rv">
     <h2><span>技術チームにも、</span><span>業務チームにも。</span></h2>
-    <p class="lead">コードリポジトリにも通常のローカルフォルダにも対応。レビュー担当者や外部ゲストは端末を開く必要がありません。</p>
+    <p class="lead">コードリポジトリでも、通常のフォルダでも。レビューにターミナルは不要です。</p>
   </div>
-  <div class="three rv">
-    <div>
-      <b>プロダクト・開発チーム</b>
-      Linux と Windows（macOS は CI ビルド、実機未検証）上で Claude Code、Codex、Gemini、Cursor、OpenCode、ローカルモデルを連携。上限前の引き継ぎとサーバー強制の ZDR 境界を備えます。
+  <div class="trio rv">
+    <div class="g">
+      <div class="im"><img data-shot="who-product" data-portal src="https://human-in-command.github.io/media/odea/1.2/shots/who-product-editorial-dark-en.webp" alt="承認・修正ボタン付きの Odea 文書に表示された技術成果物" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>プロダクト・開発</h3>
+        <p>コード、図、リリースを1か所で確認。</p>
+      </div>
     </div>
-    <div>
-      <b>制作・デザイン・編集</b>
-      表紙、デザイン案、PDF、音声、動画、差分、ZIP、コードを1つのレビューデッキで確認（残す／やり直し、文単位差分付き）。外部専門家は失効可能なリンクで1スレッドだけ招待できます。
+    <div class="g">
+      <div class="im"><img data-shot="who-creative" data-portal src="https://human-in-command.github.io/media/odea/1.2/shots/who-creative-editorial-dark-en.webp" alt="Odea 文書に並んだ本の表紙。それぞれに判定付き" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>制作・編集・スタジオ</h3>
+        <p>表紙やデザイン案を、並べて比較。</p>
+      </div>
     </div>
-    <div>
-      <b>運用・財務・アドバイザリー</b>
-      ローカルの通常フォルダ（<code>--folder</code>、Git 不要）にエージェントを向け、見積比較、請求確認、契約レビュー、朝の定例チェックを実行。判断はスマホから完了します。
+    <div class="g">
+      <div class="im"><img data-shot="who-finance" data-portal src="https://human-in-command.github.io/media/odea/1.2/shots/who-finance-editorial-dark-en.webp" alt="二重に引き落とされた請求書について、2つの回答案を示す Odea の質問" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>運用・財務・アドバイザリー</h3>
+        <p>見積書、請求書、契約書を、通常のフォルダから。</p>
+      </div>
     </div>
   </div>
 </section>
@@ -305,8 +314,18 @@ try {
 <section id="verdicts">
   <div class="head rv">
     <h2><span>成果が届く。あなたが、</span><span>ひとつずつ判定する。</span></h2>
-    <p class="lead">画像、PDF、Office ファイル、Mermaid 図、KaTeX 数式、HTML プレビュー、音声、動画、差分、ZIP、コードをその場で開けます。残すか、修正を頼むか、コメントを添えられます。</p>
+    <p class="lead">残すか、修正を頼むか、コメントを添えるか。</p>
   </div>
+  <ul class="fmt rv">
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>画像</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/></svg>PDF</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg>Office</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="5" rx="1"/><rect x="14" y="15" width="7" height="5" rx="1"/><path d="M6.5 9v8.500H14"/></svg>図</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5H7l6 7-6 7h11"/></svg>数式</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg>音声</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>動画</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>コード・差分</li>
+  </ul>
   <div class="deck rv">
     <img class="cap" data-shot="deck" src="../assets/img/deck-editorial-dark-en.webp" alt="承認・修正ボタンとインラインコメント付きのマルチ形式レビューデッキ" loading="lazy" width="2200" height="1310">
   </div>
@@ -314,21 +333,21 @@ try {
     <div class="g dec rv">
       <div class="tx">
         <h3>判断は、一度にひとつずつ。</h3>
-        <p>背景、選択肢、推奨案、確信度、影響度を1枚に集約。低リスクの自動応答は既定で無効で、あなたがしきい値を設定した場合のみ有効になります。</p>
+        <p>背景、選択肢、影響度を1枚のカードに。</p>
       </div>
       <div class="im"><img data-shot="decide" src="../assets/img/decide-editorial-dark-en.webp" alt="2つの選択肢、推奨案、コメント欄を備えた判断カード" loading="lazy" width="1600" height="1829"></div>
     </div>
     <div class="g ph rv">
       <div class="tx">
         <h3>どこにいても返答できます。</h3>
-        <p>同じスレッド、レビューデッキ、判断カードをそのままポケットに。</p>
+        <p>同じカードを、そのままポケットに。</p>
       </div>
       <div class="im"><img data-shot="phone" src="../assets/img/phone-editorial-dark-en.webp" alt="スマートフォン上の Odea スレッド" loading="lazy" width="780" height="1688"></div>
     </div>
     <div class="g fol rv">
       <div class="tx">
         <h3>議題ごとにスレッドで追えます。</h3>
-        <p>目標、ピン留め成果物、リアルタイムのコンテキスト量、予約起動、外部ゲストを1つのサイドパネルに集約します。</p>
+        <p>目標、文書、参加者をひと目で。</p>
       </div>
       <div class="im"><img data-shot="follow" src="../assets/img/follow-editorial-dark-en.webp" alt="目標、ピン留め文書、参加者、予約起動を示す Odea スレッドのサイドパネル" loading="lazy" width="632" height="1324"></div>
     </div>
@@ -336,14 +355,14 @@ try {
       <div class="g rv">
         <div class="tx">
           <h3>一度書けば、全員が動き出します。</h3>
-          <p>ファイル添付や手描きスケッチに加え、AES-256-GCM で暗号化した一度限り閲覧可能なシークレットも送れます。</p>
+          <p>ファイル、スケッチ、一度限りのシークレット。</p>
         </div>
         <div class="im"><img data-shot="write" src="../assets/img/write-editorial-dark-en.webp" alt="ファイル添付、スケッチ、ワンタイムシークレット機能を備えた Odea 入力欄" loading="lazy" width="1376" height="825"></div>
       </div>
       <div class="g rv">
         <div class="tx">
           <h3>成果はスレッド別に届きます。</h3>
-          <p>報告書、メモ、レビューデッキが1か所に集まります。確認してフィードバックをまとめて返し、読了後に整理できます。</p>
+          <p>報告書もレビューデッキも1か所に。</p>
         </div>
         <div class="im fd"><img data-shot="receive" src="../assets/img/receive-editorial-dark-en.webp" alt="スレッドごとに整理された文書とレビューデッキ" loading="lazy" width="1560" height="479"></div>
       </div>

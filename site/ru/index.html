@@ -284,20 +284,29 @@ try {
 <section id="who">
   <div class="head rv">
     <h2><span>Создано для технических</span><span>и бизнес-команд.</span></h2>
-    <p class="lead">Одна платформа для репозиториев кода и обычных локальных папок — проверяющим и внешним гостям не нужно открывать терминал.</p>
+    <p class="lead">Для репозиториев кода и обычных папок. Проверять можно без терминала.</p>
   </div>
-  <div class="three rv">
-    <div>
-      <b>Продуктовые и инженерные команды</b>
-      Координируйте Claude Code, Codex, Gemini, Cursor, OpenCode и локальные модели на Linux и Windows (macOS собран в CI, на реальном Mac не проверялся) с чистой передачей контекста и серверными границами ZDR.
+  <div class="trio rv">
+    <div class="g">
+      <div class="im"><img data-shot="who-product" data-portal src="https://human-in-command.github.io/media/odea/1.2/shots/who-product-editorial-dark-en.webp" alt="Технический результат в документе Odea с кнопками Принять и Доработать" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>Продукт и разработка</h3>
+        <p>Код, схемы и релизы — проверка в одном месте.</p>
+      </div>
     </div>
-    <div>
-      <b>Студии, дизайн и редакции</b>
-      Проверяйте обложки, макеты, PDF, аудио, видео, диффы, архивы ZIP и код в одной подборке (Оставить или Переделать со сравнением по фразам) и приглашайте внешнего эксперта в одну ветку по отзываемой ссылке.
+    <div class="g">
+      <div class="im"><img data-shot="who-creative" data-portal src="https://human-in-command.github.io/media/odea/1.2/shots/who-creative-editorial-dark-en.webp" alt="Обложки книг рядом в документе Odea, у каждой свой вердикт" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>Дизайн, редакция и студия</h3>
+        <p>Обложки и макеты — рядом.</p>
+      </div>
     </div>
-    <div>
-      <b>Операции, финансы и консалтинг</b>
-      Направьте агентов на обычные локальные папки (<code>--folder</code>, без Git) для сравнения смет, проверки счетов, разбора договоров или утреннего обзора. Принимайте решения с телефона.
+    <div class="g">
+      <div class="im"><img data-shot="who-finance" data-portal src="https://human-in-command.github.io/media/odea/1.2/shots/who-finance-editorial-dark-en.webp" alt="Вопрос в Odea о двойном списании по счёту с двумя вариантами ответа" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>Операции, финансы и консалтинг</h3>
+        <p>Коммерческие предложения, счета и договоры — из обычной папки.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -305,8 +314,18 @@ try {
 <section id="verdicts">
   <div class="head rv">
     <h2><span>Они сдают работу.</span><span>Вы оцениваете по частям.</span></h2>
-    <p class="lead">Изображения, PDF, офисные файлы, схемы Mermaid, формулы KaTeX, HTML-превью, аудио, видео, диффы, архивы ZIP и код открываются прямо в окне. Оставляйте, просите переделать или пишите заметку.</p>
+    <p class="lead">Оставляйте, просите переделать или пишите заметку.</p>
   </div>
+  <ul class="fmt rv">
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>Изображения</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/></svg>PDF</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg>Office</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="5" rx="1"/><rect x="14" y="15" width="7" height="5" rx="1"/><path d="M6.5 9v8.500H14"/></svg>Схемы</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5H7l6 7-6 7h11"/></svg>Формулы</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg>Аудио</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Видео</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>Код и диффы</li>
+  </ul>
   <div class="deck rv">
     <img class="cap" data-shot="deck" src="../assets/img/deck-editorial-dark-en.webp" alt="Мультиформатная подборка с кнопками Принять и Доработать и замечаниями по месту" loading="lazy" width="2200" height="1310">
   </div>
@@ -314,21 +333,21 @@ try {
     <div class="g dec rv">
       <div class="tx">
         <h3>Решайте по одному вопросу за раз.</h3>
-        <p>Контекст, варианты, рекомендация, уверенность и риски в одной карточке. Автоответы для задач с малым риском отключены по умолчанию, пока вы сами не зададите порог.</p>
+        <p>Контекст, варианты и риски в одной карточке.</p>
       </div>
       <div class="im"><img data-shot="decide" src="../assets/img/decide-editorial-dark-en.webp" alt="Карточка решения с двумя вариантами, рекомендацией и полем замечаний" loading="lazy" width="1600" height="1829"></div>
     </div>
     <div class="g ph rv">
       <div class="tx">
         <h3>Отвечайте откуда угодно.</h3>
-        <p>Те же ветки, подборки и карточки решений — в вашем кармане.</p>
+        <p>Те же карточки — в вашем кармане.</p>
       </div>
       <div class="im"><img data-shot="phone" src="../assets/img/phone-editorial-dark-en.webp" alt="Ветка Odea на экране мобильного телефона" loading="lazy" width="780" height="1688"></div>
     </div>
     <div class="g fol rv">
       <div class="tx">
         <h3>Ведите каждую тему в своей ветке.</h3>
-        <p>Цель, закреплённые результаты, живой индикатор контекста, плановые пробуждения и внешние гости на одной боковой панели.</p>
+        <p>Цель, документы и участники на виду.</p>
       </div>
       <div class="im"><img data-shot="follow" src="../assets/img/follow-editorial-dark-en.webp" alt="Боковая панель ветки Odea с целью, закреплёнными документами, участниками и пробуждениями" loading="lazy" width="632" height="1324"></div>
     </div>
@@ -336,14 +355,14 @@ try {
       <div class="g rv">
         <div class="tx">
           <h3>Напишите раз — проснутся все.</h3>
-          <p>Прикрепите файл, нарисуйте эскиз или передайте одноразовый секрет с шифрованием AES-256-GCM.</p>
+          <p>Файлы, эскизы и одноразовые секреты.</p>
         </div>
         <div class="im"><img data-shot="write" src="../assets/img/write-editorial-dark-en.webp" alt="Поле ввода ветки Odea с вложением, эскизом и одноразовым секретом" loading="lazy" width="1376" height="825"></div>
       </div>
       <div class="g rv">
         <div class="tx">
           <h3>Получайте работу по веткам.</h3>
-          <p>Отчёты, заметки и подборки приходят в одно место. Вы проверяете, отправляете сводный отзыв и убираете в архив.</p>
+          <p>Отчёты и подборки в одном месте.</p>
         </div>
         <div class="im fd"><img data-shot="receive" src="../assets/img/receive-editorial-dark-en.webp" alt="Документы и подборки, сгруппированные по веткам" loading="lazy" width="1560" height="479"></div>
       </div>

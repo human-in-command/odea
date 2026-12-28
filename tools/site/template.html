@@ -224,18 +224,27 @@ new MutationObserver((changes) => {
     <h2><span>{{WHO_H2_1}}</span><span>{{WHO_H2_2}}</span></h2>
     <p class="lead">{{WHO_LEAD}}</p>
   </div>
-  <div class="three rv">
-    <div>
-      <b>{{WHO_COL1_TITLE}}</b>
-      {{WHO_COL1_BODY}}
+  <div class="trio rv">
+    <div class="g">
+      <div class="im"><img data-shot="who-product" data-portal src="{{IMG_WHO_PRODUCT}}" alt="{{WHO_COL1_ALT}}" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>{{WHO_COL1_TITLE}}</h3>
+        <p>{{WHO_COL1_BODY}}</p>
+      </div>
     </div>
-    <div>
-      <b>{{WHO_COL2_TITLE}}</b>
-      {{WHO_COL2_BODY}}
+    <div class="g">
+      <div class="im"><img data-shot="who-creative" data-portal src="{{IMG_WHO_CREATIVE}}" alt="{{WHO_COL2_ALT}}" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>{{WHO_COL2_TITLE}}</h3>
+        <p>{{WHO_COL2_BODY}}</p>
+      </div>
     </div>
-    <div>
-      <b>{{WHO_COL3_TITLE}}</b>
-      {{WHO_COL3_BODY_HTML}}
+    <div class="g">
+      <div class="im"><img data-shot="who-finance" data-portal src="{{IMG_WHO_FINANCE}}" alt="{{WHO_COL3_ALT}}" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>{{WHO_COL3_TITLE}}</h3>
+        <p>{{WHO_COL3_BODY}}</p>
+      </div>
     </div>
   </div>
 </section>
@@ -245,6 +254,16 @@ new MutationObserver((changes) => {
     <h2><span>{{VERDICTS_H2_1}}</span><span>{{VERDICTS_H2_2}}</span></h2>
     <p class="lead">{{VERDICTS_LEAD}}</p>
   </div>
+  <ul class="fmt rv">
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>{{VERDICTS_FMT_IMAGE}}</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/></svg>{{VERDICTS_FMT_PDF}}</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg>{{VERDICTS_FMT_OFFICE}}</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="5" rx="1"/><rect x="14" y="15" width="7" height="5" rx="1"/><path d="M6.5 9v8.500H14"/></svg>{{VERDICTS_FMT_DIAGRAM}}</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5H7l6 7-6 7h11"/></svg>{{VERDICTS_FMT_FORMULA}}</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg>{{VERDICTS_FMT_AUDIO}}</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>{{VERDICTS_FMT_VIDEO}}</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>{{VERDICTS_FMT_CODE}}</li>
+  </ul>
   <div class="deck rv">
     <img class="cap" data-shot="deck" src="{{IMG_DECK}}" alt="{{VERDICTS_DECK_ALT}}" loading="lazy" width="2200" height="1310">
   </div>

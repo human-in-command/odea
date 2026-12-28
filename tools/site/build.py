@@ -354,6 +354,9 @@ def build_page(
     def img_src(name: str) -> str:
         return f"{base}assets/img/{name}-editorial-dark-{shot_lang}.webp"
 
+    def portal_img_src(name: str) -> str:
+        return f"{media_root(base, media_cfg['root'])}shots/{name}-editorial-dark-{shot_lang}.webp"
+
     credits_parts = [f'      <div class="ti">{esc(t["footer.creditsTitle"])}</div>']
     for key, label, url in THANKS_ORDER:
         credits_parts.append(f'      <i>{esc(t[f"footer.thanks.{key}"])}</i><a href="{esc(url)}">{esc(label)}</a>')
@@ -506,7 +509,21 @@ def build_page(
         "WHO_COL2_TITLE": esc(t["who.col2Title"]),
         "WHO_COL2_BODY": esc(t["who.col2Body"]),
         "WHO_COL3_TITLE": esc(t["who.col3Title"]),
-        "WHO_COL3_BODY_HTML": expand_rich(t["who.col3Body"], {"{code}": "<code>--folder</code>"}),
+        "WHO_COL3_BODY": esc(t["who.col3Body"]),
+        "WHO_COL1_ALT": esc(t["who.col1Alt"]),
+        "WHO_COL2_ALT": esc(t["who.col2Alt"]),
+        "WHO_COL3_ALT": esc(t["who.col3Alt"]),
+        "VERDICTS_FMT_IMAGE": esc(t["verdicts.fmt.image"]),
+        "VERDICTS_FMT_PDF": esc(t["verdicts.fmt.pdf"]),
+        "VERDICTS_FMT_OFFICE": esc(t["verdicts.fmt.office"]),
+        "VERDICTS_FMT_DIAGRAM": esc(t["verdicts.fmt.diagram"]),
+        "VERDICTS_FMT_FORMULA": esc(t["verdicts.fmt.formula"]),
+        "VERDICTS_FMT_AUDIO": esc(t["verdicts.fmt.audio"]),
+        "VERDICTS_FMT_VIDEO": esc(t["verdicts.fmt.video"]),
+        "VERDICTS_FMT_CODE": esc(t["verdicts.fmt.code"]),
+        "IMG_WHO_PRODUCT": portal_img_src("who-product"),
+        "IMG_WHO_CREATIVE": portal_img_src("who-creative"),
+        "IMG_WHO_FINANCE": portal_img_src("who-finance"),
         "VERDICTS_H2_1": esc(t["verdicts.h2Line1"]),
         "VERDICTS_H2_2": esc(t["verdicts.h2Line2"]),
         "VERDICTS_LEAD": esc(t["verdicts.lead"]),

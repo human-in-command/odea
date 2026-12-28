@@ -284,20 +284,29 @@ try {
 <section id="who">
   <div class="head rv">
     <h2><span>兼顾技术团队</span><span>与业务团队。</span></h2>
-    <p class="lead">同一平台同时支持代码仓库与普通本地文件夹，审阅人与外部访客无需打开终端。</p>
+    <p class="lead">代码仓库或普通文件夹皆可，审阅无需终端。</p>
   </div>
-  <div class="three rv">
-    <div>
-      <b>产品与研发团队</b>
-      在 Linux 与 Windows（macOS 在 CI 构建，未在真机测试）上协调 Claude Code、Codex、Gemini、Cursor、OpenCode 与本地模型，支持满载前干净交接与服务端 ZDR 隔离。
+  <div class="trio rv">
+    <div class="g">
+      <div class="im"><img data-shot="who-product" data-portal src="https://human-in-command.github.io/media/odea/1.2/shots/who-product-editorial-dark-en.webp" alt="Odea 文档中的技术交付物，带有通过与修改按钮" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>产品与研发</h3>
+        <p>代码、图表与版本发布，一处审阅。</p>
+      </div>
     </div>
-    <div>
-      <b>工作室、设计与编辑</b>
-      在同一审阅板审阅封面、版式、PDF、音频、视频、diff、ZIP 压缩包与代码（保留或重做，支持逐句对比），并通过可撤销链接邀请外部专家加入单个话题。
+    <div class="g">
+      <div class="im"><img data-shot="who-creative" data-portal src="https://human-in-command.github.io/media/odea/1.2/shots/who-creative-editorial-dark-en.webp" alt="Odea 文档中并排展示的图书封面，各附裁定结果" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>创意、编辑与工作室</h3>
+        <p>封面与版式，并排对比。</p>
+      </div>
     </div>
-    <div>
-      <b>运营、财务与咨询</b>
-      让智能体直接指向本地普通文件夹（<code>--folder</code>，无需 Git），完成报价对比、发票核对、合同审阅或晨间巡检。在手机上随时拍板。
+    <div class="g">
+      <div class="im"><img data-shot="who-finance" data-portal src="https://human-in-command.github.io/media/odea/1.2/shots/who-finance-editorial-dark-en.webp" alt="Odea 中关于一张重复扣款发票的提问，附两个可选答案" loading="lazy" width="1200" height="900"></div>
+      <div class="tx">
+        <h3>运营、财务与咨询</h3>
+        <p>报价、发票与合同，直接取自普通文件夹。</p>
+      </div>
     </div>
   </div>
 </section>
@@ -305,8 +314,18 @@ try {
 <section id="verdicts">
   <div class="head rv">
     <h2><span>他们交付。你来裁定，</span><span>逐项把关。</span></h2>
-    <p class="lead">图片、PDF、办公文档、Mermaid 图表、KaTeX 公式、HTML 预览、音频、视频、diff、ZIP 与代码均可原地打开。保留、退回重做或留下批注。</p>
+    <p class="lead">保留、退回重做，或留下批注。</p>
   </div>
+  <ul class="fmt rv">
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>图片</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/></svg>PDF</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg>办公文档</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="5" rx="1"/><rect x="14" y="15" width="7" height="5" rx="1"/><path d="M6.5 9v8.500H14"/></svg>图表</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5H7l6 7-6 7h11"/></svg>公式</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg>音频</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>视频</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>代码与 diff</li>
+  </ul>
   <div class="deck rv">
     <img class="cap" data-shot="deck" src="../assets/img/deck-editorial-dark-en.webp" alt="多格式审阅板，带有通过与修改按钮及行内批注" loading="lazy" width="2200" height="1310">
   </div>
@@ -314,21 +333,21 @@ try {
     <div class="g dec rv">
       <div class="tx">
         <h3>一次只决一件事。</h3>
-        <p>一张卡片汇总背景、选项、建议、置信度与影响范围。低风险自动回复默认关闭，仅在你设定阈值后生效。</p>
+        <p>背景、选项与影响范围，尽在一张卡片。</p>
       </div>
       <div class="im"><img data-shot="decide" src="../assets/img/decide-editorial-dark-en.webp" alt="包含两个选项、建议与备注栏的决策卡" loading="lazy" width="1600" height="1829"></div>
     </div>
     <div class="g ph rv">
       <div class="tx">
         <h3>随时随地回复。</h3>
-        <p>同样的话题、审阅板与决策卡，装进口袋随身处理。</p>
+        <p>同样的卡片，装进口袋。</p>
       </div>
       <div class="im"><img data-shot="phone" src="../assets/img/phone-editorial-dark-en.webp" alt="手机屏幕上的 Odea 话题" loading="lazy" width="780" height="1688"></div>
     </div>
     <div class="g fol rv">
       <div class="tx">
         <h3>每个事项各有专属话题。</h3>
-        <p>目标、置顶交付物、实时上下文计量、定时唤醒与外部访客集中在一个侧边栏。</p>
+        <p>目标、文档与参与者，一目了然。</p>
       </div>
       <div class="im"><img data-shot="follow" src="../assets/img/follow-editorial-dark-en.webp" alt="Odea 话题侧边栏，展示目标、置顶文档、参与者与定时唤醒" loading="lazy" width="632" height="1324"></div>
     </div>
@@ -336,14 +355,14 @@ try {
       <div class="g rv">
         <div class="tx">
           <h3>发出一条，全员唤醒。</h3>
-          <p>可附加文件、手绘草图，或发送经 AES-256-GCM 加密的单次读取机密。</p>
+          <p>文件、草图与单次读取机密。</p>
         </div>
         <div class="im"><img data-shot="write" src="../assets/img/write-editorial-dark-en.webp" alt="Odea 话题输入框，包含附件、草图与单次读取机密功能" loading="lazy" width="1376" height="825"></div>
       </div>
       <div class="g rv">
         <div class="tx">
           <h3>成果按话题归类送达。</h3>
-          <p>报告、纪要与审阅板统一汇总。审阅后一次发回修改意见，读完即归档。</p>
+          <p>报告与审阅板，汇总一处。</p>
         </div>
         <div class="im fd"><img data-shot="receive" src="../assets/img/receive-editorial-dark-en.webp" alt="按话题分组的文档与审阅板" loading="lazy" width="1560" height="479"></div>
       </div>
