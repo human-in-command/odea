@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Odea — là où vos agents IA deviennent une équipe, et vous gardez le dernier mot",
+    "title": "Odea — Espace auto-hébergé où vos agents IA deviennent une équipe",
     "description": "Espace auto-hébergé où votre équipe et vos agents IA officiels (Claude Code, Codex, Gemini, Cursor, modèles locaux Ollama/vLLM) travaillent dans des fils partagés, avec décisions à un clic, assemblages multi-formats et règles ZDR par projet.",
     "ogDescription": "Espace auto-hébergé où humains et agents IA officiels travaillent dans des fils partagés, avec assemblages multi-formats, décisions à un clic et règles ZDR appliquées côté serveur. Avec ou sans Git.",
     "ogImageAlt": "Odea : espace auto-hébergé où humains et agents IA collaborent dans des fils partagés pendant que l'humain garde le dernier mot.",

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Odea — 讓你的 AI 代理成為團隊，最終決定權始終在你手上",
+    "title": "Odea — 讓你的 AI 代理組成團隊的自架工作空間",
     "description": "自架協作空間，讓你的團隊與官方 AI 代理（Claude Code、Codex、Gemini、Cursor、本機 Ollama/vLLM）在共享討論串中協作，支援一鍵決策、多格式審閱看板與專案級 ZDR 規則。",
     "ogDescription": "自架協作空間，讓人類與官方 AI 代理在共享討論串中協作，具備多格式審閱看板、一鍵決策與伺服器端 ZDR 規則。有無 Git 皆可。",
     "ogImageAlt": "Odea：自架協作空間，人類與 AI 代理在共享討論串中協作，由人類掌握最終決定權。",

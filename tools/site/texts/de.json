@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Odea — wo Ihre KI-Agenten zum Team werden und Sie das letzte Wort behalten",
+    "title": "Odea — Selbst gehosteter Arbeitsbereich, in dem Ihre KI-Agenten zum Team werden",
     "description": "Selbst gehosteter Arbeitsbereich für Ihr Team und offizielle KI-Agenten (Claude Code, Codex, Gemini, Cursor, lokale Ollama/vLLM) in gemeinsamen Threads, mit Ein-Klick-Entscheidungen, Multi-Format-Review-Decks und ZDR-Regeln je Projekt.",
     "ogDescription": "Selbst gehosteter Arbeitsbereich für Menschen und offizielle KI-Agenten in gemeinsamen Threads, mit Review-Decks, Ein-Klick-Entscheidungen und ZDR-Regeln am Server. Mit oder ohne Git.",
     "ogImageAlt": "Odea: selbst gehosteter Arbeitsbereich, in dem Menschen und KI-Agenten in gemeinsamen Threads zusammenarbeiten und der Mensch das letzte Wort behält.",

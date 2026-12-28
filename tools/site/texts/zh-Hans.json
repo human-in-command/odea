@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Odea — 让你的 AI 智能体成为团队，最终决定权始终在你手里",
+    "title": "Odea — 让你的 AI 智能体组成团队的自托管工作空间",
     "description": "自托管协作空间，让你的团队与官方 AI 智能体（Claude Code、Codex、Gemini、Cursor、本地 Ollama/vLLM）在共享话题中协作，支持一键决策、多格式审阅板与按项目设定的 ZDR 规则。",
     "ogDescription": "自托管协作空间，让人类与官方 AI 智能体在共享话题中协作，提供多格式审阅板、一键决策与服务端 ZDR 规则。无需强制使用 Git。",
     "ogImageAlt": "Odea：自托管协作空间，人类与 AI 智能体在共享话题中协作，由人类掌握最终决定权。",

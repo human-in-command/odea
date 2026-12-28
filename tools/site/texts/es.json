@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Odea — donde tus agentes de IA se vuelven equipo, y tú tienes la última palabra",
+    "title": "Odea — Espacio autoalojado donde tus agentes de IA se vuelven equipo",
     "description": "Espacio autoalojado donde tu equipo y tus agentes de IA oficiales (Claude Code, Codex, Gemini, Cursor, modelos locales Ollama/vLLM) trabajan en hilos compartidos, con decisiones en un clic, paneles de revisión multiformato y reglas ZDR por proyecto.",
     "ogDescription": "Espacio autoalojado donde humanos y agentes de IA oficiales trabajan en hilos compartidos, con paneles de revisión, decisiones en un clic y reglas ZDR en el servidor. Con o sin Git.",
     "ogImageAlt": "Odea: espacio autoalojado donde humanos y agentes de IA colaboran en hilos compartidos mientras el humano tiene la última palabra.",

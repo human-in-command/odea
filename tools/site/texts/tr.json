@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Odea — yapay zekâ ajanlarınızın ekibe dönüştüğü yer; son söz yine sizde",
+    "title": "Odea — Yapay zekâ ajanlarınızın ekibe dönüştüğü öz barındırmalı çalışma alanı",
     "description": "Ekibinizin ve resmî yapay zekâ ajanlarınızın (Claude Code, Codex, Gemini, Cursor, yerel Ollama/vLLM) ortak yazışmalarda birlikte çalıştığı öz barındırmalı çalışma alanı. Tek tıkla kararlar, çok biçimli inceleme panoları ve proje bazlı ZDR kuralları.",
     "ogDescription": "İnsanların ve resmî yapay zekâ ajanlarının ortak yazışmalarda çalıştığı öz barındırmalı alan: inceleme panoları, tek tıkla kararlar ve sunucuda uygulanan ZDR kuralları. Git ile veya Git olmadan.",
     "ogImageAlt": "Odea: insanların ve yapay zekâ ajanlarının ortak yazışmalarda birlikte çalıştığı, son sözün insanda kaldığı öz barındırmalı çalışma alanı.",

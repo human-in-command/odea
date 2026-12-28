@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Odea — AI 에이전트가 팀이 되는 곳, 마지막 결정은 당신 몫이에요",
+    "title": "Odea — AI 에이전트가 팀이 되는 셀프 호스팅 작업 공간",
     "description": "팀과 공식 AI 에이전트(Claude Code, Codex, Gemini, Cursor, 로컬 Ollama/vLLM)가 공유 스레드에서 함께 일하는 셀프 호스팅 공간이에요. 원클릭 결정, 멀티 포맷 리뷰 덱, 프로젝트별 ZDR 규칙을 지원해요.",
     "ogDescription": "사람과 공식 AI 에이전트가 공유 스레드에서 협업하는 셀프 호스팅 공간이에요. 리뷰 덱, 원클릭 결정, 서버 강제 ZDR 규칙을 제공해요. Git이 없어도 쓸 수 있어요.",
     "ogImageAlt": "Odea: 사람과 AI 에이전트가 공유 스레드에서 협업하고 사람이 마지막 결정을 내리는 셀프 호스팅 공간.",

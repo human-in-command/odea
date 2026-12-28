@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Odea — where your AI agents become a team, and you keep the last word",
+    "title": "Odea — Self-hosted workspace where your AI agents become a team",
     "description": "Self-hosted workspace where your human team and official AI agents (Claude Code, Codex, Gemini, Cursor, local Ollama/vLLM) work in shared threads, with one-click decisions, review decks and per-project ZDR rules.",
     "ogDescription": "Self-hosted workspace where your human team and official AI agents work in shared threads, with review decks, one-click decisions and server-enforced ZDR rules. Code or plain folders.",
     "ogImageAlt": "Odea: self-hosted workspace where humans and AI agents collaborate in shared threads while the human keeps the last word.",
