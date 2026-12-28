@@ -198,9 +198,6 @@ func (g *Operations) docNew(a A, rest []string, text *string) (Output, error) {
 		line += " · added " + strings.Join(added.labels, ", ")
 	}
 	line += " · thread " + thread
-	if panel.contents() == 1 {
-		g.rememberOnlyBlock(thread, docID, added)
-	}
 	return Output{Text: g.seenWith(line, thread, docID, false, warnings), Raw: raw}, nil
 }
 

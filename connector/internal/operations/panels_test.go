@@ -271,8 +271,8 @@ func TestDocPanelsCarryTheirChoices(t *testing.T) {
 	}
 	for flag, want := range map[string]bool{"--beside": true, "--below": false} {
 		run(nil, "doc", "edit", "42", "7.1", flag)
-		if (*seen)[0].Body["beside"] != want {
-			t.Errorf("edit %s: %+v", flag, (*seen)[0].Body)
+		if (*seen)[1].Body["beside"] != want {
+			t.Errorf("edit %s: %+v", flag, (*seen)[1].Body)
 		}
 	}
 	if r := runCLI(t, sv, []string{"doc", "new", "42", "Winter", "--file", a, "--beside"}, nil); !strings.Contains(s(r.Get("output")), "has no panel to stand beside") {
@@ -281,12 +281,12 @@ func TestDocPanelsCarryTheirChoices(t *testing.T) {
 
 	// edit: new choices, or none
 	run(nil, "doc", "edit", "42", "7.1", "--choices", "Yes|No")
-	if l, _ := (*seen)[0].Body["choices"].([]any); len(l) != 2 {
-		t.Errorf("edit: %+v", (*seen)[0].Body)
+	if l, _ := (*seen)[1].Body["choices"].([]any); len(l) != 2 {
+		t.Errorf("edit: %+v", (*seen)[1].Body)
 	}
 	run(nil, "doc", "edit", "42", "7.1", "--choices", "none")
-	if l, ok := (*seen)[0].Body["choices"].([]any); !ok || len(l) != 0 {
-		t.Errorf("edit none: %+v", (*seen)[0].Body)
+	if l, ok := (*seen)[1].Body["choices"].([]any); !ok || len(l) != 0 {
+		t.Errorf("edit none: %+v", (*seen)[1].Body)
 	}
 
 	// --ready delivers after the panels

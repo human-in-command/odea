@@ -202,7 +202,7 @@ func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 			return Output{}, err
 		}
 		if r.Version > 0 && g.blockCache != nil {
-			g.blockCache.RememberBlock(g.sid, thread, deckID, pos, blockID, int64(r.Version), derefStr(r.Content))
+			g.blockCache.RememberBlock(g.sid, blockID, int64(r.Version), derefStr(r.Content))
 		}
 		done := "archived"
 		if act == "restore" {

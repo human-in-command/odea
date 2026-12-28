@@ -25,20 +25,10 @@ type blockEditRequest struct {
 }
 
 func (g *Operations) resolveBlockForEdit(thread, deckID, blockRef string) (blockID, pos string, ver int64, replaceNotice string, err error) {
-	if g.blockCache != nil {
-		if bid, entry, ok := g.blockCache.ResolveTarget(g.sid, thread, deckID, blockRef); ok && entry.Version > 0 {
-			p := blockRef
-			if p == "" {
-				p = "1"
-			}
-			return bid, p, entry.Version, "", nil
-		}
-	}
 	var d apiv3.DeckResponse
 	if _, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+deckID, &d); err != nil {
 		return "", "", 0, "", err
 	}
-	g.cacheDeckBlocks(thread, deckID, &d)
 	blocks := deckBlocks(&d)
 	var b *apiv3.BlockResponse
 	if blockRef == "" {
@@ -56,6 +46,12 @@ func (g *Operations) resolveBlockForEdit(thread, deckID, blockRef string) (block
 			}
 		}
 	}
+	blockID = strconv.FormatInt(b.ID, 10)
+	if g.blockCache != nil {
+		if entry, ok := g.blockCache.LookupBlock(g.sid, blockID); ok && entry.Version > 0 {
+			return blockID, pos, entry.Version, "", nil
+		}
+	}
 	ver = int64(b.Version)
 	who := b.ModifiedBy
 	if !actorPresent(who) {
@@ -64,7 +60,7 @@ func (g *Operations) resolveBlockForEdit(thread, deckID, blockRef string) (block
 	by := formatWho(who)
 	at := HM(b.ModifiedAt)
 	notice := fmt.Sprintf("replacing v%d (%s, %s)", ver, by, at)
-	return strconv.FormatInt(b.ID, 10), pos, ver, notice, nil
+	return blockID, pos, ver, notice, nil
 }
 
 func firstTwoDiffLines(current, proposed string) []string {
@@ -127,7 +123,7 @@ func (g *Operations) docEdit(a A, rest []string, text *string) (Output, error) {
 		if req.hasText && newContent == "" {
 			newContent = *req.text
 		}
-		g.blockCache.RememberBlock(g.sid, thread, deckID, pos, blockID, newVer, newContent)
+		g.blockCache.RememberBlock(g.sid, blockID, newVer, newContent)
 	}
 	out := "ok doc #" + deckID + "." + pos + " v" + strconv.Itoa(r.Version)
 	if r.Round > 0 {

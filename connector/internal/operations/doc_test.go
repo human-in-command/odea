@@ -243,18 +243,20 @@ func TestDocEditCachedVersionAndForceOnStale(t *testing.T) {
 		t.Errorf("expected block numbered 9.1, got:\n%s", rRead.Get("output"))
 	}
 
-	// 2. Edit using cached version (no extra GET before PATCH!)
+	// 2. Edit resolves panel number on server, then uses cached version
 	beforeCount := len(*seen)
 	updated := "line one\nline two updated\nline three"
 	rEdit := runCLI(t, sv, []string{"doc", "edit", "42", "9.1"}, &updated)
 	if code, _ := pyjson.Int(rEdit.Get("code")); code != grammar.OK {
 		t.Fatalf("doc edit failed: %s", rEdit.Get("output"))
 	}
-	if len(*seen) != beforeCount+2 || (*seen)[beforeCount].Method != "PATCH" {
-		t.Fatalf("expected direct PATCH using cached version, got %+v", (*seen)[beforeCount:])
+	if len(*seen) != beforeCount+3 ||
+		(*seen)[beforeCount].Method != "GET" ||
+		(*seen)[beforeCount+1].Method != "PATCH" {
+		t.Fatalf("expected GET then PATCH using cached version, got %+v", (*seen)[beforeCount:])
 	}
-	if int((*seen)[beforeCount].Body["version"].(float64)) != 2 {
-		t.Errorf("expected cached version 2, got %v", (*seen)[beforeCount].Body["version"])
+	if int((*seen)[beforeCount+1].Body["version"].(float64)) != 2 {
+		t.Errorf("expected cached version 2, got %v", (*seen)[beforeCount+1].Body["version"])
 	}
 
 	// 3. Simulate concurrent edit on server (now v4)
@@ -279,6 +281,121 @@ func TestDocEditCachedVersionAndForceOnStale(t *testing.T) {
 	}
 	if !strings.Contains(s(rForce.Get("output")), "v5") {
 		t.Errorf("expected v5 after forced edit, got: %s", rForce.Get("output"))
+	}
+}
+
+func TestDocEditResolvesPanelOnCurrentServerDocAfterArchive(t *testing.T) {
+	t.Run("edits panel now numbered 2 instead of previously cached panel 2", func(t *testing.T) {
+		archivedFirst := false
+		content902 := "second"
+		content903 := "third"
+		v903 := 1
+
+		svc, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
+			switch {
+			case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/9":
+				if !archivedFirst {
+					return jsonResp(200, json.RawMessage(fmt.Sprintf(
+						`{"id":9,"title":"Spec","state":"draft","nature":"read","round":1,"block_count":3,"owner":{"handle":"agent@host"},"blocks":[{"id":901,"position":1,"version":1,"type":"text","content":"first","owner":{"handle":"agent@host"}},{"id":902,"position":2,"version":2,"type":"text","content":%s,"owner":{"handle":"agent@host"}},{"id":903,"position":3,"version":%d,"type":"text","content":%s,"owner":{"handle":"agent@host"}}]}`,
+						jsonOf(content902), v903, jsonOf(content903))))
+				}
+				return jsonResp(200, json.RawMessage(fmt.Sprintf(
+					`{"id":9,"title":"Spec","state":"draft","nature":"read","round":1,"block_count":2,"owner":{"handle":"agent@host"},"blocks":[{"id":902,"position":1,"version":2,"type":"text","content":%s,"owner":{"handle":"agent@host"}},{"id":903,"position":2,"version":%d,"type":"text","content":%s,"owner":{"handle":"agent@host"}}]}`,
+					jsonOf(content902), v903, jsonOf(content903))))
+			case rec.Method == "PATCH" && rec.Path == "/api/v3/threads/42/blocks/903":
+				sentVer := int(rec.Body["version"].(float64))
+				if sentVer != v903 {
+					return jsonResp(409, json.RawMessage(fmt.Sprintf(`{"error":"stale_version","why":"block changed","current_version":%d}`, v903)))
+				}
+				v903++
+				content903 = rec.Body["content"].(string)
+				return jsonResp(200, json.RawMessage(fmt.Sprintf(`{"id":903,"version":%d,"content":%s,"round":1}`, v903, jsonOf(content903))))
+			default:
+				t.Errorf("unexpected HTTP call: %s %s", rec.Method, rec.Path)
+				return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
+			}
+		})
+
+		if r := runCLI(t, svc, []string{"doc", "42", "9"}, nil); func() bool { c, _ := pyjson.Int(r.Get("code")); return c != grammar.OK }() {
+			t.Fatalf("doc read failed: %s", r.Get("output"))
+		}
+
+		// Someone else archives panel 1 (901), so 902 becomes #1 and 903 becomes #2.
+		archivedFirst = true
+		*seen = nil
+
+		updated := "updated third"
+		rEdit := runCLI(t, svc, []string{"doc", "edit", "42", "9.2"}, &updated)
+		if code, _ := pyjson.Int(rEdit.Get("code")); code != grammar.OK {
+			t.Fatalf("doc edit failed: %s", rEdit.Get("output"))
+		}
+		var patchedPaths []string
+		for _, rec := range *seen {
+			if rec.Method == "PATCH" {
+				patchedPaths = append(patchedPaths, rec.Path)
+			}
+		}
+		if len(patchedPaths) != 1 || patchedPaths[0] != "/api/v3/threads/42/blocks/903" {
+			t.Fatalf("expected PATCH on block 903 only, got %v", patchedPaths)
+		}
+		if content902 != "second" || content903 != "updated third" {
+			t.Fatalf("unexpected contents: 902=%q 903=%q", content902, content903)
+		}
+	})
+
+	t.Run("refuses with what_to_do when panel 1 archived and number 2 no longer exists", func(t *testing.T) {
+		archivedFirst := false
+		svc, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
+			if rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/9" {
+				if !archivedFirst {
+					return jsonResp(200, json.RawMessage(`{"id":9,"title":"Spec","state":"draft","nature":"read","round":1,"block_count":2,"owner":{"handle":"agent@host"},"blocks":[{"id":901,"position":1,"version":1,"type":"text","content":"first","owner":{"handle":"agent@host"}},{"id":902,"position":2,"version":2,"type":"text","content":"second","owner":{"handle":"agent@host"}}]}`))
+				}
+				return jsonResp(200, json.RawMessage(`{"id":9,"title":"Spec","state":"draft","nature":"read","round":1,"block_count":1,"owner":{"handle":"agent@host"},"blocks":[{"id":902,"position":1,"version":2,"type":"text","content":"second","owner":{"handle":"agent@host"}}]}`))
+			}
+			t.Errorf("unexpected HTTP call: %s %s", rec.Method, rec.Path)
+			return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
+		})
+
+		if r := runCLI(t, svc, []string{"doc", "42", "9"}, nil); func() bool { c, _ := pyjson.Int(r.Get("code")); return c != grammar.OK }() {
+			t.Fatalf("doc read failed: %s", r.Get("output"))
+		}
+
+		archivedFirst = true
+		*seen = nil
+
+		updated := "should not apply"
+		rEdit := runCLI(t, svc, []string{"doc", "edit", "42", "9.2"}, &updated)
+		if code, _ := pyjson.Int(rEdit.Get("code")); code != grammar.REFUSAL {
+			t.Fatalf("expected refusal when panel 2 no longer exists, got code=%d out=%s", code, rEdit.Get("output"))
+		}
+		if !strings.Contains(s(rEdit.Get("output")), "odea doc 42 9") {
+			t.Errorf("expected clear what_to_do in refusal, got:\n%s", rEdit.Get("output"))
+		}
+		for _, rec := range *seen {
+			if rec.Method == "PATCH" {
+				t.Fatalf("expected no PATCH call, got %+v", rec)
+			}
+		}
+	})
+}
+
+func TestBlockVersionCachePersistsOnlyVersionAndContent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "block_versions.json")
+	cache := NewBlockVersionCache(path)
+	cache.RememberBlock(101, "901", 3, "hello")
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read cache file: %v", err)
+	}
+	if strings.Contains(string(raw), "targets") {
+		t.Fatalf("cache file should not persist targets, got: %s", raw)
+	}
+
+	reloaded := NewBlockVersionCache(path)
+	entry, ok := reloaded.LookupBlock(101, "901")
+	if !ok || entry.Version != 3 || entry.Content != "hello" {
+		t.Fatalf("unexpected reloaded entry: ok=%v entry=%+v", ok, entry)
 	}
 }
 

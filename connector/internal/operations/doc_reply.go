@@ -43,7 +43,7 @@ func (g *Operations) docReply(a A, rest []string, text *string) (Output, error) 
 	if _, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+deckID, &d); err != nil {
 		return Output{}, err
 	}
-	g.cacheDeckBlocks(thread, deckID, &d)
+	g.cacheDeckBlocks(&d)
 	blocks := deckBlocks(&d)
 	var b *apiv3.BlockResponse
 	var pos string

@@ -142,7 +142,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 		pos := blockNumber(b, 0)
 		d.lastID = strconv.FormatInt(b.ID, 10)
 		if g.blockCache != nil {
-			g.blockCache.RememberBlock(g.sid, thread, docID, pos, d.lastID, int64(b.Version), content)
+			g.blockCache.RememberBlock(g.sid, d.lastID, int64(b.Version), content)
 		}
 		return docID + "." + pos
 	}
@@ -239,14 +239,6 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 		}
 	}
 	return d, nil
-}
-
-// rememberOnlyBlock lets `odea doc edit <thread> <n>` find the single panel just
-// written in a new deck, without reading it again.
-func (g *Operations) rememberOnlyBlock(thread, docID string, d depositedPanels) {
-	if g.blockCache != nil && d.lastID != "" {
-		g.blockCache.RememberSingleBlock(g.sid, thread, docID, d.lastID)
-	}
 }
 
 // seenWith appends to the line of a write what the human will see of the deck,

@@ -87,25 +87,15 @@ func blockNumber(b *apiv3.BlockResponse, index int) string {
 	return strconv.Itoa(index + 1)
 }
 
-func (g *Operations) cacheDeckBlocks(thread, deckID string, d *apiv3.DeckResponse) {
+func (g *Operations) cacheDeckBlocks(d *apiv3.DeckResponse) {
 	if g.blockCache == nil || d == nil {
 		return
 	}
 	blocks := deckBlocks(d)
-	var activeBlockID string
-	activeCount := 0
 	for i := range blocks {
 		b := &blocks[i]
 		bid := strconv.FormatInt(b.ID, 10)
-		pos := blockNumber(b, i)
-		g.blockCache.RememberBlock(g.sid, thread, deckID, pos, bid, int64(b.Version), derefStr(b.Content))
-		if !b.Archived && b.Type != apiv3.BlockTypeSection {
-			activeCount++
-			activeBlockID = bid
-		}
-	}
-	if activeCount == 1 && activeBlockID != "" {
-		g.blockCache.RememberSingleBlock(g.sid, thread, deckID, activeBlockID)
+		g.blockCache.RememberBlock(g.sid, bid, int64(b.Version), derefStr(b.Content))
 	}
 }
 
@@ -119,7 +109,7 @@ func (g *Operations) docRead(thread, rawTarget string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	g.cacheDeckBlocks(thread, deckID, &d.DeckResponse)
+	g.cacheDeckBlocks(&d.DeckResponse)
 	blocks := deckBlocks(&d.DeckResponse)
 
 	if blockRef != "" {
