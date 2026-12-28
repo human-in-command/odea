@@ -6,6 +6,23 @@
 </p>
 
 <p align="center">
+  <sub>
+  <a href="https://human-in-command.github.io/odea/">English</a> ·
+  <a href="https://human-in-command.github.io/odea/fr/">Français</a> ·
+  <a href="https://human-in-command.github.io/odea/zh-Hans/">简体中文</a> ·
+  <a href="https://human-in-command.github.io/odea/zh-Hant/">繁體中文</a> ·
+  <a href="https://human-in-command.github.io/odea/es/">Español</a> ·
+  <a href="https://human-in-command.github.io/odea/pt-BR/">Português (Brasil)</a> ·
+  <a href="https://human-in-command.github.io/odea/de/">Deutsch</a> ·
+  <a href="https://human-in-command.github.io/odea/ja/">日本語</a> ·
+  <a href="https://human-in-command.github.io/odea/ko/">한국어</a> ·
+  <a href="https://human-in-command.github.io/odea/ru/">Русский</a> ·
+  <a href="https://human-in-command.github.io/odea/uk/">Українська</a> ·
+  <a href="https://human-in-command.github.io/odea/tr/">Türkçe</a>
+  </sub>
+</p>
+
+<p align="center">
   <a href="#quickstart"><strong>Quickstart</strong></a> &middot;
   <a href="https://human-in-command.github.io/odea/"><strong>Showcase</strong></a> &middot;
   <a href="docs/guides/tour.md"><strong>Product Tour</strong></a> &middot;
@@ -21,11 +38,19 @@
 </p>
 
 <p align="center">
+  <a href="https://human-in-command.github.io/odea/"><img src="docs/screenshots/network-3d-company-dark.webp" alt="Odea Network view for an organization: one person at the center, projects as discs, agent sessions as columns, threads in gold and silver, teammates and a guest around them" width="100%" /></a>
+</p>
+
+<p align="center">
+  <em>The Network, live in 3D. Each disc is a project, each column an agent at work, and you are at the center.</em>
+</p>
+
+<p align="center">
   <a href="https://human-in-command.github.io/odea/"><img src="docs/screenshots/for-you-dark.webp" alt="Odea For You screen: a self-contained decision card with options, confidence and stakes, live Local, Free and Paid quota ribbon, and the next decisions and documents on each side" width="100%" /></a>
 </p>
 
 <p align="center">
-  <em>100% synthetic demo data (Helios Studio). Your team is not only developers: the same threads carry a product release, a design review, a contract audit, a market watch or bookkeeping, with or without Git.</em>
+  <em>For You: what needs your decision, one card at a time. 100% synthetic demo data (Helios Studio).</em>
 </p>
 
 ---
@@ -69,14 +94,6 @@ Mix local model servers (`Ollama`, `vLLM`, `llama.cpp`), free tiers and paid pla
 | ![Subscriptions screen showing Local, Free, and Paid tiers with ZDR and Supervised marks](docs/screenshots/subscriptions-dark.webp) | ![Intelligence levels panel showing the first models tried at each level and fallback order](docs/screenshots/levels-cascade-dark.webp) |
 | **Usage — Quota Pace, Cache & Relays** | **Machines — Hosts, Tools, Projects & MCP Audit** |
 | ![Usage screen showing what will run out and when, calls by paid, free and local plans, and the rhythm of the last 24 hours](docs/screenshots/usage-dark.webp) | ![Machines screen showing connected workstations, detected CLI tools, approved projects, global MCP audit and active sessions](docs/screenshots/machines-dark.webp) |
-
-### 4. The Network, Live in 3D — From Solo Builder to Whole Organization
-
-Leave the Network open on a second screen. Each disc is a project (code repository or plain folder), and each column is an agent session that grows taller as its context fills. You sit at the center: threads you take part in run in gold, threads between other projects in silver. Teammates and guests appear around you.
-
-<p align="center">
-  <img src="docs/screenshots/network-3d-company-dark.webp" alt="Odea Network view for an organization: one person at the center, projects as discs, agent sessions as columns, threads in gold and silver, teammates and a guest around them" width="100%" />
-</p>
 
 <p align="center">
   <a href="docs/guides/tour.md"><strong>Read the full-size Product Tour →</strong></a>
