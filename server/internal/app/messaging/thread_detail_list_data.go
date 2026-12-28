@@ -2,6 +2,7 @@ package messaging
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"odea/server/internal/domain"
@@ -104,20 +105,35 @@ func (s *Service) LoadThreadListBundle(ctx context.Context, in messagingports.Th
 		return s.stores.ThreadListBundle.LoadThreadListBundle(ctx, in)
 	}
 	var out messagingports.ThreadListBundle
+	var err error
 	if in.ViewerUserID > 0 && s.stores.ThreadListViewer != nil {
-		out.HumanAgentID, _ = s.GetHumanAgentIDForUser(ctx, in.ViewerUserID)
-		out.Pins, _ = s.ListThreadPinsForUser(ctx, in.ViewerUserID, in.ThreadIDs)
+		if out.HumanAgentID, err = s.GetHumanAgentIDForUser(ctx, in.ViewerUserID); err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return messagingports.ThreadListBundle{}, err
+		}
+		if out.Pins, err = s.ListThreadPinsForUser(ctx, in.ViewerUserID, in.ThreadIDs); err != nil {
+			return messagingports.ThreadListBundle{}, err
+		}
 	}
 	if s.stores.ThreadListStats != nil {
-		out.MessageCounts, _ = s.ListThreadMessageCounts(ctx, in.ThreadIDs)
-		out.OpenRequestCounts, _ = s.ListThreadOpenRequestCounts(ctx, in.ThreadIDs)
-		if len(in.GoalThreadIDs) > 0 && len(in.GoalThreadIDs) == len(in.GoalSinceAts) {
-			out.GoalMessageCounts, _ = s.ListThreadGoalMessageCounts(ctx, in.GoalThreadIDs, in.GoalSinceAts)
+		if out.MessageCounts, err = s.ListThreadMessageCounts(ctx, in.ThreadIDs); err != nil {
+			return messagingports.ThreadListBundle{}, err
 		}
-		out.NextWakeups, _ = s.ListThreadNextWakeupsRaw(ctx, in.ThreadIDs)
+		if out.OpenRequestCounts, err = s.ListThreadOpenRequestCounts(ctx, in.ThreadIDs); err != nil {
+			return messagingports.ThreadListBundle{}, err
+		}
+		if len(in.GoalThreadIDs) > 0 && len(in.GoalThreadIDs) == len(in.GoalSinceAts) {
+			if out.GoalMessageCounts, err = s.ListThreadGoalMessageCounts(ctx, in.GoalThreadIDs, in.GoalSinceAts); err != nil {
+				return messagingports.ThreadListBundle{}, err
+			}
+		}
+		if out.NextWakeups, err = s.ListThreadNextWakeupsRaw(ctx, in.ThreadIDs); err != nil {
+			return messagingports.ThreadListBundle{}, err
+		}
 	}
 	if s.stores.ThreadListViewer != nil {
-		out.LastMessages, _ = s.ListThreadLastMessagesRaw(ctx, in.ThreadIDs, in.ViewerUserID)
+		if out.LastMessages, err = s.ListThreadLastMessagesRaw(ctx, in.ThreadIDs, in.ViewerUserID); err != nil {
+			return messagingports.ThreadListBundle{}, err
+		}
 	}
 	return out, nil
 }

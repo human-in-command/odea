@@ -276,11 +276,14 @@ func (s *Service) UpsertConnectorQuotas(ctx context.Context, actor domain.Actor,
 		)
 	}
 	now := s.clock.Now().UTC()
-	existingQuotas, _ := s.stores.Quotas.ListQuotasByOwner(ctx, actor.UserID)
+	existingQuotas, err := s.stores.Quotas.ListQuotasByOwner(ctx, actor.UserID)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]domain.QuotaWindow, 0, len(items))
 	lifted := false
 
-	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		for _, item := range items {
 			prov := strings.ToLower(strings.TrimSpace(item.Provider))
 			win := domain.ConnectorQuotaWindow(item.WindowName)

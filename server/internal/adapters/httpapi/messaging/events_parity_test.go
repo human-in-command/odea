@@ -46,7 +46,7 @@ func TestBuildMessagesPageJSONSystemEventParity(t *testing.T) {
 		Total: 3,
 	}
 
-	raw, err := json.Marshal(h.buildMessagesPageJSON(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 10, page))
+	raw, err := json.Marshal(mustPage(t)(h.buildMessagesPageJSON(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 10, page)))
 	if err != nil {
 		t.Fatal(err)
 	}

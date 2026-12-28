@@ -80,7 +80,7 @@ func (h *Handler) handleUISession(w http.ResponseWriter, r *http.Request) {
 		hasPasskeys = h.deps.PasskeysAvailable(r)
 	}
 	if hasPasskeys && h.deps.UI != nil {
-		if ok, err := h.deps.UI.HasPasskeyFactors(r.Context()); err == nil {
+		if ok, err := h.deps.UI.HasPasskeyFactors(r.Context()); err == nil { // best effort: the passkey button stays offered
 			hasPasskeys = ok
 		}
 	}

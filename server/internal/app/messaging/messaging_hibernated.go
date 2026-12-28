@@ -2,13 +2,13 @@ package messaging
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"odea/server/internal/domain"
 )
 
-// wakeHibernatedForOpenThread wakes any warm-hibernated handoffs attached to
-// an open, non-archived thread after a thread creation or an invitation.
+// wakeHibernatedForOpenThread wakes hibernated handoffs after a creation or invite.
 func (s *Service) wakeHibernatedForOpenThread(
 	ctx context.Context,
 	thread domain.Thread,
@@ -40,7 +40,11 @@ func (s *Service) wakeHibernatedForMessage(
 	}
 	var replyParent *int64
 	if msg.ReplyTo != nil && !msg.ReplyToDefaulted && !humanAuthor {
-		if parent, err := s.stores.MessageReads.GetMessage(ctx, *msg.ReplyTo); err == nil && parent.AuthorSession != nil {
+		parent, err := s.stores.MessageReads.GetMessage(ctx, *msg.ReplyTo)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			s.logWakeFailure("message", thread.ID, msg.ID, err)
+		}
+		if err == nil {
 			replyParent = parent.AuthorSession
 		}
 	}

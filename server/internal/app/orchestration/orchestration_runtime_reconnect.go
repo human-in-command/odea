@@ -35,7 +35,7 @@ func (s *Service) setReconnectCode(ctx context.Context, streamID, code string) {
 
 func (s *Service) takeReconnectCode(ctx context.Context, streamID string) (string, bool) {
 	if s.ephemeral != nil {
-		if raw, ok, err := s.ephemeral.GetAndDeleteKV(ctx, reconnectCodeKey(streamID)); err == nil && ok {
+		if raw, ok, err := s.ephemeral.GetAndDeleteKV(ctx, reconnectCodeKey(streamID)); err == nil && ok { // best effort: the in-process record answers
 			return string(raw), true
 		}
 	}
@@ -53,7 +53,7 @@ func (s *Service) takeReconnectCode(ctx context.Context, streamID string) (strin
 
 func (s *Service) clearReconnectCode(ctx context.Context, streamID string) {
 	if s.ephemeral != nil {
-		_, _, _ = s.ephemeral.GetAndDeleteKV(ctx, reconnectCodeKey(streamID))
+		_, _, _ = s.ephemeral.GetAndDeleteKV(ctx, reconnectCodeKey(streamID)) // best effort: the code expires on its own
 	}
 	s.reconnectCodeMu.Lock()
 	defer s.reconnectCodeMu.Unlock()

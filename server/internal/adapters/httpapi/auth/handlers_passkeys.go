@@ -263,7 +263,11 @@ func (h *handler) handlePasskeyRegisterOptions(w http.ResponseWriter, r *http.Re
 			httpx.WriteError(w, r, h.deps.Logger, err)
 			return
 		}
-		prof := h.deps.Auth.LoadPasskeyRegistrationProfile(r.Context(), actor.UserID, actor.UserLogin)
+		prof, err := h.deps.Auth.LoadPasskeyRegistrationProfile(r.Context(), actor.UserID, actor.UserLogin)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
 		userName = prof.UserName
 		displayName = prof.DisplayName
 		for _, cid := range prof.ExcludeCredentialIDs {

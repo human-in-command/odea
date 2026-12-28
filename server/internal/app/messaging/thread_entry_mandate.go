@@ -200,7 +200,7 @@ func (s *Service) notifyJoinRequestCreator(
 
 	var toSess *int64
 	if meta.CreatedSessionID != nil && *meta.CreatedSessionID > 0 {
-		if open, err := s.stores.ThreadEntryRequests.IsSessionOpen(ctx, *meta.CreatedSessionID); err == nil && open {
+		if open, err := s.stores.ThreadEntryRequests.IsSessionOpen(ctx, *meta.CreatedSessionID); err == nil && open { // best effort: the signal then reaches the agent, not one session
 			toSess = meta.CreatedSessionID
 		}
 	}

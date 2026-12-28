@@ -19,8 +19,7 @@ type SessionCapabilitiesSnapshot struct {
 	Launched          []sessionports.SessionLaunchedActionRow
 }
 
-// GetSessionCapabilitiesSnapshot loads the durable capabilities snapshot for
-// sessionID while enforcing strict cross-user sealing (even for platform admins).
+// GetSessionCapabilitiesSnapshot is sealed across users, platform admins included.
 func (s *Service) GetSessionCapabilitiesSnapshot(
 	ctx context.Context,
 	actor domain.Actor,
@@ -65,14 +64,15 @@ func (s *Service) GetSessionCapabilitiesSnapshot(
 
 	var quotas []sessionports.SessionQuotaRow
 	if hasAcc && acc.ID > 0 {
-		if q, qErr := s.stores.Capabilities.ListToolAccountQuotas(ctx, acc.ID); qErr == nil {
-			quotas = q
+		quotas, err = s.stores.Capabilities.ListToolAccountQuotas(ctx, acc.ID)
+		if err != nil {
+			return SessionCapabilitiesSnapshot{}, err
 		}
 	}
 
-	var launched []sessionports.SessionLaunchedActionRow
-	if l, lErr := s.stores.Capabilities.ListSessionLaunchedActions(ctx, row.SessionID); lErr == nil {
-		launched = l
+	launched, err := s.stores.Capabilities.ListSessionLaunchedActions(ctx, row.SessionID)
+	if err != nil {
+		return SessionCapabilitiesSnapshot{}, err
 	}
 
 	return SessionCapabilitiesSnapshot{

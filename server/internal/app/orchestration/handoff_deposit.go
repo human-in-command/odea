@@ -23,11 +23,14 @@ func (s *Service) completeHandoffInAttachTx(
 	paramHandoffID int64,
 	now time.Time,
 ) (bool, int64, []domain.HandoffTransferredThread, error) {
-	handoff, hasHandoff := s.resolveAttachHandoff(txCtx, act, paramHandoffID)
-	if !hasHandoff {
-		return false, 0, nil, nil
+	handoff, hasHandoff, err := s.resolveAttachHandoff(txCtx, act, paramHandoffID)
+	if err != nil || !hasHandoff {
+		return false, 0, nil, err
 	}
-	oldSess, hasOldSess, predLabel := s.attachPredecessor(txCtx, handoff)
+	oldSess, hasOldSess, predLabel, err := s.attachPredecessor(txCtx, handoff)
+	if err != nil {
+		return false, 0, nil, err
+	}
 	switch handoff.State {
 	case domain.HandoffStateLaunch, domain.HandoffStateNote:
 		handled, err := s.checkHandoffAttachmentGuard(txCtx, handoff, oldSess, hasOldSess, sess, predLabel, act.Parameters, now)
@@ -50,32 +53,6 @@ func (s *Service) completeHandoffInAttachTx(
 		}
 	}
 	return false, 0, nil, nil
-}
-
-func (s *Service) resolveAttachHandoff(txCtx context.Context, act domain.Action, paramHandoffID int64) (domain.Handoff, bool) {
-	if paramHandoffID > 0 {
-		if h, hErr := s.stores.HandoffCore.GetHandoffByID(txCtx, paramHandoffID); hErr == nil {
-			return h, true
-		}
-	}
-	if h, hErr := s.stores.HandoffCore.GetHandoffByActionID(txCtx, act.ID); hErr == nil {
-		return h, true
-	}
-	return domain.Handoff{}, false
-}
-
-func (s *Service) attachPredecessor(txCtx context.Context, handoff domain.Handoff) (domain.SessionDetail, bool, string) {
-	predLabel := fmt.Sprintf("session #%d", handoff.SessionID)
-	var oldSess domain.SessionDetail
-	hasOldSess := false
-	if s.sessions != nil {
-		if os, oldErr := s.sessions.GetSessionByID(txCtx, handoff.SessionID); oldErr == nil {
-			oldSess = os
-			hasOldSess = true
-			predLabel = fmt.Sprintf("%s#%s", os.Handle(), os.Code)
-		}
-	}
-	return oldSess, hasOldSess, predLabel
 }
 
 // checkHandoffAttachmentGuard guards against cross-agent / mismatched machine
@@ -176,8 +153,14 @@ func (s *Service) afterHandoffAttached(ctx context.Context, handoffID int64, suc
 		_ = s.stores.Handoffs.SetHandoffPendingEnd(ctx, handoff.ID, now)
 		return
 	}
-	succLabel := sessionDisplayLabel(succSess)
-	s.finishOldSession(ctx, handoff, oldSess, succLabel, gentle, now)
+	end, err := s.readOldSessionEnd(ctx, oldSess)
+	if err != nil {
+		s.deferredLogger().Warn("handoff: predecessor end postponed, read failed",
+			slog.Int64("handoff_id", handoff.ID), slog.String("error", err.Error()))
+		_ = s.stores.Handoffs.SetHandoffPendingEnd(ctx, handoff.ID, now)
+		return
+	}
+	s.finishOldSession(ctx, handoff, oldSess, end, sessionDisplayLabel(succSess), gentle, now)
 }
 
 // DepositHandoffNote deposits a handoff note for an active handoff (or an

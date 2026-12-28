@@ -59,7 +59,7 @@ func identityWithSession(viewerUserID int64, ident httpx.AgentIdentityRow, sessi
 
 // buildThreadDetailJSON renders a thread for the viewer: its participants, guests,
 // wakeups, decisions, invitations, goal, mandate and context.
-func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor, th domain.ThreadDetail) threadDetailResponse {
+func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor, th domain.ThreadDetail) (threadDetailResponse, error) {
 	now := h.deps.Clock.Now().UTC()
 	agentIDs, sessionIDs := threadDetailIDs(th)
 	agentsMap, sessMap := h.reads().LookupAgentIdentities(ctx, actor.UserID, agentIDs, sessionIDs)
@@ -83,7 +83,10 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 		createdByObj = identityWithSession(actor.UserID, ident, th.CreatedSession, sessMap)
 	}
 
-	humanAgentID, humanName := h.loadDetailHuman(ctx, actor.UserID)
+	humanAgentID, humanName, err := h.loadDetailHuman(ctx, actor.UserID)
+	if err != nil {
+		return threadDetailResponse{}, err
+	}
 	guests := h.loadThreadGuests(ctx, th.ID, now)
 	activeWakeups, endedWakeups := h.loadThreadWakeups(ctx, actor, th.ID, agentsMap)
 
@@ -165,7 +168,7 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 		Wakeups:            activeWakeups,
 	}
 	setThreadDetailContext(&detail, h.reads().LoadThreadContexts(ctx, actor.UserID, []int64{th.ID})[th.ID])
-	return detail
+	return detail, nil
 }
 
 // setThreadDetailContext fills the context fields of a thread: the same five
@@ -237,7 +240,7 @@ func (h *Handler) threadGoalState(ctx context.Context, th domain.ThreadDetail, n
 	}
 	g.date = httpx.PtrOf(domain.GoalShortDate(g.reviewedAt))
 	if h.deps.Messaging != nil {
-		if n, err := h.deps.Messaging.CountGoalMessagesSince(ctx, th.ID, *g.reviewedAt); err == nil {
+		if n, err := h.deps.Messaging.CountGoalMessagesSince(ctx, th.ID, *g.reviewedAt); err == nil { // best effort: the goal is then not flagged stale
 			g.messagesSince = n
 		}
 	}

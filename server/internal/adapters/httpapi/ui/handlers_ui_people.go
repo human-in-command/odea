@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -26,7 +27,12 @@ func (h *Handler) handleUIPeople(w http.ResponseWriter, r *http.Request) {
 	var mePayload *peopleMe
 	var payloadUnread []apiv3.UnreadPart
 	if h.deps.UI != nil {
-		if profile, err := h.deps.UI.GetMe(r.Context(), actor); err == nil {
+		profile, err := h.deps.UI.GetMe(r.Context(), actor)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			httpx.WriteError(w, r, h.deps.Logger, fmt.Errorf("load people profile: %w", err))
+			return
+		}
+		if err == nil {
 			mePayload = &peopleMe{
 				Login:       profile.User.Login,
 				DisplayName: profile.User.DisplayName,

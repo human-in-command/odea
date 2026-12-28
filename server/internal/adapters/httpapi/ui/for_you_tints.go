@@ -50,7 +50,10 @@ func (h *Handler) cardTints(ctx context.Context, userID int64, authors []tintedA
 	for _, t := range takeovers {
 		repos = append(repos, t.PreviousRepo)
 	}
-	slots, colors := h.loadRepoColorSlots(ctx, userID)
+	slots, colors, err := h.loadRepoColorSlots(ctx, userID)
+	if err != nil {
+		h.warnTints(ctx, "for you repo colors unread", err)
+	}
 	domain.FillProjectColors(slots, colors, repos...)
 	return &apiv3.ThreadTints{
 		Colors: colors, Slots: slots,

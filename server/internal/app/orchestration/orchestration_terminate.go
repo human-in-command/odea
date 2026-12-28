@@ -27,8 +27,14 @@ func (s *Service) terminateSessionWithReason(ctx context.Context, actor domain.A
 	}
 	now := s.clock.Now().UTC()
 	tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
-	termCtx := s.terminationContextFor(ctx, actor, sess)
-	actorLineage, launchRequesterIDs := s.terminationLineageRequesters(ctx, actor, sess, termCtx.spawnAct)
+	termCtx, err := s.terminationContextFor(ctx, actor, sess)
+	if err != nil {
+		return domain.Action{}, err
+	}
+	actorLineage, launchRequesterIDs, err := s.terminationLineageRequesters(ctx, actor, sess, termCtx.spawnAct)
+	if err != nil {
+		return domain.Action{}, err
+	}
 	if err := checkTerminationLauncher(actor, sess, actorLineage, launchRequesterIDs); err != nil {
 		return domain.Action{}, err
 	}
@@ -60,7 +66,11 @@ func (s *Service) terminateSessionWithReason(ctx context.Context, actor domain.A
 		}
 		return created, nil
 	}
-	if s.isDeadSessionForTermination(ctx, sess, now) {
+	dead, err := s.isDeadSessionForTermination(ctx, sess, now)
+	if err != nil {
+		return domain.Action{}, err
+	}
+	if dead {
 		return s.closeDeadSessionTermination(ctx, actor, sess, reason, endReason, now, termCtx)
 	}
 	created, err := s.queueTerminateAction(ctx, actor, sess, tool, reason, endReason, now, termCtx)
@@ -132,9 +142,13 @@ type terminationContext struct {
 	handle         string
 }
 
-func (s *Service) terminationContextFor(ctx context.Context, actor domain.Actor, sess domain.SessionDetail) terminationContext {
+func (s *Service) terminationContextFor(ctx context.Context, actor domain.Actor, sess domain.SessionDetail) (terminationContext, error) {
 	var termCtx terminationContext
-	if spawnAct, spawnErr := s.stores.SpawnActions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey); spawnErr == nil {
+	spawnAct, spawnErr := s.stores.SpawnActions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey)
+	if spawnErr != nil && !errors.Is(spawnErr, domain.ErrNotFound) {
+		return termCtx, spawnErr
+	}
+	if spawnErr == nil {
 		pid := spawnAct.ID
 		termCtx.parentActionID = &pid
 		termCtx.originThreadID = spawnAct.OriginThreadID
@@ -153,32 +167,38 @@ func (s *Service) terminationContextFor(ctx context.Context, actor domain.Actor,
 	if termCtx.handle == "" {
 		termCtx.handle = sess.MachineName
 	}
-	return termCtx
+	return termCtx, nil
 }
 
 // terminationLineageRequesters enforces the data behind termination
 // authorization (kinds_end / not_launcher): operators and the session's
 // machine are allowed; agent sessions may only terminate themselves (or
 // their lineage) or sessions whose handoff lineage was spawned by their lineage.
-func (s *Service) terminationLineageRequesters(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, spawnActPtr *domain.Action) ([]int64, []int64) {
+func (s *Service) terminationLineageRequesters(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, spawnActPtr *domain.Action) ([]int64, []int64, error) {
 	var actorLineage []int64
 	var launchRequesterSessionIDs []int64
 	if spawnActPtr != nil && spawnActPtr.RequesterSessionID != nil && *spawnActPtr.RequesterSessionID > 0 {
 		launchRequesterSessionIDs = append(launchRequesterSessionIDs, *spawnActPtr.RequesterSessionID)
 	}
 	if actor.Kind != domain.ActorSession || actor.SessionID <= 0 {
-		return actorLineage, launchRequesterSessionIDs
+		return actorLineage, launchRequesterSessionIDs, nil
 	}
-	if lin, linErr := s.stores.Authz.GetSessionLineage(ctx, actor.SessionID); linErr == nil {
-		actorLineage = lin
+	actorLineage, err := s.stores.Authz.GetSessionLineage(ctx, actor.SessionID)
+	if err != nil {
+		return nil, nil, err
 	}
-	if targetLineage, tLinErr := s.stores.Authz.GetSessionLineage(ctx, sess.ID); tLinErr == nil {
-		launchRequesterSessionIDs = append(launchRequesterSessionIDs, s.lineageLaunchRequesterIDs(ctx, targetLineage, sess.ID)...)
+	targetLineage, err := s.stores.Authz.GetSessionLineage(ctx, sess.ID)
+	if err != nil {
+		return nil, nil, err
 	}
-	return actorLineage, launchRequesterSessionIDs
+	ancestors, err := s.lineageLaunchRequesterIDs(ctx, targetLineage, sess.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return actorLineage, append(launchRequesterSessionIDs, ancestors...), nil
 }
 
-func (s *Service) lineageLaunchRequesterIDs(ctx context.Context, targetLineage []int64, targetSessionID int64) []int64 {
+func (s *Service) lineageLaunchRequesterIDs(ctx context.Context, targetLineage []int64, targetSessionID int64) ([]int64, error) {
 	var ids []int64
 	for _, linSID := range targetLineage {
 		if linSID <= 0 || linSID == targetSessionID {
@@ -187,18 +207,24 @@ func (s *Service) lineageLaunchRequesterIDs(ctx context.Context, targetLineage [
 		var linMachID int64
 		var linKey string
 		if s.sessions != nil {
-			if ancSess, ancErr := s.sessions.GetSessionByID(ctx, linSID); ancErr == nil {
+			ancSess, ancErr := s.sessions.GetSessionByID(ctx, linSID)
+			if ancErr != nil && !errors.Is(ancErr, domain.ErrNotFound) {
+				return nil, ancErr
+			}
+			if ancErr == nil {
 				linMachID = ancSess.MachineID
 				linKey = ancSess.SessionKey
 			}
 		}
-		if ancSpawn, ancErr := s.stores.SpawnActions.FindSpawnActionForSession(ctx, linSID, linMachID, linKey); ancErr == nil {
-			if ancSpawn.RequesterSessionID != nil && *ancSpawn.RequesterSessionID > 0 {
-				ids = append(ids, *ancSpawn.RequesterSessionID)
-			}
+		ancSpawn, ancErr := s.stores.SpawnActions.FindSpawnActionForSession(ctx, linSID, linMachID, linKey)
+		if ancErr != nil && !errors.Is(ancErr, domain.ErrNotFound) {
+			return nil, ancErr
+		}
+		if ancErr == nil && ancSpawn.RequesterSessionID != nil && *ancSpawn.RequesterSessionID > 0 {
+			ids = append(ids, *ancSpawn.RequesterSessionID)
 		}
 	}
-	return ids
+	return ids, nil
 }
 
 func checkTerminationLauncher(actor domain.Actor, sess domain.SessionDetail, actorLineage, launchRequesterSessionIDs []int64) error {
@@ -212,16 +238,20 @@ func checkTerminationLauncher(actor domain.Actor, sess domain.SessionDetail, act
 	return nil
 }
 
-func (s *Service) isDeadSessionForTermination(ctx context.Context, sess domain.SessionDetail, now time.Time) bool {
+func (s *Service) isDeadSessionForTermination(ctx context.Context, sess domain.SessionDetail, now time.Time) (bool, error) {
 	termState := domain.SessionTerminationState{
 		LastSeenAt: sess.LastSeenAt,
 		EndedAt:    sess.EndedAt,
 	}
-	if dbState, stErr := s.stores.Authz.GetSessionTerminationState(ctx, sess.ID); stErr == nil {
+	dbState, stErr := s.stores.Authz.GetSessionTerminationState(ctx, sess.ID)
+	if stErr != nil && !errors.Is(stErr, domain.ErrNotFound) {
+		return false, stErr
+	}
+	if stErr == nil {
 		termState = dbState
 	}
 	presenceLastSeen, pulseState := s.terminationPresence(ctx, sess.ID)
-	return domain.IsSessionProcessDead(termState, presenceLastSeen, pulseState, now, domain.DeadSessionInactiveAfter)
+	return domain.IsSessionProcessDead(termState, presenceLastSeen, pulseState, now, domain.DeadSessionInactiveAfter), nil
 }
 
 func (s *Service) terminationPresence(ctx context.Context, sessionID int64) (*time.Time, string) {
@@ -433,7 +463,11 @@ func (s *Service) EndSleepingSession(ctx context.Context, sessionID int64, reaso
 		return false, err
 	}
 	var parentActionID, originThreadID *int64
-	if spawnAct, spawnErr := s.stores.SpawnActions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey); spawnErr == nil {
+	spawnAct, spawnErr := s.stores.SpawnActions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey)
+	if spawnErr != nil && !errors.Is(spawnErr, domain.ErrNotFound) {
+		return false, spawnErr
+	}
+	if spawnErr == nil {
 		parentActionID = &spawnAct.ID
 		originThreadID = spawnAct.OriginThreadID
 	}

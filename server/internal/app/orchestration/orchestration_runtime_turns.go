@@ -210,7 +210,7 @@ func (s *Service) publishReceiptUpdated(ctx context.Context, actor domain.Actor,
 	}
 	var targets []orchestrationports.ReceiptTarget
 	if s.stores.TurnWaits != nil {
-		targets, _ = s.stores.TurnWaits.ListAckedReceiptTargets(ctx, takenSIDs, now)
+		targets, _ = s.stores.TurnWaits.ListAckedReceiptTargets(ctx, takenSIDs, now) // best effort: the fallback event below refreshes the screens
 	}
 	if len(targets) == 0 {
 		// Fallback when no thread receipt moved (e.g. breadcrumb-only ACK).

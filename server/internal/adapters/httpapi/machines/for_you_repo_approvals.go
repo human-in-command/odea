@@ -204,7 +204,11 @@ func (h *Handler) LoadForYouUnapprovedRepositories(ctx context.Context, ownerUse
 		return out, nil
 	}
 
-	res := h.deps.Machines.ListUnapprovedRepositories(ctx, ownerUserID, h.refusedRepos.listAll())
+	res, err := h.deps.Machines.ListUnapprovedRepositories(ctx, ownerUserID, h.refusedRepos.listAll())
+	unread := machinesapp.NewUnreadParts(h.deps.Logger)
+	if !unread.Read(ctx, apiv3.UnreadPartMachineChoices, err) {
+		return out, unread.List()
+	}
 	for _, k := range res.StaleRefusedKeys {
 		h.refusedRepos.remove(k.MachineID, k.Key)
 	}
@@ -212,7 +216,6 @@ func (h *Handler) LoadForYouUnapprovedRepositories(ctx context.Context, ownerUse
 		return out, nil
 	}
 
-	unread := machinesapp.NewUnreadParts(h.deps.Logger)
 	projIdx, idxErr := h.deps.LoadProjectIndex(ctx, ownerUserID)
 	if !unread.Read(ctx, apiv3.UnreadPartProjectIndex, idxErr) {
 		projIdx = nil

@@ -147,7 +147,12 @@ func (h *Handler) handleUISilentSessions(w http.ResponseWriter, r *http.Request)
 	}
 	presMap := make(map[int64]ports.SessionPresence)
 	if h.deps.Ephemeral != nil && len(sessIDs) > 0 {
-		if loaded, pErr := h.deps.Ephemeral.GetPresences(r.Context(), sessIDs); pErr == nil && loaded != nil {
+		loaded, pErr := h.deps.Ephemeral.GetPresences(r.Context(), sessIDs)
+		if pErr != nil {
+			httpx.WriteError(w, r, h.deps.Logger, pErr)
+			return
+		}
+		if loaded != nil {
 			presMap = loaded
 		}
 	}

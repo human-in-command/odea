@@ -134,7 +134,7 @@ func (s *Service) DeclareSession(ctx context.Context, actor domain.Actor, in Dec
 	s.recordDeclaredSessionPresence(ctx, res, now)
 	if s.spawnAttacher != nil && (in.ActionID != nil || idn.sessionKey != "") {
 		_ = s.spawnAttacher.AttachDeclaredSession(ctx, actor.MachineID, res.Session, in.ActionID)
-		if refreshed, getErr := s.stores.Queries.GetSessionByID(ctx, res.Session.ID); getErr == nil {
+		if refreshed, getErr := s.stores.Queries.GetSessionByID(ctx, res.Session.ID); getErr == nil { // best effort: the declaration is saved and answered as written
 			res.Session = refreshed
 		}
 	}

@@ -235,26 +235,37 @@ func (s *Service) GetTechnicalDBTelemetry(ctx context.Context) (bool, int64) {
 	return s.stores.AdminTelemetry.GetTechnicalDBTelemetry(ctx)
 }
 
-// GetAdminConsoleOverview gathers best-effort platform overview data for the
-// admin console, returning non-nil empty slices if any query fails.
-func (s *Service) GetAdminConsoleOverview(ctx context.Context, now, pulseCutoff time.Time) AdminConsoleOverview {
+// GetAdminConsoleOverview gathers the admin overview, with non-nil empty slices.
+func (s *Service) GetAdminConsoleOverview(ctx context.Context, now, pulseCutoff time.Time) (AdminConsoleOverview, error) {
 	out := AdminConsoleOverview{
 		Users:         make([]authports.AdminConsoleUserRow, 0),
 		Organizations: make([]authports.AdminConsoleOrgRow, 0),
 		Machines:      make([]authports.AdminConsoleMachineRow, 0),
 	}
 	if s.stores.Console == nil {
-		return out
+		return out, nil
 	}
 	out.System = s.stores.Console.GetAdminConsoleSystemStats(ctx, now)
-	if users, err := s.stores.Console.ListAdminConsoleUsers(ctx); err == nil && users != nil {
+	users, err := s.stores.Console.ListAdminConsoleUsers(ctx)
+	if err != nil {
+		return AdminConsoleOverview{}, fmt.Errorf("list admin console users: %w", err)
+	}
+	if users != nil {
 		out.Users = users
 	}
-	if orgs, err := s.stores.Console.ListAdminConsoleOrganizations(ctx); err == nil && orgs != nil {
+	orgs, err := s.stores.Console.ListAdminConsoleOrganizations(ctx)
+	if err != nil {
+		return AdminConsoleOverview{}, fmt.Errorf("list admin console organizations: %w", err)
+	}
+	if orgs != nil {
 		out.Organizations = orgs
 	}
-	if machines, err := s.stores.Console.ListAdminConsoleMachines(ctx, pulseCutoff); err == nil && machines != nil {
+	machines, err := s.stores.Console.ListAdminConsoleMachines(ctx, pulseCutoff)
+	if err != nil {
+		return AdminConsoleOverview{}, fmt.Errorf("list admin console machines: %w", err)
+	}
+	if machines != nil {
 		out.Machines = machines
 	}
-	return out
+	return out, nil
 }

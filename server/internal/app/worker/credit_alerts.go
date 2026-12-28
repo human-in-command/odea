@@ -27,8 +27,7 @@ type creditResetWakeKey struct {
 	ResetKey  string
 }
 
-// postCreditAlert tells the threads where a message awaits the session that its
-// subscription is exhausted or suspended, once each time in each thread.
+// postCreditAlert tells each awaiting thread, once, that the subscription is out.
 func (s *Service) postCreditAlert(
 	ctx context.Context,
 	c creditBlockedSession,
@@ -47,9 +46,8 @@ func (s *Service) postCreditAlert(
 	)
 	for _, tid := range threadIDs {
 		if suspendedAt == nil {
-			// Best-effort on purpose: unread, the claim below still deduplicates.
 			if s.stores.CreditArbitration != nil {
-				if already, err := s.stores.CreditArbitration.CreditPauseNoticeAlreadyPosted(ctx, tid, provider, resetKey); err == nil && already {
+				if already, err := s.stores.CreditArbitration.CreditPauseNoticeAlreadyPosted(ctx, tid, provider, resetKey); err == nil && already { // best effort: unread, the claim below still deduplicates
 					continue
 				}
 			}
@@ -153,7 +151,7 @@ func creditAlertEphemeralKey(sessionID, threadID int64, provider, resetKey strin
 func (s *Service) hasCreditAlertSlot(ctx context.Context, sessionID, threadID int64, provider, resetKey string, now time.Time) bool {
 	if s.ephemeral != nil {
 		ekey := creditAlertEphemeralKey(sessionID, threadID, provider, resetKey)
-		if _, found, err := s.ephemeral.GetKV(ctx, ekey); err == nil && found {
+		if _, found, err := s.ephemeral.GetKV(ctx, ekey); err == nil && found { // best effort: the in-memory record answers
 			return true
 		}
 	}
@@ -195,8 +193,7 @@ func (s *Service) recordCreditAlertSlot(ctx context.Context, sessionID, threadID
 	s.creditAlertsSent[key] = now
 }
 
-// The cache reads of the claims are best-effort: when the store fails, the
-// in-memory map below deduplicates. Nothing is launched or switched on them.
+// When the cache fails, the in-memory map deduplicates; nothing is launched on it.
 func (s *Service) claimCreditAlertSlot(ctx context.Context, sessionID, threadID int64, provider, resetKey string, now time.Time) bool {
 	if s.hasCreditAlertSlot(ctx, sessionID, threadID, provider, resetKey, now) {
 		return false
@@ -209,7 +206,7 @@ func (s *Service) claimCreditResetWakeSlot(ctx context.Context, ownerID, machine
 	ttl := 2 * domain.CreditMeasureMaxAge
 	if s.ephemeral != nil {
 		ekey := fmt.Sprintf("credit_reset_wake:%d:%d:%s:%s", ownerID, machineID, provider, resetKey)
-		if _, found, err := s.ephemeral.GetKV(ctx, ekey); err == nil {
+		if _, found, err := s.ephemeral.GetKV(ctx, ekey); err == nil { // best effort: the in-memory record answers
 			if found {
 				return false
 			}

@@ -30,8 +30,7 @@ type uiSessionBuildContext struct {
 }
 
 // supportsHotEffort reports whether a live session can change its reasoning
-// effort, from what the connector declared for its tool on its machine, or for
-// the session itself, which wins.
+// effort, as its connector declared for the machine, or for the session, which wins.
 func supportsHotEffort(installationCaps, sessionCaps []byte) bool {
 	const key = "odea/session.effort.set"
 	hot := false
@@ -86,7 +85,7 @@ func (h *Handler) handleUIListSessionsParity(w http.ResponseWriter, r *http.Requ
 
 	var autoHandoff *httpx.AutoHandoffSettingsResponse
 	if h.deps.BuildAutoHandoffPayload != nil {
-		autoHandoff, _ = h.deps.BuildAutoHandoffPayload(r.Context(), actor.UserID)
+		autoHandoff, _ = h.deps.BuildAutoHandoffPayload(r.Context(), actor.UserID) // best effort: the field is omitted rather than sent as a default
 	}
 	timer.Mark("auto_handoff")
 	httpx.WriteJSON(w, http.StatusOK, uiSessionsListResponse{

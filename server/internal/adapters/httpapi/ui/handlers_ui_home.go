@@ -192,7 +192,11 @@ func (h *Handler) handleUIOverview(writer http.ResponseWriter, req *http.Request
 		}
 		windowHours := windowH
 		timer.Describe("window_h", windowHours)
-		payload := h.buildUIOverviewJSON(r.Context(), actor, windowH)
+		payload, err := h.buildUIOverviewJSON(r.Context(), actor, windowH)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
 		unread := uiapp.NewUnreadParts(h.deps.Logger)
 		unread.Add(payload.Unread...)
 		var teamVisible map[int64]bool

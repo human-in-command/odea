@@ -10,10 +10,12 @@ import (
 	"odea/server/internal/domain"
 )
 
-func (h *Handler) loadOverviewHumans(ctx context.Context, actor domain.Actor, windowStart, recentCutoff time.Time) (humansOut []overviewHuman) {
+func (h *Handler) loadOverviewHumans(ctx context.Context, actor domain.Actor, windowStart, recentCutoff time.Time, reqCache *overviewReadCache) (humansOut []overviewHuman) {
 	// Load humans.
 	if h.deps.UI != nil {
-		if rows, err := h.deps.UI.ListOverviewHumans(ctx, actor.UserID); err == nil {
+		rows, err := h.deps.UI.ListOverviewHumans(ctx, actor.UserID)
+		reqCache.fail(err)
+		if err == nil {
 			hList := make([]overviewHumRow, 0, len(rows))
 			hIDs := make([]int64, 0, len(rows))
 			for _, row := range rows {
@@ -30,14 +32,14 @@ func (h *Handler) loadOverviewHumans(ctx context.Context, actor domain.Actor, wi
 
 			humCountsByID := make(map[int64][]humanThreadCount, len(hIDs))
 			if len(hIDs) > 0 {
-				if mRows, mErr := h.deps.UI.ListOverviewHumanThreadCounts(ctx, hIDs, windowStart, recentCutoff); mErr == nil {
-					for _, row := range mRows {
-						humCountsByID[row.AgentID] = append(humCountsByID[row.AgentID], humanThreadCount{
-							threadID: row.ThreadID,
-							count:    row.Count,
-							recent:   row.Recent,
-						})
-					}
+				mRows, mErr := h.deps.UI.ListOverviewHumanThreadCounts(ctx, hIDs, windowStart, recentCutoff)
+				reqCache.fail(mErr)
+				for _, row := range mRows {
+					humCountsByID[row.AgentID] = append(humCountsByID[row.AgentID], humanThreadCount{
+						threadID: row.ThreadID,
+						count:    row.Count,
+						recent:   row.Recent,
+					})
 				}
 			}
 			// The threads each human still takes part in, to flag `member` on their lines.
@@ -73,7 +75,9 @@ func (h *Handler) loadOverviewHumans(ctx context.Context, actor domain.Actor, wi
 func (h *Handler) loadOverviewGuestsSharing(ctx context.Context, actor domain.Actor, now, windowStart, recentCutoff time.Time, availData overviewSharingData, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary, sessionsOut []OverviewSession, threadsOut []overviewThread, unread *uiapp.UnreadParts, reqCache *overviewReadCache) (guestsOut []overviewGuest, sharingSummary overviewSharing, orgsOut []overviewOrg, teamsOut []overviewTeam) {
 	// Load active guests.
 	if h.deps.UI != nil {
-		if rows, err := h.deps.UI.ListOverviewActiveGuests(ctx, actor.UserID); err == nil {
+		rows, err := h.deps.UI.ListOverviewActiveGuests(ctx, actor.UserID)
+		reqCache.fail(err)
+		if err == nil {
 			for _, row := range rows {
 				guestsOut = append(guestsOut, overviewGuest{
 					AgentID:     row.AgentID,

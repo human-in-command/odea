@@ -209,7 +209,7 @@ func (h *handler) loadForYouProjectAlerts(ctx context.Context, uiAlerts UIForYou
 		for _, a := range preloaded {
 			keys[a.RepositoryID] = a.RepositoryKey
 		}
-		if list, err := h.svc.ForYouAlerts(ctx, actor.UserID); err == nil {
+		if list, err := h.svc.ForYouAlerts(ctx, actor.UserID); err == nil { // best effort: the preloaded cards or the second lookup stand in
 			for _, it := range list {
 				if it.RepositoryKey != "" {
 					keys[it.Alert.RepositoryID] = it.RepositoryKey
@@ -225,7 +225,6 @@ func (h *handler) loadForYouProjectAlerts(ctx context.Context, uiAlerts UIForYou
 	}
 	projectAlerts := preloaded
 	if len(projectAlerts) == 0 && h.svc != nil && uiAlerts != nil && actor.UserID > 0 {
-		// The dashboard data was loaded without alerts: load them now.
 		if loaded, err := uiAlerts.ForYouProjectAlerts(ctx, actor); err == nil {
 			projectAlerts = loaded
 		}

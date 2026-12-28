@@ -4,6 +4,7 @@ package messaging
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -285,11 +286,17 @@ func (s *Service) resolvePostReplyTo(txCtx context.Context, th domain.Thread, au
 	}
 	var receivedUpto int64
 	if author.sessionID != nil {
-		if ru, ruErr := s.stores.Receipts.GetThreadReceiptUpto(txCtx, *author.sessionID, th.ID); ruErr == nil {
-			receivedUpto = ru
+		ru, ruErr := s.stores.Receipts.GetThreadReceiptUpto(txCtx, *author.sessionID, th.ID)
+		if ruErr != nil && !errors.Is(ruErr, domain.ErrNotFound) {
+			return nil, false, ruErr
 		}
+		receivedUpto = ru
 	}
-	if defID, defErr := s.stores.MessageDelivery.GetDefaultReplyTo(txCtx, th.ID, author.agentID, readsFrom, receivedUpto); defErr == nil && defID != nil {
+	defID, defErr := s.stores.MessageDelivery.GetDefaultReplyTo(txCtx, th.ID, author.agentID, readsFrom, receivedUpto)
+	if defErr != nil && !errors.Is(defErr, domain.ErrNotFound) {
+		return nil, false, defErr
+	}
+	if defErr == nil && defID != nil {
 		return defID, true, nil
 	}
 	return nil, false, nil
@@ -472,25 +479,31 @@ func (s *Service) resolveQuestionPostRecipient(txCtx context.Context, th domain.
 		}
 	}
 	if len(humans) == 0 && th.OwnerUserID != nil && *th.OwnerUserID > 0 {
-		if ownerUser, uErr := s.auth.GetUserByID(txCtx, *th.OwnerUserID); uErr == nil && ownerUser.State == "active" {
-			if humanAgent, hErr := s.stores.AgentIdentity.EnsureHumanAgent(txCtx, ownerUser, now); hErr == nil {
-				p, _, addErr := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
-					ThreadID:  th.ID,
-					AgentID:   humanAgent.ID,
-					Role:      "member",
-					JoinedAt:  now,
-					ReadsFrom: 0,
-				})
-				if addErr != nil {
-					return nil, addErr
-				}
-				p.AgentType = humanAgent.AgentType
-				if p.AgentType == "" {
-					p.AgentType = "human"
-				}
-				p.AgentName = humanAgent.Name
-				humans = append(humans, p)
+		ownerUser, uErr := s.auth.GetUserByID(txCtx, *th.OwnerUserID)
+		if uErr != nil && !errors.Is(uErr, domain.ErrNotFound) {
+			return nil, uErr
+		}
+		if uErr == nil && ownerUser.State == "active" {
+			humanAgent, err := s.stores.AgentIdentity.EnsureHumanAgent(txCtx, ownerUser, now)
+			if err != nil {
+				return nil, err
 			}
+			p, _, addErr := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
+				ThreadID:  th.ID,
+				AgentID:   humanAgent.ID,
+				Role:      "member",
+				JoinedAt:  now,
+				ReadsFrom: 0,
+			})
+			if addErr != nil {
+				return nil, addErr
+			}
+			p.AgentType = humanAgent.AgentType
+			if p.AgentType == "" {
+				p.AgentType = "human"
+			}
+			p.AgentName = humanAgent.Name
+			humans = append(humans, p)
 		}
 	}
 	if len(humans) == 0 {

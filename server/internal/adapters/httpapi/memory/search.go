@@ -54,7 +54,7 @@ func (h *Handler) authorNames(ctx context.Context, actor domain.Actor, matches [
 	if h.reads == nil || len(ids) == 0 {
 		return names
 	}
-	rows, _ := h.reads.LookupAgentIdentities(ctx, actor.UserID, ids, nil)
+	rows, _ := h.reads.LookupAgentIdentities(ctx, actor.UserID, ids, nil) // best effort: the dropped value is the sessions map, not an error
 	name := httpx.NamerFromRows(actor.UserID, rows)
 	for id, row := range rows {
 		names[id] = name(id, row.Handle)
@@ -62,8 +62,7 @@ func (h *Handler) authorNames(ctx context.Context, actor domain.Actor, matches [
 	return names
 }
 
-// searchResponse writes a page. An author without a name is left out, never
-// guessed.
+// searchResponse writes a page; an unnamed author is left out, never guessed.
 func searchResponse(page domain.MemorySearchPage, authors map[int64]string) apiv3.MemorySearchResponse {
 	out := apiv3.MemorySearchResponse{
 		Results:  make([]apiv3.MemorySearchResult, 0, len(page.Matches)),

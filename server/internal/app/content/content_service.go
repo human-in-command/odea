@@ -430,7 +430,10 @@ func (s *Service) WarnAgent(
 	default:
 		callerAgent = actor.AgentID
 		if callerAgent > 0 {
-			who, _ = s.stores.Breadcrumbs.GetAgentName(ctx, callerAgent)
+			who, err = s.stores.Breadcrumbs.GetAgentName(ctx, callerAgent)
+			if err != nil && !errors.Is(err, domain.ErrNotFound) {
+				return "", err
+			}
 		}
 	}
 	if who == "" {
@@ -456,7 +459,7 @@ func (s *Service) WarnAgent(
 		return "", err
 	}
 	if s.bus != nil {
-		if machineID, merr := s.stores.Breadcrumbs.GetAgentMachineID(ctx, target.AgentID); merr == nil && machineID > 0 {
+		if machineID, merr := s.stores.Breadcrumbs.GetAgentMachineID(ctx, target.AgentID); merr == nil && machineID > 0 { // best effort: the breadcrumb is saved, only the live push is skipped
 			ch := fmt.Sprintf("machine_%d", machineID)
 			ev, mErr := ports.NewEvent(domain.LiveBreadcrumb{
 				BreadcrumbID: bcID,
@@ -470,7 +473,7 @@ func (s *Service) WarnAgent(
 			}
 		}
 	}
-	name, _ := s.stores.Breadcrumbs.GetAgentName(ctx, target.AgentID)
+	name, _ := s.stores.Breadcrumbs.GetAgentName(ctx, target.AgentID) // best effort: the breadcrumb is saved, only the name in the answer is missing
 	return name, nil
 }
 

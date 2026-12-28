@@ -132,7 +132,7 @@ func (h *Handler) nameSystemSessions(ctx context.Context, threadID int64, sessio
 	}
 }
 
-func (h *Handler) buildMessagesPageJSON(ctx context.Context, actor domain.Actor, threadID int64, page messagingapp.MessagePage) messagesPageResponse {
+func (h *Handler) buildMessagesPageJSON(ctx context.Context, actor domain.Actor, threadID int64, page messagingapp.MessagePage) (messagesPageResponse, error) {
 	timer := httpx.StageTimerFromContext(ctx)
 	ids := collectMessagePageIDs(page.Items)
 	msgIDs := ids.msgIDs
@@ -143,7 +143,10 @@ func (h *Handler) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 		}
 	}
 	timer.Mark("system_refs")
-	msgThreadTeamID := h.loadMessageThreadAgents(ctx, threadID, agentIDSet)
+	msgThreadTeamID, err := h.loadMessageThreadAgents(ctx, threadID, agentIDSet)
+	if err != nil {
+		return messagesPageResponse{}, err
+	}
 	agentIDs := httpx.Int64Keys(agentIDSet)
 	sessionIDs := httpx.Int64Keys(ids.sessions)
 	timer.Mark("thread_agents")
@@ -169,23 +172,19 @@ func (h *Handler) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 	timer.Mark("announcements")
 
 	if h.deps.DBReady && len(msgIDs) > 0 {
-		h.loadMessageAttachments(ctx, msgIDs, d)
-		timer.Mark("attachments")
-		h.loadMessageFiles(ctx, msgIDs, d)
-		timer.Mark("message_files")
-		h.loadReplyFiles(ctx, actor, msgIDs, d)
-		timer.Mark("reply_files")
-		h.loadMessageExtras(ctx, actor, threadID, msgIDs, d)
-		timer.Mark("message_extras")
-		h.loadMessageSecrets(ctx, threadID, d)
-		timer.Mark("secrets")
+		if err := h.loadMessagePageContents(ctx, actor, threadID, msgIDs, d); err != nil {
+			return messagesPageResponse{}, err
+		}
 	}
 	if h.deps.DBReady && actor.Kind != domain.ActorSession {
 		h.loadMessageDelivery(ctx, actor, threadID, page, d)
 	}
 
 	timer.Mark("delivery")
-	d.threadTeamName = h.loadMessageThreadTeamName(ctx, threadID)
+	d.threadTeamName, err = h.loadMessageThreadTeamName(ctx, threadID)
+	if err != nil {
+		return messagesPageResponse{}, err
+	}
 
 	timer.Mark("team_name")
 	items := make([]messageItemResponse, 0, len(page.Items))
@@ -199,7 +198,9 @@ func (h *Handler) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 	h.nameSystemSessions(ctx, threadID, sessionRefs, items)
 
 	timer.Mark("build_items")
-	h.loadThreadReactions(ctx, actor, threadID, agentsMap, reactionsMap)
+	if err := h.loadThreadReactions(ctx, actor, threadID, agentsMap, reactionsMap); err != nil {
+		return messagesPageResponse{}, err
+	}
 
 	timer.Mark("thread_reactions")
 	resp := messagesPageResponse{
@@ -223,7 +224,30 @@ func (h *Handler) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 		}
 		timer.Mark("refs")
 	}
-	return resp
+	return resp, nil
+}
+
+// loadMessagePageContents loads what the messages of a page carry: attachments,
+// files, extras and secrets.
+func (h *Handler) loadMessagePageContents(ctx context.Context, actor domain.Actor, threadID int64, msgIDs []int64, d *messagesPageData) error {
+	timer := httpx.StageTimerFromContext(ctx)
+	if err := h.loadMessageAttachments(ctx, msgIDs, d); err != nil {
+		return err
+	}
+	timer.Mark("attachments")
+	if err := h.loadMessageFiles(ctx, msgIDs, d); err != nil {
+		return err
+	}
+	timer.Mark("message_files")
+	h.loadReplyFiles(ctx, actor, msgIDs, d)
+	timer.Mark("reply_files")
+	h.loadMessageExtras(ctx, actor, threadID, msgIDs, d)
+	timer.Mark("message_extras")
+	if err := h.loadMessageSecrets(ctx, threadID, d); err != nil {
+		return err
+	}
+	timer.Mark("secrets")
+	return nil
 }
 
 // messageRefTexts lists the texts of the items that may hold references: the

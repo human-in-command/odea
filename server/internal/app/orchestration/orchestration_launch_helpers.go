@@ -303,14 +303,16 @@ func (s *Service) launchCreateThreadWithParticipants(ctx context.Context, actor 
 	}
 	var attachedDocs []domain.AttachedDocSummary
 	if len(in.DocIDs) > 0 && s.content != nil {
-		if decks, dErr := s.content.ListDecks(ctx, actor, created.ID, false, len(in.DocIDs)+20); dErr == nil {
-			for _, dk := range decks {
-				attachedDocs = append(attachedDocs, domain.AttachedDocSummary{
-					ID:         dk.ID,
-					Title:      dk.Title,
-					AccessMode: domain.DeckAccessMode(domain.EffectiveDeckAccessMode(dk.IsOrigin, dk.AccessMode, dk.OriginHasActiveGateway)),
-				})
-			}
+		decks, dErr := s.content.ListDecks(ctx, actor, created.ID, false, len(in.DocIDs)+20)
+		if dErr != nil {
+			return 0, nil, dErr
+		}
+		for _, dk := range decks {
+			attachedDocs = append(attachedDocs, domain.AttachedDocSummary{
+				ID:         dk.ID,
+				Title:      dk.Title,
+				AccessMode: domain.DeckAccessMode(domain.EffectiveDeckAccessMode(dk.IsOrigin, dk.AccessMode, dk.OriginHasActiveGateway)),
+			})
 		}
 	}
 	return created.ID, attachedDocs, nil

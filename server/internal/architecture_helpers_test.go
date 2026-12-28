@@ -49,10 +49,12 @@ func computeBaseline(root string) (baseline, error) {
 		if legacyParityName.MatchString(path.Base(relative)) {
 			base.LegacyParityFiles = append(base.LegacyParityFiles, relative)
 		}
-		if strings.HasPrefix(relative, "server/internal/app/") {
+		if isSilentReadLayer(relative) {
 			if count, _ := checkSilentReads(relative, src, 0, false); count > 0 {
 				base.AppSilentReads[relative] = count
 			}
+		}
+		if strings.HasPrefix(relative, "server/internal/app/") {
 			if current := len(countPortsTypeAssertions(file)); current > 0 {
 				base.AppPortsAssertions[relative] = current
 			}

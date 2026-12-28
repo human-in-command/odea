@@ -50,7 +50,7 @@ func (h *Handler) loadOpenActivitySessions(ctx context.Context, viewerUserID int
 }
 
 func (h *Handler) loadSpawnActionEdges(ctx context.Context, openSessionIDs []int64, spawnParents, spawnOriginThreads map[int64][]int64) {
-	if edges, err := h.deps.Messaging.ListSpawnActionEdges(ctx, openSessionIDs); err == nil {
+	if edges, err := h.deps.Messaging.ListSpawnActionEdges(ctx, openSessionIDs); err == nil { // best effort: a parent's working badge waits for the next poll
 		for _, e := range edges {
 			applySpawnActionRow(e.RequesterSessionID, e.TargetSessionID, e.ResultSessionID, e.OriginThreadID, spawnParents, spawnOriginThreads)
 		}

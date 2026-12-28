@@ -206,11 +206,14 @@ func (s *Service) versionRead(ctx context.Context, threadID int64, blk domain.Bl
 }
 
 // remarkRound returns the round a remark is attached to: the round the human reads
-// (see domain.DeckReviewClose), which is the deck's round unless a later round is a
-// draft. It defaults to 1.
+// (see domain.DeckReviewClose); it defaults to 1.
 func (s *Service) remarkRound(ctx context.Context, threadID int64, blk domain.Block, named *int) (int, error) {
 	remarkRound := blk.Round
-	if dk, dkErr := s.stores.Decks.GetDeck(ctx, threadID, blk.DeckID, true); dkErr == nil && dk.Round > 0 {
+	dk, err := s.stores.Decks.GetDeck(ctx, threadID, blk.DeckID, true)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return 0, err
+	}
+	if err == nil && dk.Round > 0 {
 		remarkRound = domain.ReaderRound(dk.State, dk.Round, named)
 	}
 	if remarkRound <= 0 {

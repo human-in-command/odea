@@ -42,8 +42,7 @@ func (in UploadAttachmentInput) Close() {
 
 // --- Attachments ---
 
-// UploadAttachment stores binary content in ObjectStore outside any DB
-// transaction, then persists metadata in PostgreSQL.
+// UploadAttachment stores the object outside any transaction, then its metadata.
 func (s *Service) UploadAttachment(ctx context.Context, actor domain.Actor, threadID int64, in UploadAttachmentInput) (domain.Attachment, error) {
 	thread, draft, err := s.storeUpload(ctx, actor, threadID, in)
 	if err != nil {
@@ -159,7 +158,7 @@ func (m *plainStreamMeter) Read(p []byte) (int, error) {
 	n, err := m.r.Read(p)
 	if n > 0 {
 		m.size += int64(n)
-		_, _ = m.hasher.Write(p[:n])
+		_, _ = m.hasher.Write(p[:n]) // best effort: a hash write never fails
 	}
 	return n, err
 }

@@ -46,7 +46,11 @@ func (h *Handler) PublishUIEvent(ctx context.Context, threadID int64, live domai
 
 	// Route UI updates only to the thread's owner, team channel, and participating
 	// human users, and wake up participating machine connectors.
-	if ownerUserID, teamID, err := h.deps.UI.GetThreadEventTargets(ctx, threadID); err == nil {
+	ownerUserID, teamID, err := h.deps.UI.GetThreadEventTargets(ctx, threadID)
+	if err != nil && h.deps.Logger != nil {
+		h.deps.Logger.WarnContext(ctx, "thread event targets unread", "thread_id", threadID, "error", err)
+	}
+	if err == nil {
 		if ownerUserID != nil && *ownerUserID > 0 {
 			publishOnce(httpx.UIUserEventChannel(*ownerUserID))
 		}

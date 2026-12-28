@@ -165,7 +165,11 @@ func (s *Service) resolveTarget(ctx context.Context, actor domain.Actor, raw str
 	}
 	agent, machineName, err := s.stores.AgentResolution.ResolveAgentByHandle(ctx, actor.UserID, parsed.AgentName, parsed.MachineName)
 	if err != nil {
-		if target, handled := s.resolveHumanAgentTarget(ctx, actor, parsed, err); handled {
+		target, handled, hErr := s.resolveHumanAgentTarget(ctx, actor, parsed, err)
+		if hErr != nil {
+			return resolvedTarget{}, hErr
+		}
+		if handled {
 			return target, nil
 		}
 		if errors.Is(err, domain.ErrNotFound) {
@@ -225,7 +229,7 @@ func (s *Service) resolveTargetBySessionCode(ctx context.Context, actor domain.A
 			if actor.Kind == domain.ActorOperator {
 				hint = "Pick an active session of this agent."
 			}
-			if live, lErr := s.stores.AgentResolution.ListLiveSessionsByAgent(ctx, actor.UserID, sess.AgentID); lErr == nil && len(live) > 0 {
+			if live, lErr := s.stores.AgentResolution.ListLiveSessionsByAgent(ctx, actor.UserID, sess.AgentID); lErr == nil && len(live) > 0 { // best effort: only the hint of the refusal is poorer
 				hint = "Live sessions of this agent: " + formatSessionList(live) + "."
 			}
 			return resolvedTarget{}, domain.Conflict(
@@ -283,26 +287,31 @@ func collectSessionRedirects(targets []resolvedTarget) []domain.SessionRedirect 
 
 // resolveHumanAgentTarget resolves an @odea human login as a fallback when
 // no agent declares that handle.
-func (s *Service) resolveHumanAgentTarget(ctx context.Context, actor domain.Actor, parsed domain.AgentTarget, resolveErr error) (resolvedTarget, bool) {
+func (s *Service) resolveHumanAgentTarget(ctx context.Context, actor domain.Actor, parsed domain.AgentTarget, resolveErr error) (resolvedTarget, bool, error) {
 	if !errors.Is(resolveErr, domain.ErrNotFound) || !domain.IsHumanAddressSuffix(parsed.MachineName) || s.auth == nil {
-		return resolvedTarget{}, false
+		return resolvedTarget{}, false, nil
 	}
 	user, uErr := s.auth.GetUserByLogin(ctx, parsed.AgentName)
+	if uErr != nil && !errors.Is(uErr, domain.ErrNotFound) {
+		return resolvedTarget{}, false, uErr
+	}
 	if uErr != nil || user.State != "active" {
-		return resolvedTarget{}, false
+		return resolvedTarget{}, false, nil
 	}
 	allowed := user.ID == actor.UserID
 	if !allowed && actor.UserID > 0 {
-		if shared, sErr := s.stores.TeamMembership.UsersShareTeam(ctx, actor.UserID, user.ID); sErr == nil && shared {
-			allowed = true
+		shared, sErr := s.stores.TeamMembership.UsersShareTeam(ctx, actor.UserID, user.ID)
+		if sErr != nil {
+			return resolvedTarget{}, false, sErr
 		}
+		allowed = shared
 	}
 	if !allowed {
-		return resolvedTarget{}, false
+		return resolvedTarget{}, false, nil
 	}
 	hAgent, hErr := s.stores.AgentIdentity.EnsureHumanAgent(ctx, user, s.clock.Now().UTC())
 	if hErr != nil {
-		return resolvedTarget{}, false
+		return resolvedTarget{}, false, hErr
 	}
 	return resolvedTarget{
 		agentID:     hAgent.ID,
@@ -311,7 +320,7 @@ func (s *Service) resolveHumanAgentTarget(ctx context.Context, actor domain.Acto
 		agentName:   hAgent.Name,
 		agentType:   hAgent.AgentType,
 		handle:      domain.FormatHumanHandle(hAgent.Name),
-	}, true
+	}, true, nil
 }
 
 // resolveAgentLiveSessionTarget resolves a non-human agent through its sole
@@ -375,7 +384,10 @@ func (s *Service) verifyRefersToVisible(ctx context.Context, actor domain.Actor,
 	}
 	var isPart bool
 	if creator.agentID > 0 {
-		_, isPart, _ = s.stores.ParticipantReads.FindParticipant(ctx, refTh.ID, creator.agentID, creator.sessionID)
+		_, isPart, err = s.stores.ParticipantReads.FindParticipant(ctx, refTh.ID, creator.agentID, creator.sessionID)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return err
+		}
 	}
 	switch {
 	case refTh.Scope == domain.ThreadScopePersonal:
@@ -387,6 +399,38 @@ func (s *Service) verifyRefersToVisible(ctx context.Context, actor domain.Actor,
 	}
 }
 
+// visibleWhenGranted answers notFoundErr only when every grant was read and none holds.
+func visibleWhenGranted(notFoundErr error, grants ...func() (bool, error)) error {
+	for _, grant := range grants {
+		ok, err := grant()
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return err
+		}
+		if ok {
+			return nil
+		}
+	}
+	return notFoundErr
+}
+
+func (s *Service) admittedAgentGrant(ctx context.Context, threadID, userID int64) func() (bool, error) {
+	return func() (bool, error) {
+		return s.stores.ThreadGrants.UserHasAdmittedAgentInThread(ctx, threadID, userID)
+	}
+}
+
+func (s *Service) humanParticipantGrant(ctx context.Context, threadID, userID int64) func() (bool, error) {
+	return func() (bool, error) {
+		return s.stores.ThreadGrants.UserIsHumanParticipantInThread(ctx, threadID, userID)
+	}
+}
+
+func (s *Service) activeAgentGrant(ctx context.Context, threadID, agentID int64) func() (bool, error) {
+	return func() (bool, error) {
+		return s.stores.ThreadGrants.HasActiveThreadAgentGrant(ctx, threadID, agentID)
+	}
+}
+
 func (s *Service) refersToVisibleInPersonalThread(ctx context.Context, actor domain.Actor, creator resolvedActorIdentity, refTh domain.Thread, isPart bool, notFoundErr error) error {
 	if refTh.OwnerUserID != nil && *refTh.OwnerUserID == actor.UserID {
 		return nil
@@ -394,20 +438,14 @@ func (s *Service) refersToVisibleInPersonalThread(ctx context.Context, actor dom
 	if isPart {
 		return nil
 	}
+	var grants []func() (bool, error)
 	if actor.Kind == domain.ActorOperator && actor.UserID > 0 {
-		if ok, _ := s.stores.ThreadGrants.UserHasAdmittedAgentInThread(ctx, refTh.ID, actor.UserID); ok {
-			return nil
-		}
-		if ok, _ := s.stores.ThreadGrants.UserIsHumanParticipantInThread(ctx, refTh.ID, actor.UserID); ok {
-			return nil
-		}
+		grants = append(grants, s.admittedAgentGrant(ctx, refTh.ID, actor.UserID), s.humanParticipantGrant(ctx, refTh.ID, actor.UserID))
 	}
 	if actor.Kind == domain.ActorSession && creator.agentID > 0 {
-		if ok, _ := s.stores.ThreadGrants.HasActiveThreadAgentGrant(ctx, refTh.ID, creator.agentID); ok {
-			return nil
-		}
+		grants = append(grants, s.activeAgentGrant(ctx, refTh.ID, creator.agentID))
 	}
-	return notFoundErr
+	return visibleWhenGranted(notFoundErr, grants...)
 }
 
 func (s *Service) refersToVisibleInParticipantsTeamThread(ctx context.Context, actor domain.Actor, refTh domain.Thread, isPart bool, notFoundErr error) error {
@@ -417,44 +455,32 @@ func (s *Service) refersToVisibleInParticipantsTeamThread(ctx context.Context, a
 		}
 		return notFoundErr
 	}
-	if actor.UserID > 0 {
-		if ok, _ := s.stores.ThreadGrants.UserHasAdmittedAgentInThread(ctx, refTh.ID, actor.UserID); ok {
-			return nil
-		}
-		if ok, _ := s.stores.ThreadGrants.UserIsHumanParticipantInThread(ctx, refTh.ID, actor.UserID); ok {
-			return nil
-		}
+	if actor.UserID <= 0 {
+		return notFoundErr
 	}
-	return notFoundErr
+	return visibleWhenGranted(notFoundErr, s.admittedAgentGrant(ctx, refTh.ID, actor.UserID), s.humanParticipantGrant(ctx, refTh.ID, actor.UserID))
 }
 
 func (s *Service) refersToVisibleInOpenTeamThread(ctx context.Context, actor domain.Actor, creator resolvedActorIdentity, refTh domain.Thread, isPart bool, notFoundErr error) error {
 	if isPart {
 		return nil
 	}
+	var grants []func() (bool, error)
 	if actor.Kind == domain.ActorSession && creator.agentID > 0 {
 		if refTh.TeamID != nil && *refTh.TeamID > 0 {
-			if ok, _ := s.stores.Availability.HasActiveLiaisonAvailability(ctx, creator.agentID, *refTh.TeamID, creator.sessionID, "any"); ok {
-				return nil
-			}
+			grants = append(grants, func() (bool, error) {
+				return s.stores.Availability.HasActiveLiaisonAvailability(ctx, creator.agentID, *refTh.TeamID, creator.sessionID, "any")
+			})
 		}
-		if ok, _ := s.stores.ThreadGrants.HasActiveThreadAgentGrant(ctx, refTh.ID, creator.agentID); ok {
-			return nil
-		}
+		return visibleWhenGranted(notFoundErr, append(grants, s.activeAgentGrant(ctx, refTh.ID, creator.agentID))...)
+	}
+	if actor.UserID <= 0 {
 		return notFoundErr
 	}
-	if actor.UserID > 0 {
-		if refTh.TeamID != nil && *refTh.TeamID > 0 {
-			if ok, _ := s.stores.TeamMembership.IsTeamMember(ctx, *refTh.TeamID, actor.UserID); ok {
-				return nil
-			}
-		}
-		if ok, _ := s.stores.ThreadGrants.UserHasAdmittedAgentInThread(ctx, refTh.ID, actor.UserID); ok {
-			return nil
-		}
-		if ok, _ := s.stores.ThreadGrants.UserIsHumanParticipantInThread(ctx, refTh.ID, actor.UserID); ok {
-			return nil
-		}
+	if refTh.TeamID != nil && *refTh.TeamID > 0 {
+		grants = append(grants, func() (bool, error) {
+			return s.stores.TeamMembership.IsTeamMember(ctx, *refTh.TeamID, actor.UserID)
+		})
 	}
-	return notFoundErr
+	return visibleWhenGranted(notFoundErr, append(grants, s.admittedAgentGrant(ctx, refTh.ID, actor.UserID), s.humanParticipantGrant(ctx, refTh.ID, actor.UserID))...)
 }

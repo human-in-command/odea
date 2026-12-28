@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	uiapp "odea/server/internal/app/ui"
 	"time"
 
@@ -116,12 +117,21 @@ type overviewHumRow struct {
 	lastSeen time.Time
 }
 
-// overviewReadCache memoizes per-request team context tags and user presences.
+// overviewReadCache memoizes per-request team context tags and user presences,
+// and keeps the first failed read that must fail the overview.
 type overviewReadCache struct {
 	teamTags       map[int64][]string
 	teamTagsLoaded map[int64]bool
 	userPresence   map[int64]*httpx.UiUserPresence
 	userPresLoaded map[int64]bool
+	err            error
+}
+
+// fail keeps the first failed read; an absent row is not a failure.
+func (c *overviewReadCache) fail(err error) {
+	if c != nil && c.err == nil && err != nil && !errors.Is(err, domain.ErrNotFound) {
+		c.err = err
+	}
 }
 
 func newOverviewReadCache() *overviewReadCache {
@@ -192,11 +202,13 @@ func (c *overviewReadCache) loadUserPresence(ctx context.Context, h *Handler, us
 	return c.userPresence
 }
 
-func (h *Handler) overviewWindowBounds(ctx context.Context, actor domain.Actor, windowH int, now time.Time, allTime bool) (windowStart time.Time, bucketMin, buckets int, sinceVal *string) {
+func (h *Handler) overviewWindowBounds(ctx context.Context, actor domain.Actor, windowH int, now time.Time, allTime bool, reqCache *overviewReadCache) (windowStart time.Time, bucketMin, buckets int, sinceVal *string) {
 	if allTime {
 		var firstMsg *time.Time
 		if h.deps.UI != nil && actor.UserID > 0 {
-			firstMsg, _ = h.deps.UI.GetOverviewFirstMessageAt(ctx, actor.UserID)
+			var err error
+			firstMsg, err = h.deps.UI.GetOverviewFirstMessageAt(ctx, actor.UserID)
+			reqCache.fail(err)
 		}
 		today := now.UTC().Truncate(24 * time.Hour)
 		startDay := today
@@ -219,45 +231,47 @@ func (h *Handler) overviewWindowBounds(ctx context.Context, actor domain.Actor, 
 	return windowStart, bucketMin, buckets, sinceVal
 }
 
-func (h *Handler) loadOverviewWindowSeries(ctx context.Context, actor domain.Actor, series []int, windowStart time.Time, buckets, bucketMin int) ([]int, int) {
+func (h *Handler) loadOverviewWindowSeries(ctx context.Context, actor domain.Actor, series []int, windowStart time.Time, buckets, bucketMin int, reqCache *overviewReadCache) ([]int, int) {
 	totalMsgs := 0
 	if h.deps.UI == nil {
 		return series, totalMsgs
 	}
-	if rows, err := h.deps.UI.ListOverviewWindowSeriesBuckets(ctx, actor.UserID, windowStart, buckets, bucketMin); err == nil {
-		for _, row := range rows {
-			idx := row.Bucket
-			if idx < 0 {
-				idx = 0
-			}
-			if idx >= buckets {
-				idx = buckets - 1
-			}
-			series[idx] += row.Count
-			totalMsgs += row.Count
+	rows, err := h.deps.UI.ListOverviewWindowSeriesBuckets(ctx, actor.UserID, windowStart, buckets, bucketMin)
+	reqCache.fail(err)
+	for _, row := range rows {
+		idx := row.Bucket
+		if idx < 0 {
+			idx = 0
 		}
+		if idx >= buckets {
+			idx = buckets - 1
+		}
+		series[idx] += row.Count
+		totalMsgs += row.Count
 	}
 	return series, totalMsgs
 }
 
-func (h *Handler) loadRepoColorSlots(ctx context.Context, userID int64) (map[string]int, map[string]string) {
+func (h *Handler) loadRepoColorSlots(ctx context.Context, userID int64) (map[string]int, map[string]string, error) {
 	repoSlots := make(map[string]int)
 	repoColors := make(map[string]string)
 	if h.deps.UI == nil {
-		return repoSlots, repoColors
+		return repoSlots, repoColors, nil
 	}
-	if rows, err := h.deps.UI.ListRepoColorSlots(ctx, userID); err == nil {
-		for _, row := range rows {
-			repoSlots[row.Repo] = row.Slot
-			if row.Color != nil && *row.Color != "" {
-				repoColors[row.Repo] = *row.Color
-			}
+	rows, err := h.deps.UI.ListRepoColorSlots(ctx, userID)
+	if err != nil {
+		return repoSlots, repoColors, err
+	}
+	for _, row := range rows {
+		repoSlots[row.Repo] = row.Slot
+		if row.Color != nil && *row.Color != "" {
+			repoColors[row.Repo] = *row.Color
 		}
 	}
-	return repoSlots, repoColors
+	return repoSlots, repoColors, nil
 }
 
-func (h *Handler) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, windowH int) OverviewResponse {
+func (h *Handler) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, windowH int) (OverviewResponse, error) {
 	if windowH < 0 {
 		windowH = 3
 	}
@@ -269,7 +283,8 @@ func (h *Handler) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, w
 	presenceCut := now.Add(-time.Duration(silentDeadMin) * time.Minute)
 	allTime := windowH == 0
 
-	windowStart, bucketMin, buckets, sinceVal := h.overviewWindowBounds(ctx, actor, windowH, now, allTime)
+	reqCache := newOverviewReadCache()
+	windowStart, bucketMin, buckets, sinceVal := h.overviewWindowBounds(ctx, actor, windowH, now, allTime, reqCache)
 	series := make([]int, buckets)
 	sessionsOut := make([]OverviewSession, 0)
 	threadsOut := make([]overviewThread, 0)
@@ -297,15 +312,15 @@ func (h *Handler) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, w
 	var resolveChainCode func(string) string
 
 	if h.deps.DBReady && actor.UserID > 0 {
-		reqCache := newOverviewReadCache()
 		availData = h.loadOverviewAvailabilities(ctx, actor.UserID, now, reqCache)
 		// Count non-system messages in window and aggregate directly into series buckets in SQL.
-		series, totalMsgs = h.loadOverviewWindowSeries(ctx, actor, series, windowStart, buckets, bucketMin)
+		series, totalMsgs = h.loadOverviewWindowSeries(ctx, actor, series, windowStart, buckets, bucketMin, reqCache)
 
 		timer.Mark("window_series")
 
 		// Load repo color slots and optional custom colors for the current user.
-		repoSlots, repoColors := h.loadRepoColorSlots(ctx, actor.UserID)
+		repoSlots, repoColors, err := h.loadRepoColorSlots(ctx, actor.UserID)
+		reqCache.fail(err)
 
 		timer.Mark("repo_colors")
 
@@ -315,12 +330,16 @@ func (h *Handler) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, w
 		threadsOut, openThreadsCount = h.loadOverviewThreads(ctx, actor, now, recentCutoff, windowStart, allTime, buckets, bucketMin, resolveChainCode, sharedThreadsByTeam, reqCache)
 		timer.Mark("threads")
 
-		humansOut = h.loadOverviewHumans(ctx, actor, windowStart, recentCutoff)
+		humansOut = h.loadOverviewHumans(ctx, actor, windowStart, recentCutoff, reqCache)
 		timer.Mark("humans")
 
 		guestsOut, sharingSummary, orgsOut, teamsOut = h.loadOverviewGuestsSharing(ctx, actor, now, windowStart, recentCutoff, availData, sharedThreadsByTeam, sessionsOut, threadsOut, unread, reqCache)
 		timer.Mark("guests_sharing")
 
+	}
+
+	if reqCache.err != nil {
+		return OverviewResponse{}, reqCache.err
 	}
 
 	return OverviewResponse{
@@ -361,5 +380,5 @@ func (h *Handler) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, w
 		Organizations: orgsOut,
 		Teams:         teamsOut,
 		WindowS:       45,
-	}
+	}, nil
 }

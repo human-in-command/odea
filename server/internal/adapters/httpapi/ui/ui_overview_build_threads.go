@@ -23,9 +23,9 @@ type overviewThreadBatch struct {
 func (h *Handler) loadOverviewThreads(ctx context.Context, actor domain.Actor, now, recentCutoff, windowStart time.Time, allTime bool, buckets, bucketMin int, resolveChainCode func(string) string, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary, reqCache *overviewReadCache) (threadsOut []overviewThread, openThreadsCount int) {
 	// Load all visible open threads (never evicted by closed threads) plus non-archived
 	// closed threads with activity in the window.
-	thList, thIDs, ovTeamIDs := h.scanOverviewThreadRows(ctx, actor, windowStart, allTime)
+	thList, thIDs, ovTeamIDs := h.scanOverviewThreadRows(ctx, actor, windowStart, allTime, reqCache)
 	ovTeamTags := h.loadOverviewTeamTags(ctx, actor, ovTeamIDs, reqCache)
-	batch := h.loadOverviewThreadBatch(ctx, actor, thIDs, windowStart, recentCutoff)
+	batch := h.loadOverviewThreadBatch(ctx, actor, thIDs, windowStart, recentCutoff, reqCache)
 	extMsgPubNames := h.resolveOverviewThreadPublicNames(ctx, actor, thList, batch.thMsgsByID)
 	allHPPresence := h.loadOverviewHumanPresence(ctx, thList, batch, reqCache)
 	for _, ot := range thList {
@@ -42,11 +42,13 @@ func (h *Handler) loadOverviewThreads(ctx context.Context, actor domain.Actor, n
 
 // scanOverviewThreadRows reads the visible open threads plus the non-archived closed threads
 // with activity in the window.
-func (h *Handler) scanOverviewThreadRows(ctx context.Context, actor domain.Actor, windowStart time.Time, allTime bool) (thList []overviewThreadRow, thIDs, ovTeamIDs []int64) {
+func (h *Handler) scanOverviewThreadRows(ctx context.Context, actor domain.Actor, windowStart time.Time, allTime bool, reqCache *overviewReadCache) (thList []overviewThreadRow, thIDs, ovTeamIDs []int64) {
 	if h.deps.UI == nil {
 		return nil, nil, nil
 	}
-	if rows, err := h.deps.UI.ListOverviewThreads(ctx, actor.UserID, windowStart, allTime); err == nil {
+	rows, err := h.deps.UI.ListOverviewThreads(ctx, actor.UserID, windowStart, allTime)
+	reqCache.fail(err)
+	if err == nil {
 		for _, r := range rows {
 			ot := overviewThreadRow{
 				id:             r.ID,
@@ -93,7 +95,7 @@ func (h *Handler) loadOverviewTeamTags(ctx context.Context, actor domain.Actor, 
 
 // loadOverviewThreadBatch batch-loads all per-thread overview data (messages, members,
 // wakeups, guests, last3).
-func (h *Handler) loadOverviewThreadBatch(ctx context.Context, actor domain.Actor, thIDs []int64, windowStart, recentCutoff time.Time) overviewThreadBatch {
+func (h *Handler) loadOverviewThreadBatch(ctx context.Context, actor domain.Actor, thIDs []int64, windowStart, recentCutoff time.Time, reqCache *overviewReadCache) overviewThreadBatch {
 	batch := overviewThreadBatch{
 		thMsgsByID:           make(map[int64][]overviewThMsgRow, len(thIDs)),
 		sessMembersByThread:  make(map[int64][]string, len(thIDs)),
@@ -105,8 +107,8 @@ func (h *Handler) loadOverviewThreadBatch(ctx context.Context, actor domain.Acto
 	}
 	if len(thIDs) > 0 {
 		h.loadOverviewThreadMeta(ctx, thIDs, &batch)
-		h.loadOverviewThreadMessages(ctx, thIDs, windowStart, batch.thMsgsByID)
-		h.loadOverviewThreadLast3(ctx, actor, thIDs, batch.last3ByThread)
+		h.loadOverviewThreadMessages(ctx, thIDs, windowStart, batch.thMsgsByID, reqCache)
+		h.loadOverviewThreadLast3(ctx, actor, thIDs, batch.last3ByThread, reqCache)
 	}
 	return batch
 }
@@ -148,11 +150,13 @@ func (h *Handler) loadOverviewThreadMeta(ctx context.Context, thIDs []int64, bat
 	}
 }
 
-func (h *Handler) loadOverviewThreadMessages(ctx context.Context, thIDs []int64, windowStart time.Time, out map[int64][]overviewThMsgRow) {
+func (h *Handler) loadOverviewThreadMessages(ctx context.Context, thIDs []int64, windowStart time.Time, out map[int64][]overviewThMsgRow, reqCache *overviewReadCache) {
 	if h.deps.UI == nil {
 		return
 	}
-	if mRows, err := h.deps.UI.ListOverviewThreadMessages(ctx, thIDs, windowStart); err == nil {
+	mRows, err := h.deps.UI.ListOverviewThreadMessages(ctx, thIDs, windowStart)
+	reqCache.fail(err)
+	if err == nil {
 		for _, r := range mRows {
 			out[r.ThreadID] = append(out[r.ThreadID], overviewThMsgRow{
 				ts:               r.CreatedAt,
@@ -168,11 +172,13 @@ func (h *Handler) loadOverviewThreadMessages(ctx context.Context, thIDs []int64,
 	}
 }
 
-func (h *Handler) loadOverviewThreadLast3(ctx context.Context, actor domain.Actor, thIDs []int64, out map[int64][]overviewLast3) {
+func (h *Handler) loadOverviewThreadLast3(ctx context.Context, actor domain.Actor, thIDs []int64, out map[int64][]overviewLast3, reqCache *overviewReadCache) {
 	if h.deps.UI == nil {
 		return
 	}
-	if lRows, err := h.deps.UI.ListOverviewThreadLast3(ctx, thIDs); err == nil {
+	lRows, err := h.deps.UI.ListOverviewThreadLast3(ctx, thIDs)
+	reqCache.fail(err)
+	if err == nil {
 		rawL3 := make([]overviewLast3Row, 0, len(lRows))
 		var foreignL3IDs []int64
 		for _, lr := range lRows {

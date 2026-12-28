@@ -110,14 +110,17 @@ func (s *Service) resolveInviteTarget(txCtx context.Context, actor domain.Actor,
 	if err == nil {
 		return target, nil
 	}
-	// In an open team thread, allow resolving a teammate's private agent
-	// by agent@machine handle so we can create a pending owner-approval
-	// invite without ever revealing agents outside the team.
+	// An open team thread may name a teammate's private agent, pending the owner's
+	// approval, without revealing agents outside the team.
 	if th.Scope == domain.ThreadScopeTeam && th.State == domain.ThreadStateOpen && th.TeamID != nil && *th.TeamID > 0 {
 		var refusal *domain.Refusal
 		if errors.As(err, &refusal) && refusal.Code == apiv3.CodeUnknownAgent {
 			if parsed, ref := domain.ParseAgentTarget(in.AgentRef); ref == nil && parsed.SessionCode == "" {
-				if tmAgent, tmMach, tmErr := s.stores.AgentResolution.ResolveTeamMemberAgentByHandle(txCtx, *th.TeamID, parsed.AgentName, parsed.MachineName); tmErr == nil {
+				tmAgent, tmMach, tmErr := s.stores.AgentResolution.ResolveTeamMemberAgentByHandle(txCtx, *th.TeamID, parsed.AgentName, parsed.MachineName)
+				if tmErr != nil && !errors.Is(tmErr, domain.ErrNotFound) {
+					return resolvedTarget{}, tmErr
+				}
+				if tmErr == nil {
 					var resolvedOwnerID int64
 					if tmAgent.UserID != nil {
 						resolvedOwnerID = *tmAgent.UserID

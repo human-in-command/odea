@@ -106,7 +106,7 @@ func TestBuildMessagesPageJSONReturnsDeliveryOnEmptyAfterPoll(t *testing.T) {
 	h := newDeliveryTestHandler(now, repo, nil)
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 
-	resp := h.buildMessagesPageJSON(context.Background(), actor, 99, messagingapp.MessagePage{Items: nil})
+	resp := mustPage(t)(h.buildMessagesPageJSON(context.Background(), actor, 99, messagingapp.MessagePage{Items: nil}))
 	if resp.Delivery == nil {
 		t.Fatal("expected non-nil delivery map on empty ?after= poll")
 	}
@@ -186,7 +186,7 @@ func TestBuildMessagesPageJSONEnforcesTruthfulDeliveryFlags(t *testing.T) {
 				}}
 			}
 			h := newDeliveryTestHandler(now, repo, eph)
-			resp := h.buildMessagesPageJSON(context.Background(), actor, 99, messagingapp.MessagePage{Items: nil})
+			resp := mustPage(t)(h.buildMessagesPageJSON(context.Background(), actor, 99, messagingapp.MessagePage{Items: nil}))
 			got := (*resp.Delivery)["42"]
 			if got != tc.wantDlv {
 				t.Fatalf("delivery[42] = %+v, want %+v", got, tc.wantDlv)

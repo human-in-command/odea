@@ -89,16 +89,14 @@ func (s *Service) WaitConnectorActions(ctx context.Context, actor domain.Actor, 
 	}
 }
 
-// pollMachineActions claims the machine's actions and reads its configuration
-// version. Claimed actions are never lost to a failed version read: the version
-// is then left empty and the next poll carries it.
+// pollMachineActions claims the actions; an unread configuration version stays empty.
 func (s *Service) pollMachineActions(ctx context.Context, actor domain.Actor) (ConnectorActionsResult, error) {
 	actions, err := s.claimMachineActions(ctx, actor, 20)
 	if err != nil {
 		return ConnectorActionsResult{}, err
 	}
 	res := ConnectorActionsResult{Actions: actions}
-	if choices, err := s.stores.ConnectorConfig.ListInventoryChoicesByMachine(ctx, actor.MachineID); err == nil {
+	if choices, err := s.stores.ConnectorConfig.ListInventoryChoicesByMachine(ctx, actor.MachineID); err == nil { // best effort: claimed actions must reach the connector
 		res.ConfigVersion = connectorConfigVersion(choices)
 	}
 	return res, nil
@@ -193,13 +191,17 @@ func (s *Service) ReportActionResult(ctx context.Context, actor domain.Actor, ac
 	if err != nil {
 		return domain.Action{}, err
 	}
+	targetMachineID, err := s.reportedMachineID(ctx, actor, existing)
+	if err != nil {
+		return domain.Action{}, err
+	}
 	now := s.clock.Now().UTC()
 	updated, postedFailures, err := s.completeActionResultTx(ctx, existing, state, rawResult, in, payload, now)
 	if err != nil {
 		return domain.Action{}, err
 	}
 	s.publishPostedActionFailures(ctx, updated, postedFailures, now)
-	updated = s.attachSpawnedSessionByKeyAfterResult(ctx, actor, updated, payload)
+	updated = s.attachSpawnedSessionByKeyAfterResult(ctx, targetMachineID, updated, payload)
 	s.updateFreeAccountBackoffAfterAction(ctx, actor, updated, in, payload, now)
 	return updated, nil
 }
@@ -393,22 +395,28 @@ func (s *Service) publishPostedActionFailures(ctx context.Context, updated domai
 	}
 }
 
+// A result is accepted only once: read before recording it.
+func (s *Service) reportedMachineID(ctx context.Context, actor domain.Actor, act domain.Action) (int64, error) {
+	if actor.MachineID > 0 || !isSpawnActionType(act.Type) {
+		return actor.MachineID, nil
+	}
+	machineID, _, err := s.stores.Actions.GetActionOwnership(ctx, act.ID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return 0, nil
+	}
+	return machineID, err
+}
+
 // attachSpawnedSessionByKeyAfterResult handles the race where the spawned
 // session declared itself before actions/{id}/result arrived: auto-join it
 // immediately by session_key.
-func (s *Service) attachSpawnedSessionByKeyAfterResult(ctx context.Context, actor domain.Actor, updated domain.Action, payload actionResultPayload) domain.Action {
+func (s *Service) attachSpawnedSessionByKeyAfterResult(ctx context.Context, targetMachineID int64, updated domain.Action, payload actionResultPayload) domain.Action {
 	if !isSpawnActionType(updated.Type) || updated.State != domain.ActionStateDone || updated.TargetSessionID != nil {
 		return updated
 	}
 	sessionKey, _ := payload["session_key"].(string)
 	if strings.TrimSpace(sessionKey) == "" {
 		return updated
-	}
-	targetMachineID := actor.MachineID
-	if targetMachineID <= 0 {
-		if mid, _, ownErr := s.stores.Actions.GetActionOwnership(ctx, updated.ID); ownErr == nil {
-			targetMachineID = mid
-		}
 	}
 	if targetMachineID <= 0 || s.sessions == nil {
 		return updated
@@ -418,7 +426,7 @@ func (s *Service) attachSpawnedSessionByKeyAfterResult(ctx context.Context, acto
 		return updated
 	}
 	_ = s.attachSpawnedSession(ctx, updated, sess)
-	if reloaded, getErr := s.stores.Actions.GetActionByID(ctx, updated.ID); getErr == nil {
+	if reloaded, getErr := s.stores.Actions.GetActionByID(ctx, updated.ID); getErr == nil { // best effort: the result is already recorded
 		return reloaded
 	}
 	return updated

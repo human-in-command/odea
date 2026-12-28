@@ -287,7 +287,12 @@ func (h *Handler) handleGetThread(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, h.buildThreadDetailJSON(r.Context(), actor, detail))
+	view, err := h.buildThreadDetailJSON(r.Context(), actor, detail)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, view)
 }
 
 func (h *Handler) listThreadsForContext(ctx context.Context, actor domain.Actor, in messagingapp.ListThreadsInput, contextMode string, afterID, beforeID int64, unread *messagingapp.UnreadParts) (messagingapp.ThreadPage, map[int64]httpx.ThreadContext, *int, error) {

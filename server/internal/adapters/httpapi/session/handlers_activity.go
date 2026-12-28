@@ -118,30 +118,33 @@ func (h *Handler) handleActivityParity(w http.ResponseWriter, r *http.Request) {
 	var unread []apiv3.UnreadPart
 
 	if h.deps.DBReady && h.deps.Sessions != nil {
-		if snap, err := h.deps.Sessions.GetActivitySnapshot(r.Context(), actor, machineFilter, now); err == nil {
-			var presences map[int64]ports.SessionPresence
-			if h.deps.HasOrchestration && len(snap.SessionIDs) > 0 {
-				presences = httpx.GetSessionPresences(r.Context(), h.deps.Ephemeral, snap.SessionIDs)
-			}
-			sessSpaces, sessUnread := h.deps.LoadSessionSpaces(r.Context(), actor.UserID, snap.SessionIDs)
-			unread = append(unread, sessUnread...)
+		snap, err := h.deps.Sessions.GetActivitySnapshot(r.Context(), actor, machineFilter, now)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		var presences map[int64]ports.SessionPresence
+		if h.deps.HasOrchestration && len(snap.SessionIDs) > 0 {
+			presences = httpx.GetSessionPresences(r.Context(), h.deps.Ephemeral, snap.SessionIDs)
+		}
+		sessSpaces, sessUnread := h.deps.LoadSessionSpaces(r.Context(), actor.UserID, snap.SessionIDs)
+		unread = append(unread, sessUnread...)
 
-			for _, ar := range snap.Sessions {
-				// Space filter: sessions outside the selected space are absent.
-				if !domain.SpaceSetVisible(sessSpaces[ar.SessionID], contextMode) {
-					continue
-				}
-				isOwned := ar.OwnerUserID == actor.UserID
-				machKey := ar.MachineName
-				if !isOwned {
-					machKey = ""
-				}
-				if _, ok := byMachine[machKey]; !ok {
-					machOrder = append(machOrder, machKey)
-				}
-				entry := buildActivitySessionEntry(now, ar, isOwned, sessSpaces[ar.SessionID], presences, snap.LastMessages, snap.LastHourBySID)
-				byMachine[machKey] = append(byMachine[machKey], entry)
+		for _, ar := range snap.Sessions {
+			// Space filter: sessions outside the selected space are absent.
+			if !domain.SpaceSetVisible(sessSpaces[ar.SessionID], contextMode) {
+				continue
 			}
+			isOwned := ar.OwnerUserID == actor.UserID
+			machKey := ar.MachineName
+			if !isOwned {
+				machKey = ""
+			}
+			if _, ok := byMachine[machKey]; !ok {
+				machOrder = append(machOrder, machKey)
+			}
+			entry := buildActivitySessionEntry(now, ar, isOwned, sessSpaces[ar.SessionID], presences, snap.LastMessages, snap.LastHourBySID)
+			byMachine[machKey] = append(byMachine[machKey], entry)
 		}
 	}
 

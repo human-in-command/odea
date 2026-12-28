@@ -239,13 +239,13 @@ func (h *Handler) loadOverviewSharingSummary(
 		return sharingOut, orgsOut, teamsOut
 	}
 
-	relevantTeams, teamIDs, orgIDs, expose := h.collectRelevantOverviewTeams(ctx, userID, avail, sharedThreadsByTeam, hasActiveSharing)
+	relevantTeams, teamIDs, orgIDs, expose := h.collectRelevantOverviewTeams(ctx, userID, avail, sharedThreadsByTeam, hasActiveSharing, reqCache)
 	if !expose || len(teamIDs) == 0 {
 		return sharingOut, orgsOut, teamsOut
 	}
 
 	membersByTeam := h.loadOverviewTeamMembersWithPresence(ctx, userID, teamIDs, reqCache)
-	orgsOut = h.loadOverviewSharingOrgs(ctx, orgIDs)
+	orgsOut = h.loadOverviewSharingOrgs(ctx, orgIDs, reqCache)
 	summaryTeamTags := h.loadOverviewSharingTeamTags(ctx, userID, teamIDs, reqCache)
 	teamsOut = buildOverviewTeamsList(relevantTeams, membersByTeam, avail.agentsByTeam, sharedThreadsByTeam, summaryTeamTags)
 
@@ -263,12 +263,15 @@ func (h *Handler) collectRelevantOverviewTeams(
 	avail overviewSharingData,
 	sharedThreadsByTeam map[int64][]overviewSharedThreadSummary,
 	hasActiveSharing bool,
+	reqCache *overviewReadCache,
 ) ([]overviewTeamInfo, []int64, []int64, bool) {
 	var allTeams []overviewTeamInfo
 	teamSeen := make(map[int64]struct{})
 	hasNonDefaultTeam := false
 
-	if rows, err := h.deps.UI.ListOverviewUserTeams(ctx, userID); err == nil {
+	rows, err := h.deps.UI.ListOverviewUserTeams(ctx, userID)
+	reqCache.fail(err)
+	if err == nil {
 		for _, row := range rows {
 			ti := overviewTeamInfo{
 				id:        row.ID,
@@ -328,7 +331,9 @@ func (h *Handler) collectRelevantOverviewTeams(
 
 func (h *Handler) loadOverviewTeamMembersWithPresence(ctx context.Context, userID int64, teamIDs []int64, reqCache *overviewReadCache) map[int64][]overviewTeamMember {
 	membersByTeam := make(map[int64][]overviewTeamMember, len(teamIDs))
-	if rows, err := h.deps.UI.ListOverviewTeamMembers(ctx, teamIDs); err == nil {
+	rows, err := h.deps.UI.ListOverviewTeamMembers(ctx, teamIDs)
+	reqCache.fail(err)
+	if err == nil {
 		for _, row := range rows {
 			membersByTeam[row.TeamID] = append(membersByTeam[row.TeamID], overviewTeamMember{
 				UserID:      row.UserID,
@@ -373,12 +378,14 @@ func (h *Handler) loadOverviewTeamMembersWithPresence(ctx context.Context, userI
 	return membersByTeam
 }
 
-func (h *Handler) loadOverviewSharingOrgs(ctx context.Context, orgIDs []int64) []overviewOrg {
+func (h *Handler) loadOverviewSharingOrgs(ctx context.Context, orgIDs []int64, reqCache *overviewReadCache) []overviewOrg {
 	orgsOut := make([]overviewOrg, 0, len(orgIDs))
 	if len(orgIDs) == 0 {
 		return orgsOut
 	}
-	if rows, err := h.deps.UI.ListOverviewOrgCounts(ctx, orgIDs); err == nil {
+	rows, err := h.deps.UI.ListOverviewOrgCounts(ctx, orgIDs)
+	reqCache.fail(err)
+	if err == nil {
 		for _, row := range rows {
 			orgsOut = append(orgsOut, overviewOrg{
 				ID:          row.ID,

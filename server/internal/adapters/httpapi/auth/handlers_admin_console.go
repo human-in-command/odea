@@ -99,7 +99,11 @@ func (h *handler) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Requ
 
 	var ov authapp.AdminConsoleOverview
 	if h.deps.Auth != nil {
-		ov = h.deps.Auth.GetAdminConsoleOverview(r.Context(), now, pulseCutoff)
+		var err error
+		if ov, err = h.deps.Auth.GetAdminConsoleOverview(r.Context(), now, pulseCutoff); err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
 	}
 
 	system := adminConsoleSystemJSON{

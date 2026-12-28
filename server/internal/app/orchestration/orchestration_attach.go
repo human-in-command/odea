@@ -149,7 +149,9 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 	}
 	spawnRole := strings.TrimSpace(params.Role)
 	if !result.handoffCompleted && sess.Role == "" && spawnRole != "" && !strings.ContainsAny(spawnRole, "\r\n") && len([]rune(spawnRole)) <= 60 && s.sessions != nil {
-		_, _ = s.stores.SessionMetadata.PatchSession(txCtx, sess.ID, &spawnRole, false, now)
+		if _, txErr = s.stores.SessionMetadata.PatchSession(txCtx, sess.ID, &spawnRole, false, now); txErr != nil {
+			return result, txErr
+		}
 	}
 	if domain.HasJSONValue(params.TaskContract) && s.sessions != nil {
 		if txErr = s.stores.SessionMetadata.SetSessionTaskContract(txCtx, sess.ID, params.TaskContract); txErr != nil {

@@ -90,8 +90,12 @@ func (s *EnrollmentService) checkEnrollmentApprover(ctx context.Context, actor d
 	}
 	approver := strings.ToLower(strings.TrimSpace(actor.UserLogin))
 	if approver == "" && actor.UserID > 0 {
-		if u, err := s.auth.GetUserByID(ctx, actor.UserID); err == nil {
-			approver = strings.ToLower(strings.TrimSpace(u.Login))
+		account, err := s.auth.GetUserByID(ctx, actor.UserID)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return err
+		}
+		if err == nil {
+			approver = strings.ToLower(strings.TrimSpace(account.Login))
 		}
 	}
 	if refusal := domain.EnrollmentApproverRefusal(enr, requested, approver, actor.UserID); refusal != nil {

@@ -196,15 +196,20 @@ func TestPasskeyLifecycle_ProfileRegisterRenameWithdrawAlert(t *testing.T) {
 	}
 	svc := newPasskeyTestService(repo)
 
-	prof := svc.LoadPasskeyRegistrationProfile(ctx, 10, "alice")
-	if prof.UserName != "alice@example.com" || prof.DisplayName != "Alice" || len(prof.ExcludeCredentialIDs) != 1 {
+	prof, err := svc.LoadPasskeyRegistrationProfile(ctx, 10, "alice")
+	if err != nil || prof.UserName != "alice@example.com" || prof.DisplayName != "Alice" || len(prof.ExcludeCredentialIDs) != 1 {
 		t.Fatalf("unexpected profile: %+v", prof)
 	}
 	repo.identityErr = domain.ErrNotFound
-	fallback := svc.LoadPasskeyRegistrationProfile(ctx, 10, "alice")
-	if fallback.UserName != "alice" || fallback.DisplayName != "alice" {
+	fallback, err := svc.LoadPasskeyRegistrationProfile(ctx, 10, "alice")
+	if err != nil || fallback.UserName != "alice" || fallback.DisplayName != "alice" {
 		t.Fatalf("unexpected fallback profile: %+v", fallback)
 	}
+	repo.identityErr = errors.New("unreachable")
+	if _, err := svc.LoadPasskeyRegistrationProfile(ctx, 10, "alice"); !errors.Is(err, repo.identityErr) {
+		t.Fatalf("expected the failed identity read, got %v", err)
+	}
+	repo.identityErr = nil
 
 	id, err := svc.RegisterPasskey(ctx, RegisterPasskeyParams{UserID: 10, StoredData: []byte("{}"), Label: lbl, CredentialID: "c2", IP: "127.0.0.1", UserAgent: "UA"})
 	if err != nil || id != 42 || len(repo.alerts) != 1 || repo.alerts[0].Action != "added" {

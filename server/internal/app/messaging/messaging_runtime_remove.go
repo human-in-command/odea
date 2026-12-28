@@ -2,6 +2,7 @@ package messaging
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -47,7 +48,10 @@ func (s *Service) RemoveParticipant(ctx context.Context, actor domain.Actor, thr
 		)
 	}
 	// Only the agent's owner or the thread creator may remove an agent from a thread.
-	creatorOwnerUserID := s.removeTargetCreatorOwner(ctx, th, currentParts)
+	creatorOwnerUserID, err := s.removeTargetCreatorOwner(ctx, th, currentParts)
+	if err != nil {
+		return RemoveParticipantResult{}, err
+	}
 	isAgentOwner := actor.UserID > 0 && target.ownerUserID > 0 && actor.UserID == target.ownerUserID
 	isThreadCreator := actor.UserID > 0 && creatorOwnerUserID > 0 && actor.UserID == creatorOwnerUserID
 	if !isAgentOwner && !isThreadCreator {
@@ -304,23 +308,23 @@ func removeTargetByName(currentParts []domain.ThreadParticipant, ref string) (re
 	)
 }
 
-func (s *Service) removeTargetCreatorOwner(ctx context.Context, th domain.Thread, currentParts []domain.ThreadParticipant) int64 {
-	var creatorOwnerUserID int64
+func (s *Service) removeTargetCreatorOwner(ctx context.Context, th domain.Thread, currentParts []domain.ThreadParticipant) (int64, error) {
 	if th.OwnerUserID != nil && *th.OwnerUserID > 0 {
-		return *th.OwnerUserID
+		return *th.OwnerUserID, nil
 	}
 	if th.CreatedBy <= 0 {
-		return 0
+		return 0, nil
 	}
 	for _, p := range currentParts {
 		if p.AgentID == th.CreatedBy && p.OwnerUserID > 0 {
-			return p.OwnerUserID
+			return p.OwnerUserID, nil
 		}
 	}
-	if ownerID, ownerErr := s.stores.AgentIdentity.GetAgentOwnerUserID(ctx, th.CreatedBy); ownerErr == nil {
-		return ownerID
+	ownerID, ownerErr := s.stores.AgentIdentity.GetAgentOwnerUserID(ctx, th.CreatedBy)
+	if errors.Is(ownerErr, domain.ErrNotFound) {
+		return 0, nil
 	}
-	return creatorOwnerUserID
+	return ownerID, ownerErr
 }
 
 func (s *Service) removeParticipantTx(ctx context.Context, actor domain.Actor, th domain.Thread, threadID int64, target removeParticipantTarget, now time.Time) (domain.Message, []domain.ThreadParticipant, error) {

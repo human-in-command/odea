@@ -281,7 +281,11 @@ func (s *Service) launchPendingHandoffEnd(txCtx context.Context, pe workerports.
 		parentActionID *int64
 		spawnActPtr    *domain.Action
 	)
-	if spawnAct, spawnErr := s.stores.Actions.FindSpawnActionForSession(txCtx, pe.SessionID, pe.MachineID, pe.SessionKey); spawnErr == nil {
+	spawnAct, spawnErr := s.stores.Actions.FindSpawnActionForSession(txCtx, pe.SessionID, pe.MachineID, pe.SessionKey)
+	if spawnErr != nil && !errors.Is(spawnErr, domain.ErrNotFound) {
+		return spawnErr
+	}
+	if spawnErr == nil {
 		pid := spawnAct.ID
 		parentActionID = &pid
 		spawnCopy := spawnAct

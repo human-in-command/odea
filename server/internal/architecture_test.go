@@ -590,7 +590,7 @@ func checkArchitecture(root string, base baseline) []string {
 				))
 			}
 		}
-		if strings.HasPrefix(relative, "server/internal/app/") {
+		if isSilentReadLayer(relative) {
 			allowed, known := base.AppSilentReads[relative]
 			_, silentFailures := checkSilentReads(relative, src, allowed, known)
 			failures = append(failures, silentFailures...)

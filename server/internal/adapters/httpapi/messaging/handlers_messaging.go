@@ -260,7 +260,11 @@ func (h *Handler) handleListMessages(w http.ResponseWriter, r *http.Request) {
 
 	timer.Mark("list_messages")
 
-	payload := h.buildMessagesPageJSON(r.Context(), actor, threadID, page)
+	payload, err := h.buildMessagesPageJSON(r.Context(), actor, threadID, page)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	httpx.WriteJSON(w, http.StatusOK, payload)
 	timer.Mark("write_json")
 	timer.Describe("thread_id", threadID, "messages", len(page.Items))

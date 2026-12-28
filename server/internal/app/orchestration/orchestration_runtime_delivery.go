@@ -189,7 +189,7 @@ func (s *Service) classifyConnectorWaitSession(ctx context.Context, machineID in
 	}
 	if st.EndedAt != nil {
 		var succID *int64
-		if sid, sErr := s.stores.DeliveryParity.GetSessionSuccessorID(ctx, req.SessionID); sErr == nil {
+		if sid, sErr := s.stores.DeliveryParity.GetSessionSuccessorID(ctx, req.SessionID); sErr == nil { // best effort: informative, the rejection stands
 			succID = sid
 		}
 		return domain.DeliverySessionState{}, &ConnectorWaitRejection{

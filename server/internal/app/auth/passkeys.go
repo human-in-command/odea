@@ -107,13 +107,19 @@ func (s *Service) CompletePasskeyLogin(
 }
 
 // LoadPasskeyRegistrationProfile loads the user's display identity and
-// existing passkey credential IDs, falling back to fallbackLogin when absent.
-func (s *Service) LoadPasskeyRegistrationProfile(ctx context.Context, userID int64, fallbackLogin string) PasskeyRegistrationProfile {
+// existing passkey credential IDs, falling back to fallbackLogin for an unknown
+// user; a failed read is an error.
+func (s *Service) LoadPasskeyRegistrationProfile(ctx context.Context, userID int64, fallbackLogin string) (PasskeyRegistrationProfile, error) {
 	profile := PasskeyRegistrationProfile{
 		UserName:    fallbackLogin,
 		DisplayName: fallbackLogin,
 	}
-	if email, dname, err := s.stores.PasskeySecurity.GetUserPasskeyIdentity(ctx, userID); err == nil {
+	email, dname, err := s.stores.PasskeySecurity.GetUserPasskeyIdentity(ctx, userID)
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+	case err != nil:
+		return PasskeyRegistrationProfile{}, fmt.Errorf("read passkey identity: %w", err)
+	default:
 		if email != "" {
 			profile.UserName = email
 		}
@@ -121,10 +127,12 @@ func (s *Service) LoadPasskeyRegistrationProfile(ctx context.Context, userID int
 			profile.DisplayName = dname
 		}
 	}
-	if ids, err := s.stores.PasskeySecurity.ListUserPasskeyCredentialIDs(ctx, userID); err == nil {
-		profile.ExcludeCredentialIDs = ids
+	ids, err := s.stores.PasskeySecurity.ListUserPasskeyCredentialIDs(ctx, userID)
+	if err != nil {
+		return PasskeyRegistrationProfile{}, fmt.Errorf("list passkey credentials: %w", err)
 	}
-	return profile
+	profile.ExcludeCredentialIDs = ids
+	return profile, nil
 }
 
 // RegisterPasskey persists a verified passkey factor and records a best-effort

@@ -175,8 +175,13 @@ func (h *Handler) finishIdleTakenSessions(ctx context.Context, acks []orchestrat
 		if a.Taken {
 			takenIDs = append(takenIDs, a.SessionID)
 			if idleSessionIDs[a.SessionID] {
-				_, _ = h.deps.Orchestration.FinishHandoffIfIdle(ctx, a.SessionID)
-				_, _ = h.deps.Orchestration.MaybeSendHandoffNoteReminder(ctx, a.SessionID)
+				// A failure here is retried by the handoff sweeper.
+				if _, err := h.deps.Orchestration.FinishHandoffIfIdle(ctx, a.SessionID); err != nil && h.deps.Logger != nil {
+					h.deps.Logger.WarnContext(ctx, "finish idle handoff failed", "session_id", a.SessionID, "error", err)
+				}
+				if _, err := h.deps.Orchestration.MaybeSendHandoffNoteReminder(ctx, a.SessionID); err != nil && h.deps.Logger != nil {
+					h.deps.Logger.WarnContext(ctx, "handoff note reminder failed", "session_id", a.SessionID, "error", err)
+				}
 			}
 		}
 	}
@@ -265,8 +270,7 @@ type connectorActivityStateRequest struct {
 	Detail     string   `json:"detail" api:"null,max=40"`
 	Since      string   `json:"since" api:"null,max=40"`
 	Background bool     `json:"background" api:"null"`
-	// Permission names the tool a blocked session waits on. The
-	// English keys are canonical; the legacy `outil` key is accepted.
+	// Permission names the awaited tool; the legacy `outil` key is accepted.
 
 	Permission *connectorActivityPermissionRequest `json:"permission" api:"title=-"`
 }

@@ -207,7 +207,7 @@ func TestAdminTelemetry_GracefulDefaultsAndHappyPaths(t *testing.T) {
 	if dbOK, inc := nilSvc.GetTechnicalDBTelemetry(ctx); dbOK || inc != 0 {
 		t.Fatalf("unexpected nil-repo technical: dbOK=%v inc=%d", dbOK, inc)
 	}
-	if ov := nilSvc.GetAdminConsoleOverview(ctx, now, now.Add(-90*time.Second)); ov.Users == nil || ov.Organizations == nil || ov.Machines == nil {
+	if ov, err := nilSvc.GetAdminConsoleOverview(ctx, now, now.Add(-90*time.Second)); err != nil || ov.Users == nil || ov.Organizations == nil || ov.Machines == nil {
 		t.Fatalf("unexpected nil-repo overview: %+v", ov)
 	}
 
@@ -226,7 +226,7 @@ func TestAdminTelemetry_GracefulDefaultsAndHappyPaths(t *testing.T) {
 	}
 	svc := newAdminTelemetryTestService(repo)
 	nilConsoleSvc := NewService(nil, Stores{AdminTelemetry: repo}, ports.NewFakeClock(now))
-	if ov := nilConsoleSvc.GetAdminConsoleOverview(ctx, now, now.Add(-90*time.Second)); ov.Users == nil || ov.Organizations == nil || ov.Machines == nil {
+	if ov, err := nilConsoleSvc.GetAdminConsoleOverview(ctx, now, now.Add(-90*time.Second)); err != nil || ov.Users == nil || ov.Organizations == nil || ov.Machines == nil {
 		t.Fatalf("unexpected nil-console overview: %+v", ov)
 	}
 	if h := svc.GetHandoffsTelemetry(ctx, 20); h.AvgCompletionS != 12.35 || h.Recent == nil {
@@ -241,8 +241,12 @@ func TestAdminTelemetry_GracefulDefaultsAndHappyPaths(t *testing.T) {
 	if dbOK, inc := svc.GetTechnicalDBTelemetry(ctx); !dbOK || inc != 4 {
 		t.Fatalf("unexpected technical telemetry: dbOK=%v inc=%d", dbOK, inc)
 	}
-	ov := svc.GetAdminConsoleOverview(ctx, now, now.Add(-90*time.Second))
-	if !ov.System.DBOK || ov.System.ActiveSessions != 5 || len(ov.Users) != 0 || len(ov.Organizations) != 1 || ov.Machines == nil {
+	if _, err := svc.GetAdminConsoleOverview(ctx, now, now.Add(-90*time.Second)); !errors.Is(err, repo.consoleUsersErr) {
+		t.Fatalf("expected the failed user list to fail the overview, got %v", err)
+	}
+	repo.consoleUsersErr = nil
+	ov, err := svc.GetAdminConsoleOverview(ctx, now, now.Add(-90*time.Second))
+	if err != nil || !ov.System.DBOK || ov.System.ActiveSessions != 5 || len(ov.Users) != 0 || len(ov.Organizations) != 1 || ov.Machines == nil {
 		t.Fatalf("unexpected console overview: %+v", ov)
 	}
 }

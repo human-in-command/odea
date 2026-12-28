@@ -60,12 +60,14 @@ func (s *Service) GetActivitySnapshot(
 	lastMsgs := make(map[int64]time.Time, len(sids))
 	lastHour := make(map[int64]sessionports.ActivityHourSummary, len(sids))
 	if len(sids) > 0 {
-		if lm, lmErr := s.stores.Activity.ListSessionLastMessages(ctx, sids, actor.UserID); lmErr == nil {
-			lastMsgs = lm
+		lastMsgs, err = s.stores.Activity.ListSessionLastMessages(ctx, sids, actor.UserID)
+		if err != nil {
+			return ActivitySnapshot{}, err
 		}
 		since := now.UTC().Add(-time.Hour).Truncate(time.Minute)
-		if lh, lhErr := s.stores.Activity.SumSessionActivityMinutesSince(ctx, sids, since); lhErr == nil {
-			lastHour = lh
+		lastHour, err = s.stores.Activity.SumSessionActivityMinutesSince(ctx, sids, since)
+		if err != nil {
+			return ActivitySnapshot{}, err
 		}
 	}
 

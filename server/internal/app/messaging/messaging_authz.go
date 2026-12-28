@@ -315,9 +315,12 @@ func (s *Service) resolveActorIdentity(ctx context.Context, actor domain.Actor, 
 		sid := actor.SessionID
 		handle := actor.Handle()
 		if handle == "" {
-			// A session actor that carries no names: the agent's own handle
-			// names the lines it writes.
-			handle, _ = s.stores.AgentIdentity.GetAgentHandle(ctx, actor.AgentID)
+			// A nameless session actor writes under the agent's own handle.
+			read, err := s.stores.AgentIdentity.GetAgentHandle(ctx, actor.AgentID)
+			if err != nil && !errors.Is(err, domain.ErrNotFound) {
+				return resolvedActorIdentity{}, err
+			}
+			handle = read
 		}
 		return resolvedActorIdentity{
 			agentID:   actor.AgentID,

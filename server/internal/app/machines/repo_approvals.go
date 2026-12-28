@@ -87,7 +87,11 @@ func (s *Service) RecordRepositoryApprovalRefusal(
 
 	lookupOwner := in.ActorUserID
 	if lookupOwner <= 0 && in.ActorMachineID > 0 {
-		if oid, err := s.stores.RepoApprovals.GetMachineOwnerUserID(ctx, in.ActorMachineID); err == nil {
+		oid, err := s.stores.RepoApprovals.GetMachineOwnerUserID(ctx, in.ActorMachineID)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return RepoApprovalRefusalResult{}, err
+		}
+		if err == nil {
 			lookupOwner = oid
 		}
 	}
@@ -102,17 +106,23 @@ func (s *Service) RecordRepositoryApprovalRefusal(
 		return RepoApprovalRefusalResult{}, nil
 	}
 
-	if state, stErr := s.stores.RepoApprovals.GetRepositoryInventoryChoiceState(ctx, target.MachineID, key); stErr == nil {
+	state, stErr := s.stores.RepoApprovals.GetRepositoryInventoryChoiceState(ctx, target.MachineID, key)
+	if stErr != nil && !errors.Is(stErr, domain.ErrNotFound) {
+		return RepoApprovalRefusalResult{}, stErr
+	}
+	if stErr == nil {
 		norm := strings.ToLower(strings.TrimSpace(state))
 		if norm == "confirmed" || norm == "excluded" {
 			return RepoApprovalRefusalResult{}, nil
 		}
 	}
-	if ignoredKeys, igErr := s.stores.RepoApprovals.ListIgnoredRepoKeysForMachine(ctx, target.MachineID); igErr == nil {
-		for _, k := range ignoredKeys {
-			if k == rawPath || domain.SameRepoPath(k, key) {
-				return RepoApprovalRefusalResult{}, nil
-			}
+	ignoredKeys, err := s.stores.RepoApprovals.ListIgnoredRepoKeysForMachine(ctx, target.MachineID)
+	if err != nil {
+		return RepoApprovalRefusalResult{}, err
+	}
+	for _, k := range ignoredKeys {
+		if k == rawPath || domain.SameRepoPath(k, key) {
+			return RepoApprovalRefusalResult{}, nil
 		}
 	}
 
@@ -203,13 +213,13 @@ func (s *Service) ListUnapprovedRepositories(
 	ctx context.Context,
 	ownerUserID int64,
 	inMemoryRefused []PendingRefusedRepo,
-) UnapprovedReposResult {
+) (UnapprovedReposResult, error) {
 	if ownerUserID <= 0 {
-		return UnapprovedReposResult{}
+		return UnapprovedReposResult{}, nil
 	}
 	machines, err := s.stores.RepoInventory.ListOwnedActiveMachineNames(ctx, ownerUserID)
 	if err != nil || len(machines) == 0 {
-		return UnapprovedReposResult{}
+		return UnapprovedReposResult{}, err
 	}
 
 	machineNames := make(map[int64]string, len(machines))
@@ -221,12 +231,21 @@ func (s *Service) ListUnapprovedRepositories(
 		}
 	}
 	if len(machineIDs) == 0 {
-		return UnapprovedReposResult{}
+		return UnapprovedReposResult{}, nil
 	}
 
-	choices, _ := s.stores.RepoInventory.ListInventoryChoicesForMachines(ctx, machineIDs)
-	ignored, _ := s.stores.RepoInventory.ListIgnoredReposForMachines(ctx, machineIDs)
-	installs, _ := s.stores.RepoInventory.ListInstallationsCapsForMachines(ctx, machineIDs)
+	choices, err := s.stores.RepoInventory.ListInventoryChoicesForMachines(ctx, machineIDs)
+	if err != nil {
+		return UnapprovedReposResult{}, err
+	}
+	ignored, err := s.stores.RepoInventory.ListIgnoredReposForMachines(ctx, machineIDs)
+	if err != nil {
+		return UnapprovedReposResult{}, err
+	}
+	installs, err := s.stores.RepoInventory.ListInstallationsCapsForMachines(ctx, machineIDs)
+	if err != nil {
+		return UnapprovedReposResult{}, err
+	}
 
 	inv := classifyMachineInventoryChoices(choices)
 	ignoredRepos := buildIgnoredReposMap(ignored)
@@ -253,7 +272,7 @@ func (s *Service) ListUnapprovedRepositories(
 		Candidates:       toUnapprovedRepoCandidates(filtered),
 		StaleRefusedKeys: stale,
 		MachineNames:     machineNames,
-	}
+	}, nil
 }
 
 type detectedRepoChoice struct {

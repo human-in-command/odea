@@ -121,7 +121,11 @@ func (h *Handler) handleTakeThreadMandate(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	view := h.buildThreadDetailJSON(r.Context(), actor, res.Thread)
+	view, err := h.buildThreadDetailJSON(r.Context(), actor, res.Thread)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	view.SystemMessageID = &res.SystemMessageID
 	httpx.WriteJSON(w, http.StatusOK, view)
 }

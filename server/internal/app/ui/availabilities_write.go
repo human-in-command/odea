@@ -147,6 +147,20 @@ func (s *Service) RevokeAvailability(ctx context.Context, actorUserID, availabil
 		}
 		return RevokeAvailabilityResult{}, err
 	}
+	var stopLiaison *RevokeAvailabilityStopLiaison
+	if cur.LiaisonSessionID != nil {
+		code, open, err := s.stores.AvailabilitiesWrite.GetOpenSessionCode(ctx, *cur.LiaisonSessionID)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return RevokeAvailabilityResult{}, err
+		}
+		if err == nil && open {
+			stopLiaison = &RevokeAvailabilityStopLiaison{
+				SessionID: *cur.LiaisonSessionID,
+				Code:      code,
+				How:       fmt.Sprintf("POST /api/v3/ui/sessions/%d/terminate", *cur.LiaisonSessionID),
+			}
+		}
+	}
 	threadsLeft, err := s.stores.AvailabilitiesWrite.RevokeAvailabilityTx(ctx, uiports.RevokeAvailabilityTxParams{
 		ActorUserID: actorUserID, AvailabilityID: availabilityID, AgentID: cur.AgentID, TeamID: cur.TeamID, Now: now,
 	})
@@ -155,16 +169,6 @@ func (s *Service) RevokeAvailability(ctx context.Context, actorUserID, availabil
 			return RevokeAvailabilityResult{}, domain.NotFound(apiv3.CodeNotFound, fmt.Sprintf("Availability %d was already withdrawn.", availabilityID), "Reload the availabilities list.")
 		}
 		return RevokeAvailabilityResult{}, err
-	}
-	var stopLiaison *RevokeAvailabilityStopLiaison
-	if cur.LiaisonSessionID != nil {
-		if code, open, err := s.stores.AvailabilitiesWrite.GetOpenSessionCode(ctx, *cur.LiaisonSessionID); err == nil && open {
-			stopLiaison = &RevokeAvailabilityStopLiaison{
-				SessionID: *cur.LiaisonSessionID,
-				Code:      code,
-				How:       fmt.Sprintf("POST /api/v3/ui/sessions/%d/terminate", *cur.LiaisonSessionID),
-			}
-		}
 	}
 	return RevokeAvailabilityResult{AvailabilityID: availabilityID, RevokedAt: now, ThreadsLeft: threadsLeft, StopLiaison: stopLiaison}, nil
 }

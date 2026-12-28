@@ -3,6 +3,7 @@ package orchestration
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -311,7 +312,11 @@ func (s *Service) closeDuePermissionRequest(ctx context.Context, pr domain.Permi
 	}
 	now := s.clock.Now().UTC()
 	state, reason := "", ""
-	if sess, err := s.sessions.GetSessionByID(ctx, pr.SessionID); err == nil && sess.EndedAt != nil {
+	sess, err := s.sessions.GetSessionByID(ctx, pr.SessionID)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return pr, err
+	}
+	if err == nil && sess.EndedAt != nil {
 		state, reason = "cancelled", domain.PermissionReasonSessionEnded
 	} else if !pr.ExpiresOn.IsZero() && !pr.ExpiresOn.After(now) {
 		state, reason = "expired", "expired"
@@ -319,7 +324,7 @@ func (s *Service) closeDuePermissionRequest(ctx context.Context, pr domain.Permi
 	if state == "" {
 		return pr, nil
 	}
-	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		closed, txErr := s.stores.Permissions.ClosePermissionRequest(txCtx, pr.RequestID, pr.MachineID, state, reason, now)
 		if txErr != nil {
 			return txErr
@@ -349,5 +354,5 @@ func (s *Service) markPermissionDecisionDelivered(ctx context.Context, pr domain
 	if pr.State != "allowed" && pr.State != "denied" {
 		return
 	}
-	_, _ = s.stores.PermissionLifecycle.MarkPermissionRequestDelivered(ctx, pr.RequestID, s.clock.Now().UTC())
+	_, _ = s.stores.PermissionLifecycle.MarkPermissionRequestDelivered(ctx, pr.RequestID, s.clock.Now().UTC()) // best effort: the next poll marks it
 }

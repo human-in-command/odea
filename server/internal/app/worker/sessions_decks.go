@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -177,7 +178,9 @@ func (s *Service) warnThreadlessCandidate(ctx context.Context, c workerports.Thr
 			return txErr
 		}
 		if c.LaunchOriginThreadID != nil {
-			_, _, _ = s.stores.ThreadOutputs.InsertSystemMessage(txCtx, *c.LaunchOriginThreadID, content, warnEvent, evData, nil, nil, now)
+			if _, _, txErr = s.stores.ThreadOutputs.InsertSystemMessage(txCtx, *c.LaunchOriginThreadID, content, warnEvent, evData, nil, nil, now); txErr != nil {
+				return txErr
+			}
 		}
 		// A sleeping session has no process to receive the warning: no breadcrumb
 		// goes to it, and the line stays in the thread's history (#1020).
@@ -211,7 +214,11 @@ func (s *Service) requestThreadlessTermination(ctx context.Context, c workerport
 		parentActionID *int64
 		spawnActPtr    *domain.Action
 	)
-	if spawnAct, spawnErr := s.stores.Actions.FindSpawnActionForSession(ctx, c.SessionID, c.MachineID, c.SessionKey); spawnErr == nil {
+	spawnAct, spawnErr := s.stores.Actions.FindSpawnActionForSession(ctx, c.SessionID, c.MachineID, c.SessionKey)
+	if spawnErr != nil && !errors.Is(spawnErr, domain.ErrNotFound) {
+		return nil, spawnErr
+	}
+	if spawnErr == nil {
 		pid := spawnAct.ID
 		parentActionID = &pid
 		spawnCopy := spawnAct
@@ -264,7 +271,9 @@ func (s *Service) requestThreadlessTermination(ctx context.Context, c workerport
 				return encErr
 			}
 			content := fmt.Sprintf("End requested for %s (no open thread left, action #%d).", label, act.ID)
-			_, _, _ = s.stores.ThreadOutputs.InsertSystemMessage(txCtx, *c.LaunchOriginThreadID, content, endEvent, evData, nil, nil, now)
+			if _, _, txErr = s.stores.ThreadOutputs.InsertSystemMessage(txCtx, *c.LaunchOriginThreadID, content, endEvent, evData, nil, nil, now); txErr != nil {
+				return txErr
+			}
 		}
 		return nil
 	})

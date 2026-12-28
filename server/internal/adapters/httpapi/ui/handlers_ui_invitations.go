@@ -111,7 +111,12 @@ func (h *Handler) handleUIAcceptInvitation(w http.ResponseWriter, r *http.Reques
 	if body.AsCurrentUser {
 		actor, _ := httpx.ActorFromContext(r.Context())
 		if !actor.IsAuthenticated() && h.deps.ResolveActor != nil {
-			if resolved, rErr := h.deps.ResolveActor(r.Context(), httpx.ExtractCredentials(r)); rErr == nil {
+			resolved, rErr := h.deps.ResolveActor(r.Context(), httpx.ExtractCredentials(r))
+			if rErr != nil && !errors.Is(rErr, domain.ErrUnauthorized) {
+				httpx.WriteError(w, r, h.deps.Logger, rErr)
+				return
+			}
+			if rErr == nil {
 				actor = resolved
 			}
 		}

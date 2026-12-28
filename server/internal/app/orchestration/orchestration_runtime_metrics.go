@@ -372,9 +372,12 @@ func (s *Service) autoHandoffSessionCooldowns(ctx context.Context, sessionID int
 	onCooldown := false
 	if s.ephemeral != nil {
 		cooldownKey := fmt.Sprintf("auto_handoff_cooldown:%d", sessionID)
-		if v, ok, err := s.ephemeral.GetKV(ctx, cooldownKey); err == nil && ok && len(v) > 0 {
-			onCooldown = true
+		raw, ok, err := s.ephemeral.GetKV(ctx, cooldownKey)
+		if err != nil {
+			s.deferredLogger().Warn("automatic handoff waits: cooldown read failed",
+				slog.Int64("session_id", sessionID), slog.String("error", err.Error()))
 		}
+		onCooldown = err != nil || (ok && len(raw) > 0)
 	}
 	onRefusalCooldown := s.isAutoHandoffRefusalOnCooldown(ctx, sessionID, now)
 	return onCooldown, onRefusalCooldown
@@ -424,7 +427,7 @@ const autoHandoffRefusalUntilKVPrefix = "auto_handoff_refusal_until:"
 func (s *Service) isAutoHandoffRefusalOnCooldown(ctx context.Context, sessionID int64, now time.Time) bool {
 	if s.ephemeral != nil {
 		key := fmt.Sprintf("%s%d", autoHandoffRefusalUntilKVPrefix, sessionID)
-		if v, ok, err := s.ephemeral.GetKV(ctx, key); err == nil && ok && len(v) > 0 {
+		if v, ok, err := s.ephemeral.GetKV(ctx, key); err == nil && ok && len(v) > 0 { // best effort: the in-process record answers
 			if until, pErr := time.Parse(time.RFC3339Nano, string(v)); pErr == nil {
 				return now.Before(until)
 			}
@@ -477,7 +480,7 @@ func (s *Service) recordAutoHandoffRefusalUntil(ctx context.Context, sessionID i
 func (s *Service) isAutoHandoffOwnerRateLimited(ctx context.Context, ownerID int64, now time.Time) bool {
 	key := fmt.Sprintf("%s%d", autoHandoffOwnerKVPrefix, ownerID)
 	if s.ephemeral != nil {
-		if v, ok, err := s.ephemeral.GetKV(ctx, key); err == nil && ok && len(v) > 0 {
+		if v, ok, err := s.ephemeral.GetKV(ctx, key); err == nil && ok && len(v) > 0 { // best effort: the in-process record answers
 			ts, pErr := time.Parse(time.RFC3339Nano, string(v))
 			if pErr != nil || domain.AutoHandoffPaceWaits(&ts, now) {
 				return true

@@ -234,7 +234,8 @@ func (h *Handler) applyForYouThreadSpaces(ctx context.Context, userID int64, s *
 	httpx.ApplyThreadSpaces(s.decks, contexts)
 	httpx.ApplyThreadSpaces(s.joinRequests, contexts)
 	if len(s.decks) > 0 || len(s.documents) > 0 {
-		repoSlots, repoColors := h.loadRepoColorSlots(ctx, userID)
+		repoSlots, repoColors, err := h.loadRepoColorSlots(ctx, userID)
+		s.unread.Read(ctx, apiv3.UnreadPartRepoColors, err)
 		applyDeckThreadProjectsAndColors(s.decks, contexts, repoSlots, repoColors)
 		applyDeckThreadProjectsAndColors(s.documents, contexts, repoSlots, repoColors)
 	}

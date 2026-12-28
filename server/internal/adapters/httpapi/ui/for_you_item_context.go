@@ -107,7 +107,8 @@ func (h *Handler) applyForYouItemContext(ctx context.Context, userID int64, sect
 			}
 		}
 	}
-	repoSlots, repoColors := h.loadRepoColorSlots(ctx, userID)
+	repoSlots, repoColors, err := h.loadRepoColorSlots(ctx, userID)
+	sections.unread.Read(ctx, apiv3.UnreadPartRepoColors, err)
 	itemLookup := forYouItemLookup{
 		SessionProjects: h.loadSessionProjects(ctx, userID, mapKeysInt64(sessionIDs)),
 		Threads:         threads,

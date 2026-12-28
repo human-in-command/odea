@@ -108,23 +108,20 @@ func TestGetActivitySnapshotWithAndWithoutSessions(t *testing.T) {
 	}
 }
 
-func TestGetActivitySnapshotBestEffortSecondaryReads(t *testing.T) {
+func TestGetActivitySnapshotRefusesUnreadSecondaryReads(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 14, 10, 30, 0, 0, time.UTC)
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
-	repo := &sessionActivityStubRepo{
-		sessions:    []sessionports.ActivitySessionRow{{SessionID: 11, Code: "aaaaa", AgentName: "alice"}},
-		lastMsgsErr: errors.New("messages unavailable"),
-		hourSumsErr: errors.New("activity unavailable"),
-	}
-	svc := NewService(nil, Stores{Activity: repo}, nil, nil, "test")
-
-	snap, err := svc.GetActivitySnapshot(context.Background(), actor, "", now)
-	if err != nil {
-		t.Fatalf("expected best-effort secondary reads, got error: %v", err)
-	}
-	if len(snap.Sessions) != 1 || len(snap.LastMessages) != 0 || len(snap.LastHourBySID) != 0 {
-		t.Fatalf("unexpected snapshot: %+v", snap)
+	down := errors.New("store down")
+	for name, repo := range map[string]*sessionActivityStubRepo{
+		"last messages": {lastMsgsErr: down},
+		"last hour":     {hourSumsErr: down},
+	} {
+		repo.sessions = []sessionports.ActivitySessionRow{{SessionID: 11, Code: "aaaaa", AgentName: "alice"}}
+		svc := NewService(nil, Stores{Activity: repo}, nil, nil, "test")
+		if _, err := svc.GetActivitySnapshot(context.Background(), actor, "", now); !errors.Is(err, down) {
+			t.Fatalf("%s: err = %v, want %v", name, err, down)
+		}
 	}
 }
 

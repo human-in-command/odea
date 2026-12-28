@@ -95,7 +95,11 @@ func (s *EnrollmentService) VerifyInstallationCode(ctx context.Context, codeHash
 		return VerifyInstallationCodeResult{}, err
 	}
 	if rec.MachineID != nil {
-		if bound, err := s.stores.Installed.GetBoundMachineReturnInfo(ctx, *rec.MachineID); err == nil {
+		bound, err := s.stores.Installed.GetBoundMachineReturnInfo(ctx, *rec.MachineID)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return VerifyInstallationCodeResult{}, err
+		}
+		if err == nil {
 			if bound.IsOperator {
 				return VerifyInstallationCodeResult{}, domain.OperatorEntryNotEnrollable()
 			}
@@ -141,7 +145,10 @@ func (s *EnrollmentService) verifyOwnerMachineState(ctx context.Context, ownerUs
 			MergedInto: mergedInto,
 		}, nil
 	}
-	activeCount, _ := s.stores.NameChecks.CountActiveTokensForOwnerMachineName(ctx, ownerUserID, machineName)
+	activeCount, err := s.stores.NameChecks.CountActiveTokensForOwnerMachineName(ctx, ownerUserID, machineName)
+	if err != nil {
+		return VerifyInstallationCodeResult{}, err
+	}
 	if activeCount > 0 {
 		return VerifyInstallationCodeResult{State: domain.EnrollRepoStateExists}, nil
 	}

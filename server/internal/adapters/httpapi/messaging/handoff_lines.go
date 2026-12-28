@@ -36,7 +36,7 @@ func (h *Handler) shareHandoffLines(ctx context.Context, viewerUserID int64, ite
 	}
 	own := make(map[int64]bool, len(ids))
 	if viewerUserID > 0 && len(ids) > 0 {
-		if got, err := h.deps.ListOwnedHandoffIDs(ctx, viewerUserID, ids); err == nil {
+		if got, err := h.deps.ListOwnedHandoffIDs(ctx, viewerUserID, ids); err == nil { // best effort: unread, the line is shared as to someone else: hides more
 			own = got
 		}
 	}

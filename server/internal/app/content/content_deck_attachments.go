@@ -184,7 +184,11 @@ func (s *Service) AttachDeckInTx(txCtx context.Context, actor domain.Actor, targ
 		return AttachDeckResult{}, err
 	}
 	if !inserted {
-		if existing, gErr := s.stores.DeckThreadLinks.GetDeckThreadLink(txCtx, deckID, targetThreadID); gErr == nil {
+		existing, gErr := s.stores.DeckThreadLinks.GetDeckThreadLink(txCtx, deckID, targetThreadID)
+		if gErr != nil && !errors.Is(gErr, domain.ErrNotFound) {
+			return AttachDeckResult{}, gErr
+		}
+		if gErr == nil {
 			accessMode = existing.AccessMode
 			effectiveMode = domain.EffectiveDeckAccessMode(existing.IsOrigin, existing.AccessMode, info.OriginThread.HasActiveGateway)
 		}
@@ -203,8 +207,7 @@ func (s *Service) AttachDeckInTx(txCtx context.Context, actor domain.Actor, targ
 	}, nil
 }
 
-// attachTargetPolicy loads the target thread's deck policy, refusing unknown or
-// out-of-scope targets uniformly as a missing thread.
+// attachTargetPolicy refuses unknown and out-of-scope targets as a missing thread.
 func (s *Service) attachTargetPolicy(ctx context.Context, actor domain.Actor, targetThreadID int64, now time.Time) (domain.ThreadDeckPolicy, error) {
 	targetPol, err := s.stores.DeckThreadPolicies.GetThreadDeckPolicy(ctx, targetThreadID, now)
 	if err != nil {

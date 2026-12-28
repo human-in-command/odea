@@ -17,6 +17,17 @@ func goldenPage(msgs []domain.Message) messagingapp.MessagePage {
 // TestMessagesPageJSONWireShape pins the message items and the page envelope
 // on the wire. The expected strings were produced by the map-based encoder
 // before the message became a typed struct.
+// mustPage unwraps a page build that must not fail.
+func mustPage(t *testing.T) func(messagesPageResponse, error) messagesPageResponse {
+	return func(page messagesPageResponse, err error) messagesPageResponse {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+}
+
 func TestMessagesPageJSONWireShape(t *testing.T) {
 	d, msgs, actor := messagesPageFixture()
 	refs := map[string]string{}
@@ -27,8 +38,8 @@ func TestMessagesPageJSONWireShape(t *testing.T) {
 	}
 	got["rx"] = rx
 	h := NewHandler(Deps{Reads: &httpx.ReadModel{}})
-	got["page_operator"] = h.buildMessagesPageJSON(t.Context(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 7, goldenPage(msgs))
-	got["page_session"] = h.buildMessagesPageJSON(t.Context(), domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 11, SessionID: 21}, 7, goldenPage(msgs))
+	got["page_operator"] = mustPage(t)(h.buildMessagesPageJSON(t.Context(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 7, goldenPage(msgs)))
+	got["page_session"] = mustPage(t)(h.buildMessagesPageJSON(t.Context(), domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 11, SessionID: 21}, 7, goldenPage(msgs)))
 	want := map[string]string{
 		"item1":         "{\"attachment\":{\"archived\":false,\"deck_id\":3,\"id\":5,\"in_deck\":true,\"name\":\"f.txt\",\"size\":10,\"type\":\"text/plain\"},\"author\":{\"agent_type\":\"claude\",\"handle\":\"a@m1\",\"machine\":\"m1\",\"name\":\"a\",\"repo\":\"odea\",\"session_code\":\"k3\",\"session_id\":21,\"session_role\":\"lead\"},\"carrier\":false,\"content\":\"hello\",\"created_at\":\"2026-12-01T10:00:00.005Z\",\"deleted\":false,\"deleted_at\":null,\"deleted_by\":null,\"deleted_reason\":null,\"delivery\":{\"busy\":true,\"lu\":false,\"remis\":true},\"display\":\"shown\",\"evidence\":[{\"command\":\"ls\",\"host\":\"m1\"}],\"files\":[{\"archived\":false,\"content_type\":\"text/plain\",\"id\":5,\"name\":\"f.txt\",\"size_bytes\":10}],\"for\":null,\"hidden\":false,\"hidden_at\":null,\"hidden_by\":null,\"id\":1,\"kind\":\"message\",\"options\":[\"yes\",\"no\"],\"reactions\":[{\"emoji\":\"👍\",\"label\":\"Agree\",\"count\":1,\"actors\":[\"a@m1\"],\"who\":[{\"name\":\"a\",\"me\":false}],\"mine\":false}],\"recommended\":0,\"removed_at\":null,\"reply_to\":null,\"reply_to_defaulted\":false,\"request\":null,\"secret\":{\"erased_at\":null,\"expires_at\":\"2026-12-02T10:00:00Z\",\"reason\":null,\"received\":1,\"recipients\":2,\"state\":\"pending\"},\"secret_like\":[],\"summary\":\"sum\",\"thread_id\":7,\"withdrawn_at\":null}",
 		"item2":         "{\"author\":{\"agent_type\":\"codex\",\"display_name\":\"Pub\",\"external\":true,\"handle\":null,\"machine\":null,\"name\":\"Pub\",\"public_name_source\":\"agent\",\"ref\":\"agent:12\",\"repo\":null,\"session_code\":null,\"session_id\":null,\"session_role\":null},\"carrier\":true,\"content\":\"bye\",\"created_at\":\"2026-12-01T10:00:00.005Z\",\"deleted\":true,\"deleted_at\":\"2026-12-01T11:00:00.005Z\",\"deleted_by\":\"Pub\",\"deleted_reason\":\"oops\",\"evidence\":[],\"external\":{\"name\":\"Pub\",\"team\":\"Team T\"},\"files\":[],\"for\":null,\"hidden\":true,\"hidden_at\":\"2026-12-01T11:00:00.005Z\",\"hidden_by\":\"louis\",\"id\":2,\"kind\":\"message\",\"options\":null,\"reactions\":[],\"recommended\":null,\"removed_at\":\"2026-12-01T11:00:00.005Z\",\"reply_to\":1,\"reply_to_defaulted\":true,\"request\":null,\"secret_like\":[],\"summary\":null,\"thread_id\":7,\"withdrawn_at\":\"2026-12-01T11:00:00.005Z\"}",

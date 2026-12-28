@@ -234,10 +234,13 @@ func TestListUnapprovedRepositories_MergesFiltersAndSorts(t *testing.T) {
 		},
 	}
 	svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
-	res := svc.ListUnapprovedRepositories(context.Background(), 1, []PendingRefusedRepo{
+	res, err := svc.ListUnapprovedRepositories(context.Background(), 1, []PendingRefusedRepo{
 		{MachineID: 20, Key: "/srv/refused", Path: "/srv/refused", Name: "refused", Tool: "claude", RequestedAt: tNew},
 		{MachineID: 10, Key: "/srv/confirmed", Path: "/srv/confirmed", Name: "confirmed", Tool: "codex", RequestedAt: tNew},
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if len(res.StaleRefusedKeys) != 3 {
 		t.Fatalf("expected 3 stale keys (confirmed, trusted, ignored), got %d: %+v", len(res.StaleRefusedKeys), res.StaleRefusedKeys)
@@ -281,7 +284,10 @@ func TestListUnapprovedRepositories_TrustedRootAndRequestedName(t *testing.T) {
 		},
 	}
 	svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
-	res := svc.ListUnapprovedRepositories(context.Background(), 1, nil)
+	res, err := svc.ListUnapprovedRepositories(context.Background(), 1, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(res.Candidates) != 1 {
 		t.Fatalf("expected 1 candidate (requested under trusted_root only), got %d: %+v", len(res.Candidates), res.Candidates)
 	}

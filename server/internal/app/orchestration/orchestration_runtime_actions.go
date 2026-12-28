@@ -106,9 +106,11 @@ func (s *Service) checkLaunchTerminationLauncher(ctx context.Context, actor doma
 	// launches initiated by themselves (or by a session in their handoff lineage).
 	var lineage []int64
 	if actor.Kind == domain.ActorSession && actor.SessionID > 0 {
-		if lin, linErr := s.stores.Authz.GetSessionLineage(ctx, actor.SessionID); linErr == nil {
-			lineage = lin
+		lin, linErr := s.stores.Authz.GetSessionLineage(ctx, actor.SessionID)
+		if linErr != nil {
+			return linErr
 		}
+		lineage = lin
 	}
 	var launchRequesters []int64
 	if act.RequesterSessionID != nil && *act.RequesterSessionID > 0 {

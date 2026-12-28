@@ -527,7 +527,7 @@ func (h *Handler) loadForYouDocumentsAndDecks(ctx context.Context, userID int64,
 	}
 	previews := map[int64]httpx.DeckPreview{}
 	if len(ids) > 0 {
-		if p, perr := h.deps.Content.LoadDeckPreviewsBulk(ctx, ids); perr == nil {
+		if p, perr := h.deps.Content.LoadDeckPreviewsBulk(ctx, ids); perr == nil { // best effort: the cards are served without previews
 			previews = p
 		}
 	}

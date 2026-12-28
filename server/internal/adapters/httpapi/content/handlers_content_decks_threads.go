@@ -55,7 +55,11 @@ func (h *Handler) handleAttachDeck(w http.ResponseWriter, r *http.Request) {
 	if res.MessageID > 0 {
 		h.deps.PublishThreadMessageWakeup(r.Context(), targetThreadID, res.MessageID, domain.MessageKindSystem)
 	}
-	links, _ := h.deps.Content.ListDeckThreads(r.Context(), actor, targetThreadID, res.DeckID)
+	links, err := h.deps.Content.ListDeckThreads(r.Context(), actor, targetThreadID, res.DeckID)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	attachedJSON, attachedCount := DeckThreadLinksToJSON(links)
 	status := http.StatusCreated
 	if res.AlreadyAttached {

@@ -21,8 +21,7 @@ type requestIDKey struct{}
 type ActorContextKey struct{}
 type shutdownCtxKey struct{}
 
-// WithShutdownContext attaches a server-lifecycle context to ctx so transport
-// error handlers can distinguish server shutdown from client disconnects.
+// WithShutdownContext lets transport errors tell a shutdown from a disconnect.
 func WithShutdownContext(ctx, shutdownCtx context.Context) context.Context {
 	if shutdownCtx == nil {
 		return ctx
@@ -117,9 +116,9 @@ func (rt *responseTracker) Write(p []byte) (int, error) {
 	if rt.status >= http.StatusBadRequest && rt.refusalCode == "" && rt.errBuf.Len() < functionalMaxErrorSniffBytes {
 		rem := functionalMaxErrorSniffBytes - rt.errBuf.Len()
 		if len(p) > rem {
-			_, _ = rt.errBuf.Write(p[:rem])
+			_, _ = rt.errBuf.Write(p[:rem]) // best effort: a buffer write never fails
 		} else {
-			_, _ = rt.errBuf.Write(p)
+			_, _ = rt.errBuf.Write(p) // best effort: a buffer write never fails
 		}
 	}
 	n, err := rt.ResponseWriter.Write(p)
@@ -428,8 +427,7 @@ func RemotePeerIP(r *http.Request) (netip.Addr, bool) {
 	return peer.Unmap(), true
 }
 
-// IsTrustedProxyPeer reports whether r arrives directly from a loopback or
-// private-network peer (such as a local or container reverse proxy).
+// IsTrustedProxyPeer reports a loopback or private-network immediate peer.
 func IsTrustedProxyPeer(r *http.Request) bool {
 	peer, ok := RemotePeerIP(r)
 	return ok && (peer.IsLoopback() || peer.IsPrivate())

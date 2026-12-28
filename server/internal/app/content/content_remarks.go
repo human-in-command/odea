@@ -11,8 +11,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AddDeckGlobalRemarkResult holds the created global deck remark and its
-// author identity.
+// AddDeckGlobalRemarkResult is the created remark and its author.
 type AddDeckGlobalRemarkResult struct {
 	DeckID   int64
 	RemarkID int64
@@ -40,7 +39,10 @@ func (s *Service) LoadDeckRemarkPage(ctx context.Context, actor domain.Actor, th
 			readableTIDs = append(readableTIDs, tid)
 		}
 	}
-	total, _ := s.stores.RemarkReads.CountDeckRemarksByThreads(ctx, deckID, readableTIDs)
+	total, err := s.stores.RemarkReads.CountDeckRemarksByThreads(ctx, deckID, readableTIDs)
+	if err != nil {
+		return nil, 0, err
+	}
 	items, err := s.stores.RemarkReads.ListDeckRemarkItems(ctx, deckID, readableTIDs, afterID, limit+1)
 	if err != nil {
 		return nil, 0, err
@@ -92,7 +94,7 @@ func (s *Service) AddDeckGlobalRemark(ctx context.Context, actor domain.Actor, d
 	if err != nil {
 		return AddDeckGlobalRemarkResult{}, err
 	}
-	author, _ := s.stores.RemarkWrites.GetAgentIdentity(ctx, byAgent)
+	author, _ := s.stores.RemarkWrites.GetAgentIdentity(ctx, byAgent) // best effort: the remark is saved, only its author name is missing
 	author.SessionID = bySession
 	woken := s.warnDeckOwnerOfRemark(ctx, actor, threadID, deck)
 	return AddDeckGlobalRemarkResult{

@@ -92,7 +92,10 @@ func (s *Service) PreviewInvitation(ctx context.Context, code string) (UIInvitat
 	if row.Email != nil {
 		if e, refusal := domain.ValidateEmail(*row.Email); refusal == nil {
 			validEmail = &e
-			takenNames, _ := s.stores.Invitations.ListUserDisplayNames(ctx)
+			takenNames, err := s.stores.Invitations.ListUserDisplayNames(ctx)
+			if err != nil {
+				return UIInvitationPreviewResult{}, err
+			}
 			dn := freeDisplayName(proposedNameFromEmail(e), takenNames)
 			proposedName = &dn
 		}

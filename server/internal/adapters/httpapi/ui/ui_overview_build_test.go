@@ -519,7 +519,10 @@ func TestOverviewBuildAssemblyJSONParity(t *testing.T) {
 		},
 	})
 
-	resp := h.buildUIOverviewJSON(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 7}, 3)
+	resp, err := h.buildUIOverviewJSON(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 7}, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if workRepo.bundleCalls != 1 {
 		t.Fatalf("bundleCalls = %d, want 1", workRepo.bundleCalls)
 	}

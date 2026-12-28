@@ -189,7 +189,7 @@ func (r *teamContextsRepo) TeamContextTagsByIDs(context.Context, []int64) (map[i
 type viewsRepo struct{ uiports.ViewsRepository }
 
 func (r *viewsRepo) GetUserProfile(context.Context, int64) (uiports.UIUserProfile, error) {
-	return uiports.UIUserProfile{}, errors.New("no profile in this test")
+	return uiports.UIUserProfile{}, nil
 }
 func (r *viewsRepo) GetForYou(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
 	return uiports.UIForYouData{}, nil

@@ -100,7 +100,7 @@ func (h *Handler) threadGoalReviewFields(ctx context.Context, d domain.ThreadDet
 	if reviewedAt != nil {
 		goalDate = httpx.PtrOf(domain.GoalShortDate(reviewedAt))
 		if h.deps.Messaging != nil {
-			if n, err := h.deps.Messaging.CountGoalMessagesSince(ctx, d.ID, *reviewedAt); err == nil {
+			if n, err := h.deps.Messaging.CountGoalMessagesSince(ctx, d.ID, *reviewedAt); err == nil { // best effort: the goal is then not flagged stale
 				goalMsgsSince = n
 			}
 		}

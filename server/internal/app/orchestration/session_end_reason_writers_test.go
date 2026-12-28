@@ -93,7 +93,7 @@ func (o *endWritersOrchStub) GetSessionLastSpawnAction(_ context.Context, _ int6
 }
 
 func (o *endWritersOrchStub) GetSessionHandoffMetadata(_ context.Context, _ int64) (string, string, *int64, error) {
-	return "", "", nil, domain.ErrNotFound
+	return "", "", nil, nil
 }
 
 func (o *endWritersOrchStub) SetHandoffEnd(_ context.Context, _ int64, _ string, _ *int64) error {
@@ -278,10 +278,15 @@ func TestTerminateCreatorsWriteClosedEndReason(t *testing.T) {
 	t.Run("finishOldSession writes handoff", func(t *testing.T) {
 		orchStub := &endWritersOrchStub{lastSpawn: &domain.Action{ID: 5}}
 		svc := newEndWritersTestService(orchStub, nil, now)
-		svc.finishOldSession(ctx, domain.Handoff{ID: 9, RequesterKind: "operator", RequesterHandle: "Odea"}, domain.SessionDetail{
+		old := domain.SessionDetail{
 			Session:   domain.Session{ID: 103, Code: "c103", SessionKey: "k103", Adapter: "gemini"},
 			MachineID: 5,
-		}, "succ", false, now)
+		}
+		end, err := svc.readOldSessionEnd(ctx, old)
+		if err != nil {
+			t.Fatal(err)
+		}
+		svc.finishOldSession(ctx, domain.Handoff{ID: 9, RequesterKind: "operator", RequesterHandle: "Odea"}, old, end, "succ", false, now)
 		if len(orchStub.created) != 1 {
 			t.Fatalf("created = %d, want 1", len(orchStub.created))
 		}

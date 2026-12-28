@@ -37,8 +37,7 @@ func (h *Handler) handleConnectorActions(w http.ResponseWriter, r *http.Request)
 		Items:      items,
 		ServerTime: h.deps.Clock.Now().UTC().Format(time.RFC3339Nano),
 	}
-	// A connector rereads its configuration when this differs from the version
-	// it last read.
+	// A connector rereads its configuration when this version changes.
 	if res.ConfigVersion != "" {
 		cfgVersion := res.ConfigVersion
 		resp.Configuration = &cfgVersion
@@ -358,8 +357,7 @@ func (h *Handler) handleListUIHandoffs(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	// A failed status read leaves the return status out, as before.
-	statuses, _ := h.deps.Orchestration.ListHandoffReturnStatuses(r.Context(), list, 0)
+	statuses, _ := h.deps.Orchestration.ListHandoffReturnStatuses(r.Context(), list, 0) // best effort: the list is served without the return statuses
 	items := make([]HandoffJSON, 0, len(list))
 	for _, item := range list {
 		items = append(items, HandoffToJSON(item, statuses[item.ID]))
@@ -386,7 +384,7 @@ func (h *Handler) handleMarkHandoffSeen(w http.ResponseWriter, r *http.Request) 
 	}
 	var retStatus *domain.HandoffReturnStatus
 	if handoff.State == domain.HandoffStateDone {
-		if st, err := h.deps.Orchestration.GetHandoffReturnStatus(r.Context(), handoff.ID, 0); err == nil {
+		if st, err := h.deps.Orchestration.GetHandoffReturnStatus(r.Context(), handoff.ID, 0); err == nil { // best effort: the handoff is marked seen, without its return status
 			retStatus = st
 		}
 	}

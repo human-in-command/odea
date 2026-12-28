@@ -2,6 +2,7 @@ package messaging
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -10,13 +11,19 @@ import (
 )
 
 // loadDetailHuman loads the name and the human agent of the viewer.
-func (h *Handler) loadDetailHuman(ctx context.Context, userID int64) (humanAgentID int64, humanName string) {
+func (h *Handler) loadDetailHuman(ctx context.Context, userID int64) (humanAgentID int64, humanName string, err error) {
 	if h.deps.Messaging == nil || userID <= 0 {
-		return 0, ""
+		return 0, "", nil
 	}
-	humanName, _ = h.deps.Messaging.GetUserDisplayNameOrLogin(ctx, userID)
-	humanAgentID, _ = h.deps.Messaging.GetDetailHumanAgentID(ctx, userID)
-	return humanAgentID, humanName
+	humanName, err = h.deps.Messaging.GetUserDisplayNameOrLogin(ctx, userID)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return 0, "", err
+	}
+	humanAgentID, err = h.deps.Messaging.GetDetailHumanAgentID(ctx, userID)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return 0, "", err
+	}
+	return humanAgentID, humanName, nil
 }
 
 // loadRepoTints loads the repo colour slots and custom hex colours of a user.

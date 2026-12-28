@@ -139,11 +139,7 @@
   {
     "Case": "login lookup fails",
     "Outcome": [
-      "error not_same_account: This enrollment request targets account \"alice\", not \"\".",
-      "status 409 code not_same_account",
-      "why This enrollment request targets account \"alice\", not \"\".",
-      "what Deny this code; the target account must install its own machine.",
-      "kind conflict fields []"
+      "error boom"
     ],
     "Calls": [
       "tx.begin",

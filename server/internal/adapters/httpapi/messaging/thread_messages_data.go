@@ -3,6 +3,7 @@ package messaging
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"time"
 
@@ -14,70 +15,84 @@ import (
 // loadMessageThreadAgents adds the thread's participants, pending invite
 // targets and reactors to agentIDSet, so participants and reactions always
 // have public names resolved for foreign agents, and returns the thread's team.
-func (h *Handler) loadMessageThreadAgents(ctx context.Context, threadID int64, agentIDSet map[int64]struct{}) int64 {
+func (h *Handler) loadMessageThreadAgents(ctx context.Context, threadID int64, agentIDSet map[int64]struct{}) (int64, error) {
 	var msgThreadTeamID int64
-	if h.deps.Messaging != nil && threadID > 0 {
-		if tidPtr, err := h.deps.Messaging.GetThreadTeamID(ctx, threadID); err == nil && tidPtr != nil && *tidPtr > 0 {
-			msgThreadTeamID = *tidPtr
-		}
-		if aids, err := h.deps.Messaging.ListThreadInvolvedAgentIDs(ctx, threadID); err == nil {
-			for _, aid := range aids {
-				if aid > 0 {
-					agentIDSet[aid] = struct{}{}
-				}
-			}
+	if h.deps.Messaging == nil || threadID <= 0 {
+		return msgThreadTeamID, nil
+	}
+	tidPtr, err := h.deps.Messaging.GetThreadTeamID(ctx, threadID)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return 0, err
+	}
+	if err == nil && tidPtr != nil && *tidPtr > 0 {
+		msgThreadTeamID = *tidPtr
+	}
+	aids, err := h.deps.Messaging.ListThreadInvolvedAgentIDs(ctx, threadID)
+	if err != nil {
+		return 0, err
+	}
+	for _, aid := range aids {
+		if aid > 0 {
+			agentIDSet[aid] = struct{}{}
 		}
 	}
-	return msgThreadTeamID
+	return msgThreadTeamID, nil
 }
 
 // loadMessageThreadTeamName loads the name of the team of a team-scoped thread.
-func (h *Handler) loadMessageThreadTeamName(ctx context.Context, threadID int64) string {
+func (h *Handler) loadMessageThreadTeamName(ctx context.Context, threadID int64) (string, error) {
 	if h.deps.Messaging == nil || threadID <= 0 {
-		return ""
+		return "", nil
 	}
-	name, _ := h.deps.Messaging.GetTeamThreadTeamName(ctx, threadID)
-	return name
+	name, err := h.deps.Messaging.GetTeamThreadTeamName(ctx, threadID)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return "", err
+	}
+	return name, nil
 }
 
 // loadMessageAttachments loads the attachment of each message.
-func (h *Handler) loadMessageAttachments(ctx context.Context, msgIDs []int64, d *messagesPageData) {
+func (h *Handler) loadMessageAttachments(ctx context.Context, msgIDs []int64, d *messagesPageData) error {
 	if h.deps.Messaging == nil {
-		return
+		return nil
 	}
-	attachmentsByMsg := d.attachmentsByMsg
-	if rows, err := h.deps.Messaging.ListMessageAttachmentsRaw(ctx, msgIDs); err == nil {
-		for _, r := range rows {
-			attachmentsByMsg[r.MsgID] = messageAttachmentResponse{
-				Archived: r.ArchivedAt != nil,
-				DeckID:   r.DeckID,
-				ID:       r.AttID,
-				InDeck:   r.DeckID != nil,
-				Name:     r.AttName,
-				Size:     r.SizeBytes,
-				Type:     r.AttType,
-			}
+	rows, err := h.deps.Messaging.ListMessageAttachmentsRaw(ctx, msgIDs)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		d.attachmentsByMsg[r.MsgID] = messageAttachmentResponse{
+			Archived: r.ArchivedAt != nil,
+			DeckID:   r.DeckID,
+			ID:       r.AttID,
+			InDeck:   r.DeckID != nil,
+			Name:     r.AttName,
+			Size:     r.SizeBytes,
+			Type:     r.AttType,
 		}
 	}
+	return nil
 }
 
 // loadMessageFiles loads the files of each message, in order.
-func (h *Handler) loadMessageFiles(ctx context.Context, msgIDs []int64, d *messagesPageData) {
+func (h *Handler) loadMessageFiles(ctx context.Context, msgIDs []int64, d *messagesPageData) error {
 	if h.deps.Messaging == nil {
-		return
+		return nil
 	}
-	filesByMsg := d.filesByMsg
-	if rows, err := h.deps.Messaging.ListMessageFilesRaw(ctx, msgIDs); err == nil {
-		for _, r := range rows {
-			filesByMsg[r.MsgID] = append(filesByMsg[r.MsgID], messageFileResponse{
-				Archived:    r.Archived,
-				ContentType: r.AttType,
-				ID:          r.AttID,
-				Name:        r.AttName,
-				SizeBytes:   r.SizeBytes,
-			})
-		}
+	rows, err := h.deps.Messaging.ListMessageFilesRaw(ctx, msgIDs)
+	if err != nil {
+		return err
 	}
+	for _, r := range rows {
+		d.filesByMsg[r.MsgID] = append(d.filesByMsg[r.MsgID], messageFileResponse{
+			Archived:    r.Archived,
+			ContentType: r.AttType,
+			ID:          r.AttID,
+			Name:        r.AttName,
+			SizeBytes:   r.SizeBytes,
+		})
+	}
+	return nil
 }
 
 // messageExtraNeeds are the identities that the extras of a page name and the
@@ -217,48 +232,54 @@ func (h *Handler) loadExtraIdentities(ctx context.Context, actor domain.Actor, t
 
 // loadMessageSecrets loads the metadata of the secrets entrusted in the
 // thread; never the plaintext.
-func (h *Handler) loadMessageSecrets(ctx context.Context, threadID int64, d *messagesPageData) {
+func (h *Handler) loadMessageSecrets(ctx context.Context, threadID int64, d *messagesPageData) error {
 	if h.deps.Messaging == nil {
-		return
+		return nil
 	}
 	secretsByMsg, secretsMap := d.secretsByMsg, d.secretsMap
-	// Load entrusted secrets metadata for this thread (never exposes plaintext).
-	if rows, err := h.deps.Messaging.ListThreadSecretMeta(ctx, threadID); err == nil {
-		for _, r := range rows {
-			st := domain.MessageSecretState(domain.MessageSecretStatePending)
-			if r.ErasedAt != nil {
-				st = domain.MessageSecretStateErased
-			}
-			sObj := messageSecretResponse{
-				ErasedAt:   httpx.NullableTimeStr(r.ErasedAt),
-				ExpiresAt:  r.ExpiresAt.UTC().Format(time.RFC3339Nano),
-				Reason:     r.ErasedReason,
-				Received:   r.GotCnt,
-				Recipients: r.RecCnt,
-				State:      st,
-			}
-			secretsByMsg[r.MsgID] = sObj
-			secretsMap[strconv.FormatInt(r.MsgID, 10)] = sObj
-		}
+	rows, err := h.deps.Messaging.ListThreadSecretMeta(ctx, threadID)
+	if err != nil {
+		return err
 	}
+	for _, r := range rows {
+		st := domain.MessageSecretState(domain.MessageSecretStatePending)
+		if r.ErasedAt != nil {
+			st = domain.MessageSecretStateErased
+		}
+		sObj := messageSecretResponse{
+			ErasedAt:   httpx.NullableTimeStr(r.ErasedAt),
+			ExpiresAt:  r.ExpiresAt.UTC().Format(time.RFC3339Nano),
+			Reason:     r.ErasedReason,
+			Received:   r.GotCnt,
+			Recipients: r.RecCnt,
+			State:      st,
+		}
+		secretsByMsg[r.MsgID] = sObj
+		secretsMap[strconv.FormatInt(r.MsgID, 10)] = sObj
+	}
+	return nil
 }
 
 // loadThreadReactions fills, for operator views, the full-thread reactions
 // map, so incremental polls (?after=) do not wipe existing reactions when the
 // page is empty.
-func (h *Handler) loadThreadReactions(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]httpx.AgentIdentityRow, reactionsMap map[string][]httpx.ReactionGroupJSON) {
-	if actor.Kind != domain.ActorSession && h.deps.Messaging != nil {
-		if rows, err := h.deps.Messaging.ListThreadReactionsRaw(ctx, threadID); err == nil {
-			byMsg := make(map[int64][]domain.Reaction)
-			for _, rx := range rows {
-				byMsg[rx.MessageID] = append(byMsg[rx.MessageID], rx)
-			}
-			for mid, list := range byMsg {
-				maskedRx := httpx.MaskReactionsForViewer(list, actor.UserID, agentsMap)
-				reactionsMap[strconv.FormatInt(mid, 10)] = httpx.ReactionGroupsToJSON(domain.GroupReactions(maskedRx, actor))
-			}
-		}
+func (h *Handler) loadThreadReactions(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]httpx.AgentIdentityRow, reactionsMap map[string][]httpx.ReactionGroupJSON) error {
+	if actor.Kind == domain.ActorSession || h.deps.Messaging == nil {
+		return nil
 	}
+	rows, err := h.deps.Messaging.ListThreadReactionsRaw(ctx, threadID)
+	if err != nil {
+		return err
+	}
+	byMsg := make(map[int64][]domain.Reaction)
+	for _, rx := range rows {
+		byMsg[rx.MessageID] = append(byMsg[rx.MessageID], rx)
+	}
+	for mid, list := range byMsg {
+		maskedRx := httpx.MaskReactionsForViewer(list, actor.UserID, agentsMap)
+		reactionsMap[strconv.FormatInt(mid, 10)] = httpx.ReactionGroupsToJSON(domain.GroupReactions(maskedRx, actor))
+	}
+	return nil
 }
 
 // loadReplyFiles reads the files the replies of the page answer, as actor sees them.

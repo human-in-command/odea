@@ -328,10 +328,36 @@ func (s *Service) prepareHandoffLaunch(
 	}, nil
 }
 
+type oldSessionEnd struct {
+	spawnAct       *domain.Action
+	installationID *int64
+}
+
+func (s *Service) readOldSessionEnd(ctx context.Context, oldSess domain.SessionDetail) (oldSessionEnd, error) {
+	var end oldSessionEnd
+	if oldSess.EndedAt != nil {
+		return end, nil
+	}
+	spawnAct, err := s.stores.HandoffInventory.GetSessionLastSpawnAction(ctx, oldSess.ID)
+	if err != nil || spawnAct == nil {
+		return end, err
+	}
+	end.spawnAct = spawnAct
+	_, _, instID, err := s.stores.HandoffInventory.GetSessionHandoffMetadata(ctx, oldSess.ID)
+	if err != nil {
+		return end, err
+	}
+	if instID != nil && *instID > 0 {
+		end.installationID = instID
+	}
+	return end, nil
+}
+
 func (s *Service) finishOldSession(
 	ctx context.Context,
 	handoff domain.Handoff,
 	oldSess domain.SessionDetail,
+	end oldSessionEnd,
 	succLabel string,
 	gentle bool,
 	now time.Time,
@@ -341,10 +367,7 @@ func (s *Service) finishOldSession(
 		return
 	}
 
-	prevSpawn, _ := s.stores.HandoffInventory.GetSessionLastSpawnAction(ctx, oldSess.ID)
-	launchedByAgora := prevSpawn != nil
-
-	if launchedByAgora {
+	if end.spawnAct != nil {
 		if gentle && s.isSessionInTurn(ctx, oldSess.ID) {
 			_ = s.stores.Handoffs.SetHandoffPendingEnd(ctx, handoff.ID, now)
 			return
@@ -361,14 +384,9 @@ func (s *Service) finishOldSession(
 			Reason:     fmt.Sprintf("handed off to %s", succLabel),
 			EndReason:  apiv3.SessionEndHandoff,
 			HandoffID:  handoff.ID,
-			SpawnAct:   prevSpawn,
+			SpawnAct:   end.spawnAct,
 		})
 		if paramsErr == nil {
-			var targetInstID *int64
-			if _, _, instID, mErr := s.stores.HandoffInventory.GetSessionHandoffMetadata(ctx, oldSess.ID); mErr == nil && instID != nil && *instID > 0 {
-				iid := *instID
-				targetInstID = &iid
-			}
 			var (
 				termAct domain.Action
 				actErr  error
@@ -379,7 +397,7 @@ func (s *Service) finishOldSession(
 				termAct, txErr = s.stores.Launches.CreateAction(txCtx, domain.Action{
 					Type:                 domain.ActionTypeSessionTerminate,
 					TargetSessionID:      &sid,
-					TargetInstallationID: targetInstID,
+					TargetInstallationID: end.installationID,
 					RequesterKind:        handoff.RequesterKind,
 					RequesterAgentID:     handoff.RequesterAgentID,
 					RequesterSessionID:   handoff.RequesterSessionID,
@@ -437,25 +455,32 @@ func (s *Service) FinishHandoffIfIdle(ctx context.Context, sessionID int64) (boo
 	if domain.HandoffSoftEndShouldWait(inTurn, pending.WaitEndsAt, now) {
 		return false, nil
 	}
+	oldSess, err := s.sessions.GetSessionByID(ctx, pending.SessionID)
+	gone := errors.Is(err, domain.ErrNotFound)
+	if err != nil && !gone {
+		return false, err
+	}
+	var end oldSessionEnd
+	if !gone {
+		if end, err = s.readOldSessionEnd(ctx, oldSess); err != nil {
+			return false, err
+		}
+	}
 	claimed, err := s.stores.HandoffReturns.TakePendingHandoffEnd(ctx, pending.ID)
 	if err != nil || !claimed {
 		return false, err
 	}
-	oldSess, err := s.sessions.GetSessionByID(ctx, pending.SessionID)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			_ = s.stores.Handoffs.SetHandoffEnd(ctx, pending.ID, domain.HandoffEndClosed, nil)
-			return true, nil
-		}
-		return false, err
+	if gone {
+		_ = s.stores.Handoffs.SetHandoffEnd(ctx, pending.ID, domain.HandoffEndClosed, nil)
+		return true, nil
 	}
 	succLabel := "successor"
 	if pending.SuccessorSessionID != nil {
-		if succ, sErr := s.sessions.GetSessionByID(ctx, *pending.SuccessorSessionID); sErr == nil {
+		if succ, sErr := s.sessions.GetSessionByID(ctx, *pending.SuccessorSessionID); sErr == nil { // best effort: only names the successor in a line
 			succLabel = sessionDisplayLabel(succ)
 		}
 	}
-	s.finishOldSession(ctx, pending, oldSess, succLabel, false, now)
+	s.finishOldSession(ctx, pending, oldSess, end, succLabel, false, now)
 	return true, nil
 }
 
